@@ -79,10 +79,10 @@
   "ef_anklesnare",
   "srcAID"
  ],
- "requestedCount": 761,
- "fileCount": 757,
- "totalBytes": 64504753,
- "sourceBytes": 55580336,
+ "requestedCount": 773,
+ "fileCount": 769,
+ "totalBytes": 64716387,
+ "sourceBytes": 55791970,
  "missingCount": 4,
  "missing": [
   {
@@ -403,6 +403,46 @@
    ]
   },
   {
+   "path": "sprite/shadow.act",
+   "bytes": 96,
+   "sha256": "87ec393360e9aba9b1b07ed416e305586675c8feec055446923b322826ce1062",
+   "grf": "data0.grf",
+   "sourceGrfPath": "data/sprite/shadow.act",
+   "sourceBytes": 96,
+   "sourceSha256": "87ec393360e9aba9b1b07ed416e305586675c8feec055446923b322826ce1062",
+   "refs": [
+    "22/0",
+    "62/0",
+    "62/10",
+    "62/12",
+    "62/14",
+    "62/2",
+    "62/4",
+    "62/6",
+    "62/8"
+   ]
+  },
+  {
+   "path": "sprite/shadow.spr",
+   "bytes": 1537,
+   "sha256": "0dbb900969eda93bc64989fff90094513759b00eb75f5325dcbe1f8854c76acf",
+   "grf": "data0.grf",
+   "sourceGrfPath": "data/sprite/shadow.spr",
+   "sourceBytes": 1537,
+   "sourceSha256": "0dbb900969eda93bc64989fff90094513759b00eb75f5325dcbe1f8854c76acf",
+   "refs": [
+    "22/0",
+    "62/0",
+    "62/10",
+    "62/12",
+    "62/14",
+    "62/2",
+    "62/4",
+    "62/6",
+    "62/8"
+   ]
+  },
+  {
    "path": "sprite/%ec%9d%b4%ed%8c%a9%ed%8a%b8/cconfine.act",
    "bytes": 1084,
    "sha256": "99aa3f24166f0786a4d975f14d3a6053fa93d06908d2aacda5a886598c861c98",
@@ -448,6 +488,30 @@
    "sourceSha256": "23f0ebf10e990ff4d4201be8ec9db99f78a2c65aaae94d4af41a793fbba370e3",
    "refs": [
     "212/0"
+   ]
+  },
+  {
+   "path": "sprite/%ec%9d%b4%ed%8c%a9%ed%8a%b8/fireball.act",
+   "bytes": 484,
+   "sha256": "13d9315e3f5e6e85a7ccd2773e6f228144c4f7d6fac0f1849bdf052f683c981a",
+   "grf": "data0.grf",
+   "sourceGrfPath": "data/sprite/이팩트/fireball.act",
+   "sourceBytes": 484,
+   "sourceSha256": "13d9315e3f5e6e85a7ccd2773e6f228144c4f7d6fac0f1849bdf052f683c981a",
+   "refs": [
+    "24/0"
+   ]
+  },
+  {
+   "path": "sprite/%ec%9d%b4%ed%8c%a9%ed%8a%b8/fireball.spr",
+   "bytes": 99360,
+   "sha256": "4111a88f518dcb537b9745d585894367e914bee09e442956a56aaf44622e573d",
+   "grf": "data0.grf",
+   "sourceGrfPath": "data/sprite/이팩트/fireball.spr",
+   "sourceBytes": 99360,
+   "sourceSha256": "4111a88f518dcb537b9745d585894367e914bee09e442956a56aaf44622e573d",
+   "refs": [
+    "24/0"
    ]
   },
   {
@@ -527,6 +591,30 @@
    ]
   },
   {
+   "path": "sprite/%ec%9d%b4%ed%8c%a9%ed%8a%b8/particle3.act",
+   "bytes": 96,
+   "sha256": "bd4e617904528735e6be4c7495f055c94d17f092560fdce234e7f5b4cc0b7521",
+   "grf": "data0.grf",
+   "sourceGrfPath": "data/sprite/이팩트/particle3.act",
+   "sourceBytes": 96,
+   "sourceSha256": "bd4e617904528735e6be4c7495f055c94d17f092560fdce234e7f5b4cc0b7521",
+   "refs": [
+    "171/0"
+   ]
+  },
+  {
+   "path": "sprite/%ec%9d%b4%ed%8c%a9%ed%8a%b8/particle3.spr",
+   "bytes": 17420,
+   "sha256": "785af4e826c552ab7689f861efde1ace4d72818e021f68d35c56dd50c79e8598",
+   "grf": "data0.grf",
+   "sourceGrfPath": "data/sprite/이팩트/particle3.spr",
+   "sourceBytes": 17420,
+   "sourceSha256": "785af4e826c552ab7689f861efde1ace4d72818e021f68d35c56dd50c79e8598",
+   "refs": [
+    "171/0"
+   ]
+  },
+  {
    "path": "sprite/%ec%9d%b4%ed%8c%a9%ed%8a%b8/particle5.act",
    "bytes": 92,
    "sha256": "bdc3acb884470d0d7ea513cc26dbdb5537ba66e2988171ac3342005f91d8405a",
@@ -551,6 +639,32 @@
    ]
   },
   {
+   "path": "sprite/%ec%9d%b4%ed%8c%a9%ed%8a%b8/particle6.act",
+   "bytes": 92,
+   "sha256": "3eeeb460e6f17dce969c3832e007d7b14c131755462c8db60e30680a59b8d45a",
+   "grf": "data0.grf",
+   "sourceGrfPath": "data/sprite/이팩트/particle6.act",
+   "sourceBytes": 92,
+   "sourceSha256": "3eeeb460e6f17dce969c3832e007d7b14c131755462c8db60e30680a59b8d45a",
+   "refs": [
+    "42/1",
+    "42/2"
+   ]
+  },
+  {
+   "path": "sprite/%ec%9d%b4%ed%8c%a9%ed%8a%b8/particle6.spr",
+   "bytes": 5132,
+   "sha256": "433eda4eeb4e7f16eab288afbfcb7f8cb2f562f3313e986b7196c5cb7c56f949",
+   "grf": "data0.grf",
+   "sourceGrfPath": "data/sprite/이팩트/particle6.spr",
+   "sourceBytes": 5132,
+   "sourceSha256": "433eda4eeb4e7f16eab288afbfcb7f8cb2f562f3313e986b7196c5cb7c56f949",
+   "refs": [
+    "42/1",
+    "42/2"
+   ]
+  },
+  {
    "path": "sprite/%ec%9d%b4%ed%8c%a9%ed%8a%b8/poisonhit.act",
    "bytes": 1196,
    "sha256": "b629a118e3270c61b8b6fdd4bfd9fffa3bdf29dd7893a69da5ff19349e448f69",
@@ -572,6 +686,46 @@
    "sourceSha256": "e79221a1a786c835b5e24820ff2937fb20195faf3b9c99185ed6b9ca2e1779e3",
    "refs": [
     "53/0"
+   ]
+  },
+  {
+   "path": "sprite/%ec%9d%b4%ed%8c%a9%ed%8a%b8/sight.act",
+   "bytes": 2028,
+   "sha256": "a635b09abc5930fc74753ce8c4e67fc1422424921fd948ed45b73dcc372fdb64",
+   "grf": "data0.grf",
+   "sourceGrfPath": "data/sprite/이팩트/sight.act",
+   "sourceBytes": 2028,
+   "sourceSha256": "a635b09abc5930fc74753ce8c4e67fc1422424921fd948ed45b73dcc372fdb64",
+   "refs": [
+    "22/1",
+    "62/1",
+    "62/11",
+    "62/13",
+    "62/15",
+    "62/3",
+    "62/5",
+    "62/7",
+    "62/9"
+   ]
+  },
+  {
+   "path": "sprite/%ec%9d%b4%ed%8c%a9%ed%8a%b8/sight.spr",
+   "bytes": 82972,
+   "sha256": "d79f747b03764066860ffcadc1d7c946de0ba31d54482bde318d82890108bdb5",
+   "grf": "data0.grf",
+   "sourceGrfPath": "data/sprite/이팩트/sight.spr",
+   "sourceBytes": 82972,
+   "sourceSha256": "d79f747b03764066860ffcadc1d7c946de0ba31d54482bde318d82890108bdb5",
+   "refs": [
+    "22/1",
+    "62/1",
+    "62/11",
+    "62/13",
+    "62/15",
+    "62/3",
+    "62/5",
+    "62/7",
+    "62/9"
    ]
   },
   {
@@ -908,6 +1062,30 @@
    "sourceSha256": "e730f42cf82fe13e6697781c081120406f8ff5134ec3e7de1bdf27e530fffaa1",
    "refs": [
     "633/0"
+   ]
+  },
+  {
+   "path": "sprite/%ec%9d%b4%ed%8c%a9%ed%8a%b8/%ec%b0%bd.act",
+   "bytes": 724,
+   "sha256": "6dbf6ac6076cb84074e3458ff8e4e9c90dbb84229533f90f1be47eb801ea0073",
+   "grf": "data0.grf",
+   "sourceGrfPath": "data/sprite/이팩트/창.act",
+   "sourceBytes": 724,
+   "sourceSha256": "6dbf6ac6076cb84074e3458ff8e4e9c90dbb84229533f90f1be47eb801ea0073",
+   "refs": [
+    "ef_spear_projectile/0"
+   ]
+  },
+  {
+   "path": "sprite/%ec%9d%b4%ed%8c%a9%ed%8a%b8/%ec%b0%bd.spr",
+   "bytes": 1693,
+   "sha256": "17d81af073ad1663f6051afdeb3e126c694a92266e8bce0b4caf52837a682735",
+   "grf": "data0.grf",
+   "sourceGrfPath": "data/sprite/이팩트/창.spr",
+   "sourceBytes": 1693,
+   "sourceSha256": "17d81af073ad1663f6051afdeb3e126c694a92266e8bce0b4caf52837a682735",
+   "refs": [
+    "ef_spear_projectile/0"
    ]
   },
   {

@@ -32,11 +32,11 @@ FX 必須明確指定 `--stage`；damage 舊入口未指定 stage 時仍輸出�
 
 - 原始檔名以 CP949 解碼，slash 正規化、小寫；每段 `encodeURIComponent` 後小寫。拒絕 `.`、`..`、空 segment 與磁碟路徑。
 - `data/texture/effect/a.tga` → `public/ro/client/fx/texture/effect/a.tga.png`。
-- BMP 同樣保留 `.bmp.png`，避免相同 basename 的 BMP/TGA 碰撞。BMP 洋紅依 RBL `r > 230 && g < 20 && b > 230` 清成 RGBA 四個零；TGA／32-bit BMP 保留 alpha。
+- BMP 同樣保留 `.bmp.png`，避免相同 basename 的 BMP/TGA 碰撞。BMP 洋紅依 RBL `r > 230 && g < 20 && b > 230` 清成 RGBA 四個零；TGA／明確帶 alpha 的 32-bit BMP 保留 alpha。本閉包 BMP 實測 295 個 24-bit、79 個 8-bit（均 BI_RGB/DIB40），無 32-bit；未推論通用 BGRX reserved byte 語意，升級素材來源須重新驗證。
 - STR → `.str.json`，格式 `{schema:'odin-str/1', bindings:[{texturePath,str}]}`。同一 STR 多個貼圖目錄分別保存 binding；一般 texturePath 預設空字串，fallback 用其目錄，遵照 EffectManager。
 - `str` 保留 header/version/fps/maxKey/reserved，以及 layers 的 texcnt/texname/anikeynum/animations。每格保留 frame/type/pos/uv/xy/aniframe/anitype/delay/angle/color/srcalpha/destalpha/mtpreset。
 - angle 依 RBL 除以 `1024/360`，RGBA 用 `Math.fround(component/255)`，與 Float32Array 相同。NaN/Infinity/-Infinity 用 `{rblFloat:'NaN'}` 等標籤保留；消費端須顯式還原，不可當成 null 或一般數值。
-- WAV/SPR/ACT 保留原始位元組。原始路徑到輸出路徑以 private record 的 `sourceGrfPath` / `path` 為準，不可自行猜副檔名。
+- WAV/SPR/ACT 保留原始位元組。ThreeDEffect 的精靈相依依原廠優先序收集：shadowTexture → `data/sprite/shadow`、absoluteSpriteName → 絕對基名、spriteName → `data/sprite/이팩트/<name>`，每項均收 SPR＋ACT。原始路徑到輸出路徑以 private record 的 `sourceGrfPath` / `path` 為準，不可自行猜副檔名。
 
 ## 私有素材紀錄與 DEP-2
 
@@ -47,7 +47,7 @@ FX 必須明確指定 `--stage`；damage 舊入口未指定 stage 時仍輸出�
 
 record 位於本目錄，列各檔 path/bytes/sha256/grf/sourceGrfPath；FX 另含 sourceBytes/sourceSha256/refs。damage 的 source hash 見 `public/ro/client/damage/provenance.json`，record 綁其 hash。damage manifest 保留原數字／critical-bg／lens／hit sound 的 key、RGBA、hash，追加 msg/bluemsg 所有格，不移除舊語意。
 
-本版 FX 757 檔／64,504,753 bytes，damage 36 檔／40,353 bytes（既有 24＋新增 12），合計 793 檔／64,545,106 bytes。這是 record 中的私有產物總量，不含 tracked metadata，不是完整部署候選。DEP-2 需另走正式私有素材發布及部署授權；本 PR 不發布 release、不複製正式目錄。
+本版 FX 769 檔／64,716,387 bytes，damage 36 檔／40,353 bytes（既有 24＋新增 12），合計 805 檔／64,756,740 bytes。這是 record 中的私有產物總量，不含 tracked metadata，不是完整部署候選。DEP-2 需另走正式私有素材發布及部署授權；本 PR 不發布 release、不複製正式目錄。
 
 確實缺四檔（record 列完整 refs，排序穩定）：
 

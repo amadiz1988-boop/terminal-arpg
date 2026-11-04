@@ -125,7 +125,13 @@ export function collectRequests(table) {
       for (const name of [node.file, ...(node.fileList ?? [])].filter(Boolean))
         for (const file of expand(name)) add(`data/texture/${file}`, ref);
     }
-    if (node.absoluteSpriteName) sprite(node.absoluteSpriteName, ref);
+    if (node.shadowTexture) {
+      sprite('data/sprite/shadow', ref);
+    } else if (node.absoluteSpriteName) {
+      sprite(node.absoluteSpriteName, ref);
+    } else if (node.spriteName) {
+      for (const name of expand(node.spriteName)) sprite(`data/sprite/이팩트/${name}`, ref);
+    }
     if (node.textureName) for (const name of expand(node.textureName)) add(`data/texture/effect/${name}.tga`, ref);
     if (node.textureFile) for (const name of expand(node.textureFile)) add(`data/texture/${name}`, ref);
     for (const [key, value] of Object.entries(node)) if (value && typeof value === 'object') visit(value, `${ref}/${key}`);

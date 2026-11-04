@@ -189,6 +189,8 @@ void test('FX mutations die through registerHooks including deleted call lines',
     ['delete missing push call', 'odin-fx-pack.mjs', "missing.push({ path, refs: [...req.refs].sort(compare), reason: 'not-in-client-grf-manifest' });", ''],
     ['delete FUNC module asset call', 'odin-fx-pack.mjs', '        for (const path of modulePaths.get(name)) literal(path, `${ref}:FUNC:${name}`);', ''],
     ['source hash', 'odin-fx-pack.mjs', 'sourceSha256: sha256(source.data)', "sourceSha256: '0'.repeat(64)"],
+    ['delete relative sprite pair call', 'odin-fx-pack.mjs', '      for (const name of expand(node.spriteName)) sprite(`data/sprite/이팩트/${name}`, ref);', ''],
+    ['delete shadow sprite pair call', 'odin-fx-pack.mjs', "      sprite('data/sprite/shadow', ref);", ''],
   ];
   for (const [name, file, from, to] of mutations) {
     const url = new URL(`./lib/${file}`, import.meta.url);
