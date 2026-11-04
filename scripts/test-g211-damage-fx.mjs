@@ -10,7 +10,7 @@ const arc = [
 ];
 const close = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-10, `${actual} != ${expected}`);
 for (const [type, color] of [['damage', [1, 1, 1]], ['critical', [.9, .9, .15]], ['enemy', [1, 0, 0]]]) {
-  test(`${type}: three RBL arc samples`, () => {
+  test(`${String(type)}: three RBL arc samples`, () => {
     for (const [ms, position, scale, opacity] of arc) {
       const frame = damageFx({ type }, ms);
       position.forEach((value, i) => close(frame.position[i], value));
@@ -22,7 +22,7 @@ for (const [type, color] of [['damage', [1, 1, 1]], ['critical', [.9, .9, .15]],
   });
 }
 for (const type of ['miss', 'lucky']) {
-  test(`${type}: 800 ms, half-size and rising on three RBL samples`, () => {
+  test(`${String(type)}: 800 ms, half-size and rising on three RBL samples`, () => {
     for (const [ms, z, opacity] of [[0, 3.5, 1], [400, 7, .5], [800, 10.5, 0]]) {
       const f = damageFx({ type }, ms);
       assert.deepEqual(f.position, [0, 0, z]); assert.equal(f.scale, .5); assert.equal(f.opacity, opacity);
@@ -38,7 +38,7 @@ test('heal: three RBL green-number samples', () => {
   }
 });
 for (const [type, duration, color] of [['combo', 3000, [.9, .9, .15]], ['blueCombo', 1500, [1, 1, 1]]]) {
-  test(`${type}: three RBL title samples and intermediate cutoff`, () => {
+  test(`${String(type)}: three RBL title samples and intermediate cutoff`, () => {
     for (const [ms, z, scale, opacity] of [[0, 7, 0, 1], [duration * .05, 7.05, 3.5, .95], [duration * .5, 7.5, 3.5, .5]]) {
       const f = damageFx({ type, final: true }, ms);
       assert.deepEqual(f.position, [0, 0, z]); close(f.scale, scale); close(f.opacity, opacity); assert.deepEqual(f.color, color);
@@ -53,6 +53,14 @@ test('critical background: original grey, 0.6 dimensions, -6 offset; no S14 hit 
     { asset: 'critical-bg.png', scale: .6, offset: [0, -6], color: [.66, .66, .66] });
   assert.equal(damageFx({ type: 'damage' }, 500).background, null);
   assert.equal(damageFx({ type: 'blueCombo', final: true }, 0).background.asset, 'bluemsg-3.png');
+});
+test('effect results own their arrays; consumers cannot mutate a subsequent frame', () => {
+  const first = damageFx({ type: 'critical' }, 0);
+  first.position[0] = 99; first.color[0] = 99;
+  first.background.offset[1] = 99; first.background.color[0] = 99;
+  const next = damageFx({ type: 'critical' }, 0);
+  assert.deepEqual(next.position, [0, -0, 2]); assert.deepEqual(next.color, [.9, .9, .15]);
+  assert.deepEqual(next.background.offset, [0, -6]); assert.deepEqual(next.background.color, [.66, .66, .66]);
 });
 test('cue classification: ty 13, MISS attacker, Lucky target, red target precedence and heal', () => {
   const f = { s: 1, t: 2, sk: 'pc', tk: 'mob', ty: 13 };

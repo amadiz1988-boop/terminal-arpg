@@ -1,0 +1,52 @@
+// Pure RBL b6ee6af5 numeric effects. Positions are offsets in RO world units; views project them, not re-time them.
+const DAMAGE_MS = 1500; // Renderer/Effects/Damage.js:344
+const TITLE_MS = 3000; // Renderer/Effects/Damage.js:363-368 (yellow COMBO only)
+const MISS_MS = 800; // Renderer/Effects/Damage.js:634-649 (also LUCKY)
+const WHITE = [1, 1, 1]; // Renderer/Effects/Damage.js:416-420
+const YELLOW = [.9, .9, .15]; // Renderer/Effects/Damage.js:363-373
+const RED = [1, 0, 0]; // Renderer/Effects/Damage.js:339-341,358-362
+const GREEN = [0, 1, 0]; // Renderer/Effects/Damage.js:353-357
+const CRIT_BG = { asset: 'critical-bg.png', scale: .6, offset: [0, -6], color: [.66, .66, .66] }; // Damage.js:375-385
+const BLUE_BG = { ...CRIT_BG, asset: 'bluemsg-3.png' }; // Renderer/Effects/Damage.js:403-413
+
+export function damageFx(effect, elapsedMs) {
+  const { type, final = false } = effect;
+  const title = type === 'combo' || type === 'blueCombo';
+  const miss = type === 'miss' || type === 'lucky';
+  const duration = miss ? MISS_MS : type === 'combo' ? TITLE_MS : DAMAGE_MS;
+  const p = Math.max(0, Math.min(1, elapsedMs / duration));
+  let position, scale;
+  if (title) {
+    scale = Math.min(p, .05) * 70; // Renderer/Effects/Damage.js:574
+    position = [0, 0, 7 + p]; // Renderer/Effects/Damage.js:581-583
+  } else if (miss) {
+    scale = .5; position = [0, 0, 3.5 + p * 7]; // Renderer/Effects/Damage.js:634-649
+  } else if (type === 'heal') {
+    scale = Math.max((1 - p * 2) * 3, .8); // Renderer/Effects/Damage.js:628
+    position = [0, 0, 2 + (p < .4 ? 0 : (p - .4) * 5)]; // Renderer/Effects/Damage.js:629-631
+  } else {
+    scale = (1 - p) * 4; // Renderer/Effects/Damage.js:588
+    position = [p * 4, -p * 4, 2 + Math.sin(-Math.PI / 2 + Math.PI * (.5 + p * 1.5)) * 5]; // Damage.js:593,610-615
+  }
+  const bg = type === 'critical' ? CRIT_BG : type === 'blueCombo' ? BLUE_BG : null;
+  return {
+    position, scale, opacity: 1 - p, duration, // Renderer/Effects/Damage.js:660
+    visible: elapsedMs >= 0 && elapsedMs <= duration && !(title && !final && p > .15), // Damage.js:548-553,577-579
+    color: type === 'heal' ? [...GREEN] : type === 'enemy' ? [...RED] : type === 'critical' || type === 'combo' ? [...YELLOW] : [...WHITE],
+    background: bg ? { ...bg, offset: [...bg.offset], color: [...bg.color] } : null,
+  };
+}
+
+export function damageFxForCue(cue) {
+  const f = cue.facts;
+  let type;
+  if (cue.kind === 'lucky') type = 'lucky'; // Engine/MapEngine/Entity.js:819-828 (attachment TODO; motion Damage.js:643-649)
+  else if (cue.kind === 'combo') type = cue.blue ? 'blueCombo' : 'combo'; // Entity.js:741-783,1676-1685
+  else if (cue.kind === 'heal') type = 'heal'; // Engine/MapEngine/Entity.js:1455-1458
+  else if (cue.kind === 'hit') {
+    if (!cue.damage) type = 'miss'; // Engine/MapEngine/Entity.js:700,725
+    else if (cue.entity === f?.t && f?.tk === 'pc') type = 'enemy'; // Damage.js:339-341,358-362 takes precedence over CRIT
+    else type = f?.skl > 0 ? (cue.blue ? 'blueCombo' : 'damage') : f?.ty === 10 || f?.ty === 13 ? 'critical' : 'damage'; // Entity.js:721,738,1661-1671
+  } else return null;
+  return { type, text: type === 'miss' ? 'MISS' : type === 'lucky' ? 'LUCKY' : String(cue.damage), entity: cue.entity, final: cue.final === true };
+}
