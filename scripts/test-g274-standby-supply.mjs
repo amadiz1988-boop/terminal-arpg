@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { createLiveStatusView, buildW1CommandPayload } from '../ops/ro-stack/persistent-agent/web-canary.mjs';
 import { nativeFarmRunning } from '../ops/ro-stack/web-observation.mjs';
+import { ITEM_ACTIONS } from '../ops/ro-stack/command-table.mjs';
 import { createFarmOperationLifecycle } from '../ops/ro-stack/dashboard/farm-operation-lifecycle.mjs';
 import { teleportRequestId, teleportStepCommandId, manualTravelIntent } from '../ops/ro-stack/persistent-agent/teleport-request-dedupe.mjs';
 import '../ops/ro-stack/dashboard/supply-travel-guard.js';
@@ -99,7 +100,7 @@ function itemHarness({ itemId = 602, stopStatus = 'CONFIRMED', mode = 'AUTO_FARM
   const item = { itemId, inventoryIndex: 3, inventoryGeneration: 44 };
   // G8L-211 P-ASYNC-Q: use_item asks queueOwnershipCommand for the push mirror revision.
   // Real guard API (no HTTP scope here, so legal): the extracted Dashboard source calls it at wait entries.
-  const context = vm.createContext({ HttpError, Number, Set, Map, Date, STATE_REVISION: Symbol('push-mirror.revision'),
+  const context = vm.createContext({ ITEM_ACTIONS, HttpError, Number, Set, Map, Date, STATE_REVISION: Symbol('push-mirror.revision'),
     assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit,
     isSupplyTravelItemBlocked, SUPPLY_TRAVEL_BLOCKED_TEXT,
     SERVER_AGENT_OWNER: 'SERVER_AGENT', runtimeMode: 'production',

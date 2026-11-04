@@ -12,6 +12,7 @@
 // last one (SWITCH_COOLDOWN_MS); a faster tap is ignored and says so. A tap outside, or 眾神殿 again, folds it all.
 // No audio: background music follows the map (setMusicContext), the lobby never touches it.
 import { canonicalId, listGroups, pick } from './lobby-npc-registry.mjs';
+import { watchLobbyRotation } from './lobby-rotate-diag.mjs';
 
 const KEY = 'ghost-island.lobby-showcase.v1';
 const DEFAULT = 'rotate'; // nothing chosen: the registry's own default (pick('rotate'))
@@ -148,6 +149,7 @@ export function isLobbyIdle(panel) {
 export function mountLobbyStage(panel) {
   const game = panel.closest('#game') ?? document.getElementById('game');
   const body = document.body;
+  const rotateDiag = watchLobbyRotation(panel);
   let choice = readChoice(), stage = null, ui = null, handle = null, run = 0, groups = null, view = [];
 
   const releaseFilm = () => { run++; handle?.dispose(); handle = null; body.classList.remove('lobby-shock-back'); };
@@ -344,6 +346,7 @@ export function mountLobbyStage(panel) {
   };
   const unmount = () => {
     releaseFilm();
+    rotateDiag.clear();
     document.removeEventListener('click', onOutside);
     stage.remove(); ui.bar.remove(); stage = ui = null; view = [];
     body.classList.remove('lobby-live', 'lobby-eye-off');
@@ -357,7 +360,7 @@ export function mountLobbyStage(panel) {
   watcher.observe(body, {subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'hidden', 'open', 'inert', 'data-dock', 'style']});
   document.addEventListener('visibilitychange', sync);
   sync();
-  return { get stage() { return stage; }, dispose: () => { watcher.disconnect(); document.removeEventListener('visibilitychange', sync); if (stage) unmount(); } };
+  return { get stage() { return stage; }, dispose: () => { rotateDiag.dispose(); watcher.disconnect(); document.removeEventListener('visibilitychange', sync); if (stage) unmount(); } };
 }
 const panel = typeof document === 'undefined' ? null : document.getElementById('lobby');
 if (panel) mountLobbyStage(panel);
