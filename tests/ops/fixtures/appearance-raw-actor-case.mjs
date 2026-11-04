@@ -1,139 +1,130 @@
 import assert from 'node:assert/strict';
-import { createRawAppearanceActor } from '../../../ops/ro-stack/dashboard/appearance-raw-loader.mjs';
-
-// Scripted loader: with autoPass off every scene RPC stays pending until the test
-// lets it through, so "a miss holds the last frame" is observed without timers.
-function scriptedLoader({counts={ATTACK1:3,HURT:2,SKILL:2,DIE:2},autoPass=true,failAction=null}={}) {
-  const calls=[],released=[],waiting=[],batches=[];let serial=0,revision=0,pending=0,paletteGate=null;
-  const answer=o=>{
-    if(o.action===failAction)throw Error('MISSING_RO_ASSET fixture');
-    const count=counts[o.action];
-    return {count,paletteRevision:revision,palettePending:pending,items:o.frames.map(frame=>({image:{id:`${o.action}/${o.dir}/${Math.min(frame,count-1)}/r${revision}`},bounds:{left:-1,top:-2},lease:`lease:${++serial}`}))};
-  };
-  return {calls,released,waiting,batches,
-    setPalette(n){pending=n;},
-    finishPalette(){revision++;pending=0;paletteGate?.({revision,errors:[]});paletteGate=null;},
-    passOne(){waiting.shift()();},
-    async scenes(options,how={}){calls.push({...options,prefetch:Boolean(how.prefetch)});if(!autoPass)await new Promise(resolve=>waiting.push(resolve));return answer(options);},
-    readyPalettes(){return new Promise(resolve=>{paletteGate=resolve;});},
-    async release(scene){released.push(scene.image.id);},
-    async releaseAll(scenes){batches.push(scenes.length);for(const scene of scenes)released.push(scene.image.id);} };
+import { createRawAppearanceActor,createRawAppearanceLoader } from '../../../ops/ro-stack/dashboard/appearance-raw-loader.mjs';
+const flush=async()=>{for(let n=0;n<16;n++)await Promise.resolve();};
+export const appearance={parts:[{role:'body',need:{kind:'body',job:'novice',sex:'male'}}],appearanceHash:'a'.repeat(16)};
+export function simpleProgram(){
+  const indexStart=new Uint32Array(104),indexCount=new Uint32Array(104),starts=new Uint32Array(209),rows=new Float64Array(208*13);
+  for(let i=0;i<104;i++){indexStart[i]=i*2;indexCount[i]=2;}
+  for(let i=0;i<208;i++){starts[i]=i;rows.set([0,0,0,2,1,i,0,0,1,0,0,1,1],i*13);}starts[208]=208;
+  return {indexStart,indexCount,starts,rows};
 }
-function fakeContext() {
-  const drawn=[];
-  return {drawn,save(){},restore(){},translate(x,y){this.at=[x,y];},scale(){},drawImage(image,x,y){drawn.push({id:image.id,x,y,at:this.at});}};
-}
-let taskQueue;
-const microtasks=async()=>{for(let i=0;i<32;i++)await Promise.resolve();};
-// Drive the browser task contract explicitly; a flush is not permission for the
-// product to replace a task boundary with a microtask (R6c tests forbid that).
-const flush=async()=>{await microtasks();for(let n=0;taskQueue?.length;n++){assert(n<512,'finite actor task queue');taskQueue.shift()();await microtasks();}};
-function watchMapWrites(){
-  const originals=['set','delete'].map(name=>[name,Object.getOwnPropertyDescriptor(Map.prototype,name)]);let writes=0;
-  for(const [name,d] of originals)Object.defineProperty(Map.prototype,name,{...d,value(...args){writes++;return d.value.apply(this,args);}});
-  return {stop(){for(const [name,d] of originals)Object.defineProperty(Map.prototype,name,d);return writes;}};
-}
-const appearance={parts:[{role:'body',need:{kind:'body',job:'novice',sex:'male'}}],appearanceHash:'f'.repeat(16)};
-
-export async function actorAssertions() {
-  const original=Object.getOwnPropertyDescriptor(globalThis,'scheduler');taskQueue=[];
-  Object.defineProperty(globalThis,'scheduler',{configurable:true,value:{postTask(run,{signal}){return new Promise((resolve,reject)=>{
-    let cancelled=false;signal.addEventListener('abort',()=>{cancelled=true;reject(new DOMException('cancelled','AbortError'));},{once:true});
-    taskQueue.push(()=>{if(!cancelled)resolve(run());});
-  });}}});
-  try{await actorCases();}finally{if(original)Object.defineProperty(globalThis,'scheduler',original);else delete globalThis.scheduler;taskQueue=null;}
-}
-async function actorCases() {
-  // Fills the whole action starting from the requested frame, then serves frames with no RPC.
-  let loader=scriptedLoader(),ctx=fakeContext(),actor=createRawAppearanceActor({loader,ctx,...appearance});
-  assert.equal(actor.update({action:'ATTACK1',dir:5,frame:1}).hit,false,'cold frame is a miss');
-  assert.equal(actor.draw({x:10,y:20}),false,'nothing to draw yet is not an invented frame');assert.equal(ctx.drawn.length,0);
-  await flush();await actor.settled();
-  assert.deepEqual(loader.calls.map(c=>c.frames),[[1],[2,0]],'requested frame alone first, then the rest of the action as one batch');
-  assert.deepEqual(loader.calls.map(c=>c.prefetch),[false,true],'only the requested frame skips the prefetch queue');
-  assert(loader.calls.every(c=>c.action==='ATTACK1'&&c.dir===5&&c.appearanceHash===appearance.appearanceHash&&c.parts===appearance.parts));
-  actor.update({action:'ATTACK1',dir:5,frame:0});
-  const mapWrites=watchMapWrites();
-  for(let n=0;n<90;n++){
-    const state=actor.update({action:'ATTACK1',dir:5,frame:n%3});
-    assert.deepEqual([state.hit,state.count,state.error],[true,3,null]);assert.equal(actor.draw({x:10,y:20}),true);
-    assert.deepEqual(ctx.drawn.at(-1),{id:`ATTACK1/5/${n%3}/r0`,x:-1,y:-2,at:[10,20]});
+export function scriptedWorker({automatic=true,optimize=false,shared=true}={}){
+  const posted=[],images=[],waiting=[];let serial=0;
+  function stage(request,kind='base'){
+    const key=kind==='base'?(shared?'component:shared':'component:'+request.args.appearanceHash):'head:'+request.args.appearanceHash;
+    const image={id:key,closed:0,close(){this.closed++;}};images.push(image);
+    const keys=kind==='base'?[key]:[(shared?'component:shared':'component:'+request.args.appearanceHash),key],program=simpleProgram();
+    if(kind!=='base')for(let i=0;i<program.rows.length;i+=13)program.rows[i]=1;
+    const pages=request.args.knownPages.includes(key)?[]:[{key,image,width:512,height:512,bytes:1048576}];
+    worker.onmessage({data:{id:request.id,stage:{stage:kind,pageKeys:keys,pages,program,paletteRevision:0,palettePending:0,paletteKeys:[]}}});return image;
   }
-  assert.equal(mapWrites.stop(),0,'staying on one action writes no Map entry per frame');
-  assert.equal(loader.calls.length,2,'cached frames never round-trip to the worker');assert.deepEqual(loader.released,[],'no per-frame release');
-  assert.equal(actor.update({action:'ATTACK1',dir:5,frame:99}).hit,true);actor.draw();assert.equal(ctx.drawn.at(-1).id,'ATTACK1/5/2/r0','frames past the end clamp');
-  assert.deepEqual(actor.snapshot(),{hits:92,misses:1,rpcs:2,actions:1});
-  await actor.destroy();assert.equal(loader.released.length,3);assert.deepEqual(loader.batches,[3],'destroy releases at once in one RPC');assert.equal(actor.draw(),false);
-
-  // Action change: the previous frame stays on screen until the new one exists.
-  loader=scriptedLoader({autoPass:false});ctx=fakeContext();actor=createRawAppearanceActor({loader,ctx,...appearance});
-  actor.update({action:'ATTACK1',dir:0,frame:0});await flush();loader.passOne();await flush();
-  assert.equal(actor.update({action:'ATTACK1',dir:0,frame:0}).hit,true);actor.draw();
-  assert.equal(actor.update({action:'ATTACK1',dir:0,frame:1}).hit,false,'frame still filling');
-  assert.equal(actor.draw(),true);assert.equal(ctx.drawn.at(-1).id,'ATTACK1/0/0/r0','frame miss keeps the last frame');
-  assert.equal(actor.update({action:'HURT',dir:0,frame:0}).hit,false);
-  assert.equal(actor.draw(),true);assert.equal(ctx.drawn.at(-1).id,'ATTACK1/0/0/r0','action miss keeps the last frame');await flush();
-  while(loader.waiting.length){loader.passOne();await flush();}
-  assert.equal(actor.update({action:'HURT',dir:0,frame:0}).hit,true);actor.draw();assert.equal(ctx.drawn.at(-1).id,'HURT/0/0/r0');
-  const beforeReturn=loader.calls.length;assert.equal(actor.update({action:'ATTACK1',dir:0,frame:2}).hit,true);assert.equal(loader.calls.length,beforeReturn,'returning to a cached action needs no RPC');
-  await actor.destroy();
-
-  // A whole evicted action is one release RPC, sent after the frame that evicted it.
-  loader=scriptedLoader();ctx=fakeContext();actor=createRawAppearanceActor({loader,ctx,...appearance,maxActions:1});
-  actor.update({action:'HURT',dir:0,frame:0});await flush();await actor.settled();actor.update({action:'HURT',dir:0,frame:0});
-  actor.update({action:'ATTACK1',dir:0,frame:0});await flush();await actor.settled();actor.update({action:'ATTACK1',dir:0,frame:0});await flush();
-  loader.batches.length=0;loader.released.length=0;actor.update({action:'SKILL',dir:0,frame:0});
-  assert.deepEqual(loader.released,[],'closing bitmaps waits until after the frame');await flush();
-  assert.deepEqual(loader.batches,[2],'off-screen frames of the evicted action share one release');
-  await actor.destroy();
-
-  // LRU releases evicted actions, but never closes the bitmap still on screen.
-  loader=scriptedLoader();ctx=fakeContext();actor=createRawAppearanceActor({loader,ctx,...appearance,maxActions:2});
-  actor.update({action:'HURT',dir:0,frame:0});await flush();await actor.settled();actor.update({action:'HURT',dir:0,frame:0});actor.draw();
-  actor.update({action:'SKILL',dir:0,frame:0});await flush();await actor.settled();
-  loader.released.length=0;actor.update({action:'DIE',dir:0,frame:0});await flush();
-  assert.deepEqual(loader.released,['HURT/0/1/r0'],'evicted frames are released except the one on screen');
-  assert.deepEqual(loader.batches,[1],'an evicted action is one release RPC');
-  assert.equal(actor.draw(),true);assert.equal(ctx.drawn.at(-1).id,'HURT/0/0/r0','evicted on-screen frame still draws');
-  await flush();await actor.settled();assert.equal(actor.update({action:'DIE',dir:0,frame:0}).hit,true);
-  assert.deepEqual(loader.released,['HURT/0/1/r0'],'replacing the on-screen orphan does not release inside update');
-  await flush();assert.deepEqual(loader.released,['HURT/0/1/r0','HURT/0/0/r0'],'on-screen frame released once replaced');
-  assert.equal(actor.snapshot().actions,2);
-  await actor.destroy();
-
-  // Long actions prefetch in small batches, so one reply stays cheap and a new action's first frame waits behind little.
-  loader=scriptedLoader({counts:{ATTACK1:8}});ctx=fakeContext();actor=createRawAppearanceActor({loader,ctx,...appearance});
-  actor.update({action:'ATTACK1',dir:0,frame:6});await flush();await actor.settled();
-  assert.deepEqual(loader.calls.map(c=>c.frames),[[6],[7,0,1],[2,3,4],[5]],'wraps from the requested frame in batches of at most 3');
-  for(let frame=0;frame<8;frame++){assert.equal(actor.update({action:'ATTACK1',dir:0,frame}).hit,true,`batch frame ${frame} landed`);actor.draw();assert.equal(ctx.drawn.at(-1).id,`ATTACK1/0/${frame}/r0`,'each bitmap is stored under its own frame');}
-  await actor.destroy();
-
-  // A frame asked for past the end clamps to the last frame instead of adding a phantom entry.
-  loader=scriptedLoader({counts:{HURT:2}});ctx=fakeContext();actor=createRawAppearanceActor({loader,ctx,...appearance});
-  actor.update({action:'HURT',dir:0,frame:9});await flush();await actor.settled();
-  assert.deepEqual(loader.calls.map(c=>c.frames),[[9],[0]]);
-  assert.equal(actor.update({action:'HURT',dir:0,frame:1}).hit,true);actor.draw();assert.equal(ctx.drawn.at(-1).id,'HURT/0/1/r0');
-  await actor.destroy();
-
-  // Palette ready: refresh the action in place, with no blank frame.
-  loader=scriptedLoader();ctx=fakeContext();actor=createRawAppearanceActor({loader,ctx,...appearance});
-  loader.setPalette(1);actor.update({action:'HURT',dir:0,frame:0});await flush();await actor.settled();actor.update({action:'HURT',dir:0,frame:0});actor.draw();
-  assert.equal(ctx.drawn.at(-1).id,'HURT/0/0/r0');loader.setPalette(0);loader.finishPalette();await flush();await flush();await actor.settled();
-  assert.equal(actor.draw(),true);assert.equal(ctx.drawn.at(-1).id,'HURT/0/0/r0','old raster stays until update swaps');
-  assert.equal(actor.update({action:'HURT',dir:0,frame:0}).hit,true);actor.draw();assert.equal(ctx.drawn.at(-1).id,'HURT/0/0/r1','palette revision reaches the screen');await flush();
-  assert(loader.released.includes('HURT/0/1/r0')&&loader.released.includes('HURT/0/0/r0'),'superseded rasters are released');
-  await actor.destroy();
-
-  // Missing assets report explicitly, hold the last real frame and do not retry per frame.
-  loader=scriptedLoader({failAction:'SKILL'});ctx=fakeContext();actor=createRawAppearanceActor({loader,ctx,...appearance});
-  actor.update({action:'HURT',dir:0,frame:0});await flush();await actor.settled();actor.update({action:'HURT',dir:0,frame:0});actor.draw();
-  const beforeFail=loader.calls.length;actor.update({action:'SKILL',dir:0,frame:0});await flush();await actor.settled();
-  const failed=actor.update({action:'SKILL',dir:0,frame:0});assert.equal(failed.hit,false);assert.match(failed.error,/MISSING_RO_ASSET/);
-  for(let n=0;n<5;n++)actor.update({action:'SKILL',dir:0,frame:0});assert.equal(loader.calls.length,beforeFail+1,'no per-frame retry');
-  actor.draw();assert.equal(ctx.drawn.at(-1).id,'HURT/0/0/r0');await actor.destroy();
-
-  // A frame that lands after destroy is released, not leaked.
-  loader=scriptedLoader({autoPass:false});ctx=fakeContext();actor=createRawAppearanceActor({loader,ctx,...appearance});
-  actor.update({action:'HURT',dir:0,frame:0});await flush();const closing=actor.destroy();loader.passOne();await closing;await flush();
-  assert.deepEqual(loader.released,['HURT/0/0/r0']);
+  const finish=request=>worker.onmessage({data:{id:request.id,value:{workerPeakBytes:2*1048576}}});
+  const worker={posted,images,waiting,stage,finish,terminated:0,postMessage(message){posted.push(message);
+    if(message.method==='init'||message.method==='readyPalettes')queueMicrotask(()=>this.onmessage({data:{id:message.id,value:message.method==='init'?true:{revision:0,errors:[]}}}));
+    else if(message.method==='buildLook'){message.serial=++serial;waiting.push(message);if(automatic)queueMicrotask(()=>{stage(message);if(optimize)stage(message,'optimized');finish(message);});}
+  },terminate(){this.terminated++;}};return worker;
 }
+export function fakeContext(){return {drawn:[],save(){},restore(){},transform(){},drawImage(image,...args){assert.equal(image.closed,0,'visible bitmap cannot be closed');this.drawn.push({image,args});}};}
+export async function actorAssertions(){
+  const worker=scriptedWorker(),loader=createRawAppearanceLoader({rootUrl:'https://fixture.invalid/root.aaaaaaaaaaaaaaaa.json',workerFactory:()=>worker,autoCollect:false});
+  const ctx=fakeContext(),actor=createRawAppearanceActor({loader,ctx,...appearance});
+  try{
+    assert.equal(actor.draw(),false);await actor.settled();const before=worker.posted.length;
+    const getDescriptor=Object.getOwnPropertyDescriptor(Map.prototype,'get'),setDescriptor=Object.getOwnPropertyDescriptor(Map.prototype,'set');let maps=0;
+    Map.prototype.get=function(...args){maps++;return Reflect.apply(getDescriptor.value,this,args);};Map.prototype.set=function(...args){maps++;return Reflect.apply(setDescriptor.value,this,args);};
+    try{for(let i=0;i<100;i++){assert.equal(actor.update({action:(i%13)*8,dir:i%8,frame:i%2}),true,'update returns a primitive');assert.equal(actor.draw({x:10,y:20}),true);}}
+    finally{Object.defineProperty(Map.prototype,'get',getDescriptor);Object.defineProperty(Map.prototype,'set',setDescriptor);}
+    assert.equal(maps,0,'draw/update do no Map work');await flush();assert.equal(worker.posted.length,before,'action changes never load or RPC');
+    actor.draw({action:40,dir:0,frame:99});assert.equal(ctx.drawn.at(-1).args[4],80,'frame overflow clamps to the last authored frame');
+    actor.setVisible(false);assert.equal(actor.draw(),false);actor.setVisible(true);assert.equal(actor.draw(),true);assert.equal(worker.posted.length,before,'showing again does not load');
+    actor.destroy();assert.equal(actor.draw(),false);
+  }finally{actor.destroy();loader.dispose();}
+}
+export async function lifecycleAssertions(){
+  let clock=0;const worker=scriptedWorker({automatic:false,shared:false}),loader=createRawAppearanceLoader({rootUrl:'https://fixture.invalid/root.aaaaaaaaaaaaaaaa.json',workerFactory:()=>worker,now:()=>clock,autoCollect:false});
+  const ctx=fakeContext(),actor=createRawAppearanceActor({loader,ctx});
+  try{
+    const p=actor.prepare(appearance);await flush();const first=worker.waiting[0];assert.ok(first,'preparation RPC sent');assert.ok(loader.snapshot().totalBytes>=first.args.reservationBytes,'reserve before RPC');
+    const original=worker.stage(first);await p;assert.equal(actor.draw(),true,'base stage is immediately usable before optimization');
+    worker.stage(first,'optimized');worker.finish(first);await actor.settled();assert.equal(actor.draw(),true);assert.ok(ctx.drawn.at(-1).image.id.startsWith('head:'));
+    const next=actor.prepare({...appearance,appearanceHash:'b'.repeat(16)});await flush();assert.equal(actor.draw(),true,'old look stays until new base');
+    assert.equal(original.closed,0,'old pages are retained until the atomic swap');const request=worker.waiting[1],newImage=worker.stage(request);await next;worker.finish(request);await actor.settled();
+    assert.equal(actor.draw(),true);assert.equal(ctx.drawn.at(-1).image,newImage,'new program and new pages switch together');
+    clock=29999;for(let i=0;i<3;i++)loader.collect(clock);assert.equal(original.closed,0,'30 second retention');
+    clock=30000;for(let i=0;i<3;i++)loader.collect(clock);assert.equal(original.closed,1,'unused old pages close after 30 seconds');assert.equal(newImage.closed,0,'live page never reclaimed');
+    actor.destroy();clock+=30000;for(let i=0;i<4;i++)loader.collect(clock);assert.equal(newImage.closed,1);assert.equal(loader.snapshot().totalBytes,1048576,'only bounded worker PAL allowance remains');
+    loader.dispose();assert.equal(loader.snapshot().totalBytes,0,'dispose clears the complete ledger');assert.equal(newImage.closed,1,'idempotent close');
+  }finally{actor.destroy();loader.dispose();}
+}
+export async function sharingAssertions(){
+  let clock=0;const worker=scriptedWorker(),loader=createRawAppearanceLoader({rootUrl:'https://fixture.invalid/root.aaaaaaaaaaaaaaaa.json',workerFactory:()=>worker,now:()=>clock,autoCollect:false});
+  try{
+    const one=loader.prepare(appearance),duplicate=loader.prepare({...appearance});one.catch(()=>{});duplicate.catch(()=>{});assert.equal(one,duplicate,'same look prepare coalesces');
+    const a=await one;await a.settled;loader.retain(a);loader.retain(a);
+    const b=await loader.prepare({...appearance,appearanceHash:'b'.repeat(16)});await b.settled;loader.retain(b);
+    assert.equal(worker.posted.filter(m=>m.method==='buildLook').length,2);assert.equal(loader.snapshot().pages,1,'file-level atlas shared across looks');
+    loader.release(a);clock=30000;for(let i=0;i<4;i++)loader.collect(clock);assert.equal(worker.images[0].closed,0,'second owner pins same look');
+    loader.release(a);clock=60000;for(let i=0;i<4;i++)loader.collect(clock);assert.equal(worker.images[0].closed,0,'other look pins common page');
+    loader.release(b);clock=90000;for(let i=0;i<4;i++)loader.collect(clock);assert.equal(worker.images[0].closed,1,'last owner releases common page exactly once');
+  }finally{loader.dispose();}
+}
+export async function inFlightSharingAssertions(){
+  let clock=0;const worker=scriptedWorker({automatic:false}),loader=createRawAppearanceLoader({rootUrl:'https://fixture.invalid/root.aaaaaaaaaaaaaaaa.json',workerFactory:()=>worker,now:()=>clock,autoCollect:false});
+  try{
+    const first=loader.prepare(appearance);await flush();const image=worker.stage(worker.waiting[0]);worker.finish(worker.waiting[0]);const a=await first;await a.settled;
+    loader.retain(a);loader.release(a);clock=29999;
+    const next=loader.prepare({...appearance,appearanceHash:'b'.repeat(16)});next.catch(()=>{});await flush();const request=worker.waiting[1];assert.ok(request.args.knownPages.includes(image.id));
+    clock=30000;for(let i=0;i<4;i++)loader.collect(clock);
+    assert.equal(image.closed,0,'a page advertised to an in-flight build stays owned until its reply');
+    worker.stage(request);worker.finish(request);const b=await next;await b.settled;loader.retain(b);
+    assert.equal(image.closed,0,'the new look adopts the shared page before the build pin is released');
+  }finally{loader.dispose();}
+}
+export async function lateAssertions(){
+  for(const mode of ['pending','resolved']){
+    const worker=scriptedWorker({automatic:false}),loader=createRawAppearanceLoader({rootUrl:'https://fixture.invalid/root.aaaaaaaaaaaaaaaa.json',workerFactory:()=>worker,autoCollect:false});
+    const preparing=loader.prepare(appearance);preparing.catch(()=>{});await flush();const request=worker.waiting[0];let image;
+    if(mode==='resolved')image=worker.stage(request);
+    loader.dispose();if(mode==='pending')image=worker.stage(request);
+    if(mode==='pending')await assert.rejects(preparing,/disposed/);else await preparing;
+    assert.equal(image.closed,1,'late/disposed reply closes its bitmap');assert.equal(loader.snapshot().totalBytes,0);loader.dispose();assert.equal(image.closed,1);
+  }
+  const worker=scriptedWorker({automatic:false}),loader=createRawAppearanceLoader({rootUrl:'https://fixture.invalid/root.aaaaaaaaaaaaaaaa.json',workerFactory:()=>worker,autoCollect:false});
+  const actor=createRawAppearanceActor({loader,ctx:fakeContext()}),p=actor.prepare(appearance);await flush();actor.destroy();const image=worker.stage(worker.waiting[0]);worker.finish(worker.waiting[0]);await p;
+  assert.equal(actor.draw(),false,'destroy while preparing never resurrects actor');loader.dispose();assert.equal(image.closed,1);
+}
+export async function stageFailureAssertions(){
+  for(const hasBase of [false,true]){
+    const worker=scriptedWorker({automatic:false}),loader=createRawAppearanceLoader({rootUrl:'https://fixture.invalid/root.aaaaaaaaaaaaaaaa.json',workerFactory:()=>worker,autoCollect:false});
+    const actor=createRawAppearanceActor({loader,ctx:fakeContext()}),preparing=actor.prepare(appearance);preparing.catch(()=>{});await flush();const request=worker.waiting[0];let base;
+    if(hasBase){base=worker.stage(request);await preparing;}
+    const images=[0,1].map(id=>({id,closed:0,close(){this.closed++;}}));
+    worker.onmessage({data:{id:request.id,stage:{stage:hasBase?'optimized':'base',pageKeys:['fail:0','fail:1'],pages:images.map((image,i)=>({key:'fail:'+i,image,width:512,height:512,bytes:i?64*1048576:1048576})),program:simpleProgram(),paletteRevision:0,palettePending:0,paletteKeys:[]}}});
+    worker.finish(request);await assert.rejects(actor.settled(),/MEMORY_BUDGET/);
+    assert.deepEqual(images.map(i=>i.closed),[1,1],'partial stage adoption closes every failed bitmap exactly once');
+    if(hasBase){assert.equal(base.closed,0);assert.equal(actor.draw(),true,'optional failure preserves prior base');}
+    actor.destroy();loader.dispose();assert.equal(loader.snapshot().totalBytes,0);
+  }
+}
+export async function pressureAssertions(){
+  const worker=scriptedWorker({optimize:true}),loader=createRawAppearanceLoader({rootUrl:'https://fixture.invalid/root.aaaaaaaaaaaaaaaa.json',budgetBytes:5*1048576,workerFactory:()=>worker,autoCollect:false});
+  const ctx=fakeContext(),actor=createRawAppearanceActor({loader,ctx,...appearance});
+  try{
+    await actor.settled();const before=loader.snapshot();assert.equal(before.pages,2);
+    // A second preparation discards optional heads before reducing admission.
+    const other=await loader.prepare({...appearance,appearanceHash:'b'.repeat(16)});await other.settled;
+    assert.equal(actor.draw(),true,'budget pressure never evicts visible base pages');assert.equal(worker.images[0].closed,0);
+    assert.equal(worker.images[1].closed,1,'pressure discards the old optional head page');assert.ok(ctx.drawn.at(-1).image.id.startsWith('component:'),'live actor atomically falls back to its base program');
+    assert.ok(loader.snapshot().totalBytes<=5*1048576);assert.ok(loader.snapshot().peakBytes<=5*1048576);
+    assert.throws(()=>createRawAppearanceLoader({rootUrl:'x',budgetBytes:96*1048576+1,workerFactory:()=>scriptedWorker()}),/memory budget/,'hard 96MiB cap');
+  }finally{actor.destroy();loader.dispose();}
+}
+export async function initAssertions(){
+  for(const mode of ['dispose','init-error','worker-error','message-error','post-throw']){
+    const worker={postMessage({id}){if(mode==='post-throw')throw Error('post failed');this.id=id;},terminate(){this.terminated=(this.terminated??0)+1;}};
+    const loader=createRawAppearanceLoader({rootUrl:'https://fixture.invalid/root.aaaaaaaaaaaaaaaa.json',workerFactory:()=>worker,autoCollect:false});
+    if(mode==='dispose')loader.dispose();if(mode==='init-error')worker.onmessage({data:{id:worker.id,error:'init rejected'}});if(mode==='worker-error')worker.onerror({message:'fatal'});if(mode==='message-error')worker.onmessageerror();
+    await new Promise(resolve=>setImmediate(resolve));await assert.rejects(loader.prepare(appearance));loader.dispose();assert.equal(worker.terminated,1);
+  }
+}
+export const r6F2Assertions=async()=>{await lifecycleAssertions();await sharingAssertions();await inFlightSharingAssertions();await lateAssertions();};
