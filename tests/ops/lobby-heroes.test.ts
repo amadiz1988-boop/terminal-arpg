@@ -51,6 +51,36 @@ it('英雄 contribution shows only Chinese item names', async () => {
   }});
 }, 120000);
 
+it('pending optional 英雄 manifest does not block the stored old film or old folders, then becomes ready in approved order', async () => {
+  let release!: () => void, requested = false;
+  const held = new Promise<void>(resolve => { release = resolve; });
+  try {
+    await withFolderLobby(async (page: Page) => {
+      assert.equal(await page.locator('.lobby-stage video').getAttribute('data-film'), 'draconia:v3');
+      await openFolders(page);
+      await page.locator('[data-group="draconia"]').click();
+      assert.deepEqual(await page.locator('[data-show]').evaluateAll(rows => rows.map(row => row.getAttribute('data-show'))), ['draconia:v2', 'draconia:v3', 'draconia:v4']);
+      await page.locator('[data-lobby-back]').click();
+      await page.locator('[data-group="guardians"]').click();
+      await page.locator('[data-group="culture:norse"]').waitFor();
+      assert.ok(requested, 'heroes request is held while old choices are usable');
+      const folder = page.locator('[data-group="culture:heroes"]');
+      assert.ok(await folder.count() === 0 || await folder.isDisabled(), 'unresolved heroes cannot be selected');
+      release();
+      await page.waitForFunction(() => { const button = document.querySelector<HTMLButtonElement>('[data-group="culture:heroes"]'); return !!button && !button.disabled; });
+      await folder.click();
+      assert.deepEqual(await page.locator('[data-show]').evaluateAll(rows => rows.map(row => row.getAttribute('data-show'))), heroes.map(hero => hero.id));
+      assert.deepEqual(await page.locator('[data-show] .lobby-item-label').allTextContents(), heroes.map(hero => hero.name));
+    }, {...options, configure: async context => {
+      await context.route('**/api/auction/assets/npcs/lobby-heroes-manifest.json', async route => {
+        requested = true;
+        await held;
+        await route.fallback();
+      });
+    }});
+  } finally { release(); }
+}, 120000);
+
 async function framing(page: Page, hero: typeof heroes[number], react = false) {
   await heroFolder(page);
   await page.locator(`[data-show="${hero.id}"]`).click();
