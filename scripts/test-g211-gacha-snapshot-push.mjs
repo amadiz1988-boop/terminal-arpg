@@ -281,7 +281,7 @@ function chain({enabled = true, page = 'gacha', failRead = null} = {}) {
   }
   const data = (url) => {
     if (url === '/gods/pools.json' || url.endsWith('/gods/pools.json')) return {machines: {refine: {label: '精鍊', prizes: []}}, shared: []};
-    if (url.endsWith('/gods/manifest.json')) return {machines: [{name: '轉蛋', idleFocus: [0.5, 0.5]}], timeline: {}};
+    if (url.endsWith('/gods/manifest-r2.json')) return {machines: [{name: '轉蛋', idleFocus: [0.5, 0.5]}], timeline: {}};
     if (url.endsWith('/exchange/manifest.json')) return {scene: {name: '兌換', idleFocus: [0.5, 0.5]}};
     if (url === '/api/kafra') return {consistent: true, charId: 7, accountId: 8, inventory: [], storage: []};
     return {};
