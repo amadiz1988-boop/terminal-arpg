@@ -199,7 +199,7 @@ test('real page: a new number forces no layout and only appears on its frame; a 
       layer.style.cssText = 'position:absolute;left:0;top:0;width:300px;height:300px';
       document.body.append(layer);
       let live = true; const seen = [];
-      odinDamageView = { isOpen: () => true, damageLayer: () => layer, projectDamage(entity, position) {
+      odinDamageView = { isOpen: () => true, damageLayer: () => layer, projectDamage(entity) {
         seen.push(entity);
         return entity === 20 ? (live ? { x: 150, y: 150, held: 'kept' } : null) : entity === 'kept' ? { x: 90, y: 90 } : null; } };
       const t = performance.now();

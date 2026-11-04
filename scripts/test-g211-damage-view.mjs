@@ -255,7 +255,7 @@ for (const [name, cue, duration, motion, color, backdrop] of [
   ['yellow total on a monster', () => cueOf({ ty: 8, div: 2 }, 'combo'), 3000, 'title', YELLOW, false],
   ['Lucky on a player is an attachment, not a Damage.add', () => cueOf({ ty: 11, dmg: 0, ...toPc }, 'lucky'), 800, 'miss', WHITE, false],
 ]) {
-  test(`M03 ATTACK_ACT -> view, colour and motion are orthogonal: ${name}`, () => {
+  test(`M03 ATTACK_ACT -> view, colour and motion are orthogonal: ${String(name)}`, () => {
     const f = fixture(); f.flags({ log: true, eye: false });
     const c = cue();
     assert.ok(c, 'the real timeline emits this cue');
@@ -269,7 +269,7 @@ for (const [name, cue, duration, motion, color, backdrop] of [
     if (motion === 'miss') { assert.deepEqual([x, y], [0, 0]); close(z, 3.5 + p * 7); close(Number(node.dataset.damageScale), .5); }
     assert.equal(node.children.some(n => /(critical-bg|bluemsg-3)\.png$/.test(n.src ?? '')) || node.dataset.damageFallback === 'bluemsg:3', backdrop, 'backdrop');
     f.at(1000 + duration); assert.equal(f.view.size(), 1, 'still alive at its last moment');
-    f.at(1001 + duration); assert.equal(f.view.size(), 0, `gone after ${duration} ms`);
+    f.at(1001 + duration); assert.equal(f.view.size(), 0, `gone after ${String(duration)} ms`);
   });
 }
 
