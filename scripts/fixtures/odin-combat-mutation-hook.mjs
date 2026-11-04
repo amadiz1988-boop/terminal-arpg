@@ -2,6 +2,9 @@ import fs from 'node:fs';
 import { registerHooks, syncBuiltinESMExports } from 'node:module';
 const mode=process.env.ODIN_SCENE_MUTATION;
 const variants={
+  speed:['odin-combat-scene.mjs','speed:cue.speed,',''],
+  'speed-view':['odin-combat-view.mjs','speed:motion.speed,',''],
+  'speed-shell':['odin-eye.js','speed || Math.max(25, Number(body.delay) || 100)','Math.max(25, Number(body.delay) || 100)'],
   subscription:['odin-combat-view.mjs','unsubscribe=timeline.subscribe(onCue);','unsubscribe=() => {};'],
   occurrence:['combat-timeline.mjs','const T0 = local + delayMs;','const T0 = receivedAt + delayMs;'],
   age:['odin-combat-view.mjs','start:motion.t','start:t'],

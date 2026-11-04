@@ -18,7 +18,7 @@ export function reduceOdinScene(state,cue,heroId) {
     state={...emptyOdinScene(),mob};
   }
   if (cue.kind==='hit') return {...state,hits:[...state.hits.slice(-31),{t:cue.t,entity:cue.entity,text:cue.damage===0?'MISS':String(cue.damage),segment:cue.segment}]};
-  const motion={action:cue.action,t:cue.t,until:cue.t+(cue.until ?? cue.next ?? f.amo ?? 500)};
+  const motion={action:cue.action,speed:cue.speed,t:cue.t,until:cue.t+(cue.until ?? cue.next ?? f.amo ?? 500)};
   return {...state,[cue.entity===heroId?'heroMotion':'mobMotion']:motion};
 }
 export function sampleOdinScene(state,t,heroId) {
@@ -34,6 +34,6 @@ export function monsterFrame(monster,motion,t,dir=2) {
   const action=monster?.actions?.[motion.action];
   const frames=action?.rects?.[dir];
   if (!frames?.length) return null;
-  const n=Math.floor(Math.max(0,t-motion.t)/Math.max(1,action.delayMs?.[dir] || 100));
+  const n=Math.floor(Math.max(0,t-motion.t)/Math.max(1,motion.speed || action.delayMs?.[dir] || 100));
   return frames[motion.action==='stand'?n%frames.length:Math.min(n,frames.length-1)] ?? null;
 }

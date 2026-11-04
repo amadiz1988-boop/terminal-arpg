@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 const hook=new URL('./fixtures/odin-combat-mutation-hook.mjs',import.meta.url).href;
 const target=fileURLToPath(new URL('./test-odin-combat-scene.mjs',import.meta.url));
 for(const [mode,pattern] of [
+  ['speed','Native speed'],['speed-view','Native speed'],['speed-shell','Native speed'],
   ['subscription','actual app public'],['occurrence','occurrence spacing'],['age','occurrence spacing'],
   ['app','actual app public'],['mount','actual app public'],['hero','actual app public'],['bridge','actual app public'],
   ['attack','actual app public'],['frame','actual app public'],['anchor','actual app public'],['prepare','actual app public'],

@@ -54,8 +54,8 @@ test('occurrence spacing survives batched arrival; late frame uses cue.t rather 
   const p=await composed();p.eye().open(false);await settle();
   p.send({},A+200);
   await p.step(300);assert.ok(body(p)?.source.endsWith('/body-stand.png'));assert.deepEqual(numbers(p),[]);
-  await p.step(399); // local 1699, scheduled 1500: age 199, frame 1 (not frame 0 at receipt).
-  assert.ok(body(p)?.source.endsWith('/body-attack.png'));assert.equal(body(p).sx,96);
+  await p.step(399); // local 1699, scheduled 1500: age 199, frame 2 at 500/6 ms (RBL Entity.js:642).
+  assert.ok(body(p)?.source.endsWith('/body-attack.png'));assert.equal(body(p).sx,192);
   await p.step(300);assert.deepEqual(numbers(p),[]);
   await p.step(1);assert.deepEqual(numbers(p),['100']);
 });

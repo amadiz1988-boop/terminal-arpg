@@ -363,7 +363,7 @@
     }
     // 主角紙娃娃：沿用排行榜／選角圖層與錨點；cue 控制攻擊進度，站姿第 0 格、朝南。
     const HERO_ORDER = [['headTop', 'backSrc'], ['headMid', 'backSrc'], ['headLow', 'backSrc'], ['weapon', 'backSrc'], ['hair', 'backSrc'], ['body', 'src'], ['weapon', 'frontSrc'], ['hair', 'frontSrc'], ['headLow', 'frontSrc'], ['headMid', 'frontSrc'], ['headTop', 'frontSrc']];
-    function hero(ctx, t, { action = 'stand', start = t, duration = Infinity, x = 0, y = FEET } = {}) {
+    function hero(ctx, t, { action = 'stand', start = t, speed = 0, duration = Infinity, x = 0, y = FEET } = {}) {
       if (st.heroAction !== action || t - st.heroAt > 2000) { st.heroAction = action; st.heroAt = t; st.hero = safe(() => source.hero(action)); }
       const h = st.hero, layers = h?.layers, body = layers?.body, bodyImg = image(body?.src);
       if (!h && st.heroLoading) return; // manifest 在途尚不能判定缺圖（同 roBrowser 等 sprite ready）。
@@ -375,7 +375,7 @@
       const fw = Number(h.manifest?.frameWidth) || 96, fh = Number(h.manifest?.frameHeight) || 160, ox = Number(h.manifest?.originX) || 48, oy = Number(h.manifest?.originY) || 108;
       const count = Math.max(1, Number(body?.frameCounts?.[0]) || 1);
       const age = Math.min(Math.max(0, t - start), Math.max(0, duration - 1));
-      const frame = action === 'attack' ? Math.min(count - 1, Math.floor(age / Math.max(25, Number(body.delay) || 100))) : 0;
+      const frame = action === 'attack' ? Math.min(count - 1, Math.floor(age / (speed || Math.max(25, Number(body.delay) || 100)))) : 0;
       ctx.save(); ctx.translate(x, y); ctx.scale(0.5, 0.5); // 放大 2 倍後＝原圖 1:1
       ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(0, 0, 20, 6, 0, 0, TAU); ctx.fill();
       ctx.imageSmoothingEnabled = false;

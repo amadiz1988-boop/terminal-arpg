@@ -49,7 +49,7 @@ export function createOdinCombatView({timeline,identity,now=() => performance.no
     const frame=sampleOdinScene(scene,t,Number(actor.heroId)),motion=frame.heroMotion;
     // S10 W-A0-COMBAT replacement seam: model only; the shell owns the existing
     // showcase renderer, layer order, required-image guards and decoded images.
-    drawHero?.(ctx,t,{action:motion.action==='attack'?'attack':'stand',start:motion.t,duration:motion.until-motion.t,...ODIN_STAGE.hero});
+    drawHero?.(ctx,t,{action:motion.action==='attack'?'attack':'stand',start:motion.t,speed:motion.speed,duration:motion.until-motion.t,...ODIN_STAGE.hero});
     const monster=manifest?.monsters?.[frame.mob?.id],rect=monsterFrame(monster,frame.mobMotion,t),image=imageFor(monster);
     if(rect && image) {
       const [sx,sy,w,height,ox,oy]=rect;ctx.save();ctx.imageSmoothingEnabled=false;
