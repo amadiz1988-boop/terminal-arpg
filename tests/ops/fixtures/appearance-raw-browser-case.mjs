@@ -113,6 +113,48 @@ export async function workerCancelAssertions(){
   }
 }
 
+export async function signalCompatibilityAssertions(advance){
+  const any=Object.getOwnPropertyDescriptor(AbortSignal,'any'),add=Object.getOwnPropertyDescriptor(AbortSignal.prototype,'addEventListener'),remove=Object.getOwnPropertyDescriptor(AbortSignal.prototype,'removeEventListener'),listeners=new Map();
+  delete AbortSignal.any;
+  AbortSignal.prototype.addEventListener=function(type,listener,options){if(type==='abort'){if(!listeners.has(this))listeners.set(this,new Set());listeners.get(this).add(listener);}return Reflect.apply(add.value,this,[type,listener,options]);};
+  AbortSignal.prototype.removeEventListener=function(type,listener,options){if(type==='abort')listeners.get(this)?.delete(listener);return Reflect.apply(remove.value,this,[type,listener,options]);};
+  let loader,runtime,heldSignal,hold=false;const controllers=new Map(),messages=[];
+  try{
+    const {createRawAppearanceLoader}=await import('../../../ops/ro-stack/dashboard/appearance-raw-loader.mjs');
+    const store=rawBrowserStore(),fetch=async(url,options)=>{
+      if(!hold)return store.fetch(url,options);
+      heldSignal=options.signal;
+      let abort;try{return await new Promise((_resolve,reject)=>{abort=()=>reject(heldSignal.reason);heldSignal.addEventListener('abort',abort,{once:true});});}
+      finally{heldSignal.removeEventListener('abort',abort);}
+    };
+    runtime=probeRuntime({...store,fetch}).runtime;
+    const worker={postMessage(request){messages.push(request);const reply=data=>queueMicrotask(()=>this.onmessage({data:{id:request.id,...data}}));
+      if(request.method==='init'){reply({value:true});return;}
+      if(request.method==='buildLook'){
+        const controller=new AbortController(),job={controller};controllers.set(request.id,job);
+        job.task=runtime.buildLook({...request.args,signal:controller.signal},stage=>this.onmessage({data:{id:request.id,stage}})).then(value=>{if(!controller.signal.aborted)reply({value});},error=>{if(!controller.signal.aborted)reply({error:error.message});}).finally(()=>controllers.delete(request.id));
+      }else if(request.method==='cancel'){
+        const job=controllers.get(request.id);job.controller.abort(Error('APPEARANCE_BUILD_TIMEOUT'));job.task.then(()=>reply({cancelled:true}));
+      }
+    },terminate(){runtime.dispose();}};
+    loader=createRawAppearanceLoader({rootUrl:store.rootUrl,workerFactory:()=>worker,autoCollect:false});
+    const parts=[store.parts[0]],first=await loader.prepare({parts,appearanceHash:'a'.repeat(16)}).then(row=>row,error=>error);
+    assert.ok(!(first instanceof Error),'prepare succeeds without AbortSignal.any');await first.settled;
+    assert.equal([...listeners.values()].reduce((n,set)=>n+set.size,0),0,'successful build removes forwarding and reader listeners');
+    hold=true;const cancelled=loader.prepare({parts,appearanceHash:'b'.repeat(16)}).then(()=>null,error=>error);
+    for(let i=0;i<32;i++)await Promise.resolve();assert.ok(heldSignal,'second prepare reaches held fetch');
+    await advance(19999);assert.equal(heldSignal.aborted,false);await advance(1);
+    assert.equal((await cancelled)?.code,'APPEARANCE_BUILD_TIMEOUT');assert.equal(heldSignal.aborted,true,'20 second cancel propagates without AbortSignal.any');
+    assert.equal(messages.filter(message=>message.method==='cancel').length,1);
+    assert.equal(runtime.snapshot().totalBytes,0);assert.equal([...listeners.values()].reduce((n,set)=>n+set.size,0),0,'cancelled build leaves no abort listeners');
+    // The runtime's dispose owner must still cancel a build without an external signal.
+    let outcome;const disposing=runtime.buildLook({parts,appearanceHash:'c'.repeat(16)}).catch(error=>{outcome=error;});
+    for(let i=0;i<16;i++)await Promise.resolve();runtime.dispose();await disposing;
+    assert.equal(outcome?.message,'loader disposed');assert.equal(runtime.snapshot().totalBytes,0);
+    assert.equal([...listeners.values()].reduce((n,set)=>n+set.size,0),0,'dispose also leaves no abort listeners');
+  }finally{loader?.dispose();runtime?.dispose();if(any)Object.defineProperty(AbortSignal,'any',any);Object.defineProperty(AbortSignal.prototype,'addEventListener',add);Object.defineProperty(AbortSignal.prototype,'removeEventListener',remove);}
+}
+
 export async function browserAssertions() {
   const store=rawBrowserStore(),{runtime,plans}=probeRuntime(store),stages=[];
   await runtime.buildLook({parts:store.parts,appearanceHash:'a'.repeat(16)},s=>stages.push(s));

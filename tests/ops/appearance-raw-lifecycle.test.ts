@@ -2,6 +2,7 @@ import { expect,it } from 'vitest';
 import { vi } from 'vitest';
 import { r8Harness,timeoutAckAssertions,timeoutTerminateAssertions,queueBoundAssertions } from './fixtures/appearance-raw-actor-case.mjs';
 import { spawnSync } from 'node:child_process';
+import { signalCompatibilityAssertions } from './fixtures/appearance-raw-browser-case.mjs';
 const fixture=new URL('./fixtures/appearance-raw-browser-case.mjs',import.meta.url).href;
 const actor=new URL('./fixtures/appearance-raw-actor-case.mjs',import.meta.url).href;
 for(const [name,url,fn] of [
@@ -36,6 +37,12 @@ for(const [name,url,fn] of [
 for(const [name,probe] of [['timeout ACK ownership and stale stages',timeoutAckAssertions],['timeout terminate and lazy recovery',timeoutTerminateAssertions],['FIFO bound drops oldest queued',queueBoundAssertions]] as const)it(`R9 ${name}`,async()=>{
   vi.useFakeTimers();
   try{await probe((ms:number)=>vi.advanceTimersByTimeAsync(ms));}
+  finally{vi.useRealTimers();}
+},65000);
+
+it('R10 missing AbortSignal.any prepares cancels at twenty seconds and removes listeners',async()=>{
+  vi.useFakeTimers();
+  try{await signalCompatibilityAssertions((ms:number)=>vi.advanceTimersByTimeAsync(ms));}
   finally{vi.useRealTimers();}
 },65000);
 
