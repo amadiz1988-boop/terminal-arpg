@@ -2,6 +2,8 @@ import fs from 'node:fs';
 import { registerHooks, syncBuiltinESMExports } from 'node:module';
 const mode=process.env.ODIN_SCENE_MUTATION;
 const variants={
+  'own-hit':['odin-combat-scene.mjs','else if (cue.entity!==heroId) return state;','else return state;'],
+  'own-hurt':['odin-combat-scene.mjs','const motion={','if(cue.kind===\'hurt\' && cue.entity===heroId && state.mob?.entity!==mob.entity)return state; const motion={'],
   speed:['odin-combat-scene.mjs','speed:cue.speed,',''],
   'speed-view':['odin-combat-view.mjs','speed:motion.speed,',''],
   'speed-shell':['odin-eye.js','speed || Math.max(25, Number(body.delay) || 100)','Math.max(25, Number(body.delay) || 100)'],

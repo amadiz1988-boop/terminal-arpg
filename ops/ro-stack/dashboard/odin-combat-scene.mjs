@@ -12,10 +12,10 @@ export function reduceOdinScene(state,cue,heroId) {
   const mob=f?.sk==='pc' && f.s===heroId && f.tk==='mob' ? {entity:f.t,id:f.tc}
     : f?.tk==='pc' && f.t===heroId && f.sk==='mob' ? {entity:f.s,id:f.sc} : null;
   if (!mob || !['motion','hurt','hit'].includes(cue.kind)) return state;
-  // Only a new motion may engage a different monster; stray tails cannot replace it.
+  // Focus follows new motions, but committed hits/hurts on our PC survive a switch.
   if (state.mob?.entity!==mob.entity) {
-    if (cue.kind!=='motion') return state;
-    state={...emptyOdinScene(),mob};
+    if (cue.kind==='motion') state={...state,mob,mobMotion:null,hits:state.hits.filter(h => h.entity===heroId)};
+    else if (cue.entity!==heroId) return state;
   }
   if (cue.kind==='hit') return {...state,hits:[...state.hits.slice(-31),{t:cue.t,entity:cue.entity,text:cue.damage===0?'MISS':String(cue.damage),segment:cue.segment}]};
   const motion={action:cue.action,speed:cue.speed,t:cue.t,until:cue.t+(cue.until ?? cue.next ?? f.amo ?? 500)};

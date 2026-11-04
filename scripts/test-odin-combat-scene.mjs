@@ -123,7 +123,7 @@ test('switching monster retains scheduled own-PC hit and hurt without stealing f
   assert.ok(body(p).source.endsWith('/body-stand.png'),'hurt interrupts the later showcase attack');
   const mobs=p.calls.filter(([k,a]) => k==='drawImage' && a[0]?.monster);
   assert.equal(mobs.length,1);assert.ok(mobs[0][1][0].monster.endsWith('/lunatic.png'),'B tail must not reclaim focus');
-  assert.equal(mobs[0][1][1],0,'old mob hurt must not become current mob motion');
+  assert.equal(mobs[0][1][1],1,'current monster stays on its looping stand frame, not old mob hurt');
 });
 
 for(const missing of ['body','hair'])test(`scene retains required showcase ${missing} guard`,{timeout:10000},async () => {
