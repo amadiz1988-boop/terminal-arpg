@@ -204,7 +204,7 @@ function bootstrapRig(request) {
 for (const target of ['manifest-fetch', 'manifest-json', 'catalog-fetch', 'catalog-json']) test(`bootstrap ${target} is bounded, explicit retry coalesces, optional asset loader cannot block it`, async () => {
   let recover = false;
   const h = bootstrapRig(url => {
-    const stuck = !recover && (target.startsWith('manifest') ? url === '/gods/manifest.json' : url === '/card-synthesis-pools.json');
+    const stuck = !recover && (target.startsWith('manifest') ? url === '/gods/manifest-r2.json' : url === '/card-synthesis-pools.json');
     if (stuck) return target.endsWith('fetch') ? new Promise(() => {}) : Promise.resolve({ok: true, json: () => new Promise(() => {})});
     return Promise.resolve(reply(url === '/api/gacha' ? {charId: 7, accountId: 8, onHub: true} : {machines: {}, timeline: {}}));
   });

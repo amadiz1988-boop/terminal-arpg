@@ -122,7 +122,7 @@ const fetcher = async (url,options={}) => {
   if(url==='/api/gacha' || url.startsWith('/api/auction/snapshot?')) return response(snapshot);
   if(url==='/api/preferences') return response({preferences:{}});
   if(url.endsWith('/gods/pools.json')) return response({machines:{refine:{label:'精鍊',prizes:[]}},shared:[]});
-  if(url.endsWith('/gods/manifest.json')) return response({machines:[{name:'轉蛋',idleFocus:[0.5,0.5]}],timeline:{}});
+  if(url.endsWith('/gods/manifest-r2.json')) return response({machines:[{name:'轉蛋',idleFocus:[0.5,0.5]}],timeline:{}});
   if(url.endsWith('/exchange/manifest.json')) return response({scene:{name:'兌換',idleFocus:[0.5,0.5]}});
   if(url.startsWith('/api/ro/agents/7/ownership/commands/')) return response({command});
   if(!url.startsWith('/api/')) return response({});
