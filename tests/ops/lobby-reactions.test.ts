@@ -170,7 +170,7 @@ const MUTATIONS: Mutation[] = [
   ['the clip starts from 0, not from startAt', '/film-stage.mjs', 'node.currentTime = hit.startAt;', 'node.currentTime = 0;'],
   ['the clip ending does not end the reaction', '/film-stage.mjs', "for (const type of ['ended', 'error'])", "for (const type of ['error'])"],
   ['the clip is visible before any reaction', '/lobby-stage.css', '.lobby-stage > video.lobby-film-reaction { opacity: 0;', '.lobby-stage > video.lobby-film-reaction { opacity: 1;'],
-  ['a scene click never asks the film for a reaction', '/lobby-npc-registry.mjs', 'if (handle.react?.(event.clientX, event.clientY)) return;', ''],
+  ['a scene click never asks the film for a reaction', '/lobby-npc-registry.mjs', "if (handle.react?.(event.clientX, event.clientY)) { policy.notify('reaction'); return; }", ''],
 ];
 describe('negative controls on the product files (each served with one line broken, in memory)', () => {
   it.each(MUTATIONS)('%s', async (_name, file, from, to) => {

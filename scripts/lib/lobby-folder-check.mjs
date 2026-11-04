@@ -16,7 +16,7 @@ export async function openFolders(page) {
   await page.locator('[data-lobby-mode-btn="npc"]').click();
   await page.locator('.lobby-list:not([hidden])').waitFor();
 }
-export async function withFolderLobby(check, {viewport = {width: 393, height: 805}, saved = {mode: 'npc', sin: 'draconia:v3', off: ['gilgamesh:v1', 'dracolina:v1', 'draconia:v2']}, transform = (_p, text) => text, configure = async _context => {}} = {}) {
+export async function withFolderLobby(check, {viewport = {width: 393, height: 805}, saved = {mode: 'npc', sin: 'draconia:v3', off: ['gilgamesh:v1', 'dracolina:v1', 'draconia:v2']}, transform = (_p, text) => text, configure = async _context => {}, waitForMedia = true} = {}) {
   const root = (await import('./auction-asset-root.mjs')).resolveAuctionAssetRoot();
   const inventory = JSON.parse(read('docs/project-control/world-tree-auction-v1-private-assets.json')).files;
   const fixture = createFixture({realPage: {index: read('ops/ro-stack/dashboard/index.html'), registry: read('ops/ro-stack/dashboard/world-tree/registry.generated.mjs')}, services: []});
@@ -50,6 +50,11 @@ export async function withFolderLobby(check, {viewport = {width: 393, height: 80
     await page.locator('#selectEnter').click();
     await page.locator('#game:not(.hidden)').waitFor();
     if (viewport.width < 500) await (await context.newCDPSession(page)).send('Emulation.setSafeAreaInsetsOverride', {insets: {top: 0, bottom: 34, left: 0, right: 0}});
+    if (!waitForMedia) {
+      await check(page);
+      assert.deepEqual(errors, [], 'real page has no JavaScript errors');
+      return;
+    }
     await page.waitForFunction(() => document.querySelector('.lobby-stage video')?.readyState >= 2);
     await page.evaluate(() => document.querySelector('.lobby-stage video').pause());
     await check(page);

@@ -262,6 +262,7 @@ const browserFiles = [
   "kafra-ui.mjs",
   "krm-frozen-shared.mjs",
   "krm-frozen.css",
+  "lobby-eye.mjs",
   "lobby-npc-registry.mjs",
   "lobby-rotate-diag.mjs",
   "lobby-showcase-layout.json",
