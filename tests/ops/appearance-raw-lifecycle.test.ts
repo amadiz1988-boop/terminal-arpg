@@ -7,6 +7,7 @@ const fixture=new URL('./fixtures/appearance-raw-browser-case.mjs',import.meta.u
 const actor=new URL('./fixtures/appearance-raw-actor-case.mjs',import.meta.url).href;
 for(const [name,url,fn] of [
   ['R10 queued PAL refresh eviction preserves retained base identity and collection',actor,'refreshEvictionAssertions'],
+  ['R10 real Worker without AbortSignal.any aborts fetch and reader before ACK',fixture,'workerCompatibilityAssertions'],
   ['R9 abort interrupts fetch and reader with complete ledger cleanup',fixture,'abortDownloadAssertions'],
   ['R9 real Worker ACK waits for fetch and reader cleanup',fixture,'workerCancelAssertions'],
   ['F1 slow PAL never locks other looks',fixture,'r6F1Assertions'],

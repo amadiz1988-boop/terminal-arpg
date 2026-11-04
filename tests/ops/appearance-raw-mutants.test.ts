@@ -47,6 +47,7 @@ const mutations=[
   ['34 idle chunks stop before completing collection','loader','if(collect()<5)return;}scheduleCollect();','if(collect()<5)return;}','idleChunkAssertions'],
   ['35 collection chunk ignores the five variant bound','loader','limit=Math.min(5,Math.max(0,limit|0));','limit=1000;','idleChunkAssertions'],
   ['36 pressure admission omits expired collection','loader','collect();while(budgetBytes-ledger.snapshot().totalBytes<48*1048576&&collect()){}','void 0;','expiredCapacityAssertions'],
+  ['43 queued refresh eviction deletes delivered look','loader','if(!oldest.delivered&&!oldest.refs)looks.delete(oldest.key);','looks.delete(oldest.key);','refreshEvictionAssertions'],
   ['42 ACK precedes reader cancellation cleanup','runtime','await cancellation;reader.releaseLock();','reader.releaseLock();','workerCancelAssertions'],
 ];
 const r9Mutations=[
@@ -76,6 +77,26 @@ for(const [name,from,to,probe] of [['baseline','','','timeoutAckAssertions'],...
     try{await fixture[probe]((ms:number)=>vi.advanceTimersByTimeAsync(ms));}catch(error){failure=error;}
     if(!from)assert.equal(failure,undefined);
     else{assert.ok(failure instanceof assert.AssertionError,String(failure));assert.doesNotMatch(failure.message,/ANCHOR_DRIFT|SyntaxError|TypeError|ReferenceError/);process.stdout.write('KILLED AssertionError '+name+'\n');}
+  }finally{hook.deregister();Object.assign(nativeGlobal,saved);vi.useRealTimers();}
+},65000);
+
+for(const mutate of [false,true])it(`raw R10 registerHooks ${mutate?'44 unconditional AbortSignal.any':'compatibility baseline'}`,async()=>{
+  vi.useFakeTimers();let applied=0;
+  const nativeGlobal=runInThisContext('globalThis'),saved={setTimeout:nativeGlobal.setTimeout,clearTimeout:nativeGlobal.clearTimeout};
+  nativeGlobal.setTimeout=globalThis.setTimeout;nativeGlobal.clearTimeout=globalThis.clearTimeout;
+  const tag=String(mutate),browser=fixture+'?r10='+tag,target=moduleUrl('runtime')+'?r10='+tag,loader=moduleUrl('loader')+'?r10='+tag;
+  const hook=registerHooks({load(url,context,next){
+    const result=next(url,context);if(result.source==null)return result;let source=typeof result.source==='string'?result.source:new TextDecoder().decode(result.source);
+    if(url===browser||url===loader)for(const name of ['runtime','loader'])source=source.replaceAll(`appearance-raw-${name}.mjs'`,`appearance-raw-${name}.mjs?r10=${tag}'`);
+    if(url===target&&mutate){const from='signal=controller.signal,abort=';assert.equal(source.split(from).length,2,'ANCHOR_DRIFT R10');source=source.replace(from,'signal=options.signal?AbortSignal.any([options.signal,controller.signal]):controller.signal,abort=');applied++;}
+    result.source=source;return result;
+  }});
+  try{
+    const nativeImport=runInThisContext('url=>import(url)',{importModuleDynamically:constants.USE_MAIN_CONTEXT_DEFAULT_LOADER}),browserFixture=await nativeImport(browser);
+    assert.equal(applied,mutate?1:0,'mutation must apply exactly once');let failure;
+    try{await browserFixture.signalCompatibilityAssertions((ms:number)=>vi.advanceTimersByTimeAsync(ms));}catch(error){failure=error;}
+    if(!mutate)assert.equal(failure,undefined);
+    else{assert.ok(failure instanceof assert.AssertionError,String(failure));assert.doesNotMatch(failure.message,/ANCHOR_DRIFT|SyntaxError|TypeError|ReferenceError/);process.stdout.write('KILLED AssertionError 44 unconditional AbortSignal.any\n');}
   }finally{hook.deregister();Object.assign(nativeGlobal,saved);vi.useRealTimers();}
 },65000);
 

@@ -61,7 +61,8 @@ export function createRawRuntime({rootUrl,fetch:fetchFn=globalThis.fetch,buildAt
     check(parts.every(p=>ROLES.includes(p.role))&&new Set(parts.map(p=>p.role)).size===parts.length&&parts.some(p=>p.role==='body'),'parts roles/body');
     check(parts.every(p=>p.need?.kind===(p.role.startsWith('head')?'head':p.role)),'role/kind mismatch');
     check(typeof appearanceHash==='string'&&/^[a-f0-9]{16,64}$/.test(appearanceHash),'appearance hash');
-    const controller=new AbortController(),signal=options.signal?AbortSignal.any([options.signal,controller.signal]):controller.signal;
+    // One controller owns both the Worker cancellation and runtime disposal.
+    const controller=new AbortController(),signal=controller.signal,abort=()=>controller.abort(options.signal.reason);
     const ledger=createRawLedger(reservationBytes);controllers.add(controller);builds.add(ledger);const sources=new Map(),parsed=new Map();
     const getSource=async(hash,type,enc)=>{
       const key=rawPath(hash,type);let task=sources.get(key);
@@ -69,6 +70,7 @@ export function createRawRuntime({rootUrl,fetch:fetchFn=globalThis.fetch,buildAt
       const row=await task;check(row.enc===enc,'conflicting raw accounting');return row;
     };
     try {
+      if(options.signal?.aborted)abort();else options.signal?.addEventListener('abort',abort,{once:true});
       const file=await download(base.pathname.split('/').pop(),16384,1048576,undefined,ledger,signal),root=parseJson(file.bytes);
       validateAppearanceRoot(root);const descriptors=validateRawDescriptors(root);ledger.reserve('root',file.bytes.length*8);
       const selected=new Map();let encoded=file.enc;
@@ -112,7 +114,7 @@ export function createRawRuntime({rootUrl,fetch:fetchFn=globalThis.fetch,buildAt
       };
       signal.throwIfAborted();await buildAtlas(plan,ledger,{...options,signal},publish);signal.throwIfAborted();
       return {paletteRevision,palettePending:Number(stale()),skippedLayers:plan.skippedLayers,workerPeakBytes:ledger.snapshot().peakBytes};
-    }finally{peak=Math.max(peak,ledger.snapshot().peakBytes);ledger.clear();sources.clear();parsed.clear();builds.delete(ledger);controllers.delete(controller);}
+    }finally{options.signal?.removeEventListener('abort',abort);peak=Math.max(peak,ledger.snapshot().peakBytes);ledger.clear();sources.clear();parsed.clear();builds.delete(ledger);controllers.delete(controller);}
   }
   return {buildLook,async readyPalettes(keys){const tasks=keys?keys.map(k=>pendingPalettes.get(k)).filter(Boolean):[...pendingPalettes.values()];await Promise.all(tasks);return {revision,errors:[...paletteErrors]};},
     snapshot:()=>({paletteRevision:revision,palettePending:pendingPalettes.size,paletteErrors:[...paletteErrors],workerPeakBytes:peak,totalBytes:[...builds].reduce((n,l)=>n+l.snapshot().totalBytes,0)+palettes.size*1024}),
