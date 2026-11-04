@@ -2172,7 +2172,7 @@ function compatibleCardTargets(cardItem) {
   return inventoryItems.flatMap((item) => {
     if (
       item.category !== 'equipment' ||
-      !item.equippable ||
+      !item.equippable || item.equipped ||
       !hasInventoryIdentity(inventoryIdentityOf(item))
     ) return [];
     const equipment = window.roAssetResolver?.resolveEquipmentAsset(item);
@@ -10300,7 +10300,7 @@ document.addEventListener('dblclick', async (event) => {
     && hasInventoryIdentity(cardIdentity)
     && item.dataset.category === 'equipment')
     action = 'card';
-  if (!['use', 'equip', 'unequip'].includes(action)) {
+  if (!['use', 'equip', 'unequip', 'card'].includes(action)) {
     item.classList.remove('pending');
     setItemActionNotice('此道具目前沒有可用操作');
     return;
