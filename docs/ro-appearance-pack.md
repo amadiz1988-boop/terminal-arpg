@@ -105,6 +105,24 @@ try {
 loader.dispose();
 ```
 
+每幀畫面用 actor，不要每幀呼叫 `loader.scene`：
+
+```js
+import { createRawAppearanceActor } from './appearance-raw-loader.mjs';
+// 每個外觀一個 actor，共用同一個 loader。update／draw 都是同步，不等 worker。
+const actor = createRawAppearanceActor({ loader, ctx, parts, appearanceHash });
+requestAnimationFrame(() => {
+  ctx.clearRect(0, 0, canvas.width, canvas.height); // 整張畫布每幀清一次
+  const { hit, count, error } = actor.update({ action: 'ATTACK1', dir: 0, frame });
+  actor.draw({ x, y }); // 回傳 false 表示這個 actor 還沒有任何一格可畫
+});
+await actor.destroy();
+```
+
+合成圖以 (action,dir,frame) 快取在主執行緒；第一次要某個 action 時整個 action 預取，要求的那格最先。沒拿到時 `hit:false`、畫面保留上一格；缺件在 `error` 回報且不每幀重試。預設留 4 組 action，淘汰整組只送一則 release。lease 記在 worker 同一本 96 MiB 帳。`loader.scene` 與 `createRawAppearanceScene` 每次都是 worker 來回，只給預覽／單張用。
+
+ACT 邊界照原廠 `Loaders/Action.js`：動作數不設上限，宣告數量 × 每筆最小 4 bytes 不得超過剩餘 bytes。圖層照 `Renderer/Entity/EntityRender.js:1066–1092`：index<0 或 SPR 沒有該格時跳過該層、其他層照畫；`-1` 以外的跳過數記在 `inspectRawAct().skippedLayers`、`scene.skippedLayers`、`snapshot().skippedLayers`。
+
 支援 roles `body,hair,headTop,headMid,headBottom,robe,weapon,shield,weapon_trail`，各最多一個、body 必填。head* 的 need.kind=`head`；hair 的 id 是先經 root.hairMap[sex] 轉出的 physical style；robe 使用 job/sex/id；weapon／shield／weapon_trail 使用 job/sex/**exact upstream suffix name**，不是裝備 item ID。API 不自動建立 RAF、不接戰鬥狀態、不改 S10。可選 `createRawAppearanceScene({loader,canvas})` 提供 update/draw/destroy；其 draw 會清除 canvas，四角色同屏應由同一個呼叫端畫布先 clear 一次再畫四個 scene.image，不可連呼四個 controller.draw 冒充同屏。
 
 動作基底：`stand:0,walk:8,sit:16,PICKUP:24,attack:32,ATTACK1:40,HURT:48,FREEZE:56,DIE:64,FREEZE2:72,ATTACK2:80,ATTACK3:88,SKILL:96`。**attack:32 仍是 READYFIGHT，不是攻擊**。方向0–7，ACT action 依原廠 modulo，frame 依各層 authored count clamp。只有髮／頭飾做 main-anchor 校正；shield／robe 前後與 weapon_trail 照 EntityRender。

@@ -15,6 +15,15 @@ import { rawCheck as check } from './appearance-raw-schema.mjs';
 // SKILL 96: :173 SKILL = 12.
 export const RAW_ACTIONS = Object.freeze({ stand:0, walk:8, sit:16, PICKUP:24, attack:32,
   ATTACK1:40, HURT:48, FREEZE:56, DIE:64, FREEZE2:72, ATTACK2:80, ATTACK3:88, SKILL:96 });
+// An action record is at least its u32 frame count (RBL Loaders/Action.js readAnimations).
+const RAW_ACT_ACTION_BYTES = 4;
+/** SPR frame a layer draws, or -1 when it draws nothing. RBL EntityRender.js renderLayer
+ * returns for index<0 and for an absent frame instead of failing the whole sprite. */
+export function rawLayerFrame(spr, index, type) {
+  if (index < 0) return -1;
+  const i = index + (type ? spr.indexedCount : 0), limit = type ? spr.frames.length : spr.indexedCount;
+  return i<limit?i:-1;
+}
 function cursor(bytes) {
   check(bytes instanceof Uint8Array && bytes.length <= 8 * 1048576, 'binary size');
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength); let pos = 0;
@@ -52,8 +61,9 @@ export function inspectRawAct(bytes, spr) {
   const c = cursor(bytes); check(c.u8() === 65 && c.u8() === 67, 'ACT magic');
   const minor = c.u8(), major = c.u8(), version = major * 10 + minor;
   check([11,20,21,22,23,24,25].includes(version), 'ACT version');
-  const count = c.u16(); check(count > 0 && count <= 104, 'ACT action count'); c.take(10);
-  const actions = []; let total = 0;
+  // RBL Loaders/Action.js readActions has no action ceiling, only the bytes it can read.
+  const count = c.u16(); check(count>0&&count*RAW_ACT_ACTION_BYTES<=bytes.length-c.pos-10, 'ACT action count'); c.take(10);
+  const actions = []; let total = 0, skipped = 0;
   for (let a = 0; a < count; a++) {
     const n = c.u32(); total += n; check(total <= 8192, 'ACT frame count'); const frames = [];
     for (let f = 0; f < n; f++) {
@@ -66,7 +76,7 @@ export function inspectRawAct(bytes, spr) {
         if (version >= 25) { c.i32(); c.i32(); }
         check([0,1].includes(mirror) && [0,1].includes(type) && [scaleX,scaleY].every(v => Number.isFinite(v) && Math.abs(v) <= 64), 'ACT transform');
         check(Math.abs(x) <= 32768 && Math.abs(y) <= 32768, 'ACT position');
-        check(index >= -1 && (index < 0 || index < (type ? spr.frames.length - spr.indexedCount : spr.indexedCount)), 'ACT sprite index');
+        if(index!==-1&&rawLayerFrame(spr,index,type)<0)skipped++;
         layers.push([index,type,x,y,mirror,scaleX,scaleY,rotation,color]);
       }
       if (version >= 20) c.i32();
@@ -78,7 +88,7 @@ export function inspectRawAct(bytes, spr) {
   }
   if (version >= 21) { const sounds = c.i32(); check(sounds >= 0 && sounds <= 4096, 'ACT sound count'); c.take(sounds * 40); }
   if (version >= 22) for (const action of actions) { const interval = c.f32() * 25; check(Number.isFinite(interval) && interval > 0, 'ACT interval'); action.interval = interval; }
-  check(c.pos === bytes.length, 'ACT trailing bytes'); return { actions };
+  check(c.pos === bytes.length, 'ACT trailing bytes'); return { actions, skippedLayers:skipped };
 }
 export function convertRawFrame(spr, index, palette = spr.palette) {
   const frame = spr.frames[index]; check(frame, 'missing SPR frame'); if(frame.indexed) check(palette?.length === 1024, 'PAL size');

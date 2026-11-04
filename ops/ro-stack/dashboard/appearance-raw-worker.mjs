@@ -2,6 +2,8 @@ import { createRawRuntime } from './appearance-raw-runtime.mjs';
 import { rawCheck as check } from './appearance-raw-schema.mjs';
 import { paintCommand } from './appearance-paperdoll.mjs';
 
+// Reused across composites: allocating three canvases per frame kept the worker's GC busy.
+let source,scratch;
 export function rasterComposite(commands,ledger) {
   let left=Infinity,top=Infinity,right=-Infinity,bottom=-Infinity,maxFrame=0;
   for(const c of commands) {
@@ -17,9 +19,9 @@ export function rasterComposite(commands,ledger) {
   const width=Math.max(1,right-left),height=Math.max(1,bottom-top),bytes=width*height*4;
   check(width<=2048&&height<=2048,'composite dimensions');
   const key='raster-scratch';ledger.reserve(key,bytes+maxFrame*3,true);
-  let output,source,scratch;
+  let output;
   try {
-    output=new OffscreenCanvas(width,height);source=new OffscreenCanvas(1,1);scratch=new OffscreenCanvas(1,1);
+    output=new OffscreenCanvas(width,height);source??=new OffscreenCanvas(1,1);scratch??=new OffscreenCanvas(1,1);
     const ctx=output.getContext('2d');ctx.imageSmoothingEnabled=false;ctx.translate(-left,-top);
     for(const c of commands){source.width=c.sprite.width;source.height=c.sprite.height;source.getContext('2d').putImageData(new ImageData(c.sprite.rgba,c.sprite.width,c.sprite.height),0,0);paintCommand(ctx,{...c,image:source},()=>scratch);}
     const canvas=output;output=null;
@@ -27,11 +29,11 @@ export function rasterComposite(commands,ledger) {
   } finally {if(output)output.width=output.height=0;if(source)source.width=source.height=0;if(scratch)scratch.width=scratch.height=0;ledger.remove(key);}
 }
 
-async function cloneRaster(raster) {
+async function cloneRaster(raster,{compositeOnly=false}={}) {
   const images=[];let image;
   try {
     image=await createImageBitmap(raster.canvas);
-    for(const s of raster.sprites)images.push(await createImageBitmap(new ImageData(s.rgba,s.width,s.height)));
+    if(!compositeOnly)for(const s of raster.sprites)images.push(await createImageBitmap(new ImageData(s.rgba,s.width,s.height)));
     return {image,images};
   } catch(error){image?.close();for(const image of images)image.close();throw error;}
 }
@@ -43,7 +45,7 @@ if(typeof self!=='undefined'&&typeof self.postMessage==='function'&&typeof docum
     try {
       const {id,method,args}=data;check(Number.isSafeInteger(id),'RPC id');
       if(method==='init'){check(!runtime,'worker already initialized');runtime=createRawRuntime({...args,composite:rasterComposite,cloneComposite:cloneRaster});self.postMessage({id,value:true});return;}
-      check(runtime&&['scene','release','snapshot','readyPalettes','dispose'].includes(method),'RPC method');
+      check(runtime&&['scene','release','releaseMany','snapshot','readyPalettes','dispose'].includes(method),'RPC method');
       const value=await runtime[method](args);
       try {self.postMessage({id,value},value?.image?[value.image,...value.images]:[]);}
       catch(error){

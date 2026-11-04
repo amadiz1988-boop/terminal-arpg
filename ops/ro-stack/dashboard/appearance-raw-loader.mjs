@@ -19,12 +19,14 @@ export function createRawAppearanceLoader({rootUrl,budgetBytes,workerFactory=()=
   // Observe eager init failures even when no API is awaited; keep ready rejected.
   ready.catch(()=>{});
   async function release(scene){if(!leases.delete(scene))return;closeScene(scene);await call('release',scene.lease);}
-  return {async scene(options){await ready;const scene=await call('scene',options);leases.add(scene);return scene;},release,
+  // One RPC for a whole evicted action: one reply per frame would stack up in a single main-thread frame.
+  async function releaseAll(scenes){const owned=scenes.filter(scene=>leases.delete(scene));for(const scene of owned)closeScene(scene);if(owned.length)await call('releaseMany',owned.map(scene=>scene.lease));}
+  return {async scene(options){await ready;const scene=await call('scene',options);leases.add(scene);return scene;},release,releaseAll,
     async readyPalettes(){await ready;return call('readyPalettes');},async snapshot(){await ready;return call('snapshot');},
     dispose(){if(!disposed)stop(Error('Appearance raw loader disposed'));} };
 }
 
-/** Optional explicit-frame controller for S10; no RAF or game-state integration.
+/** One-shot preview: every update is a worker round trip. Per-frame drawing uses createRawAppearanceActor.
  * Draws the worker's cached raster, without another main-thread decoded cache.
  */
 export function createRawAppearanceScene({loader,canvas}={}) {
@@ -37,4 +39,66 @@ export function createRawAppearanceScene({loader,canvas}={}) {
   },
     draw({x=0,y=0,scale=1}={}){ctx.clearRect(0,0,canvas.width,canvas.height);if(!current||destroyed)return;ctx.save();ctx.imageSmoothingEnabled=false;ctx.translate(x,y);ctx.scale(scale,scale);ctx.drawImage(current.image,current.bounds.left,current.bounds.top);ctx.restore();},
     async destroy(){destroyed=true;generation++;if(current){const old=current;current=null;await loader.release(old);}} };
+}
+
+/** Per-frame actor for S10. update/draw are synchronous and never wait on the worker, like RBL
+ * EntityRender.js renderElement drawing already-loaded files each frame. Composites are held by
+ * (action,dir,frame); the first request for an action prefetches all of it, requested frame first.
+ * A miss keeps the last frame on screen. Leases stay in the worker's single 96MiB ledger.
+ * Caller clears the canvas once per frame, then update()+draw() per actor; one actor per appearance.
+ * @param {{loader:object,ctx:CanvasRenderingContext2D,parts:object[],appearanceHash:string,maxActions?:number}} options
+ */
+export function createRawAppearanceActor({loader,ctx,parts,appearanceHash,maxActions=4}={}) {
+  const sets=new Map();let current=null,active=null,destroyed=false,hits=0,misses=0,rpcs=0,watching=false;
+  function releasable(scene){if(scene===current){scene.orphan=true;return false;}return true;}
+  function drop(scene){if(releasable(scene))loader.release(scene).catch(()=>{});}
+  function closeSet(set){set.dead=true;const scenes=[...set.frames.values()].filter(releasable);set.frames.clear();if(scenes.length)loader.releaseAll(scenes).catch(()=>{});}
+  function watchPalette(revision){
+    if(watching)return;watching=true;
+    loader.readyPalettes().then(ready=>{
+      watching=false;if(destroyed||ready.revision===revision)return;
+      for(const [key,set] of sets)if(set!==active){sets.delete(key);closeSet(set);}
+      if(active)active.task=refill(active).catch(error=>{active.error=error;});
+    }).catch(()=>{watching=false;});
+  }
+  async function fetchFrame(set,frame){
+    rpcs++;const scene=await loader.scene({parts,appearanceHash,action:set.action,dir:set.dir,frame,compositeOnly:true});
+    if(set.dead||destroyed){loader.release(scene).catch(()=>{});return;}
+    // RBL clamps each file's own frame count, so the action lasts as long as its longest part.
+    set.count=Math.max(...Object.values(scene.frames).map(f=>f.count));
+    const index=Math.min(frame,set.count-1),old=set.frames.get(index);set.frames.set(index,scene);if(old)drop(old);
+    if(scene.palettePending)watchPalette(scene.paletteRevision);
+  }
+  async function fill(set,start){
+    await fetchFrame(set,start);
+    for(let n=1;n<set.count&&!set.dead&&!destroyed;n++){const i=(Math.min(start,set.count-1)+n)%set.count;if(!set.frames.has(i))await fetchFrame(set,i);}
+  }
+  async function refill(set){for(const i of set.frames.keys()){if(set.dead||destroyed)return;await fetchFrame(set,i);}}
+  function open(action,dir,frame){const set={action,dir,frames:new Map(),count:0,dead:false,error:null};set.task=fill(set,frame).catch(error=>{set.error=error;});return set;}
+  return {
+    update({action='stand',dir=0,frame=0}={}){
+      if(destroyed)return {hit:false,count:0,error:'Appearance raw actor destroyed'};
+      const key=`${action}:${dir}`;let set=sets.get(key);
+      if(set){sets.delete(key);sets.set(key,set);}
+      else{
+        set=open(action,dir,frame);sets.set(key,set);
+        for(const [k,old] of sets){if(sets.size<=maxActions)break;if(old!==set){sets.delete(k);closeSet(old);}}
+      }
+      active=set;
+      const scene=set.count?set.frames.get(Math.min(frame,set.count-1)):null;
+      if(scene){hits++;if(scene!==current){const old=current;current=scene;if(old?.orphan)loader.release(old).catch(()=>{});}}
+      else misses++;
+      return {hit:Boolean(scene),count:set.count,error:set.error?.message??null};
+    },
+    draw({x=0,y=0,scale=1}={}){
+      if(!current||destroyed)return false;
+      ctx.save();ctx.imageSmoothingEnabled=false;ctx.translate(x,y);ctx.scale(scale,scale);ctx.drawImage(current.image,current.bounds.left,current.bounds.top);ctx.restore();return true;
+    },
+    async settled(){await Promise.all([...sets.values()].map(set=>set.task));},
+    snapshot:()=>({hits,misses,rpcs,actions:sets.size}),
+    async destroy(){
+      destroyed=true;const old=current;current=null;
+      for(const set of sets.values())closeSet(set);sets.clear();active=null;
+      if(old?.orphan)await loader.release(old).catch(()=>{});
+    } };
 }

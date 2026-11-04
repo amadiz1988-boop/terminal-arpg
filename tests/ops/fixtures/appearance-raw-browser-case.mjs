@@ -7,27 +7,32 @@ import { createRawRuntime, createRawLedger } from '../../../ops/ro-stack/dashboa
 import { inspectRawSpr, inspectRawAct, convertRawFrame } from '../../../ops/ro-stack/dashboard/appearance-raw-binary.mjs';
 // Independent hand-encoded SPR2.1 / ACT2.5. Three sprites, only the first two
 // are referenced; every action has distinct anchors/counts. No licensed bytes.
-export function binaries(anchorOffset=0) {
+/** @param {number} [anchorOffset] @param {{actions?:number,oob?:number|null}} [options] */
+export function binaries(anchorOffset=0,{actions=104,oob=null}={}) {
   const spr=Buffer.alloc(8+3*8+1024);spr.write('SP');spr[2]=1;spr[3]=2;spr.writeUInt16LE(3,4);
   for(let i=0;i<3;i++){const p=8+i*8;spr.writeUInt16LE(2,p);spr.writeUInt16LE(1,p+2);spr.writeUInt16LE(2,p+4);spr[p+6]=1;spr[p+7]=i+1;}
   spr.set([11,22,33,0],spr.length-1024+4);spr.set([44,55,66,0],spr.length-1024+8);
-  const chunks=[],header=Buffer.alloc(16);header.write('AC');header[2]=5;header[3]=2;header.writeUInt16LE(104,4);chunks.push(header);
-  for(let a=0;a<104;a++) {
+  const chunks=[],header=Buffer.alloc(16);header.write('AC');header[2]=5;header[3]=2;header.writeUInt16LE(actions,4);chunks.push(header);
+  for(let a=0;a<actions;a++) {
     const count=2+(a%2),n=Buffer.alloc(4);n.writeUInt32LE(count);chunks.push(n);
     for(let f=0;f<count;f++) {
-      const b=Buffer.alloc(36+44+8+16);b.writeUInt32LE(1,32);let p=36;
-      for(const v of [3+a,4+f,f%2,0]){b.writeInt32LE(v,p);p+=4;}
-      b.set([255,255,255,255],p);p+=4;b.writeFloatLE(1,p);p+=4;b.writeFloatLE(1,p);p+=4;
-      p+=16;b.writeInt32LE(-1,p);p+=4;b.writeInt32LE(1,p);p+=4;p+=4;
+      // oob prepends one layer whose sprite index the three-frame SPR cannot satisfy.
+      const layers=[...(oob===a?[99]:[]),f%2];
+      const b=Buffer.alloc(36+44*layers.length+8+16);b.writeUInt32LE(layers.length,32);let p=36;
+      for(const index of layers){
+        for(const v of [3+a,4+f,index,0]){b.writeInt32LE(v,p);p+=4;}
+        b.set([255,255,255,255],p);p+=4;b.writeFloatLE(1,p);p+=4;b.writeFloatLE(1,p);p+=4;p+=16;
+      }
+      b.writeInt32LE(-1,p);p+=4;b.writeInt32LE(1,p);p+=4;p+=4;
       b.writeInt32LE(a+anchorOffset,p);p+=4;b.writeInt32LE(f+10+anchorOffset,p);chunks.push(b);
     }
   }
-  chunks.push(Buffer.alloc(4));const intervals=Buffer.alloc(104*4);for(let a=0;a<104;a++)intervals.writeFloatLE(4+a/8,a*4);chunks.push(intervals);
+  chunks.push(Buffer.alloc(4));const intervals=Buffer.alloc(actions*4);for(let a=0;a<actions;a++)intervals.writeFloatLE(4+a/8,a*4);chunks.push(intervals);
   return {spr,act:Buffer.concat(chunks)};
 }
 const hash=b=>createHash('sha256').update(b).digest('hex').slice(0,16);
-export function rawBrowserStore({deferPalette=false}={}) {
-  const files=new Map(),calls=[],body=binaries(),head=binaries(7),palette=Buffer.from(body.spr.subarray(-1024));palette[4]=199;
+export function rawBrowserStore({deferPalette=false,bodyBinary={}}={}) {
+  const files=new Map(),calls=[],body=binaries(0,bodyBinary),head=binaries(7),palette=Buffer.from(body.spr.subarray(-1024));palette[4]=199;
   const put=(bytes,type,family)=>{const rel=type==='json'?`shard/r-${family}.${hash(bytes)}.json`:`raw/${hash(bytes)}.${type}`;const enc=brotliCompressSync(bytes).length;files.set(rel,{bytes,enc});return {rel,hash:hash(bytes),enc};};
   const s=put(body.spr,'spr'),a=put(body.act,'act'),ha=put(head.act,'act'),pal=put(palette,'pal');
   const entry={s:s.hash,se:s.enc,a:a.hash,ae:a.enc},headEntry={...entry,a:ha.hash,ae:ha.enc};
@@ -69,4 +74,23 @@ export async function browserAssertions() {
   assert.throws(()=>inspectRawAct(store.body.act.subarray(0,-1),spr),/boundary/);
   runtime.dispose();assert.equal(runtime.snapshot().totalBytes,0);
   const ledger=createRawLedger(32);ledger.reserve('lease',16,true);ledger.reserve('frame',16);ledger.reserve('composite',16);assert.equal(ledger.get('frame'),undefined);assert.equal(ledger.snapshot().totalBytes,32);assert.equal(ledger.snapshot().evictions,1);assert.throws(()=>ledger.reserve('other',17),/MEMORY_BUDGET/);ledger.clear();assert.equal(ledger.snapshot().totalBytes,0);
+}
+// RBL Loaders/Action.js reads whatever count the header declares; EntityRender.js renderLayer
+// drops a layer whose frame is absent. Expected values are hand-counted from binaries() above.
+export async function skipAssertions() {
+  const {spr,act}=binaries(0,{oob:40}),sprite=inspectRawSpr(spr);
+  assert.equal(inspectRawAct(binaries(0,{actions:109}).act,inspectRawSpr(binaries(0,{actions:109}).spr)).actions.length,109);
+  assert.equal(inspectRawAct(act,sprite).skippedLayers,2,'action 40 has two frames with one absent layer each');
+  const forged=Buffer.from(binaries().act);forged.writeUInt16LE(65535,4);assert.throws(()=>inspectRawAct(forged,sprite),/ACT action count/);
+  const store=rawBrowserStore({bodyBinary:{oob:40}}),{runtime}=probeRuntime(store);
+  const scene=await runtime.scene({parts:store.parts.slice(0,1),appearanceHash:'d'.repeat(16),action:'ATTACK1',dir:0,frame:0});
+  assert.deepEqual(scene.commands.map(c=>[c.role,c.x,c.y]),[['body',43,4]],'the sibling layer still draws');
+  assert.equal(scene.skippedLayers,1);assert.equal(runtime.snapshot().skippedLayers,1);
+  runtime.dispose();
+  // Composite-only leases bill the composite alone: a 16 byte raster moves the ledger by 16.
+  const store2=rawBrowserStore();let lastLease=0;
+  const billed=createRawRuntime({...store2,composite:()=>({bytes:16,bounds:{left:0,top:0,right:2,bottom:2},close(){}}),cloneComposite:()=>({image:{}})});
+  const warm=await billed.scene({parts:store2.parts.slice(0,1),appearanceHash:'8'.repeat(16),compositeOnly:true});billed.release(warm.lease);lastLease=billed.snapshot().totalBytes;
+  const leased=await billed.scene({parts:store2.parts.slice(0,1),appearanceHash:'8'.repeat(16),compositeOnly:true});
+  assert.equal(billed.snapshot().totalBytes-lastLease,16);billed.release(leased.lease);billed.dispose();
 }

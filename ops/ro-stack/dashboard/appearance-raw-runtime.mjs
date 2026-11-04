@@ -1,6 +1,6 @@
 import { validateAppearanceRoot, parseJson } from './appearance-pack.mjs';
 import { rawCheck as check, rawEncodedLimit, rawPath, rawShardRelsFor, validateRawDescriptors, validateRawShard, resolveRawReference } from './appearance-raw-schema.mjs';
-import { RAW_ACTIONS, inspectRawSpr, inspectRawAct, convertRawFrame } from './appearance-raw-binary.mjs';
+import { RAW_ACTIONS, inspectRawSpr, inspectRawAct, convertRawFrame, rawLayerFrame } from './appearance-raw-binary.mjs';
 
 // A single LRU covers source bytes, conservative parsed-metadata reservations,
 // lazy RGBA frames, raster composites AND outstanding transferred image leases.
@@ -20,12 +20,12 @@ export function createRawLedger(budget = 96 * 1048576) {
     snapshot:() => ({totalBytes:total,peakBytes:peak,budgetBytes:budget,entries:rows.size,evictions}) };
 }
 const ROLES = ['body','hair','headTop','headMid','headBottom','robe','weapon','shield','weapon_trail'];
-/** @param {{rootUrl:string,fetch?:typeof globalThis.fetch,budgetBytes?:number,composite:(commands:object[],ledger:ReturnType<typeof createRawLedger>)=>{bytes:number,bounds:object,close?:()=>void},cloneComposite:(raster:object)=>{image:unknown,images?:unknown[]}|Promise<{image:unknown,images?:unknown[]}>}} options */
+/** @param {{rootUrl:string,fetch?:typeof globalThis.fetch,budgetBytes?:number,composite:(commands:object[],ledger:ReturnType<typeof createRawLedger>)=>{bytes:number,bounds:object,close?:()=>void},cloneComposite:(raster:object,options:{compositeOnly:boolean})=>{image:unknown,images?:unknown[]}|Promise<{image:unknown,images?:unknown[]}>}} options */
 export function createRawRuntime({rootUrl,fetch:fetchFn = globalThis.fetch,budgetBytes,composite,cloneComposite}) {
   const base = new URL(rootUrl); check(/^root\.[a-f0-9]{16}\.json$/.test(base.pathname.split('/').pop()),'root URL');
   check(typeof composite === 'function' && typeof cloneComposite === 'function', 'worker raster backend required');
   const ledger = createRawLedger(budgetBytes), cache = new Map(), pendingPalettes = new Map(), paletteErrors = new Map();
-  let root, descriptors, rootEnc = 0, revision = 0, sequence = 0, hits = 0, conversions = 0, closed = false;
+  let root, descriptors, rootEnc = 0, revision = 0, sequence = 0, hits = 0, conversions = 0, skippedLayers = 0, closed = false;
   const cached = key => { if (!ledger.get(key)) return; return cache.get(key); };
   function put(key,bytes,value,pinned=false) { check(!closed,'loader disposed');ledger.reserve(key,bytes,pinned,() => { cache.delete(key);value?.close?.(); });cache.set(key,value);return value; }
   async function download(rel,maxEncoded,maxRaw,expectedEnc) {
@@ -91,8 +91,8 @@ export function createRawRuntime({rootUrl,fetch:fetchFn = globalThis.fetch,budge
     if(pal){const key=rawPath(ref.palette.p,'pal');ledger.pin(key,true);locks.add(key);}
     return {...parsed,palette:pal?.bytes ?? parsed.spr.palette,palKey:pal?ref.palette.p:'embedded'};
   }
-  /** @param {{parts:Array<{role:string,need:object}>,action?:string,dir?:number,frame?:number,appearanceHash:string}} options */
-  async function scene({parts,action='stand',dir=0,frame=0,appearanceHash}) {
+  /** @param {{parts:Array<{role:string,need:object}>,action?:string,dir?:number,frame?:number,appearanceHash:string,compositeOnly?:boolean}} options */
+  async function scene({parts,action='stand',dir=0,frame=0,appearanceHash,compositeOnly=false}) {
     check(!closed,'loader disposed');check(Array.isArray(parts)&&parts.length>0&&parts.length<=9,'parts count');
     check(parts.every(p=>ROLES.includes(p.role)) && new Set(parts.map(p=>p.role)).size===parts.length && parts.some(p=>p.role==='body'),'parts roles/body');
     check(Object.hasOwn(RAW_ACTIONS,action)&&Number.isInteger(dir)&&dir>=0&&dir<8&&Number.isSafeInteger(frame)&&frame>=0,'action/direction/frame');
@@ -113,14 +113,16 @@ export function createRawRuntime({rootUrl,fetch:fetchFn = globalThis.fetch,budge
         const behind=dir>1&&dir<6,robeFront=dir>=3&&dir<=5;
         const order=[...(behind?['shield']:[]),...(!robeFront?['robe']:[]),'body','hair','headMid','headTop','headBottom',...(robeFront?['robe']:[]),'weapon','weapon_trail',...(!behind?['shield']:[])];
         const depth={body:150,hair:300,headMid:350,headTop:450,headBottom:550,weapon:500,weapon_trail:500,shield:behind?-1:550,robe:robeFront?(action==='sit'?800:650):(action==='sit'?-100:1)};
-        const height=role=>{const p=rows.find(p=>p.role===role),l=p?.frame.l.filter(l=>l[0]>=0).at(-1);return l?p.spr.frames[l[0]+(l[1]?p.spr.indexedCount:0)].height*l[6]+(role==='robe'?l[3]:0):0;};
+        const height=role=>{const p=rows.find(p=>p.role===role),l=p?.frame.l.filter(l=>rawLayerFrame(p.spr,l[0],l[1])>=0).at(-1);return l?p.spr.frames[rawLayerFrame(p.spr,l[0],l[1])].height*l[6]+(role==='robe'?l[3]:0):0;};
         if(height('robe')&&height('body')&&height('robe')+(action==='sit'?0:25)>height('body')+64) depth.robe=robeFront?(action==='sit'?150:251):(action==='sit'?-450:-300);
-        const commands=[],frames={};let anchor=null;
+        const commands=[],frames={};let anchor=null,skipped=0;
         for(const role of order) {
           const p=rows.find(p=>p.role===role);if(!p)continue;frames[role]={index:p.index,count:p.count,anchor:p.frame.a,interval:p.interval};
           for(const l of p.frame.l) {
-            const [idx,type,x,y,mirror,scaleX,scaleY,rotation,color]=l;if(idx<0)continue;
-            const i=idx+(type?p.spr.indexedCount:0), f=p.spr.frames[i];if(!f.width||!f.height)continue;
+            const [idx,type,x,y,mirror,scaleX,scaleY,rotation,color]=l,i=rawLayerFrame(p.spr,idx,type);
+            // RBL EntityRender.js renderLayer: nothing to draw for this layer, siblings still draw.
+            if(i<0){if(idx!==-1)skipped++;continue;}
+            const f=p.spr.frames[i];if(!f.width||!f.height)continue;
             const fk=`rgba:${p.ref.entry.s}:${i}:${p.palKey}`;let sprite=cached(fk);
             if(!sprite){ledger.reserve(fk,f.width*f.height*4,true,()=>cache.delete(fk));try{sprite=convertRawFrame(p.spr,i,p.palette);conversions++;cache.set(fk,sprite);}catch(error){ledger.remove(fk);throw error;}}
             ledger.pin(fk,true);locks.add(fk);
@@ -134,17 +136,19 @@ export function createRawRuntime({rootUrl,fetch:fetchFn = globalThis.fetch,budge
         const raster=composite(commands,ledger);
         const sprites=[...new Set(commands.map(c=>c.sprite))],imageBytes=raster.bytes+sprites.reduce((n,s)=>n+s.rgba.byteLength,0);
         const bytes=imageBytes+key.length*2+256+commands.length*384+Object.keys(frames).length*128;
-        try {result=put(key,bytes,{...raster,bytes,imageBytes,sprites,frames,commands:commands.map(({sprite,...c})=>({...c,imageIndex:sprites.indexOf(sprite),sprite:{width:sprite.width,height:sprite.height}}))});}
+        skippedLayers+=skipped;
+        try {result=put(key,bytes,{...raster,bytes,imageBytes,rasterBytes:raster.bytes,skippedLayers:skipped,sprites,frames,commands:commands.map(({sprite,...c})=>({...c,imageIndex:sprites.indexOf(sprite),sprite:{width:sprite.width,height:sprite.height}}))});}
         catch(error){raster.close?.();throw error;}
       }
       ledger.pin(key,true);locks.add(key);
-      const lease=`lease:${++sequence}`;ledger.reserve(lease,result.imageBytes,true);
-      try { const {image,images=[]}=await cloneComposite(result);return {image,images,lease,frames:result.frames,commands:result.commands.map(c=>({...c,image:images[c.imageIndex]})),bounds:result.bounds,paletteRevision:revision,palettePending:pendingPalettes.size}; }
+      const lease=`lease:${++sequence}`;ledger.reserve(lease,compositeOnly?result.rasterBytes:result.imageBytes,true);
+      try { const {image,images=[]}=await cloneComposite(result,{compositeOnly});return {image,images,lease,frames:result.frames,commands:compositeOnly?[]:result.commands.map(c=>({...c,image:images[c.imageIndex]})),bounds:result.bounds,skippedLayers:result.skippedLayers,paletteRevision:revision,palettePending:pendingPalettes.size}; }
       catch(error){ledger.remove(lease);throw error;}
     } finally {for(const key of locks)if(ledger.get(key))ledger.pin(key,false);}
   }
+  function release(lease){check(typeof lease==='string'&&lease.startsWith('lease:'),'lease');ledger.remove(lease);}
   return {scene,async readyPalettes(){await Promise.all(pendingPalettes.values());return {revision,errors:[...paletteErrors]};},
-    release(lease){check(typeof lease==='string'&&lease.startsWith('lease:'),'lease');ledger.remove(lease);},
-    snapshot:()=>({...ledger.snapshot(),hits,conversions,paletteRevision:revision,palettePending:pendingPalettes.size,paletteErrors:[...paletteErrors],root}),
+    release,releaseMany(list){check(Array.isArray(list),'leases');for(const lease of list)release(lease);},
+    snapshot:()=>({...ledger.snapshot(),hits,conversions,skippedLayers,paletteRevision:revision,palettePending:pendingPalettes.size,paletteErrors:[...paletteErrors],root}),
     dispose(){closed=true;ledger.clear();cache.clear();} };
 }

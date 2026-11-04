@@ -59,18 +59,22 @@
     "secondCopy": false
   },
   "boundsVerification": {
-    "pass": false,
-    "strictRejectedPairs": 48,
+    "pass": true,
+    "strictRejectedPairs": 0,
     "testedActSprPairs": 29259,
-    "passedActSprPairs": 29211,
+    "passedActSprPairs": 29259,
     "strictSprites": 4522,
     "independentSpriteFrames": 86124,
     "sourcePathsShaVerified": 39465,
-    "allLegacyBytesCompared": 32315
+    "allLegacyBytesCompared": 32315,
+    "skippedAbsentLayers": {
+      "pairs": 47,
+      "layers": 2688,
+      "evidence": "r4-parser-rejects.json"
+    }
   },
   "blockers": [
-    "48 strict ACT/SPR parser rejections; see r3b-parser-rejects.json",
-    "Representative browser full-frame performance acceptance remains unproven; parent owns M46"
+    "Central review and real-device acceptance pending; deployment not authorized"
   ],
   "deferred": [
     {
@@ -118,13 +122,16 @@
     "privateEvidence": "r3b-dep2-manifest.json",
     "sha256": "a583b01db054e84b703305e6143f8cfe476d268dc48cdf98ed20854e6ba4265b",
     "fileCount": 62975,
-    "contains": "Runtime-relative file paths, exact encoded bytes/SHA256, decoded bytes/SHA256, legacy/addition flags; machine output root remains private evidence."
+    "contains": "Runtime-relative file paths, exact encoded bytes/SHA256, decoded bytes/SHA256, legacy/addition flags; machine output root remains private evidence.",
+    "boundsSupersededBy": "r4-parser-rejects.json"
   },
   "generator": {
     "command": "node --max-old-space-size=1024 r3b-record.mjs",
     "helperSha256": "d04d59dd6b3875e8a024a4cbf692032ebb7e584d17bce63cc4258ca63843cc3f",
     "producer": "scripts/build-ro-appearance.mjs --raw-v3 (existing runRawBuild API)",
     "producerSha256": "ea5baa32e05a0abbddd0d303b8ad77d16ea62c9cf426b3322623db323b48822d",
-    "sourceSelectorSha256": "2ef17bc885653aa497ff3b7a1ef5ae29fe305ceee63162ea54558e4dfed6240e"
+    "sourceSelectorSha256": "2ef17bc885653aa497ff3b7a1ef5ae29fe305ceee63162ea54558e4dfed6240e",
+    "statusCommand": "node r4-record.mjs",
+    "statusHelperSha256": "34051461ec11ba01137755c63ac41320c74b41ea1265f7aa5120319c56f5c1cc"
   }
 }
