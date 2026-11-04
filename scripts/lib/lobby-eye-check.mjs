@@ -56,7 +56,8 @@ export async function checkLobbyEyeRecovery({mode, transform = (_p, text) => tex
         const fetch = window.fetch.bind(window);
         window.fetch = async (...args) => {
           const response = await fetch(...args);
-          if (!String(args[0]).includes('/api/state-stream')) return response;
+          const url = args[0] instanceof Request ? args[0].url : args[0].toString();
+          if (!url.includes('/api/state-stream')) return response;
           const reader = response.body.getReader();
           const body = new ReadableStream({
             start(controller) {
@@ -144,7 +145,8 @@ export async function checkLobbyEye({transform = (_p, text) => text, shotDir, st
     await page.mouse.click(...chest);
     await page.locator('.lobby-film-reaction.is-on').waitFor({state: 'attached'});
     assert.equal(await page.locator('.lobby-film-reaction.is-on').count(), 1, 'CHEST_REACTS_FIRST');
-    assert.ok(await time() < 5, 'CHEST_NEVER_SHOCKS'); await key(false);
+    assert.ok(await time() < 5, 'CHEST_NEVER_SHOCKS'); await key(true);
+    await page.clock.runFor(3000); await key(false); // pointer recovery applies to reactions too
     await page.locator('.lobby-film-reaction').evaluate(v => v.dispatchEvent(new Event('ended')));
     await pulse(1);
     await page.mouse.click(4, 120); await key(true);

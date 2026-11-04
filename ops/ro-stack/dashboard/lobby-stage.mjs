@@ -417,7 +417,7 @@ export function mountLobbyStage(panel) {
   };
 
   const mount = () => {
-    stage = el('div', 'lobby-stage'); ui = buildControls(); eye = lobbyEye(ui.eye);
+    stage = el('div', 'lobby-stage'); ui = buildControls(); eye = lobbyEye(ui.eye, panel);
     ui.bar.addEventListener('click', onClick);
     document.addEventListener('click', onOutside);
     panel.prepend(stage, ui.bar); // the side rail (P1-D) lives in the same panel

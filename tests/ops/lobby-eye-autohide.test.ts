@@ -43,7 +43,10 @@ it.each(['chat', 'taken', 'empty'])('recovers hidden HUD through the public lobb
 const mutants = [
   {name: 'delete three-second deadline', file: 'lobby-eye.mjs', from: 'timer = setTimeout(hide, 3000);', to: '', reason: 'RETURN_KEY_HIDDEN'},
   {name: 'cooldown click starts shock', file: 'lobby-npc-registry.mjs', from: 'active || Date.now() - lastShockEnd < SHOCK_CLICK_COOLDOWN_MS', to: 'active', reason: 'COOLDOWN_NEVER_STARTS_SHOCK'},
-  {name: 'delete lobby outcome wiring', file: 'lobby-stage.mjs', from: 'onClickOutcome: outcome => eye?.onClickOutcome(outcome), ', to: '', reason: 'RETURN_KEY_VISIBLE'},
+  {name: 'delete lobby outcome wiring', file: 'lobby-stage.mjs', from: 'onClickOutcome: outcome => eye?.onClickOutcome(outcome), ', to: '', reason: 'RETURN_KEY_HIDDEN'},
+  {name: 'let revealed key steal original click', file: 'lobby-eye.mjs', from: "if (button.classList.contains('is-autohidden')) event.target.setPointerCapture(event.pointerId);", to: '', reason: 'HIDDEN_STAGE_STARTS_SHOCK'},
+  ...['chat', 'empty'].map(mode => ({name: 'delete independent pointerdown with ' + mode, file: 'lobby-eye.mjs', from: "panel.addEventListener('pointerdown', onPointerDown, true);", to: '', reason: 'USER_CAN_RESTORE_RETURN_KEY', mode})),
+  {name: 'hide system dialogs again', file: 'lobby-stage.css', from: '/* Hidden mode suppresses asynchronous chrome, never system dialogs or their actions. */', to: 'body.lobby-live.lobby-eye-off :is([role="dialog"], [role="alertdialog"], #stateStreamTakenDialog), body.lobby-live.lobby-eye-off :is([role="dialog"], [role="alertdialog"], #stateStreamTakenDialog) * { visibility: hidden !important; pointer-events: none !important; }', reason: 'SESSION_TAKEOVER_ACTION_REACHABLE', mode: 'taken'},
 ];
 it.each(mutants)('kills registerHooks memory mutation: $name', mutation => {
   const target = new URL('../../ops/ro-stack/dashboard/' + mutation.file, import.meta.url).href;
@@ -60,8 +63,10 @@ it.each(mutants)('kills registerHooks memory mutation: $name', mutation => {
       return {format: 'module', shortCircuit: true, source: 'export default ' + JSON.stringify(source.replace(mutation.from, mutation.to))};
     }});
     const {default: source} = await import(target);
-    const {checkLobbyEye} = await import(${JSON.stringify(new URL('../../scripts/lib/lobby-eye-check.mjs', import.meta.url).href)});
-    await checkLobbyEye({transform: (p, text) => p === '/' + mutation.file ? source : text});
+    const {checkLobbyEye, checkLobbyEyeRecovery} = await import(${JSON.stringify(new URL('../../scripts/lib/lobby-eye-check.mjs', import.meta.url).href)});
+    const transform = (p, text) => p === '/' + mutation.file ? source : text;
+    if (mutation.mode) await checkLobbyEyeRecovery({mode: mutation.mode, transform});
+    else await checkLobbyEye({transform});
   `;
   const result = spawnSync(process.execPath, ['--max-old-space-size=1024', '--input-type=module', '-e', script], {
     cwd: fileURLToPath(new URL('../../', import.meta.url)), encoding: 'utf8', timeout: 90000,

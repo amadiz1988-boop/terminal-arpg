@@ -1,6 +1,6 @@
 // The lobby owns hidden mode; the registry alone decides shock/reaction/cooldown.
 // One replaceable deadline, no media-completion or polling path can bring the key back.
-export function lobbyEye(button) {
+export function lobbyEye(button, panel) {
   let timer = null, off = false;
   const clear = () => { if (timer !== null) clearTimeout(timer); timer = null; };
   const visible = shown => {
@@ -14,6 +14,13 @@ export function lobbyEye(button) {
     clear(); visible(true);
     timer = setTimeout(hide, 3000);
   };
+  const onPointerDown = event => {
+    if (!off) return;
+    // Revealing under the finger must not steal this gesture's click from the film.
+    if (button.classList.contains('is-autohidden')) event.target.setPointerCapture(event.pointerId);
+    reveal();
+  };
+  panel.addEventListener('pointerdown', onPointerDown, true);
   visible(true);
   return {
     toggle(hidden) {
@@ -25,6 +32,6 @@ export function lobbyEye(button) {
       if (kind === 'shock') hide();
       else if (kind === 'cooldown') reveal();
     },
-    dispose() { off = false; clear(); visible(true); },
+    dispose() { panel.removeEventListener('pointerdown', onPointerDown, true); off = false; clear(); visible(true); },
   };
 }
