@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { runClassicAppInContext } from '../../scripts/lib/classic-app-fixture.mjs';
 import {loadDashboardCore} from '../../scripts/lib/load-dashboard-core.mjs';
+import { ITEM_ACTIONS } from '../../ops/ro-stack/command-table.mjs';
 
 const dash = (name: string) => readFileSync(new URL(`../../ops/ro-stack/dashboard/${name}`, import.meta.url), 'utf8');
 const app = dash('app.js');
@@ -20,7 +21,7 @@ function rig() {
     if (!nodes.has(key)) nodes.set(key, { textContent: '', addEventListener() {} });
     return nodes.get(key);
   };
-  const c = vm.createContext({ console, AbortController, performance, crypto: { randomUUID },
+  const c = vm.createContext({ GhostIslandItemActions: Object.freeze([...ITEM_ACTIONS]), console, AbortController, performance, crypto: { randomUUID },
     setTimeout: (fn: () => void, ms: number) => { timers.set(++serial, { fn, ms }); return serial; },
     clearTimeout: (id: number) => timers.delete(id), $: node,
     document: { addEventListener: (name: string, handler: (event: object) => unknown) => events.set(name, handler) },
