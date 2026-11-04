@@ -71,7 +71,7 @@ async function harness(t, db, { context = admin, origin = true, viewers = 0, noV
     assert.equal(await route(new URL(`http://127.0.0.1${path}`), { method, body }, {}), true);
     return responses.at(-1);
   };
-  return { call, dir,
+  return { call, dir, route,
     unload: (body = { accountId: ACCOUNT, requestId: randomUUID() }, id = CHAR) => call('POST', `/api/admin/characters/${id}/unload`, body),
     reload: (body = { accountId: ACCOUNT, requestId: randomUUID() }, id = CHAR) => call('POST', `/api/admin/characters/${id}/reload`, body),
     result: (requestId, id = CHAR) => call('GET', `/api/admin/characters/${id}/lifecycle-commands/${requestId}`) };
@@ -262,6 +262,13 @@ test('read and method boundaries', { timeout: 30000 }, async t => {
   assert.equal(db.audits.length, 0, 'reads write no audit');
   const noAdmin = await harness(t, world(), { context: null });
   assert.equal((await noAdmin.result(randomUUID())).status, 403);
+});
+
+test('an operation name in another case is not this route: nothing is backed up or queued', { timeout: 30000 }, async t => {
+  const db = world(); const { route, dir } = await harness(t, db);
+  const url = new URL(`http://127.0.0.1/api/admin/characters/${CHAR}/UNLOAD`);
+  assert.equal(await route(url, { method: 'POST', body: { accountId: ACCOUNT, requestId: randomUUID() } }, {}), false);
+  nothingHappened(db, 'UNLOAD'); assert.deepEqual(await backups(dir), []);
 });
 
 test('the GM fixture route still refuses a real player, whatever this path allows', { timeout: 30000 }, async t => {

@@ -15,6 +15,7 @@ const specs = [
   ['backup-failure-ignored', TRANSPORT, "catch { throw new AdminRecoveryError(503, 'BACKUP_FAILED'); }", 'catch { backupId = requestId; }', 'backup failure stops the unload'],
   ['backup-default-tables', TRANSPORT, ', tables: ADMIN_CHARACTER_BACKUP_TABLES }', ' }', 'unload of a real resident character'],
   ['backup-ignores-tables', RESCUE, 'for (const table of tableNames) {', "for (const table of ['char', 'persistent_agent_state', 'inventory', 'storage', 'persistent_agent_command']) {", 'unload of a real resident character'],
+  ['operation-any-case', RESCUE, '([0-9a-fA-F-]{36}))$/);', '([0-9a-fA-F-]{36}))$/i);', 'an operation name in another case'],
   ['no-transport-context', TRANSPORT, "if (context.context !== 'ADMIN_TRANSPORT')", 'if (false)', 'unload refused: wrong transport context'],
   ['no-admin-check', TRANSPORT, 'const context = authorizeAdminRecovery(input);', 'const context = input.adminContext ?? {};', 'unload refused: origin refused'],
   ['unknown-field-accepted', TRANSPORT, "Object.keys(body).some(key => key !== 'accountId' && key !== 'requestId') ||", '', 'unload refused: unknown field'],

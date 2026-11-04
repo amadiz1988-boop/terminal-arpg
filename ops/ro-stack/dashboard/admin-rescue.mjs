@@ -328,7 +328,7 @@ export function createAdminRescueRoute({ resolveContext, originAllowed, requestB
   return async (url, request, response) => {
     assertHandlerNativeWaitAllowed('handleAdminRescueRequest');
     if (await lifecycle(url, request, response)) return true;
-    const characterMatch = url.pathname.match(/^\/api\/admin\/characters\/(\d{1,10})\/(unload|reload|lifecycle-commands\/([0-9a-f-]{36}))$/i);
+    const characterMatch = url.pathname.match(/^\/api\/admin\/characters\/(\d{1,10})\/(unload|reload|lifecycle-commands\/([0-9a-fA-F-]{36}))$/);
     if (characterMatch) {
       try { await characterLifecycleRoute(characterMatch, request, response); }
       catch (error) {
