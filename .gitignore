@@ -54,6 +54,8 @@ next-env.d.ts
 /public/ro/client/**/*.spr
 /public/ro/client/**/*.act
 /public/ro/client/**/*.grf
+# GND-derived layouts are licensed too; only the private hash record is tracked.
+/public/ro/client/ground/
 /ops/ro-stack/dashboard/assets/pets/**/*.png
 /ops/ro-stack/dashboard/assets/pets/**/*.jpg
 /ops/ro-stack/dashboard/assets/pets/**/*.webp

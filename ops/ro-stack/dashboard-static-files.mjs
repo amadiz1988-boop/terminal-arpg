@@ -285,6 +285,7 @@ const browserFiles = [
   "npc-visual-manifest.js",
   "odin-eye.css",
   "odin-eye.js",
+  "odin-ground.js",
   "original-minimap.js",
   "panel-subtabs.js",
   "paperdoll-fit.js",
