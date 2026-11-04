@@ -23,8 +23,8 @@
  "scope": {
   "projectSkills": 348,
   "mobSkills": 286,
-  "skillEffectCount": 334,
-  "evaluatedSkillEffectCount": 331,
+  "skillEffectCount": 336,
+  "evaluatedSkillEffectCount": 333,
   "extraEffects": [
    "0",
    "1",
@@ -32,7 +32,7 @@
    "ef_arrow_projectile"
   ]
  },
- "effectCount": 291,
+ "effectCount": 293,
  "undefinedEffects": [
   "172",
   "173",
@@ -79,10 +79,10 @@
   "ef_anklesnare",
   "srcAID"
  ],
- "requestedCount": 773,
- "fileCount": 769,
- "totalBytes": 64716387,
- "sourceBytes": 55791970,
+ "requestedCount": 785,
+ "fileCount": 781,
+ "totalBytes": 64751843,
+ "sourceBytes": 55989106,
  "missingCount": 4,
  "missing": [
   {
@@ -1575,6 +1575,186 @@
    "refs": [
     "440/0"
    ]
+  },
+  {
+   "path": "texture/effect/asura1.tga.png",
+   "bytes": 1284,
+   "sha256": "2c6cc21f434a8e85039a3b53e117f7538ab95232326a2ae73339295357a2a4cc",
+   "grf": "data0.grf",
+   "sourceGrfPath": "data/texture/effect/asura1.tga",
+   "sourceBytes": 16428,
+   "sourceSha256": "2c05babdbaeee81f68e313d46c659c64adc15b27537e1a1ba51bf8fbc9682507",
+   "refs": [
+    "328/2",
+    "328/3"
+   ],
+   "width": 64,
+   "height": 64
+  },
+  {
+   "path": "texture/effect/asura11.tga.png",
+   "bytes": 4076,
+   "sha256": "fb8238e6989d5e4d9e341598c8b3291542a8f089c2118f25c96df639e7939fd6",
+   "grf": "data0.grf",
+   "sourceGrfPath": "data/texture/effect/asura11.tga",
+   "sourceBytes": 16428,
+   "sourceSha256": "069b2e5d972044dbc2b36e37b3040bdf29d4fee2e97058ec2c17b4dab859bcf4",
+   "refs": [
+    "510/2",
+    "510/3"
+   ],
+   "width": 64,
+   "height": 64
+  },
+  {
+   "path": "texture/effect/asura12.tga.png",
+   "bytes": 4096,
+   "sha256": "4aa8a890cb1a8c7ee66f0ba9f04a4494efa988765e2d015a44c088754797fadc",
+   "grf": "data0.grf",
+   "sourceGrfPath": "data/texture/effect/asura12.tga",
+   "sourceBytes": 16428,
+   "sourceSha256": "21c44549205e17fd7cd2cd9f4e36f7505f91732060b1f9dca99a4752cb67177c",
+   "refs": [
+    "510/4",
+    "510/5"
+   ],
+   "width": 64,
+   "height": 64
+  },
+  {
+   "path": "texture/effect/asura13.tga.png",
+   "bytes": 4115,
+   "sha256": "2bb4826a5a85fa5184434dc1bcd6d58e486cb05319dc781861bac2ffaf064d9f",
+   "grf": "data0.grf",
+   "sourceGrfPath": "data/texture/effect/asura13.tga",
+   "sourceBytes": 16428,
+   "sourceSha256": "024d5722eb684afee714d11607bca67c267bfabd6a03c6edf8e65a35f7b20806",
+   "refs": [
+    "510/6",
+    "510/7"
+   ],
+   "width": 64,
+   "height": 64
+  },
+  {
+   "path": "texture/effect/asura14.tga.png",
+   "bytes": 4095,
+   "sha256": "e1cd6bb1ec2c0a0a6e36db6ec632db90e4dc3f0a3e6e6fd4d9d0c06512b2d801",
+   "grf": "data0.grf",
+   "sourceGrfPath": "data/texture/effect/asura14.tga",
+   "sourceBytes": 16428,
+   "sourceSha256": "5239c590eaf53578407eba2fd28ac320947c755ec72dee00412c924c08e7c3d0",
+   "refs": [
+    "510/8",
+    "510/9"
+   ],
+   "width": 64,
+   "height": 64
+  },
+  {
+   "path": "texture/effect/asura15.tga.png",
+   "bytes": 4099,
+   "sha256": "ec453729c8ebe3fd09c09c6d5d970f14e092a13d2e50022c4e5c3e9853a2f925",
+   "grf": "data0.grf",
+   "sourceGrfPath": "data/texture/effect/asura15.tga",
+   "sourceBytes": 16428,
+   "sourceSha256": "6b480ed59fa01bc617a5f6f550f2382e90324ea3887f34803558f30353b01506",
+   "refs": [
+    "510/10",
+    "510/11"
+   ],
+   "width": 64,
+   "height": 64
+  },
+  {
+   "path": "texture/effect/asura16.tga.png",
+   "bytes": 4092,
+   "sha256": "87180ce305cacfc783dbf206e941860614c73c18c3b66aaab1d8da11a559a5d3",
+   "grf": "data0.grf",
+   "sourceGrfPath": "data/texture/effect/asura16.tga",
+   "sourceBytes": 16428,
+   "sourceSha256": "0a740b825a775e990bc4aa32ccf2b78f1799eb0d0a913a4c6159f4d7b0666147",
+   "refs": [
+    "510/12",
+    "510/13"
+   ],
+   "width": 64,
+   "height": 64
+  },
+  {
+   "path": "texture/effect/asura2.tga.png",
+   "bytes": 1778,
+   "sha256": "b746bfb01df25b1753b4c91b601dd962c00fb93b63a1acdd8a3d2e3e261b5e3d",
+   "grf": "data0.grf",
+   "sourceGrfPath": "data/texture/effect/asura2.tga",
+   "sourceBytes": 16428,
+   "sourceSha256": "be0f99d33bf6fd5b75d0a285733d0afd89477fd0359b7cad2a229c944b8ab79a",
+   "refs": [
+    "328/4",
+    "328/5"
+   ],
+   "width": 64,
+   "height": 64
+  },
+  {
+   "path": "texture/effect/asura3.tga.png",
+   "bytes": 2159,
+   "sha256": "0433d45280de1e566c5dd4c6db3336dfd79f4cb9e14ae17ea9011e5ac9695322",
+   "grf": "data0.grf",
+   "sourceGrfPath": "data/texture/effect/asura3.tga",
+   "sourceBytes": 16428,
+   "sourceSha256": "a53634fa93e70aa0351ec4c97abbfe59e07d491702195d8a9b97d5fb84eef0e0",
+   "refs": [
+    "328/6",
+    "328/7"
+   ],
+   "width": 64,
+   "height": 64
+  },
+  {
+   "path": "texture/effect/asura4.tga.png",
+   "bytes": 2263,
+   "sha256": "4555a85d57de5b1df0e8681f6d05572cff8a103853ceaa847d3e737574aea34b",
+   "grf": "data0.grf",
+   "sourceGrfPath": "data/texture/effect/asura4.tga",
+   "sourceBytes": 16428,
+   "sourceSha256": "5990276217e3a99df2b1fb13850630d4b4435287ecd7c4ccd718ea68ac9dc0d1",
+   "refs": [
+    "328/8",
+    "328/9"
+   ],
+   "width": 64,
+   "height": 64
+  },
+  {
+   "path": "texture/effect/asura5.tga.png",
+   "bytes": 1644,
+   "sha256": "95199505b3a05a6313d86f6ba45d3a0c4519fdf64da7f3accbc482fdf02733e0",
+   "grf": "data0.grf",
+   "sourceGrfPath": "data/texture/effect/asura5.tga",
+   "sourceBytes": 16428,
+   "sourceSha256": "c4d0932d95d926020d26d11eb79db997f1f83a9b29f6181d28c60a9aededce95",
+   "refs": [
+    "328/10",
+    "328/11"
+   ],
+   "width": 64,
+   "height": 64
+  },
+  {
+   "path": "texture/effect/asura6.tga.png",
+   "bytes": 1755,
+   "sha256": "051b7946a8801dc6fc8758317dd53037d8748133843dc96323de58943127de43",
+   "grf": "data0.grf",
+   "sourceGrfPath": "data/texture/effect/asura6.tga",
+   "sourceBytes": 16428,
+   "sourceSha256": "616052a2a807bb2aa9d1b5af384f126d720d82b91e413be0d1fba7b18f84d288",
+   "refs": [
+    "328/12",
+    "328/13"
+   ],
+   "width": 64,
+   "height": 64
   },
   {
    "path": "texture/effect/autocounter.str.json",
@@ -7296,7 +7476,11 @@
     "313/1",
     "313/2",
     "320/0",
-    "320/1"
+    "320/1",
+    "328/0",
+    "328/1",
+    "510/0",
+    "510/1"
    ],
    "width": 64,
    "height": 64

@@ -118,7 +118,7 @@ void test('pack is byte-identical twice and missing paths are complete and sorte
 void test('closure retains approved scope, excludes unrelated effects and includes arrow SPR plus ACT', () => {
   const t = loadSelectedTable();
   assert.equal(t.scope.projectSkills, 348); assert.equal(t.scope.mobSkills, 286);
-  assert.equal(t.scope.skillEffectCount, 334);
+  assert.equal(t.scope.skillEffectCount, 336);
   assert.ok(!Object.hasOwn(t.effects, 'ef_abc_abyss_dagger'));
   assert.ok(t.undefinedEffects.includes('srcAID'), 'measurement variable is not invented into an effect');
   const { requests } = collectRequests(t);
@@ -135,18 +135,29 @@ void test('closure includes every Asura job branch from the pinned RBL selector'
     .replace(/^import .*$/gm, '').replace(/^export default /m, 'return '), Object.keys(bindings))(...Object.values(bindings));
   const SK = evaluate(text.SkillConst), JobId = evaluate(text.JobConst);
   const selected = loadSelectedTable();
+  const closure = buildEffectTables(loadEffectSource(), [271], []);
   for (const [job, expected] of [[15, 328], [4016, 510]]) {
     const skills = evaluate(text.SkillEffect, { SK, JobId, EntityManager: { get: () => ({ _job: job }) } });
     assert.deepEqual(skills[271].effectId(123), [expected, 'quake'], `RBL job ${job}`);
     assert.ok(Object.hasOwn(selected.effects, String(expected)), `271 job ${job}: effect ${expected}`);
     assert.ok(!selected.undefinedEffects.includes(String(expected)));
+    assert.ok(Object.hasOwn(closure.effects, String(expected)), `raw closure: job ${job}`);
   }
 });
 
 void test('closure rejects unresolved selectors instead of silently losing effects', () => {
   const source = { meta: {}, text: { ...loadEffectSource().text,
     SkillEffect: 'export default {271: {effectId: actor => lookup(actor)}};' } };
-  assert.throws(() => buildEffectTables(source, [271], []), /Unresolved.*271.*effectId/);
+  for (const selector of ['actor => lookup(actor)', 'actor => [328, lookup(actor)]',
+    'actor => { if (actor) return 328; }', 'actor => []',
+    `actor => ${'['.repeat(34)}328${']'.repeat(34)}`]) {
+    source.text.SkillEffect = `export default {271: {effectId: ${selector}}};`;
+    assert.throws(() => buildEffectTables(source, [271], []), /Unresolved.*271.*effectId/);
+  }
+  source.text.SkillEffect = 'export default {271: {effectId: actor => actor ? [328, "quake"] : [510, "quake"]}};';
+  const resolved = buildEffectTables(source, [271], []);
+  assert.ok(Object.hasOwn(resolved.effects, '328'));
+  assert.ok(Object.hasOwn(resolved.effects, '510'));
 });
 
 void test('public MANIFEST root matching normalizes case before filtering', { timeout: 30000 }, async () => {
@@ -172,7 +183,7 @@ void test('public byte-exact metadata survives autocrlf checkout filters', { tim
     const git = args => execFileSync('git', ['-C', root, ...args], { windowsHide: true, maxBuffer: 4 * 1024 * 1024 });
     const blob = git(['show', `HEAD:${path}`]);
     for (const autocrlf of ['true', 'false'])
-      assert.deepEqual(git(['-c', `core.autocrlf=${autocrlf}`, 'cat-file', '--filters', `--path=${path}`, `HEAD:${path}`]), blob, path);
+      assert.ok(git(['-c', `core.autocrlf=${autocrlf}`, 'cat-file', '--filters', `--path=${path}`, `HEAD:${path}`]).equals(blob), path);
   }
 });
 
@@ -242,6 +253,11 @@ void test('FX mutations die through registerHooks including deleted call lines',
     ['source hash', 'odin-fx-pack.mjs', 'sourceSha256: sha256(source.data)', "sourceSha256: '0'.repeat(64)"],
     ['delete relative sprite pair call', 'odin-fx-pack.mjs', '      for (const name of expand(node.spriteName)) sprite(`data/sprite/이팩트/${name}`, ref);', ''],
     ['delete shadow sprite pair call', 'odin-fx-pack.mjs', "      sprite('data/sprite/shadow', ref);", ''],
+    ['delete selector expansion call line', 'rbl-effect-tables.mjs', "      if (typeof value === 'function') effects.splice(0, 1, ...selectorEffects(value, id, key));", ''],
+    ['delete champion branch', 'rbl-effect-tables.mjs', '...alternatives(node.whenTrue, depth + 1),', ''],
+    ['delete monk branch', 'rbl-effect-tables.mjs', '...alternatives(node.whenFalse, depth + 1),', ''],
+    ['selector silently unresolved', 'rbl-effect-tables.mjs', '    return unresolved();', '    return [];'],
+    ['delete manifest normalization call', 'odin-fx-pack.mjs', "const key = normalize(c[1] ?? '');", "const key = c[1] ?? '';"],
   ];
   for (const [name, file, from, to] of mutations) {
     const url = new URL(`./lib/${file}`, import.meta.url);
@@ -253,7 +269,7 @@ void test('FX mutations die through registerHooks including deleted call lines',
     }});`;
     const env = { ...process.env }; delete env.NODE_TEST_CONTEXT;
     const result = spawnSync(process.execPath, ['--max-old-space-size=768', '--import', `data:text/javascript,${encodeURIComponent(hook)}`,
-      '--test', '--test-timeout=30000', '--test-name-pattern=^(STR |BMP |five |pack |closure |FUNC |public )', fileURLToPath(import.meta.url)],
+      '--test', '--test-isolation=none', '--test-timeout=30000', '--test-name-pattern=^(STR |BMP |five |pack |closure |FUNC |public )', fileURLToPath(import.meta.url)],
     { env, encoding: 'utf8', timeout: 45000, windowsHide: true, maxBuffer: 4 * 1024 * 1024 });
     assert.ifError(result.error); assert.match(result.stdout + result.stderr, /MUTATION_APPLIED/);
     assert.equal(result.status, 1, `${name}: ${result.stdout}\n${result.stderr}`);

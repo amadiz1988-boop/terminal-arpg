@@ -1,6 +1,7 @@
 // Evaluate pinned RBL tables as written, as rbl-sound-tables does. No renderer/FUNC is executed.
 import { readFileSync } from 'node:fs';
 import { compileFunction } from 'node:vm';
+import ts from 'typescript';
 import { gitBlobId, decodeFileName } from './rbl-sound-tables.mjs';
 
 const fixture = new URL('../fixtures/rbl-fx-b6ee6af5/', import.meta.url);
@@ -38,6 +39,39 @@ function serialize(value) {
   return typeof value === 'string' ? decodeFileName(value) : value;
 }
 
+// Collect both sides of job-dependent returns without calling EntityManager or a renderer.
+// Only finite literal alternatives are supported; new upstream forms must fail closed.
+function selectorEffects(selector, skill, field) {
+  const unresolved = () => { throw new Error(`Unresolved SkillEffect ${skill}.${field}: ${selector}`); };
+  const ast = ts.createSourceFile('selector.js', `const selector = (${selector});`, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
+  if (ast.parseDiagnostics.length) unresolved();
+  let fn = ast.statements[0]?.declarationList?.declarations[0]?.initializer;
+  while (fn && ts.isParenthesizedExpression(fn)) fn = fn.expression;
+  if (!fn || !(ts.isArrowFunction(fn) || ts.isFunctionExpression(fn))) unresolved();
+  let expression = fn.body;
+  if (ts.isBlock(expression)) {
+    const statements = expression.statements;
+    if (!statements.length || statements.slice(0, -1).some(node => !ts.isVariableStatement(node)) ||
+        !ts.isReturnStatement(statements.at(-1))) unresolved();
+    expression = statements.at(-1).expression;
+  }
+  let remaining = 128;
+  const alternatives = (node, depth = 0) => {
+    if (!node || depth > 32 || --remaining < 0) return unresolved();
+    if (ts.isNumericLiteral(node)) return [Number(node.text)];
+    if (ts.isStringLiteralLike(node)) return [node.text];
+    if (ts.isParenthesizedExpression(node)) return alternatives(node.expression, depth + 1);
+    if (ts.isArrayLiteralExpression(node)) return node.elements.flatMap(child => alternatives(child, depth + 1));
+    if (ts.isConditionalExpression(node)) return [
+      ...alternatives(node.whenTrue, depth + 1), ...alternatives(node.whenFalse, depth + 1),
+    ];
+    return unresolved();
+  };
+  const effects = alternatives(expression);
+  if (!effects.length) unresolved();
+  return effects;
+}
+
 export function buildEffectTables(source, projectIds, mobIds, approvedIds = null) {
   const { text, meta } = source;
   const SK = run(text.SkillConst), JobId = run(text.JobConst);
@@ -47,7 +81,9 @@ export function buildEffectTables(source, projectIds, mobIds, approvedIds = null
   for (const id of [...projectIds, ...mobIds]) {
     for (const [key, value] of Object.entries(skillEffects[id] ?? {})) {
       if (!/effectId/i.test(key)) continue;
-      for (const effect of [value].flat()) {
+      const effects = [value].flat();
+      if (typeof value === 'function') effects.splice(0, 1, ...selectorEffects(value, id, key));
+      for (const effect of effects) {
         if (typeof effect === 'number' || typeof effect === 'string') base.add(String(effect));
       }
     }

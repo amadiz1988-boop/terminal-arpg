@@ -147,8 +147,8 @@ export async function openClient(root) {
   const lines = createInterface({ input: stream, crlfDelay: Infinity });
   for await (const line of lines) {
     const c = line.split(',');
-    if (!c[1]?.startsWith('data')) continue;
-    const key = normalize(c[1]);
+    const key = normalize(c[1] ?? '');
+    if (!key.startsWith('data/')) continue;
     const row = { path: key, safe: c[2], grf: c[3], bytes: Number(c[4]), sha256: c[5] };
     if (!entries.has(key) || c[9] === '1') entries.set(key, row);
   }
