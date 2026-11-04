@@ -12,6 +12,7 @@ import vm from 'node:vm';
 import { createCombatLog, combatEventLine } from '../ops/ro-stack/dashboard/combat-log-push.mjs';
 import * as combatAudioModule from '../ops/ro-stack/dashboard/combat-audio.mjs';
 import * as combatProfileModule from '../ops/ro-stack/dashboard/combat-act-profile.mjs';
+import * as damageFxModule from '../ops/ro-stack/dashboard/damage-fx-view.mjs';
 import { createLookAssets } from '../ops/ro-stack/dashboard/ro-look-assets.mjs';
 import { base, events, item, epoch, atMs as A } from './fixtures/g285-combat-frame.mjs';
 import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
@@ -77,6 +78,7 @@ const kill = (at, patch = {}) => item(++cs, { eventType: 'MONSTER_KILL', atMs: a
 
 class Node {
   children = []; dataset = {}; textContent = ''; className = ''; title = ''; style = { setProperty() {} };
+  setAttribute(name, value) { this[name] = value; }
   classList = { add() {}, contains: () => false, toggle() {}, remove() {} };
   append(...nodes) { for (const node of nodes) { node.parent = this; this.children.push(node); this.onAppend?.(node); } }
   insertBefore(node, reference) { node.parent = this; this.children.splice(this.children.indexOf(reference), 0, node); this.onAppend?.(node); }
@@ -95,14 +97,18 @@ const lookAssets = createLookAssets({ equipment: equipment.entries });
 
 // The page on a virtual clock: one animation frame per millisecond (so a cue at an integer ms is drawn at that ms),
 // none while the tab is hidden. Odin's Eye is not loaded.
-function page({ look = { job: THIEF, sex: 1, weapon: 1201, shield: 0 }, context = 'running' } = {}) {
+function page({ look = { job: THIEF, sex: 1, weapon: 1201, shield: 0 }, context = 'running', eyeOpen = false } = {}) {
   const clock = { t: A, frames: [], hidden: [] };
-  const rows = { log: [], sound: [], started: [], picture: [], urls: [], untimedFloats: 0 };
-  const nodes = { '#log': new Node(), '#logLatency': new Node(), '#damageFloatLayer': new Node() };
+  const rows = { log: [], sound: [], started: [], picture: [], urls: [], untimedFloats: 0, numbers: [], eyeNumbers: [] };
+  const nodes = { '#log': new Node(), '#logLatency': new Node(), '#damageFloatLayer': new Node(), '#eyeDamageLayer': new Node() };
   nodes['#log'].onAppend = node => rows.log.push([clock.t, node.children[1]?.textContent ?? node.textContent, node.dataset.combatEventId ?? null,
     node.dataset.combatSegments ?? null]);
-  nodes['#damageFloatLayer'].onAppend = node => rows.picture.push([clock.t, node.dataset.damageText, node.dataset.damageKind,
-    node.dataset.combatEventId, Number(node.dataset.hitIndex)]);
+  nodes['#damageFloatLayer'].onAppend = node => {
+    rows.picture.push([clock.t, node.dataset.damageText, node.dataset.damageKind, node.dataset.combatEventId, Number(node.dataset.hitIndex)]);
+    rows.numbers.push({ at: clock.t, ...node.dataset, color: node.style.color });
+  };
+  nodes['#eyeDamageLayer'].onAppend = node => rows.eyeNumbers.push({ at: clock.t, ...node.dataset, color: node.style.color });
+  const eye = { isOpen: () => eyeOpen, damageLayer: () => nodes['#eyeDamageLayer'], projectDamage: () => ({ x: 120, y: 80 }) };
   const sources = [];
   class Source {
     listeners = new Map(); readyState = 1;
@@ -121,8 +127,8 @@ function page({ look = { job: THIEF, sex: 1, weapon: 1201, shield: 0 }, context 
     CustomEvent: class { constructor(type, init) { this.type = type; this.detail = init.detail; } },
     performance: { now: () => clock.t }, $: key => nodes[key], playerWebObservability: { record() {} },
     requestAnimationFrame: callback => clock.frames.push(callback),
-    __audio: combatAudioModule, __profile: combatProfileModule, __lookAsset: lookAssets.lookAsset, __context: audioContext,
-    __look: look, __rows: rows, sessionStorage: { getItem: () => null, setItem() {} } });
+    __audio: combatAudioModule, __profile: combatProfileModule, __damageFx: damageFxModule, __lookAsset: lookAssets.lookAsset, __context: audioContext,
+    __look: look, __rows: rows, __eye: eye, sessionStorage: { getItem: () => null, setItem() {} } });
   loadDashboardCore({files: ['state-delta'], autoRequires: false, context: c});
   vm.runInContext(read('ops/ro-stack/dashboard/native-log-presentation.js'), c);
   const start = app.indexOf('const nativeLogPresentationState =');
@@ -132,6 +138,7 @@ function page({ look = { job: THIEF, sex: 1, weapon: 1201, shield: 0 }, context 
   const cueWiring = app.slice(cueStart, app.indexOf('\n}', app.indexOf('function presentCombatCue(', cueStart)) + 2)
     .replace("import('/combat-audio.mjs?v=g211-odin-audio-w4')", 'Promise.resolve(__audio)')
     .replace("import('/combat-act-profile.mjs?v=g211-odin-audio-w4')", 'Promise.resolve(__profile)')
+    .replace("import('/damage-fx-view.mjs')", 'Promise.resolve(__damageFx)')
     .replace('void startCombatCues();', 'this.started = startCombatCues();');
   assert.ok(cueStart > 0 && cueWiring.includes('function presentCombatCue('), 'W4 wiring block');
   vm.runInContext(`
@@ -157,6 +164,7 @@ function page({ look = { job: THIEF, sex: 1, weapon: 1201, shield: 0 }, context 
     ${extract('createDamageFloat')}
     ${extract('renderEventDelta')}
     ${cueWiring}
+    odinDamageView = __eye;
     let stateStream = null, stateStreamInterest = null, stateStreamSeenAt = 0;
     let inventoryLoading = false, pushApplyFailed = false, taken = false;
     const stateStreamSession = { isTaken: () => taken, connect: () => ({ token: 'page.a', resume: false }) };
@@ -187,7 +195,8 @@ function page({ look = { job: THIEF, sex: 1, weapon: 1201, shield: 0 }, context 
     sources[0].emit('combat', frame);
     await settle();
   }
-  return { clock, rows, arrive, advance, settle, ready: () => vm.runInContext('started', c) };
+  return { clock, rows, arrive, advance, settle, ready: () => vm.runInContext('started', c),
+    openEye(value) { eyeOpen = value; }, eyeLayer: nodes['#eyeDamageLayer'] };
 }
 
 // Run frames through the page and return the rows relative to T0 of the first event (offset = smallest lag seen).
@@ -201,6 +210,47 @@ async function run(frames, options = {}) {
   for (let i = 0; i < 8; i++) await Promise.resolve();
   return p;
 }
+test('S13 public combat entry: ty13, MISS, Lucky, incoming red and signed skill levels', async t => {
+  const scenarios = [
+    ['critical13', { ty: 13, div: 2, dmg: 101 }, [['50', 'critical'], ['50', 'combo'], ['50', 'critical'], ['101', 'combo']]],
+    ['miss', { dmg: 0 }, [['MISS', 'miss']]],
+    ['lucky', { dmg: 0, ty: 11 }, [['LUCKY', 'lucky']]],
+    ['incoming', { s: MOB, t: SELF, sk: 'mob', tk: 'pc', sc: PORING, tc: 0, dmg: 8 }, [['8', 'enemy']]],
+    ['signed-1', { skl: 19, lv: -1, dmg: 30 }, [['30', 'damage']]],
+    ['signed-2', { skl: 19, lv: -2, dmg: 31 }, [['31', 'damage']]],
+  ];
+  for (const [name, facts, want] of scenarios) await t.test(name, async () => {
+    const at = A + 1000;
+    const p = await run([[at + 40, events([act(at, facts, { source: facts.skl ? 'rathena.clif.skill_damage' : 'rathena.clif.damage' })])]]);
+    const got = p.rows.numbers.map(n => [n.damageText, n.damageType]);
+    console.log('NUMBER_FIXTURE', name, JSON.stringify(p.rows.numbers.map(n => [n.at - T0of(at, 20), n.damageText, n.damageType ?? n.damageKind, n.damageEntity ?? null])));
+    assert.deepEqual(got, want, name);
+    if (name === 'miss') { assert.equal(p.rows.numbers[0].damageEntity, String(SELF)); assert.equal(p.rows.numbers[0].damageFallback, 'msg:0'); }
+    if (name === 'lucky') assert.equal(p.rows.numbers[0].damageEntity, String(MOB));
+    if (name === 'incoming') assert.equal(p.rows.numbers[0].color, 'rgb(255,0,0)');
+  });
+});
+test('S13 public combat entry: opening and closing eye routes each cue to exactly one layer', async t => {
+  t.after(() => { cs = 0; }); // restore the shared frame fixture cursor for the existing W4 cases
+  for (const eyeOpen of [false, true]) await t.test(eyeOpen ? 'open then closed' : 'closed then open', async () => {
+    cs = 0;
+    const p = page({ eyeOpen }), at = A + 1000;
+    await p.ready();
+    await p.arrive(A + 100, base({ ts: A + 100 }), 20);
+    await p.arrive(at + 40, events([act(at, { dmg: 77 })]));
+    await p.advance(T0of(at, 20) + 500);
+    p.openEye(!eyeOpen);
+    await p.arrive(at + 3040, events([act(at + 3000, { dmg: 88 })]));
+    await p.advance(T0of(at + 3000, 20) + 500);
+    const observed = numbers => numbers.map(n => [n.at - T0of(at, 20), n.damageText, n.damageType, n.damageEntity, n.damageLayer]);
+    assert.deepEqual(observed(p.rows.numbers),
+      [[eyeOpen ? 3500 : 500, eyeOpen ? '88' : '77', 'damage', String(MOB), 'log']], 'closed eye draws only LOG numbers');
+    assert.deepEqual(observed(p.rows.eyeNumbers),
+      [[eyeOpen ? 500 : 3500, eyeOpen ? '77' : '88', 'damage', String(MOB), 'eye']], 'open eye draws only scene numbers');
+    assert.equal(p.rows.numbers.length + p.rows.eyeNumbers.length, 2, 'two hit cues never draw twice');
+    assert.equal(p.rows.untimedFloats, 0, 'LOG text never creates an extra number');
+  });
+});
 const T0of = (atMs, offset) => atMs + offset + PLAY_DELAY;
 const sorted = rows => [...rows].sort((a, b) => a[0] - b[0] || String(a[1]).localeCompare(String(b[1])));
 const at0 = (T0, rows) => rows.map(([ms, ...rest]) => [T0 + ms, ...rest]);
@@ -262,7 +312,10 @@ test('C4 a Fabre hits the thief: its own ACT attack sound, the job hit sound and
     [amo, JOB_HIT[THIEF]], ...bodyEvents(THIEF, 'male', ACTION.HURT * 8 + RBL.DIR).map(e => [amo + e.ms, e.file])];
   assert.deepEqual(sorted(p.rows.sound.map(s => [s.whenMs, s.key])), sorted(at0(T0, want)));
   assert.equal(p.rows.log.filter(r => r[2]).length, 0, 'monster-on-player has no LOG grammar yet (W1 REPORT §8.4)');
-  assert.equal(p.rows.picture.length, 0, 'own numbers only, as before');
+  // R2 D31 / F08: incoming damage now draws exactly one red number on the player at the hit cue.
+  assert.equal(p.rows.picture.length, 1, 'incoming damage draws one number');
+  assert.deepEqual(p.rows.numbers.map(n => [n.at - T0, n.damageText, n.damageType, n.damageEntity, n.color]),
+    [[amo, '8', 'enemy', String(SELF), 'rgb(255,0,0)']]);
 });
 
 test('C5 the Poring dies with the last hit: its die ACT sound and the LOG kill row at max(kill, last hit + 200)', async () => {

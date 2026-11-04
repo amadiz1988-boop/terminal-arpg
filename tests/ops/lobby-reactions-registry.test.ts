@@ -204,7 +204,7 @@ describe('a click on the scene', () => {
   it('shocks when react declines', async () => { await scenarios.declined(await registry()); });
   it('a click on a control is neither a reaction nor a shock', async () => { await scenarios.control(await registry()); });
   it('a stage without react (no reactions at all) still shocks', async () => { await scenarios.plain(await registry()); });
-  const REACT = 'if (handle.react?.(event.clientX, event.clientY)) return;';
+  const REACT = "if (handle.react?.(event.clientX, event.clientY)) { policy.notify('reaction'); return; }";
   it.each([
     ['the click never asks react', REACT, '', 'taken'],
     ['react always wins and never lets a click shock', REACT, 'handle.react?.(event.clientX, event.clientY); return;', 'declined'],

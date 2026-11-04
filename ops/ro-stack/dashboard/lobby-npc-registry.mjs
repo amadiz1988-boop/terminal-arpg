@@ -82,7 +82,7 @@ const loadLayout = () => once('layout', () => fetchJson(LAYOUT));
 export const SHOCK_CLICK_COOLDOWN_MS = 5000;
 let lastShockEnd = -Infinity;
 // Media clocks report completion, not a wall-clock estimate of the clip length. A blocked attempt is dropped, never queued.
-function playbackPolicy({canShock = () => true} = {}, timing) {
+function playbackPolicy({canShock = () => true, onClickOutcome} = {}, timing) {
   let active = false, pending = false;
   const finish = () => { if (active) lastShockEnd = Date.now(); active = pending = false; };
   const allowed = () => canShock();
@@ -92,18 +92,20 @@ function playbackPolicy({canShock = () => true} = {}, timing) {
     else if (!pending) finish();
     return true;
   };
-  return {check, finish, click: handle => {
-    if (!allowed()) return;
+  const notify = kind => onClickOutcome?.({kind});
+  return {check, finish, notify, click: handle => {
+    if (!allowed()) { notify('ignored'); return; }
     check(handle.video.currentTime);
-    if (active || Date.now() - lastShockEnd < SHOCK_CLICK_COOLDOWN_MS) return;
+    if (active || Date.now() - lastShockEnd < SHOCK_CLICK_COOLDOWN_MS) { notify('cooldown'); return; }
     handle.shock(); active = true; pending = handle.video.readyState < 1;
+    notify('shock');
   }};
 }
 // Reactions keep their existing precedence and are not subject to the shock click cooldown.
 function bindShock(scene, handle, policy) {
   const onClick = event => {
     if (event.target?.closest?.('button,a,input,select,textarea,[role=button]')) return;
-    if (handle.react?.(event.clientX, event.clientY)) return;
+    if (handle.react?.(event.clientX, event.clientY)) { policy.notify('reaction'); return; }
     policy.click(handle);
   };
   const observe = () => policy.check(handle.video.currentTime);
@@ -200,12 +202,11 @@ const VALKYRIES = Object.freeze(VALKYRIE_FILMS.map(valkyrieShow));
 
 // What the lobby's list shows (user 10/30: "先放七大罪跟兩個Draconia就好"): these groups in this order, each limited to the versions named here (no
 // versions named = every version the group has). The other showcases below keep their stages and their pick() ids, they are just not listed, so they are
-// not in the random pool either. A stored choice that points at a version that is not listed reads as "nothing chosen" (lobby-stage.mjs).
+// not in the random pool either. A stored choice that points at a version that is not listed reads as "nothing chosen" (lobby-stage.mjs). User 11/05: Kafra is not listed.
 export const LOBBY_LIST = Object.freeze([
   Object.freeze({id: 'draconia', versions: Object.freeze(['draconia:v2', 'draconia:v3', 'draconia:v4'])}),
   Object.freeze({id: 'dracolina'}),
   Object.freeze({id: 'guardians'}),
-  Object.freeze({id: 'kafra'}),
 ]);
 // Version ids only: display names, posters, camera pivots and timing belong to the private manifest.
 const DRACONIA = Object.freeze(['draconia:v2', 'draconia:v3', 'draconia:v4']);

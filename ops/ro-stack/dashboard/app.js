@@ -805,7 +805,7 @@ async function loadOfficialDamageAssets() {
     officialDamageAssetsReady = true;
     document.documentElement.classList.add('official-damage-assets');
     document
-      .querySelectorAll('.damage-preview, .damage-preview-reference')
+      .querySelectorAll('.damage-preview-reference')
       .forEach(decorateOfficialDamage);
     if (status) status.textContent = '傷害數字與暴擊特效已啟用';
     requestAnimationFrame(layoutDamageFloatPreview);
@@ -2130,6 +2130,10 @@ function hasInventoryIdentity(identity) {
 }
 function inventoryMatchesIdentity(entry, identity) {
   if (!entry || !identity) return false;
+  if (identity.itemId !== undefined) return Number(entry.itemId) === identity.itemId
+    && (entry.itemKey || '') === identity.itemKey
+    && (Number.isInteger(entry.binId) ? entry.binId : null) === identity.binId
+    && (Number.isInteger(entry.inventoryIndex) ? entry.inventoryIndex : null) === identity.inventoryIndex;
   if (identity.itemKey) return entry.itemKey === identity.itemKey;
   if (identity.inventoryIndex !== null && Number.isInteger(entry.inventoryIndex))
     return Number(entry.inventoryIndex) === identity.inventoryIndex;
@@ -2177,7 +2181,7 @@ function compatibleCardTargets(cardItem) {
   return inventoryItems.flatMap((item) => {
     if (
       item.category !== 'equipment' ||
-      !item.equippable ||
+      !item.equippable || item.equipped ||
       !hasInventoryIdentity(inventoryIdentityOf(item))
     ) return [];
     const equipment = window.roAssetResolver?.resolveEquipmentAsset(item);
@@ -2191,18 +2195,42 @@ function compatibleCardTargets(cardItem) {
   });
 }
 
+// G8L-211 R3 F1: what the picker showed is frozen when it opens. An authoritative push that changes any of it ends the picker (the
+// player chooses again from what is there now); no request is ever built from a slot the player did not see.
+function cardPickerFingerprint(entry) {
+  return JSON.stringify([Number(entry.itemId), entry.inventoryIndex ?? null, Number(entry.refine ?? 0),
+    (entry.cardIds ?? []).map(Number), entry.inventoryGeneration ?? null]);
+}
+function freezeCardPickerEntry(entry) {
+  return Object.freeze({identity: Object.freeze({...inventoryIdentityOf(entry), itemId: Number(entry.itemId)}), fingerprint: cardPickerFingerprint(entry)});
+}
+function cardPickerCurrent(frozen) {
+  const current = lastState?.inventory ?? [];
+  return frozen.every(({identity, fingerprint}) => {
+    const entry = current.find((candidate) => inventoryMatchesIdentity(candidate, identity));
+    return Boolean(entry) && cardPickerFingerprint(entry) === fingerprint;
+  });
+}
+function endCardPicker() {
+  const dialog = $('#cardMergeDialog');
+  if (dialog?.cardPicker) pushedStateWaiters.delete(dialog.cardPicker.watch);
+  if (dialog) dialog.cardPicker = null;
+}
 function closeCardMergeDialog({ restoreFocus = true, clearSelection = true } = {}) {
   const dialog = $('#cardMergeDialog');
-  if (!dialog || dialog.classList.contains('hidden')) return;
+  if (!dialog) return;
+  const wasVisible = !dialog.classList.contains('hidden');
   dialog.classList.add('hidden');
+  endCardPicker();
   if (clearSelection) {
+    dialog.cardIntent = null;
     selectedCardBinId = null;
     selectedCardItemKey = null;
     selectedCardInventoryIndex = null;
     document.querySelectorAll('.inventory-item.card-selected')
       .forEach((entry) => entry.classList.remove('card-selected'));
   }
-  if (restoreFocus && cardMergeReturnFocus instanceof HTMLElement)
+  if (wasVisible && restoreFocus && cardMergeReturnFocus instanceof HTMLElement)
     cardMergeReturnFocus.focus({ preventScroll: true });
   cardMergeReturnFocus = null;
 }
@@ -2217,6 +2245,7 @@ function openCardMergeDialog(cardNode) {
     setItemActionNotice('遊戲伺服器尚未同步此卡片');
     return;
   }
+  const source = freezeCardPickerEntry(cardItem);
   const resolvedCard = window.roAssetResolver?.resolveItemAsset(cardItem);
   selectedCardBinId = identity.binId;
   selectedCardItemKey = identity.itemKey;
@@ -2226,6 +2255,15 @@ function openCardMergeDialog(cardNode) {
   $('#cardMergeTitle').textContent = `插入 ${resolvedCard?.name ?? cardItem.name}`;
   $('#cardMergeDialog').dataset.cardBinId = String(binId);
   const candidates = compatibleCardTargets(cardItem);
+  const frozen = Object.freeze([source, ...candidates.map(({ item }) => freezeCardPickerEntry(item))]);
+  endCardPicker();
+  const picker = {frozen, watch: () => {
+    if (cardPickerCurrent(frozen)) return;
+    closeCardMergeDialog({restoreFocus: false});
+    setItemActionNotice('道具資料已更新，請重新選擇卡片');
+  }};
+  $('#cardMergeDialog').cardPicker = picker;
+  pushedStateWaiters.add(picker.watch);
   $('#cardMergeList').replaceChildren(
     ...(candidates.length ? candidates.map(({ item, equipment, availableSlots, slots }) => {
       const button = document.createElement('button');
@@ -2239,19 +2277,26 @@ function openCardMergeDialog(cardNode) {
       meta.textContent = `可用插槽 ${availableSlots}／${slots}`;
       copy.append(name, meta);
       button.append(copy);
+      const targetIdentity = Object.freeze({...inventoryIdentityOf(item), itemId: Number(item.itemId)});
+      const targetSeen = Object.freeze({refine: Number(item.refine ?? 0), cardIds: Object.freeze((item.cardIds ?? []).map(Number)),
+        inventoryGeneration: item.inventoryGeneration});
       button.addEventListener('click', () => {
-        closeCardMergeDialog({ restoreFocus: false, clearSelection: false });
-        const targetIdentity = inventoryIdentityOf(item);
+        if ($('#cardMergeDialog').cardPicker !== picker || !cardPickerCurrent(frozen)) {
+          closeCardMergeDialog({restoreFocus: false});
+          setItemActionNotice('道具資料已更新，請重新選擇卡片');
+          return;
+        }
         const target = [...document.querySelectorAll('.inventory-item[data-category="equipment"]')]
-          .find((node) => inventoryMatchesIdentity(nodeInventoryIdentity(node), targetIdentity));
+          .find((node) => inventoryMatchesIdentity(nodeInventoryIdentity(node), inventoryIdentityOf(item)));
         if (!target) {
-          selectedCardBinId = null;
-          selectedCardItemKey = null;
-          selectedCardInventoryIndex = null;
+          closeCardMergeDialog({restoreFocus: false});
           setItemActionNotice('裝備資料已更新，請重新選擇卡片');
           return;
         }
+        $('#cardMergeDialog').cardIntent = Object.freeze({source: source.identity, target: targetIdentity, targetSeen, frozen});
+        closeCardMergeDialog({ restoreFocus: false, clearSelection: false });
         target.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true }));
+        if (!pendingItemCommands.has(inventoryIdentityKey(source.identity))) closeCardMergeDialog({restoreFocus: false});
       });
       return button;
     }) : [Object.assign(document.createElement('p'), {
@@ -3241,121 +3286,67 @@ function syncAudioControls() {
   }
 }
 
-function damageFloatMotion(container, node, lane = 0, sequence = 0) {
-  const width = container.clientWidth || 390,
-    height = container.clientHeight || 320,
-    requestedX = (width * audioPrefs.damageFloatPositionX) / 100,
-    requestedY = (height * audioPrefs.damageFloatPositionY) / 100,
-    nodeWidth = Math.max(1, node.offsetWidth) * 1.08,
-    nodeHeight = Math.max(1, node.offsetHeight) * 1.08,
-    halfWidth = nodeWidth / 2,
-    minimumX = halfWidth + 5,
-    maximumX = width - halfWidth - 5,
-    originX =
-      minimumX <= maximumX
-        ? Math.min(maximumX, Math.max(minimumX, requestedX))
-        : width / 2,
-    maximumY = Math.max(5, height - nodeHeight - 5),
-    originY = Math.min(maximumY, Math.max(5, requestedY - lane * 9)),
-    preferredDirection =
-      audioPrefs.damageFloatPositionX < 50
-        ? 1
-        : audioPrefs.damageFloatPositionX > 50
-          ? -1
-          : sequence % 2 === 0
-            ? 1
-            : -1,
-    availableRight = Math.max(0, width - 5 - (originX + halfWidth)),
-    availableLeft = Math.max(0, originX - halfWidth - 5),
-    direction =
-      preferredDirection > 0 &&
-      availableRight < 18 &&
-      availableLeft > availableRight
-        ? -1
-        : preferredDirection < 0 &&
-            availableLeft < 18 &&
-            availableRight > availableLeft
-          ? 1
-          : preferredDirection,
-    desiredDistance =
-      Math.min(112, Math.max(62, width * 0.22)) *
-      (audioPrefs.damageFloatArc / 100),
-    horizontalRoom = direction > 0 ? availableRight : availableLeft,
-    distance = Math.min(desiredDistance, horizontalRoom) * direction,
-    desiredLift = (50 + lane * 9) * (audioPrefs.damageFloatArc / 100),
-    lift = Math.min(desiredLift, Math.max(0, originY - 5)),
-    desiredEndLift = (10 + lane * 9) * (audioPrefs.damageFloatArc / 100),
-    endLift = Math.min(desiredEndLift, Math.max(0, originY - 5));
-  return {
-    originX,
-    originY,
-    midX: Math.round(distance * 0.62),
-    midY: -Math.round(lift),
-    endX: Math.round(distance),
-    endY: -Math.round(endLift),
-  };
-}
-
-function applyDamageFloatMotion(node, container, lane = 0, sequence = 0) {
-  const motion = damageFloatMotion(container, node, lane, sequence);
-  node.style.left = `${motion.originX}px`;
-  node.style.top = `${motion.originY}px`;
-  node.style.setProperty('--damage-mid-x', `${motion.midX}px`);
-  node.style.setProperty('--damage-mid-y', `${motion.midY}px`);
-  node.style.setProperty('--damage-end-x', `${motion.endX}px`);
-  node.style.setProperty('--damage-end-y', `${motion.endY}px`);
-  return motion;
-}
-
 function layoutDamageFloatPreview() {
   const preview = $('#damageFloatPreview');
   if (!preview) return;
-  const samples = [...preview.querySelectorAll('.damage-preview')];
-  let guideMotion;
-  samples.forEach((sample, index) => {
-    sample.classList.remove('preview-running');
-    const motion = applyDamageFloatMotion(sample, preview, index, index);
-    if (!guideMotion) guideMotion = motion;
-  });
-  if (guideMotion) {
-    const positions = {
-      start: [guideMotion.originX, guideMotion.originY],
-      apex: [
-        guideMotion.originX + guideMotion.midX,
-        guideMotion.originY + guideMotion.midY,
-      ],
-      end: [
-        guideMotion.originX + guideMotion.endX,
-        guideMotion.originY + guideMotion.endY,
-      ],
-    };
-    for (const [name, position] of Object.entries(positions)) {
-      const marker = preview.querySelector(`[data-preview-marker="${name}"]`);
-      marker.style.left = `${position[0]}px`;
-      marker.style.top = `${position[1]}px`;
-    }
-    const path = $('#damagePreviewPathLine'),
-      pathCanvas = path.closest('svg');
-    pathCanvas.setAttribute(
-      'viewBox',
-      `0 0 ${preview.clientWidth} ${preview.clientHeight}`,
-    );
-    path.setAttribute(
-      'points',
-      `${positions.start.join(',')} ${positions.apex.join(',')} ${positions.end.join(',')}`,
-    );
-    const reference = preview.querySelector('.damage-preview-reference');
-    reference.style.left = `${guideMotion.originX}px`;
-    reference.style.top = `${guideMotion.originY}px`;
-    const handle = $('#damagePreviewResizeHandle'),
-      previewRect = preview.getBoundingClientRect(),
-      referenceRect = reference.getBoundingClientRect();
-    handle.style.left = `${Math.min(preview.clientWidth - 16, referenceRect.right - previewRect.left + 9)}px`;
-    handle.style.top = `${Math.min(preview.clientHeight - 16, referenceRect.bottom - previewRect.top + 9)}px`;
+  // The numeric view module loads after the page; a settings tab opened before it re-lays out once it arrives.
+  if (!combatCueSinks?.preview) return void combatCuesStarted?.then(() => combatCueSinks?.preview && layoutDamageFloatPreview());
+  const { motion, pose, mount, frames } = combatCueSinks.preview,
+    width = preview.clientWidth,
+    height = preview.clientHeight,
+    guide = (time) => {
+      const { left, top } = pose(motion({ type: 'damage' }, time), { width, height, prefs: audioPrefs });
+      return [left, top];
+    },
+    positions = { start: guide(0), apex: guide(500), end: guide(1500) };
+  for (const [name, position] of Object.entries(positions)) {
+    const marker = preview.querySelector(`[data-preview-marker="${name}"]`);
+    marker.style.left = `${position[0]}px`;
+    marker.style.top = `${position[1]}px`;
   }
-  void preview.offsetWidth;
-  samples.forEach((sample) => sample.classList.add('preview-running'));
+  const path = $('#damagePreviewPathLine'),
+    pathCanvas = path.closest('svg');
+  pathCanvas.setAttribute('viewBox', `0 0 ${width} ${height}`);
+  path.setAttribute(
+    'points',
+    `${positions.start.join(',')} ${positions.apex.join(',')} ${positions.end.join(',')}`,
+  );
+  const reference = preview.querySelector('.damage-preview-reference');
+  // Grey reference = a 13 px digit at its starting RBL size 4 (Damage.js:588), relative to the 500% default, centered like the number.
+  reference.style.fontSize = `${(13 * 4 * audioPrefs.damageFloatScale) / 500}px`;
+  reference.style.transform = 'translate(-50%, -50%)';
+  reference.style.left = `${positions.start[0]}px`;
+  reference.style.top = `${positions.start[1]}px`;
+  const handle = $('#damagePreviewResizeHandle'),
+    previewRect = preview.getBoundingClientRect(),
+    referenceRect = reference.getBoundingClientRect();
+  handle.style.left = `${Math.min(width - 16, referenceRect.right - previewRect.left + 9)}px`;
+  handle.style.top = `${Math.min(height - 16, referenceRect.bottom - previewRect.top + 9)}px`;
+  // One number at a time, each drawn by the live view's own glyphs and pose.
+  const samples = [...preview.querySelectorAll('.damage-preview')].map((node) => {
+    const type = node.classList.contains('critical') ? 'critical' : node.classList.contains('total') ? 'combo' : 'damage';
+    return { node, effect: { type, final: true, text: node.dataset.damageText ?? (node.dataset.damageText = node.textContent.trim()) } };
+  });
+  const cycle = samples.reduce((sum, { effect }) => sum + motion(effect, 0).duration, 0);
+  let start = 0;
+  for (const { node, effect } of samples) {
+    node.classList.add('has-official-digits'); // retires the sample's CSS-drawn critical star
+    if (!damagePreviewBackgrounds.has(node))
+      damagePreviewBackgrounds.set(node, mount(document, node, effect, () => requestAnimationFrame(layoutDamageFloatPreview)));
+    const background = damagePreviewBackgrounds.get(node),
+      { numbers, backdrop } = frames(node, effect, { width, height, prefs: audioPrefs, start, cycle, background });
+    for (const animation of [node, background?.image].flatMap((target) => target?.getAnimations() ?? [])) animation.cancel();
+    node.style.animation = 'none';
+    node.style.left = `${width * audioPrefs.damageFloatPositionX / 100}px`;
+    node.style.top = `${height * audioPrefs.damageFloatPositionY / 100}px`;
+    node.animate(numbers, { duration: cycle, iterations: Infinity });
+    background?.image.animate(backdrop, { duration: cycle, iterations: Infinity });
+    start += motion(effect, 0).duration;
+  }
 }
+const damagePreviewBackgrounds = new Map();
+// The settings tab starts hidden with no layout to measure: it is laid out again the moment it gets a size.
+new ResizeObserver(() => layoutDamageFloatPreview()).observe($('#damageFloatPreview'));
 let damagePreviewGesture = null;
 function clampDamagePreviewValue(value, minimum, maximum) {
   return Math.min(maximum, Math.max(minimum, value));
@@ -4116,25 +4107,12 @@ function createDamageFloat(
   combatEventId = '',
   hitIndex = 0,
 ) {
-  const layer = $('#damageFloatLayer');
-  if (!layer || !audioPrefs.damageFloatsEnabled) return;
-  while (layer.childElementCount >= 18) layer.firstElementChild.remove();
-  const node = document.createElement('span');
-  node.className = `damage-float ${kind}`;
-  node.textContent = text;
-  node.dataset.damageText = text;
-  node.dataset.damageKind = kind;
-  node.dataset.combatEventId = combatEventId;
-  node.dataset.hitIndex = String(hitIndex);
-  const sequence = damageFloatSequence++;
-  node.style.setProperty('--damage-delay', `${delay}ms`);
-  node.style.visibility = 'hidden';
-  layer.append(node);
-  decorateOfficialDamage(node);
-  const motion = applyDamageFloatMotion(node, layer, lane, sequence);
-  if (kind === 'critical') createOfficialHitRays(layer, motion, delay);
-  node.style.visibility = '';
-  setTimeout(() => node.remove(), 1450 + delay);
+  // Legacy log rows carry no world entity. Reuse the numeric view without inventing an eye position.
+  damageFloatSequence++;
+  combatCueSinks?.damage.onCue({ kind: kind === 'total' ? 'combo' : 'hit',
+    damage: text === 'MISS' ? 0 : Number(text), entity: combatEventId, final: kind === 'total',
+    t: performance.now() + delay, eventId: combatEventId, segment: hitIndex,
+    facts: { ty: kind === 'critical' ? 10 : 0 } });
 }
 function spawnDamageFloats(row, event, combatEventId, hitInterval = 75) {
   if (!event || !audioPrefs.damageFloatsEnabled) return;
@@ -4175,7 +4153,8 @@ function presentCombatEvent(row, line) {
 }
 // G8L-211 odin-audio W4: the sound exit (combat-audio.mjs) and the looks the timeline asks for (combat-act-profile.mjs)
 // subscribe to the timeline combatLogReady made. Files are /ro/client/sfx/official/<lower-case name> (sfxpack).
-let combatCueSinks = null;
+let combatCueSinks = null, combatCuesStarted = null;
+let odinDamageView = null;
 function combatActorProfile(entity, facts) { return combatCueSinks?.profile(entity, facts) ?? null; }
 function combatSoundBuffer(file) {
   const context = combatAudioContext;
@@ -4183,7 +4162,7 @@ function combatSoundBuffer(file) {
   return readClassicAsset(`${officialCombatSoundRoot}/${encodeURIComponent(file.toLowerCase())}`, { cache: 'default', decode: 'blob' })
     .then(blob => blob.arrayBuffer()).then(bytes => context.decodeAudioData(bytes));
 }
-function connectCombatCues(timeline, { createCombatAudio, createSoundOutput, createWeaponTypeOf }, { createCombatActProfile }) {
+function connectCombatCues(timeline, { createCombatAudio, createSoundOutput, createWeaponTypeOf }, { createCombatActProfile }, { createDamageFxView, damageFx, damageFxPanelPose, mountDamageFxGlyphs, damageFxPreviewFrames }) {
   const diagnose = (metric, count, context) => globalThis.playerWebObservability?.record('BROWSER_RENDER_HEALTH', metric, count, 'count', context);
   const lookAsset = (kind, value, options) => { try { return window.roAssetResolver.lookAsset(kind, value, options); } catch { return { valid: false }; } };
   // ATTACK_ACT names a player by its block id, the account id; only the own look is known (state look, decision q5).
@@ -4198,7 +4177,13 @@ function connectCombatCues(timeline, { createCombatAudio, createSoundOutput, cre
     record(cue, { key: file, whenMs, requested: true });
     output.playAt(file, whenMs, position, cue);
   } } });
-  combatCueSinks = { profile: createCombatActProfile({ lookOf, weaponTypeOf: createWeaponTypeOf(lookAsset), diagnose }) };
+  combatCueSinks = { profile: createCombatActProfile({ lookOf, weaponTypeOf: createWeaponTypeOf(lookAsset), diagnose }), preview: { motion: damageFx, pose: damageFxPanelPose, mount: mountDamageFxGlyphs, frames: damageFxPreviewFrames },
+    damage: createDamageFxView({ document, now: () => performance.now(), requestFrame: cb => requestAnimationFrame(cb),
+      logLayer: () => $('#damageFloatLayer'), settings: () => audioPrefs,
+      // R2b/Q2: one cue has one destination; the mounted eye owns its actual scene projection.
+      layers: () => { const eye = odinDamageView?.isOpen() === true; return { log: !eye, eye }; },
+      eyeLayer: () => odinDamageView?.damageLayer() ?? null,
+      project: (entity, position) => odinDamageView?.projectDamage(entity, position) ?? null }) };
   timeline.subscribe(next => {
     cue = next;
     try { audio.onCue(next); } finally { cue = null; }
@@ -4206,34 +4191,14 @@ function connectCombatCues(timeline, { createCombatAudio, createSoundOutput, cre
   });
 }
 function startCombatCues() {
-  return Promise.all([combatLogReady, import('/combat-audio.mjs?v=g211-odin-audio-w4'), import('/combat-act-profile.mjs?v=g211-odin-audio-w4')])
-    .then(([log, audio, profile]) => connectCombatCues(log.timeline, audio, profile))
+  return combatCuesStarted = Promise.all([combatLogReady, import('/combat-audio.mjs?v=g211-odin-audio-w4'), import('/combat-act-profile.mjs?v=g211-odin-audio-w4'), import('/damage-fx-view.mjs')])
+    .then(([log, audio, profile, damage]) => connectCombatCues(log.timeline, audio, profile, damage))
     .catch(error => console.error('combat cue wiring failed', error));
 }
 void startCombatCues();
-// An own ATTACK_ACT number appears on its hit cue, together with its sound; the total follows the last one (as before).
-const combatCueTotals = new Map(); // eventId -> { hits, segments, critical, target }
+// Numeric effects use the timeline's original cues, including MISS, Lucky, incoming hits and combo titles.
 function presentCombatCue(cue) {
-  if (cue.kind !== 'hit' && cue.kind !== 'logRow') return;
-  if (cue.kind === 'hit' && !(cue.facts?.sk === 'pc' && cue.facts.tk === 'mob')) return; // the rows the LOG shows
-  if (cue.kind === 'logRow' && !combatCueTotals.has(cue.eventId)) return;
-  const entry = combatCueTotals.get(cue.eventId) ?? { hits: 0, segments: null, critical: false, target: '', total: 0 };
-  combatCueTotals.set(cue.eventId, entry);
-  while (combatCueTotals.size > 200) combatCueTotals.delete(combatCueTotals.keys().next().value);
-  const layer = $('#damageFloatLayer')?.getBoundingClientRect(), log = $('#log')?.getBoundingClientRect();
-  const visible = layer && log && log.bottom >= layer.top;
-  if (cue.kind === 'hit') {
-    entry.hits += 1; entry.total += cue.damage; entry.critical = cue.facts.ty === 10; entry.target = `native:${cue.facts.t}`;
-    if (visible && cue.damage > 0) createDamageFloat(String(cue.damage), entry.critical ? 'critical' : 'segment', 0, cue.segment, cue.eventId, cue.segment);
-  } else entry.segments = cue.segments;
-  if (entry.segments === null || entry.hits < entry.segments) return;
-  combatCueTotals.delete(cue.eventId);
-  if (!entry.total) return;
-  const now = performance.now(), previous = damageAccumulation.get(entry.target), continuing = previous && now - previous.at <= 1200;
-  const accumulated = (continuing ? previous.total : 0) + entry.total;
-  damageAccumulation.set(entry.target, { at: now, total: accumulated });
-  if (visible && !entry.critical && (entry.segments > 1 || continuing))
-    createDamageFloat(String(accumulated), 'total', 130, 1, cue.eventId, entry.segments);
+  combatCueSinks?.damage.onCue(cue);
 }
 function renderEventDelta(lines, reset = false) {
   const log = $('#log');
@@ -4903,6 +4868,8 @@ new ResizeObserver(() => {
 }).observe($('#minimap').closest('.minimap-wrap'));
 // G8L-211 奧丁之眼: live state stays push-only; static appearance uses the shared asset loader on demand.
 globalThis.roOdinEye?.mount({
+  onMount: view => { odinDamageView = view; },
+  selfId: () => gameEntryBootstrap?.character?.accountId,
   prepareHero: () => loadCharacterShowcase({ preload: false }),
   live: () => minimapLive,
   observed: () => minimapCombatObserved && !minimapPlayerStale,
@@ -8015,6 +7982,7 @@ async function enter(latencyTrace = null, autoEnter = false, intent = beginClass
   paintLoginServerStatus(health.ok === true);
   applyObservationPolicy(session.observationPolicy);
   authenticated = Boolean(session.account);
+  globalThis.GhostIslandItemActions = Object.freeze(session.itemActions ?? []);
   applyWebExperienceTelemetry(session.webExperienceTelemetry);
   syncSupportDebugBanner(session.supportSession);
   let returnNotice = oauthReturnNotice();
@@ -8145,21 +8113,6 @@ const persistentLifeState = { charId: null, data: null, timelineOpen: false };
 // quantity decrement.
 const nonConsumableTravelItemIds = new Set([601, 602]);
 
-function authoritativePositionOf(live) {
-  return {
-    map: String(live?.map ?? ''),
-    x: Number(live?.x ?? live?.playerX),
-    y: Number(live?.y ?? live?.playerY),
-  };
-}
-
-function authoritativePositionChanged(before, after) {
-  return Boolean(after?.map) && (
-    before?.map !== after.map ||
-    (Number.isFinite(before?.x) && Number.isFinite(after?.x) && before.x !== after.x) ||
-    (Number.isFinite(before?.y) && Number.isFinite(after?.y) && before.y !== after.y)
-  );
-}
 
 function formatPersistentLifeDuration(session) {
   if (!session?.startedAt || !session?.endedAt) return null;
@@ -9510,27 +9463,6 @@ const statHoldTiming = Object.freeze({
   minimumIntervalMs: 65,
   accelerationPerMs: 0.04,
 });
-function awaitPushed(check, timeoutMs, signal = null) {
-  return new Promise((resolve) => {
-    let timer = null;
-    const waiter = () => {
-      const value = check();
-      if (value) done(value);
-    };
-    const done = (value) => {
-      clearTimeout(timer);
-      pushedStateWaiters.delete(waiter);
-      signal?.removeEventListener('abort', cancel);
-      resolve(value);
-    };
-    const cancel = () => done(null);
-    if (signal?.aborted) return resolve(null);
-    signal?.addEventListener('abort', cancel, { once: true });
-    pushedStateWaiters.add(waiter);
-    if (timeoutMs !== null) timer = setTimeout(() => done(null), timeoutMs);
-    waiter();
-  });
-}
 function currentStatDomainState() {
   const source = lastState?.derived ?? lastState?.character ?? {};
   const advertisedRevision =
@@ -10166,12 +10098,9 @@ function setItemActionNotice(message) {
   $('#equipmentItemNotice').textContent = message;
 }
 async function confirmItemAction(action, trackedIdentity, before, experienceTrace = null, optimisticKey = null, commandId = null) {
-  const beforePosition = authoritativePositionOf(lastState?.derived);
-  const nonConsumableTravelItem =
-    action === 'use' && nonConsumableTravelItemIds.has(Number(before?.itemId));
   const charId = Number(lastState?.character?.charId), scope = appCommandScope(charId);
-  // Native fields / command rows settle; the deadline changes feedback, not the outcome.
-  const settled = await globalThis.StateDelta.raceItemCommand({
+  // Only this commandId's Native result settles; the deadline changes feedback, not the outcome.
+  const settled = await globalThis.StateDelta.settleItemCommand({
     commandId,
     charId,
     isCurrent: scope.isCurrent, signal: scope.signal,
@@ -10179,81 +10108,34 @@ async function confirmItemAction(action, trackedIdentity, before, experienceTrac
       if (scope.isCurrent())
         setItemActionNotice(globalThis.StateDelta.COMMAND_OUTCOME_TEXT[status] ?? globalThis.StateDelta.COMMAND_OUTCOME_TEXT.CHECKING);
     },
-    pushed: (signal, limitMs) => awaitPushed(() => {
-    const live = lastState?.derived ?? null;
-    const entry = (lastState?.inventory ?? []).find((candidate) =>
-      inventoryMatchesIdentity(candidate, trackedIdentity)) ?? null;
-    const afterPosition = authoritativePositionOf(live);
-    const done =
-      action === 'card'
-        ? !entry || Number(entry.amount) < Number(before?.amount ?? 0)
-        : action === 'equip'
-          ? entry?.equipped === true
-          : action === 'unequip'
-            ? entry?.equipped === false
-          : nonConsumableTravelItem
-            ? Boolean(entry) &&
-              Number(entry.amount) === Number(before?.amount) &&
-              authoritativePositionChanged(beforePosition, afterPosition)
-            : !entry || Number(entry.amount) < Number(before?.amount ?? 0);
-    return done ? { entry, live } : null;
-  }, limitMs, signal),
   });
   // Scope cancellation is not a refusal; the caller only releases its locks.
   if (settled.cancelled || !scope.isCurrent()) return null;
-  const hit = settled.hit ?? null;
   const refusal = settled.rejected ?? null;
-  const confirmed = Boolean(hit) || Boolean(settled.confirmed);
-  const after = hit?.entry ?? null;
-  const latestLive = hit?.live ?? null;
+  const confirmed = Boolean(settled.confirmed);
   if (confirmed) {
     markExperienceAuthoritative(experienceTrace);
     if (action === 'use' && Number(before?.itemId) === 601)
       playCombatSound('flyWing', 0, '', 0, 0.72);
-    // Only this slot changes in the pushed base; other actions remain projections.
-    const generation = after?.inventoryGeneration ?? latestLive?.inventoryGeneration;
-    const inventory = globalThis.GhostIslandItemOptimistic.confirmSlot(lastState?.inventory ?? [],
-      (item) => inventoryMatchesIdentity(item, trackedIdentity), after, generation, optimisticItemActions.get(optimisticKey));
-    const equipment = inventory.filter((item) => item.category === 'equipment' && item.equipped).map(itemEquipmentEntry);
-    const domainRevisions = {
-      ...(lastState?.domainRevisions ?? {}),
-      ...(latestLive?.domainRevisions ?? {}),
-    };
-    lastState = {
-      ...lastState,
-      inventory,
-      equipment,
-      domainRevisions,
-      derived: lastState?.derived
-        ? {
-            ...lastState.derived,
-            domainRevisions: {
-              ...(lastState.derived.domainRevisions ?? {}),
-              ...(latestLive?.domainRevisions ?? {}),
-            },
-          }
-        : lastState?.derived,
-    };
-    setInventory(inventory);
-    setEquipment(lastState.character, optimisticItemActions.size ? equippedItemEntries() : equipment);
+    // G8L-211 R3: the projection ends with the result and the bag shows the latest push as it stands; nothing is written back.
+    optimisticItemActions.delete(optimisticKey);
+    setInventory(lastState?.inventory ?? []);
+    setEquipment(lastState?.character, optimisticItemActions.size ? equippedItemEntries() : lastState?.equipment ?? []);
   }
   setItemActionNotice(
     refusal
       ? globalThis.StateDelta.itemRefusalText(refusal)
-      : confirmed
-      ? action === 'card'
+      : action === 'card'
         ? '伺服器已確認卡片插入裝備'
         : action === 'use'
           ? '伺服器已確認使用道具'
           : action === 'equip'
             ? '伺服器已確認穿上裝備'
-            : '伺服器已確認卸下裝備'
-      : globalThis.StateDelta.COMMAND_OUTCOME_TEXT.CHECKING,
+            : '伺服器已確認卸下裝備',
   );
-  if (confirmed && action === 'card') {
-    selectedCardBinId = null;
-    selectedCardItemKey = null;
-    selectedCardInventoryIndex = null;
+  if (action === 'card'
+    && inventoryIdentityKey(selectedCardIdentity()) === inventoryIdentityKey(trackedIdentity)) {
+    closeCardMergeDialog({restoreFocus: false});
   }
   if (!confirmed && optimisticKey) optimisticItemActions.delete(optimisticKey);
   return confirmed;
@@ -10279,6 +10161,10 @@ document.addEventListener('dblclick', async (event) => {
   let action = item.dataset.action;
   if (action === 'card') {
     item.classList.remove('pending');
+    if (pendingItemCommands.has(inventoryIdentityKey(identity))) {
+      setItemActionNotice('此道具操作仍在伺服器確認中');
+      return;
+    }
     openCardMergeDialog(item);
     setItemActionNotice('請選擇要插入卡片的裝備');
     return;
@@ -10288,12 +10174,19 @@ document.addEventListener('dblclick', async (event) => {
     && hasInventoryIdentity(cardIdentity)
     && item.dataset.category === 'equipment')
     action = 'card';
-  if (!['use', 'equip', 'unequip'].includes(action)) {
+  if (!globalThis.GhostIslandItemActions?.includes(action)) {
     item.classList.remove('pending');
     setItemActionNotice('此道具目前沒有可用操作');
     return;
   }
-  const trackedIdentity = action === 'card' ? cardIdentity : identity;
+  const cardIntent = action === 'card' ? $('#cardMergeDialog')?.cardIntent : null;
+  const trackedIdentity = cardIntent?.source ?? (action === 'card' ? cardIdentity : identity);
+  if (action === 'card' && (!cardIntent || !cardPickerCurrent(cardIntent.frozen))) {
+    closeCardMergeDialog({restoreFocus: false});
+    item.classList.remove('pending');
+    setItemActionNotice('道具資料已更新，請重新選擇卡片');
+    return;
+  }
   const pendingKey = inventoryIdentityKey(trackedIdentity);
   appCommandScope(Number(lastState?.character?.charId));
   if (pendingItemCommands.has(pendingKey) || appCommandLaneFull()) {
@@ -10311,8 +10204,7 @@ document.addEventListener('dblclick', async (event) => {
       )
     : null;
   markExperienceRequest(experience);
-  const before = inventoryItems.find((entry) =>
-    inventoryMatchesIdentity(entry, trackedIdentity));
+  const before = inventoryItems.find((entry) => inventoryMatchesIdentity(entry, trackedIdentity));
   // W2 fix5 (審查 MAJOR-2): a refused or failed action withdraws only its own projection. Every slot shows the pushed state
   // (lastState.inventory, which may have moved on while it waited) with the other pending actions still projected on top; no
   // click-time snapshot is restored and nothing is read.
@@ -10346,6 +10238,15 @@ document.addEventListener('dblclick', async (event) => {
   const itemCommand = characterCommandMeta('inventory'), scope = appCommandScope(Number(lastState?.character?.charId));
   const charId = Number(lastState?.character?.charId);
   const observer = {charId, pendingKey, resume: null}; itemCommandObservers.set(itemCommand.commandId, observer);
+  let released = false;
+  const release = () => {
+    if (released) return;
+    released = true;
+    itemCommandObservers.delete(itemCommand.commandId);
+    optimisticItemActions.delete(pendingKey);
+    pendingItemCommands.delete(pendingKey);
+    item.classList.remove('pending');
+  };
   const waiting = confirmItemAction(action, trackedIdentity, before, experience, pendingKey, itemCommand.commandId);
   void api('/api/item-action', {
       method: 'POST', command: true, ...scope,
@@ -10353,17 +10254,22 @@ document.addEventListener('dblclick', async (event) => {
       latencyTrace: experience,
       body: JSON.stringify({
         action,
+        itemId: cardIntent?.source.itemId,
         binId: trackedIdentity.binId,
         itemKey: trackedIdentity.itemKey,
         inventoryIndex: trackedIdentity.inventoryIndex ?? undefined,
         inventoryGeneration: Number.isInteger(before?.inventoryGeneration)
           ? before.inventoryGeneration
           : undefined,
-        targetBinId: action === 'card' ? identity.binId : undefined,
-        targetItemKey: action === 'card' ? identity.itemKey : undefined,
+        targetItemId: cardIntent?.target.itemId,
+        targetBinId: cardIntent?.target.binId,
+        targetItemKey: cardIntent?.target.itemKey,
         targetInventoryIndex: action === 'card'
-          ? (identity.inventoryIndex ?? undefined)
+          ? (cardIntent?.target.inventoryIndex ?? undefined)
           : undefined,
+        targetRefine: cardIntent?.targetSeen.refine,
+        targetCardIds: cardIntent?.targetSeen.cardIds,
+        targetInventoryGeneration: cardIntent?.targetSeen.inventoryGeneration,
         ...itemCommand,
       }),
     }).then(posted => {
@@ -10390,6 +10296,8 @@ document.addEventListener('dblclick', async (event) => {
     item.classList.remove('pending');
     // Only a REJECTED / closed result rolls back (null: the character changed meanwhile, nothing to show).
     if (confirmed === false) withdraw();
+    // A result unlocks the source at once, not after the trace below; a null result is released by finally.
+    if (confirmed !== null) release();
     await settleExperienceTrace(experience, {
       success: confirmed === true,
       errorCode: confirmed === true ? null : 'VISIBLE_NOT_CONFIRMED',
@@ -10398,11 +10306,6 @@ document.addEventListener('dblclick', async (event) => {
     if (!scope.isCurrent()) return;
     setItemActionNotice('結果未定，繼續等候伺服器推送');
   } finally {
-    if (scope.isCurrent()) {
-      itemCommandObservers.delete(itemCommand.commandId);
-      optimisticItemActions.delete(pendingKey);
-      pendingItemCommands.delete(pendingKey);
-      item.classList.remove('pending');
-    }
+    if (scope.isCurrent()) release();
   }
 });

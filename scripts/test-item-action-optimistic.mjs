@@ -7,6 +7,7 @@ import { execFileSync } from 'node:child_process';
 import { readDashboardTestFile as readFileSync } from './lib/dashboard-asset-version-test.mjs';
 import vm from 'node:vm';
 import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
+import { ITEM_ACTIONS } from '../ops/ro-stack/command-table.mjs';
 
 const root = new URL('../', import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), 'utf8');
@@ -29,10 +30,10 @@ function blockAfter(source, marker) {
 const optionalFn = (source, name) =>
   source.includes(`function ${name}(`) ? blockAfter(source, `function ${name}(`) : '';
 
-// B2 (D31): the item action is admitted over HTTP (202 + QUEUED row) and settled by Native's push: the pushed slot or the pushed
-// command row (rAthena clif.cpp packet_db dispatch owns the result; roBrowser NetworkManager hookPacket reacts to the pushed
-// packet). The retired event poll, timeout rollback and refresh readback are gone: the simulated server below only pushes.
-// One context runs the real state-delta bus, CommandTracking, app command scope, awaitPushed and the real dblclick handler.
+// B2 (D31): the item action is admitted over HTTP (202 + QUEUED row) and settled by Native's push: its own pushed command row, the
+// bag only shows what is pushed (rAthena clif.cpp packet_db dispatch owns the result; roBrowser NetworkManager hookPacket reacts to
+// the pushed packet). The retired event poll, timeout rollback and refresh readback are gone: the simulated server below only pushes.
+// One context runs the real state-delta bus, CommandTracking, app command scope and the real dblclick handler.
 function createHarness(app, { seed = 7 } = {}) {
   let state = seed;
   const random = () => ((state = (state * 1103515245 + 12345) % 2147483648) / 2147483648);
@@ -41,12 +42,12 @@ function createHarness(app, { seed = 7 } = {}) {
   const handler = blockAfter(app, "document.addEventListener('dblclick', async (event) =>");
   const scopeStart = app.indexOf('const statCommandQueue = [];'), scopeEnd = app.indexOf('\nfunction trackStatIntent(', scopeStart);
   assert.ok(scopeStart > 0 && scopeEnd > scopeStart);
-  // The page's own 7 s item deadline (raceItemCommand -> awaitPushed) is fired by the test; every other timer is real.
+  // The page's own 7 s item deadline (settleItemCommand) is fired by the test; every other timer is real.
   const deadlines = new Set();
   const pageSetTimeout = (fn, ms) => { if (ms === 7000) { const timer = { fn }; deadlines.add(timer); return timer; } return setTimeout(fn, ms); };
   const pageClearTimeout = (timer) => { if (!deadlines.delete(timer)) clearTimeout(timer); };
   const fireDeadlines = () => { const due = [...deadlines]; deadlines.clear(); for (const timer of due) timer.fn(); return due.length; };
-  const context = vm.createContext({ setTimeout: pageSetTimeout, clearTimeout: pageClearTimeout, performance, console, crypto,
+  const context = vm.createContext({ GhostIslandItemActions: Object.freeze([...ITEM_ACTIONS]), setTimeout: pageSetTimeout, clearTimeout: pageClearTimeout, performance, console, crypto,
     AbortController, structuredClone, globalThis: null });
   context.globalThis = context;
   loadDashboardCore({files: ['state-delta', 'state-delta-view', 'command-tracking', 'state-delta-commands'], autoRequires: false, context: context});
@@ -74,7 +75,6 @@ function createHarness(app, { seed = 7 } = {}) {
     ${app.slice(scopeStart, scopeEnd)}
     var observerCount = () => itemCommandObservers.size;
     ${blockAfter(app, 'function characterCommandMeta(')}
-    ${blockAfter(app, 'function awaitPushed(')}
     ${blockAfter(app, 'function inventoryMatchesIdentity(')}
     ${blockAfter(app, 'function hasInventoryIdentity(')}
     ${blockAfter(app, 'function inventoryIdentityKey(')}
@@ -87,8 +87,8 @@ function createHarness(app, { seed = 7 } = {}) {
     ${handler});
   `, context);
 
-  // outcome: 'confirm' (pushed slot), 'confirmRow' (pushed CONFIRMED row, then the limit), 'refused' (HTTP admission refusal),
-  // 'error' (HTTP 500: not a refusal; a later pushed REJECTED row), 'deadline' (7 s passes, then the pushed slot).
+  // outcome: 'confirm' (pushed slot, then its CONFIRMED row), 'confirmRow' (pushed CONFIRMED row, no slot yet), 'refused' (HTTP admission
+  // refusal), 'error' (HTTP 500: not a refusal; a later pushed REJECTED row), 'deadline' (7 s passes, then the pushed slot and row).
   async function run({ action, item, outcome = 'confirm', server = {} }) {
     const before = { itemKey: 'k1', category: action === 'use' ? 'consumable' : 'equipment', ...item };
     const other = { itemKey: 'other', category: 'consumable', amount: 3 };
@@ -124,10 +124,10 @@ function createHarness(app, { seed = 7 } = {}) {
         later(() => { midway = view(); pushRow(commandId, 'REJECTED', 'item_not_usable'); });
         throw Object.assign(Error('伺服器暫時無法回應'), { status: 500 });
       }
-      if (outcome === 'deadline') later(() => { assert.equal(fireDeadlines(), 1); setTimeout(() => { midway = view(); pushSlot(); }, 5); });
-      // raceItemCommand: a CONFIRMED row before the limit waits for the pushed slot; at the limit the row itself settles.
-      else if (outcome === 'confirmRow') later(() => { pushRow(commandId, 'CONFIRMED'); setTimeout(() => { midway = view(); assert.equal(fireDeadlines(), 1); }, 5); });
-      else later(pushSlot);
+      if (outcome === 'deadline') later(() => { assert.equal(fireDeadlines(), 1); setTimeout(() => { midway = view(); pushSlot(); pushRow(commandId, 'CONFIRMED'); }, 5); });
+      // R3: the CONFIRMED row settles at once and takes the deadline with it; the slot's push is not waited for.
+      else if (outcome === 'confirmRow') later(() => pushRow(commandId, 'CONFIRMED'));
+      else later(() => { pushSlot(); pushRow(commandId, 'CONFIRMED'); });
       return { command: { commandId, charId: 7, action: 'item_action', status: 'QUEUED', reasonCode: null } };
     };
     const node = { dataset: { action, itemKey: 'k1', name: '紅色藥水' }, classList: { add() {}, remove() {} }, textContent: '' };
@@ -210,9 +210,8 @@ const current = read('ops/ro-stack/dashboard/app.js');
     assert.deepEqual(ok.calls, ['/api/item-action']);
     assert.equal(ok.observers, 0);
     const confirmedRow = await harness.run({ ...spec, outcome: 'confirmRow' });
-    assert.equal(confirmedRow.midway.pending, 1, 'before the limit the CONFIRMED row waits for the pushed slot');
-    assert.notEqual(confirmedRow.midway.notice, confirmedText[spec.action]);
-    assert.equal(confirmedRow.notice, confirmedText[spec.action], `${spec.action} a pushed CONFIRMED row settles at the limit`);
+    assert.equal(confirmedRow.deadlines, 0, 'R3: the CONFIRMED row settles at once, before the limit, without the pushed slot');
+    assert.equal(confirmedRow.notice, confirmedText[spec.action], `${spec.action} a pushed CONFIRMED row settles at once`);
     assert.equal(confirmedRow.pending, 0);
 
     const refused = await harness.run({ ...spec, outcome: 'refused' });

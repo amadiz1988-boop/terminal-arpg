@@ -35,7 +35,7 @@ it('the real two-layer menu has two same-name thumbnails', async () => {
   await withDraconia(async page => {
     await page.locator('.lobby-show').click();
     await page.locator('[data-lobby-mode-btn="npc"]').click();
-    assert.deepEqual(await page.locator('.lobby-item-label').allTextContents(), ['美容', '守護神（即將開放）', '卡普拉']);
+    assert.deepEqual(await page.locator('.lobby-item-label').allTextContents(), ['美容', '守護神（即將開放）']);
     await page.locator('[data-group="draconia"]').click();
     assert.deepEqual(await page.locator('.lobby-item-label').allTextContents(), ['時裝管理員A', '時裝管理員B']);
     assert.deepEqual(await page.locator('.lobby-thumb').evaluateAll(nodes => nodes.map(node => node.getAttribute('src'))), ['/api/auction/assets/npcs/thumbs/draconia-v2.webp', '/api/auction/assets/npcs/thumbs/draconia-v3.webp']);

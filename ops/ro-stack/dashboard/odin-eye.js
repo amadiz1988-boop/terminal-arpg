@@ -179,13 +179,29 @@
       }
     for (const name of ['hi', 'sh', 'wall', 'glow']) parts[name][0].putImageData(parts[name][1], 0, 0);
     out.tint = makeCanvas(gw, gh);
+    // 兩張獨立抗鋸齒遮罩不能當互補遮罩：原三角形向外搭接 2px 黑底，封住交界與頂點的次像素漏底。
+    out.seam = makeCanvas(field.W, field.H);
+    const seam = out.seam?.getContext?.('2d');
+    if (seam) {
+      seam.fillStyle = seam.strokeStyle = '#15131e'; seam.lineWidth = 4; seam.lineJoin = 'round';
+      for (const s of field.revShards) {
+        seam.beginPath(); seam.moveTo(s.p[0][0], s.p[0][1]); seam.lineTo(s.p[1][0], s.p[1][1]); seam.lineTo(s.p[2][0], s.p[2][1]); seam.closePath();
+        seam.fill(); seam.stroke();
+      }
+      // 搭接是實心背板，不是第二張半透明遮罩；建置時把光柵邊緣覆蓋率固定為不透明。
+      const pixels = seam.getImageData?.(0, 0, field.W, field.H);
+      if (pixels?.data) {
+        for (let i = 3; i < pixels.data.length; i += 4) if (pixels.data[i]) pixels.data[i] = 255;
+        seam.putImageData(pixels, 0, 0);
+      }
+    }
     // 文字遮罩：未崩的碎片＝看得到 LOG（黑底與文字），崩掉的碎片＝挖空露出遊戲畫面。
     const mask = makeCanvas(field.W, field.H), mg = mask?.getContext?.('2d');
     if (mg) {
-      mg.fillStyle = '#000';
+      mg.fillStyle = mg.strokeStyle = '#000'; mg.lineWidth = 2; mg.lineJoin = 'round';
       mg.beginPath();
       for (const s of field.shards) if (!s.rev) { mg.moveTo(s.p[0][0], s.p[0][1]); mg.lineTo(s.p[1][0], s.p[1][1]); mg.lineTo(s.p[2][0], s.p[2][1]); mg.closePath(); }
-      mg.fill();
+      mg.fill(); mg.stroke();
       try { out.maskUrl = mask.toDataURL('image/png'); } catch { out.maskUrl = ''; }
     }
     return out;
@@ -216,10 +232,18 @@
     const raf = options.requestAnimationFrame ?? root.requestAnimationFrame?.bind(root);
     const storage = options.storage !== undefined ? options.storage : (() => { try { return root.localStorage; } catch { return null; } })();
     const makeCanvas = options.makeCanvas ?? ((w, h) => { const c = doc.createElement('canvas'); c.width = Math.max(1, Math.ceil(w)); c.height = Math.max(1, Math.ceil(h)); return c; });
-    const source = { live: options.live ?? (() => null), observed: options.observed ?? (() => true), position: options.position ?? (() => null), map: options.map ?? (() => null), hero: options.hero ?? (() => null) };
+    const source = { live: options.live ?? (() => null), selfId: options.selfId ?? (() => null), observed: options.observed ?? (() => true), position: options.position ?? (() => null), map: options.map ?? (() => null), hero: options.hero ?? (() => null) };
     const reduceMotion = () => { try { return Boolean(root.matchMedia?.('(prefers-reduced-motion: reduce)').matches); } catch { return false; } };
-    const st = { opened: false, wanted: false, t0: -1e9, closeAt: null, field: null, tex: null, frame: null, under: null, over: null, post: null, observer: null, resize: null, taken: [], flyers: [], dust: [], debris: [], runes: [], lastR: 0, lastKill: -1e9, heroAt: -1e9, hero: null, heroLoading: null, size: '', dpr: 1, frames: 0, mask: '' };
+    const st = { opened: false, wanted: false, destroyed: false, t0: -1e9, closeAt: null, field: null, tex: null, frame: null, under: null, over: null, damage: null, damageSize: '', post: null, observer: null, resize: null, taken: [], flyers: [], dust: [], debris: [], runes: [], lastR: 0, lastKill: -1e9, heroAt: -1e9, hero: null, heroLoading: null, size: '', dpr: 1, frames: 0, mask: '' };
     const ground = options.ground ?? root.roOdinGround?.create({ makeCanvas });
+    let motionAt = 0, motionValue = 0, motionRate = 1;
+    const motionEnd = () => st.field.collapseMs + 1000;
+    const progress = (t) => Math.max(0, Math.min(motionEnd(), motionValue + (t - motionAt) * motionRate));
+    const shardTime = (t) => st.t0 + progress(t);
+    function reverseShatter(t, opening) {
+      motionValue = progress(t); motionAt = t;
+      motionRate = opening ? 1 : -motionValue / 900;
+    }
     const images = new Map();
     const image = (src) => {
       if (!src || !root.Image) return null;
@@ -269,17 +293,21 @@
         if (c.height !== ch) c.height = ch;
         c.hidden = false;
       }
+      prepareDamage(m, key);
       return true;
     }
+    const { prepareDamage, projectDamage, hideDamage, damageMask } = root.roOdinEyeDamage.create({
+      doc, log, st, CELL, ZM, FEET, safe, source, visible,
+    });
     // #log 遮罩：靜態碎片遮罩 ∪ 震波前沿外圈；崩解中前沿往外推、復原時往內收。
     function applyMask(t) {
       const f = st.field;
       if (!f || (!st.opened && st.closeAt === null)) { setMask(''); return; }
-      let R = st.opened ? ((t - st.t0 - 80) / 1000) * f.speed : f.maxDist + 60;
-      if (st.closeAt !== null) R = Math.min(R, f.maxDist * (1 - (t - st.closeAt - 200) / 450));
+      const R = ((shardTime(t) - st.t0 - 80) / 1000) * f.speed;
       const base = st.tex?.maskUrl ? `url("${st.tex.maskUrl}")` : 'linear-gradient(#000,#000)';
-      const value = R >= f.maxDist + 40 ? base : `${base}, radial-gradient(circle at ${f.W}px 0px, transparent ${Math.max(0, R).toFixed(1)}px, #000 ${(Math.max(0, R) + 1).toFixed(1)}px)`;
+      const value = R >= f.maxDist + 40 && st.closeAt === null ? base : `${base}, radial-gradient(circle at ${f.W}px 0px, transparent ${Math.max(0, R).toFixed(1)}px, #000 ${(Math.max(0, R) + 1).toFixed(1)}px)`;
       setMask(value);
+      damageMask(R); // Intersection of revealed triangles and the exact LOG reveal front; reused rAF, no new clock.
     }
     function setMask(value) {
       if (st.mask === value) return;
@@ -290,12 +318,16 @@
     }
     function revealRadius(t) {
       const f = st.field;
-      let R = st.opened ? ((t - st.t0) / 1000) * f.speed : 1e9;
-      if (st.closeAt !== null) R = Math.min(R, f.maxDist * (1 - (t - st.closeAt - 200) / 450));
-      return R;
+      return ((shardTime(t) - st.t0) / 1000) * f.speed;
     }
     const breakT = (s) => st.t0 + (s.dist / st.field.speed + s.jit) * 1000;
-    const fxLevel = (t) => (!st.opened && st.closeAt === null ? 0 : st.closeAt !== null ? 1 - sm((t - st.closeAt) / 350) : 1);
+    const fxLevel = () => (!st.opened && st.closeAt === null ? 0 : 1);
+    function seedDebris() {
+      st.debris = st.field.revShards.map(s => {
+        const dx = s.cx - st.field.corner.x, dy = s.cy - st.field.corner.y, dl = Math.hypot(dx, dy) || 1, sp = 60 + Math.random() * 90;
+        return { s, x: s.cx, y: s.cy, vx: (dx / dl) * sp + (Math.random() - 0.5) * 40, vy: (dy / dl) * sp - 60 - Math.random() * 60, w: (Math.random() - 0.5) * 7, born: breakT(s) };
+      });
+    }
 
     // 主角視角：主角＝世界原點，放大 2 倍放在谷底平台重心；地面＝原版小地圖以主角為中心裁切（同 roBrowser MiniMap 縮放模式）。
     function battleView(ctx, t, th) {
@@ -403,8 +435,9 @@
       const R = revealRadius(t);
       if (R <= 0) return;
       ctx.save();
-      shardPath(ctx, f.revShards); ctx.clip();
       if (R < f.maxDist + 40) { ctx.beginPath(); ctx.arc(f.corner.x, f.corner.y, R, 0, TAU); ctx.clip(); }
+      if (st.tex?.seam) ctx.drawImage(st.tex.seam, 0, 0);
+      shardPath(ctx, f.revShards); ctx.clip();
       ctx.translate(f.win.x, f.win.y); ctx.scale(ZM, ZM);
       battleView(ctx, t, th);
       ctx.restore();
@@ -414,27 +447,19 @@
       if (!ctx) return;
       ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, c.width, c.height);
       ctx.setTransform(st.dpr, 0, 0, st.dpr, 0, 0);
-      const beamOn = st.opened ? sm((t - st.t0 - f.collapseMs) / 600) * fx : 0;
+      const mt = shardTime(t), moving = progress(t) < motionEnd();
+      const beamOn = sm((mt - st.t0 - f.collapseMs) / 600) * fx;
       for (const b of f.beams) b.I = beamIntensity(b, t) * beamOn * (0.75 + 0.25 * th.breath);
-      // 碎片崩解：到時就掉落（往外拋＋重力），前沿前 320 ms 預裂光
-      if (st.opened)
-        for (const s of f.revShards) {
-          const bt = breakT(s);
-          if (!s.broken && t >= bt) {
-            s.broken = true;
-            const dx = s.cx - f.corner.x, dy = s.cy - f.corner.y, dl = Math.hypot(dx, dy) || 1, sp = 60 + Math.random() * 90;
-            st.debris.push({ s, x: s.cx, y: s.cy, vx: (dx / dl) * sp + (Math.random() - 0.5) * 40, vy: (dy / dl) * sp - 60 - Math.random() * 60, w: (Math.random() - 0.5) * 7, born: t });
-          }
-        }
-      if (st.opened) {
+      // 同一組速度／旋轉只建立一次；以可逆時間取樣原拋物線，不在關眼時重抽或刪掉碎片。
+      if (moving) {
         ctx.save(); ctx.lineWidth = 1; ctx.shadowColor = `rgb(${th.halo})`; ctx.shadowBlur = 8;
-        for (const s of f.revShards) { const dt = breakT(s) - t; if (dt < 0 || dt > 320) continue; ctx.strokeStyle = `rgba(${th.core},${(1 - dt / 320) * 0.9})`; shardPath(ctx, [s]); ctx.stroke(); }
+        for (const s of f.revShards) { const dt = breakT(s) - mt; if (dt < 0 || dt > 320) continue; ctx.strokeStyle = `rgba(${th.core},${(1 - dt / 320) * 0.9})`; shardPath(ctx, [s]); ctx.stroke(); }
         ctx.restore();
       }
       if (fx > 0 && tex) {
         // 隆起：牆面材質→陰影→受光→柔光（跟著震波前沿出現）
         ctx.save();
-        if (st.opened && t - st.t0 < f.collapseMs + 400) { ctx.beginPath(); ctx.arc(f.corner.x, f.corner.y, Math.max(0, ((t - st.t0) / 1000) * f.speed - 20), 0, TAU); ctx.clip(); }
+        if (mt - st.t0 < f.collapseMs + 400) { ctx.beginPath(); ctx.arc(f.corner.x, f.corner.y, Math.max(0, ((mt - st.t0) / 1000) * f.speed - 20), 0, TAU); ctx.clip(); }
         ctx.globalAlpha = fx; ctx.imageSmoothingEnabled = true;
         ctx.drawImage(tex.wallTex, 0, 0, f.W, f.H); ctx.drawImage(tex.ridgeSh, 0, 0, f.W, f.H);
         const tc = tex.tint?.getContext?.('2d');
@@ -466,9 +491,9 @@
       drawFlyers(ctx, t, th);
       // 崩落碎片
       ctx.save();
-      for (let i = st.debris.length - 1; i >= 0; i--) {
-        const d = st.debris[i], a = (t - d.born) / 1000;
-        if (a > 1) { st.debris.splice(i, 1); continue; }
+      for (let i = moving ? st.debris.length - 1 : -1; i >= 0; i--) {
+        const d = st.debris[i], a = (mt - d.born) / 1000;
+        if (a < 0 || a > 1) continue;
         ctx.save(); ctx.translate(d.x + d.vx * a, d.y + d.vy * a + 380 * a * a); ctx.rotate(d.w * a); ctx.scale(1 - a * 0.35, 1 - a * 0.35); ctx.globalAlpha = 1 - a;
         ctx.beginPath(); d.s.p.forEach((q, j) => (j ? ctx.lineTo(q[0] - d.s.cx, q[1] - d.s.cy) : ctx.moveTo(q[0] - d.s.cx, q[1] - d.s.cy))); ctx.closePath();
         ctx.fillStyle = '#1c1828'; ctx.fill(); ctx.strokeStyle = `rgba(${th.core},${0.9 * (1 - a)})`; ctx.lineWidth = 0.9; ctx.shadowColor = `rgb(${th.halo})`; ctx.shadowBlur = 8; ctx.stroke(); ctx.restore();
@@ -565,84 +590,23 @@
       }
     }
 
-    // 震波：整個遊戲畫面水波扭曲（SVG 位移濾鏡只在開啟 1.6 秒內掛上）＋開頭震動＋中心閃光＋外擴光環。
-    function postStart() {
-      if (reduceMotion() || !doc.body) return;
-      const host = win.closest?.('.panel') ?? win;
-      const hostRect = host.getBoundingClientRect?.(), logRect = log.getBoundingClientRect?.();
-      if (!hostRect || !logRect) return;
-      const NS = 'http://www.w3.org/2000/svg', svg = doc.createElementNS?.(NS, 'svg');
-      let map = null, fe = null;
-      if (svg) {
-        svg.setAttribute('width', '0'); svg.setAttribute('height', '0'); svg.setAttribute('aria-hidden', 'true');
-        svg.style.position = 'absolute';
-        svg.innerHTML = '<filter id="odinEyeRipple" color-interpolation-filters="sRGB" x="0" y="0" width="100%" height="100%"><feFlood flood-color="rgb(128,128,128)" result="n"/><feImage result="i" preserveAspectRatio="none"/><feMerge result="m"><feMergeNode in="n"/><feMergeNode in="i"/></feMerge><feDisplacementMap in="SourceGraphic" in2="m" scale="48" xChannelSelector="R" yChannelSelector="G"/></filter>';
-        doc.body.append(svg);
-        fe = svg.querySelector('feImage');
-        fe?.setAttribute('width', String(hostRect.width)); fe?.setAttribute('height', String(hostRect.height));
-        map = makeCanvas(Math.ceil(hostRect.width / 4), Math.ceil(hostRect.height / 4));
-      }
-      const glow = doc.createElement('canvas');
-      glow.className = 'odin-eye-post'; glow.setAttribute('aria-hidden', 'true');
-      glow.width = Math.round((root.innerWidth || hostRect.width) * st.dpr); glow.height = Math.round((root.innerHeight || hostRect.height) * st.dpr);
-      doc.body.append(glow);
-      st.post = { host, svg, fe, map, glow, cx: logRect.right, cy: logRect.top, hx: logRect.right - hostRect.left, hy: logRect.top - hostRect.top, hw: hostRect.width, hh: hostRect.height };
-    }
-    function postFrame(t, th) {
-      const p = st.post;
-      if (!p) return;
-      const k = (t - st.t0) / DUR;
-      if (k >= 1 || !st.opened) { postEnd(); return; }
-      const a = k < 0.3 ? Math.pow(1 - k / 0.3, 2) * 8 : 0;
-      win.style.transform = a ? `translate(${((Math.random() - 0.5) * a).toFixed(1)}px,${((Math.random() - 0.5) * a).toFixed(1)}px)` : '';
-      const Rf = 950 * (1 - Math.pow(1 - k, 2.4)), w = 44 + 80 * k, lam = 28 + 30 * k, amp = 16 * Math.pow(1 - k, 1.3);
-      const wave = (r) => { const x = r - Rf, env = Math.exp(-((x / w) ** 2)); return { d: amp * Math.sin((x / lam) * Math.PI) * env, env, ph: (x / lam) * Math.PI }; };
-      const mg = p.map?.getContext?.('2d');
-      if (mg && p.fe) {
-        const mw = p.map.width, mh = p.map.height, data = mg.createImageData(mw, mh), px = data.data;
-        for (let y = 0; y < mh; y++)
-          for (let x = 0; x < mw; x++) {
-            const dx = x * 4 - p.hx, dy = y * 4 - p.hy, r = Math.hypot(dx, dy) || 1, { d } = wave(r), i = (y * mw + x) * 4;
-            px[i] = 128 - ((d * dx) / r / 48) * 255; px[i + 1] = 128 - ((d * dy) / r / 48) * 255; px[i + 2] = 128; px[i + 3] = 255;
-          }
-        mg.putImageData(data, 0, 0);
-        try { p.fe.setAttribute('href', p.map.toDataURL()); p.host.style.filter = 'url(#odinEyeRipple)'; } catch { /* 濾鏡失敗就只剩光環 */ }
-      }
-      const g = p.glow.getContext?.('2d');
-      if (!g) return;
-      g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, p.glow.width, p.glow.height); g.setTransform(st.dpr, 0, 0, st.dpr, 0, 0);
-      for (let r = Math.max(2, Rf - 2.4 * w); r < Rf + 1.1 * w; r += 6) {
-        const { env, ph } = wave(r + 3), shd = Math.cos(ph) * env * (1 - k);
-        g.beginPath(); g.arc(p.cx, p.cy, r + 6, 0, TAU); g.arc(p.cx, p.cy, r, 0, TAU, true);
-        g.fillStyle = shd > 0 ? `rgba(${th.core},${shd * 0.13})` : `rgba(0,0,0,${-shd * 0.22})`; g.fill();
-      }
-      g.beginPath(); g.arc(p.cx, p.cy, Rf, 0, TAU); g.strokeStyle = `rgba(${th.halo},${0.5 * (1 - k)})`; g.lineWidth = 2; g.shadowColor = `rgb(${th.halo})`; g.shadowBlur = 18; g.stroke(); g.shadowBlur = 0;
-      if (k < 0.2) {
-        g.globalCompositeOperation = 'lighter';
-        const fl = g.createRadialGradient(p.cx, p.cy, 0, p.cx, p.cy, 170);
-        fl.addColorStop(0, `rgba(${th.core},${0.6 * (1 - k / 0.2)})`); fl.addColorStop(1, 'rgba(0,0,0,0)');
-        g.fillStyle = fl; g.fillRect(0, 0, p.glow.width, p.glow.height); g.globalCompositeOperation = 'source-over';
-      }
-    }
-    function postEnd() {
-      const p = st.post;
-      if (!p) return;
-      st.post = null;
-      p.host.style.filter = '';
-      win.style.transform = '';
-      p.svg?.remove?.(); p.glow?.remove?.();
-    }
+    const { postStart, postFrame, postEnd } = root.roOdinEyePost.create({
+      root, doc, win, log, makeCanvas, reduceMotion, st, duration: DUR,
+    });
 
     function visible() { return doc.visibilityState !== 'hidden' && log.offsetWidth > 0 && log.offsetHeight > 0; }
     function pause() {
       if (st.closeAt !== null) { finishClose(); return; }
       postEnd(); restoreTaken();
-      st.flyers.length = st.dust.length = st.debris.length = st.runes.length = 0;
+      st.flyers.length = st.dust.length = st.runes.length = 0;
       if (st.field) {
         for (const s of st.field.shards) s.broken = s.rev;
         st.t0 = now() - st.field.collapseMs - DUR;
+        motionAt = now(); motionValue = motionEnd(); motionRate = 1;
+        for (const d of st.debris) d.born = breakT(d.s);
       }
       for (const c of [st.under, st.over]) if (c) c.hidden = true;
+      hideDamage();
       setMask('');
       if (st.frame !== null) (options.cancelAnimationFrame ?? root.cancelAnimationFrame?.bind(root))?.(st.frame);
       st.frame = null;
@@ -693,10 +657,12 @@
             if (st.wanted && !st.opened) { start(false); return; }
             if (!st.opened && st.closeAt === null) return;
             const m = measure();
-            if (st.opened && m.w > 40 && m.h > 40 && `${m.w}x${m.h}` !== st.size) { // 尺寸變了：重算一次邊界，直接回到開眼後的樣子
+            if (m.w > 40 && m.h > 40 && `${m.w}x${m.h}` !== st.size) { // 尺寸變了：先收完當前過場，不混用新網格與舊碎片
+              if (st.closeAt !== null) { finishClose(); return; }
               restoreTaken(); postEnd(); prepare(); st.mask = null;
               for (const s of st.field.shards) s.broken = s.rev;
               st.t0 = now() - st.field.collapseMs - DUR;
+              motionAt = now(); motionValue = motionEnd(); motionRate = 1; seedDebris();
             }
             prepare(); schedule();
           });
@@ -716,19 +682,25 @@
       st.heroLoading = prepared;
       void prepared.then(() => { if (st.heroLoading === prepared) st.heroLoading = null; });
       st.t0 = animate ? now() : now() - st.field.collapseMs - DUR;
+      motionAt = now(); motionValue = animate ? 0 : motionEnd(); motionRate = 1;
+      seedDebris();
       for (const s of st.field.shards) s.broken = !animate && s.rev;
       win.classList.add('odin-eye-open');
       win.dataset.odinEye = 'open';
       watch(true);
       if (animate) postStart();
+      applyMask(now());
       schedule();
       return true;
     }
     function open(animate = true) {
-      if (st.opened || st.closeAt !== null) return;
+      if (st.destroyed || st.opened) return; // closing → reverse (#566); destroyed stays shut (#567)
       st.wanted = true; // 按鈕狀態立即反映；LOG 還沒排版時，畫面等尺寸出現才開始
       writeStored(storage, true);
-      start(animate);
+      if (st.closeAt !== null) {
+        reverseShatter(now(), true);
+        st.opened = true; st.closeAt = null; win.dataset.odinEye = 'open'; schedule();
+      } else start(animate);
       paintButton(null);
     }
     function close() {
@@ -736,7 +708,9 @@
       st.wanted = false;
       writeStored(storage, false);
       if (!st.opened) { finishClose(); return; }
+      reverseShatter(now(), false);
       st.opened = false; st.closeAt = now(); st.flyers.length = 0;
+      hideDamage();
       win.dataset.odinEye = 'closing';
       postEnd();
       paintButton(null);
@@ -750,21 +724,37 @@
       st.flyers.length = st.dust.length = st.debris.length = st.runes.length = 0;
       if (st.field) for (const s of st.field.shards) s.broken = false;
       for (const c of [st.under, st.over]) if (c) { c.hidden = true; c.getContext?.('2d')?.clearRect(0, 0, c.width, c.height); }
+      hideDamage();
       setMask('');
       win.classList.remove('odin-eye-open');
       delete win.dataset.odinEye;
       win.style.removeProperty?.('--odin-eye-halo'); win.style.removeProperty?.('--odin-eye-rune'); win.style.removeProperty?.('--odin-eye-breath');
       paintButton(null);
     }
+    function destroy() {
+      st.destroyed = true; st.wanted = false;
+      finishClose();
+      button.removeEventListener?.('click', toggle);
+      for (const node of [st.under, st.over, st.damage]) node?.remove?.();
+      st.under = st.over = st.damage = st.field = st.tex = null;
+      st.hero = null;
+      for (const rec of images.values()) rec.img.onload = rec.img.onerror = null;
+      images.clear();
+    }
     function toggle() { if (st.opened || st.wanted) close(); else open(true); }
     button.addEventListener('click', toggle);
     paintButton(null);
     if (readStored(storage)) open(false); // 上次開著：直接回到開眼後的樣子，不重播震波
-    return {
-      toggle, open, close,
+    const api = {
+      toggle, open, close, destroy,
+      isOpen: () => st.opened,
+      damageLayer: () => st.opened && visible() ? st.damage : null,
+      projectDamage,
       state: () => ({ open: st.opened || st.wanted, phase: st.closeAt !== null ? 'closing' : st.opened ? 'open' : 'closed', running: st.frame !== null, observing: st.observer !== null, revealRatio: st.field?.revealRatio ?? 0, taken: st.taken.length, frames: st.frames }),
       field: () => st.field,
     };
+    safe(() => options.onMount?.(api)); // Optional composition hook; both entry styles receive the same controller.
+    return api;
   }
 
   root.roOdinEye = Object.freeze({ mount, buildField, theme, STORAGE_KEY });

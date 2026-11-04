@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import test from 'node:test';
 import { createItemActionAdmission, createPlayerCommandCap } from '../ops/ro-stack/item-action-admission.mjs';
+import { ITEM_ACTIONS } from '../ops/ro-stack/command-table.mjs';
 import { codedErrorBody } from '../ops/ro-stack/password-account-gate.mjs';
 import { createFarmOperationLifecycle } from '../ops/ro-stack/dashboard/farm-operation-lifecycle.mjs';
 import '../ops/ro-stack/dashboard/state-delta.js';
@@ -76,7 +77,7 @@ function itemHarness({ itemId = 602, phase = 'SUPPLY', supplyPhase, frames = sup
   const model = serverReadModel([{ ...frames[0], inv: { gen: 44, d: [slot] } }, ...frames.slice(1)]);
   // G8L-211 P-ASYNC-Q: names the sliced code now uses (mirror revision symbol, W2 view builder).
   // Real guard API (no HTTP scope here, so legal): the extracted Dashboard source calls it at wait entries.
-  const context = vm.createContext({ HttpError, Number, Set, Map, Date, STATE_REVISION,
+  const context = vm.createContext({ ITEM_ACTIONS, HttpError, Number, Set, Map, Date, STATE_REVISION,
     assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit,
     ...(guard ? { isSupplyTravelBlocked: guard.isSupplyTravelBlocked, isSupplyTravelItemBlocked: guard.isSupplyTravelItemBlocked,
       SUPPLY_TRAVEL_BLOCKED_TEXT: guard.SUPPLY_TRAVEL_BLOCKED_TEXT } : {}),

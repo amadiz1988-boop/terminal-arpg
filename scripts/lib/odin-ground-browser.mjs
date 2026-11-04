@@ -1,5 +1,6 @@
 /* eslint-disable no-undef -- page.evaluate bodies run in the page, where f, w and roOdin* are globals */
 // Real Canvas2D + manual animation clock. registerHooks keeps every mutation in memory.
+import { readFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
 import { chromium } from 'playwright';
 const mutation = JSON.parse(process.env.ODIN_GROUND_MUTANT || 'null');
@@ -34,6 +35,8 @@ export async function pageFixture(browser, config = {}) {
   await page.setContent('<section class="panel"><section class="combat-window"><button></button><div id="log" style="width:390px;height:410px"></div></section></section>');
   await page.emulateMedia({ reducedMotion: 'reduce' });
   if (ground) await page.evaluate(ground);
+  // index.html loads odin-eye-post.js and odin-eye-damage.js before odin-eye.js (#567); the page needs the same order.
+  for (const name of ['odin-eye-post.js', 'odin-eye-damage.js']) await page.addScriptTag({ content: readFileSync(new URL('../../ops/ro-stack/dashboard/' + name, import.meta.url), 'utf8') });
   await page.evaluate(eye);
   await page.evaluate(async config => {
     const makeCanvas = (w, h) => { const c = document.createElement('canvas'); c.width = Math.ceil(w); c.height = Math.ceil(h); return c; };
