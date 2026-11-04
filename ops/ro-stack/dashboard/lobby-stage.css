@@ -27,6 +27,7 @@
   position: absolute;
   left: calc(64px + 6px);
   top: 0;
+  max-height: calc(100dvh - var(--top-bar-group-h, 58px) - var(--nav-strip-h, 0px) - var(--top-edge) - 8px - var(--bottom-reserve));
   display: flex;
   flex-direction: column;
   align-items: flex-start;

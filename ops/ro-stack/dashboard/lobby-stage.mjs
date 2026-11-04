@@ -11,7 +11,7 @@
 // saved, shown at once, and read back by currentGuardian() (the one source other pages use). A switch needs a 1 second pause after the
 // last one (SWITCH_COOLDOWN_MS); a faster tap is ignored and says so. A tap outside, or 眾神殿 again, folds it all.
 // No audio: background music follows the map (setMusicContext), the lobby never touches it.
-import { listGroups, pick } from './lobby-npc-registry.mjs';
+import { canonicalId, listGroups, pick } from './lobby-npc-registry.mjs';
 
 const KEY = 'ghost-island.lobby-showcase.v1';
 const DEFAULT = 'rotate'; // nothing chosen: the registry's own default (pick('rotate'))
@@ -31,7 +31,7 @@ const CONTRIBUTE_DIGITS = 4;
 export function readChoice(storage) {
   try {
     const saved = JSON.parse((storage ?? localStorage).getItem(KEY));
-    if (typeof saved?.sin === 'string' && saved.sin) return { sin: saved.sin };
+    if (typeof saved?.sin === 'string' && saved.sin) return { sin: canonicalId(saved.sin) };
   } catch { /* storage unavailable or not JSON: use the default */ }
   return { ...DEFAULT_CHOICE };
 }
