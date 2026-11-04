@@ -152,7 +152,7 @@ describe('pinning and the list', () => {
     expect(versionIds(groups)).not.toContain('rotate');
   });
 
-  it('the lobby lists the approved category folders including Kafra (user 11/02); missing Draconia and culture assets leave their groups out; other shows keep their ids', async () => {
+  it('the lobby lists the approved category folders without Kafra (user 11/05); missing Draconia and culture assets leave their groups out; other shows keep their ids', async () => {
     const {LOBBY_LIST, listGroups, pick} = await registry();
     expect(LOBBY_LIST).toEqual([{id: 'draconia', versions: ['draconia:v2', 'draconia:v3', 'draconia:v4']}, {id: 'dracolina'}, {id: 'guardians'}]);
     const groups = await listGroups();
@@ -175,8 +175,8 @@ describe('pinning and the list', () => {
     {films: [null, ...KAFRA.themes[0].films]},
   ])('a malformed Kafra film fails closed without blocking the other guardian categories: %j', async ({films}) => {
     served['/kafra-themes-manifest.json'] = {defaultTheme: 'jensen', themes: [{id: 'jensen', kind: 'film', films}]};
-    const {listGroups, pick} = await registry();
-    const groups = await listGroups();
+    const {LOBBY_LIST, listGroups, pick} = await registry();
+    const groups = await listGroups([...LOBBY_LIST, {id: 'kafra'}]);
     expect(groups.map(group => group.id)).toEqual(['guardians']);
     expect(groups[0].groups!.map(group => group.id)).toEqual(['sins']);
     expect(versionIds(groups)).toEqual(IDS);
@@ -193,8 +193,8 @@ describe('pinning and the list', () => {
       return originalFetch(url);
     });
     try {
-      const {listGroups, pick} = await registry();
-      const groups = await listGroups(undefined, {deferKafra: true});
+      const {LOBBY_LIST, listGroups, pick} = await registry();
+      const groups = await listGroups([...LOBBY_LIST, {id: 'kafra'}], {deferKafra: true});
       expect(groups[1].pending).toBe(true);
       expect(versionIds(groups)).toEqual(IDS);
       expect((await pick('pride'))?.id).toBe('pride');

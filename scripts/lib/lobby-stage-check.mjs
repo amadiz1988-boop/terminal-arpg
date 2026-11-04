@@ -14,7 +14,7 @@ const repo = path.resolve(import.meta.dirname, '../..');
 const read = r => fs.readFileSync(path.join(repo, r), 'utf8');
 // Independent sources: the task statement (DESIGN 3 P2-C, DECISIONS 2026-10-29 "大廳＋全站介面改版" and "七大罪破框").
 const KEY = 'ghost-island.lobby-showcase.v1';
-// User 11/02: beauty / party / guardians / Kafra roots; categories below guardians, films inside their category folders.
+// User 11/05: beauty / party / guardians roots; retained Kafra checks explicitly opt it into their fixture.
 // This fixture has only the sin manifest: unavailable beauty / party / culture films stay absent (fail closed), not stand-ins.
 const GUARDIANS = '守護神（即將開放）';
 const MENU = [GUARDIANS];
@@ -58,12 +58,17 @@ export async function runLobbyStageChecks({transform = (_p, text) => text, shotD
       assert.equal(text.split(GUARDIAN_GROUPS).length - 1, 1, 'exactly one guardians child-list injection anchor');
       return text.replace(GUARDIAN_GROUPS, () => "const groups = await listGroups([{id: 'sins'}, {id: 'cultures'}, " + groups.map(id => `{id: '${id}'}`).join(', ') + '], options);');
     };
-    const session = async (vp, {manifestBody, cutoutPath, initScript, reducedMotion = 'no-preference', now = WEDNESDAY, extraGroups = []} = {}) => {
+    const session = async (vp, {manifestBody, cutoutPath, initScript, reducedMotion = 'no-preference', now = WEDNESDAY, extraGroups = [], kafra = false} = {}) => {
       const context = await browser.newContext({viewport: {width: vp.width, height: vp.height}, isMobile: vp.mobile, hasTouch: vp.mobile, reducedMotion});
       await context.route(/\/(index\.html)?$|\/(lobby-stage\.(mjs|css)|film-stage\.mjs|lobby-npc-registry\.mjs)(\?.*)?$/, async route => {
         const pathname = new URL(route.request().url()).pathname;
         const response = await route.fetch();
-        const text = await response.text();
+        let text = await response.text();
+        if (kafra && pathname.endsWith('lobby-npc-registry.mjs')) {
+          const anchor = "Object.freeze({id: 'guardians'}),";
+          assert.equal(text.split(anchor).length - 1, 1, 'one explicit Kafra fixture list anchor');
+          text = text.replace(anchor, anchor + "\n  Object.freeze({id: 'kafra'}),");
+        }
         await route.fulfill({response, body: transform(pathname, extraGroups.length && pathname.endsWith('lobby-npc-registry.mjs') ? withGroups(text, extraGroups) : text)});
       });
       await installLobbyAssets(context, media, {...(manifestBody === undefined ? {} : {manifestBody}), ...(cutoutPath === undefined ? {} : {cutoutPath})});
@@ -330,7 +335,7 @@ export async function runLobbyStageChecks({transform = (_p, text) => text, shotD
         assert.ok(await page.locator('.lobby-flyout').isHidden(), label + '眾神殿 again folds it');
         await openFlyout(page); await page.mouse.click(vp.width / 2, vp.height / 2);
         assert.ok(await page.locator('.lobby-flyout').isHidden(), label + 'a tap outside folds it');
-        assert.deepEqual(await firstLayer(page), MENU, label + 'first layer: guardians and Kafra (beauty / party have no films in this fixture)');
+        assert.deepEqual(await firstLayer(page), MENU, label + 'first layer: guardians only (beauty / party have no films in this fixture; Kafra is unlisted)');
         assert.deepEqual(await enterGuardians(page), GUARDIAN_MENU, label + 'guardians second layer: 七大罪; no Kafra, unlisted legacy groups or unavailable cultures');
         assert.deepEqual(await enterGroup(page, '七大罪'), NAMES, label + '七大罪 third layer: the seven sins by weekday');
         const thumbs = await page.locator('.lobby-list .lobby-thumb').evaluateAll(imgs => imgs.map(i => ({loading: i.loading, w: i.getAttribute('width'), h: i.getAttribute('height'), boxW: i.offsetWidth, boxH: i.offsetHeight, src: i.getAttribute('src')})));
@@ -500,9 +505,9 @@ export async function runLobbyStageChecks({transform = (_p, text) => text, shotD
 
       // ---- legacy groups explicitly listed under guardians: third-layer labels, singleton folders, the pool ---------------------
       {
-        const {context, page, login} = await session(vp, {extraGroups: ['card-alchemist', 'valkyrie', 'merchant']});
+        const {context, page, login} = await session(vp, {extraGroups: ['card-alchemist', 'valkyrie', 'merchant'], kafra: true});
         await login();
-        assert.deepEqual(await firstLayer(page), MENU, label + 'extra guardian categories do not leak into the first layer');
+        assert.deepEqual(await firstLayer(page), [...MENU, '卡普拉'], label + 'extra guardian categories do not leak into the first layer');
         assert.deepEqual(await enterGuardians(page), GUARDIAN_MENU_WITH_OTHERS, label + 'a session listing the legacy groups keeps them under guardians');
         assert.deepEqual(await enterGroup(page, '卡普拉'), KAFRA_IDS, label + 'Kafra second layer: one row per film, labelled with the manifest id');
         assert.deepEqual(await enterGroup(page, '女武神'), VALKYRIE_IDS, label + 'Valkyrie third layer: one row per film, labelled with its code');
@@ -537,9 +542,9 @@ export async function runLobbyStageChecks({transform = (_p, text) => text, shotD
 
       // ---- damaged manifest: the list is the NPCs only, the stage stays empty, nothing stands in --------------------------------
       for (const {name, body} of [{name: 'not found', body: null}, {name: 'not JSON', body: 'oops'}, {name: 'no timeline', body: manifest({timeline: undefined})}]) {
-        const {context, page, login} = await session(vp, {manifestBody: body});
+        const {context, page, login} = await session(vp, {manifestBody: body, kafra: true});
         await login();
-        assert.deepEqual(await firstLayer(page), [], label + `manifest ${name}: no listed root remains`);
+        assert.deepEqual(await firstLayer(page), ['卡普拉'], label + `manifest ${name}: explicitly listed Kafra remains independently available at the root`);
         assert.equal(await item(page, GUARDIANS).count(), 0, label + `manifest ${name}: no guardian root without an available category`);
         assert.deepEqual(await stage(page), {mode: 'npc', children: 0, media: 0}, label + `manifest ${name}: empty stage, no poster, no stand-in`);
         await page.evaluate(([key]) => localStorage.setItem(key, JSON.stringify({mode: 'npc', sin: 'pride'})), [KEY]);
