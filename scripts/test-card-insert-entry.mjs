@@ -187,6 +187,76 @@ test('settling card A preserves the newer card B dialog and its own insertion in
   } finally { await fixture.close(); }
 });
 
+test('locally blocked insertion cannot hijack a later ordinary equip', {timeout: 30000}, async () => {
+  const fixture = await createCardInsertFixture(browser);
+  try {
+    await fixture.doubleClick(CARD);
+    await fixture.page.evaluate('for (let i = 0; i < 8; i++) skillCommandProjections.set(i, {})');
+    await fixture.choose();
+    assert.equal((await fixture.snapshot()).requests.length, 0);
+    await fixture.page.evaluate('skillCommandProjections.clear()');
+    await fixture.doubleClick(ARMOR);
+    assert.equal((await fixture.snapshot()).requests[0].body.action, 'equip');
+  } finally { await fixture.close(); }
+});
+
+for (const changed of ['source', 'target', 'instance', 'index']) {
+  test(`picker refuses stale ${changed} identity before POST`, {timeout: 30000}, async () => {
+    const card = {...CARD, itemKey: null, binId: null};
+    const armor = {...ARMOR, itemKey: null, binId: null};
+    const fixture = await createCardInsertFixture(browser, {inventory: [card, armor]});
+    try {
+      await fixture.doubleClick(card);
+      const source = changed === 'source' ? {...card, itemId: 4002} : card;
+      const target = changed === 'target' ? {...armor, itemId: 2304}
+        : changed === 'instance' ? {...armor, binId: 999}
+        : changed === 'index' ? {...armor, inventoryIndex: 9} : armor;
+      await fixture.push(null, [source, target]);
+      await fixture.choose();
+      const result = await fixture.snapshot();
+      assert.equal(result.requests.length, 0);
+      assert.match(result.notice, /資料已更新，請重新選擇卡片/);
+    } finally { await fixture.close(); }
+  });
+}
+
+test('unrelated source decrease cannot preempt the same command Native rejection', {timeout: 30000}, async () => {
+  const fixture = await createCardInsertFixture(browser);
+  try {
+    const request = await cardRequest(fixture);
+    await fixture.push(null, [{...CARD, amount: 1}, ARMOR]);
+    assert.deepEqual((await fixture.snapshot()).observers, [request.body.commandId]);
+    await fixture.push({commandId: request.body.commandId, charId: 7, action: 'card_insert',
+      status: 'REJECTED', reasonCode: 'card_incompatible'});
+    assert.equal((await fixture.snapshot()).notice, '這張卡片不能插在這件裝備上');
+  } finally { await fixture.close(); }
+});
+
+test('both inventory changes still wait for this commandId rather than another command result', {timeout: 30000}, async () => {
+  const fixture = await createCardInsertFixture(browser);
+  try {
+    const request = await cardRequest(fixture);
+    await fixture.push({commandId: 'other-command', charId: 7, action: 'card_insert', status: 'CONFIRMED'},
+      [{...CARD, amount: 1}, {...ARMOR, cardIds: [4001, 0, 0, 0]}]);
+    assert.deepEqual((await fixture.snapshot()).observers, [request.body.commandId]);
+    assert.notEqual((await fixture.snapshot()).notice, '伺服器已確認卡片插入裝備');
+    await fixture.push({commandId: request.body.commandId, charId: 7, action: 'card_insert', status: 'CONFIRMED'});
+    assert.equal((await fixture.snapshot()).notice, '伺服器已確認卡片插入裝備');
+  } finally { await fixture.close(); }
+});
+
+test('matching Native confirmation waits for source consumption and target slot together', {timeout: 30000}, async () => {
+  const fixture = await createCardInsertFixture(browser);
+  try {
+    const request = await cardRequest(fixture);
+    await fixture.push({commandId: request.body.commandId, charId: 7, action: 'card_insert', status: 'CONFIRMED'},
+      [{...CARD, amount: 1}, ARMOR]);
+    assert.notEqual((await fixture.snapshot()).notice, '伺服器已確認卡片插入裝備');
+    await fixture.push(null, [{...CARD, amount: 1}, {...ARMOR, cardIds: [4001, 0, 0, 0]}]);
+    assert.equal((await fixture.snapshot()).notice, '伺服器已確認卡片插入裝備');
+  } finally { await fixture.close(); }
+});
+
 // Both probes require their unmutated public behavior to pass first. A red baseline is not a killed mutant.
 // The coordinator runs these only after the product fix; all transforms affect loaded ASTs in memory.
 test('mutation: removing item-action POST is killed by the real dialog → dblclick behavior', async t => {
