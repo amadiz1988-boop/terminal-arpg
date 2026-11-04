@@ -79,8 +79,8 @@ export async function createCardInsertFixture(browser, {inventory = [CARD, ARMOR
       globalThis.fixtureErrors = [];
       // about:blank is not a secure context; supply only the missing platform UUID facility.
       if (!crypto.randomUUID) crypto.randomUUID = () => commandId;
-      addEventListener('error', event => fixtureErrors.push(event.message));
-      addEventListener('unhandledrejection', event => fixtureErrors.push(String(event.reason)));
+      addEventListener('error', event => globalThis.fixtureErrors.push(event.message));
+      addEventListener('unhandledrejection', event => globalThis.fixtureErrors.push(String(event.reason)));
     }, {items: inventory, commandId: randomUUID()});
     for (const name of resolveOrder(['state-delta-commands']))
       await page.addScriptTag({content: read(CORE_SCRIPTS[name].file)});
@@ -162,9 +162,9 @@ export async function createCardInsertFixture(browser, {inventory = [CARD, ARMOR
         return page.locator(`#inventory ${selector}`).dispatchEvent('dblclick');
       },
       choose: (index = 0) => page.locator('.card-merge-candidate').nth(index).click(),
-      snapshot: () => page.evaluate(() => fixtureSnapshot()),
+      snapshot: () => page.evaluate(() => globalThis.fixtureSnapshot()),
       async push(row, inventory) {
-        await page.evaluate(payload => fixturePush(payload), {row, inventory});
+        await page.evaluate(payload => globalThis.fixturePush(payload), {row, inventory});
         // Drain the promise jobs created by the synchronous bus delivery; never sleep/poll for game state.
         await page.evaluate(() => Promise.resolve());
       },

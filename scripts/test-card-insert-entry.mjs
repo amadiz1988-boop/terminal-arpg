@@ -40,11 +40,11 @@ test('card dialog → target emits exactly one card POST with source/target iden
 // Native pc_insert_card contract supplied by the task (pc.cpp:5634–5695):
 // Armor cards need matching Armor locations, a free slot, and an unequipped target.
 // The expectations are independent examples, not a second implementation of compatibleCardTargets.
-for (const [label, target] of [
-  ['incompatible location', KNIFE],
-  ['full card slot', {...ARMOR, cardIds: [4001, 0, 0, 0]}],
-  ['zero card slots', {...ARMOR, slots: 0}],
-  ['equipped target', {...ARMOR, equipped: true}],
+for (const {label, target} of [
+  {label: 'incompatible location', target: KNIFE},
+  {label: 'full card slot', target: {...ARMOR, cardIds: [4001, 0, 0, 0]}},
+  {label: 'zero card slots', target: {...ARMOR, slots: 0}},
+  {label: 'equipped target', target: {...ARMOR, equipped: true}},
 ]) {
   test(`card dialog excludes ${label} rather than offering an invalid target`, async () => {
     const fixture = await createCardInsertFixture(browser, {inventory: [CARD, target]});
@@ -110,10 +110,10 @@ for (const [reasonCode, notice] of [
   });
 }
 
-for (const [action, item, after, notice] of [
-  ['use', POTION, {...POTION, amount: 2}, '伺服器已確認使用道具'],
-  ['equip', ARMOR, {...ARMOR, equipped: true}, '伺服器已確認穿上裝備'],
-  ['unequip', {...ARMOR, equipped: true}, ARMOR, '伺服器已確認卸下裝備'],
+for (const {action, item, after, notice} of [
+  {action: 'use', item: POTION, after: {...POTION, amount: 2}, notice: '伺服器已確認使用道具'},
+  {action: 'equip', item: ARMOR, after: {...ARMOR, equipped: true}, notice: '伺服器已確認穿上裝備'},
+  {action: 'unequip', item: {...ARMOR, equipped: true}, after: ARMOR, notice: '伺服器已確認卸下裝備'},
 ]) {
   test(`ordinary ${action} keeps its POST, identity, generation and pushed success`, async () => {
     const fixture = await createCardInsertFixture(browser, {inventory: [item]});
