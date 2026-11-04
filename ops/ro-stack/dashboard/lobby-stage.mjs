@@ -132,6 +132,19 @@ function buildControls() {
   return { bar, show, eye, flyout, card, dialog, pad, confirm, modes, list, hint };
 }
 
+// One DOM policy for every lobby player. Hidden ancestors do not count as open windows; the eye only hides chrome and is deliberately allowed.
+export function isLobbyIdle(panel) {
+  const doc = panel.ownerDocument, game = panel.closest('#game');
+  if (!panel.classList.contains('active') || game?.classList.contains('hidden') || game?.inert || doc.hidden) return false;
+  if (doc.querySelector('.panel.active:not(#lobby)') || doc.querySelector('#chatDock[data-dock="open"]')) return false;
+  const windows = '.lobby-flyout,.lobby-list,.lobby-dialog,#topBarCharacter,#topBarMenu,[role="dialog"],[role="alertdialog"],dialog[open],#worldMapOverlay,#worldMapDetail,#worldMapDetailBackdrop,#worldMapConfirm,#worldMapTravelCinematic,#cardArtPreview,#cardMergeDialog,#characterResetConfirm,#connectionLock,#stateStreamTakenDialog,#chatChannelSettings,.service-entry-cinematic,.world-tree-travel-overlay,.town-service-surface,.town-service-quantity,.hs-sheet,.csr-stage,.service-audio-open,.odin-eye-open';
+  return ![...doc.querySelectorAll(windows)].some(node => {
+    if (node.closest('[hidden],.hidden') || node.matches('dialog:not([open])')) return false;
+    const style = doc.defaultView.getComputedStyle(node);
+    return style.display !== 'none' && style.visibility !== 'hidden' && node.getClientRects().length > 0;
+  });
+}
+
 // The film is not a CSS colour: sample its cover crop only while the list is open. This tiny canvas chooses ink,
 // not an exact reconstruction of the glass compositor; the opposite opaque glyph halo protects local detail (WCAG G18).
 function watchListContrast(list, getStage) {
@@ -257,7 +270,7 @@ export function mountLobbyStage(panel) {
     stage.replaceWith(scene); stage = scene;
     const show = await pick(await resolveId());
     if (mine !== run) return;
-    const next = show ? await show.mount(scene, { onShockWindow: active => { if (scene === stage) body.classList.toggle('lobby-shock-back', active); } }).catch(() => null) : null;
+    const next = show ? await show.mount(scene, { canShock: () => isLobbyIdle(panel), onShockWindow: active => { if (scene === stage) body.classList.toggle('lobby-shock-back', active); } }).catch(() => null) : null;
     if (mine === run) handle = next; else next?.dispose();
   };
 
@@ -420,12 +433,13 @@ export function mountLobbyStage(panel) {
 
   // The lobby is up only while its panel is the active one and the game (not the login screens) is shown.
   const visible = () => panel.classList.contains('active') && !game?.classList.contains('hidden');
-  const sync = () => { if (visible() !== Boolean(stage)) (visible() ? mount : unmount)(); };
+  const sync = () => { if (visible() !== Boolean(stage)) (visible() ? mount : unmount)(); handle?.syncPlayback?.(); };
   const watcher = new MutationObserver(sync);
   watcher.observe(panel, { attributes: true, attributeFilter: ['class'] });
-  if (game) watcher.observe(game, { attributes: true, attributeFilter: ['class'] });
+  watcher.observe(body, {subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'hidden', 'open', 'inert', 'data-dock', 'style']});
+  document.addEventListener('visibilitychange', sync);
   sync();
-  return { get stage() { return stage; }, dispose: () => { watcher.disconnect(); if (stage) unmount(); } };
+  return { get stage() { return stage; }, dispose: () => { watcher.disconnect(); document.removeEventListener('visibilitychange', sync); if (stage) unmount(); } };
 }
 const panel = typeof document === 'undefined' ? null : document.getElementById('lobby');
 if (panel) mountLobbyStage(panel);

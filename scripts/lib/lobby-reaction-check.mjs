@@ -121,7 +121,7 @@ export async function withReactionLobby(check, {vp = VIEWPORTS[0], manifest = ma
       if (media.films[rel]) return ranged(route, media.films[rel], 'video/webm');
       return route.fulfill({contentType: rel.endsWith('.png') ? 'image/png' : 'image/jpeg', body: media.poster});
     });
-    await context.clock.setFixedTime(new Date('2026-10-28T15:59:59Z'));
+    await context.clock.install({time: new Date('2026-10-28T15:59:59Z')});   // Date.now advances with fastForward so successive shock probes cross the cooldown
     if (saved !== null) await context.addInitScript(value => localStorage.setItem('ghost-island.lobby-showcase.v1', value), saved);
     const page = await context.newPage(), errors = [], requests = [];
     page.setDefaultTimeout(20000);
@@ -175,7 +175,7 @@ export const stageState = page => page.evaluate(() => {
 
 /**
  * The whole behaviour for one showcase on one screen: in-region taps react (all four edges, just inside), out-of-region taps shock, a tap while it plays is ignored and
- * not queued, the clip ends and the film is back from 0, a tap in the shock part of the film shocks, the region of another stage does not react.
+ * not queued, the clip ends and the film is back from 0, a tap in the shock part of the film does not rewind it, the region of another stage does not react.
  */
 export async function reactionFlow({page, id}) {
   const log = process.env.LOBBY_DEBUG ? (...a) => console.log(new Date().toISOString().slice(17, 23), ...a) : () => {};
@@ -193,6 +193,7 @@ export async function reactionFlow({page, id}) {
   // outside, on all four sides: the old shock (the film seeks to shockAt), no reaction
   for (const [label, x, y] of [['left', g.left - 10, cy], ['right', g.right + 10, cy], ['above', cx, g.top - 10], ['below', cx, g.bottom + 10]]) {
     await prepare();
+    await page.clock.fastForward(5001);   // the idle media observation ends the prior shock; advance beyond its 5 s cooldown
     await page.mouse.click(x, y);
     const s = await stageState(page); log('outside', label, JSON.stringify(s));
     assert.equal(s.reaction, null, `${label} of the region does not react`);
@@ -244,11 +245,11 @@ export async function reactionFlow({page, id}) {
   await park(page, 2);
   assert.ok(isColour((await shot(page)).at(cx, cy), GREEN), 'the idle film is on screen again');
 
-  // in the shock part of the film the region is not where the character is: the tap shocks again
+  // in the shock part of the film the region is not where the character is: the tap cannot react or rewind the playing shock
   await park(page, 6);
   await page.mouse.click(cx, cy);
   const shocked = await stageState(page);
-  assert.equal(shocked.reaction, null, 'no reaction during the shock segment'); assert.ok(shocked.filmTime >= 5 && shocked.filmTime < 5.6, 'the tap shocked: ' + shocked.filmTime);
+  assert.equal(shocked.reaction, null, 'no reaction during the shock segment'); assert.equal(shocked.filmTime, 6, 'the tap does not rewind the paused shock');
 }
 /** Seeks the clip to just before its end and waits (bounded) for the stage to be back to idle. */
 export async function endClip(page) {

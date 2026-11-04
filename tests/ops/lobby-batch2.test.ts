@@ -96,10 +96,10 @@ describe('the list', () => {
     expect(idsOf(groups[0].groups!)).toEqual([['sins', ['pride', 'wrath', 'envy', 'greed', 'lust', 'gluttony', 'sloth']]]);
   });
 
-  it('no default is added: the layout default stays Draconia v3 and "rotate" still resolves to it, not to one of the 7', async () => {
-    expect(layoutFile).toMatchObject({defaultShowcase: 'draconia:v3'});
-    served[ROOT + 'npcs/draconia-manifest.json'] = {npcs: [{id: 'draconia:v3', name: 'Draconia', video: 'npcs/makeup-v3/draconia.mp4', poster: 'npcs/makeup-v3/draconia-poster.jpg', timeline: {shockAt: 5, shockHit: 5.18, returnAt: 7.35}, idleFocus: [0.5, 0.4], shockFocus: [0.5, 0.4]}]};
-    expect((await (await registry()).pick('rotate'))?.id).toBe('draconia:v3');
+  it('no default is added: the layout default stays Draconia v2 and "rotate" still resolves to it, not to one of the 7', async () => {
+    expect(layoutFile).toMatchObject({defaultShowcase: 'draconia:v2'});
+    served[ROOT + 'npcs/draconia-manifest.json'] = {npcs: [{id: 'draconia:v2', name: 'Draconia', video: 'npcs/makeup-v2/glam.mp4', poster: 'npcs/makeup-v2/glam-poster.jpg', timeline: {shockAt: 5, shockHit: 5.18, returnAt: 7.35}, idleFocus: [0.5, 0.4], shockFocus: [0.5, 0.4]}]};
+    expect((await (await registry()).pick('rotate'))?.id).toBe('draconia:v2');
   });
 
   it('the new manifest is asked once per page life, and not having it is an answer, not an error', async () => {

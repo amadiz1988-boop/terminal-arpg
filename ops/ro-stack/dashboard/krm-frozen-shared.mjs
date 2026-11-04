@@ -138,7 +138,7 @@ function playMerchantVoice(video) {
   void voice.play().catch(() => {});
 }
 
-function merchantFilm({ music = true } = {}) {
+function merchantFilm({ music = true, shockPolicy } = {}) {
   const video = create('video', 'merchant-film');
   Object.assign(video, { loop: true, playsInline: true, preload: 'auto', poster: MERCHANT_FILM.poster });
   video.setAttribute('playsinline', '');
@@ -153,10 +153,6 @@ function merchantFilm({ music = true } = {}) {
   };
   video.addEventListener('volumechange', syncSound);
   video.addEventListener('playing', syncSound);
-  void video.play().catch(() => {
-    video.muted = true;
-    return video.play();
-  }).catch(() => {});
   // One complete voice line per visit; the ambient film loops independently.
   // Size the close-up to the same cover crop used by the original mobile view.
   const resize = new ResizeObserver(() => {
@@ -164,9 +160,21 @@ function merchantFilm({ music = true } = {}) {
     if (scene) video.style.setProperty('--merchant-closeup-scale',
       String(Math.max(1, scene.clientHeight / (scene.clientWidth * 9 / 16))));
   });
-  let frameId;
+  let frameId, policyPaused = false;
+  video.syncPlayback = () => {
+    const allowed = shockPolicy?.(video.currentTime) ?? true;
+    if (!allowed) { policyPaused = true; video.pause(); }
+    else if (policyPaused) { policyPaused = false; video.currentTime = 0; void video.play().catch(() => {}); }
+    if (!allowed && video.currentTime >= MERCHANT_FILM.shoutAt - 0.2) { video.currentTime = 0; video.classList.remove('merchant-zoom'); }
+    return allowed;
+  };
+  if (video.syncPlayback()) void video.play().catch(() => {
+    video.muted = true;
+    if (video.syncPlayback()) return video.play();
+  }).catch(() => {});
   const sync = () => {
     if (!video.isConnected) return;
+    video.syncPlayback();
     const now = video.currentTime;
     video.classList.toggle('merchant-zoom', phoneLayout() &&
       now >= MERCHANT_FILM.shoutAt && now < MERCHANT_FILM.shoutEnd);

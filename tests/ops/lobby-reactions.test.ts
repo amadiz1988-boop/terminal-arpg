@@ -63,7 +63,7 @@ describe('geometry: a client point back to the frame (object-fit: cover at an ob
 });
 
 describe('the reaction, on desktop and on a phone in portrait', () => {
-  it.each(SHOWCASES.flatMap(id => [DESKTOP, PHONE].map(vp => [id, vp] as const)))('%s on %s: taps inside react (edges included), taps outside shock, a tap while it plays is ignored, the film is back from 0 afterwards, the shock part of the film shocks', async (id, vp) => {
+  it.each(SHOWCASES.flatMap(id => [DESKTOP, PHONE].map(vp => [id, vp] as const)))('%s on %s: taps inside react (edges included), taps outside shock, a tap while it plays is ignored, the film is back from 0 afterwards, a playing shock is not rewound', async (id, vp) => {
     await withReactionLobby(({page}) => reactionFlow({page, id}), {vp, saved: showcaseChoice(id)});
   }, ceiling);
 
@@ -76,7 +76,7 @@ describe('the reaction, on desktop and on a phone in portrait', () => {
       assert.ok(x1 - x0 > 0.08 && y1 - y0 > 0.06, `${id}: big enough to hit with a finger`);
     }
     assert.equal(LAYOUT.npcs['draconia:v2'].reactions, undefined, 'v2 has no reaction');
-    assert.equal(LAYOUT.defaultShowcase, 'draconia:v3', 'the default is still v3');
+    assert.equal(LAYOUT.defaultShowcase, 'draconia:v2', 'the no-choice default is v2');
   });
 });
 
@@ -124,9 +124,9 @@ describe('the list and the default', () => {
   it('the real two-layer menu lists categories, preserves Draconia thumbnails, and opens the single-member party folder before selecting Dracolina', async () => {
     await withReactionLobby(listFlow, {vp: PHONE});
   }, ceiling);
-  it('a player with no saved choice still sees Draconia v3 (Dracolina has no default)', async () => {
+  it('a player with no saved choice sees Draconia v2 (Dracolina has no default)', async () => {
     await withReactionLobby(async ({page}) => {
-      assert.equal(await page.locator('.lobby-stage video.lobby-film').first().getAttribute('src'), '/api/auction/assets/npcs/makeup-v3/draconia.mp4');
+      assert.equal(await page.locator('.lobby-stage video.lobby-film').first().getAttribute('src'), '/api/auction/assets/npcs/makeup-v2/glam.mp4');
     }, {vp: PHONE});
   }, ceiling);
   it('negative control: without the category label in the list the same check goes red', async () => {
