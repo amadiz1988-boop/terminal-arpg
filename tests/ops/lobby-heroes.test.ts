@@ -85,9 +85,7 @@ it.each(heroes)('$name original 1280x854 idle centres the face at 390x844 and ch
   await withFolderLobby((page: Page) => framing(page, hero, true), options);
 }, 120000);
 
-it.each([
-  ...['hero_odin', 'hero_satan', 'hero_shakya'].map(id => [`${id} omitted`, '...(Array.isArray(heroes?.npcs) ? heroes.npcs : [])', `...(Array.isArray(heroes?.npcs) ? heroes.npcs.filter(npc => npc.id !== '${id}:v1') : [])`]),
-])('kills mutation: %s', async (_label, from, to) => {
+it.each(['hero_odin', 'hero_satan', 'hero_shakya'].map(id => [`${id} omitted`, '...(Array.isArray(heroes?.npcs) ? heroes.npcs : [])', `...(Array.isArray(heroes?.npcs) ? heroes.npcs.filter(npc => npc.id !== '${id}:v1') : [])`]))('kills mutation: %s', async (_label, from, to) => {
   let applied = 0;
   await assert.rejects(withFolderLobby(heroFolder, {...options, transform: (pathname: string, text: string) => {
     if (pathname !== '/lobby-npc-registry.mjs') return text;
