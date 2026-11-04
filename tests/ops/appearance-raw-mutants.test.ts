@@ -1,4 +1,7 @@
-import { expect,it } from 'vitest';
+import { expect,it,vi } from 'vitest';
+import assert from 'node:assert/strict';
+import { registerHooks } from 'node:module';
+import { constants,runInThisContext } from 'node:vm';
 import { spawnSync } from 'node:child_process';
 const fixture=new URL('./fixtures/appearance-raw-browser-case.mjs',import.meta.url).href;
 const actorFixture=new URL('./fixtures/appearance-raw-actor-case.mjs',import.meta.url).href;
@@ -45,6 +48,36 @@ const mutations=[
   ['35 collection chunk ignores the five variant bound','loader','limit=Math.min(5,Math.max(0,limit|0));','limit=1000;','idleChunkAssertions'],
   ['36 pressure admission omits expired collection','loader','collect();while(budgetBytes-ledger.snapshot().totalBytes<48*1048576&&collect()){}','void 0;','expiredCapacityAssertions'],
 ];
+const r9Mutations=[
+  ['37 remove build deadline',"if(method==='buildLook')row.deadline=setTimeout(()=>cancelBuild(id,row),BUILD_MS);",'','timeoutAckAssertions'],
+  ['38 release reservation before ACK','row.cancelling=true;','row.cancelling=true;pending.delete(id);row.reject(buildError("APPEARANCE_BUILD_TIMEOUT"));','timeoutAckAssertions'],
+  ['39 omit worker termination','owner.terminate();','void owner;','timeoutTerminateAssertions'],
+  ['40 disable admission bound','if(admissions.size>=RPC_LIMIT)','if(false)','queueBoundAssertions'],
+  ['41 drop newest queued','[...admissions].find(candidate=>!candidate.tx)','[...admissions].reverse().find(candidate=>!candidate.tx)','queueBoundAssertions'],
+];
+for(const [name,from,to,probe] of [['baseline','','','timeoutAckAssertions'],...r9Mutations])it(`raw R9 registerHooks ${name}`,async()=>{
+  vi.useFakeTimers();let applied=0;
+  const nativeGlobal=runInThisContext('globalThis'),saved={setTimeout:nativeGlobal.setTimeout,clearTimeout:nativeGlobal.clearTimeout};
+  nativeGlobal.setTimeout=globalThis.setTimeout;nativeGlobal.clearTimeout=globalThis.clearTimeout;
+  const tag=encodeURIComponent(name),actor=actorFixture+'?r9='+tag,target=moduleUrl('loader')+'?r9='+tag;
+  const hook=registerHooks({load(url,context,next){
+    const result=next(url,context);
+    const source=typeof result.source==='string'?result.source:new TextDecoder().decode(result.source);
+    if(url===actor)result.source=source.replace("appearance-raw-loader.mjs'",`appearance-raw-loader.mjs?r9=${tag}'`);
+    if(url===target&&from){assert.equal(source.split(from).length,2,'ANCHOR_DRIFT R9');result.source=source.replace(from,to);applied++;}
+    return result;
+  }});
+  try{
+    // Native import lets Node's registerHooks exercise product modules, not Vite copies.
+    const nativeImport=runInThisContext('url=>import(url)',{importModuleDynamically:constants.USE_MAIN_CONTEXT_DEFAULT_LOADER});
+    const fixture=await nativeImport(actor);assert.equal(applied,from?1:0,'mutation must apply exactly once');
+    let failure;
+    try{await fixture[probe]((ms:number)=>vi.advanceTimersByTimeAsync(ms));}catch(error){failure=error;}
+    if(!from)assert.equal(failure,undefined);
+    else{assert.ok(failure instanceof assert.AssertionError,String(failure));assert.doesNotMatch(failure.message,/ANCHOR_DRIFT|SyntaxError|TypeError|ReferenceError/);process.stdout.write('KILLED AssertionError '+name+'\n');}
+  }finally{hook.deregister();Object.assign(nativeGlobal,saved);vi.useRealTimers();}
+},65000);
+
 const baseline=['browserAssertions','skipAssertions','programAssertions','r6F1Assertions','r6F3Assertions','r6F4Assertions','r6F5Assertions','actorAssertions','lifecycleAssertions','sharingAssertions','inFlightSharingAssertions','lateAssertions','pressureAssertions','initAssertions','warmupAssertions'];
 for(const [name,module,from,to,probe] of [['baseline','','','',''],...mutations])it(`raw R7 registerHooks ${name}`,()=>{
   const script=`import assert from 'node:assert/strict';import {registerHooks,stripTypeScriptTypes} from 'node:module';import {readFileSync} from 'node:fs';

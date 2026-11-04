@@ -269,7 +269,7 @@ export async function queuedDisposalAssertions(){
 export function r9Harness({ack=true,budgetBytes}={}){
   const workers=[];
   const loader=createRawAppearanceLoader({rootUrl:'https://fixture.invalid/root.aaaaaaaaaaaaaaaa.json',budgetBytes,autoCollect:false,workerFactory:()=>{
-    const worker=scriptedWorker({automatic:false,shared:false}),post=worker.postMessage;
+    const worker=scriptedWorker({automatic:false,shared:false}),post=worker.postMessage.bind(worker);
     worker.postMessage=function(message){post.call(this,message);if(message.method==='cancel'&&ack)queueMicrotask(()=>this.onmessage({data:{id:message.id,cancelled:true}}));};
     workers.push(worker);return worker;
   }});
@@ -295,13 +295,15 @@ export async function timeoutAckAssertions(advance){
   }finally{h.loader.dispose();}
 }
 export async function timeoutTerminateAssertions(advance){
-  const h=r9Harness({ack:false,budgetBytes:4*1048576});
+  const h=r9Harness({ack:false});
   try{
     const results=[0].map(n=>h.loader.prepare(h.look(n)).then(()=>null,e=>e));await flush();
-    const old=h.workers[0];assert.equal(old.waiting.length,1,'fixture holds the in-flight build');
+    const old=h.workers[0],post=old.postMessage;assert.equal(old.waiting.length,1,'fixture holds the in-flight build');
+    old.postMessage=function(message){if(message.method==='readyPalettes')this.posted.push(message);else post.call(this,message);};
+    results.push(h.loader.readyPalettes().then(()=>null,e=>e));await flush();
     await advance(20000);assert.equal(old.terminated,0);await advance(1999);assert.equal(old.terminated,0);
     await advance(1);assert.equal(old.terminated,1,'no ACK in two seconds terminates the worker');
-    assert.deepEqual((await Promise.all(results)).map(e=>e.code),['APPEARANCE_BUILD_TIMEOUT']);
+    assert.deepEqual((await Promise.all(results)).map(e=>e.code),['APPEARANCE_BUILD_TIMEOUT','APPEARANCE_BUILD_TIMEOUT']);
     assert.equal(h.loader.snapshot().totalBytes,1048576);assert.equal(h.workers.length,1,'replacement is lazy');
     const next=h.loader.prepare(h.look(2));await flush();assert.equal(h.workers.length,2,'next prepare creates a new worker');
     const late=old.stage(old.waiting[0]);old.finish(old.waiting[0]);await flush();assert.equal(late.closed,1);assert.equal(h.loader.snapshot().pages,0);

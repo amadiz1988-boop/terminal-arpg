@@ -3,7 +3,8 @@ import { createRawLedger } from './appearance-raw-runtime.mjs';
 import { rawProgramBytes, RAW_ROW_STRIDE } from './appearance-raw-program.mjs';
 export { RAW_ACTIONS } from './appearance-raw-binary.mjs';
 
-const UNUSED_MS=30000,WORKER_ALLOWANCE=1048576;
+const UNUSED_MS=30000,WORKER_ALLOWANCE=1048576,RPC_LIMIT=128,BUILD_MS=20000,CANCEL_MS=2000;
+const buildError=code=>Object.assign(Error(code),{code});
 const closeReply=value=>{for(const page of value?.pages??[])page.image?.close?.();};
 
 /** prepare is called on appearance changes, outside RAF. It resolves at the first,
@@ -12,19 +13,39 @@ const closeReply=value=>{for(const page of value?.pages??[])page.image?.close?.(
  * One loader owns the 96MiB total ledger, including in-flight worker reservations.
  * @param {{rootUrl?:string,budgetBytes?:number,workerFactory?:()=>Pick<Worker,'postMessage'|'terminate'> & Partial<Pick<Worker,'onmessage'|'onerror'|'onmessageerror'>>,now?:()=>number,autoCollect?:boolean}} options */
 export function createRawAppearanceLoader({rootUrl,budgetBytes=96*1048576,workerFactory=()=>new Worker(new URL('./appearance-raw-worker.mjs',import.meta.url),{type:'module'}),now=()=>performance.now(),autoCollect=true}={}) {
-  const worker=workerFactory(),ledger=createRawLedger(budgetBytes),pending=new Map(),looks=new Map(),pages=new Map(),builds=new Set(),buildQueue=[];
-  let disposed=false,sequence=0,buildSequence=0,failure,timer,idleTimer,idleNative=false;
+  const ledger=createRawLedger(budgetBytes),pending=new Map(),looks=new Map(),pages=new Map(),builds=new Set(),buildQueue=[],admissions=new Set();
+  let worker,ready,disposed=false,sequence=0,buildSequence=0,failure,timer,idleTimer,idleNative=false;
   ledger.reserve('worker-palettes',Math.min(WORKER_ALLOWANCE,Math.floor(budgetBytes/16)));
-  function call(method,args,onStage){if(disposed)return Promise.reject(failure??Error('Appearance raw loader disposed'));if(pending.size>=128)return Promise.reject(Error('Appearance raw RPC budget'));
-    return new Promise((resolve,reject)=>{const id=++sequence;pending.set(id,{resolve,reject,onStage});try{worker.postMessage({id,method,args});}catch(error){pending.delete(id);reject(error);}});
+  function clearDeadline(row){clearTimeout(row.deadline);clearTimeout(row.ackTimer);}
+  function retireWorker(owner){
+    owner.terminate();if(worker===owner){worker=null;ready=null;}
+    for(const [id,row] of pending)if(row.owner===owner){clearDeadline(row);pending.delete(id);row.reject(buildError('APPEARANCE_BUILD_TIMEOUT'));}
   }
-  worker.onmessage=({data})=>{
-    const row=pending.get(data.id);
-    if(!row){closeReply(data.stage);return;}
-    if(data.stage){if(row.stageError){closeReply(data.stage);return;}try{row.onStage(data.stage);}catch(error){row.stageError=error;}return;}
-    pending.delete(data.id);if(data.error||row.stageError)row.reject(row.stageError??Error(data.error));else row.resolve(data.value);
-  };
-  const ready=call('init',{rootUrl});ready.catch(()=>{});
+  // Keep the RPC (and its reservation/borrow pins) until ACK or termination.
+  function cancelBuild(id,row){
+    if(pending.get(id)!==row)return;row.cancelling=true;
+    row.ackTimer=setTimeout(()=>retireWorker(row.owner),CANCEL_MS);
+    try{row.owner.postMessage({id,method:'cancel',args:{id}});}catch{retireWorker(row.owner);}
+  }
+  function call(method,args,onStage){if(disposed)return Promise.reject(failure??Error('Appearance raw loader disposed'));if(pending.size>=RPC_LIMIT)return Promise.reject(Error('Appearance raw RPC budget'));
+    return new Promise((resolve,reject)=>{const id=++sequence,row={resolve,reject,onStage,owner:worker};pending.set(id,row);
+      if(method==='buildLook')row.deadline=setTimeout(()=>cancelBuild(id,row),BUILD_MS);
+      try{worker.postMessage({id,method,args});}catch(error){clearDeadline(row);pending.delete(id);reject(error);}});
+  }
+  function initialize(){
+    if(ready)return ready;worker=workerFactory();const owner=worker,stop=error=>{if(owner===worker)shutdown(error);};
+    worker.onmessage=({data})=>{
+      const row=pending.get(data.id);
+      if(owner!==worker||!row){closeReply(data.stage);closeReply(data.value);return;}
+      if(row.cancelling){closeReply(data.stage);closeReply(data.value);if(data.cancelled===true){clearDeadline(row);pending.delete(data.id);row.reject(buildError('APPEARANCE_BUILD_TIMEOUT'));}return;}
+      if(data.stage){if(row.stageError){closeReply(data.stage);return;}try{row.onStage(data.stage);}catch(error){row.stageError=error;}return;}
+      clearDeadline(row);pending.delete(data.id);if(data.error||row.stageError)row.reject(row.stageError??Error(data.error));else row.resolve(data.value);
+    };
+    worker.onerror=event=>{if(owner===worker)stop(Error(event.message??'Appearance raw worker failed'));};
+    worker.onmessageerror=()=>stop(Error('Appearance raw worker message failed'));
+    ready=call('init',{rootUrl});ready.catch(()=>{});return ready;
+  }
+  initialize();
   function releaseView(view,time=now()){if(!view)return;ledger.remove(view.key);for(const page of view.resources){page.refs--;if(!page.refs)page.unusedAt=time;}}
   function removeLook(row){if(row.refs||row.loading)return false;looks.delete(row.key);releaseView(row.optimized,row.unusedAt);releaseView(row.base,row.unusedAt);row.current=null;return true;}
   function collect(time=now(),limit=5){limit=Math.min(5,Math.max(0,limit|0));let removed=0;
@@ -70,11 +91,20 @@ export function createRawAppearanceLoader({rootUrl,budgetBytes=96*1048576,worker
       if(builds.size&&free<bytes)return;
       const next=buildQueue.shift();
       if(bytes<1048576){next.reject(Error('MEMORY_BUDGET'));continue;}
-      const key='build:'+ ++buildSequence,tx={key,bytes,remaining:bytes};ledger.reserve(key,bytes);builds.add(tx);next.resolve(tx);
+      const key='build:'+ ++buildSequence,tx={key,bytes,remaining:bytes,row:next.row};ledger.reserve(key,bytes);builds.add(tx);next.row.tx=tx;next.resolve(tx);
     }
   }
-  function reserveBuild(){return new Promise((resolve,reject)=>{buildQueue.push({resolve,reject});drainBuilds();});}
-  function releaseBuild(tx){ledger.remove(tx.key);builds.delete(tx);drainBuilds();}
+  function admit(row){
+    if(admissions.size>=RPC_LIMIT){
+      const oldest=[...admissions].find(candidate=>!candidate.tx),error=buildError('APPEARANCE_QUEUE_DROPPED');
+      if(!oldest)throw error;
+      oldest.error=error;oldest.dropped=true;oldest.reject(error);admissions.delete(oldest);looks.delete(oldest.key);
+      const index=buildQueue.findIndex(next=>next.row===oldest);if(index>=0)buildQueue.splice(index,1)[0].reject(error);
+    }
+    admissions.add(row);
+  }
+  function reserveBuild(row){return new Promise((resolve,reject)=>{buildQueue.push({resolve,reject,row});drainBuilds();});}
+  function releaseBuild(tx){ledger.remove(tx.key);builds.delete(tx);tx.row.tx=null;admissions.delete(tx.row);drainBuilds();}
   function spend(tx,key,bytes,close){if(bytes>tx.remaining)throw Error('MEMORY_BUDGET');tx.remaining-=bytes;ledger.settle(tx.key,tx.remaining);ledger.reserve(key,bytes,true,close);}
   function install(row,result,tx){
     if(disposed||!looks.has(row.key)){closeReply(result);return;}
@@ -111,8 +141,10 @@ export function createRawAppearanceLoader({rootUrl,budgetBytes=96*1048576,worker
     let tx;row.loading=true;
     const task=(async()=>{
       try {
-        await ready;if(disposed)throw failure??Error('Appearance raw loader disposed');
-        tx=await reserveBuild();if(disposed)throw failure??Error('Appearance raw loader disposed');
+        if(!admissions.has(row))admit(row);
+        await initialize();if(disposed)throw failure??Error('Appearance raw loader disposed');if(row.dropped)throw row.error;
+        tx=await reserveBuild(row);if(disposed)throw failure??Error('Appearance raw loader disposed');
+        await initialize();
         // A known page is a borrowed worker dependency until every stage arrives.
         // Collection must not close it between advertising its key and adoption.
         const borrowed=[...pages.values()];for(const page of borrowed)page.refs++;
@@ -133,8 +165,8 @@ export function createRawAppearanceLoader({rootUrl,budgetBytes=96*1048576,worker
           }
         }
         return row;
-      }catch(error){row.error=error;if(!row.delivered){row.reject(error);looks.delete(row.key);}throw error;}
-      finally{if(tx)releaseBuild(tx);row.loading=false;row.unusedAt=now();}
+      }catch(error){row.error=error;if(!row.delivered){row.reject(error);if(looks.get(row.key)===row)looks.delete(row.key);}throw error;}
+      finally{if(tx)releaseBuild(tx);admissions.delete(row);row.loading=false;row.unusedAt=now();}
     })();
     // Base remains usable if optional work fails. Observe failures without turning
     // an explicit settled() wait into success.
@@ -149,19 +181,17 @@ export function createRawAppearanceLoader({rootUrl,budgetBytes=96*1048576,worker
   }
   function retain(row){if(disposed||looks.get(row.key)!==row)throw Error('Appearance raw handle unavailable');row.refs++;return row;}
   function release(row){if(!row||looks.get(row.key)!==row||!row.refs)return;row.refs--;if(!row.refs)row.unusedAt=now();}
-  function stop(error){if(disposed)return;disposed=true;failure=error;clearInterval(timer);
+  function shutdown(error){if(disposed)return;disposed=true;failure=error;clearInterval(timer);
     if(idleTimer!==undefined){if(idleNative)globalThis.cancelIdleCallback?.(idleTimer);else clearTimeout(idleTimer);idleTimer=undefined;}
     for(const next of buildQueue)next.reject(error);buildQueue.length=0;builds.clear();
     for(const row of looks.values()){row.reject(error);row.current=null;}looks.clear();
-    for(const row of pending.values())row.reject(error);pending.clear();pages.clear();ledger.clear();worker.terminate();
+    for(const row of pending.values()){clearDeadline(row);row.reject(error);}pending.clear();admissions.clear();pages.clear();ledger.clear();worker?.terminate();
   }
-  worker.onerror=event=>stop(Error(event.message??'Appearance raw worker failed'));
-  worker.onmessageerror=()=>stop(Error('Appearance raw worker message failed'));
   if(autoCollect){timer=setInterval(()=>scheduleCollect(),10000);timer.unref?.();}
   return {prepare,retain,release,collect,
     snapshot:()=>({...ledger.snapshot(),looks:looks.size,pages:pages.size,liveLooks:[...looks.values()].filter(r=>r.refs>0).length,workerPeakBytes:Math.max(0,...[...looks.values()].map(r=>r.workerPeakBytes??0))}),
-    async readyPalettes(keys){await ready;return call('readyPalettes',keys);},
-    dispose(){stop(Error('Appearance raw loader disposed'));}};
+    async readyPalettes(keys){if(disposed)throw failure??Error('Appearance raw loader disposed');await initialize();return call('readyPalettes',keys);},
+    dispose(){shutdown(Error('Appearance raw loader disposed'));}};
 }
 
 /** All action/direction/frame changes are integer table lookups. No action cache,

@@ -7,7 +7,7 @@ import { paintCommand } from './appearance-paperdoll.mjs';
 /** Fixed 512² pages, with an exact-size page for a single oversized cell.
  * Pixels live only in this transaction; ownership transfers to the main ledger. */
 export async function buildRawAtlas(plan,ledger,options,deliver) {
-  const known=new Set(options.knownPages??[]),base=packRawCells(plan.cells);
+  options.signal?.throwIfAborted();const known=new Set(options.knownPages??[]),base=packRawCells(plan.cells);
   let serial=0;
   function raster(packing,cells,original=plan.cells) {
     const result=[];let output,source,scratch;
@@ -47,7 +47,7 @@ export async function buildRawAtlas(plan,ledger,options,deliver) {
   let pages=raster(base,plan.cells);
   try{await deliver({stage:'base',pageKeys,pages,program,skippedLayers:plan.skippedLayers});}catch(error){for(const p of pages)p.image.close();throw error;}
   // Base is usable before the optional optimization. Never cross a non-head row.
-  if(options.mergeHeads===false)return;
+  options.signal?.throwIfAborted();if(options.mergeHeads===false)return;
   const merged=planRawHeadMerges(plan,options.appearanceHash);
   if(!merged.mergedCells.length)return;
   const packed=packRawCells(merged.mergedCells),bytes=packed.pages.reduce((n,p)=>n+p.width*p.height*4,0);
@@ -61,20 +61,33 @@ export async function buildRawAtlas(plan,ledger,options,deliver) {
 
 // Concurrent file preparations: no global chain may await a PAL or another look.
 if(typeof self!=='undefined'&&typeof self.postMessage==='function'&&typeof document==='undefined') {
-  let runtime;
+  let runtime;const jobs=new Map();
   self.onmessage=async({data})=>{
-    const {id,method,args}=data;
+    const {id,method,args}=data;let job;
     try {
       check(Number.isSafeInteger(id),'RPC id');
       if(method==='init'){check(!runtime,'worker already initialized');runtime=createRawRuntime({...args,buildAtlas:buildRawAtlas});self.postMessage({id,value:true});return;}
+      if(method==='cancel'){
+        const active=jobs.get(id);active?.controller.abort(Error('APPEARANCE_BUILD_TIMEOUT'));
+        // No ACK until runtime finally has released downloads and temporary pixels.
+        if(active)await active.task.catch(()=>{});
+        self.postMessage({id,cancelled:true});return;
+      }
       check(runtime&&['buildLook','snapshot','readyPalettes','dispose'].includes(method),'RPC method');
-      const value=method==='buildLook'?await runtime.buildLook(args,result=>{
-        const transfer=[...result.pages.map(p=>p.image),...Object.values(result.program).map(a=>a.buffer)];
-        // buildRawAtlas owns outgoing pages until delivery succeeds; its catch
-        // closes a failed transfer exactly once.
-        self.postMessage({id,stage:result},transfer);
-      }):await runtime[method](args);
-      self.postMessage({id,value});
-    }catch(error){self.postMessage({id,error:error.message});}
+      let value;
+      if(method==='buildLook'){
+        job={controller:new AbortController()};jobs.set(id,job);
+        job.task=runtime.buildLook({...args,signal:job.controller.signal},result=>{
+          job.controller.signal.throwIfAborted();
+          const transfer=[...result.pages.map(p=>p.image),...Object.values(result.program).map(a=>a.buffer)];
+          // buildRawAtlas owns outgoing pages until delivery succeeds; its catch
+          // closes a failed transfer exactly once.
+          self.postMessage({id,stage:result},transfer);
+        });
+        value=await job.task;
+      }else value=await runtime[method](args);
+      if(!job?.controller.signal.aborted)self.postMessage({id,value});
+    }catch(error){if(!job?.controller.signal.aborted)self.postMessage({id,error:error.message});}
+    finally{if(job)jobs.delete(id);}
   };
 }
