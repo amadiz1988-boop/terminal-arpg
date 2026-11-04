@@ -5,6 +5,64 @@ import {withReactionLobby, showcaseChoice, park} from '../../scripts/lib/lobby-r
 
 type Page = import('playwright').Page;
 const options = {saved: showcaseChoice('draconia:v2')};
+declare global {
+  interface Window {
+    __lobbyCanShock: () => boolean;
+    __lobbyQueries: number;
+  }
+}
+const captureGate = (pathname: string, text: string) => pathname === '/lobby-npc-registry.mjs'
+  ? text.replace('const allowed = () => canShock();', 'globalThis.__lobbyCanShock = canShock; const allowed = () => canShock();') : text;
+const cachedOptions = {...options, transform: captureGate};
+const gate = (page: Page) => page.evaluate(() => window.__lobbyCanShock());
+const cacheFlow = async ({page}: {page: Page}) => {
+  if (await page.locator('#chatDockMinimize').isVisible()) await page.locator('#chatDockMinimize').click();
+  assert.equal(await gate(page), true, 'uncovered lobby');
+  for (const [name, open, close] of [
+    ['chat', '#chatDockToggle', '#chatDockMinimize'],
+    ['pantheon', '.lobby-show', '.lobby-show'],
+    ['inventory', '[data-tab="inventory"]', '[data-tab="lobby"]'],
+    ['equipment', '[data-tab="equipment"]', '[data-tab="lobby"]'],
+  ]) {
+    await page.locator(open).first().dispatchEvent('click');
+    assert.equal(await gate(page), false, name + ' blocks immediately');
+    await page.locator(close).first().dispatchEvent('click');
+    await page.locator('.lobby-stage video').waitFor();
+    assert.equal(await gate(page), true, name + ' closing allows immediately');
+  }
+};
+const scanFlow = async ({page}: {page: Page}) => {
+  if (await page.locator('#chatDockMinimize').isVisible()) await page.locator('#chatDockMinimize').click();
+  await park(page, 0.1);
+  const result = await page.evaluate(() => new Promise<{queries: number, frames: number, elapsed: number}>(resolve => {
+    const original = Document.prototype.querySelectorAll;
+    window.__lobbyQueries = 0;
+    Document.prototype.querySelectorAll = new Proxy(original, {apply(target, receiver, args) {
+      window.__lobbyQueries++;
+      return Reflect.apply(target, receiver, args);
+    }});
+    const video = document.querySelector('.lobby-stage video') as HTMLVideoElement;
+    const start = video.currentTime;
+    let frames = 0;
+    const next: VideoFrameRequestCallback = (_now, meta) => {
+      frames++;
+      if (meta.mediaTime - start < 3) { video.requestVideoFrameCallback(next); return; }
+      Document.prototype.querySelectorAll = original;
+      resolve({queries: window.__lobbyQueries, frames, elapsed: meta.mediaTime - start});
+    };
+    video.requestVideoFrameCallback(next);
+    void video.play();
+  }));
+  assert.ok(result.frames > 1, 'real film frames were presented');
+  assert.ok(result.elapsed >= 3, 'three seconds of real playback');
+  assert.ok(result.queries <= 10, `three seconds must use at most 10 document scans, got ${result.queries}`);
+};
+it('cached canShock follows real chat, pantheon, inventory and equipment open/close controls', async () => {
+  await withReactionLobby(cacheFlow, cachedOptions);
+}, 120000);
+it('three seconds of film playback do not repeatedly scan the document', async () => {
+  await withReactionLobby(scanFlow, cachedOptions);
+}, 120000);
 const tap = async (page: Page) => {
   await page.locator('.lobby-stage').dispatchEvent('click', {clientX: 4, clientY: 120});
   return page.evaluate(() => { const v = document.querySelector('.lobby-stage video') as HTMLVideoElement; v.pause(); return v.currentTime; });
