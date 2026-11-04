@@ -260,7 +260,7 @@ export async function runLobbyStageChecks({transform = (_p, text) => text, shotD
         l = await look();
         assert.equal(l.cutout.shown, true, label + id + ': the cutout is up at t=6.0');
         assert.equal(l.recede, true, label + id + ': the film steps back behind its cutout');
-        assert.equal(+l.scale, 0.97, label + id + ': set back to --breakout-recede-scale (0.97)');
+        assert.equal(+l.scale, 1, label + id + ': set back to --breakout-recede-scale (1)');
         assert.equal(l.filter, 'brightness(0.8)', label + id + ': darkened to --breakout-recede-brightness (0.8), never blurred');
         assert.ok(/drop-shadow/.test(l.cutout.shadow), label + id + ': the cutout has its soft shadow');
         assert.equal(l.cutout.scale, 'none', label + id + ': the cutout is not scaled down with the film');

@@ -53,7 +53,7 @@ const MUTANTS = [
   ['the film is blurred while it steps back', '/lobby-stage.css', 'filter: brightness(calc(1 - (1 - var(--breakout-recede-brightness)) * var(--breakout-k, 0)));', 'filter: blur(2px) brightness(calc(1 - (1 - var(--breakout-recede-brightness)) * var(--breakout-k, 0)));'],
   ['the film does not ease back before the return', '/film-stage.mjs', 'RECEDE_OUT = 0.2', 'RECEDE_OUT = 0.0001'],
   ['the film jumps back at the hit', '/film-stage.mjs', 'RECEDE_IN = 0.12', 'RECEDE_IN = 0.0001'],
-  ['the cutout has no shadow', '/lobby-stage.css', '.lobby-cutout { filter: drop-shadow(var(--breakout-shadow)); }', '.lobby-cutout { filter: none; }'],
+  ['the cutout has no shadow', '/lobby-stage.css', 'filter: drop-shadow(var(--breakout-shadow));', 'filter: none;'],
   // The eye closes through the shared outside-click handler now, not the retired eye-only closeFlyout call.
   ['the eye leaves the flyout open', '/lobby-stage.mjs', 'if (!path.includes(ui.flyout) && !path.includes(ui.show)) closeFlyout();', 'if (!path.includes(ui.flyout) && !path.includes(ui.show) && !path.includes(ui.eye)) closeFlyout();'],
   ['list scroll budget keeps the old top inset (F2-b)', '/lobby-stage.css', 'max-height: min(60dvh, calc(100dvh - var(--top-bar-h) - var(--bottom-bar-h) - var(--top-edge) - var(--bottom-edge) - 120px));', 'max-height: min(60dvh, calc(100dvh - var(--top-bar-h) - var(--bottom-bar-h) - env(safe-area-inset-top) - var(--bottom-edge) - 120px));'],
