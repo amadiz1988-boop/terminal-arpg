@@ -2616,10 +2616,10 @@ async function prepareCharacterSelectionCore(character, isCurrent = captureClass
     window.RoSelectionPaperdoll ??= window.RoAppearanceModule?.mountAppearancePaperdoll({
       lookApi: window.RoAppearanceLookApi,
       stageSelector: '#selectPaperdoll',
-      canvasSelector: '#selectAppearance',
+      canvasSelector: '#selectAppearance', unavailableMessage: '紙娃娃素材尚未就緒',
     });
     await window.RoSelectionPaperdoll?.update({look: character.look, action: 'stand', dir: Number($('#selectPaperdoll').dataset.direction ?? 0)});
-    if (window.RoSelectionPaperdoll?.active) return true;
+    if (window.RoSelectionPaperdoll?.active) return window.RoSelectionPaperdoll.status === 'ready';
   }
   if (!isCurrent()) return;
   const selectPaperdoll = $('#selectPaperdoll');

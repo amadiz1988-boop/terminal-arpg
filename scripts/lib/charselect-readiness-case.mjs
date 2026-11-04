@@ -93,7 +93,7 @@ export async function runDeferredResolverCase(appSource = source) {
   let resolveScript,scriptStarted;
   const deferredScript=new Promise(resolve=>{resolveScript=resolve;});
   const started=new Promise(resolve=>{scriptStarted=resolve;});
-  const context={console,performance,window:{RoAppearanceEnabled:false},document:{createElement(){return {getContext(){return {drawImage(){},getImageData(){const data=new Uint8ClampedArray(96*160*8*4);data[3]=255;return {data};}};}};}},
+  const context={console,performance,CommandTracking:{boundedAsset:task=>task(new AbortController().signal)},fetch:async()=>new Response(JSON.stringify({version:'fixture',indexes:{}})),window:{RoAppearanceEnabled:false},document:{createElement(){return {getContext(){return {drawImage(){},getImageData(){const data=new Uint8ClampedArray(96*160*8*4);data[3]=255;return {data};}};}};}},
     characterShowcase:{character:{classId:1,sex:'F',hair:1,look:{...look,job:1,sex:0}},equipment:[],preloadGeneration:0},
     readClassicAsset:async path=>{reads.push(path);return manifest;},preloadImage:async src=>{images.push(src);return {src,naturalWidth:96,naturalHeight:1280};},showcasePreloads:new Map(),showcaseActionLabels:{stand:'stand'},$:()=>null,
     loadDeferredScript:async()=>{scriptStarted();await deferredScript;vm.runInContext(readFileSync(new URL('../../ops/ro-stack/dashboard/ro-asset-resolver.js',import.meta.url),'utf8'),context);},
