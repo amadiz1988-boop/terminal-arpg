@@ -1,0 +1,104 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { damageFx, damageFxForCue, damageFxScreenOffset } from '../ops/ro-stack/dashboard/damage-fx.mjs';
+
+// Hand-calculated from RBL b6ee6af5 Damage.js:574-660, not from the implementation.
+const arc = [
+  [0, [0, 0, 2], 4, 1],
+  [500, [4 / 3, -4 / 3, 7], 8 / 3, 2 / 3],
+  [1000, [8 / 3, -8 / 3, 2], 4 / 3, 1 / 3],
+];
+const close = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-10, `${actual} != ${expected}`);
+for (const { name, effect, color } of [{ name: 'damage', effect: { type: 'damage' }, color: [1, 1, 1] }, { name: 'critical', effect: { type: 'critical' }, color: [.9, .9, .15] },
+  { name: 'incoming', effect: { type: 'damage', enemy: true }, color: [1, 0, 0] }, { name: 'incoming critical', effect: { type: 'critical', enemy: true }, color: [1, 0, 0] }]) {
+  test(`${name}: three RBL arc samples`, () => {
+    for (const [ms, position, scale, opacity] of arc) {
+      const frame = damageFx(effect, ms);
+      position.forEach((value, i) => close(frame.position[i], value));
+      close(frame.scale, scale); close(frame.opacity, opacity);
+      assert.deepEqual(frame.color, color);
+    }
+    assert.equal(damageFx(effect, -1).visible, false);
+    assert.equal(damageFx(effect, 1501).visible, false);
+  });
+}
+for (const type of ['miss', 'lucky']) {
+  test(`${String(type)}: 800 ms, half-size and rising on three RBL samples`, () => {
+    for (const [ms, z, opacity] of [[0, 3.5, 1], [400, 7, .5], [800, 10.5, 0]]) {
+      const f = damageFx({ type }, ms);
+      assert.deepEqual(f.position, [0, 0, z]); assert.equal(f.scale, .5); assert.equal(f.opacity, opacity);
+    }
+    assert.equal(damageFx({ type }, 801).visible, false);
+  });
+}
+test('heal: three RBL green-number samples', () => {
+  for (const [ms, z, scale, opacity] of [[0, 2, 3, 1], [600, 2, .8, .6], [1200, 4, .8, .2]]) {
+    const f = damageFx({ type: 'heal' }, ms);
+    close(f.position[2], z); close(f.scale, scale); close(f.opacity, opacity);
+    assert.deepEqual(f.color, [0, 1, 0]);
+  }
+});
+for (const [type, duration, color] of [['combo', 3000, [.9, .9, .15]], ['blueCombo', 1500, [1, 1, 1]]]) {
+  test(`${String(type)}: three RBL title samples and intermediate cutoff`, () => {
+    for (const [ms, z, scale, opacity] of [[0, 7, 0, 1], [duration * .05, 7.05, 3.5, .95], [duration * .5, 7.5, 3.5, .5]]) {
+      const f = damageFx({ type, final: true }, ms);
+      assert.deepEqual(f.position, [0, 0, z]); close(f.scale, scale); close(f.opacity, opacity); assert.deepEqual(f.color, color);
+    }
+    assert.equal(damageFx({ type }, duration * .15).visible, true);
+    assert.equal(damageFx({ type }, duration * .15 + 1).visible, false);
+    assert.equal(damageFx({ type, final: true }, duration + 1).visible, false);
+  });
+}
+// Damage.js:338-341 ORs ENEMY onto the type: :358-362 turns it red and skips the yellow 3000 ms and both backdrops, :566-583 keeps the title motion.
+for (const type of ['blueCombo', 'combo']) {
+  test(`${type} on a player: red, 1500 ms, no backdrop, still the title motion`, () => {
+    for (const [ms, z, scale, opacity] of [[0, 7, 0, 1], [75, 7.05, 3.5, .95], [750, 7.5, 3.5, .5]]) {
+      const f = damageFx({ type, enemy: true, final: true }, ms);
+      assert.deepEqual(f.position, [0, 0, z]); close(f.scale, scale); close(f.opacity, opacity);
+      assert.deepEqual(f.color, [1, 0, 0]); assert.equal(f.background, null); assert.equal(f.duration, 1500);
+    }
+  });
+}
+test('MISS on a player: red, the motion unchanged; heal stays green whatever it lands on', () => {
+  const miss = damageFx({ type: 'miss', enemy: true }, 400);
+  assert.deepEqual([miss.color, miss.position, miss.scale, miss.duration], [[1, 0, 0], [0, 0, 7], .5, 800]);
+  assert.deepEqual(damageFx({ type: 'heal', enemy: true }, 0).color, [0, 1, 0]);
+});
+test('critical background: original grey, 0.6 dimensions, -6 offset; no S14 hit rays', () => {
+  assert.deepEqual(damageFx({ type: 'critical' }, 500).background,
+    { asset: 'critical-bg.png', scale: .6, offset: [0, -6], color: [.66, .66, .66] });
+  assert.equal(damageFx({ type: 'damage' }, 500).background, null);
+  assert.equal(damageFx({ type: 'blueCombo', final: true }, 0).background.asset, 'bluemsg-3.png');
+});
+test('effect results own their arrays; consumers cannot mutate a subsequent frame', () => {
+  const first = damageFx({ type: 'critical' }, 0);
+  first.position[0] = 99; first.color[0] = 99;
+  first.background.offset[1] = 99; first.background.color[0] = 99;
+  const next = damageFx({ type: 'critical' }, 0);
+  assert.deepEqual(next.position, [0, -0, 2]); assert.deepEqual(next.color, [.9, .9, .15]);
+  assert.deepEqual(next.background.offset, [0, -6]); assert.deepEqual(next.background.color, [.66, .66, .66]);
+});
+test('cue classification: ty 13, MISS attacker, Lucky target, ENEMY bit on whatever is attached to a PC, and heal', () => {
+  const f = { s: 1, t: 2, sk: 'pc', tk: 'mob', ty: 13 };
+  assert.equal(damageFxForCue({ kind: 'hit', damage: 50, facts: f, entity: 2 }).type, 'critical');
+  assert.deepEqual(damageFxForCue({ kind: 'hit', damage: 0, facts: f, entity: 1 }),
+    { type: 'miss', enemy: true, text: 'MISS', entity: 1, final: false });
+  assert.equal(damageFxForCue({ kind: 'hit', damage: 0, facts: { ...f, sk: 'mob' }, entity: 1 }).enemy, false);
+  assert.equal(damageFxForCue({ kind: 'hit', damage: 50, facts: f, entity: 2 }).enemy, false);
+  const incoming = damageFxForCue({ kind: 'hit', damage: 50, facts: { ...f, tk: 'pc' }, entity: 2 });
+  assert.deepEqual([incoming.type, incoming.enemy], ['critical', true]);
+  const blue = damageFxForCue({ kind: 'hit', damage: 50, blue: true, final: true, facts: { ...f, skl: 413, tk: 'pc' }, entity: 2 });
+  assert.deepEqual([blue.type, blue.enemy], ['blueCombo', true]);
+  assert.equal(damageFxForCue({ kind: 'lucky', entity: 2, facts: { ...f, tk: 'pc' } }).enemy, false);
+  assert.equal(damageFxForCue({ kind: 'lucky', entity: 2, facts: f }).text, 'LUCKY');
+  assert.equal(damageFxForCue({ kind: 'heal', damage: 30, entity: 1 }).type, 'heal');
+  assert.equal(damageFxForCue({ kind: 'sound' }), null);
+});
+test('world offsets project at 1 cell = 35 px through the default camera', () => {
+  // SpriteRenderer.vs Project(): view y = -z and z = y, then Camera.js:539 rotateX(230 deg); x is unchanged at rotateY(0).
+  const offset = position => damageFxScreenOffset(position).map(v => Math.round(v * 100) / 100);
+  assert.deepEqual(offset([1, 0, 0]), [35, -0]);
+  assert.deepEqual(offset([0, 0, 1]), [0, -22.5]);
+  assert.deepEqual(offset([0, 1, 0]), [0, -26.81]);
+  assert.deepEqual(offset([4, -4, -3]), [140, 174.74]);
+});
