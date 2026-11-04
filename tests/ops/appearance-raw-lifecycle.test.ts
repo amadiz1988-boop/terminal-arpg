@@ -11,6 +11,7 @@ for(const [name,url,fn] of [
   ['hard budget pressure drops optional heads but never visible component pages',actor,'pressureAssertions'],
   ['partial stage budget failure closes each incoming bitmap once and preserves base',actor,'stageFailureAssertions'],
   ['immediate dispose and init transport failures observe rejected initialization',actor,'initAssertions'],
+  ['new base and optimized pages are warmed once before first display and shared pages are not redrawn',actor,'warmupAssertions'],
   ['prepared actor uses neither task scheduler nor MessageChannel',new URL('./fixtures/appearance-raw-r6c-case.mjs',import.meta.url).href,'r7NoTaskAssertions'],
 ])it(name,()=>{
   const script=`const fixture=await import(${JSON.stringify(url)});await fixture[${JSON.stringify(fn)}]();console.log('ASSERTIONS_PASS');`;

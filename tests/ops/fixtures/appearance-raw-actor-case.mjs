@@ -9,6 +9,7 @@ export function simpleProgram(){
   return {indexStart,indexCount,starts,rows};
 }
 export function scriptedWorker({automatic=true,optimize=false,shared=true}={}){
+  globalThis.OffscreenCanvas??=class{constructor(width,height){this.width=width;this.height=height;}getContext(){return {drawImage(image){assert.equal(image.closed,0,'warmup bitmap cannot be closed');}};}};
   const posted=[],images=[],waiting=[];let serial=0;
   function stage(request,kind='base'){
     const key=kind==='base'?(shared?'component:shared':'component:'+request.args.appearanceHash):'head:'+request.args.appearanceHash;
@@ -118,6 +119,27 @@ export async function pressureAssertions(){
     assert.ok(loader.snapshot().totalBytes<=5*1048576);assert.ok(loader.snapshot().peakBytes<=5*1048576);
     assert.throws(()=>createRawAppearanceLoader({rootUrl:'x',budgetBytes:96*1048576+1,workerFactory:()=>scriptedWorker()}),/memory budget/,'hard 96MiB cap');
   }finally{actor.destroy();loader.dispose();}
+}
+export async function warmupAssertions(){
+  const descriptor=Object.getOwnPropertyDescriptor(globalThis,'OffscreenCanvas'),warmed=new Map(),canvases=[];
+  let receiving=false;
+  Object.defineProperty(globalThis,'OffscreenCanvas',{configurable:true,writable:true,value:class{
+    constructor(width,height){assert.equal(width,1);assert.equal(height,1);this.width=width;this.height=height;canvases.push(this);}
+    getContext(kind){assert.equal(kind,'2d');return {drawImage(image,...args){assert.equal(receiving,true,'warmup runs in the worker message task, not RAF');assert.equal(image.closed,0);assert.deepEqual(args,[0,0,1,1]);warmed.set(image,(warmed.get(image)??0)+1);}};}
+  }});
+  const worker=scriptedWorker({automatic:false}),loader=createRawAppearanceLoader({rootUrl:'https://fixture.invalid/root.aaaaaaaaaaaaaaaa.json',workerFactory:()=>worker,autoCollect:false});
+  const ctx=fakeContext(),draw=ctx.drawImage;ctx.drawImage=function(image,...args){assert.equal(warmed.get(image),1,'each new atlas page is warmed exactly once before first display');return Reflect.apply(draw,this,[image,...args]);};
+  const actor=createRawAppearanceActor({loader,ctx});
+  const deliver=(request,kind)=>{receiving=true;try{return worker.stage(request,kind);}finally{receiving=false;}};
+  try{
+    const preparing=actor.prepare(appearance);await flush();const request=worker.waiting[0];
+    const base=deliver(request,'base');await preparing;assert.equal(actor.draw(),true);assert.equal(warmed.get(base),1);
+    const head=deliver(request,'optimized');assert.equal(actor.draw(),true);assert.equal(warmed.get(head),1);worker.finish(request);await actor.settled();
+    const other=actor.prepare({...appearance,appearanceHash:'b'.repeat(16)});await flush();const shared=worker.waiting[1];
+    assert.ok(shared.args.knownPages.includes(base.id));deliver(shared,'base');worker.finish(shared);await other;await actor.settled();assert.equal(actor.draw(),true);
+    assert.equal(warmed.size,2,'known shared pages do not need another upload');assert.deepEqual([...warmed.values()],[1,1]);
+    assert.ok(canvases.length>0);assert.ok(canvases.every(canvas=>canvas.width===0&&canvas.height===0),'temporary warmup surfaces are released after preparation');
+  }finally{actor.destroy();loader.dispose();if(descriptor)Object.defineProperty(globalThis,'OffscreenCanvas',descriptor);else delete globalThis.OffscreenCanvas;}
 }
 export async function initAssertions(){
   for(const mode of ['dispose','init-error','worker-error','message-error','post-throw']){
