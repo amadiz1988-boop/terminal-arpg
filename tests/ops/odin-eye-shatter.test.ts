@@ -26,3 +26,15 @@ it('real canvas mutations: reverse call and seam backing are both killed', () =>
   expect(output).toContain('KILLED reverse-call-removed');
   expect(output).toContain('KILLED seam-backing-removed');
 }, 270000);
+
+for (const scenario of ['settled-close', 'partial-close', 'partial-open', 'settled-open']) {
+  it(`real ResizeObserver settles geometry and timeline together: ${scenario}`, () => {
+    const run = spawnSync(process.execPath, ['--max-old-space-size=2048', browserCheck, 'resize-' + scenario], {
+      encoding: 'utf8', windowsHide: true, timeout: 90000, maxBuffer: 1024 * 1024,
+    });
+    const output = (run.stdout ?? '') + (run.stderr ?? '');
+    expect(run.error, output).toBeUndefined();
+    expect(run.status, output).toBe(0);
+    expect(output).toContain('PASS resize ' + scenario);
+  }, 100000);
+}

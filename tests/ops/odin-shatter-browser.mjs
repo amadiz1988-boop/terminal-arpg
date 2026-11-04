@@ -200,10 +200,99 @@ export async function checkReverse(browser, options = {}) {
   } finally { await page.close(); }
 }
 
+export async function checkResize(browser, options = {}, scenario = 'settled-close') {
+  const page = await shatterPage(browser, { width: 1280, height: 900, safe: false, ...options });
+  try {
+    // Record actual local triangle paths, not a second implementation of shard motion.
+    await page.evaluate(() => {
+      window.shardPaths = [];
+      const proto = CanvasRenderingContext2D.prototype;
+      for (const name of ['beginPath', 'moveTo', 'lineTo']) {
+        const original = Object.getOwnPropertyDescriptor(proto, name).value;
+        proto[name] = function (...args) {
+          if (name === 'beginPath') this.shardPoints = [];
+          else (this.shardPoints ??= []).push(args);
+          return original.apply(this, args);
+        };
+      }
+      const fill = Object.getOwnPropertyDescriptor(proto, 'fill').value;
+      proto.fill = function (...args) {
+        if (this.fillStyle === '#1c1828') window.shardPaths.push(this.shardPoints);
+        return fill.apply(this, args);
+      };
+    });
+    await page.toggle();
+    await page.step(scenario.startsWith('settled') ? 4800 : 600);
+    const closing = scenario.endsWith('close');
+    if (closing) { await page.toggle(); await page.step(scenario.startsWith('settled') ? 450 : 180); }
+    const before = await page.snapshot();
+    if (closing || scenario === 'partial-open') assert.ok(before.transforms.length > 0, 'resize must interrupt actual moving shards');
+    const originalText = await page.locator('#log').textContent();
+    for (const size of [{ width: 800, height: 520 }, { width: 800, height: 400 }]) {
+      // A real layout change delivers both the product observer and this one-shot witness.
+      await page.evaluate(async ({ width, height }) => {
+        const log = document.getElementById('log');
+        await new Promise(resolve => {
+          const observer = new ResizeObserver(() => {
+            if (log.offsetWidth === width && log.offsetHeight === height) { observer.disconnect(); resolve(); }
+          });
+          observer.observe(log);
+          log.style.width = width + 'px'; log.style.height = height + 'px';
+        });
+        window.shardPaths.length = 0;
+        window.fixture.step(0);
+      }, size);
+      const resized = await page.snapshot();
+      assert.equal(resized.state.phase, closing ? 'closed' : 'open', 'resize must settle the current transition before replacing geometry');
+      assert.equal(resized.transforms.length, 0, 'resize must not draw shards from the old geometry');
+      if (closing) {
+        assert.equal(resized.mask, '', 'resized close must restore the original LOG mask');
+        assert.equal(resized.stats.queued, 0, 'resized close must cancel rAF');
+        assert.equal(resized.stats.timerCalls, 0, 'resized close must leave no timers');
+        assert.equal(resized.state.observing, false);
+        const clean = await page.evaluate(() => ({
+          taken: document.querySelectorAll('.odin-eye-taken').length,
+          post: document.querySelectorAll('.odin-eye-post,#odinEyeRipple').length,
+          visibleLayers: [...document.querySelectorAll('.odin-eye-layer')].filter(c => !c.hidden).length,
+        }));
+        assert.deepEqual(clean, { taken: 0, post: 0, visibleLayers: 0 });
+        assert.equal(await page.locator('#log').textContent(), originalText);
+      } else {
+        assert.ok(resized.mask.startsWith('url(') && !resized.mask.includes('radial-gradient'), 'resized open must use its settled new mask');
+        assert.equal(resized.stats.queued, 1, 'retain the existing open animation loop');
+        assert.deepEqual(await page.evaluate(() => ({ width: window.eye.field().W, height: window.eye.field().H })), size);
+      }
+      // Reopen after a resized close; opening resize already settled, so close first.
+      if (!closing) { await page.toggle(); await page.step(1000); }
+      await page.toggle(); await page.step(240);
+      const geometry = await page.evaluate(() => {
+        const f = window.eye.field();
+        const signature = points => JSON.stringify(points.map(q => q.map(n => Math.round(n * 1e6) / 1e6)));
+        const current = new Set(f.revShards.map(s => signature(s.p.map(q => [q[0] - s.cx, q[1] - s.cy]))));
+        return { width: f.W, height: f.H, drawn: window.shardPaths.length, matched: window.shardPaths.filter(p => current.has(signature(p))).length };
+      });
+      assert.equal(geometry.width, size.width); assert.equal(geometry.height, size.height);
+      assert.ok(geometry.drawn > 0, 'reopen must exercise new moving triangles');
+      assert.equal(geometry.matched, geometry.drawn, 'reopened shards must belong to the current mask geometry');
+      await page.step(4000);
+      if (closing) { await page.toggle(); await page.step(450); }
+      // Next dimension change again interrupts the same requested phase.
+    }
+    if (!closing) await page.toggle();
+    await page.step(1000);
+    assert.equal((await page.snapshot()).stats.queued, 0);
+    console.log('PASS resize ' + scenario + ': width + height; current geometry; closed rAF=0 timers=0');
+  } finally { await page.close(); }
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const browser = await chromium.launch({ headless: true });
   try {
     const options = process.argv[3] ? { code: fs.readFileSync(process.argv[3], 'utf8') } : {};
+    if (process.argv[2]?.startsWith('resize')) {
+      const scenarios = process.argv[2] === 'resize' ? ['settled-close', 'partial-close', 'partial-open', 'settled-open'] : [process.argv[2].slice(7)];
+      for (const scenario of scenarios) await checkResize(browser, options, scenario);
+    } else {
     if (process.argv[2] !== 'reverse') for (const viewport of [
       { width: 390, height: 844, safe: true },
       { width: 390, height: 844, safe: false },
@@ -211,5 +300,6 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     ]) await checkSeam(browser, { ...options, ...viewport });
     if (process.argv[2] !== 'seam') await checkReverse(browser, options);
     console.log('PASS real canvas seam + reversible public button; timers=0; queuedAfterClose=0');
+    }
   } finally { await browser.close(); }
 }
