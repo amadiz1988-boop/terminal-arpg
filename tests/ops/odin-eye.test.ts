@@ -3,6 +3,7 @@
 // 右上角崩解、關閉反向復原）；派工 prompt「開關只存前端、localStorage 失敗要容錯、沒開眼零成本、沒有資料不丟例外」。
 import { beforeEach, describe, expect, it } from 'vitest';
 import '../../ops/ro-stack/dashboard/odin-eye-post.js';
+import '../../ops/ro-stack/dashboard/odin-eye-damage.js';
 import '../../ops/ro-stack/dashboard/odin-eye.js';
 
 type Controller = {

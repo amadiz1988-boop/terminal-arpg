@@ -544,6 +544,10 @@
     "kind": "前端需要"
   },
   {
+    "path": "odin-eye-damage.js",
+    "kind": "前端需要"
+  },
+  {
     "path": "odin-eye-post.js",
     "kind": "前端需要"
   },

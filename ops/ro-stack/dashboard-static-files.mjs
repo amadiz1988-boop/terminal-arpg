@@ -286,6 +286,7 @@ const browserFiles = [
   "mobile-nav.js",
   "native-log-presentation.js",
   "npc-visual-manifest.js",
+  "odin-eye-damage.js",
   "odin-eye-post.js",
   "odin-eye.css",
   "odin-eye.js",

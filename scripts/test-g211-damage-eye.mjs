@@ -15,6 +15,7 @@ vm.runInNewContext(ts.transpileModule(readFileSync(new URL('../tests/ops/odin-ey
 }).outputText, { exports: fixtureModule.exports, module: fixtureModule });
 const { fixture } = fixtureModule.exports;
 await import('../ops/ro-stack/dashboard/odin-eye-post.js');
+await import('../ops/ro-stack/dashboard/odin-eye-damage.js');
 await import('../ops/ro-stack/dashboard/odin-eye.js');
 
 function page(extra = {}) {
@@ -202,7 +203,7 @@ test('M02 retention never invents a place: an entity never seen stays hidden, a 
 });
 
 if (process.env.G211_DAMAGE_EYE_PROBE !== '1') {
-  const target = new URL('../ops/ro-stack/dashboard/odin-eye.js', import.meta.url).href;
+  const target = new URL('../ops/ro-stack/dashboard/odin-eye-damage.js', import.meta.url).href;
   const mutants = [
     ['delete-projection-call', 'const anchor = projectPoint(p, self, position);', 'return null;'],
     // R4 M02: retention, each half restored to the old "hide once it left the live list".

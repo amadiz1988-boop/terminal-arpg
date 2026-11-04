@@ -23,6 +23,7 @@ function game(read: () => Promise<unknown>) {
   vm.runInContext('globalThis.window = globalThis', ctx);
   vm.runInContext(readFileSync(new URL('ro-asset-resolver.js', dashboard), 'utf8'), ctx);
   vm.runInContext(readFileSync(new URL('odin-eye-post.js', dashboard), 'utf8'), ctx);
+  vm.runInContext(readFileSync(new URL('odin-eye-damage.js', dashboard), 'utf8'), ctx);
   vm.runInContext(readFileSync(new URL('odin-eye.js', dashboard), 'utf8'), ctx);
   vm.runInContext(['loadCharacterShowcase', 'showcaseLayersFor', 'showcaseAsset', 'rankingLayerAsset'].map(appFunction).join('\n'), ctx);
   // Mount the actual app composition; only DOM/time are supplied by the fixture.
