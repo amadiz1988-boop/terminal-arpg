@@ -1,0 +1,103 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { page, numbers, heroSprites, MOB, SELF, settle } from './fixtures/odin-combat-page.mjs';
+import { atMs as A, item } from './fixtures/g285-combat-frame.mjs';
+const atlas = {monsters:{1002:{file:'poring.png',actions:Object.fromEntries(['stand','attack','hurt','die'].map((name,n) => [name,{delayMs:Array(8).fill(100),rects:Array.from({length:8},() => [[n*10,0,10,12,5,10],[n*10+1,0,11,12,5,10]])}]))}}};
+async function composed() {
+  const p=page();
+  await p.compose(async url => {
+    const real=await import(url);
+    return {createOdinCombatView:o => real.createOdinCombatView({...o,loadMonsters:async () => atlas,loadImage:async url => ({monster:url})})};
+  });
+  assert.ok(p.eye(),'actual app must mount the eye');
+  return p;
+}
+const body = p => heroSprites(p).find(s => s.source.includes('/body-'));
+test('actual app public composition: null look uses showcase attack and shared hit schedule', {timeout:10000}, async () => {
+  const p=await composed();
+  assert.equal(p.subscriptions(),0);assert.equal(p.preparations(),0);
+  p.eye().open(false);await settle();
+  assert.equal(p.subscriptions(),1,'open must subscribe to the existing timeline');
+  p.send();await p.step(299);assert.deepEqual(numbers(p),[]);
+  const before=body(p);
+  await p.step(1);
+  assert.ok(body(p)?.source.endsWith('/body-attack.png'),'draw actual showcase attack asset with null look');
+  assert.ok(before?.source.endsWith('/body-stand.png'));
+  assert.equal(p.preparations(),1,'scene opening must prepare existing showcase');
+  assert.equal(body(p).sx,0);assert.equal(body(p).sy,0);
+  assert.ok(p.calls.some(([k,a]) => k==='translate' && a[0]===-19 && a[1]===18),'schematic hero feet');
+  assert.ok(p.calls.some(([k,a]) => k==='drawImage' && a[0]?.monster?.endsWith('/poring.png')));
+  await p.step(100);assert.equal(body(p).sx,96);
+  await p.step(200);assert.equal(body(p).sx,288);
+  const hair=heroSprites(p).find(s => s.source.includes('/hair-'));
+  assert.equal(hair.sx,96,'short attachment holds its last frame');assert.equal(hair.x,-43,'attachment follows current body anchor');
+  await p.step(199);assert.deepEqual(numbers(p),[]);
+  await p.step(1);assert.deepEqual(numbers(p),['100']);assert.ok(body(p).source.endsWith('/body-stand.png'));
+  p.eye().close();assert.equal(p.subscriptions(),0,'closing unsubscribes immediately');
+  await p.step(1);assert.deepEqual(numbers(p),[]);assert.deepEqual(heroSprites(p),[]);
+});
+
+test('occurrence spacing survives batched arrival; late frame uses cue.t rather than receipt time', {timeout:10000}, async () => {
+  const p=await composed();p.eye().open(false);await settle();
+  p.send({},A+200);
+  await p.step(300);assert.ok(body(p)?.source.endsWith('/body-stand.png'));assert.deepEqual(numbers(p),[]);
+  await p.step(399); // local 1699, scheduled 1500: age 199, frame 1 (not frame 0 at receipt).
+  assert.ok(body(p)?.source.endsWith('/body-attack.png'));assert.equal(body(p).sx,96);
+  await p.step(300);assert.deepEqual(numbers(p),[]);
+  await p.step(1);assert.deepEqual(numbers(p),['100']);
+});
+
+for(const [name,facts,expected] of [
+  ['MISS',{dmg:0},['MISS']],
+  ['multi hit',{ty:8,div:2},['50','50']],
+  ['monster attacks own PC',{s:MOB,t:SELF,sk:'mob',tk:'pc',sc:1002,tc:0,dmg:73},['73']],
+])test(name,{timeout:10000},async () => {
+  const p=await composed();p.eye().open(false);await settle();p.send(facts);
+  if(name==='monster attacks own PC') {await p.step(300);assert.ok(body(p)?.source.endsWith('/body-stand.png'));assert.ok(p.calls.some(([k,a]) => k==='drawImage' && a[0]?.monster && a[1]===10));await p.step(500);}
+  else await p.step(800);
+  if(name==='multi hit') {assert.deepEqual(numbers(p),['50']);await p.step(199);assert.deepEqual(numbers(p),['50']);await p.step(1);}
+  assert.deepEqual(numbers(p),expected);
+  const text=p.calls.find(([k,a]) => k==='fillText' && a[0]===expected[0]);
+  assert.equal(text[1][1],name==='multi hit'?25:-19); // RBL: MISS on attacker, damage on victim.
+  if(name==='monster attacks own PC')assert.ok(body(p).source.endsWith('/body-stand.png'));
+});
+
+test('one engaged mob, authored hurt/death atlas frames, death removal and unrelated actors ignored',{timeout:10000},async () => {
+  const p=await composed();p.eye().open(false);await settle();p.send();await p.step(800);
+  const sprites=() => p.calls.filter(([k,a]) => k==='drawImage' && a[0]?.monster);
+  assert.equal(sprites().length,1);assert.equal(sprites()[0][1][1],20);
+  p.timeline.ingest({frameTs:A,receivedAt:1000,events:[{event:item(90,{eventType:'MONSTER_KILL',atMs:A+100,source:'rathena.mob.dead',facts:{mobId:1002,entityId:MOB}})}]});
+  await p.step(199);assert.equal(sprites()[0][1][1],21);
+  await p.step(1);assert.equal(sprites()[0][1][1],30);
+  await p.step(1000);assert.equal(sprites().length,0);
+  p.send({s:9999},A+2200);await p.step(600);assert.equal(sprites().length,0);
+});
+
+test('hidden/zero-sized/closing unsubscribe and discard queued closed-period tails, no replay',{timeout:10000},async () => {
+  for(const via of ['document','resize']) {
+    const p=await composed();p.eye().open(false);await settle();p.send();await p.step(300);
+    if(via==='document'){p.document.visibilityState='hidden';p.visibility();}
+    else {p.log.offsetWidth=0;p.resize();}
+    assert.equal(p.subscriptions(),0);
+    await p.step(100);p.document.visibilityState='visible';p.log.offsetWidth=390;
+    if(via==='document')p.visibility();else p.resize();
+    await p.step(0);
+    assert.equal(p.subscriptions(),1);assert.deepEqual(numbers(p),[]);assert.ok(body(p)?.source.endsWith('/body-stand.png'));
+    await p.step(400);assert.deepEqual(numbers(p),[]);
+    p.eye().close();assert.equal(p.subscriptions(),0);
+    await p.step(1000);p.send({},A+1800);await p.step(400);
+    p.eye().open(false);await settle();await p.step(400);assert.deepEqual(numbers(p),[]);
+  }
+});
+
+test('character/session reset clears combat without requiring A0 look',{timeout:10000},async () => {
+  const p=await composed();p.eye().open(false);await settle();p.send();await p.step(800);assert.deepEqual(numbers(p),['100']);
+  p.state.session='two';await p.step(0);assert.deepEqual(numbers(p),[]);assert.ok(body(p)?.source.endsWith('/body-stand.png'));
+  p.state.character={charId:150002,look:null};await p.step(0);assert.ok(body(p)?.source.endsWith('/body-stand.png'));
+  assert.equal(p.calls.filter(([k,a]) => k==='drawImage' && a[0]?.monster).length,0);
+});
+
+for(const missing of ['body','hair'])test(`scene retains required showcase ${missing} guard`,{timeout:10000},async () => {
+  const p=await composed();p.failedImages.add(`/ro/client/showcase/${missing}-attack.png`);p.eye().open(false);await settle();p.send();await p.step(300);
+  assert.deepEqual(heroSprites(p),[]);assert.ok(p.calls.some(([k,a]) => k==='fillText' && String(a[0]).includes('外觀')));
+});

@@ -219,6 +219,9 @@
     const source = { live: options.live ?? (() => null), observed: options.observed ?? (() => true), position: options.position ?? (() => null), map: options.map ?? (() => null), hero: options.hero ?? (() => null) };
     const reduceMotion = () => { try { return Boolean(root.matchMedia?.('(prefers-reduced-motion: reduce)').matches); } catch { return false; } };
     const st = { opened: false, wanted: false, t0: -1e9, closeAt: null, field: null, tex: null, frame: null, under: null, over: null, post: null, observer: null, resize: null, taken: [], flyers: [], dust: [], debris: [], runes: [], lastR: 0, lastKill: -1e9, heroAt: -1e9, hero: null, heroLoading: null, size: '', dpr: 1, frames: 0, mask: '' };
+    let scene = null;
+    const syncScene = () => scene?.setActive(st.opened && st.wanted && visible());
+    if (options.scene) void Promise.resolve(options.scene).then(value => { scene = value; syncScene(); }).catch(() => {});
     const images = new Map();
     const image = (src) => {
       if (!src || !root.Image) return null;
@@ -327,6 +330,7 @@
       const rg = ctx.createRadialGradient(10, -6, 3, 10, -6, 80);
       rg.addColorStop(0, `rgba(${th.halo},${0.1 + 0.08 * th.breath})`); rg.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = rg; ctx.fillRect(-ext, -ext, ext * 2, ext * 2);
+      if (options.scene) { scene?.draw(ctx, t, hero); return; }
       if (!live || !self) return;
       const rel = (key, e) => { const p = safe(() => source.position(key)) ?? e; return { x: (Number(p?.x) - Number(self.x)) * CELL, y: FEET - (Number(p?.y) - Number(self.y)) * CELL }; };
       const inView = (p) => Number.isFinite(p.x) && Number.isFinite(p.y) && Math.abs(p.x) <= ext && Math.abs(p.y) <= ext;
@@ -357,10 +361,10 @@
       ctx.fillStyle = c; ctx.beginPath(); ctx.ellipse(x, y - 9 + b, 14, 12, 0, 0, TAU); ctx.fill();
       ctx.fillStyle = '#3a1a24'; ctx.fillRect(x - 5, y - 12 + b, 2, 3); ctx.fillRect(x + 3, y - 12 + b, 2, 3);
     }
-    // 主角紙娃娃：與排行榜／選角同一套圖層（rankingLayerAsset）與錨點（layerAnchorOffset），站姿第 0 格、朝南。
+    // 主角紙娃娃：沿用排行榜／選角圖層與錨點；cue 控制攻擊進度，站姿第 0 格、朝南。
     const HERO_ORDER = [['headTop', 'backSrc'], ['headMid', 'backSrc'], ['headLow', 'backSrc'], ['weapon', 'backSrc'], ['hair', 'backSrc'], ['body', 'src'], ['weapon', 'frontSrc'], ['hair', 'frontSrc'], ['headLow', 'frontSrc'], ['headMid', 'frontSrc'], ['headTop', 'frontSrc']];
-    function hero(ctx, t) {
-      if (t - st.heroAt > 2000) { st.heroAt = t; st.hero = safe(source.hero); }
+    function hero(ctx, t, { action = 'stand', start = t, duration = Infinity, x = 0, y = FEET } = {}) {
+      if (st.heroAction !== action || t - st.heroAt > 2000) { st.heroAction = action; st.heroAt = t; st.hero = safe(() => source.hero(action)); }
       const h = st.hero, layers = h?.layers, body = layers?.body, bodyImg = image(body?.src);
       if (!h && st.heroLoading) return; // manifest 在途尚不能判定缺圖（同 roBrowser 等 sprite ready）。
       const hair = layers?.hair, hairSrc = hair?.frontSrc ?? hair?.src ?? hair?.backSrc, hairImg = image(hairSrc);
@@ -369,14 +373,18 @@
       // 與排行榜同規則（ranking-appearance-unavailable）：身體或頭髮缺圖就不畫，不用替代外觀頂替（10/15 定案）。
       if (!bodyImg || !hairImg) { unavailable(ctx); return; }
       const fw = Number(h.manifest?.frameWidth) || 96, fh = Number(h.manifest?.frameHeight) || 160, ox = Number(h.manifest?.originX) || 48, oy = Number(h.manifest?.originY) || 108;
-      ctx.save(); ctx.translate(0, FEET); ctx.scale(0.5, 0.5); // 放大 2 倍後＝原圖 1:1
+      const count = Math.max(1, Number(body.frameCounts?.[0]) || 1);
+      const age = Math.min(Math.max(0, t - start), Math.max(0, duration - 1));
+      const frame = action === 'attack' ? Math.min(count - 1, Math.floor(age / Math.max(25, Number(body.delay) || 100))) : 0;
+      ctx.save(); ctx.translate(x, y); ctx.scale(0.5, 0.5); // 放大 2 倍後＝原圖 1:1
       ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(0, 0, 20, 6, 0, 0, TAU); ctx.fill();
       ctx.imageSmoothingEnabled = false;
       for (const [name, key] of HERO_ORDER) {
         const asset = layers[name], im = image(key === 'frontSrc' ? asset?.frontSrc ?? asset?.src : asset?.[key]);
         if (!asset || !im) continue;
-        const a = typeof h.anchor === 'function' && name !== 'body' ? safe(() => h.anchor(asset, body, 0, 0, 0)) ?? { x: 0, y: 0 } : { x: 0, y: 0 };
-        ctx.drawImage(im, 0, 0, fw, fh, -ox + a.x, -oy + a.y, fw, fh);
+        const layerFrame = Math.min(frame, Math.max(1, Number(asset.frameCounts?.[0]) || 1) - 1);
+        const a = typeof h.anchor === 'function' && name !== 'body' ? safe(() => h.anchor(asset, body, 0, layerFrame, frame)) ?? { x: 0, y: 0 } : { x: 0, y: 0 };
+        ctx.drawImage(im, layerFrame * fw, 0, fw, fh, -ox + a.x, -oy + a.y, fw, fh);
       }
       ctx.restore();
     }
@@ -632,6 +640,7 @@
 
     function visible() { return doc.visibilityState !== 'hidden' && log.offsetWidth > 0 && log.offsetHeight > 0; }
     function pause() {
+      scene?.setActive(false);
       if (st.closeAt !== null) { finishClose(); return; }
       postEnd(); restoreTaken();
       st.flyers.length = st.dust.length = st.debris.length = st.runes.length = 0;
@@ -647,7 +656,7 @@
     function onVisibility() {
       if (!visible()) { pause(); return; }
       if (st.wanted && !st.opened) { start(false); return; }
-      if (st.opened || st.closeAt !== null) { prepare(); schedule(); }
+      if (st.opened || st.closeAt !== null) { prepare(); syncScene(); schedule(); }
     }
     function frame() {
       st.frame = null;
@@ -695,7 +704,7 @@
               for (const s of st.field.shards) s.broken = s.rev;
               st.t0 = now() - st.field.collapseMs - DUR;
             }
-            prepare(); schedule();
+            prepare(); syncScene(); schedule();
           });
           st.resize.observe(log);
         }
@@ -708,6 +717,7 @@
     function start(animate) {
       if (!visible() || !prepare()) { watch(true); return false; } // LOG 還沒排版（例如在別的分頁）：等尺寸出現再開
       st.opened = true; st.closeAt = null;
+      syncScene();
       st.heroAt = -1e9;
       const prepared = Promise.resolve(safe(options.prepareHero)).then(() => { st.heroAt = -1e9; }).catch(() => {});
       st.heroLoading = prepared;
@@ -729,6 +739,8 @@
       paintButton(null);
     }
     function close() {
+      scene?.setActive(false);
+      for (const c of [st.under, st.over]) c?.getContext?.('2d')?.clearRect(0, 0, c.width, c.height);
       st.wanted = false;
       writeStored(storage, false);
       if (!st.opened) { finishClose(); return; }
@@ -742,6 +754,7 @@
       if (st.frame !== null) (options.cancelAnimationFrame ?? root.cancelAnimationFrame?.bind(root))?.(st.frame);
       st.frame = null;
       st.opened = false; st.closeAt = null;
+      syncScene();
       postEnd(); restoreTaken(); watch(false);
       st.flyers.length = st.dust.length = st.debris.length = st.runes.length = 0;
       if (st.field) for (const s of st.field.shards) s.broken = false;

@@ -4909,14 +4909,18 @@ new ResizeObserver(() => {
   });
 }).observe($('#minimap').closest('.minimap-wrap'));
 // G8L-211 奧丁之眼: live state stays push-only; static appearance uses the shared asset loader on demand.
+globalThis.roOdinScene = Promise.all([combatLogReady, import('./odin-combat-view.mjs')]).then(([log, module]) => {
+  return module.createOdinCombatView({ timeline: log.timeline, now: () => performance.now(), identity: () => ({ charId: lastState?.character?.charId, heroId: gameEntryBootstrap?.character?.accountId, session: globalThis.stateWriter?.token() }) });
+}).catch(error => { console.warn('Odin combat scene unavailable', error); return null; });
 globalThis.roOdinEye?.mount({
+  scene: globalThis.roOdinScene,
   prepareHero: () => loadCharacterShowcase({ preload: false }),
   live: () => minimapLive,
   observed: () => minimapCombatObserved && !minimapPlayerStale,
   position: (key) => (minimapTracks.has(key) ? sampleMinimapTrack(minimapTracks.get(key), performance.now()) : null),
   map: () => mapField && { width: mapField.width, height: mapField.height, background: ensureOriginalMinimapManager()?.state(mapFieldName) },
-  hero: () => characterShowcase.character && characterShowcase.manifest ? { manifest: characterShowcase.manifest, anchor: layerAnchorOffset,
-    layers: rankingLayerAsset({ classId: characterShowcase.character.classId, appearance: characterShowcase.character, equipment: characterShowcase.equipment }, 'stand') } : null,
+  hero: (action = 'stand') => characterShowcase.character && characterShowcase.manifest ? { manifest: characterShowcase.manifest, anchor: layerAnchorOffset,
+    layers: rankingLayerAsset({ classId: characterShowcase.character.classId, appearance: characterShowcase.character, equipment: characterShowcase.equipment }, action) } : null,
 });
 function renderMinimap(live, options = {}) {
   if (!live) return;
