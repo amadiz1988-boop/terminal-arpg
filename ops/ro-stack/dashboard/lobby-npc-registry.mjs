@@ -237,9 +237,10 @@ async function draconiaShowcases(layout, ids = [...DRACONIA, ...DRACOLINA, ...cu
   const base = await loadAuctionJson('draconia', 'npcs/draconia-manifest.json'), extra = await loadOptionalJson('draconia-r4', 'npcs/draconia-manifest-r4.json');
   const batch = await loadOptionalJson('lobby-batch25', 'npcs/lobby-batch25-manifest-r2.json'), batch2 = await loadOptionalJson('lobby-batch2', 'npcs/lobby-batch2-manifest.json');
   const lucky = await loadOptionalJson('lobby-lucky-gods', 'npcs/lobby-lucky-gods-manifest.json');
-  // Only a hero lookup depends on this optional response. Its folder owns its own readiness.
+  // Only a hero lookup waits for this optional response; settled data still participates in duplicate validation.
   const heroes = includeHeroes ? await (heroLoad ?? loadHeroes()).promise : null;
-  return npcShowcases(layout, ids, {base, extra, batch, batch2, lucky, heroes});
+  const settledHeroes = heroesRequest?.settled ? await heroesRequest.promise : null;
+  return npcShowcases(layout, ids, {base, extra, batch, batch2, lucky, heroes: heroes ?? settledHeroes});
 }
 function npcShowcases(layout, ids, {base, extra, batch, batch2, lucky, heroes}) {
   const npcs = [...[base, extra].flatMap(manifest => Array.isArray(manifest?.npcs) ? manifest.npcs : []), ...[batch, batch2].flatMap(manifest => Array.isArray(manifest?.npcs) ? manifest.npcs : []), ...(Array.isArray(lucky?.npcs) ? lucky.npcs : []), ...(Array.isArray(heroes?.npcs) ? heroes.npcs : [])];

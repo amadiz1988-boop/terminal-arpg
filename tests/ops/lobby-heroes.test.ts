@@ -286,6 +286,23 @@ it.each(['draconia:v3', 'dracolina:v1', 'otohime:v1'])('settled 英雄 manifest 
   await settledDuplicate(id);
 }, 120000);
 
+it.each([
+  ['always pass null heroes on old lookups', 'heroes: heroes ?? settledHeroes', 'heroes'],
+  ['remove cross-manifest duplicate exclusion', 'entries.length === 1 ?', 'entries.length > 0 ?'],
+])('kills mutation: %s', async (_label, from, to) => {
+  let applied = 0;
+  await assert.rejects(settledDuplicate('draconia:v3', (pathname, text) => {
+    if (pathname !== '/lobby-npc-registry.mjs') return text;
+    assert.ok(text.includes(from), 'R4 mutation anchor exists'); applied++;
+    return text.replace(from, to);
+  }), error => {
+    assert.ok(error instanceof assert.AssertionError && error.actual === 'draconia:v3' && error.expected === null && error.message.includes('settled cross-manifest duplicate cannot be picked'));
+    console.log('MUTANT_KILLED AssertionError', error.message);
+    return true;
+  });
+  assert.ok(applied > 0);
+}, 120000);
+
 async function framing(page: Page, hero: typeof heroes[number], react = false) {
   await heroFolder(page);
   await page.locator(`[data-show="${hero.id}"]`).click();
