@@ -21,7 +21,7 @@ function validAttackFacts(facts) {
   if (!positive(f.s) || !positive(f.t) || !blKinds.has(f.sk) || !blKinds.has(f.tk) ||
       !nonnegative(f.sc) || !nonnegative(f.tc) || (f.sk==='mob')!==(f.sc>0) || (f.tk==='mob')!==(f.tc>0) ||
       !nonnegative(f.amo) || !nonnegative(f.dmo) || !nonnegative(f.dmg) || !nonnegative(f.dmg2) ||
-      !positive(f.div) || !Number.isSafeInteger(f.ty) || f.ty<0 || f.ty>13 || !nonnegative(f.skl) || !nonnegative(f.lv)) return null;
+      !positive(f.div) || !Number.isSafeInteger(f.ty) || f.ty<0 || f.ty>13 || !nonnegative(f.skl) || !Number.isSafeInteger(f.lv)) return null;
   return Object.freeze(Object.fromEntries(ATTACK_KEYS.map(k=>[k,f[k]])));
 }
 // The clean facts of a pushed ATTACK_ACT whose source matches its packet (skill or not), else null.

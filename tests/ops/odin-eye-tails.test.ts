@@ -16,6 +16,7 @@ function tailsPage(extra: Record<string, unknown> = {}) {
   }
   const document = { ...p.document, removeEventListener: (name: string) => p.listeners.delete(name) };
   const ctx = vm.createContext({ ...p.globals, Image });
+  vm.runInContext(readFileSync(new URL('../../ops/ro-stack/dashboard/odin-eye-post.js', import.meta.url), 'utf8'), ctx);
   const file = new URL('../../ops/ro-stack/dashboard/odin-eye.js', import.meta.url);
   vm.runInContext(mutateOdinSource(readFileSync(file, 'utf8'), file.pathname), ctx);
   const eye = ctx.roOdinEye.mount({ ...p.options, document, ...extra });

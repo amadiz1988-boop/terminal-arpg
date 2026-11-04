@@ -1,0 +1,83 @@
+// Numeric regressions must fail through the public page entry or the shared effect/view, never a source-text assertion.
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+const D = 'ops/ro-stack/dashboard/';
+const cases = [
+  ['delete-page-call', 'app.js', 'wiring', '    presentCombatCue(next);', ''],
+  ['delete-view-call', 'app.js', 'wiring', '  combatCueSinks?.damage.onCue(cue);', ''],
+  ['restore-ty10-only', 'damage-fx.mjs', 'wiring', 'f?.ty === 10 || f?.ty === 13', 'f?.ty === 10'],
+  ['filter-miss', 'damage-fx.mjs', 'wiring', "    if (!cue.damage) type = 'miss';", '    if (!cue.damage) return null;'],
+  ['filter-incoming', 'damage-fx.mjs', 'wiring', "type = 'enemy';", 'return null;'],
+  ['drop-lucky', 'combat-timeline.mjs', 'cues', "if (!f.skl && f.ty === 11)", 'if (false)'],
+  ['drop-combo', 'combat-timeline.mjs', 'cues', '  cues.push(...numberTitleCues(facts, plan, T0));', ''],
+  ['round-each-segment-total', 'combat-timeline.mjs', 'cues', 'f.dmg / f.div * (i + 1)', 'Math.floor(f.dmg / f.div) * (i + 1)'],
+  ['restore-nonnegative-lv', 'player-combat-event.mjs', 'cues', '!Number.isSafeInteger(f.lv)', '!nonnegative(f.lv)'],
+  ['multihit-100', 'combat-timeline.mjs', 'cues', 'const C_MULTIHIT_DELAY = 200;', 'const C_MULTIHIT_DELAY = 100;'],
+  ['left-hand-200', 'combat-timeline.mjs', 'cues', "if (left) hit(left, attackMT + C_MULTIHIT_DELAY * 1.75, 'left', on);", "if (left) hit(left, attackMT + C_MULTIHIT_DELAY, 'left', on);"],
+  ['damage-duration', 'damage-fx.mjs', 'fx', 'const DAMAGE_MS = 1500;', 'const DAMAGE_MS = 1000;'],
+  ['title-duration', 'damage-fx.mjs', 'fx', 'const TITLE_MS = 3000;', 'const TITLE_MS = 1500;'],
+  ['miss-duration', 'damage-fx.mjs', 'fx', 'const MISS_MS = 800;', 'const MISS_MS = 1500;'],
+  ['arc-height', 'damage-fx.mjs', 'fx', '(.5 + p * 1.5)) * 5', '(.5 + p * 1.5)) * 2'],
+  ['fixed-size', 'damage-fx.mjs', 'fx', 'scale = (1 - p) * 4;', 'scale = 4;'],
+  ['fixed-opacity', 'damage-fx.mjs', 'fx', 'opacity: 1 - p', 'opacity: 1'],
+  ['red-is-white', 'damage-fx.mjs', 'fx', 'const RED = [1, 0, 0];', 'const RED = [1, 1, 1];'],
+  ['green-is-white', 'damage-fx.mjs', 'fx', 'const GREEN = [0, 1, 0];', 'const GREEN = [1, 1, 1];'],
+  ['background-offset', 'damage-fx.mjs', 'fx', 'offset: [0, -6]', 'offset: [0, 0]'],
+  ['view-bypasses-effect', 'damage-fx-view.mjs', 'view', 'damageFx(item.effect, t - item.t)', 'damageFx(item.effect, 0)'],
+  ['view-ignores-cue-time', 'damage-fx-view.mjs', 'view', 't: cue.t, layer', 't: cue.t + 200, layer'],
+  ['view-keeps-intermediate-title', 'damage-fx-view.mjs', 'view', 'old.effect.entity === effect.entity', 'false'],
+  ['view-unbounded', 'damage-fx-view.mjs', 'view', 'while (active.length >= 36)', 'while (false)'],
+  ['view-replays-history', 'damage-fx-view.mjs', 'view', '!effect || cue.historical || cue.late', '!effect'],
+  ['log-panel-clipping', 'damage-fx-view.mjs', 'view', "if (item.layer === 'log') {", 'if (false) {'],
+];
+const files = { fx: 'test-g211-damage-fx.mjs', cues: 'test-g211-damage-cues.mjs', view: 'test-g211-damage-view.mjs', wiring: 'test-g211-odin-audio-w4-wiring.mjs' };
+test('unmutated numeric suites pass before mutation verdicts', { timeout: 60000 }, () => {
+  for (const [suite, file] of Object.entries(files)) {
+    const child = spawnSync(process.execPath, ['--max-old-space-size=1024', '--test', '--test-timeout=10000',
+      ...(suite === 'wiring' ? ['--test-name-pattern=^S13'] : []), fileURLToPath(new URL(file, import.meta.url))],
+    { encoding: 'utf8', windowsHide: true, timeout: 15000, maxBuffer: 4 * 1024 * 1024, env: { ...process.env, NODE_TEST_CONTEXT: undefined } });
+    const output = (child.stdout ?? '') + (child.stderr ?? '');
+    assert.equal(child.error, undefined, output); assert.equal(child.status, 0, output);
+    assert.match(output, /(?:skipped 0|# skipped 0)/);
+    console.log('CONTROL_GREEN ' + suite);
+  }
+});
+for (const [name, file, suite, from, to] of cases) {
+  test(name + ' is killed by ' + suite, { timeout: 60000 }, () => {
+    const target = new URL('../' + D + file, import.meta.url);
+    const hook = `import {registerHooks,syncBuiltinESMExports} from 'node:module';
+      import fs from 'node:fs';
+      import {resolve} from 'node:path';
+      import {fileURLToPath} from 'node:url';
+      const target = ${JSON.stringify(target.href)}, from = ${JSON.stringify(from)}, to = ${JSON.stringify(to)};
+      const mutate = source => {
+        if (source.split(from).length !== 2) throw Error('mutation anchor drift');
+        console.log('MUTANT_APPLIED ${name}'); return source.replace(from, to);
+      };
+      registerHooks({load(url, context, next) {
+        const loaded = next(url, context);
+        return url === target ? {...loaded, source: mutate(String(loaded.source))} : loaded;
+      }});
+      const read = fs.readFileSync;
+      fs.readFileSync = function(file, ...args) {
+        const value = read.call(this, file, ...args);
+        const path = file instanceof URL ? fileURLToPath(file) : String(file);
+        return resolve(path).toLowerCase() === fileURLToPath(target).toLowerCase() && typeof value === 'string' ? mutate(value) : value;
+      }; syncBuiltinESMExports();`;
+    const child = spawnSync(process.execPath, ['--max-old-space-size=1024', '--import', 'data:text/javascript,' + encodeURIComponent(hook),
+      '--test', '--test-timeout=40000', ...(suite === 'wiring' ? ['--test-name-pattern=^S13'] : []),
+      fileURLToPath(new URL(files[suite], import.meta.url))],
+    { encoding: 'utf8', windowsHide: true, timeout: 55000, maxBuffer: 4 * 1024 * 1024, env: { ...process.env, NODE_TEST_CONTEXT: undefined } });
+    const output = (child.stdout ?? '') + (child.stderr ?? '');
+    assert.equal(child.error, undefined, output);
+    assert.match(output, new RegExp('MUTANT_APPLIED ' + name));
+    assert.doesNotMatch(output, /SyntaxError|ReferenceError|mutation anchor drift|testTimeoutFailure|cancelledByParent/);
+    assert.equal(child.status, 1, 'mutant survived\n' + output);
+    assert.match(output, /AssertionError/);
+    assert.match(output, /(?:skipped 0|# skipped 0)/);
+    console.log('KILLED ' + name + ' exit=1 AssertionError');
+  });
+}

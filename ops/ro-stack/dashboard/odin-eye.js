@@ -216,9 +216,9 @@
     const raf = options.requestAnimationFrame ?? root.requestAnimationFrame?.bind(root);
     const storage = options.storage !== undefined ? options.storage : (() => { try { return root.localStorage; } catch { return null; } })();
     const makeCanvas = options.makeCanvas ?? ((w, h) => { const c = doc.createElement('canvas'); c.width = Math.max(1, Math.ceil(w)); c.height = Math.max(1, Math.ceil(h)); return c; });
-    const source = { live: options.live ?? (() => null), observed: options.observed ?? (() => true), position: options.position ?? (() => null), map: options.map ?? (() => null), hero: options.hero ?? (() => null) };
+    const source = { live: options.live ?? (() => null), selfId: options.selfId ?? (() => null), observed: options.observed ?? (() => true), position: options.position ?? (() => null), map: options.map ?? (() => null), hero: options.hero ?? (() => null) };
     const reduceMotion = () => { try { return Boolean(root.matchMedia?.('(prefers-reduced-motion: reduce)').matches); } catch { return false; } };
-    const st = { opened: false, wanted: false, t0: -1e9, closeAt: null, field: null, tex: null, frame: null, under: null, over: null, post: null, observer: null, resize: null, taken: [], flyers: [], dust: [], debris: [], runes: [], lastR: 0, lastKill: -1e9, heroAt: -1e9, hero: null, heroLoading: null, size: '', dpr: 1, frames: 0, mask: '' };
+    const st = { opened: false, wanted: false, destroyed: false, t0: -1e9, closeAt: null, field: null, tex: null, frame: null, under: null, over: null, damage: null, damageSize: '', post: null, observer: null, resize: null, taken: [], flyers: [], dust: [], debris: [], runes: [], lastR: 0, lastKill: -1e9, heroAt: -1e9, hero: null, heroLoading: null, size: '', dpr: 1, frames: 0, mask: '' };
     const images = new Map();
     const image = (src) => {
       if (!src || !root.Image) return null;
@@ -268,7 +268,65 @@
         if (c.height !== ch) c.height = ch;
         c.hidden = false;
       }
+      if (!st.damage) {
+        st.damage = doc.createElement('div');
+        st.damage.className = 'odin-eye-damage';
+        st.damage.setAttribute('aria-hidden', 'true');
+        Object.assign(st.damage.style, { position: 'absolute', zIndex: '0', pointerEvents: 'none', overflow: 'hidden' });
+        // Same stacking plane as the world canvas, after it and before the masked LOG; beams remain above both.
+        log.before?.(st.damage);
+      }
+      Object.assign(st.damage.style, { left: `${m.left}px`, top: `${m.top}px`, width: `${m.w}px`, height: `${m.h}px` });
+      if (st.damageSize !== key) {
+        const path = st.field.revShards.map((s) => `M${s.p[0].join(',')}L${s.p[1].join(',')}L${s.p[2].join(',')}Z`).join('');
+        st.damage.style.clipPath = `path("${path}")`;
+        st.damageSize = key;
+      }
       return true;
+    }
+    // Numeric xyz offsets use the same top-down world projection as battleView/drawUnder.
+    // Damage.js:581-649 adds xyz to the entity position; z is height above its feet, not a panel percentage.
+    const finite = (v) => (typeof v === 'number' || (typeof v === 'string' && v.trim() !== '')) && Number.isFinite(Number(v));
+    const point = (p) => p && finite(p.x) && finite(p.y) ? { x: Number(p.x), y: Number(p.y) } : null;
+    function projectPoint(p, self, position) {
+      const [x, y, z] = position, f = st.field;
+      return { x: f.win.x + (p.x - self.x + Number(x)) * CELL * ZM,
+        y: f.win.y + (FEET - (p.y - self.y + Number(y) + Number(z)) * CELL) * ZM };
+    }
+    function projectDamage(entity, position) {
+      if (!st.opened || !visible() || !st.field) return null;
+      if (!Array.isArray(position) || position.length !== 3 || !position.every(finite)) return null;
+      const live = safe(source.live);
+      if (!live || !finite(entity)) return null;
+      const id = Number(entity);
+      if (!Number.isSafeInteger(id) || id <= 0) return null;
+      const self = point(safe(() => source.position('self')) ?? { x: live.playerX, y: live.playerY });
+      if (!self) return null;
+      const selfId = safe(source.selfId);
+      let p = null;
+      if (finite(selfId) && id === Number(selfId)) p = self;
+      else if (safe(source.observed) !== false) {
+        let record, key;
+        if ((record = live.monsters?.find?.((e) => Number(e.id) === id))) key = `monster:${id}`;
+        else if ((record = live.players?.find?.((e) => Number(e.id) === id))) key = `player:${id}`;
+        if (key) p = point(safe(() => source.position(key)) ?? record);
+      }
+      if (!p) return null; // No S4 table, ID guessing or fallback placement for unknown entities.
+      return projectPoint(p, self, position);
+    }
+    function hideDamage() {
+      if (!st.damage) return;
+      st.damage.hidden = true;
+      for (const node of Array.from(st.damage.children)) node.remove?.();
+    }
+    function damageMask(R) {
+      if (!st.damage) return;
+      st.damage.hidden = !st.opened;
+      const f = st.field, radius = Math.max(0, R);
+      const value = R >= f.maxDist + 40 ? '' : `radial-gradient(circle at ${f.W}px 0px, #000 ${radius.toFixed(1)}px, transparent ${(radius + 1).toFixed(1)}px)`;
+      st.damage.style.maskImage = st.damage.style.webkitMaskImage = value;
+      st.damage.style.maskSize = st.damage.style.webkitMaskSize = '100% 100%';
+      st.damage.style.maskRepeat = st.damage.style.webkitMaskRepeat = 'no-repeat';
     }
     // #log 遮罩：靜態碎片遮罩 ∪ 震波前沿外圈；崩解中前沿往外推、復原時往內收。
     function applyMask(t) {
@@ -279,6 +337,7 @@
       const base = st.tex?.maskUrl ? `url("${st.tex.maskUrl}")` : 'linear-gradient(#000,#000)';
       const value = R >= f.maxDist + 40 ? base : `${base}, radial-gradient(circle at ${f.W}px 0px, transparent ${Math.max(0, R).toFixed(1)}px, #000 ${(Math.max(0, R) + 1).toFixed(1)}px)`;
       setMask(value);
+      damageMask(R); // Intersection of revealed triangles and the exact LOG reveal front; reused rAF, no new clock.
     }
     function setMask(value) {
       if (st.mask === value) return;
@@ -562,73 +621,9 @@
       }
     }
 
-    // 震波：整個遊戲畫面水波扭曲（SVG 位移濾鏡只在開啟 1.6 秒內掛上）＋開頭震動＋中心閃光＋外擴光環。
-    function postStart() {
-      if (reduceMotion() || !doc.body) return;
-      const host = win.closest?.('.panel') ?? win;
-      const hostRect = host.getBoundingClientRect?.(), logRect = log.getBoundingClientRect?.();
-      if (!hostRect || !logRect) return;
-      const NS = 'http://www.w3.org/2000/svg', svg = doc.createElementNS?.(NS, 'svg');
-      let map = null, fe = null;
-      if (svg) {
-        svg.setAttribute('width', '0'); svg.setAttribute('height', '0'); svg.setAttribute('aria-hidden', 'true');
-        svg.style.position = 'absolute';
-        svg.innerHTML = '<filter id="odinEyeRipple" color-interpolation-filters="sRGB" x="0" y="0" width="100%" height="100%"><feFlood flood-color="rgb(128,128,128)" result="n"/><feImage result="i" preserveAspectRatio="none"/><feMerge result="m"><feMergeNode in="n"/><feMergeNode in="i"/></feMerge><feDisplacementMap in="SourceGraphic" in2="m" scale="48" xChannelSelector="R" yChannelSelector="G"/></filter>';
-        doc.body.append(svg);
-        fe = svg.querySelector('feImage');
-        fe?.setAttribute('width', String(hostRect.width)); fe?.setAttribute('height', String(hostRect.height));
-        map = makeCanvas(Math.ceil(hostRect.width / 4), Math.ceil(hostRect.height / 4));
-      }
-      const glow = doc.createElement('canvas');
-      glow.className = 'odin-eye-post'; glow.setAttribute('aria-hidden', 'true');
-      glow.width = Math.round((root.innerWidth || hostRect.width) * st.dpr); glow.height = Math.round((root.innerHeight || hostRect.height) * st.dpr);
-      doc.body.append(glow);
-      st.post = { host, svg, fe, map, glow, cx: logRect.right, cy: logRect.top, hx: logRect.right - hostRect.left, hy: logRect.top - hostRect.top, hw: hostRect.width, hh: hostRect.height };
-    }
-    function postFrame(t, th) {
-      const p = st.post;
-      if (!p) return;
-      const k = (t - st.t0) / DUR;
-      if (k >= 1 || !st.opened) { postEnd(); return; }
-      const a = k < 0.3 ? Math.pow(1 - k / 0.3, 2) * 8 : 0;
-      win.style.transform = a ? `translate(${((Math.random() - 0.5) * a).toFixed(1)}px,${((Math.random() - 0.5) * a).toFixed(1)}px)` : '';
-      const Rf = 950 * (1 - Math.pow(1 - k, 2.4)), w = 44 + 80 * k, lam = 28 + 30 * k, amp = 16 * Math.pow(1 - k, 1.3);
-      const wave = (r) => { const x = r - Rf, env = Math.exp(-((x / w) ** 2)); return { d: amp * Math.sin((x / lam) * Math.PI) * env, env, ph: (x / lam) * Math.PI }; };
-      const mg = p.map?.getContext?.('2d');
-      if (mg && p.fe) {
-        const mw = p.map.width, mh = p.map.height, data = mg.createImageData(mw, mh), px = data.data;
-        for (let y = 0; y < mh; y++)
-          for (let x = 0; x < mw; x++) {
-            const dx = x * 4 - p.hx, dy = y * 4 - p.hy, r = Math.hypot(dx, dy) || 1, { d } = wave(r), i = (y * mw + x) * 4;
-            px[i] = 128 - ((d * dx) / r / 48) * 255; px[i + 1] = 128 - ((d * dy) / r / 48) * 255; px[i + 2] = 128; px[i + 3] = 255;
-          }
-        mg.putImageData(data, 0, 0);
-        try { p.fe.setAttribute('href', p.map.toDataURL()); p.host.style.filter = 'url(#odinEyeRipple)'; } catch { /* 濾鏡失敗就只剩光環 */ }
-      }
-      const g = p.glow.getContext?.('2d');
-      if (!g) return;
-      g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, p.glow.width, p.glow.height); g.setTransform(st.dpr, 0, 0, st.dpr, 0, 0);
-      for (let r = Math.max(2, Rf - 2.4 * w); r < Rf + 1.1 * w; r += 6) {
-        const { env, ph } = wave(r + 3), shd = Math.cos(ph) * env * (1 - k);
-        g.beginPath(); g.arc(p.cx, p.cy, r + 6, 0, TAU); g.arc(p.cx, p.cy, r, 0, TAU, true);
-        g.fillStyle = shd > 0 ? `rgba(${th.core},${shd * 0.13})` : `rgba(0,0,0,${-shd * 0.22})`; g.fill();
-      }
-      g.beginPath(); g.arc(p.cx, p.cy, Rf, 0, TAU); g.strokeStyle = `rgba(${th.halo},${0.5 * (1 - k)})`; g.lineWidth = 2; g.shadowColor = `rgb(${th.halo})`; g.shadowBlur = 18; g.stroke(); g.shadowBlur = 0;
-      if (k < 0.2) {
-        g.globalCompositeOperation = 'lighter';
-        const fl = g.createRadialGradient(p.cx, p.cy, 0, p.cx, p.cy, 170);
-        fl.addColorStop(0, `rgba(${th.core},${0.6 * (1 - k / 0.2)})`); fl.addColorStop(1, 'rgba(0,0,0,0)');
-        g.fillStyle = fl; g.fillRect(0, 0, p.glow.width, p.glow.height); g.globalCompositeOperation = 'source-over';
-      }
-    }
-    function postEnd() {
-      const p = st.post;
-      if (!p) return;
-      st.post = null;
-      p.host.style.filter = '';
-      win.style.transform = '';
-      p.svg?.remove?.(); p.glow?.remove?.();
-    }
+    const { postStart, postFrame, postEnd } = root.roOdinEyePost.create({
+      root, doc, win, log, makeCanvas, reduceMotion, st, duration: DUR,
+    });
 
     function visible() { return doc.visibilityState !== 'hidden' && log.offsetWidth > 0 && log.offsetHeight > 0; }
     function pause() {
@@ -640,6 +635,7 @@
         st.t0 = now() - st.field.collapseMs - DUR;
       }
       for (const c of [st.under, st.over]) if (c) c.hidden = true;
+      hideDamage();
       setMask('');
       if (st.frame !== null) (options.cancelAnimationFrame ?? root.cancelAnimationFrame?.bind(root))?.(st.frame);
       st.frame = null;
@@ -718,11 +714,12 @@
       win.dataset.odinEye = 'open';
       watch(true);
       if (animate) postStart();
+      applyMask(now());
       schedule();
       return true;
     }
     function open(animate = true) {
-      if (st.opened || st.closeAt !== null) return;
+      if (st.destroyed || st.opened || st.closeAt !== null) return;
       st.wanted = true; // 按鈕狀態立即反映；LOG 還沒排版時，畫面等尺寸出現才開始
       writeStored(storage, true);
       start(animate);
@@ -733,6 +730,7 @@
       writeStored(storage, false);
       if (!st.opened) { finishClose(); return; }
       st.opened = false; st.closeAt = now(); st.flyers.length = 0;
+      hideDamage();
       win.dataset.odinEye = 'closing';
       postEnd();
       paintButton(null);
@@ -746,21 +744,37 @@
       st.flyers.length = st.dust.length = st.debris.length = st.runes.length = 0;
       if (st.field) for (const s of st.field.shards) s.broken = false;
       for (const c of [st.under, st.over]) if (c) { c.hidden = true; c.getContext?.('2d')?.clearRect(0, 0, c.width, c.height); }
+      hideDamage();
       setMask('');
       win.classList.remove('odin-eye-open');
       delete win.dataset.odinEye;
       win.style.removeProperty?.('--odin-eye-halo'); win.style.removeProperty?.('--odin-eye-rune'); win.style.removeProperty?.('--odin-eye-breath');
       paintButton(null);
     }
+    function destroy() {
+      st.destroyed = true; st.wanted = false;
+      finishClose();
+      button.removeEventListener?.('click', toggle);
+      for (const node of [st.under, st.over, st.damage]) node?.remove?.();
+      st.under = st.over = st.damage = st.field = st.tex = null;
+      st.hero = null;
+      for (const rec of images.values()) rec.img.onload = rec.img.onerror = null;
+      images.clear();
+    }
     function toggle() { if (st.opened || st.wanted) close(); else open(true); }
     button.addEventListener('click', toggle);
     paintButton(null);
     if (readStored(storage)) open(false); // 上次開著：直接回到開眼後的樣子，不重播震波
-    return {
-      toggle, open, close,
+    const api = {
+      toggle, open, close, destroy,
+      isOpen: () => st.opened,
+      damageLayer: () => st.opened && visible() ? st.damage : null,
+      projectDamage,
       state: () => ({ open: st.opened || st.wanted, phase: st.closeAt !== null ? 'closing' : st.opened ? 'open' : 'closed', running: st.frame !== null, observing: st.observer !== null, revealRatio: st.field?.revealRatio ?? 0, taken: st.taken.length, frames: st.frames }),
       field: () => st.field,
     };
+    safe(() => options.onMount?.(api)); // Optional composition hook; both entry styles receive the same controller.
+    return api;
   }
 
   root.roOdinEye = Object.freeze({ mount, buildField, theme, STORAGE_KEY });

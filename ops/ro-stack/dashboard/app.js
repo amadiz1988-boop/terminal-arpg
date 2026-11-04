@@ -3249,58 +3249,18 @@ function syncAudioControls() {
 }
 
 function damageFloatMotion(container, node, lane = 0, sequence = 0) {
-  const width = container.clientWidth || 390,
-    height = container.clientHeight || 320,
-    requestedX = (width * audioPrefs.damageFloatPositionX) / 100,
-    requestedY = (height * audioPrefs.damageFloatPositionY) / 100,
-    nodeWidth = Math.max(1, node.offsetWidth) * 1.08,
-    nodeHeight = Math.max(1, node.offsetHeight) * 1.08,
-    halfWidth = nodeWidth / 2,
-    minimumX = halfWidth + 5,
-    maximumX = width - halfWidth - 5,
-    originX =
-      minimumX <= maximumX
-        ? Math.min(maximumX, Math.max(minimumX, requestedX))
-        : width / 2,
-    maximumY = Math.max(5, height - nodeHeight - 5),
-    originY = Math.min(maximumY, Math.max(5, requestedY - lane * 9)),
-    preferredDirection =
-      audioPrefs.damageFloatPositionX < 50
-        ? 1
-        : audioPrefs.damageFloatPositionX > 50
-          ? -1
-          : sequence % 2 === 0
-            ? 1
-            : -1,
-    availableRight = Math.max(0, width - 5 - (originX + halfWidth)),
-    availableLeft = Math.max(0, originX - halfWidth - 5),
-    direction =
-      preferredDirection > 0 &&
-      availableRight < 18 &&
-      availableLeft > availableRight
-        ? -1
-        : preferredDirection < 0 &&
-            availableLeft < 18 &&
-            availableRight > availableLeft
-          ? 1
-          : preferredDirection,
-    desiredDistance =
-      Math.min(112, Math.max(62, width * 0.22)) *
-      (audioPrefs.damageFloatArc / 100),
-    horizontalRoom = direction > 0 ? availableRight : availableLeft,
-    distance = Math.min(desiredDistance, horizontalRoom) * direction,
-    desiredLift = (50 + lane * 9) * (audioPrefs.damageFloatArc / 100),
-    lift = Math.min(desiredLift, Math.max(0, originY - 5)),
-    desiredEndLift = (10 + lane * 9) * (audioPrefs.damageFloatArc / 100),
-    endLift = Math.min(desiredEndLift, Math.max(0, originY - 5));
-  return {
-    originX,
-    originY,
-    midX: Math.round(distance * 0.62),
-    midY: -Math.round(lift),
-    endX: Math.round(distance),
-    endY: -Math.round(endLift),
+  // Settings guides sample the same RBL trajectory as the live LOG/eye numbers.
+  const originX = (container.clientWidth || 390) * audioPrefs.damageFloatPositionX / 100,
+    originY = (container.clientHeight || 320) * audioPrefs.damageFloatPositionY / 100,
+    arc = audioPrefs.damageFloatArc / 100;
+  const sample = t => {
+    const [x, y, z] = combatCueSinks?.motion?.({ type: 'damage' }, t).position ?? [0, 0, 0];
+    return [(x - y) * 8 * arc, -z * 8 * arc];
   };
+  const start = sample(0), apex = sample(500), end = sample(1500);
+  return { originX: originX + start[0], originY: originY + start[1],
+    midX: apex[0] - start[0], midY: apex[1] - start[1],
+    endX: end[0] - start[0], endY: end[1] - start[1] };
 }
 
 function applyDamageFloatMotion(node, container, lane = 0, sequence = 0) {
@@ -3360,8 +3320,20 @@ function layoutDamageFloatPreview() {
     handle.style.left = `${Math.min(preview.clientWidth - 16, referenceRect.right - previewRect.left + 9)}px`;
     handle.style.top = `${Math.min(preview.clientHeight - 16, referenceRect.bottom - previewRect.top + 9)}px`;
   }
-  void preview.offsetWidth;
-  samples.forEach((sample) => sample.classList.add('preview-running'));
+  for (const sample of samples) {
+    for (const animation of sample.getAnimations?.() ?? []) animation.cancel();
+    sample.style.animation = 'none';
+    if (!combatCueSinks?.motion || !sample.animate) continue;
+    const type = sample.classList.contains('critical') ? 'critical' : sample.classList.contains('total') ? 'combo' : 'damage';
+    const duration = combatCueSinks.motion({ type, final: true }, 0).duration;
+    const frames = Array.from({ length: 61 }, (_, i) => {
+      const frame = combatCueSinks.motion({ type, final: true }, duration * i / 60);
+      const [x, y, z] = frame.position, arc = audioPrefs.damageFloatArc / 100;
+      return { offset: i / 60, transform: `translate(-50%,-50%) translate(${(x - y) * 8 * arc}px,${(2 - z) * 8 * arc}px) scale(${frame.scale})`,
+        opacity: frame.opacity * audioPrefs.damageFloatOpacity / 100 };
+    });
+    sample.animate(frames, { duration, iterations: Infinity });
+  }
 }
 let damagePreviewGesture = null;
 function clampDamagePreviewValue(value, minimum, maximum) {
@@ -4123,25 +4095,12 @@ function createDamageFloat(
   combatEventId = '',
   hitIndex = 0,
 ) {
-  const layer = $('#damageFloatLayer');
-  if (!layer || !audioPrefs.damageFloatsEnabled) return;
-  while (layer.childElementCount >= 18) layer.firstElementChild.remove();
-  const node = document.createElement('span');
-  node.className = `damage-float ${kind}`;
-  node.textContent = text;
-  node.dataset.damageText = text;
-  node.dataset.damageKind = kind;
-  node.dataset.combatEventId = combatEventId;
-  node.dataset.hitIndex = String(hitIndex);
-  const sequence = damageFloatSequence++;
-  node.style.setProperty('--damage-delay', `${delay}ms`);
-  node.style.visibility = 'hidden';
-  layer.append(node);
-  decorateOfficialDamage(node);
-  const motion = applyDamageFloatMotion(node, layer, lane, sequence);
-  if (kind === 'critical') createOfficialHitRays(layer, motion, delay);
-  node.style.visibility = '';
-  setTimeout(() => node.remove(), 1450 + delay);
+  // Legacy log rows carry no world entity. Reuse the numeric view without inventing an eye position.
+  damageFloatSequence++;
+  combatCueSinks?.damage.onCue({ kind: kind === 'total' ? 'combo' : 'hit',
+    damage: text === 'MISS' ? 0 : Number(text), entity: combatEventId, final: kind === 'total',
+    t: performance.now() + delay, eventId: combatEventId, segment: hitIndex,
+    facts: { ty: kind === 'critical' ? 10 : 0 } });
 }
 function spawnDamageFloats(row, event, combatEventId, hitInterval = 75) {
   if (!event || !audioPrefs.damageFloatsEnabled) return;
@@ -4183,6 +4142,7 @@ function presentCombatEvent(row, line) {
 // G8L-211 odin-audio W4: the sound exit (combat-audio.mjs) and the looks the timeline asks for (combat-act-profile.mjs)
 // subscribe to the timeline combatLogReady made. Files are /ro/client/sfx/official/<lower-case name> (sfxpack).
 let combatCueSinks = null;
+let odinDamageView = null;
 function combatActorProfile(entity, facts) { return combatCueSinks?.profile(entity, facts) ?? null; }
 function combatSoundBuffer(file) {
   const context = combatAudioContext;
@@ -4190,7 +4150,7 @@ function combatSoundBuffer(file) {
   return readClassicAsset(`${officialCombatSoundRoot}/${encodeURIComponent(file.toLowerCase())}`, { cache: 'default', decode: 'blob' })
     .then(blob => blob.arrayBuffer()).then(bytes => context.decodeAudioData(bytes));
 }
-function connectCombatCues(timeline, { createCombatAudio, createSoundOutput, createWeaponTypeOf }, { createCombatActProfile }) {
+function connectCombatCues(timeline, { createCombatAudio, createSoundOutput, createWeaponTypeOf }, { createCombatActProfile }, { createDamageFxView, damageFx }) {
   const diagnose = (metric, count, context) => globalThis.playerWebObservability?.record('BROWSER_RENDER_HEALTH', metric, count, 'count', context);
   const lookAsset = (kind, value, options) => { try { return window.roAssetResolver.lookAsset(kind, value, options); } catch { return { valid: false }; } };
   // ATTACK_ACT names a player by its block id, the account id; only the own look is known (state look, decision q5).
@@ -4205,7 +4165,13 @@ function connectCombatCues(timeline, { createCombatAudio, createSoundOutput, cre
     record(cue, { key: file, whenMs, requested: true });
     output.playAt(file, whenMs, position, cue);
   } } });
-  combatCueSinks = { profile: createCombatActProfile({ lookOf, weaponTypeOf: createWeaponTypeOf(lookAsset), diagnose }) };
+  combatCueSinks = { profile: createCombatActProfile({ lookOf, weaponTypeOf: createWeaponTypeOf(lookAsset), diagnose }), motion: damageFx,
+    damage: createDamageFxView({ document, now: () => performance.now(), requestFrame: cb => requestAnimationFrame(cb),
+      logLayer: () => $('#damageFloatLayer'), settings: () => audioPrefs,
+      // R2b/Q2: one cue has one destination; the mounted eye owns its actual scene projection.
+      layers: () => { const eye = odinDamageView?.isOpen() === true; return { log: !eye, eye }; },
+      eyeLayer: () => odinDamageView?.damageLayer() ?? null,
+      project: (entity, position) => odinDamageView?.projectDamage(entity, position) ?? null }) };
   timeline.subscribe(next => {
     cue = next;
     try { audio.onCue(next); } finally { cue = null; }
@@ -4213,34 +4179,14 @@ function connectCombatCues(timeline, { createCombatAudio, createSoundOutput, cre
   });
 }
 function startCombatCues() {
-  return Promise.all([combatLogReady, import('/combat-audio.mjs?v=g211-odin-audio-w4'), import('/combat-act-profile.mjs?v=g211-odin-audio-w4')])
-    .then(([log, audio, profile]) => connectCombatCues(log.timeline, audio, profile))
+  return Promise.all([combatLogReady, import('/combat-audio.mjs?v=g211-odin-audio-w4'), import('/combat-act-profile.mjs?v=g211-odin-audio-w4'), import('/damage-fx-view.mjs')])
+    .then(([log, audio, profile, damage]) => connectCombatCues(log.timeline, audio, profile, damage))
     .catch(error => console.error('combat cue wiring failed', error));
 }
 void startCombatCues();
-// An own ATTACK_ACT number appears on its hit cue, together with its sound; the total follows the last one (as before).
-const combatCueTotals = new Map(); // eventId -> { hits, segments, critical, target }
+// Numeric effects use the timeline's original cues, including MISS, Lucky, incoming hits and combo titles.
 function presentCombatCue(cue) {
-  if (cue.kind !== 'hit' && cue.kind !== 'logRow') return;
-  if (cue.kind === 'hit' && !(cue.facts?.sk === 'pc' && cue.facts.tk === 'mob')) return; // the rows the LOG shows
-  if (cue.kind === 'logRow' && !combatCueTotals.has(cue.eventId)) return;
-  const entry = combatCueTotals.get(cue.eventId) ?? { hits: 0, segments: null, critical: false, target: '', total: 0 };
-  combatCueTotals.set(cue.eventId, entry);
-  while (combatCueTotals.size > 200) combatCueTotals.delete(combatCueTotals.keys().next().value);
-  const layer = $('#damageFloatLayer')?.getBoundingClientRect(), log = $('#log')?.getBoundingClientRect();
-  const visible = layer && log && log.bottom >= layer.top;
-  if (cue.kind === 'hit') {
-    entry.hits += 1; entry.total += cue.damage; entry.critical = cue.facts.ty === 10; entry.target = `native:${cue.facts.t}`;
-    if (visible && cue.damage > 0) createDamageFloat(String(cue.damage), entry.critical ? 'critical' : 'segment', 0, cue.segment, cue.eventId, cue.segment);
-  } else entry.segments = cue.segments;
-  if (entry.segments === null || entry.hits < entry.segments) return;
-  combatCueTotals.delete(cue.eventId);
-  if (!entry.total) return;
-  const now = performance.now(), previous = damageAccumulation.get(entry.target), continuing = previous && now - previous.at <= 1200;
-  const accumulated = (continuing ? previous.total : 0) + entry.total;
-  damageAccumulation.set(entry.target, { at: now, total: accumulated });
-  if (visible && !entry.critical && (entry.segments > 1 || continuing))
-    createDamageFloat(String(accumulated), 'total', 130, 1, cue.eventId, entry.segments);
+  combatCueSinks?.damage.onCue(cue);
 }
 function renderEventDelta(lines, reset = false) {
   const log = $('#log');
@@ -4910,6 +4856,8 @@ new ResizeObserver(() => {
 }).observe($('#minimap').closest('.minimap-wrap'));
 // G8L-211 奧丁之眼: live state stays push-only; static appearance uses the shared asset loader on demand.
 globalThis.roOdinEye?.mount({
+  onMount: view => { odinDamageView = view; },
+  selfId: () => gameEntryBootstrap?.character?.accountId,
   prepareHero: () => loadCharacterShowcase({ preload: false }),
   live: () => minimapLive,
   observed: () => minimapCombatObserved && !minimapPlayerStale,
