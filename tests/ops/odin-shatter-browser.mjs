@@ -84,7 +84,7 @@ export async function seamPixels(page) {
     const mask = document.getElementById('log').style.maskImage;
     const radius = Number(/transparent ([\d.]+)px/.exec(mask)?.[1] ?? Infinity);
     for (const s of f.shards) for (let i = 0; i < 3; i++) {
-      const a = s.p[i], b = s.p[(i + 1) % 3], key = [a.join(','), b.join(',')].sort().join('|');
+      const a = s.p[i], b = s.p[(i + 1) % 3], key = [a.join(','), b.join(',')].sort((left, right) => left.localeCompare(right)).join('|');
       if (!edges.has(key)) edges.set(key, { a, b, sides: [] });
       edges.get(key).sides.push(s.rev);
     }
