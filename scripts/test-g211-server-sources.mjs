@@ -1,7 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
+import { spawnSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { SERVER_SOURCES } from '../ops/ro-stack/command-gate.mjs';
 import { baseRefName, gitShow, refExists, today, loadBaseSnapshot } from './lib/g211-tt/base-ref.mjs';
 import { checkServerSources } from './lib/g211-tt/server-source-ratchet.mjs';
@@ -15,10 +19,17 @@ test('SERVER_SOURCES: source/action inventory only shrinks and deadlines only mo
   if (code !== null) {
     // Like loadBaseSnapshot, execute the actual base module, preserving relative imports.
     const origin = new URL('../ops/ro-stack/command-gate.mjs', import.meta.url);
-    const text = code.replace(/from '(\.\.?\/[^']+)'/g, (_all, spec) => `from '${new URL(spec, origin).href}'`);
+    const routes = gitShow(ref, 'ops/ro-stack/route-table.mjs');
+    assert.notEqual(routes, null, `RATCHET_BASE_ROUTES_MISSING:${ref}`);
+    const routeUrl = 'data:text/javascript;base64,' + Buffer.from(routes).toString('base64');
+    const text = code.replace(/from '(\.\.?\/[^']+)'/g, (_all, spec) =>
+      `from '${spec === './route-table.mjs' ? routeUrl : new URL(spec, origin).href}'`);
     base = (await import('data:text/javascript;base64,' + Buffer.from(text).toString('base64'))).SERVER_SOURCES;
   }
-  assert.deepEqual(checkServerSources(SERVER_SOURCES, base, today()), []);
+  const eventPath = process.env.GITHUB_EVENT_PATH;
+  const event = eventPath && existsSync(eventPath) ? JSON.parse(readFileSync(eventPath, 'utf8')) : {};
+  const prBody = process.env.GITHUB_EVENT_NAME === 'pull_request' ? event.pull_request?.body ?? '' : '';
+  assert.deepEqual(checkServerSources(SERVER_SOURCES, base, today(), prBody), []);
   // Exercise the register re-export loader too when this checkout becomes the base.
   assert.ok((await loadBaseSnapshot()).snapshot.commands.length > 0);
 });
@@ -66,3 +77,99 @@ for (const scenario of scenarios) {
   });
 }
 
+const mutants = [
+  ['no declaration', 'else failures.push(`SERVER_SOURCE_ADDED:${row.id}`);', 'else void 0;'],
+  ['declared source', 'const allowed = row.id === declaredId;', 'const allowed = false;'],
+  ['wrong id', 'const allowed = row.id === declaredId;', 'const allowed = Boolean(declaredId);'],
+  ['two lines', 'lines.length === 1', 'lines.length > 0'],
+  ['empty value', "if (lines.length && !declaration) failures.push('SERVER_SOURCE_DECLARATION_INVALID');", ''],
+  ['not a decision reference', 'DECISIONS\\.md', '\\S+'],
+  ['declared without increase', 'declaredId && !increased', 'false'],
+  ['declared deadline extension', 'row.until > old.until', 'false'],
+  ['declared expired source', 'failures.push(`SERVER_SOURCE_EXPIRED:${row.id}`);', 'void 0;'],
+  ['pure deletion', 'declaredId && !increased', '!current.length || (declaredId && !increased)'],
+  ['declared action on existing source', 'else failures.push(`SERVER_SOURCE_ACTION:${row.id}:${action}`);', 'failures.push(`SERVER_SOURCE_ACTION:${row.id}:${action}`);'],
+  ['other action remains blocked', 'const allowed = row.id === declaredId;', 'const allowed = Boolean(declaredId);'],
+  ['declared duplicate remains blocked', 'ids.has(row.id)', 'false'],
+];
+for (const [name, from, to] of mutants) {
+  test(`SERVER_SOURCES mutation killed: ${name}`, async () => {
+    const target = new URL(`./lib/g211-tt/server-source-ratchet.mjs?mutant=${encodeURIComponent(name)}`, import.meta.url).href;
+    let applied = 0;
+    const hook = registerHooks({ load(url, context, next) {
+      const loaded = next(url, context);
+      if (url !== target) return loaded;
+      const source = String(loaded.source);
+      assert.ok(source.includes(from), `mutation anchor drift: ${name}`);
+      applied++;
+      return { ...loaded, source: source.replace(from, to) };
+    } });
+    try {
+      const { checkServerSources: mutated } = await import(target);
+      const scenario = scenarios.find(entry => entry.name === name);
+      assert.equal(applied, 1);
+      assert.notDeepEqual(mutated(scenario.current, [row], '2026-10-21', scenario.body), scenario.expected, `SURVIVED: ${name}`);
+      console.log(`KILLED ${name}`);
+    } finally { hook.deregister(); }
+  });
+}
+
+// Exercise the real inventory test in a child, with a new runtime source+route only in memory.
+// The base module must not see that route; otherwise its eager gate construction throws UNKNOWN.
+test('SERVER_SOURCES event wiring and baseline route isolation mutations', { timeout: 120000 }, () => {
+  const dir = mkdtempSync(join(tmpdir(), 'g211-source-event-'));
+  const eventPath = join(dir, 'event.json');
+  const gateUrl = new URL('../ops/ro-stack/command-gate.mjs', import.meta.url).href;
+  const routeUrl = new URL('../ops/ro-stack/route-table.mjs', import.meta.url).href;
+  const testUrl = import.meta.url;
+  const fixtures = [
+    ['declared event', 'pull_request', declaration, '', 0],
+    ['missing declaration', 'pull_request', '', '', 1],
+    ['null body', 'pull_request', null, '', 1],
+    ['push ignores PR body', 'push', declaration, '', 1],
+    ['missing event file', 'pull_request', declaration, 'missing-event', 1],
+    ['drop declaration read', 'pull_request', declaration, 'drop-read', 1],
+    ['base reads current routes', 'pull_request', declaration, 'mixed-base', 1],
+  ];
+  try {
+    for (const [name, eventName, body, mutation, status] of fixtures) {
+      writeFileSync(eventPath, JSON.stringify({ pull_request: { body } }));
+      const hook = `import { registerHooks } from 'node:module';
+        registerHooks({ load(url, context, next) {
+          const loaded = next(url, context);
+          let source = String(loaded.source);
+          if (url === ${JSON.stringify(gateUrl)}) {
+            source = source.replace('export const SERVER_SOURCES = Object.freeze([',
+              "export const SERVER_SOURCES = Object.freeze([\\n  source('test.added', ['stop_farm'], 'fixture', 'J4', '2099-11-01', 'fixture:1'),");
+          }
+          if (url === ${JSON.stringify(routeUrl)}) {
+            source = source.replace('export const NON_COMMAND_ROUTES = Object.freeze([',
+              "export const NON_COMMAND_ROUTES = Object.freeze([\\n  entry('POST', '/api/source-fixture', 'fixture', 'fixture:1', { serverSource: 'test.added' }),");
+          }
+          if (url === ${JSON.stringify(testUrl)} && ${JSON.stringify(mutation)} === 'drop-read') {
+            source = source.replace("const prBody = process.env.GITHUB_EVENT_NAME === 'pull_request' ? event.pull_request?.body ?? '' : '';", "const prBody = '';");
+            console.log('MUTANT_APPLIED drop-read');
+          }
+          if (url === ${JSON.stringify(testUrl)} && ${JSON.stringify(mutation)} === 'mixed-base') {
+            source = source.replace("spec === './route-table.mjs' ? routeUrl : new URL(spec, origin).href", 'new URL(spec, origin).href');
+            console.log('MUTANT_APPLIED mixed-base');
+          }
+          return { ...loaded, source };
+        } });`;
+      const child = spawnSync(process.execPath, ['--max-old-space-size=512', '--import',
+        'data:text/javascript,' + encodeURIComponent(hook), '--test', '--test-timeout=30000',
+        '--test-name-pattern=source/action inventory only shrinks', fileURLToPath(testUrl)],
+      { encoding: 'utf8', timeout: 40000, windowsHide: true, maxBuffer: 1024 * 1024,
+        env: { ...process.env, NODE_TEST_CONTEXT: undefined, GITHUB_EVENT_NAME: eventName,
+          GITHUB_EVENT_PATH: mutation === 'missing-event' ? join(dir, 'missing.json') : eventPath } });
+      const output = (child.stdout ?? '') + (child.stderr ?? '');
+      assert.equal(child.error, undefined, output);
+      assert.doesNotMatch(output, /SyntaxError|ReferenceError|testTimeoutFailure|cancelledByParent/);
+      assert.equal(child.status, status, `${name}\n${output}`);
+      if (mutation === 'mixed-base') assert.match(output, /SERVER_SOURCE_UNKNOWN/);
+      else if (status === 1) assert.match(output, /SERVER_SOURCE_ADDED:test.added/);
+      if (mutation === 'drop-read' || mutation === 'mixed-base') assert.match(output, /MUTANT_APPLIED/);
+      console.log(`${mutation === 'drop-read' || mutation === 'mixed-base' ? 'KILLED' : 'EVENT'} ${name} rc=${child.status}`);
+    }
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
