@@ -859,8 +859,8 @@
    "stages": []
   },
   "world_map_teleport": {
-   "resultFrame": false,
-   "terminalFixture": "legacy",
+   "resultFrame": true,
+   "terminalFixture": "wired",
    "stages": [
     "travel"
    ]
