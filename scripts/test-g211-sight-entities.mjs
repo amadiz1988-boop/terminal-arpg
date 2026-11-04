@@ -1,0 +1,206 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createEntityStore } from '../ops/ro-stack/dashboard/odin-entities.js';
+import { applySightEvent, createTimeline, createServerClock } from '../ops/ro-stack/dashboard/rift-viewer/rift-core.js';
+
+const unit = (id = 2, kd = 'mob') => ({ e: 'in', at: 1000, id, kd, cls: kd === 'mob' ? 1002 : 0,
+  x: 0, y: 0, dir: 0, st: 0, spd: 100, opt: 0, lv: 7, nm: '波利', src: 'sight' });
+const base = (extra = {}) => ({ v: 1, t: 'sight', cid: 99, aid: 8, epoch: 'a', k: 'base', ss: 0,
+  ts: 1000, map: 'prontera', self: unit(1, 'pc'), why: 'OPEN', ...extra });
+const attack = (extra = {}) => ({ e: 'act', at: 1000, s: 2, t: 1, amo: 432, dmo: 288,
+  dmg: 37, dmg2: 0, div: 1, ty: 0, ...extra });
+function populated() {
+  const store = createEntityStore();
+  store.base(base());
+  applySightEvent(store, unit());
+  return store;
+}
+
+test('in is idempotent, updates the same live entity and preserves optional name', () => {
+  const store = populated(), first = store.get(2);
+  applySightEvent(store, { ...unit(), x: 4 });
+  const { nm: _nm, ...again } = unit();
+  applySightEvent(store, { ...again, x: 8, lv: 9 });
+  assert.equal(store.get(2), first);
+  assert.equal(store.values(1000).length, 2);
+  assert.equal(store.get(2).x, 8);
+  assert.equal(store.get(2).nm, '波利');
+  assert.equal(store.get(2).lv, 9);
+});
+
+for (const why of [0, 1, 2, 3, 4]) {
+  test(`out ${why} follows RBL lifetime and releases lookup immediately`, () => {
+    const store = populated();
+    applySightEvent(store, { e: 'out', id: 2, why, at: 1100 });
+    assert.equal(store.get(2), undefined);
+    const end = why === 0 ? 2100 : why === 1 ? 6100 : 1100;
+    assert.equal(store.values(1100).some(e => e.id === 2), why < 2);
+    if (why < 2) assert.equal(store.values(end - 1).some(e => e.id === 2), true);
+    assert.equal(store.values(end).some(e => e.id === 2), false);
+  });
+}
+
+test('PC corpse remains, mob death waits for last hit plus 200 ms only while sync is future', () => {
+  const store = populated();
+  applySightEvent(store, attack({ s: 1, t: 2, div: 2, ty: 8 }));
+  applySightEvent(store, { e: 'out', id: 2, why: 1, at: 1100 });
+  assert.equal(store.values(1831).find(e => e.id === 2)?.action, 'idle');
+  assert.equal(store.values(1832).find(e => e.id === 2)?.action, 'die');
+  assert.equal(store.values(6831).some(e => e.id === 2), true);
+  assert.equal(store.values(6832).some(e => e.id === 2), false);
+  applySightEvent(store, { e: 'out', id: 1, why: 1, at: 2000 });
+  assert.equal(store.values(90000).find(e => e.id === 1)?.action, 'die');
+  const stale = populated();
+  applySightEvent(stale, attack({ s: 1, t: 2 }));
+  applySightEvent(stale, { e: 'out', id: 2, why: 1, at: 2000 });
+  assert.equal(stale.values(2000).find(e => e.id === 2)?.action, 'die');
+});
+
+test('retiring an old GID never deletes its replacement or routes a late hit to it', () => {
+  const store = populated();
+  applySightEvent(store, attack({ s: 1, t: 2 }));
+  applySightEvent(store, { e: 'out', id: 2, why: 1, at: 1100 });
+  applySightEvent(store, { ...unit(), at: 1200, cls: 1113 });
+  const replacement = store.get(2);
+  assert.equal(store.values(1700).filter(e => e.id === 2).length, 2);
+  assert.equal(replacement.deathAt, undefined);
+  store.values(7000);
+  assert.equal(store.get(2), replacement);
+  assert.equal(store.get(2).cls, 1113);
+});
+
+test('mv uses t0 and spd, stop snaps, in.w starts moving and out freezes its position', () => {
+  const store = populated();
+  applySightEvent(store, { e: 'mv', id: 2, fx: 0, fy: 0, tx: 4, ty: 0, t0: 1000, at: 1000 });
+  assert.equal(store.values(1200).find(e => e.id === 2).x, 2);
+  assert.equal(store.values(900).find(e => e.id === 2).x, 0);
+  assert.equal(store.values(1500).find(e => e.id === 2).x, 4);
+  applySightEvent(store, { e: 'stop', id: 2, x: 1, y: 3, at: 1250 });
+  assert.deepEqual([store.values(1300).find(e => e.id === 2).x, store.get(2).y], [1, 3]);
+  applySightEvent(store, { ...unit(), w: { tx: 4, ty: 0, t0: 1000 } });
+  applySightEvent(store, { e: 'out', id: 2, why: 0, at: 1200 });
+  assert.equal(store.values(1500).find(e => e.id === 2).x, 2);
+});
+
+/** @type {Array<[Record<string, unknown>, (store: ReturnType<typeof createEntityStore>) => unknown, unknown]>} */
+const stateCases = [
+  [{ e: 'cast', s: 2, t: 1, x: 1, y: 2, sk: 28, ms: 600, el: 3 }, s => s.get(2).cast?.sk, 28],
+  [{ e: 'cancel', id: 2 }, s => s.get(2).cast, null],
+  [{ e: 'use', s: 1, t: 2, sk: 28, val: 500, ok: 1 }, s => s.get(2).use?.val, 500],
+  [{ e: 'gnd', s: 2, sk: 18, lv: 3, x: 5, y: 6 }, s => s.get(2).gnd?.lv, 3],
+  [{ e: 'unit', id: 2, x: 5, y: 6, kind: 126, src: 1 }, s => s.units.get(2)?.kind, 126],
+  [{ e: 'unitdel', id: 2 }, s => s.units.has(2), false],
+  [{ e: 'opt', id: 2, body: 1, health: 2, effect: 4 }, s => s.get(2).options, { body: 1, health: 2, effect: 4 }],
+  [{ e: 'sc', id: 2, type: 5, on: 1, ms: 600 }, s => s.get(2).statuses.get(5)?.ms, 600],
+  [{ e: 'sc', id: 2, type: 5, on: 0 }, s => s.get(2).statuses.has(5), false],
+  [{ e: 'fx', id: 2, ef: 77 }, s => s.get(2).fx?.ef, 77],
+  [{ e: 'emo', id: 2, emo: 3 }, s => s.get(2).emo?.emo, 3],
+  [{ e: 'rec', kind: 5, amt: 42 }, s => s.recovery?.amt, 42],
+  [{ e: 'hp', id: 2, hp: 3, mhp: 100 }, s => [s.get(2).hp, s.get(2).mhp], [3, 100]],
+  [{ e: 'look', id: 2, look: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] }, s => s.get(2).look?.[11], 12],
+];
+for (const [event, read, expected] of stateCases) {
+  test(`sight ${event.e}${event.on === 0 ? ' off' : ''} saves authoritative state without inventing HP`, () => {
+    const store = populated();
+    applySightEvent(store, { e: 'cast', at: 1000, s: 2, sk: 1 });
+    applySightEvent(store, { e: 'sc', at: 1000, id: 2, type: 5, on: 1 });
+    applySightEvent(store, { e: 'unit', at: 1000, id: 2, kind: 1 });
+    applySightEvent(store, { at: 1100, ...event });
+    assert.deepEqual(read(store), expected);
+    assert.equal(store.get(2).cls, 1002, 'unit IDs are not actor IDs');
+    if (event.e !== 'hp') assert.equal(store.get(2).hp, undefined);
+  });
+}
+
+test('base clears actors, corpses, units, recovery and pending cues; end clears scene', () => {
+  const timeline = createTimeline();
+  timeline.ingest(base());
+  timeline.ingest({ ...base(), k: 'ev', ss: 1, ev: [unit(), attack(), { e: 'unit', id: 7, at: 1000 }] });
+  timeline.advance(1300);
+  timeline.ingest(base({ why: 'MAP', ts: 1100, map: 'geffen' }));
+  assert.equal(timeline.view(1200).map, 'prontera');
+  const view = timeline.view(1400);
+  assert.equal(view.map, 'geffen');
+  assert.deepEqual(view.entities.map(e => e.id), [1]);
+  assert.equal(view.units.length, 0);
+  assert.deepEqual(timeline.due(9000), []);
+  timeline.ingest({ ...base(), k: 'end', ss: 1, ts: 9100, why: 'CLOSE' });
+  assert.equal(timeline.view(9400).entities.length, 0);
+});
+
+test('act/skl schedule ordered motion and numbers from the existing combat planner, exactly once', () => {
+  for (const event of [attack(), { ...attack(), e: 'skl', sk: 28, lv: 2 }]) {
+    const timeline = createTimeline({ delayMs: 300 });
+    timeline.ingest(base());
+    timeline.ingest({ ...base(), k: 'ev', ss: 1, ev: [unit(), event] });
+    assert.deepEqual(timeline.due(1299), []);
+    assert.equal(timeline.due(1300)[0]?.kind, 'motion');
+    assert.deepEqual(timeline.due(1731), []);
+    assert.equal(timeline.due(1732).find(c => c.kind === 'hit')?.damage, 37);
+    assert.deepEqual(timeline.due(2000), []);
+  }
+});
+
+test('lane gates reject duplicates, gaps and old epochs until a new base; base is a pending-frame barrier', () => {
+  const t = createTimeline({ delayMs: 0 });
+  assert.equal(t.ingest({ ...base(), k: 'ev', ss: 1, ev: [unit()] }), false);
+  assert.equal(t.ingest(base()), true);
+  const ev = { ...base(), k: 'ev', ss: 1, ev: [unit()] };
+  assert.equal(t.ingest(ev), true);
+  assert.equal(t.ingest(ev), false);
+  assert.equal(t.ingest({ ...ev, ss: 2, epoch: 'old' }), false);
+  assert.equal(t.ingest({ ...ev, ss: 2 }), true, 'duplicate or foreign frame does not poison next sequence');
+  assert.equal(t.ingest({ ...ev, ss: 4 }), false);
+  assert.equal(t.ingest({ ...ev, ss: 3 }), false, 'gap waits for base');
+  assert.equal(t.ingest(base({ epoch: 'b', ts: 1200 })), true);
+  assert.deepEqual(t.view(1200).entities.map(e => e.id), [1]);
+  t.reset();
+  assert.equal(t.view(1200).entities.length, 0);
+});
+
+test('base resets retired objects, persistent status, ground units and recovery', () => {
+  const s = populated();
+  for (const [event] of stateCases) applySightEvent(s, { at: 1100, ...event });
+  applySightEvent(s, { e: 'out', at: 1100, id: 2, why: 1 });
+  s.base(base({ map: 'geffen' }));
+  assert.deepEqual(s.values(1200).map(e => e.id), [1]);
+  assert.equal(s.recovery, null);
+  assert.equal(s.units.size, 0);
+  assert.equal(s.get(1).statuses.size, 0);
+});
+
+test('delayed hit retains old target identity after GID reuse', () => {
+  const t = createTimeline({ delayMs: 0 });
+  t.ingest(base());
+  t.ingest({ ...base(), k: 'ev', ss: 1, ev: [unit(), attack({ s: 1, t: 2 }),
+    { e: 'out', at: 1100, id: 2, why: 1 }, { ...unit(), at: 1200, cls: 1113 }] });
+  t.due(1200);
+  const fresh = t.store.get(2);
+  const hit = t.due(1432).find(c => c.kind === 'hit');
+  assert.ok(hit, 'last-hit number is emitted');
+  assert.notEqual(hit.target, fresh);
+  assert.equal(hit.target.cls, 1002);
+});
+
+test('clock offset and 300 ms delay govern playback; queue exhaustion waits for a new base', () => {
+  const t = createTimeline({ maxQueued: 2 });
+  t.ingest(base(), 1500);
+  assert.equal(t.view(1799).entities.length, 0);
+  assert.equal(t.view(1800).entities.length, 1);
+  assert.equal(t.ingest({ ...base(), k: 'ev', ss: 1, ev: [unit(2), unit(3), unit(4)] }, 1500), false);
+  assert.equal(t.view(2000).entities.length, 0);
+  assert.equal(t.ingest({ ...base(), k: 'ev', ss: 2, ev: [unit()] }), false);
+  assert.equal(t.ingest(base({ ts: 2000 }), 2500), true);
+  assert.equal(t.view(2800).entities.length, 1);
+});
+
+test('server clock preserves minimum-offset calibration and bounded recent window', () => {
+  const clock = createServerClock();
+  clock.observe(1000, 1100); clock.observe(2000, 2050); clock.observe(3000, 3200);
+  assert.equal(clock.offset(), 50);
+  assert.equal(clock.toLocal(4000), 4050);
+  clock.observe(40000, 40200);
+  assert.equal(clock.offset(), 200);
+  clock.reset();
+  assert.equal(clock.offset(), null);
+});

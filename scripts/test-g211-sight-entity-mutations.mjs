@@ -1,0 +1,66 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { freemem } from 'node:os';
+import { fileURLToPath } from 'node:url';
+
+const actors = 'odin-entities.js', core = 'rift-core.js';
+const mutants = [
+  ['delete applySightEvent call line', core, '      else cues.push(...applySightEvent(store, item.event));', ''],
+  ['base keeps old scene', actors, '    reset();\n    map = frame.map;', '    map = frame.map;'],
+  ['in replaces instead of updating', actors, 'let entity = active.get(event.id);', 'let entity;'],
+  ['out drops corpse', actors, 'if (event.why > 1) return;', 'if (event.why > 0) return;'],
+  ['out fade shortens', actors, 'event.at + 1000;', 'event.at + 999;'],
+  ['death loses 200 ms sync', actors, 'entity.deathSyncAt + 200', 'entity.deathSyncAt'],
+  ['PC corpse expires', actors, "entity.kd === 'pc' ? Infinity", "entity.kd === 'pc' ? event.at + 5000"],
+  ['GID cleanup deletes replacement', actors, 'if (active.get(entity.id) === entity) active.delete(entity.id);', 'active.delete(entity.id);'],
+  ['movement loses server start', actors, 'clamp((at - w.t0) / duration)', 'clamp((at - w.t0 - 100) / duration)'],
+  ['stop uses wrong cell', actors, 'entity.x = event.x; entity.y = event.y;', 'entity.x = event.y; entity.y = event.x;'],
+  ['no pending act cues', actors, "return [cue('motion', plan.motion), ...plan.hits.map(hit => cue('hit', hit)),", "return [...plan.hits.map(hit => cue('hit', hit)),"],
+  ['lose last-hit death synchronization', actors, 'target.deathSyncAt = Math.max(target.deathSyncAt ?? 0, event.at + plan.lastHitDelay);', 'target.deathSyncAt = 0;'],
+  ['duplicate lane frames admitted', core, 'frame.ss <= ss', 'frame.ss < ss'],
+  ['epoch isolation lost', core, 'frame.epoch !== epoch || frame.cid !== cid', 'frame.cid !== cid'],
+  ['playback delay lost', core, 'delayMs = 300', 'delayMs = 0'],
+  ['delete base application call', core, 'store.base(item.frame);', ''],
+  ['unit ignored', actors, 'units.set(event.id, { ...event });', ''],
+  ['unitdel ignored', actors, 'units.delete(event.id);', ''],
+  ['cast ignored', actors, 'entity.cast = { ...event };', ''],
+  ['cancel ignored', actors, 'entity.cast = null;', ''],
+  ['use ignored', actors, 'recipient.use = { ...event };', ''],
+  ['gnd ignored', actors, 'entity.gnd = { ...event };', ''],
+  ['opt ignored', actors, 'entity.options = { body: event.body, health: event.health, effect: event.effect };', ''],
+  ['sc on ignored', actors, 'entity.statuses.set(event.type, { ...event });', 'entity.statuses.clear();'],
+  ['sc off ignored', actors, 'entity.statuses.delete(event.type);', ''],
+  ['fx ignored', actors, 'entity.fx = { ...event };', ''],
+  ['emo ignored', actors, 'entity.emo = { ...event };', ''],
+  ['recovery ignored', actors, 'recovery = { ...event };', ''],
+  ['hp ignored', actors, 'entity.hp = event.hp; entity.mhp = event.mhp;', ''],
+  ['look ignored', actors, 'entity.look = [...event.look];', ''],
+];
+function run(mutation) {
+  assert.ok(freemem() >= 4 * 2 ** 30, 'at least 4 GiB free before child');
+  const env = { ...process.env }; delete env.NODE_TEST_CONTEXT;
+  const preload = mutation ? `import {registerHooks} from 'node:module';
+    registerHooks({load(url, context, next) {
+      const result = next(url, context);
+      if (!url.endsWith('/${mutation[1]}')) return result;
+      const source = String(result.source).replaceAll('\\r\\n', '\\n');
+      const from = ${JSON.stringify(mutation[2])};
+      if (source.split(from).length !== 2) throw Error('mutation anchor drift');
+      return {...result, source: source.replace(from, () => ${JSON.stringify(mutation[3])})};
+    }});` : '';
+  return spawnSync(process.execPath, ['--max-old-space-size=1024',
+    ...(preload ? ['--import', 'data:text/javascript;base64,' + Buffer.from(preload).toString('base64')] : []),
+    '--test', '--test-timeout=30000', 'scripts/test-g211-sight-entities.mjs'],
+  { cwd: fileURLToPath(new URL('..', import.meta.url)), env, windowsHide: true, encoding: 'utf8', timeout: 60000, maxBuffer: 2 ** 21 });
+}
+test('entity mutation baseline is green', { timeout: 60000 }, () => {
+  const r = run(); assert.ifError(r.error); assert.equal(r.status, 0, r.stdout + r.stderr);
+});
+for (const mutation of mutants) test('entity mutant killed: ' + mutation[0], { timeout: 60000 }, () => {
+  const r = run(mutation), output = r.stdout + r.stderr;
+  assert.ifError(r.error); assert.equal(r.signal, null);
+  assert.doesNotMatch(output, /SyntaxError|ReferenceError|TypeError|RangeError|mutation anchor|timed out|cancelled [1-9]|out of memory/);
+  assert.notEqual(r.status, 0, 'survived: ' + mutation[0]);
+  assert.match(output, /ERR_ASSERTION/);
+});
