@@ -1,4 +1,4 @@
-import { rawCheck as check } from './appearance-raw-schema.mjs';
+import { rawCheck as check, RAW_DECODED_LIMITS } from './appearance-raw-schema.mjs';
 
 // RBL Loaders/Action.js:69-163 and Sprite.js:49-168,357-415. Keep originals
 // indexed until a selected ACT layer needs them; never expand the whole SPR.
@@ -21,18 +21,20 @@ const RAW_ACT_ACTION_BYTES = 4;
  * returns for index<0 and for an absent frame instead of failing the whole sprite. */
 export function rawLayerFrame(spr, index, type) {
   if (index < 0) return -1;
-  const i = index + (type ? spr.indexedCount : 0), limit = type ? spr.frames.length : spr.indexedCount;
+  // RBL EntityRender:1077-1092: no indexed frames also means RGBA;
+  // only explicit type 1 adds the indexed offset. Check the actual frame list.
+  const i = index + (type === 1 ? spr.indexedCount : 0), limit = spr.frames.length;
   return i<limit?i:-1;
 }
-function cursor(bytes) {
-  check(bytes instanceof Uint8Array && bytes.length <= 8 * 1048576, 'binary size');
+function cursor(bytes, type) {
+  check(bytes instanceof Uint8Array && bytes.length <= RAW_DECODED_LIMITS[type], 'binary size');
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength); let pos = 0;
   const take = n => { check(Number.isSafeInteger(n) && n >= 0 && pos + n <= bytes.length, 'binary boundary'); const start = pos; pos += n; return start; };
   return { bytes, take, get pos() { return pos; }, u8:() => view.getUint8(take(1)), u16:() => view.getUint16(take(2),true),
     u32:() => view.getUint32(take(4),true), i32:() => view.getInt32(take(4),true), f32:() => view.getFloat32(take(4),true) };
 }
 export function inspectRawSpr(bytes) {
-  const c = cursor(bytes); check(c.u8() === 83 && c.u8() === 80, 'SPR magic');
+  const c = cursor(bytes,'spr'); check(c.u8() === 83 && c.u8() === 80, 'SPR magic');
   const minor = c.u8(), major = c.u8(), version = major * 10 + minor;
   check([11,20,21].includes(version), 'SPR version');
   const indexedCount = c.u16(), rgbaCount = version > 11 ? c.u16() : 0;
@@ -58,7 +60,7 @@ export function inspectRawSpr(bytes) {
   return { bytes, indexedCount, frames, palette:indexedCount ? bytes.subarray(end) : null };
 }
 export function inspectRawAct(bytes, spr) {
-  const c = cursor(bytes); check(c.u8() === 65 && c.u8() === 67, 'ACT magic');
+  const c = cursor(bytes,'act'); check(c.u8() === 65 && c.u8() === 67, 'ACT magic');
   const minor = c.u8(), major = c.u8(), version = major * 10 + minor;
   check([11,20,21,22,23,24,25].includes(version), 'ACT version');
   // RBL Loaders/Action.js readActions has no action ceiling, only the bytes it can read.

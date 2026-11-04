@@ -4,7 +4,7 @@ import { resolve, sep } from 'node:path';
 import { createHash } from 'node:crypto';
 import { brotliDecompressSync } from 'node:zlib';
 import { TextDecoder } from 'node:util';
-import { rawCheck, rawPath, rawEncodedLimit, validateRawDescriptors, validateRawShard, resolveRawReference } from '../../ops/ro-stack/dashboard/appearance-raw-schema.mjs';
+import { rawCheck, RAW_DECODED_LIMITS, rawPath, rawEncodedLimit, validateRawDescriptors, validateRawShard, resolveRawReference } from '../../ops/ro-stack/dashboard/appearance-raw-schema.mjs';
 const sha = b => createHash('sha256').update(b).digest('hex');
 const utf8 = new TextDecoder('utf-8', { fatal: true });
 async function read(store, rel, max, expected) {
@@ -23,7 +23,7 @@ async function read(store, rel, max, expected) {
       rawCheck(bytesRead > 0, `truncated ${rel}`); offset += bytesRead;
     }
     rawCheck((await handle.read(Buffer.alloc(1), 0, 1, offset)).bytesRead === 0, `changed file ${rel}`);
-    const bytes = brotliDecompressSync(encoded, { maxOutputLength: (rel.startsWith('shard/') ? 4 : 64) * 1024 * 1024 });
+    const bytes = brotliDecompressSync(encoded, { maxOutputLength: rel.startsWith('shard/') ? 4 * 1024 * 1024 : RAW_DECODED_LIMITS[rel.split('.').at(-1)] });
     const expectedHash = /\.([0-9a-f]{16})\.json$/.exec(rel)?.[1] ?? /^raw\/([0-9a-f]{16})\./.exec(rel)?.[1];
     rawCheck(sha(bytes).slice(0, 16) === expectedHash, `hash mismatch ${rel}`);
     return { bytes, enc: encoded.length };
@@ -57,7 +57,7 @@ export async function readRawAppearance(store, rootRel, { legacy, rawShardRels, 
     rawShards.set(rel, shard);
     for (const ref of refs) if (!rawObjects.has(ref.rel)) {
       const h = ref.rel.slice(4, 20), object = await read(store, ref.rel, rawEncodedLimit(h, ref.type), ref.enc);
-      if (ref.type === 'pal') rawCheck(object.bytes.length === 1024, 'PAL must be 1024 bytes');
+      if (ref.type === 'pal') rawCheck(object.bytes.length === RAW_DECODED_LIMITS.pal, 'PAL must be 1024 bytes');
       else rawCheck(object.bytes.length >= 6 && object.bytes.toString('ascii', 0, 2) === (ref.type === 'spr' ? 'SP' : 'AC'), `invalid ${ref.type} header`);
       rawObjects.set(ref.rel, object.bytes);
     }

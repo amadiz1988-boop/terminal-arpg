@@ -1,5 +1,5 @@
 import { validateAppearanceRoot, parseJson } from './appearance-pack.mjs';
-import { rawCheck as check, rawEncodedLimit, rawPath, rawShardRelsFor, validateRawDescriptors, validateRawShard, resolveRawReference } from './appearance-raw-schema.mjs';
+import { rawCheck as check, RAW_DECODED_LIMITS, rawEncodedLimit, rawPath, rawShardRelsFor, validateRawDescriptors, validateRawShard, resolveRawReference } from './appearance-raw-schema.mjs';
 import { RAW_ACTIONS, inspectRawSpr, inspectRawAct, convertRawFrame, rawLayerFrame } from './appearance-raw-binary.mjs';
 
 // A single LRU covers source bytes, conservative parsed-metadata reservations,
@@ -68,14 +68,14 @@ export function createRawRuntime({rootUrl,fetch:fetchFn = globalThis.fetch,budge
   }
   async function source(hash,type,enc) {
     const key=rawPath(hash,type);let row=cached(key);
-    if(!row){const {bytes}=await download(key,rawEncodedLimit(hash,type),type==='pal'?1024:8*1048576,enc);row=put(key,bytes.length,{bytes,enc});}
+    if(!row){const {bytes}=await download(key,rawEncodedLimit(hash,type),RAW_DECODED_LIMITS[type],enc);row=put(key,bytes.length,{bytes,enc});}
     check(row.enc===enc,'conflicting raw accounting');return {key,...row};
   }
   function paletteTask(ref) {
     if(!ref.palette)return;
     const {p,e}=ref.palette,key=rawPath(p,'pal');
     if(cached(key)||pendingPalettes.has(key)||paletteErrors.has(key))return;
-    const task=source(p,'pal',e).then(row=>{check(row.bytes.length===1024,'PAL size');revision++;}).catch(error=>{paletteErrors.set(key,error.message);if(paletteErrors.size>128)paletteErrors.delete(paletteErrors.keys().next().value);}).finally(()=>pendingPalettes.delete(key));
+    const task=source(p,'pal',e).then(row=>{check(row.bytes.length===RAW_DECODED_LIMITS.pal,'PAL size');revision++;}).catch(error=>{paletteErrors.set(key,error.message);if(paletteErrors.size>128)paletteErrors.delete(paletteErrors.keys().next().value);}).finally(()=>pendingPalettes.delete(key));
     pendingPalettes.set(key,task);
   }
   async function asset(ref,locks) {
@@ -91,7 +91,7 @@ export function createRawRuntime({rootUrl,fetch:fetchFn = globalThis.fetch,budge
     ledger.pin(key,true);locks.add(key);paletteTask(ref);
     const pal=ref.palette?cached(rawPath(ref.palette.p,'pal')):null;
     if(pal){const key=rawPath(ref.palette.p,'pal');ledger.pin(key,true);locks.add(key);}
-    return {...parsed,palette:pal?.bytes ?? parsed.spr.palette,palKey:pal?ref.palette.p:'embedded'};
+    return {...parsed,palette:pal?.bytes ?? parsed.spr.palette,palKey:pal?ref.palette.p:'embedded',paletteRevision:revision};
   }
   /** @param {{parts:Array<{role:string,need:object}>,action?:string,dir?:number,frame?:number,appearanceHash:string,compositeOnly?:boolean}} options */
   async function scene({parts,action='stand',dir=0,frame=0,appearanceHash,compositeOnly=false}) {
@@ -104,6 +104,10 @@ export function createRawRuntime({rootUrl,fetch:fetchFn = globalThis.fetch,budge
     try {
       const selected=await references(parts,locks);
       const assets=[];for(const part of selected) assets.push({...part,...await asset(part.ref,locks)});
+      // Only a needed PAL can stale these pixels. An unrelated revision must not
+      // poison a fully-current cache entry and cause repeated refreshes.
+      const stalePart=p=>p.ref.palette&&p.palKey!==p.ref.palette.p&&cached(rawPath(p.ref.palette.p,'pal'));
+      const paletteRevision=assets.reduce((rev,p)=>stalePart(p)?Math.min(rev,p.paletteRevision):rev,revision);
       const key=JSON.stringify(['composite',base.href,appearanceHash,parts,action,dir,frame,revision,assets.map(p=>p.palKey)]);
       let result=cached(key);
       if(result)hits++;
@@ -139,12 +143,18 @@ export function createRawRuntime({rootUrl,fetch:fetchFn = globalThis.fetch,budge
         const sprites=[...new Set(commands.map(c=>c.sprite))],imageBytes=raster.bytes+sprites.reduce((n,s)=>n+s.rgba.byteLength,0);
         const bytes=imageBytes+key.length*2+256+commands.length*384+Object.keys(frames).length*128;
         skippedLayers+=skipped;
-        try {result=put(key,bytes,{...raster,bytes,imageBytes,rasterBytes:raster.bytes,skippedLayers:skipped,sprites,frames,commands:commands.map(({sprite,...c})=>({...c,imageIndex:sprites.indexOf(sprite),sprite:{width:sprite.width,height:sprite.height}}))});}
+        try {result=put(key,bytes,{...raster,bytes,imageBytes,rasterBytes:raster.bytes,paletteRevision,skippedLayers:skipped,sprites,frames,commands:commands.map(({sprite,...c})=>({...c,imageIndex:sprites.indexOf(sprite),sprite:{width:sprite.width,height:sprite.height}}))});}
         catch(error){raster.close?.();throw error;}
       }
       ledger.pin(key,true);locks.add(key);
       const lease=`lease:${++sequence}`;ledger.reserve(lease,compositeOnly?result.rasterBytes:result.imageBytes,true);
-      try { const {image,images=[]}=await cloneComposite(result,{compositeOnly});return {image,images,lease,frames:result.frames,commands:compositeOnly?[]:result.commands.map(c=>({...c,image:images[c.imageIndex]})),bounds:result.bounds,skippedLayers:result.skippedLayers,paletteRevision:revision,palettePending:pendingPalettes.size}; }
+      try {
+        const {image,images=[]}=await cloneComposite(result,{compositeOnly});
+        if(closed){image.close?.();for(const image of images)image.close?.();check(false,'loader disposed');}
+        // Recheck after cloning: pending can be zero even though these pixels
+        // predate the now-ready PAL. A synthetic pending flag requests one refresh.
+        return {image,images,lease,frames:result.frames,commands:compositeOnly?[]:result.commands.map(c=>({...c,image:images[c.imageIndex]})),bounds:result.bounds,skippedLayers:result.skippedLayers,paletteRevision:result.paletteRevision,palettePending:pendingPalettes.size||Number(result.paletteRevision!==revision&&assets.some(stalePart))};
+      }
       catch(error){ledger.remove(lease);throw error;}
     } finally {for(const key of locks)if(ledger.get(key))ledger.pin(key,false);}
   }
@@ -153,10 +163,10 @@ export function createRawRuntime({rootUrl,fetch:fetchFn = globalThis.fetch,budge
    * @param {{parts:object[],action?:string,dir?:number,appearanceHash:string,frames:number[]}} options */
   async function scenes({frames,...options}) {
     check(Array.isArray(frames)&&frames.length>0&&frames.length<=8,'frame batch');
-    const items=[];let count=0;
+    const items=[];let count=0,paletteRevision=Infinity,palettePending=0;
     try {
-      for(const frame of frames){const s=await scene({...options,frame,compositeOnly:true});items.push({image:s.image,lease:s.lease,bounds:s.bounds});count=Math.max(...Object.values(s.frames).map(f=>f.count));}
-      return {items,count,paletteRevision:revision,palettePending:pendingPalettes.size};
+      for(const frame of frames){const s=await scene({...options,frame,compositeOnly:true});items.push({image:s.image,lease:s.lease,bounds:s.bounds});count=Math.max(...Object.values(s.frames).map(f=>f.count));paletteRevision=Math.min(paletteRevision,s.paletteRevision);palettePending=Math.max(palettePending,s.palettePending);}
+      return {items,count,paletteRevision,palettePending:Math.max(palettePending,pendingPalettes.size)};
     } catch(error){for(const item of items){item.image.close?.();release(item.lease);}throw error;}
   }
   return {scene,scenes,async readyPalettes(){await Promise.all(pendingPalettes.values());return {revision,errors:[...paletteErrors]};},

@@ -2,7 +2,7 @@ import { open } from 'node:fs/promises';
 import { join } from 'node:path';
 import { brotliDecompress } from 'node:zlib';
 import { promisify } from 'node:util';
-import { rawEncodedLimit } from './appearance-raw-schema.mjs';
+import { rawEncodedLimit, RAW_DECODED_LIMITS } from './appearance-raw-schema.mjs';
 
 const decompress = promisify(brotliDecompress);
 
@@ -58,7 +58,7 @@ export async function serveAppearanceStatic(pathname, publicRoot, response, requ
       return true;
     }
     // Match the producer reference reader's raw limits (not its decoded-pixel account).
-    const maxOutputLength = pathname.includes('/obj/') ? 64 * 1024 * 1024 : 4 * 1024 * 1024;
+    const maxOutputLength = raw ? RAW_DECODED_LIMITS[raw[2]] : pathname.includes('/obj/') ? 64 * 1024 * 1024 : 4 * 1024 * 1024;
     const stored = buffer.subarray(0, length);
     const content = selected === 'br' ? stored : await decompress(stored, { maxOutputLength });
     response.writeHead(200, {

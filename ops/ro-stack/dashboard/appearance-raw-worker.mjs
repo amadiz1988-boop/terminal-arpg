@@ -46,6 +46,9 @@ if(typeof self!=='undefined'&&typeof self.postMessage==='function'&&typeof docum
       const {id,method,args}=data;check(Number.isSafeInteger(id),'RPC id');
       if(method==='init'){check(!runtime,'worker already initialized');runtime=createRawRuntime({...args,composite:rasterComposite,cloneComposite:cloneRaster});self.postMessage({id,value:true});return;}
       check(runtime&&['scene','scenes','release','releaseMany','snapshot','readyPalettes','dispose'].includes(method),'RPC method');
+      // Capture this request's PAL tasks in RPC order, but do not hold the
+      // composition/accounting chain across their network wait.
+      if(method==='readyPalettes'){runtime.readyPalettes().then(value=>self.postMessage({id,value}),error=>self.postMessage({id,error:error.message}));return;}
       const value=await runtime[method](args);
       // A batch is one message, so prefetching costs the main thread one task, not one per frame.
       try {self.postMessage({id,value},value?.items?value.items.map(item=>item.image):value?.image?[value.image,...value.images]:[]);}

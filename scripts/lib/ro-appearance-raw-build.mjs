@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { brotliCompressSync, constants } from 'node:zlib';
 import { sha256 } from './ro-appearance-pack.mjs';
 import { readAppearance } from './ro-appearance-consumer.mjs';
-import { RAW_SCHEMA, rawCheck, rawPath, rawEncodedLimit, validateRawDescriptors, validateRawShard } from '../../ops/ro-stack/dashboard/appearance-raw-schema.mjs';
+import { RAW_SCHEMA, RAW_DECODED_LIMITS, rawCheck, rawPath, rawEncodedLimit, validateRawDescriptors, validateRawShard } from '../../ops/ro-stack/dashboard/appearance-raw-schema.mjs';
 const encode = bytes => brotliCompressSync(bytes, { params: { [constants.BROTLI_PARAM_QUALITY]: 5 } });
 function physical(path) {
   let p = resolve(path); const suffix = [];
@@ -44,13 +44,14 @@ export async function buildRawAppearance({ store, baseRoot, out, assets }) {
   copy(store);
   const addFile = (bytes, type) => {
     rawCheck(Buffer.isBuffer(bytes) || bytes instanceof Uint8Array, `missing ${type} source`);
+    rawCheck(bytes.length <= RAW_DECODED_LIMITS[type], `decoded budget ${type}`);
     rawCheck(process.memoryUsage().rss <= 1536 * 1024 ** 2, 'producer RSS budget');
     bytes = Buffer.from(bytes); const full = sha256(bytes), h = full.slice(0, 16), rel = rawPath(h, type);
     rawCheck(!hashes.has(h) || hashes.get(h) === full, 'truncated SHA collision'); hashes.set(h, full);
     if (rawFiles.has(rel)) return rawFiles.get(rel);
     const encoded = encode(bytes);
     if (type === 'spr' && encoded.length > 524288) { deferred.push({ rel, sha256: full, enc: encoded.length }); rawFiles.set(rel, null); return null; }
-    rawCheck(type === 'pal' ? bytes.length === 1024 : bytes.length >= 6 && bytes.toString('ascii', 0, 2) === (type === 'spr' ? 'SP' : 'AC'), `invalid ${type} source`);
+    rawCheck(type === 'pal' ? bytes.length === RAW_DECODED_LIMITS.pal : bytes.length >= 6 && bytes.toString('ascii', 0, 2) === (type === 'spr' ? 'SP' : 'AC'), `invalid ${type} source`);
     put(rel, encoded, rawEncodedLimit(h, type)); const info = { h, enc: encoded.length }; rawFiles.set(rel, info); return info;
   };
   for (const input of assets) {

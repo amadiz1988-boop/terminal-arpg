@@ -97,6 +97,27 @@ export async function rawCase(mode = 'roundtrip') {
     assert.throws(() => resolveRawReference(new Map([...loaded.rawShards, ['other', [...loaded.rawShards.values()].find(s => s.family === 'js-novice-male')]]), need), /ambiguous/);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 }
+export async function r6PipelineCaps() {
+  const dir=mkdtempSync('E:/codex-task-data/g211-odin-a0v3/r6-caps-');
+  try {
+    const data=fixture(),store=join(dir,'old'),out=join(dir,'new');
+    const old=buildAppearance({out:store,assets:[{kind:'body',job:'novice',sex:'male',...data}],client:sha256('R6 caps'),hairMap:{M:{0:1},F:{}}});
+    const normal={family:'js-novice-male',key:'body',...data};
+    const built=await buildRawAppearance({store,baseRoot:old.rootRel,out,assets:[normal]});
+    for(const [type,limit] of [['spr',8*1048576],['act',8*1048576],['pal',1024]]) {
+      const over=Buffer.alloc(limit+1);over.write(type==='spr'?'SP':'AC');
+      const asset={...normal,...(type==='pal'?{palette:over,color:1}:{[type]:over})};
+      await assert.rejects(buildRawAppearance({store,baseRoot:old.rootRel,out:join(dir,'over-'+type),assets:[asset]}),/decoded budget|invalid pal source/,'producer rejects oversized '+type+' before encoding');
+      const root=JSON.parse(brotliDecompressSync(readFileSync(join(out,built.rootRel+'.br'))));
+      const shardRel=root.raw[0][0],shard=JSON.parse(brotliDecompressSync(readFileSync(join(out,shardRel+'.br'))));
+      const h=sha256(over).slice(0,16),encoded=encode(over);writeFileSync(join(out,rawPath(h,type)+'.br'),encoded);
+      if(type==='pal')shard.entries.p1={p:h,e:encoded.length};else{const key=type==='spr'?'s':'a';shard.entries.body[key]=h;shard.entries.body[key==='s'?'se':'ae']=encoded.length;}
+      const keys=Object.keys(shard.entries);root.raw=[[save(out,shard,shard.family),keys[0],keys.at(-1)]];
+      await assert.rejects(readRawAppearance(out,save(out,root)),/missing\/corrupt|PAL must be 1024/,'reference reader rejects oversized '+type);
+    }
+  } finally {rmSync(dir,{recursive:true,force:true});}
+}
+
 export function budgetsCase() {
   const h = '0123456789abcdef', rel = `shard/r-head.${h}.json`;
   const descriptor = validateRawDescriptors({ schema: 'ro-appearance-root-v3', raw: [[rel, '1-male', '1-male']] }).get(rel);

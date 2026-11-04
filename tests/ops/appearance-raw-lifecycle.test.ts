@@ -150,3 +150,44 @@ for (const { name, run, from, to, failure } of mutations) it(`lifecycle register
   expect(result.stdout).not.toMatch(/LIFECYCLE_(?:LOADER|WORKER)_PASS/);
   process.stdout.write('KILLED lifecycle ' + name + '\n');
 }, 30000);
+
+const r6Fixture=new URL('./fixtures/appearance-raw-browser-case.mjs',import.meta.url).href;
+function runR6(name:string,url='',from='',to='') {
+  return spawnSync(process.execPath,['--max-old-space-size=512','--unhandled-rejections=strict','--input-type=module','-e',`
+    import assert from 'node:assert/strict';import {registerHooks} from 'node:module';
+    const target=${JSON.stringify(url)},from=${JSON.stringify(from)},to=${JSON.stringify(to)};
+    if(target)registerHooks({load(url,ctx,next){const r=next(url,ctx);if(url===target){const source=String(r.source);assert.equal(source.split(from).length,2,'ANCHOR_DRIFT');r.source=source.replace(from,to);console.log('MUTATION_APPLIED');}return r;}});
+    const fixture=await import(${JSON.stringify(r6Fixture)});await fixture[${JSON.stringify(name)}]();console.log('R6_ASSERTIONS_PASS');
+  `],{encoding:'utf8',timeout:30000,windowsHide:true,maxBuffer:1048576});
+}
+function r6Pass(name:string){const r=runR6(name);expect(r.error).toBeUndefined();expect(r.signal).toBeNull();expect(r.status,r.stderr).toBe(0);expect(r.stdout).toContain('R6_ASSERTIONS_PASS');}
+it('R6 F1 PAL readiness does not lock unrelated worker RPCs',()=>r6Pass('r6F1Assertions'),30000);
+it('R6 F2 releases retain ownership until acknowledged and have reserved bounded admission',()=>r6Pass('r6F2Assertions'),30000);
+it('R6 F3 pure RGBA and mixed SPR layers follow actual upstream frame selection',()=>r6Pass('r6F3Assertions'),30000);
+it('R6 F4 scene and batch metadata retain pixel generations across await races',()=>r6Pass('r6F4Assertions'),30000);
+it('R6 F5 raw HTTP and pipeline share SPR ACT 8MiB and PAL 1024 decoded caps',()=>r6Pass('r6F5Assertions'),30000);
+const staticUrl=new URL('../../ops/ro-stack/dashboard/appearance-static.mjs',import.meta.url).href;
+const buildUrl=new URL('../../scripts/lib/ro-appearance-raw-build.mjs',import.meta.url).href;
+const consumerUrl=new URL('../../scripts/lib/ro-appearance-raw-consumer.mjs',import.meta.url).href;
+it('R6 F5 registerHooks restore raw HTTP 4MiB cap',()=>r6Killed('r6F5Assertions',staticUrl,'raw ? RAW_DECODED_LIMITS[raw[2]] : ','raw ? 4 * 1048576 : '),30000);
+it('R6 F5 registerHooks widen PAL cap to 8MiB',()=>r6Killed('r6F5Assertions',staticUrl,'raw ? RAW_DECODED_LIMITS[raw[2]] : ','raw ? 8 * 1048576 : '),30000);
+it('R6 F5 registerHooks delete producer decoded bound',()=>r6Killed('r6F5Assertions',buildUrl,'rawCheck(bytes.length <= RAW_DECODED_LIMITS[type], `decoded budget ${type}`);',''),30000);
+it('R6 F5 registerHooks restore reader 64MiB raw cap',()=>r6Killed('r6F5Assertions',consumerUrl,"RAW_DECODED_LIMITS[rel.split('.').at(-1)]",'64 * 1048576'),30000);
+it('R6 F5 registerHooks restore runtime 4MiB raw cap',()=>r6Killed('r6F5Assertions',runtimeUrl,'RAW_DECODED_LIMITS[type]','4 * 1048576'),30000);
+it('R6 F4 registerHooks read current revision after clone',()=>r6Killed('r6F4Assertions',runtimeUrl,'paletteRevision:result.paletteRevision,','paletteRevision:revision,'),30000);
+it('R6 F4 registerHooks delete post-clone refresh signal',()=>r6Killed('r6F4Assertions',runtimeUrl,'||Number(result.paletteRevision!==revision&&assets.some(stalePart))',''),30000);
+it('R6 F4 registerHooks ignore between-asset generation',()=>r6Killed('r6F4Assertions',runtimeUrl,'stalePart(p)?Math.min(rev,p.paletteRevision):rev','rev'),30000);
+it('R6 F4 registerHooks batch forgets oldest pixel revision',()=>r6Killed('r6F4Assertions',runtimeUrl,'paletteRevision=Math.min(paletteRevision,s.paletteRevision);','paletteRevision=s.paletteRevision;'),30000);
+it('R6 F4 registerHooks batch forgets earlier refresh signal',()=>r6Killed('r6F4Assertions',runtimeUrl,'palettePending=Math.max(palettePending,s.palettePending);','palettePending=s.palettePending;'),30000);
+it('R6 F4 registerHooks delete post-disposal clone cleanup',()=>r6Killed('r6F4Assertions',runtimeUrl,"if(closed){image.close?.();for(const image of images)image.close?.();check(false,'loader disposed');}",''),30000);
+const binaryUrl=new URL('../../ops/ro-stack/dashboard/appearance-raw-binary.mjs',import.meta.url).href;
+it('R6 F3 registerHooks restore indexed-only type0 bound',()=>r6Killed('r6F3Assertions',binaryUrl,'limit = spr.frames.length;','limit = type ? spr.frames.length : spr.indexedCount;'),30000);
+function r6Killed(name:string,url:string,from:string,to:string){const r=runR6(name,url,from,to);expect(r.error).toBeUndefined();expect(r.signal).toBeNull();expect(r.stdout).toContain('MUTATION_APPLIED');expect(r.stderr).not.toMatch(/SyntaxError|ReferenceError|TypeError|ERR_MODULE_NOT_FOUND|ANCHOR_DRIFT/);expect(r.status,r.stderr).toBe(1);expect(r.stderr).toContain('AssertionError');process.stdout.write('KILLED R6 '+name+' '+from+' | '+r.stderr.split('\n').find(line=>line.startsWith('AssertionError'))+'\n');}
+it('R6 F1 registerHooks delete detached PAL wait',()=>r6Killed('r6F1Assertions',workerUrl,"if(method==='readyPalettes'){runtime.readyPalettes().then(value=>self.postMessage({id,value}),error=>self.postMessage({id,error:error.message}));return;}",''),30000);
+it('R6 F2 registerHooks restore premature ownership deletion',()=>r6Killed('r6F2Assertions',loaderUrl,"const task=reclaimed(()=>call(batch?'releaseMany':'release',","for(const scene of owned)if(leases.delete(scene))closeScene(scene);const task=reclaimed(()=>call(batch?'releaseMany':'release',"),30000);
+it('R6 F2 registerHooks delete reserved reclamation admission',()=>r6Killed('r6F2Assertions',loaderUrl,'control?controls>=1:pending.size-controls>=128','pending.size>=128'),30000);
+it('R6 F2 registerHooks delete duplicate release coalescing',()=>r6Killed('r6F2Assertions',loaderUrl,'leases.has(scene)&&!releasing.has(scene)','leases.has(scene)'),30000);
+it('R6 F2 registerHooks remove the single-control queue',()=>r6Killed('r6F2Assertions',loaderUrl,'const run=reclamation.then(task);','const run=Promise.resolve().then(task);'),30000);
+it('R6 F2 registerHooks failed control stalls reclamation',()=>r6Killed('r6F2Assertions',loaderUrl,'reclamation=run.catch(()=>{});','reclamation=run;'),30000);
+it('R6 F2 registerHooks admit late single reply after dispose',()=>r6Killed('r6F2Assertions',loaderUrl,"if(disposed){closeScene(scene);throw Error('Appearance raw loader disposed');}",''),30000);
+it('R6 F2 registerHooks admit late batch reply after dispose',()=>r6Killed('r6F2Assertions',loaderUrl,"if(disposed){for(const scene of new Set(batch.items))closeScene(scene);throw Error('Appearance raw loader disposed');}",''),30000);

@@ -7,24 +7,40 @@ export { RAW_ACTIONS } from './appearance-raw-binary.mjs';
  * @param {{rootUrl:string,budgetBytes?:number,workerFactory?:()=>Worker}} options
  */
 export function createRawAppearanceLoader({rootUrl,budgetBytes,workerFactory=()=>new Worker(new URL('./appearance-raw-worker.mjs',import.meta.url),{type:'module'})}) {
-  const worker=workerFactory(),pending=new Map(),leases=new Set();let sequence=0,disposed=false,background=Promise.resolve();
-  const fail=error=>{for(const row of pending.values())row.reject(error);pending.clear();};
-  worker.onmessage=({data})=>{const row=pending.get(data.id);if(!row)return;pending.delete(data.id);if(data.error)row.reject(Error(data.error));else row.resolve(data.value);};
+  const worker=workerFactory(),pending=new Map(),leases=new Set(),releasing=new Map();let sequence=0,controls=0,disposed=false,background=Promise.resolve(),reclamation=Promise.resolve();
+  const fail=error=>{for(const row of pending.values())row.reject(error);pending.clear();controls=0;};
+  worker.onmessage=({data})=>{const row=pending.get(data.id);if(!row)return;pending.delete(data.id);if(row.control)controls--;if(data.error)row.reject(Error(data.error));else row.resolve(data.value);};
   function closeScene(scene){scene.image?.close?.();for(const image of scene.images??[])image.close?.();}
   function stop(error){for(const scene of leases)closeScene(scene);leases.clear();disposed=true;fail(error);worker.terminate();}
   worker.onerror=event=>stop(Error(event.message??'Appearance raw worker failed'));
   worker.onmessageerror=()=>stop(Error('Appearance raw worker message failed'));
-  function call(method,args){if(disposed)return Promise.reject(Error('Appearance raw loader disposed'));if(pending.size>=128)return Promise.reject(Error('Appearance raw RPC budget'));return new Promise((resolve,reject)=>{const id=++sequence;pending.set(id,{resolve,reject});try{worker.postMessage({id,method,args});}catch(error){pending.delete(id);reject(error);}});}
+  // One reserved reclamation RPC is independent of the 128 ordinary admissions.
+  function call(method,args){if(disposed)return Promise.reject(Error('Appearance raw loader disposed'));const control=method==='release'||method==='releaseMany';if(control?controls>=1:pending.size-controls>=128)return Promise.reject(Error('Appearance raw RPC budget'));return new Promise((resolve,reject)=>{const id=++sequence;pending.set(id,{resolve,reject,control});if(control)controls++;try{worker.postMessage({id,method,args});}catch(error){pending.delete(id);if(control)controls--;reject(error);}});}
   const ready=call('init',{rootUrl,budgetBytes});
   // Observe eager init failures even when no API is awaited; keep ready rejected.
   ready.catch(()=>{});
   // One prefetch batch in the worker's queue at a time: a new action's first frame waits behind one batch, not behind every actor's.
   function queued(task){const run=background.then(task);background=run.catch(()=>{});return run;}
-  async function release(scene){if(!leases.delete(scene))return;closeScene(scene);await call('release',scene.lease);}
-  // One RPC for a whole evicted action: one reply per frame would stack up in a single main-thread frame.
-  async function releaseAll(scenes){const owned=scenes.filter(scene=>leases.delete(scene));for(const scene of owned)closeScene(scene);if(owned.length)await call('releaseMany',owned.map(scene=>scene.lease));}
-  return {async scene(options){await ready;const scene=await call('scene',options);leases.add(scene);return scene;},
-    async scenes(options,{prefetch=false}={}){await ready;const send=async()=>{const batch=await call('scenes',options);for(const scene of batch.items)leases.add(scene);return batch;};return prefetch?queued(send):send();},
+  // Separate from prefetch: one reclamation RPC in flight. Waiting entries each
+  // own a distinct live lease, so the worker's 2048-row ledger also bounds this queue.
+  function reclaimed(task){const run=reclamation.then(task);reclamation=run.catch(()=>{});return run;}
+  async function releaseOwned(scenes,batch){
+    const unique=[...new Set(scenes)],owned=unique.filter(scene=>leases.has(scene)&&!releasing.has(scene));
+    const waiting=[...new Set(unique.map(scene=>releasing.get(scene)).filter(Boolean))];
+    if(owned.length){
+      const task=reclaimed(()=>call(batch?'releaseMany':'release',batch?owned.map(scene=>scene.lease):owned[0].lease)).then(()=>{
+        // A rejection must leave the only owner intact so a later call can retry.
+        for(const scene of owned)if(leases.delete(scene))closeScene(scene);
+      }).finally(()=>{for(const scene of owned)releasing.delete(scene);});
+      for(const scene of owned)releasing.set(scene,task);waiting.push(task);
+    }
+    await Promise.all(waiting);
+  }
+  function release(scene){return releaseOwned([scene],false);}
+  // One RPC for a whole evicted action; duplicates share an in-flight confirmation.
+  function releaseAll(scenes){return releaseOwned(scenes,true);}
+  return {async scene(options){await ready;const scene=await call('scene',options);if(disposed){closeScene(scene);throw Error('Appearance raw loader disposed');}leases.add(scene);return scene;},
+    async scenes(options,{prefetch=false}={}){await ready;const send=async()=>{const batch=await call('scenes',options);if(disposed){for(const scene of new Set(batch.items))closeScene(scene);throw Error('Appearance raw loader disposed');}for(const scene of batch.items)leases.add(scene);return batch;};return prefetch?queued(send):send();},
     release,releaseAll,
     async readyPalettes(){await ready;return call('readyPalettes');},async snapshot(){await ready;return call('snapshot');},
     dispose(){if(!disposed)stop(Error('Appearance raw loader disposed'));} };

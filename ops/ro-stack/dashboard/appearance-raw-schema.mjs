@@ -1,5 +1,8 @@
 // R3 wire contract. Pure validation/resolution; usable independently of the Node store reader.
 export const RAW_SCHEMA = 'ro-appearance-raw-shard-v1';
+// Decoded original-file bounds, shared by HTTP, parser, runtime and Node pipeline.
+const RAW_BINARY_BYTES = 8 * 1048576;
+export const RAW_DECODED_LIMITS = Object.freeze({spr:RAW_BINARY_BYTES,act:RAW_BINARY_BYTES,pal:1024});
 export const RAW_SPR_EXCEPTIONS = Object.freeze({
   '2e95872daa2cece1': 483980, '923c41ff57070c04': 413129,
   'b867a039ce150e6f': 303797, '578d0a27d4c0fc72': 304042,
