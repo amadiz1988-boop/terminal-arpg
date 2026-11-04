@@ -15,10 +15,10 @@ const registry = JSON.parse(read('web-experience/action-registry.json'));
 const DIAG = 'lobby_rotate_diag';
 const identity = {accountId: 3};
 
-async function checkRotation({source, limitsOnly = false} = {}) {
+async function checkRotation({source, limitsOnly = false, burstOnly = false} = {}) {
   const directory = await mkdtemp(path.join(tmpdir(), 'lobby-rotate-diag-'));
   let sink, fixture, browser, context;
-  const received = [], accepted = [], errors = [], arrivals = new EventEmitter();
+  const received = [], accepted = [], errors = [], batches = [], arrivals = new EventEmitter();
   const until = predicate => new Promise((resolve, reject) => {
     if (predicate()) { resolve(); return; }
     const check = () => { if (predicate()) { clearTimeout(timer); arrivals.off('record', check); resolve(); } };
@@ -37,7 +37,9 @@ async function checkRotation({source, limitsOnly = false} = {}) {
     });
     await context.route('**/api/web-experience/telemetry', async route => {
       const events = route.request().postDataJSON().events ?? [];
-      for (const event of events.filter(e => e.actionId === DIAG)) {
+      const diagnostics = events.filter(e => e.actionId === DIAG);
+      if (diagnostics.length) batches.push(diagnostics);
+      for (const event of diagnostics) {
         received.push(event);
         const result = sink.record({...event, account: 'MUST_NOT_SAVE', token: 'MUST_NOT_SAVE', chat: 'MUST_NOT_SAVE'}, identity);
         accepted.push(result.accepted); arrivals.emit('record');
@@ -67,6 +69,52 @@ async function checkRotation({source, limitsOnly = false} = {}) {
       }
     }, {type, count});
     const drain = async () => { await page.evaluate(() => globalThis.flushWebExperienceTelemetry()); await fence(); };
+    if (burstOnly) {
+      // Same-task review replay: all sources share one burst, with the final dimensions retained.
+      await page.evaluate(() => {
+        window.dispatchEvent(new Event('orientationchange'));
+        for (let i = 0; i < 25; i++) window.dispatchEvent(new Event('resize'));
+        visualViewport.dispatchEvent(new Event('resize'));
+        Object.defineProperty(window, 'innerWidth', {configurable: true, value: 811});
+        const eye = document.querySelector('.lobby-eye');
+        for (const type of ['pointerdown', 'click']) eye.dispatchEvent(new PointerEvent(type, {bubbles: true, clientX: 20, clientY: 100, pointerId: 7}));
+      });
+      await drain();
+      assert.equal(received.filter(e => e.eventType === 'pointerdown' || e.eventType === 'click').length, 2, 'burst preserves input evidence');
+      const sizes = received.filter(e => !['pointerdown', 'click'].includes(e.eventType));
+      assert.equal(sizes.length, 1, 'one merged dimension sample per burst');
+      assert.equal(sizes[0].innerWidth, 811, 'sample reads the last dimensions, not the first event');
+      assert.equal(sizes[0].orientationchangeCount, 1);
+      assert.equal(sizes[0].resizeCount, 25);
+      assert.equal(sizes[0].visualViewportResizeCount, 1);
+      assert.ok(batches.length <= 2, 'burst is not one POST per dimension event');
+      assert.equal(received[2].pointerSeq, received[1].seq);
+      assert.equal(received[2].clickAfterPointerdown, true);
+      // Independent rendering boundaries still have a 250ms size sampling interval.
+      const sizeStart = received.length;
+      for (let i = 0; i < 10; i++) { await dispatch('resize'); await context.clock.runFor(17); }
+      await drain();
+      assert.equal(received.length, sizeStart, 'dimension samples are time throttled across frames');
+      await context.clock.runFor(250); await dispatch('resize'); await context.clock.runFor(17); await drain();
+      assert.equal(received.length, sizeStart + 1, 'later size sample is released at a rendering boundary');
+      // Exhaust size slots over separate bursts, then prove they cannot consume the input reserve.
+      for (let i = 0; i < 24; i++) { await context.clock.runFor(250); await dispatch('resize'); await context.clock.runFor(17); }
+      await drain();
+      assert.equal(received.filter(e => !['pointerdown', 'click'].includes(e.eventType)).length, 4, 'dimensions have a separate four-sample quota');
+      const inputStart = received.length;
+      await dispatch('pointerdown'); await dispatch('click'); await drain();
+      assert.equal(received.length, inputStart + 2, 'size quota cannot consume input quota');
+      assert.equal(received.at(-1).clickAfterPointerdown, true);
+      // Across rotations, at most 20 dimensions leave at least 80 lifetime input slots.
+      for (let i = 0; i < 24; i++) { await dispatch('orientationchange'); await context.clock.runFor(17); }
+      await drain();
+      assert.equal(received.filter(e => !['pointerdown', 'click'].includes(e.eventType)).length, 20, 'lifetime dimensions have a separate quota');
+      const lifetimeInputStart = received.length;
+      await dispatch('pointerdown'); await dispatch('click'); await drain();
+      assert.equal(received.length, lifetimeInputStart + 2, 'lifetime size quota cannot consume input quota');
+      console.log('ROTATE_BURST', JSON.stringify({first: batches.slice(0, 2), sizes: 20, inputRetained: true}));
+      return;
+    }
     // A real emulated viewport rotation, followed by the browser's public pointer/click path.
     if (!limitsOnly) {
       const first = page.waitForRequest(request => request.url().endsWith('/api/web-experience/telemetry') && request.postDataJSON()?.events?.some(e => e.actionId === DIAG), {timeout: 10000});
@@ -160,6 +208,8 @@ async function checkRotation({source, limitsOnly = false} = {}) {
     }
   }
 }
+
+test('public mobile lobby burst merges dimensions and reserves input evidence', {timeout: 90000}, () => checkRotation({burstOnly: true}));
 
 test('public mobile lobby rotation emits bounded, sanitized telemetry to the existing NDJSON sink', {timeout: 90000}, () => checkRotation());
 
