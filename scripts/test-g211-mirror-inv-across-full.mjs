@@ -12,6 +12,7 @@ import test from 'node:test';
 import '../ops/ro-stack/dashboard/state-delta.js';
 import '../ops/ro-stack/dashboard/supply-travel-guard.js';
 import { PaNotifyRelay } from '../ops/ro-stack/pa-notify-relay.mjs';
+import { ITEM_ACTIONS } from '../ops/ro-stack/command-table.mjs';
 import { createLiveProjection } from '../ops/ro-stack/pa-live-projection.mjs';
 import { createPushReadModel } from '../ops/ro-stack/dashboard-push-read-model.mjs';
 import { StateSseBroker } from '../ops/ro-stack/state-sse.mjs';
@@ -52,7 +53,7 @@ function itemAction(model) {
   const commands = [];
   const guard = globalThis.SupplyTravelGuard;
   // G8L-211 P-ASYNC-Q: names the sliced code now uses (mirror revision symbol, W2 view builder).
-  const context = vm.createContext({ HttpError, Number, String, Set, Map, Date, Array, STATE_REVISION: Symbol('push-mirror.revision'),
+  const context = vm.createContext({ ITEM_ACTIONS, HttpError, Number, String, Set, Map, Date, Array, STATE_REVISION: Symbol('push-mirror.revision'),
     assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit, // the real guard API: outside an HTTP scope it is transparent
     isSupplyTravelBlocked: guard.isSupplyTravelBlocked, isSupplyTravelItemBlocked: guard.isSupplyTravelItemBlocked,
     SUPPLY_TRAVEL_BLOCKED_TEXT: guard.SUPPLY_TRAVEL_BLOCKED_TEXT,
