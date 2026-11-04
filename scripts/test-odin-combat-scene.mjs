@@ -58,7 +58,7 @@ for(const [name,facts,expected] of [
   if(name==='multi hit') {assert.deepEqual(numbers(p),['50']);await p.step(199);assert.deepEqual(numbers(p),['50']);await p.step(1);}
   assert.deepEqual(numbers(p),expected);
   const text=p.calls.find(([k,a]) => k==='fillText' && a[0]===expected[0]);
-  assert.equal(text[1][1],name==='multi hit'?25:-19); // RBL: MISS on attacker, damage on victim.
+  assert.equal(text[1][1],name==='multi hit'?15:-19); // RBL: MISS on attacker, damage on victim.
   if(name==='monster attacks own PC')assert.ok(body(p).source.endsWith('/body-stand.png'));
 });
 

@@ -373,7 +373,7 @@
       // 與排行榜同規則（ranking-appearance-unavailable）：身體或頭髮缺圖就不畫，不用替代外觀頂替（10/15 定案）。
       if (!bodyImg || !hairImg) { unavailable(ctx); return; }
       const fw = Number(h.manifest?.frameWidth) || 96, fh = Number(h.manifest?.frameHeight) || 160, ox = Number(h.manifest?.originX) || 48, oy = Number(h.manifest?.originY) || 108;
-      const count = Math.max(1, Number(body.frameCounts?.[0]) || 1);
+      const count = Math.max(1, Number(body?.frameCounts?.[0]) || 1);
       const age = Math.min(Math.max(0, t - start), Math.max(0, duration - 1));
       const frame = action === 'attack' ? Math.min(count - 1, Math.floor(age / Math.max(25, Number(body.delay) || 100))) : 0;
       ctx.save(); ctx.translate(x, y); ctx.scale(0.5, 0.5); // 放大 2 倍後＝原圖 1:1

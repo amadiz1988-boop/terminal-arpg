@@ -1,6 +1,6 @@
 // Pure cue -> scene. ATTACK_ACT has no coordinates: these two foot positions are
 // schematic, not sight-lane positions. All t values are the shared timeline's local clock.
-export const ODIN_STAGE = Object.freeze({hero:{x:-19,y:18},mob:{x:25,y:18},numberLife:900,deathLife:1000});
+export const ODIN_STAGE = Object.freeze({hero:{x:-19,y:18},mob:{x:15,y:18},numberLife:900,deathLife:1000});
 export function emptyOdinScene() { return {mob:null,heroMotion:null,mobMotion:null,hits:[]}; }
 export function reduceOdinScene(state,cue,heroId) {
   if (!Number.isFinite(cue?.t) || !Number.isFinite(Date.parse(cue.occurredAt)) || cue.historical || cue.late) return state;
