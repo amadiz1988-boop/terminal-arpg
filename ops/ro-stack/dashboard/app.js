@@ -172,7 +172,7 @@ function localizedItemDisplayName(item) {
     typeof item === 'object' ? item : { name: runtimeName },
   );
   const name = [resolved?.name, names[runtimeName], runtimeName].find(value =>
-    typeof value === 'string' && /\p{Script=Han}/u.test(value) && !/[a-z]/iu.test(value) && !/^未知物品 #/u.test(value));
+    typeof value === 'string' && /\p{Script=Han}/u.test(value) && !/[a-z]/iu.test(value) && !value.startsWith('未知物品 #'));
   if (name) return name;
   const id = item?.itemId ?? resolved?.itemId ?? '？';
   if (!missingItemNames.has(id)) {
