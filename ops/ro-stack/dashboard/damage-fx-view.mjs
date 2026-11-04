@@ -50,8 +50,9 @@ export function mountDamageFxGlyphs(document, node, effect, changed) {
   };
   node.style.color = `rgb(${frame.color.map(c => c * 255).join(',')})`;
   node.style.isolation = 'isolate'; node.style.minWidth = '0'; node.style.padding = '0'; node.style.gap = '0'; node.style.lineHeight = '1';
-  if (!/^\d+$/.test(effect.text) || effect.type === 'blueCombo') {
-    if (effect.type === 'blueCombo') fallback(effect.text, 'bluemsg:3');
+  const blueBackdrop = effect.type === 'blueCombo' && frame.background;
+  if (!/^\d+$/.test(effect.text) || blueBackdrop) {
+    if (blueBackdrop) fallback(effect.text, 'bluemsg:3');
     else fallback(effect.text, effect.type === 'miss' ? 'msg:0' : 'msg:4,5', SCALED_TEXT_HEIGHT);
     return null;
   }
@@ -106,39 +107,67 @@ export function damageFxPreviewFrames(node, effect, { width, height, prefs, star
 export function createDamageFxView({ document, now, requestFrame, logLayer, eyeLayer = () => null,
   project = () => null, settings = () => ({}), layers = () => ({ log: true, eye: false }) } = {}) {
   const active = [];
-  let scheduled = false;
+  let scheduled = false, font = null;
   const remove = item => { item.node.remove(); active.splice(active.indexOf(item), 1); };
   function schedule() {
     if (scheduled || !active.length) return;
     scheduled = true;
     requestFrame(() => { scheduled = false; render(now()); schedule(); });
   }
+  // Damage.js:346,545-615: an effect keeps its entity object for its whole life, so a target leaving the live list does not
+  // cut the number short. The eye hands out that kept position with each projection; a number never placed stays unplaced.
+  function anchorOf(item) {
+    const anchor = project(item.effect.entity, [0, 0, 0]) ?? (item.held ? project(item.held, [0, 0, 0]) : null);
+    if (anchor?.held) item.held = anchor.held;
+    return anchor;
+  }
+  // A number's glyph box does not depend on its transform: measured once, again only when its assets or font change.
+  function glyphBox(item) {
+    if (item.box) return item.box;
+    const box = panelBox(item.node, item.background);
+    if (item.node.offsetWidth && item.node.offsetHeight) item.box = box; // a hidden layer has no layout yet
+    return box;
+  }
+  // Damage.js:543-660: one loop draws the whole list each frame. Expired effects go first, then all geometry is read, then all styles written.
   function render(t) {
-    const flags = layers(), prefs = settings();
+    const flags = layers(), prefs = settings(), live = [], sizes = new Map();
     for (const item of active.slice()) {
       const frame = damageFx(item.effect, t - item.t);
-      if (!frame.visible && t >= item.t) { remove(item); continue; }
+      if (!frame.visible && t >= item.t) remove(item);
+      else live.push({ item, frame });
+    }
+    const fontNow = `${prefs.damageFloatFont}/${prefs.damageFloatWeight}`;
+    if (fontNow !== font) { font = fontNow; for (const item of active) item.box = null; }
+    const sizeOf = container => {
+      if (!sizes.has(container)) sizes.set(container, [container.clientWidth, container.clientHeight]);
+      return sizes.get(container);
+    };
+    for (const entry of live) {
+      const { item, frame } = entry;
       const enabled = item.layer === 'eye' ? flags.eye : flags.log && prefs.damageFloatsEnabled !== false;
+      if (!enabled || !frame.visible) continue;
       // Eye anchors stay on its ground until S11 (PLAN F44); the number's own motion and size use 1 cell = 35 px like its actors.
-      const anchor = item.layer === 'eye' ? project(item.effect.entity, [0, 0, 0]) : null;
-      if (item.layer === 'eye' && !anchor) { item.node.style.visibility = 'hidden'; continue; }
-      item.node.style.visibility = enabled && frame.visible ? '' : 'hidden';
-      let left, top, scale, opacity;
+      const anchor = item.layer === 'eye' ? anchorOf(item) : null;
+      if (item.layer === 'eye' && !anchor) continue;
+      const [width, height] = sizeOf(item.container), box = glyphBox(item);
       if (item.layer === 'log') {
-        ({ left, top, scale, opacity } = damageFxPanelPose(frame, { width: item.container.clientWidth || 390,
-          height: item.container.clientHeight || 320, ...panelBox(item.node, item.background), prefs }));
+        entry.pose = damageFxPanelPose(frame, { width: width || 390, height: height || 320, ...box, prefs });
       } else {
         const [x, y] = damageFxScreenOffset(frame.position);
-        left = anchor.x + x; top = anchor.y + y; scale = frame.scale; opacity = frame.opacity;
+        let left = anchor.x + x, top = anchor.y + y;
         // RBL centers its camera on the player; the eye's window does not. Keep the RBL size and slide the whole number inside it.
-        if (item.container.clientWidth) ({ left, top } = fitDamageFxPanel(left, top, scale, item.container.clientWidth,
-          item.container.clientHeight, ...Object.values(panelBox(item.node, item.background))));
+        if (width) ({ left, top } = fitDamageFxPanel(left, top, frame.scale, width, height, box.w, box.h, box.pad));
+        entry.pose = { left, top, scale: frame.scale, opacity: frame.opacity };
       }
-      item.node.style.left = `${left}px`;
-      item.node.style.top = `${top}px`;
-      item.node.style.transform = `translate(-50%,-50%) scale(${scale})`;
-      item.node.style.opacity = String(opacity);
-      if (item.background) item.background.image.style.transform = backgroundTransform(item.background, scale);
+    }
+    for (const { item, frame, pose } of live) {
+      item.node.style.visibility = pose ? '' : 'hidden';
+      if (!pose) continue;
+      item.node.style.left = `${pose.left}px`;
+      item.node.style.top = `${pose.top}px`;
+      item.node.style.transform = `translate(-50%,-50%) scale(${pose.scale})`;
+      item.node.style.opacity = String(pose.opacity);
+      if (item.background) item.background.image.style.transform = backgroundTransform(item.background, pose.scale);
       item.node.dataset.damagePosition = frame.position.join(',');
       item.node.dataset.damageScale = String(frame.scale);
       item.node.style.fontWeight = String(item.layer === 'eye' ? 800 : prefs.damageFloatWeight ?? 800);
@@ -158,18 +187,22 @@ export function createDamageFxView({ document, now, requestFrame, logLayer, eyeL
       }
       while (active.length >= 36) remove(active[0]); // two existing 18-number layer budgets
       const node = document.createElement('span');
-      const kind = effect.type === 'critical' ? 'critical' : effect.type === 'combo' && effect.final ? 'total' : effect.type === 'damage' ? 'segment' : effect.type;
+      // A hit on a PC reads as its own kind; its title motion, if any, stays visible in the type (Damage.js:338-341).
+      const type = effect.enemy && (effect.type === 'damage' || effect.type === 'critical') ? 'enemy' : effect.type;
+      const kind = type === 'combo' && effect.final ? 'total' : type === 'damage' ? 'segment' : type;
       node.className = `damage-fx-number ${kind}`;
       node.textContent = effect.text;
-      Object.assign(node.dataset, { damageText: effect.text, damageKind: kind, damageType: effect.type, damageEntity: String(effect.entity),
+      Object.assign(node.dataset, { damageText: effect.text, damageKind: kind, damageType: type, damageEntity: String(effect.entity),
         combatEventId: cue.eventId ?? '', hitIndex: String(cue.segment ?? 0), damageLayer: layer });
-      node.style.cssText = 'position:absolute;pointer-events:none;white-space:nowrap;text-shadow:0 1px 1px #000';
+      node.style.cssText = 'position:absolute;visibility:hidden;pointer-events:none;white-space:nowrap;text-shadow:0 1px 1px #000';
       node.setAttribute('aria-label', effect.text);
-      const background = mountDamageFxGlyphs(document, node, effect, () => render(now()));
-      active.push({ node, container, effect, t: cue.t, layer, background });
+      const item = { node, container, effect, t: cue.t, layer, background: null, box: null, held: null };
+      item.background = mountDamageFxGlyphs(document, node, effect, () => { item.box = null; schedule(); });
+      if (layer === 'eye') anchorOf(item); // records the entity's place now, before this number touches the DOM
+      active.push(item);
       container.append(node);
     }
-    render(now()); schedule();
+    schedule(); // Damage.js:480-491: adding only queues; the frame loop draws it
   }
   return { onCue, render, clear() { for (const item of active.slice()) remove(item); }, size: () => active.length };
 }

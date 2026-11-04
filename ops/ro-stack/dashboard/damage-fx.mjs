@@ -19,10 +19,11 @@ export function damageFxScreenOffset([x, y, z]) {
 }
 
 export function damageFx(effect, elapsedMs) {
-  const { type, final = false } = effect;
+  // enemy is the ENEMY bit (Damage.js:338-341): OR-ed onto the type, it picks colour and delay, never the motion.
+  const { type, final = false, enemy = false } = effect;
   const title = type === 'combo' || type === 'blueCombo';
   const miss = type === 'miss' || type === 'lucky';
-  const duration = miss ? MISS_MS : type === 'combo' ? TITLE_MS : DAMAGE_MS;
+  const duration = miss ? MISS_MS : type === 'combo' && !enemy ? TITLE_MS : DAMAGE_MS; // Damage.js:358-368
   const p = Math.max(0, Math.min(1, elapsedMs / duration));
   let position, scale;
   if (title) {
@@ -37,25 +38,27 @@ export function damageFx(effect, elapsedMs) {
     scale = (1 - p) * 4; // Renderer/Effects/Damage.js:588
     position = [p * 4, -p * 4, 2 + Math.sin(-Math.PI / 2 + Math.PI * (.5 + p * 1.5)) * 5]; // Damage.js:593,610-615
   }
-  const bg = type === 'critical' ? CRIT_BG : type === 'blueCombo' ? BLUE_BG : null;
+  const bg = enemy ? null : type === 'critical' ? CRIT_BG : type === 'blueCombo' ? BLUE_BG : null; // Damage.js:358-413 else-if chain
   return {
     position, scale, opacity: 1 - p, duration, // Renderer/Effects/Damage.js:660
     visible: elapsedMs >= 0 && elapsedMs <= duration && !(title && !final && p > .15), // Damage.js:548-553,577-579
-    color: type === 'heal' ? [...GREEN] : type === 'enemy' ? [...RED] : type === 'critical' || type === 'combo' ? [...YELLOW] : [...WHITE],
+    color: type === 'heal' ? [...GREEN] : enemy ? [...RED] : type === 'critical' || type === 'combo' ? [...YELLOW] : [...WHITE],
     background: bg ? { ...bg, offset: [...bg.offset], color: [...bg.color] } : null,
   };
 }
 
 export function damageFxForCue(cue) {
   const f = cue.facts;
+  // Damage.js:338-341 marks any number attached to a PC. Lucky is an attachment (Entity.js:819-828), not a Damage.add.
+  const attachedTo = cue.entity === f?.t ? f?.tk : cue.entity === f?.s ? f?.sk : null;
+  const enemy = cue.kind !== 'lucky' && attachedTo === 'pc';
   let type;
   if (cue.kind === 'lucky') type = 'lucky'; // Engine/MapEngine/Entity.js:819-828 (attachment TODO; motion Damage.js:643-649)
   else if (cue.kind === 'combo') type = cue.blue ? 'blueCombo' : 'combo'; // Entity.js:741-783,1676-1685
   else if (cue.kind === 'heal') type = 'heal'; // Engine/MapEngine/Entity.js:1455-1458
   else if (cue.kind === 'hit') {
     if (!cue.damage) type = 'miss'; // Engine/MapEngine/Entity.js:700,725
-    else if (cue.entity === f?.t && f?.tk === 'pc') type = 'enemy'; // Damage.js:339-341,358-362 takes precedence over CRIT
     else type = f?.skl > 0 ? (cue.blue ? 'blueCombo' : 'damage') : f?.ty === 10 || f?.ty === 13 ? 'critical' : 'damage'; // Entity.js:721,738,1661-1671
   } else return null;
-  return { type, text: type === 'miss' ? 'MISS' : type === 'lucky' ? 'LUCKY' : String(cue.damage), entity: cue.entity, final: cue.final === true };
+  return { type, enemy, text: type === 'miss' ? 'MISS' : type === 'lucky' ? 'LUCKY' : String(cue.damage), entity: cue.entity, final: cue.final === true };
 }

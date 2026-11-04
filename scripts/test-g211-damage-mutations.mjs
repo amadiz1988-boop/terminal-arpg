@@ -10,7 +10,7 @@ const cases = [
   ['delete-view-call', 'app.js', 'wiring', '  combatCueSinks?.damage.onCue(cue);', ''],
   ['restore-ty10-only', 'damage-fx.mjs', 'wiring', 'f?.ty === 10 || f?.ty === 13', 'f?.ty === 10'],
   ['filter-miss', 'damage-fx.mjs', 'wiring', "    if (!cue.damage) type = 'miss';", '    if (!cue.damage) return null;'],
-  ['filter-incoming', 'damage-fx.mjs', 'wiring', "type = 'enemy';", 'return null;'],
+  ['filter-incoming', 'damage-fx.mjs', 'wiring', "const enemy = cue.kind !== 'lucky' && attachedTo === 'pc';", "const enemy = false; if (attachedTo === 'pc' && cue.damage) return null;"],
   ['drop-lucky', 'combat-timeline.mjs', 'cues', "if (!f.skl && f.ty === 11)", 'if (false)'],
   ['drop-combo', 'combat-timeline.mjs', 'cues', '  cues.push(...numberTitleCues(facts, plan, T0));', ''],
   ['round-each-segment-total', 'combat-timeline.mjs', 'cues', 'f.dmg / f.div * (i + 1)', 'Math.floor(f.dmg / f.div) * (i + 1)'],
@@ -37,8 +37,8 @@ const cases = [
   };
   bg.onerror`, `  };
   bg.onerror`],
-  ['eye-no-window-slide', 'damage-fx-view.mjs', 'view', 'if (item.container.clientWidth) ({ left, top }', 'if (false) ({ left, top }'],
-  ['eye-shrinks-to-window', 'damage-fx-view.mjs', 'view', 'if (item.container.clientWidth) ({ left, top } =', 'if (item.container.clientWidth) ({ left, top, scale } ='],
+  ['eye-no-window-slide', 'damage-fx-view.mjs', 'view', 'if (width) ({ left, top }', 'if (false) ({ left, top }'],
+  ['eye-shrinks-to-window', 'damage-fx-view.mjs', 'view', 'entry.pose = { left, top, scale: frame.scale, opacity: frame.opacity };', 'entry.pose = { left, top, scale: fitDamageFxPanel(left, top, frame.scale, width, height, box.w, box.h, box.pad).scale, opacity: frame.opacity };'],
   ['background-offset-scales', 'damage-fx-view.mjs', 'view', '${background.offset[1] / s}px', '${background.offset[1]}px'],
   ['screen-8px-per-cell', 'damage-fx.mjs', 'fx', 'const PX_PER_CELL = 35;', 'const PX_PER_CELL = 8;'],
   ['camera-flat', 'damage-fx.mjs', 'fx', 'z * CAMERA_UP_Z + y * CAMERA_UP_Y', 'z + y'],
@@ -50,13 +50,40 @@ const cases = [
   ['browser-no-reopen-layout', 'app.js', 'browser', "new ResizeObserver(() => layoutDamageFloatPreview()).observe($('#damageFloatPreview'));", ''],
   ['browser-background-unscaled-size', 'damage-fx-view.mjs', 'browser', 'bg.style.width = `${bg.naturalWidth * frame.background.scale}px`;', 'bg.style.width = `${bg.naturalWidth}px`;'],
   ['browser-digit-padding', 'damage-fx-view.mjs', 'browser', 'const DIGIT_PADDING = 2;', 'const DIGIT_PADDING = 0;'],
+  // R4 M01: back to drawing every number synchronously from onCue.
+  ['m01-sync-render-fake', 'damage-fx-view.mjs', 'view', '    schedule(); // Damage.js:480-491', '    render(now()); schedule(); // Damage.js:480-491'],
+  ['m01-sync-render-real-page', 'damage-fx-view.mjs', 'browser', '    schedule(); // Damage.js:480-491', '    render(now()); schedule(); // Damage.js:480-491'],
+  ['m01-load-draws-now', 'damage-fx-view.mjs', 'view', '() => { item.box = null; schedule(); }', '() => { item.box = null; render(now()); schedule(); }'],
+  ['m01-no-glyph-cache', 'damage-fx-view.mjs', 'view', 'if (item.box) return item.box;', ''],
+  ['m01-load-keeps-stale-box', 'damage-fx-view.mjs', 'view', '() => { item.box = null; schedule(); }', '() => { schedule(); }'],
+  ['m01-font-keeps-stale-box', 'damage-fx-view.mjs', 'view', 'for (const item of active) item.box = null;', ''],
+  ['m01-caches-hidden-layer', 'damage-fx-view.mjs', 'view', 'if (item.node.offsetWidth && item.node.offsetHeight) item.box = box;', 'item.box = box;'],
+  ['m01-container-per-number', 'damage-fx-view.mjs', 'view', 'if (!sizes.has(container)) sizes.set', 'sizes.set'],
+  ['m01-write-while-reading', 'damage-fx-view.mjs', 'view', 'const [width, height] = sizeOf(item.container), box = glyphBox(item);', "item.node.style.opacity = '1'; const [width, height] = sizeOf(item.container), box = glyphBox(item);"],
+  ['m01-shows-before-frame', 'damage-fx-view.mjs', 'browser', "'position:absolute;visibility:hidden;pointer-events", "'position:absolute;pointer-events"],
+  // R4 M02: the view side of retention, back to hiding once the entity left the live list.
+  ['m02-view-drops-hold', 'damage-fx-view.mjs', 'eye', '?? (item.held ? project(item.held, [0, 0, 0]) : null)', ''],
+  ['m02-view-never-records', 'damage-fx-view.mjs', 'eye', 'if (anchor?.held) item.held = anchor.held;', ''],
+  ['m02-no-record-at-cue', 'damage-fx-view.mjs', 'eye', "if (layer === 'eye') anchorOf(item);", ''],
+  ['m02-real-page-wrapper', 'damage-fx-view.mjs', 'browser', '?? (item.held ? project(item.held, [0, 0, 0]) : null)', ''],
+  // R4 M03: back to the ENEMY class replacing the motion, then each branch of the else-if chain the bit selects.
+  ['m03-enemy-replaces-motion', 'damage-fx.mjs', 'fx', "const title = type === 'combo' || type === 'blueCombo';", "const title = !enemy && (type === 'combo' || type === 'blueCombo');"],
+  ['m03-enemy-replaces-motion-from-cue', 'damage-fx.mjs', 'view', "cue.blue ? 'blueCombo' : 'damage'", "cue.blue && !enemy ? 'blueCombo' : 'damage'"],
+  ['m03-enemy-gets-backdrop', 'damage-fx.mjs', 'fx', 'const bg = enemy ? null : type', 'const bg = type'],
+  ['m03-enemy-title-3000', 'damage-fx.mjs', 'fx', "type === 'combo' && !enemy ? TITLE_MS", "type === 'combo' ? TITLE_MS"],
+  ['m03-enemy-not-red', 'damage-fx.mjs', 'fx', 'enemy ? [...RED] :', ''],
+  ['m03-red-beats-heal', 'damage-fx.mjs', 'fx', "color: type === 'heal' ? [...GREEN] : enemy ? [...RED] :", "color: enemy ? [...RED] : type === 'heal' ? [...GREEN] :"],
+  ['m03-only-target-is-enemy', 'damage-fx.mjs', 'view', ": cue.entity === f?.s ? f?.sk : null", ": null"],
+  ['m03-lucky-is-enemy', 'damage-fx.mjs', 'view', "cue.kind !== 'lucky' && attachedTo === 'pc'", "attachedTo === 'pc'"],
+  ['m03-blue-on-player-falls-back', 'damage-fx-view.mjs', 'view', "effect.type === 'blueCombo' && frame.background", "effect.type === 'blueCombo'"],
+  ['m03-incoming-loses-kind', 'damage-fx-view.mjs', 'wiring', "effect.enemy && (effect.type === 'damage' || effect.type === 'critical') ? 'enemy' : effect.type", 'effect.type'],
 ];
-const files = { fx: 'test-g211-damage-fx.mjs', cues: 'test-g211-damage-cues.mjs', view: 'test-g211-damage-view.mjs', wiring: 'test-g211-odin-audio-w4-wiring.mjs', browser: 'test-g211-damage-bounds-browser.mjs' };
+const files = { fx: 'test-g211-damage-fx.mjs', cues: 'test-g211-damage-cues.mjs', view: 'test-g211-damage-view.mjs', eye: 'test-g211-damage-eye.mjs', wiring: 'test-g211-odin-audio-w4-wiring.mjs', browser: 'test-g211-damage-bounds-browser.mjs' };
 test('unmutated numeric suites pass before mutation verdicts', { timeout: 150000 }, () => {
   for (const [suite, file] of Object.entries(files)) {
     const child = spawnSync(process.execPath, ['--max-old-space-size=1024', '--test', '--test-timeout=60000',
       ...(suite === 'wiring' ? ['--test-name-pattern=^S13'] : []), fileURLToPath(new URL(file, import.meta.url))],
-    { encoding: 'utf8', windowsHide: true, timeout: 90000, maxBuffer: 4 * 1024 * 1024, env: { ...process.env, NODE_TEST_CONTEXT: undefined } });
+    { encoding: 'utf8', windowsHide: true, timeout: 90000, maxBuffer: 4 * 1024 * 1024, env: { ...process.env, G211_DAMAGE_EYE_PROBE: '1', NODE_TEST_CONTEXT: undefined } });
     const output = (child.stdout ?? '') + (child.stderr ?? '');
     assert.equal(child.error, undefined, output); assert.equal(child.status, 0, output);
     assert.match(output, /(?:skipped 0|# skipped 0)/);
@@ -88,7 +115,7 @@ for (const [name, file, suite, from, to] of cases) {
     const child = spawnSync(process.execPath, ['--max-old-space-size=1024', '--import', 'data:text/javascript,' + encodeURIComponent(hook),
       '--test', '--test-timeout=40000', ...(suite === 'wiring' ? ['--test-name-pattern=^S13'] : []),
       fileURLToPath(new URL(files[suite], import.meta.url))],
-    { encoding: 'utf8', windowsHide: true, timeout: 55000, maxBuffer: 4 * 1024 * 1024, env: { ...process.env, NODE_TEST_CONTEXT: undefined } });
+    { encoding: 'utf8', windowsHide: true, timeout: 55000, maxBuffer: 4 * 1024 * 1024, env: { ...process.env, G211_DAMAGE_EYE_PROBE: '1', NODE_TEST_CONTEXT: undefined } });
     const output = (child.stdout ?? '') + (child.stderr ?? '');
     assert.equal(child.error, undefined, output);
     assert.match(output, new RegExp('MUTANT_APPLIED ' + name));

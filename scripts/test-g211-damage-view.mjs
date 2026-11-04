@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createDamageFxView } from '../ops/ro-stack/dashboard/damage-fx-view.mjs';
+import { attackActCues } from '../ops/ro-stack/dashboard/combat-timeline.mjs';
+import { item } from './fixtures/g285-combat-frame.mjs';
 
 class Node {
   children = []; dataset = {}; style = {}; clientWidth = 400; clientHeight = 300;
@@ -87,7 +89,7 @@ test('view: the eye keeps RBL size and slides the whole number inside its window
   close(Number(eye.style.transform.match(/scale\(([^)]+)\)/)[1]), 4); // a window narrower than the number never shrinks it
 });
 
-test('view: decoded digit and background sizes are fitted immediately without another animation frame', () => {
+test('view: decoded digit and background sizes are fitted on the next frame without another animation frame', () => {
   const f = fixture(); f.flags({ log: true, eye: false });
   f.prefs({ damageFloatScale: 1000, damageFloatPositionX: 95, damageFloatPositionY: 95 });
   f.view.onCue(hit({ facts: { ty: 13 } }));
@@ -95,14 +97,16 @@ test('view: decoded digit and background sizes are fitted immediately without an
   assert.equal(typeof digit.onload, 'function');
   number.offsetWidth = 30; number.offsetHeight = 13;
   digit.onload();
+  f.at(1000);
   let scale = Number(number.style.transform.match(/scale\(([^)]+)\)/)[1]);
   assert.ok(parseFloat(number.style.left) + 30 * scale / 2 <= 395, 'digit load re-measures the box');
   bg.naturalWidth = 70; bg.naturalHeight = 60; bg.onload();
+  assert.equal(f.frames.length, 1, 'asset completion does not allocate another RAF');
+  f.at(1000);
   scale = Number(number.style.transform.match(/scale\(([^)]+)\)/)[1]);
   const x = parseFloat(number.style.left), y = parseFloat(number.style.top);
   assert.ok(x - 42 * scale / 2 >= 5 && x + 42 * scale / 2 <= 395);
   assert.ok(y - 36 * scale / 2 - 6 >= 5 && y + 36 * scale / 2 + 6 <= 295, 'the unscaled background offset stays inside too');
-  assert.equal(f.frames.length, 1, 'asset completion does not allocate another RAF');
 });
 
 test('view: title replacement is per entity/layer, final title lasts 3000 ms', () => {
@@ -126,6 +130,7 @@ test('view: original digit masks and critical backdrop, explicit missing-frame f
   const bg = number.children.at(-1);
   assert.equal(bg.src, '/ro/client/damage/critical-bg.png');
   bg.naturalWidth = 100; bg.naturalHeight = 50; bg.onload();
+  f.at(1000);
   assert.equal(bg.style.width, '60px'); assert.equal(bg.style.height, '30px');
   // SpriteRenderer.js:86-87 does not scale the offset: -6 screen px whatever the number's own scale is.
   const local = Number(bg.style.transform.match(/translate\(0px,(-[\d.]+)px\)/)[1]), shown = Number(number.style.transform.match(/scale\(([^)]+)\)/)[1]);
@@ -149,7 +154,7 @@ test('view: flags, missing projections, historical/late cues, bounded cleanup an
   const f = fixture();
   for (const cue of [hit({ historical: true }), hit({ late: true }), { kind: 'sound' }]) f.view.onCue(cue);
   assert.equal(f.view.size(), 0); assert.equal(f.frames.length, 0);
-  f.flags({ log: false, eye: true }); f.view.onCue(hit({ entity: 99 }));
+  f.flags({ log: false, eye: true }); f.view.onCue(hit({ entity: 99 })); f.at(1000);
   assert.equal(f.log.children.length, 0); assert.equal(f.eye.children[0].style.visibility, 'hidden');
   f.view.clear();
   f.flags({ log: true, eye: true }); f.prefs({ damageFloatsEnabled: false }); f.view.onCue(hit());
@@ -161,4 +166,127 @@ test('view: flags, missing projections, historical/late cues, bounded cleanup an
   assert.ok([...f.log.children, ...f.eye.children].every(n => n.style.visibility === 'hidden'));
   f.view.clear(); f.at(1200);
   assert.equal(f.view.size(), 0); assert.equal(f.frames.length, 0);
+});
+
+// A layout-aware node: geometry reads and positional style writes land in one ordered log.
+function layoutFixture() {
+  const events = [], frames = [];
+  let prefs = {};
+  class LayoutNode extends Node {
+    constructor() {
+      super();
+      delete this.clientWidth; delete this.clientHeight;
+      this.style = new Proxy({}, { set(target, key, value) {
+        if (['left', 'top', 'transform', 'opacity'].includes(key)) events.push('write');
+        target[key] = value; return true;
+      } });
+    }
+    get clientWidth() { events.push('container'); return 400; }
+    get clientHeight() { events.push('container'); return 300; }
+    get offsetWidth() { events.push('glyph'); return 30; }
+    get offsetHeight() { events.push('glyph'); return 13; }
+  }
+  const log = new LayoutNode();
+  const view = createDamageFxView({ document: { createElement: () => new LayoutNode() }, now: () => 1000,
+    requestFrame: callback => frames.push(callback), logLayer: () => log, settings: () => prefs, layers: () => ({ log: true, eye: false }) });
+  return { view, log, events, frames, prefs: value => { prefs = value; }, frame() { events.length = 0; for (const callback of frames.splice(0)) callback(); } };
+}
+const count = (events, kind) => events.filter(e => e === kind).length;
+
+test('M01 onCue only queues the number; one frame draws them all, every read before every write (Damage.js:480-491,543-660)', () => {
+  const f = layoutFixture();
+  for (let i = 0; i < 3; i++) f.view.onCue(hit({ eventId: `fixture:${i}` }));
+  assert.deepEqual(f.events, [], 'a new number touches neither layout nor position');
+  assert.equal(f.frames.length, 1, 'three numbers share one frame');
+  for (const node of f.log.children) assert.match(node.style.cssText, /visibility:hidden/, 'nothing shows before its first frame');
+  f.frame();
+  assert.deepEqual(f.log.children.map(n => n.style.visibility), ['', '', '']);
+  assert.equal(f.events.lastIndexOf('glyph') < f.events.indexOf('write') && f.events.lastIndexOf('container') < f.events.indexOf('write'), true, f.events.join());
+  assert.equal(count(f.events, 'container'), 2, 'the shared container is measured once a frame');
+  assert.ok(count(f.events, 'write') >= 12);
+});
+
+test('M01 glyph size is cached until it can change: asset load, or the LOG font preferences', () => {
+  const f = layoutFixture();
+  f.view.onCue(hit({ eventId: 'a' })); f.view.onCue(hit({ eventId: 'b' }));
+  f.frame();
+  f.frame();
+  assert.equal(count(f.events, 'glyph'), 0, 'a steady frame re-reads no glyph');
+  f.events.length = 0;
+  f.log.children[0].children[0].children[0].onload();
+  assert.deepEqual(f.events, [], 'a loaded digit does not draw synchronously');
+  f.frame();
+  assert.ok(count(f.events, 'glyph') > 0, 'the loaded number is measured again');
+  const reloaded = count(f.events, 'glyph');
+  f.frame();
+  assert.equal(count(f.events, 'glyph'), 0);
+  f.prefs({ damageFloatWeight: 300 });
+  f.frame();
+  assert.ok(count(f.events, 'glyph') >= reloaded * 2, 'a font change measures every number');
+});
+
+test('M01 a layer with no layout yet is measured again on a later frame', () => {
+  const f = fixture(); f.flags({ log: true, eye: false });
+  f.prefs({ damageFloatPositionX: 95, damageFloatScale: 1000 });
+  f.view.onCue(hit());
+  f.at(1000);
+  const log = f.log.children[0];
+  const hiddenLeft = parseFloat(log.style.left);
+  log.offsetWidth = 200; log.offsetHeight = 13;
+  f.at(1000);
+  assert.ok(parseFloat(log.style.left) < hiddenLeft, 'the box measured after the tab opened moves the number inside');
+});
+
+// Hand table from Damage.js:338-341 (ENEMY is OR-ed on), :353-420 (colour, delay, backdrop), :566-588,:634 (motion by type bit).
+const WHITE = [1, 1, 1], RED = [1, 0, 0], YELLOW = [.9, .9, .15];
+const attack = facts => item(1, { eventType: 'ATTACK_ACT', source: facts.skl ? 'rathena.clif.skill_damage' : 'rathena.clif.damage',
+  facts: { s: 2000001, t: 2000002, sk: 'pc', tk: 'mob', sc: 0, tc: 1002, amo: 500, dmo: 288, dmg: 60, dmg2: 0, div: 1, ty: 0, skl: 0, lv: 1, ...facts } });
+const cueOf = (facts, kind = 'hit') => attackActCues(attack(facts), 1000).cues.find(c => c.kind === kind);
+const toPc = { sk: 'pc', tk: 'pc', tc: 0 };
+for (const [name, cue, duration, motion, color, backdrop] of [
+  ['blue skill on a monster', () => cueOf({ ty: 8, skl: 413 }), 1500, 'title', WHITE, true],
+  ['blue skill on a player', () => cueOf({ ty: 8, skl: 413, ...toPc }), 1500, 'title', RED, false],
+  ['plain hit on a monster', () => cueOf({}), 1500, 'arc', WHITE, false],
+  ['plain hit on a player', () => cueOf(toPc), 1500, 'arc', RED, false],
+  ['critical on a monster', () => cueOf({ ty: 10 }), 1500, 'arc', YELLOW, true],
+  ['critical on a player', () => cueOf({ ty: 10, ...toPc }), 1500, 'arc', RED, false],
+  ['MISS by a player', () => cueOf({ dmg: 0 }), 800, 'miss', RED, false],
+  ['MISS by a monster', () => cueOf({ dmg: 0, s: 110000123, t: 2000001, sk: 'mob', tk: 'pc', sc: 1002, tc: 0 }), 800, 'miss', WHITE, false],
+  ['yellow total on a monster', () => cueOf({ ty: 8, div: 2 }, 'combo'), 3000, 'title', YELLOW, false],
+  ['Lucky on a player is an attachment, not a Damage.add', () => cueOf({ ty: 11, dmg: 0, ...toPc }, 'lucky'), 800, 'miss', WHITE, false],
+]) {
+  test(`M03 ATTACK_ACT -> view, colour and motion are orthogonal: ${name}`, () => {
+    const f = fixture(); f.flags({ log: true, eye: false });
+    const c = cue();
+    assert.ok(c, 'the real timeline emits this cue');
+    f.view.onCue({ ...c, t: 1000, final: true });
+    const node = f.log.children[0];
+    assert.equal(node.style.color, `rgb(${color.map(v => v * 255).join(',')})`);
+    f.at(1000 + duration * .05);
+    const [x, y, z] = node.dataset.damagePosition.split(',').map(Number), p = .05;
+    if (motion === 'title') { assert.deepEqual([x, y, z], [0, 0, 7.05]); close(Number(node.dataset.damageScale), 3.5); }
+    if (motion === 'arc') { close(x, p * 4); close(y, -p * 4); close(Number(node.dataset.damageScale), (1 - p) * 4); }
+    if (motion === 'miss') { assert.deepEqual([x, y], [0, 0]); close(z, 3.5 + p * 7); close(Number(node.dataset.damageScale), .5); }
+    assert.equal(node.children.some(n => /(critical-bg|bluemsg-3)\.png$/.test(n.src ?? '')) || node.dataset.damageFallback === 'bluemsg:3', backdrop, 'backdrop');
+    f.at(1000 + duration); assert.equal(f.view.size(), 1, 'still alive at its last moment');
+    f.at(1001 + duration); assert.equal(f.view.size(), 0, `gone after ${duration} ms`);
+  });
+}
+
+test('M03 a player hit by a blue skill keeps original digits: no blue backdrop means no missing asset', () => {
+  const f = fixture(); f.flags({ log: true, eye: false });
+  f.view.onCue({ ...cueOf({ ty: 8, skl: 413, ...toPc }), t: 1000 });
+  const node = f.log.children[0];
+  assert.equal(node.dataset.damageFallback, undefined);
+  assert.deepEqual(node.children.map(n => n.children[0]?.src), ['/ro/client/damage/number-6.png', '/ro/client/damage/number-0.png']);
+  assert.equal(node.dataset.damageType, 'blueCombo');
+});
+
+test('M03 a player hit by a multi-hit blue skill cuts intermediate titles like any COMBO_B', () => {
+  const f = fixture(); f.flags({ log: true, eye: false });
+  const cues = attackActCues(attack({ ty: 8, skl: 413, div: 2, ...toPc }), 1000).cues.filter(c => c.kind === 'hit');
+  assert.deepEqual(cues.map(c => [c.blue, c.final]), [[true, false], [true, true]]);
+  f.view.onCue({ ...cues[0], t: 1000 });
+  f.at(1225); assert.equal(f.view.size(), 1, 'perc .15 still shows');
+  f.at(1226); assert.equal(f.view.size(), 0, 'Damage.js:577-579 removes a non-final title after perc .15');
 });

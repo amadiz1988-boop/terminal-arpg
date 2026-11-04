@@ -160,3 +160,60 @@ test('damage numbers stay inside the frame at RBL size in a real browser', { tim
     }
   } finally { await fixture.close(); }
 });
+
+// M01/M02 through the page's own globals and the app's real project wrapper, on real layout.
+test('real page: a new number forces no layout and only appears on its frame; a placed eye number outlives its entity', { timeout: 35000 }, async () => {
+  const fixture = await createDashboardFixture();
+  try {
+    const page = await fixture.browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    await serveAssets(page);
+    await page.goto(`http://127.0.0.1:${fixture.server.address().port}/`, { waitUntil: 'networkidle' });
+    await page.evaluate(() => { document.getElementById('auth')?.classList.add('hidden'); document.getElementById('game').classList.remove('hidden'); });
+    await page.waitForFunction(() => typeof combatCueSinks !== 'undefined' && !!combatCueSinks?.damage);
+    await page.evaluate(() => document.querySelector('[data-tab=hunt]')?.click());
+    await page.waitForFunction(() => document.querySelector('#damageFloatLayer')?.clientWidth > 0);
+    const queued = await page.evaluate(async () => {
+      const layer = document.querySelector('#damageFloatLayer'); let reads = 0;
+      const spies = [[HTMLElement.prototype, 'offsetWidth'], [HTMLElement.prototype, 'offsetHeight'], [Element.prototype, 'clientWidth'], [Element.prototype, 'clientHeight']]
+        .map(([proto, key]) => { const original = Object.getOwnPropertyDescriptor(proto, key);
+          Object.defineProperty(proto, key, { ...original, get() { reads++; return original.get.call(this); } }); return () => Object.defineProperty(proto, key, original); });
+      for (let i = 0; i < 5; i++) createDamageFloat('246', 'segment', 0, 0, `queued-${i}`, 0);
+      const afterAdd = reads, node = layer.lastElementChild;
+      const before = { visibility: getComputedStyle(node).visibility, left: node.style.left };
+      await new Promise(requestAnimationFrame);
+      await new Promise(requestAnimationFrame);
+      for (const restore of spies) restore();
+      const box = node.getBoundingClientRect(), frame = layer.getBoundingClientRect();
+      const after = { visibility: getComputedStyle(node).visibility, left: node.style.left, inside: box.left >= frame.left && box.right <= frame.right };
+      combatCueSinks.damage.clear();
+      return { afterAdd, framesRead: reads - afterAdd, before, after };
+    });
+    assert.equal(queued.afterAdd, 0, 'createDamageFloat reads no geometry');
+    assert.ok(queued.framesRead > 0, 'the frame does');
+    assert.deepEqual(queued.before, { visibility: 'hidden', left: '' });
+    assert.equal(queued.after.visibility, 'visible');
+    assert.notEqual(queued.after.left, '');
+    assert.equal(queued.after.inside, true);
+    const kept = await page.evaluate(async () => {
+      const layer = document.createElement('div');
+      layer.style.cssText = 'position:absolute;left:0;top:0;width:300px;height:300px';
+      document.body.append(layer);
+      let live = true; const seen = [];
+      odinDamageView = { isOpen: () => true, damageLayer: () => layer, projectDamage(entity, position) {
+        seen.push(entity);
+        return entity === 20 ? (live ? { x: 150, y: 150, held: 'kept' } : null) : entity === 'kept' ? { x: 90, y: 90 } : null; } };
+      const t = performance.now();
+      presentCombatCue({ kind: 'hit', t, entity: 20, damage: 246, eventId: 'kept', segment: 0, facts: { s: 1, t: 20, sk: 'pc', tk: 'mob', ty: 0, skl: 0 } });
+      const node = layer.lastElementChild;
+      await new Promise(requestAnimationFrame);
+      live = false;
+      await new Promise(requestAnimationFrame);
+      await new Promise(requestAnimationFrame);
+      const out = { visibility: getComputedStyle(node).visibility, askedKept: seen.includes('kept'), logNumbers: document.querySelector('#damageFloatLayer').childElementCount };
+      combatCueSinks.damage.clear(); odinDamageView = null; layer.remove();
+      return out;
+    });
+    assert.deepEqual(kept, { visibility: 'visible', askedKept: true, logNumbers: 0 }, 'the app wrapper hands the kept position back to the eye');
+    await page.close();
+  } finally { await fixture.close(); }
+});

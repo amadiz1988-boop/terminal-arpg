@@ -287,6 +287,7 @@
     // Numeric xyz offsets use the same top-down world projection as battleView/drawUnder.
     // Damage.js:581-649 adds xyz to the entity position; z is height above its feet, not a panel percentage.
     const finite = (v) => (typeof v === 'number' || (typeof v === 'string' && v.trim() !== '')) && Number.isFinite(Number(v));
+    const damageHolds = new WeakSet();
     const point = (p) => p && finite(p.x) && finite(p.y) ? { x: Number(p.x), y: Number(p.y) } : null;
     function projectPoint(p, self, position) {
       const [x, y, z] = position, f = st.field;
@@ -297,14 +298,17 @@
       if (!st.opened || !visible() || !st.field) return null;
       if (!Array.isArray(position) || position.length !== 3 || !position.every(finite)) return null;
       const live = safe(source.live);
-      if (!live || !finite(entity)) return null;
+      if (!live) return null;
+      const held = damageHolds.has(entity) ? entity : null;
+      if (!held && !finite(entity)) return null;
       const id = Number(entity);
-      if (!Number.isSafeInteger(id) || id <= 0) return null;
+      if (!held && (!Number.isSafeInteger(id) || id <= 0)) return null;
       const self = point(safe(() => source.position('self')) ?? { x: live.playerX, y: live.playerY });
       if (!self) return null;
       const selfId = safe(source.selfId);
       let p = null;
-      if (finite(selfId) && id === Number(selfId)) p = self;
+      if (held) p = safe(source.observed) !== false && held.map === live.map ? held : null; // Damage.free on a new map (MapRenderer.js:194,239)
+      else if (finite(selfId) && id === Number(selfId)) p = self;
       else if (safe(source.observed) !== false) {
         let record, key;
         if ((record = live.monsters?.find?.((e) => Number(e.id) === id))) key = `monster:${id}`;
@@ -312,7 +316,10 @@
         if (key) p = point(safe(() => source.position(key)) ?? record);
       }
       if (!p) return null; // No S4 table, ID guessing or fallback placement for unknown entities.
-      return projectPoint(p, self, position);
+      const anchor = projectPoint(p, self, position);
+      // Damage.js:346: the caller keeps this for the number's life; only this eye can issue one, so an ID is still never guessed.
+      if (!held) damageHolds.add(anchor.held = { x: p.x, y: p.y, map: live.map });
+      return anchor;
     }
     function hideDamage() {
       if (!st.damage) return;

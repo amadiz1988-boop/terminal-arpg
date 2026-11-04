@@ -9,16 +9,17 @@ const arc = [
   [1000, [8 / 3, -8 / 3, 2], 4 / 3, 1 / 3],
 ];
 const close = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-10, `${actual} != ${expected}`);
-for (const [type, color] of [['damage', [1, 1, 1]], ['critical', [.9, .9, .15]], ['enemy', [1, 0, 0]]]) {
-  test(`${String(type)}: three RBL arc samples`, () => {
+for (const [name, effect, color] of [['damage', { type: 'damage' }, [1, 1, 1]], ['critical', { type: 'critical' }, [.9, .9, .15]],
+  ['incoming', { type: 'damage', enemy: true }, [1, 0, 0]], ['incoming critical', { type: 'critical', enemy: true }, [1, 0, 0]]]) {
+  test(`${name}: three RBL arc samples`, () => {
     for (const [ms, position, scale, opacity] of arc) {
-      const frame = damageFx({ type }, ms);
+      const frame = damageFx(effect, ms);
       position.forEach((value, i) => close(frame.position[i], value));
       close(frame.scale, scale); close(frame.opacity, opacity);
       assert.deepEqual(frame.color, color);
     }
-    assert.equal(damageFx({ type }, -1).visible, false);
-    assert.equal(damageFx({ type }, 1501).visible, false);
+    assert.equal(damageFx(effect, -1).visible, false);
+    assert.equal(damageFx(effect, 1501).visible, false);
   });
 }
 for (const type of ['miss', 'lucky']) {
@@ -48,6 +49,21 @@ for (const [type, duration, color] of [['combo', 3000, [.9, .9, .15]], ['blueCom
     assert.equal(damageFx({ type, final: true }, duration + 1).visible, false);
   });
 }
+// Damage.js:338-341 ORs ENEMY onto the type: :358-362 turns it red and skips the yellow 3000 ms and both backdrops, :566-583 keeps the title motion.
+for (const type of ['blueCombo', 'combo']) {
+  test(`${type} on a player: red, 1500 ms, no backdrop, still the title motion`, () => {
+    for (const [ms, z, scale, opacity] of [[0, 7, 0, 1], [75, 7.05, 3.5, .95], [750, 7.5, 3.5, .5]]) {
+      const f = damageFx({ type, enemy: true, final: true }, ms);
+      assert.deepEqual(f.position, [0, 0, z]); close(f.scale, scale); close(f.opacity, opacity);
+      assert.deepEqual(f.color, [1, 0, 0]); assert.equal(f.background, null); assert.equal(f.duration, 1500);
+    }
+  });
+}
+test('MISS on a player: red, the motion unchanged; heal stays green whatever it lands on', () => {
+  const miss = damageFx({ type: 'miss', enemy: true }, 400);
+  assert.deepEqual([miss.color, miss.position, miss.scale, miss.duration], [[1, 0, 0], [0, 0, 7], .5, 800]);
+  assert.deepEqual(damageFx({ type: 'heal', enemy: true }, 0).color, [0, 1, 0]);
+});
 test('critical background: original grey, 0.6 dimensions, -6 offset; no S14 hit rays', () => {
   assert.deepEqual(damageFx({ type: 'critical' }, 500).background,
     { asset: 'critical-bg.png', scale: .6, offset: [0, -6], color: [.66, .66, .66] });
@@ -62,12 +78,18 @@ test('effect results own their arrays; consumers cannot mutate a subsequent fram
   assert.deepEqual(next.position, [0, -0, 2]); assert.deepEqual(next.color, [.9, .9, .15]);
   assert.deepEqual(next.background.offset, [0, -6]); assert.deepEqual(next.background.color, [.66, .66, .66]);
 });
-test('cue classification: ty 13, MISS attacker, Lucky target, red target precedence and heal', () => {
+test('cue classification: ty 13, MISS attacker, Lucky target, ENEMY bit on whatever is attached to a PC, and heal', () => {
   const f = { s: 1, t: 2, sk: 'pc', tk: 'mob', ty: 13 };
   assert.equal(damageFxForCue({ kind: 'hit', damage: 50, facts: f, entity: 2 }).type, 'critical');
   assert.deepEqual(damageFxForCue({ kind: 'hit', damage: 0, facts: f, entity: 1 }),
-    { type: 'miss', text: 'MISS', entity: 1, final: false });
-  assert.equal(damageFxForCue({ kind: 'hit', damage: 50, facts: { ...f, tk: 'pc' }, entity: 2 }).type, 'enemy');
+    { type: 'miss', enemy: true, text: 'MISS', entity: 1, final: false });
+  assert.equal(damageFxForCue({ kind: 'hit', damage: 0, facts: { ...f, sk: 'mob' }, entity: 1 }).enemy, false);
+  assert.equal(damageFxForCue({ kind: 'hit', damage: 50, facts: f, entity: 2 }).enemy, false);
+  const incoming = damageFxForCue({ kind: 'hit', damage: 50, facts: { ...f, tk: 'pc' }, entity: 2 });
+  assert.deepEqual([incoming.type, incoming.enemy], ['critical', true]);
+  const blue = damageFxForCue({ kind: 'hit', damage: 50, blue: true, final: true, facts: { ...f, skl: 413, tk: 'pc' }, entity: 2 });
+  assert.deepEqual([blue.type, blue.enemy], ['blueCombo', true]);
+  assert.equal(damageFxForCue({ kind: 'lucky', entity: 2, facts: { ...f, tk: 'pc' } }).enemy, false);
   assert.equal(damageFxForCue({ kind: 'lucky', entity: 2, facts: f }).text, 'LUCKY');
   assert.equal(damageFxForCue({ kind: 'heal', damage: 30, entity: 1 }).type, 'heal');
   assert.equal(damageFxForCue({ kind: 'sound' }), null);
