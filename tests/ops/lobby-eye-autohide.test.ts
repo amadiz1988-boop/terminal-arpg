@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {it} from 'vitest';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
-import {checkLobbyEye, checkLobbyEyeRecovery} from '../../scripts/lib/lobby-eye-check.mjs';
+import {checkLobbyEye, checkLobbyEyeRecovery, checkLobbyEyeKeyboard} from '../../scripts/lib/lobby-eye-check.mjs';
 import {withFolderLobby} from '../../scripts/lib/lobby-folder-check.mjs';
 
 it('hides the return key after exactly three seconds through the public lobby entry', async () => {
@@ -24,6 +24,7 @@ it('keeps hidden HUD state across shock, cooldown, chest reaction, restore and l
 
 it('suppresses late hints, toast, pet and chat UI without hiding the animation', async () => {
   await withFolderLobby(async (page: import('playwright').Page) => {
+    await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 1000)));
     await page.locator('.lobby-eye').click();
     const selectors = ['.lobby-hint', '.side-rail-hint', '#worldMapArrivalToast', '#supportDebugBanner', '#petCompanion', '#chatDock', '#chatDockToggle'];
     for (const selector of selectors) {
@@ -31,9 +32,46 @@ it('suppresses late hints, toast, pet and chat UI without hiding the animation',
       assert.equal(await page.locator(selector).first().isVisible(), false, 'HIDDEN_LATE_UI: ' + selector);
     }
     assert.equal(await page.locator('.lobby-stage video').first().isVisible(), true, 'ANIMATION_REMAINS_VISIBLE');
+    await page.clock.runFor(3001);
+    await page.keyboard.press('Escape');
     await page.locator('.lobby-eye').click();
     assert.equal(await page.locator('.lobby-show').isVisible(), true, 'OTHER_STATES_KEEP_CHROME');
+  }, {configure: async (context: import('playwright').BrowserContext) => { await context.clock.install(); }});
+}, 120000);
+
+it('restores hidden HUD by real Tab, Enter and Escape after the deadline', async () => {
+  await checkLobbyEyeKeyboard();
+}, 120000);
+
+it('kills registerHooks memory mutation: delete keyboard recovery', () => {
+  const target = new URL('../../ops/ro-stack/dashboard/lobby-eye.mjs', import.meta.url).href;
+  const script = `
+    import assert from 'node:assert/strict';
+    import {readFileSync} from 'node:fs';
+    import {registerHooks} from 'node:module';
+    const target = ${JSON.stringify(target)};
+    registerHooks({load(url, context, next) {
+      if (url !== target) return next(url, context);
+      const source = readFileSync(new URL(url), 'utf8');
+      const from = "button.ownerDocument.addEventListener('keydown', onKeyDown);";
+      assert.equal(source.split(from).length - 1, 1, 'MUTATION_ANCHOR_NOT_FOUND');
+      console.log('MUTATION_APPLIED delete keyboard recovery');
+      return {format: 'module', shortCircuit: true, source: 'export default ' + JSON.stringify(source.replace(from, ''))};
+    }});
+    const {default: source} = await import(target);
+    const {checkLobbyEyeKeyboard} = await import(${JSON.stringify(new URL('../../scripts/lib/lobby-eye-check.mjs', import.meta.url).href)});
+    await checkLobbyEyeKeyboard({transform: (p, text) => p === '/lobby-eye.mjs' ? source : text});
+  `;
+  const result = spawnSync(process.execPath, ['--max-old-space-size=1024', '--input-type=module', '-e', script], {
+    cwd: fileURLToPath(new URL('../../', import.meta.url)), encoding: 'utf8', timeout: 90000,
   });
+  console.log(result.stdout, result.stderr);
+  assert.ifError(result.error);
+  assert.equal(result.status, 1);
+  assert.match(result.stdout, /MUTATION_APPLIED/);
+  assert.doesNotMatch(result.stderr, /SyntaxError|ReferenceError|TypeError|MUTATION_ANCHOR_NOT_FOUND/);
+  assert.match(result.stderr, /AssertionError/);
+  assert.ok(result.stderr.includes('KEYBOARD_CAN_RESTORE_RETURN_KEY'), 'keyboard behavior kills mutation');
 }, 120000);
 
 it.each(['chat', 'taken', 'empty'])('recovers hidden HUD through the public lobby with %s', async mode => {

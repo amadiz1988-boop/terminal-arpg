@@ -3,6 +3,56 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import {withFolderLobby} from './lobby-folder-check.mjs';
 
+// Escape is the keyboard equivalent of pointer recovery, including after focus was blurred.
+export async function checkLobbyEyeKeyboard({transform = (_p, text) => text} = {}) {
+  await withFolderLobby(async page => {
+    const eye = page.locator('.lobby-eye');
+    let tabs = 0;
+    for (; tabs < 180; tabs++) {
+      if (await eye.evaluate(e => e === document.activeElement)) break;
+      await page.keyboard.press('Tab');
+    }
+    assert.ok(tabs < 180, 'RETURN_KEY_REACHED_BY_TAB');
+    await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 1000)));
+    await page.keyboard.press('Enter');
+    assert.equal(await page.locator('body').evaluate(e => e.classList.contains('lobby-eye-off')), true, 'KEYBOARD_ENTERS_HIDDEN_MODE');
+    await page.clock.runFor(3001);
+    assert.equal(await eye.isVisible(), false, 'KEYBOARD_DEADLINE_HIDES_KEY');
+    assert.equal(await eye.getAttribute('aria-hidden'), 'true');
+    assert.equal(await eye.evaluate(e => getComputedStyle(e).pointerEvents), 'none');
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Escape');
+    assert.equal(await eye.isVisible(), true, 'KEYBOARD_CAN_RESTORE_RETURN_KEY');
+    assert.equal(await eye.getAttribute('aria-hidden'), 'false', 'KEYBOARD_RESTORES_ACCESSIBILITY');
+    assert.equal(await eye.evaluate(e => e === document.activeElement && e.tabIndex === 0), true, 'KEYBOARD_RESTORE_FOCUSES_KEY');
+    await page.clock.runFor(2000);
+    await page.keyboard.press('Escape');
+    await page.clock.runFor(1001);
+    assert.equal(await eye.isVisible(), true, 'KEYBOARD_REPLACES_DEADLINE');
+    await page.clock.runFor(2000);
+    assert.equal(await eye.isVisible(), false, 'KEYBOARD_NEW_DEADLINE_EXPIRES');
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Enter');
+    assert.equal(await page.locator('body').evaluate(e => e.classList.contains('lobby-eye-off')), false, 'KEYBOARD_EXITS_HIDDEN_MODE');
+    assert.equal(await page.locator('.lobby-show').isVisible(), true, 'KEYBOARD_RESTORES_HUD');
+    await page.clock.runFor(3001);
+    assert.equal(await eye.isVisible(), true, 'KEYBOARD_EXIT_CLEARS_DEADLINE');
+    await page.keyboard.press('Tab');
+    const focus = await page.evaluate(() => document.activeElement?.className);
+    await page.keyboard.press('Escape');
+    assert.equal(await page.evaluate(() => document.activeElement?.className), focus, 'NORMAL_MODE_ESCAPE_DOES_NOT_STEAL_FOCUS');
+  }, {
+    viewport: {width: 1280, height: 900},
+    configure: async context => {
+      await context.clock.install();
+      await context.route(/\/lobby-eye\.mjs(\?.*)?$/, async route => {
+        const response = await route.fetch();
+        await route.fulfill({response, body: transform('/lobby-eye.mjs', await response.text())});
+      });
+    },
+  });
+}
+
 // R2 recovery must not depend on the shock policy, media availability or chat state.
 export async function checkLobbyEyeRecovery({mode, transform = (_p, text) => text}) {
   await withFolderLobby(async page => {
