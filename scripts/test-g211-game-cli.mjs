@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import ts from 'typescript';
+import {parse} from 'parse5';
 import {Readable, Writable} from 'node:stream';
 import {runGameCli} from '../ops/ro-stack/tests/player-tooling/game-cli.mjs';
 import {loginTestPlayer} from '../ops/ro-stack/account-is-test-login.mjs';
@@ -42,6 +43,62 @@ function harness(options = {}) {
   const client = new GameClient({origin: 'http://127.0.0.1:8788', fetcher, emit: row => output.push(row), deadlineMs: 1000});
   return {client, requests, output, push, full, controller};
 }
+
+test('CLI dashboard scripts are the dependency-complete index.html subsequence', context => {
+  const dashboard = new URL('../ops/ro-stack/dashboard/', import.meta.url);
+  const required = ['skill-family.js', 'state-delta.js', 'command-tracking.js', 'state-delta-commands.js'];
+  const sources = new Map(required.map(name => [readFileSync(new URL(name, dashboard), 'utf8'), name]));
+  const browserScripts = [];
+  const visit = node => {
+    if (node.tagName === 'script') {
+      const src = node.attrs.find(attr => attr.name === 'src')?.value;
+      if (src) browserScripts.push(new URL(src, 'http://dashboard.test').pathname.slice(1));
+    }
+    for (const child of node.childNodes ?? []) visit(child);
+  };
+  visit(parse(readFileSync(new URL('index.html', dashboard), 'utf8')));
+  const loaded = [], run = vm.runInContext;
+  context.mock.method(vm, 'runInContext', (source, ...args) => {
+    if (sources.has(source)) loaded.push(sources.get(source));
+    return run(source, ...args);
+  });
+  const h = harness();
+  try {
+    for (const name of required) assert.equal(loaded.includes(name), true, `${name} dependency loaded`);
+    assert.deepEqual(loaded, browserScripts.filter(name => required.includes(name)), 'browser order, no omissions or duplicates');
+  } finally {h.client.close();}
+});
+
+test('CLI real skill full resolves baseline and keeps delta/heartbeat in the same isolated VM', {timeout: 5000}, async () => {
+  const hostStateDelta = globalThis.StateDelta, hostTracking = globalThis.CommandTracking;
+  const full = frame(1, {phase: 'IDLE', hp: [40, 40], sp: [10, 10], map: 'g8l_hub',
+    skp: 3, sk: {reset: true, more: false, rows: [[1, 9, true]], removed: []}});
+  const h = harness({fetcher: async path => path === '/api/state-stream'
+    ? new Response(new ReadableStream({start(controller) {
+      controller.enqueue(new TextEncoder().encode(`event: full\ndata: ${JSON.stringify(full)}\n\n`));
+    }}), {headers: {'content-type': 'text/event-stream'}}) : null});
+  try {
+    await assert.doesNotReject(h.client.login(identity.username, 'secret-password'), 'real skill full must resolve baseline');
+    assert.equal(h.client.delta.hasFull(), true);
+    assert.equal(h.client.closed, false);
+    assert.equal(h.client.status().nativeId, 'native-one:1');
+    assert.deepEqual(h.client.status().hp, [40, 40]);
+    assert.equal(h.client.state.derived.skillsReady, true);
+    assert.equal(h.client.state.derived.basicSkillLevel, 9);
+    assert.equal(h.client.state.derived.skillPoint, 3);
+    h.client.stream.emit('delta', {data: JSON.stringify(frame(2, {hp: [35, 40],
+      sk: {reset: false, more: false, rows: [[1, 10, false]], removed: []}}))});
+    h.client.stream.emit('heartbeat', {data: JSON.stringify({cid: identity.charId, epoch: 'native-one', seq: 2})});
+    assert.deepEqual(h.client.status().hp, [35, 40]);
+    assert.equal(h.client.state.derived.basicSkillLevel, 10);
+    assert.equal(h.client.status().nativeId, 'native-one:2');
+    assert.equal(h.client.closed, false);
+    assert.equal(h.output.some(row => row.event === 'disconnected'), false);
+    assert.equal(h.requests.length, 3, 'no polling or reconnect');
+    assert.equal(globalThis.StateDelta, hostStateDelta);
+    assert.equal(globalThis.CommandTracking, hostTracking);
+  } finally {h.client.close();}
+});
 
 for (const row of ['', '900001\t190001\t0\tg8l_cli_test', '900001\t150069\t1\tg8l_cli_test',
   '900001\t150075\t1\tg8l_cli_test', '0\t190001\t1\tg8l_cli_test']) {
