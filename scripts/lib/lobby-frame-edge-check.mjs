@@ -51,7 +51,8 @@ export async function checkFrameEdge(css) {
       if (phase === 'hit') {
         assert.equal(state.k, '1.000', 'HIT_USES_FULL_DEPTH');
         assert.equal(state.token, '1', 'DEFAULT_RECEDE_SCALE_IS_ONE');
-        assert.equal(+state.scale, 1, 'DEFAULT_COMPUTED_SCALE_IS_ONE');
+        // CSS `none` and numeric 1 are the same identity scale; the custom-token assertion below distinguishes missing application.
+        assert.equal(state.scale === 'none' ? 1 : +state.scale, 1, 'DEFAULT_COMPUTED_SCALE_IS_ONE');
         assert.equal(state.filter, 'brightness(0.8)', 'HIT_PRESERVES_DIMMING');
         assert.ok(state.front?.visible && state.front.z >= 40, 'CUTOUT_REMAINS_ABOVE_UI');
       } else if (phase === 'enter' || phase === 'leave') {
