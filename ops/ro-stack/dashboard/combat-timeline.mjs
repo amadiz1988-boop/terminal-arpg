@@ -172,7 +172,26 @@ export function actSoundCues(motion, look, kind) {
   return cues;
 }
 
-const KIND_RANK = { motion: 0, sound: 1, hit: 2, hurt: 3, die: 4, logRow: 5 };
+const KIND_RANK = { motion: 0, sound: 1, hit: 2, combo: 2, lucky: 2, hurt: 3, die: 4, logRow: 5 };
+// RBL Engine/MapEngine/Entity.js:87-94; DB/Skills/SkillConst.js skill ids.
+const BLUE_COMBO_SKILLS = new Set([413, 415, 417, 419, 421, 2332]);
+function numberTitleCues(f, plan, T0) {
+  const out = [];
+  const combo = (damage, at, final, blue = false) => out.push({ kind: 'combo', t: T0 + at,
+    damage: Math.floor(damage), entity: f.t, final, blue, facts: f });
+  if (f.skl > 0) {
+    const blue = BLUE_COMBO_SKILLS.has(f.skl); // Entity.js:1652-1685
+    if (f.tk !== 'pc' && f.div > 1) plan.hits.forEach((h, i) => combo(f.dmg / f.div * (i + 1), h.at, i + 1 === f.div, blue));
+  } else if ([8, 9, 13].includes(f.ty) && f.tk === 'mob' && f.dmg > 0) { // Entity.js:741-783
+    if (f.dmg > 1) combo(f.dmg / 2, plan.hits[0].at, false);
+    if (f.dmg2) {
+      combo(f.dmg, plan.hits.at(-2).at, false);
+      combo(f.dmg + f.dmg2, plan.hits.at(-1).at, true);
+    } else combo(f.dmg, plan.hits.at(-1).at, true);
+  }
+  if (!f.skl && f.ty === 11) out.push({ kind: 'lucky', t: T0, entity: f.t, facts: f }); // Entity.js:819-828
+  return out;
+}
 const SET_ACTION = new Set(['motion', 'hurt', 'die']);
 const byTime = (a, b) => a.t - b.t || KIND_RANK[a.kind] - KIND_RANK[b.kind];
 
@@ -190,7 +209,10 @@ export function attackActCues(event, T0, { lastAttackSpeed = 0, look = () => nul
     attackSpeed: plan.attackMT }, look(facts.s), facts.sk);
   const targetLook = plan.hurts.length ? look(facts.t) : null;
   for (const h of plan.hurts) sounds({ entity: h.entity, at: h.at, motionKind: 'hurt' }, targetLook, facts.tk);
-  plan.hits.forEach((h, segment) => cues.push({ kind: 'hit', t: T0 + h.at, segment, damage: h.damage, hand: h.hand, entity: h.on, facts }));
+  const blue = facts.skl > 0 && BLUE_COMBO_SKILLS.has(facts.skl) && !(facts.tk !== 'pc' && facts.div > 1);
+  plan.hits.forEach((h, segment) => cues.push({ kind: 'hit', t: T0 + h.at, segment, damage: h.damage, hand: h.hand, entity: h.on, facts,
+    ...(blue ? { blue: true, final: segment + 1 === facts.div } : {}) }));
+  cues.push(...numberTitleCues(facts, plan, T0));
   for (const h of plan.hurts) cues.push({ kind: 'hurt', t: T0 + h.at, entity: h.entity, action: 'hurt', next: h.next });
   // The LOG row lands with the first number (DESIGN §3.1); no number means the swing end.
   cues.push({ kind: 'logRow', t: plan.hits.length ? T0 + plan.hits[0].at : T0 + plan.attackMT, segments: plan.hits.length });

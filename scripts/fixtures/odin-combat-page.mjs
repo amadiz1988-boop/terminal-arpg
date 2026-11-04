@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import vm from 'node:vm';
 import ts from 'typescript';
+import * as damageModule from '../../ops/ro-stack/dashboard/damage-fx-view.mjs';
 import { createCombatTimeline } from '../../ops/ro-stack/dashboard/combat-timeline.mjs';
 import { item, atMs as epochMs } from './g285-combat-frame.mjs';
 export const dashboard = new URL('../../ops/ro-stack/dashboard/', import.meta.url);
@@ -26,8 +27,9 @@ export function page() {
     const e = {tag,children:[],dataset:{},style:{setProperty(){},removeProperty(){}},classes:new Set(),offsetWidth:390,offsetHeight:410,
       setAttribute(){},getContext:context2d,toDataURL:() => 'data:image/png;base64,AA',
       addEventListener:(k,f) => {e[k]=f;},closest:() => win,
-      before:c => win.children.push(c),after:c => win.children.push(c),contains:() => false,
-      append:(...c) => e.children.push(...c),remove(){}};
+      before:c => win.append(c),after:c => win.append(c),contains:() => false,
+      append:(...children) => {for(const child of children){child.parent=e;e.children.push(child);}},
+      remove(){if(e.parent)e.parent.children.splice(e.parent.children.indexOf(e),1);}};
     e.classList = {add:c => e.classes.add(c),remove:c => e.classes.delete(c),contains:c => e.classes.has(c),toggle:(c,on) => on ? e.classes.add(c) : e.classes.delete(c)};
     return e;
   }
@@ -43,13 +45,18 @@ export function page() {
     requestAnimationFrame:raf,cancelAnimationFrame:options.cancelAnimationFrame,console,Promise,
     Image:class {set src(value){this.url=value;if(failedImages.has(value))this.onerror?.();else this.onload?.();}}};
   const ctx = vm.createContext(globals);
-  vm.runInContext(fs.readFileSync(new URL('odin-eye.js',dashboard),'utf8'),ctx);
+  for(const file of ['odin-eye-damage.js','odin-eye-post.js','odin-eye.js'])
+    vm.runInContext(fs.readFileSync(new URL(file,dashboard),'utf8'),ctx);
   const mount = ctx.roOdinEye.mount;
   let eye;
   ctx.roOdinEye = {mount:o => (eye=mount({...options,...o}))};
   const state = {character:{charId:150001,look:null},session:'one'},showcase=showcaseFixture();
-  let preparations=0;
-  Object.assign(ctx,{minimapLive:null,minimapCombatObserved:true,minimapPlayerStale:false,minimapTracks:new Map(),mapField:null,
+  let preparations=0,damageSubscriptions=0;
+  const damageLog=element('div'),prefs={damageFloatsEnabled:true};
+  Object.assign(ctx,{odinDamageView:null,minimapLive:{map:'fixture',playerX:0,playerY:0,monsters:[{id:MOB,x:1,y:0},{id:MOB+1,x:1,y:0}]},minimapCombatObserved:true,minimapPlayerStale:false,minimapTracks:new Map(),mapField:null,
+    damageModule,audioPrefs:prefs,damageFloatSequence:0,combatCueSinks:null,
+    $:selector => selector==='#damageFloatLayer'?damageLog:log,
+    reportCombatSound:()=>{},masterGain:()=>1,combatSoundBuffer:()=>null,combatAudioContext:null,
     lastState:state,characterShowcase:showcase,gameEntryBootstrap:{character:{accountId:SELF}},combatLogReady:Promise.resolve({timeline}),
     loadCharacterShowcase:async () => {preparations++;},loadRoAssetResolver:async () => {},stateWriter:{token:() => state.session}});
   ctx.window=ctx;
@@ -61,7 +68,9 @@ export function page() {
     const event=item(++sequence,{eventType:'ATTACK_ACT',atMs:at,source:'rathena.clif.damage',facts:{s:SELF,t:MOB,sk:'pc',tk:'mob',sc:0,tc:1002,amo:500,dmo:300,dmg:100,dmg2:0,div:1,ty:0,skl:0,lv:0,...facts},...extra});
     timeline.ingest({frameTs:epochMs,receivedAt:1000,events:[{event,row:{occurredAt:new Date(at).toISOString()}}]});return event;
   };
-  return {ctx,document,log,button,options,calls,timeline,state,step,send,element,failedImages,subscriptions:() => subscriptions,
+  return {ctx,document,log,button,options,calls,timeline,state,step,send,element,failedImages,damageLog,prefs,
+    damageNumbers:() => [damageLog,...win.children].flatMap(e => e.children).filter(n => n.dataset.damageText && n.style.visibility!=='hidden'),
+    subscriptions:() => subscriptions-damageSubscriptions,
     showcase,preparations:() => preparations,eye:() => eye,resize:() => observers.forEach(o => o.fn([])),visibility:() => listeners.get('visibilitychange')?.(),time:() => time,
     mountScene:async scene => {eye=mount({...options,scene});await settle();return eye;},
     async compose(importModule) {
@@ -86,9 +95,16 @@ export function page() {
           linked.dispose();
         }
       }
-      await settle();return eye;
+      for(const node of source.statements)
+        if(ts.isFunctionDeclaration(node) && ['connectCombatCues','presentCombatCue','createDamageFloat'].includes(node.name?.text))
+          vm.runInContext(node.getText(source),ctx);
+      vm.runInContext(`connectCombatCues(combatTimeline,
+        {createCombatAudio:()=>({onCue(){}}),createSoundOutput:()=>({playAt(){}}),createWeaponTypeOf:()=>()=>0},
+        {createCombatActProfile:()=>()=>null},damageModule);`,Object.assign(ctx,{combatTimeline:timeline}));
+      damageSubscriptions=1;await settle();return eye;
     }};
 }
 export async function settle(){for(let i=0;i<30;i++)await Promise.resolve();}
-export function numbers(p){return p.calls.filter(([k,a]) => k==='fillText' && /^(?:\d+|MISS)$/.test(a[0])).map(([,a]) => a[0]);}
+export function numbers(p){return [...p.calls.filter(([k,a]) => k==='fillText' && /^(?:\d+|MISS)$/.test(a[0])).map(([,a]) => a[0]),
+  ...p.damageNumbers().filter(n => n.dataset.damageLayer==='eye').map(n => n.dataset.damageText)];}
 export function heroSprites(p){return p.calls.filter(([k,a]) => k==='drawImage' && a[0]?.url?.includes('/showcase/')).map(([,a]) => ({source:a[0].url,sx:a[1],sy:a[2],x:a[5],y:a[6]}));}

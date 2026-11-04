@@ -1,0 +1,318 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { createDamageFxView } from '../ops/ro-stack/dashboard/damage-fx-view.mjs';
+import { attackActCues } from '../ops/ro-stack/dashboard/combat-timeline.mjs';
+import { item } from './fixtures/g285-combat-frame.mjs';
+
+class Node {
+  children = []; dataset = {}; style = {}; clientWidth = 400; clientHeight = 300;
+  set textContent(value) { this.text = value; this.children = []; }
+  get textContent() { return this.text; }
+  append(node) { node.parent = this; this.children.push(node); }
+  remove() { if (this.parent) this.parent.children.splice(this.parent.children.indexOf(this), 1); }
+  setAttribute(name, value) { this[name] = value; }
+}
+function fixture() {
+  const log = new Node(), eye = new Node(), frames = [], projections = [];
+  let time = 1000, flags = { log: true, eye: true }, prefs = {};
+  const view = createDamageFxView({ document: { createElement: () => new Node() }, now: () => time,
+    requestFrame: callback => frames.push(callback), logLayer: () => log, eyeLayer: () => eye,
+    settings: () => prefs, layers: () => flags,
+    project: (entity, position) => { projections.push([entity, position]); return entity === 99 ? null : { x: 100, y: 200 }; } });
+  return { view, log, eye, frames, projections, flags: value => { flags = value; }, prefs: value => { prefs = value; },
+    at(t) { time = t; for (const callback of frames.splice(0)) callback(t); } };
+}
+const hit = (patch = {}) => ({ kind: 'hit', t: 1000, entity: 2, damage: 123, eventId: 'fixture:1', segment: 0,
+  facts: { s: 1, t: 2, sk: 'pc', tk: 'mob', ty: 0, skl: 0 }, ...patch });
+const close = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} != ${b}`);
+const near = (a, b) => assert.ok(Math.abs(a - b) < .01, `${a} != ${b}`);
+
+test('view: LOG and eye share three independent RBL arc samples, eye ignores LOG preferences', () => {
+  const f = fixture();
+  f.prefs({ damageFloatScale: 200, damageFloatOpacity: 50, damageFloatArc: 50, damageFloatWeight: 300 });
+  f.view.onCue(hit());
+  assert.equal(f.frames.length, 1);
+  const log = f.log.children[0], eye = f.eye.children[0];
+  // Hand-computed from Damage.js:588-615 at 1 cell = 35 px, camera rotateX 230 deg: [p=0, 1/3, 2/3], y-up factors .6428/.7660.
+  for (const [t, dx, dy, logDy, scale, opacity] of [[1000, 0, -44.9951, 0, 4, 1], [1500, 46.6667, -121.734, -76.739, 8 / 3, 2 / 3], [2000, 93.3333, 26.4985, 71.4936, 4 / 3, 1 / 3]]) {
+    f.at(t);
+    near(parseFloat(log.style.left), 200 + dx / 2);
+    near(parseFloat(log.style.top), 150 + logDy / 2);
+    near(parseFloat(eye.style.left), 100 + dx);
+    near(parseFloat(eye.style.top), 200 + dy);
+    close(Number(log.style.opacity), opacity / 2);
+    close(Number(eye.style.opacity), opacity);
+    close(Number(log.dataset.damageScale), scale);
+    close(Number(log.style.transform.match(/scale\(([^)]+)\)/)[1]), scale * 200 / 500);
+    close(Number(eye.style.transform.match(/scale\(([^)]+)\)/)[1]), scale);
+  }
+  assert.equal(eye.style.fontWeight, '800');
+  assert.equal(log.style.fontWeight, '300');
+  assert.equal(log.style.fontFamily, 'var(--damage-float-family, Tahoma, Arial, sans-serif)');
+  assert.equal(eye.style.fontFamily, 'Tahoma, Arial, sans-serif');
+  assert.deepEqual(f.projections, Array(4).fill([2, [0, 0, 0]]), 'the eye supplies only the anchor');
+  f.at(2501);
+  assert.equal(f.view.size(), 0); assert.equal(f.frames.length, 0);
+  assert.equal(f.log.children.length, 0); assert.equal(f.eye.children.length, 0);
+});
+
+test('view: LOG keeps configured scale but fits large native digits inside the panel; eye remains original size', () => {
+  const f = fixture(); f.prefs({ damageFloatScale: 1000, damageFloatPositionX: 95, damageFloatPositionY: 95 });
+  f.view.onCue(hit());
+  const log = f.log.children[0], eye = f.eye.children[0];
+  log.offsetWidth = eye.offsetWidth = 30; log.offsetHeight = eye.offsetHeight = 13;
+  for (const time of [1000, 1500, 2000]) {
+    f.at(time);
+    const scale = Number(log.style.transform.match(/scale\(([^)]+)\)/)[1]);
+    const x = parseFloat(log.style.left), y = parseFloat(log.style.top);
+    assert.ok(x - 30 * scale / 2 >= 5 && x + 30 * scale / 2 <= 395);
+    assert.ok(y - 13 * scale / 2 >= 5 && y + 13 * scale / 2 <= 295);
+    close(Number(eye.style.transform.match(/scale\(([^)]+)\)/)[1]), Number(eye.dataset.damageScale));
+  }
+});
+
+test('view: the eye keeps RBL size and slides the whole number inside its window', () => {
+  const f = fixture(); f.flags({ log: false, eye: true });
+  f.view.onCue(hit({ entity: 2 }));
+  const eye = f.eye.children[0];
+  eye.offsetWidth = 30; eye.offsetHeight = 13;
+  for (const time of [1000, 1500, 2000]) {
+    f.at(time);
+    const scale = Number(eye.style.transform.match(/scale\(([^)]+)\)/)[1]), x = parseFloat(eye.style.left);
+    close(scale, Number(eye.dataset.damageScale));
+    assert.ok(x - 15 * scale >= 5 && x + 15 * scale <= 395, eye.style.left);
+    assert.ok(parseFloat(eye.style.top) - 6.5 * scale >= 5, eye.style.top);
+  }
+  f.eye.clientWidth = 150; f.at(1000);
+  near(parseFloat(eye.style.left), 145 - 15 * 4);
+  f.eye.clientWidth = 100; f.at(1000);
+  close(Number(eye.style.transform.match(/scale\(([^)]+)\)/)[1]), 4); // a window narrower than the number never shrinks it
+});
+
+test('view: decoded digit and background sizes are fitted on the next frame without another animation frame', () => {
+  const f = fixture(); f.flags({ log: true, eye: false });
+  f.prefs({ damageFloatScale: 1000, damageFloatPositionX: 95, damageFloatPositionY: 95 });
+  f.view.onCue(hit({ facts: { ty: 13 } }));
+  const number = f.log.children[0], digit = number.children[0].children[0], bg = number.children.at(-1);
+  assert.equal(typeof digit.onload, 'function');
+  number.offsetWidth = 30; number.offsetHeight = 13;
+  digit.onload();
+  f.at(1000);
+  let scale = Number(number.style.transform.match(/scale\(([^)]+)\)/)[1]);
+  assert.ok(parseFloat(number.style.left) + 30 * scale / 2 <= 395, 'digit load re-measures the box');
+  bg.naturalWidth = 70; bg.naturalHeight = 60; bg.onload();
+  assert.equal(f.frames.length, 1, 'asset completion does not allocate another RAF');
+  f.at(1000);
+  scale = Number(number.style.transform.match(/scale\(([^)]+)\)/)[1]);
+  const x = parseFloat(number.style.left), y = parseFloat(number.style.top);
+  assert.ok(x - 42 * scale / 2 >= 5 && x + 42 * scale / 2 <= 395);
+  assert.ok(y - 36 * scale / 2 - 6 >= 5 && y + 36 * scale / 2 + 6 <= 295, 'the unscaled background offset stays inside too');
+});
+
+test('view: title replacement is per entity/layer, final title lasts 3000 ms', () => {
+  const f = fixture();
+  const title = (entity, damage, final = false) => ({ kind: 'combo', entity, damage, final, t: 1000 });
+  f.view.onCue(title(2, 50)); f.view.onCue(title(3, 40)); f.view.onCue(title(2, 101, true));
+  assert.equal(f.view.size(), 4);
+  assert.deepEqual(f.log.children.map(n => n.dataset.damageText), ['40', '101']);
+  f.at(1451); assert.equal(f.view.size(), 2);
+  f.at(3999); assert.equal(f.view.size(), 2);
+  f.at(4001); assert.equal(f.view.size(), 0);
+});
+
+test('view: original digit masks and critical backdrop, explicit missing-frame fallbacks', () => {
+  const f = fixture(); f.flags({ log: true, eye: false });
+  f.view.onCue(hit({ facts: { ty: 13 } }));
+  const number = f.log.children[0];
+  assert.equal(number.style.color, 'rgb(229.5,229.5,38.25)');
+  assert.equal(number.children[0].children[0].src, '/ro/client/damage/number-1.png');
+  assert.match(number.children[0].style.cssText, /background:currentColor;mask:/);
+  const bg = number.children.at(-1);
+  assert.equal(bg.src, '/ro/client/damage/critical-bg.png');
+  bg.naturalWidth = 100; bg.naturalHeight = 50; bg.onload();
+  f.at(1000);
+  assert.equal(bg.style.width, '60px'); assert.equal(bg.style.height, '30px');
+  // SpriteRenderer.js:86-87 does not scale the offset: -6 screen px whatever the number's own scale is.
+  const local = Number(bg.style.transform.match(/translate\(0px,(-[\d.]+)px\)/)[1]), shown = Number(number.style.transform.match(/scale\(([^)]+)\)/)[1]);
+  near(local * shown, -6);
+  const digitError = number.children[0].children[0].onerror;
+  bg.onerror(); assert.equal(number.dataset.damageFallback, 'msg:3'); assert.equal(number.textContent, '123');
+  digitError();
+  assert.equal(number.textContent, '123'); assert.equal(number.dataset.damageFallback, 'number:1');
+  for (const [cue, missing, text] of [[hit({ damage: 0 }), 'msg:0', 'MISS'],
+    [{ kind: 'lucky', t: 1000, entity: 2 }, 'msg:4,5', 'LUCKY'],
+    [{ kind: 'combo', t: 1000, entity: 2, damage: 55, blue: true, final: true }, 'bluemsg:3', '55']]) {
+    f.view.onCue(cue);
+    const node = f.log.children.at(-1);
+    assert.equal(node.dataset.damageFallback, missing);
+    assert.equal(node.dataset.damageText, text);
+    if (missing === 'bluemsg:3') assert.equal(node.textContent, text);
+  }
+});
+
+test('view: flags, missing projections, historical/late cues, bounded cleanup and one RAF', () => {
+  const f = fixture();
+  for (const cue of [hit({ historical: true }), hit({ late: true }), { kind: 'sound' }]) f.view.onCue(cue);
+  assert.equal(f.view.size(), 0); assert.equal(f.frames.length, 0);
+  f.flags({ log: false, eye: true }); f.view.onCue(hit({ entity: 99 })); f.at(1000);
+  assert.equal(f.log.children.length, 0); assert.equal(f.eye.children[0].style.visibility, 'hidden');
+  f.view.clear();
+  f.flags({ log: true, eye: true }); f.prefs({ damageFloatsEnabled: false }); f.view.onCue(hit());
+  assert.equal(f.log.children.length, 0); assert.equal(f.eye.children.length, 1);
+  f.prefs({});
+  for (let i = 0; i < 100; i++) f.view.onCue(hit({ eventId: `fixture:${i}` }));
+  assert.equal(f.view.size(), 36); assert.equal(f.frames.length, 1);
+  f.flags({ log: false, eye: false }); f.at(1100);
+  assert.ok([...f.log.children, ...f.eye.children].every(n => n.style.visibility === 'hidden'));
+  f.view.clear(); f.at(1200);
+  assert.equal(f.view.size(), 0); assert.equal(f.frames.length, 0);
+});
+
+// A layout-aware node: geometry reads and positional style writes land in one ordered log.
+function layoutFixture() {
+  const events = [], frames = [];
+  let prefs = {};
+  class LayoutNode extends Node {
+    constructor() {
+      super();
+      delete this.clientWidth; delete this.clientHeight;
+      this.style = new Proxy({}, { set(target, key, value) {
+        if (['left', 'top', 'transform', 'opacity'].includes(key)) events.push('write');
+        target[key] = value; return true;
+      } });
+    }
+    get clientWidth() { events.push('container'); return 400; }
+    get clientHeight() { events.push('container'); return 300; }
+    get offsetWidth() { events.push('glyph'); return 30; }
+    get offsetHeight() { events.push('glyph'); return 13; }
+  }
+  const log = new LayoutNode();
+  const view = createDamageFxView({ document: { createElement: () => new LayoutNode() }, now: () => 1000,
+    requestFrame: callback => frames.push(callback), logLayer: () => log, settings: () => prefs, layers: () => ({ log: true, eye: false }) });
+  return { view, log, events, frames, prefs: value => { prefs = value; }, frame() { events.length = 0; for (const callback of frames.splice(0)) callback(); } };
+}
+const count = (events, kind) => events.filter(e => e === kind).length;
+
+test('M01 onCue only queues the number; one frame draws them all, every read before every write (Damage.js:480-491,543-660)', () => {
+  const f = layoutFixture();
+  for (let i = 0; i < 3; i++) f.view.onCue(hit({ eventId: `fixture:${i}` }));
+  assert.deepEqual(f.events, [], 'a new number touches neither layout nor position');
+  assert.equal(f.frames.length, 1, 'three numbers share one frame');
+  for (const node of f.log.children) assert.match(node.style.cssText, /visibility:hidden/, 'nothing shows before its first frame');
+  f.frame();
+  assert.deepEqual(f.log.children.map(n => n.style.visibility), ['', '', '']);
+  assert.equal(f.events.lastIndexOf('glyph') < f.events.indexOf('write') && f.events.lastIndexOf('container') < f.events.indexOf('write'), true, f.events.join());
+  assert.equal(count(f.events, 'container'), 2, 'the shared container is measured once a frame');
+  assert.ok(count(f.events, 'write') >= 12);
+});
+
+test('M01 glyph size is cached until it can change: asset load, or the LOG font preferences', () => {
+  const f = layoutFixture();
+  f.view.onCue(hit({ eventId: 'a' })); f.view.onCue(hit({ eventId: 'b' }));
+  f.frame();
+  f.frame();
+  assert.equal(count(f.events, 'glyph'), 0, 'a steady frame re-reads no glyph');
+  f.events.length = 0;
+  f.log.children[0].children[0].children[0].onload();
+  assert.deepEqual(f.events, [], 'a loaded digit does not draw synchronously');
+  f.frame();
+  assert.ok(count(f.events, 'glyph') > 0, 'the loaded number is measured again');
+  const reloaded = count(f.events, 'glyph');
+  f.frame();
+  assert.equal(count(f.events, 'glyph'), 0);
+  f.prefs({ damageFloatWeight: 300 });
+  f.frame();
+  assert.ok(count(f.events, 'glyph') >= reloaded * 2, 'a font change measures every number');
+});
+
+test('M01 a layer with no layout yet is measured again on a later frame', () => {
+  const f = fixture(); f.flags({ log: true, eye: false });
+  f.prefs({ damageFloatPositionX: 95, damageFloatScale: 1000 });
+  f.view.onCue(hit());
+  f.at(1000);
+  const log = f.log.children[0];
+  const hiddenLeft = parseFloat(log.style.left);
+  log.offsetWidth = 200; log.offsetHeight = 13;
+  f.at(1000);
+  assert.ok(parseFloat(log.style.left) < hiddenLeft, 'the box measured after the tab opened moves the number inside');
+});
+
+test('font cache invalidation: preferences and loadingdone remeasure already placed numbers', () => {
+  const fonts = new EventTarget(), frames = [], log = new Node();
+  let prefs = { damageFloatFont: 'classic', damageFloatPositionX: 100 }, width = 30, reads = 0;
+  class FontNode extends Node {
+    get offsetWidth() { reads++; return width; }
+    get offsetHeight() { return 13; }
+  }
+  const view = createDamageFxView({ document: { fonts, createElement: () => new FontNode() }, now: () => 1075,
+    requestFrame: callback => frames.push(callback), logLayer: () => log, settings: () => prefs });
+  view.onCue({ kind: 'combo', blue: true, damage: 123456789, entity: 2, t: 1000, final: true });
+  const node = log.children[0], draw = () => { reads = 0; for (const callback of frames.splice(0)) callback(); };
+  const bounded = () => {
+    const scale = Number(node.style.transform.match(/scale\(([^)]+)\)/)[1]);
+    assert.ok(parseFloat(node.style.left) + width * scale / 2 <= 395, 'the new font box stays inside');
+  };
+  draw(); bounded(); draw(); assert.equal(reads, 0);
+  width = 60; prefs = { ...prefs, damageFloatFont: 'rounded' };
+  draw(); assert.ok(reads > 0, 'preference changes invalidate the cache even if CSS tokens are unchanged'); bounded();
+  draw(); assert.equal(reads, 0);
+  width = 90; fonts.dispatchEvent(new Event('loadingdone'));
+  assert.equal(reads, 0, 'font completion only queues, never measures synchronously');
+  draw(); assert.ok(reads > 0, 'a newly loaded face invalidates unchanged family/weight/size'); bounded();
+  draw(); assert.equal(reads, 0);
+  view.clear();
+});
+
+// Hand table from Damage.js:338-341 (ENEMY is OR-ed on), :353-420 (colour, delay, backdrop), :566-588,:634 (motion by type bit).
+const WHITE = [1, 1, 1], RED = [1, 0, 0], YELLOW = [.9, .9, .15];
+const attack = facts => item(1, { eventType: 'ATTACK_ACT', source: facts.skl ? 'rathena.clif.skill_damage' : 'rathena.clif.damage',
+  facts: { s: 2000001, t: 2000002, sk: 'pc', tk: 'mob', sc: 0, tc: 1002, amo: 500, dmo: 288, dmg: 60, dmg2: 0, div: 1, ty: 0, skl: 0, lv: 1, ...facts } });
+const cueOf = (facts, kind = 'hit') => attackActCues(attack(facts), 1000).cues.find(c => c.kind === kind);
+const toPc = { sk: 'pc', tk: 'pc', tc: 0 };
+for (const [name, cue, duration, motion, color, backdrop] of [
+  ['blue skill on a monster', () => cueOf({ ty: 8, skl: 413 }), 1500, 'title', WHITE, true],
+  ['blue skill on a player', () => cueOf({ ty: 8, skl: 413, ...toPc }), 1500, 'title', RED, false],
+  ['plain hit on a monster', () => cueOf({}), 1500, 'arc', WHITE, false],
+  ['plain hit on a player', () => cueOf(toPc), 1500, 'arc', RED, false],
+  ['critical on a monster', () => cueOf({ ty: 10 }), 1500, 'arc', YELLOW, true],
+  ['critical on a player', () => cueOf({ ty: 10, ...toPc }), 1500, 'arc', RED, false],
+  ['MISS by a player', () => cueOf({ dmg: 0 }), 800, 'miss', RED, false],
+  ['MISS by a monster', () => cueOf({ dmg: 0, s: 110000123, t: 2000001, sk: 'mob', tk: 'pc', sc: 1002, tc: 0 }), 800, 'miss', WHITE, false],
+  ['yellow total on a monster', () => cueOf({ ty: 8, div: 2 }, 'combo'), 3000, 'title', YELLOW, false],
+  ['Lucky on a player is an attachment, not a Damage.add', () => cueOf({ ty: 11, dmg: 0, ...toPc }, 'lucky'), 800, 'miss', WHITE, false],
+]) {
+  test(`M03 ATTACK_ACT -> view, colour and motion are orthogonal: ${String(name)}`, () => {
+    const f = fixture(); f.flags({ log: true, eye: false });
+    const c = cue();
+    assert.ok(c, 'the real timeline emits this cue');
+    f.view.onCue({ ...c, t: 1000, final: true });
+    const node = f.log.children[0];
+    assert.equal(node.style.color, `rgb(${color.map(v => v * 255).join(',')})`);
+    f.at(1000 + duration * .05);
+    const [x, y, z] = node.dataset.damagePosition.split(',').map(Number), p = .05;
+    if (motion === 'title') { assert.deepEqual([x, y, z], [0, 0, 7.05]); close(Number(node.dataset.damageScale), 3.5); }
+    if (motion === 'arc') { close(x, p * 4); close(y, -p * 4); close(Number(node.dataset.damageScale), (1 - p) * 4); }
+    if (motion === 'miss') { assert.deepEqual([x, y], [0, 0]); close(z, 3.5 + p * 7); close(Number(node.dataset.damageScale), .5); }
+    assert.equal(node.children.some(n => /(critical-bg|bluemsg-3)\.png$/.test(n.src ?? '')) || node.dataset.damageFallback === 'bluemsg:3', backdrop, 'backdrop');
+    f.at(1000 + duration); assert.equal(f.view.size(), 1, 'still alive at its last moment');
+    f.at(1001 + duration); assert.equal(f.view.size(), 0, `gone after ${String(duration)} ms`);
+  });
+}
+
+test('M03 a player hit by a blue skill keeps original digits: no blue backdrop means no missing asset', () => {
+  const f = fixture(); f.flags({ log: true, eye: false });
+  f.view.onCue({ ...cueOf({ ty: 8, skl: 413, ...toPc }), t: 1000 });
+  const node = f.log.children[0];
+  assert.equal(node.dataset.damageFallback, undefined);
+  assert.deepEqual(node.children.map(n => n.children[0]?.src), ['/ro/client/damage/number-6.png', '/ro/client/damage/number-0.png']);
+  assert.equal(node.dataset.damageType, 'blueCombo');
+});
+
+test('M03 a player hit by a multi-hit blue skill cuts intermediate titles like any COMBO_B', () => {
+  const f = fixture(); f.flags({ log: true, eye: false });
+  const cues = attackActCues(attack({ ty: 8, skl: 413, div: 2, ...toPc }), 1000).cues.filter(c => c.kind === 'hit');
+  assert.deepEqual(cues.map(c => [c.blue, c.final]), [[true, false], [true, true]]);
+  f.view.onCue({ ...cues[0], t: 1000 });
+  f.at(1225); assert.equal(f.view.size(), 1, 'perc .15 still shows');
+  f.at(1226); assert.equal(f.view.size(), 0, 'Damage.js:577-579 removes a non-final title after perc .15');
+});

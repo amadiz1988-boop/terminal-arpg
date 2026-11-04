@@ -279,7 +279,7 @@ test('B92 actual item action sends one POST on 409, no GET/refresh/resend, then 
     vm.runInContext(appFunction('deliverAppCommand') + appFunction('rejectAppCommand'), real);
     const calls = [], notices = [];
     const context = {action: 'use', trackedIdentity: {binId: 1, itemKey: 'slot', inventoryIndex: 4}, identity: {binId: 1, itemKey: 'slot', inventoryIndex: 4},
-      before: {inventoryGeneration: 9}, experience: null, itemCommand: {commandId: 'c1'}, charId: 7,
+      before: {inventoryGeneration: 9}, experience: null, cardIntent: null, itemCommand: {commandId: 'c1'}, charId: 7,
       scope: {signal: new AbortController().signal, isCurrent: () => true},
       item: {classList: {remove() {}}}, setItemActionNotice: text => notices.push(text),
       StateDelta: real.StateDelta, deliverAppCommand: real.deliverAppCommand, rejectAppCommand: real.rejectAppCommand,

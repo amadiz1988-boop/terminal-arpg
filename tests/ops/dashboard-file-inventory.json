@@ -304,6 +304,14 @@
     "kind": "前端需要"
   },
   {
+    "path": "damage-fx-view.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "damage-fx.mjs",
+    "kind": "前端需要"
+  },
+  {
     "path": "config-setting-tabs.mjs",
     "kind": "伺服器專用"
   },
@@ -436,11 +444,19 @@
     "kind": "伺服器專用"
   },
   {
+    "path": "lobby-eye.mjs",
+    "kind": "前端需要"
+  },
+  {
     "path": "lobby-npc-registry.mjs",
     "kind": "前端需要"
   },
   {
     "path": "lobby-showcase-layout.json",
+    "kind": "前端需要"
+  },
+  {
+    "path": "lobby-rotate-diag.mjs",
     "kind": "前端需要"
   },
   {
@@ -529,6 +545,14 @@
   },
   {
     "path": "npc-visual-manifest.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-eye-damage.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-eye-post.js",
     "kind": "前端需要"
   },
   {
