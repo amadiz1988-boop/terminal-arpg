@@ -25,6 +25,32 @@ test('unknown names and cycles are refused instead of guessed', () => {
   assert.throws(() => loadDashboardCore({files: 'state-delta'}), /files must be an array/);
 });
 
+test('unknown option keys are refused with the allowed keys before loading anything', () => {
+  for (const key of ['mode', 'autoRequire', 'contex', 'typo', Symbol('option')]) {
+    const context = {setTimeout, clearTimeout};
+    const options = {files: ['state-delta'], context};
+    Object.defineProperty(options, key, {value: key === 'mode' ? 'process-global' : undefined});
+    assert.throws(() => loadDashboardCore(options), error => {
+      assert.ok(error instanceof TypeError);
+      assert.ok(error.message.includes(String(key)), 'the unknown key is identified');
+      assert.match(error.message, /allowed keys: files, context, overrides, autoRequires, table, root/);
+      return true;
+    }, `unknown option ${String(key)} must throw`);
+    assert.equal(vm.isContext(context), false, 'invalid options have no context side effects');
+    assert.equal(context.StateDelta, undefined);
+  }
+});
+
+test('all known option keys still load the requested script in the caller context', () => {
+  const context = ctx();
+  const loaded = loadDashboardCore({files: ['state-delta'], context, overrides: {}, autoRequires: false,
+    table: CORE_SCRIPTS, root: new URL('../ops/ro-stack/dashboard/', import.meta.url)});
+  assert.equal(loaded.context, context);
+  assert.deepEqual(loaded.order, ['state-delta']);
+  assert.equal(typeof loaded.StateDelta.project, 'function');
+  assert.equal(loaded.StateDelta.skillFamily, undefined);
+});
+
 test('private context by default: the node process gets no dashboard global', () => {
   const before = Object.keys(globalThis).sort();
   const loaded = loadDashboardCore({files: ['state-delta-commands']});

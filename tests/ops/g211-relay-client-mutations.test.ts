@@ -1,5 +1,6 @@
 import {describe, expect, it} from 'vitest';
-import {readFileSync, mkdirSync, writeFileSync} from 'node:fs';
+import {readFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
 import {progressChild} from '../../scripts/lib/progress-child.mjs';
 import {waitForFreeMemorySync} from '../../scripts/lib/resource-wait.mjs';
 import {fileURLToPath} from 'node:url';
@@ -134,22 +135,25 @@ describe('G211 client reverse mutations (in memory only)', () => {
         return String(file)===target||String(file)===filename ? mutate(String(value)) : value;};
       syncBuiltinESMExports();
       registerHooks({load(url,context,next){const result=next(url,context);return url===target?{...result,source:mutate(String(result.source))}:result;}});`;
-    const temp = path.join(path.dirname(root), 'tmp-client-mutations', mutation.name);
-    mkdirSync(temp, {recursive: true});
-    const env: NodeJS.ProcessEnv = {...process.env, TEMP: temp, TMP: temp, TMPDIR: temp};
-    delete env.NODE_TEST_CONTEXT;
-    const started = Date.now();
-    const child = await progressChild(process.execPath, ['--max-old-space-size=1024',
-      '--import=data:text/javascript;base64,' + Buffer.from(hook).toString('base64'),
-      '--test', '--test-concurrency=1', '--test-timeout=120000', '--test-name-pattern=' + mutation.pattern,
-      path.join(root, 'scripts', mutation.suite)], {cwd: root, env, encoding: 'utf8', maxBuffer: 2 * 1024 * 1024, windowsHide: true});
-    const output = (child.stdout ?? '') + (child.stderr ?? '');
-    writeFileSync(path.join(path.dirname(root), 'client-mutant-' + mutation.name + '.log'), output);
-    expect(child.error).toBeUndefined();
-    expect(child.status, output).toBe(1);
-    expect(output).not.toMatch(/SyntaxError|ReferenceError|TypeError|ERR_TEST_TIMEOUT/);
-    expect(output).toMatch(/AssertionError/);
-    expect(output).toContain(mutation.expected);
-    console.log(`KILLED ${mutation.name} assertionFAIL=1 elapsedMs=${Date.now() - started}`);
+    const tempRoot = process.env.G211_TEST_TMP_ROOT || tmpdir();
+    mkdirSync(tempRoot, {recursive: true});
+    const temp = mkdtempSync(path.join(tempRoot, 'g211-client-' + mutation.name + '-'));
+    try {
+      const env: NodeJS.ProcessEnv = {...process.env, TEMP: temp, TMP: temp, TMPDIR: temp};
+      delete env.NODE_TEST_CONTEXT;
+      const started = Date.now();
+      const child = await progressChild(process.execPath, ['--max-old-space-size=1024',
+        '--import=data:text/javascript;base64,' + Buffer.from(hook).toString('base64'),
+        '--test', '--test-concurrency=1', '--test-timeout=120000', '--test-name-pattern=' + mutation.pattern,
+        path.join(root, 'scripts', mutation.suite)], {cwd: root, env, encoding: 'utf8', maxBuffer: 2 * 1024 * 1024, windowsHide: true});
+      const output = (child.stdout ?? '') + (child.stderr ?? '');
+      writeFileSync(path.join(temp, 'client-mutant-' + mutation.name + '.log'), output);
+      expect(child.error).toBeUndefined();
+      expect(child.status, output).toBe(1);
+      expect(output).not.toMatch(/SyntaxError|ReferenceError|TypeError|ERR_TEST_TIMEOUT/);
+      expect(output).toMatch(/AssertionError/);
+      expect(output).toContain(mutation.expected);
+      console.log(`KILLED ${mutation.name} assertionFAIL=1 elapsedMs=${Date.now() - started}`);
+    } finally {rmSync(temp, {recursive: true, force: true});}
   }, 0);
 });
