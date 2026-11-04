@@ -106,6 +106,12 @@ for (const [reasonCode, notice] of [
       assert.deepEqual(result.observers, []);
       assert.deepEqual(result.inventory, [CARD, ARMOR]);
       assert.equal(result.requests.length, 1, 'refusal must not retry or refresh');
+      assert.deepEqual(result.selection, {itemKey: '', binId: null, inventoryIndex: null},
+        'a rejected card intent cannot hijack the next ordinary equipment action');
+      await fixture.doubleClick(ARMOR);
+      const ordinary = await fixture.snapshot();
+      assert.equal(ordinary.requests.length, 2);
+      assert.equal(ordinary.requests[1].body.action, 'equip');
     } finally { await fixture.close(); }
   });
 }
@@ -140,6 +146,46 @@ for (const {action, item, after, notice} of [
     } finally { await fixture.close(); }
   });
 }
+
+test('a pending card source cannot reopen its dialog before settlement', async () => {
+  const fixture = await createCardInsertFixture(browser);
+  try {
+    const request = await cardRequest(fixture);
+    await fixture.doubleClick(CARD);
+    const pending = await fixture.snapshot();
+    assert.equal(pending.dialogHidden, true);
+    assert.equal(pending.requests.length, 1);
+    assert.equal(pending.notice, '此道具操作仍在伺服器確認中');
+    await fixture.push({commandId: request.body.commandId, charId: 7,
+      action: 'card_insert', status: 'REJECTED', reasonCode: 'card_incompatible'});
+    assert.deepEqual((await fixture.snapshot()).selection, {itemKey: '', binId: null, inventoryIndex: null});
+  } finally { await fixture.close(); }
+});
+
+test('settling card A preserves the newer card B dialog and its own insertion intent', async () => {
+  const secondCard = {...CARD, binId: 102, itemKey: 'second-card-4001', inventoryIndex: 13};
+  const fixture = await createCardInsertFixture(browser, {inventory: [CARD, secondCard, ARMOR]});
+  try {
+    const request = await cardRequest(fixture);
+    await fixture.doubleClick(secondCard);
+    const selected = await fixture.snapshot();
+    assert.equal(selected.dialogHidden, false);
+    assert.equal(selected.selection.itemKey, secondCard.itemKey);
+    await fixture.push({commandId: request.body.commandId, charId: 7,
+      action: 'card_insert', status: 'CONFIRMED'},
+    [{...CARD, amount: 1}, secondCard, {...ARMOR, cardIds: [4001, 0, 0, 0]}]);
+    const settled = await fixture.snapshot();
+    assert.deepEqual(settled.selection, selected.selection, 'an older result cannot clear a newer selection');
+    assert.equal(settled.dialogHidden, false);
+    await fixture.choose();
+    const sent = await fixture.snapshot();
+    assert.equal(sent.requests.length, 2);
+    assert.equal(sent.requests[1].body.action, 'card');
+    assert.notEqual(sent.requests[1].body.commandId, request.body.commandId);
+    assert.equal(sent.requests[1].body.itemKey, secondCard.itemKey);
+    assert.equal(sent.requests[1].body.inventoryIndex, secondCard.inventoryIndex);
+  } finally { await fixture.close(); }
+});
 
 // Both probes require their unmutated public behavior to pass first. A red baseline is not a killed mutant.
 // The coordinator runs these only after the product fix; all transforms affect loaded ASTs in memory.

@@ -73,15 +73,19 @@ export async function createCardInsertFixture(browser, {inventory = [CARD, ARMOR
     await page.setContent('<main id="inventory"></main><p id="itemNotice"></p><p id="equipmentItemNotice"></p>'
       + '<section id="cardMergeDialog" class="hidden"><h2 id="cardMergeTitle"></h2>'
       + '<div id="cardMergeList"></div><button id="cardMergeClose">關閉</button><button id="cardMergeCancel">取消</button></section>');
-    await page.evaluate(({items, commandId}) => {
+    await page.evaluate(({items, commandIds}) => {
       globalThis.fixtureItems = items;
       globalThis.fixtureRequests = [];
       globalThis.fixtureErrors = [];
       // about:blank is not a secure context; supply only the missing platform UUID facility.
-      if (!crypto.randomUUID) crypto.randomUUID = () => commandId;
+      if (!crypto.randomUUID) crypto.randomUUID = () => {
+        const id = commandIds.shift();
+        if (!id) throw Error('Fixture UUID pool exhausted');
+        return id;
+      };
       addEventListener('error', event => globalThis.fixtureErrors.push(event.message));
       addEventListener('unhandledrejection', event => globalThis.fixtureErrors.push(String(event.reason)));
-    }, {items: inventory, commandId: randomUUID()});
+    }, {items: inventory, commandIds: Array.from({length: 16}, () => randomUUID())});
     for (const name of resolveOrder(['state-delta-commands']))
       await page.addScriptTag({content: read(CORE_SCRIPTS[name].file)});
     await page.addScriptTag({content: read('item-optimistic.js')});
