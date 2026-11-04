@@ -8528,7 +8528,7 @@
     "stale_revision",
     "storage_error"
    ],
-   "resultFrame": false,
+   "resultFrame": true,
    "approx": true,
    "terminalWriters": [
     "src/map/persistent_agent_state.cpp::persistent_agent_state_confirm_legacy_teleport"
@@ -8537,10 +8537,13 @@
     "CONFIRMED"
    ],
    "terminalFixture": {
-    "status": "legacy",
-    "reason": "no-native-result",
-    "owner": "N-RESULT",
-    "until": "2026-11-02"
+    "status": "wired",
+    "handler": "src/map/persistent_agent_travel.cpp::process_world_map_teleport",
+    "driver": "tools/pa-command-contract/test-world-map-teleport-terminal.py",
+    "cases": {
+     "CONFIRMED": "test_world_map_teleport_terminal",
+     "REJECTED": "test_world_map_teleport_terminal"
+    }
    }
   }
  },
@@ -8677,7 +8680,6 @@
   "talk_to_npc",
   "test_fixture_atcommand",
   "unequip_item",
-  "use_item",
-  "world_map_teleport"
+  "use_item"
  ]
 }
