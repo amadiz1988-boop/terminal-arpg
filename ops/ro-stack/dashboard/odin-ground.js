@@ -4,7 +4,7 @@
   'use strict';
   const LIMITS = Object.freeze({ dataBytes:8*1024*1024, textureBytes:32*1024*1024,
     indexBytes:128*1024, textureCount:512, surfaces:1024*1024, tiles:131072,
-    radius:7, windowTiles:8, rasterTiles:10, tilesPerFrame:4, slowRingTilesPerFrame:2, releasesPerFrame:2, cacheSide:700, cacheBytes:700*700*4 });
+    radius:7, windowTiles:8, rasterTiles:10, tilesPerFrame:4, slowRingTilesPerFrame:3, releasesPerFrame:2, cacheSide:700, cacheBytes:700*700*4 });
   const Y_SCALE = 0.766044443, TIE_NUDGE = -1/1024;
   const project = (dx, dy, pxPerCell = 35) => ({x:dx*pxPerCell,y:-dy*pxPerCell*Y_SCALE || 0});
   const layoutPath = path => typeof path === 'string' && /^\/ro\/client\/ground\/layouts\/[a-z\d-]+\.json$/.test(path);

@@ -341,7 +341,7 @@ test('slow continuous diagonal walking spreads look-ahead paints across frames',
       return rows;
     });
     assert.ok(rows.some(r=>r.paints>0),'the path must actually prepare new cells');
-    assert.ok(rows.every(r=>r.paints<=2),'slow walking prepares at most two ring cells a frame');
+    assert.ok(rows.every(r=>r.paints<=3),'slow walking prepares at most three ring cells a frame');
     assert.ok(rows.every(r=>r.ok),'continuous walking must keep the completed ground visible');
     assert.ok(rows.every(r=>r.wrong.length===0),'prepared windows must retain exact pixels');
   });
