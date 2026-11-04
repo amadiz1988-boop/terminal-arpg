@@ -116,6 +116,7 @@ test('damage numbers stay inside the frame at RBL size in a real browser', { tim
       await page.goto(`http://127.0.0.1:${fixture.server.address().port}/`, { waitUntil: 'networkidle' });
       if (viewport.insets) await (await page.context().newCDPSession(page)).send('Emulation.setSafeAreaInsetsOverride', { insets: viewport.insets });
       // No backend: once the login probe has settled, show the game shell as top-bar-browser-checks' openPage does.
+      await page.waitForFunction(() => !!document.getElementById('game'));
       await page.evaluate(() => { document.getElementById('auth')?.classList.add('hidden'); document.getElementById('game').classList.remove('hidden'); });
       await openPreview(page);
 
@@ -161,6 +162,59 @@ test('damage numbers stay inside the frame at RBL size in a real browser', { tim
   } finally { await fixture.close(); }
 });
 
+// R5: actual Chromium fonts, through public onCue/render. No fake widths or calls to the cache helper.
+test('font cache: fallback, applied family/weight/size, preferences and loadingdone all refit without clipping', { timeout: 35000 }, async () => {
+  const fixture = await createDashboardFixture();
+  try {
+    const page = await fixture.browser.newPage({ viewport: { width: 390, height: 844 } });
+    await page.goto(`http://127.0.0.1:${fixture.server.address().port}/`, { waitUntil: 'networkidle' });
+    const result = await page.evaluate(async () => {
+      const { createDamageFxView } = await import('/damage-fx-view.mjs');
+      const container = document.createElement('div');
+      container.style.cssText = 'position:fixed;left:0;top:200px;width:340px;height:418px;overflow:hidden;font:400 13px Arial;--damage-float-family:Arial';
+      document.body.append(container);
+      const prefs = { damageFloatScale: 500, damageFloatPositionX: 100, damageFloatPositionY: 50, damageFloatWeight: 800, damageFloatFont: 'classic' };
+      const view = createDamageFxView({ document, now: () => 0, requestFrame: () => {}, logLayer: () => container, settings: () => prefs });
+      view.onCue({ kind: 'combo', blue: true, damage: 123456789, entity: 20, t: 0, final: true });
+      const node = container.firstElementChild, samples = [];
+      const snap = label => {
+        view.render(75);
+        const b = node.getBoundingClientRect(), p = container.getBoundingClientRect();
+        samples.push({ label, width: node.offsetWidth, left: b.left - p.left, right: b.right - p.left, top: b.top - p.top, bottom: b.bottom - p.top, font: getComputedStyle(node).font });
+      };
+      const fallbackWidth = node.offsetWidth;
+      snap('first styled frame'); snap('cached styled frame');
+      container.style.setProperty('--damage-float-family', 'Courier New'); snap('changed actual family');
+      // Size can also change when a missing digit switches to text; it belongs in the cache key.
+      node.style.fontSize = '18px'; snap('changed actual size');
+      prefs.damageFloatWeight = 400; snap('weight 400');
+      prefs.damageFloatWeight = 900; snap('weight 900');
+      // A delayed face keeps exactly the same CSS family string while replacing its fallback metrics.
+      container.style.setProperty('--damage-float-family', 'DamageCacheLoaded, Courier New');
+      node.style.fontSize = '13px'; snap('unloaded face fallback');
+      const face = new FontFace('DamageCacheLoaded', 'local("Arial")', { weight: '900' });
+      document.fonts.add(face);
+      const loaded = new Promise(resolve => document.fonts.addEventListener('loadingdone', resolve, { once: true }));
+      await document.fonts.load('900 13px DamageCacheLoaded');
+      await loaded;
+      snap('loadingdone actual face'); snap('cached loaded face');
+      view.clear(); container.remove(); document.fonts.delete(face);
+      return { fallbackWidth, samples };
+    });
+    console.log('FONT_CACHE ' + JSON.stringify(result));
+    const byName = Object.fromEntries(result.samples.map(s => [s.label, s]));
+    assert.notEqual(result.fallbackWidth, byName['first styled frame'].width, 'fixture starts in a narrower fallback weight');
+    assert.notEqual(byName['cached styled frame'].width, byName['changed actual family'].width, 'real family metrics differ');
+    assert.notEqual(byName['changed actual family'].width, byName['changed actual size'].width, 'real font size differs');
+    assert.notEqual(byName['unloaded face fallback'].width, byName['loadingdone actual face'].width, 'real font loading replaces fallback metrics');
+    for (const sample of result.samples) {
+      assert.ok(sample.left >= 0 && sample.right <= 340 && sample.top >= 0 && sample.bottom <= 418, `${sample.label} clipped: ${JSON.stringify(sample)}`);
+      within(sample.right, 335, `${sample.label} refits to the five-pixel inset`);
+    }
+    await page.close();
+  } finally { await fixture.close(); }
+});
+
 // M01/M02 through the page's own globals and the app's real project wrapper, on real layout.
 test('real page: a new number forces no layout and only appears on its frame; a placed eye number outlives its entity', { timeout: 35000 }, async () => {
   const fixture = await createDashboardFixture();
@@ -168,6 +222,7 @@ test('real page: a new number forces no layout and only appears on its frame; a 
     const page = await fixture.browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
     await serveAssets(page);
     await page.goto(`http://127.0.0.1:${fixture.server.address().port}/`, { waitUntil: 'networkidle' });
+    await page.waitForFunction(() => !!document.getElementById('game'));
     await page.evaluate(() => { document.getElementById('auth')?.classList.add('hidden'); document.getElementById('game').classList.remove('hidden'); });
     await page.waitForFunction(() => typeof combatCueSinks !== 'undefined' && !!combatCueSinks?.damage);
     await page.evaluate(() => document.querySelector('[data-tab=hunt]')?.click());
