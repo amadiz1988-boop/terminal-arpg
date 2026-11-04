@@ -188,7 +188,8 @@ function watchListContrast(list, getStage) {
   };
   const sync = () => {
     if (frame !== null) { video?.cancelVideoFrameCallback(frame); frame = null; }
-    const next = getStage()?.querySelector('video.lobby-film-reaction.is-on, video:not(.lobby-film-reaction)') ?? null;
+    const scene = getStage();
+    const next = scene?.querySelector('video.lobby-film-reaction.is-on') ?? scene?.querySelector('video:not(.lobby-film-reaction)') ?? null;
     if (next !== video) {
       for (const event of events) video?.removeEventListener(event, schedule);
       video = next;
