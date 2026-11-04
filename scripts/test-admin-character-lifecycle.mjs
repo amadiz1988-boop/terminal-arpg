@@ -104,6 +104,11 @@ test('unload of a real resident character: backup, audit, queued; the audit name
   assert.ok(admitted, 'admission audit row'); assert.match(admitted, /'operator-1'/); assert.match(admitted, /admin_character_unload/);
   assert.match(admitted, new RegExp(`,${CHAR},`)); assert.match(admitted, new RegExp(requestId));
   assert.ok(db.audits.some(q => q.includes("'QUEUED'")), 'queued audit row');
+  const beforeState = admitted.match(/'ADMITTED',\s*'([^']+)'/);
+  assert.ok(beforeState, 'before_state_json is persisted in the admission audit');
+  assert.deepEqual(JSON.parse(beforeState[1]), { accountId: ACCOUNT, revision: 7,
+    controlOwner: 'SERVER_AGENT', ownershipState: 'SERVER_AGENT', runtimeState: 'ACTIVE',
+    agentEnabled: true, online: true, resident: true, pendingCommands: 0, agentMode: 'AUTO_FARM', targetMap: 'pay_dun01' });
 });
 
 test('result after Native finishes: UNLOADED only when offline and not resident; hunt intent still in the row', { timeout: 30000 }, async t => {
@@ -128,6 +133,13 @@ test('reload restores residency: queued without a backup, RELOADED with the orig
   const { status, value } = await reload({ accountId: ACCOUNT, requestId });
   assert.equal(status, 202); assert.equal(value.state, 'QUEUED'); assert.equal(value.operation, 'reload');
   assert.equal(db.commands.get(requestId).action, 'admin_character_reload');
+  const admitted = db.audits.find(q => q.includes("'ADMITTED'"));
+  assert.ok(admitted, 'reload admission audit row');
+  const beforeState = admitted.match(/'ADMITTED',\s*'([^']+)'/);
+  assert.ok(beforeState, 'before_state_json is persisted before reloading');
+  assert.deepEqual(JSON.parse(beforeState[1]), { accountId: ACCOUNT, revision: 7,
+    controlOwner: 'SERVER_AGENT', ownershipState: 'SERVER_AGENT', runtimeState: 'INACTIVE',
+    agentEnabled: false, online: false, resident: false, pendingCommands: 0, agentMode: 'AUTO_FARM', targetMap: 'pay_dun01' });
   assert.deepEqual(await backups(dir), []);
   db.commands.get(requestId).status = 'CONFIRMED';
   assert.equal((await result(requestId)).value.state, 'PENDING');
@@ -230,6 +242,10 @@ test('same request id replays the first outcome: no second backup, write or wake
   assert.equal(again.status, 202); assert.equal(again.value.commandStatus, 'QUEUED');
   assert.equal(db.commands.size, 1); assert.equal(db.wakes.length, 1);
   assert.equal(db.order.filter(step => step.startsWith('backup:')).length, backupsBefore);
+  const replay = db.audits.filter(q => q.includes("'REPLAY'"));
+  assert.equal(replay.length, 1, 'one audit row for this replay');
+  assert.match(replay[0], /'operator-1'/); assert.match(replay[0], /'admin_character_unload'/);
+  assert.match(replay[0], new RegExp(`,${CHAR},'${body.requestId}'`));
 });
 test('same request id with another operation or character is a conflict', { timeout: 30000 }, async t => {
   const db = world(); const { unload, reload } = await harness(t, db);

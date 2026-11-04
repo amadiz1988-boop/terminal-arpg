@@ -25,6 +25,8 @@ const specs = [
   ['no-pending-check', TRANSPORT, 'if (beforeState.pendingCommands > 0)', 'if (false)', 'unload refused: command in flight'],
   ['no-viewer-check', TRANSPORT, 'assertNotWatched(charId);', '', 'unload refused: a player is watching'],
   ['hidden-tab-blocks', TRANSPORT, 'demand.visibleViewerCount > 0', 'demand.viewerCount > 0', 'a hidden tab is not a watcher'],
+  ['no-replay-audit-call', TRANSPORT, "await record('REPLAY');", '', 'same request id replays the first outcome'],
+  ['audit-no-before-state', TRANSPORT, 'commandId, action, beforeState, result, afterState, timestamp: Date.now()', 'commandId, action, result, afterState, timestamp: Date.now()', 'unload of a real resident character'],
   ['no-admission-audit', TRANSPORT, "await record('ADMITTED', { backupId });", '', 'audit failure stops the unload'],
   ['no-idempotency-conflict', TRANSPORT, "if (Number(priorCharId) !== charId || priorAction !== action) throw new AdminRecoveryError(409, 'idempotency_conflict');", '', 'same request id with another operation'],
   ['no-wake', TRANSPORT, 'wake(charId);', '', 'unload of a real resident character'],

@@ -163,3 +163,14 @@ node ops/ro-stack/admin-character-lifecycle-cli.mjs status --char-id <id> --requ
 ```
 
 CLI 一次只發一個請求（不輪詢），走 127.0.0.1:`RO_DASHBOARD_PORT`（預設 8788）與 `RO_LOCAL_ADMIN_TOKEN`。已知限制：reload 的狀態更新成功但載入失敗時，角色會是 `agent_enabled=1` 且沒有 runtime，再送 reload 被拒，要等 map 重啟依意圖載回（與 fixture_reload 相同）。
+
+### 部署後驗收與玩家呈現
+
+先部署 Native，再部署 Web。**先用已核實 is_test=1 的角色走上列新 `/api/admin/characters/:charId/unload|reload` 路由**，不是舊 `/api/admin/test-fixture/*`（舊路由會清掛機意圖，不能驗證本功能）。先備妥 resident、fd=0、account 相符、沒有可見觀看者與未完成指令的角色，記錄 agent_mode／target_map／target_rules。
+
+1. unload 後手動查結果為 UNLOADED，核對 `char.online=0`、runtime 移除、備份五組角色列存在、Web／Native audit；重送同 UUID 應增加 REPLAY audit、不重複備份／排隊。
+2. 下線期間再打開該角色的玩家頁，記錄實際文字與可操作項目；不把按「進入遊戲」當作已恢復常駐的證據。
+3. reload 後手動查結果為 RELOADED，核對 resident 與原掛機意圖／實際掛機恢復；account 不符、無 admin 身分、非常駐、正在觀看等反向條件仍拒絕。
+4. is_test 新路徑全部過關後，才由中控依真人授權與備份／audit 條件選真人重做同一流程；舊 GM fixture 對真人仍須 403。
+
+**讀碼確認的呈現（未實機，不是新增 UI）**：角色仍留在選角列表，進入按鈕不依 online／resident 停用。新開遊戲頁尚無 Native 行為時，提示「正在讀取角色即時狀態」，開始／停止掛機停用，頂部狀態隱藏；不是固定顯示「離線」或「已卸載」（`dashboard.mjs:5390`、`dashboard/app.js:7916,8118,8622`、`dashboard/state-delta.js:780-800`）。原有頁面收到 gone 會保留先前行為（`dashboard/state-delta.js:368`），可能仍有舊狀態；`not_resident` 的原因文字是「角色目前不在線上，請稍後再試」，只有走到該原因分支才顯示。以上各情境都須在 is_test 階段實測，未證明整頁所有操作都被禁止，也不代表玩家可以自行 reload。
