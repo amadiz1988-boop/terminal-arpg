@@ -120,6 +120,8 @@ worker 只在換裝準備時解 SPR／ACT、套盤與建立圖集。指定色的
 
 圖集普通頁為 512×512 RGBA（1 MiB），超尺寸單一 cell 可用獨占 exact-size 頁。R7c 正確性例外：0<ACT alpha<255 的 cell 也用 exact-size、來源原點為零的獨占頁；2px 透明 gutter 的公開合成探針仍有逐 byte 差異，獨占頁才一致。alpha 照舊在 main draw 套用，不增加每幀工作，這些頁同樣計入 96 MiB ledger；部件頁按 SPR hash／PAL／tint variant 共用並記 refcount，選擇性頭部合併頁每外觀最多 6 MiB。主緒在發 build RPC 前 reserve worker 上限（最多 48 MiB），回覆時 settle 成實際頁／程式 bytes；worker 下載、解碼、metadata、暫存面與圖集也在該 reservation 內，另有有界 PAL allowance。主緒總 ledger ≤96 MiB，snapshot 回報 totalBytes／peakBytes／workerPeakBytes／looks／pages。每 10 秒在 rAF 外回收無 ownership 且閒置滿 30 秒的資源，每批最多 5 筆；不足先回收無人使用資源，再丟選擇性頭部合併，仍不足則拒絕新建，畫面使用中的部件頁不可回收。dispose／晚到 stage／重複頁均關閉不再擁有的 bitmap；不是多個 loader 或 legacy loader 的全域共享帳。
 
+R7d：main 在接收 worker stage 的 rAF 外 message task 內，將每張新 ImageBitmap 縮畫至暫時的 1×1 OffscreenCanvas 一次，之後才原子公開該 stage；base、頭部最佳化及 PAL refresh 共用此接線，共用已採用頁不重畫。預熱計入 prepare／settled，臨時 4-byte 像素面先 reserve、完成即清零尺寸並移出 ledger；不在 actor.draw／update 增加工作。這是針對首次上傳成本推定的預熱，不宣稱已證明 Chromium 內部成因或效能已過關。
+
 原廠偏離：roBrowser 快取整檔 frame texture／palette；本實作以 worker 分頁圖集與 typed array 適配 Canvas2D、96 MiB 帳與自訂每幀關卡，另做有限且無損的相鄰頭部合併。這些不是原廠已有的實作。
 
 原廠固定快照 b6ee6af55cf9：`EntityAction.js:159–173`（13組）；`Sprite.js:49–168,357–415`（格式／像素／盤）；`Action.js:48–163`（格／層／錨點／間隔）；`Core/Client.js:357–372`（PAL）；`EntityRender.js:763–789,872–875`（fallback／方向／格／anchor）、`:327,379–515`（深度順序）。此處路徑分別位於 `src/Renderer/Entity/`、`src/Loaders/`、`src/Core/`。

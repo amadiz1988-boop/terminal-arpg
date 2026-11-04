@@ -128,7 +128,7 @@ export async function warmupAssertions(){
     getContext(kind){assert.equal(kind,'2d');return {drawImage(image,...args){assert.equal(receiving,true,'warmup runs in the worker message task, not RAF');assert.equal(image.closed,0);assert.deepEqual(args,[0,0,1,1]);warmed.set(image,(warmed.get(image)??0)+1);}};}
   }});
   const worker=scriptedWorker({automatic:false}),loader=createRawAppearanceLoader({rootUrl:'https://fixture.invalid/root.aaaaaaaaaaaaaaaa.json',workerFactory:()=>worker,autoCollect:false});
-  const ctx=fakeContext(),draw=ctx.drawImage;ctx.drawImage=function(image,...args){assert.equal(warmed.get(image),1,'each new atlas page is warmed exactly once before first display');return Reflect.apply(draw,this,[image,...args]);};
+  const ctx=fakeContext(),draw=Object.getOwnPropertyDescriptor(ctx,'drawImage').value;ctx.drawImage=function(image,...args){assert.equal(warmed.get(image),1,'each new atlas page is warmed exactly once before first display');return Reflect.apply(draw,this,[image,...args]);};
   const actor=createRawAppearanceActor({loader,ctx});
   const deliver=(request,kind)=>{receiving=true;try{return worker.stage(request,kind);}finally{receiving=false;}};
   try{

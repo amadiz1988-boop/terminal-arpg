@@ -4,7 +4,7 @@ const fixture=new URL('./fixtures/appearance-raw-browser-case.mjs',import.meta.u
 const actorFixture=new URL('./fixtures/appearance-raw-actor-case.mjs',import.meta.url).href;
 const workerTest=new URL('./appearance-raw-worker.test.ts',import.meta.url).href;
 const moduleUrl=(name:string)=>new URL('../../ops/ro-stack/dashboard/appearance-raw-'+name+'.mjs',import.meta.url).href;
-// DESIGN §6.5's 23 behavior mutants plus ownership and partial-alpha regressions.
+// DESIGN §6.5's 23 behavior mutants plus ownership, partial-alpha and warmup regressions.
 // Product sources are never written.
 // Pixel cases execute the same real Worker/all-frame independent oracle as CI.
 const mutations=[
@@ -33,8 +33,9 @@ const mutations=[
   ['23 loosen decoded binary caps F5','binary','bytes.length <= RAW_DECODED_LIMITS[type]','bytes.length <= RAW_DECODED_LIMITS[type]*2','r6F5Assertions'],
   ['24 in-flight shared page is not pinned','loader','for(const page of borrowed)page.refs++;','for(const page of borrowed)void page;','inFlightSharingAssertions'],
   ['25 partial alpha cell is packed into shared page','program','const isolated=cell.color?.[3]>0&&cell.color[3]<255;','const isolated=false;','pixels'],
+  ['26 new pages are displayed without warmup','loader','for(const page of inserted)warmContext.drawImage(page.image,0,0,1,1);','for(const page of inserted)void page;','warmupAssertions'],
 ];
-const baseline=['browserAssertions','skipAssertions','programAssertions','r6F1Assertions','r6F3Assertions','r6F4Assertions','r6F5Assertions','actorAssertions','lifecycleAssertions','sharingAssertions','inFlightSharingAssertions','lateAssertions','pressureAssertions','initAssertions'];
+const baseline=['browserAssertions','skipAssertions','programAssertions','r6F1Assertions','r6F3Assertions','r6F4Assertions','r6F5Assertions','actorAssertions','lifecycleAssertions','sharingAssertions','inFlightSharingAssertions','lateAssertions','pressureAssertions','initAssertions','warmupAssertions'];
 for(const [name,module,from,to,probe] of [['baseline','','','',''],...mutations])it(`raw R7 registerHooks ${name}`,()=>{
   const script=`import assert from 'node:assert/strict';import {registerHooks,stripTypeScriptTypes} from 'node:module';import {readFileSync} from 'node:fs';
   const target=${JSON.stringify(module?moduleUrl(module):'')},from=${JSON.stringify(from)},to=${JSON.stringify(to)},testUrl=${JSON.stringify(workerTest)};

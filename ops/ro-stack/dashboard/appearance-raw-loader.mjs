@@ -42,12 +42,21 @@ export function createRawAppearanceLoader({rootUrl,budgetBytes=96*1048576,worker
   function spend(tx,key,bytes,close){if(bytes>tx.remaining)throw Error('MEMORY_BUDGET');tx.remaining-=bytes;ledger.settle(tx.key,tx.remaining);ledger.reserve(key,bytes,true,close);}
   function install(row,result,tx){
     if(disposed||!looks.has(row.key)){closeReply(result);return;}
-    const inserted=[],handled=new Set();
+    const inserted=[],handled=new Set(),warmKey='warmup:'+tx.key;
+    let warmCanvas;
     try {
       for(const incoming of result.pages){
         if(pages.has(incoming.key)){incoming.image.close();handled.add(incoming.image);continue;}
         const page={...incoming,refs:0,unusedAt:now(),head:incoming.key.startsWith('head:')};
         spend(tx,'page:'+page.key,page.bytes+page.key.length*2,()=>page.image.close());pages.set(page.key,page);inserted.push(page);handled.add(page.image);
+      }
+      // Worker messages are tasks outside RAF. Touch each new bitmap before the
+      // program becomes visible; shared pages have already been warmed by adoption.
+      if(inserted.length){
+        spend(tx,warmKey,4,()=>{if(warmCanvas){warmCanvas.width=0;warmCanvas.height=0;}});
+        warmCanvas=new OffscreenCanvas(1,1);const warmContext=warmCanvas.getContext('2d');
+        if(!warmContext)throw Error('Appearance raw warmup context unavailable');
+        for(const page of inserted)warmContext.drawImage(page.image,0,0,1,1);
       }
       const resources=result.pageKeys.map(key=>{const page=pages.get(key);if(!page)throw Error('missing atlas page');return page;});
       const key=`program:${row.key}:${++sequence}`;spend(tx,key,rawProgramBytes(result.program));
@@ -60,6 +69,7 @@ export function createRawAppearanceLoader({rootUrl,budgetBytes=96*1048576,worker
       }else{const old=row.optimized;row.optimized=view;row.current=view;releaseView(old);}
       row.resolve(row);row.delivered=true;
     }catch(error){for(const page of inserted)if(!page.refs){pages.delete(page.key);ledger.remove('page:'+page.key);}for(const page of result.pages)if(!handled.has(page.image))page.image.close();throw error;}
+    finally{ledger.remove(warmKey);}
   }
   function start(row){
     let tx;row.loading=true;
