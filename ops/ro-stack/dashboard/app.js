@@ -2315,6 +2315,7 @@ function preloadShowcaseSource(source) {
 
 async function preloadCharacterShowcase() {
   if (window.RoAppearanceEnabled) return;
+  if (!characterShowcase.manifest) await loadCharacterShowcase({ preload: false });
   const c = characterShowcase.character;
   if (!characterShowcase.manifest || !c) return;
   const signature = `${c.classId}|${c.sex}|${c.hair}|${JSON.stringify(c.look)}|${characterShowcase.equipment.map((item) => `${item.slot}:${item.itemId}`).join(',')}`;

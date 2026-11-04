@@ -119,7 +119,7 @@ describe('roBrowser main versus head ACT anchors', () => {
 
   it('paints all eight roles at independently specified real Canvas2D pixel boundaries (≤1px)', async () => {
     // No runtime/server or licensed assets: Playwright routes only these three real modules.
-    const browser = await chromium.launch({channel: 'msedge', headless: true, timeout: 30000, args: ['--js-flags=--max-old-space-size=512']});
+    const browser = await chromium.launch({headless: true, timeout: 30000, args: ['--js-flags=--max-old-space-size=512']});
     try {
       const page = await browser.newPage(); page.setDefaultTimeout(30000);
       const modules = ['appearance-paperdoll.mjs', 'appearance-loader.mjs', 'appearance-pack.mjs'];

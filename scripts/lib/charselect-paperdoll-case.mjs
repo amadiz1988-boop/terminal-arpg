@@ -81,6 +81,25 @@ export async function runSelectionCase(appSource = source, {job=12,sex=1,headTop
   return {job,sex,headTop,needs,frames:after.frames};
 }
 
+// Gameplay still owns its legacy manifest when selection no longer initializes it.
+export async function runColdGameplayShowcaseCase() {
+  const program=parse(source,{ecmaVersion:'latest',sourceType:'script'});
+  const fn=name=>{const n=program.body.find(n=>n.type==='FunctionDeclaration'&&n.id.name===name);assert(n,name);return source.slice(n.start,n.end);};
+  const manifest={version:1},reads=[],rigs=[];
+  const characterShowcase={character:{classId:0,sex:'M',hair:1},equipment:[],preloadGeneration:0};
+  const context={characterShowcase,window:{RoAppearanceEnabled:false,RoPaperdollFit:{loadRig:async options=>{rigs.push(options);return {ready:false};}}},
+    readClassicAsset:async path=>{reads.push(path);return manifest;},$:()=>({classList:{add(){}}}),currentShowcaseLayers:()=>({}),showcaseActionLabels:{},showcaseAsset:()=>null,layerAnchorOffset:()=>null,preloadShowcaseSource:()=>null};
+  vm.createContext(context);
+  vm.runInContext(['loadCharacterShowcase','preloadCharacterShowcase'].map(fn).join('\n'),context);
+  await vm.runInContext('preloadCharacterShowcase()',context);
+  assert.deepEqual(reads,['/ro/client/showcase/manifest.json'],'cold gameplay must initialize its own legacy manifest');
+  assert.equal(rigs.length,1,'cold gameplay must reach the real rig composition boundary');
+  assert.equal(characterShowcase.manifest,manifest);
+  await vm.runInContext('preloadCharacterShowcase()',context);
+  assert.equal(reads.length,1,'the existing shared manifest cache must be reused');
+  assert.equal(rigs.length,2);
+}
+
 // Saved SQL row -> shipped /api/session branch, with only DB/auth edges substituted.
 export async function runSessionProjection({effectiveLook}={}) {
   const server=readFileSync(new URL('../../ops/ro-stack/dashboard.mjs',import.meta.url),'utf8');

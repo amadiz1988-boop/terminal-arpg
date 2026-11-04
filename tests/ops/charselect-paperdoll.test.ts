@@ -1,6 +1,6 @@
 import {expect, it} from 'vitest';
 import {spawnSync} from 'node:child_process';
-import {runSelectionCase, runSessionProjection} from '../../scripts/lib/charselect-paperdoll-case.mjs';
+import {runSelectionCase, runSessionProjection, runColdGameplayShowcaseCase} from '../../scripts/lib/charselect-paperdoll-case.mjs';
 
 for(const sample of [
   {job:12,sex:1,headTop:872}, {job:12,sex:0,headTop:40},
@@ -8,6 +8,7 @@ for(const sample of [
   {job:12,sex:1,headTop:872,staleEquipment:true},
 ]) it(`public selection API -> DOM -> canvas ${JSON.stringify(sample)}`,async()=>{await runSelectionCase(undefined,sample);});
 
+it('cold gameplay initializes its legacy manifest independently of selection',async()=>{await runColdGameplayShowcaseCase();});
 it('unconfigured A0 root is visibly unavailable, never a substitute novice',async()=>{await runSelectionCase(undefined,{appearanceEnabled:false});});
 
 it('entry API projects saved class and all saved appearance fields, not cached account or targetJob',async()=>{await runSessionProjection();});
