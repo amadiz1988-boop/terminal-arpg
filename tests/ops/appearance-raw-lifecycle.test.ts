@@ -151,6 +151,31 @@ for (const { name, run, from, to, failure } of mutations) it(`lifecycle register
   process.stdout.write('KILLED lifecycle ' + name + '\n');
 }, 30000);
 
+const r6cFixture=new URL('./fixtures/appearance-raw-r6c-case.mjs',import.meta.url).href;
+function runR6c(from='',to='') {
+  return spawnSync(process.execPath,['--max-old-space-size=512','--unhandled-rejections=strict','--input-type=module','-e',`
+    import assert from 'node:assert/strict';import {registerHooks} from 'node:module';
+    const target=${JSON.stringify(loaderUrl)},from=${JSON.stringify(from)},to=${JSON.stringify(to)};
+    if(from)registerHooks({load(url,ctx,next){const r=next(url,ctx);if(url===target){const source=String(r.source);assert.equal(source.split(from).length,2,'ANCHOR_DRIFT');r.source=source.replace(from,to);console.log('MUTATION_APPLIED');}return r;}});
+    const {r6cTaskAssertions}=await import(${JSON.stringify(r6cFixture)});await r6cTaskAssertions();console.log('R6C_ASSERTIONS_PASS');
+  `],{encoding:'utf8',timeout:30000,windowsHide:true,maxBuffer:1048576});
+}
+it('R6c action preparation and eviction cross a real bounded cancellable task boundary',()=>{
+  const r=runR6c();expect(r.error).toBeUndefined();expect(r.signal).toBeNull();expect(r.status,r.stderr).toBe(0);expect(r.stdout).toContain('R6C_ASSERTIONS_PASS');
+},30000);
+
+for(const [name,from,to] of [
+  ['move preparation back into switch frame','set.start=defer(()=>fill(set,frame));','set.start={promise:fill(set,frame),cancel(){}};'],
+  ['move eviction enumeration back into switch frame','retired.add(set);defer(()=>drainSet(set));','retired.add(set);drainSet(set);'],
+  ['run all prefetch batches in one task','await defer(async()=>{if(!set.dead&&!destroyed)await fetchFrames(set,rest.slice(n,n+PREFETCH_BATCH),true);}).promise;','await fetchFrames(set,rest.slice(n,n+PREFETCH_BATCH),true);'],
+  ['reclaim a replaced bitmap in switch-frame microtasks','defer(run);','run();'],
+  ['keep evicted preparation queued','set.start?.cancel();',''],
+  ['leak fallback task ports','channel?.port1.close();channel?.port2.close();',''],
+  ['do not cancel pending tasks on destroy','for(const job of jobs)job.cancel();',''],
+])it('R6c registerHooks '+name,()=>{
+  const r=runR6c(from,to);expect(r.error).toBeUndefined();expect(r.signal).toBeNull();expect(r.stdout).toContain('MUTATION_APPLIED');expect(r.stderr).not.toMatch(/SyntaxError|ReferenceError|TypeError|ERR_MODULE_NOT_FOUND|ANCHOR_DRIFT/);expect(r.status,r.stderr).toBe(1);expect(r.stderr).toContain('AssertionError');process.stdout.write('KILLED R6c '+name+' | '+r.stderr.split('\n').find(line=>line.startsWith('AssertionError'))+'\n');
+},30000);
+
 const r6Fixture=new URL('./fixtures/appearance-raw-browser-case.mjs',import.meta.url).href;
 function runR6(name:string,url='',from='',to='') {
   return spawnSync(process.execPath,['--max-old-space-size=512','--unhandled-rejections=strict','--input-type=module','-e',`

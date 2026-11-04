@@ -41,12 +41,12 @@ const mutations=[
   ['actor blanks on a miss',loaderModule,'else misses++;','else{misses++;current=null;}'],
   ['actor closes the frame still on screen',loaderModule,'if(scene===current){scene.orphan=true;return false;}',''],
   ['actor releases an evicted action frame by frame',loaderModule,'if(scenes.length)free(scenes);','for(const scene of scenes)free([scene]);'],
-  ['actor closes bitmaps inside the frame',loaderModule,'else queueMicrotask(run);','else run();'],
+  ['actor closes bitmaps inside the frame',loaderModule,'defer(run);','run();'],
   ['actor leaks the replaced on-screen frame',loaderModule,'if(old?.orphan)free([old]);',''],
   ['actor ignores the LRU cap',loaderModule,'if(sets.size<=maxActions)break;','break;'],
   ['actor retries a failed action every frame',loaderModule,'let set=active;if(!set||set.action!==action||set.dir!==dir){const key=`${action}:${dir}`;set=sets.get(key);','let set=null;{const key=`${action}:${dir}`;set=sets.get(key);if(set?.error){sets.delete(key);set=null;}'],
   ['actor ignores palette readiness',loaderModule,'if(batch.palettePending)watchPalette(batch.paletteRevision);',''],
-  ['actor leaks a frame landing after destroy',loaderModule,'if(set.dead||destroyed){loader.releaseAll(batch.items).catch(()=>{});return;}','if(set.dead||destroyed)return;'],
+  ['actor leaks a frame landing after destroy',loaderModule,'if(set.dead||destroyed){await loader.releaseAll(batch.items).catch(()=>{});return;}','if(set.dead||destroyed)return;'],
 ];
 for(const [name,url,from,to] of [['baseline','','',''],...mutations])it(`raw registerHooks ${name}`,()=>{
   const script=`import assert from 'node:assert/strict';import {registerHooks} from 'node:module';
