@@ -77,7 +77,9 @@ function commandFor(part, layer, target) {
   const spriteIndex = idx + (type ? part.object.sprite.indexedCount : 0);
   const sprite = part.object.sprite.frames[spriteIndex];
   if (!sprite?.width || !sprite?.height) return null;
-  const own = part.role !== 'body' && part.frame.a && target ? part.frame.a : null;
+  // RBL main parts keep authored coordinates; only heads attach to the body target.
+  const own = HEAD.has(part.role) ? part.frame.a : null;
+  target ??= [0,0];
   return {role:part.role,frame:part.index,image:part.object.images?.[spriteIndex],sprite,
     x:x + (own ? target[0] - own[0] : 0), y:y + (own ? target[1] - own[1] : 0),
     mirror:Boolean(mirror),scaleX,scaleY,rotation,color};
@@ -110,7 +112,7 @@ function growBounds(bounds,c) {
 export function measureAppearanceBounds(options) {
   const {action,dir} = options, bounds = {left:Infinity,right:-Infinity,top:Infinity,bottom:-Infinity};
   const parts = resolvedParts(options), bodyFrames = parts.find(p => p.role === 'body')?.direction.f ?? [];
-  const anchors = bodyFrames.map(f => f.a).filter(Boolean);
+  const anchors = bodyFrames.map(f => f.a ?? [0,0]);
   // Only anchor extrema matter for a union; avoid a frames×frames fit scan.
   const bodies = anchors.length ? [
     {a:[Math.min(...anchors.map(a => a[0])),Math.min(...anchors.map(a => a[1]))]},
@@ -214,16 +216,21 @@ export function createBrowserAppearancePaperdoll({lookApi,canvas,rootUrl = appea
 }
 
 /** Visibility observers touch presentation and static pins only, never game state. */
-export function mountAppearancePaperdoll({lookApi,document:documentRef = globalThis.document,window:windowRef = globalThis.window} = {}) {
-  const rootUrl = appearanceRootUrl(documentRef), stage = documentRef.querySelector('#paperdollStage');
+export function mountAppearancePaperdoll({lookApi,document:documentRef = globalThis.document,window:windowRef = globalThis.window,
+  stageSelector = '#paperdollStage',canvasSelector = '#paperdollAppearance'} = {}) {
+  const rootUrl = appearanceRootUrl(documentRef), stage = documentRef.querySelector(stageSelector);
   if (!rootUrl || !stage) return null;
-  const canvas = documentRef.querySelector('#paperdollAppearance');
-  if (!canvas) return null;
+  let canvas = stage.querySelector(canvasSelector);
+  if (!canvas) {
+    canvas = documentRef.createElement('canvas'); canvas.id = canvasSelector.slice(1); stage.append(canvas);
+  }
   canvas.hidden = false;
   stage.classList.remove('showcase-fallback');
-  documentRef.querySelector('#paperdollSprite').style.display = 'none';
-  const legacyBody = documentRef.querySelector('#paperdollBody');
-  legacyBody.style.display = 'none'; legacyBody.removeAttribute('src'); legacyBody.onerror = null;
+  stage.style.backgroundImage = '';
+  for (const legacy of stage.querySelectorAll('#paperdollSprite,#paperdollBody,.ranking-character-layer')) {
+    legacy.style.display = 'none';
+    if (legacy.tagName === 'IMG') { legacy.removeAttribute('src'); legacy.onerror = null; }
+  }
   Object.assign(canvas.style,{position:'absolute',inset:'0',width:'100%',height:'100%',imageRendering:'pixelated'});
   const controller = createBrowserAppearancePaperdoll({rootUrl,lookApi,canvas,document:documentRef,fit:windowRef.RoPaperdollFit});
   let intersecting = true;
