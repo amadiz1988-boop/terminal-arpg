@@ -1,5 +1,5 @@
 // Real lobby shell/registry/filmStage with private media replaced only at the HTTP boundary.
-// Independent acceptance values: g211-lobby-makeup/prompt.txt (10/30 default v3 and both named Draconia).
+// Independent acceptance values: g211-lobby-shock-calm/prompt.txt (11/04 D31 default v2); both versions remain named Draconia.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -59,5 +59,5 @@ export async function withDraconia(check, {transform = (_p, text) => text, saved
 export const filmSource = page => page.locator('.lobby-stage video').getAttribute('src');
 /** @param {import('playwright').Page} page */
 export async function checkDefault(page) {
-  assert.equal(await filmSource(page), '/api/auction/assets/npcs/makeup-v3/draconia.mp4');
+  assert.equal(await filmSource(page), '/api/auction/assets/npcs/makeup-v2/glam.mp4');
 }

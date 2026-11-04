@@ -26,7 +26,7 @@ export const CARD_ALCHEMIST_LINES = Object.freeze([
 const MOUTH = Object.freeze({shock: [0.712, 0.39], idle: [0.709, 0.32]});
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-export function cardAlchemistStage(scene, {music: withMusic = true} = {}) {
+export function cardAlchemistStage(scene, {music: withMusic = true, shockPolicy} = {}) {
   const T = CARD_ALCHEMIST_FILM;
   const video = create('video', 'card-alchemist-film');
   Object.assign(video, {loop: false, playsInline: true, preload: 'auto', poster: T.poster, muted: true});
@@ -34,7 +34,7 @@ export function cardAlchemistStage(scene, {music: withMusic = true} = {}) {
   video.src = T.src;
   const lines = create('div', 'card-alchemist-lines'); lines.setAttribute('aria-live', 'polite');
   scene.prepend(video, lines); scene.classList.add('card-alchemist-scene');
-  let mode = 'shock', hitDone = false, greeted = false, frameId = 0, disposed = false, timers = [], greetIndex = 0, shockStarted = 0;
+  let mode = 'shock', hitDone = false, greeted = false, frameId = 0, disposed = false, timers = [], greetIndex = 0, shockStarted = 0, policyPaused = false;
   const music = withMusic ? serviceMusic(scene, {src: CARD_ALCHEMIST_BGM.src, className: 'card-alchemist-bgm'}) : null;
   const mixBgm = () => music?.setLevel(scene.querySelector('.csr-stage') ? CARD_ALCHEMIST_BGM.duck : 1);
   const clearTimers = () => { for (const id of timers) clearTimeout(id); timers = []; };
@@ -83,19 +83,30 @@ export function cardAlchemistStage(scene, {music: withMusic = true} = {}) {
     scene.classList.remove('card-alchemist-quake'); void scene.offsetWidth; scene.classList.add('card-alchemist-quake');
   };
   scene.addEventListener('animationend', e => { if (e.target === scene) scene.classList.remove('card-alchemist-quake'); });
-  const play = () => void video.play().catch(() => {});
+  const play = () => { if (syncPlayback()) void video.play().catch(() => {}); };
+  const syncPlayback = () => {
+    const allowed = shockPolicy?.(video.currentTime) ?? true;
+    if (!allowed) { policyPaused = true; video.pause(); }
+    else if (policyPaused) { policyPaused = false; video.currentTime = 0; void video.play().catch(() => {}); }
+    if (!allowed && (mode === 'shock' || video.currentTime >= T.shockAt)) {
+      mode = 'ambient'; hitDone = true; video.currentTime = 0; clearTimers(); lines.replaceChildren();
+      scene.classList.remove('card-alchemist-quake'); video.classList.remove('card-alchemist-zoom');
+    }
+    return allowed;
+  };
   const shock = () => {
-    if (disposed) return;
+    if (disposed || !syncPlayback()) return;
     mode = 'shock'; hitDone = false;
     if (video.readyState >= 1) video.currentTime = T.shockAt;
     play(); shockStarted = performance.now(); lines.replaceChildren(); clearTimers();
   };
-  video.addEventListener('loadedmetadata', () => { if (mode === 'shock') video.currentTime = T.shockAt; }, {once: true});
+  video.addEventListener('loadedmetadata', () => { if (syncPlayback() && mode === 'shock') video.currentTime = T.shockAt; }, {once: true});
   video.addEventListener('ended', () => { mode = 'ambient'; video.currentTime = 0; play(); });
-  const onVisibility = () => { if (document.hidden) video.pause(); else play(); };
+  const onVisibility = () => { syncPlayback(); if (document.hidden) video.pause(); else play(); };
   document.addEventListener('visibilitychange', onVisibility);
   const tick = () => {
     if (disposed) return;
+    syncPlayback();
     const now = video.currentTime;
     if (mode === 'ambient' && now >= T.loopEnd) { video.currentTime = 0; greeted = false; }
     if (mode === 'ambient' && !greeted && now >= T.greetAt && now < T.loopEnd) { greeted = true; greet(); }
@@ -107,7 +118,7 @@ export function cardAlchemistStage(scene, {music: withMusic = true} = {}) {
   };
   frameId = requestAnimationFrame(tick);
   play(); shockStarted = performance.now();
-  return {video, shock, dispose: () => {
+  return {video, shock, syncPlayback, dispose: () => {
     disposed = true; cancelAnimationFrame(frameId); clearTimers(); document.removeEventListener('visibilitychange', onVisibility);
     video.pause(); video.removeAttribute('src'); video.load();
     music?.dispose();

@@ -813,6 +813,7 @@
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/krm-frozen-shared.mjs","key":"raf::frameId = requestAnimationFrame(() => {","flow":"UI"},
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/krm-frozen-shared.mjs","key":"raf::frameId = requestAnimationFrame(sync);","flow":"UI"},
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/krm-frozen-shared.mjs","key":"trigger::const resize = new ResizeObserver(() => {","flow":"UI"},
+  {"kind":"client-timer","file":"ops/ro-stack/dashboard/krm-frozen-shared.mjs","key":"trigger::document.addEventListener('visibilitychange', onVisibility);","flow":"UI"},
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/login-ambient.js","key":"raf::function start() { if (pageLoaded && !raf && scene && visible()) { last = 0; raf = requestAnimationFrame(frame); } }","flow":"UI"},
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/login-ambient.js","key":"raf::raf = requestAnimationFrame(frame);","flow":"UI"},
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/login-ambient.js","key":"trigger::document.addEventListener('visibilitychange', sync);","flow":"UI"},
