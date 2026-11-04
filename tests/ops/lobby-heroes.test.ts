@@ -80,6 +80,72 @@ async function pendingHeroes(transform = (_path: string, text: string) => text, 
     }});
   } finally { release(); }
 }
+async function freshStoredHero(id: string, transform = (_path: string, text: string) => text) {
+  await withFolderLobby(async (page: Page) => {
+    assert.equal(await page.locator('.lobby-stage video[data-film]').getAttribute('data-film'), id);
+    assert.equal(await page.evaluate(key => JSON.parse(localStorage.getItem(key)!).sin, 'ghost-island.lobby-showcase.v1'), id);
+  }, {...options, saved: {...options.saved, sin: id}, transform});
+}
+it.each(heroes)('fresh stored $id survives its initially deferred manifest without falling back', async hero => {
+  await freshStoredHero(hero.id);
+}, 120000);
+
+it.each(heroes)('slow stored $id stays pending until its own manifest is validated', async hero => {
+  let probeError: unknown, observed = false;
+  await withFolderLobby(async (page: Page) => {
+    assert.ifError(probeError); assert.ok(observed);
+    assert.equal(await page.locator('.lobby-stage video[data-film]').getAttribute('data-film'), hero.id);
+  }, {...options, saved: {...options.saved, sin: hero.id}, configure: async (context: import('playwright').BrowserContext) => {
+    await context.route('**/api/auction/assets/npcs/lobby-heroes-manifest.json', async route => {
+      try {
+        const page = route.request().frame().page();
+        const pending = await page.evaluate(`(async () => {
+          const {listGroups} = await import('/lobby-npc-registry.mjs');
+          const groups = await listGroups(undefined, {deferKafra: true});
+          const hero = groups.find(group => group.id === 'guardians').groups.find(group => group.id === 'culture:heroes');
+          return {pending: hero.pending, versions: hero.versions, members: hero.pendingMembers};
+        })()`);
+        assert.deepEqual(pending, {pending: true, versions: [], members: heroes.map(hero => hero.id)});
+        assert.equal(await page.locator('.lobby-stage video[data-film]').count(), 0, 'no fallback film while the selected hero alone is pending');
+        assert.equal(await page.evaluate(key => JSON.parse(localStorage.getItem(key)!).sin, 'ghost-island.lobby-showcase.v1'), hero.id);
+        observed = true;
+      } catch (error) { probeError = error; }
+      await route.fallback();
+    });
+  }});
+}, 120000);
+
+it.each(['404', 'malformed', '5xx', 'not-hero', 'missing-version'])('failed stored hero %s falls back to the unchanged default without waiting again', async response => {
+  let requests = 0;
+  await withFolderLobby(async (page: Page) => {
+    assert.equal(await page.locator('.lobby-stage video[data-film]').getAttribute('data-film'), 'draconia:v2');
+    assert.equal(requests, 1, 'one attempt for this selection, no implicit retry');
+  }, {...options, saved: {...options.saved, sin: 'hero_odin:v1'}, configure: async (context: import('playwright').BrowserContext) => {
+    await context.route('**/api/auction/assets/npcs/lobby-heroes-manifest.json', async route => {
+      requests++;
+      if (response === 'malformed') return route.fulfill({contentType: 'application/json', body: '{invalid'});
+      if (response === 'not-hero') return route.fulfill({contentType: 'application/json', body: '{"npcs":[]}'});
+      if (response === 'missing-version') {
+        const original = await route.fetch(), body = await original.json();
+        body.npcs.find((npc: {id: string}) => npc.id === 'hero_odin:v1').id = 'hero_odin:v999';
+        return route.fulfill({contentType: 'application/json', body: JSON.stringify(body)});
+      }
+      return route.fulfill({status: response === '404' ? 404 : 503, body: ''});
+    });
+  }});
+}, 120000);
+
+it('kills mutation: remove pending hero member ID forwarding', async () => {
+  let applied = 0;
+  const anchor = 'pendingMembers: group.members, ';
+  await assert.rejects(freshStoredHero('hero_odin:v1', (pathname, text) => {
+    if (pathname !== '/lobby-npc-registry.mjs') return text;
+    assert.ok(text.includes(anchor), 'member forwarding mutation anchor exists'); applied++;
+    return text.replace(anchor, '');
+  }), error => { assert.ok(error instanceof assert.AssertionError && error.actual === 'draconia:v2' && error.expected === 'hero_odin:v1'); return true; });
+  assert.ok(applied > 0);
+}, 120000);
+
 it.each(['draconia:v3', 'dracolina:v1', 'otohime:v1'])('pending optional 英雄 manifest preserves stored %s and old folders, then becomes ready in approved order', async id => {
   await pendingHeroes(undefined, id);
 }, 120000);
