@@ -171,7 +171,7 @@
     }
     // Window cells first so a backlog ends soonest; the look-ahead ring takes only what a finite budget leaves.
     function fill(budget) {
-      const left=paintRange(wx0,wy0,wx1,wy1,budget);
+      const left=missing>0?paintRange(wx0,wy0,wx1,wy1,budget):budget;
       if (left>0 && left<Infinity) paintRange(cx,cy,cx+LIMITS.rasterTiles,cy+LIMITS.rasterTiles,Math.min(left,ringBudget));
       cacheCtx.setTransform(1,0,0,1,0,0);
     }
@@ -229,7 +229,7 @@
       if (!Number.isFinite(x) || !Number.isFinite(y) || !(scale>0 && scale<=35 && Number.isInteger(scale*2)) || !view.map) return false;
       lastX=x;lastY=y;lastScale=scale;
       select(view.map);
-      drainRetired();
+      if (retired.length) drainRetired();
       if (status!=='ready') return false;
       try {
         if (!build(x,y,scale)) return false;
