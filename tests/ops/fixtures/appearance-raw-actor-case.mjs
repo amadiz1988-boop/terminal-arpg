@@ -347,6 +347,45 @@ export async function refreshEvictionAssertions(){
   }finally{actor.destroy();h.loader.dispose();}
 }
 
+export async function refreshRecoveryAssertions(){
+  let clock=0,paletteRequest;const h=r8Harness({automatic:false,now:()=>clock}),ctx=fakeContext(),actor=createRawAppearanceActor({loader:h.loader,ctx});
+  const post=h.worker.postMessage.bind(h.worker),receive=h.worker.onmessage,pending=[];
+  const embedded=[210,30,40,255],external=[20,180,70,255];let pixel;
+  const draw=ctx.drawImage.bind(ctx);ctx.drawImage=(image,...args)=>{draw(image,...args);pixel=image.rgba;};
+  h.worker.postMessage=function(request){if(request.method==='readyPalettes')paletteRequest=request;else post(request);};
+  h.worker.onmessage=event=>{
+    const stage=event.data.stage;
+    if(stage){const first=event.data.id===h.requests[0]?.id;stage.palettePending=first?1:0;stage.paletteRevision=first?0:1;stage.paletteKeys=['raw/palette.pal'];for(const page of stage.pages)page.image.rgba=first?embedded:external;}
+    receive(event);
+  };
+  try{
+    const prepared=actor.prepare(h.look(0));await flush();h.stage(h.requests[0]);h.finish(h.requests[0]);const row=await prepared;await flush();
+    assert.equal(actor.draw(),true);assert.deepEqual(pixel,embedded,'first display uses the embedded palette');
+    pending.push(h.loader.prepare(h.look(1)).catch(error=>error));await flush();
+    assert.ok(paletteRequest);h.worker.onmessage({data:{id:paletteRequest.id,value:{revision:1,errors:[]}}});await flush();
+    const evicted=row.settled.then(()=>null,error=>error);
+    for(let n=2;n<=128;n++){pending.push(h.loader.prepare(h.look(n)).catch(error=>error));await flush();}
+    assert.equal((await evicted)?.code,'APPEARANCE_QUEUE_DROPPED');
+    assert.equal(actor.draw(),true);assert.deepEqual(pixel,embedded,'dropping refresh leaves the visible base intact');
+    for(let i=1;i<h.requests.length;i++){h.finish(h.requests[i],'fixture unrelated build failed');await flush();}
+    await Promise.all(pending);assert.equal(h.loader.snapshot().looks,1,'pressure is gone with exactly the retained row remaining');
+    const before=h.requests.length;
+    assert.equal(await h.loader.prepare(h.look(0)),row,'explicit prepare reuses the retained identity');await flush();
+    assert.equal(h.requests.length,before+1,'explicit prepare after eviction schedules a fresh build task');
+    const refresh=h.requests.at(-1);assert.equal(refresh.args.appearanceHash,h.look(0).appearanceHash);
+    h.stage(refresh,'base',1,1048576,['component:external-palette']);h.finish(refresh);await actor.settled();
+    assert.equal(actor.draw(),true);assert.deepEqual(pixel,external,'draw receives the new palette bitmap, not merely a resolved promise');
+    assert.equal(row.current.palettePending,0);assert.equal(row.current.paletteRevision,1);
+    assert.equal(await h.loader.prepare(h.look(0)),row);await flush();assert.equal(h.requests.length,before+1,'successful refresh does not rebuild again');
+    assert.equal(h.loader.snapshot().looks,1);assert.equal(h.loader.snapshot().liveLooks,1);
+    actor.destroy();clock=30001;for(let n=0;n<4;n++)h.loader.collect();
+    assert.equal(h.loader.snapshot().looks,0);assert.equal(h.loader.snapshot().pages,0);assert.equal(h.loader.snapshot().entries,1);
+    assert.equal(h.loader.snapshot().totalBytes,1048576,'all program and bitmap bytes released, only fixed worker allowance remains');
+    assert.ok(h.images.every(image=>image.closed===1),'every old and refreshed bitmap closes exactly once');
+    h.loader.dispose();assert.equal(h.loader.snapshot().totalBytes,0);
+  }finally{actor.destroy();h.loader.dispose();}
+}
+
 export async function concurrentHeadAssertions(){
   const h=r8Harness({optimize:true});
   try{

@@ -6,6 +6,7 @@ import { signalCompatibilityAssertions } from './fixtures/appearance-raw-browser
 const fixture=new URL('./fixtures/appearance-raw-browser-case.mjs',import.meta.url).href;
 const actor=new URL('./fixtures/appearance-raw-actor-case.mjs',import.meta.url).href;
 for(const [name,url,fn] of [
+  ['R11 explicit prepare after refresh eviction draws the new palette on the retained row and collects all resources',actor,'refreshRecoveryAssertions'],
   ['R10 queued PAL refresh eviction preserves retained base identity and collection',actor,'refreshEvictionAssertions'],
   ['R10 real Worker without AbortSignal.any aborts fetch and reader before ACK',fixture,'workerCompatibilityAssertions'],
   ['R9 abort interrupts fetch and reader with complete ledger cleanup',fixture,'abortDownloadAssertions'],
