@@ -163,6 +163,7 @@ test('real clock late drain retains the just completed holder for every expired 
   assert.equal(stats.active, 0);
   assert.equal(stats.waiting, 0);
   assert.equal(stats.keys, 0);
+  console.log('LATE_HEALTH_SAMPLE ' + JSON.stringify(stats));
   assert.equal(await f.sql('UPDATE reusable', 'player_required', 'account:private'), 'stored');
 });
 

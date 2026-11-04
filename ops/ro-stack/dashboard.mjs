@@ -1169,7 +1169,8 @@ const databaseMetrics = {
 };
 const databaseWriteAdmission = createDatabaseWriteAdmission({ metrics: databaseMetrics,
   // The existing histogram is reset by internal health; disclose its window, not an incident-local lag.
-  eventLoopDelaySample: () => ({ ...eventLoopLagSummary(), windowStartMs: eventLoopDelayWindowStartMs, windowEndMs: Date.now() }) });
+  eventLoopDelaySample: () => ({ maxMs: eventLoopDelay.count > 0 ? Number(eventLoopDelay.max) / 1e6 : null,
+    windowStartMs: eventLoopDelayWindowStartMs, windowEndMs: Date.now() }) });
 
 function escapeSql(value) {
   return String(value).replaceAll('\\', '\\\\').replaceAll("'", "''");

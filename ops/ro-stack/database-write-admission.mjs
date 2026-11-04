@@ -40,12 +40,21 @@ export function createDatabaseWriteAdmission({ now = () => performance.now(), me
     histogram[index < 0 ? HISTOGRAM_BOUNDS_MS.length : index]++;
   }
   function holderSnapshot(subject = holder) {
-    return subject ? { operationClass: subject.operationClass, heldMs: Math.max(0, (subject.endedAt ?? now()) - subject.startedAt) } : null;
+    return subject ? { operationClass: subject.operationClass, heldMs: Math.max(0, (subject.endedAt ?? now()) - subject.startedAt),
+      ...(subject.state ? { state: subject.state } : {}) } : null;
   }
   function recordEvent(reason, key, queueWaitMs, operationHoldMs = 0, blockingHolder = holder) {
-    const category = keyClass(key), sample = eventLoopDelaySample(), delay = sample?.maxMs;
-    const window = Number.isFinite(sample?.windowStartMs) && Number.isFinite(sample?.windowEndMs)
-      ? { startMs: sample.windowStartMs, endMs: sample.windowEndMs, statistic: 'max' } : null;
+    const category = keyClass(key);
+    let delay = null, window = null;
+    try {
+      const sample = eventLoopDelaySample(), max = sample?.maxMs;
+      delay = Number.isFinite(max) && max >= 0 ? max : null;
+      if (Number.isFinite(sample?.windowStartMs) && Number.isFinite(sample?.windowEndMs)) {
+        window = { startMs: sample.windowStartMs, endMs: sample.windowEndMs, statistic: 'max' };
+      }
+    } catch { /* Diagnostics must never prevent rejection or release of a write slot. */
+      delay = null; window = null;
+    }
     if (events.length === EVENT_LIMIT) eventsLost++;
     events[eventCursor] = { at: new Date().toISOString(), kind: reason === 'slow' ? 'slow' : 'rejected', reason,
       keyClass: category, operationClass: `${category}_write`, queueWaitMs, operationHoldMs,
@@ -59,7 +68,9 @@ export function createDatabaseWriteAdmission({ now = () => performance.now(), me
     observe(hold, duration);
     const blockingHolder = job.queueWaitMs >= SLOW_MS ? job.blockingHolder : holder;
     if (duration >= SLOW_MS || job.queueWaitMs >= SLOW_MS) recordEvent('slow', job.key, job.queueWaitMs, duration, blockingHolder);
+    const completedHolder = { ...holder, state: 'just_completed' };
     holder = null;
+    return completedHolder;
   }
   function reject(reason, key) {
     recordEvent(reason, key, 0);
@@ -79,20 +90,20 @@ export function createDatabaseWriteAdmission({ now = () => performance.now(), me
     else perKey.delete(job.key);
     return true;
   }
-  function expire(job) {
+  function expire(job, blockingHolder = holder) {
     if (waiting.has(job)) {
       const duration = Math.max(0, now() - job.queuedAt);
       observe(queueWait, duration);
-      recordEvent('expired', job.key, duration);
+      recordEvent('expired', job.key, duration, 0, blockingHolder);
     }
     if (remove(job)) job.reject(failure('expired'));
   }
-  function drain() {
+  function drain(completedHolder = null) {
     if (active) return;
     const job = waiting.keys().next().value;
     if (!job) return;
     // Timers can run late. Check again immediately before invoking the DB work.
-    if (now() >= job.deadline) { expire(job); drain(); return; }
+    if (now() >= job.deadline) { expire(job, completedHolder); drain(completedHolder); return; }
     remove(job);
     active++;
     job.lease.active = true;
@@ -108,7 +119,7 @@ export function createDatabaseWriteAdmission({ now = () => performance.now(), me
     }, error => {
       counts.failed++;
       job.reject(error);
-    }).finally(() => { finish(job); job.lease.active = false; active--; drain(); });
+    }).finally(() => { const completedHolder = finish(job); job.lease.active = false; active--; drain(completedHolder); });
   }
   function run(key, operation) {
     // A logical account write may contain several SQL calls. They belong to
