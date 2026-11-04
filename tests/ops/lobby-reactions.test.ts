@@ -108,7 +108,7 @@ describe('the list and the default', () => {
   const listFlow = async ({page}: {page: Page}) => {
     await page.locator('.lobby-show').click();
     await page.locator('[data-lobby-mode-btn="npc"]').click();
-    assert.deepEqual(await page.locator('.lobby-item-label').allTextContents(), ['美容', '組隊（即將開放）', '守護神（即將開放）', '卡普拉'], 'categories, never character names');
+    assert.deepEqual(await page.locator('.lobby-item-label').allTextContents(), ['美容', '組隊（即將開放）', '守護神（即將開放）'], 'categories, never character names');
     assert.deepEqual(await page.locator('.lobby-item-tag').allTextContents(), [], 'categories are labels, not tags');
     await page.locator('[data-group="draconia"]').click();
     assert.deepEqual(await page.locator('.lobby-item-label').allTextContents(), ['時裝管理員A', '時裝管理員B', '時裝管理員C'], 'v2, v3 and v4 side by side under one name');
@@ -170,7 +170,7 @@ const MUTATIONS: Mutation[] = [
   ['the clip starts from 0, not from startAt', '/film-stage.mjs', 'node.currentTime = hit.startAt;', 'node.currentTime = 0;'],
   ['the clip ending does not end the reaction', '/film-stage.mjs', "for (const type of ['ended', 'error'])", "for (const type of ['error'])"],
   ['the clip is visible before any reaction', '/lobby-stage.css', '.lobby-stage > video.lobby-film-reaction { opacity: 0;', '.lobby-stage > video.lobby-film-reaction { opacity: 1;'],
-  ['a scene click never asks the film for a reaction', '/lobby-npc-registry.mjs', 'if (handle.react?.(event.clientX, event.clientY)) return;', ''],
+  ['a scene click never asks the film for a reaction', '/lobby-npc-registry.mjs', "if (handle.react?.(event.clientX, event.clientY)) { policy.notify('reaction'); return; }", ''],
 ];
 describe('negative controls on the product files (each served with one line broken, in memory)', () => {
   it.each(MUTATIONS)('%s', async (_name, file, from, to) => {

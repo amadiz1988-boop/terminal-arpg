@@ -1817,15 +1817,15 @@
  "lg_bishamonten:v1": {
   "idle": {
    "point": [
-    0.57,
-    0.19
+    0.584,
+    0.2385
    ],
    "sourceSha256": "c54aeb58aa07a4297788a9ac6b462ef6488eeb1259ea3299b8dc83d28a6026a7"
   },
   "shock": {
    "point": [
-    0.719,
-    0.33
+    0.5758,
+    0.3226
    ],
    "sourceSha256": "21b96a875eb6785ef8a9d1e3fd7a17df1d0bde3dae9545ee2b732f0b28d71092"
   }
@@ -1833,15 +1833,15 @@
  "lg_daikokuten:v1": {
   "idle": {
    "point": [
-    0.66,
-    0.23
+    0.6885,
+    0.203
    ],
    "sourceSha256": "5b869f2fdf004052924d06cf27f8249237ec94f6ab6d40618b57bfaa18800f4e"
   },
   "shock": {
    "point": [
-    0.641,
-    0.356
+    0.6224,
+    0.2692
    ],
    "sourceSha256": "4bb887087b9c772295aed5334035fbc25a258936e43ea2449a01296702a5f0dd"
   }
@@ -1849,15 +1849,15 @@
  "lg_fukurokuju:v1": {
   "idle": {
    "point": [
-    0.62,
-    0.21
+    0.667,
+    0.2065
    ],
    "sourceSha256": "7002162047c9af307660685d2b6993a25fffb264c22dadd4c6fd1f09d889c2fb"
   },
   "shock": {
    "point": [
-    0.685,
-    0.293
+    0.6058,
+    0.2663
    ],
    "sourceSha256": "a80d3f8d5823d8718bf82e120df6b942c3174de989817aa8e17c5c7381e241ba"
   }
@@ -1865,15 +1865,15 @@
  "lg_benzaiten:v1": {
   "idle": {
    "point": [
-    0.615,
-    0.22
+    0.6705,
+    0.2315
    ],
    "sourceSha256": "6ea9e6baaf1ce7ac084d5b96aca9c097e11eab4f0cd2407e41aa960ccd7f6b6f"
   },
   "shock": {
    "point": [
-    0.729,
-    0.309
+    0.6691,
+    0.252
    ],
    "sourceSha256": "b1c918826fd777b87786c016adeac90ffc6133a6672852e917965d05fe75c403"
   }
@@ -1882,15 +1882,15 @@
   "shockCutout": "npcs/lg_ebisu/shock-cutout.png",
   "idle": {
    "point": [
-    0.73,
-    0.11
+    0.765,
+    0.243
    ],
    "sourceSha256": "a80fcc3c2045db48019500e90de709e99bf2461109d58df266d353f4c2a94227"
   },
   "shock": {
    "point": [
-    0.783,
-    0.37
+    0.774,
+    0.2823
    ],
    "sourceSha256": "f439ddf6aadd15cc4ab560dbb779ef6d5bfd15535154899384a9636260859a69"
   }
@@ -1898,15 +1898,15 @@
  "lg_jurojin:v1": {
   "idle": {
    "point": [
-    0.59,
-    0.18
+    0.7,
+    0.1555
    ],
    "sourceSha256": "fb542fe79dbb0bfd2d08fc7125a9d3270efdab99f1f24df54c7071fa5d738b46"
   },
   "shock": {
    "point": [
-    0.66,
-    0.33
+    0.6607,
+    0.1734
    ],
    "sourceSha256": "50d76e6ad4b53cab4c005f7b9ceb0a6228e67391c15991dd06353594fff8776f"
   }
@@ -1921,8 +1921,8 @@
   },
   "shock": {
    "point": [
-    0.746,
-    0.344
+    0.6796,
+    0.187
    ],
    "sourceSha256": "0352ba1bb5b75d229a4810fb8c62b35bcc1db3319448b0620a0a73982296f442"
   }
@@ -1930,15 +1930,15 @@
  "lg_zerofuku:v1": {
   "idle": {
    "point": [
-    0.62,
-    0.24
+    0.635,
+    0.2795
    ],
    "sourceSha256": "50c66775d7a34e1783790b98e60ac9ab93ea6cfba8547dc0d57f2d12c645476f"
   },
   "shock": {
    "point": [
-    0.591,
-    0.271
+    0.4929,
+    0.3615
    ],
    "sourceSha256": "b18672bd384bfbf4f302a36f54d8670875e3937b512fffebe1d96df43a26fa50"
   }
@@ -2073,7 +2073,7 @@
   }
  },
  "npcManifestLuckyGodsSha256": "2965315a6c2ba2c190e1d41447c214b39dc491cd0cbdafad7155dceb4482424a",
- "luckyGodsComment": "Approved 11/04 delivery: eight members in manifest order; Ebisu first-round is the only breakout cutout. The immutable manifest includes unselected R4 alternates, which are not published. idle/shock point values are the delivery idleSubject/shockSubject verbatim (not measured face rectangles); sourceSha256 pins their original stills. Legacy benzaiten Web identity becomes otohime, while sources pins every original media/thumbnail SHA; no physical path or byte changes.",
+ "luckyGodsComment": "Approved 11/04 delivery: eight members in manifest order; Ebisu first-round is the only breakout cutout. The immutable manifest includes unselected R4 alternates, which are not published. idle/shock points were copied from delivery idleSubject/shockSubject; G8L-211 lobby-shock-focus corrects differences over 0.03 using independently measured delivered MP4 face centres (tests/fixtures/lobby-face-measurements.json), inverse-transformed into the pre-camera coordinates required by film-stage. Zerofuku uses the two face-bbox union centre. sourceSha256 still pins the unchanged original stills. Legacy benzaiten Web identity becomes otohime, while sources pins every original media/thumbnail SHA; no physical path or byte changes.",
  "thumbs": {
   "draconia:v2": "npcs/thumbs/draconia-v2.webp",
   "draconia:v3": "npcs/thumbs/draconia-v3.webp",

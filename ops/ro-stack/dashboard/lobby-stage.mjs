@@ -12,6 +12,7 @@
 // last one (SWITCH_COOLDOWN_MS); a faster tap is ignored and says so. A tap outside, or 眾神殿 again, folds it all.
 // No audio: background music follows the map (setMusicContext), the lobby never touches it.
 import { canonicalId, listGroups, pick } from './lobby-npc-registry.mjs';
+import {lobbyEye} from './lobby-eye.mjs';
 import { watchLobbyRotation } from './lobby-rotate-diag.mjs';
 
 const KEY = 'ghost-island.lobby-showcase.v1';
@@ -153,7 +154,7 @@ export function mountLobbyStage(panel) {
   const game = panel.closest('#game') ?? document.getElementById('game');
   const body = document.body;
   const rotateDiag = watchLobbyRotation(panel);
-  let choice = readChoice(), stage = null, ui = null, handle = null, run = 0, groups = null, view = [];
+  let choice = readChoice(), stage = null, ui = null, handle = null, run = 0, groups = null, view = [], eye = null;
   let idle = isLobbyIdle(panel);
   const canShock = () => idle; // rAF / rVFC / media events only read the cached answer.
   const containsWindow = node => node.nodeType === 1 && (node.matches(IDLE_ROOTS) || Boolean(node.querySelector(IDLE_ROOTS)));
@@ -209,7 +210,7 @@ export function mountLobbyStage(panel) {
     stage.replaceWith(scene); stage = scene;
     const show = await pick(await resolveId());
     if (mine !== run) return;
-    const next = show ? await show.mount(scene, { canShock, onShockWindow: active => { if (scene === stage) body.classList.toggle('lobby-shock-back', active); } }).catch(() => null) : null;
+    const next = show ? await show.mount(scene, { canShock, onShockWindow: active => { if (scene === stage) body.classList.toggle('lobby-shock-back', active); }, onClickOutcome: outcome => eye?.onClickOutcome(outcome), }).catch(() => null) : null;
     if (mine === run) handle = next; else next?.dispose();
   };
 
@@ -342,6 +343,7 @@ export function mountLobbyStage(panel) {
       choose({ sin: item.dataset.show }); closeFlyout(); void showFilm();
     } else if (target.closest?.('.lobby-eye')) {
       const off = body.classList.toggle('lobby-eye-off');
+      eye.toggle(off);
       ui.eye.setAttribute('aria-pressed', String(off)); ui.eye.setAttribute('aria-label', off ? '顯示介面' : '隱藏介面');
       ui.eye.querySelector('.nav-lbl').textContent = off ? '顯示' : '隱藏';
     }
@@ -354,7 +356,7 @@ export function mountLobbyStage(panel) {
   };
 
   const mount = () => {
-    stage = el('div', 'lobby-stage'); ui = buildControls();
+    stage = el('div', 'lobby-stage'); ui = buildControls(); eye = lobbyEye(ui.eye, panel);
     ui.bar.addEventListener('click', onClick);
     document.addEventListener('click', onOutside);
     panel.prepend(stage, ui.bar); // the side rail (P1-D) lives in the same panel
@@ -363,6 +365,7 @@ export function mountLobbyStage(panel) {
   };
   const unmount = () => {
     releaseFilm();
+    eye?.dispose(); eye = null;
     rotateDiag.clear();
     document.removeEventListener('click', onOutside);
     stage.remove(); ui.bar.remove(); stage = ui = null; view = [];
