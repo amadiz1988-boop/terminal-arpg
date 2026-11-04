@@ -39,6 +39,8 @@ async function checkFixedList({moduleSource, cssSource} = {}) {
       video.srcObject = stream; track.requestFrame(); await video.play(); await ready;
       window.listFrame = {video, canvas, context, stream, track};
     });
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('DOM.enable'); await cdp.send('CSS.enable');
     const measure = () => page.locator(glyphs).evaluateAll(nodes => nodes.map(node => {
       const style = getComputedStyle(node);
       return {label: node.textContent, colour: style.color,
@@ -79,9 +81,13 @@ async function checkFixedList({moduleSource, cssSource} = {}) {
           baseline ??= actual;
           assert.deepEqual(actual, baseline, 'bright/dark frames cannot change any list glyph');
         }
-        for (const row of await page.locator('.lobby-item,.lobby-back').all()) {
-          await row.hover();
+        // Force the browser's real :hover state, including offscreen rows, without touch-scroll actionability waits.
+        const {root} = await cdp.send('DOM.getDocument');
+        const {nodeIds} = await cdp.send('DOM.querySelectorAll', {nodeId: root.nodeId, selector: '.lobby-item,.lobby-back'});
+        for (const nodeId of nodeIds) {
+          await cdp.send('CSS.forcePseudoState', {nodeId, forcedPseudoClasses: ['hover']});
           assert.deepEqual(await verify(), baseline, 'hover keeps every row white with black edges');
+          await cdp.send('CSS.forcePseudoState', {nodeId, forcedPseudoClasses: []});
         }
         assert.deepEqual(await list.boundingBox(), box, 'no list geometry changes');
         assert.deepEqual(await list.allTextContents(), labels, 'no label changes');
@@ -91,6 +97,7 @@ async function checkFixedList({moduleSource, cssSource} = {}) {
     await page.setViewportSize({width: 412, height: 915}); await verify();
     await page.evaluate(() => window.listFrame.stream.getTracks().forEach(track => track.stop()));
   }, {
+    saved: {sin: 'amaterasu:v1'},
     transform(pathname, text) { return pathname === '/lobby-stage.mjs' && moduleSource ? moduleSource : text; },
     async configure(context) {
       if (cssSource) await context.route(/\/lobby-stage\.css(\?.*)?$/, async route => {
