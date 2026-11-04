@@ -20,7 +20,7 @@ async function kafraTopFlow(page: Page) {
   assert.equal(await page.evaluate(key => localStorage.getItem(key), CHOICE_KEY), before, 'opening Kafra does not select a film');
   await back(page);
   await enter(page, 'guardians');
-  assert.deepEqual(await labels(page), ['七大罪', '北歐', '東方', '埃及', '三國', '戰國', '美索不達米亞', '英雄神話', '天使／惡魔', '七福神']);
+  assert.deepEqual(await labels(page), ['七大罪', '北歐', '東方', '埃及', '三國', '戰國', '美索不達米亞', '英雄神話', '天使／惡魔', '七福神', '英雄']);
   assert.equal(await page.locator('[data-group="kafra"]').count(), 0, 'Kafra is not a guardian subcategory');
 }
 it('Kafra is a separate first-layer folder, after guardians, with films inside', async () => {
@@ -46,7 +46,7 @@ async function folderFlow(page: Page) {
   assert.deepEqual(groups.map(group => group.id), ['draconia', 'dracolina', 'guardians', 'kafra']);
   const children = groups[2].groups!;
   assert.deepEqual(children.map(group => group.label), GUARDIAN_LABELS, 'guardian subcategories, not characters');
-  assert.deepEqual(children.map(group => group.id), ['culture:seven-sins', 'culture:norse', 'culture:east', 'culture:egypt', 'culture:three-kingdoms', 'culture:sengoku', 'culture:mesopotamia', 'culture:hero-myth', 'culture:angel-demon', 'culture:lucky-gods']);
+  assert.deepEqual(children.map(group => group.id), ['culture:seven-sins', 'culture:norse', 'culture:east', 'culture:egypt', 'culture:three-kingdoms', 'culture:sengoku', 'culture:mesopotamia', 'culture:hero-myth', 'culture:angel-demon', 'culture:lucky-gods', 'culture:heroes']);
   assert.ok([...groups, ...children].every(group => group.tag === undefined), 'category is the label, not a tag');
   assert.deepEqual(groups[2].versions, children.flatMap(group => group.versions), 'parent covers all descendant versions');
   await openFolders(page);

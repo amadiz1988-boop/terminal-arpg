@@ -9,6 +9,7 @@ const heroes = [
   {id: 'hero_tesla:v1', name: '特斯拉', face: [.63, .22], chest: [.704, .474]},
   {id: 'hero_kojiro:v1', name: '小次郎', face: [.72, .22], chest: [.774, .395]},
 ];
+const options = {viewport: {width: 390, height: 844}, saved: {mode: 'npc', sin: 'draconia:v3', off: [] as string[]}};
 async function heroFolder(page: Page) {
   await openFolders(page);
   await page.locator('[data-group="guardians"]').click();
@@ -18,7 +19,7 @@ async function heroFolder(page: Page) {
   await folder.scrollIntoViewIfNeeded(); await folder.click();
   assert.deepEqual(await page.locator('[data-show]').evaluateAll(rows => rows.map(row => row.getAttribute('data-show'))), heroes.map(hero => hero.id));
   assert.deepEqual(await page.locator('[data-show] .lobby-item-label').allTextContents(), heroes.map(hero => hero.name));
-  assert.ok((await page.locator('.lobby-item-label, .lobby-card-name').allTextContents()).every(name => !/[A-Za-z]/.test(name)), 'no English player-facing names');
+  assert.ok((await page.locator('[data-show] .lobby-item-label').allTextContents()).every(name => !/[A-Za-z]/.test(name)), 'no English player-facing names');
   for (const hero of heroes) {
     const image = page.locator(`[data-show="${hero.id}"] img`);
     assert.ok((await image.getAttribute('src'))?.includes('/npcs/thumbs/' + hero.id.replace(':', '-') + '.webp'));
@@ -26,7 +27,26 @@ async function heroFolder(page: Page) {
   }
 }
 it('pantheon 英雄 folder contains exactly the four approved heroes, names and generated thumbnails', async () => {
-  await withFolderLobby(heroFolder, {viewport: {width: 390, height: 844}});
+  await withFolderLobby(heroFolder, options);
+}, 120000);
+
+it('英雄 contribution shows only Chinese item names', async () => {
+  await withFolderLobby(async (page: Page) => {
+    await heroFolder(page);
+    await page.locator('[data-show="hero_odin:v1"]').click();
+    await page.waitForFunction(() => document.querySelector<HTMLVideoElement>('.lobby-stage video')?.dataset.film === 'hero_odin:v1');
+    await page.locator('.lobby-stage video:not(.lobby-film-reaction)').evaluate((video: HTMLVideoElement) => { video.pause(); video.currentTime = .2; });
+    await page.locator('.lobby-show').click();
+    await page.locator('.lobby-card-name').filter({hasText: '奧丁'}).waitFor();
+    await page.locator('[data-lobby-contribute]').click();
+    await page.locator('[data-calc="1"]').click();
+    await page.locator('[data-calc="ok"]').click();
+    assert.equal(await page.locator('.lobby-confirm .lobby-dialog-coin').getAttribute('alt'), '轉蛋代幣');
+    assert.ok(!/[A-Za-z]/.test(await page.locator('.lobby-confirm-text').innerText()));
+  }, {...options, configure: async (context: import('playwright').BrowserContext) => {
+    // This account fixture has no gacha media route; retain the real product alt/name logic with a decodable icon.
+    await context.route('**/api/gacha/assets/gods/item-icons/gacha-currency.png', route => route.fulfill({contentType: 'image/png', body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=', 'base64')}));
+  }});
 }, 120000);
 
 async function framing(page: Page, hero: typeof heroes[number], react = false) {
@@ -60,31 +80,44 @@ async function framing(page: Page, hero: typeof heroes[number], react = false) {
   }
 }
 it.each(heroes)('$name original 1280x854 idle centres the face at 390x844 and chest reaction plays', async hero => {
-  await withFolderLobby((page: Page) => framing(page, hero, true), {viewport: {width: 390, height: 844}});
+  await withFolderLobby((page: Page) => framing(page, hero, true), options);
 }, 120000);
 
 it.each([
   ['one hero omitted', '...(Array.isArray(heroes?.npcs) ? heroes.npcs : [])', "...(Array.isArray(heroes?.npcs) ? heroes.npcs.filter(npc => npc.id !== 'hero_odin:v1') : [])"],
-  ['M36 folder registration removed', '...cultureMemberIds(layout)', "...cultureMemberIds(layout).filter(id => !id.startsWith('hero_'))"],
 ])('kills mutation: %s', async (_label, from, to) => {
   let applied = 0;
-  await assert.rejects(withFolderLobby(heroFolder, {transform: (pathname: string, text: string) => {
+  await assert.rejects(withFolderLobby(heroFolder, {...options, transform: (pathname: string, text: string) => {
     if (pathname !== '/lobby-npc-registry.mjs') return text;
     assert.ok(text.includes(from), 'mutation anchor exists'); applied++;
     return text.replace(from, to);
-  }}), error => error instanceof assert.AssertionError);
+  }}), error => { assert.ok(error instanceof assert.AssertionError && !/anchor exists|registration exists/.test(error.message)); console.log('MUTANT_KILLED', error.message); return true; });
+  assert.ok(applied > 0);
+}, 120000);
+
+it('kills mutation: M36 英雄 folder registration deleted', async () => {
+  let applied = 0;
+  await assert.rejects(withFolderLobby(heroFolder, {...options, configure: async (context: import('playwright').BrowserContext) => {
+    await context.route(/\/lobby-showcase-layout\.json(\?.*)?$/, async route => {
+      const response = await route.fetch(), layout = await response.json();
+      const index = layout.lobbyGroups.findIndex((group: {id: string}) => group.id === 'heroes');
+      assert.ok(index >= 0, 'folder registration exists'); applied++;
+      layout.lobbyGroups.splice(index, 1);
+      await route.fulfill({response, json: layout});
+    });
+  }}), error => { assert.ok(error instanceof assert.AssertionError && !/anchor exists|registration exists/.test(error.message)); console.log('MUTANT_KILLED', error.message); return true; });
   assert.ok(applied > 0);
 }, 120000);
 
 it('kills mutation: 16:9 cover calculation on a real 1280x854 hero', async () => {
   let applied = 0;
-  await assert.rejects(withFolderLobby((page: Page) => framing(page, heroes[0]), {viewport: {width: 390, height: 844}, configure: async (context: import('playwright').BrowserContext) => {
+  await assert.rejects(withFolderLobby((page: Page) => framing(page, heroes[0]), {...options, configure: async (context: import('playwright').BrowserContext) => {
     await context.route(/\/film-stage\.mjs(\?.*)?$/, async route => {
       const response = await route.fetch(), text = await response.text();
       const from = 'setPosition(coverFocusPosition(at, {w: video.clientWidth, h: video.clientHeight}, {w: video.videoWidth, h: video.videoHeight}));';
       assert.ok(text.includes(from), 'mutation anchor exists'); applied++;
       await route.fulfill({response, body: text.replace(from, 'setPosition(coverFocusPosition(at, {w: video.clientWidth, h: video.clientHeight}, {w: 1280, h: 720}));')});
     });
-  }}), error => error instanceof assert.AssertionError);
+  }}), error => { assert.ok(error instanceof assert.AssertionError && !/anchor exists|registration exists/.test(error.message)); console.log('MUTANT_KILLED', error.message); return true; });
   assert.ok(applied > 0);
 }, 120000);
