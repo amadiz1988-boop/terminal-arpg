@@ -152,6 +152,7 @@ export async function initAssertions(){
 export const r6F2Assertions=async()=>{await lifecycleAssertions();await sharingAssertions();await inFlightSharingAssertions();await lateAssertions();};
 
 // R8: the transport only supplies authored stages; admission and ownership are the real loader.
+/** @param {{pageCount?:number,pageBytes?:number,optimize?:boolean,automatic?:boolean,autoCollect?:boolean,now?:()=>number}} options */
 export function r8Harness({pageCount=1,pageBytes=1048576,optimize=false,automatic=true,autoCollect=false,now=()=>0}={}){
   scriptedWorker({automatic:false});
   const images=[],requests=[];
@@ -234,6 +235,35 @@ export async function failedReservationAssertions(){
     assert.equal(h.loader.snapshot().totalBytes,initial,'a rejected build releases its entire transaction reservation');
     assert.equal(h.loader.snapshot().looks,0);
   }finally{h.loader.dispose();}
+}
+export async function idleChunkAssertions(){
+  const originalInterval=globalThis.setInterval,originalClear=globalThis.clearInterval,idleDescriptor=Object.getOwnPropertyDescriptor(globalThis,'requestIdleCallback');
+  let interval,clock=0;const callbacks=[];
+  globalThis.setInterval=callback=>{interval=callback;return 1;};globalThis.clearInterval=()=>{};
+  Object.defineProperty(globalThis,'requestIdleCallback',{configurable:true,writable:true,value:callback=>{callbacks.push(callback);return callbacks.length;}});
+  const h=r8Harness({pageCount:8,autoCollect:true,now:()=>clock});
+  try{
+    for(let i=0;i<7;i++){const row=await h.loader.prepare(h.look(i));await row.settled;}
+    clock=30000;interval();assert.equal(callbacks.length,1,'collection starts in idle time');
+    callbacks.shift()({timeRemaining:()=>10});assert.equal(h.loader.snapshot().looks,2,'one idle chunk collects at most five whole variants');
+    assert.equal(h.images.filter(image=>image.closed).length,40,'a variant releases all eight unshared pages together');
+    assert.equal(callbacks.length,1,'more expired variants continue in the next idle chunk');callbacks.shift()({timeRemaining:()=>10});
+    assert.equal(h.loader.snapshot().pages,0);assert.equal(h.loader.snapshot().looks,0);
+  }finally{h.loader.dispose();globalThis.setInterval=originalInterval;globalThis.clearInterval=originalClear;if(idleDescriptor)Object.defineProperty(globalThis,'requestIdleCallback',idleDescriptor);else delete globalThis.requestIdleCallback;}
+}
+export async function queuedDisposalAssertions(){
+  for(const mode of ['dispose','error','post-error']){
+    const h=r8Harness({automatic:false}),results=[];
+    try{
+      for(let i=0;i<4;i++)h.loader.prepare(h.look(i)).then(()=>results.push('resolved'),()=>results.push('rejected'));
+      await flush();assert.equal(h.requests.length,1,'only a fully funded build enters the worker');
+      if(mode==='dispose')h.loader.dispose();else if(mode==='error')h.worker.onerror({message:'fixture worker failed'});
+      else{h.worker.postMessage=()=>{throw Error('fixture post failed');};h.finish(h.requests[0],'fixture build failed');}
+      await flush();assert.deepEqual(results,Array(4).fill('rejected'),'shutdown and failed admission settle every queued obligation');
+      if(mode!=='post-error')assert.equal(h.loader.snapshot().totalBytes,0);
+      else assert.equal(h.loader.snapshot().totalBytes,1048576);
+    }finally{h.loader.dispose();}
+  }
 }
 export async function concurrentHeadAssertions(){
   const h=r8Harness({optimize:true});

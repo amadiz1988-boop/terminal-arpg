@@ -12,8 +12,8 @@ const closeReply=value=>{for(const page of value?.pages??[])page.image?.close?.(
  * One loader owns the 96MiB total ledger, including in-flight worker reservations.
  * @param {{rootUrl?:string,budgetBytes?:number,workerFactory?:()=>Pick<Worker,'postMessage'|'terminate'> & Partial<Pick<Worker,'onmessage'|'onerror'|'onmessageerror'>>,now?:()=>number,autoCollect?:boolean}} options */
 export function createRawAppearanceLoader({rootUrl,budgetBytes=96*1048576,workerFactory=()=>new Worker(new URL('./appearance-raw-worker.mjs',import.meta.url),{type:'module'}),now=()=>performance.now(),autoCollect=true}={}) {
-  const worker=workerFactory(),ledger=createRawLedger(budgetBytes),pending=new Map(),looks=new Map(),pages=new Map();
-  let disposed=false,sequence=0,buildSequence=0,failure,timer;
+  const worker=workerFactory(),ledger=createRawLedger(budgetBytes),pending=new Map(),looks=new Map(),pages=new Map(),builds=new Set(),buildQueue=[];
+  let disposed=false,sequence=0,buildSequence=0,failure,timer,idleTimer,idleNative=false;
   ledger.reserve('worker-palettes',Math.min(WORKER_ALLOWANCE,Math.floor(budgetBytes/16)));
   function call(method,args,onStage){if(disposed)return Promise.reject(failure??Error('Appearance raw loader disposed'));if(pending.size>=128)return Promise.reject(Error('Appearance raw RPC budget'));
     return new Promise((resolve,reject)=>{const id=++sequence;pending.set(id,{resolve,reject,onStage});try{worker.postMessage({id,method,args});}catch(error){pending.delete(id);reject(error);}});
@@ -28,17 +28,53 @@ export function createRawAppearanceLoader({rootUrl,budgetBytes=96*1048576,worker
   function releaseView(view,time=now()){if(!view)return;ledger.remove(view.key);for(const page of view.resources){page.refs--;if(!page.refs)page.unusedAt=time;}}
   function removeLook(row){if(row.refs||row.loading)return false;looks.delete(row.key);releaseView(row.optimized,row.unusedAt);releaseView(row.base,row.unusedAt);row.current=null;return true;}
   function collect(time=now(),limit=5){limit=Math.min(5,Math.max(0,limit|0));let removed=0;
-    for(const row of looks.values()){if(removed>=limit)break;if(!row.refs&&!row.loading&&time-row.unusedAt>=UNUSED_MS&&removeLook(row))removed++;}
-    for(const [key,page] of pages){if(removed>=limit)break;if(!page.refs&&time-page.unusedAt>=UNUSED_MS){pages.delete(key);ledger.remove('page:'+key);removed++;}}
+    const closeUnused=resources=>{for(const page of resources)if(time-page.unusedAt>=UNUSED_MS&&!page.refs){pages.delete(page.key);ledger.remove('page:'+page.key);}};
+    // A look variant and all its now-unowned pages are one collection unit, not
+    // one unit per page. Shared or borrowed pages remain pinned independently.
+    for(const row of looks.values()){
+      if(removed>=limit)break;
+      if(!row.refs&&!row.loading&&time-row.unusedAt>=UNUSED_MS){
+        const resources=new Set([...(row.base?.resources??[]),...(row.optimized?.resources??[])]);
+        if(removeLook(row)){closeUnused(resources);removed++;}
+      }
+    }
+    // Pages whose final pin was a build borrow can outlive their look row.
+    // Group those by the SPR/PAL/tint (or head direction) prefix of the page key.
+    const variants=new Map();
+    for(const page of pages.values())if(!page.refs&&time-page.unusedAt>=UNUSED_MS){
+      const group=page.key.split('|',1)[0];let resources=variants.get(group);
+      if(!resources)variants.set(group,resources=[]);resources.push(page);
+    }
+    for(const resources of variants.values()){if(removed>=limit)break;for(const page of resources){pages.delete(page.key);ledger.remove('page:'+page.key);}removed++;}
     return removed;
+  }
+  function scheduleCollect(){
+    if(disposed||idleTimer!==undefined)return;
+    const run=deadline=>{idleTimer=undefined;if(disposed)return;if(!deadline||deadline.timeRemaining()>0){if(collect()<5)return;}scheduleCollect();};
+    idleNative=typeof globalThis.requestIdleCallback==='function';
+    idleTimer=idleNative?globalThis.requestIdleCallback(run):setTimeout(run,0);
   }
   function dropHeads(){for(const row of looks.values())if(row.optimized){const old=row.optimized;row.current=row.base;row.optimized=null;releaseView(old);}
     // Optional heads have no 30-second retention requirement under pressure.
     for(const [key,page] of pages)if(page.head&&!page.refs){pages.delete(key);ledger.remove('page:'+key);}
   }
-  function reserveBuild(){collect();let free=budgetBytes-ledger.snapshot().totalBytes;if(free<48*1048576){dropHeads();free=budgetBytes-ledger.snapshot().totalBytes;}
-    const bytes=Math.min(48*1048576,free);if(bytes<1048576)throw Error('MEMORY_BUDGET');const key='build:'+ ++buildSequence;ledger.reserve(key,bytes);return {key,bytes,remaining:bytes};
+  function drainBuilds(){
+    while(!disposed&&buildQueue.length){
+      collect();while(budgetBytes-ledger.snapshot().totalBytes<48*1048576&&collect()){}
+      let free=budgetBytes-ledger.snapshot().totalBytes;
+      const reserved=[...builds].reduce((sum,tx)=>sum+tx.remaining,0);
+      // Only retained resources are pressure. Another build's unused reservation
+      // is not a reason to discard heads or reject an otherwise affordable look.
+      if(free+reserved<48*1048576){dropHeads();free=budgetBytes-ledger.snapshot().totalBytes;}
+      const bytes=Math.min(48*1048576,free+reserved);
+      if(builds.size&&free<bytes)return;
+      const next=buildQueue.shift();
+      if(bytes<1048576){next.reject(Error('MEMORY_BUDGET'));continue;}
+      const key='build:'+ ++buildSequence,tx={key,bytes,remaining:bytes};ledger.reserve(key,bytes);builds.add(tx);next.resolve(tx);
+    }
   }
+  function reserveBuild(){return new Promise((resolve,reject)=>{buildQueue.push({resolve,reject});drainBuilds();});}
+  function releaseBuild(tx){ledger.remove(tx.key);builds.delete(tx);drainBuilds();}
   function spend(tx,key,bytes,close){if(bytes>tx.remaining)throw Error('MEMORY_BUDGET');tx.remaining-=bytes;ledger.settle(tx.key,tx.remaining);ledger.reserve(key,bytes,true,close);}
   function install(row,result,tx){
     if(disposed||!looks.has(row.key)){closeReply(result);return;}
@@ -76,29 +112,29 @@ export function createRawAppearanceLoader({rootUrl,budgetBytes=96*1048576,worker
     const task=(async()=>{
       try {
         await ready;if(disposed)throw failure??Error('Appearance raw loader disposed');
-        tx=reserveBuild();
+        tx=await reserveBuild();if(disposed)throw failure??Error('Appearance raw loader disposed');
         // A known page is a borrowed worker dependency until every stage arrives.
         // Collection must not close it between advertising its key and adoption.
         const borrowed=[...pages.values()];for(const page of borrowed)page.refs++;
         let result;
         try{result=await call('buildLook',{...row.look,reservationBytes:tx.bytes,knownPages:borrowed.map(p=>p.key)},stage=>install(row,stage,tx));}
-        finally{for(const page of borrowed){page.refs--;if(!page.refs)page.unusedAt=now();}}
+        finally{for(const page of borrowed)page.refs--;}
         if(disposed)throw failure??Error('Appearance raw loader disposed');
         if(!row.delivered)throw Error('Appearance raw build returned no program');
         row.workerPeakBytes=Math.max(row.workerPeakBytes??0,result.workerPeakBytes??0);
-        ledger.remove(tx.key);tx=null;
+        releaseBuild(tx);tx=null;
         // Refresh only this look's PAL dependencies, not all PAL tasks in the worker.
         const view=row.current;
         if(view.palettePending){
           const readyPal=await call('readyPalettes',view.paletteKeys);
           if(!disposed&&readyPal.revision!==view.paletteRevision&&!readyPal.errors.some(([key])=>view.paletteKeys.includes(key))){
-            if(tx){ledger.remove(tx.key);tx=null;}
+            if(tx){releaseBuild(tx);tx=null;}
             row.loading=false;return await start(row);
           }
         }
         return row;
       }catch(error){row.error=error;if(!row.delivered){row.reject(error);looks.delete(row.key);}throw error;}
-      finally{if(tx)ledger.remove(tx.key);row.loading=false;row.unusedAt=now();}
+      finally{if(tx)releaseBuild(tx);row.loading=false;row.unusedAt=now();}
     })();
     // Base remains usable if optional work fails. Observe failures without turning
     // an explicit settled() wait into success.
@@ -114,12 +150,14 @@ export function createRawAppearanceLoader({rootUrl,budgetBytes=96*1048576,worker
   function retain(row){if(disposed||looks.get(row.key)!==row)throw Error('Appearance raw handle unavailable');row.refs++;return row;}
   function release(row){if(!row||looks.get(row.key)!==row||!row.refs)return;row.refs--;if(!row.refs)row.unusedAt=now();}
   function stop(error){if(disposed)return;disposed=true;failure=error;clearInterval(timer);
+    if(idleTimer!==undefined){if(idleNative)globalThis.cancelIdleCallback?.(idleTimer);else clearTimeout(idleTimer);idleTimer=undefined;}
+    for(const next of buildQueue)next.reject(error);buildQueue.length=0;builds.clear();
     for(const row of looks.values()){row.reject(error);row.current=null;}looks.clear();
     for(const row of pending.values())row.reject(error);pending.clear();pages.clear();ledger.clear();worker.terminate();
   }
   worker.onerror=event=>stop(Error(event.message??'Appearance raw worker failed'));
   worker.onmessageerror=()=>stop(Error('Appearance raw worker message failed'));
-  if(autoCollect){timer=setInterval(()=>collect(),10000);timer.unref?.();}
+  if(autoCollect){timer=setInterval(()=>scheduleCollect(),10000);timer.unref?.();}
   return {prepare,retain,release,collect,
     snapshot:()=>({...ledger.snapshot(),looks:looks.size,pages:pages.size,liveLooks:[...looks.values()].filter(r=>r.refs>0).length,workerPeakBytes:Math.max(0,...[...looks.values()].map(r=>r.workerPeakBytes??0))}),
     async readyPalettes(keys){await ready;return call('readyPalettes',keys);},

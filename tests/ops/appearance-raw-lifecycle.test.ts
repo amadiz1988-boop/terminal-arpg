@@ -21,6 +21,8 @@ for(const [name,url,fn] of [
   ['R8 borrow return does not reset the idle deadline',actor,'borrowedExpiryAssertions'],
   ['R8 duplicate incoming shared bitmap closes exactly once',actor,'duplicateIncomingAssertions'],
   ['R8 rejected build releases its transaction reservation',actor,'failedReservationAssertions'],
+  ['R8 idle chunks collect at most five complete variants and continue',actor,'idleChunkAssertions'],
+  ['R8 queued preparation settles on disposal worker and transport failure',actor,'queuedDisposalAssertions'],
   ['prepared actor uses neither task scheduler nor MessageChannel',new URL('./fixtures/appearance-raw-r6c-case.mjs',import.meta.url).href,'r7NoTaskAssertions'],
 ])it(name,()=>{
   const script=`const fixture=await import(${JSON.stringify(url)});await fixture[${JSON.stringify(fn)}]();console.log('ASSERTIONS_PASS');`;

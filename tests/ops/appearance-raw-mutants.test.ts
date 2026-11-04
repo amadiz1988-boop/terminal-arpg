@@ -34,6 +34,16 @@ const mutations=[
   ['24 in-flight shared page is not pinned','loader','for(const page of borrowed)page.refs++;','for(const page of borrowed)void page;','inFlightSharingAssertions'],
   ['25 partial alpha cell is packed into shared page','program','const isolated=cell.color?.[3]>0&&cell.color[3]<255;','const isolated=false;','pixels'],
   ['26 new pages are displayed without warmup','loader','for(const page of inserted)warmContext.drawImage(page.image,0,0,1,1);','for(const page of inserted)void page;','warmupAssertions'],
+  ['27 reservation contention rejects instead of queueing','loader','if(builds.size&&free<bytes)return;','if(builds.size&&free<bytes){buildQueue.shift().reject(Error("MEMORY_BUDGET"));continue;}','concurrentReservationAssertions'],
+  ['28 reservation admission is not FIFO','loader','const next=buildQueue.shift();','const next=buildQueue.pop();','concurrentReservationAssertions'],
+  ['29 in-flight reservations discard optional heads','loader','if(free+reserved<48*1048576)','if(free<48*1048576)','concurrentHeadAssertions'],
+  ['30 duplicate incoming shared bitmap leaks','loader','incoming.image.close();handled.add(incoming.image);continue;','handled.add(incoming.image);continue;','duplicateIncomingAssertions'],
+  ['31 error finally leaks build reservation','loader','finally{if(tx)releaseBuild(tx);','finally{if(tx)void tx;','failedReservationAssertions'],
+  ['32 borrow return resets idle expiry','loader','finally{for(const page of borrowed)page.refs--;}','finally{for(const page of borrowed){page.refs--;if(!page.refs)page.unusedAt=now();}}','borrowedExpiryAssertions'],
+  ['33 variant removal leaves its unowned pages behind','loader','if(removeLook(row)){closeUnused(resources);removed++;}','if(removeLook(row)){removed++;}','idleChunkAssertions'],
+  ['34 idle chunks stop before completing collection','loader','if(collect()<5)return;}scheduleCollect();','if(collect()<5)return;}','idleChunkAssertions'],
+  ['35 collection chunk ignores the five variant bound','loader','limit=Math.min(5,Math.max(0,limit|0));','limit=1000;','idleChunkAssertions'],
+  ['36 pressure admission omits expired collection','loader','collect();while(budgetBytes-ledger.snapshot().totalBytes<48*1048576&&collect()){}','void 0;','expiredCapacityAssertions'],
 ];
 const baseline=['browserAssertions','skipAssertions','programAssertions','r6F1Assertions','r6F3Assertions','r6F4Assertions','r6F5Assertions','actorAssertions','lifecycleAssertions','sharingAssertions','inFlightSharingAssertions','lateAssertions','pressureAssertions','initAssertions','warmupAssertions'];
 for(const [name,module,from,to,probe] of [['baseline','','','',''],...mutations])it(`raw R7 registerHooks ${name}`,()=>{
