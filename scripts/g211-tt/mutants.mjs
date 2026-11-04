@@ -138,11 +138,11 @@ if (arg('--product') && (!only || only === 'P')) {
     mutate('P3', 'a legacy reason stays after its evidence is gone (the allowlist loses item.use, a waits-native row)', text => text, 'STALE_LEGACY:W',
       { G211_TT_ALLOWLIST: (() => { const path = join(tmp, 'allowlist-minus.json'); writeFileSync(path, JSON.stringify({ entries: table.filter(row => (row.legacy ?? []).includes('waits-native') && row.id !== 'item.use').map(row => ({ site: `dashboard.mjs::dispatch>route[${row.path}]::call:x` })) })); return path; })() }, TABLE, true);
     // fix1 (audit Top10 #1, ruling 2, review m1): deadline, film and multi-action F
-    mutate('P4', 'a hunt row goes back to the deadlock date (hunt.target until 11-06 -> 11-03, before W-GATE)', text => text.replace("'F102', 'W-HUNT', '11-06'", "'F102', 'W-HUNT', '11-03'"), 'ROW_UNTIL_BEFORE_OWNER');
+    mutate('P4', 'a hunt row goes back to the deadlock date (hunt.target until 11-17 -> 11-03, before W-HUNT and W-GATE)', text => text.replace("'F102', 'W-HUNT', '11-17'", "'F102', 'W-HUNT', '11-03'"), 'ROW_UNTIL_BEFORE_OWNER');
     mutate('P5', 'the hunt rows lose their film (film travel -> null)', text => text.replace("const HUNT = { film: 'travel', filmFollow: 'phase' };", "const HUNT = { film: null, filmFollow: null };"), 'film column test');
     mutate('P6', 'item.equip forgets the F the registry holds (registryFlow removed)', text => text.replace("'F031', 'J1', '11-17', [G, N], { cells: ['inv', 'equip', 'derivedStats'], registryFlow: 'F030' }", "'F031', 'J1', '11-17', [G, N], { cells: ['inv', 'equip', 'derivedStats'] }"), 'ROW_FLOW');
-    mutate('P7', 'the hunt rows name a later pack for their reads-world override (W-HUNT 11-03 -> N-PREFIX 11-12; dropping the override is equivalent now: farm.start also carries not-gated, W-GATE 11-06)', text => text.replace("reasonOwner: { 'reads-world': 'W-HUNT' }", "reasonOwner: { 'reads-world': 'N-PREFIX' }"), 'ROW_UNTIL_BEFORE_OWNER');
-    mutate('P8', 'W-GATE is due a day earlier but the rows keep 11-06 (slack)', text => text.replace("'W-GATE': '2026-11-06'", "'W-GATE': '2026-11-05'"), 'ROW_UNTIL_AFTER_OWNERS');
+    mutate('P7', 'the hunt rows name a later pack for their reads-world override (W-HUNT 11-17 -> J4 11-27, after the D62 row deadline)', text => text.replace("reasonOwner: { 'reads-world': 'W-HUNT' }", "reasonOwner: { 'reads-world': 'J4' }"), 'ROW_UNTIL_BEFORE_OWNER');
+    mutate('P8', 'W-HUNT is due a day earlier but the rows keep 11-17 (slack after D62)', text => text.replace("'W-HUNT': { due: '2026-11-17'", "'W-HUNT': { due: '2026-11-16'"), 'ROW_UNTIL_AFTER_OWNERS');
     // fix2 (review M1 / M2): the program's routes, Native action names, the film columns
     const ROUTE_TABLE = 'ops/ro-stack/route-table.mjs', DASH = 'ops/ro-stack/dashboard.mjs', NL = '\n';
     const SKILL_POINT = "    if (url.pathname === '/api/skill-point' && request.method === 'POST') {";

@@ -1,9 +1,11 @@
 const $ = (s) => document.querySelector(s) ?? window.ServiceEntryContext?.query(s);
 const petsEnabled = document.documentElement.dataset.petsEnabled === 'true';
 window.RoAppearanceEnabled = Boolean(document.querySelector('link[rel="preload"][as="fetch"][href*="/ro/client/appearance/root."]'));
-if (window.RoAppearanceEnabled) void import('./appearance-paperdoll.mjs').then(async module => {
+if (window.RoAppearanceEnabled) window.RoAppearanceReady = import('./appearance-paperdoll.mjs').then(async module => {
   await loadRoAssetResolver();
-  window.RoAppearancePaperdoll = module.mountAppearancePaperdoll({lookApi: await window.roAssetResolver.appearanceLookAssets()});
+  window.RoAppearanceModule = module;
+  window.RoAppearanceLookApi = await window.roAssetResolver.appearanceLookAssets();
+  window.RoAppearancePaperdoll = module.mountAppearancePaperdoll({lookApi: window.RoAppearanceLookApi});
   renderCharacterShowcase();
 }).catch(error => console.warn('Appearance paperdoll unavailable', error));
 window.getServiceEntryIdentity = () => lastState?.character?.charId;
@@ -85,6 +87,9 @@ function loadGameplayModules() {
   if (!gameplayModulesPromise) {
     gameplayModulesPromise = (async () => {
       await loadCharacterSelectionAssets();
+      if (typeof characterShowcase !== 'undefined') {
+        if (characterShowcase.character) await preloadCharacterShowcase();
+      }
       await Promise.all([
         ...(petsEnabled ? [loadDeferredScript('/pet-showcase.js?v=r001-g271'),
           loadDeferredScript('/pet-companion-settings.js?v=r003-size-aware-g271'),
@@ -2313,6 +2318,7 @@ function preloadShowcaseSource(source) {
 
 async function preloadCharacterShowcase() {
   if (window.RoAppearanceEnabled) return;
+  if (!characterShowcase.manifest) await loadCharacterShowcase({ preload: false });
   const c = characterShowcase.character;
   if (!characterShowcase.manifest || !c) return;
   const signature = `${c.classId}|${c.sex}|${c.hair}|${JSON.stringify(c.look)}|${characterShowcase.equipment.map((item) => `${item.slot}:${item.itemId}`).join(',')}`;
@@ -2607,37 +2613,24 @@ function setAuthLoading(visible, message = '登入中，請稍候……') {
 async function prepareCharacterSelectionCore(character, isCurrent = captureClassicAccountScope().isCurrent) {
   characterShowcase.character = character;
   characterShowcase.equipment = character.equipment ?? [];
-  let paperdollReady = false;
-  try {
-    await loadCharacterSelectionAssets();
+  if (window.RoAppearanceEnabled) {
+    await window.RoAppearanceReady;
     if (!isCurrent()) return;
-    await loadCharacterShowcase({ preload: false });
-    if (!isCurrent()) return;
-    paperdollReady = await preloadCharacterSelectionFrame(character);
-  } catch {
-    paperdollReady = false;
+    window.RoSelectionPaperdoll ??= window.RoAppearanceModule?.mountAppearancePaperdoll({
+      lookApi: window.RoAppearanceLookApi,
+      stageSelector: '#selectPaperdoll',
+      canvasSelector: '#selectAppearance', unavailableMessage: '紙娃娃素材尚未就緒',
+    });
+    await window.RoSelectionPaperdoll?.update({look: character.look, action: 'stand', dir: Number($('#selectPaperdoll').dataset.direction ?? 0)});
+    if (window.RoSelectionPaperdoll?.active) return window.RoSelectionPaperdoll.status === 'ready';
   }
   if (!isCurrent()) return;
-  if (!paperdollReady) await preloadShowcaseSource(bodyAsset(character));
-  if (!isCurrent()) return;
   const selectPaperdoll = $('#selectPaperdoll');
-  selectPaperdoll.style.backgroundImage = paperdollReady
-    ? ''
-    : `url("${bodyAsset(character)}")`;
-  selectPaperdoll.style.backgroundPosition = 'center bottom';
-  selectPaperdoll.style.backgroundRepeat = 'no-repeat';
-  paintRankingCharacter(
-    selectPaperdoll,
-    {
-      classId: character.classId,
-      appearance: character,
-      // Equipment hydration may have finished first; never repaint stale gear.
-      equipment: characterShowcase.equipment ?? [],
-    },
-    'stand',
-    0,
-  );
-  return true;
+  selectPaperdoll.replaceChildren();
+  selectPaperdoll.style.backgroundImage = '';
+  selectPaperdoll.textContent = '紙娃娃素材尚未就緒';
+  selectPaperdoll.setAttribute('aria-label', '角色紙娃娃素材尚未就緒');
+  return false;
 }
 
 function renderCharacterSelectionSummary(character) {
@@ -7882,16 +7875,11 @@ async function hydrateCharacterSelectionEquipment(charId) {
     if (!intent.isCurrent() || Number(session.account?.characterId) !== Number(charId) ||
         Number(gameEntryBootstrap?.character?.charId) !== Number(charId)) return;
     characterShowcase.equipment = session.equipment ?? [];
-    paintRankingCharacter(
-      $('#selectPaperdoll'),
-      {
-        classId: Number(session.account?.classId ?? 0),
-        appearance: session.account,
-        equipment: characterShowcase.equipment,
-      },
-      'stand',
-      0,
-    );
+    const character = gameEntryBootstrap.character;
+    if (window.RoAppearanceEnabled) {
+      await window.RoSelectionPaperdoll?.update({look: character.look, action: 'stand', dir: Number($('#selectPaperdoll').dataset.direction ?? 0)});
+      return;
+    }
   } catch {
     // Equipment is deferred decoration; character selection remains usable.
   }
