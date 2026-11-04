@@ -22,7 +22,10 @@ async function checkRotation({source, limitsOnly = false, burstOnly = false} = {
   const until = predicate => new Promise((resolve, reject) => {
     if (predicate()) { resolve(); return; }
     const check = () => { if (predicate()) { clearTimeout(timer); arrivals.off('record', check); resolve(); } };
-    const timer = setTimeout(() => { arrivals.off('record', check); reject(new Error('diagnostic arrival deadline')); }, 10000);
+    const timer = setTimeout(() => {
+      arrivals.off('record', check);
+      reject(new Error('diagnostic arrival deadline: ' + JSON.stringify(received.map(e => [e.windowSeq, e.eventType]))));
+    }, 10000);
     arrivals.on('record', check);
   });
   try {
@@ -90,23 +93,27 @@ async function checkRotation({source, limitsOnly = false, burstOnly = false} = {
       assert.ok(batches.length <= 2, 'burst is not one POST per dimension event');
       assert.equal(received[2].pointerSeq, received[1].seq);
       assert.equal(received[2].clickAfterPointerdown, true);
-      // Independent rendering boundaries still have a 250ms size sampling interval.
-      const sizeStart = received.length;
+      const dimensionCount = () => received.filter(e => !['pointerdown', 'click'].includes(e.eventType)).length;
+      // Independent rendering boundaries and inputs still have a 250ms size sampling interval.
       for (let i = 0; i < 10; i++) { await dispatch('resize'); await context.clock.runFor(17); }
-      await drain();
-      assert.equal(received.length, sizeStart, 'dimension samples are time throttled across frames');
-      await context.clock.runFor(250); await dispatch('resize'); await context.clock.runFor(17); await drain();
-      assert.equal(received.length, sizeStart + 1, 'later size sample is released at a rendering boundary');
+      await dispatch('pointerdown'); await dispatch('click'); await drain();
+      assert.equal(dimensionCount(), 1, 'dimension samples are time throttled across frames and input boundaries');
+      await context.clock.runFor(250); await dispatch('resize');
+      await dispatch('pointerdown'); await dispatch('click'); await drain();
+      assert.equal(dimensionCount(), 2, 'later size sample is released at the next input boundary');
       // Exhaust size slots over separate bursts, then prove they cannot consume the input reserve.
-      for (let i = 0; i < 24; i++) { await context.clock.runFor(250); await dispatch('resize'); await context.clock.runFor(17); }
-      await drain();
-      assert.equal(received.filter(e => !['pointerdown', 'click'].includes(e.eventType)).length, 4, 'dimensions have a separate four-sample quota');
+      for (let i = 0; i < 2; i++) {
+        await context.clock.runFor(250); await dispatch('resize'); await dispatch('pointerdown'); await dispatch('click');
+      }
+      for (let i = 0; i < 24; i++) { await context.clock.runFor(250); await dispatch('resize'); }
+      await dispatch('pointerdown'); await dispatch('click'); await drain();
+      assert.equal(dimensionCount(), 4, 'dimensions have a separate four-sample quota');
       const inputStart = received.length;
       await dispatch('pointerdown'); await dispatch('click'); await drain();
       assert.equal(received.length, inputStart + 2, 'size quota cannot consume input quota');
       assert.equal(received.at(-1).clickAfterPointerdown, true);
       // Across rotations, at most 20 dimensions leave at least 80 lifetime input slots.
-      for (let i = 0; i < 24; i++) { await dispatch('orientationchange'); await context.clock.runFor(17); }
+      for (let i = 0; i < 24; i++) { await dispatch('orientationchange'); await dispatch('pointerdown'); await dispatch('click'); }
       await drain();
       assert.equal(received.filter(e => !['pointerdown', 'click'].includes(e.eventType)).length, 20, 'lifetime dimensions have a separate quota');
       const lifetimeInputStart = received.length;
@@ -127,9 +134,9 @@ async function checkRotation({source, limitsOnly = false, burstOnly = false} = {
         throw error;
       }
       await until(() => received.some(e => e.eventType === 'click')); await drain();
-      assert.ok(received.some(e => e.eventType === 'orientationchange'));
-      assert.ok(received.some(e => e.eventType === 'resize'));
-      assert.ok(received.some(e => e.eventType === 'visualViewport.resize'));
+      assert.ok(received.some(e => e.orientationchangeCount > 0));
+      assert.ok(received.some(e => e.resizeCount > 0));
+      assert.ok(received.some(e => e.visualViewportResizeCount > 0));
       const pointer = received.find(e => e.eventType === 'pointerdown');
       const click = received.find(e => e.eventType === 'click');
       assert.ok(pointer && click, 'rotation records both real touch pointerdown and click');
@@ -173,15 +180,21 @@ async function checkRotation({source, limitsOnly = false, burstOnly = false} = {
     await page.locator('#lobby.active .lobby-eye').waitFor();
     await dispatch('pointerdown'); await dispatch('click'); await drain();
     assert.equal(received.length, outsideCount, 'returning cannot revive the previous evidence window');
-    // A fresh explicit rotation owns exactly 20 records, including resize bursts and taps.
-    await dispatch('orientationchange');
-    await dispatch('resize', 25); await dispatch('visualViewport.resize', 25);
-    await dispatch('pointerdown', 25); await dispatch('click', 25); await drain();
+    // Four size slots and sixteen input slots sum to the unchanged twenty-record window cap.
+    const fillWindow = async () => {
+      await dispatch('orientationchange');
+      for (let i = 0; i < 4; i++) {
+        await dispatch('resize', 25); await dispatch('visualViewport.resize', 25);
+        await context.clock.runFor(300); await dispatch('pointerdown'); await dispatch('click');
+      }
+      await dispatch('pointerdown', 25); await dispatch('click', 25); await drain();
+    };
+    await fillWindow();
     await until(() => received.length >= outsideCount + 20);
     const lastWindow = Math.max(...received.map(e => e.windowSeq));
     assert.equal(received.filter(e => e.windowSeq === lastWindow).length, 20, 'per-rotation cap includes all event sources');
-    // Repeated windows cannot reset the per-connection total, even after leaving/returning.
-    for (let i = 0; i < 8; i++) { await dispatch('orientationchange'); await dispatch('pointerdown', 24); await dispatch('click'); await drain(); }
+    // Repeated windows cannot reset either lifetime quota, even after leaving/returning.
+    for (let i = 0; i < 8; i++) await fillWindow();
     await until(() => received.length >= 100);
     assert.equal(received.length, 100, 'connection total is capped at 100');
     assert.ok(accepted.every(Boolean), 'all diagnostic fields are accepted by the real sink');
@@ -246,25 +259,36 @@ test('rotation sink bounds pending writes and counts rejected overflow', {timeou
 
 // registerHooks transforms the module into a source export, then Playwright serves that in-memory source.
 // No mutant or changed product file is written to disk.
-for (const [name, from, to] of [
-  ['send removed', '      globalThis.enqueueWebExperienceTelemetry(payload);', ''],
-  ['window cap removed', 'windowCount >= 20 || ', ''],
-  ['connection cap removed', 'totalCount >= 100', 'false'],
-]) {
+/** @type {Array<[string, Array<[string, string]>, boolean?]>} */
+const mutations = [
+  ['send removed', [['    globalThis.enqueueWebExperienceTelemetry(payload);', '']]],
+  ['window cap removed', [['windowCount >= 20 || (input ? inputCount >= 16 : sizeCount >= 4)', 'false']]],
+  ['connection cap removed', [['totalCount >= 100 || (input ? totalInputs >= 80 : totalSizes >= 20)', 'false']]],
+  ['throttle removed', [["      // Input is the trailing boundary.", "      if (recordSize(now)) globalThis.flushWebExperienceTelemetry();\n      // Input is the trailing boundary."]], true],
+  ['quotas merged', [
+    ['(input ? inputCount >= 16 : sizeCount >= 4)', 'false'],
+    ['(input ? totalInputs >= 80 : totalSizes >= 20)', 'false'],
+    ['sizeCount >= 4 || totalSizes >= 20', 'windowCount >= 20 || totalCount >= 100'],
+  ], true],
+];
+for (const [name, changes, burstOnly = false] of mutations) {
   test(`registerHooks mutant killed: ${name}`, {timeout: 90000}, async () => {
     const url = new URL('../ops/ro-stack/dashboard/lobby-rotate-diag.mjs', import.meta.url);
     const hook = registerHooks({load(specifier, context, next) {
       const result = next(specifier, context);
       if (new URL(specifier).pathname !== url.pathname) return result;
-      const text = String(result.source);
-      assert.equal(text.split(from).length - 1, 1, 'one mutation anchor');
-      return {...result, format: 'module', source: `export default ${JSON.stringify(text.replace(from, to))};`};
+      let text = String(result.source);
+      for (const [from, to] of changes) {
+        assert.equal(text.split(from).length - 1, 1, 'one mutation anchor');
+        text = text.replace(from, to);
+      }
+      return {...result, format: 'module', source: `export default ${JSON.stringify(text)};`};
     }});
     let source;
     try { source = (await import(url.href + '?mutant=' + encodeURIComponent(name))).default; }
     finally { hook.deregister(); }
-    await assert.rejects(checkRotation({source, limitsOnly: name !== 'send removed'}), error => {
-      const expected = name === 'send removed' ? /waiting for event "request"/ : name === 'window cap removed' ? /per-rotation cap/ : /connection total is capped/;
+    await assert.rejects(checkRotation({source, limitsOnly: name !== 'send removed', burstOnly}), error => {
+      const expected = name === 'send removed' ? /waiting for event "request"/ : name === 'window cap removed' ? /per-rotation cap/ : name === 'connection cap removed' ? /connection total is capped/ : name === 'throttle removed' ? /one merged dimension sample/ : /separate four-sample quota/;
       assert.match(error.message, expected, 'the intended public behavior, not a tool error, kills the mutant');
       console.log('MUTANT_KILLED', name, error.message.split('\n')[0]);
       return true;
