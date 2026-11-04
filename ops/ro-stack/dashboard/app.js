@@ -10262,10 +10262,13 @@ async function confirmItemAction(action, trackedIdentity, before, experienceTrac
             : '伺服器已確認卸下裝備'
       : globalThis.StateDelta.COMMAND_OUTCOME_TEXT.CHECKING,
   );
-  if (confirmed && action === 'card') {
+  if (action === 'card' && (confirmed || refusal)
+    && inventoryIdentityKey(selectedCardIdentity()) === inventoryIdentityKey(trackedIdentity)) {
     selectedCardBinId = null;
     selectedCardItemKey = null;
     selectedCardInventoryIndex = null;
+    document.querySelectorAll('.inventory-item.card-selected')
+      .forEach((entry) => entry.classList.remove('card-selected'));
   }
   if (!confirmed && optimisticKey) optimisticItemActions.delete(optimisticKey);
   return confirmed;
@@ -10291,6 +10294,10 @@ document.addEventListener('dblclick', async (event) => {
   let action = item.dataset.action;
   if (action === 'card') {
     item.classList.remove('pending');
+    if (pendingItemCommands.has(inventoryIdentityKey(identity))) {
+      setItemActionNotice('此道具操作仍在伺服器確認中');
+      return;
+    }
     openCardMergeDialog(item);
     setItemActionNotice('請選擇要插入卡片的裝備');
     return;
