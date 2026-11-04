@@ -55,8 +55,11 @@ export async function withFolderLobby(check, {viewport = {width: 393, height: 80
     await check(page);
     assert.deepEqual(errors, [], 'real page has no JavaScript errors');
   } finally {
-    await context?.close(); await browser.close();
-    fixture.server.closeAllConnections();
-    await new Promise(resolve => fixture.server.close(resolve));
+    try { await context?.unrouteAll({ behavior: 'ignoreErrors' }); }
+    finally {
+      await context?.close(); await browser.close();
+      fixture.server.closeAllConnections();
+      await new Promise(resolve => fixture.server.close(resolve));
+    }
   }
 }

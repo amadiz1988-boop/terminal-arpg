@@ -112,8 +112,11 @@ export async function runLobbyBarChecks({transform = (_p, text) => text, shotDir
         await login();
         assert.deepEqual((await probe()).active, ['lobby'], label + 're-login lands in the lobby again');
       } finally {
-        try { await context?.close(); }
-        finally { fixture.server.closeAllConnections(); await new Promise(resolve => fixture.server.close(resolve)); }
+        try { await context?.unrouteAll({ behavior: 'ignoreErrors' }); }
+        finally {
+          try { await context?.close(); }
+          finally { fixture.server.closeAllConnections(); await new Promise(resolve => fixture.server.close(resolve)); }
+        }
       }
     }
   } finally { await browser.close(); }

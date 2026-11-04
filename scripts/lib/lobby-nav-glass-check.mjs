@@ -16,11 +16,11 @@ export async function measureNavGlass({engine = 'webkit', insets = {top: 59, bot
   const realPage = {index: fs.readFileSync(path.join(repo, 'ops/ro-stack/dashboard/index.html'), 'utf8'),
     registry: fs.readFileSync(path.join(repo, 'ops/ro-stack/dashboard/world-tree/registry.generated.mjs'), 'utf8')};
   const fixture = createFixture({realPage, services: []});
-  let browser;
+  let browser, context;
   try {
     await new Promise(resolve => fixture.server.listen(0, '127.0.0.1', resolve));
     browser = await playwright[engine].launch();
-    const context = await browser.newContext({viewport: {width: 390, height: 844}, deviceScaleFactor: 1, isMobile: true, hasTouch: true});
+    context = await browser.newContext({viewport: {width: 390, height: 844}, deviceScaleFactor: 1, isMobile: true, hasTouch: true});
     context.setDefaultTimeout(120000);
     // WebKit has no CDP safe-area override. Substitute only CSS env() at the serving boundary,
     // identically in both engines; production files and layout rules remain untouched.
@@ -91,8 +91,11 @@ export async function measureNavGlass({engine = 'webkit', insets = {top: 59, bot
     if (shotDir) fs.writeFileSync(path.join(shotDir, `${engine}-${insets.top}-${insets.bottom}-metrics.json`), JSON.stringify(result, null, 2) + '\n');
     return result;
   } finally {
-    try { await browser?.close(); }
-    finally { fixture.server.closeAllConnections(); await new Promise(resolve => fixture.server.close(resolve)); }
+    try { await context?.unrouteAll({ behavior: 'ignoreErrors' }); }
+    finally {
+      try { await browser?.close(); }
+      finally { fixture.server.closeAllConnections(); await new Promise(resolve => fixture.server.close(resolve)); }
+    }
   }
 }
 

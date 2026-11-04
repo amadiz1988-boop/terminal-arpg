@@ -134,7 +134,10 @@ export async function withReactionLobby(check, {vp = VIEWPORTS[0], manifest = ma
     await page.waitForFunction(() => document.querySelector('.lobby-stage video')?.readyState >= 2);
     await check({page, vp, requests, media});
     assert.deepEqual(errors, [], 'real page has no JavaScript errors');
-  } finally { await context?.close(); await browser.close(); await new Promise(resolve => fixture.server.close(resolve)); }
+  } finally {
+    try { await context?.unrouteAll({ behavior: 'ignoreErrors' }); }
+    finally { await context?.close(); await browser.close(); await new Promise(resolve => fixture.server.close(resolve)); }
+  }
 }
 
 // ---- helpers used by the checks
