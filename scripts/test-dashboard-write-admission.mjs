@@ -71,6 +71,9 @@ test('total admission rejects the 65th write before retaining or executing it', 
   await Promise.all([f.blocker, ...waiting]);
   assert.ok(result.error, 'unbounded outer Promise chain accepted the 65th write');
   assert.equal(databaseQueueFull(result.error), true);
+  assert.equal(result.error.reason, 'full');
+  assert.equal(result.error.message, '服務忙碌，請稍後再試');
+  assert.equal(result.error.retryAfter, 1);
   assert.equal(f.statements.includes('UPDATE overflow'), false, 'refused write must execute zero SQL');
   const reply = queueFullResponse(result.error, new URL('http://fixture/api/preferences'), 'POST');
   assert.equal(reply.status, 503);
