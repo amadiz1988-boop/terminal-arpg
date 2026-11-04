@@ -71,6 +71,24 @@ test('view: LOG keeps configured scale but fits large native digits inside the p
   }
 });
 
+test('view: decoded digit and background sizes are fitted immediately without another animation frame', () => {
+  const f = fixture(); f.flags({ log: true, eye: false });
+  f.prefs({ damageFloatScale: 500, damageFloatPositionX: 72, damageFloatPositionY: 72 });
+  f.view.onCue(hit({ facts: { ty: 13 } }));
+  const number = f.log.children[0], digit = number.children[0].children[0], bg = number.children.at(-1);
+  assert.equal(typeof digit.onload, 'function');
+  number.offsetWidth = 30; number.offsetHeight = 13;
+  digit.onload();
+  let scale = Number(number.style.transform.match(/scale\(([^)]+)\)/)[1]);
+  assert.ok(scale <= 390 / 30);
+  bg.naturalWidth = 70; bg.naturalHeight = 60; bg.onload();
+  scale = Number(number.style.transform.match(/scale\(([^)]+)\)/)[1]);
+  const x = parseFloat(number.style.left), y = parseFloat(number.style.top);
+  assert.ok(x - 42 * scale / 2 >= 5 && x + 42 * scale / 2 <= 395);
+  assert.ok(y - 48 * scale / 2 >= 5 && y + 48 * scale / 2 <= 295);
+  assert.equal(f.frames.length, 1, 'asset completion does not allocate another RAF');
+});
+
 test('view: title replacement is per entity/layer, final title lasts 3000 ms', () => {
   const f = fixture();
   const title = (entity, damage, final = false) => ({ kind: 'combo', entity, damage, final, t: 1000 });

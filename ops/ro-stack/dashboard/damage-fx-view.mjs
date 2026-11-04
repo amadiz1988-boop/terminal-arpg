@@ -22,6 +22,7 @@ export function createDamageFxView({ document, now, requestFrame, logLayer, eyeL
   function fallback(node, text, missing) {
     node.textContent = text;
     node.dataset.damageFallback = missing;
+    render(now());
   }
   function decorate(node, effect) {
     const frame = damageFx(effect, 0);
@@ -36,6 +37,7 @@ export function createDamageFxView({ document, now, requestFrame, logLayer, eyeL
       const src = `${root}/number-${digit}.png`;
       mask.style.cssText = `display:inline-block;background:currentColor;mask:url("${src}") center/100% 100% no-repeat`;
       image.src = src; image.alt = ''; image.style.cssText = 'visibility:hidden;vertical-align:middle';
+      image.onload = () => render(now());
       image.onerror = () => fallback(node, effect.text, `number:${digit}`);
       mask.append(image); node.append(mask);
     }
@@ -48,6 +50,7 @@ export function createDamageFxView({ document, now, requestFrame, logLayer, eyeL
         bg.style.height = `${bg.naturalHeight * frame.background.scale}px`;
         node.dataset.damageBackgroundWidth = String(bg.naturalWidth * frame.background.scale);
         node.dataset.damageBackgroundHeight = String(bg.naturalHeight * frame.background.scale + Math.abs(frame.background.offset[1]) * 2);
+        render(now());
       };
       bg.onerror = () => fallback(node, effect.text, 'msg:3');
       bg.style.transform = `translate(-50%,-50%) translate(${frame.background.offset[0]}px,${frame.background.offset[1]}px)`;

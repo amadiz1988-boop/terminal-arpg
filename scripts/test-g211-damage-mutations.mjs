@@ -33,6 +33,8 @@ const cases = [
   ['view-replays-history', 'damage-fx-view.mjs', 'view', '!effect || cue.historical || cue.late', '!effect'],
   ['log-panel-clipping', 'damage-fx-view.mjs', 'view', "if (item.layer === 'log') {", 'if (false) {'],
   ['preview-panel-clipping', 'app.js', 'view', 'const fitted = combatCueSinks.panel(', 'const fitted = ((left, top, scale) => ({ left, top, scale }))('],
+  ['asset-ready-no-render', 'damage-fx-view.mjs', 'view', 'image.onload = () => render(now());', 'image.onload = () => {};'],
+  ['background-ready-no-render', 'damage-fx-view.mjs', 'view', '        render(now());', ''],
 ];
 const files = { fx: 'test-g211-damage-fx.mjs', cues: 'test-g211-damage-cues.mjs', view: 'test-g211-damage-view.mjs', wiring: 'test-g211-odin-audio-w4-wiring.mjs' };
 test('unmutated numeric suites pass before mutation verdicts', { timeout: 60000 }, () => {
