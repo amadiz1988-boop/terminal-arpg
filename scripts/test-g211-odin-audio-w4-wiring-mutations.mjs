@@ -49,9 +49,12 @@ const cases = [
   { name: 'file-name-not-encoded', file: D + 'app.js', pattern: '^sound files load', edits: [
     ['encodeURIComponent(file.toLowerCase())', 'file.toLowerCase()']] },
   { name: 'number-not-on-hit-cue', file: D + 'app.js', pattern: '^C2 double attack', edits: [
-    ["createDamageFloat(String(cue.damage), entry.critical ? 'critical' : 'segment', 0, cue.segment, cue.eventId, cue.segment);",
-      "createDamageFloat(String(cue.damage), entry.critical ? 'critical' : 'segment', cue.segment * 75, cue.segment, cue.eventId, cue.segment);"],
-    ["if (entry.segments === null || entry.hits < entry.segments) return;", 'if (entry.segments === null) return;']] },
+    // R2 D31: corrupt timing at the shared number chain, not the retired createDamageFloat call.
+    ['  combatCueSinks?.damage.onCue(cue);',
+      '  requestAnimationFrame(() => combatCueSinks?.damage.onCue(cue));']] },
+  { name: 'number-eye-duplicates-log', file: D + 'app.js', pattern: '^S13 public combat entry: opening and closing eye', edits: [
+    ['layers: () => { const eye = odinDamageView?.isOpen() === true; return { log: !eye, eye }; },',
+      'layers: () => { const eye = odinDamageView?.isOpen() === true; return { log: true, eye }; },']] },
   // r2 (D31): the G8L-285 LOG rules on the timeline path, killed by the migrated test-g285-combat-push.mjs
   // A repeated eventId reaches the LOG twice only if all three of its dedups fail: frame, timeline and LOG node set.
   { name: 'duplicate-event-two-rows', test: G285, pattern: '^missing combat cursor|^each 8-event frame|^older marker', mutations: [

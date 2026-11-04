@@ -5,6 +5,8 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 
 const source = new URL('../../ops/ro-stack/dashboard/odin-eye.js', import.meta.url);
+// index.html loads odin-eye-post.js before odin-eye.js (#567 split the post layer out); the page needs the same pair.
+const post = new URL('../../ops/ro-stack/dashboard/odin-eye-post.js', import.meta.url);
 const css = new URL('../../ops/ro-stack/dashboard/odin-eye.css', import.meta.url);
 export async function shatterPage(browser, { width = 390, height = 844, safe = true, code = fs.readFileSync(source, 'utf8') } = {}) {
   const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 1 });
@@ -40,6 +42,8 @@ export async function shatterPage(browser, { width = 390, height = 844, safe = t
       stats: () => ({ queued: queue.size, timerCalls }),
     };
   });
+  await page.addScriptTag({ content: fs.readFileSync(post, 'utf8') });
+  await page.addScriptTag({ content: fs.readFileSync(new URL('../../ops/ro-stack/dashboard/odin-eye-damage.js', import.meta.url), 'utf8') });
   await page.addScriptTag({ content: code });
   await page.evaluate(() => { window.eye = window.roOdinEye.mount(window.fixture.options); });
   // Click the real DOM button without auto-waiting for moving graphics.
