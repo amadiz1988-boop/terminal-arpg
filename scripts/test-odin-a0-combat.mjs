@@ -48,6 +48,11 @@ test('F20 ATTACK_ACT dmg2 chooses left ATTACK3 11 with authored ACT cadence',asy
   assert.equal(p.draw(1300).action,88);assert.equal(p.draw(1450).frame,1);p.hero.destroy();
 });
 
+test('F15 incoming ATTACK_ACT hurt cue selects HURT action 6',async () => {
+  const p=await actorCase();p.send({s:2,t:1,sk:'mob',tk:'pc',sc:1002,tc:0});p.draw(1300);
+  assert.equal(p.draw(1732).action,48);p.hero.destroy();
+});
+
 test('ATTACK_ACT public composition delegates hero motion to A0 and suppresses showcase only on successful paint',async () => {
   const p=page(),cues=[],paints=[];
   let available=true;

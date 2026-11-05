@@ -26,7 +26,7 @@ export function createOdinA0Hero({lookOf,prepare,positionOf=() => null,createAct
     if(destroyed || !ready)return false;
     if(context!==ctx){actor?.destroy();context=ctx;actor=createActor({loader:ready.loader,ctx});void actor.prepare(ready).catch(() => {});}
     if(!actor){actor=createActor({loader:ready.loader,ctx});void actor.prepare(ready).catch(() => {});}
-    const pick=ready.profile?.motions?.attack;
+    const pick=ready.profile?.motions?.[motion?.hand==='left'?'attackLeft':'attack'];
     let action=motion?Math.floor((pick?.action??44)/8)*8:0;
     const dir=motion?.dir??4,cadence=ready.cadence[action+dir],age=Math.max(0,t-(motion?.t??t));
     const count=pick?.length??cadence.count,delay=motion?.speed||cadence.intervalMs;
