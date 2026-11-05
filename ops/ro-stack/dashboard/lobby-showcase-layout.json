@@ -1942,7 +1942,91 @@
    ],
    "sourceSha256": "b18672bd384bfbf4f302a36f54d8670875e3937b512fffebe1d96df43a26fa50"
   }
- }
+ },
+  "hero_odin:v1": {
+   "idle": {
+    "point": [
+     0.395,
+     0.15
+    ],
+    "sourceSha256": "cad9ee83e250a707507fc69289d8107153846b79c7ec6e1ec8d105216cefc65b"
+   },
+   "shock": {
+    "point": [
+     0.6056,
+     0.2196
+    ],
+    "sourceSha256": "7432982b3a9013d86edc134b422c52b0585ed1f5067df5a3a3a3aedf478c8014"
+   }
+  },
+  "hero_qinshihuang:v1": {
+   "idle": {
+    "point": [
+     0.69,
+     0.17
+    ],
+    "sourceSha256": "a71342006ec4fd03b4d87d9d5c0209368931083deece8c524e46a26f32c2cf29"
+   },
+   "shock": {
+    "point": [
+     0.4983,
+     0.1312
+    ],
+    "sourceSha256": "07d84f2a757e4dcf957e2191aeae1b9a0ca17759ee8eedf5cf6c99ac08f8c85f"
+   }
+  },
+  "hero_tesla:v1": {
+   "idle": {
+    "point": [
+     0.63,
+     0.22
+    ],
+    "sourceSha256": "65dc2a1fa02de888e281e33842d223625104c18ce4673687943bae91ca8fd875"
+   },
+   "shock": {
+    "point": [
+     0.5691,
+     0.375
+    ],
+    "sourceSha256": "0604d1c8af183cae9b7e4bad415d80a3bfea21edb93b1c77f8ca8dfe9108c095"
+   }
+  },
+  "hero_kojiro:v1": {
+   "idle": {
+    "point": [
+     0.72,
+     0.22
+    ],
+    "sourceSha256": "9d4bc28a68b2f09ebfc74c4219e7dc9297044770b1109e7d3a2305f21909ba05"
+   },
+   "shock": {
+    "point": [
+     0.6769,
+     0.2695
+    ],
+    "sourceSha256": "9dd22dc5733708e771920aa42de1599898ab944df2b4569d4187e62da0f76144"
+   }
+  },
+  "hero_satan:v1": {
+   "idle": {
+    "point": [0.6, 0.21],
+    "sourceSha256": "9e7cfab1fe9f0493a425bd622771efb8e3879ec1a7a5b89affffc902baa7ccf8"
+   },
+   "shock": {
+    "point": [0.5324, 0.2743],
+    "sourceSha256": "ef8c0ef5c172c0855b4f20b3d04f9510bb4f7737165c9d434bbbda6488b918c6"
+   }
+  },
+  "hero_shakya:v1": {
+   "idle": {
+    "point": [0.635, 0.19],
+    "sourceSha256": "16f630ec0f40418a3b57f757fa821feb7c970d476091d8258a61db3e1ad3657f"
+   },
+   "shock": {
+    "point": [0.6319, 0.199],
+    "sourceSha256": "5147e51a760b9aedf9df631a8ddc1e50e4099949ba062901fd996e1359f2b8a1"
+   }
+  }
  },
  "npcManifestSha256": "719f2db37e1dc7e0959a41cece1984b3efb3b32a251010faf91758a4c080d1e9",
  "npcManifestR4Sha256": "eb38fbe98868d44c64dc28dc6b59f3177be819affe231741c87a6a6ec3354010",
@@ -2034,6 +2118,18 @@
     "lg_hotei:v1",
     "lg_zerofuku:v1"
    ]
+  },
+  {
+   "id": "heroes",
+   "label": "英雄",
+   "members": [
+    "hero_odin:v1",
+    "hero_qinshihuang:v1",
+    "hero_tesla:v1",
+    "hero_kojiro:v1",
+    "hero_satan:v1",
+    "hero_shakya:v1"
+   ]
   }
  ],
  "npcManifestBatch25Sha256": "03067c5f704becfcc39d8107ce1dca059a64bc7ca8e6deb442fa1b1b6b97227e",
@@ -2074,6 +2170,20 @@
  },
  "npcManifestLuckyGodsSha256": "2965315a6c2ba2c190e1d41447c214b39dc491cd0cbdafad7155dceb4482424a",
  "luckyGodsComment": "Approved 11/04 delivery: eight members in manifest order; Ebisu first-round is the only breakout cutout. The immutable manifest includes unselected R4 alternates, which are not published. idle/shock points were copied from delivery idleSubject/shockSubject; G8L-211 lobby-shock-focus corrects differences over 0.03 using independently measured delivered MP4 face centres (tests/fixtures/lobby-face-measurements.json), inverse-transformed into the pre-camera coordinates required by film-stage. Zerofuku uses the two face-bbox union centre. sourceSha256 still pins the unchanged original stills. Legacy benzaiten Web identity becomes otohime, while sources pins every original media/thumbnail SHA; no physical path or byte changes.",
+ "npcManifestHeroesSha256": "2947b200463816397096bfe492c4c7d0efc37d7aa349e27eba3b0bc64deb906c",
+ "heroesDeliveryProofs": [
+  {
+   "source": "E:/ghost-island-research/runs/2026-11-04-hero-lobby/out",
+   "checksumSha256": "91f808699687a66aeb29271f568c92f9a938688476394f8da9af959f1902b2ba",
+   "manifestSha256": "9ec3c70288ce30b7b2cbf0b3021c483fd3513aaf4b438943afd31f6610d920ea"
+  },
+  {
+   "source": "E:/ghost-island-research/runs/2026-11-05-hero2-lobby/out",
+   "checksumSha256": "365d4cea1189cee88dc9dabb65daf405c35b00a185db0f5292f54d98c42fde81",
+   "manifestSha256": "237bb4d505a81a83bb2cf36557c0c6b1eb242c71d49c54cbf3d8683ad5dc149f"
+  }
+ ],
+ "heroesComment": "Approved 2026-11-04 and 2026-11-05 hero deliveries: npcs/lobby-heroes-manifest.json composes both manifest-draft.json npcs arrays, preserving the first four entries and their order/values exactly (including 小次郎), then 撒旦 and 釋迦. It is not an exact-byte copy of either draft; heroesDeliveryProofs retains both original draft and SHA256.txt hashes. The composed manifest is created only in a new content-addressed tree; the admitted four-hero tree is unchanged. Idle points retain approved subjects. All six shock points are inverse-camera calibrated from independently measured delivered MP4 frame 156 in lobby-face-measurements.json; the approved manifest and camera pivots remain unchanged. sourceSha256 pins each approved still. All films retain original 1280x854 dimensions; no shock cutout was delivered.",
  "thumbs": {
   "draconia:v2": "npcs/thumbs/draconia-v2.webp",
   "draconia:v3": "npcs/thumbs/draconia-v3.webp",
@@ -2118,6 +2228,12 @@
   "lg_ebisu:v1": "npcs/thumbs/lg_ebisu-v1.webp",
   "lg_jurojin:v1": "npcs/thumbs/lg_jurojin-v1.webp",
   "lg_hotei:v1": "npcs/thumbs/lg_hotei-v1.webp",
-  "lg_zerofuku:v1": "npcs/thumbs/lg_zerofuku-v1.webp"
+  "lg_zerofuku:v1": "npcs/thumbs/lg_zerofuku-v1.webp",
+  "hero_odin:v1": "npcs/thumbs/hero_odin-v1.webp",
+  "hero_qinshihuang:v1": "npcs/thumbs/hero_qinshihuang-v1.webp",
+  "hero_tesla:v1": "npcs/thumbs/hero_tesla-v1.webp",
+  "hero_kojiro:v1": "npcs/thumbs/hero_kojiro-v1.webp",
+  "hero_satan:v1": "npcs/thumbs/hero_satan-v1.webp",
+  "hero_shakya:v1": "npcs/thumbs/hero_shakya-v1.webp"
  }
 }

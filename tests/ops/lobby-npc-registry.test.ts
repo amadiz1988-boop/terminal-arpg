@@ -207,6 +207,24 @@ describe('pinning and the list', () => {
     } finally { release(); }
   });
 
+  it('standalone folders resolve while the optional layout is still pending (no layout barrier outside guardians and cultures)', async () => {
+    const originalFetch = globalThis.fetch;
+    let release!: () => void, layoutAsked = false;
+    const held = new Promise<void>(resolve => { release = resolve; });
+    vi.stubGlobal('fetch', async (url: string) => {
+      if (url === '/lobby-showcase-layout.json') { layoutAsked = true; await held; }
+      return originalFetch(url);
+    });
+    try {
+      const {listGroups} = await registry();
+      for (const id of ['valkyrie', 'merchant', 'card-alchemist']) {
+        const groups = await listGroups([{id} as never]);
+        expect(groups.map(group => group.id), id).toEqual([id]);
+      }
+      expect(layoutAsked).toBe(false);
+    } finally { release(); }
+  });
+
   it('narrowing a parent filters its single descendant folder and the aggregated random versions', async () => {
     const {listGroups} = await registry();
     const groups = await listGroups([{id: 'guardians', versions: ['wrath', 'kafra:k1']} as never]);

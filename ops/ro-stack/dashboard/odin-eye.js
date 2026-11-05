@@ -235,6 +235,7 @@
     const source = { live: options.live ?? (() => null), selfId: options.selfId ?? (() => null), observed: options.observed ?? (() => true), position: options.position ?? (() => null), map: options.map ?? (() => null), hero: options.hero ?? (() => null) };
     const reduceMotion = () => { try { return Boolean(root.matchMedia?.('(prefers-reduced-motion: reduce)').matches); } catch { return false; } };
     const st = { opened: false, wanted: false, destroyed: false, t0: -1e9, closeAt: null, field: null, tex: null, frame: null, under: null, over: null, damage: null, damageSize: '', post: null, observer: null, resize: null, taken: [], flyers: [], dust: [], debris: [], runes: [], lastR: 0, lastKill: -1e9, heroAt: -1e9, hero: null, heroLoading: null, size: '', dpr: 1, frames: 0, mask: '' };
+    const ground = options.ground ?? root.roOdinGround?.create({ makeCanvas });
     let scene = null, timeline = null, damageActive = false, damageSince = Infinity, damageIdentity = '';
     if (options.timeline) void Promise.resolve(safe(options.timeline)).then(value => { timeline = value; }).catch(() => {});
     function resetDamageWindow() {
@@ -362,7 +363,9 @@
       ctx.fillStyle = '#1d2a1e';
       ctx.fillRect(-ext, -ext, ext * 2, ext * 2);
       ctx.save(); ctx.translate(0, FEET); // 主角腳下那一格＝地面中心；身體中心落在谷底平台重心
-      if (img && map?.width && map?.height && Number.isFinite(Number(self?.x))) {
+      const groundDrawn = st.opened && ground?.draw(ctx, { map: live?.map, x: self?.x, y: self?.y, pxPerCell: 35 / ZM });
+      if (groundDrawn) { /* 原廠地面已畫；失敗或在途仍沿用下方既有小地圖。 */ }
+      else if (img && map?.width && map?.height && Number.isFinite(Number(self?.x))) {
         const iw = Number(img.naturalWidth || img.width), ih = Number(img.naturalHeight || img.height);
         const kx = CELL / (iw / map.width), ky = CELL / (ih / map.height);
         const px = (Number(self.x) / map.width) * iw, py = ((map.height - Number(self.y)) / map.height) * ih;
@@ -737,6 +740,7 @@
       resetDamageWindow();
       scene?.setActive(false);
       for (const c of [st.under, st.over]) c?.getContext?.('2d')?.clearRect(0, 0, c.width, c.height);
+      ground?.close();
       st.wanted = false;
       writeStored(storage, false);
       if (!st.opened) { finishClose(); return; }
@@ -767,6 +771,7 @@
     function destroy() {
       if (st.destroyed) return;
       st.destroyed = true; st.wanted = false;
+      ground?.close(); // destroy skips close(): abort in-flight ground loads and release ready textures here too
       finishClose();
       scene?.destroy?.();
       button.removeEventListener?.('click', toggle);

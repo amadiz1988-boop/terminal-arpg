@@ -249,7 +249,7 @@ test('S2: the current list must carry the exact position format, whatever the ba
 // 2026-10-20 sync with main (W2 897a5f4f4): 8 pins were replaced by the same call's new argument text / branch path (W2 changed the code
 // around it: commandId ?? requestId arguments, `{ requestId }`, a try around ensureIdleFarmSupplyPolicy, the settleStop loop condition,
 // readOwnershipCommand), and 1 pin was added for the approved dated exception I-59 (queueManualRainbowIntentPrepared awaitLiveRevision
-// `(charId,current.revision)`, W-HUNT-a, deadline 2026-11-15). Moves are listed in sync-main/REPORT.md.
+// `(charId,current.revision)`, W-HUNT-a, deadline 2026-11-17 per D62 / 11/05 D8). Moves are listed in sync-main/REPORT.md.
 const MIGRATED_POSITION_PINS = Object.freeze([
   '04c651046d46b6c03548ab252319596c76d5fab16830cdb1e2d4ab3859191dee',
   '0ac49b30b63f5d99b4fcfd77ee0ed9acf73fd1f04827957b3c9114ed93e3d7b6',

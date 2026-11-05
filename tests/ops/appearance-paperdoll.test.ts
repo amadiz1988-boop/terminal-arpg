@@ -122,7 +122,7 @@ describe('roBrowser main versus head ACT anchors', () => {
     const browser = await chromium.launch({headless: true, timeout: 30000, args: ['--js-flags=--max-old-space-size=512']});
     try {
       const page = await browser.newPage(); page.setDefaultTimeout(30000);
-      const modules = ['appearance-paperdoll.mjs', 'appearance-loader.mjs', 'appearance-pack.mjs'];
+      const modules = ['appearance-paperdoll.mjs', 'appearance-loader.mjs', 'appearance-pack.mjs', 'appearance-raw-schema.mjs'];
       await page.route('https://appearance.test/**', async route => {
         const name = new URL(route.request().url()).pathname.slice(1);
         if (!name) return route.fulfill({contentType: 'text/html', body: '<!doctype html><html><body></body></html>'});
