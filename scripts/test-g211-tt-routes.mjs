@@ -292,7 +292,7 @@ test('盡力而為的提醒 reviewedSinks: a NOT_COMMAND entry whose measured si
   assert.ok(has(failures, 'NOT_COMMAND_QUEUES:ANY /api/n1') && failures.some(line => line.includes('queueThing')), lines(failures));
   assert.ok(has(checkSource(view, { notCommand: [...MINI_NOT, entry({ reviewedSinks: ['carrier', 'queueThing'] })] }), 'NOT_COMMAND_REVIEWED_STALE:ANY /api/n1 lists queueThing'));
   const rules = { packageDue: PACKAGE_DUE, today: '2026-10-20' };
-  assert.ok(has(checkNotCommandRegister([entry({ queues: true, owner: 'W-GATE', until: '2026-11-06', reviewedSinks: ['carrier'] })], rules), 'NOT_COMMAND_DEBT:ANY /api/n1'), 'a debt is not reviewed');
+  assert.ok(has(checkNotCommandRegister([entry({ queues: true, owner: 'W-GATE', until: '2026-11-17', reviewedSinks: ['carrier'] })], rules), 'NOT_COMMAND_DEBT:ANY /api/n1'), 'a debt is not reviewed');
 });
 
 // ---------- fix3: a new delegation to another handler module ----------
@@ -400,15 +400,15 @@ test('盡力而為的提醒 fix3 (real code): every pinned delegation has a reas
 
 test('NOT_COMMAND register (synthetic): a reason is required; a debt (queues:true) needs an owner pack and a deadline not before it and not past; a non-debt carries neither', () => {
   const rules = { packageDue: PACKAGE_DUE, today: '2026-10-20' };
-  const debt = { key: 'POST /api/x', why: 'a command route nobody gave a row yet', queues: true, owner: 'W-GATE', until: '2026-11-06' };
+  const debt = { key: 'POST /api/x', why: 'a command route nobody gave a row yet', queues: true, owner: 'W-GATE', until: '2026-11-17' };
   assert.deepEqual(checkNotCommandRegister([debt, { key: 'POST /api/y', why: 'display preferences only' }], rules), []);
   const bad = entries => checkNotCommandRegister(entries, rules);
   assert.ok(has(bad([{ ...debt, why: ' ' }]), 'NOT_COMMAND_WHY:POST /api/x'));
   assert.ok(has(bad([debt, debt]), 'NOT_COMMAND_DUP:POST /api/x'));
-  assert.ok(has(bad([{ ...debt, until: '2026-11-05' }]), 'ROW_UNTIL_BEFORE_OWNER:POST /api/x'), 'a deadline before the pack that can pay the debt is a deadlock');
+  assert.ok(has(bad([{ ...debt, until: '2026-11-16' }]), 'ROW_UNTIL_BEFORE_OWNER:POST /api/x'), 'a deadline before the pack that can pay the debt is a deadlock');
   assert.ok(has(bad([{ ...debt, owner: 'NOBODY' }]), 'ROW_OWNER_UNKNOWN:POST /api/x'));
   assert.ok(has(bad([{ ...debt, until: undefined }]), 'NOT_COMMAND_DEBT:POST /api/x'));
-  assert.ok(has(checkNotCommandRegister([debt], { ...rules, today: '2026-11-07' }), 'LEGACY_EXPIRED:queues:/api/x'));
+  assert.ok(has(checkNotCommandRegister([debt], { ...rules, today: '2026-11-18' }), 'LEGACY_EXPIRED:queues:/api/x'));
   assert.ok(has(bad([{ key: 'POST /api/y', why: 'display preferences only', until: '2026-11-06' }]), 'NOT_COMMAND_DEBT:POST /api/y'));
 });
 test('盡力而為的提醒 M1 (real code): the debts in NOT_COMMAND_ROUTES (queues:true) have an owner pack, a deadline not before that pack and are not expired; the rest need only a reason', () => {

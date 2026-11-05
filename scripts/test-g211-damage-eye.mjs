@@ -16,6 +16,7 @@ vm.runInNewContext(ts.transpileModule(readFileSync(new URL('../tests/ops/odin-ey
 const { fixture } = fixtureModule.exports;
 await import('../ops/ro-stack/dashboard/odin-eye-post.js');
 await import('../ops/ro-stack/dashboard/odin-eye-damage.js');
+await import('../ops/ro-stack/dashboard/odin-eye-text.js');
 await import('../ops/ro-stack/dashboard/odin-eye.js');
 
 function page(extra = {}) {
