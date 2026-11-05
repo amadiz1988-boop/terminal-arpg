@@ -303,6 +303,74 @@ it.each([
   assert.ok(applied > 0);
 }, 120000);
 
+async function inflightHeroes(id: string, response = 'normal', transform = (_path: string, text: string) => text, culturesOnly = false) {
+  let release!: () => void, requested = false, fulfilled = false;
+  const held = new Promise<void>(resolve => { release = resolve; });
+  try {
+    await withFolderLobby(async (page: Page) => {
+      const before = await page.evaluate<{picked: string[]; ids: string[]; pending: boolean}>(`(async () => {
+        const registry = await import('/lobby-npc-registry.mjs');
+        const groups = await registry.listGroups(undefined, {deferKafra: true});
+        const picked = await Promise.all(['draconia:v3', 'dracolina:v1', 'otohime:v1'].map(async id => (await registry.pick(id))?.id));
+        return {picked, ids: groups.flatMap(group => group.versions.map(item => item.id)), pending: groups.some(group => group.pending)};
+      })()`);
+      assert.ok(requested && !fulfilled, 'optional heroes remain held during legacy lookups and deferred folders');
+      assert.deepEqual(before.picked, ['draconia:v3', 'dracolina:v1', 'otohime:v1']);
+      for (const old of before.picked) assert.ok(before.ids.includes(old), 'unknown duplicates remain available in the deferred snapshot: ' + old);
+      assert.equal(before.pending, true);
+      await page.evaluate(`(async () => {
+        const registry = await import('/lobby-npc-registry.mjs');
+        window.r5InFlight = registry.listGroups(${culturesOnly ? "[{id: 'cultures'}]" : 'undefined'});
+        await registry.pick('draconia:v2');
+      })()`);
+      assert.equal(fulfilled, false, 'complete list starts before the optional response is released');
+      release();
+      const result = await page.evaluate<{ids: string[]; pending: boolean}>(`(async () => {
+        const groups = await window.r5InFlight;
+        return {ids: groups.flatMap(group => group.versions.map(item => item.id)), pending: groups.some(group => group.pending)};
+      })()`);
+      assert.equal(fulfilled, true);
+      assert.equal(result.pending, false);
+      if (response === 'normal') {
+        assert.equal(result.ids.includes(id), false, 'in-flight complete list excludes cross-manifest duplicate: ' + id);
+        assert.deepEqual(result.ids.filter(item => item.startsWith('hero_')), heroes.map(hero => hero.id));
+      } else {
+        for (const old of before.picked) assert.ok(result.ids.includes(old), 'failed in-flight heroes preserve old folders: ' + old);
+        assert.deepEqual(result.ids.filter(item => item.startsWith('hero_')), []);
+      }
+    }, {...options, transform, configure: async (context: import('playwright').BrowserContext) => {
+      await context.route('**/api/auction/assets/npcs/lobby-heroes-manifest.json', async route => {
+        requested = true;
+        await held;
+        if (route.request().frame().page().isClosed()) return;
+        if (response !== 'normal') {
+          await route.fulfill(response === 'malformed' ? {contentType: 'application/json', body: '{invalid'} : {status: 500, body: ''});
+        } else {
+          const duplicate = await route.request().frame().page().evaluate(async target => {
+            const file = target === 'draconia:v3' ? 'draconia-manifest.json' : target === 'dracolina:v1' ? 'draconia-manifest-r4.json' : 'lobby-batch25-manifest-r2.json';
+            const manifest = await (await fetch('/api/auction/assets/npcs/' + file)).json() as {npcs: {id: string}[]};
+            return manifest.npcs.find(npc => npc.id === target || target === 'otohime:v1' && npc.id === 'benzaiten:v1');
+          }, id);
+          assert.ok(duplicate, 'in-flight duplicate comes from an actual legacy manifest');
+          await route.fulfill({contentType: 'application/json', body: JSON.stringify({npcs: [...structuredClone(approvedHeroes.manifestDrafts.flatMap(draft => draft.npcs)), duplicate]})});
+        }
+        fulfilled = true;
+      });
+    }});
+  } finally { release(); }
+}
+it.each(['draconia:v3', 'dracolina:v1', 'otohime:v1'])('in-flight 英雄 list uses one settled snapshot for duplicate %s and six heroes', async id => {
+  await inflightHeroes(id);
+}, 120000);
+
+it('in-flight cultures-only list excludes duplicate from the same snapshot as its heroes', async () => {
+  await inflightHeroes('otohime:v1', 'normal', undefined, true);
+}, 120000);
+
+it.each(['500', 'malformed'])('in-flight 英雄 %s response preserves all old folders', async response => {
+  await inflightHeroes('draconia:v3', response);
+}, 120000);
+
 async function framing(page: Page, hero: typeof heroes[number], react = false) {
   await heroFolder(page);
   await page.locator(`[data-show="${hero.id}"]`).click();
