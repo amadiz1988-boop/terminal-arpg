@@ -4869,7 +4869,12 @@ new ResizeObserver(() => {
 }).observe($('#minimap').closest('.minimap-wrap'));
 // G8L-211 奧丁之眼: live state stays push-only; static appearance uses the shared asset loader on demand.
 globalThis.roOdinScene = Promise.all([combatLogReady, import('./odin-combat-view.mjs')]).then(([log, module]) => {
-  return module.createOdinCombatView({ timeline: log.timeline, now: () => performance.now(), identity: () => ({ charId: lastState?.character?.charId, heroId: gameEntryBootstrap?.character?.accountId, session: globalThis.stateWriter?.token() }) });
+  return module.createOdinCombatView({ timeline: log.timeline, now: () => performance.now(), identity: () => ({ charId: lastState?.character?.charId, heroId: gameEntryBootstrap?.character?.accountId, session: globalThis.stateWriter?.token() }),
+    heroOptions: { lookOf: () => lastState?.character?.look,
+      positionOf: id => {
+        if (id === gameEntryBootstrap?.character?.accountId) return minimapLive && { x: minimapLive.playerX, y: minimapLive.playerY };
+        return minimapLive?.monsters?.find(monster => Number(monster.id) === Number(id)) ?? null;
+      } } });
 }).catch(error => { console.warn('Odin combat scene unavailable', error); return null; });
 globalThis.roOdinEye?.mount({
   scene: globalThis.roOdinScene,
@@ -7727,6 +7732,7 @@ function applyStateBody(incoming) {
     window.dispatchEvent(new Event('merchant-scope-reset'));
   }
   lastState = state;
+  void globalThis.roOdinScene?.then(view => view?.updateAppearance?.());
   if (Array.isArray(incoming.inventory))
     window.dispatchEvent(new CustomEvent('inventory-state', {detail: state}));
   if (!incoming.partial && state.derived?.domainRevisions?.quest !== undefined)
@@ -7835,6 +7841,7 @@ function applyGameEntryLeanState(incoming) {
     window.dispatchEvent(new Event('merchant-scope-reset'));
   }
   lastState = state;
+  void globalThis.roOdinScene?.then(view => view?.updateAppearance?.());
   sessionStartedAt = state.startedAt;
   sessionEndedAt = state.endedAt ?? null;
   currentRunning = Boolean(state.running);

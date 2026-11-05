@@ -5,6 +5,7 @@ import { createOdinA0Hero } from '../ops/ro-stack/dashboard/odin-a0-combat.mjs';
 import { createCombatTimeline } from '../ops/ro-stack/dashboard/combat-timeline.mjs';
 import { createCombatActProfile } from '../ops/ro-stack/dashboard/combat-act-profile.mjs';
 import { atMs, item } from './fixtures/g285-combat-frame.mjs';
+import { appearanceCase, deferred } from './fixtures/odin-a0-case.mjs';
 
 const fullLook={job:0,hair:1,weapon:0,shield:0,headBottom:0,headTop:0,headMid:0,hairColor:0,clothesColor:0,robe:0,sex:1,body:0};
 async function actorCase(look=fullLook,positionOf=() => null){
@@ -63,6 +64,24 @@ test('F40 ATTACK_ACT uses original lookTo rounded coordinate octants',async () =
     const p=await actorCase(fullLook,id => id===1?{x:10,y:10}:{x:10+x,y:10+y});p.send();
     assert.equal(p.draw(1300).dir,dir,`target delta ${x},${y}`);p.hero.destroy();
   }
+});
+
+test('actual app A0 raw store paints cue driven weapon frame and falls back while base is pending',async () => {
+  const p=page(),gate=deferred(),assets=appearanceCase({dependency:'base',gate:gate.promise});let view;
+  p.state.character.look={...fullLook,hair:0};
+  const createElement=p.document.createElement;
+  p.document.createElement=tag => {const element=createElement(tag);if(tag==='canvas'){const ctx=element.getContext('2d');element.getContext=() => ctx;}return element;};
+  await p.compose(async url => {
+    const real=await import(url);
+    return {createOdinCombatView:options => (view=real.createOdinCombatView({...options,heroOptions:{...options.heroOptions,appearanceOptions:assets.appearanceOptions},loadMonsters:async () => ({monsters:{}})}))};
+  });
+  p.eye().open(false);await settle();p.send();await p.step(300);
+  assert.ok(p.calls.some(([kind,args]) => kind==='drawImage' && args[0]?.url?.includes('/showcase/')));
+  gate.resolve();assert.equal(await view.updateAppearance(),true);await p.step(100);
+  assert.ok(p.calls.some(([kind,args]) => kind==='drawImage' && args[0]?.a0),'raw store sprite must replace showcase');
+  assert.equal(p.calls.some(([kind,args]) => kind==='drawImage' && args[0]?.url?.includes('/showcase/')),false);
+  const prepares=assets.loaders[0].prepares;await p.step(20);assert.equal(assets.loaders[0].prepares,prepares,'frame updates never prepare another atlas');
+  p.eye().destroy();assert.equal(assets.loaders[0].disposed,1);
 });
 
 test('ATTACK_ACT public composition delegates hero motion to A0 and suppresses showcase only on successful paint',async () => {

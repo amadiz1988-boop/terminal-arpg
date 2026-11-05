@@ -1,4 +1,5 @@
 import { emptyOdinScene, reduceOdinScene, sampleOdinScene, monsterFrame, ODIN_STAGE } from './odin-combat-scene.mjs';
+import { createOdinA0Hero } from './odin-a0-combat.mjs';
 
 const MONSTERS='/ro/client/monster-actions/';
 const fetchMonsters=async () => {const response=await fetch(`${MONSTERS}manifest.json`);if(!response.ok)throw new Error('Monster atlas unavailable');return response.json();};
@@ -7,14 +8,15 @@ const browserImage=url => new Promise((resolve,reject) => {const image=new Image
 /** Presentation only: no RAF, timer, sight, game fetch, or classic side-effect import.
  * The shell calls draw with its clock; only createCombatTimeline dispatches cues. */
 export function createOdinCombatView({timeline,identity,now=() => performance.now(),
-  loadMonsters=fetchMonsters,loadImage=browserImage,clearDamage=() => {},hero=null}={}) {
+  loadMonsters=fetchMonsters,loadImage=browserImage,clearDamage=() => {},hero=null,heroOptions}={}) {
+  hero??=heroOptions?createOdinA0Hero(heroOptions):null;
   let active=false,unsubscribe=null,scene=emptyOdinScene(),key='',actor=null,activeSince=Infinity;
   let manifest=null,manifestTask=null;
   const images=new Map();
   function reset() {scene=emptyOdinScene();hero?.reset();clearDamage();}
   function syncIdentity() {
     const next=identity(),signature=JSON.stringify([next?.charId,next?.session,next?.heroId]);
-    if(signature!==key) {reset();key=signature;activeSince=now();}
+    if(signature!==key) {reset();key=signature;activeSince=now();if(active)void hero?.refresh?.();}
     actor=next;
     return Number(next?.charId)>0 && Number(next?.heroId)>0;
   }
@@ -31,7 +33,7 @@ export function createOdinCombatView({timeline,identity,now=() => performance.no
     if(active===value)return;
     active=value;
     if(!active) {unsubscribe?.();unsubscribe=null;reset();activeSince=Infinity;return;}
-    activeSince=now();syncIdentity();
+    activeSince=now();syncIdentity();void hero?.refresh?.();
     unsubscribe=timeline.subscribe(onCue);
     if(!manifestTask)manifestTask=Promise.resolve().then(loadMonsters).then(value => {manifest=value;}).catch(() => {manifestTask=null;});
   }
@@ -59,7 +61,7 @@ export function createOdinCombatView({timeline,identity,now=() => performance.no
     // Numbers have one outlet: damage-fx-view -> roOdinEyeDamage, on the shared timeline.
     // This view owns actor motion only; never paint another copy on the scene canvas.
   }
-  return {setActive,draw,acceptDamageCue(cue) {
+  return {setActive,draw,updateAppearance(){return active?(hero?.refresh?.()??Promise.resolve(false)):Promise.resolve(false);},acceptDamageCue(cue) {
     return active && syncIdentity() && Date.parse(cue.occurredAt)+(timeline.offset() ?? 0)>=activeSince;
   },destroy(){setActive(false);hero?.destroy();images.clear();}};
 }
