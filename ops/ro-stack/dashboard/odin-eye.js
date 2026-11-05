@@ -234,7 +234,7 @@
     const makeCanvas = options.makeCanvas ?? ((w, h) => { const c = doc.createElement('canvas'); c.width = Math.max(1, Math.ceil(w)); c.height = Math.max(1, Math.ceil(h)); return c; });
     const source = { live: options.live ?? (() => null), selfId: options.selfId ?? (() => null), observed: options.observed ?? (() => true), position: options.position ?? (() => null), map: options.map ?? (() => null), hero: options.hero ?? (() => null) };
     const reduceMotion = () => { try { return Boolean(root.matchMedia?.('(prefers-reduced-motion: reduce)').matches); } catch { return false; } };
-    const st = { opened: false, wanted: false, destroyed: false, t0: -1e9, closeAt: null, field: null, tex: null, frame: null, under: null, over: null, fx: null, damage: null, damageSize: '', post: null, observer: null, resize: null, taken: [], flyers: [], dust: [], debris: [], runes: [], lastR: 0, lastKill: -1e9, heroAt: -1e9, hero: null, heroLoading: null, size: '', dpr: 1, frames: 0, mask: '' };
+    const st = { opened: false, wanted: false, destroyed: false, t0: -1e9, closeAt: null, field: null, tex: null, frame: null, under: null, over: null, fx: null, damage: null, damageSize: '', post: null, observer: null, resize: null, taken: [], flyers: [], dust: [], debris: [], runes: [], lastR: 0, lastKill: -1e9, heroAt: -1e9, hero: null, heroLoading: null, size: '', dpr: 1, frames: 0, mask: '', layout: { w: 0, h: 0, left: 0, top: 0 } };
     const ground = options.ground ?? root.roOdinGround?.create({ makeCanvas });
     let motionAt = 0, motionValue = 0, motionRate = 1;
     const motionEnd = () => st.field.collapseMs + 1000;
@@ -272,7 +272,7 @@
     }
     function measure() {
       const w = log.offsetWidth || 0, h = log.offsetHeight || 0;
-      return { w, h, left: log.offsetLeft || 0, top: log.offsetTop || 0 };
+      return (st.layout = { w, h, left: log.offsetLeft || 0, top: log.offsetTop || 0 });
     }
     function prepare() {
       const m = measure();
@@ -309,7 +309,7 @@
     const { prepareDamage, projectDamage, hideDamage, damageMask } = root.roOdinEyeDamage.create({
       doc, log, st, CELL, ZM, FEET, safe, source, visible,
     });
-    const fx = root.roOdinFxEngine?.create({ ...options.fx, now, makeCanvas, selfId: source.selfId,
+    const fx = root.roOdinFxEngine?.create({ ...options.fx, now, makeCanvas, selfId: source.selfId, cell: CELL,
       project: (entity, offset, held) => {
         const p = projectDamage(held ?? entity, offset);
         return p && { x: p.x / ZM, y: p.y / ZM, held: held ?? p.held };
@@ -617,7 +617,8 @@
       root, doc, win, log, makeCanvas, reduceMotion, st, duration: DUR,
     });
 
-    function visible() { return doc.visibilityState !== 'hidden' && log.offsetWidth > 0 && log.offsetHeight > 0; }
+    function visible() { return doc.visibilityState !== 'hidden' && st.layout.w > 0 && st.layout.h > 0; } // No layout read in frames or cues (RBL's render path reads no DOM).
+    function laidOut() { measure(); return visible(); } // Only opening, ResizeObserver, visibilitychange and a kill line read layout.
     function pause() {
       if (st.closeAt !== null) { finishClose(); return; }
       fx?.clear();
@@ -636,7 +637,7 @@
       st.frame = null;
     }
     function onVisibility() {
-      if (!visible()) { pause(); return; }
+      if (!laidOut()) { pause(); return; }
       if (st.wanted && !st.opened) { start(false); return; }
       if (st.opened || st.closeAt !== null) { prepare(); schedule(); }
     }
@@ -651,7 +652,7 @@
       paintButton(th);
       applyMask(t);
       if (st.opened) {
-        fx?.update(t, log.offsetWidth / ZM, log.offsetHeight / ZM);
+        fx?.update(t, st.layout.w / ZM, st.layout.h / ZM);
         fx?.draw(true);
         fx?.draw(false);
       }
@@ -671,6 +672,7 @@
           if (!node.classList?.contains('event') || node.classList.contains('combat-replay')) continue;
           if (!KILL_LINE.test(node.querySelector?.('span')?.textContent ?? '')) continue;
           if (t - st.lastKill < 400 || !st.field) continue;
+          if (!laidOut()) { pause(); return; } // Rare and rate-limited: a kill must not start effects on a LOG that hid before the observer ran.
           st.lastKill = t; // 擊殺：邊界盧恩閃現＋隨機一道光束脈衝
           for (let k = 0; k < 6 && st.field.bEdges.length; k++) { const e = pick(st.field.bEdges); st.runes.push(rune(e.mx, e.my, t, true)); }
           if (st.field.beams.length) pick(st.field.beams).kick = t;
@@ -682,7 +684,7 @@
         if (!st.observer && root.MutationObserver) { st.observer = new root.MutationObserver(onRows); st.observer.observe(log, { childList: true }); }
         if (!st.resize && root.ResizeObserver) {
           st.resize = new root.ResizeObserver(() => {
-            if (!visible()) { pause(); return; }
+            if (!laidOut()) { pause(); return; }
             if (st.wanted && !st.opened) { start(false); return; }
             if (!st.opened && st.closeAt === null) return;
             const m = measure();
@@ -704,7 +706,7 @@
       }
     }
     function start(animate) {
-      if (!visible() || !prepare()) { watch(true); return false; } // LOG 還沒排版（例如在別的分頁）：等尺寸出現再開
+      if (!laidOut() || !prepare()) { watch(true); return false; } // LOG 還沒排版（例如在別的分頁）：等尺寸出現再開
       st.opened = true; st.closeAt = null;
       st.heroAt = -1e9;
       const prepared = Promise.resolve(safe(options.prepareHero)).then(() => { st.heroAt = -1e9; }).catch(() => {});

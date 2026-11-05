@@ -90,7 +90,8 @@ describe('G8L-94 tails hidden close', () => {
     expect(p.snapshot()).toMatchObject({ phase: 'closing', pressed: 'false', mode: 'closing', queued: 1 });
     expect(p.log.style.maskImage).not.toBe('');
     if (via === 'document') { p.document.visibilityState = 'hidden'; p.listeners.get('visibilitychange')!(); }
-    else { p.log.offsetWidth = 0; if (via === 'resize') p.resize(); else p.render(); }
+    else if (via === 'resize') { p.log.offsetWidth = 0; p.resize(); }
+    else { p.document.visibilityState = 'hidden'; p.render(); } // a frame reads no layout, only the document state
     const closed = p.snapshot();
     expect(closed).toMatchObject({ phase: 'closed', running: false, queued: 0, pressed: 'false', mode: null });
     expect(p.log.style.maskImage).toBe('');

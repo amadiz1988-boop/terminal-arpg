@@ -212,9 +212,127 @@ behavior('FX before/after passes consume one update snapshot and never duplicate
   h.step(1);
   assert.equal(h.gpu.draws.length, 5);
   assert.deepEqual(h.stats().snapshot, { before: 1, after: 2 });
-  assert.equal(h.gpu.calls.filter(([name]) => name === 'bufferSubData').length, 5);
-  assert.equal(h.gpu.calls.filter(([name]) => name === 'uniform4fv').length, 5);
-  assert.equal(h.gpu.calls.filter(([name]) => name === 'blendFuncSeparate').length, 5);
+  // Three identical sprites at one anchor: one draw per quad, and only the first sends state (SpriteRenderer.js:49-107).
+  assert.equal(h.gpu.calls.filter(([name]) => name === 'drawArrays').length, 5);
+  assert.equal(h.gpu.calls.filter(([name]) => name === 'bufferSubData').length, 1);
+  assert.equal(h.gpu.calls.filter(([name]) => name === 'uniform4fv').length, 1);
+  assert.equal(h.gpu.calls.filter(([name]) => name === 'blendFuncSeparate').length, 1);
+});
+
+// R6: the render path follows RBL. No layout read, one lookup per anchor, reused instances, unchanged GL state not resent.
+function countLayoutReads(log) {
+  const counter = { reads: 0 }, value = { offsetWidth: log.offsetWidth, offsetHeight: log.offsetHeight, offsetLeft: 0, offsetTop: 0 };
+  for (const key of Object.keys(value)) Object.defineProperty(log, key, { configurable: true,
+    get() { counter.reads++; return value[key]; }, set(next) { value[key] = next; } });
+  return counter;
+}
+behavior('FX frames and cues read no LOG layout and a resize still reaches them', async mount => {
+  const h = mount();
+  const layout = countLayoutReads(h.log);
+  await visibleAttack(h, { ty: 10 });
+  h.step(16); h.step(16);
+  assert.deepEqual(counts(h), [4, 8], 'the cue reached the engine');
+  assert.ok(h.gpu.draws.length > 0, 'frames drew');
+  assert.ok(h.eye.damageLayer(), 'the number layer is available');
+  assert.ok(h.eye.projectDamage(20, [0, 0, 0]), 'numbers can project');
+  assert.equal(h.sounds[0].valid(), true, 'the sound owner is valid');
+  assert.equal(layout.reads, 0, 'frame, cue, number and sound paths must use the cached layout');
+  h.log.offsetWidth = 0;
+  h.resize();
+  assert.ok(layout.reads > 0, 'ResizeObserver refreshes the cache');
+  assert.equal(h.eye.damageLayer(), null, 'the cached zero size hides the layer');
+  assert.equal(h.stats().active, 0, 'hiding released live effects');
+});
+behavior('FX a resize reaches the scene size without a frame reading layout', async mount => {
+  const data = customData({ 700: [sprite({ attachedEntity: true })] });
+  const h = mount({ data });
+  h.eye.effect(700, 20); await settled(); h.step(1);
+  const viewport = () => h.gpu.calls.filter(([name]) => name === 'uniform2f').at(-1)[1].slice(1), before = viewport();
+  h.log.offsetWidth = 500; h.log.offsetHeight = 600; h.resize(); h.step(1);
+  assert.deepEqual(before, [195, 205]);
+  assert.deepEqual(viewport(), [250, 300]);
+});
+behavior('FX looks up one anchor once per frame for F11 and F12 of a hit', async mount => {
+  let lookups = 0;
+  const h = mount({ numbers: false, onLive: () => { lookups++; } });
+  const frame = () => { lookups = 0; h.step(1); return lookups; };
+  const idle = frame();
+  h.attack({ ty: 10 }); h.step(1); await settled(); h.step(1);
+  assert.deepEqual(counts(h), [4, 8]);
+  assert.equal(frame() - idle, 1, 'twelve quads at one world position take one lookup');
+});
+behavior('FX fixed axes place a sprite exactly where the eye projects that world offset', async mount => {
+  const data = customData({ 700: [sprite({ posx: 2, posy: 3, posz: 1, attachedEntity: true })] });
+  const h = mount({ data });
+  h.eye.effect(700, 20); await settled(); h.step(1);
+  const xy = xyOf(h.gpu.draws.at(-1)), expected = h.eye.projectDamage(20, [2, 3, 1]), zoom = 2;
+  assert.ok(Math.abs((xy[0] + xy[2] + xy[4] + xy[6]) / 4 - expected.x / zoom) < .001, 'x');
+  assert.ok(Math.abs((xy[1] + xy[3] + xy[5] + xy[7]) / 4 - expected.y / zoom) < .001, 'y');
+  assert.ok(Math.abs(xy[2] - xy[0] - 6) < .001, 'size 35 is one cell');
+});
+behavior('FX a reused instance starts clean after a full cap of STR layers', async mount => {
+  const { data, json } = strFixture();
+  data.effects[901] = [sprite({ attachedEntity: true })];
+  const h = mount({ data, loadJson: async () => json });
+  for (let n = 0; n < 96; n++) h.eye.effect(900, 20);
+  await settled(); h.step(1); await settled(); h.step(1);
+  assert.equal(h.stats().active, 96);
+  for (let n = 0; n < 12; n++) h.eye.effect(901, 20);
+  assert.equal(h.stats().active, 96); assert.equal(h.stats().dropped, 12, 'the oldest twelve were dropped');
+  await settled();
+  h.gpu.draws.length = 0; h.step(1);
+  assert.equal(h.gpu.draws.filter(draw => draw.image.url === '/fixture/unit.png').length, 12, 'the new sprites play on the reused instances');
+  assert.equal(h.gpu.draws.length, 96, 'the reused instances keep no STR layer');
+});
+behavior('FX retired instances return to the free list and the next hit takes them', async mount => {
+  const h = mount();
+  await visibleAttack(h, { ty: 10 });
+  assert.equal(h.stats().free, 0);
+  h.step(400);
+  assert.equal(h.stats().active, 0); assert.equal(h.stats().free, 12, 'expiry keeps the instances');
+  await visibleAttack(h, { ty: 10 });
+  assert.equal(h.stats().active, 12); assert.equal(h.stats().free, 0, 'the next critical takes them instead of allocating');
+  h.step(400);
+  assert.equal(h.stats().free, 12, 'never more than one hit needed');
+  h.eye.close();
+  assert.equal(h.stats().free, 0, 'closing the eye drops the pool');
+});
+behavior('FX still plays critical hits normally after the cap is full', async mount => {
+  const h = mount();
+  for (let n = 0; n < 8; n++) h.attack({ ty: 10 });
+  h.step(1); await settled(); h.step(1);
+  assert.equal(h.stats().active, 96); assert.equal(h.stats().dropped, 0);
+  const first = h.sounds[0];
+  assert.equal(first.valid(), true);
+  h.attack({ ty: 10 }); h.step(1); await settled();
+  h.gpu.draws.length = 0; h.step(1);
+  assert.equal(h.stats().active, 96); assert.equal(h.stats().dropped, 12);
+  assert.equal(h.gpu.draws.length, 96);
+  assert.equal(h.gpu.draws.filter(draw => /pok3/.test(draw.image.url)).length, 32);
+  assert.equal(h.gpu.draws.filter(draw => /lens/.test(draw.image.url)).length, 64);
+  assert.equal(h.sounds.length, 9, 'the ninth critical still has its sound');
+  assert.equal(h.sounds[8].valid(), true);
+  assert.equal(first.valid(), false, 'a dropped effect keeps no sound even though its instance is in use again');
+});
+behavior('FX resends GL state only when it changes and again for a rebuilt program', async mount => {
+  const data = customData({ 700: [sprite({ attachedEntity: true, posx: 1, alphaMax: .5 })], 701: [sprite({ attachedEntity: true, posx: 2, alphaMax: .25, blendMode: 2 })] });
+  const h = mount({ data });
+  const sent = name => h.gpu.calls.filter(([call]) => call === name).length;
+  h.eye.effect(700, 20); h.eye.effect(700, 20); h.eye.effect(701, 20);
+  await settled(); h.step(1);
+  assert.equal(sent('drawArrays'), 3, 'each quad is still its own draw');
+  assert.equal(sent('bufferSubData'), 2, 'the repeated quad reuses the buffer');
+  assert.equal(sent('uniform4fv'), 2, 'the repeated colour is not resent');
+  assert.equal(sent('blendFuncSeparate'), 2, 'the repeated blend is not resent');
+  assert.deepEqual(h.gpu.draws.map(draw => draw.color[3]), [.5, .5, .25]);
+  assert.deepEqual(h.gpu.draws.map(draw => draw.blend[1]), [h.gpu.gl.ONE_MINUS_SRC_ALPHA, h.gpu.gl.ONE_MINUS_SRC_ALPHA, h.gpu.gl.ONE]);
+  assert.ok(xyOf(h.gpu.draws[2])[0] !== xyOf(h.gpu.draws[0])[0], 'the third quad has its own vertices');
+  h.eye.close(); h.step(1000);
+  h.eye.open(false); h.step(1);
+  const [buffers, uniforms] = [sent('bufferSubData'), sent('uniform4fv')];
+  h.eye.effect(701, 20); await settled(); h.step(1);
+  assert.equal(sent('bufferSubData'), buffers + 1, 'a new buffer gets its vertices');
+  assert.equal(sent('uniform4fv'), uniforms + 1, 'a new program gets its colour');
 });
 
 for (const boundary of ['close', 'hidden', 'destroy']) behavior(`FX lifecycle ${boundary} balances texture buffer and program resources`, async mount => {

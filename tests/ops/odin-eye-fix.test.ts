@@ -103,7 +103,8 @@ describe('LOG visibility and bounded effects', () => {
     expect(p.panel.style.filter).toBe('url(#odinEyeRipple)');
     expect(p.body.children.some(c => c.className === 'odin-eye-post')).toBe(true);
     if (via === 'document') { p.document.visibilityState = 'hidden'; p.listeners.get('visibilitychange')?.(); }
-    else { p.log.offsetWidth = 0; if (via === 'resize') p.resize(); else p.step(16); }
+    else if (via === 'resize') { p.log.offsetWidth = 0; p.resize(); }
+    else { p.document.visibilityState = 'hidden'; p.step(16); } // a frame reads no layout, only the document state
     expect(p.panel.style.filter).toBe('');
     expect(p.win.style.transform).toBe('');
     expect(p.body.children.some(c => c.className === 'odin-eye-post' || c.tagName === 'svg')).toBe(false);

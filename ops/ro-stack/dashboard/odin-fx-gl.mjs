@@ -17,13 +17,14 @@
     in vec2 vUv;
     out vec4 outColor;
     void main() { outColor = texture(uTexture, vUv) * uColor; }`;
-  const UV = [0, 0, 1, 0, 0, 1, 1, 1];
 
   function create({ makeCanvas, diagnose = () => {}, maxBytes = Infinity } = {}) {
     let canvas = null, gl = null, enabled = false, destroyed = false;
     let program = null, buffer = null, vao = null, viewport, color, sampler;
     let usedBytes = 0, bound = null, dirty = false, sceneWidth = 0, sceneHeight = 0;
-    const textures = new Map(), vertices = new Float32Array(16);
+    const textures = new Map(), vertices = new Float32Array(16), lastColor = new Float32Array(4);
+    // RBL SpriteRenderer.js:49-107: state that did not change between quads is not sent again.
+    let srcBlend = -1, dstBlend = -1, stateSent = false;
     const counts = { texturesCreated: 0, texturesDeleted: 0, programsCreated: 0,
       programsDeleted: 0, buffersCreated: 0, buffersDeleted: 0, draws: 0, evicted: 0 };
     const required = ['createVertexArray', 'bindVertexArray', 'deleteVertexArray', 'createShader',
@@ -51,7 +52,7 @@
       if (buffer) { gl.deleteBuffer(buffer); buffer = null; counts.buffersDeleted++; }
       if (vao) { gl.deleteVertexArray(vao); vao = null; }
       if (program) { gl.deleteProgram(program); program = null; counts.programsDeleted++; }
-      sceneWidth = sceneHeight = 0;
+      sceneWidth = sceneHeight = 0; stateSent = false; srcBlend = dstBlend = -1;
     }
     function shader(type, source) {
       const result = gl.createShader(type);
@@ -166,16 +167,28 @@
       gl.clear(gl.COLOR_BUFFER_BIT); dirty = false;
     }
     // quad and uv are four interleaved XY pairs in TRIANGLE_STRIP order; RGBA is unpremultiplied.
-    function draw({ texture, quad, uv = UV, color: rgba = [1, 1, 1, 1], src = 5, dst = 6 }) {
+    function draw(cmd) {
+      const { texture, quad, uv, color: rgba, src, dst } = cmd;
       if (!enabled || !program || !texture || destroyed) return false;
+      let moved = false;
       for (let i = 0; i < 4; i++) {
-        vertices[i * 4] = quad[i * 2]; vertices[i * 4 + 1] = quad[i * 2 + 1];
-        vertices[i * 4 + 2] = uv[i * 2]; vertices[i * 4 + 3] = uv[i * 2 + 1];
+        const n = i * 4, x = quad[i * 2], y = quad[i * 2 + 1], u = uv[i * 2], v = uv[i * 2 + 1];
+        if (vertices[n] !== x || vertices[n + 1] !== y || vertices[n + 2] !== u || vertices[n + 3] !== v) {
+          vertices[n] = x; vertices[n + 1] = y; vertices[n + 2] = u; vertices[n + 3] = v; moved = true;
+        }
       }
-      gl.bufferSubData(gl.ARRAY_BUFFER, 0, vertices); gl.uniform4fv(color, rgba);
-      // Correct coverage alpha on the transparent target (not alpha squared).
-      gl.blendFuncSeparate(blend[src] ?? gl.SRC_ALPHA, blend[dst] ?? gl.ONE_MINUS_SRC_ALPHA,
-        gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      if (moved || !stateSent) gl.bufferSubData(gl.ARRAY_BUFFER, 0, vertices);
+      if (!stateSent || lastColor[0] !== rgba[0] || lastColor[1] !== rgba[1] || lastColor[2] !== rgba[2] || lastColor[3] !== rgba[3]) {
+        gl.uniform4fv(color, rgba);
+        lastColor[0] = rgba[0]; lastColor[1] = rgba[1]; lastColor[2] = rgba[2]; lastColor[3] = rgba[3];
+      }
+      stateSent = true;
+      if (src !== srcBlend || dst !== dstBlend) {
+        srcBlend = src; dstBlend = dst;
+        // Correct coverage alpha on the transparent target (not alpha squared).
+        gl.blendFuncSeparate(blend[src] ?? gl.SRC_ALPHA, blend[dst] ?? gl.ONE_MINUS_SRC_ALPHA,
+          gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      }
       if (bound !== texture) { gl.bindTexture(gl.TEXTURE_2D, texture); bound = texture; }
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); counts.draws++;
       return true;
