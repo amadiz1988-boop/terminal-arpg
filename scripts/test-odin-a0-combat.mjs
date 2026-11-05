@@ -128,3 +128,25 @@ test('ATTACK_ACT public composition delegates hero motion to A0 and suppresses s
   assert.ok(p.calls.some(([kind,args]) => kind==='drawImage' && args[0]?.url?.includes('/showcase/')),'unavailable A0 keeps the authored showcase');
   p.eye().destroy();
 });
+
+for(const how of ['close','destroy'])test(`eye switch invariant: after ${how} no frame, hero draw or canvas work remains`,async () => {
+  const p=page();let draws=0,cues=0;
+  const hero={onCue:() => {cues++;},reset(){},destroy(){},draw(ctx){draws++;ctx.drawImage({a0:true},0,0);return true;}};
+  await p.compose(async url => {
+    const real=await import(url);
+    return {createOdinCombatView:options => real.createOdinCombatView({...options,hero,loadMonsters:async () => ({monsters:{}})})};
+  });
+  const baseline=p.pendingFrames();
+  p.eye().open(false);await settle();p.send();await p.step(300);
+  assert.ok(draws>0 && p.pendingFrames()>0,'control: an open eye animates every frame');
+  p.eye()[how]();await p.step(1000);await p.step(3000);
+  assert.equal(p.pendingFrames(),baseline,"eye left no requestAnimationFrame scheduled");
+  const drawn=draws,heard=cues;
+  for(let i=0;i<30;i++){
+    p.send({},atMs+2000+i);await p.step(16);
+    assert.equal(p.calls.length,0,'no canvas call in a closed frame');
+  }
+  assert.equal(draws,drawn,'hero never drawn while the eye is off');
+  assert.equal(cues,heard,'hero receives no cues while the eye is off');
+  p.eye().destroy();
+});
