@@ -207,16 +207,19 @@ async function checkRotation({source, limitsOnly = false, burstOnly = false} = {
     assert.ok(!JSON.stringify(lines).includes('MUST_NOT_SAVE'), 'receiver allowlist drops unrelated personal fields');
     assert.ok(lines.every(e => !('anonymousUserKey' in e) && !('accountId' in e)));
   } finally {
-    try { await context?.close(); }
+    try { await context?.unrouteAll({ behavior: 'ignoreErrors' }); }
     finally {
-      try { await browser?.close(); }
+      try { await context?.close(); }
       finally {
-        if (fixture?.server.listening) {
-          fixture.server.closeAllConnections();
-          await new Promise(resolve => fixture.server.close(resolve));
+        try { await browser?.close(); }
+        finally {
+          if (fixture?.server.listening) {
+            fixture.server.closeAllConnections();
+            await new Promise(resolve => fixture.server.close(resolve));
+          }
+          try { await sink?.close(); }
+          finally { await rm(directory, {recursive: true, force: true}); }
         }
-        try { await sink?.close(); }
-        finally { await rm(directory, {recursive: true, force: true}); }
       }
     }
   }

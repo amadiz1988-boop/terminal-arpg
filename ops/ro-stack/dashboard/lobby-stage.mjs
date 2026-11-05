@@ -150,91 +150,11 @@ export function isLobbyIdle(panel) {
   });
 }
 
-// The film is not a CSS colour: sample its cover crop only while the list is open. This tiny canvas chooses ink,
-// not an exact reconstruction of the glass compositor; the opposite opaque glyph halo protects local detail (WCAG G18).
-function watchListContrast(list, getStage) {
-  const canvas = document.createElement('canvas'), ctx = canvas.getContext('2d', {willReadFrequently: true});
-  let video = null, frame = null, queued = null, disposed = false;
-  const rgb = value => (value.match(/[\d.]+/g) ?? []).map(Number);
-  const luminance = colour => colour.slice(0, 3).reduce((sum, c, i) => {
-    const s = c / 255;
-    return sum + [0.2126, 0.7152, 0.0722][i] * (s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4);
-  }, 0);
-  const update = () => {
-    if (disposed || !list.getClientRects().length) return;
-    const rows = [...list.querySelectorAll('.lobby-item, .lobby-back')];
-    let pixels = null;
-    const scale = 96 / innerWidth;
-    if (ctx && video?.readyState >= 2) {
-      canvas.width = 96; canvas.height = Math.ceil(innerHeight * scale);
-      const box = video.getBoundingClientRect(), style = getComputedStyle(video);
-      const k = Math.max(box.width / video.videoWidth, box.height / video.videoHeight);
-      const w = video.videoWidth * k, h = video.videoHeight * k;
-      const position = style.objectPosition.split(/\s+/).map(parseFloat);
-      try {
-        ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
-        ctx.filter = `blur(${24 * scale}px) saturate(190%)`;
-        ctx.drawImage(video, (box.left + (box.width - w) * position[0] / 100) * scale,
-          (box.top + (box.height - h) * position[1] / 100) * scale, w * scale, h * scale);
-        ctx.filter = 'none'; ctx.fillStyle = getComputedStyle(list).backgroundColor;
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
-        pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
-      } catch { /* Missing / cross-origin media: keep the halo-backed light fallback. */ }
-    }
-    const ink = getComputedStyle(list).getPropertyValue('--glass-ink').trim() || '#1c2a3a';
-    const dark = luminance(ink.startsWith('#') ? ink.slice(1).match(/../g).map(c => parseInt(c, 16)) : rgb(ink));
-    for (const row of rows) {
-      const label = row.querySelector('.lobby-item-label, .lobby-back-name') ?? row, box = label.getBoundingClientRect();
-      const x = Math.max(0, Math.min(95, Math.floor((box.left + box.width / 2) * scale)));
-      const y = Math.max(0, Math.min(canvas.height - 1, Math.floor((box.top + box.height / 2) * scale)));
-      let contrast = 0;
-      if (pixels) {
-        const bg = Array.from(pixels.subarray((y * 96 + x) * 4, (y * 96 + x) * 4 + 3)), overlay = rgb(getComputedStyle(row).backgroundColor);
-        const alpha = overlay[3] ?? 1;
-        const light = luminance(bg.map((c, i) => c * (1 - alpha) + overlay[i] * alpha));
-        contrast = (Math.max(light, dark) + 0.05) / (Math.min(light, dark) + 0.05);
-      }
-      row.style.setProperty('--lobby-list-ink', contrast >= 4.5 ? ink : '#fff');
-      row.style.setProperty('--lobby-list-halo', contrast >= 4.5 ? '#fff' : '#000');
-    }
-  };
-  const schedule = () => { if (!disposed && queued === null) queued = requestAnimationFrame(() => { queued = null; update(); }); };
-  const events = ['loadeddata', 'seeked', 'timeupdate', 'resize'];
-  const onFrame = () => {
-    frame = null; update();
-    if (!disposed && video && list.getClientRects().length) frame = video.requestVideoFrameCallback(onFrame);
-  };
-  const sync = () => {
-    if (frame !== null) { video?.cancelVideoFrameCallback(frame); frame = null; }
-    const scene = getStage();
-    const next = scene?.querySelector('video.lobby-film-reaction.is-on') ?? scene?.querySelector('video:not(.lobby-film-reaction)') ?? null;
-    if (next !== video) {
-      for (const event of events) video?.removeEventListener(event, schedule);
-      video = next;
-      for (const event of events) video?.addEventListener(event, schedule);
-    }
-    schedule();
-    if (list.getClientRects().length && video?.requestVideoFrameCallback) frame = video.requestVideoFrameCallback(onFrame);
-  };
-  const observer = new MutationObserver(sync);
-  observer.observe(getStage().parentElement, {childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'class']});
-  const resize = new ResizeObserver(schedule); resize.observe(list);
-  list.addEventListener('scroll', schedule, {passive: true}); window.addEventListener('resize', schedule);
-  sync();
-  return () => {
-    disposed = true; observer.disconnect(); resize.disconnect();
-    if (frame !== null) video?.cancelVideoFrameCallback(frame);
-    if (queued !== null) cancelAnimationFrame(queued);
-    for (const event of events) video?.removeEventListener(event, schedule);
-    list.removeEventListener('scroll', schedule); window.removeEventListener('resize', schedule);
-  };
-}
-
 export function mountLobbyStage(panel) {
   const game = panel.closest('#game') ?? document.getElementById('game');
   const body = document.body;
   const rotateDiag = watchLobbyRotation(panel);
-  let choice = readChoice(), stage = null, ui = null, handle = null, run = 0, groups = null, view = [], stopContrast = null, eye = null;
+  let choice = readChoice(), stage = null, ui = null, handle = null, run = 0, groups = null, view = [], eye = null;
   let idle = isLobbyIdle(panel);
   const canShock = () => idle; // rAF / rVFC / media events only read the cached answer.
   const containsWindow = node => node.nodeType === 1 && (node.matches(IDLE_ROOTS) || Boolean(node.querySelector(IDLE_ROOTS)));
@@ -446,7 +366,6 @@ export function mountLobbyStage(panel) {
     ui.bar.addEventListener('click', onClick);
     document.addEventListener('click', onOutside);
     panel.prepend(stage, ui.bar); // the side rail (P1-D) lives in the same panel
-    stopContrast = watchListContrast(ui.list, () => stage);
     body.classList.add('lobby-live');
     syncControls(); void showFilm();
   };
@@ -454,7 +373,6 @@ export function mountLobbyStage(panel) {
     releaseFilm();
     eye?.dispose(); eye = null;
     rotateDiag.clear();
-    stopContrast?.(); stopContrast = null;
     document.removeEventListener('click', onOutside);
     stage.remove(); ui.bar.remove(); stage = ui = null; view = [];
     body.classList.remove('lobby-live', 'lobby-eye-off');
