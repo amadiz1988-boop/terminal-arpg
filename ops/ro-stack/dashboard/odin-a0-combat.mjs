@@ -27,9 +27,11 @@ export function createOdinA0Hero({lookOf,prepare,positionOf=() => null,createAct
     if(context!==ctx){actor?.destroy();context=ctx;actor=createActor({loader:ready.loader,ctx});void actor.prepare(ready).catch(() => {});}
     if(!actor){actor=createActor({loader:ready.loader,ctx});void actor.prepare(ready).catch(() => {});}
     const pick=ready.profile?.motions?.attack;
-    const action=motion?Math.floor((pick?.action??44)/8)*8:0,dir=motion?.dir??4;
-    const cadence=ready.cadence[action+dir],age=Math.max(0,t-(motion?.t??t));
-    const frame=Math.min((pick?.length??cadence.count)-1,Math.floor(age/(motion?.speed||cadence.intervalMs)))+(pick?.frame??0);
+    let action=motion?Math.floor((pick?.action??44)/8)*8:0;
+    const dir=motion?.dir??4,cadence=ready.cadence[action+dir],age=Math.max(0,t-(motion?.t??t));
+    const count=pick?.length??cadence.count,delay=motion?.speed||cadence.intervalMs;
+    let frame=Math.min(count-1,Math.floor(age/delay))+(pick?.frame??0);
+    if(motion && t>=motion.t+Math.max(motion.until??motion.next??0,(count-1)*delay)){action=32;frame=0;}
     return actor.draw({action,dir,frame,...position,scale:.5})===true;
   }
   return {refresh,onCue,draw,reset(){generation++;signature='';pending=null;motion=null;discard();},destroy(){if(destroyed)return;destroyed=true;generation++;discard();}};

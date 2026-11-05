@@ -43,6 +43,11 @@ test('F19 ATTACK_ACT freezes body then returns to READYFIGHT action 4',async () 
   assert.equal(p.draw(1732).action,32,'next is READYFIGHT, never IDLE');p.hero.destroy();
 });
 
+test('F20 ATTACK_ACT dmg2 chooses left ATTACK3 11 with authored ACT cadence',async () => {
+  const p=await actorCase({...fullLook,weapon:1});p.send({dmg2:50});
+  assert.equal(p.draw(1300).action,88);assert.equal(p.draw(1450).frame,1);p.hero.destroy();
+});
+
 test('ATTACK_ACT public composition delegates hero motion to A0 and suppresses showcase only on successful paint',async () => {
   const p=page(),cues=[],paints=[];
   let available=true;
