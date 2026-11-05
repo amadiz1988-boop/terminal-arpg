@@ -366,6 +366,7 @@ test('R4 eye is shown only from pushed state; rejected or failed odin_eye never 
   assert.equal(s.diagnostics().result.lastReason, 'unknown');
   assert.equal(s.applyResult({ action: 'odin_eye', status: 'CONFIRMED', eye: { on: true }, values: { eye: { on: true } } }), false,
     'a receipt is not the display source');
+  assert.equal(s.diagnostics().result.rejected, 4, 'a CONFIRMED odin_eye result is not counted as rejected');
   assert.equal(s.applyState({ eye: null }), false);
   assert.equal(s.applyState({ eye: { on: 'true' } }), false);
   assert.equal(s.applyState({ hp: 1 }), false, 'delta without eye is unchanged');
