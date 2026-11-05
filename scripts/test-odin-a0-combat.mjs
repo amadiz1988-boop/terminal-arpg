@@ -37,6 +37,12 @@ test('F18 ATTACK_ACT amo drives authored frame speed and caps at 864',async () =
   }
 });
 
+test('F19 ATTACK_ACT freezes body then returns to READYFIGHT action 4',async () => {
+  const p=await actorCase();p.send();p.draw(1300);
+  assert.equal(p.draw(1700).frame,5,'body last frame while next is pending');
+  assert.equal(p.draw(1732).action,32,'next is READYFIGHT, never IDLE');p.hero.destroy();
+});
+
 test('ATTACK_ACT public composition delegates hero motion to A0 and suppresses showcase only on successful paint',async () => {
   const p=page(),cues=[],paints=[];
   let available=true;

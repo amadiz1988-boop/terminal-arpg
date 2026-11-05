@@ -28,7 +28,9 @@ export function createOdinA0Hero({lookOf,prepare,positionOf=() => null,createAct
     if(!actor){actor=createActor({loader:ready.loader,ctx});void actor.prepare(ready).catch(() => {});}
     const pick=ready.profile?.motions?.attack;
     const action=motion?Math.floor((pick?.action??44)/8)*8:0,dir=motion?.dir??4;
-    return actor.draw({action,dir,frame:0,...position,scale:.5})===true;
+    const cadence=ready.cadence[action+dir],age=Math.max(0,t-(motion?.t??t));
+    const frame=Math.min((pick?.length??cadence.count)-1,Math.floor(age/(motion?.speed||cadence.intervalMs)))+(pick?.frame??0);
+    return actor.draw({action,dir,frame,...position,scale:.5})===true;
   }
   return {refresh,onCue,draw,reset(){generation++;signature='';pending=null;motion=null;discard();},destroy(){if(destroyed)return;destroyed=true;generation++;discard();}};
 }
