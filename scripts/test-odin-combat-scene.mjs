@@ -14,6 +14,21 @@ async function composed(monsters=atlas) {
   return p;
 }
 const body = p => heroSprites(p).find(s => s.source.includes('/body-'));
+for(const failed of [false,true])test(`never-opened LOG survives optional scene ${failed?'failure':'completion'}`,{timeout:15000},async () => {
+  const p=page();let complete;
+  const pending=new Promise(resolve => {complete=resolve;});
+  await p.compose(async url => {
+    await pending;if(failed)throw new Error('optional actor module unavailable');
+    const real=await import(url);
+    return {createOdinCombatView:o => real.createOdinCombatView({...o,loadMonsters:async () => atlas,loadImage:async url => ({monster:url})})};
+  });
+  p.send();await p.step(800);
+  const number=p.damageNumbers()[0];assert.ok(number);assert.equal(number.dataset.damageLayer,'log');
+  complete();await p.ctx.roOdinScene;await p.step(0);
+  assert.equal(p.damageNumbers().length,1,'optional completion must not clear a never-opened LOG number');
+  assert.equal(p.damageNumbers()[0],number);assert.equal(number.dataset.damageText,'100');
+  assert.equal(p.subscriptions(),0);p.eye().destroy();
+});
 async function optionalScene(mode) {
   const p=page();let complete;
   const pending=new Promise(resolve => {complete=resolve;});
