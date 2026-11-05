@@ -371,6 +371,21 @@ it.each(['500', 'malformed'])('in-flight 英雄 %s response preserves all old fo
   await inflightHeroes('draconia:v3', response);
 }, 120000);
 
+it('kills mutation: build old folders before the in-flight heroes response settles', async () => {
+  let applied = 0;
+  const from = 'if (heroLoad) await heroLoad.promise;';
+  await assert.rejects(inflightHeroes('draconia:v3', 'normal', (pathname, text) => {
+    if (pathname !== '/lobby-npc-registry.mjs') return text;
+    assert.ok(text.includes(from), 'R5 snapshot mutation anchor exists'); applied++;
+    return text.replace(from, '');
+  }), error => {
+    assert.ok(error instanceof assert.AssertionError && error.actual === true && error.expected === false && error.message.includes('in-flight complete list excludes cross-manifest duplicate'));
+    console.log('MUTANT_KILLED AssertionError', error.message);
+    return true;
+  });
+  assert.ok(applied > 0);
+}, 120000);
+
 async function framing(page: Page, hero: typeof heroes[number], react = false) {
   await heroFolder(page);
   await page.locator(`[data-show="${hero.id}"]`).click();

@@ -270,8 +270,9 @@ const GROUPS = Object.freeze({
     return {label: '守護神（即將開放）', groups, versions: groups.flatMap(group => group.versions)};
   },
   // One folder per culture; even a single character stays inside its folder.
-  cultures: async ({deferKafra = false} = {}) => {
-    const layout = await loadLayout(), heroes = heroMemberIds(layout).length ? loadHeroes() : null;
+  cultures: async ({deferKafra = false, heroLoad = null} = {}) => {
+    const layout = await loadLayout(), heroes = heroLoad ?? (heroMemberIds(layout).length ? loadHeroes() : null);
+    const deferHeroes = deferKafra && !heroes?.settled;
     const shows = new Map((await draconiaShowcases(layout, cultureMemberIds(layout), {includeHeroes: false})).map(show => [show.id, show]));
     const build = (group, shows) => {
       const versions = group.members.filter(id => shows.has(id)).map(id => version(shows.get(id)));
@@ -282,7 +283,7 @@ const GROUPS = Object.freeze({
       if (group.id !== 'heroes') return build(group, shows);
       const ready = draconiaShowcases(layout, group.members, {heroLoad: heroes}).then(items => build(group, new Map(items.map(show => [show.id, show])))[0] ?? null);
       // The shell's existing deferred-list mode handles ready promises at any folder depth.
-      return deferKafra && !heroes?.settled ? [{id: 'culture:' + group.id, label: group.label, versions: [], pending: true, pendingMembers: group.members, ready}] : [await ready].filter(Boolean);
+      return deferHeroes ? [{id: 'culture:' + group.id, label: group.label, versions: [], pending: true, pendingMembers: group.members, ready}] : [await ready].filter(Boolean);
     }))).flat();
   },
   // The legacy sins (the auction's own weekday films) step aside once a culture group that names them (replaces: 'sins') has a member that loads.
@@ -308,6 +309,12 @@ const filterGroup = (group, wanted) => {
 };
 // The lobby can show other folders while Kafra loads; callers without this option still receive the complete validated list.
 export async function listGroups(list = LOBBY_LIST, options = {}) {
+  if (!options.deferKafra && list.some(group => group.id === 'guardians' || group.id === 'cultures')) {
+    const layout = await loadLayout(), heroLoad = options.heroLoad ?? (heroMemberIds(layout).length ? loadHeroes() : null);
+    // Complete lists validate every folder after the same optional response, including folders built before cultures.
+    if (heroLoad) await heroLoad.promise;
+    options = {...options, heroLoad};
+  }
   const groups = [];
   for (const {id, versions: wanted} of list) {
     const built = await GROUPS[id]?.(options);
