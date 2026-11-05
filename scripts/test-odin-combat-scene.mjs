@@ -14,6 +14,53 @@ async function composed(monsters=atlas) {
   return p;
 }
 const body = p => heroSprites(p).find(s => s.source.includes('/body-'));
+for(const mode of ['ready','pending','after-hit','failed'])for(const tail of [false,true])
+  test(`timeline admission ${mode}: ${tail?'closed-period tail never replays':'new hit has exactly one number'}`,{timeout:15000},async () => {
+    const p=page();let complete;
+    const pending=new Promise(resolve => {complete=resolve;});
+    // Public mount fault injection: the numeric sink still has the one real timeline.
+    // Shell clock and occurredAt share an epoch, so the specified fallback offset is 0.
+    const clock={offset:() => 0},mount=p.ctx.roOdinEye.mount;
+    p.ctx.roOdinEye={mount:o => mount({...o,now:() => A+p.time()-1000,
+      timeline:() => mode==='ready'?clock:mode==='failed'?Promise.reject(new Error('timeline unavailable')):pending})};
+    await p.compose(async () => {throw new Error('optional actor module unavailable');});
+    p.eye().open(false);await settle();
+    if(tail) {
+      p.eye().close();await p.step(100);
+      const event=p.send({dmg:100,div:1},A+100);
+      assert.equal(p.eye().acceptDamageCue(event),false,'closed window rejects immediately');
+      await p.step(300);p.eye().open(false);await settle();
+    } else p.send({dmg:100,div:1});
+    await p.step(tail?400:800);
+    assert.equal(p.damageNumbers().length,tail?0:1,'pending/failed timeline cannot bypass the acceptance window or block new hits');
+    const cue={occurredAt:new Date(tail?A+100:A).toISOString()};
+    assert.equal(typeof p.eye().acceptDamageCue(cue),'boolean');
+    assert.equal(p.eye().acceptDamageCue(cue),!tail);
+    if(mode==='after-hit') {
+      complete(clock);await settle();await p.step(0);
+      assert.equal(p.damageNumbers().length,tail?0:1,'late timeline completion never replays or duplicates a hit');
+      assert.equal(p.eye().acceptDamageCue(cue),!tail);
+    }
+    if(!tail)assert.equal(p.damageNumbers()[0].dataset.damageText,'100');
+    p.eye().close();
+    assert.equal(p.eye().acceptDamageCue(cue),false);
+    p.send({dmg:100,div:1},A+p.time()-1000);await p.step(800);
+    assert.equal(p.damageNumbers().length,1,'closed eye preserves the existing LOG outlet');
+    assert.equal(p.damageNumbers()[0].dataset.damageLayer,'log');
+    p.eye().destroy();
+  });
+test('unrelated monster tails cannot change the focused hero or monster motion',{timeout:10000},async () => {
+  const p=await composed({monsters:{...atlas.monsters,1003:{...atlas.monsters[1002],file:'lunatic.png'}}});
+  p.eye().open(false);await settle();
+  p.send({t:MOB,amo:900});await p.step(300);
+  p.send({t:MOB+1,tc:1003,amo:900},A+100);await p.step(100);
+  await p.step(800); // The first monster's committed hurt arrives after focus changed.
+  const mobs=p.calls.filter(([k,a]) => k==='drawImage' && a[0]?.monster);
+  assert.equal(mobs.length,1);assert.ok(mobs[0][1][0].monster.endsWith('/lunatic.png'));
+  assert.equal(mobs[0][1][1],0,'unfocused monster hurt must not replace the focused monster stand motion');
+  assert.ok(body(p).source.endsWith('/body-attack.png'),'unrelated hurt must not interrupt our PC attack');
+  p.eye().destroy();
+});
 for(const failed of [false,true])test(`never-opened LOG survives optional scene ${failed?'failure':'completion'}`,{timeout:15000},async () => {
   const p=page();let complete;
   const pending=new Promise(resolve => {complete=resolve;});
