@@ -282,3 +282,16 @@ for(const how of ['close','destroy'])test(`eye switch invariant with real dynami
   assert.equal(fetches,seen,'no download while the eye is off');
   p.eye().destroy();
 });
+
+// REVIEW R2-MAJOR-1: RBL Engine/MapEngine/Entity.js:1474-1476, :1848-1849 turn a skill caster only when dst !== src.
+test('F40 self-target skill ATTACK_ACT twice keeps the direction, a skill on another target still turns',async () => {
+  const p=await actorCase(fullLook,towards(1,0));
+  p.send({skl:19,lv:1,t:1});assert.equal(p.draw(1300).dir,4,'first self skill does not look anywhere');
+  p.send({skl:19,lv:1,t:1});assert.equal(p.draw(1301).dir,4,'second self skill keeps the direction');p.hero.destroy();
+  const other=await actorCase(fullLook,towards(1,0));
+  other.send({skl:19,lv:1});assert.equal(other.draw(1300).dir,5,'skill on a monster still looks at it');other.hero.destroy();
+});
+test('F40 self-target plain attack still looks, there is no src guard at Entity.js:700',async () => {
+  const p=await actorCase(fullLook,towards(1,0));p.send({t:1});
+  assert.equal(p.draw(1300).dir,0,'plain attack delta 0,0 keeps the F40 [0,0] result');p.hero.destroy();
+});

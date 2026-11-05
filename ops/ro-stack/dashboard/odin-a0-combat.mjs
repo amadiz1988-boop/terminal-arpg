@@ -48,8 +48,10 @@ export function createOdinA0Hero({lookOf,appearanceOptions,prepare=(look,options
   function onCue(cue,heroId){
     if(destroyed || cue.entity!==heroId || cue.late || cue.historical || !['motion','hurt','die'].includes(cue.kind))return;
     if(cue.kind==='motion'){
+      // RBL Engine/MapEngine/Entity.js:1474-1476, :1848-1849: a skill turns only when dst !== src; plain attacks (:700) have no guard.
+      const selfSkill=cue.action==='skill' && cue.facts?.t===heroId;
       const from=positionOf(heroId),to=positionOf(cue.facts?.t);
-      if([from?.x,from?.y,to?.x,to?.y].every(Number.isFinite))lookTo(from,to);
+      if(!selfSkill && [from?.x,from?.y,to?.x,to?.y].every(Number.isFinite))lookTo(from,to);
     }
     motion=cue;
   }

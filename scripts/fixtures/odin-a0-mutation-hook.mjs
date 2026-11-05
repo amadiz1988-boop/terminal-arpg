@@ -37,6 +37,9 @@ const mutations={
   'retry-storm':[a0,'(!look || pending || now()<retryAt)','(!look || pending)'],
   // REVIEW MAJOR-4
   'static-import':[view,"import { emptyOdinScene","import './odin-a0-combat.mjs';\nimport { emptyOdinScene"],
+  // REVIEW R2-MAJOR-1 self skill guard
+  'self-skill-guard':[a0,"const selfSkill=cue.action==='skill' && cue.facts?.t===heroId;",'const selfSkill=false;'],
+  'self-skill-guard-all':[a0,"const selfSkill=cue.action==='skill' && cue.facts?.t===heroId;",'const selfSkill=cue.facts?.t===heroId;'],
   'close-import':[view,'serial===heroOpen?value?.refresh?.():false','value?.refresh?.()'],
   'lost-cue':[view,'if(serial===heroOpen)for(const cue of heroCues)hero.onCue(cue,Number(actor?.heroId));',''],
   // REVIEW MAJOR-5

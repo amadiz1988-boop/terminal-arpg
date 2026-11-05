@@ -14,6 +14,7 @@ const groups=[
   [combat,'^F15',['hurt','H5','hurt-relative']],
   [combat,'^F26',['skill','skill-next','skill-hold','skill-floor','skill-monk','skill-doram']],
   [combat,'^F40',['direction','look-lag','look-complete','look-state','idle-head']],
+  [combat,'^F40 self-target',['self-skill-guard','self-skill-guard-all']],
   [combat,'getAttackSlice',['slice']],
   [combat,'minimapLive',['A1','A2']],
   [combat,'state push prepares',['A4','A5']],
