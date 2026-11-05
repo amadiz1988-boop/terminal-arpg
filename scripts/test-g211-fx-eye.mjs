@@ -4,6 +4,11 @@ import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import ts from 'typescript';
+import { mountFx, realData, settled, deferred, image, assertBalanced, customData, sprite, strFixture } from './lib/odin-fx-fixture.mjs';
+import { ODIN_EFFECT_TABLE } from '../ops/ro-stack/dashboard/effect-table.generated.mjs';
+import { renderOdinFxData, generate } from './generate-odin-fx-data.mjs';
+import { createEffectSound, createSoundOutput } from '../ops/ro-stack/dashboard/combat-audio.mjs';
+import { dashboardAssetVersions } from './gen-dashboard-asset-versions.mjs';
 
 const fixtureModule = { exports: {} };
 vm.runInNewContext(ts.transpileModule(readFileSync(new URL('../tests/ops/odin-eye-fixture.ts', import.meta.url), 'utf8'), {
@@ -13,7 +18,7 @@ await import('../ops/ro-stack/dashboard/odin-eye-post.js');
 await import('../ops/ro-stack/dashboard/odin-eye-damage.js');
 await import('../ops/ro-stack/dashboard/odin-eye.js');
 
-test('ATTACK_ACT has a public eye cue entry without touching the numeric layer', () => {
+void test('ATTACK_ACT has a public eye cue entry without touching the numeric layer', () => {
   const p = fixtureModule.exports.fixture();
   Object.assign(globalThis, p.globals);
   const eye = globalThis.roOdinEye.mount(p.options);
@@ -25,4 +30,377 @@ test('ATTACK_ACT has a public eye cue entry without touching the numeric layer',
       facts: { s: 10, t: 20, sk: 'pc', tk: 'mob', ty: 0, skl: 0, dmg: 120, amo: 1 } });
     assert.equal(eye.damageLayer(), layer, 'the existing numeric layer is not replaced');
   } finally { eye.destroy(); }
+});
+
+// Matrix: Native facts -> real combat-timeline -> public eye -> real FX engine/GL -> recorded host output.
+// All clocks are manual. Only the independent STR/cap/snapshot probes inject options.fx.data;
+// F11/F12 and missing/undefined cases always use the actual generated S9 descriptors.
+const behavior = (name, fn) => {
+  void test(name, { timeout: 15000 }, async t => {
+    const hosts = [];
+    const mount = options => { const h = mountFx(options); hosts.push(h); return h; };
+    t.after(() => { for (const h of hosts.reverse()) h.cleanup(); });
+    await fn(mount, t);
+  });
+};
+const counts = h => [0, 1].map(id => h.stats().effects.filter(effect => effect.effectId === id).length);
+const hit = h => h.cues.find(cue => cue.kind === 'hit');
+async function visibleAttack(h, facts) { h.attack(facts); h.step(1); await settled(); h.step(1); }
+function uvOf(draw) { return [2, 3, 6, 7, 10, 11, 14, 15].map(index => draw.vertices[index]); }
+function xyOf(draw) { return [0, 1, 4, 5, 8, 9, 12, 13].map(index => draw.vertices[index]); }
+function near(actual, expected, message) {
+  assert.equal(actual.length, expected.length, message);
+  actual.forEach((n, index) => assert.ok(Math.abs(n - expected[index]) < .0001, `${message}[${index}]: ${n} != ${expected[index]}`));
+}
+
+behavior('FX normal ATTACK_ACT creates four F11 quads without F12 or effect sound', async mount => {
+  const h = mount();
+  await visibleAttack(h);
+  assert.equal(hit(h).facts.ty, 0);
+  assert.deepEqual(counts(h), [4, 0], 'public ATTACK_ACT must reach fx.onCue');
+  assert.equal(h.gpu.draws.length, 4);
+  assert.equal(h.sounds.length, 0);
+  assert.equal(h.stats().gl.textures, 1);
+  assert.equal(h.stats().gl.references, 4);
+  assert.equal(h.stats().snapshot.after, 4);
+  for (const draw of h.gpu.draws) {
+    assert.match(draw.image.url, /pok3\.tga\.png$/);
+    near(uvOf(draw), [0, 0, 1, 0, 0, 1, 1, 1], 'F11 UV');
+    near(draw.color.slice(0, 3), [1, 1, 1], 'F11 RGB');
+    assert.deepEqual(draw.blend, [h.gpu.gl.SRC_ALPHA, h.gpu.gl.ONE_MINUS_SRC_ALPHA, h.gpu.gl.ONE, h.gpu.gl.ONE_MINUS_SRC_ALPHA]);
+  }
+  assert.equal(h.eye.damageLayer().children[0].dataset.damageText, '120');
+  assert.equal(h.eye.damageLayer().children[0].style.visibility, '');
+});
+
+for (const ty of [10, 13]) behavior(`FX critical ty${ty} has 12 instances and ef_hit2 once at the numeric hit tick`, async mount => {
+  const h = mount();
+  await visibleAttack(h, { ty });
+  assert.deepEqual(counts(h), [4, 8]);
+  assert.equal(h.gpu.draws.length, 12);
+  assert.equal(h.sounds.length, 1);
+  assert.equal(h.sounds[0].wav, 'effect/ef_hit2');
+  assert.equal(h.sounds[0].when, hit(h).t);
+  assert.equal(h.sounds[0].valid(), true);
+  assert.equal(h.stats().gl.textures, 3);
+  assert.equal(h.stats().gl.references, 12);
+  assert.deepEqual(h.stats().effects.map(effect => effect.end - effect.start), [300, 300, 300, 300, 250, 250, 250, 250, 250, 250, 250, 250]);
+  assert.equal(h.eye.damageLayer().children[0].dataset.damageKind, 'critical');
+  assert.deepEqual(h.stats().effects.map(effect => effect.start), Array(12).fill(hit(h).t));
+});
+
+behavior('FX multihit event dedupes F11 once but F12 once for each real timeline hit', async mount => {
+  const h = mount();
+  const event = h.attack({ ty: 13 });
+  h.step(1); await settled(); h.step(1);
+  const first = hit(h);
+  h.eye.onCombatCue(first); // duplicate delivery at the public boundary, not a helper invocation
+  assert.deepEqual(counts(h), [4, 8]);
+  h.step(199); await settled(); h.step(1);
+  assert.equal(h.cues.filter(cue => cue.kind === 'hit').length, 2);
+  assert.deepEqual(counts(h), [4, 16]);
+  assert.equal(h.sounds.length, 2);
+  const second = h.cues.filter(cue => cue.kind === 'hit')[1];
+  h.eye.onCombatCue(second);
+  assert.deepEqual(counts(h), [4, 16]);
+  assert.equal(h.sounds.length, 2);
+  h.timeline.ingest({ frameTs: h.now(), events: [{ event }] }); h.step(1);
+  assert.equal(h.sounds.length, 2, 're-ingesting one Native event must not retrigger');
+});
+
+behavior('FX MISS leaves only the existing MISS numeric path', async mount => {
+  const h = mount();
+  await visibleAttack(h, { dmg: 0, ty: 10 });
+  assert.equal(h.stats().active, 0); assert.equal(h.sounds.length, 0); assert.equal(h.gpu.draws.length, 0);
+  assert.equal(h.eye.damageLayer().children[0].dataset.damageText, 'MISS');
+});
+for (const mode of ['closed', 'hidden', 'destroyed']) behavior(`FX ${mode} eye rejects ATTACK_ACT and explicit public effects`, async mount => {
+  const h = mount({ open: mode !== 'closed' });
+  if (mode === 'hidden') { h.document.visibilityState = 'hidden'; h.listeners.get('visibilitychange')?.(); }
+  if (mode === 'destroyed') h.eye.destroy();
+  await visibleAttack(h, { ty: 10 });
+  assert.equal(h.stats().active, 0); assert.equal(h.sounds.length, 0); assert.equal(h.gpu.draws.length, 0);
+  assert.equal(h.eye.effect(0, 20), 0);
+  assert.equal(h.eye.damageLayer(), null);
+});
+for (const options of [{ webgl: false }, { missingApi: 'createVertexArray' }]) behavior(`FX WebGL2 unavailable (${JSON.stringify(options)}) preserves eye and actual numeric rendering`, async mount => {
+  const h = mount(options);
+  await visibleAttack(h, { ty: 10 });
+  assert.equal(h.stats().enabled, false);
+  assert.equal(h.stats().active, 0); assert.equal(h.sounds.length, 0); assert.equal(h.gpu.draws.length, 0);
+  assert.equal(h.eye.isOpen(), true); assert.equal(h.eye.state().running, true);
+  const number = h.eye.damageLayer().children[0];
+  assert.equal(number.dataset.damageText, '120'); assert.equal(number.style.visibility, '');
+  assert.match(number.style.transform, /scale\(/);
+  assert.ok(h.eye.projectDamage(20, [0, 0, 0]));
+});
+behavior('FX skill and incoming-PC hits do not acquire F11 or F12', async mount => {
+  const h = mount();
+  await visibleAttack(h, { skl: 5, lv: 1, ty: 10 });
+  await visibleAttack(h, { s: 20, t: 10, sk: 'mob', tk: 'pc', sc: 1002, tc: 0, ty: 10 });
+  assert.equal(h.stats().active, 0); assert.equal(h.sounds.length, 0); assert.equal(h.gpu.draws.length, 0);
+});
+
+for (const phase of ['cached-before-trigger', 'resolve-after-trigger', 'resolve-after-expiry', 'load-failure']) {
+  behavior(`FX async matrix ${phase}`, async mount => {
+    const pending = deferred(), loaded = image('late-pok3'), requests = [];
+    const h = mount({ loadImage: url => {
+      requests.push(url);
+      if (phase === 'cached-before-trigger') return image(url);
+      if (phase === 'load-failure') return Promise.reject(new Error('fixture decode failed'));
+      return pending.promise;
+    } });
+    if (phase === 'cached-before-trigger') {
+      await visibleAttack(h); assert.equal(h.gpu.draws.length, 4);
+      h.step(300); assertBalanced(h); assert.equal(h.stats().assets, 1);
+    }
+    const baseline = h.gpu.draws.length;
+    h.attack(); h.step(1); await settled();
+    if (phase === 'cached-before-trigger') {
+      h.step(1); assert.deepEqual(counts(h), [4, 0]); assert.equal(requests.length, 1);
+      assert.equal(h.gpu.draws.length - baseline, 4, 'cached CPU data uploaded for a new instance');
+    } else if (phase === 'load-failure') {
+      h.step(1); assert.equal(h.stats().active, 0); assert.equal(h.stats().pending, 0);
+      assert.equal(h.gpu.draws.length, 0); assert.equal(h.diagnoses.filter(([code]) => code === 'asset-load').length, 1);
+      assert.equal(h.eye.damageLayer().children.length, 1); assertBalanced(h);
+    } else {
+      h.step(1); assert.equal(h.gpu.draws.length, 0); assert.equal(h.stats().pending, 1);
+      assert.equal(h.eye.damageLayer().children.length, 1, 'a held texture must not block numbers');
+      if (phase === 'resolve-after-expiry') h.step(300);
+      pending.resolve(loaded); await settled(); h.step(1);
+      if (phase === 'resolve-after-trigger') {
+        assert.deepEqual(counts(h), [4, 0]); assert.equal(h.gpu.draws.length, 4);
+        assert.equal(h.stats().effects[0].start, hit(h).t, 'loading must not restart the lifetime');
+      } else {
+        assert.equal(h.stats().active, 0); assert.equal(h.gpu.draws.length, 0); assert.equal(loaded.closed, 1);
+        assert.equal(h.stats().assets, 0); assertBalanced(h);
+      }
+    }
+  });
+}
+behavior('FX pending F11 never blocks ready F12 or damageLayer', async mount => {
+  const held = deferred();
+  const h = mount({ loadImage: url => url.includes('pok3') ? held.promise : image(url) });
+  await visibleAttack(h, { ty: 10 });
+  assert.deepEqual(counts(h), [4, 8]); assert.equal(h.stats().pending, 1);
+  assert.equal(h.stats().effects.filter(effect => effect.ready).length, 8);
+  assert.equal(h.gpu.draws.length, 8); assert.equal(h.eye.damageLayer().children.length, 1);
+  held.resolve(image('pok3')); await settled();
+  const before = h.gpu.draws.length; h.step(1); assert.equal(h.gpu.draws.length - before, 12);
+});
+
+behavior('FX before/after passes consume one update snapshot and never duplicate a quad', async mount => {
+  const held = deferred(); let releaseOnComposite = false, composites = 0;
+  const data = customData({ 700: [sprite({ renderBeforeEntities: true })], 701: [sprite()],
+    702: [sprite({ file: 'held.tga' })] }, { 'data/texture/held.tga': '/fixture/held.png' });
+  const h = mount({ data, loadImage: url => url.includes('held') ? held.promise : image(url),
+    onComposite: () => { composites++; if (releaseOnComposite) { releaseOnComposite = false; held.resolve(image('/fixture/held.png')); } } });
+  h.eye.effect(700, 20); h.eye.effect(701, 20); h.eye.effect(702, 20);
+  await settled(); releaseOnComposite = true; h.step(1);
+  assert.equal(composites, 2, 'eye must composite the before and after passes');
+  assert.equal(h.gpu.draws.length, 2, 'one ready quad in each pass; pending stays out of this snapshot');
+  assert.deepEqual(h.stats().snapshot, { before: 1, after: 1 });
+  await settled();
+  assert.deepEqual(h.stats().snapshot, { before: 1, after: 1 }, 'async publication cannot mutate an update snapshot');
+  h.step(1);
+  assert.equal(composites, 4); assert.equal(h.gpu.draws.length, 5);
+  assert.deepEqual(h.stats().snapshot, { before: 1, after: 2 });
+  assert.equal(h.gpu.calls.filter(([name]) => name === 'bufferSubData').length, 5);
+  assert.equal(h.gpu.calls.filter(([name]) => name === 'uniform4fv').length, 5);
+  assert.equal(h.gpu.calls.filter(([name]) => name === 'blendFuncSeparate').length, 5);
+});
+
+for (const boundary of ['expiry', 'close', 'hidden', 'destroy']) behavior(`FX lifecycle ${boundary} balances texture buffer and program resources`, async mount => {
+  const h = mount(); await visibleAttack(h, { ty: 10 });
+  assert.equal(h.gpu.resources.Texture.created, 3); assert.equal(h.gpu.resources.Buffer.created, 1); assert.equal(h.gpu.resources.Program.created, 1);
+  const valid = h.sounds[0].valid;
+  if (boundary === 'expiry') h.step(300);
+  if (boundary === 'close') h.eye.close();
+  if (boundary === 'hidden') { h.document.visibilityState = 'hidden'; h.listeners.get('visibilitychange')?.(); }
+  if (boundary === 'destroy') h.eye.destroy(); // no close() call: tests destroy's own release path
+  assertBalanced(h); assert.equal(valid(), false, 'a delayed effect sound must not cross the lifetime boundary');
+  const draws = h.gpu.draws.length; h.step(1); assert.equal(h.gpu.draws.length, draws);
+});
+for (const boundary of ['close', 'hidden', 'destroy']) behavior(`FX ${boundary} late decode is closed and never resurrects resources`, async mount => {
+  const held = deferred(), decoded = image('late');
+  const h = mount({ loadImage: () => held.promise });
+  h.attack({ ty: 10 }); h.step(1); await settled();
+  assert.equal(h.stats().pending, 3);
+  if (boundary === 'close') h.eye.close();
+  if (boundary === 'hidden') { h.document.visibilityState = 'hidden'; h.listeners.get('visibilitychange')?.(); }
+  if (boundary === 'destroy') h.eye.destroy();
+  held.resolve(decoded); await settled(); h.step(1);
+  assert.equal(decoded.closed, 3, 'each outstanding cache entry releases its decoded value');
+  assert.equal(h.stats().assets, 0); assert.equal(h.stats().active, 0); assert.equal(h.gpu.draws.length, 0); assertBalanced(h);
+  for (const sound of h.sounds) assert.equal(sound.valid(), false);
+});
+
+for (const mode of ['mixed', 'all-self']) behavior(`FX cap96 ${mode} evicts the oldest eligible start tick immediately`, async mount => {
+  const h = mount({ numbers: false });
+  const start = h.now() - 200;
+  for (let index = 0; index < 24; index++) assert.equal(h.eye.effect(0, 20, start + index, mode === 'all-self' || index === 0), 4);
+  await settled(); h.step(1);
+  assert.equal(h.stats().active, 96); assert.equal(h.stats().gl.references, 96);
+  const earliestVictim = mode === 'mixed' ? start + 1 : start;
+  const oldStats = h.stats();
+  assert.equal(h.eye.effect(0, 20, h.now(), true), 4);
+  const after = h.stats();
+  assert.equal(after.active, 96); assert.equal(after.dropped, 4);
+  assert.equal(after.effects.filter(effect => effect.start === earliestVictim).length, 0, 'oldest eligible group must be gone, not newest');
+  if (mode === 'mixed') assert.equal(after.effects.filter(effect => effect.start === start).length, 4, 'older self-related group is retained');
+  assert.equal(after.gl.references, oldStats.gl.references - 4, 'evicted GPU references release before next update');
+  assert.equal(after.assetReferences, oldStats.assetReferences, 'four removed and four added CPU refs balance');
+  h.step(1); assert.equal(h.stats().gl.references, 96);
+  h.eye.close(); assertBalanced(h);
+});
+
+behavior('FX dedupe maps stay bounded and clear on close without losing per-hit critical identity', async mount => {
+  const h = mount({ numbers: false });
+  // Exactly one past the published bound, not a throughput/stress measurement.
+  for (let index = 0; index < 129; index++) { h.attack({ ty: 10 }); h.step(1); }
+  assert.deepEqual(h.stats().dedupe, { events: 128, hits: 128 });
+  assert.equal(h.stats().active, 96);
+  h.eye.close(); assert.deepEqual(h.stats().dedupe, { events: 0, hits: 0 }); assert.equal(h.stats().assets, 0); assertBalanced(h);
+});
+behavior('FX cache128 retains ready CPU values boundedly and closes evicted and cleared images', async mount => {
+  const effects = {}, assets = {}, decoded = [];
+  for (let id = 0; id < 129; id++) { effects[1000 + id] = [sprite({ file: `cache${id}.tga`, duration: 3 })]; assets[`data/texture/cache${id}.tga`] = `/fixture/cache${id}.png`; }
+  const h = mount({ data: customData(effects, assets), numbers: false, loadImage: url => { const value = image(url); decoded.push(value); return value; } });
+  for (let id = 0; id < 129; id++) {
+    h.eye.effect(1000 + id, 20); await settled(); h.step(1); h.step(3);
+    assert.equal(h.stats().assets, Math.min(id + 1, 128));
+    assert.equal(h.stats().assetReferences, 0);
+  }
+  assert.equal(decoded.length, 129); assert.equal(decoded[0].closed, 1);
+  assert.equal(decoded.slice(1).filter(value => value.closed).length, 0);
+  h.eye.close(); assert.ok(decoded.every(value => value.closed === 1)); assertBalanced(h);
+});
+
+behavior('FX all 44 generated undefined IDs skip without fallback and diagnose once each', async mount => {
+  const h = mount();
+  assert.equal(realData.undefinedEffects.length, 44);
+  for (const id of realData.undefinedEffects) { assert.equal(h.eye.effect(id, 20), 0); assert.equal(h.eye.effect(id, 20), 0); }
+  assert.equal(h.diagnoses.length, 44);
+  assert.deepEqual(h.diagnoses, realData.undefinedEffects.map(id => ['undefined-effect', id]));
+  assert.equal(h.stats().active, 0); assert.equal(h.sounds.length, 0); assert.equal(h.gpu.draws.length, 0);
+});
+for (const missing of realData.missing) behavior(`FX missing closure ${missing.path} skips its descriptor and diagnoses once`, async mount => {
+  const h = mount({ loadJson: () => ({ bindings: [] }) });
+  const id = Number(missing.refs[0].split('/')[0]);
+  assert.equal(h.eye.effect(id, 20), 0, 'a descriptor referencing a real missing asset must be skipped, not replaced');
+  assert.equal(h.eye.effect(id, 20), 0);
+  await settled(); h.step(1);
+  assert.equal(h.stats().active, 0); assert.equal(h.sounds.length, 0); assert.equal(h.gpu.draws.length, 0);
+  assert.equal(h.diagnoses.filter(([, detail]) => detail === missing.path).length, 1, 'each missing asset needs one diagnostic, including unsupported descriptor types and WAV-only descriptors');
+});
+
+async function loadedStr(mount) {
+  const f = strFixture(), h = mount({ data: f.data, loadJson: () => f.json });
+  assert.equal(h.eye.effect(900, 20), 1); await settled();
+  h.step(1); await settled(); // JSON first establishes image requests; no second update hidden in the loader
+  return h;
+}
+behavior('FX STR source+delta arbitrary quad color blend and texture animation have independent hand expectations', async mount => {
+  const h = await loadedStr(mount);
+  const origin = h.eye.projectDamage(20, [0, 0, 0]), up = h.eye.projectDamage(20, [0, 0, 1]);
+  // Eye halves its 2x numeric projection into the offscreen canvas. At key=1:
+  // xy source+delta => X=[1,2,7,-2], Y=[0,2,3,5]; strip order=0,1,3,2; pos-320=[4,3].
+  const unit = Math.hypot(up.x - origin.x, up.y - origin.y) / 70, x = origin.x / 2, y = origin.y / 2;
+  h.step(99);
+  const first = h.gpu.draws.at(-1);
+  assert.ok(first, 'loaded STR must reach real GL');
+  near(xyOf(first), [x + 5 * unit, y + 3 * unit, x + 6 * unit, y + 5 * unit,
+    x + 2 * unit, y + 8 * unit, x + 11 * unit, y + 6 * unit], 'key1 arbitrary quad');
+  near(first.color, [.3, .35, .3, .6], 'source + one delta RGBA');
+  assert.deepEqual(first.blend, [h.gpu.gl.ONE, h.gpu.gl.SRC_COLOR, h.gpu.gl.ONE, h.gpu.gl.ONE_MINUS_SRC_ALPHA]);
+  assert.equal(first.image.url, '/fixture/b.png', 'key1 repeat animation chooses texture 1');
+  h.step(100); assert.equal(h.gpu.draws.at(-1).image.url, '/fixture/a.png', 'key2 wraps back to texture 0');
+  near(h.gpu.draws.at(-1).color, [.4, .4, .2, .7], 'source + two deltas');
+  h.step(200); const next = h.gpu.draws.at(-1);
+  assert.equal(next.image.url, '/fixture/b.png', 'next source resets animation');
+  near(next.color, [.8, .2, .1, 1], 'next source color');
+  assert.deepEqual(next.blend, [h.gpu.gl.SRC_ALPHA, h.gpu.gl.ONE_MINUS_SRC_ALPHA, h.gpu.gl.ONE, h.gpu.gl.ONE_MINUS_SRC_ALPHA]);
+  h.step(600); assertBalanced(h);
+});
+behavior('FX STR each key UV includes its source+delta rather than a unit-quad substitute', async mount => {
+  const h = await loadedStr(mount);
+  h.step(99); const first = h.gpu.draws.at(-1); assert.ok(first);
+  // Original animation records store per-corner UV pairs. Same 0,1,3,2 strip order as arbitrary xy.
+  near(uvOf(first), [.15, .2, .75, .2, .15, .85, .75, .85], 'key1 UV source + delta');
+  h.step(100); near(uvOf(h.gpu.draws.at(-1)), [.2, .2, .7, .2, .2, .8, .7, .8], 'key2 UV');
+  h.step(200); near(uvOf(h.gpu.draws.at(-1)), [.25, .25, .75, .25, .25, .75, .75, .75], 'next source UV');
+});
+
+function effectAudio(h, buffer) {
+  const starts = [], gains = [], loads = [];
+  let volume = .4;
+  const context = { state: 'running', currentTime: 5, destination: {},
+    createBufferSource() { return { connect() {}, start(when) { starts.push({ source: this, when }); } }; },
+    createGain() { const node = { gain: { value: 0 }, connect() {}, disconnect() {} }; gains.push(node); return node; } };
+  const output = createSoundOutput({ context: () => context, loadBuffer: file => { loads.push(file); return buffer; },
+    now: h.now, volume: () => volume });
+  const sound = createEffectSound({ output, assets: realData.assets });
+  h.options.playEffect = (wav, when, valid) => sound.play(wav, when, valid);
+  return { starts, gains, loads, output, context, mute() { volume = 0; } };
+}
+behavior('FX ef_hit2 uses the shared sound output gain mute and same-file limiter', async mount => {
+  const h = mount(), audio = effectAudio(h, { duration: .25 });
+  await visibleAttack(h, { ty: 10 });
+  assert.equal(audio.starts.length, 1); assert.equal(audio.loads.length, 1);
+  assert.equal(audio.loads[0], realData.assets['data/wav/effect/ef_hit2.wav']);
+  assert.equal(audio.gains[0].gain.value, .4);
+  audio.output.playAt(audio.loads[0], hit(h).t); await settled();
+  assert.equal(audio.starts.length, 1, 'ordinary and effect sounds share the same file limiter');
+  audio.mute(); await visibleAttack(h, { ty: 10 });
+  assert.equal(audio.starts.length, 1, 'effect output honors the existing master mute');
+  audio.starts[0].source.onended();
+});
+for (const boundary of ['close', 'hidden', 'destroy', 'expiry']) behavior(`FX audio async decode after ${boundary} cannot start a source`, async mount => {
+  const held = deferred(), h = mount(), audio = effectAudio(h, held.promise);
+  h.attack({ ty: 10 }); h.step(1);
+  assert.equal(audio.loads.length, 1); assert.equal(audio.starts.length, 0);
+  if (boundary === 'close') { h.eye.close(); h.eye.open(false); }
+  if (boundary === 'hidden') { h.document.visibilityState = 'hidden'; h.listeners.get('visibilitychange')?.(); }
+  if (boundary === 'destroy') h.eye.destroy();
+  if (boundary === 'expiry') h.step(300);
+  held.resolve({ duration: .25 }); await settled();
+  assert.equal(audio.starts.length, 0, 'async resolve must recheck the fifth valid guard, not only the enqueue-time eye state');
+});
+behavior('FX even a long injected STR is forcibly expired at five seconds', async mount => {
+  const f = strFixture(); f.json.bindings[0].str.maxKey = 1000;
+  const h = mount({ data: f.data, loadJson: () => f.json });
+  assert.equal(h.eye.effect(900, 20), 1); await settled(); h.step(1); await settled(); h.step(1);
+  assert.equal(h.stats().effects[0].end - h.stats().effects[0].start, 5000);
+  h.step(4998); assertBalanced(h);
+});
+
+behavior('FX classic mjs entries receive content versions just like classic js entries', () => {
+  const html = '<script src="/odin-fx-gl.mjs" defer></script><script src="/odin-fx-engine.mjs" defer></script>';
+  const built = dashboardAssetVersions(html, name => Buffer.from(name));
+  assert.equal(built.assets, 2);
+  assert.match(built.html, /odin-fx-gl\.mjs\?v=[a-f0-9]{16}/);
+  assert.match(built.html, /odin-fx-engine\.mjs\?v=[a-f0-9]{16}/);
+});
+behavior('FX sprite blend enum is translated separately from STR D3DBLEND', async mount => {
+  const h = mount({ data: customData({ 900: [sprite({ blendMode: 5 })] }) });
+  h.eye.effect(900, 20); await settled(); h.step(1);
+  assert.equal(h.gpu.draws.at(-1).blend[1], h.gpu.gl.DST_COLOR);
+});
+
+behavior('FX generated browser data matches S9 table and private closure without mutating shared inputs', async () => {
+  const record = JSON.parse(readFileSync(new URL('../docs/project-control/odin-fx-v1-private-assets.json', import.meta.url), 'utf8'));
+  assert.deepEqual(realData.effects, ODIN_EFFECT_TABLE.effects);
+  assert.deepEqual(realData.undefinedEffects, ODIN_EFFECT_TABLE.undefinedEffects);
+  assert.deepEqual(realData.missing, record.missing);
+  for (const file of record.files) assert.equal(realData.assets[file.sourceGrfPath.replaceAll('\\', '/').toLowerCase()], '/ro/client/fx/' + file.path);
+  for (const missing of record.missing) assert.equal(realData.assets[missing.path], undefined, 'missing assets never gain a fallback URL');
+  const before = JSON.stringify(ODIN_EFFECT_TABLE), recordBefore = JSON.stringify(record);
+  const output = renderOdinFxData(ODIN_EFFECT_TABLE, record), sandbox = {};
+  vm.runInNewContext(output, sandbox);
+  assert.deepEqual(JSON.parse(JSON.stringify(sandbox.roOdinFxData)), realData);
+  assert.equal(JSON.stringify(ODIN_EFFECT_TABLE), before); assert.equal(JSON.stringify(record), recordBefore);
+  assert.ok(Object.isFrozen(realData)); assert.ok(Object.isFrozen(realData.effects[0][0])); assert.ok(Object.isFrozen(realData.effects[1]));
+  assert.throws(() => { realData.effects[0][0].duration = 1; }, TypeError);
+  assert.throws(() => { realData.assets['made-up'] = '/fallback.png'; }, TypeError);
+  const check = generate({ mode: '--check' }); assert.equal(check.missing, 4);
 });

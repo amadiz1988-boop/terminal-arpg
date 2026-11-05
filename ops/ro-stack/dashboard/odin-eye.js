@@ -298,6 +298,19 @@
     const { prepareDamage, projectDamage, hideDamage, damageMask } = root.roOdinEyeDamage.create({
       doc, log, st, CELL, ZM, FEET, safe, source, visible,
     });
+    const fx = root.roOdinFxEngine?.create({ ...options.fx, now, makeCanvas, selfId: source.selfId,
+      project: (entity, offset, held) => {
+        const p = projectDamage(held ?? entity, offset);
+        return p && { x: p.x / ZM, y: p.y / ZM, held: held ?? p.held };
+      },
+      playEffect: (wav, tick, valid) => options.playEffect?.(wav, tick, () => st.opened && visible() && valid()),
+    });
+    function drawFx(ctx, beforeEntities) {
+      if (!fx || !st.opened) return;
+      ctx.save(); ctx.translate(-st.field.win.x / ZM, -st.field.win.y / ZM);
+      fx.draw(ctx, beforeEntities);
+      ctx.restore();
+    }
     // #log 遮罩：靜態碎片遮罩 ∪ 震波前沿外圈；崩解中前沿往外推、復原時往內收。
     function applyMask(t) {
       const f = st.field;
@@ -362,6 +375,7 @@
       if (!live || !self) return;
       const rel = (key, e) => { const p = safe(() => source.position(key)) ?? e; return { x: (Number(p?.x) - Number(self.x)) * CELL, y: FEET - (Number(p?.y) - Number(self.y)) * CELL }; };
       const inView = (p) => Number.isFinite(p.x) && Number.isFinite(p.y) && Math.abs(p.x) <= ext && Math.abs(p.y) <= ext;
+      drawFx(ctx, true);
       if (observed) {
         ctx.font = '5px "Noto Sans TC","Microsoft JhengHei",sans-serif';
         for (const pl of Array.isArray(live.players) ? live.players : []) {
@@ -377,6 +391,7 @@
         }
       }
       hero(ctx, t);
+      drawFx(ctx, false);
     }
     function marker(ctx, x, y, col) {
       ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(x, y + 2, 6, 2, 0, 0, TAU); ctx.fill();
@@ -594,6 +609,7 @@
     function visible() { return doc.visibilityState !== 'hidden' && log.offsetWidth > 0 && log.offsetHeight > 0; }
     function pause() {
       if (st.closeAt !== null) { finishClose(); return; }
+      fx?.clear();
       postEnd(); restoreTaken();
       st.flyers.length = st.dust.length = st.runes.length = 0;
       if (st.field) {
@@ -623,6 +639,7 @@
       const th = theme(t);
       paintButton(th);
       applyMask(t);
+      fx?.update(t, log.offsetWidth / ZM, log.offsetHeight / ZM);
       drawUnder(t, th);
       drawOver(t, th);
       captureText(t);
@@ -701,6 +718,7 @@
       paintButton(null);
     }
     function close() {
+      fx?.clear();
       st.wanted = false;
       writeStored(storage, false);
       if (!st.opened) { finishClose(); return; }
@@ -713,6 +731,7 @@
       schedule();
     }
     function finishClose() {
+      fx?.clear();
       if (st.frame !== null) (options.cancelAnimationFrame ?? root.cancelAnimationFrame?.bind(root))?.(st.frame);
       st.frame = null;
       st.opened = false; st.closeAt = null;
@@ -729,7 +748,7 @@
     }
     function destroy() {
       st.destroyed = true; st.wanted = false;
-      finishClose();
+      finishClose(); fx?.destroy();
       button.removeEventListener?.('click', toggle);
       for (const node of [st.under, st.over, st.damage]) node?.remove?.();
       st.under = st.over = st.damage = st.field = st.tex = null;
@@ -746,6 +765,9 @@
       isOpen: () => st.opened,
       damageLayer: () => st.opened && visible() ? st.damage : null,
       projectDamage,
+      onCombatCue: cue => { if (st.opened && visible() && !st.destroyed) fx?.onCue(cue); },
+      effect: (id, entity, tick = now(), related = false) => st.opened && visible() && !st.destroyed ? fx?.spawn(id, entity, tick, related) ?? 0 : 0,
+      fxStats: () => fx?.stats() ?? { enabled: false, active: 0, dropped: 0 },
       state: () => ({ open: st.opened || st.wanted, phase: st.closeAt !== null ? 'closing' : st.opened ? 'open' : 'closed', running: st.frame !== null, observing: st.observer !== null, revealRatio: st.field?.revealRatio ?? 0, taken: st.taken.length, frames: st.frames }),
       field: () => st.field,
     };
