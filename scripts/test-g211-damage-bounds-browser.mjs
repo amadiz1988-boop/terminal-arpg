@@ -398,3 +398,39 @@ test('dirty numbers are re-measured at most 8 per frame and a frame never reads 
     await page.close();
   } finally { await fixture.close(); }
 });
+
+// R3: a media query changes the font size with no attribute change at all; only the layer's resize reports it.
+test('media-query font size change refits through the layer resize event', { timeout: 35000 }, async () => {
+  const fixture = await createDashboardFixture();
+  try {
+    const page = await fixture.browser.newPage({ viewport: { width: 390, height: 844 } });
+    await page.goto(`http://127.0.0.1:${fixture.server.address().port}/`, { waitUntil: 'networkidle' });
+    const measureIn = () => page.evaluate(async () => {
+      const node = document.querySelector('#r3mq .damage-fx-number'), p = document.querySelector('#r3mq').getBoundingClientRect(), b = node.getBoundingClientRect();
+      await new Promise(requestAnimationFrame);
+      return { size: getComputedStyle(node).fontSize, width: node.offsetWidth, right: b.right - p.left, layer: p.width };
+    });
+    await page.evaluate(async () => {
+      const { createDamageFxView } = await import('/damage-fx-view.mjs');
+      const style = document.createElement('style');
+      style.textContent = '@media (max-width: 380px){.damage-fx-number{font-size:18px !important}}';
+      document.head.append(style);
+      const container = document.createElement('div'); container.id = 'r3mq';
+      container.style.cssText = 'position:fixed;left:0;top:200px;width:90vw;height:418px;overflow:hidden;font:400 13px Arial;--damage-float-family:Arial';
+      document.body.append(container);
+      const prefs = { damageFloatScale: 500, damageFloatPositionX: 100, damageFloatPositionY: 50, damageFloatWeight: 800, damageFloatFont: 'classic' };
+      const view = createDamageFxView({ document, now: () => 75, requestFrame: requestAnimationFrame, logLayer: () => container, settings: () => prefs });
+      view.onCue({ kind: 'combo', blue: true, damage: 123456789, entity: 20, t: 0, final: true });
+      await new Promise(requestAnimationFrame); await new Promise(requestAnimationFrame);
+    });
+    const wide = await measureIn();
+    await page.setViewportSize({ width: 370, height: 844 });
+    await page.waitForTimeout(300);
+    const narrow = await measureIn();
+    console.log('MEDIA_QUERY_FONT ' + JSON.stringify({ wide, narrow }));
+    assert.equal(wide.size, '13px'); assert.equal(narrow.size, '18px');
+    assert.notEqual(narrow.width, wide.width, 'the width follows the media-query size');
+    assert.ok(narrow.right <= narrow.layer - 4.9 && narrow.right >= 0, `inside the layer: ${JSON.stringify(narrow)}`);
+    await page.close();
+  } finally { await fixture.close(); }
+});

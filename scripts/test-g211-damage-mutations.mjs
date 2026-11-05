@@ -58,7 +58,7 @@ const cases = [
   ['m01-font-keeps-stale-box', 'damage-fx-view.mjs', 'view', 'if (item.track.text) sizeBox(item);', ''],
   ['m01-shows-before-frame', 'damage-fx-view.mjs', 'browser', "'position:absolute;visibility:hidden;pointer-events", "'position:absolute;pointer-events"],
   // R5: real computed fonts form the key; both preference and FontFaceSet completion invalidate it.
-  ['r5-font-loading-no-invalidation', 'damage-fx-view.mjs', 'browser', "document.fonts?.addEventListener('loadingdone', invalidateFontBoxes); }", ' }'],
+  ['r5-font-loading-no-invalidation', 'damage-fx-view.mjs', 'browser', "document.fonts?.addEventListener('loadingdone', invalidateFontBoxes); watchRoot(); }", ' watchRoot(); }'],
   ['r5-preferences-no-invalidation', 'damage-fx-view.mjs', 'view', 'if (fontNow !== font) { font = fontNow; invalidateFontBoxes(); }', 'if (fontNow !== font) { font = fontNow; }'],
   // The key must follow the node's computed font size: a fixed creation-time size lets text outgrow its fitted position.
   ['r5-cache-key-omits-font', 'damage-fx-view.mjs', 'browser', 'const size = textSizeOf(item);', 'const size = item.track.text.size;'],
