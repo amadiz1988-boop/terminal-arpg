@@ -1,0 +1,661 @@
+{
+ "schema": "odin-monster-actions-private-assets/1",
+ "source": "Authorized RO Client ACT/SPR derivatives. Private licensed bytes; not for public Git.",
+ "sourceRecord": "e4902ed2183847be731eb8a9ede8fdfd28b40547:docs/project-control/odin-eye-rift-v1-private-assets.json#monster-actions",
+ "generators": [
+  "scripts/extract-ro-monster-actions.ps1",
+  "scripts/build-ro-monster-actions.mjs"
+ ],
+ "sourceArchive": {
+  "name": "data0.grf",
+  "sha256": "913402ace1d3c67818b4f070650a07eb157a6d62df9e394d596d59b4c7e6678a"
+ },
+ "publicRoot": "/ro/client/monster-actions/",
+ "relativeRoot": "public/ro/client/monster-actions",
+ "fileCount": 128,
+ "pngCount": 127,
+ "totalBytes": 27088912,
+ "assetTreeSha256": "e78f7ef3a060c3ca9edda6cf352221a554884c06e40c1dd6454d80622f9959a0",
+ "files": [
+  {
+   "path": "am_mut.png",
+   "bytes": 224713,
+   "sha256": "f40b6d09286ef321c4ad34e8b57967b15ddde84c223d8eadea2f30b16a926483"
+  },
+  {
+   "path": "ambernite.png",
+   "bytes": 171769,
+   "sha256": "34959692b4ce89f4488ed173ac8bf6b5bdb90b2187c66fbeb5cb160681e0c77f"
+  },
+  {
+   "path": "ancient_mummy.png",
+   "bytes": 153330,
+   "sha256": "ca70aae9c4466b1d8c5a34a09589a327fc1030eab9532089e4e93afd08dfb65c"
+  },
+  {
+   "path": "angeling.png",
+   "bytes": 305800,
+   "sha256": "c9dab2a5a10b48f0bb03a80c76526b6e0db45a9d15d3e5208d7aa8478cce7f7a"
+  },
+  {
+   "path": "archer_skeleton.png",
+   "bytes": 260061,
+   "sha256": "bc4c289544701ae05043d95f24c47cf3a67c65ebec768157c2cc6ec344b3f161"
+  },
+  {
+   "path": "arclouse.png",
+   "bytes": 59994,
+   "sha256": "99c4355df3fd45b0b337ce4b058ac10633e0a22cc5bc4c9b8da788d9a2bb532b"
+  },
+  {
+   "path": "black_mushroom.png",
+   "bytes": 3345,
+   "sha256": "45648cd76c63103d84faa0c656d3dffe81f427fe0dfad3cfe0f29150803641ad"
+  },
+  {
+   "path": "blue_plant.png",
+   "bytes": 35180,
+   "sha256": "90ec94db712d0b1e1f54a88acbc5cbcd99feed16d8a8d3abee560294701f258e"
+  },
+  {
+   "path": "bon_gun.png",
+   "bytes": 274631,
+   "sha256": "32c6a06b21adba0cbb7ecce08f54fc73d8e503070ad9f330d8efdfe02f45f464"
+  },
+  {
+   "path": "c1_morocc_1.png",
+   "bytes": 544739,
+   "sha256": "1b0c7c3fb2e8f4f767947d0eb3264d2bc41e4574c8135eb111e25111a7cc2185"
+  },
+  {
+   "path": "c1_mummy.png",
+   "bytes": 120231,
+   "sha256": "fd196c45a63a2a32de5035f8cd2ebe13fc6ed5bef5ae8e586e59db56f49be7bc"
+  },
+  {
+   "path": "c1_poring.png",
+   "bytes": 191589,
+   "sha256": "bcc60cbb08a0495abc8f305ba033254a56a89df81375beed1f8dd120d193cb8e"
+  },
+  {
+   "path": "c1_savage_babe.png",
+   "bytes": 18861,
+   "sha256": "7a875882b9dd9b1508913bfab321f326ce5eccecc5eef820a21c09cb0e819858"
+  },
+  {
+   "path": "c1_sohee.png",
+   "bytes": 414371,
+   "sha256": "a6a67ac39175516b74056bbad540d2e0b1219583815e4891f6939122a37f12ec"
+  },
+  {
+   "path": "c2_cornutus.png",
+   "bytes": 170979,
+   "sha256": "d79471a2d6301518e4eba1d69d48aa113b380aa8db72c51c2ab112fc0a8e3131"
+  },
+  {
+   "path": "c2_isis.png",
+   "bytes": 243124,
+   "sha256": "53227b66d582499ecfc38ad79e673441ad9acfcdebb5f7c1a748218883d1cd95"
+  },
+  {
+   "path": "c2_lunatic.png",
+   "bytes": 50113,
+   "sha256": "7554b908da26cd963a2f004c886f1303a8e006c70532f86b7b33b75294535416"
+  },
+  {
+   "path": "c2_mummy.png",
+   "bytes": 120231,
+   "sha256": "fd196c45a63a2a32de5035f8cd2ebe13fc6ed5bef5ae8e586e59db56f49be7bc"
+  },
+  {
+   "path": "c2_poison_spore.png",
+   "bytes": 137203,
+   "sha256": "ca48231a2183bd6438900303b345aca3a5f04c146e6d3a721d2c27873b6bdf64"
+  },
+  {
+   "path": "c2_vadon.png",
+   "bytes": 105447,
+   "sha256": "c9463e3e3e15c3ad4ac95a777657a628c777e05cb43ad92111a1c2ca754331c6"
+  },
+  {
+   "path": "c3_little_poring.png",
+   "bytes": 73001,
+   "sha256": "983a274565d308e7eea001eeead451b985b4ea89f99a1cfae2607064e3f34e64"
+  },
+  {
+   "path": "c3_muka.png",
+   "bytes": 171659,
+   "sha256": "e2b95fc070f9d070ac1c518b4caad76e2b0eccafbf72e773fe2944d5d25d2dea"
+  },
+  {
+   "path": "c3_poring.png",
+   "bytes": 191589,
+   "sha256": "bcc60cbb08a0495abc8f305ba033254a56a89df81375beed1f8dd120d193cb8e"
+  },
+  {
+   "path": "c3_roda_frog.png",
+   "bytes": 108881,
+   "sha256": "365919fa1fbb79e2443c5777da8d2f04b9b616deb643d51b306455694ea5ac69"
+  },
+  {
+   "path": "c3_savage.png",
+   "bytes": 129367,
+   "sha256": "a831a0733e05c370f5117243905291317a45e7c8e9f42e7ea8529c86f49e7ad9"
+  },
+  {
+   "path": "c3_soldier_skeleton.png",
+   "bytes": 273732,
+   "sha256": "c57a59877d3cb36ab260ee9f7777e88ea3172fe978ded7cf13ff46ca531ea692"
+  },
+  {
+   "path": "c4_desert_wolf_b.png",
+   "bytes": 35282,
+   "sha256": "fd689172fb0c97481d0a8c73ce3d47650ba84129405c61ebe33406c7b6ff9ac0"
+  },
+  {
+   "path": "c4_dokebi.png",
+   "bytes": 207593,
+   "sha256": "f175112ac34811fac032ad09568ba8c9b1c9972568bbcd687769510c5cb95b10"
+  },
+  {
+   "path": "c4_merman.png",
+   "bytes": 414393,
+   "sha256": "6b86ab0b02f17c449392dc9b2796bd67b8b10934b4355ef88a87b19f2d06362e"
+  },
+  {
+   "path": "c4_plankton.png",
+   "bytes": 55827,
+   "sha256": "804dbdfa6c267c225d10de59d827217aec20a7fda258b7f10d49acc315c4e065"
+  },
+  {
+   "path": "c4_poring.png",
+   "bytes": 191589,
+   "sha256": "bcc60cbb08a0495abc8f305ba033254a56a89df81375beed1f8dd120d193cb8e"
+  },
+  {
+   "path": "c4_sedora.png",
+   "bytes": 315060,
+   "sha256": "eba08c68d2ce36f7c684d638aa6d9f917d2c8663a7481b4db336a122bacec22a"
+  },
+  {
+   "path": "c4_soldier_skeleton.png",
+   "bytes": 273732,
+   "sha256": "c57a59877d3cb36ab260ee9f7777e88ea3172fe978ded7cf13ff46ca531ea692"
+  },
+  {
+   "path": "c4_zombie.png",
+   "bytes": 271604,
+   "sha256": "2844aea03e6fabfecbe45546b0605c920c3e3c7236ed2bbb7e6fbdebdd50009a"
+  },
+  {
+   "path": "c5_chonchon.png",
+   "bytes": 45509,
+   "sha256": "7bb095c3d2f0cf23c828cea5d6be41616526e7b1f8872092502ddb9e20edb5d4"
+  },
+  {
+   "path": "c5_hornet.png",
+   "bytes": 159266,
+   "sha256": "94362a049772e08bba0b7b154a0f1511ae01ab1e4129d8ad975a76b466f9c34c"
+  },
+  {
+   "path": "c5_mimic.png",
+   "bytes": 222317,
+   "sha256": "1a51f792907e430d85698e6ad04333673d3bef999bc80097db8cc32ef6f1a60e"
+  },
+  {
+   "path": "c5_minorous.png",
+   "bytes": 1146542,
+   "sha256": "01581fa75e4d55564993e2755a78397266e9a8cc26171fcb71f7472ae2b1a2e8"
+  },
+  {
+   "path": "c5_pecopeco.png",
+   "bytes": 160696,
+   "sha256": "147eaf7f03c0d6b1683c6cf2f1e9ad4387f06b7dad2671fe774d2d783bfc3a77"
+  },
+  {
+   "path": "c5_phen.png",
+   "bytes": 117710,
+   "sha256": "071f735ffb3efa8d07be89df048524b2e8d250fddfaa33888634ca078689303a"
+  },
+  {
+   "path": "c5_poporing.png",
+   "bytes": 191439,
+   "sha256": "3f8b967df316f8d5bce2698908f39e2e57f8d87846a90d300fbae22e2f9b87cd"
+  },
+  {
+   "path": "c5_poring.png",
+   "bytes": 191589,
+   "sha256": "bcc60cbb08a0495abc8f305ba033254a56a89df81375beed1f8dd120d193cb8e"
+  },
+  {
+   "path": "cat_o_nine_tail.png",
+   "bytes": 264692,
+   "sha256": "cb8f245b33f5c07a5a262f3428988f4ffd5d1f83c6fe04de1be7987510ef251d"
+  },
+  {
+   "path": "chonchon.png",
+   "bytes": 45509,
+   "sha256": "7bb095c3d2f0cf23c828cea5d6be41616526e7b1f8872092502ddb9e20edb5d4"
+  },
+  {
+   "path": "condor.png",
+   "bytes": 99084,
+   "sha256": "01a4f295dfc4ad3ab3dd588e790f925a79a134d28d41702cee3c0382088a3430"
+  },
+  {
+   "path": "cornutus.png",
+   "bytes": 170979,
+   "sha256": "d79471a2d6301518e4eba1d69d48aa113b380aa8db72c51c2ab112fc0a8e3131"
+  },
+  {
+   "path": "creamy.png",
+   "bytes": 145417,
+   "sha256": "f1a0d852b4817098204649be45053a0d19f1c47feb61f06af3f2bb74e057a511"
+  },
+  {
+   "path": "desert_wolf_b.png",
+   "bytes": 35282,
+   "sha256": "fd689172fb0c97481d0a8c73ce3d47650ba84129405c61ebe33406c7b6ff9ac0"
+  },
+  {
+   "path": "deviace.png",
+   "bytes": 268799,
+   "sha256": "98c6b37a1eff2ae926b3a85cc90446f2399bdab3e909b65071e5ee17d6166ca7"
+  },
+  {
+   "path": "deviling.png",
+   "bytes": 143379,
+   "sha256": "353c8e0017a6415fc9d9f75b828841ab69ae7127c3e2215fb92ee0f5a1d28c3d"
+  },
+  {
+   "path": "dokebi.png",
+   "bytes": 207593,
+   "sha256": "f175112ac34811fac032ad09568ba8c9b1c9972568bbcd687769510c5cb95b10"
+  },
+  {
+   "path": "drainliar.png",
+   "bytes": 52735,
+   "sha256": "43e2b4deb4af3d8a3842d5e8f541e7e10fbfe84c6cfc9861ad38ed2c36ec94e2"
+  },
+  {
+   "path": "drops.png",
+   "bytes": 191531,
+   "sha256": "378ad15dcabccf3b4d1a8a5d61e91caf5e60dcc4ea31f026c17b415180a7ead6"
+  },
+  {
+   "path": "dummy_10.png",
+   "bytes": 11127,
+   "sha256": "bda0b9d6afcd1897a76be41eeb2437e8148248fc3e6b32d863f1cb3299874102"
+  },
+  {
+   "path": "dummy_10_fire.png",
+   "bytes": 62756,
+   "sha256": "d8c51f16b888ebaa3001df075176fb66f1c3cbedaa12b4d3fd140e806162aded"
+  },
+  {
+   "path": "eggyra.png",
+   "bytes": 140919,
+   "sha256": "ecd6c424c18b4d97a321d7a12c2d0b7a4f16fba0bd442f01e6788fd865b33c4c"
+  },
+  {
+   "path": "fabre.png",
+   "bytes": 65690,
+   "sha256": "bc9cbaa080b6ad24f815d106478e98d699bc1f283abc28aab55cc10ef6d76bda"
+  },
+  {
+   "path": "farmiliar.png",
+   "bytes": 109805,
+   "sha256": "5868334b2458792826100878e69c67b4b97c9accc3fd313b4ab717274f36eea6"
+  },
+  {
+   "path": "flora.png",
+   "bytes": 317734,
+   "sha256": "1b2a0d3100b03abf0c1813ec1291ad762cc07935d3d51e1cce96700564228038"
+  },
+  {
+   "path": "g_poring.png",
+   "bytes": 191589,
+   "sha256": "bcc60cbb08a0495abc8f305ba033254a56a89df81375beed1f8dd120d193cb8e"
+  },
+  {
+   "path": "ghostring.png",
+   "bytes": 139809,
+   "sha256": "43b2f2033c37e2fedb316cef9b714e9b53c4c9b66a9859437c8eb907b1a5b9e3"
+  },
+  {
+   "path": "greatest_general.png",
+   "bytes": 387608,
+   "sha256": "9fe09f5c595a248bab880699c0e22793bd274dc5e9764f4a6c5cbc398c06e1f7"
+  },
+  {
+   "path": "green_plant.png",
+   "bytes": 35187,
+   "sha256": "b02b799b0290fdba98abeb422375fb85ab486ad8812561c276a664c5ad4b1948"
+  },
+  {
+   "path": "hornet.png",
+   "bytes": 159266,
+   "sha256": "94362a049772e08bba0b7b154a0f1511ae01ab1e4129d8ad975a76b466f9c34c"
+  },
+  {
+   "path": "horong.png",
+   "bytes": 140447,
+   "sha256": "6d0a1c5c594f4c44ac055e509961d2c0bfea7f18254649c97e45cf3a5dffccf8"
+  },
+  {
+   "path": "hydra.png",
+   "bytes": 275497,
+   "sha256": "aea02d27c2ffbfca4de4078d6de7f92d7537cf9224235a9b6a2bb8cb3cde7514"
+  },
+  {
+   "path": "isis.png",
+   "bytes": 243124,
+   "sha256": "53227b66d582499ecfc38ad79e673441ad9acfcdebb5f7c1a748218883d1cd95"
+  },
+  {
+   "path": "kind_of_beetle.png",
+   "bytes": 157675,
+   "sha256": "b997bfc731f65430e1995b4c895a8bf19243f5ac717c212782079ff23c57df65"
+  },
+  {
+   "path": "king_dramoh.png",
+   "bytes": 636074,
+   "sha256": "e8818a788442809ba9f7aefcca1243b39ba91bcde431bdf9705e646bdb6649a0"
+  },
+  {
+   "path": "kukre.png",
+   "bytes": 40005,
+   "sha256": "ad5a186b974a31c1c0ffc1d793f91968cbd12fe7ee045e3f5b441f0249cea0e1"
+  },
+  {
+   "path": "little_poring.png",
+   "bytes": 73001,
+   "sha256": "983a274565d308e7eea001eeead451b985b4ea89f99a1cfae2607064e3f34e64"
+  },
+  {
+   "path": "lunatic.png",
+   "bytes": 50113,
+   "sha256": "7554b908da26cd963a2f004c886f1303a8e006c70532f86b7b33b75294535416"
+  },
+  {
+   "path": "mandragora.png",
+   "bytes": 196649,
+   "sha256": "d1c8979fefbca5092037579c3f1f2e9ecf7a19ced1114b8db242eb76264bb72d"
+  },
+  {
+   "path": "manifest.json",
+   "bytes": 1503361,
+   "sha256": "ccef29dad77ea7cffaced0a9f3554804ad2494424a79190cad1dd11140951138"
+  },
+  {
+   "path": "marc.png",
+   "bytes": 131883,
+   "sha256": "76a4634b73dd0b94f31c22eacf3c548dc42582cb03bd05ce0c8f73b24fea6d89"
+  },
+  {
+   "path": "marin.png",
+   "bytes": 190941,
+   "sha256": "254a664cd0d19cb1094d7c848b9f14e730a61838aa650ca520a3777189ccce09"
+  },
+  {
+   "path": "marina.png",
+   "bytes": 139988,
+   "sha256": "e56e8c98255b2baec3c25a0d026f8f81ae4220f8601761b619f028761cd62c4b"
+  },
+  {
+   "path": "marine_sphere.png",
+   "bytes": 182719,
+   "sha256": "f96e43f2cbdd92293c2bdf9031cb2781263edfc161b2fc53c089189de668c13f"
+  },
+  {
+   "path": "marse.png",
+   "bytes": 143994,
+   "sha256": "f122b97d4de06b604246d98a9bf89a25576c72a21a419b090758573b9aa70293"
+  },
+  {
+   "path": "mastering.png",
+   "bytes": 114234,
+   "sha256": "1581348318408c3f107b9bc069f8fd9b824eb75fc7c4444e3874e7b77dc815ae"
+  },
+  {
+   "path": "matyr.png",
+   "bytes": 82678,
+   "sha256": "866274550f492d1366fe4795273f9a86e59e643a114d5ac0bf32555d6e4fb969"
+  },
+  {
+   "path": "merman.png",
+   "bytes": 414393,
+   "sha256": "6b86ab0b02f17c449392dc9b2796bd67b8b10934b4355ef88a87b19f2d06362e"
+  },
+  {
+   "path": "mimic.png",
+   "bytes": 222317,
+   "sha256": "1a51f792907e430d85698e6ad04333673d3bef999bc80097db8cc32ef6f1a60e"
+  },
+  {
+   "path": "minorous.png",
+   "bytes": 1146542,
+   "sha256": "01581fa75e4d55564993e2755a78397266e9a8cc26171fcb71f7472ae2b1a2e8"
+  },
+  {
+   "path": "morocc_1.png",
+   "bytes": 544739,
+   "sha256": "1b0c7c3fb2e8f4f767947d0eb3264d2bc41e4574c8135eb111e25111a7cc2185"
+  },
+  {
+   "path": "morocc_2.png",
+   "bytes": 319510,
+   "sha256": "4ead5005ab1f8c4186238f2efeb717395a0226996a7b48a2066e780fc88714db"
+  },
+  {
+   "path": "morocc_3.png",
+   "bytes": 329881,
+   "sha256": "633c1e436a7052d0d3823534f96fa622983c07ff5b5a5db76b9f704e50845c63"
+  },
+  {
+   "path": "morocc_4.png",
+   "bytes": 281167,
+   "sha256": "05b334cb10311c5096a726716a6503826621c4c0c0e0a018463c216f4c30e7dd"
+  },
+  {
+   "path": "muka.png",
+   "bytes": 171659,
+   "sha256": "e2b95fc070f9d070ac1c518b4caad76e2b0eccafbf72e773fe2944d5d25d2dea"
+  },
+  {
+   "path": "mummy.png",
+   "bytes": 120231,
+   "sha256": "fd196c45a63a2a32de5035f8cd2ebe13fc6ed5bef5ae8e586e59db56f49be7bc"
+  },
+  {
+   "path": "munak.png",
+   "bytes": 121681,
+   "sha256": "e3024c141711842db43d18dcfad03b1e914befc21d2329eb5175b6beb1ef1075"
+  },
+  {
+   "path": "nine_tail.png",
+   "bytes": 234286,
+   "sha256": "4b689f879ac16007b1e7291923f079e941bcec76eb04bfde1b86a4dada737442"
+  },
+  {
+   "path": "obeaune.png",
+   "bytes": 134720,
+   "sha256": "7e5a066d1c1a43795faa52f83d45115b24df8544c05deb85c6c954ae284aa9d8"
+  },
+  {
+   "path": "pecopeco.png",
+   "bytes": 160696,
+   "sha256": "147eaf7f03c0d6b1683c6cf2f1e9ad4387f06b7dad2671fe774d2d783bfc3a77"
+  },
+  {
+   "path": "pecopeco_egg.png",
+   "bytes": 11127,
+   "sha256": "bda0b9d6afcd1897a76be41eeb2437e8148248fc3e6b32d863f1cb3299874102"
+  },
+  {
+   "path": "phen.png",
+   "bytes": 117710,
+   "sha256": "071f735ffb3efa8d07be89df048524b2e8d250fddfaa33888634ca078689303a"
+  },
+  {
+   "path": "plankton.png",
+   "bytes": 55827,
+   "sha256": "804dbdfa6c267c225d10de59d827217aec20a7fda258b7f10d49acc315c4e065"
+  },
+  {
+   "path": "poison_spore.png",
+   "bytes": 137203,
+   "sha256": "ca48231a2183bd6438900303b345aca3a5f04c146e6d3a721d2c27873b6bdf64"
+  },
+  {
+   "path": "poporing.png",
+   "bytes": 191439,
+   "sha256": "3f8b967df316f8d5bce2698908f39e2e57f8d87846a90d300fbae22e2f9b87cd"
+  },
+  {
+   "path": "poring.png",
+   "bytes": 191589,
+   "sha256": "bcc60cbb08a0495abc8f305ba033254a56a89df81375beed1f8dd120d193cb8e"
+  },
+  {
+   "path": "pot_dofle.png",
+   "bytes": 282335,
+   "sha256": "55d44efa77610b11b789357b6380ee8642594fd048dba04d53fbd55b45cc5c01"
+  },
+  {
+   "path": "pupa.png",
+   "bytes": 53062,
+   "sha256": "ed780b57de49120c742d254c033ed4ecba1f480fc0009bac0a7014338065f201"
+  },
+  {
+   "path": "red_mushroom.png",
+   "bytes": 3465,
+   "sha256": "1f3b8284c43d9bbab2e8836c27eae72d6cd705fed7bd1b57ab9e40f027388dce"
+  },
+  {
+   "path": "red_plant.png",
+   "bytes": 35180,
+   "sha256": "eab5e6a543cd82454ec5483cb3fbe0a88be9cd658b795206f09b8c13764594c8"
+  },
+  {
+   "path": "roda_frog.png",
+   "bytes": 108881,
+   "sha256": "365919fa1fbb79e2443c5777da8d2f04b9b616deb643d51b306455694ea5ac69"
+  },
+  {
+   "path": "savage.png",
+   "bytes": 129367,
+   "sha256": "a831a0733e05c370f5117243905291317a45e7c8e9f42e7ea8529c86f49e7ad9"
+  },
+  {
+   "path": "savage_babe.png",
+   "bytes": 18861,
+   "sha256": "7a875882b9dd9b1508913bfab321f326ce5eccecc5eef820a21c09cb0e819858"
+  },
+  {
+   "path": "scorpion.png",
+   "bytes": 156726,
+   "sha256": "f5682109d373c9eb689346e57107765b888539b539c2d56ae185f80298a7e1e7"
+  },
+  {
+   "path": "sedora.png",
+   "bytes": 315060,
+   "sha256": "eba08c68d2ce36f7c684d638aa6d9f917d2c8663a7481b4db336a122bacec22a"
+  },
+  {
+   "path": "shining_plant.png",
+   "bytes": 136660,
+   "sha256": "397ffc3d94a7414c7e94707a19732d48db4fc4552897db48220e996fa4892ef9"
+  },
+  {
+   "path": "skeleton.png",
+   "bytes": 289132,
+   "sha256": "96dcbe2683a8b9192aaf2f1067c9058f0bf532279e9ffe63bc7447b93ff5976b"
+  },
+  {
+   "path": "skeleton_general.png",
+   "bytes": 306829,
+   "sha256": "811e15bbf83976bc67047a8c792f2aab8af533a5dca0eb03dd788fd9a6e0b7c0"
+  },
+  {
+   "path": "smokie.png",
+   "bytes": 193674,
+   "sha256": "cae71231ae61610a31b57a02e1121e2ca7468fc960aa01c27870c49a4dfceca2"
+  },
+  {
+   "path": "sohee.png",
+   "bytes": 414371,
+   "sha256": "a6a67ac39175516b74056bbad540d2e0b1219583815e4891f6939122a37f12ec"
+  },
+  {
+   "path": "soldier_skeleton.png",
+   "bytes": 273732,
+   "sha256": "c57a59877d3cb36ab260ee9f7777e88ea3172fe978ded7cf13ff46ca531ea692"
+  },
+  {
+   "path": "sropho.png",
+   "bytes": 387136,
+   "sha256": "12dd5a16f8eed80621422c15dcfef7082619865b63537c37fab9fea575a25dee"
+  },
+  {
+   "path": "strouf.png",
+   "bytes": 574893,
+   "sha256": "b6ea2340e574d8fa71072ddbbb6c85030038ac1831881271b8a20911ba43a20b"
+  },
+  {
+   "path": "sword_fish.png",
+   "bytes": 330115,
+   "sha256": "52569ae6a660bd9e6a602662078c902cf3d3e8cd4b1bcea07b94940d119621fd"
+  },
+  {
+   "path": "thief_bug.png",
+   "bytes": 32535,
+   "sha256": "1642bb54a6f5c14d8f9209afc0b0b2b60068bde25ed6ac5bfe8e6d1da6964360"
+  },
+  {
+   "path": "thief_bug_egg.png",
+   "bytes": 5205,
+   "sha256": "a07cdd4963b9c7377d3395c7e1d36589777ab3e0fe30dc6de7d5c65b9196ad4c"
+  },
+  {
+   "path": "vadon.png",
+   "bytes": 105447,
+   "sha256": "c9463e3e3e15c3ad4ac95a777657a628c777e05cb43ad92111a1c2ca754331c6"
+  },
+  {
+   "path": "verit.png",
+   "bytes": 143201,
+   "sha256": "2710b2c643ea517d20157699904b192b89232c618587c18b64208267740f2616"
+  },
+  {
+   "path": "whisper_.png",
+   "bytes": 121136,
+   "sha256": "28facf2c179b1367c68533925a9094e821e917ac578dafb9df6c0f03c76b9979"
+  },
+  {
+   "path": "whisper_boss.png",
+   "bytes": 267155,
+   "sha256": "69fa93d76df696085ed66b7f08195872982216802a66aab180450f69e3a64010"
+  },
+  {
+   "path": "white_plant.png",
+   "bytes": 35185,
+   "sha256": "f880fe71cb6e8bea747de9f2bb4046371520c42dd572ba2e71351af954baff54"
+  },
+  {
+   "path": "wilow.png",
+   "bytes": 1053099,
+   "sha256": "a8bae29bdb794bdba0e7bea4ead036576226447602f761db86b9111b37f0a0d8"
+  },
+  {
+   "path": "yellow_plant.png",
+   "bytes": 35188,
+   "sha256": "fd60b36ba240304af212a44336170ee6c5e8544e6bafbcd8c85114f9733ee31a"
+  },
+  {
+   "path": "zombie.png",
+   "bytes": 271604,
+   "sha256": "2844aea03e6fabfecbe45546b0605c920c3e3c7236ed2bbb7e6fbdebdd50009a"
+  }
+ ]
+}

@@ -64,6 +64,14 @@ test('scheduled notify retains every frozen file and names every added file exac
   ]);
 });
 
+test('Odin scene and private monster asset tests have both scheduling and explicit registrations', () => {
+  const registry = readNotifyRegistry();
+  for (const file of ['scripts/test-odin-combat-scene.mjs', 'scripts/test-odin-combat-scene-mutations.mjs', 'scripts/test-odin-monster-private-assets.mjs']) {
+    assert.equal(stages.flat().filter(arg => arg === file).length, 1);
+    assert.equal(registry.added.filter(arg => arg === file).length, 1);
+  }
+});
+
 test('CI wiring fixture expands only the connected real runner, preserving all arguments and outer steps', () => {
   const expanded = stages.map(args => args.join(' ')).join(' && ');
   assert.equal(expandNotifyCommand('node scripts/run-notify-suite.mjs'), expanded);
