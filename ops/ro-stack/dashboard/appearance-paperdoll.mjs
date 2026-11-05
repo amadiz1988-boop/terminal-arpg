@@ -31,7 +31,7 @@ export function resolveAppearance(input, root, lookApi, {action = 'stand', dir =
   // body2 has no producer key in A0: omit, never silently use the base costume.
   if (look.body === 0 && values.clothesColor.found) add('body',{kind:'body',id:job,color:values.clothesColor.spriteId},values.job);
   else missing.push({role:'body',diagnosticCode:'MISSING_RO_ASSET'});
-  const hairMap = root.schema === 'ro-appearance-root-v2' ? root.hairMap[sex === 'male' ? 'M' : 'F'] : root.hairMap;
+  const hairMap = root.schema !== 'ro-appearance-root-v1' ? root.hairMap[sex === 'male' ? 'M' : 'F'] : root.hairMap;
   if (values.hairColor.found) add('hair',{kind:'hair',id:hairMap?.[values.hair.spriteId],color:values.hairColor.spriteId});
   for (const role of ['headMid','headTop','headBottom']) if (look[role] !== 0) add(role,{kind:'head',id:values[role].spriteId});
   if (look.robe !== 0 && job) add('robe',{kind:'robe',id:values.robe.spriteId,job});
@@ -132,7 +132,7 @@ export function measureAppearanceBounds(options) {
 export async function decodeAppearanceImage(frame) {
   return createImageBitmap(new ImageData(frame.rgba,frame.width,frame.height));
 }
-function paintCommand(ctx,c,getScratch) {
+export function paintCommand(ctx,c,getScratch) {
   if (!c.image) return;
   ctx.save(); ctx.translate(c.x,c.y); ctx.rotate(c.rotation * Math.PI/180);
   ctx.scale(c.scaleX * (c.mirror ? -1 : 1),c.scaleY); ctx.globalAlpha = c.color[3]/255;

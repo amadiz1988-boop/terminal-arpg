@@ -5,6 +5,10 @@
 - **靜態層** `scripts/check-flow-registry.mjs`＋`scripts/flow-ast.mjs`：用 repo 既有的 typescript（devDependency）把 JS／MJS 解析成 AST，比對程式與登記表，沒登記就 FAIL。要找哪些名稱（網路原語、包裝函式、整包載入函式、計時器、生命週期事件、觸發建構子、全域物件、計時器模組）全部讀登記表的 `rules`。
 - **執行期層** `scripts/g211-flow-probe.mjs`＋`scripts/g211-page-fixture.mjs`：把真的 dashboard 頁面（`index.html` 的每個 `<script>`，含頁面之後動態載入的）放進 node:vm，fetch／EventSource／XMLHttpRequest／WebSocket／sendBeacon／換頁／計時器全部由探針接管、用虛擬時鐘跑；假伺服器的路由處理也包一層，記每個客戶端對每個 API 的呼叫。頁面閒置期間對同一個不在例外清單的 API 讀 ≥2 次＝FAIL。閒置期間觸發的事件就是 `rules` 的生命週期事件（`runtime.leaveEvents` 除外）。
 
+## A0 build 期限（D7，2026-11-05）
+
+`P-A0-APPEARANCE` 的 raw loader 登記兩個一次性 timeout：buildLook 送出後 20 秒送 cancel；再等 2 秒無 ACK 就 terminate 該 Worker。ACK 須在 Worker AbortController 中止 fetch／reader 並完成 build 清理後回覆；主緒收到 ACK 或已 terminate 才釋放 reservation／borrow pins。不是讀狀態或重送載入，不自動重試；queued＋in-flight build 沿 RPC 上限 128，滿時拒絕最舊 queued。
+
 ## 內容
 
 - `flows[]`：`{id, domain, name, mechanism, owner}`，id 是 F 編號，owner 是負責項目。
@@ -78,6 +82,8 @@ P-RETIRE 尚待處理的 2 條路由（`/api/combat-snapshot`、`GET /api/auctio
 ## 目前登記
 
 `UNTRIAGED` 已清零（GUARD＋，2026-10-20）：每列都有 F 編號、P-xxx 或 UI，`LIMITS.untriagedMax` 為 0，新增列填 `UNTRIAGED` 一律紅。多路由合一的列（item-action、ownership/commands、quest-runtime／assassin-quest、social、worldtree 樣板）只能填一個 F，填的是主要那個；逐動作的 F 對照由 PK-TT 的指令表負責（見下節）。本表的 native 列來自 Native `origin/main`（sha 見 JSON 的 `native`）。
+
+A0 raw 的 R7 已退休逐格合成 scene／lease 與換動作補貨的 postTask／MessageChannel，改為換裝／進場時準備檔級分頁圖集與繪製程式；換動作、方向、格號只查整數表，不發 RPC。`P-A0-APPEARANCE` 保留 Worker 收訊、不可變素材下載與串流讀取，並精確登記 loader 每 10 秒的 `scheduleCollect()`：在 rAF 外由 requestIdleCallback（無此 API 則 setTimeout 0）每批最多回收 5 個完整外觀 variant／剩餘檔 variant，接續到清完；只收閒置至少 30 秒、無引用且未載入中的資源，純記憶體清理、不讀網路／遊戲狀態。預留競爭採 FIFO 等待；真實記憶體不足先收可回收 variant，再釋放選用頭部合併，判斷不含其他 build 的預留。dispose 清除 interval／idle callback 並釋放資源。
 
 ## #276 權限包裝產生的 route（#294 刪 supply-cycle、P-ASYNC-Q 刪 status-point 後剩 6 列）（R10 對齊，2026-10-20）
 
