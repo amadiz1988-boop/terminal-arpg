@@ -213,6 +213,7 @@
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/appearance-loader.mjs","key":"loop::for (;;) {","flow":"P-A0-APPEARANCE"},
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/appearance-loader.mjs","key":"loop::void Promise.resolve().then(task.run).then(task.resolve, task.reject).finally(() => { active--; pump(); });","flow":"P-A0-APPEARANCE"},
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/appearance-paperdoll.mjs","key":"raf::requestFrame = cb => globalThis.requestAnimationFrame(cb),cancelFrame = id => globalThis.cancelAnimationFrame(id),ownRaf = true} = {}) {","flow":"UI"},
+  {"kind":"client-call","file":"ops/ro-stack/dashboard/odin-combat-view.mjs","key":"fetch(`:parammanifest.json`","flow":"F130","note":"D3 怪物動作靜態對照表（例外2）；首次開眼載入一次，0 SQL／0 遊戲狀態讀取／0 timer／0 polling；只訂閱既有 combat timeline"},
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/appearance-paperdoll.mjs","key":"trigger::const intersection = new windowRef.IntersectionObserver(entries => {","flow":"UI"},
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/appearance-paperdoll.mjs","key":"trigger::const mutation = new windowRef.MutationObserver(() => { void syncVisibility(); });","flow":"UI"},
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/appearance-paperdoll.mjs","key":"trigger::const resize = new windowRef.ResizeObserver(() => controller.draw(windowRef.performance.now()));","flow":"UI"},

@@ -36,7 +36,7 @@ export async function pageFixture(browser, config = {}) {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   if (ground) await page.evaluate(ground);
   // index.html loads odin-eye-post.js and odin-eye-damage.js before odin-eye.js (#567); the page needs the same order.
-  for (const name of ['odin-eye-post.js', 'odin-eye-damage.js', 'odin-fx-data.generated.js', 'odin-fx-gl.mjs', 'odin-fx-engine.mjs']) await page.addScriptTag({ content: readFileSync(new URL('../../ops/ro-stack/dashboard/' + name, import.meta.url), 'utf8') });
+  for (const name of ['odin-eye-post.js', 'odin-eye-damage.js', 'odin-eye-text.js', 'odin-fx-data.generated.js', 'odin-fx-gl.mjs', 'odin-fx-engine.mjs']) await page.addScriptTag({ content: readFileSync(new URL('../../ops/ro-stack/dashboard/' + name, import.meta.url), 'utf8') });
   await page.evaluate(eye);
   await page.evaluate(async config => {
     const makeCanvas = (w, h) => { const c = document.createElement('canvas'); c.width = Math.ceil(w); c.height = Math.ceil(h); return c; };

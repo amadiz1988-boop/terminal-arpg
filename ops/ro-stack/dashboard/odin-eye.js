@@ -236,6 +236,30 @@
     const reduceMotion = () => { try { return Boolean(root.matchMedia?.('(prefers-reduced-motion: reduce)').matches); } catch { return false; } };
     const st = { opened: false, wanted: false, destroyed: false, t0: -1e9, closeAt: null, field: null, tex: null, frame: null, under: null, over: null, fx: null, damage: null, damageSize: '', post: null, observer: null, resize: null, taken: [], flyers: [], dust: [], debris: [], runes: [], lastR: 0, lastKill: -1e9, heroAt: -1e9, hero: null, heroLoading: null, size: '', dpr: 1, frames: 0, mask: '', layout: { w: 0, h: 0, left: 0, top: 0 } };
     const ground = options.ground ?? root.roOdinGround?.create({ makeCanvas });
+    let scene = null, timeline = null, damageActive = false, damageSince = Infinity, damageIdentity = '';
+    if (options.timeline) void Promise.resolve(safe(options.timeline)).then(value => { timeline = value; }).catch(() => {});
+    function resetDamageWindow() {
+      damageActive = false; damageSince = Infinity;
+      safe(options.clearDamage);
+    }
+    function syncDamageWindow() {
+      const identity = safe(options.combatIdentity);
+      const key = JSON.stringify([identity?.charId, identity?.session, identity?.heroId]);
+      const active = !st.destroyed && st.opened && st.wanted && visible()
+        && (!options.combatIdentity || (Number(identity?.charId) > 0 && Number(identity?.heroId) > 0));
+      if (active !== damageActive || key !== damageIdentity) {
+        resetDamageWindow(); damageActive = active; damageIdentity = key;
+        if (active) damageSince = now();
+      }
+      return active;
+    }
+    // Numeric admission belongs to the shell, not the optional actor module.
+    const syncActor = () => scene?.setActive(!st.destroyed && st.opened && st.wanted && visible());
+    const syncScene = () => { syncDamageWindow(); syncActor(); };
+    if (options.scene) void Promise.resolve(options.scene).then(value => {
+      if (st.destroyed) { value?.destroy?.(); return; }
+      scene = value; syncActor();
+    }).catch(() => {});
     let motionAt = 0, motionValue = 0, motionRate = 1;
     const motionEnd = () => st.field.collapseMs + 1000;
     const progress = (t) => Math.max(0, Math.min(motionEnd(), motionValue + (t - motionAt) * motionRate));
@@ -385,6 +409,7 @@
       const rg = ctx.createRadialGradient(10, -6, 3, 10, -6, 80);
       rg.addColorStop(0, `rgba(${th.halo},${0.1 + 0.08 * th.breath})`); rg.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = rg; ctx.fillRect(-ext, -ext, ext * 2, ext * 2);
+      if (options.scene) { scene?.draw(ctx, t, hero); return; }
       if (!live || !self) return;
       const rel = (key, e) => { const p = safe(() => source.position(key)) ?? e; return { x: (Number(p?.x) - Number(self.x)) * CELL, y: FEET - (Number(p?.y) - Number(self.y)) * CELL }; };
       const inView = (p) => Number.isFinite(p.x) && Number.isFinite(p.y) && Math.abs(p.x) <= ext && Math.abs(p.y) <= ext;
@@ -415,10 +440,10 @@
       ctx.fillStyle = c; ctx.beginPath(); ctx.ellipse(x, y - 9 + b, 14, 12, 0, 0, TAU); ctx.fill();
       ctx.fillStyle = '#3a1a24'; ctx.fillRect(x - 5, y - 12 + b, 2, 3); ctx.fillRect(x + 3, y - 12 + b, 2, 3);
     }
-    // 主角紙娃娃：與排行榜／選角同一套圖層（rankingLayerAsset）與錨點（layerAnchorOffset），站姿第 0 格、朝南。
+    // 主角紙娃娃：沿用排行榜／選角圖層與錨點；cue 控制攻擊進度，站姿第 0 格、朝南。
     const HERO_ORDER = [['headTop', 'backSrc'], ['headMid', 'backSrc'], ['headLow', 'backSrc'], ['weapon', 'backSrc'], ['hair', 'backSrc'], ['body', 'src'], ['weapon', 'frontSrc'], ['hair', 'frontSrc'], ['headLow', 'frontSrc'], ['headMid', 'frontSrc'], ['headTop', 'frontSrc']];
-    function hero(ctx, t) {
-      if (t - st.heroAt > 2000) { st.heroAt = t; st.hero = safe(source.hero); }
+    function hero(ctx, t, { action = 'stand', start = t, speed = 0, duration = Infinity, x = 0, y = FEET } = {}) {
+      if (st.heroAction !== action || t - st.heroAt > 2000) { st.heroAction = action; st.heroAt = t; st.hero = safe(() => source.hero(action)); }
       const h = st.hero, layers = h?.layers, body = layers?.body, bodyImg = image(body?.src);
       if (!h && st.heroLoading) return; // manifest 在途尚不能判定缺圖（同 roBrowser 等 sprite ready）。
       const hair = layers?.hair, hairSrc = hair?.frontSrc ?? hair?.src ?? hair?.backSrc, hairImg = image(hairSrc);
@@ -427,14 +452,18 @@
       // 與排行榜同規則（ranking-appearance-unavailable）：身體或頭髮缺圖就不畫，不用替代外觀頂替（10/15 定案）。
       if (!bodyImg || !hairImg) { unavailable(ctx); return; }
       const fw = Number(h.manifest?.frameWidth) || 96, fh = Number(h.manifest?.frameHeight) || 160, ox = Number(h.manifest?.originX) || 48, oy = Number(h.manifest?.originY) || 108;
-      ctx.save(); ctx.translate(0, FEET); ctx.scale(0.5, 0.5); // 放大 2 倍後＝原圖 1:1
+      const count = Math.max(1, Number(body?.frameCounts?.[0]) || 1);
+      const age = Math.min(Math.max(0, t - start), Math.max(0, duration - 1));
+      const frame = action === 'attack' ? Math.min(count - 1, Math.floor(age / (speed || Math.max(25, Number(body.delay) || 100)))) : 0;
+      ctx.save(); ctx.translate(x, y); ctx.scale(0.5, 0.5); // 放大 2 倍後＝原圖 1:1
       ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(0, 0, 20, 6, 0, 0, TAU); ctx.fill();
       ctx.imageSmoothingEnabled = false;
       for (const [name, key] of HERO_ORDER) {
         const asset = layers[name], im = image(key === 'frontSrc' ? asset?.frontSrc ?? asset?.src : asset?.[key]);
         if (!asset || !im) continue;
-        const a = typeof h.anchor === 'function' && name !== 'body' ? safe(() => h.anchor(asset, body, 0, 0, 0)) ?? { x: 0, y: 0 } : { x: 0, y: 0 };
-        ctx.drawImage(im, 0, 0, fw, fh, -ox + a.x, -oy + a.y, fw, fh);
+        const layerFrame = Math.min(frame, Math.max(1, Number(asset.frameCounts?.[0]) || 1) - 1);
+        const a = typeof h.anchor === 'function' && name !== 'body' ? safe(() => h.anchor(asset, body, 0, layerFrame, frame)) ?? { x: 0, y: 0 } : { x: 0, y: 0 };
+        ctx.drawImage(im, layerFrame * fw, 0, fw, fh, -ox + a.x, -oy + a.y, fw, fh);
       }
       ctx.restore();
     }
@@ -561,48 +590,11 @@
       }
       ctx.globalAlpha = 1; ctx.restore();
     }
-    // 光束脈衝抓字：只看脈衝中的光束附近那幾行；被抓的字在 DOM 裡包成隱形 span（文字內容不變），關閉後還原。
+    // 光束脈衝抓字的本體在 odin-eye-text.js；這裡只留 span 簿記，每幀仍由同一個 rAF 呼叫。
+    const { grab } = root.roOdinEyeText.create({ doc, log, st, dir: D, normal: NV, sm });
     function captureText(t) {
       st.taken = st.taken.filter((span) => log.contains(span));
-      const f = st.field;
-      if (!st.opened || !log.getBoundingClientRect || !doc.createRange) return;
-      const active = f.beams.filter((b) => b.I > 0.12);
-      if (!active.length) return;
-      const lr = log.getBoundingClientRect(), range = doc.createRange();
-      let budget = 600, taken = 0;
-      for (const b of active) {
-        for (const row of log.children) {
-          if (budget <= 0 || taken >= 16) return;
-          const rr = row.getBoundingClientRect(), top = rr.top - lr.top, bottom = rr.bottom - lr.top;
-          if (bottom < b.y - 40 || top > b.y + 90 || rr.right - lr.left < b.x - 60 || rr.left - lr.left > b.x + 60) continue;
-          const walker = doc.createTreeWalker(row, 4);
-          const nodes = [];
-          for (let n = walker.nextNode(); n; n = walker.nextNode()) if (!n.parentElement?.classList?.contains('odin-eye-taken')) nodes.push(n);
-          for (const node of nodes) {
-            const text = node.nodeValue ?? '';
-            for (let i = 0; i < text.length && budget > 0; i++) {
-              if (!text[i].trim()) continue;
-              budget--;
-              range.setStart(node, i); range.setEnd(node, i + 1);
-              const cr = range.getBoundingClientRect(), cx = (cr.left + cr.right) / 2 - lr.left, cy = (cr.top + cr.bottom) / 2 - lr.top;
-              if (f.S(cx, cy) < 0) continue;
-              const along = (cx - b.x) * D.x + (cy - b.y) * D.y, perp = (cx - b.x) * NV.x + (cy - b.y) * NV.y;
-              if (along < -90 || along > 40) continue;
-              if (b.I * Math.exp(-((perp / 34) ** 2)) * sm((along + 90) / 90) <= 0.12) continue;
-              const cs = root.getComputedStyle?.(node.parentElement);
-              const span = doc.createElement('span');
-              span.className = 'odin-eye-taken';
-              const rest = node.splitText(i);
-              rest.splitText(1);
-              rest.replaceWith(span); span.append(rest);
-              st.taken.push(span);
-              st.flyers.push({ ch: text[i], c: cs?.color || '#e8eef6', font: cs ? `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}` : '14px sans-serif', b, along, perp, born: t, w: cr.width || 8 });
-              taken++;
-              break; // 這個文字節點已切開，下一輪再看剩下的字
-            }
-          }
-        }
-      }
+      grab(t);
     }
     function restoreTaken() {
       for (const span of st.taken.splice(0)) {
@@ -620,6 +612,8 @@
     function visible() { return doc.visibilityState !== 'hidden' && st.layout.w > 0 && st.layout.h > 0; } // No layout read in frames or cues (RBL's render path reads no DOM).
     function laidOut() { measure(); return visible(); } // Only opening, ResizeObserver, visibilitychange and a kill line read layout.
     function pause() {
+      resetDamageWindow();
+      scene?.setActive(false);
       if (st.closeAt !== null) { finishClose(); return; }
       fx?.clear();
       postEnd(); restoreTaken();
@@ -639,7 +633,7 @@
     function onVisibility() {
       if (!laidOut()) { pause(); return; }
       if (st.wanted && !st.opened) { start(false); return; }
-      if (st.opened || st.closeAt !== null) { prepare(); schedule(); }
+      if (st.opened || st.closeAt !== null) { prepare(); syncScene(); schedule(); }
     }
     function frame() {
       st.frame = null;
@@ -647,6 +641,7 @@
       if (!st.field) return;
       if (st.closeAt !== null && t - st.closeAt > 900) { finishClose(); return; }
       if (!visible()) { pause(); return; } // 分頁／文件隱藏：暫態效果立即收掉，尺寸／可見事件接續
+      syncDamageWindow();
       st.frames += 1;
       const th = theme(t);
       paintButton(th);
@@ -695,7 +690,7 @@
               st.t0 = now() - st.field.collapseMs - DUR;
               motionAt = now(); motionValue = motionEnd(); motionRate = 1; seedDebris();
             }
-            prepare(); schedule();
+            prepare(); syncScene(); schedule();
           });
           st.resize.observe(log);
         }
@@ -708,6 +703,7 @@
     function start(animate) {
       if (!laidOut() || !prepare()) { watch(true); return false; } // LOG 還沒排版（例如在別的分頁）：等尺寸出現再開
       st.opened = true; st.closeAt = null;
+      syncScene();
       st.heroAt = -1e9;
       const prepared = Promise.resolve(safe(options.prepareHero)).then(() => { st.heroAt = -1e9; }).catch(() => {});
       st.heroLoading = prepared;
@@ -730,12 +726,15 @@
       writeStored(storage, true);
       if (st.closeAt !== null) {
         reverseShatter(now(), true);
-        st.opened = true; st.closeAt = null; win.dataset.odinEye = 'open'; schedule();
+        st.opened = true; st.closeAt = null; win.dataset.odinEye = 'open'; syncScene(); schedule();
       } else start(animate);
       paintButton(null);
     }
     function close() {
       fx?.clear();
+      resetDamageWindow();
+      scene?.setActive(false);
+      for (const c of [st.under, st.over]) c?.getContext?.('2d')?.clearRect(0, 0, c.width, c.height);
       ground?.close();
       st.wanted = false;
       writeStored(storage, false);
@@ -754,6 +753,7 @@
       if (st.frame !== null) (options.cancelAnimationFrame ?? root.cancelAnimationFrame?.bind(root))?.(st.frame);
       st.frame = null;
       st.opened = false; st.closeAt = null;
+      syncScene();
       postEnd(); restoreTaken(); watch(false);
       st.flyers.length = st.dust.length = st.debris.length = st.runes.length = 0;
       if (st.field) for (const s of st.field.shards) s.broken = false;
@@ -767,9 +767,11 @@
       paintButton(null);
     }
     function destroy() {
+      if (st.destroyed) return;
       st.destroyed = true; st.wanted = false;
       ground?.close(); // destroy skips close(): abort in-flight ground loads and release ready textures here too
       finishClose(); fx?.destroy();
+      scene?.destroy?.();
       button.removeEventListener?.('click', toggle);
       for (const node of [st.under, st.over, st.fx, st.damage]) node?.remove?.();
       st.under = st.over = st.fx = st.damage = st.field = st.tex = null;
@@ -785,6 +787,8 @@
       toggle, open, close, destroy,
       isOpen: () => st.opened,
       damageLayer: () => st.opened && visible() ? st.damage : null,
+      acceptDamageCue: cue => syncDamageWindow()
+        && (!options.timeline || Date.parse(cue.occurredAt) + (timeline?.offset() ?? 0) >= damageSince),
       projectDamage,
       onCombatCue: cue => { if (st.opened && visible() && !st.destroyed) fx?.onCue(cue); },
       effect: (id, entity, tick = now(), related = false) => st.opened && visible() && !st.destroyed ? fx?.spawn(id, entity, tick, related) ?? 0 : 0,
