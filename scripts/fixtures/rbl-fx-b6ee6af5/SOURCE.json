@@ -1,0 +1,15 @@
+{
+  "sha": "b6ee6af55cf9",
+  "blobs": {
+    "DB/Effects/EffectTable.js": "76c2ceaac667860e2d2c84b7d4df2dfba87d2a04",
+    "DB/Effects/EffectConst.js": "5ae6f6b57a6ad964d24237d20dc2ec6769ad166c",
+    "DB/Skills/SkillEffect.js": "dd199a4813d4d7edf5cb46bb42eecffbfd2ef30c",
+    "DB/Skills/SkillConst.js": "0b374afcf3098c88f39c4c0f3f9d52090c132f45",
+    "DB/Jobs/JobConst.js": "faf95d5f1f641f20ddabeb0a483a7bbafb69eabc",
+    "Renderer/Effects/Songs.js": "4242da0075fa6a9453c5a456f4dfc2bb8b5ac8db",
+    "Renderer/Effects/LPEffect.js": "501cbf7b0cd8af0ad2514e29f7acb1368678c108",
+    "Renderer/Effects/SpiderWeb.js": "e76602276466a3503f7b91f2efe0dc28f925aed7",
+    "Renderer/Effects/PropertyGround.js": "a58460dae632c9c8489377162efa2e99eccd0f75",
+    "Renderer/Effects/MagicRing.js": "3e37676b2577c6ad60e07b52417fb4ec4ebbcb6a"
+  }
+}

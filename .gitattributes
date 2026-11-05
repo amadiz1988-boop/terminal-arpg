@@ -293,6 +293,19 @@ archive/G8L-236-production-payload/public/ro/data/rainbow-item-drops.json -text 
 archive/G8L-236-production-payload/public/ro/data/rainbow-item-drops.json.gz -text whitespace=cr-at-eol
 docs/g211/native-contract/* -text
 
+# Pinned RBL source fixtures are data: preserve original CP949 bytes and CRLF.
+scripts/fixtures/rbl-fx-b6ee6af5/*.js -text whitespace=cr-at-eol
+
+# S9 generator checks and provenance hashes require exact LF bytes.
+docs/project-control/odin-fx-v1-private-assets.json text eol=lf
+docs/project-control/odin-damage-v1-private-assets.json text eol=lf
+public/ro/client/damage/manifest.json text eol=lf
+public/ro/client/damage/provenance.json text eol=lf
+scripts/fixtures/odin-fx-mob-skills.json text eol=lf
+scripts/fixtures/odin-fx-scope.json text eol=lf
+scripts/fixtures/rbl-fx-b6ee6af5/SOURCE.json text eol=lf
+ops/ro-stack/dashboard/effect-table.generated.mjs text eol=lf
+
 # Content-addressed classic script/CSS URLs must hash identical bytes on every checkout.
 ops/ro-stack/dashboard/*.js text eol=lf
 ops/ro-stack/dashboard/*.css text eol=lf

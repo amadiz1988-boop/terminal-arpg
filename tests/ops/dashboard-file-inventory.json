@@ -324,6 +324,10 @@
     "kind": "伺服器專用"
   },
   {
+    "path": "effect-table.generated.mjs",
+    "kind": "伺服器專用"
+  },
+  {
     "path": "emotion-contract.mjs",
     "kind": "前端需要"
   },
