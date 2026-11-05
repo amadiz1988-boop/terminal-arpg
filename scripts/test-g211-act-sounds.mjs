@@ -2,6 +2,7 @@
 // 以測試內自己組的 ACT 位元組驗 decodeAct；已提交產生物以結構不變量＋Poring／Fabre 與 ACT 原值核對。
 // 產生器的 --check 需要 RO_CLIENT_FULL（台版 GRF 拆包），不在 CI；本測試不依賴該資料夾。
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { decodeAct } from './lib/ro-client-image.mjs';
@@ -128,4 +129,40 @@ test('action numbers equal RBL EntityAction.js (monster :222-230, player :159-17
   assert.deepEqual({ ...MONSTER_MOTIONS }, { attack: 2, hurt: 3, die: 4 });
   assert.deepEqual({ ...BODY_ATTACK_MOTIONS }, { attack1: 5, attack2: 10, attack3: 11 });
   assert.equal(DIRECTIONS, 8);
+});
+
+// 全量＝出生點 ∪ 召喚。先前只量出生點 125/1186＝10.5%；本案例分母含召喚，分子是該 id 在 mob-act-sounds 有自己的 ACT。
+test('full mob roster has its own atlas or an explicit missing reason; sound coverage is 1128/1483 (76.1%)', () => {
+  const roster = json('odin-mob-roster.json');
+  const sounds = json('mob-act-sounds.json');
+  const manifest = JSON.parse(readFileSync(new URL('../public/ro/client/monsters/manifest.json', import.meta.url), 'utf8'));
+  const record = JSON.parse(readFileSync(new URL('../docs/project-control/odin-monster-actions-v1-private-assets.json', import.meta.url), 'utf8'));
+  const legacyRows = Object.entries(manifest).filter(([, entry]) => entry.output).sort((a, b) => a[0].localeCompare(b[0]));
+  assert.equal(legacyRows.length, 127);
+  assert.equal(createHash('sha256').update(JSON.stringify(legacyRows)).digest('hex'), roster.legacyManifestSha256);
+  assert.equal(roster.legacyManifestSha256, '74e32ecf9f5f3732aea74c8093198707c021bb89b6c51ba88f7617c0a7210e38');
+  const files = new Set(record.files.map((file) => file.path));
+  const byMob = new Map();
+  for (const entry of Object.values(manifest)) {
+    assert.equal(byMob.has(entry.mobId), false, `duplicate manifest mob ${entry.mobId}`);
+    byMob.set(entry.mobId, entry);
+    assert.ok(files.has(`${entry.key}.png`), `atlas record missing ${entry.key}.png`);
+  }
+  const missing = new Set(roster.missing.map((row) => row.mobId));
+  assert.equal(roster.ids.length, roster.fullCount);
+  assert.equal(missing.size, roster.missingCount);
+  for (const id of roster.ids) {
+    const entry = byMob.get(id);
+    const hasAtlas = Boolean(entry && files.has(`${entry.key}.png`));
+    assert.equal(hasAtlas, !missing.has(id), `mob ${id} atlas=${hasAtlas} missing=${missing.has(id)}`);
+  }
+  const covered = roster.ids.filter((id) => sounds.monsters[id]).length;
+  assert.equal(roster.fullCount, 1483);
+  assert.equal(roster.missingCount, 355);
+  assert.equal(covered, 1128);
+  assert.equal(covered + roster.missingCount, roster.fullCount);
+  assert.equal((covered / roster.fullCount * 100).toFixed(1), '76.1');
+  assert.deepEqual(sounds.unresolved, []);
+  assert.equal(Object.keys(sounds.monsters).length, 1130);
+  assert.equal(record.pngCount, 1130);
 });
