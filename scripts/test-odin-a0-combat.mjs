@@ -91,6 +91,24 @@ test('actual app A0 raw store paints cue driven weapon frame and falls back whil
   p.eye().destroy();assert.equal(assets.loaders[0].disposed,1);
 });
 
+test('ATTACK_ACT raw composition paints body hair weapon trail and shield without losing equipment layers',async () => {
+  const p=page(),assets=appearanceCase({equipment:true});let view;
+  p.state.character.look={...fullLook,hair:0,weapon:2,shield:1};
+  const createElement=p.document.createElement;
+  p.document.createElement=tag => {const element=createElement(tag);if(tag==='canvas'){const ctx=element.getContext('2d');element.getContext=() => ctx;}return element;};
+  await p.compose(async url => {const real=await import(url);return {createOdinCombatView:options => (view=real.createOdinCombatView({...options,heroOptions:{...options.heroOptions,appearanceOptions:assets.appearanceOptions},loadMonsters:async () => ({monsters:{}})}))};});
+  p.eye().open(false);assert.equal(await view.updateAppearance(),true);p.send();await p.step(350);
+  assert.equal(p.calls.filter(([kind,args]) => kind==='drawImage'&&args[0]?.a0).length,5,'five independently required equipped sprite layers');
+  assert.equal(p.calls.some(([kind,args]) => kind==='drawImage'&&args[0]?.url?.includes('/showcase/')),false);
+  p.eye().destroy();assert.equal(assets.loaders[0].disposed,1);
+});
+
+test('getAttackSlice from a Monk ATTACK_ACT freezes at authored slice end, not the full body end',async () => {
+  const p=await actorCase({...fullLook,job:15});p.send();
+  assert.equal(p.draw(1300).frame,0);assert.equal(p.draw(1710).action,40);
+  assert.equal(p.draw(1710).frame,4,'RBL Monk fist slice length 5 despite six body frames');p.hero.destroy();
+});
+
 test('ATTACK_ACT public composition delegates hero motion to A0 and suppresses showcase only on successful paint',async () => {
   const p=page(),cues=[],paints=[];
   let available=true;

@@ -42,7 +42,11 @@ export function createOdinA0Hero({lookOf,appearanceOptions,prepare=(look,options
     const dir=motion?.dir??4,cadence=ready.cadence[action+dir],age=Math.max(0,t-(motion?.t??t));
     const count=pick?.length??cadence.count,delay=motion?.speed||cadence.intervalMs;
     let frame=Math.min(count-1,Math.floor(age/delay))+(pick?.frame??0);
-    if(motion && kind!=='skill' && kind!=='die' && t>=motion.t+Math.max(motion.until??motion.next??0,(count-1)*delay)){action=32;frame=0;}
+    const nextAt=motion?motion.t+Math.max(motion.until??motion.next??0,(count-1)*delay):Infinity;
+    if(kind!=='skill' && kind!=='die' && t>=nextAt){
+      action=32;const readyCadence=ready.cadence[action+dir];
+      frame=Math.floor((t-nextAt)/readyCadence.intervalMs)%readyCadence.count;
+    }
     return actor.draw({action,dir,frame,...position,scale:.5})===true;
   }
   return {refresh,onCue,draw,reset(){generation++;request?.abort();request=null;signature='';pending=null;motion=null;discard();},destroy(){if(destroyed)return;destroyed=true;generation++;request?.abort();request=null;discard();}};
