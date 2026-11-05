@@ -39,13 +39,16 @@ function panelBox(node, background) {
     pad: background ? Math.abs(background.offset[1]) : 0 };
 }
 
-// Original digit masks and backdrop at texture px; every size comes from the node's transform. changed() re-measures.
-export function mountDamageFxGlyphs(document, node, effect, changed) {
+// Original digit masks and backdrop at texture px; every size comes from the node's transform. changed() re-sizes.
+// track (optional) collects what the decoder already knows, like Damage.js:196-247 sizing its canvases from the frame:
+// track.digits[i] = [w, h], track.bg = [w, h], track.text = { text, size } once a missing frame falls back to text.
+export function mountDamageFxGlyphs(document, node, effect, changed, track = null) {
   const frame = damageFx(effect, 0);
   const fallback = (text, missing, fontSize = DIGIT_HEIGHT) => {
     node.textContent = text;
     node.style.fontSize = `${fontSize}px`;
     node.dataset.damageFallback = missing;
+    if (track) { track.digits = null; track.text = { text, size: fontSize }; }
     changed();
   };
   node.style.color = `rgb(${frame.color.map(c => c * 255).join(',')})`;
@@ -59,12 +62,13 @@ export function mountDamageFxGlyphs(document, node, effect, changed) {
   node.textContent = '';
   node.style.fontSize = `${DIGIT_HEIGHT}px`;
   node.style.display = 'inline-flex'; node.style.alignItems = 'center';
-  for (const digit of effect.text) {
+  if (track) { track.digits = Array(effect.text.length).fill(null); track.text = null; }
+  for (const [index, digit] of [...effect.text].entries()) {
     const mask = document.createElement('span'), image = document.createElement('img');
     const src = `${DAMAGE_ROOT}/number-${digit}.png`;
     mask.style.cssText = `display:inline-block;flex:none;margin-right:${DIGIT_PADDING}px;font-size:0;background:currentColor;mask:url("${src}") center/100% 100% no-repeat`;
     image.src = src; image.alt = ''; image.style.cssText = 'display:block;mix-blend-mode:multiply'; // Damage.js:348-367 tints by multiplying, keeping dark pixels
-    image.onload = changed;
+    image.onload = () => { if (track?.digits) track.digits[index] = [image.naturalWidth, image.naturalHeight]; changed(); };
     image.onerror = () => fallback(effect.text, `number:${digit}`);
     mask.append(image); node.append(mask);
   }
@@ -77,6 +81,7 @@ export function mountDamageFxGlyphs(document, node, effect, changed) {
     bg.style.height = `${bg.naturalHeight * frame.background.scale}px`;
     node.dataset.damageBackgroundWidth = String(bg.naturalWidth * frame.background.scale);
     node.dataset.damageBackgroundHeight = String(bg.naturalHeight * frame.background.scale);
+    if (track) track.bg = [bg.naturalWidth * frame.background.scale, bg.naturalHeight * frame.background.scale];
     changed();
   };
   bg.onerror = () => fallback(effect.text, 'msg:3');
@@ -104,11 +109,57 @@ export function damageFxPreviewFrames(node, effect, { width, height, prefs, star
 
 // One bounded numeric view, shared by LOG and the eye. The timeline owns all hit/hand/combo start times.
 // project(entity, position) is supplied by the eye's scene; no entity table or guessed positions live here.
+// Sizes follow Damage.js:196-247,300-460: a number's box is decided once, when it is built and when its own assets finish
+// loading (digit and backdrop sizes come from the decoded PNGs, text from a canvas measure), never read back from layout.
+// render() therefore only reads clocks/preferences and writes poses: no offsetWidth/Height, clientWidth/Height,
+// getBoundingClientRect or getComputedStyle on a frame.
+const EYE_FAMILY = 'Tahoma, Arial, sans-serif';
+const LOG_FAMILY = 'var(--damage-float-family, Tahoma, Arial, sans-serif)';
+const fontKeyOf = prefs => `${prefs.damageFloatFont}/${prefs.damageFloatWeight}`;
+const MAX_NUMBERS = 36; // two existing 18-number layer budgets (kept from #567)
+const DIRTY_PER_FRAME = 8; // numbers re-measured per frame after an outside style change; the rest wait for the next frame
+const LAYER_MUTATIONS = { attributes: true, attributeFilter: ['style', 'class'], subtree: true };
+const ROOT_MUTATIONS = { attributes: true, attributeFilter: ['style', 'class'] };
+
+function observeWithResizeObserver(document, element, callback) {
+  const Observer = document.defaultView?.ResizeObserver;
+  if (!Observer) return () => {};
+  const observer = new Observer(() => callback());
+  observer.observe(element);
+  return () => observer.disconnect();
+}
+// Style/class changes that nothing else announces (inline size, a class, an ancestor's CSS variable). Returns null without the API.
+function observeWithMutationObserver(document, element, options, callback) {
+  const Observer = document.defaultView?.MutationObserver;
+  if (typeof Observer !== 'function') return null;
+  const observer = new Observer(records => callback(records));
+  observer.observe(element, options);
+  return { records: () => observer.takeRecords(), stop: () => observer.disconnect() };
+}
+// Text widths come from a canvas context (Damage.js draws its msg textures the same way), never from the DOM.
+function canvasTextMeter(document) {
+  let context;
+  return (text, font, size) => {
+    context ??= document.createElement?.('canvas')?.getContext?.('2d') ?? false;
+    if (context) context.font = font;
+    return context?.measureText?.(text)?.width ?? [...text].length * size * .6; // no canvas (non-browser host): a plain estimate
+  };
+}
+
 export function createDamageFxView({ document, now, requestFrame, logLayer, eyeLayer = () => null,
-  project = () => null, settings = () => ({}), layers = () => ({ log: true, eye: false }) } = {}) {
-  const active = [];
-  let scheduled = false, font = null;
-  const remove = item => { item.node.remove(); active.splice(active.indexOf(item), 1); };
+  project = () => null, settings = () => ({}), layers = () => ({ log: true, eye: false }),
+  observeResize = (element, callback) => observeWithResizeObserver(document, element, callback),
+  observeMutations = (element, options, callback) => observeWithMutationObserver(document, element, options, callback),
+  measureText = canvasTextMeter(document) } = {}) {
+  const active = [], containers = new Map(); // container -> { w, h, family, stop, mut }: the only per-layer cache
+  const byNode = new Map(), dirtyQueue = [], rootWatch = []; // preallocated: a frame creates none of these
+  let scheduled = false, font = null, dirtyHead = 0;
+  const remove = item => {
+    item.node.remove(); active.splice(active.indexOf(item), 1);
+    item.gone = true; byNode.delete(item.node);
+    if (!active.some(other => other.container === item.container)) releaseContainer(item.container);
+    if (!active.length) { document.fonts?.removeEventListener('loadingdone', invalidateFontBoxes); font = null; unwatchRoot(); }
+  };
   function schedule() {
     if (scheduled || !active.length) return;
     scheduled = true;
@@ -121,41 +172,122 @@ export function createDamageFxView({ document, now, requestFrame, logLayer, eyeL
     if (anchor?.held) item.held = anchor.held;
     return anchor;
   }
-  // A number's glyph box does not depend on its transform: measured once, again only when its assets or font change.
-  function glyphBox(item) {
-    const style = document.defaultView?.getComputedStyle(item.node) ?? item.node.style;
-    const fontKey = `${style.fontFamily}/${style.fontWeight}/${style.fontSize}`;
-    if (item.boxFont !== fontKey) { item.boxFont = fontKey; item.box = null; }
-    if (item.box) return item.box;
-    const box = panelBox(item.node, item.background);
-    if (item.node.offsetWidth && item.node.offsetHeight) item.box = box; // a hidden layer has no layout yet
-    return box;
+  // Outside style changes mark the affected text numbers dirty; the next frame re-measures at most DIRTY_PER_FRAME of them.
+  function markDirty(item) {
+    if (item.dirty || item.gone || !item.track.text) return; // digits are images: their box never depends on CSS
+    item.dirty = true; dirtyQueue.push(item);
   }
-  function invalidateFontBoxes() {
-    for (const item of active) item.box = null;
+  function markAll() {
+    for (const entry of containers.values()) entry.family = null; // a CSS variable on an ancestor can change the family too
+    for (const item of active) markDirty(item);
+  }
+  function onMutations(records, container) {
+    for (const record of records) {
+      let node = record.target, item;
+      while (node && node !== container && !(item = byNode.get(node))) node = node.parentNode;
+      if (!item) { markAll(); break; } // the layer itself, <html>, <body> or something else around the numbers
+      markDirty(item);
+    }
     schedule();
   }
-  document.fonts?.addEventListener('loadingdone', invalidateFontBoxes);
-  // Damage.js:543-660: one loop draws the list. Apply all fonts before measuring, then read geometry, then write poses.
+  function watchRoot() {
+    if (rootWatch.length) return;
+    for (const element of [document.documentElement, document.body]) {
+      const watch = element && observeMutations(element, ROOT_MUTATIONS, records => onMutations(records, null));
+      if (watch) rootWatch.push(watch);
+    }
+  }
+  function unwatchRoot() {
+    for (const watch of rootWatch) watch.stop();
+    rootWatch.length = 0;
+    for (const item of dirtyQueue) item.dirty = false;
+    dirtyQueue.length = 0; dirtyHead = 0;
+  }
+  // The view's own style writes are recorded too; they are dropped so only outside changes ever reach the callback.
+  const takeOutside = entry => { const records = entry.mut?.records(); if (records?.length) onMutations(records, entry.container); };
+  const dropOwnWrites = entry => { entry.mut?.records(); };
+  function measureDirty() {
+    let budget = DIRTY_PER_FRAME;
+    while (dirtyHead < dirtyQueue.length && budget > 0) {
+      const item = dirtyQueue[dirtyHead++];
+      item.dirty = false;
+      if (item.gone) continue;
+      sizeBox(item); budget--;
+    }
+    if (dirtyHead === dirtyQueue.length) { dirtyQueue.length = 0; dirtyHead = 0; }
+  }
+  // The layer's size is read when its first number arrives and again when it is resized (ResizeObserver runs after layout).
+  function trackContainer(container) {
+    if (containers.has(container)) return;
+    const entry = { w: container.clientWidth, h: container.clientHeight, family: null, stop: null, mut: null, container };
+    entry.stop = observeResize(container, () => {
+      entry.w = container.clientWidth; entry.h = container.clientHeight;
+      for (const item of active) if (item.container === container && item.track.text) sizeBox(item); // a resize can restyle text size
+      schedule();
+    });
+    entry.mut = observeMutations(container, LAYER_MUTATIONS, records => onMutations(records, container));
+    containers.set(container, entry);
+  }
+  function releaseContainer(container) {
+    containers.get(container)?.stop?.();
+    containers.get(container)?.mut?.stop();
+    containers.delete(container);
+  }
+  const fontOf = (item, size) => {
+    const eye = item.layer === 'eye', entry = containers.get(item.container);
+    if (!eye && entry && entry.family === null) {
+      const css = document.defaultView?.getComputedStyle?.(item.container)?.getPropertyValue?.('--damage-float-family')?.trim();
+      entry.family = css || EYE_FAMILY; // resolved on creation and on a font change, never on a frame
+    }
+    return `${item.weight} ${size}px ${eye ? EYE_FAMILY : entry?.family ?? EYE_FAMILY}`;
+  };
+  // Text size is what the node actually computes (a stylesheet or the app may override the inline size). Read at the event
+  // points only (creation, asset fallback, resize, preference change, loadingdone), never on a frame.
+  const textSizeOf = item => {
+    const px = parseFloat(document.defaultView?.getComputedStyle?.(item.node)?.fontSize);
+    return px > 0 ? px : item.track.text.size;
+  };
+  // The glyph box: digits are the decoded PNGs plus DIGIT_PADDING (Damage.js:308,436); text is measured once per font.
+  function sizeBox(item) {
+    const { track, background } = item;
+    let w = 0, h = 0;
+    if (track.text) {
+      const size = textSizeOf(item);
+      w = measureText(track.text.text, fontOf(item, size), size); h = size;
+    } else {
+      for (const size of track.digits ?? []) { w += (size?.[0] ?? 0) + DIGIT_PADDING; h = Math.max(h, size?.[1] ?? 0); }
+    }
+    const box = item.box ??= { w: 0, h: 0, pad: 0 }; // updated in place: re-measuring a dirty number allocates nothing
+    box.w = Math.max(w, track.bg?.[0] ?? 0); box.h = Math.max(h, track.bg?.[1] ?? 0); box.pad = background ? Math.abs(background.offset[1]) : 0;
+  }
+  function applyFont(item, prefs) {
+    item.weight = String(item.layer === 'eye' ? 800 : prefs.damageFloatWeight ?? 800);
+    const family = item.layer === 'eye' ? EYE_FAMILY : LOG_FAMILY;
+    if (item.node.style.fontWeight !== item.weight) item.node.style.fontWeight = item.weight;
+    if (item.node.style.fontFamily !== family) item.node.style.fontFamily = family;
+  }
+  // A face change can only move text boxes: digits are images. Preference polls and loadingdone land here, not a frame read.
+  function invalidateFontBoxes() {
+    const prefs = settings();
+    containers.forEach(takeOutside);
+    for (const entry of containers.values()) entry.family = null;
+    for (const item of active) { applyFont(item, prefs); if (item.track.text) sizeBox(item); }
+    containers.forEach(dropOwnWrites);
+    schedule();
+  }
+  // Damage.js:543-660: one loop draws the list. Poses come from known sizes only; the writes are the whole frame.
   function render(t) {
-    const flags = layers(), prefs = settings(), live = [], sizes = new Map();
+    const flags = layers(), prefs = settings(), live = [];
+    // Eye closed: its numbers have no layer to live in; drop them now so no frame work or cache outlives the eye.
+    if (!flags.eye) for (const item of active.slice()) if (item.layer === 'eye') remove(item);
     for (const item of active.slice()) {
       const frame = damageFx(item.effect, t - item.t);
       if (!frame.visible && t >= item.t) remove(item);
       else live.push({ item, frame });
     }
-    const fontNow = `${prefs.damageFloatFont}/${prefs.damageFloatWeight}`;
+    const fontNow = fontKeyOf(prefs);
     if (fontNow !== font) { font = fontNow; invalidateFontBoxes(); }
-    for (const { item } of live) {
-      const weight = String(item.layer === 'eye' ? 800 : prefs.damageFloatWeight ?? 800);
-      const family = item.layer === 'eye' ? 'Tahoma, Arial, sans-serif' : 'var(--damage-float-family, Tahoma, Arial, sans-serif)';
-      if (item.node.style.fontWeight !== weight) item.node.style.fontWeight = weight;
-      if (item.node.style.fontFamily !== family) item.node.style.fontFamily = family;
-    }
-    const sizeOf = container => {
-      if (!sizes.has(container)) sizes.set(container, [container.clientWidth, container.clientHeight]);
-      return sizes.get(container);
-    };
+    if (dirtyQueue.length) measureDirty();
     for (const entry of live) {
       const { item, frame } = entry;
       const enabled = item.layer === 'eye' ? flags.eye : flags.log && prefs.damageFloatsEnabled !== false;
@@ -163,7 +295,7 @@ export function createDamageFxView({ document, now, requestFrame, logLayer, eyeL
       // Eye anchors stay on its ground until S11 (PLAN F44); the number's own motion and size use 1 cell = 35 px like its actors.
       const anchor = item.layer === 'eye' ? anchorOf(item) : null;
       if (item.layer === 'eye' && !anchor) continue;
-      const [width, height] = sizeOf(item.container), box = glyphBox(item);
+      const { w: width, h: height } = containers.get(item.container), box = item.box;
       if (item.layer === 'log') {
         entry.pose = damageFxPanelPose(frame, { width: width || 390, height: height || 320, ...box, prefs });
       } else {
@@ -185,6 +317,7 @@ export function createDamageFxView({ document, now, requestFrame, logLayer, eyeL
       item.node.dataset.damagePosition = frame.position.join(',');
       item.node.dataset.damageScale = String(frame.scale);
     }
+    if (live.length) containers.forEach(dropOwnWrites);
   }
   function onCue(cue) {
     const effect = damageFxForCue(cue);
@@ -197,7 +330,7 @@ export function createDamageFxView({ document, now, requestFrame, logLayer, eyeL
         for (const old of active.slice()) if (old.layer === layer && old.effect.entity === effect.entity &&
           (old.effect.type === 'combo' || old.effect.type === 'blueCombo')) remove(old);
       }
-      while (active.length >= 36) remove(active[0]); // two existing 18-number layer budgets
+      while (active.length >= MAX_NUMBERS) remove(active[0]);
       const node = document.createElement('span');
       // A hit on a PC reads as its own kind; its title motion, if any, stays visible in the type (Damage.js:338-341).
       const type = effect.enemy && (effect.type === 'damage' || effect.type === 'critical') ? 'enemy' : effect.type;
@@ -208,11 +341,15 @@ export function createDamageFxView({ document, now, requestFrame, logLayer, eyeL
         combatEventId: cue.eventId ?? '', hitIndex: String(cue.segment ?? 0), damageLayer: layer });
       node.style.cssText = 'position:absolute;visibility:hidden;pointer-events:none;white-space:nowrap;text-shadow:0 1px 1px #000';
       node.setAttribute('aria-label', effect.text);
-      const item = { node, container, effect, t: cue.t, layer, background: null, box: null, held: null };
-      item.background = mountDamageFxGlyphs(document, node, effect, () => { item.box = null; schedule(); });
+      if (!active.length) { font = fontKeyOf(settings()); document.fonts?.addEventListener('loadingdone', invalidateFontBoxes); watchRoot(); }
+      trackContainer(container);
+      const item = { node, container, effect, t: cue.t, layer, background: null, box: null, held: null, track: { digits: null, text: null, bg: null }, weight: '800', dirty: false, gone: false };
+      applyFont(item, settings());
+      item.background = mountDamageFxGlyphs(document, node, effect, () => { sizeBox(item); schedule(); }, item.track);
       if (layer === 'eye') anchorOf(item); // records the entity's place now, before this number touches the DOM
-      active.push(item);
+      active.push(item); byNode.set(node, item);
       container.append(node);
+      sizeBox(item); // decided here (attached, so its computed font is real); asset completion decides it again, a frame never does
     }
     schedule(); // Damage.js:480-491: adding only queues; the frame loop draws it
   }
