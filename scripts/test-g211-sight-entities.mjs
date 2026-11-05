@@ -421,6 +421,23 @@ test('R4 Native #264 wire shapes are accepted without translation', () => {
   const v = t.view(1100);
   assert.equal(v.diagnostics.rejected, 0);
   assert.equal(v.nativeLost, 3);
-  assert.equal(v.entities.find(e => e.id === 1).lv, 98);
+  const self1 = v.entities.find(e => e.id === 1);
+  assert.ok(self1, 'self entity from base is present');
+  assert.equal(self1.lv, 98);
+  assert.ok(v.recovery, 'rec event is stored');
   assert.equal(v.recovery.amt, 40);
+});
+
+test('R5 nativeLost resets when the Native epoch changes within one open eye', () => {
+  const t = createSightSession({ timeline: createTimeline({ delayMs: 0 }) });
+  t.applyState({ eye: { on: true } });
+  const look = [4001, 1, 0, 0, 0, 0, 0, 3, 0, 0, 1, 0];
+  const base = (epoch, lost) => ({ v: 1, t: 'sight', cid: 17, aid: 23, epoch, k: 'base', ss: 0, ts: 1000, lost, why: 'OPEN', map: 'prontera',
+    self: { id: 1, kd: 'pc', cls: 4001, x: 10, y: 10, dir: 0, st: 0, spd: 150, opt: 0, lv: 98, look, src: 'sight', at: 1000 } });
+  assert.equal(t.ingest(base('e1', 9), 1000), true);
+  assert.equal(t.view(1100).nativeLost, 9);
+  assert.equal(t.ingest({ v: 1, t: 'sight', cid: 17, aid: 23, epoch: 'e1', k: 'ev', ss: 1, ts: 1001, lost: 4, ev: [] }, 1001), true);
+  assert.equal(t.view(1100).nativeLost, 9, 'same epoch keeps the high-water mark');
+  assert.equal(t.ingest(base('e2', 2), 2000), true);
+  assert.equal(t.view(2100).nativeLost, 2, 'new epoch must not inherit the old high-water mark');
 });

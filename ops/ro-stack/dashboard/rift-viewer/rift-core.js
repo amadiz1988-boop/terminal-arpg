@@ -116,12 +116,12 @@ const CLOSED_VIEW = Object.freeze({ open: false, map: null, selfId: null, entiti
   units: Object.freeze([]), recovery: null, blocked: true, lost: 0 });
 const NO_CUES = Object.freeze([]);
 export function createSightSession({ timeline = createTimeline(), onChange } = {}) {
-  let open = false, destroyed = false, ignored = 0, nativeLost = 0;
+  let open = false, destroyed = false, ignored = 0, nativeLost = 0, lostEpoch = null;
   const result = { rejected: 0, lastReason: null };
   function setOpen(on) {
     if (open === on) return;
     open = on;
-    if (!on) { nativeLost = 0; timeline.reset(); } // stop consuming and release entities, units and queued cues
+    if (!on) { nativeLost = 0; lostEpoch = null; timeline.reset(); } // stop consuming and release entities, units and queued cues
     onChange?.(open);
   }
   return {
@@ -138,6 +138,7 @@ export function createSightSession({ timeline = createTimeline(), onChange } = {
     },
     ingest(frame, receivedAt) {
       if (!open || destroyed) { ignored++; return false; }
+      if (typeof frame?.epoch === 'string' && frame.epoch !== lostEpoch) { lostEpoch = frame.epoch; nativeLost = 0; } // a new Native epoch restarts the counter
       if (Number.isSafeInteger(frame?.lost) && frame.lost > nativeLost) nativeLost = frame.lost;
       return timeline.ingest(frame, receivedAt);
     },
