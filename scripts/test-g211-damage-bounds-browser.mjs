@@ -296,3 +296,105 @@ test('real page: a new number forces no layout and only appears on its frame; a 
     await page.close();
   } finally { await fixture.close(); }
 });
+
+// R3: nothing announces these size changes (no resize, no preference): a node's inline size, its class, and an ancestor's CSS
+// variable. Chromium's MutationObserver marks the number dirty and the next frame re-measures it, so it never leaves the layer.
+test('style-only font size changes (inline, class, ancestor variable) refit from the next frame without any resize or preference event', { timeout: 35000 }, async () => {
+  const fixture = await createDashboardFixture();
+  try {
+    const page = await fixture.browser.newPage({ viewport: { width: 390, height: 844 } });
+    await page.goto(`http://127.0.0.1:${fixture.server.address().port}/`, { waitUntil: 'networkidle' });
+    const result = await page.evaluate(async () => {
+      const { createDamageFxView } = await import('/damage-fx-view.mjs');
+      const style = document.createElement('style');
+      style.textContent = '.damage-fx-number.r3big{font-size:18px !important}.r3var .damage-fx-number{font-size:var(--r3-size,13px) !important}';
+      document.head.append(style);
+      const frames = n => new Promise(resolve => { let left = n; const step = () => --left ? requestAnimationFrame(step) : resolve(); requestAnimationFrame(step); });
+      const run = async (label, change) => {
+        const container = document.createElement('div');
+        container.style.cssText = 'position:fixed;left:0;top:200px;width:340px;height:418px;overflow:hidden;font:400 13px Arial;--damage-float-family:Arial';
+        document.body.append(container);
+        const prefs = { damageFloatScale: 500, damageFloatPositionX: 100, damageFloatPositionY: 50, damageFloatWeight: 800, damageFloatFont: 'classic' };
+        const view = createDamageFxView({ document, now: () => 75, requestFrame: requestAnimationFrame, logLayer: () => container, settings: () => prefs });
+        view.onCue({ kind: 'combo', blue: true, damage: 123456789, entity: 20, t: 0, final: true });
+        const node = container.firstElementChild;
+        await frames(3);
+        const measure = () => {
+          const b = node.getBoundingClientRect(), p = container.getBoundingClientRect();
+          return { width: node.offsetWidth, left: b.left - p.left, right: b.right - p.left, size: getComputedStyle(node).fontSize };
+        };
+        const before = measure();
+        change(node, container);
+        await frames(3); // the observer callback is a microtask, the refit is the next frame: three frames is only slack
+        const after = measure();
+        view.clear(); container.remove(); document.documentElement.classList.remove('r3var'); document.documentElement.style.removeProperty('--r3-size');
+        return { label, before, after };
+      };
+      return [
+        await run('node inline fontSize', node => { node.style.fontSize = '18px'; }),
+        await run('node class', node => { node.classList.add('r3big'); }),
+        await run('ancestor CSS variable', () => { document.documentElement.classList.add('r3var'); document.documentElement.style.setProperty('--r3-size', '18px'); }),
+      ];
+    });
+    for (const { label, before, after } of result) {
+      console.log('NO_EVENT_FONT ' + JSON.stringify({ label, before, after }));
+      assert.equal(before.size, '13px', `${label}: starts at 13px`);
+      assert.equal(after.size, '18px', `${label}: the change really took effect`);
+      assert.notEqual(after.width, before.width, `${label}: the width follows the new size`);
+      assert.ok(after.left >= 0 && after.right <= 335.1 && after.left >= 4.9, `${label}: stays inside the layer (inset 5): ${JSON.stringify(after)}`);
+      within(after.right, 335, `${label} refits to the five-pixel inset`);
+    }
+    await page.close();
+  } finally { await fixture.close(); }
+});
+
+// R3: 100 dirty marks over the most numbers the view can hold (MAX_NUMBERS 36 since #567): a frame re-measures at most 8.
+test('dirty numbers are re-measured at most 8 per frame and a frame never reads layout', { timeout: 35000 }, async () => {
+  const fixture = await createDashboardFixture();
+  try {
+    const page = await fixture.browser.newPage({ viewport: { width: 390, height: 844 } });
+    await page.goto(`http://127.0.0.1:${fixture.server.address().port}/`, { waitUntil: 'networkidle' });
+    const result = await page.evaluate(async () => {
+      const { createDamageFxView } = await import('/damage-fx-view.mjs');
+      const style = document.createElement('style');
+      style.textContent = '.r3all .damage-fx-number{font-size:var(--r3-size,13px) !important}';
+      document.head.append(style);
+      const container = document.createElement('div');
+      container.style.cssText = 'position:fixed;left:0;top:200px;width:340px;height:418px;overflow:hidden;font:400 13px Arial;--damage-float-family:Arial';
+      document.body.append(container);
+      const prefs = { damageFloatScale: 500, damageFloatPositionX: 100, damageFloatPositionY: 50, damageFloatWeight: 800, damageFloatFont: 'classic' };
+      const view = createDamageFxView({ document, now: () => 75, requestFrame: requestAnimationFrame, logLayer: () => container, settings: () => prefs });
+      for (let i = 0; i < 100; i++) view.onCue({ kind: 'combo', blue: true, damage: 123456789, entity: 100 + i, t: 0, final: true });
+      const nodes = [...container.children], frames = n => new Promise(resolve => { let left = n; const step = () => --left ? requestAnimationFrame(step) : resolve(); requestAnimationFrame(step); });
+      await frames(4);
+      let measured = 0, layoutReads = 0;
+      const original = window.getComputedStyle;
+      window.getComputedStyle = function (element, ...rest) { if (element?.classList?.contains('damage-fx-number')) measured++; return original.call(this, element, ...rest); };
+      const spies = [[HTMLElement.prototype, 'offsetWidth'], [HTMLElement.prototype, 'offsetHeight'], [Element.prototype, 'clientWidth'], [Element.prototype, 'clientHeight']]
+        .map(([proto, key]) => { const d = Object.getOwnPropertyDescriptor(proto, key);
+          Object.defineProperty(proto, key, { ...d, get() { layoutReads++; return d.get.call(this); } }); return () => Object.defineProperty(proto, key, d); });
+      const live = nodes.filter(n => n.isConnected).length, steady = [];
+      for (let i = 0; i < 3; i++) { const m = measured; await frames(1); steady.push(measured - m); }
+      // 100 dirty marks (every number, several times) plus an ancestor change that restyles all of them.
+      const liveNodes = nodes.filter(n => n.isConnected);
+      for (let i = 0; i < 100; i++) liveNodes[i % liveNodes.length].style.letterSpacing = `${i % 2}px`;
+      document.documentElement.classList.add('r3all'); document.documentElement.style.setProperty('--r3-size', '18px');
+      await Promise.resolve();
+      const perFrame = []; let last = measured;
+      for (let i = 0; i < 10; i++) { await frames(1); perFrame.push(measured - last); last = measured; }
+      const reads = layoutReads;
+      window.getComputedStyle = original; for (const restore of spies) restore();
+      const sizes = new Set(liveNodes.map(n => getComputedStyle(n).fontSize));
+      view.clear(); container.remove(); document.documentElement.classList.remove('r3all'); document.documentElement.style.removeProperty('--r3-size');
+      return { live, steady, perFrame, layoutReads: reads, sizes: [...sizes] };
+    });
+    console.log('DIRTY_CAP ' + JSON.stringify(result));
+    assert.equal(result.live, 36, 'the view holds at most MAX_NUMBERS numbers');
+    assert.deepEqual(result.steady, [0, 0, 0], 'no dirty mark, no per-number read');
+    assert.ok(Math.max(...result.perFrame) <= 8, `a frame re-measures at most 8: ${result.perFrame}`);
+    assert.equal(result.perFrame.reduce((a, b) => a + b, 0), 36, 'every dirty number is re-measured exactly once, not rebuilt');
+    assert.ok(result.perFrame.filter(n => n > 0).length >= 5, 'the work is spread over frames, not done at once');
+    assert.equal(result.layoutReads, 0, 'no offset/client read on any frame');
+    await page.close();
+  } finally { await fixture.close(); }
+});

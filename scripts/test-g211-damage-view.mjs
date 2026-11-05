@@ -351,3 +351,89 @@ test('M03 a player hit by a multi-hit blue skill cuts intermediate titles like a
   f.at(1225); assert.equal(f.view.size(), 1, 'perc .15 still shows');
   f.at(1226); assert.equal(f.view.size(), 0, 'Damage.js:577-579 removes a non-final title after perc .15');
 });
+
+// R3: outside style changes (inline size, class, ancestor variable) reach the view only as MutationObserver records.
+// The observer is injected here; the real Chromium behaviour is in test-g211-damage-bounds-browser.mjs.
+function mutationFixture() {
+  const f = {}; f.log = new Node(); f.eye = new Node(); f.frames = []; f.watches = new Set(); f.measures = []; f.drained = 0;
+  let time = 1000, flags = { log: true, eye: true };
+  const root = new Node(), body = new Node();
+  f.root = root; f.body = body;
+  f.view = createDamageFxView({ document: { createElement: () => new Node(), documentElement: root, body }, now: () => time,
+    requestFrame: callback => f.frames.push(callback), logLayer: () => f.log, eyeLayer: () => f.eye,
+    settings: () => ({}), layers: () => flags, project: () => ({ x: 100, y: 200 }),
+    observeResize: () => () => {}, measureText: text => { f.measures.push(text); return 40; },
+    observeMutations: (element, options, callback) => {
+      const watch = { element, options, callback, records: () => { f.drained++; return []; }, stop() { f.watches.delete(watch); } };
+      f.watches.add(watch); return watch;
+    } });
+  f.flags = value => { flags = value; };
+  f.at = t => { time = t; for (const callback of f.frames.splice(0)) callback(t); };
+  f.deliver = (target, element = target) => { for (const watch of [...f.watches]) if (watch.element === element) watch.callback([{ target }]); };
+  f.misses = n => { for (let i = 0; i < n; i++) f.view.onCue(hit({ damage: 0, entity: 100 + i, eventId: `miss:${i}` })); };
+  return f;
+}
+test('view R3: the layer and root observers exist only while numbers do, and the eye layer one leaves with the eye', () => {
+  const f = mutationFixture(); f.view.onCue(hit());
+  const named = [...f.watches].map(w => w.element);
+  assert.equal(named.length, 4);
+  for (const element of [f.log, f.eye, f.root, f.body]) assert.ok(named.includes(element), 'both layers, html and body are watched');
+  for (const w of f.watches) assert.deepEqual(w.options.attributeFilter, ['style', 'class']);
+  assert.equal([...f.watches].filter(w => w.options.subtree).length, 2, 'the layers watch their subtree, the roots only themselves');
+  f.flags({ log: true, eye: false }); f.at(1100);
+  const left = [...f.watches].map(w => w.element);
+  assert.equal(left.length, 3);
+  assert.ok(!left.includes(f.eye), 'eye closed: its layer observer is disconnected at once');
+  f.view.clear();
+  assert.equal(f.watches.size, 0, 'nothing is observed once the last number is gone');
+  f.at(1200); assert.equal(f.frames.length, 0, "no frame loop survives either");
+});
+test('view R3: the eye closing with only eye numbers disconnects every observer and clears the dirty set', () => {
+  const f = mutationFixture(); f.flags({ log: false, eye: true }); f.misses(2);
+  assert.equal(f.watches.size, 3);
+  f.deliver(f.eye.children[0], f.eye);
+  f.flags({ log: false, eye: false }); f.at(1100);
+  assert.equal(f.watches.size, 0, 'eye closed: all observers are disconnected');
+  assert.equal(f.view.size(), 0);
+  const before = f.measures.length;
+  f.flags({ log: true, eye: true }); f.at(1200);
+  assert.equal(f.measures.length, before, 'no dirty work survives the close');
+});
+test('view R3: a marked number is re-measured on the next frame, only that number, and nothing is re-measured otherwise', () => {
+  const f = mutationFixture(); f.flags({ log: true, eye: false }); f.misses(3);
+  const nodes = f.log.children;
+  f.at(1000);
+  const settled = f.measures.length;
+  f.at(1016); f.at(1032);
+  assert.equal(f.measures.length, settled, 'no mutation, no measurement');
+  f.deliver(nodes[1], f.log);
+  assert.equal(f.measures.length, settled, 'the callback itself measures nothing');
+  f.at(1048);
+  assert.equal(f.measures.length, settled + 1, 'one number re-measured');
+  f.deliver(nodes[1], f.log); f.deliver(nodes[1], f.log);
+  f.at(1064);
+  assert.equal(f.measures.length, settled + 2, 'marking an already dirty number twice measures it once');
+  f.at(1080);
+  assert.equal(f.measures.length, settled + 2);
+});
+test('view R3: a change outside the numbers marks all of them, and a frame re-measures at most 8', () => {
+  for (const [label, pick] of [['layer', f => f.log], ['html', f => f.root], ['body', f => f.body]]) {
+    const f = mutationFixture(); f.flags({ log: true, eye: true }); f.misses(18); // 18 cues x (LOG + eye) = 36 numbers
+    assert.equal(f.view.size(), 36);
+    f.at(1000);
+    const settled = f.measures.length, perFrame = [], target = pick(f);
+    f.deliver(target, target);
+    for (let i = 1; i <= 7; i++) { const mark = f.measures.length; f.at(1000 + i * 16); perFrame.push(f.measures.length - mark); }
+    assert.deepEqual(perFrame, [8, 8, 8, 8, 4, 0, 0], `${label}: 36 dirty numbers drain 8 per frame`);
+    assert.equal(f.measures.length - settled, 36, `${label}: each exactly once`);
+  }
+});
+test('view R3: the view drops its own style writes after a frame, and without MutationObserver it still works', () => {
+  const f = mutationFixture(); f.flags({ log: true, eye: false }); f.misses(1);
+  const mark = f.drained; f.at(1016);
+  assert.ok(f.drained > mark, "the records of the frame's own writes are taken away, never delivered as outside changes");
+  const g = createDamageFxView({ document: { createElement: () => new Node() }, now: () => 1000, requestFrame: () => {}, logLayer: () => new Node(),
+    settings: () => ({}), layers: () => ({ log: true, eye: false }), observeResize: () => () => {} });
+  assert.doesNotThrow(() => { g.onCue(hit({ damage: 0 })); g.render(1100); g.clear(); }, "no MutationObserver in the host: the view falls back to its other events");
+  assert.equal(g.size(), 0);
+});

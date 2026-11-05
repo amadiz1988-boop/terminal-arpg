@@ -73,6 +73,18 @@ const cases = [
   ['perf-resize-ignored', 'damage-fx-view.mjs', 'view', 'entry.w = container.clientWidth; entry.h = container.clientHeight;', ''],
   ['perf-eye-close-keeps-numbers', 'damage-fx-view.mjs', 'view', "if (!flags.eye) for (const item of active.slice()) if (item.layer === 'eye') remove(item);", ''],
   ['perf-layer-cache-not-released', 'damage-fx-view.mjs', 'view', 'if (!active.some(other => other.container === item.container)) releaseContainer(item.container);', ''],
+  // R3: size changes nothing announces (inline, class, ancestor variable) reach the view through MutationObserver only.
+  ['r3-no-layer-observer', 'damage-fx-view.mjs', 'browser', 'entry.mut = observeMutations(container, LAYER_MUTATIONS, records => onMutations(records, container));', ''],
+  ['r3-no-root-observer', 'damage-fx-view.mjs', 'browser', "invalidateFontBoxes); watchRoot(); }", "invalidateFontBoxes); }"],
+  ['r3-callback-marks-nothing', 'damage-fx-view.mjs', 'browser', 'item.dirty = true; dirtyQueue.push(item);', ''],
+  ['r3-outside-change-marks-none', 'damage-fx-view.mjs', 'view', 'for (const item of active) markDirty(item);', ''],
+  ['r3-eye-close-keeps-layer-observer', 'damage-fx-view.mjs', 'view', 'containers.get(container)?.mut?.stop();', ''],
+  ['r3-empty-keeps-root-observers', 'damage-fx-view.mjs', 'view', 'for (const watch of rootWatch) watch.stop();', ''],
+  ['r3-no-dirty-cap-view', 'damage-fx-view.mjs', 'view', 'while (dirtyHead < dirtyQueue.length && budget > 0) {', 'while (dirtyHead < dirtyQueue.length) {'],
+  ['r3-no-dirty-cap-browser', 'damage-fx-view.mjs', 'browser', 'while (dirtyHead < dirtyQueue.length && budget > 0) {', 'while (dirtyHead < dirtyQueue.length) {'],
+  ['r3-own-writes-delivered-view', 'damage-fx-view.mjs', 'view', 'if (live.length) containers.forEach(dropOwnWrites);', ''],
+  ['r3-own-writes-delivered-browser', 'damage-fx-view.mjs', 'browser', 'if (live.length) containers.forEach(dropOwnWrites);', ''],
+  ['r3-no-feature-detect', 'damage-fx-view.mjs', 'view', "if (typeof Observer !== 'function') return null;", ''],
   // R4 M02: the view side of retention, back to hiding once the entity left the live list.
   ['m02-view-drops-hold', 'damage-fx-view.mjs', 'eye', '?? (item.held ? project(item.held, [0, 0, 0]) : null)', ''],
   ['m02-view-never-records', 'damage-fx-view.mjs', 'eye', 'if (anchor?.held) item.held = anchor.held;', ''],
