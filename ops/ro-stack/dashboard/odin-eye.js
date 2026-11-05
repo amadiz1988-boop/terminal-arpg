@@ -253,10 +253,11 @@
       return active;
     }
     // Numeric admission belongs to the shell, not the optional actor module.
-    const syncScene = () => { syncDamageWindow(); scene?.setActive(!st.destroyed && st.opened && st.wanted && visible()); };
+    const syncActor = () => scene?.setActive(!st.destroyed && st.opened && st.wanted && visible());
+    const syncScene = () => { syncDamageWindow(); syncActor(); };
     if (options.scene) void Promise.resolve(options.scene).then(value => {
       if (st.destroyed) { value?.destroy?.(); return; }
-      scene = value; syncScene();
+      scene = value; syncActor();
     }).catch(() => {});
     let motionAt = 0, motionValue = 0, motionRate = 1;
     const motionEnd = () => st.field.collapseMs + 1000;
