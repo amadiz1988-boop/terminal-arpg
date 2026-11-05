@@ -2592,7 +2592,7 @@ body.world-map-open {
   z-index: 30;
   display: grid;
   place-items: center;
-  padding: 16px;
+  padding: max(16px, env(safe-area-inset-top)) 16px 16px;
   isolation: isolate;
   overflow: auto;
   background: #f6f7f3;

@@ -1086,7 +1086,7 @@
 /* Login-page music speaker, same control as the in-game quick audio toggle. */
 .auth-audio {
   position: fixed;
-  top: 12px;
+  top: calc(12px + env(safe-area-inset-top));
   right: 12px;
   z-index: 5;
   margin: 0;
@@ -1220,7 +1220,7 @@
 /* Server connection status, top-right banner beside the music speaker. */
 .auth-server-status {
   position: fixed;
-  top: 18px;
+  top: calc(18px + env(safe-area-inset-top));
   right: 58px;
   z-index: 5;
   padding: 4px 10px;
