@@ -142,7 +142,7 @@ if (arg('--product') && (!only || only === 'P')) {
     mutate('P5', 'the hunt rows lose their film (film travel -> null)', text => text.replace("const HUNT = { film: 'travel', filmFollow: 'phase' };", "const HUNT = { film: null, filmFollow: null };"), 'film column test');
     mutate('P6', 'item.equip forgets the F the registry holds (registryFlow removed)', text => text.replace("'F031', 'J1', '11-17', [G, N], { cells: ['inv', 'equip', 'derivedStats'], registryFlow: 'F030' }", "'F031', 'J1', '11-17', [G, N], { cells: ['inv', 'equip', 'derivedStats'] }"), 'ROW_FLOW');
     mutate('P7', 'the hunt rows name a later pack for their reads-world override (W-HUNT 11-17 -> J4 11-27, after the D62 row deadline)', text => text.replace("reasonOwner: { 'reads-world': 'W-HUNT' }", "reasonOwner: { 'reads-world': 'J4' }"), 'ROW_UNTIL_BEFORE_OWNER');
-    mutate('P8', 'W-HUNT is due a day earlier but the rows keep 11-17 (slack after D62)', text => text.replace("'W-HUNT': { due: '2026-11-17'", "'W-HUNT': { due: '2026-11-16'"), 'ROW_UNTIL_AFTER_OWNERS');
+    mutate('P8', 'W-GATE is due a day earlier but the G rows keep 11-17 (slack after D64)', text => text.replace("'W-GATE': { due: '2026-11-17'", "'W-GATE': { due: '2026-11-16'"), 'ROW_UNTIL_AFTER_OWNERS');
     // fix2 (review M1 / M2): the program's routes, Native action names, the film columns
     const ROUTE_TABLE = 'ops/ro-stack/route-table.mjs', DASH = 'ops/ro-stack/dashboard.mjs', NL = '\n';
     const SKILL_POINT = "    if (url.pathname === '/api/skill-point' && request.method === 'POST') {";
@@ -155,7 +155,7 @@ if (arg('--product') && (!only || only === 'P')) {
     mutate('P15', 'service_enter loses its travel film', text => text.replace("[G, N], { routeSet: false, film: 'travel' }),", "[G, N], { routeSet: false }),"), 'film column test');
     mutate('P16', 'the hunt rows lose the follow-up carrier (filmFollow phase -> null)', text => text.replace("film: 'travel', filmFollow: 'phase' };", "film: 'travel' };"), 'film follow-up test');
     mutate('P17', 'an entry is deleted from NOT_COMMAND_ROUTES (POST /api/preferences)', text => text.split(NL).filter(line => !line.includes("route('POST /api/preferences'")).join(NL), 'ROUTE_UNCLASSIFIED', {}, ROUTE_TABLE);
-    mutate('P18', 'a queues:true debt gets a deadline before W-GATE', text => text.replace("until: '2026-11-06' };", "until: '2026-11-05' };"), 'ROW_UNTIL_BEFORE_OWNER', {}, ROUTE_TABLE);
+    mutate('P18', 'a queues:true debt gets a deadline before W-GATE', text => text.replace("until: '2026-11-17' };", "until: '2026-11-16' };"), 'ROW_UNTIL_BEFORE_OWNER', {}, ROUTE_TABLE);
     // fix3 (Opus R1, sol F1/F2): every way of writing a new route / member / delegation, and the registers - each must go red with ITS OWN message (the last argument)
     const QUEUE = 'await queueServerAgentSkillPoint(account, 1, await requestBody(request))';
     const newRoute = lines => text => text.replace(SKILL_POINT, `${NL}${lines.join(NL)}${NL}${SKILL_POINT}`);
@@ -175,7 +175,7 @@ if (arg('--product') && (!only || only === 'P')) {
     mutate('P32', 'a new member in the NOT_COMMAND prefix group /api/auction/', text => text.replace("'/api/auction/mail/text': 'sendText' }", "'/api/auction/mail/text': 'sendText', '/api/auction/bid': 'sendText' }"), 'ROUTE_MEMBER_UNLISTED', {}, DASH, false, 'ROUTE_MEMBER_UNLISTED:POST /api/auction/bid');
     mutate('P33', '/api/internal/health keeps a reviewedSinks name it no longer reaches (the retired quest dispatch bridge)', text => text.replace("'loopback-only service/runtime health read')", "'loopback-only service/runtime health read', { reviewedSinks: ['questRuntimeDispatchBridge'] })"), 'NOT_COMMAND_REVIEWED_STALE', {}, ROUTE_TABLE, false, 'NOT_COMMAND_REVIEWED_STALE:ANY /api/internal/health');
     mutate('P34', 'a sink name nobody reviewed appears in a NOT_COMMAND route (/api/internal/health also calls queueServerAgentSkillPoint)', text => text.replace("    if (url.pathname === '/api/internal/health') {", "    if (url.pathname === '/api/internal/health') {\n      void queueServerAgentSkillPoint;"), 'NOT_COMMAND_QUEUES', {}, DASH, false, 'NOT_COMMAND_QUEUES:ANY /api/internal/health');
-    mutate('P19', 'POST /api/preferences is declared a queues:true debt although it queues nothing',text => text.replace("'display preferences; changes no game state')", "'display preferences; changes no game state', { queues: true, owner: 'W-GATE', until: '2026-11-06' })"), 'STALE_LEGACY:Q', {}, ROUTE_TABLE);
+    mutate('P19', 'POST /api/preferences is declared a queues:true debt although it queues nothing',text => text.replace("'display preferences; changes no game state')", "'display preferences; changes no game state', { queues: true, owner: 'W-GATE', until: '2026-11-17' })"), 'STALE_LEGACY:Q', {}, ROUTE_TABLE);
   } finally { rmSync(tmp, { recursive: true, force: true }); }
 }
 
