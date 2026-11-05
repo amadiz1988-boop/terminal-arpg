@@ -91,7 +91,7 @@ export function registerReviewCases(behavior) {
     assert.equal(failCode(h, 'asset-load-exhausted').length, 1);
   });
   behavior('FX a load failure retries during continuous combat with backoff and a limit', async mount => {
-    let requests = 0, fail = true;
+    let requests = 0; const fail = true;
     const loadImage = url => { if (url !== '/fixture/unit.png') return image(url); requests++; return fail ? Promise.reject(new Error('fixture')) : image(url); };
     const h = mount({ numbers: false, data: customData({ 900: [sprite({ duration: 3 })] }), loadImage });
     const hits = async seconds => { for (let n = 0; n < seconds; n++) { h.eye.effect(900, 20); await settled(); h.step(1); h.step(999); } };
@@ -163,19 +163,22 @@ export function registerReviewCases(behavior) {
     assert.equal(new Set(sent.map(row => row[4].detail)).size, sent.length, 'each cause once');
     await act();
     assert.equal(new Set(rows().map(row => row[4].detail)).size, rows().length, 'recurring causes are not sent again');
+    const delivered = app.telemetry.deliver().filter(result => result.metric === metric);
+    assert.ok(delivered.length > 0, 'it reaches the server'); // The page's queue keeps its newest 64; this act also records per-hit audio diagnostics.
+    assert.deepEqual(delivered.filter(result => !result.ok), [], 'and the real ingest accepts it');
   };
-  for (const [code, options, act] of [
-    ['evict', {}, async h => { for (let round = 0; round < 3; round++) { for (let n = 0; n < 12; n++) h.attack({ ty: 10 }); h.step(1); await settled(); h.step(1); } }],
-    ['asset-load', { loadImage: () => Promise.reject(new Error('fixture')) }, async h => { h.attack(); h.step(1); await settled(); h.attack(); h.step(1); await settled(); }],
-    ['texture-budget', { preheat: [], data: customData({ 1100: [sprite({ file: 'a.tga' })], 1101: [sprite({ file: 'b.tga' })], 1102: [sprite({ file: 'c.tga' })] },
+  for (const [code, [options, act]] of Object.entries({
+    'evict': [{}, async h => { for (let round = 0; round < 3; round++) { for (let n = 0; n < 12; n++) h.attack({ ty: 10 }); h.step(1); await settled(); h.step(1); } }],
+    'asset-load': [{ loadImage: () => Promise.reject(new Error('fixture')) }, async h => { h.attack(); h.step(1); await settled(); h.attack(); h.step(1); await settled(); }],
+    'texture-budget': [{ preheat: [], data: customData({ 1100: [sprite({ file: 'a.tga' })], 1101: [sprite({ file: 'b.tga' })], 1102: [sprite({ file: 'c.tga' })] },
       { 'data/texture/a.tga': '/f/a.png', 'data/texture/b.tga': '/f/b.png', 'data/texture/c.tga': '/f/c.png' }), loadImage: bigImage },
     async h => { for (const id of [1100, 1101, 1102]) h.eye.effect(id, 20); await settled(); h.step(1); }],
-    ['asset-cap', (() => { const a = strData(900, 'p', 64), b = strData(901, 'q', 64), c = strData(902, 'r', 64); return { numbers: false, data: customData({ ...a.effect, ...b.effect, ...c.effect }, { ...a.assets, ...b.assets, ...c.assets }), loadJson: url => [a, b, c].find(item => Object.values(item.assets).includes(url)).json, loadImage: () => new Promise(() => {}) }; })(),
+    'asset-cap': [(() => { const a = strData(900, 'p', 64), b = strData(901, 'q', 64), c = strData(902, 'r', 64); return { numbers: false, data: customData({ ...a.effect, ...b.effect, ...c.effect }, { ...a.assets, ...b.assets, ...c.assets }), loadJson: url => [a, b, c].find(item => Object.values(item.assets).includes(url)).json, loadImage: () => new Promise(() => {}) }; })(),
       async h => { for (const id of [900, 901, 902]) { h.eye.effect(id, 20); await settled(); } }],
-    ['missing-asset', {}, async h => { const id = Number(realData.missing[0].refs[0].split('/')[0]); h.eye.effect(id, 20); h.eye.effect(id, 20); await settled(); }],
-    ['webgl2', { webgl: false }, async h => { h.attack({ ty: 10 }); h.step(1); await settled(); }],
-  ]) behavior(`FX real app forwards ${code} to observability once`, async mount => {
-    const h = mount({ ...options, open: false }), app = attachOdinApp(h);
+    'missing-asset': [{}, async h => { const id = Number(realData.missing[0].refs[0].split('/')[0]); h.eye.effect(id, 20); h.eye.effect(id, 20); await settled(); }],
+    'webgl2': [{ webgl: false }, async h => { h.attack({ ty: 10 }); h.step(1); await settled(); }],
+  })) behavior(`FX real app forwards ${code} to observability once`, async mount => {
+    const h = mount(Object.assign({}, options, { open: false })), app = attachOdinApp(h);
     h.eye.open(false); h.step(1); await settled();
     await reach(h, app, code, () => act(h));
   });
@@ -237,16 +240,18 @@ export function registerReviewCases(behavior) {
   });
   // M58 cells. Existing features never depend on FX loading.
   async function everythingElseWorks(h) {
-    const before = { cues: h.cues.length, numbers: h.eye.damageLayer().children.length, sounds: h.sounds.length };
+    const kinds = kind => h.cues.filter(cue => cue.kind === kind).length;
+    const before = { cues: h.cues.length, numbers: h.eye.damageLayer().children.length, sounds: h.sounds.length, motions: kinds('motion'), swings: kinds('sound') };
     h.attack({ ty: 10 }); h.step(1); await settled(); h.step(1);
     assert.ok(h.cues.length > before.cues, 'cues still flow');
-    assert.ok(h.cues.some(cue => cue.kind === 'motion' || cue.kind === 'setAction' || cue.kind === 'hit'), 'the attack action still flows');
+    assert.equal(kinds('motion'), before.motions + 1, 'the attack action still flows');
+    assert.equal(kinds('sound'), before.swings + 1, 'the attack sound still flows');
     assert.ok(h.eye.damageLayer().children.length > before.numbers, 'numbers still appear');
     assert.equal(h.eye.state().running, true);
     return before;
   }
   behavior('FX a preheat that fails leaves cues, the attack, numbers and sound working', async mount => {
-    const h = mount({ preheat: 'product', loadImage: () => Promise.reject(new Error('fixture')) });
+    const h = mount({ attackSound: true, preheat: 'product', loadImage: () => Promise.reject(new Error('fixture')) });
     await settled(); h.step(1);
     const before = await everythingElseWorks(h);
     assert.equal(h.sounds.length, before.sounds + 1, 'the sound does not depend on the texture');
@@ -254,7 +259,7 @@ export function registerReviewCases(behavior) {
     assert.equal(failCode(h, 'asset-load').length, 3);
   });
   behavior('FX a STR whose JSON fails leaves after one frame, not at the five second cap, and the rest works', async mount => {
-    const f = strFixture(), h = mount({ data: f.data, loadJson: () => Promise.reject(new Error('fixture')) });
+    const f = strFixture(), h = mount({ attackSound: true, data: f.data, loadJson: () => Promise.reject(new Error('fixture')) });
     assert.equal(h.eye.effect(900, 20), 1);
     await settled(); h.step(1);
     assert.equal(h.stats().active, 0);
@@ -262,7 +267,7 @@ export function registerReviewCases(behavior) {
     await everythingElseWorks(h);
   });
   behavior('FX a STR texture that fails retires its effect and the rest works', async mount => {
-    const f = strFixture(), h = mount({ data: f.data, loadJson: () => f.json, loadImage: url => url.endsWith('a.png') ? Promise.reject(new Error('fixture')) : image(url) });
+    const f = strFixture(), h = mount({ attackSound: true, data: f.data, loadJson: () => f.json, loadImage: url => url.endsWith('a.png') ? Promise.reject(new Error('fixture')) : image(url) });
     assert.equal(h.eye.effect(900, 20), 1);
     await settled(); await settled(); h.step(100);
     assert.equal(h.stats().active, 0);
@@ -273,7 +278,7 @@ export function registerReviewCases(behavior) {
     const keep = globalThis[script];
     delete globalThis[script];
     t.after(() => { globalThis[script] = keep; });
-    const h = mount({ preheat: 'product' });
+    const h = mount({ attackSound: true, preheat: 'product' });
     assert.equal(h.eye.isOpen(), true);
     await everythingElseWorks(h);
     assert.equal(h.stats().active, 0); assert.equal(h.gpu.draws.length, 0);
@@ -414,7 +419,7 @@ export function registerReviewCases(behavior) {
     h.attack({ ty: 10 }); h.step(1); h.step(1);
     assert.equal(h.gpu.draws.length - draws, 12);
   });
-  behavior('FX a cue that throws keeps the rest of its batch and the other subscribers', async mount => {
+  behavior('FX a cue that throws keeps the rest of its batch', async mount => {
     const h = mount(), fixtureCue = h.eye.onCombatCue;
     let thrown = 0;
     h.eye.onCombatCue = cue => { if (cue.eventId === 'a' && cue.kind === 'hit') { thrown++; throw new Error('fixture cue'); } return fixtureCue(cue); };

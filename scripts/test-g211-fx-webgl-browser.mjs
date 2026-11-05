@@ -52,7 +52,7 @@ void test('FX a real WebGL2 context lost and restored pauses, rebuilds and draws
     await drawsAgain(page);
 
     assert.equal(await page.evaluate(() => f.context().getError()), 0, 'no GL error after the rebuild');
-    assert.deepEqual(await page.evaluate(() => f.diagnoses), [], 'a pause is not reported as a failure');
+    assert.deepEqual(await page.evaluate(() => f.diagnoses), [['context-lost', 'webgl2']], 'a pause leaves one trace (a context that never returns would otherwise vanish) and no failure');
     assert.deepEqual(errors, []);
     await page.evaluate(() => f.eye.close());
     assert.deepEqual(await page.evaluate(() => { const c = document.querySelector('.odin-eye-fx'), s = f.stats().gl; return { w: c.width, h: c.height, programs: s.programs, textures: s.textures }; }), { w: 1, h: 1, programs: 0, textures: 0 });

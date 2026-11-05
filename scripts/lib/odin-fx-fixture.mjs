@@ -63,7 +63,7 @@ export function typedGl({ onDraw, quiet = () => false } = {}) {
 
 // Default: the engine's own preheat list, as the product runs. preheat: [] is an explicit opt-out for a case whose load timing or resource counts start from nothing.
 export function mountFx({ data, loadImage = url => image(url), loadJson, webgl = true, missingApi,
-  onDraw, onLive, open = true, numbers = true, preheat = 'product' } = {}) {
+  onDraw, onLive, open = true, numbers = true, preheat = 'product', attackSound = false } = {}) {
   const idleQueue = [];
   const p = fixtureModule.exports.fixture(), gpu = typedGl({ onDraw }), sounds = [], diagnoses = [], cues = [], timelineFrames = [], sink = { diagnose: null };
   const originals = new Map(Object.keys(p.globals).map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
@@ -97,7 +97,10 @@ export function mountFx({ data, loadImage = url => image(url), loadJson, webgl =
   const numeric = createDamageFxView({ document: p.document, now: p.options.now,
     requestFrame: p.options.requestAnimationFrame, logLayer: () => p.log, eyeLayer: eye.damageLayer,
     project: eye.projectDamage, layers: () => ({ log: false, eye: numbers }) });
-  const timeline = createCombatTimeline({ delayMs: 0, clock: { now: p.options.now, requestFrame: callback => timelineFrames.push(callback) } });
+  // attackSound: the attacker's look carries one swing sound, so the timeline dispatches a real sound cue (combat-timeline actSoundCues).
+  const swingLook = { layers: { body: { attack: { frames: 2, delayMs: 50, events: [{ frame: 0, file: 'atk' }] } } } };
+  const timeline = createCombatTimeline({ delayMs: 0, clock: { now: p.options.now, requestFrame: callback => timelineFrames.push(callback) },
+    profile: entity => attackSound && entity === 10 ? swingLook : null, diagnose: (...args) => sink.timeline?.(...args) });
   timeline.subscribe(cue => { cues.push(cue); eye.onCombatCue(cue); if (numbers) numeric.onCue(cue); });
   let eventSequence = 0;
   function attack(facts = {}, eventId = `fixture:${++eventSequence}`) {
