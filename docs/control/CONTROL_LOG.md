@@ -1,3 +1,11 @@
+## 2026-11-05 11:28:57 (UTC+8) G8L-211 S14a W-FX-ENGINE R2 STOPPED — PR #577
+
+- 本輪：只量測工具相容性與capture基線對照；沿用R1 head4f713831b的27道綠閘門、Vitest330、FX49與10mutants。產品與既有測試零改動，未重跑完整組。model=gpt-6.1-sol；effort未提供，不猜測。
+- 效能：逐位元複製a0v3 r7 analyzer/page，driver只換repo路徑；一筆四輪空對空試跑在載入appearance-raw-schema.mjs即ERR_MODULE_NOT_FOUND，未起browser、零樣本。工具B臂硬接紙娃娃，缺eye/ATTACK_ACT/FX兩pass、96滿載與20cold-context掛點；依R2明文停在該點，不補模組、不造第三套、不改產品；AA/ABAB/cold/stress均UNKNOWN。synthetic selftest rc0不當效能證據。
+- Capture：同一未改umbrella在獨立detached origin/main6d5ef773b跑一次，已GATE-IDLE；三個/ro/404清單完全相同、normalized console error無新增、page/server errors皆0。main無FX，desktop等待FX逾時，rc1、零正式capture；head仍沿用R1三圖。四個head-only隨機theme媒體404及teardown差異未完整對照，不能報全頁PASS。臨時main worktree已用safe-rm-wt清除，未碰共用依賴目標。
+- 分支：feat/G8L-211-odin-fx-engine，head4f713831b236433c9a197b4c852b15a813c36431與遠端相同；fetch main仍6d5ef773b，產品零變更故依工作單不push；未等CI、未合併、未部署、未啟rAthena、未碰DB/runtime。全專案進行中分支數未確認。
+- 證據：E:/codex-task-data/g211-odin-fx-engine/REPORT.md、REPORT-R2.md、ALL-GATES.md、r2-evidence.json、r2-tool-trial-direct.log、browser/capture-r2-main/。下一步中控提供已核准FX workload adapter與capture無FX基線掛點；Native #187未合前PR577不准合。R2 STOPPED非DONE；LINEAR_SYNC=DEFERRED，無connector，交中控同文同步；此為當下結果，不補造START。日誌自身commit/push待執行，另報收據。
+
 ## 2026-11-05 11:14:27 (UTC+8) G8L-211 S14a W-FX-ENGINE STOPPED — draft PR #577
 
 - 工作：STR／3D WebGL2離屏特效核心，F11打怪火花、F12專用光芒與既有combat-audio效果音入口；保留eye Canvas2D、S13數字與LOG。每幀單快照／人物前後兩趟；active96、cache/dedupe128、最長5秒；close/destroy/expiry釋放GL。S9資料由產生器產出，44undefined／4missing整效果跳過，不造替代圖。
