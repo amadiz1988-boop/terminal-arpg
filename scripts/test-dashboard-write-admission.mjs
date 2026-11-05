@@ -59,6 +59,15 @@ async function fixture(t, { realClock = false, eventLoopDelaySample = () => ({ m
   return { sql, blocker, release, statements, queue, metrics, writes: () => writes };
 }
 const settle = promise => promise.then(value => ({ value }), error => ({ error }));
+// A refusal is immediate. Real-time bound (setImmediate and performance are not mocked): no refusal in 2s = not enforced.
+const refusedWithin2s = async promise => {
+  let done = false;
+  const outcome = settle(promise).then(result => { done = true; return result; });
+  const start = performance.now();
+  while (!done && performance.now() - start < 2000) await new Promise(resolve => setImmediate(resolve));
+  if (!done) assert.fail('key limit not enforced');
+  return outcome;
+};
 const flush = async () => { for (let i = 0; i < 32; i++) await Promise.resolve(); };
 
 async function health(queue, metrics) {
@@ -113,7 +122,7 @@ test('production sampler wiring reads only max and follows the health reset wind
     queue.run('char:1', () => { begun.resolve(); return release.promise; }));
   await begun.promise;
   const waiting = settle(queue.run('account:private', () => 'stored'));
-  const refuse = () => settle(gate.dispatch({ method: 'POST', path: '/api/preferences' }, () =>
+  const refuse = () => refusedWithin2s(gate.dispatch({ method: 'POST', path: '/api/preferences' }, () =>
     queue.run('account:private', () => assert.fail('refused work must not start'))));
   assert.equal((await refuse()).error.reason, 'keyed');
   let event = (await health(queue, metrics)).observability.recentEvents.at(-1);

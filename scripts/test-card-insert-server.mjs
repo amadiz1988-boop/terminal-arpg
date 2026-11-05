@@ -45,7 +45,7 @@ async function fixture({inventory = [CARD, ARMOR], table = commandTable, mutatio
     json: (response, status, body) => {response.writeHead(status, {'content-type': 'application/json'}); response.end(JSON.stringify(body));},
     isAdminSurfaceHost: () => false, supportContextView: () => null,
     discordAccountAuth: {view: async () => ({})}, googleAccountAuth: {view: async () => ({})},
-    queryCharacter: async () => ({charId: 7}), accountCharacterReleaseUsed: async () => false,
+    queryCharacter: async () => ({charId: 7}), pushReadModel: {snapshot: () => null}, accountCharacterReleaseUsed: async () => false,
     accountHasPassword: async () => true, characterAutonomyEligibility: () => ({}),
     publicObservationPolicy: () => ({}), webExperienceTelemetry: {publicConfig: () => ({})},
   };
