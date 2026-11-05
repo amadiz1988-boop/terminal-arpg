@@ -255,7 +255,7 @@
     }
     // Numeric admission belongs to the shell, not the optional actor module.
     const syncActor = () => scene?.setActive(!st.destroyed && st.opened && st.wanted && visible());
-    const syncScene = () => { syncDamageWindow(); syncActor(); };
+    const syncScene = () => { syncDamageWindow(); syncActor(); if (st.opened) fx?.preload(); }; // Runs on open/resume/resize, never inside a frame.
     if (options.scene) void Promise.resolve(options.scene).then(value => {
       if (st.destroyed) { value?.destroy?.(); return; }
       scene = value; syncActor();

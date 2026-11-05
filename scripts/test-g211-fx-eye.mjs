@@ -10,6 +10,7 @@ import { renderOdinFxData, generate } from './generate-odin-fx-data.mjs';
 import { createEffectSound, createSoundOutput } from '../ops/ro-stack/dashboard/combat-audio.mjs';
 import { dashboardAssetVersions } from './gen-dashboard-asset-versions.mjs';
 import { attachOdinApp } from './lib/odin-fx-app-fixture.mjs';
+import { registerSharedGlCases } from './lib/odin-fx-shared-gl-cases.mjs';
 
 const fixtureModule = { exports: {} };
 vm.runInNewContext(ts.transpileModule(readFileSync(new URL('../tests/ops/odin-eye-fixture.ts', import.meta.url), 'utf8'), {
@@ -166,7 +167,7 @@ for (const phase of ['cached-before-trigger', 'resolve-after-trigger', 'resolve-
     } else if (phase === 'load-failure') {
       h.step(1); assert.equal(h.stats().active, 0); assert.equal(h.stats().pending, 0);
       assert.equal(h.gpu.draws.length, 0); assert.equal(h.diagnoses.filter(([code]) => code === 'asset-load').length, 1);
-      assert.equal(h.eye.damageLayer().children.length, 1); assertBalanced(h);
+      assert.equal(h.eye.damageLayer().children.length, 1); h.eye.close(); assertBalanced(h);
     } else {
       h.step(1); assert.equal(h.gpu.draws.length, 0); assert.equal(h.stats().pending, 1);
       assert.equal(h.eye.damageLayer().children.length, 1, 'a held texture must not block numbers');
@@ -177,7 +178,7 @@ for (const phase of ['cached-before-trigger', 'resolve-after-trigger', 'resolve-
         assert.equal(h.stats().effects[0].start, hit(h).t, 'loading must not restart the lifetime');
       } else {
         assert.equal(h.stats().active, 0); assert.equal(h.gpu.draws.length, 0); assert.equal(loaded.closed, 1);
-        assert.equal(h.stats().assets, 0); assertBalanced(h);
+        assert.equal(h.stats().assets, 0); h.eye.close(); assertBalanced(h);
       }
     }
   });
@@ -287,14 +288,15 @@ behavior('FX a reused instance starts clean after a full cap of STR layers', asy
 });
 behavior('FX retired instances return to the free list and the next hit takes them', async mount => {
   const h = mount();
+  assert.equal(h.stats().free, 96, 'the full cap is allocated at eye open, outside any frame');
   await visibleAttack(h, { ty: 10 });
-  assert.equal(h.stats().free, 0);
+  assert.equal(h.stats().free, 84);
   h.step(400);
-  assert.equal(h.stats().active, 0); assert.equal(h.stats().free, 12, 'expiry keeps the instances');
+  assert.equal(h.stats().active, 0); assert.equal(h.stats().free, 96, 'expiry keeps the instances');
   await visibleAttack(h, { ty: 10 });
-  assert.equal(h.stats().active, 12); assert.equal(h.stats().free, 0, 'the next critical takes them instead of allocating');
+  assert.equal(h.stats().active, 12); assert.equal(h.stats().free, 84, 'the next critical takes them instead of allocating');
   h.step(400);
-  assert.equal(h.stats().free, 12, 'never more than one hit needed');
+  assert.equal(h.stats().free, 96, 'the pool never grows past the cap');
   h.eye.close();
   assert.equal(h.stats().free, 0, 'closing the eye drops the pool');
 });
@@ -346,6 +348,7 @@ for (const boundary of ['close', 'hidden', 'destroy']) behavior(`FX lifecycle ${
   assertBalanced(h); assert.equal(valid(), false, 'a delayed effect sound must not cross the lifetime boundary');
   const draws = h.gpu.draws.length; h.step(1); assert.equal(h.gpu.draws.length, draws);
 });
+registerSharedGlCases(behavior);
 behavior('FX lifecycle expiry drops the instance and keeps its textures for reuse', async mount => {
   const h = mount(); await visibleAttack(h, { ty: 10 });
   const valid = h.sounds[0].valid;

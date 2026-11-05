@@ -23,8 +23,9 @@ export const settled = () => new Promise(resolve => setImmediate(resolve));
 export function deferred() { let resolve, reject; const promise = new Promise((a, b) => { resolve = a; reject = b; }); return { promise, resolve, reject }; }
 export const image = url => ({ url, width: 8, height: 8, closed: 0, close() { this.closed++; } });
 
-export function typedGl({ onDraw } = {}) {
-  const calls = [], draws = [], live = new Map(), resources = {}, images = new Map();
+// quiet(): a frame under an allocation guard; the double then records nothing of its own.
+export function typedGl({ onDraw, quiet = () => false } = {}) {
+  const calls = [], draws = [], live = new Map(), resources = {}, images = new Map(), gpuQuietDraws = { count: 0 };
   let serial = 0, boundTexture, vertices, rgba, blending;
   const gl = {};
   // Explicit WebGL2 subset. An undeclared API remains undefined; no permissive Proxy.
@@ -36,7 +37,7 @@ export function typedGl({ onDraw } = {}) {
     'TEXTURE_WRAP_T', 'CLAMP_TO_EDGE', 'RGBA', 'UNSIGNED_BYTE', 'COLOR_BUFFER_BIT', 'DEPTH_TEST',
     'CULL_FACE', 'BLEND', 'FUNC_ADD', 'TEXTURE0', 'TRIANGLE_STRIP'];
   constants.forEach((name, index) => { gl[name] = index; });
-  const record = (name, args) => calls.push([name, args.map(a => ArrayBuffer.isView(a) ? Array.from(a) : a)]);
+  const record = (name, args) => { if (!quiet()) calls.push([name, args.map(a => ArrayBuffer.isView(a) ? Array.from(a) : a)]); };
   for (const kind of ['Texture', 'Buffer', 'Program', 'Shader', 'VertexArray']) {
     resources[kind] = { created: 0, deleted: 0 };
     gl[`create${kind}`] = (...args) => { const handle = { kind, id: ++serial }; live.set(handle, kind); resources[kind].created++; record(`create${kind}`, args); return handle; };
@@ -56,8 +57,8 @@ export function typedGl({ onDraw } = {}) {
   gl.bufferSubData = (...args) => { assert.equal(args[2].constructor.name, 'Float32Array'); assert.equal(args[2].length, 16); vertices = Array.from(args[2]); record('bufferSubData', args); };
   gl.uniform4fv = (...args) => { rgba = Array.from(args[1]); record('uniform4fv', args); };
   gl.blendFuncSeparate = (...args) => { blending = [...args]; record('blendFuncSeparate', args); };
-  gl.drawArrays = (...args) => { assert.deepEqual(args, [gl.TRIANGLE_STRIP, 0, 4]); draws.push({ vertices: [...vertices], color: [...rgba], blend: [...blending], image: images.get(boundTexture), texture: boundTexture }); record('drawArrays', args); onDraw?.(); };
-  return { gl, calls, draws, live, resources, images };
+  gl.drawArrays = (...args) => { assert.deepEqual(args, [gl.TRIANGLE_STRIP, 0, 4]); if (quiet()) { gpuQuietDraws.count++; return; } draws.push({ vertices: [...vertices], color: [...rgba], blend: [...blending], image: images.get(boundTexture), texture: boundTexture }); record('drawArrays', args); onDraw?.(); };
+  return { gl, calls, draws, live, resources, images, quietDraws: gpuQuietDraws };
 }
 
 // preheat: [] keeps a matrix case's load timing its own; 'product' leaves the engine's default list in force.
@@ -72,6 +73,10 @@ export function mountFx({ data, loadImage = url => image(url), loadJson, webgl =
   let fxCanvas;
   function decorateCanvas(canvas) {
     const context = canvas.getContext();
+    canvas.listeners = new Map();
+    canvas.addEventListener = (type, fn) => canvas.listeners.set(type, fn);
+    canvas.removeEventListener = type => canvas.listeners.delete(type);
+    canvas.fire = (type, event = {}) => canvas.listeners.get(type)?.(event);
     context.drawImage = (...args) => { p.calls.push(['drawImage', args]); };
     canvas.getContext = kind => {
       if (kind === 'webgl2') { fxCanvas = canvas; return webgl ? gpu.gl : null; }

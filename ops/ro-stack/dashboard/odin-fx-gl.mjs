@@ -18,8 +18,8 @@
     out vec4 outColor;
     void main() { outColor = texture(uTexture, vUv) * uColor; }`;
 
-  function create({ makeCanvas, diagnose = () => {}, maxBytes = Infinity } = {}) {
-    let canvas = null, gl = null, enabled = false, destroyed = false;
+  function create({ makeCanvas, diagnose = () => {}, maxBytes = Infinity, onLost = () => {}, onRestored = () => {} } = {}) {
+    let canvas = null, gl = null, enabled = false, destroyed = false, lost = false;
     let program = null, buffer = null, vao = null, viewport, color, sampler;
     let usedBytes = 0, bound = null, dirty = false, sceneWidth = 0, sceneHeight = 0;
     const textures = new Map(), vertices = new Float32Array(16), lastColor = new Float32Array(4);
@@ -47,12 +47,26 @@
       gl.DST_COLOR, gl.ONE_MINUS_DST_COLOR, gl.SRC_ALPHA_SATURATE, null, null,
       gl.CONSTANT_COLOR, gl.ONE_MINUS_CONSTANT_ALPHA, gl.ONE_MINUS_CONSTANT_COLOR, gl.CONSTANT_ALPHA] : [];
 
+    function forgetSent() { sceneWidth = sceneHeight = 0; stateSent = false; srcBlend = dstBlend = -1; }
+    // RBL Renderer/Renderer.js:147-148,190-197,218. Every handle died with the context, so nothing is deleted: the next prepare/upload rebuilds them.
+    function contextLost(event) {
+      event.preventDefault?.();
+      lost = true; dirty = false; bound = null; usedBytes = 0;
+      textures.clear();
+      buffer = vao = program = null; forgetSent();
+      onLost();
+    }
+    function contextRestored() { lost = false; onRestored(); }
+    if (enabled) {
+      canvas.addEventListener?.('webglcontextlost', contextLost);
+      canvas.addEventListener?.('webglcontextrestored', contextRestored);
+    }
     function releaseProgram() {
       if (!gl) return;
       if (buffer) { gl.deleteBuffer(buffer); buffer = null; counts.buffersDeleted++; }
       if (vao) { gl.deleteVertexArray(vao); vao = null; }
       if (program) { gl.deleteProgram(program); program = null; counts.programsDeleted++; }
-      sceneWidth = sceneHeight = 0; stateSent = false; srcBlend = dstBlend = -1;
+      forgetSent();
     }
     function shader(type, source) {
       const result = gl.createShader(type);
@@ -64,7 +78,7 @@
       } catch (error) { gl.deleteShader(result); throw error; }
     }
     function prepare() {
-      if (!enabled || destroyed || gl.isContextLost?.()) return false;
+      if (!enabled || destroyed || lost) return false;
       if (program) return true;
       let vs, fs;
       try {
@@ -156,14 +170,14 @@
     }
     // The eye sizes the backing store with its other layers; vertices stay in scene units.
     function begin(width, height) {
-      if (!program || !enabled || destroyed || gl.isContextLost?.()) return false;
+      if (!program || !enabled || destroyed || lost) return false;
       gl.viewport(0, 0, canvas.width, canvas.height); gl.clear(gl.COLOR_BUFFER_BIT); dirty = true;
       if (width !== sceneWidth || height !== sceneHeight) { sceneWidth = width; sceneHeight = height; gl.uniform2f(viewport, width, height); }
       return true;
     }
     // A frame with nothing to draw must not leave the previous effects on the visible layer.
     function wipe() {
-      if (!dirty || !enabled || destroyed || gl.isContextLost?.()) return;
+      if (!dirty || !enabled || destroyed || lost) return;
       gl.clear(gl.COLOR_BUFFER_BIT); dirty = false;
     }
     // quad and uv are four interleaved XY pairs in TRIANGLE_STRIP order; RGBA is unpremultiplied.
@@ -199,9 +213,10 @@
       textures.clear(); usedBytes = 0; bound = null;
       wipe(); releaseProgram();
     }
-    return { get enabled() { return enabled && !destroyed; }, get canvas() { return enabled && !destroyed ? canvas : null; },
-      begin, draw, wipe, retain, warm, release, collect, clear, destroy() { clear(); destroyed = true; },
-      stats() { return { enabled: enabled && !destroyed, textures: textures.size, textureBytes: usedBytes,
+    return { get enabled() { return enabled && !destroyed && !lost; }, get canvas() { return enabled && !destroyed ? canvas : null; },
+      prepare, begin, draw, wipe, retain, warm, release, collect, clear,
+      destroy() { clear(); destroyed = true; canvas?.removeEventListener?.('webglcontextlost', contextLost); canvas?.removeEventListener?.('webglcontextrestored', contextRestored); },
+      stats() { return { enabled: enabled && !destroyed && !lost, textures: textures.size, textureBytes: usedBytes,
         references: [...textures.values()].reduce((sum, entry) => sum + entry.refs, 0),
         programs: program ? 1 : 0, buffers: buffer ? 1 : 0, ...counts }; } };
   }

@@ -27,8 +27,9 @@
     const { project = () => null, cell = 1, selfId = () => null, playEffect = () => {}, diagnose = () => {},
       random = Math.random, now = () => globalThis.performance?.now?.() ?? Date.now() } = options;
     const data = options.data ?? globalThis.roOdinFxData ?? { effects: {}, assets: {} };
-    const active = [], free = [], spriteUrls = new Map(), cache = new Map(), events = new Map(), hits = new Map(), diagnostics = new Set(), anchors = new Map();
-    const gl = globalThis.roOdinFxGl?.create({ makeCanvas: options.makeCanvas, diagnose: report, maxBytes: LIMIT.textureBytes });
+    const active = [], free = [], kinds = new Map(), cache = new Map(), events = new Map(), hits = new Map(), diagnostics = new Set(), anchorKeys = [], anchorPoints = [];
+    const gl = globalThis.roOdinFxGl?.create({ makeCanvas: options.makeCanvas, diagnose: report, maxBytes: LIMIT.textureBytes,
+      onLost: reset, onRestored: () => { if (wanted) preload(); } });
     // F11/F12 are the only effects S14a triggers. Their files are named by the descriptors, not hand-listed here.
     const warmIds = options.preheat ?? [0, 1];
     // iOS Safari has no requestIdleCallback; a task of its own still keeps the cleanup out of the rAF callback.
@@ -41,7 +42,7 @@
       missingByEffect.get(id).add(item.path);
     }
     const before = [], after = [];
-    let destroyed = false, generation = 0, dropped = 0, sequence = 0, frame = -1, width = 1, height = 1;
+    let destroyed = false, wanted = false, generation = 0, dropped = 0, sequence = 0, frame = -1, width = 1, height = 1, beforeCount = 0, afterCount = 0, anchorCount = 0;
     let lastTick = null, passMask = 0, began = false, lastSweep = null, warmLeft = LIMIT.warmFrames, warmUrls = null, sweeping = false;
     const enabled = () => !destroyed && !!gl?.enabled;
     function report(code, detail) {
@@ -69,12 +70,10 @@
     // EffectManager.js:517-523 only reads it per effect for the distance cull). The top-down view has fixed axes: +x = cell right, +y and +z = cell up.
     function anchorOf(instance) {
       const key = instance.d.attachedEntity ? instance.entity : instance.held ?? instance.entity;
-      let anchor = anchors.get(key);
-      if (anchor === undefined) {
-        anchor = projectAt(instance, ZERO);
-        if (!point(anchor)) anchor = null;
-        anchors.set(key, anchor);
-      }
+      for (let n = 0; n < anchorCount; n++) if (anchorKeys[n] === key) return anchorPoints[n];
+      let anchor = projectAt(instance, ZERO);
+      if (!point(anchor)) anchor = null;
+      anchorKeys[anchorCount] = key; anchorPoints[anchorCount++] = anchor;
       return anchor;
     }
     function closeValue(value) { if (typeof value?.close === 'function') value.close(); }
@@ -118,53 +117,61 @@
       }).then(value => {
         if (destroyed || gen !== generation || entry.cancelled || cache.get(key) !== entry) { closeValue(value); return; }
         entry.value = value; entry.state = 'ready';
+        publish(entry);
       }, () => {
-        if (!entry.cancelled && gen === generation) { entry.state = 'failed'; report('asset-load', url); }
+        if (!entry.cancelled && gen === generation) { entry.state = 'failed'; report('asset-load', url); publish(entry); }
       });
       return entry;
     }
-    function asset(instance, url, kind) {
-      const key = assetKey(url, kind);
-      if (instance.assets.has(key)) return instance.assets.get(key);
+    // RBL Renderer/Effects/StrEffect.js:278-296 loads at construction, :332-337 render only reads the file cache. A STR's JSON resolves outside any frame, so does its texture list.
+    function publish(entry) {
+      if (entry.kind !== 'json') return;
+      for (let n = 0; n < active.length; n++) if (active[n].json === entry) readyStr(active[n]);
+    }
+    function acquire(instance, url, kind) {
       const entry = cached(url, kind);
       if (!entry) { instance.failed = true; return null; }
-      entry.refs++; instance.assets.set(key, entry); return entry;
+      entry.refs++; return entry;
+    }
+    function letGo(entry, tick) {
+      if (--entry.refs) return;
+      if (entry.state === 'pending') removeAsset(entry); else entry.lastUsed = tick;
     }
     function texture(instance, name) {
       const url = data.assets?.[norm(name)];
       if (!url) { instance.failed = true; report('missing-asset', norm(name)); return null; }
-      return textureUrl(instance, url);
+      return textureEntry(instance, url);
     }
-    function textureUrl(instance, url) {
-      if (!instance.images.has(url)) {
-        if (instance.images.size >= LIMIT.textures) { instance.failed = true; report('texture-cap', instance.effectId); return null; }
-        const entry = asset(instance, url, 'image');
-        if (entry) instance.images.set(url, entry);
-      }
-      return url;
+    function textureEntry(instance, url) {
+      for (let n = 0; n < instance.imageCount; n++) if (instance.images[n].url === url) return instance.images[n];
+      if (instance.imageCount >= LIMIT.textures) { instance.failed = true; report('texture-cap', instance.effectId); return null; }
+      const entry = acquire(instance, url, 'image');
+      if (entry) instance.images[instance.imageCount++] = entry;
+      return entry;
     }
+    // No Map per instance: Map.clear allocates a new table, and these lists are at most LIMIT.textures long.
     function release(instance) {
       if (instance.dead) return;
       instance.dead = true; instance.ready = false;
       const tick = now();
-      for (const url of instance.gpu.keys()) gl.release(url, tick);
-      instance.gpu.clear();
-      for (const entry of instance.assets.values()) {
-        if (--entry.refs) continue;
-        if (entry.state === 'pending') removeAsset(entry); else entry.lastUsed = tick;
-      }
-      instance.assets.clear(); instance.images.clear();
+      for (let n = 0; n < instance.retained; n++) gl.release(instance.images[n].url, tick);
+      for (let n = 0; n < instance.imageCount; n++) { letGo(instance.images[n], tick); instance.images[n] = null; }
+      if (instance.json) letGo(instance.json, tick);
+      instance.imageCount = instance.retained = 0;
     }
     function blankInstance() {
-      return { effectId: 0, entity: null, relatedToSelf: false, start: 0, end: 0, hardEnd: 0, d: null, held: null, order: -1,
+      const instance = { effectId: 0, entity: null, relatedToSelf: false, start: 0, end: 0, hardEnd: 0, d: null, held: null, order: -1,
         ready: false, dead: true, failed: false, uploaded: false, str: null, json: null, materials: null, texturePath: '',
-        assets: new Map(), images: new Map(), gpu: new Map(), files: [], commands: [], spare: [],
+        images: [], imageCount: 0, retained: 0, files: [], fileCount: 0, commands: [], commandCount: 0,
         sprite: { posx: new Float64Array(2), posy: new Float64Array(2), posz: new Float64Array(2), offsetx: new Float64Array(2), offsety: new Float64Array(2),
           sizeX: new Float64Array(2), sizeY: new Float64Array(2), angle: 0, alpha: 1, spark: 1, rotateLate: 0, retreatX: 0, retreatY: 0 } };
+      command(instance, 0);
+      return instance;
     }
     function resetInstance(i) {
       i.ready = i.failed = i.uploaded = false; i.str = i.json = i.materials = i.d = i.held = i.entity = null; i.texturePath = '';
-      i.files.length = i.commands.length = 0;
+      for (let n = 0; n < i.fileCount; n++) i.files[n] = null;
+      i.fileCount = i.commandCount = 0;
     }
     // Not in RBL (Renderer/EffectManager.js:828,832 `new TwoDEffect`/`new ThreeDEffect` for every effect): added here for phone GC. `dead` stays true while pooled.
     function retire(instance) {
@@ -179,30 +186,38 @@
         if (!b || (b.relatedToSelf && !a.relatedToSelf) || (a.relatedToSelf === b.relatedToSelf &&
           (a.start < b.start || (a.start === b.start && a.order < b.order)))) victim = i;
       }
-      retire(active[victim]); active.splice(victim, 1); dropped++;
+      retire(active[victim]);
+      for (let n = victim + 1; n < active.length; n++) active[n - 1] = active[n];
+      active.length--; dropped++;
     }
     // RBL Renderer/Effects/ThreeDEffect.js:81-456 (randBetween :139,:188) / TwoDEffect.js:53-460 constructors, sampled once per instance, never per draw pass.
-    function axis(d, keys, integer, out) {
-      let a = num(d[keys.start]), b = num(d[keys.end]);
-      if (d[keys.name]) a = b = d[keys.name];
-      if (d[keys.rand]) a = b = roll(-d[keys.rand], d[keys.rand], integer);
-      if (d[keys.diff]) {
-        a = roll(-d[keys.diff], d[keys.diff], integer);
-        b = roll(-d[keys.diff], d[keys.diff], integer);
+    function axis(plan, integer, out) {
+      let a = plan.start, b = plan.end;
+      if (plan.fixed) a = b = plan.fixed;
+      if (plan.rand) a = b = roll(-plan.rand, plan.rand, integer);
+      if (plan.diff) {
+        a = roll(-plan.diff, plan.diff, integer);
+        b = roll(-plan.diff, plan.diff, integer);
       }
-      if (d[keys.startRand]) {
-        const radius = d[keys.startRand], middle = num(d[keys.startMiddle]);
-        a = roll(middle - radius, middle + radius, integer);
-      }
-      if (d[keys.endRand]) {
-        const radius = d[keys.endRand], middle = num(d[keys.endMiddle]);
-        b = roll(middle - radius, middle + radius, integer);
-      }
+      if (plan.startRand) a = roll(plan.startMiddle - plan.startRand, plan.startMiddle + plan.startRand, integer);
+      if (plan.endRand) b = roll(plan.endMiddle - plan.endRand, plan.endMiddle + plan.endRand, integer);
       out[0] = a; out[1] = b;
     }
+    // Built once per effect definition, as RBL inits each effect class once (Renderer/EffectManager.js:508-511). Cache key of a binding: this kind + its file name;
+    // the file path resolves to a URL on every spawn, so a changed asset URL takes effect at the next spawn. Holds no GL handle: textures are shared by URL in gl.
+    function kindOf(d) {
+      let kind = kinds.get(d);
+      if (kind) return kind;
+      const names = (d.fileList?.length ? d.fileList : [d.file]).map(String);
+      kind = { axes: AXES.map(keys => ({ out: keys.name, fixed: d[keys.name], start: num(d[keys.start]), end: num(d[keys.end]), rand: d[keys.rand], diff: d[keys.diff],
+        startRand: d[keys.startRand], startMiddle: num(d[keys.startMiddle]), endRand: d[keys.endRand], endMiddle: num(d[keys.endMiddle]) })),
+      names, paths: names.map(name => name.includes('%d') ? null : norm(`data/texture/${name}`)) };
+      kinds.set(d, kind);
+      return kind;
+    }
     function prepareSprite(instance, duplicate, choice) {
-      const d = instance.d, is2D = d.type === '2D', s = instance.sprite;
-      for (let n = 0; n < AXES.length; n++) axis(d, AXES[n], is2D, s[AXES[n].name]);
+      const d = instance.d, is2D = d.type === '2D', s = instance.sprite, kind = kindOf(d);
+      for (let n = 0; n < kind.axes.length; n++) axis(kind.axes[n], is2D, s[kind.axes[n].out]);
       let sx = d.size || 1, sy = sx, ex = sx, ey = sy;
       if (!is2D && d.sizeDelta) sx = sy = ex = ey = sx + d.sizeDelta * duplicate;
       if (d.sizeStart) sx = sy = d.sizeStart;
@@ -233,16 +248,13 @@
         const dx = s.posx[1] - s.posx[0], dy = s.posy[1] - s.posy[0], squared = dx * dx + dy * dy;
         if (squared > 0.000001) { const dist = Math.sqrt(squared); s.retreatX = dx / dist * d.retreat; s.retreatY = dy / dist * d.retreat; }
       }
-      instance.commands.push(command(instance, 0));
-      if (d.fileList?.length) for (let n = 0; n < d.fileList.length; n++) instance.files.push(spriteTexture(instance, pickName(d.fileList[n], choice)));
-      else instance.files.push(spriteTexture(instance, pickName(d.file, choice)));
+      command(instance, 0); instance.commandCount = 1;
+      for (let n = 0; n < kind.paths.length; n++) instance.files[instance.fileCount++] = spriteTexture(instance, kind, n, choice);
     }
-    // A file name resolves once; norm() is otherwise a string rebuild for every instance of every hit.
-    function spriteTexture(instance, name) {
-      let url = spriteUrls.get(name);
-      if (url === undefined) spriteUrls.set(name, url = data.assets?.[norm(`data/texture/${name}`)] ?? null);
-      if (!url) { instance.failed = true; report('missing-asset', norm(`data/texture/${name}`)); return null; }
-      return textureUrl(instance, url);
+    function spriteTexture(instance, kind, n, choice) {
+      const path = kind.paths[n] ?? norm(`data/texture/${pickName(kind.names[n], choice)}`), url = data.assets?.[path];
+      if (!url) { instance.failed = true; report('missing-asset', path); return null; }
+      return textureEntry(instance, url);
     }
     function selectStr(instance, choice) {
       const d = instance.d;
@@ -250,7 +262,9 @@
         const name = pickName(raw, choice), path = norm(`data/texture/effect/${name}.str`), url = data.assets?.[path];
         if (!url) continue;
         instance.texturePath = norm(index ? raw.slice(0, raw.lastIndexOf('/') + 1) : d.texturePath);
-        instance.json = asset(instance, url, 'json'); return;
+        instance.json = acquire(instance, url, 'json');
+        readyStr(instance);
+        return;
       }
       instance.failed = true; report('missing-str', instance.effectId);
     }
@@ -267,7 +281,8 @@
       const origin = position === undefined ? project(entity, ZERO) : position;
       if (!point(origin)) return 0; // Never invent an origin for an unknown/despawned actor.
       let created = 0;
-      for (const d of definitions) {
+      for (let k = 0; k < definitions.length; k++) {
+        const d = definitions[k];
         if (d.type !== 'STR' && d.type !== '3D' && !(String(effectId) === '1' && d.type === '2D')) continue;
         // This API has one known actor position, not an invented secondary target (RBL's +/-5 fallback, Renderer/EffectManager.js:695-696).
         if (d.fromSrc || d.toSrc) { report('secondary-position-required', effectId); continue; }
@@ -321,25 +336,24 @@
       }
       instance.str = str; instance.end = Math.min(instance.hardEnd, instance.start + str.maxKey / str.fps * 1000);
       instance.materials = str.layers.map(layer => layer.texname.map(name => texture(instance, name)));
-      instance.commands.length = 0;
-      for (let l = 0; l < str.layers.length; l++) { const cmd = command(instance, l); cmd.uv = cmd.strUv; instance.commands.push(cmd); }
+      for (let l = 0; l < str.layers.length; l++) command(instance, l);
+      instance.commandCount = str.layers.length;
     }
     // Preallocated per pooled instance (RBL Renderer/Effects/StrEffect.js:34-44, Renderer/SpriteRenderer.js:474-484 keep their scratch arrays).
     function command(owner, index) {
-      const cmd = owner.spare[index] ??= { owner, quad: new Float32Array(8), color: new Float32Array(4), strUv: new Float32Array(8), uv: UV, src: 5, dst: 6, texture: null, visible: false };
+      const cmd = owner.commands[index] ??= { owner, quad: new Float32Array(8), color: new Float32Array(4), strUv: new Float32Array(8), uv: UV, src: 5, dst: 6, texture: null, visible: false };
       cmd.uv = UV; cmd.src = 5; cmd.dst = 6; cmd.texture = null; cmd.visible = false;
       return cmd;
     }
     function upload(instance, t) {
       if (instance.uploaded) return true; // An effect's file list never grows after readyStr, and retained textures are never evicted.
-      for (const entry of instance.images.values()) {
+      for (; instance.retained < instance.imageCount; instance.retained++) {
+        const entry = instance.images[instance.retained];
         if (entry.state === 'failed') { instance.failed = true; return false; }
         if (entry.state !== 'ready') return false;
-        if (!instance.gpu.has(entry.url)) {
-          const handle = gl.retain(entry.url, entry.value, t);
-          if (!handle) { instance.failed = true; return false; }
-          instance.gpu.set(entry.url, handle);
-        }
+        const handle = gl.retain(entry.url, entry.value, t);
+        if (!handle) { instance.failed = true; return false; }
+        entry.texture = handle; // A retained reference keeps this handle valid, so the entry is the one place frames read it.
       }
       instance.uploaded = !instance.failed;
       return instance.uploaded;
@@ -376,8 +390,8 @@
         mix(s.sizeX[0], s.sizeX[1], p, d.sizeSmooth) / 35 * cell, mix(s.sizeY[0], s.sizeY[1], p, d.sizeSmooth) / 35 * cell, angle);
       cmd.color[0] = d.red || 1; cmd.color[1] = d.green || 1; cmd.color[2] = d.blue || 1; cmd.color[3] = clamp(alpha);
       cmd.dst = SPRITE_BLEND[d.blendMode] ?? 6;
-      const index = Math.floor((t - instance.start) / Math.max(1, num(d.frameDelay, 10))) % instance.files.length;
-      cmd.texture = instance.gpu.get(instance.files[index]); cmd.visible = !!cmd.texture;
+      const file = instance.files[Math.floor((t - instance.start) / Math.max(1, num(d.frameDelay, 10))) % instance.fileCount];
+      cmd.texture = file ? file.texture : null; cmd.visible = !!cmd.texture;
     }
     // Renderer/Effects/StrEffect.js:156-164,178,201-217. A type-1 key is a per-frame DELTA at its paired source frame, not an endpoint.
     function strFrame(instance, t) {
@@ -407,9 +421,10 @@
           case 4: aniframe = (aniframe - b.delay * delta) % layer.texcnt; break;
           default: aniframe = 0;
         }
-        const url = instance.materials[l][aniframe | 0];
-        if (!url) continue;
-        cmd.texture = instance.gpu.get(url); if (!cmd.texture) continue;
+        const material = instance.materials[l][aniframe | 0];
+        if (!material) continue;
+        cmd.texture = material.texture; if (!cmd.texture) continue;
+        cmd.uv = cmd.strUv;
         const angle = -(a.angle + by.angle * weight) * Math.PI / 180, c = Math.cos(angle), s = Math.sin(angle);
         const posX = a.pos[0] + by.pos[0] * weight - 320, posY = a.pos[1] + by.pos[1] * weight - 320;
         // RBL strip order 0,1,3,2 (Renderer/Effects/StrEffect.js:497-504); xy stores all X then all Y. Rotate in Y-up, then map to screen Y-down.
@@ -424,17 +439,22 @@
         cmd.src = a.srcalpha; cmd.dst = a.destalpha; cmd.visible = true;
       }
     }
-    function warmNext(t) {
-      if (!warmUrls) {
-        warmUrls = [];
-        for (const id of warmIds) for (const d of data.effects?.[id] ?? []) {
-          if (d.type === 'STR') continue; // STR textures are named by its JSON, loaded on first use.
-          for (const name of d.fileList?.length ? d.fileList : [d.file]) {
-            const url = data.assets?.[norm(`data/texture/${name}`)];
-            if (url && !warmUrls.includes(url)) { warmUrls.push(url); cached(url, 'image'); }
-          }
+    // The eye calls this outside any frame when it opens: RBL builds GL state before render reaches an effect (Renderer/EffectManager.js:508-511) and loads at construction (StrEffect.js:278-296).
+    function preload() {
+      wanted = true;
+      if (!enabled() || warmUrls || !gl.prepare()) return;
+      warmUrls = [];
+      while (free.length < LIMIT.instances) free.push(blankInstance());
+      for (const id of warmIds) for (const d of data.effects?.[id] ?? []) {
+        if (d.type === 'STR') continue; // STR textures are named by its JSON, loaded on first use.
+        for (const path of kindOf(d).paths) {
+          const url = path && data.assets?.[path];
+          if (url && !warmUrls.includes(url)) { warmUrls.push(url); cached(url, 'image'); }
         }
       }
+    }
+    function warmNext(t) {
+      if (!warmUrls) return;
       for (let n = 0; n < warmUrls.length; n++) {
         const entry = cache.get(assetKey(warmUrls[n], 'image'));
         if (entry?.state === 'pending') continue;
@@ -469,53 +489,57 @@
       if (warmLeft > 0) { warmLeft--; warmNext(t); }
       if (!active.length) { gl.wipe(); return; } // Idle: no array rebuilding, at most one final clear.
       width = Math.max(1, num(sceneWidth, 1)); height = Math.max(1, num(sceneHeight, 1));
-      before.length = after.length = 0; passMask = 0; began = false; frame++; anchors.clear();
+      beforeCount = afterCount = 0; passMask = 0; began = false; frame++; anchorCount = 0;
       let kept = 0;
       for (let n = 0; n < active.length; n++) {
         const i = active[n];
-        if (i.d.type === 'STR' && t < i.end) readyStr(i);
         if (i.failed || t >= i.end) { retire(i); continue; }
         i.ready = false;
-        for (let c = 0; c < i.commands.length; c++) i.commands[c].visible = false;
+        for (let c = 0; c < i.commandCount; c++) i.commands[c].visible = false;
         if (t >= i.start && (i.d.type !== 'STR' || i.str) && upload(i, t)) {
           i.ready = true;
           if (i.str) strFrame(i, t); else spriteFrame(i, t);
-          const pass = i.d.renderBeforeEntities ? before : after;
-          for (let c = 0; c < i.commands.length; c++) if (i.commands[c].visible) pass.push(i.commands[c]);
+          for (let c = 0; c < i.commandCount; c++) {
+            if (!i.commands[c].visible) continue;
+            if (i.d.renderBeforeEntities) before[beforeCount++] = i.commands[c]; else after[afterCount++] = i.commands[c];
+          }
         }
         if (i.failed) { retire(i); continue; }
         active[kept++] = i;
       }
       active.length = kept;
       if (!gl.enabled) { clear(); return; }
-      if (!before.length && !after.length) gl.wipe();
+      if (!beforeCount && !afterCount) gl.wipe();
     }
     // Both passes land on the one layer in order: before-entities first, after-entities on top.
     function draw(beforeEntities) {
       if (!enabled()) return;
-      const bit = beforeEntities ? 1 : 2, commands = beforeEntities ? before : after;
-      if (passMask & bit || !commands.length) return;
+      const bit = beforeEntities ? 1 : 2, commands = beforeEntities ? before : after, count = beforeEntities ? beforeCount : afterCount;
+      if (passMask & bit || !count) return;
       passMask |= bit;
       if (!began && !(began = gl.begin(width, height))) return;
-      for (let n = 0; n < commands.length; n++) if (!commands[n].owner.dead) gl.draw(commands[n]);
+      for (let n = 0; n < count; n++) if (!commands[n].owner.dead) gl.draw(commands[n]);
     }
-    function clear() {
+    function clear() { wanted = false; reset(); }
+    // Also the context-lost path: every handle is already gone and CPU copies reload fresh on restore (RBL Renderer/Renderer.js:190-197).
+    function reset() {
       generation++;
       for (const i of active) release(i);
       active.length = before.length = after.length = free.length = 0;
+      beforeCount = afterCount = anchorCount = anchorKeys.length = anchorPoints.length = 0;
       for (const entry of cache.values()) removeAsset(entry);
-      events.clear(); hits.clear(); diagnostics.clear(); anchors.clear(); lastTick = null; passMask = 0; began = false;
+      events.clear(); hits.clear(); diagnostics.clear(); lastTick = null; passMask = 0; began = false;
       lastSweep = null; sweeping = false; warmLeft = LIMIT.warmFrames; warmUrls = null;
       gl?.clear();
     }
-    return { onCue, spawn, update, draw, clear, get canvas() { return gl?.canvas ?? null; },
+    return { onCue, spawn, update, draw, clear, preload, get canvas() { return gl?.canvas ?? null; },
       destroy() { if (!destroyed) { clear(); destroyed = true; gl?.destroy(); } },
       stats() { return { enabled: enabled(), active: active.length, free: free.length, dropped, evicted: gl?.stats().evicted ?? 0, frame, generation, limits: { ...LIMIT },
         effects: active.map(i => ({ effectId: i.effectId, entity: i.entity, relatedToSelf: i.relatedToSelf,
           start: i.start, end: i.end, ready: i.ready })),
         assets: cache.size, pending: [...cache.values()].filter(e => e.state === 'pending').length,
         assetReferences: [...cache.values()].reduce((sum, e) => sum + e.refs, 0),
-        dedupe: { events: events.size, hits: hits.size }, snapshot: { before: before.length, after: after.length },
+        dedupe: { events: events.size, hits: hits.size }, snapshot: { before: beforeCount, after: afterCount },
         gl: gl?.stats() ?? null }; } };
   }
   globalThis.roOdinFxEngine = Object.freeze({ create });
