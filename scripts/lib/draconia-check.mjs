@@ -53,7 +53,10 @@ export async function withDraconia(check, {transform = (_p, text) => text, saved
     await page.waitForFunction(() => document.querySelector('.lobby-stage video')?.readyState >= 2);
     await check(page);
     assert.deepEqual(errors, [], 'real page has no JavaScript errors');
-  } finally { await context?.close(); await browser.close(); await new Promise(resolve => fixture.server.close(resolve)); }
+  } finally {
+    try { await context?.unrouteAll({ behavior: 'ignoreErrors' }); }
+    finally { await context?.close(); await browser.close(); await new Promise(resolve => fixture.server.close(resolve)); }
+  }
 }
 /** @param {import('playwright').Page} page */
 export const filmSource = page => page.locator('.lobby-stage video').getAttribute('src');

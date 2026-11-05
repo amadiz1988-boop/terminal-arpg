@@ -77,9 +77,9 @@
   border: 0;
   border-radius: 14px;
   background: transparent;
-  color: var(--lobby-list-ink, #fff);
-  /* Zero-blur, all-direction halo: local text contrast does not depend on a scene-wide average (WCAG G18). */
-  text-shadow: -1px -1px 0 var(--lobby-list-halo, #000), 0 -1px 0 var(--lobby-list-halo, #000), 1px -1px 0 var(--lobby-list-halo, #000), -1px 0 0 var(--lobby-list-halo, #000), 1px 0 0 var(--lobby-list-halo, #000), -1px 1px 0 var(--lobby-list-halo, #000), 0 1px 0 var(--lobby-list-halo, #000), 1px 1px 0 var(--lobby-list-halo, #000);
+  color: #fff;
+  /* Fixed white ink and a zero-blur black edge, independent of the playing film. */
+  text-shadow: -1px -1px 0 #000, 0 -1px 0 #000, 1px -1px 0 #000, -1px 0 0 #000, 1px 0 0 #000, -1px 1px 0 #000, 0 1px 0 #000, 1px 1px 0 #000;
   font: inherit;
   text-align: left;
   cursor: pointer;
