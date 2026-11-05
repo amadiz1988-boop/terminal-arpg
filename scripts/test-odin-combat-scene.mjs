@@ -14,6 +14,63 @@ async function composed(monsters=atlas) {
   return p;
 }
 const body = p => heroSprites(p).find(s => s.source.includes('/body-'));
+async function optionalScene(mode) {
+  const p=page();let complete;
+  const pending=new Promise(resolve => {complete=resolve;});
+  const load=async url => {
+    if(mode==='failed')throw new Error('optional actor module unavailable');
+    if(mode!=='ready')await pending;
+    const real=await import(url);
+    return {createOdinCombatView:o => real.createOdinCombatView({...o,loadMonsters:async () => atlas,loadImage:async url => ({monster:url})})};
+  };
+  await p.compose(load);
+  return {p,complete:async () => {complete();await settle();}};
+}
+for(const mode of ['ready','pending-at-motion','after-hit','failed'])for(const open of [true,false])
+  test(`optional scene ${mode}: ${open?'open has exactly one shared number':'closed preserves LOG'}`,{timeout:15000},async () => {
+    const {p,complete}=await optionalScene(mode);p.eye().open(false);await settle();
+    if(!open)p.eye().close();
+    p.send({dmg:100,div:1});await p.step(300);
+    if(mode==='pending-at-motion')await complete();
+    await p.step(500);
+    const check=() => {
+      assert.equal(p.damageNumbers().length,1,'one ATTACK_ACT has exactly one numeric outlet');
+      assert.equal(p.damageNumbers()[0].dataset.damageText,'100');
+      assert.equal(p.damageNumbers()[0].dataset.damageLayer,open?'eye':'log');
+      assert.equal(p.prefs.damageFloatsEnabled,true);
+      assert.equal(p.calls.filter(([k,a]) => k==='fillText' && /^\d+$/.test(a[0])).length,0);
+      if(!open)assert.equal(p.subscriptions(),0);
+    };
+    check();
+    if(mode==='after-hit') {await complete();await p.step(0);check();}
+    p.eye().destroy();
+  });
+for(const ready of [true,false])for(const closeFirst of [true,false])
+  test(`scene disposal exactly once: ${ready?'resolved before':'resolves after'} destroy${closeFirst?' after close':''}`,{timeout:15000},async () => {
+    const p=page();let disposed=0,complete;
+    const scene={setActive(){},draw(){},destroy(){disposed++;}};
+    const pending=new Promise(resolve => {complete=resolve;});
+    await p.mountScene(ready?scene:pending);p.eye().open(false);await settle();
+    if(closeFirst)p.eye().close();
+    p.eye().destroy();p.eye().destroy();
+    assert.equal(disposed,ready?1:0,'settled scene is disposed once; pending scene is not yet owned');
+    if(!ready) {complete(scene);await settle();}
+    assert.equal(disposed,1,'late completion must dispose without reactivation');
+    p.eye().destroy();assert.equal(disposed,1,'repeated destroy never disposes twice');
+  });
+for(const mode of ['after-hit','failed'])for(const via of ['document','resize','identity'])
+  test(`optional scene ${mode}: ${via} acceptance window discards tails`,{timeout:15000},async () => {
+    const {p}=await optionalScene(mode);p.eye().open(false);await settle();p.send();await p.step(300);
+    if(via==='document'){p.document.visibilityState='hidden';p.visibility();}
+    else if(via==='resize'){p.log.offsetWidth=0;p.resize();}
+    else p.state.session='two';
+    await p.step(100);
+    p.document.visibilityState='visible';p.log.offsetWidth=390;
+    if(via==='document')p.visibility();else if(via==='resize')p.resize();
+    await p.step(400);assert.deepEqual(numbers(p),[],'pre-window hit must not replay');
+    p.send({},A+800);await p.step(800);assert.deepEqual(numbers(p),['100'],'new-window hit remains available');
+    p.eye().destroy();
+  });
 test('Q2 open eye renders one number through the shared damage chain, never the scene canvas',{timeout:10000},async () => {
   const p=await composed();p.eye().open(false);await settle();p.send();await p.step(800);
   assert.deepEqual(numbers(p),['100'],'one hit has exactly one visible numeric outlet');
