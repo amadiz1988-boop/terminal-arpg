@@ -23,7 +23,7 @@
     let program = null, buffer = null, vao = null, viewport, color, sampler;
     let usedBytes = 0, bound = null, dirty = false, sceneWidth = 0, sceneHeight = 0;
     const textures = new Map(), vertices = new Float32Array(16), lastColor = new Float32Array(4);
-    // RBL SpriteRenderer.js:49-107: state that did not change between quads is not sent again.
+    // RBL Renderer/SpriteRenderer.js:41-79,85-94,107-110 (uniform/blend/texture caches; :101-104 still sends colour/size/offset): state that did not change between quads is not sent again.
     let srcBlend = -1, dstBlend = -1, stateSent = false;
     const counts = { texturesCreated: 0, texturesDeleted: 0, programsCreated: 0,
       programsDeleted: 0, buffersCreated: 0, buffersDeleted: 0, draws: 0, evicted: 0 };
@@ -143,7 +143,7 @@
     function release(key, tick) {
       const entry = textures.get(key);
       if (!entry || --entry.refs > 0) return;
-      entry.lastUsed = tick; // RBL MemoryItem.lastTimeUsed: the idle clock starts when the last user lets go.
+      entry.lastUsed = tick; // RBL Core/MemoryItem.js:40,64,116 lastTimeUsed: the idle clock starts when the last user lets go.
     }
     // allow() is the caller's per-idle-period budget. True when nothing eligible is left.
     function collect(usedBefore, allow) {

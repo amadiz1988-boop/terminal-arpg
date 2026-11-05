@@ -10,6 +10,7 @@ import '../../ops/ro-stack/dashboard/odin-fx-gl.mjs';
 import '../../ops/ro-stack/dashboard/odin-fx-engine.mjs';
 import '../../ops/ro-stack/dashboard/odin-eye-post.js';
 import '../../ops/ro-stack/dashboard/odin-eye-damage.js';
+import '../../ops/ro-stack/dashboard/odin-eye-text.js';
 import '../../ops/ro-stack/dashboard/odin-eye.js';
 
 const fixtureModule = { exports: {} };

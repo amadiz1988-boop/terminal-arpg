@@ -1,4 +1,4 @@
-// Classic defer entry: data -> gl -> engine -> eye. Reference: pinned RBL b6ee6af55cf9.
+// Classic defer entry: data -> gl -> engine -> eye. Data pinned to RBL b6ee6af55cf9; code comments cite line numbers checked in the local roBrowserLegacy checkout 00018f7.
 (() => {
   'use strict';
   // Eight single critical attacks occupy 96 instances. STR's measured maximum is 50 layers/38 textures.
@@ -15,7 +15,7 @@
     rand: `${name}Rand`, diff: `${name}RandDiff`, startRand: `${name}StartRand`, endRand: `${name}EndRand`,
     startMiddle: `${name}StartRandMiddle`, endMiddle: `${name}EndRandMiddle` })));
   const UV = Object.freeze([0, 0, 1, 0, 0, 1, 1, 1]);
-  // 2D/3D blendMode is NOT STR's D3DBLEND numbering (RBL TwoDEffect:679-693).
+  // 2D/3D blendMode is NOT STR's D3DBLEND numbering (RBL Renderer/Effects/TwoDEffect.js:488-489 reads blendMode[], filled at :711-725).
   const SPRITE_BLEND = [null, 1, 2, 3, 4, 9, 10, 5, 6, 7, 8, 14, 16, 17, 15, 11];
   const clamp = value => Math.max(0, Math.min(1, value));
   const num = (value, fallback = 0) => Number.isFinite(value) ? value : fallback;
@@ -65,8 +65,8 @@
       // again as the camera moves. Attached effects intentionally omit it and follow the current entity.
       return project(instance.entity, offset, instance.d.attachedEntity ? undefined : instance.held);
     }
-    // One lookup per anchor per update, no per-point CPU projection (RBL passes world positions as uniforms:
-    // EffectManager.js:484, SpriteRenderer.js:83). The top-down view has fixed axes: +x = cell right, +y and +z = cell up.
+    // One lookup per anchor per update, no per-point CPU projection (RBL sends the world position as a uniform: Renderer/SpriteRenderer.js:57;
+    // EffectManager.js:517-523 only reads it per effect for the distance cull). The top-down view has fixed axes: +x = cell right, +y and +z = cell up.
     function anchorOf(instance) {
       const key = instance.d.attachedEntity ? instance.entity : instance.held ?? instance.entity;
       let anchor = anchors.get(key);
@@ -166,7 +166,7 @@
       i.ready = i.failed = i.uploaded = false; i.str = i.json = i.materials = i.d = i.held = i.entity = null; i.texturePath = '';
       i.files.length = i.commands.length = 0;
     }
-    // Not in RBL (EffectManager.js:828-832 news each effect): added here for phone GC. `dead` stays true while pooled.
+    // Not in RBL (Renderer/EffectManager.js:828,832 `new TwoDEffect`/`new ThreeDEffect` for every effect): added here for phone GC. `dead` stays true while pooled.
     function retire(instance) {
       release(instance);
       resetInstance(instance);
@@ -181,7 +181,7 @@
       }
       retire(active[victim]); active.splice(victim, 1); dropped++;
     }
-    // RBL ThreeDEffect:106-205 / TwoDEffect:59-192, sampled once per instance, never per draw pass.
+    // RBL Renderer/Effects/ThreeDEffect.js:81-457 (randBetween :139,:188) / TwoDEffect.js:53-461 constructors, sampled once per instance, never per draw pass.
     function axis(d, keys, integer, out) {
       let a = num(d[keys.start]), b = num(d[keys.end]);
       if (d[keys.name]) a = b = d[keys.name];
@@ -269,7 +269,7 @@
       let created = 0;
       for (const d of definitions) {
         if (d.type !== 'STR' && d.type !== '3D' && !(String(effectId) === '1' && d.type === '2D')) continue;
-        // This API has one known actor position, not an invented secondary target (RBL's +/-5 fallback).
+        // This API has one known actor position, not an invented secondary target (RBL's +/-5 fallback, Renderer/EffectManager.js:695-696).
         if (d.fromSrc || d.toSrc) { report('secondary-position-required', effectId); continue; }
         const count = Math.min(999, d.duplicate === -1 ? 999 : Math.max(1, num(d.duplicate, 1)));
         for (let n = 0; n < count; n++) {
@@ -324,7 +324,7 @@
       instance.commands.length = 0;
       for (let l = 0; l < str.layers.length; l++) { const cmd = command(instance, l); cmd.uv = cmd.strUv; instance.commands.push(cmd); }
     }
-    // Preallocated per pooled instance (RBL StrEffect.js:34-44, SpriteRenderer.js:474-484 keep their scratch arrays).
+    // Preallocated per pooled instance (RBL Renderer/Effects/StrEffect.js:34-44, Renderer/SpriteRenderer.js:474-484 keep their scratch arrays).
     function command(owner, index) {
       const cmd = owner.spare[index] ??= { owner, quad: new Float32Array(8), color: new Float32Array(4), strUv: new Float32Array(8), uv: UV, src: 5, dst: 6, texture: null, visible: false };
       cmd.uv = UV; cmd.src = 5; cmd.dst = 6; cmd.texture = null; cmd.visible = false;
@@ -371,7 +371,7 @@
       else if (d.sparkling) alpha *= (Math.cos(p * 1100 * s.spark * Math.PI / 180) + 1) / 2;
       const cmd = instance.commands[0];
       const angle = d.rotate ? mix(s.angle, num(d.toAngle), p, false) : s.angle;
-      // SpriteRenderer:86-93: default xSize/ySize=5 => size/35 world units. Negative size is intentional.
+      // Renderer/SpriteRenderer.js:96-99 with xSize/ySize 5 (:646,:651): default => size/35 world units. Negative size is intentional.
       quad(cmd.quad, posX + mix(s.offsetx[0], s.offsetx[1], p, d.offsetxSmooth) / 35 * cell, posY + mix(s.offsety[0], s.offsety[1], p, d.offsetySmooth) / 35 * cell,
         mix(s.sizeX[0], s.sizeX[1], p, d.sizeSmooth) / 35 * cell, mix(s.sizeY[0], s.sizeY[1], p, d.sizeSmooth) / 35 * cell, angle);
       cmd.color[0] = d.red || 1; cmd.color[1] = d.green || 1; cmd.color[2] = d.blue || 1; cmd.color[3] = clamp(alpha);
@@ -379,7 +379,7 @@
       const index = Math.floor((t - instance.start) / Math.max(1, num(d.frameDelay, 10))) % instance.files.length;
       cmd.texture = instance.gpu.get(instance.files[index]); cmd.visible = !!cmd.texture;
     }
-    // StrEffect:98-203. A type-1 key is a per-frame DELTA at its paired source frame, not an endpoint.
+    // Renderer/Effects/StrEffect.js:156-164,178,201-217. A type-1 key is a per-frame DELTA at its paired source frame, not an endpoint.
     function strFrame(instance, t) {
       const str = instance.str, key = (t - instance.start) / 1000 * str.fps;
       const origin = anchorOf(instance);
@@ -412,7 +412,7 @@
         cmd.texture = instance.gpu.get(url); if (!cmd.texture) continue;
         const angle = -(a.angle + by.angle * weight) * Math.PI / 180, c = Math.cos(angle), s = Math.sin(angle);
         const posX = a.pos[0] + by.pos[0] * weight - 320, posY = a.pos[1] + by.pos[1] * weight - 320;
-        // RBL strip order 0,1,3,2; xy stores all X then all Y. Rotate in Y-up, then map to screen Y-down.
+        // RBL strip order 0,1,3,2 (Renderer/Effects/StrEffect.js:497-504); xy stores all X then all Y. Rotate in Y-up, then map to screen Y-down.
         for (let j = 0; j < 4; j++) {
           const n = j === 2 ? 3 : j === 3 ? 2 : j, x = a.xy[n] + by.xy[n] * weight, y = -(a.xy[n + 4] + by.xy[n + 4] * weight);
           cmd.uv[j * 2] = a.uv[n * 2] + by.uv[n * 2] * weight; cmd.uv[j * 2 + 1] = a.uv[n * 2 + 1] + by.uv[n * 2 + 1] * weight;
@@ -444,7 +444,7 @@
         return;
       }
     }
-    // RBL MemoryManager.clean:144-156. Eligibility is rechecked at removal, so anything used again since the sweep stays.
+    // RBL Core/MemoryManager.js:126,144-149 (clean/cleanChunk). Eligibility is rechecked at removal, so anything used again since the sweep stays.
     function sweep(usedBefore) {
       const gen = generation;
       sweeping = true;

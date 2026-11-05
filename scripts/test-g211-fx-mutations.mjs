@@ -50,7 +50,7 @@ const mutations = [
     edits: [['if (entry.refs || entry.lastUsed > usedBefore) continue;', '']] },
   { name: 'idle-clock-ignores-release', file: glFile,
     test: 'FX a texture in use is never idle-released',
-    edits: [['entry.lastUsed = tick; // RBL MemoryItem', '// RBL MemoryItem']] },
+    edits: [['entry.lastUsed = tick; // RBL Core/MemoryItem', '// RBL Core/MemoryItem']] },
   { name: 'byte-cap-eviction-deleted', file: glFile,
     test: 'FX texture bytes evict the least recently used and an evicted texture uploads again',
     edits: [['while (usedBytes + bytes > maxBytes) {', 'while (false) {']] },

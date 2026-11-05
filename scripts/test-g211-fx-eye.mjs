@@ -17,6 +17,7 @@ vm.runInNewContext(ts.transpileModule(readFileSync(new URL('../tests/ops/odin-ey
 }).outputText, { exports: fixtureModule.exports, module: fixtureModule });
 await import('../ops/ro-stack/dashboard/odin-eye-post.js');
 await import('../ops/ro-stack/dashboard/odin-eye-damage.js');
+await import('../ops/ro-stack/dashboard/odin-eye-text.js');
 await import('../ops/ro-stack/dashboard/odin-eye.js');
 
 void test('ATTACK_ACT has a public eye cue entry without touching the numeric layer', () => {
@@ -212,7 +213,7 @@ behavior('FX before/after passes consume one update snapshot and never duplicate
   h.step(1);
   assert.equal(h.gpu.draws.length, 5);
   assert.deepEqual(h.stats().snapshot, { before: 1, after: 2 });
-  // Three identical sprites at one anchor: one draw per quad, and only the first sends state (SpriteRenderer.js:49-107).
+  // Three identical sprites at one anchor: one draw per quad, and only the first sends state (Renderer/SpriteRenderer.js:41-79,107-110).
   assert.equal(h.gpu.calls.filter(([name]) => name === 'drawArrays').length, 5);
   assert.equal(h.gpu.calls.filter(([name]) => name === 'bufferSubData').length, 1);
   assert.equal(h.gpu.calls.filter(([name]) => name === 'uniform4fv').length, 1);
