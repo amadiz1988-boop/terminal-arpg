@@ -53,6 +53,11 @@ test('F15 incoming ATTACK_ACT hurt cue selects HURT action 6',async () => {
   assert.equal(p.draw(1732).action,48);p.hero.destroy();
 });
 
+test('F26 skill ATTACK_ACT selects action 12 and freezes without inventing FX or next action',async () => {
+  const p=await actorCase();p.send({skl:19,lv:1});
+  assert.equal(p.draw(1300).action,96);assert.equal(p.draw(2000).action,96);assert.equal(p.draw(2000).frame,5);p.hero.destroy();
+});
+
 test('ATTACK_ACT public composition delegates hero motion to A0 and suppresses showcase only on successful paint',async () => {
   const p=page(),cues=[],paints=[];
   let available=true;
