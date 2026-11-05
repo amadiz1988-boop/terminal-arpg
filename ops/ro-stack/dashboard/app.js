@@ -7733,7 +7733,7 @@ function applyStateBody(incoming) {
     window.dispatchEvent(new Event('merchant-scope-reset'));
   }
   lastState = state;
-  void globalThis.roOdinScene?.then(view => view?.updateAppearance?.());
+  void globalThis.roOdinScene?.then?.(view => view?.updateAppearance?.());
   if (Array.isArray(incoming.inventory))
     window.dispatchEvent(new CustomEvent('inventory-state', {detail: state}));
   if (!incoming.partial && state.derived?.domainRevisions?.quest !== undefined)
@@ -7842,7 +7842,7 @@ function applyGameEntryLeanState(incoming) {
     window.dispatchEvent(new Event('merchant-scope-reset'));
   }
   lastState = state;
-  void globalThis.roOdinScene?.then(view => view?.updateAppearance?.());
+  void globalThis.roOdinScene?.then?.(view => view?.updateAppearance?.());
   sessionStartedAt = state.startedAt;
   sessionEndedAt = state.endedAt ?? null;
   currentRunning = Boolean(state.running);

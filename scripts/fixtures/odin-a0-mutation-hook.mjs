@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import { registerHooks, syncBuiltinESMExports } from 'node:module';
 const a0='odin-a0-combat.mjs',view='odin-combat-view.mjs',profile='combat-act-profile.mjs',appearance='odin-a0-appearance.mjs';
-const push="  void globalThis.roOdinScene?.then(view => view?.updateAppearance?.());\n";
+const push="  void globalThis.roOdinScene?.then?.(view => view?.updateAppearance?.());\n";
 const mutations={
   cue:[view,'    hero?.onCue(cue,Number(actor.heroId));',''],
   fallback:[view,'if(!painted)drawHero?.','if(false)drawHero?.'],
