@@ -235,30 +235,6 @@
     const source = { live: options.live ?? (() => null), selfId: options.selfId ?? (() => null), observed: options.observed ?? (() => true), position: options.position ?? (() => null), map: options.map ?? (() => null), hero: options.hero ?? (() => null) };
     const reduceMotion = () => { try { return Boolean(root.matchMedia?.('(prefers-reduced-motion: reduce)').matches); } catch { return false; } };
     const st = { opened: false, wanted: false, destroyed: false, t0: -1e9, closeAt: null, field: null, tex: null, frame: null, under: null, over: null, damage: null, damageSize: '', post: null, observer: null, resize: null, taken: [], flyers: [], dust: [], debris: [], runes: [], lastR: 0, lastKill: -1e9, heroAt: -1e9, hero: null, heroLoading: null, size: '', dpr: 1, frames: 0, mask: '' };
-    let scene = null, timeline = null, damageActive = false, damageSince = Infinity, damageIdentity = '';
-    if (options.timeline) void Promise.resolve(safe(options.timeline)).then(value => { timeline = value; }).catch(() => {});
-    function resetDamageWindow() {
-      damageActive = false; damageSince = Infinity;
-      safe(options.clearDamage);
-    }
-    function syncDamageWindow() {
-      const identity = safe(options.combatIdentity);
-      const key = JSON.stringify([identity?.charId, identity?.session, identity?.heroId]);
-      const active = !st.destroyed && st.opened && st.wanted && visible()
-        && (!options.combatIdentity || (Number(identity?.charId) > 0 && Number(identity?.heroId) > 0));
-      if (active !== damageActive || key !== damageIdentity) {
-        resetDamageWindow(); damageActive = active; damageIdentity = key;
-        if (active) damageSince = now();
-      }
-      return active;
-    }
-    // Numeric admission belongs to the shell, not the optional actor module.
-    const syncActor = () => scene?.setActive(!st.destroyed && st.opened && st.wanted && visible());
-    const syncScene = () => { syncDamageWindow(); syncActor(); };
-    if (options.scene) void Promise.resolve(options.scene).then(value => {
-      if (st.destroyed) { value?.destroy?.(); return; }
-      scene = value; syncActor();
-    }).catch(() => {});
     const ground = options.ground ?? root.roOdinGround?.create({ makeCanvas });
     let scene = null, timeline = null, damageActive = false, damageSince = Infinity, damageIdentity = '';
     if (options.timeline) void Promise.resolve(safe(options.timeline)).then(value => { timeline = value; }).catch(() => {});
