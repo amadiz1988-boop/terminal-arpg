@@ -1,0 +1,5676 @@
+{
+ "schema": "odin-monster-actions-private-assets/1",
+ "source": "Authorized RO Client ACT/SPR derivatives. Private licensed bytes; not for public Git.",
+ "sourceRecord": "e4902ed2183847be731eb8a9ede8fdfd28b40547:docs/project-control/odin-eye-rift-v1-private-assets.json#monster-actions",
+ "generators": [
+  "scripts/extract-ro-monster-actions.ps1",
+  "scripts/build-ro-monster-actions.mjs"
+ ],
+ "sourceArchive": {
+  "name": "data0.grf",
+  "sha256": "913402ace1d3c67818b4f070650a07eb157a6d62df9e394d596d59b4c7e6678a"
+ },
+ "publicRoot": "/ro/client/monster-actions/",
+ "relativeRoot": "public/ro/client/monster-actions",
+ "fileCount": 1131,
+ "pngCount": 1130,
+ "totalBytes": 447659739,
+ "assetTreeSha256": "b6b7493f33ea8d92c3167f2c6c895c1a154dea226aa1a3a8673e22038082e45d",
+ "files": [
+  {
+   "path": "1_etc_01.png",
+   "bytes": 5998,
+   "sha256": "6a8fe7092295f0d70f648cdac491e062513b3dc3d4339e9efe68e3705045527f"
+  },
+  {
+   "path": "1_f_gypsy.png",
+   "bytes": 4328,
+   "sha256": "c2f1e5c3b17338ff8bd30c904923a0b0188d4a79890d29d4c9259b13eda67338"
+  },
+  {
+   "path": "1_f_maria.png",
+   "bytes": 4408,
+   "sha256": "4aec577370a8451cd1c144a1c70ea3932473b4557d9ac00fd944534922c7a7b0"
+  },
+  {
+   "path": "1_f_merchant_01.png",
+   "bytes": 4475,
+   "sha256": "e05df5272aa367fa9423d8fc7fb8d318872af8319f6bfcf76a4ff20d338a71cf"
+  },
+  {
+   "path": "1_f_orient_02.png",
+   "bytes": 3615,
+   "sha256": "f163c5a5348431b9f073323399c30460b02fc699972008840a533a31df04f7bc"
+  },
+  {
+   "path": "1_f_orient_04.png",
+   "bytes": 3340,
+   "sha256": "34c68b5c8e77107284937db8212be924be72bcd153e3c09bce31a28c38090275"
+  },
+  {
+   "path": "1_f_pubgirl.png",
+   "bytes": 4660,
+   "sha256": "53cf521fa1a98577264ee818b9bf249cc76e9d4d00665656450321f1fa1e4fe6"
+  },
+  {
+   "path": "1_m_01.png",
+   "bytes": 3272,
+   "sha256": "dcacc186b3a2968b6e2d1a019d01d31a2b04968e59bed960f511113214a26c26"
+  },
+  {
+   "path": "1_m_bard.png",
+   "bytes": 5119,
+   "sha256": "ab634c38e79c0b56b49f49c6ac9bf965f74641aabfeed2a431356664f03918a1"
+  },
+  {
+   "path": "1_m_hof.png",
+   "bytes": 7171,
+   "sha256": "d9ba95ecbe5762a068c3f27f0aab372858fc0662435b28a1c24565e9254da4fc"
+  },
+  {
+   "path": "1_m_knightmaster.png",
+   "bytes": 5572,
+   "sha256": "6c0750e0758b852465d3797a09cba81c6df77e663509a9ec3711fbdf19b5c997"
+  },
+  {
+   "path": "1_m_librarymaster.png",
+   "bytes": 3930,
+   "sha256": "a4cb42b9f119b404a5dff94f7b18d66972cb87ca30b23d27f9724124c3a31ab1"
+  },
+  {
+   "path": "1_m_merchant.png",
+   "bytes": 4801,
+   "sha256": "14f2a798fd742e9109ac821774effbc4952940d9a48ea7208afd6191fc3f1378"
+  },
+  {
+   "path": "1_m_orient01.png",
+   "bytes": 4209,
+   "sha256": "a2cc84a79dd948ff5109f67754344d86131828833c06bd82a13e971722f1842e"
+  },
+  {
+   "path": "1_m_pastor.png",
+   "bytes": 4903,
+   "sha256": "2773aa8f7401239b6749a96842a7453106ed6bc5902dc2575cca0fbfdca763fb"
+  },
+  {
+   "path": "1_m_pubmaster.png",
+   "bytes": 4571,
+   "sha256": "703ca0956f8ea3717ba2f0a5ddc5c8c0139bcf9990a4c085389cfddbebff9dd7"
+  },
+  {
+   "path": "1_m_siz.png",
+   "bytes": 3732,
+   "sha256": "71f75dfeb8d4ce930c22a9aa95d85050a15f49a050c2cc8ff31e5f218f0d5e2a"
+  },
+  {
+   "path": "1_shadow_npc.png",
+   "bytes": 107411,
+   "sha256": "13d22ed033863a41909fbf0e4487851ba05fcf815db6e01b047cc26e0d3f5478"
+  },
+  {
+   "path": "2_f_magicmaster.png",
+   "bytes": 4053,
+   "sha256": "4f5daa873717f57045bff5e813f004947d4819c699fcfad77cee8ee944570dbc"
+  },
+  {
+   "path": "2_m_alche.png",
+   "bytes": 18299,
+   "sha256": "717a1c12a843e28b9ef698a4e81f8adae026e3f5f037c7249e6a52877228c61a"
+  },
+  {
+   "path": "2_m_bard_orient.png",
+   "bytes": 59577,
+   "sha256": "d91966be88952bbcd888e500ed387536032986601798a38f00ae73ffa40a1982"
+  },
+  {
+   "path": "2_m_dyeinger.png",
+   "bytes": 7139,
+   "sha256": "822f7db7e8b60ad662c69988c904c8d26557558810540c8533a5883d0ae1b56d"
+  },
+  {
+   "path": "2_m_molgenstein.png",
+   "bytes": 5076,
+   "sha256": "7cef05db612fdcfdb050b3dda2af6b4bfd87df29fba52edad955ca4839bc89af"
+  },
+  {
+   "path": "2_m_pharmacist.png",
+   "bytes": 5178,
+   "sha256": "deea29d2268e5531c1ab37c37489e03882014a1da186468183dc9a88f2c88414"
+  },
+  {
+   "path": "2_m_sage_b.png",
+   "bytes": 48223,
+   "sha256": "07875335eeff058b432190967080619fe099f5408b4ebe235b1d642ea69fd61b"
+  },
+  {
+   "path": "2_m_sage_old.png",
+   "bytes": 71365,
+   "sha256": "08f7e2d98d068829b3b87f3e0f13c134efe56d649a7a422f31d26eae85d4ea2a"
+  },
+  {
+   "path": "2_m_swordmaster.png",
+   "bytes": 6679,
+   "sha256": "31aa10e0f9831be219357954f5d1e5eba417d4794ac46adb6d9b9f3271a5c583"
+  },
+  {
+   "path": "2_m_thiefmaster.png",
+   "bytes": 3657,
+   "sha256": "70626da1c2174daa990c7171d89c67de8f2bcf0446f53e8fa3f85e4d0e7d38ea"
+  },
+  {
+   "path": "2_monemus.png",
+   "bytes": 7045,
+   "sha256": "835e467ba42e5b3441aa592a5e32d154d5e4bc6ad7e6364bd5d68e2558b7d612"
+  },
+  {
+   "path": "4_baphomet.png",
+   "bytes": 93833,
+   "sha256": "2d0816a22f2012eb9bf8fde2c521bee3875fd6432bf42260102bcd9d9871c4c1"
+  },
+  {
+   "path": "4_cat_sailor1.png",
+   "bytes": 23511,
+   "sha256": "3069e2b2d6b8ad6b0fe82000585def211b2a924ae3fb93005de265b10780f7df"
+  },
+  {
+   "path": "4_coco.png",
+   "bytes": 8471,
+   "sha256": "a60e80f3e919acdcce5a7cd5a62c36434ef903e89cc05ba71e04ece2c22b0619"
+  },
+  {
+   "path": "4_darklord.png",
+   "bytes": 1078376,
+   "sha256": "6d56013dc90278faed47e3f78495b8bcdd45f30548f8dd092447a7f204d445de"
+  },
+  {
+   "path": "4_deviruchi.png",
+   "bytes": 11345,
+   "sha256": "bfc8be8de314f34941b8711e0ab4522007ab7240e7af478094b91852ccfbe608"
+  },
+  {
+   "path": "4_dog01.png",
+   "bytes": 10097,
+   "sha256": "f2385211ed1854f355c07a14d899d17bffcec9c949a12fd53cd4800a45c6bebb"
+  },
+  {
+   "path": "4_f_01.png",
+   "bytes": 6304,
+   "sha256": "7843c3c6c21af52020dd6ec9d848cb5a751a67e3599d7fcb9ca481236da3783f"
+  },
+  {
+   "path": "4_f_02.png",
+   "bytes": 6431,
+   "sha256": "a70e12f1db270ac953e056d6956c8e12984c25e6637796deafaf97b6eb90c165"
+  },
+  {
+   "path": "4_f_03.png",
+   "bytes": 5519,
+   "sha256": "7b1009e69e1eea7b7543d9175c9a99be9d499759319beeccfa8bab2abeaafcd6"
+  },
+  {
+   "path": "4_f_05.png",
+   "bytes": 76236,
+   "sha256": "6b04b4944f1e94e118a0b7f8cedb668f924252ef4e245e0bbb17169fb6888b69"
+  },
+  {
+   "path": "4_f_alche.png",
+   "bytes": 37710,
+   "sha256": "3f6aaad8c0fdcf700f3e31e639ba78b86d3931485f42a7818789287407d5fcf1"
+  },
+  {
+   "path": "4_f_brz_indold.png",
+   "bytes": 6705,
+   "sha256": "b4d55f2b40e5225780018186d2775f81ff74f638d1f8933c5434cb05a79d0dbd"
+  },
+  {
+   "path": "4_f_cru.png",
+   "bytes": 28495,
+   "sha256": "884f7ada0247f375d825f1946d7c9e1c25ef49174e2b71b3ab93458b31e66561"
+  },
+  {
+   "path": "4_f_fenrir.png",
+   "bytes": 8426,
+   "sha256": "aea4e7e47eb64efb74c21682231cd9f1629a9a61213d6b2af26bb5a58a439c8d"
+  },
+  {
+   "path": "4_f_geffen_fay.png",
+   "bytes": 7753,
+   "sha256": "42669960aac19c1e02e750d7da3caaf785138dcea33c2a3045e91e4253fa40c0"
+  },
+  {
+   "path": "4_f_genie.png",
+   "bytes": 9563,
+   "sha256": "223fe1883c92aa0fa6ff0b385cfa2f02156e44d5dab4a7573ad2471cd6bb77d7"
+  },
+  {
+   "path": "4_f_iris.png",
+   "bytes": 9541,
+   "sha256": "34f56cdf654e524f3cf703606ed13b1fd8a29fea91cfe9e2e15b013d5d72f018"
+  },
+  {
+   "path": "4_f_job_assassin.png",
+   "bytes": 33830,
+   "sha256": "cfded5063d933b18b4d2a2ce968f30dcc67efa59c1a9075ae63e96704981e92d"
+  },
+  {
+   "path": "4_f_job_hunter.png",
+   "bytes": 65641,
+   "sha256": "7828900de698f1a28a01e89c82a08a617677b7a36e47c53fa619e6dc94a9e795"
+  },
+  {
+   "path": "4_f_job_knight.png",
+   "bytes": 7167,
+   "sha256": "d51217812ea59978cae9e2a7400ebf553fb90c52b11fb40314e4a9496f1ae176"
+  },
+  {
+   "path": "4_f_jpn2.png",
+   "bytes": 52077,
+   "sha256": "4293227c86c59e554577cadac49f2784095e67536ca7e0e1f19f1c9576cd6807"
+  },
+  {
+   "path": "4_f_jpnchibi.png",
+   "bytes": 21450,
+   "sha256": "c2d17e114cb15858b7728877967aa13de1e8dfa69be7a540f1cea65f6b9ce11f"
+  },
+  {
+   "path": "4_f_jpnmu.png",
+   "bytes": 49833,
+   "sha256": "3c9fd97ca2d1a69d4da5c9b9b87744577fa736c61cbe11b874eb59a20b2dfdc2"
+  },
+  {
+   "path": "4_f_jpnoba.png",
+   "bytes": 31889,
+   "sha256": "ce2c2f01482d4e8013e4af43e3da411daf807f5be7324a34ff95a2f5094fbef0"
+  },
+  {
+   "path": "4_f_kafra1.png",
+   "bytes": 192452,
+   "sha256": "6004d75123e466a20842da79d331a0ec4eef42bc8cfb723cd5881a9f9e4a0d4a"
+  },
+  {
+   "path": "4_f_kafra2.png",
+   "bytes": 174107,
+   "sha256": "91aaba9f7e6687f8d521b922e6500239a59c07875a450a99bc4a6257b540ddab"
+  },
+  {
+   "path": "4_f_kafra3.png",
+   "bytes": 174222,
+   "sha256": "4b6f8d3a6f3f8a244995ae02a2d79d2eecd1f7394ff86d51e251b568cc21ba02"
+  },
+  {
+   "path": "4_f_kafra4.png",
+   "bytes": 175642,
+   "sha256": "66c43e0f5b937bc3cd0ff2c3b03f438fcfe2f4e5df6abd9f5123e9e31cee4359"
+  },
+  {
+   "path": "4_f_kafra7.png",
+   "bytes": 7503,
+   "sha256": "590b29d433a89aa49b31e2d21f944bd1fd8df9dd562d6288f39e6b634b68ded6"
+  },
+  {
+   "path": "4_f_khalitzburg.png",
+   "bytes": 9069,
+   "sha256": "b80c1f1c2b05d1051d7ba3065835e54c541e3e28040e2d6cb1d8003cb99c832b"
+  },
+  {
+   "path": "4_f_lucile.png",
+   "bytes": 9441,
+   "sha256": "bf073a96c4b686d205fb921c2b5dfb2e353aa56527647ade558286e91b9bdfd3"
+  },
+  {
+   "path": "4_f_morafine1.png",
+   "bytes": 8806,
+   "sha256": "ab8a994442c580a3bbb376a975fe37c1e46fc4bee5bcba33796a3e91c4d20bed"
+  },
+  {
+   "path": "4_f_nacoruri.png",
+   "bytes": 50111,
+   "sha256": "49b3c78090ab23e03d4e71fb83f63551509682a72a6b9b280ca55bb8a9b113f6"
+  },
+  {
+   "path": "4_f_novice.png",
+   "bytes": 6869,
+   "sha256": "fa3023d9423834cc793b5ca49ba7818fc7510c4f47c0b11d93f658c91f8e5fb1"
+  },
+  {
+   "path": "4_f_rafle_pk.png",
+   "bytes": 5698,
+   "sha256": "ce3064045bf99e847426021c724d887bb781249f0b17dbff6bfb42df2bec899d"
+  },
+  {
+   "path": "4_f_sarah_baby.png",
+   "bytes": 7162,
+   "sha256": "62dea45f0f56385d256dba7fd006f79faa0a01114fe613fde39a87d06ed35db9"
+  },
+  {
+   "path": "4_f_shaman.png",
+   "bytes": 56143,
+   "sha256": "b8ef3bd1dd33e4e525fac49582c76beb097769f172f440d9a1e1cef4d7386a4d"
+  },
+  {
+   "path": "4_f_son.png",
+   "bytes": 21179,
+   "sha256": "7456d4c01ba9774c29fd9079f2c13e969a2325abefc90831458ad298ae2eccfd"
+  },
+  {
+   "path": "4_geffen_01.png",
+   "bytes": 26727,
+   "sha256": "9d75d599f43810bca38622f2e1803e4f1b10e249070995773b84526e864d6cd7"
+  },
+  {
+   "path": "4_geffen_02.png",
+   "bytes": 42655,
+   "sha256": "9ecadae29184d20dcd97979bf0af496ef8fe44719f127892937721b2b42245ac"
+  },
+  {
+   "path": "4_geffen_03.png",
+   "bytes": 33554,
+   "sha256": "0c0daeaba736c8de7a2536d92065dc4aaaa97aed23ec4861866ee9e35be8c9eb"
+  },
+  {
+   "path": "4_geffen_04.png",
+   "bytes": 34450,
+   "sha256": "512f562b3f95f05b33f9a32a39c65aecd55a2dacd4ba23462e696e81c011cc66"
+  },
+  {
+   "path": "4_geffen_05.png",
+   "bytes": 29026,
+   "sha256": "62a410ed6c69e668d417f27d9b9f6762ca64b4fa1cc4aa0971c96549c90b54c4"
+  },
+  {
+   "path": "4_geffen_06.png",
+   "bytes": 45015,
+   "sha256": "61f236ed4796d63ec5411adc6533c3d8155e79646ba4a1a0ea0e64f46754379c"
+  },
+  {
+   "path": "4_geffen_07.png",
+   "bytes": 35797,
+   "sha256": "31e47461d7264d2f66f9bbca4f17419b7ae9725ce3c93d1e8b75c40c9fd1555f"
+  },
+  {
+   "path": "4_geffen_09.png",
+   "bytes": 28731,
+   "sha256": "35aabebbd7700bce067c54d8ac25ee475d928f8e81d917502559a5cef13f722b"
+  },
+  {
+   "path": "4_geffen_10.png",
+   "bytes": 38692,
+   "sha256": "f5e5364858d97924ca69ab125ae15bfe5236a04851594a24c60b5593bbbd71ca"
+  },
+  {
+   "path": "4_geffen_11.png",
+   "bytes": 53203,
+   "sha256": "6d819bed81c1b4cc6f7bf2e23d79c14af6ecf8f12606497b5f3b60a75688024b"
+  },
+  {
+   "path": "4_geffen_12.png",
+   "bytes": 51979,
+   "sha256": "af12fc0c153f98a4eb4c38bcccacecfa0452141f1e7a56502d091e8a57620952"
+  },
+  {
+   "path": "4_geffen_14.png",
+   "bytes": 23429,
+   "sha256": "e22911a505cb733c5465e0ae6bd90434adb6903f849c974c4830ed0ddf7cd8c5"
+  },
+  {
+   "path": "4_jp_mid_swim.png",
+   "bytes": 6364,
+   "sha256": "b446fbce1401363c11af25a4e837c3ad400534cc8618b71ddef172e2c42894f6"
+  },
+  {
+   "path": "4_jp_rune_swim.png",
+   "bytes": 7216,
+   "sha256": "8c2bb77666748ca1bd1192a32d9a54b9f558bcfae5fc84fab815b9654244b6c7"
+  },
+  {
+   "path": "4_m_01.png",
+   "bytes": 6515,
+   "sha256": "f7106260d857ec81f46c632c858e39d0445ad8ef225740679f9e04bdd79447d9"
+  },
+  {
+   "path": "4_m_02.png",
+   "bytes": 6683,
+   "sha256": "07821676053a62867291ffd2f46992d0b32daf6e280388c1a51e6f799a072ad1"
+  },
+  {
+   "path": "4_m_03.png",
+   "bytes": 6807,
+   "sha256": "8a55a84bf9f854dafe538b308d33aa55e52d899fc41cbcf5c01cfa93aef6884d"
+  },
+  {
+   "path": "4_m_04.png",
+   "bytes": 6688,
+   "sha256": "8f8ce03d39202aacb3015700b4f4133946d4b03fb870412072083e1ebfdc1c92"
+  },
+  {
+   "path": "4_m_05.png",
+   "bytes": 90829,
+   "sha256": "87d21898756a616b5a3f06dafcce2e21e958f159538a4300676b48921000ac1b"
+  },
+  {
+   "path": "4_m_06.png",
+   "bytes": 72313,
+   "sha256": "926c4545dc913782dfb429f7469e7e1751bb48ba24f05d045c4c0f6fb9456717"
+  },
+  {
+   "path": "4_m_aladdin.png",
+   "bytes": 7765,
+   "sha256": "0ddbb7c681c4c3c34f4e0d04045a03606a9a177dbeff4298b11f3e46324ce9a1"
+  },
+  {
+   "path": "4_m_barber.png",
+   "bytes": 19576,
+   "sha256": "7cc073a7734092debbfdfade1c0313444b137a7c36e6811fcf362054b8a9a1ca"
+  },
+  {
+   "path": "4_m_barmund.png",
+   "bytes": 8350,
+   "sha256": "7d844096d3ecc6db485e970272643fe7dbd62e19ce5894825a534d75ac8fcd76"
+  },
+  {
+   "path": "4_m_brz_man1.png",
+   "bytes": 7700,
+   "sha256": "31a9884cf9356ab1831f94628fd59d6c2226d7b2f454573de86f4402fa797bbe"
+  },
+  {
+   "path": "4_m_chaos.png",
+   "bytes": 8809,
+   "sha256": "9518dc61b52fc91b7a18835d7dcef0553b191b7b50c989cceed561d9b7aabbfc"
+  },
+  {
+   "path": "4_m_chief_irin.png",
+   "bytes": 8061,
+   "sha256": "92226a4f861f467d239acd0a29d50bc2a71b49c5c54ab6df3f9f0540e56de58f"
+  },
+  {
+   "path": "4_m_cru.png",
+   "bytes": 47353,
+   "sha256": "c9d2aa3ccfa2773a49066c30e898641ba69727d662253cad1e8ed9759a8a489b"
+  },
+  {
+   "path": "4_m_cru_old.png",
+   "bytes": 81891,
+   "sha256": "966dfcc8ad4803757a336a2a3ecd584435c8e18b72a627253bc0a20e7215fa76"
+  },
+  {
+   "path": "4_m_genie.png",
+   "bytes": 9399,
+   "sha256": "9ec78d99b394ea0b9513b03ce746e0e3e627285d73e3410fba74c09b21e35e4c"
+  },
+  {
+   "path": "4_m_job_assassin.png",
+   "bytes": 4537,
+   "sha256": "9b83d956fb45c1703fadaf7d0327911d16d78f2fc53aa0518830d88ef8a99635"
+  },
+  {
+   "path": "4_m_job_blacksmith.png",
+   "bytes": 4711,
+   "sha256": "1c194f9709bc59457078d9c2aae0fec9f9f8cdbf0bd67edf4e443ce19dccfa29"
+  },
+  {
+   "path": "4_m_job_hunter.png",
+   "bytes": 86399,
+   "sha256": "5380e987207b887ca62e44d2cf9797e82020a931b9f9b1e5778bcd819c2bb548"
+  },
+  {
+   "path": "4_m_job_knight1.png",
+   "bytes": 62651,
+   "sha256": "9bab9ef9ac418756d6a087858d73f27e9cc1db8aff1467aa1897c19626952e61"
+  },
+  {
+   "path": "4_m_job_wizard.png",
+   "bytes": 101057,
+   "sha256": "b06591130a303fb2c188c43025b309989a0e30ff145cee0a1a4593a03971db1f"
+  },
+  {
+   "path": "4_m_jpn.png",
+   "bytes": 53125,
+   "sha256": "5927b1faf2308a120d8d8aefa8e2033e93ca68cdb7ddaa5b33aa14168075bbdf"
+  },
+  {
+   "path": "4_m_jpn2.png",
+   "bytes": 86094,
+   "sha256": "33557ab016dabf41df953cf15b1e1c5fdab9868395c6c46baf16651f167bd753"
+  },
+  {
+   "path": "4_m_jpnchibi.png",
+   "bytes": 57781,
+   "sha256": "3f55b67a83aaf1a767ec4a2317202d11275435f0f3913b317e9931604e12ef8d"
+  },
+  {
+   "path": "4_m_jpnoji2.png",
+   "bytes": 71189,
+   "sha256": "6f8a7bf698d15e672ae95ca08b86269eb1ba90ff1ddc2e21c3ef7f3bd68cb7fe"
+  },
+  {
+   "path": "4_m_kid1.png",
+   "bytes": 5362,
+   "sha256": "eb5cf5ed8e724920073f29418a73c625e6817988002f4bb0d4d469e73b638fbe"
+  },
+  {
+   "path": "4_m_kid2.png",
+   "bytes": 43932,
+   "sha256": "bd68d66b18cb348bca06cbe9ba3292d534ac2405cd6e78d7d3a3e8328adb4acb"
+  },
+  {
+   "path": "4_m_minister.png",
+   "bytes": 6699,
+   "sha256": "e21f96e4fcad689f010bdbf70526e744b651c3348f3963b6e5855fbc98bae394"
+  },
+  {
+   "path": "4_m_moc_soldier.png",
+   "bytes": 7137,
+   "sha256": "e0801c80336d1d01cb4168daaeac69cc806424190d0786c80999eeedeeb02503"
+  },
+  {
+   "path": "4_m_monk.png",
+   "bytes": 40913,
+   "sha256": "55ce3440022080298d02e32e3adf34507336814b1d20c083d7d0d71e32550318"
+  },
+  {
+   "path": "4_m_orient01.png",
+   "bytes": 6750,
+   "sha256": "182af8ec61bf52063a0575a9ba98c198f3506ff152b9fc9f7e09ec439b1d67f6"
+  },
+  {
+   "path": "4_m_orient02.png",
+   "bytes": 5542,
+   "sha256": "3601d25bd85d27a663ac958a6bee7edc032d65c68e6e9ff78eed7a487158961f"
+  },
+  {
+   "path": "4_m_pay_soldier.png",
+   "bytes": 7016,
+   "sha256": "82b93a08dd7d5b1204276e703d72efbbeb7d1d483f09dedece3b02449f48c481"
+  },
+  {
+   "path": "4_m_pierrot.png",
+   "bytes": 135384,
+   "sha256": "32faf65d09a178d9119675c9796c174ac10637e19188e1f57b227776b1f37e8a"
+  },
+  {
+   "path": "4_m_royalguard.png",
+   "bytes": 9803,
+   "sha256": "53ab4089e9a46bbd5d1969ce57385c7856db4e70de51f7e0be87db1f69f39d56"
+  },
+  {
+   "path": "4_m_sage_a.png",
+   "bytes": 62990,
+   "sha256": "38daf3cfb5d58a4c3f71681097cfc0dc5e70ee954f3a1ae34d356f21b8d9eb81"
+  },
+  {
+   "path": "4_m_sage_c.png",
+   "bytes": 52946,
+   "sha256": "d267891cd6d4fbba673564b403d132f743d75aa96b510515ac45e8f4399b0e62"
+  },
+  {
+   "path": "4_m_sakray.png",
+   "bytes": 10331,
+   "sha256": "08c88149946e4bd454d239672c31ea614321ff2f206ed571fec1229d246b5cee"
+  },
+  {
+   "path": "4_m_santa.png",
+   "bytes": 163943,
+   "sha256": "aab7ffe7a7d5f2b3ab92f48665e20ed26d3d270071d76ed83abccad82f69679a"
+  },
+  {
+   "path": "4_m_science.png",
+   "bytes": 7264,
+   "sha256": "9d9d3f74d1651824d43f89f966bdf190e92f3e8b491269ce2df5ca8490aa784a"
+  },
+  {
+   "path": "4_m_seaman.png",
+   "bytes": 8016,
+   "sha256": "6ccb0aa987e0872723b180b2f1b6851c6fb1888f3697cba27732e087f7f392b5"
+  },
+  {
+   "path": "4_m_sura.png",
+   "bytes": 9292,
+   "sha256": "66b5ea446360eda19f8b498de95578cf0217e9dff5b53530c3e2dae508a326d6"
+  },
+  {
+   "path": "4_m_youngknight.png",
+   "bytes": 8508,
+   "sha256": "1abbba4ea6b5498825ac8c77e25906c056588af30561cdd98d436a604fab9af1"
+  },
+  {
+   "path": "4_m_yoyorogue.png",
+   "bytes": 50890,
+   "sha256": "2468bc446ba07e8a9b8d7ca62110dc0a04ae280965e836f65cff163a69c803a9"
+  },
+  {
+   "path": "4_man_piom4.png",
+   "bytes": 9789,
+   "sha256": "931551e055d12997fa2e426408a559c56349340376a5a49164bc1b3697b02786"
+  },
+  {
+   "path": "4_man_piom6.png",
+   "bytes": 8425,
+   "sha256": "b9b3a4e48331e7a97b0614d390f51a1d9e577e6e857ca1ce1a7a0585133deed2"
+  },
+  {
+   "path": "4_tower_01.png",
+   "bytes": 6615,
+   "sha256": "0fc419631214bc077637434660eccd9b6de33e9ec1228da8d251a011a3b85afc"
+  },
+  {
+   "path": "4_whiteknight.png",
+   "bytes": 29393,
+   "sha256": "2c9b2594d8b065c2ff5b37bedcf5fa46e62e057dd8dea7e77fa420426f696b18"
+  },
+  {
+   "path": "8_doppel.png",
+   "bytes": 11252,
+   "sha256": "b8938780e357464ba158959041fe418f14e44f68aae9ef992fe6572e5c1539d1"
+  },
+  {
+   "path": "8_m_jpnmaster.png",
+   "bytes": 18554,
+   "sha256": "2ca6e49cf0bf40d61cb2cdbb4029a34a7515985aa2089c2de076efa6c17f0486"
+  },
+  {
+   "path": "8_m_twsoldier.png",
+   "bytes": 12904,
+   "sha256": "ecb977a3d334431caff5429c2eb049e0625169aee17dca8c419a76e1e5ac715d"
+  },
+  {
+   "path": "acidus.png",
+   "bytes": 381160,
+   "sha256": "f009737ac4ab728dd42703a4480a48cd98054b12b72c19363c272ce1661837c2"
+  },
+  {
+   "path": "acidus_1716.png",
+   "bytes": 366877,
+   "sha256": "2434b154f589f3c73e0f7ba5f1ceea2b60d5e3af0a851557f4bddfacd4b4da76"
+  },
+  {
+   "path": "agav.png",
+   "bytes": 208834,
+   "sha256": "462261271c2257be693ad523e8d893dd1191fcfd94042978a987c22af6717892"
+  },
+  {
+   "path": "alarm.png",
+   "bytes": 811040,
+   "sha256": "9687cd986b221f9af17d25c3200c2fc240dc0e2cd5876c642af907df047e4307"
+  },
+  {
+   "path": "alice.png",
+   "bytes": 392108,
+   "sha256": "33ac0aa0be31b34bb73af8a3c92a13b55455f1c910252732ab4f5bb51ea70e50"
+  },
+  {
+   "path": "alicel.png",
+   "bytes": 257218,
+   "sha256": "303f13f2581ff86c6bb9370edda06f09ce68282a247fc6426f143c93212d3787"
+  },
+  {
+   "path": "alicel_1739.png",
+   "bytes": 257218,
+   "sha256": "303f13f2581ff86c6bb9370edda06f09ce68282a247fc6426f143c93212d3787"
+  },
+  {
+   "path": "aliot.png",
+   "bytes": 368916,
+   "sha256": "225cb476c067e0a0b6a1cfc34f33f790ff29db6ce5630b6898543b430cce04bf"
+  },
+  {
+   "path": "aliot_1740.png",
+   "bytes": 368916,
+   "sha256": "225cb476c067e0a0b6a1cfc34f33f790ff29db6ce5630b6898543b430cce04bf"
+  },
+  {
+   "path": "aliza.png",
+   "bytes": 325719,
+   "sha256": "fb9473a351015e454df4270fb9eb1866670750309bb084ea98823f0661a5e69a"
+  },
+  {
+   "path": "aliza_1746.png",
+   "bytes": 325719,
+   "sha256": "fb9473a351015e454df4270fb9eb1866670750309bb084ea98823f0661a5e69a"
+  },
+  {
+   "path": "alligator.png",
+   "bytes": 338400,
+   "sha256": "b35675de00865827cb30af06434a2b769a837a4db0fcb9c67839a7aaf3c52810"
+  },
+  {
+   "path": "alnoldi.png",
+   "bytes": 443798,
+   "sha256": "cdc7241937a553120110f25ec0f5ea971742088cb12296e23082c55cdba5b332"
+  },
+  {
+   "path": "alphoccio.png",
+   "bytes": 246435,
+   "sha256": "4b79404818e2fe7329a8ef69ebb321416a12922cc7f5c2292c372854ccb69ec8"
+  },
+  {
+   "path": "am_mut.png",
+   "bytes": 224713,
+   "sha256": "f40b6d09286ef321c4ad34e8b57967b15ddde84c223d8eadea2f30b16a926483"
+  },
+  {
+   "path": "ambernite.png",
+   "bytes": 171769,
+   "sha256": "34959692b4ce89f4488ed173ac8bf6b5bdb90b2187c66fbeb5cb160681e0c77f"
+  },
+  {
+   "path": "amon_ra.png",
+   "bytes": 1285804,
+   "sha256": "d670af68018f4e7cc3da7c33f3dca29e07ec1de3f19d44f26292d506277ead1c"
+  },
+  {
+   "path": "anacondaq.png",
+   "bytes": 45358,
+   "sha256": "60ff02a26e96234c935b13e1dfaadb1cf35277ec0da83399c51229d5ebda291b"
+  },
+  {
+   "path": "ancient_mimic.png",
+   "bytes": 348134,
+   "sha256": "fc8a50ad4628a83f36528acb5958179673659e86041ec7cca3683c0cb9344bca"
+  },
+  {
+   "path": "ancient_mummy.png",
+   "bytes": 153330,
+   "sha256": "ca70aae9c4466b1d8c5a34a09589a327fc1030eab9532089e4e93afd08dfb65c"
+  },
+  {
+   "path": "ancient_worm.png",
+   "bytes": 734739,
+   "sha256": "0322dcb37eaea66950e0aa5eb068e4bf072b44c304340ca4c8c1b0f21518c8c4"
+  },
+  {
+   "path": "andre.png",
+   "bytes": 51849,
+   "sha256": "9a95aebac197e8f13df3f1f6cc382dc0f85b4240a688951790f398d2fbcbf27a"
+  },
+  {
+   "path": "angeling.png",
+   "bytes": 305800,
+   "sha256": "c9dab2a5a10b48f0bb03a80c76526b6e0db45a9d15d3e5208d7aa8478cce7f7a"
+  },
+  {
+   "path": "angra_mantis.png",
+   "bytes": 146678,
+   "sha256": "a13a4f1d16df0b94b00b78ca3e64c38e9f5ed10c7a8bfdb912337d7e8ce4510b"
+  },
+  {
+   "path": "angra_mantis_2900.png",
+   "bytes": 146678,
+   "sha256": "a13a4f1d16df0b94b00b78ca3e64c38e9f5ed10c7a8bfdb912337d7e8ce4510b"
+  },
+  {
+   "path": "angra_mantis_2901.png",
+   "bytes": 146678,
+   "sha256": "a13a4f1d16df0b94b00b78ca3e64c38e9f5ed10c7a8bfdb912337d7e8ce4510b"
+  },
+  {
+   "path": "anolian.png",
+   "bytes": 400699,
+   "sha256": "134b7359a5342289c805fcd59227f2140fdc01c3a2d37211bf8be27463ce43ff"
+  },
+  {
+   "path": "anopheles.png",
+   "bytes": 1288,
+   "sha256": "28f9e20d5fde198a5c303a632d063423154455c16d4ce25356b9f41b8c908a61"
+  },
+  {
+   "path": "ant_egg.png",
+   "bytes": 62756,
+   "sha256": "d8c51f16b888ebaa3001df075176fb66f1c3cbedaa12b4d3fd140e806162aded"
+  },
+  {
+   "path": "antique_book.png",
+   "bytes": 371407,
+   "sha256": "d3a14f759d72016a9ecbb1d1c4ad13026d92f6610f5e77caebaeb394d7f079e6"
+  },
+  {
+   "path": "antique_firelock.png",
+   "bytes": 427360,
+   "sha256": "64394b71206e0f382dc92d78cd7c01fbfb6b26c5d0a0203654e3141a308eb85a"
+  },
+  {
+   "path": "antler_scaraba.png",
+   "bytes": 236851,
+   "sha256": "221d5979871d32c21de0080f463dbf1bc93204ec3c672588ab29a651e4dba89e"
+  },
+  {
+   "path": "antler_scaraba_egg.png",
+   "bytes": 71901,
+   "sha256": "2cd229f04d802c9ffee03dd3a03f7febaebdc1f3082d0bf874db454752e6e620"
+  },
+  {
+   "path": "anubis.png",
+   "bytes": 1288963,
+   "sha256": "111c82fb5d0243d7ec9e7e6bd98a5cbb910c96e0b07e2f709910fd8271577606"
+  },
+  {
+   "path": "apocalips.png",
+   "bytes": 1030615,
+   "sha256": "1e60a490bdc07cace522e5e19a14e17d0b7007b6a54ff188fc771cc1a3e2a681"
+  },
+  {
+   "path": "apocalips_h.png",
+   "bytes": 1554725,
+   "sha256": "e305cc95d3237605c85b66ad092437ad867991324d391b5ec789947a7629ab7f"
+  },
+  {
+   "path": "aqua_elemental.png",
+   "bytes": 288866,
+   "sha256": "3ebb350618bdb8868b4b3481ac58517b96c3bc616e92e060c524bfd8ab35e937"
+  },
+  {
+   "path": "arc_elder.png",
+   "bytes": 1103723,
+   "sha256": "e8c17cc43bf92d68b92a4d83017fee0d85843cbe2e784b19057f78c98ced5430"
+  },
+  {
+   "path": "archangeling.png",
+   "bytes": 277325,
+   "sha256": "a1d0c6f92e4b154bf222ac9521c99e3202c8e12a608f580e5335a83aa6822e1c"
+  },
+  {
+   "path": "archdam.png",
+   "bytes": 265135,
+   "sha256": "06f8ffe89ab0b49cdba338651022f6d803cd02d53b10eeda97f9aab424a6d9c5"
+  },
+  {
+   "path": "archer_skeleton.png",
+   "bytes": 260061,
+   "sha256": "bc4c289544701ae05043d95f24c47cf3a67c65ebec768157c2cc6ec344b3f161"
+  },
+  {
+   "path": "arclouse.png",
+   "bytes": 59994,
+   "sha256": "99c4355df3fd45b0b337ce4b058ac10633e0a22cc5bc4c9b8da788d9a2bb532b"
+  },
+  {
+   "path": "argiope.png",
+   "bytes": 723428,
+   "sha256": "effde56cf1fdf9f8781bb8016bcac9bd48ebff8e9a170aa89cd3c354d55ebcab"
+  },
+  {
+   "path": "argos.png",
+   "bytes": 299698,
+   "sha256": "f5e7c66719a3ee0f3f1b4b5a93b62f33980dd8ab29a9bfd0875e4e46eca4aa95"
+  },
+  {
+   "path": "armaia.png",
+   "bytes": 215706,
+   "sha256": "84d75e1b419e4b2ed8b13d1b95ea368bce9b1aac398bce21911998633d239536"
+  },
+  {
+   "path": "assulter.png",
+   "bytes": 390574,
+   "sha256": "9229895704382df3c234f02fbd31c68ed28d98b080c2e3d76711ac665e18cccc"
+  },
+  {
+   "path": "aster.png",
+   "bytes": 82552,
+   "sha256": "5b68a0223f471c2762d03a05a0841ddb739882fc469759582ea2936dc71b81a0"
+  },
+  {
+   "path": "atroce.png",
+   "bytes": 920314,
+   "sha256": "863555e4c899515e6d13a3e2f57550889e79c2a1931633dc0cff3eaf17813c3b"
+  },
+  {
+   "path": "aunoe.png",
+   "bytes": 216756,
+   "sha256": "0d5192e593d1e676b2ddfc8e69db01e998bf09777b26dabea76237296643b07e"
+  },
+  {
+   "path": "b_novice.png",
+   "bytes": 201466,
+   "sha256": "d34e91d475ad018786664b242f21870ddff4bc5d58997c6816b216ce52086afa"
+  },
+  {
+   "path": "b_supernovice.png",
+   "bytes": 248529,
+   "sha256": "a8f8e9d4321b8678f9b98549534a57e692535b27ddce2490f88502b41b07611f"
+  },
+  {
+   "path": "b_ygnizem.png",
+   "bytes": 202740,
+   "sha256": "019fc654cd37deb606d301180cc3012fdcdd84ec3659b7a395e5aba077aad31b"
+  },
+  {
+   "path": "baby_leopard.png",
+   "bytes": 130253,
+   "sha256": "3c898e82cfae391281f56876e63ba5d70806a6961fdaf085c51d9f47e09513d1"
+  },
+  {
+   "path": "bacsojin.png",
+   "bytes": 386341,
+   "sha256": "23fcb8ef504d83384e986ea76c42a120ec9b2e643f6484ceba1de15808623c87"
+  },
+  {
+   "path": "banaspaty.png",
+   "bytes": 2838159,
+   "sha256": "4e4b6bb9e455be09981d4035b8f6e7895e7871b2b341f0dc18539aee8fc15cc0"
+  },
+  {
+   "path": "banshee.png",
+   "bytes": 431690,
+   "sha256": "9235dd8b1303526202af70d4958186c7333963dca1b35331a3ed60d5173f49e4"
+  },
+  {
+   "path": "banshee_master.png",
+   "bytes": 425969,
+   "sha256": "1758044be8e498ccc44b690da6358a8439c31de81205949250b061c936b7faab"
+  },
+  {
+   "path": "banshee_master_2886.png",
+   "bytes": 425969,
+   "sha256": "1758044be8e498ccc44b690da6358a8439c31de81205949250b061c936b7faab"
+  },
+  {
+   "path": "baphomet.png",
+   "bytes": 321690,
+   "sha256": "e9cfe3ab01fcc75e63e6322d97534339c39c611838cfa595c8e731e34269e8a8"
+  },
+  {
+   "path": "baphomet_1101.png",
+   "bytes": 63229,
+   "sha256": "d3873c894be639481605350e9d2c806e2ef8072dc4e4fe4042deaaab26d10516"
+  },
+  {
+   "path": "baphomet_2483.png",
+   "bytes": 321690,
+   "sha256": "e9cfe3ab01fcc75e63e6322d97534339c39c611838cfa595c8e731e34269e8a8"
+  },
+  {
+   "path": "bathory.png",
+   "bytes": 589151,
+   "sha256": "541368e9bfc8ee11f7ea52feb5e4b7eb662b78bcd096fb0b3b30ad78441eb202"
+  },
+  {
+   "path": "beelzebub.png",
+   "bytes": 40626,
+   "sha256": "1d7e0bbddb0d49e372b8388f788c82d1def88131ee0e0561d3948c3edb4165f7"
+  },
+  {
+   "path": "beholder.png",
+   "bytes": 138069,
+   "sha256": "f7b43138cd4685ddd23471dcfb1564673e3e7f1b1dc9e66ccae172eb5fe13985"
+  },
+  {
+   "path": "beholder_master.png",
+   "bytes": 299120,
+   "sha256": "c67a2c453e2ce69000e4df18521bd75dae89e69e8ffe70f8006fe830f65bcc10"
+  },
+  {
+   "path": "big_bell.png",
+   "bytes": 729000,
+   "sha256": "41b49378e05b8a598697f68ff5dad203a508033bb801857d7b6db5da339fa09a"
+  },
+  {
+   "path": "big_ben.png",
+   "bytes": 2475313,
+   "sha256": "3762c28af10c11c1832e48b4bfc4880666a1e901c3a6a5fdfacb22ba8edfc535"
+  },
+  {
+   "path": "bigfoot.png",
+   "bytes": 383942,
+   "sha256": "3132e7f9bf9f3f6d7282d0457f6ee81b1589c89840702ffa8dff30808bd6ebf0"
+  },
+  {
+   "path": "black_mushroom.png",
+   "bytes": 3345,
+   "sha256": "45648cd76c63103d84faa0c656d3dffe81f427fe0dfad3cfe0f29150803641ad"
+  },
+  {
+   "path": "blazzer.png",
+   "bytes": 580614,
+   "sha256": "a905722b7e52bfd8028b6a35647dc7e5cd8bba78b442adc4a8509a89a1e89389"
+  },
+  {
+   "path": "blood_butterfly.png",
+   "bytes": 878254,
+   "sha256": "af423c0ef32878887c3d8f5f3007bd9d98151b81635e6c7e242415037cde4aa7"
+  },
+  {
+   "path": "bloody_knight.png",
+   "bytes": 1619485,
+   "sha256": "4eabfd20ce1a77329a97dfd70d2fa5d3580417db997c4160a3e453b1214a55f2"
+  },
+  {
+   "path": "bloody_murderer.png",
+   "bytes": 1053178,
+   "sha256": "fccf1a8adda5f52ac1627fa4ce19cd570ee8d24288a6e865a407c3ee5499592b"
+  },
+  {
+   "path": "blue_plant.png",
+   "bytes": 35180,
+   "sha256": "90ec94db712d0b1e1f54a88acbc5cbcd99feed16d8a8d3abee560294701f258e"
+  },
+  {
+   "path": "bon_gun.png",
+   "bytes": 274631,
+   "sha256": "32c6a06b21adba0cbb7ecce08f54fc73d8e503070ad9f330d8efdfe02f45f464"
+  },
+  {
+   "path": "bradium_golem.png",
+   "bytes": 1204379,
+   "sha256": "5d95e4fdee88c8c1396736a4552858b4a9c4a52a105352a0680db37f6036e837"
+  },
+  {
+   "path": "breeze.png",
+   "bytes": 112165,
+   "sha256": "948c68d95333848706e3a6d8dc8b8e4b7a30f8245403f969028091c9e64240d1"
+  },
+  {
+   "path": "brilight.png",
+   "bytes": 79990,
+   "sha256": "022603f3d0fa08cb0d50df235f30474e648c885b3f5445681be585436f486244"
+  },
+  {
+   "path": "bungisngis.png",
+   "bytes": 796081,
+   "sha256": "6a843d4f64894ac1c74796fdb06d60f5e26f05794314bcfb8e5e6f7e98a77e0c"
+  },
+  {
+   "path": "butoijo.png",
+   "bytes": 575980,
+   "sha256": "460f908816d53cf47066ae046c3b7d584b62adc0a9223422f8cb43a3e3cd3317"
+  },
+  {
+   "path": "byorgue.png",
+   "bytes": 286178,
+   "sha256": "6c49d032ce08463786fba5f6e4f242f205202326ace09ee909f44eb946165ac3"
+  },
+  {
+   "path": "c1_agav.png",
+   "bytes": 208834,
+   "sha256": "462261271c2257be693ad523e8d893dd1191fcfd94042978a987c22af6717892"
+  },
+  {
+   "path": "c1_alnoldi.png",
+   "bytes": 443798,
+   "sha256": "cdc7241937a553120110f25ec0f5ea971742088cb12296e23082c55cdba5b332"
+  },
+  {
+   "path": "c1_antique_book.png",
+   "bytes": 371407,
+   "sha256": "d3a14f759d72016a9ecbb1d1c4ad13026d92f6610f5e77caebaeb394d7f079e6"
+  },
+  {
+   "path": "c1_argiope.png",
+   "bytes": 723428,
+   "sha256": "effde56cf1fdf9f8781bb8016bcac9bd48ebff8e9a170aa89cd3c354d55ebcab"
+  },
+  {
+   "path": "c1_banshee.png",
+   "bytes": 431690,
+   "sha256": "9235dd8b1303526202af70d4958186c7333963dca1b35331a3ed60d5173f49e4"
+  },
+  {
+   "path": "c1_blood_butterfly.png",
+   "bytes": 878254,
+   "sha256": "af423c0ef32878887c3d8f5f3007bd9d98151b81635e6c7e242415037cde4aa7"
+  },
+  {
+   "path": "c1_caramel.png",
+   "bytes": 150223,
+   "sha256": "b1cca3404c328d6f03f20747f237ffc7f389592a1bfff3d4a3a1fceae1530351"
+  },
+  {
+   "path": "c1_centipede.png",
+   "bytes": 872313,
+   "sha256": "216af1c997158421f5b65826e9327525efd1ffac05b31119f9294fec43de6521"
+  },
+  {
+   "path": "c1_coco.png",
+   "bytes": 108894,
+   "sha256": "de9898732b76e6668002f3ce8b85945a146c13bcc9fd37882d0c6030c6c69447"
+  },
+  {
+   "path": "c1_creamy.png",
+   "bytes": 145417,
+   "sha256": "f1a0d852b4817098204649be45053a0d19f1c47feb61f06af3f2bb74e057a511"
+  },
+  {
+   "path": "c1_deathword.png",
+   "bytes": 188308,
+   "sha256": "666ec3e721e86c77695aabb862742de17c618c2edeee794a31bb39dea14a34fa"
+  },
+  {
+   "path": "c1_dimik_1.png",
+   "bytes": 474235,
+   "sha256": "985f2de121cfd60b50ea014f987b3e72b2b8230e0288ed911147490ed54e30be"
+  },
+  {
+   "path": "c1_dragon_tail.png",
+   "bytes": 161455,
+   "sha256": "2909f973a0768afdb1d3377d639b6cf4398cefce43b950fdd6f5e95db4c3936b"
+  },
+  {
+   "path": "c1_dryad.png",
+   "bytes": 850895,
+   "sha256": "54c1a4eb4d580d946406131f032833905b132a0755dfb2a6859194211dd5952b"
+  },
+  {
+   "path": "c1_elder_wilow.png",
+   "bytes": 1059314,
+   "sha256": "b793516955198cf54a180a6e897927a5b893ce81f2aafeefd48aeffd1b4a8172"
+  },
+  {
+   "path": "c1_fake_angel.png",
+   "bytes": 465149,
+   "sha256": "2de528d3eda45065eda3f01861f44cb140f8f73d9ada16ff6391305db33a8f74"
+  },
+  {
+   "path": "c1_fur_seal.png",
+   "bytes": 356174,
+   "sha256": "a3ef2da38764cef3a89d2afc6a3a473eeaf42d683551a73d330c8322d8083442"
+  },
+  {
+   "path": "c1_geographer.png",
+   "bytes": 299136,
+   "sha256": "65073931367d9b290144c4e78ccbcdd2661e47fb8e8552293efd1f65a181bdb6"
+  },
+  {
+   "path": "c1_goblin_1.png",
+   "bytes": 140642,
+   "sha256": "6c328a588798585e58cc03b5c3082833da12f3ae6163b6a3105ed2cf988ec0a0"
+  },
+  {
+   "path": "c1_greatest_general.png",
+   "bytes": 387608,
+   "sha256": "9fe09f5c595a248bab880699c0e22793bd274dc5e9764f4a6c5cbc398c06e1f7"
+  },
+  {
+   "path": "c1_hill_wind_1.png",
+   "bytes": 258744,
+   "sha256": "7778f99956c8b49420d552e44ae80308dbad4a056622e11743a3608937b1a8b8"
+  },
+  {
+   "path": "c1_horn_scaraba.png",
+   "bytes": 318356,
+   "sha256": "e2e2f126e7246ed80cf260389a2d5c07a1efbd70cbab743173263c5adcba34db"
+  },
+  {
+   "path": "c1_ice_titan.png",
+   "bytes": 1548650,
+   "sha256": "8b0cae9b5550131e122f449b19c1969c9cc35f4c9099c9db055ab3c1134462ca"
+  },
+  {
+   "path": "c1_karakasa.png",
+   "bytes": 314095,
+   "sha256": "74b1fc0623b12d0681a1e37c76c127164adab7189b1ab77fd1ec2f119f3d0a80"
+  },
+  {
+   "path": "c1_kobold_archer.png",
+   "bytes": 271051,
+   "sha256": "db30261498c60d4f174d08fe8ec7409b046f0d546765ca801b14b73995cbb518"
+  },
+  {
+   "path": "c1_les.png",
+   "bytes": 459287,
+   "sha256": "238391130f424cfb32ca801ac545720c75d185e803716a9935fb4583508da218"
+  },
+  {
+   "path": "c1_loli_ruri.png",
+   "bytes": 829069,
+   "sha256": "10983e171741d404f00c001b78d228c99f919ba5747a1d5947270182d19b9034"
+  },
+  {
+   "path": "c1_magmaring.png",
+   "bytes": 303916,
+   "sha256": "dc5e739a41f3a1c6e6ede393148333346312d1b2b8c4c46d4f1ac815c2cf7169"
+  },
+  {
+   "path": "c1_mantis.png",
+   "bytes": 190720,
+   "sha256": "1d31e351d9a039df11029d927b14219997f8ebfbde5e75578b3a9706916461ad"
+  },
+  {
+   "path": "c1_medusa.png",
+   "bytes": 834692,
+   "sha256": "26bbee66ed1b00c676ac2d4e497ded822cab0342135636fe85f48275da63c4b8"
+  },
+  {
+   "path": "c1_metaller.png",
+   "bytes": 403879,
+   "sha256": "b6d932d47719f3c93bbbea209ff28ab079fa43a362e056b88a5c2ff2159b95ac"
+  },
+  {
+   "path": "c1_minorous.png",
+   "bytes": 1146542,
+   "sha256": "01581fa75e4d55564993e2755a78397266e9a8cc26171fcb71f7472ae2b1a2e8"
+  },
+  {
+   "path": "c1_morocc_1.png",
+   "bytes": 544739,
+   "sha256": "1b0c7c3fb2e8f4f767947d0eb3264d2bc41e4574c8135eb111e25111a7cc2185"
+  },
+  {
+   "path": "c1_mummy.png",
+   "bytes": 120231,
+   "sha256": "fd196c45a63a2a32de5035f8cd2ebe13fc6ed5bef5ae8e586e59db56f49be7bc"
+  },
+  {
+   "path": "c1_ng_wander_man.png",
+   "bytes": 327480,
+   "sha256": "1dcc30ddedc77db4c0176f8e3a14a3547a81d99fac6f767c53c83fd65fe6678c"
+  },
+  {
+   "path": "c1_novus.png",
+   "bytes": 146508,
+   "sha256": "177bcd71b43b31753850f06beacb6de0276b2a3053254f8ef91d00c333df4c5f"
+  },
+  {
+   "path": "c1_orc_skeleton.png",
+   "bytes": 328234,
+   "sha256": "3db20e84a867a1e9eb9a7d47b7ec56fbf07d0c86b2457269bc4006fbd93e4a71"
+  },
+  {
+   "path": "c1_pasana.png",
+   "bytes": 567046,
+   "sha256": "dda85aa9524ac180cff9ec823f0e419ea1ad988a22ade095021b48cd84a675f6"
+  },
+  {
+   "path": "c1_petit.png",
+   "bytes": 100940,
+   "sha256": "4592e6a61c8e7762e167cf759a16f066cb35929af77d68096a953857ead9a256"
+  },
+  {
+   "path": "c1_piranha.png",
+   "bytes": 260586,
+   "sha256": "2f98d4cabb8f22b5c7a30f18cf9ec083d19cf80c4d037af81583d956feb2416a"
+  },
+  {
+   "path": "c1_poison_toad.png",
+   "bytes": 112745,
+   "sha256": "55e100e8074c00c58be90f3cc0a498cb7df563477cb1376889311225c34def4b"
+  },
+  {
+   "path": "c1_poring.png",
+   "bytes": 191589,
+   "sha256": "bcc60cbb08a0495abc8f305ba033254a56a89df81375beed1f8dd120d193cb8e"
+  },
+  {
+   "path": "c1_rafflesia.png",
+   "bytes": 180434,
+   "sha256": "92519f0f9dc91b0e9103ade951ab0805efbb38339adf772a984aded5f3c9a242"
+  },
+  {
+   "path": "c1_raydric.png",
+   "bytes": 306478,
+   "sha256": "2a26d645149ab6102310d296bd10a4b9d985f884fb71f7e784128dc7548cf165"
+  },
+  {
+   "path": "c1_retribution.png",
+   "bytes": 513691,
+   "sha256": "784b3f6a3b05a553a3cdebc132a943727c8bbc4fdd38883a70f35e87ebf3d2bc"
+  },
+  {
+   "path": "c1_rideword.png",
+   "bytes": 205236,
+   "sha256": "93f0ab6bcb74048b7c7f1fa7bce8b92225442d5bc4b501bcffedfa9cbb9f2d22"
+  },
+  {
+   "path": "c1_sailor_skeleton.png",
+   "bytes": 231512,
+   "sha256": "7f8c082bdbb366cbe61b3bd8a2e2eb21a308c3874636229026de4e6d8b1477e0"
+  },
+  {
+   "path": "c1_savage_babe.png",
+   "bytes": 18861,
+   "sha256": "7a875882b9dd9b1508913bfab321f326ce5eccecc5eef820a21c09cb0e819858"
+  },
+  {
+   "path": "c1_shellfish.png",
+   "bytes": 79956,
+   "sha256": "f23ab90567e26e091121ff93b19d86d095bcce90dc3480d0c24b69adb4997e74"
+  },
+  {
+   "path": "c1_siroma.png",
+   "bytes": 134717,
+   "sha256": "eec2202340c04cf4d533b9bd18e6ef4db962a1048a0b078d88d51280c1bf97ba"
+  },
+  {
+   "path": "c1_sleeper.png",
+   "bytes": 146325,
+   "sha256": "dea96c665554ea4d91686eebb8eed298bec6718b80ed3df42546df08bda1c7cf"
+  },
+  {
+   "path": "c1_sohee.png",
+   "bytes": 414371,
+   "sha256": "a6a67ac39175516b74056bbad540d2e0b1219583815e4891f6939122a37f12ec"
+  },
+  {
+   "path": "c1_spore.png",
+   "bytes": 137344,
+   "sha256": "1b25d32d56eab031bea9ddd59e0174c03214814d9213473624b402b5bdb19262"
+  },
+  {
+   "path": "c1_stem_worm.png",
+   "bytes": 52239,
+   "sha256": "439aec2f4621efd5dddbb988cddde790e23c47bb10ed159ac8b2471b88f97fc1"
+  },
+  {
+   "path": "c1_teddy_bear.png",
+   "bytes": 95836,
+   "sha256": "ffdb7a764dfe734783b354321a60c8f1975be0be0b630fb3e320e61892860d88"
+  },
+  {
+   "path": "c1_vanberk.png",
+   "bytes": 210431,
+   "sha256": "422bf60f75f65f463db5a8f195c061ee78c2490e8412cfcc8393adfc5e230f73"
+  },
+  {
+   "path": "c1_violy.png",
+   "bytes": 718548,
+   "sha256": "1174d6dd79aeced1ad3b110008c08650695c90d2d5117672139ab007bb431eda"
+  },
+  {
+   "path": "c1_wolf.png",
+   "bytes": 193124,
+   "sha256": "c20561d337e14a468e71c11b7b2150104fbc799d76497d76e362e3a9e638141d"
+  },
+  {
+   "path": "c1_yoyo.png",
+   "bytes": 51400,
+   "sha256": "3f49af84c471d86f9c3f9b3257f3ce17cdc8d738ca9fc3c382aa1eae8a4cb391"
+  },
+  {
+   "path": "c1_zombie_slaughter.png",
+   "bytes": 1044172,
+   "sha256": "c14081b9e10279c06348b4df16460333b7fc1b9253dd599309b5a1c402e1f1fc"
+  },
+  {
+   "path": "c2_acidus.png",
+   "bytes": 366877,
+   "sha256": "2434b154f589f3c73e0f7ba5f1ceea2b60d5e3af0a851557f4bddfacd4b4da76"
+  },
+  {
+   "path": "c2_alligator.png",
+   "bytes": 338400,
+   "sha256": "b35675de00865827cb30af06434a2b769a837a4db0fcb9c67839a7aaf3c52810"
+  },
+  {
+   "path": "c2_andre.png",
+   "bytes": 51849,
+   "sha256": "9a95aebac197e8f13df3f1f6cc382dc0f85b4240a688951790f398d2fbcbf27a"
+  },
+  {
+   "path": "c2_antique_book.png",
+   "bytes": 371407,
+   "sha256": "d3a14f759d72016a9ecbb1d1c4ad13026d92f6610f5e77caebaeb394d7f079e6"
+  },
+  {
+   "path": "c2_arclouse.png",
+   "bytes": 59994,
+   "sha256": "99c4355df3fd45b0b337ce4b058ac10633e0a22cc5bc4c9b8da788d9a2bb532b"
+  },
+  {
+   "path": "c2_banaspaty.png",
+   "bytes": 2838159,
+   "sha256": "4e4b6bb9e455be09981d4035b8f6e7895e7871b2b341f0dc18539aee8fc15cc0"
+  },
+  {
+   "path": "c2_bungisngis.png",
+   "bytes": 796081,
+   "sha256": "6a843d4f64894ac1c74796fdb06d60f5e26f05794314bcfb8e5e6f7e98a77e0c"
+  },
+  {
+   "path": "c2_cenere.png",
+   "bytes": 2693010,
+   "sha256": "47c8fdcbfc20926a6ee52d91207a7bb420708a605f0faf075f375e59adddb1fd"
+  },
+  {
+   "path": "c2_coco.png",
+   "bytes": 108894,
+   "sha256": "de9898732b76e6668002f3ce8b85945a146c13bcc9fd37882d0c6030c6c69447"
+  },
+  {
+   "path": "c2_cornutus.png",
+   "bytes": 170979,
+   "sha256": "d79471a2d6301518e4eba1d69d48aa113b380aa8db72c51c2ab112fc0a8e3131"
+  },
+  {
+   "path": "c2_deathword.png",
+   "bytes": 188308,
+   "sha256": "666ec3e721e86c77695aabb862742de17c618c2edeee794a31bb39dea14a34fa"
+  },
+  {
+   "path": "c2_deviruchi.png",
+   "bytes": 111713,
+   "sha256": "9a0a123e5924bb0ff3fdfdf0cd30da4d3e4656e5f3ebee0d70592008a7a84937"
+  },
+  {
+   "path": "c2_draco.png",
+   "bytes": 180699,
+   "sha256": "3f859619e85c0d98cd0a1819c99fd3c52c26108cb465178a1766104ba799f0c8"
+  },
+  {
+   "path": "c2_drosera.png",
+   "bytes": 48216,
+   "sha256": "a9afdb9a7976c2dd8acc584ebe9a5fe75d2d5dc60b399c37ce2f9e9d7b48dad2"
+  },
+  {
+   "path": "c2_elder_wilow.png",
+   "bytes": 1059314,
+   "sha256": "b793516955198cf54a180a6e897927a5b893ce81f2aafeefd48aeffd1b4a8172"
+  },
+  {
+   "path": "c2_fabre.png",
+   "bytes": 65690,
+   "sha256": "bc9cbaa080b6ad24f815d106478e98d699bc1f283abc28aab55cc10ef6d76bda"
+  },
+  {
+   "path": "c2_freezer.png",
+   "bytes": 374652,
+   "sha256": "c7c3ee8b5419fa50bc00eaeca5201de4fd3be36af54349d6644a180d0d79504a"
+  },
+  {
+   "path": "c2_geographer.png",
+   "bytes": 299136,
+   "sha256": "65073931367d9b290144c4e78ccbcdd2661e47fb8e8552293efd1f65a181bdb6"
+  },
+  {
+   "path": "c2_goat.png",
+   "bytes": 648080,
+   "sha256": "59f9a5619a3859710ac1edf6b5f7cd6d63ac4264d0676d3b48965274b973013b"
+  },
+  {
+   "path": "c2_grand_peco.png",
+   "bytes": 425250,
+   "sha256": "976d0997b4c95d26f0ec045eca69c7e4054ca8efbf26b00607a8b413af455943"
+  },
+  {
+   "path": "c2_high_orc.png",
+   "bytes": 449841,
+   "sha256": "810bc9a50f88d6dc65407efb76a4b538113fee7beca4e7f5738c0db58281b23e"
+  },
+  {
+   "path": "c2_horn.png",
+   "bytes": 166053,
+   "sha256": "10a8a184aca02dde44f31d39f6ec9980bb6b0717c8971171e9fa04626b8b5789"
+  },
+  {
+   "path": "c2_iara.png",
+   "bytes": 146571,
+   "sha256": "8471b80d11e16d9751cc78873592bd0b210da55e2e4659e0d567db48225cac16"
+  },
+  {
+   "path": "c2_isis.png",
+   "bytes": 243124,
+   "sha256": "53227b66d582499ecfc38ad79e673441ad9acfcdebb5f7c1a748218883d1cd95"
+  },
+  {
+   "path": "c2_kobold_1.png",
+   "bytes": 144330,
+   "sha256": "aaceda0754dd9070ecd86eee5e8d7e57dafc09df6c76bd528bc323be7ced5d1b"
+  },
+  {
+   "path": "c2_live_peach_tree.png",
+   "bytes": 876827,
+   "sha256": "719f2ab058c1cbf283cf631125603d12c5ff209381bb08fd2021b52551806694"
+  },
+  {
+   "path": "c2_lunatic.png",
+   "bytes": 50113,
+   "sha256": "7554b908da26cd963a2f004c886f1303a8e006c70532f86b7b33b75294535416"
+  },
+  {
+   "path": "c2_mandragora.png",
+   "bytes": 196649,
+   "sha256": "d1c8979fefbca5092037579c3f1f2e9ecf7a19ced1114b8db242eb76264bb72d"
+  },
+  {
+   "path": "c2_martin.png",
+   "bytes": 85902,
+   "sha256": "f23bed2d103849568a5b7811167e111ab089576ccc160b74ec33a83dc6e109a8"
+  },
+  {
+   "path": "c2_metaling.png",
+   "bytes": 257404,
+   "sha256": "e961a2ad7d53cddc64ae9556a3c68f130a38ca9386b95fd9854ae24a23b38e61"
+  },
+  {
+   "path": "c2_mineral.png",
+   "bytes": 72168,
+   "sha256": "d1b051284e85d4f364dc8be7a462e7e5b0e123bd297d541d62ed24fda4add422"
+  },
+  {
+   "path": "c2_mole.png",
+   "bytes": 92388,
+   "sha256": "00354990e650c45396d78ad116e683213433d211505e8d0bc791e09e551b5203"
+  },
+  {
+   "path": "c2_mummy.png",
+   "bytes": 120231,
+   "sha256": "fd196c45a63a2a32de5035f8cd2ebe13fc6ed5bef5ae8e586e59db56f49be7bc"
+  },
+  {
+   "path": "c2_nepenthes.png",
+   "bytes": 423457,
+   "sha256": "1e02a4fe1f3f48fe4480b196056aa16c466d17f9b9fcd65ed8c2b599f45e88b6"
+  },
+  {
+   "path": "c2_novus.png",
+   "bytes": 146508,
+   "sha256": "177bcd71b43b31753850f06beacb6de0276b2a3053254f8ef91d00c333df4c5f"
+  },
+  {
+   "path": "c2_orc_lady.png",
+   "bytes": 319268,
+   "sha256": "e36e7b078a12fdaf64ddba1fc80e3bd07f29b5a839250a8f9d70fd61162750ec"
+  },
+  {
+   "path": "c2_parasite.png",
+   "bytes": 699947,
+   "sha256": "e5c752902f612d0fcd1a929ebad789bf61ed83a057f1e614038b462b572ac640"
+  },
+  {
+   "path": "c2_petit.png",
+   "bytes": 100940,
+   "sha256": "4592e6a61c8e7762e167cf759a16f066cb35929af77d68096a953857ead9a256"
+  },
+  {
+   "path": "c2_pinguicula_d.png",
+   "bytes": 305296,
+   "sha256": "a3eb40e0bcfd248b67c1983279050cf9f81cfd7bb4ed01d57435077bae953cc2"
+  },
+  {
+   "path": "c2_poison_spore.png",
+   "bytes": 137203,
+   "sha256": "ca48231a2183bd6438900303b345aca3a5f04c146e6d3a721d2c27873b6bdf64"
+  },
+  {
+   "path": "c2_porcellio.png",
+   "bytes": 63561,
+   "sha256": "b369520651af06babd68a0e53fdb4488c50cc9c7f0e6a48f6091d302edd73935"
+  },
+  {
+   "path": "c2_raydric.png",
+   "bytes": 306478,
+   "sha256": "2a26d645149ab6102310d296bd10a4b9d985f884fb71f7e784128dc7548cf165"
+  },
+  {
+   "path": "c2_requiem.png",
+   "bytes": 470786,
+   "sha256": "14bbbd3d09c8cbed9c466b59496e0205ac61b1aa9eee91776932d8c1636fabbd"
+  },
+  {
+   "path": "c2_rideword.png",
+   "bytes": 205236,
+   "sha256": "93f0ab6bcb74048b7c7f1fa7bce8b92225442d5bc4b501bcffedfa9cbb9f2d22"
+  },
+  {
+   "path": "c2_roween.png",
+   "bytes": 128998,
+   "sha256": "159750d92791e2b78fcb742b004627a23a76a43ee9588c0245f2bd3a3e7642ba"
+  },
+  {
+   "path": "c2_savage.png",
+   "bytes": 129367,
+   "sha256": "a831a0733e05c370f5117243905291317a45e7c8e9f42e7ea8529c86f49e7ad9"
+  },
+  {
+   "path": "c2_shecil.png",
+   "bytes": 264512,
+   "sha256": "a60a68e1701841b1dfbd25176a9d289c003e7ede4ad2ed77b2604fef22a2fcbd"
+  },
+  {
+   "path": "c2_side_winder.png",
+   "bytes": 45332,
+   "sha256": "c56a52700bdc379baa3406a3ea1da0f868b1a102d66f9f1edadf1f07c703e937"
+  },
+  {
+   "path": "c2_skogul.png",
+   "bytes": 230363,
+   "sha256": "be84eb13faa3cc0fb5879812ae79abe0cf45130c6c7d463e41760a9f894936b1"
+  },
+  {
+   "path": "c2_snowier.png",
+   "bytes": 1326162,
+   "sha256": "8581eb9e6083599606e092127912355fab18ae6f191bc12448e27950a4acf561"
+  },
+  {
+   "path": "c2_solider.png",
+   "bytes": 361946,
+   "sha256": "238b10e9912f54b7dbf1e3ec715daae8622fb36a645b352893ff695d84b6991b"
+  },
+  {
+   "path": "c2_steel_chonchon.png",
+   "bytes": 45351,
+   "sha256": "77b4cd260d1fd0fd3767adcbb65b989253682c115d6789e1eaf3808eea17dd15"
+  },
+  {
+   "path": "c2_tatacho.png",
+   "bytes": 821005,
+   "sha256": "6f0fe2c155635aff036ff006efe1919785ccdab51e9e11de3e6fdc0d05fdd1ad"
+  },
+  {
+   "path": "c2_thief_bug.png",
+   "bytes": 32535,
+   "sha256": "1642bb54a6f5c14d8f9209afc0b0b2b60068bde25ed6ac5bfe8e6d1da6964360"
+  },
+  {
+   "path": "c2_vadon.png",
+   "bytes": 105447,
+   "sha256": "c9463e3e3e15c3ad4ac95a777657a628c777e05cb43ad92111a1c2ca754331c6"
+  },
+  {
+   "path": "c2_violy.png",
+   "bytes": 718548,
+   "sha256": "1174d6dd79aeced1ad3b110008c08650695c90d2d5117672139ab007bb431eda"
+  },
+  {
+   "path": "c2_whisper.png",
+   "bytes": 121136,
+   "sha256": "28facf2c179b1367c68533925a9094e821e917ac578dafb9df6c0f03c76b9979"
+  },
+  {
+   "path": "c2_wind_ghost.png",
+   "bytes": 896797,
+   "sha256": "b857eb23a8b339b04a853f669f0fe5d428d4edb8b1ffc772ff9f2f97442feb23"
+  },
+  {
+   "path": "c2_yoyo.png",
+   "bytes": 51400,
+   "sha256": "3f49af84c471d86f9c3f9b3257f3ce17cdc8d738ca9fc3c382aa1eae8a4cb391"
+  },
+  {
+   "path": "c2_zombie_prisoner.png",
+   "bytes": 180238,
+   "sha256": "b42b158db85bcb5a588a283a8266011accfe96e892c725f1b818be19cda67363"
+  },
+  {
+   "path": "c3_acidus.png",
+   "bytes": 366877,
+   "sha256": "2434b154f589f3c73e0f7ba5f1ceea2b60d5e3af0a851557f4bddfacd4b4da76"
+  },
+  {
+   "path": "c3_aliza.png",
+   "bytes": 325719,
+   "sha256": "fb9473a351015e454df4270fb9eb1866670750309bb084ea98823f0661a5e69a"
+  },
+  {
+   "path": "c3_ancient_mimic.png",
+   "bytes": 348134,
+   "sha256": "fc8a50ad4628a83f36528acb5958179673659e86041ec7cca3683c0cb9344bca"
+  },
+  {
+   "path": "c3_arclouse.png",
+   "bytes": 59994,
+   "sha256": "99c4355df3fd45b0b337ce4b058ac10633e0a22cc5bc4c9b8da788d9a2bb532b"
+  },
+  {
+   "path": "c3_assulter.png",
+   "bytes": 390574,
+   "sha256": "9229895704382df3c234f02fbd31c68ed28d98b080c2e3d76711ac665e18cccc"
+  },
+  {
+   "path": "c3_bigfoot.png",
+   "bytes": 383942,
+   "sha256": "3132e7f9bf9f3f6d7282d0457f6ee81b1589c89840702ffa8dff30808bd6ebf0"
+  },
+  {
+   "path": "c3_breeze.png",
+   "bytes": 112165,
+   "sha256": "948c68d95333848706e3a6d8dc8b8e4b7a30f8245403f969028091c9e64240d1"
+  },
+  {
+   "path": "c3_celia.png",
+   "bytes": 265266,
+   "sha256": "863f11773fc963b38a5453d85f07a4bb8ec0dbe31f2219f76bbe26e87a928ceb"
+  },
+  {
+   "path": "c3_clock.png",
+   "bytes": 2515800,
+   "sha256": "70462ad85062b6110a014fdb7246144490da9a481fd946d410f82a1ce2f73dab"
+  },
+  {
+   "path": "c3_cookie.png",
+   "bytes": 194356,
+   "sha256": "a51b0f197c9d45455c8c217a832c382bc9d56715eaf9330f1ab64bb4fb967fd7"
+  },
+  {
+   "path": "c3_deathword.png",
+   "bytes": 188308,
+   "sha256": "666ec3e721e86c77695aabb862742de17c618c2edeee794a31bb39dea14a34fa"
+  },
+  {
+   "path": "c3_desert_wolf_b.png",
+   "bytes": 35282,
+   "sha256": "fd689172fb0c97481d0a8c73ce3d47650ba84129405c61ebe33406c7b6ff9ac0"
+  },
+  {
+   "path": "c3_dolomedes.png",
+   "bytes": 777051,
+   "sha256": "2aac64438b06dce6d0e978092d77256f805230ebcd00257046468311184e8b9d"
+  },
+  {
+   "path": "c3_drops.png",
+   "bytes": 191531,
+   "sha256": "378ad15dcabccf3b4d1a8a5d61e91caf5e60dcc4ea31f026c17b415180a7ead6"
+  },
+  {
+   "path": "c3_echio.png",
+   "bytes": 210088,
+   "sha256": "fe2b72af6bd81751ec49ad2c6e7b8619672d2510a2970571829e2afc36945b35"
+  },
+  {
+   "path": "c3_fabre.png",
+   "bytes": 65690,
+   "sha256": "bc9cbaa080b6ad24f815d106478e98d699bc1f283abc28aab55cc10ef6d76bda"
+  },
+  {
+   "path": "c3_freezer.png",
+   "bytes": 374652,
+   "sha256": "c7c3ee8b5419fa50bc00eaeca5201de4fd3be36af54349d6644a180d0d79504a"
+  },
+  {
+   "path": "c3_gargoyle.png",
+   "bytes": 377288,
+   "sha256": "6915ced47ceb32b18b1f3719802639e8b3a7f7163a786e5bbf7e4c49cda3e069"
+  },
+  {
+   "path": "c3_goat.png",
+   "bytes": 648080,
+   "sha256": "59f9a5619a3859710ac1edf6b5f7cd6d63ac4264d0676d3b48965274b973013b"
+  },
+  {
+   "path": "c3_grand_peco.png",
+   "bytes": 425250,
+   "sha256": "976d0997b4c95d26f0ec045eca69c7e4054ca8efbf26b00607a8b413af455943"
+  },
+  {
+   "path": "c3_harpy.png",
+   "bytes": 569839,
+   "sha256": "0c19c9f5bf192cd224435ecd78c1707668b82352db48dbc974e2562488b1c484"
+  },
+  {
+   "path": "c3_hodremlin.png",
+   "bytes": 419267,
+   "sha256": "5b3e13dfd5b3cc875f183382bfb810fbe4dfb672647812ef699947513b8b26f8"
+  },
+  {
+   "path": "c3_hyegun.png",
+   "bytes": 291803,
+   "sha256": "36fed5e6dd7fcd2c59e4e5c23a24966c8eda36a46710a2bffb5908aab9a06c61"
+  },
+  {
+   "path": "c3_isilla.png",
+   "bytes": 208146,
+   "sha256": "2a1369037f74ef80aeb9ac7c013a3cc72867f45a86f54b6ccc932db2d3d971c6"
+  },
+  {
+   "path": "c3_knocker.png",
+   "bytes": 213819,
+   "sha256": "82712a8857f48f97765e0dcf5a52e3f0e31ccec8924db4109eb842891707579a"
+  },
+  {
+   "path": "c3_leaf_cat.png",
+   "bytes": 250212,
+   "sha256": "c7a82388de5fc16d5cbd2d64e67a3741b4368c899adee00328069fa9eea10520"
+  },
+  {
+   "path": "c3_little_poring.png",
+   "bytes": 73001,
+   "sha256": "983a274565d308e7eea001eeead451b985b4ea89f99a1cfae2607064e3f34e64"
+  },
+  {
+   "path": "c3_lunatic.png",
+   "bytes": 50113,
+   "sha256": "7554b908da26cd963a2f004c886f1303a8e006c70532f86b7b33b75294535416"
+  },
+  {
+   "path": "c3_manananggal.png",
+   "bytes": 421030,
+   "sha256": "c13735aad82b881224654047a271fa1cee73a08b64d37816431b1647954a0121"
+  },
+  {
+   "path": "c3_marionette.png",
+   "bytes": 294382,
+   "sha256": "9be362d4766087ba633fcb44687ee6c4ff605cf83ad43f507b08d3cf0e5a055c"
+  },
+  {
+   "path": "c3_metaling.png",
+   "bytes": 257404,
+   "sha256": "e961a2ad7d53cddc64ae9556a3c68f130a38ca9386b95fd9854ae24a23b38e61"
+  },
+  {
+   "path": "c3_miming.png",
+   "bytes": 142056,
+   "sha256": "9c7b8e444ec9d8270cacdc3e61040c375cd1b54f8e99a3d1978eeed1857aa50f"
+  },
+  {
+   "path": "c3_miyabi_ningyo.png",
+   "bytes": 695770,
+   "sha256": "cee90243d408a3dde5368611886cc926bd48a87990a33cd994d6f12c143ae68a"
+  },
+  {
+   "path": "c3_muka.png",
+   "bytes": 171659,
+   "sha256": "e2b95fc070f9d070ac1c518b4caad76e2b0eccafbf72e773fe2944d5d25d2dea"
+  },
+  {
+   "path": "c3_necromancer.png",
+   "bytes": 1699229,
+   "sha256": "d784cb3e0167df93a3d443adccf03320ec8fc4158c4b57e57011e44e6c6bcbeb"
+  },
+  {
+   "path": "c3_novus.png",
+   "bytes": 146508,
+   "sha256": "177bcd71b43b31753850f06beacb6de0276b2a3053254f8ef91d00c333df4c5f"
+  },
+  {
+   "path": "c3_owl_duke.png",
+   "bytes": 921556,
+   "sha256": "5cb4c84b5f21efc636089be870e76f8f38696a2871969c0c2595123680e71d82"
+  },
+  {
+   "path": "c3_penomena.png",
+   "bytes": 264656,
+   "sha256": "04cb04e65bf66ee96eab0b44cb5ed420ad729150c3537746589c0e9144435808"
+  },
+  {
+   "path": "c3_pinguicula.png",
+   "bytes": 267889,
+   "sha256": "b7b9d1353dae34e0865d49a1e7a8f7853a53c2f6fca3ad71741ca8ccdc2b98f6"
+  },
+  {
+   "path": "c3_plasma_y.png",
+   "bytes": 275559,
+   "sha256": "2672b7bafe9007acf38d25cc78a12e771f9e60bf12e84777f72e8b4a7dff99a5"
+  },
+  {
+   "path": "c3_poring.png",
+   "bytes": 191589,
+   "sha256": "bcc60cbb08a0495abc8f305ba033254a56a89df81375beed1f8dd120d193cb8e"
+  },
+  {
+   "path": "c3_rawrel.png",
+   "bytes": 205153,
+   "sha256": "18cdbb2c21e1501991cb3ab33b896b4ca3fe6f4975ac07b64919ebab3de28448"
+  },
+  {
+   "path": "c3_removal.png",
+   "bytes": 417250,
+   "sha256": "5aa70cb50c3092d780a0bdf6200ea2f1eb6894574f3b89f249f6e3d4616b5f2e"
+  },
+  {
+   "path": "c3_rice_cake_boy.png",
+   "bytes": 301736,
+   "sha256": "b9cc2b156ca99895bf642d011ade4abb6c270fea118279afa47d3982d870d4a3"
+  },
+  {
+   "path": "c3_roda_frog.png",
+   "bytes": 108881,
+   "sha256": "365919fa1fbb79e2443c5777da8d2f04b9b616deb643d51b306455694ea5ac69"
+  },
+  {
+   "path": "c3_savage.png",
+   "bytes": 129367,
+   "sha256": "a831a0733e05c370f5117243905291317a45e7c8e9f42e7ea8529c86f49e7ad9"
+  },
+  {
+   "path": "c3_see_otter.png",
+   "bytes": 371199,
+   "sha256": "04f54e9e0979dd7f93b7a17fb6d3bd8ab02e775ad5cef802324e36c0f9bfd7f6"
+  },
+  {
+   "path": "c3_side_winder.png",
+   "bytes": 45332,
+   "sha256": "c56a52700bdc379baa3406a3ea1da0f868b1a102d66f9f1edadf1f07c703e937"
+  },
+  {
+   "path": "c3_snake.png",
+   "bytes": 45851,
+   "sha256": "82e5d281e06c4560b29deaac36085959022d699d62cd219c7f61ffcfadae27ae"
+  },
+  {
+   "path": "c3_soldier_skeleton.png",
+   "bytes": 273732,
+   "sha256": "c57a59877d3cb36ab260ee9f7777e88ea3172fe978ded7cf13ff46ca531ea692"
+  },
+  {
+   "path": "c3_stapo.png",
+   "bytes": 183031,
+   "sha256": "0a4f8ed6661290c8272f70af248558f332d33c38c31289a21e51deed846bf91e"
+  },
+  {
+   "path": "c3_tarou.png",
+   "bytes": 23545,
+   "sha256": "ffedda50866f2162c34bc8414dcfcf89096072f6cc0615437b5431f04f9eda37"
+  },
+  {
+   "path": "c3_thief_bug.png",
+   "bytes": 32535,
+   "sha256": "1642bb54a6f5c14d8f9209afc0b0b2b60068bde25ed6ac5bfe8e6d1da6964360"
+  },
+  {
+   "path": "c3_ungoliant.png",
+   "bytes": 264560,
+   "sha256": "3f09690881e51a50e16e6d153378bef819c432e1b4d9667fecbcaeb7167f4d31"
+  },
+  {
+   "path": "c3_venomous.png",
+   "bytes": 336043,
+   "sha256": "9d29a4019494cc5f7e98b9ced25a30fc162a99f227f7b3cfd221bfac709fb126"
+  },
+  {
+   "path": "c3_weak_skeleton.png",
+   "bytes": 289201,
+   "sha256": "9a6d0f7a1672efa637ac83f41cbd410e8e1b3d0fd4576f82b7df8dfef178acaa"
+  },
+  {
+   "path": "c3_wilow.png",
+   "bytes": 1053099,
+   "sha256": "a8bae29bdb794bdba0e7bea4ead036576226447602f761db86b9111b37f0a0d8"
+  },
+  {
+   "path": "c3_worm_tail.png",
+   "bytes": 52276,
+   "sha256": "fe2034eb0a0a5f5f1cd3e27be5a94ac8ca865737bef6b7436a3bb7ed0f0e59b5"
+  },
+  {
+   "path": "c4_alicel.png",
+   "bytes": 257218,
+   "sha256": "303f13f2581ff86c6bb9370edda06f09ce68282a247fc6426f143c93212d3787"
+  },
+  {
+   "path": "c4_anacondaq.png",
+   "bytes": 45358,
+   "sha256": "60ff02a26e96234c935b13e1dfaadb1cf35277ec0da83399c51229d5ebda291b"
+  },
+  {
+   "path": "c4_anolian.png",
+   "bytes": 400699,
+   "sha256": "134b7359a5342289c805fcd59227f2140fdc01c3a2d37211bf8be27463ce43ff"
+  },
+  {
+   "path": "c4_apocalips.png",
+   "bytes": 1030615,
+   "sha256": "1e60a490bdc07cace522e5e19a14e17d0b7007b6a54ff188fc771cc1a3e2a681"
+  },
+  {
+   "path": "c4_argos.png",
+   "bytes": 299698,
+   "sha256": "f5e7c66719a3ee0f3f1b4b5a93b62f33980dd8ab29a9bfd0875e4e46eca4aa95"
+  },
+  {
+   "path": "c4_bathory.png",
+   "bytes": 589151,
+   "sha256": "541368e9bfc8ee11f7ea52feb5e4b7eb662b78bcd096fb0b3b30ad78441eb202"
+  },
+  {
+   "path": "c4_breeze.png",
+   "bytes": 112165,
+   "sha256": "948c68d95333848706e3a6d8dc8b8e4b7a30f8245403f969028091c9e64240d1"
+  },
+  {
+   "path": "c4_clock.png",
+   "bytes": 2515800,
+   "sha256": "70462ad85062b6110a014fdb7246144490da9a481fd946d410f82a1ce2f73dab"
+  },
+  {
+   "path": "c4_dark_priest.png",
+   "bytes": 169249,
+   "sha256": "0ce1277f1465483a8feec129ad6f8067886f5143c5d3aabba7044f18f81c524f"
+  },
+  {
+   "path": "c4_desert_wolf_b.png",
+   "bytes": 35282,
+   "sha256": "fd689172fb0c97481d0a8c73ce3d47650ba84129405c61ebe33406c7b6ff9ac0"
+  },
+  {
+   "path": "c4_dokebi.png",
+   "bytes": 207593,
+   "sha256": "f175112ac34811fac032ad09568ba8c9b1c9972568bbcd687769510c5cb95b10"
+  },
+  {
+   "path": "c4_driller.png",
+   "bytes": 107001,
+   "sha256": "498c2c050d22e58cb30642c3175f32795c5a2a76033094c378a1b99842c7de9a"
+  },
+  {
+   "path": "c4_dustiness.png",
+   "bytes": 102960,
+   "sha256": "40204ec668a9b5920b9f1adbe70715d26100249216291c27c2e53ab2aa87732f"
+  },
+  {
+   "path": "c4_explosion.png",
+   "bytes": 241562,
+   "sha256": "63cb7090e08c20d805bdb18030bffe47579dc3df01de0b731ee7c09b4e9fc15a"
+  },
+  {
+   "path": "c4_ferus.png",
+   "bytes": 359558,
+   "sha256": "dd2f942c53dfbb0943a644ac44221999fa0568fc76bdb429224a51cbcd27984a"
+  },
+  {
+   "path": "c4_gargoyle.png",
+   "bytes": 377288,
+   "sha256": "6915ced47ceb32b18b1f3719802639e8b3a7f7163a786e5bbf7e4c49cda3e069"
+  },
+  {
+   "path": "c4_ghoul.png",
+   "bytes": 340412,
+   "sha256": "c5ab944ffcce18224ae7e1d9cfcb4344fa3472dfabd6f0b60c8581073804d049"
+  },
+  {
+   "path": "c4_golem.png",
+   "bytes": 561103,
+   "sha256": "c7482b3a355378b251507742170933913b68b8000d929480c6a548206479e96d"
+  },
+  {
+   "path": "c4_harpy.png",
+   "bytes": 569839,
+   "sha256": "0c19c9f5bf192cd224435ecd78c1707668b82352db48dbc974e2562488b1c484"
+  },
+  {
+   "path": "c4_hode.png",
+   "bytes": 163859,
+   "sha256": "aa905daac7f11e55809ce4f81ac9d9841ac1ae744884ba94732ca2a5b9d96136"
+  },
+  {
+   "path": "c4_hunter_fly.png",
+   "bytes": 45890,
+   "sha256": "6db1c126a86bb1bdec2ad6c00432f34809ab25ce49334670b86c46682595f3c4"
+  },
+  {
+   "path": "c4_injustice.png",
+   "bytes": 330539,
+   "sha256": "499dc69c988a596729d1c449ecb2ac0f6031876158739b840260234817055474"
+  },
+  {
+   "path": "c4_kind_of_beetle.png",
+   "bytes": 157675,
+   "sha256": "b997bfc731f65430e1995b4c895a8bf19243f5ac717c212782079ff23c57df65"
+  },
+  {
+   "path": "c4_little_fatum.png",
+   "bytes": 173041,
+   "sha256": "e4a5f380574920dc5a178a54d8a7360f7bebc0c2e7f400acc58270b953508f35"
+  },
+  {
+   "path": "c4_lude.png",
+   "bytes": 177499,
+   "sha256": "08c2374d4393012c3af38a30c375e81964ecb93f6ab9193920aac462a0d26d52"
+  },
+  {
+   "path": "c4_majoruros.png",
+   "bytes": 1205607,
+   "sha256": "de40070b69ce9add1bde48229f5d9426b28294f93803b4fb5a1c65f6d8b22ae7"
+  },
+  {
+   "path": "c4_marin.png",
+   "bytes": 190941,
+   "sha256": "254a664cd0d19cb1094d7c848b9f14e730a61838aa650ca520a3777189ccce09"
+  },
+  {
+   "path": "c4_merman.png",
+   "bytes": 414393,
+   "sha256": "6b86ab0b02f17c449392dc9b2796bd67b8b10934b4355ef88a87b19f2d06362e"
+  },
+  {
+   "path": "c4_mimic.png",
+   "bytes": 222317,
+   "sha256": "1a51f792907e430d85698e6ad04333673d3bef999bc80097db8cc32ef6f1a60e"
+  },
+  {
+   "path": "c4_minorous.png",
+   "bytes": 1146542,
+   "sha256": "01581fa75e4d55564993e2755a78397266e9a8cc26171fcb71f7472ae2b1a2e8"
+  },
+  {
+   "path": "c4_morocc_1.png",
+   "bytes": 544739,
+   "sha256": "1b0c7c3fb2e8f4f767947d0eb3264d2bc41e4574c8135eb111e25111a7cc2185"
+  },
+  {
+   "path": "c4_mystcase.png",
+   "bytes": 487685,
+   "sha256": "9cead857533b4d2a94b9f67cec8aec59bb3b34f61c9a243bb8f8aeb37865c414"
+  },
+  {
+   "path": "c4_nightmare_terror.png",
+   "bytes": 866698,
+   "sha256": "4b43db8c256c37f3c44461c813bc53a382a434634d9914a0899442fda4d508ae"
+  },
+  {
+   "path": "c4_noxious.png",
+   "bytes": 337031,
+   "sha256": "a842c43ab411075d296ccc50f5dbca597bab289d702d3f5260347b5f626ca07b"
+  },
+  {
+   "path": "c4_ork_warrior.png",
+   "bytes": 449878,
+   "sha256": "b508bfa70b1d3c947c6061b7f006877cee8efd0d00e7c2ce47e02759839d4a75"
+  },
+  {
+   "path": "c4_penomena.png",
+   "bytes": 264656,
+   "sha256": "04cb04e65bf66ee96eab0b44cb5ed420ad729150c3537746589c0e9144435808"
+  },
+  {
+   "path": "c4_picky.png",
+   "bytes": 24366,
+   "sha256": "ec8cddabced8625783fb35daada8356512b510e1000a2c83f33d12840b0bd2b0"
+  },
+  {
+   "path": "c4_plankton.png",
+   "bytes": 55827,
+   "sha256": "804dbdfa6c267c225d10de59d827217aec20a7fda258b7f10d49acc315c4e065"
+  },
+  {
+   "path": "c4_poporing.png",
+   "bytes": 191439,
+   "sha256": "3f8b967df316f8d5bce2698908f39e2e57f8d87846a90d300fbae22e2f9b87cd"
+  },
+  {
+   "path": "c4_poring.png",
+   "bytes": 191589,
+   "sha256": "bcc60cbb08a0495abc8f305ba033254a56a89df81375beed1f8dd120d193cb8e"
+  },
+  {
+   "path": "c4_rake_scaraba.png",
+   "bytes": 578504,
+   "sha256": "6e88e14e55e2932505adc56b418afce2cc262bb88c4e8a1b6b94f5ff41877d28"
+  },
+  {
+   "path": "c4_roda_frog.png",
+   "bytes": 108881,
+   "sha256": "365919fa1fbb79e2443c5777da8d2f04b9b616deb643d51b306455694ea5ac69"
+  },
+  {
+   "path": "c4_sand_man.png",
+   "bytes": 213144,
+   "sha256": "01024986d2b3d8f5e30f148d4a39c4b5315cebf29c99e7c10698d984e2350ffb"
+  },
+  {
+   "path": "c4_sedora.png",
+   "bytes": 315060,
+   "sha256": "eba08c68d2ce36f7c684d638aa6d9f917d2c8663a7481b4db336a122bacec22a"
+  },
+  {
+   "path": "c4_shinobi.png",
+   "bytes": 634386,
+   "sha256": "62b6e76cb878a7f52a73e220e3fa08ff98a4a2ec37d62863b68e9cfe7b1e1c83"
+  },
+  {
+   "path": "c4_smokie.png",
+   "bytes": 193674,
+   "sha256": "cae71231ae61610a31b57a02e1121e2ca7468fc960aa01c27870c49a4dfceca2"
+  },
+  {
+   "path": "c4_soldier_skeleton.png",
+   "bytes": 273732,
+   "sha256": "c57a59877d3cb36ab260ee9f7777e88ea3172fe978ded7cf13ff46ca531ea692"
+  },
+  {
+   "path": "c4_stalactic_golem.png",
+   "bytes": 1176788,
+   "sha256": "28734a364238ca5ec8b7e810a1afcd01d1500f9c249cd4493cfa6330032deadd"
+  },
+  {
+   "path": "c4_tamruan.png",
+   "bytes": 526634,
+   "sha256": "d9bd55e0019962528416cb3788cabfdeec4d3f4013b60d2d8c9acb146f79c94a"
+  },
+  {
+   "path": "c4_thief_bug.png",
+   "bytes": 32535,
+   "sha256": "1642bb54a6f5c14d8f9209afc0b0b2b60068bde25ed6ac5bfe8e6d1da6964360"
+  },
+  {
+   "path": "c4_toucan.png",
+   "bytes": 175460,
+   "sha256": "d84d1b29d29f527a1f5854ccf32d1572f37fbd47f26e5c709469304ca7a16734"
+  },
+  {
+   "path": "c4_venatu_1.png",
+   "bytes": 279829,
+   "sha256": "c497b992f7e1e676fa2330864e388e06f2f496c47e5224bc24f3f631fdaf441e"
+  },
+  {
+   "path": "c4_wander_man.png",
+   "bytes": 327480,
+   "sha256": "1dcc30ddedc77db4c0176f8e3a14a3547a81d99fac6f767c53c83fd65fe6678c"
+  },
+  {
+   "path": "c4_wild_rose.png",
+   "bytes": 228634,
+   "sha256": "083638f1ad709e3e02e589f4ce048f67cc05bb75f5edb3b37f63b25f7570d474"
+  },
+  {
+   "path": "c4_wootan_fighter.png",
+   "bytes": 606206,
+   "sha256": "48497e6b0393ba75f3c027c2269d1348faf2e46d7f36fb53c6bb5b6693e2ebbf"
+  },
+  {
+   "path": "c4_zombie.png",
+   "bytes": 271604,
+   "sha256": "2844aea03e6fabfecbe45546b0605c920c3e3c7236ed2bbb7e6fbdebdd50009a"
+  },
+  {
+   "path": "c5_alarm.png",
+   "bytes": 811040,
+   "sha256": "9687cd986b221f9af17d25c3200c2fc240dc0e2cd5876c642af907df047e4307"
+  },
+  {
+   "path": "c5_ambernite.png",
+   "bytes": 171769,
+   "sha256": "34959692b4ce89f4488ed173ac8bf6b5bdb90b2187c66fbeb5cb160681e0c77f"
+  },
+  {
+   "path": "c5_antler_scaraba.png",
+   "bytes": 236851,
+   "sha256": "221d5979871d32c21de0080f463dbf1bc93204ec3c672588ab29a651e4dba89e"
+  },
+  {
+   "path": "c5_argiope.png",
+   "bytes": 723428,
+   "sha256": "effde56cf1fdf9f8781bb8016bcac9bd48ebff8e9a170aa89cd3c354d55ebcab"
+  },
+  {
+   "path": "c5_bradium_golem.png",
+   "bytes": 1204379,
+   "sha256": "5d95e4fdee88c8c1396736a4552858b4a9c4a52a105352a0680db37f6036e837"
+  },
+  {
+   "path": "c5_carat.png",
+   "bytes": 647689,
+   "sha256": "268c5ef4159975cf96fa46d835346d3f9898e1ac6e09296f3eb59aca38003628"
+  },
+  {
+   "path": "c5_chonchon.png",
+   "bytes": 45509,
+   "sha256": "7bb095c3d2f0cf23c828cea5d6be41616526e7b1f8872092502ddb9e20edb5d4"
+  },
+  {
+   "path": "c5_comodo.png",
+   "bytes": 330532,
+   "sha256": "95140f41229b634c651e75fa168708bc42cc801e6d52d550067fc050901b4fcb"
+  },
+  {
+   "path": "c5_dancing_dragon.png",
+   "bytes": 467393,
+   "sha256": "3cfeb89556c710d46b35af2a064ab696fb301282678a29947d0f892b3ad22f37"
+  },
+  {
+   "path": "c5_deniro.png",
+   "bytes": 49010,
+   "sha256": "7662693b7edc0b5277cee8964e2761bb724d6bea198f3ed9a3671f06a5e898c3"
+  },
+  {
+   "path": "c5_disguise.png",
+   "bytes": 129463,
+   "sha256": "d7a25a4ef7694ca35def8b6b0bc1ead573d30fd908971d9c82068966b531ad7c"
+  },
+  {
+   "path": "c5_drainliar.png",
+   "bytes": 52735,
+   "sha256": "43e2b4deb4af3d8a3842d5e8f541e7e10fbfe84c6cfc9861ad38ed2c36ec94e2"
+  },
+  {
+   "path": "c5_evil_druid.png",
+   "bytes": 1110533,
+   "sha256": "7fb1638b318ebe135643c8d9f3f78d7dfffc9dcce750cf252398aa9492e5ffce"
+  },
+  {
+   "path": "c5_farmiliar.png",
+   "bytes": 109805,
+   "sha256": "5868334b2458792826100878e69c67b4b97c9accc3fd313b4ab717274f36eea6"
+  },
+  {
+   "path": "c5_galion.png",
+   "bytes": 188599,
+   "sha256": "353c5186be8a300328fad5493eaf2709111cb08f9837518ef681cebf9ba67110"
+  },
+  {
+   "path": "c5_ghoul.png",
+   "bytes": 340412,
+   "sha256": "c5ab944ffcce18224ae7e1d9cfcb4344fa3472dfabd6f0b60c8581073804d049"
+  },
+  {
+   "path": "c5_goblin_1.png",
+   "bytes": 140642,
+   "sha256": "6c328a588798585e58cc03b5c3082833da12f3ae6163b6a3105ed2cf988ec0a0"
+  },
+  {
+   "path": "c5_green_iguana.png",
+   "bytes": 331274,
+   "sha256": "cec8364292f8669158ca9caa4ee00eaa913d50f603b9b6120ba084c5805af8ba"
+  },
+  {
+   "path": "c5_hill_wind_1.png",
+   "bytes": 258744,
+   "sha256": "7778f99956c8b49420d552e44ae80308dbad4a056622e11743a3608937b1a8b8"
+  },
+  {
+   "path": "c5_hornet.png",
+   "bytes": 159266,
+   "sha256": "94362a049772e08bba0b7b154a0f1511ae01ab1e4129d8ad975a76b466f9c34c"
+  },
+  {
+   "path": "c5_increase_soil.png",
+   "bytes": 138710,
+   "sha256": "bcbcdc8590d9a2a5597a2a4426eaa41c33d5edd0c387d64a333f4da80d899a9b"
+  },
+  {
+   "path": "c5_kasa.png",
+   "bytes": 697492,
+   "sha256": "068b8bee11d4194104a971697791985fb1c8b5b64170aa9bbed044630a8c3441"
+  },
+  {
+   "path": "c5_li_me_mang_ryang.png",
+   "bytes": 394695,
+   "sha256": "fd2f0ed9575853258ccd9c9fee671cae2a3ef742aa924f74ef57d964ef4e809b"
+  },
+  {
+   "path": "c5_luciola_vespa.png",
+   "bytes": 461283,
+   "sha256": "19afec5e85f695caee37c887649f6287f01c3fa3b019545de0b0521b57af4ba5"
+  },
+  {
+   "path": "c5_magnolia.png",
+   "bytes": 108512,
+   "sha256": "f9eb2bbe71d912f4d1a0945f932202a72d6f7accaf04b137232f8effaf5c7334"
+  },
+  {
+   "path": "c5_marduk.png",
+   "bytes": 449589,
+   "sha256": "e85ff9139aa471dbc5c9d4fc2a00ac3ffc9f277934f0a6ae9be249e7bc80e771"
+  },
+  {
+   "path": "c5_menblatt.png",
+   "bytes": 1086078,
+   "sha256": "16acb3959de000d52fcb3eb901d35c295e2377c27de775d3465e4b0ca7fff44f"
+  },
+  {
+   "path": "c5_mimic.png",
+   "bytes": 222317,
+   "sha256": "1a51f792907e430d85698e6ad04333673d3bef999bc80097db8cc32ef6f1a60e"
+  },
+  {
+   "path": "c5_minorous.png",
+   "bytes": 1146542,
+   "sha256": "01581fa75e4d55564993e2755a78397266e9a8cc26171fcb71f7472ae2b1a2e8"
+  },
+  {
+   "path": "c5_morocc_1.png",
+   "bytes": 544739,
+   "sha256": "1b0c7c3fb2e8f4f767947d0eb3264d2bc41e4574c8135eb111e25111a7cc2185"
+  },
+  {
+   "path": "c5_muscipular.png",
+   "bytes": 122733,
+   "sha256": "e38f72783212d35ec430f96b9e12913763a116fac11dbdb6dae7d4289a5bb35c"
+  },
+  {
+   "path": "c5_ng_wraith_dead.png",
+   "bytes": 726887,
+   "sha256": "5812f49a87916172961fc3d261253e595c72046dd8227d84da18e8884c00e70b"
+  },
+  {
+   "path": "c5_novus.png",
+   "bytes": 146508,
+   "sha256": "177bcd71b43b31753850f06beacb6de0276b2a3053254f8ef91d00c333df4c5f"
+  },
+  {
+   "path": "c5_orc_zombie.png",
+   "bytes": 325733,
+   "sha256": "6d0a4f53db5a8823d8444058be73df6f0799aa2817da9c03c0231c9d47fb6d48"
+  },
+  {
+   "path": "c5_pecopeco.png",
+   "bytes": 160696,
+   "sha256": "147eaf7f03c0d6b1683c6cf2f1e9ad4387f06b7dad2671fe774d2d783bfc3a77"
+  },
+  {
+   "path": "c5_phen.png",
+   "bytes": 117710,
+   "sha256": "071f735ffb3efa8d07be89df048524b2e8d250fddfaa33888634ca078689303a"
+  },
+  {
+   "path": "c5_pitman.png",
+   "bytes": 285713,
+   "sha256": "235c751b38514e057825b25c4ee168b80a0add616d2ac644993832380a8648ba"
+  },
+  {
+   "path": "c5_poporing.png",
+   "bytes": 191439,
+   "sha256": "3f8b967df316f8d5bce2698908f39e2e57f8d87846a90d300fbae22e2f9b87cd"
+  },
+  {
+   "path": "c5_poring.png",
+   "bytes": 191589,
+   "sha256": "bcc60cbb08a0495abc8f305ba033254a56a89df81375beed1f8dd120d193cb8e"
+  },
+  {
+   "path": "c5_raggler.png",
+   "bytes": 292271,
+   "sha256": "90d5722f484496826b512f5cc66e714dddb0cee86f35f8f8d450ce3530829304"
+  },
+  {
+   "path": "c5_red_eruma.png",
+   "bytes": 684656,
+   "sha256": "db25e07a72ab248d63c530cc53bcf847fab943b7ed4e8d057030618279e46d74"
+  },
+  {
+   "path": "c5_retribution.png",
+   "bytes": 513691,
+   "sha256": "784b3f6a3b05a553a3cdebc132a943727c8bbc4fdd38883a70f35e87ebf3d2bc"
+  },
+  {
+   "path": "c5_rocker.png",
+   "bytes": 465177,
+   "sha256": "0ab0e8645452426b837f595a7ab1babcdb4dc9475e6413b2bb77f65d5f9279d7"
+  },
+  {
+   "path": "c5_salamander.png",
+   "bytes": 741503,
+   "sha256": "cf49695e931a8a5ee18e2f41c23cf70ca873dea79f0091f9af8e1c07c62c1f6a"
+  },
+  {
+   "path": "c5_scorpion.png",
+   "bytes": 156726,
+   "sha256": "f5682109d373c9eb689346e57107765b888539b539c2d56ae185f80298a7e1e7"
+  },
+  {
+   "path": "c5_skel_worker.png",
+   "bytes": 310479,
+   "sha256": "ac25e5851ad2f98db03b5c10b16f29e33b49221e9c37a0a2328dd7d7ff130973"
+  },
+  {
+   "path": "c5_sleeper.png",
+   "bytes": 146325,
+   "sha256": "dea96c665554ea4d91686eebb8eed298bec6718b80ed3df42546df08bda1c7cf"
+  },
+  {
+   "path": "c5_stainer.png",
+   "bytes": 56024,
+   "sha256": "b0d4a51ee20b14d8cb80345fecb8c4dde5fbe6b5ef8d41d91287fc726a60427f"
+  },
+  {
+   "path": "c5_sting.png",
+   "bytes": 242124,
+   "sha256": "13d96a58cc720a919a4d77ec0935995a1a96fd7922155d4c46a7bc83df5044f9"
+  },
+  {
+   "path": "c5_thara_frog.png",
+   "bytes": 108890,
+   "sha256": "38021f832049a7d06e7e2e8e475486519fe386eb82c21735e5bd14ac12ad6538"
+  },
+  {
+   "path": "c5_tiyanak.png",
+   "bytes": 132472,
+   "sha256": "8de6608ea7a0c9e3c07da75788e9ff7ce107b65354cac5b523dcca5d81a86560"
+  },
+  {
+   "path": "c5_vavayaga.png",
+   "bytes": 705922,
+   "sha256": "e8d99c4d6b5cac9057acae9429d7a5e61860d2d834cd0bc73a26f579ed051327"
+  },
+  {
+   "path": "c5_violy.png",
+   "bytes": 718548,
+   "sha256": "1174d6dd79aeced1ad3b110008c08650695c90d2d5117672139ab007bb431eda"
+  },
+  {
+   "path": "c5_wicked_nymph.png",
+   "bytes": 1300599,
+   "sha256": "8f300eeb2e15bff609c8d832874caa8cf12e242f92ced03eb8001a2cb1653d3e"
+  },
+  {
+   "path": "c5_wood_goblin.png",
+   "bytes": 771843,
+   "sha256": "822eb3d22aa6aa176b88ad994f6b2d3f15c7b62ea5f4c6cab47c3783b274351a"
+  },
+  {
+   "path": "c_tower_manager.png",
+   "bytes": 977782,
+   "sha256": "b275212dfce41aec6284c432d3e4ed573802228357758c12be05883b231bf165"
+  },
+  {
+   "path": "caramel.png",
+   "bytes": 150223,
+   "sha256": "b1cca3404c328d6f03f20747f237ffc7f389592a1bfff3d4a3a1fceae1530351"
+  },
+  {
+   "path": "carat.png",
+   "bytes": 647689,
+   "sha256": "268c5ef4159975cf96fa46d835346d3f9898e1ac6e09296f3eb59aca38003628"
+  },
+  {
+   "path": "cat_o_nine_tail.png",
+   "bytes": 264692,
+   "sha256": "cb8f245b33f5c07a5a262f3428988f4ffd5d1f83c6fe04de1be7987510ef251d"
+  },
+  {
+   "path": "caterpillar.png",
+   "bytes": 74372,
+   "sha256": "bdb7cfa47cbd654fcf041eed51b24106215148f775bf2ea73d0d61a618aaf83f"
+  },
+  {
+   "path": "caterpillar_2876.png",
+   "bytes": 74372,
+   "sha256": "bdb7cfa47cbd654fcf041eed51b24106215148f775bf2ea73d0d61a618aaf83f"
+  },
+  {
+   "path": "celia.png",
+   "bytes": 265266,
+   "sha256": "863f11773fc963b38a5453d85f07a4bb8ec0dbe31f2219f76bbe26e87a928ceb"
+  },
+  {
+   "path": "cendrawasih.png",
+   "bytes": 158429,
+   "sha256": "28a22ca08413a495e5fbbdbb0ed403751fa554ba2ca210b405f3ed5270f42855"
+  },
+  {
+   "path": "cenere.png",
+   "bytes": 2693010,
+   "sha256": "47c8fdcbfc20926a6ee52d91207a7bb420708a605f0faf075f375e59adddb1fd"
+  },
+  {
+   "path": "cenere_g.png",
+   "bytes": 2349816,
+   "sha256": "1e38a999b3891c48b5be9dcb81a9aade8b71c9a311b09c6529dae4c3a2e1ff0b"
+  },
+  {
+   "path": "centipede.png",
+   "bytes": 872313,
+   "sha256": "216af1c997158421f5b65826e9327525efd1ffac05b31119f9294fec43de6521"
+  },
+  {
+   "path": "centipede_larva.png",
+   "bytes": 528840,
+   "sha256": "d4de5664f5d597ca0692f16e126003f77100d35ecb2b7c0cc46e9db55ab32246"
+  },
+  {
+   "path": "chen.png",
+   "bytes": 229931,
+   "sha256": "f12e2c407d1bd6ad64f6768b7ff9207bc978ac623fd43a847b1c326fadebf201"
+  },
+  {
+   "path": "chepet.png",
+   "bytes": 609820,
+   "sha256": "3c5452ef55cfd792d4117fe9b110ab5d8897f5426935436ca5ab7534f9165da2"
+  },
+  {
+   "path": "chimera.png",
+   "bytes": 1173960,
+   "sha256": "2798faba90cc3031f3828d821853bc6079024b3c3d6799a07b96188b2eff3262"
+  },
+  {
+   "path": "chimera_2485.png",
+   "bytes": 1173960,
+   "sha256": "2798faba90cc3031f3828d821853bc6079024b3c3d6799a07b96188b2eff3262"
+  },
+  {
+   "path": "choco.png",
+   "bytes": 79185,
+   "sha256": "de55006d935709f5714a884bd4a2db0cd5e52c7e30ef24c04340a10853c81573"
+  },
+  {
+   "path": "chonchon.png",
+   "bytes": 45509,
+   "sha256": "7bb095c3d2f0cf23c828cea5d6be41616526e7b1f8872092502ddb9e20edb5d4"
+  },
+  {
+   "path": "chung_e.png",
+   "bytes": 479464,
+   "sha256": "ed470dc2ec4c2dd9b3d1d39f7d18e4fd04e604ca27f71c8b01cd642c0bb8a1ee"
+  },
+  {
+   "path": "civil_servant.png",
+   "bytes": 264266,
+   "sha256": "7ea58f63ce4b3cc3b69b14dde500eefaa2a3bd7aa1cc58fe99ae689980e8d792"
+  },
+  {
+   "path": "clock.png",
+   "bytes": 2515800,
+   "sha256": "70462ad85062b6110a014fdb7246144490da9a481fd946d410f82a1ce2f73dab"
+  },
+  {
+   "path": "cobalt_mineral.png",
+   "bytes": 91793,
+   "sha256": "a07ede8f687fe6e6fb9250da49f654cbdff0589109194814ca6ba22c0ff5c334"
+  },
+  {
+   "path": "coco.png",
+   "bytes": 108894,
+   "sha256": "de9898732b76e6668002f3ce8b85945a146c13bcc9fd37882d0c6030c6c69447"
+  },
+  {
+   "path": "comodo.png",
+   "bytes": 330532,
+   "sha256": "95140f41229b634c651e75fa168708bc42cc801e6d52d550067fc050901b4fcb"
+  },
+  {
+   "path": "condor.png",
+   "bytes": 99084,
+   "sha256": "01a4f295dfc4ad3ab3dd588e790f925a79a134d28d41702cee3c0382088a3430"
+  },
+  {
+   "path": "constant.png",
+   "bytes": 26380,
+   "sha256": "1f988de776537254d7a759432f4b1437e87fd96c76e1f0161270e91e8b88e2fe"
+  },
+  {
+   "path": "constant_2866.png",
+   "bytes": 26380,
+   "sha256": "1f988de776537254d7a759432f4b1437e87fd96c76e1f0161270e91e8b88e2fe"
+  },
+  {
+   "path": "cookie.png",
+   "bytes": 194356,
+   "sha256": "a51b0f197c9d45455c8c217a832c382bc9d56715eaf9330f1ab64bb4fb967fd7"
+  },
+  {
+   "path": "cookie_xmas.png",
+   "bytes": 195361,
+   "sha256": "801275425edea4e429120cc2555a349688d38b837abb2765c0c4d5f069a0ec7d"
+  },
+  {
+   "path": "cornus.png",
+   "bytes": 767603,
+   "sha256": "b380fe5bd6281c1a39043e6c93e72caabffa168ead54c110e2c580298bec7cd8"
+  },
+  {
+   "path": "cornutus.png",
+   "bytes": 170979,
+   "sha256": "d79471a2d6301518e4eba1d69d48aa113b380aa8db72c51c2ab112fc0a8e3131"
+  },
+  {
+   "path": "cowraiders1.png",
+   "bytes": 645129,
+   "sha256": "239fb12238d4006ba1aff872bf13254a0cc1f1734dcaabf55aa8429518d5070e"
+  },
+  {
+   "path": "cowraiders2.png",
+   "bytes": 631617,
+   "sha256": "1339395b8326e5c70a3b2131aeea7ebaf32bac6512e5b170c091dae556801353"
+  },
+  {
+   "path": "cowraiders3.png",
+   "bytes": 675184,
+   "sha256": "b216e58f4b1a75deaace740b8db03b4acf8d14435c301a5f190711099aa11087"
+  },
+  {
+   "path": "coyote.png",
+   "bytes": 181266,
+   "sha256": "47ee39f3dc15d8159b7668ad4981982f8cbe6a17d4d7adfbc88699081d961454"
+  },
+  {
+   "path": "crab.png",
+   "bytes": 578842,
+   "sha256": "8f78ff26c76cc70f69c9afcc7b30f70019da92148896085f30b4cf9d002ef3cb"
+  },
+  {
+   "path": "cramp.png",
+   "bytes": 32436,
+   "sha256": "99c05aa783c5dd41dc1911c4c5304df18092eeac30f1529ff4fb855d22041413"
+  },
+  {
+   "path": "cramp_2057.png",
+   "bytes": 32436,
+   "sha256": "99c05aa783c5dd41dc1911c4c5304df18092eeac30f1529ff4fb855d22041413"
+  },
+  {
+   "path": "creamy.png",
+   "bytes": 145417,
+   "sha256": "f1a0d852b4817098204649be45053a0d19f1c47feb61f06af3f2bb74e057a511"
+  },
+  {
+   "path": "cremy_fear.png",
+   "bytes": 119556,
+   "sha256": "fef55ee4e02926516344cc6b0ab3db9d35b4462d88597b39a20d494014d79096"
+  },
+  {
+   "path": "cruiser.png",
+   "bytes": 589481,
+   "sha256": "cf663a7a9fd142dec12f0a1c156721c287790b6088f9327e4c0a9ba57ea3f7f7"
+  },
+  {
+   "path": "daehyon.png",
+   "bytes": 923316,
+   "sha256": "70ed87ecdf15a6f2d37e8ba78ae7ffe3560a149f03bb2603a30ddbae5a41873a"
+  },
+  {
+   "path": "dancing_dragon.png",
+   "bytes": 467393,
+   "sha256": "3cfeb89556c710d46b35af2a064ab696fb301282678a29947d0f892b3ad22f37"
+  },
+  {
+   "path": "dark_frame.png",
+   "bytes": 802931,
+   "sha256": "6e799dfc0680bfecbc6019770ae6471b1f43d81cca4419c071fb5d90d6f00d5e"
+  },
+  {
+   "path": "dark_frame_2282.png",
+   "bytes": 802931,
+   "sha256": "6e799dfc0680bfecbc6019770ae6471b1f43d81cca4419c071fb5d90d6f00d5e"
+  },
+  {
+   "path": "dark_illusion.png",
+   "bytes": 1620766,
+   "sha256": "562c00b2d3bf502a12a019ce809e3c14a5e4b47b83399f3d30325dbf49bf5e49"
+  },
+  {
+   "path": "dark_lord.png",
+   "bytes": 1078376,
+   "sha256": "6d56013dc90278faed47e3f78495b8bcdd45f30548f8dd092447a7f204d445de"
+  },
+  {
+   "path": "dark_priest.png",
+   "bytes": 169249,
+   "sha256": "0ce1277f1465483a8feec129ad6f8067886f5143c5d3aabba7044f18f81c524f"
+  },
+  {
+   "path": "dark_priest_2283.png",
+   "bytes": 169249,
+   "sha256": "0ce1277f1465483a8feec129ad6f8067886f5143c5d3aabba7044f18f81c524f"
+  },
+  {
+   "path": "dark_shadow.png",
+   "bytes": 691873,
+   "sha256": "c0c11012cd7975f83881e08244885a5edc3c2a9cf94227eef8e844fd20397d79"
+  },
+  {
+   "path": "dark_shadow_2819.png",
+   "bytes": 691873,
+   "sha256": "c0c11012cd7975f83881e08244885a5edc3c2a9cf94227eef8e844fd20397d79"
+  },
+  {
+   "path": "dark_shadow_2820.png",
+   "bytes": 691873,
+   "sha256": "c0c11012cd7975f83881e08244885a5edc3c2a9cf94227eef8e844fd20397d79"
+  },
+  {
+   "path": "dark_snake_lord.png",
+   "bytes": 1505328,
+   "sha256": "a7231df4bbca6e9d96c6f1fb1fb466612057e9d1ea43fefe90e9862bb8f37dae"
+  },
+  {
+   "path": "dead_plankton.png",
+   "bytes": 57578,
+   "sha256": "7f02697e5552aeba2df071176584afd6f9a4e70766622763084e1a35ccd50d32"
+  },
+  {
+   "path": "deathword.png",
+   "bytes": 188308,
+   "sha256": "666ec3e721e86c77695aabb862742de17c618c2edeee794a31bb39dea14a34fa"
+  },
+  {
+   "path": "deleter.png",
+   "bytes": 120999,
+   "sha256": "f9506d0ab3003d9917fc51ffc7d16a2afd8c7541ad8f249908ddefdf1ea3cbfe"
+  },
+  {
+   "path": "deleter_1385.png",
+   "bytes": 100725,
+   "sha256": "06400c8c65026ffb994a5d91c472ab652c3d20ba2f45ab920daf52cbd4d2d654"
+  },
+  {
+   "path": "demon_pungus.png",
+   "bytes": 222990,
+   "sha256": "736fdc144669be3e5d5cd4e23b191614ecd73d89e2b3a1e27346b61623c803c1"
+  },
+  {
+   "path": "deniro.png",
+   "bytes": 49010,
+   "sha256": "7662693b7edc0b5277cee8964e2761bb724d6bea198f3ed9a3671f06a5e898c3"
+  },
+  {
+   "path": "desert_wolf.png",
+   "bytes": 157278,
+   "sha256": "6284eb91381585bae687c6b17ac17ce2fdff6942f8dff4c42f419e6fbdf42ddd"
+  },
+  {
+   "path": "desert_wolf_b.png",
+   "bytes": 35282,
+   "sha256": "fd689172fb0c97481d0a8c73ce3d47650ba84129405c61ebe33406c7b6ff9ac0"
+  },
+  {
+   "path": "detale.png",
+   "bytes": 1177267,
+   "sha256": "cabce7905b653823453971abdb0e18a71e5bd277f36b0255e05470e933a7d9ff"
+  },
+  {
+   "path": "deviace.png",
+   "bytes": 268799,
+   "sha256": "98c6b37a1eff2ae926b3a85cc90446f2399bdab3e909b65071e5ee17d6166ca7"
+  },
+  {
+   "path": "deviling.png",
+   "bytes": 143379,
+   "sha256": "353c8e0017a6415fc9d9f75b828841ab69ae7127c3e2215fb92ee0f5a1d28c3d"
+  },
+  {
+   "path": "deviruchi.png",
+   "bytes": 111713,
+   "sha256": "9a0a123e5924bb0ff3fdfdf0cd30da4d3e4656e5f3ebee0d70592008a7a84937"
+  },
+  {
+   "path": "diabolic.png",
+   "bytes": 136324,
+   "sha256": "b30cb677d28da6f20e337ce8c51780dd08b9772bfadda2ed12f255b9627659e2"
+  },
+  {
+   "path": "dimik_1.png",
+   "bytes": 474235,
+   "sha256": "985f2de121cfd60b50ea014f987b3e72b2b8230e0288ed911147490ed54e30be"
+  },
+  {
+   "path": "dimik_2.png",
+   "bytes": 473989,
+   "sha256": "a059a6e55cfb0b716670d6c2472d7029d2286f13b68488b3fe13a0a66fd0cfec"
+  },
+  {
+   "path": "dimik_3.png",
+   "bytes": 474243,
+   "sha256": "b47b0bd0b6bc644b7e00559c218261ece7008e0abef504bae53ee39835d8482e"
+  },
+  {
+   "path": "dimik_4.png",
+   "bytes": 474223,
+   "sha256": "a99cba3709a1166dd1e7cb0f864e1aa116b72c5a7b1dff8fefe915b62a408889"
+  },
+  {
+   "path": "disguise.png",
+   "bytes": 129463,
+   "sha256": "d7a25a4ef7694ca35def8b6b0bc1ead573d30fd908971d9c82068966b531ad7c"
+  },
+  {
+   "path": "dokebi.png",
+   "bytes": 207593,
+   "sha256": "f175112ac34811fac032ad09568ba8c9b1c9972568bbcd687769510c5cb95b10"
+  },
+  {
+   "path": "dolomedes.png",
+   "bytes": 777051,
+   "sha256": "2aac64438b06dce6d0e978092d77256f805230ebcd00257046468311184e8b9d"
+  },
+  {
+   "path": "doppelganger.png",
+   "bytes": 155734,
+   "sha256": "689021e8ee1edcd2a5283ddad8f83776bf360aeeb62bfa98779d417151c2d972"
+  },
+  {
+   "path": "dr815.png",
+   "bytes": 252466,
+   "sha256": "587d005e93cf1938b40dbee86895fe839f86278d3673945f45d8ee2371367843"
+  },
+  {
+   "path": "draco.png",
+   "bytes": 180699,
+   "sha256": "3f859619e85c0d98cd0a1819c99fd3c52c26108cb465178a1766104ba799f0c8"
+  },
+  {
+   "path": "draco_egg.png",
+   "bytes": 92026,
+   "sha256": "1a4e9c8909a7e144ec56742c421e3c4432e604b14096f79e1bb0995018d1f23b"
+  },
+  {
+   "path": "dracula.png",
+   "bytes": 600637,
+   "sha256": "b73f9c8ab266b12dda2019d6f5fe6db56c9360ea71e8b69d5ce33ee2c2c94460"
+  },
+  {
+   "path": "dragon_egg.png",
+   "bytes": 92026,
+   "sha256": "1a4e9c8909a7e144ec56742c421e3c4432e604b14096f79e1bb0995018d1f23b"
+  },
+  {
+   "path": "dragon_fly.png",
+   "bytes": 40626,
+   "sha256": "1d7e0bbddb0d49e372b8388f788c82d1def88131ee0e0561d3948c3edb4165f7"
+  },
+  {
+   "path": "dragon_tail.png",
+   "bytes": 161455,
+   "sha256": "2909f973a0768afdb1d3377d639b6cf4398cefce43b950fdd6f5e95db4c3936b"
+  },
+  {
+   "path": "drainliar.png",
+   "bytes": 52735,
+   "sha256": "43e2b4deb4af3d8a3842d5e8f541e7e10fbfe84c6cfc9861ad38ed2c36ec94e2"
+  },
+  {
+   "path": "drake.png",
+   "bytes": 334699,
+   "sha256": "ab14e2a9f19fa74caa62cc5de126dad61846ca5a16497efc4c7665c5e6d2cca4"
+  },
+  {
+   "path": "driller.png",
+   "bytes": 107001,
+   "sha256": "498c2c050d22e58cb30642c3175f32795c5a2a76033094c378a1b99842c7de9a"
+  },
+  {
+   "path": "drops.png",
+   "bytes": 191531,
+   "sha256": "378ad15dcabccf3b4d1a8a5d61e91caf5e60dcc4ea31f026c17b415180a7ead6"
+  },
+  {
+   "path": "drosera.png",
+   "bytes": 48216,
+   "sha256": "a9afdb9a7976c2dd8acc584ebe9a5fe75d2d5dc60b399c37ce2f9e9d7b48dad2"
+  },
+  {
+   "path": "dryad.png",
+   "bytes": 850895,
+   "sha256": "54c1a4eb4d580d946406131f032833905b132a0755dfb2a6859194211dd5952b"
+  },
+  {
+   "path": "dullahan.png",
+   "bytes": 1126030,
+   "sha256": "dc876c285598a0a75c22c68aebda27a954cfff7a41126b96ebbcb9ed3e974b7f"
+  },
+  {
+   "path": "dummy_10.png",
+   "bytes": 11127,
+   "sha256": "bda0b9d6afcd1897a76be41eeb2437e8148248fc3e6b32d863f1cb3299874102"
+  },
+  {
+   "path": "dummy_10_fire.png",
+   "bytes": 62756,
+   "sha256": "d8c51f16b888ebaa3001df075176fb66f1c3cbedaa12b4d3fd140e806162aded"
+  },
+  {
+   "path": "duneyrr.png",
+   "bytes": 1288978,
+   "sha256": "f68b978f5ccbfe18bbd369601fbf39c9e6aff23ae1d451e1d8aeda97ac22a2a9"
+  },
+  {
+   "path": "dustiness.png",
+   "bytes": 102960,
+   "sha256": "40204ec668a9b5920b9f1adbe70715d26100249216291c27c2e53ab2aa87732f"
+  },
+  {
+   "path": "e_cowraiders1.png",
+   "bytes": 885814,
+   "sha256": "cb8f6993051989c38f06a4e71b5f9a02c51e3e71cb6742633c66dcb635b7caa7"
+  },
+  {
+   "path": "e_cowraiders2.png",
+   "bytes": 645126,
+   "sha256": "8dbb2f9fb1ebb3993b1c9673640717b134ed56037bced4b70638b7d240951d79"
+  },
+  {
+   "path": "e_cowraiders3.png",
+   "bytes": 1589469,
+   "sha256": "e2ed8b4bde757af46672e8b6e85dee2b781d84aed2585ef2ab885cda9e730d21"
+  },
+  {
+   "path": "e_hydra.png",
+   "bytes": 275497,
+   "sha256": "aea02d27c2ffbfca4de4078d6de7f92d7537cf9224235a9b6a2bb8cb3cde7514"
+  },
+  {
+   "path": "echio.png",
+   "bytes": 210088,
+   "sha256": "fe2b72af6bd81751ec49ad2c6e7b8619672d2510a2970571829e2afc36945b35"
+  },
+  {
+   "path": "eclipse.png",
+   "bytes": 375490,
+   "sha256": "91d767a03cd22b9514daa33dd26b15dec5c90a3d7c2bd9a7a369036b8ae84a7b"
+  },
+  {
+   "path": "eddga.png",
+   "bytes": 995520,
+   "sha256": "1bd23877dcd32ffee0be1a283e7c10bea7b39f904f751bf8429525c413742137"
+  },
+  {
+   "path": "eggyra.png",
+   "bytes": 140919,
+   "sha256": "ecd6c424c18b4d97a321d7a12c2d0b7a4f16fba0bd442f01e6788fd865b33c4c"
+  },
+  {
+   "path": "elder.png",
+   "bytes": 1104213,
+   "sha256": "2f0cf267e188b85a4a44c26104ed5c1bbe4c71132a010bbaefc0a7e9b49e7f2c"
+  },
+  {
+   "path": "elder_wilow.png",
+   "bytes": 1059314,
+   "sha256": "b793516955198cf54a180a6e897927a5b893ce81f2aafeefd48aeffd1b4a8172"
+  },
+  {
+   "path": "elvira.png",
+   "bytes": 567373,
+   "sha256": "7a46b644519b19f69090b4035013a80d3b708d958db2b683b386eccadec04fcc"
+  },
+  {
+   "path": "engkanto.png",
+   "bytes": 346224,
+   "sha256": "ad0540201bf64098b42276a14883212e328b77609718cb3cdfe2ffad4e716024"
+  },
+  {
+   "path": "eremes.png",
+   "bytes": 273533,
+   "sha256": "a0d2c034a457a0785ef9c1e44b9a1bf5773726d08a1df9a7476a19c7de1f6bea"
+  },
+  {
+   "path": "erend.png",
+   "bytes": 200070,
+   "sha256": "5d4600ae2ac904ee9bda7762ff98c2d1df89f31c00846aba70ffd9d5ccaccd26"
+  },
+  {
+   "path": "evil_cloud_hermit.png",
+   "bytes": 1451700,
+   "sha256": "f1a41d57d8794ba60c587f2286eda3d64ae1554461dc676a05a79ae9d4744bc9"
+  },
+  {
+   "path": "evil_druid.png",
+   "bytes": 1110533,
+   "sha256": "7fb1638b318ebe135643c8d9f3f78d7dfffc9dcce750cf252398aa9492e5ffce"
+  },
+  {
+   "path": "excavator_robot.png",
+   "bytes": 1774539,
+   "sha256": "c097265b1d6e751300a9e191bbd6eea360c10cd7c22c92c66d584151c1f12a84"
+  },
+  {
+   "path": "executioner.png",
+   "bytes": 243449,
+   "sha256": "703e9d9af9943e63bd737e01d044fb2255179f836e6a1d340170e47831eb4438"
+  },
+  {
+   "path": "exploration_rover.png",
+   "bytes": 1205213,
+   "sha256": "52946e683bc01ed2a4861f3f70adeeeb3db82b897cabd1c67b752c47720c7ce1"
+  },
+  {
+   "path": "exploration_rover_t.png",
+   "bytes": 1413644,
+   "sha256": "3ef9415c3363be6686b74dbdf68c9477bd9b79ef7c28343bcb3eeb50856a8c85"
+  },
+  {
+   "path": "explosion.png",
+   "bytes": 241562,
+   "sha256": "63cb7090e08c20d805bdb18030bffe47579dc3df01de0b731ee7c09b4e9fc15a"
+  },
+  {
+   "path": "fabre.png",
+   "bytes": 65690,
+   "sha256": "bc9cbaa080b6ad24f815d106478e98d699bc1f283abc28aab55cc10ef6d76bda"
+  },
+  {
+   "path": "faithful_manager.png",
+   "bytes": 1823708,
+   "sha256": "61eedc870dc6609996ee39721069c497746cf78c32e2c4ec755ecd7257e64807"
+  },
+  {
+   "path": "fake_angel.png",
+   "bytes": 465149,
+   "sha256": "2de528d3eda45065eda3f01861f44cb140f8f73d9ada16ff6391305db33a8f74"
+  },
+  {
+   "path": "fallingbishop.png",
+   "bytes": 713557,
+   "sha256": "aef7675d2e8e11bbec2c42af9b291fa1bf3d677ddc88b4d722501bd0f91e0de0"
+  },
+  {
+   "path": "fanat.png",
+   "bytes": 204963,
+   "sha256": "a68d53017086e5ce7d4bfd60d5e5d9c0dcc97c0105c99390710efe416a2188e0"
+  },
+  {
+   "path": "farmiliar.png",
+   "bytes": 109805,
+   "sha256": "5868334b2458792826100878e69c67b4b97c9accc3fd313b4ab717274f36eea6"
+  },
+  {
+   "path": "ferus.png",
+   "bytes": 413798,
+   "sha256": "7fef7801da02c9283aab59bf8bba08422e666b7b7053ba568e8b1f58a0f4d910"
+  },
+  {
+   "path": "ferus_1717.png",
+   "bytes": 359558,
+   "sha256": "dd2f942c53dfbb0943a644ac44221999fa0568fc76bdb429224a51cbcd27984a"
+  },
+  {
+   "path": "flame_skull.png",
+   "bytes": 394472,
+   "sha256": "27c0825640c87f0aa7a06df81a5dc971fdd303f6e8c992872712eac43c6753c2"
+  },
+  {
+   "path": "flamel.png",
+   "bytes": 259457,
+   "sha256": "b38ddd401e59e88fa0ec310d63ecb2414f8fecf3241dca12375f942022b55d45"
+  },
+  {
+   "path": "flora.png",
+   "bytes": 317734,
+   "sha256": "1b2a0d3100b03abf0c1813ec1291ad762cc07935d3d51e1cce96700564228038"
+  },
+  {
+   "path": "freezer.png",
+   "bytes": 374652,
+   "sha256": "c7c3ee8b5419fa50bc00eaeca5201de4fd3be36af54349d6644a180d0d79504a"
+  },
+  {
+   "path": "frilldora.png",
+   "bytes": 140346,
+   "sha256": "ee6afa8d44dc48e33a8e027c9acff4738c207b2c2c5322c3ac691f2572fa5a21"
+  },
+  {
+   "path": "frozenwolf.png",
+   "bytes": 180753,
+   "sha256": "e1ec96afc4f58e32de9f15c29668b5de64d89e3d5bc80a5408b1e8d8f6af3db1"
+  },
+  {
+   "path": "frus.png",
+   "bytes": 334801,
+   "sha256": "d664c364cfce0dbf2c463858cbb3f03aebdbb7ecc5448a26255b5d4ad3567e60"
+  },
+  {
+   "path": "fur_seal.png",
+   "bytes": 356174,
+   "sha256": "a3ef2da38764cef3a89d2afc6a3a473eeaf42d683551a73d330c8322d8083442"
+  },
+  {
+   "path": "g_alphoccio.png",
+   "bytes": 246435,
+   "sha256": "4b79404818e2fe7329a8ef69ebb321416a12922cc7f5c2292c372854ccb69ec8"
+  },
+  {
+   "path": "g_celia.png",
+   "bytes": 265266,
+   "sha256": "863f11773fc963b38a5453d85f07a4bb8ec0dbe31f2219f76bbe26e87a928ceb"
+  },
+  {
+   "path": "g_chen.png",
+   "bytes": 229931,
+   "sha256": "f12e2c407d1bd6ad64f6768b7ff9207bc978ac623fd43a847b1c326fadebf201"
+  },
+  {
+   "path": "g_constant.png",
+   "bytes": 26380,
+   "sha256": "1f988de776537254d7a759432f4b1437e87fd96c76e1f0161270e91e8b88e2fe"
+  },
+  {
+   "path": "g_dark_priest.png",
+   "bytes": 169249,
+   "sha256": "0ce1277f1465483a8feec129ad6f8067886f5143c5d3aabba7044f18f81c524f"
+  },
+  {
+   "path": "g_eremes.png",
+   "bytes": 273533,
+   "sha256": "a0d2c034a457a0785ef9c1e44b9a1bf5773726d08a1df9a7476a19c7de1f6bea"
+  },
+  {
+   "path": "g_flamel.png",
+   "bytes": 259457,
+   "sha256": "b38ddd401e59e88fa0ec310d63ecb2414f8fecf3241dca12375f942022b55d45"
+  },
+  {
+   "path": "g_frus.png",
+   "bytes": 334801,
+   "sha256": "d664c364cfce0dbf2c463858cbb3f03aebdbb7ecc5448a26255b5d4ad3567e60"
+  },
+  {
+   "path": "g_gertie.png",
+   "bytes": 262966,
+   "sha256": "c08a2edfc31b3faac36ad80dac997ad34c26cd9b7fab27391258e1bf4dce82f3"
+  },
+  {
+   "path": "g_harword.png",
+   "bytes": 238439,
+   "sha256": "fb9fecc741ca54dedf57a4c16f957c06235bb70aecf6c6845c23b2f61bf728e9"
+  },
+  {
+   "path": "g_katrinn.png",
+   "bytes": 253995,
+   "sha256": "daed4001c5e35fe5969e49caacda188503ebc5e1e069613e98a71f7e609433bb"
+  },
+  {
+   "path": "g_magaleta.png",
+   "bytes": 237343,
+   "sha256": "4e25d2f340aedad81788bea687201d743c4688735d26fe0da7377ebbcba9ce99"
+  },
+  {
+   "path": "g_poring.png",
+   "bytes": 191589,
+   "sha256": "bcc60cbb08a0495abc8f305ba033254a56a89df81375beed1f8dd120d193cb8e"
+  },
+  {
+   "path": "g_randel.png",
+   "bytes": 285514,
+   "sha256": "4d2911f9fc3047803aa668febd517fc59141150d046f971e1920631271b0abb7"
+  },
+  {
+   "path": "g_randgris.png",
+   "bytes": 559455,
+   "sha256": "1a0583f37d626762708bae7cdc9fb8735f9bb1d4907e2ac4bdefd7ff8cf6fb70"
+  },
+  {
+   "path": "g_seyren.png",
+   "bytes": 294577,
+   "sha256": "294bea418e3feaf78c6ba709b6ce80fdd8f3d94a750e8695de3308265e435aa9"
+  },
+  {
+   "path": "g_shecil.png",
+   "bytes": 264512,
+   "sha256": "a60a68e1701841b1dfbd25176a9d289c003e7ede4ad2ed77b2604fef22a2fcbd"
+  },
+  {
+   "path": "g_skogul.png",
+   "bytes": 230363,
+   "sha256": "be84eb13faa3cc0fb5879812ae79abe0cf45130c6c7d463e41760a9f894936b1"
+  },
+  {
+   "path": "g_trentini.png",
+   "bytes": 281093,
+   "sha256": "53987bd42a570068e383ef4f298a20a8235e7dd0ff0f207b3e5b03c425c53bb6"
+  },
+  {
+   "path": "gajomart.png",
+   "bytes": 121106,
+   "sha256": "7f852b999308ac6137265a7d1fa8759de3c3f7572137e550e109252a16de5544"
+  },
+  {
+   "path": "galapago.png",
+   "bytes": 270248,
+   "sha256": "91907c5415555715b7622677696404641126e6bd00253b29681b554d43f96705"
+  },
+  {
+   "path": "galion.png",
+   "bytes": 188599,
+   "sha256": "353c5186be8a300328fad5493eaf2709111cb08f9837518ef681cebf9ba67110"
+  },
+  {
+   "path": "gargoyle.png",
+   "bytes": 377288,
+   "sha256": "6915ced47ceb32b18b1f3719802639e8b3a7f7163a786e5bbf7e4c49cda3e069"
+  },
+  {
+   "path": "garm.png",
+   "bytes": 1690958,
+   "sha256": "206545b2a0944718671b73b71860bef2a06b1a98243ada38057fcaf3de2b97e1"
+  },
+  {
+   "path": "garm_baby.png",
+   "bytes": 417540,
+   "sha256": "e1f6f58a9e534aecc98331aed9a8ade99a66d18c061739e30bab7667b6754b7c"
+  },
+  {
+   "path": "gaster.png",
+   "bytes": 335165,
+   "sha256": "c3969936997bc527e9392f8a5b0d96a0589b00102d348d246282dfaf1c1c2971"
+  },
+  {
+   "path": "gazeti.png",
+   "bytes": 433725,
+   "sha256": "f78d1eb522fa6c9e6e3b66e71ea010afb04450c6e47eb3026cd285c3cd60c780"
+  },
+  {
+   "path": "gc109.png",
+   "bytes": 209626,
+   "sha256": "6fae61503ec4b35f3eabd6ba28895b561d604cf7c883fe289c9370fd1c264f21"
+  },
+  {
+   "path": "gemini.png",
+   "bytes": 445476,
+   "sha256": "9919573cefe260175be175ce7e2cd26b7902cdd8c8f010db70f9143c04753994"
+  },
+  {
+   "path": "geographer.png",
+   "bytes": 299136,
+   "sha256": "65073931367d9b290144c4e78ccbcdd2661e47fb8e8552293efd1f65a181bdb6"
+  },
+  {
+   "path": "gertie.png",
+   "bytes": 262966,
+   "sha256": "c08a2edfc31b3faac36ad80dac997ad34c26cd9b7fab27391258e1bf4dce82f3"
+  },
+  {
+   "path": "ghostring.png",
+   "bytes": 139809,
+   "sha256": "43b2f2033c37e2fedb316cef9b714e9b53c4c9b66a9859437c8eb907b1a5b9e3"
+  },
+  {
+   "path": "ghoul.png",
+   "bytes": 340412,
+   "sha256": "c5ab944ffcce18224ae7e1d9cfcb4344fa3472dfabd6f0b60c8581073804d049"
+  },
+  {
+   "path": "ghoul_h.png",
+   "bytes": 339662,
+   "sha256": "9477293fde2d0d60151fce39de4074c5dbe75c12a69e3c1ca30093c56df0d2d6"
+  },
+  {
+   "path": "giant_honet.png",
+   "bytes": 209374,
+   "sha256": "bca980097f45e6b42b098c84bf9ac5070f8b8d6e26c10fdde0ac4c0c8cc0b4e5"
+  },
+  {
+   "path": "giant_honet_2821.png",
+   "bytes": 209374,
+   "sha256": "bca980097f45e6b42b098c84bf9ac5070f8b8d6e26c10fdde0ac4c0c8cc0b4e5"
+  },
+  {
+   "path": "giant_spider.png",
+   "bytes": 244682,
+   "sha256": "a91e2bf630eab9e7533c23138faf91f1e980c05cfba0dffeb93f5c6517b2ec5b"
+  },
+  {
+   "path": "gibbet.png",
+   "bytes": 804302,
+   "sha256": "14e62ee874eae48647639f052af311e7a973d2a5275469797dbdc93b798d269b"
+  },
+  {
+   "path": "giearth.png",
+   "bytes": 193165,
+   "sha256": "ec270e3a5f4fdd53d8330f0627a3e58d670de643fcdac0b8dc1d64aeeba7cd6e"
+  },
+  {
+   "path": "gig.png",
+   "bytes": 148194,
+   "sha256": "555b19f4ea62b5a0404cce0e25d947c7823b0933337d15cab0541240a23d05ff"
+  },
+  {
+   "path": "gioia.png",
+   "bytes": 2485332,
+   "sha256": "b2cf5709aff6959e0d84c0cf754afdb81c271cf82904cf199577e005b4bb1637"
+  },
+  {
+   "path": "glass_plate.png",
+   "bytes": 16982,
+   "sha256": "ed62d398d8f7e16b8525326114378a43b6b6ce8ff1f6f28cdaf2f6ce7ce7fcba"
+  },
+  {
+   "path": "gloomundernight.png",
+   "bytes": 1585594,
+   "sha256": "e24f88140a1d50fbf4ea1e47b6e1242fc69ede3dc54c933465ea8d0246214cb6"
+  },
+  {
+   "path": "goat.png",
+   "bytes": 648080,
+   "sha256": "59f9a5619a3859710ac1edf6b5f7cd6d63ac4264d0676d3b48965274b973013b"
+  },
+  {
+   "path": "goblin_1.png",
+   "bytes": 140642,
+   "sha256": "6c328a588798585e58cc03b5c3082833da12f3ae6163b6a3105ed2cf988ec0a0"
+  },
+  {
+   "path": "goblin_2.png",
+   "bytes": 164895,
+   "sha256": "884ca7cc86422d4590673fc7003dcfc0e4e73345758383d7adfb72d950bcc06c"
+  },
+  {
+   "path": "goblin_3.png",
+   "bytes": 178343,
+   "sha256": "f44c99bc5cd3ef8ed3ae0980e048594cac14e099ce46fbceb1ba600df1cfa0ba"
+  },
+  {
+   "path": "goblin_4.png",
+   "bytes": 182594,
+   "sha256": "238bc7131306eae8458d7ded628613160b51d1407e9ff9cb770de4db3ecc8013"
+  },
+  {
+   "path": "goblin_5.png",
+   "bytes": 211937,
+   "sha256": "a3d73a859d39b2fea8b9693154cd3be72a7507bb4dcfbb53d8bd397acc4ecae3"
+  },
+  {
+   "path": "goblin_archer.png",
+   "bytes": 221888,
+   "sha256": "0ebff362117d8a7239fc483469fb1591724c0bc9fa73745cb8b366598826e60d"
+  },
+  {
+   "path": "goblin_leader.png",
+   "bytes": 505751,
+   "sha256": "b51305337760a59ae763e1a46050b895e4ded30f4116491d71c684752647b5cc"
+  },
+  {
+   "path": "golden_bug.png",
+   "bytes": 87400,
+   "sha256": "4c5443f3aa6648fe418d58770aba84134898f738eec432b6c237c669a1b27ecf"
+  },
+  {
+   "path": "golem.png",
+   "bytes": 561103,
+   "sha256": "c7482b3a355378b251507742170933913b68b8000d929480c6a548206479e96d"
+  },
+  {
+   "path": "gopinich.png",
+   "bytes": 2294589,
+   "sha256": "667d8ed9141c422313e343b8eeb5c71ff2df90677823040870fcacc3a4de9771"
+  },
+  {
+   "path": "grand_peco.png",
+   "bytes": 425250,
+   "sha256": "976d0997b4c95d26f0ec045eca69c7e4054ca8efbf26b00607a8b413af455943"
+  },
+  {
+   "path": "greatest_general.png",
+   "bytes": 387608,
+   "sha256": "9fe09f5c595a248bab880699c0e22793bd274dc5e9764f4a6c5cbc398c06e1f7"
+  },
+  {
+   "path": "green_iguana.png",
+   "bytes": 331274,
+   "sha256": "cec8364292f8669158ca9caa4ee00eaa913d50f603b9b6120ba084c5805af8ba"
+  },
+  {
+   "path": "green_plant.png",
+   "bytes": 35187,
+   "sha256": "b02b799b0290fdba98abeb422375fb85ab486ad8812561c276a664c5ad4b1948"
+  },
+  {
+   "path": "gremlin.png",
+   "bytes": 212883,
+   "sha256": "0469e3eb9f40d87f008774c928d688dfbdb41fb37b04c6313348aaaa4fe457a2"
+  },
+  {
+   "path": "grizzly.png",
+   "bytes": 385983,
+   "sha256": "88bd5228ef562c8b8e8bdb7d89fbf0ed55eea2449162c235d59520049698995e"
+  },
+  {
+   "path": "gryphon.png",
+   "bytes": 1593037,
+   "sha256": "60ac0593e681305b78ec18e6f363f10c45fef5ff0524e3a5f3cee3b9489d7d42"
+  },
+  {
+   "path": "gullinbursti.png",
+   "bytes": 139910,
+   "sha256": "388fbdc879a1eb214871c9ab735ca758f9da45b41a0ad8942dc1a6bc57b4204d"
+  },
+  {
+   "path": "hardrock_mommoth.png",
+   "bytes": 1110007,
+   "sha256": "24894e0e288ad53f3c50279e5f757bc0959fcbabf8fbf0d1d0cff27381a47da6"
+  },
+  {
+   "path": "harpy.png",
+   "bytes": 569839,
+   "sha256": "0c19c9f5bf192cd224435ecd78c1707668b82352db48dbc974e2562488b1c484"
+  },
+  {
+   "path": "harword.png",
+   "bytes": 238439,
+   "sha256": "fb9fecc741ca54dedf57a4c16f957c06235bb70aecf6c6845c23b2f61bf728e9"
+  },
+  {
+   "path": "heater.png",
+   "bytes": 363186,
+   "sha256": "36a20e3236a08b24e2fbcf78a8ab7863a5cf7209351f566af5afa1c504c207d9"
+  },
+  {
+   "path": "heavy_metaling.png",
+   "bytes": 226366,
+   "sha256": "6da4c19c2d775aa118befd6c9300ff4b57ff4749527d44b1ee6669a021d08918"
+  },
+  {
+   "path": "hell_apocalips.png",
+   "bytes": 1416888,
+   "sha256": "2482b706adc58137c0da33dfe826042e659822e0ca7c8b42486001b54cfdc653"
+  },
+  {
+   "path": "hell_poodle.png",
+   "bytes": 335744,
+   "sha256": "2dfa8b85114c81788f65f7f1e7a0e6a61ae27d5df0203d3fdd8f31597ba7b3a4"
+  },
+  {
+   "path": "high_orc.png",
+   "bytes": 449841,
+   "sha256": "810bc9a50f88d6dc65407efb76a4b538113fee7beca4e7f5738c0db58281b23e"
+  },
+  {
+   "path": "hill_wind_1.png",
+   "bytes": 258744,
+   "sha256": "7778f99956c8b49420d552e44ae80308dbad4a056622e11743a3608937b1a8b8"
+  },
+  {
+   "path": "hillsrion.png",
+   "bytes": 250891,
+   "sha256": "d95bcb7a06b3cd2c42690fe52c88c79f0000d08823dca95b2141f19b6e168957"
+  },
+  {
+   "path": "hode.png",
+   "bytes": 163859,
+   "sha256": "aa905daac7f11e55809ce4f81ac9d9841ac1ae744884ba94732ca2a5b9d96136"
+  },
+  {
+   "path": "hodremlin.png",
+   "bytes": 419267,
+   "sha256": "5b3e13dfd5b3cc875f183382bfb810fbe4dfb672647812ef699947513b8b26f8"
+  },
+  {
+   "path": "horn.png",
+   "bytes": 166053,
+   "sha256": "10a8a184aca02dde44f31d39f6ec9980bb6b0717c8971171e9fa04626b8b5789"
+  },
+  {
+   "path": "horn_scaraba.png",
+   "bytes": 318356,
+   "sha256": "e2e2f126e7246ed80cf260389a2d5c07a1efbd70cbab743173263c5adcba34db"
+  },
+  {
+   "path": "horn_scaraba2.png",
+   "bytes": 242041,
+   "sha256": "2133e7765cd2c1c643e0be8223df379ecce6c419d2ec1923857528b20821bc6c"
+  },
+  {
+   "path": "horn_scaraba2_egg.png",
+   "bytes": 75931,
+   "sha256": "140b9733ddeb59d8d64794379a903504843e01f4048bec689a8bf788cf2b2b09"
+  },
+  {
+   "path": "horn_scaraba_egg.png",
+   "bytes": 77876,
+   "sha256": "5a9a1fd8f75af54312ebe7443384c26fef52589bc9dd6c9836b30cfee851f244"
+  },
+  {
+   "path": "hornet.png",
+   "bytes": 159266,
+   "sha256": "94362a049772e08bba0b7b154a0f1511ae01ab1e4129d8ad975a76b466f9c34c"
+  },
+  {
+   "path": "horong.png",
+   "bytes": 140447,
+   "sha256": "6d0a1c5c594f4c44ac055e509961d2c0bfea7f18254649c97e45cf3a5dffccf8"
+  },
+  {
+   "path": "hunter_fly.png",
+   "bytes": 45890,
+   "sha256": "6db1c126a86bb1bdec2ad6c00432f34809ab25ce49334670b86c46682595f3c4"
+  },
+  {
+   "path": "hydra.png",
+   "bytes": 275497,
+   "sha256": "aea02d27c2ffbfca4de4078d6de7f92d7537cf9224235a9b6a2bb8cb3cde7514"
+  },
+  {
+   "path": "hydro.png",
+   "bytes": 1094016,
+   "sha256": "07387d3fa5e7653be3ad14233ace1ec68153974a095e35da0323d4212d27df10"
+  },
+  {
+   "path": "hyegun.png",
+   "bytes": 291803,
+   "sha256": "36fed5e6dd7fcd2c59e4e5c23a24966c8eda36a46710a2bffb5908aab9a06c61"
+  },
+  {
+   "path": "hylozoist.png",
+   "bytes": 346320,
+   "sha256": "ed542ba0dda287fb538ef4f14e2644347b3571b8393c08ed092784e8bfd41699"
+  },
+  {
+   "path": "i_antler_scaraba.png",
+   "bytes": 569302,
+   "sha256": "2a0288471f5b9eb726837b676799a4bb59fb3a49d07bdc580f0ea681d440a840"
+  },
+  {
+   "path": "i_antler_scaraba_egg.png",
+   "bytes": 79198,
+   "sha256": "1d44bbc123f3c1aa6d02c192e919c47657a85d374731599b01991f62f58365eb"
+  },
+  {
+   "path": "i_horn_scaraba.png",
+   "bytes": 320412,
+   "sha256": "75957d3be0cf913345e8914d05da40524daf1af4fb5962e595f2a3d1df53f36f"
+  },
+  {
+   "path": "i_horn_scaraba2.png",
+   "bytes": 236975,
+   "sha256": "9c9042864e8dbe136112f2f3750f3987cf4e69cabd86458e7f758f0583b17fa2"
+  },
+  {
+   "path": "i_horn_scaraba2_egg.png",
+   "bytes": 75746,
+   "sha256": "39764701a3ca12e7c31dfb73a1fb2a7670bf4ce4aa0ee8818c70c00b78cbfbb6"
+  },
+  {
+   "path": "i_horn_scaraba_egg.png",
+   "bytes": 78800,
+   "sha256": "f9e6c8bf09e88203d659957cd58eccd66bf25def98b85b2b8c8b2f0016bd8bd8"
+  },
+  {
+   "path": "i_queen_scaraba.png",
+   "bytes": 3169297,
+   "sha256": "70c684a3f2e93cfcdd4b2ca08ff238e9cab9cda447e1ec9faafd98457a7482ab"
+  },
+  {
+   "path": "i_rake_scaraba.png",
+   "bytes": 235690,
+   "sha256": "17890470b5a166005a89935ee4384453b901d2c13e5c89879ce5b615496a5006"
+  },
+  {
+   "path": "i_rake_scaraba_egg.png",
+   "bytes": 71256,
+   "sha256": "1c73dc90f9fa2b74ebb54161b08bdfb97464627a23855472e0cfc6d60d123ae0"
+  },
+  {
+   "path": "ice_titan.png",
+   "bytes": 1548650,
+   "sha256": "8b0cae9b5550131e122f449b19c1969c9cc35f4c9099c9db055ab3c1134462ca"
+  },
+  {
+   "path": "iceicle.png",
+   "bytes": 20612,
+   "sha256": "7372ec19675eab380b8272b9a2c6d2a9c5b3ff2c30e9748d285174f540be757a"
+  },
+  {
+   "path": "ifrit.png",
+   "bytes": 415459,
+   "sha256": "d6f50295c14d3997c9433cc34a3902042201c3df53d2e73e300202cade73daa0"
+  },
+  {
+   "path": "illegal_promotion.png",
+   "bytes": 1288,
+   "sha256": "28f9e20d5fde198a5c303a632d063423154455c16d4ce25356b9f41b8c908a61"
+  },
+  {
+   "path": "imp.png",
+   "bytes": 146805,
+   "sha256": "bfd0cb0673fc8d7a0deaa0b1cab01d075412aaf6f2f2ebd21975bfc27c391353"
+  },
+  {
+   "path": "incantation_samurai.png",
+   "bytes": 2453475,
+   "sha256": "39c8b7db28e65349cfa65a7d8d2b4297dccc09bd59561acfaa49215d254745bb"
+  },
+  {
+   "path": "increase_soil.png",
+   "bytes": 138710,
+   "sha256": "bcbcdc8590d9a2a5597a2a4426eaa41c33d5edd0c387d64a333f4da80d899a9b"
+  },
+  {
+   "path": "incubus.png",
+   "bytes": 658528,
+   "sha256": "a168fac6fd3c57564405362d332e4157d5effa3fb2d606195e971720678aa2d9"
+  },
+  {
+   "path": "injustice.png",
+   "bytes": 330539,
+   "sha256": "499dc69c988a596729d1c449ecb2ac0f6031876158739b840260234817055474"
+  },
+  {
+   "path": "isilla.png",
+   "bytes": 208146,
+   "sha256": "2a1369037f74ef80aeb9ac7c013a3cc72867f45a86f54b6ccc932db2d3d971c6"
+  },
+  {
+   "path": "isis.png",
+   "bytes": 243124,
+   "sha256": "53227b66d582499ecfc38ad79e673441ad9acfcdebb5f7c1a748218883d1cd95"
+  },
+  {
+   "path": "jakk.png",
+   "bytes": 244930,
+   "sha256": "f23c51e2a98bb0e14e5a1e5c59e90bd165679b2ec7e8bebfbd26efdd049959e7"
+  },
+  {
+   "path": "jejeling.png",
+   "bytes": 283639,
+   "sha256": "5563b6bec5806a62607a5411c535fbdc5756c88725511ba8529d9bc15d937962"
+  },
+  {
+   "path": "joker.png",
+   "bytes": 697345,
+   "sha256": "b13189d61d79913157b0abcc2375c8f68fc1b8b9733491b9944db1a5077109cf"
+  },
+  {
+   "path": "kades.png",
+   "bytes": 1264073,
+   "sha256": "903c5e235fd65fcb1077e2737282f35a3738989021f00f698cd6f7de3f710ff3"
+  },
+  {
+   "path": "kaho.png",
+   "bytes": 473010,
+   "sha256": "c047e699261ba4237503838cad6e4e394e4f7655628859553ba347b544362d0b"
+  },
+  {
+   "path": "kapha.png",
+   "bytes": 962414,
+   "sha256": "2e466ad98eb0b33c0e1f9ab12143634489ac3c80e39b53f1f1d84097adbb2f52"
+  },
+  {
+   "path": "karakasa.png",
+   "bytes": 314095,
+   "sha256": "74b1fc0623b12d0681a1e37c76c127164adab7189b1ab77fd1ec2f119f3d0a80"
+  },
+  {
+   "path": "kasa.png",
+   "bytes": 697492,
+   "sha256": "068b8bee11d4194104a971697791985fb1c8b5b64170aa9bbed044630a8c3441"
+  },
+  {
+   "path": "katrinn.png",
+   "bytes": 253995,
+   "sha256": "daed4001c5e35fe5969e49caacda188503ebc5e1e069613e98a71f7e609433bb"
+  },
+  {
+   "path": "kavac.png",
+   "bytes": 206353,
+   "sha256": "82c57468751d930021950b9a356328a96c4a89b06d510d9153b9e6f91c2c52ee"
+  },
+  {
+   "path": "khalitzburg.png",
+   "bytes": 721402,
+   "sha256": "c60c2a6131ed3e421e3aa9da69ff5f8665d8785c02b88c6186d2929755a671eb"
+  },
+  {
+   "path": "kiel.png",
+   "bytes": 966468,
+   "sha256": "d2f62ce18b2532cd9fdfa97329ce42a913617890ab6b932e33885b14393b7e4b"
+  },
+  {
+   "path": "killer_mantis.png",
+   "bytes": 226478,
+   "sha256": "bc6887a0b27f5d9cbe1e60111a8ff6b7290c86e452498fbd7cfc92bab68799f6"
+  },
+  {
+   "path": "kind_of_beetle.png",
+   "bytes": 157675,
+   "sha256": "b997bfc731f65430e1995b4c895a8bf19243f5ac717c212782079ff23c57df65"
+  },
+  {
+   "path": "king_dramoh.png",
+   "bytes": 636074,
+   "sha256": "e8818a788442809ba9f7aefcca1243b39ba91bcde431bdf9705e646bdb6649a0"
+  },
+  {
+   "path": "knight_of_abyss.png",
+   "bytes": 1913983,
+   "sha256": "433fccef14a5de488c4cef89c3bab6a66f5dd1bd53cac47a2146e3210695bc62"
+  },
+  {
+   "path": "knight_of_windstorm.png",
+   "bytes": 652040,
+   "sha256": "c2020ddbd28fa53b19e7ba3a77346e7a2caedfa8b53a368d1c5dafc79bf48fda"
+  },
+  {
+   "path": "knocker.png",
+   "bytes": 213819,
+   "sha256": "82712a8857f48f97765e0dcf5a52e3f0e31ccec8924db4109eb842891707579a"
+  },
+  {
+   "path": "kobold_1.png",
+   "bytes": 144330,
+   "sha256": "aaceda0754dd9070ecd86eee5e8d7e57dafc09df6c76bd528bc323be7ced5d1b"
+  },
+  {
+   "path": "kobold_1_2284.png",
+   "bytes": 144330,
+   "sha256": "aaceda0754dd9070ecd86eee5e8d7e57dafc09df6c76bd528bc323be7ced5d1b"
+  },
+  {
+   "path": "kobold_2.png",
+   "bytes": 144921,
+   "sha256": "0b1958deb508e285ef4111a05fa7c4d55bbacb2034e47c88cdf732bfb797ebe6"
+  },
+  {
+   "path": "kobold_2_2285.png",
+   "bytes": 144921,
+   "sha256": "0b1958deb508e285ef4111a05fa7c4d55bbacb2034e47c88cdf732bfb797ebe6"
+  },
+  {
+   "path": "kobold_2_2817.png",
+   "bytes": 144921,
+   "sha256": "0b1958deb508e285ef4111a05fa7c4d55bbacb2034e47c88cdf732bfb797ebe6"
+  },
+  {
+   "path": "kobold_2_2818.png",
+   "bytes": 144921,
+   "sha256": "0b1958deb508e285ef4111a05fa7c4d55bbacb2034e47c88cdf732bfb797ebe6"
+  },
+  {
+   "path": "kobold_3.png",
+   "bytes": 153855,
+   "sha256": "4d7f173a605deb370efb5994692d308fac21d09608e695155e21b1885954e65c"
+  },
+  {
+   "path": "kobold_3_2286.png",
+   "bytes": 153855,
+   "sha256": "4d7f173a605deb370efb5994692d308fac21d09608e695155e21b1885954e65c"
+  },
+  {
+   "path": "kobold_archer.png",
+   "bytes": 271051,
+   "sha256": "db30261498c60d4f174d08fe8ec7409b046f0d546765ca801b14b73995cbb518"
+  },
+  {
+   "path": "kobold_archer_2287.png",
+   "bytes": 271051,
+   "sha256": "db30261498c60d4f174d08fe8ec7409b046f0d546765ca801b14b73995cbb518"
+  },
+  {
+   "path": "kobold_leader.png",
+   "bytes": 164092,
+   "sha256": "42d165d8e84b931c012ed99b4e9d1684c6bcbe86ab425448dbc4c00959b7ed78"
+  },
+  {
+   "path": "kraben.png",
+   "bytes": 254670,
+   "sha256": "1fb47c8d2d48ccd7091649c395546fbb632845d18340262d65dcecacb6b66b9b"
+  },
+  {
+   "path": "kraken.png",
+   "bytes": 623257,
+   "sha256": "1797124317fa8337b1898e0beef920101c438ad75eba649614b7a4171a97850a"
+  },
+  {
+   "path": "kukre.png",
+   "bytes": 40005,
+   "sha256": "ad5a186b974a31c1c0ffc1d793f91968cbd12fe7ee045e3f5b441f0249cea0e1"
+  },
+  {
+   "path": "l_armaia.png",
+   "bytes": 237885,
+   "sha256": "d6b7a8582c482d2a434c2b963b634987901eef20b107f1b994733f1c1db21a52"
+  },
+  {
+   "path": "l_dancer.png",
+   "bytes": 242413,
+   "sha256": "07f1c33390e29a9e45f00bc64e31dc4215849ee0b764ae588c6ac4d90a452be4"
+  },
+  {
+   "path": "l_eremes.png",
+   "bytes": 256850,
+   "sha256": "d4a43c0c463277e166933956c69e3d824fa4864911d50275f38b14f3a5dab2d3"
+  },
+  {
+   "path": "l_eremes_2783.png",
+   "bytes": 256850,
+   "sha256": "d4a43c0c463277e166933956c69e3d824fa4864911d50275f38b14f3a5dab2d3"
+  },
+  {
+   "path": "l_erend.png",
+   "bytes": 209287,
+   "sha256": "33d9dd8c75c201d8e341f2f918d7a83339f4ee429e5fa42c709c33afcbb68e36"
+  },
+  {
+   "path": "l_harword.png",
+   "bytes": 215848,
+   "sha256": "a8f8ae13d053c8d08b45fd7b07a8800cb63640ff03f6f8f6afab16d96d6ced93"
+  },
+  {
+   "path": "l_katrinn.png",
+   "bytes": 200713,
+   "sha256": "236aae8dbb3bc7dfb881927d2b26bc77d46880b7fe9614a66a94871c662db38a"
+  },
+  {
+   "path": "l_kavac.png",
+   "bytes": 217046,
+   "sha256": "539b436ddd36be12550996bc82199b5abb8dd2e721e461a803b478b662951a09"
+  },
+  {
+   "path": "l_magaleta.png",
+   "bytes": 214877,
+   "sha256": "c3af56d8da39a5f37c8b0a71d9fa1fb41d300db55d218d6cd0211bb56f10976c"
+  },
+  {
+   "path": "l_rawrel.png",
+   "bytes": 216982,
+   "sha256": "20e1499ebaa53da40ec5354285ba8ae54735d132f15e95fde4b777bd99f7b868"
+  },
+  {
+   "path": "l_seyren.png",
+   "bytes": 258800,
+   "sha256": "4b0c8e98f134b64ed73778356fefa0a3ba0fa15b0f46743be3982a14d6bef52a"
+  },
+  {
+   "path": "l_shecil.png",
+   "bytes": 233311,
+   "sha256": "7a6489179e29a51d7b6fc0f69dcc8484b2b1e73f6cc55622b48be3c8f40a0213"
+  },
+  {
+   "path": "l_whikebain.png",
+   "bytes": 229286,
+   "sha256": "0365877595f2a4200856089f2719e9e40de13f8c3a7ef7eec6cf69e81431200e"
+  },
+  {
+   "path": "l_whikebain_2782.png",
+   "bytes": 229286,
+   "sha256": "0365877595f2a4200856089f2719e9e40de13f8c3a7ef7eec6cf69e81431200e"
+  },
+  {
+   "path": "l_ygnizem.png",
+   "bytes": 268693,
+   "sha256": "3515347ffbd6aa3492debca938d31dd7325b1f28d7ea98d60b972c574914fa10"
+  },
+  {
+   "path": "lady_tanee.png",
+   "bytes": 670343,
+   "sha256": "b183e3f776ac835c3e970b161ade8234059b33286874b8b9257f9594670d6a3a"
+  },
+  {
+   "path": "lava_golem.png",
+   "bytes": 1313606,
+   "sha256": "45fd497b274514fd5e6f947505ee1c5724945850a0a6aeb7110174d71ba2ee49"
+  },
+  {
+   "path": "leaf_cat.png",
+   "bytes": 250212,
+   "sha256": "c7a82388de5fc16d5cbd2d64e67a3741b4368c899adee00328069fa9eea10520"
+  },
+  {
+   "path": "leak.png",
+   "bytes": 406978,
+   "sha256": "9cdc6907d02d47805d21c2becc2819b398d543bc32a3d73fbe7d936965b1f65c"
+  },
+  {
+   "path": "leib_olmai.png",
+   "bytes": 442517,
+   "sha256": "1b141f5a490a630606e082bcbc993f7e45731b2daba1bd3fb3110400c3a79ced"
+  },
+  {
+   "path": "leib_olmai_2780.png",
+   "bytes": 442517,
+   "sha256": "1b141f5a490a630606e082bcbc993f7e45731b2daba1bd3fb3110400c3a79ced"
+  },
+  {
+   "path": "les.png",
+   "bytes": 459287,
+   "sha256": "238391130f424cfb32ca801ac545720c75d185e803716a9935fb4583508da218"
+  },
+  {
+   "path": "li_me_mang_ryang.png",
+   "bytes": 394695,
+   "sha256": "fd2f0ed9575853258ccd9c9fee671cae2a3ef742aa924f74ef57d964ef4e809b"
+  },
+  {
+   "path": "lichtern_b.png",
+   "bytes": 223834,
+   "sha256": "1bf0a7d66991a9abf37a02091d829f45f26b707af42bd46d2bf2a7393f99717c"
+  },
+  {
+   "path": "lichtern_g.png",
+   "bytes": 210051,
+   "sha256": "e791814b93b68a8ac49fc733240f4ed017adf48a5e264f4dba9152b16e3f1268"
+  },
+  {
+   "path": "lichtern_r.png",
+   "bytes": 800777,
+   "sha256": "6f11de5e569e4ee91a81845a7b2c1c02a5fa7a60f021f2bd5c3bc17e401f28d9"
+  },
+  {
+   "path": "lichtern_y.png",
+   "bytes": 132465,
+   "sha256": "a7cf8e583e3fd3b0e8db3de8740ecdf0ad34a8a3f9feec00caab4017cacaf69e"
+  },
+  {
+   "path": "little_fatum.png",
+   "bytes": 173041,
+   "sha256": "e4a5f380574920dc5a178a54d8a7360f7bebc0c2e7f400acc58270b953508f35"
+  },
+  {
+   "path": "little_poring.png",
+   "bytes": 73001,
+   "sha256": "983a274565d308e7eea001eeead451b985b4ea89f99a1cfae2607064e3f34e64"
+  },
+  {
+   "path": "live_peach_tree.png",
+   "bytes": 876827,
+   "sha256": "719f2ab058c1cbf283cf631125603d12c5ff209381bb08fd2021b52551806694"
+  },
+  {
+   "path": "loli_ruri.png",
+   "bytes": 829069,
+   "sha256": "10983e171741d404f00c001b78d228c99f919ba5747a1d5947270182d19b9034"
+  },
+  {
+   "path": "lora.png",
+   "bytes": 331623,
+   "sha256": "7ec6bb5467468b47f6e623be26739f6d2bda39a8424089f4b85d6cd39d0f5a0a"
+  },
+  {
+   "path": "luciola_vespa.png",
+   "bytes": 461283,
+   "sha256": "19afec5e85f695caee37c887649f6287f01c3fa3b019545de0b0521b57af4ba5"
+  },
+  {
+   "path": "lude.png",
+   "bytes": 177499,
+   "sha256": "08c2374d4393012c3af38a30c375e81964ecb93f6ab9193920aac462a0d26d52"
+  },
+  {
+   "path": "lunatic.png",
+   "bytes": 50113,
+   "sha256": "7554b908da26cd963a2f004c886f1303a8e006c70532f86b7b33b75294535416"
+  },
+  {
+   "path": "magaleta.png",
+   "bytes": 237343,
+   "sha256": "4e25d2f340aedad81788bea687201d743c4688735d26fe0da7377ebbcba9ce99"
+  },
+  {
+   "path": "magmaring.png",
+   "bytes": 303916,
+   "sha256": "dc5e739a41f3a1c6e6ede393148333346312d1b2b8c4c46d4f1ac815c2cf7169"
+  },
+  {
+   "path": "magnolia.png",
+   "bytes": 108512,
+   "sha256": "f9eb2bbe71d912f4d1a0945f932202a72d6f7accaf04b137232f8effaf5c7334"
+  },
+  {
+   "path": "majoruros.png",
+   "bytes": 1205607,
+   "sha256": "de40070b69ce9add1bde48229f5d9426b28294f93803b4fb5a1c65f6d8b22ae7"
+  },
+  {
+   "path": "manananggal.png",
+   "bytes": 421030,
+   "sha256": "c13735aad82b881224654047a271fa1cee73a08b64d37816431b1647954a0121"
+  },
+  {
+   "path": "mandragora.png",
+   "bytes": 196649,
+   "sha256": "d1c8979fefbca5092037579c3f1f2e9ecf7a19ced1114b8db242eb76264bb72d"
+  },
+  {
+   "path": "mangkukulam.png",
+   "bytes": 850784,
+   "sha256": "5e36a79334db142bc5b1816e836cc82bf2d862a32ea244ae7eed80c107f49540"
+  },
+  {
+   "path": "manifest.json",
+   "bytes": 12847990,
+   "sha256": "cc4c87ed599ce118c6970a43cee290f8fef5c9dd1e9382b946e2ea356567a3b1"
+  },
+  {
+   "path": "mantis.png",
+   "bytes": 190720,
+   "sha256": "1d31e351d9a039df11029d927b14219997f8ebfbde5e75578b3a9706916461ad"
+  },
+  {
+   "path": "marc.png",
+   "bytes": 131883,
+   "sha256": "76a4634b73dd0b94f31c22eacf3c548dc42582cb03bd05ce0c8f73b24fea6d89"
+  },
+  {
+   "path": "marduk.png",
+   "bytes": 449589,
+   "sha256": "e85ff9139aa471dbc5c9d4fc2a00ac3ffc9f277934f0a6ae9be249e7bc80e771"
+  },
+  {
+   "path": "marin.png",
+   "bytes": 190941,
+   "sha256": "254a664cd0d19cb1094d7c848b9f14e730a61838aa650ca520a3777189ccce09"
+  },
+  {
+   "path": "marina.png",
+   "bytes": 139988,
+   "sha256": "e56e8c98255b2baec3c25a0d026f8f81ae4220f8601761b619f028761cd62c4b"
+  },
+  {
+   "path": "marine_sphere.png",
+   "bytes": 182719,
+   "sha256": "f96e43f2cbdd92293c2bdf9031cb2781263edfc161b2fc53c089189de668c13f"
+  },
+  {
+   "path": "marionette.png",
+   "bytes": 294382,
+   "sha256": "9be362d4766087ba633fcb44687ee6c4ff605cf83ad43f507b08d3cf0e5a055c"
+  },
+  {
+   "path": "marse.png",
+   "bytes": 143994,
+   "sha256": "f122b97d4de06b604246d98a9bf89a25576c72a21a419b090758573b9aa70293"
+  },
+  {
+   "path": "martin.png",
+   "bytes": 85902,
+   "sha256": "f23bed2d103849568a5b7811167e111ab089576ccc160b74ec33a83dc6e109a8"
+  },
+  {
+   "path": "mastering.png",
+   "bytes": 114234,
+   "sha256": "1581348318408c3f107b9bc069f8fd9b824eb75fc7c4444e3874e7b77dc815ae"
+  },
+  {
+   "path": "matyr.png",
+   "bytes": 82678,
+   "sha256": "866274550f492d1366fe4795273f9a86e59e643a114d5ac0bf32555d6e4fb969"
+  },
+  {
+   "path": "mavka.png",
+   "bytes": 376537,
+   "sha256": "6c17e28cea4e7cc8bba7cd0200d17f4891e1639c962b6b09df205e8dcbc84bc2"
+  },
+  {
+   "path": "maya.png",
+   "bytes": 1178584,
+   "sha256": "727dddfef07752425111167897cad1ba6bb4bc9c61b2ed50a5412e6931b85c95"
+  },
+  {
+   "path": "maya_puple.png",
+   "bytes": 1240295,
+   "sha256": "618668bfbe33edc1aa63b4853c68754b410f129c18ead07e037d3b72a346db3e"
+  },
+  {
+   "path": "mechaspider.png",
+   "bytes": 825972,
+   "sha256": "83f1d43d005ff8173c003e58a347f9dd890750057975a39ddbb7ee59bc8588ea"
+  },
+  {
+   "path": "medusa.png",
+   "bytes": 834692,
+   "sha256": "26bbee66ed1b00c676ac2d4e497ded822cab0342135636fe85f48275da63c4b8"
+  },
+  {
+   "path": "megalith.png",
+   "bytes": 879826,
+   "sha256": "3f88c3efeacdcb567780ff8f7e759a2e8f6ecf86b7c596b6665cd78e0db22def"
+  },
+  {
+   "path": "megalodon.png",
+   "bytes": 273204,
+   "sha256": "e7c66803a94582f8d02e280f5af9a67df8a5dc8fcb456634cbe4870b80fc77d4"
+  },
+  {
+   "path": "menblatt.png",
+   "bytes": 1086078,
+   "sha256": "16acb3959de000d52fcb3eb901d35c295e2377c27de775d3465e4b0ca7fff44f"
+  },
+  {
+   "path": "merman.png",
+   "bytes": 414393,
+   "sha256": "6b86ab0b02f17c449392dc9b2796bd67b8b10934b4355ef88a87b19f2d06362e"
+  },
+  {
+   "path": "metaling.png",
+   "bytes": 257404,
+   "sha256": "e961a2ad7d53cddc64ae9556a3c68f130a38ca9386b95fd9854ae24a23b38e61"
+  },
+  {
+   "path": "metaller.png",
+   "bytes": 403879,
+   "sha256": "b6d932d47719f3c93bbbea209ff28ab079fa43a362e056b88a5c2ff2159b95ac"
+  },
+  {
+   "path": "mimic.png",
+   "bytes": 222317,
+   "sha256": "1a51f792907e430d85698e6ad04333673d3bef999bc80097db8cc32ef6f1a60e"
+  },
+  {
+   "path": "miming.png",
+   "bytes": 142056,
+   "sha256": "9c7b8e444ec9d8270cacdc3e61040c375cd1b54f8e99a3d1978eeed1857aa50f"
+  },
+  {
+   "path": "mineral.png",
+   "bytes": 72168,
+   "sha256": "d1b051284e85d4f364dc8be7a462e7e5b0e123bd297d541d62ed24fda4add422"
+  },
+  {
+   "path": "mini_demon.png",
+   "bytes": 132516,
+   "sha256": "7ca8ac4cf53b72ecbc26d0686e46f918a0a55767b4f7dac47a20fed6fb42f21a"
+  },
+  {
+   "path": "minorous.png",
+   "bytes": 1146542,
+   "sha256": "01581fa75e4d55564993e2755a78397266e9a8cc26171fcb71f7472ae2b1a2e8"
+  },
+  {
+   "path": "mistress.png",
+   "bytes": 118397,
+   "sha256": "6132a57bfaeaf9d8cbb31352f75bfcf67e427bfe02d0bf6fba8d6e0d2b263147"
+  },
+  {
+   "path": "miyabi_ningyo.png",
+   "bytes": 695770,
+   "sha256": "cee90243d408a3dde5368611886cc926bd48a87990a33cd994d6f12c143ae68a"
+  },
+  {
+   "path": "mob_2043.png",
+   "bytes": 144018,
+   "sha256": "3fabeedde9c3241799fe6539632f17c0e99ca153a97b2864b2e43f6ee47b3421"
+  },
+  {
+   "path": "mobster.png",
+   "bytes": 611956,
+   "sha256": "c06d0812fa4a9ae28e3be2ca95b99ed37d619ff4015367eb528319fb2c3cce56"
+  },
+  {
+   "path": "mole.png",
+   "bytes": 92388,
+   "sha256": "00354990e650c45396d78ad116e683213433d211505e8d0bc791e09e551b5203"
+  },
+  {
+   "path": "moonlight.png",
+   "bytes": 250316,
+   "sha256": "e6976181dd7e788704e1417c6d898174a1c779ba16cc5b30d13d7807170933d7"
+  },
+  {
+   "path": "morocc.png",
+   "bytes": 4698135,
+   "sha256": "b9d82d77242618576b800216844d02f25728222f5a4ab439afebc6c0debf5847"
+  },
+  {
+   "path": "morocc_1.png",
+   "bytes": 544739,
+   "sha256": "1b0c7c3fb2e8f4f767947d0eb3264d2bc41e4574c8135eb111e25111a7cc2185"
+  },
+  {
+   "path": "morocc_2.png",
+   "bytes": 319510,
+   "sha256": "4ead5005ab1f8c4186238f2efeb717395a0226996a7b48a2066e780fc88714db"
+  },
+  {
+   "path": "morocc_3.png",
+   "bytes": 329881,
+   "sha256": "633c1e436a7052d0d3823534f96fa622983c07ff5b5a5db76b9f704e50845c63"
+  },
+  {
+   "path": "morocc_4.png",
+   "bytes": 281167,
+   "sha256": "05b334cb10311c5096a726716a6503826621c4c0c0e0a018463c216f4c30e7dd"
+  },
+  {
+   "path": "muka.png",
+   "bytes": 171659,
+   "sha256": "e2b95fc070f9d070ac1c518b4caad76e2b0eccafbf72e773fe2944d5d25d2dea"
+  },
+  {
+   "path": "mummy.png",
+   "bytes": 120231,
+   "sha256": "fd196c45a63a2a32de5035f8cd2ebe13fc6ed5bef5ae8e586e59db56f49be7bc"
+  },
+  {
+   "path": "munak.png",
+   "bytes": 121681,
+   "sha256": "e3024c141711842db43d18dcfad03b1e914befc21d2329eb5175b6beb1ef1075"
+  },
+  {
+   "path": "muscipular.png",
+   "bytes": 122733,
+   "sha256": "e38f72783212d35ec430f96b9e12913763a116fac11dbdb6dae7d4289a5bb35c"
+  },
+  {
+   "path": "mutant_dragon.png",
+   "bytes": 2520253,
+   "sha256": "c9f0e349c8772f9752a71f09100932bf5dc715697e489be98f1812b8cdd3ad8d"
+  },
+  {
+   "path": "myst.png",
+   "bytes": 486469,
+   "sha256": "bc3b1efca843261164481c08e800ce02eed2bee54d52998170fa06a981ff6a38"
+  },
+  {
+   "path": "mystcase.png",
+   "bytes": 487685,
+   "sha256": "9cead857533b4d2a94b9f67cec8aec59bb3b34f61c9a243bb8f8aeb37865c414"
+  },
+  {
+   "path": "mysteltainn.png",
+   "bytes": 363161,
+   "sha256": "0b12ab77fcb0e040cfc99798b4ac675b21e8280248415ee3118b2a23ad76d8c3"
+  },
+  {
+   "path": "n_amon_ra.png",
+   "bytes": 2087132,
+   "sha256": "e595416f29568c821c45e169b28d245d62b82d4a8e97a9cc383fdd9ed986ac7b"
+  },
+  {
+   "path": "n_ancient_mummy.png",
+   "bytes": 259201,
+   "sha256": "deb9dc05c13a4088ce9e0e24aa0bde4fed175c947485f5d5172349f78c751fba"
+  },
+  {
+   "path": "n_arclouse.png",
+   "bytes": 144378,
+   "sha256": "52ee54815509d7d2a2d6d95721f0bbd4b1dd3c68ce0c2f31cfc0a81c2a4868cd"
+  },
+  {
+   "path": "n_mimic.png",
+   "bytes": 324504,
+   "sha256": "128eaa8b5dd0d093e56d23700615c687aba2d0f8487c39f508c459f63a06d352"
+  },
+  {
+   "path": "n_minorous.png",
+   "bytes": 1984560,
+   "sha256": "4901d127228160190921d64a610bf44c1b4a097a935c77d067835fd590578908"
+  },
+  {
+   "path": "n_mummy.png",
+   "bytes": 222541,
+   "sha256": "0130705c2ef1df072736a5ee8b8889a59fb1f061277da8b6e3920a209d94cc97"
+  },
+  {
+   "path": "n_verit.png",
+   "bytes": 291259,
+   "sha256": "4dadb6f8a610d25f38d919ec86b7ea8bd4f02fede255c145f6b165a35e32d4ec"
+  },
+  {
+   "path": "naga.png",
+   "bytes": 748926,
+   "sha256": "485a1100c9a725f07369d9431c6f786020eae03bad152beb5a1ff48ab02895ec"
+  },
+  {
+   "path": "necromancer.png",
+   "bytes": 1699229,
+   "sha256": "d784cb3e0167df93a3d443adccf03320ec8fc4158c4b57e57011e44e6c6bcbeb"
+  },
+  {
+   "path": "neo_punk.png",
+   "bytes": 217364,
+   "sha256": "4d85fda43d6d094f0924ce85973c6ce74711eb2006a8a88ff49f0bf1dc96ebd8"
+  },
+  {
+   "path": "nepenthes.png",
+   "bytes": 423457,
+   "sha256": "1e02a4fe1f3f48fe4480b196056aa16c466d17f9b9fcd65ed8c2b599f45e88b6"
+  },
+  {
+   "path": "neraid.png",
+   "bytes": 61154,
+   "sha256": "c712989beb483432dbeab4e59a4b116611ca4db27fd26ba99df19d1e608e37fc"
+  },
+  {
+   "path": "ng_evil_druid.png",
+   "bytes": 1110533,
+   "sha256": "7fb1638b318ebe135643c8d9f3f78d7dfffc9dcce750cf252398aa9492e5ffce"
+  },
+  {
+   "path": "ng_mimic.png",
+   "bytes": 222317,
+   "sha256": "1a51f792907e430d85698e6ad04333673d3bef999bc80097db8cc32ef6f1a60e"
+  },
+  {
+   "path": "ng_rideword.png",
+   "bytes": 205236,
+   "sha256": "93f0ab6bcb74048b7c7f1fa7bce8b92225442d5bc4b501bcffedfa9cbb9f2d22"
+  },
+  {
+   "path": "ng_wander_man.png",
+   "bytes": 327480,
+   "sha256": "1dcc30ddedc77db4c0176f8e3a14a3547a81d99fac6f767c53c83fd65fe6678c"
+  },
+  {
+   "path": "ng_wraith_dead.png",
+   "bytes": 732390,
+   "sha256": "bf806515160d02394515add9778c9614b70c6c4c0c958cf159d1d9c9004df482"
+  },
+  {
+   "path": "nightmare.png",
+   "bytes": 868462,
+   "sha256": "5fe8b872544cc917a75d9253cdb0749b6b98ffb467ff65e172fedc98d0926672"
+  },
+  {
+   "path": "nightmare_terror.png",
+   "bytes": 866698,
+   "sha256": "4b43db8c256c37f3c44461c813bc53a382a434634d9914a0899442fda4d508ae"
+  },
+  {
+   "path": "nine_tail.png",
+   "bytes": 234286,
+   "sha256": "4b689f879ac16007b1e7291923f079e941bcec76eb04bfde1b86a4dada737442"
+  },
+  {
+   "path": "novus.png",
+   "bytes": 146508,
+   "sha256": "177bcd71b43b31753850f06beacb6de0276b2a3053254f8ef91d00c333df4c5f"
+  },
+  {
+   "path": "novus_1718.png",
+   "bytes": 136028,
+   "sha256": "3110ee1218f0b85a6881f5c3748094ed50d023b52c79e5003efb51d9839dad31"
+  },
+  {
+   "path": "noxious.png",
+   "bytes": 337031,
+   "sha256": "a842c43ab411075d296ccc50f5dbca597bab289d702d3f5260347b5f626ca07b"
+  },
+  {
+   "path": "obeaune.png",
+   "bytes": 134720,
+   "sha256": "7e5a066d1c1a43795faa52f83d45115b24df8544c05deb85c6c954ae284aa9d8"
+  },
+  {
+   "path": "observation.png",
+   "bytes": 334517,
+   "sha256": "824a17e9362816dfd581fa96929763fc6858436766e37ff9f1880a72742c7aa6"
+  },
+  {
+   "path": "observation_2726.png",
+   "bytes": 334517,
+   "sha256": "824a17e9362816dfd581fa96929763fc6858436766e37ff9f1880a72742c7aa6"
+  },
+  {
+   "path": "obsidian.png",
+   "bytes": 78011,
+   "sha256": "6f9a3e5a3e2035f744a8a89c6754e6447e6fb86eef564c911c8f80bf279c1607"
+  },
+  {
+   "path": "orc_archer.png",
+   "bytes": 306740,
+   "sha256": "748f13ef33c935c41f52f0e141240d3be8d6508ac58733fd419e7a845374300d"
+  },
+  {
+   "path": "orc_baby.png",
+   "bytes": 149872,
+   "sha256": "1d5534340eb0e313df96439030d005029cc2cd6758ee37ac60e4f1519d6436cc"
+  },
+  {
+   "path": "orc_lady.png",
+   "bytes": 319268,
+   "sha256": "e36e7b078a12fdaf64ddba1fc80e3bd07f29b5a839250a8f9d70fd61162750ec"
+  },
+  {
+   "path": "orc_lord.png",
+   "bytes": 747434,
+   "sha256": "20e50e6551ba3f9765498d950071aed41f4cec9afc1da50eaf12f506d6e8d15a"
+  },
+  {
+   "path": "orc_skeleton.png",
+   "bytes": 328234,
+   "sha256": "3db20e84a867a1e9eb9a7d47b7ec56fbf07d0c86b2457269bc4006fbd93e4a71"
+  },
+  {
+   "path": "orc_zombie.png",
+   "bytes": 325733,
+   "sha256": "6d0a4f53db5a8823d8444058be73df6f0799aa2817da9c03c0231c9d47fb6d48"
+  },
+  {
+   "path": "ork_hero.png",
+   "bytes": 721617,
+   "sha256": "0a64fdd33cc6b55d062a4fa59af7c031d6c5fecafc9d3cabe7427dbfd378e23e"
+  },
+  {
+   "path": "ork_warrior.png",
+   "bytes": 449878,
+   "sha256": "b508bfa70b1d3c947c6061b7f006877cee8efd0d00e7c2ce47e02759839d4a75"
+  },
+  {
+   "path": "osiris.png",
+   "bytes": 183889,
+   "sha256": "dda30379b9d55072db541161b048a23fd677895fb6c61722a95d57ae49ab7b2c"
+  },
+  {
+   "path": "owl_baron.png",
+   "bytes": 978536,
+   "sha256": "b5d986fad4d1e94077e8fa63a7000bb362dbcfa4b38144000857c6714ae2b960"
+  },
+  {
+   "path": "owl_duke.png",
+   "bytes": 921556,
+   "sha256": "5cb4c84b5f21efc636089be870e76f8f38696a2871969c0c2595123680e71d82"
+  },
+  {
+   "path": "owl_marquees.png",
+   "bytes": 976890,
+   "sha256": "aa51998f2b6fcfbdd70b6c305dbc031cac9e109048e9979062c3473f9a7c3fc4"
+  },
+  {
+   "path": "owl_viscount.png",
+   "bytes": 919692,
+   "sha256": "bbf86234b716fb884e1748c1934a563fe717cd8d7cbd45f2863c1d5e584d52aa"
+  },
+  {
+   "path": "panzer_goblin.png",
+   "bytes": 1058042,
+   "sha256": "b069cbda87397e0fbc732eacbcdf9acae6880ec351286d503eb6274d253f2d59"
+  },
+  {
+   "path": "parasite.png",
+   "bytes": 699947,
+   "sha256": "e5c752902f612d0fcd1a929ebad789bf61ed83a057f1e614038b462b572ac640"
+  },
+  {
+   "path": "pasana.png",
+   "bytes": 567046,
+   "sha256": "dda85aa9524ac180cff9ec823f0e419ea1ad988a22ade095021b48cd84a675f6"
+  },
+  {
+   "path": "pecopeco.png",
+   "bytes": 160696,
+   "sha256": "147eaf7f03c0d6b1683c6cf2f1e9ad4387f06b7dad2671fe774d2d783bfc3a77"
+  },
+  {
+   "path": "pecopeco_egg.png",
+   "bytes": 11127,
+   "sha256": "bda0b9d6afcd1897a76be41eeb2437e8148248fc3e6b32d863f1cb3299874102"
+  },
+  {
+   "path": "penomena.png",
+   "bytes": 264656,
+   "sha256": "04cb04e65bf66ee96eab0b44cb5ed420ad729150c3537746589c0e9144435808"
+  },
+  {
+   "path": "permeter.png",
+   "bytes": 450467,
+   "sha256": "0191afeaa63973dda9a34720fe6c539c3fe15287d79dca96c44e9a23210413ac"
+  },
+  {
+   "path": "pest.png",
+   "bytes": 101207,
+   "sha256": "852c3783e1813c7b359f27e8e7bc4a1923adee0fe1f0d73c6047d405b3962dd4"
+  },
+  {
+   "path": "petal.png",
+   "bytes": 241110,
+   "sha256": "3d270097525f51f278c215e74501564ac5fb4fb7ee07f91c1f5b81e3b65f1274"
+  },
+  {
+   "path": "petit.png",
+   "bytes": 100940,
+   "sha256": "4592e6a61c8e7762e167cf759a16f066cb35929af77d68096a953857ead9a256"
+  },
+  {
+   "path": "petit_1156.png",
+   "bytes": 136492,
+   "sha256": "97abbe484728eab905f0d00ff3e2d392f40b1b889fcacf776797fa1a9b4cb08f"
+  },
+  {
+   "path": "pharaoh.png",
+   "bytes": 914762,
+   "sha256": "d2ceab475c8a858b8880df602e78a976781ae9d11c8b232d7f9479b396c721be"
+  },
+  {
+   "path": "phen.png",
+   "bytes": 117710,
+   "sha256": "071f735ffb3efa8d07be89df048524b2e8d250fddfaa33888634ca078689303a"
+  },
+  {
+   "path": "phendark.png",
+   "bytes": 1307788,
+   "sha256": "26f5d1f0b7620e3bd4178913e8f04b43c14997dda3271e473bab1d923fdd7b95"
+  },
+  {
+   "path": "phreeoni.png",
+   "bytes": 607858,
+   "sha256": "1065fe22edd88f19efb6bd4cb23a794c6e5b9b01fb839ec190de480a0c9448c2"
+  },
+  {
+   "path": "picky.png",
+   "bytes": 16308,
+   "sha256": "8114ad68150523ec2bc9d629742ecced0cc140ce29971c07ed3034abc0e18188"
+  },
+  {
+   "path": "picky_1050.png",
+   "bytes": 24366,
+   "sha256": "ec8cddabced8625783fb35daada8356512b510e1000a2c83f33d12840b0bd2b0"
+  },
+  {
+   "path": "piere.png",
+   "bytes": 50643,
+   "sha256": "ed31f4153f433465d539af0d309645768d327dcf949787ed573ff1bc3cd11d88"
+  },
+  {
+   "path": "pinguicula.png",
+   "bytes": 267889,
+   "sha256": "b7b9d1353dae34e0865d49a1e7a8f7853a53c2f6fca3ad71741ca8ccdc2b98f6"
+  },
+  {
+   "path": "pinguicula_d.png",
+   "bytes": 305296,
+   "sha256": "a3eb40e0bcfd248b67c1983279050cf9f81cfd7bb4ed01d57435077bae953cc2"
+  },
+  {
+   "path": "pirate_skel.png",
+   "bytes": 234353,
+   "sha256": "697209e217907a982711a397123e1967d488b02f0218c182d2f6b977f9f3a307"
+  },
+  {
+   "path": "pitman.png",
+   "bytes": 285713,
+   "sha256": "235c751b38514e057825b25c4ee168b80a0add616d2ac644993832380a8648ba"
+  },
+  {
+   "path": "plankton.png",
+   "bytes": 55827,
+   "sha256": "804dbdfa6c267c225d10de59d827217aec20a7fda258b7f10d49acc315c4e065"
+  },
+  {
+   "path": "plasma_b.png",
+   "bytes": 271844,
+   "sha256": "f9b5372ff876df6c473beb3fd7b7002d18bbe7b20b8303e24966ca2e323004d7"
+  },
+  {
+   "path": "plasma_g.png",
+   "bytes": 272222,
+   "sha256": "7df175c651a66e882e9c8bd3c67a2394fc6b72ea538667300d48039a79694629"
+  },
+  {
+   "path": "plasma_p.png",
+   "bytes": 270858,
+   "sha256": "2bd500a80dfe824c268987ba49a6656b99ca238ba73cb3f0e92b18677d6b0d0c"
+  },
+  {
+   "path": "plasma_p_2006.png",
+   "bytes": 270858,
+   "sha256": "2bd500a80dfe824c268987ba49a6656b99ca238ba73cb3f0e92b18677d6b0d0c"
+  },
+  {
+   "path": "plasma_r.png",
+   "bytes": 273029,
+   "sha256": "59272768ba8752996dd278192be4fa0d448a9750e38eb0643b43a88542909758"
+  },
+  {
+   "path": "plasma_y.png",
+   "bytes": 275559,
+   "sha256": "2672b7bafe9007acf38d25cc78a12e771f9e60bf12e84777f72e8b4a7dff99a5"
+  },
+  {
+   "path": "poison_spore.png",
+   "bytes": 137203,
+   "sha256": "ca48231a2183bd6438900303b345aca3a5f04c146e6d3a721d2c27873b6bdf64"
+  },
+  {
+   "path": "poison_toad.png",
+   "bytes": 112745,
+   "sha256": "55e100e8074c00c58be90f3cc0a498cb7df563477cb1376889311225c34def4b"
+  },
+  {
+   "path": "pom_spider.png",
+   "bytes": 262900,
+   "sha256": "e2a2d647e15ef350cb08f1a6b2388a9589f7e564053a510f5cd4944613ef5bb9"
+  },
+  {
+   "path": "poporing.png",
+   "bytes": 191439,
+   "sha256": "3f8b967df316f8d5bce2698908f39e2e57f8d87846a90d300fbae22e2f9b87cd"
+  },
+  {
+   "path": "poporing_2701.png",
+   "bytes": 191439,
+   "sha256": "3f8b967df316f8d5bce2698908f39e2e57f8d87846a90d300fbae22e2f9b87cd"
+  },
+  {
+   "path": "porcellio.png",
+   "bytes": 63561,
+   "sha256": "b369520651af06babd68a0e53fdb4488c50cc9c7f0e6a48f6091d302edd73935"
+  },
+  {
+   "path": "poring.png",
+   "bytes": 191589,
+   "sha256": "bcc60cbb08a0495abc8f305ba033254a56a89df81375beed1f8dd120d193cb8e"
+  },
+  {
+   "path": "poring_400.png",
+   "bytes": 191589,
+   "sha256": "bcc60cbb08a0495abc8f305ba033254a56a89df81375beed1f8dd120d193cb8e"
+  },
+  {
+   "path": "pot_dofle.png",
+   "bytes": 282335,
+   "sha256": "55d44efa77610b11b789357b6380ee8642594fd048dba04d53fbd55b45cc5c01"
+  },
+  {
+   "path": "punk.png",
+   "bytes": 220492,
+   "sha256": "9110b00a53560462dae95b9edf989f5ac3af67bb4b600901dd6f13c4c1afda48"
+  },
+  {
+   "path": "pupa.png",
+   "bytes": 53062,
+   "sha256": "ed780b57de49120c742d254c033ed4ecba1f480fc0009bac0a7014338065f201"
+  },
+  {
+   "path": "purplestone.png",
+   "bytes": 46044,
+   "sha256": "af354540aa0ff946418cb4eb71b94f56f9541f260819365c35089dc9ac7733f7"
+  },
+  {
+   "path": "pyuriel.png",
+   "bytes": 1629407,
+   "sha256": "973f0131f78606080adfa544dd7866cbc41118120b3da0d99fa4322ba10b84d0"
+  },
+  {
+   "path": "queen_scaraba.png",
+   "bytes": 3213417,
+   "sha256": "46693beb063707cb2e3ae851ad540839f592156ab4c58dfac6c639c7568abd05"
+  },
+  {
+   "path": "quve.png",
+   "bytes": 64013,
+   "sha256": "3b1a7bf011d3b791a61703519be7d9762ff1eb7572c97d11a7b0379cb4fc22fa"
+  },
+  {
+   "path": "rafflesia.png",
+   "bytes": 180434,
+   "sha256": "92519f0f9dc91b0e9103ade951ab0805efbb38339adf772a984aded5f3c9a242"
+  },
+  {
+   "path": "ragged_zombie.png",
+   "bytes": 562329,
+   "sha256": "98ae3a3bc5a9c60216ec60a9a0e443cb6b5162277fab82b7ae29a57d6943547c"
+  },
+  {
+   "path": "raggler.png",
+   "bytes": 292271,
+   "sha256": "90d5722f484496826b512f5cc66e714dddb0cee86f35f8f8d450ce3530829304"
+  },
+  {
+   "path": "rake_scaraba.png",
+   "bytes": 578504,
+   "sha256": "6e88e14e55e2932505adc56b418afce2cc262bb88c4e8a1b6b94f5ff41877d28"
+  },
+  {
+   "path": "rake_scaraba_egg.png",
+   "bytes": 78372,
+   "sha256": "69a6a7166378fc19c9505ac581679add81a445cdc775a90b3cce4e9758519707"
+  },
+  {
+   "path": "randel.png",
+   "bytes": 285514,
+   "sha256": "4d2911f9fc3047803aa668febd517fc59141150d046f971e1920631271b0abb7"
+  },
+  {
+   "path": "randgris.png",
+   "bytes": 631318,
+   "sha256": "72d70bc99016a8836e8f3df2f3af43ce9900498e8a2858c4a7c9a4bee4d3078e"
+  },
+  {
+   "path": "rata.png",
+   "bytes": 443450,
+   "sha256": "75af7b636094aa1f7eccd211b0acc35bc93ddd5baa902a72d6d11b43ccd054f4"
+  },
+  {
+   "path": "rawrel.png",
+   "bytes": 205153,
+   "sha256": "18cdbb2c21e1501991cb3ab33b896b4ca3fe6f4975ac07b64919ebab3de28448"
+  },
+  {
+   "path": "raydric.png",
+   "bytes": 306478,
+   "sha256": "2a26d645149ab6102310d296bd10a4b9d985f884fb71f7e784128dc7548cf165"
+  },
+  {
+   "path": "raydric_archer.png",
+   "bytes": 774374,
+   "sha256": "5ea9f790024106e2f4912f92097ee5d7e076d478f3a88f579b3aca79c2dbb267"
+  },
+  {
+   "path": "recon_robot.png",
+   "bytes": 404693,
+   "sha256": "0dc9fca7686af25ae016a28effad133fe118421a02cba96ee40ffea9f626b122"
+  },
+  {
+   "path": "red_eruma.png",
+   "bytes": 684656,
+   "sha256": "db25e07a72ab248d63c530cc53bcf847fab943b7ed4e8d057030618279e46d74"
+  },
+  {
+   "path": "red_mushroom.png",
+   "bytes": 3465,
+   "sha256": "1f3b8284c43d9bbab2e8836c27eae72d6cd705fed7bd1b57ab9e40f027388dce"
+  },
+  {
+   "path": "red_plant.png",
+   "bytes": 35180,
+   "sha256": "eab5e6a543cd82454ec5483cb3fbe0a88be9cd658b795206f09b8c13764594c8"
+  },
+  {
+   "path": "removal.png",
+   "bytes": 417250,
+   "sha256": "5aa70cb50c3092d780a0bdf6200ea2f1eb6894574f3b89f249f6e3d4616b5f2e"
+  },
+  {
+   "path": "repair_robot.png",
+   "bytes": 1462589,
+   "sha256": "ca9d621f888e157af7ebc8571dc0f8989fc78edfe339f5b3b7c888f0949b335b"
+  },
+  {
+   "path": "repair_robot_t.png",
+   "bytes": 1377121,
+   "sha256": "8403e8cb70185b8b42c3dd9d741c3961b69703178cf93915f030e812931b7e21"
+  },
+  {
+   "path": "requiem.png",
+   "bytes": 470786,
+   "sha256": "14bbbd3d09c8cbed9c466b59496e0205ac61b1aa9eee91776932d8c1636fabbd"
+  },
+  {
+   "path": "retribution.png",
+   "bytes": 513691,
+   "sha256": "784b3f6a3b05a553a3cdebc132a943727c8bbc4fdd38883a70f35e87ebf3d2bc"
+  },
+  {
+   "path": "retribution_2684.png",
+   "bytes": 513691,
+   "sha256": "784b3f6a3b05a553a3cdebc132a943727c8bbc4fdd38883a70f35e87ebf3d2bc"
+  },
+  {
+   "path": "rice_cake_boy.png",
+   "bytes": 301736,
+   "sha256": "b9cc2b156ca99895bf642d011ade4abb6c270fea118279afa47d3982d870d4a3"
+  },
+  {
+   "path": "rideword.png",
+   "bytes": 205236,
+   "sha256": "93f0ab6bcb74048b7c7f1fa7bce8b92225442d5bc4b501bcffedfa9cbb9f2d22"
+  },
+  {
+   "path": "rideword_2414.png",
+   "bytes": 205236,
+   "sha256": "93f0ab6bcb74048b7c7f1fa7bce8b92225442d5bc4b501bcffedfa9cbb9f2d22"
+  },
+  {
+   "path": "rocker.png",
+   "bytes": 465177,
+   "sha256": "0ab0e8645452426b837f595a7ab1babcdb4dc9475e6413b2bb77f65d5f9279d7"
+  },
+  {
+   "path": "roda_frog.png",
+   "bytes": 108881,
+   "sha256": "365919fa1fbb79e2443c5777da8d2f04b9b616deb643d51b306455694ea5ac69"
+  },
+  {
+   "path": "rotar_zairo.png",
+   "bytes": 1480388,
+   "sha256": "9509596c3b2878a9dea0df7ea4c3798ae4be0bacdf2b2266095117f5b5251734"
+  },
+  {
+   "path": "roween.png",
+   "bytes": 128998,
+   "sha256": "159750d92791e2b78fcb742b004627a23a76a43ee9588c0245f2bd3a3e7642ba"
+  },
+  {
+   "path": "rr_arclouse.png",
+   "bytes": 59994,
+   "sha256": "99c4355df3fd45b0b337ce4b058ac10633e0a22cc5bc4c9b8da788d9a2bb532b"
+  },
+  {
+   "path": "rr_cramp.png",
+   "bytes": 32436,
+   "sha256": "99c05aa783c5dd41dc1911c4c5304df18092eeac30f1529ff4fb855d22041413"
+  },
+  {
+   "path": "rsx_0806.png",
+   "bytes": 1944888,
+   "sha256": "c0f361615ebc4dcd40841d55bdebf60cd766076ceb80befd12e384298b42c3d4"
+  },
+  {
+   "path": "rudo.png",
+   "bytes": 158589,
+   "sha256": "9febd593b29776a8eb271c79d4a18305c53639914170dd7ad52b12d2a68eff87"
+  },
+  {
+   "path": "ruin_believer2.png",
+   "bytes": 611956,
+   "sha256": "c06d0812fa4a9ae28e3be2ca95b99ed37d619ff4015367eb528319fb2c3cce56"
+  },
+  {
+   "path": "rybio.png",
+   "bytes": 891492,
+   "sha256": "4299b2e4e10f9c0f84efda15b9d11e6f8f858e4d13299ac5365559ce6d002816"
+  },
+  {
+   "path": "sageworm.png",
+   "bytes": 232918,
+   "sha256": "7e06fecd887b5e7945d24056ac6925021ffcd12f62afe929f486331e1d14a805"
+  },
+  {
+   "path": "salamander.png",
+   "bytes": 741503,
+   "sha256": "cf49695e931a8a5ee18e2f41c23cf70ca873dea79f0091f9af8e1c07c62c1f6a"
+  },
+  {
+   "path": "salamander_2216.png",
+   "bytes": 741503,
+   "sha256": "cf49695e931a8a5ee18e2f41c23cf70ca873dea79f0091f9af8e1c07c62c1f6a"
+  },
+  {
+   "path": "sand_man.png",
+   "bytes": 213144,
+   "sha256": "01024986d2b3d8f5e30f148d4a39c4b5315cebf29c99e7c10698d984e2350ffb"
+  },
+  {
+   "path": "sasquatch.png",
+   "bytes": 382936,
+   "sha256": "b34c1bcf3b391ce6d1bef6b5942dbe44a19e0b1bffdedb5d5f5db87e89b62fcb"
+  },
+  {
+   "path": "savage.png",
+   "bytes": 129367,
+   "sha256": "a831a0733e05c370f5117243905291317a45e7c8e9f42e7ea8529c86f49e7ad9"
+  },
+  {
+   "path": "savage_babe.png",
+   "bytes": 18861,
+   "sha256": "7a875882b9dd9b1508913bfab321f326ce5eccecc5eef820a21c09cb0e819858"
+  },
+  {
+   "path": "scorpion.png",
+   "bytes": 156726,
+   "sha256": "f5682109d373c9eb689346e57107765b888539b539c2d56ae185f80298a7e1e7"
+  },
+  {
+   "path": "scr_mt_robots.png",
+   "bytes": 1473641,
+   "sha256": "d67f6e04dd2de306e195da78c09c0364fbdd174b83a124d9472e7ca153c858c4"
+  },
+  {
+   "path": "seaanemone.png",
+   "bytes": 47448,
+   "sha256": "a0b7730eb293445fb82aa5cfe6989ea30fdd78c75f7ab32da39e9873d854b77a"
+  },
+  {
+   "path": "sedora.png",
+   "bytes": 315060,
+   "sha256": "eba08c68d2ce36f7c684d638aa6d9f917d2c8663a7481b4db336a122bacec22a"
+  },
+  {
+   "path": "see_otter.png",
+   "bytes": 371199,
+   "sha256": "04f54e9e0979dd7f93b7a17fb6d3bd8ab02e775ad5cef802324e36c0f9bfd7f6"
+  },
+  {
+   "path": "seeker.png",
+   "bytes": 205868,
+   "sha256": "e493f3e2c75f5c44f0d98115d26ee952d3a6d5d51cecb1780907e405c9a2cfff"
+  },
+  {
+   "path": "seyren.png",
+   "bytes": 294577,
+   "sha256": "294bea418e3feaf78c6ba709b6ce80fdd8f3d94a750e8695de3308265e435aa9"
+  },
+  {
+   "path": "shecil.png",
+   "bytes": 264512,
+   "sha256": "a60a68e1701841b1dfbd25176a9d289c003e7ede4ad2ed77b2604fef22a2fcbd"
+  },
+  {
+   "path": "shellfish.png",
+   "bytes": 79956,
+   "sha256": "f23ab90567e26e091121ff93b19d86d095bcce90dc3480d0c24b69adb4997e74"
+  },
+  {
+   "path": "shelter.png",
+   "bytes": 850656,
+   "sha256": "287090a2a595ee416cd3e181223f8b52243817bf474d0cf5274a5a7572802c37"
+  },
+  {
+   "path": "shelter_2665.png",
+   "bytes": 850656,
+   "sha256": "287090a2a595ee416cd3e181223f8b52243817bf474d0cf5274a5a7572802c37"
+  },
+  {
+   "path": "shining_plant.png",
+   "bytes": 136660,
+   "sha256": "397ffc3d94a7414c7e94707a19732d48db4fc4552897db48220e996fa4892ef9"
+  },
+  {
+   "path": "shinobi.png",
+   "bytes": 634386,
+   "sha256": "62b6e76cb878a7f52a73e220e3fa08ff98a4a2ec37d62863b68e9cfe7b1e1c83"
+  },
+  {
+   "path": "side_winder.png",
+   "bytes": 45332,
+   "sha256": "c56a52700bdc379baa3406a3ea1da0f868b1a102d66f9f1edadf1f07c703e937"
+  },
+  {
+   "path": "siorava.png",
+   "bytes": 196396,
+   "sha256": "3cb118977d274b01b2699d213506f3f88b0d75598e4c1a72f4380cebd7c9a103"
+  },
+  {
+   "path": "siroma.png",
+   "bytes": 134717,
+   "sha256": "eec2202340c04cf4d533b9bd18e6ef4db962a1048a0b078d88d51280c1bf97ba"
+  },
+  {
+   "path": "skeggiold.png",
+   "bytes": 96366,
+   "sha256": "bffdfa5c8985f3401c30df7e9f9a025efb121ed04a49f924367ef0154cc97cc8"
+  },
+  {
+   "path": "skeggiold_1755.png",
+   "bytes": 96410,
+   "sha256": "10f61573c2ff43535c36bc5156f8c756fff991b2eb29f30147400d4e64f7e54e"
+  },
+  {
+   "path": "skel_prisoner.png",
+   "bytes": 337649,
+   "sha256": "08cf33434c8bad0e87ce5210101e9319b4fbc0770d461947625adf637ef06de2"
+  },
+  {
+   "path": "skel_worker.png",
+   "bytes": 310479,
+   "sha256": "ac25e5851ad2f98db03b5c10b16f29e33b49221e9c37a0a2328dd7d7ff130973"
+  },
+  {
+   "path": "skeleton.png",
+   "bytes": 289132,
+   "sha256": "96dcbe2683a8b9192aaf2f1067c9058f0bf532279e9ffe63bc7447b93ff5976b"
+  },
+  {
+   "path": "skeleton_general.png",
+   "bytes": 306829,
+   "sha256": "811e15bbf83976bc67047a8c792f2aab8af533a5dca0eb03dd788fd9a6e0b7c0"
+  },
+  {
+   "path": "skeleton_general_2658.png",
+   "bytes": 306829,
+   "sha256": "811e15bbf83976bc67047a8c792f2aab8af533a5dca0eb03dd788fd9a6e0b7c0"
+  },
+  {
+   "path": "skeleton_general_2659.png",
+   "bytes": 306829,
+   "sha256": "811e15bbf83976bc67047a8c792f2aab8af533a5dca0eb03dd788fd9a6e0b7c0"
+  },
+  {
+   "path": "skogul.png",
+   "bytes": 230363,
+   "sha256": "be84eb13faa3cc0fb5879812ae79abe0cf45130c6c7d463e41760a9f894936b1"
+  },
+  {
+   "path": "sleeper.png",
+   "bytes": 146325,
+   "sha256": "dea96c665554ea4d91686eebb8eed298bec6718b80ed3df42546df08bda1c7cf"
+  },
+  {
+   "path": "smokie.png",
+   "bytes": 193674,
+   "sha256": "cae71231ae61610a31b57a02e1121e2ca7468fc960aa01c27870c49a4dfceca2"
+  },
+  {
+   "path": "snake.png",
+   "bytes": 45851,
+   "sha256": "82e5d281e06c4560b29deaac36085959022d699d62cd219c7f61ffcfadae27ae"
+  },
+  {
+   "path": "snowier.png",
+   "bytes": 1326162,
+   "sha256": "8581eb9e6083599606e092127912355fab18ae6f191bc12448e27950a4acf561"
+  },
+  {
+   "path": "sohee.png",
+   "bytes": 414371,
+   "sha256": "a6a67ac39175516b74056bbad540d2e0b1219583815e4891f6939122a37f12ec"
+  },
+  {
+   "path": "soheon.png",
+   "bytes": 368199,
+   "sha256": "e70b963e92cf795c034dfb46b402dcaff0b1c31e850f825cc2d5ae66affe049a"
+  },
+  {
+   "path": "solace.png",
+   "bytes": 419472,
+   "sha256": "e4a430624a2921ea61371f55f735738825d4da5a1b10bfabb5b8f2b0cb404a73"
+  },
+  {
+   "path": "solace_2650.png",
+   "bytes": 419472,
+   "sha256": "e4a430624a2921ea61371f55f735738825d4da5a1b10bfabb5b8f2b0cb404a73"
+  },
+  {
+   "path": "soldier_skeleton.png",
+   "bytes": 273732,
+   "sha256": "c57a59877d3cb36ab260ee9f7777e88ea3172fe978ded7cf13ff46ca531ea692"
+  },
+  {
+   "path": "solider.png",
+   "bytes": 361946,
+   "sha256": "238b10e9912f54b7dbf1e3ec715daae8622fb36a645b352893ff695d84b6991b"
+  },
+  {
+   "path": "spore.png",
+   "bytes": 137344,
+   "sha256": "1b25d32d56eab031bea9ddd59e0174c03214814d9213473624b402b5bdb19262"
+  },
+  {
+   "path": "spring_rabbit.png",
+   "bytes": 288056,
+   "sha256": "2876859053d2ab74434ccd8490939b2876f9f3562a11720cd51a9c6b2a87acd2"
+  },
+  {
+   "path": "sropho.png",
+   "bytes": 387136,
+   "sha256": "12dd5a16f8eed80621422c15dcfef7082619865b63537c37fab9fea575a25dee"
+  },
+  {
+   "path": "stainer.png",
+   "bytes": 56024,
+   "sha256": "b0d4a51ee20b14d8cb80345fecb8c4dde5fbe6b5ef8d41d91287fc726a60427f"
+  },
+  {
+   "path": "stalactic_golem.png",
+   "bytes": 1176788,
+   "sha256": "28734a364238ca5ec8b7e810a1afcd01d1500f9c249cd4493cfa6330032deadd"
+  },
+  {
+   "path": "stapo.png",
+   "bytes": 183031,
+   "sha256": "0a4f8ed6661290c8272f70af248558f332d33c38c31289a21e51deed846bf91e"
+  },
+  {
+   "path": "steam_goblin.png",
+   "bytes": 1074633,
+   "sha256": "c70bab903b21231b0d9ca4eb8ab47cedb32c9b112323c1284e756ae090b4d775"
+  },
+  {
+   "path": "steel_chonchon.png",
+   "bytes": 45351,
+   "sha256": "77b4cd260d1fd0fd3767adcbb65b989253682c115d6789e1eaf3808eea17dd15"
+  },
+  {
+   "path": "stem_worm.png",
+   "bytes": 52239,
+   "sha256": "439aec2f4621efd5dddbb988cddde790e23c47bb10ed159ac8b2471b88f97fc1"
+  },
+  {
+   "path": "sting.png",
+   "bytes": 242124,
+   "sha256": "13d96a58cc720a919a4d77ec0935995a1a96fd7922155d4c46a7bc83df5044f9"
+  },
+  {
+   "path": "stone_shooter.png",
+   "bytes": 835636,
+   "sha256": "2e555acede3f45b610997c8cae2162fa39b0b5ebd4b41ae93955e44c4887a8d2"
+  },
+  {
+   "path": "strouf.png",
+   "bytes": 574893,
+   "sha256": "b6ea2340e574d8fa71072ddbbb6c85030038ac1831881271b8a20911ba43a20b"
+  },
+  {
+   "path": "succubus.png",
+   "bytes": 841638,
+   "sha256": "05621a15962aafcb569b26ccf7610ec44e68abc04b104378656e243e636dd682"
+  },
+  {
+   "path": "sword_fish.png",
+   "bytes": 330115,
+   "sha256": "52569ae6a660bd9e6a602662078c902cf3d3e8cd4b1bcea07b94940d119621fd"
+  },
+  {
+   "path": "taffy.png",
+   "bytes": 366259,
+   "sha256": "97affe62ca82447483635873d00e2cf83fb5e129a3f55316a68a19347d423416"
+  },
+  {
+   "path": "tamruan.png",
+   "bytes": 526634,
+   "sha256": "d9bd55e0019962528416cb3788cabfdeec4d3f4013b60d2d8c9acb146f79c94a"
+  },
+  {
+   "path": "tao_gunka.png",
+   "bytes": 623731,
+   "sha256": "36322add08f3e325a6e518d9d2c2688fda60c50b2e6883d918e545ec12cbdc79"
+  },
+  {
+   "path": "tarou.png",
+   "bytes": 23545,
+   "sha256": "ffedda50866f2162c34bc8414dcfcf89096072f6cc0615437b5431f04f9eda37"
+  },
+  {
+   "path": "tatacho.png",
+   "bytes": 821005,
+   "sha256": "6f0fe2c155635aff036ff006efe1919785ccdab51e9e11de3e6fdc0d05fdd1ad"
+  },
+  {
+   "path": "teddy_bear.png",
+   "bytes": 95836,
+   "sha256": "ffdb7a764dfe734783b354321a60c8f1975be0be0b630fb3e320e61892860d88"
+  },
+  {
+   "path": "teddy_bear_2217.png",
+   "bytes": 95836,
+   "sha256": "ffdb7a764dfe734783b354321a60c8f1975be0be0b630fb3e320e61892860d88"
+  },
+  {
+   "path": "tendrilrion.png",
+   "bytes": 627745,
+   "sha256": "08a8d9e30e2034fb3321d162534d99129d47567f3d31c3b843ea982df434b784"
+  },
+  {
+   "path": "tengu.png",
+   "bytes": 838966,
+   "sha256": "b695acf7401107f012ab47c9d3aba2dceae875fc71f33a02fe02438105077b36"
+  },
+  {
+   "path": "tha_despero.png",
+   "bytes": 615038,
+   "sha256": "03c657e84cc995f89595ae5c7ab40c00677a8ebbc0b5bc0991e78f93e81baf09"
+  },
+  {
+   "path": "tha_despero_1710.png",
+   "bytes": 615038,
+   "sha256": "03c657e84cc995f89595ae5c7ab40c00677a8ebbc0b5bc0991e78f93e81baf09"
+  },
+  {
+   "path": "tha_dolor.png",
+   "bytes": 121049,
+   "sha256": "aa6e62ab661b4a8025b96582e76b9e8d8764fb53344947249d6fbceb593fba17"
+  },
+  {
+   "path": "tha_dolor_1712.png",
+   "bytes": 121049,
+   "sha256": "aa6e62ab661b4a8025b96582e76b9e8d8764fb53344947249d6fbceb593fba17"
+  },
+  {
+   "path": "tha_maero.png",
+   "bytes": 352270,
+   "sha256": "cb2d0884578027cf78383433c9b5fc746f172ebe68a74e185732f3aa297cc11e"
+  },
+  {
+   "path": "tha_maero_1711.png",
+   "bytes": 352270,
+   "sha256": "cb2d0884578027cf78383433c9b5fc746f172ebe68a74e185732f3aa297cc11e"
+  },
+  {
+   "path": "tha_odium.png",
+   "bytes": 378379,
+   "sha256": "2d3c72953bfd0c278dfc54a69739468c23bc3f98b770e189dc78c926a73f6555"
+  },
+  {
+   "path": "tha_odium_1709.png",
+   "bytes": 378379,
+   "sha256": "2d3c72953bfd0c278dfc54a69739468c23bc3f98b770e189dc78c926a73f6555"
+  },
+  {
+   "path": "thara_frog.png",
+   "bytes": 108890,
+   "sha256": "38021f832049a7d06e7e2e8e475486519fe386eb82c21735e5bd14ac12ad6538"
+  },
+  {
+   "path": "the_paper.png",
+   "bytes": 176968,
+   "sha256": "cc958fd15a59570876d56e354a457d48c0f2ba8a7bb404cec3e2617da31180fe"
+  },
+  {
+   "path": "thief_bug.png",
+   "bytes": 32535,
+   "sha256": "1642bb54a6f5c14d8f9209afc0b0b2b60068bde25ed6ac5bfe8e6d1da6964360"
+  },
+  {
+   "path": "thief_bug_1053.png",
+   "bytes": 60576,
+   "sha256": "3fcb777ac659b17285359ee04ae5a224cfba52009ac3ffad5ee6cbb090b331fd"
+  },
+  {
+   "path": "thief_bug_1054.png",
+   "bytes": 61009,
+   "sha256": "31d335d346287f08fc1faabee5a507c7d4732ba74cf727b037fb4e784703d8b8"
+  },
+  {
+   "path": "thief_bug_egg.png",
+   "bytes": 5205,
+   "sha256": "a07cdd4963b9c7377d3395c7e1d36589777ab3e0fe30dc6de7d5c65b9196ad4c"
+  },
+  {
+   "path": "tikbalang.png",
+   "bytes": 1378013,
+   "sha256": "e8a2b5bdb089eb725833651aa5d31456e0d57b7baa7c9db61265d2a6f92f0403"
+  },
+  {
+   "path": "time_keeper.png",
+   "bytes": 944484,
+   "sha256": "9f57b09fad60e386f291a6a6c93423fd3fb04044d62268c9877f7d3437419f29"
+  },
+  {
+   "path": "timeholder.png",
+   "bytes": 5943281,
+   "sha256": "7acae3200d1c965b10d9138f5189083da4adf786be45352f458ed69a9a858e07"
+  },
+  {
+   "path": "tirfing.png",
+   "bytes": 423690,
+   "sha256": "a45773f79a311a1a254c421e907f161addb20b1fc00680b4c2260f2f3e40edc6"
+  },
+  {
+   "path": "tiyanak.png",
+   "bytes": 132472,
+   "sha256": "8de6608ea7a0c9e3c07da75788e9ff7ce107b65354cac5b523dcca5d81a86560"
+  },
+  {
+   "path": "toad.png",
+   "bytes": 160528,
+   "sha256": "d6ba57aba896ad2646fe0142b50f5428f0de52c8885bb4de10a4dc653f8fb2fd"
+  },
+  {
+   "path": "trentini.png",
+   "bytes": 281093,
+   "sha256": "53987bd42a570068e383ef4f298a20a8235e7dd0ff0f207b3e5b03c425c53bb6"
+  },
+  {
+   "path": "tri_joint.png",
+   "bytes": 116646,
+   "sha256": "558001decf0b253f6677f9eadf4aabfbe6b9f13e64d896636fcf31a3264e96e2"
+  },
+  {
+   "path": "turtle_general.png",
+   "bytes": 800217,
+   "sha256": "95facb881cfe058f02fb6cd8cdb79dc5741f6f3bccc08971fa1092c5e5c96cd7"
+  },
+  {
+   "path": "ungoliant.png",
+   "bytes": 264560,
+   "sha256": "3f09690881e51a50e16e6d153378bef819c432e1b4d9667fecbcaeb7167f4d31"
+  },
+  {
+   "path": "uzhas.png",
+   "bytes": 431653,
+   "sha256": "379312a0a3dc7934bfc86884220c33c9b7012c62394ab11b90fc12fb855764e5"
+  },
+  {
+   "path": "v_alphoccio.png",
+   "bytes": 197065,
+   "sha256": "87578f8e3796b1f49f2e2e2d180c4c5539df3641a179aefc82e4ff8011603020"
+  },
+  {
+   "path": "v_celia.png",
+   "bytes": 246197,
+   "sha256": "4ca440d0d1504a422d5ce9bf544abe113dada8d99fb16613506678659503ffbd"
+  },
+  {
+   "path": "v_chen.png",
+   "bytes": 200708,
+   "sha256": "3ab853186e5039dd5f7bf9b9ad7f64794751c2c2063d03f90bedc06b0aae3837"
+  },
+  {
+   "path": "v_eremes.png",
+   "bytes": 239949,
+   "sha256": "2264c0da617bf75248b39372ba78ff5801045c1affb23f5a781848e095e4863c"
+  },
+  {
+   "path": "v_flamel.png",
+   "bytes": 245957,
+   "sha256": "691387d7375c23d1d19d95fcf7a1c4a5efbe30d92eb1beb0d1eaf1ffb6070406"
+  },
+  {
+   "path": "v_gertie.png",
+   "bytes": 226156,
+   "sha256": "9f2754b263de193651f74abee7dec015de3ab925882dbd1e24cfd19b9c22d1cc"
+  },
+  {
+   "path": "v_harword.png",
+   "bytes": 220070,
+   "sha256": "b40e73e51b72a044fe172be10aa15f71d15e2e6713ffb48f94ccb599b8cadae6"
+  },
+  {
+   "path": "v_katrinn.png",
+   "bytes": 195626,
+   "sha256": "7c04b5e92dea1f79fd23dc42c3f883e08fc134c80072fd6865c1af45a595d234"
+  },
+  {
+   "path": "v_magaleta.png",
+   "bytes": 211737,
+   "sha256": "ab766e1b6c93eede5755211a7afa4b1df559cd88016b41aeed06f074436ca07b"
+  },
+  {
+   "path": "v_randel.png",
+   "bytes": 240454,
+   "sha256": "bdc612b32c1c1f44d1aa417939bc263f4b20bd2fbd943f50b252fb48e59f9c06"
+  },
+  {
+   "path": "v_seyren.png",
+   "bytes": 267119,
+   "sha256": "fddf64b63e0f1ec8d11a2a79584fb16c125ee8cc377740a0058e2d4abe59a29e"
+  },
+  {
+   "path": "v_shecil.png",
+   "bytes": 202441,
+   "sha256": "462d7f535ffbecfc3af537f9d50be88a00acff6845c42d24238119e44d72d9a9"
+  },
+  {
+   "path": "v_trentini.png",
+   "bytes": 252022,
+   "sha256": "4008a6be9fd1e1edb432b72cc0460e50b1973ea0ce5e6bcf4f9814b79cb682ee"
+  },
+  {
+   "path": "vadon.png",
+   "bytes": 105447,
+   "sha256": "c9463e3e3e15c3ad4ac95a777657a628c777e05cb43ad92111a1c2ca754331c6"
+  },
+  {
+   "path": "vagabond_wolf.png",
+   "bytes": 200255,
+   "sha256": "2b127c4edb8786e84552c9f60ca46db91a10c6fcf422f3a01b63006f59ec90d5"
+  },
+  {
+   "path": "vanberk.png",
+   "bytes": 210431,
+   "sha256": "422bf60f75f65f463db5a8f195c061ee78c2490e8412cfcc8393adfc5e230f73"
+  },
+  {
+   "path": "vavayaga.png",
+   "bytes": 705922,
+   "sha256": "e8d99c4d6b5cac9057acae9429d7a5e61860d2d834cd0bc73a26f579ed051327"
+  },
+  {
+   "path": "venatu_1.png",
+   "bytes": 279829,
+   "sha256": "c497b992f7e1e676fa2330864e388e06f2f496c47e5224bc24f3f631fdaf441e"
+  },
+  {
+   "path": "venatu_2.png",
+   "bytes": 279857,
+   "sha256": "4924b962842986c24bae050ed077a5c19b0bd65c11e677a39d6a6101f372040d"
+  },
+  {
+   "path": "venatu_3.png",
+   "bytes": 279869,
+   "sha256": "eacfc9634a52520e6ec7468e4ef0ad7d50255abf502a28054c6d27817de3d3ce"
+  },
+  {
+   "path": "venatu_4.png",
+   "bytes": 279838,
+   "sha256": "bc471dbaf3f95fb94a873d932589aa20d13f0016a4d2ac86c537bbd6ff77b326"
+  },
+  {
+   "path": "venomous.png",
+   "bytes": 336043,
+   "sha256": "9d29a4019494cc5f7e98b9ced25a30fc162a99f227f7b3cfd221bfac709fb126"
+  },
+  {
+   "path": "verit.png",
+   "bytes": 143201,
+   "sha256": "2710b2c643ea517d20157699904b192b89232c618587c18b64208267740f2616"
+  },
+  {
+   "path": "violy.png",
+   "bytes": 718548,
+   "sha256": "1174d6dd79aeced1ad3b110008c08650695c90d2d5117672139ab007bb431eda"
+  },
+  {
+   "path": "vitata.png",
+   "bytes": 93760,
+   "sha256": "23731d759a886f211c7fe320bd009f0fae99c027327f75805664135f121e32cb"
+  },
+  {
+   "path": "vocal.png",
+   "bytes": 509921,
+   "sha256": "1edac40f989fbca03f9bf5d697dc2b1cbc17b82fe9183ece1bcd5f7f0043f778"
+  },
+  {
+   "path": "wakwak.png",
+   "bytes": 468453,
+   "sha256": "db686ef1ab3288cdf8b63ede4471b1000b18403d048fbfca54dbcdbe160a51f2"
+  },
+  {
+   "path": "wander_man.png",
+   "bytes": 327480,
+   "sha256": "1dcc30ddedc77db4c0176f8e3a14a3547a81d99fac6f767c53c83fd65fe6678c"
+  },
+  {
+   "path": "waste_stove.png",
+   "bytes": 433807,
+   "sha256": "76751d47581e2d3d69a696201c270045eea73f863221d0e13b82fe90e2a1fab6"
+  },
+  {
+   "path": "watcher.png",
+   "bytes": 127210,
+   "sha256": "532213826fd69e9a7079ba0a38f38abeb25501fc9089b5a0ca5ee7396262deb3"
+  },
+  {
+   "path": "weak_skel_soldier.png",
+   "bytes": 273129,
+   "sha256": "dbd6b7b03c261c88a5763544466ea67afde0f9eb4da04afdb3de017d065dab8c"
+  },
+  {
+   "path": "weak_skeleton.png",
+   "bytes": 289201,
+   "sha256": "9a6d0f7a1672efa637ac83f41cbd410e8e1b3d0fd4576f82b7df8dfef178acaa"
+  },
+  {
+   "path": "whikebain.png",
+   "bytes": 219474,
+   "sha256": "7a58d3122cf7651cc2f1a80940ecb2415bfe095bf62f8ed4be9c8b86a0d24096"
+  },
+  {
+   "path": "whisper.png",
+   "bytes": 121136,
+   "sha256": "28facf2c179b1367c68533925a9094e821e917ac578dafb9df6c0f03c76b9979"
+  },
+  {
+   "path": "whisper_.png",
+   "bytes": 121136,
+   "sha256": "28facf2c179b1367c68533925a9094e821e917ac578dafb9df6c0f03c76b9979"
+  },
+  {
+   "path": "whisper_boss.png",
+   "bytes": 267155,
+   "sha256": "69fa93d76df696085ed66b7f08195872982216802a66aab180450f69e3a64010"
+  },
+  {
+   "path": "white_plant.png",
+   "bytes": 35185,
+   "sha256": "f880fe71cb6e8bea747de9f2bb4046371520c42dd572ba2e71351af954baff54"
+  },
+  {
+   "path": "wicked_nymph.png",
+   "bytes": 1300599,
+   "sha256": "8f300eeb2e15bff609c8d832874caa8cf12e242f92ced03eb8001a2cb1653d3e"
+  },
+  {
+   "path": "wild_ginseng.png",
+   "bytes": 241091,
+   "sha256": "33ac47c9093c5870c3bc6f2e9f1b56a9adb0ffe427e30907b9d338ad33f8552e"
+  },
+  {
+   "path": "wild_rider.png",
+   "bytes": 445820,
+   "sha256": "6381446eeb3965e09bcfba06d630f8e15e19a7d5a383a757f4c1dc05ecb4dd21"
+  },
+  {
+   "path": "wild_rose.png",
+   "bytes": 228634,
+   "sha256": "083638f1ad709e3e02e589f4ce048f67cc05bb75f5edb3b37f63b25f7570d474"
+  },
+  {
+   "path": "wilow.png",
+   "bytes": 1053099,
+   "sha256": "a8bae29bdb794bdba0e7bea4ead036576226447602f761db86b9111b37f0a0d8"
+  },
+  {
+   "path": "wind_ghost.png",
+   "bytes": 896797,
+   "sha256": "b857eb23a8b339b04a853f669f0fe5d428d4edb8b1ffc772ff9f2f97442feb23"
+  },
+  {
+   "path": "wolf.png",
+   "bytes": 193124,
+   "sha256": "c20561d337e14a468e71c11b7b2150104fbc799d76497d76e362e3a9e638141d"
+  },
+  {
+   "path": "wood_goblin.png",
+   "bytes": 771843,
+   "sha256": "822eb3d22aa6aa176b88ad994f6b2d3f15c7b62ea5f4c6cab47c3783b274351a"
+  },
+  {
+   "path": "wooden_golem.png",
+   "bytes": 1388618,
+   "sha256": "169d8a12f33bf6f39a790aa8bdb7f8374d7163c64d5d5722907ed5aab3f09c34"
+  },
+  {
+   "path": "wootan_fighter.png",
+   "bytes": 606206,
+   "sha256": "48497e6b0393ba75f3c027c2269d1348faf2e46d7f36fb53c6bb5b6693e2ebbf"
+  },
+  {
+   "path": "wootan_shooter.png",
+   "bytes": 624653,
+   "sha256": "dc33eb2050b8f1ffa4990c992cf6ebd75fd4bb8aae170c659e1155676925070b"
+  },
+  {
+   "path": "worm_tail.png",
+   "bytes": 52276,
+   "sha256": "fe2034eb0a0a5f5f1cd3e27be5a94ac8ca865737bef6b7436a3bb7ed0f0e59b5"
+  },
+  {
+   "path": "wraith.png",
+   "bytes": 732390,
+   "sha256": "bf806515160d02394515add9778c9614b70c6c4c0c958cf159d1d9c9004df482"
+  },
+  {
+   "path": "wraith_dead.png",
+   "bytes": 726887,
+   "sha256": "5812f49a87916172961fc3d261253e595c72046dd8227d84da18e8884c00e70b"
+  },
+  {
+   "path": "yellow_plant.png",
+   "bytes": 35188,
+   "sha256": "fd60b36ba240304af212a44336170ee6c5e8544e6bafbcd8c85114f9733ee31a"
+  },
+  {
+   "path": "ygnizem.png",
+   "bytes": 202740,
+   "sha256": "019fc654cd37deb606d301180cc3012fdcdd84ec3659b7a395e5aba077aad31b"
+  },
+  {
+   "path": "yoyo.png",
+   "bytes": 51400,
+   "sha256": "3f49af84c471d86f9c3f9b3257f3ce17cdc8d738ca9fc3c382aa1eae8a4cb391"
+  },
+  {
+   "path": "zakudam.png",
+   "bytes": 434241,
+   "sha256": "71e1a70e25e411a11797d0ac1969cfc975a44226dcd84cd76fa68dff89e390d1"
+  },
+  {
+   "path": "zakudam_2607.png",
+   "bytes": 434241,
+   "sha256": "71e1a70e25e411a11797d0ac1969cfc975a44226dcd84cd76fa68dff89e390d1"
+  },
+  {
+   "path": "zenorc.png",
+   "bytes": 116795,
+   "sha256": "895931bdac15ac1f3bdeb81eb2f7ac235279f3a5504c9ddb101b7fbfd27fde4e"
+  },
+  {
+   "path": "zerom.png",
+   "bytes": 382413,
+   "sha256": "68d11827428472d90483f9e46cc3fa937f35bf2f5318dc608d8327ee88e58b21"
+  },
+  {
+   "path": "zherlthsh.png",
+   "bytes": 365769,
+   "sha256": "4c38d1a15bfe3f4d5097615554c8ee1950c817970b8a4d58fd0e2f7828ee10de"
+  },
+  {
+   "path": "zipper_bear.png",
+   "bytes": 419521,
+   "sha256": "21753428662ddeeca6f23e5fc818b516792901ac373e7ae4b13e8563991ee316"
+  },
+  {
+   "path": "zombie.png",
+   "bytes": 271604,
+   "sha256": "2844aea03e6fabfecbe45546b0605c920c3e3c7236ed2bbb7e6fbdebdd50009a"
+  },
+  {
+   "path": "zombie_h.png",
+   "bytes": 271611,
+   "sha256": "129d06cfcb2d6038fc48eba90153492201450ff00188ec90e8ad57c12ff10729"
+  },
+  {
+   "path": "zombie_master.png",
+   "bytes": 278500,
+   "sha256": "c0402ecd4ee426bb27cbbc6a824e633b4f597ac8801934a4afdd07eba7745b5c"
+  },
+  {
+   "path": "zombie_master_2605.png",
+   "bytes": 278500,
+   "sha256": "c0402ecd4ee426bb27cbbc6a824e633b4f597ac8801934a4afdd07eba7745b5c"
+  },
+  {
+   "path": "zombie_prisoner.png",
+   "bytes": 180238,
+   "sha256": "b42b158db85bcb5a588a283a8266011accfe96e892c725f1b818be19cda67363"
+  },
+  {
+   "path": "zombie_slaughter.png",
+   "bytes": 1044172,
+   "sha256": "c14081b9e10279c06348b4df16460333b7fc1b9253dd599309b5a1c402e1f1fc"
+  }
+ ]
+}
