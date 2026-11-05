@@ -30,7 +30,7 @@ const variants={
   prepare:['odin-eye.js','Promise.resolve(safe(options.prepareHero)).then(() => { st.heroAt = -1e9; }).catch(() => {});','Promise.resolve(null);'],
   closing:['odin-combat-view.mjs','unsubscribe?.();unsubscribe=null;','unsubscribe=null;'],
   metadata:['combat-timeline.mjs','cue.occurredAt = event.occurredAt ?? new Date(event.atMs).toISOString();','cue.occurredAt = undefined;'],
-  app:['app.js','return module.createOdinCombatView({ timeline: log.timeline, now: () => performance.now(), identity: () => ({ charId: lastState?.character?.charId, heroId: gameEntryBootstrap?.character?.accountId, session: globalThis.stateWriter?.token() }) });','return null;'],
+  app:['app.js','return module.createOdinCombatView({ timeline: log.timeline,','return null; return module.createOdinCombatView({ timeline: log.timeline,'],
   mount:['app.js','globalThis.roOdinEye?.mount({','false && globalThis.roOdinEye?.mount({'],
   body:['odin-eye.js','if (!bodyImg || !hairImg) { unavailable(ctx); return; }','if (!hairImg) { unavailable(ctx); return; }'],
   hair:['odin-eye.js','if (!bodyImg || !hairImg) { unavailable(ctx); return; }','if (!bodyImg) { unavailable(ctx); return; }'],

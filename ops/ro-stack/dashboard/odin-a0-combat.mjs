@@ -10,7 +10,7 @@ export function createOdinA0Hero({lookOf,appearanceOptions,prepare=(look,options
     if(destroyed)return Promise.resolve(false);
     const look=normalizeAppearanceLook(lookOf?.()),key=JSON.stringify(look);
     if(key===signature)return pending??Promise.resolve(snapshot!==null);
-    signature=key;const current=++generation;request?.abort();discard();motion=null;
+    signature=key;const current=++generation;request?.abort();discard();
     if(!look){pending=null;return Promise.resolve(false);}
     request=new AbortController();const signal=request.signal;
     pending=Promise.resolve().then(() => prepare(look,{signal})).then(value => {
