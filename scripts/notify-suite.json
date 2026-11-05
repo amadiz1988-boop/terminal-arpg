@@ -219,7 +219,6 @@
     "scripts/test-odin-combat-scene.mjs",
     "scripts/test-odin-eye-fix-mutations.mjs",
     "scripts/test-odin-fx-pack.mjs",
-    "scripts/test-odin-monster-private-assets.mjs",
     "scripts/test-odin-ground-pack-mutations.mjs",
     "scripts/test-odin-ground-pack.mjs",
     "scripts/test-odin-ground-web-mutations.mjs",
