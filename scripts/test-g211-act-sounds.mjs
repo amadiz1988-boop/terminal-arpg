@@ -136,7 +136,11 @@ test('action numbers equal RBL EntityAction.js (monster :222-230, player :159-17
 });
 
 // 全量＝出生點 ∪ 召喚。先前只量出生點 125/1186＝10.5%；本案例分母含召喚，分子是該 id 在 mob-act-sounds 有自己的 ACT。
-// 數量從名冊、聲音索引、私有素材紀錄推導，不寫死筆數或覆蓋率。
+// 數量從名冊、聲音索引、私有素材紀錄推導。覆蓋率仍印出，並加只准變好的下限。
+// #581 合併實測（6704a0402）：covered＝1128、fullCount＝1483，當時印出 76.1%。
+// 未捨入比值 1128/1483 ≈ 0.76062。字面 0.761 高於該次實測，直接 >= 0.761 會讓基準本身失敗。
+const MIN_COVERED = 1128;
+const MIN_RATIO = 1128 / 1483;
 test('full mob roster has its own atlas or an explicit missing reason; sound coverage is derived', () => {
   const roster = json('odin-mob-roster.json');
   const sounds = json('mob-act-sounds.json');
@@ -164,6 +168,8 @@ test('full mob roster has its own atlas or an explicit missing reason; sound cov
   const covered = roster.ids.filter((id) => sounds.monsters[id]).length;
   const coveragePct = (covered / roster.fullCount * 100).toFixed(1);
   console.log(`mob sound coverage ${covered}/${roster.fullCount} (${coveragePct}%)`);
+  assert.ok(covered >= MIN_COVERED, `covered ${covered} < MIN_COVERED ${MIN_COVERED}`);
+  assert.ok(covered / roster.fullCount >= MIN_RATIO, `ratio ${covered}/${roster.fullCount} < MIN_RATIO ${MIN_RATIO}`);
   assert.equal(covered + roster.missingCount, roster.fullCount);
   assert.deepEqual(sounds.unresolved, []);
   assert.equal(record.pngCount, Object.keys(sounds.monsters).length);
