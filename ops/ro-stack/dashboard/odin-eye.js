@@ -259,6 +259,7 @@
       if (st.destroyed) { value?.destroy?.(); return; }
       scene = value; syncActor();
     }).catch(() => {});
+    const ground = options.ground ?? root.roOdinGround?.create({ makeCanvas });
     let motionAt = 0, motionValue = 0, motionRate = 1;
     const motionEnd = () => st.field.collapseMs + 1000;
     const progress = (t) => Math.max(0, Math.min(motionEnd(), motionValue + (t - motionAt) * motionRate));
@@ -362,7 +363,9 @@
       ctx.fillStyle = '#1d2a1e';
       ctx.fillRect(-ext, -ext, ext * 2, ext * 2);
       ctx.save(); ctx.translate(0, FEET); // 主角腳下那一格＝地面中心；身體中心落在谷底平台重心
-      if (img && map?.width && map?.height && Number.isFinite(Number(self?.x))) {
+      const groundDrawn = st.opened && ground?.draw(ctx, { map: live?.map, x: self?.x, y: self?.y, pxPerCell: 35 / ZM });
+      if (groundDrawn) { /* 原廠地面已畫；失敗或在途仍沿用下方既有小地圖。 */ }
+      else if (img && map?.width && map?.height && Number.isFinite(Number(self?.x))) {
         const iw = Number(img.naturalWidth || img.width), ih = Number(img.naturalHeight || img.height);
         const kx = CELL / (iw / map.width), ky = CELL / (ih / map.height);
         const px = (Number(self.x) / map.width) * iw, py = ((map.height - Number(self.y)) / map.height) * ih;
@@ -737,6 +740,7 @@
       resetDamageWindow();
       scene?.setActive(false);
       for (const c of [st.under, st.over]) c?.getContext?.('2d')?.clearRect(0, 0, c.width, c.height);
+      ground?.close();
       st.wanted = false;
       writeStored(storage, false);
       if (!st.opened) { finishClose(); return; }
@@ -767,6 +771,7 @@
     function destroy() {
       if (st.destroyed) return;
       st.destroyed = true; st.wanted = false;
+      ground?.close(); // destroy skips close(): abort in-flight ground loads and release ready textures here too
       finishClose();
       scene?.destroy?.();
       button.removeEventListener?.('click', toggle);
