@@ -216,7 +216,13 @@ export function attackActCues(event, T0, { lastAttackSpeed = 0, look = () => nul
   for (const h of plan.hurts) cues.push({ kind: 'hurt', t: T0 + h.at, entity: h.entity, action: 'hurt', next: h.next });
   // The LOG row lands with the first number (DESIGN §3.1); no number means the swing end.
   cues.push({ kind: 'logRow', t: plan.hits.length ? T0 + plan.hits[0].at : T0 + plan.attackMT, segments: plan.hits.length });
-  for (const cue of cues) delete cue.at;
+  for (const cue of cues) {
+    delete cue.at;
+    if (SET_ACTION.has(cue.kind) || cue.kind === 'hit' || cue.kind === 'combo' || cue.kind === 'lucky') {
+      cue.facts = facts;
+      cue.occurredAt = event.occurredAt ?? new Date(event.atMs).toISOString();
+    }
+  }
   return { cues: cues.sort(byTime), plan };
 }
 
@@ -298,7 +304,8 @@ export function createCombatTimeline({ clock = defaultClock(), delayMs = COMBAT_
           const sync = deathSync.get(event.facts.entityId) ?? 0;
           deathSync.delete(event.facts.entityId);
           const t = sync > T0 ? sync + C_DEATH_SYNC_OFFSET : T0;
-          cues.push({ kind: 'die', t, entity: event.facts.entityId, action: 'die' });
+          cues.push({ kind: 'die', t, entity: event.facts.entityId, action: 'die', facts: event.facts,
+            occurredAt: event.occurredAt ?? row?.occurredAt ?? new Date(event.atMs).toISOString() });
           const dieLook = profile(event.facts.entityId, event.facts);
           for (const s of actSoundCues({ entity: event.facts.entityId, at: 0, motionKind: 'die' }, dieLook, 'mob')) cues.push({ ...s, t: t + s.at, motionAt: t });
           rowAt = t; // W4: the kill row shows when the monster dies, not before the killing number
