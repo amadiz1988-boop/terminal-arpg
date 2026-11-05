@@ -2,9 +2,13 @@
 // 以測試內自己組的 ACT 位元組驗 decodeAct；已提交產生物以結構不變量＋Poring／Fabre 與 ACT 原值核對。
 // 產生器的 --check 需要 RO_CLIENT_FULL（台版 GRF 拆包），不在 CI；本測試不依賴該資料夾。
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { decodeAct } from './lib/ro-client-image.mjs';
 import { BODY_ATTACK_MOTIONS, DIRECTIONS, MONSTER_MOTIONS, actCategory, isVoiceSound, motionEvents, wavNames } from './lib/ro-act-sounds.mjs';
 
@@ -132,7 +136,8 @@ test('action numbers equal RBL EntityAction.js (monster :222-230, player :159-17
 });
 
 // 全量＝出生點 ∪ 召喚。先前只量出生點 125/1186＝10.5%；本案例分母含召喚，分子是該 id 在 mob-act-sounds 有自己的 ACT。
-test('full mob roster has its own atlas or an explicit missing reason; sound coverage is 1128/1483 (76.1%)', () => {
+// 數量從名冊、聲音索引、私有素材紀錄推導，不寫死筆數或覆蓋率。
+test('full mob roster has its own atlas or an explicit missing reason; sound coverage is derived', () => {
   const roster = json('odin-mob-roster.json');
   const sounds = json('mob-act-sounds.json');
   const manifest = JSON.parse(readFileSync(new URL('../public/ro/client/monsters/manifest.json', import.meta.url), 'utf8'));
@@ -157,12 +162,25 @@ test('full mob roster has its own atlas or an explicit missing reason; sound cov
     assert.equal(hasAtlas, !missing.has(id), `mob ${id} atlas=${hasAtlas} missing=${missing.has(id)}`);
   }
   const covered = roster.ids.filter((id) => sounds.monsters[id]).length;
-  assert.equal(roster.fullCount, 1483);
-  assert.equal(roster.missingCount, 355);
-  assert.equal(covered, 1128);
+  const coveragePct = (covered / roster.fullCount * 100).toFixed(1);
+  console.log(`mob sound coverage ${covered}/${roster.fullCount} (${coveragePct}%)`);
   assert.equal(covered + roster.missingCount, roster.fullCount);
-  assert.equal((covered / roster.fullCount * 100).toFixed(1), '76.1');
   assert.deepEqual(sounds.unresolved, []);
-  assert.equal(Object.keys(sounds.monsters).length, 1130);
-  assert.equal(record.pngCount, 1130);
+  assert.equal(record.pngCount, Object.keys(sounds.monsters).length);
+});
+
+test('generator exits non-zero when the client monster manifest is missing', { timeout: 30_000 }, () => {
+  const missingManifest = join(tmpdir(), `g211-act-sounds-missing-${process.pid}`, 'manifest.json');
+  const repoRoot = fileURLToPath(new URL('..', import.meta.url));
+  const generator = fileURLToPath(new URL('./generate-ro-act-sounds.mjs', import.meta.url));
+  const result = spawnSync(process.execPath, [generator, '--check'], {
+    cwd: repoRoot,
+    env: { ...process.env, NODE_OPTIONS: '--max-old-space-size=256', RO_CLIENT_MONSTER_MANIFEST: missingManifest },
+    encoding: 'utf8',
+    timeout: 20_000,
+  });
+  const output = `${result.stdout ?? ''}\n${result.stderr ?? ''}`;
+  assert.notEqual(result.status, 0, output.slice(0, 500));
+  assert.match(output, /missing client monster manifest:/);
+  assert.ok(output.includes(missingManifest), output.slice(0, 500));
 });
