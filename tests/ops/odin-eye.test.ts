@@ -2,6 +2,8 @@
 // 期望出處：SPEC g211-odin-eye-ui/SPEC.md 10/28 v8～v10 使用者定案與原型 shatter-v8.html（露出約四成、
 // 右上角崩解、關閉反向復原）；派工 prompt「開關只存前端、localStorage 失敗要容錯、沒開眼零成本、沒有資料不丟例外」。
 import { beforeEach, describe, expect, it } from 'vitest';
+import '../../ops/ro-stack/dashboard/odin-eye-post.js';
+import '../../ops/ro-stack/dashboard/odin-eye-damage.js';
 import '../../ops/ro-stack/dashboard/odin-eye.js';
 
 type Controller = {
@@ -330,6 +332,26 @@ describe('缺圖不用替代外觀（10/15 定案，與排行榜同規則）', (
       if (previousImage) Object.defineProperty(globalThis, 'Image', previousImage);
       else Reflect.deleteProperty(globalThis, 'Image');
     }
+  });
+});
+
+describe('可逆碎片時間軸', () => {
+  it('關眼前沿確實縮回，途中再開從同一進度向外', () => {
+    const p = page();
+    const eye = odin.mount(p.options)!;
+    const radius = () => Number(/transparent ([\d.]+)px/.exec(String(p.log.style.maskImage))?.[1]);
+    p.button.click(); p.step(600, 1);
+    const forward = radius();
+    p.button.click(); p.step(0, 1);
+    expect(radius()).toBe(forward);
+    p.step(180, 1);
+    const backward = radius();
+    expect(backward).toBeLessThan(forward);
+    p.button.click(); p.step(0, 1);
+    expect(radius()).toBe(backward);
+    expect(eye.state().open).toBe(true);
+    p.step(120, 1);
+    expect(radius()).toBeGreaterThan(backward);
   });
 });
 

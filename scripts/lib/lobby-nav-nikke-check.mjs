@@ -166,8 +166,11 @@ export async function runNavNikkeChecks({transform = (_p, text) => text, shotDir
         assert.ok(Math.abs(centre(m.keys.at(-1)) - 334 * scale) <= TOLERANCE, label + `last key centre x ${centre(m.keys.at(-1))} vs ${334 * scale}`);
         if (process.env.LOBBY_NAV_LOG) console.log(vp.name, JSON.stringify({line: lobby.top, labelBottom: lobby.label.bottom, firstX: centre(m.keys[0]), lastX: centre(m.keys.at(-1)), inset, H}));
       } finally {
-        try { await context?.close(); }
-        finally { fixture.server.closeAllConnections(); await new Promise(resolve => fixture.server.close(resolve)); }
+        try { await context?.unrouteAll({ behavior: 'ignoreErrors' }); }
+        finally {
+          try { await context?.close(); }
+          finally { fixture.server.closeAllConnections(); await new Promise(resolve => fixture.server.close(resolve)); }
+        }
       }
     }
   } finally { await browser.close(); }

@@ -1,4 +1,5 @@
 import { createHash, createHmac, randomBytes } from "node:crypto";
+import { normalizeRotateDiag } from "../dashboard/lobby-rotate-diag.mjs";
 import {
   appendFile,
   mkdir,
@@ -246,6 +247,7 @@ export function createProductionTelemetry({
   const startedAtMs = now();
   const overheadSamples = [];
   let writeQueue = Promise.resolve();
+  let pendingRotateDiag = 0; // Temporary diagnostics: at most 100 bounded rows awaiting the existing disk sink.
   let closed = false;
 
   function observeOverhead(durationMs) {
@@ -358,6 +360,24 @@ export function createProductionTelemetry({
         counters.received += 1;
         if (!isEligible(identity))
           return { accepted: false, dropped: false, reason: enabled ? "CANARY_NOT_ELIGIBLE" : "CANARY_DISABLED" };
+        // 暫時診斷，取證後刪。Same bounded rolling sink, no action sampling and no account-derived key.
+        if (input?.actionId === "lobby_rotate_diag") {
+          const event = normalizeRotateDiag(input);
+          if (!event) {
+            counters.rejected += 1;
+            return { accepted: false, errors: ["INVALID_ROTATE_DIAG"] };
+          }
+          if (closed || pendingRotateDiag >= 100) {
+            counters.rejected += 1;
+            markDropped();
+            return { accepted: false, dropped: true, errors: ["ROTATE_DIAG_QUEUE_FULL"] };
+          }
+          pendingRotateDiag += 1;
+          enqueue([{ ...event, deploymentId: deployment.deploymentId }]);
+          void writeQueue.finally(() => { pendingRotateDiag -= 1; });
+          counters.accepted += 1;
+          return { accepted: true, emitted: 1, errors: [] };
+        }
         const eventMetadata = {
           ...deployment,
           anonymousKey: anonymousKey(identity),

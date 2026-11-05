@@ -109,6 +109,6 @@ it('kills consumer mutation: lobby-thumbs drops the helper call and hardcodes RO
     const original = run(false); assert.equal(original.status, 0, original.stdout + original.stderr);
     const mutant = run(true); assert.equal(mutant.status, 1, mutant.stdout + mutant.stderr);
     assert.match(mutant.stdout + mutant.stderr, /ENOENT[^\n]*[\\/]thumbs[\\/]/);
-    assert.match(mutant.stdout + mutant.stderr, /3 failed/);
+    assert.match(mutant.stdout + mutant.stderr, /4 failed/);
   } finally { rmSync(temp, {recursive: true, force: true}); }
 }, 180_000);

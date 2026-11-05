@@ -1,3 +1,5 @@
+import { validateRawDescriptors } from './appearance-raw-schema.mjs';
+
 // Browser-neutral RAP1 validation. SPR cursor/RLE and RGBA layout follow RBL Sprite.js.
 // No decoded pixel allocation occurs until the entire metadata and SPR stream are valid.
 export const LIMITS = Object.freeze({ objEncMax: 262144, objDecMax: 8388608, framesMax: 2048, layersPerFrameMax: 64, dimMax: 1024 });
@@ -29,14 +31,14 @@ export function storePath(rel, kind) {
 }
 function numericKey(k) { check(/^(0|[1-9][0-9]*)$/.test(k) && Number.isSafeInteger(Number(k)), 'numeric key mismatch'); }
 export function validateAppearanceRoot(root) {
-  keys(root, ['schema', 'assetSet', 'client', 'generator', 'profile', 'jobs', 'jobMap', 'hairMap', 'shards', 'limits']);
-  check(['ro-appearance-root-v1', 'ro-appearance-root-v2'].includes(root.schema) && root.generator === 'ro-appearance-gen-v1', 'root schema/generator mismatch');
+  keys(root, ['schema', 'assetSet', 'client', 'generator', 'profile', 'jobs', 'jobMap', 'hairMap', 'shards', 'limits'], root.schema === 'ro-appearance-root-v3' ? ['raw'] : []);
+  check(['ro-appearance-root-v1', 'ro-appearance-root-v2', 'ro-appearance-root-v3'].includes(root.schema) && root.generator === 'ro-appearance-gen-v1', 'root schema/generator mismatch');
   check(/^[a-f0-9]{64}$/.test(root.assetSet) && /^[a-f0-9]{64}$/.test(root.client), 'root fingerprints mismatch');
   equal(root.profile, PROFILE); validateLimits(root.limits, true);
   check(Array.isArray(root.jobs) && new Set(root.jobs).size === root.jobs.length && root.jobs.every(j => typeof j === 'string' && /^[a-z0-9_-]+$/.test(j)), 'jobs mismatch');
   for (const [id, job] of Object.entries(record(root.jobMap))) { numericKey(id); check(typeof job === 'string' && /^[a-z0-9_-]+$/.test(job), 'jobMap mismatch'); }
   const hair = table => { for (const [id, style] of Object.entries(record(table))) { numericKey(id); integer(style, 1, Number.MAX_SAFE_INTEGER, 'hairMap'); } };
-  if (root.schema.endsWith('v2')) { keys(root.hairMap, ['M', 'F']); hair(root.hairMap.M); hair(root.hairMap.F); } else hair(root.hairMap);
+  if (root.schema !== 'ro-appearance-root-v1') { keys(root.hairMap, ['M', 'F']); hair(root.hairMap.M); hair(root.hairMap.F); } else hair(root.hairMap);
   keys(root.shards, ['jobsex', 'hair', 'head', 'weapon', 'shield']);
   check(root.shards.weapon === null && root.shards.shield === null, 'unsupported shard family');
   const descriptors = new Map();
@@ -52,6 +54,7 @@ export function validateAppearanceRoot(root) {
       check(typeof rel === 'string' && rel.startsWith(`shard/${kind}-${lo}-${hi}.`), 'range path mismatch'); add(rel, { kind, range: [lo, hi] });
     }
   }
+  if (root.schema === 'ro-appearance-root-v3') validateRawDescriptors(root);
   check(descriptors.size <= 1024, 'root metadata budget exceeded'); return descriptors;
 }
 

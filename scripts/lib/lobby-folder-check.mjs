@@ -8,15 +8,15 @@ import {createFixture} from '../world-tree-browser-fixture.mjs';
 const require = createRequire(import.meta.url), {chromium} = require('playwright');
 const repo = path.resolve(import.meta.dirname, '../..');
 const read = file => readFileSync(path.join(repo, file), 'utf8');
-export const FOLDER_LABELS = ['美容', '組隊（即將開放）', '守護神（即將開放）', '卡普拉'];
-export const GUARDIAN_LABELS = ['七大罪', '北歐', '東方', '埃及', '三國', '戰國', '美索不達米亞', '英雄神話', '天使／惡魔', '七福神'];
+export const FOLDER_LABELS = ['美容', '組隊（即將開放）', '守護神（即將開放）'];
+export const GUARDIAN_LABELS = ['七大罪', '北歐', '東方', '埃及', '三國', '戰國', '美索不達米亞', '英雄神話', '天使／惡魔', '七福神', '英雄'];
 export const CHOICE_KEY = 'ghost-island.lobby-showcase.v1';
 export async function openFolders(page) {
   await page.locator('.lobby-show').click();
   await page.locator('[data-lobby-mode-btn="npc"]').click();
   await page.locator('.lobby-list:not([hidden])').waitFor();
 }
-export async function withFolderLobby(check, {viewport = {width: 393, height: 805}, saved = {mode: 'npc', sin: 'draconia:v3', off: ['gilgamesh:v1', 'dracolina:v1', 'draconia:v2']}, transform = (_p, text) => text, configure = async _context => {}} = {}) {
+export async function withFolderLobby(check, {viewport = {width: 393, height: 805}, saved = {mode: 'npc', sin: 'draconia:v3', off: ['gilgamesh:v1', 'dracolina:v1', 'draconia:v2']}, transform = (_p, text) => text, configure = async _context => {}, waitForMedia = true} = {}) {
   const root = (await import('./auction-asset-root.mjs')).resolveAuctionAssetRoot();
   const inventory = JSON.parse(read('docs/project-control/world-tree-auction-v1-private-assets.json')).files;
   const fixture = createFixture({realPage: {index: read('ops/ro-stack/dashboard/index.html'), registry: read('ops/ro-stack/dashboard/world-tree/registry.generated.mjs')}, services: []});
@@ -50,13 +50,21 @@ export async function withFolderLobby(check, {viewport = {width: 393, height: 80
     await page.locator('#selectEnter').click();
     await page.locator('#game:not(.hidden)').waitFor();
     if (viewport.width < 500) await (await context.newCDPSession(page)).send('Emulation.setSafeAreaInsetsOverride', {insets: {top: 0, bottom: 34, left: 0, right: 0}});
+    if (!waitForMedia) {
+      await check(page);
+      assert.deepEqual(errors, [], 'real page has no JavaScript errors');
+      return;
+    }
     await page.waitForFunction(() => document.querySelector('.lobby-stage video')?.readyState >= 2);
     await page.evaluate(() => document.querySelector('.lobby-stage video').pause());
     await check(page);
     assert.deepEqual(errors, [], 'real page has no JavaScript errors');
   } finally {
-    await context?.close(); await browser.close();
-    fixture.server.closeAllConnections();
-    await new Promise(resolve => fixture.server.close(resolve));
+    try { await context?.unrouteAll({ behavior: 'ignoreErrors' }); }
+    finally {
+      await context?.close(); await browser.close();
+      fixture.server.closeAllConnections();
+      await new Promise(resolve => fixture.server.close(resolve));
+    }
   }
 }

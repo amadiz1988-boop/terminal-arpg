@@ -31,7 +31,7 @@ export function resolveAppearance(input, root, lookApi, {action = 'stand', dir =
   // body2 has no producer key in A0: omit, never silently use the base costume.
   if (look.body === 0 && values.clothesColor.found) add('body',{kind:'body',id:job,color:values.clothesColor.spriteId},values.job);
   else missing.push({role:'body',diagnosticCode:'MISSING_RO_ASSET'});
-  const hairMap = root.schema === 'ro-appearance-root-v2' ? root.hairMap[sex === 'male' ? 'M' : 'F'] : root.hairMap;
+  const hairMap = root.schema !== 'ro-appearance-root-v1' ? root.hairMap[sex === 'male' ? 'M' : 'F'] : root.hairMap;
   if (values.hairColor.found) add('hair',{kind:'hair',id:hairMap?.[values.hair.spriteId],color:values.hairColor.spriteId});
   for (const role of ['headMid','headTop','headBottom']) if (look[role] !== 0) add(role,{kind:'head',id:values[role].spriteId});
   if (look.robe !== 0 && job) add('robe',{kind:'robe',id:values.robe.spriteId,job});
@@ -77,7 +77,9 @@ function commandFor(part, layer, target) {
   const spriteIndex = idx + (type ? part.object.sprite.indexedCount : 0);
   const sprite = part.object.sprite.frames[spriteIndex];
   if (!sprite?.width || !sprite?.height) return null;
-  const own = part.role !== 'body' && part.frame.a && target ? part.frame.a : null;
+  // RBL main parts keep authored coordinates; only heads attach to the body target.
+  const own = HEAD.has(part.role) ? part.frame.a : null;
+  target ??= [0,0];
   return {role:part.role,frame:part.index,image:part.object.images?.[spriteIndex],sprite,
     x:x + (own ? target[0] - own[0] : 0), y:y + (own ? target[1] - own[1] : 0),
     mirror:Boolean(mirror),scaleX,scaleY,rotation,color};
@@ -110,7 +112,7 @@ function growBounds(bounds,c) {
 export function measureAppearanceBounds(options) {
   const {action,dir} = options, bounds = {left:Infinity,right:-Infinity,top:Infinity,bottom:-Infinity};
   const parts = resolvedParts(options), bodyFrames = parts.find(p => p.role === 'body')?.direction.f ?? [];
-  const anchors = bodyFrames.map(f => f.a).filter(Boolean);
+  const anchors = bodyFrames.map(f => f.a ?? [0,0]);
   // Only anchor extrema matter for a union; avoid a frames×frames fit scan.
   const bodies = anchors.length ? [
     {a:[Math.min(...anchors.map(a => a[0])),Math.min(...anchors.map(a => a[1]))]},
@@ -130,7 +132,7 @@ export function measureAppearanceBounds(options) {
 export async function decodeAppearanceImage(frame) {
   return createImageBitmap(new ImageData(frame.rgba,frame.width,frame.height));
 }
-function paintCommand(ctx,c,getScratch) {
+export function paintCommand(ctx,c,getScratch) {
   if (!c.image) return;
   ctx.save(); ctx.translate(c.x,c.y); ctx.rotate(c.rotation * Math.PI/180);
   ctx.scale(c.scaleX * (c.mirror ? -1 : 1),c.scaleY); ctx.globalAlpha = c.color[3]/255;
@@ -147,10 +149,12 @@ function paintCommand(ctx,c,getScratch) {
 }
 
 /** Only paperdoll owns this controller. Hidden starts with no pin, fetch, or RAF. */
-export function createAppearancePaperdoll({loader,lookApi,canvas,fit = globalThis.RoPaperdollFit,document:documentRef = globalThis.document,
+export function createAppearancePaperdoll({loader,lookApi,canvas,fit = globalThis.RoPaperdollFit,document:documentRef = globalThis.document,onStatusChange = () => {},
   requestFrame = cb => globalThis.requestAnimationFrame(cb),cancelFrame = id => globalThis.cancelAnimationFrame(id),ownRaf = true} = {}) {
   let visible = false, destroyed = false, generation = 0, raf = null, state = {}, signature = '', plan = [], profile, bounds, startedAt = null;
   const ctx = canvas.getContext('2d');
+  let status = 'hidden';
+  const setStatus = next => { status = next; onStatusChange(next); };
   let tintSurface;
   const getScratch = () => tintSurface ??= documentRef.createElement('canvas');
   const releaseScratch = () => { if (tintSurface) { tintSurface.width=0;tintSurface.height=0; } };
@@ -158,7 +162,10 @@ export function createAppearancePaperdoll({loader,lookApi,canvas,fit = globalThi
   function clear() { ctx.clearRect(0,0,canvas.width,canvas.height); }
   function materialize() {
     plan = plan.map(p => ({...p,value:loader.peek(p.need)}));
-    bounds = profile ? measureAppearanceBounds({plan,profile,action:state.action,dir:state.dir,headDir:state.headDir}) : null;
+    const options = {plan,profile,...state,tick:0};
+    const bodyReady = profile && buildAppearanceScene(options).commands.some(c => c.role === 'body' && c.image);
+    bounds = profile ? measureAppearanceBounds(options) : null;
+    setStatus(bodyReady || state.look?.job === 32767 ? 'ready' : 'unavailable');
   }
   const unsubscribe = loader.subscribe(event => {
     if (event.consumer !== 'paperdoll' || event.generation !== generation || !visible || destroyed) return;
@@ -168,10 +175,11 @@ export function createAppearancePaperdoll({loader,lookApi,canvas,fit = globalThi
     const current = ++generation;
     plan = []; bounds = null; clear();
     if (raf !== null) { cancelFrame(raf); raf=null; }
-    if (!visible || destroyed || !normalizeAppearanceLook(state.look)) { loader.release('paperdoll'); return; }
+    if (!visible || destroyed || !normalizeAppearanceLook(state.look)) { loader.release('paperdoll'); setStatus(visible ? 'unavailable' : 'hidden'); return; }
+    setStatus('loading');
     if (!loader.snapshot().root) await loader.request('paperdoll',[],current);
     if (!visible || destroyed || current !== generation) return;
-    const root = loader.snapshot().root; if (!root) return;
+    const root = loader.snapshot().root; if (!root) { setStatus('unavailable'); return; }
     profile = root.profile;
     const resolved = resolveAppearance(state.look,root,lookApi,state); plan = resolved.plan;
     await loader.request('paperdoll',resolved.needs,current);
@@ -192,7 +200,7 @@ export function createAppearancePaperdoll({loader,lookApi,canvas,fit = globalThi
     canvas.dataset.appearanceFrames = JSON.stringify(scene.frames);
     return scene;
   }
-  return {draw,async update(next) {
+  return {draw,get status() { return status; },async update(next) {
     state = {action:'stand',dir:0,headDir:0,...state,...next};
     const key = JSON.stringify([normalizeAppearanceLook(state.look),state.action,state.dir,state.headDir,state.leftItemId]);
     if (key === signature) return; signature = key; startedAt = null;
@@ -200,7 +208,7 @@ export function createAppearancePaperdoll({loader,lookApi,canvas,fit = globalThi
   },async setVisible(value) {
     value = Boolean(value); if (value === visible || destroyed) return;
     visible = value; startedAt = null;
-    if (!visible) { generation++; loader.release('paperdoll'); plan=[];bounds=null;clear();releaseScratch(); if (raf !== null) cancelFrame(raf);raf=null; }
+    if (!visible) { generation++; loader.release('paperdoll'); plan=[];bounds=null;clear();releaseScratch(); if (raf !== null) cancelFrame(raf);raf=null;setStatus('hidden'); }
     else {await refresh();wake();}
   },destroy() { visible=false;destroyed=true;generation++;if(raf !== null)cancelFrame(raf);raf=null;loader.release('paperdoll');unsubscribe();plan=[];bounds=null;clear();releaseScratch(); }};
 }
@@ -214,18 +222,35 @@ export function createBrowserAppearancePaperdoll({lookApi,canvas,rootUrl = appea
 }
 
 /** Visibility observers touch presentation and static pins only, never game state. */
-export function mountAppearancePaperdoll({lookApi,document:documentRef = globalThis.document,window:windowRef = globalThis.window} = {}) {
-  const rootUrl = appearanceRootUrl(documentRef), stage = documentRef.querySelector('#paperdollStage');
+export function mountAppearancePaperdoll({lookApi,document:documentRef = globalThis.document,window:windowRef = globalThis.window,
+  stageSelector = '#paperdollStage',canvasSelector = '#paperdollAppearance',unavailableMessage} = {}) {
+  const rootUrl = appearanceRootUrl(documentRef), stage = documentRef.querySelector(stageSelector);
   if (!rootUrl || !stage) return null;
-  const canvas = documentRef.querySelector('#paperdollAppearance');
-  if (!canvas) return null;
+  let canvas = stage.querySelector(canvasSelector);
+  if (!canvas) {
+    canvas = documentRef.createElement('canvas'); canvas.id = canvasSelector.slice(1); stage.append(canvas);
+  }
   canvas.hidden = false;
   stage.classList.remove('showcase-fallback');
-  documentRef.querySelector('#paperdollSprite').style.display = 'none';
-  const legacyBody = documentRef.querySelector('#paperdollBody');
-  legacyBody.style.display = 'none'; legacyBody.removeAttribute('src'); legacyBody.onerror = null;
+  stage.style.backgroundImage = '';
+  for (const legacy of stage.querySelectorAll('#paperdollSprite,#paperdollBody,.ranking-character-layer')) {
+    legacy.style.display = 'none';
+    if (legacy.tagName === 'IMG') { legacy.removeAttribute('src'); legacy.onerror = null; }
+  }
   Object.assign(canvas.style,{position:'absolute',inset:'0',width:'100%',height:'100%',imageRendering:'pixelated'});
-  const controller = createBrowserAppearancePaperdoll({rootUrl,lookApi,canvas,document:documentRef,fit:windowRef.RoPaperdollFit});
+  let notice;
+  if (unavailableMessage) {
+    notice = documentRef.createElement('span'); notice.dataset.appearanceNotice = '';
+    notice.textContent = unavailableMessage; stage.append(notice);
+    Object.assign(notice.style,{position:'absolute',top:'12px',left:'20%',width:'60%',fontSize:'10px',lineHeight:'1.5',whiteSpace:'normal',textAlign:'center'});
+  }
+  const onStatusChange = status => {
+    if (!notice) return;
+    notice.hidden = status === 'ready';
+    stage.setAttribute('aria-label',status === 'ready' ? '角色紙娃娃' : `角色${unavailableMessage}`);
+  };
+  onStatusChange('hidden');
+  const controller = createBrowserAppearancePaperdoll({rootUrl,lookApi,canvas,document:documentRef,fit:windowRef.RoPaperdollFit,onStatusChange});
   let intersecting = true;
   const syncVisibility = () => controller.setVisible(!documentRef.hidden && intersecting && stage.getClientRects().length > 0 && !stage.closest('.hidden,[hidden]'));
   const intersection = new windowRef.IntersectionObserver(entries => {
@@ -238,7 +263,7 @@ export function mountAppearancePaperdoll({lookApi,document:documentRef = globalT
   resize.observe(canvas.parentElement);
   documentRef.addEventListener('visibilitychange',syncVisibility);
   void syncVisibility();
-  return {active:true,update:next => controller.update(next),draw:controller.draw,destroy() {
+  return {active:true,get status() { return controller.status; },update:next => controller.update(next),draw:controller.draw,destroy() {
     controller.destroy();intersection.disconnect();mutation.disconnect();resize.disconnect();documentRef.removeEventListener('visibilitychange',syncVisibility);
   }};
 }

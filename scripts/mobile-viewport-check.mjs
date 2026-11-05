@@ -90,7 +90,10 @@ try {
       const zoomPass = zoom.zoomed === '2.25' && zoom.reset === '1.00' && zoom.scale === 1 &&
         zoom.scrollWidth <= zoom.innerWidth && zoom.touchAction === 'none';
       results.push({page: 'minimap-zoom', size: tag, ...zoom, result: zoomPass ? 'PASS' : 'FAIL'});
-    } finally { await context.close(); await new Promise(r => fixture.server.close(r)); }
+    } finally {
+      try { await page.unrouteAll({ behavior: 'ignoreErrors' }); }
+      finally { await context.close(); await new Promise(r => fixture.server.close(r)); }
+    }
   }
 } finally { await browser.close(); }
 for (const r of results) console.log(JSON.stringify(r));

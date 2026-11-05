@@ -6,6 +6,7 @@ import {runInNewContext} from 'node:vm';
 import {ServiceEntrySession} from '../ops/ro-stack/dashboard/service-entry-session.mjs';
 import {createHubReturn} from '../ops/ro-stack/dashboard/world-tree-return.mjs';
 import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
+import { ITEM_ACTIONS } from '../ops/ro-stack/command-table.mjs';
 const dash = new URL('../ops/ro-stack/dashboard/', import.meta.url);
 const read = name => readFileSync(new URL(name, dash), 'utf8');
 const app = read('app.js');
@@ -17,7 +18,7 @@ function harness(){
  const nodes=new Map(),requests=[],notices=[],listeners={},refreshes=[];let callback,taken=false,next=0;
  const node=k=>{if(!nodes.has(k))nodes.set(k,{textContent:'',disabled:false,classList:{add(){},remove(){},contains(){return false;}},dataset:{}});return nodes.get(k);};
  const timers=new Map();
- const c={console,AbortController,Headers,URL,performance,crypto:{randomUUID:()=>id},setTimeout:(f,ms)=>{timers.set(++next,{f,ms});return next;},clearTimeout:k=>timers.delete(k),setInterval(){},clearInterval(){},
+ const c={GhostIslandItemActions:Object.freeze([...ITEM_ACTIONS]),console,AbortController,Headers,URL,performance,crypto:{randomUUID:()=>id},setTimeout:(f,ms)=>{timers.set(++next,{f,ms});return next;},clearTimeout:k=>timers.delete(k),setInterval(){},clearInterval(){},
   document:{addEventListener:(type,f)=>{if(type==='dblclick')callback=f;}},addEventListener:(type,f)=>(listeners[type]??=[]).push(f),
   $:node,window:{},location:{href:'http://fixture.invalid/'},stateStreamSession:{isTaken:()=>taken,generation:()=>1,connect:()=>({token:'owner'})},
   inventoryLoading:false,connectionLock:null,nonConsumableTravelItemIds:new Set(),pendingItemCommands:new Set(),optimisticItemActions:new Map(),
@@ -43,7 +44,7 @@ function harness(){
  ${fn('deliverAppCommand')} ${fn('rejectAppCommand')} async ${fn('waitAppCommandAcrossPages')}
  ${between("globalThis.addEventListener?.('pagehide', () => { appCommandPageHidden = true; });",'\nconst statHoldTiming')}
  function characterCommandMeta(){return {commandId:crypto.randomUUID()};}
- ${fn('awaitPushed')} const pushedStateWaiters=new Set();
+ const pushedStateWaiters=new Set();
  async ${fn('act')} this.act=act;
  let characterResetBusy=false,characterResetPending=null,characterResetDialogResolve=null,characterResetPendingCommandId=null,characterResetCharId=7,characterResetReadSerial=0;
  ${fn('settleResetCommand')} ${fn('supplyTravelRefused')} async ${fn('submitCharacterReset')} this.reset=submitCharacterReset; // supplyTravelRefused: the real P-ASYNC-1 補給中 check (no guard script loaded here = not supplying)
