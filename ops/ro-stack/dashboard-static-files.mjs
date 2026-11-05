@@ -299,6 +299,7 @@ const browserFiles = [
   "odin-combat-view.mjs",
   "odin-eye-damage.js",
   "odin-eye-post.js",
+  "odin-eye-text.js",
   "odin-eye.css",
   "odin-eye.js",
   "odin-ground.js",

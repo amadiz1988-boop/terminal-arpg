@@ -198,6 +198,12 @@ export function mountLobbyStage(panel) {
   // The version to show: the current guardian, or (nothing chosen / a version that is gone) the registry's default.
   const resolveId = async () => {
     await loadGroups();
+    // Pending member IDs preserve a saved choice, never an unvalidated playable version.
+    const waiting = waitingGroups(groups).find(group => group.pendingMembers?.includes(choice.sin));
+    if (waiting) {
+      const saved = choice.sin, ready = await waiting.ready;
+      return ready?.versions.some(version => version.id === saved) ? saved : DEFAULT;
+    }
     if (waitingGroups(groups).some(group => choice.sin.startsWith(group.id + ':'))) return choice.sin;
     return versionIds(groups).includes(choice.sin) ? choice.sin : DEFAULT;
   };
