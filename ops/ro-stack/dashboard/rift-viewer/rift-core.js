@@ -1,6 +1,7 @@
 // Structured successor of e4902ed21 rift-core: no LOG parser, snapshots or polling.
 // The ST minimum-offset clock already lives in combat-timeline; keep one implementation.
 import { createServerClock } from '../combat-timeline.mjs';
+import { commandOutcome } from '../command-outcome.mjs';
 import { createEntityStore } from '../odin-entities.js';
 export { createServerClock };
 
@@ -131,9 +132,10 @@ export function createSightSession({ timeline = createTimeline(), onChange } = {
       return open;
     },
     // odin_eye command result: only a diagnostic; the display is never derived from the command outcome.
+    // Rule A1: classify with commandOutcome. The reason text is reasonCode, or unknown when it is absent.
     applyResult(receipt) {
-      if (receipt?.action !== 'odin_eye' || receipt.status === 'CONFIRMED') return open;
-      result.rejected++; result.lastReason = receipt.reasonCode ?? receipt.status ?? 'unknown';
+      if (receipt?.action !== 'odin_eye' || commandOutcome(receipt) === 'CONFIRMED') return open;
+      result.rejected++; result.lastReason = receipt.reasonCode ?? 'unknown';
       return open;
     },
     ingest(frame, receivedAt) {
