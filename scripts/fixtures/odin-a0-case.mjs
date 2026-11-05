@@ -2,6 +2,11 @@ import { rawBrowserStore, probeRuntime } from '../../tests/ops/fixtures/appearan
 import { createLookAssets } from '../../ops/ro-stack/dashboard/ro-look-assets.mjs';
 import { createRawAppearanceLoader } from '../../ops/ro-stack/dashboard/appearance-raw-loader.mjs';
 import { createHash } from 'node:crypto';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+import ts from 'typescript';
+import { dashboard } from './odin-combat-page.mjs';
 import { brotliCompressSync } from 'node:zlib';
 
 function equipmentStore(store){
@@ -77,4 +82,61 @@ export function appearanceCase({dependency=null,gate=Promise.resolve(),equipment
     loaders.push(loader);return loader;
   }
   return {store,api,loaders,appearanceOptions:{rootUrl:store.rootUrl,fetch,lookApi:async () => {if(dependency==='lookApi')await gate;return api;},createLoader}};
+}
+
+// Bounded condition wait: real downloads and digests finish on later turns of the loop.
+export async function until(check,label,limitMs=30000){
+  const end=Date.now()+limitMs;
+  for(;;){
+    if(check())return;
+    if(Date.now()>end)assert.fail(`condition never held: ${label}`);
+    await new Promise(resolve => setImmediate(resolve));
+  }
+}
+
+// RBL Renderer/Entity/Entity.js:634-697, copied word for word; new entity 4 / 0 (:233, :767).
+export function legacyLookTo(self,to_x,to_y){
+  const x=Math.round(to_x-self.position[0]),y=Math.round(to_y-self.position[1]);let dir;
+  if(x>=1)dir=y>=1?5:y===0?6:7;
+  if(x===0)dir=y>=1?4:0;
+  if(x<=-1)dir=y>=1?3:y===0?2:1;
+  const prevDirection=self.direction;
+  if(prevDirection===dir){self.headDir=0;return;}
+  /* eslint-disable no-fallthrough */
+  switch(((prevDirection-dir+8)%8)-4){
+    case -3: if(self.headDir===2){self.direction=dir;self.headDir=0;break;}
+    case -2: case -1: self.direction=(dir+9)%8;self.headDir=2;break;
+    case 3: if(self.headDir===1){self.direction=dir;self.headDir=0;break;}
+    case 2: case 1: self.direction=(dir+7)%8;self.headDir=1;break;
+    case 0: switch(self.headDir){case 2:self.direction=(dir+9)%8;break;case 1:self.direction=(dir+7)%8;break;default:self.direction=dir;self.headDir=0;}break;
+    default: self.direction=dir;
+  }
+}
+
+// The real app composition: real resolver wait, real positionOf; only the store is a fixture.
+export async function composeA0(p,assets,{view:viewOptions={},hero:heroOptions={},importView=url => import(url)}={}){
+  const holder={view:null,resolver:p.ctx.roAssetResolver},{lookApi:_fixtureLookApi,...store}=assets.appearanceOptions;
+  const createElement=p.document.createElement;
+  p.document.createElement=tag => {const element=createElement(tag);if(tag==='canvas'){const ctx=element.getContext('2d');element.getContext=() => ctx;}return element;};
+  p.ctx.roAssetResolver={...holder.resolver,appearanceLookAssets:async () => assets.api};
+  await p.compose(async url => {
+    const real=await importView(url);
+    return {createOdinCombatView:options => (holder.view=real.createOdinCombatView({...options,loadMonsters:async () => ({monsters:{}}),...viewOptions,
+      heroOptions:{...options.heroOptions,...heroOptions,appearanceOptions:{...options.heroOptions.appearanceOptions,...store}}}))};
+  });
+  await p.ctx.roOdinScene;
+  return holder;
+}
+
+// Runs the real app.js function up to its first statement after the state publish point.
+// Everything past that point belongs to other panels; a stub stands in for what it reads.
+export function runAppStatePush(p,name,incoming){
+  const source=ts.createSourceFile('app.js',fs.readFileSync(new URL('app.js',dashboard),'utf8'),ts.ScriptTarget.Latest,true);
+  const fn=source.statements.find(node => ts.isFunctionDeclaration(node) && node.name?.text===name);
+  const stop=Symbol('publish point passed'),stub=new Proxy(function(){},{get:(_,key) => key===Symbol.toPrimitive?() => '':stub,apply:() => stub,construct:() => stub});
+  Object.assign(p.ctx,{mergeDashboardState:(previous,next) => ({...previous,...next}),StateDelta:{removePaths(){}},stateDeltaClient:{authoritative:value => value},taskInProgress:() => false});
+  const known=new Set(Object.getOwnPropertyNames(vm.runInContext('globalThis',p.ctx)));
+  p.ctx.a0Scope=new Proxy({},{has:(_,key) => typeof key==='string' && !known.has(key),get:(_,key) => key===Symbol.unscopables?undefined:stub,set(_,key){if(key==='sessionStartedAt')throw stop;return true;}});
+  try{vm.runInContext(`with(a0Scope){(${fn.getText(source)})(${JSON.stringify(incoming)});}`,p.ctx);assert.fail(`${name} never reached the publish point`);}
+  catch(error){if(error!==stop)throw error;}
 }

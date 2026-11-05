@@ -44,7 +44,7 @@ export function odinRawParts(look,root,api){
 
 /** Once per appearance, outside action/frame updates. Original body ACT supplies
  * cadence because the raw program's indexCount is the maximum across all layers. */
-export async function prepareOdinA0Appearance(input,{signal,rootUrl=appearanceRootUrl(),lookApi=() => globalThis.roAssetResolver?.appearanceLookAssets(),fetch:fetchFn=globalThis.fetch,createLoader=createRawAppearanceLoader}={}){
+export async function prepareOdinA0Appearance(input,{signal,rootUrl=appearanceRootUrl(),lookApi,fetch:fetchFn=globalThis.fetch,createLoader=createRawAppearanceLoader}={}){
   const look=normalizeAppearanceLook(input);
   if(!look || !rootUrl)throw Error('Odin A0 root/look unavailable');
   const base=new URL(rootUrl),rootName=base.pathname.split('/').pop();
