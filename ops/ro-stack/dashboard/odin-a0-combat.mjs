@@ -19,14 +19,15 @@ export function createOdinA0Hero({lookOf,prepare,positionOf=() => null,createAct
   }
   function onCue(cue,heroId){
     if(destroyed || cue.entity!==heroId || cue.late || cue.historical || !['motion','hurt','die'].includes(cue.kind))return;
-    motion={...cue,action:0,dir:4};
+    motion={...cue,dir:4};
   }
   function draw(ctx,t,position={x:0,y:0}){
     const ready=snapshot;
     if(destroyed || !ready)return false;
     if(context!==ctx){actor?.destroy();context=ctx;actor=createActor({loader:ready.loader,ctx});void actor.prepare(ready).catch(() => {});}
     if(!actor){actor=createActor({loader:ready.loader,ctx});void actor.prepare(ready).catch(() => {});}
-    const action=motion?.action??0,dir=motion?.dir??4;
+    const pick=ready.profile?.motions?.attack;
+    const action=motion?Math.floor((pick?.action??44)/8)*8:0,dir=motion?.dir??4;
     return actor.draw({action,dir,frame:0,...position,scale:.5})===true;
   }
   return {refresh,onCue,draw,reset(){generation++;signature='';pending=null;motion=null;discard();},destroy(){if(destroyed)return;destroyed=true;generation++;discard();}};
