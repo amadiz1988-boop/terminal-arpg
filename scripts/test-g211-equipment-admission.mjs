@@ -206,12 +206,12 @@ test('(c) entry reply with a session: every key and value as before', {timeout: 
   const reply = await h.call('/api/session?view=entry', OWN);
   assert.equal(reply.status, 200);
   assert.deepEqual(Object.keys(reply.data), ['account', 'supportSession', 'character', 'characterRelease', 'credentials',
-    'characterAutonomy', 'observationPolicy', 'combatSse', 'webExperienceTelemetry', 'discord', 'google']);
+    'characterAutonomy', 'observationPolicy', 'itemActions', 'combatSse', 'webExperienceTelemetry', 'discord', 'google']);
   assert.deepEqual(reply.data, {
     account: {...OWN, adminSurface: false}, supportSession: null,
     character: {charId: 22, name: 'Fixture'}, characterRelease: {used: false},
     credentials: {password: true, google: false, discord: false}, characterAutonomy: {eligible: false},
-    observationPolicy: {mode: 'fixture'}, combatSse: null, webExperienceTelemetry: {enabled: false},
+    observationPolicy: {mode: 'fixture'}, itemActions: ITEM_ACTIONS, combatSse: null, webExperienceTelemetry: {enabled: false},
     discord: {configured: true, linked: false, identity: null, managementAllowed: true},
     google: {configured: true, linked: false, identity: null, managementAllowed: true},
   });
@@ -221,11 +221,11 @@ test('(c) entry reply with a session: every key and value as before', {timeout: 
 test('(c) entry reply without a session: every key and value as before', {timeout: 10000}, async () => {
   const h = harness();
   const reply = await h.call('/api/session?view=entry', null);
-  assert.deepEqual(Object.keys(reply.data), ['account', 'supportSession', 'character', 'observationPolicy', 'combatSse',
+  assert.deepEqual(Object.keys(reply.data), ['account', 'supportSession', 'character', 'observationPolicy', 'itemActions', 'combatSse',
     'webExperienceTelemetry', 'discord', 'google']);
   assert.deepEqual(reply.data, {
-    account: null, supportSession: null, character: null, observationPolicy: {mode: 'fixture'}, combatSse: null,
-    webExperienceTelemetry: {enabled: false},
+    account: null, supportSession: null, character: null, observationPolicy: {mode: 'fixture'}, itemActions: ITEM_ACTIONS,
+    combatSse: null, webExperienceTelemetry: {enabled: false},
     discord: {configured: true, linked: false, identity: null, managementAllowed: false},
     google: {configured: true, linked: false, identity: null, managementAllowed: false},
   });
