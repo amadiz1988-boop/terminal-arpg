@@ -98,7 +98,10 @@
     function cached(url, kind) {
       const key = assetKey(url, kind);
       let entry = cache.get(key);
-      if (entry) return entry;
+      if (entry) {
+        if (entry.state === 'failed' && now() >= entry.retryAfter) load(entry);
+        return entry;
+      }
       if (cache.size >= LIMIT.cache) {
         const unused = [...cache.values()].find(item => !item.refs);
         if (!unused) { report('asset-cap', url); return null; }
@@ -107,7 +110,13 @@
       entry = { key, url, kind, refs: 0, state: 'pending', value: null, texture: null, cancelled: false, lastUsed: now(), retryAfter: 0 };
       cache.set(key, entry);
       if ((failures.get(key) ?? 0) >= LIMIT.loadAttempts) { entry.state = 'failed'; entry.retryAfter = Infinity; return entry; }
-      const gen = generation;
+      load(entry);
+      return entry;
+    }
+    function load(entry) {
+      const { key, url, kind } = entry, gen = generation;
+      entry.state = 'pending';
+      closeValue(entry.value); entry.value = null;
       Promise.resolve().then(() => {
         if (entry.cancelled) throw new Error('FX cancelled');
         if (kind === 'image') return options.loadImage ? options.loadImage(url) : imageLoad(url, entry);
@@ -127,7 +136,6 @@
       }, () => {
         if (!entry.cancelled && gen === generation) { report('asset-load', url); loadFailed(entry); }
       });
-      return entry;
     }
     // RBL Core/MemoryItem.js:80-87 keeps the failure; the bounded re-request is added here. retryAfter stands in for lastUsed in the sweep's 30 s test.
     function loadFailed(entry) {
@@ -136,7 +144,7 @@
       failures.set(entry.key, attempts);
       entry.state = 'failed';
       if (attempts >= LIMIT.loadAttempts) { entry.retryAfter = Infinity; report('asset-load-exhausted', entry.url); }
-      else entry.retryAfter = now() + LIMIT.idle * (2 ** (attempts - 1) - 1);
+      else entry.retryAfter = now() + LIMIT.idle * 2 ** (attempts - 1);
       publish(entry);
     }
     // RBL Renderer/Effects/StrEffect.js:278-296 loads at construction, :332-337 render only reads the file cache. A STR's JSON resolves outside any frame, so does its texture list.

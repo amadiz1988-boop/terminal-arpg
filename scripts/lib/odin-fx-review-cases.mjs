@@ -90,6 +90,28 @@ export function registerReviewCases(behavior) {
     assert.equal(requests, 6, 'a fresh count of three after the success');
     assert.equal(failCode(h, 'asset-load-exhausted').length, 1);
   });
+  behavior('FX a load failure retries during continuous combat with backoff and a limit', async mount => {
+    let requests = 0, fail = true;
+    const loadImage = url => { if (url !== '/fixture/unit.png') return image(url); requests++; return fail ? Promise.reject(new Error('fixture')) : image(url); };
+    const h = mount({ numbers: false, data: customData({ 900: [sprite({ duration: 3 })] }), loadImage });
+    const hits = async seconds => { for (let n = 0; n < seconds; n++) { h.eye.effect(900, 20); await settled(); h.step(1); h.step(999); } };
+    await hits(20); assert.equal(requests, 1, 'nothing before the backoff');
+    await hits(12); assert.equal(requests, 2, 'the second attempt 30 s later, without the URL ever going idle');
+    await hits(40); assert.equal(requests, 2, 'the backoff doubled');
+    await hits(30); assert.equal(requests, 3, 'the third and last');
+    await hits(180); assert.equal(requests, 3);
+    assert.equal(failCode(h, 'asset-load-exhausted').length, 1);
+  });
+  behavior('FX a load failure heals at its retry during continuous combat', async mount => {
+    let requests = 0, fail = true;
+    const h = mount({ numbers: false, data: customData({ 900: [sprite({ duration: 3 })] }), loadImage: url => { if (url !== '/fixture/unit.png') return image(url); requests++; return fail ? Promise.reject(new Error('fixture')) : image(url); } });
+    const hit = async () => { h.eye.effect(900, 20); await settled(); h.step(1); };
+    await hit(); h.step(999); fail = false;
+    for (let n = 0; n < 32; n++) { await hit(); h.step(999); }
+    assert.equal(requests, 2, 'it stops at the first success');
+    await hit();
+    assert.equal(h.stats().effects.at(-1).ready, true, 'and the effect draws again');
+  });
   behavior('FX a spent URL pushed out of the cache is not requested again', async mount => {
     let unitRequests = 0;
     const effects = { 900: [sprite({ duration: 3 })] }, assets = {};
@@ -425,6 +447,17 @@ export function registerReviewCases(behavior) {
     assert.equal(h.eye.effect(900, 20), 0);
     assert.equal(h.sounds.length, 1, 'RBL Renderer/EffectManager.js:725-741 does not look at textures');
     assert.equal(h.sounds[0].valid(), true);
+  });
+  behavior('FX a cue reaching a hidden eye starts no effect', async mount => {
+    const h = mount({ numbers: false }), real = h.eye.onCombatCue;
+    let hit = null;
+    h.eye.onCombatCue = cue => { if (cue.kind === 'hit') hit = cue; return real(cue); };
+    h.attack({}, 'a'); h.step(1);
+    assert.ok(hit); assert.ok(h.stats().active > 0);
+    h.document.visibilityState = 'hidden'; h.listeners.get('visibilitychange')?.();
+    assert.equal(h.stats().active, 0);
+    real({ ...hit, eventId: 'late' });
+    assert.equal(h.stats().active, 0);
   });
   behavior('FX a resume during the closing animation keeps the layer hidden', async mount => {
     const h = mount(), c = h.fxCanvas();
