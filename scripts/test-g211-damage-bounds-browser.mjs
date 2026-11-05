@@ -318,15 +318,24 @@ test('style-only font size changes (inline, class, ancestor variable) refit from
         const view = createDamageFxView({ document, now: () => 75, requestFrame: requestAnimationFrame, logLayer: () => container, settings: () => prefs });
         view.onCue({ kind: 'combo', blue: true, damage: 123456789, entity: 20, t: 0, final: true });
         const node = container.firstElementChild;
-        await frames(3);
         const measure = () => {
           const b = node.getBoundingClientRect(), p = container.getBoundingClientRect();
           return { width: node.offsetWidth, left: b.left - p.left, right: b.right - p.left, size: getComputedStyle(node).fontSize };
         };
-        const before = measure();
+        // condition wait (2s cap, fails with the last state), not a fixed frame count
+        const until = async (what, ready) => {
+          const end = performance.now() + 2000;
+          let m = null;
+          do {
+            await frames(1);
+            m = measure();
+            if (ready(m)) return m;
+          } while (performance.now() <= end);
+          return { ...m, timedOut: what }; // the Node side turns this into assert.fail with the last state
+        };
+        const before = await until('the first fit at 13px', m => m.size === '13px' && m.width > 0 && m.right <= 335.1);
         change(node, container);
-        await frames(3); // the observer callback is a microtask, the refit is the next frame: three frames is only slack
-        const after = measure();
+        const after = await until('the refit at 18px', m => m.size === '18px' && m.width !== before.width && m.right <= 335.1);
         view.clear(); container.remove(); document.documentElement.classList.remove('r3var'); document.documentElement.style.removeProperty('--r3-size');
         return { label, before, after };
       };
@@ -337,6 +346,7 @@ test('style-only font size changes (inline, class, ancestor variable) refit from
       ];
     });
     for (const { label, before, after } of result) {
+      for (const state of [before, after]) if (state.timedOut) assert.fail(`${label}: timed out waiting for ${state.timedOut}: ${JSON.stringify({ before, after })}`);
       console.log('NO_EVENT_FONT ' + JSON.stringify({ label, before, after }));
       assert.equal(before.size, '13px', `${label}: starts at 13px`);
       assert.equal(after.size, '18px', `${label}: the change really took effect`);
@@ -425,8 +435,13 @@ test('media-query font size change refits through the layer resize event', { tim
     });
     const wide = await measureIn();
     await page.setViewportSize({ width: 370, height: 844 });
-    await page.waitForTimeout(300);
-    const narrow = await measureIn();
+    const deadline = Date.now() + 2000;
+    let narrow = await measureIn();
+    // the target state is the refit one: the size flips first, the number is pulled back inside the layer on a later frame
+    while (!(narrow.size === '18px' && narrow.width !== wide.width && narrow.right <= narrow.layer - 4.9)) {
+      if (Date.now() > deadline) assert.fail(`timed out waiting for the media-query refit: ${JSON.stringify({ wide, narrow })}`);
+      narrow = await measureIn();
+    }
     console.log('MEDIA_QUERY_FONT ' + JSON.stringify({ wide, narrow }));
     assert.equal(wide.size, '13px'); assert.equal(narrow.size, '18px');
     assert.notEqual(narrow.width, wide.width, 'the width follows the media-query size');
