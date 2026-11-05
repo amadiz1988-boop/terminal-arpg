@@ -254,7 +254,7 @@
       return active;
     }
     // Numeric admission belongs to the shell, not the optional actor module.
-    const syncActor = () => scene?.setActive(!st.destroyed && st.opened && st.wanted && visible());
+    const syncActor = () => scene?.setActive(!st.destroyed && st.opened && st.wanted && visible() && (!options.sightActive || safe(options.sightActive) === true));
     const syncScene = () => { syncDamageWindow(); syncActor(); };
     if (options.scene) void Promise.resolve(options.scene).then(value => {
       if (st.destroyed) { value?.destroy?.(); return; }
@@ -617,6 +617,7 @@
       if (st.closeAt !== null && t - st.closeAt > 900) { finishClose(); return; }
       if (!visible()) { pause(); return; } // 分頁／文件隱藏：暫態效果立即收掉，尺寸／可見事件接續
       syncDamageWindow();
+      if (options.sightFrame) { try { options.sightFrame(t); } catch { /* The lane never stops the eye's own frame. */ } }
       st.frames += 1;
       const th = theme(t);
       paintButton(th);
@@ -693,6 +694,7 @@
       if (st.destroyed || st.opened) return; // closing → reverse (#566); destroyed stays shut (#567)
       st.wanted = true; // 按鈕狀態立即反映；LOG 還沒排版時，畫面等尺寸出現才開始
       writeStored(storage, true);
+      safe(() => options.onIntent?.(true));
       if (st.closeAt !== null) {
         reverseShatter(now(), true);
         st.opened = true; st.closeAt = null; win.dataset.odinEye = 'open'; syncScene(); schedule();
@@ -706,6 +708,7 @@
       ground?.close();
       st.wanted = false;
       writeStored(storage, false);
+      safe(() => options.onIntent?.(false));
       if (!st.opened) { finishClose(); return; }
       reverseShatter(now(), false);
       st.opened = false; st.closeAt = now(); st.flyers.length = 0;
@@ -734,6 +737,7 @@
     function destroy() {
       if (st.destroyed) return;
       st.destroyed = true; st.wanted = false;
+      safe(() => options.onIntent?.(false));
       ground?.close(); // destroy skips close(): abort in-flight ground loads and release ready textures here too
       finishClose();
       scene?.destroy?.();
@@ -749,7 +753,7 @@
     paintButton(null);
     if (readStored(storage)) open(false); // 上次開著：直接回到開眼後的樣子，不重播震波
     const api = {
-      toggle, open, close, destroy,
+      toggle, open, close, destroy, sightChanged: () => syncActor(),
       isOpen: () => st.opened,
       damageLayer: () => st.opened && visible() ? st.damage : null,
       acceptDamageCue: cue => syncDamageWindow()

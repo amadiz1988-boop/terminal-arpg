@@ -321,6 +321,7 @@
     "odin-eye-text.js",
     "odin-eye.css",
     "odin-eye.js",
+    "odin-sight-link.mjs",
     "odin-ground.js",
     "original-minimap.js",
     "panel-subtabs.js",

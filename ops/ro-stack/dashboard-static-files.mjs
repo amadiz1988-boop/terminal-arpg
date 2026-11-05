@@ -302,6 +302,7 @@ const browserFiles = [
   "odin-eye.css",
   "odin-eye.js",
   "odin-ground.js",
+  "odin-sight-link.mjs",
   "original-minimap.js",
   "panel-subtabs.js",
   "paperdoll-fit.js",

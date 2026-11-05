@@ -95,7 +95,7 @@ HP coalescing (300 ms) is Native's job; Web applies every event it gets.
 ## Sight lane (`t:"sight"`, E0 / W-SIGHT-1 / W-SIGHT-2)
 
 Web W-SIGHT-1 is transport-only; W-SIGHT-2 supplies the pure entity store and server-time playback core.
-Native producer / `odin_eye` command / `eye` provider and W-SIGHT-3 browser listener/UI wiring are not implemented by this change. The proposed Native CTR §6, event-row source citations and actual
+Native producer / `odin_eye` command / `eye` provider landed with Native #264; the browser listener and lifecycle landed with S11-A (`dashboard/odin-sight-link.mjs`); drawing (S11-B/C) is not implemented. The proposed Native CTR §6, event-row source citations and actual
 four-table row specifications are mirrored in [sight-contract.md](sight-contract.md); generated Native contract
 copies remain unchanged until a real producer is merged and synchronized at a fixed Native SHA.
 
