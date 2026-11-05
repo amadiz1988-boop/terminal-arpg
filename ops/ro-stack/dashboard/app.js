@@ -4873,7 +4873,7 @@ globalThis.roOdinScene = Promise.all([combatLogReady, import('./odin-combat-view
 }).catch(error => { console.warn('Odin combat scene unavailable', error); return null; });
 globalThis.roOdinEye?.mount({
   scene: globalThis.roOdinScene,
-  timeline: combatLogReady.then(log => log.timeline),
+  timeline: () => combatLogReady.then(log => log.timeline),
   combatIdentity: () => ({ charId: lastState?.character?.charId, heroId: gameEntryBootstrap?.character?.accountId, session: globalThis.stateWriter?.token() }),
   clearDamage: () => combatCueSinks?.damage.clear(),
   onMount: view => { odinDamageView = view; },

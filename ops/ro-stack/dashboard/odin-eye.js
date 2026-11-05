@@ -236,7 +236,7 @@
     const reduceMotion = () => { try { return Boolean(root.matchMedia?.('(prefers-reduced-motion: reduce)').matches); } catch { return false; } };
     const st = { opened: false, wanted: false, destroyed: false, t0: -1e9, closeAt: null, field: null, tex: null, frame: null, under: null, over: null, damage: null, damageSize: '', post: null, observer: null, resize: null, taken: [], flyers: [], dust: [], debris: [], runes: [], lastR: 0, lastKill: -1e9, heroAt: -1e9, hero: null, heroLoading: null, size: '', dpr: 1, frames: 0, mask: '' };
     let scene = null, timeline = null, damageActive = false, damageSince = Infinity, damageIdentity = '';
-    if (options.timeline) void Promise.resolve(options.timeline).then(value => { timeline = value; }).catch(() => {});
+    if (options.timeline) void Promise.resolve(safe(options.timeline)).then(value => { timeline = value; }).catch(() => {});
     function resetDamageWindow() {
       damageActive = false; damageSince = Infinity;
       safe(options.clearDamage);
