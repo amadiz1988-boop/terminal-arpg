@@ -181,7 +181,7 @@
       }
       retire(active[victim]); active.splice(victim, 1); dropped++;
     }
-    // RBL Renderer/Effects/ThreeDEffect.js:81-457 (randBetween :139,:188) / TwoDEffect.js:53-461 constructors, sampled once per instance, never per draw pass.
+    // RBL Renderer/Effects/ThreeDEffect.js:81-456 (randBetween :139,:188) / TwoDEffect.js:53-460 constructors, sampled once per instance, never per draw pass.
     function axis(d, keys, integer, out) {
       let a = num(d[keys.start]), b = num(d[keys.end]);
       if (d[keys.name]) a = b = d[keys.name];
