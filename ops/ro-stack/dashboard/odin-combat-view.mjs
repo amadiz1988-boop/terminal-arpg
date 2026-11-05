@@ -7,11 +7,11 @@ const browserImage=url => new Promise((resolve,reject) => {const image=new Image
 /** Presentation only: no RAF, timer, sight, game fetch, or classic side-effect import.
  * The shell calls draw with its clock; only createCombatTimeline dispatches cues. */
 export function createOdinCombatView({timeline,identity,now=() => performance.now(),
-  loadMonsters=fetchMonsters,loadImage=browserImage,clearDamage=() => {}}={}) {
+  loadMonsters=fetchMonsters,loadImage=browserImage,clearDamage=() => {},hero=null}={}) {
   let active=false,unsubscribe=null,scene=emptyOdinScene(),key='',actor=null,activeSince=Infinity;
   let manifest=null,manifestTask=null;
   const images=new Map();
-  function reset() {scene=emptyOdinScene();clearDamage();}
+  function reset() {scene=emptyOdinScene();hero?.reset();clearDamage();}
   function syncIdentity() {
     const next=identity(),signature=JSON.stringify([next?.charId,next?.session,next?.heroId]);
     if(signature!==key) {reset();key=signature;activeSince=now();}
@@ -24,6 +24,7 @@ export function createOdinCombatView({timeline,identity,now=() => performance.no
     // events that happened while closed/hidden, even if a later hit is still queued.
     if(Date.parse(cue.occurredAt)+(timeline.offset() ?? 0)<activeSince)return;
     scene=reduceOdinScene(scene,cue,Number(actor.heroId));
+    hero?.onCue(cue,Number(actor.heroId));
   }
   function setActive(value) {
     value=Boolean(value);
@@ -47,9 +48,9 @@ export function createOdinCombatView({timeline,identity,now=() => performance.no
   function draw(ctx,t,drawHero) {
     if(!active || !syncIdentity())return;
     const frame=sampleOdinScene(scene,t,Number(actor.heroId)),motion=frame.heroMotion;
-    // S10 W-A0-COMBAT replacement seam: model only; the shell owns the existing
-    // showcase renderer, layer order, required-image guards and decoded images.
-    drawHero?.(ctx,t,{action:motion.action==='attack'?'attack':'stand',start:motion.t,speed:motion.speed,duration:motion.until-motion.t,...ODIN_STAGE.hero});
+    // Optional A0 preparation never blocks the shell's authored showcase fallback.
+    const painted=hero?.draw(ctx,t,ODIN_STAGE.hero)===true;
+    if(!painted)drawHero?.(ctx,t,{action:motion.action==='attack'?'attack':'stand',start:motion.t,speed:motion.speed,duration:motion.until-motion.t,...ODIN_STAGE.hero});
     const monster=manifest?.monsters?.[frame.mob?.id],rect=monsterFrame(monster,frame.mobMotion,t),image=imageFor(monster);
     if(rect && image) {
       const [sx,sy,w,height,ox,oy]=rect;ctx.save();ctx.imageSmoothingEnabled=false;
@@ -60,5 +61,5 @@ export function createOdinCombatView({timeline,identity,now=() => performance.no
   }
   return {setActive,draw,acceptDamageCue(cue) {
     return active && syncIdentity() && Date.parse(cue.occurredAt)+(timeline.offset() ?? 0)>=activeSince;
-  },destroy(){setActive(false);images.clear();}};
+  },destroy(){setActive(false);hero?.destroy();images.clear();}};
 }

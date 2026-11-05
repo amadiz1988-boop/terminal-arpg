@@ -566,6 +566,10 @@
     "kind": "前端需要"
   },
   {
+    "path": "odin-a0-combat.mjs",
+    "kind": "前端需要"
+  },
+  {
     "path": "odin-combat-scene.mjs",
     "kind": "前端需要"
   },

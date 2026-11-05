@@ -293,6 +293,7 @@ const browserFiles = [
   "mobile-nav.js",
   "native-log-presentation.js",
   "npc-visual-manifest.js",
+  "odin-a0-combat.mjs",
   "odin-combat-scene.mjs",
   "odin-combat-view.mjs",
   "odin-eye-damage.js",

@@ -1,6 +1,31 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { page, settle } from './fixtures/odin-combat-page.mjs';
+import { createOdinA0Hero } from '../ops/ro-stack/dashboard/odin-a0-combat.mjs';
+import { createCombatTimeline } from '../ops/ro-stack/dashboard/combat-timeline.mjs';
+import { createCombatActProfile } from '../ops/ro-stack/dashboard/combat-act-profile.mjs';
+import { atMs, item } from './fixtures/g285-combat-frame.mjs';
+
+const fullLook={job:0,hair:1,weapon:0,shield:0,headBottom:0,headTop:0,headMid:0,hairColor:0,clothesColor:0,robe:0,sex:1,body:0};
+async function actorCase(look=fullLook){
+  let now=1000,sequence=0;
+  const frames=[],paint=[],profile=createCombatActProfile({lookOf:() => look,weaponTypeOf:l => l.weapon});
+  const cadence=Array.from({length:104},() => ({count:6,intervalMs:100}));
+  const hero=createOdinA0Hero({lookOf:() => look,prepare:async () => ({cadence,profile:profile(1,{s:1,t:2,sk:'pc',tk:'mob'}),loader:{}}),
+    createActor:() => ({prepare:async () => {},draw:s => {paint.push(s);return true;},destroy(){}})});
+  const timeline=createCombatTimeline({clock:{now:() => now,requestFrame:fn => frames.push(fn)},profile});
+  timeline.subscribe(cue => hero.onCue(cue,1));
+  await hero.refresh();
+  return {hero,paint,send(facts={}){
+    const event=item(++sequence,{eventType:'ATTACK_ACT',atMs,source:'rathena.clif.damage',facts:{s:1,t:2,sk:'pc',tk:'mob',sc:0,tc:1002,amo:432,dmo:300,dmg:100,dmg2:0,div:1,ty:0,skl:0,lv:0,...facts}});
+    timeline.ingest({frameTs:atMs,receivedAt:1000,events:[{event}]});
+  },draw(t){now=t;const due=frames.splice(0);for(const fn of due)fn(now);hero.draw({},t);return paint.at(-1);}};
+}
+
+test('F17 ATTACK_ACT selects upstream ATTACK1 5 for novice fist',async () => {
+  const p=await actorCase();p.send();
+  assert.equal(p.draw(1300).action,40,'action 5 × eight directions, not READYFIGHT 32');p.hero.destroy();
+});
 
 test('ATTACK_ACT public composition delegates hero motion to A0 and suppresses showcase only on successful paint',async () => {
   const p=page(),cues=[],paints=[];
@@ -15,9 +40,9 @@ test('ATTACK_ACT public composition delegates hero motion to A0 and suppresses s
   });
   p.eye().open(false);await settle();p.send();await p.step(300);
   assert.ok(cues.some(cue => cue.kind==='motion' && cue.action==='attack'),'timeline must drive the A0 actor');
-  assert.equal(paints.length,1,'one incremental A0 paint per shell draw');
-  assert.equal(p.calls.filter(([kind,args]) => kind==='drawImage' && args[0]?.src?.includes('/showcase/')).length,0);
+  assert.equal(p.calls.filter(([kind,args]) => kind==='drawImage' && args[0]?.a0).length,1,'one incremental A0 paint per shell draw');
+  assert.equal(p.calls.filter(([kind,args]) => kind==='drawImage' && args[0]?.url?.includes('/showcase/')).length,0);
   available=false;await p.step(1);
-  assert.ok(p.calls.some(([kind,args]) => kind==='drawImage' && args[0]?.src?.includes('/showcase/')),'unavailable A0 keeps the authored showcase');
+  assert.ok(p.calls.some(([kind,args]) => kind==='drawImage' && args[0]?.url?.includes('/showcase/')),'unavailable A0 keeps the authored showcase');
   p.eye().destroy();
 });
