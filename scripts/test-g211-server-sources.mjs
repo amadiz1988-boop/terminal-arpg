@@ -5,7 +5,7 @@ import { registerHooks } from 'node:module';
 import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { SERVER_SOURCES } from '../ops/ro-stack/command-gate.mjs';
 import { baseRefName, gitShow, refExists, today, loadBaseSnapshot } from './lib/g211-tt/base-ref.mjs';
 import { checkServerSources } from './lib/g211-tt/server-source-ratchet.mjs';
@@ -17,14 +17,15 @@ test('SERVER_SOURCES: source/action inventory only shrinks and deadlines only mo
   const code = gitShow(ref, 'ops/ro-stack/command-gate.mjs');
   let base = pin;
   if (code !== null) {
-    // Like loadBaseSnapshot, execute the actual base module, preserving relative imports.
-    const origin = new URL('../ops/ro-stack/command-gate.mjs', import.meta.url);
-    const routes = gitShow(ref, 'ops/ro-stack/route-table.mjs');
-    assert.notEqual(routes, null, `RATCHET_BASE_ROUTES_MISSING:${ref}`);
-    const routeUrl = 'data:text/javascript;base64,' + Buffer.from(routes).toString('base64');
-    const text = code.replace(/from '(\.\.?\/[^']+)'/g, (_all, spec) =>
-      `from '${spec === './route-table.mjs' ? routeUrl : new URL(spec, origin).href}'`);
-    base = (await import('data:text/javascript;base64,' + Buffer.from(text).toString('base64'))).SERVER_SOURCES;
+    // Like loadBaseSnapshot, execute the actual base module from a base-tree copy, so every
+    // relative import (route table, voice contract, ...) is the base version, not the PR's.
+    const dir = mkdtempSync(join(tmpdir(), 'g211-source-base-'));
+    try {
+      const archive = spawnSync('git', ['archive', '--format=tar', ref, 'ops/ro-stack'], { encoding: 'buffer', maxBuffer: 256 * 1024 * 1024 });
+      assert.equal(archive.status, 0, `RATCHET_BASE_ARCHIVE_FAILED:${ref}`);
+      assert.equal(spawnSync('tar', ['-x', '-C', dir], { input: archive.stdout }).status, 0, `RATCHET_BASE_EXTRACT_FAILED:${ref}`);
+      base = (await import(pathToFileURL(join(dir, 'ops/ro-stack/command-gate.mjs')).href)).SERVER_SOURCES;
+    } finally { rmSync(dir, { recursive: true, force: true }); }
   }
   const eventPath = process.env.GITHUB_EVENT_PATH;
   const event = eventPath && existsSync(eventPath) ? JSON.parse(readFileSync(eventPath, 'utf8')) : {};
@@ -69,6 +70,17 @@ const scenarios = [
   ...['0', '-1', 'x', '2091 trailing'].map(line => ({ name: `invalid decision line ${line}`, current: [added], body: declaration.replace('2091', line), expected: [...invalid, 'SERVER_SOURCE_ADDED:test.added'] })),
   { name: 'indented declaration rejected', current: [added], body: ` ${declaration}`, expected: [...invalid, 'SERVER_SOURCE_ADDED:test.added'] },
   { name: 'valid plus malformed line', current: [added], body: `${declaration}\nServer-Source-Increase:`, expected: [...invalid, 'SERVER_SOURCE_ADDED:test.added'] },
+  { name: 'prefix id does not declare child source', current: [{ ...added, id: 'admin.character' }], body: declaration.replace('test.added', 'admin'), expected: ['SERVER_SOURCE_ADDED:admin.character', 'SERVER_SOURCE_DECLARATION_UNUSED:admin'] },
+  { name: 'mid-line mention is not a declaration', current: [added], body: `See the Server-Source-Increase: test.added DECISIONS.md:2091 note\n${declaration}`, expected: [] },
+  { name: 'mid-line mention alone declares nothing', current: [added], body: `See the Server-Source-Increase: test.added DECISIONS.md:2091 note`, expected: ['SERVER_SOURCE_ADDED:test.added'] },
+  { name: 'DECISIONS dot is literal', current: [added], body: declaration.replace('DECISIONS.md', 'DECISIONSxmd'), expected: [...invalid, 'SERVER_SOURCE_ADDED:test.added'] },
+  { name: 'declared source without why', current: [{ ...added, why: '' }], body: declaration, expected: ['SERVER_SOURCE_EXPIRED:test.added'] },
+  { name: 'declared source without source', current: [{ ...added, source: '' }], body: declaration, expected: ['SERVER_SOURCE_EXPIRED:test.added'] },
+  { name: 'declared source with non-date until', current: [{ ...added, until: 'tomorrow' }], body: declaration, expected: ['SERVER_SOURCE_EXPIRED:test.added'] },
+  { name: 'declared source with trailing date text', current: [{ ...added, until: '2099-11-01x' }], body: declaration, expected: ['SERVER_SOURCE_EXPIRED:test.added'] },
+  { name: 'declared source with leading date text', current: [{ ...added, until: 'x2099-11-01' }], body: declaration, expected: ['SERVER_SOURCE_EXPIRED:test.added'] },
+  // Current semantics: until < today is expired, so a source expiring today is still valid.
+  { name: 'declared source expiring today passes', current: [{ ...added, until: '2026-10-21' }], body: declaration, expected: [] },
   { name: 'ordinary body has no declaration', current: [added], body: '## Summary\nNo increase declared.', expected: ['SERVER_SOURCE_ADDED:test.added'] },
 ];
 for (const scenario of scenarios) {
@@ -122,6 +134,17 @@ test('SERVER_SOURCES event wiring and baseline route isolation mutations', { tim
   const gateUrl = new URL('../ops/ro-stack/command-gate.mjs', import.meta.url).href;
   const routeUrl = new URL('../ops/ro-stack/route-table.mjs', import.meta.url).href;
   const testUrl = import.meta.url;
+  const voiceUrl = new URL('../ops/ro-stack/dashboard/voice-message-contract.mjs', import.meta.url).href;
+  const anchor = 'base = (await import(';
+  // Mutant: the base copy of `file` re-exports the PR tree's file, as the old loader did.
+  const overwrite = file => `writeFileSync(join(dir, 'ops/ro-stack/${file}'), "export * from '" + new URL('../ops/ro-stack/${file}', import.meta.url).href + "';"); ${anchor}`;
+  const voiceEdit = [voiceUrl, "export const VOICE_ACTION = 'social_voice';", "export const VOICE_ACTION = 'social_voice_changed';"];
+  const edits = {
+    'drop-read': [[testUrl, "const prBody = process.env.GITHUB_EVENT_NAME === 'pull_request' ? event.pull_request?.body ?? '' : '';", "const prBody = '';"]],
+    'mixed-base': [[testUrl, anchor, overwrite('route-table.mjs')]],
+    'voice-const': [voiceEdit],
+    'voice-const-mixed-base': [voiceEdit, [testUrl, anchor, overwrite('dashboard/voice-message-contract.mjs')]],
+  };
   const fixtures = [
     ['declared event', 'pull_request', declaration, '', 0],
     ['missing declaration', 'pull_request', '', '', 1],
@@ -130,6 +153,8 @@ test('SERVER_SOURCES event wiring and baseline route isolation mutations', { tim
     ['missing event file', 'pull_request', declaration, 'missing-event', 1],
     ['drop declaration read', 'pull_request', declaration, 'drop-read', 1],
     ['base reads current routes', 'pull_request', declaration, 'mixed-base', 1],
+    ['PR changes a referenced constant', 'pull_request', declaration, 'voice-const', 1],
+    ['base reads current referenced constant', 'pull_request', declaration, 'voice-const-mixed-base', 0],
   ];
   try {
     for (const [name, eventName, body, mutation, status] of fixtures) {
@@ -146,13 +171,10 @@ test('SERVER_SOURCES event wiring and baseline route isolation mutations', { tim
             source = source.replace('export const NON_COMMAND_ROUTES = Object.freeze([',
               "export const NON_COMMAND_ROUTES = Object.freeze([\\n  entry('POST', '/api/source-fixture', 'fixture', 'fixture:1', { serverSource: 'test.added' }),");
           }
-          if (url === ${JSON.stringify(testUrl)} && ${JSON.stringify(mutation)} === 'drop-read') {
-            source = source.replace("const prBody = process.env.GITHUB_EVENT_NAME === 'pull_request' ? event.pull_request?.body ?? '' : '';", "const prBody = '';");
-            console.log('MUTANT_APPLIED drop-read');
-          }
-          if (url === ${JSON.stringify(testUrl)} && ${JSON.stringify(mutation)} === 'mixed-base') {
-            source = source.replace("spec === './route-table.mjs' ? routeUrl : new URL(spec, origin).href", 'new URL(spec, origin).href');
-            console.log('MUTANT_APPLIED mixed-base');
+          for (const [target, from, to] of ${JSON.stringify(edits[mutation] ?? [])}) if (url === target) {
+            if (!source.includes(from)) throw new Error('MUTANT_ANCHOR_DRIFT');
+            source = source.replace(from, () => to);
+            console.log('MUTANT_APPLIED');
           }
           return { ...loaded, source };
         } });`;
@@ -167,9 +189,10 @@ test('SERVER_SOURCES event wiring and baseline route isolation mutations', { tim
       assert.doesNotMatch(output, /SyntaxError|ReferenceError|testTimeoutFailure|cancelledByParent/);
       assert.equal(child.status, status, `${name}\n${output}`);
       if (mutation === 'mixed-base') assert.match(output, /SERVER_SOURCE_UNKNOWN/);
+      else if (mutation === 'voice-const') assert.match(output, /SERVER_SOURCE_ACTION:social.voice:social_voice_changed/);
       else if (status === 1) assert.match(output, /SERVER_SOURCE_ADDED:test.added/);
-      if (mutation === 'drop-read' || mutation === 'mixed-base') assert.match(output, /MUTANT_APPLIED/);
-      console.log(`${mutation === 'drop-read' || mutation === 'mixed-base' ? 'KILLED' : 'EVENT'} ${name} rc=${child.status}`);
+      if (edits[mutation]) assert.match(output, /MUTANT_APPLIED/);
+      console.log(`${edits[mutation] ? 'KILLED' : 'EVENT'} ${name} rc=${child.status}`);
     }
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
