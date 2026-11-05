@@ -1,6 +1,6 @@
 // Runtime non-command register and the legacy static-scan projection. Sources are pinned to G0 base 39efee1e9.
 const route = (key, why, extra = {}) => Object.freeze({ key, why, ...extra });
-const DEBT = { queues: true, owner: 'W-GATE', until: '2026-11-06' }; // the row appears when the gate does (a G reason): W-GATE due 11-06
+const DEBT = { queues: true, owner: 'W-GATE', until: '2026-11-17' }; // D64: follows W-GATE by followsExtension (the row appears when the gate does)
 export const NOT_COMMAND_ROUTES = Object.freeze([
   route('POST /api/admin/local-player-sessions', 'local admin login: opens a loopback-only player session; changes no game state'),
   route('POST /api/admin/support-sessions', 'admin surface: opens a support session; changes no game state'),
@@ -35,7 +35,7 @@ export const NOT_COMMAND_ROUTES = Object.freeze([
   route('POST /api/characters', 'creates the character: account/character lifecycle like POST /api/account (rAthena char-server CH_MAKE_CHAR, char_clif.cpp:1251, never a map-server command); the SERVER_AGENT claim and first hunt it queues are server-built and admitted only as char.bootstrap', { serverSource: 'char.bootstrap' }),
   route(String.raw`POST regex:^\/api\/admin\/characters\/(\d{1,10})\/agent\/(autonomy|farm)$`, 'admin surface: claim / farm of one character through runAdminAgentAction (rAthena GM commands: atcommand.cpp:11943 is_atcommand, a privileged table apart from the player packets); its claim_agent / farm writes are server-built and admitted only as admin.agent', { serverSource: 'admin.agent', members: ['/api/admin/characters/:id/agent/autonomy', '/api/admin/characters/:id/agent/farm'] }),
   route('ANY /api/state', 'state snapshot read with no method test; QUEST_PAGE only projects existing state'),
-  route('POST /api/social/voice','voice message upload: stores the file, then queues social_voice through the injected queueOwnershipCommand (voice-message-service.mjs:89). m3: the write is already social.voice (SERVER_SOURCES, J3, due 11-17); this debt keeps the W-GATE day because the ratchet refuses a later date', DEBT),
+  route('POST /api/social/voice','voice message upload: stores the file, then queues social_voice through the injected queueOwnershipCommand (voice-message-service.mjs:89). m3: the write is already social.voice (SERVER_SOURCES, J3, due 11-17); D64 followsExtension keeps this debt on the W-GATE day', DEBT),
 ]);
 
 const WRITE_METHODS = ['POST', 'PUT', 'PATCH', 'DELETE'];
