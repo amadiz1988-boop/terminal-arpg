@@ -8,7 +8,14 @@ import { readAppearance } from './lib/ro-appearance-consumer.mjs';
 import { inventoryMaps, selectColorAssets, jobKey } from './lib/ro-appearance-inventory.mjs';
 import { chooseVariant, variantFile, sourceRecord } from './lib/ro-appearance-source.mjs';
 
-const args = Object.fromEntries(Array.from({ length: (process.argv.length - 2) / 2 }, (_, i) => [process.argv[2 + i * 2].replace(/^--/, ''), process.argv[3 + i * 2]]));
+// --raw-v3 is a flag; every other option retains the legacy --key value spelling.
+const tokens = process.argv.slice(2), rawV3 = tokens.includes('--raw-v3');
+if (rawV3) tokens.splice(tokens.indexOf('--raw-v3'), 1);
+const args = Object.fromEntries(Array.from({ length: tokens.length / 2 }, (_, i) => [tokens[i * 2].replace(/^--/, ''), tokens[1 + i * 2]]));
+if (rawV3) {
+  const { runRawBuild } = await import('./lib/ro-appearance-raw-source.mjs');
+  await runRawBuild(args); process.exit(0);
+}
 if (args.shard || args.assemble) {
   const { runInventoryBuild } = await import('./lib/ro-appearance-inventory.mjs');
   await runInventoryBuild(args); process.exit(0);

@@ -165,7 +165,7 @@ export async function runLobbyStageChecks({transform = (_p, text) => text, shotD
           assert.ok(await last.evaluate(e => { const r = e.getBoundingClientRect(); return e.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)); }), `PWA inset ${inset}: the last sin remains hit-testable after scrolling`);
           console.log('PWA-LIST', JSON.stringify({inset, ...geometry}));
         }
-      } finally { await context.close(); }
+      } finally { try { await context.unrouteAll({ behavior: 'ignoreErrors' }); } finally { await context.close(); } }
     }
 
     for (const vp of viewports) {
@@ -218,7 +218,7 @@ export async function runLobbyStageChecks({transform = (_p, text) => text, shotD
         await page.evaluate(() => document.querySelector('#game .tabs [data-tab="hunt"]').click());
         await page.locator('#hunt.active').waitFor();
         assert.equal(await page.locator('.lobby-cutout').count(), 0, label + 'on another tab the cutout is gone');
-        await context.close();
+        try { await context.unrouteAll({ behavior: 'ignoreErrors' }); } finally { await context.close(); }
       }
       // No requestVideoFrameCallback: no cutout at all (not even requested); the film and the UI step-back are as before.
       // A sin without shockCutout, a malformed one and one that fails to load: no cutout, the film still plays.
@@ -243,7 +243,7 @@ export async function runLobbyStageChecks({transform = (_p, text) => text, shotD
         assert.equal(await page.locator('.lobby-cutout').count(), 0, label + `${name}: no cutout in the page`);
         assert.equal(requested.length, loadFails ? 1 : 0, label + `${name}: ${loadFails ? 'asked for the cutout once' : 'never asked for a cutout'}`);
         assert.equal((await film(page)).id, id, label + `${name}: the film is still there`);
-        await context.close();
+        try { await context.unrouteAll({ behavior: 'ignoreErrors' }); } finally { await context.close(); }
       }
 
       // ---- every sin: a cutout over the shock segment, depth separation with it (film steps back, cutout stays), none after the return ----
@@ -275,7 +275,7 @@ export async function runLobbyStageChecks({transform = (_p, text) => text, shotD
         assert.ok(l.recede && +l.k > 0 && +l.k < 1, label + id + ': 150 ms before the return the film is coming back (k=' + l.k + ')');
         await park(page, 7.4); l = await look();
         assert.ok(!l.cutout.shown && !l.recede && l.scale === 'none' && l.filter === 'none' && l.k === '', label + id + ': after the return the film is as before and the cutout is gone');
-        await context.close();
+        try { await context.unrouteAll({ behavior: 'ignoreErrors' }); } finally { await context.close(); }
       }
       // No cutout, no depth separation: a sin whose layout has none is not set back.
       {
@@ -285,7 +285,7 @@ export async function runLobbyStageChecks({transform = (_p, text) => text, shotD
         await page.waitForFunction(() => document.querySelector('.lobby-stage video').readyState >= 2);
         await park(page, 6.0);
         assert.deepEqual(await page.evaluate(() => { const v = document.querySelector('.lobby-stage video'); return [v.classList.contains('lobby-film-recede'), getComputedStyle(v).scale, getComputedStyle(v).filter]; }), [false, 'none', 'none'], label + 'a sin without a cutout is not set back');
-        await context.close();
+        try { await context.unrouteAll({ behavior: 'ignoreErrors' }); } finally { await context.close(); }
       }
 
       // The cutout lays over the page without touching the cover frame: the video is framed exactly as when there is no cutout.
@@ -297,7 +297,7 @@ export async function runLobbyStageChecks({transform = (_p, text) => text, shotD
         await park(page, 6.0);
         assert.equal(await page.locator('.lobby-cutout').count(), 0, label + 'no cutout in the page for the comparison');
         assert.deepEqual(framedWithCutout, await framing(page), label + 'the video is framed the same with and without the cutout (the cutout never changes the cover scale or position)');
-        await context.close();
+        try { await context.unrouteAll({ behavior: 'ignoreErrors' }); } finally { await context.close(); }
       }
 
       // ---- default rotation, menu list, pin, remember --------------------------------------------------------------------------
@@ -362,7 +362,7 @@ export async function runLobbyStageChecks({transform = (_p, text) => text, shotD
         await login();
         await showing(page, 'wrath');
         assert.equal((await film(page)).id, 'wrath', label + 'pinned film survives a reload and another weekday');
-        await context.close();
+        try { await context.unrouteAll({ behavior: 'ignoreErrors' }); } finally { await context.close(); }
       }
 
       // ---- bad or throwing storage falls back to the rotation ---------------------------------------------------------------
@@ -375,7 +375,7 @@ export async function runLobbyStageChecks({transform = (_p, text) => text, shotD
           await showing(page, 'sloth');
           assert.equal((await film(page)).id, 'sloth', label + `bad stored value ${raw} falls back to today's rotation`);
         }
-        await context.close();
+        try { await context.unrouteAll({ behavior: 'ignoreErrors' }); } finally { await context.close(); }
       }
       {
         const key = KEY;
@@ -387,7 +387,7 @@ export async function runLobbyStageChecks({transform = (_p, text) => text, shotD
         await pin(page, '七大罪', '憤怒');
         await showing(page, 'wrath');
         assert.equal((await film(page)).id, 'wrath', label + 'a storage that throws on read and write still lets the player switch for this page');
-        await context.close();
+        try { await context.unrouteAll({ behavior: 'ignoreErrors' }); } finally { await context.close(); }
       }
 
       // ---- leaving the lobby releases the film, coming back mounts again; the eye ----------------------------------------------
@@ -431,7 +431,7 @@ export async function runLobbyStageChecks({transform = (_p, text) => text, shotD
         const back = await film(page);
         assert.ok(back.src, label + 'coming back mounts a fresh film');
         assert.deepEqual(await bodyClasses(page), ['lobby-live'], label + 'the eye state is not kept when the lobby is left');
-        await context.close();
+        try { await context.unrouteAll({ behavior: 'ignoreErrors' }); } finally { await context.close(); }
       }
 
       // ---- shock segment: the UI steps back from shockAt to returnAt (sins only) ---------------------------------------------
@@ -500,7 +500,7 @@ export async function runLobbyStageChecks({transform = (_p, text) => text, shotD
           await page.mouse.click(vp.width / 2, vp.height / 2);
           await page.waitForFunction(() => document.body.classList.contains('lobby-shock-back'), null, {timeout: 10000});
         }
-        await context.close();
+        try { await context.unrouteAll({ behavior: 'ignoreErrors' }); } finally { await context.close(); }
       }
 
       // ---- legacy groups explicitly listed under guardians: third-layer labels, singleton folders, the pool ---------------------
@@ -518,7 +518,7 @@ export async function runLobbyStageChecks({transform = (_p, text) => text, shotD
         await item(page, '五疼遊戲').click();
         assert.deepEqual(await saved(page), {sin: 'card-alchemist'}, label + 'only tapping the singleton character pins its compatible version id');
         assert.ok(await page.locator('.lobby-flyout').isHidden(), label + 'choosing the singleton character folds the flyout');
-        await context.close();
+        try { await context.unrouteAll({ behavior: 'ignoreErrors' }); } finally { await context.close(); }
       }
       // a stored choice that points at a showcase that is not listed reads as nothing chosen (the weekday sin)
       {
@@ -526,7 +526,7 @@ export async function runLobbyStageChecks({transform = (_p, text) => text, shotD
         await login();
         await showing(page, 'envy');
         assert.equal((await film(page)).id, 'envy', label + 'a stored valkyrie (no longer listed) plays the weekday default');
-        await context.close();
+        try { await context.unrouteAll({ behavior: 'ignoreErrors' }); } finally { await context.close(); }
       }
       // ---- NPC showcases do not step back (only the seven sins have the shock segment contract) -------------------------------
       {
@@ -537,7 +537,7 @@ export async function runLobbyStageChecks({transform = (_p, text) => text, shotD
         const npc = await page.evaluate(() => ({t: document.querySelector('.lobby-stage video').currentTime, classes: [...document.body.classList].filter(c => c.startsWith('lobby-'))}));
         assert.ok(npc.t >= 5.5 && npc.t < 7.35, label + 'Valkyrie is inside its own shock segment');
         assert.deepEqual(npc.classes, ['lobby-live'], label + 'an NPC shock segment does not push the UI back');
-        await context.close();
+        try { await context.unrouteAll({ behavior: 'ignoreErrors' }); } finally { await context.close(); }
       }
 
       // ---- damaged manifest: the list is the NPCs only, the stage stays empty, nothing stands in --------------------------------
@@ -551,9 +551,12 @@ export async function runLobbyStageChecks({transform = (_p, text) => text, shotD
         await login();
         await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
         assert.deepEqual(await stage(page), {mode: 'npc', children: 0, media: 0}, label + `manifest ${name}: a pinned sin gives an empty stage, not another film`);
-        await context.close();
+        try { await context.unrouteAll({ behavior: 'ignoreErrors' }); } finally { await context.close(); }
       }
     }
     assert.deepEqual(errors, [], 'no page errors');
-  } finally { fixture.server.close(); await browser.close(); }
+  } finally {
+    try { for (const open of browser.contexts()) await open.unrouteAll({ behavior: 'ignoreErrors' }); }
+    finally { fixture.server.close(); await browser.close(); }
+  }
 }

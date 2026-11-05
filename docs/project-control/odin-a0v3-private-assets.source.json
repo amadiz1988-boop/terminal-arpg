@@ -1,0 +1,129 @@
+{
+  "schema": "odin-a0v3-private-assets-source/1",
+  "scope": "Preserved machine-produced metadata only; not full-asset revalidation or deployment approval.",
+  "dep2": {
+    "privateEvidence": "r3b-dep2-manifest.json",
+    "sha256": "a583b01db054e84b703305e6143f8cfe476d268dc48cdf98ed20854e6ba4265b",
+    "runtimeRoot": "ro/client/appearance",
+    "rootRel": "root.41760ab451181635.json",
+    "rootUrl": "/ro/client/appearance/root.41760ab451181635.json",
+    "root": {
+      "path": "root.41760ab451181635.json.br",
+      "bytes": 7028,
+      "sha256": "048b62cc9cb286f5c079a3ec0136e68f1a71f7f63e1a2ee10e3aaf43d7c3c716",
+      "decodedBytes": 30309,
+      "decodedSha256": "41760ab45118163554c0e0e478f3cb13e8ef4bfb71158e6496a4407e3f574cd4"
+    },
+    "fileCount": 62975,
+    "totalBytes": 362005455,
+    "objectCount": 62605,
+    "legacy": {
+      "fileCount": 32315,
+      "totalBytes": 226603972,
+      "allBytesEqual": true
+    },
+    "added": {
+      "fileCount": 30660,
+      "totalBytes": 135401483,
+      "rawShards": 255,
+      "raw": {
+        "act": {
+          "files": 25071,
+          "bytes": 101400174,
+          "decodedBytes": 1263313852
+        },
+        "spr": {
+          "files": 4522,
+          "bytes": 32776972,
+          "decodedBytes": 225764453
+        },
+        "pal": {
+          "files": 811,
+          "bytes": 401838,
+          "decodedBytes": 830464
+        }
+      },
+      "objects": {
+        "fileCount": 30404,
+        "totalBytes": 134578984
+      },
+      "shards": {
+        "fileCount": 255,
+        "totalBytes": 815471
+      }
+    },
+    "fileSetSha256": "c99cf28f39d55461887df95f2a354fd7f93f6b5189d300433c5a48dca645b945",
+    "addedSetSha256": "e40bd7e7c522f627f7ab74b5fde9be8a139a1a19858ff5ce80789f267697230e",
+    "boundsVerification": {
+      "pass": false,
+      "strictRejectedPairs": 48,
+      "testedActSprPairs": 29259,
+      "passedActSprPairs": 29211,
+      "strictSprites": 4522,
+      "independentSpriteFrames": 86124,
+      "sourcePathsShaVerified": 39465,
+      "allLegacyBytesCompared": 32315
+    },
+    "deferred": [
+      {
+        "assets": [
+          "head:2308:male"
+        ],
+        "sha256": "fa421ed941179adf5070465f7bc1af443f5625254d46042d229efe60183d5ced",
+        "sourceBytes": 16117968,
+        "encodedBytes": 3453467,
+        "compressedSha256": "872b3ca925bd6383419f88702099428ed7f340339c44aeb0b19a9ab506557745",
+        "excluded": true
+      },
+      {
+        "assets": [
+          "head:2308:female"
+        ],
+        "sha256": "6345fb309e0618204aaf2e1f48fb4b4473ebbf999997faa0c8fc1bd7bbd2d42d",
+        "sourceBytes": 16117968,
+        "encodedBytes": 3453566,
+        "compressedSha256": "8221e8a7d855206630e335f585168e9288280230ebbbbc5a082b6e629f90c35e",
+        "excluded": true
+      },
+      {
+        "assets": [
+          "head:2309:male"
+        ],
+        "sha256": "fc99f24422faf9a22c8aa642bc8cd133b48ec81c4880607054337cade42750dd",
+        "sourceBytes": 16117968,
+        "encodedBytes": 3390079,
+        "compressedSha256": "e3c3517440da9bcf7f6e14a9fcb9137550343b9536566dda9895021f494c06e5",
+        "excluded": true
+      },
+      {
+        "assets": [
+          "head:2309:female"
+        ],
+        "sha256": "bfcae92fed06dbf16738ff72c76c92c001211ac1969fbefec30c34ed43e9190b",
+        "sourceBytes": 16117968,
+        "encodedBytes": 3390181,
+        "compressedSha256": "2a4088a31fac2743c19cb20de27a6070e251bf56aa28d7113bf5fde9e91964ac",
+        "excluded": true
+      }
+    ]
+  },
+  "boundsEvidence": {
+    "privateEvidence": "r4-parser-rejects.json",
+    "sha256": "b3c97e4b60dba8ebb920e2798aed5cde3caa11ed7a6c592e1ede9945fd43bdf9",
+    "rootRel": "root.41760ab451181635.json",
+    "checkedPairs": 29259,
+    "passedPairs": 29259,
+    "rejectCount": 0,
+    "skippedPairCount": 47,
+    "skippedLayersTotal": 2688
+  },
+  "historicalGenerator": {
+    "command": "node --max-old-space-size=1024 r3b-record.mjs",
+    "helperSha256": "d04d59dd6b3875e8a024a4cbf692032ebb7e584d17bce63cc4258ca63843cc3f",
+    "producer": "scripts/build-ro-appearance.mjs --raw-v3 (existing runRawBuild API)",
+    "producerSha256": "ea5baa32e05a0abbddd0d303b8ad77d16ea62c9cf426b3322623db323b48822d",
+    "sourceSelectorSha256": "2ef17bc885653aa497ff3b7a1ef5ae29fe305ceee63162ea54558e4dfed6240e",
+    "statusCommand": "node r4-record.mjs",
+    "statusHelperSha256": "34051461ec11ba01137755c63ac41320c74b41ea1265f7aa5120319c56f5c1cc"
+  }
+}

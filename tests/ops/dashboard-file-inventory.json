@@ -75,6 +75,12 @@
     "path": "appearance-paperdoll.mjs",
     "kind": "前端需要"
   },
+  { "path": "appearance-raw-binary.mjs", "kind": "前端需要" },
+  { "path": "appearance-raw-loader.mjs", "kind": "前端需要" },
+  { "path": "appearance-raw-program.mjs", "kind": "前端需要" },
+  { "path": "appearance-raw-runtime.mjs", "kind": "前端需要" },
+  { "path": "appearance-raw-schema.mjs", "kind": "前端需要" },
+  { "path": "appearance-raw-worker.mjs", "kind": "前端需要" },
   {
     "path": "appearance-static.mjs",
     "kind": "伺服器專用"
@@ -321,6 +327,10 @@
   },
   {
     "path": "deployment-status-read-model.mjs",
+    "kind": "伺服器專用"
+  },
+  {
+    "path": "effect-table.generated.mjs",
     "kind": "伺服器專用"
   },
   {

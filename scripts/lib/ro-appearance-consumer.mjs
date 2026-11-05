@@ -231,8 +231,10 @@ function range(value, label) {
   integer(value[1], value[0], Number.MAX_SAFE_INTEGER, `${label} hi`);
 }
 function rootDescriptors(root) {
-  keys(root, ['schema', 'assetSet', 'client', 'generator', 'profile', 'jobs', 'jobMap', 'hairMap', 'shards', 'limits'], [], 'root');
-  check(['ro-appearance-root-v1', 'ro-appearance-root-v2'].includes(root.schema) && root.generator === 'ro-appearance-gen-v1', 'root schema/generator mismatch');
+  const rawV3 = root.schema === 'ro-appearance-root-v3';
+  keys(root, ['schema', 'assetSet', 'client', 'generator', 'profile', 'jobs', 'jobMap', 'hairMap', 'shards', 'limits', ...(rawV3 ? ['raw'] : [])], [], 'root');
+  check(['ro-appearance-root-v1', 'ro-appearance-root-v2', 'ro-appearance-root-v3'].includes(root.schema) && root.generator === 'ro-appearance-gen-v1', 'root schema/generator mismatch');
+  if (rawV3) check(Array.isArray(root.raw) && root.raw.length > 0, 'v3 raw descriptors required');
   check(/^[0-9a-f]{64}$/.test(root.assetSet) && /^[0-9a-f]{64}$/.test(root.client), 'invalid assetSet/client fingerprint');
   equalShape(root.profile, PROFILE, 'profile');
   limitsPolicy(root.limits, true);
@@ -246,7 +248,7 @@ function rootDescriptors(root) {
     record(table, 'hairMap table');
     for (const [id, style] of Object.entries(table)) { numericKey(id, 'hairMap'); integer(style, 1, Number.MAX_SAFE_INTEGER, 'hairMap style'); }
   };
-  if (root.schema === 'ro-appearance-root-v2') {
+  if (root.schema !== 'ro-appearance-root-v1') {
     keys(root.hairMap, ['M', 'F'], [], 'hairMap');
     for (const table of Object.values(root.hairMap)) validateHairMap(table);
   } else validateHairMap(root.hairMap);
@@ -282,7 +284,7 @@ export function lookupHairStyle(root, sex, lookId) {
   check(sex === 'male' || sex === 'female', 'invalid hair sex');
   integer(lookId, 0, Number.MAX_SAFE_INTEGER, 'hair lookId');
   rootDescriptors(root);
-  const table = root.schema === 'ro-appearance-root-v2' ? root.hairMap[sex === 'male' ? 'M' : 'F'] : root.hairMap;
+  const table = root.schema !== 'ro-appearance-root-v1' ? root.hairMap[sex === 'male' ? 'M' : 'F'] : root.hairMap;
   return own(table, lookId) ? table[lookId] : undefined;
 }
 
@@ -365,7 +367,7 @@ function shardReferences(shard, descriptor, limits) {
  * All shards are inspected to verify assetSet. Only explicit shardRels form a first-paint request.
  * This reference reader deliberately has no runtime cache, LRU, fetch, or fallback policy.
  */
-export async function readAppearance(store, rootRel, { expectedRoot = rootRel, shardRels } = {}) {
+export async function readAppearance(store, rootRel, { expectedRoot = rootRel, shardRels, raw = true, rawShardRels } = {}) {
   check(rootRel === expectedRoot, 'root generation mismatch');
   pathKind(rootRel, 'root');
   const rootFile = await stored(store, rootRel, ROOT_MAX, INDEX_OUTPUT_MAX);
@@ -413,5 +415,10 @@ export async function readAppearance(store, rootRel, { expectedRoot = rootRel, s
     const meta = objects.get(entry.obj).meta;
     check(dir === undefined ? meta.v === 1 : meta.v === 2 && meta.dir === dir && meta.group === names[0], 'reference direction does not match pack');
   }
-  return { root, shards, objects, decodedBytes };
+  const loaded = { root, shards, objects, decodedBytes };
+  if (root.schema === 'ro-appearance-root-v3' && raw) {
+    const { readRawAppearance } = await import('./ro-appearance-raw-consumer.mjs');
+    return readRawAppearance(store, rootRel, { legacy: loaded, rawShardRels, indexEncodedLength: firstPaintBytes });
+  }
+  return loaded;
 }
