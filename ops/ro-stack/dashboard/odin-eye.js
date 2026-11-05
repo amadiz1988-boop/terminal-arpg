@@ -234,7 +234,7 @@
     const makeCanvas = options.makeCanvas ?? ((w, h) => { const c = doc.createElement('canvas'); c.width = Math.max(1, Math.ceil(w)); c.height = Math.max(1, Math.ceil(h)); return c; });
     const source = { live: options.live ?? (() => null), selfId: options.selfId ?? (() => null), observed: options.observed ?? (() => true), position: options.position ?? (() => null), map: options.map ?? (() => null), hero: options.hero ?? (() => null) };
     const reduceMotion = () => { try { return Boolean(root.matchMedia?.('(prefers-reduced-motion: reduce)').matches); } catch { return false; } };
-    const st = { opened: false, wanted: false, destroyed: false, t0: -1e9, closeAt: null, field: null, tex: null, frame: null, under: null, over: null, damage: null, damageSize: '', post: null, observer: null, resize: null, taken: [], flyers: [], dust: [], debris: [], runes: [], lastR: 0, lastKill: -1e9, heroAt: -1e9, hero: null, heroLoading: null, size: '', dpr: 1, frames: 0, mask: '' };
+    const st = { opened: false, wanted: false, destroyed: false, t0: -1e9, closeAt: null, field: null, tex: null, frame: null, under: null, over: null, fx: null, damage: null, damageSize: '', post: null, observer: null, resize: null, taken: [], flyers: [], dust: [], debris: [], runes: [], lastR: 0, lastKill: -1e9, heroAt: -1e9, hero: null, heroLoading: null, size: '', dpr: 1, frames: 0, mask: '' };
     let motionAt = 0, motionValue = 0, motionRate = 1;
     const motionEnd = () => st.field.collapseMs + 1000;
     const progress = (t) => Math.max(0, Math.min(motionEnd(), motionValue + (t - motionAt) * motionRate));
@@ -285,7 +285,16 @@
       st.dpr = Math.min(2, Math.max(1, root.devicePixelRatio || 1));
       st.under ??= layer('odin-eye-under');
       st.over ??= layer('odin-eye-over');
-      for (const c of [st.under, st.over]) {
+      // Same stacking plane as the world canvas, under the numbers and the LOG; the browser composites it (RBL has no 2D copy step).
+      if (!st.fx && fx?.canvas) {
+        st.fx = fx.canvas;
+        st.fx.className = 'odin-eye-layer odin-eye-fx';
+        st.fx.setAttribute('aria-hidden', 'true');
+        st.fx.style.pointerEvents = 'none';
+        st.under.after?.(st.fx);
+      }
+      for (const c of [st.under, st.over, st.fx]) {
+        if (!c) continue;
         Object.assign(c.style, { left: `${m.left}px`, top: `${m.top}px`, width: `${m.w}px`, height: `${m.h}px` });
         const cw = Math.round(m.w * st.dpr), ch = Math.round(m.h * st.dpr);
         if (c.width !== cw) c.width = cw;
@@ -293,6 +302,7 @@
         c.hidden = false;
       }
       prepareDamage(m, key);
+      if (st.fx) st.fx.style.clipPath = st.damage.style.clipPath;
       return true;
     }
     const { prepareDamage, projectDamage, hideDamage, damageMask } = root.roOdinEyeDamage.create({
@@ -305,12 +315,6 @@
       },
       playEffect: (wav, tick, valid) => options.playEffect?.(wav, tick, () => st.opened && visible() && valid()),
     });
-    function drawFx(ctx, beforeEntities) {
-      if (!fx || !st.opened) return;
-      ctx.save(); ctx.translate(-st.field.win.x / ZM, -st.field.win.y / ZM);
-      fx.draw(ctx, beforeEntities);
-      ctx.restore();
-    }
     // #log 遮罩：靜態碎片遮罩 ∪ 震波前沿外圈；崩解中前沿往外推、復原時往內收。
     function applyMask(t) {
       const f = st.field;
@@ -320,6 +324,12 @@
       const value = R >= f.maxDist + 40 && st.closeAt === null ? base : `${base}, radial-gradient(circle at ${f.W}px 0px, transparent ${Math.max(0, R).toFixed(1)}px, #000 ${(Math.max(0, R) + 1).toFixed(1)}px)`;
       setMask(value);
       damageMask(R); // Intersection of revealed triangles and the exact LOG reveal front; reused rAF, no new clock.
+      if (st.fx && st.damage) {
+        st.fx.hidden = !st.opened; // FX is revealed exactly like the numbers.
+        if (st.fx.style.maskImage !== st.damage.style.maskImage) {
+          for (const key of ['maskImage', 'webkitMaskImage', 'maskSize', 'webkitMaskSize', 'maskRepeat', 'webkitMaskRepeat']) st.fx.style[key] = st.damage.style[key];
+        }
+      }
     }
     function setMask(value) {
       if (st.mask === value) return;
@@ -375,7 +385,6 @@
       if (!live || !self) return;
       const rel = (key, e) => { const p = safe(() => source.position(key)) ?? e; return { x: (Number(p?.x) - Number(self.x)) * CELL, y: FEET - (Number(p?.y) - Number(self.y)) * CELL }; };
       const inView = (p) => Number.isFinite(p.x) && Number.isFinite(p.y) && Math.abs(p.x) <= ext && Math.abs(p.y) <= ext;
-      drawFx(ctx, true);
       if (observed) {
         ctx.font = '5px "Noto Sans TC","Microsoft JhengHei",sans-serif';
         for (const pl of Array.isArray(live.players) ? live.players : []) {
@@ -391,7 +400,6 @@
         }
       }
       hero(ctx, t);
-      drawFx(ctx, false);
     }
     function marker(ctx, x, y, col) {
       ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(x, y + 2, 6, 2, 0, 0, TAU); ctx.fill();
@@ -618,7 +626,7 @@
         motionAt = now(); motionValue = motionEnd(); motionRate = 1;
         for (const d of st.debris) d.born = breakT(d.s);
       }
-      for (const c of [st.under, st.over]) if (c) c.hidden = true;
+      for (const c of [st.under, st.over, st.fx]) if (c) c.hidden = true;
       hideDamage();
       setMask('');
       if (st.frame !== null) (options.cancelAnimationFrame ?? root.cancelAnimationFrame?.bind(root))?.(st.frame);
@@ -639,7 +647,11 @@
       const th = theme(t);
       paintButton(th);
       applyMask(t);
-      fx?.update(t, log.offsetWidth / ZM, log.offsetHeight / ZM);
+      if (st.opened) {
+        fx?.update(t, log.offsetWidth / ZM, log.offsetHeight / ZM);
+        fx?.draw(true);
+        fx?.draw(false);
+      }
       drawUnder(t, th);
       drawOver(t, th);
       captureText(t);
@@ -725,6 +737,7 @@
       reverseShatter(now(), false);
       st.opened = false; st.closeAt = now(); st.flyers.length = 0;
       hideDamage();
+      if (st.fx) st.fx.hidden = true;
       win.dataset.odinEye = 'closing';
       postEnd();
       paintButton(null);
@@ -739,6 +752,7 @@
       st.flyers.length = st.dust.length = st.debris.length = st.runes.length = 0;
       if (st.field) for (const s of st.field.shards) s.broken = false;
       for (const c of [st.under, st.over]) if (c) { c.hidden = true; c.getContext?.('2d')?.clearRect(0, 0, c.width, c.height); }
+      if (st.fx) st.fx.hidden = true;
       hideDamage();
       setMask('');
       win.classList.remove('odin-eye-open');
@@ -750,8 +764,8 @@
       st.destroyed = true; st.wanted = false;
       finishClose(); fx?.destroy();
       button.removeEventListener?.('click', toggle);
-      for (const node of [st.under, st.over, st.damage]) node?.remove?.();
-      st.under = st.over = st.damage = st.field = st.tex = null;
+      for (const node of [st.under, st.over, st.fx, st.damage]) node?.remove?.();
+      st.under = st.over = st.fx = st.damage = st.field = st.tex = null;
       st.hero = null;
       for (const rec of images.values()) rec.img.onload = rec.img.onerror = null;
       images.clear();

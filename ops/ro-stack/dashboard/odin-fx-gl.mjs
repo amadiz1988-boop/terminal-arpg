@@ -1,4 +1,4 @@
-// Classic defer entry. Offscreen WebGL2 only; no Canvas2D imitation of RO's quads.
+// Classic defer entry. A visible transparent WebGL2 layer, as RBL draws straight to its GL canvas; never composited into 2D.
 (() => {
   'use strict';
   const VERTEX = `#version 300 es
@@ -19,12 +19,13 @@
     void main() { outColor = texture(uTexture, vUv) * uColor; }`;
   const UV = [0, 0, 1, 0, 0, 1, 1, 1];
 
-  function create({ makeCanvas, diagnose = () => {} } = {}) {
+  function create({ makeCanvas, diagnose = () => {}, maxBytes = Infinity } = {}) {
     let canvas = null, gl = null, enabled = false, destroyed = false;
     let program = null, buffer = null, vao = null, viewport, color, sampler;
+    let usedBytes = 0, bound = null, dirty = false, sceneWidth = 0, sceneHeight = 0;
     const textures = new Map(), vertices = new Float32Array(16);
     const counts = { texturesCreated: 0, texturesDeleted: 0, programsCreated: 0,
-      programsDeleted: 0, buffersCreated: 0, buffersDeleted: 0, draws: 0, composites: 0 };
+      programsDeleted: 0, buffersCreated: 0, buffersDeleted: 0, draws: 0, evicted: 0 };
     const required = ['createVertexArray', 'bindVertexArray', 'deleteVertexArray', 'createShader',
       'shaderSource', 'compileShader', 'getShaderParameter', 'deleteShader', 'createProgram',
       'attachShader', 'linkProgram', 'getProgramParameter', 'deleteProgram', 'getAttribLocation',
@@ -45,11 +46,12 @@
       gl.DST_COLOR, gl.ONE_MINUS_DST_COLOR, gl.SRC_ALPHA_SATURATE, null, null,
       gl.CONSTANT_COLOR, gl.ONE_MINUS_CONSTANT_ALPHA, gl.ONE_MINUS_CONSTANT_COLOR, gl.CONSTANT_ALPHA] : [];
 
-    function releaseIdle() {
-      if (!gl || textures.size) return;
+    function releaseProgram() {
+      if (!gl) return;
       if (buffer) { gl.deleteBuffer(buffer); buffer = null; counts.buffersDeleted++; }
       if (vao) { gl.deleteVertexArray(vao); vao = null; }
       if (program) { gl.deleteProgram(program); program = null; counts.programsDeleted++; }
+      sceneWidth = sceneHeight = 0;
     }
     function shader(type, source) {
       const result = gl.createShader(type);
@@ -82,22 +84,35 @@
         gl.enableVertexAttribArray(uv); gl.vertexAttribPointer(uv, 2, gl.FLOAT, false, 16, 8);
         viewport = gl.getUniformLocation(program, 'uViewport'); color = gl.getUniformLocation(program, 'uColor');
         sampler = gl.getUniformLocation(program, 'uTexture');
+        // This context has exactly one program, geometry and texture unit: state is fixed once, not per frame.
+        gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.enable(gl.BLEND); gl.blendEquation(gl.FUNC_ADD);
+        gl.useProgram(program); gl.activeTexture(gl.TEXTURE0); gl.uniform1i(sampler, 0); gl.clearColor(0, 0, 0, 0);
         return true;
       } catch (error) {
-        releaseIdle(); enabled = false; diagnose('webgl2', error.message); return false;
+        releaseProgram(); enabled = false; diagnose('webgl2', error.message); return false;
       } finally { if (vs) gl.deleteShader(vs); if (fs) gl.deleteShader(fs); }
     }
-    function retain(key, image) {
-      if (!enabled || destroyed) return null;
-      const existing = textures.get(key);
-      if (existing) { existing.refs++; return existing.texture; }
+    function drop(key, entry) {
+      gl.deleteTexture(entry.texture); counts.texturesDeleted++; textures.delete(key); usedBytes -= entry.bytes;
+      if (bound === entry.texture) bound = null;
+    }
+    // Upload owns the byte budget. Only a texture no live effect references may be evicted (least recently used first).
+    function upload(key, image, tick) {
       if (!prepare()) return null;
+      const bytes = Math.max(1, image?.naturalWidth || image?.width || 1) * Math.max(1, image?.naturalHeight || image?.height || 1) * 4;
+      if (bytes > maxBytes) { diagnose('texture-budget', key); return null; }
+      while (usedBytes + bytes > maxBytes) {
+        let oldestKey = null, oldest = null;
+        for (const [name, entry] of textures) if (!entry.refs && (!oldest || entry.lastUsed < oldest.lastUsed)) { oldestKey = name; oldest = entry; }
+        if (!oldest) { diagnose('texture-budget', key); return null; }
+        drop(oldestKey, oldest); counts.evicted++;
+      }
       let texture;
       try {
         texture = gl.createTexture();
         if (!texture) throw new Error('FX texture allocation');
         counts.texturesCreated++;
-        gl.bindTexture(gl.TEXTURE_2D, texture);
+        gl.bindTexture(gl.TEXTURE_2D, texture); bound = texture;
         gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
         gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
@@ -105,30 +120,50 @@
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
-        textures.set(key, { texture, refs: 1 });
-        return texture;
+        const entry = { texture, refs: 0, bytes, lastUsed: tick };
+        textures.set(key, entry); usedBytes += bytes;
+        return entry;
       } catch (error) {
-        if (texture) { gl.deleteTexture(texture); counts.texturesDeleted++; }
-        releaseIdle(); diagnose('texture', error.message); return null;
+        if (texture) { gl.deleteTexture(texture); counts.texturesDeleted++; bound = null; }
+        diagnose('texture', error.message); return null;
       }
     }
-    function release(key) {
+    function retain(key, image, tick) {
+      if (!enabled || destroyed) return null;
+      const entry = textures.get(key) ?? upload(key, image, tick);
+      if (!entry) return null;
+      entry.refs++;
+      return entry.texture;
+    }
+    // Uploads ahead of first use without taking a reference. False when there was nothing to upload.
+    function warm(key, image, tick) {
+      return !!enabled && !destroyed && !textures.has(key) && !!upload(key, image, tick);
+    }
+    function release(key, tick) {
       const entry = textures.get(key);
       if (!entry || --entry.refs > 0) return;
-      gl.deleteTexture(entry.texture); counts.texturesDeleted++; textures.delete(key);
-      releaseIdle();
+      entry.lastUsed = tick; // RBL MemoryItem.lastTimeUsed: the idle clock starts when the last user lets go.
     }
+    // allow() is the caller's per-idle-period budget. True when nothing eligible is left.
+    function collect(usedBefore, allow) {
+      for (const [key, entry] of textures) {
+        if (entry.refs || entry.lastUsed > usedBefore) continue;
+        if (!allow()) return false;
+        drop(key, entry);
+      }
+      return true;
+    }
+    // The eye sizes the backing store with its other layers; vertices stay in scene units.
     function begin(width, height) {
       if (!program || !enabled || destroyed || gl.isContextLost?.()) return false;
-      width = Math.max(1, Math.ceil(width)); height = Math.max(1, Math.ceil(height));
-      if (canvas.width !== width) canvas.width = width;
-      if (canvas.height !== height) canvas.height = height;
-      gl.viewport(0, 0, width, height); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
-      gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.enable(gl.BLEND);
-      gl.blendEquation(gl.FUNC_ADD); gl.useProgram(program); gl.bindVertexArray(vao);
-      gl.bindBuffer(gl.ARRAY_BUFFER, buffer); gl.uniform2f(viewport, width, height);
-      gl.activeTexture(gl.TEXTURE0); gl.uniform1i(sampler, 0);
+      gl.viewport(0, 0, canvas.width, canvas.height); gl.clear(gl.COLOR_BUFFER_BIT); dirty = true;
+      if (width !== sceneWidth || height !== sceneHeight) { sceneWidth = width; sceneHeight = height; gl.uniform2f(viewport, width, height); }
       return true;
+    }
+    // A frame with nothing to draw must not leave the previous effects on the visible layer.
+    function wipe() {
+      if (!dirty || !enabled || destroyed || gl.isContextLost?.()) return;
+      gl.clear(gl.COLOR_BUFFER_BIT); dirty = false;
     }
     // quad and uv are four interleaved XY pairs in TRIANGLE_STRIP order; RGBA is unpremultiplied.
     function draw({ texture, quad, uv = UV, color: rgba = [1, 1, 1, 1], src = 5, dst = 6 }) {
@@ -138,23 +173,22 @@
         vertices[i * 4 + 2] = uv[i * 2]; vertices[i * 4 + 3] = uv[i * 2 + 1];
       }
       gl.bufferSubData(gl.ARRAY_BUFFER, 0, vertices); gl.uniform4fv(color, rgba);
-      // Correct coverage alpha on the transparent offscreen target (not alpha squared).
+      // Correct coverage alpha on the transparent target (not alpha squared).
       gl.blendFuncSeparate(blend[src] ?? gl.SRC_ALPHA, blend[dst] ?? gl.ONE_MINUS_SRC_ALPHA,
         gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-      gl.bindTexture(gl.TEXTURE_2D, texture); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); counts.draws++;
+      if (bound !== texture) { gl.bindTexture(gl.TEXTURE_2D, texture); bound = texture; }
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); counts.draws++;
       return true;
     }
-    function composite(ctx) {
-      if (!enabled || destroyed || !program) return;
-      ctx.drawImage(canvas, 0, 0); counts.composites++;
-    }
     function clear() {
+      if (!gl) return;
       for (const entry of textures.values()) { gl.deleteTexture(entry.texture); counts.texturesDeleted++; }
-      textures.clear(); releaseIdle();
+      textures.clear(); usedBytes = 0; bound = null;
+      wipe(); releaseProgram();
     }
-    return { get enabled() { return enabled && !destroyed; }, begin, draw, composite, retain, release,
-      releaseIdle, clear, destroy() { clear(); destroyed = true; },
-      stats() { return { enabled: enabled && !destroyed, textures: textures.size,
+    return { get enabled() { return enabled && !destroyed; }, get canvas() { return enabled && !destroyed ? canvas : null; },
+      begin, draw, wipe, retain, warm, release, collect, clear, destroy() { clear(); destroyed = true; },
+      stats() { return { enabled: enabled && !destroyed, textures: textures.size, textureBytes: usedBytes,
         references: [...textures.values()].reduce((sum, entry) => sum + entry.refs, 0),
         programs: program ? 1 : 0, buffers: buffer ? 1 : 0, ...counts }; } };
   }

@@ -153,13 +153,15 @@ for (const phase of ['cached-before-trigger', 'resolve-after-trigger', 'resolve-
     } });
     if (phase === 'cached-before-trigger') {
       await visibleAttack(h); assert.equal(h.gpu.draws.length, 4);
-      h.step(300); assertBalanced(h); assert.equal(h.stats().assets, 1);
+      h.step(300); assert.equal(h.stats().active, 0); assert.equal(h.stats().gl.references, 0);
+      assert.equal(h.stats().gl.textures, 1); assert.equal(h.stats().assets, 1);
     }
     const baseline = h.gpu.draws.length;
     h.attack(); h.step(1); await settled();
     if (phase === 'cached-before-trigger') {
       h.step(1); assert.deepEqual(counts(h), [4, 0]); assert.equal(requests.length, 1);
-      assert.equal(h.gpu.draws.length - baseline, 4, 'cached CPU data uploaded for a new instance');
+      assert.equal(h.gpu.draws.length - baseline, 4, 'cached texture drawn for a new instance');
+      assert.equal(h.gpu.resources.Texture.created, 1, 'a cached texture is not uploaded again');
     } else if (phase === 'load-failure') {
       h.step(1); assert.equal(h.stats().active, 0); assert.equal(h.stats().pending, 0);
       assert.equal(h.gpu.draws.length, 0); assert.equal(h.diagnoses.filter(([code]) => code === 'asset-load').length, 1);
@@ -191,36 +193,209 @@ behavior('FX pending F11 never blocks ready F12 or damageLayer', async mount => 
 });
 
 behavior('FX before/after passes consume one update snapshot and never duplicate a quad', async mount => {
-  const held = deferred(); let releaseOnComposite = false, composites = 0;
-  const data = customData({ 700: [sprite({ renderBeforeEntities: true })], 701: [sprite()],
-    702: [sprite({ file: 'held.tga' })] }, { 'data/texture/held.tga': '/fixture/held.png' });
+  const held = deferred(); let releaseOnDraw = false;
+  const data = customData({ 700: [sprite({ file: 'first.tga', renderBeforeEntities: true })], 701: [sprite()],
+    702: [sprite({ file: 'held.tga' })] }, { 'data/texture/first.tga': '/fixture/first.png', 'data/texture/held.tga': '/fixture/held.png' });
   const h = mount({ data, loadImage: url => url.includes('held') ? held.promise : image(url),
-    onComposite: () => { composites++; if (releaseOnComposite) { releaseOnComposite = false; held.resolve(image('/fixture/held.png')); } } });
-  h.eye.effect(700, 20); h.eye.effect(701, 20); h.eye.effect(702, 20);
-  await settled(); releaseOnComposite = true; h.step(1);
-  assert.equal(composites, 2, 'eye must composite the before and after passes');
+    onDraw: () => { if (releaseOnDraw) { releaseOnDraw = false; held.resolve(image('/fixture/held.png')); } } });
+  h.eye.effect(701, 20); h.eye.effect(700, 20); h.eye.effect(702, 20);
+  await settled(); releaseOnDraw = true;
+  const clears = () => h.gpu.calls.filter(([name]) => name === 'clear').length, clearsBefore = clears();
+  h.step(1);
   assert.equal(h.gpu.draws.length, 2, 'one ready quad in each pass; pending stays out of this snapshot');
+  assert.equal(h.gpu.draws[0].image.url, '/fixture/first.png', 'the before pass paints first on the shared layer');
+  assert.equal(clears() - clearsBefore, 1, 'two passes share one cleared frame');
+  assert.equal(h.composites(), 0, 'the layer is composited by the browser, never copied into 2D');
   assert.deepEqual(h.stats().snapshot, { before: 1, after: 1 });
   await settled();
   assert.deepEqual(h.stats().snapshot, { before: 1, after: 1 }, 'async publication cannot mutate an update snapshot');
   h.step(1);
-  assert.equal(composites, 4); assert.equal(h.gpu.draws.length, 5);
+  assert.equal(h.gpu.draws.length, 5);
   assert.deepEqual(h.stats().snapshot, { before: 1, after: 2 });
   assert.equal(h.gpu.calls.filter(([name]) => name === 'bufferSubData').length, 5);
   assert.equal(h.gpu.calls.filter(([name]) => name === 'uniform4fv').length, 5);
   assert.equal(h.gpu.calls.filter(([name]) => name === 'blendFuncSeparate').length, 5);
 });
 
-for (const boundary of ['expiry', 'close', 'hidden', 'destroy']) behavior(`FX lifecycle ${boundary} balances texture buffer and program resources`, async mount => {
+for (const boundary of ['close', 'hidden', 'destroy']) behavior(`FX lifecycle ${boundary} balances texture buffer and program resources`, async mount => {
   const h = mount(); await visibleAttack(h, { ty: 10 });
   assert.equal(h.gpu.resources.Texture.created, 3); assert.equal(h.gpu.resources.Buffer.created, 1); assert.equal(h.gpu.resources.Program.created, 1);
   const valid = h.sounds[0].valid;
-  if (boundary === 'expiry') h.step(300);
   if (boundary === 'close') h.eye.close();
   if (boundary === 'hidden') { h.document.visibilityState = 'hidden'; h.listeners.get('visibilitychange')?.(); }
   if (boundary === 'destroy') h.eye.destroy(); // no close() call: tests destroy's own release path
   assertBalanced(h); assert.equal(valid(), false, 'a delayed effect sound must not cross the lifetime boundary');
   const draws = h.gpu.draws.length; h.step(1); assert.equal(h.gpu.draws.length, draws);
+});
+behavior('FX lifecycle expiry drops the instance and keeps its textures for reuse', async mount => {
+  const h = mount(); await visibleAttack(h, { ty: 10 });
+  const valid = h.sounds[0].valid;
+  h.step(300);
+  assert.equal(h.stats().active, 0); assert.equal(h.stats().gl.references, 0); assert.equal(h.stats().assetReferences, 0);
+  assert.equal(h.stats().gl.textures, 3, 'expiry alone releases no texture');
+  assert.equal(h.stats().gl.programs, 1); assert.equal(h.gpu.resources.Texture.deleted, 0);
+  assert.equal(valid(), false, 'a delayed effect sound must not cross the lifetime boundary');
+  const draws = h.gpu.draws.length; h.step(1); assert.equal(h.gpu.draws.length, draws);
+  await visibleAttack(h, { ty: 10 });
+  assert.equal(h.gpu.draws.length - draws, 12); assert.equal(h.gpu.resources.Texture.created, 3, 'reused, not uploaded again');
+});
+behavior('FX expired effects leave the visible layer blank exactly once', async mount => {
+  const h = mount(), clears = () => h.gpu.calls.filter(([name]) => name === 'clear').length;
+  await visibleAttack(h, { ty: 10 });
+  const before = clears();
+  h.step(300); assert.equal(clears(), before + 1, 'the last frame must not stay on screen');
+  h.step(1); h.step(1); assert.equal(clears(), before + 1, 'an idle layer issues no GL work');
+});
+behavior('FX idle textures are released after 30 seconds unused and load again on next use', async mount => {
+  const decoded = [], h = mount({ loadImage: url => { const value = image(url); decoded.push(value); return value; } });
+  await visibleAttack(h, { ty: 10 }); h.step(300);
+  h.step(29000); h.drainIdle(); // 29 s unused, and a sweep just ran
+  assert.equal(h.stats().gl.textures, 3); assert.equal(h.stats().assets, 3);
+  h.step(10000); // past 30 s, and past the 10 s sweep interval
+  assert.equal(h.stats().gl.textures, 3, 'cleanup waits for an idle period, it never runs in the frame');
+  assert.equal(h.stats().assets, 3);
+  h.drainIdle();
+  assert.equal(h.stats().gl.textures, 0); assert.equal(h.stats().assets, 0);
+  assert.equal(h.gpu.resources.Texture.deleted, 3); assert.equal(h.stats().gl.programs, 1, 'the program lives until the eye closes');
+  assert.ok(decoded.every(value => value.closed === 1));
+  const draws = h.gpu.draws.length;
+  await visibleAttack(h, { ty: 10 });
+  assert.equal(decoded.length, 6); assert.equal(h.gpu.resources.Texture.created, 6); assert.equal(h.gpu.draws.length - draws, 12);
+});
+behavior('FX a texture in use is never idle-released', async mount => {
+  const h = mount({ numbers: false, data: customData({ 900: [sprite({ duration: 4900 })] }) });
+  h.eye.effect(900, 20); await settled(); h.step(1);
+  h.step(4800); assert.equal(h.stats().gl.textures, 1); assert.equal(h.stats().active, 1);
+  h.step(200); assert.equal(h.stats().active, 0); // released about 5 s after upload
+  for (const ms of [5500, 10000, 10000]) { h.step(ms); h.drainIdle(); } // over 30 s since upload, 25.5 s since release; a sweep just ran
+  assert.equal(h.stats().gl.textures, 1, 'the idle clock starts at release');
+  h.step(10000); h.drainIdle(); assert.equal(h.stats().gl.textures, 0);
+});
+behavior('FX idle cleanup takes at most five per idle period and honors the deadline', async mount => {
+  const h = mount({ loadImage: url => image(url) });
+  await visibleAttack(h, { ty: 10 }); h.step(300); // three textures and three decoded images
+  h.step(30000);
+  assert.equal(h.idleOnce(0), 1); // no idle time left: nothing removed, asks for another period
+  assert.equal(h.stats().gl.textures, 3); assert.equal(h.stats().assets, 3);
+  assert.equal(h.idleOnce(), 1);
+  assert.equal(h.stats().assets + h.stats().gl.textures, 1, 'five of six in one period');
+  assert.equal(h.idleOnce(), 1);
+  assert.equal(h.stats().assets + h.stats().gl.textures, 0);
+  assert.equal(h.idleOnce(), 0, 'finished: nothing further is scheduled');
+});
+behavior('FX a texture used again after the sweep is not released by its idle cleanup', async mount => {
+  const h = mount();
+  await visibleAttack(h, { ty: 10 }); h.step(300);
+  h.step(30000); // sweep scheduled, not yet run
+  h.attack({ ty: 10 }); h.step(1); h.step(1); // in use again
+  assert.equal(h.gpu.draws.length, 24);
+  h.drainIdle();
+  assert.equal(h.stats().gl.textures, 3); assert.equal(h.gpu.resources.Texture.deleted, 0);
+});
+behavior('FX an idle cleanup still pending at close or destroy does nothing later', async mount => {
+  const h = mount();
+  await visibleAttack(h, { ty: 10 }); h.step(300); h.step(30000);
+  h.eye.close(); assertBalanced(h);
+  h.eye.open(false); await visibleAttack(h, { ty: 10 });
+  h.drainIdle();
+  assert.equal(h.stats().gl.textures, 3, 'the old sweep cannot touch the new session');
+  h.step(300); h.step(30000); h.eye.destroy(); h.drainIdle(); assertBalanced(h);
+});
+const bigImage = url => ({ ...image(url), width: 2048, height: 1024 }); // 8 MiB of RGBA; two fill the 16 MiB budget
+const bigData = duration => customData({ 1100: [sprite({ file: 'a.tga', duration })], 1101: [sprite({ file: 'b.tga', duration })], 1102: [sprite({ file: 'c.tga', duration })] },
+  { 'data/texture/a.tga': '/fixture/a.png', 'data/texture/b.tga': '/fixture/b.png', 'data/texture/c.tga': '/fixture/c.png' });
+behavior('FX texture bytes evict the least recently used and an evicted texture uploads again', async mount => {
+  const h = mount({ data: bigData(3), numbers: false, loadImage: bigImage });
+  const show = async id => { assert.equal(h.eye.effect(id, 20), 1); await settled(); h.step(1); const url = h.gpu.draws.at(-1).image.url; h.step(3); return url; };
+  const mib16 = 16 * 1024 * 1024;
+  await show(1100); await show(1101);
+  assert.equal(h.stats().gl.textureBytes, mib16); assert.equal(h.stats().evicted, 0);
+  await show(1100); // a is used again, so b becomes the least recently used
+  assert.equal(h.gpu.resources.Texture.created, 2);
+  assert.equal(await show(1102), '/fixture/c.png');
+  assert.equal(h.stats().evicted, 1); assert.equal(h.stats().gl.textures, 2); assert.equal(h.stats().gl.textureBytes, mib16);
+  assert.equal(h.gpu.resources.Texture.created, 3);
+  assert.equal(await show(1100), '/fixture/a.png'); assert.equal(h.gpu.resources.Texture.created, 3, 'a survived');
+  assert.equal(await show(1101), '/fixture/b.png', 'evicted b draws again');
+  assert.equal(h.gpu.resources.Texture.created, 4, 'evicted b was uploaded again');
+  assert.equal(h.stats().evicted, 2); assert.equal(h.stats().gl.textureBytes, mib16);
+  h.eye.close(); assertBalanced(h); assert.equal(h.stats().gl.textureBytes, 0);
+});
+behavior('FX textures in use are never evicted and an effect that cannot fit is skipped with one diagnostic', async mount => {
+  const h = mount({ data: bigData(1000), numbers: false, loadImage: bigImage });
+  for (const id of [1100, 1101, 1102]) assert.equal(h.eye.effect(id, 20), 1);
+  await settled(); h.step(1);
+  assert.equal(h.stats().active, 2); assert.equal(h.stats().evicted, 0); assert.equal(h.gpu.draws.length, 2);
+  assert.equal(h.eye.effect(1102, 20), 1); await settled(); h.step(1);
+  assert.equal(h.stats().active, 2);
+  assert.equal(h.diagnoses.filter(([code]) => code === 'texture-budget').length, 1);
+  assert.equal(h.eye.isOpen(), true);
+});
+for (const boundary of ['close', 'hidden', 'destroy']) behavior(`FX idle cached textures are released at ${boundary}`, async mount => {
+  const h = mount(); await visibleAttack(h, { ty: 10 }); h.step(300);
+  assert.equal(h.stats().gl.textures, 3);
+  if (boundary === 'close') h.eye.close();
+  if (boundary === 'hidden') { h.document.visibilityState = 'hidden'; h.listeners.get('visibilitychange')?.(); }
+  if (boundary === 'destroy') h.eye.destroy();
+  assertBalanced(h); assert.equal(h.stats().assets, 0);
+});
+behavior('FX eye open uploads F11/F12 ahead at one texture per frame so the first critical uploads nothing', async mount => {
+  const h = mount({ preheat: 'product' });
+  await settled();
+  const perFrame = [];
+  for (let n = 0; n < 5; n++) { const before = h.gpu.resources.Texture.created; h.step(1); perFrame.push(h.gpu.resources.Texture.created - before); await settled(); }
+  assert.deepEqual(perFrame, [1, 1, 1, 0, 0]);
+  assert.equal(h.stats().active, 0); assert.equal(h.stats().gl.references, 0); assert.equal(h.gpu.draws.length, 0);
+  assert.equal(h.gpu.resources.Program.created, 1, 'the program is ready before the first use too');
+  h.attack({ ty: 10 }); h.step(1); h.step(1);
+  assert.equal(h.gpu.draws.length, 12, 'drawn on its first update, no asynchronous wait');
+  assert.equal(h.gpu.resources.Texture.created, 3);
+  h.eye.close(); assertBalanced(h);
+});
+behavior('FX an upload not finished when the open window ends waits for first use', async mount => {
+  const held = deferred();
+  const h = mount({ preheat: 'product', loadImage: url => url.includes('pok3') ? held.promise : image(url) });
+  await settled();
+  for (let n = 0; n < 33; n++) { h.step(1); await settled(); }
+  assert.equal(h.stats().gl.textures, 2);
+  held.resolve(image('pok3')); await settled();
+  h.step(1); h.step(1);
+  assert.equal(h.stats().gl.textures, 2, 'the window is over: no more uploads ahead of use');
+  await visibleAttack(h);
+  assert.equal(h.stats().gl.textures, 3); assert.equal(h.gpu.draws.length, 4);
+});
+behavior('FX preheated textures unused for 30 seconds are released and reopening preheats again', async mount => {
+  const h = mount({ preheat: 'product' });
+  await settled();
+  for (let n = 0; n < 4; n++) { h.step(1); await settled(); }
+  assert.equal(h.stats().gl.textures, 3);
+  for (let n = 0; n < 5; n++) { h.step(10000); h.drainIdle(); }
+  assert.equal(h.stats().gl.textures, 0);
+  h.eye.close(); h.eye.open(false); h.step(1); await settled();
+  for (let n = 0; n < 3; n++) { h.step(1); await settled(); }
+  assert.equal(h.stats().gl.textures, 3);
+});
+behavior('FX draws on a visible layer between the world and the numbers without any 2D composite', async mount => {
+  const h = mount({ open: false }), order = node => h.win.children.indexOf(node);
+  h.eye.open(true); h.step(16);
+  const under = h.win.children.find(node => node.className.includes('odin-eye-under')), layer = h.eye.damageLayer();
+  const c = h.fxCanvas();
+  assert.ok(order(under) >= 0 && order(c) === order(under) + 1 && order(c) < order(layer) && order(layer) < order(h.log), 'world, FX, numbers, LOG');
+  assert.ok(c.className.split(' ').includes('odin-eye-layer'));
+  assert.equal(c.getAttribute('aria-hidden'), 'true'); assert.equal(c.style.pointerEvents, 'none');
+  for (const key of ['left', 'top', 'width', 'height']) assert.equal(c.style[key], under.style[key]);
+  assert.deepEqual([c.width, c.height], [under.width, under.height], 'same size and DPR as the 2D layer');
+  assert.ok(layer.style.clipPath); assert.equal(c.style.clipPath, layer.style.clipPath);
+  assert.ok(layer.style.maskImage, 'mid-transition reveal front'); assert.equal(c.style.maskImage, layer.style.maskImage);
+  h.step(5000); assert.equal(layer.style.maskImage, ''); assert.equal(c.style.maskImage, '', 'revealed like the numbers');
+  await visibleAttack(h, { ty: 10 });
+  assert.equal(h.gpu.draws.length, 12); assert.equal(h.composites(), 0);
+  const last = name => h.gpu.calls.filter(call => call[0] === name).at(-1)[1];
+  assert.deepEqual(last('viewport'), [0, 0, c.width, c.height]);
+  assert.deepEqual(last('uniform2f').slice(1), [195, 205], 'vertices stay in scene units: log size / zoom');
+  h.eye.close(); assert.equal(c.hidden, true, 'closing hides the layer at once');
+  h.eye.open(false); h.step(1); assert.equal(c.hidden, false, 'reopen during closing shows it again');
+  h.eye.destroy(); assert.equal(order(c), -1, 'destroy removes the layer');
 });
 for (const boundary of ['close', 'hidden', 'destroy']) behavior(`FX ${boundary} late decode is closed and never resurrects resources`, async mount => {
   const held = deferred(), decoded = image('late');
@@ -321,7 +496,7 @@ behavior('FX STR source+delta arbitrary quad color blend and texture animation h
   assert.equal(next.image.url, '/fixture/b.png', 'next source resets animation');
   near(next.color, [.8, .2, .1, 1], 'next source color');
   assert.deepEqual(next.blend, [h.gpu.gl.SRC_ALPHA, h.gpu.gl.ONE_MINUS_SRC_ALPHA, h.gpu.gl.ONE, h.gpu.gl.ONE_MINUS_SRC_ALPHA]);
-  h.step(600); assertBalanced(h);
+  h.step(600); assert.equal(h.stats().active, 0); h.eye.close(); assertBalanced(h);
 });
 behavior('FX STR each key UV includes its source+delta rather than a unit-quad substitute', async mount => {
   const h = await loadedStr(mount);
@@ -411,7 +586,7 @@ behavior('FX even a long injected STR is forcibly expired at five seconds', asyn
   const h = mount({ data: f.data, loadJson: () => f.json });
   assert.equal(h.eye.effect(900, 20), 1); await settled(); h.step(1); await settled(); h.step(1);
   assert.equal(h.stats().effects[0].end - h.stats().effects[0].start, 5000);
-  h.step(4998); assertBalanced(h);
+  h.step(4998); assert.equal(h.stats().active, 0); h.eye.close(); assertBalanced(h);
 });
 
 behavior('FX classic mjs entries receive content versions just like classic js entries', () => {

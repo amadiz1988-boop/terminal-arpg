@@ -22,7 +22,7 @@ export const settled = () => new Promise(resolve => setImmediate(resolve));
 export function deferred() { let resolve, reject; const promise = new Promise((a, b) => { resolve = a; reject = b; }); return { promise, resolve, reject }; }
 export const image = url => ({ url, width: 8, height: 8, closed: 0, close() { this.closed++; } });
 
-export function typedGl() {
+export function typedGl({ onDraw } = {}) {
   const calls = [], draws = [], live = new Map(), resources = {}, images = new Map();
   let serial = 0, boundTexture, vertices, rgba, blending;
   const gl = {};
@@ -55,13 +55,15 @@ export function typedGl() {
   gl.bufferSubData = (...args) => { assert.equal(args[2].constructor.name, 'Float32Array'); assert.equal(args[2].length, 16); vertices = Array.from(args[2]); record('bufferSubData', args); };
   gl.uniform4fv = (...args) => { rgba = Array.from(args[1]); record('uniform4fv', args); };
   gl.blendFuncSeparate = (...args) => { blending = [...args]; record('blendFuncSeparate', args); };
-  gl.drawArrays = (...args) => { assert.deepEqual(args, [gl.TRIANGLE_STRIP, 0, 4]); draws.push({ vertices: [...vertices], color: [...rgba], blend: [...blending], image: images.get(boundTexture), texture: boundTexture }); record('drawArrays', args); };
+  gl.drawArrays = (...args) => { assert.deepEqual(args, [gl.TRIANGLE_STRIP, 0, 4]); draws.push({ vertices: [...vertices], color: [...rgba], blend: [...blending], image: images.get(boundTexture), texture: boundTexture }); record('drawArrays', args); onDraw?.(); };
   return { gl, calls, draws, live, resources, images };
 }
 
+// preheat: [] keeps a matrix case's load timing its own; 'product' leaves the engine's default list in force.
 export function mountFx({ data, loadImage = url => image(url), loadJson, webgl = true, missingApi,
-  onComposite, open = true, numbers = true } = {}) {
-  const p = fixtureModule.exports.fixture(), gpu = typedGl(), sounds = [], diagnoses = [], cues = [], timelineFrames = [];
+  onDraw, open = true, numbers = true, preheat = [] } = {}) {
+  const idleQueue = [];
+  const p = fixtureModule.exports.fixture(), gpu = typedGl({ onDraw }), sounds = [], diagnoses = [], cues = [], timelineFrames = [];
   const originals = new Map(Object.keys(p.globals).map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
   Object.assign(globalThis, p.globals);
   if (missingApi) delete gpu.gl[missingApi];
@@ -69,20 +71,20 @@ export function mountFx({ data, loadImage = url => image(url), loadJson, webgl =
   let fxCanvas;
   function decorateCanvas(canvas) {
     const context = canvas.getContext();
-    context.drawImage = (...args) => { p.calls.push(['drawImage', args]); if (args[0] === fxCanvas) onComposite?.(); };
+    context.drawImage = (...args) => { p.calls.push(['drawImage', args]); };
     canvas.getContext = kind => {
       if (kind === 'webgl2') { fxCanvas = canvas; return webgl ? gpu.gl : null; }
       return kind === '2d' ? context : null;
     };
     return canvas;
   }
-  // Scene layers are document-created; only the offscreen FX canvas is host-created.
+  // Scene layers are document-created; only the FX layer's canvas is host-created.
   p.document.createElement = tag => { const node = createElement(tag); return tag === 'canvas' ? decorateCanvas(node) : node; };
   p.options.makeCanvas = (w, h) => decorateCanvas(makeCanvas(w, h));
   p.options.selfId = () => 10;
   p.options.live = () => ({ map: 'prt_fild08', playerX: 100, playerY: 100,
     monsters: [{ id: 20, x: 101, y: 101 }], players: [{ id: 30, x: 99, y: 100 }] });
-  p.options.fx = { ...(data ? { data } : {}), loadImage, loadJson, random: () => .5, diagnose: (...args) => diagnoses.push(args) };
+  p.options.fx = { ...(data ? { data } : {}), loadImage, loadJson, random: () => .5, diagnose: (...args) => diagnoses.push(args), requestIdle: run => idleQueue.push(run), ...(preheat === 'product' ? {} : { preheat }) };
   p.options.playEffect = (wav, when, valid) => sounds.push({ wav, when, valid });
   const eye = globalThis.roOdinEye.mount(p.options);
   if (open) { eye.open(false); p.step(1); }
@@ -104,12 +106,16 @@ export function mountFx({ data, loadImage = url => image(url), loadJson, webgl =
     p.step(ms);
     for (const callback of frames) callback();
   }
+  // One browser idle period with the given time left; the cleanup never runs by itself inside a frame.
+  function idleOnce(remaining = 10) { const due = idleQueue.splice(0); for (const run of due) run({ timeRemaining: () => remaining }); return due.length; }
+  function drainIdle() { while (idleOnce()); }
   function cleanup() {
     numeric.clear(); timeline.reset(); timelineFrames.length = 0; eye.destroy(); p.frames.clear();
     for (const [key, descriptor] of originals) { if (descriptor) Object.defineProperty(globalThis, key, descriptor); else delete globalThis[key]; }
   }
   return { ...p, eye, gpu, sounds, diagnoses, cues, timeline, numeric, attack, step, cleanup, now: p.options.now,
-    stats: eye.fxStats, fxCanvas: () => fxCanvas };
+    stats: eye.fxStats, fxCanvas: () => fxCanvas, idleOnce, drainIdle,
+    composites: () => p.calls.filter(([name, args]) => name === 'drawImage' && args[0] === fxCanvas).length };
 }
 
 export function assertBalanced(h) {

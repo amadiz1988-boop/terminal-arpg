@@ -2,8 +2,14 @@
 (() => {
   'use strict';
   // Eight single critical attacks occupy 96 instances. STR's measured maximum is 50 layers/38 textures.
-  const LIMIT = Object.freeze({ instances: 96, textures: 64, layers: 64, lifetime: 5000, cache: 128, dedupe: 128 });
-  const ZERO = Object.freeze([0, 0, 0]), UP = Object.freeze([0, 0, 1]);
+  // textureBytes: RGBA bytes on the GPU. The whole S9 closure decodes to 27.1 MiB (415 PNG); the worst single STR is
+  // 38 textures x 256 KiB = 9.5 MiB. 16 MiB holds that STR plus F11/F12 (50 KiB) and still forces eviction before a
+  // long session can hold the whole closure on a phone; upstream has no such cap, it is added here for phone memory.
+  // idle/sweep/reclaim: RBL Core/MemoryManager.js:27,37,144 (30 s unused, checked every 10 s, at most 5 per idle period).
+  // warmFrames: the eye-open transition (DECISIONS 11/05 13:25); at most one upload per frame, the rest wait for first use.
+  const LIMIT = Object.freeze({ instances: 96, textures: 64, layers: 64, lifetime: 5000, cache: 128, dedupe: 128,
+    textureBytes: 16 * 1024 * 1024, idle: 30000, sweep: 10000, reclaim: 5, warmFrames: 33 });
+  const ZERO = Object.freeze([0, 0, 0]), UP = Object.freeze([0, 0, 1]), AXIS_X = Object.freeze([1, 0, 0]), AXIS_Y = Object.freeze([0, 1, 0]);
   const UV = Object.freeze([0, 0, 1, 0, 0, 1, 1, 1]);
   // 2D/3D blendMode is NOT STR's D3DBLEND numbering (RBL TwoDEffect:679-693).
   const SPRITE_BLEND = [null, 1, 2, 3, 4, 9, 10, 5, 6, 7, 8, 14, 16, 17, 15, 11];
@@ -17,8 +23,13 @@
     const { project = () => null, selfId = () => null, playEffect = () => {}, diagnose = () => {},
       random = Math.random, now = () => globalThis.performance?.now?.() ?? Date.now() } = options;
     const data = options.data ?? globalThis.roOdinFxData ?? { effects: {}, assets: {} };
-    const gl = globalThis.roOdinFxGl?.create({ makeCanvas: options.makeCanvas, diagnose });
-    const active = [], cache = new Map(), events = new Map(), hits = new Map(), diagnostics = new Set();
+    const active = [], cache = new Map(), events = new Map(), hits = new Map(), diagnostics = new Set(), anchors = new Map();
+    const gl = globalThis.roOdinFxGl?.create({ makeCanvas: options.makeCanvas, diagnose: report, maxBytes: LIMIT.textureBytes });
+    // F11/F12 are the only effects S14a triggers. Their files are named by the descriptors, not hand-listed here.
+    const warmIds = options.preheat ?? [0, 1];
+    // iOS Safari has no requestIdleCallback; a task of its own still keeps the cleanup out of the rAF callback.
+    const requestIdle = options.requestIdle ?? globalThis.requestIdleCallback?.bind(globalThis) ??
+      (run => setTimeout(() => run({ timeRemaining: () => 1 }), 0));
     const missingByEffect = new Map();
     for (const item of data.missing ?? []) for (const ref of item.refs) {
       const id = ref.split('/')[0];
@@ -27,7 +38,7 @@
     }
     const before = [], after = [];
     let destroyed = false, generation = 0, dropped = 0, sequence = 0, frame = -1, width = 1, height = 1;
-    let lastTick = null, passMask = 0;
+    let lastTick = null, passMask = 0, began = false, lastSweep = null, warmLeft = LIMIT.warmFrames, warmUrls = null, sweeping = false;
     const enabled = () => !destroyed && !!gl?.enabled;
     function report(code, detail) {
       const key = `${code}:${detail}`;
@@ -50,6 +61,17 @@
       // again as the camera moves. Attached effects intentionally omit it and follow the current entity.
       return project(instance.entity, offset, instance.d.attachedEntity ? undefined : instance.held);
     }
+    // One projection per anchor per update. The eye's top-down projection is affine, so any offset is a sum of the axes.
+    function anchorOf(instance) {
+      const key = instance.d.attachedEntity ? instance.entity : instance.held ?? instance.entity;
+      let anchor = anchors.get(key);
+      if (anchor === undefined) {
+        const origin = projectAt(instance, ZERO), x = projectAt(instance, AXIS_X), y = projectAt(instance, AXIS_Y), z = projectAt(instance, UP);
+        anchor = point(origin) && point(x) && point(y) && point(z) ? { origin, x, y, z } : null;
+        anchors.set(key, anchor);
+      }
+      return anchor;
+    }
     function closeValue(value) { if (typeof value?.close === 'function') value.close(); }
     function removeAsset(entry) {
       cache.delete(entry.key); entry.cancelled = true; entry.controller?.abort(); entry.cancel?.();
@@ -64,36 +86,41 @@
         image.src = url;
       });
     }
+    function cached(url, kind) {
+      const key = `${kind}:${url}`;
+      let entry = cache.get(key);
+      if (entry) return entry;
+      if (cache.size >= LIMIT.cache) {
+        const unused = [...cache.values()].find(item => !item.refs);
+        if (!unused) { report('asset-cap', url); return null; }
+        removeAsset(unused);
+      }
+      entry = { key, url, kind, refs: 0, state: 'pending', value: null, cancelled: false, lastUsed: now() };
+      cache.set(key, entry);
+      const gen = generation;
+      // Loaders only publish CPU data. GL upload and ready selection happen exclusively in update().
+      Promise.resolve().then(() => {
+        if (entry.cancelled) throw new Error('FX cancelled');
+        if (kind === 'image') return options.loadImage ? options.loadImage(url) : imageLoad(url, entry);
+        if (options.loadJson) return options.loadJson(url);
+        entry.controller = new AbortController();
+        return globalThis.fetch(url, { signal: entry.controller.signal }).then(response => {
+          if (!response.ok) throw new Error(`FX HTTP ${response.status}`);
+          return response.json();
+        });
+      }).then(value => {
+        if (destroyed || gen !== generation || entry.cancelled || cache.get(key) !== entry) { closeValue(value); return; }
+        entry.value = value; entry.state = 'ready';
+      }, () => {
+        if (!entry.cancelled && gen === generation) { entry.state = 'failed'; report('asset-load', url); }
+      });
+      return entry;
+    }
     function asset(instance, url, kind) {
       const key = `${kind}:${url}`;
       if (instance.assets.has(key)) return instance.assets.get(key);
-      let entry = cache.get(key);
-      if (!entry) {
-        if (cache.size >= LIMIT.cache) {
-          const unused = [...cache.values()].find(item => !item.refs);
-          if (!unused) { report('asset-cap', url); instance.failed = true; return null; }
-          removeAsset(unused);
-        }
-        entry = { key, url, kind, refs: 0, state: 'pending', value: null, cancelled: false };
-        cache.set(key, entry);
-        const gen = generation;
-        // Loaders only publish CPU data. GL upload and ready selection happen exclusively in update().
-        Promise.resolve().then(() => {
-          if (entry.cancelled) throw new Error('FX cancelled');
-          if (kind === 'image') return options.loadImage ? options.loadImage(url) : imageLoad(url, entry);
-          if (options.loadJson) return options.loadJson(url);
-          entry.controller = new AbortController();
-          return globalThis.fetch(url, { signal: entry.controller.signal }).then(response => {
-            if (!response.ok) throw new Error(`FX HTTP ${response.status}`);
-            return response.json();
-          });
-        }).then(value => {
-          if (destroyed || gen !== generation || entry.cancelled || cache.get(key) !== entry) { closeValue(value); return; }
-          entry.value = value; entry.state = 'ready';
-        }, () => {
-          if (!entry.cancelled && gen === generation) { entry.state = 'failed'; report('asset-load', url); }
-        });
-      }
+      const entry = cached(url, kind);
+      if (!entry) { instance.failed = true; return null; }
       entry.refs++; instance.assets.set(key, entry); return entry;
     }
     function texture(instance, name) {
@@ -109,10 +136,12 @@
     function release(instance) {
       if (instance.dead) return;
       instance.dead = true; instance.ready = false;
-      for (const url of instance.gpu.keys()) gl.release(url);
+      const tick = now();
+      for (const url of instance.gpu.keys()) gl.release(url, tick);
       instance.gpu.clear();
       for (const entry of instance.assets.values()) {
-        if (--entry.refs === 0 && entry.state === 'pending') removeAsset(entry);
+        if (--entry.refs) continue;
+        if (entry.state === 'pending') removeAsset(entry); else entry.lastUsed = tick;
       }
       instance.assets.clear(); instance.images.clear();
     }
@@ -209,7 +238,7 @@
           if (active.length >= LIMIT.instances) evict();
           const instance = { effectId, entity, relatedToSelf: !!relatedToSelf, start, end, hardEnd, d,
             held: origin.held, order: sequence++, ready: false, dead: false, failed: false,
-            assets: new Map(), images: new Map(), gpu: new Map(), commands: [], offset: [0, 0, 0] };
+            assets: new Map(), images: new Map(), gpu: new Map(), commands: [] };
           const choice = d.rand ? Math.round(range(d.rand)) : null;
           const pick = name => String(name).replaceAll('%d', String(choice));
           if (d.type === 'STR') selectStr(instance, pick); else prepareSprite(instance, n, pick);
@@ -250,12 +279,12 @@
       instance.commands = str.layers.map(() => ({ ...command(instance), uv: new Float32Array(8) }));
     }
     function command(owner) { return { owner, quad: new Float32Array(8), color: new Float32Array(4), uv: UV, src: 5, dst: 6, texture: null, visible: false }; }
-    function upload(instance) {
+    function upload(instance, t) {
       for (const [url, entry] of instance.images) {
         if (entry.state === 'failed') { instance.failed = true; return false; }
         if (entry.state !== 'ready') return false;
         if (!instance.gpu.has(url)) {
-          const handle = gl.retain(url, entry.value);
+          const handle = gl.retain(url, entry.value, t);
           if (!handle) { instance.failed = true; return false; }
           instance.gpu.set(url, handle);
         }
@@ -282,9 +311,11 @@
         if (dist > 0.001) { x -= dx / dist * Math.sin(p * Math.PI) * d.retreat; y -= dy / dist * Math.sin(p * Math.PI) * d.retreat; }
       }
       z += num(d.arc) * Math.sin(p * Math.PI);
-      instance.offset[0] = x; instance.offset[1] = y; instance.offset[2] = z;
-      const pos = projectAt(instance, instance.offset), origin = projectAt(instance, ZERO), up = projectAt(instance, UP);
-      if (!point(pos) || !point(origin) || !point(up)) return;
+      const anchor = anchorOf(instance);
+      if (!anchor) return;
+      const { origin, x: ax, y: ay, z: up } = anchor;
+      const posX = origin.x + (ax.x - origin.x) * x + (ay.x - origin.x) * y + (up.x - origin.x) * z;
+      const posY = origin.y + (ax.y - origin.y) * x + (ay.y - origin.y) * y + (up.y - origin.y) * z;
       const unit = Math.hypot(up.x - origin.x, up.y - origin.y);
       if (!(unit > 0)) return;
       let alpha = s.alpha;
@@ -294,7 +325,7 @@
       const cmd = instance.commands[0];
       const angle = d.rotate ? mix(s.angle, num(d.toAngle), p, false) : s.angle;
       // SpriteRenderer:86-93: default xSize/ySize=5 => size/35 world units. Negative size is intentional.
-      quad(cmd.quad, pos.x + value('offsetx') / 35 * unit, pos.y + value('offsety') / 35 * unit,
+      quad(cmd.quad, posX + value('offsetx') / 35 * unit, posY + value('offsety') / 35 * unit,
         mix(...s.sizeX, p, d.sizeSmooth) / 35 * unit, mix(...s.sizeY, p, d.sizeSmooth) / 35 * unit, angle);
       cmd.color[0] = d.red || 1; cmd.color[1] = d.green || 1; cmd.color[2] = d.blue || 1; cmd.color[3] = clamp(alpha);
       cmd.dst = SPRITE_BLEND[d.blendMode] ?? 6;
@@ -304,8 +335,9 @@
     // StrEffect:98-203. A type-1 key is a per-frame DELTA at its paired source frame, not an endpoint.
     function strFrame(instance, t) {
       const str = instance.str, key = (t - instance.start) / 1000 * str.fps;
-      const origin = projectAt(instance, ZERO), up = projectAt(instance, UP);
-      if (!point(origin) || !point(up)) return;
+      const anchor = anchorOf(instance);
+      if (!anchor) return;
+      const { origin, z: up } = anchor;
       const unit = Math.hypot(up.x - origin.x, up.y - origin.y) / 35;
       for (let l = 0; l < str.layers.length; l++) {
         const layer = str.layers[l], keys = layer.animations, cmd = instance.commands[l];
@@ -345,19 +377,59 @@
         cmd.src = a.srcalpha; cmd.dst = a.destalpha; cmd.visible = true;
       }
     }
+    function warmNext(t) {
+      if (!warmUrls) {
+        warmUrls = [];
+        for (const id of warmIds) for (const d of data.effects?.[id] ?? []) {
+          if (d.type === 'STR') continue; // STR textures are named by its JSON, loaded on first use.
+          for (const name of d.fileList?.length ? d.fileList : [d.file]) {
+            const url = data.assets?.[norm(`data/texture/${name}`)];
+            if (url && !warmUrls.includes(url)) { warmUrls.push(url); cached(url, 'image'); }
+          }
+        }
+      }
+      for (let n = 0; n < warmUrls.length; n++) {
+        const entry = cache.get(`image:${warmUrls[n]}`);
+        if (entry?.state === 'pending') continue;
+        warmUrls.splice(n--, 1);
+        if (entry?.state !== 'ready' || !gl.warm(entry.url, entry.value, t)) continue;
+        entry.lastUsed = t;
+        return;
+      }
+    }
+    // RBL MemoryManager.clean:144-156. Eligibility is rechecked at removal, so anything used again since the sweep stays.
+    function sweep(usedBefore) {
+      const gen = generation;
+      sweeping = true;
+      requestIdle(function chunk(deadline) {
+        if (gen !== generation) return; // clear() already released everything.
+        let left = LIMIT.reclaim, done = true;
+        const allow = () => left > 0 && deadline.timeRemaining() > 0 && !!left--;
+        for (const entry of cache.values()) {
+          if (entry.refs || entry.state === 'pending' || entry.lastUsed > usedBefore) continue;
+          if (!allow()) { done = false; break; }
+          removeAsset(entry);
+        }
+        if (!gl.collect(usedBefore, allow)) done = false;
+        if (done) sweeping = false; else requestIdle(chunk);
+      });
+    }
     function update(t, sceneWidth, sceneHeight) {
       if (!enabled() || !Number.isFinite(t) || lastTick === t) return;
       lastTick = t;
-      if (!active.length) return; // Idle: no GL calls and no array rebuilding.
+      if (lastSweep === null) lastSweep = t;
+      else if (!sweeping && t - lastSweep >= LIMIT.sweep) { lastSweep = t; sweep(t - LIMIT.idle); }
+      if (warmLeft > 0) { warmLeft--; warmNext(t); }
+      if (!active.length) { gl.wipe(); return; } // Idle: no array rebuilding, at most one final clear.
       width = Math.max(1, num(sceneWidth, 1)); height = Math.max(1, num(sceneHeight, 1));
-      before.length = after.length = 0; passMask = 0; frame++;
+      before.length = after.length = 0; passMask = 0; began = false; frame++; anchors.clear();
       for (let n = 0; n < active.length;) {
         const i = active[n];
         if (i.d.type === 'STR' && t < i.end) readyStr(i);
         if (i.failed || t >= i.end) { release(i); active.splice(n, 1); continue; }
         i.ready = false;
         for (const cmd of i.commands) cmd.visible = false;
-        if (t >= i.start && (i.d.type !== 'STR' || i.str) && upload(i)) {
+        if (t >= i.start && (i.d.type !== 'STR' || i.str) && upload(i, t)) {
           i.ready = true;
           if (i.str) strFrame(i, t); else spriteFrame(i, t);
           const pass = i.d.renderBeforeEntities ? before : after;
@@ -366,28 +438,29 @@
         if (i.failed) { release(i); active.splice(n, 1); } else n++;
       }
       if (!gl.enabled) { clear(); return; }
-      if (!active.length) gl.releaseIdle();
+      if (!before.length && !after.length) gl.wipe();
     }
-    function draw(ctx, beforeEntities) {
+    // Both passes land on the one layer in order: before-entities first, after-entities on top.
+    function draw(beforeEntities) {
       if (!enabled()) return;
       const bit = beforeEntities ? 1 : 2, commands = beforeEntities ? before : after;
-      if (passMask & bit || !commands.length || !commands.some(cmd => !cmd.owner.dead)) return;
+      if (passMask & bit || !commands.length) return;
       passMask |= bit;
-      if (!gl.begin(width, height)) return;
+      if (!began && !(began = gl.begin(width, height))) return;
       for (const cmd of commands) if (!cmd.owner.dead) gl.draw(cmd);
-      gl.composite(ctx);
     }
     function clear() {
       generation++;
       for (const i of active) release(i);
       active.length = before.length = after.length = 0;
       for (const entry of cache.values()) removeAsset(entry);
-      events.clear(); hits.clear(); diagnostics.clear(); lastTick = null; passMask = 0;
+      events.clear(); hits.clear(); diagnostics.clear(); anchors.clear(); lastTick = null; passMask = 0; began = false;
+      lastSweep = null; sweeping = false; warmLeft = LIMIT.warmFrames; warmUrls = null;
       gl?.clear();
     }
-    return { onCue, spawn, update, draw, clear,
+    return { onCue, spawn, update, draw, clear, get canvas() { return gl?.canvas ?? null; },
       destroy() { if (!destroyed) { clear(); destroyed = true; gl?.destroy(); } },
-      stats() { return { enabled: enabled(), active: active.length, dropped, frame, generation, limits: { ...LIMIT },
+      stats() { return { enabled: enabled(), active: active.length, dropped, evicted: gl?.stats().evicted ?? 0, frame, generation, limits: { ...LIMIT },
         effects: active.map(i => ({ effectId: i.effectId, entity: i.entity, relatedToSelf: i.relatedToSelf,
           start: i.start, end: i.end, ready: i.ready })),
         assets: cache.size, pending: [...cache.values()].filter(e => e.state === 'pending').length,
