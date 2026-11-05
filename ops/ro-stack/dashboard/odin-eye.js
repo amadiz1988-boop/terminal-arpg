@@ -785,7 +785,7 @@
       isOpen: () => st.opened,
       damageLayer: () => st.opened && visible() ? st.damage : null,
       acceptDamageCue: cue => syncDamageWindow()
-        && (!options.timeline || (timeline && Date.parse(cue.occurredAt) + (timeline.offset() ?? 0) >= damageSince)),
+        && (!options.timeline || Date.parse(cue.occurredAt) + (timeline?.offset() ?? 0) >= damageSince),
       projectDamage,
       state: () => ({ open: st.opened || st.wanted, phase: st.closeAt !== null ? 'closing' : st.opened ? 'open' : 'closed', running: st.frame !== null, observing: st.observer !== null, revealRatio: st.field?.revealRatio ?? 0, taken: st.taken.length, frames: st.frames }),
       field: () => st.field,

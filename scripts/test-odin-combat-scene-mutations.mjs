@@ -5,6 +5,8 @@ import { fileURLToPath } from 'node:url';
 const hook=new URL('./fixtures/odin-combat-mutation-hook.mjs',import.meta.url).href;
 const target=fileURLToPath(new URL('./test-odin-combat-scene.mjs',import.meta.url));
 for(const [mode,pattern] of [
+  ['timeline-null','timeline admission'],
+  ['entity-filter','unrelated monster tails'],
   ['scene-completion-reset','never-opened LOG'],
   ['scene-admission','optional scene failed: open'],
   ['scene-dispose','scene disposal exactly once: resolved before'],

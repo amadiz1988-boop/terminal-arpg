@@ -3,7 +3,9 @@ import { registerHooks, syncBuiltinESMExports } from 'node:module';
 const mode=process.env.ODIN_SCENE_MUTATION;
 const variants={
   'scene-completion-reset':['odin-eye.js','scene = value; syncActor();','scene = value; syncScene();'],
-  'scene-admission':['odin-eye.js','cue => syncDamageWindow()\n        && (!options.timeline || (timeline && Date.parse(cue.occurredAt) + (timeline.offset() ?? 0) >= damageSince))','cue => !options.scene || scene?.acceptDamageCue(cue) === true'],
+  'scene-admission':['odin-eye.js','cue => syncDamageWindow()\n        && (!options.timeline || Date.parse(cue.occurredAt) + (timeline?.offset() ?? 0) >= damageSince)','cue => !options.scene || scene?.acceptDamageCue(cue) === true'],
+  'timeline-null':['odin-eye.js','Date.parse(cue.occurredAt) + (timeline?.offset() ?? 0) >= damageSince','(timeline && Date.parse(cue.occurredAt) + (timeline.offset() ?? 0) >= damageSince)'],
+  'entity-filter':['odin-combat-scene.mjs','    else if (cue.entity!==heroId) return state;',''],
   'scene-dispose':['odin-eye.js','      scene?.destroy?.();',''],
   'scene-dispose-late':['odin-eye.js','value?.destroy?.();',''],
   'scene-dispose-repeat':['odin-eye.js','      if (st.destroyed) return;',''],

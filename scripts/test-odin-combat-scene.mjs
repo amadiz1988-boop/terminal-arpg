@@ -49,6 +49,40 @@ for(const mode of ['ready','pending','after-hit','failed'])for(const tail of [fa
     assert.equal(p.damageNumbers()[0].dataset.damageLayer,'log');
     p.eye().destroy();
   });
+for(const dependency of ['manifest','image','combatLogReady'])for(const mode of ['ready','at-motion','after-hit','failed'])
+  test(`async dependency ${dependency} ${mode}: actors never block shared numbers`,{timeout:15000},async () => {
+    const p=page();let complete,reject;
+    const pending=new Promise((yes,no) => {complete=yes;reject=no;});
+    const value=dependency==='manifest'?atlas:dependency==='image'?{monster:'/ro/client/monster-actions/poring.png'}:{timeline:p.timeline};
+    if(mode==='ready')complete(value);
+    if(dependency==='combatLogReady')p.ctx.combatLogReady=pending;
+    await p.compose(async url => {
+      const real=await import(url);
+      return {createOdinCombatView:o => real.createOdinCombatView({...o,
+        loadMonsters:() => dependency==='manifest'?pending:atlas,
+        loadImage:url => dependency==='image'?pending:{monster:url}})};
+    });
+    p.eye().open(false);await settle();p.send({dmg:100,div:1});await p.step(300);
+    const mobs=() => p.calls.filter(([k,a]) => k==='drawImage' && a[0]?.monster);
+    if(mode!=='ready')assert.equal(mobs().length,0,'unresolved asset/composition cannot draw a monster');
+    if(dependency!=='combatLogReady')assert.ok(body(p).source.endsWith('/body-attack.png'));
+    if(mode==='at-motion')complete(value);
+    if(mode==='failed')reject(new Error(`${dependency} unavailable`));
+    await settle();await p.step(0);
+    if(mode==='ready' || mode==='at-motion')assert.equal(mobs().length,dependency==='combatLogReady' && mode==='at-motion'?0:1,
+      'a late composition subscribes only to future cues, whereas a late asset samples the existing scene');
+    await p.step(500);
+    assert.deepEqual(numbers(p),['100'],'the numeric sink never waits for optional actor resources');
+    assert.equal(p.damageNumbers().length,1);
+    if(mode==='after-hit') {
+      complete(value);await settle();await p.step(0);
+      assert.equal(mobs().length,dependency==='combatLogReady'?0:1,'composition starting after a hit does not replay it');
+      assert.deepEqual(numbers(p),['100'],'completion cannot clear or duplicate an accepted number');
+      if(dependency!=='combatLogReady')assert.equal(mobs()[0][1][1],20,'late asset samples current hurt, not stale attack');
+    }
+    if(mode==='failed')assert.equal(mobs().length,0);
+    p.eye().close();assert.equal(p.subscriptions(),0);p.eye().destroy();
+  });
 test('unrelated monster tails cannot change the focused hero or monster motion',{timeout:10000},async () => {
   const p=await composed({monsters:{...atlas.monsters,1003:{...atlas.monsters[1002],file:'lunatic.png'}}});
   p.eye().open(false);await settle();
