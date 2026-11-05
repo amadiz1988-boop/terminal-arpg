@@ -23,7 +23,7 @@ test('SERVER_SOURCES: source/action inventory only shrinks and deadlines only mo
     try {
       const archive = spawnSync('git', ['archive', '--format=tar', ref, 'ops/ro-stack'], { encoding: 'buffer', maxBuffer: 256 * 1024 * 1024 });
       assert.equal(archive.status, 0, `RATCHET_BASE_ARCHIVE_FAILED:${ref}`);
-      assert.equal(spawnSync('tar', ['-x', '-C', dir], { input: archive.stdout }).status, 0, `RATCHET_BASE_EXTRACT_FAILED:${ref}`);
+      assert.equal(spawnSync('tar', ['-x', '-f', '-', '-C', dir], { input: archive.stdout }).status, 0, `RATCHET_BASE_EXTRACT_FAILED:${ref}`);
       base = (await import(pathToFileURL(join(dir, 'ops/ro-stack/command-gate.mjs')).href)).SERVER_SOURCES;
     } finally { rmSync(dir, { recursive: true, force: true }); }
   }
