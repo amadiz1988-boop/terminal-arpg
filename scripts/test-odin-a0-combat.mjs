@@ -44,6 +44,13 @@ test('F19 ATTACK_ACT freezes body then returns to READYFIGHT action 4',async () 
   assert.equal(p.draw(1732).action,32,'next is READYFIGHT, never IDLE');p.hero.destroy();
 });
 
+test('F19 READYFIGHT repeats its authored ACT cadence after the shared next boundary',async () => {
+  const p=await actorCase();p.send();p.draw(1300);
+  assert.equal(p.draw(1732).action,32);
+  assert.equal(p.draw(1832).frame,1,'READYFIGHT frame follows its own 100ms cadence, not attack speed');
+  assert.equal(p.draw(2432).frame,1,'READYFIGHT loops six authored frames');p.hero.destroy();
+});
+
 test('F20 ATTACK_ACT dmg2 chooses left ATTACK3 11 with authored ACT cadence',async () => {
   const p=await actorCase({...fullLook,weapon:1});p.send({dmg2:50});
   assert.equal(p.draw(1300).action,88);assert.equal(p.draw(1450).frame,1);p.hero.destroy();
