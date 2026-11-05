@@ -9,6 +9,7 @@ import { ODIN_EFFECT_TABLE } from '../ops/ro-stack/dashboard/effect-table.genera
 import { renderOdinFxData, generate } from './generate-odin-fx-data.mjs';
 import { createEffectSound, createSoundOutput } from '../ops/ro-stack/dashboard/combat-audio.mjs';
 import { dashboardAssetVersions } from './gen-dashboard-asset-versions.mjs';
+import { attachOdinApp } from './lib/odin-fx-app-fixture.mjs';
 
 const fixtureModule = { exports: {} };
 vm.runInNewContext(ts.transpileModule(readFileSync(new URL('../tests/ops/odin-eye-fixture.ts', import.meta.url), 'utf8'), {
@@ -366,6 +367,45 @@ for (const boundary of ['close', 'hidden', 'destroy', 'expiry']) behavior(`FX au
   held.resolve({ duration: .25 }); await settled();
   assert.equal(audio.starts.length, 0, 'async resolve must recheck the fifth valid guard, not only the enqueue-time eye state');
 });
+// Real app.js fragments (presentCombatCue, mount onMount/playEffect, connectCombatCues, combatSoundBuffer) + real
+// combat-audio output, feeding the real timeline and eye. Only the page host is faked (see lib/odin-fx-app-fixture.mjs).
+const appHits = app => app.forwarded.filter(cue => cue.kind === 'hit').length;
+behavior('FX real app cue wiring normal ATTACK_ACT hands the cue to the eye and plays no effect sound', async mount => {
+  const h = mount({ numbers: false }), app = attachOdinApp(h);
+  await visibleAttack(h); await settled();
+  assert.equal(appHits(app), 1, 'app presentCombatCue must hand the hit to the eye');
+  assert.deepEqual(counts(h), [4, 0]);
+  assert.equal(app.fxStarts().length, 0);
+  assert.ok(!app.urls.some(url => url.startsWith('/ro/client/fx/wav/')));
+});
+for (const ty of [10, 13]) behavior(`FX real app cue wiring critical ty${ty} reaches ef_hit2 once through shared volume and mute`, async mount => {
+  const h = mount({ numbers: false }), app = attachOdinApp(h);
+  await visibleAttack(h, { ty }); await settled();
+  assert.equal(appHits(app), 1, 'app presentCombatCue must hand the hit to the eye');
+  assert.deepEqual(counts(h), [4, 8]);
+  assert.match(app.fxUrl, /^\/ro\/client\/fx\/wav\//);
+  assert.equal(app.urls.filter(url => url === app.fxUrl).length, 1, 'combatSoundBuffer keeps the FX wav URL unchanged');
+  assert.equal(app.fxStarts().length, 1, 'ef_hit2 starts once through the app output');
+  const started = app.fxStarts()[0];
+  assert.equal(started.whenMs, hit(h).t);
+  assert.equal(started.volume, .4, 'soundVolume 80 x master .5 from the shared preferences');
+  assert.ok(app.gains.some(node => node.gain.value === .4));
+  h.step(300); await settled();
+  const before = app.fxStarts().length, hitsBefore = appHits(app); // ty13 legitimately replays at +200 ms
+  app.prefs.muted = true;
+  await visibleAttack(h, { ty }); await settled();
+  assert.equal(app.fxStarts().length, before, 'the shared mute silences the effect sound');
+  assert.ok(appHits(app) > hitsBefore, 'the muted attack still reached the eye');
+});
+behavior('FX real app cue wiring closed eye receives the cue but neither draws nor plays', async mount => {
+  const h = mount({ open: false, numbers: false }), app = attachOdinApp(h);
+  await visibleAttack(h, { ty: 10 }); await settled();
+  assert.equal(appHits(app), 1);
+  assert.equal(h.stats().active, 0); assert.equal(h.gpu.draws.length, 0);
+  assert.equal(app.fxStarts().length, 0);
+  assert.ok(!app.urls.some(url => url.startsWith('/ro/client/fx/wav/')));
+});
+
 behavior('FX even a long injected STR is forcibly expired at five seconds', async mount => {
   const f = strFixture(); f.json.bindings[0].str.maxKey = 1000;
   const h = mount({ data: f.data, loadJson: () => f.json });

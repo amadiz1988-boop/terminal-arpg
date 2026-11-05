@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 const root = fileURLToPath(new URL('../', import.meta.url));
 const eye = '/ops/ro-stack/dashboard/odin-eye.js';
 const engine = '/ops/ro-stack/dashboard/odin-fx-engine.mjs';
+const app = '/ops/ro-stack/dashboard/app.js';
 const mutations = [
   { name: 'eye-cue-disconnected', file: eye,
     test: 'FX normal ATTACK_ACT creates four F11 quads without F12 or effect sound',
@@ -34,22 +35,41 @@ const mutations = [
   { name: 'sound-decode-valid-guard-disconnected', file: '/ops/ro-stack/dashboard/combat-audio.mjs',
     test: 'FX audio async decode after close cannot start a source',
     edits: [['if (!valid()) return; // Effect owner may have closed/expired while decoding its buffer.', '/* mutation: async decode ignores owner validity */']] },
+  // The real app.js is read as text by lib/odin-fx-app-fixture.mjs, so these two mutate fs.readFileSync output.
+  { name: 'app-eye-cue-line-deleted', file: app, via: 'read',
+    test: 'FX real app cue wiring critical ty10 reaches ef_hit2 once through shared volume and mute',
+    edits: [['  odinDamageView?.onCombatCue?.(cue);\n', '']] },
+  { name: 'app-play-effect-disconnected', file: app, via: 'read',
+    test: 'FX real app cue wiring critical ty10 reaches ef_hit2 once through shared volume and mute',
+    edits: [['combatCueSinks?.effectSound.play(wav, tick, valid)', 'void [wav, tick, valid]']] },
 ];
 
 function run(name, mutation) {
   const hook = mutation ? `
-    import { registerHooks } from 'node:module';
+    import { registerHooks, syncBuiltinESMExports } from 'node:module';
+    import fs from 'node:fs';
     const mutation = ${JSON.stringify(mutation)};
-    registerHooks({ load(url, context, nextLoad) {
-      const result = nextLoad(url, context);
-      if (!new URL(url).pathname.endsWith(mutation.file)) return result;
-      let source = typeof result.source === 'string' ? result.source : Buffer.from(result.source).toString('utf8');
+    const mutate = source => {
       for (const [from, to] of mutation.edits) {
         if (source.split(from).length !== 2) throw new Error('MUTANT_ANCHOR_DRIFT ' + mutation.name);
-        source = source.replace(from, to);
+        source = source.replace(from, () => to);
       }
       console.log('MUTANT_APPLIED ' + mutation.name);
-      return { ...result, source };
+      return source;
+    };
+    if (mutation.via === 'read') {
+      const read = fs.readFileSync;
+      fs.readFileSync = function (file, ...rest) {
+        const out = read.call(this, file, ...rest);
+        const name = (file instanceof URL ? file.pathname : String(file)).split(String.fromCharCode(92)).join('/');
+        return typeof out === 'string' && name.toLowerCase().endsWith(mutation.file) ? mutate(out) : out;
+      };
+      syncBuiltinESMExports();
+    } else registerHooks({ load(url, context, nextLoad) {
+      const result = nextLoad(url, context);
+      if (!new URL(url).pathname.endsWith(mutation.file)) return result;
+      const source = typeof result.source === 'string' ? result.source : Buffer.from(result.source).toString('utf8');
+      return { ...result, source: mutate(source) };
     }});
   ` : '';
   const args = ['--test', '--test-name-pattern', `^${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`];
@@ -63,7 +83,7 @@ function run(name, mutation) {
   return { status: child.status, signal: child.signal, error: child.error, output: child.stdout + child.stderr };
 }
 
-void test('FX all eight memory mutants die from their targeted public behavior assertion', { timeout: 600000 }, () => {
+void test('FX all memory mutants die from their targeted public behavior assertion', { timeout: 600000 }, () => {
   // Targeted controls remain independently attributable even when another matrix case is legitimately red.
   // Do not let an unrelated baseline AssertionError masquerade as a mutation kill.
   const reports = mutations.map(mutation => {
