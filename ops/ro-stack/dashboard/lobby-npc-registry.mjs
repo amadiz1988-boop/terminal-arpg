@@ -312,8 +312,9 @@ const filterGroup = (group, wanted) => {
 };
 // The lobby can show other folders while Kafra loads; callers without this option still receive the complete validated list.
 export async function listGroups(list = LOBBY_LIST, options = {}) {
-  const layout = await loadLayout();
-  const wantsHeroes = list.some(group => group.id === 'guardians' || group.id === 'cultures') && heroMemberIds(layout).length > 0;
+  // Only folders that can hold heroes wait for the layout; standalone folders (valkyrie, merchant…) never depend on it.
+  const mayHoldHeroes = list.some(group => group.id === 'guardians' || group.id === 'cultures');
+  const wantsHeroes = mayHoldHeroes && heroMemberIds(await loadLayout()).length > 0;
   const captured = await captureHeroes({start: wantsHeroes});
   const heroLoad = !options.deferKafra && wantsHeroes ? captured.heroLoad : null;
   // Complete lists capture a value once; builders never consult the mutable request cache.
