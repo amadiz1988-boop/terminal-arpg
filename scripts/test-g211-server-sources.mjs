@@ -21,9 +21,13 @@ test('SERVER_SOURCES: source/action inventory only shrinks and deadlines only mo
     // relative import (route table, voice contract, ...) is the base version, not the PR's.
     const dir = mkdtempSync(join(tmpdir(), 'g211-source-base-'));
     try {
-      const archive = spawnSync('git', ['archive', '--format=tar', ref, 'ops/ro-stack'], { encoding: 'buffer', maxBuffer: 256 * 1024 * 1024 });
-      assert.equal(archive.status, 0, `RATCHET_BASE_ARCHIVE_FAILED:${ref}`);
-      assert.equal(spawnSync('tar', ['-x', '-f', '-', '-C', dir], { input: archive.stdout }).status, 0, `RATCHET_BASE_EXTRACT_FAILED:${ref}`);
+      // git only (no external tar): read the base subtree into a throwaway index, then check it out under dir.
+      const env = { ...process.env, GIT_INDEX_FILE: join(dir, '.base-index') };
+      const read = spawnSync('git', ['read-tree', `${ref}:ops/ro-stack`], { env, encoding: 'utf8' });
+      assert.equal(read.status, 0, `RATCHET_BASE_ARCHIVE_FAILED:${ref}\n${read.stderr}`);
+      const prefix = `${join(dir, 'ops/ro-stack').replace(/\\/g, '/')}/`;
+      const out = spawnSync('git', ['checkout-index', '-a', `--prefix=${prefix}`], { env, encoding: 'utf8' });
+      assert.equal(out.status, 0, `RATCHET_BASE_EXTRACT_FAILED:${ref}\n${out.stderr}`);
       base = (await import(pathToFileURL(join(dir, 'ops/ro-stack/command-gate.mjs')).href)).SERVER_SOURCES;
     } finally { rmSync(dir, { recursive: true, force: true }); }
   }
