@@ -1,0 +1,340 @@
+{
+  "schema": "odin-damage-provenance/1",
+  "manifestSha256": "dfcbb9a05970b2591035491c1e6bb07a3cef5b9ff070e7dbe98ef5ef35a78538",
+  "sources": [
+    {
+      "path": "data/sprite/이팩트/bluemsg.spr",
+      "grf": "data0.grf",
+      "bytes": 6699,
+      "sha256": "1b96e044216c25f9029be52e4dbd2f464b097b6a7c7287caa461049508381a40"
+    },
+    {
+      "path": "data/sprite/이팩트/msg.spr",
+      "grf": "data0.grf",
+      "bytes": 6856,
+      "sha256": "e8188767efdff68aed4b5e527db5006135b31bee6f57e7537638b3c30832397b"
+    },
+    {
+      "path": "data/sprite/이팩트/숫자.spr",
+      "grf": "data0.grf",
+      "bytes": 2231,
+      "sha256": "ce7038b7bc0598cdb1f31d5c5849558a1686f943c53c7bbddf9fc3f2a0e47cab"
+    },
+    {
+      "path": "data/texture/effect/lens1.tga",
+      "grf": "data0.grf",
+      "bytes": 16428,
+      "sha256": "d51df8bc46b67ea556bd2c7f63ebb66aa91c8dcdf075b7f768ff14cdc964d39a"
+    },
+    {
+      "path": "data/texture/effect/lens2.tga",
+      "grf": "data0.grf",
+      "bytes": 16428,
+      "sha256": "515b5170b6e55a25815b25cda6a97ac22b5bf925f38ba6fd793055b71d0c720c"
+    },
+    {
+      "path": "data/wav/effect/ef_hit2.wav",
+      "grf": "data0.grf",
+      "bytes": 14570,
+      "sha256": "7049b49b7a39fd612b5927259ea1e2a1f8443a84cc543a19e9c75e02aa00a688"
+    }
+  ],
+  "outputs": [
+    {
+      "path": "bluemsg-0.png",
+      "bytes": 364,
+      "sha256": "8ec4e1dd8f69ecc3db9c3ee5e8d7f99a54ee3badbcb078cc85a1e996a9b7e913",
+      "grf": "data0.grf",
+      "sourceGrfPath": "data/sprite/이팩트/bluemsg.spr",
+      "frame": 0
+    },
+    {
+      "path": "bluemsg-1.png",
+      "bytes": 270,
+      "sha256": "8000ecc3e1e05c6223a03c8c3f8f9944af968e93a7d879be1b13f8b225155310",
+      "grf": "data0.grf",
+      "sourceGrfPath": "data/sprite/이팩트/bluemsg.spr",
+      "frame": 1
+    },
+    {
+      "path": "bluemsg-2.png",
+      "bytes": 655,
+      "sha256": "845ea108018cce75d3ea9cdd7d002bf49900434d3d99a2ce01ba17a3fdb1d140",
+      "grf": "data0.grf",
+      "sourceGrfPath": "data/sprite/이팩트/bluemsg.spr",
+      "frame": 2
+    },
+    {
+      "path": "bluemsg-3.png",
+      "bytes": 825,
+      "sha256": "40da098a27e72d9d4524eb3e882e6f22a05144dd76f490d166225c66019fa8e2",
+      "grf": "data0.grf",
+      "sourceGrfPath": "data/sprite/이팩트/bluemsg.spr",
+      "frame": 3
+    },
+    {
+      "path": "bluemsg-4.png",
+      "bytes": 302,
+      "sha256": "db74fcb34571c1dfb455a8c5f3c9093d97ffb3134069be9d2bb1a5fc7c25e59a",
+      "grf": "data0.grf",
+      "sourceGrfPath": "data/sprite/이팩트/bluemsg.spr",
+      "frame": 4
+    },
+    {
+      "path": "bluemsg-5.png",
+      "bytes": 295,
+      "sha256": "09c4cb94605138ddec35b4e80733961efd4c385a0874d54976e1731a50543121",
+      "grf": "data0.grf",
+      "sourceGrfPath": "data/sprite/이팩트/bluemsg.spr",
+      "frame": 5
+    },
+    {
+      "path": "critical-bg.png",
+      "bytes": 824,
+      "sha256": "682505d30f10a11a8e3e1419dae1a68937db13737653dd30b9294399e4723f95",
+      "grf": "data0.grf",
+      "sourceGrfPath": "data/sprite/이팩트/msg.spr",
+      "frame": 3,
+      "transform": "RGB×(0.66,0.66,0.66)"
+    },
+    {
+      "path": "critical-number-0.png",
+      "bytes": 151,
+      "sha256": "acc2997a72cb99de01c44ef702976d5d3393abe53dacbeea4d9d365eb0cda956",
+      "grf": "data0.grf",
+      "sourceGrfPath": "data/sprite/이팩트/숫자.spr",
+      "frame": 0,
+      "transform": "RGB×(0.9,0.9,0.15)"
+    },
+    {
+      "path": "critical-number-1.png",
+      "bytes": 139,
+      "sha256": "c1faf6f02624acf14559fe9403a34faa7268cf9233bffef77f3e2699baf16848",
+      "grf": "data0.grf",
+      "sourceGrfPath": "data/sprite/이팩트/숫자.spr",
+      "frame": 1,
+      "transform": "RGB×(0.9,0.9,0.15)"
+    },
+    {
+      "path": "critical-number-2.png",
+      "bytes": 167,
+      "sha256": "5504b248622107211d70a537e9f9874d73ac0915ffc68206d068a188e085c83f",
+      "grf": "data0.grf",
+      "sourceGrfPath": "data/sprite/이팩트/숫자.spr",
+      "frame": 2,
+      "transform": "RGB×(0.9,0.9,0.15)"
+    },
+    {
+      "path": "critical-number-3.png",
+      "bytes": 160,
+      "sha256": "36dfc1dae1debf8ae7a21d9e183ff631d588f5732d647d39cb129e7eec23f64b",
+      "grf": "data0.grf",
+      "sourceGrfPath": "data/sprite/이팩트/숫자.spr",
+      "frame": 3,
+      "transform": "RGB×(0.9,0.9,0.15)"
+    },
+    {
+      "path": "critical-number-4.png",
+      "bytes": 165,
+      "sha256": "7657da748fcfc89780032e5cc5d6b729116970400a43351de3eb7aa201c7ccfa",
+      "grf": "data0.grf",
+      "sourceGrfPath": "data/sprite/이팩트/숫자.spr",
+      "frame": 4,
+      "transform": "RGB×(0.9,0.9,0.15)"
+    },
+    {
+      "path": "critical-number-5.png",
+      "bytes": 175,
+      "sha256": "ab424c29fdfb19b462b3fa270a7477962a6bf78f2d350f25ec289381a58ce251",
+      "grf": "data0.grf",
+      "sourceGrfPath": "data/sprite/이팩트/숫자.spr",
+      "frame": 5,
+      "transform": "RGB×(0.9,0.9,0.15)"
+    },
+    {
+      "path": "critical-number-6.png",
+      "bytes": 164,
+      "sha256": "e3a34fa90849111aaa56cf33b87fc023f2c46e4f9577f9b0897c3b893dc76fb2",
+      "grf": "data0.grf",
+      "sourceGrfPath": "data/sprite/이팩트/숫자.spr",
+      "frame": 6,
+      "transform": "RGB×(0.9,0.9,0.15)"
+    },
+    {
+      "path": "critical-number-7.png",
+      "bytes": 159,
+      "sha256": "930ef036982d43ecb9aa3b4a3220374585f8e388e3c451aba924b8fe9e4d8b67",
+      "grf": "data0.grf",
+      "sourceGrfPath": "data/sprite/이팩트/숫자.spr",
+      "frame": 7,
+      "transform": "RGB×(0.9,0.9,0.15)"
+    },
+    {
+      "path": "critical-number-8.png",
+      "bytes": 167,
+      "sha256": "659c09ed08e556a0470f8a9c227906d22077b9712ddccb94e5fc2387abfb47fa",
+      "grf": "data0.grf",
+      "sourceGrfPath": "data/sprite/이팩트/숫자.spr",
+      "frame": 8,
+      "transform": "RGB×(0.9,0.9,0.15)"
+    },
+    {
+      "path": "critical-number-9.png",
+      "bytes": 173,
+      "sha256": "3a0f78f5d28e7c4e24dc24e05e7181052ea1f6650048e71856c074b6a49f4a18",
+      "grf": "data0.grf",
+      "sourceGrfPath": "data/sprite/이팩트/숫자.spr",
+      "frame": 9,
+      "transform": "RGB×(0.9,0.9,0.15)"
+    },
+    {
+      "path": "ef_hit2.wav",
+      "bytes": 14570,
+      "sha256": "7049b49b7a39fd612b5927259ea1e2a1f8443a84cc543a19e9c75e02aa00a688",
+      "grf": "data0.grf",
+      "sourceGrfPath": "data/wav/effect/ef_hit2.wav"
+    },
+    {
+      "path": "lens1.png",
+      "bytes": 8011,
+      "sha256": "7a2e19c7819d7e167fa83b5c6542155a97e6772efa9738330fa4b458bc286ae3",
+      "grf": "data0.grf",
+      "sourceGrfPath": "data/texture/effect/lens1.tga"
+    },
+    {
+      "path": "lens2.png",
+      "bytes": 8316,
+      "sha256": "fbae4a1629c61fec1dd0e1ad2c8bfd3a5a114606650d170c308d219036690748",
+      "grf": "data0.grf",
+      "sourceGrfPath": "data/texture/effect/lens2.tga"
+    },
+    {
+      "path": "msg-0.png",
+      "bytes": 364,
+      "sha256": "5b45e28d4807aa43a923c6d1ecbf2e5add60bf6cbd786236abd39938338aac88",
+      "grf": "data0.grf",
+      "sourceGrfPath": "data/sprite/이팩트/msg.spr",
+      "frame": 0
+    },
+    {
+      "path": "msg-1.png",
+      "bytes": 269,
+      "sha256": "862b48f04b288810258491c7f3e1c45301fd90a0fdc8fe84efcea1b12b8d59c6",
+      "grf": "data0.grf",
+      "sourceGrfPath": "data/sprite/이팩트/msg.spr",
+      "frame": 1
+    },
+    {
+      "path": "msg-2.png",
+      "bytes": 656,
+      "sha256": "f92b4d2957a1ec3398ed1a6ff231d0ff5d510393c2507564a8d7136cb11fe0d5",
+      "grf": "data0.grf",
+      "sourceGrfPath": "data/sprite/이팩트/msg.spr",
+      "frame": 2
+    },
+    {
+      "path": "msg-3.png",
+      "bytes": 824,
+      "sha256": "0a34ce5df76c1aafb2f1d46ba79552c913900be2663f147fff27cad08602e2ac",
+      "grf": "data0.grf",
+      "sourceGrfPath": "data/sprite/이팩트/msg.spr",
+      "frame": 3
+    },
+    {
+      "path": "msg-4.png",
+      "bytes": 302,
+      "sha256": "475c5d2c58683b0134af363000f0e712c6cfddf75074bef6b3a7ec32eb6c9812",
+      "grf": "data0.grf",
+      "sourceGrfPath": "data/sprite/이팩트/msg.spr",
+      "frame": 4
+    },
+    {
+      "path": "msg-5.png",
+      "bytes": 297,
+      "sha256": "39fc135ee1088f277fdd10aa55bc9ea514d7bd49c31a73d9794096db290a921d",
+      "grf": "data0.grf",
+      "sourceGrfPath": "data/sprite/이팩트/msg.spr",
+      "frame": 5
+    },
+    {
+      "path": "number-0.png",
+      "bytes": 148,
+      "sha256": "2e5ee029f3d509c88ef59da1539a25a776b773b82a69437be5daf8bc8f4b9e30",
+      "grf": "data0.grf",
+      "sourceGrfPath": "data/sprite/이팩트/숫자.spr",
+      "frame": 0
+    },
+    {
+      "path": "number-1.png",
+      "bytes": 136,
+      "sha256": "11ae6a818941fbf175b71b7dfa1b4031a43c636e61dbbf96bef4ebb4ccfba00a",
+      "grf": "data0.grf",
+      "sourceGrfPath": "data/sprite/이팩트/숫자.spr",
+      "frame": 1
+    },
+    {
+      "path": "number-2.png",
+      "bytes": 164,
+      "sha256": "0f0a91570dcd57be3fe32683d4777f7dfad66a51fbcaea79329df0c7788c5d2a",
+      "grf": "data0.grf",
+      "sourceGrfPath": "data/sprite/이팩트/숫자.spr",
+      "frame": 2
+    },
+    {
+      "path": "number-3.png",
+      "bytes": 157,
+      "sha256": "2d1489ec7e00ae1ecdccf542c096d0c22964b7032d20274d43b9f62e33508415",
+      "grf": "data0.grf",
+      "sourceGrfPath": "data/sprite/이팩트/숫자.spr",
+      "frame": 3
+    },
+    {
+      "path": "number-4.png",
+      "bytes": 162,
+      "sha256": "ccb6d5d5774a272907c6c586cd7f85e1a52093b14a7b173540a7b06b348cac53",
+      "grf": "data0.grf",
+      "sourceGrfPath": "data/sprite/이팩트/숫자.spr",
+      "frame": 4
+    },
+    {
+      "path": "number-5.png",
+      "bytes": 172,
+      "sha256": "97062fb554ed5d916b4e6b9e97c849079ef8bb17cab1550b316e514c6f94d9f1",
+      "grf": "data0.grf",
+      "sourceGrfPath": "data/sprite/이팩트/숫자.spr",
+      "frame": 5
+    },
+    {
+      "path": "number-6.png",
+      "bytes": 161,
+      "sha256": "a73fd5a00df2deaa7958e3122cd8fcca9663ea02ee9b32ba499b9333a8c09857",
+      "grf": "data0.grf",
+      "sourceGrfPath": "data/sprite/이팩트/숫자.spr",
+      "frame": 6
+    },
+    {
+      "path": "number-7.png",
+      "bytes": 156,
+      "sha256": "06786cb7a252620713846af99bead1a4772c7748c37d7cf11a388f00a5d5f48c",
+      "grf": "data0.grf",
+      "sourceGrfPath": "data/sprite/이팩트/숫자.spr",
+      "frame": 7
+    },
+    {
+      "path": "number-8.png",
+      "bytes": 164,
+      "sha256": "9f76b1d10d96aedcb9742afe57d4d8f0350c132db39129f6880cc3e81ef160d1",
+      "grf": "data0.grf",
+      "sourceGrfPath": "data/sprite/이팩트/숫자.spr",
+      "frame": 8
+    },
+    {
+      "path": "number-9.png",
+      "bytes": 169,
+      "sha256": "f5163486e433b007e0ae9a0d61db3480d3e104a84fd53fcf0e8ea5e209c0f85b",
+      "grf": "data0.grf",
+      "sourceGrfPath": "data/sprite/이팩트/숫자.spr",
+      "frame": 9
+    }
+  ]
+}
