@@ -1,3 +1,13 @@
+## 2026-11-05 11:14:27 (UTC+8) G8L-211 S14a W-FX-ENGINE STOPPED — draft PR #577
+
+- 工作：STR／3D WebGL2離屏特效核心，F11打怪火花、F12專用光芒與既有combat-audio效果音入口；保留eye Canvas2D、S13數字與LOG。每幀單快照／人物前後兩趟；active96、cache/dedupe128、最長5秒；close/destroy/expiry釋放GL。S9資料由產生器產出，44undefined／4missing整效果跳過，不造替代圖。
+- 分支／推送：feat/G8L-211-odin-fx-engine；head 4f713831b236433c9a197b4c852b15a813c36431 已普通push，ls-remote核對相同；草稿PR https://github.com/amadiz1988-boop/terminal-arpg/pull/577 。push前fetch＋merge main 6d5ef773b28f764abe325485c5340f73da9412db，Already up to date。開PR前open6，新增本PR後7（低於AGENTS上限10）；全專案進行中分支數未確認。
+- 測試：最後head27道受影響Node／產生器／oxlint／no-state-polling全rc0；Vitest8檔330案pass、190.08秒；FX49案與10個記憶體變異真AssertionError殺死，包含真app接線。未改既有斷言／期望，未跑完整notify/localci；完整組交合併閘門，不等PR CI，ci=none。
+- 非綠／阻擋：AA兩組各n240但4×空對空差p95=-2.50ms、p99=-3.56ms，baseline=false，不能當負成本PASS；isolated量測fixture兩輪修補後仍warm-up未證真F11/F12draw，依停損不再修，ABAB／滿載未跑，產品成本UNKNOWN。三viewport真FX截圖均12draw且關眼GL資源0，但capture umbrella rc1：附屬UI音效／world-map／BGM404及teardown ERR_ABORTED，不宣稱browser PASS。舊live腳本缺憑證ENOENT且本任務禁runtime，未補憑證或重跑，未宣稱main基線紅。
+- 證據／原廠：E:/codex-task-data/g211-odin-fx-engine/{PLAN.md,REPORT.md,ALL-GATES.md,final-gates.json,final-npm-test.log,browser/capture-r1/,perf/}。RBL b6ee6af55cf9 EffectManager／StrEffect／ThreeDEffect／Damage／EffectTable／MapRenderer，完整檔行及STR UV／F12 duration差異見PLAN／REPORT；原始trace與失敗log保留。
+- 安全／下一步：STOPPED非DONE；配對Native #187，其未合前不准合併；中控接手有效AA/ABAB及滿載記錄、整頁素材fixture與iOS實機缺口後再審。未部署、未合PR、未啟rAthena、未碰DB/runtime/conf、未改ROIMG、未殺他人程序。worktree留待審；產品提交均已推送。依M50缺驗收不寫done.txt，交result.json與STOPPED.txt。
+- 執行／同步：實際session model=gpt-6.1-sol，effort=未提供（不猜測）；文件整理代理sonnet medium。此為當下STOPPED紀錄，不補造START。日誌自身commit/push尚待執行，結果另報；無Linear connector，LINEAR_SYNC=DEFERRED，未留言，交中控同文同步，不自造tokenclient。
+
 ## 2026-11-03 01:34:25 (UTC+8) G8L-211 NOTIFY HANG SOURCE DELIVERY — PR #524
 
 - 工作：修 test-state-sse 與確定同類 listen/browser/context/UDP 失敗路徑資源釋放；notify及nested node --test 明列timeout；setup/idle/drain watchdog 印檔名與 activeResources，案例本身保留原生個別預算；ci.yml fast15/test55分鐘由11個成功run經驗p99加餘裕。只改測試/CI，未改產品碼。
