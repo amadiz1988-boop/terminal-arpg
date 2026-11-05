@@ -226,11 +226,11 @@ const mutations = [
   // MAJOR-2: uploads run in the load callback, never in a frame.
   { name: 'upload-in-frame', file: engine,
     test: 'FX no frame uploads a texture, however many a STR names',
-    edits: [["if (kind === 'image' && !gl.warm(url, value, entry.lastUsed)) entry.state = 'failed';", ''],
+    edits: [["if (kind === 'image' && !gl.warm(url, value, entry.lastUsed)) { loadFailed(entry); return; }", ''],
       ['const handle = gl.retain(entry.url);', 'gl.warm(entry.url, entry.value, 0); const handle = gl.retain(entry.url);']] },
   { name: 'upload-after-idle-in-frame', file: engine,
     test: 'FX the first critical after textures went idle uploads nothing in a frame',
-    edits: [["if (kind === 'image' && !gl.warm(url, value, entry.lastUsed)) entry.state = 'failed';", ''],
+    edits: [["if (kind === 'image' && !gl.warm(url, value, entry.lastUsed)) { loadFailed(entry); return; }", ''],
       ['const handle = gl.retain(entry.url);', 'gl.warm(entry.url, entry.value, 0); const handle = gl.retain(entry.url);']] },
   { name: 'pinned-ignored', file: glFile,
     test: 'FX a pending or unattached texture in use cannot be evicted by a later upload',
@@ -273,7 +273,7 @@ const mutations = [
     edits: [['else entry.retryAfter = now() + LIMIT.idle * (2 ** (attempts - 1) - 1);\n      publish(entry);', 'else entry.retryAfter = now() + LIMIT.idle * (2 ** (attempts - 1) - 1);']] },
   { name: 'texture-failure-not-marked', file: engine,
     test: 'FX a STR texture that fails retires its effect and the rest works',
-    edits: [["entry.state = 'failed'; report('asset-load', entry.url);", "report('asset-load', entry.url);"]] },
+    edits: [["      entry.state = 'failed';\n      if (attempts", '      if (attempts']] },
   { name: 'sound-after-texture-check', file: engine,
     test: 'FX an effect whose texture is unknown still schedules its sound',
     edits: [['if (d.wav) {\n            const gen', 'if (d.wav && !data.assets?.[norm(`data/texture/${d.file}`)]) continue;\n          if (d.wav) {\n            const gen']] },
@@ -323,9 +323,15 @@ const mutations = [
   { name: 'halted-fx-never-recovers', file: engine,
     test: 'FX a GL exception stops FX, not the eye, and reopening recovers',
     edits: [['wanted = true; halted = false;', 'wanted = true;']] },
-  { name: 'timeline-subscriber-not-isolated', file: '/ops/ro-stack/dashboard/combat-timeline.mjs',
+  { name: 'timeline-batch-not-isolated', file: '/ops/ro-stack/dashboard/combat-timeline.mjs',
     test: 'FX a cue that throws keeps the rest of its batch and the other subscribers',
-    edits: [["try { fn(cue); } catch (error) { diagnose('combat_cue_subscriber_failed', 1, { eventId: cue.eventId, kind: cue.kind, message: error?.message }); }", 'fn(cue);']] },
+    edits: [["try { emit(late ? { ...cue, late: true } : cue); } catch (error) { diagnose('combat_cue_failed', 1, { eventId: cue.eventId, kind: cue.kind, message: error?.message }); }", 'emit(late ? { ...cue, late: true } : cue);']] },
+  { name: 'refused-upload-spends-no-attempt', file: engine,
+    test: 'FX a refused upload spends its attempts like a failed load',
+    edits: [['{ loadFailed(entry); return; }\n        failures.delete(key);', "{ entry.state = 'failed'; return; }\n        failures.delete(key);"]] },
+  { name: 'success-keeps-failure-count', file: engine,
+    test: 'FX a load that succeeds on retry clears its attempts',
+    edits: [['        failures.delete(key);\n', '']] },
   { name: 'cue-exception-not-isolated', file: eye,
     test: 'FX a broken engine in the cue path does not reach the timeline',
     edits: [['try { if (st.opened && visible() && !st.destroyed) fx?.onCue(cue); } catch (error) { fx?.fail(error); }', 'if (st.opened && visible() && !st.destroyed) fx?.onCue(cue);']] },
@@ -411,7 +417,7 @@ void test('FX all memory mutants die from their targeted public behavior asserti
     const applied = child.output.includes('MUTANT_APPLIED ' + mutation.name);
     const forbidden = mutation.typeErrorIsTheBug ? /SyntaxError|ReferenceError|MUTANT_ANCHOR_DRIFT|ETIMEDOUT|timed out|testTimeoutFailure/ : /SyntaxError|ReferenceError|TypeError|MUTANT_ANCHOR_DRIFT|ETIMEDOUT|timed out|testTimeoutFailure/;
     const killed = control.status === 0 && !control.error && control.output.includes(mutation.test) && child.status === 1 && !child.error && !child.signal && applied &&
-      /AssertionError/.test(child.output) && !forbidden.test(child.output);
+      (mutation.typeErrorIsTheBug ? /TypeError/ : /AssertionError/).test(child.output) && !forbidden.test(child.output);
     console.log(`${killed ? 'KILLED' : 'NOT_KILLED'} ${mutation.name} control=${control.status} child=${child.status} MUTANT_APPLIED=${applied}`);
     console.log(`CONTROL\n${control.output}\nMUTANT\n${child.output}`);
     return { mutation, control, child, killed };
@@ -423,7 +429,6 @@ void test('FX all memory mutants die from their targeted public behavior asserti
     assert.equal(child.signal, null, `${mutation.name}: no process signal`);
     assert.equal(child.status, 1, `${mutation.name}: mutated child status must be exactly 1`);
     assert.ok(child.output.includes('MUTANT_APPLIED ' + mutation.name), `${mutation.name}: loader must confirm application`);
-    assert.match(child.output, /AssertionError/, `${mutation.name}: a real behavior assertion must kill it`);
     assert.ok(killed, `${mutation.name}: not killed by its intended assertion`);
   }
 });

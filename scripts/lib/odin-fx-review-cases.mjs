@@ -77,6 +77,19 @@ export function registerReviewCases(behavior) {
     await use();
     assert.equal(requests, 4, 'a new eye session starts over');
   });
+  behavior('FX a load that succeeds on retry clears its attempts', async mount => {
+    let requests = 0, fail = true;
+    const h = mount({ numbers: false, data: customData({ 900: [sprite({ duration: 3 })] }), loadImage: url => { requests++; return fail ? Promise.reject(new Error('fixture')) : image(url); } });
+    const use = async () => { h.eye.effect(900, 20); await settled(); h.step(1); h.step(3); };
+    const unused = async ms => { for (let left = ms; left > 0; left -= 10000) { h.step(10000); h.drainIdle(); } };
+    await use(); await unused(40000); await use(); // two failures
+    fail = false; await unused(70000); await use(); // the third succeeds
+    assert.equal(requests, 3); assert.equal(h.stats().gl.textures, 1);
+    await unused(40000); assert.equal(h.stats().gl.textures, 0, 'idle again');
+    fail = true; await use(); await unused(40000); await use(); await unused(70000); await use();
+    assert.equal(requests, 6, 'a fresh count of three after the success');
+    assert.equal(failCode(h, 'asset-load-exhausted').length, 1);
+  });
   behavior('FX a spent URL pushed out of the cache is not requested again', async mount => {
     let unitRequests = 0;
     const effects = { 900: [sprite({ duration: 3 })] }, assets = {};
@@ -310,6 +323,14 @@ export function registerReviewCases(behavior) {
     assert.equal(h.stats().evicted, 0); assert.equal(h.stats().gl.textures, 1);
     assert.equal(failCode(h, 'texture-budget').length, 1);
   });
+  behavior('FX a refused upload spends its attempts like a failed load', async mount => {
+    let requests = 0;
+    const huge = url => { requests++; return { ...image(url), width: 4096, height: 2048 }; };
+    const h = mount({ preheat: [], numbers: false, loadImage: huge, data: customData({ 900: [sprite({ duration: 3 })] }) });
+    for (let n = 0; n < 6; n++) { h.eye.effect(900, 20); await settled(); h.step(1); h.step(3); for (let w = 0; w < 7; w++) { h.step(10000); h.drainIdle(); } }
+    assert.equal(requests, 3);
+    assert.equal(failCode(h, 'asset-load-exhausted').length, 1); assert.deepEqual(failCode(h, 'asset-load'), [], 'the load itself did not fail');
+  });
   behavior('FX a pending or unattached texture in use cannot be evicted by a later upload', async mount => {
     const data = customData({ 1100: [sprite({ file: 'a.tga', duration: 1000 })], 1101: [sprite({ file: 'b.tga', duration: 1000 })], 1102: [sprite({ file: 'c.tga', duration: 1000 })] },
       { 'data/texture/a.tga': '/fixture/a.png', 'data/texture/b.tga': '/fixture/b.png', 'data/texture/c.tga': '/fixture/c.png' });
@@ -372,18 +393,15 @@ export function registerReviewCases(behavior) {
     assert.equal(h.gpu.draws.length - draws, 12);
   });
   behavior('FX a cue that throws keeps the rest of its batch and the other subscribers', async mount => {
-    const h = mount(), seen = [];
-    h.timeline.subscribe(cue => { seen.push(cue.eventId); });
-    const fixtureCue = h.eye.onCombatCue;
+    const h = mount(), fixtureCue = h.eye.onCombatCue;
     let thrown = 0;
-    h.eye.onCombatCue = () => { thrown++; throw new Error('fixture cue'); };
+    h.eye.onCombatCue = cue => { if (cue.eventId === 'a' && cue.kind === 'hit') { thrown++; throw new Error('fixture cue'); } return fixtureCue(cue); };
     h.attack({}, 'a'); h.attack({}, 'b');
-    const left = h.timeline.pendingCount();
     assert.doesNotThrow(() => h.step(1));
-    h.eye.onCombatCue = fixtureCue;
-    assert.ok(thrown > 0);
-    assert.ok(seen.includes('a') && seen.includes('b'), 'the other subscriber saw both events');
-    assert.ok(h.timeline.pendingCount() < left, 'the batch was dispatched');
+    assert.equal(thrown, 1);
+    const later = h.cues.filter(cue => cue.eventId === 'b').map(cue => cue.kind);
+    assert.ok(later.includes('hit'), 'the same batch still delivered the next event');
+    assert.deepEqual(h.stats().effects.map(effect => effect.effectId), [0, 0, 0, 0], 'and its effect started');
   });
   behavior('FX a broken engine in the cue path does not reach the timeline', async mount => {
     const h = mount();

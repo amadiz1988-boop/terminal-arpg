@@ -239,12 +239,7 @@ export function createCombatTimeline({ clock = defaultClock(), delayMs = COMBAT_
   const deathSync = new Map(); // RBL dstEntity._deathSyncTick, local ms
   const actions = new Map(); // entity -> local times of its setAction cues (motion / hurt / die)
   let pending = [], sequence = 0, framePending = false;
-  // One broken subscriber must not stop the others or lose the rest of the batch.
-  const emit = cue => {
-    for (const fn of subscribers) {
-      try { fn(cue); } catch (error) { diagnose('combat_cue_subscriber_failed', 1, { eventId: cue.eventId, kind: cue.kind, message: error?.message }); }
-    }
-  };
+  const emit = cue => { for (const fn of subscribers) fn(cue); };
   const queue = (eventId, cues) => {
     const order = sequence++;
     cues.forEach((cue, cueIndex) => pending.push({ ...cue, eventId, cueIndex, order }));
@@ -272,7 +267,8 @@ export function createCombatTimeline({ clock = defaultClock(), delayMs = COMBAT_
       const late = now - cue.t > historyMs;
       if (late && cue.kind !== 'logRow') { diagnose('combat_cue_late', 1, { eventId: cue.eventId, kind: cue.kind }); continue; }
       if (cut(cue)) continue;
-      emit(late ? { ...cue, late: true } : cue);
+      // One broken cue must not lose the rest of the batch or stop the next wake.
+      try { emit(late ? { ...cue, late: true } : cue); } catch (error) { diagnose('combat_cue_failed', 1, { eventId: cue.eventId, kind: cue.kind, message: error?.message }); }
     }
     if (due.length) for (const fn of passEnds) fn();
     wake();

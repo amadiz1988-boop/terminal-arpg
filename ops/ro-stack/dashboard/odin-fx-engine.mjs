@@ -119,12 +119,13 @@
         });
       }).then(value => {
         if (destroyed || gen !== generation || entry.cancelled || cache.get(key) !== entry) { closeValue(value); return; }
-        entry.value = value; entry.state = 'ready'; entry.lastUsed = now(); failures.delete(key);
-        // RBL Utils/WebGL.js:187-211 uploads in the image's load callback and frames only read ready (Renderer/Effects/TwoDEffect.js:462-469). A budget refusal is reported by gl.
-        if (kind === 'image' && !gl.warm(url, value, entry.lastUsed)) entry.state = 'failed';
+        entry.value = value; entry.state = 'ready'; entry.lastUsed = now();
+        // RBL Utils/WebGL.js:187-211 uploads in the image's load callback and frames only read ready (Renderer/Effects/TwoDEffect.js:462-469). gl reports its own refusal.
+        if (kind === 'image' && !gl.warm(url, value, entry.lastUsed)) { loadFailed(entry); return; }
+        failures.delete(key);
         publish(entry);
       }, () => {
-        if (!entry.cancelled && gen === generation) loadFailed(entry);
+        if (!entry.cancelled && gen === generation) { report('asset-load', url); loadFailed(entry); }
       });
       return entry;
     }
@@ -133,7 +134,7 @@
       const attempts = (failures.get(entry.key) ?? 0) + 1;
       if (!failures.has(entry.key) && failures.size === LIMIT.cache) failures.delete(failures.keys().next().value);
       failures.set(entry.key, attempts);
-      entry.state = 'failed'; report('asset-load', entry.url);
+      entry.state = 'failed';
       if (attempts >= LIMIT.loadAttempts) { entry.retryAfter = Infinity; report('asset-load-exhausted', entry.url); }
       else entry.retryAfter = now() + LIMIT.idle * (2 ** (attempts - 1) - 1);
       publish(entry);
