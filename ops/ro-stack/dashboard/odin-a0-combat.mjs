@@ -26,13 +26,13 @@ export function createOdinA0Hero({lookOf,prepare,positionOf=() => null,createAct
     if(destroyed || !ready)return false;
     if(context!==ctx){actor?.destroy();context=ctx;actor=createActor({loader:ready.loader,ctx});void actor.prepare(ready).catch(() => {});}
     if(!actor){actor=createActor({loader:ready.loader,ctx});void actor.prepare(ready).catch(() => {});}
-    const kind=motion?.kind==='hurt'?'hurt':motion?.hand==='left'?'attackLeft':'attack';
-    const pick=ready.profile?.motions?.[kind];
+    const kind=motion?.action==='skill'?'skill':motion?.kind==='hurt'?'hurt':motion?.kind==='die'?'die':motion?.hand==='left'?'attackLeft':'attack';
+    const pick=kind==='skill'?{action:96}:ready.profile?.motions?.[kind];
     let action=motion?Math.floor((pick?.action??44)/8)*8:0;
     const dir=motion?.dir??4,cadence=ready.cadence[action+dir],age=Math.max(0,t-(motion?.t??t));
     const count=pick?.length??cadence.count,delay=motion?.speed||cadence.intervalMs;
     let frame=Math.min(count-1,Math.floor(age/delay))+(pick?.frame??0);
-    if(motion && t>=motion.t+Math.max(motion.until??motion.next??0,(count-1)*delay)){action=32;frame=0;}
+    if(motion && kind!=='skill' && kind!=='die' && t>=motion.t+Math.max(motion.until??motion.next??0,(count-1)*delay)){action=32;frame=0;}
     return actor.draw({action,dir,frame,...position,scale:.5})===true;
   }
   return {refresh,onCue,draw,reset(){generation++;signature='';pending=null;motion=null;discard();},destroy(){if(destroyed)return;destroyed=true;generation++;discard();}};

@@ -7,17 +7,17 @@ import { createCombatActProfile } from '../ops/ro-stack/dashboard/combat-act-pro
 import { atMs, item } from './fixtures/g285-combat-frame.mjs';
 
 const fullLook={job:0,hair:1,weapon:0,shield:0,headBottom:0,headTop:0,headMid:0,hairColor:0,clothesColor:0,robe:0,sex:1,body:0};
-async function actorCase(look=fullLook){
+async function actorCase(look=fullLook,positionOf=() => null){
   let now=1000,sequence=0;
   const frames=[],paint=[],ctx={},profile=createCombatActProfile({lookOf:() => look,weaponTypeOf:l => l.weapon});
   const cadence=Array.from({length:104},() => ({count:6,intervalMs:100}));
-  const hero=createOdinA0Hero({lookOf:() => look,prepare:async () => ({cadence,profile:profile(1,{s:1,t:2,sk:'pc',tk:'mob'}),loader:{}}),
+  const hero=createOdinA0Hero({lookOf:() => look,positionOf,prepare:async () => ({cadence,profile:profile(1,{s:1,t:2,sk:'pc',tk:'mob'}),loader:{}}),
     createActor:() => ({prepare:async () => {},draw:s => {paint.push(s);return true;},destroy(){}})});
   const timeline=createCombatTimeline({clock:{now:() => now,requestFrame:fn => frames.push(fn)},profile});
   timeline.subscribe(cue => hero.onCue(cue,1));
   await hero.refresh();
   return {hero,paint,send(facts={}){
-    const event=item(++sequence,{eventType:'ATTACK_ACT',atMs,source:'rathena.clif.damage',facts:{s:1,t:2,sk:'pc',tk:'mob',sc:0,tc:1002,amo:432,dmo:300,dmg:100,dmg2:0,div:1,ty:0,skl:0,lv:0,...facts}});
+    const event=item(++sequence,{eventType:'ATTACK_ACT',atMs,source:facts.skl>0?'rathena.clif.skill_damage':'rathena.clif.damage',facts:{s:1,t:2,sk:'pc',tk:'mob',sc:0,tc:1002,amo:432,dmo:300,dmg:100,dmg2:0,div:1,ty:0,skl:0,lv:0,...facts}});
     timeline.ingest({frameTs:atMs,receivedAt:1000,events:[{event}]});
   },draw(t){now=t;const due=frames.splice(0);for(const fn of due)fn(now);hero.draw(ctx,t);return paint.at(-1);}};
 }
@@ -56,6 +56,13 @@ test('F15 incoming ATTACK_ACT hurt cue selects HURT action 6',async () => {
 test('F26 skill ATTACK_ACT selects action 12 and freezes without inventing FX or next action',async () => {
   const p=await actorCase();p.send({skl:19,lv:1});
   assert.equal(p.draw(1300).action,96);assert.equal(p.draw(2000).action,96);assert.equal(p.draw(2000).frame,5);p.hero.destroy();
+});
+
+test('F40 ATTACK_ACT uses original lookTo rounded coordinate octants',async () => {
+  for(const [x,y,dir] of [[1,1,5],[1,0,6],[1,-1,7],[0,1,4],[0,0,0],[0,-1,0],[-1,1,3],[-1,0,2],[-1,-1,1],[.49,.49,0]]){
+    const p=await actorCase(fullLook,id => id===1?{x:10,y:10}:{x:10+x,y:10+y});p.send();
+    assert.equal(p.draw(1300).dir,dir,`target delta ${x},${y}`);p.hero.destroy();
+  }
 });
 
 test('ATTACK_ACT public composition delegates hero motion to A0 and suppresses showcase only on successful paint',async () => {
