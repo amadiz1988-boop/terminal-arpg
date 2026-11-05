@@ -60,13 +60,17 @@ const cases = [
   // R5: real computed fonts form the key; both preference and FontFaceSet completion invalidate it.
   ['r5-font-loading-no-invalidation', 'damage-fx-view.mjs', 'browser', "document.fonts?.addEventListener('loadingdone', invalidateFontBoxes); }", ' }'],
   ['r5-preferences-no-invalidation', 'damage-fx-view.mjs', 'view', 'if (fontNow !== font) { font = fontNow; invalidateFontBoxes(); }', 'if (fontNow !== font) { font = fontNow; }'],
+  // The key must follow the node's computed font size: a fixed creation-time size lets text outgrow its fitted position.
+  ['r5-cache-key-omits-font', 'damage-fx-view.mjs', 'browser', 'const size = textSizeOf(item);', 'const size = item.track.text.size;'],
+  ['r5-resize-skips-text-size', 'damage-fx-view.mjs', 'browser', "for (const item of active) if (item.container === container && item.track.text) sizeBox(item);", ''],
   ['r5-family-not-resolved', 'damage-fx-view.mjs', 'browser', 'entry.family = css || EYE_FAMILY;', 'entry.family = EYE_FAMILY;'],
   // S13 perf: the frame never asks layout. The first two put the reads back; the rest remove one creation-time decision or release.
   ['perf-frame-reads-layer-size', 'damage-fx-view.mjs', 'view', 'const { w: width, h: height } = containers.get(item.container), box = item.box;', 'const { w: width, h: height } = { w: item.container.clientWidth, h: item.container.clientHeight }, box = item.box;'],
   ['perf-frame-reads-glyph-size', 'damage-fx-view.mjs', 'view', 'const { w: width, h: height } = containers.get(item.container), box = item.box;', 'const { w: width, h: height } = containers.get(item.container), box = { ...item.box, w: Math.max(item.box.w, item.node.offsetWidth || 0) };'],
   ['perf-digit-size-not-computed', 'damage-fx-view.mjs', 'view', 'w += (size?.[0] ?? 0) + DIGIT_PADDING;', 'w += 0;'],
   ['perf-creation-text-size-skipped', 'damage-fx-view.mjs', 'view', 'track.text = { text, size: fontSize };', 'track.text = null;'],
-  ['perf-resize-ignored', 'damage-fx-view.mjs', 'view', 'entry.w = container.clientWidth; entry.h = container.clientHeight; schedule(); }', 'schedule(); }'],
+  ['perf-layer-size-read-per-number', 'damage-fx-view.mjs', 'view', 'if (containers.has(container)) return;', ''],
+  ['perf-resize-ignored', 'damage-fx-view.mjs', 'view', 'entry.w = container.clientWidth; entry.h = container.clientHeight;', ''],
   ['perf-eye-close-keeps-numbers', 'damage-fx-view.mjs', 'view', "if (!flags.eye) for (const item of active.slice()) if (item.layer === 'eye') remove(item);", ''],
   ['perf-layer-cache-not-released', 'damage-fx-view.mjs', 'view', 'if (!active.some(other => other.container === item.container)) releaseContainer(item.container);', ''],
   // R4 M02: the view side of retention, back to hiding once the entity left the live list.

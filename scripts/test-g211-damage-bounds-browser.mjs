@@ -185,6 +185,19 @@ test('font cache: fallback, applied family/weight/size, preferences and loadingd
       snap('first styled frame'); snap('cached styled frame');
       // The family var is set by the app together with the damageFloatFont preference; both change here, as in the page.
       container.style.setProperty('--damage-float-family', 'Courier New'); prefs.damageFloatFont = 'courier'; snap('changed actual family');
+      // Size can also change when a missing digit switches to text. Computed size is read at the preference event, not on a frame.
+      node.style.fontSize = '18px'; prefs.damageFloatFont = 'courier-big'; snap('changed actual size');
+      // A resize of the layer is an event point too: restyle the size, resize, and the next frames refit without a preference change.
+      node.style.fontSize = '13px'; container.style.height = '419px';
+      await new Promise(requestAnimationFrame); await new Promise(requestAnimationFrame);
+      snap('size restored by resize event');
+      node.style.fontSize = '18px'; container.style.height = '418px';
+      await new Promise(requestAnimationFrame); await new Promise(requestAnimationFrame);
+      snap('size changed by resize event');
+      node.style.fontSize = '13px'; container.style.height = '419px';
+      await new Promise(requestAnimationFrame); await new Promise(requestAnimationFrame);
+      container.style.height = '418px';
+      await new Promise(requestAnimationFrame); await new Promise(requestAnimationFrame);
       container.style.setProperty('--damage-float-family', 'Arial'); prefs.damageFloatFont = 'classic';
       prefs.damageFloatWeight = 400; snap('weight 400');
       prefs.damageFloatWeight = 900; snap('weight 900');
@@ -203,6 +216,8 @@ test('font cache: fallback, applied family/weight/size, preferences and loadingd
     console.log('FONT_CACHE ' + JSON.stringify(result));
     const byName = Object.fromEntries(result.samples.map(s => [s.label, s]));
     assert.notEqual(byName['cached styled frame'].width, byName['changed actual family'].width, 'real family metrics differ');
+    assert.notEqual(byName['changed actual family'].width, byName['changed actual size'].width, 'real font size differs');
+    assert.notEqual(byName['size restored by resize event'].width, byName['size changed by resize event'].width, 'a resize event re-reads the font size');
     assert.notEqual(byName['weight 400'].width, byName['weight 900'].width, 'real weight metrics differ');
     assert.notEqual(byName['unloaded face fallback'].width, byName['loadingdone actual face'].width, 'real font loading replaces fallback metrics');
     for (const sample of result.samples) {
@@ -241,15 +256,19 @@ test('real page: a new number forces no layout and only appears on its frame; a 
       const before = { visibility: getComputedStyle(node).visibility, left: node.style.left };
       await new Promise(requestAnimationFrame);
       await new Promise(requestAnimationFrame);
+      // The two awaits above only step past the layer observer's first report. Every frame after it is counted one by one.
+      const perFrame = [];
+      for (let i = 0; i < 12; i++) { const mark = reads; await new Promise(requestAnimationFrame); perFrame.push(reads - mark); }
       for (const restore of spies) restore();
       const box = node.getBoundingClientRect(), frame = layer.getBoundingClientRect();
       const after = { visibility: getComputedStyle(node).visibility, left: node.style.left, inside: box.left >= frame.left && box.right <= frame.right };
       combatCueSinks.damage.clear();
-      return { firstAdd, afterAdd, framesRead: reads - afterAdd, before, after };
+      return { firstAdd, afterAdd, framesRead: reads - afterAdd, perFrame, before, after };
     });
     assert.ok(queued.firstAdd <= 2, 'the first number sizes its layer once (clientWidth + clientHeight)');
     assert.equal(queued.afterAdd, 0, 'createDamageFloat reads no geometry');
     assert.equal(queued.framesRead, 0, 'a frame draws from the sizes decided at creation: zero layout reads');
+    assert.deepEqual(queued.perFrame, Array(12).fill(0), 'every frame after the observer first report reads zero');
     assert.deepEqual(queued.before, { visibility: 'hidden', left: '' });
     assert.equal(queued.after.visibility, 'visible');
     assert.notEqual(queued.after.left, '');

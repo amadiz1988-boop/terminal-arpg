@@ -162,7 +162,11 @@ export function createDamageFxView({ document, now, requestFrame, logLayer, eyeL
   function trackContainer(container) {
     if (containers.has(container)) return;
     const entry = { w: container.clientWidth, h: container.clientHeight, family: null, stop: null };
-    entry.stop = observeResize(container, () => { entry.w = container.clientWidth; entry.h = container.clientHeight; schedule(); });
+    entry.stop = observeResize(container, () => {
+      entry.w = container.clientWidth; entry.h = container.clientHeight;
+      for (const item of active) if (item.container === container && item.track.text) sizeBox(item); // a resize can restyle text size
+      schedule();
+    });
     containers.set(container, entry);
   }
   function releaseContainer(container) {
@@ -177,12 +181,19 @@ export function createDamageFxView({ document, now, requestFrame, logLayer, eyeL
     }
     return `${item.weight} ${size}px ${eye ? EYE_FAMILY : entry?.family ?? EYE_FAMILY}`;
   };
+  // Text size is what the node actually computes (a stylesheet or the app may override the inline size). Read at the event
+  // points only (creation, asset fallback, resize, preference change, loadingdone), never on a frame.
+  const textSizeOf = item => {
+    const px = parseFloat(document.defaultView?.getComputedStyle?.(item.node)?.fontSize);
+    return px > 0 ? px : item.track.text.size;
+  };
   // The glyph box: digits are the decoded PNGs plus DIGIT_PADDING (Damage.js:308,436); text is measured once per font.
   function sizeBox(item) {
     const { track, background } = item;
     let w = 0, h = 0;
     if (track.text) {
-      w = measureText(track.text.text, fontOf(item, track.text.size), track.text.size); h = track.text.size;
+      const size = textSizeOf(item);
+      w = measureText(track.text.text, fontOf(item, size), size); h = size;
     } else {
       for (const size of track.digits ?? []) { w += (size?.[0] ?? 0) + DIGIT_PADDING; h = Math.max(h, size?.[1] ?? 0); }
     }
@@ -270,10 +281,10 @@ export function createDamageFxView({ document, now, requestFrame, logLayer, eyeL
       const item = { node, container, effect, t: cue.t, layer, background: null, box: null, held: null, track: { digits: null, text: null, bg: null }, weight: '800' };
       applyFont(item, settings());
       item.background = mountDamageFxGlyphs(document, node, effect, () => { sizeBox(item); schedule(); }, item.track);
-      sizeBox(item); // decided here; asset completion decides it again, a frame never does
       if (layer === 'eye') anchorOf(item); // records the entity's place now, before this number touches the DOM
       active.push(item);
       container.append(node);
+      sizeBox(item); // decided here (attached, so its computed font is real); asset completion decides it again, a frame never does
     }
     schedule(); // Damage.js:480-491: adding only queues; the frame loop draws it
   }
