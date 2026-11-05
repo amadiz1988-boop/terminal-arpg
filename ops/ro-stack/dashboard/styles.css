@@ -5073,3 +5073,8 @@ body.heimdall-transfer-active { overflow: hidden; overscroll-behavior: none; }
 @media (prefers-reduced-motion: reduce) {
   .connection-lock-dots i { animation: none; opacity: 0.8; }
 }
+
+/* G8L-211 full-bleed: with black-translucent the page sits behind the status bar, so the login-page top-right
+   controls keep clear of it. `body` raises specificity because ro-ui-kit.css (protected, unchanged) loads after this file. */
+body .auth-audio { top: calc(12px + env(safe-area-inset-top)); }
+body .auth-server-status { top: calc(18px + env(safe-area-inset-top)); }
