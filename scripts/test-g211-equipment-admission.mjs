@@ -13,6 +13,7 @@ import vm from 'node:vm';
 import ts from 'typescript';
 import {createDashboardDatabase} from '../ops/ro-stack/dashboard-db.mjs';
 import * as monitor from '../ops/ro-stack/dashboard-query-monitor.mjs';
+import {ITEM_ACTIONS} from '../ops/ro-stack/command-table.mjs';
 
 const source = readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
 const ast = ts.createSourceFile('dashboard.mjs', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
@@ -83,6 +84,7 @@ function harness({poolSize = 2, queueLimit = 1} = {}) {
       characterAutonomyEligibility: () => ({eligible: false}),
       publicObservationPolicy: () => ({mode: 'fixture'}),
       webExperienceTelemetry: {publicConfig: () => ({enabled: false})},
+      ITEM_ACTIONS, // same source as dashboard.mjs (command-table.mjs), not a copy
       databasePool: database, DB_QUEUE_FULL_REPLY: QUEUE_FULL, ...extra,
     };
     await vm.runInNewContext(`(async () => {${sessionRoute}})()`, context, {timeout: 1000});

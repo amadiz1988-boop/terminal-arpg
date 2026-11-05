@@ -6,7 +6,7 @@ import ts from 'typescript';
 import {EventEmitter} from 'node:events';
 import {createWebAuthSession} from '../ops/ro-stack/web-auth-session.mjs';
 import * as support from '../ops/ro-stack/support-session.mjs';
-import {COMMAND_TABLE} from '../ops/ro-stack/command-table.mjs';
+import {COMMAND_TABLE, ITEM_ACTIONS} from '../ops/ro-stack/command-table.mjs';
 
 const source = readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
 const ast = ts.createSourceFile('dashboard.mjs', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
@@ -140,7 +140,7 @@ test('actual queryCharacter supports an effective character while preserving def
     url: new URL('http://localhost/api/session?view=entry'), account: {accountId: 7, characterId: 22, supportSessionId: 'session'},
     discordAccountAuth: {view: async () => ({})}, googleAccountAuth: {view: async () => ({})},
     queryCharacter: async (...args) => {selected = args; return null;}, request: request(), response: {}, json() {},
-    supportRequestContext: null, isAdminSurfaceHost: () => false, accountCharacterReleaseUsed: async () => false,
+    ITEM_ACTIONS, supportRequestContext: null, isAdminSurfaceHost: () => false, accountCharacterReleaseUsed: async () => false,
     characterAutonomyEligibility: () => ({}), publicObservationPolicy: () => ({}), webExperienceTelemetry: {publicConfig: () => ({})},
   });
   assert.deepEqual(selected, [7, 22]);
