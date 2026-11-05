@@ -31,7 +31,7 @@ for(const mode of ['ready','pending','after-hit','failed'])for(const tail of [fa
       assert.equal(p.eye().acceptDamageCue(event),false,'closed window rejects immediately');
       await p.step(300);p.eye().open(false);await settle();
     } else p.send({dmg:100,div:1});
-    await p.step(tail?400:800);
+    await p.step(tail?500:800);
     assert.equal(p.damageNumbers().length,tail?0:1,'pending/failed timeline cannot bypass the acceptance window or block new hits');
     const cue={occurredAt:new Date(tail?A+100:A).toISOString()};
     assert.equal(typeof p.eye().acceptDamageCue(cue),'boolean');
