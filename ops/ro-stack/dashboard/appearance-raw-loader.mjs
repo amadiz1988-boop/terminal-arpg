@@ -91,22 +91,23 @@ export function createRawAppearanceLoader({rootUrl,budgetBytes=96*1048576,worker
       if(builds.size&&free<bytes)return;
       const next=buildQueue.shift();
       if(bytes<1048576){next.reject(Error('MEMORY_BUDGET'));continue;}
-      const key='build:'+ ++buildSequence,tx={key,bytes,remaining:bytes,row:next.row};ledger.reserve(key,bytes);builds.add(tx);next.row.tx=tx;next.resolve(tx);
+      const key='build:'+ ++buildSequence,tx={key,bytes,remaining:bytes,task:next.task};ledger.reserve(key,bytes);builds.add(tx);next.task.tx=tx;next.resolve(tx);
     }
   }
-  function admit(row){
+  function admit(task){
     if(admissions.size>=RPC_LIMIT){
       const oldest=[...admissions].find(candidate=>!candidate.tx),error=buildError('APPEARANCE_QUEUE_DROPPED');
       if(!oldest)throw error;
-      oldest.error=error;oldest.dropped=true;oldest.reject(error);admissions.delete(oldest);
+      oldest.error=error;oldest.dropped=true;admissions.delete(oldest);
       // Evict the build, not a delivered or retained look's resource ownership.
-      if(!oldest.delivered&&!oldest.refs)looks.delete(oldest.key);
-      const index=buildQueue.findIndex(next=>next.row===oldest);if(index>=0)buildQueue.splice(index,1)[0].reject(error);
+      const row=oldest.row;
+      if(!row.delivered&&!row.refs){row.reject(error);looks.delete(row.key);}
+      const index=buildQueue.findIndex(next=>next.task===oldest);if(index>=0)buildQueue.splice(index,1)[0].reject(error);
     }
-    admissions.add(row);
+    admissions.add(task);
   }
-  function reserveBuild(row){return new Promise((resolve,reject)=>{buildQueue.push({resolve,reject,row});drainBuilds();});}
-  function releaseBuild(tx){ledger.remove(tx.key);builds.delete(tx);tx.row.tx=null;admissions.delete(tx.row);drainBuilds();}
+  function reserveBuild(task){return new Promise((resolve,reject)=>{buildQueue.push({resolve,reject,task});drainBuilds();});}
+  function releaseBuild(tx){ledger.remove(tx.key);builds.delete(tx);tx.task.tx=null;admissions.delete(tx.task);drainBuilds();}
   function spend(tx,key,bytes,close){if(bytes>tx.remaining)throw Error('MEMORY_BUDGET');tx.remaining-=bytes;ledger.settle(tx.key,tx.remaining);ledger.reserve(key,bytes,true,close);}
   function install(row,result,tx){
     if(disposed||!looks.has(row.key)){closeReply(result);return;}
@@ -140,12 +141,13 @@ export function createRawAppearanceLoader({rootUrl,budgetBytes=96*1048576,worker
     finally{ledger.remove(warmKey);}
   }
   function start(row){
-    let tx;row.loading=true;
-    const task=(async()=>{
+    const task={row,loading:true,dropped:false,error:null,tx:null,palettePending:0,settled:null};row.task=task;
+    let tx;
+    const settled=(async()=>{
       try {
-        if(!admissions.has(row))admit(row);
-        await initialize();if(disposed)throw failure??Error('Appearance raw loader disposed');if(row.dropped)throw row.error;
-        tx=await reserveBuild(row);if(disposed)throw failure??Error('Appearance raw loader disposed');
+        admit(task);
+        await initialize();if(disposed)throw failure??Error('Appearance raw loader disposed');if(task.dropped)throw task.error;
+        tx=await reserveBuild(task);if(disposed)throw failure??Error('Appearance raw loader disposed');
         await initialize();
         // A known page is a borrowed worker dependency until every stage arrives.
         // Collection must not close it between advertising its key and adoption.
@@ -158,27 +160,27 @@ export function createRawAppearanceLoader({rootUrl,budgetBytes=96*1048576,worker
         row.workerPeakBytes=Math.max(row.workerPeakBytes??0,result.workerPeakBytes??0);
         releaseBuild(tx);tx=null;
         // Refresh only this look's PAL dependencies, not all PAL tasks in the worker.
-        const view=row.current;
-        if(view.palettePending){
-          const readyPal=await call('readyPalettes',view.paletteKeys);
+        const view=row.current;task.palettePending=view.palettePending;
+        if(task.palettePending){
+          const readyPal=await call('readyPalettes',view.paletteKeys);task.palettePending=0;
           if(!disposed&&readyPal.revision!==view.paletteRevision&&!readyPal.errors.some(([key])=>view.paletteKeys.includes(key))){
-            if(tx){releaseBuild(tx);tx=null;}
-            row.loading=false;return await start(row);
+            return await start(row);
           }
         }
         return row;
-      }catch(error){row.error=error;if(!row.delivered){row.reject(error);if(looks.get(row.key)===row)looks.delete(row.key);}throw error;}
-      finally{if(tx)releaseBuild(tx);admissions.delete(row);row.loading=false;row.unusedAt=now();}
+      }catch(error){task.error=error;if(!row.delivered){row.reject(error);if(looks.get(row.key)===row)looks.delete(row.key);}throw error;}
+      finally{if(tx)releaseBuild(tx);admissions.delete(task);task.loading=false;row.unusedAt=now();}
     })();
     // Base remains usable if optional work fails. Observe failures without turning
-    // an explicit settled() wait into success.
-    task.catch(()=>{});row.settled=task;return task;
+    // an explicit settled() wait into success. Each build owns its terminal state.
+    settled.catch(()=>{});task.settled=settled;return settled;
   }
   function prepare(look){
     if(disposed)return Promise.reject(failure??Error('Appearance raw loader disposed'));
     const key=JSON.stringify([look.appearanceHash,look.parts]);let row=looks.get(key);
+    if(row?.delivered&&row.task.dropped&&!row.loading)start(row);
     if(row){row.unusedAt=now();return row.promise;}
-    row={key,look:{parts:look.parts,appearanceHash:look.appearanceHash,mergeHeads:look.mergeHeads},refs:0,unusedAt:now(),loading:true,current:null,base:null,optimized:null,delivered:false};
+    row={key,look:{parts:look.parts,appearanceHash:look.appearanceHash,mergeHeads:look.mergeHeads},refs:0,unusedAt:now(),task:null,get loading(){return this.task?.loading??false;},get settled(){return this.task?.settled;},current:null,base:null,optimized:null,delivered:false};
     row.promise=new Promise((resolve,reject)=>{row.resolve=resolve;row.reject=reject;});looks.set(key,row);start(row);return row.promise;
   }
   function retain(row){if(disposed||looks.get(row.key)!==row)throw Error('Appearance raw handle unavailable');row.refs++;return row;}

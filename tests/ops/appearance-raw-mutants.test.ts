@@ -47,7 +47,9 @@ const mutations=[
   ['34 idle chunks stop before completing collection','loader','if(collect()<5)return;}scheduleCollect();','if(collect()<5)return;}','idleChunkAssertions'],
   ['35 collection chunk ignores the five variant bound','loader','limit=Math.min(5,Math.max(0,limit|0));','limit=1000;','idleChunkAssertions'],
   ['36 pressure admission omits expired collection','loader','collect();while(budgetBytes-ledger.snapshot().totalBytes<48*1048576&&collect()){}','void 0;','expiredCapacityAssertions'],
-  ['43 queued refresh eviction deletes delivered look','loader','if(!oldest.delivered&&!oldest.refs)looks.delete(oldest.key);','looks.delete(oldest.key);','refreshEvictionAssertions'],
+  ['43 queued refresh eviction deletes delivered look','loader','if(!row.delivered&&!row.refs){row.reject(error);looks.delete(row.key);}','{row.reject(error);looks.delete(row.key);}','refreshEvictionAssertions'],
+  ['45 evicted terminal state is reused by a new build','loader','const task={row,loading:true,dropped:false,error:null,tx:null,palettePending:0,settled:null};','const task={row,loading:true,dropped:row.task?.dropped??false,error:row.task?.error??null,tx:null,palettePending:0,settled:null};','refreshRecoveryAssertions'],
+  ['46 explicit prepare never restarts dropped refresh','loader','if(row?.delivered&&row.task.dropped&&!row.loading)start(row);','','refreshRecoveryAssertions'],
   ['42 ACK precedes reader cancellation cleanup','runtime','await cancellation;reader.releaseLock();','reader.releaseLock();','workerCancelAssertions'],
 ];
 const r9Mutations=[
@@ -100,7 +102,7 @@ for(const mutate of [false,true])it(`raw R10 registerHooks ${mutate?'44 uncondit
   }finally{hook.deregister();Object.assign(nativeGlobal,saved);vi.useRealTimers();}
 },65000);
 
-const baseline=['browserAssertions','skipAssertions','programAssertions','r6F1Assertions','r6F3Assertions','r6F4Assertions','r6F5Assertions','actorAssertions','lifecycleAssertions','sharingAssertions','inFlightSharingAssertions','lateAssertions','pressureAssertions','initAssertions','warmupAssertions'];
+const baseline=['browserAssertions','skipAssertions','programAssertions','r6F1Assertions','r6F3Assertions','r6F4Assertions','r6F5Assertions','actorAssertions','lifecycleAssertions','sharingAssertions','inFlightSharingAssertions','lateAssertions','pressureAssertions','initAssertions','warmupAssertions','refreshRecoveryAssertions'];
 for(const [name,module,from,to,probe] of [['baseline','','','',''],...mutations])it(`raw R7 registerHooks ${name}`,()=>{
   const script=`import assert from 'node:assert/strict';import {registerHooks,stripTypeScriptTypes} from 'node:module';import {readFileSync} from 'node:fs';
   const target=${JSON.stringify(module?moduleUrl(module):'')},from=${JSON.stringify(from)},to=${JSON.stringify(to)},testUrl=${JSON.stringify(workerTest)};
