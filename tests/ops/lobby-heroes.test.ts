@@ -1,5 +1,7 @@
 // Oracle: approved hero manifest-draft.json (2026-11-04); exact source frames are 1280x854, never cropped to 720.
 import assert from 'node:assert/strict';
+import {spawnSync} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
 import {it} from 'vitest';
 import {withFolderLobby, openFolders} from '../../scripts/lib/lobby-folder-check.mjs';
 import approvedHeroes from '../fixtures/lobby-heroes-assets.json';
@@ -385,6 +387,74 @@ it('kills mutation: build old folders before the in-flight heroes response settl
   });
   assert.ok(applied > 0);
 }, 120000);
+
+function retrySnapshot(mutation: [string, string] | null = null) {
+  return spawnSync(process.execPath, ['--input-type=module', '-e', `
+    import assert from 'node:assert/strict';
+    import fs from 'node:fs';
+    import {registerHooks} from 'node:module';
+    import {pathToFileURL} from 'node:url';
+    const mutation = ${JSON.stringify(mutation)};
+    let applied = 0;
+    registerHooks({load(url, context, nextLoad) {
+      const result = nextLoad(url, context);
+      if (!mutation || !url.endsWith('/lobby-npc-registry.mjs')) return result;
+      const source = String(result.source);
+      if (!source.includes(mutation[0])) throw new Error('R6 mutation anchor missing');
+      applied++;
+      return {...result, source: source.replace(mutation[0], mutation[1])};
+    }});
+    const {resolveAuctionAssetRoot} = await import('./scripts/lib/auction-asset-root.mjs');
+    const root = resolveAuctionAssetRoot(), read = file => JSON.parse(fs.readFileSync(root + '/' + file));
+    const ids = groups => groups.flatMap(group => group.versions.map(item => item.id));
+    const oldIds = ['draconia:v3', 'dracolina:v1', 'otohime:v1'];
+    const heroIds = ${JSON.stringify(heroes.map(hero => hero.id))};
+    const hero = read('npcs/lobby-heroes-manifest.json');
+    for (const file of ['draconia-manifest.json', 'draconia-manifest-r4.json', 'lobby-batch25-manifest-r2.json']) {
+      hero.npcs.push(...read('npcs/' + file).npcs.filter(npc => oldIds.includes(npc.id) || npc.id === 'benzaiten:v1'));
+    }
+    const deferred = () => { let resolve; const promise = new Promise(done => { resolve = done; }); return {promise, resolve}; };
+    const luckyHeld = deferred(), luckySeen = deferred(), heroHeld = deferred(), heroSeen = deferred();
+    let heroRequests = 0, luckyRequests = 0;
+    globalThis.document = {querySelector: selector => selector === 'meta[name="auction-asset-root"]' ? {content: '/api/auction/assets/'} : null};
+    globalThis.fetch = async url => {
+      if (url.endsWith('npcs/lobby-heroes-manifest.json')) {
+        if (++heroRequests === 1) return new Response('', {status: 500});
+        heroSeen.resolve(); await heroHeld.promise;
+        return Response.json(hero);
+      }
+      if (url.endsWith('npcs/lobby-lucky-gods-manifest.json')) {
+        if (++luckyRequests === 1) return new Response('', {status: 500});
+        if (luckyRequests === 2) { luckySeen.resolve(); await luckyHeld.promise; }
+      }
+      if (url === '/lobby-showcase-layout.json') return Response.json(JSON.parse(fs.readFileSync('ops/ro-stack/dashboard/lobby-showcase-layout.json')));
+      return Response.json(read(url.slice('/api/auction/assets/'.length)));
+    };
+    try {
+      const registry = await import(pathToFileURL(process.cwd() + '/ops/ro-stack/dashboard/lobby-npc-registry.mjs'));
+      const a = registry.listGroups();
+      await luckySeen.promise;
+      const b = registry.listGroups();
+      await heroSeen.promise;
+      heroHeld.resolve();
+      await new Promise(setImmediate);
+      luckyHeld.resolve();
+      const [aGroups, bGroups] = await Promise.all([a, b]);
+      const aIds = ids(aGroups), bIds = ids(bGroups);
+      console.log(JSON.stringify({heroRequests, luckyRequests, applied, aIds, bIds}));
+      for (const id of oldIds) assert.equal(aIds.includes(id), true, 'failed snapshot A retains old ID: ' + id);
+      assert.deepEqual(aIds.filter(id => id.startsWith('hero_')), [], 'failed snapshot A cannot borrow retry B heroes');
+      for (const id of oldIds) assert.equal(bIds.includes(id), false, 'retry snapshot B excludes duplicate: ' + id);
+      assert.deepEqual(bIds.filter(id => id.startsWith('hero_')), heroIds, 'retry B has six approved heroes');
+      assert.equal(heroRequests, 2, 'only the two top-level actions request heroes');
+      if (mutation) assert.equal(applied, 1);
+    } finally { heroHeld.resolve(); luckyHeld.resolve(); }
+  `], {cwd: fileURLToPath(new URL('../../', import.meta.url)), encoding: 'utf8', timeout: 25000, env: {...process.env, NODE_OPTIONS: '--max-old-space-size=1024'}});
+}
+it('failed captured 英雄 snapshot stays isolated from a concurrent successful retry in every folder', () => {
+  const result = retrySnapshot();
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+}, 30000);
 
 async function framing(page: Page, hero: typeof heroes[number], react = false) {
   await heroFolder(page);
