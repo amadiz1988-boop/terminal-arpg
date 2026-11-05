@@ -434,6 +434,8 @@ function retrySnapshot(mutation: [string, string] | null = null) {
       const registry = await import(pathToFileURL(process.cwd() + '/ops/ro-stack/dashboard/lobby-npc-registry.mjs'));
       const a = registry.listGroups();
       await luckySeen.promise;
+      const oldPick = registry.pick('dracolina:v1');
+      await new Promise(setImmediate);
       const b = registry.listGroups();
       await heroSeen.promise;
       heroHeld.resolve();
@@ -446,6 +448,7 @@ function retrySnapshot(mutation: [string, string] | null = null) {
       assert.deepEqual(aIds.filter(id => id.startsWith('hero_')), [], 'failed snapshot A cannot borrow retry B heroes');
       for (const id of oldIds) assert.equal(bIds.includes(id), false, 'retry snapshot B excludes duplicate: ' + id);
       assert.deepEqual(bIds.filter(id => id.startsWith('hero_')), heroIds, 'retry B has six approved heroes');
+      assert.equal((await oldPick)?.id, 'dracolina:v1', 'old pick keeps its captured failed snapshot across the retry');
       assert.equal(heroRequests, 2, 'only the two top-level actions request heroes');
       if (mutation) assert.equal(applied, 1);
     } finally { heroHeld.resolve(); luckyHeld.resolve(); }
@@ -454,6 +457,19 @@ function retrySnapshot(mutation: [string, string] | null = null) {
 it('failed captured 英雄 snapshot stays isolated from a concurrent successful retry in every folder', () => {
   const result = retrySnapshot();
   assert.equal(result.status, 0, result.stdout + result.stderr);
+}, 30000);
+
+it.each([
+  ['builder reads mutable global heroes', 'return npcShowcases(layout, ids, {base, extra, batch, batch2, lucky, heroes});', 'return npcShowcases(layout, ids, {base, extra, batch, batch2, lucky, heroes: heroesRequest?.settled ? await heroesRequest.promise : heroes});'],
+  ['guardians recaptures instead of inheriting snapshot', "await buildGroups([{id: 'sins'}, {id: 'cultures'}], options)", "await listGroups([{id: 'sins'}, {id: 'cultures'}], options)"],
+  ['failed null snapshot borrows a later retry', 'return npcShowcases(layout, ids, {base, extra, batch, batch2, lucky, heroes});', 'return npcShowcases(layout, ids, {base, extra, batch, batch2, lucky, heroes: heroes ?? (heroesRequest?.settled ? await heroesRequest.promise : null)});'],
+])('kills R6 registerHooks mutation: %s', (_label, from, to) => {
+  const result = retrySnapshot([from, to]);
+  assert.equal(result.status, 1, result.stdout + result.stderr);
+  assert.match(result.stdout, /"applied":1/);
+  assert.match(result.stderr, /AssertionError \[ERR_ASSERTION\]: (failed snapshot A retains old ID|failed snapshot A cannot borrow retry B heroes)/);
+  assert.ok(!result.stderr.includes('mutation anchor missing'));
+  console.log('MUTANT_KILLED true child AssertionError', _label, result.stderr);
 }, 30000);
 
 async function framing(page: Page, hero: typeof heroes[number], react = false) {
