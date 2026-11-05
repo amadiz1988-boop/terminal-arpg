@@ -4,6 +4,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import '../../ops/ro-stack/dashboard/odin-eye-post.js';
 import '../../ops/ro-stack/dashboard/odin-eye-damage.js';
+import '../../ops/ro-stack/dashboard/odin-eye-text.js';
 import '../../ops/ro-stack/dashboard/odin-eye.js';
 
 type Controller = {

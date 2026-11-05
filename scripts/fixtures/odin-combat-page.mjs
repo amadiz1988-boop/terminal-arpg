@@ -45,7 +45,7 @@ export function page() {
     requestAnimationFrame:raf,cancelAnimationFrame:options.cancelAnimationFrame,console,Promise,
     Image:class {set src(value){this.url=value;if(failedImages.has(value))this.onerror?.();else this.onload?.();}}};
   const ctx = vm.createContext(globals);
-  for(const file of ['odin-eye-damage.js','odin-eye-post.js','odin-eye.js'])
+  for(const file of ['odin-eye-damage.js','odin-eye-post.js','odin-eye-text.js','odin-eye.js'])
     vm.runInContext(fs.readFileSync(new URL(file,dashboard),'utf8'),ctx);
   const mount = ctx.roOdinEye.mount;
   let eye;
