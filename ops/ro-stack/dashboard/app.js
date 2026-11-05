@@ -4869,10 +4869,13 @@ new ResizeObserver(() => {
 }).observe($('#minimap').closest('.minimap-wrap'));
 // G8L-211 奧丁之眼: live state stays push-only; static appearance uses the shared asset loader on demand.
 globalThis.roOdinScene = Promise.all([combatLogReady, import('./odin-combat-view.mjs')]).then(([log, module]) => {
-  return module.createOdinCombatView({ timeline: log.timeline, now: () => performance.now(), clearDamage: () => combatCueSinks?.damage.clear(), identity: () => ({ charId: lastState?.character?.charId, heroId: gameEntryBootstrap?.character?.accountId, session: globalThis.stateWriter?.token() }) });
+  return module.createOdinCombatView({ timeline: log.timeline, now: () => performance.now(), identity: () => ({ charId: lastState?.character?.charId, heroId: gameEntryBootstrap?.character?.accountId, session: globalThis.stateWriter?.token() }) });
 }).catch(error => { console.warn('Odin combat scene unavailable', error); return null; });
 globalThis.roOdinEye?.mount({
   scene: globalThis.roOdinScene,
+  timeline: combatLogReady.then(log => log.timeline),
+  combatIdentity: () => ({ charId: lastState?.character?.charId, heroId: gameEntryBootstrap?.character?.accountId, session: globalThis.stateWriter?.token() }),
+  clearDamage: () => combatCueSinks?.damage.clear(),
   onMount: view => { odinDamageView = view; },
   selfId: () => gameEntryBootstrap?.character?.accountId,
   prepareHero: () => loadCharacterShowcase({ preload: false }),

@@ -5,6 +5,10 @@ import { fileURLToPath } from 'node:url';
 const hook=new URL('./fixtures/odin-combat-mutation-hook.mjs',import.meta.url).href;
 const target=fileURLToPath(new URL('./test-odin-combat-scene.mjs',import.meta.url));
 for(const [mode,pattern] of [
+  ['scene-admission','optional scene failed: open'],
+  ['scene-dispose','scene disposal exactly once: resolved before'],
+  ['scene-dispose-late','scene disposal exactly once: resolves after'],
+  ['scene-dispose-repeat','scene disposal exactly once: resolved before'],
   ['reverse-open','reversing a closing eye'],['double-number','Q2 open eye'],['damage-window','hidden/zero-sized'],['damage-reset','character/session'],
   ['skill','monster skill'],['own-hit','switching monster'],['own-hurt','switching monster'],
   ['speed','Native speed'],['speed-view','Native speed'],['speed-shell','Native speed'],

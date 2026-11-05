@@ -235,9 +235,29 @@
     const source = { live: options.live ?? (() => null), selfId: options.selfId ?? (() => null), observed: options.observed ?? (() => true), position: options.position ?? (() => null), map: options.map ?? (() => null), hero: options.hero ?? (() => null) };
     const reduceMotion = () => { try { return Boolean(root.matchMedia?.('(prefers-reduced-motion: reduce)').matches); } catch { return false; } };
     const st = { opened: false, wanted: false, destroyed: false, t0: -1e9, closeAt: null, field: null, tex: null, frame: null, under: null, over: null, damage: null, damageSize: '', post: null, observer: null, resize: null, taken: [], flyers: [], dust: [], debris: [], runes: [], lastR: 0, lastKill: -1e9, heroAt: -1e9, hero: null, heroLoading: null, size: '', dpr: 1, frames: 0, mask: '' };
-    let scene = null;
-    const syncScene = () => scene?.setActive(st.opened && st.wanted && visible());
-    if (options.scene) void Promise.resolve(options.scene).then(value => { scene = value; syncScene(); }).catch(() => {});
+    let scene = null, timeline = null, damageActive = false, damageSince = Infinity, damageIdentity = '';
+    if (options.timeline) void Promise.resolve(options.timeline).then(value => { timeline = value; }).catch(() => {});
+    function resetDamageWindow() {
+      damageActive = false; damageSince = Infinity;
+      safe(options.clearDamage);
+    }
+    function syncDamageWindow() {
+      const identity = safe(options.combatIdentity);
+      const key = JSON.stringify([identity?.charId, identity?.session, identity?.heroId]);
+      const active = !st.destroyed && st.opened && st.wanted && visible()
+        && (!options.combatIdentity || (Number(identity?.charId) > 0 && Number(identity?.heroId) > 0));
+      if (active !== damageActive || key !== damageIdentity) {
+        resetDamageWindow(); damageActive = active; damageIdentity = key;
+        if (active) damageSince = now();
+      }
+      return active;
+    }
+    // Numeric admission belongs to the shell, not the optional actor module.
+    const syncScene = () => { syncDamageWindow(); scene?.setActive(!st.destroyed && st.opened && st.wanted && visible()); };
+    if (options.scene) void Promise.resolve(options.scene).then(value => {
+      if (st.destroyed) { value?.destroy?.(); return; }
+      scene = value; syncScene();
+    }).catch(() => {});
     let motionAt = 0, motionValue = 0, motionRate = 1;
     const motionEnd = () => st.field.collapseMs + 1000;
     const progress = (t) => Math.max(0, Math.min(motionEnd(), motionValue + (t - motionAt) * motionRate));
@@ -601,6 +621,7 @@
 
     function visible() { return doc.visibilityState !== 'hidden' && log.offsetWidth > 0 && log.offsetHeight > 0; }
     function pause() {
+      resetDamageWindow();
       scene?.setActive(false);
       if (st.closeAt !== null) { finishClose(); return; }
       postEnd(); restoreTaken();
@@ -628,6 +649,7 @@
       if (!st.field) return;
       if (st.closeAt !== null && t - st.closeAt > 900) { finishClose(); return; }
       if (!visible()) { pause(); return; } // 分頁／文件隱藏：暫態效果立即收掉，尺寸／可見事件接續
+      syncDamageWindow();
       st.frames += 1;
       const th = theme(t);
       paintButton(th);
@@ -711,6 +733,7 @@
       paintButton(null);
     }
     function close() {
+      resetDamageWindow();
       scene?.setActive(false);
       for (const c of [st.under, st.over]) c?.getContext?.('2d')?.clearRect(0, 0, c.width, c.height);
       st.wanted = false;
@@ -741,8 +764,10 @@
       paintButton(null);
     }
     function destroy() {
+      if (st.destroyed) return;
       st.destroyed = true; st.wanted = false;
       finishClose();
+      scene?.destroy?.();
       button.removeEventListener?.('click', toggle);
       for (const node of [st.under, st.over, st.damage]) node?.remove?.();
       st.under = st.over = st.damage = st.field = st.tex = null;
@@ -758,7 +783,8 @@
       toggle, open, close, destroy,
       isOpen: () => st.opened,
       damageLayer: () => st.opened && visible() ? st.damage : null,
-      acceptDamageCue: cue => !options.scene || scene?.acceptDamageCue(cue) === true,
+      acceptDamageCue: cue => syncDamageWindow()
+        && (!options.timeline || (timeline && Date.parse(cue.occurredAt) + (timeline.offset() ?? 0) >= damageSince)),
       projectDamage,
       state: () => ({ open: st.opened || st.wanted, phase: st.closeAt !== null ? 'closing' : st.opened ? 'open' : 'closed', running: st.frame !== null, observing: st.observer !== null, revealRatio: st.field?.revealRatio ?? 0, taken: st.taken.length, frames: st.frames }),
       field: () => st.field,

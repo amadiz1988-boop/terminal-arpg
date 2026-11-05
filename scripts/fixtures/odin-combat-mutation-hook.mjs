@@ -2,12 +2,16 @@ import fs from 'node:fs';
 import { registerHooks, syncBuiltinESMExports } from 'node:module';
 const mode=process.env.ODIN_SCENE_MUTATION;
 const variants={
+  'scene-admission':['odin-eye.js','cue => syncDamageWindow()\n        && (!options.timeline || (timeline && Date.parse(cue.occurredAt) + (timeline.offset() ?? 0) >= damageSince))','cue => !options.scene || scene?.acceptDamageCue(cue) === true'],
+  'scene-dispose':['odin-eye.js','      scene?.destroy?.();',''],
+  'scene-dispose-late':['odin-eye.js','value?.destroy?.();',''],
+  'scene-dispose-repeat':['odin-eye.js','      if (st.destroyed) return;',''],
   skill:['odin-combat-scene.mjs'," ?? (motion.action==='skill' ? monster?.actions?.attack : null)",''],
   'reverse-open':['odin-eye.js',"st.opened = true; st.closeAt = null; win.dataset.odinEye = 'open'; syncScene(); schedule();","st.opened = true; st.closeAt = null; win.dataset.odinEye = 'open'; schedule();"],
   'own-hit':['app.js','    presentCombatCue(next);',''],
   'double-number':['odin-combat-view.mjs','// Numbers have one outlet:',"for(const hit of frame.hits)ctx.fillText(hit.text,hit.x,hit.y); // Numbers have one outlet:"],
   'damage-window':['app.js','  if (odinDamageView?.isOpen() && odinDamageView.acceptDamageCue?.(cue) === false) return;',''],
-  'damage-reset':['odin-combat-view.mjs','scene=emptyOdinScene();clearDamage();','scene=emptyOdinScene();'],
+  'damage-reset':['odin-eye.js','      safe(options.clearDamage);',''],
   'own-hurt':['odin-combat-scene.mjs','const motion={','if(cue.kind===\'hurt\' && cue.entity===heroId && state.mob?.entity!==mob.entity)return state; const motion={'],
   speed:['odin-combat-scene.mjs','speed:cue.speed,',''],
   'speed-view':['odin-combat-view.mjs','speed:motion.speed,',''],
@@ -23,7 +27,7 @@ const variants={
   prepare:['odin-eye.js','Promise.resolve(safe(options.prepareHero)).then(() => { st.heroAt = -1e9; }).catch(() => {});','Promise.resolve(null);'],
   closing:['odin-combat-view.mjs','unsubscribe?.();unsubscribe=null;','unsubscribe=null;'],
   metadata:['combat-timeline.mjs','cue.occurredAt = event.occurredAt ?? new Date(event.atMs).toISOString();','cue.occurredAt = undefined;'],
-  app:['app.js','return module.createOdinCombatView({ timeline: log.timeline, now: () => performance.now(), clearDamage: () => combatCueSinks?.damage.clear(), identity: () => ({ charId: lastState?.character?.charId, heroId: gameEntryBootstrap?.character?.accountId, session: globalThis.stateWriter?.token() }) });','return null;'],
+  app:['app.js','return module.createOdinCombatView({ timeline: log.timeline, now: () => performance.now(), identity: () => ({ charId: lastState?.character?.charId, heroId: gameEntryBootstrap?.character?.accountId, session: globalThis.stateWriter?.token() }) });','return null;'],
   mount:['app.js','globalThis.roOdinEye?.mount({','false && globalThis.roOdinEye?.mount({'],
   body:['odin-eye.js','if (!bodyImg || !hairImg) { unavailable(ctx); return; }','if (!hairImg) { unavailable(ctx); return; }'],
   hair:['odin-eye.js','if (!bodyImg || !hairImg) { unavailable(ctx); return; }','if (!bodyImg) { unavailable(ctx); return; }'],

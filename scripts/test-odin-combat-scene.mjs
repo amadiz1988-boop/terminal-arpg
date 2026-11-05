@@ -24,7 +24,7 @@ async function optionalScene(mode) {
     return {createOdinCombatView:o => real.createOdinCombatView({...o,loadMonsters:async () => atlas,loadImage:async url => ({monster:url})})};
   };
   await p.compose(load);
-  return {p,complete:async () => {complete();await settle();}};
+  return {p,complete:async () => {complete();await p.ctx.roOdinScene;await settle();}};
 }
 for(const mode of ['ready','pending-at-motion','after-hit','failed'])for(const open of [true,false])
   test(`optional scene ${mode}: ${open?'open has exactly one shared number':'closed preserves LOG'}`,{timeout:15000},async () => {
