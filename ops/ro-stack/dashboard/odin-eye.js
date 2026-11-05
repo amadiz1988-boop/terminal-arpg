@@ -311,13 +311,7 @@
       st.under ??= layer('odin-eye-under');
       st.over ??= layer('odin-eye-over');
       // Same stacking plane as the world canvas, under the numbers and the LOG; the browser composites it (RBL has no 2D copy step).
-      if (!st.fx && fx?.canvas) {
-        st.fx = fx.canvas;
-        st.fx.className = 'odin-eye-layer odin-eye-fx';
-        st.fx.setAttribute('aria-hidden', 'true');
-        st.fx.style.pointerEvents = 'none';
-        st.under.after?.(st.fx);
-      }
+      if (!st.fx && fx?.canvas) { st.fx = fx.canvas; st.fx.className = 'odin-eye-layer odin-eye-fx'; st.fx.setAttribute('aria-hidden', 'true'); st.fx.style.pointerEvents = 'none'; st.under.after?.(st.fx); }
       for (const c of [st.under, st.over, st.fx]) {
         if (!c) continue;
         Object.assign(c.style, { left: `${m.left}px`, top: `${m.top}px`, width: `${m.w}px`, height: `${m.h}px` });
