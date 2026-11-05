@@ -3170,7 +3170,7 @@ async function queueOwnershipCommand(
   if (viewSwitch) {
     // Exactly Native's strict payload (persistent_agent_commands.json): Native compares the token with the owner hub token.
     if (typeof body.on !== 'boolean' || typeof body.viewerToken !== 'string' || !body.viewerToken || body.viewerToken.length > 128)
-      throw new HttpError(422, 'invalid_payload', 0, '', 'invalid');
+      throw new HttpError(422, 'invalid_payload');
     payloadObject = { on: body.on, viewerToken: body.viewerToken };
   } else if (isGachaAction(action)) payloadObject = prepareGachaIntent(action, body).payload;
   else if (serverResolvedPayload) {

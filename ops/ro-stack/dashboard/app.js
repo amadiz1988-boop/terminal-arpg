@@ -5049,11 +5049,11 @@ function stateStreamHealthy() {
 function closeStateStream() {
   if (typeof stateDeltaClient !== 'undefined') stateDeltaClient?.release?.();
   if (typeof commandReplayClient === 'function') commandReplayClient.value?.closed?.(); stateStream?.close(); stateStream = null;
-  globalThis.roOdinSight?.streamClosed();
+  globalThis.roOdinSight?.streamClosed?.();
 }
 function closeStateStreamTemporarily() {
   if (typeof commandReplayClient === 'function') commandReplayClient.value?.closed?.(true); stateStream?.close(); stateStream = null;
-  globalThis.roOdinSight?.streamClosed();
+  globalThis.roOdinSight?.streamClosed?.();
 }
 const stateStreamWaiting = globalThis.StateDelta.createFullWait({
   onWaiting: () => { connectionLock?.waiting(); },
@@ -5238,7 +5238,7 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
         result = stateDeltaClient?.handle(type, data);
         if (result === 'full') stream.fullSeen = true;
         // Only a frame the delta client accepted: a duplicate or a gap must not bring an old eye value back.
-        if (result === 'full' || result === 'applied') globalThis.roOdinSight?.state(data.f);
+        if (result === 'full' || result === 'applied') globalThis.roOdinSight?.state?.(data.f);
         if (!pushApplyFailed && type === 'full' && result === 'full' &&
             Array.isArray(data.f?.inv?.d))
           setInventoryLoading(false);
@@ -5268,7 +5268,7 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
   });
   // Sight has its own envelope and no state seq (sight-contract.md §6.1). A closed eye drops the frame before parsing it.
   stream.addEventListener('sight', (event) => {
-    if (stateStream !== stream || stateStreamSession.isTaken() || globalThis.roOdinSight?.accepting() !== true) return;
+    if (stateStream !== stream || stateStreamSession.isTaken() || globalThis.roOdinSight?.accepting?.() !== true) return;
     let data;
     try {data = JSON.parse(event.data);} catch {return;}
     if (!data || typeof data !== 'object' || Array.isArray(data) || !(nativeLogCharacterId > 0) || Number(data.cid) !== Number(nativeLogCharacterId)) return;

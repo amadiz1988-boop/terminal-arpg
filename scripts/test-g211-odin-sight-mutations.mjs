@@ -20,13 +20,13 @@ const PLAN3 = 'plan3 closing', PLAN6 = 'plan6 closed', EYE_FIRST = 'plan2 eye:on
 // [guard, file, anchor, replacement, scenario that must go red]
 const MUTANTS = [
   // sight listener
-  ['closed frame parse: delete the check', APP, `stateStreamSession.isTaken() || globalThis.roOdinSight?.accepting() !== true) return;\n    let data;`, `stateStreamSession.isTaken()) return;\n    let data;`, PLAN6],
+  ['closed frame parse: delete the check', APP, `stateStreamSession.isTaken() || globalThis.roOdinSight?.accepting?.() !== true) return;\n    let data;`, `stateStreamSession.isTaken()) return;\n    let data;`, PLAN6],
   ['closed frame parse: accepting always true', LINK, `accepting: () => session !== null,`, `accepting: () => true,`, PLAN3],
   ['cid guard: delete', APP, `Array.isArray(data) || !(nativeLogCharacterId > 0) || Number(data.cid) !== Number(nativeLogCharacterId)) return;\n    heard();\n    globalThis.roOdinSight.frame`, `Array.isArray(data)) return;\n    heard();\n    globalThis.roOdinSight.frame`, BROKEN],
   ['listener: delete the forward', APP, `globalThis.roOdinSight.frame(data, performance.now(), event.data);`, ``, EYE_FIRST],
   // f.eye routing
-  ['eye routing: delete the call', APP, `if (result === 'full' || result === 'applied') globalThis.roOdinSight?.state(data.f);`, ``, EYE_FIRST],
-  ['eye routing: not gated on the delta client', APP, `if (result === 'full' || result === 'applied') globalThis.roOdinSight?.state(data.f);`, `globalThis.roOdinSight?.state(data.f);`, STALE],
+  ['eye routing: delete the call', APP, `if (result === 'full' || result === 'applied') globalThis.roOdinSight?.state?.(data.f);`, ``, EYE_FIRST],
+  ['eye routing: not gated on the delta client', APP, `if (result === 'full' || result === 'applied') globalThis.roOdinSight?.state?.(data.f);`, `globalThis.roOdinSight?.state?.(data.f);`, STALE],
   ['eye:null: delete the check', LINK, `|| fields.eye === null) return;`, `) return;`, NULL],
   ['missing eye: delete the check', LINK, `if (!fields || !Object.hasOwn(fields, 'eye') || fields.eye === null) return;`, `if (!fields || fields.eye === null) return;`, MISSING],
   // full before send
@@ -41,8 +41,8 @@ const MUTANTS = [
   ['close: destroy leaves the hold', LINK, `  function destroySession() {\n    clearHold();\n`, `  function destroySession() {\n`, HELD_CUT],
   ['close: destroy keeps the old session open', LINK, `    session = null;\n    closing?.destroy();`, `    closing?.destroy();`, PLAN3],
   ['close: no off to Native', LINK, `if (sentOn === true || nativeEye === true) requestSend(false);`, ``, PLAN3],
-  ['stream close: delete from temporary close', APP, `commandReplayClient.value?.closed?.(true); stateStream?.close(); stateStream = null;\n  globalThis.roOdinSight?.streamClosed();`, `commandReplayClient.value?.closed?.(true); stateStream?.close(); stateStream = null;`, STALE],
-  ['stream close: delete from the final close', APP, `commandReplayClient.value?.closed?.(); stateStream?.close(); stateStream = null;\n  globalThis.roOdinSight?.streamClosed();`, `commandReplayClient.value?.closed?.(); stateStream?.close(); stateStream = null;`, 'another page taking'],
+  ['stream close: delete from temporary close', APP, `commandReplayClient.value?.closed?.(true); stateStream?.close(); stateStream = null;\n  globalThis.roOdinSight?.streamClosed?.();`, `commandReplayClient.value?.closed?.(true); stateStream?.close(); stateStream = null;`, STALE],
+  ['stream close: delete from the final close', APP, `commandReplayClient.value?.closed?.(); stateStream?.close(); stateStream = null;\n  globalThis.roOdinSight?.streamClosed?.();`, `commandReplayClient.value?.closed?.(); stateStream?.close(); stateStream = null;`, 'another page taking'],
   ['stream close: keeps the sent flag', LINK, `sentOn = null; nativeEye = null; lastOnId = null; onPending = false;`, `nativeEye = null; lastOnId = null; onPending = false;`, RECONNECT],
   ['stream close: keeps the session', LINK, `    streamClosed() {\n      cancelSend();\n      destroySession();`, `    streamClosed() {\n      cancelSend();`, HELD_CUT],
   ['stream close: keeps the debounced send', LINK, `    streamClosed() {\n      cancelSend();\n`, `    streamClosed() {\n`, SEND_CUT],
