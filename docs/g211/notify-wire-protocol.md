@@ -92,6 +92,36 @@ retain their last data and lock) until the hub answers the re-sent `RESUME` with
 A same-epoch gone with seq <= applied seq is dropped. An effective gone is terminal even across gaps/epochs: send SSE gone, display offline, clear the ring and await a newer full without SNAP, legacy fallback or reconnect. The only delta forwarded and applied after gone is the logout closing delta (`r=RELEASED` or `f.resident:false`, same epoch, seq+1; the character stays offline); any other delta, gap or epoch waits for the full. Gone is not a disconnect: the browser keeps the stream, shows 待機中 and does not lock; a reconnect while gone and the hub is up gets the relay's copy of that terminal gone again (same id), which lifts the lock (the transport is back and Native is reachable). While the hub is down the copy is not replayed: like a resident character the browser stays locked (30 s rule) until the re-sent SUB is answered with a gone or a full.
 HP coalescing (300 ms) is Native's job; Web applies every event it gets.
 
+## Sight lane (`t:"sight"`, E0 / W-SIGHT-1 / W-SIGHT-2)
+
+Web W-SIGHT-1 is transport-only; W-SIGHT-2 supplies the pure entity store and server-time playback core.
+Native producer / `odin_eye` command / `eye` provider and W-SIGHT-3 browser listener/UI wiring are not implemented by this change. The proposed Native CTR §6, event-row source citations and actual
+four-table row specifications are mirrored in [sight-contract.md](sight-contract.md); generated Native contract
+copies remain unchanged until a real producer is merged and synchronized at a fixed Native SHA.
+
+Native envelope: `{v:1,t:"sight",cid,aid,epoch,k,ts,ss}`. `k:"base"` starts with `ss:0`, `why:OPEN|MAP|REBASE|OWNER`,
+`map,self`; following `k:"ev"` frames carry ordered `ev` arrays; `k:"end"` carries `why:CLOSE|OWNER|GONE`.
+The proposed event vocabulary is `in,mv,stop,out,act,skl,hp,look,cast,cancel,use,gnd,unit,unitdel,opt,sc,fx,emo,rec`,
+including `in.lv`, each with server wall-clock `at` milliseconds. CTR §6.2 defines the final-packet mappings and
+recipient filters; `unitdel` only supplies its unit ID and `sc.ms` is absent when the original packet has no duration.
+Sight `ss` belongs to its owner/base lifecycle, never to state `seq`; it has no state replay or SNAP recovery.
+Native must reset the eye flag on every owner change and require a fresh matching-owner command to open it.
+
+For a subscribed character, the relay forwards v1 sight before any state full, during state resync, and after gone,
+like the independent combat lane. It does not parse/validate `k`, `ss`, event rows or unknown payload extensions,
+mutate the input, cache/replay frames, request snapshots or advance state epoch/seq. The internal wrapper adds
+`type:"sight"` and uses the subscribed numeric `cid`, exactly like combat.
+
+The existing broker writes `event: sight` on the same `/api/state-stream`, to that character's delta-enabled viewers
+only. JSON data preserves the Native payload and adds `type:"sight",characterId:<cid>`; there is **no `id:` line**,
+so sight never changes EventSource's state Last-Event-ID. No new route, subscription topic, timer, read or command
+path is added. `send:sight` and relay `sight` are registered with explicit reasons for the staged browser/Native gaps.
+
+All sight frames share the existing inclusive 512 KiB per-viewer cap below: exact fit writes even if `write()` returns
+false; subsequent fitting frames still write; drain does not resend sight. A frame one byte over closes only that
+viewer, records the existing over-limit metric/log and releases the subscription if it was the last viewer.
+These are Web transport guarantees, not evidence that Native can produce sight yet.
+
 ## Web → browser (SSE `/api/state-stream`)
 
 Query parameters of the new client: `delta=1` (opt-in), `token=<session token>`, `resume=1` (token already used by this

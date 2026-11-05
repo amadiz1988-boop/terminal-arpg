@@ -491,6 +491,11 @@ export class PaNotifyRelay {
 
   handle(event) {
     const channel = isObject(event) ? this.channels.get(Number(event.cid)) : null;
+    // Sight has its own owner/base/ss lifecycle; never cache it or spend state seq.
+    if (channel && event.v === 1 && event.t === 'sight') {
+      this.emit({ ...event, type: 'sight', cid: channel.cid });
+      return;
+    }
     // Combat has its own epoch/base/cs tracker, including before a state full or after gone.
     if (channel && event.v === 1 && event.t === 'combat') {
       this.emit({ ...event, type: 'combat', cid: channel.cid });
