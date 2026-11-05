@@ -7,7 +7,6 @@ export function registerSharedGlCases(behavior) {
   behavior('FX 100 criticals create one texture per effect file, one program and one buffer', async mount => {
     const h = mount({ preheat: 'product' });
     await settled();
-    for (let n = 0; n < 5; n++) { h.step(1); await settled(); }
     const uploads = () => h.gpu.calls.filter(([name]) => name === 'texImage2D').length, compiles = () => h.gpu.calls.filter(([name]) => name === 'compileShader').length;
     assert.equal(h.gpu.resources.Texture.created, 3); assert.equal(uploads(), 3);
     for (let n = 0; n < 100; n++) { h.attack({ ty: 10 }); h.step(1); h.step(1); h.step(30); }
@@ -25,11 +24,11 @@ export function registerSharedGlCases(behavior) {
     assert.equal(h.stats().free, 96);
     await settled();
     assert.equal(requests.length, 3, 'requested before the first frame');
-    assert.equal(h.gpu.resources.Texture.created, 0, 'uploads stay in the open transition, one per frame');
-    h.step(1); assert.equal(h.gpu.resources.Texture.created, 1);
+    assert.equal(h.gpu.resources.Texture.created, 3, 'uploaded by the load callbacks');
+    h.step(1); assert.equal(h.gpu.resources.Texture.created, 3, 'a frame uploads nothing');
   });
   behavior('FX a cue starts its load outside any frame and frames only read the cache', async mount => {
-    const requests = [], held = deferred(), h = mount({ loadImage: url => { requests.push(url); return held.promise; } });
+    const requests = [], held = deferred(), h = mount({ preheat: [], loadImage: url => { requests.push(url); return held.promise; } });
     h.attack(); h.step(1); // The step's eye frame runs before the timeline's dispatch, so no frame follows the cue yet.
     assert.equal(h.stats().active, 4);
     await settled();
@@ -81,7 +80,6 @@ export function registerSharedGlCases(behavior) {
   behavior('FX context lost drops every handle without deleting and restored rebuilds them', async mount => {
     const requests = [], h = mount({ preheat: 'product', loadImage: url => { requests.push(url); return image(url); } });
     await settled();
-    for (let n = 0; n < 5; n++) { h.step(1); await settled(); }
     h.attack({ ty: 10 }); h.step(1); h.step(1);
     assert.equal(h.stats().active, 12);
     const canvas = h.fxCanvas(), before = new Set(h.gpu.draws.map(draw => draw.texture));

@@ -239,7 +239,12 @@ export function createCombatTimeline({ clock = defaultClock(), delayMs = COMBAT_
   const deathSync = new Map(); // RBL dstEntity._deathSyncTick, local ms
   const actions = new Map(); // entity -> local times of its setAction cues (motion / hurt / die)
   let pending = [], sequence = 0, framePending = false;
-  const emit = cue => { for (const fn of subscribers) fn(cue); };
+  // One broken subscriber must not stop the others or lose the rest of the batch.
+  const emit = cue => {
+    for (const fn of subscribers) {
+      try { fn(cue); } catch (error) { diagnose('combat_cue_subscriber_failed', 1, { eventId: cue.eventId, kind: cue.kind, message: error?.message }); }
+    }
+  };
   const queue = (eventId, cues) => {
     const order = sequence++;
     cues.forEach((cue, cueIndex) => pending.push({ ...cue, eventId, cueIndex, order }));

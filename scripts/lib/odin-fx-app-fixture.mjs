@@ -26,7 +26,7 @@ function line(app, pattern) {
 export function attachOdinApp(h, { soundVolume = 80, master = .5 } = {}) {
   const app = readFileSync(appPath, 'utf8'); // read through fs so memory mutants can alter it
   const prefs = { soundEnabled: true, muted: false, soundVolume, damageFloatsEnabled: true, master };
-  const urls = [], starts = [], gains = [], reports = [], forwarded = [];
+  const urls = [], starts = [], gains = [], reports = [], forwarded = [], records = [];
   const context = { state: 'running', currentTime: 5, destination: {},
     createBufferSource() { return { connect() {}, start(when) { starts.push({ source: this, when, buffer: this.buffer }); } }; },
     createGain() { const node = { gain: { value: 0 }, connect() {}, disconnect() {} }; gains.push(node); return node; },
@@ -35,11 +35,11 @@ export function attachOdinApp(h, { soundVolume = 80, master = .5 } = {}) {
     dispatchEvent(event) { if (event.type === 'ro-combat-sound') reports.push(event.detail); } });
   const sandbox = vm.createContext({ console, URL, Map, Set, Number, Math, Promise,
     document, performance: { now: h.now }, requestAnimationFrame: h.options.requestAnimationFrame,
-    $: key => key === '#damageFloatLayer' ? h.log : null, playerWebObservability: { record() {} },
+    $: key => key === '#damageFloatLayer' ? h.log : null, playerWebObservability: { record(...args) { records.push(args); } },
     CustomEvent: class { constructor(type, init) { this.type = type; this.detail = init.detail; } },
     roOdinFxData: realData, __context: context, __prefs: prefs,
     __read: async url => { urls.push(url); return { arrayBuffer: async () => new ArrayBuffer(4) }; } });
-  const mountLines = line(app, /^\s*onMount: .*$/m) + '\n' + line(app, /^\s*playEffect: .*$/m);
+  const mountLines = line(app, /^\s*onMount: .*$/m) + '\n' + line(app, /^\s*fx: \{ diagnose.*$/m) + '\n' + line(app, /^\s*playEffect: .*$/m);
   const exported = vm.runInContext(`
     const window = globalThis, officialCombatSoundRoot = '/ro/client/sfx/official';
     window.roAssetResolver = { lookAsset: () => ({ valid: false }) };
@@ -64,8 +64,9 @@ export function attachOdinApp(h, { soundVolume = 80, master = .5 } = {}) {
     onCombatCue: cue => { forwarded.push(cue); return realOnCombatCue(cue); } };
   exported.mountOptions.onMount(view);
   h.options.playEffect = exported.mountOptions.playEffect; // eye reads options.playEffect lazily
+  h.sink.diagnose = exported.mountOptions.fx.diagnose; // the engine's diagnostics reach the app's real mount option
   exported.connect(h.timeline, combatAudio, combatProfile, damageFx);
   const fxUrl = realData.assets['data/wav/effect/ef_hit2.wav'];
-  return { prefs, urls, starts, gains, reports, forwarded, fxUrl,
+  return { prefs, urls, starts, gains, reports, forwarded, fxUrl, fxRecords: () => records.filter(([, metric]) => metric.startsWith('odin_fx_')),
     fxStarts: () => reports.filter(r => r.started && r.key === fxUrl) };
 }

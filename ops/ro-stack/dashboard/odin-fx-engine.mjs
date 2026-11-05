@@ -6,9 +6,10 @@
   // 38 textures x 256 KiB = 9.5 MiB. 16 MiB holds that STR plus F11/F12 (50 KiB) and still forces eviction before a
   // long session can hold the whole closure on a phone; upstream has no such cap, it is added here for phone memory.
   // idle/sweep/reclaim: RBL Core/MemoryManager.js:27,37,144 (30 s unused, checked every 10 s, at most 5 per idle period).
-  // warmFrames: the eye-open transition (DECISIONS 11/05 13:25); at most one upload per frame, the rest wait for first use.
+  // loadAttempts (agents-connection rule 10; not in RBL, which keeps a failure until cleaned): requests per URL per eye session. The only re-request is an idle
+  // sweep dropping the failed entry, so the wait between requests is at least 30 s, then 60 s. Exhausted: stays failed (asset-load-exhausted) until close, context loss or destroy.
   const LIMIT = Object.freeze({ instances: 96, textures: 64, layers: 64, lifetime: 5000, cache: 128, dedupe: 128,
-    textureBytes: 16 * 1024 * 1024, idle: 30000, sweep: 10000, reclaim: 5, warmFrames: 33 });
+    textureBytes: 16 * 1024 * 1024, idle: 30000, sweep: 10000, reclaim: 5, loadAttempts: 3 });
   const ZERO = Object.freeze([0, 0, 0]);
   // Property names are built once: a template string per roll is a string rebuild and a megamorphic lookup per instance.
   const AXES = Object.freeze(['posx', 'posy', 'posz', 'offsetx', 'offsety'].map(name => Object.freeze({ name, start: `${name}Start`, end: `${name}End`,
@@ -27,8 +28,9 @@
     const { project = () => null, cell = 1, selfId = () => null, playEffect = () => {}, diagnose = () => {},
       random = Math.random, now = () => globalThis.performance?.now?.() ?? Date.now() } = options;
     const data = options.data ?? globalThis.roOdinFxData ?? { effects: {}, assets: {} };
-    const active = [], free = [], kinds = new Map(), cache = new Map(), events = new Map(), hits = new Map(), diagnostics = new Set(), anchorKeys = [], anchorPoints = [];
+    const active = [], free = [], kinds = new Map(), cache = new Map(), failures = new Map(), events = new Map(), hits = new Map(), diagnostics = new Set(), anchorKeys = [], anchorPoints = [];
     const gl = globalThis.roOdinFxGl?.create({ makeCanvas: options.makeCanvas, diagnose: report, maxBytes: LIMIT.textureBytes,
+      pinned: key => cache.get(key)?.refs > 0, onEvict: key => { const entry = cache.get(key); if (entry) removeAsset(entry); },
       onLost: reset, onRestored: () => { if (wanted) preload(); } });
     // F11/F12 are the only effects S14a triggers. Their files are named by the descriptors, not hand-listed here.
     const warmIds = options.preheat ?? [0, 1];
@@ -42,9 +44,9 @@
       missingByEffect.get(id).add(item.path);
     }
     const before = [], after = [];
-    let destroyed = false, wanted = false, generation = 0, dropped = 0, sequence = 0, frame = -1, width = 1, height = 1, beforeCount = 0, afterCount = 0, anchorCount = 0;
-    let lastTick = null, passMask = 0, began = false, lastSweep = null, warmLeft = LIMIT.warmFrames, warmUrls = null, sweeping = false;
-    const enabled = () => !destroyed && !!gl?.enabled;
+    let destroyed = false, wanted = false, halted = false, generation = 0, dropped = 0, sequence = 0, frame = -1, width = 1, height = 1, beforeCount = 0, afterCount = 0, anchorCount = 0;
+    let lastTick = null, passMask = 0, began = false, lastSweep = null, preloaded = false, sweeping = false;
+    const enabled = () => !destroyed && !halted && !!gl?.enabled;
     function report(code, detail) {
       const key = `${code}:${detail}`;
       if (diagnostics.has(key)) return;
@@ -79,7 +81,8 @@
     function closeValue(value) { if (typeof value?.close === 'function') value.close(); }
     function removeAsset(entry) {
       cache.delete(entry.key); entry.cancelled = true; entry.controller?.abort(); entry.cancel?.();
-      closeValue(entry.value); entry.value = null;
+      closeValue(entry.value); entry.value = null; entry.texture = null;
+      if (entry.kind === 'image') gl.drop(entry.url);
     }
     function imageLoad(url, entry) {
       return new Promise((resolve, reject) => {
@@ -101,10 +104,10 @@
         if (!unused) { report('asset-cap', url); return null; }
         removeAsset(unused);
       }
-      entry = { key, url, kind, refs: 0, state: 'pending', value: null, cancelled: false, lastUsed: now() };
+      entry = { key, url, kind, refs: 0, state: 'pending', value: null, texture: null, cancelled: false, lastUsed: now(), retryAfter: 0 };
       cache.set(key, entry);
+      if ((failures.get(key) ?? 0) >= LIMIT.loadAttempts) { entry.state = 'failed'; entry.retryAfter = Infinity; return entry; }
       const gen = generation;
-      // Loaders only publish CPU data. GL upload and ready selection happen exclusively in update().
       Promise.resolve().then(() => {
         if (entry.cancelled) throw new Error('FX cancelled');
         if (kind === 'image') return options.loadImage ? options.loadImage(url) : imageLoad(url, entry);
@@ -116,12 +119,24 @@
         });
       }).then(value => {
         if (destroyed || gen !== generation || entry.cancelled || cache.get(key) !== entry) { closeValue(value); return; }
-        entry.value = value; entry.state = 'ready';
+        entry.value = value; entry.state = 'ready'; entry.lastUsed = now(); failures.delete(key);
+        // RBL Utils/WebGL.js:187-211 uploads in the image's load callback and frames only read ready (Renderer/Effects/TwoDEffect.js:462-469). A budget refusal is reported by gl.
+        if (kind === 'image' && !gl.warm(url, value, entry.lastUsed)) entry.state = 'failed';
         publish(entry);
       }, () => {
-        if (!entry.cancelled && gen === generation) { entry.state = 'failed'; report('asset-load', url); publish(entry); }
+        if (!entry.cancelled && gen === generation) loadFailed(entry);
       });
       return entry;
+    }
+    // RBL Core/MemoryItem.js:80-87 keeps the failure; the bounded re-request is added here. retryAfter stands in for lastUsed in the sweep's 30 s test.
+    function loadFailed(entry) {
+      const attempts = (failures.get(entry.key) ?? 0) + 1;
+      if (!failures.has(entry.key) && failures.size === LIMIT.cache) failures.delete(failures.keys().next().value);
+      failures.set(entry.key, attempts);
+      entry.state = 'failed'; report('asset-load', entry.url);
+      if (attempts >= LIMIT.loadAttempts) { entry.retryAfter = Infinity; report('asset-load-exhausted', entry.url); }
+      else entry.retryAfter = now() + LIMIT.idle * (2 ** (attempts - 1) - 1);
+      publish(entry);
     }
     // RBL Renderer/Effects/StrEffect.js:278-296 loads at construction, :332-337 render only reads the file cache. A STR's JSON resolves outside any frame, so does its texture list.
     function publish(entry) {
@@ -133,10 +148,8 @@
       if (!entry) { instance.failed = true; return null; }
       entry.refs++; return entry;
     }
-    function letGo(entry, tick) {
-      if (--entry.refs) return;
-      if (entry.state === 'pending') removeAsset(entry); else entry.lastUsed = tick;
-    }
+    // RBL Core/MemoryManager.js:56-69, Core/MemoryItem.js:80-87: a load outlives the effect that asked for it and stays cached for the idle sweep. Only close, context loss and destroy cancel it.
+    function letGo(entry, tick) { entry.refs--; entry.lastUsed = tick; }
     function texture(instance, name) {
       const url = data.assets?.[norm(name)];
       if (!url) { instance.failed = true; report('missing-asset', norm(name)); return null; }
@@ -161,7 +174,7 @@
     }
     function blankInstance() {
       const instance = { effectId: 0, entity: null, relatedToSelf: false, start: 0, end: 0, hardEnd: 0, d: null, held: null, order: -1,
-        ready: false, dead: true, failed: false, uploaded: false, str: null, json: null, materials: null, texturePath: '',
+        ready: false, dead: true, failed: false, uploaded: false, str: null, json: null, materials: null, texturePath: '', choice: null, candidate: 0,
         images: [], imageCount: 0, retained: 0, files: [], fileCount: 0, commands: [], commandCount: 0,
         sprite: { posx: new Float64Array(2), posy: new Float64Array(2), posz: new Float64Array(2), offsetx: new Float64Array(2), offsety: new Float64Array(2),
           sizeX: new Float64Array(2), sizeY: new Float64Array(2), angle: 0, alpha: 1, spark: 1, rotateLate: 0, retreatX: 0, retreatY: 0 } };
@@ -186,6 +199,7 @@
         if (!b || (b.relatedToSelf && !a.relatedToSelf) || (a.relatedToSelf === b.relatedToSelf &&
           (a.start < b.start || (a.start === b.start && a.order < b.order)))) victim = i;
       }
+      report('evict', active[victim].effectId);
       retire(active[victim]);
       for (let n = victim + 1; n < active.length; n++) active[n - 1] = active[n];
       active.length--; dropped++;
@@ -256,14 +270,17 @@
       if (!url) { instance.failed = true; report('missing-asset', path); return null; }
       return textureEntry(instance, url);
     }
-    function selectStr(instance, choice) {
-      const d = instance.d;
-      for (const [index, raw] of [d.file, ...(d.fallback || [])].entries()) {
-        const name = pickName(raw, choice), path = norm(`data/texture/effect/${name}.str`), url = data.assets?.[path];
+    // RBL Renderer/Effects/StrEffect.js:278-296: a failed file moves on to the next fallback; only when they run out is the effect removed.
+    function selectStr(instance, choice, from = 0) {
+      const d = instance.d, names = [d.file, ...(d.fallback || [])];
+      instance.choice = choice;
+      for (let index = from; index < names.length; index++) {
+        const raw = names[index], name = pickName(raw, choice), path = norm(`data/texture/effect/${name}.str`), url = data.assets?.[path];
         if (!url) continue;
+        instance.candidate = index;
         instance.texturePath = norm(index ? raw.slice(0, raw.lastIndexOf('/') + 1) : d.texturePath);
         instance.json = acquire(instance, url, 'json');
-        readyStr(instance);
+        if (instance.json) readyStr(instance);
         return;
       }
       instance.failed = true; report('missing-str', instance.effectId);
@@ -298,14 +315,14 @@
           instance.effectId = effectId; instance.entity = entity; instance.relatedToSelf = !!relatedToSelf; instance.start = start; instance.end = end;
           instance.hardEnd = hardEnd; instance.d = d; instance.held = origin.held; instance.order = sequence++; instance.dead = false;
           const choice = d.rand ? Math.round(range(d.rand)) : null;
+          // RBL Renderer/EffectManager.js:725-741: the sound is scheduled with the effect and knows nothing of its textures or lifetime.
+          if (d.wav) {
+            const gen = generation, when = startTick + num(d.timeBetweenDupli, 200) * n + num(d.delayWav);
+            playEffect(pickName(d.wav, choice), when, () => enabled() && gen === generation);
+          }
           if (d.type === 'STR') selectStr(instance, choice); else prepareSprite(instance, n, choice);
           if (instance.failed) { retire(instance); continue; }
           active.push(instance); created++;
-          if (d.wav) {
-            const gen = generation, order = instance.order, when = startTick + num(d.timeBetweenDupli, 200) * n + num(d.delayWav);
-            // `order` tells a reused instance from the effect this sound belongs to.
-            playEffect(pickName(d.wav, choice), when, () => enabled() && gen === generation && instance.order === order && !instance.dead && now() < instance.end);
-          }
         }
       }
       return created;
@@ -325,10 +342,14 @@
     }
     function readyStr(instance) {
       if (instance.str || !instance.json || instance.json.state === 'pending') return;
-      if (instance.json.state !== 'ready') { instance.failed = true; return; }
+      if (instance.json.state !== 'ready') {
+        letGo(instance.json, now()); instance.json = null;
+        selectStr(instance, instance.choice, instance.candidate + 1);
+        return;
+      }
       const binding = instance.json.value?.bindings?.find(item => norm(item.texturePath) === instance.texturePath);
       const str = binding?.str;
-      if (!str || !Array.isArray(str.layers) || !(str.fps > 0) || !(str.maxKey >= 0)) {
+      if (!str || !Array.isArray(str.layers) || !(str.fps > 0) || !(str.maxKey >= 0) || !str.layers.every(layer => Array.isArray(layer?.texname) && Array.isArray(layer.animations))) {
         instance.failed = true; report('str-binding', instance.effectId); return;
       }
       if (str.layers.length > LIMIT.layers || str.layernum > LIMIT.layers) {
@@ -345,13 +366,14 @@
       cmd.uv = UV; cmd.src = 5; cmd.dst = 6; cmd.texture = null; cmd.visible = false;
       return cmd;
     }
-    function upload(instance, t) {
+    // Frames only take a reference on what the load callback already uploaded; no GL resource is created here.
+    function attach(instance) {
       if (instance.uploaded) return true; // An effect's file list never grows after readyStr, and retained textures are never evicted.
       for (; instance.retained < instance.imageCount; instance.retained++) {
         const entry = instance.images[instance.retained];
         if (entry.state === 'failed') { instance.failed = true; return false; }
         if (entry.state !== 'ready') return false;
-        const handle = gl.retain(entry.url, entry.value, t);
+        const handle = gl.retain(entry.url);
         if (!handle) { instance.failed = true; return false; }
         entry.texture = handle; // A retained reference keeps this handle valid, so the entry is the one place frames read it.
       }
@@ -439,29 +461,19 @@
         cmd.src = a.srcalpha; cmd.dst = a.destalpha; cmd.visible = true;
       }
     }
-    // The eye calls this outside any frame when it opens: RBL builds GL state before render reaches an effect (Renderer/EffectManager.js:508-511) and loads at construction (StrEffect.js:278-296).
+    // The eye calls this outside any frame when it opens. Earlier than RBL, added here so a cue frame never builds GL state: RBL builds each effect class's GL state in render
+    // (Renderer/EffectManager.js:508-511) and frees it when the class has no effect left (:592-596); this keeps it until the eye closes. Files load as at construction (Effects/StrEffect.js:278-296).
     function preload() {
-      wanted = true;
-      if (!enabled() || warmUrls || !gl.prepare()) return;
-      warmUrls = [];
+      wanted = true; halted = false;
+      if (destroyed || preloaded || !gl?.prepare()) return;
+      preloaded = true;
       while (free.length < LIMIT.instances) free.push(blankInstance());
       for (const id of warmIds) for (const d of data.effects?.[id] ?? []) {
         if (d.type === 'STR') continue; // STR textures are named by its JSON, loaded on first use.
         for (const path of kindOf(d).paths) {
           const url = path && data.assets?.[path];
-          if (url && !warmUrls.includes(url)) { warmUrls.push(url); cached(url, 'image'); }
+          if (url) cached(url, 'image');
         }
-      }
-    }
-    function warmNext(t) {
-      if (!warmUrls) return;
-      for (let n = 0; n < warmUrls.length; n++) {
-        const entry = cache.get(assetKey(warmUrls[n], 'image'));
-        if (entry?.state === 'pending') continue;
-        warmUrls.splice(n--, 1);
-        if (entry?.state !== 'ready' || !gl.warm(entry.url, entry.value, t)) continue;
-        entry.lastUsed = t;
-        return;
       }
     }
     // RBL Core/MemoryManager.js:126,144-149 (clean/cleanChunk). Eligibility is rechecked at removal, so anything used again since the sweep stays.
@@ -473,11 +485,10 @@
         let left = LIMIT.reclaim, done = true;
         const allow = () => left > 0 && deadline.timeRemaining() > 0 && !!left--;
         for (const entry of cache.values()) {
-          if (entry.refs || entry.state === 'pending' || entry.lastUsed > usedBefore) continue;
+          if (entry.refs || entry.state === 'pending' || entry.lastUsed > usedBefore || entry.retryAfter > usedBefore) continue;
           if (!allow()) { done = false; break; }
           removeAsset(entry);
         }
-        if (!gl.collect(usedBefore, allow)) done = false;
         if (done) sweeping = false; else requestIdle(chunk);
       });
     }
@@ -486,7 +497,6 @@
       lastTick = t;
       if (lastSweep === null) lastSweep = t;
       else if (!sweeping && t - lastSweep >= LIMIT.sweep) { lastSweep = t; sweep(t - LIMIT.idle); }
-      if (warmLeft > 0) { warmLeft--; warmNext(t); }
       if (!active.length) { gl.wipe(); return; } // Idle: no array rebuilding, at most one final clear.
       width = Math.max(1, num(sceneWidth, 1)); height = Math.max(1, num(sceneHeight, 1));
       beforeCount = afterCount = 0; passMask = 0; began = false; frame++; anchorCount = 0;
@@ -496,7 +506,7 @@
         if (i.failed || t >= i.end) { retire(i); continue; }
         i.ready = false;
         for (let c = 0; c < i.commandCount; c++) i.commands[c].visible = false;
-        if (t >= i.start && (i.d.type !== 'STR' || i.str) && upload(i, t)) {
+        if (t >= i.start && (i.d.type !== 'STR' || i.str) && attach(i)) {
           i.ready = true;
           if (i.str) strFrame(i, t); else spriteFrame(i, t);
           for (let c = 0; c < i.commandCount; c++) {
@@ -508,7 +518,6 @@
         active[kept++] = i;
       }
       active.length = kept;
-      if (!gl.enabled) { clear(); return; }
       if (!beforeCount && !afterCount) gl.wipe();
     }
     // Both passes land on the one layer in order: before-entities first, after-entities on top.
@@ -520,7 +529,9 @@
       if (!began && !(began = gl.begin(width, height))) return;
       for (let n = 0; n < count; n++) if (!commands[n].owner.dead) gl.draw(commands[n]);
     }
-    function clear() { wanted = false; reset(); }
+    function clear() { wanted = false; reset(); gl?.shrink(); }
+    // One bad effect must not stop the eye or its numbers: FX stays off until the eye next opens or resumes, so a fault cannot repeat every frame.
+    function fail(error) { report('frame-error', error?.message); clear(); halted = true; }
     // Also the context-lost path: every handle is already gone and CPU copies reload fresh on restore (RBL Renderer/Renderer.js:190-197).
     function reset() {
       generation++;
@@ -528,11 +539,11 @@
       active.length = before.length = after.length = free.length = 0;
       beforeCount = afterCount = anchorCount = anchorKeys.length = anchorPoints.length = 0;
       for (const entry of cache.values()) removeAsset(entry);
-      events.clear(); hits.clear(); diagnostics.clear(); lastTick = null; passMask = 0; began = false;
-      lastSweep = null; sweeping = false; warmLeft = LIMIT.warmFrames; warmUrls = null;
+      events.clear(); hits.clear(); diagnostics.clear(); failures.clear(); lastTick = null; passMask = 0; began = false;
+      lastSweep = null; sweeping = false; preloaded = false;
       gl?.clear();
     }
-    return { onCue, spawn, update, draw, clear, preload, get canvas() { return gl?.canvas ?? null; },
+    return { onCue, spawn, update, draw, clear, fail, preload, get canvas() { return gl?.canvas ?? null; },
       destroy() { if (!destroyed) { clear(); destroyed = true; gl?.destroy(); } },
       stats() { return { enabled: enabled(), active: active.length, free: free.length, dropped, evicted: gl?.stats().evicted ?? 0, frame, generation, limits: { ...LIMIT },
         effects: active.map(i => ({ effectId: i.effectId, entity: i.entity, relatedToSelf: i.relatedToSelf,

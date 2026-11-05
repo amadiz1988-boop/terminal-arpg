@@ -11,6 +11,7 @@ import { createEffectSound, createSoundOutput } from '../ops/ro-stack/dashboard/
 import { dashboardAssetVersions } from './gen-dashboard-asset-versions.mjs';
 import { attachOdinApp } from './lib/odin-fx-app-fixture.mjs';
 import { registerSharedGlCases } from './lib/odin-fx-shared-gl-cases.mjs';
+import { registerReviewCases } from './lib/odin-fx-review-cases.mjs';
 
 const fixtureModule = { exports: {} };
 vm.runInNewContext(ts.transpileModule(readFileSync(new URL('../tests/ops/odin-eye-fixture.ts', import.meta.url), 'utf8'), {
@@ -63,7 +64,7 @@ behavior('FX normal ATTACK_ACT creates four F11 quads without F12 or effect soun
   assert.deepEqual(counts(h), [4, 0], 'public ATTACK_ACT must reach fx.onCue');
   assert.equal(h.gpu.draws.length, 4);
   assert.equal(h.sounds.length, 0);
-  assert.equal(h.stats().gl.textures, 1);
+  assert.equal(h.stats().gl.textures, 3, 'pok3 and the two preheated F12 lenses');
   assert.equal(h.stats().gl.references, 4);
   assert.equal(h.stats().snapshot.after, 4);
   for (const draw of h.gpu.draws) {
@@ -147,7 +148,8 @@ behavior('FX skill and incoming-PC hits do not acquire F11 or F12', async mount 
 for (const phase of ['cached-before-trigger', 'resolve-after-trigger', 'resolve-after-expiry', 'load-failure']) {
   behavior(`FX async matrix ${phase}`, async mount => {
     const pending = deferred(), loaded = image('late-pok3'), requests = [];
-    const h = mount({ loadImage: url => {
+    // The preheat's own cells are in lib/odin-fx-review-cases.mjs; this table counts one texture from nothing.
+    const h = mount({ preheat: [], loadImage: url => {
       requests.push(url);
       if (phase === 'cached-before-trigger') return image(url);
       if (phase === 'load-failure') return Promise.reject(new Error('fixture decode failed'));
@@ -177,8 +179,12 @@ for (const phase of ['cached-before-trigger', 'resolve-after-trigger', 'resolve-
         assert.deepEqual(counts(h), [4, 0]); assert.equal(h.gpu.draws.length, 4);
         assert.equal(h.stats().effects[0].start, hit(h).t, 'loading must not restart the lifetime');
       } else {
-        assert.equal(h.stats().active, 0); assert.equal(h.gpu.draws.length, 0); assert.equal(loaded.closed, 1);
-        assert.equal(h.stats().assets, 0); h.eye.close(); assertBalanced(h);
+        // RBL Core/MemoryItem.js:80-87: the load outlives the effect, is kept, and the next hit uses it without another request.
+        assert.equal(h.stats().active, 0); assert.equal(h.gpu.draws.length, 0); assert.equal(loaded.closed, 0);
+        assert.equal(h.stats().assets, 1); assert.equal(h.stats().pending, 0); assert.equal(h.stats().gl.textures, 1);
+        h.attack(); h.step(1); h.step(1);
+        assert.equal(requests.length, 1); assert.equal(h.gpu.draws.length, 4);
+        h.step(300); h.eye.close(); assert.equal(loaded.closed, 1); assertBalanced(h);
       }
     }
   });
@@ -315,7 +321,7 @@ behavior('FX still plays critical hits normally after the cap is full', async mo
   assert.equal(h.gpu.draws.filter(draw => /lens/.test(draw.image.url)).length, 64);
   assert.equal(h.sounds.length, 9, 'the ninth critical still has its sound');
   assert.equal(h.sounds[8].valid(), true);
-  assert.equal(first.valid(), false, 'a dropped effect keeps no sound even though its instance is in use again');
+  assert.equal(first.valid(), true, 'dropping an effect does not cancel its sound');
 });
 behavior('FX resends GL state only when it changes and again for a rebuilt program', async mount => {
   const data = customData({ 700: [sprite({ attachedEntity: true, posx: 1, alphaMax: .5 })], 701: [sprite({ attachedEntity: true, posx: 2, alphaMax: .25, blendMode: 2 })] });
@@ -349,6 +355,7 @@ for (const boundary of ['close', 'hidden', 'destroy']) behavior(`FX lifecycle ${
   const draws = h.gpu.draws.length; h.step(1); assert.equal(h.gpu.draws.length, draws);
 });
 registerSharedGlCases(behavior);
+registerReviewCases(behavior);
 behavior('FX lifecycle expiry drops the instance and keeps its textures for reuse', async mount => {
   const h = mount(); await visibleAttack(h, { ty: 10 });
   const valid = h.sounds[0].valid;
@@ -356,7 +363,7 @@ behavior('FX lifecycle expiry drops the instance and keeps its textures for reus
   assert.equal(h.stats().active, 0); assert.equal(h.stats().gl.references, 0); assert.equal(h.stats().assetReferences, 0);
   assert.equal(h.stats().gl.textures, 3, 'expiry alone releases no texture');
   assert.equal(h.stats().gl.programs, 1); assert.equal(h.gpu.resources.Texture.deleted, 0);
-  assert.equal(valid(), false, 'a delayed effect sound must not cross the lifetime boundary');
+  assert.equal(valid(), true, 'the sound is not tied to the effect instance');
   const draws = h.gpu.draws.length; h.step(1); assert.equal(h.gpu.draws.length, draws);
   await visibleAttack(h, { ty: 10 });
   assert.equal(h.gpu.draws.length - draws, 12); assert.equal(h.gpu.resources.Texture.created, 3, 'reused, not uploaded again');
@@ -394,15 +401,18 @@ behavior('FX a texture in use is never idle-released', async mount => {
   h.step(10000); h.drainIdle(); assert.equal(h.stats().gl.textures, 0);
 });
 behavior('FX idle cleanup takes at most five per idle period and honors the deadline', async mount => {
-  const h = mount({ loadImage: url => image(url) });
-  await visibleAttack(h, { ty: 10 }); h.step(300); // three textures and three decoded images
+  const effects = {}, assets = {};
+  for (let n = 0; n < 7; n++) { effects[1000 + n] = [sprite({ file: `s${n}.tga`, duration: 3 })]; assets[`data/texture/s${n}.tga`] = `/fixture/s${n}.png`; }
+  const h = mount({ numbers: false, data: customData(effects, assets) });
+  for (let n = 0; n < 7; n++) h.eye.effect(1000 + n, 20);
+  await settled(); h.step(1); h.step(3);
   h.step(30000);
   assert.equal(h.idleOnce(0), 1); // no idle time left: nothing removed, asks for another period
-  assert.equal(h.stats().gl.textures, 3); assert.equal(h.stats().assets, 3);
+  assert.equal(h.stats().gl.textures, 7); assert.equal(h.stats().assets, 7);
   assert.equal(h.idleOnce(), 1);
-  assert.equal(h.stats().assets + h.stats().gl.textures, 1, 'five of six in one period');
+  assert.equal(h.stats().assets, 2, 'five of seven in one period'); assert.equal(h.stats().gl.textures, 2, 'a released entry takes its texture with it');
   assert.equal(h.idleOnce(), 1);
-  assert.equal(h.stats().assets + h.stats().gl.textures, 0);
+  assert.equal(h.stats().assets, 0); assert.equal(h.stats().gl.textures, 0);
   assert.equal(h.idleOnce(), 0, 'finished: nothing further is scheduled');
 });
 behavior('FX a texture used again after the sweep is not released by its idle cleanup', async mount => {
@@ -411,6 +421,7 @@ behavior('FX a texture used again after the sweep is not released by its idle cl
   h.step(30000); // sweep scheduled, not yet run
   h.attack({ ty: 10 }); h.step(1); h.step(1); // in use again
   assert.equal(h.gpu.draws.length, 24);
+  h.step(300); assert.equal(h.stats().assetReferences, 0, 'and let go before the cleanup runs');
   h.drainIdle();
   assert.equal(h.stats().gl.textures, 3); assert.equal(h.gpu.resources.Texture.deleted, 0);
 });
@@ -461,12 +472,12 @@ for (const boundary of ['close', 'hidden', 'destroy']) behavior(`FX idle cached 
   if (boundary === 'destroy') h.eye.destroy();
   assertBalanced(h); assert.equal(h.stats().assets, 0);
 });
-behavior('FX eye open uploads F11/F12 ahead at one texture per frame so the first critical uploads nothing', async mount => {
+behavior('FX eye open uploads F11/F12 in their load callbacks so no frame and no first critical uploads', async mount => {
   const h = mount({ preheat: 'product' });
   await settled();
-  const perFrame = [];
-  for (let n = 0; n < 5; n++) { const before = h.gpu.resources.Texture.created; h.step(1); perFrame.push(h.gpu.resources.Texture.created - before); await settled(); }
-  assert.deepEqual(perFrame, [1, 1, 1, 0, 0]);
+  assert.equal(h.gpu.resources.Texture.created, 3, 'uploaded by the load callbacks, before any frame ran them');
+  for (let n = 0; n < 5; n++) { h.step(1); await settled(); }
+  assert.equal(h.gpu.resources.Texture.created, 3, 'frames upload nothing');
   assert.equal(h.stats().active, 0); assert.equal(h.stats().gl.references, 0); assert.equal(h.gpu.draws.length, 0);
   assert.equal(h.gpu.resources.Program.created, 1, 'the program is ready before the first use too');
   h.attack({ ty: 10 }); h.step(1); h.step(1);
@@ -474,17 +485,16 @@ behavior('FX eye open uploads F11/F12 ahead at one texture per frame so the firs
   assert.equal(h.gpu.resources.Texture.created, 3);
   h.eye.close(); assertBalanced(h);
 });
-behavior('FX an upload not finished when the open window ends waits for first use', async mount => {
+behavior('FX a preheat answered long after the eye opened still uploads in its load callback', async mount => {
   const held = deferred();
   const h = mount({ preheat: 'product', loadImage: url => url.includes('pok3') ? held.promise : image(url) });
   await settled();
-  for (let n = 0; n < 33; n++) { h.step(1); await settled(); }
+  for (let n = 0; n < 40; n++) { h.step(1); await settled(); }
   assert.equal(h.stats().gl.textures, 2);
   held.resolve(image('pok3')); await settled();
-  h.step(1); h.step(1);
-  assert.equal(h.stats().gl.textures, 2, 'the window is over: no more uploads ahead of use');
+  assert.equal(h.stats().gl.textures, 3, 'no frame ran since the answer');
   await visibleAttack(h);
-  assert.equal(h.stats().gl.textures, 3); assert.equal(h.gpu.draws.length, 4);
+  assert.equal(h.gpu.resources.Texture.created, 3); assert.equal(h.gpu.draws.length, 4);
 });
 behavior('FX preheated textures unused for 30 seconds are released and reopening preheats again', async mount => {
   const h = mount({ preheat: 'product' });
@@ -653,16 +663,27 @@ behavior('FX ef_hit2 uses the shared sound output gain mute and same-file limite
   assert.equal(audio.starts.length, 1, 'effect output honors the existing master mute');
   audio.starts[0].source.onended();
 });
-for (const boundary of ['close', 'hidden', 'destroy', 'expiry']) behavior(`FX audio async decode after ${boundary} cannot start a source`, async mount => {
+for (const boundary of ['close', 'hidden', 'destroy']) behavior(`FX audio async decode after ${boundary} cannot start a source`, async mount => {
   const held = deferred(), h = mount(), audio = effectAudio(h, held.promise);
   h.attack({ ty: 10 }); h.step(1);
   assert.equal(audio.loads.length, 1); assert.equal(audio.starts.length, 0);
   if (boundary === 'close') { h.eye.close(); h.eye.open(false); }
   if (boundary === 'hidden') { h.document.visibilityState = 'hidden'; h.listeners.get('visibilitychange')?.(); }
   if (boundary === 'destroy') h.eye.destroy();
-  if (boundary === 'expiry') h.step(300);
   held.resolve({ duration: .25 }); await settled();
   assert.equal(audio.starts.length, 0, 'async resolve must recheck the fifth valid guard, not only the enqueue-time eye state');
+});
+behavior('FX audio decode outlives an expired or evicted effect and a failed texture', async mount => {
+  // RBL Renderer/EffectManager.js:725-741: the sound knows nothing of the effect's textures or lifetime.
+  const held = deferred(), h = mount({ loadImage: () => Promise.reject(new Error('fixture')) }), audio = effectAudio(h, held.promise);
+  await settled();
+  h.attack({ ty: 10 }); h.step(1);
+  assert.equal(audio.loads.length, 1);
+  for (let n = 0; n < 8; n++) h.attack({ ty: 10 });
+  h.step(1); h.step(300);
+  assert.equal(h.stats().active, 0);
+  held.resolve({ duration: .25 }); await settled();
+  assert.ok(audio.starts.length >= 1, 'the sound still plays');
 });
 // Real app.js fragments (presentCombatCue, mount onMount/playEffect, connectCombatCues, combatSoundBuffer) + real
 // combat-audio output, feeding the real timeline and eye. Only the page host is faked (see lib/odin-fx-app-fixture.mjs).

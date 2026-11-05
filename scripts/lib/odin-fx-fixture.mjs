@@ -61,11 +61,11 @@ export function typedGl({ onDraw, quiet = () => false } = {}) {
   return { gl, calls, draws, live, resources, images, quietDraws: gpuQuietDraws };
 }
 
-// preheat: [] keeps a matrix case's load timing its own; 'product' leaves the engine's default list in force.
+// Default: the engine's own preheat list, as the product runs. preheat: [] is an explicit opt-out for a case whose load timing or resource counts start from nothing.
 export function mountFx({ data, loadImage = url => image(url), loadJson, webgl = true, missingApi,
-  onDraw, onLive, open = true, numbers = true, preheat = [] } = {}) {
+  onDraw, onLive, open = true, numbers = true, preheat = 'product' } = {}) {
   const idleQueue = [];
-  const p = fixtureModule.exports.fixture(), gpu = typedGl({ onDraw }), sounds = [], diagnoses = [], cues = [], timelineFrames = [];
+  const p = fixtureModule.exports.fixture(), gpu = typedGl({ onDraw }), sounds = [], diagnoses = [], cues = [], timelineFrames = [], sink = { diagnose: null };
   const originals = new Map(Object.keys(p.globals).map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
   Object.assign(globalThis, p.globals);
   if (missingApi) delete gpu.gl[missingApi];
@@ -90,7 +90,7 @@ export function mountFx({ data, loadImage = url => image(url), loadJson, webgl =
   p.options.selfId = () => 10;
   p.options.live = () => { onLive?.(); return { map: 'prt_fild08', playerX: 100, playerY: 100,
     monsters: [{ id: 20, x: 101, y: 101 }], players: [{ id: 30, x: 99, y: 100 }] }; };
-  p.options.fx = { ...(data ? { data } : {}), loadImage, loadJson, random: () => .5, diagnose: (...args) => diagnoses.push(args), requestIdle: run => idleQueue.push(run), ...(preheat === 'product' ? {} : { preheat }) };
+  p.options.fx = { ...(data ? { data } : {}), loadImage, loadJson, random: () => .5, diagnose: (...args) => { diagnoses.push(args); sink.diagnose?.(...args); }, requestIdle: run => idleQueue.push(run), ...(preheat === 'product' ? {} : { preheat }) };
   p.options.playEffect = (wav, when, valid) => sounds.push({ wav, when, valid });
   const eye = globalThis.roOdinEye.mount(p.options);
   if (open) { eye.open(false); p.step(1); }
@@ -119,7 +119,7 @@ export function mountFx({ data, loadImage = url => image(url), loadJson, webgl =
     numeric.clear(); timeline.reset(); timelineFrames.length = 0; eye.destroy(); p.frames.clear();
     for (const [key, descriptor] of originals) { if (descriptor) Object.defineProperty(globalThis, key, descriptor); else delete globalThis[key]; }
   }
-  return { ...p, eye, gpu, sounds, diagnoses, cues, timeline, numeric, attack, step, cleanup, now: p.options.now,
+  return { ...p, eye, gpu, sounds, diagnoses, sink, cues, timeline, numeric, attack, step, cleanup, now: p.options.now,
     stats: eye.fxStats, fxCanvas: () => fxCanvas, idleOnce, drainIdle,
     composites: () => p.calls.filter(([name, args]) => name === 'drawImage' && args[0] === fxCanvas).length };
 }

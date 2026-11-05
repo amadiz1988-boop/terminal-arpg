@@ -641,9 +641,7 @@
       paintButton(th);
       applyMask(t);
       if (st.opened) {
-        fx?.update(t, st.layout.w / ZM, st.layout.h / ZM);
-        fx?.draw(true);
-        fx?.draw(false);
+        try { fx?.update(t, st.layout.w / ZM, st.layout.h / ZM); fx?.draw(true); fx?.draw(false); } catch (error) { fx?.fail(error); }
       }
       drawUnder(t, th);
       drawOver(t, th);
@@ -720,7 +718,7 @@
       writeStored(storage, true);
       if (st.closeAt !== null) {
         reverseShatter(now(), true);
-        st.opened = true; st.closeAt = null; win.dataset.odinEye = 'open'; syncScene(); schedule();
+        st.opened = true; st.closeAt = null; win.dataset.odinEye = 'open'; prepare(); syncScene(); schedule();
       } else start(animate);
       paintButton(null);
     }
@@ -784,7 +782,7 @@
       acceptDamageCue: cue => syncDamageWindow()
         && (!options.timeline || Date.parse(cue.occurredAt) + (timeline?.offset() ?? 0) >= damageSince),
       projectDamage,
-      onCombatCue: cue => { if (st.opened && visible() && !st.destroyed) fx?.onCue(cue); },
+      onCombatCue: cue => { try { if (st.opened && visible() && !st.destroyed) fx?.onCue(cue); } catch (error) { fx?.fail(error); } },
       effect: (id, entity, tick = now(), related = false) => st.opened && visible() && !st.destroyed ? fx?.spawn(id, entity, tick, related) ?? 0 : 0,
       fxStats: () => fx?.stats() ?? { enabled: false, active: 0, dropped: 0 },
       state: () => ({ open: st.opened || st.wanted, phase: st.closeAt !== null ? 'closing' : st.opened ? 'open' : 'closed', running: st.frame !== null, observing: st.observer !== null, revealRatio: st.field?.revealRatio ?? 0, taken: st.taken.length, frames: st.frames }),

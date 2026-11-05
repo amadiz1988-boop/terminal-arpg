@@ -18,8 +18,8 @@
     out vec4 outColor;
     void main() { outColor = texture(uTexture, vUv) * uColor; }`;
 
-  function create({ makeCanvas, diagnose = () => {}, maxBytes = Infinity, onLost = () => {}, onRestored = () => {} } = {}) {
-    let canvas = null, gl = null, enabled = false, destroyed = false, lost = false;
+  function create({ makeCanvas, diagnose = () => {}, maxBytes = Infinity, pinned = () => false, onEvict = () => {}, onLost = () => {}, onRestored = () => {} } = {}) {
+    let canvas = null, gl = null, enabled = false, destroyed = false, lost = false, created = false, blend = [];
     let program = null, buffer = null, vao = null, viewport, color, sampler;
     let usedBytes = 0, bound = null, dirty = false, sceneWidth = 0, sceneHeight = 0;
     const textures = new Map(), vertices = new Float32Array(16), lastColor = new Float32Array(4);
@@ -27,7 +27,7 @@
     let srcBlend = -1, dstBlend = -1, stateSent = false;
     const counts = { texturesCreated: 0, texturesDeleted: 0, programsCreated: 0,
       programsDeleted: 0, buffersCreated: 0, buffersDeleted: 0, draws: 0, evicted: 0 };
-    const required = ['createVertexArray', 'bindVertexArray', 'deleteVertexArray', 'createShader',
+    const required = ['isContextLost', 'createVertexArray', 'bindVertexArray', 'deleteVertexArray', 'createShader',
       'shaderSource', 'compileShader', 'getShaderParameter', 'deleteShader', 'createProgram',
       'attachShader', 'linkProgram', 'getProgramParameter', 'deleteProgram', 'getAttribLocation',
       'getUniformLocation', 'createBuffer', 'deleteBuffer', 'bindBuffer', 'bufferData', 'bufferSubData',
@@ -35,17 +35,25 @@
       'uniform1i', 'createTexture', 'deleteTexture', 'bindTexture', 'texImage2D', 'texParameteri',
       'pixelStorei', 'activeTexture', 'enable', 'disable', 'blendFuncSeparate', 'blendEquation',
       'viewport', 'clearColor', 'clear', 'drawArrays'];
-    try {
-      canvas = makeCanvas?.(1, 1);
-      gl = canvas?.getContext?.('webgl2', { alpha: true, premultipliedAlpha: true,
-        antialias: false, depth: false, stencil: false, preserveDrawingBuffer: false });
-      enabled = !!gl && required.every(name => typeof gl[name] === 'function');
-    } catch { enabled = false; }
-    // Detect by callable WebGL2 operations, not browser globals/instanceof (also works in workers).
-    const blend = enabled ? [null, gl.ZERO, gl.ONE, gl.SRC_COLOR, gl.ONE_MINUS_SRC_COLOR,
-      gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.DST_ALPHA, gl.ONE_MINUS_DST_ALPHA,
-      gl.DST_COLOR, gl.ONE_MINUS_DST_COLOR, gl.SRC_ALPHA_SATURATE, null, null,
-      gl.CONSTANT_COLOR, gl.ONE_MINUS_CONSTANT_ALPHA, gl.ONE_MINUS_CONSTANT_COLOR, gl.CONSTANT_ALPHA] : [];
+    // The context is made when the eye first opens: a page that never opens the eye holds none.
+    function ensureContext() {
+      if (created || destroyed) return;
+      created = true;
+      try {
+        canvas = makeCanvas?.(1, 1);
+        gl = canvas?.getContext?.('webgl2', { alpha: true, premultipliedAlpha: true,
+          antialias: false, depth: false, stencil: false, preserveDrawingBuffer: false });
+        enabled = !!gl && required.every(name => typeof gl[name] === 'function');
+      } catch { enabled = false; }
+      // Detect by callable WebGL2 operations, not browser globals/instanceof (also works in workers).
+      if (!enabled) { diagnose('webgl2', 'unavailable'); return; }
+      blend = [null, gl.ZERO, gl.ONE, gl.SRC_COLOR, gl.ONE_MINUS_SRC_COLOR,
+        gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.DST_ALPHA, gl.ONE_MINUS_DST_ALPHA,
+        gl.DST_COLOR, gl.ONE_MINUS_DST_COLOR, gl.SRC_ALPHA_SATURATE, null, null,
+        gl.CONSTANT_COLOR, gl.ONE_MINUS_CONSTANT_ALPHA, gl.ONE_MINUS_CONSTANT_COLOR, gl.CONSTANT_ALPHA];
+      canvas.addEventListener?.('webglcontextlost', contextLost);
+      canvas.addEventListener?.('webglcontextrestored', contextRestored);
+    }
 
     function forgetSent() { sceneWidth = sceneHeight = 0; stateSent = false; srcBlend = dstBlend = -1; }
     // RBL Renderer/Renderer.js:147-148,190-197,218. Every handle died with the context, so nothing is deleted: the next prepare/upload rebuilds them.
@@ -57,10 +65,6 @@
       onLost();
     }
     function contextRestored() { lost = false; onRestored(); }
-    if (enabled) {
-      canvas.addEventListener?.('webglcontextlost', contextLost);
-      canvas.addEventListener?.('webglcontextrestored', contextRestored);
-    }
     function releaseProgram() {
       if (!gl) return;
       if (buffer) { gl.deleteBuffer(buffer); buffer = null; counts.buffersDeleted++; }
@@ -78,6 +82,7 @@
       } catch (error) { gl.deleteShader(result); throw error; }
     }
     function prepare() {
+      ensureContext();
       if (!enabled || destroyed || lost) return false;
       if (program) return true;
       let vs, fs;
@@ -104,7 +109,11 @@
         gl.useProgram(program); gl.activeTexture(gl.TEXTURE0); gl.uniform1i(sampler, 0); gl.clearColor(0, 0, 0, 0);
         return true;
       } catch (error) {
-        releaseProgram(); enabled = false; diagnose('webgl2', error.message); return false;
+        // The context can already be gone with its lost event still queued; that only pauses (RBL Renderer/Renderer.js:190-197) and restored rebuilds.
+        const paused = gl.isContextLost();
+        releaseProgram();
+        if (!paused) { enabled = false; diagnose('webgl2', error.message); }
+        return false;
       } finally { if (vs) gl.deleteShader(vs); if (fs) gl.deleteShader(fs); }
     }
     function drop(key, entry) {
@@ -113,14 +122,14 @@
     }
     // Upload owns the byte budget. Only a texture no live effect references may be evicted (least recently used first).
     function upload(key, image, tick) {
-      if (!prepare()) return null;
+      if (!prepare() || gl.isContextLost()) return null; // RBL Utils/WebGL.js:195-199.
       const bytes = Math.max(1, image?.naturalWidth || image?.width || 1) * Math.max(1, image?.naturalHeight || image?.height || 1) * 4;
       if (bytes > maxBytes) { diagnose('texture-budget', key); return null; }
       while (usedBytes + bytes > maxBytes) {
         let oldestKey = null, oldest = null;
-        for (const [name, entry] of textures) if (!entry.refs && (!oldest || entry.lastUsed < oldest.lastUsed)) { oldestKey = name; oldest = entry; }
+        for (const [name, entry] of textures) if (!entry.refs && !pinned(name) && (!oldest || entry.lastUsed < oldest.lastUsed)) { oldestKey = name; oldest = entry; }
         if (!oldest) { diagnose('texture-budget', key); return null; }
-        drop(oldestKey, oldest); counts.evicted++;
+        drop(oldestKey, oldest); counts.evicted++; onEvict(oldestKey);
       }
       let texture;
       try {
@@ -143,30 +152,21 @@
         diagnose('texture', error.message); return null;
       }
     }
-    function retain(key, image, tick) {
-      if (!enabled || destroyed) return null;
-      const entry = textures.get(key) ?? upload(key, image, tick);
-      if (!entry) return null;
+    function retain(key) {
+      const entry = textures.get(key);
+      if (!entry || !enabled || destroyed) return null;
       entry.refs++;
       return entry.texture;
     }
-    // Uploads ahead of first use without taking a reference. False when there was nothing to upload.
+    // Called from the load callback, outside any frame, without taking a reference. False when it could not be uploaded.
     function warm(key, image, tick) {
-      return !!enabled && !destroyed && !textures.has(key) && !!upload(key, image, tick);
+      return !destroyed && (textures.has(key) || !!upload(key, image, tick));
     }
+    function dropTexture(key) { const entry = textures.get(key); if (entry) drop(key, entry); }
     function release(key, tick) {
       const entry = textures.get(key);
       if (!entry || --entry.refs > 0) return;
       entry.lastUsed = tick; // RBL Core/MemoryItem.js:40,64,116 lastTimeUsed: the idle clock starts when the last user lets go.
-    }
-    // allow() is the caller's per-idle-period budget. True when nothing eligible is left.
-    function collect(usedBefore, allow) {
-      for (const [key, entry] of textures) {
-        if (entry.refs || entry.lastUsed > usedBefore) continue;
-        if (!allow()) return false;
-        drop(key, entry);
-      }
-      return true;
     }
     // The eye sizes the backing store with its other layers; vertices stay in scene units.
     function begin(width, height) {
@@ -209,12 +209,13 @@
     }
     function clear() {
       if (!gl) return;
-      for (const entry of textures.values()) { gl.deleteTexture(entry.texture); counts.texturesDeleted++; }
-      textures.clear(); usedBytes = 0; bound = null;
+      bound = null; // Every texture went with its cache entry (engine removeAsset) before this runs.
       wipe(); releaseProgram();
     }
-    return { get enabled() { return enabled && !destroyed && !lost; }, get canvas() { return enabled && !destroyed ? canvas : null; },
-      prepare, begin, draw, wipe, retain, warm, release, collect, clear,
+    return { get enabled() { return enabled && !destroyed && !lost; }, get canvas() { ensureContext(); return enabled && !destroyed ? canvas : null; },
+      prepare, begin, draw, wipe, retain, warm, release, clear, drop: dropTexture,
+      // A closed eye keeps no drawing buffer; the eye sizes the layer again when it opens.
+      shrink() { if (enabled && canvas) canvas.width = canvas.height = 1; },
       destroy() { clear(); destroyed = true; canvas?.removeEventListener?.('webglcontextlost', contextLost); canvas?.removeEventListener?.('webglcontextrestored', contextRestored); },
       stats() { return { enabled: enabled && !destroyed && !lost, textures: textures.size, textureBytes: usedBytes,
         references: [...textures.values()].reduce((sum, entry) => sum + entry.refs, 0),
