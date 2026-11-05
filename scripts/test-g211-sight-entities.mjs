@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createEntityStore } from '../ops/ro-stack/dashboard/odin-entities.js';
-import { applySightEvent, createTimeline, createServerClock } from '../ops/ro-stack/dashboard/rift-viewer/rift-core.js';
+import { applySightEvent, createTimeline, createServerClock, createSightSession } from '../ops/ro-stack/dashboard/rift-viewer/rift-core.js';
 
 const unit = (id = 2, kd = 'mob') => ({ e: 'in', at: 1000, id, kd, cls: kd === 'mob' ? 1002 : 0,
   x: 0, y: 0, dir: 0, st: 0, spd: 100, opt: 0, lv: 7, nm: '波利', src: 'sight' });
@@ -351,4 +351,76 @@ test('server clock preserves minimum-offset calibration and bounded recent windo
   assert.equal(clock.offset(), 200);
   clock.reset();
   assert.equal(clock.offset(), null);
+});
+
+// R4 / M51: Web trusts only Native's pushed eye state (Native #264 notify `eye`:{on}, receipt values.eye.on).
+test('R4 eye is shown only from pushed state; rejected or failed odin_eye never opens it', () => {
+  const changes = [], s = createSightSession({ timeline: createTimeline({ delayMs: 0 }), onChange: on => changes.push(on) });
+  assert.equal(s.isOpen(), false);
+  assert.equal(s.ingest(base(), 1000), false, 'closed eye ignores sight frames');
+  for (const receipt of [{ action: 'odin_eye', status: 'REJECTED', reasonCode: 'ODIN_EYE_NOT_RESIDENT' },
+    { action: 'odin_eye', status: 'FAILED' }, { action: 'odin_eye', status: 'CANCELLED' }, { action: 'odin_eye' }]) {
+    assert.equal(s.applyResult(receipt), false);
+  }
+  assert.equal(s.diagnostics().result.rejected, 4);
+  assert.equal(s.diagnostics().result.lastReason, 'unknown');
+  assert.equal(s.applyResult({ action: 'odin_eye', status: 'CONFIRMED', eye: { on: true }, values: { eye: { on: true } } }), false,
+    'a receipt is not the display source');
+  assert.equal(s.applyState({ eye: null }), false);
+  assert.equal(s.applyState({ eye: { on: 'true' } }), false);
+  assert.equal(s.applyState({ hp: 1 }), false, 'delta without eye is unchanged');
+  assert.equal(s.view(1000).open, false);
+  assert.equal(s.applyState({ eye: { on: true } }), true);
+  assert.equal(s.ingest(base(), 1000), true);
+  assert.equal(s.view(1000).open, true);
+  assert.equal(s.applyResult({ action: 'odin_eye', status: 'REJECTED' }), true, 'a rejected request leaves Native truth in place');
+  assert.deepEqual(changes, [true]);
+});
+
+test('R4 closing the eye stops consuming and releases the lane with zero per-frame work', () => {
+  const inner = createTimeline({ delayMs: 0 }), calls = { ingest: 0, view: 0, due: 0 };
+  const timeline = { ...inner, ingest: (...a) => (calls.ingest++, inner.ingest(...a)),
+    view: (...a) => (calls.view++, inner.view(...a)), due: (...a) => (calls.due++, inner.due(...a)) };
+  const s = createSightSession({ timeline });
+  s.applyState({ eye: { on: true } });
+  assert.equal(s.ingest(base(), 1000), true);
+  assert.equal(s.ingest({ ...base(), k: 'ev', ss: 1, ev: [unit()] }, 1001), true);
+  assert.equal(s.view(1100).entities.length, 2);
+  assert.equal(s.applyState({ eye: { on: false } }), false);
+  assert.equal(inner.store.values(1100).length, 0, 'entities released');
+  assert.equal(inner.store.map, null);
+  const before = { ...calls };
+  for (let i = 0; i < 100; i++) { s.view(2000 + i); s.due(2000 + i); s.ingest({ ...base(), k: 'ev', ss: 2 + i, ev: [unit()] }, 2000 + i); }
+  assert.deepEqual(calls, before, 'no timeline work after close');
+  assert.equal(s.view(3000).open, false);
+  assert.equal(s.diagnostics().ignored, 100);
+  s.applyState({ eye: { on: true } });
+  s.destroy();
+  assert.equal(s.isOpen(), false);
+  assert.equal(s.applyState({ eye: { on: true } }), false, 'destroyed session stays shut');
+  assert.equal(inner.store.values(1100).length, 0);
+});
+
+// Native #264 (526fb39c3) clif_sight.inc shapes: envelope carries `lost`, base.self may be walking (`w`),
+// `in` has no hp/nm before PACKETVER gates, sc.ms is absent on 0x196, rec has no id.
+test('R4 Native #264 wire shapes are accepted without translation', () => {
+  const t = createSightSession({ timeline: createTimeline({ delayMs: 0 }) });
+  t.applyState({ eye: { on: true } });
+  const look = [4001, 1, 0, 0, 0, 0, 0, 3, 0, 0, 1, 0];
+  const self = { id: 1, kd: 'pc', cls: 4001, x: 10, y: 10, dir: 0, st: 0, spd: 150, opt: 0, lv: 98, look, src: 'sight',
+    w: { tx: 14, ty: 10, t0: 990 }, at: 1000 };
+  assert.equal(t.ingest({ v: 1, t: 'sight', cid: 17, aid: 23, epoch: 'e', k: 'base', ss: 0, ts: 1000, lost: 3, why: 'OPEN', map: 'prontera', self }, 1000), true);
+  const ev = [
+    { e: 'in', id: 2, kd: 'mob', cls: 1002, x: 3, y: 3, dir: 0, st: 0, spd: 200, opt: 0, lv: 1, look, src: 'spawn', at: 1001 },
+    { e: 'sc', id: 2, type: 77, on: 1, at: 1001 }, { e: 'sc', id: 2, type: 77, on: 0, at: 1002 },
+    { e: 'cast', s: 1, t: 2, x: 3, y: 3, sk: 28, ms: 500, el: 0, at: 1002 }, { e: 'cancel', id: 1, at: 1003 },
+    { e: 'rec', kind: 5, amt: 40, at: 1003 }, { e: 'unit', id: 90, x: 3, y: 3, kind: 129, src: 1, at: 1003 },
+    { e: 'unitdel', id: 90, at: 1004 }, { e: 'out', id: 2, why: 1, at: 1005 },
+  ];
+  assert.equal(t.ingest({ v: 1, t: 'sight', cid: 17, aid: 23, epoch: 'e', k: 'ev', ss: 1, ts: 1006, lost: 3, ev }, 1006), true);
+  const v = t.view(1100);
+  assert.equal(v.diagnostics.rejected, 0);
+  assert.equal(v.nativeLost, 3);
+  assert.equal(v.entities.find(e => e.id === 1).lv, 98);
+  assert.equal(v.recovery.amt, 40);
 });

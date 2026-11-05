@@ -59,6 +59,15 @@ const mutants = [
   ['R4 unknown event silently acknowledged', actors,
     "if (typeof event.e !== 'string' || !Object.hasOwn(fields, event.e)) return 'unknown_event';",
     "if (typeof event.e !== 'string' || !Object.hasOwn(fields, event.e)) return null;"],
+  ['R4 rejected receipt opens eye', core, 'result.rejected++;', 'setOpen(true); result.rejected++;'],
+  ['R4 close keeps lane', core, 'nativeLost = 0; timeline.reset(); }', 'nativeLost = 0; }'],
+  ['R4 closed eye still consumes', core, 'if (!open || destroyed) { ignored++; return false; }', 'if (destroyed) { ignored++; return false; }'],
+  ['R4 closed view still runs timeline', core, 'view: localTime => open ?', 'view: localTime => true ?'],
+  ['R4 closed due still runs timeline', core, 'due: localTime => open ?', 'due: localTime => true ?'],
+  ['R4 delete eye state call line', core,
+    "      if (!destroyed && state && typeof state === 'object' && Object.hasOwn(state, 'eye')) setOpen(state.eye?.on === true);", ''],
+  ['R4 eye truthiness instead of true', core, 'setOpen(state.eye?.on === true)', 'setOpen(Boolean(state.eye?.on))'],
+  ['R4 destroy leaves eye open', core, 'destroy() { destroyed = true; setOpen(false); }', 'destroy() { destroyed = true; }'],
 ];
 function run(mutation) {
   assert.ok(freemem() >= 4 * 2 ** 30, 'at least 4 GiB free before child');

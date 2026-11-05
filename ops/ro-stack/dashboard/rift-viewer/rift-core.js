@@ -108,3 +108,44 @@ export function createTimeline({ delayMs = 300, maxQueued = 4096, serverClock = 
   }
   return { ingest, advance, due, view, reset, store, offset: () => serverClock.offset() };
 }
+
+// M51: the picture's eye is open only while Native's pushed state says eye.on === true (notify `eye`,
+// clif/persistent_agent_notify.cpp). A click, a request or a CONFIRMED receipt never opens it, and a
+// rejected/failed odin_eye result leaves it exactly as Native last pushed. Closing releases the lane.
+const CLOSED_VIEW = Object.freeze({ open: false, map: null, selfId: null, entities: Object.freeze([]),
+  units: Object.freeze([]), recovery: null, blocked: true, lost: 0 });
+const NO_CUES = Object.freeze([]);
+export function createSightSession({ timeline = createTimeline(), onChange } = {}) {
+  let open = false, destroyed = false, ignored = 0, nativeLost = 0;
+  const result = { rejected: 0, lastReason: null };
+  function setOpen(on) {
+    if (open === on) return;
+    open = on;
+    if (!on) { nativeLost = 0; timeline.reset(); } // stop consuming and release entities, units and queued cues
+    onChange?.(open);
+  }
+  return {
+    // Native push: state full/delta `f.eye` is {on:boolean}; absent key means unchanged, anything else is shut.
+    applyState(state) {
+      if (!destroyed && state && typeof state === 'object' && Object.hasOwn(state, 'eye')) setOpen(state.eye?.on === true);
+      return open;
+    },
+    // odin_eye command result: only a diagnostic; the display is never derived from the command outcome.
+    applyResult(receipt) {
+      if (receipt?.action !== 'odin_eye' || receipt.status === 'CONFIRMED') return open;
+      result.rejected++; result.lastReason = receipt.reasonCode ?? receipt.status ?? 'unknown';
+      return open;
+    },
+    ingest(frame, receivedAt) {
+      if (!open || destroyed) { ignored++; return false; }
+      if (Number.isSafeInteger(frame?.lost) && frame.lost > nativeLost) nativeLost = frame.lost;
+      return timeline.ingest(frame, receivedAt);
+    },
+    view: localTime => open ? { ...timeline.view(localTime), open: true, nativeLost } : CLOSED_VIEW,
+    due: localTime => open ? timeline.due(localTime) : NO_CUES,
+    isOpen: () => open,
+    diagnostics: () => ({ ignored, result: { ...result } }),
+    destroy() { destroyed = true; setOpen(false); },
+    timeline,
+  };
+}
