@@ -33,6 +33,16 @@
     "disjoint": true
   },
   "commands": [
+    {
+      "action": "odin_eye",
+      "category": "sight",
+      "dispatcher": "process_odin_eye",
+      "enqueueAdmitted": true,
+      "strictUnknownFields": true,
+      "payload": { "required": { "on": "boolean", "viewerToken": "string" }, "optional": {} },
+      "ownerPrecondition": "control_owner=SERVER_AGENT, ownership_state=SERVER_AGENT, agent_enabled=1; viewerToken is the current owner hub token",
+      "statePrecondition": "resident sd!=nullptr fd=0, not releasing; dead allowed; per-character 2/s admission; domain key admission leaves revision and active intent untouched; CONFIRMED result_json {eye:{on},values:{eye:{on}}} commits before changing eye or queuing sight base/end"
+    },
     {"action": "service_gacha_draw", "category": "service", "dispatcher": "process_gacha", "enqueueAdmitted": true, "strictUnknownFields": true, "payload": {"required": {"inventoryGeneration": "unsigned_integer", "machineId": "string", "drawCount": "integer", "poolVersion": "string"}, "optional": {}}, "statePrecondition": "Native resident SERVER_AGENT, actual g8l_hub and fresh live status; disabled until G8L-125 policy decisions"},
     {"action": "service_gacha_redeem", "category": "service", "dispatcher": "process_gacha", "enqueueAdmitted": true, "strictUnknownFields": true, "payload": {"required": {"inventoryGeneration": "unsigned_integer"}, "optional": {"source": "string", "itemId": "unsigned_integer", "amount": "integer", "inventoryIndex": "integer", "storageIndex": "integer", "storageGeneration": "unsigned_integer", "itemIdentity": "object"}}, "statePrecondition": "Native resident SERVER_AGENT, actual g8l_hub and fresh live status; single inventory/storage card source per docs/contracts/g8l125-gacha-native-storage-payout.md; disabled until G8L-125 policy decisions"},
     {
