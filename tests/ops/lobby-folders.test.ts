@@ -47,10 +47,10 @@ it('kills listing Kafra under guardians', async () => {
   let applied = 0;
   await assert.rejects(withFolderLobby(kafraTopFlow, {transform: (pathname: string, text: string) => {
     if (pathname !== '/lobby-npc-registry.mjs') return text;
-    const children = "listGroups([{id: 'sins'}, {id: 'cultures'}], options)";
+    const children = "buildGroups([{id: 'sins'}, {id: 'cultures'}], options)";
     assert.ok(text.includes(children), 'guardian hierarchy mutation anchor exists');
     applied++;
-    return text.replace(children, "listGroups([{id: 'sins'}, {id: 'cultures'}, {id: 'kafra'}], options)");
+    return text.replace(children, "buildGroups([{id: 'sins'}, {id: 'cultures'}, {id: 'kafra'}], options)");
   }}), error => error instanceof assert.AssertionError);
   assert.ok(applied > 0, 'mutated hierarchy reached the real browser');
 }, 120000);

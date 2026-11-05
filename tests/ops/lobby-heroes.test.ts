@@ -259,6 +259,47 @@ it.each(['switch', 'leave'])('late 英雄 readiness does not overwrite the UI af
   } finally { release(); }
 }, 120000);
 
+async function duplicateHero(context: import('playwright').BrowserContext, id: string, held: Promise<void> = Promise.resolve()) {
+  await context.route('**/api/auction/assets/npcs/lobby-heroes-manifest.json', async route => {
+    await held;
+    const page = route.request().frame().page();
+    if (page.isClosed()) return;
+    const duplicate = await page.evaluate(async target => {
+      const file = target === 'draconia:v3' ? 'draconia-manifest.json' : target === 'dracolina:v1' ? 'draconia-manifest-r4.json' : 'lobby-batch25-manifest-r2.json';
+      const manifest = await (await fetch('/api/auction/assets/npcs/' + file)).json() as {npcs: {id: string}[]};
+      return manifest.npcs.find((npc: {id: string}) => npc.id === target || target === 'otohime:v1' && npc.id === 'benzaiten:v1');
+    }, id);
+    assert.ok(duplicate, 'duplicate comes from an actual legacy manifest');
+    await route.fulfill({contentType: 'application/json', body: JSON.stringify({npcs: [...structuredClone(approvedHeroes.manifestDrafts.flatMap(draft => draft.npcs)), duplicate]})});
+  });
+}
+
+it('stored draconia:v3 falls back to a visible default film when reopening after duplicate heroes settle', async () => {
+  let release!: () => void;
+  const held = new Promise<void>(resolve => { release = resolve; });
+  try {
+    await withFolderLobby(async (page: Page) => {
+      assert.equal(await page.locator('.lobby-stage video[data-film]').getAttribute('data-film'), 'draconia:v3', 'pending heroes keep the saved legacy film');
+      release();
+      const expected = await page.evaluate<string>(`(async () => {
+        const registry = await import('/lobby-npc-registry.mjs');
+        await registry.listGroups();
+        return (await registry.pick('rotate'))?.id;
+      })()`);
+      assert.ok(expected, 'the settled registry has a valid default film');
+      assert.notEqual(expected, 'draconia:v3', 'the duplicate cannot be the settled default');
+      await page.locator('[data-tab="inventory"]').first().click();
+      await page.locator('.lobby-stage').waitFor({state: 'detached'});
+      await page.locator('[data-tab="lobby"]').first().click();
+      await page.waitForFunction(id => {
+        const video = document.querySelector<HTMLVideoElement>('.lobby-stage video[data-film]');
+        return video?.dataset.film === id && video.readyState >= 2;
+      }, expected);
+      assert.equal(await page.locator('.lobby-stage video[data-film]').getAttribute('data-film'), expected, 'the real shell replaces the invalid saved choice with a playing default, not a blank stage');
+    }, {...options, configure: context => duplicateHero(context, 'draconia:v3', held)});
+  } finally { release(); }
+}, 120000);
+
 async function settledDuplicate(id: string, transform = (_path: string, text: string) => text) {
   await withFolderLobby(async (page: Page) => {
     const result = await page.evaluate<{picked: string | null; ids: string[]}>(`(async () => {
@@ -271,18 +312,7 @@ async function settledDuplicate(id: string, transform = (_path: string, text: st
     assert.equal(result.picked, null, 'settled cross-manifest duplicate cannot be picked: ' + id);
     assert.ok(!result.ids.includes(id), 'settled cross-manifest duplicate is absent from folders: ' + id);
     for (const hero of heroes) assert.ok(result.ids.includes(hero.id), 'unambiguous hero remains listed: ' + hero.id);
-  }, {...options, transform, configure: async (context: import('playwright').BrowserContext) => {
-    await context.route('**/api/auction/assets/npcs/lobby-heroes-manifest.json', async route => {
-      const page = route.request().frame().page();
-      const duplicate = await page.evaluate(async target => {
-        const file = target === 'draconia:v3' ? 'draconia-manifest.json' : target === 'dracolina:v1' ? 'draconia-manifest-r4.json' : 'lobby-batch25-manifest-r2.json';
-        const manifest = await (await fetch('/api/auction/assets/npcs/' + file)).json() as {npcs: {id: string}[]};
-        return manifest.npcs.find((npc: {id: string}) => npc.id === target || target === 'otohime:v1' && npc.id === 'benzaiten:v1');
-      }, id);
-      assert.ok(duplicate, 'duplicate comes from an actual legacy manifest');
-      await route.fulfill({contentType: 'application/json', body: JSON.stringify({npcs: [...structuredClone(approvedHeroes.manifestDrafts.flatMap(draft => draft.npcs)), duplicate]})});
-    });
-  }});
+  }, {...options, saved: {...options.saved, sin: 'draconia:v2'}, transform, configure: context => duplicateHero(context, id)});
 }
 it.each(['draconia:v3', 'dracolina:v1', 'otohime:v1'])('settled 英雄 manifest excludes duplicate %s from pick and folders without dropping six heroes', async id => {
   await settledDuplicate(id);
