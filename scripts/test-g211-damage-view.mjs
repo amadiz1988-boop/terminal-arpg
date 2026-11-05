@@ -13,15 +13,24 @@ class Node {
   setAttribute(name, value) { this[name] = value; }
 }
 function fixture() {
-  const log = new Node(), eye = new Node(), frames = [], projections = [];
+  const log = new Node(), eye = new Node(), frames = [], projections = [], observers = new Map();
   let time = 1000, flags = { log: true, eye: true }, prefs = {};
   const view = createDamageFxView({ document: { createElement: () => new Node() }, now: () => time,
     requestFrame: callback => frames.push(callback), logLayer: () => log, eyeLayer: () => eye,
     settings: () => prefs, layers: () => flags,
+    observeResize: (element, callback) => { observers.set(element, callback); return () => observers.delete(element); },
     project: (entity, position) => { projections.push([entity, position]); return entity === 99 ? null : { x: 100, y: 200 }; } });
-  return { view, log, eye, frames, projections, flags: value => { flags = value; }, prefs: value => { prefs = value; },
+  return { view, log, eye, frames, projections, observers, flags: value => { flags = value; }, prefs: value => { prefs = value; },
+    // a layer resize is delivered through the observer, as ResizeObserver does after layout
+    resize(element, width) { element.clientWidth = width; observers.get(element)?.(); },
     at(t) { time = t; for (const callback of frames.splice(0)) callback(t); } };
 }
+// A digit PNG finishing its decode is the moment its size becomes known (Damage.js:196-247 sizes canvases from the frame).
+const loadDigits = (number, w, h) => {
+  for (const mask of number.children.filter(n => n.children[0]?.onload)) {
+    mask.children[0].naturalWidth = w; mask.children[0].naturalHeight = h; mask.children[0].onload();
+  }
+};
 const hit = (patch = {}) => ({ kind: 'hit', t: 1000, entity: 2, damage: 123, eventId: 'fixture:1', segment: 0,
   facts: { s: 1, t: 2, sk: 'pc', tk: 'mob', ty: 0, skl: 0 }, ...patch });
 const close = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} != ${b}`);
@@ -60,7 +69,7 @@ test('view: LOG keeps configured scale but fits large native digits inside the p
   const f = fixture(); f.prefs({ damageFloatScale: 1000, damageFloatPositionX: 95, damageFloatPositionY: 95 });
   f.view.onCue(hit());
   const log = f.log.children[0], eye = f.eye.children[0];
-  log.offsetWidth = eye.offsetWidth = 30; log.offsetHeight = eye.offsetHeight = 13;
+  loadDigits(log, 8, 13); loadDigits(eye, 8, 13); // 3 digits x (8 + 2 padding) = 30 x 13, the box the old test set by hand
   for (const time of [1000, 1500, 2000]) {
     f.at(time);
     const scale = Number(log.style.transform.match(/scale\(([^)]+)\)/)[1]);
@@ -75,7 +84,7 @@ test('view: the eye keeps RBL size and slides the whole number inside its window
   const f = fixture(); f.flags({ log: false, eye: true });
   f.view.onCue(hit({ entity: 2 }));
   const eye = f.eye.children[0];
-  eye.offsetWidth = 30; eye.offsetHeight = 13;
+  loadDigits(eye, 8, 13);
   for (const time of [1000, 1500, 2000]) {
     f.at(time);
     const scale = Number(eye.style.transform.match(/scale\(([^)]+)\)/)[1]), x = parseFloat(eye.style.left);
@@ -83,9 +92,9 @@ test('view: the eye keeps RBL size and slides the whole number inside its window
     assert.ok(x - 15 * scale >= 5 && x + 15 * scale <= 395, eye.style.left);
     assert.ok(parseFloat(eye.style.top) - 6.5 * scale >= 5, eye.style.top);
   }
-  f.eye.clientWidth = 150; f.at(1000);
+  f.resize(f.eye, 150); f.at(1000);
   near(parseFloat(eye.style.left), 145 - 15 * 4);
-  f.eye.clientWidth = 100; f.at(1000);
+  f.resize(f.eye, 100); f.at(1000);
   close(Number(eye.style.transform.match(/scale\(([^)]+)\)/)[1]), 4); // a window narrower than the number never shrinks it
 });
 
@@ -95,11 +104,10 @@ test('view: decoded digit and background sizes are fitted on the next frame with
   f.view.onCue(hit({ facts: { ty: 13 } }));
   const number = f.log.children[0], digit = number.children[0].children[0], bg = number.children.at(-1);
   assert.equal(typeof digit.onload, 'function');
-  number.offsetWidth = 30; number.offsetHeight = 13;
-  digit.onload();
+  loadDigits(number, 8, 13);
   f.at(1000);
   let scale = Number(number.style.transform.match(/scale\(([^)]+)\)/)[1]);
-  assert.ok(parseFloat(number.style.left) + 30 * scale / 2 <= 395, 'digit load re-measures the box');
+  assert.ok(parseFloat(number.style.left) + 30 * scale / 2 <= 395, 'digit load re-sizes the box');
   bg.naturalWidth = 70; bg.naturalHeight = 60; bg.onload();
   assert.equal(f.frames.length, 1, 'asset completion does not allocate another RAF');
   f.at(1000);
@@ -193,60 +201,87 @@ function layoutFixture() {
 }
 const count = (events, kind) => events.filter(e => e === kind).length;
 
-test('M01 onCue only queues the number; one frame draws them all, every read before every write (Damage.js:480-491,543-660)', () => {
+test('M01 onCue only queues the number; one frame draws them all and reads no layout at all (Damage.js:480-491,543-660)', () => {
   const f = layoutFixture();
   for (let i = 0; i < 3; i++) f.view.onCue(hit({ eventId: `fixture:${i}` }));
-  assert.deepEqual(f.events, [], 'a new number touches neither layout nor position');
+  assert.equal(count(f.events, 'glyph'), 0, 'a new number never asks layout for its size: it is decided from the decoded frames');
+  assert.equal(count(f.events, 'write'), 0, 'a new number touches no position');
+  assert.equal(count(f.events, 'container'), 2, 'the shared layer is sized once (width + height), when its first number arrives');
   assert.equal(f.frames.length, 1, 'three numbers share one frame');
   for (const node of f.log.children) assert.match(node.style.cssText, /visibility:hidden/, 'nothing shows before its first frame');
   f.frame();
   assert.deepEqual(f.log.children.map(n => n.style.visibility), ['', '', '']);
-  assert.equal(f.events.lastIndexOf('glyph') < f.events.indexOf('write') && f.events.lastIndexOf('container') < f.events.indexOf('write'), true, f.events.join());
-  assert.equal(count(f.events, 'container'), 2, 'the shared container is measured once a frame');
+  assert.equal(count(f.events, 'glyph') + count(f.events, 'container'), 0, 'the frame reads no geometry');
   assert.ok(count(f.events, 'write') >= 12);
 });
 
-test('M01 glyph size is cached until it can change: asset load, or the LOG font preferences', () => {
+test('M01 zero layout reads over 30 frames while the numbers live, including after an asset load or a font preference change (D1 hot path)', () => {
   const f = layoutFixture();
   f.view.onCue(hit({ eventId: 'a' })); f.view.onCue(hit({ eventId: 'b' }));
-  f.frame();
-  f.frame();
-  assert.equal(count(f.events, 'glyph'), 0, 'a steady frame re-reads no glyph');
   f.events.length = 0;
-  f.log.children[0].children[0].children[0].onload();
-  assert.deepEqual(f.events, [], 'a loaded digit does not draw synchronously');
-  f.frame();
-  assert.ok(count(f.events, 'glyph') > 0, 'the loaded number is measured again');
-  const reloaded = count(f.events, 'glyph');
-  f.frame();
-  assert.equal(count(f.events, 'glyph'), 0);
+  const total = { reads: 0, writes: 0 };
+  const run = () => { for (let i = 0; i < 30; i++) { f.frame(); total.reads += count(f.events, 'glyph') + count(f.events, 'container');
+    total.writes += count(f.events, 'write'); } };
+  run();
+  assert.equal(f.frames.length, 1, 'still animating');
+  assert.equal(total.reads, 0, 'steady frames read no glyph and no layer size');
+  assert.equal(total.writes, 30 * 4 * 2, 'and every live number is still written every frame');
+  f.events.length = 0;
+  const digit = f.log.children[0].children[0].children[0];
+  digit.naturalWidth = 10; digit.naturalHeight = 13; digit.onload();
+  assert.deepEqual(f.events, [], 'a loaded digit neither draws synchronously nor reads layout');
   f.prefs({ damageFloatWeight: 300 });
-  f.frame();
-  assert.ok(count(f.events, 'glyph') >= reloaded * 2, 'a font change measures every number');
+  total.reads = 0; run();
+  assert.equal(total.reads, 0, 'a font preference change re-sizes images by nothing: no read');
 });
 
-test('M01 a layer with no layout yet is measured again on a later frame', () => {
+test('M01 a layer that is not laid out yet is sized again when its resize arrives, not by polling it every frame', () => {
   const f = fixture(); f.flags({ log: true, eye: false });
   f.prefs({ damageFloatPositionX: 95, damageFloatScale: 1000 });
   f.view.onCue(hit());
+  loadDigits(f.log.children[0], 8, 13);
   f.at(1000);
   const log = f.log.children[0];
   const hiddenLeft = parseFloat(log.style.left);
-  log.offsetWidth = 200; log.offsetHeight = 13;
+  f.resize(f.log, 200);
   f.at(1000);
-  assert.ok(parseFloat(log.style.left) < hiddenLeft, 'the box measured after the tab opened moves the number inside');
+  assert.ok(parseFloat(log.style.left) < hiddenLeft, 'the size delivered after the tab opened moves the number inside');
 });
 
-test('font cache invalidation: preferences and loadingdone remeasure already placed numbers', () => {
+test('M01 the layer observer is released with its last number, and the eye layer when the eye closes', () => {
+  const f = fixture();
+  f.view.onCue(hit());
+  assert.equal(f.observers.size, 2, 'LOG and eye layers are observed while they hold numbers');
+  f.flags({ log: true, eye: false }); f.at(1100);
+  assert.equal(f.observers.size, 1, 'eye closed: its layer is dropped on the next frame');
+  assert.equal(f.eye.children.length, 0, 'and its number is not drawn');
+  assert.equal(f.view.size(), 1);
+  f.at(2501);
+  assert.equal(f.observers.size, 0, 'no number left: no observer and no frame');
+  assert.equal(f.frames.length, 0);
+});
+
+test('M01 eye closed: its numbers are released at once, schedule no more frames and are not drawn again', () => {
+  const f = fixture(); f.flags({ log: false, eye: true });
+  f.view.onCue(hit()); f.view.onCue(hit({ eventId: 'b' }));
+  f.at(1000);
+  assert.equal(f.eye.children.length, 2);
+  f.flags({ log: false, eye: false }); f.at(1100);
+  assert.equal(f.view.size(), 0); assert.equal(f.eye.children.length, 0);
+  assert.equal(f.frames.length, 0, 'no animation frame is left behind');
+  assert.equal(f.observers.size, 0, 'and no cached layer');
+  f.flags({ log: false, eye: true }); f.at(1200);
+  assert.equal(f.eye.children.length, 0, 'reopening does not bring the old numbers back');
+});
+
+test('font cache invalidation: preferences and loadingdone re-measure text boxes once, never on a steady frame', () => {
   const fonts = new EventTarget(), frames = [], log = new Node();
   let prefs = { damageFloatFont: 'classic', damageFloatPositionX: 100 }, width = 30, reads = 0;
-  class FontNode extends Node {
-    get offsetWidth() { reads++; return width; }
-    get offsetHeight() { return 13; }
-  }
-  const view = createDamageFxView({ document: { fonts, createElement: () => new FontNode() }, now: () => 1075,
-    requestFrame: callback => frames.push(callback), logLayer: () => log, settings: () => prefs });
+  const view = createDamageFxView({ document: { fonts, createElement: () => new Node() }, now: () => 1075,
+    requestFrame: callback => frames.push(callback), logLayer: () => log, settings: () => prefs,
+    measureText: () => { reads++; return width; } });
   view.onCue({ kind: 'combo', blue: true, damage: 123456789, entity: 2, t: 1000, final: true });
+  assert.ok(reads > 0, 'the text box is decided when the number is built');
   const node = log.children[0], draw = () => { reads = 0; for (const callback of frames.splice(0)) callback(); };
   const bounded = () => {
     const scale = Number(node.style.transform.match(/scale\(([^)]+)\)/)[1]);
@@ -254,11 +289,11 @@ test('font cache invalidation: preferences and loadingdone remeasure already pla
   };
   draw(); bounded(); draw(); assert.equal(reads, 0);
   width = 60; prefs = { ...prefs, damageFloatFont: 'rounded' };
-  draw(); assert.ok(reads > 0, 'preference changes invalidate the cache even if CSS tokens are unchanged'); bounded();
+  draw(); assert.ok(reads > 0, 'preference changes invalidate the box even if CSS tokens are unchanged'); bounded();
   draw(); assert.equal(reads, 0);
-  width = 90; fonts.dispatchEvent(new Event('loadingdone'));
-  assert.equal(reads, 0, 'font completion only queues, never measures synchronously');
-  draw(); assert.ok(reads > 0, 'a newly loaded face invalidates unchanged family/weight/size'); bounded();
+  width = 90; reads = 0; fonts.dispatchEvent(new Event('loadingdone'));
+  assert.ok(reads > 0, 'font completion re-measures once, in the event');
+  draw(); assert.equal(reads, 0, 'and the frame after it measures nothing'); bounded();
   draw(); assert.equal(reads, 0);
   view.clear();
 });

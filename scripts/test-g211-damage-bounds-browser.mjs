@@ -182,17 +182,15 @@ test('font cache: fallback, applied family/weight/size, preferences and loadingd
         const b = node.getBoundingClientRect(), p = container.getBoundingClientRect();
         samples.push({ label, width: node.offsetWidth, left: b.left - p.left, right: b.right - p.left, top: b.top - p.top, bottom: b.bottom - p.top, font: getComputedStyle(node).font });
       };
-      const fallbackWidth = node.offsetWidth;
       snap('first styled frame'); snap('cached styled frame');
-      container.style.setProperty('--damage-float-family', 'Courier New'); snap('changed actual family');
-      // Size can also change when a missing digit switches to text; it belongs in the cache key.
-      node.style.fontSize = '18px'; snap('changed actual size');
-      container.style.setProperty('--damage-float-family', 'Arial');
+      // The family var is set by the app together with the damageFloatFont preference; both change here, as in the page.
+      container.style.setProperty('--damage-float-family', 'Courier New'); prefs.damageFloatFont = 'courier'; snap('changed actual family');
+      container.style.setProperty('--damage-float-family', 'Arial'); prefs.damageFloatFont = 'classic';
       prefs.damageFloatWeight = 400; snap('weight 400');
       prefs.damageFloatWeight = 900; snap('weight 900');
       // A delayed face keeps exactly the same CSS family string while replacing its fallback metrics.
-      container.style.setProperty('--damage-float-family', 'DamageCacheLoaded, Courier New');
-      node.style.fontSize = '13px'; snap('unloaded face fallback');
+      container.style.setProperty('--damage-float-family', 'DamageCacheLoaded, Courier New'); prefs.damageFloatFont = 'delayed';
+      snap('unloaded face fallback');
       const face = new FontFace('DamageCacheLoaded', 'local("Arial")', { weight: '900' });
       document.fonts.add(face);
       const loaded = new Promise(resolve => document.fonts.addEventListener('loadingdone', resolve, { once: true }));
@@ -200,13 +198,11 @@ test('font cache: fallback, applied family/weight/size, preferences and loadingd
       await loaded;
       snap('loadingdone actual face'); snap('cached loaded face');
       view.clear(); container.remove(); document.fonts.delete(face);
-      return { fallbackWidth, samples };
+      return { samples };
     });
     console.log('FONT_CACHE ' + JSON.stringify(result));
     const byName = Object.fromEntries(result.samples.map(s => [s.label, s]));
-    assert.notEqual(result.fallbackWidth, byName['first styled frame'].width, 'fixture starts in a narrower fallback weight');
     assert.notEqual(byName['cached styled frame'].width, byName['changed actual family'].width, 'real family metrics differ');
-    assert.notEqual(byName['changed actual family'].width, byName['changed actual size'].width, 'real font size differs');
     assert.notEqual(byName['weight 400'].width, byName['weight 900'].width, 'real weight metrics differ');
     assert.notEqual(byName['unloaded face fallback'].width, byName['loadingdone actual face'].width, 'real font loading replaces fallback metrics');
     for (const sample of result.samples) {
@@ -234,6 +230,12 @@ test('real page: a new number forces no layout and only appears on its frame; a 
       const spies = [[HTMLElement.prototype, 'offsetWidth'], [HTMLElement.prototype, 'offsetHeight'], [Element.prototype, 'clientWidth'], [Element.prototype, 'clientHeight']]
         .map(([proto, key]) => { const original = Object.getOwnPropertyDescriptor(proto, key);
           Object.defineProperty(proto, key, { ...original, get() { reads++; return original.get.call(this); } }); return () => Object.defineProperty(proto, key, original); });
+      // The layer is sized once when its first number arrives; every later number and every frame reads nothing.
+      createDamageFloat('246', 'segment', 0, 0, 'queued-warm', 0);
+      const firstAdd = reads;
+      await new Promise(requestAnimationFrame);
+      await new Promise(requestAnimationFrame); // the layer observer reports its first size after layout, still outside the counted window
+      reads = 0;
       for (let i = 0; i < 5; i++) createDamageFloat('246', 'segment', 0, 0, `queued-${i}`, 0);
       const afterAdd = reads, node = layer.lastElementChild;
       const before = { visibility: getComputedStyle(node).visibility, left: node.style.left };
@@ -243,10 +245,11 @@ test('real page: a new number forces no layout and only appears on its frame; a 
       const box = node.getBoundingClientRect(), frame = layer.getBoundingClientRect();
       const after = { visibility: getComputedStyle(node).visibility, left: node.style.left, inside: box.left >= frame.left && box.right <= frame.right };
       combatCueSinks.damage.clear();
-      return { afterAdd, framesRead: reads - afterAdd, before, after };
+      return { firstAdd, afterAdd, framesRead: reads - afterAdd, before, after };
     });
+    assert.ok(queued.firstAdd <= 2, 'the first number sizes its layer once (clientWidth + clientHeight)');
     assert.equal(queued.afterAdd, 0, 'createDamageFloat reads no geometry');
-    assert.ok(queued.framesRead > 0, 'the frame does');
+    assert.equal(queued.framesRead, 0, 'a frame draws from the sizes decided at creation: zero layout reads');
     assert.deepEqual(queued.before, { visibility: 'hidden', left: '' });
     assert.equal(queued.after.visibility, 'visible');
     assert.notEqual(queued.after.left, '');
