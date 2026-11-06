@@ -498,9 +498,19 @@ describe('the hidden UI, by what the screen shows', () => {
     await lobby(async ({page}) => {
       await park(page, T.returnAt - 0.1);
       await hasHide(page);
-      assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('.lobby-hint')!).opacity), '0');
+      // A hint in the middle of its own fade and the floating companions (stand-ins of the same names: the fixture player has none on screen).
+      const seen = () => page.evaluate(() => [...document.querySelectorAll<HTMLElement>('.lobby-hint.show, .side-rail-hint.probe, #petCompanion, .pet-reaction-message.probe')].map(n => [n.id || n.className, getComputedStyle(n).opacity]));
+      await page.evaluate(() => {
+        document.querySelector('.lobby-hint')!.classList.add('show');
+        for (const [tag, name] of [['p', 'side-rail-hint probe'], ['div', 'pet-reaction-message probe']]) { const node = document.createElement(tag); node.className = name; document.querySelector('#lobby')!.append(node); }
+        if (!document.querySelector('#petCompanion')) { const pet = document.createElement('div'); pet.id = 'petCompanion'; document.querySelector('#lobby')!.append(pet); }
+      });
+      const hiding = await seen();
+      assert.equal(hiding.length, 4, 'every kind is on the page: ' + JSON.stringify(hiding));
+      assert.deepEqual(hiding.filter(([, opacity]) => opacity !== '0'), [], 'none of them shows');
       await park(page, T.returnAt + 0.05);
       await page.waitForFunction(() => !document.body.classList.contains('lobby-shock-hide'), null, {timeout: 3000});
+      assert.ok((await seen()).filter(([name]) => name !== 'lobby-hint glass-pane show').every(([, opacity]) => opacity !== '0'), 'back with the UI');
     }, {vp: TALL});
   }, ceiling);
   it('reduced motion turned on in the middle of the flash clears it, and off again the camera returns on the same picture', async () => {

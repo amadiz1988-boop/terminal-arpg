@@ -193,7 +193,7 @@ body.lobby-shock-fade { --lobby-chrome-fade: 0.2s; }
 body.lobby-shock-hide { --lobby-chrome-opacity: 0; --lobby-chrome-fade: 0.12s; }
 body.lobby-live.lobby-shock-hide :is(#game > #topBar.top-bar, #game .tabs, #chatDock, #chatDockToggle, #lobby .side-rail, #lobby .lobby-controls > :not(.lobby-hint)) { pointer-events: none; }
 body.lobby-live.lobby-shock-hide :is(#game > #topBar.top-bar, #game .tabs, #chatDock, #chatDockToggle, #lobby .side-rail, #lobby .lobby-controls > :not(.lobby-hint)) * { pointer-events: none; }
-body.lobby-live.lobby-shock-hide :is(.lobby-hint, .side-rail-hint, #petCompanion, .pet-reaction-message) { opacity: 0; pointer-events: none; }
+body.lobby-live.lobby-shock-hide :is(.lobby-hint, .side-rail-hint, #petCompanion, .pet-reaction-message) { opacity: 0; pointer-events: none; animation: none; }   /* a hint's own fade would outrank this opacity */
 body.lobby-shock-hide .lobby-controls { pointer-events: none; }
 /* The bar's bottom gradient (P1-I, ::after) is a child of the scaled bar: stepped back it would show as a faint box. It fades out instead. */
 body.lobby-live #game .tabs::after { transition: opacity 0.35s ease; }

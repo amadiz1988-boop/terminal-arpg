@@ -307,6 +307,10 @@ describe('every other film keeps its old output', () => {
     untouched(video, part);
     expect(scene.classList.contains('lobby-film-impact')).toBe(false);
   });
+  it('a square film is not a portrait one: nothing added', () => {
+    const {video, part, at} = mount({size: [800, 800], box: [1280, 720], timing: OLD});
+    at(5.2); untouched(video, part);
+  });
   it('landscape on a phone: cover, nothing added', () => {
     const {video, part, at} = mount({size: [1280, 720], box: [390, 844], timing: OLD});
     at(5.2); untouched(video, part);
