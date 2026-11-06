@@ -1,7 +1,7 @@
 // G8L-211 S11-A (R4, M57, M51): only the player's close clears the stored intent; Native closing a wanted eye asks again, within a limit.
 import assert from 'node:assert/strict';
 import {mob} from './odin-sight-browser.mjs';
-import {GAVE_UP_TEXT, LOST, clockAhead, runFor, sceneComes, stored, traces} from './odin-sight-lifecycle-scenarios.mjs';
+import {GAVE_UP_TEXT, LOST, clockAhead, crowd, runFor, sceneComes, stored, traces} from './odin-sight-lifecycle-scenarios.mjs';
 
 export const INTENT_SCENARIOS = [
   // --- MINOR-2 (R4): only the player's own close clears the stored intent. A Native close is its current state: the wanted eye asks again under M57.
@@ -204,5 +204,83 @@ export const INTENT_SCENARIOS = [
     assert.equal((await s.diag()).wanted, false);
     assert.equal(s.posts.filter(row => row.on).length, 2, 'no on after the close');
     assert.equal(await stored(s), '0');
+  }},
+  // --- R5 (M36): what the review's survivors could break, each from the page's public entries.
+  {name: 'on-off-on inside the gap sends one on at the end of the gap, and nothing after it', deps: 'send', clock: true, async run(s) {
+    await clockAhead(s);
+    await s.click();
+    await s.waitPosts(1);
+    await s.click();
+    await s.click();
+    await s.page.clock.runFor(500);
+    await s.waitPosts(2);
+    await s.settled();
+    await s.page.clock.runFor(1000);
+    await s.settled();
+    assert.deepEqual(s.posts.map(row => row.on), [true, true]);
+  }},
+  {name: 'the close at the re-ask limit cancels the on still waiting for the gap', deps: 'eye:off limit send', clock: true, async run(s) {
+    await clockAhead(s);
+    await s.click();
+    await s.waitPosts(1);
+    s.receipt(s.posts[0]);
+    s.eye(true);
+    s.base(0);
+    await s.waitOpen();
+    await s.settled();
+    // The clock stands still: the first re-ask waits for the gap, the later ones join it.
+    for (const reasks of [1, 2, 3]) {
+      s.eye(false);
+      await s.until(`re-ask ${reasks}`, async () => (await s.diag()).reasks === reasks && (await s.isOpen()) === false);
+      s.eye(true);
+      await s.waitOpen();
+    }
+    s.eye(false);
+    await s.until('closed', async () => (await s.eyeState()).open === false);
+    assert.equal(await s.notice(), GAVE_UP_TEXT);
+    await runFor(s, 600);
+    assert.deepEqual(s.posts.map(row => row.on), [true], 'an on left after the eye gave up');
+  }},
+  {name: 'a held base the timeline refuses keeps the request, and its retry brings the scene', deps: 'base:failure hold request', clock: true, async run(s) {
+    await clockAhead(s);
+    await s.click();
+    await s.waitPosts(1);
+    s.sight({k: 'base', ss: 0, why: 'OPEN', map: 'prt_fild08'}); // No self: rift-core refuses it.
+    await s.until('base held', async () => (await s.diag()).held === 1);
+    s.eye(true);
+    await s.waitOpen();
+    await s.settled();
+    assert.deepEqual((await s.diag()).request, {on: true, answered: false}, 'a refused base is no base');
+    await runFor(s, 5000); // The request's deadline.
+    await runFor(s, 1000); // The retry's gap.
+    await s.waitPosts(2);
+    assert.equal(s.posts[1].on, true);
+    s.receipt(s.posts[1]);
+    s.base(0);
+    s.ev(1, mob(100));
+    await s.settled();
+    assert.equal((await s.diag()).request, null);
+    assert.ok((await s.view()).ids.includes(100));
+    assert.equal(s.posts.length, 2);
+  }},
+  {name: 'the hold\'s loss asks once: Native closing and opening again sends no second on', deps: 'eye:off hold', clock: true, async run(s) {
+    await clockAhead(s);
+    await s.click();
+    await s.waitPosts(1);
+    s.receipt(s.posts[0]);
+    s.base(0);
+    for (const [ss, from] of [[1, 1000], [2, 4000], [3, 7000]]) s.ev(ss, ...crowd(from, 2000));
+    await s.until('hold lost events', async () => (await s.diag()).lossy === true);
+    s.eye(true);
+    await s.waitOpen();
+    await runFor(s, 600);
+    await s.waitPosts(2);
+    s.eye(false);
+    await s.until('picture closed', async () => (await s.isOpen()) === false);
+    s.eye(true);
+    await s.waitOpen();
+    await runFor(s, 600);
+    assert.deepEqual(s.posts.map(row => row.on), [true, true]);
+    assert.equal((await s.diag()).lossy, false);
   }},
 ];

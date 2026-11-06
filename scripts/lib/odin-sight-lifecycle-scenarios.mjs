@@ -4,6 +4,7 @@ import {ReasonText} from '../../ops/ro-stack/dashboard/reason-text.generated.mjs
 import {mob} from './odin-sight-browser.mjs';
 
 export const clockAhead = s => s.page.clock.pauseAt(Date.now() + 2000);
+const AT_ONCE_MS = 2000; // Well under any wait of the page's give-up path (5 s a request, 17 s in all).
 const REFUSED = {status: 409, body: {code: 'ownership_conflict', error: 'ownership_conflict', admission: 'refused'}};
 const REFUSED_RATE = {status: 409, body: {code: 'ODIN_EYE_RATE_LIMITED', error: 'ODIN_EYE_RATE_LIMITED', admission: 'refused'}};
 export const LOST = {status: 500, body: {error: 'internal'}};
@@ -414,9 +415,11 @@ export const LIFECYCLE_SCENARIOS = [
     s.eye(true);
     await s.waitOpen();
     s.eye(false);
-    await s.until('picture closed', async () => (await s.isOpen()) === false);
-    await runFor(s, 500);
-    await s.waitPosts(2);
+    // At once, whatever ODIN_SIGHT_WAIT_MS says: the clock stands still, so the request's own deadline can never be what ends this.
+    await s.until('picture closed at once', async () => (await s.isOpen()) === false, AT_ONCE_MS);
+    await s.until('re-asked at once', async () => (await s.diag()).reasks === 1, AT_ONCE_MS);
+    await s.page.clock.runFor(500);
+    await s.until('the new on', () => s.posts.length >= 2, AT_ONCE_MS);
     assert.equal(s.posts[1].on, true);
     const diag = await s.diag();
     assert.equal(diag.wanted, true);

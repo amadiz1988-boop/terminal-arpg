@@ -23,7 +23,7 @@ const encoder = new TextEncoder();
 export function createOdinSightLink({ charId, viewerToken, ready, closeView, changed, notify, trace, commands }) {
   let wanted = false, session = null, nativeEye = null, lossy = false;
   let held = [], heldBytes = 0, heldItems = 0, holdTimer = null;
-  let sentOn = null, lastSentAt = -Infinity, desired = null, sendTimer = null;
+  let sentOn = null, lastSentAt = -Infinity, desired = false, sendTimer = null;
   // The one request the page is waiting on: an on until its base arrives, an off until its receipt.
   let request = null, requestTimer = null, attempts = 0, reasks = 0, reaskWindowFrom = -Infinity;
   const counts = { hold_dropped: 0, hold_oversize: 0, hold_expired: 0, request_gave_up: 0 }, traced = { ...counts };
@@ -100,7 +100,7 @@ export function createOdinSightLink({ charId, viewerToken, ready, closeView, cha
   function flushSend() {
     sendTimer = null;
     // Every on asked for wants an answer of its own: that answer is what brings this session's base.
-    if (desired === null || (desired === false && sentOn === false)) return;
+    if (desired === false && sentOn === false) return;
     const on = desired, id = globalThis.crypto.randomUUID(), cid = charId(), token = viewerToken();
     if (!(cid > 0) || !token) return;
     sentOn = on; lastSentAt = performance.now();
@@ -121,7 +121,7 @@ export function createOdinSightLink({ charId, viewerToken, ready, closeView, cha
   }
   function cancelSend() {
     if (sendTimer !== null) clearTimeout(sendTimer);
-    sendTimer = null; desired = null;
+    sendTimer = null;
   }
   // Every way a request can fail ends here. final: Native or the server said no, and asking again would get the same answer.
   function requestFailed(id, code, final) {
