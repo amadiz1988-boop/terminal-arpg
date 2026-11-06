@@ -701,13 +701,14 @@
       } else start(animate);
       paintButton(null);
     }
-    function close() {
+    // keepIntent: closed by Native rather than by the player, so the stored choice stays.
+    function close({ keepIntent = false } = {}) {
       resetDamageWindow();
       scene?.setActive(false);
       for (const c of [st.under, st.over]) c?.getContext?.('2d')?.clearRect(0, 0, c.width, c.height);
       ground?.close();
       st.wanted = false;
-      writeStored(storage, false);
+      if (!keepIntent) writeStored(storage, false);
       safe(() => options.onIntent?.(false));
       if (!st.opened) { finishClose(); return; }
       reverseShatter(now(), false);

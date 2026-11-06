@@ -4,6 +4,8 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {after, test} from 'node:test';
+import {spawn} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
 import {closeSharedBrowser, openSightPage} from './lib/odin-sight-browser.mjs';
 import {SCENARIOS} from './lib/odin-sight-scenarios.mjs';
 
@@ -13,7 +15,7 @@ const source = file => readFileSync(new URL('.' + file, dash), 'utf8');
 const PLAN3 = 'plan3 closing', PLAN6 = 'plan6 closed', EYE_FIRST = 'plan2 eye:on first', BASE_FIRST = 'plan2 base first', EXPIRE = 'plan2 three seconds',
   DEBOUNCE = 'plan1 rapid', RECONNECT = 'plan4 disconnect', GAP = 'plan5 ss gap', CONFIRMED = 'M51 CONFIRMED', REJECTED = 'M51 Native REJECTED', POST = 'M51 refused',
   UNKNOWN = 'M51 unknown', STALE = 'a duplicate', ITEMS = 'hold over 4096', BYTES = 'hold over 512', LATEST = 'plan2 hold keeps', NOBASE = 'plan2 event without',
-  OFF = 'M51 Native eye off', END = 'Native end frame', OLDER = 'an eye off older', MISSING = 'section6-1 full without', NULL = 'section6-1 full with eye:null',
+  OFF = 'M51 Native eye off', END = 'Native end frame closes', OLDER = 'an eye off older', MISSING = 'section6-1 full without', NULL = 'section6-1 full with eye:null',
   BEFORE = 'click before the first full:', BEFORE_ON = 'click before the first full that', HELD_CUT = 'disconnect while frames', REQUEST_CUT = 'disconnect between',
   SEND_CUT = 'disconnect while a debounced', CLOSE_CUT = 'closed during', LATE_RESULT = 'M51 late result', BROKEN = 'broken sight', MODULE_LATE = 'closed again', MODULE_FAIL = 'module load failure',
   SCENE = 'the scene turns', TICK = 'eye frame advances', REASK = 'plan1 on-off-on', END_HOLD = 'end frame while',
@@ -28,15 +30,15 @@ const MUTANTS = [
   // f.eye routing
   ['eye routing: delete the call', APP, `if (result === 'full' || result === 'applied') globalThis.roOdinSight?.state?.(data.f);`, ``, EYE_FIRST],
   ['eye routing: not gated on the delta client', APP, `if (result === 'full' || result === 'applied') globalThis.roOdinSight?.state?.(data.f);`, `globalThis.roOdinSight?.state?.(data.f);`, STALE],
-  ['eye:null: delete the check', LINK, `|| fields.eye === null) return;`, `) return;`, NULL],
-  ['missing eye: delete the check', LINK, `if (!fields || !Object.hasOwn(fields, 'eye') || fields.eye === null) return;`, `if (!fields || fields.eye === null) return;`, MISSING],
+  ['eye:null: delete the check', LINK, `&& fields.eye !== null;`, `;`, NULL],
+  ['missing eye: delete the check', LINK, `Boolean(fields) && Object.hasOwn(fields, 'eye') && fields.eye !== null;`, `Boolean(fields) && fields.eye !== null;`, MISSING],
   // full before send
   ['ready: delete the mark', APP, `if (result === 'full') stream.fullSeen = true;`, ``, 'plan1 click sends'],
   ['ready: always ready', APP, `ready: () => stateStream?.fullSeen === true,`, `ready: () => true,`, 'click while disconnected'],
   ['ready: delete the check', LINK, `if (ready()) requestSend(true);`, `requestSend(true);`, 'click while disconnected'],
   // lifecycle
   ['intent: delete from open', EYE, `      writeStored(storage, true);\n      safe(() => options.onIntent?.(true));`, `      writeStored(storage, true);`, 'plan1 click sends'],
-  ['intent: delete from close', EYE, `      writeStored(storage, false);\n      safe(() => options.onIntent?.(false));`, `      writeStored(storage, false);`, PLAN3],
+  ['intent: delete from close', EYE, `      if (!keepIntent) writeStored(storage, false);\n      safe(() => options.onIntent?.(false));`, `      if (!keepIntent) writeStored(storage, false);`, PLAN3],
   ['intent: app ignores it', APP, `onIntent: on => odinSightIntent(on),`, `onIntent: () => {},`, 'plan1 click sends'],
   ['close: keep the session', LINK, `      destroySession();\n      if (sentOn === true || nativeEye === true) requestSend(false);`, `      if (sentOn === true || nativeEye === true) requestSend(false);`, PLAN3],
   ['close: destroy leaves the hold', LINK, `  function destroySession() {\n    clearHold();\n`, `  function destroySession() {\n`, HELD_CUT],
@@ -44,27 +46,26 @@ const MUTANTS = [
   ['close: no off to Native', LINK, `if (sentOn === true || nativeEye === true) requestSend(false);`, ``, PLAN3],
   ['stream close: delete from temporary close', APP, `commandReplayClient.value?.closed?.(true); stateStream?.close(); stateStream = null;\n  globalThis.roOdinSight?.streamClosed?.();`, `commandReplayClient.value?.closed?.(true); stateStream?.close(); stateStream = null;`, STALE],
   ['stream close: delete from the final close', APP, `commandReplayClient.value?.closed?.(); stateStream?.close(); stateStream = null;\n  globalThis.roOdinSight?.streamClosed?.();`, `commandReplayClient.value?.closed?.(); stateStream?.close(); stateStream = null;`, 'another page taking'],
-  ['stream close: keeps the sent flag', LINK, `sentOn = null; nativeEye = null; lastOnId = null; onPending = false;`, `nativeEye = null; lastOnId = null; onPending = false;`, RECONNECT],
-  ['stream close: keeps the session', LINK, `    streamClosed() {\n      cancelSend();\n      destroySession();`, `    streamClosed() {\n      cancelSend();`, HELD_CUT],
+  ['stream close: keeps the sent flag', LINK, `sentOn = null; nativeEye = null; attempts = 0;`, `nativeEye = null; attempts = 0;`, RECONNECT],
+  ['stream close: keeps the session', LINK, `    streamClosed() {\n      cancelSend();\n      clearRequest();\n      destroySession();`, `    streamClosed() {\n      cancelSend();\n      clearRequest();`, HELD_CUT],
   ['stream close: keeps the debounced send', LINK, `    streamClosed() {\n      cancelSend();\n`, `    streamClosed() {\n`, SEND_CUT],
   // M51
   ['M51: click opens locally', LINK, `        if (ready()) requestSend(true);\n        return;`, `        session.applyState({ eye: { on: true } });\n        if (ready()) requestSend(true);\n        return;`, 'plan1 click sends'],
   ['M51: CONFIRMED opens locally', LINK, `    const outcome = commandOutcome(command);`, `    const outcome = commandOutcome(command);\n    if (outcome === 'CONFIRMED') session?.applyState({ eye: { on: true } });`, CONFIRMED],
-  ['M51: REJECTED ignored', LINK, `    if (outcome === 'REJECTED') refused(command.commandId, command.reasonCode);`, ``, REJECTED],
-  ['M51: refused POST ignored', LINK, `if (commandAdmissionRefused(error)) refused(id, error.code);`, ``, POST],
-  ['M51: any POST failure treated as refused', LINK, `if (commandAdmissionRefused(error)) refused(id, error.code);`, `refused(id, error.code);`, UNKNOWN],
-  ['M51: refusal not said', LINK, `    closeLocally();\n    notify(code);`, `    closeLocally();`, REJECTED],
-  ['M51: refusal keeps the eye', LINK, `    sentOn = false; onPending = false;\n    closeLocally();`, `    sentOn = false; onPending = false;`, REJECTED],
-  ['M51: result of an older on closes', LINK, `if (id !== lastOnId || !wanted || session?.isOpen() === true) return;`, `if (!wanted || session?.isOpen() === true) return;`, LATE_RESULT],
-  ['eye off: ignored', LINK, `        if (onPending) return;\n        sentOn = false;\n        closeLocally();`, ``, OFF],
-  ['end frame: ignored', LINK, `      if (frame.k === 'end') {\n        sentOn = false;\n        closeLocally();\n        return false;\n      }\n`, ``, END],
-  ['older eye off: closes', LINK, `        if (onPending) return;\n`, ``, OLDER],
+  ['M51: REJECTED ignored', LINK, `    if (outcome !== 'CONFIRMED') requestFailed(request.id, command.reasonCode, outcome === 'REJECTED' && command.reasonCode !== RATE_LIMITED);\n    else if`, `    if (outcome === 'CONFIRMED') if`, REJECTED],
+  ['M51: refused POST ignored', LINK, `.catch(error => requestFailed(id, error?.code, commandAdmissionRefused(error) && error?.code !== RATE_LIMITED));`, `.catch(() => {});`, POST],
+  ['M51: any POST failure treated as refused', LINK, `commandAdmissionRefused(error) && error?.code !== RATE_LIMITED));`, `true));`, UNKNOWN],
+  ['M51: refusal not said', LINK, `    notify(final ? code : GAVE_UP_CODE);\n`, ``, REJECTED],
+  ['M51: refusal keeps the eye', LINK, `    sentOn = null; attempts = 0;\n    closeLocally();\n`, `    sentOn = null; attempts = 0;\n`, REJECTED],
+  ['M51: result of an older on closes', LINK, `if (request?.id !== id) return;`, `if (request === null) return;`, LATE_RESULT],
+  ['eye off: ignored', LINK, `      } else if (session?.isOpen() === true) {\n        nativeClosed();\n`, `      } else if (session?.isOpen() === true) {\n`, OFF],
+  ['end frame: ignored', LINK, `      if (frame.k === 'end') {\n        nativeClosed();\n        return false;\n      }\n`, ``, END],
+  ['older eye off: closes', LINK, `    if (request?.on === true && !request.answered) { session?.applyState({ eye: { on: false } }); return; }\n`, ``, OLDER],
   ['older eye on: opens', LINK, `        if (sentOn === false) return;\n`, ``, OLDER],
-  ['receipt: never settles', LINK, `if (command.commandId === lastOnId && outcome !== 'PENDING' && outcome !== 'UNCERTAIN') onPending = false;`, ``, OLDER],
+  ['receipt: never settles', LINK, `    else if (request.on) request.answered = true;\n    else clearRequest();`, `    else if (!request.on) clearRequest();`, 'receipt and eye'],
   // resend
-  ['new session: no fresh flag', LINK, `    fresh = true; // Whatever Native sent earlier went to a destroyed session: this one needs its own base.\n`, ``, REASK],
-  ['send: delete the duplicate check', LINK, `if (desired === null || (desired === sentOn && !(desired && fresh))) return;`, `if (desired === null) return;`, 'plan1 off-on-off'],
-  ['reconnect off: no resend', LINK, `        if (session === null) buildSession();\n        requestSend(true);`, `        if (session === null) buildSession();`, RECONNECT],
+  ['send: delete the duplicate check', LINK, `if (desired === null || (desired === false && sentOn === false)) return;`, `if (desired === null) return;`, 'plan1 off-on-off'],
+  ['reconnect off: no resend', LINK, `// A new owner never inherits the eye: rebuild and ask once per stream (sight-contract.md §6.1).\n        if (session === null) buildSession();\n        requestSend(true);`, `// A new owner never inherits the eye: rebuild and ask once per stream (sight-contract.md §6.1).\n        if (session === null) buildSession();`, RECONNECT],
   ['reconnect off: resend every full', LINK, `      } else if (sentOn === null) {`, `      } else {`, EXPIRE],
   ['reconnect on: no base request', LINK, `if (rebuilt || sentOn === null) requestSend(true);`, ``, BEFORE_ON],
   ['expired on: no rebuild', LINK, `        if (rebuilt) buildSession();\n`, `        if (rebuilt) return;\n`, EXPIRE],
@@ -75,7 +76,7 @@ const MUTANTS = [
   ['debounce: first of the burst wins', LINK, `  function requestSend(on) {\n    desired = on;\n    if (sendTimer !== null) return;`, `  function requestSend(on) {\n    if (sendTimer !== null) return;\n    desired = on;`, REASK],
   // hold
   ['hold: not flushed on open', LINK, `      if (open) flush();\n`, ``, BASE_FIRST],
-  ['hold: flushed backwards', LINK, `for (const { frame, at } of frames) session.ingest(frame, at);`, `for (const { frame, at } of frames.reverse()) session.ingest(frame, at);`, BASE_FIRST],
+  ['hold: flushed backwards', LINK, `for (const { frame, at } of frames) if`, `for (const { frame, at } of frames.reverse()) if`, BASE_FIRST],
   ['hold: closed frames skip the hold', LINK, `if (session.isOpen() !== true) return hold(frame, at, raw);`, `if (session.isOpen() !== true) return false;`, BASE_FIRST],
   ['hold: new base keeps the old one', LINK, `if (frame.k === 'base') { clearHold(); lossy = false; }\n`, ``, LATEST],
   ['hold: events without a base', LINK, `if (frame.k !== 'base' && !held.length) return false; // Events belong to the base they follow.\n`, ``, NOBASE],
@@ -86,7 +87,7 @@ const MUTANTS = [
   ['hold cap: drops the base', LINK, `const [dropped] = held.splice(1, 1);`, `const [dropped] = held.splice(0, 1);`, ITEMS],
   ['hold cap: no trace', LINK, `    lossy = true;\n    mark('hold_dropped');`, `    lossy = true;\n    counts.hold_dropped += 1;`, ITEMS],
   ['hold cap: trace every drop', LINK, `if (marked.has(metric) || traced[metric] >= TRACE_LIMIT) return;`, `if (traced[metric] >= TRACE_LIMIT) return;`, 'hold over 4096 many'],
-  ['hold cap: no new base requested', LINK, `    if (incomplete) { fresh = true; requestSend(true); }\n`, ``, ITEMS],
+  ['hold cap: no new base requested', LINK, `    if (incomplete) requestSend(true);\n`, ``, ITEMS],
   ['hold oversize: kept', LINK, `    if (bytes > HOLD_MAX_BYTES || items > HOLD_MAX_ITEMS) { lossy = true; mark('hold_oversize'); return false; }\n`, ``, BYTES],
   ['hold timer: never set', LINK, `    holdTimer ??= setTimeout(expireHold, HOLD_WAIT_MS);\n`, ``, EXPIRE],
   ['hold timer: expiry keeps the session', LINK, `    mark('hold_expired');\n    destroySession();`, `    mark('hold_expired');`, EXPIRE],
@@ -100,7 +101,7 @@ const MUTANTS = [
   ['scene: not gated on the lane', EYE, ` && (!options.sightActive || safe(options.sightActive) === true));`, `);`, SCENE],
   ['scene: not told about the change', LINK, `      changed();\n`, ``, SCENE],
   ['scene: app does not forward the change', APP, `changed: () => odinDamageView?.sightChanged?.(),`, `changed: () => {},`, SCENE],
-  ['view: half scene shown', LINK, `return view?.blocked && view.entities.length ? { ...view, entities: [], units: [] } : view;`, `return view;`, GAP],
+  ['view: half scene shown', LINK, `return view.blocked && view.entities.length ? { ...view, entities: [], units: [] } : view;`, `return view;`, GAP],
   // simulated per-frame and per-packet work (DECISIONS 11/06)
   ['perf frame: the eye ticks twice', EYE, `try { options.sightFrame(t); } catch`, `try { options.sightFrame(t); options.sightFrame(t); } catch`, PERF_FRAME],
   ['perf frame: due twice', LINK, `      session.due(t);\n`, `      session.due(t);\n      session.due(t);\n`, PERF_FRAME],
@@ -108,9 +109,9 @@ const MUTANTS = [
   ['perf frame: reads layout', LINK, `      session.due(t);\n`, `      document.body.getBoundingClientRect();\n      session.due(t);\n`, PERF_FRAME],
   ['perf frame: starts a timer', LINK, `      session.due(t);\n`, `      setTimeout(() => {}, 0);\n      session.due(t);\n`, PERF_FRAME],
   ['perf frame: runs before the eye opens', LINK, `    tick(t) {\n      if (session?.isOpen() !== true) return;\n`, `    tick(t) {\n      if (session === null) return;\n`, PERF_HOLD],
-  ['perf packet: parsed twice', APP, `try {data = JSON.parse(event.data);} catch {return;}\n    if (!data || typeof data !== 'object' || Array.isArray(data) || !(nativeLogCharacterId`, `try {JSON.parse(event.data); data = JSON.parse(event.data);} catch {return;}\n    if (!data || typeof data !== 'object' || Array.isArray(data) || !(nativeLogCharacterId`, PERF_PACKET],
+  ['perf packet: parsed twice', APP, `globalThis.roOdinSight?.accepting?.() !== true) return;\n    let data;\n    try {data = JSON.parse(event.data);} catch {return;}`, `globalThis.roOdinSight?.accepting?.() !== true) return;\n    let data;\n    try {JSON.parse(event.data); data = JSON.parse(event.data);} catch {return;}`, PERF_PACKET],
   ['perf packet: reads layout', APP, `    heard();\n    globalThis.roOdinSight.frame(data`, `    document.body.getBoundingClientRect();\n    heard();\n    globalThis.roOdinSight.frame(data`, PERF_PACKET],
-  ['perf packet: open path measures bytes', LINK, `      return session.ingest(frame, at);\n    },`, `      encoder.encode(raw);\n      return session.ingest(frame, at);\n    },`, PERF_PACKET],
+  ['perf packet: open path measures bytes', LINK, `      const accepted = session.ingest(frame, at);\n`, `      encoder.encode(raw);\n      const accepted = session.ingest(frame, at);\n`, PERF_PACKET],
   ['perf hold: measures bytes twice', LINK, `const bytes = encoder.encode(raw).length,`, `encoder.encode(raw);\n    const bytes = encoder.encode(raw).length,`, PERF_HOLD],
   ['perf closing: session keeps running', LINK, `      destroySession();\n      if (sentOn === true || nativeEye === true) requestSend(false);`, `      if (sentOn === true || nativeEye === true) requestSend(false);`, PERF_CLOSING],
   ['perf closing: frames still parsed', LINK, `accepting: () => session !== null,`, `accepting: () => true,`, PERF_CLOSING],
@@ -119,14 +120,122 @@ const MUTANTS = [
   ['module: failed load is remembered', APP, `    odinSightLoad = null; // The next open intent asks for the module again.\n`, ``, MODULE_FAIL],
   ['module: intent while loading lost', APP, `    odinSightLink.setWanted(odinSightWanted);\n`, `    odinSightLink.setWanted(true);\n`, MODULE_LATE],
   ['closed load: module loaded up front', APP, `function odinSightIntent(on) {\n  odinSightWanted = on;`, `import('./odin-sight-link.mjs');\nfunction odinSightIntent(on) {\n  odinSightWanted = on;`, PLAN6],
-  ['closed during disconnect: stays wanted', LINK, `      wanted = on;\n      if (on) {`, `      wanted = true;\n      if (on) {`, CLOSE_CUT],
+  ['closed during disconnect: stays wanted', LINK, `      wanted = on;\n      attempts = 0;\n      if (on) {`, `      wanted = true;\n      attempts = 0;\n      if (on) {`, CLOSE_CUT],
   ['disconnect between: no second ask', LINK, `      } else if (sentOn === null) {`, `      } else if (false) {`, REQUEST_CUT],
+  // --- PR #589 review MAJOR-5: its 32 survivors that were real gaps, under their review ids (a row without a mutant here: see REPORT-r3.md).
+  ['gap link.clearHold.timer.del', LINK, `    if (holdTimer !== null) clearTimeout(holdTimer);\n`, ``, 'hold timer ends'],
+  ['gap link.clearHold.timer.cond', LINK, `if (holdTimer !== null) clearTimeout(holdTimer);`, `if (holdTimer === null) clearTimeout(holdTimer);`, 'hold timer ends'],
+  ['gap link.mark.ceiling.cond', LINK, `if (marked.has(metric) || traced[metric] >= TRACE_LIMIT) return;`, `if (marked.has(metric)) return;`, 'hold traces stop'],
+  ['gap link.destroy.lossy.del', LINK, `    clearHold();\n    lossy = false;\n    const closing = session;`, `    clearHold();\n    const closing = session;`, 'destroying a session'],
+  ['gap link.hold.oversize.bytes-ge', LINK, `if (bytes > HOLD_MAX_BYTES || items > HOLD_MAX_ITEMS) { lossy = true;`, `if (bytes >= HOLD_MAX_BYTES || items > HOLD_MAX_ITEMS) { lossy = true;`, 'hold byte limit'],
+  ['gap link.hold.oversize.items-ge', LINK, `if (bytes > HOLD_MAX_BYTES || items > HOLD_MAX_ITEMS) { lossy = true;`, `if (bytes > HOLD_MAX_BYTES || items >= HOLD_MAX_ITEMS) { lossy = true;`, 'hold item limit'],
+  ['gap link.hold.cap.floor', LINK, `while (held.length > 1 && (heldBytes`, `while (held.length > 2 && (heldBytes`, 'hold total'],
+  ['gap link.hold.cap.bytes-ge', LINK, `(heldBytes > HOLD_MAX_BYTES || heldItems > HOLD_MAX_ITEMS)) dropOldestEvent();`, `(heldBytes >= HOLD_MAX_BYTES || heldItems > HOLD_MAX_ITEMS)) dropOldestEvent();`, 'hold total'],
+  ['gap link.send.id.del', LINK, `    if (!(cid > 0) || !token) return;\n`, ``, 'no viewer token'],
+  ['gap link.send.id.cid', LINK, `if (!(cid > 0) || !token) return;`, `if (!token) return;`, 'no character yet'],
+  ['gap link.send.id.token', LINK, `if (!(cid > 0) || !token) return;`, `if (!(cid > 0)) return;`, 'no viewer token'],
+  ['gap link.refused.guard.wanted (closing forgets the on)', LINK, `      if (request?.on !== false) clearRequest();\n`, ``, 'closed with the on still open'],
+  ['gap link.refused.guard.open (a base ends the on)', LINK, `      if (accepted && frame.k === 'base') baseArrived();\n`, ``, 'a late refusal'],
+  ['gap link.refused.flags.del', LINK, `    sentOn = null; attempts = 0;\n    closeLocally();`, `    attempts = 0;\n    closeLocally();`, 'a refused on, then'],
+  ['gap link.sub.settle.id', LINK, `if (request === null || command.commandId !== request.id) return;`, `if (request === null) return;`, 'a receipt of another'],
+  ['gap link.sub.settle.uncertain', LINK, `if (outcome === 'PENDING' || outcome === 'UNCERTAIN') return;`, `if (outcome === 'PENDING') return;`, 'an uncertain'],
+  ['gap link.sub.result.del', LINK, `    session?.applyResult(command);\n`, ``, 'request failed with the session open: rate'],
+  ['gap link.wanted.off.native', LINK, `if (sentOn === true || nativeEye === true) requestSend(false);`, `if (sentOn === true) requestSend(false);`, 'closed when only'],
+  ['gap link.wanted.off.else', LINK, `      else cancelSend();\n`, ``, 'closed with an on still'],
+  ['gap link.state.guard.fields', LINK, `Boolean(fields) && Object.hasOwn(fields, 'eye')`, `Object.hasOwn(fields, 'eye')`, 'a refused off goes'],
+  ['gap link.wanted.reopen.del', LINK, `        if (nativeEye === true && sentOn !== false) session.applyState({ eye: { on: true } });\n`, ``, 'off then on inside'],
+  ['gap link.destroy.call.del', LINK, `    closing?.destroy();\n`, ``, 'a disconnect destroys'],
+  ['gap link.wanted.same.del', LINK, `      if (on === wanted) return;\n`, ``, 'a repeated open'],
+  ['gap link.closed.native.del', LINK, `sentOn = null; nativeEye = null; attempts = 0;`, `sentOn = null; attempts = 0;`, 'a reconnected page'],
+  ['gap link.closed.pending.del', LINK, `      cancelSend();\n      clearRequest();\n      destroySession();\n      sentOn = null;`, `      cancelSend();\n      destroySession();\n      sentOn = null;`, 'disconnect with a request'],
+  ['gap app.intent.off.del', APP, `  if (!on) return;\n  odinSightLoad ??=`, `  odinSightLoad ??=`, 'closing after a failed'],
+  ['gap app.intent.load.once', APP, `  odinSightLoad ??= import('./odin-sight-link.mjs')`, `  odinSightLoad = import('./odin-sight-link.mjs')`, 'clicks while the module'],
+  ['gap app.sight.guard.data', APP, `if (!data || typeof data !== 'object' || Array.isArray(data) || !(nativeLogCharacterId > 0) || Number(data.cid) !== Number(nativeLogCharacterId)) return;\n    heard();\n    globalThis.roOdinSight.frame`, `if (typeof data !== 'object' || Array.isArray(data) || !(nativeLogCharacterId > 0) || Number(data.cid) !== Number(nativeLogCharacterId)) return;\n    heard();\n    globalThis.roOdinSight.frame`, 'the JSON value null'],
+  ['gap app.sight.heard.del', APP, `    heard();\n    globalThis.roOdinSight.frame(data`, `    globalThis.roOdinSight.frame(data`, 'a sight frame counts'],
+  ['gap eye.frame.tick.nocatch', EYE, `if (options.sightFrame) { try { options.sightFrame(t); } catch { /* The lane never stops the eye's own frame. */ } }`, `if (options.sightFrame) options.sightFrame(t);`, 'a failing lane'],
+  // --- The request lifecycle (MAJOR-1, MAJOR-2, MINOR-1): one judgement, one mutant.
+  ['request: a timer outlives the request', LINK, `    if (requestTimer !== null) clearTimeout(requestTimer);\n`, ``, 'closed while the retry'],
+  ['request: timer check inverted', LINK, `if (requestTimer !== null) clearTimeout(requestTimer);`, `if (requestTimer === null) clearTimeout(requestTimer);`, 'closed while the retry'],
+  ['request: the base does not end it', LINK, `  function baseArrived() {\n    clearRequest();\n`, `  function baseArrived() {\n`, 'the base stops'],
+  ['request: the base does not refill the tries', LINK, `    clearRequest();\n    attempts = 0;\n  }`, `    clearRequest();\n  }`, 'the base stops'],
+  ['request: a base from the hold does not end it', LINK, `    if (base) baseArrived();\n`, ``, 'a base from the hold'],
+  ['request: any base ends it, refused or not', LINK, `if (accepted && frame.k === 'base') baseArrived();`, `if (frame.k === 'base') baseArrived();`, 'a base the timeline'],
+  ['request: tries are not counted', LINK, `    attempts += 1;\n`, ``, 'nothing answers'],
+  ['request: no deadline', LINK, `    requestTimer = setTimeout(() => requestFailed(id, GAVE_UP_CODE, false), REQUEST_SETTLE_MS);\n`, ``, 'nothing answers'],
+  ['request: deadline 4 s', LINK, `REQUEST_SETTLE_MS = 5000`, `REQUEST_SETTLE_MS = 4000`, 'nothing answers'],
+  ['request: 4 tries', LINK, `REQUEST_MAX_ATTEMPTS = 3`, `REQUEST_MAX_ATTEMPTS = 4`, 'request failed with the session open: lost'],
+  ['request: 2 tries', LINK, `REQUEST_MAX_ATTEMPTS = 3`, `REQUEST_MAX_ATTEMPTS = 2`, 'request failed with the session open: lost'],
+  ['request: limit off by one', LINK, `if (!final && attempts < REQUEST_MAX_ATTEMPTS) {`, `if (!final && attempts <= REQUEST_MAX_ATTEMPTS) {`, 'request failed with the session open: lost'],
+  ['request: retry gap 500 ms', LINK, `REQUEST_RETRY_GAP_MS = 1000`, `REQUEST_RETRY_GAP_MS = 500`, 'request failed with the session open: rate'],
+  ['request: a refused rate limit is final', LINK, `commandAdmissionRefused(error) && error?.code !== RATE_LIMITED));`, `commandAdmissionRefused(error)));`, 'request failed with the session open: a refused'],
+  ['request: a rate-limit receipt is final', LINK, `outcome === 'REJECTED' && command.reasonCode !== RATE_LIMITED);`, `outcome === 'REJECTED');`, 'request failed with the session open: rate'],
+  ['request: an unknown close is final', LINK, `outcome === 'REJECTED' && command.reasonCode !== RATE_LIMITED);`, `command.reasonCode !== RATE_LIMITED);`, 'an unknown-closed'],
+  ['request: every failure is retried', LINK, `if (!final && attempts < REQUEST_MAX_ATTEMPTS) {`, `if (attempts < REQUEST_MAX_ATTEMPTS) {`, 'request failed with the session open: a refusal'],
+  ['request: retry builds no session', LINK, `        if (session === null) buildSession();\n        requestSend(true);\n      }, REQUEST_RETRY_GAP_MS);`, `        requestSend(true);\n      }, REQUEST_RETRY_GAP_MS);`, 'the hold ran out'],
+  ['request: retry sends nothing', LINK, `        if (session === null) buildSession();\n        requestSend(true);\n      }, REQUEST_RETRY_GAP_MS);`, `        if (session === null) buildSession();\n      }, REQUEST_RETRY_GAP_MS);`, 'request failed with the session open: rate'],
+  ['request: giving up leaves no trace', LINK, `    if (!final) mark('request_gave_up');\n`, ``, 'request failed with the session open: lost'],
+  ['request: a refusal also traces giving up', LINK, `if (!final) mark('request_gave_up');`, `mark('request_gave_up');`, 'request failed with the session open: a refusal'],
+  ['request: giving up keeps the tries used', LINK, `    sentOn = null; attempts = 0;\n    closeLocally();`, `    sentOn = null;\n    closeLocally();`, 'after giving up'],
+  ['request: gave-up text not used', LINK, `notify(final ? code : GAVE_UP_CODE);`, `notify(code);`, 'request failed with the session open: lost'],
+  ['request: refusal says the generic text', LINK, `notify(final ? code : GAVE_UP_CODE);`, `notify(GAVE_UP_CODE);`, REJECTED],
+  ['request: Native left on after giving up', LINK, `    if (nativeEye === true) requestSend(false);\n  }\n  // Native closed`, `  }\n  // Native closed`, 'request failed with the session open: lost'],
+  ['request: an off after every refusal', LINK, `    if (nativeEye === true) requestSend(false);\n  }\n  // Native closed`, `    requestSend(false);\n  }\n  // Native closed`, 'a refused on, then Native'],
+  ['request: an off failure is treated as an on', LINK, `    if (!on) {\n`, `    if (false) {\n`, 'a refused off goes'],
+  ['request: a failed off is forgotten', LINK, `      sentOn = null;\n      return;`, `      return;`, 'a refused off goes'],
+  ['request: a Native close leaves the retry running', LINK, `    cancelSend();\n    clearRequest();\n    destroySession();\n    closeView(keepIntent);`, `    cancelSend();\n    destroySession();\n    closeView(keepIntent);`, 'Native off after a lost'],
+  ['request: Native close while pending ignored (MAJOR-2)', LINK, `{ session?.applyState({ eye: { on: false } }); return; }`, `return;`, 'Native off while an on'],
+  ['request: end frame while pending ignored', LINK, `      if (frame.k === 'end') {\n        nativeClosed();\n        return false;\n      }\n`, `      if (frame.k === 'end') return false;\n`, 'Native end frame while'],
+  ['request: answered is not looked at', LINK, `if (request?.on === true && !request.answered) {`, `if (request?.on === true) {`, 'after the receipt'],
+  ['request: Native close forgets it closed', LINK, `    sentOn = false;\n    closeLocally(true);`, `    closeLocally(true);`, 'Native end frame on an open'],
+  ['request: a pending receipt counts as an answer', LINK, `if (outcome === 'PENDING' || outcome === 'UNCERTAIN') return;`, `if (outcome === 'UNCERTAIN') return;`, 'an uncertain'],
+  ['request: a confirmed off stays open', LINK, `    else if (request.on) request.answered = true;\n    else clearRequest();`, `    else if (request.on) request.answered = true;`, 'a confirmed off'],
+  ['request: a new intent keeps the tries used', LINK, `      wanted = on;\n      attempts = 0;\n`, `      wanted = on;\n`, 'a new open intent'],
+  ['request: closing keeps a waiting retry', LINK, `if (request?.on !== false) clearRequest();`, `if (request?.on === true) clearRequest();`, 'closed while the retry'],
+  ['request: closing forgets an open off', LINK, `if (request?.on !== false) clearRequest();`, `clearRequest();`, 'an open off survives'],
+  ['request: a new stream keeps the tries used', LINK, `sentOn = null; nativeEye = null; attempts = 0;`, `sentOn = null; nativeEye = null;`, 'a new stream gets'],
+  ['off again: no resend on a push', LINK, `        if (nativeEye === true && attempts < REQUEST_MAX_ATTEMPTS) requestSend(false);\n`, ``, 'a refused off goes'],
+  ['off again: not asking whether Native is on', LINK, `if (nativeEye === true && attempts`, `if (attempts`, 'a refused off, then Native'],
+  ['off again: no limit', LINK, ` && attempts < REQUEST_MAX_ATTEMPTS) requestSend(false);`, `) requestSend(false);`, 'a refused off stops'],
+  ['state: no eye still acts', LINK, `      if (!pushed) return;\n`, ``, MISSING],
+  // --- MINOR-2.
+  ['intent: a Native close clears it', LINK, `    closeLocally(true);`, `    closeLocally();`, 'Native closing a live'],
+  ['intent: end frame clears it', LINK, `    closeLocally(true);`, `    closeLocally();`, 'Native end frame on an open'],
+  ['intent: app drops the flag', APP, `closeView: keepIntent => odinDamageView?.close({ keepIntent }),`, `closeView: () => odinDamageView?.close(),`, 'Native closing a live'],
+  ['intent: eye clears it anyway', EYE, `      if (!keepIntent) writeStored(storage, false);\n`, `      writeStored(storage, false);\n`, 'Native closing a live'],
+  ['intent: eye never clears it', EYE, `      if (!keepIntent) writeStored(storage, false);\n`, ``, PLAN3],
+  // --- MINOR-6.
+  ['closed view: not the core one', LINK, `session?.view(t) ?? CLOSED_VIEW;`, `session?.view(t) ?? null;`, PLAN3],
+];
+// --- Server side (MAJOR-3, MAJOR-4): the cases run alone under a rewritten source, in a process of their own.
+const DASHBOARD = 'ops/ro-stack/dashboard.mjs', TABLE = 'ops/ro-stack/command-table.mjs', OBSERVATORY = 'ops/ro-stack/web-experience/player-web-observatory.mjs';
+const SERVER_MUTANTS = [
+  ['srv.viewSwitch.cond', DASHBOARD, `const viewSwitch = action === 'odin_eye';`, `const viewSwitch = action !== 'odin_eye';`],
+  ['srv.viewSwitch.false', DASHBOARD, `const viewSwitch = action === 'odin_eye';`, `const viewSwitch = false;`],
+  ['srv.expected.del', DASHBOARD, `const expectedRevision = allocation || viewSwitch ? 0 : stateRevision`, `const expectedRevision = allocation ? 0 : stateRevision`],
+  ['srv.payload.del', DASHBOARD, `  if (viewSwitch) {\n    // Exactly Native's strict payload (persistent_agent_commands.json): Native compares the token with the owner hub token.\n    if (typeof body.on !== 'boolean' || typeof body.viewerToken !== 'string' || !body.viewerToken || body.viewerToken.length > 128)\n      throw new HttpError(422, 'invalid_payload');\n    payloadObject = { on: body.on, viewerToken: body.viewerToken };\n  } else if (isGachaAction(action))`, `  if (isGachaAction(action))`],
+  ['srv.validate.del', DASHBOARD, `    if (typeof body.on !== 'boolean' || typeof body.viewerToken !== 'string' || !body.viewerToken || body.viewerToken.length > 128)\n      throw new HttpError(422, 'invalid_payload');\n`, ``],
+  ['srv.validate.on', DASHBOARD, `if (typeof body.on !== 'boolean' || typeof body.viewerToken`, `if (typeof body.viewerToken`],
+  ['srv.validate.tokenType', DASHBOARD, `|| typeof body.viewerToken !== 'string' || !body.viewerToken ||`, `|| !body.viewerToken ||`],
+  ['srv.validate.tokenEmpty', DASHBOARD, `typeof body.viewerToken !== 'string' || !body.viewerToken || body.viewerToken.length > 128)`, `typeof body.viewerToken !== 'string' || body.viewerToken.length > 128)`],
+  ['srv.validate.tokenLong', DASHBOARD, `!body.viewerToken || body.viewerToken.length > 128)`, `!body.viewerToken)`],
+  ['srv.validate.tokenBound', DASHBOARD, `body.viewerToken.length > 128)`, `body.viewerToken.length >= 128)`],
+  ['srv.payload.extra', DASHBOARD, `payloadObject = { on: body.on, viewerToken: body.viewerToken };`, `payloadObject = { ...body };`],
+  ['srv.actionset.del', TABLE, `'stop', 'stop_farm', 'odin_eye',`, `'stop', 'stop_farm',`],
+  ['srv.observatory.domain.del', OBSERVATORY, `'MAIN_THREAD_UI_STALL', 'ODIN_SIGHT',`, `'MAIN_THREAD_UI_STALL',`],
+  ['srv.observatory.metric.del', OBSERVATORY, `'link_load_failed', 'request_gave_up'],`, `'link_load_failed'],`],
 ];
 
 function scenarioFor(prefix) {
   const hits = SCENARIOS.filter(row => row.name.startsWith(prefix) || row.mutantKey === prefix);
   assert.equal(hits.length, 1, `MUTATION_TOOL_ERROR scenario ${prefix}: ${hits.length} matches`);
   return hits[0];
+}
+// A wedged page says nothing about the mutant, and must not hold up the rest of the list: this one is reported as TIMEOUT.
+const MUTANT_LIMIT_MS = 120000;
+function withLimit(work) {
+  let timer;
+  const limit = new Promise(resolve => { timer = setTimeout(() => resolve({timedOut: true, caught: false, served: 0, why: `no verdict in ${MUTANT_LIMIT_MS} ms`}), MUTANT_LIMIT_MS); });
+  return Promise.race([work, limit]).finally(() => clearTimeout(timer));
 }
 async function runMutant([, file, anchor, replacement, prefix]) {
   const scenario = scenarioFor(prefix);
@@ -158,20 +267,48 @@ test('every mutant has a live anchor and a scenario', () => {
     assert.ok(source(file).includes(anchor), `MUTATION_TOOL_ERROR ${guard}: anchor missing`);
     scenarioFor(prefix);
   }
+  for (const [guard, file, anchor] of SERVER_MUTANTS) assert.equal(readFileSync(new URL('../' + file, import.meta.url), 'utf8').split(anchor).length, 2, `MUTATION_TOOL_ERROR ${guard}: anchor must match once`);
 });
 // A separate context per mutant, so that a few share the browser; each result names what turned red.
-test('every guard mutant is caught', {timeout: 590000}, async () => {
-  const queue = MUTANTS.filter(mutant => !shard || shard.test(mutant[0])), bad = [];
+const selected = MUTANTS.filter(mutant => !shard || shard.test(mutant[0]));
+test('every guard mutant is caught', {timeout: Math.max(selected.length, 1) * MUTANT_LIMIT_MS}, async () => {
+  const queue = [...selected], bad = [];
   const worker = async () => {
     for (let mutant = queue.shift(); mutant; mutant = queue.shift()) {
-      const result = await runMutant(mutant);
-      console.log(`${result.caught ? 'CAUGHT' : 'SURVIVED'} | ${mutant[0]} | ${mutant[4]} | ${result.why}`);
-      if (!result.caught) bad.push(`survived ${mutant[0]}: ${result.why}`);
+      const result = await withLimit(runMutant(mutant));
+      console.log(`${result.timedOut ? 'TIMEOUT' : result.caught ? 'CAUGHT' : 'SURVIVED'} | ${mutant[0]} | ${mutant[4]} | ${result.why}`);
+      if (!result.caught) bad.push(`${result.timedOut ? 'no verdict' : 'survived'} ${mutant[0]}: ${result.why}`);
       // A perf mutant must fail on its count: a wait that ran out only says the machine was busy.
       else if (mutant[0].startsWith('perf') && /timed out/.test(result.why)) bad.push(`no verdict ${mutant[0]}: ${result.why}`);
       else if (!result.served) bad.push(`MUTATION_TOOL_ERROR ${mutant[0]}: file never served`);
     }
   };
-  await Promise.all([worker(), worker(), worker(), worker()]);
+  // At most 2 browsers side by side (lane load, 11/06).
+  await Promise.all(Array.from({length: Number(process.env.ODIN_SIGHT_MUTANT_WORKERS) || 2}, worker));
+  assert.deepEqual(bad, []);
+});
+const ROOT = fileURLToPath(new URL('..', import.meta.url));
+function runServerCases(mutation) {
+  return new Promise(resolve => {
+    const env = {...process.env, NODE_OPTIONS: '--max-old-space-size=1024', ...(mutation ? {ODIN_SIGHT_MUTATE: JSON.stringify(mutation)} : {})};
+    const hook = mutation ? ['--import', new URL('./lib/odin-sight-server-mutate.mjs', import.meta.url).href] : [];
+    const child = spawn(process.execPath, [...hook, 'scripts/lib/odin-sight-server-cases.mjs'], {cwd: ROOT, env, stdio: ['ignore', 'pipe', 'pipe']});
+    let out = '';
+    child.stdout.on('data', chunk => { out += chunk; });
+    child.stderr.on('data', chunk => { out += chunk; });
+    const limit = setTimeout(() => child.kill(), MUTANT_LIMIT_MS);
+    child.on('close', status => { clearTimeout(limit); resolve({status, first: out.split('\n').find(row => row.startsWith('FAIL')) ?? out.split('\n').find(Boolean) ?? ''}); });
+  });
+}
+test('every server judgement mutant is caught by the server cases', {skip: Boolean(shard), timeout: (SERVER_MUTANTS.length + 1) * MUTANT_LIMIT_MS}, async () => {
+  const control = await runServerCases(null);
+  assert.equal(control.status, 0, `control: ${control.first}`);
+  const bad = [];
+  for (const [name, file, anchor, replacement] of SERVER_MUTANTS) {
+    const result = await runServerCases({file: ROOT + file, anchor, replacement});
+    const verdict = result.status === 0 ? 'SURVIVED' : /MUTATION_TOOL_ERROR/.test(result.first) ? 'TOOL' : result.status === null ? 'TIMEOUT' : 'CAUGHT';
+    console.log(`${verdict} | ${name} | ${result.first.slice(0, 140)}`);
+    if (verdict !== 'CAUGHT') bad.push(`${verdict} ${name}: ${result.first}`);
+  }
   assert.deepEqual(bad, []);
 });

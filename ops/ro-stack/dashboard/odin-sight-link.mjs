@@ -1,9 +1,9 @@
 // G8L-211 S11-A: the page's end of Native's sight lane. Loaded on the first open intent, so a closed eye costs one null check per frame.
-// Native decides whether the eye is open (M51): a click only asks, and the session opens on the pushed state `f.eye`. Closing is local
-// first, then best effort to Native. Legacy has no eye; the push -> handler shape follows its Engine/MapEngine/Entity.js (:293, :416).
+// Native decides whether the eye is open (M51): a click only asks, and the session follows the pushed state `f.eye`, whatever a request is doing.
+// Closing is local first, then one off to Native. Legacy has no eye; the push -> handler shape follows its Engine/MapEngine/Entity.js (:293, :416).
 import { commandOutcome } from './command-outcome.mjs';
 import { commandAdmissionRefused, commandPath, requestCommandJson } from './command-post.mjs';
-import { createSightSession } from './rift-viewer/rift-core.js';
+import { CLOSED_VIEW, createSightSession } from './rift-viewer/rift-core.js';
 import { stateFetch } from './state-write.mjs';
 
 // conf/persistent_agent_commands.json:44 admits 2 odin_eye per second per character.
@@ -11,14 +11,20 @@ export const SEND_GAP_MS = 500;
 // Case added by this project: base may beat eye:on while the owner is congested (Native persistent_agent_notify.hpp:1026-1031, 1769-1776).
 // The hold uses the relay's per-viewer byte cap (notify-wire-protocol.md) and the timeline's queue cap, whichever is reached first.
 export const HOLD_MAX_BYTES = 512 * 1024, HOLD_MAX_ITEMS = 4096, HOLD_WAIT_MS = 3000;
+// M57: one open intent costs at most 3 requests. A failed request waits 1 s (Native's window is a fixed second), and one that brought no base
+// within 5 s counts as failed. Past that the eye closes and says so.
+export const REQUEST_MAX_ATTEMPTS = 3, REQUEST_RETRY_GAP_MS = 1000, REQUEST_SETTLE_MS = 5000, GAVE_UP_CODE = 'ODIN_EYE_UNAVAILABLE';
+const RATE_LIMITED = 'ODIN_EYE_RATE_LIMITED';
 const TRACE_LIMIT = 16;
 const encoder = new TextEncoder();
 
 export function createOdinSightLink({ charId, viewerToken, ready, closeView, changed, notify, trace, commands }) {
   let wanted = false, session = null, nativeEye = null, lossy = false;
   let held = [], heldBytes = 0, heldItems = 0, holdTimer = null;
-  let sentOn = null, lastSentAt = -Infinity, desired = null, sendTimer = null, fresh = false, lastOnId = null, onPending = false;
-  const counts = { hold_dropped: 0, hold_oversize: 0, hold_expired: 0 }, traced = { hold_dropped: 0, hold_oversize: 0, hold_expired: 0 };
+  let sentOn = null, lastSentAt = -Infinity, desired = null, sendTimer = null;
+  // The one request the page is waiting on: an on until its base arrives, an off until its receipt.
+  let request = null, requestTimer = null, attempts = 0;
+  const counts = { hold_dropped: 0, hold_oversize: 0, hold_expired: 0, request_gave_up: 0 }, traced = { ...counts };
   const marked = new Set();
 
   // One record per metric per hold, and a page-long ceiling; counts keep the true totals.
@@ -45,15 +51,16 @@ export function createOdinSightLink({ charId, viewerToken, ready, closeView, cha
       if (open) flush();
       changed();
     } });
-    fresh = true; // Whatever Native sent earlier went to a destroyed session: this one needs its own base.
   }
   function flush() {
     const frames = held, incomplete = lossy;
     clearHold();
     lossy = false;
-    for (const { frame, at } of frames) session.ingest(frame, at);
+    let base = false;
+    for (const { frame, at } of frames) if (session.ingest(frame, at) && frame.k === 'base') base = true;
+    if (base) baseArrived();
     // Dropped frames never come back, and the timeline now waits for a base: ask Native for one.
-    if (incomplete) { fresh = true; requestSend(true); }
+    if (incomplete) requestSend(true);
   }
   function dropOldestEvent() {
     const [dropped] = held.splice(1, 1);
@@ -79,16 +86,29 @@ export function createOdinSightLink({ charId, viewerToken, ready, closeView, cha
     destroySession();
   }
 
+  function clearRequest() {
+    request = null;
+    if (requestTimer !== null) clearTimeout(requestTimer);
+    requestTimer = null;
+  }
+  function baseArrived() {
+    clearRequest();
+    attempts = 0;
+  }
   function flushSend() {
     sendTimer = null;
-    if (desired === null || (desired === sentOn && !(desired && fresh))) return;
+    // Every on asked for wants an answer of its own: that answer is what brings this session's base.
+    if (desired === null || (desired === false && sentOn === false)) return;
     const on = desired, id = globalThis.crypto.randomUUID(), cid = charId(), token = viewerToken();
     if (!(cid > 0) || !token) return;
-    fresh = false; sentOn = on; lastSentAt = performance.now();
-    if (on) { lastOnId = id; onPending = true; }
+    sentOn = on; lastSentAt = performance.now();
+    clearRequest();
+    request = { id, on, answered: false };
+    attempts += 1;
+    requestTimer = setTimeout(() => requestFailed(id, GAVE_UP_CODE, false), REQUEST_SETTLE_MS);
     requestCommandJson(stateFetch, commandPath(cid), { method: 'POST', charId: cid, headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ action: 'odin_eye', commandId: id, on, viewerToken: token }) })
-      .catch(error => { if (commandAdmissionRefused(error)) refused(id, error.code); });
+      .catch(error => requestFailed(id, error?.code, commandAdmissionRefused(error) && error?.code !== RATE_LIMITED));
   }
   function requestSend(on) {
     desired = on;
@@ -101,31 +121,61 @@ export function createOdinSightLink({ charId, viewerToken, ready, closeView, cha
     if (sendTimer !== null) clearTimeout(sendTimer);
     sendTimer = null; desired = null;
   }
-  // Native closed the eye, or refused to open it: the same local close, and nothing to tell Native.
-  function closeLocally() {
+  // Every way a request can fail ends here. final: Native or the server said no, and asking again would get the same answer.
+  function requestFailed(id, code, final) {
+    if (request?.id !== id) return; // Finished or replaced: it says nothing about what the page waits for now.
+    const { on } = request;
+    clearRequest();
+    if (!on) {
+      // Native may still be pushing for a closed eye: the next push or the next stream sends the off again (state()).
+      sentOn = null;
+      return;
+    }
+    if (!final && attempts < REQUEST_MAX_ATTEMPTS) {
+      requestTimer = setTimeout(() => {
+        requestTimer = null;
+        if (session === null) buildSession();
+        requestSend(true);
+      }, REQUEST_RETRY_GAP_MS);
+      return;
+    }
+    if (!final) mark('request_gave_up');
+    sentOn = null; attempts = 0;
+    closeLocally();
+    notify(final ? code : GAVE_UP_CODE);
+    if (nativeEye === true) requestSend(false);
+  }
+  // Native closed the eye, or the page stopped asking: the same local close. keepIntent: the player did not ask for this, so the stored intent stays.
+  function closeLocally(keepIntent = false) {
     wanted = false;
     cancelSend();
+    clearRequest();
     destroySession();
-    closeView();
+    closeView(keepIntent);
   }
-  function refused(id, code) {
-    if (id !== lastOnId || !wanted || session?.isOpen() === true) return;
-    sentOn = false; onPending = false;
-    closeLocally();
-    notify(code);
+  // A Native close counts at any time. Native answers an on with its receipt first (process_odin_eye), so before that receipt the close may be
+  // older than the on: the picture still follows Native, and only the player's intent waits for the request to finish.
+  function nativeClosed() {
+    if (request?.on === true && !request.answered) { session?.applyState({ eye: { on: false } }); return; }
+    sentOn = false;
+    closeLocally(true);
   }
   const unsubscribe = commands?.subscribe?.((command) => {
     if (command?.action !== 'odin_eye') return;
     session?.applyResult(command);
+    if (request === null || command.commandId !== request.id) return;
     const outcome = commandOutcome(command);
-    if (command.commandId === lastOnId && outcome !== 'PENDING' && outcome !== 'UNCERTAIN') onPending = false;
-    if (outcome === 'REJECTED') refused(command.commandId, command.reasonCode);
+    if (outcome === 'PENDING' || outcome === 'UNCERTAIN') return;
+    if (outcome !== 'CONFIRMED') requestFailed(request.id, command.reasonCode, outcome === 'REJECTED' && command.reasonCode !== RATE_LIMITED);
+    else if (request.on) request.answered = true;
+    else clearRequest();
   }) ?? null;
 
   return {
     setWanted(on) {
       if (on === wanted) return;
       wanted = on;
+      attempts = 0;
       if (on) {
         buildSession();
         // Still on at Native and no off on the way: only the base is missing, and the request below brings it.
@@ -133,17 +183,22 @@ export function createOdinSightLink({ charId, viewerToken, ready, closeView, cha
         if (ready()) requestSend(true);
         return;
       }
+      if (request?.on !== false) clearRequest();
       destroySession();
       if (sentOn === true || nativeEye === true) requestSend(false);
       else cancelSend();
     },
     // Pushed full/delta after the delta client accepted it. Absent key = unchanged; null = trimmed from a big full, Native sends it by delta.
     state(fields) {
-      if (!fields || !Object.hasOwn(fields, 'eye') || fields.eye === null) return;
-      const on = fields.eye?.on === true;
-      nativeEye = on;
-      if (!wanted) return;
-      if (on) {
+      const pushed = Boolean(fields) && Object.hasOwn(fields, 'eye') && fields.eye !== null;
+      if (pushed) nativeEye = fields.eye?.on === true;
+      if (!wanted) {
+        // Closed and Native still on: this push is the chance to say so. flushSend drops it if the off is already out, so it is once per failure, not a poll.
+        if (nativeEye === true && attempts < REQUEST_MAX_ATTEMPTS) requestSend(false);
+        return;
+      }
+      if (!pushed) return;
+      if (nativeEye) {
         // An off of ours is still ahead of this value: Native's answer to the on after it opens the eye instead.
         if (sentOn === false) return;
         // Rebuilt after the hold expired, or the stream came back with the eye on: this session has no base yet.
@@ -152,10 +207,7 @@ export function createOdinSightLink({ charId, viewerToken, ready, closeView, cha
         if (rebuilt || sentOn === null) requestSend(true);
         session.applyState({ eye: fields.eye });
       } else if (session?.isOpen() === true) {
-        // Native answers an on with its receipt first (process_odin_eye), so an off before that receipt is older than the on.
-        if (onPending) return;
-        sentOn = false;
-        closeLocally();
+        nativeClosed();
       } else if (sentOn === null) {
         // A new owner never inherits the eye: rebuild and ask once per stream (sight-contract.md §6.1).
         if (session === null) buildSession();
@@ -166,16 +218,18 @@ export function createOdinSightLink({ charId, viewerToken, ready, closeView, cha
       if (session === null) return false;
       if (session.isOpen() !== true) return hold(frame, at, raw);
       if (frame.k === 'end') {
-        sentOn = false;
-        closeLocally();
+        nativeClosed();
         return false;
       }
-      return session.ingest(frame, at);
+      const accepted = session.ingest(frame, at);
+      if (accepted && frame.k === 'base') baseArrived();
+      return accepted;
     },
     streamClosed() {
       cancelSend();
+      clearRequest();
       destroySession();
-      sentOn = null; nativeEye = null; lastOnId = null; onPending = false;
+      sentOn = null; nativeEye = null; attempts = 0;
     },
     // Called from the eye's existing rAF. S11 consumes no cue (combat-timeline schedules numbers and sound), but undrained cues would fill the queue.
     tick(t) {
@@ -185,16 +239,17 @@ export function createOdinSightLink({ charId, viewerToken, ready, closeView, cha
     },
     // A blocked timeline waits for its next base (rift-core): whoever draws never gets the half scene.
     view(t) {
-      const view = session?.view(t) ?? null;
-      return view?.blocked && view.entities.length ? { ...view, entities: [], units: [] } : view;
+      const view = session?.view(t) ?? CLOSED_VIEW;
+      return view.blocked && view.entities.length ? { ...view, entities: [], units: [] } : view;
     },
     accepting: () => session !== null,
     isOpen: () => session?.isOpen() === true,
     diagnostics: () => ({ wanted, session: session !== null, held: held.length, heldBytes, heldItems, holding: holdTimer !== null,
-      sentOn, nativeEye, lossy, ...counts, result: session?.diagnostics().result ?? null }),
+      sentOn, nativeEye, lossy, request: request === null ? null : { on: request.on, answered: request.answered }, attempts, ...counts, result: session?.diagnostics().result ?? null }),
     destroy() {
       unsubscribe?.();
       cancelSend();
+      clearRequest();
       destroySession();
     },
   };

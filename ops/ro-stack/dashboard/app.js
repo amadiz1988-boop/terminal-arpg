@@ -4879,7 +4879,6 @@ globalThis.roOdinScene = Promise.all([combatLogReady, import('./odin-combat-view
 }).catch(error => { console.warn('Odin combat scene unavailable', error); return null; });
 // G8L-211 S11-A: Native's sight lane (odin-sight-link.mjs). Nothing is loaded or allocated until the player's first open intent.
 let odinSightLink = null, odinSightLoad = null, odinSightWanted = false;
-const ODIN_SIGHT_CLOSED = Object.freeze({ open: false, map: null, selfId: null, entities: Object.freeze([]), units: Object.freeze([]), recovery: null, blocked: true, lost: 0 });
 function odinSightIntent(on) {
   odinSightWanted = on;
   if (odinSightLink) { odinSightLink.setWanted(on); return; }
@@ -4889,7 +4888,7 @@ function odinSightIntent(on) {
       charId: () => Number(lastState?.character?.charId ?? nativeLogCharacterId),
       viewerToken: () => globalThis.stateWriter?.token() ?? '',
       ready: () => stateStream?.fullSeen === true,
-      closeView: () => odinDamageView?.close(),
+      closeView: keepIntent => odinDamageView?.close({ keepIntent }),
       changed: () => odinDamageView?.sightChanged?.(),
       notify: code => { $('#automationNotice').textContent = globalThis.StateDelta?.knownReasonText?.(code) ?? '這次操作沒有完成，請稍後再試'; },
       trace: (metric, value, context) => globalThis.playerWebObservability?.record('ODIN_SIGHT', metric, value, 'count', context),
@@ -4903,7 +4902,7 @@ function odinSightIntent(on) {
   });
 }
 globalThis.roOdinSight = Object.freeze({
-  view: t => odinSightLink?.view(t) ?? ODIN_SIGHT_CLOSED,
+  view: t => odinSightLink?.view(t), // Undefined until the first open intent: rift-core's CLOSED_VIEW is not even loaded before that.
   isOpen: () => odinSightLink?.isOpen() === true,
   tick: t => odinSightLink?.tick(t),
   accepting: () => odinSightLink?.accepting() === true,
