@@ -636,6 +636,11 @@
   [
     "node",
     "--max-old-space-size=2048",
+    "scripts/test-lobby-standalone-bottom-browser.mjs"
+  ],
+  [
+    "node",
+    "--max-old-space-size=2048",
     "--test-timeout=900000",
     "scripts/test-lobby-subject-browser.mjs"
   ],

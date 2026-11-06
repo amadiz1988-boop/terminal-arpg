@@ -5078,3 +5078,8 @@ body.heimdall-transfer-active { overflow: hidden; overscroll-behavior: none; }
    controls keep clear of it. `body` raises specificity because ro-ui-kit.css (protected, unchanged) loads after this file. */
 body .auth-audio { top: calc(12px + env(safe-area-inset-top)); }
 body .auth-server-status { top: calc(18px + env(safe-area-inset-top)); }
+
+/* G8L-211 bottom gap: iOS 26 lays a black-translucent home-screen app out one status bar short of the screen while the page is shorter than
+   the screen, and fixed content stops at that short edge. A page one status bar taller gets the full screen; 100lvh caps it so nothing scrolls.
+   Not gated on display-mode: WebKit answers it from the manifest, which says "browser", so `standalone` never matches here. */
+html { min-height: min(100lvh, calc(100% + env(safe-area-inset-top))); }
