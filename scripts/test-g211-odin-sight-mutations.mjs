@@ -37,8 +37,8 @@ const MUTANTS = [
   ['ready: always ready', APP, `ready: () => stateStream?.fullSeen === true,`, `ready: () => true,`, 'click while disconnected'],
   ['ready: delete the check', LINK, `if (ready()) requestSend(true);`, `requestSend(true);`, 'click while disconnected'],
   // lifecycle
-  ['intent: delete from open', EYE, `      writeStored(storage, true);\n      safe(() => options.onIntent?.(true));`, `      writeStored(storage, true);`, 'plan1 click sends'],
-  ['intent: delete from close', EYE, `      writeStored(storage, false);\n      safe(() => options.onIntent?.(false));`, `      writeStored(storage, false);`, PLAN3],
+  ['intent: delete from open', EYE, `      writeStored(storage, true); safe(() => options.onIntent?.(true));`, `      writeStored(storage, true);`, 'plan1 click sends'],
+  ['intent: delete from close', EYE, `      writeStored(storage, false); safe(() => options.onIntent?.(false));`, `      writeStored(storage, false);`, PLAN3],
   ['intent: app ignores it', APP, `onIntent: on => odinSightIntent(on),`, `onIntent: () => {},`, 'plan1 click sends'],
   ['close: keep the session', LINK, `      destroySession();\n      if (sentOn === true || nativeEye === true) requestSend(false);`, `      if (sentOn === true || nativeEye === true) requestSend(false);`, PLAN3],
   ['close: destroy leaves the hold', LINK, `  function destroySession() {\n    clearHold();\n`, `  function destroySession() {\n`, HELD_CUT],
