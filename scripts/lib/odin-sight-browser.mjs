@@ -9,6 +9,8 @@ const dash = new URL('../../ops/ro-stack/dashboard/', import.meta.url);
 const COMMANDS = '/api/ro/agents/9/ownership/commands';
 export const WAIT_MS = 15000;
 const UNTIL_MS = Number(process.env.ODIN_SIGHT_WAIT_MS) || WAIT_MS;
+// Counts, not speed: a busy machine may take longer to get there, and a wait that runs out is no verdict on a count.
+const COUNT_WAIT_MS = 30000;
 
 export const LOOK = [0,0,0,0,0,0,0,0,0,0,0,0];
 export const self = () => ({id:20,kd:'pc',cls:0,x:10,y:10,dir:0,st:0,spd:150,opt:0,lv:1,look:LOOK,src:'sight'});
@@ -211,7 +213,7 @@ export async function openSightPage({storedOpen = false, sendFull = true, eyeInF
     await new Promise(resolve => fixture.server.close(resolve));
   };
   // Conditional wait: bounded, and a timeout fails with the condition's name.
-  const until = async (name, fn, timeout = UNTIL_MS) => {
+  const until = async (name, fn, timeout = countWork ? COUNT_WAIT_MS : UNTIL_MS) => {
     const deadline = Date.now() + timeout;
     let last;
     for (;;) {

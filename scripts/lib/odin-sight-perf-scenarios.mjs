@@ -3,8 +3,6 @@
 import assert from 'node:assert/strict';
 import {mob} from './odin-sight-browser.mjs';
 
-// Counts, not speed: a slow machine may take longer to reach the frames, so this wait is wider than the usual one.
-const FRAMES_WAIT_MS = 30000;
 const QUIET = {layout: 0, draw: 0, dom: 0, net: 0, timer: 0, raf: 0, parse: 0, encode: 0};
 const work = async s => (await s.probe()).work;
 function diff(after, before) {
@@ -16,7 +14,7 @@ function report(name, delta) {
 }
 async function frames(s, count, name) {
   const before = await work(s);
-  await s.until(`${count} eye frames`, async () => (await work(s)).ticks >= before.ticks + count, FRAMES_WAIT_MS);
+  await s.until(`${count} eye frames`, async () => (await work(s)).ticks >= before.ticks + count);
   return report(name, diff(await work(s), before));
 }
 async function packets(s, name, send) {
