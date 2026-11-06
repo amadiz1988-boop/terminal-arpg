@@ -602,6 +602,18 @@
     "kind": "前端需要"
   },
   {
+    "path": "odin-fx-data.generated.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-fx-engine.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-fx-gl.mjs",
+    "kind": "前端需要"
+  },
+  {
     "path": "odin-ground.js",
     "kind": "前端需要"
   },

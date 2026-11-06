@@ -4159,10 +4159,11 @@ function combatActorProfile(entity, facts) { return combatCueSinks?.profile(enti
 function combatSoundBuffer(file) {
   const context = combatAudioContext;
   if (!context) return null; // no user gesture yet: nothing is kept, the next cue asks again
-  return readClassicAsset(`${officialCombatSoundRoot}/${encodeURIComponent(file.toLowerCase())}`, { cache: 'default', decode: 'blob' })
+  const url = file.startsWith('/ro/client/fx/wav/') ? file : `${officialCombatSoundRoot}/${encodeURIComponent(file.toLowerCase())}`;
+  return readClassicAsset(url, { cache: 'default', decode: 'blob' })
     .then(blob => blob.arrayBuffer()).then(bytes => context.decodeAudioData(bytes));
 }
-function connectCombatCues(timeline, { createCombatAudio, createSoundOutput, createWeaponTypeOf }, { createCombatActProfile }, { createDamageFxView, damageFx, damageFxPanelPose, mountDamageFxGlyphs, damageFxPreviewFrames }) {
+function connectCombatCues(timeline, { createCombatAudio, createSoundOutput, createWeaponTypeOf, createEffectSound }, { createCombatActProfile }, { createDamageFxView, damageFx, damageFxPanelPose, mountDamageFxGlyphs, damageFxPreviewFrames }) {
   const diagnose = (metric, count, context) => globalThis.playerWebObservability?.record('BROWSER_RENDER_HEALTH', metric, count, 'count', context);
   const lookAsset = (kind, value, options) => { try { return window.roAssetResolver.lookAsset(kind, value, options); } catch { return { valid: false }; } };
   // ATTACK_ACT names a player by its block id, the account id; only the own look is known (state look, decision q5).
@@ -4177,7 +4178,7 @@ function connectCombatCues(timeline, { createCombatAudio, createSoundOutput, cre
     record(cue, { key: file, whenMs, requested: true });
     output.playAt(file, whenMs, position, cue);
   } } });
-  combatCueSinks = { profile: createCombatActProfile({ lookOf, weaponTypeOf: createWeaponTypeOf(lookAsset), diagnose }), preview: { motion: damageFx, pose: damageFxPanelPose, mount: mountDamageFxGlyphs, frames: damageFxPreviewFrames },
+  combatCueSinks = { effectSound: createEffectSound({ output, assets: globalThis.roOdinFxData?.assets }), profile: createCombatActProfile({ lookOf, weaponTypeOf: createWeaponTypeOf(lookAsset), diagnose }), preview: { motion: damageFx, pose: damageFxPanelPose, mount: mountDamageFxGlyphs, frames: damageFxPreviewFrames },
     damage: createDamageFxView({ document, now: () => performance.now(), requestFrame: cb => requestAnimationFrame(cb),
       logLayer: () => $('#damageFloatLayer'), settings: () => audioPrefs,
       // R2b/Q2: one cue has one destination; the mounted eye owns its actual scene projection.
@@ -4200,6 +4201,7 @@ void startCombatCues();
 function presentCombatCue(cue) {
   if (odinDamageView?.isOpen() && odinDamageView.acceptDamageCue?.(cue) === false) return;
   combatCueSinks?.damage.onCue(cue);
+  odinDamageView?.onCombatCue?.(cue);
 }
 function renderEventDelta(lines, reset = false) {
   const log = $('#log');
@@ -4883,6 +4885,8 @@ globalThis.roOdinEye?.mount({
   combatIdentity: () => ({ charId: lastState?.character?.charId, heroId: gameEntryBootstrap?.character?.accountId, session: globalThis.stateWriter?.token() }),
   clearDamage: () => combatCueSinks?.damage.clear(),
   onMount: view => { odinDamageView = view; },
+  fx: { diagnose: (code, detail) => globalThis.playerWebObservability?.record('BROWSER_RENDER_HEALTH', `odin_fx_${code.replaceAll('-', '_')}`, 1, 'count', { detail }) },
+  playEffect: (wav, tick, valid) => combatCueSinks?.effectSound.play(wav, tick, valid),
   selfId: () => gameEntryBootstrap?.character?.accountId,
   prepareHero: () => loadCharacterShowcase({ preload: false }),
   live: () => minimapLive,
