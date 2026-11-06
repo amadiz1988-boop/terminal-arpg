@@ -3,6 +3,29 @@ import assert from 'node:assert/strict';
 import {mob} from './odin-sight-browser.mjs';
 import {GAVE_UP_TEXT, LOST, clockAhead, crowd, runFor, sceneComes, stored, traces} from './odin-sight-lifecycle-scenarios.mjs';
 
+// Native's answer to the count-th post: receipt, eye on, and the base that ends the request.
+async function answerLast(s, count) {
+  await s.waitPosts(count);
+  s.receipt(s.posts[count - 1]);
+  s.eye(true);
+  s.base(0);
+  await s.waitOpen();
+  await s.until('the base ended the request', async () => (await s.diag()).request === null);
+}
+// The clock stands still: the first re-ask waits for the gap, the later ones join it.
+async function closeThrice(s) {
+  for (const reasks of [1, 2, 3]) {
+    s.eye(false);
+    await s.until(`re-ask ${reasks}`, async () => (await s.diag()).reasks === reasks && (await s.isOpen()) === false);
+    s.eye(true);
+    await s.waitOpen();
+  }
+}
+// In steps: the stream's watchdog must keep hearing Native.
+async function hearNative(s, steps) {
+  for (let step = 0; step < steps; step += 1) { s.full(undefined); await runFor(s, 10000); }
+}
+
 export const INTENT_SCENARIOS = [
   // --- MINOR-2 (R4): only the player's own close clears the stored intent. A Native close is its current state: the wanted eye asks again under M57.
   {name: 'Native closing a live stream\'s eye keeps the intent, asks once, and the scene comes back; the player\'s close clears it', deps: 'eye:later intent', async run(s) {
@@ -228,13 +251,7 @@ export const INTENT_SCENARIOS = [
     s.base(0);
     await s.waitOpen();
     await s.settled();
-    // The clock stands still: the first re-ask waits for the gap, the later ones join it.
-    for (const reasks of [1, 2, 3]) {
-      s.eye(false);
-      await s.until(`re-ask ${reasks}`, async () => (await s.diag()).reasks === reasks && (await s.isOpen()) === false);
-      s.eye(true);
-      await s.waitOpen();
-    }
+    await closeThrice(s);
     s.eye(false);
     await s.until('closed', async () => (await s.eyeState()).open === false);
     assert.equal(await s.notice(), GAVE_UP_TEXT);
@@ -283,4 +300,78 @@ export const INTENT_SCENARIOS = [
     assert.deepEqual(s.posts.map(row => row.on), [true, true]);
     assert.equal((await s.diag()).lossy, false);
   }},
+  {name: 'an eye off on an eye that never opened, receipt or not, is no close: no new on, and the hold stays', deps: 'eye:off answered hold', clock: true, async run(s) {
+    await clockAhead(s);
+    await s.click();
+    await s.waitPosts(1);
+    s.receipt(s.posts[0]);
+    s.base(0);
+    await s.until('base held', async () => (await s.diag()).held === 1);
+    s.eye(false);
+    await runFor(s, 600);
+    const diag = await s.diag();
+    assert.equal(diag.reasks, 0);
+    assert.equal(diag.held, 1);
+    assert.equal(s.posts.length, 1);
+    s.eye(true);
+    await s.waitOpen();
+    await s.settled();
+    assert.equal((await s.view()).blocked, false, 'the held base is the scene');
+    assert.equal(s.posts.length, 1);
+  }},
+  {name: 'the re-ask window ends at exactly 60 s', deps: 'eye:off limit', clock: true, async run(s) {
+    await clockAhead(s);
+    await s.click();
+    await answerLast(s, 1);
+    await closeThrice(s);
+    await runFor(s, 500);
+    await answerLast(s, 2);
+    await hearNative(s, 5);
+    s.full(undefined);
+    await runFor(s, 9500); // 500 + 5 x 10000 + 9500 since the window opened.
+    s.eye(false);
+    await s.until('picture closed', async () => (await s.isOpen()) === false);
+    const diag = await s.diag();
+    assert.equal(diag.reasks, 1, 'a window of its own');
+    assert.equal(diag.wanted, true);
+  }},
+  ...[
+    ['a new intent starts a re-ask window of its own', async s => {
+      await s.click();
+      await s.click();
+      await runFor(s, 500);
+      await answerLast(s, 3);
+    }],
+    ['a new stream starts a re-ask window of its own', async s => {
+      s.setAutoFull(true, {on: false});
+      s.dropStream();
+      await s.until('reconnected', async () => { await s.page.clock.runFor(1000); return s.streams() >= 2 && s.viewerCount() >= 1; });
+      await answerLast(s, 3);
+    }],
+  ].map(([name, renew]) => ({name, deps: 'eye:off limit', clock: true, async run(s) {
+    await clockAhead(s);
+    await s.click();
+    await answerLast(s, 1);
+    // The old window opens here.
+    s.eye(false);
+    await s.until('re-ask 1', async () => (await s.diag()).reasks === 1);
+    await runFor(s, 500);
+    await answerLast(s, 2);
+    await renew(s);
+    assert.equal((await s.diag()).reasks, 0);
+    await hearNative(s, 3);
+    // The new window opens here: the old one would run out inside it.
+    for (const count of [4, 5, 6]) {
+      s.eye(false);
+      await s.until('picture closed', async () => (await s.isOpen()) === false);
+      await runFor(s, 500);
+      await answerLast(s, count);
+    }
+    await hearNative(s, 3);
+    s.eye(false);
+    await s.until('picture closed', async () => (await s.isOpen()) === false);
+    assert.equal((await s.diag()).wanted, false, 'the fourth close of this window gives up');
+    assert.equal(await s.notice(), GAVE_UP_TEXT);
+    assert.equal(s.posts.length, 6);
+  }})),
 ];
