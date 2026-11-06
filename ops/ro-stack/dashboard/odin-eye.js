@@ -368,7 +368,7 @@
     }
     function revealRadius(t) {
       const f = st.field;
-      return ((shardTime(t) - st.t0 - 80) / 1000) * f.speed + 1; // 與 #log 遮罩的挖空前沿同半徑：地圖不跑在 LOG 玻璃底下
+      return ((shardTime(t) - st.t0) / 1000) * f.speed;
     }
     const breakT = (s) => st.t0 + (s.dist / st.field.speed + s.jit) * 1000;
     const fxLevel = () => (!st.opened && st.closeAt === null ? 0 : 1);
@@ -490,7 +490,8 @@
       const R = revealRadius(t);
       if (R <= 0) return;
       ctx.save();
-      if (R < f.maxDist + 40) { ctx.beginPath(); ctx.arc(f.corner.x, f.corner.y, R, 0, TAU); ctx.clip(); }
+      const front = Math.max(0, R - 0.08 * f.speed + 2); // 與 #log 遮罩的挖空前沿同半徑（多 2px 蓋住弧線反鋸齒）：地圖不跑在 LOG 玻璃底下
+      if (front < f.maxDist + 40) { ctx.beginPath(); ctx.arc(f.corner.x, f.corner.y, front, 0, TAU); ctx.clip(); }
       if (st.tex?.seam) ctx.drawImage(st.tex.seam, 0, 0);
       shardPath(ctx, f.revShards); ctx.clip();
       ctx.translate(f.win.x, f.win.y); ctx.scale(ZM, ZM);

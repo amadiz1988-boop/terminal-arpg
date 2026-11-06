@@ -9,7 +9,7 @@ const MUTANTS = [
   { name: 'edge-rim-removed', metric: 'edge', from: '    trace(shards.filter((s) => !s.rev)); g.stroke();', to: '' },
   { name: 'cap-self-stack-removed', metric: 'sliver', from: "    g.drawImage(full, 0, 0); // 三角形交點的光柵覆蓋率不滿，自疊一次補實", to: '' },
   { name: 'wall-outer-ring-removed', metric: 'strip', from: 'for (let i = 0; i < gw * gh; i++)\n      if (SIDE[i]) { wa[i * 4] = 21;', to: 'for (let i = 0; i < gw * gh; i++)\n      if (SIDE[i] && i >= gw && i < gw * (gh - 1) && i % gw && (i + 1) % gw) { wa[i * 4] = 21;' },
-  { name: 'map-front-ahead-of-log', metric: 'glass', from: 'return ((shardTime(t) - st.t0 - 80) / 1000) * f.speed + 1;', to: 'return ((shardTime(t) - st.t0) / 1000) * f.speed;' },
+  { name: 'map-front-ahead-of-log', metric: 'glass', from: 'const front = Math.max(0, R - 0.08 * f.speed + 2);', to: 'const front = R;' },
 ];
 
 let browser;

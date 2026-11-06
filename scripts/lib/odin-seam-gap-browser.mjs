@@ -114,7 +114,7 @@ async function classify({ data, band, share, STRIP_STEP }) {
       const inRev = rev[j + 3] === 255, isNear = near[j + 3] > 0, open = inRev && r < radius - 2;
       if (map) { out.mapPixels++; isMap[i] = 1; }
       // sliver：揭露區但在邊界的 LOG 側；edge：緊貼 LOG 鋸齒邊的帶；glass：LOG 玻璃蓋著的區域。
-      const cls = open && f.S(cx, cy) >= 1 ? 'sliver' : open && isNear ? 'edge' : revNear[j + 3] === 0 || r > radius + 2 ? 'glass' : null;
+      const cls = open && f.S(cx, cy) >= 1 ? 'sliver' : open && isNear ? 'edge' : revNear[j + 3] === 0 || r > radius + 3 ? 'glass' : null; // 前沿外 2px 是防 alpha 洞的搭接，再加 1px 反鋸齒
       if (!cls) continue;
       out[cls + 'Samples']++;
       if (map) { out[cls]++; if (out.examples.length < 6) out.examples.push([cls, Math.round(cx), Math.round(cy), px[j], px[j + 1], px[j + 2]]); }
