@@ -38,11 +38,15 @@ async function reachableLuckyFolder(page: Page, top: number, bottom: number) {
   await (await page.context().newCDPSession(page)).send('Emulation.setSafeAreaInsetsOverride', {insets: {top, bottom, left: 0, right: 0}});
   await openFolders(page);
   await page.locator('[data-group="guardians"]').click();
-  const last = page.locator('[data-group="culture:lucky-gods"]');
+  const last = page.locator('[data-group]').last();
   await last.scrollIntoViewIfNeeded();
   const row = await last.boundingBox(), nav = await page.locator('#gameNavigation').boundingBox();
   assert.ok(row && nav && row.y + row.height <= nav.y, 'the full last folder scrolls above the bottom navigation and safe area');
-  await last.click();
+  const list = await page.locator('.lobby-list:not([hidden])').boundingBox();
+  assert.ok(list && nav && list.y + list.height <= nav.y, 'the flyout itself stops above the bottom navigation and safe area');
+  const lucky = page.locator('[data-group="culture:lucky-gods"]');
+  await lucky.scrollIntoViewIfNeeded();
+  await lucky.click();
   assert.deepEqual(await page.locator('[data-show] .lobby-item-label').allTextContents(), gods.map(([, name]) => name));
 }
 
