@@ -16,7 +16,7 @@
   const RUNES = 'ᚠᚢᚦᚨᚱᚲᚷᚹᚺᚾᛁᛃᛇᛈᛉᛊᛏᛒᛖᛗᛚᛜᛞᛟ';
   const RF = '"Segoe UI Historic","Noto Sans Runic",serif';
   const PROTO_TOP = 326; // 原型 LOG 內容頂端的畫布 y；保留同一相位，讓 390 寬時邊界與原型一致
-  const CS = 24, RW_L = 34, RW_G = 52, FLOOR = -0.75, ZM = 2, CELL = 6, FEET = 18, DUR = 1600, CAP_RIM = 3;
+  const CS = 24, RW_L = 34, RW_G = 52, FLOOR = -0.75, ZM = 2, CELL = 6, FEET = 18, DUR = 1600;
   const STORAGE_KEY = 'ghostIsland.odinEye.open';
   const KILL_LINE = /^\[擊倒\]/;
   const sm = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
@@ -177,8 +177,7 @@
         sh[i * 4 + 3] = Math.min(255, b * 255);
       }
     // 下坡牆面：LOG 黑色材質往下延伸，到谷底變透明。含最外圈，否則面板邊緣留一條沒牆面的地圖。
-    for (let i = 0; i < gw * gh; i++)
-      if (SIDE[i]) { wa[i * 4] = 21; wa[i * 4 + 1] = 19; wa[i * 4 + 2] = 30; wa[i * 4 + 3] = 255 * Math.pow(cl((HF[i] - FLOOR) / (1 - FLOOR), 0, 1), 2.2); }
+    for (let i = 0; i < gw * gh; i++) if (SIDE[i]) { wa[i * 4] = 21; wa[i * 4 + 1] = 19; wa[i * 4 + 2] = 30; wa[i * 4 + 3] = 255 * Math.pow(cl((HF[i] - FLOOR) / (1 - FLOOR), 0, 1), 2.2); }
     for (const name of ['hi', 'sh', 'wall', 'glow']) parts[name][0].putImageData(parts[name][1], 0, 0);
     out.tint = makeCanvas(gw, gh);
     // 兩張獨立抗鋸齒遮罩不能當互補遮罩：原三角形向外搭接 2px 黑底，封住交界與頂點的次像素漏底。
@@ -197,42 +196,22 @@
         seam.putImageData(pixels, 0, 0);
       }
     }
-    capWall(field, out, makeCanvas);
+    root.roOdinEyeSeam?.capWall(field, out, makeCanvas); // 牆面封邊在 odin-eye-seam.js
     // 文字遮罩：未崩的碎片＝看得到 LOG（黑底與文字），崩掉的碎片＝挖空露出遊戲畫面。
     const mask = makeCanvas(field.W, field.H), mg = mask?.getContext?.('2d');
     if (mg) {
       mg.fillStyle = mg.strokeStyle = '#000'; mg.lineWidth = 2; mg.lineJoin = 'round';
-      mg.beginPath();
-      for (const s of field.shards) if (!s.rev) { mg.moveTo(s.p[0][0], s.p[0][1]); mg.lineTo(s.p[1][0], s.p[1][1]); mg.lineTo(s.p[2][0], s.p[2][1]); mg.closePath(); }
+      shardPath(mg, field.shards.filter((s) => !s.rev));
       mg.fill(); mg.stroke();
       try { out.maskUrl = mask.toDataURL('image/png'); } catch { out.maskUrl = ''; }
     }
     return out;
   }
 
-  // LOG 鋸齒邊走三角形、牆面走平滑輪廓，兩者之間會直接露出地圖。把「輪廓的 LOG 側」與「鋸齒邊外緣」
-  // 封成實心牆面、限制在崩掉的三角形內，烘進同一張牆面貼圖：每幀仍只畫一次。
-  function capWall(field, out, makeCanvas) {
-    const { W, H, gw, gh, q, DF, shards, revShards } = field;
-    const zone = makeCanvas(gw, gh), zg = zone?.getContext?.('2d');
-    const full = makeCanvas(W, H), g = full?.getContext?.('2d');
-    if (!zg || !g) return;
-    const img = zg.createImageData(gw, gh);
-    for (let i = 0; i < gw * gh; i++)
-      if (DF[i] > -2 * q) { img.data[i * 4] = 21; img.data[i * 4 + 1] = 19; img.data[i * 4 + 2] = 30; img.data[i * 4 + 3] = 255; }
-    zg.putImageData(img, 0, 0);
-    g.drawImage(zone, 0, 0, W, H);
-    const trace = (list) => { g.beginPath(); for (const s of list) { g.moveTo(s.p[0][0], s.p[0][1]); g.lineTo(s.p[1][0], s.p[1][1]); g.lineTo(s.p[2][0], s.p[2][1]); g.closePath(); } };
-    g.strokeStyle = '#15131e'; g.lineWidth = CAP_RIM * 2; g.lineJoin = 'round';
-    trace(shards.filter((s) => !s.rev)); g.stroke();
-    g.globalCompositeOperation = 'destination-in';
-    trace(revShards); g.fill();
-    g.globalCompositeOperation = 'source-over';
-    g.drawImage(full, 0, 0); // 三角形交點的光柵覆蓋率不滿，自疊一次補實
-    g.drawImage(out.wallTex, 0, 0, W, H);
-    out.wallTex = full;
+  function shardPath(ctx, list) {
+    ctx.beginPath();
+    for (const s of list) { ctx.moveTo(s.p[0][0], s.p[0][1]); ctx.lineTo(s.p[1][0], s.p[1][1]); ctx.lineTo(s.p[2][0], s.p[2][1]); ctx.closePath(); }
   }
-
   function beamIntensity(b, t) {
     const p = ((t + b.ph) % b.per) / b.per;
     let I = p < 0.3 ? Math.pow(Math.sin((p / 0.3) * Math.PI), 2) : 0;
@@ -264,10 +243,7 @@
     const ground = options.ground ?? root.roOdinGround?.create({ makeCanvas });
     let scene = null, timeline = null, damageActive = false, damageSince = Infinity, damageIdentity = '';
     if (options.timeline) void Promise.resolve(safe(options.timeline)).then(value => { timeline = value; }).catch(() => {});
-    function resetDamageWindow() {
-      damageActive = false; damageSince = Infinity;
-      safe(options.clearDamage);
-    }
+    function resetDamageWindow() { damageActive = false; damageSince = Infinity; safe(options.clearDamage); }
     function syncDamageWindow() {
       const identity = safe(options.combatIdentity);
       const key = JSON.stringify([identity?.charId, identity?.session, identity?.heroId]);
@@ -383,10 +359,7 @@
       log.style.maskSize = log.style.webkitMaskSize = value ? '100% 100%' : '';
       log.style.maskRepeat = log.style.webkitMaskRepeat = value ? 'no-repeat' : '';
     }
-    function revealRadius(t) {
-      const f = st.field;
-      return ((shardTime(t) - st.t0) / 1000) * f.speed;
-    }
+    const revealRadius = (t) => ((shardTime(t) - st.t0) / 1000) * st.field.speed;
     const breakT = (s) => st.t0 + (s.dist / st.field.speed + s.jit) * 1000;
     const fxLevel = () => (!st.opened && st.closeAt === null ? 0 : 1);
     function seedDebris() {
@@ -495,10 +468,6 @@
     }
     function safe(fn) { try { return typeof fn === 'function' ? fn() : null; } catch { return null; } }
 
-    function shardPath(ctx, list) {
-      ctx.beginPath();
-      for (const s of list) { ctx.moveTo(s.p[0][0], s.p[0][1]); ctx.lineTo(s.p[1][0], s.p[1][1]); ctx.lineTo(s.p[2][0], s.p[2][1]); ctx.closePath(); }
-    }
     function drawUnder(t, th) {
       const c = st.under, ctx = c?.getContext?.('2d'), f = st.field;
       if (!ctx) return;
@@ -634,6 +603,7 @@
     function fxFault(report, error) { try { report(error); } catch (failure) { root.console?.warn?.('Odin FX fault', failure); } }
     function visible() { return doc.visibilityState !== 'hidden' && st.layout.w > 0 && st.layout.h > 0; } // No layout read in frames or cues (RBL's render path reads no DOM).
     function laidOut() { measure(); return visible(); } // Only opening, ResizeObserver, visibilitychange and a kill line read layout.
+    function settleShards() { for (const s of st.field.shards) s.broken = s.rev; st.t0 = now() - st.field.collapseMs - DUR; motionAt = now(); motionValue = motionEnd(); motionRate = 1; }
     function pause() {
       resetDamageWindow();
       scene?.setActive(false);
@@ -642,16 +612,13 @@
       postEnd(); restoreTaken();
       st.flyers.length = st.dust.length = st.runes.length = 0;
       if (st.field) {
-        for (const s of st.field.shards) s.broken = s.rev;
-        st.t0 = now() - st.field.collapseMs - DUR;
-        motionAt = now(); motionValue = motionEnd(); motionRate = 1;
+        settleShards();
         for (const d of st.debris) d.born = breakT(d.s);
       }
       for (const c of [st.under, st.over, st.fx]) if (c) c.hidden = true;
       hideDamage();
       setMask('');
-      if (st.frame !== null) (options.cancelAnimationFrame ?? root.cancelAnimationFrame?.bind(root))?.(st.frame);
-      st.frame = null;
+      stopFrame();
     }
     function onVisibility() {
       if (!laidOut()) { pause(); return; }
@@ -679,6 +646,7 @@
       schedule();
     }
     function schedule() { if (!st.frame && raf) st.frame = raf(frame); }
+    function stopFrame() { if (st.frame !== null) (options.cancelAnimationFrame ?? root.cancelAnimationFrame?.bind(root))?.(st.frame); st.frame = null; }
     function onRows(records) {
       st.taken = st.taken.filter((span) => log.contains(span));
       if (!visible() || !st.opened) return;
@@ -707,9 +675,7 @@
             if (m.w > 40 && m.h > 40 && `${m.w}x${m.h}` !== st.size) { // 尺寸變了：先收完當前過場，不混用新網格與舊碎片
               if (st.closeAt !== null) { finishClose(); return; }
               restoreTaken(); postEnd(); prepare(); st.mask = null;
-              for (const s of st.field.shards) s.broken = s.rev;
-              st.t0 = now() - st.field.collapseMs - DUR;
-              motionAt = now(); motionValue = motionEnd(); motionRate = 1; seedDebris();
+              settleShards(); seedDebris();
             }
             prepare(); syncScene(); schedule();
           });
@@ -771,8 +737,7 @@
     }
     function finishClose() {
       fx?.clear();
-      if (st.frame !== null) (options.cancelAnimationFrame ?? root.cancelAnimationFrame?.bind(root))?.(st.frame);
-      st.frame = null;
+      stopFrame();
       st.opened = false; st.closeAt = null;
       syncScene();
       postEnd(); restoreTaken(); watch(false);

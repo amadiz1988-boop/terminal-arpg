@@ -300,6 +300,7 @@ const browserFiles = [
   "odin-entities.js",
   "odin-eye-damage.js",
   "odin-eye-post.js",
+  "odin-eye-seam.js",
   "odin-eye-text.js",
   "odin-eye.css",
   "odin-eye.js",

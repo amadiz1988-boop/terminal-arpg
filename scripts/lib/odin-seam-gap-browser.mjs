@@ -1,15 +1,21 @@
 /* eslint-disable no-undef -- page.evaluate bodies run in the page */
+/* oxlint-disable typescript/unbound-method, typescript/no-deprecated -- the counting hook wraps document.createElement itself */
 // G8L-211 真瀏覽器像素判定：LOG 鋸齒邊與奧丁牆面之間，不得直接看到地圖。
 // 地圖換成純洋紅，用像素「洋紅成分」判定；真 CSS、真按鈕、真 Canvas2D、手動時鐘（無 sleep）。
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 
 const dashboard = new URL('../../ops/ro-stack/dashboard/', import.meta.url);
 const read = file => fs.readFileSync(new URL(file, dashboard), 'utf8');
 export const productSource = () => read('odin-eye.js');
+export const seamSource = () => read('odin-eye-seam.js');
+export const indexSource = () => read('index.html');
+// 照 index.html 的載入清單：新檔漏掛 script 等於封邊沒上線，判定要跟著紅。
+export const eyeScripts = (html = indexSource()) => [...html.matchAll(/<script src="\/(odin-eye[^"?]*\.js)/g)].map(m => m[1]).filter(file => file !== 'odin-eye.js');
 // 看得到地圖的門檻：min(R,B)-G。正式畫面的地圖上有傷害層 62% 玻璃，純地圖約 92，20≈兩成地圖；主題色、牆面、LOG 玻璃與文字都低於此值。
 export const MAP_SHARE = 20;
 export const EDGE_BAND_CSS = 2;
@@ -40,7 +46,7 @@ function fixtureHtml(rows) {
     <main id="game" class="desktop"><section id="hunt" class="panel active" style="display:block">${combat}${lines}</div></section></section></main></body></html>`;
 }
 
-export async function seamPage(browser, viewport, { code = productSource(), rows = 28, stored = false } = {}) {
+export async function seamPage(browser, viewport, { code = productSource(), seam = seamSource(), scripts = eyeScripts(), rows = 28, stored = false } = {}) {
   const context = await browser.newContext({ viewport: { width: viewport.width, height: viewport.height }, deviceScaleFactor: viewport.scale, isMobile: viewport.mobile, hasTouch: viewport.mobile });
   const page = await context.newPage();
   const cdp = await context.newCDPSession(page);
@@ -80,7 +86,7 @@ export async function seamPage(browser, viewport, { code = productSource(), rows
       step(ms) { clock += ms; const due = [...queue.values()]; queue.clear(); for (const fn of due) fn(); },
     };
   }, stored);
-  for (const file of ['odin-eye-post.js', 'odin-eye-damage.js', 'odin-eye-text.js']) await page.addScriptTag({ content: read(file) });
+  for (const file of scripts) await page.addScriptTag({ content: file === 'odin-eye-seam.js' ? seam : read(file) });
   await page.addScriptTag({ content: code });
   await page.evaluate(() => { window.eye = window.roOdinEye.mount(window.fixture.options); });
   page.toggle = () => page.evaluate(() => document.getElementById('odinEyeToggle').click());
@@ -163,8 +169,8 @@ export async function measurePhase(page, name, evidenceDir, prefix) {
   return { phase: name, ...stats, layout: await page.evaluate(readLayout) };
 }
 
-export async function sweep(browser, viewport, { code, evidenceDir, label = 'run' } = {}) {
-  const page = await seamPage(browser, viewport, { code });
+export async function sweep(browser, viewport, { code, seam, scripts, evidenceDir, label = 'run' } = {}) {
+  const page = await seamPage(browser, viewport, { code, seam, scripts });
   const results = [];
   try {
     await page.toggle();
@@ -205,8 +211,8 @@ export function assertNoGap(rows) {
 }
 
 // 牆面封邊只准落在崩掉的三角形內：離崩掉區與隆起都夠遠的 LOG 玻璃，開眼前後不得變暗。
-export async function logGlassDarkened(browser, viewport, { code } = {}) {
-  const page = await seamPage(browser, viewport, { code, rows: 0 });
+export async function logGlassDarkened(browser, viewport, { code, seam } = {}) {
+  const page = await seamPage(browser, viewport, { code, seam, rows: 0 });
   try {
     const clip = await page.locator('#log').boundingBox();
     const closed = await page.screenshot({ clip });
@@ -232,6 +238,20 @@ export async function logGlassDarkened(browser, viewport, { code } = {}) {
       return { samples, darkened };
     }, [closed.toString('base64'), opened.toString('base64')]);
   } finally { await page.context().close(); }
+}
+
+// 拿不到畫布時 capWall 不動牆面貼圖：逐種缺畫布組合跑（不需瀏覽器），回傳每種結果。
+export function capWallWithoutCanvas(seam = seamSource()) {
+  const sandbox = {};
+  vm.runInNewContext(seam, sandbox);
+  const canvas = { getContext: () => ({}) }, noContext = { getContext: () => null };
+  const field = { W: 8, H: 8, gw: 4, gh: 4, q: 2, DF: new Float32Array(16), shards: [], revShards: [] };
+  return Object.entries({ none: [null, null], 'no-zone': [null, canvas], 'no-full': [canvas, null], 'no-zone-context': [noContext, canvas], 'no-full-context': [canvas, noContext] }).map(([name, canvases]) => {
+    const out = { wallTex: 'original' };
+    let call = 0, error = null;
+    try { sandbox.roOdinEyeSeam.capWall(field, out, () => canvases[call++]); } catch (err) { error = err.message; }
+    return { name, wallTex: out.wallTex, error };
+  });
 }
 
 export const launch = () => chromium.launch({ headless: true });

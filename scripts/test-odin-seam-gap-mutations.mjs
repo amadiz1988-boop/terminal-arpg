@@ -1,15 +1,38 @@
 // G8L-211：把修正逐行還原，真瀏覽器像素判定要紅。變異只在記憶體內，不寫進產品檔。
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { VIEWPORTS, assertNoGap, launch, logGlassDarkened, productSource, sweep } from './lib/odin-seam-gap-browser.mjs';
+import { VIEWPORTS, assertNoGap, capWallWithoutCanvas, eyeScripts, indexSource, launch, logGlassDarkened, productSource, seamSource, sweep } from './lib/odin-seam-gap-browser.mjs';
 
+const ZONE_LOOP = '    for (let i = 0; i < gw * gh; i++)\n';
+const ZONE_IF = "      if (DF[i] > -2 * q) { img.data[i * 4] = 21;";
+const RIM = '    trace(shards.filter((s) => !s.rev)); g.stroke();';
+
+// file 省略＝odin-eye.js；metric 省略＝任何判定紅都算殺（壞到開不了眼時紅的是樣本檢查）。
 const MUTANTS = [
-  { name: 'wall-cap-removed', metric: 'sliver', from: '    capWall(field, out, makeCanvas);', to: '' },
-  { name: 'contour-zone-removed', metric: 'sliver', from: '    g.drawImage(zone, 0, 0, W, H);', to: '' },
-  { name: 'edge-rim-removed', metric: 'edge', from: '    trace(shards.filter((s) => !s.rev)); g.stroke();', to: '' },
-  { name: 'cap-self-stack-removed', metric: 'sliver', from: "    g.drawImage(full, 0, 0); // 三角形交點的光柵覆蓋率不滿，自疊一次補實", to: '' },
-  { name: 'wall-outer-ring-removed', metric: 'strip', from: 'for (let i = 0; i < gw * gh; i++)\n      if (SIDE[i]) { wa[i * 4] = 21;', to: 'for (let i = 0; i < gw * gh; i++)\n      if (SIDE[i] && i >= gw && i < gw * (gh - 1) && i % gw && (i + 1) % gw) { wa[i * 4] = 21;' },
+  { name: 'wall-cap-call-removed', metric: 'sliver', from: '    root.roOdinEyeSeam?.capWall(field, out, makeCanvas); // 牆面封邊在 odin-eye-seam.js', to: '' },
+  { name: 'contour-zone-removed', file: 'seam', metric: 'sliver', from: '    g.drawImage(zone, 0, 0, W, H);', to: '' },
+  { name: 'edge-rim-removed', file: 'seam', metric: 'edge', from: RIM, to: '' },
+  { name: 'cap-self-stack-removed', file: 'seam', metric: 'sliver', from: '    g.drawImage(full, 0, 0); // 三角形交點的光柵覆蓋率不滿，自疊一次補實', to: '' },
+  { name: 'wall-outer-ring-removed', metric: 'strip', from: 'for (let i = 0; i < gw * gh; i++) if (SIDE[i]) { wa[i * 4] = 21;', to: 'for (let i = 0; i < gw * gh; i++) if (SIDE[i] && i >= gw && i < gw * (gh - 1) && i % gw && (i + 1) % gw) { wa[i * 4] = 21;' },
   { name: 'map-front-ahead-of-log', metric: 'glass', from: 'const front = Math.max(0, R - 0.08 * f.speed + 2);', to: 'const front = R;' },
+  // capWall 的每個判斷／比較：刪行＋改條件
+  // 不列 DF[i] > 0（拿掉 2q 重疊）：實測地圖成分只升 ≤4/255，低於 MAP_SHARE，判定抓不到；REPORT 列為存活。
+  { name: 'zone-loop-line-removed', file: 'seam', from: ZONE_LOOP, to: '' },
+  { name: 'zone-loop-stops-at-first-row', file: 'seam', metric: 'sliver', from: ZONE_LOOP, to: '    for (let i = 0; i < gw; i++)\n' },
+  { name: 'zone-if-line-removed', file: 'seam', metric: 'the wall', from: ZONE_IF, to: '      { img.data[i * 4] = 21;' },
+  { name: 'zone-if-inverted', file: 'seam', from: ZONE_IF, to: '      if (DF[i] < -2 * q) { img.data[i * 4] = 21;' },
+  { name: 'zone-if-threshold-sign', file: 'seam', metric: 'sliver', from: ZONE_IF, to: '      if (DF[i] > 2 * q) { img.data[i * 4] = 21;' },
+  { name: 'rim-filter-removed', file: 'seam', metric: 'islands', from: RIM, to: '    trace(shards); g.stroke();' },
+  { name: 'rim-filter-inverted', file: 'seam', metric: 'islands', from: RIM, to: '    trace(shards.filter((s) => s.rev)); g.stroke();' },
+];
+
+// 沒畫布的防呆，紅點在 capWallWithoutCanvas（不需瀏覽器）。
+const GUARD = '    if (!zg || !g) return;\n';
+const GUARD_MUTANTS = [
+  { name: 'canvas-guard-line-removed', to: '' },
+  { name: 'canvas-guard-only-zone', to: '    if (!zg) return;\n' },
+  { name: 'canvas-guard-only-full', to: '    if (!g) return;\n' },
+  { name: 'canvas-guard-and', to: '    if (!zg && !g) return;\n' },
 ];
 
 let browser;
@@ -17,26 +40,50 @@ before(async () => { browser = await launch(); });
 after(async () => { await browser?.close(); });
 
 const source = productSource().replaceAll('\r\n', '\n');
+const seam = seamSource().replaceAll('\r\n', '\n');
 const viewport = VIEWPORTS.find(v => v.name === 'iphone-user-shot');
 
 test('unmutated product passes the same check', { timeout: 60000 }, async () => {
-  assertNoGap(await sweep(browser, viewport, { code: source }));
+  assertNoGap(await sweep(browser, viewport, { code: source, seam }));
 });
 
 for (const mutant of MUTANTS) {
-  test(`${mutant.name} is killed by ${mutant.metric}`, { timeout: 60000 }, async () => {
-    assert.equal(source.split(mutant.from).length - 1, 1, 'mutation anchor drift: ' + mutant.name);
-    const rows = await sweep(browser, viewport, { code: source.replace(mutant.from, () => mutant.to) });
-    assert.throws(() => assertNoGap(rows), err => err.code === 'ERR_ASSERTION' && err.message.includes(`${mutant.metric} `), `${mutant.name} survived`);
+  const killedBy = mutant.metric ?? 'any check';
+  test(`${mutant.name} is killed by ${killedBy}`, { timeout: 60000 }, async () => {
+    const text = mutant.file === 'seam' ? seam : source;
+    assert.equal(text.split(mutant.from).length - 1, 1, 'mutation anchor drift: ' + mutant.name);
+    const mutated = text.replace(mutant.from, () => mutant.to);
+    const rows = await sweep(browser, viewport, mutant.file === 'seam' ? { code: source, seam: mutated } : { code: mutated, seam });
+    assert.throws(() => assertNoGap(rows), err => err.code === 'ERR_ASSERTION' && (!mutant.metric || err.message.includes(`${mutant.metric} `)), `${mutant.name} survived`);
     console.log(`KILLED ${mutant.name}`);
   });
 }
 
 test('cap-triangle-clip-removed is killed by the LOG glass check', { timeout: 60000 }, async () => {
-  const from = "    trace(revShards); g.fill();";
-  assert.equal(source.split(from).length - 1, 1, 'mutation anchor drift: cap-triangle-clip-removed');
-  assert.equal((await logGlassDarkened(browser, viewport, { code: source })).darkened, 0, 'unmutated glass must stay clean');
-  const stats = await logGlassDarkened(browser, viewport, { code: source.replace(from, () => '') });
+  const from = '    trace(revShards); g.fill();';
+  assert.equal(seam.split(from).length - 1, 1, 'mutation anchor drift: cap-triangle-clip-removed');
+  assert.equal((await logGlassDarkened(browser, viewport, { code: source, seam })).darkened, 0, 'unmutated glass must stay clean');
+  const stats = await logGlassDarkened(browser, viewport, { code: source, seam: seam.replace(from, () => '') });
   assert.ok(stats.darkened > 1000, 'cap-triangle-clip-removed survived: ' + JSON.stringify(stats));
   console.log('KILLED cap-triangle-clip-removed');
+});
+
+for (const mutant of GUARD_MUTANTS) {
+  test(`${mutant.name} is killed by the no-canvas check`, () => {
+    assert.equal(seam.split(GUARD).length - 1, 1, 'mutation anchor drift: ' + mutant.name);
+    assert.ok(capWallWithoutCanvas(seam).every(row => row.wallTex === 'original' && !row.error), 'unmutated guard must pass');
+    const rows = capWallWithoutCanvas(seam.replace(GUARD, () => mutant.to));
+    assert.ok(rows.some(row => row.wallTex !== 'original' || row.error), `${mutant.name} survived`);
+    console.log(`KILLED ${mutant.name}`);
+  });
+}
+
+test('seam-script-tag-removed: index.html without the tag ships no wall cap', { timeout: 60000 }, async () => {
+  const tag = '<script src="/odin-eye-seam.js" defer></script>';
+  const index = indexSource();
+  assert.equal(index.split(tag).length - 1, 1, 'mutation anchor drift: seam-script-tag-removed');
+  assert.ok(eyeScripts(index).includes('odin-eye-seam.js'), 'index.html must load the seam file');
+  const rows = await sweep(browser, viewport, { code: source, seam, scripts: eyeScripts(index.replace(tag, '')) });
+  assert.throws(() => assertNoGap(rows), err => err.code === 'ERR_ASSERTION' && err.message.includes('sliver '), 'seam-script-tag-removed survived');
+  console.log('KILLED seam-script-tag-removed');
 });
