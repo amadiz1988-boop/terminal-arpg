@@ -409,7 +409,7 @@ export function filmStage(scene, {film, timing: T, ambient = 'pre-shock', music 
       const onFrame = (_now, meta) => { const time = syncPlayback() ? meta.mediaTime : 0; frontTime = time; followFocus(time); if (front) showFront(time); vfcId = video.requestVideoFrameCallback(onFrame); };
       vfcId = video.requestVideoFrameCallback(onFrame);
     } else video.addEventListener('timeupdate', read);
-    const setStuck = on => { if (!impactOn() || filmStuck === on) return; filmStuck = on; stuckAt = video.currentTime; read(); };
+    const setStuck = on => { if (!impactOn()) return; filmStuck = on; stuckAt = video.currentTime; read(); };
     for (const type of ['waiting', 'stalled', 'error']) video.addEventListener(type, () => setStuck(true));
     for (const type of ['playing', 'canplay']) video.addEventListener(type, () => setStuck(false));
     video.addEventListener('seeked', () => { filmStuck = false; read(); });

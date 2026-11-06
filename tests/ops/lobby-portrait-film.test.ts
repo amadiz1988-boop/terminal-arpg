@@ -15,8 +15,9 @@ const recorder = (): Ctx => {
     (ctx.log[name] ??= []).push(args);
     if (name === 'drawImage' || name === 'fill') ctx.paints.push({op: name, alpha: ctx.globalAlpha, composite: ctx.globalCompositeOperation, style});
   };
-  ctx.createRadialGradient = () => {
+  ctx.createRadialGradient = (...args: unknown[]) => {
     ctx.counts.createRadialGradient = (ctx.counts.createRadialGradient ?? 0) + 1;
+    (ctx.log.createRadialGradient ??= []).push(args);
     const stops: string[] = [];
     return {stops, addColorStop: (_at: number, colour: string) => { stops.push(colour); ctx.fills.push(colour); }};
   };
@@ -710,6 +711,16 @@ describe('drawFilmFx, what each draw is', () => {
     expect(ctx.log.moveTo[0]).toEqual([0, 0]);
     expect(ctx.log.arc[0].slice(0, 2)).toEqual([0, 0]);
   });
+  it('a ray lights from 20 px out to three quarters of the screen diagonal', () => {
+    const [inner, outer] = [fxFrame(12.3).log.createRadialGradient[0][2], fxFrame(12.3).log.createRadialGradient[0][5]] as number[];
+    expect(inner).toBe(20);
+    expect(outer).toBeCloseTo(Math.hypot(390, 844) * 0.75, 6);
+  });
+  it('the burst fades with its own time, 1.5 s in at 20%', () => {
+    const {fills} = fxFrame(12.2 + 1.5);
+    expect(fills.filter(fill => /^rgba\(235,240,255,0\.2\d*\)$/.test(fill)).length).toBe(BURST.filter(piece => piece[3] < 0.65).length);
+    expect(fills.filter(fill => /^rgba\(255,245,230,0\.2\d*\)$/.test(fill)).length).toBe(BURST.filter(piece => piece[3] >= 0.65).length);
+  });
   it('65% of the burst is the main colour, the rest the accent', () => {
     const theme = {main: [10, 20, 30], accent: [200, 100, 50]} as unknown as typeof FX_THEME, ctx = fxFrame(12.3, {theme});
     const count = (rgb: string) => ctx.fills.filter(fill => fill === 'rgba(' + rgb + ',1)').length;   // alpha 1 this early
@@ -790,6 +801,11 @@ describe('the stage, what the first pass left unwatched', () => {
     const ctx = part('lobby-film-fx')!.ctx!;
     expect(ctx.log.translate[0][0]).toBeCloseTo((1280 - FRAME_W) / 2 + 0.55 * FRAME_W, 6);
     expect(ctx.log.translate[0][1]).toBeCloseTo(0.28 * 720, 6);
+  });
+  it('a covering frame has no offset of its own: the rays start from the centred shock face', () => {
+    const {at, part} = mount();
+    at(14);
+    expect(part('lobby-film-fx')!.ctx!.log.translate[0][0]).toBeCloseTo(195, 1);
   });
   it('a sub-pixel vertical overflow is counted: the rays stay on the face', () => {
     const point = [0.55, 0.8], W = FRAME_W + 0.4, h = W * 1246 / 720;
@@ -981,6 +997,13 @@ describe('the motes across a loop', () => {
       expect(Math.min(Math.abs(y - before[i][1]), 844 - Math.abs(y - before[i][1]))).toBeLessThan(5);
     });
     expect(moved).not.toEqual(before);
+  });
+  it('a seek forward is not drift either', () => {
+    const {at, part} = mount();
+    at(1); at(1.05);
+    const before = positions(part);
+    at(5);
+    expect(positions(part)).toEqual(before);
   });
   it('a turn back under a window leaves them where they are as well', () => {
     const {at, part} = mount({shockPolicy: () => false});
