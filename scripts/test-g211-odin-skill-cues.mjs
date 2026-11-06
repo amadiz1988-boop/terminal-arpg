@@ -134,7 +134,7 @@ const LATIN_OK = ['HP', 'SP', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 
 test('S15-M3 every shouted name: Latin letters only from the allowed list, no bracketed English note', () => {
   assert.deepEqual([...tables.nameLatinAllowed], LATIN_OK, 'the generator allows exactly the ruled list');
   for (const [id, name] of Object.entries(tables.names)) {
-    const words = name.match(/[A-Za-z]+/g) ?? [];
+    const words = name.normalize('NFKC').match(/\p{Script=Latin}+/gu) ?? [];
     for (const word of words) assert.ok(LATIN_OK.includes(word), `skill ${id} "${name}" has "${word}"`);
     assert.doesNotMatch(name, /[(（][^()（）]*[A-Za-z]/, `skill ${id} "${name}" keeps a bracketed English note`);
     assert.equal(name, name.trim(), `skill ${id} name is trimmed`);
@@ -420,6 +420,33 @@ test('S15-M2 motion order: damage rows, then motion, then release / table effect
   assert.deepEqual(list, ['beforeHitEffectId', 'motionEffect', 'effectId'], 'SKILL 84: before-hit, motion 12, then the :1733 table effect');
 });
 
+test('R2-m3 motion order with damage rows: damage caster, damage target, then motion, then release / table effects (Entity.js:1728-1729,1733)', () => {
+  // Real row 8208 (SkillEffect.js): hit rows, damageEffectIdOnTarget, release; its motion is the default 16 (SkillMotionEffect.js:384).
+  const real = of(cues(sklPacket({ sk: 8208, ty: 6 })), 'effect').map(cue => cue.slot);
+  assert.deepEqual(real, ['hitEffectId', 'hitEffectId', 'damageEffectIdOnTarget', 'motionEffect', 'releaseEffectId']);
+  // Injected damage rows on SKILL 84 (motion 12, a different id than the default): the order must not depend on the motion id.
+  const injected = { ...tables, effects: { ...tables.effects, 84: { ...tables.effects[84], damageEffectIdOnCaster: 3, damageEffectIdOnTarget: 4 } } };
+  const list = of(cues(sklPacket({ sk: 84, ty: 6 }), { tables: injected }), 'effect').map(cue => [cue.slot, cue.effectId]);
+  assert.deepEqual(list.map(item => item[0]), ['beforeHitEffectId', 'damageEffectIdOnCaster', 'damageEffectIdOnTarget', 'motionEffect', 'effectId']);
+  assert.equal(list.find(item => item[0] === 'motionEffect')[1], 12);
+});
+
+test('R2-M1 injected tables: inherited keys are not rows; a null / undefined row is the same for every event (EffectManager.js:1247 SkillEffect[skillId])', () => {
+  const inherited = { tables: { ...tables, effects: Object.create({ 900: { hitEffectId: 1, effectId: 2, groundEffectIdByLevel: [3] } }) }, scope: [1, 2, 3] };
+  const slotsOf = (event, extra) => of(cues(event, extra), 'effect').map(cue => cue.slot);
+  assert.deepEqual(slotsOf(sklPacket({ sk: 900 }), inherited), ['motionEffect'], 'skl: no row -> only the motion effect of the packet');
+  assert.deepEqual(slotsOf({ e: 'use', at: 0, s: 1, t: 2, sk: 900, val: 0, ok: 1 }, inherited), [], 'use: no row');
+  assert.deepEqual(slotsOf({ e: 'gnd', at: 0, s: 1, sk: 900, lv: 1, x: 1, y: 1 }, inherited), [], 'gnd: no row');
+  // An own key holding null / undefined is a row that is not an object: use and gnd treat it as "no row" (`if (entry`, `if (!entry)`),
+  // skl reads entry.hitEffectOnce on it and throws TypeError (the original code path; production tables never hold such a row, the Legacy undefined row 8217 is dropped by JSON).
+  for (const row of [null, undefined]) {
+    const injectedRow = { tables: { ...tables, effects: { 900: row } }, scope: [1, 2, 3] };
+    assert.deepEqual(slotsOf({ e: 'use', at: 0, s: 1, t: 2, sk: 900, val: 0, ok: 1 }, injectedRow), [], `use ${row}`);
+    assert.deepEqual(slotsOf({ e: 'gnd', at: 0, s: 1, sk: 900, lv: 1, x: 1, y: 1 }, injectedRow), [], `gnd ${row}`);
+    assert.throws(() => cues(sklPacket({ sk: 900 }), injectedRow), TypeError, `skl ${row}`);
+  }
+});
+
 test('S15-m1 damage test is truthy like Entity.js:1673 (a negative damage still hits; 0, undefined, NaN do not)', () => {
   const hit = patch => of(cues(sklPacket({ sk: SK.SM_BASH, ty: 0, ...patch })), 'effect').filter(cue => cue.slot === 'hitEffectId').length;
   assert.equal(hit({ dmg: 40 }), 2);
@@ -555,6 +582,27 @@ test('S15-M3 generator: bracketed Latin note is dropped, HP / II pass, any other
       assert.notEqual(runGenerator(lower, '--write').status, 0, 'HPx is not the allowed word HP');
     } finally { rmSync(lower, { recursive: true, force: true }); }
   } finally { globalThis.roOdinSkillTables = tables; rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('R2-m2 generator: names are judged after NFKC by Script=Latin (full-width, accented, bracketed full-width stop; Roman numeral passes)', { skip: !hasLegacy }, () => {
+  const nameOf = (id, text) => {
+    const dir = scratchRepo(entries => { entries[0].zhHantName = text; });
+    try {
+      const run = runGenerator(dir, '--write');
+      const out = join(dir, 'ops/ro-stack/dashboard/odin-skill-tables.generated.js');
+      if (run.status !== 0) return { rc: run.status, written: existsSync(out), stderr: run.stderr };
+      return { rc: 0, name: JSON.parse(/freeze\((\{[\s\S]*\})\);\n\}\)\(\);/.exec(readFileSync(out, 'utf8'))[1]).names[id] };
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+  };
+  const id = JSON.parse(readFileSync(join(repoRoot, 'docs/ro-asset-index/skills.json'), 'utf8')).entries[0].skillId;
+  for (const text of ['測試ＡＢＣ', '測試é', '測試Ｈ（Ｐ）', '測試Ｆｏｏ']) {
+    const run = nameOf(id, text);
+    assert.notEqual(run.rc, 0, `${text} must stop the generator`);
+    assert.equal(run.written, false, `${text}: nothing written`);
+  }
+  assert.deepEqual(nameOf(id, '測試Ⅱ'), { rc: 0, name: '測試Ⅱ' }, 'a Roman numeral (NFKC -> II) is on the allowed list');
+  assert.deepEqual(nameOf(id, '測試HP'), { rc: 0, name: '測試HP' });
+  assert.deepEqual(nameOf(id, '測試（ＢＵＹＩＮＧ）'), { rc: 0, name: '測試' }, 'a full-width Latin note in full-width brackets is dropped like an ASCII one');
 });
 
 test('S15-m5 --check also fails when only EffectManager.js, Engine Skill.js or any DB/Skills/Skill*.js changes', { skip: !hasLegacy }, () => {

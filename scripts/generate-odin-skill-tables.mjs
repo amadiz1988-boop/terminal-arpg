@@ -23,8 +23,11 @@ const SOURCES = ['DB/Skills/SkillEffect.js', 'DB/Skills/SkillAction.js', 'DB/Ski
 // The cue layer's rules also come from Renderer/EffectManager.js (spamSkill*) and every DB/Skills/Skill*.js: all are hashed, so a Legacy change there fails --check.
 const skillDbFiles = () => readdirSync(`${src}/DB/Skills`).filter(name => /^Skill.*\.js$/.test(name)).sort().map(name => `DB/Skills/${name}`);
 // Players never see English (work order rule 4). A bracketed note with Latin letters is dropped; these game-standard writings stay.
+// Latin is judged after NFKC (full-width ＡＢＣ, Ⅱ become plain letters) by the Unicode Script=Latin property, not by ASCII [A-Za-z].
 const LATIN_ALLOWED = ['HP', 'SP', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
-const LATIN_NOTE = /\s*[(（][^()（）]*[A-Za-z][^()（）]*[)）]/g;
+const LATIN = /\p{Script=Latin}+/gu;
+const LATIN_NOTE = /\s*[(（][^()（）]*[)）]/g;
+const dropLatinNote = text => text.replace(LATIN_NOTE, note => /\p{Script=Latin}/u.test(note.normalize('NFKC')) ? '' : note);
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');
 const fail = message => { throw new Error(`generate-odin-skill-tables: ${message}`); };
 
@@ -122,9 +125,9 @@ export async function build() {
   const skills = JSON.parse(readFileSync(join(repo, NAMES), 'utf8')).entries;
   const names = {};
   for (const entry of skills) {
-    const name = (entry.zhHantName ?? '').replace(LATIN_NOTE, '').trim();
+    const name = dropLatinNote(entry.zhHantName ?? '').trim();
     if (!/\p{Script=Han}/u.test(name)) fail(`skill ${entry.skillId} has no Chinese name`);
-    const stray = (name.match(/[A-Za-z]+/g) ?? []).filter(word => !LATIN_ALLOWED.includes(word));
+    const stray = (name.normalize('NFKC').match(LATIN) ?? []).filter(word => !LATIN_ALLOWED.includes(word));
     if (stray.length > 0) fail(`skill ${entry.skillId} name "${name}" has Latin letters ${stray.join(',')} outside the allowed list ${LATIN_ALLOWED.join(' ')}`);
     names[entry.skillId] = name;
   }
