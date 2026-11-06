@@ -48,6 +48,14 @@ const pageScript = `
   ${extract('combatSoundBuffer')}
   ${extract('connectCombatCues')}
   ${extract('presentCombatCue')}
+  ${extract('playCombatSound')}
+  // The interface sound host: one key, its decoded buffer ready, as prepareCombatAudio leaves it.
+  const combatSounds = { flyWing: {} }, combatAudioBuffers = new Map();
+  const prepareCombatAudio = async key => {
+    combatAudioBuffers.set(key, await combatAudioContext.decodeAudioData(wavBytes().buffer));
+    return {};
+  };
+  globalThis.playInterfaceSound = () => playCombatSound('flyWing', 0, '', 0, .72);
   const mountOptions = {
     ${mountLine(/^\s*onMount: .*$/m)}
     ${mountLine(/^\s*playEffect: .*$/m)}
@@ -77,7 +85,6 @@ const pageScript = `
     f.mobSound = () => { const t = f.nextT(); f.emit({ kind: 'sound', t, motionAt: t, entity: ${MOB}, file: 'poring_attack.wav', action: 2, frame: 1 }); };
     f.hit = () => { const t = f.nextT(); f.emit({ kind: 'hit', t, entity: ${MOB}, damage: 9, facts: { s: ${SELF}, t: ${MOB}, sk: 'pc', tk: 'mob', ty: 0 } }); };
     f.effect = () => f.eye.effect(1, ${MOB}, f.nextT(), false);
-    f.started = key => f.reports.filter(report => report.key === key || key === undefined);
     return true;
   };
 `;
@@ -209,6 +216,15 @@ withPage('S17 faults: real decode failure, a suspended context and a broken view
   assertGain(await played(page, () => f.mobSound()), .5, 'view null');
   await page.evaluate(() => { f.viewNull = false; });
   assertGain(await played(page, () => f.mobSound()), .4125, 'view back');
+});
+
+withPage('S17 interface sounds keep their fixed gain and never ask the view, with the eye open and closed', async page => {
+  await openEye(page);
+  const calls = await page.evaluate(() => f.viewCalls);
+  assertGain(await played(page, () => playInterfaceSound()), .36, 'fly wing: volume 0.5 x its own 0.72, eye open');
+  await closeEye(page);
+  assertGain(await played(page, () => playInterfaceSound()), .36, 'eye closed');
+  assert.equal(await page.evaluate(() => f.viewCalls), calls);
 });
 
 withPage('S17 no new frame work: an open eye with no sound never asks the view across real frames', async page => {
