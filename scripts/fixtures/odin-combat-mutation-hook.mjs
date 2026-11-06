@@ -10,7 +10,7 @@ const variants={
   'scene-dispose-late':['odin-eye.js','value?.destroy?.();',''],
   'scene-dispose-repeat':['odin-eye.js','      if (st.destroyed) return;',''],
   skill:['odin-combat-scene.mjs'," ?? (motion.action==='skill' ? monster?.actions?.attack : null)",''],
-  'reverse-open':['odin-eye.js',"st.opened = true; st.closeAt = null; win.dataset.odinEye = 'open'; syncScene(); schedule();","st.opened = true; st.closeAt = null; win.dataset.odinEye = 'open'; schedule();"],
+  'reverse-open':['odin-eye.js',"st.opened = true; st.closeAt = null; win.dataset.odinEye = 'open'; prepare(); syncScene(); schedule();","st.opened = true; st.closeAt = null; win.dataset.odinEye = 'open'; prepare(); schedule();"],
   'own-hit':['app.js','    presentCombatCue(next);',''],
   'double-number':['odin-combat-view.mjs','// Numbers have one outlet:',"for(const hit of frame.hits)ctx.fillText(hit.text,hit.x,hit.y); // Numbers have one outlet:"],
   'damage-window':['app.js','  if (odinDamageView?.isOpen() && odinDamageView.acceptDamageCue?.(cue) === false) return;',''],
