@@ -332,7 +332,8 @@
         const p = projectDamage(held ?? entity, offset);
         return p && { x: p.x / ZM, y: p.y / ZM, held: held ?? p.held };
       },
-      playEffect: (wav, tick, valid) => options.playEffect?.(wav, tick, () => st.opened && visible() && valid()),
+      playEffect: (wav, tick, valid, cell) => options.playEffect?.(wav, tick, () => st.opened && visible() && valid(), cell),
+      soundCell: entity => options.soundCell?.(entity) ?? null,
     });
     // #log 遮罩：靜態碎片遮罩 ∪ 震波前沿外圈；崩解中前沿往外推、復原時往內收。
     function applyMask(t) {
@@ -785,7 +786,7 @@
         && (!options.timeline || Date.parse(cue.occurredAt) + (timeline?.offset() ?? 0) >= damageSince),
       projectDamage,
       onCombatCue: cue => { try { if (st.opened && visible() && !st.destroyed) fx?.onCue(cue); } catch (error) { fxFault(fx.cueFailed, error); } },
-      effect: (id, entity, tick = now(), related = false) => st.opened && visible() && !st.destroyed ? fx?.spawn(id, entity, tick, related) ?? 0 : 0,
+      effect: (id, entity, tick = now(), related = false, position, groundCell) => st.opened && visible() && !st.destroyed ? fx?.spawn(id, entity, tick, related, position, groundCell) ?? 0 : 0,
       fxStats: () => fx?.stats() ?? { enabled: false, active: 0, dropped: 0 },
       state: () => ({ open: st.opened || st.wanted, phase: st.closeAt !== null ? 'closing' : st.opened ? 'open' : 'closed', running: st.frame !== null, observing: st.observer !== null, revealRatio: st.field?.revealRatio ?? 0, taken: st.taken.length, frames: st.frames }),
       field: () => st.field,

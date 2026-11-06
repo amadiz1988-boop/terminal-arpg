@@ -28,7 +28,7 @@
   const point = p => p && Number.isFinite(p.x) && Number.isFinite(p.y);
 
   function create(options = {}) {
-    const { project = () => null, cell = 1, selfId = () => null, playEffect = () => {}, diagnose = () => {},
+    const { project = () => null, cell = 1, selfId = () => null, playEffect = () => {}, soundCell = () => null, diagnose = () => {},
       random = Math.random, now = () => globalThis.performance?.now?.() ?? Date.now() } = options;
     const data = options.data ?? globalThis.roOdinFxData ?? { effects: {}, assets: {} };
     const active = [], free = [], kinds = new Map(), cache = new Map(), failures = new Map(), events = new Map(), hits = new Map(), diagnostics = new Set(), anchorKeys = [], anchorPoints = [], anchorSpots = [];
@@ -324,7 +324,7 @@
       instance.failed = true; report('missing-str', instance.effectId);
     }
     const pickName = (name, choice) => { const text = String(name); return text.includes('%d') ? text.replaceAll('%d', String(choice)) : text; };
-    function spawn(effectId, entity, startTick = now(), relatedToSelf = false, position) {
+    function spawn(effectId, entity, startTick = now(), relatedToSelf = false, position, groundCell) {
       if (!enabled() || !Number.isFinite(startTick) || startTick + LIMIT.lifetime <= now()) return 0;
       const missing = missingByEffect.get(String(effectId));
       if (missing) {
@@ -357,7 +357,7 @@
             // RBL Renderer/EffectManager.js:725-741: the sound is scheduled with the effect and knows nothing of its textures or lifetime.
             if (d.wav) {
               const gen = generation, when = startTick + num(d.timeBetweenDupli, 200) * n + num(d.delayWav);
-              playEffect(pickName(d.wav, choice), when, () => enabled() && gen === generation);
+              playEffect(pickName(d.wav, choice), when, () => enabled() && gen === generation, groundCell ?? (() => soundCell(entity)));
             }
             if (d.type === 'STR') selectStr(instance, choice); else prepareSprite(instance, n, choice);
           } catch (error) { retire(instance); throw error; } // The pool and its references survive a broken cue.

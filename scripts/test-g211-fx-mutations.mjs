@@ -375,7 +375,7 @@ const mutations = [
     edits: [['  odinDamageView?.onCombatCue?.(cue);\n', '']] },
   { name: 'app-play-effect-disconnected', file: app, via: 'read',
     test: 'FX real app cue wiring critical ty10 reaches ef_hit2 once through shared volume and mute',
-    edits: [['combatCueSinks?.effectSound.play(wav, tick, valid)', 'void [wav, tick, valid]']] },
+    edits: [['combatCueSinks?.effectSound.play(wav, tick, valid, cell)', 'void [wav, tick, valid, cell]']] },
   // Second review of #577. The observatory's catalog and the timeline's trace are reached through the real client and ingest.
   ...['odin_fx_asset_load', 'odin_fx_asset_load_exhausted', 'odin_fx_asset_load_timeout', 'odin_fx_context_lost', 'odin_fx_evict', 'odin_fx_frame_error', 'odin_fx_webgl2'].map(metric => ({ name: `catalog-drops-${metric}`, file: observatory,
     test: 'FX every diagnostic the engine can send is accepted by the real server ingest', edits: [[metric === 'odin_fx_webgl2' ? "'odin_fx_undefined_effect', 'odin_fx_webgl2'" : `'${metric}', `, metric === 'odin_fx_webgl2' ? "'odin_fx_undefined_effect'" : '']] })),

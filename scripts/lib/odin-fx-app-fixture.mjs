@@ -88,6 +88,6 @@ export function attachOdinApp(h, { soundVolume = 80, master = .5, soundView, loo
   h.sink.timeline = exported.mountOptions.diagnose; // and the timeline's its createCombatLog option
   exported.connect(h.timeline, combatAudio, combatProfile, damageFx, soundView);
   const fxUrl = realData.assets['data/wav/effect/ef_hit2.wav'];
-  return { prefs, urls, starts, gains, reports, forwarded, fxUrl, telemetry, fxRecords: () => records.filter(([, metric]) => metric.startsWith('odin_fx_')),
+  return { prefs, urls, starts, gains, reports, forwarded, fxUrl, telemetry, records, fxRecords: () => records.filter(([, metric]) => metric.startsWith('odin_fx_')),
     fxStarts: () => reports.filter(r => r.started && r.key === fxUrl) };
 }

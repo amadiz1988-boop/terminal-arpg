@@ -4163,22 +4163,29 @@ function combatSoundBuffer(file) {
   return readClassicAsset(url, { cache: 'default', decode: 'blob' })
     .then(blob => blob.arrayBuffer()).then(bytes => context.decodeAudioData(bytes));
 }
-function connectCombatCues(timeline, { createCombatAudio, createSoundOutput, createWeaponTypeOf, createEffectSound }, { createCombatActProfile }, { createDamageFxView, damageFx, damageFxPanelPose, mountDamageFxGlyphs, damageFxPreviewFrames }) {
+function connectCombatCues(timeline, { createCombatAudio, createSoundOutput, createWeaponTypeOf, createEffectSound }, { createCombatActProfile }, { createDamageFxView, damageFx, damageFxPanelPose, mountDamageFxGlyphs, damageFxPreviewFrames }, soundView = () => null) {
   const diagnose = (metric, count, context) => globalThis.playerWebObservability?.record('BROWSER_RENDER_HEALTH', metric, count, 'count', context);
   const lookAsset = (kind, value, options) => { try { return window.roAssetResolver.lookAsset(kind, value, options); } catch { return { valid: false }; } };
   // ATTACK_ACT names a player by its block id, the account id; only the own look is known (state look, decision q5).
   const lookOf = id => id > 0 && id === Number(gameEntryBootstrap?.character?.accountId) ? lastState?.character?.look ?? null : null;
   const record = (cue, detail) => reportCombatSound({ combatEventId: cue?.eventId ?? '', cueIndex: cue?.cueIndex, cueKind: cue?.kind,
     hitIndex: cue?.segment ?? 0, ...detail });
+  // S17 distance volume reads cells from the sight view of an open eye only; soundView is the seam (null until S11-A wires session.view(t)).
+  const sightView = () => odinDamageView?.isOpen() === true ? soundView(performance.now()) : null;
+  const soundCell = (entity, view = sightView()) => {
+    const found = view?.entities.find(({ id }) => id === entity);
+    return found ? [found.x, found.y] : null;
+  };
   const output = createSoundOutput({ context: () => combatAudioContext, loadBuffer: combatSoundBuffer, now: () => performance.now(),
     volume: () => audioPrefs.soundEnabled && !audioPrefs.muted ? Math.max(0, Math.min(1, audioPrefs.soundVolume / 100 * masterGain())) : 0,
+    listener: () => { const view = sightView(); return view ? soundCell(view.selfId, view) : null; },
     diagnose, onStart: ({ file, whenMs, gain, tag }) => record(tag, { key: file, whenMs, backend: 'web-audio', volume: gain, started: true }) });
   let cue = null; // the cue being handed to combat-audio; its playAt calls are synchronous
-  const audio = createCombatAudio({ lookOf, lookAsset, diagnose, output: { playAt(file, whenMs, position) {
+  const audio = createCombatAudio({ lookOf, lookAsset, diagnose, positionOf: entity => soundCell(entity), output: { playAt(file, whenMs, position) {
     record(cue, { key: file, whenMs, requested: true });
     output.playAt(file, whenMs, position, cue);
   } } });
-  combatCueSinks = { effectSound: createEffectSound({ output, assets: globalThis.roOdinFxData?.assets }), profile: createCombatActProfile({ lookOf, weaponTypeOf: createWeaponTypeOf(lookAsset), diagnose }), preview: { motion: damageFx, pose: damageFxPanelPose, mount: mountDamageFxGlyphs, frames: damageFxPreviewFrames },
+  combatCueSinks = { soundCell, effectSound: createEffectSound({ output, assets: globalThis.roOdinFxData?.assets }), profile: createCombatActProfile({ lookOf, weaponTypeOf: createWeaponTypeOf(lookAsset), diagnose }), preview: { motion: damageFx, pose: damageFxPanelPose, mount: mountDamageFxGlyphs, frames: damageFxPreviewFrames },
     damage: createDamageFxView({ document, now: () => performance.now(), requestFrame: cb => requestAnimationFrame(cb),
       logLayer: () => $('#damageFloatLayer'), settings: () => audioPrefs,
       // R2b/Q2: one cue has one destination; the mounted eye owns its actual scene projection.
@@ -4886,7 +4893,8 @@ globalThis.roOdinEye?.mount({
   clearDamage: () => combatCueSinks?.damage.clear(),
   onMount: view => { odinDamageView = view; },
   fx: { diagnose: (code, detail) => globalThis.playerWebObservability?.record('BROWSER_RENDER_HEALTH', `odin_fx_${code.replaceAll('-', '_')}`, 1, 'count', { detail }) },
-  playEffect: (wav, tick, valid) => combatCueSinks?.effectSound.play(wav, tick, valid),
+  playEffect: (wav, tick, valid, cell) => combatCueSinks?.effectSound.play(wav, tick, valid, cell),
+  soundCell: entity => combatCueSinks?.soundCell(entity) ?? null,
   selfId: () => gameEntryBootstrap?.character?.accountId,
   prepareHero: () => loadCharacterShowcase({ preload: false }),
   live: () => minimapLive,

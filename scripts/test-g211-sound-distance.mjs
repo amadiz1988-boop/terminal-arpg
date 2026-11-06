@@ -17,13 +17,13 @@ const FACTOR = { 0: .96875, 1: .99, 5: .825, 10: .61875, 25: .1 };
 const near = (actual, expected, message) => assert.ok(Math.abs(actual - expected) < 1e-9, `${message ?? 'gain'}: ${actual} != ${expected}`);
 
 function rig({ volume = .5, state = 'running', contextReady = true, listener = () => [0, 0], load = () => Promise.resolve({}) } = {}) {
-  const started = [], loads = [], diagnosed = [], clock = { now: 1000 }, master = { value: volume };
+  const started = [], whens = [], sources = [], loads = [], diagnosed = [], clock = { now: 1000 }, master = { value: volume };
   const ctx = { state, currentTime: 5, destination: {},
     createGain: () => ({ gain: { value: 0 }, connect() {}, disconnect() {} }),
-    createBufferSource: () => { const source = { connect(gain) { source.gain = gain; }, start() { started.push(source.gain.gain.value); } }; return source; } };
+    createBufferSource: () => { const source = { connect(gain) { source.gain = gain; }, start(when) { whens.push(when); sources.push(source); started.push(source.gain.gain.value); } }; return source; } };
   const output = createSoundOutput({ context: () => contextReady ? ctx : null, now: () => clock.now, volume: () => master.value, listener,
     loadBuffer: file => { loads.push(file); return load(file); }, diagnose: (metric, count, detail) => diagnosed.push([metric, detail]) });
-  return { output, started, loads, diagnosed, clock, master, ctx };
+  return { output, started, whens, sources, loads, diagnosed, clock, master, ctx };
 }
 const counted = value => { const fn = () => { fn.reads++; return typeof value === 'function' ? value() : value; }; fn.reads = 0; return fn; };
 
@@ -148,6 +148,30 @@ test('gain rule: the same-file limit and the instance cap still drop before a so
   assert.equal(r.started.length, 10, 'RBL SoundManager.js:22 cap');
 });
 
+test('exit limits: exactly 100 ms after the last start plays, exactly 5 s late still plays, 5 s + 1 does not', { timeout: 5000 }, async () => {
+  const r = rig();
+  r.output.playAt('a.wav', 1000); r.output.playAt('a.wav', 1100); await settled();
+  assert.equal(r.started.length, 2, 'RBL SoundManager.js:155');
+  r.clock.now = 6000; r.output.playAt('b.wav', 1000); await settled();
+  assert.equal(r.started.length, 3);
+  r.clock.now = 6001; r.output.playAt('c.wav', 1000); await settled();
+  assert.equal(r.started.length, 3);
+});
+test('exit limits: a sound due now starts at 0, a future one at its context time, a past one at 0', { timeout: 5000 }, async () => {
+  const r = rig();
+  r.output.playAt('now.wav', 1000); r.output.playAt('next.wav', 1250); r.output.playAt('past.wav', 900); await settled();
+  assert.deepEqual(r.whens, [0, 5.25, 0]);
+});
+test('exit limits: a finished instance frees exactly its slot, also when it reports twice', { timeout: 5000 }, async () => {
+  const r = rig();
+  for (let n = 0; n < 10; n++) r.output.playAt('a.wav', 1000 + n * 100);
+  await settled();
+  assert.equal(r.started.length, 10);
+  r.sources[0].onended(); r.sources[0].onended(); // the second report must not free somebody else's slot
+  r.output.playAt('a.wav', 2100); r.output.playAt('a.wav', 2200); await settled();
+  assert.equal(r.started.length, 11);
+});
+
 // ---- createEffectSound ----------------------------------------------------------------------------------------------
 const ASSETS = { 'data/wav/effect/ef_hit2.wav': '/ro/client/fx/wav/hit2.wav' };
 test('createEffectSound: the cell it is given reaches the gain; no cell stays at the master', { timeout: 5000 }, async () => {
@@ -158,6 +182,11 @@ test('createEffectSound: the cell it is given reaches the gain; no cell stays at
   await settled();
   assert.deepEqual(r.loads, ['/ro/client/fx/wav/hit2.wav']);
   near(r.started[0], FACTOR[5] * .4); near(r.started[1], FACTOR[10] * .4); assert.equal(r.started[2], .4);
+});
+test('createEffectSound: an unknown wav never reaches the output', { timeout: 5000 }, () => {
+  const calls = [];
+  createEffectSound({ output: { playAt: (...args) => calls.push(args) }, assets: ASSETS }).play('effect/none', 1000, () => true, [3, 4]);
+  assert.deepEqual(calls, []);
 });
 test('createEffectSound: an unknown wav plays nothing, the owner gate still holds', { timeout: 5000 }, async () => {
   const r = rig(), sound = createEffectSound({ output: r.output, assets: ASSETS });
@@ -202,8 +231,8 @@ test('createCombatAudio: positionOf is read when the sound starts, not when the 
 // ---- the real app.js wiring: timeline -> connectCombatCues -> real eye and FX engine -> real output ----------------------
 const SELF = 10, MOB = 20;
 function fakeView(cells) {
-  const view = t => { view.calls++; view.times.push(t); if (view.fail) throw new Error('fixture view'); return view.closed ? null : { selfId: SELF, entities: Object.entries(view.cells).map(([id, [x, y]]) => ({ id: Number(id), x, y })) }; };
-  view.calls = 0; view.times = []; view.cells = cells;
+  const view = t => { view.calls++; view.times.push(t === view.clock()); if (view.fail) throw new Error('fixture view'); return view.closed ? null : { selfId: SELF, entities: Object.entries(view.cells).map(([id, [x, y]]) => ({ id: Number(id), x, y })) }; };
+  view.calls = 0; view.times = []; view.cells = cells; view.clock = () => null;
   return view;
 }
 const started = (app, match) => app.reports.filter(report => report.started && match(report));
@@ -223,12 +252,13 @@ test('app wiring: no sight view yet is the shipped seam, every sound stays at th
 });
 test('app wiring: an open eye turns the view into hit, F12 wav and swing gains', { timeout: 15000 }, async t => {
   const view = fakeView({ [SELF]: [100, 100], [MOB]: [103, 104] });
-  const { h, app, fx, weapon } = scene(t, { attackSound: true }, { soundView: view });
+  const { h, app, fx } = scene(t, { attackSound: true }, { soundView: view });
+  view.clock = h.now;
   await attack(h, { ty: 10 });
   near(started(app, fx)[0].volume, FACTOR[5] * .4, 'F12 ef_hit2 follows the target');
   near(started(app, r => r.key === '_hit_sword.wav')[0].volume, FACTOR[5] * .4, 'the hit sound follows the target');
   near(started(app, r => r.key === 'attack_short_sword.wav')[0].volume, FACTOR[0] * .4, 'the own swing is 0 cells');
-  assert.equal(view.times.every(time => time === h.now()), true, 'the view is asked at the page clock');
+  assert.ok(view.times.length > 0 && view.times.every(Boolean), 'the view is asked at the page clock');
 });
 test('app wiring: closing the eye returns the same hit to the master even if the view still answers', { timeout: 15000 }, async t => {
   const view = fakeView({ [SELF]: [100, 100], [MOB]: [103, 104] });
@@ -250,6 +280,7 @@ for (const [name, patch] of [['throws', v => { v.fail = true; }], ['has no sessi
     assert.equal(started(app, fx)[0].volume, .4);
     assert.equal(started(app, weapon)[0].volume, .4);
     assert.equal(h.eye.isOpen(), true);
+    assert.equal(app.records.filter(([, metric]) => metric === 'combat_audio_position_failed').length > 0, name === 'throws', 'only a throw is a fault');
   });
 }
 test('app wiring: without the listener or without the source the factor stays 1', { timeout: 15000 }, async t => {
@@ -258,19 +289,116 @@ test('app wiring: without the listener or without the source the factor stays 1'
     await attack(h, { ty: 10 });
     assert.equal(started(app, fx)[0].volume, .4);
     assert.equal(started(app, weapon)[0].volume, .4);
+    assert.deepEqual(app.records.filter(([, metric]) => metric === 'combat_audio_position_failed'), [], 'an entity out of sight is not a fault');
   }
 });
+test('app wiring: the sound switch and the mute both silence a sound that has cells', { timeout: 15000 }, async t => {
+  for (const off of ['soundEnabled', 'muted']) {
+    const view = fakeView({ [SELF]: [100, 100], [MOB]: [103, 104] });
+    const { h, app } = scene(t, {}, { soundView: view });
+    app.prefs[off] = off === 'muted';
+    await attack(h, { ty: 10 });
+    assert.deepEqual(started(app, () => true), [], off);
+    assert.equal(view.calls, 0, off);
+  }
+});
+test('app wiring: a look resolver that throws is a missing look, not a broken cue', { timeout: 15000 }, async t => {
+  const { h, app } = scene(t, {}, { soundView: fakeView({ [SELF]: [100, 100], [MOB]: [103, 104] }), lookAsset: () => { throw new Error('fixture look'); } });
+  await attack(h, {});
+  assert.deepEqual(started(app, () => true), []);
+  assert.ok(app.records.some(([, metric]) => metric === 'combat_audio_look_missing'));
+});
+test('app wiring: only the own look is known, another player has no weapon sound', { timeout: 15000 }, async t => {
+  const { h, app } = scene(t, {}, { soundView: fakeView({ [SELF]: [100, 100], [MOB]: [103, 104] }) });
+  await attack(h, { s: 11 });
+  assert.deepEqual(started(app, () => true), []);
+});
 test('app wiring: a followed entity is read when its sound starts, a fixed ground cell never asks the entity', { timeout: 15000 }, async t => {
-  const data = customData({ 901: [sprite({ wav: 'effect/ef_hit2' })] }, { 'data/wav/effect/ef_hit2.wav': '/ro/client/fx/wav/hit2.wav', 'data/texture/effect/unit.tga': '/fixture/unit.png' });
+  const data = customData({ 901: [sprite({ wav: 'effect/ef_hit2' })] });
   const view = fakeView({ [SELF]: [0, 0] });
   const { h, app } = scene(t, { data, preheat: [] }, { soundView: view });
-  const wavStarts = () => started(app, r => r.key === '/ro/client/fx/wav/hit2.wav');
-  assert.equal(h.eye.effect(901, MOB, h.now(), false, { x: 10, y: 10 }, [10, 0]), 1); await settled();
+  const wavStarts = () => started(app, r => r.key === app.fxUrl);
+  assert.equal(h.eye.effect(901, null, h.now(), false, { x: 10, y: 10 }, [10, 0]), 1); await settled();
   near(wavStarts()[0].volume, FACTOR[10] * .4, 'ground effect uses its own cell');
   assert.equal(view.calls, 1, 'only the listener was read');
   h.step(200); view.cells[MOB] = [3, 4];
   assert.equal(h.eye.effect(901, MOB, h.now()), 1); await settled();
   near(wavStarts()[1].volume, FACTOR[5] * .4, 'an entity effect follows the entity');
+});
+
+test('app wiring: a ground cell with no sight session stays at the master without a fault', { timeout: 15000 }, async t => {
+  const data = customData({ 901: [sprite({ wav: 'effect/ef_hit2' })] }), view = fakeView({});
+  view.closed = true;
+  const { h, app } = scene(t, { data, preheat: [] }, { soundView: view });
+  assert.equal(h.eye.effect(901, null, h.now(), false, { x: 10, y: 10 }, [10, 0]), 1); await settled();
+  assert.equal(started(app, r => r.key === app.fxUrl)[0].volume, .4);
+  assert.deepEqual(app.records.filter(([, metric]) => metric === 'combat_audio_position_failed'), []);
+});
+
+// ---- spawn and the eye's public effect entry: what a sound gets to know, and which spawns never reach the exit -----------
+const wavData = (extra = {}) => customData({ 901: [sprite({ wav: 'effect/ef_hit2', ...extra })] });
+function effectBench(t, options = {}) {
+  const h = mountFx({ data: wavData(), preheat: [], numbers: false, ...options }), seen = [];
+  t.after(() => h.cleanup());
+  h.options.playEffect = (wav, when, valid, cell) => seen.push({ wav, when, valid, cell });
+  return { h, seen };
+}
+test('spawn: a followed entity hands over a function and asks for nothing until it is called', { timeout: 15000 }, t => {
+  const { h, seen } = effectBench(t), asked = [];
+  let cell = [1, 1];
+  h.options.soundCell = entity => { asked.push(entity); return cell; };
+  assert.equal(h.eye.effect(901, MOB), 1);
+  assert.deepEqual(asked, [], 'spawn reads no cell');
+  cell = [2, 2];
+  assert.deepEqual(seen[0].cell(), [2, 2]);
+  assert.deepEqual(asked, [MOB]);
+});
+test('spawn: a ground cell goes through as it is, and an eye mounted without a seam answers null', { timeout: 15000 }, t => {
+  const { h, seen } = effectBench(t);
+  h.eye.effect(901, MOB, h.now(), false, { x: 1, y: 1 }, [7, 8]);
+  assert.deepEqual(seen[0].cell, [7, 8]);
+  h.eye.effect(901, MOB);
+  assert.equal(seen[1].cell(), null);
+});
+test('spawn: effects that cannot exist reach neither the exit nor a diagnostic', { timeout: 15000 }, t => {
+  const { h, seen } = effectBench(t);
+  assert.equal(h.eye.effect(901, MOB, NaN), 0, 'a tick that is no number');
+  assert.equal(h.eye.effect(901, 999), 0, 'an entity that is not there');
+  const before = h.diagnoses.length;
+  assert.equal(h.eye.effect(987654, MOB, h.now() - 5000), 0, 'too old to even look up');
+  assert.equal(h.diagnoses.length, before);
+  assert.deepEqual(seen, []);
+});
+test('spawn: without WebGL there is no effect and no sound', { timeout: 15000 }, t => {
+  const { h, seen } = effectBench(t, { webgl: false });
+  assert.equal(h.eye.effect(901, MOB), 0);
+  assert.deepEqual(seen, []);
+});
+test('spawn: a descriptor type the engine does not draw makes no sound', { timeout: 15000 }, t => {
+  const { h, seen } = effectBench(t, { data: customData({ 902: [{ type: 'CYLINDER', file: 'unit.tga', duration: 1000, wav: 'effect/ef_hit2' }], 1: [sprite({ type: '2D', wav: 'effect/ef_hit2' })], 903: [sprite({ type: '2D', wav: 'effect/ef_hit2' })] }) });
+  assert.equal(h.eye.effect(902, MOB), 0);
+  assert.equal(h.eye.effect(903, MOB), 0, '2D is drawn for effect 1 only');
+  assert.deepEqual(seen, []);
+  assert.equal(h.eye.effect(1, MOB), 1);
+  assert.equal(seen.length, 1);
+});
+test('spawn: an instance whose window is already over or never opens makes no sound', { timeout: 15000 }, t => {
+  const { h, seen } = effectBench(t, { data: customData({ 904: [sprite({ wav: 'effect/ef_hit2', delayStart: 6000 })], 905: [sprite({ wav: 'effect/ef_hit2', duration: 100 })] }) });
+  assert.equal(h.eye.effect(904, MOB), 0, 'starts past the five second cap');
+  assert.equal(h.eye.effect(905, MOB, h.now() - 200), 0, 'its 100 ms ended before it was asked');
+  assert.deepEqual(seen, []);
+  assert.equal(h.eye.effect(905, MOB, h.now() - 50), 1);
+});
+test('eye: a page turned hidden before its event arrives already refuses effects and their sounds', { timeout: 15000 }, t => {
+  const { h, seen } = effectBench(t);
+  assert.equal(h.eye.effect(901, MOB), 1);
+  assert.equal(seen[0].valid(), true);
+  h.document.visibilityState = 'hidden';
+  assert.equal(seen[0].valid(), false, 'the wav asked for while visible does not start');
+  assert.equal(h.eye.effect(901, MOB), 0);
+  assert.equal(h.eye.effect(901, null, h.now(), false, { x: 1, y: 1 }, [1, 1]), 0, 'a ground effect is not saved by its given position');
+  h.document.visibilityState = 'visible';
+  assert.equal(seen[0].valid(), true);
 });
 
 // ---- no new per-frame work (PLAN §4.1 has no perf gate because of this) --------------------------------------------------

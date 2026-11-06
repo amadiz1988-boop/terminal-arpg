@@ -23,7 +23,8 @@ export function distanceVolume(source, listener) {
 
 // context(): the page's AudioContext or null; loadBuffer(file): Promise<AudioBuffer|null>; now(): local ms on the
 // clock the cues use; volume(): 0..1 master (0 when muted); listener(): [x, y] of the player; onStart({ file, whenMs, gain,
-// tag }) reports each sound that really started (tag is the caller's, passed through playAt).
+// tag }) reports each sound that really started (tag is the caller's, passed through playAt). playAt's position is [x, y] or a
+// function returning it; both are read when the sound starts, as RBL reads them at the delayed playPosition (EffectManager.js:735-738).
 export function createSoundOutput({ context, loadBuffer, now, volume, listener = () => null, diagnose = () => {}, onStart = () => {} }) {
   const playing = new Map(); // file -> { instances, lastTick }
   const buffers = new Map(); // file -> Promise<AudioBuffer|null>
@@ -36,20 +37,29 @@ export function createSoundOutput({ context, loadBuffer, now, volume, listener =
     }
     return buffers.get(file);
   }
+  // Anything but two finite cells (no sight session, an entity out of sight, a source that throws) is no coordinate: factor 1.
+  function cellOf(value, file) {
+    try {
+      const cell = typeof value === 'function' ? value() : value;
+      return Array.isArray(cell) && Number.isFinite(cell[0]) && Number.isFinite(cell[1]) ? cell : null;
+    } catch {
+      diagnose('combat_audio_position_failed', 1, { file });
+      return null;
+    }
+  }
   function playAt(file, whenMs, position = null, tag = null, valid = () => true) {
     if (!valid()) return;
     const ctx = context();
     if (!file || !ctx) return;
     if (now() - whenMs > COMBAT_AUDIO.lateCueMs) { diagnose('combat_audio_cue_late', 1, { file }); return; }
-    const where = position && listener();
-    const level = where ? distanceVolume(position, where) : 1;
-    if (level * volume() <= 0) return;
+    if (volume() <= 0) return;
     bufferOf(file).then(buffer => {
       if (!buffer) return;
       if (!valid()) return; // Effect owner may have closed/expired while decoding its buffer.
       // Autoplay not unlocked / tab in the background: drop the sound rather than replay it late (SoundManager.js:86-89).
       if (ctx.state !== 'running') { diagnose('combat_audio_context_dropped', 1, { file }); return; }
-      const gain = Math.min(level * volume(), 1);
+      const from = cellOf(position, file), where = from && cellOf(listener, file);
+      const gain = Math.min((where ? distanceVolume(from, where) : 1) * volume(), 1);
       if (gain <= 0) return;
       let entry = playing.get(file);
       if (!entry) playing.set(file, entry = { instances: [], lastTick: -Infinity });
@@ -77,10 +87,11 @@ export function createSoundOutput({ context, loadBuffer, now, volume, listener =
 
 // EffectManager's wav shares the exact same output, preferences and same-file limits.
 export function createEffectSound({ output, assets }) {
-  return { play(wav, whenMs, valid) {
+  // position: the effect's cell, or a function returning it (see playAt).
+  return { play(wav, whenMs, valid, position = null) {
     const name = String(wav).replaceAll('\\', '/').toLowerCase();
     const url = assets?.[`data/wav/${name.endsWith('.wav') ? name : name + '.wav'}`];
-    if (url) output.playAt(url, whenMs, null, null, valid);
+    if (url) output.playAt(url, whenMs, position, null, valid);
   } };
 }
 
@@ -131,9 +142,10 @@ export function createWeaponTypeOf(lookAsset) {
   };
 }
 
-// lookOf(entityId) -> { weapon, job } | null; positionOf(entityId) -> [x, y] | null; kindOf is the cue's facts (sk / tk).
-export function createCombatAudio({ output, lookOf, lookAsset, positionOf = () => null,
+// lookOf(entityId) -> { weapon, job } | null; cellOf(entityId) -> [x, y] | null, read when the sound starts; kindOf is the cue's facts (sk / tk).
+export function createCombatAudio({ output, lookOf, lookAsset, positionOf: cellOf = () => null,
   random = Math.random, diagnose = () => {} }) {
+  const positionOf = entity => () => cellOf(entity);
   const weaponTypeOf = createWeaponTypeOf(lookAsset);
   const swingFileOf = entity => {
     if (entity.kind !== 'pc') return null; // RBL only loads an attack file when a player's weapon layer loads (EntityView.js:738)
