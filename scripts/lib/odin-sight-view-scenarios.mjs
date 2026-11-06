@@ -15,6 +15,9 @@ const pc = (id, x, y) => ({...mob(id, x, y),kd:'pc',cls:0,nm:'Other'});
 
 // Every drawImage inside one scene draw, in device pixels of the eye's canvas.
 const recorder = () => {
+  const shown = globalThis.__numbersShown = new Set();
+  const note = node => { if (node.dataset?.damageEntity) shown.add(node.dataset.damageEntity); for (const child of node.querySelectorAll?.('[data-damage-entity]') ?? []) shown.add(child.dataset.damageEntity); };
+  new MutationObserver(records => { for (const r of records) { note(r.target); for (const n of r.addedNodes) note(n); } }).observe(document, {childList:true, subtree:true, attributes:true, attributeFilter:['data-damage-entity']});
   const draw = CanvasRenderingContext2D.prototype.drawImage, out = globalThis.__sceneDraws = [];
   CanvasRenderingContext2D.prototype.drawImage = function (image, ...a) {
     if (globalThis.__sightScope() === 'scene') {
@@ -57,8 +60,8 @@ export async function openWorld(s, entities = []) {
 }
 const parse = row => ({...row, image:row.a.length === 8});
 export const lastFrame = s => s.evaluate(() => { const all = globalThis.__sceneDraws, f = all.at(-1)?.f; return all.filter(r => r.f === f); });
-export async function picture(s) {
-  const rows = (await lastFrame(s)).map(parse);
+export const picture = async s => pictureOf((await lastFrame(s)).map(parse));
+function pictureOf(rows) {
   const heroRows = rows.filter(r => r.src.includes('/showcase/'));
   const mobs = rows.filter(r => r.src.includes('/monster-actions/')).map(r => {
     const [sx,, w, h, x, y, dw, dh] = r.a, ctxScale = dw / w;
@@ -68,9 +71,17 @@ export async function picture(s) {
   const textures = rows.filter(r => !r.image && !r.src);
   return {rows, heroRows, mobs, textures, body:heroRows.find(r => r.src.includes('/body-')) ?? heroRows[0] ?? null};
 }
+const numberShown = s => s.evaluate(id => globalThis.__numbersShown.has(String(id)), HERO);
 const untilPicture = (s, name, test) => s.until(name, async () => { const p = await picture(s); return test(p) ? p : null; });
+// A short action can fall between two looks at a busy page: this reads every frame drawn since `from`, so it answers what was shown, whenever asked.
+const untilShown = (s, name, from, test) => s.until(name, async () => {
+  const byFrame = new Map();
+  for (const row of await s.evaluate(first => globalThis.__sceneDraws.filter(r => r.f >= first), from)) byFrame.set(row.f, [...byFrame.get(row.f) ?? [], parse(row)]);
+  for (const rows of byFrame.values()) { const p = pictureOf(rows); if (test(p)) return p; }
+  return null;
+});
 // One ATTACK_ACT on the combat lane, in Native's frame (scripts/fixtures/g285-combat-frame.mjs).
-function pushCombat(s, facts) {
+export function pushCombat(s, facts) {
   const atMs = Date.now(), cs = s.combatSeq = (s.combatSeq ?? 0) + 1;
   const shared = {v:1, t:'combat', cid:9, aid:HERO, epoch, ts:atMs + 1};
   if (cs === 1) s.combat({...shared, k:'base', cs:0, replay:0, older:0});
@@ -131,8 +142,8 @@ export const VIEW_SCENARIOS = [
     s.ev(3, {e:'mv', id:POR, fx:175, fy:375, tx:175, ty:371, t0:Date.now(), at:Date.now()});
     await untilPicture(s, 'turned south', v => v.mobs[0]?.dir === 0 && v.mobs[0]?.action === 'move');
     s.ev(4, {e:'stop', id:POR, x:175, y:374, at:Date.now()});
-    const stopped = await untilPicture(s, 'stopped', v => v.mobs[0]?.action === 'stand');
-    WANT_ABOUT(stopped.mobs[0].feetY - stopped.body.ty, 1 * CSS_PER_CELL, 'one cell south of the player row');
+    // The walk may already be over on a busy page: only the stop's own cell ends this wait.
+    await untilPicture(s, 'stopped one cell south of the player row', v => v.mobs[0]?.action === 'stand' && Math.abs(v.mobs[0].feetY - v.body.ty - CSS_PER_CELL) <= 0.01);
   }},
   {name: 'D3 and D4: a long-finished walk and a far start place the monster with no slide', async run(s) {
     await openWorld(s, [mob(POR, 171, 375)]);
@@ -201,21 +212,24 @@ export const VIEW_SCENARIOS = [
     await openWorld(s, [mob(POR, 167, 375)]);
     const before = await untilPicture(s, 'Poring standing', v => v.body && v.mobs[0]?.action === 'stand');
     assert.equal(before.mobs[0].dir, 0);
-    pushCombat(s, {amo:300});
-    const swing = await untilPicture(s, 'attacking', v => v.mobs[0]?.action === 'attack');
+    const swung = (await work(s)).sceneDraws;
+    pushCombat(s, {amo:1000});
+    const swing = await untilShown(s, 'attacking', swung, v => v.mobs[0]?.action === 'attack');
     assert.equal(swing.mobs[0].dir, 7, 'west of the player: Entity.js:634-697 from 0 toward 6 leaves it on 7');
-    await untilPicture(s, 'its last frame', v => v.mobs[0]?.action === 'attack' && v.mobs[0].frame === 2);
+    await untilShown(s, 'its last frame', swung, v => v.mobs[0]?.action === 'attack' && v.mobs[0].frame === 2);
     const after = await untilPicture(s, 'standing again', v => v.mobs[0]?.action === 'stand');
     assert.equal(after.mobs[0].dir, 7, 'keeps facing');
-    await s.until('a number on the player', () => s.evaluate(id => [...document.querySelectorAll('[data-damage-text]')].some(n => n.dataset.damageEntity === String(id)), HERO));
-    pushCombat(s, {amo:300});
-    await untilPicture(s, 'second swing completes the turn', v => v.mobs[0]?.action === 'attack' && v.mobs[0].dir === 6);
+    await s.until('a number on the player', () => numberShown(s));
+    const again = (await work(s)).sceneDraws;
+    pushCombat(s, {amo:1000});
+    await untilShown(s, 'second swing completes the turn', again, v => v.mobs[0]?.action === 'attack' && v.mobs[0].dir === 6);
   }},
   {name: 'interaction: the player hitting Poring plays its hurt, then it stands', async run(s) {
     await openWorld(s, [mob(POR, 171, 375)]);
     await untilPicture(s, 'Poring standing', v => v.body && v.mobs[0]?.action === 'stand');
-    pushCombat(s, {s:HERO, t:POR, sk:'pc', tk:'mob', sc:0, tc:1002, amo:100, dmo:50});
-    const hurt = await untilPicture(s, 'hurt', v => v.mobs[0]?.action === 'hurt');
+    const hit = (await work(s)).sceneDraws;
+    pushCombat(s, {s:HERO, t:POR, sk:'pc', tk:'mob', sc:0, tc:1002, amo:100, dmo:1000});
+    const hurt = await untilShown(s, 'hurt', hit, v => v.mobs[0]?.action === 'hurt');
     assert.equal(hurt.mobs[0].dir, 0, 'being hit does not turn it');
     await untilPicture(s, 'standing', v => v.mobs[0]?.action === 'stand');
   }},
@@ -224,7 +238,7 @@ export const VIEW_SCENARIOS = [
     const early = await untilPicture(s, 'shadow without a body', v => v.body && v.textures.length === 1);
     assert.equal(early.mobs.length, 0);
     pushCombat(s, {amo:50});
-    await s.until('the number does not wait', () => s.evaluate(id => [...document.querySelectorAll('[data-damage-text]')].some(n => n.dataset.damageEntity === String(id)), HERO));
+    await s.until('the number does not wait', () => numberShown(s));
     s.release('manifest');
     await untilPicture(s, 'body', v => v.mobs.length === 1);
     assert.equal(s.assets.manifest, 1);
@@ -233,7 +247,7 @@ export const VIEW_SCENARIOS = [
     await openWorld(s, [mob(POR)]);
     await untilPicture(s, 'shadow', v => v.body && v.textures.length === 1);
     pushCombat(s, {amo:50});
-    await s.until('number', () => s.evaluate(id => [...document.querySelectorAll('[data-damage-text]')].some(n => n.dataset.damageEntity === String(id)), HERO));
+    await s.until('number', () => numberShown(s));
     const frames = (await work(s)).sceneDraws;
     await s.until('more frames', async () => (await work(s)).sceneDraws > frames + 10);
     assert.equal(s.assets.manifest, 1);
@@ -256,7 +270,7 @@ export const VIEW_SCENARIOS = [
     await openWorld(s, [mob(POR)]);
     await untilPicture(s, 'shadow', v => v.body && v.textures.length === 1);
     pushCombat(s, {amo:50});
-    await s.until('number', () => s.evaluate(id => [...document.querySelectorAll('[data-damage-text]')].some(n => n.dataset.damageEntity === String(id)), HERO));
+    await s.until('number', () => numberShown(s));
     assert.equal((await picture(s)).mobs.length, 0);
     assert.deepEqual(s.errors, []);
   }},
