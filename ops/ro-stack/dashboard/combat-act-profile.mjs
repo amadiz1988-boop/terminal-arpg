@@ -11,7 +11,12 @@ import { COMBAT_ACT_DATA } from './combat-act-data.generated.mjs';
 
 // RBL Renderer/Entity/Entity.js:227 set(): a new entity faces 4; Camera.direction starts at 0 (Camera.js:116).
 export const DEFAULT_DIRECTION = 4;
-const PC = { HURT: 6, DIE: 8, ATTACK3: 11 }; // EntityAction.js:159-174
+const PC = { IDLE: 0, HURT: 6, DIE: 8, ATTACK2: 10, ATTACK3: 11, SKILL: 12 }; // EntityAction.js:159-174
+// MapEngine/Entity.js:850-856: KAGEROU, OBORO swing ATTACK with the left hand, not ATTACK3.
+const LEFT_ATTACK_JOBS = new Set([4211, 4212, 4223, 4224]);
+// Default skill action, SkillAction.js:94-98 via MapEngine/Entity.js:1608-1612; DBManager.js:1193-1195 isDoram, :1269-1286 S_JOBS_MONK.
+const MONK_JOBS = new Set([15, 4016, 4070, 4077, 4342, 4262, 4038, 4106, 4125, 4139, 4127, 4166, 4179, 4275]);
+const skillAction = job => ((job >= 4217 && job <= 4220) || job === 4308 || job === 4315 ? PC.ATTACK2 : MONK_JOBS.has(job) ? PC.IDLE : PC.SKILL);
 const BOW = 11; // WeaponType.BOW; DB.isBow (DBManager.js:2355) takes getWeaponType(weapon, true), so expansions are BOW too
 
 // Which side of the event the entity is: ATTACK_ACT names both (s / t with sk / tk, sc / tc), MONSTER_KILL one monster.
@@ -66,9 +71,10 @@ export function createCombatActProfile({ data = COMBAT_ACT_DATA, lookOf, weaponT
     const dual = Boolean(data.dualWeapon[job]?.[sex]?.includes(type));
     const row = data.pcAttackMotion.byJob[job]?.find(([s, d, , types]) => s === sex && d === (dual ? 1 : 0) &&
       (types === 'all' || types.includes(type)));
+    const swing = { action: index(attack), ...(slice ? { frame: slice.frame, length: slice.length } : {}) };
     const motions = {
-      attack: { action: index(attack), ...(slice ? { frame: slice.frame, length: slice.length } : {}) },
-      attackLeft: { action: index(PC.ATTACK3) }, hurt: { action: index(PC.HURT) }, die: { action: index(PC.DIE) },
+      attack: swing,
+      attackLeft: LEFT_ATTACK_JOBS.has(job) ? swing : { action: index(PC.ATTACK3) }, hurt: { action: index(PC.HURT) }, die: { action: index(PC.DIE) },
     };
     const acts = Object.values(motions).map(m => m.action);
     const layers = {
@@ -77,7 +83,7 @@ export function createCombatActProfile({ data = COMBAT_ACT_DATA, lookOf, weaponT
       weapon_trail: layer(data.trails[`${job}|${sex}|${type}`], acts),
       shield: layer(look.shield > 0 ? data.shields[`${job}|${sex}|${look.shield}`] : null, acts),
     };
-    return { attackMotion: row ? row[2] : data.pcAttackMotion.default, bow: type === BOW, motions, layers };
+    return { attackMotion: row ? row[2] : data.pcAttackMotion.default, bow: type === BOW, motions: { ...motions, skill: { action: index(skillAction(job)) } }, layers };
   }
 
   return function profile(entityId, facts) {
