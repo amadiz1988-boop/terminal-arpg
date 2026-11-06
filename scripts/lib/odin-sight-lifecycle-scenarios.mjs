@@ -406,7 +406,8 @@ export const LIFECYCLE_SCENARIOS = [
     await s.waitPosts(2);
     assert.equal(s.posts[1].on, true);
   }},
-  {name: 'after the receipt a Native off is real, even with no base yet', deps: 'eye:off answered', async run(s) {
+  {name: 'after the receipt a Native off is real, even with no base yet', deps: 'eye:off answered', clock: true, async run(s) {
+    await clockAhead(s);
     await s.click();
     await s.waitPosts(1);
     s.receipt(s.posts[0]);
@@ -414,6 +415,7 @@ export const LIFECYCLE_SCENARIOS = [
     await s.waitOpen();
     s.eye(false);
     await s.until('picture closed', async () => (await s.isOpen()) === false);
+    await runFor(s, 500);
     await s.waitPosts(2);
     assert.equal(s.posts[1].on, true);
     const diag = await s.diag();

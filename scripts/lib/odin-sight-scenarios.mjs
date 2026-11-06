@@ -523,6 +523,7 @@ export const SCENARIOS = [
     await s.until('closed', async () => (await s.eyeState()).open === false);
     assert.equal(await s.isOpen(), false);
     assert.equal((await s.diag()).wanted, false);
+    assert.equal(s.posts.length, 1, 'a refusal is an answer: no retry');
     await s.click();
     await s.waitPosts(2);
     assert.equal(s.posts[1].on, true);
@@ -598,6 +599,9 @@ export const SCENARIOS = [
     await s.settled();
     assert.equal(await s.isOpen(), false);
     assert.equal((await s.diag()).wanted, true);
+    await s.page.clock.runFor(500);
+    await s.settled();
+    assert.equal(s.posts.length, 3, 'the on already out answers this off: no new request');
     s.receipt(s.posts[2]);
     s.eye(true);
     s.base(0);
