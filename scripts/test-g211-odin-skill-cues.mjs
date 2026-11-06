@@ -437,6 +437,10 @@ test('R2-M1 injected tables: inherited keys are not rows; a null / undefined row
   assert.deepEqual(slotsOf(sklPacket({ sk: 900 }), inherited), ['motionEffect'], 'skl: no row -> only the motion effect of the packet');
   assert.deepEqual(slotsOf({ e: 'use', at: 0, s: 1, t: 2, sk: 900, val: 0, ok: 1 }, inherited), [], 'use: no row');
   assert.deepEqual(slotsOf({ e: 'gnd', at: 0, s: 1, sk: 900, lv: 1, x: 1, y: 1 }, inherited), [], 'gnd: no row');
+  const inheritedCast = { tables: { ...tables, effects: Object.create({ 900: { hideCastBar: true, hideCastAura: true, castAuraEffectId: 5 } }) }, scope: [5, 12, 54] };
+  const castList = cues(cast({ sk: 900, el: 1 }), inheritedCast);
+  assert.deepEqual(of(castList, 'castBar').map(bar => bar.draw), [true], 'cast: an inherited row does not hide the bar');
+  assert.deepEqual(of(castList, 'ring').map(ring => [ring.source, ring.effectId]), [['element', 54]], 'cast: an inherited row does not give the aura');
   // An own key holding null / undefined is a row that is not an object: use and gnd treat it as "no row" (`if (entry`, `if (!entry)`),
   // skl reads entry.hitEffectOnce on it and throws TypeError (the original code path; production tables never hold such a row, the Legacy undefined row 8217 is dropped by JSON).
   for (const row of [null, undefined]) {
@@ -595,7 +599,8 @@ test('R2-m2 generator: names are judged after NFKC by Script=Latin (full-width, 
     } finally { rmSync(dir, { recursive: true, force: true }); }
   };
   const id = JSON.parse(readFileSync(join(repoRoot, 'docs/ro-asset-index/skills.json'), 'utf8')).entries[0].skillId;
-  for (const text of ['測試ＡＢＣ', '測試é', '測試Ｈ（Ｐ）', '測試Ｆｏｏ']) {
+  assert.deepEqual(nameOf(id, '測試（Ⓑ）'), { rc: 0, name: '測試' }, 'a circled letter is Common script but NFKC turns it into B: the note is dropped');
+  for (const text of ['測試ＡＢＣ', '測試é', '測試Ｈ（Ｐ）', '測試Ｆｏｏ', '測試Ⓐ']) {
     const run = nameOf(id, text);
     assert.notEqual(run.rc, 0, `${text} must stop the generator`);
     assert.equal(run.written, false, `${text}: nothing written`);
