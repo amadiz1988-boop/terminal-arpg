@@ -76,6 +76,55 @@ export function registerSharedGlCases(behavior) {
       assert.deepEqual(counts, {});
     } finally { guarding = false; for (const undo of restore) undo(); fx.destroy(); }
   });
+  // R11: the per-frame workload, counted with the simulated GL and clock (DECISIONS 11/06: simulation is the performance gate).
+  behavior('FX a frame at the cap costs one draw per quad and no creation, upload, allocation or layout read', async mount => {
+    const h = mount({ preheat: 'product' });
+    await settled();
+    const reads = { count: 0 }, value = { offsetWidth: h.log.offsetWidth, offsetHeight: h.log.offsetHeight };
+    for (const key of Object.keys(value)) Object.defineProperty(h.log, key, { configurable: true, get() { reads.count++; return value[key]; } });
+    const once = ['createTexture', 'createBuffer', 'createProgram', 'createShader', 'createVertexArray', 'compileShader', 'linkProgram', 'texImage2D', 'bufferData'];
+    const named = name => h.gpu.calls.filter(([call]) => call === name).length;
+    const fill = async () => { for (let n = 0; n < 8; n++) h.attack({ ty: 10 }); h.step(1); await settled(); };
+    await fill();
+    assert.equal(h.stats().active, 96);
+    h.step(1); h.step(400); assert.equal(h.stats().active, 0, 'the first round warms every pooled instance');
+    const RealFloat32Array = globalThis.Float32Array;
+    let typed = 0;
+    await fill();
+    assert.equal(h.stats().active, 96);
+    const before = Object.fromEntries(once.map(name => [name, named(name)]));
+    globalThis.Float32Array = new Proxy(RealFloat32Array, { construct(target, args) { typed++; return new target(...args); } });
+    try {
+      for (let frame = 0; frame < 5; frame++) {
+        const draws = named('drawArrays'), vertices = named('bufferSubData'), clears = named('clear'), viewports = named('viewport');
+        h.step(1);
+        assert.equal(named('drawArrays') - draws, 96, `frame ${frame}: one draw per quad`);
+        assert.ok(named('bufferSubData') - vertices <= 96, `frame ${frame}: at most one vertex update per quad`);
+        assert.equal(named('clear') - clears, 1, `frame ${frame}: both passes share one clear`);
+        assert.equal(named('viewport') - viewports, 1, `frame ${frame}: both passes share one viewport`);
+      }
+    } finally { globalThis.Float32Array = RealFloat32Array; }
+    assert.equal(typed, 0, 'pooled instances allocate no typed array in a frame');
+    assert.deepEqual(Object.fromEntries(once.map(name => [name, named(name)])), before, 'frames only draw');
+    assert.equal(reads.count, 0, 'frames read no layout');
+  });
+  behavior('FX a closed eye does no frame work and an empty open eye draws nothing', async mount => {
+    const h = mount({ preheat: 'product' });
+    await settled();
+    h.step(1);
+    const draws = () => h.gpu.calls.filter(([call]) => call === 'drawArrays').length, uploads = () => h.gpu.calls.filter(([call]) => call === 'bufferSubData').length;
+    const idle = [draws(), uploads()];
+    for (let n = 0; n < 5; n++) h.step(1);
+    assert.deepEqual([draws(), uploads()], idle, 'no effect, no draw and no vertex update');
+    h.eye.close();
+    for (let n = 0; n < 80 && h.frames.size; n++) h.step(16); // The closing animation runs 900 ms.
+    assert.equal(h.frames.size, 0, 'the closed eye keeps no frame request');
+    const calls = h.gpu.calls.length;
+    for (let n = 0; n < 5; n++) h.step(16);
+    h.attack({ ty: 10 }); h.step(1); await settled(); h.step(1);
+    assert.equal(h.gpu.calls.length, calls, 'nothing reaches GL while closed, even a critical');
+    assert.equal(h.stats().active, 0);
+  });
   // R8 M54: the shared resources' invalidation points. Eye close is 'FX idle cached textures are released at close'.
   behavior('FX context lost drops every handle without deleting and restored rebuilds them', async mount => {
     const requests = [], h = mount({ preheat: 'product', loadImage: url => { requests.push(url); return image(url); } });

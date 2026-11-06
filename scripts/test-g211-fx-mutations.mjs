@@ -448,6 +448,18 @@ const mutations = [
   { name: 'cull-ignores-margin', file: engine, test: 'FX an effect just past the view edge still draws', edits: [['const margin = LIMIT.cullCells * cell;', 'const margin = 0;']] },
   { name: 'lost-leaves-no-trace', file: engine, test: 'FX a context lost while the eye is open leaves one trace', edits: [["reset(); if (wanted) report('context-lost', 'webgl2'); }", 'reset(); }']] },
   { name: 'lost-trace-when-closed', file: engine, test: 'FX a context lost while the eye is closed leaves no trace', edits: [["reset(); if (wanted) report('context-lost', 'webgl2'); }", "reset(); report('context-lost', 'webgl2'); }"]] },
+  // R11: the per-frame workload gate (DECISIONS 11/06, simulation replaces local rAF measurement).
+  ...[
+    ['workload-quad-drawn-twice', glFile, 'gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); counts.draws++;', 'gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); counts.draws++;'],
+    ['workload-vertices-sent-twice', glFile, 'if (moved || !stateSent) gl.bufferSubData(gl.ARRAY_BUFFER, 0, vertices);', 'gl.bufferSubData(gl.ARRAY_BUFFER, 0, vertices); gl.bufferSubData(gl.ARRAY_BUFFER, 0, vertices);'],
+    ['workload-buffer-reallocated', glFile, 'if (moved || !stateSent) gl.bufferSubData(gl.ARRAY_BUFFER, 0, vertices);', 'gl.bufferData(gl.ARRAY_BUFFER, vertices, gl.DYNAMIC_DRAW); gl.bufferSubData(gl.ARRAY_BUFFER, 0, vertices);'],
+    ['workload-typed-array-in-frame', glFile, 'const { texture, quad, uv, color: rgba, src, dst } = cmd;', 'const { texture, quad, uv, color: rgba, src, dst } = cmd; void new Float32Array(1);'],
+    ['workload-texture-created-in-frame', glFile, 'const { texture, quad, uv, color: rgba, src, dst } = cmd;', 'const { texture, quad, uv, color: rgba, src, dst } = cmd; gl.createTexture();'],
+    ['workload-clear-twice', glFile, 'gl.viewport(0, 0, canvas.width, canvas.height); gl.clear(gl.COLOR_BUFFER_BIT); dirty = true;', 'gl.viewport(0, 0, canvas.width, canvas.height); gl.clear(gl.COLOR_BUFFER_BIT); gl.clear(gl.COLOR_BUFFER_BIT); dirty = true;'],
+    ['workload-layout-read', eye, 'fx?.update(t, st.layout.w / ZM, st.layout.h / ZM);', 'fx?.update(t, log.offsetWidth / ZM, log.offsetHeight / ZM);'],
+  ].map(([name, file, from, to]) => ({ name, file, test: 'FX a frame at the cap costs one draw per quad and no creation, upload, allocation or layout read', edits: [[from, to]] })),
+  { name: 'workload-closed-eye-keeps-a-frame', file: eye, test: 'FX a closed eye does no frame work and an empty open eye draws nothing',
+    edits: [['st.opened = false; st.closeAt = null;', 'st.opened = false; st.closeAt = null; const spin = () => { st.frame = raf(spin); }; spin();']] },
 ];
 
 function run(name, mutation) {
