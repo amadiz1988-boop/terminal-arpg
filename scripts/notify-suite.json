@@ -234,6 +234,8 @@
     "scripts/test-odin-ground-web-mutations.mjs",
     "scripts/test-odin-ground-web.mjs",
     "scripts/test-odin-monster-private-assets.mjs",
+    "scripts/test-odin-seam-gap-mutations.mjs",
+    "scripts/test-odin-seam-gap.mjs",
     "scripts/test-pa-command-hint-mutations.mjs",
     "scripts/test-pa-command-hint.mjs",
     "scripts/test-pa-command-wakeup.mjs",
