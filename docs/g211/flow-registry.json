@@ -458,6 +458,7 @@
   {"kind":"route","file":"ops/ro-stack/dashboard.mjs","key":"PUT /api/config","flow":"F109"},
   {"kind":"route","file":"ops/ro-stack/dashboard.mjs","key":"PUT /api/item-action","flow":"F030"},
   {"kind":"route","file":"ops/ro-stack/dashboard/admin-quarantine-recovery.mjs","key":"ANY /api/admin/characters/:param/quarantine-recovery/:param","flow":"F126"},
+  {"kind":"route","file":"ops/ro-stack/dashboard/admin-rescue.mjs","key":"ANY re:^\\/api\\/admin\\/characters\\/(\\d{1,10})\\/(unload|reload|lifecycle-commands\\/([0-9a-fA-F-]{36}))$","flow":"F126"},
   {"kind":"route","file":"ops/ro-stack/dashboard/admin-rescue.mjs","key":"ANY /api/admin/characters/:param/rescue-commands/:param","flow":"F126"},
   {"kind":"route","file":"ops/ro-stack/dashboard/admin-rescue.mjs","key":"ANY re:^\\/api\\/admin\\/characters\\/(\\d{1,10})\\/(agent\\/stop|grind-target|supply-rules|storage-deposit|rescue","flow":"F126"},
   {"kind":"route","file":"ops/ro-stack/dashboard/poc/gacha-v1/gacha-client.mjs","key":"ANY /api/gacha/","flow":"F092"},
