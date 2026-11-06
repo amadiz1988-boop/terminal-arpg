@@ -75,7 +75,7 @@ test('W-SIGHT-1 public behavior and memory mutation tests are explicitly registe
 
 test('Odin scene and private monster asset tests have both scheduling and explicit registrations', () => {
   const registry = readNotifyRegistry();
-  for (const file of ['scripts/test-odin-a0-async.mjs', 'scripts/test-odin-a0-combat-mutations.mjs', 'scripts/test-odin-a0-combat.mjs', 'scripts/test-odin-combat-scene.mjs', 'scripts/test-odin-combat-scene-mutations.mjs', 'scripts/test-odin-monster-private-assets.mjs']) {
+  for (const file of ['scripts/test-odin-a0-async.mjs', 'scripts/test-odin-a0-combat-mutations.mjs', 'scripts/test-odin-a0-combat.mjs', 'scripts/test-odin-combat-scene.mjs', 'scripts/test-odin-combat-scene-mutations.mjs', 'scripts/test-odin-monster-private-assets.mjs', 'scripts/test-odin-seam-gap-mutations.mjs', 'scripts/test-odin-seam-gap.mjs']) {
     assert.equal(stages.flat().filter(arg => arg === file).length, 1);
     assert.equal(registry.added.filter(arg => arg === file).length, 1);
   }
