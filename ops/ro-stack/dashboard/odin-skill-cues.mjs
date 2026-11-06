@@ -156,7 +156,7 @@ function motionEffectFor(motion, skillId, damageType, level, targetFound) {
 // EffectManager.js:1289-1297 spamSkillMotion: the caster's motion effect, not replayed when the row's own damageEffectIdOnCaster already has that id.
 function motionCues(event, tables, entry, caster, targetFound, scope) {
   const effectId = motionEffectFor(tables.motion, event.sk, event.ty, event.lv, targetFound);
-  if (effectId === null || !event.s) return [];
+  if (!event.s) return [];
   if (asList(entry.damageEffectIdOnCaster).includes(effectId)) return [];
   return slotCues({ motionEffect: effectId }, 'motionEffect', caster, { kind: 'effect', on: 'caster' }, scope);
 }

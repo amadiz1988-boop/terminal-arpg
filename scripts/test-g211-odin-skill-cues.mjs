@@ -368,6 +368,15 @@ test('S15-M2 motion: splash packets stop once the target is in sight unless the 
   assert.equal(motion({ ty: 14, t: 99 }, { tables: stop }).length, 1, 'only the listed damage types stop');
   assert.equal(motion({ ty: 6, t: 99 }, { tables: stop }).length, 1, 'a non-splash type is not stopped');
   assert.equal(motion({ ty: 5, t: 3 }, { tables: stop }).length, 0, 'target found: the first rule stops it anyway');
+  const normalAndStop = { ...tables, motion: { ...tables.motion, SPLASH_AS_NORMAL: [5], SPLASH_STOP_WITHOUT_TARGET: { 5: [5] } } };
+  assert.equal(motion({ ty: 5, t: 3 }, { tables: normalAndStop }).length, 1, 'splash-as-normal with the target found: the stop list only applies without a target (:411-413)');
+  assert.equal(motion({ ty: 5, t: 99 }, { tables: normalAndStop }).length, 0, 'same skill without a target stops');
+});
+
+test('S15-M2 motion: the first listed range group wins when groups overlap (SkillMotionEffect.js:389-393 for...of Object.entries, return on first)', () => {
+  const overlap = { ...tables, motion: { ...tables.motion, UNKNOWN_RANGES: [], NONE_RANGES: [], NO_MOTION_EFFECT_RANGES: [],
+    MOTION_EFFECT_RANGES: { 7: [[5, 5]], 9: [[5, 5]] } } };
+  assert.deepEqual(motion({}, { tables: overlap }).map(cue => cue.effectId), [7]);
 });
 
 test('S15-M2 motion: level -2, no-motion / unknown / none skill ranges and ids <= 0 play nothing (SkillMotionEffect.js:42,59,135,384-402,416-418)', () => {
@@ -425,6 +434,8 @@ test('S15-m4 hitEffectOnce stops every hit row from the second hit, caster rows 
     .map(cue => [cue.slot, cue.count]);
   const once = rows({ hitEffectId: 1, hitEffectIdOnCaster: 2, firstHitEffectId: 3, beforeHitEffectId: 1, hitEffectOnce: true });
   assert.deepEqual(once, [['beforeHitEffectId', 3], ['hitEffectId', 1], ['firstHitEffectId', 1], ['hitEffectIdOnCaster', 1]], 'before-hit is a separate function and still runs per hit');
+  const truthy = rows({ hitEffectId: 1, hitEffectIdOnCaster: 2, hitEffectOnce: 1 });
+  assert.deepEqual(truthy, [['hitEffectId', 1], ['hitEffectIdOnCaster', 1]], 'Legacy tests the flag for truthiness, not === true');
   const many = rows({ hitEffectId: 1, hitEffectIdOnCaster: 2, hitEffectOnce: false });
   assert.deepEqual(many, [['hitEffectId', 3], ['hitEffectIdOnCaster', 3]]);
   const absent = rows({ hitEffectId: 1, hitEffectIdOnCaster: 2 });
