@@ -4888,7 +4888,7 @@ function odinSightIntent(on) {
       charId: () => Number(lastState?.character?.charId ?? nativeLogCharacterId),
       viewerToken: () => globalThis.stateWriter?.token() ?? '',
       ready: () => stateStream?.fullSeen === true,
-      closeView: keepIntent => odinDamageView?.close({ keepIntent }),
+      closeView: keepIntent => keepIntent ? odinDamageView?.closeKeepingIntent() : odinDamageView?.close(),
       changed: () => odinDamageView?.sightChanged?.(),
       notify: code => { $('#automationNotice').textContent = globalThis.StateDelta?.knownReasonText?.(code) ?? '這次操作沒有完成，請稍後再試'; },
       trace: (metric, value, context) => globalThis.playerWebObservability?.record('ODIN_SIGHT', metric, value, 'count', context),

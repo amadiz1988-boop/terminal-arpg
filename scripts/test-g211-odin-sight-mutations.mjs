@@ -38,7 +38,7 @@ const MUTANTS = [
   ['ready: delete the check', LINK, `if (ready()) requestSend(true);`, `requestSend(true);`, 'click while disconnected'],
   // lifecycle
   ['intent: delete from open', EYE, `      writeStored(storage, true);\n      safe(() => options.onIntent?.(true));`, `      writeStored(storage, true);`, 'plan1 click sends'],
-  ['intent: delete from close', EYE, `      if (!keepIntent) writeStored(storage, false);\n      safe(() => options.onIntent?.(false));`, `      if (!keepIntent) writeStored(storage, false);`, PLAN3],
+  ['intent: delete from close', EYE, `      writeStored(storage, false);\n      safe(() => options.onIntent?.(false));`, `      writeStored(storage, false);`, PLAN3],
   ['intent: app ignores it', APP, `onIntent: on => odinSightIntent(on),`, `onIntent: () => {},`, 'plan1 click sends'],
   ['close: keep the session', LINK, `      destroySession();\n      if (sentOn === true || nativeEye === true) requestSend(false);`, `      if (sentOn === true || nativeEye === true) requestSend(false);`, PLAN3],
   ['close: destroy leaves the hold', LINK, `  function destroySession() {\n    clearHold();\n`, `  function destroySession() {\n`, HELD_CUT],
@@ -199,9 +199,9 @@ const MUTANTS = [
   // --- MINOR-2.
   ['intent: a Native close clears it', LINK, `    closeLocally(true);`, `    closeLocally();`, 'Native closing a live'],
   ['intent: end frame clears it', LINK, `    closeLocally(true);`, `    closeLocally();`, 'Native end frame on an open'],
-  ['intent: app drops the flag', APP, `closeView: keepIntent => odinDamageView?.close({ keepIntent }),`, `closeView: () => odinDamageView?.close(),`, 'Native closing a live'],
-  ['intent: eye clears it anyway', EYE, `      if (!keepIntent) writeStored(storage, false);\n`, `      writeStored(storage, false);\n`, 'Native closing a live'],
-  ['intent: eye never clears it', EYE, `      if (!keepIntent) writeStored(storage, false);\n`, ``, PLAN3],
+  ['intent: app drops the flag', APP, `closeView: keepIntent => keepIntent ? odinDamageView?.closeKeepingIntent() : odinDamageView?.close(),`, `closeView: () => odinDamageView?.close(),`, 'Native closing a live'],
+  ['intent: eye clears it anyway', EYE, `closeKeepingIntent: () => { close(); writeStored(storage, true); },`, `closeKeepingIntent: () => { close(); },`, 'Native closing a live'],
+  ['intent: a refusal keeps it', APP, `closeView: keepIntent => keepIntent ? odinDamageView?.closeKeepingIntent() : odinDamageView?.close(),`, `closeView: () => odinDamageView?.closeKeepingIntent(),`, REJECTED],
   // --- MINOR-6.
   ['closed view: not the core one', LINK, `session?.view(t) ?? CLOSED_VIEW;`, `session?.view(t) ?? null;`, PLAN3],
 ];

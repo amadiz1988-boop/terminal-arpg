@@ -701,14 +701,13 @@
       } else start(animate);
       paintButton(null);
     }
-    // keepIntent: closed by Native rather than by the player, so the stored choice stays.
-    function close({ keepIntent = false } = {}) {
+    function close() {
       resetDamageWindow();
       scene?.setActive(false);
       for (const c of [st.under, st.over]) c?.getContext?.('2d')?.clearRect(0, 0, c.width, c.height);
       ground?.close();
       st.wanted = false;
-      if (!keepIntent) writeStored(storage, false);
+      writeStored(storage, false);
       safe(() => options.onIntent?.(false));
       if (!st.opened) { finishClose(); return; }
       reverseShatter(now(), false);
@@ -755,6 +754,8 @@
     if (readStored(storage)) open(false); // 上次開著：直接回到開眼後的樣子，不重播震波
     const api = {
       toggle, open, close, destroy, sightChanged: () => syncActor(),
+      // Closed by Native rather than by the player: the stored choice stays.
+      closeKeepingIntent: () => { close(); writeStored(storage, true); },
       isOpen: () => st.opened,
       damageLayer: () => st.opened && visible() ? st.damage : null,
       acceptDamageCue: cue => syncDamageWindow()
