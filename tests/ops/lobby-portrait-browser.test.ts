@@ -671,6 +671,72 @@ const MUTATIONS: Array<[string, string, string, string, Check]> = [
   ['nothing is drawn on the effects canvas', '/film-stage.mjs', 'if (t >= T.hitAt && t <= T.shockEnd + SETTLE) {', 'if (false) {', 'rays'],
   ['reduced motion loses the UI signal', '/film-stage.mjs', 'const hide = impactOn() && !filmStuck && time', 'const hide = !reducedMotion() && impactOn() && !filmStuck && time', 'reduced'],
 ];
+// The layers over the film are for the eye only: a tap, a long press or a right click lands on what is under them, on either fit.
+describe('the layers a tap goes through', () => {
+  const clipOn = (page: Page) => page.waitForFunction(() => document.querySelector('.lobby-stage')!.getAttribute('data-lobby-reaction') === 'playing', null, {timeout: 15000});
+  const shocked = (page: Page) => page.waitForFunction(([s, at]) => document.querySelector<HTMLVideoElement>(s as string)!.currentTime >= (at as number), [FILM, T.shockAt] as const, {timeout: 15000});
+  const backdropUp = (page: Page) => page.waitForFunction(() => { const b = document.querySelector<HTMLCanvasElement>('canvas.lobby-film-backdrop'); return !!b && !b.hidden; });
+  const effectsUp = (page: Page) => page.waitForFunction(() => !!document.querySelector('canvas.lobby-film-fx') && !!document.querySelector('.lobby-film-flash'));
+  const hits = (page: Page, x: number, y: number) => page.evaluate(([px, py]) => document.elementsFromPoint(px, py).map(e => e.getAttribute('class') ?? ''), [x, y]);
+  const layers = /lobby-film-(backdrop|fx|flash)/;
+  it('whole frame: a tap on the blur beside the frame reaches the stage and is the shock; on the chest it is the reaction', async () => {
+    await lobby(async ({page}) => {
+      await park(page, 2);
+      await backdropUp(page);
+      const [x, y] = await onFrame(page, middle(CHEST));
+      await page.mouse.click(x, y);
+      await clipOn(page);
+    });
+    await lobby(async ({page}) => {
+      await park(page, 2);
+      await backdropUp(page);
+      await page.mouse.click(60, 360);
+      await shocked(page);
+    });
+  }, ceiling);
+  it('cover: a tap through the effects canvas and the flash layer on the chest is the reaction, elsewhere the shock', async () => {
+    await lobby(async ({page}) => {
+      await park(page, 2);
+      await effectsUp(page);
+      const [x, y] = await onFrame(page, middle(CHEST));
+      await page.mouse.click(x, y);
+      await clipOn(page);
+    }, {vp: TALL});
+    await lobby(async ({page}) => {
+      await park(page, 2);
+      await effectsUp(page);
+      const [x, y] = await onFrame(page, [0.4, 0.53]);
+      await page.mouse.click(x, y);
+      await shocked(page);
+    }, {vp: TALL});
+  }, ceiling);
+  it('no layer is ever what a point on the stage hits', async () => {
+    await lobby(async ({page}) => {
+      await park(page, 2);
+      await backdropUp(page);
+      await effectsUp(page);
+      for (const [x, y] of [[60, 360], [640, 360], [1220, 360]]) {
+        const under = await hits(page, x, y);
+        assert.deepEqual(under.filter(name => layers.test(name)), [], `${x},${y}: ${under.join(' | ')}`);
+      }
+    });
+    await lobby(async ({page}) => {
+      await park(page, 2);
+      await effectsUp(page);
+      const under = await hits(page, 195, 422);
+      assert.deepEqual(under.filter(name => layers.test(name)), [], under.join(' | '));
+    }, {vp: TALL});
+  }, ceiling);
+  it('a turn to cover: the blur layer takes no room and shows nothing', async () => {
+    await lobby(async ({page}) => {
+      await park(page, 2);
+      await backdropUp(page);
+      await page.setViewportSize({width: 390, height: 844});
+      await page.waitForFunction(() => document.querySelector<HTMLCanvasElement>('canvas.lobby-film-backdrop')!.hidden);
+      assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('canvas.lobby-film-backdrop')!).display), 'none');
+    });
+  }, ceiling);
+});
 describe('negative controls on the product files (each served with one line broken, in memory)', () => {
   it.each(MUTATIONS)('%s', async (_name, file, from, to, check) => {
     let applied = 0;

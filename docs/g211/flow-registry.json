@@ -931,7 +931,7 @@
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/state-delta.js","key":"timeout::if (timeoutMs !== null) timer = setTimer(() => done(null), timeoutMs);","flow":"F012"},
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/film-stage.mjs","key":"raf::frameId = requestAnimationFrame(tick);","n":2,"flow":"UI"},
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/film-stage.mjs","key":"trigger::document.addEventListener('visibilitychange', onVisibility);","flow":"UI"},
-  {"kind":"client-timer","file":"ops/ro-stack/dashboard/film-stage.mjs","key":"trigger::if (typeof ResizeObserver === 'function') { resizeWatch = new ResizeObserver(placeFocus); resizeWatch.observe(video); }","flow":"UI"},
+  {"kind":"client-timer","file":"ops/ro-stack/dashboard/film-stage.mjs","key":"trigger::if (typeof ResizeObserver === 'function') { resizeWatch = new ResizeObserver(placeFocus); resizeWatch.observe(video); if (focusMode === 'subject') resizeWatch.o","flow":"UI"},
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/lobby-stage.mjs","key":"trigger::const watcher = new MutationObserver(sync);","flow":"UI"},
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/world-map-grid.js","key":"timeout::pendingTap={t:event.timeStamp,x:event.clientX,y:event.clientY,timer:setTimeout(()=>{pendingTap=null;cellPanel(c);},zoom.TAP_MS)};","flow":"UI"},
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/world-tree-return.mjs","key":"timeout::clearTimeout(toast.timer); toast.timer = setTimeout(() => node.classList.add('hidden'), 3000);","flow":"UI"},

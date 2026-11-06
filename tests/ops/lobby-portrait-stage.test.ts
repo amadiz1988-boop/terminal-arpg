@@ -2,7 +2,7 @@
 // a film the layout does not list. Only the DOM/media sink is fake (tests/fixtures/lobby-portrait-fake.ts); filmStage and the registry run for real.
 import {describe, expect, it, vi} from 'vitest';
 import {BURST, FX_THEME, MOTES, coverFocusPosition, drawFilmFx, portraitCamera, portraitPosition, shockCamera, shockWeight} from '../../ops/ro-stack/dashboard/film-stage.mjs';
-import {installFakes, FOCUS, LONG, PHONE, PORTRAIT, SINS, SUBJECT, TIMING, drive, frame, mediaQueries, motionListeners, mount, node, optionsFor, recorder, registry, setManifest, setReduced, sin, xOf} from '../fixtures/lobby-portrait-fake';
+import {installFakes, DAY, FOCUS, LONG, PHONE, PORTRAIT, SINS, SUBJECT, TIMING, drive, frame, mediaQueries, motionListeners, mount, node, optionsFor, recorder, registry, setManifest, setReduced, sin, xOf} from '../fixtures/lobby-portrait-fake';
 import type {Ctx, Fake, StageOptions} from '../fixtures/lobby-portrait-fake';
 
 installFakes();
@@ -449,5 +449,176 @@ describe('the shared timeline and the colours, the edge values', () => {
   it('0 and 255 are colours', async () => {
     const edge = {main: [0, 0, 0], accent: [255, 255, 255]};
     expect((await optionsFor({fxTheme: edge})).fxTheme).toEqual(edge);
+  });
+});
+
+// The second review: rows once called equivalent or old lines, each told apart from a public entry.
+describe('the UI signal when a window opens in the shock', () => {
+  it('a window opening in the shock gives the UI back in the same call (lobby-stage calls handle.syncPlayback from its observer)', () => {
+    let allowed = true;
+    const {stage, at, calls} = mount({shockPolicy: () => allowed});
+    at(14);
+    expect(calls.at(-1)).toEqual([true, true]);
+    allowed = false;
+    (stage as unknown as {syncPlayback(): boolean}).syncPlayback();
+    expect(calls.at(-1)).toEqual([false]);
+  });
+  it.each(['seeked', 'canplay', 'playing', 'waiting'])('%s read with the old clock while refused sends no shock signal', type => {
+    let allowed = true;
+    const {video, at, calls} = mount({shockPolicy: () => allowed});
+    at(14);
+    allowed = false;
+    video.currentTime = 14;
+    for (const listener of video.listeners[type] ?? []) listener();
+    expect(calls.at(-1)?.[0]).toBe(false);
+    expect(calls.at(-1)?.[1]).toBeFalsy();
+  });
+});
+describe('a timeline at its edges', () => {
+  const TIMELINES = [TIMING, {shockAt: 5, hitAt: 5.18, shockEnd: 7.35}, {shockAt: 0.5, hitAt: 0.51, shockEnd: 0.52}, {shockAt: 30, hitAt: 40, shockEnd: 90}];
+  it('a film that ends on its return is at idle, not NaN', () => {
+    expect(shockWeight(19, {...TIMING, shockEnd: 19}, 19)).toBe(0);
+    expect(shockWeight(19, {...TIMING, shockEnd: 19}, 18)).toBe(0);
+    expect(shockWeight(19, TIMING, NaN)).toBe(0);
+  });
+  it('through the stage: returnAt on the last frame of the film keeps a valid framing', () => {
+    const {video, at} = mount({timing: {...TIMING, shockEnd: 19}, idlePan: 0.65});
+    at(19);
+    expect(video.style.objectPosition).not.toContain('NaN');
+  });
+  it('before the hit the framing is idle, whatever else the timeline says', () => {
+    for (const tl of TIMELINES) for (let d = 0; d < 400; d++) expect(shockWeight(tl.hitAt * d / 400, tl, tl.shockEnd + 1)).toBe(0);
+    expect(shockWeight(3, {shockAt: 1, hitAt: 5, shockEnd: 2}, 19)).toBe(0);   // only this one tells the guard from ease(): a hit after the return, which the registry refuses
+  });
+  it('past the settle the camera is at rest, whatever else the timeline says', () => {
+    for (const tl of TIMELINES) for (const rest of [1.02, 0.988]) for (let d = 0; d < 400; d++) {
+      const got = portraitCamera(tl.shockEnd + 0.6 + d * 0.037, tl, rest);
+      expect(Math.abs(got.scale - rest)).toBeLessThan(1e-9);
+      expect(Math.abs(got.dx)).toBe(0); expect(Math.abs(got.dy)).toBe(0); expect(Math.abs(got.flash)).toBeLessThan(1e-12);
+    }
+    expect(portraitCamera(5, {shockAt: 1, hitAt: 5, shockEnd: 2}, 1.02)).toEqual({scale: 1.02, dx: 0, dy: 0, flash: 0});   // only this one tells the branch from the formula: a hit after the return, which the registry refuses
+  });
+  it('reactions that are not a list (the mount guards that) are a shock, not a throw', () => {
+    const {stage} = mount({reactions: null});
+    expect(stage.react(10, 10)).toBe(false);
+  });
+});
+describe('a malformed shared timeline', () => {
+  it.each([
+    ['not numbers', {shockAt: '5', shockHit: '6', returnAt: '7'}],
+    ['shockAt 0', {shockAt: 0, shockHit: 1, returnAt: 2}],
+    ['shockAt below 0', {shockAt: -1, shockHit: 1, returnAt: 2}],
+    ['shockAt = shockHit', {shockAt: 5, shockHit: 5, returnAt: 7}],
+    ['shockAt > shockHit', {shockAt: 6, shockHit: 5, returnAt: 7}],
+    ['shockHit = returnAt', {shockAt: 5, shockHit: 7, returnAt: 7}],
+    ['shockHit > returnAt', {shockAt: 5, shockHit: 8, returnAt: 7}],
+  ] as Array<[string, Record<string, unknown>]>)('drops all seven even when each sin has its own: %s', async (_label, timeline) => {
+    setManifest({weekdayTimezone: 'Asia/Taipei', timeline, sins: SINS.map((_, i) => sin(i, {timeline: LONG}))});
+    const reg = await registry();
+    expect(await reg.pick('pride', {now: DAY(0)})).toBeNull();
+  });
+});
+describe('the step that counts as drift', () => {
+  const positions = (part: (c: string) => Fake | undefined) => part('lobby-film-fx')!.ctx!.log.drawImage.slice(-80).map(args => args.slice(1, 3) as number[]);
+  it('a step of exactly 1 s is a jump, not drift', () => {
+    const {at, part} = mount();
+    at(5);
+    const before = positions(part);
+    at(6);
+    expect(positions(part)).toEqual(before);
+  });
+  it('the first paint at 0 starts the motes where a clock of 0 has them', () => {
+    const {at, part} = mount();
+    at(0);
+    const ctx = recorder();
+    drawFilmFx(ctx as never, {W: 390, H: 844, t: 0, T: TIMING, cx: 195, cy: 200, theme: FX_THEME, sprites: {main: {}, white: {}}, clock: 0});
+    expect(positions(part)).toEqual(ctx.log.drawImage.map(args => args.slice(1, 3) as number[]));
+  });
+});
+describe('what one effects frame leaves behind', () => {
+  const sprites = {main: {}, white: {}};
+  const draw = (start: string, t: number) => {
+    const ctx = recorder();
+    ctx.globalCompositeOperation = start;
+    drawFilmFx(ctx as never, {W: 390, H: 844, t, T: TIMING, cx: 195, cy: 200, theme: FX_THEME, sprites});
+    return ctx;
+  };
+  it.each([1, 11.9, 12.5, 14, 19])('t=%s: draws the same whatever composite the frame before left', t => {
+    const paints = (ctx: Ctx) => ctx.paints.map(p => [p.op, p.composite, p.alpha]);
+    expect(paints(draw('lighter', t))).toEqual(paints(draw('source-over', t)));
+  });
+  it.each([1, 14, 19])('t=%s: the canvas is left on its default composite', t => {
+    expect(draw('lighter', t).globalCompositeOperation).toBe('source-over');
+  });
+});
+describe('the blur layer', () => {
+  const draws = (backdrop: Fake) => backdrop.ctx?.counts.drawImage ?? 0;
+  it('a new fit repaints it even with the clock standing still', () => {
+    const {at, part, refit} = mount({box: [1280, 720]});
+    at(1);
+    const backdrop = part('lobby-film-backdrop')!, painted = draws(backdrop);
+    frame!();
+    expect(draws(backdrop)).toBe(painted);
+    refit();
+    frame!();
+    expect(draws(backdrop)).toBe(painted + 1);
+  });
+  it('a film that stops being tall (a new resolution mid-stream) stops painting it', () => {
+    const {video, at, part} = mount({box: [1280, 720]});
+    at(1);
+    const backdrop = part('lobby-film-backdrop')!, painted = draws(backdrop);
+    Object.assign(video, {videoWidth: 1280, videoHeight: 720});
+    at(2);
+    expect(draws(backdrop)).toBe(painted);
+  });
+});
+// Attempts on the rows still called equivalent (M70): each runs under its mutant too, and stays green there. The fit is walked through every order a turn can give, with and without a cutout.
+describe('every order of fits', () => {
+  const FITS: Array<Array<[number, number]>> = [[[1280, 720], [390, 844], [1280, 720]], [[390, 844], [1280, 720], [390, 844]], [[720, 1246], [721, 1246], [720, 1246]], [[844, 390], [390, 844], [844, 390], [1280, 720]]];
+  const walk = (fits: Array<[number, number]>, options: StageOptions, each: (mounted: ReturnType<typeof mount>, whole: boolean) => void) => {
+    const mounted = mount({box: fits[0], ...options});
+    for (const [w, h] of fits) {
+      Object.assign(mounted.scene, {clientWidth: w, clientHeight: h});
+      Object.assign(mounted.video, {clientWidth: w, clientHeight: h});
+      mounted.refit();
+      for (const t of [1, 12.1, 14, 18.5]) { mounted.at(t); each(mounted, w - h * 720 / 1246 > 0.5); }
+    }
+  };
+  it.each(FITS.map(fits => [JSON.stringify(fits), fits] as const))('the blur layer exists whenever the frame is whole: %s', (_label, fits) => {
+    walk(fits, {}, ({part}, whole) => {
+      const backdrop = part('lobby-film-backdrop');
+      if (whole) expect(backdrop!.hidden).toBe(false);
+      else if (backdrop) expect(backdrop.hidden).toBe(true);
+    });
+  });
+  it('before the metadata a frame is nothing and the first fit brings the layers', () => {
+    const {video, at, part, refit} = mount({box: [1280, 720], size: [0, 0]});
+    at(1);
+    expect(part('lobby-film-backdrop')).toBeUndefined();
+    Object.assign(video, {videoWidth: 720, videoHeight: 1246});
+    refit();
+    at(2);
+    expect(part('lobby-film-backdrop')!.ctx!.counts.drawImage).toBeGreaterThan(0);
+  });
+  it.each(FITS.map(fits => [JSON.stringify(fits), fits] as const))('a film with a cutout gets no camera, flash or effects: %s', (_label, fits) => {
+    walk(fits, {cutout: {src: '/c.png', host: node('div')}}, ({video, part, scene}) => {
+      expect(part('lobby-film-flash')).toBeUndefined();
+      expect(part('lobby-film-fx')).toBeUndefined();
+      expect(video.style.transform ?? '').toBe('');
+      expect(scene.classList.contains('lobby-film-impact')).toBe(false);
+    });
+  });
+  it('a film that turns tall later brings the layers, and turning back stops the camera', () => {
+    const {video, at, part, refit} = mount({size: [1280, 720]});
+    at(1);
+    expect(part('lobby-film-flash')).toBeUndefined();
+    Object.assign(video, {videoWidth: 720, videoHeight: 1246});
+    refit();
+    at(2);
+    expect(part('lobby-film-flash')).toBeTruthy();
+    const moved = video.style.transform;
+    Object.assign(video, {videoWidth: 1280, videoHeight: 720});
+    at(3);
+    expect(video.style.transform).toBe(moved);
   });
 });
