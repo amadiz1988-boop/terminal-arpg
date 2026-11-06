@@ -186,7 +186,9 @@ test('SERVER_SOURCES event wiring and baseline route isolation mutations', { tim
         'data:text/javascript,' + encodeURIComponent(hook), '--test', '--test-timeout=30000',
         '--test-name-pattern=source/action inventory only shrinks', fileURLToPath(testUrl)],
       { encoding: 'utf8', timeout: 40000, windowsHide: true, maxBuffer: 1024 * 1024,
-        env: { ...process.env, NODE_TEST_CONTEXT: undefined, GITHUB_EVENT_NAME: eventName,
+        // Base = this checkout, so only the injected test.added is new: a PR that itself declares a real source
+        // (one declaration per PR) must not turn every fixture into SERVER_SOURCE_ADDED for that source.
+        env: { ...process.env, NODE_TEST_CONTEXT: undefined, G211_TT_BASE_REF: 'HEAD', GITHUB_EVENT_NAME: eventName,
           GITHUB_EVENT_PATH: mutation === 'missing-event' ? join(dir, 'missing.json') : eventPath } });
       const output = (child.stdout ?? '') + (child.stderr ?? '');
       assert.equal(child.error, undefined, output);
