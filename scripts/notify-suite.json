@@ -108,6 +108,7 @@
     "scripts/test-g211-flow-guard-pins.mjs",
     "scripts/test-g211-full-storm.mjs",
     "scripts/test-g211-fx-eye.mjs",
+    "scripts/test-g211-fx-hook-browser.mjs",
     "scripts/test-g211-fx-mutations.mjs",
     "scripts/test-g211-fx-webgl-browser.mjs",
     "scripts/test-g211-g6-hub-return-settled.mjs",

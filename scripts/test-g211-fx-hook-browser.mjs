@@ -1,0 +1,267 @@
+/* eslint-disable no-undef -- page.evaluate bodies run in the page, where f and roOdinEye are globals */
+// FX-HOOK in real Chromium WebGL2: the eye page is opened and closed with its button, frames come from a stand-in clock and rAF, pixels are read back from the real layer.
+// No rathena: the actor is a stand-in live() table. The clock is manual, so no assertion depends on machine speed; the only real wait is an image load, a condition with an upper bound.
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { chromium } from 'playwright';
+import { HOOK_MUTANTS, runControl, runMutants } from './lib/odin-fx-hook-mutants.mjs';
+
+const SCRIPTS = ['odin-fx-data.generated.js', 'odin-fx-gl.mjs', 'odin-fx-engine.mjs', 'odin-eye-post.js', 'odin-eye-damage.js', 'odin-eye-text.js', 'odin-eye.js'];
+const WAIT = { timeout: 30000 };
+const CELL = 6, ZOOM = 2;
+const THROTTLE = Number(process.env.G211_FX_HOOK_CPU_THROTTLE) || 1;
+
+async function openPage(browser) {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  if (THROTTLE > 1) await (await page.context().newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: THROTTLE });
+  await page.setContent('<section class="combat-window" style="position:relative"><button id="toggle"></button><div id="log" style="width:390px;height:410px"></div></section>');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  for (const name of SCRIPTS) await page.addScriptTag({ content: readFileSync(new URL('../ops/ro-stack/dashboard/' + name, import.meta.url), 'utf8') });
+  await page.evaluate(() => {
+    const makeCanvas = (w, h) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.ceil(w)); c.height = Math.max(1, Math.ceil(h)); return c; };
+    const counts = { drawArrays: 0, createTexture: 0, createBuffer: 0, createProgram: 0, createShader: 0, createVertexArray: 0, deleteTexture: 0, bufferData: 0, texImage2D: 0, raf: 0 };
+    for (const name of Object.keys(counts)) {
+      const raw = WebGL2RenderingContext.prototype[name];
+      if (raw) WebGL2RenderingContext.prototype[name] = function (...args) { counts[name]++; return raw.apply(this, args); };
+    }
+    const queue = new Map();
+    let serial = 0;
+    const state = { clock: 1000, fill: '#fff', sounds: [], loaded: 0 };
+    const loadImage = () => { const c = makeCanvas(16, 16), g = c.getContext('2d'); g.fillStyle = state.fill; g.fillRect(0, 0, 16, 16); state.loaded++; return c; };
+    const data = { ...globalThis.roOdinFxData, effects: { ...globalThis.roOdinFxData.effects,
+      900: [{ type: 'CYLINDER', textureName: 'ring_yellow', attachedEntity: true, bottomSize: 2, topSize: 2, height: 4, duration: 10000, blendMode: 2 }] } };
+    const eye = roOdinEye.mount({ document, window: document.querySelector('.combat-window'), log: document.querySelector('#log'), button: document.querySelector('#toggle'), storage: null,
+      requestAnimationFrame: fn => { queue.set(++serial, fn); counts.raf++; return serial; }, cancelAnimationFrame: id => queue.delete(id), now: () => state.clock, selfId: () => 10, makeCanvas,
+      live: () => ({ map: 'prt_fild08', playerX: 100, playerY: 100, monsters: [{ id: 20, classId: 1002, x: 101, y: 100 }], players: [] }),
+      playEffect: (wav, when, valid) => state.sounds.push({ wav, when, valid }),
+      fx: { data, loadImage, random: () => .5 } });
+    const layer = () => document.querySelector('.odin-eye-fx');
+    const context = () => layer().getContext('webgl2');
+    // The drawing buffer is only readable in the task that drew it, so one call steps and reads.
+    function box() {
+      const c = layer(), gl = context(), pixels = new Uint8Array(c.width * c.height * 4);
+      gl.readPixels(0, 0, c.width, c.height, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+      let left = Infinity, right = -Infinity, top = Infinity, bottom = -Infinity, painted = 0;
+      for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) {
+        if (!pixels[((c.height - 1 - y) * c.width + x) * 4 + 3]) continue;
+        painted++; left = Math.min(left, x); right = Math.max(right, x + 1); top = Math.min(top, y); bottom = Math.max(bottom, y + 1);
+      }
+      return { painted, left, right, top, bottom, width: c.width, height: c.height };
+    }
+    const step = ms => { state.clock += ms; const due = [...queue.values()]; queue.clear(); for (const fn of due) fn(); };
+    globalThis.f = { eye, state, counts, queue, step, box, context, layer, stats: () => eye.fxStats(),
+      feet: () => { const p = eye.projectDamage(20, [0, 0, 0]); return { x: p.x / 2, y: p.y / 2 }; },
+      stepBox: ms => { step(ms); return box(); }, now: () => state.clock };
+  });
+  return { page, errors };
+}
+async function withEye(fn, { open = true } = {}) {
+  const browser = await chromium.launch({ headless: true });
+  try {
+    const { page, errors } = await openPage(browser);
+    assert.equal(await page.evaluate(() => f.stats().enabled), false, 'no context before the eye first opens');
+    if (open) await openEye(page);
+    await fn(page);
+    assert.deepEqual(errors, [], 'no page error');
+    assert.equal(await page.evaluate(() => f.layer()?.getContext('webgl2').getError() ?? 0), 0, 'no GL error');
+  } finally { await browser.close(); }
+}
+async function openEye(page) {
+  await page.click('#toggle');
+  await page.waitForFunction(() => f.eye.isOpen() && f.stats().enabled && f.stats().gl.programs >= 1, null, WAIT);
+  await page.evaluate(() => { for (let n = 0; n < 200 && f.eye.state().phase !== 'open'; n++) f.step(16); f.step(16); });
+}
+const loaded = (page, count = 1) => page.waitForFunction(value => f.stats().pending === 0 && f.stats().assets >= value, count, WAIT);
+const nearly = (actual, expected, message) => assert.ok(Math.abs(actual - expected) <= 1.5, `${message}: ${actual} != ${expected}`);
+const behavior = (name, fn) => { void test(name, { timeout: 120000 }, fn); };
+
+behavior('FX hook browser effect 12 draws at the caster\'s feet and stop empties the next frame', () => withEye(async page => {
+  const made = await page.evaluate(() => f.eye.effect(12, 20, f.now(), false, { until: f.now() + 3000 }));
+  assert.equal(made.count, 1);
+  await loaded(page);
+  const seen = await page.evaluate(() => ({ box: f.stepBox(1500), feet: f.feet() }));
+  assert.ok(seen.box.painted > 100, 'the ring is on the layer');
+  // Animation 2 at full size: bottom ring radius 1 cell at the feet, top ring radius 5 cells, 4 cells up. Scene units; the backing store matches the scene.
+  const scale = seen.box.width / (390 / ZOOM);
+  nearly(seen.box.left / scale, seen.feet.x - 5 * CELL, 'left edge');
+  nearly(seen.box.right / scale, seen.feet.x + 5 * CELL, 'right edge');
+  nearly(seen.box.bottom / scale, seen.feet.y + CELL, 'the near side of the bottom ring is one cell below the feet');
+  nearly(seen.box.top / scale, seen.feet.y - 9 * CELL, 'top ring: 5 cells of radius on 4 of height');
+  assert.equal(await page.evaluate(token => f.eye.stop(token), made.token), 1);
+  assert.equal((await page.evaluate(() => f.stepBox(1))).painted, 0, 'stop: nothing in the next frame');
+  assert.equal(await page.evaluate(() => f.stats().active), 0);
+  assert.deepEqual(await page.evaluate(() => f.state.sounds.map(sound => sound.wav)), ['effect/ef_beginspell']);
+}));
+behavior('FX hook browser bottom and top size the cone the right way round', () => withEye(async page => {
+  await page.evaluate(() => f.eye.effect(900, 20, f.now(), false, { until: f.now() + 3000 }));
+  await loaded(page);
+  const seen = await page.evaluate(() => ({ box: f.stepBox(100), feet: f.feet() }));
+  const scale = seen.box.width / (390 / ZOOM);
+  nearly(seen.box.left / scale, seen.feet.x - 2 * CELL, 'a straight tube of radius 2');
+  nearly(seen.box.right / scale, seen.feet.x + 2 * CELL, 'a straight tube of radius 2');
+  nearly(seen.box.bottom / scale, seen.feet.y + 2 * CELL, 'bottom ring near side');
+  nearly(seen.box.top / scale, seen.feet.y - 6 * CELL, 'far side of the top ring, 4 cells up');
+}));
+behavior('FX hook browser until ends the effect on its own', () => withEye(async page => {
+  const made = await page.evaluate(() => f.eye.effect(12, 20, f.now(), false, { until: f.now() + 800 }));
+  assert.equal(made.count, 1);
+  await loaded(page);
+  assert.ok((await page.evaluate(() => f.stepBox(400))).painted > 0, 'alive before until');
+  await page.evaluate(() => f.step(399));
+  const after = await page.evaluate(() => { const box = f.stepBox(1); return { box, active: f.stats().active }; });
+  assert.equal(after.active, 0);
+  assert.equal(after.box.painted, 0, 'gone at until with no stop');
+}));
+behavior('FX hook browser persistent stays until stop', () => withEye(async page => {
+  const made = await page.evaluate(() => f.eye.effect(900, 20, f.now(), false, { persistent: true }));
+  await loaded(page);
+  const later = await page.evaluate(() => { const painted = []; for (let n = 0; n < 12; n++) painted.push(f.stepBox(5000).painted); return painted; });
+  assert.ok(later.every(painted => painted > 0), `sixty seconds on and still drawn: ${later}`);
+  assert.equal(await page.evaluate(token => f.eye.stop(token), made.token), 1);
+  assert.equal((await page.evaluate(() => f.stepBox(1))).painted, 0);
+}));
+behavior('FX hook browser a sound-only row plays and an old call keeps its count', () => withEye(async page => {
+  const seen = await page.evaluate(() => {
+    const start = f.now(), wavOnly = f.eye.effect(120, 20), sounds = f.state.sounds.map(({ wav, when, valid }) => ({ wav, when: when - start, valid: valid() }));
+    return { wavOnly, sounds, ring: f.eye.effect(12, 20), spark: f.eye.effect(0, 20), guard: f.eye.effect(336, 20), nobody: f.eye.effect(12, 99), unknown: f.eye.effect(987654, 20), active: f.stats().active };
+  });
+  assert.equal(seen.wavOnly, 0, 'a sound is not an instance');
+  assert.deepEqual(seen.sounds, [{ wav: 'effect/assasin_cloaking', when: 0, valid: true }]);
+  assert.deepEqual([seen.ring, seen.spark, seen.guard, seen.nobody, seen.unknown], [1, 4, 3, 0, 0]);
+  assert.equal(seen.active, 8);
+}));
+behavior('FX hook browser a ground position with no entity appears at its cell', () => withEye(async page => {
+  const made = await page.evaluate(() => f.eye.effect(900, null, f.now(), false, { position: { x: 98, y: 99 }, until: f.now() + 3000 }));
+  assert.equal(made.count, 1);
+  await loaded(page);
+  const seen = await page.evaluate(() => ({ box: f.stepBox(100), feet: f.feet() }));
+  const scale = seen.box.width / (390 / ZOOM), ground = { x: seen.feet.x - 3 * CELL, y: seen.feet.y + CELL };
+  assert.ok(seen.box.painted > 0);
+  nearly(seen.box.left / scale, ground.x - 2 * CELL, 'three cells left of the actor');
+  nearly(seen.box.bottom / scale, ground.y + 2 * CELL, 'one cell below the actor');
+  assert.equal(await page.evaluate(() => f.eye.effect(900, null, f.now(), false, { x: 98, y: 99 })), 1, 'the bare cell form');
+  assert.deepEqual(await page.evaluate(() => f.eye.effect(900, null, f.now())), 0, 'no actor and no cell');
+}));
+behavior('FX hook browser black texels are discarded like RBL\'s fragment shader', () => withEye(async page => {
+  await page.evaluate(() => { f.state.fill = '#000'; f.eye.effect(900, 20, f.now(), false, { until: f.now() + 3000 }); });
+  await loaded(page);
+  assert.equal((await page.evaluate(() => f.stepBox(100))).painted, 0);
+}));
+behavior('FX hook browser sprites still draw and rows with repeat and tilt build in real GL', () => withEye(async page => {
+  const seen = await page.evaluate(() => {
+    f.eye.effect(12, 20, f.now(), false, { persistent: true });
+    return { guard: f.eye.effect(336, 20), bash: f.eye.effect(16, 20), spark: f.eye.effect(0, 20) };
+  });
+  assert.deepEqual(seen, { guard: 3, bash: 19, spark: 4 });
+  await loaded(page, 5);
+  const frames = await page.evaluate(() => { const before = f.counts.drawArrays, one = f.stepBox(50), draws = f.counts.drawArrays - before; return { painted: one.painted, draws, active: f.stats().active }; });
+  assert.ok(frames.painted > 0);
+  assert.equal(frames.draws, frames.active, 'one draw per instance');
+}));
+behavior('FX hook browser the button closes everything: no rAF, no draw, no texture, no revival', () => withEye(async page => {
+  const made = await page.evaluate(() => f.eye.effect(12, 20, f.now(), false, { persistent: true }));
+  await loaded(page);
+  await page.evaluate(() => f.step(16));
+  await page.click('#toggle');
+  const closing = await page.evaluate(() => { const before = f.counts.drawArrays; for (let n = 0; n < 40 && f.queue.size; n++) f.step(32); return { draws: f.counts.drawArrays - before, queue: f.queue.size, phase: f.eye.state().phase, stats: f.stats() }; });
+  assert.equal(closing.draws, 0, 'no draw inside the 0.9 s');
+  assert.equal(closing.queue, 0, 'rAF stopped');
+  assert.equal(closing.phase, 'closed');
+  assert.deepEqual([closing.stats.active, closing.stats.gl.textures, closing.stats.gl.programs, closing.stats.gl.buffers], [0, 0, 0, 0]);
+  const idle = await page.evaluate(token => {
+    const raf = f.counts.raf, draws = f.counts.drawArrays;
+    for (let n = 0; n < 5; n++) f.step(16);
+    return { raf: f.counts.raf - raf, draws: f.counts.drawArrays - draws, effect: f.eye.effect(12, 20), held: f.eye.effect(12, 20, f.now(), false, { persistent: true }), stop: f.eye.stop(token) };
+  }, made.token);
+  assert.deepEqual(idle, { raf: 0, draws: 0, effect: 0, held: { count: 0, token: null }, stop: 0 });
+  await openEye(page);
+  const reopened = await page.evaluate(() => { f.step(16); return { active: f.stats().active, phase: f.eye.state().phase }; });
+  assert.deepEqual(reopened, { active: 0, phase: 'open' }, 'not revived');
+  assert.equal((await page.evaluate(() => f.stepBox(16))).painted, 0, 'and not on the layer');
+  assert.equal(await page.evaluate(() => f.eye.effect(12, 20)), 1, 'the eye works again');
+}));
+behavior('FX hook browser performance: a persistent cylinder adds one draw and builds nothing per frame', () => withEye(async page => {
+  const hits = () => page.evaluate(() => { f.eye.effect(0, 20); f.eye.effect(1, 20); });
+  const frame = () => page.evaluate(() => {
+    const names = ['createTexture', 'createBuffer', 'createProgram', 'createShader', 'createVertexArray', 'bufferData', 'texImage2D'];
+    const before = { ...f.counts };
+    f.step(1);
+    return { draws: f.counts.drawArrays - before.drawArrays, built: names.reduce((sum, name) => sum + f.counts[name] - before[name], 0), active: f.stats().active };
+  });
+  await hits();
+  await loaded(page, 2);
+  const a = await frame();
+  assert.ok(a.draws > 0, 'A draws');
+  assert.equal(a.built, 0);
+  const made = await page.evaluate(() => f.eye.effect(900, 20, f.now(), false, { persistent: true }));
+  await loaded(page, 3);
+  const b = await frame();
+  assert.equal(b.draws, a.draws + 1, 'one more draw');
+  assert.equal(b.built, 0, 'no resource built in a frame');
+  assert.equal(b.active, a.active + 1);
+  await page.evaluate(token => f.eye.stop(token), made.token);
+  await page.click('#toggle');
+  const closed = await page.evaluate(() => { const before = f.counts.drawArrays; for (let n = 0; n < 40 && f.queue.size; n++) f.step(32); return { draws: f.counts.drawArrays - before, queue: f.queue.size }; });
+  assert.deepEqual(closed, { draws: 0, queue: 0 });
+}));
+
+// M36: what only real pixels can see. The engine and eye decisions die in scripts/test-g211-fx-mutations.mjs, through the fixture's recording GL.
+const self = fileURLToPath(import.meta.url), glFile = 'odin-fx-gl.mjs';
+const SHADER_MUTANTS = [
+  { name: 'vertex-up-flipped', test: 'FX hook browser effect 12 draws at the caster\'s feet and stop empties the next frame', edits: [['uShape.w * vec2(w.x, w.y - w.z)', 'uShape.w * vec2(w.x, w.z - w.y)']] },
+  { name: 'vertex-x-flipped', test: 'FX hook browser a ground position with no entity appears at its cell', edits: [['uShape.w * vec2(w.x, w.y - w.z)', 'uShape.w * vec2(-w.x - 8.0, w.y - w.z)']] },
+  { name: 'vertex-ignores-cell', test: 'FX hook browser effect 12 draws at the caster\'s feet and stop empties the next frame', edits: [['uPlace + uShape.w * vec2', 'uPlace + vec2']] },
+  { name: 'vertex-ignores-place', test: 'FX hook browser effect 12 draws at the caster\'s feet and stop empties the next frame', edits: [['vec2 p = uPlace + uShape.w', 'vec2 p = uShape.w']] },
+  { name: 'vertex-bottom-top-swapped', test: 'FX hook browser effect 12 draws at the caster\'s feet and stop empties the next frame', edits: [['mix(uShape.x, uShape.y, aPosition.z)', 'mix(uShape.y, uShape.x, aPosition.z)']] },
+  { name: 'vertex-height-dropped', test: 'FX hook browser bottom and top size the cone the right way round', edits: [['- vec3(0.0, uShape.z * aPosition.z, 0.0)', '']] },
+  { name: 'vertex-height-on-bottom', test: 'FX hook browser effect 12 draws at the caster\'s feet and stop empties the next frame', edits: [['uShape.z * aPosition.z, 0.0)', 'uShape.z * (1.0 - aPosition.z), 0.0)']] },
+  { name: 'fragment-black-kept', test: 'FX hook browser black texels are discarded like RBL\'s fragment shader', edits: [[' || all(lessThan(texel.rgb, vec3(0.01)))', '']] },
+  { name: 'mesh-program-restore-deleted', test: 'FX hook browser sprites still draw and rows with repeat and tilt build in real GL', edits: [['if (cmd.mesh) return drawCylinder(cmd);\n      if (onCylinder) restoreSprite();', 'if (cmd.mesh) return drawCylinder(cmd);']] },
+  { name: 'draw-as-strip', test: 'FX hook browser effect 12 draws at the caster\'s feet and stop empties the next frame', edits: [['gl.drawArrays(gl.TRIANGLES, 0, cmd.mesh.count)', 'gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)']] },
+];
+function runMutant(mutant) {
+  const hook = `
+    import { syncBuiltinESMExports } from 'node:module';
+    import fs from 'node:fs';
+    const edits = ${JSON.stringify(mutant.edits)}, read = fs.readFileSync;
+    fs.readFileSync = function (file, ...rest) {
+      let out = read.call(this, file, ...rest);
+      const name = (file instanceof URL ? file.pathname : String(file));
+      if (typeof out === 'string' && name.endsWith(${JSON.stringify(glFile)})) {
+        for (const [from, to] of edits) {
+          if (out.split(from).length !== 2) { console.log('MUTANT_ANCHOR_DRIFT'); process.exit(3); }
+          out = out.replace(from, () => to);
+        }
+        console.log('MUTANT_APPLIED');
+      }
+      return out;
+    };
+    syncBuiltinESMExports();`;
+  const pattern = `^${mutant.test.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`;
+  const env = { ...process.env, NODE_OPTIONS: '--max-old-space-size=1024' };
+  delete env.NODE_TEST_CONTEXT;
+  return spawnSync(process.execPath, ['--import', 'data:text/javascript,' + encodeURIComponent(hook), '--test-name-pattern', pattern, self], { encoding: 'utf8', windowsHide: true, timeout: 90000, maxBuffer: 4 * 1024 * 1024, env });
+}
+void test('FX hook browser every shader and state mutant dies on real pixels', { timeout: 1200000 }, () => {
+  const survivors = [];
+  // One at a time: never more than one mutant browser next to the tests' own.
+  for (const mutant of SHADER_MUTANTS) {
+    const child = runMutant(mutant), output = child.stdout + child.stderr;
+    const killed = child.status === 1 && !child.error && !child.signal && output.includes('MUTANT_APPLIED') && /AssertionError/.test(output) && !/MUTANT_ANCHOR_DRIFT|SyntaxError|ReferenceError/.test(output);
+    console.log(`${killed ? 'KILLED' : child.signal || child.error ? 'TIMEOUT' : 'NOT_KILLED'} browser:${mutant.name} status=${child.status}`);
+    if (!killed) survivors.push(`${mutant.name}\n${output.slice(-1500)}`);
+  }
+  assert.deepEqual(survivors, []);
+});
+void test('FX hook every engine, GL and eye mutant dies from a public entry', { timeout: 3000000 }, async () => {
+  const control = await runControl();
+  assert.equal(control.status, 0, `the cases must be green before a failure can count as a kill\n${control.output.slice(-3000)}`);
+  const results = await runMutants(HOOK_MUTANTS, result => console.log(`${result.verdict} ${result.name} status=${result.status} by=${result.by}`));
+  assert.equal(results.length, HOOK_MUTANTS.length);
+  assert.deepEqual(results.filter(result => result.verdict !== 'KILLED').map(result => `${result.verdict} ${result.name}`), []);
+});

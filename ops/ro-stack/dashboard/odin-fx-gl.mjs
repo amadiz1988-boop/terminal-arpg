@@ -17,12 +17,54 @@
     in vec2 vUv;
     out vec4 outColor;
     void main() { outColor = texture(uTexture, vUv) * uColor; }`;
+  // RBL Effects/Cylinder.vs with the eye's fixed axes in place of its camera: +x = cell right, map y (GL z) and height (-GL y) both cell up.
+  const CYLINDER_VERTEX = `#version 300 es
+    in vec3 aPosition;
+    in vec2 aUv;
+    uniform vec2 uViewport;
+    uniform vec2 uPlace;
+    uniform vec4 uShape;
+    uniform vec4 uTurn[3];
+    out vec2 vUv;
+    void main() {
+      vec3 v = vec3(aPosition.x, 0.0, aPosition.y) * mix(uShape.x, uShape.y, aPosition.z) - vec3(0.0, uShape.z * aPosition.z, 0.0);
+      vec3 w = vec3(dot(v, uTurn[0].xyz), dot(v, uTurn[1].xyz), dot(v, uTurn[2].xyz));
+      vec2 p = uPlace + uShape.w * vec2(w.x, w.y - w.z);
+      gl_Position = vec4(p / uViewport * vec2(2.0, -2.0) + vec2(-1.0, 1.0), 0.0, 1.0);
+      vUv = aUv;
+    }`;
+  // RBL Effects/Cylinder.fs:18-30.
+  const CYLINDER_FRAGMENT = `#version 300 es
+    precision mediump float;
+    uniform sampler2D uTexture;
+    uniform vec4 uColor;
+    in vec2 vUv;
+    out vec4 outColor;
+    void main() {
+      vec4 texel = texture(uTexture, vUv);
+      if (uColor.a == 0.0 || texel.a == 0.0 || all(lessThan(texel.rgb, vec3(0.01)))) discard;
+      outColor = texel * uColor;
+    }`;
+  // RBL Effects/Cylinder.js:44-81 without its trailing out-of-range step (it only adds a degenerate triangle). Two triangles per side of x, y, top(0/1), u, v.
+  function cylinderMesh(total, sides, repeat) {
+    const mesh = new Float32Array(sides * 30), corner = (at, i, top) => {
+      const a = i / total;
+      mesh.set([Math.sin(a * Math.PI * 2), Math.cos(a * Math.PI * 2), top, a * (total / sides) * repeat, 1 - top], at * 5);
+    };
+    for (let i = 0; i < sides; i++) {
+      corner(i * 6, i, 0); corner(i * 6 + 1, i, 1); corner(i * 6 + 2, i + 1, 0);
+      corner(i * 6 + 3, i, 1); corner(i * 6 + 4, i + 1, 0); corner(i * 6 + 5, i + 1, 1);
+    }
+    return mesh;
+  }
 
   function create({ makeCanvas, diagnose = () => {}, maxBytes = Infinity, pinned = () => false, onEvict = () => {}, onLost = () => {}, onRestored = () => {} } = {}) {
     let canvas = null, gl = null, enabled = false, destroyed = false, lost = false, created = false, blend = [];
     let program = null, buffer = null, vao = null, viewport, color, sampler;
     let usedBytes = 0, bound = null, dirty = false, sceneWidth = 0, sceneHeight = 0;
-    const textures = new Map(), vertices = new Float32Array(16), lastColor = new Float32Array(4);
+    // RBL Effects/Cylinder.js:393 builds its program when the first cylinder needs it; a session that never draws one holds none.
+    let cylinder = null, onCylinder = false, boundMesh = null, cylinderWidth = 0, cylinderHeight = 0;
+    const meshes = new Map(), textures = new Map(), vertices = new Float32Array(16), lastColor = new Float32Array(4);
     // RBL Renderer/SpriteRenderer.js:41-79,85-94,107-110 (uniform/blend/texture caches; :101-104 still sends colour/size/offset): state that did not change between quads is not sent again.
     let srcBlend = -1, dstBlend = -1, stateSent = false;
     const counts = { texturesCreated: 0, texturesDeleted: 0, programsCreated: 0,
@@ -55,18 +97,21 @@
       canvas.addEventListener?.('webglcontextrestored', contextRestored);
     }
 
-    function forgetSent() { sceneWidth = sceneHeight = 0; stateSent = false; srcBlend = dstBlend = -1; }
+    function forgetSent() { sceneWidth = sceneHeight = cylinderWidth = cylinderHeight = 0; stateSent = false; srcBlend = dstBlend = -1; }
     // RBL Renderer/Renderer.js:147-148,190-197,218. Every handle died with the context, so nothing is deleted: the next prepare/upload rebuilds them.
     function contextLost(event) {
       event.preventDefault?.();
       lost = true; dirty = false; bound = null; usedBytes = 0;
-      textures.clear();
-      buffer = vao = program = null; forgetSent();
+      textures.clear(); meshes.clear();
+      buffer = vao = program = cylinder = null; forgetSent();
       onLost();
     }
     function contextRestored() { lost = false; onRestored(); }
     function releaseProgram() {
       if (!gl) return;
+      for (const mesh of meshes.values()) { gl.deleteBuffer(mesh.buffer); gl.deleteVertexArray(mesh.vao); counts.buffersDeleted++; }
+      meshes.clear();
+      if (cylinder) { gl.deleteProgram(cylinder.program); cylinder = null; counts.programsDeleted++; }
       if (buffer) { gl.deleteBuffer(buffer); buffer = null; counts.buffersDeleted++; }
       if (vao) { gl.deleteVertexArray(vao); vao = null; }
       if (program) { gl.deleteProgram(program); program = null; counts.programsDeleted++; }
@@ -115,6 +160,54 @@
         if (!paused) { enabled = false; diagnose('webgl2', error.message); }
         return false;
       } finally { if (vs) gl.deleteShader(vs); if (fs) gl.deleteShader(fs); }
+    }
+    function link(vsSource, fsSource) {
+      let vs, fs, made = null;
+      try {
+        vs = shader(gl.VERTEX_SHADER, vsSource); fs = shader(gl.FRAGMENT_SHADER, fsSource);
+        made = gl.createProgram();
+        if (!made) throw new Error('FX program allocation');
+        counts.programsCreated++;
+        gl.attachShader(made, vs); gl.attachShader(made, fs); gl.linkProgram(made);
+        if (!gl.getProgramParameter(made, gl.LINK_STATUS)) throw new Error('FX program link');
+        return made;
+      } catch (error) {
+        if (made) { gl.deleteProgram(made); counts.programsDeleted++; }
+        throw error;
+      } finally { if (vs) gl.deleteShader(vs); if (fs) gl.deleteShader(fs); }
+    }
+    // Leaves the sprite program and its geometry current: every caller is outside a frame's draw pass.
+    function restoreSprite() { gl.useProgram(program); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, buffer); onCylinder = false; boundMesh = null; }
+    // One program, and one static buffer per shape (RBL Effects/Cylinder.js:188-195 makes one per effect). Never called from a frame.
+    function mesh(total, sides, repeat) {
+      if (!(total > 0) || !(sides > 0)) return null;
+      const key = `${total}|${sides}|${repeat}`;
+      let found = meshes.get(key);
+      if (found) return found;
+      let made = null;
+      try {
+        if (!cylinder) {
+          const linked = link(CYLINDER_VERTEX, CYLINDER_FRAGMENT);
+          cylinder = { program: linked, viewport: gl.getUniformLocation(linked, 'uViewport'), place: gl.getUniformLocation(linked, 'uPlace'),
+            shape: gl.getUniformLocation(linked, 'uShape'), turn: gl.getUniformLocation(linked, 'uTurn'), color: gl.getUniformLocation(linked, 'uColor') };
+        }
+        const data = cylinderMesh(total, sides, repeat), position = gl.getAttribLocation(cylinder.program, 'aPosition'), uv = gl.getAttribLocation(cylinder.program, 'aUv');
+        made = { vao: gl.createVertexArray(), buffer: gl.createBuffer(), count: data.length / 5 };
+        if (made.buffer) counts.buffersCreated++;
+        if (!made.vao || !made.buffer) throw new Error('FX geometry allocation');
+        if (position < 0 || uv < 0) throw new Error('FX shader attributes');
+        gl.bindVertexArray(made.vao); gl.bindBuffer(gl.ARRAY_BUFFER, made.buffer);
+        gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+        gl.enableVertexAttribArray(position); gl.vertexAttribPointer(position, 3, gl.FLOAT, false, 20, 0);
+        gl.enableVertexAttribArray(uv); gl.vertexAttribPointer(uv, 2, gl.FLOAT, false, 20, 12);
+        meshes.set(key, found = made);
+        return found;
+      } catch (error) {
+        if (made?.buffer) { gl.deleteBuffer(made.buffer); counts.buffersDeleted++; }
+        if (made?.vao) gl.deleteVertexArray(made.vao);
+        if (!gl.isContextLost()) diagnose('webgl2', error.message);
+        return null;
+      } finally { restoreSprite(); }
     }
     function drop(key, entry) {
       gl.deleteTexture(entry.texture); counts.texturesDeleted++; textures.delete(key); usedBytes -= entry.bytes;
@@ -171,6 +264,7 @@
     // The eye sizes the backing store with its other layers; vertices stay in scene units.
     function begin(width, height) {
       if (!program || !enabled || destroyed || lost) return false;
+      if (onCylinder) restoreSprite();
       gl.viewport(0, 0, canvas.width, canvas.height); gl.clear(gl.COLOR_BUFFER_BIT); dirty = true;
       if (width !== sceneWidth || height !== sceneHeight) { sceneWidth = width; sceneHeight = height; gl.uniform2f(viewport, width, height); }
       return true;
@@ -184,6 +278,8 @@
     function draw(cmd) {
       const { texture, quad, uv, color: rgba, src, dst } = cmd;
       if (!enabled || !program || !texture || destroyed) return false;
+      if (cmd.mesh) return drawCylinder(cmd);
+      if (onCylinder) restoreSprite();
       let moved = false;
       for (let i = 0; i < 4; i++) {
         const n = i * 4, x = quad[i * 2], y = quad[i * 2 + 1], u = uv[i * 2], v = uv[i * 2 + 1];
@@ -197,6 +293,11 @@
         lastColor[0] = rgba[0]; lastColor[1] = rgba[1]; lastColor[2] = rgba[2]; lastColor[3] = rgba[3];
       }
       stateSent = true;
+      paint(src, dst, texture);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); counts.draws++;
+      return true;
+    }
+    function paint(src, dst, texture) {
       if (src !== srcBlend || dst !== dstBlend) {
         srcBlend = src; dstBlend = dst;
         // Correct coverage alpha on the transparent target (not alpha squared).
@@ -204,7 +305,17 @@
           gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
       }
       if (bound !== texture) { gl.bindTexture(gl.TEXTURE_2D, texture); bound = texture; }
-      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); counts.draws++;
+    }
+    // One draw per instance, like RBL Effects/Cylinder.js:374-376. The wrap mode follows :221-223 and stays on the shared texture.
+    function drawCylinder(cmd) {
+      if (!onCylinder) { gl.useProgram(cylinder.program); onCylinder = true; }
+      if (cylinderWidth !== sceneWidth || cylinderHeight !== sceneHeight) { cylinderWidth = sceneWidth; cylinderHeight = sceneHeight; gl.uniform2f(cylinder.viewport, sceneWidth, sceneHeight); }
+      if (boundMesh !== cmd.mesh) { gl.bindVertexArray(cmd.mesh.vao); boundMesh = cmd.mesh; }
+      gl.uniform2f(cylinder.place, cmd.x, cmd.y);
+      gl.uniform4fv(cylinder.shape, cmd.shape); gl.uniform4fv(cylinder.turn, cmd.turn); gl.uniform4fv(cylinder.color, cmd.color);
+      paint(cmd.src, cmd.dst, cmd.texture);
+      if (cmd.repeat) gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+      gl.drawArrays(gl.TRIANGLES, 0, cmd.mesh.count); counts.draws++;
       return true;
     }
     function clear() {
@@ -213,13 +324,13 @@
       wipe(); releaseProgram();
     }
     return { get enabled() { return enabled && !destroyed && !lost; }, get canvas() { ensureContext(); return enabled && !destroyed ? canvas : null; },
-      prepare, begin, draw, wipe, retain, warm, release, clear, drop: dropTexture,
+      prepare, mesh, begin, draw, wipe, retain, warm, release, clear, drop: dropTexture,
       // A closed eye keeps no drawing buffer; the eye sizes the layer again when it opens.
       shrink() { if (enabled && canvas) canvas.width = canvas.height = 1; },
       destroy() { clear(); destroyed = true; canvas?.removeEventListener?.('webglcontextlost', contextLost); canvas?.removeEventListener?.('webglcontextrestored', contextRestored); },
       stats() { return { enabled: enabled && !destroyed && !lost, textures: textures.size, textureBytes: usedBytes,
         references: [...textures.values()].reduce((sum, entry) => sum + entry.refs, 0),
-        programs: program ? 1 : 0, buffers: buffer ? 1 : 0, ...counts }; } };
+        programs: (program ? 1 : 0) + (cylinder ? 1 : 0), buffers: (buffer ? 1 : 0) + meshes.size, ...counts }; } };
   }
   globalThis.roOdinFxGl = Object.freeze({ create });
 })();

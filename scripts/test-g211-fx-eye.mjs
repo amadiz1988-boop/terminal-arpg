@@ -13,6 +13,8 @@ import { attachOdinApp } from './lib/odin-fx-app-fixture.mjs';
 import { registerSharedGlCases } from './lib/odin-fx-shared-gl-cases.mjs';
 import { registerReviewCases } from './lib/odin-fx-review-cases.mjs';
 import { registerFaultCases } from './lib/odin-fx-fault-cases.mjs';
+import { registerHookCases } from './lib/odin-fx-hook-cases.mjs';
+import { registerHookLifeCases } from './lib/odin-fx-hook-life-cases.mjs';
 
 const fixtureModule = { exports: {} };
 vm.runInNewContext(ts.transpileModule(readFileSync(new URL('../tests/ops/odin-eye-fixture.ts', import.meta.url), 'utf8'), {
@@ -358,6 +360,8 @@ for (const boundary of ['close', 'hidden', 'destroy']) behavior(`FX lifecycle ${
 registerSharedGlCases(behavior);
 registerReviewCases(behavior);
 registerFaultCases(behavior);
+registerHookCases();
+registerHookLifeCases();
 behavior('FX lifecycle expiry drops the instance and keeps its textures for reuse', async mount => {
   const h = mount(); await visibleAttack(h, { ty: 10 });
   const valid = h.sounds[0].valid;

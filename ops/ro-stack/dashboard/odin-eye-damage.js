@@ -21,7 +21,7 @@
     // Numeric xyz offsets use the same top-down world projection as battleView/drawUnder.
     // Damage.js:581-649 adds xyz to the entity position; z is height above its feet, not a panel percentage.
     const finite = (v) => (typeof v === 'number' || (typeof v === 'string' && v.trim() !== '')) && Number.isFinite(Number(v));
-    const damageHolds = new WeakSet();
+    const damageHolds = new WeakSet(), GROUND = Object.freeze([0, 0, 0]);
     const point = (p) => p && finite(p.x) && finite(p.y) ? { x: Number(p.x), y: Number(p.y) } : null;
     function projectPoint(p, self, position) {
       const [x, y, z] = position, f = st.field;
@@ -55,6 +55,25 @@
       if (!held) damageHolds.add(anchor.held = { x: p.x, y: p.y, map: live.map });
       return anchor;
     }
+    // A ground effect has a cell and no actor: it is held exactly as a hit's position is, so the camera still moves under it.
+    function holdGround(position) {
+      const p = point(position), live = safe(source.live);
+      if (!p || !live) return null;
+      const held = { x: p.x, y: p.y, map: live.map };
+      damageHolds.add(held);
+      return held;
+    }
+    function projectFx(entity, offset, held) {
+      const p = projectDamage(held ?? entity, offset);
+      return p && { x: p.x / ZM, y: p.y / ZM, held: held ?? p.held };
+    }
+    // The last argument is a cell { x, y } (returns the count) or { position, until, persistent } (returns { count, token } for stop).
+    function placeEffect(fx, id, entity, tick, related, last) {
+      const named = last !== null && typeof last === 'object' && !('x' in last), position = named ? last.position : last;
+      if (!st.opened || !visible() || st.destroyed || !fx) return named ? { count: 0, token: null } : 0;
+      const origin = position === undefined || position === null ? undefined : projectFx(null, GROUND, holdGround(position));
+      return named ? fx.hold(id, entity, tick, related, origin, last.until, last.persistent) : fx.spawn(id, entity, tick, related, origin);
+    }
     function hideDamage() {
       if (!st.damage) return;
       st.damage.hidden = true;
@@ -69,7 +88,7 @@
       st.damage.style.maskSize = st.damage.style.webkitMaskSize = '100% 100%';
       st.damage.style.maskRepeat = st.damage.style.webkitMaskRepeat = 'no-repeat';
     }
-    return { prepareDamage, projectDamage, hideDamage, damageMask };
+    return { prepareDamage, projectDamage, projectFx, placeEffect, hideDamage, damageMask };
   }
   root.roOdinEyeDamage = Object.freeze({ create });
 })(typeof globalThis === 'object' ? globalThis : this);
