@@ -103,7 +103,7 @@ export function createTimeline({ delayMs = 300, maxQueued = 4096, serverClock = 
   }
   function view(localTime) {
     const at = advance(localTime);
-    return { map: store.map, selfId: store.selfId, entities: store.values(at),
+    return { map: store.map, selfId: store.selfId, at, entities: store.values(at),
       units: [...store.units.values()], recovery: store.recovery, blocked, lost,
       diagnostics: { ...store.diagnostics } };
   }

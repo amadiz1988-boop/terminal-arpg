@@ -1,9 +1,9 @@
 // G8L-211 S11-A: performance judged by simulation (DECISIONS 11/06): counters, not clocks, driven from the toggle button and Native's pushes.
-// Each window prints its counts, so the log is the evidence. S11-A draws nothing; `draw` stays 0 until S11-B.
+// Each window prints its counts, so the log is the evidence. The lane itself draws nothing: S11-B's drawing is the 'scene' scope, outside this one.
 import assert from 'node:assert/strict';
 import {mob} from './odin-sight-browser.mjs';
 
-const QUIET = {layout: 0, draw: 0, dom: 0, net: 0, timer: 0, raf: 0, parse: 0, encode: 0};
+const QUIET = {layout: 0, draw: 0, dom: 0, net: 0, timer: 0, raf: 0, parse: 0, encode: 0, image: 0, pixels: 0, measure: 0, sorts: 0};
 const work = async s => (await s.probe()).work;
 function diff(after, before) {
   return Object.fromEntries(Object.entries(after).map(([key, value]) => [key, typeof value === 'number' ? value - before[key] : diff(value, before[key])]));

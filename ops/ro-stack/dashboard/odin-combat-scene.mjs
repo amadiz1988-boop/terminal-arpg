@@ -1,9 +1,10 @@
-// Pure cue -> scene. ATTACK_ACT has no coordinates: these two foot positions are
-// schematic, not sight-lane positions. All t values are the shared timeline's local clock.
-export const ODIN_STAGE = Object.freeze({hero:{x:-19,y:18},mob:{x:15,y:18},numberLife:900,deathLife:1000});
+// Pure cue -> scene. ATTACK_ACT has no coordinates: without a sight lane the player stands on the world origin
+// and the monster one cell beside it (17.5 = pxPerCell at ZM 2). All t values are the shared timeline's local clock.
+export const ODIN_STAGE = Object.freeze({hero:{x:0,y:18},mob:{x:17.5,y:18},numberLife:900,deathLife:1000});
+export const liveOdinCue = cue => Number.isFinite(cue?.t) && Number.isFinite(Date.parse(cue.occurredAt)) && !cue.historical && !cue.late;
 export function emptyOdinScene() { return {mob:null,heroMotion:null,mobMotion:null,hits:[]}; }
 export function reduceOdinScene(state,cue,heroId) {
-  if (!Number.isFinite(cue?.t) || !Number.isFinite(Date.parse(cue.occurredAt)) || cue.historical || cue.late) return state;
+  if (!liveOdinCue(cue)) return state;
   const f=cue.facts;
   if (cue.kind==='die') {
     if (state.mob?.entity!==cue.entity) return state;
@@ -35,5 +36,5 @@ export function monsterFrame(monster,motion,t,dir=2) {
   const frames=action?.rects?.[dir];
   if (!frames?.length) return null;
   const n=Math.floor(Math.max(0,t-motion.t)/Math.max(1,motion.speed || action.delayMs?.[dir] || 100));
-  return frames[motion.action==='stand'?n%frames.length:Math.min(n,frames.length-1)] ?? null;
+  return frames[motion.action==='stand' || motion.action==='move'?n%frames.length:Math.min(n,frames.length-1)] ?? null;
 }

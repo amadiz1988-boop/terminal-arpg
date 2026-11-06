@@ -17,7 +17,7 @@ export const self = (extra = {}) => ({id:SELF,kd:'pc',cls:0,x:100,y:100,dir:0,st
 export const mob = (id = MOB, extra = {}) => ({e:'in',id,at:1000,kd:'mob',cls:1002,x:103,y:100,dir:0,st:0,spd:150,opt:0,lv:1,look:LOOK,src:'sight',nm:'Poring',...extra});
 export const pc = (id, extra = {}) => ({...mob(id),kd:'pc',cls:0,nm:'Other',...extra});
 
-export function createWorld({monsters = ATLAS, stage = STAGE, hero = null, selfExtra = {}, loadMonsters, loadImage, sight = true} = {}) {
+export function createWorld({monsters = ATLAS, stage = STAGE, hero = null, selfExtra = {}, loadMonsters, loadImage, sight = true, identity = () => ({charId:9,heroId:SELF,session:'s'})} = {}) {
   let local = 1000, ss = 0, serial = 0;
   const frames = [], canvases = [], records = [];
   const timeline = createTimeline({delayMs:0,serverClock:{observe(){},offset:() => 0,reset(){}}});
@@ -31,12 +31,12 @@ export function createWorld({monsters = ATLAS, stage = STAGE, hero = null, selfE
     return canvas;
   };
   const counts = {manifests:0,images:[]};
-  const view = createOdinCombatView({timeline:combat,identity:() => ({charId:9,heroId:SELF,session:'s'}),now:() => local,hero,
+  const view = createOdinCombatView({timeline:combat,identity,now:() => local,hero,
     sight:sight ? t => session.view(t) : undefined,makeCanvas,
     loadMonsters:loadMonsters ? () => {counts.manifests += 1; return loadMonsters();} : async () => {counts.manifests += 1; return monsters;},
     loadImage:loadImage ?? (async url => {counts.images.push(url); return {monster:url};})});
   const ctx = new Proxy({globalAlpha:1,imageSmoothingEnabled:true},{get(o,k) {
-    if(k === 'drawImage') return (...a) => records.push({a,alpha:o.globalAlpha});
+    if(k === 'drawImage') return (...a) => {if(!a[0])throw new TypeError('drawImage: not an image'); records.push({a,alpha:o.globalAlpha});};
     return k in o ? o[k] : () => {};
   },set(o,k,v) {o[k] = v; return true;}});
   const heroDraws = [];

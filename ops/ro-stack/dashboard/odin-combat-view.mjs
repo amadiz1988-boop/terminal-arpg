@@ -1,27 +1,32 @@
 import { emptyOdinScene, reduceOdinScene, sampleOdinScene, monsterFrame, ODIN_STAGE } from './odin-combat-scene.mjs';
+import { createOdinSightView, odinSpriteScale } from './odin-sight-view.mjs';
 
 const MONSTERS='/ro/client/monster-actions/';
 const fetchMonsters=async () => {const response=await fetch(`${MONSTERS}manifest.json`);if(!response.ok)throw new Error('Monster atlas unavailable');return response.json();};
 const importA0=() => import('./odin-a0-combat.mjs');
-const browserImage=url => new Promise((resolve,reject) => {const image=new Image();image.onload=() => resolve(image);image.onerror=reject;image.src=url;});
+// Decoded off the frame, once per kind: the first drawImage of an atlas must not pay for it.
+const browserImage=url => {const image=new Image();image.src=url;return image.decode().then(() => image);};
 
 /** Presentation only: no RAF, timer, sight, game fetch, or classic side-effect import.
  * The shell calls draw with its clock; only createCombatTimeline dispatches cues. */
 export function createOdinCombatView({timeline,identity,now=() => performance.now(),
-  loadMonsters=fetchMonsters,loadImage=browserImage,clearDamage=() => {},hero=null,heroOptions,loadHero=importA0}={}) {
+  loadMonsters=fetchMonsters,loadImage=browserImage,clearDamage=() => {},hero=null,heroOptions,loadHero=importA0,sight=null,makeCanvas}={}) {
   // Optional A0 graph: imported on first open, captured once per open (a failure is that
   // open's null), so showcase, monsters and numbers never wait for or depend on it.
   let heroTask=Promise.resolve(hero),heroOpen=0,heroCues=null;
   let active=false,unsubscribe=null,scene=emptyOdinScene(),key='',actor=null,activeSince=Infinity;
-  let manifest=null,manifestTask=null;
+  // Asked once: a failure is that open's null and the next open asks again; the good answer is one static snapshot and stays.
+  let manifest=null,manifestTask=null,seen=null;
   const images=new Map();
-  function reset() {scene=emptyOdinScene();heroCues&&=[];hero?.reset();clearDamage();}
+  const world=createOdinSightView({monsterOf:id => manifest?.monsters?.[id],imageOf:imageFor,makeCanvas});
+  const seenAt=id => {const entity=seen?.find(e => e.id===id);return entity?{x:entity.x,y:entity.y}:null;};
+  function reset() {scene=emptyOdinScene();heroCues&&=[];hero?.reset();world.reset();seen=null;clearDamage();}
   function openHero() {
     const serial=++heroOpen;
     heroCues=hero || !heroOptions?null:[];
     if(!heroCues)return;
     heroTask=Promise.resolve().then(loadHero).then(module => {
-      hero??=module.createOdinA0Hero({now,...heroOptions});
+      hero??=module.createOdinA0Hero({now,...heroOptions,positionOf:id => seenAt(id) ?? heroOptions.positionOf?.(id) ?? null});
       if(serial===heroOpen)for(const cue of heroCues)hero.onCue(cue,Number(actor?.heroId));
       return hero;
     }).catch(() => null).finally(() => {if(serial===heroOpen)heroCues=null;});
@@ -45,36 +50,49 @@ export function createOdinCombatView({timeline,identity,now=() => performance.no
     scene=reduceOdinScene(scene,cue,Number(actor.heroId));
     if(!hero && heroCues?.push(cue)>64)heroCues.shift(); // accepted before the optional module arrived
     hero?.onCue(cue,Number(actor.heroId));
+    world.onCue(cue);
   }
   function setActive(value) {
     value=Boolean(value);
     if(active===value)return;
     active=value;
-    if(!active) {heroOpen++;unsubscribe?.();unsubscribe=null;reset();activeSince=Infinity;return;}
+    if(!active) {heroOpen++;unsubscribe?.();unsubscribe=null;reset();activeSince=Infinity;images.clear();world.close();return;}
     openHero();activeSince=now();syncIdentity();void refreshHero();
     unsubscribe=timeline.subscribe(onCue);
-    if(!manifestTask)manifestTask=Promise.resolve().then(loadMonsters).then(value => {manifest=value;}).catch(() => {manifestTask=null;});
+    (manifestTask??=Promise.resolve().then(loadMonsters)).then(value => {manifest=value;},() => {manifestTask=null;});
   }
   function imageFor(monster) {
     if(!monster?.file || !/^[a-z0-9_-]+\.png$/i.test(monster.file))return null;
     const url=MONSTERS+monster.file;
     if(!images.has(url)) {
       const record={image:null};images.set(url,record);
-      if(images.size>8)images.delete(images.keys().next().value);
       void Promise.resolve().then(() => loadImage(url)).then(image => {record.image=image;}).catch(() => {});
     }
     return images.get(url).image;
   }
-  function draw(ctx,t,drawHero) {
+  // stage is the shell's one scale source: pxPerCell (35/ZM) and the player's feet on its canvas.
+  function draw(ctx,t,drawHero,stage={pxPerCell:ODIN_STAGE.mob.x,feet:ODIN_STAGE.hero.y}) {
     if(!active || !syncIdentity())return;
     const frame=sampleOdinScene(scene,t,Number(actor.heroId)),motion=frame.heroMotion;
-    // Optional A0 preparation never blocks the shell's authored showcase fallback.
-    const painted=hero?.draw(ctx,t,ODIN_STAGE.hero)===true;
-    if(!painted)drawHero?.(ctx,t,{action:motion.action==='attack'?'attack':'stand',start:motion.t,speed:motion.speed,duration:motion.until-motion.t,...ODIN_STAGE.hero});
+    const paintHero=scale => {
+      const position={x:0,y:stage.feet,scale};
+      // Optional A0 preparation never blocks the shell's authored showcase fallback.
+      const painted=hero?.draw(ctx,t,position)===true;
+      if(!painted)drawHero?.(ctx,t,{action:motion.action==='attack'?'attack':'stand',start:motion.t,speed:motion.speed,duration:motion.until-motion.t,...position});
+    };
+    const view=sight?.(t);
+    if(view) {
+      seen=view.entities;
+      world.draw(ctx,t,view,{...stage,paintHero,heroShadow:hero?.ready?.()===true});
+      return;
+    }
+    // No sight lane in this composition: the focused monster on its schematic spot, at the one scale.
+    const scale=odinSpriteScale(stage.pxPerCell,null);
+    paintHero(scale);
     const monster=manifest?.monsters?.[frame.mob?.id],rect=monsterFrame(monster,frame.mobMotion,t),image=imageFor(monster);
     if(rect && image) {
       const [sx,sy,w,height,ox,oy]=rect;ctx.save();ctx.imageSmoothingEnabled=false;
-      ctx.drawImage(image,sx,sy,w,height,ODIN_STAGE.mob.x-ox,ODIN_STAGE.mob.y-oy,w,height);ctx.restore();
+      ctx.drawImage(image,sx,sy,w,height,stage.pxPerCell-ox*scale,stage.feet-oy*scale,w*scale,height*scale);ctx.restore();
     }
     // Numbers have one outlet: damage-fx-view -> roOdinEyeDamage, on the shared timeline.
     // This view owns actor motion only; never paint another copy on the scene canvas.

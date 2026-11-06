@@ -23,7 +23,7 @@ const variants={
   occurrence:['combat-timeline.mjs','const T0 = local + delayMs;','const T0 = receivedAt + delayMs;'],
   age:['odin-combat-view.mjs','start:motion.t','start:t'],
   hero:['odin-combat-view.mjs','drawHero?.(ctx,t,','false && drawHero?.(ctx,t,'],
-  bridge:['odin-eye.js','scene?.draw(ctx, t, hero);','scene?.draw(ctx, t);'],
+  bridge:['odin-eye.js','scene?.draw(ctx, t, hero,','scene?.draw(ctx, t, null,'],
   attack:['app.js','equipment: characterShowcase.equipment }, action)','equipment: characterShowcase.equipment }, \'stand\')'],
   frame:['odin-eye.js','Math.floor(age /','Math.floor(0 /'],
   anchor:['odin-eye.js','h.anchor(asset, body, 0, layerFrame, frame)','h.anchor(asset, body, 0, 0, 0)'],
