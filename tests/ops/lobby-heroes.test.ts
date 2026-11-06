@@ -490,9 +490,9 @@ it('failed captured 英雄 snapshot stays isolated from a concurrent successful 
 }, 30000);
 
 it.each([
-  ['builder reads mutable global heroes', 'return npcShowcases(layout, ids, {base, extra, batch, batch2, lucky, heroes});', 'return npcShowcases(layout, ids, {base, extra, batch, batch2, lucky, heroes: heroesRequest?.settled ? await heroesRequest.promise : heroes});'],
+  ['builder reads mutable global heroes', 'return npcShowcases(layout, ids, {base, extra, batch, batch2, lucky, heroes, dongzhuo2});', 'return npcShowcases(layout, ids, {base, extra, batch, batch2, lucky, heroes: heroesRequest?.settled ? await heroesRequest.promise : heroes, dongzhuo2});'],
   ['guardians recaptures instead of inheriting snapshot', "await buildGroups([{id: 'sins'}, {id: 'cultures'}], options)", "await listGroups([{id: 'sins'}, {id: 'cultures'}], options)"],
-  ['failed null snapshot borrows a later retry', 'return npcShowcases(layout, ids, {base, extra, batch, batch2, lucky, heroes});', 'return npcShowcases(layout, ids, {base, extra, batch, batch2, lucky, heroes: heroes ?? (heroesRequest?.settled ? await heroesRequest.promise : null)});'],
+  ['failed null snapshot borrows a later retry', 'return npcShowcases(layout, ids, {base, extra, batch, batch2, lucky, heroes, dongzhuo2});', 'return npcShowcases(layout, ids, {base, extra, batch, batch2, lucky, heroes: heroes ?? (heroesRequest?.settled ? await heroesRequest.promise : null), dongzhuo2});'],
 ])('kills R6 registerHooks mutation: %s', (_label, from, to) => {
   const result = retrySnapshot([from, to]);
   assert.equal(result.status, 1, result.stdout + result.stderr);

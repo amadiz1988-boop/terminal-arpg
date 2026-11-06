@@ -4,13 +4,14 @@
 // only owns the saved choice, the controls and the body classes the CSS reads:
 //   lobby-live       the lobby is mounted (scopes the transitions)
 //   lobby-eye-off    the eye is closed: top bar, chat icon, bottom bar and right rail are hidden
+//   lobby-shock-hide a portrait film without a cutout is between its hit and its return: the UI is gone and comes back after; lobby-shock-fade carries the return fade length until the film is released
 //   lobby-shock-back a sin film is inside its shock segment (shockAt to returnAt, the video's own clock): the UI steps back
 // Controls: two keys on the left, 眾神殿 and 隱藏 (the eye), drawn like the bottom bar's keys (mobile-nav.css .ui-key). 眾神殿 opens a glass
 // panel to its right with one button (清單); 清單 opens a glass list under it: the first layer is the groups, the next layer shows subfolders or
 // a group's versions (返回 goes up one level); each version has a thumbnail. The version the player taps is the current guardian: it is
 // saved, shown at once, and read back by currentGuardian() (the one source other pages use). A switch needs a 1 second pause after the
 // last one (SWITCH_COOLDOWN_MS); a faster tap is ignored and says so. A tap outside, or 眾神殿 again, folds it all.
-// No audio: background music follows the map (setMusicContext), the lobby never touches it.
+// No music: background music follows the map (setMusicContext), the lobby never touches it. A film whose manifest says so speaks on a tapped shock; that lives in the registry and film-stage.
 import { canonicalId, listGroups, pick } from './lobby-npc-registry.mjs';
 import {lobbyEye} from './lobby-eye.mjs';
 import { watchLobbyRotation } from './lobby-rotate-diag.mjs';
@@ -164,13 +165,13 @@ export function mountLobbyStage(panel) {
     // those matter only on a window or an ancestor of one, including a class that was just removed.
     if (record.attributeName !== 'class' && record.attributeName !== 'hidden') return true;
     if (record.target === body && record.attributeName === 'class') {
-      const chrome = value => (value ?? '').split(/\s+/).filter(name => name && !['lobby-live', 'lobby-eye-off', 'lobby-shock-back'].includes(name)).sort().join(' ');
+      const chrome = value => (value ?? '').split(/\s+/).filter(name => name && !['lobby-live', 'lobby-eye-off', 'lobby-shock-back', 'lobby-shock-hide', 'lobby-shock-fade'].includes(name)).sort().join(' ');
       if (chrome(record.oldValue) === chrome(body.className)) return false;
     }
     return containsWindow(record.target) || record.attributeName === 'class' && (record.oldValue ?? '').split(/\s+/).some(name => WINDOW_CLASSES.has(name));
   };
 
-  const releaseFilm = () => { run++; handle?.dispose(); handle = null; body.classList.remove('lobby-shock-back'); };
+  const releaseFilm = () => { run++; handle?.dispose(); handle = null; body.classList.remove('lobby-shock-back', 'lobby-shock-hide', 'lobby-shock-fade'); };
 
   const waitingGroups = nodes => nodes.flatMap(group => group.ready ? [group] : group.groups ? waitingGroups(group.groups) : []);
   const settleGroup = (nodes, waiting, ready) => {
@@ -216,7 +217,7 @@ export function mountLobbyStage(panel) {
     stage.replaceWith(scene); stage = scene;
     const show = await pick(await resolveId());
     if (mine !== run) return;
-    const next = show ? await show.mount(scene, { canShock, onShockWindow: active => { if (scene === stage) body.classList.toggle('lobby-shock-back', active); }, onClickOutcome: outcome => eye?.onClickOutcome(outcome), }).catch(() => null) : null;
+    const next = show ? await show.mount(scene, { canShock, onShockWindow: (active, hidden = false) => { if (scene !== stage) return; body.classList.toggle('lobby-shock-back', active); body.classList.toggle('lobby-shock-hide', hidden); if (hidden) body.classList.add('lobby-shock-fade'); }, onClickOutcome: outcome => eye?.onClickOutcome(outcome), }).catch(() => null) : null;
     if (mine === run) handle = next; else next?.dispose();
   };
 
