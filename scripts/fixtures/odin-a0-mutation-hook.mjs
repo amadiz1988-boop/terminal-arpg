@@ -54,6 +54,25 @@ const mutations={
   P2:[appearance,"if(!rel.includes(hash.slice(0,16)))throw Error('Odin A0 asset SHA mismatch');",''],
   P4:[appearance,"if(size>limit)throw Error('Odin A0 asset budget');",''],
   P6:[appearance,'if(!response.ok)throw Error(`Odin A0 asset HTTP ${response.status}`);',''],
+  // G8L-211 survivors of #583 (REVIEW.md:94-100, :375-383)
+  H9:[a0,'signature=key;const current=++generation;request?.abort();discard();','signature=key;const current=++generation;discard();'],
+  H10:[a0,'reset(){generation++;request?.abort();','reset(){generation++;'],
+  H13:[a0,'if(context!==ctx){actor?.destroy();context=ctx;actor=createActor({loader:ready.loader,ctx});void actor.prepare(ready).catch(() => {});}',''],
+  L2:[view,'setActive(false);hero?.destroy();images.clear();','setActive(false);images.clear();'],
+  P1:[appearance,"if(shield.assetKind!=='shield')throw Error('Odin offhand raw composition unavailable');",''],
+  P3:[appearance,"signal?.addEventListener('abort',dispose,{once:true});",''],
+  P5:[appearance,"}catch(error){signal?.removeEventListener('abort',dispose);dispose();throw error;}",'}catch(error){throw error;}'],
+  N1:[view,'.catch(() => null).finally(','.finally('],
+  N3:[view,'heroCues&&=[];',''],
+  N4:[view,'if(!hero && heroCues?.push(cue)>64)heroCues.shift();','if(!hero)heroCues?.push(cue);'],
+  N5:[view,'if(serial===heroOpen)for(const cue of heroCues)','for(const cue of heroCues??[])'],
+  N6:[view,'hero??=module.createOdinA0Hero','hero=module.createOdinA0Hero'],
+  N9:[view,'.finally(() => {if(serial===heroOpen)heroCues=null;})',''],
+  N10:[a0,'retryDelay*2||RETRY_MIN_MS','RETRY_MIN_MS'],
+  N11:[a0,'Math.min(RETRY_MAX_MS,retryDelay*2||RETRY_MIN_MS)','(retryDelay*2||RETRY_MIN_MS)'],
+  N12:[a0,'retryDelay=ready?0:','retryDelay='],
+  N13:[a0,'retryAt=retryDelay=0;',''],
+  N15:[a0,'Math.min(9999,Number(motion.facts?.amo)||0)','(Number(motion.facts?.amo)||0)'],
 };
 const mutation=mutations[process.env.ODIN_A0_MUTATION];
 function transform(source){

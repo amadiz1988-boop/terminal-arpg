@@ -13,6 +13,8 @@
     "--max-old-space-size=2048",
     "--test",
     "--test-concurrency=2",
+    "scripts/test-admin-character-lifecycle-mutations.mjs",
+    "scripts/test-admin-character-lifecycle.mjs",
     "scripts/test-admin-game-cli-mutations.mjs",
     "scripts/test-admin-game-cli.mjs",
     "scripts/test-auction-watch-param.mjs",
@@ -105,6 +107,9 @@
     "scripts/test-g211-flow-bypass-corpus.mjs",
     "scripts/test-g211-flow-guard-pins.mjs",
     "scripts/test-g211-full-storm.mjs",
+    "scripts/test-g211-fx-eye.mjs",
+    "scripts/test-g211-fx-mutations.mjs",
+    "scripts/test-g211-fx-webgl-browser.mjs",
     "scripts/test-g211-g6-hub-return-settled.mjs",
     "scripts/test-g211-g6-terminal-guard.mjs",
     "scripts/test-g211-gacha-ebisu-r2.mjs",
@@ -632,6 +637,11 @@
     "node",
     "--max-old-space-size=2048",
     "scripts/test-lobby-nav-nikke-mutations.mjs"
+  ],
+  [
+    "node",
+    "--max-old-space-size=2048",
+    "scripts/test-lobby-standalone-bottom-browser.mjs"
   ],
   [
     "node",

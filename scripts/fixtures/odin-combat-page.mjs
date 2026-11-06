@@ -99,7 +99,7 @@ export function page() {
         if(ts.isFunctionDeclaration(node) && ['connectCombatCues','presentCombatCue','createDamageFloat'].includes(node.name?.text))
           vm.runInContext(node.getText(source),ctx);
       vm.runInContext(`connectCombatCues(combatTimeline,
-        {createCombatAudio:()=>({onCue(){}}),createSoundOutput:()=>({playAt(){}}),createWeaponTypeOf:()=>()=>0},
+        {createCombatAudio:()=>({onCue(){}}),createSoundOutput:()=>({playAt(){}}),createWeaponTypeOf:()=>()=>0,createEffectSound:()=>({play(){}})},
         {createCombatActProfile:()=>()=>null},damageModule);`,Object.assign(ctx,{combatTimeline:timeline}));
       damageSubscriptions=1;await settle();return eye;
     }};

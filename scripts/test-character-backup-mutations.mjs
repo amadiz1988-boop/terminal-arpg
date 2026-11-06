@@ -103,11 +103,14 @@ async function run(spec) {
   ensureFreeMemory(3 * 2 ** 30);
   return mutationResult(result, spec?.expect);
 }
-// CI lane-a samples: main 61.7/72.5/92.8/94.7s, PR run >120s; local 78.5s. 240s = 2.5x the slowest main sample. Infinity is treated as unset and inherits the 120s runner cap.
-test('backup control passes and all registered safety mutations die by matching assertions', {timeout: 240000}, async t => {
+// Each mutation owns its timeout: max(60s, 3 x measured control run). The outer cap is only a runaway backstop, so one slow
+// mutation under host load fails alone instead of timing out the whole file (G8L-211). Infinity would inherit the 120s runner cap.
+test('backup control passes and all registered safety mutations die by matching assertions', {timeout: 3600000}, async t => {
+  const started = Date.now();
   const control = await run(); assert.equal(control.green, true, JSON.stringify(control));
+  const mutantTimeout = Math.max(60000, 3 * (Date.now() - started));
   const source = readFileSync(new URL(sourceUrl), 'utf8').replace(/\r\n/g, '\n');
-  for (const [id, from, to, expect] of specs) await t.test(id, async () => {
+  for (const [id, from, to, expect] of specs) await t.test(id, {timeout: mutantTimeout}, async t => {
     assert.equal(source.split(from).length, 2, id + ' has one exact anchor');
     const result = await run({from, to, expect}); t.diagnostic(JSON.stringify({id, ...result}));
     assert.equal(result.killed, true, JSON.stringify({id, ...result}));

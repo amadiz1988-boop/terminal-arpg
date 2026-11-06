@@ -267,7 +267,8 @@ export function createCombatTimeline({ clock = defaultClock(), delayMs = COMBAT_
       const late = now - cue.t > historyMs;
       if (late && cue.kind !== 'logRow') { diagnose('combat_cue_late', 1, { eventId: cue.eventId, kind: cue.kind }); continue; }
       if (cut(cue)) continue;
-      emit(late ? { ...cue, late: true } : cue);
+      // One broken cue must not lose the rest of the batch or stop the next wake.
+      try { emit(late ? { ...cue, late: true } : cue); } catch (error) { diagnose('combat_cue_failed', 1, { eventId: cue.eventId, kind: cue.kind, message: error?.message }); }
     }
     if (due.length) for (const fn of passEnds) fn();
     wake();
