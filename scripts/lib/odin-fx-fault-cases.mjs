@@ -296,6 +296,72 @@ export function registerFaultCases(behavior) {
     assert.equal(h.gpu.draws.length, draws);
   });
 
+  // Second look at Legacy's render path: no per-effect CPU projection, and effects out of view are skipped but still expire.
+  const places = { near: { x: 101, y: 101 }, other: { x: 99, y: 100 } };
+  const movable = h => { let map = 'prt_fild08'; const spots = { 20: places.near, 30: places.other }, self = { x: 100, y: 100 };
+    h.sink.live = live => ({ ...live, map, playerX: self.x, playerY: self.y, monsters: [{ id: 20, ...spots[20] }], players: [{ id: 30, ...spots[30] }] });
+    return { spots, self, map: value => { map = value; } }; };
+  const centre = draw => [draw.vertices[0] + draw.vertices[12], draw.vertices[1] + draw.vertices[13]].map(sum => Math.round(sum * 500) / 1000);
+  behavior('FX hits at two places take one lookup a frame and draw where each lookup would', async mount => {
+    let lookups = 0;
+    const h = mount({ preheat: [], numbers: false, data: customData({ 900: [sprite()] }), onLive: () => { lookups++; } });
+    movable(h);
+    lookups = 0; h.step(1);
+    const idle = lookups;
+    assert.equal(h.eye.effect(900, 20), 1); assert.equal(h.eye.effect(900, 30), 1); await settled();
+    lookups = 0; h.step(1);
+    assert.equal(lookups - idle, 1);
+    const [a, b] = h.gpu.draws.slice(-2).map(centre), cell = 6;
+    assert.deepEqual([a[0] - b[0], Math.round(a[1] - b[1])], [2 * cell, -cell], 'two cells right and one up of the other');
+  });
+  behavior('FX a critical cue looks up its position once for F11 and F12', async mount => {
+    let lookups = 0;
+    const h = mount({ numbers: false, onLive: () => { lookups++; } });
+    await settled(); h.step(1);
+    lookups = 0;
+    h.eye.onCombatCue({ kind: 'hit', t: h.now(), eventId: 'c', entity: 20, segment: 0, hand: 'right', damage: 120, facts: { s: 10, t: 20, sk: 'pc', tk: 'mob', ty: 10, skl: 0, dmg: 120, amo: 1 } });
+    assert.equal(h.stats().active, 12);
+    assert.equal(lookups, 1);
+  });
+  behavior('FX the one lookup follows the camera', async mount => {
+    const h = mount({ preheat: [], numbers: false, data: customData({ 900: [sprite()] }) }), world = movable(h);
+    h.eye.effect(900, 20); h.eye.effect(900, 30); await settled();
+    h.step(1);
+    const before = h.gpu.draws.slice(-2).map(centre);
+    Object.assign(world.self, { x: 103, y: 104 });
+    h.step(1);
+    const after = h.gpu.draws.slice(-2).map(centre);
+    for (const n of [0, 1]) assert.deepEqual([after[n][0] - before[n][0], after[n][1] - before[n][1]].map(Math.round), [-3 * 6, 4 * 6]);
+  });
+  behavior('FX a hit held on another map does not draw on this one', async mount => {
+    const h = mount({ preheat: [], numbers: false, data: customData({ 900: [sprite()] }) }), world = movable(h);
+    h.eye.effect(900, 20); await settled();
+    world.map('other_map'); h.eye.effect(900, 20);
+    world.map('prt_fild08');
+    const draws = h.gpu.draws.length;
+    h.step(1);
+    assert.equal(h.gpu.draws.length - draws, 1, 'only the hit of this map');
+  });
+  for (const [side, x, y] of [['left', 0, 101], ['right', 300, 101], ['above', 101, 400], ['below', 101, -200]]) behavior(`FX an effect far ${side} of the view is skipped and still expires`, async mount => {
+    const h = mount({ preheat: [], numbers: false, data: customData({ 900: [sprite()] }) }), world = movable(h);
+    world.spots[20] = { x, y };
+    assert.equal(h.eye.effect(900, 20), 1); await settled();
+    const draws = h.gpu.draws.length;
+    h.step(1);
+    assert.equal(h.gpu.draws.length, draws, 'no draw');
+    assert.equal(h.stats().active, 1, 'it keeps running');
+    h.step(1000);
+    assert.equal(h.stats().active, 0, 'and expires');
+  });
+  behavior('FX an effect just past the view edge still draws', async mount => {
+    const h = mount({ preheat: [], numbers: false, data: customData({ 900: [sprite()] }) }), world = movable(h);
+    world.spots[20] = { x: 100 + 25, y: 101 }; // past the scene edge, inside the margin
+    h.eye.effect(900, 20); await settled();
+    const draws = h.gpu.draws.length;
+    h.step(1);
+    assert.equal(h.gpu.draws.length - draws, 1);
+  });
+
   // Legacy at least warns (Renderer/Renderer.js:190-197); a context that never returns would otherwise leave no trace.
   behavior('FX a context lost while the eye is open leaves one trace', async mount => {
     const h = mount({ numbers: false }), c = h.fxCanvas();

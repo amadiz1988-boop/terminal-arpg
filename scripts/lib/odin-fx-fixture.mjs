@@ -88,8 +88,8 @@ export function mountFx({ data, loadImage = url => image(url), loadJson, webgl =
   p.document.createElement = tag => { const node = createElement(tag); return tag === 'canvas' ? decorateCanvas(node) : node; };
   p.options.makeCanvas = (w, h) => decorateCanvas(makeCanvas(w, h));
   p.options.selfId = () => 10;
-  p.options.live = () => { onLive?.(); return { map: 'prt_fild08', playerX: 100, playerY: 100,
-    monsters: [{ id: 20, x: 101, y: 101 }], players: [{ id: 30, x: 99, y: 100 }] }; };
+  p.options.live = () => { onLive?.(); const live = { map: 'prt_fild08', playerX: 100, playerY: 100,
+    monsters: [{ id: 20, x: 101, y: 101 }], players: [{ id: 30, x: 99, y: 100 }] }; return sink.live?.(live) ?? live; };
   p.options.fx = { ...(data ? { data } : {}), loadImage, loadJson, random: () => .5, diagnose: (...args) => { diagnoses.push(args); sink.diagnose?.(...args); }, requestIdle: run => idleQueue.push(run), ...(preheat === 'product' ? {} : { preheat }) };
   p.options.playEffect = (wav, when, valid) => sounds.push({ wav, when, valid });
   const eye = globalThis.roOdinEye.mount(p.options);

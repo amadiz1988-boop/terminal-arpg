@@ -10,8 +10,9 @@
   // its back-off (30 s, then 60 s) or after an idle sweep dropped the failed entry. Exhausted: stays failed (asset-load-exhausted) until close, context loss or destroy.
   // loadDeadline (LESSONS #568; RBL Core/MemoryItem.js:80-87 waits forever): a load still unanswered after 60 s counts as a failed attempt (asset-load-timeout). Checked on the 10 s
   // sweep, so at most 70 s. Longer than the page's boundedAsset 12 s because nothing waits on it (frames skip the effect) and up to 38 STR textures share the browser's connections.
+  // cullCells (RBL Renderer/EffectManager.js:534-560 skips effects beyond a view distance; they still expire): how far past the scene edge an anchor stops drawing. The largest STR quad spans about 18 cells.
   const LIMIT = Object.freeze({ instances: 96, textures: 64, layers: 64, lifetime: 5000, cache: 128, dedupe: 128,
-    textureBytes: 16 * 1024 * 1024, idle: 30000, sweep: 10000, reclaim: 5, loadAttempts: 3, loadDeadline: 60000 });
+    textureBytes: 16 * 1024 * 1024, cullCells: 20, idle: 30000, sweep: 10000, reclaim: 5, loadAttempts: 3, loadDeadline: 60000 });
   const ZERO = Object.freeze([0, 0, 0]);
   // Property names are built once: a template string per roll is a string rebuild and a megamorphic lookup per instance.
   const AXES = Object.freeze(['posx', 'posy', 'posz', 'offsetx', 'offsety'].map(name => Object.freeze({ name, start: `${name}Start`, end: `${name}End`,
@@ -30,7 +31,7 @@
     const { project = () => null, cell = 1, selfId = () => null, playEffect = () => {}, diagnose = () => {},
       random = Math.random, now = () => globalThis.performance?.now?.() ?? Date.now() } = options;
     const data = options.data ?? globalThis.roOdinFxData ?? { effects: {}, assets: {} };
-    const active = [], free = [], kinds = new Map(), cache = new Map(), failures = new Map(), events = new Map(), hits = new Map(), diagnostics = new Set(), anchorKeys = [], anchorPoints = [];
+    const active = [], free = [], kinds = new Map(), cache = new Map(), failures = new Map(), events = new Map(), hits = new Map(), diagnostics = new Set(), anchorKeys = [], anchorPoints = [], anchorSpots = [];
     const gl = globalThis.roOdinFxGl?.create({ makeCanvas: options.makeCanvas, diagnose: report, maxBytes: LIMIT.textureBytes,
       pinned: key => cache.get(key)?.refs > 0, onEvict: key => { const entry = cache.get(key); if (entry) removeAsset(entry); },
       onLost: () => { reset(); if (wanted) report('context-lost', 'webgl2'); }, onRestored: () => { if (wanted) preload(); } });
@@ -47,6 +48,7 @@
     }
     const before = [], after = [];
     let destroyed = false, wanted = false, halted = false, generation = 0, dropped = 0, sequence = 0, frame = -1, width = 1, height = 1, beforeCount = 0, afterCount = 0, anchorCount = 0;
+    let heldBase = null, heldToken = null;
     let lastTick = null, passMask = 0, began = false, lastSweep = null, preloaded = false, sweeping = false;
     const enabled = () => !destroyed && !halted && !!gl?.enabled;
     function report(code, detail) {
@@ -74,13 +76,26 @@
     }
     // One lookup per anchor per update, no per-point CPU projection (RBL sends the world position as a uniform: Renderer/SpriteRenderer.js:57;
     // EffectManager.js:517-523 only reads it per effect for the distance cull). The top-down view has fixed axes: +x = cell right, +y and +z = cell up.
+    // Every hit holds its own world position and only the camera moves, so one lookup per frame places them all; each hit would otherwise cost a lookup per frame for its whole life.
     function anchorOf(instance) {
-      const key = instance.d.attachedEntity ? instance.entity : instance.held ?? instance.entity;
+      const held = instance.d.attachedEntity ? null : instance.held, key = held ?? instance.entity;
       for (let n = 0; n < anchorCount; n++) if (anchorKeys[n] === key) return anchorPoints[n];
-      let anchor = projectAt(instance, ZERO);
-      if (!point(anchor)) anchor = null;
+      let anchor;
+      if (held && heldToken && held.map === heldToken.map) {
+        anchor = anchorSpots[anchorCount] ??= { x: 0, y: 0 };
+        anchor.x = heldBase.x + (held.x - heldToken.x) * cell; anchor.y = heldBase.y - (held.y - heldToken.y) * cell;
+      } else {
+        anchor = projectAt(instance, ZERO);
+        if (!point(anchor)) anchor = null;
+        else if (held) { heldBase = anchor; heldToken = held; }
+      }
       anchorKeys[anchorCount] = key; anchorPoints[anchorCount++] = anchor;
       return anchor;
+    }
+    // Effects that keep running while out of view (expiry is in update); the view is the scene, not RBL's circle round the player.
+    function inView(origin) {
+      const margin = LIMIT.cullCells * cell;
+      return origin.x >= -margin && origin.x <= width + margin && origin.y >= -margin && origin.y <= height + margin;
     }
     function closeValue(value) { if (typeof value?.close === 'function') value.close(); }
     function stopRequest(entry) {
@@ -424,7 +439,7 @@
       }
       z += num(d.arc) * Math.sin(p * Math.PI);
       const origin = anchorOf(instance);
-      if (!origin) return;
+      if (!origin || !inView(origin)) return;
       const posX = origin.x + cell * x, posY = origin.y - cell * (y + z);
       let alpha = s.alpha;
       if (d.fadeIn && p < 0.25) alpha *= p * 4;
@@ -444,7 +459,7 @@
     function strFrame(instance, t) {
       const str = instance.str, key = (t - instance.start) / 1000 * str.fps;
       const origin = anchorOf(instance);
-      if (!origin) return;
+      if (!origin || !inView(origin)) return;
       const unit = cell / 35;
       for (let l = 0; l < str.layers.length; l++) {
         const layer = str.layers[l], keys = layer.animations, cmd = instance.commands[l];
@@ -527,6 +542,7 @@
       if (!active.length) { gl.wipe(); return; } // Idle: no array rebuilding, at most one final clear.
       width = Math.max(1, num(sceneWidth, 1)); height = Math.max(1, num(sceneHeight, 1));
       beforeCount = afterCount = 0; passMask = 0; began = false; frame++; anchorCount = 0;
+      heldToken = heldBase = null;
       let kept = 0;
       for (let n = 0; n < active.length; n++) {
         const i = active[n];
