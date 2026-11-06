@@ -95,6 +95,23 @@ async function captureHeroes({includeHeroes = false, start = false} = {}) {
   const heroes = includeHeroes ? await (heroLoad ?? loadHeroes()).promise : null;
   return {heroes: heroes ?? settledHeroes, heroLoad, ready: heroLoad && !heroLoad.settled ? heroLoad.promise : null};
 }
+// 楊貴妃's manifest is optional and is never awaited on the shared path: each public entry captures it once (a failure is null) and hands that on; only a choice of her, or a complete list, waits for the answer.
+const GUIFEI = 'guifei:v1';
+let guifeiRequest = null;
+function loadGuifei() {
+  const promise = loadOptionalJson('lobby-guifei', 'npcs/lobby-guifei-manifest.json');
+  if (guifeiRequest?.promise !== promise) {
+    const request = {promise, settled: false};
+    guifeiRequest = request;
+    void promise.then(value => { request.value = value; request.settled = true; });
+  }
+  return guifeiRequest;
+}
+async function captureGuifei({start = false, wait = false} = {}) {
+  const request = start || wait ? loadGuifei() : guifeiRequest;
+  const guifei = wait ? await request.promise : request?.settled ? request.value : null;
+  return {guifei, guifeiReady: request && !request.settled ? request.promise : null};
+}
 
 export const SHOCK_CLICK_COOLDOWN_MS = 5000;
 let lastShockEnd = -Infinity;
@@ -242,15 +259,15 @@ function cultureGroups(layout) {
 }
 const cultureMemberIds = layout => cultureGroups(layout).flatMap(group => group.members);
 const heroMemberIds = layout => cultureGroups(layout).filter(group => group.id === 'heroes').flatMap(group => group.members);
-async function draconiaShowcases(layout, ids, heroes) {
+async function draconiaShowcases(layout, ids, heroes, guifei) {
   const base = await loadAuctionJson('draconia', 'npcs/draconia-manifest.json'), extra = await loadOptionalJson('draconia-r4', 'npcs/draconia-manifest-r4.json');
   const batch = await loadOptionalJson('lobby-batch25', 'npcs/lobby-batch25-manifest-r2.json'), batch2 = await loadOptionalJson('lobby-batch2', 'npcs/lobby-batch2-manifest.json');
   const lucky = await loadOptionalJson('lobby-lucky-gods', 'npcs/lobby-lucky-gods-manifest.json');
   const xian = await loadOptionalJson('lobby-xian', 'npcs/lobby-xian-manifest.json');
-  return npcShowcases(layout, ids, {base, extra, batch, batch2, lucky, heroes, xian});
+  return npcShowcases(layout, ids, {base, extra, batch, batch2, lucky, heroes, xian, guifei});
 }
-function npcShowcases(layout, ids, {base, extra, batch, batch2, lucky, heroes, xian}) {
-  const npcs = [...[base, extra].flatMap(manifest => Array.isArray(manifest?.npcs) ? manifest.npcs : []), ...[batch, batch2].flatMap(manifest => Array.isArray(manifest?.npcs) ? manifest.npcs : []), ...(Array.isArray(lucky?.npcs) ? lucky.npcs : []), ...(Array.isArray(heroes?.npcs) ? heroes.npcs : []), ...(Array.isArray(xian?.npcs) ? xian.npcs : [])];
+function npcShowcases(layout, ids, {base, extra, batch, batch2, lucky, heroes, xian, guifei}) {
+  const npcs = [...[base, extra].flatMap(manifest => Array.isArray(manifest?.npcs) ? manifest.npcs : []), ...[batch, batch2].flatMap(manifest => Array.isArray(manifest?.npcs) ? manifest.npcs : []), ...(Array.isArray(lucky?.npcs) ? lucky.npcs : []), ...(Array.isArray(heroes?.npcs) ? heroes.npcs : []), ...(Array.isArray(xian?.npcs) ? xian.npcs : []), ...(Array.isArray(guifei?.npcs) ? guifei.npcs : [])];
   return ids.flatMap(id => {
     const entries = npcs.filter(item => canonicalId(item?.id) === id);
     // The layout's displayNames are the one place a player-facing name is set (the private manifests are never edited and carry the English working name).
@@ -268,31 +285,38 @@ function npcShowcases(layout, ids, {base, extra, batch, batch2, lucky, heroes, x
 const version = show => ({id: show.id, label: show.label, ...(show.poster ? {poster: show.poster} : {}), ...(show.thumb ? {thumb: show.thumb} : {})});
 // First-layer names are categories; Dracolina is shown only, party matchmaking is not open yet.
 const GROUPS = Object.freeze({
-  draconia: async ({heroes}) => ({label: '美容', versions: (await draconiaShowcases(await loadLayout(), DRACONIA, heroes)).map(version)}),
-  dracolina: async ({heroes}) => ({label: '組隊（即將開放）', versions: (await draconiaShowcases(await loadLayout(), DRACOLINA, heroes)).map(version)}),
+  draconia: async ({heroes, guifei}) => ({label: '美容', versions: (await draconiaShowcases(await loadLayout(), DRACONIA, heroes, guifei)).map(version)}),
+  dracolina: async ({heroes, guifei}) => ({label: '組隊（即將開放）', versions: (await draconiaShowcases(await loadLayout(), DRACOLINA, heroes, guifei)).map(version)}),
   guardians: async options => {
     const groups = await buildGroups([{id: 'sins'}, {id: 'cultures'}], options);
     return {label: '守護神（即將開放）', groups, versions: groups.flatMap(group => group.versions)};
   },
   // One folder per culture; even a single character stays inside its folder.
-  cultures: async ({deferKafra = false, heroes, heroesReady}) => {
+  cultures: async ({deferKafra = false, heroes, heroesReady, guifei, guifeiReady}) => {
     const layout = await loadLayout();
-    const shows = new Map((await draconiaShowcases(layout, cultureMemberIds(layout), heroes)).map(show => [show.id, show]));
+    const shows = new Map((await draconiaShowcases(layout, cultureMemberIds(layout), heroes, guifei)).map(show => [show.id, show]));
     const build = (group, shows) => {
       const versions = group.members.filter(id => shows.has(id)).map(id => version(shows.get(id)));
       if (!versions.length) return [];
       return [{id: 'culture:' + group.id, label: group.label, versions}];
     };
+    // A folder with `ready` cannot be entered, so she waits in a row of her own beside her group and the group's others stay open. That row is what keeps a saved choice of her (pendingMembers); the next list has her in the group.
+    const guifeiFolder = group => {
+      if (!guifeiReady || !group.members.includes(GUIFEI)) return [];
+      const label = layout?.displayNames?.[GUIFEI];
+      const ready = guifeiReady.then(value => draconiaShowcases(layout, [GUIFEI], heroes, value)).then(items => ({label, versions: items.map(version)}));
+      return [{id: 'culture:' + group.id + '-guifei', label, versions: [], pending: true, pendingMembers: [GUIFEI], ready}];
+    };
     return (await Promise.all(cultureGroups(layout).map(async group => {
-      if (group.id !== 'heroes' || !heroesReady) return build(group, shows);
-      const ready = heroesReady.then(value => draconiaShowcases(layout, group.members, value)).then(items => build(group, new Map(items.map(show => [show.id, show])))[0] ?? null);
+      if (group.id !== 'heroes' || !heroesReady) return [...build(group, shows), ...guifeiFolder(group)];
+      const ready = heroesReady.then(value => draconiaShowcases(layout, group.members, value, guifei)).then(items => build(group, new Map(items.map(show => [show.id, show])))[0] ?? null);
       // Only this deferred folder may advance to its captured response; other builders keep the entry snapshot.
       return deferKafra ? [{id: 'culture:' + group.id, label: group.label, versions: [], pending: true, pendingMembers: group.members, ready}] : [await ready].filter(Boolean);
     }))).flat();
   },
   // The legacy sins (the auction's own weekday films) step aside once a culture group that names them (replaces: 'sins') has a member that loads.
-  sins: async ({heroes}) => {
-    const layout = await loadLayout(), shows = new Set((await draconiaShowcases(layout, cultureMemberIds(layout), heroes)).map(show => show.id));
+  sins: async ({heroes, guifei}) => {
+    const layout = await loadLayout(), shows = new Set((await draconiaShowcases(layout, cultureMemberIds(layout), heroes, guifei)).map(show => show.id));
     if (cultureGroups(layout).some(group => group.replaces === 'sins' && group.members.some(id => shows.has(id)))) return null;
     return {label: '七大罪', versions: sinShowcases(await loadSinManifest(), layout).map(version)};
   },
@@ -316,13 +340,15 @@ export async function listGroups(list = LOBBY_LIST, options = {}) {
   // Only folders that can hold heroes wait for the layout; standalone folders (valkyrie, merchant…) never depend on it.
   const mayHoldHeroes = list.some(group => group.id === 'guardians' || group.id === 'cultures');
   const wantsHeroes = mayHoldHeroes && heroMemberIds(await loadLayout()).length > 0;
+  const wantsGuifei = mayHoldHeroes && cultureMemberIds(await loadLayout()).includes(GUIFEI);
+  const {guifei, guifeiReady} = await captureGuifei({start: wantsGuifei, wait: wantsGuifei && !options.deferKafra});
   const captured = await captureHeroes({start: wantsHeroes});
   const heroLoad = !options.deferKafra && wantsHeroes ? captured.heroLoad : null;
   // Complete lists capture a value once; builders never consult the mutable request cache.
   if (heroLoad) await heroLoad.promise;
   const heroes = heroLoad?.settled ? heroLoad.value : captured.heroes;
   const heroesReady = heroLoad?.settled ? null : captured.ready;
-  return buildGroups(list, Object.freeze({...options, heroes, heroesReady}));
+  return buildGroups(list, Object.freeze({...options, heroes, heroesReady, guifei, guifeiReady}));
 }
 async function buildGroups(list, options) {
   const groups = [];
@@ -343,8 +369,9 @@ export async function pick(id, {now = new Date()} = {}) {
   id = canonicalId(id);
   const layout = await loadLayout();
   const {heroes} = await captureHeroes({includeHeroes: heroMemberIds(layout).includes(id === 'rotate' ? layout?.defaultShowcase : id)});
+  const {guifei} = await captureGuifei({wait: id === GUIFEI || id === 'rotate' && layout?.defaultShowcase === GUIFEI});
   const manifest = await loadSinManifest();
-  const sins = sinShowcases(manifest, layout), draconia = await draconiaShowcases(layout, [...DRACONIA, ...DRACOLINA, ...cultureMemberIds(layout)], heroes);
+  const sins = sinShowcases(manifest, layout), draconia = await draconiaShowcases(layout, [...DRACONIA, ...DRACOLINA, ...cultureMemberIds(layout)], heroes, guifei);
   if (id === 'rotate') {
     const defaultShowcase = layout?.defaultShowcase;
     const preferred = [...draconia, ...sins].find(show => show.id === defaultShowcase);

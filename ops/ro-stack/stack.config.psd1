@@ -1,6 +1,6 @@
 @{
   StackVersion = '0.1.0'
-  AuctionAssetRootRelative = '.local/ro-stack/private-assets/auction/ff156dbd2aff822c7d8839b31fb9572301f125a3c302ee168c64a5eb4288b908'
+  AuctionAssetRootRelative = '.local/ro-stack/private-assets/auction/50faa670383092912fda3655a12de5874dc9f9868af6068b8b2b8b5ee3f36de4'
   RAthenaRepository = 'https://github.com/rathena/rathena.git'
   RAthenaCommit = 'e985006171d2eb320ee512a653f4c83aea3d81b6'
   OpenKoreRepository = 'https://github.com/OpenKore/openkore.git'

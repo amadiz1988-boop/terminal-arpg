@@ -3,9 +3,9 @@
   "schemaVersion": 1,
   "publicGitTracked": false,
   "manifestSha256": "83efbf99ca436e9753f80fd2dae12167efd624f1ddb293d02e269efbc11e31d7",
-  "fileCount": 398,
-  "totalBytes": 656225412,
-  "assetTreeSha256": "ff156dbd2aff822c7d8839b31fb9572301f125a3c302ee168c64a5eb4288b908",
+  "fileCount": 404,
+  "totalBytes": 674240972,
+  "assetTreeSha256": "50faa670383092912fda3655a12de5874dc9f9868af6068b8b2b8b5ee3f36de4",
   "verification": "FILE_EXISTENCE_SIZE_SHA256_AND_WEEKDAY_PLAYLIST_ONLY",
   "mediaDecode": "NOT_MEASURED",
   "redistributionLicense": {
@@ -873,6 +873,34 @@
       "sourceKind": "USER_PROVIDED_NPC_MEDIA"
     },
     {
+      "path": "npcs/guifei/anim.mp4",
+      "bytes": 17111091,
+      "sha256": "81656c1aeb7f85b2012148c78a67ccfcf8870db00d393268c3ac8c717c408a35",
+      "role": "video",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
+      "path": "npcs/guifei/poster.jpg",
+      "bytes": 315307,
+      "sha256": "db2a7389fe704cbef348aa35ce2796c3051683b21cb9ffad3f997f9ee57f66d7",
+      "role": "poster",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
+      "path": "npcs/guifei/react-chest.mp4",
+      "bytes": 298294,
+      "sha256": "69e7c21efcb49497c9450e1fe4a0bf8874f6d9ffec1c260c9514e4b59ffd3f82",
+      "role": "video",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
+      "path": "npcs/guifei/react-hip.mp4",
+      "bytes": 288477,
+      "sha256": "855f4454b67e9e2caa56c452d0976942243a3a4d5d3213bd44436d371ceb8509",
+      "role": "video",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
       "path": "npcs/hathor/anim.mp4",
       "bytes": 2676835,
       "sha256": "a25a194fe70f424c62344da4fad55141654976fda60b1689e256e0febc1745dd",
@@ -1639,6 +1667,13 @@
       "path": "npcs/lobby-batch25-manifest.json",
       "bytes": 11773,
       "sha256": "98859d4d1451c798b38ce36cf70deaebf5280d1b0025030bf21d6ba3dfaf0a97",
+      "role": "manifest",
+      "sourceKind": "PROJECT_AUTHORED_NPC_MANIFEST"
+    },
+    {
+      "path": "npcs/lobby-guifei-manifest.json",
+      "bytes": 1045,
+      "sha256": "ac2fd2d0d4f11c011c56b2bbec1280d6f0def6a477f9613b08de5c02bc47d007",
       "role": "manifest",
       "sourceKind": "PROJECT_AUTHORED_NPC_MANIFEST"
     },
@@ -2507,6 +2542,13 @@
       "path": "npcs/thumbs/greed-v1.webp",
       "bytes": 1960,
       "sha256": "9d5ff0fbca9082ff9a021045d221217490c37fa6be831a85704bf537e29a22ad",
+      "role": "thumb",
+      "sourceKind": "DERIVED_FROM_POSTER"
+    },
+    {
+      "path": "npcs/thumbs/guifei-v1.webp",
+      "bytes": 1346,
+      "sha256": "a1ff7da102015585bc710c279de6f58ec44b1732ce478a24f2b6396842a63b9d",
       "role": "thumb",
       "sourceKind": "DERIVED_FROM_POSTER"
     },

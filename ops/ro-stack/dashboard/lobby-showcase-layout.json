@@ -222,6 +222,7 @@
  },
  "defaultShowcase": "draconia:v2",
  "displayNames": {
+  "guifei:v1": "楊貴妃",
   "blueberry:v1": "藍莓仙",
   "draconia:v2": "時裝管理員A",
   "draconia:v3": "時裝管理員B",
@@ -1954,6 +1955,16 @@
     "sourceSha256": "bf787e37296fb26c0cafe097268eaadf70f5deb65fdfb8a5361b11e957585df3"
    }
   },
+  "guifei:v1": {
+   "idle": {
+    "face": [0.23, 0.14, 0.42, 0.265],
+    "sourceSha256": "81656c1aeb7f85b2012148c78a67ccfcf8870db00d393268c3ac8c717c408a35"
+   },
+   "shock": {
+    "face": [0.425, 0.115, 0.555, 0.245],
+    "sourceSha256": "81656c1aeb7f85b2012148c78a67ccfcf8870db00d393268c3ac8c717c408a35"
+   }
+  },
   "hero_odin:v1": {
    "idle": {
     "point": [
@@ -2064,6 +2075,7 @@
    "id": "east",
    "label": "東方",
    "members": [
+    "guifei:v1",
     "amaterasu:v1",
     "otohime:v1",
     "change:v1",
@@ -2203,6 +2215,8 @@
  ],
  "npcManifestXianSha256": "dc7ab7718bca014a96c1f281eb8f560ebacb1e02bddb273b944439072e4e0b8e",
  "xianComment": "Approved 2026-11-06 portrait delivery: npcs/lobby-xian-manifest.json has the one entry. The film is 720x1246; face boxes are the delivery manifest-draft faces read on anim.mp4 (idle frame 30, shock frame 540), checked by the delivery overlay and tests/fixtures/lobby-face-measurements.json; sourceSha256 pins that film (the delivery has no stills). timeline.idleEnd, idlePan and fxTheme are read only by the portrait film work and ignored until it lands.",
+ "npcManifestGuifeiSha256": "ac2fd2d0d4f11c011c56b2bbec1280d6f0def6a477f9613b08de5c02bc47d007",
+ "guifeiComment": "Approved 2026-11-06 portrait delivery: npcs/lobby-guifei-manifest.json has the one entry, read as a request-scoped optional snapshot (a held response costs only this entry). The film is 1080x1870; face boxes are the delivery manifest-draft faces read on anim.mp4 (idle frame 30, shock frame 540), checked by the delivery overlay and tests/fixtures/lobby-face-measurements.json; sourceSha256 pins that film (the delivery has no stills). timeline.idleEnd, idlePan and fxTheme are read only by the portrait film work and ignored until it lands.",
  "heroesComment": "Approved 2026-11-04 and 2026-11-05 hero deliveries: npcs/lobby-heroes-manifest.json composes both manifest-draft.json npcs arrays, preserving the first four entries and their order/values exactly (including 小次郎), then 撒旦 and 釋迦. It is not an exact-byte copy of either draft; heroesDeliveryProofs retains both original draft and SHA256.txt hashes. The composed manifest is created only in a new content-addressed tree; the admitted four-hero tree is unchanged. Idle points retain approved subjects. All six shock points are inverse-camera calibrated from independently measured delivered MP4 frame 156 in lobby-face-measurements.json; the approved manifest and camera pivots remain unchanged. sourceSha256 pins each approved still. All films retain original 1280x854 dimensions; no shock cutout was delivered.",
  "thumbs": {
   "draconia:v2": "npcs/thumbs/draconia-v2.webp",
@@ -2255,6 +2269,7 @@
   "hero_kojiro:v1": "npcs/thumbs/hero_kojiro-v1.webp",
   "hero_satan:v1": "npcs/thumbs/hero_satan-v1.webp",
   "hero_shakya:v1": "npcs/thumbs/hero_shakya-v1.webp",
-  "blueberry:v1": "npcs/thumbs/blueberry-v1.webp"
+  "blueberry:v1": "npcs/thumbs/blueberry-v1.webp",
+  "guifei:v1": "npcs/thumbs/guifei-v1.webp"
  }
 }

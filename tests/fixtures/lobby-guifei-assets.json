@@ -1,0 +1,68 @@
+{
+  "source": "E:/codex-task-data/g211-guifei-lobby",
+  "draftSha256": "1521ed1ba84f4bec49cac2da9040f968e99eefb46ec947146b2f97d023085fa7",
+  "files": [
+    {
+      "path": "npcs/guifei/anim.mp4",
+      "bytes": 17111091,
+      "sha256": "81656c1aeb7f85b2012148c78a67ccfcf8870db00d393268c3ac8c717c408a35"
+    },
+    {
+      "path": "npcs/guifei/poster.jpg",
+      "bytes": 315307,
+      "sha256": "db2a7389fe704cbef348aa35ce2796c3051683b21cb9ffad3f997f9ee57f66d7"
+    },
+    {
+      "path": "npcs/guifei/react-chest.mp4",
+      "bytes": 298294,
+      "sha256": "69e7c21efcb49497c9450e1fe4a0bf8874f6d9ffec1c260c9514e4b59ffd3f82"
+    },
+    {
+      "path": "npcs/guifei/react-hip.mp4",
+      "bytes": 288477,
+      "sha256": "855f4454b67e9e2caa56c452d0976942243a3a4d5d3213bd44436d371ceb8509"
+    }
+  ],
+  "faces": {
+    "idle": [
+      0.23,
+      0.14,
+      0.42,
+      0.265
+    ],
+    "shock": [
+      0.425,
+      0.115,
+      0.555,
+      0.245
+    ]
+  },
+  "reactions": [
+    {
+      "clip": "npcs/guifei/react-chest.mp4",
+      "region": [
+        0.318,
+        0.355,
+        0.552,
+        0.499
+      ],
+      "startAt": 0
+    },
+    {
+      "clip": "npcs/guifei/react-hip.mp4",
+      "region": [
+        0.568,
+        0.661,
+        0.971,
+        0.825
+      ],
+      "startAt": 0
+    }
+  ],
+  "timeline": {
+    "idleEnd": 6.04,
+    "shockAt": 12.08,
+    "shockHit": 12.26,
+    "returnAt": 18.3
+  }
+}
