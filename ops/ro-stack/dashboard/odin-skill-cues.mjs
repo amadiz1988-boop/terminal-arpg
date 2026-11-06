@@ -121,45 +121,75 @@ function itemUseCues(event, context, tables, scope) {
     if (mayShout(tables, source, event.sk)) cues.push(speech(tables, event.s, source.kd, event.sk));
     cues.push(...actionCue(tables, context, event.s, source, event.sk));
   }
-  if (entry) {
+  // :1473 if (dstEntity) wraps :1511 spamSkill and the success rows: no target in sight, no table effect on either end.
+  if (entry && target) {
     // EffectManager.js:968-1036 spamSkill: effectId on the target, effectIdOnCaster on the caster.
-    cues.push(...slotCues(entry, 'effectId', target && event.t, { kind: 'effect', on: 'target' }, scope));
+    cues.push(...slotCues(entry, 'effectId', event.t, { kind: 'effect', on: 'target' }, scope));
     cues.push(...slotCues(entry, 'effectIdOnCaster', source && event.s, { kind: 'effect', on: 'caster' }, scope));
     // :1511-1514 success effects only when the packet says the skill worked.
     if (event.ok === 1) {
-      cues.push(...slotCues(entry, 'successEffectId', target && event.t, { kind: 'effect', on: 'target' }, scope));
+      cues.push(...slotCues(entry, 'successEffectId', event.t, { kind: 'effect', on: 'target' }, scope));
       cues.push(...slotCues(entry, 'successEffectIdOnCaster', source && event.s, { kind: 'effect', on: 'caster' }, scope));
     }
   }
   return cues;
 }
 
+// DB/Skills/SkillMotionEffect.js:376-422 getMotionEffect + motionEffectForPacket, over the generated tables.motion (the real module's exports).
+const inRanges = (ranges, id) => ranges.some(([first, last]) => id >= first && id <= last);
+
+function motionEffectFor(motion, skillId, damageType, level, targetFound) {
+  if (!motion.MOTION_DAMAGE_TYPES.includes(damageType)) return null;
+  if (motion.SPLASH_DAMAGE_TYPES.includes(damageType)) {
+    if (targetFound && !motion.SPLASH_AS_NORMAL.includes(skillId)) return null;
+    const stops = Object.hasOwn(motion.SPLASH_STOP_WITHOUT_TARGET, skillId) ? motion.SPLASH_STOP_WITHOUT_TARGET[skillId] : null;
+    if (!targetFound && stops && stops.includes(damageType)) return null;
+  }
+  if (level === -2 || inRanges(motion.NO_MOTION_EFFECT_RANGES, skillId)) return null;
+  if (!(skillId > 0) || inRanges(motion.UNKNOWN_RANGES, skillId) || inRanges(motion.NONE_RANGES, skillId)) return null;
+  for (const [effectId, ranges] of Object.entries(motion.MOTION_EFFECT_RANGES)) {
+    if (inRanges(ranges, skillId)) return Number(effectId);
+  }
+  return motion.DEFAULT_MOTION_EFFECT;
+}
+
+// EffectManager.js:1289-1297 spamSkillMotion: the caster's motion effect, not replayed when the row's own damageEffectIdOnCaster already has that id.
+function motionCues(event, tables, entry, caster, targetFound, scope) {
+  const effectId = motionEffectFor(tables.motion, event.sk, event.ty, event.lv, targetFound);
+  if (effectId === null || !event.s) return [];
+  if (asList(entry.damageEffectIdOnCaster).includes(effectId)) return [];
+  return slotCues({ motionEffect: effectId }, 'motionEffect', caster, { kind: 'effect', on: 'caster' }, scope);
+}
+
 // Entity.js:1585-1734 onEntityUseSkillToAttack.
 function damageCues(event, context, tables, scope) {
   const source = context.entity(event.s);
   const target = context.entity(event.t);
-  const entry = Object.hasOwn(tables.effects, event.sk) ? tables.effects[event.sk] : null;
+  const entry = Object.hasOwn(tables.effects, event.sk) ? tables.effects[event.sk] : {};
   const cues = [];
   if (source) {
     if (mayShout(tables, source, event.sk) && !(event.lv < 0) && !(event.sk < 0)) cues.push(speech(tables, event.s, source.kd, event.sk));
     cues.push(...actionCue(tables, context, event.s, source, event.sk));
   }
-  if (!entry) return cues;
   const on = { target: { kind: 'effect', on: 'target' }, caster: { kind: 'effect', on: 'caster' } };
   const owner = { target: target && event.t, caster: source && event.s };
   // Entity.js:1713 loops i < pkt.count: a packet with no hits plays no hit or before-hit effect.
   const hits = event.div;
-  // :1671-1684 hit and before-hit effects belong to a damaging, non-self skill packet.
-  if (event.dmg > 0 && hits > 0 && target && !(event.s === event.t && event.ty === TYPE_SKILL)) {
+  // EffectManager.js:1321 hitEffectOnce returns before every hit row (caster rows too) from the second hit on.
+  const hitRows = entry.hitEffectOnce ? 1 : hits;
+  // :1671-1684 hit and before-hit effects belong to a damaging (truthy, :1673), non-self skill packet.
+  if (event.dmg && hits > 0 && target && !(event.s === event.t && event.ty === TYPE_SKILL)) {
     cues.push(...slotCues(entry, 'beforeHitEffectId', owner.target, on.target, scope, { count: hits }));
     cues.push(...slotCues(entry, 'beforeHitEffectIdOnCaster', owner.caster, on.caster, scope, { count: hits }));
-    cues.push(...slotCues(entry, 'hitEffectId', owner.target, on.target, scope, { count: entry.hitEffectOnce === true ? 1 : hits }));
+    cues.push(...slotCues(entry, 'hitEffectId', owner.target, on.target, scope, { count: hitRows }));
     cues.push(...slotCues(entry, 'firstHitEffectId', owner.target, on.target, scope, { count: 1 }));
-    cues.push(...slotCues(entry, 'hitEffectIdOnCaster', owner.caster, on.caster, scope, { count: hits }));
+    cues.push(...slotCues(entry, 'hitEffectIdOnCaster', owner.caster, on.caster, scope, { count: hitRows }));
   }
   // :1728 spamSkillDamage: each damage packet.
   cues.push(...slotCues(entry, 'damageEffectIdOnCaster', owner.caster, on.caster, scope));
   cues.push(...slotCues(entry, 'damageEffectIdOnTarget', owner.target, on.target, scope));
+  // :1729 spamSkillMotion: every packet, the target only has to be known or not.
+  cues.push(...motionCues(event, tables, entry, owner.caster, Boolean(target), scope));
   // :1732-1735 release and the table effects, both ends present and not a splash packet.
   if (source && target && event.ty !== TYPE_SPLASH) {
     cues.push(...slotCues(entry, 'releaseEffectId', owner.target, on.target, scope));
@@ -187,7 +217,8 @@ function groundCues(event, context, tables, scope) {
 
 // Entity.js:1524-1526 -> EffectManager.js:877-940 spamSkillZone: kind is the unit id; the older effect plays once when none is known.
 function unitCues(event, tables, scope) {
-  const base = { kind: 'groundUnit', actor: event.id, x: event.x, y: event.y, unitKind: event.kind };
+  // EffectManager.js:931-932 skillLevel / unitRange travel with every row; the creator (otherAID) is the packet's src.
+  const base = { kind: 'groundUnit', actor: event.id, x: event.x, y: event.y, unitKind: event.kind, src: event.src, level: event.lv, range: event.range };
   const listed = Object.hasOwn(tables.units, event.kind) ? tables.units[event.kind] : [];
   const primary = listed.map(value => effectCue({ ...base, persistent: true }, value, scope));
   if (primary.some(cue => cue.draw)) return primary;

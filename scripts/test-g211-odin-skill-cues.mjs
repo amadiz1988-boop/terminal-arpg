@@ -2,7 +2,12 @@
 // Expected values are literals read from roBrowserLegacy 00018f7 (Legacy path:line beside each case), never computed by
 // the product. Legacy root = src/ of E:/codex-task-data/upstream/roBrowserLegacy.
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
 import '../ops/ro-stack/dashboard/odin-skill-tables.generated.js';
 import { skillCues } from '../ops/ro-stack/dashboard/odin-skill-cues.mjs';
 
@@ -123,6 +128,25 @@ test('speech names come from the repo skill table, never English; unknown id -> 
   for (const name of Object.values(tables.names)) assert.match(name, /\p{Script=Han}/u);
 });
 
+// Work order rule 4 + control ruling R2: no Latin letter reaches the player except these game-standard writings.
+const LATIN_OK = ['HP', 'SP', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
+
+test('S15-M3 every shouted name: Latin letters only from the allowed list, no bracketed English note', () => {
+  assert.deepEqual([...tables.nameLatinAllowed], LATIN_OK, 'the generator allows exactly the ruled list');
+  for (const [id, name] of Object.entries(tables.names)) {
+    const words = name.match(/[A-Za-z]+/g) ?? [];
+    for (const word of words) assert.ok(LATIN_OK.includes(word), `skill ${id} "${name}" has "${word}"`);
+    assert.doesNotMatch(name, /[(（][^()（）]*[A-Za-z]/, `skill ${id} "${name}" keeps a bracketed English note`);
+    assert.equal(name, name.trim(), `skill ${id} name is trimmed`);
+  }
+  assert.equal(tables.names[2535], '開設購買商店', 'the reviewer F6 case: 開設購買商店(BUYING STORE)');
+  assert.equal(tables.names[144], '移動時恢復HP', 'HP is allowed');
+  assert.equal(tables.names[2544], '改裝手推車II', 'a Roman numeral is allowed');
+  for (const [sk, text] of [[2535, '開設購買商店 !!'], [144, '移動時恢復HP !!'], [2544, '改裝手推車II !!']]) {
+    assert.equal(of(cues(cast({ sk })), 'speech')[0].text, text, `shout of ${sk}`);
+  }
+});
+
 test('hiding / talking / 3rd-job extra skills never shout (Entity.js:60-89 exclusion list)', () => {
   const hiding = [SK.TF_HIDING, SK.AS_CLOAKING];
   const talking = [SK.BA_FROSTJOKE, SK.DC_SCREAM];
@@ -159,8 +183,7 @@ test('use: target effect, caster effect, success only when ok === 1 (Entity.js:1
   assert.deepEqual([self.slot, self.on, self.actor, self.effectId], ['successEffectIdOnCaster', 'caster', 1, 11]);
   const [heal] = of(cues(use({ sk: SK.AL_HEAL })), 'effect');
   assert.deepEqual([heal.slot, heal.effectId, heal.draw, heal.reason], ['effectId', 312, true, undefined]);
-  const [lost] = of(cues(use({ t: 99 })), 'effect');
-  assert.deepEqual([lost.draw, lost.reason], [false, 'target-missing']);
+  assert.deepEqual(of(cues(use({ t: 99 })), 'effect'), [], 'target not in sight: Entity.js:1473 if (dstEntity) plays nothing');
 });
 
 test('effect ids never guessed: unknown scope id, string file name, function row (odin-fx-scope.json; SkillEffect.js:271 row)', () => {
@@ -266,10 +289,24 @@ test('use by a caster the sight table does not know still draws the target side 
   assert.ok(of(none, 'effect').length > 0, 'target-side effects of a damage skill remain');
 });
 
-test('an entity lookup returning undefined behaves like null (missing owner is reported, not drawn)', () => {
-  const [lost] = of(skillCues({ e: 'use', at: 0, s: 1, t: 2, sk: SK.KN_BRANDISHSPEAR, val: 0, ok: 0 },
-    { entity: id => (id === 1 ? world[1] : undefined), scope: ALL }), 'effect');
-  assert.deepEqual([lost.draw, lost.reason], [false, 'target-missing']);
+test('an entity lookup returning undefined behaves like null (missing target: nothing, missing caster: reported, not drawn)', () => {
+  const noTarget = { entity: id => (id === 1 ? world[1] : undefined), scope: ALL };
+  assert.deepEqual(of(skillCues({ e: 'use', at: 0, s: 1, t: 2, sk: SK.KN_BRANDISHSPEAR, val: 0, ok: 0 }, noTarget), 'effect'), []);
+  const noCaster = { entity: id => (id === 2 ? world[2] : undefined), scope: ALL };
+  const [lost] = of(skillCues({ e: 'use', at: 0, s: 1, t: 2, sk: SK.KN_BRANDISHSPEAR, val: 0, ok: 0 }, noCaster), 'effect')
+    .filter(cue => cue.on === 'caster');
+  assert.deepEqual([lost.draw, lost.reason], [false, 'caster-missing']);
+});
+
+test('S15-M1 use: target not in sight -> no table effect on either end, speech and action stay (Entity.js:1436-1468 before :1473 if (dstEntity); :1511-1514 inside it)', () => {
+  const use = patch => ({ e: 'use', at: 0, s: 1, t: 99, sk: SK.KN_BRANDISHSPEAR, val: 0, ok: 1, ...patch });
+  assert.deepEqual(of(cues(use()), 'effect'), [], 'KN_BRANDISHSPEAR effectIdOnCaster 144 is not played without the target');
+  assert.deepEqual(of(cues(use({ sk: SK.SM_ENDURE })), 'effect'), [], 'SM_ENDURE successEffectIdOnCaster 11 is not played without the target');
+  assert.deepEqual(of(cues(use({ sk: 56 })), 'effect'), [], 'effectIdOnCaster 148 (the reviewer probe: sk 56 t 99)');
+  const kept = cues(use({ sk: SK.MG_FIREBOLT }));
+  assert.deepEqual(kept.map(cue => cue.kind), ['speech', 'action'], 'the caster still shouts and acts (:1436-1468 do not need dstEntity)');
+  assert.equal(of(cues(use({ t: 2 })), 'effect').length, 2, 'with the target in sight both ends play');
+  assert.equal(of(cues(use({ t: 2, sk: SK.SM_ENDURE })), 'effect').length, 1);
 });
 
 test('skl: before-hit, first-hit, hit-on-caster, damage-on-target, release and effectIdOnCaster rows (EffectManager.js:1313-1470; SkillEffect.js)', () => {
@@ -303,6 +340,104 @@ test('skl: self-targeted skill packet plays no hit rows but the damage rows stil
   assert.ok(diff.includes('hitEffectId'), 'a skill packet type on another target still hits');
   const sameNormal = of(cues({ ...self, ty: 0 }), 'effect').map(cue => cue.slot);
   assert.ok(sameNormal.includes('hitEffectId'), 'same entity but not type SKILL still hits');
+});
+
+const sklPacket = patch => ({ e: 'skl', at: 0, s: 1, t: 3, sk: SK.SM_BASH, lv: 5, amo: 0, dmo: 0, dmg: 40, div: 1, ty: 6, ...patch });
+const motion = (patch, extra) => of(cues(sklPacket(patch), extra), 'effect').filter(cue => cue.slot === 'motionEffect');
+
+test('S15-M2 spamSkillMotion: the caster plays the motion effect of every damage packet (Entity.js:1729; EffectManager.js:1289-1297; SkillMotionEffect.js:384-422)', () => {
+  const [bash] = motion({});
+  assert.deepEqual([bash.effectId, bash.actor, bash.on, bash.draw], [16, 1, 'caster', true], 'SM_BASH ty 6: default EF_BASH 16 (:24, :405-422); reviewer probe motionEffectForPacket(5,6,5,true)=16');
+  assert.deepEqual(motion({ sk: 84 }).map(cue => cue.effectId), [12], 'SKILL 84 sits in MOTION_EFFECT_RANGES 12 ([65,92], :322)');
+  assert.deepEqual(motion({ sk: 1 }).map(cue => cue.effectId), [16], 'a skill without a SkillEffect row still has the default (:395-402)');
+  assert.deepEqual(motion({ sk: 99999 }).map(cue => cue.effectId), [16], 'an id no table lists is default 16');
+  for (const ty of [4, 6, 8, 9, 13]) assert.equal(motion({ ty }).length, 1, `ty ${ty} is a motion damage type (:27)`);
+  for (const ty of [0, 1, 2, 3, 7, 10, 11, 12, 15]) assert.equal(motion({ ty }).length, 0, `ty ${ty} is not (:27)`);
+});
+
+test('S15-M2 motion: splash packets stop once the target is in sight unless the skill treats them as normal (SkillMotionEffect.js:30-39,410-415)', () => {
+  assert.equal(motion({ ty: 5 }).length, 0, 'ty 5 + target found -> null (probe: motionEffectForPacket(5,5,5,true)=null)');
+  assert.equal(motion({ ty: 14 }).length, 0, 'ty 14 is splash too (:30)');
+  assert.deepEqual(motion({ ty: 5, t: 99 }).map(cue => cue.effectId), [16], 'ty 5 without a known target plays (probe: (5,5,5,false)=16)');
+  assert.deepEqual(motion({ ty: 14, t: 99 }).map(cue => cue.effectId), [16]);
+  assert.deepEqual(motion({ ty: 5, sk: 5026 }).map(cue => cue.effectId), [16], '5026 is in SPLASH_AS_NORMAL (:33-36): plays even with the target found');
+  assert.deepEqual(motion({ ty: 14, sk: 5046 }).map(cue => cue.effectId), [16]);
+  // 739/2450/2477/5030 are null for other reasons in the real data, so the stop-without-target branch is pinned with an injected row.
+  const stop = { ...tables, motion: { ...tables.motion, SPLASH_STOP_WITHOUT_TARGET: { 5: [5] } } };
+  assert.equal(motion({ ty: 5, t: 99 }, { tables: stop }).length, 0, ':411-413 SPLASH_STOP_WITHOUT_TARGET[5] has 5 -> stops without a target');
+  assert.equal(motion({ ty: 14, t: 99 }, { tables: stop }).length, 1, 'only the listed damage types stop');
+  assert.equal(motion({ ty: 6, t: 99 }, { tables: stop }).length, 1, 'a non-splash type is not stopped');
+  assert.equal(motion({ ty: 5, t: 3 }, { tables: stop }).length, 0, 'target found: the first rule stops it anyway');
+});
+
+test('S15-M2 motion: level -2, no-motion / unknown / none skill ranges and ids <= 0 play nothing (SkillMotionEffect.js:42,59,135,384-402,416-418)', () => {
+  assert.equal(motion({ lv: -2 }).length, 0, 'packet level -2 (:416)');
+  assert.equal(motion({ lv: -1 }).length, 1, 'only -2 is special');
+  assert.equal(motion({ sk: 11 }).length, 0, 'NO_MOTION_EFFECT_RANGES [11,21]');
+  assert.equal(motion({ sk: 27 }).length, 0, 'NO_MOTION_EFFECT_RANGES [27,27]');
+  assert.equal(motion({ sk: 28 }).length, 0, 'NONE_RANGES [28,29]');
+  assert.equal(motion({ sk: 275 }).length, 0, 'UNKNOWN_RANGES [275,275]');
+  assert.equal(motion({ sk: 0 }).length, 0, 'skill id 0: !(skillId > 0)');
+  assert.equal(motion({ sk: -3 }).length, 0, 'negative skill id');
+  assert.equal(motion({ sk: 10 }).length, 1, 'just below NO_MOTION [11,21]');
+  assert.equal(motion({ sk: 22 }).length, 1, 'just above NO_MOTION [11,21]');
+});
+
+test('S15-M2 motion: not replayed when the row\'s own damageEffectIdOnCaster has the same id (EffectManager.js:1294-1297)', () => {
+  const twice = of(cues(sklPacket({ sk: 46 })), 'effect').filter(cue => cue.on === 'caster' && cue.actor === 1);
+  assert.deepEqual(twice.map(cue => [cue.slot, cue.effectId]), [['damageEffectIdOnCaster', 16]], 'SKILL 46: own caster effect 16 == motion 16 -> one play (SkillEffect.js row 46)');
+  assert.equal(motion({ sk: 148 }).length, 0, 'SKILL 148 likewise');
+  const other = { ...tables, effects: { ...tables.effects, 5: { damageEffectIdOnCaster: [3, 16] } } };
+  assert.equal(motion({}, { tables: other }).length, 0, 'a list containing the id counts (:1294 Array.isArray)');
+  const different = { ...tables, effects: { ...tables.effects, 5: { damageEffectIdOnCaster: 3 } } };
+  assert.equal(motion({}, { tables: different }).length, 1, 'a different own id leaves the motion effect to play');
+  const noRow = { ...tables, effects: { ...tables.effects, 5: { hitEffectId: 0 } } };
+  assert.equal(motion({}, { tables: noRow }).length, 1, 'a row without damageEffectIdOnCaster does not suppress it');
+});
+
+test('S15-M2 motion: caster must be a known actor id; unknown caster is reported, not drawn; scope-gated (EffectManager.js:1289-1292)', () => {
+  const [lost] = motion({ s: 99 });
+  assert.deepEqual([lost.draw, lost.reason, lost.effectId], [false, 'caster-missing', undefined]);
+  assert.deepEqual(motion({ s: 0 }), [], 's 0: `!srcAID` returns before spam (:1291)');
+  const [out] = motion({}, { scope: [12] });
+  assert.deepEqual([out.draw, out.reason, out.effectId], [false, 'not-in-scope', 16]);
+  const without = of(cues(sklPacket({ t: 99 })), 'effect').filter(cue => cue.slot === 'motionEffect');
+  assert.deepEqual(without.map(cue => cue.effectId), [16], 'no target entity: Entity.js:1729 still runs (outside if (dstEntity))');
+  assert.deepEqual(motion({ dmg: 0 }).map(cue => cue.effectId), [16], 'motion needs no damage');
+});
+
+test('S15-M2 motion order: damage rows, then motion, then release / table effects (Entity.js:1728-1735)', () => {
+  const list = of(cues(sklPacket({ sk: 84, ty: 6 })), 'effect').map(cue => cue.slot);
+  assert.deepEqual(list, ['beforeHitEffectId', 'motionEffect', 'effectId'], 'SKILL 84: before-hit, motion 12, then the :1733 table effect');
+});
+
+test('S15-m1 damage test is truthy like Entity.js:1673 (a negative damage still hits; 0, undefined, NaN do not)', () => {
+  const hit = patch => of(cues(sklPacket({ sk: SK.SM_BASH, ty: 0, ...patch })), 'effect').filter(cue => cue.slot === 'hitEffectId').length;
+  assert.equal(hit({ dmg: 40 }), 2);
+  assert.equal(hit({ dmg: -30000 }), 2, 'negative is truthy in Legacy');
+  assert.equal(hit({ dmg: 0 }), 0);
+  assert.equal(hit({ dmg: undefined }), 0);
+  assert.equal(hit({ dmg: Number.NaN }), 0);
+});
+
+test('S15-m4 hitEffectOnce stops every hit row from the second hit, caster rows too (EffectManager.js:1321)', () => {
+  const rows = (entry, patch) => of(cues(sklPacket({ sk: 900, ty: 0, div: 3, ...patch }), { tables: { ...tables, effects: { 900: entry } }, scope: [1, 2, 3] }), 'effect')
+    .map(cue => [cue.slot, cue.count]);
+  const once = rows({ hitEffectId: 1, hitEffectIdOnCaster: 2, firstHitEffectId: 3, beforeHitEffectId: 1, hitEffectOnce: true });
+  assert.deepEqual(once, [['beforeHitEffectId', 3], ['hitEffectId', 1], ['firstHitEffectId', 1], ['hitEffectIdOnCaster', 1]], 'before-hit is a separate function and still runs per hit');
+  const many = rows({ hitEffectId: 1, hitEffectIdOnCaster: 2, hitEffectOnce: false });
+  assert.deepEqual(many, [['hitEffectId', 3], ['hitEffectIdOnCaster', 3]]);
+  const absent = rows({ hitEffectId: 1, hitEffectIdOnCaster: 2 });
+  assert.deepEqual(absent, [['hitEffectId', 3], ['hitEffectIdOnCaster', 3]], 'the real MG_FIREBALL row has the flag; rows without it play per hit');
+});
+
+test('S15-m3 unit keeps lv / range / src for the renderer (EffectManager.js:931-932 skillLevel / unitRange; otherAID creator)', () => {
+  const [up] = cues({ e: 'unit', at: 0, id: 500, x: 10, y: 11, kind: 126, src: 7, lv: 3, range: 5 });
+  assert.deepEqual([up.src, up.level, up.range], [7, 3, 5]);
+  const [plain] = cues({ e: 'unit', at: 0, id: 500, x: 10, y: 11, kind: 126, src: 7 });
+  assert.deepEqual([plain.src, plain.level, plain.range], [7, undefined, undefined], 'N3 fields are optional on the wire');
+  const [gone] = cues({ e: 'unit', at: 0, id: 501, x: 1, y: 1, kind: 999999, src: 8, lv: 2, range: 1 });
+  assert.deepEqual([gone.reason, gone.src, gone.level, gone.range], ['unit-kind-unknown', 8, 2, 1]);
 });
 
 test('skl: damage packet with skill id 0 still shouts (Entity.js:1595 only rejects SKID < 0)', () => {
@@ -360,6 +495,72 @@ test('table lookups ignore inherited object keys (constructor / toString are not
   assert.deepEqual(cues({ e: 'unit', at: 0, id: 1, x: 1, y: 1, kind: 'toString', src: 1 }).map(cue => cue.reason), ['unit-kind-unknown']);
   const act = cues({ e: 'use', at: 0, s: 1, t: 2, sk: 'constructor', val: 0, ok: 1 }).find(cue => cue.kind === 'action');
   assert.equal(act.source, 'DEFAULT');
+});
+
+// Generator behaviour. Needs the read-only Legacy snapshot (ODIN_LEGACY_ROOT, default below); skipped when this machine has none.
+const legacyRoot = (process.env.ODIN_LEGACY_ROOT || 'E:/codex-task-data/upstream/roBrowserLegacy').replaceAll('\\', '/');
+const hasLegacy = existsSync(`${legacyRoot}/src/DB/Skills/SkillEffect.js`);
+const repoRoot = fileURLToPath(new URL('../', import.meta.url));
+const runGenerator = (cwd, mode, legacy = legacyRoot) => spawnSync(process.execPath, [join(cwd, 'scripts/generate-odin-skill-tables.mjs'), mode],
+  { env: { ...process.env, ODIN_LEGACY_ROOT: legacy }, encoding: 'utf8', timeout: 60000 });
+
+// A scratch copy of the generator with its repo inputs, so skill names can be changed without touching the repo.
+function scratchRepo(patchNames) {
+  const dir = mkdtempSync(join(tmpdir(), 'odin-gen-'));
+  mkdirSync(join(dir, 'scripts/fixtures'), { recursive: true });
+  mkdirSync(join(dir, 'docs/ro-asset-index'), { recursive: true });
+  mkdirSync(join(dir, 'ops/ro-stack/dashboard'), { recursive: true });
+  copyFileSync(join(repoRoot, 'scripts/generate-odin-skill-tables.mjs'), join(dir, 'scripts/generate-odin-skill-tables.mjs'));
+  copyFileSync(join(repoRoot, 'scripts/fixtures/odin-fx-scope.json'), join(dir, 'scripts/fixtures/odin-fx-scope.json'));
+  const skills = JSON.parse(readFileSync(join(repoRoot, 'docs/ro-asset-index/skills.json'), 'utf8'));
+  patchNames(skills.entries);
+  writeFileSync(join(dir, 'docs/ro-asset-index/skills.json'), JSON.stringify(skills));
+  return dir;
+}
+
+test('S15-M3 generator: bracketed Latin note is dropped, HP / II pass, any other Latin letters stop the run', { skip: !hasLegacy }, () => {
+  const dir = scratchRepo(entries => {
+    entries[0].zhHantName = '測試技能(TEST NOTE)';
+    entries[1].zhHantName = '恢復HP與SP二階II';
+    entries[2].zhHantName = '括號（中文）保留(English Note)';
+  });
+  try {
+    const ok = runGenerator(dir, '--write');
+    assert.equal(ok.status, 0, ok.stderr);
+    globalThis.roOdinSkillTables = undefined;
+    const text = readFileSync(join(dir, 'ops/ro-stack/dashboard/odin-skill-tables.generated.js'), 'utf8');
+    const names = JSON.parse(/freeze\((\{[\s\S]*\})\);\n\}\)\(\);/.exec(text)[1]).names;
+    const ids = JSON.parse(readFileSync(join(dir, 'docs/ro-asset-index/skills.json'), 'utf8')).entries.slice(0, 3).map(entry => entry.skillId);
+    assert.deepEqual(ids.map(id => names[id]), ['測試技能', '恢復HP與SP二階II', '括號（中文）保留']);
+    const bad = scratchRepo(entries => { entries[0].zhHantName = '測試技能 Foo'; });
+    try {
+      const run = runGenerator(bad, '--write');
+      assert.notEqual(run.status, 0, 'a stray Latin word must stop the generator');
+      assert.match(run.stderr, /Latin letters Foo/);
+      assert.equal(existsSync(join(bad, 'ops/ro-stack/dashboard/odin-skill-tables.generated.js')), false, 'nothing is written on the way');
+    } finally { rmSync(bad, { recursive: true, force: true }); }
+    const lower = scratchRepo(entries => { entries[0].zhHantName = '測試HPx'; });
+    try {
+      assert.notEqual(runGenerator(lower, '--write').status, 0, 'HPx is not the allowed word HP');
+    } finally { rmSync(lower, { recursive: true, force: true }); }
+  } finally { globalThis.roOdinSkillTables = tables; rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('S15-m5 --check also fails when only EffectManager.js, Engine Skill.js or any DB/Skills/Skill*.js changes', { skip: !hasLegacy }, () => {
+  const mirror = mkdtempSync(join(tmpdir(), 'odin-legacy-'));
+  try {
+    cpSync(`${legacyRoot}/src`, join(mirror, 'src'), { recursive: true });
+    assert.equal(runGenerator(repoRoot, '--check', mirror).status, 0, 'a byte-identical mirror of Legacy is up to date');
+    for (const file of ['Renderer/EffectManager.js', 'Engine/MapEngine/Skill.js', 'DB/Skills/SkillInfo.js', 'DB/Skills/SkillMotionEffect.js']) {
+      const path = join(mirror, 'src', file);
+      const original = readFileSync(path, 'utf8');
+      writeFileSync(path, `${original}\n// changed\n`);
+      const run = runGenerator(repoRoot, '--check', mirror);
+      assert.equal(run.status, 1, `${file}: ${run.stderr}`);
+      assert.match(run.stderr, /STALE/);
+      writeFileSync(path, original);
+    }
+  } finally { rmSync(mirror, { recursive: true, force: true }); }
 });
 
 test('unrelated events and a missing table are inert / loud', () => {

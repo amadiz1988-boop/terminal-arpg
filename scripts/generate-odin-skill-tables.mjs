@@ -5,7 +5,7 @@
 // The DB tables are loaded as real modules (registerHooks maps Legacy's 'DB/...' specifiers, stubs EntityManager/DBManager);
 // the hard-coded rules in Engine/MapEngine/Entity.js and Renderer/Entity/Entity{Cast,Dialog}.js are read from the source text.
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -18,7 +18,13 @@ const legacyRoot = (process.env.ODIN_LEGACY_ROOT || 'E:/codex-task-data/upstream
 const src = `${legacyRoot}/src`;
 const SOURCES = ['DB/Skills/SkillEffect.js', 'DB/Skills/SkillAction.js', 'DB/Skills/CastAuraRule.js', 'DB/Skills/SkillConst.js',
   'DB/Skills/SkillUnit.js', 'DB/Skills/SkillUnitConst.js', 'DB/Effects/EffectConst.js', 'DB/Jobs/JobConst.js',
-  'Engine/MapEngine/Entity.js', 'Renderer/Entity/EntityCast.js', 'Renderer/Entity/EntityDialog.js'];
+  'DB/Skills/SkillMotionEffect.js', 'Engine/MapEngine/Entity.js', 'Engine/MapEngine/Skill.js', 'Renderer/EffectManager.js',
+  'Renderer/Entity/EntityCast.js', 'Renderer/Entity/EntityDialog.js'];
+// The cue layer's rules also come from Renderer/EffectManager.js (spamSkill*) and every DB/Skills/Skill*.js: all are hashed, so a Legacy change there fails --check.
+const skillDbFiles = () => readdirSync(`${src}/DB/Skills`).filter(name => /^Skill.*\.js$/.test(name)).sort().map(name => `DB/Skills/${name}`);
+// Players never see English (work order rule 4). A bracketed note with Latin letters is dropped; these game-standard writings stay.
+const LATIN_ALLOWED = ['HP', 'SP', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
+const LATIN_NOTE = /\s*[(（][^()（）]*[A-Za-z][^()（）]*[)）]/g;
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');
 const fail = message => { throw new Error(`generate-odin-skill-tables: ${message}`); };
 
@@ -71,6 +77,7 @@ export async function build() {
     load('DB/Skills/SkillConst.js'), load('DB/Skills/SkillEffect.js'), load('DB/Skills/SkillAction.js'),
     load('DB/Skills/CastAuraRule.js'), load('DB/Effects/EffectConst.js'), load('DB/Skills/SkillUnit.js'), load('DB/Skills/SkillUnitConst.js'),
   ]);
+  const motionModule = await load('DB/Skills/SkillMotionEffect.js');
   const entityText = readFileSync(`${src}/Engine/MapEngine/Entity.js`, 'utf8');
   const castText = readFileSync(`${src}/Renderer/Entity/EntityCast.js`, 'utf8');
   const dialogText = readFileSync(`${src}/Renderer/Entity/EntityDialog.js`, 'utf8');
@@ -115,8 +122,11 @@ export async function build() {
   const skills = JSON.parse(readFileSync(join(repo, NAMES), 'utf8')).entries;
   const names = {};
   for (const entry of skills) {
-    if (!/\p{Script=Han}/u.test(entry.zhHantName ?? '')) fail(`skill ${entry.skillId} has no Chinese name`);
-    names[entry.skillId] = entry.zhHantName;
+    const name = (entry.zhHantName ?? '').replace(LATIN_NOTE, '').trim();
+    if (!/\p{Script=Han}/u.test(name)) fail(`skill ${entry.skillId} has no Chinese name`);
+    const stray = (name.match(/[A-Za-z]+/g) ?? []).filter(word => !LATIN_ALLOWED.includes(word));
+    if (stray.length > 0) fail(`skill ${entry.skillId} name "${name}" has Latin letters ${stray.join(',')} outside the allowed list ${LATIN_ALLOWED.join(' ')}`);
+    names[entry.skillId] = name;
   }
   const scope = JSON.parse(readFileSync(join(repo, SCOPE), 'utf8')).effectIds.map(String).sort((a, b) => a - b);
 
@@ -130,6 +140,11 @@ export async function build() {
       noElementAuraRanges: aura.NO_ELEMENT_AURA_RANGES,
       castCancelEffectIds: cancel[1].split(',').map(Number),
     },
+    // DB/Skills/SkillMotionEffect.js exports, as the real module has them (Entity.js:1729 spamSkillMotion).
+    motion: Object.fromEntries(['DEFAULT_MOTION_EFFECT', 'MOTION_DAMAGE_TYPES', 'SPLASH_DAMAGE_TYPES', 'SPLASH_AS_NORMAL', 'SPLASH_STOP_WITHOUT_TARGET',
+      'NO_MOTION_EFFECT_RANGES', 'UNKNOWN_RANGES', 'NONE_RANGES', 'MOTION_EFFECT_RANGES']
+      .map(name => [name, Object.hasOwn(motionModule, name) ? motionModule[name] : fail(`SkillMotionEffect.js has no export ${name}`)])),
+    nameLatinAllowed: LATIN_ALLOWED,
     elements, exclude, effects, actions, actionDefaults, units, unitFallback, names, fxScope: scope,
     counts: { effects: Object.keys(effects).length, actions: Object.keys(actions).length, exclude: exclude.length,
       units: Object.keys(units).length, names: Object.keys(names).length, fxScope: scope.length },
@@ -160,7 +175,7 @@ async function main(argv) {
   const mode = argv.includes('--write') ? 'write' : argv.includes('--check') ? 'check' : null;
   if (!mode) { console.error('usage: generate-odin-skill-tables.mjs --write | --check'); return 2; }
   if (!existsSync(`${src}/DB/Skills/SkillEffect.js`)) { console.error(`Legacy source missing: ${src} (set ODIN_LEGACY_ROOT)`); return 2; }
-  const inputs = [...SOURCES.map(path => [path, readFileSync(`${src}/${path}`)]), [NAMES, readFileSync(join(repo, NAMES))], [SCOPE, readFileSync(join(repo, SCOPE))]];
+  const inputs = [...[...SOURCES, ...skillDbFiles().filter(path => !SOURCES.includes(path))].map(path => [path, readFileSync(`${src}/${path}`)]), [NAMES, readFileSync(join(repo, NAMES))], [SCOPE, readFileSync(join(repo, SCOPE))]];
   const text = render(await build(), inputs.map(([path, bytes]) => [path, sha(bytes)]));
   const target = join(repo, OUTPUT);
   if (mode === 'write') { writeFileSync(target, text); console.log(`wrote ${OUTPUT}`); return 0; }
