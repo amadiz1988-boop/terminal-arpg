@@ -237,6 +237,7 @@ export const HOOK_MUTANTS = [
   ['ground-not-held', D, '      damageHolds.add(held);\n      return held;', '      return held;'],
   ['ground-without-map', D, 'const held = { x: p.x, y: p.y, map: live.map };', 'const held = { x: p.x, y: p.y, map: null };'],
   ['sound-ignores-enabled', E, '() => enabled() && gen === generation', '() => gen === generation'],
+  ['destroy-keeps-layer', Y, 'for (const node of [st.under, st.over, st.fx, st.damage]) node?.remove?.();', 'for (const node of [st.under, st.over, st.damage]) node?.remove?.();'],
   ['effect-while-destroyed', D, 'if (!st.opened || !visible() || st.destroyed || !fx) return', 'if (!st.opened || !visible() || !fx) return'],
 ].map(([name, file, from, to]) => ({ name, file, from, to }));
 // Judged equivalent, each with a public attempt at the counterexample: every "FX" case of test-g211-fx-eye.mjs runs under it, plus the attempt named in REPORT.md. Not in the kill table.

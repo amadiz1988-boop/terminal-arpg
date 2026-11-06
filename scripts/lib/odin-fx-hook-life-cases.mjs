@@ -191,7 +191,10 @@ export function registerHookLifeCases(behavior = hookCase) {
     assert.equal(c.draws.length, draws);
     h.eye.onCombatCue({ kind: 'hit', t: h.now(), eventId: 'closing', entity: 20, damage: 1, segment: 0, hand: 'right', facts: { s: 10, t: 20, tk: 'mob', ty: 10, skl: 0 } });
     assert.equal(h.stats().active, 0);
+    const layer = h.fxCanvas();
+    assert.equal(layer.parentNode !== null, true, 'the layer is in the document until destroy');
     h.eye.destroy();
+    assert.equal(layer.parentNode === null, true, 'T3: destroy takes it out');
     assert.equal(h.eye.effect(12, 20), 0);
     assert.deepEqual(h.eye.effect(12, 20, h.now(), false, { persistent: true }), { count: 0, token: null });
     assert.equal(h.eye.stop(1), 0);
