@@ -45,7 +45,11 @@ test('protected login, character select, r017 shadow and shared styles are uncha
   //   :1855 and :1862 (<=650px pet layer / reaction bubble) bottom calc(94px + inset) -> var(--bottom-reserve);
   //   :4666 (<=650px) .desktop padding-bottom calc(92px + inset) -> var(--bottom-reserve).
   // Any other edit to styles.css still fails here.
-  const STYLES_CSS_SHA256='2efef034be467a8f3e1dbfa8e3d024f26a23002e7acfcd4d135bce375b386498';
+  // G8L-211 lobby full-bleed (PR #584, user request 2026-11-05): only safe-area-inset-top rules added; nothing else moved.
+  //   :2595 (#worldMapOverlay) padding 16px -> max(16px, env(safe-area-inset-top)) 16px 16px (1 line changed);
+  //   :5077-5081 (+5 lines at end of file: 1 blank, 2 comment, 2 rules: .auth-audio and .auth-server-status top += env(safe-area-inset-top)).
+  //   ro-ui-kit.css stays byte-identical to the protected baseline. Total diff vs origin/main: +6/-1.
+  const STYLES_CSS_SHA256='e3274b6c1b378d1b666307a0ab5bf69c9ac63f882296768a8c7476526d332b12';
   assert.equal(createHash('sha256').update(read(web+'styles.css')).digest('hex'),STYLES_CSS_SHA256,'styles.css');
   assert.ok(html.includes(dashboardAssetUrl('ro-ui-kit.css')+'"'));
 });

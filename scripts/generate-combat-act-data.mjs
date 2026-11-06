@@ -56,6 +56,7 @@ export function buildCombatActData(read) {
     attackActions: wa.attackActions, // ATTACK1 / ATTACK2 / ATTACK3 action numbers (EntityAction.js:159-174)
     mobMotions: raw.monsters.motions, // monster ATTACK / HURT / DIE action numbers (EntityAction.js:222-230)
     weaponAction: wa.weaponAction,
+    paths: { weaponSuffix: wa.paths.weaponSuffix, weaponTrailSuffix: wa.paths.weaponTrailSuffix, shieldSuffix: wa.paths.shieldSuffix },
     attackSlice: wa.attackSlice,
     dualWeapon: wa.dualWeapon,
     pcAttackMotion: { default: wa.pcAttackMotion.default, byJob: wa.pcAttackMotion.byJob },

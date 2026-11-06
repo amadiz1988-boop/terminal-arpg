@@ -5,6 +5,7 @@ import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {checkLobbyEye, checkLobbyEyeRecovery, checkLobbyEyeKeyboard} from '../../scripts/lib/lobby-eye-check.mjs';
 import {withFolderLobby} from '../../scripts/lib/lobby-folder-check.mjs';
+import {checkStatusBarMeta, checkLobbyFullBleed, checkLobbyFullscreen} from '../../scripts/lib/lobby-fullbleed-check.mjs';
 
 it('hides the return key after exactly three seconds through the public lobby entry', async () => {
   await withFolderLobby(async (page: import('playwright').Page) => {
@@ -117,3 +118,16 @@ it.each(mutants)('kills registerHooks memory mutation: $name', mutation => {
   assert.match(result.stderr, /AssertionError/);
   assert.ok(result.stderr.includes(mutation.reason), 'expected behavior kills mutation: ' + mutation.reason);
 }, 120000);
+
+// G8L-211 full-bleed: the page is drawn behind the iPhone status bar (black-translucent), so the stage starts at y=0 in both HUD states.
+it('declares the black-translucent status bar style in index.html', () => {
+  checkStatusBarMeta();
+});
+
+it('fills the lobby stage to y=0 in portrait and landscape, normal and hidden, while the top HUD clears the safe area', async () => {
+  await checkLobbyFullBleed();
+}, 180000);
+
+it('enters full screen once when the HUD hides, leaves once on restore, and tolerates missing or refused full screen', async () => {
+  await checkLobbyFullscreen();
+}, 180000);
