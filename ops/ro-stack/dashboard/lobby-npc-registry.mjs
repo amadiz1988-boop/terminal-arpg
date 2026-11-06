@@ -78,11 +78,28 @@ const loadOptionalJson = (key, file) => ASSET_ROOT ? once(key, async () => {
   return response.ok ? response.json().catch(() => null) : null;
 }) : Promise.resolve(null);
 const loadLayout = () => once('layout', () => fetchJson(LAYOUT));
+let heroesRequest = null;
+function loadHeroes() {
+  const promise = loadOptionalJson('lobby-heroes', 'npcs/lobby-heroes-manifest.json');
+  if (heroesRequest?.promise !== promise) {
+    const request = {promise, settled: false};
+    heroesRequest = request;
+    void promise.then(value => { request.value = value; request.settled = true; });
+  }
+  return heroesRequest;
+}
+// Capture only at a public entry. Both values below belong to this request, including a failed null.
+async function captureHeroes({includeHeroes = false, start = false} = {}) {
+  const heroLoad = start || includeHeroes ? loadHeroes() : heroesRequest;
+  const settledHeroes = heroLoad?.settled ? heroLoad.value : null;
+  const heroes = includeHeroes ? await (heroLoad ?? loadHeroes()).promise : null;
+  return {heroes: heroes ?? settledHeroes, heroLoad, ready: heroLoad && !heroLoad.settled ? heroLoad.promise : null};
+}
 
 export const SHOCK_CLICK_COOLDOWN_MS = 5000;
 let lastShockEnd = -Infinity;
 // Media clocks report completion, not a wall-clock estimate of the clip length. A blocked attempt is dropped, never queued.
-function playbackPolicy({canShock = () => true} = {}, timing) {
+function playbackPolicy({canShock = () => true, onClickOutcome} = {}, timing) {
   let active = false, pending = false;
   const finish = () => { if (active) lastShockEnd = Date.now(); active = pending = false; };
   const allowed = () => canShock();
@@ -92,18 +109,20 @@ function playbackPolicy({canShock = () => true} = {}, timing) {
     else if (!pending) finish();
     return true;
   };
-  return {check, finish, click: handle => {
-    if (!allowed()) return;
+  const notify = kind => onClickOutcome?.({kind});
+  return {check, finish, notify, click: handle => {
+    if (!allowed()) { notify('ignored'); return; }
     check(handle.video.currentTime);
-    if (active || Date.now() - lastShockEnd < SHOCK_CLICK_COOLDOWN_MS) return;
+    if (active || Date.now() - lastShockEnd < SHOCK_CLICK_COOLDOWN_MS) { notify('cooldown'); return; }
     handle.shock(); active = true; pending = handle.video.readyState < 1;
+    notify('shock');
   }};
 }
 // Reactions keep their existing precedence and are not subject to the shock click cooldown.
 function bindShock(scene, handle, policy) {
   const onClick = event => {
     if (event.target?.closest?.('button,a,input,select,textarea,[role=button]')) return;
-    if (handle.react?.(event.clientX, event.clientY)) return;
+    if (handle.react?.(event.clientX, event.clientY)) { policy.notify('reaction'); return; }
     policy.click(handle);
   };
   const observe = () => policy.check(handle.video.currentTime);
@@ -200,12 +219,11 @@ const VALKYRIES = Object.freeze(VALKYRIE_FILMS.map(valkyrieShow));
 
 // What the lobby's list shows (user 10/30: "先放七大罪跟兩個Draconia就好"): these groups in this order, each limited to the versions named here (no
 // versions named = every version the group has). The other showcases below keep their stages and their pick() ids, they are just not listed, so they are
-// not in the random pool either. A stored choice that points at a version that is not listed reads as "nothing chosen" (lobby-stage.mjs).
+// not in the random pool either. A stored choice that points at a version that is not listed reads as "nothing chosen" (lobby-stage.mjs). User 11/05: Kafra is not listed.
 export const LOBBY_LIST = Object.freeze([
   Object.freeze({id: 'draconia', versions: Object.freeze(['draconia:v2', 'draconia:v3', 'draconia:v4'])}),
   Object.freeze({id: 'dracolina'}),
   Object.freeze({id: 'guardians'}),
-  Object.freeze({id: 'kafra'}),
 ]);
 // Version ids only: display names, posters, camera pivots and timing belong to the private manifest.
 const DRACONIA = Object.freeze(['draconia:v2', 'draconia:v3', 'draconia:v4']);
@@ -223,11 +241,15 @@ function cultureGroups(layout) {
   });
 }
 const cultureMemberIds = layout => cultureGroups(layout).flatMap(group => group.members);
-async function draconiaShowcases(layout, ids = [...DRACONIA, ...DRACOLINA, ...cultureMemberIds(layout)]) {
+const heroMemberIds = layout => cultureGroups(layout).filter(group => group.id === 'heroes').flatMap(group => group.members);
+async function draconiaShowcases(layout, ids, heroes) {
   const base = await loadAuctionJson('draconia', 'npcs/draconia-manifest.json'), extra = await loadOptionalJson('draconia-r4', 'npcs/draconia-manifest-r4.json');
   const batch = await loadOptionalJson('lobby-batch25', 'npcs/lobby-batch25-manifest-r2.json'), batch2 = await loadOptionalJson('lobby-batch2', 'npcs/lobby-batch2-manifest.json');
   const lucky = await loadOptionalJson('lobby-lucky-gods', 'npcs/lobby-lucky-gods-manifest.json');
-  const npcs = [...[base, extra].flatMap(manifest => Array.isArray(manifest?.npcs) ? manifest.npcs : []), ...[batch, batch2].flatMap(manifest => Array.isArray(manifest?.npcs) ? manifest.npcs : []), ...(Array.isArray(lucky?.npcs) ? lucky.npcs : [])];
+  return npcShowcases(layout, ids, {base, extra, batch, batch2, lucky, heroes});
+}
+function npcShowcases(layout, ids, {base, extra, batch, batch2, lucky, heroes}) {
+  const npcs = [...[base, extra].flatMap(manifest => Array.isArray(manifest?.npcs) ? manifest.npcs : []), ...[batch, batch2].flatMap(manifest => Array.isArray(manifest?.npcs) ? manifest.npcs : []), ...(Array.isArray(lucky?.npcs) ? lucky.npcs : []), ...(Array.isArray(heroes?.npcs) ? heroes.npcs : [])];
   return ids.flatMap(id => {
     const entries = npcs.filter(item => canonicalId(item?.id) === id);
     // The layout's displayNames are the one place a player-facing name is set (the private manifests are never edited and carry the English working name).
@@ -245,24 +267,31 @@ async function draconiaShowcases(layout, ids = [...DRACONIA, ...DRACOLINA, ...cu
 const version = show => ({id: show.id, label: show.label, ...(show.poster ? {poster: show.poster} : {}), ...(show.thumb ? {thumb: show.thumb} : {})});
 // First-layer names are categories; Dracolina is shown only, party matchmaking is not open yet.
 const GROUPS = Object.freeze({
-  draconia: async () => ({label: '美容', versions: (await draconiaShowcases(await loadLayout(), DRACONIA)).map(version)}),
-  dracolina: async () => ({label: '組隊（即將開放）', versions: (await draconiaShowcases(await loadLayout(), DRACOLINA)).map(version)}),
+  draconia: async ({heroes}) => ({label: '美容', versions: (await draconiaShowcases(await loadLayout(), DRACONIA, heroes)).map(version)}),
+  dracolina: async ({heroes}) => ({label: '組隊（即將開放）', versions: (await draconiaShowcases(await loadLayout(), DRACOLINA, heroes)).map(version)}),
   guardians: async options => {
-    const groups = await listGroups([{id: 'sins'}, {id: 'cultures'}], options);
+    const groups = await buildGroups([{id: 'sins'}, {id: 'cultures'}], options);
     return {label: '守護神（即將開放）', groups, versions: groups.flatMap(group => group.versions)};
   },
   // One folder per culture; even a single character stays inside its folder.
-  cultures: async () => {
-    const layout = await loadLayout(), shows = new Map((await draconiaShowcases(layout, cultureMemberIds(layout))).map(show => [show.id, show]));
-    return cultureGroups(layout).flatMap(group => {
+  cultures: async ({deferKafra = false, heroes, heroesReady}) => {
+    const layout = await loadLayout();
+    const shows = new Map((await draconiaShowcases(layout, cultureMemberIds(layout), heroes)).map(show => [show.id, show]));
+    const build = (group, shows) => {
       const versions = group.members.filter(id => shows.has(id)).map(id => version(shows.get(id)));
       if (!versions.length) return [];
       return [{id: 'culture:' + group.id, label: group.label, versions}];
-    });
+    };
+    return (await Promise.all(cultureGroups(layout).map(async group => {
+      if (group.id !== 'heroes' || !heroesReady) return build(group, shows);
+      const ready = heroesReady.then(value => draconiaShowcases(layout, group.members, value)).then(items => build(group, new Map(items.map(show => [show.id, show])))[0] ?? null);
+      // Only this deferred folder may advance to its captured response; other builders keep the entry snapshot.
+      return deferKafra ? [{id: 'culture:' + group.id, label: group.label, versions: [], pending: true, pendingMembers: group.members, ready}] : [await ready].filter(Boolean);
+    }))).flat();
   },
   // The legacy sins (the auction's own weekday films) step aside once a culture group that names them (replaces: 'sins') has a member that loads.
-  sins: async () => {
-    const layout = await loadLayout(), shows = new Set((await draconiaShowcases(layout, cultureMemberIds(layout))).map(show => show.id));
+  sins: async ({heroes}) => {
+    const layout = await loadLayout(), shows = new Set((await draconiaShowcases(layout, cultureMemberIds(layout), heroes)).map(show => show.id));
     if (cultureGroups(layout).some(group => group.replaces === 'sins' && group.members.some(id => shows.has(id)))) return null;
     return {label: '七大罪', versions: sinShowcases(await loadSinManifest(), layout).map(version)};
   },
@@ -283,13 +312,25 @@ const filterGroup = (group, wanted) => {
 };
 // The lobby can show other folders while Kafra loads; callers without this option still receive the complete validated list.
 export async function listGroups(list = LOBBY_LIST, options = {}) {
+  // Only folders that can hold heroes wait for the layout; standalone folders (valkyrie, merchant…) never depend on it.
+  const mayHoldHeroes = list.some(group => group.id === 'guardians' || group.id === 'cultures');
+  const wantsHeroes = mayHoldHeroes && heroMemberIds(await loadLayout()).length > 0;
+  const captured = await captureHeroes({start: wantsHeroes});
+  const heroLoad = !options.deferKafra && wantsHeroes ? captured.heroLoad : null;
+  // Complete lists capture a value once; builders never consult the mutable request cache.
+  if (heroLoad) await heroLoad.promise;
+  const heroes = heroLoad?.settled ? heroLoad.value : captured.heroes;
+  const heroesReady = heroLoad?.settled ? null : captured.ready;
+  return buildGroups(list, Object.freeze({...options, heroes, heroesReady}));
+}
+async function buildGroups(list, options) {
   const groups = [];
   for (const {id, versions: wanted} of list) {
     const built = await GROUPS[id]?.(options);
     // A group builder gives one group, or several (the cultures): each keeps its own id when it has one.
     for (const group of Array.isArray(built) ? built : [built]) {
       const filtered = filterGroup(group, wanted);
-      if (filtered) groups.push({id: group.id ?? id, label: group.label, versions: filtered.versions, ...(filtered.groups ? {groups: filtered.groups} : {}), ...(filtered.pending ? {pending: true} : {}), ...(filtered.ready ? {ready: filtered.ready} : {})});
+      if (filtered) groups.push({id: group.id ?? id, label: group.label, versions: filtered.versions, ...(filtered.groups ? {groups: filtered.groups} : {}), ...(filtered.pending ? {pending: true} : {}), ...(filtered.pendingMembers ? {pendingMembers: filtered.pendingMembers} : {}), ...(filtered.ready ? {ready: filtered.ready} : {})});
     }
   }
   return groups;
@@ -299,8 +340,10 @@ export async function listGroups(list = LOBBY_LIST, options = {}) {
 // An explicit id always wins over the default; unknown ids remain null (the shell handles an invalid saved choice).
 export async function pick(id, {now = new Date()} = {}) {
   id = canonicalId(id);
-  const manifest = await loadSinManifest(), layout = await loadLayout();
-  const sins = sinShowcases(manifest, layout), draconia = await draconiaShowcases(layout);
+  const layout = await loadLayout();
+  const {heroes} = await captureHeroes({includeHeroes: heroMemberIds(layout).includes(id === 'rotate' ? layout?.defaultShowcase : id)});
+  const manifest = await loadSinManifest();
+  const sins = sinShowcases(manifest, layout), draconia = await draconiaShowcases(layout, [...DRACONIA, ...DRACOLINA, ...cultureMemberIds(layout)], heroes);
   if (id === 'rotate') {
     const defaultShowcase = layout?.defaultShowcase;
     const preferred = [...draconia, ...sins].find(show => show.id === defaultShowcase);

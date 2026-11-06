@@ -79,6 +79,12 @@
     "path": "appearance-paperdoll.mjs",
     "kind": "前端需要"
   },
+  { "path": "appearance-raw-binary.mjs", "kind": "前端需要" },
+  { "path": "appearance-raw-loader.mjs", "kind": "前端需要" },
+  { "path": "appearance-raw-program.mjs", "kind": "前端需要" },
+  { "path": "appearance-raw-runtime.mjs", "kind": "前端需要" },
+  { "path": "appearance-raw-schema.mjs", "kind": "前端需要" },
+  { "path": "appearance-raw-worker.mjs", "kind": "前端需要" },
   {
     "path": "appearance-static.mjs",
     "kind": "伺服器專用"
@@ -308,6 +314,14 @@
     "kind": "前端需要"
   },
   {
+    "path": "damage-fx-view.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "damage-fx.mjs",
+    "kind": "前端需要"
+  },
+  {
     "path": "config-setting-tabs.mjs",
     "kind": "伺服器專用"
   },
@@ -317,6 +331,10 @@
   },
   {
     "path": "deployment-status-read-model.mjs",
+    "kind": "伺服器專用"
+  },
+  {
+    "path": "effect-table.generated.mjs",
     "kind": "伺服器專用"
   },
   {
@@ -440,11 +458,19 @@
     "kind": "伺服器專用"
   },
   {
+    "path": "lobby-eye.mjs",
+    "kind": "前端需要"
+  },
+  {
     "path": "lobby-npc-registry.mjs",
     "kind": "前端需要"
   },
   {
     "path": "lobby-showcase-layout.json",
+    "kind": "前端需要"
+  },
+  {
+    "path": "lobby-rotate-diag.mjs",
     "kind": "前端需要"
   },
   {
@@ -536,11 +562,47 @@
     "kind": "前端需要"
   },
   {
+    "path": "odin-entities.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-eye-damage.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-eye-post.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-eye-text.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-a0-appearance.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-a0-combat.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-combat-scene.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-combat-view.mjs",
+    "kind": "前端需要"
+  },
+  {
     "path": "odin-eye.css",
     "kind": "前端需要"
   },
   {
     "path": "odin-eye.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-ground.js",
     "kind": "前端需要"
   },
   {
@@ -757,6 +819,10 @@
   },
   {
     "path": "refine-ui.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "rift-viewer/rift-core.js",
     "kind": "前端需要"
   },
   {

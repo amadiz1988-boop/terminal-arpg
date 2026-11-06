@@ -1,5 +1,5 @@
 // G8L-211 W2-B: command replay (C8) and the hunt/stop settle, split out of state-delta.js (R5 800-line limit). Classic script
-// loaded right after state-delta.js; it adds createCommandReplay, followResult, settleAutomationCommand, raceItemCommand and
+// loaded right after state-delta.js; it adds createCommandReplay, followResult, settleAutomationCommand, settleItemCommand and
 // itemRefusalText to globalThis.StateDelta.
 (function (root) {
   const {COMMAND_OUTCOME_TEXT, automationReasonText} = root.StateDelta;
@@ -391,37 +391,17 @@
     query('#automationNotice').textContent = '遊戲伺服器已確認掛機指令';
     return true;
   }
-  // W2 fix3 (整合預演 r2 §3, 鐵律 8): an item action (use / equip / unequip / card) also follows its pushed command row. A REJECTED or
-  // closed row ends the wait at once with its plain reason; the pushed inventory still confirms. W2 fix4 (中控決定): pushed(signal,
-  // limitMs) is the state wait; its limit passing is neither a refusal nor a rollback: onStatus('CHECKING') (or 'UNCERTAIN' when the
-  // row says so), then the state wait continues with no timer, and a CONFIRMED row now ends it too ({confirmed}). The command
-  // observer is released either way.
-  async function raceItemCommand({ commandId, charId, pushed, onStatus = () => {}, isCurrent = () => true, limitMs = 7000,
+  // G8L-211 R3: an item action (use / equip / unequip / card) ends on its own commandId's Native result, and only on that: the bag
+  // shows the latest push and is never read to decide the outcome. The deadline changes the feedback text and nothing else. A null
+  // from followResult is a cancelled wait (the screen left this command), not a result.
+  async function settleItemCommand({ commandId, charId, onStatus = () => {}, isCurrent = () => true, limitMs = 7000,
     bus = root.StateDelta.commands, signal = null }) {
-    if (signal?.aborted) return {cancelled: true};
-    if (!commandId) return { hit: await pushed(signal, limitMs) };
-    const stop = root.CommandTracking.scope(signal);
-    let late = false, uncertain = false, confirmedRow = null, settleRow;
-    const row = new Promise((resolve) => { settleRow = resolve; });
-    const decide = (command) => {
-      const outcome = bus.outcome(command);
-      if (outcome === 'REJECTED' || outcome === 'UNKNOWN_CLOSED') settleRow({ rejected: command });
-      else if (outcome === 'CONFIRMED') { confirmedRow = command; if (late) settleRow({ confirmed: command }); }
-      else if (outcome === 'UNCERTAIN' && !uncertain) { uncertain = true; onStatus('UNCERTAIN'); }
-    };
-    void followResult(commandId, {bus, deadlineMs: null, charId, signal: stop.signal, isCurrent, onUpdate: decide, until: bus.isTerminal});
-    const state = root.CommandTracking.pastDeadline(async (ms, active) => {
-      if (late && confirmedRow) return {confirmed: confirmedRow};
-      const hit = await pushed(active, ms);
-      return hit ? {hit} : null;
-    }, {timeoutMs: limitMs, signal: stop.signal, isCurrent, onDeadline: () => {
-      late = true;
-      if (!uncertain) onStatus('CHECKING');
-    }});
-    const cancelled = new Promise(resolve => stop.signal.addEventListener('abort', () => resolve({cancelled: true}), {once: true}));
-    try {
-      return await Promise.race([state.then((result) => result ?? (stop.signal.aborted ? {cancelled: true} : !isCurrent() ? {} : new Promise(() => {}))), row, cancelled]);
-    } finally { stop.abort(); }
+    let uncertain = false;
+    const command = await followResult(commandId, {bus, charId, deadlineMs: limitMs, signal, isCurrent, until: bus.isTerminal,
+      onUpdate: (row) => { if (bus.outcome(row) === 'UNCERTAIN' && !uncertain) { uncertain = true; onStatus('UNCERTAIN'); } },
+      onDeadline: () => { if (!uncertain) onStatus('CHECKING'); }});
+    if (!command) return {cancelled: true};
+    return bus.outcome(command) === 'CONFIRMED' ? {confirmed: command} : {rejected: command};
   }
   // Native equipment_outcome_reason / player_mutation_outcome_reason (persistent_agent.cpp) words: ReasonText scope `item`, then the shared table (chain `item`).
   // W2 fix11 (review10 M4): a refusal the server answered over HTTP carries its own player sentence (reasonText). It is shown
@@ -435,5 +415,5 @@
     const code = String(command?.reasonCode ?? '').trim();
     return root.ReasonText.known(code, 'item') ?? serverReasonText(command) ?? '伺服器拒絕了這次道具操作';
   }
-  Object.assign(root.StateDelta, { pressLocked, heldPressNotice, createCommandReplay, followResult, settleAutomationCommand, raceItemCommand, itemRefusalText, serverReasonText });
+  Object.assign(root.StateDelta, { pressLocked, heldPressNotice, createCommandReplay, followResult, settleAutomationCommand, settleItemCommand, itemRefusalText, serverReasonText });
 })(globalThis);

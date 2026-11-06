@@ -9,7 +9,7 @@
 // r2 另需：RO_APPEARANCE_INVENTORY=<g211-a0-g1 的 inventory.json>（現有 appearance jobMap 的來源）；RBL 原檔走 `gh api`，或設 RBL_SRC=<RBL checkout>。
 // --check：重新建置並與已提交檔逐字比較。
 import { createHash } from 'node:crypto';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { decodeAct } from './lib/ro-client-image.mjs';
 import { jobKey } from './lib/ro-appearance-inventory.mjs';
@@ -63,6 +63,28 @@ for (const entry of monsters) {
     actSha256: entry.sprite.actSha256,
     ...motionsOf(act, MONSTER_MOTIONS),
   };
+}
+
+// S8：monsters.json 只有既有 127 筆帶 ACT 路徑。全量清單在 client manifest，
+// 聲音仍用該怪自己的 ACT（同一套 motionsOf），不借別隻。已在索引裡的不重覆。
+const clientManifestPath = join(repo, 'public/ro/client/monsters/manifest.json');
+if (existsSync(clientManifestPath)) {
+  const clientManifest = JSON.parse(readFileSync(clientManifestPath, 'utf8'));
+  const extra = Object.values(clientManifest)
+    .filter((entry) => entry?.source?.act && entry.mobId != null && !mobEntries[entry.mobId])
+    .sort((a, b) => a.mobId - b.mobId);
+  for (const entry of extra) {
+    const winners = (byPath.get(entry.source.act.split('/').join('\\').toLowerCase()) ?? [])
+      .filter((row) => row.sha === entry.source.actSha256);
+    if (!winners.length) { mobProblems.push(`${entry.mobId} ${entry.source.act}`); continue; }
+    const act = loadAct(winners[0]);
+    mobEntries[entry.mobId] = {
+      aegisName: entry.aegisName,
+      act: entry.source.act,
+      actSha256: entry.source.actSha256,
+      ...motionsOf(act, MONSTER_MOTIONS),
+    };
+  }
 }
 
 // ── 身體 ──

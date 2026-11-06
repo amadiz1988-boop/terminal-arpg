@@ -1,6 +1,6 @@
 import { assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit, runWithHandlerNativeWaitContext } from './persistent-agent/handler-native-wait-context.mjs';
 import { createItemActionAdmission, isPlayerCommandRoute, hasClientPath, createPlayerCommandCap } from './item-action-admission.mjs';
-import { COMMAND_TABLE, ownershipActionsFrom } from './command-table.mjs';
+import { COMMAND_TABLE, ITEM_ACTIONS, ownershipActionsFrom } from './command-table.mjs';
 import { createSessionCapabilityCache } from './session-capability-cache.mjs';
 import { createCommandAdmission, allocationPayload, HUNT_FARM_BASE, withoutMap } from './command-admission.mjs';
 import { commandGate, commandWriteGrant } from './command-gate.mjs'; import { enqueueCommand } from './command-queue-writer.mjs';
@@ -1048,6 +1048,7 @@ const googleRouteHandler = createGoogleRouteHandler({
 const productionMetricsStartedAt = Date.now();
 const eventLoopDelay = monitorEventLoopDelay({ resolution: 20 });
 eventLoopDelay.enable();
+let eventLoopDelayWindowStartMs = Date.now();
 const gcMetrics = { count: 0, durationMs: 0 };
 const gcObserver = new PerformanceObserver((list) => {
   for (const entry of list.getEntries()) {
@@ -1155,7 +1156,7 @@ function eventLoopLagSummary({ reset = false } = {}) {
     p95Ms: Number(eventLoopDelay.percentile(95)) / 1e6 || 0,
     p99Ms: Number(eventLoopDelay.percentile(99)) / 1e6 || 0,
   };
-  if (reset) eventLoopDelay.reset();
+  if (reset) { eventLoopDelay.reset(); eventLoopDelayWindowStartMs = Date.now(); }
   return summary;
 }
 
@@ -1166,7 +1167,10 @@ const databaseMetrics = {
   rates: newRateBuckets(),
   latencies: [],
 };
-const databaseWriteAdmission = createDatabaseWriteAdmission({ metrics: databaseMetrics });
+const databaseWriteAdmission = createDatabaseWriteAdmission({ metrics: databaseMetrics,
+  // The existing histogram is reset by internal health; disclose its window, not an incident-local lag.
+  eventLoopDelaySample: () => ({ maxMs: eventLoopDelay.count > 0 ? Number(eventLoopDelay.max) / 1e6 : null,
+    windowStartMs: eventLoopDelayWindowStartMs, windowEndMs: Date.now() }) });
 
 function escapeSql(value) {
   return String(value).replaceAll('\\', '\\\\').replaceAll("'", "''");
@@ -5389,7 +5393,7 @@ function parseStackLifecycleState(output) {
 
 async function queryCharacter(accountId, charId = null) {
   const output = await sql(
-    `SELECT c.char_id,c.name,c.class,c.sex,c.hair,c.hair_color,c.base_level,c.job_level,c.base_exp,c.job_exp,c.zeny,c.str,c.agi,c.vit,c.\`int\`,c.dex,c.luk,c.hp,c.max_hp,c.sp,c.max_sp,c.status_point,c.skill_point,c.last_map,c.last_x,c.last_y,c.online,j.value FROM \`char\` c LEFT JOIN char_reg_str j ON j.char_id=c.char_id AND j.\`key\`='terminal_target_job$' AND j.\`index\`=0 WHERE c.account_id=${Number(accountId)} AND ${charId == null ? 'c.char_num=0' : `c.char_id=${Number(charId)}`} LIMIT 1;`,
+    `SELECT c.char_id,c.name,c.class,c.sex,c.hair,c.hair_color,c.base_level,c.job_level,c.base_exp,c.job_exp,c.zeny,c.str,c.agi,c.vit,c.\`int\`,c.dex,c.luk,c.hp,c.max_hp,c.sp,c.max_sp,c.status_point,c.skill_point,c.last_map,c.last_x,c.last_y,c.online,j.value,c.weapon,c.shield,c.head_top,c.head_mid,c.head_bottom,c.clothes_color,c.robe,c.body FROM \`char\` c LEFT JOIN char_reg_str j ON j.char_id=c.char_id AND j.\`key\`='terminal_target_job$' AND j.\`index\`=0 WHERE c.account_id=${Number(accountId)} AND ${charId == null ? 'c.char_num=0' : `c.char_id=${Number(charId)}`} LIMIT 1;`,
   );
   if (!output) return null;
   const row = output.split('\t'),
@@ -5424,6 +5428,10 @@ async function queryCharacter(accountId, charId = null) {
     y: n(25),
     online: row[26] === '1',
     targetJob: row[27] && row[27] !== 'NULL' ? row[27] : null,
+    // Character-select saved appearance (char.cpp mmo_char_tobuf), not account cache or target job.
+    look: {job:n(2),hair:n(4),weapon:n(28),shield:n(29),headTop:n(30),headMid:n(31),headBottom:n(32),
+      hairColor:n(5),clothesColor:n(33),robe:n(34),sex:row[3] === 'F' ? 0 : 1,
+      body:n(35) > 4331 && n(35) < 4350 ? 1 : 0},
     characterOrigin: meta.characterOrigin,
     characterRole: meta.characterRole,
   };
@@ -5853,16 +5861,34 @@ function findInventoryEntry(entries, key, bin, index) {
   return entries.find((entry) => entry.binId === bin) ?? null;
 }
 
+function inventoryRequestMatches(item, input, prefix = '') {
+  if (!item) return false;
+  const fields = ['itemId', 'inventoryIndex', 'binId', 'itemKey'];
+  const sameItem = fields.every(field => {
+    const key = prefix ? prefix + field[0].toUpperCase() + field.slice(1) : field;
+    const identityComponent = input[key];
+    if (identityComponent == null || identityComponent === '') return true;
+    if (field === 'itemKey') return String(item[field] ?? '') === String(identityComponent);
+    return Number.isSafeInteger(Number(identityComponent)) && Number(item[field]) === Number(identityComponent);
+  });
+  if (!sameItem || !prefix) return sameItem;
+  // What the card picker froze for the target (G8L-211 R3 F1). A snapshot without a generation cannot contradict it; Native still checks.
+  const filledCards = cards => (Array.isArray(cards) ? cards.map(Number) : []).join(',').replace(/(^|,)0(,0)*$/, '');
+  return (input.targetRefine == null || Number(item.refine ?? 0) === Number(input.targetRefine))
+    && (input.targetCardIds == null || filledCards(item.cardIds) === filledCards(input.targetCardIds))
+    && (input.targetInventoryGeneration == null || item.inventoryGeneration == null
+      || Number(item.inventoryGeneration) === Number(input.targetInventoryGeneration));
+}
+
 async function queueItemAction(account, input) {
   assertHandlerNativeWaitAllowed("queueItemAction");
   const action = String(input.action ?? ''),
     binId = Number(input.binId),
     requestedItemKey = String(input.itemKey ?? ''),
     requestedIndex = Number(input.inventoryIndex),
-    hasIndexIdentity = Number.isInteger(requestedIndex) && requestedIndex >= 0,
-    allowed = new Set(['use', 'equip', 'unequip', 'card']);
+    hasIndexIdentity = Number.isInteger(requestedIndex) && requestedIndex >= 0;
   if (
-    !allowed.has(action) ||
+    !ITEM_ACTIONS.includes(action) ||
     (!/^[a-f0-9]+$/i.test(requestedItemKey) &&
       (!Number.isInteger(binId) || binId < 0) &&
       !hasIndexIdentity)
@@ -5898,6 +5924,10 @@ async function queueItemAction(account, input) {
         targetBinId,
         hasTargetIndex ? requestedTargetIndex : Number.NaN,
       );
+    // Every supplied component must still name the same instance. In particular,
+    // never replace the caller's nameid with a different item now at that index.
+    if (!inventoryRequestMatches(item, input) || !inventoryRequestMatches(target, input, 'target'))
+      throw new HttpError(409, '卡片或裝備已變動，請重新選擇', 0, 'INVENTORY_IDENTITY_MISMATCH', 'refused');
     if (serverAgent) {
       // Authoritative SERVER_AGENT card insert: the card row and the target
       // equipment row are both rAthena inventory identities and the native
@@ -8896,6 +8926,9 @@ async function handleDashboardRequest(request, response) {
       const character = account?.characterId
         ? await queryCharacter(account.accountId, account.characterId)
         : null;
+      // Reuse the existing pushed Native look; gameplay class remains the saved class.
+      const effectiveLook = character ? pushReadModel.snapshot(account)?.look : null;
+      if (effectiveLook) character.look = effectiveLook;
       return json(response, 200, {
         account: accountView,
         supportSession,
@@ -8912,6 +8945,7 @@ async function handleDashboardRequest(request, response) {
             }
           : {}),
         observationPolicy: publicObservationPolicy(),
+        itemActions: ITEM_ACTIONS,
         combatSse: null,
 
         webExperienceTelemetry: webExperienceTelemetry.publicConfig(account ?? {}),

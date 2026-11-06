@@ -26,9 +26,9 @@ const RESCUE_HELPER = (body) => ({ [HELPER]: `export async function handleRescue
 const unexpectedSites = files => checkWith(analyze(files), { entries: [] }).unexpected.map(site => site.site);
 
 // The only rows that may exist besides the original ones are dated exceptions the control owner approved (DECISIONS.md), each pinned by
-// site + batch + I number + deadline: I-59 (2026-10-19, queueManualRainbowIntentPrepared awaitLiveRevision, until 2026-11-03).
+// site + batch + I number + deadline: I-59 (2026-10-19, queueManualRainbowIntentPrepared awaitLiveRevision, until 2026-11-17).
 const APPROVED_EXCEPTIONS = Object.freeze([
-  sha256(JSON.stringify([`${DASH}::queueManualRainbowIntentPrepared::call:awaitLiveRevision`, 'W-HUNT-a', 'I-59', '2026-11-03'])),
+  sha256(JSON.stringify([`${DASH}::queueManualRainbowIntentPrepared::call:awaitLiveRevision`, 'W-HUNT-a', 'I-59', '2026-11-17'])),
 ]);
 test('dated exceptions are exactly the approved ones (site, batch, I number, deadline); nothing else is added', () => {
   const rows = allowlist().entries.filter(entry => entry.exceptionId !== undefined);
@@ -46,37 +46,37 @@ test('dated exceptions are exactly the approved ones (site, batch, I number, dea
 // by itself once the deadline has passed.
 const I59_SITE = `${DASH}::queueManualRainbowIntentPrepared::call:awaitLiveRevision`;
 const i59Rows = list => list.entries.filter(row => row.site === I59_SITE && row.exceptionId === 'I-59');
-test('I-59: the manual-travel live-revision wait is one approved exception row (W-HUNT-a, deadline 2026-11-03)', () => {
+test('I-59: the manual-travel live-revision wait is one approved exception row (W-HUNT-a, deadline 2026-11-17)', () => {
   assert.ok(guard);
   const rows = i59Rows(allowlist());
   assert.equal(rows.length, 1, 'exactly one I-59 row');
   assert.equal(rows[0].removeIn, 'W-HUNT-a');
   assert.doesNotMatch(rows[0].why, /P-ASYNC-Q/);
   assert.match(rows[0].why, /W-HUNT-a/);
-  assert.equal(rows[0].deadline, '2026-11-03');
-  assert.equal(rows[0].deadline, '2026-11-03', 'TT §3: reason deadline equals its owner completion day; MASTER-PLAN §5 explicitly uses (B), W-HUNT 11-03, not (A) 11-12');
-  assert.match(rows[0].why, /MASTER-PLAN §5\.2.*2026-11-03/);
+  assert.equal(rows[0].deadline, '2026-11-17');
+  assert.equal(rows[0].deadline, '2026-11-17', 'TT §3: reason deadline equals its owner completion day; D62 / 11/05 D8 extend W-HUNT and I-59 once to 2026-11-17');
+  assert.match(rows[0].why, /MASTER-PLAN §5\.2.*2026-11-17/);
   assert.match(rows[0].at, /^\(charId,current\.revision\)/);
   assert.match(rows[0].why, /I-59/);
 });
 test('I-59: the real tree is clean up to and including the deadline day', () => {
   assert.ok(guard);
   const analysis = analyze(tree());
-  assert.deepEqual(clean(checkWith(analysis, allowlist(), { today: '2026-11-03' })), NONE);
+  assert.deepEqual(clean(checkWith(analysis, allowlist(), { today: '2026-11-17' })), NONE);
 });
 test('I-59: the day after the deadline the guard is red by itself, with exactly the expired exception', () => {
   assert.ok(guard);
   const analysis = analyze(tree());
-  const outcome = checkWith(analysis, allowlist(), { today: '2026-11-04' });
-  assert.deepEqual(outcome.expired.map(row => [row.site, row.exceptionId, row.deadline]), [[I59_SITE, 'I-59', '2026-11-03']]);
+  const outcome = checkWith(analysis, allowlist(), { today: '2026-11-18' });
+  assert.deepEqual(outcome.expired.map(row => [row.site, row.exceptionId, row.deadline]), [[I59_SITE, 'I-59', '2026-11-17']]);
   assert.deepEqual(clean({ ...outcome, expired: [] }), NONE, 'nothing else changes');
 });
 test('I-59: the CLI exits 1 after the deadline and names the exception; it exits 0 before', () => {
   assert.ok(guard);
-  const late = spawnSync(process.execPath, ['--max-old-space-size=2048', script, '--today', '2026-11-04'], { cwd: root, encoding: 'utf8' });
+  const late = spawnSync(process.execPath, ['--max-old-space-size=2048', script, '--today', '2026-11-18'], { cwd: root, encoding: 'utf8' });
   assert.equal(late.status, 1, late.stdout + late.stderr);
-  assert.match(late.stderr, /EXPIRED exception I-59 .*2026-11-03/);
-  const early = spawnSync(process.execPath, ['--max-old-space-size=2048', script, '--today', '2026-11-03'], { cwd: root, encoding: 'utf8' });
+  assert.match(late.stderr, /EXPIRED exception I-59 .*2026-11-17/);
+  const early = spawnSync(process.execPath, ['--max-old-space-size=2048', script, '--today', '2026-11-17'], { cwd: root, encoding: 'utf8' });
   assert.equal(early.status, 0, early.stdout + early.stderr);
 });
 test('I-59: a W-HUNT-a row needs an I number and a deadline; any deadline must be a date', () => {

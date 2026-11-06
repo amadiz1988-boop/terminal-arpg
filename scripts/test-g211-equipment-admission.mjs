@@ -13,6 +13,7 @@ import vm from 'node:vm';
 import ts from 'typescript';
 import {createDashboardDatabase} from '../ops/ro-stack/dashboard-db.mjs';
 import * as monitor from '../ops/ro-stack/dashboard-query-monitor.mjs';
+import {ITEM_ACTIONS} from '../ops/ro-stack/command-table.mjs';
 
 const source = readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
 const ast = ts.createSourceFile('dashboard.mjs', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
@@ -65,6 +66,7 @@ function harness({poolSize = 2, queueLimit = 1} = {}) {
       supportRequestContext: support, supportContextView: s => ({...s}),
       isAdminSurfaceHost: () => false,
       discordAccountAuth: identity('discord'), googleAccountAuth: identity('google'),
+      pushReadModel: {snapshot: () => null}, // cold fixture has no pushed Native appearance
       queryCharacter: async (accountId, characterId) => {
         await read(`SELECT * FROM \`char\` WHERE account_id=${accountId} AND char_id=${characterId}`);
         return {charId: characterId, name: 'Fixture'};
@@ -82,6 +84,7 @@ function harness({poolSize = 2, queueLimit = 1} = {}) {
       characterAutonomyEligibility: () => ({eligible: false}),
       publicObservationPolicy: () => ({mode: 'fixture'}),
       webExperienceTelemetry: {publicConfig: () => ({enabled: false})},
+      ITEM_ACTIONS, // same source as dashboard.mjs (command-table.mjs), not a copy
       databasePool: database, DB_QUEUE_FULL_REPLY: QUEUE_FULL, ...extra,
     };
     await vm.runInNewContext(`(async () => {${sessionRoute}})()`, context, {timeout: 1000});
@@ -203,12 +206,12 @@ test('(c) entry reply with a session: every key and value as before', {timeout: 
   const reply = await h.call('/api/session?view=entry', OWN);
   assert.equal(reply.status, 200);
   assert.deepEqual(Object.keys(reply.data), ['account', 'supportSession', 'character', 'characterRelease', 'credentials',
-    'characterAutonomy', 'observationPolicy', 'combatSse', 'webExperienceTelemetry', 'discord', 'google']);
+    'characterAutonomy', 'observationPolicy', 'itemActions', 'combatSse', 'webExperienceTelemetry', 'discord', 'google']);
   assert.deepEqual(reply.data, {
     account: {...OWN, adminSurface: false}, supportSession: null,
     character: {charId: 22, name: 'Fixture'}, characterRelease: {used: false},
     credentials: {password: true, google: false, discord: false}, characterAutonomy: {eligible: false},
-    observationPolicy: {mode: 'fixture'}, combatSse: null, webExperienceTelemetry: {enabled: false},
+    observationPolicy: {mode: 'fixture'}, itemActions: ITEM_ACTIONS, combatSse: null, webExperienceTelemetry: {enabled: false},
     discord: {configured: true, linked: false, identity: null, managementAllowed: true},
     google: {configured: true, linked: false, identity: null, managementAllowed: true},
   });
@@ -218,11 +221,11 @@ test('(c) entry reply with a session: every key and value as before', {timeout: 
 test('(c) entry reply without a session: every key and value as before', {timeout: 10000}, async () => {
   const h = harness();
   const reply = await h.call('/api/session?view=entry', null);
-  assert.deepEqual(Object.keys(reply.data), ['account', 'supportSession', 'character', 'observationPolicy', 'combatSse',
+  assert.deepEqual(Object.keys(reply.data), ['account', 'supportSession', 'character', 'observationPolicy', 'itemActions', 'combatSse',
     'webExperienceTelemetry', 'discord', 'google']);
   assert.deepEqual(reply.data, {
-    account: null, supportSession: null, character: null, observationPolicy: {mode: 'fixture'}, combatSse: null,
-    webExperienceTelemetry: {enabled: false},
+    account: null, supportSession: null, character: null, observationPolicy: {mode: 'fixture'}, itemActions: ITEM_ACTIONS,
+    combatSse: null, webExperienceTelemetry: {enabled: false},
     discord: {configured: true, linked: false, identity: null, managementAllowed: false},
     google: {configured: true, linked: false, identity: null, managementAllowed: false},
   });

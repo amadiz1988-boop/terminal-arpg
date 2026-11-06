@@ -203,7 +203,7 @@ export async function runSubjectChecks({transform = (_p, text) => text, viewport
         }
         if (shotDir) await fs.promises.mkdir(shotDir, {recursive: true});
       }
-      await context.close(); contexts.delete(context);
+      try { await context.unrouteAll({ behavior: 'ignoreErrors' }); } finally { await context.close(); } contexts.delete(context);
     }
 
     if (legacy) {
@@ -214,15 +214,18 @@ export async function runSubjectChecks({transform = (_p, text) => text, viewport
       const old = await page.evaluate(() => { const v = document.querySelector('.lobby-stage video.lobby-film'); return {width: v.style.width, objectPosition: v.style.objectPosition}; });
       assert.equal(old.width, '', 'no layout keeps the focus fit');
       assert.match(old.objectPosition, /%/, 'and still centres on the focus point');
-      await context.close(); contexts.delete(context);
+      try { await context.unrouteAll({ behavior: 'ignoreErrors' }); } finally { await context.close(); } contexts.delete(context);
     }
     assert.deepEqual(errors, [], 'no page errors');
     return {evidence};
   } finally {
-    try { await Promise.all([...contexts].map(async context => context.close())); }
+    try { await Promise.all([...contexts].map(async context => context.unrouteAll({ behavior: 'ignoreErrors' }))); }
     finally {
-      try { await browser?.close(); }
-      finally { fixture.server.closeAllConnections(); await new Promise(resolve => fixture.server.close(resolve)); }
+      try { await Promise.all([...contexts].map(async context => context.close())); }
+      finally {
+        try { await browser?.close(); }
+        finally { fixture.server.closeAllConnections(); await new Promise(resolve => fixture.server.close(resolve)); }
+      }
     }
   }
 }

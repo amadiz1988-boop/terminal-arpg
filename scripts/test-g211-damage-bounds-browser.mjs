@@ -1,0 +1,452 @@
+/* eslint-disable no-undef -- page.evaluate bodies run in the page, where combatCueSinks and presentCombatCue are classic-script globals */
+// G8L-211 S13 R3: real Chromium layout of the damage numbers. The fake-DOM suites cannot see CSS, decoded images or hidden tabs.
+// Sizes come from the runtime PNGs measured in R2/R3 (digits 6x11, 8x11, 10x13; critical-bg 70x60) and RBL:
+// Damage.js:588 starting size 4, :375-385 background x.6 offset -6, :308 digit padding 2; SpriteRenderer.js:88-89 1 cell = 35 px.
+// The licensed PNGs are not in Git, so same-sized transparent stand-ins are served by the page route.
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { deflateSync } from 'node:zlib';
+import { createDashboardFixture } from './lib/dashboard-browser-fixture.mjs';
+import { DESKTOP } from './lib/top-bar-browser-checks.mjs';
+
+const VIEWPORTS = { 'phone-59-34': { width: 390, height: 844, mobile: true, insets: { top: 59, bottom: 34, left: 0, right: 0 } },
+  'phone-no-safe': { width: 390, height: 844, mobile: true, insets: null },
+  // Narrower than a 1000% critical background (336 px): the size clamp itself has to work here.
+  'phone-narrow': { width: 320, height: 640, mobile: true, insets: null }, desktop: DESKTOP };
+const SIZES = { 0: [8, 11], 1: [6, 11], 2: [8, 11], 3: [10, 13], 4: [10, 13], 5: [10, 13], 6: [10, 13], 7: [10, 13], 8: [10, 13], 9: [10, 13] };
+
+function crc32(bytes) {
+  let crc = ~0;
+  for (const byte of bytes) { crc ^= byte; for (let i = 0; i < 8; i++) crc = crc >>> 1 ^ (crc & 1 ? 0xEDB88320 : 0); }
+  return ~crc >>> 0;
+}
+function png(width, height) {
+  const chunk = (type, data) => {
+    const body = Buffer.concat([Buffer.from(type), data]), out = Buffer.alloc(body.length + 8);
+    out.writeUInt32BE(data.length, 0); body.copy(out, 4); out.writeUInt32BE(crc32(body), body.length + 4);
+    return out;
+  };
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(width, 0); header.writeUInt32BE(height, 4); header[8] = 8; header[9] = 6;
+  const raw = Buffer.alloc((width * 4 + 1) * height, 0xff);
+  for (let y = 0; y < height; y++) raw[y * (width * 4 + 1)] = 0;
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', header), chunk('IDAT', deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]);
+}
+async function serveAssets(page) {
+  await page.route('**/ro/client/damage/*', route => {
+    const name = new URL(route.request().url()).pathname.split('/').pop(), digit = /^number-(\d)\.png$/.exec(name);
+    const size = digit ? SIZES[digit[1]] : name === 'critical-bg.png' ? [70, 60] : null;
+    return size ? route.fulfill({ status: 200, contentType: 'image/png', body: png(...size) }) : route.fulfill({ status: 404, body: '' });
+  });
+  await page.route('**/api/**', route => route.fulfill({ status: 200, contentType: 'application/json', body: '{"preferences":{}}' }));
+}
+const setPrefs = (page, prefs) => page.evaluate(values => {
+  for (const [id, value] of Object.entries(values)) {
+    const input = document.getElementById(id); input.value = String(value);
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+}, prefs);
+async function openPreview(page) {
+  await page.waitForFunction(() => typeof combatCueSinks !== 'undefined' && !!combatCueSinks?.preview);
+  await page.click('#topBarMore');
+  await page.click('#system [data-subtab="combat-display"]');
+  await page.locator('#damageFloatPreview').scrollIntoViewIfNeeded();
+  await page.waitForFunction(() => {
+    const samples = [...document.querySelectorAll('#damageFloatPreview .damage-preview')];
+    return samples.length === 3 && samples.every(n => n.getAnimations().length > 0 && [...n.querySelectorAll('img')].every(i => i.complete && i.naturalWidth > 0))
+      && document.querySelector('.damage-preview.critical').dataset.damageBackgroundWidth;
+  });
+  await page.evaluate(() => new Promise(requestAnimationFrame));
+}
+// Seek each looping animation across its whole cycle; report the widest visible box of a sample and every box outside the frame.
+const measurePreview = page => page.evaluate(() => {
+  const preview = document.querySelector('#damageFloatPreview'), frame = preview.getBoundingClientRect(), out = {};
+  for (const node of preview.querySelectorAll('.damage-preview')) {
+    const animations = [node, ...node.querySelectorAll('img')].flatMap(n => n.getAnimations()), kind = node.className.match(/segment|total|critical/)[0];
+    const result = out[kind] = { outside: [], poses: 0, largest: null };
+    for (const animation of animations) animation.pause();
+    const steps = 360, duration = Number(animations[0].effect.getTiming().duration);
+    for (let i = 0; i <= steps; i++) {
+      for (const animation of animations) animation.currentTime = duration * i / steps - (i === steps ? .01 : 0);
+      if (Number(getComputedStyle(node).opacity) <= .001) continue;
+      result.poses++;
+      const boxes = [node, ...node.querySelectorAll('img')].map(n => n.getBoundingClientRect()).filter(b => b.width || b.height);
+      const box = { left: Math.min(...boxes.map(b => b.left)), right: Math.max(...boxes.map(b => b.right)), top: Math.min(...boxes.map(b => b.top)), bottom: Math.max(...boxes.map(b => b.bottom)) };
+      box.width = box.right - box.left; box.height = box.bottom - box.top;
+      if (!result.largest || box.width > result.largest.width) result.largest = box;
+      if (box.left < frame.left || box.right > frame.right || box.top < frame.top || box.bottom > frame.bottom) result.outside.push({ step: i, ...box });
+    }
+    for (const animation of animations) animation.play();
+  }
+  return out;
+});
+// Live numbers through the view's public render(t), across the effect's whole life, at their real layout.
+const measureLog = (page, facts, damage) => page.evaluate(async ({ facts, damage }) => {
+  const layer = document.querySelector('#damageFloatLayer'), t = performance.now();
+  layer.replaceChildren();
+  combatCueSinks.damage.clear();
+  presentCombatCue({ kind: 'hit', t, entity: 2, damage, eventId: 'bounds', segment: 0, facts });
+  const node = layer.lastElementChild;
+  await Promise.all([...node.querySelectorAll('img')].map(i => i.decode()));
+  await new Promise(requestAnimationFrame);
+  const frame = layer.getBoundingClientRect(), out = { outside: [], first: null, layer: [frame.width, frame.height] };
+  const duration = 1500;
+  for (let i = 0; i <= 60; i++) {
+    combatCueSinks.damage.render(t + duration * i / 60);
+    if (getComputedStyle(node).visibility === 'hidden') continue;
+    const boxes = [node, ...node.querySelectorAll('img')].map(n => n.getBoundingClientRect()).filter(b => b.width || b.height);
+    const box = { left: Math.min(...boxes.map(b => b.left)), right: Math.max(...boxes.map(b => b.right)), top: Math.min(...boxes.map(b => b.top)), bottom: Math.max(...boxes.map(b => b.bottom)) };
+    box.width = box.right - box.left; box.height = box.bottom - box.top;
+    out.first ??= box;
+    if (box.left < frame.left || box.right > frame.right || box.top < frame.top || box.bottom > frame.bottom) out.outside.push({ i, ...box });
+  }
+  combatCueSinks.damage.clear();
+  return out;
+}, { facts, damage });
+const within = (actual, expected, label) => assert.ok(Math.abs(actual - expected) <= 1, `${label}: ${actual} != ${expected}`);
+
+test('damage numbers stay inside the frame at RBL size in a real browser', { timeout: 35000 }, async () => {
+  const fixture = await createDashboardFixture();
+  try {
+    for (const [name, viewport] of Object.entries(VIEWPORTS)) {
+      const page = await fixture.browser.newPage({ viewport: { width: viewport.width, height: viewport.height }, isMobile: viewport.mobile, hasTouch: viewport.mobile });
+      page.errors = [];
+      page.on('pageerror', error => page.errors.push(error.message));
+      await serveAssets(page);
+      await page.goto(`http://127.0.0.1:${fixture.server.address().port}/`, { waitUntil: 'domcontentloaded' });
+      if (viewport.insets) await (await page.context().newCDPSession(page)).send('Emulation.setSafeAreaInsetsOverride', { insets: viewport.insets });
+      // No backend: once the login probe has settled, show the game shell as top-bar-browser-checks' openPage does.
+      // The probe's own completion signal: app.js paintLoginServerStatus sets data-state, then showLoginPage runs in the same task. networkidle only guessed at it.
+      await page.waitForFunction(() => !!document.getElementById('game') && !!document.getElementById('loginServerStatus')?.dataset.state);
+      await page.evaluate(() => { document.getElementById('auth')?.classList.add('hidden'); document.getElementById('game').classList.remove('hidden'); });
+      await openPreview(page);
+
+      // Untouched preference 500% = RBL 1:1, measured through the settings tab that was hidden when the app started.
+      let preview = await measurePreview(page);
+      for (const [kind, box] of Object.entries(preview)) {
+        assert.ok(box.poses > 0, `${name} ${kind} was never visible`);
+        assert.deepEqual(box.outside, [], `${name} default ${kind} left the preview`);
+      }
+      // "60": (10+2 + 8+2) x 4 by 13 x 4; total "120": (6+2 + 8+2 + 8+2) x 3.5 (Damage.js:574); critical: 70x.6x4 by 60x.6x4.
+      within(preview.segment.largest.width, 88, `${name} normal width`);
+      within(preview.segment.largest.height, 52, `${name} normal height`);
+      within(preview.total.largest.width, 98, `${name} total width`);
+      within(preview.critical.largest.width, 168, `${name} critical width`);
+      within(preview.critical.largest.height, 144, `${name} critical height, the background holds the digits`);
+
+      // Largest and corner preferences still fit: the guard works on real boxes.
+      await setPrefs(page, { damageFloatScale: 1000, damageFloatPositionX: 95, damageFloatPositionY: 95 });
+      await page.waitForFunction(() => document.querySelector('#damagePreviewResizeHandle').getAttribute('aria-valuenow') === '1000');
+      await page.evaluate(() => new Promise(requestAnimationFrame));
+      await page.evaluate(() => new Promise(requestAnimationFrame));
+      preview = await measurePreview(page);
+      for (const [kind, box] of Object.entries(preview)) assert.deepEqual(box.outside, [], `${name} 1000% ${kind} left the preview`);
+
+      await setPrefs(page, { damageFloatScale: 500, damageFloatPositionX: 72, damageFloatPositionY: 72 });
+      await page.evaluate(() => document.getElementById('topBarMore').click());
+      await page.evaluate(() => document.querySelector('[data-tab=hunt]')?.click());
+      await page.waitForFunction(() => document.querySelector('#damageFloatLayer')?.clientWidth > 0);
+      const normal = await measureLog(page, { s: 1, t: 2, sk: 'pc', tk: 'mob', ty: 0, skl: 0 }, 246);
+      assert.deepEqual(normal.outside, [], `${name} LOG normal left the panel`);
+      within(normal.first.height, 52, `${name} LOG normal height`);
+      within(normal.first.width, (8 + 2 + 10 + 2 + 10 + 2) * 4, `${name} LOG normal width`);
+      const critical = await measureLog(page, { s: 1, t: 2, sk: 'pc', tk: 'mob', ty: 13, skl: 0 }, 493);
+      assert.deepEqual(critical.outside, [], `${name} LOG critical left the panel`);
+      within(critical.first.width, 168, `${name} LOG critical width`);
+      within(critical.first.height, 144, `${name} LOG critical height`);
+      await setPrefs(page, { damageFloatScale: 1000, damageFloatPositionX: 95, damageFloatPositionY: 95 });
+      const large = await measureLog(page, { s: 1, t: 2, sk: 'pc', tk: 'mob', ty: 13, skl: 0 }, 493);
+      assert.deepEqual(large.outside, [], `${name} LOG 1000% critical left the panel`);
+      assert.deepEqual(page.errors, [], `${name} page errors`);
+      await page.close();
+    }
+  } finally { await fixture.close(); }
+});
+
+// R5: actual Chromium fonts, through public onCue/render. No fake widths or calls to the cache helper.
+test('font cache: fallback, applied family/weight/size, preferences and loadingdone all refit without clipping', { timeout: 35000 }, async () => {
+  const fixture = await createDashboardFixture();
+  try {
+    const page = await fixture.browser.newPage({ viewport: { width: 390, height: 844 } });
+    await page.goto(`http://127.0.0.1:${fixture.server.address().port}/`, { waitUntil: 'networkidle' });
+    const result = await page.evaluate(async () => {
+      const { createDamageFxView } = await import('/damage-fx-view.mjs');
+      const container = document.createElement('div');
+      container.style.cssText = 'position:fixed;left:0;top:200px;width:340px;height:418px;overflow:hidden;font:400 13px Arial;--damage-float-family:Arial';
+      document.body.append(container);
+      const prefs = { damageFloatScale: 500, damageFloatPositionX: 100, damageFloatPositionY: 50, damageFloatWeight: 800, damageFloatFont: 'classic' };
+      const view = createDamageFxView({ document, now: () => 0, requestFrame: () => {}, logLayer: () => container, settings: () => prefs });
+      view.onCue({ kind: 'combo', blue: true, damage: 123456789, entity: 20, t: 0, final: true });
+      const node = container.firstElementChild, samples = [];
+      const snap = label => {
+        view.render(75);
+        const b = node.getBoundingClientRect(), p = container.getBoundingClientRect();
+        samples.push({ label, width: node.offsetWidth, left: b.left - p.left, right: b.right - p.left, top: b.top - p.top, bottom: b.bottom - p.top, font: getComputedStyle(node).font });
+      };
+      snap('first styled frame'); snap('cached styled frame');
+      // The family var is set by the app together with the damageFloatFont preference; both change here, as in the page.
+      container.style.setProperty('--damage-float-family', 'Courier New'); prefs.damageFloatFont = 'courier'; snap('changed actual family');
+      // Size can also change when a missing digit switches to text. Computed size is read at the preference event, not on a frame.
+      node.style.fontSize = '18px'; prefs.damageFloatFont = 'courier-big'; snap('changed actual size');
+      // A resize of the layer is an event point too: restyle the size, resize, and the next frames refit without a preference change.
+      node.style.fontSize = '13px'; container.style.height = '419px';
+      await new Promise(requestAnimationFrame); await new Promise(requestAnimationFrame);
+      snap('size restored by resize event');
+      node.style.fontSize = '18px'; container.style.height = '418px';
+      await new Promise(requestAnimationFrame); await new Promise(requestAnimationFrame);
+      snap('size changed by resize event');
+      node.style.fontSize = '13px'; container.style.height = '419px';
+      await new Promise(requestAnimationFrame); await new Promise(requestAnimationFrame);
+      container.style.height = '418px';
+      await new Promise(requestAnimationFrame); await new Promise(requestAnimationFrame);
+      container.style.setProperty('--damage-float-family', 'Arial'); prefs.damageFloatFont = 'classic';
+      prefs.damageFloatWeight = 400; snap('weight 400');
+      prefs.damageFloatWeight = 900; snap('weight 900');
+      // A delayed face keeps exactly the same CSS family string while replacing its fallback metrics.
+      container.style.setProperty('--damage-float-family', 'DamageCacheLoaded, Courier New'); prefs.damageFloatFont = 'delayed';
+      snap('unloaded face fallback');
+      const face = new FontFace('DamageCacheLoaded', 'local("Arial")', { weight: '900' });
+      document.fonts.add(face);
+      const loaded = new Promise(resolve => document.fonts.addEventListener('loadingdone', resolve, { once: true }));
+      await document.fonts.load('900 13px DamageCacheLoaded');
+      await loaded;
+      snap('loadingdone actual face'); snap('cached loaded face');
+      view.clear(); container.remove(); document.fonts.delete(face);
+      return { samples };
+    });
+    console.log('FONT_CACHE ' + JSON.stringify(result));
+    const byName = Object.fromEntries(result.samples.map(s => [s.label, s]));
+    assert.notEqual(byName['cached styled frame'].width, byName['changed actual family'].width, 'real family metrics differ');
+    assert.notEqual(byName['changed actual family'].width, byName['changed actual size'].width, 'real font size differs');
+    assert.notEqual(byName['size restored by resize event'].width, byName['size changed by resize event'].width, 'a resize event re-reads the font size');
+    assert.notEqual(byName['weight 400'].width, byName['weight 900'].width, 'real weight metrics differ');
+    assert.notEqual(byName['unloaded face fallback'].width, byName['loadingdone actual face'].width, 'real font loading replaces fallback metrics');
+    for (const sample of result.samples) {
+      assert.ok(sample.left >= 0 && sample.right <= 340 && sample.top >= 0 && sample.bottom <= 418, `${sample.label} clipped: ${JSON.stringify(sample)}`);
+      within(sample.right, 335, `${sample.label} refits to the five-pixel inset`);
+    }
+    await page.close();
+  } finally { await fixture.close(); }
+});
+
+// M01/M02 through the page's own globals and the app's real project wrapper, on real layout.
+test('real page: a new number forces no layout and only appears on its frame; a placed eye number outlives its entity', { timeout: 35000 }, async () => {
+  const fixture = await createDashboardFixture();
+  try {
+    const page = await fixture.browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    await serveAssets(page);
+    await page.goto(`http://127.0.0.1:${fixture.server.address().port}/`, { waitUntil: 'networkidle' });
+    await page.waitForFunction(() => !!document.getElementById('game'));
+    await page.evaluate(() => { document.getElementById('auth')?.classList.add('hidden'); document.getElementById('game').classList.remove('hidden'); });
+    await page.waitForFunction(() => typeof combatCueSinks !== 'undefined' && !!combatCueSinks?.damage);
+    await page.evaluate(() => document.querySelector('[data-tab=hunt]')?.click());
+    await page.waitForFunction(() => document.querySelector('#damageFloatLayer')?.clientWidth > 0);
+    const queued = await page.evaluate(async () => {
+      const layer = document.querySelector('#damageFloatLayer'); let reads = 0;
+      const spies = [[HTMLElement.prototype, 'offsetWidth'], [HTMLElement.prototype, 'offsetHeight'], [Element.prototype, 'clientWidth'], [Element.prototype, 'clientHeight']]
+        .map(([proto, key]) => { const original = Object.getOwnPropertyDescriptor(proto, key);
+          Object.defineProperty(proto, key, { ...original, get() { reads++; return original.get.call(this); } }); return () => Object.defineProperty(proto, key, original); });
+      // The layer is sized once when its first number arrives; every later number and every frame reads nothing.
+      createDamageFloat('246', 'segment', 0, 0, 'queued-warm', 0);
+      const firstAdd = reads;
+      await new Promise(requestAnimationFrame);
+      await new Promise(requestAnimationFrame); // the layer observer reports its first size after layout, still outside the counted window
+      reads = 0;
+      for (let i = 0; i < 5; i++) createDamageFloat('246', 'segment', 0, 0, `queued-${i}`, 0);
+      const afterAdd = reads, node = layer.lastElementChild;
+      const before = { visibility: getComputedStyle(node).visibility, left: node.style.left };
+      await new Promise(requestAnimationFrame);
+      await new Promise(requestAnimationFrame);
+      // The two awaits above only step past the layer observer's first report. Every frame after it is counted one by one.
+      const perFrame = [];
+      for (let i = 0; i < 12; i++) { const mark = reads; await new Promise(requestAnimationFrame); perFrame.push(reads - mark); }
+      for (const restore of spies) restore();
+      const box = node.getBoundingClientRect(), frame = layer.getBoundingClientRect();
+      const after = { visibility: getComputedStyle(node).visibility, left: node.style.left, inside: box.left >= frame.left && box.right <= frame.right };
+      combatCueSinks.damage.clear();
+      return { firstAdd, afterAdd, framesRead: reads - afterAdd, perFrame, before, after };
+    });
+    assert.ok(queued.firstAdd <= 2, 'the first number sizes its layer once (clientWidth + clientHeight)');
+    assert.equal(queued.afterAdd, 0, 'createDamageFloat reads no geometry');
+    assert.equal(queued.framesRead, 0, 'a frame draws from the sizes decided at creation: zero layout reads');
+    assert.deepEqual(queued.perFrame, Array(12).fill(0), 'every frame after the observer first report reads zero');
+    assert.deepEqual(queued.before, { visibility: 'hidden', left: '' });
+    assert.equal(queued.after.visibility, 'visible');
+    assert.notEqual(queued.after.left, '');
+    assert.equal(queued.after.inside, true);
+    const kept = await page.evaluate(async () => {
+      const layer = document.createElement('div');
+      layer.style.cssText = 'position:absolute;left:0;top:0;width:300px;height:300px';
+      document.body.append(layer);
+      let live = true; const seen = [];
+      odinDamageView = { isOpen: () => true, damageLayer: () => layer, projectDamage(entity) {
+        seen.push(entity);
+        return entity === 20 ? (live ? { x: 150, y: 150, held: 'kept' } : null) : entity === 'kept' ? { x: 90, y: 90 } : null; } };
+      const t = performance.now();
+      presentCombatCue({ kind: 'hit', t, entity: 20, damage: 246, eventId: 'kept', segment: 0, facts: { s: 1, t: 20, sk: 'pc', tk: 'mob', ty: 0, skl: 0 } });
+      const node = layer.lastElementChild;
+      await new Promise(requestAnimationFrame);
+      live = false;
+      await new Promise(requestAnimationFrame);
+      await new Promise(requestAnimationFrame);
+      const out = { visibility: getComputedStyle(node).visibility, askedKept: seen.includes('kept'), logNumbers: document.querySelector('#damageFloatLayer').childElementCount };
+      combatCueSinks.damage.clear(); odinDamageView = null; layer.remove();
+      return out;
+    });
+    assert.deepEqual(kept, { visibility: 'visible', askedKept: true, logNumbers: 0 }, 'the app wrapper hands the kept position back to the eye');
+    await page.close();
+  } finally { await fixture.close(); }
+});
+
+// R3: nothing announces these size changes (no resize, no preference): a node's inline size, its class, and an ancestor's CSS
+// variable. Chromium's MutationObserver marks the number dirty and the next frame re-measures it, so it never leaves the layer.
+test('style-only font size changes (inline, class, ancestor variable) refit from the next frame without any resize or preference event', { timeout: 35000 }, async () => {
+  const fixture = await createDashboardFixture();
+  try {
+    const page = await fixture.browser.newPage({ viewport: { width: 390, height: 844 } });
+    await page.goto(`http://127.0.0.1:${fixture.server.address().port}/`, { waitUntil: 'networkidle' });
+    const result = await page.evaluate(async () => {
+      const { createDamageFxView } = await import('/damage-fx-view.mjs');
+      const style = document.createElement('style');
+      style.textContent = '.damage-fx-number.r3big{font-size:18px !important}.r3var .damage-fx-number{font-size:var(--r3-size,13px) !important}';
+      document.head.append(style);
+      const frames = n => new Promise(resolve => { let left = n; const step = () => --left ? requestAnimationFrame(step) : resolve(); requestAnimationFrame(step); });
+      const run = async (label, change) => {
+        const container = document.createElement('div');
+        container.style.cssText = 'position:fixed;left:0;top:200px;width:340px;height:418px;overflow:hidden;font:400 13px Arial;--damage-float-family:Arial';
+        document.body.append(container);
+        const prefs = { damageFloatScale: 500, damageFloatPositionX: 100, damageFloatPositionY: 50, damageFloatWeight: 800, damageFloatFont: 'classic' };
+        const view = createDamageFxView({ document, now: () => 75, requestFrame: requestAnimationFrame, logLayer: () => container, settings: () => prefs });
+        view.onCue({ kind: 'combo', blue: true, damage: 123456789, entity: 20, t: 0, final: true });
+        const node = container.firstElementChild;
+        const measure = () => {
+          const b = node.getBoundingClientRect(), p = container.getBoundingClientRect();
+          return { width: node.offsetWidth, left: b.left - p.left, right: b.right - p.left, size: getComputedStyle(node).fontSize };
+        };
+        // condition wait (2s cap, fails with the last state), not a fixed frame count
+        const until = async (what, ready) => {
+          const end = performance.now() + 2000;
+          let m = null;
+          do {
+            await frames(1);
+            m = measure();
+            if (ready(m)) return m;
+          } while (performance.now() <= end);
+          return { ...m, timedOut: what }; // the Node side turns this into assert.fail with the last state
+        };
+        const before = await until('the first fit at 13px', m => m.size === '13px' && m.width > 0 && m.right <= 335.1);
+        change(node, container);
+        const after = await until('the refit at 18px', m => m.size === '18px' && m.width !== before.width && m.right <= 335.1);
+        view.clear(); container.remove(); document.documentElement.classList.remove('r3var'); document.documentElement.style.removeProperty('--r3-size');
+        return { label, before, after };
+      };
+      return [
+        await run('node inline fontSize', node => { node.style.fontSize = '18px'; }),
+        await run('node class', node => { node.classList.add('r3big'); }),
+        await run('ancestor CSS variable', () => { document.documentElement.classList.add('r3var'); document.documentElement.style.setProperty('--r3-size', '18px'); }),
+      ];
+    });
+    for (const { label, before, after } of result) {
+      for (const state of [before, after]) if (state.timedOut) assert.fail(`${label}: timed out waiting for ${state.timedOut}: ${JSON.stringify({ before, after })}`);
+      console.log('NO_EVENT_FONT ' + JSON.stringify({ label, before, after }));
+      assert.equal(before.size, '13px', `${label}: starts at 13px`);
+      assert.equal(after.size, '18px', `${label}: the change really took effect`);
+      assert.notEqual(after.width, before.width, `${label}: the width follows the new size`);
+      assert.ok(after.left >= 0 && after.right <= 335.1 && after.left >= 4.9, `${label}: stays inside the layer (inset 5): ${JSON.stringify(after)}`);
+      within(after.right, 335, `${label} refits to the five-pixel inset`);
+    }
+    await page.close();
+  } finally { await fixture.close(); }
+});
+
+// R3: 100 dirty marks over the most numbers the view can hold (MAX_NUMBERS 36 since #567): a frame re-measures at most 8.
+test('dirty numbers are re-measured at most 8 per frame and a frame never reads layout', { timeout: 35000 }, async () => {
+  const fixture = await createDashboardFixture();
+  try {
+    const page = await fixture.browser.newPage({ viewport: { width: 390, height: 844 } });
+    await page.goto(`http://127.0.0.1:${fixture.server.address().port}/`, { waitUntil: 'networkidle' });
+    const result = await page.evaluate(async () => {
+      const { createDamageFxView } = await import('/damage-fx-view.mjs');
+      const style = document.createElement('style');
+      style.textContent = '.r3all .damage-fx-number{font-size:var(--r3-size,13px) !important}';
+      document.head.append(style);
+      const container = document.createElement('div');
+      container.style.cssText = 'position:fixed;left:0;top:200px;width:340px;height:418px;overflow:hidden;font:400 13px Arial;--damage-float-family:Arial';
+      document.body.append(container);
+      const prefs = { damageFloatScale: 500, damageFloatPositionX: 100, damageFloatPositionY: 50, damageFloatWeight: 800, damageFloatFont: 'classic' };
+      const view = createDamageFxView({ document, now: () => 75, requestFrame: requestAnimationFrame, logLayer: () => container, settings: () => prefs });
+      for (let i = 0; i < 100; i++) view.onCue({ kind: 'combo', blue: true, damage: 123456789, entity: 100 + i, t: 0, final: true });
+      const nodes = [...container.children], frames = n => new Promise(resolve => { let left = n; const step = () => --left ? requestAnimationFrame(step) : resolve(); requestAnimationFrame(step); });
+      await frames(4);
+      let measured = 0, layoutReads = 0;
+      const original = window.getComputedStyle;
+      window.getComputedStyle = function (element, ...rest) { if (element?.classList?.contains('damage-fx-number')) measured++; return original.call(this, element, ...rest); };
+      const spies = [[HTMLElement.prototype, 'offsetWidth'], [HTMLElement.prototype, 'offsetHeight'], [Element.prototype, 'clientWidth'], [Element.prototype, 'clientHeight']]
+        .map(([proto, key]) => { const d = Object.getOwnPropertyDescriptor(proto, key);
+          Object.defineProperty(proto, key, { ...d, get() { layoutReads++; return d.get.call(this); } }); return () => Object.defineProperty(proto, key, d); });
+      const live = nodes.filter(n => n.isConnected).length, steady = [];
+      for (let i = 0; i < 3; i++) { const m = measured; await frames(1); steady.push(measured - m); }
+      // 100 dirty marks (every number, several times) plus an ancestor change that restyles all of them.
+      const liveNodes = nodes.filter(n => n.isConnected);
+      for (let i = 0; i < 100; i++) liveNodes[i % liveNodes.length].style.letterSpacing = `${i % 2}px`;
+      document.documentElement.classList.add('r3all'); document.documentElement.style.setProperty('--r3-size', '18px');
+      await Promise.resolve();
+      const perFrame = []; let last = measured;
+      for (let i = 0; i < 10; i++) { await frames(1); perFrame.push(measured - last); last = measured; }
+      const reads = layoutReads;
+      window.getComputedStyle = original; for (const restore of spies) restore();
+      const sizes = new Set(liveNodes.map(n => getComputedStyle(n).fontSize));
+      view.clear(); container.remove(); document.documentElement.classList.remove('r3all'); document.documentElement.style.removeProperty('--r3-size');
+      return { live, steady, perFrame, layoutReads: reads, sizes: [...sizes] };
+    });
+    console.log('DIRTY_CAP ' + JSON.stringify(result));
+    assert.equal(result.live, 36, 'the view holds at most MAX_NUMBERS numbers');
+    assert.deepEqual(result.steady, [0, 0, 0], 'no dirty mark, no per-number read');
+    assert.ok(Math.max(...result.perFrame) <= 8, `a frame re-measures at most 8: ${result.perFrame}`);
+    assert.equal(result.perFrame.reduce((a, b) => a + b, 0), 36, 'every dirty number is re-measured exactly once, not rebuilt');
+    assert.ok(result.perFrame.filter(n => n > 0).length >= 5, 'the work is spread over frames, not done at once');
+    assert.equal(result.layoutReads, 0, 'no offset/client read on any frame');
+    await page.close();
+  } finally { await fixture.close(); }
+});
+
+// R3: a media query changes the font size with no attribute change at all; only the layer's resize reports it.
+test('media-query font size change refits through the layer resize event', { timeout: 35000 }, async () => {
+  const fixture = await createDashboardFixture();
+  try {
+    const page = await fixture.browser.newPage({ viewport: { width: 390, height: 844 } });
+    await page.goto(`http://127.0.0.1:${fixture.server.address().port}/`, { waitUntil: 'networkidle' });
+    const measureIn = () => page.evaluate(async () => {
+      const node = document.querySelector('#r3mq .damage-fx-number'), p = document.querySelector('#r3mq').getBoundingClientRect(), b = node.getBoundingClientRect();
+      await new Promise(requestAnimationFrame);
+      return { size: getComputedStyle(node).fontSize, width: node.offsetWidth, right: b.right - p.left, layer: p.width };
+    });
+    await page.evaluate(async () => {
+      const { createDamageFxView } = await import('/damage-fx-view.mjs');
+      const style = document.createElement('style');
+      style.textContent = '@media (max-width: 380px){.damage-fx-number{font-size:18px !important}}';
+      document.head.append(style);
+      const container = document.createElement('div'); container.id = 'r3mq';
+      container.style.cssText = 'position:fixed;left:0;top:200px;width:90vw;height:418px;overflow:hidden;font:400 13px Arial;--damage-float-family:Arial';
+      document.body.append(container);
+      const prefs = { damageFloatScale: 500, damageFloatPositionX: 100, damageFloatPositionY: 50, damageFloatWeight: 800, damageFloatFont: 'classic' };
+      const view = createDamageFxView({ document, now: () => 75, requestFrame: requestAnimationFrame, logLayer: () => container, settings: () => prefs });
+      view.onCue({ kind: 'combo', blue: true, damage: 123456789, entity: 20, t: 0, final: true });
+      await new Promise(requestAnimationFrame); await new Promise(requestAnimationFrame);
+    });
+    const wide = await measureIn();
+    await page.setViewportSize({ width: 370, height: 844 });
+    const deadline = Date.now() + 2000;
+    let narrow = await measureIn();
+    // the target state is the refit one: the size flips first, the number is pulled back inside the layer on a later frame
+    while (!(narrow.size === '18px' && narrow.width !== wide.width && narrow.right <= narrow.layer - 4.9)) {
+      if (Date.now() > deadline) assert.fail(`timed out waiting for the media-query refit: ${JSON.stringify({ wide, narrow })}`);
+      narrow = await measureIn();
+    }
+    console.log('MEDIA_QUERY_FONT ' + JSON.stringify({ wide, narrow }));
+    assert.equal(wide.size, '13px'); assert.equal(narrow.size, '18px');
+    assert.notEqual(narrow.width, wide.width, 'the width follows the media-query size');
+    assert.ok(narrow.right <= narrow.layer - 4.9 && narrow.right >= 0, `inside the layer: ${JSON.stringify(narrow)}`);
+    await page.close();
+  } finally { await fixture.close(); }
+});

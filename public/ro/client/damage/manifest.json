@@ -1,9 +1,8 @@
 {
   "authorization": "使用者於 2026-09-10 聲明已取得官方客戶端內容授權",
   "sourceVersion": "本機 Gravity RagnarokOnline 客戶端；SHA-256 見 public/ro/client/manifest.json",
-  "verifiedAt": "2026-09-12T12:12:55.798Z",
   "sourceStatus": "verified",
-  "implementationNotes": "숫자.spr 畫格 0-9 為傷害數字；msg.spr 畫格 3 為 critbg；lens1/lens2 為 EF_HIT2 八方向放射貼圖。",
+  "implementationNotes": "숫자.spr 畫格 0-9 為傷害數字；msg.spr 畫格 3 為 critbg；msg/bluemsg.spr 全畫格保留原始 RGBA；lens1/lens2 為 EF_HIT2 八方向放射貼圖。",
   "imported": [
     {
       "kind": "damage-number",
@@ -218,6 +217,114 @@
       "source": "GRF:data/wav/effect/ef_hit2.wav",
       "output": "public/ro/client/damage/ef_hit2.wav",
       "sha256": "7049b49b7a39fd612b5927259ea1e2a1f8443a84cc543a19e9c75e02aa00a688"
+    },
+    {
+      "kind": "damage-message",
+      "key": "msg-0",
+      "source": "GRF:data/sprite/이팩트/msg.spr#frame-0",
+      "output": "public/ro/client/damage/msg-0.png",
+      "width": 49,
+      "height": 16,
+      "sha256": "5b45e28d4807aa43a923c6d1ecbf2e5add60bf6cbd786236abd39938338aac88"
+    },
+    {
+      "kind": "damage-message",
+      "key": "msg-1",
+      "source": "GRF:data/sprite/이팩트/msg.spr#frame-1",
+      "output": "public/ro/client/damage/msg-1.png",
+      "width": 67,
+      "height": 16,
+      "sha256": "862b48f04b288810258491c7f3e1c45301fd90a0fdc8fe84efcea1b12b8d59c6"
+    },
+    {
+      "kind": "damage-message",
+      "key": "msg-2",
+      "source": "GRF:data/sprite/이팩트/msg.spr#frame-2",
+      "output": "public/ro/client/damage/msg-2.png",
+      "width": 112,
+      "height": 18,
+      "sha256": "f92b4d2957a1ec3398ed1a6ff231d0ff5d510393c2507564a8d7136cb11fe0d5"
+    },
+    {
+      "kind": "damage-message",
+      "key": "msg-3",
+      "source": "GRF:data/sprite/이팩트/msg.spr#frame-3",
+      "output": "public/ro/client/damage/msg-3.png",
+      "width": 70,
+      "height": 60,
+      "sha256": "0a34ce5df76c1aafb2f1d46ba79552c913900be2663f147fff27cad08602e2ac"
+    },
+    {
+      "kind": "damage-message",
+      "key": "msg-4",
+      "source": "GRF:data/sprite/이팩트/msg.spr#frame-4",
+      "output": "public/ro/client/damage/msg-4.png",
+      "width": 27,
+      "height": 24,
+      "sha256": "475c5d2c58683b0134af363000f0e712c6cfddf75074bef6b3a7ec32eb6c9812"
+    },
+    {
+      "kind": "damage-message",
+      "key": "msg-5",
+      "source": "GRF:data/sprite/이팩트/msg.spr#frame-5",
+      "output": "public/ro/client/damage/msg-5.png",
+      "width": 38,
+      "height": 8,
+      "sha256": "39fc135ee1088f277fdd10aa55bc9ea514d7bd49c31a73d9794096db290a921d"
+    },
+    {
+      "kind": "damage-message",
+      "key": "bluemsg-0",
+      "source": "GRF:data/sprite/이팩트/bluemsg.spr#frame-0",
+      "output": "public/ro/client/damage/bluemsg-0.png",
+      "width": 49,
+      "height": 16,
+      "sha256": "8ec4e1dd8f69ecc3db9c3ee5e8d7f99a54ee3badbcb078cc85a1e996a9b7e913"
+    },
+    {
+      "kind": "damage-message",
+      "key": "bluemsg-1",
+      "source": "GRF:data/sprite/이팩트/bluemsg.spr#frame-1",
+      "output": "public/ro/client/damage/bluemsg-1.png",
+      "width": 67,
+      "height": 16,
+      "sha256": "8000ecc3e1e05c6223a03c8c3f8f9944af968e93a7d879be1b13f8b225155310"
+    },
+    {
+      "kind": "damage-message",
+      "key": "bluemsg-2",
+      "source": "GRF:data/sprite/이팩트/bluemsg.spr#frame-2",
+      "output": "public/ro/client/damage/bluemsg-2.png",
+      "width": 112,
+      "height": 18,
+      "sha256": "845ea108018cce75d3ea9cdd7d002bf49900434d3d99a2ce01ba17a3fdb1d140"
+    },
+    {
+      "kind": "damage-message",
+      "key": "bluemsg-3",
+      "source": "GRF:data/sprite/이팩트/bluemsg.spr#frame-3",
+      "output": "public/ro/client/damage/bluemsg-3.png",
+      "width": 70,
+      "height": 60,
+      "sha256": "40da098a27e72d9d4524eb3e882e6f22a05144dd76f490d166225c66019fa8e2"
+    },
+    {
+      "kind": "damage-message",
+      "key": "bluemsg-4",
+      "source": "GRF:data/sprite/이팩트/bluemsg.spr#frame-4",
+      "output": "public/ro/client/damage/bluemsg-4.png",
+      "width": 27,
+      "height": 24,
+      "sha256": "db74fcb34571c1dfb455a8c5f3c9093d97ffb3134069be9d2bb1a5fc7c25e59a"
+    },
+    {
+      "kind": "damage-message",
+      "key": "bluemsg-5",
+      "source": "GRF:data/sprite/이팩트/bluemsg.spr#frame-5",
+      "output": "public/ro/client/damage/bluemsg-5.png",
+      "width": 38,
+      "height": 8,
+      "sha256": "09c4cb94605138ddec35b4e80733961efd4c385a0874d54976e1731a50543121"
     }
   ]
 }

@@ -2,12 +2,13 @@ import { open } from 'node:fs/promises';
 import { join } from 'node:path';
 import { brotliDecompress } from 'node:zlib';
 import { promisify } from 'node:util';
+import { rawEncodedLimit, RAW_DECODED_LIMITS } from './appearance-raw-schema.mjs';
 
 const decompress = promisify(brotliDecompress);
 
 const prefix = '/ro/client/appearance/';
 const namespace = /^\/ro\/client\/appearance(?:\/|$)/i;
-const names = /^(?:root\.[0-9a-f]{16}\.json|shard\/(?:js-[a-z0-9_-]+-(?:male|female)|(?:hair|head)-[0-9]+-[0-9]+)\.[0-9a-f]{16}\.json|obj\/[0-9a-f]{16}\.rap)$/;
+const names = /^(?:root\.[0-9a-f]{16}\.json|shard\/(?:js-[a-z0-9_-]+-(?:male|female)|(?:hair|head)-[0-9]+-[0-9]+|r-(?:js-[a-z0-9_-]+-(?:male|female)|hair|head|(?:weapon|shield|trail)-[a-z0-9_-]+-(?:male|female)))\.[0-9a-f]{16}\.json|obj\/[0-9a-f]{16}\.rap|raw\/[0-9a-f]{16}\.(?:spr|act|pal))$/;
 
 export function isAppearanceStaticPath(pathname) {
   return pathname.startsWith(prefix) && names.test(pathname.slice(prefix.length));
@@ -34,20 +35,22 @@ export async function serveAppearanceStatic(pathname, publicRoot, response, requ
   if (!namespace.test(pathname) && !namespace.test(rawPath.replaceAll('\\', '/'))) return null;
   if (!isAppearanceStaticPath(pathname) || rawPath !== pathname || !['GET', 'HEAD'].includes(request.method)) return false;
   const encodedMax = pathname.includes('/obj/') ? 524288 : pathname.includes('/shard/') ? 8192 : 16384;
+  const raw = /\/raw\/([0-9a-f]{16})\.(spr|act|pal)$/.exec(pathname);
+  const limit = raw ? rawEncodedLimit(raw[1],raw[2]) : encodedMax;
   let file;
   try {
     file = await open(join(publicRoot, pathname.slice(1) + '.br'), 'r');
     const info = await file.stat();
-    if (!info.isFile() || info.size > encodedMax) return false;
+    if (!info.isFile() || info.size > limit) return false;
     // Bounded even if a concurrently replaced file grows after stat.
-    const buffer = Buffer.alloc(encodedMax + 1);
+    const buffer = Buffer.alloc(limit + 1);
     let length = 0;
     while (length < buffer.length) {
       const { bytesRead } = await file.read(buffer, length, buffer.length - length, length);
       if (!bytesRead) break;
       length += bytesRead;
     }
-    if (length > encodedMax) return false;
+    if (length > limit) return false;
     const selected = representation(request.headers['accept-encoding']);
     if (!selected) {
       response.writeHead(406, { ...securityHeaders, vary: 'Accept-Encoding', 'cache-control': 'no-store' });
@@ -55,7 +58,7 @@ export async function serveAppearanceStatic(pathname, publicRoot, response, requ
       return true;
     }
     // Match the producer reference reader's raw limits (not its decoded-pixel account).
-    const maxOutputLength = pathname.includes('/obj/') ? 64 * 1024 * 1024 : 4 * 1024 * 1024;
+    const maxOutputLength = raw ? RAW_DECODED_LIMITS[raw[2]] : pathname.includes('/obj/') ? 64 * 1024 * 1024 : 4 * 1024 * 1024;
     const stored = buffer.subarray(0, length);
     const content = selected === 'br' ? stored : await decompress(stored, { maxOutputLength });
     response.writeHead(200, {

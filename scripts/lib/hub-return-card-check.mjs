@@ -146,8 +146,11 @@ export async function runHubReturnCardChecks({transform = (_p, text) => text, sh
         await settled();
         assert.equal(teleports.length, 1, label + 'a reload does not send the trip again');
       } finally {
-        try { await context?.close(); }
-        finally { fixture.server.closeAllConnections(); await new Promise(resolve => fixture.server.close(resolve)); }
+        try { await context?.unrouteAll({ behavior: 'ignoreErrors' }); }
+        finally {
+          try { await context?.close(); }
+          finally { fixture.server.closeAllConnections(); await new Promise(resolve => fixture.server.close(resolve)); }
+        }
       }
     }
   } finally { await browser.close(); }

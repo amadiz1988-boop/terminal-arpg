@@ -152,13 +152,13 @@ describe('pinning and the list', () => {
     expect(versionIds(groups)).not.toContain('rotate');
   });
 
-  it('the lobby lists the approved category folders including Kafra (user 11/02); missing Draconia and culture assets leave their groups out; other shows keep their ids', async () => {
+  it('the lobby lists the approved category folders without Kafra (user 11/05); missing Draconia and culture assets leave their groups out; other shows keep their ids', async () => {
     const {LOBBY_LIST, listGroups, pick} = await registry();
-    expect(LOBBY_LIST).toEqual([{id: 'draconia', versions: ['draconia:v2', 'draconia:v3', 'draconia:v4']}, {id: 'dracolina'}, {id: 'guardians'}, {id: 'kafra'}]);
+    expect(LOBBY_LIST).toEqual([{id: 'draconia', versions: ['draconia:v2', 'draconia:v3', 'draconia:v4']}, {id: 'dracolina'}, {id: 'guardians'}]);
     const groups = await listGroups();
-    expect(groups.map(group => group.id)).toEqual(['guardians', 'kafra']);
+    expect(groups.map(group => group.id)).toEqual(['guardians']);
     expect(groups[0].groups!.map(group => group.id)).toEqual(['sins']);
-    expect(versionIds(await listGroups())).toEqual([...IDS, 'kafra:k1']);
+    expect(versionIds(await listGroups())).toEqual(IDS);
     for (const id of ['kafra:k1', 'card-alchemist', 'valkyrie:v1', 'merchant']) expect(await pick(id), id).not.toBeNull(); // original pick ids remain playable
     expect(await pick('draconia:v2')).toBeNull();
   });
@@ -175,8 +175,8 @@ describe('pinning and the list', () => {
     {films: [null, ...KAFRA.themes[0].films]},
   ])('a malformed Kafra film fails closed without blocking the other guardian categories: %j', async ({films}) => {
     served['/kafra-themes-manifest.json'] = {defaultTheme: 'jensen', themes: [{id: 'jensen', kind: 'film', films}]};
-    const {listGroups, pick} = await registry();
-    const groups = await listGroups();
+    const {LOBBY_LIST, listGroups, pick} = await registry();
+    const groups = await listGroups([...LOBBY_LIST, {id: 'kafra'}]);
     expect(groups.map(group => group.id)).toEqual(['guardians']);
     expect(groups[0].groups!.map(group => group.id)).toEqual(['sins']);
     expect(versionIds(groups)).toEqual(IDS);
@@ -193,8 +193,8 @@ describe('pinning and the list', () => {
       return originalFetch(url);
     });
     try {
-      const {listGroups, pick} = await registry();
-      const groups = await listGroups(undefined, {deferKafra: true});
+      const {LOBBY_LIST, listGroups, pick} = await registry();
+      const groups = await listGroups([...LOBBY_LIST, {id: 'kafra'}], {deferKafra: true});
       expect(groups[1].pending).toBe(true);
       expect(versionIds(groups)).toEqual(IDS);
       expect((await pick('pride'))?.id).toBe('pride');
@@ -203,7 +203,25 @@ describe('pinning and the list', () => {
       expect(waiting.versions).toEqual([]);
       release();
       expect((await waiting.ready)?.versions.map(version => version.id)).toEqual(['kafra:k1']);
-      expect(versionIds(await listGroups())).toEqual([...IDS, 'kafra:k1']);
+      expect(versionIds(await listGroups())).toEqual(IDS);
+    } finally { release(); }
+  });
+
+  it('standalone folders resolve while the optional layout is still pending (no layout barrier outside guardians and cultures)', async () => {
+    const originalFetch = globalThis.fetch;
+    let release!: () => void, layoutAsked = false;
+    const held = new Promise<void>(resolve => { release = resolve; });
+    vi.stubGlobal('fetch', async (url: string) => {
+      if (url === '/lobby-showcase-layout.json') { layoutAsked = true; await held; }
+      return originalFetch(url);
+    });
+    try {
+      const {listGroups} = await registry();
+      for (const id of ['valkyrie', 'merchant', 'card-alchemist']) {
+        const groups = await listGroups([{id} as never]);
+        expect(groups.map(group => group.id), id).toEqual([id]);
+      }
+      expect(layoutAsked).toBe(false);
     } finally { release(); }
   });
 

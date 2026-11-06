@@ -12,6 +12,8 @@
 // last one (SWITCH_COOLDOWN_MS); a faster tap is ignored and says so. A tap outside, or 眾神殿 again, folds it all.
 // No audio: background music follows the map (setMusicContext), the lobby never touches it.
 import { canonicalId, listGroups, pick } from './lobby-npc-registry.mjs';
+import {lobbyEye} from './lobby-eye.mjs';
+import { watchLobbyRotation } from './lobby-rotate-diag.mjs';
 
 const KEY = 'ghost-island.lobby-showcase.v1';
 const DEFAULT = 'rotate'; // nothing chosen: the registry's own default (pick('rotate'))
@@ -132,103 +134,41 @@ function buildControls() {
   return { bar, show, eye, flyout, card, dialog, pad, confirm, modes, list, hint };
 }
 
+const LOBBY_WINDOWS = '.lobby-flyout,.lobby-list,.lobby-dialog,#topBarCharacter,#topBarMenu,[role="dialog"],[role="alertdialog"],dialog,#worldMapOverlay,#worldMapDetail,#worldMapDetailBackdrop,#worldMapConfirm,#worldMapTravelCinematic,#cardArtPreview,#cardMergeDialog,#characterResetConfirm,#connectionLock,#stateStreamTakenDialog,#chatChannelSettings,.service-entry-cinematic,.world-tree-travel-overlay,.town-service-surface,.town-service-quantity,.hs-sheet,.csr-stage,.service-audio-open,.odin-eye-open';
+const IDLE_ROOTS = '.panel,#game,#chatDock,' + LOBBY_WINDOWS;
+const WINDOW_CLASSES = new Set([...IDLE_ROOTS.matchAll(/\.([\w-]+)/g)].map(match => match[1]));
+
 // One DOM policy for every lobby player. Hidden ancestors do not count as open windows; the eye only hides chrome and is deliberately allowed.
 export function isLobbyIdle(panel) {
   const doc = panel.ownerDocument, game = panel.closest('#game');
   if (!panel.classList.contains('active') || game?.classList.contains('hidden') || game?.inert || doc.hidden) return false;
   if (doc.querySelector('.panel.active:not(#lobby)') || doc.querySelector('#chatDock[data-dock="open"]')) return false;
-  const windows = '.lobby-flyout,.lobby-list,.lobby-dialog,#topBarCharacter,#topBarMenu,[role="dialog"],[role="alertdialog"],dialog[open],#worldMapOverlay,#worldMapDetail,#worldMapDetailBackdrop,#worldMapConfirm,#worldMapTravelCinematic,#cardArtPreview,#cardMergeDialog,#characterResetConfirm,#connectionLock,#stateStreamTakenDialog,#chatChannelSettings,.service-entry-cinematic,.world-tree-travel-overlay,.town-service-surface,.town-service-quantity,.hs-sheet,.csr-stage,.service-audio-open,.odin-eye-open';
-  return ![...doc.querySelectorAll(windows)].some(node => {
+  return ![...doc.querySelectorAll(LOBBY_WINDOWS)].some(node => {
     if (node.closest('[hidden],.hidden') || node.matches('dialog:not([open])')) return false;
     const style = doc.defaultView.getComputedStyle(node);
     return style.display !== 'none' && style.visibility !== 'hidden' && node.getClientRects().length > 0;
   });
 }
 
-// The film is not a CSS colour: sample its cover crop only while the list is open. This tiny canvas chooses ink,
-// not an exact reconstruction of the glass compositor; the opposite opaque glyph halo protects local detail (WCAG G18).
-function watchListContrast(list, getStage) {
-  const canvas = document.createElement('canvas'), ctx = canvas.getContext('2d', {willReadFrequently: true});
-  let video = null, frame = null, queued = null, disposed = false;
-  const rgb = value => (value.match(/[\d.]+/g) ?? []).map(Number);
-  const luminance = colour => colour.slice(0, 3).reduce((sum, c, i) => {
-    const s = c / 255;
-    return sum + [0.2126, 0.7152, 0.0722][i] * (s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4);
-  }, 0);
-  const update = () => {
-    if (disposed || !list.getClientRects().length) return;
-    const rows = [...list.querySelectorAll('.lobby-item, .lobby-back')];
-    let pixels = null;
-    const scale = 96 / innerWidth;
-    if (ctx && video?.readyState >= 2) {
-      canvas.width = 96; canvas.height = Math.ceil(innerHeight * scale);
-      const box = video.getBoundingClientRect(), style = getComputedStyle(video);
-      const k = Math.max(box.width / video.videoWidth, box.height / video.videoHeight);
-      const w = video.videoWidth * k, h = video.videoHeight * k;
-      const position = style.objectPosition.split(/\s+/).map(parseFloat);
-      try {
-        ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
-        ctx.filter = `blur(${24 * scale}px) saturate(190%)`;
-        ctx.drawImage(video, (box.left + (box.width - w) * position[0] / 100) * scale,
-          (box.top + (box.height - h) * position[1] / 100) * scale, w * scale, h * scale);
-        ctx.filter = 'none'; ctx.fillStyle = getComputedStyle(list).backgroundColor;
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
-        pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
-      } catch { /* Missing / cross-origin media: keep the halo-backed light fallback. */ }
-    }
-    const ink = getComputedStyle(list).getPropertyValue('--glass-ink').trim() || '#1c2a3a';
-    const dark = luminance(ink.startsWith('#') ? ink.slice(1).match(/../g).map(c => parseInt(c, 16)) : rgb(ink));
-    for (const row of rows) {
-      const label = row.querySelector('.lobby-item-label, .lobby-back-name') ?? row, box = label.getBoundingClientRect();
-      const x = Math.max(0, Math.min(95, Math.floor((box.left + box.width / 2) * scale)));
-      const y = Math.max(0, Math.min(canvas.height - 1, Math.floor((box.top + box.height / 2) * scale)));
-      let contrast = 0;
-      if (pixels) {
-        const bg = Array.from(pixels.subarray((y * 96 + x) * 4, (y * 96 + x) * 4 + 3)), overlay = rgb(getComputedStyle(row).backgroundColor);
-        const alpha = overlay[3] ?? 1;
-        const light = luminance(bg.map((c, i) => c * (1 - alpha) + overlay[i] * alpha));
-        contrast = (Math.max(light, dark) + 0.05) / (Math.min(light, dark) + 0.05);
-      }
-      row.style.setProperty('--lobby-list-ink', contrast >= 4.5 ? ink : '#fff');
-      row.style.setProperty('--lobby-list-halo', contrast >= 4.5 ? '#fff' : '#000');
-    }
-  };
-  const schedule = () => { if (!disposed && queued === null) queued = requestAnimationFrame(() => { queued = null; update(); }); };
-  const events = ['loadeddata', 'seeked', 'timeupdate', 'resize'];
-  const onFrame = () => {
-    frame = null; update();
-    if (!disposed && video && list.getClientRects().length) frame = video.requestVideoFrameCallback(onFrame);
-  };
-  const sync = () => {
-    if (frame !== null) { video?.cancelVideoFrameCallback(frame); frame = null; }
-    const scene = getStage();
-    const next = scene?.querySelector('video.lobby-film-reaction.is-on') ?? scene?.querySelector('video:not(.lobby-film-reaction)') ?? null;
-    if (next !== video) {
-      for (const event of events) video?.removeEventListener(event, schedule);
-      video = next;
-      for (const event of events) video?.addEventListener(event, schedule);
-    }
-    schedule();
-    if (list.getClientRects().length && video?.requestVideoFrameCallback) frame = video.requestVideoFrameCallback(onFrame);
-  };
-  const observer = new MutationObserver(sync);
-  observer.observe(getStage().parentElement, {childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'class']});
-  const resize = new ResizeObserver(schedule); resize.observe(list);
-  list.addEventListener('scroll', schedule, {passive: true}); window.addEventListener('resize', schedule);
-  sync();
-  return () => {
-    disposed = true; observer.disconnect(); resize.disconnect();
-    if (frame !== null) video?.cancelVideoFrameCallback(frame);
-    if (queued !== null) cancelAnimationFrame(queued);
-    for (const event of events) video?.removeEventListener(event, schedule);
-    list.removeEventListener('scroll', schedule); window.removeEventListener('resize', schedule);
-  };
-}
-
 export function mountLobbyStage(panel) {
   const game = panel.closest('#game') ?? document.getElementById('game');
   const body = document.body;
-  let choice = readChoice(), stage = null, ui = null, handle = null, run = 0, groups = null, view = [], stopContrast = null;
+  const rotateDiag = watchLobbyRotation(panel);
+  let choice = readChoice(), stage = null, ui = null, handle = null, run = 0, groups = null, view = [], eye = null;
+  let idle = isLobbyIdle(panel);
+  const canShock = () => idle; // rAF / rVFC / media events only read the cached answer.
+  const containsWindow = node => node.nodeType === 1 && (node.matches(IDLE_ROOTS) || Boolean(node.querySelector(IDLE_ROOTS)));
+  const affectsIdle = record => {
+    if (record.type === 'childList') return [...record.addedNodes, ...record.removedNodes].some(containsWindow);
+    // Only open-state attributes are observed. Class / hidden also occur on every presented film frame;
+    // those matter only on a window or an ancestor of one, including a class that was just removed.
+    if (record.attributeName !== 'class' && record.attributeName !== 'hidden') return true;
+    if (record.target === body && record.attributeName === 'class') {
+      const chrome = value => (value ?? '').split(/\s+/).filter(name => name && !['lobby-live', 'lobby-eye-off', 'lobby-shock-back'].includes(name)).sort().join(' ');
+      if (chrome(record.oldValue) === chrome(body.className)) return false;
+    }
+    return containsWindow(record.target) || record.attributeName === 'class' && (record.oldValue ?? '').split(/\s+/).some(name => WINDOW_CLASSES.has(name));
+  };
 
   const releaseFilm = () => { run++; handle?.dispose(); handle = null; body.classList.remove('lobby-shock-back'); };
 
@@ -258,6 +198,12 @@ export function mountLobbyStage(panel) {
   // The version to show: the current guardian, or (nothing chosen / a version that is gone) the registry's default.
   const resolveId = async () => {
     await loadGroups();
+    // Pending member IDs preserve a saved choice, never an unvalidated playable version.
+    const waiting = waitingGroups(groups).find(group => group.pendingMembers?.includes(choice.sin));
+    if (waiting) {
+      const saved = choice.sin, ready = await waiting.ready;
+      return ready?.versions.some(version => version.id === saved) ? saved : DEFAULT;
+    }
     if (waitingGroups(groups).some(group => choice.sin.startsWith(group.id + ':'))) return choice.sin;
     return versionIds(groups).includes(choice.sin) ? choice.sin : DEFAULT;
   };
@@ -270,7 +216,7 @@ export function mountLobbyStage(panel) {
     stage.replaceWith(scene); stage = scene;
     const show = await pick(await resolveId());
     if (mine !== run) return;
-    const next = show ? await show.mount(scene, { canShock: () => isLobbyIdle(panel), onShockWindow: active => { if (scene === stage) body.classList.toggle('lobby-shock-back', active); } }).catch(() => null) : null;
+    const next = show ? await show.mount(scene, { canShock, onShockWindow: active => { if (scene === stage) body.classList.toggle('lobby-shock-back', active); }, onClickOutcome: outcome => eye?.onClickOutcome(outcome), }).catch(() => null) : null;
     if (mine === run) handle = next; else next?.dispose();
   };
 
@@ -403,6 +349,7 @@ export function mountLobbyStage(panel) {
       choose({ sin: item.dataset.show }); closeFlyout(); void showFilm();
     } else if (target.closest?.('.lobby-eye')) {
       const off = body.classList.toggle('lobby-eye-off');
+      eye.toggle(off);
       ui.eye.setAttribute('aria-pressed', String(off)); ui.eye.setAttribute('aria-label', off ? '顯示介面' : '隱藏介面');
       ui.eye.querySelector('.nav-lbl').textContent = off ? '顯示' : '隱藏';
     }
@@ -415,17 +362,17 @@ export function mountLobbyStage(panel) {
   };
 
   const mount = () => {
-    stage = el('div', 'lobby-stage'); ui = buildControls();
+    stage = el('div', 'lobby-stage'); ui = buildControls(); eye = lobbyEye(ui.eye, panel);
     ui.bar.addEventListener('click', onClick);
     document.addEventListener('click', onOutside);
     panel.prepend(stage, ui.bar); // the side rail (P1-D) lives in the same panel
-    stopContrast = watchListContrast(ui.list, () => stage);
     body.classList.add('lobby-live');
     syncControls(); void showFilm();
   };
   const unmount = () => {
     releaseFilm();
-    stopContrast?.(); stopContrast = null;
+    eye?.dispose(); eye = null;
+    rotateDiag.clear();
     document.removeEventListener('click', onOutside);
     stage.remove(); ui.bar.remove(); stage = ui = null; view = [];
     body.classList.remove('lobby-live', 'lobby-eye-off');
@@ -433,13 +380,17 @@ export function mountLobbyStage(panel) {
 
   // The lobby is up only while its panel is the active one and the game (not the login screens) is shown.
   const visible = () => panel.classList.contains('active') && !game?.classList.contains('hidden');
-  const sync = () => { if (visible() !== Boolean(stage)) (visible() ? mount : unmount)(); handle?.syncPlayback?.(); };
+  const sync = records => {
+    if (Array.isArray(records) && !records.some(affectsIdle)) return;
+    idle = isLobbyIdle(panel);
+    if (visible() !== Boolean(stage)) (visible() ? mount : unmount)();
+    handle?.syncPlayback?.();
+  };
   const watcher = new MutationObserver(sync);
-  watcher.observe(panel, { attributes: true, attributeFilter: ['class'] });
-  watcher.observe(body, {subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'hidden', 'open', 'inert', 'data-dock', 'style']});
+  watcher.observe(body, {subtree: true, childList: true, attributes: true, attributeOldValue: true, attributeFilter: ['class', 'hidden', 'open', 'inert', 'data-dock', 'role']});
   document.addEventListener('visibilitychange', sync);
   sync();
-  return { get stage() { return stage; }, dispose: () => { watcher.disconnect(); document.removeEventListener('visibilitychange', sync); if (stage) unmount(); } };
+  return { get stage() { return stage; }, dispose: () => { rotateDiag.dispose(); watcher.disconnect(); document.removeEventListener('visibilitychange', sync); if (stage) unmount(); } };
 }
 const panel = typeof document === 'undefined' ? null : document.getElementById('lobby');
 if (panel) mountLobbyStage(panel);

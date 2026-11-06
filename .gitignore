@@ -42,6 +42,8 @@ next-env.d.ts
 /ops/ro-stack/runtime-evidence-*/
 
 # V6 private runtime delivery; source metadata stays tracked.
+# FX includes licensed STR-derived JSON as well as binary textures/audio.
+/public/ro/client/fx/
 /public/ro/client/**/*.png
 /public/ro/client/**/*.jpg
 /public/ro/client/**/*.jpeg
@@ -54,6 +56,8 @@ next-env.d.ts
 /public/ro/client/**/*.spr
 /public/ro/client/**/*.act
 /public/ro/client/**/*.grf
+# GND-derived layouts are licensed too; only the private hash record is tracked.
+/public/ro/client/ground/
 /ops/ro-stack/dashboard/assets/pets/**/*.png
 /ops/ro-stack/dashboard/assets/pets/**/*.jpg
 /ops/ro-stack/dashboard/assets/pets/**/*.webp

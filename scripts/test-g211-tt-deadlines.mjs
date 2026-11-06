@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { COMMAND_TABLE, PACKAGE_DUE, REASON_OWNER, LEGACY_REASONS } from '../ops/ro-stack/command-table.mjs';
 import { FIELD_GROUPS, CODE_GROUPS, PENDING, NOT_COMMAND_ROUTES } from './g211-tt/registers.mjs';
 import { requiredUntil, checkRowDeadline, checkGroupDeadline, expiredOn } from './lib/g211-tt/deadlines.mjs';
+import { checkNotCommandRegister } from './lib/g211-tt/route-scan.mjs';
 
 const rules = { packageDue: PACKAGE_DUE, reasonOwner: REASON_OWNER };
 const legacyRows = COMMAND_TABLE.filter(row => row.status === 'legacy');
@@ -21,7 +22,7 @@ test('rules: every legacy reason has a default owner pack (waits-native follows 
   for (const owner of Object.values(REASON_OWNER)) assert.ok(PACKAGE_DUE[owner], `${owner} has no PACKAGE_DUE`);
   // MASTER-PLAN 5.2 (B) dates the audit used
   assert.deepEqual(Object.fromEntries(['W-ADMIT', 'N-RESULT', 'W-GATE', 'W-RESULT-a', 'N-PREFIX'].map(pack => [pack, PACKAGE_DUE[pack]?.due])),
-    { 'W-ADMIT': '2026-10-30', 'N-RESULT': '2026-11-02', 'W-GATE': '2026-11-06', 'W-RESULT-a': '2026-11-10', 'N-PREFIX': '2026-11-12' });
+    { 'W-ADMIT': '2026-10-30', 'N-RESULT': '2026-11-02', 'W-GATE': '2026-11-17', 'W-RESULT-a': '2026-11-10', 'N-PREFIX': '2026-11-12' });
 });
 
 test('table: every legacy row `until` is exactly the latest due date of its own pack and of the pack of each of its reasons', () => {
@@ -29,9 +30,22 @@ test('table: every legacy row `until` is exactly the latest due date of its own 
   assert.deepEqual(failures, [], failures.join('\n'));
 });
 
-test('audit Top10 #1: the audit rows (6, minus eden.enroll/eden.task retired by F098) that would have turned red on 10/31 and 11/4 now end on 11/06 (the day W-GATE is due)', () => {
+test('D62: the three W-HUNT audit rows follow the one-time extension to 11/17', () => {
+  assert.deepEqual(PACKAGE_DUE['W-HUNT'], { due: '2026-11-17', extendedBy: 'D62' });
   for (const id of ['hunt.target', 'travel.town', 'farm.start'])
-    assert.equal(COMMAND_TABLE.find(row => row.id === id).until, '2026-11-06', id);
+    assert.equal(COMMAND_TABLE.find(row => row.id === id).until, '2026-11-17', id);
+});
+
+test('D64: W-GATE is extended once to 11/17; the voice queues debt follows that day and expires on 11/18, not 11/07', () => {
+  assert.deepEqual(PACKAGE_DUE['W-GATE'], { due: '2026-11-17', extendedBy: 'D64' });
+  const voice = NOT_COMMAND_ROUTES.find(entry => entry.key === 'POST /api/social/voice');
+  assert.equal(voice.owner, 'W-GATE');
+  assert.equal(voice.until, '2026-11-17');
+  const voiceExpiry = day => checkNotCommandRegister(NOT_COMMAND_ROUTES, { packageDue: PACKAGE_DUE, today: day })
+    .filter(line => line.startsWith('LEGACY_EXPIRED:queues:/api/social/voice'));
+  assert.deepEqual(voiceExpiry('2026-11-07'), []);
+  assert.deepEqual(voiceExpiry('2026-11-17'), []);
+  assert.deepEqual(voiceExpiry('2026-11-18'), ['LEGACY_EXPIRED:queues:/api/social/voice until=2026-11-17 today=2026-11-18']);
 });
 
 test('RETIRE rows carry reasonOwner RETIRE for every reason (the route is deleted, the reasons go with it) and say why', () => {
@@ -91,11 +105,13 @@ test('simulation: on every day from 10/20 to 11/30 a row is expired only AFTER e
 const ids = (day) => expiredOn(day, COMMAND_TABLE, rules).map(row => row.id);
 const RETIRE_IDS = COMMAND_TABLE.filter(row => row.owner === 'RETIRE').map(row => row.id);
 const SIX = ['hunt.target', 'travel.town', 'farm.start'];
-test('simulation: 10/31 expires no command row; 11/04 and 11/06 only the RETIRE rows (RETIRE is due 11/03); the audit six appear on 11/07, the day after W-GATE is due', () => {
+test('simulation: 10/31 expires no command row; through 11/07 only RETIRE rows expire; D62 hunt rows expire on 11/18, not 11/17', () => {
   assert.deepEqual(ids('2026-10-31'), []);
   assert.deepEqual(ids('2026-11-04').sort(), [...RETIRE_IDS].sort());
   assert.deepEqual(ids('2026-11-06').sort(), [...RETIRE_IDS].sort());
-  assert.deepEqual(ids('2026-11-07').sort(), [...RETIRE_IDS, ...SIX].sort());
+  assert.deepEqual(ids('2026-11-07').sort(), [...RETIRE_IDS].sort());
+  assert.deepEqual(ids('2026-11-17').filter(id => SIX.includes(id)), []);
+  assert.deepEqual(ids('2026-11-18').filter(id => SIX.includes(id)).sort(), [...SIX].sort());
 });
 
 // ---- the real table tests with the system date set (G211_TT_TODAY) ----

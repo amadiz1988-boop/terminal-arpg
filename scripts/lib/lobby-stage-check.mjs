@@ -14,10 +14,10 @@ const repo = path.resolve(import.meta.dirname, '../..');
 const read = r => fs.readFileSync(path.join(repo, r), 'utf8');
 // Independent sources: the task statement (DESIGN 3 P2-C, DECISIONS 2026-10-29 "大廳＋全站介面改版" and "七大罪破框").
 const KEY = 'ghost-island.lobby-showcase.v1';
-// User 11/02: beauty / party / guardians / Kafra roots; categories below guardians, films inside their category folders.
+// User 11/05: beauty / party / guardians roots; retained Kafra checks explicitly opt it into their fixture.
 // This fixture has only the sin manifest: unavailable beauty / party / culture films stay absent (fail closed), not stand-ins.
 const GUARDIANS = '守護神（即將開放）';
-const MENU = [GUARDIANS, '卡普拉'];
+const MENU = [GUARDIANS];
 const GUARDIAN_MENU = ['七大罪'];
 const GUARDIAN_MENU_WITH_OTHERS = ['七大罪', '五疼遊戲', '女武神', '川普'];
 // Film labels from data: Kafra's second-layer ids (kafra-themes-manifest.json) and the valkyries' third-layer codes (valkyrie-film.mjs).
@@ -53,17 +53,22 @@ export async function runLobbyStageChecks({transform = (_p, text) => text, shotD
   try {
     // One browser context per scenario: its own localStorage, clock, routes and viewport.
     // Inject only into the guardians builder, never into LOBBY_LIST (whose old final-sins anchor no longer exists).
-    const GUARDIAN_GROUPS = "const groups = await listGroups([{id: 'sins'}, {id: 'cultures'}], options);";
+    const GUARDIAN_GROUPS = "const groups = await buildGroups([{id: 'sins'}, {id: 'cultures'}], options);";
     const withGroups = (text, groups) => {
       assert.equal(text.split(GUARDIAN_GROUPS).length - 1, 1, 'exactly one guardians child-list injection anchor');
-      return text.replace(GUARDIAN_GROUPS, () => "const groups = await listGroups([{id: 'sins'}, {id: 'cultures'}, " + groups.map(id => `{id: '${id}'}`).join(', ') + '], options);');
+      return text.replace(GUARDIAN_GROUPS, () => "const groups = await buildGroups([{id: 'sins'}, {id: 'cultures'}, " + groups.map(id => `{id: '${id}'}`).join(', ') + '], options);');
     };
-    const session = async (vp, {manifestBody, cutoutPath, initScript, reducedMotion = 'no-preference', now = WEDNESDAY, extraGroups = []} = {}) => {
+    const session = async (vp, {manifestBody, cutoutPath, initScript, reducedMotion = 'no-preference', now = WEDNESDAY, extraGroups = [], kafra = false} = {}) => {
       const context = await browser.newContext({viewport: {width: vp.width, height: vp.height}, isMobile: vp.mobile, hasTouch: vp.mobile, reducedMotion});
       await context.route(/\/(index\.html)?$|\/(lobby-stage\.(mjs|css)|film-stage\.mjs|lobby-npc-registry\.mjs)(\?.*)?$/, async route => {
         const pathname = new URL(route.request().url()).pathname;
         const response = await route.fetch();
-        const text = await response.text();
+        let text = await response.text();
+        if (kafra && pathname.endsWith('lobby-npc-registry.mjs')) {
+          const anchor = "Object.freeze({id: 'guardians'}),";
+          assert.equal(text.split(anchor).length - 1, 1, 'one explicit Kafra fixture list anchor');
+          text = text.replace(anchor, anchor + "\n  Object.freeze({id: 'kafra'}),");
+        }
         await route.fulfill({response, body: transform(pathname, extraGroups.length && pathname.endsWith('lobby-npc-registry.mjs') ? withGroups(text, extraGroups) : text)});
       });
       await installLobbyAssets(context, media, {...(manifestBody === undefined ? {} : {manifestBody}), ...(cutoutPath === undefined ? {} : {cutoutPath})});
@@ -160,7 +165,7 @@ export async function runLobbyStageChecks({transform = (_p, text) => text, shotD
           assert.ok(await last.evaluate(e => { const r = e.getBoundingClientRect(); return e.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)); }), `PWA inset ${inset}: the last sin remains hit-testable after scrolling`);
           console.log('PWA-LIST', JSON.stringify({inset, ...geometry}));
         }
-      } finally { await context.close(); }
+      } finally { try { await context.unrouteAll({ behavior: 'ignoreErrors' }); } finally { await context.close(); } }
     }
 
     for (const vp of viewports) {
@@ -213,7 +218,7 @@ export async function runLobbyStageChecks({transform = (_p, text) => text, shotD
         await page.evaluate(() => document.querySelector('#game .tabs [data-tab="hunt"]').click());
         await page.locator('#hunt.active').waitFor();
         assert.equal(await page.locator('.lobby-cutout').count(), 0, label + 'on another tab the cutout is gone');
-        await context.close();
+        try { await context.unrouteAll({ behavior: 'ignoreErrors' }); } finally { await context.close(); }
       }
       // No requestVideoFrameCallback: no cutout at all (not even requested); the film and the UI step-back are as before.
       // A sin without shockCutout, a malformed one and one that fails to load: no cutout, the film still plays.
@@ -238,7 +243,7 @@ export async function runLobbyStageChecks({transform = (_p, text) => text, shotD
         assert.equal(await page.locator('.lobby-cutout').count(), 0, label + `${name}: no cutout in the page`);
         assert.equal(requested.length, loadFails ? 1 : 0, label + `${name}: ${loadFails ? 'asked for the cutout once' : 'never asked for a cutout'}`);
         assert.equal((await film(page)).id, id, label + `${name}: the film is still there`);
-        await context.close();
+        try { await context.unrouteAll({ behavior: 'ignoreErrors' }); } finally { await context.close(); }
       }
 
       // ---- every sin: a cutout over the shock segment, depth separation with it (film steps back, cutout stays), none after the return ----
@@ -270,7 +275,7 @@ export async function runLobbyStageChecks({transform = (_p, text) => text, shotD
         assert.ok(l.recede && +l.k > 0 && +l.k < 1, label + id + ': 150 ms before the return the film is coming back (k=' + l.k + ')');
         await park(page, 7.4); l = await look();
         assert.ok(!l.cutout.shown && !l.recede && l.scale === 'none' && l.filter === 'none' && l.k === '', label + id + ': after the return the film is as before and the cutout is gone');
-        await context.close();
+        try { await context.unrouteAll({ behavior: 'ignoreErrors' }); } finally { await context.close(); }
       }
       // No cutout, no depth separation: a sin whose layout has none is not set back.
       {
@@ -280,7 +285,7 @@ export async function runLobbyStageChecks({transform = (_p, text) => text, shotD
         await page.waitForFunction(() => document.querySelector('.lobby-stage video').readyState >= 2);
         await park(page, 6.0);
         assert.deepEqual(await page.evaluate(() => { const v = document.querySelector('.lobby-stage video'); return [v.classList.contains('lobby-film-recede'), getComputedStyle(v).scale, getComputedStyle(v).filter]; }), [false, 'none', 'none'], label + 'a sin without a cutout is not set back');
-        await context.close();
+        try { await context.unrouteAll({ behavior: 'ignoreErrors' }); } finally { await context.close(); }
       }
 
       // The cutout lays over the page without touching the cover frame: the video is framed exactly as when there is no cutout.
@@ -292,7 +297,7 @@ export async function runLobbyStageChecks({transform = (_p, text) => text, shotD
         await park(page, 6.0);
         assert.equal(await page.locator('.lobby-cutout').count(), 0, label + 'no cutout in the page for the comparison');
         assert.deepEqual(framedWithCutout, await framing(page), label + 'the video is framed the same with and without the cutout (the cutout never changes the cover scale or position)');
-        await context.close();
+        try { await context.unrouteAll({ behavior: 'ignoreErrors' }); } finally { await context.close(); }
       }
 
       // ---- default rotation, menu list, pin, remember --------------------------------------------------------------------------
@@ -330,7 +335,7 @@ export async function runLobbyStageChecks({transform = (_p, text) => text, shotD
         assert.ok(await page.locator('.lobby-flyout').isHidden(), label + '眾神殿 again folds it');
         await openFlyout(page); await page.mouse.click(vp.width / 2, vp.height / 2);
         assert.ok(await page.locator('.lobby-flyout').isHidden(), label + 'a tap outside folds it');
-        assert.deepEqual(await firstLayer(page), MENU, label + 'first layer: guardians and Kafra (beauty / party have no films in this fixture)');
+        assert.deepEqual(await firstLayer(page), MENU, label + 'first layer: guardians only (beauty / party have no films in this fixture; Kafra is unlisted)');
         assert.deepEqual(await enterGuardians(page), GUARDIAN_MENU, label + 'guardians second layer: 七大罪; no Kafra, unlisted legacy groups or unavailable cultures');
         assert.deepEqual(await enterGroup(page, '七大罪'), NAMES, label + '七大罪 third layer: the seven sins by weekday');
         const thumbs = await page.locator('.lobby-list .lobby-thumb').evaluateAll(imgs => imgs.map(i => ({loading: i.loading, w: i.getAttribute('width'), h: i.getAttribute('height'), boxW: i.offsetWidth, boxH: i.offsetHeight, src: i.getAttribute('src')})));
@@ -357,7 +362,7 @@ export async function runLobbyStageChecks({transform = (_p, text) => text, shotD
         await login();
         await showing(page, 'wrath');
         assert.equal((await film(page)).id, 'wrath', label + 'pinned film survives a reload and another weekday');
-        await context.close();
+        try { await context.unrouteAll({ behavior: 'ignoreErrors' }); } finally { await context.close(); }
       }
 
       // ---- bad or throwing storage falls back to the rotation ---------------------------------------------------------------
@@ -370,7 +375,7 @@ export async function runLobbyStageChecks({transform = (_p, text) => text, shotD
           await showing(page, 'sloth');
           assert.equal((await film(page)).id, 'sloth', label + `bad stored value ${raw} falls back to today's rotation`);
         }
-        await context.close();
+        try { await context.unrouteAll({ behavior: 'ignoreErrors' }); } finally { await context.close(); }
       }
       {
         const key = KEY;
@@ -382,7 +387,7 @@ export async function runLobbyStageChecks({transform = (_p, text) => text, shotD
         await pin(page, '七大罪', '憤怒');
         await showing(page, 'wrath');
         assert.equal((await film(page)).id, 'wrath', label + 'a storage that throws on read and write still lets the player switch for this page');
-        await context.close();
+        try { await context.unrouteAll({ behavior: 'ignoreErrors' }); } finally { await context.close(); }
       }
 
       // ---- leaving the lobby releases the film, coming back mounts again; the eye ----------------------------------------------
@@ -426,7 +431,7 @@ export async function runLobbyStageChecks({transform = (_p, text) => text, shotD
         const back = await film(page);
         assert.ok(back.src, label + 'coming back mounts a fresh film');
         assert.deepEqual(await bodyClasses(page), ['lobby-live'], label + 'the eye state is not kept when the lobby is left');
-        await context.close();
+        try { await context.unrouteAll({ behavior: 'ignoreErrors' }); } finally { await context.close(); }
       }
 
       // ---- shock segment: the UI steps back from shockAt to returnAt (sins only) ---------------------------------------------
@@ -495,14 +500,14 @@ export async function runLobbyStageChecks({transform = (_p, text) => text, shotD
           await page.mouse.click(vp.width / 2, vp.height / 2);
           await page.waitForFunction(() => document.body.classList.contains('lobby-shock-back'), null, {timeout: 10000});
         }
-        await context.close();
+        try { await context.unrouteAll({ behavior: 'ignoreErrors' }); } finally { await context.close(); }
       }
 
       // ---- legacy groups explicitly listed under guardians: third-layer labels, singleton folders, the pool ---------------------
       {
-        const {context, page, login} = await session(vp, {extraGroups: ['card-alchemist', 'valkyrie', 'merchant']});
+        const {context, page, login} = await session(vp, {extraGroups: ['card-alchemist', 'valkyrie', 'merchant'], kafra: true});
         await login();
-        assert.deepEqual(await firstLayer(page), MENU, label + 'extra guardian categories do not leak into the first layer');
+        assert.deepEqual(await firstLayer(page), [...MENU, '卡普拉'], label + 'extra guardian categories do not leak into the first layer');
         assert.deepEqual(await enterGuardians(page), GUARDIAN_MENU_WITH_OTHERS, label + 'a session listing the legacy groups keeps them under guardians');
         assert.deepEqual(await enterGroup(page, '卡普拉'), KAFRA_IDS, label + 'Kafra second layer: one row per film, labelled with the manifest id');
         assert.deepEqual(await enterGroup(page, '女武神'), VALKYRIE_IDS, label + 'Valkyrie third layer: one row per film, labelled with its code');
@@ -513,7 +518,7 @@ export async function runLobbyStageChecks({transform = (_p, text) => text, shotD
         await item(page, '五疼遊戲').click();
         assert.deepEqual(await saved(page), {sin: 'card-alchemist'}, label + 'only tapping the singleton character pins its compatible version id');
         assert.ok(await page.locator('.lobby-flyout').isHidden(), label + 'choosing the singleton character folds the flyout');
-        await context.close();
+        try { await context.unrouteAll({ behavior: 'ignoreErrors' }); } finally { await context.close(); }
       }
       // a stored choice that points at a showcase that is not listed reads as nothing chosen (the weekday sin)
       {
@@ -521,7 +526,7 @@ export async function runLobbyStageChecks({transform = (_p, text) => text, shotD
         await login();
         await showing(page, 'envy');
         assert.equal((await film(page)).id, 'envy', label + 'a stored valkyrie (no longer listed) plays the weekday default');
-        await context.close();
+        try { await context.unrouteAll({ behavior: 'ignoreErrors' }); } finally { await context.close(); }
       }
       // ---- NPC showcases do not step back (only the seven sins have the shock segment contract) -------------------------------
       {
@@ -532,23 +537,26 @@ export async function runLobbyStageChecks({transform = (_p, text) => text, shotD
         const npc = await page.evaluate(() => ({t: document.querySelector('.lobby-stage video').currentTime, classes: [...document.body.classList].filter(c => c.startsWith('lobby-'))}));
         assert.ok(npc.t >= 5.5 && npc.t < 7.35, label + 'Valkyrie is inside its own shock segment');
         assert.deepEqual(npc.classes, ['lobby-live'], label + 'an NPC shock segment does not push the UI back');
-        await context.close();
+        try { await context.unrouteAll({ behavior: 'ignoreErrors' }); } finally { await context.close(); }
       }
 
       // ---- damaged manifest: the list is the NPCs only, the stage stays empty, nothing stands in --------------------------------
       for (const {name, body} of [{name: 'not found', body: null}, {name: 'not JSON', body: 'oops'}, {name: 'no timeline', body: manifest({timeline: undefined})}]) {
-        const {context, page, login} = await session(vp, {manifestBody: body});
+        const {context, page, login} = await session(vp, {manifestBody: body, kafra: true});
         await login();
-        assert.deepEqual(await firstLayer(page), ['卡普拉'], label + `manifest ${name}: Kafra remains independently available at the root`);
+        assert.deepEqual(await firstLayer(page), ['卡普拉'], label + `manifest ${name}: explicitly listed Kafra remains independently available at the root`);
         assert.equal(await item(page, GUARDIANS).count(), 0, label + `manifest ${name}: no guardian root without an available category`);
         assert.deepEqual(await stage(page), {mode: 'npc', children: 0, media: 0}, label + `manifest ${name}: empty stage, no poster, no stand-in`);
         await page.evaluate(([key]) => localStorage.setItem(key, JSON.stringify({mode: 'npc', sin: 'pride'})), [KEY]);
         await login();
         await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
         assert.deepEqual(await stage(page), {mode: 'npc', children: 0, media: 0}, label + `manifest ${name}: a pinned sin gives an empty stage, not another film`);
-        await context.close();
+        try { await context.unrouteAll({ behavior: 'ignoreErrors' }); } finally { await context.close(); }
       }
     }
     assert.deepEqual(errors, [], 'no page errors');
-  } finally { fixture.server.close(); await browser.close(); }
+  } finally {
+    try { for (const open of browser.contexts()) await open.unrouteAll({ behavior: 'ignoreErrors' }); }
+    finally { fixture.server.close(); await browser.close(); }
+  }
 }
