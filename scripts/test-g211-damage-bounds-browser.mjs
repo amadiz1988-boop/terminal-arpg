@@ -113,10 +113,11 @@ test('damage numbers stay inside the frame at RBL size in a real browser', { tim
       page.errors = [];
       page.on('pageerror', error => page.errors.push(error.message));
       await serveAssets(page);
-      await page.goto(`http://127.0.0.1:${fixture.server.address().port}/`, { waitUntil: 'networkidle' });
+      await page.goto(`http://127.0.0.1:${fixture.server.address().port}/`, { waitUntil: 'domcontentloaded' });
       if (viewport.insets) await (await page.context().newCDPSession(page)).send('Emulation.setSafeAreaInsetsOverride', { insets: viewport.insets });
       // No backend: once the login probe has settled, show the game shell as top-bar-browser-checks' openPage does.
-      await page.waitForFunction(() => !!document.getElementById('game'));
+      // The probe's own completion signal: app.js paintLoginServerStatus sets data-state, then showLoginPage runs in the same task. networkidle only guessed at it.
+      await page.waitForFunction(() => !!document.getElementById('game') && !!document.getElementById('loginServerStatus')?.dataset.state);
       await page.evaluate(() => { document.getElementById('auth')?.classList.add('hidden'); document.getElementById('game').classList.remove('hidden'); });
       await openPreview(page);
 
