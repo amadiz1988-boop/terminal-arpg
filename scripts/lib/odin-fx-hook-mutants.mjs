@@ -1,7 +1,9 @@
 // M36 table for FX-HOOK: every decision of the functions it changed, one line deleted or one condition changed, in memory through Node's module loader. Run by scripts/test-g211-fx-hook-browser.mjs.
 // A mutant runs every "FX hook" case of scripts/test-g211-fx-eye.mjs, which all enter through eye.effect/eye.stop/open/close. At most two at a time; a mutant out of time is recorded and the next one runs.
-import { spawn } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
+// node scripts/lib/odin-fx-hook-mutants.mjs --self-test proves the watchdog on real children; it allocates 3 GB, so it only runs by hand with 6 GB available.
+import { execFile, spawn } from 'node:child_process';
+import { freemem } from 'node:os';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const E = '/ops/ro-stack/dashboard/odin-fx-engine.mjs', G = '/ops/ro-stack/dashboard/odin-fx-gl.mjs', Y = '/ops/ro-stack/dashboard/odin-eye.js', D = '/ops/ro-stack/dashboard/odin-eye-damage.js';
 const root = fileURLToPath(new URL('../../', import.meta.url));
@@ -249,7 +251,35 @@ export const EQUIVALENT_MUTANTS = [
 ].map(([name, file, from, to]) => ({ name, file, from, to }));
 
 const FIRST_FAILURE = /^(?:\u2716|not ok) (FX hook .*?)(?: \(\d|$)/mu;
-function runOne(mutant, pattern = '^FX hook ') {
+const GB = 1024 ** 3;
+// --max-old-space-size bounds the V8 heap only, and one mutant grew to 39.5 GB under it, so the size of the process itself is what is watched.
+const MEMHOG_BYTES = 2 * GB, MIN_FREE_BYTES = 3 * GB, WATCH_MS = 1000, BLIND_READS = 5, MUTANT_MS = 120000;
+function readRss(pid) {
+  const [file, args] = process.platform === 'win32' ? ['tasklist', ['/FI', `PID eq ${pid}`, '/FO', 'CSV', '/NH']] : ['ps', ['-o', 'rss=', '-p', String(pid)]];
+  return new Promise(resolve => execFile(file, args, { windowsHide: true, timeout: 5000 }, (error, stdout) => {
+    const kb = process.platform === 'win32' ? /"([\d,.\s]+?)\s*K"\s*$/.exec(stdout)?.[1] : stdout;
+    const digits = error ? '' : String(kb ?? '').replace(/\D/g, '');
+    resolve(digits ? Number(digits) * 1024 : null);
+  }));
+}
+// Every breach kills at once and names itself; reads that overlap are skipped so a slow machine cannot pile them up.
+function watchMemory(child, breach, { rss = readRss, free = freemem } = {}) {
+  let reading = false, blind = 0, peak = 0;
+  const timer = setInterval(async () => {
+    const available = free();
+    if (available < MIN_FREE_BYTES) return breach(`LOW_MEMORY free=${(available / GB).toFixed(2)}GB`);
+    if (reading) return;
+    reading = true;
+    const bytes = await rss(child.pid);
+    reading = false;
+    if (bytes === null) { if (++blind >= BLIND_READS) breach(`WATCHDOG_BLIND ${blind} reads`); return; }
+    blind = 0;
+    peak = Math.max(peak, bytes);
+    if (bytes > MEMHOG_BYTES) breach(`MEMHOG rss=${(bytes / GB).toFixed(2)}GB`);
+  }, WATCH_MS);
+  return { stop() { clearInterval(timer); }, peak: () => peak };
+}
+function runOne(mutant, pattern = '^FX hook ', limits = {}) {
   const hook = mutant ? `
     import { registerHooks } from 'node:module';
     const mutant = ${JSON.stringify(mutant)};
@@ -266,30 +296,103 @@ function runOne(mutant, pattern = '^FX hook ') {
   delete env.NODE_TEST_CONTEXT;
   return new Promise(resolve => {
     const child = spawn(process.execPath, args, { cwd: root, env, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
-    let output = '', timedOut = false, stopped = false;
+    let output = '', timedOut = false, stopped = false, invalid = '';
+    const settled = () => stopped || timedOut || invalid;
+    const watch = watchMemory(child, reason => { if (settled()) return; invalid = reason; child.kill('SIGKILL'); }, limits);
     // The first failed case settles the mutant; the rest of the cases would only cost time.
-    const collect = chunk => { if (output.length < 4 * 1024 * 1024) output += chunk; if (mutant && !mutant.keepGoing && FIRST_FAILURE.test(output)) { stopped = true; child.kill(); } };
+    const collect = chunk => { if (output.length < 4 * 1024 * 1024) output += chunk; if (mutant && !mutant.keepGoing && !settled() && FIRST_FAILURE.test(output)) { stopped = true; child.kill(); } };
     child.stdout.on('data', collect); child.stderr.on('data', collect);
-    const timer = setTimeout(() => { timedOut = true; child.kill(); }, 120000);
-    child.on('close', status => { clearTimeout(timer); resolve({ status, output, timedOut, stopped }); });
+    const timer = setTimeout(() => { if (settled()) return; timedOut = true; child.kill(); }, limits.ms ?? MUTANT_MS);
+    child.on('close', (status, signal) => { clearTimeout(timer); watch.stop(); resolve({ status, signal, output, timedOut, stopped, invalid, peak: watch.peak() }); });
   });
 }
 // Control first: a red baseline must not pass for a kill.
 export async function runControl() { return runOne(null); }
 export function attempt(mutant) { return runOne({ ...mutant, keepGoing: true }, '^FX '); }
-export async function runMutants(list, report, width = 2) {
+// KILLED is a case that failed against an applied mutant, SURVIVED a clean exit. Anything else says nothing about the mutant, so it is INVALID with its reason.
+export function classify(mutant, child) {
+  const invalid = reason => ({ verdict: 'INVALID', reason, by: reason });
+  if (child.invalid) return invalid(child.invalid);
+  if (child.timedOut) return invalid('TIMEOUT');
+  if (child.output.includes('MUTANT_ANCHOR_DRIFT')) return { verdict: 'ANCHOR_DRIFT', reason: '', by: '' };
+  if (!child.output.includes('MUTANT_APPLIED ' + mutant.name)) return invalid('NOT_APPLIED');
+  const failed = FIRST_FAILURE.exec(child.output)?.[1] ?? '';
+  if (failed && (child.stopped || child.status === 1)) return /SyntaxError|ReferenceError/.test(child.output) ? invalid('BROKEN_MUTANT') : { verdict: 'KILLED', reason: '', by: failed };
+  if (child.status === 0 && !child.signal && !failed) return { verdict: 'SURVIVED', reason: '', by: '' };
+  return invalid(child.signal ? `SIGNAL ${child.signal}` : `EXIT ${child.status}`);
+}
+export async function runMutants(list, report, width = 2, limits = {}) {
+  const available = (limits.free ?? freemem)();
+  if (available < MIN_FREE_BYTES) throw new Error(`LOW_MEMORY a batch needs 3 GB available, found ${(available / GB).toFixed(2)} GB`);
   const results = [];
   let next = 0;
-  await Promise.all(Array.from({ length: width }, async () => {
+  await Promise.all(Array.from({ length: Math.min(width, 2) }, async () => {
     while (next < list.length) {
-      const mutant = list[next++], child = await runOne(mutant);
-      const applied = child.output.includes('MUTANT_APPLIED ' + mutant.name), drift = child.output.includes('MUTANT_ANCHOR_DRIFT');
-      const failed = FIRST_FAILURE.exec(child.output)?.[1] ?? '';
-      const verdict = child.timedOut ? 'TIMEOUT' : drift ? 'ANCHOR_DRIFT' : applied && failed && !/SyntaxError|ReferenceError/.test(child.output) ? 'KILLED' : 'SURVIVED';
-      const result = { name: mutant.name, verdict, status: child.status, by: failed };
+      const mutant = list[next++], child = await runOne(mutant, undefined, limits);
+      const result = { name: mutant.name, ...classify(mutant, child), status: child.status, signal: child.signal, peak: child.peak };
       results.push(result);
       report(result);
     }
   }));
   return results;
 }
+// Fake mutants on the real path: the same child, hook and watchdog as the table.
+const ANCHOR = 'const LIMIT';
+const fake = (name, code) => ({ name, file: E, from: ANCHOR, to: `${code};\n${ANCHOR}` });
+const PAUSE = 'const pause = ms => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);';
+const HOG = `{ ${PAUSE} const held = []; for (let n = 0; n < 48; n++) { held.push(Buffer.alloc(64 * 1024 * 1024, 1)); pause(100); } pause(20000); process.exit(0); }`;
+const HANG = `{ ${PAUSE} pause(600000); }`;
+const APPLIED = 'MUTANT_APPLIED m', FAILED = `${APPLIED}\n\u2716 FX hook a (1ms)`;
+const CLASSIFY_ROWS = [
+  [{ invalid: 'MEMHOG rss=2.10GB', output: FAILED, status: 1 }, 'INVALID', 'MEMHOG rss=2.10GB'],
+  [{ timedOut: true, output: APPLIED, status: null, signal: 'SIGTERM' }, 'INVALID', 'TIMEOUT'],
+  [{ output: APPLIED, status: 134 }, 'INVALID', 'EXIT 134'],
+  [{ output: FAILED, status: 134 }, 'INVALID', 'EXIT 134'],
+  [{ output: APPLIED, status: null, signal: 'SIGSEGV' }, 'INVALID', 'SIGNAL SIGSEGV'],
+  [{ output: FAILED, status: null, signal: 'SIGSEGV' }, 'INVALID', 'SIGNAL SIGSEGV'],
+  [{ output: APPLIED, status: 1 }, 'INVALID', 'EXIT 1'],
+  [{ output: `${FAILED}\nReferenceError: x`, status: 1 }, 'INVALID', 'BROKEN_MUTANT'],
+  [{ output: 'no marker', status: 0 }, 'INVALID', 'NOT_APPLIED'],
+  [{ output: 'MUTANT_ANCHOR_DRIFT m', status: 3 }, 'ANCHOR_DRIFT', ''],
+  [{ output: FAILED, status: 1 }, 'KILLED', ''],
+  [{ output: FAILED, status: null, signal: 'SIGTERM', stopped: true }, 'KILLED', ''],
+  [{ output: APPLIED, status: 0 }, 'SURVIVED', ''],
+];
+const REAL_CHILDREN = [
+  { label: '3 GB outside the heap is a MEMHOG', mutant: fake('self-hog', HOG), limits: {}, reason: /^MEMHOG rss=/ },
+  // What really blew up: a failed assertion holding the fake DOM, 0.11 to 2.42 GB in 9 s before a line of output. A bare no-remove mutant stays at 0.11 GB.
+  { label: 'a failure that inspects the fake DOM is invalid', mutant: { name: 'self-inspect', file: '/scripts/lib/odin-fx-hook-life-cases.mjs', from: "assert.equal(layer.parentNode === null, true, 'T3: destroy takes it out');", to: "assert.equal(layer, null, 'held');" }, limits: {}, reason: /^(MEMHOG rss=|EXIT 134$)/ },
+  { label: 'an abort is invalid', mutant: fake('self-abort', 'process.abort()'), limits: {}, reason: /^(EXIT 134|SIGNAL SIGABRT)$/ },
+  { label: 'a crash exit is invalid', mutant: fake('self-exit', 'process.exit(7)'), limits: {}, reason: /^EXIT 7$/ },
+  { label: 'a hang is invalid', mutant: fake('self-hang', HANG), limits: { ms: 8000 }, reason: /^TIMEOUT$/ },
+  { label: 'a machine short of memory is invalid', mutant: fake('self-low', HANG), limits: { free: (() => { let calls = 0; return () => (++calls === 1 ? 4 * GB : GB); })() }, reason: /^LOW_MEMORY/ },
+  { label: 'a watchdog that cannot read is invalid', mutant: fake('self-blind', HANG), limits: { rss: async () => null }, reason: /^WATCHDOG_BLIND/ },
+];
+async function selfTest() {
+  const available = freemem();
+  if (available < 6 * GB) { console.log(`NOT_RUN available ${(available / GB).toFixed(2)} GB, needs 6`); return 2; }
+  const results = [];
+  const check = (ok, line) => { console.log(`${ok ? 'ok' : 'FAIL'} ${line}`); results.push(ok); };
+  for (const [child, verdict, reason] of CLASSIFY_ROWS) {
+    const got = classify({ name: 'm' }, child);
+    check(got.verdict === verdict && got.reason === reason, `classify ${JSON.stringify(child)} -> ${got.verdict} ${got.reason}`);
+  }
+  for (const { label, mutant, limits, reason } of REAL_CHILDREN) {
+    let lowest = freemem();
+    const sampler = setInterval(() => { lowest = Math.min(lowest, freemem()); }, 100);
+    const [result] = await runMutants([mutant], () => {}, 1, limits);
+    clearInterval(sampler);
+    check(result.verdict === 'INVALID' && reason.test(result.reason) && lowest >= MIN_FREE_BYTES, `${label}: ${result.verdict} ${result.reason} status=${result.status} signal=${result.signal} peak=${(result.peak / GB).toFixed(2)}GB lowestFree=${(lowest / GB).toFixed(2)}GB`);
+  }
+  const refused = await runMutants([], () => {}, 1, { free: () => GB }).then(() => false, error => error.message.startsWith('LOW_MEMORY'));
+  check(refused, 'a batch under 3 GB does not start');
+  const started = Date.now();
+  await runMutants(Array.from({ length: 3 }, (_, n) => fake(`self-width-${n}`, `{ ${PAUSE} pause(6000); process.exit(7); }`)), () => {}, 8);
+  check(Date.now() - started >= 12000, `eight asked, two run: three 6 s children took ${Date.now() - started} ms`);
+  const [real] = await runMutants(HOOK_MUTANTS.filter(mutant => mutant.name === 'destroy-keeps-layer'), () => {}, 1);
+  check(real.verdict === 'KILLED' && real.peak < MEMHOG_BYTES, `destroy-keeps-layer dies by a case: ${real.verdict} by=${real.by} peak=${(real.peak / GB).toFixed(2)}GB`);
+  const failed = results.filter(ok => !ok).length;
+  console.log(`SELF_TEST ${results.length - failed}/${results.length}`);
+  return failed ? 1 : 0;
+}
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href && process.argv[2] === '--self-test') process.exitCode = await selfTest();
