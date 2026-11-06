@@ -1,0 +1,172 @@
+// Generates ops/ro-stack/dashboard/odin-skill-tables.generated.js from roBrowserLegacy (never hand-copied).
+// Usage:  node scripts/generate-odin-skill-tables.mjs --write   regenerate
+//         node scripts/generate-odin-skill-tables.mjs --check   exit 1 when the committed file is stale
+// Legacy root: ODIN_LEGACY_ROOT, default E:/codex-task-data/upstream/roBrowserLegacy (read-only snapshot, 00018f7).
+// The DB tables are loaded as real modules (registerHooks maps Legacy's 'DB/...' specifiers, stubs EntityManager/DBManager);
+// the hard-coded rules in Engine/MapEngine/Entity.js and Renderer/Entity/Entity{Cast,Dialog}.js are read from the source text.
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { registerHooks } from 'node:module';
+import { join } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const repo = fileURLToPath(new URL('../', import.meta.url));
+const OUTPUT = 'ops/ro-stack/dashboard/odin-skill-tables.generated.js';
+const NAMES = 'docs/ro-asset-index/skills.json';
+const SCOPE = 'scripts/fixtures/odin-fx-scope.json';
+const legacyRoot = (process.env.ODIN_LEGACY_ROOT || 'E:/codex-task-data/upstream/roBrowserLegacy').replaceAll('\\', '/');
+const src = `${legacyRoot}/src`;
+const SOURCES = ['DB/Skills/SkillEffect.js', 'DB/Skills/SkillAction.js', 'DB/Skills/CastAuraRule.js', 'DB/Skills/SkillConst.js',
+  'DB/Skills/SkillUnit.js', 'DB/Skills/SkillUnitConst.js', 'DB/Effects/EffectConst.js', 'DB/Jobs/JobConst.js',
+  'Engine/MapEngine/Entity.js', 'Renderer/Entity/EntityCast.js', 'Renderer/Entity/EntityDialog.js'];
+const sha = bytes => createHash('sha256').update(bytes).digest('hex');
+const fail = message => { throw new Error(`generate-odin-skill-tables: ${message}`); };
+
+function loadLegacy() {
+  const stub = {
+    'Renderer/EntityManager.js': 'export default { get() { return null; } };',
+    'DB/DBManager.js': 'export default { getAttackSlice() { return true; }, isDoram() { return false; }, isMonk() { return false; } };',
+  };
+  registerHooks({
+    resolve(specifier, context, next) {
+      if (Object.hasOwn(stub, specifier)) return { url: `legacy-stub:///${specifier}`, shortCircuit: true };
+      if (/^(DB|Renderer|Engine|Core)\//.test(specifier)) return { url: pathToFileURL(`${src}/${specifier}`).href, shortCircuit: true };
+      return next(specifier, context);
+    },
+    load(url, context, next) {
+      if (url.startsWith('legacy-stub:///')) return { format: 'module', source: stub[url.slice('legacy-stub:///'.length)], shortCircuit: true };
+      if (url.startsWith(pathToFileURL(src).href)) {
+        return { format: 'module', source: readFileSync(fileURLToPath(url), 'utf8'), shortCircuit: true };
+      }
+      return next(url, context);
+    },
+  });
+  const load = async path => (await import(pathToFileURL(`${src}/${path}`).href));
+  return load;
+}
+
+// Functions cannot be serialized; the cue layer must not guess what they return.
+const plain = value => typeof value === 'function' ? '<function>' :
+  Array.isArray(value) ? value.map(plain) :
+  value && typeof value === 'object' ? Object.fromEntries(Object.entries(value).map(([key, child]) => [key, plain(child)])) : value;
+
+function block(text, start, open, close, what) {
+  const from = text.indexOf(start);
+  if (from < 0) fail(`${what}: anchor not found: ${start}`);
+  const to = text.indexOf(close, from + start.length);
+  if (to < 0) fail(`${what}: end not found`);
+  return text.slice(from + start.length, to);
+}
+
+function chainOf(fn) {
+  const entity = { ACTION: new Proxy({}, { get: (_, name) => String(name) }) };
+  const chain = [];
+  for (let step = fn(entity, 0, {}); step && chain.length < 16; step = step.next) chain.push(step.action);
+  return chain;
+}
+
+export async function build() {
+  const load = loadLegacy();
+  const [{ default: SK }, { default: SkillEffect }, { default: SkillAction }, aura, { default: EC }, unitModule, { default: SU }] = await Promise.all([
+    load('DB/Skills/SkillConst.js'), load('DB/Skills/SkillEffect.js'), load('DB/Skills/SkillAction.js'),
+    load('DB/Skills/CastAuraRule.js'), load('DB/Effects/EffectConst.js'), load('DB/Skills/SkillUnit.js'), load('DB/Skills/SkillUnitConst.js'),
+  ]);
+  const entityText = readFileSync(`${src}/Engine/MapEngine/Entity.js`, 'utf8');
+  const castText = readFileSync(`${src}/Renderer/Entity/EntityCast.js`, 'utf8');
+  const dialogText = readFileSync(`${src}/Renderer/Entity/EntityDialog.js`, 'utf8');
+  const skillId = name => Object.hasOwn(SK, name) ? SK[name] : fail(`unknown SkillId.${name}`);
+  const effectId = name => Object.hasOwn(EC, name) ? EC[name] : fail(`unknown EffectConst.${name}`);
+
+  // Entity.js:60-89 exclusion list.
+  const exclude = [...block(entityText, 'const SkillNameDisplayExclude = [', '[', '];', 'exclude').matchAll(/SkillId\.(\w+)/g)]
+    .map(match => skillId(match[1])).sort((a, b) => a - b);
+
+  // Entity.js onEntityCastSkill: element -> aura effect switch and the hard-coded Auto Counter bar.
+  const cast = block(entityText, 'function onEntityCastSkill(pkt) {', '{', '\nfunction onEntityCastCancel', 'cast');
+  const ringDefault = /effectId: EffectConst\.(EF_\w+), \/\/ Default/.exec(cast) ?? fail('ring default');
+  const ringSwitch = block(cast, 'switch (pkt.property) {', '{', '\n\t\t}', 'ring switch');
+  const elements = Object.fromEntries([...ringSwitch.matchAll(/case (\d+):\s*EF_Init_Par\.effectId = EffectConst\.(EF_\w+);/g)]
+    .map(match => [match[1], effectId(match[2])]));
+  if (Object.keys(elements).length !== 10) fail(`element switch parsed ${Object.keys(elements).length} cases, expected 10`);
+  const counter = /pkt\.SKID == SkillId\.(\w+)\) \{\s*srcEntity\.cast\.set\((\d+)\)/.exec(cast) ?? fail('auto counter');
+  const lockon = /effectId: EffectConst\.(EF_LOCKON),/.exec(cast) ?? fail('lockon');
+  const sample = /effectId: EffectConst\.(EF_GROUNDSAMPLE),/.exec(cast) ?? fail('ground sample');
+  const cancel = /function onEntityCastCancel[\s\S]*?\[([\d, ]+)\]/.exec(entityText) ?? fail('cancel list');
+  const bar = { width: Number(/canvas\.width = (\d+);/.exec(castText)?.[1]), height: Number(/canvas\.height = (\d+);/.exec(castText)?.[1]),
+    color: /this\.color = color \|\| '(#[0-9A-Fa-f]{6})'/.exec(castText)?.[1] };
+  if (!bar.width || !bar.height || !bar.color) fail('cast bar constants');
+  const dialogMs = Number(/Remove next[\s\S]*?\}\.bind\(this\),\s*(\d+)/.exec(dialogText)?.[1]) || fail('dialog ms');
+
+  const effects = {};
+  for (const [id, entry] of Object.entries(SkillEffect)) effects[id] = plain(entry);
+  const actions = {};
+  const actionDefaults = {};
+  for (const [key, fn] of Object.entries(SkillAction)) {
+    const value = fn === false ? false : chainOf(fn);
+    // Legacy writes SkillAction[SK.<missing>] for a few ids; JS turns that into the key "undefined" - not a skill, dropped.
+    if (/^\d+$/.test(key)) actions[key] = value; else if (/^DEFAULT/.test(key)) actionDefaults[key] = value;
+    else if (key !== 'undefined') fail(`unexpected SkillAction key ${key}`);
+  }
+  const units = {};
+  for (const [kind, value] of Object.entries(unitModule.default)) units[kind] = [value].flat();
+  const unitFallback = {};
+  for (const [kind, value] of Object.entries(unitModule.SkillUnitFallback)) unitFallback[kind] = [value].flat();
+
+  const skills = JSON.parse(readFileSync(join(repo, NAMES), 'utf8')).entries;
+  const names = {};
+  for (const entry of skills) {
+    if (!/\p{Script=Han}/u.test(entry.zhHantName ?? '')) fail(`skill ${entry.skillId} has no Chinese name`);
+    names[entry.skillId] = entry.zhHantName;
+  }
+  const scope = JSON.parse(readFileSync(join(repo, SCOPE), 'utf8')).effectIds.map(String).sort((a, b) => a - b);
+
+  return {
+    schema: 'odin-skill-tables/1',
+    constants: {
+      castBar: { ...bar, autoCounter: { skillId: skillId(counter[1]), ms: Number(counter[2]) } },
+      dialogMs,
+      lockOnEffectId: effectId(lockon[1]), groundSampleEffectId: effectId(sample[1]),
+      ringDefaultEffectId: effectId(ringDefault[1]),
+      noElementAuraRanges: aura.NO_ELEMENT_AURA_RANGES,
+      castCancelEffectIds: cancel[1].split(',').map(Number),
+    },
+    elements, exclude, effects, actions, actionDefaults, units, unitFallback, names, fxScope: scope,
+    counts: { effects: Object.keys(effects).length, actions: Object.keys(actions).length, exclude: exclude.length,
+      units: Object.keys(units).length, names: Object.keys(names).length, fxScope: scope.length },
+  };
+}
+
+export function render(tables, hashes) {
+  const body = JSON.stringify(tables, null, 1).replaceAll('<', '\\u003c');
+  return `// GENERATED by scripts/generate-odin-skill-tables.mjs --write. Do not edit.
+// Source: roBrowserLegacy 00018f7 (ODIN_LEGACY_ROOT), names docs/ro-asset-index/skills.json, scope scripts/fixtures/odin-fx-scope.json.
+// Regenerate: node scripts/generate-odin-skill-tables.mjs --write   (stale check: --check)
+// Source sha256: ${hashes.map(([path, hash]) => `${path}=${hash.slice(0, 16)}`).join(' ')}
+(() => {
+  'use strict';
+  const freeze = value => {
+    if (value && typeof value === 'object') {
+      for (const child of Object.values(value)) freeze(child);
+      Object.freeze(value);
+    }
+    return value;
+  };
+  globalThis.roOdinSkillTables = freeze(${body});
+})();
+`;
+}
+
+async function main(argv) {
+  const mode = argv.includes('--write') ? 'write' : argv.includes('--check') ? 'check' : null;
+  if (!mode) { console.error('usage: generate-odin-skill-tables.mjs --write | --check'); return 2; }
+  if (!existsSync(`${src}/DB/Skills/SkillEffect.js`)) { console.error(`Legacy source missing: ${src} (set ODIN_LEGACY_ROOT)`); return 2; }
+  const inputs = [...SOURCES.map(path => [path, readFileSync(`${src}/${path}`)]), [NAMES, readFileSync(join(repo, NAMES))], [SCOPE, readFileSync(join(repo, SCOPE))]];
+  const text = render(await build(), inputs.map(([path, bytes]) => [path, sha(bytes)]));
+  const target = join(repo, OUTPUT);
+  if (mode === 'write') { writeFileSync(target, text); console.log(`wrote ${OUTPUT}`); return 0; }
+  if (!existsSync(target) || readFileSync(target, 'utf8') !== text) { console.error(`STALE: ${OUTPUT}; run node scripts/generate-odin-skill-tables.mjs --write`); return 1; }
+  console.log('odin-skill-tables up to date');
+  return 0;
+}
+
+if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) process.exitCode = await main(process.argv.slice(2));
