@@ -280,11 +280,10 @@ export function filmStage(scene, {film, timing: T, ambient = 'pre-shock', music 
     const t = now, box = {w: video.clientWidth, h: video.clientHeight}, {w, h} = coverSize(box, {w: video.videoWidth, h: video.videoHeight}), [px, py] = positionOf(video);
     const left = (box.w - w) * px / 100, top = (box.h - h) * py / 100, k = shockWeight(t, T, video.duration), [ix, iy] = focus?.idle ?? [0.5, 0.5], [sx, sy] = focus?.shock ?? [0.5, 0.5];
     if (!reacting) {   // under a reaction the film and the clip stand where the tap found them
-      const cam = portraitCamera(t, T, contained ? WHOLE_REST : COVER_REST), dx = cam.dx * w, dy = cam.dy * w;
-      const scale = contained && t < T.shockAt ? cam.scale : Math.max(cam.scale, 1 + 2 * Math.max(Math.abs(dx) / box.w, Math.abs(dy) / box.h));   // the shake never bares an edge of a covering frame
+      const cam = portraitCamera(t, T, contained ? WHOLE_REST : COVER_REST);
       cameraOn = true;
       video.style.transformOrigin = left + (ix + (sx - ix) * k) * w + 'px ' + (top + (iy + (sy - iy) * k) * h) + 'px';
-      video.style.transform = 'translate(' + dx + 'px, ' + dy + 'px) scale(' + scale + ')';
+      video.style.transform = 'translate(' + cam.dx * w + 'px, ' + cam.dy * w + 'px) scale(' + cam.scale + ')';
       flash.style.opacity = cam.flash.toFixed(3);
     }
     if (fxContext) {

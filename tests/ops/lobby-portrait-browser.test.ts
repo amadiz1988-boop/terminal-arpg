@@ -454,7 +454,7 @@ const MUTATIONS: Array<[string, string, string, string, Check]> = [
   ['a tap in the greeting still reacts', '/film-stage.mjs', 'if (T.idleEnd !== undefined && !(video.currentTime < T.idleEnd)) return false;', '', 'greeting'],
   ['the registry drops idleEnd', '/lobby-npc-registry.mjs', '...(finite(tl.idleEnd) && tl.idleEnd > 0 && tl.idleEnd <= tl.shockAt ? {idleEnd: tl.idleEnd} : {})', '', 'greeting'],
   ['a tap beside the frame counts as the nearest edge', '/film-stage.mjs', 'const hit = at && reactions.find(', "if (at) at[0] = Math.max(0, at[0]);\n    const hit = at && reactions.find(", 'edge'],
-  ['no camera on the film', '/film-stage.mjs', "video.style.transform = 'translate(' + dx + 'px, ' + dy + 'px) scale(' + scale + ')';", '', 'shock'],
+  ['no camera on the film', '/film-stage.mjs', "video.style.transform = 'translate(' + cam.dx * w + 'px, ' + cam.dy * w + 'px) scale(' + cam.scale + ')';", '', 'shock'],
   ['the punch does not decay', '/film-stage.mjs', 'const punch = 1 + (cam.scale - 1) * settle', 'const punch = 1.16 + 0 * settle', 'shock'],
   ['no flash', '/film-stage.mjs', 'flash.style.opacity = cam.flash.toFixed(3);', '', 'shock'],
   ['the UI is not hidden', '/lobby-stage.mjs', "body.classList.toggle('lobby-shock-hide', hidden);", '', 'shock'],

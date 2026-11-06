@@ -229,7 +229,7 @@ describe('a portrait film without a cutout: the shock comes from the stage', () 
   });
   it('the shake moves the element and never bares a covering edge', () => {
     const {video, at} = mount();
-    for (const t of [12.21, 12.25, 12.3, 13, 13.5, 14, 16, 18.1]) {
+    for (const t of [3, 6, 9, 11.9, 12.21, 12.25, 12.3, 13, 13.5, 14, 16, 18.1, 18.5, 18.9]) {
       at(t);
       const [dx, dy] = shiftOf(video), s = scaleOf(video);
       expect((s - 1) * 390 / 2).toBeGreaterThanOrEqual(Math.abs(dx) - 1e-9);
@@ -261,10 +261,11 @@ describe('a portrait film without a cutout: the shock comes from the stage', () 
     expect(ctx.counts.drawImage ?? 0).toBe(0); expect(ctx.counts.arc ?? 0).toBe(0);
     at(18.3); expect(calls.at(-1)).toEqual([false, false]);
     reduced = false; at(3); expect(video.style.transform).not.toBe('');
+    const before = ctx.counts.clearRect;
     reduced = true; at(4);
     expect(video.style.transform).toBe(''); expect(video.style.transformOrigin).toBe('');
+    expect(ctx.counts.clearRect).toBe(before + 1);   // what the last frame drew is wiped once
     const clears = ctx.counts.clearRect, draws = ctx.counts.drawImage;
-    expect(clears).toBeGreaterThan(0);
     at(5); expect(ctx.counts.clearRect).toBe(clears); expect(ctx.counts.drawImage).toBe(draws);
   });
 });
@@ -338,6 +339,13 @@ describe('drawFilmFx: film_lobby.py on one canvas, with a ceiling on one frame\'
     drawFilmFx(ctx, {W: 390, H: 844, t: 1, T: TIMING, cx: 0, cy: 0, theme: FX_THEME, sprites});
     expect(used.main + used.white).toBe(80);
     expect(used.main / 80).toBeGreaterThan(0.55); expect(used.main / 80).toBeLessThan(0.85);
+  });
+  it('the motes fade out over the 0.4 s before the shock and back in after the return', () => {
+    const alphaAt = (t: number) => { const ctx = recorder(); let alpha = 0; ctx.drawImage = () => { alpha = ctx.globalAlpha as number; }; drawFilmFx(ctx, {W: 390, H: 844, t, T: TIMING, cx: 0, cy: 0, theme: FX_THEME, sprites}); return alpha; };
+    expect(alphaAt(11)).toBe(1);
+    expect(alphaAt(11.8)).toBeCloseTo(0.5, 9);
+    expect(alphaAt(18.5)).toBeCloseTo(0.5, 9);
+    expect(alphaAt(18.8)).toBe(1);
   });
   it('the stage colours its sprite from fxTheme and leaves the old films alone', () => {
     const {part} = mount({fxTheme: {main: [1, 2, 3], accent: [4, 5, 6]}});
