@@ -288,6 +288,8 @@ export async function openSightPage({storedOpen = false, sendFull = true, eyeInF
       else await until('stream up', () => viewers.size > 0);
       await page.locator('#game .tabs > button[data-tab="hunt"]').click();
       await page.locator('#odinEyeToggle').waitFor({state:'visible'});
+      // Entering replaces the login stream, and the gate above can pass before the new one is up: a push before that reaches nobody. A marker carries no state.
+      await until('stream live', () => { write('combat', {marker:++marker,cid:-1}); return evaluate(() => globalThis.__sightProbe.marker > 0); });
       // The load reruns (#579): the same conditional waits must hold with the page's CPU slowed down from here on.
       if (process.env.ODIN_SIGHT_CPU) await (await context.newCDPSession(page)).send('Emulation.setCPUThrottlingRate', {rate: Number(process.env.ODIN_SIGHT_CPU)});
     },
