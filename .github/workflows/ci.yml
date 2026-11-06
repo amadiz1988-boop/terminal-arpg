@@ -230,7 +230,9 @@ jobs:
       && (github.event_name == 'push' || (needs.fast.result == 'success' && needs.fast.outputs.mode == 'full')) }}
     runs-on: [self-hosted, g211-web]
     # 11 successful runs/lane: a p99 1429s, b 1956s; same formula, slower lane -> 55min.
-    timeout-minutes: 55
+    # 11/06: lane a grew to 39-51 min (11/05 runs) and main 5bec5e7b / PR #564 hit 55 min (notify 1/2 ~28-33 min,
+    # vitest 2/2 811s -> 1399s under host load), so every lane a was being cancelled. 80 min until the lanes are rebalanced.
+    timeout-minutes: 80
     strategy:
       fail-fast: false
       matrix:
