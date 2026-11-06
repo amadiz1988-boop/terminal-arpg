@@ -70,7 +70,7 @@ export function page() {
   };
   return {ctx,document,log,button,options,calls,timeline,state,step,send,element,failedImages,damageLog,prefs,
     damageNumbers:() => [damageLog,...win.children].flatMap(e => e.children).filter(n => n.dataset.damageText && n.style.visibility!=='hidden'),
-    subscriptions:() => subscriptions-damageSubscriptions,
+    subscriptions:() => subscriptions-damageSubscriptions,pendingFrames:() => frames.size,
     showcase,preparations:() => preparations,eye:() => eye,resize:() => observers.forEach(o => o.fn([])),visibility:() => listeners.get('visibilitychange')?.(),time:() => time,
     mountScene:async scene => {eye=mount({...options,scene});await settle();return eye;},
     async compose(importModule) {

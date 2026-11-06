@@ -1,5 +1,6 @@
 // G8L-211 W3：從台版客戶端（GRF 拆包）的 ACT 抽出聲音事件，並核對 R6/R8/R9/R10 的 wav 是否在 GRF。
 // 用法：RO_CLIENT_FULL=<ro-client-full 資料夾（含 MANIFEST.csv 與 extract/raw）> node scripts/generate-ro-act-sounds.mjs --write|--check
+// 怪物 manifest 預設 public/ro/client/monsters/manifest.json；測試可設 RO_CLIENT_MONSTER_MANIFEST。缺檔即失敗，不靜默略過。
 // 產生物（只准本腳本 --write，不手改）：
 //   docs/ro-asset-index/mob-act-sounds.json  怪物 attack/hurt/die 的 ACT 聲音事件
 //   docs/ro-asset-index/body-act-atk.json    職業身體 ACT 的 ATTACK1/2/3 聲音（atk）格號＋R23 人聲普查
@@ -21,6 +22,11 @@ import { BODY_ATTACK_MOTIONS, MONSTER_MOTIONS, actCategory, isVoiceSound, motion
 const repo = join(import.meta.dirname, '..');
 const mode = process.argv[2];
 if (!['--write', '--check'].includes(mode)) throw new Error('用法：--write 或 --check');
+const clientManifestPath = process.env.RO_CLIENT_MONSTER_MANIFEST
+  || join(repo, 'public/ro/client/monsters/manifest.json');
+if (!existsSync(clientManifestPath)) {
+  throw new Error(`missing client monster manifest: ${clientManifestPath}`);
+}
 const clientRoot = process.env.RO_CLIENT_FULL;
 if (!clientRoot) throw new Error('RO_CLIENT_FULL is required（ro-client-full 資料夾）');
 
@@ -67,24 +73,21 @@ for (const entry of monsters) {
 
 // S8：monsters.json 只有既有 127 筆帶 ACT 路徑。全量清單在 client manifest，
 // 聲音仍用該怪自己的 ACT（同一套 motionsOf），不借別隻。已在索引裡的不重覆。
-const clientManifestPath = join(repo, 'public/ro/client/monsters/manifest.json');
-if (existsSync(clientManifestPath)) {
-  const clientManifest = JSON.parse(readFileSync(clientManifestPath, 'utf8'));
-  const extra = Object.values(clientManifest)
-    .filter((entry) => entry?.source?.act && entry.mobId != null && !mobEntries[entry.mobId])
-    .sort((a, b) => a.mobId - b.mobId);
-  for (const entry of extra) {
-    const winners = (byPath.get(entry.source.act.split('/').join('\\').toLowerCase()) ?? [])
-      .filter((row) => row.sha === entry.source.actSha256);
-    if (!winners.length) { mobProblems.push(`${entry.mobId} ${entry.source.act}`); continue; }
-    const act = loadAct(winners[0]);
-    mobEntries[entry.mobId] = {
-      aegisName: entry.aegisName,
-      act: entry.source.act,
-      actSha256: entry.source.actSha256,
-      ...motionsOf(act, MONSTER_MOTIONS),
-    };
-  }
+const clientManifest = JSON.parse(readFileSync(clientManifestPath, 'utf8'));
+const extra = Object.values(clientManifest)
+  .filter((entry) => entry?.source?.act && entry.mobId != null && !mobEntries[entry.mobId])
+  .sort((a, b) => a.mobId - b.mobId);
+for (const entry of extra) {
+  const winners = (byPath.get(entry.source.act.split('/').join('\\').toLowerCase()) ?? [])
+    .filter((row) => row.sha === entry.source.actSha256);
+  if (!winners.length) { mobProblems.push(`${entry.mobId} ${entry.source.act}`); continue; }
+  const act = loadAct(winners[0]);
+  mobEntries[entry.mobId] = {
+    aegisName: entry.aegisName,
+    act: entry.source.act,
+    actSha256: entry.source.actSha256,
+    ...motionsOf(act, MONSTER_MOTIONS),
+  };
 }
 
 // ── 身體 ──
