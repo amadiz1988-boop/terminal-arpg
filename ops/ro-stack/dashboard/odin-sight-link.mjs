@@ -14,6 +14,8 @@ export const HOLD_MAX_BYTES = 512 * 1024, HOLD_MAX_ITEMS = 4096, HOLD_WAIT_MS = 
 // M57: one open intent costs at most 3 requests. A failed request waits 1 s (Native's window is a fixed second), and one that brought no base
 // within 5 s counts as failed. Past that the eye closes and says so.
 export const REQUEST_MAX_ATTEMPTS = 3, REQUEST_RETRY_GAP_MS = 1000, REQUEST_SETTLE_MS = 5000, GAVE_UP_CODE = 'ODIN_EYE_UNAVAILABLE';
+// M57: Native closing an eye the player still wants asks again at most 3 times a minute, whatever those requests answered. Past that the eye closes and says so.
+export const REASK_MAX = 3, REASK_WINDOW_MS = 60000;
 const RATE_LIMITED = 'ODIN_EYE_RATE_LIMITED';
 const TRACE_LIMIT = 16;
 const encoder = new TextEncoder();
@@ -23,7 +25,7 @@ export function createOdinSightLink({ charId, viewerToken, ready, closeView, cha
   let held = [], heldBytes = 0, heldItems = 0, holdTimer = null;
   let sentOn = null, lastSentAt = -Infinity, desired = null, sendTimer = null;
   // The one request the page is waiting on: an on until its base arrives, an off until its receipt.
-  let request = null, requestTimer = null, attempts = 0;
+  let request = null, requestTimer = null, attempts = 0, reasks = 0, reaskWindowFrom = -Infinity;
   const counts = { hold_dropped: 0, hold_oversize: 0, hold_expired: 0, request_gave_up: 0 }, traced = { ...counts };
   const marked = new Set();
 
@@ -145,20 +147,32 @@ export function createOdinSightLink({ charId, viewerToken, ready, closeView, cha
     notify(final ? code : GAVE_UP_CODE);
     if (nativeEye === true) requestSend(false);
   }
-  // Native closed the eye, or the page stopped asking: the same local close. keepIntent: the player did not ask for this, so the stored intent stays.
-  function closeLocally(keepIntent = false) {
+  // Native closed the eye, or the page stopped asking: the same local close. Only the player's own close clears the stored intent.
+  function closeLocally() {
     wanted = false;
     cancelSend();
     clearRequest();
     destroySession();
-    closeView(keepIntent);
+    closeView();
   }
   // A Native close counts at any time. Native answers an on with its receipt first (process_odin_eye), so before that receipt the close may be
-  // older than the on: the picture still follows Native, and only the player's intent waits for the request to finish.
+  // older than the on: the picture still follows Native, and the request already out decides what comes next.
+  // After the receipt it is Native's current state, not the player's choice (a new owner never inherits the eye, sight-contract.md §6.1): ask again.
   function nativeClosed() {
+    nativeEye = false; // An end frame says so before the eye delta does.
     if (request?.on === true && !request.answered) { session?.applyState({ eye: { on: false } }); return; }
-    sentOn = false;
-    closeLocally(true);
+    const at = performance.now();
+    if (at - reaskWindowFrom >= REASK_WINDOW_MS) { reaskWindowFrom = at; reasks = 0; }
+    if (reasks >= REASK_MAX) {
+      mark('request_gave_up');
+      closeLocally();
+      notify(GAVE_UP_CODE);
+      return;
+    }
+    reasks += 1;
+    destroySession();
+    buildSession();
+    requestSend(true);
   }
   const unsubscribe = commands?.subscribe?.((command) => {
     if (command?.action !== 'odin_eye') return;
@@ -175,7 +189,7 @@ export function createOdinSightLink({ charId, viewerToken, ready, closeView, cha
     setWanted(on) {
       if (on === wanted) return;
       wanted = on;
-      attempts = 0;
+      attempts = 0; reasks = 0; reaskWindowFrom = -Infinity;
       if (on) {
         buildSession();
         // Still on at Native and no off on the way: only the base is missing, and the request below brings it.
@@ -229,7 +243,7 @@ export function createOdinSightLink({ charId, viewerToken, ready, closeView, cha
       cancelSend();
       clearRequest();
       destroySession();
-      sentOn = null; nativeEye = null; attempts = 0;
+      sentOn = null; nativeEye = null; attempts = 0; reasks = 0; reaskWindowFrom = -Infinity;
     },
     // Called from the eye's existing rAF. S11 consumes no cue (combat-timeline schedules numbers and sound), but undrained cues would fill the queue.
     tick(t) {
@@ -245,7 +259,7 @@ export function createOdinSightLink({ charId, viewerToken, ready, closeView, cha
     accepting: () => session !== null,
     isOpen: () => session?.isOpen() === true,
     diagnostics: () => ({ wanted, session: session !== null, held: held.length, heldBytes, heldItems, holding: holdTimer !== null,
-      sentOn, nativeEye, lossy, request: request === null ? null : { on: request.on, answered: request.answered }, attempts, ...counts, result: session?.diagnostics().result ?? null }),
+      sentOn, nativeEye, lossy, request: request === null ? null : { on: request.on, answered: request.answered }, attempts, reasks, ...counts, result: session?.diagnostics().result ?? null }),
     destroy() {
       unsubscribe?.();
       cancelSend();

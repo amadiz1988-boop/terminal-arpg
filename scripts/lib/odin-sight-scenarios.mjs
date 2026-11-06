@@ -510,7 +510,7 @@ export const SCENARIOS = [
     assert.equal(await s.isOpen(), false);
     await linkDead(s);
     assert.equal(await s.notice(), '角色目前不在地圖上，無法打開奧丁之眼');
-    assert.equal(await s.evaluate(() => localStorage.getItem('ghostIsland.odinEye.open')), '0');
+    assert.equal(await s.evaluate(() => localStorage.getItem('ghostIsland.odinEye.open')), '1', 'only the player clears the intent');
     s.eye(false);
     await s.settled();
     assert.equal(s.posts.length, 1);
@@ -552,22 +552,27 @@ export const SCENARIOS = [
     await s.settled();
     assert.equal((await s.diag()).wanted, true);
   }},
-  {name: 'M51 Native eye off closes locally and tells Native nothing', deps: 'eye:later', async run(s) {
+  {name: 'M51 Native eye off closes the picture and asks Native once, never an off', deps: 'eye:later', async run(s) {
     await s.openEye([mob(100)]);
     s.eye(false);
-    await s.until('closed', async () => (await s.eyeState()).open === false);
-    assert.equal(await s.isOpen(), false);
-    await linkDead(s);
+    await s.until('picture closed', async () => (await s.isOpen()) === false);
+    assert.equal((await s.view()).open, false);
+    assert.deepEqual((await s.view()).ids, []);
+    await s.waitPosts(2);
+    assert.equal(s.posts[1].on, true);
     await s.settled();
-    assert.equal(s.posts.length, 1);
+    assert.equal(s.posts.length, 2);
   }},
-  {name: 'Native end frame closes locally and tells Native nothing', deps: 'base:end', async run(s) {
+  {name: 'Native end frame closes the picture and asks Native once, never an off', deps: 'base:end', async run(s) {
     await s.openEye();
     s.end(1, 'GONE');
-    await s.until('closed', async () => (await s.eyeState()).open === false);
-    assert.equal(await s.isOpen(), false);
+    await s.until('picture closed', async () => (await s.isOpen()) === false);
+    assert.equal((await s.view()).open, false);
+    await s.waitPosts(2);
+    assert.equal(s.posts[1].on, true);
+    s.eye(false);
     await s.settled();
-    assert.equal(s.posts.length, 1);
+    assert.equal(s.posts.length, 2, 'the eye off behind the end frame asks nothing more');
   }},
   {name: 'an eye off older than the latest on does not close it', deps: 'eye:reordered', clock: true, async run(s) {
     await clockAhead(s);
@@ -597,8 +602,12 @@ export const SCENARIOS = [
     s.base(0);
     await s.waitOpen();
     await s.settled();
-    s.eye(false); // After the receipt it is real.
-    await s.until('closed', async () => (await s.eyeState()).open === false);
+    s.eye(false); // After the receipt it is real: Native's state, and the intent asks again.
+    await s.until('picture closed', async () => (await s.isOpen()) === false);
+    await s.page.clock.runFor(500);
+    await s.waitPosts(4);
+    assert.equal(s.posts[3].on, true);
+    assert.equal((await s.diag()).wanted, true);
   }},
   // --- M58 full; §6-1.
   {name: 'section6-1 full without eye changes nothing, open or waiting', deps: 'full:missing-eye', async run(s) {
