@@ -398,10 +398,10 @@ export function filmStage(scene, {film, timing: T, ambient = 'pre-shock', music 
       if (next !== focusPoint) { focusPoint = next; placeFocus(); }
     }
     if (filmStuck && video.currentTime !== stuckAt) filmStuck = false;
-    const stepBack = inShock && !filmStuck;
-    if (stepBack !== shockWindow) { shockWindow = stepBack; onShockWindow?.(stepBack); }
+    if (filmStuck) { if (shockWindow) { shockWindow = false; onShockWindow?.(false); } }
+    else if (inShock !== shockWindow) { shockWindow = inShock; onShockWindow?.(inShock); }
     const hide = impactOn() && !filmStuck && time >= T.hitAt && time < T.shockEnd;
-    if (hide !== uiHidden) { uiHidden = hide; onShockWindow?.(stepBack, hide); }
+    if (hide !== uiHidden) { uiHidden = hide; onShockWindow?.(shockWindow, hide); }
   };
   if (focus || onShockWindow) {
     const read = () => followFocus(video.currentTime, false);
