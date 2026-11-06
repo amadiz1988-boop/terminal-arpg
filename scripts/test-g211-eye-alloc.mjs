@@ -2,21 +2,28 @@
 // No browser, no rAF measurement, no heap probe. Every case runs the product modules unchanged through their public entries.
 // RATCHET: main allocates; each counter is pinned to scripts/fixtures/odin-eye-alloc-baseline.json and may only go DOWN.
 // A rise fails (new allocation); a fall also fails until the baseline is lowered (ODIN_ALLOC_WRITE=1), so wins are locked in.
+// A justified rise (new legitimate per-frame drawing) is written with ODIN_ALLOC_WRITE=1 ODIN_ALLOC_INCREASE_REASON="<sentence, PR #n>";
+// the reason lands in baseline.increases and the ceiling follows it. A rise without a reason stays red.
 // ODIN_ALLOC_TARGET=1 asserts the end state (PLAN 5.0: zero builtin allocations, <= 4096 B equivalents) and is red on main by design.
 // LIMIT (PLAN R4): counters see builtin/host calls only; the lint lists literals, closures and templates; V8 double boxing is not provable here.
 import assert from 'node:assert/strict';
 import test, { after } from 'node:test';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import vm from 'node:vm';
+import { pathToFileURL, fileURLToPath } from 'node:url';
 import { types } from 'node:util';
 import { mountFx, realData, settled, image, typedGl } from './lib/odin-fx-fixture.mjs';
+import { reasonProblem, compare, ledgerProblems, planWrite, keyOf, REASON_MIN } from './lib/odin-eye-alloc-ratchet.mjs';
 import { createAllocMeter, categoryOf, BYTES } from './lib/odin-eye-alloc-meter.mjs';
 import { scanFrameAllocations, groupFindings, bytesOfKind, ALLOCATING_CALLS, KIND_CATEGORY } from './lib/odin-eye-alloc-lint.mjs';
 import { createDamageFxView } from '../ops/ro-stack/dashboard/damage-fx-view.mjs';
 import { createOdinCombatView } from '../ops/ro-stack/dashboard/odin-combat-view.mjs';
 import { sampleOdinScene } from '../ops/ro-stack/dashboard/odin-combat-scene.mjs';
 
-const BASELINE = new URL('./fixtures/odin-eye-alloc-baseline.json', import.meta.url);
+const BASELINE = process.env.ODIN_ALLOC_BASELINE ? pathToFileURL(process.env.ODIN_ALLOC_BASELINE) : new URL('./fixtures/odin-eye-alloc-baseline.json', import.meta.url);
 const DASH = '../ops/ro-stack/dashboard/';
 const TARGET = process.env.ODIN_ALLOC_TARGET === '1', WRITE = process.env.ODIN_ALLOC_WRITE === '1', INIT = process.env.ODIN_ALLOC_INIT === '1';
 const STEADY_BYTES = 4096, CUE_BYTES = 4096 + 8192; // PLAN 5.0 T-STEADY / T-CUE (the cue allowance is a proposal, not a measurement)
@@ -103,29 +110,18 @@ function ratchet(name, measured, { zero = true, bytes = STEADY_BYTES } = {}) {
     assert.ok(now.bytes <= bytes, `${name}: ${now.bytes} B equivalent > ${bytes}`);
     return;
   }
-  const base = stored.baseline[name], main = stored.main[name];
+  const base = stored.baseline[name], ceiling = stored.ceiling?.[name];
   assert.ok(base, `${name}: no baseline recorded`);
-  const rose = [], fell = [];
-  for (const k of new Set([...Object.keys(now.counts), ...Object.keys(base.counts)])) {
-    const a = now.counts[k] ?? 0, b = base.counts[k] ?? 0, ceiling = main.counts[k] ?? 0;
-    if (b > ceiling) rose.push(`${k}: baseline ${b} is above the main measurement ${ceiling}`);
-    if (a > b) rose.push(`${k}: ${a} > baseline ${b}`);
-    if (a < b) fell.push(`${k}: ${a} < baseline ${b}`);
-  }
-  if (now.bytes > base.bytes) rose.push(`bytes: ${now.bytes} > baseline ${base.bytes}`);
-  if (now.bytes < base.bytes) fell.push(`bytes: ${now.bytes} < baseline ${base.bytes}`);
-  assert.deepEqual(rose, [], `${name}: new per-frame allocation (ratchet only goes down)`);
+  assert.ok(ceiling, `${name}: no ceiling recorded`);
+  const { rose, fell } = compare(now, base, ceiling);
+  assert.deepEqual(rose, [], `${name}: new per-frame allocation (ratchet only goes down; a justified rise: ODIN_ALLOC_WRITE=1 ODIN_ALLOC_INCREASE_REASON="<sentence, PR #n>")`);
   assert.deepEqual(fell, [], `${name}: improved, lower the baseline (ODIN_ALLOC_WRITE=1) so it cannot come back`);
 }
 after(() => {
   if (!WRITE) return;
-  const next = INIT ? { mainHead: process.env.ODIN_ALLOC_HEAD, main: results, baseline: results } : { ...stored, baseline: { ...stored.baseline } };
-  if (!INIT) for (const [name, now] of Object.entries(results)) {
-    const base = stored.baseline[name] ?? now;
-    for (const k of Object.keys(now.counts)) assert.ok(now.counts[k] <= (base.counts[k] ?? 0), `${name}.${k} rose; the baseline never goes up`);
-    assert.ok(now.bytes <= base.bytes, `${name} bytes rose; the baseline never goes up`);
-    next.baseline[name] = now;
-  }
+  const date = process.env.ODIN_ALLOC_DATE ?? new Date().toISOString().slice(0, 10);
+  const next = INIT ? { mainHead: process.env.ODIN_ALLOC_HEAD, main: results, ceiling: results, baseline: results, increases: [] }
+    : planWrite(stored, results, { reason: process.env.ODIN_ALLOC_INCREASE_REASON, date });
   writeFileSync(BASELINE, JSON.stringify(next, null, 2) + '\n');
 });
 
@@ -581,4 +577,191 @@ void test('lint contract: the frame path allocates nothing outside the allowance
   const groups = groupFindings(findings.filter(f => !ALLOW.has(f.key)));
   const bytes = findings.filter(f => !ALLOW.has(f.key)).reduce((sum, f) => sum + f.bytes, 0);
   ratchet('S-L', { counts: groups, bytes });
+});
+
+// ---------- increase ledger (R2): a justified rise needs a recorded reason ----------
+const REASON = 'cast bar and shout text are new per-frame drawing, PR #4242';
+const clone = value => JSON.parse(JSON.stringify(value));
+const fresh = () => {
+  const main = { 'S-X': { counts: { 'Array.map': 2, 'ctx.createLinearGradient': 1 }, bytes: 100 } };
+  return { mainHead: 'abc', main, ceiling: clone(main), baseline: clone(main), increases: [] };
+};
+const measured = (counts, bytes = 100) => ({ 'S-X': { counts, bytes } });
+const write = (stored, results, ...reason) => planWrite(stored, results, { reason: reason.length ? reason[0] : REASON, date: '2026-11-07' }); // an explicit undefined means no reason
+const triples = next => next.increases.map(({ key, from, to }) => [key, from, to]);
+
+void test('increase ledger: a reason needs text, a length and a PR number', () => {
+  for (const missing of [undefined, null, 42, {}]) assert.equal(reasonProblem(missing), 'missing');
+  for (const empty of ['', '   ', '\t\n']) assert.equal(reasonProblem(empty), 'empty');
+  const exact = 'x'.repeat(REASON_MIN - 3) + '#12';
+  assert.equal(exact.length, REASON_MIN);
+  assert.equal(reasonProblem(exact), null);
+  assert.match(reasonProblem('x'.repeat(REASON_MIN - 4) + '#12'), /shorter than/);
+  assert.match(reasonProblem('cast bar and shout text added'), /no PR number/);
+  assert.match(reasonProblem('cast bar added in sprint 77, number sign missing'), /no PR number/);
+  for (const ok of [REASON, 'cast bar and shout text, PR 77', 'cast bar and shout text, pr77', '  cast bar and shout text, PR #5  ']) assert.equal(reasonProblem(ok), null, ok);
+  assert.equal(keyOf('S-B.N1', 'Array.map'), 'S-B.N1:Array.map');
+});
+
+void test('increase ledger: a rise without a reason is refused, with a reason it is recorded and the next run is green', () => {
+  const stored = fresh(), before = clone(stored);
+  const rose = measured({ 'Array.map': 3, 'ctx.createLinearGradient': 1 });
+  for (const reason of [undefined, '', 'cast bar added', 'cast bar and shout text added']) assert.throws(() => write(stored, rose, reason), /rose 2 -> 3: set ODIN_ALLOC_INCREASE_REASON/, String(reason));
+  const next = write(stored, rose);
+  assert.deepEqual(stored, before, 'the input is not modified');
+  assert.deepEqual(next.increases, [{ key: 'S-X:Array.map', from: 2, to: 3, reason: REASON, date: '2026-11-07' }]);
+  assert.equal(next.baseline['S-X'].counts['Array.map'], 3);
+  assert.equal(next.ceiling['S-X'].counts['Array.map'], 3, 'the ceiling follows the reasoned rise');
+  assert.equal(next.main['S-X'].counts['Array.map'], 2, 'the main measurement stays as it was');
+  assert.equal(next.ceiling['S-X'].counts['ctx.createLinearGradient'], 1);
+  assert.deepEqual(ledgerProblems(next), []);
+  assert.deepEqual(compare(rose['S-X'], next.baseline['S-X'], next.ceiling['S-X']), { rose: [], fell: [] });
+  assert.equal(write(next, rose, undefined).increases.length, 1, 'writing the same values again needs and adds nothing');
+  assert.equal(write(stored, rose, '  ' + REASON + '  ').increases[0].reason, REASON, 'the reason is stored trimmed');
+});
+
+void test('increase ledger: bytes, a new counter and a new case are rises from zero and need a reason too', () => {
+  const stored = fresh();
+  assert.throws(() => write(stored, measured({ 'Array.map': 2, 'ctx.createLinearGradient': 1 }, 150), 'no'), /S-X:bytes rose 100 -> 150/);
+  const bytes = write(stored, measured({ 'Array.map': 2, 'ctx.createLinearGradient': 1 }, 150));
+  assert.deepEqual(triples(bytes), [['S-X:bytes', 100, 150]]);
+  assert.equal(bytes.ceiling['S-X'].bytes, 150);
+  assert.deepEqual(ledgerProblems(bytes), []);
+
+  const counter = measured({ 'Array.map': 2, 'ctx.createLinearGradient': 1, 'Array.filter': 1 });
+  assert.throws(() => write(stored, counter, undefined), /S-X:Array.filter rose 0 -> 1/);
+  const added = write(stored, counter);
+  assert.deepEqual(triples(added), [['S-X:Array.filter', 0, 1]]);
+  assert.equal(added.ceiling['S-X'].counts['Array.filter'], 1);
+  assert.deepEqual(ledgerProblems(added), []);
+
+  const results = { ...measured({ 'Array.map': 2, 'ctx.createLinearGradient': 1 }), 'S-NEW': { counts: { 'Array.join': 4 }, bytes: 64 } };
+  assert.throws(() => write(stored, results, undefined), /S-NEW:/);
+  const named = write(stored, results);
+  assert.deepEqual(triples(named).sort(), [['S-NEW:Array.join', 0, 4], ['S-NEW:bytes', 0, 64]]);
+  assert.deepEqual(named.ceiling['S-NEW'], { counts: { 'Array.join': 4 }, bytes: 64 });
+  assert.equal(named.main['S-NEW'], undefined, 'a new case has no main measurement');
+  assert.deepEqual(ledgerProblems(named), []);
+  assert.deepEqual(compare(results['S-NEW'], named.baseline['S-NEW'], named.ceiling['S-NEW']), { rose: [], fell: [] });
+});
+
+void test('increase ledger: a fall needs no reason, the ceiling stays, a rise back up still needs one', () => {
+  const stored = fresh();
+  const down = write(stored, measured({ 'Array.map': 1, 'ctx.createLinearGradient': 1 }, 80), undefined);
+  assert.deepEqual(down.increases, []);
+  assert.equal(down.baseline['S-X'].counts['Array.map'], 1);
+  assert.equal(down.baseline['S-X'].bytes, 80);
+  assert.equal(down.ceiling['S-X'].counts['Array.map'], 2);
+  assert.equal(down.ceiling['S-X'].bytes, 100);
+  assert.deepEqual(ledgerProblems(down), []);
+  const up = measured({ 'Array.map': 2, 'ctx.createLinearGradient': 1 }, 80);
+  assert.throws(() => write(down, up, undefined), /S-X:Array.map rose 1 -> 2/);
+  const back = write(down, up);
+  assert.deepEqual(triples(back), [['S-X:Array.map', 1, 2]]);
+  assert.equal(back.ceiling['S-X'].counts['Array.map'], 2, 'a rise inside the ceiling does not move it');
+  assert.deepEqual(ledgerProblems(back), []);
+  const twice = write(write(stored, measured({ 'Array.map': 3, 'ctx.createLinearGradient': 1 })), measured({ 'Array.map': 5, 'ctx.createLinearGradient': 1 }), REASON + ' again');
+  assert.equal(twice.increases.length, 2);
+  assert.equal(twice.ceiling['S-X'].counts['Array.map'], 5);
+  assert.deepEqual(ledgerProblems(twice), []);
+});
+
+void test('increase ledger: every way to lose or fake the reason is red', () => {
+  const next = write(fresh(), measured({ 'Array.map': 3, 'ctx.createLinearGradient': 1 }));
+  assert.deepEqual(ledgerProblems(next), []);
+  const edit = change => { const copy = clone(next); change(copy); return ledgerProblems(copy).join('\n'); };
+  assert.match(edit(c => { c.increases[0].reason = ''; }), /increases\[0\] S-X:Array.map: reason empty/);
+  assert.match(edit(c => { c.increases[0].reason = '   '; }), /reason empty/);
+  assert.match(edit(c => { delete c.increases[0].reason; }), /reason missing/);
+  assert.match(edit(c => { c.increases[0].reason = 'because'; }), /reason shorter than/);
+  assert.match(edit(c => { c.increases[0].reason = 'a long reason without any number'; }), /reason no PR number/);
+  assert.match(edit(c => { c.increases = []; }), /S-X:Array.map: ceiling 3 but the main measurement 2 plus the recorded increases give 2/);
+  assert.match(edit(c => { delete c.increases; }), /increases: not an array/);
+  assert.match(edit(c => { c.increases = {}; }), /increases: not an array/);
+  assert.match(edit(c => { c.increases[0].key = 'S-X:ctx.createLinearGradient'; }), /S-X:Array.map: ceiling 3 but .* give 2/);
+  assert.match(edit(c => { c.increases[0].key = 'S-XArray.map'; }), /key is not "<case>:<counter>"/);
+  assert.match(edit(c => { delete c.increases[0].key; }), /key is not/);
+  assert.match(edit(c => { c.increases[0].to = 2; }), /2 -> 2 is not a rise/);
+  assert.match(edit(c => { c.increases[0].from = 4; }), /4 -> 3 is not a rise/);
+  assert.match(edit(c => { c.increases[0].from = 1.5; }), /is not a rise/);
+  assert.match(edit(c => { c.increases[0].to = '3'; }), /is not a rise/);
+  assert.match(edit(c => { c.increases[0].date = '7 Nov 2026'; }), /date is not YYYY-MM-DD/);
+  assert.match(edit(c => { delete c.increases[0].date; }), /date is not YYYY-MM-DD/);
+  assert.match(edit(c => { c.ceiling['S-X'].counts['Array.map'] = 9; }), /S-X:Array.map: ceiling 9 but .* give 3/);
+  assert.match(edit(c => { c.ceiling['S-X'].counts['Array.map'] = 2; }), /S-X:Array.map: ceiling 2 but .* give 3/);
+  assert.match(edit(c => { c.ceiling['S-X'].bytes = 101; }), /S-X:bytes: ceiling 101 but the main measurement 100/);
+  assert.match(edit(c => { delete c.ceiling['S-X']; }), /S-X: no ceiling recorded/);
+  assert.match(edit(c => { c.ceiling['S-Y'] = { counts: { 'Array.map': 1 }, bytes: 0 }; }), /S-Y:Array.map: ceiling 1 but the main measurement 0 plus the recorded increases give 0/);
+  assert.match(edit(c => { c.baseline['S-Y'] = { counts: {}, bytes: 0 }; }), /S-Y: no ceiling recorded/);
+  assert.match(edit(c => { c.main['S-X'].counts['Array.map'] = 4; }), /S-X:Array.map: ceiling 3 but the main measurement 4 plus the recorded increases give 4/);
+  const above = fresh();
+  above.baseline['S-X'].counts['Array.map'] = 3;
+  above.baseline['S-X'].bytes = 101;
+  const { rose } = compare(above.baseline['S-X'], above.baseline['S-X'], above.ceiling['S-X']);
+  assert.deepEqual(rose, ['Array.map: baseline 3 is above the ceiling 2', 'bytes: baseline 101 is above the ceiling 100']);
+});
+
+void test('increase ledger: baseline file', () => {
+  if (INIT || WRITE || TARGET) return; // the first two are about to rewrite it; the end-state run is about the target
+  assert.deepEqual(ledgerProblems(stored), [], 'every raised ceiling has a reasoned increase');
+  assert.deepEqual(Object.keys(stored.ceiling).sort(), Object.keys(stored.baseline).sort(), 'every case has a ceiling');
+});
+
+void test('increase ledger: the write flow through the public entry (env vars, then the next run)', { timeout: 180000 }, t => {
+  if (INIT || WRITE || TARGET) return;
+  const dir = mkdtempSync(join(tmpdir(), 'odin-alloc-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const file = join(dir, 'baseline.json'), self = fileURLToPath(import.meta.url);
+  const env = { ...process.env, ODIN_ALLOC_BASELINE: file };
+  for (const name of ['NODE_TEST_CONTEXT', 'ODIN_ALLOC_WRITE', 'ODIN_ALLOC_INIT', 'ODIN_ALLOC_TARGET', 'ODIN_ALLOC_INCREASE_REASON', 'ODIN_ALLOC_DATE']) delete env[name];
+  const child = extra => {
+    const result = spawnSync(process.execPath, ['--test', '--test-reporter=spec', '--test-name-pattern', '^eye alloc idle open steady frame$', '--test-name-pattern', '^increase ledger: baseline file$', self],
+      { env: { ...env, ...extra }, encoding: 'utf8', windowsHide: true, timeout: 120000 });
+    return { status: result.status, output: result.stdout + result.stderr };
+  };
+  const lowered = clone(stored);
+  for (const part of [lowered.main, lowered.ceiling, lowered.baseline]) part['S-A'].counts['Array.iterator'] -= 1; // the measured 44 is now a rise over 43
+  const put = value => writeFileSync(file, JSON.stringify(value, null, 2) + '\n');
+  const text = () => readFileSync(file, 'utf8');
+  put(lowered);
+  const untouched = text();
+
+  const red = child({});
+  assert.equal(red.status, 1, red.output);
+  assert.match(red.output, /Array\.iterator: 44 > baseline 43/);
+  assert.match(red.output, /ODIN_ALLOC_INCREASE_REASON/);
+  const noWrite = child({ ODIN_ALLOC_INCREASE_REASON: REASON });
+  assert.equal(noWrite.status, 1, 'a reason without ODIN_ALLOC_WRITE=1 writes nothing and stays red');
+  assert.equal(text(), untouched);
+  for (const reason of [undefined, '', 'later', 'cast bar and shout text added']) {
+    const refused = child({ ODIN_ALLOC_WRITE: '1', ...(reason === undefined ? {} : { ODIN_ALLOC_INCREASE_REASON: reason }) });
+    assert.equal(refused.status, 1, String(reason) + '\n' + refused.output);
+    assert.match(refused.output, /ODIN_ALLOC_INCREASE_REASON/);
+    assert.equal(text(), untouched, 'a refused write leaves the file as it was');
+  }
+
+  const written = child({ ODIN_ALLOC_WRITE: '1', ODIN_ALLOC_INCREASE_REASON: REASON, ODIN_ALLOC_DATE: '2026-11-07' });
+  assert.equal(written.status, 0, written.output);
+  const after = JSON.parse(text());
+  assert.deepEqual(after.increases, [{ key: 'S-A:Array.iterator', from: 43, to: 44, reason: REASON, date: '2026-11-07' }]);
+  assert.equal(after.baseline['S-A'].counts['Array.iterator'], 44);
+  assert.equal(after.ceiling['S-A'].counts['Array.iterator'], 44);
+  assert.equal(after.main['S-A'].counts['Array.iterator'], 43);
+  const green = child({});
+  assert.equal(green.status, 0, green.output);
+  const again = child({ ODIN_ALLOC_WRITE: '1', ODIN_ALLOC_INCREASE_REASON: REASON + ' second', ODIN_ALLOC_DATE: '2026-11-08' });
+  assert.equal(again.status, 0, again.output);
+  assert.equal(JSON.parse(text()).increases.length, 1, 'nothing rose, so no second entry');
+
+  const lost = clone(after);
+  lost.increases[0].reason = '';
+  put(lost);
+  const noReason = child({});
+  assert.equal(noReason.status, 1, 'the reason was deleted');
+  assert.match(noReason.output, /reason empty/);
+  lost.increases = [];
+  put(lost);
+  const noEntry = child({});
+  assert.equal(noEntry.status, 1, 'the whole entry was deleted');
+  assert.match(noEntry.output, /ceiling 44 but the main measurement 43/);
 });

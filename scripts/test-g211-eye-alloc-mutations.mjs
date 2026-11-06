@@ -14,12 +14,12 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 const dash = '/ops/ro-stack/dashboard/';
 const eye = dash + 'odin-eye.js', engine = dash + 'odin-fx-engine.mjs', app = dash + 'app.js', damageView = dash + 'damage-fx-view.mjs';
 const scene = dash + 'odin-combat-scene.mjs', damage = dash + 'odin-eye-damage.js';
-const METER = '/scripts/lib/odin-eye-alloc-meter.mjs', LINT = '/scripts/lib/odin-eye-alloc-lint.mjs';
+const METER = '/scripts/lib/odin-eye-alloc-meter.mjs', LINT = '/scripts/lib/odin-eye-alloc-lint.mjs', RATCHET = '/scripts/lib/odin-eye-alloc-ratchet.mjs';
 const JOBS = Number(process.env.ODIN_ALLOC_MUTANT_JOBS ?? 2), LIMIT_MS = Number(process.env.ODIN_ALLOC_MUTANT_TIMEOUT_MS ?? 90000);
 
 const S = { A: '^eye alloc idle open steady frame$', B: '^eye alloc at caps$', C: '^engine frame at the instance cap$', Ccue: '^engine cue frame$', D: '^beam text capture is bounded$',
   E: '^damage view frame with 36 numbers$', F: '^eye and scene identity per frame$', G: '^projection per call$', H: '^cue frame bound$', I: '^closed eye does no frame work$',
-  J: '^meter self-test', K: '^lint self-test', L: '^lint contract' };
+  J: '^meter self-test', K: '^lint self-test', L: '^lint contract', M: '^increase ledger: (?!the write flow)' }; // the write flow cases spawn their own children, which a load hook does not reach
 
 // PLAN 5.5 on main. The plan was written for the fixed code; where main already has the allocation, the mutant ADDS one more of the same kind.
 // via: 'both' mutates the module the cases import AND the text the scanner reads through fs.
@@ -123,7 +123,7 @@ function run(patterns, mutation, label) {
   args.push('scripts/test-g211-eye-alloc.mjs');
   const env = { ...process.env, NODE_OPTIONS: '--max-old-space-size=1024' };
   delete env.NODE_TEST_CONTEXT; // a nested --test must not inherit its parent's worker marker
-  delete env.ODIN_ALLOC_WRITE; delete env.ODIN_ALLOC_INIT; delete env.ODIN_ALLOC_TARGET;
+  for (const name of ['ODIN_ALLOC_WRITE', 'ODIN_ALLOC_INIT', 'ODIN_ALLOC_TARGET', 'ODIN_ALLOC_INCREASE_REASON', 'ODIN_ALLOC_BASELINE', 'ODIN_ALLOC_DATE']) delete env[name];
   return new Promise(resolve => {
     const child = spawn(process.execPath, args, { cwd: root, env, windowsHide: true });
     let output = '', timedOut = false;
@@ -180,7 +180,7 @@ void test('alloc gate: PLAN 5.5 product mutants die from their intended case', {
   assert.equal(rows.length, 22);
 });
 
-for (const [label, file, tests] of [['meter', METER, [S.J, S.A, S.Ccue]], ['lint', LINT, [S.K, S.L]]]) {
+for (const [label, file, tests] of [['meter', METER, [S.J, S.A, S.Ccue]], ['lint', LINT, [S.K, S.L]], ['ratchet', RATCHET, [S.M]]]) {
   void test('alloc gate: every decision and statement of the ' + label + ' is mutated and killed', { timeout: 1800000 }, async () => {
     const mutations = generate(file).map(mutation => ({ ...mutation, via: 'load', tests }));
     assert.ok(mutations.length > 20, 'the generator found the decisions');
