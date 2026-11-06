@@ -1,6 +1,9 @@
 // Oracle: delivery manifest-draft.json (2026-11-06); the portrait film is 720x1246, regions are fractions of that frame.
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {join} from 'node:path';
 import {it} from 'vitest';
+import {resolveAuctionAssetRoot} from '../../scripts/lib/auction-asset-root.mjs';
 import {withFolderLobby, openFolders} from '../../scripts/lib/lobby-folder-check.mjs';
 import accepted from '../fixtures/lobby-xian-assets.json';
 type Page = import('playwright').Page;
@@ -105,9 +108,9 @@ it.each([
 ])('registry validation keeps the entry whatever the portrait-only fields hold: %s', async (_label, edit) => {
   await withFolderLobby(xianFolder, {...options, configure: async (context: import('playwright').BrowserContext) => {
     await context.route('**/npcs/lobby-xian-manifest.json', async route => {
-      const response = await route.fetch(), manifest = await response.json();
+      const manifest = JSON.parse(readFileSync(join(resolveAuctionAssetRoot(), 'npcs/lobby-xian-manifest.json'), 'utf8'));
       edit(manifest.npcs[0]);
-      await route.fulfill({response, json: manifest});
+      await route.fulfill({json: manifest});
     });
   }});
 }, 120000);

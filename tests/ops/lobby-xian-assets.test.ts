@@ -32,7 +32,7 @@ it('the manifest holds exactly the approved entry, pinned by the inventory and t
   const bytes = readFileSync(join(root, FILE)), row = record.files.find(item => item.path === FILE);
   assert.deepEqual([row?.bytes, row?.sha256, row?.sourceKind], [bytes.length, sha(bytes), 'PROJECT_AUTHORED_NPC_MANIFEST']);
   assert.equal(layout.npcManifestXianSha256, sha(bytes));
-  assert.deepEqual(JSON.parse(bytes.toString('utf8')), {npcs: [{
+  assert.deepEqual(JSON.parse(new TextDecoder().decode(bytes)), {npcs: [{
     id: ID, name: '藍莓仙', video: 'npcs/blueberry/anim.mp4', poster: 'npcs/blueberry/poster.jpg',
     reactions: accepted.reactions,
     timeline: {shockAt: 12.08, shockHit: 12.26, returnAt: 18.3, idleEnd: 6.04},

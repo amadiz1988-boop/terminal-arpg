@@ -222,6 +222,7 @@
  },
  "defaultShowcase": "draconia:v2",
  "displayNames": {
+  "blueberry:v1": "藍莓仙",
   "draconia:v2": "時裝管理員A",
   "draconia:v3": "時裝管理員B",
   "draconia:v4": "時裝管理員C",
@@ -1943,6 +1944,16 @@
    "sourceSha256": "b18672bd384bfbf4f302a36f54d8670875e3937b512fffebe1d96df43a26fa50"
   }
  },
+  "blueberry:v1": {
+   "idle": {
+    "face": [0.246, 0.162, 0.397, 0.273],
+    "sourceSha256": "bf787e37296fb26c0cafe097268eaadf70f5deb65fdfb8a5361b11e957585df3"
+   },
+   "shock": {
+    "face": [0.406, 0.148, 0.599, 0.259],
+    "sourceSha256": "bf787e37296fb26c0cafe097268eaadf70f5deb65fdfb8a5361b11e957585df3"
+   }
+  },
   "hero_odin:v1": {
    "idle": {
     "point": [
@@ -2032,6 +2043,13 @@
  "npcManifestR4Sha256": "eb38fbe98868d44c64dc28dc6b59f3177be819affe231741c87a6a6ec3354010",
  "npcMeasurementComment": "NPC faces use the same manual 0.02 grid/overlay as sins; body boxes use the same measure4 body-core algorithm, not full-body bounds. v2 idle/shock and v3 idle use isnetis. v3 shock isnetis failed (mask max 5); one authorized ToonOut attempt succeeded with the unchanged >127 threshold. Per-segment sourceSha256 pins the original stills. Draconia v4 and Dracolina v1 (10/30): faces read by eye on the same 0.02 grid and checked by overlay; boxes use the same measure4 body-core algorithm on the isnetis mask (maskMax 254, foreground present in all four); no breakout cutout exists for them yet, so the shock plays without the overlay. reactions[i] = the default hot region (fractions of the film frame) and startAt (s) of the manifest's reactions[i]; region = the bounding box of the two bust-wobble ellipses (centre and radius from the wobble scripts' own parameters in the private asset folders, cross-checked against the clip's measured motion box); startAt 0.4 = the wobble clips' own start (T = 0.4 in wobble.py/wobble2.py). Draconia v2 has no reactions.",
  "lobbyGroups": [
+  {
+   "id": "xian",
+   "label": "仙人",
+   "members": [
+    "blueberry:v1"
+   ]
+  },
   {
    "id": "norse",
    "label": "北歐",
@@ -2183,6 +2201,8 @@
    "manifestSha256": "237bb4d505a81a83bb2cf36557c0c6b1eb242c71d49c54cbf3d8683ad5dc149f"
   }
  ],
+ "npcManifestXianSha256": "dc7ab7718bca014a96c1f281eb8f560ebacb1e02bddb273b944439072e4e0b8e",
+ "xianComment": "Approved 2026-11-06 portrait delivery: npcs/lobby-xian-manifest.json has the one entry. The film is 720x1246; face boxes are the delivery manifest-draft faces read on anim.mp4 (idle frame 30, shock frame 540), checked by the delivery overlay and tests/fixtures/lobby-face-measurements.json; sourceSha256 pins that film (the delivery has no stills). timeline.idleEnd, idlePan and fxTheme are read only by the portrait film work and ignored until it lands.",
  "heroesComment": "Approved 2026-11-04 and 2026-11-05 hero deliveries: npcs/lobby-heroes-manifest.json composes both manifest-draft.json npcs arrays, preserving the first four entries and their order/values exactly (including 小次郎), then 撒旦 and 釋迦. It is not an exact-byte copy of either draft; heroesDeliveryProofs retains both original draft and SHA256.txt hashes. The composed manifest is created only in a new content-addressed tree; the admitted four-hero tree is unchanged. Idle points retain approved subjects. All six shock points are inverse-camera calibrated from independently measured delivered MP4 frame 156 in lobby-face-measurements.json; the approved manifest and camera pivots remain unchanged. sourceSha256 pins each approved still. All films retain original 1280x854 dimensions; no shock cutout was delivered.",
  "thumbs": {
   "draconia:v2": "npcs/thumbs/draconia-v2.webp",
@@ -2234,6 +2254,7 @@
   "hero_tesla:v1": "npcs/thumbs/hero_tesla-v1.webp",
   "hero_kojiro:v1": "npcs/thumbs/hero_kojiro-v1.webp",
   "hero_satan:v1": "npcs/thumbs/hero_satan-v1.webp",
-  "hero_shakya:v1": "npcs/thumbs/hero_shakya-v1.webp"
+  "hero_shakya:v1": "npcs/thumbs/hero_shakya-v1.webp",
+  "blueberry:v1": "npcs/thumbs/blueberry-v1.webp"
  }
 }
