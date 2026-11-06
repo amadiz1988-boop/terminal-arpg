@@ -42,7 +42,7 @@ function line(app, pattern) {
   return found[0];
 }
 
-export function attachOdinApp(h, { soundVolume = 80, master = .5 } = {}) {
+export function attachOdinApp(h, { soundVolume = 80, master = .5, soundView, look = null, lookAsset = () => ({ valid: false }) } = {}) {
   const app = readFileSync(appPath, 'utf8'); // read through fs so memory mutants can alter it
   const prefs = { soundEnabled: true, muted: false, soundVolume, damageFloatsEnabled: true, master };
   const urls = [], starts = [], gains = [], reports = [], forwarded = [], records = [], telemetry = realTelemetry(h.now);
@@ -56,15 +56,15 @@ export function attachOdinApp(h, { soundVolume = 80, master = .5 } = {}) {
     document, performance: { now: h.now }, requestAnimationFrame: h.options.requestAnimationFrame,
     $: key => key === '#damageFloatLayer' ? h.log : null, playerWebObservability: { record(...args) { records.push(args); telemetry.record(...args); } },
     CustomEvent: class { constructor(type, init) { this.type = type; this.detail = init.detail; } },
-    roOdinFxData: realData, __context: context, __prefs: prefs,
+    roOdinFxData: realData, __context: context, __prefs: prefs, __look: look, __lookAsset: lookAsset,
     __read: async url => { urls.push(url); return { arrayBuffer: async () => new ArrayBuffer(4) }; } });
-  const mountLines = [/^\s*onMount: .*$/m, /^\s*fx: \{ diagnose.*$/m, /^\s*playEffect: .*$/m, /^\s*diagnose: \(metric, count, context\) => .*$/m].map(pattern => line(app, pattern)).join('\n');
+  const mountLines = [/^\s*onMount: .*$/m, /^\s*fx: \{ diagnose.*$/m, /^\s*playEffect: .*$/m, /^\s*soundCell: .*$/m, /^\s*diagnose: \(metric, count, context\) => .*$/m].map(pattern => line(app, pattern)).join('\n');
   const exported = vm.runInContext(`
     const window = globalThis, officialCombatSoundRoot = '/ro/client/sfx/official';
-    window.roAssetResolver = { lookAsset: () => ({ valid: false }) };
+    window.roAssetResolver = { lookAsset: __lookAsset };
     let combatAudioContext = __context, combatCueSinks = null;
     const audioPrefs = __prefs, masterGain = () => __prefs.master, readClassicAsset = __read;
-    const gameEntryBootstrap = { character: { accountId: 10 } }, lastState = { character: { look: null } };
+    const gameEntryBootstrap = { character: { accountId: 10 } }, lastState = { character: { look: __look } };
     ${app.slice(app.indexOf('let odinDamageView = null;'), app.indexOf('\n', app.indexOf('let odinDamageView = null;')))}
     ${extract(app, 'combatSoundBuffer')}
     ${extract(app, 'reportCombatSound')}
@@ -73,7 +73,7 @@ export function attachOdinApp(h, { soundVolume = 80, master = .5 } = {}) {
     const mountOptions = {
       ${mountLines}
     };
-    ({ mountOptions, connect: (timeline, audio, profile, damage) => connectCombatCues(timeline, audio, profile, damage) });
+    ({ mountOptions, connect: (timeline, audio, profile, damage, view) => connectCombatCues(timeline, audio, profile, damage, view) });
   `, sandbox);
 
   // The fixture's direct timeline->eye line is replaced; the app wrapper is the only caller of the real eye.
@@ -83,9 +83,10 @@ export function attachOdinApp(h, { soundVolume = 80, master = .5 } = {}) {
     onCombatCue: cue => { forwarded.push(cue); return realOnCombatCue(cue); } };
   exported.mountOptions.onMount(view);
   h.options.playEffect = exported.mountOptions.playEffect; // eye reads options.playEffect lazily
+  h.options.soundCell = exported.mountOptions.soundCell; // and options.soundCell
   h.sink.diagnose = exported.mountOptions.fx.diagnose; // the engine's diagnostics reach the app's real mount option
   h.sink.timeline = exported.mountOptions.diagnose; // and the timeline's its createCombatLog option
-  exported.connect(h.timeline, combatAudio, combatProfile, damageFx);
+  exported.connect(h.timeline, combatAudio, combatProfile, damageFx, soundView);
   const fxUrl = realData.assets['data/wav/effect/ef_hit2.wav'];
   return { prefs, urls, starts, gains, reports, forwarded, fxUrl, telemetry, fxRecords: () => records.filter(([, metric]) => metric.startsWith('odin_fx_')),
     fxStarts: () => reports.filter(r => r.started && r.key === fxUrl) };
