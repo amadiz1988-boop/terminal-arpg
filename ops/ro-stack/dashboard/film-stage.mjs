@@ -30,6 +30,14 @@
 //     same stage (one extra <video>, same cover fit, no controls, no button layer). The film pauses under it; when the clip ends the film restarts from 0 (the idle image
 //     the clip ends on) and the clip fades out, the fades being the stage's own recede times (RECEDE_IN / RECEDE_OUT). react returns true when it took the click (started,
 //     or ignored because a reaction is already playing: never queued) and false when the caller should shock instead; a clip that has not loaded yet is a false.
+//   Portrait films (focusMode 'subject' and videoHeight > videoWidth; every landscape film keeps exactly the path above, its camera is burnt into the file):
+//     - A box wider than the frame shows the whole frame, centred: the video element (and every reaction clip) takes the frame's exact rectangle, so the cover arithmetic
+//       (coverSize, frameFractionAt, placeFront, react) stays the one calculation and a click on the sides falls outside 0-1. Behind it <className>-film-backdrop, a small canvas redrawn
+//       from the film each time its clock moves (no second decoder: a second fully decoded video crashed headless Chromium, see the clips below) and enlarged, blurred and dimmed by
+//       CSS; a paused film (under a reaction) simply draws nothing new. A box as narrow as the frame or narrower stays cover with the subject centred.
+//     - Without a cutout the shock is drawn here, the file has no camera burnt in: impactCamera on the video element (a push-in of PUSH_IN from shockAt, the film.py punch and shake
+//       from the hit), <className>-film-flash (the film.py flash) and onShockWindow(active, true) from the hit to the return, which hides the UI. Reduced motion keeps the UI signal only.
+//   timing.idleEnd (optional): the end of the idle part; react() takes clicks only before it (the greeting between idleEnd and shockAt goes to the shock).
 // className is the CSS prefix: <className>-film / -banner / -scene / -quake / -bgm / -cutout and the
 // --<className>-poster / --<className>-accent variables.
 import {create, nearShock} from './krm-frozen-shared.mjs';
@@ -40,10 +48,11 @@ const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)'
 // pixels: a punch-in that settles, a wobble, a decaying shake, and the white flash that opacity mirrors (1 at the hit frame,
 // back to 0 after 0.28 s; the cutout fades in out of it instead of showing at full contrast on a washed-out frame).
 // Source: film.py (private asset folder, next to the films): punch 1.0+0.16*exp(-7u)+0.008*sin(5u), shake 18*exp(-4.5u)
-// along (sin 63u, cos 51u), flash max(0, 1-u/0.28)*0.9; the pivot is the manifest shockFocus.
+// along (sin 63u, cos 51u), flash max(0, 1-u/0.28)*0.9; the pivot is the manifest shockFocus. filmW: the width dx and dy are wanted in (a film's videoWidth, a rendered width, 1 for
+// fractions of the frame width); the shake is the same share of the frame on any film.
 const FILM_W = 1280;
-export function shockCamera(u) {
-  const shake = 18 * Math.exp(-4.5 * u);
+export function shockCamera(u, filmW = FILM_W) {
+  const shake = 18 * filmW / FILM_W * Math.exp(-4.5 * u);
   return {scale: 1 + 0.16 * Math.exp(-7 * u) + 0.008 * Math.sin(5 * u), dx: shake * Math.sin(63 * u), dy: shake * Math.cos(51 * u), opacity: 1 - 0.9 * Math.max(0, 1 - u / 0.28)};
 }
 
@@ -53,12 +62,13 @@ const lerp = (a, b, w) => a.map((v, i) => v + (b[i] - v) * w);
 
 // Where the subject point ([x,y], frame fractions) is on the film at media time t: the idle image until the hit, then the shock image
 // under shockCamera about the pivot (aspect = frame height / width; dy is in the same pixels as dx), then film.py's crossfade (ease
-// from timing.shockEnd to the end of the file, `duration`) back to the idle image.
-export function subjectAt(subject, pivot, T, duration, t, aspect) {
+// from timing.shockEnd to the end of the file, `duration`) back to the idle image. filmCamera false: the file has no camera burnt in (impactCamera moves the whole element instead), so the
+// shock image's point stays where it is drawn.
+export function subjectAt(subject, pivot, T, duration, t, aspect, filmCamera = true) {
   const idle = subject.idle.point;
   if (t < T.hitAt) return idle;
   const cam = shockCamera(t - T.hitAt);
-  const shock = subject.shock.point.map((v, i) => pivot[i] + cam.scale * (v - pivot[i]) + (i ? cam.dy / (FILM_W * aspect) : cam.dx / FILM_W));
+  const shock = subject.shock.point.map((v, i) => !filmCamera ? v : pivot[i] + cam.scale * (v - pivot[i]) + (i ? cam.dy / (FILM_W * aspect) : cam.dx / FILM_W));
   if (t < T.shockEnd) return shock;
   if (!(duration > T.shockEnd)) return idle;
   return lerp(shock, idle, ease((t - T.shockEnd) / (duration - T.shockEnd)));
@@ -73,7 +83,15 @@ export function coverFocusPosition([fx, fy], box, size) {
   const axis = (f, b, rendered) => rendered - b > 0.5 ? 100 * Math.min(1, Math.max(0, (f * rendered - b / 2) / (rendered - b))) : 50;
   return [axis(fx, box.w, size.w * k), axis(fy, box.h, size.h * k)];
 }
-const RECEDE_IN = 0.12, RECEDE_OUT = 0.2;
+const RECEDE_IN = 0.12, RECEDE_OUT = 0.2, PUSH_IN = 0.08;
+// The camera a film without a burnt-in one gets on its element at media time t (null outside the shock segment): the push-in from shockAt to the hit, then shockCamera, settling
+// to rest over the RECEDE_OUT s before the return. dx and dy are fractions of the frame width, flash the white layer's opacity.
+export function impactCamera(t, T) {
+  if (!(t >= T.shockAt && t < T.shockEnd)) return null;
+  if (t < T.hitAt) return {scale: 1 + PUSH_IN * ease((t - T.shockAt) / (T.hitAt - T.shockAt)), dx: 0, dy: 0, flash: 0};
+  const cam = shockCamera(t - T.hitAt, 1), rest = clamp((T.shockEnd - t) / RECEDE_OUT, 0, 1);
+  return {scale: 1 + (cam.scale - 1) * rest, dx: cam.dx * rest, dy: cam.dy * rest, flash: 1 - cam.opacity};
+}
 const easeOut = x => 1 - (1 - Math.min(1, Math.max(0, x))) ** 2;
 // The rendered size of a cover-fitted frame: the one scale the video and the cutout both use.
 export const coverSize = (box, size) => { const k = Math.max(box.w / size.w, box.h / size.h); return {w: size.w * k, h: size.h * k}; };
@@ -102,7 +120,7 @@ export function filmStage(scene, {film, timing: T, ambient = 'pre-shock', music 
   scene.prepend(...nodes); scene.classList.add(className + '-scene'); scene.dataset[className] = film.id;
   scene.style.setProperty('--' + className + '-poster', 'url("' + film.poster + '")');
   if (film.accent) scene.style.setProperty('--' + className + '-accent', film.accent);
-  let mode = fullLoop ? 'ambient' : 'shock', hitDone = false, frameId = 0, disposed = false, shockStarted = performance.now(), lastTime = 0, reacting = false, reactionRun = 0;
+  let mode = fullLoop ? 'ambient' : 'shock', hitDone = false, frameId = 0, disposed = false, shockStarted = performance.now(), lastTime = 0, reacting = false, reactionRun = 0, playing = null;
   const audio = music && bgm ? serviceMusic(scene, {src: bgm.src, fadeMs: bgm.fadeMs, className: className + '-bgm'}) : null;
   const quakeClass = className + '-quake';
   const quake = () => {
@@ -138,10 +156,48 @@ export function filmStage(scene, {film, timing: T, ambient = 'pre-shock', music 
       if (mode === 'ambient' && now >= T.loopEnd) video.currentTime = 0;
       if (mode === 'shock' && !hitDone && (now >= T.hitAt && now < T.shockEnd || performance.now() - shockStarted > 1500)) { hitDone = true; quake(); }
     }
+    paintPortrait(now);
     frameId = requestAnimationFrame(tick);
   };
   frameId = requestAnimationFrame(tick);
-  let focusPoint = null, vfcId = 0, resizeWatch = null, shockWindow = false;
+  let focusPoint = null, vfcId = 0, resizeWatch = null, shockWindow = false, uiHidden = false;
+  const portrait = () => focusMode === 'subject' && video.videoHeight > video.videoWidth;
+  const impactOn = () => !cutout && portrait();
+  let contained = false, backdrop = null, flash = null, backdropTime = -1, impactShown = false;
+  // Whole frame or cover, from the box and the frame alone; the side effects are the element rectangles, the backdrop and the flash layer.
+  const fitFrame = () => {
+    if (!portrait()) return;
+    const W = scene.clientWidth, H = scene.clientHeight, w = H * video.videoWidth / video.videoHeight;
+    contained = W - w > 0.5;
+    const rect = contained ? {left: (W - w) / 2 + 'px', top: '0px', width: w + 'px', height: H + 'px'} : {left: '', top: '', width: '', height: ''};
+    for (const node of [video, ...clips.values()]) Object.assign(node.style, rect);
+    if (contained && !backdrop) {
+      backdrop = create('canvas', className + '-film-backdrop');
+      backdrop.width = 64; backdrop.height = Math.round(64 * video.videoHeight / video.videoWidth); backdrop.setAttribute('aria-hidden', 'true');
+      video.before(backdrop);
+    }
+    if (backdrop) backdrop.hidden = !contained;
+    backdropTime = -1;
+    if (impactOn() && !flash) { flash = create('div', className + '-film-flash'); flash.setAttribute('aria-hidden', 'true'); scene.append(flash); }
+    scene.classList.toggle(className + '-film-impact', impactOn());
+  };
+  // Once per animation frame: the backdrop when the film's clock has moved, the camera and flash of a film that has none of its own.
+  const paintPortrait = now => {
+    if (!portrait()) return;
+    if (contained && backdrop && now !== backdropTime && video.readyState >= 2 && !video.seeking) { backdropTime = now; backdrop.getContext('2d')?.drawImage(video, 0, 0, backdrop.width, backdrop.height); }
+    if (!impactOn() || !flash) return;
+    const cam = reducedMotion() ? null : impactCamera(now, T);
+    if (!cam) {
+      if (impactShown) { impactShown = false; video.style.transform = ''; video.style.transformOrigin = ''; flash.style.opacity = '0'; }
+      return;
+    }
+    impactShown = true;
+    const box = {w: video.clientWidth, h: video.clientHeight}, {w, h} = coverSize(box, {w: video.videoWidth, h: video.videoHeight}), [px, py] = positionOf(video), [fx, fy] = focus?.shock ?? [0.5, 0.5];
+    const dx = cam.dx * w, dy = cam.dy * w, scale = Math.max(cam.scale, 1 + 2 * Math.max(Math.abs(dx) / box.w, Math.abs(dy) / box.h));   // the shake never bares an edge of a covering frame
+    video.style.transformOrigin = (box.w - w) * px / 100 + fx * w + 'px ' + ((box.h - h) * py / 100 + fy * h) + 'px';
+    video.style.transform = 'translate(' + dx + 'px, ' + dy + 'px) scale(' + scale + ')';
+    flash.style.opacity = cam.flash.toFixed(3);
+  };
   const front = focus && cutout && video.requestVideoFrameCallback ? create('img', className + '-cutout') : null;
   let frontTime = -1;
   if (front) {
@@ -165,18 +221,20 @@ export function filmStage(scene, {film, timing: T, ambient = 'pre-shock', music 
     front.hidden = !(front.isConnected && time >= T.hitAt && time < T.shockEnd);
     recede(front.hidden ? 0 : easeOut(Math.min((time - T.hitAt) / RECEDE_IN, (T.shockEnd - time) / RECEDE_OUT)));
     if (front.hidden) return;
-    const cam = shockCamera(time - T.hitAt), unit = parseFloat(front.style.width) / FILM_W;
-    front.style.transform = 'translate(' + cam.dx * unit + 'px, ' + cam.dy * unit + 'px) scale(' + cam.scale + ')';
+    const cam = shockCamera(time - T.hitAt, parseFloat(front.style.width));
+    front.style.transform = 'translate(' + cam.dx + 'px, ' + cam.dy + 'px) scale(' + cam.scale + ')';
     front.style.opacity = cam.opacity;
   };
   // The one place the video's object-position is written: the cutout takes the very same (rounded) position.
   const setPosition = at => {
     const [x, y] = at.map(v => v.toFixed(2));
     video.style.objectPosition = x + '% ' + y + '%';
+    if (playing) playing.style.objectPosition = video.style.objectPosition;   // a turn or resize under a playing reaction
     if (front && video.videoWidth > 0) placeFront([+x, +y], video.getBoundingClientRect());
     if (front) showFront(frontTime);   // the camera shift is in the cutout's own pixels, so a new size needs it again
   };
   const placeFocus = () => {
+    fitFrame();
     if (subjectOn) { followSubject(frameTime); return; }   // a resize: paint the last frame's subject again
     if (!focusPoint) return;
     setPosition(coverFocusPosition(focusPoint, {w: video.clientWidth, h: video.clientHeight}, {w: video.videoWidth, h: video.videoHeight}));
@@ -185,7 +243,7 @@ export function filmStage(scene, {film, timing: T, ambient = 'pre-shock', music 
   let frameTime = 0;
   const followSubject = time => {
     frameTime = time;
-    const at = subjectAt(subject, focus.shock, T, video.duration, time, (video.videoHeight || 9) / (video.videoWidth || 16));
+    const at = subjectAt(subject, focus.shock, T, video.duration, time, (video.videoHeight || 9) / (video.videoWidth || 16), !impactOn());
     setPosition(coverFocusPosition(at, {w: video.clientWidth, h: video.clientHeight}, {w: video.videoWidth, h: video.videoHeight}));
   };
   // fromFrame: the time is the presented frame's own (requestVideoFrameCallback). A seeked or timeupdate read only carries currentTime, which
@@ -197,6 +255,7 @@ export function filmStage(scene, {film, timing: T, ambient = 'pre-shock', music 
       mode = 'ambient'; hitDone = true; lastTime = 0; video.currentTime = 0;
       scene.classList.remove(quakeClass);
       if (front) { front.hidden = true; frontTime = 0; recede(0); }
+      uiHidden = false;
       if (shockWindow) { shockWindow = false; onShockWindow?.(false); }
     }
     return allowed;
@@ -211,6 +270,8 @@ export function filmStage(scene, {film, timing: T, ambient = 'pre-shock', music 
       if (next !== focusPoint) { focusPoint = next; placeFocus(); }
     }
     if (inShock !== shockWindow) { shockWindow = inShock; onShockWindow?.(inShock); }
+    const hide = impactOn() && time >= T.hitAt && time < T.shockEnd;
+    if (hide !== uiHidden) { uiHidden = hide; onShockWindow?.(inShock, hide); }
   };
   if (focus || onShockWindow) {
     const read = () => followFocus(video.currentTime, false);
@@ -220,12 +281,11 @@ export function filmStage(scene, {film, timing: T, ambient = 'pre-shock', music 
     } else video.addEventListener('timeupdate', read);
     video.addEventListener('seeked', read);
     video.addEventListener('loadedmetadata', () => { read(); placeFocus(); });
-    if (typeof ResizeObserver === 'function') { resizeWatch = new ResizeObserver(placeFocus); resizeWatch.observe(video); }
+    if (typeof ResizeObserver === 'function') { resizeWatch = new ResizeObserver(placeFocus); resizeWatch.observe(video); if (focusMode === 'subject') resizeWatch.observe(scene); }
     read();
   }
   // Reactions: one extra video per clip over the stage, preloaded, hidden (opacity 0) until its reaction plays. The fades are CSS transitions on .is-on whose length is set here.
   const clips = new Map(), fade = seconds => reducedMotion() ? '0s' : seconds + 's';
-  let playing = null;
   const endReaction = () => {
     if (!reacting || disposed) return;
     const node = playing;
@@ -259,6 +319,7 @@ export function filmStage(scene, {film, timing: T, ambient = 'pre-shock', music 
     if (disposed || !clips.size) return false;
     if (reacting) return true;   // playing: the click is dropped, not queued
     if (video.videoWidth <= 0 || !(video.currentTime < T.shockAt)) return false;
+    if (T.idleEnd !== undefined && !(video.currentTime < T.idleEnd)) return false;   // the greeting: this film's idle part is over
     const at = frameFractionAt([x, y], video.getBoundingClientRect(), {w: video.videoWidth, h: video.videoHeight}, positionOf(video));
     const hit = at && reactions.find(item => at[0] >= item.region[0] && at[0] < item.region[2] && at[1] >= item.region[1] && at[1] < item.region[3]);
     const node = hit && clips.get(hit.clip.src);
@@ -271,7 +332,7 @@ export function filmStage(scene, {film, timing: T, ambient = 'pre-shock', music 
     disposed = true; reactionRun++; cancelAnimationFrame(frameId); document.removeEventListener('visibilitychange', onVisibility);
     for (const node of clips.values()) { node.pause(); node.removeAttribute('src'); node.load(); node.remove(); }
     if (vfcId) video.cancelVideoFrameCallback?.(vfcId);
-    resizeWatch?.disconnect(); front?.remove(); if (front) recede(0);
+    resizeWatch?.disconnect(); front?.remove(); if (front) recede(0); backdrop?.remove(); flash?.remove();
     video.pause(); video.removeAttribute('src'); video.load();
     audio?.dispose();
   }};

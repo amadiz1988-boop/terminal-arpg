@@ -9,6 +9,21 @@
 .lobby-stage > video.lobby-film-reaction.is-on { opacity: 1; }
 /* Every showcase video (sin films and NPC stages) fills the stage; a sin film also carries its own object-position. */
 .lobby-stage > video, .lobby-stage.kafra-film-scene > video.kafra-film { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
+/* A portrait film in a box wider than itself (film-stage sets the whole-frame rectangle on the videos): the sides are a small canvas of the same film, enlarged, blurred and dimmed.
+ * It runs past the stage so the blur has no soft edge. The flash and the quake are the shock of a portrait film without a cutout; film-stage drives the opacity from the video's clock. */
+.lobby-stage > canvas.lobby-film-backdrop { position: absolute; left: -40px; top: -40px; width: calc(100% + 80px); height: calc(100% + 80px); object-fit: cover; filter: blur(24px) brightness(0.45); pointer-events: none; }
+.lobby-stage > canvas.lobby-film-backdrop[hidden] { display: none; }
+.lobby-stage > .lobby-film-flash { position: absolute; inset: 0; opacity: 0; background: radial-gradient(circle, #fff 0, #fff 30%, rgb(255 255 255 / 60%) 100%); pointer-events: none; }
+.lobby-stage.lobby-film-impact.lobby-quake { animation: lobby-impact-quake 0.6s cubic-bezier(0.36, 0.07, 0.19, 0.97); }
+/* Enlarged a little throughout, so the shift never bares the page behind the stage. */
+@keyframes lobby-impact-quake {
+  0%, 100% { transform: none; }
+  12% { transform: translate(-5px, 3px) scale(1.03); }
+  28% { transform: translate(5px, -4px) scale(1.03); }
+  44% { transform: translate(-4px, -2px) scale(1.03); }
+  60% { transform: translate(3px, 3px) scale(1.03); }
+  80% { transform: translate(-2px, 1px) scale(1.02); }
+}
 
 /* Controls: top left, under the top bar. Two keys (眾神殿, 隱藏) drawn like the bottom bar's keys (.ui-key, mobile-nav.css); 眾神殿 unfolds the glass flyout to its right. */
 .lobby-controls {
@@ -161,7 +176,7 @@ body.lobby-live :is(#game > #topBar.top-bar, #game .tabs, #chatDock, #chatDockTo
   filter: var(--lobby-chrome-filter, none);
   opacity: var(--lobby-chrome-opacity, 1);
   visibility: var(--lobby-chrome-visibility, visible);
-  transition: transform 0.35s ease, filter 0.35s ease, opacity 0.35s ease;
+  transition: transform 0.35s ease, filter 0.35s ease, opacity var(--lobby-chrome-fade, 0.35s) ease;
 }
 /* pointer-events is set only while the eye is closed: a default `auto` here would outrank (the :is() above weighs as its heaviest part, two ids)
  * the bar's and the top bar's own `pointer-events: none` containers, and give them back the taps they pass to the page. */
@@ -171,6 +186,13 @@ body.lobby-shock-back {
   --lobby-chrome-filter: brightness(0.6);
   --lobby-chrome-opacity: 0.55;
 }
+/* A portrait film without a cutout, from its hit to its return: the UI leaves altogether, the film has the screen. The fade lengths are film-stage's RECEDE_IN and RECEDE_OUT; the return one
+ * (lobby-shock-fade) stays set after the class is gone. Opacity, not visibility, so the fade is seen; the taps go to the stage meanwhile. */
+body.lobby-shock-fade { --lobby-chrome-fade: 0.2s; }
+body.lobby-shock-hide { --lobby-chrome-opacity: 0; --lobby-chrome-fade: 0.12s; }
+body.lobby-live.lobby-shock-hide :is(#game > #topBar.top-bar, #game .tabs, #chatDock, #chatDockToggle, #lobby .side-rail, #lobby .lobby-controls > :not(.lobby-hint)) { pointer-events: none; }
+body.lobby-live.lobby-shock-hide :is(#game > #topBar.top-bar, #game .tabs, #chatDock, #chatDockToggle, #lobby .side-rail, #lobby .lobby-controls > :not(.lobby-hint)) * { pointer-events: none; }
+body.lobby-live.lobby-shock-hide :is(.lobby-hint, .side-rail-hint, #petCompanion, .pet-reaction-message) { opacity: 0; pointer-events: none; }
 /* The bar's bottom gradient (P1-I, ::after) is a child of the scaled bar: stepped back it would show as a faint box. It fades out instead. */
 body.lobby-live #game .tabs::after { transition: opacity 0.35s ease; }
 body.lobby-shock-back #game .tabs::after { opacity: 0; }
