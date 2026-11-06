@@ -16,7 +16,8 @@ const PLAN3 = 'plan3 closing', PLAN6 = 'plan6 closed', EYE_FIRST = 'plan2 eye:on
   OFF = 'M51 Native eye off', END = 'Native end frame', OLDER = 'an eye off older', MISSING = 'section6-1 full without', NULL = 'section6-1 full with eye:null',
   BEFORE = 'click before the first full:', BEFORE_ON = 'click before the first full that', HELD_CUT = 'disconnect while frames', REQUEST_CUT = 'disconnect between',
   SEND_CUT = 'disconnect while a debounced', CLOSE_CUT = 'closed during', LATE_RESULT = 'M51 late result', BROKEN = 'broken sight', MODULE_LATE = 'closed again', MODULE_FAIL = 'module load failure',
-  SCENE = 'the scene turns', TICK = 'eye frame advances', REASK = 'plan1 on-off-on', END_HOLD = 'end frame while';
+  SCENE = 'the scene turns', TICK = 'eye frame advances', REASK = 'plan1 on-off-on', END_HOLD = 'end frame while',
+  PERF_FRAME = 'sim perf each eye frame', PERF_PACKET = 'sim perf an open eye', PERF_HOLD = 'sim perf a held packet', PERF_CLOSING = 'sim perf closing', PERF_CLOSED = 'sim perf a page never opened';
 // [guard, file, anchor, replacement, scenario that must go red]
 const MUTANTS = [
   // sight listener
@@ -100,6 +101,20 @@ const MUTANTS = [
   ['scene: not told about the change', LINK, `      changed();\n`, ``, SCENE],
   ['scene: app does not forward the change', APP, `changed: () => odinDamageView?.sightChanged?.(),`, `changed: () => {},`, SCENE],
   ['view: half scene shown', LINK, `return view?.blocked && view.entities.length ? { ...view, entities: [], units: [] } : view;`, `return view;`, GAP],
+  // simulated per-frame and per-packet work (DECISIONS 11/06)
+  ['perf frame: the eye ticks twice', EYE, `try { options.sightFrame(t); } catch`, `try { options.sightFrame(t); options.sightFrame(t); } catch`, PERF_FRAME],
+  ['perf frame: due twice', LINK, `      session.due(t);\n`, `      session.due(t);\n      session.due(t);\n`, PERF_FRAME],
+  ['perf frame: view twice', LINK, `      session.view(t);\n`, `      session.view(t);\n      session.view(t);\n`, PERF_FRAME],
+  ['perf frame: reads layout', LINK, `      session.due(t);\n`, `      document.body.getBoundingClientRect();\n      session.due(t);\n`, PERF_FRAME],
+  ['perf frame: starts a timer', LINK, `      session.due(t);\n`, `      setTimeout(() => {}, 0);\n      session.due(t);\n`, PERF_FRAME],
+  ['perf frame: runs before the eye opens', LINK, `    tick(t) {\n      if (session?.isOpen() !== true) return;\n`, `    tick(t) {\n      if (session === null) return;\n`, PERF_HOLD],
+  ['perf packet: parsed twice', APP, `try {data = JSON.parse(event.data);} catch {return;}\n    if (!data || typeof data !== 'object' || Array.isArray(data) || !(nativeLogCharacterId`, `try {JSON.parse(event.data); data = JSON.parse(event.data);} catch {return;}\n    if (!data || typeof data !== 'object' || Array.isArray(data) || !(nativeLogCharacterId`, PERF_PACKET],
+  ['perf packet: reads layout', APP, `    heard();\n    globalThis.roOdinSight.frame(data`, `    document.body.getBoundingClientRect();\n    heard();\n    globalThis.roOdinSight.frame(data`, PERF_PACKET],
+  ['perf packet: open path measures bytes', LINK, `      return session.ingest(frame, at);\n    },`, `      encoder.encode(raw);\n      return session.ingest(frame, at);\n    },`, PERF_PACKET],
+  ['perf hold: measures bytes twice', LINK, `const bytes = encoder.encode(raw).length,`, `encoder.encode(raw);\n    const bytes = encoder.encode(raw).length,`, PERF_HOLD],
+  ['perf closing: session keeps running', LINK, `      destroySession();\n      if (sentOn === true || nativeEye === true) requestSend(false);`, `      if (sentOn === true || nativeEye === true) requestSend(false);`, PERF_CLOSING],
+  ['perf closing: frames still parsed', LINK, `accepting: () => session !== null,`, `accepting: () => true,`, PERF_CLOSING],
+  ['perf closed page: frames parsed', APP, `stateStreamSession.isTaken() || globalThis.roOdinSight?.accepting?.() !== true) return;\n    let data;`, `stateStreamSession.isTaken()) return;\n    let data;`, PERF_CLOSED],
   // module load
   ['module: failed load is remembered', APP, `    odinSightLoad = null; // The next open intent asks for the module again.\n`, ``, MODULE_FAIL],
   ['module: intent while loading lost', APP, `    odinSightLink.setWanted(odinSightWanted);\n`, `    odinSightLink.setWanted(true);\n`, MODULE_LATE],
@@ -152,6 +167,8 @@ test('every guard mutant is caught', {timeout: 590000}, async () => {
       const result = await runMutant(mutant);
       console.log(`${result.caught ? 'CAUGHT' : 'SURVIVED'} | ${mutant[0]} | ${mutant[4]} | ${result.why}`);
       if (!result.caught) bad.push(`survived ${mutant[0]}: ${result.why}`);
+      // A perf mutant must fail on its count: a wait that ran out only says the machine was busy.
+      else if (mutant[0].startsWith('perf') && /timed out/.test(result.why)) bad.push(`no verdict ${mutant[0]}: ${result.why}`);
       else if (!result.served) bad.push(`MUTATION_TOOL_ERROR ${mutant[0]}: file never served`);
     }
   };

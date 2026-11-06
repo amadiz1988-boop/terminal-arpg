@@ -28,9 +28,63 @@ export async function closeSharedBrowser() {
   await (await browser)?.close();
 }
 
+// A count of the timeline's own calls (S11-A performance is judged by simulation, DECISIONS 11/06). Only scenarios with countWork get this copy.
+const CORE = '/rift-viewer/rift-core.js';
+const CORE_COUNTERS = [
+  ['ingest(frame, receivedAt) {', "ingest(frame, receivedAt) { globalThis.__sightCount('ingests');"],
+  ['if (item.frame) { store.base(item.frame);', "if (item.frame) { globalThis.__sightCount('baseApplies'); store.base(item.frame);"],
+  ['view: localTime => open ? { ...timeline.view(localTime), open: true, nativeLost } : CLOSED_VIEW,', "view: localTime => { globalThis.__sightCount('views'); return open ? { ...timeline.view(localTime), open: true, nativeLost } : CLOSED_VIEW; },"],
+  ['due: localTime => open ? timeline.due(localTime) : NO_CUES,', "due: localTime => { globalThis.__sightCount('dues'); return open ? timeline.due(localTime) : NO_CUES; },"],
+];
+function countCore(text) {
+  return CORE_COUNTERS.reduce((out, [anchor, counted]) => {
+    assert.equal(out.split(anchor).length, 2, `counter anchor moved: ${anchor}`);
+    return out.replace(anchor, () => counted);
+  }, text);
+}
+
 const probe = () => {
   const parse = JSON.parse, raf = globalThis.requestAnimationFrame.bind(globalThis), cancel = globalThis.cancelAnimationFrame.bind(globalThis);
   const live = new Map(), state = {sightParses:0, marker:0, eyeCalls:0, eyeLive:0, otherCalls:0, traces:[], loadFailures:0, frameTicks:0, sceneActive:false};
+  // Work done inside one eye frame (scope 'frame') or one sight event (scope 'packet'); anything else on the page is not counted.
+  const scoped = () => ({layout:0, draw:0, dom:0, net:0, timer:0, raf:0, parse:0, encode:0});
+  const work = state.work = {ticks:0, repeatTicks:0, dues:0, views:0, ingests:0, ingestsInFrame:0, baseApplies:0, frame:scoped(), packet:scoped()};
+  let scope = null, lastTick = null;
+  const bump = kind => { if (scope) work[scope][kind] += 1; };
+  const within = (name, fn) => { const outer = scope; scope = name; try { return fn(); } finally { scope = outer; } };
+  globalThis.__sightCount = name => { work[name] += 1; if (name === 'ingests' && scope === 'frame') work.ingestsInFrame += 1; };
+  const count = (owner, name, kind) => {
+    const original = owner?.[name];
+    if (typeof original === 'function') owner[name] = function (...args) { bump(kind); return original.apply(this, args); };
+  };
+  const countGetter = (owner, name, kind) => {
+    const descriptor = Object.getOwnPropertyDescriptor(owner, name);
+    Object.defineProperty(owner, name, {...descriptor, get() { bump(kind); return descriptor.get.call(this); }});
+  };
+  for (const name of ['getBoundingClientRect', 'getClientRects']) count(Element.prototype, name, 'layout');
+  count(globalThis, 'getComputedStyle', 'layout');
+  for (const name of ['offsetWidth', 'offsetHeight', 'offsetTop', 'offsetLeft']) countGetter(HTMLElement.prototype, name, 'layout');
+  for (const name of ['clientWidth', 'clientHeight', 'scrollWidth', 'scrollHeight']) countGetter(Element.prototype, name, 'layout');
+  for (const name of ['clearRect', 'fillRect', 'drawImage', 'fill', 'stroke', 'fillText']) count(CanvasRenderingContext2D.prototype, name, 'draw');
+  for (const gl of [globalThis.WebGLRenderingContext, globalThis.WebGL2RenderingContext]) for (const name of ['drawArrays', 'drawElements']) count(gl?.prototype, name, 'draw');
+  for (const name of ['createElement', 'querySelector', 'querySelectorAll', 'getElementById']) count(Document.prototype, name, 'dom');
+  for (const name of ['querySelector', 'querySelectorAll', 'setAttribute']) count(Element.prototype, name, 'dom');
+  count(Node.prototype, 'appendChild', 'dom');
+  count(globalThis, 'fetch', 'net');
+  count(globalThis, 'setTimeout', 'timer');
+  count(TextEncoder.prototype, 'encode', 'encode');
+  // The page's stream is StateDelta.StateEventSource (state-delta.js:180): every listener of a sight event runs inside its emit.
+  let stateDelta, emitWrapped = false;
+  Object.defineProperty(globalThis, 'StateDelta', {configurable:true,
+    get: () => stateDelta,
+    set(value) {
+      stateDelta = value;
+      const proto = value?.StateEventSource?.prototype;
+      if (!proto || emitWrapped) return;
+      emitWrapped = true;
+      const emit = proto.emit;
+      proto.emit = function (type, event) { return type === 'sight' ? within('packet', () => emit.call(this, type, event)) : emit.call(this, type, event); };
+    }});
   // playerWebObservability drops records of an ineligible page and is frozen: watch it as it is published.
   let observability;
   Object.defineProperty(globalThis, 'playerWebObservability', {configurable:true,
@@ -47,11 +101,17 @@ const probe = () => {
   let sight, scene;
   Object.defineProperty(globalThis, 'roOdinSight', {configurable:true,
     get: () => sight,
-    set(value) { sight = Object.freeze({...value, tick(t) { state.frameTicks += 1; return value.tick(t); }}); }});
+    set(value) { sight = Object.freeze({...value, tick(t) {
+      state.frameTicks += 1; work.ticks += 1;
+      if (t === lastTick) work.repeatTicks += 1;
+      lastTick = t;
+      return within('frame', () => value.tick(t));
+    }}); }});
   Object.defineProperty(globalThis, 'roOdinScene', {configurable:true,
     get: () => scene,
     set(value) { scene = Promise.resolve(value).then(made => made && {...made, setActive(on) { state.sceneActive = on; return made.setActive(on); }}); }});
   JSON.parse = function (text, ...rest) {
+    bump('parse');
     if (typeof text === 'string') {
       if (text.includes('"t":"sight"')) state.sightParses += 1;
       const marker = /"marker":(\d+)/.exec(text);
@@ -61,6 +121,7 @@ const probe = () => {
   };
   // A loop of the page's own frame scheduling counts as "other"; the ones scheduled from the eye or the lane are what §2.4-1 limits.
   globalThis.requestAnimationFrame = callback => {
+    bump('raf');
     const eye = /odin-(eye|sight|combat)|rift-/.test(new Error().stack ?? '');
     let id = 0;
     id = raf(t => {
@@ -83,7 +144,7 @@ const probe = () => {
 };
 
 // transformAsset(path, source) rewrites a served file in memory: the mutants never touch the tree.
-export async function openSightPage({storedOpen = false, sendFull = true, eyeInFull = {on:false}, refuse = null, transformAsset, clock = false, viewport = {width:1440,height:900}} = {}) {
+export async function openSightPage({storedOpen = false, sendFull = true, eyeInFull = {on:false}, refuse = null, transformAsset, countWork = false, clock = false, viewport = {width:1440,height:900}} = {}) {
   const fixture = createFixture({realPage:{index:readFileSync(new URL('index.html',dash),'utf8'),
     registry:readFileSync(new URL('world-tree/registry.generated.mjs',dash),'utf8')},
     publicRoot:process.env.QA_G6B_PUBLIC_ROOT});
@@ -121,11 +182,12 @@ export async function openSightPage({storedOpen = false, sendFull = true, eyeInF
       }
     }
     if (p.endsWith('/controller')) return json(res, {charId:9,revision:40,available:true,ownershipState:'SERVER_AGENT',actions:{startFarm:true,stopFarm:false}});
-    if (transformAsset && /\.(js|mjs)$/.test(p)) {
+    if ((transformAsset || countWork) && /\.(js|mjs)$/.test(p)) {
       let original = null;
       try { original = readFileSync(new URL('.' + p, dash), 'utf8'); } catch { /* Not a dashboard file: the fixture answers. */ }
       if (original !== null) {
-        const body = transformAsset(p, original);
+        const counted = countWork && p === CORE ? countCore(original) : original;
+        const body = transformAsset ? transformAsset(p, counted) : counted;
         if (body !== original) { res.writeHead(200, {'content-type':'text/javascript'}); return res.end(body); }
       }
     }

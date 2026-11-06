@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {mob, self} from './odin-sight-browser.mjs';
+import {PERF_SCENARIOS} from './odin-sight-perf-scenarios.mjs';
 
 const contract = JSON.parse(readFileSync(new URL('../../docs/g211/native-contract/persistent_agent_commands.json', import.meta.url), 'utf8'));
 const clockAhead = s => s.page.clock.pauseAt(Date.now() + 2000);
@@ -729,4 +730,5 @@ export const SCENARIOS = [
     await s.waitOpen();
     await s.until('scene active', async () => (await s.probe()).sceneActive);
   }},
+  ...PERF_SCENARIOS,
 ];
