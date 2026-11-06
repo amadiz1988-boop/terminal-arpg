@@ -1,7 +1,26 @@
 // The lobby owns hidden mode; the registry alone decides shock/reaction/cooldown.
 // One replaceable deadline, no media-completion or polling path can bring the key back.
+//
+// Android browsers also go full screen while the HUD is hidden (best effort: unsupported or refused is silently skipped, the HUD hides
+// either way). Only a full screen this file entered is left again; the system back key may leave it at any time, and then the HUD stays
+// hidden with its return key still reachable by a tap, so neither state can get stuck. iPhone has no Fullscreen API: its status bar is
+// covered by index.html's black-translucent style instead.
 export function lobbyEye(button, panel) {
-  let timer = null, off = false;
+  let timer = null, off = false, ownFullscreen = false;
+  const doc = button.ownerDocument, root = doc.documentElement;
+  const onFullscreenChange = () => { if (!doc.fullscreenElement) ownFullscreen = false; };
+  const enterFullscreen = () => {
+    if (typeof root.requestFullscreen !== 'function' || doc.fullscreenElement) return;
+    try {
+      Promise.resolve(root.requestFullscreen()).then(() => { ownFullscreen = true; if (!off) exitFullscreen(); }, () => {});
+    } catch { /* not allowed here: the HUD is hidden anyway */ }
+  };
+  const exitFullscreen = () => {
+    if (!ownFullscreen) return;
+    ownFullscreen = false;
+    try { Promise.resolve(doc.exitFullscreen?.()).catch(() => {}); } catch { /* already left */ }
+  };
+  doc.addEventListener('fullscreenchange', onFullscreenChange);
   const clear = () => { if (timer !== null) clearTimeout(timer); timer = null; };
   const visible = shown => {
     if (!shown && button === button.ownerDocument.activeElement) button.blur();
@@ -33,7 +52,7 @@ export function lobbyEye(button, panel) {
   return {
     toggle(hidden) {
       off = hidden;
-      if (off) reveal(); else { clear(); visible(true); }
+      if (off) { reveal(); enterFullscreen(); } else { clear(); visible(true); exitFullscreen(); }
     },
     onClickOutcome({kind}) {
       if (!off) return;
@@ -44,6 +63,7 @@ export function lobbyEye(button, panel) {
       panel.removeEventListener('pointerdown', onPointerDown, true);
       button.ownerDocument.removeEventListener('keydown', onKeyDown);
       off = false; clear(); visible(true);
+      doc.removeEventListener('fullscreenchange', onFullscreenChange); exitFullscreen();
     },
   };
 }
