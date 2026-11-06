@@ -6,7 +6,7 @@ import path from 'node:path';
 import {createRequire} from 'node:module';
 import {beforeAll, describe, it} from 'vitest';
 import {ensurePortraitFilm, PORTRAIT_TIMELINE as T} from '../../scripts/lib/lobby-film-fixture.mjs';
-import {ensureReactionMedia, HIDE_UI, manifestWith, park, showcaseChoice, withReactionLobby, endClip} from '../../scripts/lib/lobby-reaction-check.mjs';
+import {ensureReactionMedia, HIDE_UI, manifestWith, park, showcaseChoice, withReactionLobby} from '../../scripts/lib/lobby-reaction-check.mjs';
 
 type Page = import('playwright').Page;
 type Vp = {name: string; width: number; height: number; mobile: boolean; insets: {top: number; bottom: number; left: number; right: number} | null};
@@ -181,6 +181,13 @@ describe('the cutout lies on the frame in both fits (at most 1 px)', () => {
 const reactionSrc = (page: Page) => page.evaluate(() => document.querySelector<HTMLVideoElement>('.lobby-stage video.lobby-film-reaction.is-on')?.getAttribute('src') ?? null);
 const reacting = (page: Page) => page.evaluate(() => document.querySelector<HTMLElement>('.lobby-stage')!.dataset.lobbyReaction ?? null);
 const filmTime = (page: Page) => page.evaluate(s => document.querySelector<HTMLVideoElement>(s)!.currentTime, FILM);
+// The shared endClip seeks the first clip of the page; with two regions the one playing may be another, which would then play its whole length into that helper's wait.
+const endClip = async (page: Page) => {
+  if (!await page.evaluate(() => !!document.querySelector<HTMLElement>('.lobby-stage')!.dataset.lobbyReaction)) return;
+  await page.waitForFunction(() => !!document.querySelector('.lobby-stage video.lobby-film-reaction.is-on'));
+  await page.evaluate(() => { const clip = document.querySelector<HTMLVideoElement>('.lobby-stage video.lobby-film-reaction.is-on')!; clip.currentTime = Math.max(0, clip.duration - 0.3); });
+  await page.waitForFunction(() => !document.querySelector<HTMLElement>('.lobby-stage')!.dataset.lobbyReaction, null, {timeout: 6000});
+};
 const waitOn = (page: Page, clip: string) => page.waitForFunction(end => document.querySelector('.lobby-stage video.lobby-film-reaction.is-on')?.getAttribute('src')?.endsWith(end) ?? false, clip);
 // Screen rectangles of the two green regions, from the pixels: the chest is the upper one.
 async function regions(page: Page) {
