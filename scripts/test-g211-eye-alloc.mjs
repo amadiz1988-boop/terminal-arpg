@@ -765,3 +765,31 @@ void test('increase ledger: the write flow through the public entry (env vars, t
   assert.equal(noEntry.status, 1, 'the whole entry was deleted');
   assert.match(noEntry.output, /ceiling 44 but the main measurement 43/);
 });
+
+void test('increase ledger: compare names every counter that rose or fell, bytes included', () => {
+  const ceiling = { counts: { a: 5, b: 5, c: 5 }, bytes: 500 }, base = { counts: { a: 3, b: 3, c: 3 }, bytes: 300 };
+  assert.deepEqual(compare({ counts: { a: 3, b: 3, c: 3 }, bytes: 300 }, base, ceiling), { rose: [], fell: [] });
+  assert.deepEqual(compare({ counts: { a: 4, b: 3, c: 2 }, bytes: 300 }, base, ceiling), { rose: ['a: 4 > baseline 3'], fell: ['c: 2 < baseline 3'] });
+  assert.deepEqual(compare({ counts: { a: 3, b: 3, c: 3 }, bytes: 301 }, base, ceiling), { rose: ['bytes: 301 > baseline 300'], fell: [] });
+  assert.deepEqual(compare({ counts: { a: 3, b: 3, c: 3 }, bytes: 299 }, base, ceiling), { rose: [], fell: ['bytes: 299 < baseline 300'] });
+  assert.deepEqual(compare({ counts: { a: 3, b: 3 }, bytes: 300 }, base, ceiling), { rose: [], fell: ['c: 0 < baseline 3'] }, 'a counter that vanished is a fall');
+  assert.deepEqual(compare({ counts: { a: 3, b: 3, c: 3, d: 1 }, bytes: 300 }, base, ceiling), { rose: ['d: 1 > baseline 0'], fell: [] }, 'a counter that appeared is a rise');
+  assert.deepEqual(compare({ counts: { a: 3 }, bytes: 300 }, { counts: { a: 3, e: 2 }, bytes: 300 }, ceiling).rose, ['e: baseline 2 is above the ceiling 0']);
+});
+
+void test('increase ledger: the ceiling survives a later fall and a file written before the ledger existed', () => {
+  const stored = fresh();
+  const raised = write(stored, measured({ 'Array.map': 3, 'ctx.createLinearGradient': 1 }));
+  const lowered = write(raised, measured({ 'Array.map': 2, 'ctx.createLinearGradient': 1 }), undefined);
+  assert.equal(lowered.ceiling['S-X'].counts['Array.map'], 3, 'the ceiling follows the earlier reasoned rise, not the main measurement');
+  assert.equal(lowered.increases.length, 1);
+  assert.deepEqual(ledgerProblems(lowered), []);
+  const legacy = fresh();
+  delete legacy.ceiling;
+  delete legacy.increases;
+  const migrated = write(legacy, measured({ 'Array.map': 2, 'ctx.createLinearGradient': 1 }), undefined);
+  assert.deepEqual(migrated.ceiling, legacy.main, 'the ceiling starts at the main measurement');
+  assert.deepEqual(migrated.increases, []);
+  assert.deepEqual(ledgerProblems(migrated), []);
+  assert.notEqual(migrated.ceiling['S-X'], legacy.main['S-X'], 'the ceiling is a copy, not the main object');
+});
