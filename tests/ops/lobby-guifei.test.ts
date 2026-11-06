@@ -147,6 +147,22 @@ it('a held manifest with 楊貴妃 saved: the stage waits for her, the list stay
   } finally { gate.release(); }
 }, 120000);
 
+it('a held manifest with 楊貴妃 saved: choosing someone else plays them, and the late answer does not take the stage back', async () => {
+  const gate = heldManifest();
+  try {
+    await withFolderLobby(async (page: Page) => {
+      await gate.requested;
+      await eastFolder(page);
+      await page.locator('[data-show="otohime:v1"]').click();
+      await playing(page, 'otohime:v1');
+      gate.release();
+      // The same answer the old stage call waits on; its continuation ran before this one, then a frame for anything it would have mounted.
+      assert.equal(await page.evaluate<string>(`(async () => { const show = await (await import('/lobby-npc-registry.mjs')).pick('${ID}'); await new Promise(requestAnimationFrame); return show?.id; })()`), ID);
+      assert.equal(await page.locator('.lobby-stage video').first().getAttribute('data-film'), 'otohime:v1');
+    }, {...options, saved: {mode: 'npc', sin: ID, off: [] as string[]}, waitForMedia: false, configure: gate.configure});
+  } finally { gate.release(); }
+}, 120000);
+
 it.each([['500', {status: 500, body: ''}], ['404', {status: 404, body: ''}], ['malformed', {contentType: 'application/json', body: '{invalid'}]] as const)('a %s manifest removes only 楊貴妃; a saved 楊貴妃 falls back to the default film', async (_label, response) => {
   await withFolderLobby(async (page: Page) => {
     await page.waitForFunction(() => (document.querySelector<HTMLVideoElement>('.lobby-stage video')?.readyState ?? 0) >= 2);
