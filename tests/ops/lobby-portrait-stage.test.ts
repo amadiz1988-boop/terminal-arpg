@@ -571,6 +571,13 @@ describe('the blur layer', () => {
     at(2);
     expect(draws(backdrop)).toBe(painted);
   });
+  it('a canvas that cannot be made: the fit fails, the frames after it paint nothing and do not throw', () => {
+    const {video, at, refit} = mount({box: [1280, 720], size: [0, 0]});
+    Object.assign(video, {videoWidth: 720, videoHeight: 1246});
+    (document as unknown as {createElement: (tag: string) => unknown}).createElement = (tag: string) => { if (tag === 'canvas') throw new Error('no canvas'); return node(tag); };
+    expect(refit).toThrow('no canvas');
+    expect(() => at(2)).not.toThrow();
+  });
 });
 // Attempts on the rows still called equivalent (M70): each runs under its mutant too, and stays green there. The fit is walked through every order a turn can give, with and without a cutout.
 describe('every order of fits', () => {
