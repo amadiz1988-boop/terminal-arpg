@@ -16,7 +16,7 @@
   const RUNES = 'ᚠᚢᚦᚨᚱᚲᚷᚹᚺᚾᛁᛃᛇᛈᛉᛊᛏᛒᛖᛗᛚᛜᛞᛟ';
   const RF = '"Segoe UI Historic","Noto Sans Runic",serif';
   const PROTO_TOP = 326; // 原型 LOG 內容頂端的畫布 y；保留同一相位，讓 390 寬時邊界與原型一致
-  const CS = 24, RW_L = 34, RW_G = 52, FLOOR = -0.75, ZM = 2, CELL = 6, FEET = 18, DUR = 1600;
+  const CS = 24, RW_L = 34, RW_G = 52, FLOOR = -0.75, ZM = 2, CELL = 6, FEET = 18, DUR = 1600, CAP_RIM = 3;
   const STORAGE_KEY = 'ghostIsland.odinEye.open';
   const KILL_LINE = /^\[擊倒\]/;
   const sm = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
@@ -169,7 +169,6 @@
         let a = Math.max(0, lam) * 0.45, b = Math.max(0, -lam) * 0.55;
         if (SIDE[i]) {
           const u = cl((HF[i] - FLOOR) / (1 - FLOOR), 0, 1); // 0＝谷底 1＝隆起頂
-          wa[i * 4] = 21; wa[i * 4 + 1] = 19; wa[i * 4 + 2] = 30; wa[i * 4 + 3] = 255 * Math.pow(u, 2.2); // 下坡牆面：LOG 黑色材質往下延伸，到谷底變透明
           if (u < 0.35) b = 0; // 谷底平台不加任何陰影
         }
         const g = 0.75 * Math.exp(-((d / 14) ** 2)) + 0.25 * Math.exp(-((d / 40) ** 2)); // 純光：沒有線，只是一團沿邊界的柔光
@@ -177,6 +176,9 @@
         hi[i * 4] = hi[i * 4 + 1] = hi[i * 4 + 2] = 255; hi[i * 4 + 3] = Math.min(255, a * 255);
         sh[i * 4 + 3] = Math.min(255, b * 255);
       }
+    // 下坡牆面：LOG 黑色材質往下延伸，到谷底變透明。含最外圈，否則面板邊緣留一條沒牆面的地圖。
+    for (let i = 0; i < gw * gh; i++)
+      if (SIDE[i]) { wa[i * 4] = 21; wa[i * 4 + 1] = 19; wa[i * 4 + 2] = 30; wa[i * 4 + 3] = 255 * Math.pow(cl((HF[i] - FLOOR) / (1 - FLOOR), 0, 1), 2.2); }
     for (const name of ['hi', 'sh', 'wall', 'glow']) parts[name][0].putImageData(parts[name][1], 0, 0);
     out.tint = makeCanvas(gw, gh);
     // 兩張獨立抗鋸齒遮罩不能當互補遮罩：原三角形向外搭接 2px 黑底，封住交界與頂點的次像素漏底。
@@ -195,6 +197,7 @@
         seam.putImageData(pixels, 0, 0);
       }
     }
+    capWall(field, out, makeCanvas);
     // 文字遮罩：未崩的碎片＝看得到 LOG（黑底與文字），崩掉的碎片＝挖空露出遊戲畫面。
     const mask = makeCanvas(field.W, field.H), mg = mask?.getContext?.('2d');
     if (mg) {
@@ -205,6 +208,29 @@
       try { out.maskUrl = mask.toDataURL('image/png'); } catch { out.maskUrl = ''; }
     }
     return out;
+  }
+
+  // LOG 鋸齒邊走三角形、牆面走平滑輪廓，兩者之間會直接露出地圖。把「輪廓的 LOG 側」與「鋸齒邊外緣」
+  // 封成實心牆面、限制在崩掉的三角形內，烘進同一張牆面貼圖：每幀仍只畫一次。
+  function capWall(field, out, makeCanvas) {
+    const { W, H, gw, gh, q, DF, shards, revShards } = field;
+    const zone = makeCanvas(gw, gh), zg = zone?.getContext?.('2d');
+    const full = makeCanvas(W, H), g = full?.getContext?.('2d');
+    if (!zg || !g) return;
+    const img = zg.createImageData(gw, gh);
+    for (let i = 0; i < gw * gh; i++)
+      if (DF[i] > -2 * q) { img.data[i * 4] = 21; img.data[i * 4 + 1] = 19; img.data[i * 4 + 2] = 30; img.data[i * 4 + 3] = 255; }
+    zg.putImageData(img, 0, 0);
+    g.drawImage(zone, 0, 0, W, H);
+    const trace = (list) => { g.beginPath(); for (const s of list) { g.moveTo(s.p[0][0], s.p[0][1]); g.lineTo(s.p[1][0], s.p[1][1]); g.lineTo(s.p[2][0], s.p[2][1]); g.closePath(); } };
+    g.strokeStyle = '#15131e'; g.lineWidth = CAP_RIM * 2; g.lineJoin = 'round';
+    trace(shards.filter((s) => !s.rev)); g.stroke();
+    g.globalCompositeOperation = 'destination-in';
+    trace(revShards); g.fill();
+    g.globalCompositeOperation = 'source-over';
+    g.drawImage(full, 0, 0); // 三角形交點的光柵覆蓋率不滿，自疊一次補實
+    g.drawImage(out.wallTex, 0, 0, W, H);
+    out.wallTex = full;
   }
 
   function beamIntensity(b, t) {
@@ -342,7 +368,7 @@
     }
     function revealRadius(t) {
       const f = st.field;
-      return ((shardTime(t) - st.t0) / 1000) * f.speed;
+      return ((shardTime(t) - st.t0 - 80) / 1000) * f.speed + 1; // 與 #log 遮罩的挖空前沿同半徑：地圖不跑在 LOG 玻璃底下
     }
     const breakT = (s) => st.t0 + (s.dist / st.field.speed + s.jit) * 1000;
     const fxLevel = () => (!st.opened && st.closeAt === null ? 0 : 1);
