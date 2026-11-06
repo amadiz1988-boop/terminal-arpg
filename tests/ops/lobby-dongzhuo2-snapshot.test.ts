@@ -2,6 +2,7 @@
 // (its module state is per import, the asset root is read at import) with a fetch that serves the real tree and layout and holds or fails only the responses a case names.
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
+import {appendFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {it} from 'vitest';
 
@@ -236,5 +237,5 @@ it.each(MUTATIONS)('kills mutation: %s', (label, from, to) => {
   const result = run(CELLS, [from, to]);
   assert.notEqual(result.status, 0, label + ' survived\n' + result.stdout);
   assert.ok(!result.stderr.includes('mutation anchor missing'), label + ': anchor missing');
-  console.log('MUTANT_KILLED', label, (result.stdout.match(/CELL_OK \S+/g) ?? []).join(' '), result.status === null ? 'timeout' : (result.stderr.match(/AssertionError[^\n]*/)?.[0] ?? result.stderr.split('\n')[0]));
+  if (process.env.LOBBY_MUTANT_LOG) appendFileSync(process.env.LOBBY_MUTANT_LOG, `KILLED ${label}: ${(result.stdout.match(/CELL_OK \S+/g) ?? []).join(' ')} ${result.status === null ? 'timeout' : (result.stderr.match(/AssertionError[^\n]*/)?.[0] ?? result.stderr.split('\n')[0])}\n`);
 }, 90000);

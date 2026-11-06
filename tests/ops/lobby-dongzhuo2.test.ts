@@ -1,6 +1,7 @@
 // Oracle: delivery manifest-draft.json (2026-11-07) and the frames read by 中控: the film's window starts at x = 292 of the 2432 wide picture at t = 0 and at x = 721 at t = 6.04. Real page, real registry, real private bytes in a real Chromium;
 // only the dongzhuo2 manifest response is held or failed. Where the clip lands is read from screenshot pixels against the film's own frame, so the alignment is checked against the picture, not the product's arithmetic.
 import assert from 'node:assert/strict';
+import {appendFileSync} from 'node:fs';
 import {createRequire} from 'node:module';
 import {it} from 'vitest';
 import {withFolderLobby, openFolders} from '../../scripts/lib/lobby-folder-check.mjs';
@@ -8,7 +9,7 @@ import accepted from '../fixtures/lobby-dongzhuo2-assets.json';
 type Page = import('playwright').Page;
 type Context = import('playwright').BrowserContext;
 const sharp = createRequire(import.meta.url)('sharp');
-const ID = 'dongzhuo2:v1', OTHERS = ['lubu:v1', 'zhuge:v1'], {chest: CHEST, hip: HIP} = accepted.regions;
+const ID = 'dongzhuo2:v1', OTHERS = ['lubu:v1', 'zhuge:v1'], {chest: CHEST} = accepted.regions;
 const MANIFEST = '**/api/auction/assets/npcs/lobby-dongzhuo2-manifest.json';
 const options = {viewport: {width: 390, height: 844}, saved: {mode: 'npc', sin: 'draconia:v3', off: [] as string[]}};
 const FILM = '.lobby-stage video:not(.lobby-film-reaction)', ON = '.lobby-film-reaction.is-on';
@@ -117,7 +118,7 @@ it.each([[0.1, 'phone'], [5.5, 'phone'], [0.1, 'desktop']] as const)('at t = %s 
     const off = await shot(page);
     const area = device === 'phone' ? [film, landed, off] : await Promise.all([film, landed, off].map(image => sharp(image).extract({left: 432, top: 0, width: 390, height: 844}).png().toBuffer()));
     const onFilm = await mismatch(area[0], area[1]), offFilm = await mismatch(area[0], area[2]);
-    console.log('ALIGN', device, t, onFilm.toFixed(2), offFilm.toFixed(2));
+    if (process.env.LOBBY_MUTANT_LOG) appendFileSync(process.env.LOBBY_MUTANT_LOG, `ALIGN ${device} ${t} ${onFilm.toFixed(2)} ${offFilm.toFixed(2)}\n`);
     assert.ok(onFilm < offFilm * 0.75, `on the film ${onFilm} vs moved 40 px ${offFilm}`);
   }, {...options, viewport});
 }, 180000);

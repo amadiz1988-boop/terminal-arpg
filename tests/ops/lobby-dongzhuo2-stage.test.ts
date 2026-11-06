@@ -2,7 +2,7 @@
 // real. Every rule below is one row of CASES, and every decision of the new code has one row of MUTANTS: the source is changed in memory (a temp copy, the tree is never touched) and CASES must go red.
 // Oracles: the window's left edge 292 at t = 0 and 721 at t = 6.04 was read from the delivered frames (中控 11/07); the rest of the pixel numbers are worked by hand in the comments.
 import assert from 'node:assert/strict';
-import {mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import {appendFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {afterEach, describe, expect, it, vi} from 'vitest';
@@ -12,7 +12,7 @@ import type {Fake} from '../fixtures/lobby-portrait-fake';
 
 installFakes();
 
-type Stage = {video: Fake; shock(options?: {audible?: boolean}): void; react(x: number, y: number): boolean; syncPlayback(): boolean; dispose(): void};
+type Stage = {video: Fake & {muted: boolean; volume: number}; shock(options?: {audible?: boolean}): void; react(x: number, y: number): boolean; syncPlayback(): boolean; dispose(): void};
 type StageFn = (scene: Fake, options: Record<string, unknown>) => Stage;
 type Prefs = Record<string, unknown>;
 const T = {shockAt: 12.08, hitAt: 12.26, shockEnd: 18.3, idleEnd: 6.04};
@@ -37,7 +37,7 @@ function setup(stageFn: StageFn, {idleCamera = CAMERA as unknown, shockSound = t
   const refit = () => { for (const listener of video.listeners.loadedmetadata ?? []) listener(); };
   refit();
   const at = (t: number) => { video.currentTime = t; frame!(); };
-  const fire = (target: Fake, type: string) => { for (const listener of [...target.listeners[type] ?? []]) listener(); };
+  const fire = (target: Fake, type: string) => { for (const listener of target.listeners[type] ?? []) listener(); };
   const clipLeft = (target: Fake, width: number) => (target.clientWidth - width) * parseFloat(target.style.objectPosition) / 100;
   return {scene, stage, video, clip, refit, at, fire, clipLeft};
 }
@@ -293,7 +293,7 @@ const CASES: Record<string, Case> = {
   'an unmuted play the browser refuses plays muted instead of stopping the film': async stageFn => {
     const {stage, video} = setup(stageFn);
     const calls: boolean[] = [];
-    video.play = () => { calls.push(video.muted!); return video.muted ? Promise.resolve() : Promise.reject(new Error('NotAllowedError')); };
+    video.play = () => { calls.push(video.muted); return video.muted ? Promise.resolve() : Promise.reject(new Error('NotAllowedError')); };
     stage.shock({audible: true});
     await flush();
     assert.deepEqual(calls, [false, true]);
@@ -542,7 +542,7 @@ describe('every decision has a case that sees it broken', () => {
       try { await run(filmStage); } catch { failed.push(name); }
     }
     expect(failed.length, 'a surviving mutant').toBeGreaterThan(0);
-    console.log(`KILLED ${_label}: ${failed.slice(0, 3).join(' | ')}`);
+    if (process.env.LOBBY_MUTANT_LOG) appendFileSync(process.env.LOBBY_MUTANT_LOG, `KILLED ${_label}: ${failed.slice(0, 3).join(' | ')}\n`);
   }, 60000);
   it.each(REGISTRY_MUTANTS)('%s', async (_label, file, from, to) => {
     const load = async () => { vi.resetModules(); return await mutated(file, [from, to]) as unknown as Registry; };
@@ -551,7 +551,7 @@ describe('every decision has a case that sees it broken', () => {
       try { await run(load); } catch { failed.push(name); }
     }
     expect(failed.length, 'a surviving mutant').toBeGreaterThan(0);
-    console.log(`KILLED ${_label}: ${failed.slice(0, 3).join(' | ')}`);
+    if (process.env.LOBBY_MUTANT_LOG) appendFileSync(process.env.LOBBY_MUTANT_LOG, `KILLED ${_label}: ${failed.slice(0, 3).join(' | ')}\n`);
   }, 120000);
   it('the baseline of the mutant runs is green: a red baseline would kill everything', async () => {
     for (const run of Object.values(CASES)) await run(realStage as unknown as StageFn);
