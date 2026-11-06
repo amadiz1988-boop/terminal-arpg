@@ -21,6 +21,17 @@ export const GUARD_SCENARIOS = [
     assert.equal(d.session, true);
     assert.equal(await s.isOpen(), true);
   }},
+  {name: 'a whole hold opens without asking Native again', deps: 'base:first eye:later hold-flush', clock: true, async run(s) {
+    await clockAhead(s);
+    await s.click();
+    await s.waitPosts(1);
+    s.base(0);
+    await s.settled();
+    s.eye(true);
+    await s.waitOpen();
+    await runFor(s, 700);
+    assert.equal(s.posts.length, 1);
+  }},
   {name: 'hold traces stop at the page ceiling while the count goes on', deps: 'base:pressure ceiling', async run(s) {
     await s.click();
     await s.waitPosts(1);
