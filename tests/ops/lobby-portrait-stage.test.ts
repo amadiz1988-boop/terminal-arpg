@@ -231,6 +231,15 @@ describe('a film that cannot go on gives the UI back', () => {
     at(13.04);
     expect([stepped(calls), hidden(calls)]).toEqual([true, true]);
   });
+  it('stuck in the push-in, stepped back but not hidden yet: the step back is let go too', () => {
+    const {calls, at, video} = mount();
+    at(12.1);
+    expect(calls).toEqual([[true]]);
+    fire(video, 'waiting');
+    expect(calls).toEqual([[true], [false]]);
+    fire(video, 'playing');
+    expect(calls).toEqual([[true], [false], [true]]);
+  });
   it('stuck before the hit or in the idle part: nothing to give back, and no signal', () => {
     const {calls, at, video} = mount();
     at(5);
