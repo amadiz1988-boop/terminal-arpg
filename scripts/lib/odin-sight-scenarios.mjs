@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {mob, self} from './odin-sight-browser.mjs';
 import {GUARD_SCENARIOS} from './odin-sight-guard-scenarios.mjs';
+import {INTENT_SCENARIOS} from './odin-sight-intent-scenarios.mjs';
 import {LIFECYCLE_SCENARIOS} from './odin-sight-lifecycle-scenarios.mjs';
 import {PERF_SCENARIOS} from './odin-sight-perf-scenarios.mjs';
 
@@ -746,6 +747,7 @@ export const SCENARIOS = [
     await s.until('scene active', async () => (await s.probe()).sceneActive);
   }},
   ...LIFECYCLE_SCENARIOS,
+  ...INTENT_SCENARIOS,
   ...GUARD_SCENARIOS,
   ...PERF_SCENARIOS,
 ];
