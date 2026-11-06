@@ -425,6 +425,54 @@ export const LIFECYCLE_SCENARIOS = [
     assert.equal(diag.wanted, true);
     assert.deepEqual(diag.request, {on: true, answered: false}, 'a new request of its own');
   }},
+  // R3 MAJOR-1: only a base answers an on. The first on's base can arrive while the re-open's on still waits for the gap; that on then leaves on a running timeline.
+  {name: 'a flip inside the send gap: the running stream\'s event does not answer the on that left after its base', deps: 'base:before-send ev request', clock: true, async run(s) {
+    await clockAhead(s);
+    await s.click();
+    await s.waitPosts(1);
+    s.receipt(s.posts[0]);
+    s.eye(true);
+    await s.waitOpen();
+    await s.settled();
+    await s.click();
+    await s.click();
+    await s.until('reopened', s.isOpen);
+    assert.equal(s.posts.length, 1, 'the on waits for the gap');
+    s.base(0);
+    await s.settled();
+    assert.equal((await s.view()).blocked, false, 'the timeline runs');
+    await s.page.clock.runFor(500);
+    await s.waitPosts(2);
+    await s.settled();
+    assert.deepEqual((await s.diag()).request, {on: true, answered: false}, 'the second on is out');
+    s.ev(1, mob(100));
+    await s.settled();
+    assert.ok((await s.view()).ids.includes(100), 'the event was accepted');
+    assert.deepEqual((await s.diag()).request, {on: true, answered: false}, 'an event is no base: the on still waits for its own');
+    await runFor(s, 5000);
+    await runFor(s, 1000);
+    await s.page.clock.runFor(500);
+    await s.waitPosts(3);
+    assert.equal(s.posts[2].on, true, 'its deadline passed with no base: it goes again (M57)');
+  }},
+  // R3 MAJOR-2: the ruling is close-and-rebuild, so a session Native closed takes its diagnostics with it. A refusal no request waits for counts on the open session only.
+  {name: 'a session Native closed is gone: the re-ask starts a new one with clean diagnostics', deps: 'eye:off session rebuild', clock: true, async run(s) {
+    await clockAhead(s);
+    await s.click();
+    await s.waitPosts(1);
+    s.receipt(s.posts[0]);
+    s.eye(true);
+    s.base(0);
+    await s.waitOpen();
+    await s.settled();
+    s.receipt({commandId: globalThis.crypto.randomUUID(), on: true}, 'REJECTED', 'ODIN_EYE_NOT_RESIDENT');
+    await s.settled();
+    assert.equal((await s.diag()).result.rejected, 1, 'the open session heard it');
+    assert.equal(await s.isOpen(), true, 'no request waited for it: the picture did not move');
+    s.eye(false);
+    await s.until('re-asked', async () => (await s.diag()).reasks === 1);
+    assert.equal((await s.diag()).result.rejected, 0, 'a new session starts clean');
+  }},
   {name: 'a base the timeline refuses does not end the request', deps: 'base:failure request', async run(s) {
     await s.click();
     await s.waitPosts(1);

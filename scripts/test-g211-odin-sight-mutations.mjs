@@ -79,6 +79,8 @@ const MUTANTS = [
   ['reask: the window ends a moment late', LINK, `at - reaskWindowFrom >= REASK_WINDOW_MS`, `at - reaskWindowFrom > REASK_WINDOW_MS`, 'the re-ask window ends'],
   ['reask: a new intent keeps the old window', LINK, `attempts = 0; reasks = 0; reaskWindowFrom = -Infinity;\n      if (on) {`, `attempts = 0; reasks = 0;\n      if (on) {`, 'a new intent starts a re-ask'],
   ['reask: a new stream keeps the old window', LINK, `sentOn = null; nativeEye = null; attempts = 0; reasks = 0; reaskWindowFrom = -Infinity;`, `sentOn = null; nativeEye = null; attempts = 0; reasks = 0;`, 'a new stream starts a re-ask'],
+  ['frame: any accepted frame ends the request', LINK, `if (accepted && frame.k === 'base') baseArrived();`, `if (accepted) baseArrived();`, 'a flip inside the send gap'],
+  ['eye off: the closed session lives on', LINK, `    reasks += 1;\n    destroySession();\n    buildSession();\n`, `    reasks += 1;\n    session?.applyState({ eye: { on: false } });\n`, 'a session Native closed is gone'],
   ['receipt: a Native off still waits for the base', LINK, `if (request?.on === true && !request.answered) {`, `if (request?.on === true) {`, 'after the receipt a Native off'],
   ['debounce: send at once', LINK, `    if (wait <= 0) flushSend();\n    else sendTimer = setTimeout(flushSend, wait);`, `    flushSend();`, DEBOUNCE],
   ['debounce: gap 100 ms', LINK, `export const SEND_GAP_MS = 500;`, `export const SEND_GAP_MS = 100;`, DEBOUNCE],
