@@ -1,0 +1,67 @@
+{
+  "source": "E:/codex-task-data/g211-dongzhuo2-lobby",
+  "draftSha256": "3a06bb41d2200b49bc7a2d617cfa308104629a30eaba6c8a39aed63366ba7f10",
+  "files": [
+    {
+      "path": "npcs/dongzhuo2/anim.mp4",
+      "bytes": 21660874,
+      "sha256": "2e2b6a3e4a5d98ce2d470ac850b85a1ce84552a5d6a4c09ed573a56eb26da825"
+    },
+    {
+      "path": "npcs/dongzhuo2/poster.jpg",
+      "bytes": 222865,
+      "sha256": "cb06f8e088cab5468a567f7fbf665e3940168661d942287a2794750bc15e59c5"
+    },
+    {
+      "path": "npcs/dongzhuo2/react-chest-wide.mp4",
+      "bytes": 615994,
+      "sha256": "446cefe17db42a9464d720c51f3b44fb116e9cacad4022643182a738cc8d8128"
+    },
+    {
+      "path": "npcs/dongzhuo2/react-hip-wide.mp4",
+      "bytes": 603881,
+      "sha256": "807bce53a5fe407958b14adb05c1c39b8fa6ab8714dcbb5c82ce63c0d0ba68e5"
+    }
+  ],
+  "faces": {
+    "idle_wide": [
+      0.2,
+      0.386,
+      0.28,
+      0.479
+    ],
+    "shock_end": [
+      0.41,
+      0.08,
+      0.59,
+      0.23
+    ]
+  },
+  "regions": {
+    "chest": [
+      0.241,
+      0.601,
+      0.374,
+      0.768
+    ],
+    "hip": [
+      0.485,
+      0.251,
+      0.703,
+      0.398
+    ]
+  },
+  "timeline": {
+    "idleEnd": 6.04,
+    "shockAt": 12.08,
+    "shockHit": 12.26,
+    "returnAt": 18.3
+  },
+  "idleCamera": {
+    "sourceWidth": 2432,
+    "from": 0.1202,
+    "span": 0.1763,
+    "until": 6.04,
+    "ease": "smoothstep"
+  }
+}

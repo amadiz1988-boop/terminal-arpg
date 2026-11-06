@@ -11,7 +11,7 @@
 // a group's versions (返回 goes up one level); each version has a thumbnail. The version the player taps is the current guardian: it is
 // saved, shown at once, and read back by currentGuardian() (the one source other pages use). A switch needs a 1 second pause after the
 // last one (SWITCH_COOLDOWN_MS); a faster tap is ignored and says so. A tap outside, or 眾神殿 again, folds it all.
-// No audio: background music follows the map (setMusicContext), the lobby never touches it.
+// No music: background music follows the map (setMusicContext), the lobby never touches it. A film whose manifest says so speaks on a tapped shock; that lives in the registry and film-stage.
 import { canonicalId, listGroups, pick } from './lobby-npc-registry.mjs';
 import {lobbyEye} from './lobby-eye.mjs';
 import { watchLobbyRotation } from './lobby-rotate-diag.mjs';

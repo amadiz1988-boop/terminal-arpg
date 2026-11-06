@@ -42,10 +42,15 @@
 //       UI back at once and takes the timeline up again when it moves. Per frame only a moved clock is painted (a paused film draws nothing new) and the canvas resources are made once (Legacy EffectManager: built at spawn, the render looks them up). idlePan (0 to 1, optional): on a covering frame the idle part is framed there (0 the film's left edge on the screen's, 1 its right
 //       edge; without it the idle face is centred; a film the layout does not list is framed from its focus points the same way); the framing moves to the centred shock face over PAN_BLEND s after the hit and back over the end of the file.
 //   timing.idleEnd (optional): the end of the idle part; react() takes clicks only before it (the greeting between idleEnd and shockAt goes to the shock).
+//   idleCamera {sourceWidth, from, span, until} (optional; the film and its clips are cut from one wider picture, the idle part of the film pans across it): regions are fractions of the wide picture and the clips are that wide. A click is
+//     converted with the pan at its own moment (idlePanAt), the clip's left edge stands that pan left of the film's, and the film goes on from the click when the clip is over. Without it nothing here changes: film fractions, the film's position, back to 0.
+//   shockSound (optional; a file whose shock segment has a sound of its own): shock({audible: true}) from a click speaks in that same call (iOS lets sound start only inside the gesture), at the shared sound preferences (applySoundVolume, the path of the card
+//     effects). The film is muted again SHOCK_SOUND_TAIL s after the return, back in its idle part, under a clip, on a turn back, on a hidden page, or when the game is muted meanwhile. A shock the film runs into by itself, or any plain shock(), stays muted.
 // className is the CSS prefix: <className>-film / -banner / -scene / -quake / -bgm / -cutout and the
 // --<className>-poster / --<className>-accent variables.
 import {create, nearShock} from './krm-frozen-shared.mjs';
 import {serviceMusic} from './service-audio.mjs';
+import {applySoundVolume} from './audio-prefs.mjs';
 
 // The camera film.py applies to the shock image from the hit frame on (u = seconds after timing.hitAt), in 1280-wide film
 // pixels: a punch-in that settles, a wobble, a decaying shake, and the white flash that opacity mirrors (1 at the hit frame,
@@ -62,6 +67,10 @@ export function shockCamera(u, filmW = FILM_W) {
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const ease = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };   // film.py ease()
 const lerp = (a, b, w) => a.map((v, i) => v + (b[i] - v) * w);
+// The left edge of the film's window in the wide picture at media time t, as a fraction of its width (the camera holds after `until`).
+const idlePanAt = (camera, t) => camera.from + camera.span * ease(t / camera.until);
+// SEEK_SLACK: a seek to shockAt may land a frame before it, which is not the film going back.
+const SHOCK_SOUND_BASE = 0.25, SHOCK_SOUND_TAIL = 0.7, SEEK_SLACK = 0.5;
 
 // Where the subject point ([x,y], frame fractions) is on the film at media time t: the idle image until the hit, then the shock image
 // under shockCamera about the pivot (aspect = frame height / width; dy is in the same pixels as dx), then film.py's crossfade (ease
@@ -196,7 +205,7 @@ export function frameFractionAt([x, y], box, size, [px, py] = [50, 50]) {
 }
 const positionOf = video => { const [x, y] = (video.style.objectPosition || '50% 50%').split(/\s+/).map(parseFloat); return [Number.isFinite(x) ? x : 50, Number.isFinite(y) ? y : 50]; };
 
-export function filmStage(scene, {film, timing: T, ambient = 'pre-shock', music = true, banner, bgm, className = 'film', preload = 'auto', focus, onShockWindow, focusMode = 'cover', subject, cutout, reactions = [], shockPolicy, idlePan, fxTheme = FX_THEME}) {
+export function filmStage(scene, {film, timing: T, ambient = 'pre-shock', music = true, banner, bgm, className = 'film', preload = 'auto', focus, onShockWindow, focusMode = 'cover', subject, cutout, reactions = [], shockPolicy, idlePan, fxTheme = FX_THEME, idleCamera, shockSound}) {
   const fullLoop = ambient === 'full-loop';
   // One MediaQueryList for the stage's life, read once and then kept by its change event: this answers once per animation frame.
   let motionQuery = null, motionReduced = false;
@@ -219,7 +228,7 @@ export function filmStage(scene, {film, timing: T, ambient = 'pre-shock', music 
   scene.prepend(...nodes); scene.classList.add(className + '-scene'); scene.dataset[className] = film.id;
   scene.style.setProperty('--' + className + '-poster', 'url("' + film.poster + '")');
   if (film.accent) scene.style.setProperty('--' + className + '-accent', film.accent);
-  let mode = fullLoop ? 'ambient' : 'shock', hitDone = false, frameId = 0, disposed = false, shockStarted = performance.now(), lastTime = 0, reacting = false, reactionRun = 0, playing = null;
+  let mode = fullLoop ? 'ambient' : 'shock', hitDone = false, frameId = 0, disposed = false, shockStarted = performance.now(), lastTime = 0, reacting = false, reactionRun = 0, playing = null, reactionTime = 0, soundOn = false;
   const audio = music && bgm ? serviceMusic(scene, {src: bgm.src, fadeMs: bgm.fadeMs, className: className + '-bgm'}) : null;
   const quakeClass = className + '-quake';
   const quake = () => {
@@ -227,11 +236,20 @@ export function filmStage(scene, {film, timing: T, ambient = 'pre-shock', music 
     scene.classList.remove(quakeClass); void scene.offsetWidth; scene.classList.add(quakeClass);
   };
   scene.addEventListener('animationend', e => { if (e.target === scene) scene.classList.remove(quakeClass); });
-  const play = () => { syncPlayback(); if (!reacting) void video.play().catch(() => {}); };   // the film stays paused under a playing reaction
-  const shock = () => {
+  const speak = () => { if (!shockSound) return; applySoundVolume(video, SHOCK_SOUND_BASE); soundOn = !video.muted; };
+  const silence = () => { if (!soundOn) return; soundOn = false; video.muted = true; };
+  const settleSound = now => {
+    if (!soundOn) return;
+    if (now < T.shockAt - SEEK_SLACK || now >= T.shockEnd + SHOCK_SOUND_TAIL) { silence(); return; }
+    applySoundVolume(video, SHOCK_SOUND_BASE); soundOn = !video.muted;
+  };
+  // The film stays paused under a playing reaction. A browser that refuses the sound must not stop the film.
+  const play = () => { syncPlayback(); if (!reacting) void video.play().catch(() => { if (!soundOn) return; silence(); void video.play().catch(() => {}); }); };
+  const shock = ({audible = false} = {}) => {
     if (disposed || reacting || !syncPlayback()) return;
     mode = 'shock'; hitDone = false; shockStarted = performance.now();
     if (video.readyState >= 1) video.currentTime = T.shockAt;
+    if (audible && video.readyState >= 1) speak(); else silence();
     play();
   };
   if (!fullLoop) {
@@ -240,13 +258,14 @@ export function filmStage(scene, {film, timing: T, ambient = 'pre-shock', music 
   }
   const onVisibility = () => {
     syncPlayback();
-    if (document.hidden) { video.pause(); playing?.pause(); } else if (reacting) void playing?.play().catch(() => {}); else play();
+    if (document.hidden) { video.pause(); playing?.pause(); silence(); } else if (reacting) void playing?.play().catch(() => {}); else play();
   };
   document.addEventListener('visibilitychange', onVisibility);
   const tick = () => {
     if (disposed) return;
     syncPlayback();
     const now = video.currentTime;
+    settleSound(now);
     if (fullLoop) {
       // Every lap passes the hit frame once; a click restarts from shockAt and quakes on the same frame.
       if (lastTime < T.hitAt && now >= T.hitAt && now < T.shockEnd) quake();
@@ -350,11 +369,18 @@ export function filmStage(scene, {film, timing: T, ambient = 'pre-shock', music 
     front.style.transform = 'translate(' + cam.dx + 'px, ' + cam.dy + 'px) scale(' + cam.scale + ')';
     front.style.opacity = cam.opacity;
   };
+  // A clip is framed as the film is. A wide clip (same height, so the same cover scale) has its own position: its left edge is the pan of the tap left of the film's.
+  const placeClip = node => {
+    if (!idleCamera) { node.style.objectPosition = video.style.objectPosition; return; }
+    const box = {w: video.clientWidth, h: video.clientHeight}, [px, py] = positionOf(video);
+    const filmLeft = (box.w - coverSize(box, {w: video.videoWidth, h: video.videoHeight}).w) * px / 100, clipW = coverSize(box, {w: node.videoWidth, h: node.videoHeight}).w;
+    node.style.objectPosition = (filmLeft - idlePanAt(idleCamera, reactionTime) * clipW) / (box.w - clipW) * 100 + '% ' + py + '%';
+  };
   // The one place the video's object-position is written: the cutout takes the very same (rounded) position.
   const setPosition = at => {
     const [x, y] = at.map(v => v.toFixed(2));
     video.style.objectPosition = x + '% ' + y + '%';
-    if (playing) playing.style.objectPosition = video.style.objectPosition;   // a turn or resize under a playing reaction
+    if (playing) placeClip(playing);   // a turn or resize under a playing reaction
     if (front && video.videoWidth > 0) placeFront([+x, +y], video.getBoundingClientRect());
     if (front) showFront(frontTime);   // the camera shift is in the cutout's own pixels, so a new size needs it again
   };
@@ -382,6 +408,7 @@ export function filmStage(scene, {film, timing: T, ambient = 'pre-shock', music 
       scene.classList.remove(quakeClass);
       if (front) { front.hidden = true; frontTime = 0; recede(0); }
       uiHidden = false;
+      silence();
       if (shockWindow) { shockWindow = false; onShockWindow?.(false); }
     }
     return allowed;
@@ -423,15 +450,16 @@ export function filmStage(scene, {film, timing: T, ambient = 'pre-shock', music 
     if (!reacting || disposed) return;
     const node = playing;
     reactionRun++; reacting = false; playing = null;
-    video.currentTime = 0; play();   // the clip ends on the idle image, which is also where the film's loop starts
+    if (idleCamera) video.currentTime = reactionTime; else video.currentTime = 0; play();   // the clip ends on the idle image, which is also where the film's loop starts (a panning film: on its picture at the tap)
     node.style.transitionDuration = fade(RECEDE_OUT); node.classList.remove('is-on');
     delete scene.dataset[className + 'Reaction'];
   };
-  const beginReaction = (hit, node) => {
+  const beginReaction = (hit, node, time) => {
     const run = ++reactionRun;
-    reacting = true; playing = node; scene.dataset[className + 'Reaction'] = 'playing';
+    reactionTime = time;
+    reacting = true; playing = node; silence(); scene.dataset[className + 'Reaction'] = 'playing';
     if (cameraOn) { node.style.transform = video.style.transform; node.style.transformOrigin = video.style.transformOrigin; }
-    node.style.objectPosition = video.style.objectPosition;   // framed exactly as the film is right now (idle: the subject held in the middle)
+    placeClip(node);   // framed exactly as the film is right now (idle: the subject held in the middle)
     // Show only once the clip sits on its first frame; a failure to seek or play gives the film back untouched.
     node.addEventListener('seeked', () => {
       if (run !== reactionRun) return;
@@ -454,11 +482,12 @@ export function filmStage(scene, {film, timing: T, ambient = 'pre-shock', music 
     if (reacting) return true;   // playing: the click is dropped, not queued
     if (video.videoWidth <= 0 || !(video.currentTime < T.shockAt)) return false;
     if (T.idleEnd !== undefined && !(video.currentTime < T.idleEnd)) return false;   // the greeting: this film's idle part is over
-    const at = frameFractionAt([x, y], video.getBoundingClientRect(), {w: video.videoWidth, h: video.videoHeight}, positionOf(video));
+    const time = video.currentTime, onFilm = frameFractionAt([x, y], video.getBoundingClientRect(), {w: video.videoWidth, h: video.videoHeight}, positionOf(video));
+    const at = onFilm && idleCamera ? [onFilm[0] * video.videoWidth / idleCamera.sourceWidth + idlePanAt(idleCamera, time), onFilm[1]] : onFilm;
     const hit = at && reactions.find(item => at[0] >= item.region[0] && at[0] < item.region[2] && at[1] >= item.region[1] && at[1] < item.region[3]);
     const node = hit && clips.get(hit.clip.src);
     if (!node || node.readyState < 1 || !(hit.startAt < node.duration)) return false;
-    beginReaction(hit, node);
+    beginReaction(hit, node, time);
     return true;
   };
   play();

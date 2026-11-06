@@ -3,9 +3,9 @@
   "schemaVersion": 1,
   "publicGitTracked": false,
   "manifestSha256": "83efbf99ca436e9753f80fd2dae12167efd624f1ddb293d02e269efbc11e31d7",
-  "fileCount": 392,
-  "totalBytes": 645005190,
-  "assetTreeSha256": "32bcd0f42d42fdf954150e0aef0d5c5725aa2890740064d05c9d8eb0dd1cb59f",
+  "fileCount": 398,
+  "totalBytes": 668111324,
+  "assetTreeSha256": "84772d2a441fcc9bb0435e1b975959e1991275f88d199dccda671fb85a16b428",
   "verification": "FILE_EXISTENCE_SIZE_SHA256_AND_WEEKDAY_PLAYLIST_ONLY",
   "mediaDecode": "NOT_MEASURED",
   "redistributionLicense": {
@@ -526,6 +526,34 @@
       "path": "npcs/change/wobble-bust-shy.mp4",
       "bytes": 343353,
       "sha256": "b53982f2a0af2e05fc4cdef0332654c3c44cf4107698a743faaee10570624311",
+      "role": "video",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
+      "path": "npcs/dongzhuo2/anim.mp4",
+      "bytes": 21660874,
+      "sha256": "2e2b6a3e4a5d98ce2d470ac850b85a1ce84552a5d6a4c09ed573a56eb26da825",
+      "role": "video",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
+      "path": "npcs/dongzhuo2/poster.jpg",
+      "bytes": 222865,
+      "sha256": "cb06f8e088cab5468a567f7fbf665e3940168661d942287a2794750bc15e59c5",
+      "role": "poster",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
+      "path": "npcs/dongzhuo2/react-chest-wide.mp4",
+      "bytes": 615994,
+      "sha256": "446cefe17db42a9464d720c51f3b44fb116e9cacad4022643182a738cc8d8128",
+      "role": "video",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
+      "path": "npcs/dongzhuo2/react-hip-wide.mp4",
+      "bytes": 603881,
+      "sha256": "807bce53a5fe407958b14adb05c1c39b8fa6ab8714dcbb5c82ce63c0d0ba68e5",
       "role": "video",
       "sourceKind": "USER_PROVIDED_NPC_MEDIA"
     },
@@ -1615,6 +1643,13 @@
       "sourceKind": "PROJECT_AUTHORED_NPC_MANIFEST"
     },
     {
+      "path": "npcs/lobby-dongzhuo2-manifest.json",
+      "bytes": 1372,
+      "sha256": "c869d6e0d66c2b3ab14a592d35a019bcf3368df90be0d853b01b57e8a97e7240",
+      "role": "manifest",
+      "sourceKind": "PROJECT_AUTHORED_NPC_MANIFEST"
+    },
+    {
       "path": "npcs/lobby-heroes-manifest.json",
       "bytes": 5327,
       "sha256": "2947b200463816397096bfe492c4c7d0efc37d7aa349e27eba3b0bc64deb906c",
@@ -2402,6 +2437,13 @@
       "path": "npcs/thumbs/change-v1.webp",
       "bytes": 1534,
       "sha256": "d4f787685fa11010b821103b70a32564488af7476ce3672ce818ab7cd8ca6121",
+      "role": "thumb",
+      "sourceKind": "DERIVED_FROM_POSTER"
+    },
+    {
+      "path": "npcs/thumbs/dongzhuo2-v1.webp",
+      "bytes": 1148,
+      "sha256": "47080fde22d180bd5863898605d4ae4af794e29eb280d4a706252f2bd67f7be2",
       "role": "thumb",
       "sourceKind": "DERIVED_FROM_POSTER"
     },

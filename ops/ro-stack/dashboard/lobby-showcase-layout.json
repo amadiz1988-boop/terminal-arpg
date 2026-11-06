@@ -222,6 +222,7 @@
  },
  "defaultShowcase": "draconia:v2",
  "displayNames": {
+  "dongzhuo2:v1": "董卓",
   "draconia:v2": "時裝管理員A",
   "draconia:v3": "時裝管理員B",
   "draconia:v4": "時裝管理員C",
@@ -2070,6 +2071,7 @@
    "id": "three-kingdoms",
    "label": "三國",
    "members": [
+    "dongzhuo2:v1",
     "lubu:v1",
     "zhuge:v1"
    ]
@@ -2183,6 +2185,8 @@
    "manifestSha256": "237bb4d505a81a83bb2cf36557c0c6b1eb242c71d49c54cbf3d8683ad5dc149f"
   }
  ],
+ "npcManifestDongzhuo2Sha256": "c869d6e0d66c2b3ab14a592d35a019bcf3368df90be0d853b01b57e8a97e7240",
+ "dongzhuo2Comment": "Approved 2026-11-07 portrait delivery: npcs/lobby-dongzhuo2-manifest.json has the one entry, read as a request-scoped optional snapshot (a held response costs only this entry). The film is 1080x1870 with a pan over a 2432 wide picture baked into its idle part; regions and clips are in that wide picture (regionsSpace wide, idleCamera). The face points are the manifest's idleFocus and shockFocus (delivery faces; the idle box converted from the wide picture at t = 0), so there is no layout.npcs entry: idlePan 0 and the pan keep the idle face off the 35-65% band layout.npcs samples are held to (tests/ops/lobby-shock-focus.test.ts), by the user's choice of 2026-11-07.",
  "heroesComment": "Approved 2026-11-04 and 2026-11-05 hero deliveries: npcs/lobby-heroes-manifest.json composes both manifest-draft.json npcs arrays, preserving the first four entries and their order/values exactly (including 小次郎), then 撒旦 and 釋迦. It is not an exact-byte copy of either draft; heroesDeliveryProofs retains both original draft and SHA256.txt hashes. The composed manifest is created only in a new content-addressed tree; the admitted four-hero tree is unchanged. Idle points retain approved subjects. All six shock points are inverse-camera calibrated from independently measured delivered MP4 frame 156 in lobby-face-measurements.json; the approved manifest and camera pivots remain unchanged. sourceSha256 pins each approved still. All films retain original 1280x854 dimensions; no shock cutout was delivered.",
  "thumbs": {
   "draconia:v2": "npcs/thumbs/draconia-v2.webp",
@@ -2234,6 +2238,7 @@
   "hero_tesla:v1": "npcs/thumbs/hero_tesla-v1.webp",
   "hero_kojiro:v1": "npcs/thumbs/hero_kojiro-v1.webp",
   "hero_satan:v1": "npcs/thumbs/hero_satan-v1.webp",
-  "hero_shakya:v1": "npcs/thumbs/hero_shakya-v1.webp"
+  "hero_shakya:v1": "npcs/thumbs/hero_shakya-v1.webp",
+  "dongzhuo2:v1": "npcs/thumbs/dongzhuo2-v1.webp"
  }
 }
