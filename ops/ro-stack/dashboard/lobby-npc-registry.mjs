@@ -132,6 +132,7 @@ function bindShock(scene, handle, policy) {
 }
 const releaseVideo = video => { video.pause(); video.removeAttribute('src'); video.load(); video.remove?.(); };
 
+const isRgb = v => Array.isArray(v) && v.length === 3 && v.every(n => finite(n) && n >= 0 && n <= 255);
 const isRegion = v => Array.isArray(v) && v.length === 4 && v.every(n => finite(n) && n >= 0 && n <= 1) && v[0] < v[2] && v[1] < v[3];
 // The manifest's reactions with the layout's defaults filled in by position; one that is not a full valid {region, clip, startAt} is dropped alone.
 function reactionsOf(item, defaults, root) {
@@ -158,10 +159,13 @@ function filmShowcase(item, layout, kind, tl) {
   const id = item.id, cutoutPath = layout?.sins?.[id]?.shockCutout;
   const cutout = typeof cutoutPath === 'string' && SAFE_PATH.test(cutoutPath) ? {src: ASSET_ROOT + cutoutPath} : undefined;
   const reactions = reactionsOf(item, layout?.sins?.[id]?.reactions, ASSET_ROOT);
+  // Optional framing and colours of a portrait film: a malformed one means the default, not a dropped showcase.
+  const idlePan = finite(item.idlePan) && item.idlePan >= 0 && item.idlePan <= 1 ? item.idlePan : undefined;
+  const fxTheme = isRgb(item.fxTheme?.main) && isRgb(item.fxTheme?.accent) ? {main: [...item.fxTheme.main], accent: [...item.fxTheme.accent]} : undefined;
   return {id: item.id, kind, label: item.name, poster: film.poster,
     mount: async (scene, options = {}) => {
       const policy = playbackPolicy(options, timing), {onShockWindow} = options;
-      return bindShock(scene, filmStage(scene, {film, timing, ambient: 'full-loop', music: false, className: 'lobby', focus: {idle: item.idleFocus, shock: item.shockFocus}, ...(options.canShock ? {shockPolicy: policy.check} : {}), focusMode: 'subject', subject, reactions, onShockWindow, cutout}), policy);
+      return bindShock(scene, filmStage(scene, {film, timing, ambient: 'full-loop', music: false, className: 'lobby', focus: {idle: item.idleFocus, shock: item.shockFocus}, ...(options.canShock ? {shockPolicy: policy.check} : {}), idlePan, fxTheme, focusMode: 'subject', subject, reactions, onShockWindow, cutout}), policy);
     },
   };
 }

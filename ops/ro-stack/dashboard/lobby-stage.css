@@ -13,6 +13,7 @@
  * It runs past the stage so the blur has no soft edge. The flash and the quake are the shock of a portrait film without a cutout; film-stage drives the opacity from the video's clock. */
 .lobby-stage > canvas.lobby-film-backdrop { position: absolute; left: -40px; top: -40px; width: calc(100% + 80px); height: calc(100% + 80px); object-fit: cover; filter: blur(24px) brightness(0.45); pointer-events: none; }
 .lobby-stage > canvas.lobby-film-backdrop[hidden] { display: none; }
+.lobby-stage > canvas.lobby-film-fx { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .lobby-stage > .lobby-film-flash { position: absolute; inset: 0; opacity: 0; background: radial-gradient(circle, #fff 0, #fff 30%, rgb(255 255 255 / 60%) 100%); pointer-events: none; }
 .lobby-stage.lobby-film-impact.lobby-quake { animation: lobby-impact-quake 0.6s cubic-bezier(0.36, 0.07, 0.19, 0.97); }
 /* Enlarged a little throughout, so the shift never bares the page behind the stage. */
@@ -193,6 +194,7 @@ body.lobby-shock-hide { --lobby-chrome-opacity: 0; --lobby-chrome-fade: 0.12s; }
 body.lobby-live.lobby-shock-hide :is(#game > #topBar.top-bar, #game .tabs, #chatDock, #chatDockToggle, #lobby .side-rail, #lobby .lobby-controls > :not(.lobby-hint)) { pointer-events: none; }
 body.lobby-live.lobby-shock-hide :is(#game > #topBar.top-bar, #game .tabs, #chatDock, #chatDockToggle, #lobby .side-rail, #lobby .lobby-controls > :not(.lobby-hint)) * { pointer-events: none; }
 body.lobby-live.lobby-shock-hide :is(.lobby-hint, .side-rail-hint, #petCompanion, .pet-reaction-message) { opacity: 0; pointer-events: none; }
+body.lobby-shock-hide .lobby-controls { pointer-events: none; }
 /* The bar's bottom gradient (P1-I, ::after) is a child of the scaled bar: stepped back it would show as a faint box. It fades out instead. */
 body.lobby-live #game .tabs::after { transition: opacity 0.35s ease; }
 body.lobby-shock-back #game .tabs::after { opacity: 0; }

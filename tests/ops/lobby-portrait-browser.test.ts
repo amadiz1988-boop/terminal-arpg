@@ -21,9 +21,9 @@ const FACE = {idle: [0.45, 0.3], shock: [0.55, 0.28]};
 const box = ([x, y]: number[]) => [x - 0.02, y - 0.02, x + 0.02, y + 0.02];
 const CLIPS = ['npcs/a/wobble-bust-shy.mp4', 'npcs/b/wobble-bust-shy.mp4', 'npcs/c/wobble-bust-shy.mp4'];
 const VIDEO = 'npcs/makeup-v4/anim.mp4';
-const portraitManifest = () => {
+const portraitManifest = (extra: Record<string, unknown> = {}) => {
   const base = manifestWith();
-  return {...base, npcs: base.npcs.map(npc => npc.id !== ID ? npc : {...npc, timeline: T, idleFocus: FACE.idle, shockFocus: FACE.shock, reactions: [CHEST, HIP, EDGE].map((region, i) => ({clip: CLIPS[i], region, startAt: 0}))})};
+  return {...base, npcs: base.npcs.map(npc => npc.id !== ID ? npc : {...npc, ...extra, timeline: T, idleFocus: FACE.idle, shockFocus: FACE.shock, reactions: [CHEST, HIP, EDGE].map((region, i) => ({clip: CLIPS[i], region, startAt: 0}))})};
 };
 type LayoutLike = {npcs: Record<string, unknown>};
 const portraitLayout = (cutout?: string) => (layout: LayoutLike) => { layout.npcs[ID] = {idle: {face: box(FACE.idle)}, shock: {face: box(FACE.shock)}, ...(cutout ? {shockCutout: cutout} : {})}; };
@@ -32,15 +32,15 @@ beforeAll(async () => {
   const [{film, poster}, {clip}] = await Promise.all([ensurePortraitFilm(dir, {regions: [CHEST, HIP, EDGE], face: FACE}), ensureReactionMedia(dir, {})]);
   media = {films: {[VIDEO]: film}, clip, poster} as typeof media;
 }, ceiling);
-type Options = {vp?: Vp; transform?: (pathname: string, text: string) => string; cutout?: string};
-const lobby = (check: (ctx: {page: Page}) => Promise<void>, {vp = WIDE, transform, cutout}: Options = {}) =>
+type Options = {vp?: Vp; transform?: (pathname: string, text: string) => string; cutout?: string; extra?: Record<string, unknown>};
+const lobby = (check: (ctx: {page: Page}) => Promise<void>, {vp = WIDE, transform, cutout, extra}: Options = {}) =>
   withReactionLobby(async ({page}: {page: Page}) => {
     // LOBBY_CPU_THROTTLE: the timing proof before delivery runs these checks with the page's CPU slowed down (CDP, no load on the machine).
     if (process.env.LOBBY_CPU_THROTTLE) await (await page.context().newCDPSession(page)).send('Emulation.setCPUThrottlingRate', {rate: Number(process.env.LOBBY_CPU_THROTTLE)});
     await page.waitForFunction(id => document.querySelector<HTMLVideoElement>('.lobby-stage video.lobby-film:not(.lobby-film-reaction)')?.dataset.film === id, ID);
     await page.waitForFunction(() => [...document.querySelectorAll<HTMLVideoElement>('.lobby-stage video.lobby-film-reaction')].every(clip => clip.readyState >= 1));
     await check({page});
-  }, {vp, manifest: portraitManifest(), saved: SAVED, media, layoutPatch: portraitLayout(cutout), mediaDir: dir, ...(transform ? {transform} : {})});
+  }, {vp, manifest: portraitManifest(extra), saved: SAVED, media, layoutPatch: portraitLayout(cutout), mediaDir: dir, ...(transform ? {transform} : {})});
 
 const FILM = '.lobby-stage video.lobby-film:not(.lobby-film-reaction)';
 type Rect = {left: number; top: number; width: number; height: number};
@@ -67,11 +67,29 @@ async function pixels(page: Page) {
 }
 // The quake moves the whole stage for 0.6 s after a jump over the hit frame; rectangles are read after it.
 const quakeOver = (page: Page) => page.waitForFunction(() => !document.querySelector('.lobby-stage')!.classList.contains('lobby-quake'));
+// What a tap on these visible-looking keys reaches while the UI is hidden: the stage, not the key.
+const tapsReachStage = async (page: Page) => {
+  const hits = await page.evaluate(() => ['.lobby-show', '#game .tabs button'].map(selector => {
+    const r = document.querySelector(selector)!.getBoundingClientRect(), hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    return selector + ' -> ' + (hit?.closest('.lobby-stage') ? 'stage' : hit?.tagName + '#' + hit?.id + '.' + hit?.className);
+  }));
+  assert.deepEqual(hits.filter(hit => !hit.endsWith('stage')), [], 'a hidden button takes no tap');
+  return true;
+};
 const RED = [255, 0, 0], MAGENTA = [255, 0, 255];
 const seen = (found: ReturnType<Awaited<ReturnType<typeof pixels>>['find']>, label: string) => { assert.ok(found, label); return found; };
 
 // Whole frame: the element is the frame's rectangle, its four corners are all on the screen, and nothing sharp of the film is on the sides, which a blurred canvas of the same film fills.
 async function checkWhole(page: Page, vp: Vp) {
+  await page.emulateMedia({reducedMotion: 'no-preference'});
+  for (const time of [1, 3, 9]) {   // the breathing, at its largest at a quarter of the idle part: never cropped
+    await park(page, time);
+    await page.waitForFunction(selector => document.querySelector<HTMLVideoElement>(selector)!.style.transform !== '', FILM);
+    const r = await rectOf(page, FILM);
+    assert.ok(r.top >= -0.5 && r.top + r.height <= vp.height + 0.5 && r.left >= 0 && r.left + r.width <= vp.width, `whole at ${time} s with the camera on: ${JSON.stringify(r)}`);
+  }
+  await page.emulateMedia({reducedMotion: 'reduce'});
+  await page.waitForFunction(selector => document.querySelector<HTMLVideoElement>(selector)!.style.transform === '', FILM);
   await park(page, 2);
   const want = {left: (vp.width - vp.height * 720 / 1246) / 2, top: 0, width: vp.height * 720 / 1246, height: vp.height};
   near(await rectOf(page, FILM), want, 0.5, 'the film is the whole frame, centred');
@@ -90,16 +108,18 @@ async function checkWhole(page: Page, vp: Vp) {
 }
 // Cover with the face in the middle, idle and shock: the frame overflows sideways, so two corners or fewer are on the screen.
 async function checkCover(page: Page, vp: Vp) {
+  await page.emulateMedia({reducedMotion: 'reduce'});
   for (const [time, label] of [[2, 'idle'], [15, 'shock']] as Array<[number, string]>) {
     await park(page, time);
     await quakeOver(page);
-    // In the shock part film.py's small wobble (scale 1 +- 0.008) is on the element; the fill is exact at rest.
-    near(await rectOf(page, FILM), {left: 0, top: 0, width: vp.width, height: vp.height}, label === 'idle' ? 0.5 : vp.height * 0.012, 'the film fills the stage');
+    near(await rectOf(page, FILM), {left: 0, top: 0, width: vp.width, height: vp.height}, 0.5, 'the film fills the stage');
     assert.equal(await page.evaluate(s => getComputedStyle(document.querySelector(s)!).objectFit, FILM), 'cover');
     const face = seen((await pixels(page)).find(MAGENTA), 'face');
     assert.ok(Math.abs(face.cx - vp.width / 2) <= 3, `${label}: the face is in the middle: ${face.cx}`);
+    await page.waitForFunction(() => document.querySelector<HTMLElement>('.lobby-film-flash')!.style.opacity !== '1');
   }
   assert.equal(await page.locator('.lobby-stage > canvas.lobby-film-backdrop:visible').count(), 0, 'no blur layer');
+  await page.emulateMedia({reducedMotion: 'no-preference'});
 }
 
 describe('fit', () => {
@@ -187,6 +207,70 @@ const tapShock = async (page: Page, x: number, y: number) => {
   assert.ok(t >= T.shockAt && t < T.shockAt + 1, `it shocks: ${t}`);
 };
 
+describe('idlePan (0.65): the idle part is framed there, the shock face is centred, a tap uses the same framing', () => {
+  const pan = 0.65, FRAME_W = 844 * 720 / 1246;
+  const framing = async (page: Page) => {
+    await page.emulateMedia({reducedMotion: 'reduce'});
+    await park(page, 2);
+    const idle = seen((await pixels(page)).find(MAGENTA), 'the idle face');
+    assert.ok(Math.abs(idle.cx - ((390 - FRAME_W) * pan + FACE.idle[0] * FRAME_W)) <= 3, `the idle face is where the pan puts it: ${idle.cx}`);
+    await park(page, T.idleEnd + 1);
+    assert.ok(Math.abs(seen((await pixels(page)).find(MAGENTA), 'the greeting face').cx - idle.cx) <= 2, 'the greeting has the same framing');
+    await park(page, T.shockHit + 1);
+    assert.ok(Math.abs(seen((await pixels(page)).find(MAGENTA), 'the shock face').cx - 195) <= 3, 'the shock face is in the middle');
+    await page.emulateMedia({reducedMotion: 'no-preference'});
+  };
+  it('390x844', async () => { await lobby(({page}) => framing(page), {vp: TALL, extra: {idlePan: pan}}); }, ceiling);
+  it('a tap on the chest as framed reacts; beside it, the shock', async () => {
+    await lobby(async ({page}) => {
+      const [chest] = await regions(page);
+      await page.mouse.click(chest[0], chest[1]);
+      await waitOn(page, CLIPS[0]);
+      near(await rectOf(page, '.lobby-stage video.lobby-film-reaction.is-on'), await rectOf(page, FILM), 0.5, 'clip on the film');
+      await endClip(page);
+      await park(page, 2);
+      await tapShock(page, chest[0], chest[1] + 60);
+    }, {vp: TALL, extra: {idlePan: pan}});
+  }, ceiling);
+});
+
+describe('a window over the lobby (#552): the list open across shockAt', () => {
+  const crossing = async (page: Page) => {
+    await page.locator('.lobby-show').click();
+    await page.locator('.lobby-flyout:not([hidden])').waitFor();
+    await page.evaluate(([selector, start]) => {
+      const v = document.querySelector<HTMLVideoElement>(selector as string)!, flash = document.querySelector<HTMLElement>('.lobby-film-flash')!;
+      const log = {hidden: 0, back: 0, scale: 0, flash: 0, wrapped: false};
+      let last = 0;
+      const sample = () => {
+        if (document.body.classList.contains('lobby-shock-hide')) log.hidden++;
+        if (document.body.classList.contains('lobby-shock-back')) log.back++;
+        const t = getComputedStyle(v).transform;
+        log.scale = Math.max(log.scale, t === 'none' ? 1 : new DOMMatrix(t).a);
+        log.flash = Math.max(log.flash, +getComputedStyle(flash).opacity);
+        if (v.currentTime < last - 1) log.wrapped = true;
+        last = v.currentTime;
+        requestAnimationFrame(sample);
+      };
+      (window as unknown as {crossing: typeof log}).crossing = log;
+      v.currentTime = start as number;
+      void v.play();
+      requestAnimationFrame(sample);
+    }, [FILM, T.shockAt - 0.8] as const);
+    await page.waitForFunction(() => (window as unknown as {crossing: {wrapped: boolean}}).crossing.wrapped, null, {timeout: 15000});
+    const log = await page.evaluate(() => (window as unknown as {crossing: Record<string, number>}).crossing);
+    assert.equal(log.hidden, 0, 'the UI never hid');
+    assert.equal(log.back, 0, 'the UI never stepped back');
+    assert.ok(log.scale < 1.04, `no zoom beyond the breathing: ${log.scale}`);
+    assert.equal(log.flash, 0, 'no flash');
+  };
+  it('the film turns back before the shock, with nothing of it shown', async () => { await lobby(({page}) => crossing(page), {vp: TALL}); }, ceiling);
+  it('negative control: without the gate the same check goes red', async () => {
+    await assert.rejects(lobby(({page}) => crossing(page), {vp: TALL, transform: (pathname, text) => pathname === '/lobby-stage.mjs' ? text.replace('{ canShock, onShockWindow:', '{ onShockWindow:') : text}),
+      (error: unknown) => error instanceof assert.AssertionError || (error instanceof Error && /Timeout|waitForFunction/.test(error.message)));
+  }, ceiling);
+});
+
 describe('reactions', () => {
   const twoRegions = async (page: Page) => {
     const [chest, hip] = await regions(page);
@@ -257,20 +341,22 @@ describe('the shock of a portrait film without a cutout', () => {
     await watchQuake(page);
     await park(page, 11);
     assert.equal(await uiOpacity(page), 1, 'the UI is there in the idle part');
-    assert.equal(await scaleOf(page), 1);
+    assert.ok(await scaleOf(page) < 1.033, 'only the breathing');
     await park(page, T.shockAt + 0.1);
-    await waitScale(page, 1.02);
+    await page.waitForFunction(selector => /scale/.test(document.querySelector<HTMLVideoElement>(selector)!.style.transform), FILM);
     const push = await scaleOf(page);
     assert.ok(push <= 1.08, `the push-in stays within 8%: ${push}`);
     assert.equal(await page.evaluate(() => document.body.classList.contains('lobby-shock-hide')), false, 'not hidden before the hit');
     await park(page, T.shockHit);
-    await waitScale(page, 1.1);
+    await waitScale(page, 1.15);
     const hit = await scaleOf(page);
-    assert.ok(hit > 1.14 && hit < 1.18, `the punch: ${hit}`);
+    assert.ok(hit > 1.2 && hit < 1.28, `the punch over the drift: ${hit}`);
+    const fxDrawn = await page.evaluate(() => { const c = document.querySelector<HTMLCanvasElement>('canvas.lobby-film-fx')!, d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) n++; return n; });
+    assert.ok(fxDrawn > 500, `the rays and the burst are on the canvas: ${fxDrawn} px`);
     assert.ok(await flashOf(page) > 0.8, 'the flash is up');
     await page.waitForFunction(() => document.body.classList.contains('lobby-shock-hide') && +getComputedStyle(document.querySelector('#game .tabs')!).opacity === 0);
     assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('#game .tabs')!).transitionDuration.split(', ').at(-1)), '0.12s', 'the fade out is RECEDE_IN');
-    assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('#game .tabs')!).pointerEvents), 'none', 'a hidden button takes no tap');
+    assert.equal(await tapsReachStage(page), true, 'a hidden button takes no tap');
     await page.waitForFunction(() => (window as unknown as {quakes: string[]}).quakes.length > 0);
     assert.equal((await page.evaluate(() => (window as unknown as {quakes: string[]}).quakes))[0], 'lobby-impact-quake', 'the quake runs');
     await park(page, T.shockHit + 0.6);
@@ -279,7 +365,8 @@ describe('the shock of a portrait film without a cutout', () => {
     await park(page, T.returnAt + 0.1);
     await page.waitForFunction(() => !document.body.classList.contains('lobby-shock-hide') && +getComputedStyle(document.querySelector('#game .tabs')!).opacity === 1);
     assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('#game .tabs')!).transitionDuration.split(', ').at(-1)), '0.2s', 'the fade back is RECEDE_OUT');
-    assert.equal(await scaleOf(page), 1, 'the film is at rest');
+    await park(page, T.returnAt + 0.7);
+    await page.waitForFunction(selector => { const t = getComputedStyle(document.querySelector(selector)!).transform; return t !== 'none' && new DOMMatrix(t).a <= 1.021; }, FILM);
   };
   it('390x844: UI hidden from hit to return, push-in, punch that decays, flash, quake', async () => { await lobby(({page}) => flow(page), {vp: TALL}); }, ceiling);
   it('1280x720 (whole frame): the same, and the blur layer does not move with the film', async () => {
@@ -301,6 +388,7 @@ describe('the shock of a portrait film without a cutout', () => {
       assert.equal(await scaleOf(page), 1, 'no scale');
       assert.equal(await flashOf(page), 0, 'no flash');
       assert.deepEqual(await page.evaluate(() => (window as unknown as {quakes: string[]}).quakes), [], 'no quake');
+      assert.equal(await page.evaluate(() => { const c = document.querySelector<HTMLCanvasElement>('canvas.lobby-film-fx')!, d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data; for (let i = 3; i < d.length; i += 4) if (d[i]) return false; return true; }), true, 'nothing on the effects canvas');
       await park(page, T.returnAt + 0.1);
       await page.waitForFunction(() => +getComputedStyle(document.querySelector('#game .tabs')!).opacity === 1);
     }, {vp: TALL});
@@ -323,7 +411,7 @@ describe('no 8 second assumption', () => {
 });
 
 // Each mutation: [name, served file, from, to, the check that must go red].
-type Check = 'whole' | 'cover' | 'turn' | 'clip' | 'greeting' | 'shock' | 'reduced' | 'edge';
+type Check = 'whole' | 'cover' | 'turn' | 'clip' | 'greeting' | 'shock' | 'reduced' | 'edge' | 'rays';
 const whole: (page: Page) => Promise<void> = page => checkWhole(page, WIDE);
 const CHECKS: Record<Check, {run: (page: Page) => Promise<void>; vp?: Vp}> = {
   whole: {run: whole},
@@ -334,12 +422,12 @@ const CHECKS: Record<Check, {run: (page: Page) => Promise<void>; vp?: Vp}> = {
   edge: {run: async page => { const edge = (await regions(page)).at(-1)!, film = await rectOf(page, FILM); await park(page, 2); await tapShock(page, film.left - 6, edge[1]); }},
   shock: {run: async page => {
     await park(page, T.shockHit);
-    await page.waitForFunction(s => { const t = getComputedStyle(document.querySelector(s)!).transform; return t !== 'none' && new DOMMatrix(t).a > 1.14 && new DOMMatrix(t).a < 1.18; }, FILM, {timeout: 4000});
+    await page.waitForFunction(s => { const t = getComputedStyle(document.querySelector(s)!).transform; return t !== 'none' && new DOMMatrix(t).a > 1.2 && new DOMMatrix(t).a < 1.28; }, FILM, {timeout: 4000});
     await page.waitForFunction(() => +getComputedStyle(document.querySelector('.lobby-film-flash')!).opacity > 0.8 && +getComputedStyle(document.querySelector('#game .tabs')!).opacity === 0, null, {timeout: 4000});
     assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('#game .tabs')!).transitionDuration.split(', ').at(-1)), '0.12s', 'the fade out is RECEDE_IN');
-    assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('#game .tabs')!).pointerEvents), 'none', 'a hidden button takes no tap');
+    assert.equal(await tapsReachStage(page), true, 'a hidden button takes no tap');
     await park(page, T.shockHit + 1);
-    await page.waitForFunction(s => { const t = getComputedStyle(document.querySelector(s)!).transform; return t === 'none' || new DOMMatrix(t).a < 1.05; }, FILM, {timeout: 4000});
+    await page.waitForFunction(s => { const t = getComputedStyle(document.querySelector(s)!).transform; return t !== 'none' && new DOMMatrix(t).a < 1.13; }, FILM, {timeout: 4000});
     await park(page, T.returnAt + 0.1);
     await page.waitForFunction(() => +getComputedStyle(document.querySelector('#game .tabs')!).opacity === 1, null, {timeout: 4000});
     assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('#game .tabs')!).transitionDuration.split(', ').at(-1)), '0.2s', 'the fade back is RECEDE_OUT');
@@ -349,6 +437,10 @@ const CHECKS: Record<Check, {run: (page: Page) => Promise<void>; vp?: Vp}> = {
     await park(page, T.shockHit + 0.01);
     await page.waitForFunction(() => document.body.classList.contains('lobby-shock-hide'), null, {timeout: 4000});
     assert.equal(await page.evaluate(s => getComputedStyle(document.querySelector(s)!).transform, FILM), 'none');
+  }, vp: TALL},
+  rays: {run: async page => {
+    await park(page, T.shockHit + 0.1);
+    await page.waitForFunction(() => { const c = document.querySelector<HTMLCanvasElement>('canvas.lobby-film-fx')!, d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) n++; return n > 500; }, null, {timeout: 4000});
   }, vp: TALL},
 };
 const MUTATIONS: Array<[string, string, string, string, Check]> = [
@@ -363,15 +455,17 @@ const MUTATIONS: Array<[string, string, string, string, Check]> = [
   ['the registry drops idleEnd', '/lobby-npc-registry.mjs', '...(finite(tl.idleEnd) && tl.idleEnd > 0 && tl.idleEnd <= tl.shockAt ? {idleEnd: tl.idleEnd} : {})', '', 'greeting'],
   ['a tap beside the frame counts as the nearest edge', '/film-stage.mjs', 'const hit = at && reactions.find(', "if (at) at[0] = Math.max(0, at[0]);\n    const hit = at && reactions.find(", 'edge'],
   ['no camera on the film', '/film-stage.mjs', "video.style.transform = 'translate(' + dx + 'px, ' + dy + 'px) scale(' + scale + ')';", '', 'shock'],
-  ['the punch does not decay', '/film-stage.mjs', 'return {scale: 1 + (cam.scale - 1) * rest,', 'return {scale: 1.16,', 'shock'],
+  ['the punch does not decay', '/film-stage.mjs', 'const punch = 1 + (cam.scale - 1) * settle', 'const punch = 1.16 + 0 * settle', 'shock'],
   ['no flash', '/film-stage.mjs', 'flash.style.opacity = cam.flash.toFixed(3);', '', 'shock'],
   ['the UI is not hidden', '/lobby-stage.mjs', "body.classList.toggle('lobby-shock-hide', hidden);", '', 'shock'],
   ['the hidden UI never comes back', '/lobby-stage.mjs', "body.classList.toggle('lobby-shock-hide', hidden);", "if (hidden) body.classList.add('lobby-shock-hide');", 'shock'],
   ['the hide class hides nothing', '/lobby-stage.css', 'body.lobby-shock-hide { --lobby-chrome-opacity: 0;', 'body.lobby-shock-hide {', 'shock'],
   ['the fade out keeps the old length', '/lobby-stage.css', '--lobby-chrome-opacity: 0; --lobby-chrome-fade: 0.12s;', '--lobby-chrome-opacity: 0;', 'shock'],
   ['the fade back keeps the old length', '/lobby-stage.css', 'body.lobby-shock-fade { --lobby-chrome-fade: 0.2s; }', '', 'shock'],
-  ['the hidden UI still takes taps', '/lobby-stage.css', "#lobby .lobby-controls > :not(.lobby-hint)) { pointer-events: none; }\nbody.lobby-live.lobby-shock-hide", "#lobby .lobby-controls > :not(.lobby-hint)) { }\nbody.lobby-live.lobby-shock-hide", 'shock'],
-  ['reduced motion keeps the camera', '/film-stage.mjs', 'const cam = reducedMotion() ? null : impactCamera(now, T);', 'const cam = impactCamera(now, T);', 'reduced'],
+  ['the hidden keys still take taps', '/lobby-stage.css', "#lobby .lobby-controls > :not(.lobby-hint)) { pointer-events: none; }\nbody.lobby-live.lobby-shock-hide", "#lobby .lobby-controls > :not(.lobby-hint)) { }\nbody.lobby-live.lobby-shock-hide", 'shock'],
+  ['the hidden keys\' container still takes taps', '/lobby-stage.css', 'body.lobby-shock-hide .lobby-controls { pointer-events: none; }', '', 'shock'],
+  ['reduced motion keeps the camera', '/film-stage.mjs', "if (reducedMotion()) {\n      if (cameraOn)", "if (false) {\n      if (cameraOn)", 'reduced'],
+  ['nothing is drawn on the effects canvas', '/film-stage.mjs', 'if (t >= T.hitAt && t <= T.shockEnd + SETTLE) {', 'if (false) {', 'rays'],
   ['reduced motion loses the UI signal', '/film-stage.mjs', 'const hide = impactOn() && time', 'const hide = !reducedMotion() && impactOn() && time', 'reduced'],
 ];
 describe('negative controls on the product files (each served with one line broken, in memory)', () => {
