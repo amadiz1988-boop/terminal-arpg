@@ -21,8 +21,8 @@ async function guardianLabels(page: Page) {
 async function xianFolder(page: Page) {
   assert.deepEqual((await guardianLabels(page)).slice(0, 3), ['七大罪', '仙人', '北歐'], '仙人 sits after 七大罪 and before 北歐');
   await page.locator('[data-group="culture:xian"]').click();
-  assert.deepEqual(await page.locator('[data-show]').evaluateAll(rows => rows.map(row => row.getAttribute('data-show'))), [ID]);
-  assert.deepEqual(await page.locator('[data-show] .lobby-item-label').allTextContents(), ['藍莓仙']);
+  assert.deepEqual(await page.locator('[data-show]').evaluateAll(rows => rows.map(row => row.getAttribute('data-show'))), ['strawberry:v1', 'grape:v1', ID]);
+  assert.deepEqual(await page.locator('[data-show] .lobby-item-label').allTextContents(), ['草莓仙', '葡萄仙', '藍莓仙']);
   const image = page.locator(`[data-show="${ID}"] img`);
   assert.ok((await image.getAttribute('src'))?.includes('/npcs/thumbs/blueberry-v1.webp'));
   assert.ok(await image.evaluate(async (node: HTMLImageElement) => { await node.decode(); return node.naturalWidth === 88 && node.naturalHeight === 56; }));
@@ -49,7 +49,7 @@ async function selectAndHold(page: Page) {
   }, fraction);
 }
 
-it('守護神 lists 仙人 second with 藍莓仙, the Chinese name and generated thumbnail', async () => {
+it('守護神 lists 仙人 second with 藍莓仙 third, the Chinese name and generated thumbnail', async () => {
   await withFolderLobby(xianFolder, options);
 }, 120000);
 
@@ -97,7 +97,7 @@ it('a missing 仙人 manifest removes only that folder (optional file)', async (
     assert.deepEqual(labels.slice(0, 2), ['七大罪', '北歐']);
     assert.ok(!labels.includes('仙人'));
   }, {...options, configure: async (context: import('playwright').BrowserContext) => {
-    await context.route('**/npcs/lobby-xian-manifest.json', route => route.fulfill({status: 404, body: ''}));
+    await context.route('**/npcs/lobby-xian-manifest-r2.json', route => route.fulfill({status: 404, body: ''}));
   }});
 }, 120000);
 
@@ -107,8 +107,8 @@ it.each([
   ['unknown extra field', (npc: Record<string, unknown>) => { npc.futureField = {any: 1}; }],
 ])('registry validation keeps the entry whatever the portrait-only fields hold: %s', async (_label, edit) => {
   await withFolderLobby(xianFolder, {...options, configure: async (context: import('playwright').BrowserContext) => {
-    await context.route('**/npcs/lobby-xian-manifest.json', async route => {
-      const manifest = JSON.parse(readFileSync(join(resolveAuctionAssetRoot(), 'npcs/lobby-xian-manifest.json'), 'utf8'));
+    await context.route('**/npcs/lobby-xian-manifest-r2.json', async route => {
+      const manifest = JSON.parse(readFileSync(join(resolveAuctionAssetRoot(), 'npcs/lobby-xian-manifest-r2.json'), 'utf8'));
       edit(manifest.npcs[0]);
       await route.fulfill({json: manifest});
     });

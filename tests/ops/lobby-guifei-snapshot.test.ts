@@ -147,7 +147,7 @@ function run(cells: readonly string[], mutation: [string, string] | null = null)
         for (let i = 0; i < 2; i++) {
           const listed = await prompt(registry.listGroups(undefined, defer), 'deferred list');
           assert.deepEqual(members(listed, 'culture:east'), OTHERS);
-          assert.equal(members(listed, 'culture:xian').length, 1);
+          assert.equal(members(listed, 'culture:xian').length, 3);
           assert.ok(ALL(listed).includes('draconia:v3'));
           assert.ok(waiting(listed));
         }

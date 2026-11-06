@@ -1,0 +1,110 @@
+{
+  "strawberry:v1": {
+    "name": "草莓仙",
+    "source": "E:/codex-task-data/g211-strawberry-lobby",
+    "draftSha256": "19c71e57b74fd4c624373232061424fbf9805ba6544d01841bed50b0197f7982",
+    "files": [
+      {
+        "path": "npcs/strawberry/anim.mp4",
+        "bytes": 21638631,
+        "sha256": "d1c34105208c3f591ea814ec0e50b1a765382a6f39ddb62ecb795aa3b8f0e473"
+      },
+      {
+        "path": "npcs/strawberry/poster.jpg",
+        "bytes": 248014,
+        "sha256": "e672854a2ae2211211d212837a41e231c1ee0c0ee5270389b54d8d86a54e578d"
+      },
+      {
+        "path": "npcs/strawberry/react-chest.mp4",
+        "bytes": 368436,
+        "sha256": "02fe4800998c2cd8c4c7916ef5e4f9996ec152846c94a9ab5666946eda4b7ce2"
+      }
+    ],
+    "faces": {
+      "idle": [
+        0.36,
+        0.19,
+        0.52,
+        0.28
+      ],
+      "shock": [
+        0.42,
+        0.06,
+        0.6,
+        0.17
+      ]
+    },
+    "reactions": [
+      {
+        "clip": "npcs/strawberry/react-chest.mp4",
+        "region": [
+          0.366,
+          0.383,
+          0.647,
+          0.506
+        ],
+        "startAt": 0
+      }
+    ],
+    "timeline": {
+      "idleEnd": 6.04,
+      "shockAt": 12.08,
+      "shockHit": 12.26,
+      "returnAt": 18.3
+    }
+  },
+  "grape:v1": {
+    "name": "葡萄仙",
+    "source": "E:/codex-task-data/g211-grape-lobby",
+    "draftSha256": "b9ff9d21f454414b4d9090d3a08d4a0f2bab941db96bb1a3f00752de6dd5fc32",
+    "files": [
+      {
+        "path": "npcs/grape/anim.mp4",
+        "bytes": 20216405,
+        "sha256": "9b0a9e73f339e71df8b34e6497905372258eee11f670d5486d91d47616c5e994"
+      },
+      {
+        "path": "npcs/grape/poster.jpg",
+        "bytes": 231476,
+        "sha256": "9a427fe81eca4cea03e1a432e8c10bdf9dc1e329b118f3569b7ce910f3a8508b"
+      },
+      {
+        "path": "npcs/grape/react-chest.mp4",
+        "bytes": 326529,
+        "sha256": "b2cbe3598a991037a8044ffb07b0941ed0941668f6c9ea2eadd330b7e56bfb00"
+      }
+    ],
+    "faces": {
+      "idle": [
+        0.49,
+        0.13,
+        0.64,
+        0.19
+      ],
+      "shock": [
+        0.19,
+        0.09,
+        0.37,
+        0.21
+      ]
+    },
+    "reactions": [
+      {
+        "clip": "npcs/grape/react-chest.mp4",
+        "region": [
+          0.491,
+          0.287,
+          0.818,
+          0.399
+        ],
+        "startAt": 0
+      }
+    ],
+    "timeline": {
+      "idleEnd": 6.04,
+      "shockAt": 12.08,
+      "shockHit": 12.26,
+      "returnAt": 18.3
+    }
+  }
+}
