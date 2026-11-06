@@ -79,14 +79,14 @@ it.each(IDS)('a tap outside the chest of %s starts no reaction: it enters the sh
 }, 120000);
 
 it.each([
-  ['back to the old file name', "const xian = await loadOptionalJson('lobby-xian', 'npcs/lobby-xian-manifest.json');"],
-  ['the reading line deleted', ''],
-])('kills mutation: registry %s', async (_label, replacement) => {
+  ['back to the old file name', "const xian = await loadOptionalJson('lobby-xian', 'npcs/lobby-xian-manifest.json');", /strawberry:v1/],
+  ['the reading line deleted', '', /Timeout/],   // xian is then undefined, the list throws and the lobby never finishes loading
+])('kills mutation: registry %s', async (_label, replacement, killedBy) => {
   let applied = 0;
   await assert.rejects(withFolderLobby(xianFolder, {...options, transform: (pathname: string, text: string) => {
     if (pathname !== '/lobby-npc-registry.mjs') return text;
     assert.equal(text.split(READ).length, 2, 'mutation anchor is unique'); applied++;
     return text.replace(READ, replacement);
-  }}), error => { assert.ok(!/mutation anchor/.test(String(error))); console.log('MUTANT_KILLED', String(error).slice(0, 300)); return true; });
+  }}), error => { assert.match(String(error), killedBy); return true; });
   assert.ok(applied > 0);
 }, 120000);
