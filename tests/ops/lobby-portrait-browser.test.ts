@@ -502,8 +502,8 @@ describe('the hidden UI, by what the screen shows', () => {
       const seen = () => page.evaluate(() => [...document.querySelectorAll<HTMLElement>('.lobby-hint.show, .side-rail-hint.probe, #petCompanion, .pet-reaction-message.probe')].map(n => [n.id || n.className, getComputedStyle(n).opacity]));
       await page.evaluate(() => {
         document.querySelector('.lobby-hint')!.classList.add('show');
-        for (const [tag, name] of [['p', 'side-rail-hint probe'], ['div', 'pet-reaction-message probe']]) { const node = document.createElement(tag); node.className = name; document.querySelector('#lobby')!.append(node); }
-        if (!document.querySelector('#petCompanion')) { const pet = document.createElement('div'); pet.id = 'petCompanion'; document.querySelector('#lobby')!.append(pet); }
+        for (const [tag, name] of [['p', 'side-rail-hint probe'], ['div', 'pet-reaction-message probe']]) { const node = document.createElement(tag); node.className = name; document.querySelector('#lobby')!.insertAdjacentElement('beforeend', node); }
+        if (!document.querySelector('#petCompanion')) { const pet = document.createElement('div'); pet.id = 'petCompanion'; document.querySelector('#lobby')!.insertAdjacentElement('beforeend', pet); }
       });
       const hiding = await seen();
       assert.equal(hiding.length, 4, 'every kind is on the page: ' + JSON.stringify(hiding));
