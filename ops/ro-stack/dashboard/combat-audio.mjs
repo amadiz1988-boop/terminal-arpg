@@ -36,7 +36,8 @@ export function createSoundOutput({ context, loadBuffer, now, volume, listener =
     }
     return buffers.get(file);
   }
-  function playAt(file, whenMs, position = null, tag = null) {
+  function playAt(file, whenMs, position = null, tag = null, valid = () => true) {
+    if (!valid()) return;
     const ctx = context();
     if (!file || !ctx) return;
     if (now() - whenMs > COMBAT_AUDIO.lateCueMs) { diagnose('combat_audio_cue_late', 1, { file }); return; }
@@ -45,6 +46,7 @@ export function createSoundOutput({ context, loadBuffer, now, volume, listener =
     if (level * volume() <= 0) return;
     bufferOf(file).then(buffer => {
       if (!buffer) return;
+      if (!valid()) return; // Effect owner may have closed/expired while decoding its buffer.
       // Autoplay not unlocked / tab in the background: drop the sound rather than replay it late (SoundManager.js:86-89).
       if (ctx.state !== 'running') { diagnose('combat_audio_context_dropped', 1, { file }); return; }
       const gain = Math.min(level * volume(), 1);
@@ -71,6 +73,15 @@ export function createSoundOutput({ context, loadBuffer, now, volume, listener =
     });
   }
   return { playAt };
+}
+
+// EffectManager's wav shares the exact same output, preferences and same-file limits.
+export function createEffectSound({ output, assets }) {
+  return { play(wav, whenMs, valid) {
+    const name = String(wav).replaceAll('\\', '/').toLowerCase();
+    const url = assets?.[`data/wav/${name.endsWith('.wav') ? name : name + '.wav'}`];
+    if (url) output.playAt(url, whenMs, null, null, valid);
+  } };
 }
 
 // RBL EntitySound.js. state per entity: the last played action / frame / file, so a frame drawn again is not replayed.

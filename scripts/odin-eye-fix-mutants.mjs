@@ -15,13 +15,13 @@ export const mutants = [
   { name: 'opening never prepares hero', file: odin, test: 'retries a failure only on the next opening', edits: [['Promise.resolve(safe(options.prepareHero)).then(() => { st.heroAt = -1e9; }).catch(() => {});', 'Promise.resolve().catch(() => {});']] },
   { name: 'pause leaves post distortion', file: odin, test: 'cleans opening post effects', edits: [['postEnd(); restoreTaken();\n      st.flyers.length', 'restoreTaken();\n      st.flyers.length']] },
   { name: 'document hides without cleanup', file: odin, test: 'cleans opening post effects on document', edits: [["doc.addEventListener?.('visibilitychange', onVisibility);", "doc.addEventListener?.('visibilitychange', () => {});"]] },
-  { name: 'resize hides without cleanup', file: odin, test: 'cleans opening post effects on resize', edits: [['st.resize = new root.ResizeObserver(() => {\n            if (!visible()) { pause(); return; }', 'st.resize = new root.ResizeObserver(() => {\n            if (!visible()) return;']] },
+  { name: 'resize hides without cleanup', file: odin, test: 'cleans opening post effects on resize', edits: [['st.resize = new root.ResizeObserver(() => {\n            if (!laidOut()) { pause(); return; }', 'st.resize = new root.ResizeObserver(() => {\n            if (!laidOut()) return;']] },
   { name: 'frame hides without cleanup', file: odin, test: 'cleans opening post effects on frame', edits: [['if (!visible()) { pause(); return; } // 分頁／文件隱藏', 'if (!visible()) return; // 分頁／文件隱藏']] },
   { name: 'taken retains removed rows', file: odin, test: 'releases captured DOM spans', edits: [
     ['function captureText(t) {\n      st.taken = st.taken.filter((span) => log.contains(span));', 'function captureText(t) {'],
     ['function onRows(records) {\n      st.taken = st.taken.filter((span) => log.contains(span));', 'function onRows(records) {'],
   ] },
-  { name: 'hidden kills still produce effects', file: odin, test: 'does not accumulate kills while LOG is hidden', edits: [['if (!visible() || !st.opened) return;', 'if (!st.opened) return;']] },
+  { name: 'hidden kills still produce effects', file: odin, test: 'does not accumulate kills while LOG is hidden', edits: [['if (!laidOut()) { pause(); return; } // Rare', '// Rare']] },
   ...[
     ['arbitrary rectangle substitute', 'ctx.fillRect(-4, -9, 8, 18);'],
     ['image substitute', 'ctx.drawImage(st.under, 0, 0, 8, 18);'],
