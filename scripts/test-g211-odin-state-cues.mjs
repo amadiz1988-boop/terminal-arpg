@@ -470,7 +470,8 @@ test('state keeps what the next event needs: layers, flags, key, level (EntitySt
   assert.deepEqual(sc({ type: SC.KYRIE }).state.flags, { Camouflage: 0, Stealthfield: 0, Shadowform: 0 }, 'other statuses do not touch the flags');
   assert.equal(run({ e: 'lv', id: 7, lv: undefined }, known({ lv: 50 })).state.lv, null);
   assert.equal(run({ e: 'lv', id: 7, lv: 99 }, known()).state.lv, 99);
-  assert.deepEqual(run({ e: 'refresh', id: 7 }, known({ lv: '120' }), { tables: widened }).cues, [], 'only a finite number is a level');
+  assert.deepEqual(opt({}, known({ lv: '120' }), { tables: widened }).cues, [], 'only a finite number is a level (EntityAura.js:66 compares a number)');
+  assert.deepEqual(of(opt({}, known({ lv: 120 }), { tables: widened }).cues, 'effect').map(cue => cue.effectId), [202], 'while 120 is');
 });
 
 test('every effectState write plays the cloaking sound again; an opt without a field named opt leaves the effect state (EntityState.js:448-476, Entity.js:2238-2242)', () => {
