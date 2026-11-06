@@ -20,7 +20,10 @@ const legacyRoot = (process.env.ODIN_LEGACY_ROOT || 'E:/codex-task-data/upstream
 const src = `${legacyRoot}/src`;
 const SOURCES = ['Renderer/Entity/EntityState.js', 'Renderer/Entity/EntityAura.js', 'Engine/MapEngine/Entity.js',
   'Engine/MapEngine/StatusEffects.js', 'DB/Status/StatusEffectTable.js', 'DB/Status/StatusState.js', 'DB/Status/StatusConst.js',
-  'DB/Effects/EffectConst.js', 'DB/Emotions.js', 'Preferences/Map.js'];
+  'DB/Effects/EffectConst.js', 'DB/Emotions.js', 'Preferences/Map.js',
+  // cue-layer rules that are not tables but follow these files: own level (Main.js:334-335), the attack_speed default
+  // (Renderer/Entity/Entity.js:771) and loop de-duplication (EffectManager.has); a change in any of them must make --check exit 1
+  'Renderer/Entity/Entity.js', 'Engine/MapEngine/Main.js', 'Renderer/EffectManager.js'];
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');
 const fail = message => { throw new Error(`generate-odin-state-tables: ${message}`); };
 const text = path => readFileSync(`${src}/${path}`, 'utf8').replaceAll('\r\n', '\n');
@@ -136,13 +139,16 @@ export async function build() {
   // ---- health (:300 updateHealthState): bitmask; factors multiply, sounds only on a newly set bit -------------------
   const health = { bits: State.HealthState, enter: {}, leave: {}, factors: {} };
   const healthColor = value => { const host = makeHost(init, log); host._healthState = 0; log.length = 0; host.healthState = value; return [...host._healthStateColor]; };
+  const allHealth = Object.values(State.HealthState).reduce((sum, bit) => sum | bit, 0);
   for (const [name, bit] of Object.entries(State.HealthState)) {
     const enter = makeHost(init, log); enter._healthState = 0; log.length = 0;
     enter.healthState = bit;
     health.enter[name] = shape(log);
     health.factors[name] = rgba(enter._healthStateColor);
-    const leave = makeHost(init, log); leave._healthState = bit; log.length = 0;
-    leave.healthState = 0;
+    // Leaving one bit: the real setter goes from every bit set to every bit but this one, so only the removes that belong to
+    // this bit show up (EntityState.js:311,327-328,349,362-363 remove an attachment only when the new value lacks its bit).
+    const leave = makeHost(init, log); leave._healthState = allHealth; log.length = 0;
+    leave.healthState = allHealth & ~bit;
     health.leave[name] = shape(log);
   }
   // The cue layer multiplies single-bit factors; prove the real function agrees for every combination.
@@ -253,7 +259,11 @@ export async function build() {
   const attackMtMax = Number(/const AVG_ATTACK_SPEED = (\d+);/.exec(entityText)?.[1]) * Number(/const MAX_ATTACKMT = AVG_ATTACK_SPEED \* (\d+);/.exec(entityText)?.[1]);
   if (!attackMtMax) fail('MAX_ATTACKMT');
   const avgAttackSpeed = Number(/const AVG_ATTACK_SPEED = (\d+);/.exec(entityText)?.[1]);
-  const guard = { avgAttackSpeed, statuses: guardList, effectId: effectId(guardSite[1]), action: 0, damage: 0, leftDamage: 0, maxAttackMt: attackMtMax };
+  // Entity.js:593-602 case labels in front of `const attackMT`: the actions that read and write the attacker's attack_speed (:620-630)
+  const attackActions = [...block(entityText, 'switch (pkt.action) {', 'const attackMT', 'attack actions').matchAll(/^\t\tcase (\d+):/gm)].map(match => Number(match[1]));
+  if (!attackActions.length) fail('attack actions');
+  const defaultAttackSpeed = Number(/Entity\.prototype\.attack_speed = (\d+);/.exec(text('Renderer/Entity/Entity.js'))?.[1] ?? fail('attack_speed default'));
+  const guard = { avgAttackSpeed, defaultAttackSpeed, attackActions, statuses: guardList, effectId: effectId(guardSite[1]), action: 0, damage: 0, leftDamage: 0, maxAttackMt: attackMtMax };
 
   // ---- emotion (Entity.js:535 onEntityEmotion) ----------------------------------------------------------------------
   const emotionFn = block(entityText, 'function onEntityEmotion(pkt) {', '\n}\n', 'emotion');

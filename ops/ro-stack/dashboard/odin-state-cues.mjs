@@ -5,8 +5,20 @@
 //   stateCues(event, prev, context) -> { state, cues }
 //   event   a sight event: in | opt | sc | emo | act | (internal) lv | refresh
 //   prev    state of the entity the event is about (event.id; for act the target event.t); initialState() for a known entity.
-//           null/undefined = the entity is not in the table -> nothing happens (Legacy: EntityManager.get() fails).
-//   context { tables, selfId, selfLv, intravision, assets: Set of attachment files that exist, known(id) }
+//           null/undefined = the entity is not in the table -> nothing happens (Legacy: EntityManager.get() fails), except for
+//           in (the entity enters) and act (the attacker's attack_speed is still written, Entity.js:630).
+//   context { tables, selfId, selfLv, intravision, assets: Set of attachment files that exist, known(id),
+//             attackSpeedOf(id): the attacker's attack_speed the caller keeps (default Entity.prototype 300, Renderer/Entity/Entity.js:771) }
+//
+// in for a known entity (Entity.js:119-120 onEntitySpam: the entity exists, so only entity.set(pkt) runs and then aura.load, :285):
+//   kept      statuses, loops, guards, flags (Camouflage ...), vals, virtue and its tint, aura (Aura.isLoaded)
+//   replayed  body, health, effect/opt go through the normal transition from prev (thaw sound, READYFIGHT, tint, attachments),
+//             lv (in.lv, or the caller's selfLv for the own character), the aura gate (EntityAura.js:66) against the kept flag
+//   absent    a field the packet lacks (N1: body, health; lv) is left alone
+// An entity not in the table starts from initialState().
+// act result: { state, cues, attackSpeed?: { id, value } }. attackSpeed is Legacy's srcEntity.attack_speed write (Entity.js:630); the
+// caller stores it and answers attackSpeedOf with it. Not modelled: a PC with a bow replaces attackMT by the arrow hit time (:661-663),
+// the weapon is not in the sight events.
 //
 // Every cue has op ('start' | 'stop' | 'set'), kind, actor, key, draw. draw:false carries a `reason`; nothing is guessed.
 // A field the packet does not carry (undefined) never counts as 0: it leaves that part of the state alone (Native gaps N1, N2).
@@ -14,7 +26,7 @@
 const WHITE = [1, 1, 1, 1];
 
 export function initialState() {
-  return { body: 0, health: 0, effect: 0, virtue: 0, lv: null, aura: false, visible: true, visibilityKey: 0,
+  return { body: 0, health: 0, effect: 0, virtue: 0, lv: null, aura: false, visible: true,
     statuses: {}, loops: [], guards: [], flags: { Camouflage: 0, Stealthfield: 0, Shadowform: 0 }, vals: {},
     layers: { body: WHITE, health: WHITE, effect: WHITE, virtue: WHITE } };
 }
@@ -24,6 +36,10 @@ function tablesOf(context) {
   if (!tables) throw new Error('odin-state-cues: odin-state-tables.generated.js is not loaded');
   return tables;
 }
+
+// the approved-effect set is built once per tables object (the tables are frozen)
+const scopes = new WeakMap();
+const scopeOf = tables => scopes.get(tables) ?? scopes.set(tables, new Set(tables.fxScope)).get(tables);
 
 const has = (object, key) => Object.hasOwn(object, key);
 const copy = state => ({ ...state, statuses: { ...state.statuses }, loops: [...state.loops], guards: [...state.guards],
@@ -102,14 +118,12 @@ function visibilityKey(next, tables, intravision) {
   return (invisible ? 1 : 0) | (hide ? 2 : 0) | (camouflage ? 4 : 0) | (next.flags.Shadowform ? 8 : 0) | (intravision ? 16 : 0);
 }
 
+// Every write of effectState plays the cloaking sound again (EntityState.js:460,476), so a repeat of the same packet sounds again.
 function visibilityCues(next, tables, actor, context) {
-  const key = visibilityKey(next, tables, Boolean(context.intravision));
-  const row = tables.effect.visibility[key];
-  const cues = [];
-  if (key !== next.visibilityKey) cues.push(...row.sounds.map(sound => ({ op: 'start', kind: 'sound', actor, key: `visibility:${sound.file}`, file: sound.file, positional: sound.positional, draw: true })));
+  const row = tables.effect.visibility[visibilityKey(next, tables, Boolean(context.intravision))];
+  const cues = row.sounds.map(sound => ({ op: 'start', kind: 'sound', actor, key: `visibility:${sound.file}`, file: sound.file, positional: sound.positional, draw: true }));
   if (!sameColor(row.color, next.layers.effect)) cues.push(layerCue(actor, 'effect', row.color));
   if (row.visible !== next.visible) cues.push({ op: 'set', kind: 'visibility', actor, key: 'visibility', visible: row.visible, draw: true });
-  next.visibilityKey = key;
   next.layers.effect = row.color;
   next.visible = row.visible;
   return cues;
@@ -145,13 +159,14 @@ function applyEffect(next, value, tables, actor, context, scope, fresh) {
   return [...cues, ...visibilityCues(next, tables, actor, context)];
 }
 
-function enter(event, context, tables, scope) {
+function enter(event, prev, context, tables, scope) {
   const actor = event.id;
-  const next = initialState();
+  const next = prev === null || prev === undefined ? initialState() : copy(prev);
   const assets = context.assets ?? new Set();
   const self = actor === context.selfId && Number.isFinite(context.selfLv);
-  // own level comes from state, everybody else from in.lv (PLAN 1.12); a missing level is not 0
-  next.lv = self ? context.selfLv : Number.isFinite(event.lv) ? event.lv : null;
+  // own level comes from state, everybody else from in.lv (PLAN 1.12); a missing level is not 0 and keeps the old one
+  if (self) next.lv = context.selfLv;
+  else if (Number.isFinite(event.lv)) next.lv = event.lv;
   const cues = [];
   // N1: the entry carries body / health only once Native sends them; absent means "unknown", not 0
   if (Number.isInteger(event.body)) cues.push(...bodyCues(next, event.body, tables, actor, assets));
@@ -223,8 +238,8 @@ function status(event, prev, context, tables, scope) {
   // camouflage / stealth field / shadow form: val is only read as true / false (PLAN 1.9), so on decides
   if (has(sc.truthOnly, type)) {
     next.flags[sc.truthOnly[type]] = on ? 1 : 0;
+    // Legacy only rewrites effectState here (Entity.js:2238-2242, :2293-2297, :2303-2307); the aura waits for the next opt / in (:285, :2542)
     cues.push(...visibilityCues(next, tables, actor, context));
-    cues.push(...auraCues(next, tables, actor, scope));
   }
   // value-dependent pictures (rolling cutter, warlock spheres, monster transform): never guessed (N2)
   if (has(sc.needsVal, type)) {
@@ -258,7 +273,7 @@ function status(event, prev, context, tables, scope) {
     if (on && !next.guards.includes(type)) next.guards.push(type);
     else if (!on) next.guards = next.guards.filter(item => item !== type);
   }
-  // viewer's own Clairvoyance flips every entity's color (Entity.js:1996): the caller re-sends refresh with the new context
+  // viewer's own Clairvoyance flips every entity's color (Entity.js:2014-2022): the caller re-sends refresh with the new context
   if (name === 'CLAIRVOYANCE' && actor === context.selfId) cues.push({ ...base, op: 'set', kind: 'intravision', key: 'intravision', value: on, draw: true });
   return { state: next, cues };
 }
@@ -273,26 +288,32 @@ function emotion(event, prev, context, tables) {
 }
 
 // Entity.js:706-709: a normal hit (action 0) with zero damage on both hands against a guarded target. prev = the target's state.
+// Entity.js:595-630: no attacker, nothing; the attack actions fix attackMT (packet amo, else the attacker's attack_speed, else 432), cap it at
+// 864 and store it back on the attacker.
 function guard(event, prev, context, tables, scope) {
   const g = tables.guard;
   const known = context.known ?? (() => true);
-  if (event.ty !== g.action || event.dmg !== g.damage || event.dmg2 !== g.leftDamage) return { state: prev, cues: [] };
-  if (prev.guards.length === 0 || !known(event.s)) return { state: prev, cues: [] };
-  const motion = event.amo > 0 ? event.amo : g.avgAttackSpeed;
-  const cue = effectCue({ op: 'start', kind: 'effect', actor: event.t, key: 'guard', source: 'guard', oneShot: true, delayMs: Math.min(motion, g.maxAttackMt) }, g.effectId, scope);
-  return { state: prev, cues: [cue] };
+  if (!known(event.s) || !g.attackActions.includes(event.ty)) return { state: prev, cues: [] };
+  const own = context.attackSpeedOf?.(event.s) ?? g.defaultAttackSpeed;
+  const motion = typeof event.amo === 'number' && event.amo > 0 ? event.amo : own || g.avgAttackSpeed;
+  const delayMs = Math.min(motion, g.maxAttackMt);
+  const result = { state: prev, cues: [], attackSpeed: { id: event.s, value: delayMs } };
+  if (event.ty !== g.action || event.dmg !== g.damage || event.dmg2 !== g.leftDamage) return result;
+  if (prev === null || prev === undefined || prev.guards.length === 0) return result;
+  result.cues.push(effectCue({ op: 'start', kind: 'effect', actor: event.t, key: 'guard', source: 'guard', oneShot: true, delayMs }, g.effectId, scope));
+  return result;
 }
 
 export function stateCues(event, prev, context = {}) {
   const tables = tablesOf(context);
-  const scope = new Set(tables.fxScope);
-  if (event.e === 'in') return enter(event, context, tables, scope);
+  const scope = scopeOf(tables);
+  if (event.e === 'in') return enter(event, prev, context, tables, scope);
+  if (event.e === 'act') return guard(event, prev, context, tables, scope);
   if (prev === null || prev === undefined) return { state: prev, cues: [] };
   switch (event.e) {
     case 'opt': return option(event, prev, context, tables, scope);
     case 'sc': return status(event, prev, context, tables, scope);
     case 'emo': return emotion(event, prev, context, tables);
-    case 'act': return guard(event, prev, context, tables, scope);
     case 'lv': {
       const next = copy(prev);
       next.lv = Number.isFinite(event.lv) ? event.lv : null;
@@ -300,7 +321,7 @@ export function stateCues(event, prev, context = {}) {
     }
     case 'refresh': {
       const next = copy(prev);
-      return { state: next, cues: [...visibilityCues(next, tables, event.id, context), ...auraCues(next, tables, event.id, scope)] };
+      return { state: next, cues: visibilityCues(next, tables, event.id, context) };
     }
     default: return { state: prev, cues: [] };
   }

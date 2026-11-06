@@ -2,7 +2,10 @@
 // Expected values are literals read from roBrowserLegacy 00018f7 (Legacy path:line beside each case), never computed by
 // the product. Legacy root = src/ of E:/codex-task-data/upstream/roBrowserLegacy.
 import assert from 'node:assert/strict';
+import { existsSync, readFileSync } from 'node:fs';
+import { registerHooks } from 'node:module';
 import test from 'node:test';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import '../ops/ro-stack/dashboard/odin-state-tables.generated.js';
 import { initialState, stateCues } from '../ops/ro-stack/dashboard/odin-state-cues.mjs';
 
@@ -68,12 +71,33 @@ test('guard: on:0 removes that status; isGuard stays while another guard status 
   assert.deepEqual(sc({ type: SC.KYRIE, on: undefined }, both).state.guards, [104], 'no state is falsy in processBlockStatus');
 });
 
-test('guard start tick is the attack motion, capped at 864 (432 x 2), 432 when the packet has none (Entity.js:103-105,616-626,709)', () => {
+test('guard start tick is the attack motion, capped at 864 (432 x 2); no amo: the attacker attack_speed, 300 by default, 432 when that is 0 (Entity.js:103-105,616-630,709; Renderer/Entity/Entity.js:771)', () => {
   const state = sc({ type: SC.KYRIE }).state;
   assert.equal(act({ amo: 100 }, state).cues[0].delayMs, 100);
   assert.equal(act({ amo: 5000 }, state).cues[0].delayMs, 864);
   assert.equal(act({ amo: 864 }, state).cues[0].delayMs, 864);
-  assert.equal(act({ amo: 0 }, state).cues[0].delayMs, 432);
+  assert.equal(act({ amo: 0 }, state).cues[0].delayMs, 300, 'a fresh attacker has the prototype attack_speed 300 (Entity.js:771), not 432');
+  assert.equal(act({ amo: 0 }, state, { attackSpeedOf: () => 250 }).cues[0].delayMs, 250, 'the attacker own attack_speed (:622)');
+  assert.equal(act({ amo: 0 }, state, { attackSpeedOf: () => 5000 }).cues[0].delayMs, 864, 'the cap applies to the fallback too (:623)');
+  assert.equal(act({ amo: 0 }, state, { attackSpeedOf: () => 0 }).cues[0].delayMs, 432, 'attack_speed 0 is falsy: AVG_ATTACK_SPEED (:622)');
+  assert.equal(act({ amo: 0 }, state, { attackSpeedOf: () => undefined }).cues[0].delayMs, 300, 'the caller knows nothing: prototype default');
+  assert.equal(act({}, state, { attackSpeedOf: () => 250 }).cues[0].delayMs, 500, 'a packet amo wins over attack_speed');
+  assert.equal(act({ amo: 0, s: 5 }, state, { attackSpeedOf: id => (id === 5 ? 111 : 222) }).cues[0].delayMs, 111, 'asked for the attacker (s), not the target');
+});
+
+test('the attacker attack_speed is written back for every attack action, guarded or not (Entity.js:593-602,630)', () => {
+  const state = sc({ type: SC.KYRIE }).state;
+  assert.deepEqual(act({ amo: 700 }, state).attackSpeed, { id: 1, value: 700 });
+  assert.deepEqual(act({ amo: 5000 }, state).attackSpeed, { id: 1, value: 864 }, 'stored capped');
+  assert.deepEqual(act({ amo: 0 }, state, { attackSpeedOf: () => 250 }).attackSpeed, { id: 1, value: 250 });
+  assert.deepEqual(act({ amo: 700, dmg: 5 }, state).attackSpeed, { id: 1, value: 700 }, 'a damaging hit stores it too');
+  assert.deepEqual(act({ amo: 700 }, known()).attackSpeed, { id: 1, value: 700 }, 'a target without a guard status too');
+  assert.deepEqual(act({ amo: 700 }, null).attackSpeed, { id: 1, value: 700 }, 'a target that is not in the table does not stop the write (:630 comes before the dst check at :656)');
+  for (const ty of [0, 4, 8, 9, 10, 11, 13]) assert.deepEqual(act({ ty, amo: 700 }, state).attackSpeed, { id: 1, value: 700 }, `ty ${ty}`);
+  for (const ty of [1, 2, 3, 5, 6, 7, 12]) assert.equal(act({ ty, amo: 700 }, state).attackSpeed, undefined, `ty ${ty} is not an attack`);
+  assert.equal(act({ amo: 700 }, state, { known: () => false }).attackSpeed, undefined, 'no attacker, no write (:596)');
+  assert.deepEqual([...tables.guard.attackActions], [0, 4, 8, 9, 10, 11, 13]);
+  assert.equal(tables.guard.defaultAttackSpeed, 300);
 });
 
 test('opt.body freeze: blue tint and the pose stops on FREEZE2 (EntityState.js:261-275 FREEZE case)', () => {
@@ -145,10 +169,10 @@ test('opt.health: only a newly set bit sounds; a repeat is silent; clearing curs
   assert.deepEqual(opt({ health: HEALTH.POISON | HEALTH.BLIND }, more.state).cues, [], 'same value');
   const cursed = opt({ health: HEALTH.CURSE }, known(), { assets: new Set(['status-curse']) });
   assert.deepEqual(of(cursed.cues, 'attachment').map(cue => [cue.key, cue.opacity, cue.draw]), [['status-curse', 0.5, true]]);
-  assert.deepEqual(of(opt({ health: 0 }, cursed.state).cues, 'attachment').map(cue => [cue.op, cue.key]), [['stop', 'status-curse'], ['stop', 'status-silence']], 'Legacy removes both uids whenever their bit is absent (:324-326,:357-358)');
+  assert.deepEqual(of(opt({ health: 0 }, cursed.state).cues, 'attachment').map(cue => [cue.op, cue.key]), [['stop', 'status-curse']], 'only the cleared bit removes its own attachment (:324-326)');
   const silent = opt({ health: HEALTH.SILENCE }, known(), { assets: new Set(['emotion']) });
   assert.deepEqual(of(silent.cues, 'attachment').map(cue => [cue.key, cue.frame, cue.depth, cue.draw]), [['status-silence', 10, 5, true]]);
-  assert.deepEqual(of(opt({ health: 0 }, silent.state).cues, 'attachment').map(cue => [cue.op, cue.key]), [['stop', 'status-curse'], ['stop', 'status-silence']]);
+  assert.deepEqual(of(opt({ health: 0 }, silent.state).cues, 'attachment').map(cue => [cue.op, cue.key]), [['stop', 'status-silence']]);
   assert.equal(of(opt({ health: HEALTH.SILENCE }).cues, 'attachment')[0].draw, false, 'emotion sprite missing -> not drawn');
 });
 
@@ -183,7 +207,7 @@ test('hiding: invisible, hide, cloak, chase walk make the entity invisible; clea
   assert.deepEqual(opt({ effect: 0 }).cues, [], 'nothing changes, nothing is said');
 });
 
-test('intravision (Maya Purple): hidden entities become a black shape instead of vanishing (EntityState.js:432-441, Entity.js:1996-2005)', () => {
+test('intravision (Maya Purple): hidden entities become a black shape instead of vanishing (EntityState.js:432-441, Entity.js:2014-2022)', () => {
   const { cues } = opt({ effect: EFFECT.HIDE }, known(), { intravision: true });
   assert.deepEqual(of(cues, 'tint')[0].color, [0, 0, 0, 1]);
   assert.deepEqual(of(cues, 'visibility').map(cue => cue.visible), [false], 'isVisible() is still false');
@@ -196,7 +220,7 @@ test('intravision (Maya Purple): hidden entities become a black shape instead of
   assert.deepEqual(of(sc({ type: SC.CLAIRVOYANCE, id: 3, on: 0 }, own.state, { selfId: 3 }).cues, 'intravision').map(cue => cue.value), [false]);
 });
 
-test('camouflage / stealth field / shadow form: on is the truth, no val needed (Entity.js:2236-2278; EntityState.js:448-474)', () => {
+test('camouflage / stealth field / shadow form: on is the truth, no val needed (Entity.js:2236-2243,2291-2307; EntityState.js:448-474)', () => {
   const camouflage = sc({ type: SC.CAMOUFLAGE });
   assert.deepEqual(of(camouflage.cues, 'tint')[0].color, [1, 1, 1, 0.1]);
   assert.deepEqual(of(camouflage.cues, 'sound').map(cue => [cue.file, cue.positional]), [['effect/assasin_cloaking.wav', false]]);
@@ -239,7 +263,7 @@ test('sc start rows play every time; a status with no row says nothing (StatusEf
   assert.deepEqual(sc({ type: 1, on: 0 }).cues, []);
 });
 
-test('sc spawn statuses: hiding, run, ting, c_marker (Entity.js:2064-2073,2148-2173,2299-2305)', () => {
+test('sc spawn statuses: hiding, run, ting, c_marker (Entity.js:2063,2138,2154,2393)', () => {
   const one = (type, on) => sc({ type, on }).cues.map(cue => [cue.effectId, cue.draw, cue.oneShot]);
   assert.deepEqual(one(SC.HIDING, 1), [[16, true, true]], 'EF_BASH 16 is in scope');
   assert.deepEqual(one(SC.HIDING, 0), [[215, false, true]], 'EF_SUMMONSLAVE 215 is not in scope');
@@ -253,7 +277,7 @@ test('sc spawn statuses: hiding, run, ting, c_marker (Entity.js:2064-2073,2148-2
   assert.equal(sc({ type: SC.C_MARKER }).cues[0].reason, 'non-numeric-effect');
 });
 
-test('sc stop attachment toggles with the status (Entity.js:2316-2328 STOP)', () => {
+test('sc stop attachment toggles with the status (Entity.js:2381 STOP)', () => {
   const on = sc({ type: SC.STOP }, known(), { assets: new Set(['\u00bd\u00ba\u00c5\u00e9']) });
   assert.deepEqual(on.cues.map(cue => [cue.op, cue.kind, cue.key, cue.draw]), [['start', 'attachment', 'status-stop', true]]);
   assert.deepEqual(sc({ type: SC.STOP }).cues.map(cue => [cue.draw, cue.reason]), [[false, 'asset-missing']]);
@@ -358,7 +382,10 @@ test('99 aura: hidden entities have none; showing starts it, hiding stops it (En
   const again = opt({ effect: EFFECT.CLOAK }, hiding.state, ctx);
   assert.deepEqual(of(again.cues, 'effect'), []);
   const camo = sc({ type: SC.CAMOUFLAGE }, shown.state, ctx);
-  assert.deepEqual(of(camo.cues, 'effect').map(cue => cue.op), ['stop']);
+  assert.deepEqual(of(camo.cues, 'effect'), [], 'the sc switch only rewrites effectState; aura.load runs from the next opt / in (Entity.js:2238-2242, :285, :2542)');
+  assert.equal(camo.state.aura, true);
+  assert.deepEqual(of(opt({ effect: 0 }, camo.state, ctx).cues, 'effect').map(cue => [cue.op, cue.effectId]), [['stop', 202]], 'the next opt finds the entity invisible and removes the aura (EntityAura.js:67-69)');
+  assert.deepEqual(of(run({ e: 'refresh', id: 7 }, camo.state, ctx).cues, 'effect'), [], 'refresh (the Clairvoyance rewrite, :2016-2021) does not load the aura either');
   const lowLevel = opt({ effect: EFFECT.CLOAK }, run({ e: 'in', id: 7, opt: 0, lv: 50 }, null, ctx).state, ctx);
   assert.deepEqual(of(lowLevel.cues, 'effect'), []);
 });
@@ -410,7 +437,7 @@ test('tables: generated shapes the cue layer relies on (EntityState.js, Entity.j
 
 test('initialState is the empty known entity: nothing set, white layers, visible (EntityState.js:549-555 white color arrays)', () => {
   const white = [1, 1, 1, 1];
-  assert.deepEqual(initialState(), { body: 0, health: 0, effect: 0, virtue: 0, lv: null, aura: false, visible: true, visibilityKey: 0,
+  assert.deepEqual(initialState(), { body: 0, health: 0, effect: 0, virtue: 0, lv: null, aura: false, visible: true,
     statuses: {}, loops: [], guards: [], flags: { Camouflage: 0, Stealthfield: 0, Shadowform: 0 }, vals: {},
     layers: { body: white, health: white, effect: white, virtue: white } });
 });
@@ -429,15 +456,15 @@ test('missing generated tables is a loud error, not a silent no-op', () => {
 test('invisible beats intravision: only the alpha goes to 0, no black shape (EntityState.js:429-431 comes before :432)', () => {
   const { cues, state } = opt({ effect: EFFECT.INVISIBLE }, known(), { intravision: true });
   assert.deepEqual(of(cues, 'tint')[0].color, [1, 1, 1, 0]);
-  assert.equal(state.visibilityKey, 17);
+  assert.deepEqual(of(cues, 'sound'), [], 'no cloaking sound for invisible (EntityState.js:429-431 sits before the sound branches)');
+  assert.equal(state.visible, false);
 });
 
-test('state keeps what the next event needs: layers, flags, key, level (EntityState.js:197-199,301-304; Entity.js:2236-2278)', () => {
+test('state keeps what the next event needs: layers, flags, key, level (EntityState.js:197-199,301-304; Entity.js:2236-2243,2291-2307)', () => {
   assert.deepEqual(opt({ health: HEALTH.POISON }).state.layers.health, [0.9, 0.4, 0.8, 1]);
   assert.deepEqual(opt({ body: BODY.FREEZE }).state.layers.body, [0, 0.4, 0.8, 1]);
   const camouflage = sc({ type: SC.CAMOUFLAGE }).state;
   assert.deepEqual(camouflage.flags, { Camouflage: 1, Stealthfield: 0, Shadowform: 0 });
-  assert.equal(camouflage.visibilityKey, 4);
   assert.deepEqual(sc({ type: SC.SHADOWFORM }).state.flags, { Camouflage: 0, Stealthfield: 0, Shadowform: 1 });
   assert.deepEqual(sc({ type: SC.STEALTHFIELD }).state.flags, { Camouflage: 0, Stealthfield: 1, Shadowform: 0 });
   assert.deepEqual(sc({ type: SC.KYRIE }).state.flags, { Camouflage: 0, Stealthfield: 0, Shadowform: 0 }, 'other statuses do not touch the flags');
@@ -446,10 +473,19 @@ test('state keeps what the next event needs: layers, flags, key, level (EntitySt
   assert.deepEqual(run({ e: 'refresh', id: 7 }, known({ lv: '120' }), { tables: widened }).cues, [], 'only a finite number is a level');
 });
 
-test('a status refresh keeps its sound quiet; an opt without a field named opt leaves the effect state (EntityState.js:429-474)', () => {
+test('every effectState write plays the cloaking sound again; an opt without a field named opt leaves the effect state (EntityState.js:448-476, Entity.js:2238-2242)', () => {
   const once = sc({ type: SC.CAMOUFLAGE });
   assert.equal(of(once.cues, 'sound').length, 1);
-  assert.deepEqual(of(sc({ type: SC.CAMOUFLAGE }, once.state).cues, 'sound'), [], 'same visibility class, same sound');
+  const files = cues => of(cues, 'sound').map(cue => [cue.file, cue.positional]);
+  assert.deepEqual(files(sc({ type: SC.CAMOUFLAGE }, once.state).cues), [['effect/assasin_cloaking.wav', false]], 'a repeated sc rewrites effectState: sound again (:460)');
+  assert.deepEqual(files(opt({ effect: 0 }, once.state).cues), [['effect/assasin_cloaking.wav', false]], 'the next opt writes it again (Entity.js:2542 comes after entity.effectState = ...)');
+  assert.deepEqual(files(opt({ effect: 0 }, opt({ effect: 0 }, once.state).state).cues), [['effect/assasin_cloaking.wav', false]], 'and again');
+  assert.deepEqual(files(run({ e: 'refresh', id: 7 }, once.state).cues), [['effect/assasin_cloaking.wav', false]], 'Clairvoyance rewrites every entity (:2016-2021)');
+  assert.deepEqual(files(run({ e: 'refresh', id: 7 }, once.state, { intravision: true }).cues), [], 'intravision draws the black shape, no sound (:433-441)');
+  const shadow = sc({ type: SC.SHADOWFORM });
+  assert.deepEqual(files(sc({ type: SC.SHADOWFORM }, shadow.state).cues), [['effect/assasin_cloaking.wav', true]], 'shadow form sounds at the entity (:476)');
+  assert.deepEqual(files(opt({ body: BODY.FREEZE, effect: undefined }, once.state).cues.filter(cue => cue.key.startsWith('visibility'))), [], 'no effect field in the packet: no write, no sound');
+  assert.deepEqual(files(run({ e: 'in', id: 8, opt: 0, lv: 1 }, null).cues), [], 'visible in plain sight: no sound');
   const entered = run({ e: 'in', id: 7, lv: 1 }, null);
   assert.equal(entered.state.effect, 0);
   assert.deepEqual(entered.cues, []);
@@ -477,10 +513,13 @@ test('N2: a value on a stop packet is not kept and not echoed (Entity.js:2230-22
   assert.deepEqual(off.state.vals, {});
 });
 
-test('guard motion boundaries: 1 ms is a real attack motion, 0 is none (Entity.js:620-622 pkt.attackMT > 0)', () => {
+test('guard motion boundaries: 1 ms is a real attack motion, 0 and negative are none, a non-number is none (Entity.js:620-622 typeof number && > 0)', () => {
   const state = sc({ type: SC.KYRIE }).state;
   assert.equal(act({ amo: 1 }, state).cues[0].delayMs, 1);
-  assert.equal(act({ amo: -5 }, state).cues[0].delayMs, 432);
+  assert.equal(act({ amo: -5 }, state).cues[0].delayMs, 300);
+  assert.equal(act({ amo: '700' }, state).cues[0].delayMs, 300, 'typeof pkt.attackMT === number');
+  assert.equal(act({ amo: undefined }, state).cues[0].delayMs, 300);
+  assert.equal(act({ amo: null }, state).cues[0].delayMs, 300);
 });
 
 test('only rows with an animation toggle send an animation cue (EntityState.js:200 stone only)', () => {
@@ -488,4 +527,210 @@ test('only rows with an animation toggle send an animation cue (EntityState.js:2
   assert.deepEqual(of(opt({ body: BODY.SLEEP }).cues, 'animation'), []);
   assert.deepEqual(of(opt({ health: HEALTH.POISON }).cues, 'animation'), []);
   assert.equal(of(opt({ body: BODY.STONE }).cues, 'animation').length, 1);
+});
+
+// ---- S16-M1: health attachments leave only with their own bit (REVIEW S16-M1) ------------------------------------------------
+// Oracle: EntityState.js:300-363 written out rule by rule, independent of the generated tables. Bits from StatusState.js:26-34.
+const H = { POISON: 1, CURSE: 2, SILENCE: 4, SIGNUMCRUCIS: 8, BLIND: 16, ANGELUS: 32, BLEEDING: 64, DPOISON: 128, FEAR: 256 };
+const HEALTH_ASSETS = new Set(['status-curse', 'emotion']);
+function legacyHealth(oldValue, value, attached) {
+  const set = new Set(attached);
+  const sounds = [];
+  let color = [1, 1, 1, 1];
+  if (value & H.CURSE) { // :309-321
+    if (!(oldValue & H.CURSE)) { sounds.push('_curse.wav'); set.add('status-curse'); }
+    color = [color[0] * 0.5, color[1] * 0.15, color[2] * 0.1, color[3]];
+  } else if (!(value & H.CURSE)) set.delete('status-curse'); // :324-326
+  if (value & H.POISON) { // :328-338
+    if (!(oldValue & H.POISON)) sounds.push('_poison.wav');
+    color = [color[0] * 0.9, color[1] * 0.4, color[2] * 0.8, color[3]];
+  }
+  if (value & H.BLIND && !(oldValue & H.BLIND)) sounds.push('_blind.wav'); // :341-345
+  if (value & H.SILENCE) { // :348-360
+    if (!(oldValue & H.SILENCE)) { sounds.push('_silence.wav'); set.add('status-silence'); }
+  } else if (!(value & H.SILENCE)) set.delete('status-silence'); // :362-363
+  return { attached: set, sounds: sounds.sort(), color };
+}
+const healthMasks = Array.from({ length: 1 << Object.keys(H).length }, (_, mask) => Object.values(H).reduce((sum, bit, index) => (mask & (1 << index) ? sum | bit : sum), 0));
+const attachmentsAfter = (cues, before) => {
+  const set = new Set(before);
+  for (const cue of of(cues, 'attachment')) {
+    if (cue.op === 'stop') set.delete(cue.key);
+    else if (cue.draw) set.add(cue.key);
+  }
+  return set;
+};
+
+test('opt.health: curse + poison, then the poison is cured: the curse attachment stays (EntityState.js:309-326)', () => {
+  const ctx = { assets: HEALTH_ASSETS };
+  const both = opt({ health: HEALTH.CURSE | HEALTH.POISON }, known(), ctx);
+  assert.deepEqual(of(both.cues, 'attachment').map(cue => [cue.op, cue.key]), [['start', 'status-curse']]);
+  const cured = opt({ health: HEALTH.CURSE }, both.state, ctx); // 3 -> 2
+  assert.deepEqual(of(cured.cues, 'attachment'), [], '3 -> 2: no stop at all');
+  assert.deepEqual(of(opt({ health: HEALTH.POISON }, both.state, ctx).cues, 'attachment').map(cue => [cue.op, cue.key]), [['stop', 'status-curse']], '3 -> 1 removes the curse only');
+});
+
+test('opt.health: curse + silence, then one of them clears: the other attachment stays (EntityState.js:324-326,357-363)', () => {
+  const ctx = { assets: HEALTH_ASSETS };
+  const both = opt({ health: HEALTH.CURSE | HEALTH.SILENCE }, known(), ctx); // 6
+  assert.deepEqual(of(both.cues, 'attachment').map(cue => [cue.op, cue.key]), [['start', 'status-curse'], ['start', 'status-silence']]);
+  assert.deepEqual(of(opt({ health: HEALTH.CURSE }, both.state, ctx).cues, 'attachment').map(cue => [cue.op, cue.key]), [['stop', 'status-silence']], '6 -> 2');
+  assert.deepEqual(of(opt({ health: HEALTH.SILENCE }, both.state, ctx).cues, 'attachment').map(cue => [cue.op, cue.key]), [['stop', 'status-curse']], '6 -> 4');
+  assert.deepEqual(of(opt({ health: HEALTH.CURSE | HEALTH.SILENCE | HEALTH.POISON }, both.state, ctx).cues, 'attachment'), [], '6 -> 7 adds poison only');
+});
+
+test('generated health leave rows hold only their own bit removes (EntityState.js:324-326,357-363)', () => {
+  const leave = name => tables.health.leave[name].attachments.map(item => [item.op, item.uid]);
+  assert.deepEqual(leave('CURSE'), [['remove', 'status-curse']]);
+  assert.deepEqual(leave('SILENCE'), [['remove', 'status-silence']]);
+  for (const name of Object.keys(tables.health.bits).filter(item => item !== 'CURSE' && item !== 'SILENCE')) assert.deepEqual(leave(name), [], name);
+});
+
+test('opt.health: every one of the 512 x 512 transitions gives the Legacy attachment set, sounds and color (EntityState.js:300-363)', () => {
+  const ctx = { assets: HEALTH_ASSETS };
+  let pairs = 0;
+  const bad = [];
+  for (const from of healthMasks) {
+    const start = opt({ health: from }, known(), ctx).state;
+    const before = legacyHealth(0, from, new Set()).attached;
+    for (const to of healthMasks) {
+      if (from === to) continue;
+      pairs += 1;
+      const result = opt({ health: to }, start, ctx);
+      const legacy = legacyHealth(from, to, before);
+      const mine = [...attachmentsAfter(result.cues, before)].sort().join();
+      const sounds = of(result.cues, 'sound').map(cue => cue.file).sort().join();
+      const near = result.state.layers.health.every((value, index) => Math.abs(value - legacy.color[index]) < 1e-6);
+      if (mine !== [...legacy.attached].sort().join() || sounds !== legacy.sounds.join() || !near) bad.push([from, to, mine, sounds]);
+    }
+  }
+  assert.equal(pairs, 512 * 511);
+  assert.deepEqual(bad.slice(0, 5), []);
+});
+
+// Same comparison against the real Legacy setters when the read-only snapshot is on this machine (ODIN_LEGACY_ROOT, as the generator).
+const legacySrc = `${(process.env.ODIN_LEGACY_ROOT || 'E:/codex-task-data/upstream/roBrowserLegacy').replaceAll('\\', '/')}/src`;
+test('opt.body / opt.health: all 81 body pairs and all 262,144 health pairs agree with the real Legacy setters (EntityState.js:193-363)', async t => {
+  if (!existsSync(`${legacySrc}/Renderer/Entity/EntityState.js`)) { t.diagnostic(`real-Legacy differential not run: ${legacySrc} is not on this machine`); return; }
+  const log = [];
+  globalThis.__odinStateTestStubs = { Sound: { playPosition: file => log.push(['sound', file]), play: file => log.push(['sound', file]) }, Session: { Entity: null } };
+  const stubs = { 'Audio/SoundManager.js': 'export default globalThis.__odinStateTestStubs.Sound;', 'Engine/SessionStorage.js': 'export default globalThis.__odinStateTestStubs.Session;' };
+  registerHooks({
+    resolve(specifier, context, next) {
+      if (Object.hasOwn(stubs, specifier)) return { url: `odin-state-test-stub:///${specifier}`, shortCircuit: true };
+      if (/^(DB|Renderer|Engine|Core|Preferences)\//.test(specifier)) return { url: pathToFileURL(`${legacySrc}/${specifier}`).href, shortCircuit: true };
+      return next(specifier, context);
+    },
+    load(url, context, next) {
+      if (url.startsWith('odin-state-test-stub:///')) return { format: 'module', source: stubs[url.slice('odin-state-test-stub:///'.length)], shortCircuit: true };
+      if (url.startsWith(pathToFileURL(legacySrc).href)) return { format: 'module', source: readFileSync(fileURLToPath(url), 'utf8'), shortCircuit: true };
+      return next(url, context);
+    },
+  });
+  const { default: init } = await import(pathToFileURL(`${legacySrc}/Renderer/Entity/EntityState.js`).href);
+  const { default: State } = await import(pathToFileURL(`${legacySrc}/DB/Status/StatusState.js`).href);
+  const attached = new Set();
+  const host = { ACTION: new Proxy({}, { get: (_, name) => String(name) }), position: [0, 0], _job: 0, costume: 0, head: 0, job: 0,
+    animation: { set play(value) { log.push(['anim', value]); } },
+    attachments: { add: item => { attached.add(item.uid); log.push(['add', item.uid]); }, remove: uid => { attached.delete(uid); log.push(['rm', uid]); } },
+    setAction: action => log.push(['action', action.action]) };
+  init.call(host);
+  const assets = new Set(['status-curse', 'status-sleep', 'status-stun', 'emotion', '\xbe\xf3\xc0\xbd\xb6\xaf']);
+  const near = (a, b) => a.every((value, index) => Math.abs(value - b[index]) < 1e-5);
+  const bad = { body: [], health: [] };
+  const bodies = [0, ...Object.values(State.BodyState)];
+  for (const from of bodies) for (const to of bodies) {
+    host._bodyState = from; log.length = 0; host.bodyState = to;
+    const real = log.filter(item => item[0] === 'sound').map(item => item[1]).sort().join();
+    const first = opt({ body: from }, known(), { assets });
+    const second = opt({ body: to }, first.state, { assets });
+    if (from !== to && (!near(second.state.layers.body, [...host._bodyStateColor]) || of(second.cues, 'sound').map(cue => cue.file).sort().join() !== real)) bad.body.push([from, to]);
+  }
+  const bits = Object.values(State.HealthState);
+  const masks = Array.from({ length: 1 << bits.length }, (_, mask) => bits.reduce((sum, bit, index) => (mask & (1 << index) ? sum | bit : sum), 0));
+  const attachedAt = value => new Set([value & State.HealthState.CURSE ? 'status-curse' : '', value & State.HealthState.SILENCE ? 'status-silence' : ''].filter(Boolean));
+  let pairs = 0;
+  for (const from of masks) {
+    const start = opt({ health: from }, known(), { assets }).state;
+    for (const to of masks) {
+      if (from === to) continue;
+      pairs += 1;
+      host._healthState = from; attached.clear(); attachedAt(from).forEach(uid => attached.add(uid)); log.length = 0;
+      host.healthState = to;
+      const result = opt({ health: to }, start, { assets });
+      const sounds = log.filter(item => item[0] === 'sound').map(item => item[1]).sort().join();
+      if (!near(result.state.layers.health, [...host._healthStateColor]) || of(result.cues, 'sound').map(cue => cue.file).sort().join() !== sounds
+        || [...attachmentsAfter(result.cues, attachedAt(from))].sort().join() !== [...attached].sort().join()) bad.health.push([from, to]);
+    }
+  }
+  assert.equal(pairs, 512 * 511);
+  assert.deepEqual({ body: bad.body.slice(0, 5), health: bad.health.slice(0, 5) }, { body: [], health: [] });
+});
+
+// ---- S16-M2: a known entity that receives in again keeps what in does not touch (REVIEW S16-M2; Entity.js:119-120, :285) ----------
+const loaded = { tables: widened, assets: new Set(['status-curse', 'emotion', '\xbe\xf3\xc0\xbd\xb6\xaf']) };
+const frozenKyrieEntity = () => chain(
+  () => run({ e: 'in', id: 7, opt: 0, lv: 99, body: BODY.FREEZE, health: 0 }, null, loaded).state,
+  withSc({ type: SC.KYRIE }, loaded), withSc({ type: SC.UNLIMIT }, loaded));
+
+test('in again for a known entity: body, health, effect take the normal transition, nothing is wiped (Entity.js:119-120, EntityState.js:193-231)', () => {
+  const before = frozenKyrieEntity();
+  assert.deepEqual(before.guards, [19]);
+  assert.equal(before.loops.length, 2);
+  const again = run({ e: 'in', id: 7, opt: 0, lv: 99, body: 0, health: 0 }, before, loaded);
+  assert.deepEqual(of(again.cues, 'sound').map(cue => [cue.file, cue.positional]), [['_frozen_explosion.wav', true]], 'the thaw sound');
+  assert.deepEqual(of(again.cues, 'action').map(cue => cue.action), ['READYFIGHT']);
+  assert.deepEqual(of(again.cues, 'tint').map(cue => [cue.layer, cue.color]), [['body', [1, 1, 1, 1]]], 'the tint is handed back to white');
+  assert.deepEqual(of(again.cues, 'effect'), [], 'no loop stop, no aura start');
+  assert.equal(again.state.body, 0);
+  assert.deepEqual(again.state.guards, [19], 'Kyrie still guards');
+  assert.deepEqual(again.state.loops, before.loops, 'the engine loops stay recorded');
+  assert.deepEqual(again.state.statuses, before.statuses);
+  assert.equal(again.state.aura, true);
+  assert.equal(act({ amo: 500 }, again.state, loaded).cues.length, 1, 'the guard effect still plays after the re-entry');
+  assert.deepEqual(sc({ type: SC.UNLIMIT }, again.state, loaded).cues.filter(cue => cue.persistent), [], 'a repeated on:1 does not start a second loop');
+  assert.deepEqual(before.guards, [19], 'prev is not mutated');
+  assert.equal(before.body, BODY.FREEZE);
+});
+
+test('in again: the 99 aura follows the level gate against the kept flag, never twice (EntityAura.js:66-70,76; Entity.js:285)', () => {
+  const at99 = run({ e: 'in', id: 7, opt: 0, lv: 99 }, null, loaded);
+  assert.deepEqual(run({ e: 'in', id: 7, opt: 0, lv: 99 }, at99.state, loaded).cues, [], 'same level: no second start');
+  assert.deepEqual(run({ e: 'in', id: 7, opt: 0 }, at99.state, loaded).cues, [], 'no level in the packet keeps the old one');
+  assert.equal(run({ e: 'in', id: 7, opt: 0 }, at99.state, loaded).state.lv, 99);
+  const down = run({ e: 'in', id: 7, opt: 0, lv: 98 }, at99.state, loaded);
+  assert.deepEqual(of(down.cues, 'effect').map(cue => [cue.op, cue.effectId]), [['stop', 202]]);
+  assert.deepEqual(of(run({ e: 'in', id: 7, opt: 0, lv: 99 }, down.state, loaded).cues, 'effect').map(cue => [cue.op, cue.effectId]), [['start', 202]]);
+  const low = run({ e: 'in', id: 7, opt: 0, lv: 10 }, null, loaded);
+  assert.deepEqual(of(run({ e: 'in', id: 7, opt: 0, lv: 99 }, low.state, loaded).cues, 'effect').map(cue => [cue.op, cue.effectId]), [['start', 202]], 'levelled up between two in packets');
+  const own = { ...loaded, selfId: 7, selfLv: 99 };
+  assert.deepEqual(run({ e: 'in', id: 7, opt: 0, lv: 1 }, low.state, own).state.lv, 99, 'the own character takes the level from state');
+});
+
+test('in again with N1 fields missing leaves body and health alone; with them it is the same transition as opt (Entity.js:119-120; PLAN 1.15 N1)', () => {
+  const sick = chain(withOpt({ body: BODY.STUN, health: HEALTH.CURSE | HEALTH.SILENCE }, loaded));
+  const bare = run({ e: 'in', id: 7, opt: 0, lv: 1 }, sick, loaded);
+  assert.equal(bare.state.body, BODY.STUN);
+  assert.equal(bare.state.health, 6);
+  assert.deepEqual([...of(bare.cues, 'attachment'), ...of(bare.cues, 'tint'), ...of(bare.cues, 'sound')], []);
+  const viaIn = run({ e: 'in', id: 7, opt: 0, body: BODY.SLEEP, health: HEALTH.CURSE }, sick, loaded);
+  const viaOpt = opt({ body: BODY.SLEEP, health: HEALTH.CURSE, effect: 0 }, sick, loaded);
+  assert.deepEqual(viaIn.cues, viaOpt.cues);
+  assert.deepEqual(viaIn.state, viaOpt.state);
+});
+
+test('in again: effect state replays through the setter (sound every write) but does not start Sight / Ruwach; flags and tint kept (EntityState.js:448-476; Entity.js:119-120,2538)', () => {
+  const camouflaged = sc({ type: SC.CAMOUFLAGE }, known({ lv: 1 }), loaded).state;
+  const again = run({ e: 'in', id: 7, opt: 0, lv: 1 }, camouflaged, loaded);
+  assert.deepEqual(of(again.cues, 'sound').map(cue => cue.file), ['effect/assasin_cloaking.wav'], 'a write sounds again');
+  assert.deepEqual(again.state.flags, { Camouflage: 1, Stealthfield: 0, Shadowform: 0 }, 'the Camouflage flag survives a re-entry');
+  assert.equal(again.state.visible, false);
+  const sight = run({ e: 'in', id: 7, opt: EFFECT.SIGHT, lv: 1 }, known(), loaded);
+  assert.deepEqual(of(sight.cues, 'effect'), [], 'only onEntityOptionChange starts Sight (Entity.js:2527-2534)');
+  assert.equal(sight.state.effect, EFFECT.SIGHT);
+  const tinted = sc({ type: SC.SKE }, known(), loaded).state;
+  assert.deepEqual(run({ e: 'in', id: 7, opt: 0, lv: 1 }, tinted, loaded).state.virtue, tinted.virtue, 'opt3 tint is not part of in');
+  assert.deepEqual(run({ e: 'in', id: 7, opt: 0, lv: 1 }, tinted, loaded).state.layers.virtue, tinted.layers.virtue);
+  assert.equal(run({ e: 'in', id: 7, opt: 0, lv: 1 }, null, loaded).state.virtue, 0, 'a new entity starts clean');
+  assert.equal(run({ e: 'in', id: 7, opt: 0, lv: 1 }, undefined, loaded).state.virtue, 0);
 });

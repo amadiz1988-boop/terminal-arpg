@@ -2,7 +2,7 @@
 // Source: roBrowserLegacy 00018f7 (ODIN_LEGACY_ROOT), scope scripts/fixtures/odin-fx-scope.json: Renderer/Entity/EntityState.js, EntityAura.js, Engine/MapEngine/Entity.js,
 // StatusEffects.js, DB/Status/*, DB/Emotions.js, Preferences/Map.js.
 // Regenerate: node scripts/generate-odin-state-tables.mjs --write   (stale check: --check)
-// Source sha256: Renderer/Entity/EntityState.js=322181894f754fe6 Renderer/Entity/EntityAura.js=9ce5cfb1b39d5f4a Engine/MapEngine/Entity.js=e85aa0cb8645f2a7 Engine/MapEngine/StatusEffects.js=06a2e1281a1910d5 DB/Status/StatusEffectTable.js=ecd8a845fec2a045 DB/Status/StatusState.js=b30628bdbad90c94 DB/Status/StatusConst.js=315365f4b00e69d3 DB/Effects/EffectConst.js=617336166f8aa247 DB/Emotions.js=64014a4551038882 Preferences/Map.js=c0dd42c7634a3fdf scripts/fixtures/odin-fx-scope.json=d198f6f037b8d8a8
+// Source sha256: Renderer/Entity/EntityState.js=322181894f754fe6 Renderer/Entity/EntityAura.js=9ce5cfb1b39d5f4a Engine/MapEngine/Entity.js=e85aa0cb8645f2a7 Engine/MapEngine/StatusEffects.js=06a2e1281a1910d5 DB/Status/StatusEffectTable.js=ecd8a845fec2a045 DB/Status/StatusState.js=b30628bdbad90c94 DB/Status/StatusConst.js=315365f4b00e69d3 DB/Effects/EffectConst.js=617336166f8aa247 DB/Emotions.js=64014a4551038882 Preferences/Map.js=c0dd42c7634a3fdf Renderer/Entity/Entity.js=897f04e77e113f05 Engine/MapEngine/Main.js=8b24cd5a7b16bb24 Renderer/EffectManager.js=6b9e6cb57c25bea5 scripts/fixtures/odin-fx-scope.json=d198f6f037b8d8a8
 (() => {
   'use strict';
   const freeze = value => {
@@ -481,16 +481,7 @@
   "leave": {
    "POISON": {
     "sounds": [],
-    "attachments": [
-     {
-      "op": "remove",
-      "uid": "status-curse"
-     },
-     {
-      "op": "remove",
-      "uid": "status-silence"
-     }
-    ],
+    "attachments": [],
     "actions": [],
     "animationPlay": null
    },
@@ -500,10 +491,6 @@
      {
       "op": "remove",
       "uid": "status-curse"
-     },
-     {
-      "op": "remove",
-      "uid": "status-silence"
      }
     ],
     "actions": [],
@@ -514,10 +501,6 @@
     "attachments": [
      {
       "op": "remove",
-      "uid": "status-curse"
-     },
-     {
-      "op": "remove",
       "uid": "status-silence"
      }
     ],
@@ -526,91 +509,37 @@
    },
    "SIGNUMCRUCIS": {
     "sounds": [],
-    "attachments": [
-     {
-      "op": "remove",
-      "uid": "status-curse"
-     },
-     {
-      "op": "remove",
-      "uid": "status-silence"
-     }
-    ],
+    "attachments": [],
     "actions": [],
     "animationPlay": null
    },
    "BLIND": {
     "sounds": [],
-    "attachments": [
-     {
-      "op": "remove",
-      "uid": "status-curse"
-     },
-     {
-      "op": "remove",
-      "uid": "status-silence"
-     }
-    ],
+    "attachments": [],
     "actions": [],
     "animationPlay": null
    },
    "ANGELUS": {
     "sounds": [],
-    "attachments": [
-     {
-      "op": "remove",
-      "uid": "status-curse"
-     },
-     {
-      "op": "remove",
-      "uid": "status-silence"
-     }
-    ],
+    "attachments": [],
     "actions": [],
     "animationPlay": null
    },
    "BLEEDING": {
     "sounds": [],
-    "attachments": [
-     {
-      "op": "remove",
-      "uid": "status-curse"
-     },
-     {
-      "op": "remove",
-      "uid": "status-silence"
-     }
-    ],
+    "attachments": [],
     "actions": [],
     "animationPlay": null
    },
    "DPOISON": {
     "sounds": [],
-    "attachments": [
-     {
-      "op": "remove",
-      "uid": "status-curse"
-     },
-     {
-      "op": "remove",
-      "uid": "status-silence"
-     }
-    ],
+    "attachments": [],
     "actions": [],
     "animationPlay": null
    },
    "FEAR": {
     "sounds": [],
-    "attachments": [
-     {
-      "op": "remove",
-      "uid": "status-curse"
-     },
-     {
-      "op": "remove",
-      "uid": "status-silence"
-     }
-    ],
+    "attachments": [],
     "actions": [],
     "animationPlay": null
    }
@@ -1696,6 +1625,16 @@
  },
  "guard": {
   "avgAttackSpeed": 432,
+  "defaultAttackSpeed": 300,
+  "attackActions": [
+   0,
+   4,
+   8,
+   9,
+   10,
+   11,
+   13
+  ],
   "statuses": [
    19,
    58,
