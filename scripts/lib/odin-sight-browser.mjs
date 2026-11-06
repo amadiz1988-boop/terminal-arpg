@@ -191,6 +191,7 @@ export async function openSightPage({storedOpen = false, sendFull = true, eyeInF
         posts.push(data);
         const refusal = refuseNext;
         refuseNext = null;
+        if (refusal?.wait) await refusal.wait;
         if (refusal) return json(res, refusal.body, refusal.status);
         return json(res, {command:{commandId:data.commandId,charId:9,seq:posts.length,action:'odin_eye',status:'QUEUED'}}, 202);
       }

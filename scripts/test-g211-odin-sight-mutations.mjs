@@ -57,7 +57,7 @@ const MUTANTS = [
   ['M51: any POST failure treated as refused', LINK, `commandAdmissionRefused(error) && error?.code !== RATE_LIMITED));`, `true));`, UNKNOWN],
   ['M51: refusal not said', LINK, `    notify(final ? code : GAVE_UP_CODE);\n`, ``, REJECTED],
   ['M51: refusal keeps the eye', LINK, `    attempts = 0;\n    closeLocally();\n`, `    attempts = 0;\n`, REJECTED],
-  ['M51: result of an older on closes', LINK, `if (request?.id !== id) return;`, `if (request === null) return;`, LATE_RESULT],
+  ['M51: result of an older on closes', LINK, `if (request?.id !== id) return;`, `if (request === null) return;`, 'a late POST failure'],
   ['eye off: ignored', LINK, `      } else if (session?.isOpen() === true) {\n        nativeClosed();\n`, `      } else if (session?.isOpen() === true) {\n`, OFF],
   ['end frame: ignored', LINK, `      if (frame.k === 'end') {\n        nativeClosed();\n        return false;\n      }\n`, ``, END],
   ['older eye off: closes', LINK, `    if (request?.on === true && !request.answered) { session?.applyState({ eye: { on: false } }); return; }\n`, ``, OLDER],

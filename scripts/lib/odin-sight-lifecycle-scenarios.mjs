@@ -357,6 +357,25 @@ export const LIFECYCLE_SCENARIOS = [
     assert.equal(await s.notice(), '');
     assert.ok((await s.view()).ids.includes(100));
   }},
+  {name: 'a late POST failure of an old on says nothing about the newer on', deps: 'send:failure late', clock: true, async run(s) {
+    await clockAhead(s);
+    let release;
+    s.refuseNext({...REFUSED, wait: new Promise(resolve => { release = resolve; })});
+    await s.click();
+    await s.waitPosts(1);
+    await s.click();
+    await runFor(s, 500);
+    await s.waitPosts(2);
+    await s.click();
+    await runFor(s, 500);
+    await s.waitPosts(3);
+    release();
+    await s.settled();
+    for (let trip = 0; trip < 2; trip += 1) await s.evaluate(() => fetch('/api/health').then(response => response.text()));
+    assert.equal((await s.eyeState()).open, true);
+    assert.equal((await s.diag()).request.on, true);
+    assert.equal(await s.notice(), '');
+  }},
   {name: 'closed with the on still open: its late refusal shows nothing', deps: 'eye:failure close', clock: true, async run(s) {
     await clockAhead(s);
     await s.click();
@@ -409,9 +428,8 @@ export const LIFECYCLE_SCENARIOS = [
     await runFor(s, 500);
     await s.waitPosts(2);
     await runFor(s, 500);
-    await s.click();
     s.refuseNext(LOST);
-    await runFor(s, 500);
+    await s.click();
     await s.waitPosts(3);
     await s.settled();
     assert.equal((await s.eyeState()).open, true, 'its first failure, not its third');
