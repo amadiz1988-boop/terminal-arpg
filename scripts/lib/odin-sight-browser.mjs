@@ -120,7 +120,7 @@ const probe = () => {
   Object.defineProperty(globalThis, 'roOdinScene', {configurable:true,
     get: () => scene,
     set(value) { scene = Promise.resolve(value).then(made => made && {...made, setActive(on) { state.sceneActive = on; return made.setActive(on); },
-      draw(...args) { work.sceneDraws += 1; const m = args[0]?.getTransform?.(); if (m) work.sceneEntry = {x:m.e, y:m.f, scale:m.d}; return within('scene', () => made.draw(...args)); }}); }});
+      draw(...args) { work.sceneDraws += 1; if (state.sceneOff) return undefined; const m = args[0]?.getTransform?.(); if (m) work.sceneEntry = {x:m.e, y:m.f, scale:m.d}; return within('scene', () => made.draw(...args)); }}); }});
   JSON.parse = function (text, ...rest) {
     bump('parse');
     if (typeof text === 'string') {
@@ -291,7 +291,7 @@ export async function openSightPage({storedOpen = false, sendFull = true, eyeInF
     },
     async waitLinkless() { await until('stream up', () => viewers.size > 0); },
     async enter({gate = true} = {}) {
-      await page.goto(origin);
+      await page.goto(origin, {timeout:60000});
       await page.locator('#selectEnter').click();
       // Without a full the page never reaches ready; only the button and the stream are needed then.
       if (gate) await page.waitForFunction(() => document.querySelector('#game')?.dataset.hydrationState === 'background-ready');

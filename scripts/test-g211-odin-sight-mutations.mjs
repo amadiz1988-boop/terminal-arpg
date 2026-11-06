@@ -39,7 +39,7 @@ const MUTANTS = [
   ['intent: delete from close', EYE, `      writeStored(storage, false);\n      safe(() => options.onIntent?.(false));`, `      writeStored(storage, false);`, PLAN3],
   ['intent: app ignores it', APP, `onIntent: on => odinSightIntent(on),`, `onIntent: () => {},`, 'plan1 click sends'],
   ['close: keep the session', LINK, `      destroySession();\n      if (sentOn === true || nativeEye === true) requestSend(false);`, `      if (sentOn === true || nativeEye === true) requestSend(false);`, PLAN3],
-  ['close: destroy leaves the hold', LINK, `  function destroySession() {\n    clearHold();\n`, `  function destroySession() {\n`, HELD_CUT],
+  ['close: destroy leaves the hold', LINK, `    seen = null;\n    clearHold();\n`, `    seen = null;\n`, HELD_CUT],
   ['close: destroy keeps the old session open', LINK, `    session = null;\n    closing?.destroy();`, `    closing?.destroy();`, PLAN3],
   ['close: no off to Native', LINK, `if (sentOn === true || nativeEye === true) requestSend(false);`, ``, PLAN3],
   ['stream close: delete from temporary close', APP, `commandReplayClient.value?.closed?.(true); stateStream?.close(); stateStream = null;\n  globalThis.roOdinSight?.streamClosed?.();`, `commandReplayClient.value?.closed?.(true); stateStream?.close(); stateStream = null;`, STALE],
