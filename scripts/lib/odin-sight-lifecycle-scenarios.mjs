@@ -671,4 +671,12 @@ export const LIFECYCLE_SCENARIOS = [
     await runFor(s, 1000);
     assert.equal(s.posts.length, 2);
   }},
+  {name: 'the accepting query is a strict false with no link: before any open, and after a refused module load', deps: 'module:failure query', async run(s) {
+    const accepting = () => s.evaluate(() => globalThis.roOdinSight.accepting());
+    assert.strictEqual(await accepting(), false, 'entered, never opened');
+    await s.page.route('**/odin-sight-link.mjs*', route => route.abort());
+    await s.click();
+    await s.until('load refused', () => s.evaluate(() => globalThis.__sightProbe.loadFailures >= 1));
+    assert.strictEqual(await accepting(), false, 'the module was refused');
+  }},
 ];
