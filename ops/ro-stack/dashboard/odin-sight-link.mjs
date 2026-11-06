@@ -140,7 +140,7 @@ export function createOdinSightLink({ charId, viewerToken, ready, closeView, cha
       return;
     }
     if (!final) mark('request_gave_up');
-    sentOn = null; attempts = 0;
+    attempts = 0;
     closeLocally();
     notify(final ? code : GAVE_UP_CODE);
     if (nativeEye === true) requestSend(false);
