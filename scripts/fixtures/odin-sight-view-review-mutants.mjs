@@ -69,7 +69,8 @@ export const REVIEW_NODE_MUTANTS = [
   ['r70 walk: dir from the position, not the packet', E, `entity.dir = walkDirection(tx - fx, ty - fy);`, `entity.dir = walkDirection(tx - entity.x, ty - entity.y + 1);`],
   ['r72 enter: stand clock kept on a second in', E, `    entity.standAt = event.at;\n    if (event.w)`, `    entity.standAt ??= event.at;\n    if (event.w)`],
   ['r73 stand clock: arrival from t0 only', E, `standAt: w.t0 + duration`, `standAt: w.t0 + cells`],
-  // R3's own decisions.
+  // R3's own decisions. v32 was equivalent until the rebuild began to keep slots (M36: its function changed, so it was judged again).
+  ['v32 forget: slots kept', V, `turns.length = 0; slots.length = 0;`, `turns.length = 0;`],
   ['rebuild: who left stays', V, `        if (entity) slots[kept++] = entity;\n`, `        slots[kept++] = entity ?? slots[i];\n`],
   ['rebuild: last frame\'s copies stay', V, `        const entity = here.get(slots[i].identity);\n        if (entity) slots[kept++] = entity;\n`, `        const entity = here.get(slots[i].identity);\n        if (entity) slots[kept++] = slots[i];\n`],
   ['rebuild: the list is rebuilt from entities again', V, `      let kept = 0;\n`, `      let kept = 0; slots.length = 0;\n`],
@@ -109,7 +110,6 @@ export const REVIEW_BROWSER_MUTANTS = [
 ];
 // [id, file, anchor, replacement, the proof]. Same behaviour on every public entry (fuzz log of this head, REPORT R3, with identity.walk, prototype keys, table load failure and the ground module among its inputs).
 export const REVIEW_EQUIVALENT = [
-  ['v32 forget slots', V, `turns.length = 0; slots.length = 0;`, `turns.length = 0;`, 'with slotOf cleared the next frame sees everyone as new; only memory held after close differs'],
   ['e04 walk dir negative', E, `% 8 + 8) % 8) % 8;`, `% 8)) % 8;`, '-atan2/(pi/4)+6 is never negative: the +8 is dead'],
   ['r10 ordered: no break', V, `if (slot === undefined) { dirty = true; break; }`, `if (slot === undefined) { dirty = true; continue; }`, 'only more turns of the loop: dirty is already set'],
   ['r20 die by <', V, `motion.t <= t - (at - entity.deathAt)`, `motion.t < t - (at - entity.deathAt)`, 'on the equal case both branches return the same clock'],

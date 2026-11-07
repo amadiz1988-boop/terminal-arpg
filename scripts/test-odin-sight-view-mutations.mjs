@@ -15,7 +15,7 @@ const hook = new URL('./fixtures/odin-sight-view-mutation-hook.mjs', import.meta
 const targets = ['./test-odin-sight-view.mjs', './test-odin-sight-view-interaction.mjs', './test-odin-sight-view-legacy-rules.mjs', './test-odin-sight-view-survivors.mjs', './test-odin-sight-view-review-r2.mjs'].map(file => fileURLToPath(new URL(file, import.meta.url)));
 const VIEW = 'odin-sight-view.mjs', STORE = 'odin-entities.js', COMBAT = 'odin-combat-view.mjs', SCENE = 'odin-combat-scene.mjs', A0 = 'odin-a0-combat.mjs';
 // [what changes, file, anchor, replacement]
-// Not mutated, proved equivalent: lookTo's last `entity.headDir = 0` (Entity.js:691-692 as is; only reached with head already 0); forget's `slots.length = 0` (only memory: with slotOf cleared the next frame rebuilds it, counter-proof in REPORT).
+// Not mutated, proved equivalent: lookTo's last `entity.headDir = 0` (Entity.js:691-692 as is; only reached with head already 0).
 const NODE_MUTANTS = [
   // scale
   ['baby: delete', VIEW, `* (BABY.has(cls) ? BABY_SCALE : 1)`, ``],
