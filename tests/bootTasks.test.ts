@@ -7,7 +7,7 @@ describe('G8L-211 boot tasks with mocked Windows APIs', () => {
     const output = execFileSync('powershell.exe', [
       '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File',
       path.resolve('ops/ro-stack/tests/test-boot-tasks.ps1'),
-    ], { encoding: 'utf8', windowsHide: true, timeout: 480_000 });
+    ], { encoding: 'utf8', windowsHide: true, timeout: 420_000 });
     const result = JSON.parse(output) as {
       result: string; tests: number; cases: string[]; runtime: string; production_touched: boolean;
       game_processes_started: number; os_tasks_created: number; real_ports_opened: number;
@@ -25,5 +25,5 @@ describe('G8L-211 boot tasks with mocked Windows APIs', () => {
     expect(result.game_processes_started).toBe(0);
     expect(result.os_tasks_created).toBe(0);
     expect(result.real_ports_opened).toBe(0);
-  }, 485_000);
+  }, 425_000);
 });
