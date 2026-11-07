@@ -176,6 +176,7 @@ function Get-FixtureTcpTable {
     if($p.Silent){continue}
     $n=$p.Name -replace '-server\.exe$',''
     if(-not $mock["nolisten_$n"]){[BootTestTcpRow]@{OwningProcess=$(if($mock["wrongowner_$n"]){7777}else{$p.ProcessId});State='Listen';LocalPort=$fx_portOf[$n];RemotePort=0;RemoteAddress=''}}
+    if($mock["elsewhere_$n"]){[BootTestTcpRow]@{OwningProcess=$p.ProcessId;State='Listen';LocalPort=($fx_portOf[$n]+1000);RemotePort=0;RemoteAddress=''}}
     # A foreign socket to login must never count as char's link.
     if($n -eq 'char' -and $mock.foreignCharLink){[BootTestTcpRow]@{OwningProcess=7777;State='Established';LocalPort=1002;RemotePort=$fx_portOf.login;RemoteAddress='127.0.0.1'}}
     if($n -eq 'char' -and -not $mock.nocharlink){[BootTestTcpRow]@{OwningProcess=$p.ProcessId;State='Established';LocalPort=1000;RemotePort=$fx_portOf.login;RemoteAddress='127.0.0.1'}}

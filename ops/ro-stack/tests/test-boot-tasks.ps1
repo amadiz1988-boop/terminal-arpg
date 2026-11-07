@@ -308,6 +308,8 @@ try{
     @{c='login';g='login_listener';a={Set-Down 'login';Set-Down 'char'}},
     @{c='char';g='char_listener';a={Set-Down 'char'}},
     @{c='char-foreign-owner';g='char_listener';a={$mock.wrongowner_char=$true}},
+    @{c='char-listening-on-another-port';g='char_listener';a={$mock.nolisten_char=$true;$mock.elsewhere_char=$true}},
+    @{c='login-listening-on-another-port';g='login_listener';a={$mock.nolisten_login=$true;$mock.elsewhere_login=$true}},
     @{c='char-login-link';g='char_login_link';a={$mock.nocharlink=$true}},
     @{c='char-login-link-foreign-owner';g='char_login_link';a={$mock.nocharlink=$true;$mock.foreignCharLink=$true}},
     @{c='no-state-file';g='login_listener';a={Remove-Item -LiteralPath $fx_statePath}}
@@ -434,7 +436,7 @@ try{
   }
   Assert-Case 'io-retry-waits-out-both-busy-errors' {
     . (Join-Path $fx_ops 'restart-map.lib.ps1')
-    foreach($busy in @([UnauthorizedAccessException]::new('denied'),[IO.IOException]::new('in use'),[Exception]::new('wrapped',[IO.IOException]::new('in use')))){
+    foreach($busy in @([UnauthorizedAccessException]::new('denied'),[IO.IOException]::new('in use'),[Exception]::new('wrapped',[IO.IOException]::new('in use')),[Management.Automation.ItemNotFoundException]::new('gone'))){
       $tries=@{n=0}
       $got=Invoke-MapIoRetry -Body {$tries.n++;if($tries.n -lt 3){throw $busy};'OK'}
       Require ($got -eq 'OK' -and $tries.n -eq 3) ("$($busy.GetType().Name) GOT $got AFTER $($tries.n)")

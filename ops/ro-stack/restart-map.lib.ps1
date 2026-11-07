@@ -107,8 +107,9 @@ function Wait-MapReady {
 
 function Test-MapIoBusy {
   # .NET calls arrive wrapped in MethodInvocationException, cmdlets as the exception itself.
+  # Get-Content right after Test-Path can also see the file gone for an instant during File.Replace: ItemNotFoundException.
   param($Exception)
-  for($e=$Exception;$e;$e=$e.InnerException){if($e -is [IO.IOException] -or $e -is [UnauthorizedAccessException]){return $true}}
+  for($e=$Exception;$e;$e=$e.InnerException){if($e -is [IO.IOException] -or $e -is [UnauthorizedAccessException] -or $e -is [Management.Automation.ItemNotFoundException]){return $true}}
   return $false
 }
 function Invoke-MapIoRetry {
