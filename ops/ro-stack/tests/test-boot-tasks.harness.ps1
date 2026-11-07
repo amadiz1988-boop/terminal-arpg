@@ -394,6 +394,11 @@ function Set-StateEntry([string]$Name,[hashtable]$Change){
   foreach($k in $Change.Keys){($s.processes|Where-Object name -eq $Name).$k=$Change[$k]}
   [IO.File]::WriteAllText($fx_statePath,($s|ConvertTo-Json -Depth 5),[Text.UTF8Encoding]::new($false))
 }
+function Add-StateDuplicate([string]$Name){
+  $s=Get-Content -LiteralPath $fx_statePath -Encoding UTF8 -Raw|ConvertFrom-Json
+  $s.processes=@($s.processes)+@($s.processes|Where-Object name -eq $Name)
+  [IO.File]::WriteAllText($fx_statePath,($s|ConvertTo-Json -Depth 5),[Text.UTF8Encoding]::new($false))
+}
 function Remove-StateEntry([string]$Name){
   $s=Get-Content -LiteralPath $fx_statePath -Encoding UTF8 -Raw|ConvertFrom-Json
   $s.processes=@($s.processes|Where-Object name -ne $Name)

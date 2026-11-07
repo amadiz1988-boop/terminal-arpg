@@ -109,7 +109,7 @@ function Stop-WaitingLaunchers{
   # moment the gate opens, so it is stopped first. A launcher that owns a live server is left alone: it ends when the server does.
   foreach($n in $servers){
     $t=Get-ScheduledTask -TaskName $taskOf[$n] -ErrorAction SilentlyContinue
-    if($t -and $t.State -eq 'Running' -and -not @(Get-RuntimeProcess -ExePath $exe[$n]).Count){
+    if($t.State -eq 'Running' -and -not @(Get-RuntimeProcess -ExePath $exe[$n]).Count){
       Stop-ScheduledTask -TaskName $taskOf[$n] -ErrorAction Stop
       Wait-MapCondition -Watch ([Diagnostics.Stopwatch]::StartNew()) -TimeoutMilliseconds $stopBudget -ErrorCode "CUTOVER_LAUNCHER_STILL_RUNNING_$n" -Probe {(Get-ScheduledTask -TaskName $taskOf[$n] -ErrorAction Stop).State -ne 'Running'}|Out-Null
     }

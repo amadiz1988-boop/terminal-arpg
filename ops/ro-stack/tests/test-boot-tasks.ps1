@@ -708,6 +708,7 @@ try{
     @{c='map-not-tracked';e='CUTOVER_IDENTITY_MISMATCH_map';a={Remove-StateEntry 'map'}},
     @{c='login-pid-differs';e='CUTOVER_IDENTITY_MISMATCH_login';a={Set-StateEntry 'login' @{id=1}}},
     @{c='char-duplicate';e='CUTOVER_IDENTITY_MISMATCH_char';a={Add-Proc 'char' 1|Out-Null}},
+    @{c='char-tracked-twice';e='CUTOVER_IDENTITY_MISMATCH_char';a={Add-StateDuplicate 'char'}},
     @{c='login-port';e='CUTOVER_PORT_OWNER_MISMATCH_login';a={$mock.nolisten_login=$true}},
     @{c='char-port-owner';e='CUTOVER_PORT_OWNER_MISMATCH_char';a={$mock.wrongowner_char=$true}},
     @{c='wrong-caller-session';e='CUTOVER_RUN_FROM_SESSION_1';a={$mock.callerSession=2}},
@@ -1069,6 +1070,7 @@ try{
     @{c='login-in-session0';e='ROLLBACK_VERIFY_SESSION_login';a={(Get-Live 'login')[0].SessionId=0}},
     @{c='map-in-session1';e='ROLLBACK_VERIFY_SESSION_map';a={(Get-Live 'map')[0].SessionId=1}},
     @{c='char-identity';e='ROLLBACK_VERIFY_IDENTITY_char';a={Set-StateEntry 'char' @{id=1}}},
+    @{c='char-tracked-twice';e='ROLLBACK_VERIFY_IDENTITY_char';a={Add-StateDuplicate 'char'}},
     @{c='char-gate';e='CHAR_READY_TIMEOUT';a={$mock.nocharlink=$true}},
     @{c='map-gate';e='MAP_READY_TIMEOUT';a={$mock.nomaplink=$true}},
     @{c='login-gate';e='LOGIN_READY_TIMEOUT';a={$mock.wrongowner_login=$true}}
