@@ -1,13 +1,28 @@
 // M36 table for FX-HOOK: every decision of the functions it changed, one line deleted or one condition changed, in memory through Node's module loader. Run by scripts/test-g211-fx-hook-browser.mjs.
-// A mutant runs every "FX hook" case of scripts/test-g211-fx-eye.mjs, which all enter through eye.effect/eye.stop/open/close. At most two at a time; a mutant out of time is recorded and the next one runs.
+// A mutant runs its recorded killer (odin-fx-hook-killers.json) and, if that does not kill it, every "FX hook" case of scripts/test-g211-fx-eye.mjs, which all enter through eye.effect/eye.stop/open/close. At most two at a time; a mutant out of time is recorded and the next one runs.
+// node scripts/lib/odin-fx-hook-mutants.mjs --write-killers <log...> records the killers a full run printed.
 // node scripts/lib/odin-fx-hook-mutants.mjs --self-test proves the watchdog on real children; it allocates 3 GB, so it only runs by hand with 6 GB available.
 import { execFile, spawn } from 'node:child_process';
-import { freemem } from 'node:os';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { freemem, tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { RECORD_HOOK } from './mutation-scope.mjs';
 
 const E = '/ops/ro-stack/dashboard/odin-fx-engine.mjs', G = '/ops/ro-stack/dashboard/odin-fx-gl.mjs', Y = '/ops/ro-stack/dashboard/odin-eye.js', D = '/ops/ro-stack/dashboard/odin-eye-damage.js';
 const root = fileURLToPath(new URL('../../', import.meta.url));
 
+// What the table's verdict depends on: the mutated files, the cases and fixture they load (the control checks this list against what it really loaded), the table itself and the dependency lock.
+export const HOOK_INPUTS = [
+  'package-lock.json',
+  ...['combat-act-data.generated.mjs', 'combat-act-profile.mjs', 'combat-audio.mjs', 'combat-sound-tables.mjs', 'combat-timeline.mjs', 'damage-fx-view.mjs', 'damage-fx.mjs', 'effect-table.generated.mjs', 'app.js', 'odin-eye-damage.js', 'odin-eye-post.js', 'odin-eye-text.js', 'odin-eye.js',
+    'odin-fx-data.generated.js', 'odin-fx-engine.mjs', 'odin-fx-gl.mjs', 'player-combat-event.mjs', 'rift-viewer/rift-core.js'].map(file => `ops/ro-stack/dashboard/${file}`),
+  'ops/ro-stack/production-item-drop-files.mjs', 'ops/ro-stack/web-experience/player-web-observatory.mjs',
+  ...['gen-dashboard-asset-versions.mjs', 'generate-odin-fx-data.mjs', 'generate-odin-fx-pack.mjs', 'test-g211-fx-eye.mjs', 'test-g211-fx-hook-browser.mjs'].map(file => `scripts/${file}`),
+  ...['mutation-scope.mjs', 'odin-fx-app-fixture.mjs', 'odin-fx-codecs.mjs', 'odin-fx-fault-cases.mjs', 'odin-fx-fixture.mjs', 'odin-fx-hook-cases.mjs', 'odin-fx-hook-heap-probe.mjs', 'odin-fx-hook-killers.json', 'odin-fx-hook-legacy-cases.mjs', 'odin-fx-hook-life-cases.mjs',
+    'odin-fx-hook-mutants.mjs', 'odin-fx-hook-sight-cases.mjs', 'odin-fx-pack.mjs', 'odin-fx-review-cases.mjs', 'odin-fx-shared-gl-cases.mjs', 'rbl-effect-tables.mjs', 'rbl-sound-tables.mjs', 'ro-client-image.mjs'].map(file => `scripts/lib/${file}`),
+  'tests/ops/odin-eye-fixture.ts',
+];
 export const HOOK_MUTANTS = [
   // Attached or held.
   ['project-ignores-attached', E, 'instance.attached ? undefined : instance.held', 'instance.held'],
@@ -24,8 +39,8 @@ export const HOOK_MUTANTS = [
   ['circle-sides-default', E, 'num(d.circleSides, total)', 'num(d.circleSides, 20)'],
   ['total-sides-default', E, 'total = num(d.totalCircleSides, 20)', 'total = num(d.totalCircleSides, 8)'],
   ['repeat-default', E, 'num(d.repeatTextureX, 1)', 'num(d.repeatTextureX, 2)'],
-  ['sound-stays-valid', E, '() => enabled() && gen === generation', '() => true'],
-  ['sound-ignores-generation', E, '() => enabled() && gen === generation', '() => enabled()'],
+  ['sound-stays-valid', E, 'if (!enabled() || (gen !== generation && !(gen + 1 === generation && generation === leftAt && map === leftTo))) return false;', ''],
+  ['sound-ignores-generation', E, 'if (!enabled() || (gen !== generation && !(gen + 1 === generation && generation === leftAt && map === leftTo))) return false;', 'if (!enabled()) return false;'],
   // place: life.
   ['expiry-ignores-until', E, 'expiry = bounded ? until : persistent ? Infinity : startTick + LIMIT.lifetime', 'expiry = persistent ? Infinity : startTick + LIMIT.lifetime'],
   ['expiry-ignores-persistent', E, 'expiry = bounded ? until : persistent ? Infinity : startTick + LIMIT.lifetime', 'expiry = bounded ? until : startTick + LIMIT.lifetime'],
@@ -184,9 +199,9 @@ export const HOOK_MUTANTS = [
   ['named-swallows-cell', D, "last !== null && typeof last === 'object' && !('x' in last)", "last !== null && typeof last === 'object'"],
   ['named-loses-position', D, 'position = named ? last.position : last;', 'position = last;'],
   ['bare-cell-lost', D, 'position = named ? last.position : last;', 'position = named ? last.position : undefined;'],
-  ['effect-while-closed', D, 'if (!st.opened || !visible() || st.destroyed || !fx) return', 'if (!visible() || st.destroyed || !fx) return'],
-  ['effect-while-hidden', D, 'if (!st.opened || !visible() || st.destroyed || !fx) return', 'if (!st.opened || st.destroyed || !fx) return'],
-  ['effect-without-engine', D, 'if (!st.opened || !visible() || st.destroyed || !fx) return', 'if (!st.opened || !visible() || st.destroyed) return'],
+  ['effect-while-closed', D, 'const ready = st.opened && visible() && !st.destroyed && fx;', 'const ready = visible() && !st.destroyed && fx;'],
+  ['effect-while-hidden', D, 'const ready = st.opened && visible() && !st.destroyed && fx;', 'const ready = st.opened && !st.destroyed && fx;'],
+  ['effect-without-engine', D, 'const ready = st.opened && visible() && !st.destroyed && fx;', 'const ready = st.opened && visible() && !st.destroyed;'],
   ['effect-closed-answers-number', D, 'return named ? { count: 0, token: null } : 0;', 'return 0;'],
   ['close-keeps-persistent', Y, 'function close() {\n      fx?.clear();', 'function close() {'],
   ['hide-keeps-persistent', Y, "if (st.closeAt !== null) { finishClose(); return; }\n      fx?.clear();", "if (st.closeAt !== null) { finishClose(); return; }"],
@@ -216,15 +231,15 @@ export const HOOK_MUTANTS = [
   ['second-position-reported-always', E, 'if (secondary && (typed || d.type === undefined)) report', 'if (typed || d.type === undefined) report'],
   ['second-position-draws', E, 'const drawn = typed && !secondary;', 'const drawn = typed;'],
   ['any-row-draws', E, 'const drawn = typed && !secondary;', 'const drawn = !secondary;'],
-  ['typed-row-silent', E, 'if (d.wav) sound(d, startTick + num(d.timeBetweenDupli, 200) * n + num(d.delayWav), choice);', ''],
-  ['typed-row-ignores-gap', E, 'if (d.wav) sound(d, startTick + num(d.timeBetweenDupli, 200) * n + num(d.delayWav), choice);', 'if (d.wav) sound(d, startTick + num(d.delayWav), choice);'],
-  ['typed-row-gap-default', E, 'if (d.wav) sound(d, startTick + num(d.timeBetweenDupli, 200) * n + num(d.delayWav), choice);', 'if (d.wav) sound(d, startTick + num(d.timeBetweenDupli, 100) * n + num(d.delayWav), choice);'],
-  ['typed-row-ignores-delay', E, 'if (d.wav) sound(d, startTick + num(d.timeBetweenDupli, 200) * n + num(d.delayWav), choice);', 'if (d.wav) sound(d, startTick + num(d.timeBetweenDupli, 200) * n, choice);'],
-  ['typed-row-without-wav', E, 'if (d.wav) sound(d, startTick + num(d.timeBetweenDupli, 200) * n + num(d.delayWav), choice);', 'sound(d, startTick + num(d.timeBetweenDupli, 200) * n + num(d.delayWav), choice);'],
-  ['undrawn-row-silent', E, 'if (d.wav) sound(d, start - num(d.delayStart) + num(d.delayWav), choice);', ''],
-  ['undrawn-row-without-wav', E, 'if (d.wav) sound(d, start - num(d.delayStart) + num(d.delayWav), choice);', 'sound(d, start - num(d.delayStart) + num(d.delayWav), choice);'],
-  ['undrawn-row-ignores-delay', E, 'sound(d, start - num(d.delayStart) + num(d.delayWav), choice);', 'sound(d, start - num(d.delayStart), choice);'],
-  ['undrawn-row-sound-takes-delay-start', E, 'sound(d, start - num(d.delayStart) + num(d.delayWav), choice);', 'sound(d, start + num(d.delayWav), choice);'],
+  ['typed-row-silent', E, 'if (d.wav) sound(d, startTick + num(d.timeBetweenDupli, 200) * n + num(d.delayWav), choice, held);', ''],
+  ['typed-row-ignores-gap', E, 'if (d.wav) sound(d, startTick + num(d.timeBetweenDupli, 200) * n + num(d.delayWav), choice, held);', 'if (d.wav) sound(d, startTick + num(d.delayWav), choice, held);'],
+  ['typed-row-gap-default', E, 'if (d.wav) sound(d, startTick + num(d.timeBetweenDupli, 200) * n + num(d.delayWav), choice, held);', 'if (d.wav) sound(d, startTick + num(d.timeBetweenDupli, 100) * n + num(d.delayWav), choice, held);'],
+  ['typed-row-ignores-delay', E, 'if (d.wav) sound(d, startTick + num(d.timeBetweenDupli, 200) * n + num(d.delayWav), choice, held);', 'if (d.wav) sound(d, startTick + num(d.timeBetweenDupli, 200) * n, choice, held);'],
+  ['typed-row-without-wav', E, 'if (d.wav) sound(d, startTick + num(d.timeBetweenDupli, 200) * n + num(d.delayWav), choice, held);', 'sound(d, startTick + num(d.timeBetweenDupli, 200) * n + num(d.delayWav), choice, held);'],
+  ['undrawn-row-silent', E, 'if (d.wav) sound(d, start - num(d.delayStart) + num(d.delayWav), choice, held);', ''],
+  ['undrawn-row-without-wav', E, 'if (d.wav) sound(d, start - num(d.delayStart) + num(d.delayWav), choice, held);', 'sound(d, start - num(d.delayStart) + num(d.delayWav), choice, held);'],
+  ['undrawn-row-ignores-delay', E, 'sound(d, start - num(d.delayStart) + num(d.delayWav), choice, held);', 'sound(d, start - num(d.delayStart), choice, held);'],
+  ['undrawn-row-sound-takes-delay-start', E, 'sound(d, start - num(d.delayStart) + num(d.delayWav), choice, held);', 'sound(d, start + num(d.delayWav), choice, held);'],
   ['over-row-silent', E, 'if (!drawn || start >= end || now() > (loops ? hardEnd : end)) {\n            if (d.wav) sound', 'if (start >= end || now() > (loops ? hardEnd : end)) continue;\n          if (!drawn) {\n            if (d.wav) sound'],
   ['sound-ignores-roll', E, 'const choice = d.rand ? Math.round(range(d.rand)) : null;\n          const start', 'const choice = null;\n          const start'],
   ['start-ignores-delay', E, 'const start = startTick + num(d.timeBetweenDupli, 200) * n + num(d.delayStart);', 'const start = startTick + num(d.timeBetweenDupli, 200) * n;'],
@@ -271,10 +286,10 @@ export const HOOK_MUTANTS = [
   ['replay-keeps-its-place', E, 'if (point(origin)) instance.held = origin.held;', ''],
   ['replay-owner-gone-loses-place', E, 'if (point(origin)) instance.held = origin.held;', 'instance.held = origin?.held;'],
   ['replay-keeps-the-roll', E, 'const choice = d.rand ? Math.round(range(d.rand)) : null;\n      // The effect outlives', 'const choice = instance.choice;\n      // The effect outlives'],
-  ['replay-silent', E, 'if (d.wav) { try { sound(d, instance.start + num(d.delayWav), choice); } catch (error) { cueFailed(error); } }', ''],
-  ['replay-sound-without-wav', E, 'if (d.wav) { try { sound(d, instance.start + num(d.delayWav), choice); } catch (error) { cueFailed(error); } }', 'try { sound(d, instance.start + num(d.delayWav), choice); } catch (error) { cueFailed(error); }'],
-  ['replay-sound-ignores-delay', E, 'sound(d, instance.start + num(d.delayWav), choice); } catch', 'sound(d, instance.start, choice); } catch'],
-  ['replay-sound-fault-ends-fx', E, 'if (d.wav) { try { sound(d, instance.start + num(d.delayWav), choice); } catch (error) { cueFailed(error); } }', 'if (d.wav) sound(d, instance.start + num(d.delayWav), choice);'],
+  ['replay-silent', E, 'if (d.wav) { try { sound(d, instance.start + num(d.delayWav), choice, instance.held); } catch (error) { cueFailed(error); } }', ''],
+  ['replay-sound-without-wav', E, 'if (d.wav) { try { sound(d, instance.start + num(d.delayWav), choice, instance.held); } catch (error) { cueFailed(error); } }', 'try { sound(d, instance.start + num(d.delayWav), choice, instance.held); } catch (error) { cueFailed(error); }'],
+  ['replay-sound-ignores-delay', E, 'sound(d, instance.start + num(d.delayWav), choice, instance.held); } catch', 'sound(d, instance.start, choice, instance.held); } catch'],
+  ['replay-sound-fault-ends-fx', E, 'if (d.wav) { try { sound(d, instance.start + num(d.delayWav), choice, instance.held); } catch (error) { cueFailed(error); } }', 'if (d.wav) sound(d, instance.start + num(d.delayWav), choice, instance.held);'],
   ['replay-sound-fault-silent', E, 'catch (error) { cueFailed(error); } }', 'catch { } }'],
   ['replay-prepares-after-a-close', E, "if (gen !== generation || d.type === 'STR') return;", "if (d.type === 'STR') return;"],
   ['replay-prepares-a-str', E, "if (gen !== generation || d.type === 'STR') return;", 'if (gen !== generation) return;'],
@@ -282,24 +297,24 @@ export const HOOK_MUTANTS = [
   ['replay-new-file-not-attached', E, 'instance.fileCount = 0; instance.uploaded = false;', 'instance.fileCount = 0;'],
   ['replay-no-new-sample', E, "if (d.type === 'CYLINDER') prepareCylinder(instance, choice); else prepareSprite(instance, instance.duplicate, choice);", ''],
   ['replay-cylinder-as-sprite', E, "if (d.type === 'CYLINDER') prepareCylinder(instance, choice); else prepareSprite(instance, instance.duplicate, choice);", 'prepareSprite(instance, instance.duplicate, choice);'],
-  ['replay-sample-loses-duplicate', E, 'prepareSprite(instance, instance.duplicate, choice);', 'prepareSprite(instance, 0, choice);'],
+  ['replay-sample-loses-duplicate', E, 'prepareSprite(instance, instance.duplicate, choice);', 'prepareSprite(instance, 0, choice, instance.held);'],
   // update.
   ['expiry-str-past-its-end', E, "instance.d.type === 'STR' ? t >= end : t > end", 't > end'],
   ['expiry-at-the-end-tick', E, "instance.d.type === 'STR' ? t >= end : t > end", 't >= end'],
-  ['expired-loop-not-judged', E, 'if (i.failed || !i.cycle || over(i, t, i.hardEnd)) { retire(i); continue; }', 'if (i.failed || !i.cycle) { retire(i); continue; }'],
-  ['expired-one-shot-replays', E, 'if (i.failed || !i.cycle || over(i, t, i.hardEnd)) { retire(i); continue; }', 'if (i.failed || over(i, t, i.hardEnd)) { retire(i); continue; }'],
+  ['expired-loop-not-judged', E, 'if (i.failed || !i.cycle || t >= i.hardEnd) { retire(i); continue; }', 'if (i.failed || !i.cycle) { retire(i); continue; }'],
+  ['expired-one-shot-replays', E, 'if (i.failed || !i.cycle || t >= i.hardEnd) { retire(i); continue; }', 'if (i.failed || t >= i.hardEnd) { retire(i); continue; }'],
   ['until-expiry-deleted', E, 'if (i.failed || over(i, t, i.end)) {', 'if (i.failed) {'],
-  ['failed-loop-replays', E, 'if (i.failed || !i.cycle || over(i, t, i.hardEnd)) { retire(i); continue; }', 'if (!i.cycle || over(i, t, i.hardEnd)) { retire(i); continue; }'],
+  ['failed-loop-replays', E, 'if (i.failed || !i.cycle || t >= i.hardEnd) { retire(i); continue; }', 'if (!i.cycle || t >= i.hardEnd) { retire(i); continue; }'],
   ['update-goes-on-after-a-close', E, 'if (gen !== generation) return; // Its sound', '// Its sound'],
   ['updating-never-raised', E, 'updating = true;\n', ''],
   ['updating-never-lowered', E, '      updating = false;\n      active.length = kept;', '      active.length = kept;'],
   ['reset-leaves-updating-up', E, 'generation++; updating = false;\n', 'generation++;\n'],
   // leaveMap.
-  ['leave-map-keeps-generation', E, 'generation++; sweeping = false;\n      let kept = 0;', 'sweeping = false;\n      let kept = 0;'],
-  ['leave-map-keeps-sweeping', E, 'generation++; sweeping = false;\n      let kept = 0;', 'generation++;\n      let kept = 0;'],
-  ['leave-map-frees-the-new-map', E, 'if (i.held?.map === map) active[kept++] = i; else retire(i);', 'retire(i);'],
-  ['leave-map-frees-nothing', E, 'if (i.held?.map === map) active[kept++] = i; else retire(i);', 'active[kept++] = i;'],
-  ['leave-map-no-retire', E, 'if (i.held?.map === map) active[kept++] = i; else retire(i);', 'if (i.held?.map === map) active[kept++] = i;'],
+  ['leave-map-keeps-generation', E, 'leftAt = ++generation; leftTo = map; sweeping = false;', 'leftAt = generation; leftTo = map; sweeping = false;'],
+  ['leave-map-keeps-sweeping', E, 'leftAt = ++generation; leftTo = map; sweeping = false;', 'leftAt = ++generation; leftTo = map;'],
+  ['leave-map-frees-the-new-map', E, 'if (mapOf(i.held) === map) active[kept++] = i; else retire(i);', 'retire(i);'],
+  ['leave-map-frees-nothing', E, 'if (mapOf(i.held) === map) active[kept++] = i; else retire(i);', 'active[kept++] = i;'],
+  ['leave-map-no-retire', E, 'if (mapOf(i.held) === map) active[kept++] = i; else retire(i);', 'if (mapOf(i.held) === map) active[kept++] = i;'],
   ['leave-map-keeps-the-list', E, 'active.length = kept; beforeCount = afterCount = 0;', 'beforeCount = afterCount = 0;'],
   ['leave-map-keeps-the-queue', E, 'active.length = kept; beforeCount = afterCount = 0;', 'active.length = kept;'],
   ['fixed-lift-no-pos-z-branch', E, 'lift = posZ ? posZ * TILT_COS', 'lift = true ? posZ * TILT_COS'],
@@ -312,9 +327,9 @@ export const HOOK_MUTANTS = [
   ['mesh-failure-silent', G, "if (!gl.isContextLost()) { meshFailures++; diagnose('webgl2', error.message); }\n        return null;\n      } finally { restoreSprite(); }", 'if (!gl.isContextLost()) { meshFailures++; }\n        return null;\n      } finally { restoreSprite(); }'],
   ['mesh-failure-reports-pause', G, "if (!gl.isContextLost()) { meshFailures++; diagnose('webgl2', error.message); }\n        return null;\n      } finally { restoreSprite(); }", "{ meshFailures++; diagnose('webgl2', error.message); }\n        return null;\n      } finally { restoreSprite(); }"],
   // trackFx: every rule of a frame's lookup.
-  ['fx-frame-path-lost', D, 'if (frame) return trackFx(held ?? entity);', ''],
-  ['fx-frame-ignores-hold', D, 'if (frame) return trackFx(held ?? entity);', 'if (frame) return trackFx(entity);'],
-  ['fx-frame-ignores-entity', D, 'if (frame) return trackFx(held ?? entity);', 'if (frame) return trackFx(held);'],
+  ['fx-frame-path-lost', Y, 'if (frame) return trackFx(held ?? entity);', ''],
+  ['fx-frame-ignores-hold', Y, 'if (frame) return trackFx(held ?? entity);', 'if (frame) return trackFx(entity);'],
+  ['fx-frame-ignores-entity', Y, 'if (frame) return trackFx(held ?? entity);', 'if (frame) return trackFx(held);'],
   ['track-returns-a-new-object', D, '      return frameSpot;\n', '      return { x: frameSpot.x, y: frameSpot.y };\n'],
   ['track-position-throw-uncaught', D, 'function positionOf(key) { try { return source.position(key); } catch { return null; } }', 'function positionOf(key) { return source.position(key); }'],
   ['track-cell-accepts-bad-x', D, 'if (!finite(x) || !finite(y)) return false;', 'if (!finite(y)) return false;'],
@@ -330,24 +345,24 @@ export const HOOK_MUTANTS = [
   ['track-actor-ignores-position', D, 'const p = positionOf(actorKey(kind, id)) ?? record;', 'const p = record;'],
   ['track-actor-needs-position', D, 'const p = positionOf(actorKey(kind, id)) ?? record;', "const p = positionOf(actorKey(kind, id)) ?? { x: 'none', y: 'none' };"],
   ['track-actor-bad-cell-is-a-cell', D, 'return readCell(actorCell, p.x, p.y) ? actorCell : null;', 'readCell(actorCell, p.x, p.y); return actorCell;'],
-  ['track-no-world-goes-on', D, 'if (!live) return null;\n      const own', 'const own'],
+  ['track-no-world-goes-on', D, 'if (!live || !readCell(selfCell,', 'if (!readCell(selfCell,'],
   ['track-self-ignores-position', D, 'fromLive = own === null || own === undefined;', 'fromLive = true;'],
   ['track-self-null-position-used', D, 'fromLive = own === null || own === undefined;', 'fromLive = own === undefined;'],
   ['track-self-undefined-position-used', D, 'fromLive = own === null || own === undefined;', 'fromLive = own === null;'],
-  ['track-self-bad-cell-is-a-cell', D, 'if (!readCell(selfCell, fromLive ? live.playerX : own.x, fromLive ? live.playerY : own.y)) return null;', 'readCell(selfCell, fromLive ? live.playerX : own.x, fromLive ? live.playerY : own.y);'],
-  ['track-hold-ignores-observation', D, 'cell = observed && target.map === live.map ? target : null;', 'cell = target.map === live.map ? target : null;'],
-  ['track-hold-ignores-map', D, 'cell = observed && target.map === live.map ? target : null;', 'cell = observed ? target : null;'],
-  ['track-hold-not-recognised', D, 'if (damageHolds.has(target)) cell', 'if (false) cell'],
-  ['track-self-id-unchecked', D, 'if (finite(selfId) && id === Number(selfId)) cell = selfCell;', 'if (id === Number(selfId)) cell = selfCell;'],
-  ['track-self-never', D, 'if (finite(selfId) && id === Number(selfId)) cell = selfCell;', 'if (false) cell = selfCell;'],
+  ['track-self-bad-cell-is-a-cell', D, 'if (!live || !readCell(selfCell, fromLive ? live.playerX : own.x, fromLive ? live.playerY : own.y)) return null;', 'if (!live) return null; readCell(selfCell, fromLive ? live.playerX : own.x, fromLive ? live.playerY : own.y);'],
+  ['track-hold-stopped-by-observed', D, 'if (held) cell = target.map === live.map ? target : null;', 'if (held) cell = observed && target.map === live.map ? target : null;'],
+  ['track-hold-ignores-map', D, 'if (held) cell = target.map === live.map ? target : null;', 'if (held) cell = target;'],
+  ['track-hold-not-recognised', D, 'const held = damageHolds.has(target);', 'const held = false;'],
+  ['track-self-id-unchecked', D, 'if (finite(mine) && Number(mine) === id) cell = selfCell;', 'if (Number(mine) === id) cell = selfCell;'],
+  ['track-self-never', D, 'if (finite(mine) && Number(mine) === id) cell = selfCell;', 'if (false) cell = selfCell;'],
   ['track-actor-ignores-observation', D, 'else if (observed) {\n          let record', 'else {\n          let record'],
   ['track-monster-never', D, "if (record) cell = actorInto('monster', record, id);\n          else if", 'if'],
   ['track-monster-wrong-kind', D, "cell = actorInto('monster', record, id);", "cell = actorInto('player', record, id);"],
   ['track-player-never', D, "else if ((record = recordOf(live.players, id))) cell = actorInto('player', record, id);", ''],
   ['track-player-wrong-kind', D, "(record = recordOf(live.players, id))) cell = actorInto('player', record, id);", "(record = recordOf(live.players, id))) cell = actorInto('monster', record, id);"],
-  ['track-no-cell-goes-on', D, 'if (!cell) return null;\n      const f = st.field;', 'const f = st.field;'],
-  ['track-x-no-camera', D, '(cell.x - selfCell.x) * CELL;', 'cell.x * CELL;'],
-  ['track-y-no-camera', D, '(cell.y - selfCell.y) * CELL;', 'cell.y * CELL;'],
+  ['track-no-cell-goes-on', D, 'return cell ? fxSpot(cell.x - selfCell.x, cell.y - selfCell.y) : null;', 'return fxSpot(cell.x - selfCell.x, cell.y - selfCell.y);'],
+  ['track-x-no-camera', D, 'fxSpot(cell.x - selfCell.x,', 'fxSpot(cell.x,'],
+  ['track-y-no-camera', D, ', cell.y - selfCell.y) : null', ', cell.y) : null'],
   ['track-x-no-window', D, 'frameSpot.x = f.win.x / ZM + ', 'frameSpot.x = '],
   ['track-y-no-window', D, 'frameSpot.y = f.win.y / ZM + FEET - ', 'frameSpot.y = FEET - '],
   ['track-y-no-feet', D, 'f.win.y / ZM + FEET - ', 'f.win.y / ZM - '],
@@ -359,7 +374,7 @@ export const HOOK_MUTANTS = [
   ['map-never-remembered', D, 'fxMap = map; fx?.leaveMap(map);', 'fx?.leaveMap(map);'],
   ['map-change-frees-nothing', D, 'fxMap = map; fx?.leaveMap(map);', 'fxMap = map;'],
   ['map-without-engine-throws', D, 'fxMap = map; fx?.leaveMap(map);', 'fxMap = map; fx.leaveMap(map);'],
-  ['position-pass-deleted', D, 'origin = given ? projectFx(null, GROUND, holdGround(position)) : undefined;', 'origin = undefined;'],
+  ['position-pass-deleted', D, 'origin = given ? spawnSpot(holdGround(position)) : undefined;', 'origin = undefined;'],
   ['position-null-is-a-position', D, 'const given = position !== undefined && position !== null,', 'const given = position !== undefined,'],
   ['position-undefined-is-a-position', D, 'const given = position !== undefined && position !== null,', 'const given = position !== null,'],
   ['position-keeps-the-owner', D, 'const owner = given ? null : entity;', 'const owner = entity;'],
@@ -368,13 +383,81 @@ export const HOOK_MUTANTS = [
   ['effect-persistent-lost', D, 'origin, last.until, last.persistent)', 'origin, last.until, false)'],
   ['effect-named-counts-only', D, 'return named ? fx.hold(id, owner, tick, related, origin, last.until, last.persistent) : fx.spawn(id, owner, tick, related, origin);', 'return fx.spawn(id, owner, tick, related, origin);'],
   // holdGround.
-  ['ground-accepts-bad-cell', D, 'if (!p || !live) return null;', 'if (!live) return null;'],
-  ['ground-accepts-no-world', D, 'if (!p || !live) return null;', 'if (!p) return null;'],
+  ['ground-accepts-bad-cell', D, 'const p = point(position);\n      if (!p) return null;', 'const p = point(position) ?? { x: NaN, y: NaN };'],
+  ['ground-accepts-no-world', D, 'if (!ours && !map) return null;', ''],
   ['ground-not-held', D, '      damageHolds.add(held);\n      return held;', '      return held;'],
-  ['ground-without-map', D, 'const held = { x: p.x, y: p.y, map: live.map };', 'const held = { x: p.x, y: p.y, map: null };'],
-  ['sound-ignores-enabled', E, '() => enabled() && gen === generation', '() => gen === generation'],
+  ['ground-without-map', D, 'const held = ours ?? { x: p.x, y: p.y, map: map.map };', 'const held = ours ?? { x: p.x, y: p.y, map: null };'],
+  ['sound-ignores-enabled', E, 'if (!enabled() || (gen !== generation && !(gen + 1 === generation && generation === leftAt && map === leftTo))) return false;', 'if (gen !== generation && !(gen + 1 === generation && generation === leftAt && map === leftTo)) return false;'],
   ['destroy-keeps-layer', Y, 'for (const node of [st.under, st.over, st.fx, st.damage]) node?.remove?.();', 'for (const node of [st.under, st.over, st.damage]) node?.remove?.();'],
-  ['effect-while-destroyed', D, 'if (!st.opened || !visible() || st.destroyed || !fx) return', 'if (!st.opened || !visible() || !fx) return'],
+  ['effect-while-destroyed', D, 'const ready = st.opened && visible() && !st.destroyed && fx;', 'const ready = st.opened && visible() && fx;'],
+  // Round 5: frames under sight, in projectDamage's order (M74), and the map a frame goes by.
+  ['fx-sight-not-synced', D, 'function trackFx(target) {\n      syncSight();', 'function trackFx(target) {'],
+  ['track-sight-hold-ignored', D, 'if (held && target.sight) return target.map === sightMap ? ', 'if (false) return target.map === sightMap ? '],
+  ['track-sight-hold-any-map', D, 'return target.map === sightMap ? fxSpot(target.x - sightX * SIGHT_SCALE, target.y - sightY * SIGHT_SCALE) : null;', 'return fxSpot(target.x - sightX * SIGHT_SCALE, target.y - sightY * SIGHT_SCALE);'],
+  ['track-sight-hold-x-no-camera', D, 'fxSpot(target.x - sightX * SIGHT_SCALE,', 'fxSpot(target.x,'],
+  ['track-sight-hold-y-no-camera', D, ', target.y - sightY * SIGHT_SCALE)', ', target.y)'],
+  ['track-sight-hold-x-scale', D, 'target.x - sightX * SIGHT_SCALE', 'target.x - sightX'],
+  ['track-sight-hold-y-scale', D, 'target.y - sightY * SIGHT_SCALE', 'target.y - sightY'],
+  ['track-sight-entity-ignored', D, 'seen = sightSelf && !held ? sightEntity(id) : null;', 'seen = null;'],
+  ['track-sight-without-self', D, 'seen = sightSelf && !held ? sightEntity(id) : null;', 'seen = !held ? sightEntity(id) : null;'],
+  ['track-sight-entity-for-a-hold', D, 'seen = sightSelf && !held ? sightEntity(id) : null;', 'seen = sightSelf ? sightEntity(Number(target.id ?? id)) : null;'],
+  ['track-sight-entity-no-branch', D, 'if (seen) return fxSpot(', 'if (false) return fxSpot('],
+  ['track-sight-entity-x-camera', D, '(seen.x - sightX) * SIGHT_SCALE,', 'seen.x * SIGHT_SCALE,'],
+  ['track-sight-entity-y-camera', D, '(seen.y - sightY) * SIGHT_SCALE)', 'seen.y * SIGHT_SCALE)'],
+  ['track-sight-entity-x-scale', D, '(seen.x - sightX) * SIGHT_SCALE,', '(seen.x - sightX),'],
+  ['track-sight-entity-y-scale', D, '(seen.y - sightY) * SIGHT_SCALE)', '(seen.y - sightY))'],
+  ['track-no-world-reads-position', D, 'own = live ? positionOf(\'self\') : null,', 'own = positionOf(\'self\'),'],
+  ['track-target-raw', D, 'const id = held ? 0 : Number(target),', 'const id = held ? 0 : target,'],
+  ['track-self-id-raw', D, 'finite(mine) && Number(mine) === id', 'finite(mine) && mine === id'],
+  ['track-observed-unsafe', D, 'const observed = safe(source.observed) !== false, mine', 'const observed = source.observed?.() !== false, mine'],
+  ['track-self-id-for-a-hold', D, 'mine = held ? null : safe(source.selfId);', 'mine = safe(source.selfId);'],
+  ['fxspot-x-no-window', D, 'frameSpot.x = f.win.x / ZM + dx * CELL;', 'frameSpot.x = dx * CELL;'],
+  ['fxspot-y-no-feet', D, 'frameSpot.y = f.win.y / ZM + FEET - dy * CELL;', 'frameSpot.y = f.win.y / ZM - dy * CELL;'],
+  ['ground-sight-not-synced', D, 'if (!p) return null;\n      syncSight();', 'if (!p) return null;'],
+  ['ground-ignores-sight', D, 'const ours = sightSelf ? {', 'const ours = false ? {'],
+  ['ground-sight-x-scale', D, 'x: p.x * SIGHT_SCALE,', 'x: p.x,'],
+  ['ground-sight-y-scale', D, 'y: p.y * SIGHT_SCALE,', 'y: p.y,'],
+  ['ground-sight-not-marked', D, '{ sight: true, x: p.x', '{ x: p.x'],
+  ['ground-sight-wrong-map', D, 'y: p.y * SIGHT_SCALE, map: sightMap }', 'y: p.y * SIGHT_SCALE, map: null }'],
+  ['spawn-spot-loses-hold', D, 'return p && { x: p.x / ZM, y: p.y / ZM, held };', 'return p && { x: p.x / ZM, y: p.y / ZM };'],
+  ['spawn-spot-x-zoom', D, 'return p && { x: p.x / ZM,', 'return p && { x: p.x,'],
+  ['spawn-spot-y-zoom', D, 'y: p.y / ZM, held };', 'y: p.y, held };'],
+  ['map-name-sight-not-synced', D, 'function fxMapName() {\n      syncSight();', 'function fxMapName() {'],
+  ['map-name-ignores-sight', D, 'return sightMapName ?? safe(source.live)?.map;', 'return safe(source.live)?.map;'],
+  ['map-name-unsafe-live', D, 'return sightMapName ?? safe(source.live)?.map;', 'return sightMapName ?? source.live()?.map;'],
+  ['map-sync-reads-lane-when-idle', D, 'const map = fx?.busy() ? fxMapName() : sightMapName ?? safe(source.live)?.map;', 'const map = fxMapName();'],
+  ['map-sync-busy-stale', D, 'const map = fx?.busy() ? fxMapName() : sightMapName ?? safe(source.live)?.map;', 'const map = sightMapName ?? safe(source.live)?.map;'],
+  ['eye-spawn-position-no-hold', Y, 'const kept = held ?? p.held;', 'const kept = p.held;'],
+  ['eye-no-current-map', Y, 'cell: CELL, currentMap: fxMapName,', 'cell: CELL,'],
+  ['engine-busy-always', E, 'busy: () => active.length > 0,', 'busy: () => true,'],
+  ['engine-busy-never', E, 'busy: () => active.length > 0,', 'busy: () => false,'],
+  // MINOR-1.
+  ['stop-in-update-finds-the-retired', E, '&& !active[n].failed && !active[n].dead)', '&& !active[n].failed)'],
+  ['pool-keeps-failed', E, 'instance.failed = false; instance.effectId', 'instance.effectId'],
+  ['reset-keeps-token', E, "i.texturePath = ''; i.token = 0;", "i.texturePath = '';"],
+  // MINOR-2.
+  ['sound-new-map-dropped', E, '(gen + 1 === generation && generation === leftAt && map === leftTo)', '(false)'],
+  ['sound-any-leave-passes', E, 'gen + 1 === generation && generation === leftAt && map === leftTo', 'gen + 1 === generation && generation === leftAt'],
+  ['sound-any-generation-on-its-map', E, 'gen + 1 === generation && generation === leftAt && map === leftTo', 'generation === leftAt && map === leftTo'],
+  ['sound-survives-a-close-after-its-leave', E, 'gen + 1 === generation && generation === leftAt && map === leftTo', 'gen + 1 === generation && map === leftTo'],
+  ['sound-never-asks-the-map', E, 'const seen = map === undefined ? null : currentMap();', 'const seen = null;'],
+  ['sound-no-hold-asks-the-map', E, 'const seen = map === undefined ? null : currentMap();', 'const seen = currentMap();'],
+  ['sound-no-world-is-silence', E, 'return seen === null || seen === undefined || seen === map;', 'return seen === map;'],
+  ['sound-map-mismatch-plays', E, 'return seen === null || seen === undefined || seen === map;', 'return true;'],
+  ['sound-loses-the-hold-placed', E, 'instance.d = d; instance.held = held; instance.order', 'instance.d = d; instance.held = origin.held; instance.order'],
+  ['sound-typed-without-hold', E, 'num(d.delayWav), choice, held);\n            if (d.type ===', 'num(d.delayWav), choice);\n            if (d.type ==='],
+  ['sound-undrawn-without-hold', E, 'num(d.delayWav), choice, held);\n            continue;', 'num(d.delayWav), choice);\n            continue;'],
+  ['sound-replay-without-hold', E, 'choice, instance.held); } catch', 'choice); } catch'],
+  ['leave-map-forgets-the-map', E, 'leftAt = ++generation; leftTo = map;', 'leftAt = ++generation;'],
+  ['leave-map-forgets-when', E, 'leftAt = ++generation; leftTo = map;', '++generation; leftTo = map;'],
+  ['map-of-only-names', E, 'held?.map?.name ?? held?.map;', 'held?.map;'],
+  ['map-of-only-objects', E, 'held?.map?.name ?? held?.map;', 'held?.map?.name;'],
+  // MINOR-4.
+  ['replay-at-until', E, 'if (i.failed || !i.cycle || t >= i.hardEnd) { retire(i); continue; }', 'if (i.failed || !i.cycle || over(i, t, i.hardEnd)) { retire(i); continue; }'],
+  // MINOR-5.
+  ['missing-no-slash-norm', E, 'missingFiles.has(norm(`data/wav/${name}.wav`))', 'missingFiles.has(`data/wav/${name}.wav`.toLowerCase())'],
+  ['missing-first-ref-only', E, 'for (const ref of item.refs) {', 'for (const ref of item.refs.slice(0, 1)) {'],
+  ['mesh-tries-before-the-cache', G, 'let found = meshes.get(key);\n      if (found) return found;\n', 'if (meshFailures >= MESH_TRIES) return null;\n      let found = meshes.get(key);\n      if (found) return found;\n'],
 ].map(([name, file, from, to]) => ({ name, file, from, to }));
 // Judged equivalent, each with a public attempt at the counterexample: every "FX" case of test-g211-fx-eye.mjs runs under it, plus the attempt named in REPORT.md. Not in the kill table.
 export const EQUIVALENT_MUTANTS = [
@@ -386,6 +469,7 @@ export const EQUIVALENT_MUTANTS = [
 
 const FIRST_FAILURE = /^(?:\u2716|not ok) (FX hook .*?)(?: \(\d|$)/mu;
 const GB = 1024 ** 3;
+const KILLERS = JSON.parse(readFileSync(new URL('./odin-fx-hook-killers.json', import.meta.url), 'utf8'));
 // --max-old-space-size bounds the V8 heap only, and one mutant grew to 39.5 GB under it, so the size of the process itself is what is watched.
 const MEMHOG_BYTES = 2 * GB, MIN_FREE_BYTES = 3 * GB, WATCH_MS = 1000, BLIND_READS = 5, MUTANT_MS = 120000;
 function readRss(pid) {
@@ -414,7 +498,7 @@ function watchMemory(child, breach, { rss = readRss, free = freemem } = {}) {
   return { stop() { clearInterval(timer); }, peak: () => peak };
 }
 function runOne(mutant, pattern = '^FX hook ', limits = {}) {
-  const hook = mutant ? `
+  const hook = limits.record ? RECORD_HOOK : mutant ? `
     import { registerHooks } from 'node:module';
     const mutant = ${JSON.stringify(mutant)};
     registerHooks({ load(url, context, nextLoad) {
@@ -426,7 +510,7 @@ function runOne(mutant, pattern = '^FX hook ', limits = {}) {
       return { ...result, source: source.replace(mutant.from, () => mutant.to) };
     } });` : '';
   const args = [...(hook ? ['--import', 'data:text/javascript,' + encodeURIComponent(hook)] : []), '--test-name-pattern', pattern, 'scripts/test-g211-fx-eye.mjs'];
-  const env = { ...process.env, NODE_OPTIONS: '--max-old-space-size=1024' };
+  const env = { ...process.env, NODE_OPTIONS: '--max-old-space-size=1024', ...(limits.record ? { G211_LOADED_FILES: limits.record } : {}) };
   delete env.NODE_TEST_CONTEXT;
   return new Promise(resolve => {
     const child = spawn(process.execPath, args, { cwd: root, env, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
@@ -441,7 +525,15 @@ function runOne(mutant, pattern = '^FX hook ', limits = {}) {
   });
 }
 // Control first: a red baseline must not pass for a kill.
-export async function runControl() { return runOne(null); }
+// It also says what the cases load, which is what the skip decision's input list has to cover.
+export async function runControl() {
+  const folder = mkdtempSync(join(tmpdir(), 'g211-fx-hook-')), record = join(folder, 'loaded.txt');
+  writeFileSync(record, '');
+  try {
+    const child = await runOne(null, undefined, { record });
+    return { ...child, loaded: readFileSync(record, 'utf8').split('\n').filter(Boolean) };
+  } finally { rmSync(folder, { recursive: true, force: true }); }
+}
 export function attempt(mutant) { return runOne({ ...mutant, keepGoing: true }, '^FX '); }
 // KILLED is a case that failed against an applied mutant, SURVIVED a clean exit. Anything else says nothing about the mutant, so it is INVALID with its reason.
 export function classify(mutant, child) {
@@ -462,8 +554,12 @@ export async function runMutants(list, report, width = 2, limits = {}) {
   let next = 0;
   await Promise.all(Array.from({ length: Math.min(width, 2) }, async () => {
     while (next < list.length) {
-      const mutant = list[next++], child = await runOne(mutant, undefined, limits);
-      const result = { name: mutant.name, ...classify(mutant, child), status: child.status, signal: child.signal, peak: child.peak };
+      const mutant = list[next++], killer = KILLERS[mutant.name];
+      let child = killer ? await runOne(mutant, `^${killer.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, limits) : null;
+      const quick = !!child && classify(mutant, child).verdict === 'KILLED';
+      // Renamed, or no longer the case that catches it: only the whole set can say it survived.
+      if (!quick) child = await runOne(mutant, undefined, limits);
+      const result = { name: mutant.name, ...classify(mutant, child), status: child.status, signal: child.signal, peak: child.peak, quick };
       results.push(result);
       report(result);
     }
@@ -529,4 +625,17 @@ async function selfTest() {
   console.log(`SELF_TEST ${results.length - failed}/${results.length}`);
   return failed ? 1 : 0;
 }
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href && process.argv[2] === '--self-test') process.exitCode = await selfTest();
+function writeKillers(logs) {
+  const known = new Map();
+  for (const log of logs) for (const line of readFileSync(log, 'utf8').split('\n')) {
+    const found = /^KILLED (\S+) status=\S+ by=(.*?) (?:quick=\S+ )?peakGB=/.exec(line);
+    if (found) known.set(found[1], found[2]);
+  }
+  const table = Object.fromEntries(HOOK_MUTANTS.filter(mutant => known.has(mutant.name)).map(mutant => [mutant.name, known.get(mutant.name)]));
+  writeFileSync(new URL('./odin-fx-hook-killers.json', import.meta.url), JSON.stringify(table, null, 1) + '\n');
+  console.log(`KILLERS ${Object.keys(table).length} of ${HOOK_MUTANTS.length}`);
+}
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  if (process.argv[2] === '--self-test') process.exitCode = await selfTest();
+  if (process.argv[2] === '--write-killers') writeKillers(process.argv.slice(3));
+}

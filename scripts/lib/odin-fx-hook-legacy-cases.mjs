@@ -591,7 +591,7 @@ export function registerHookLegacyCases(behavior) {
   });
   for (const [label, change] of [
     ['source.observed is false', given => ({ ...given, observed: () => false })],
-  ]) behavior(`FX hook ${String(label)}: only the player's own effect still draws`, async mount => {
+  ]) behavior(`FX hook ${String(label)}: a monster's effect stops, the player's and a hold's still draw, as projectDamage has it`, async mount => {
     let observed = true;
     const { h, c } = hostWith(mount, given => ({ ...change(given), observed: () => observed }));
     h.eye.effect(12, 10, h.now(), false, { persistent: true });
@@ -602,7 +602,7 @@ export function registerHookLegacyCases(behavior) {
     observed = false;
     const before = c.draws.length;
     h.step(1);
-    assert.equal(c.draws.length - before, 1, 'the player');
+    assert.equal(c.draws.length - before, 2, 'the player and the cell: only a new map frees a hold (test-g211-fx-sight-eye, an old-path hold keeps projecting)');
   });
   behavior('FX hook a held effect draws only on its own map, with its hold still recognised', async mount => {
     const { h, c } = host(mount);
@@ -762,9 +762,10 @@ export function registerHookLegacyCases(behavior) {
     assert.equal(draws, 50, 'one draw per frame');
     assert.equal(h.stats().active, 1);
   });
-  behavior('FX hook performance: a frame adds nothing to the heap, on any kind of anchor', async () => {
+  // Three hosts (review R2 MAJOR-2): the engine and the eye build nothing on the first two; what the real hosts build themselves is their own line, reported and bounded, never hidden behind a stand-in.
+  for (const { host: kind, ownBytes } of [{ host: 'stable', ownBytes: 0 }, { host: 'sight', ownBytes: 0 }, { host: 'legacy', ownBytes: 600 }]) behavior(`FX hook performance: a frame adds nothing to the heap, on any kind of anchor, host ${kind}`, async () => {
     const hook = process.execArgv.flatMap((arg, at, all) => (arg === '--import' ? [arg, all[at + 1]] : []));
-    const child = spawnSync(process.execPath, [...hook, fileURLToPath(new URL('./odin-fx-hook-heap-probe.mjs', import.meta.url))], { encoding: 'utf8', windowsHide: true, timeout: 60000, maxBuffer: 1024 * 1024 });
+    const child = spawnSync(process.execPath, [...hook, fileURLToPath(new URL('./odin-fx-hook-heap-probe.mjs', import.meta.url)), kind], { encoding: 'utf8', windowsHide: true, timeout: 60000, maxBuffer: 1024 * 1024 });
     const line = /^HEAP (.*)$/m.exec(child.stdout ?? '');
     assert.ok(line, `probe answered: status ${child.status}
 ${String(child.stderr).slice(-800)}`);
@@ -773,6 +774,8 @@ ${String(child.stderr).slice(-800)}`);
     assert.equal(seen.cylinders, 7, 'and really drawn through the eye');
     assert.equal(seen.drawsPerFrame, 8);
     assert.equal(seen.active, 8);
-    assert.ok(Math.abs(seen.bytes) < 4, `${seen.bytes.toFixed(2)} bytes per frame after ${seen.rounds} rounds`);
+    console.log(`HEAP_HOST ${kind} bytes=${seen.bytes.toFixed(1)} hostBytes=${seen.hostBytes.toFixed(1)}`);
+    if (ownBytes) assert.ok(seen.bytes > 0 && seen.bytes < ownBytes, `the old path's own sample is a small object for each entity: ${seen.bytes.toFixed(2)} bytes per frame`);
+    else assert.ok(Math.abs(seen.bytes) < 4, `${seen.bytes.toFixed(2)} bytes per frame after ${seen.rounds} rounds`);
   });
 }

@@ -7,7 +7,8 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
-import { HOOK_MUTANTS, runControl, runMutants } from './lib/odin-fx-hook-mutants.mjs';
+import { HOOK_INPUTS, HOOK_MUTANTS, runControl, runMutants } from './lib/odin-fx-hook-mutants.mjs';
+import { missingInputs, scopeDecision } from './lib/mutation-scope.mjs';
 
 const SCRIPTS = ['odin-fx-data.generated.js', 'odin-fx-gl.mjs', 'odin-fx-engine.mjs', 'odin-eye-post.js', 'odin-eye-damage.js', 'odin-eye-text.js', 'odin-eye.js'];
 const WAIT = { timeout: 30000 };
@@ -48,7 +49,8 @@ async function openPage(browser) {
       903: [{ ...tube, blendMode: 8 }, { ...tube, textureName: 'clearglass', blendMode: 1 }] } };
     const eye = roOdinEye.mount({ document, window: document.querySelector('.combat-window'), log: document.querySelector('#log'), button: document.querySelector('#toggle'), storage: null,
       requestAnimationFrame: fn => { queue.set(++serial, fn); counts.raf++; return serial; }, cancelAnimationFrame: id => queue.delete(id), now: () => state.clock, selfId: () => 10, makeCanvas,
-      live: () => ({ map: state.map, playerX: 100, playerY: 100, monsters: [{ id: 20, classId: 1002, x: 101, y: 100 }], players: [] }),
+      live: () => ({ map: state.map, playerX: 100, playerY: 100, monsters: state.sight ? null : [{ id: 20, classId: 1002, x: 101, y: 100 }], players: [] }),
+      observed: () => !state.sight, sight: () => state.sight ?? null,
       playEffect: (wav, when, valid) => state.sounds.push({ wav, when, valid }),
       fx: { data, loadImage, random: () => .5 } });
     const layer = () => document.querySelector('.odin-eye-fx');
@@ -120,6 +122,18 @@ behavior('FX hook browser effect 12 draws at the caster\'s feet and stop empties
   assert.equal((await page.evaluate(() => f.stepBox(1))).painted, 0, 'stop: nothing in the next frame');
   assert.equal(await page.evaluate(() => f.stats().active), 0);
   assert.deepEqual(await page.evaluate(() => f.state.sounds.map(sound => sound.wav)), ['effect/ef_beginspell']);
+}));
+behavior('FX hook browser production page: observed false, no monster list, sight holds the monster: real pixels at its cell', () => withEye(async page => {
+  await page.evaluate(() => { f.state.sight = { map: 'prt_fild08', selfId: 10, entities: [{ id: 10, x: 100, y: 100 }, { id: 20, x: 102, y: 100 }], units: [], blocked: false }; f.step(16); });
+  const made = await page.evaluate(() => f.eye.effect(12, 20, f.now(), false, { persistent: true }));
+  assert.equal(made.count, 1, 'placed through sight');
+  await loaded(page);
+  const seen = await page.evaluate(() => { const before = f.counts.drawArrays, box = f.stepBox(1500), { win } = f.eye.field(); return { box, draws: f.counts.drawArrays - before, centre: win.x / 2 + 2 * 17.5 }; });
+  assert.ok(seen.draws > 0, 'draw > 0');
+  assert.ok(seen.box.painted > 100, 'non-transparent pixels on the layer');
+  // Two cells at 35 px (SpriteRenderer.js:88-89), 17.5 scene units each, right of the window's centre: the ring is centred there, not at the minimap's scale.
+  const scale = seen.box.width / (390 / ZOOM);
+  nearly((seen.box.left + seen.box.right) / 2 / scale, seen.centre, 'the ring is centred on the monster sight has');
 }));
 behavior('FX hook browser bottom and top size the cone the right way round', () => withEye(async page => {
   await page.evaluate(() => f.eye.effect(900, 20, f.now(), false, { until: f.now() + 3000 }));
@@ -346,10 +360,15 @@ void test('FX hook browser every shader and state mutant dies on real pixels', {
   }
   assert.deepEqual(survivors, []);
 });
+const REPO = fileURLToPath(new URL('../', import.meta.url));
 void test('FX hook every engine, GL and eye mutant dies from a public entry', { timeout: 3000000 }, async () => {
+  const scope = scopeDecision({ inputs: HOOK_INPUTS, cwd: REPO });
+  if (scope.skip) { console.log(`SKIP_NOT_TOUCHED ${scope.files}`); return; }
+  console.log(`MUTATION_TABLE_RUNS ${scope.reason} ${scope.touched.join(' ')}`);
   const control = await runControl();
   assert.equal(control.status, 0, `the cases must be green before a failure can count as a kill\n${control.output.slice(-3000)}`);
-  const results = await runMutants(HOOK_MUTANTS, result => console.log(`${result.verdict} ${result.name} status=${result.status} by=${result.by}`));
+  assert.deepEqual(missingInputs({ loaded: control.loaded, inputs: HOOK_INPUTS, root: REPO }), [], 'HOOK_INPUTS must cover every file the cases load, or the skip above can be wrong');
+  const results = await runMutants(HOOK_MUTANTS, result => console.log(`${result.verdict} ${result.name} status=${result.status} by=${result.by} quick=${result.quick}`));
   assert.equal(results.length, HOOK_MUTANTS.length);
   assert.deepEqual(results.filter(result => result.verdict !== 'KILLED').map(result => `${result.verdict} ${result.name}`), []);
 });

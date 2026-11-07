@@ -3,9 +3,11 @@ import assert from 'node:assert/strict';
 import { settled, customData, assertBalanced, sprite, image } from './odin-fx-fixture.mjs';
 import { ZOOM, CELL, near, ring, rows, host, aged, named, hookCase } from './odin-fx-hook-cases.mjs';
 import { registerHookLegacyCases } from './odin-fx-hook-legacy-cases.mjs';
+import { registerHookSightCases } from './odin-fx-hook-sight-cases.mjs';
 
 export function registerHookLifeCases(behavior = hookCase) {
   registerHookLegacyCases(behavior);
+  registerHookSightCases(behavior);
   // Rule: position goes all the way to the projection; an actor is only followed when there is one.
   behavior('FX hook a ground position with no entity draws at that cell for both call forms', async mount => {
     const { h, c, feet } = host(mount);

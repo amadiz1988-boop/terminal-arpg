@@ -1,7 +1,7 @@
 // Odin Eye's damage anchors and reveal mask share the eye's field and lifecycle.
 (function attachOdinEyeDamage(root) {
   'use strict';
-  function create({ doc, log, st, CELL, ZM, FEET, safe, source, visible }) {
+  function create({ doc, log, st, CELL, ZM, FEET, GROUND_CELL, safe, source, visible }) {
     function prepareDamage(m, key) {
       if (!st.damage) {
         st.damage = doc.createElement('div');
@@ -28,20 +28,74 @@
       return { x: f.win.x + (p.x - self.x + Number(x)) * CELL * ZM,
         y: f.win.y + (FEET - (p.y - self.y + Number(y) + Number(z)) * CELL) * ZM };
     }
+    // While the eye is open sight is where an entity is: the table the scene paints from (rift-core view), read at most once per eye frame, at that frame's t.
+    // Sight draws at the ground's scale (Legacy SpriteRenderer.js:88-89), the minimap's markers at CELL. A sight hold stores eye cells, so the FX engine's held delta (cell = CELL) lands right.
+    const SIGHT_SCALE = GROUND_CELL / CELL;
+    const readSight = () => source.sight(st.sightAt);
+    const sightHolds = new WeakMap(), sightAnswer = { x: 0, y: 0, held: undefined };
+    let sightFrame = null, sightEntities = null, sightMapName = null, sightMap = null, sightSelf = false, sightX = 0, sightY = 0;
+    // A counted scan: this runs per target per frame, so no callback, copy or index rebuild.
+    function sightEntity(id) {
+      if (!sightEntities) return null;
+      for (let n = 0; n < sightEntities.length; n++) {
+        const e = sightEntities[n];
+        if (Number(e?.id) === id && finite(e.x) && finite(e.y)) return e;
+      }
+      return null;
+    }
+    function syncSight() {
+      if (sightFrame === st.sightAt) return;
+      sightFrame = st.sightAt;
+      const view = sightFrame === null ? null : safe(readSight), name = view?.map ?? null;
+      // A new object per visit: leaving and coming back does not revive what Damage.free dropped (MapRenderer.js:194,239).
+      if (name !== sightMapName) { sightMapName = name; sightMap = { name }; sightSelf = false; }
+      sightEntities = name !== null ? view.entities : null;
+      const self = sightEntity(Number(view?.selfId));
+      if (self) { sightX = Number(self.x); sightY = Number(self.y); sightSelf = true; }
+    }
+    function answerSight(dx, dy, position, held) {
+      const f = st.field;
+      sightAnswer.x = f.win.x + (dx + Number(position[0])) * CELL * ZM;
+      sightAnswer.y = f.win.y + (FEET - (dy + Number(position[1]) + Number(position[2])) * CELL) * ZM;
+      sightAnswer.held = held;
+      return sightAnswer;
+    }
+    // Damage.js:346: a number keeps its entity object, so the hold is that entity's and follows it until it leaves the table. The same object frame after frame.
+    function holdOf(entity) {
+      const key = entity.identity ?? entity;
+      let hold = sightHolds.get(key);
+      if (!hold) { hold = { x: 0, y: 0, map: sightMap, sight: true }; sightHolds.set(key, hold); damageHolds.add(hold); }
+      hold.x = Number(entity.x) * SIGHT_SCALE; hold.y = Number(entity.y) * SIGHT_SCALE; hold.map = sightMap;
+      return hold;
+    }
+    // An effect that is not attached stays where it started (EffectManager.js:609-621), so spawning takes a copy: once per effect, not per frame.
+    function keepDamage(hold) {
+      const kept = { ...hold };
+      damageHolds.add(kept);
+      return kept;
+    }
+    // Sight's answer is one reused object: read it before the next call (the number view and the FX host both do).
     function projectDamage(entity, position) {
       if (!st.opened || !visible() || !st.field) return null;
       if (!Array.isArray(position) || position.length !== 3 || !position.every(finite)) return null;
-      const live = safe(source.live);
-      if (!live) return null;
       const held = damageHolds.has(entity) ? entity : null;
       if (!held && !finite(entity)) return null;
       const id = Number(entity);
       if (!held && (!Number.isSafeInteger(id) || id <= 0)) return null;
+      syncSight();
+      if (held?.sight) {
+        if (held.map !== sightMap) return null; // Damage.free: sight's own map, on the clock the scene paints with.
+        return answerSight(held.x - sightX * SIGHT_SCALE, held.y - sightY * SIGHT_SCALE, position, undefined);
+      }
+      const seen = sightSelf ? sightEntity(id) : null;
+      if (seen) return answerSight((Number(seen.x) - sightX) * SIGHT_SCALE, (Number(seen.y) - sightY) * SIGHT_SCALE, position, holdOf(seen));
+      const live = safe(source.live);
+      if (!live) return null;
       const self = point(safe(() => source.position('self')) ?? { x: live.playerX, y: live.playerY });
       if (!self) return null;
       const selfId = safe(source.selfId);
       let p = null;
-      if (held) p = safe(source.observed) !== false && held.map === live.map ? held : null; // Damage.free on a new map (MapRenderer.js:194,239)
+      if (held) p = held.map === live.map ? held : null; // Damage.free on a new map (MapRenderer.js:194,239)
       else if (finite(selfId) && id === Number(selfId)) p = self;
       else if (safe(source.observed) !== false) {
         let record, key;
@@ -82,55 +136,67 @@
       const p = positionOf(actorKey(kind, id)) ?? record;
       return readCell(actorCell, p.x, p.y) ? actorCell : null;
     }
-    // Only a frame of an open, visible eye asks, about an entity or a hold that already projected when it was placed.
+    function fxSpot(dx, dy) {
+      const f = st.field;
+      frameSpot.x = f.win.x / ZM + dx * CELL;
+      frameSpot.y = f.win.y / ZM + FEET - dy * CELL;
+      return frameSpot;
+    }
+    // Only a frame of an open, visible eye asks, about an entity or a hold that already projected when it was placed. The same rules as projectDamage, in its order: sight first, the old path only for what sight does not hold.
     function trackFx(target) {
-      const live = safe(source.live);
-      if (!live) return null;
-      const own = positionOf('self'), fromLive = own === null || own === undefined;
-      if (!readCell(selfCell, fromLive ? live.playerX : own.x, fromLive ? live.playerY : own.y)) return null;
-      const observed = safe(source.observed) !== false;
+      syncSight();
+      const held = damageHolds.has(target);
+      if (held && target.sight) return target.map === sightMap ? fxSpot(target.x - sightX * SIGHT_SCALE, target.y - sightY * SIGHT_SCALE) : null;
+      const id = held ? 0 : Number(target), seen = sightSelf && !held ? sightEntity(id) : null;
+      if (seen) return fxSpot((seen.x - sightX) * SIGHT_SCALE, (seen.y - sightY) * SIGHT_SCALE);
+      const live = safe(source.live), own = live ? positionOf('self') : null, fromLive = own === null || own === undefined;
+      if (!live || !readCell(selfCell, fromLive ? live.playerX : own.x, fromLive ? live.playerY : own.y)) return null;
+      const observed = safe(source.observed) !== false, mine = held ? null : safe(source.selfId);
       let cell = null;
-      if (damageHolds.has(target)) cell = observed && target.map === live.map ? target : null;
+      if (held) cell = target.map === live.map ? target : null;
       else {
-        const id = Number(target), selfId = safe(source.selfId);
-        if (finite(selfId) && id === Number(selfId)) cell = selfCell;
+        if (finite(mine) && Number(mine) === id) cell = selfCell;
         else if (observed) {
           let record = recordOf(live.monsters, id);
           if (record) cell = actorInto('monster', record, id);
           else if ((record = recordOf(live.players, id))) cell = actorInto('player', record, id);
         }
       }
-      if (!cell) return null;
-      const f = st.field;
-      frameSpot.x = f.win.x / ZM + (cell.x - selfCell.x) * CELL;
-      frameSpot.y = f.win.y / ZM + FEET - (cell.y - selfCell.y) * CELL;
-      return frameSpot;
+      return cell ? fxSpot(cell.x - selfCell.x, cell.y - selfCell.y) : null;
     }
-    // A ground effect has a cell and no actor: it is held exactly as a hit's position is, so the camera still moves under it.
+    // A ground effect has a cell and no actor: it is held exactly as a hit's position is, so the camera still moves under it. Under sight that is sight's scale and sight's map.
     function holdGround(position) {
-      const p = point(position), live = safe(source.live);
-      if (!p || !live) return null;
-      const held = { x: p.x, y: p.y, map: live.map };
+      const p = point(position);
+      if (!p) return null;
+      syncSight();
+      const ours = sightSelf ? { sight: true, x: p.x * SIGHT_SCALE, y: p.y * SIGHT_SCALE, map: sightMap } : null, map = ours ? null : safe(source.live);
+      if (!ours && !map) return null;
+      const held = ours ?? { x: p.x, y: p.y, map: map.map };
       damageHolds.add(held);
       return held;
     }
-    function projectFx(entity, offset, held, frame) {
-      if (frame) return trackFx(held ?? entity);
-      const p = projectDamage(held ?? entity, offset);
-      return p && { x: p.x / ZM, y: p.y / ZM, held: held ?? p.held };
+    function spawnSpot(held) {
+      const p = projectDamage(held, GROUND);
+      return p && { x: p.x / ZM, y: p.y / ZM, held };
     }
-    // Only the eye knows the map. RBL Renderer/MapRenderer.js:240,288 frees on every map load; a frame is the first this eye can see one.
+    // Only the eye knows the map, and sight's map is the one the scene paints. RBL Renderer/MapRenderer.js:240,288 frees on every map load; a frame is the first this eye can see one.
     let fxMap;
+    function fxMapName() {
+      syncSight();
+      return sightMapName ?? safe(source.live)?.map;
+    }
+    // A frame with no effect reads no lane: it goes by the map sight last named. A sound still waiting asks for itself (currentMap) when it plays.
     function syncFxMap(fx) {
-      const map = safe(source.live)?.map;
+      const map = fx?.busy() ? fxMapName() : sightMapName ?? safe(source.live)?.map;
       if (map === undefined || map === null || map === fxMap) return;
       fxMap = map; fx?.leaveMap(map);
     }
     // The last argument is a cell { x, y } (returns the count) or { position, until, persistent } (returns { count, token } for stop).
     function placeEffect(fx, id, entity, tick, related, last) {
       const named = last !== null && typeof last === 'object' && !('x' in last), position = named ? last.position : last;
-      if (!st.opened || !visible() || st.destroyed || !fx) return named ? { count: 0, token: null } : 0;
-      const given = position !== undefined && position !== null, origin = given ? projectFx(null, GROUND, holdGround(position)) : undefined;
+      const ready = st.opened && visible() && !st.destroyed && fx;
+      if (!ready) return named ? { count: 0, token: null } : 0;
+      const given = position !== undefined && position !== null, origin = given ? spawnSpot(holdGround(position)) : undefined;
       // RBL EffectManager.js:675,:703-705 uses a given position whatever the row; attachedEntity only decides whether it is copied. Engine/MapEngine/Skill.js:142: caster + cell draws on the cell.
       const owner = given ? null : entity;
       return named ? fx.hold(id, owner, tick, related, origin, last.until, last.persistent) : fx.spawn(id, owner, tick, related, origin);
@@ -149,7 +215,7 @@
       st.damage.style.maskSize = st.damage.style.webkitMaskSize = '100% 100%';
       st.damage.style.maskRepeat = st.damage.style.webkitMaskRepeat = 'no-repeat';
     }
-    return { prepareDamage, projectDamage, projectFx, placeEffect, syncFxMap, hideDamage, damageMask };
+    return { prepareDamage, projectDamage, keepDamage, trackFx, placeEffect, syncFxMap, fxMapName, hideDamage, damageMask };
   }
   root.roOdinEyeDamage = Object.freeze({ create });
 })(typeof globalThis === 'object' ? globalThis : this);

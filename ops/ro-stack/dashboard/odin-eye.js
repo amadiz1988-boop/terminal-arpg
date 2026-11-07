@@ -237,9 +237,9 @@
     const raf = options.requestAnimationFrame ?? root.requestAnimationFrame?.bind(root);
     const storage = options.storage !== undefined ? options.storage : (() => { try { return root.localStorage; } catch { return null; } })();
     const makeCanvas = options.makeCanvas ?? ((w, h) => { const c = doc.createElement('canvas'); c.width = Math.max(1, Math.ceil(w)); c.height = Math.max(1, Math.ceil(h)); return c; });
-    const source = { live: options.live ?? (() => null), selfId: options.selfId ?? (() => null), observed: options.observed ?? (() => true), position: options.position ?? (() => null), map: options.map ?? (() => null), hero: options.hero ?? (() => null) };
+    const source = { live: options.live ?? (() => null), selfId: options.selfId ?? (() => null), observed: options.observed ?? (() => true), position: options.position ?? (() => null), sight: options.sight ?? (() => null), map: options.map ?? (() => null), hero: options.hero ?? (() => null) };
     const reduceMotion = () => { try { return Boolean(root.matchMedia?.('(prefers-reduced-motion: reduce)').matches); } catch { return false; } };
-    const st = { opened: false, wanted: false, destroyed: false, t0: -1e9, closeAt: null, field: null, tex: null, frame: null, under: null, over: null, fx: null, damage: null, damageSize: '', post: null, observer: null, resize: null, taken: [], flyers: [], dust: [], debris: [], runes: [], lastR: 0, lastKill: -1e9, heroAt: -1e9, hero: null, heroLoading: null, size: '', dpr: 1, frames: 0, mask: '', layout: { w: 0, h: 0, left: 0, top: 0 } };
+    const st = { opened: false, wanted: false, destroyed: false, sightAt: null, t0: -1e9, closeAt: null, field: null, tex: null, frame: null, under: null, over: null, fx: null, damage: null, damageSize: '', post: null, observer: null, resize: null, taken: [], flyers: [], dust: [], debris: [], runes: [], lastR: 0, lastKill: -1e9, heroAt: -1e9, hero: null, heroLoading: null, size: '', dpr: 1, frames: 0, mask: '', layout: { w: 0, h: 0, left: 0, top: 0 } };
     const ground = options.ground ?? root.roOdinGround?.create({ makeCanvas });
     let scene = null, timeline = null, damageActive = false, damageSince = Infinity, damageIdentity = '';
     if (options.timeline) void Promise.resolve(safe(options.timeline)).then(value => { timeline = value; }).catch(() => {});
@@ -256,7 +256,7 @@
       return active;
     }
     // Numeric admission belongs to the shell, not the optional actor module.
-    const syncActor = () => scene?.setActive(!st.destroyed && st.opened && st.wanted && visible());
+    const syncActor = () => scene?.setActive(!st.destroyed && st.opened && st.wanted && visible() && (!options.sightActive || safe(options.sightActive) === true));
     const syncScene = () => { syncDamageWindow(); syncActor(); if (st.opened) fx?.preload(); }; // Runs on open/resume/resize, never inside a frame.
     if (options.scene) void Promise.resolve(options.scene).then(value => {
       if (st.destroyed) { value?.destroy?.(); return; }
@@ -326,11 +326,18 @@
       if (st.fx) st.fx.style.clipPath = st.damage.style.clipPath;
       return true;
     }
-    const { prepareDamage, projectDamage, projectFx, placeEffect, syncFxMap, hideDamage, damageMask } = root.roOdinEyeDamage.create({
-      doc, log, st, CELL, ZM, FEET, safe, source, visible,
+    const { prepareDamage, projectDamage, keepDamage, trackFx, placeEffect, syncFxMap, fxMapName, hideDamage, damageMask } = root.roOdinEyeDamage.create({
+      doc, log, st, CELL, ZM, FEET, GROUND_CELL: 35 / ZM, safe, source, visible,
     });
-    const fx = root.roOdinFxEngine?.create({ ...options.fx, now, makeCanvas, selfId: source.selfId, cell: CELL,
-      project: projectFx,
+    const fx = root.roOdinFxEngine?.create({ ...options.fx, now, makeCanvas, selfId: source.selfId, cell: CELL, currentMap: fxMapName,
+      project: (entity, offset, held, frame) => {
+        if (frame) return trackFx(held ?? entity);
+        const p = projectDamage(held ?? entity, offset);
+        if (!p) return p;
+        const kept = held ?? p.held;
+        // Read only at spawn, with no hold yet; an attached effect asks every frame and never takes a copy.
+        return { x: p.x / ZM, y: p.y / ZM, get held() { return keepDamage(kept); } };
+      },
       playEffect: (wav, tick, valid) => options.playEffect?.(wav, tick, () => st.opened && visible() && valid()),
     });
     // #log 遮罩：靜態碎片遮罩 ∪ 震波前沿外圈；崩解中前沿往外推、復原時往內收。
@@ -602,6 +609,7 @@
     function laidOut() { measure(); return visible(); } // Only opening, ResizeObserver, visibilitychange and a kill line read layout.
     function settleShards() { for (const s of st.field.shards) s.broken = s.rev; st.t0 = now() - st.field.collapseMs - DUR; motionAt = now(); motionValue = motionEnd(); motionRate = 1; }
     function pause() {
+      st.sightAt = null;
       resetDamageWindow();
       scene?.setActive(false);
       if (st.closeAt !== null) { finishClose(); return; }
@@ -629,6 +637,8 @@
       if (st.closeAt !== null && t - st.closeAt > 900) { finishClose(); return; }
       if (!visible()) { pause(); return; } // 分頁／文件隱藏：暫態效果立即收掉，尺寸／可見事件接續
       syncDamageWindow();
+      st.sightAt = st.opened ? t : null;
+      if (options.sightFrame) { try { options.sightFrame(t); } catch { /* The lane never stops the eye's own frame. */ } }
       st.frames += 1;
       const th = theme(t);
       paintButton(th);
@@ -707,7 +717,7 @@
     function open(animate = true) {
       if (st.destroyed || st.opened) return; // closing → reverse (#566); destroyed stays shut (#567)
       st.wanted = true; // 按鈕狀態立即反映；LOG 還沒排版時，畫面等尺寸出現才開始
-      writeStored(storage, true);
+      writeStored(storage, true); safe(() => options.onIntent?.(true));
       if (st.closeAt !== null) {
         reverseShatter(now(), true);
         st.opened = true; st.closeAt = null; win.dataset.odinEye = 'open'; prepare(); syncScene(); schedule();
@@ -716,12 +726,13 @@
     }
     function close() {
       fx?.clear();
+      st.sightAt = null;
       resetDamageWindow();
       scene?.setActive(false);
       for (const c of [st.under, st.over]) c?.getContext?.('2d')?.clearRect(0, 0, c.width, c.height);
       ground?.close();
       st.wanted = false;
-      writeStored(storage, false);
+      writeStored(storage, false); safe(() => options.onIntent?.(false));
       if (!st.opened) { finishClose(); return; }
       reverseShatter(now(), false);
       st.opened = false; st.closeAt = now(); st.flyers.length = 0;
@@ -751,7 +762,7 @@
     }
     function destroy() {
       if (st.destroyed) return;
-      st.destroyed = true; st.wanted = false;
+      st.destroyed = true; st.wanted = false; safe(() => options.onIntent?.(false));
       ground?.close(); // destroy skips close(): abort in-flight ground loads and release ready textures here too
       finishClose(); fx?.destroy();
       scene?.destroy?.();
@@ -767,7 +778,8 @@
     paintButton(null);
     if (readStored(storage)) open(false); // 上次開著：直接回到開眼後的樣子，不重播震波
     const api = {
-      toggle, open, close, destroy,
+      toggle, open, close, destroy, sightChanged: () => syncActor(),
+      closeKeepingIntent: () => { close(); writeStored(storage, true); }, // Not the player's close: the stored choice stays.
       isOpen: () => st.opened,
       damageLayer: () => st.opened && visible() ? st.damage : null,
       acceptDamageCue: cue => syncDamageWindow()
