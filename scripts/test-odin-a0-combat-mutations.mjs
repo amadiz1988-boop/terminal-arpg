@@ -27,6 +27,21 @@ const groups=[
   [asynchronous,'finishing after close',['close-import']],
   [asynchronous,'starting after open',['lost-cue']],
   [asynchronous,'M58 A0 store',['P2','P4','P6']],
+  // G8L-211: survivors of #583 (REVIEW.md:94-100, :375-383). Equivalent, not tested: N1 (refreshHero already maps a
+  // rejected heroTask to false), N5 (close bumps heroOpen and reset empties the buffer), N6 (the import runs once per open
+  // and reset keeps the hero), N9 (a stale buffer is replaced at the next open). H14/H15 belong to S11-B.
+  [asynchronous,'G8L-211 (H9|P3)',['H9','P3']],
+  [combat,'G8L-211 H9',['H9']],
+  [asynchronous,'G8L-211 P5',['P5']],
+  [asynchronous,'G8L-211 P1',['P1']],
+  [asynchronous,'G8L-211 H13',['H13']],
+  [asynchronous,'G8L-211 L2',['L2']],
+  [asynchronous,'G8L-211 N3',['N3']],
+  [asynchronous,'G8L-211 N4',['N4']],
+  [combat,'G8L-211 N10',['N10','N11']],
+  [combat,'G8L-211 N12',['N12']],
+  [combat,'G8L-211 N13',['N13']],
+  [combat,'G8L-211 N15',['N15']],
 ];
 for(const [file,pattern,modes] of groups)for(const mode of modes)test(`A0 registerHooks ${mode} dies by public assertion`,{timeout:120000},() => {
   const env={...process.env,ODIN_A0_MUTATION:mode};delete env.NODE_TEST_CONTEXT;

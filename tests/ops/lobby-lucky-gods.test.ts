@@ -92,7 +92,11 @@ async function legacyGuardian(page: Page) {
   }
   assert.ok(!/[A-Za-z]/.test(await page.locator('.lobby-confirm-text').innerText()));
 }
-const legacy = {saved: {mode: 'npc', sin: 'benzaiten:v1', off: [] as string[]}};
+const legacy = {saved: {mode: 'npc', sin: 'benzaiten:v1', off: [] as string[]},
+  // The account fixture has no gacha media route, so the coin 404s and the product removes the failed <img>; the assertion then raced that removal (red on a loaded runner). Serve the icon the way lobby-heroes does.
+  configure: async (context: import('playwright').BrowserContext) => {
+    await context.route('**/api/gacha/assets/gods/item-icons/gacha-currency.png', route => route.fulfill({contentType: 'image/png', body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=', 'base64')}));
+  }};
 it('the saved old guardian really mounts as 乙姬 in 東方, with no English item name', async () => {
   await withFolderLobby(legacyGuardian, legacy);
 }, 120000);

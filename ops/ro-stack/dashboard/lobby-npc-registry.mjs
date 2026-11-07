@@ -5,7 +5,7 @@
 // background music follows the map, not the lobby).
 //   Seven sins: read at run time from /api/auction/assets/manifest.json (same path as
 //     poc/auction-v1/app.js). Video, poster, timeline, weekday and focus come from the manifest (the user's asset, never edited);
-//     film-stage plays them as ambient 'full-loop' (native 8 s loop, a click calls shock()). Framing is focusMode 'subject': where the
+//     film-stage plays them as ambient 'full-loop' (native loop of the file's own length, a click calls shock()). A sin's own timeline wins over the manifest's shared one, which old sins fall back on. Framing is focusMode 'subject': where the
 //     character is (face rectangle per segment, centred by its middle; the file also holds the body box, which nothing reads yet) comes from our own
 //     lobby-showcase-layout.json keyed by sin id, and is held in the middle of the cover-fitted frame; a sin the layout does not list (or no layout) falls back to the focus points alone.
 //     The optional shockCutout in that same layout entry is the transparent shock frame film-stage lays over the UI during the shock segment.
@@ -149,6 +149,7 @@ function bindShock(scene, handle, policy) {
 }
 const releaseVideo = video => { video.pause(); video.removeAttribute('src'); video.load(); video.remove?.(); };
 
+const isRgb = v => Array.isArray(v) && v.length === 3 && v.every(n => finite(n) && n >= 0 && n <= 255);
 const isRegion = v => Array.isArray(v) && v.length === 4 && v.every(n => finite(n) && n >= 0 && n <= 1) && v[0] < v[2] && v[1] < v[3];
 // The manifest's reactions with the layout's defaults filled in by position; one that is not a full valid {region, clip, startAt} is dropped alone.
 function reactionsOf(item, defaults, root) {
@@ -169,29 +170,34 @@ function filmShowcase(item, layout, kind, tl) {
   const subject = subjectOf(layout, item.id, kind === 'npc');
   if (subject === null) return null;
   const film = {id: item.id, src: ASSET_ROOT + item.video, poster: ASSET_ROOT + item.poster};
-  const timing = Object.freeze({shockAt: tl.shockAt, hitAt: tl.shockHit, shockEnd: tl.returnAt});
+  // idleEnd (optional) only narrows where a reaction is taken: a bad one is ignored, not the showcase, which still plays correctly on the checked shockAt.
+  const timing = Object.freeze({shockAt: tl.shockAt, hitAt: tl.shockHit, shockEnd: tl.returnAt, ...(finite(tl.idleEnd) && tl.idleEnd > 0 && tl.idleEnd <= tl.shockAt ? {idleEnd: tl.idleEnd} : {})});
   // Optional breakout cutout: a missing or malformed path means no overlay, not a dropped showcase.
   const id = item.id, cutoutPath = layout?.sins?.[id]?.shockCutout;
   const cutout = typeof cutoutPath === 'string' && SAFE_PATH.test(cutoutPath) ? {src: ASSET_ROOT + cutoutPath} : undefined;
   const reactions = reactionsOf(item, layout?.sins?.[id]?.reactions, ASSET_ROOT);
+  // Optional framing and colours of a portrait film: a malformed one means the default, not a dropped showcase.
+  const idlePan = finite(item.idlePan) && item.idlePan >= 0 && item.idlePan <= 1 ? item.idlePan : undefined;
+  const fxTheme = isRgb(item.fxTheme?.main) && isRgb(item.fxTheme?.accent) ? {main: [...item.fxTheme.main], accent: [...item.fxTheme.accent]} : undefined;
   return {id: item.id, kind, label: item.name, poster: film.poster,
     mount: async (scene, options = {}) => {
       const policy = playbackPolicy(options, timing), {onShockWindow} = options;
-      return bindShock(scene, filmStage(scene, {film, timing, ambient: 'full-loop', music: false, className: 'lobby', focus: {idle: item.idleFocus, shock: item.shockFocus}, ...(options.canShock ? {shockPolicy: policy.check} : {}), focusMode: 'subject', subject, reactions, onShockWindow, cutout}), policy);
+      return bindShock(scene, filmStage(scene, {film, timing, ambient: 'full-loop', music: false, className: 'lobby', focus: {idle: item.idleFocus, shock: item.shockFocus}, ...(options.canShock ? {shockPolicy: policy.check} : {}), idlePan, fxTheme, focusMode: 'subject', subject, reactions, onShockWindow, cutout}), policy);
     },
   };
 }
 function sinShowcases(manifest, layout) {
   const tl = manifest?.timeline, zone = manifest?.weekdayTimezone;
   if (!Array.isArray(manifest?.sins) || typeof zone !== 'string' || weekdayIn(zone) === null) return [];
-  if (!tl || ![tl.shockAt, tl.shockHit, tl.returnAt].every(finite) || !(tl.shockAt > 0 && tl.shockAt < tl.shockHit && tl.shockHit < tl.returnAt)) return [];
+  // A missing shared timeline is fine when each sin has its own (filmShowcase checks every one); a malformed one still drops all seven.
+  if (tl !== undefined && (!tl || ![tl.shockAt, tl.shockHit, tl.returnAt].every(finite) || !(tl.shockAt > 0 && tl.shockAt < tl.shockHit && tl.shockHit < tl.returnAt))) return [];
   const days = new Map();
   for (const sin of manifest.sins) days.set(sin?.weekday, days.has(sin?.weekday) ? null : sin);
   const shows = [];
   for (const [weekday, sin] of days) {
     if (!sin || !Number.isInteger(weekday) || weekday < 1 || weekday > 7 || typeof sin.name !== 'string' || !sin.name) continue;
     const id = typeof sin.id === 'string' && sin.id ? sin.id : 'sin-' + weekday;
-    const show = filmShowcase({...sin, id}, layout, 'sin', tl);
+    const show = filmShowcase({...sin, id}, layout, 'sin', sin.timeline === undefined ? tl : sin.timeline);
     if (show) shows.push({...show, weekday});
   }
   return shows.sort((a, b) => a.weekday - b.weekday);
