@@ -126,7 +126,7 @@ test('C3: every U4 replaces[].nativeCode of the table is a player code of the pi
   assert.deepEqual(failures, [], failures.join('\n'));
 });
 
-test('legacy groups: synced admission and fixed C1/C4 are retired; C2 still awaits result-sites.json', () => {
+test('legacy groups: synced admission, fixed C1/C4 and C2 (result-sites.json) are retired', () => {
   assert.ok(Object.hasOwn(file, 'admission'));
-  assert.deepEqual(CODE_GROUPS.map(group => group.scope).sort(), ['c2-terminal-push']);
+  assert.deepEqual(CODE_GROUPS.map(group => group.scope).sort(), []);
 });

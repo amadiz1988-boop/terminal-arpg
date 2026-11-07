@@ -11,11 +11,8 @@ export const FIELD_GROUPS = Object.freeze([
 ]);
 
 // Reason codes (reason-codes.json): C1 has no missing generated player sentences, C4 agrees in the actual module/VM
-// and admission is pinned. C2 still has a Native terminal writer without a notifier (N-RESULT).
-// D63: one extension to 11/17; result-sites evidence is measured by test-g211-tt-result-sites.mjs.
-export const CODE_GROUPS = Object.freeze([
-  Object.freeze({ scope: 'c2-terminal-push', owner: 'N-RESULT', status: 'legacy', until: '2026-11-17', extendedBy: 'D63', legacy: Object.freeze(['no-command-frame']) }),
-]);
+// and admission is pinned. C2: every Native terminal writer pushes a frame since N-RESULT (evidence: test-g211-tt-result-sites.mjs).
+export const CODE_GROUPS = Object.freeze([]);
 
 // Native generated files not pinned yet. Listed in manifest.json `pending` as well; the two lists must agree.
 // A pending file is a deadline, not a skip: at `until` the ratchet goes red.

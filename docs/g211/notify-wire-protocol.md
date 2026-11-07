@@ -95,9 +95,9 @@ HP coalescing (300 ms) is Native's job; Web applies every event it gets.
 ## Sight lane (`t:"sight"`, E0 / W-SIGHT-1 / W-SIGHT-2)
 
 Web W-SIGHT-1 is transport-only; W-SIGHT-2 supplies the pure entity store and server-time playback core.
-Native producer / `odin_eye` command / `eye` provider and W-SIGHT-3 browser listener/UI wiring are not implemented by this change. The proposed Native CTR §6, event-row source citations and actual
+Native producer / `odin_eye` command / `eye` provider landed with Native #264; the browser listener and lifecycle landed with S11-A (`dashboard/odin-sight-link.mjs`); drawing (S11-B/C) is not implemented. The proposed Native CTR §6, event-row source citations and actual
 four-table row specifications are mirrored in [sight-contract.md](sight-contract.md); generated Native contract
-copies remain unchanged until a real producer is merged and synchronized at a fixed Native SHA.
+copies under docs/g211/native-contract/ are synchronized at the fixed Native SHA in their manifest.
 
 Native envelope: `{v:1,t:"sight",cid,aid,epoch,k,ts,ss}`. `k:"base"` starts with `ss:0`, `why:OPEN|MAP|REBASE|OWNER`,
 `map,self`; following `k:"ev"` frames carry ordered `ev` arrays; `k:"end"` carries `why:CLOSE|OWNER|GONE`.
@@ -115,12 +115,12 @@ mutate the input, cache/replay frames, request snapshots or advance state epoch/
 The existing broker writes `event: sight` on the same `/api/state-stream`, to that character's delta-enabled viewers
 only. JSON data preserves the Native payload and adds `type:"sight",characterId:<cid>`; there is **no `id:` line**,
 so sight never changes EventSource's state Last-Event-ID. No new route, subscription topic, timer, read or command
-path is added. `send:sight` and relay `sight` are registered with explicit reasons for the staged browser/Native gaps.
+path is added. `send:sight` and relay `sight` are registered as live flows (F001, F002).
 
 All sight frames share the existing inclusive 512 KiB per-viewer cap below: exact fit writes even if `write()` returns
 false; subsequent fitting frames still write; drain does not resend sight. A frame one byte over closes only that
 viewer, records the existing over-limit metric/log and releases the subscription if it was the last viewer.
-These are Web transport guarantees, not evidence that Native can produce sight yet.
+These are Web transport guarantees; what Native produces is specified in [sight-contract.md](sight-contract.md).
 
 ## Web → browser (SSE `/api/state-stream`)
 
