@@ -1,7 +1,7 @@
 // Odin Eye's damage anchors and reveal mask share the eye's field and lifecycle.
 (function attachOdinEyeDamage(root) {
   'use strict';
-  function create({ doc, log, st, CELL, ZM, FEET, safe, source, visible }) {
+  function create({ doc, log, st, CELL, ZM, FEET, GROUND_CELL, safe, source, visible }) {
     function prepareDamage(m, key) {
       if (!st.damage) {
         st.damage = doc.createElement('div');
@@ -28,20 +28,74 @@
       return { x: f.win.x + (p.x - self.x + Number(x)) * CELL * ZM,
         y: f.win.y + (FEET - (p.y - self.y + Number(y) + Number(z)) * CELL) * ZM };
     }
+    // While the eye is open sight is where an entity is: the table the scene paints from (rift-core view), read at most once per eye frame, at that frame's t.
+    // Sight draws at the ground's scale (Legacy SpriteRenderer.js:88-89), the minimap's markers at CELL. A sight hold stores eye cells, so the FX engine's held delta (cell = CELL) lands right.
+    const SIGHT_SCALE = GROUND_CELL / CELL;
+    const readSight = () => source.sight(st.sightAt);
+    const sightHolds = new WeakMap(), sightAnswer = { x: 0, y: 0, held: undefined };
+    let sightFrame = null, sightEntities = null, sightMapName = null, sightMap = null, sightSelf = false, sightX = 0, sightY = 0;
+    // A counted scan: this runs per target per frame, so no callback, copy or index rebuild.
+    function sightEntity(id) {
+      if (!sightEntities) return null;
+      for (let n = 0; n < sightEntities.length; n++) {
+        const e = sightEntities[n];
+        if (Number(e?.id) === id && finite(e.x) && finite(e.y)) return e;
+      }
+      return null;
+    }
+    function syncSight() {
+      if (sightFrame === st.sightAt) return;
+      sightFrame = st.sightAt;
+      const view = sightFrame === null ? null : safe(readSight), name = view?.map ?? null;
+      // A new object per visit: leaving and coming back does not revive what Damage.free dropped (MapRenderer.js:194,239).
+      if (name !== sightMapName) { sightMapName = name; sightMap = { name }; sightSelf = false; }
+      sightEntities = name !== null ? view.entities : null;
+      const self = sightEntity(Number(view?.selfId));
+      if (self) { sightX = Number(self.x); sightY = Number(self.y); sightSelf = true; }
+    }
+    function answerSight(dx, dy, position, held) {
+      const f = st.field;
+      sightAnswer.x = f.win.x + (dx + Number(position[0])) * CELL * ZM;
+      sightAnswer.y = f.win.y + (FEET - (dy + Number(position[1]) + Number(position[2])) * CELL) * ZM;
+      sightAnswer.held = held;
+      return sightAnswer;
+    }
+    // Damage.js:346: a number keeps its entity object, so the hold is that entity's and follows it until it leaves the table. The same object frame after frame.
+    function holdOf(entity) {
+      const key = entity.identity ?? entity;
+      let hold = sightHolds.get(key);
+      if (!hold) { hold = { x: 0, y: 0, map: sightMap, sight: true }; sightHolds.set(key, hold); damageHolds.add(hold); }
+      hold.x = Number(entity.x) * SIGHT_SCALE; hold.y = Number(entity.y) * SIGHT_SCALE; hold.map = sightMap;
+      return hold;
+    }
+    // An effect that is not attached stays where it started (EffectManager.js:609-621), so spawning takes a copy: once per effect, not per frame.
+    function keepDamage(hold) {
+      const kept = { ...hold };
+      damageHolds.add(kept);
+      return kept;
+    }
+    // Sight's answer is one reused object: read it before the next call (the number view and the FX host both do).
     function projectDamage(entity, position) {
       if (!st.opened || !visible() || !st.field) return null;
       if (!Array.isArray(position) || position.length !== 3 || !position.every(finite)) return null;
-      const live = safe(source.live);
-      if (!live) return null;
       const held = damageHolds.has(entity) ? entity : null;
       if (!held && !finite(entity)) return null;
       const id = Number(entity);
       if (!held && (!Number.isSafeInteger(id) || id <= 0)) return null;
+      syncSight();
+      if (held?.sight) {
+        if (held.map !== sightMap) return null; // Damage.free: sight's own map, on the clock the scene paints with.
+        return answerSight(held.x - sightX * SIGHT_SCALE, held.y - sightY * SIGHT_SCALE, position, undefined);
+      }
+      const seen = sightSelf ? sightEntity(id) : null;
+      if (seen) return answerSight((Number(seen.x) - sightX) * SIGHT_SCALE, (Number(seen.y) - sightY) * SIGHT_SCALE, position, holdOf(seen));
+      const live = safe(source.live);
+      if (!live) return null;
       const self = point(safe(() => source.position('self')) ?? { x: live.playerX, y: live.playerY });
       if (!self) return null;
       const selfId = safe(source.selfId);
       let p = null;
-      if (held) p = safe(source.observed) !== false && held.map === live.map ? held : null; // Damage.free on a new map (MapRenderer.js:194,239)
+      if (held) p = held.map === live.map ? held : null; // Damage.free on a new map (MapRenderer.js:194,239)
       else if (finite(selfId) && id === Number(selfId)) p = self;
       else if (safe(source.observed) !== false) {
         let record, key;
@@ -69,7 +123,7 @@
       st.damage.style.maskSize = st.damage.style.webkitMaskSize = '100% 100%';
       st.damage.style.maskRepeat = st.damage.style.webkitMaskRepeat = 'no-repeat';
     }
-    return { prepareDamage, projectDamage, hideDamage, damageMask };
+    return { prepareDamage, projectDamage, keepDamage, hideDamage, damageMask };
   }
   root.roOdinEyeDamage = Object.freeze({ create });
 })(typeof globalThis === 'object' ? globalThis : this);

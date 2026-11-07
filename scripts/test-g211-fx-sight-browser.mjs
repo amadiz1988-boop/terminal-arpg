@@ -30,7 +30,7 @@ function png(width, height) {
   for (let y = 0; y < height; y++) raw[y * (width * 4 + 1)] = 0;
   return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', header), chunk('IDAT', deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]);
 }
-const HTML = `<!doctype html><section class="combat-window" style="position:relative"><button id="toggle"></button><div id="log" style="width:390px;height:410px"></div></section>
+const HTML = `<!doctype html><link rel="stylesheet" href="/d/odin-eye.css"><main id="game"><section class="combat-window" style="position:relative"><button id="toggle"></button><div id="log" style="width:390px;height:410px"></div></section></main>
 ${CLASSIC.map(name => `<script src="/d/${name}"></script>`).join('')}`;
 
 async function openPage(browser, throttle) {
@@ -40,7 +40,7 @@ async function openPage(browser, throttle) {
   await page.route(`${ORIGIN}/**`, route => {
     const { pathname } = new URL(route.request().url());
     if (pathname === '/') return route.fulfill({ status: 200, contentType: 'text/html', body: HTML });
-    if (pathname.startsWith('/d/')) return route.fulfill({ status: 200, contentType: 'text/javascript', body: readFileSync(new URL(`../ops/ro-stack/dashboard/${pathname.slice(3)}`, import.meta.url)) });
+    if (pathname.startsWith('/d/')) return route.fulfill({ status: 200, contentType: pathname.endsWith('.css') ? 'text/css' : 'text/javascript', body: readFileSync(new URL(`../ops/ro-stack/dashboard/${pathname.slice(3)}`, import.meta.url)) });
     if (pathname.startsWith('/ro/client/damage/')) return route.fulfill({ status: 200, contentType: 'image/png', body: png(10, 13) });
     return route.fulfill({ status: 404, body: '' });
   });
@@ -62,7 +62,7 @@ async function openPage(browser, throttle) {
       sight: () => sight, fx: { loadImage } });
     const view = createDamageFxView({ document, now: () => performance.now(), requestFrame: fn => requestAnimationFrame(fn), eyeLayer: eye.damageLayer, project: eye.projectDamage, layers: () => ({ log: false, eye: true }) });
     const box = element => element.getBoundingClientRect();
-    globalThis.f = { eye, view, stats: () => eye.fxStats(), made: 0,
+    globalThis.f = { eye, view, stats: () => eye.fxStats(), made: 0, peak: 0,
       pixels() {
         const c = document.querySelector('.odin-eye-fx'), s = document.createElement('canvas');
         s.width = c.width; s.height = c.height;
@@ -93,9 +93,9 @@ for (const throttle of [1, 4]) void test(`FX production condition in real WebGL2
   const browser = await chromium.launch({ headless: true });
   try {
     const { page, errors } = await openPage(browser, throttle);
-    // Each poll fires a hit, so one slow frame cannot pass over a short effect.
-    await page.waitForFunction(() => { f.made += f.eye.effect(0, 20) + f.eye.effect(1, 20); return f.stats().gl.draws > 0 && f.made > 0 && f.pixels() > 0; }, null, WAIT);
-    const fx = await page.evaluate(() => ({ made: f.made, draws: f.stats().gl.draws, pixels: f.pixels(), glError: document.querySelector('.odin-eye-fx').getContext('webgl2').getError() }));
+    // Each poll fires a hit, so one slow frame cannot pass over a short effect. The drawing buffer is only readable in the frame it was drawn: keep the peak.
+    await page.waitForFunction(() => { f.made += f.eye.effect(0, 20) + f.eye.effect(1, 20); f.peak = Math.max(f.peak, f.pixels()); return f.stats().gl.draws > 0 && f.made > 0 && f.peak > 0; }, null, WAIT);
+    const fx = await page.evaluate(() => ({ made: f.made, draws: f.stats().gl.draws, pixels: f.peak, glError: document.querySelector('.odin-eye-fx').getContext('webgl2').getError() }));
     assert.ok(fx.made > 0, 'a hit on the monster builds instances');
     assert.ok(fx.draws > 0, 'WebGL draws them');
     assert.ok(fx.pixels > 0, 'the canvas holds non-transparent pixels');

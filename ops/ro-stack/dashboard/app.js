@@ -4918,6 +4918,7 @@ globalThis.roOdinEye?.mount({
   onIntent: on => odinSightIntent(on),
   sightActive: () => globalThis.roOdinSight?.isOpen() ?? true,
   sightFrame: t => globalThis.roOdinSight?.tick(t),
+  sight: t => globalThis.roOdinSight?.view(t),
   timeline: () => combatLogReady.then(log => log.timeline),
   combatIdentity: () => ({ charId: lastState?.character?.charId, heroId: gameEntryBootstrap?.character?.accountId, session: globalThis.stateWriter?.token() }),
   clearDamage: () => combatCueSinks?.damage.clear(),

@@ -133,6 +133,7 @@ for (const [name, sight] of [
   ['blocked and empty', () => sightView([], { blocked: true })], ['a view that throws', () => { throw new Error('lane'); }],
   ['no entity list', () => ({ map: 'm', selfId: 10 })], ['a list without self', () => sightView([MOB])],
   ['a junk row', () => sightView([null, { id: 10, x: 'bad', y: 1 }, { id: 20 }])],
+  ['a row without a y', () => sightView([{ id: 10, x: 100, y: 'bad' }, { id: 20, x: 1, y: 'bad' }])],
 ]) test(`sight ${name}: no exception, and the old path answers`, () => {
   const p = page({ sight });
   assert.equal(p.eye.projectDamage(20, [0, 0, 0]), null, 'production condition has nothing else');
@@ -268,6 +269,112 @@ test('FX observed drops mid-effect: a hold issued earlier still draws (the #577 
     assert.equal(h.gpu.draws.length, 1, 'observed false does not stop it');
     map = 'other'; h.gpu.draws.length = 0; h.step(1);
     assert.equal(h.gpu.draws.length, 0, 'the map does');
+  } finally { h.cleanup(); }
+});
+test('a number that saw another map stays freed after the player returns, even with nothing projected in between', () => {
+  let view = sightView();
+  const p = page({ sight: () => view }), { held } = p.eye.projectDamage(20, [0, 0, 0]);
+  view = sightView([SELF], { map: 'geffen' }); p.step();
+  assert.equal(p.eye.projectDamage(held, [0, 0, 0]), null, 'freed there');
+  view = sightView(); p.step();
+  assert.equal(p.eye.projectDamage(held, [0, 0, 0]), null, 'and still freed back here');
+  p.eye.destroy();
+});
+test('a new map without a self yet places nothing on the last map\'s self', () => {
+  let view = sightView();
+  const p = page({ sight: () => view });
+  assert.ok(p.eye.projectDamage(20, [0, 0, 0]));
+  view = sightView([MOB], { map: 'geffen' }); p.step();
+  assert.equal(p.eye.projectDamage(20, [0, 0, 0]), null);
+  p.eye.destroy();
+});
+test('a view with no map is no sight, whatever its list says', () => {
+  const p = page({ sight: () => sightView([SELF, MOB], { map: null }) });
+  assert.equal(p.eye.projectDamage(20, [0, 0, 0]), null);
+  p.eye.destroy();
+});
+test('the frames of a closing eye leave no picture for the next open', () => {
+  const p = page({ sight: () => sightView() });
+  p.eye.close(); p.step(100); p.step(100); p.step(2000);
+  p.eye.open(false);
+  assert.equal(p.eye.projectDamage(20, [0, 0, 0]), null, 'no frame since the reopen');
+  p.eye.destroy();
+});
+test('a hidden page reads nothing, and coming back starts from a fresh frame', () => {
+  let calls = 0;
+  const p = page({ sight: () => { calls++; return sightView(); } }), { held } = p.eye.projectDamage(20, [0, 0, 0]);
+  calls = 0;
+  p.document.visibilityState = 'hidden'; p.listeners.get('visibilitychange')();
+  assert.equal(p.eye.projectDamage(20, [0, 0, 0]), null);
+  assert.equal(p.eye.projectDamage(held, [0, 0, 0]), null);
+  assert.equal(calls, 0);
+  p.document.visibilityState = 'visible'; p.listeners.get('visibilitychange')();
+  assert.equal(p.eye.projectDamage(20, [0, 0, 0]), null, 'the frame has not run since the page came back');
+  p.step();
+  assert.ok(p.eye.projectDamage(20, [0, 0, 0]));
+  p.eye.destroy();
+});
+test('a zero-sized LOG projects nothing', () => {
+  const p = page({ sight: () => sightView() });
+  p.log.offsetWidth = 0; p.resize();
+  assert.equal(p.eye.projectDamage(20, [0, 0, 0]), null);
+  p.eye.destroy();
+});
+for (const [name, position] of [['undefined', undefined], ['null', null], ['not a list', 'abc'], ['too short', [0, 0]], ['too long', [0, 0, 0, 0]], ['bad x', ['a', 0, 0]], ['bad y', [0, null, 0]], ['bad z', [0, 0, undefined]]])
+  test(`position ${name} projects nothing, in sight and on the old path`, () => {
+    const p = page({ sight: () => sightView() }), { held } = p.eye.projectDamage(20, [0, 0, 0]);
+    assert.equal(p.eye.projectDamage(20, position), null);
+    assert.equal(p.eye.projectDamage(held, position), null);
+    p.eye.destroy();
+  });
+for (const [name, entity] of [['undefined', undefined], ['null', null], ['zero', 0], ['negative', -20], ['fraction', 20.5], ['beyond safe', 2 ** 53], ['text', 'x'], ['blank', ' '], ['forged hold', { x: 103, y: 102, map: 'prt_fild08', sight: true }], ['forged old hold', { x: 103, y: 102, map: 'prt_fild08' }]])
+  test(`entity ${name} is never guessed`, () => {
+    const entities = [SELF, MOB, { id: 0, x: 1, y: 1 }, { id: -20, x: 1, y: 1 }, { id: 20.5, x: 1, y: 1 }, { id: 2 ** 53, x: 1, y: 1 }];
+    const p = page({ sight: () => sightView(entities) });
+    assert.equal(p.eye.projectDamage(entity, [0, 0, 0]), null);
+    p.eye.destroy();
+  });
+test('a numeric text id is the same entity', () => {
+  const p = page({ sight: () => sightView([SELF, { id: '20', x: '103', y: '102' }]) });
+  near(p.eye.projectDamage('20', [0, 0, 0]), p.win.x + 105, p.win.y + 36 - 70, 'text fields');
+  p.eye.destroy();
+});
+test('old path: no live state or no self position answers nothing, in either form', () => {
+  const none = page({ live: () => null });
+  assert.equal(none.eye.projectDamage(10, [0, 0, 0]), null);
+  none.eye.destroy();
+  const lost = page({ observed: () => true, live: () => ({ map: 'm', playerX: null, playerY: 100, monsters: [{ id: 20, x: 1, y: 1 }], players: [] }) });
+  assert.equal(lost.eye.projectDamage(20, [0, 0, 0]), null, 'no x');
+  lost.eye.destroy();
+  const noY = page({ observed: () => true, live: () => ({ map: 'm', playerX: 100, monsters: [], players: [] }) });
+  assert.equal(noY.eye.projectDamage(10, [0, 0, 0]), null, 'no y');
+  noY.eye.destroy();
+});
+test('old path: a monster wins over a player of the same id, and a throwing track falls to the record', () => {
+  const p = page({ observed: () => true, position: key => { if (key === 'self') return null; throw new Error('track'); },
+    live: () => ({ map: 'm', playerX: 100, playerY: 100, monsters: [{ id: 21, x: 101, y: 100 }], players: [{ id: 21, x: 105, y: 100 }, { id: 22, x: 99, y: 100 }] }) });
+  near(p.eye.projectDamage(21, [0, 0, 0]), p.win.x + 12, p.win.y + 36, 'monster first');
+  near(p.eye.projectDamage(22, [0, 0, 0]), p.win.x - 12, p.win.y + 36, 'player next');
+  p.eye.destroy();
+});
+test('M52 real shape: a fresh record per frame, one identity: same hold walking in x and y, and across a base that keeps the identity', () => {
+  const identity = {}, record = { id: 20, x: 103, y: 102, identity };
+  let view = sightView([SELF, { ...record }]);
+  const p = page({ sight: () => view }), hold = p.eye.projectDamage(20, [0, 0, 0]).held;
+  record.x = 104; record.y = 103;
+  view = sightView([SELF, { ...record }]); p.step();
+  assert.equal(p.eye.projectDamage(20, [0, 0, 0]).held, hold);
+  near(p.eye.projectDamage(hold, [0, 0, 0]), p.win.x + 140, p.win.y + 36 - 105, 'the hold followed in both axes');
+  view = sightView([SELF, { ...record }], { map: 'geffen' }); p.step();
+  assert.equal(p.eye.projectDamage(20, [0, 0, 0]).held, hold);
+  assert.ok(p.eye.projectDamage(hold, [0, 0, 0]), 'an entity still in the table is on this map');
+  p.eye.destroy();
+});
+test('FX an unknown target builds nothing and does not throw', () => {
+  const h = mountSight(() => sightView(), { data: customData({ 701: [sprite()] }) });
+  try {
+    h.step(1);
+    assert.equal(h.eye.effect(701, 77), 0);
   } finally { h.cleanup(); }
 });
 test('app.js hands the eye the existing sight view', () => {

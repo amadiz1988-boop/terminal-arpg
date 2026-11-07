@@ -178,7 +178,7 @@ test('M02 the kept position is a world position: it scrolls with the player like
   assert.ok(Math.abs(parseFloat(node.style.left) - (before - 12)) < 1e-9, node.style.left);
   eye.destroy();
 });
-test('M02 retention never invents a place: an entity never seen stays hidden, a new map or lost observation hides the number', () => {
+test('M02 retention never invents a place: an entity never seen stays hidden, a new map hides the number, lost observation does not', () => {
   const never = page(); never.eye.open(false); never.step();
   const view = createDamageFxView({ document: never.document, now: () => 5000, requestFrame: () => {},
     eyeLayer: never.eye.damageLayer, project: never.eye.projectDamage, layers: () => ({ log: false, eye: true }) });
@@ -199,7 +199,7 @@ test('M02 retention never invents a place: an entity never seen stays hidden, a 
   lost.live.monsters = []; lost.tracks.delete('monster:20');
   observed = false;
   lost.at(5000);
-  assert.equal(lost.node.style.visibility, 'hidden', 'the eye draws nothing it no longer observes');
+  assert.equal(lost.node.style.visibility, '', 'an open eye is not stopped by the minimap observed flag: only a new map frees a kept position');
   lost.eye.destroy();
 });
 
@@ -211,7 +211,7 @@ if (process.env.G211_DAMAGE_EYE_PROBE !== '1') {
     ['m02-eye-issues-no-hold', 'if (!held) damageHolds.add(anchor.held = { x: p.x, y: p.y, map: live.map });', ''],
     ['m02-eye-any-object-is-a-hold', 'const held = damageHolds.has(entity) ? entity : null;', "const held = entity && typeof entity === 'object' && 'x' in entity ? entity : null;"],
     ['m02-hold-survives-map-change', 'held.map === live.map ? held : null', 'true ? held : null'],
-    ['m02-hold-ignores-observation', 'safe(source.observed) !== false && held.map', 'held.map'],
+    ['m02-hold-stopped-by-observation', 'held.map === live.map ? held : null', 'safe(source.observed) !== false && held.map === live.map ? held : null'],
     ['wrong-self-id', 'const selfId = safe(source.selfId);', 'const selfId = live.playerId;'],
     ['wrong-monster-id-map', 'key = `monster:${id}`;', 'key = `player:${id}`;'],
     ['drop-shard-clip', 'st.damage.style.clipPath =', 'st.damage.style.unusedClip ='],
