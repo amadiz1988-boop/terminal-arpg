@@ -28,6 +28,7 @@ function validate(event) {
         ['hp', 'mhp'].some(key => event[key] !== undefined && !Number.isSafeInteger(event[key]))) return 'invalid_in';
     if (event.w !== undefined && (!event.w || !['tx', 'ty', 't0'].every(key => Number.isFinite(event.w[key])))) return 'invalid_walk';
   }
+  if (event.e === 'mv' && event.spd !== undefined && !Number.isSafeInteger(event.spd)) return 'invalid_fields';
   if (event.e === 'out' && (event.why < 0 || event.why > 4)) return 'invalid_out';
   if (event.e === 'sc' && (![0, 1].includes(event.on) || (event.ms !== undefined && !Number.isFinite(event.ms)))) return 'invalid_status';
   return null;
@@ -45,6 +46,12 @@ function cueBudget(event) {
 const clamp = value => Math.max(0, Math.min(1, value));
 // RBL EntityWalk.js:145-166 offsetToFloatDir + quantizeDir: 0 south, 2 west, 4 north, 6 east.
 const walkDirection = (dx, dy) => Math.round(((-Math.atan2(dy, dx) / (Math.PI / 4) + 6) % 8 + 8) % 8) % 8;
+// RBL EntityWalk.js:777-800: the first waypoint is faced from where the entity is, within 0.001 of it the cell's direction takes over; each later cell has its own.
+function walkFacing(w, elapsed) {
+  if (elapsed >= w.turnAt) return w.lastDir;
+  const left = 1 - clamp(elapsed / w.firstEnd);
+  return Math.abs(w.firstX * left) < 0.001 && Math.abs(w.firstY * left) < 0.001 ? w.cellDir : w.firstDir;
+}
 function position(entity, at) {
   const w = entity.walk;
   if (!w) return { x: entity.x, y: entity.y, walking: false };
@@ -54,7 +61,9 @@ function position(entity, at) {
   const k = elapsed >= w.duration ? 1 : elapsed < w.firstMs ? clamp(elapsed / w.firstMs) * w.firstK :
     w.firstK + (elapsed - w.firstMs) / (w.duration - w.firstMs) * (1 - w.firstK);
   // Past the end, however late, k stays 1: the walk is over at its destination (D3; EntityWalk.js:101 guards a replay we do not have).
-  return { x: w.fx + dx * k, y: w.fy + dy * k, walking: k < 1 };
+  // Like walkProcess, the frame moves the direction on; one someone turned to during the walk (lookTo) stays.
+  if (entity.dir === w.dir) entity.dir = w.dir = walkFacing(w, elapsed);
+  return { x: w.fx + dx * k, y: w.fy + dy * k, dir: entity.dir, walking: k < 1 };
 }
 // RBL Renderer/Entity/Entity.js:634-697 as is: the body may stay one octant behind the head.
 export function lookTo(entity, toX, toY, fromX, fromY) {
@@ -70,9 +79,11 @@ export function lookTo(entity, toX, toY, fromX, fromY) {
   else if (head === 1) entity.dir = (dir + 7) % 8;
   else { entity.dir = dir; entity.headDir = 0; }
 }
-// RBL EntityWalk.js:337-345: a walk goes on from where the entity is shown, unless that is unset or beyond 16 cells of the server's start.
-export function walkStart(cur, fx, fy) {
-  if (cur.x === 0 && cur.y === 0) return 'server';
+// RBL Renderer/Entity/Entity.js:372-375: someone else's walking packet first puts an unset entity, or one beyond 16 cells by its real position, on the server's start.
+const snaps = (cur, fx, fy) => (cur.x === 0 && cur.y === 0) || Math.hypot(cur.x - fx, cur.y - fy) > 16;
+// RBL EntityWalk.js:337-345: a walk goes on from where the entity is shown, unless that is unset or beyond 16 cells of the server's start. Our own walk comes straight here (Main.js:45).
+export function walkStart(cur, fx, fy, own) {
+  if (own ? cur.x === 0 && cur.y === 0 : snaps(cur, fx, fy)) return 'server';
   return Math.hypot(Math.round(cur.x) - fx, Math.round(cur.y) - fy) <= 16 ? 'display' : 'server';
 }
 // RBL EntityWalk.js:374-466 on open ground: PathFinding.js searchLong takes the diagonal cells first, so counting cells needs no search.
@@ -81,7 +92,11 @@ export function walkTiming({ from, to, server, spd, t0, at, kd }) {
   const cellsX = Math.abs(to.x - cellX), cellsY = Math.abs(to.y - cellY);
   const cells = Math.max(cellsX, cellsY), diagonal = Math.min(cellsX, cellsY);
   // Already on the end's cell, the path is that one cell: RBL EntityWalk.js:589 finishWalk lands on it at once.
-  if (cells === 0) return { start: at, duration: 0, firstMs: 0, firstK: 1 };
+  if (cells === 0) {
+    const dir = walkDirection(to.x - from.x, to.y - from.y);
+    return { start: at, duration: 0, firstMs: 0, firstK: 1, firstEnd: 0, turnAt: 0, firstX: 0, firstY: 0, firstDir: dir, cellDir: dir, lastDir: dir };
+  }
+  const stepX = Math.sign(to.x - cellX), stepY = Math.sign(to.y - cellY);
   const firstX = cellX + Math.sign(to.x - cellX) - from.x, firstY = cellY + Math.sign(to.y - cellY) - from.y;
   const firstCells = Math.hypot(firstX, firstY);
   const diagonals = Math.max(0, diagonal - 1), straights = cells - diagonal - (diagonal > 0 ? 0 : 1);
@@ -96,23 +111,21 @@ export function walkTiming({ from, to, server, spd, t0, at, kd }) {
   const firstMs = fixed(firstCells * spd);
   // RBL EntityWalk.js:92-96,:449-455: a mob fast-forwards at most one cell, a player the whole path, and a walk from the future starts now.
   const reach = kd === 'mob' ? Math.min(clientDuration, spd) : clientDuration;
-  const start = Math.min(at, Math.max(t0, at - reach));
-  const duration = firstMs + diagonals * fixed(spd * 1.414) + straights * fixed(spd);
+  // RBL EntityWalk.js:90: t0 = 0 is no time at all, and the walk starts now.
+  const start = !t0 ? at : Math.min(at, Math.max(t0, at - reach));
+  const turnAt = firstMs + diagonals * fixed(spd * 1.414);
+  const duration = turnAt + straights * fixed(spd);
+  // searchLong's cells: the diagonal ones first, then the straight ones. RBL EntityWalk.js:471-474,:777-800 face each in turn.
+  const cellDir = walkDirection(stepX, stepY);
+  const lastDir = cellsX === cellsY ? cellDir : cellsX > cellsY ? walkDirection(stepX, 0) : walkDirection(0, stepY);
+  const facing = { firstEnd: firstMs, turnAt, firstX, firstY, firstDir: walkDirection(firstX, firstY), cellDir, lastDir };
   // With no path, a walk whose first waypoint is off the straight line has no first segment to show: it is even, start to end on the same time.
-  if (Math.abs(firstX * (to.y - from.y) - firstY * (to.x - from.x)) > 1e-9) return { start, duration, firstMs: 0, firstK: 0 };
-  return { start, duration, firstMs, firstK: firstCells / (firstCells + diagonals * Math.SQRT2 + straights) };
+  if (Math.abs(firstX * (to.y - from.y) - firstY * (to.x - from.x)) > 1e-9) return { start, duration, firstMs: 0, firstK: 0, ...facing };
+  return { start, duration, firstMs, firstK: firstCells / (firstCells + diagonals * Math.SQRT2 + straights), ...facing };
 }
-function walk(entity, fx, fy, tx, ty, t0, at) {
-  // RBL EntityWalk.js:333-335: a walk to its own cell changes nothing.
-  if (tx !== fx || ty !== fy) {
-    const cur = position(entity, at);
-    const from = walkStart(cur, fx, fy) === 'display' ? cur : { x: fx, y: fy };
-    const { start, ...timing } = walkTiming({ from, to: { x: tx, y: ty }, server: { fx, fy, tx, ty }, spd: entity.spd, t0, at, kd: entity.kd });
-    entity.walk = { fx: from.x, fy: from.y, tx, ty, t0: start, ...timing };
-    // RBL EntityWalk.js:471-476: the walk decides the direction once, from where it starts, and straightens the head.
-    entity.dir = walkDirection(tx - from.x, ty - from.y); entity.headDir = 0;
-  }
-}
+// RBL PathFinding.js:23,:235; on open ground a path is as many cells as the longer side, beyond the limit the A* search finds none either.
+const MAX_WALKPATH = 32;
+const pathCells = (from, tx, ty) => Math.max(Math.abs(tx - Math.round(from.x)), Math.abs(ty - Math.round(from.y)));
 
 export function createEntityStore() {
   const active = new Map(), retired = new Set(), units = new Map();
@@ -122,6 +135,29 @@ export function createEntityStore() {
   function reset() {
     active.clear(); retired.clear(); units.clear();
     map = null; selfId = null; recovery = null;
+  }
+  // The walk is over where it is. RBL Entity.js:233-239: someone else's packet turns it to 4 first, and with no walk to follow it stays so.
+  function halt(entity, place, own) {
+    entity.x = place.x; entity.y = place.y; entity.walk = null;
+    if (!own) entity.dir = 4;
+  }
+  // Someone else's walking packet: RBL Engine/MapEngine/Entity.js:3010,:116 onEntitySpam -> Renderer/Entity/Entity.js:229 set -> :371-391 walkTo. Our own: Main.js:45 onPlayerMove -> walkTo.
+  function walk(entity, fx, fy, tx, ty, t0, at) {
+    const own = entity.id === selfId, server = { x: fx, y: fy };
+    const cur = position(entity, at);
+    // RBL EntityWalk.js:333-335: a walk to its own cell changes nothing there; what set did before it stands (Entity.js:233-239,:375).
+    if (tx !== fx || ty !== fy) {
+      const shown = walkStart(cur, fx, fy, own) === 'display';
+      // RBL EntityWalk.js:374-390: no path from the shown cell falls back to one from the server's start, and with neither the entity stays.
+      const from = shown && pathCells(cur, tx, ty) <= MAX_WALKPATH ? cur : server;
+      if (pathCells(from, tx, ty) > MAX_WALKPATH) { halt(entity, shown ? cur : server, own); return; }
+      const { start, ...timing } = walkTiming({ from, to: { x: tx, y: ty }, server: { fx, fy, tx, ty }, spd: entity.spd, t0, at, kd: entity.kd });
+      entity.walk = { fx: from.x, fy: from.y, tx, ty, t0: start, ...timing, dir: timing.firstDir };
+      // RBL EntityWalk.js:470-476: it starts facing the first waypoint, and straightens the head.
+      entity.dir = timing.firstDir; entity.headDir = 0;
+      return;
+    }
+    if (!own) halt(entity, snaps(cur, fx, fy) ? server : cur, own);
   }
   function enter(event) {
     let entity = active.get(event.id);
@@ -192,6 +228,8 @@ export function createEntityStore() {
     if (event.e === 'act' || event.e === 'skl') return combat(event);
     const entity = active.get(event.id ?? (event.e === 'use' ? event.t : event.s)) ?? active.get(event.s);
     if (!entity) return [];
+    // RBL Entity.js:338: the packet's speed comes before its MoveData, so this walk already goes at it.
+    if (event.e === 'mv' && event.spd !== undefined) entity.spd = event.spd;
     switch (event.e) {
       case 'out': vanish(entity, event); break;
       case 'mv': walk(entity, event.fx, event.fy, event.tx, event.ty, event.t0, event.at); break;

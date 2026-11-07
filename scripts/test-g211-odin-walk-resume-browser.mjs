@@ -1,12 +1,13 @@
 // G8L-211 odin walk resume: a monster changing its walk mid-way, on the shipped page in Chromium. Every frame's move stays within the speed for the time that frame covers: no jump to the server's start.
 // Time is the view's own `at`, the time the position on that frame was computed for, so a busy page only spaces the frames out. Waits are conditions with a ceiling.
+// A long stall can end the first walk before the second is sent: its start then is the first walk's end, every frame is still held to the speed, and WALK-FRAMES says midWalk false so that the evidence shows it.
 // ODIN_WALK_BROWSER_MUTANT='[anchor, replacement]' serves odin-entities.js with that change, in memory, for the negative control.
 import assert from 'node:assert/strict';
 import {after, test} from 'node:test';
 import {LOOK, closeSharedBrowser, openSightPage} from './lib/odin-sight-browser.mjs';
 import {POR, installWorld, openWorld} from './lib/odin-sight-view-scenarios.mjs';
 
-const SPD = 150, CSS_PER_CELL = 35, ORIGIN_X = 18, ORIGIN_Y = 30, HOME = [171, 375]; // public/ro/client/monster-actions manifest origin; the scenario's scale.
+const SPD = 300, CELLS = 30, CSS_PER_CELL = 35, ORIGIN_X = 18, ORIGIN_Y = 30, HOME = [171, 375]; // public/ro/client/monster-actions manifest origin; the scenario's scale.
 const mutant = process.env.ODIN_WALK_BROWSER_MUTANT ? JSON.parse(process.env.ODIN_WALK_BROWSER_MUTANT) : null;
 
 // A frame's `at`, recorded as the scene reads the view: the same frame number the draw recorder writes.
@@ -50,11 +51,10 @@ test('a monster that changes its walk half way moves no faster than its speed on
     await openWorld(s, [{e:'in', id:POR, at:now(), kd:'mob', cls:1002, x:HOME[0], y:HOME[1], dir:0, st:0, spd:SPD, opt:0, lv:1, look:LOOK, src:'sight', nm:'Poring'}]);
     await s.until('Poring on the page', async () => (await frames(s)).length > 0);
     const t0 = now();
-    s.ev(2, {e:'mv', id:POR, fx:HOME[0], fy:HOME[1], tx:HOME[0] + 30, ty:HOME[1], t0, at:t0});
+    s.ev(2, {e:'mv', id:POR, fx:HOME[0], fy:HOME[1], tx:HOME[0] + CELLS, ty:HOME[1], t0, at:t0});
     await s.until('half a cell along', async () => (await frames(s)).some(f => f.x >= HOME[0] - 170 + 0.5));
     // Straight on: the server's cell is 1 to 2 cells behind where the monster is at that time, 6 cells of server time from the end: the walk slows, and the old code would jump back.
-    const first = now(), shown = HOME[0] + (first - t0) / SPD;
-    assert.ok(shown < HOME[0] + 28, `still walking when the new walk is sent: ${shown}`);
+    const first = now(), shown = Math.min(HOME[0] + CELLS, HOME[0] + (first - t0) / SPD), midWalk = shown < HOME[0] + CELLS;
     const backX = Math.floor(shown) - 1;
     s.ev(3, {e:'mv', id:POR, fx:backX, fy:HOME[1], tx:backX + 6, ty:HOME[1], t0:first, at:first});
     await s.until('heading for the second end', async () => (await frames(s)).at(-1)?.at >= first + 100);
@@ -72,7 +72,7 @@ test('a monster that changes its walk half way moves no faster than its speed on
       if (allowed > 0) fastest = Math.max(fastest, moved / allowed);
       assert.ok(moved <= allowed + 1e-6, `frame ${b.f}: moved ${moved} cells in ${b.at - a.at} ms, allowed ${allowed}`);
     }
-    console.log(`WALK-FRAMES ${JSON.stringify({frames:walked.length, largestMove:largest, fastestOfSpeed:fastest})}`);
+    console.log(`WALK-FRAMES ${JSON.stringify({frames:walked.length, midWalk, largestMove:largest, fastestOfSpeed:fastest})}`);
     assert.deepEqual(s.errors, []);
   } finally {
     await s.close();

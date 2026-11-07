@@ -81,8 +81,9 @@ for (const cells of [17, 40]) test(`2 D4: a start ${cells} cells away is on the 
   near(w.mobs()[0].x, groundX(cells), 'x at the first frame');
 });
 // EntityWalk.js:145-166 by hand: dir = round((-atan2(dy,dx)/(PI/4) + 6) mod 8) mod 8.
+// Legacy walkTo/walkProcess output (test-g211-odin-walk-legacy-diff.mjs): at 100 ms the walk is on its first segment, facing the first waypoint (:470-477), which on open ground is the diagonal one first.
 const DIRECTIONS = [[0,-1,0],[-1,-1,1],[-1,0,2],[-1,1,3],[0,1,4],[1,1,5],[1,0,6],[1,-1,7],
-  [2,1,5],[3,1,6],[1,2,5],[1,3,4],[-3,-1,2],[-1,-3,0],[1,-3,0],[-3,1,2]];
+  [2,1,5],[3,1,5],[1,2,5],[1,3,5],[-3,-1,1],[-1,-3,1],[1,-3,7],[-3,1,3]];
 for (const [dx, dy, dir] of DIRECTIONS) test(`3 walking ${dx},${dy} faces ${dir}`, async () => {
   const w = await opened();
   w.ev(mob(MOB, {x:100,y:100,at:1000}), {e:'mv',id:MOB,fx:100,fy:100,tx:100 + dx * 4,ty:100 + dy * 4,t0:1000,at:1000});
@@ -127,12 +128,12 @@ test('3 walking in while walking takes its direction from the walk, not the pack
   await w.tick(9000);
   assert.equal(w.mobs()[0].dir, 6, 'the direction stays after arriving');
 });
-test('3 a walk to its own cell keeps the direction (EntityWalk.js:471 total >= 2)', async () => {
+test('3 someone else\'s walking packet to its own cell faces 4 and stays (Entity.js:233-239; legacy-diff)', async () => {
   const w = await opened();
   w.ev(mob(MOB, {x:100,y:100,dir:3,at:1000}), {e:'mv',id:MOB,fx:100,fy:100,tx:100,ty:100,t0:1000,at:1000});
   await w.tick(1000);
   await w.tick(1100);
-  assert.equal(w.mobs()[0].dir, 3);
+  assert.equal(w.mobs()[0].dir, 4);
 });
 for (const [name, entity, expected] of [
   ['standing', mob(MOB, {st:0}), 1],
