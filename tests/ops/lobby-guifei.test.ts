@@ -7,6 +7,7 @@ import {resolveAuctionAssetRoot} from '../../scripts/lib/auction-asset-root.mjs'
 import {withFolderLobby, openFolders} from '../../scripts/lib/lobby-folder-check.mjs';
 import accepted from '../fixtures/lobby-guifei-assets.json';
 type Page = import('playwright').Page;
+type FramePoint = {x: number, y: number, pan: number, vw: number, vh: number};
 type Context = import('playwright').BrowserContext;
 const ID = 'guifei:v1', OTHERS = ['amaterasu:v1', 'otohime:v1', 'change:v1', 'zhinu:v1'];
 const MANIFEST = '**/api/auction/assets/npcs/lobby-guifei-manifest.json';
@@ -34,13 +35,13 @@ async function guifeiFirst(page: Page) {
 const idlePanOf = (id: string) => JSON.parse(readFileSync(join(resolveAuctionAssetRoot(), 'npcs/lobby-guifei-manifest.json'), 'utf8')).npcs.find((npc: {id: string}) => npc.id === id).idlePan as number;
 const inside = ([x, y]: number[], [left, top, right, bottom]: number[]) => x >= left && x <= right && y >= top && y <= bottom;
 // Idle face frame [l,t,r,b] on screen: objectPosition x is idlePan*100 and both side edges lie between 0 and the viewport width.
-async function assertIdleFaceOnScreen(at: (fraction: number[]) => Promise<any>, face: number[], idlePan: number) {
+async function assertIdleFaceOnScreen(at: (fraction: number[]) => Promise<FramePoint>, face: number[], idlePan: number) {
   const [left, , right] = face, y = (face[1] + face[3]) / 2, a = await at([left, y]), b = await at([right, y]);
   assert.ok(Math.abs(a.pan - idlePan * 100) < .001, `objectPosition x ${a.pan} is not idlePan*100 = ${idlePan * 100}`);
   assert.ok(a.x >= 0 && b.x <= a.vw && a.x < b.x, `idle face spans screen x ${a.x}..${b.x}, viewport 0..${a.vw}`);
 }
 // A source-frame point on row .9 that is on screen under the idlePan framing and in no reaction region (the one nearest the screen centre).
-async function pointOutsideRegions(at: (fraction: number[]) => Promise<any>, regions: number[][]) {
+async function pointOutsideRegions(at: (fraction: number[]) => Promise<FramePoint>, regions: number[][]) {
   let best: {x: number, y: number, vw: number, vh: number} | undefined, bestGap = Infinity;
   for (let step = 1; step < 20; step++) {
     const fraction = [step / 20, .9], point = await at(fraction);
