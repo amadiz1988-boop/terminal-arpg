@@ -329,7 +329,7 @@ const NODE_MUTANTS = [
 // Decisions only the page can show: the shell's stage and composition.
 const scenario = name => VIEW_SCENARIOS.find(row => row.name.startsWith(name));
 const BROWSER_MUTANTS = [
-  ['app: no sight lane given', '/app.js', `sight: t => globalThis.roOdinSight?.view(t),`, ``, 'scale'],
+  ['app: no sight lane given', '/app.js', `sight: t => globalThis.roOdinSight?.view(t), identity:`, `identity:`, 'scale'],
   ['eye: scale from the old CELL', '/odin-eye.js', `{ pxPerCell: 35 / ZM, feet: FEET }`, `{ pxPerCell: CELL, feet: FEET }`, 'scale'],
   ['eye: feet lost', '/odin-eye.js', `{ pxPerCell: 35 / ZM, feet: FEET }`, `{ pxPerCell: 35 / ZM, feet: 0 }`, 'scale'],
   ['core: no time in the view', '/rift-viewer/rift-core.js', `selfId: store.selfId, at, entities`, `selfId: store.selfId, entities`, 'plan7 monster'],

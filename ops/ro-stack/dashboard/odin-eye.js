@@ -326,16 +326,15 @@
       if (st.fx) st.fx.style.clipPath = st.damage.style.clipPath;
       return true;
     }
-    const { prepareDamage, projectDamage, keepDamage, hideDamage, damageMask } = root.roOdinEyeDamage.create({
+    const { prepareDamage, projectDamage, keepDamage, sightFreedNow, hideDamage, damageMask } = root.roOdinEyeDamage.create({
       doc, log, st, CELL, ZM, FEET, GROUND_CELL: 35 / ZM, safe, source, visible,
     });
     const fx = root.roOdinFxEngine?.create({ ...options.fx, now, makeCanvas, selfId: source.selfId, cell: CELL,
       project: (entity, offset, held) => {
         const p = projectDamage(held ?? entity, offset);
         if (!p) return p;
-        const kept = p.held;
-        // Read only at spawn, with no hold yet; an attached effect asks every frame and never takes a copy.
-        return { x: p.x / ZM, y: p.y / ZM, get held() { return keepDamage(kept); } };
+        const kept = p.held; let copy; // Read only at spawn, with no hold yet; an attached effect asks every frame and never takes a copy. Every instance of one hit reads the same copy: one anchor (engine onCue).
+        return { x: p.x / ZM, y: p.y / ZM, get held() { return copy ??= keepDamage(kept); } };
       },
       playEffect: (wav, tick, valid) => options.playEffect?.(wav, tick, () => st.opened && visible() && valid()),
     });
@@ -607,6 +606,8 @@
     function visible() { return doc.visibilityState !== 'hidden' && st.layout.w > 0 && st.layout.h > 0; } // No layout read in frames or cues (RBL's render path reads no DOM).
     function laidOut() { measure(); return visible(); } // Only opening, ResizeObserver, visibilitychange and a kill line read layout.
     function settleShards() { for (const s of st.field.shards) s.broken = s.rev; st.t0 = now() - st.field.collapseMs - DUR; motionAt = now(); motionValue = motionEnd(); motionRate = 1; }
+    // MapRenderer.js:238-240 Damage.free, EffectManager.free. The eye stays open, so the engine gets ready again; one a fault halted stays off until the eye next opens or resumes.
+    function freeSight() { safe(options.clearDamage); try { if (fx?.stats().enabled) { fx.clear(); fx.preload(); } } catch (error) { fxFault(fx.fail, error); } }
     function pause() {
       st.sightAt = null;
       resetDamageWindow();
@@ -638,6 +639,7 @@
       syncDamageWindow();
       st.sightAt = st.opened ? t : null;
       if (options.sightFrame) { try { options.sightFrame(t); } catch { /* The lane never stops the eye's own frame. */ } }
+      if (sightFreedNow() && st.opened) freeSight();
       st.frames += 1;
       const th = theme(t);
       paintButton(th);
