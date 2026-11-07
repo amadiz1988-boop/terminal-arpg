@@ -17,6 +17,7 @@
 //             lv (in.lv, or the caller's selfLv for the own character), the aura gate (EntityAura.js:66) against the kept flag
 //   pose      the setter's action / animation cues do not survive: set() starts with IDLE and the state field comes after bodyState in the
 //             packet (Renderer/Entity/Entity.js:234,315-323; PacketStructure.js:4664-4686), so in ends on the pose of st, play true
+//             (NEWENTRY / MOVEENTRY have no state field; Native sends st 0 for them, clif_sight.inc:244,258: REPORT deviation 10)
 //   absent    a field the packet lacks (N1: body, health; st; lv) is left alone
 // An entity not in the table starts from initialState().
 // act result: { state, cues, attackSpeed?: { id, value } }. attackSpeed is Legacy's srcEntity.attack_speed write (Entity.js:630); the

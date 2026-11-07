@@ -522,7 +522,7 @@ test('sc tint: all 131,072 masks of the 17 opt3 bits the statuses write, on and 
 });
 
 // Declared deviations (REPORT): real Legacy is run so a pinned difference cannot drift away from what Legacy does.
-test('declared deviation N4: Native in has no virtue, so a tint in the Legacy entry packet is not seen; a new entity stays white, a known one keeps its tint', { skip: missing }, () => {
+test('declared deviation 9 (N4): Native in has no virtue, so a tint in the Legacy entry packet is not seen; a new entity stays white, a known one keeps its tint', { skip: missing }, () => {
   const w = world();
   w.reset();
   const buff = legacy.StatusState.OPT3.EXPLOSIONSPIRITS;
@@ -546,7 +546,7 @@ test('declared deviation 3: a Sight bit already set by in is replayed by Legacy 
   assert.deepEqual(Object.keys(w.counts), ['declared-sight-ruwach:opt']);
 });
 
-test('declared deviation 8: a frozen entity arriving as NEWENTRY / MOVEENTRY (no state field) stays FREEZE2 in Legacy; Native sends st 0 (clif_sight.inc:244,258) and the product goes by st', { skip: missing }, () => {
+test('declared deviation 10: a frozen entity arriving as NEWENTRY / MOVEENTRY (no state field) stays FREEZE2 in Legacy; Native sends st 0 (clif_sight.inc:244,258) and the product goes by st', { skip: missing }, () => {
   const w = world();
   w.reset();
   legacy.onEntitySpam({ GID: 7, bodyState: 2, healthState: 0, effectState: 0, clevel: 1 });
