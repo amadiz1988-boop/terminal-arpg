@@ -132,7 +132,7 @@ export const MUTANTS = [
   ['eye: frame gives no clock', EYE, 'st.sightAt = st.opened ? t : null;', ''],
   ['eye: closing frames keep the clock', EYE, 'st.sightAt = st.opened ? t : null;', 'st.sightAt = t;'],
   ['eye: pause keeps the clock', EYE, 'function pause() {\n      st.sightAt = null;', 'function pause() {'],
-  ['eye: close keeps the clock', EYE, 'function close() {\n      st.sightAt = null;', 'function close() {'],
+  ['eye: close keeps the clock', EYE, 'function close() {\n      fx?.clear();\n      st.sightAt = null;', 'function close() {\n      fx?.clear();'],
   ['eye: wrapper unguarded', EYE, WRAP, ''],
   ['eye: spawn takes the moving hold', EYE, 'get held() { return keepDamage(kept); }', 'get held() { return kept; }'],
   ['delete call site', APP, '  sight: t => globalThis.roOdinSight?.view(t),\n', ''],

@@ -724,8 +724,8 @@
       paintButton(null);
     }
     function close() {
-      st.sightAt = null;
       fx?.clear();
+      st.sightAt = null;
       resetDamageWindow();
       scene?.setActive(false);
       for (const c of [st.under, st.over]) c?.getContext?.('2d')?.clearRect(0, 0, c.width, c.height);
