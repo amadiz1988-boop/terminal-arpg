@@ -48,7 +48,6 @@ $stopBudget=$StopTimeoutSeconds*1000
 $startBudget=$StartTimeoutSeconds*1000
 $self='powershell -NoProfile -ExecutionPolicy Bypass -File "{0}"' -f $PSCommandPath
 $receipt=[ordered]@{run=$RunId;mode=$(if($Execute){'EXECUTE'}elseif($Rollback){'ROLLBACK'}else{'DRY_RUN'});production_root=$ProductionRoot;result='RUNNING';steps=[ordered]@{}}
-$lock=$null
 function Save{$receipt.updated_utc=[datetime]::UtcNow.ToString('o');[IO.File]::WriteAllText($receiptPath,($receipt|ConvertTo-Json -Depth 8),[Text.UTF8Encoding]::new($false))}
 function Step([string]$Name,[scriptblock]$Body){
   $receipt.steps[$Name]='RUNNING';Save

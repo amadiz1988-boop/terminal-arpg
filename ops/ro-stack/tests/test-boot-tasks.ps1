@@ -637,6 +637,7 @@ try{
     Require (Test-Path -LiteralPath (Join-Path $fx_runRoot "$($x.id)-state.json")) 'NO_STATE_BACKUP'
     Require ($x.r.next_step -eq 'VERIFY_ON_DEMAND_AND_REBOOT_PER_REPORT') 'NEXT'
     Require ($x.r.preflight.caller_session -eq 1 -and $x.r.preflight.char_session -eq 1) 'PREFLIGHT_FACTS'
+    Require ($x.r.preflight.char_pid -gt 0 -and $x.r.preflight.login_pid -gt 0 -and $x.r.preflight.map_pid -gt 0) 'PREFLIGHT_PIDS'
     Require (@(Get-ChildItem -LiteralPath $fx_runRoot -Filter "$($x.id)-*-signal-*").Count -eq 0) 'SIGNAL_RESULT_FILES_LEFT'
     Require (@(Get-ChildItem -LiteralPath $fx_runRoot -Filter "$($x.id)-*-probe-*").Count -eq 0) 'PROBE_RESULT_FILES_LEFT'
     Require ($x.out -like '*RESULT=PASS*' -and $x.out -like '*SERVERS=login=UP*') ('OUT:'+$x.out)
