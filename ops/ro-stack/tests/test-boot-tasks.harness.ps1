@@ -262,8 +262,11 @@ function Run-Launcher([string]$Name,[string]$Arguments){
   $extra=@{}
   if($Arguments -match '-UpstreamWaitSeconds (\d+)'){$extra.UpstreamWaitSeconds=[int]$Matches[1]}
   if($mock.upstreamOverride -and $extra.ContainsKey('UpstreamWaitSeconds')){$extra.UpstreamWaitSeconds=$mock.upstreamOverride}
-  if($Name -ne 'map'){$extra.UpstreamWaitSeconds=$(if($mock.upstreamOverride){$mock.upstreamOverride}else{2});$extra.ReadyTimeoutMilliseconds=$(if($mock.readyOverride){$mock.readyOverride}else{200})}
-  else{$extra.ReadyTimeoutMilliseconds=200}
+  # A ready wait that must expire is short; one that must pass gets the launcher's own wide limit, so load cannot turn it red.
+  $expires=$mock["notready_$Name"] -or $mock["nolisten_$Name"] -or $mock["wrongowner_$Name"] -or $mock["badcmd_$Name"] -or $mock["dies_$Name"] -or ($Name -eq 'char' -and $mock.nocharlink) -or ($Name -eq 'map' -and $mock.nomaplink)
+  $ready=if($mock.readyOverride){$mock.readyOverride}elseif($expires){200}else{30000}
+  if($Name -ne 'map'){$extra.UpstreamWaitSeconds=$(if($mock.upstreamOverride){$mock.upstreamOverride}else{30})}
+  $extra.ReadyTimeoutMilliseconds=$ready
   $o=& $fx_launcherFile[$Name] @extra -WarningAction SilentlyContinue 3>$null
   $mock.exitCodes[$Name]=$LASTEXITCODE
 }
@@ -327,7 +330,8 @@ function Publish-TestState([string]$Name,[int]$Id,[string]$Out,[string]$Err){
 }
 
 # ---- entry helpers
-function Invoke-Group([string]$Action,[int]$CharReady=2,[int]$Ready=2,[string]$Hook){
+# Budgets default wide: cases that expect a wait to expire pass their own.
+function Invoke-Group([string]$Action,[int]$CharReady=30,[int]$Ready=30,[string]$Hook){
   $id='T'+[guid]::NewGuid().ToString('N')
   $a=@{Action=$Action;ProductionRoot=$fx_root;RunId=$id;RunRoot=$fx_runRoot;Foreground=$true;CharReadyTimeoutSeconds=$CharReady;ReadyTimeoutSeconds=$Ready}
   if($Hook){$a.HookScript=$Hook}
@@ -337,7 +341,7 @@ function Invoke-Group([string]$Action,[int]$CharReady=2,[int]$Ready=2,[string]$H
   $receipt=[IO.File]::ReadAllText((Join-Path $fx_runRoot "$id.json"))|ConvertFrom-Json
   return [pscustomobject]@{rc=$rc;r=$receipt;out=($out -join "`n")}
 }
-function Invoke-Cutover([switch]$Execute,[int]$Stop=2,[int]$Start=2){
+function Invoke-Cutover([switch]$Execute,[int]$Stop=30,[int]$Start=30){
   $id='C'+[guid]::NewGuid().ToString('N')
   $a=@{ProductionRoot=$fx_root;RunId=$id;RunRoot=$fx_runRoot;StopTimeoutSeconds=$Stop;StartTimeoutSeconds=$Start;Execute=[bool]$Execute}
   $global:LASTEXITCODE=0

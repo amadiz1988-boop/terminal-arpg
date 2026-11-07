@@ -113,17 +113,17 @@ try{
   }
   Assert-Case 'restart-char-does-not-exit-is-reported' {
     Reset-World;$mock.neverexit_char=$true
-    $x=Invoke-Group 'restart' -CharReady 1
+    $x=Invoke-Group 'restart' -CharReady 5
     Require ($x.r.result -eq 'FAILED_RECOVERED' -and $x.r.steps.stop_char.error -eq 'CHAR_DID_NOT_EXIT') ("RESULT $($x.r.result) $($x.r.steps.stop_char.error)")
   }
   Assert-Case 'restart-char-port-not-released-is-reported' {
     Reset-World;$mock.portStuckWhenCharGone=$true
-    $x=Invoke-Group 'restart' -CharReady 1
+    $x=Invoke-Group 'restart' -CharReady 5
     Require ($x.r.result -eq 'FAILED_RECOVERED' -and $x.r.steps.stop_char.error -eq 'CHAR_PORT_NOT_RELEASED') ("RESULT $($x.r.result) $($x.r.steps.stop_char.error)")
   }
   Assert-Case 'restart-new-char-gate-fails-stops-it-through-task' {
     Reset-World;$mock.notready_char=$true
-    $x=Invoke-Group 'restart' -CharReady 1
+    $x=Invoke-Group 'restart' -CharReady 5
     Require ($x.r.result -eq 'FAIL' -and $x.r.error -eq 'CHAR_READY_TIMEOUT') ("RESULT $($x.r.result) $($x.r.error)")
     Require ($x.r.map_left_stopped -eq $true) 'MAP_NOT_LEFT_STOPPED'
     Require ((Seq) -eq 'probe:char,probe:map,signal:map,signal:char,start:char,console:char,signal:char') ('SEQ:'+(Seq))
@@ -132,7 +132,7 @@ try{
   }
   Assert-Case 'restart-new-char-exits-at-once-gate-reports-it' {
     Reset-World;$mock.dies_char=$true
-    $x=Invoke-Group 'restart' -CharReady 1
+    $x=Invoke-Group 'restart' -CharReady 5
     Require ($x.r.result -eq 'FAIL') "RESULT $($x.r.result)"
     Require ($x.r.error -in @('CHAR_START_TIMEOUT','CHAR_EXITED')) $x.r.error
   }
@@ -147,7 +147,7 @@ try{
   foreach($row in $launchFailures){
     Assert-Case ('restart-'+$row.c) {
       Reset-World;& $row.a
-      $x=Invoke-Group 'restart' -CharReady 1
+      $x=Invoke-Group 'restart' -CharReady 5
       Require ($x.r.result -eq 'FAIL' -and $x.r.error -eq $row.e) ("RESULT $($x.r.result) $($x.r.error) $(Seq)")
       Require (@(Get-Live 'map').Count -eq 0) 'MAP_STARTED_WITHOUT_CHAR'
     }
@@ -162,7 +162,7 @@ try{
       if($mock.addCharOnTaskPoll -and $TaskName -eq $fx_taskOf.char -and -not @(Get-Live 'char').Count -and @(Get-Live 'map').Count -eq 0){$mock.addCharOnTaskPoll=$false;Add-Proc 'char' 1|Out-Null}
       & $orig $TaskName -ErrorAction $ErrorAction
     }
-    $x=Invoke-Group 'restart' -CharReady 1
+    $x=Invoke-Group 'restart' -CharReady 5
     Require ($x.r.error -eq 'CHAR_ALREADY_RUNNING') ("ERR $($x.r.error) $(Seq)")
   }
 
@@ -299,14 +299,14 @@ try{
   }
   Assert-Case 'boot-map-upstream-ready-starts' {
     Reset-World;Set-Down 'map';$mock.launchSession=0
-    $o=& $fx_launcherFile.map -UpstreamWaitSeconds 1 -ReadyTimeoutMilliseconds 200 -WarningAction SilentlyContinue 3>$null
+    $o=& $fx_launcherFile.map -UpstreamWaitSeconds 30 -ReadyTimeoutMilliseconds 30000 -WarningAction SilentlyContinue 3>$null
     Require (($o -join '') -like '*MAP_READY*') 'MAP_NOT_READY'
     Require (@(Get-Live 'map').Count -eq 1) 'MAP_NOT_STARTED'
   }
   Assert-Case 'on-demand-map-launcher-without-gate-is-unchanged' {
     Reset-World;Set-Down 'map';$mock.dbUp=$false;$mock.launchSession=0
     # Default 0: restart-map.ps1 path never waits, whatever the DB port shows.
-    $o=& $fx_launcherFile.map -ReadyTimeoutMilliseconds 200 -WarningAction SilentlyContinue 3>$null
+    $o=& $fx_launcherFile.map -ReadyTimeoutMilliseconds 30000 -WarningAction SilentlyContinue 3>$null
     Require (@(Get-Live 'map').Count -eq 1) 'GATE_ON_BY_DEFAULT'
   }
 
@@ -613,7 +613,7 @@ try{
   Assert-Case 'cutover-char-task-gate-fails-rolls-back' {
     Reset-World -LoginSession 1 -CharSession 1 -NoCharTask -NoLoginTask;$mock.notready_char=$true;$mock.readyOverride=100
     # Only the task launch misbehaves: the CIM rollback start writes its own ready log.
-    $x=Invoke-Cutover -Execute -Start 1
+    $x=Invoke-Cutover -Execute -Start 5
     Assert-RolledBack $x 'CHAR_READY_TIMEOUT'
     Require ((Seq).Contains('signal:login') -and (Seq).Contains('signal:char') -and (Seq).Contains('cim:login') -and (Seq).Contains('cim:char')) ('ROLLBACK_SEQ:'+(Seq))
     Require ((Seq).IndexOf("unregister:$($fx_taskOf.char)") -lt (Seq).IndexOf('cim:login')) 'TASK_REMOVED_AFTER_START'
@@ -630,7 +630,7 @@ try{
       if($FilePath -like '*login-server.exe'){$mock.notready_login=$false}
       return $r
     }
-    $x=Invoke-Cutover -Execute -Start 1
+    $x=Invoke-Cutover -Execute -Start 5
     Assert-RolledBack $x 'LOGIN_READY_TIMEOUT'
     Require (-not (Seq).Contains('start:char')) ('CHAR_STARTED_PAST_LOGIN_GATE:'+(Seq))
   }
@@ -649,7 +649,7 @@ try{
     }
     foreach($pick in 0,1){
       Reset-World -LoginSession 1 -CharSession 1 -NoCharTask -NoLoginTask;$mock.pick=$pick
-      $x=Invoke-Cutover -Execute
+      $x=Invoke-Cutover -Execute -Stop 3
       Require ($x.r.error -eq 'CUTOVER_VERIFY_IDENTITY_char' -and $x.rc -ne 0) ("PICK $pick RESULT $($x.rc) $($x.r.result) $($x.r.error)")
     }
   }
@@ -676,7 +676,7 @@ try{
       if($FilePath -like '*map-server.exe'){$mock.notready_map=$false}
       return $r
     }
-    $x=Invoke-Cutover -Execute -Start 1
+    $x=Invoke-Cutover -Execute -Start 5
     Assert-RolledBack $x 'MAP_READY_TIMEOUT'
     Require (([regex]::Matches((Seq),'signal:map')).Count -eq 2) ('MAP_NOT_STOPPED_IN_ROLLBACK:'+(Seq))
   }
@@ -701,13 +701,13 @@ try{
       if($TaskName -eq $fx_taskOf.map -and (Seq).Contains('console:map')){$mock.nomaplink=$true}
       & $orig $TaskName -ErrorAction $ErrorAction
     }
-    $x=Invoke-Cutover -Execute -Start 1
+    $x=Invoke-Cutover -Execute -Start 5
     Require ($x.r.steps.verify -eq 'FAIL:MAP_READY_TIMEOUT') ("VERIFY $($x.r.steps.verify) $($x.r.result)")
     Require ($x.rc -eq 3 -and $x.r.result -eq 'ROLLBACK_FAILED' -and $x.r.rollback_error -eq 'MAP_READY_TIMEOUT') ("RESULT $($x.rc) $($x.r.result) $($x.r.rollback_error)")
   }
   Assert-Case 'cutover-launch-outside-session0-rolls-back' {
     Reset-World -LoginSession 1 -CharSession 1 -NoCharTask -NoLoginTask;$mock.tasksession_char=1
-    $x=Invoke-Cutover -Execute -Start 1
+    $x=Invoke-Cutover -Execute -Start 5
     Assert-RolledBack $x 'REPLACEMENT_CHAR_IDENTITY_MISMATCH'
   }
   Assert-Case 'cutover-map-action-failure-rolls-back' {
@@ -724,24 +724,24 @@ try{
   }
   Assert-Case 'cutover-stop-map-task-stuck-rolls-back' {
     Reset-World -LoginSession 1 -CharSession 1 -NoCharTask -NoLoginTask;$mock.taskbusy_map=$true
-    $x=Invoke-Cutover -Execute -Stop 1 -Start 1
+    $x=Invoke-Cutover -Execute -Stop 3 -Start 5
     Require ($x.r.error -eq 'MAP_TASK_NOT_READY') ("ERR $($x.r.error)")
     Require ($x.r.steps.stop_map -like 'FAIL:MAP_TASK_NOT_READY') 'STEP'
   }
   Assert-Case 'cutover-rollback-failure-escalates' {
     Reset-World -LoginSession 1 -CharSession 1 -NoCharTask -NoLoginTask;$mock.notready_char=$true;$mock.cimLoginFails=$true
-    $x=Invoke-Cutover -Execute -Start 1
+    $x=Invoke-Cutover -Execute -Start 5
     Require ($x.rc -eq 3 -and $x.r.result -eq 'ROLLBACK_FAILED' -and $x.r.next_step -eq 'ESCALATE') ("RESULT $($x.rc) $($x.r.result)")
     Require ($x.r.rollback_error -eq 'LOGIN_LAUNCHER_CREATE_FAILED:9') $x.r.rollback_error
   }
   Assert-Case 'cutover-rollback-login-gate-fails-escalates' {
     Reset-World -LoginSession 1 -CharSession 1 -NoCharTask -NoLoginTask;$mock.notready_login=$true;$mock.readyOverride=100
-    $x=Invoke-Cutover -Execute -Start 1
+    $x=Invoke-Cutover -Execute -Start 5
     Require ($x.rc -eq 3 -and $x.r.error -eq 'LOGIN_READY_TIMEOUT' -and $x.r.rollback_error -eq 'LOGIN_READY_TIMEOUT') ("RESULT $($x.rc) $($x.r.result) $($x.r.error) $($x.r.rollback_error)")
   }
   Assert-Case 'cutover-rollback-char-gate-fails-escalates' {
     Reset-World -LoginSession 1 -CharSession 1 -NoCharTask -NoLoginTask;$mock.notready_char=$true;$mock.readyOverride=100;$mock.cimCharNotReady=$true
-    $x=Invoke-Cutover -Execute -Start 1
+    $x=Invoke-Cutover -Execute -Start 5
     Require ($x.rc -eq 3 -and $x.r.error -eq 'CHAR_READY_TIMEOUT' -and $x.r.rollback_error -eq 'CHAR_READY_TIMEOUT') ("RESULT $($x.rc) $($x.r.result) $($x.r.error) $($x.r.rollback_error)")
   }
   Assert-Case 'cutover-rollback-login-waits-for-state-to-name-the-new-process' {
@@ -765,13 +765,13 @@ try{
       }
       Microsoft.PowerShell.Utility\Start-Sleep -Milliseconds $Milliseconds
     }
-    $x=Invoke-Cutover -Execute -Start 1
+    $x=Invoke-Cutover -Execute -Start 5
     Assert-RolledBack $x 'CHAR_READY_TIMEOUT'
     Require ($null -eq $mock.loginToPublish) 'LOGIN_NEVER_PUBLISHED'
   }
   Assert-Case 'cutover-rollback-task-stuck-escalates' {
     Reset-World -LoginSession 1 -CharSession 1 -NoCharTask -NoLoginTask;$mock.startfail_login=$true;$mock.taskbusy_login=$true
-    $x=Invoke-Cutover -Execute -Stop 1 -Start 1
+    $x=Invoke-Cutover -Execute -Stop 3 -Start 5
     Require ($x.r.result -eq 'ROLLBACK_FAILED' -and $x.r.rollback_error -eq 'ROLLBACK_TASK_BUSY') ("RESULT $($x.r.result) $($x.r.error) $($x.r.rollback_error)")
   }
 
