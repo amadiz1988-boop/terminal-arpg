@@ -246,10 +246,11 @@ async function draconiaShowcases(layout, ids, heroes) {
   const base = await loadAuctionJson('draconia', 'npcs/draconia-manifest.json'), extra = await loadOptionalJson('draconia-r4', 'npcs/draconia-manifest-r4.json');
   const batch = await loadOptionalJson('lobby-batch25', 'npcs/lobby-batch25-manifest-r2.json'), batch2 = await loadOptionalJson('lobby-batch2', 'npcs/lobby-batch2-manifest.json');
   const lucky = await loadOptionalJson('lobby-lucky-gods', 'npcs/lobby-lucky-gods-manifest.json');
-  return npcShowcases(layout, ids, {base, extra, batch, batch2, lucky, heroes});
+  const xian = await loadOptionalJson('lobby-xian', 'npcs/lobby-xian-manifest.json');
+  return npcShowcases(layout, ids, {base, extra, batch, batch2, lucky, heroes, xian});
 }
-function npcShowcases(layout, ids, {base, extra, batch, batch2, lucky, heroes}) {
-  const npcs = [...[base, extra].flatMap(manifest => Array.isArray(manifest?.npcs) ? manifest.npcs : []), ...[batch, batch2].flatMap(manifest => Array.isArray(manifest?.npcs) ? manifest.npcs : []), ...(Array.isArray(lucky?.npcs) ? lucky.npcs : []), ...(Array.isArray(heroes?.npcs) ? heroes.npcs : [])];
+function npcShowcases(layout, ids, {base, extra, batch, batch2, lucky, heroes, xian}) {
+  const npcs = [...[base, extra].flatMap(manifest => Array.isArray(manifest?.npcs) ? manifest.npcs : []), ...[batch, batch2].flatMap(manifest => Array.isArray(manifest?.npcs) ? manifest.npcs : []), ...(Array.isArray(lucky?.npcs) ? lucky.npcs : []), ...(Array.isArray(heroes?.npcs) ? heroes.npcs : []), ...(Array.isArray(xian?.npcs) ? xian.npcs : [])];
   return ids.flatMap(id => {
     const entries = npcs.filter(item => canonicalId(item?.id) === id);
     // The layout's displayNames are the one place a player-facing name is set (the private manifests are never edited and carry the English working name).

@@ -210,8 +210,8 @@ describe('what the registry does with data that does not fit (fed as data)', () 
   });
   it('a member listed in two groups stays in the first; a malformed group is dropped alone', async () => {
     const layout = served[LAYOUT_URL] as Layout;
-    layout.lobbyGroups[1].members.push('freyja:v1');
-    layout.lobbyGroups[2].label = '' as string;
+    layout.lobbyGroups[2].members.push('freyja:v1');
+    layout.lobbyGroups[3].label = '' as string;
     const groups = await groupsOf();
     expect(groups.find(([id]) => id === 'culture:east')![1]).not.toContain('freyja:v1');
     expect(groups.find(([id]) => id === 'culture:norse')![1]).toContain('freyja:v1');

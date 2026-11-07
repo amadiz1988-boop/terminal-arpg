@@ -11,15 +11,15 @@ const layout = JSON.parse(readFileSync(new URL('../../ops/ro-stack/dashboard/lob
 const record = JSON.parse(readFileSync(new URL('../../docs/project-control/world-tree-auction-v1-private-assets.json', import.meta.url), 'utf8')) as {files: {path: string, bytes: number, sha256: string}[]};
 const shows = posters(root);
 
-it('every showcase poster (46 guardians, 3 beauty, 1 Dracolina) has a thumbnail in the layout and in the record, and the posters themselves stay', () => {
-  assert.equal(shows.length, 50);
+it('every showcase poster (47 guardians, 3 beauty, 1 Dracolina) has a thumbnail in the layout and in the record, and the posters themselves stay', () => {
+  assert.equal(shows.length, 51);
   for (const show of shows) {
     assert.equal(layout.thumbs[show.id], thumbPath(show.id), show.id);
     assert.ok(record.files.some(row => row.path === show.thumb), show.id + ' is in the record');
     assert.ok(record.files.some(row => row.path === show.poster), show.id + ' poster stays in the record');
   }
   assert.deepEqual(Object.keys(layout.thumbs).sort((a, b) => a.localeCompare(b)), shows.map(show => show.id).sort((a, b) => a.localeCompare(b)), 'no thumbnail entry without a poster');
-  assert.equal(record.files.filter(row => row.path.startsWith('npcs/thumbs/')).length, 50);
+  assert.equal(record.files.filter(row => row.path.startsWith('npcs/thumbs/')).length, 51);
 });
 
 it('each thumbnail decodes as an 88x56 WebP within the byte limit', async () => {
