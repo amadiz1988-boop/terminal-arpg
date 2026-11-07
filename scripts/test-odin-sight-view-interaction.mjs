@@ -7,7 +7,8 @@ import {ATLAS, MOB, SELF, STAGE, createWorld, mob, pc} from './fixtures/odin-sig
 const near = (actual, expected, label) => assert.ok(Math.abs(actual - expected) < 1e-6, `${label}: ${actual} != ${expected}`);
 const opened = async options => { const w = createWorld(options); w.view.setActive(true); await w.tick(); return w; };
 const CELL = STAGE.pxPerCell;
-const groundX = cells => cells * CELL, groundY = cells => STAGE.feet - cells * CELL;
+const {Y_SCALE} = globalThis.roOdinGround;
+const groundX = cells => cells * CELL, groundY = cells => STAGE.feet - cells * CELL * Y_SCALE;
 
 test('interaction: a monster attacking the player faces it with the Entity.js:634-697 machine, plays attack, then stands', async () => {
   const w = await opened();

@@ -388,15 +388,112 @@ test('store: a walk to its own cell is over at once; a monster seen late catches
   w.ev({e:'mv',id:MOB,at:2500,fx:97,fy:100,tx:97,ty:110,t0:2500});
   near(w.session.view(2500).entities.find(entity => entity.id === MOB).y, 100, 'on time, from its start');
 });
-const lazyTable = (...args) => {
+const alone = (fixture, ...args) => {
   const inherited = process.execArgv.flatMap((arg, i, all) => arg === '--import' ? [arg, all[i + 1]] : []);
-  const run = spawnSync(process.execPath, [...inherited, fileURLToPath(new URL('./fixtures/odin-sight-view-lazy-table.mjs', import.meta.url)), ...args], {encoding:'utf8', timeout:20000, windowsHide:true});
+  const run = spawnSync(process.execPath, [...inherited, fileURLToPath(new URL(`./fixtures/${fixture}`, import.meta.url)), ...args], {encoding:'utf8', timeout:20000, windowsHide:true});
   assert.equal(run.status, 0, run.stderr.slice(-300));
   return JSON.parse(run.stdout.trim().split('\n').at(-1));
 };
+const lazyTable = (...args) => alone('odin-sight-view-lazy-table.mjs', ...args);
 test('rule 4: the skill table waits for the first frame; a cue before it plays nothing, a cue after it plays', () => {
   assert.deepEqual(lazyTable(), {atImport:false, beforeAnyFrame:false, cueWithNoTable:0, afterFrame:true, cueWithTable:2, unhandled:[]});
 });
 test('rule 4: a table that cannot load costs the skill actions only: nothing unhandled, the body still stands', () => {
   assert.deepEqual(lazyTable('fail'), {atImport:false, beforeAnyFrame:false, cueWithNoTable:0, afterFrame:false, cueWithTable:0, unhandled:[]});
+});
+
+// R2: ground and entities on one camera (MapRenderer.js:328 to Map/Ground.js:76,:83 and EntityRender.js:92). The ground is the truth: odin-ground.js project.
+const {project} = globalThis.roOdinGround;
+const COS_40 = 0.766044443; // odin-ground.js:8, the ground's tilt: the one number here that does not come from the module, so a change to it shows
+const FOOT = ATLAS.monsters[1002].actions.stand.rects[0][0];
+for (const [dx, dy] of [[0, 2], [0, 7], [0, -2], [0, -7], [3, 0], [-4, 7]]) test(`ground: at ${dx},${dy} cells the body, its shadow and a PC's mark stand on the ground's cell`, () => {
+  const canvases = [];
+  const {entity, frame} = bare(ATLAS.monsters[1002], {canvases});
+  const at = project(dx, dy, 17.5), feetY = 18 + at.y;
+  near(at.y, -dy * 17.5 * COS_40, 'the ground itself');
+  near(at.x, dx * 17.5, 'x has no tilt');
+  const rows = frame(1, [entity(1, 0, 0, 'pc'), entity(2, dx, dy), entity(30, dx, dy, 'pc')], {pxPerCell:17.5, heroShadow:true}).filter(row => row.draw);
+  const [shadow, mark] = canvases, body = rows.find(row => row.draw[0].image).draw;
+  const shadows = rows.filter(row => row.draw[0] === shadow).map(row => row.draw);
+  assert.equal(shadows.length, 3, 'the player, the monster and the PC each on one');
+  for (const [, x, y, w, h] of shadows.filter(([, x, y, w, h]) => Math.abs(x + w / 2) > 1e-9 || Math.abs(y + h / 2 - 18) > 1e-9)) { near(x + w / 2, at.x, 'shadow x'); near(y + h / 2, feetY, 'shadow y'); }
+  near(body[5] + FOOT[4] * .5, at.x, 'body x');
+  near(body[6] + FOOT[5] * .5, feetY, 'body y');
+  const [, mx, my] = rows.find(row => row.draw[0] === mark).draw;
+  near(mx + 9 * .5, at.x, 'mark x');
+  near(my + (6 + 9) * .5, feetY, 'mark y');
+});
+test('ground: the sprite stays a billboard: the tilt moves it, it does not squash it', () => {
+  const {entity, frame} = bare(ATLAS.monsters[1002]);
+  const body = frame(1, [entity(1, 0, 0, 'pc'), entity(2, 1, 5)], {pxPerCell:17.5}).find(row => row.draw?.[0].image).draw;
+  assert.deepEqual([body[7] / body[3], body[8] / body[4]], [.5, .5]);
+});
+test('ground: whatever the ground projects is what the view follows, x and y: no second copy of it', () => {
+  const real = globalThis.roOdinGround, {entity, frame} = bare(ATLAS.monsters[1002]);
+  globalThis.roOdinGround = {project: (dx, dy, cell) => ({x:dx * cell * 2, y:-dy * cell * .5})};
+  try {
+    const body = frame(1, [entity(1, 0, 0, 'pc'), entity(2, 3, 4)], {pxPerCell:10}).find(row => row.draw?.[0].image).draw;
+    near(body[5] + FOOT[4] * 10 / 35, 60, 'x');
+    near(body[6] + FOOT[5] * 10 / 35, 18 - 20, 'y');
+  } finally { globalThis.roOdinGround = real; }
+});
+test('ground: rule 4: the view brings no ground of its own; before it is there a frame paints the player and throws nothing', () => {
+  assert.deepEqual(alone('odin-sight-view-no-ground.mjs'), {atImport:false, thrown:null, heroes:2, drawnWithout:0, dirAfter:2, feetOffProject:0});
+});
+
+// R2 M54: every source of a change to the draw order, each alone. The still scene skips the sort (a case of this project), so each of these has to reach it by itself.
+const sortsOf = fn => {
+  const sort = Array.prototype.sort;
+  let sorts = 0;
+  Array.prototype.sort = function (...args) { if (this[0]?.identity) sorts += 1; return sort.apply(this, args); };
+  try { fn(); } finally { Array.prototype.sort = sort; }
+  return sorts;
+};
+const cellsOf = rows => rows.filter(row => row.draw?.[0].image).map(row => Math.round((row.draw[5] + FOOT[4]) / 35));
+const orderWorld = () => {
+  const world = bare(ATLAS.monsters[1002]), {entity} = world;
+  return {...world, me:entity(1, 0, 20, 'pc'), a:entity(2, 1, 5), b:entity(3, 2, 3)};
+};
+for (const [source, next, order] of [
+  ['added, nothing else', w => [w.me, w.a, w.b, w.entity(4, 3, 9)], [3, 1, 2]],
+  ['removed, nothing else', w => [w.me, w.a], [1]],
+  ['a new body on another id, the count the same', w => [w.me, w.a, w.entity(4, 3, 9)], [3, 1]],
+  ['a new body on the same id, the count the same', w => [w.me, w.a, w.entity(3, 3, 9)], [3, 1]],
+  ['the first listed is the new one: the rest are not looked at', w => [w.entity(4, 3, 9), w.me, w.a], [3, 1]],
+]) test(`order: ${source} sorts on that frame`, () => {
+  const w = orderWorld();
+  w.frame(1, [w.me, w.a, w.b]);
+  let drawn = null;
+  assert.equal(sortsOf(() => { drawn = w.frame(2, next(w)).slice(); }), 1);
+  assert.deepEqual(cellsOf(drawn), order);
+});
+test('order: a change of row alone sorts by the third frame, and after it there is nothing left to do', () => {
+  const w = orderWorld();
+  w.frame(1, [w.me, w.a, w.b]);
+  const moved = {...w.a, y:1};
+  let drawn = null;
+  const sorts = sortsOf(() => { for (let t = 2; t <= 4; t += 1) drawn = w.frame(t, [w.me, moved, w.b]).slice(); });
+  assert.equal(sorts, 1);
+  assert.deepEqual(cellsOf(drawn), [2, 1]);
+  assert.equal(sortsOf(() => { for (let t = 5; t <= 11; t += 1) w.frame(t, [w.me, moved, w.b]); }), 0);
+});
+test('order: a change of row while nobody could be drawn still reaches the order when they are back', () => {
+  const w = orderWorld();
+  w.frame(1, [w.me, w.a, w.b]);
+  w.frame(2, [w.a, w.b]); // no self: the blocked lane draws nobody
+  const moved = {...w.a, y:1};
+  let drawn = null;
+  assert.equal(sortsOf(() => { for (let t = 3; t <= 5; t += 1) drawn = w.frame(t, [w.me, moved, w.b]).slice(); }), 1);
+  assert.deepEqual(cellsOf(drawn), [2, 1]);
+});
+test('order: after reset the same bodies are new again and are sorted at once', () => {
+  const w = orderWorld();
+  w.frame(1, [w.me, w.a, w.b]);
+  w.view.reset();
+  assert.equal(sortsOf(() => { w.frame(2, [w.me, w.a, w.b]); }), 1);
+});
+for (const [what, change] of [['x', {x:9}], ['fading', {opacity:.5}], ['a dead action', {action:'die'}], ['a new look', {cls:1003}]]) test(`order: ${what} alone does not reorder and does not sort`, () => {
+  const w = orderWorld();
+  w.frame(1, [w.me, w.a, w.b]);
+  assert.equal(sortsOf(() => { for (let t = 2; t <= 7; t += 1) w.frame(t, [w.me, {...w.a, ...change}, w.b]); }), 0);
 });

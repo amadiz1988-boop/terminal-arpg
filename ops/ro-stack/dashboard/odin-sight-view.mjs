@@ -2,7 +2,8 @@
 // Presentation only: no RAF, timer, fetch or DOM read; the shell calls draw with its clock, and cues only record what the next frame shows.
 // Legacy 00018f7: scale Renderer/SpriteRenderer.js:96, Renderer/Entity/EntityView.js:270; shadow EntityRender.js:371; order Renderer/EntityManager.js:307,:437-442;
 // motion Engine/MapEngine/Entity.js:700,:870-878,:2820-2826; skill Entity.js:1547,:1600-1616 (ZC_NOTIFY_SKILL, hook :3035-3036); end of an action EntityRender.js:1044-1049;
-// walk frames EntityRender.js:979-1017 (odin-combat-scene monsterFrame); a reused GID Entity.js:393-397.
+// walk frames EntityRender.js:979-1017 (odin-combat-scene monsterFrame); a reused GID Entity.js:393-397;
+// ground and entities on one camera MapRenderer.js:328 (Map/Ground.js:76,:83, EntityRender.js:92): here that camera is odin-ground.js project, the sprite itself stays a billboard.
 import { liveOdinCue, monsterFrame } from './odin-combat-scene.mjs';
 import { lookTo } from './odin-entities.js';
 
@@ -205,11 +206,14 @@ export function createOdinSightView({monsterOf, imageOf, makeCanvas = defaultCan
       askSkillTables();
       const entities = view.entities, selfId = view.selfId;
       const self = entities.find(entity => entity.id === selfId);
+      // The ground's own projection, read per frame from its classic script (index.html, before the eye): importing it here would make it part of app.js's boot import (ROBROWSER-MAP rule 4).
+      // It is linear, so one call covers every entity with no object per entity. No ground, no sight: there is no scale to stand on, and no second copy of it here.
+      const cell = globalThis.roOdinGround?.project(1, 1, pxPerCell);
       // Nobody to look at (a blocked lane): a turn is of its moment, Legacy turns on the packet or not at all.
-      if (!self) { turns.length = 0; paintHero(odinSpriteScale(pxPerCell, null)); return; }
+      if (!self || !cell) { turns.length = 0; paintHero(odinSpriteScale(pxPerCell, null)); return; }
       const list = ordered(entities);
       applyTurns(entities);
-      const screenX = entity => (entity.x - self.x) * pxPerCell, screenY = entity => feet - (entity.y - self.y) * pxPerCell;
+      const screenX = entity => (entity.x - self.x) * cell.x, screenY = entity => feet + (entity.y - self.y) * cell.y;
       ctx.save();
       ctx.imageSmoothingEnabled = false;
       // All shadows first: a neighbour's never lands on a body (EntityRender.js:372-383 zIndex -1).

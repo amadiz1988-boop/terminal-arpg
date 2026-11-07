@@ -638,6 +638,14 @@
     "kind": "前端需要"
   },
   {
+    "path": "odin-state-cues.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-state-tables.generated.js",
+    "kind": "前端需要"
+  },
+  {
     "path": "original-minimap.js",
     "kind": "前端需要"
   },

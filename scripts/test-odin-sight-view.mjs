@@ -7,7 +7,8 @@ import {ATLAS, MOB, SELF, STAGE, createWorld, mob, pc} from './fixtures/odin-sig
 const near = (actual, expected, label) => assert.ok(Math.abs(actual - expected) < 1e-6, `${label}: ${actual} != ${expected}`);
 const opened = async options => { const w = createWorld(options); w.view.setActive(true); await w.tick(); return w; };
 const CELL = STAGE.pxPerCell;
-const groundX = cells => cells * CELL, groundY = cells => STAGE.feet - cells * CELL;
+const {Y_SCALE} = globalThis.roOdinGround;
+const groundX = cells => cells * CELL, groundY = cells => STAGE.feet - cells * CELL * Y_SCALE;
 
 // Durations by hand: 4 straight = 4 cells; 3,3 = 3 + 3*.414 = 4.242; 5,2 = 5 + 2*.414 = 5.828 (:434 straight*speed + diag*speed*1.414).
 for (const [name, dx, dy, cells] of [['straight', 4, 0, 4], ['diagonal', 3, 3, 4.242], ['mixed', 5, 2, 5.828]]) for (const spd of [150, 100]) {
@@ -148,7 +149,7 @@ test('4 shadows are all painted before any body, under the monster they belong t
   const firstBody = Math.min(...w.mobs().map(m => m.index));
   assert.equal(w.shadows().length, 2);
   assert.ok(lastShadow < firstBody);
-  assert.deepEqual(w.shadows().map(s => [s.x, s.y]).sort((a, b) => a[0] - b[0]), [[-CELL, STAGE.feet + CELL], [CELL, STAGE.feet - CELL]]);
+  assert.deepEqual(w.shadows().map(s => [s.x, s.y]).sort((a, b) => a[0] - b[0]), [[-CELL, STAGE.feet + CELL * Y_SCALE], [CELL, STAGE.feet - CELL * Y_SCALE]]);
 });
 test('4 textures are made once however many frames, and a canvas with no context costs nothing', async () => {
   const w = await opened();
