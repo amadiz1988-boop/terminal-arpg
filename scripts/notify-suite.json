@@ -144,6 +144,8 @@
     "scripts/test-g211-odin-audio-w4-wiring.mjs",
     "scripts/test-g211-odin-sight-mutations.mjs",
     "scripts/test-g211-odin-sight-wiring.mjs",
+    "scripts/test-g211-odin-skill-cues.mjs",
+    "scripts/test-g211-odin-skill-legacy-diff.mjs",
     "scripts/test-g211-odin-state-cues-legacy.mjs",
     "scripts/test-g211-odin-state-cues.mjs",
     "scripts/test-g211-p-stat-0.mjs",

@@ -626,6 +626,14 @@
     "kind": "前端需要"
   },
   {
+    "path": "odin-skill-cues.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-skill-tables.generated.js",
+    "kind": "前端需要"
+  },
+  {
     "path": "odin-state-cues.mjs",
     "kind": "前端需要"
   },

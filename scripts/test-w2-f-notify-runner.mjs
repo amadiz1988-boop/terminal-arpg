@@ -82,9 +82,23 @@ test('Odin scene and private monster asset tests have both scheduling and explic
   }
 });
 
+test('Odin skill cue data-layer test has both scheduling and explicit registration', () => {
+  const registry = readNotifyRegistry();
+  const file = 'scripts/test-g211-odin-skill-cues.mjs';
+  assert.equal(stages.flat().filter(arg => arg === file).length, 1);
+  assert.equal(registry.added.filter(arg => arg === file).length, 1);
+});
+
 test('Odin state cue data-layer test has both scheduling and explicit registration', () => {
   const registry = readNotifyRegistry();
   const file = 'scripts/test-g211-odin-state-cues.mjs';
+  assert.equal(stages.flat().filter(arg => arg === file).length, 1);
+  assert.equal(registry.added.filter(arg => arg === file).length, 1);
+});
+
+test('Odin skill cue Legacy differential test has both scheduling and explicit registration', () => {
+  const registry = readNotifyRegistry();
+  const file = 'scripts/test-g211-odin-skill-legacy-diff.mjs';
   assert.equal(stages.flat().filter(arg => arg === file).length, 1);
   assert.equal(registry.added.filter(arg => arg === file).length, 1);
 });
