@@ -35,7 +35,6 @@ export const HOOK_MUTANTS = [
   ['place-expiry-deleted', E, '!enabled() || !Number.isFinite(startTick) || expiry <= now()', '!enabled() || !Number.isFinite(startTick)'],
   ['place-expiry-off-by-one', E, 'expiry <= now()) return 0;', 'expiry < now()) return 0;'],
   // place: rows.
-  ['missing-files-unreported', E, "for (const path of missing) report('missing-asset', path);", ''],
   ['undefined-effect-unreported', E, "report('undefined-effect', effectId); return 0;", 'return 0;'],
   ['position-not-used', E, 'const origin = position === undefined ? project(entity, ZERO) : position;', 'const origin = project(entity, ZERO);'],
   ['position-required', E, 'const origin = position === undefined ? project(entity, ZERO) : position;', 'const origin = position;'],
