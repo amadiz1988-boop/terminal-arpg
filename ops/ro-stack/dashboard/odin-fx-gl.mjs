@@ -58,12 +58,13 @@
     return mesh;
   }
 
+  const MESH_TRIES = 3;
   function create({ makeCanvas, diagnose = () => {}, maxBytes = Infinity, pinned = () => false, onEvict = () => {}, onLost = () => {}, onRestored = () => {} } = {}) {
     let canvas = null, gl = null, enabled = false, destroyed = false, lost = false, created = false, blend = [];
     let program = null, buffer = null, vao = null, viewport, color, sampler;
     let usedBytes = 0, bound = null, dirty = false, sceneWidth = 0, sceneHeight = 0;
     // RBL Effects/Cylinder.js:393 builds its program when the first cylinder needs it; a session that never draws one holds none.
-    let cylinder = null, onCylinder = false, boundMesh = null, cylinderWidth = 0, cylinderHeight = 0;
+    let cylinder = null, onCylinder = false, boundMesh = null, cylinderWidth = 0, cylinderHeight = 0, meshFailures = 0;
     const meshes = new Map(), textures = new Map(), vertices = new Float32Array(16), lastColor = new Float32Array(4);
     // RBL Renderer/SpriteRenderer.js:41-79,85-94,107-110 (uniform/blend/texture caches; :101-104 still sends colour/size/offset): state that did not change between quads is not sent again.
     let srcBlend = -1, dstBlend = -1, stateSent = false;
@@ -97,7 +98,7 @@
       canvas.addEventListener?.('webglcontextrestored', contextRestored);
     }
 
-    function forgetSent() { sceneWidth = sceneHeight = cylinderWidth = cylinderHeight = 0; stateSent = false; srcBlend = dstBlend = -1; }
+    function forgetSent() { sceneWidth = sceneHeight = cylinderWidth = cylinderHeight = 0; stateSent = false; srcBlend = dstBlend = -1; meshFailures = 0; }
     // RBL Renderer/Renderer.js:147-148,190-197,218. Every handle died with the context, so nothing is deleted: the next prepare/upload rebuilds them.
     function contextLost(event) {
       event.preventDefault?.();
@@ -184,6 +185,8 @@
       const key = `${total}|${sides}|${repeat}`;
       let found = meshes.get(key);
       if (found) return found;
+      // Not in RBL: a GPU that refuses the program would otherwise compile it again on the cue thread for every cylinder until the eye closes.
+      if (meshFailures >= MESH_TRIES) return null;
       let made = null;
       try {
         if (!cylinder) {
@@ -205,7 +208,7 @@
       } catch (error) {
         if (made?.buffer) { gl.deleteBuffer(made.buffer); counts.buffersDeleted++; }
         if (made?.vao) gl.deleteVertexArray(made.vao);
-        if (!gl.isContextLost()) diagnose('webgl2', error.message);
+        if (!gl.isContextLost()) { meshFailures++; diagnose('webgl2', error.message); }
         return null;
       } finally { restoreSprite(); }
     }

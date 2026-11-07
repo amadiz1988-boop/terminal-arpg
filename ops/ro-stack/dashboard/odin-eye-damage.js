@@ -55,6 +55,57 @@
       if (!held) damageHolds.add(anchor.held = { x: p.x, y: p.y, map: live.map });
       return anchor;
     }
+    // A frame's lookup, the same rules as projectDamage into scratch: no object, closure or string built, as RBL reads the position it keeps (Effects/Cylinder.js:116).
+    const frameSpot = { x: 0, y: 0 }, selfCell = { x: 0, y: 0 }, actorCell = { x: 0, y: 0 }, actorKeys = new Map();
+    function positionOf(key) { try { return source.position(key); } catch { return null; } }
+    function readCell(out, x, y) {
+      if (!finite(x) || !finite(y)) return false;
+      out.x = Number(x); out.y = Number(y);
+      return true;
+    }
+    function recordOf(list, id) {
+      if (!Array.isArray(list)) return null;
+      for (let n = 0; n < list.length; n++) if (Number(list[n].id) === id) return list[n];
+      return null;
+    }
+    // Built once per actor; 256 is far past what one view holds, and the only cost of forgetting one is one string.
+    function actorKey(kind, id) {
+      const slot = kind === 'monster' ? id : -id;
+      let key = actorKeys.get(slot);
+      if (key === undefined) {
+        if (actorKeys.size >= 256) actorKeys.clear();
+        actorKeys.set(slot, key = `${kind}:${id}`);
+      }
+      return key;
+    }
+    function actorInto(kind, record, id) {
+      const p = positionOf(actorKey(kind, id)) ?? record;
+      return readCell(actorCell, p.x, p.y) ? actorCell : null;
+    }
+    // Only a frame of an open, visible eye asks, about an entity or a hold that already projected when it was placed.
+    function trackFx(target) {
+      const live = safe(source.live);
+      if (!live) return null;
+      const own = positionOf('self'), fromLive = own === null || own === undefined;
+      if (!readCell(selfCell, fromLive ? live.playerX : own.x, fromLive ? live.playerY : own.y)) return null;
+      const observed = safe(source.observed) !== false;
+      let cell = null;
+      if (damageHolds.has(target)) cell = observed && target.map === live.map ? target : null;
+      else {
+        const id = Number(target), selfId = safe(source.selfId);
+        if (finite(selfId) && id === Number(selfId)) cell = selfCell;
+        else if (observed) {
+          let record = recordOf(live.monsters, id);
+          if (record) cell = actorInto('monster', record, id);
+          else if ((record = recordOf(live.players, id))) cell = actorInto('player', record, id);
+        }
+      }
+      if (!cell) return null;
+      const f = st.field;
+      frameSpot.x = f.win.x / ZM + (cell.x - selfCell.x) * CELL;
+      frameSpot.y = f.win.y / ZM + FEET - (cell.y - selfCell.y) * CELL;
+      return frameSpot;
+    }
     // A ground effect has a cell and no actor: it is held exactly as a hit's position is, so the camera still moves under it.
     function holdGround(position) {
       const p = point(position), live = safe(source.live);
@@ -63,16 +114,26 @@
       damageHolds.add(held);
       return held;
     }
-    function projectFx(entity, offset, held) {
+    function projectFx(entity, offset, held, frame) {
+      if (frame) return trackFx(held ?? entity);
       const p = projectDamage(held ?? entity, offset);
       return p && { x: p.x / ZM, y: p.y / ZM, held: held ?? p.held };
+    }
+    // Only the eye knows the map. RBL Renderer/MapRenderer.js:240,288 frees on every map load; a frame is the first this eye can see one.
+    let fxMap;
+    function syncFxMap(fx) {
+      const map = safe(source.live)?.map;
+      if (map === undefined || map === null || map === fxMap) return;
+      fxMap = map; fx?.leaveMap(map);
     }
     // The last argument is a cell { x, y } (returns the count) or { position, until, persistent } (returns { count, token } for stop).
     function placeEffect(fx, id, entity, tick, related, last) {
       const named = last !== null && typeof last === 'object' && !('x' in last), position = named ? last.position : last;
       if (!st.opened || !visible() || st.destroyed || !fx) return named ? { count: 0, token: null } : 0;
-      const origin = position === undefined || position === null ? undefined : projectFx(null, GROUND, holdGround(position));
-      return named ? fx.hold(id, entity, tick, related, origin, last.until, last.persistent) : fx.spawn(id, entity, tick, related, origin);
+      const given = position !== undefined && position !== null, origin = given ? projectFx(null, GROUND, holdGround(position)) : undefined;
+      // RBL EffectManager.js:675,:703-705 uses a given position whatever the row; attachedEntity only decides whether it is copied. Engine/MapEngine/Skill.js:142: caster + cell draws on the cell.
+      const owner = given ? null : entity;
+      return named ? fx.hold(id, owner, tick, related, origin, last.until, last.persistent) : fx.spawn(id, owner, tick, related, origin);
     }
     function hideDamage() {
       if (!st.damage) return;
@@ -88,7 +149,7 @@
       st.damage.style.maskSize = st.damage.style.webkitMaskSize = '100% 100%';
       st.damage.style.maskRepeat = st.damage.style.webkitMaskRepeat = 'no-repeat';
     }
-    return { prepareDamage, projectDamage, projectFx, placeEffect, hideDamage, damageMask };
+    return { prepareDamage, projectDamage, projectFx, placeEffect, syncFxMap, hideDamage, damageMask };
   }
   root.roOdinEyeDamage = Object.freeze({ create });
 })(typeof globalThis === 'object' ? globalThis : this);

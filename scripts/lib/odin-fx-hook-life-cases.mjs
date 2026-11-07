@@ -1,10 +1,11 @@
 // Second half of the FX-HOOK cases of scripts/test-g211-fx-eye.mjs: ground positions, the closed-eye invariant, GL failures and the performance gate (user ruling 11/06: simulation only).
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { settled, customData, assertBalanced, sprite, image, typedGl, realData } from './odin-fx-fixture.mjs';
+import { settled, customData, assertBalanced, sprite, image } from './odin-fx-fixture.mjs';
 import { ZOOM, CELL, near, ring, rows, host, aged, named, hookCase } from './odin-fx-hook-cases.mjs';
+import { registerHookLegacyCases } from './odin-fx-hook-legacy-cases.mjs';
 
 export function registerHookLifeCases(behavior = hookCase) {
+  registerHookLegacyCases(behavior);
   // Rule: position goes all the way to the projection; an actor is only followed when there is one.
   behavior('FX hook a ground position with no entity draws at that cell for both call forms', async mount => {
     const { h, c, feet } = host(mount);
@@ -46,15 +47,11 @@ export function registerHookLifeCases(behavior = hookCase) {
     h.step(1);
     assert.equal(c.draws.length, draws, 'a ground effect stays on its own map');
   });
-  behavior('FX hook an attached row with an entity and a position follows the entity', async mount => {
-    const { h, c, feet } = host(mount);
-    h.eye.effect(12, 20, h.now(), false, { position: { x: 105, y: 98 }, until: h.now() + 3000 });
-    await settled(); h.step(1);
-    near([c.draws[0].x, c.draws[0].y], [feet().x, feet().y], 'attached wins');
-    c.draws.length = 0;
+  behavior('FX hook an undefined entity with a position draws on the cell', async mount => {
+    const { h, c } = host(mount);
     const cell = h.eye.projectDamage(20, [4, -3, 0]);
     h.eye.effect(12, undefined, h.now(), false, { position: { x: 105, y: 98 }, until: h.now() + 3000 });
-    h.step(1);
+    await settled(); h.step(1);
     near([c.draws.at(-1).x, c.draws.at(-1).y], [cell.x / ZOOM, cell.y / ZOOM], 'no entity at all: the cell');
   });
   behavior('FX hook a cylinder off the scene or without its actor draws nothing and still expires', async mount => {
@@ -329,48 +326,6 @@ export function registerHookLifeCases(behavior = hookCase) {
     return reads;
   }
   const ONCE = ['createTexture', 'createBuffer', 'createProgram', 'createShader', 'createVertexArray', 'compileShader', 'linkProgram', 'texImage2D', 'bufferData'];
-  // The engine under a silent double, as the frame guard in odin-fx-shared-gl-cases: the eye's own frame and the recording double allocate for their own reasons.
-  behavior('FX hook performance: frames with a persistent cylinder build no Map table, promise, array copy or typed array', async () => {
-    let guarding = false, clock = 1000, cylinders = 0;
-    const counts = {}, restore = [], gpu = typedGl({ quiet: () => guarding });
-    const strip = gpu.gl.drawArrays;
-    gpu.gl.TRIANGLES = 4000;
-    gpu.gl.drawArrays = (mode, first, count) => { if (mode === gpu.gl.TRIANGLES) cylinders++; else strip(mode, first, count); };
-    const fx = globalThis.roOdinFxEngine.create({ data: realData, now: () => clock, random: () => .5, requestIdle: () => {}, selfId: () => 10, cell: CELL,
-      makeCanvas: () => ({ width: 1, height: 1, getContext: kind => kind === 'webgl2' ? gpu.gl : null }), loadImage: url => image(url),
-      project: entity => ({ x: 50, y: 50, held: { entity } }) });
-    const watched = (proto, name, only = () => true) => {
-      const raw = proto[name];
-      proto[name] = function (...args) { if (guarding && only(args)) counts[name] = (counts[name] ?? 0) + 1; return raw.apply(this, args); };
-      restore.push(() => { proto[name] = raw; });
-    };
-    for (const name of ['clear', 'set', 'delete']) watched(Map.prototype, name);
-    for (const name of ['map', 'filter', 'splice', 'slice', 'concat', 'flat', 'flatMap']) watched(Array.prototype, name);
-    watched(Array.prototype, 'push', ([value]) => !!value?.owner);
-    watched(Promise.prototype, 'then');
-    const RealFloat32Array = globalThis.Float32Array;
-    try {
-      fx.preload(); await settled();
-      const run = () => { clock += 16; fx.update(clock, 400, 400); fx.draw(true); fx.draw(false); };
-      const made = fx.hold(12, 20, clock, false, undefined, undefined, true);
-      await settled();
-      for (let n = 0; n < 5; n++) { run(); await settled(); }
-      const cue = n => ({ kind: 'hit', eventId: 'e' + n, entity: 20, damage: 120, t: clock, segment: 0, hand: 0, facts: { ty: 10, tk: 'mob', s: 10, t: 20, skl: 0 } });
-      globalThis.Float32Array = new Proxy(RealFloat32Array, { construct(target, args) { if (guarding) counts.Float32Array = (counts.Float32Array ?? 0) + 1; return new target(...args); } });
-      for (let n = 0; n < 3; n++) {
-        fx.onCue(cue(n));
-        guarding = true;
-        const before = cylinders;
-        for (let f = 0; f < 30; f++) run();
-        guarding = false;
-        assert.equal(cylinders - before, 30, 'one cylinder draw in every guarded frame');
-      }
-      assert.ok(gpu.quietDraws.count > 0, 'the guarded frames drew the hits as well');
-      assert.equal(fx.stats().active, 1, 'the hits retired and the cylinder stayed');
-      assert.deepEqual(counts, {});
-      assert.equal(fx.stop(made.token), 1);
-    } finally { guarding = false; globalThis.Float32Array = RealFloat32Array; for (const undo of restore) undo(); fx.destroy(); }
-  });
   for (const [phase, animate] of [['opening', true], ['steady', false]]) behavior(`FX hook performance ${phase}: a persistent cylinder adds one draw and no creation, layout read or allocation`, async mount => {
     const scenes = [false, true].map(() => { const { h, c } = host(mount, { open: false, numbers: false }); h.eye.open(animate); h.step(1); return { h, c, reads: counters(h) }; });
     await settled();
@@ -403,24 +358,6 @@ export function registerHookLifeCases(behavior = hookCase) {
       assert.equal(scene.h.frames.size, 0, `scene ${index}: rAF stopped`);
     });
     for (const scene of scenes) { for (let n = 0; n < 5; n++) scene.h.step(16); assert.equal(orderedDraws(scene), closing[scenes.indexOf(scene)][0]); }
-  });
-  behavior('FX hook the per-frame cylinder path holds no literal, closure or allocation in its source', async () => {
-    const source = file => readFileSync(new URL(`../../ops/ro-stack/dashboard/${file}`, import.meta.url), 'utf8');
-    const body = (text, name) => {
-      const start = text.indexOf(`function ${name}(`);
-      assert.ok(start >= 0, name);
-      let depth = 0, at = text.indexOf('{', start);
-      const open = at;
-      for (; at < text.length; at++) {
-        if (text[at] === '{') depth++;
-        if (text[at] === '}' && --depth === 0) break;
-      }
-      return text.slice(open + 1, at).replace(/\/\/.*$/gm, '');
-    };
-    const forbidden = /\bnew\b|=>|\.\.\.|\[\s*\]|[=(,]\s*\[|[=(,]\s*\{|\.(?:map|filter|slice|concat|splice|flat|flatMap|from|keys|values|entries)\(|`/;
-    for (const [file, names] of [['odin-fx-engine.mjs', ['cylinderFrame', 'turn', 'update']], ['odin-fx-gl.mjs', ['drawCylinder', 'paint']]]) {
-      for (const name of names) assert.doesNotMatch(body(source(file), name), forbidden, `${name} allocates`);
-    }
   });
   behavior('FX hook a real image load gives the cylinder its texture and a missing one drops it', async mount => {
     const requests = [];

@@ -277,10 +277,11 @@ export function registerHookCases(behavior = hookCase) {
     assert.equal(h.eye.effect(12, 20, Number.NaN), 0, 'a tick that is no number');
     assert.equal(h.eye.effect(12, 20, h.now() - 5000), 0, 'too old to start');
     assert.equal(h.eye.effect(12, 20, h.now() - 4999), 1, 'still inside the default');
-    await settled(); h.step(4999);
-    assert.ok(c.draws.length > 0);
+    await settled(); h.step(5000);
+    assert.ok(c.draws.length > 0, 'still drawn at five seconds (RBL EffectManager.js:547 tick > endTick)');
+    assert.ok(h.stats().effects.some(effect => effect.effectId === 12));
     h.step(1);
-    assert.ok(h.stats().effects.every(effect => effect.effectId !== 12), 'gone at five seconds');
+    assert.ok(h.stats().effects.every(effect => effect.effectId !== 12), 'gone on the next tick');
   });
   behavior('FX hook ids outside the scope keep undefined-effect and return nothing', async mount => {
     const h = mount();
@@ -304,10 +305,12 @@ export function registerHookCases(behavior = hookCase) {
     assert.equal(h.eye.effect(1, 20), 1, 'effect 1 keeps its 2D row and only that row');
     assert.equal(h.eye.effect(800, 20), 0, 'a 2D row elsewhere stays out');
     assert.equal(h.eye.effect(801, 20), 0);
-    assert.deepEqual(h.sounds, []);
+    assert.deepEqual(h.sounds.map(sound => sound.wav), ['effect/skip'], 'not drawn, still heard (RBL EffectManager.js:725-742 before :791)');
+    h.sounds.length = 0;
     for (const id of [802, 803, 804]) assert.equal(h.eye.effect(id, 20), 0, `${id}`);
     assert.deepEqual(h.diagnoses.filter(([code]) => code === 'secondary-position-required').map(([, id]) => id), [802, 803, 804]);
-    assert.deepEqual(h.sounds, [], 'its sound is not played either');
+    assert.deepEqual(h.sounds.map(sound => sound.wav), ['effect/skip'], 'its sound plays: RBL makes up the second position, this API draws nothing');
+    assert.equal(h.stats().effects.filter(effect => effect.effectId > 801).length, 0, 'and no instance');
   });
   behavior('FX hook duplicate is bounded as before for every row', async mount => {
     const h = mount({ data: customData({ 800: [{ wav: 'a', duplicate: -1 }], 801: [{ wav: 'b', duplicate: 5000 }], 802: [{ wav: 'c', duplicate: 0 }] }) });
@@ -331,7 +334,8 @@ export function registerHookCases(behavior = hookCase) {
     assert.deepEqual(h.sounds.map(sound => sound.wav), ['hit4'], 'random .5 rounds up in 3..4');
     h.sounds.length = 0;
     h.eye.effect(803, 20); h.eye.effect(804, 20);
-    assert.deepEqual(h.sounds, [], 'a row with neither a sound nor a known type does nothing');
+    assert.deepEqual(h.sounds.map(sound => sound.wav), ['effect/skip'], 'a row with neither a sound nor a known type does nothing; an unknown type with a sound still sounds');
+    h.sounds.length = 0;
     h.eye.effect(805, 20);
     assert.deepEqual(h.sounds.map(({ when }) => when), [start, start + 200], 'the default gap between duplicates');
     assert.equal(h.stats().active, 0, 'sound is not an instance');
@@ -355,12 +359,12 @@ export function registerHookCases(behavior = hookCase) {
   behavior('FX hook until ends the effect at that tick', async mount => {
     const { h, c } = host(mount);
     const until = h.now() + 800;
-    await aged(h, 12, 799, { until });
-    assert.equal(c.draws.length, 1);
+    await aged(h, 12, 800, { until });
+    assert.equal(c.draws.length, 1, 'the end tick still draws (RBL EffectManager.js:547, Effects/Cylinder.js:370)');
     assert.equal(h.stats().active, 1);
     h.step(1);
-    assert.equal(h.stats().active, 0, 'until reached');
-    assert.equal(c.draws.length, 1, 'no draw at until');
+    assert.equal(h.stats().active, 0, 'past until');
+    assert.equal(c.draws.length, 1, 'no draw past until');
     assert.equal(h.stats().gl.references, 0, 'references back');
   });
   behavior('FX hook until outlives the five second default', async mount => {
@@ -368,7 +372,7 @@ export function registerHookCases(behavior = hookCase) {
     const until = h.now() + 7000;
     await aged(h, 12, 6000, { until });
     assert.equal(c.draws.length, 1, 'alive past five seconds');
-    h.step(999);
+    h.step(1000);
     assert.equal(h.stats().active, 1);
     h.step(1);
     assert.equal(h.stats().active, 0);
@@ -481,14 +485,14 @@ export function registerHookCases(behavior = hookCase) {
     await settled();
     assert.deepEqual(h.stats().effects.map(effect => [effect.start, effect.end]), [[start, start + 300]]);
     assert.deepEqual(h.sounds.map(sound => sound.when), [start + 20]);
-    h.step(299);
-    assert.deepEqual(h.stats().effects.map(effect => effect.start), [start]);
+    h.step(300);
+    assert.deepEqual(h.stats().effects.map(effect => effect.start), [start], 'the end tick is still the first run');
     assert.equal(h.sounds.length, 1);
     h.step(1);
     assert.deepEqual(h.stats().effects.map(effect => [effect.start, effect.end]), [[start + 300, start + 600]]);
     assert.deepEqual(h.sounds.map(sound => sound.when), [start + 20, start + 320], 'the sound replays with the effect (RBL EffectManager.js:725)');
     assert.deepEqual(h.sounds.map(sound => sound.wav), ['effect/loop', 'effect/loop']);
-    h.step(1000);
+    h.step(999);
     assert.deepEqual(h.stats().effects.map(effect => [effect.start, effect.end]), [[start + 1200, start + 1500]], 'a long gap skips what it missed');
     assert.equal(h.sounds.length, 3, 'and plays once');
     assert.equal(h.sounds.at(-1).when, start + 1220);
@@ -499,7 +503,7 @@ export function registerHookCases(behavior = hookCase) {
     const start = h.now();
     h.eye.effect(800, 20, start, false, { persistent: true, until: start + 750 });
     await settled();
-    h.step(300);
+    h.step(301);
     assert.deepEqual(h.stats().effects.map(effect => effect.end), [start + 600]);
     h.step(300);
     assert.deepEqual(h.stats().effects.map(effect => effect.end), [start + 750], 'the last run is cut');
@@ -514,7 +518,7 @@ export function registerHookCases(behavior = hookCase) {
     h.eye.effect(12, 20, start, false, { persistent: true });
     await settled();
     assert.deepEqual(h.stats().effects.map(effect => effect.end), [start + 5000]);
-    h.step(5000);
+    h.step(5001);
     assert.deepEqual(h.stats().effects.map(effect => effect.end), [start + 10000]);
   });
   behavior('FX hook persistent accepts an old start and a stale start plays on', async mount => {
@@ -530,20 +534,20 @@ export function registerHookCases(behavior = hookCase) {
     const { h } = host(mount, { data });
     const start = h.now();
     h.eye.effect(318, 20);
-    await settled(); h.step(300);
+    await settled(); h.step(301);
     assert.equal(h.stats().active, 0, 'nothing could ever stop a repeat with no token');
     const held = h.eye.effect(318, 20, h.now(), false, {});
     h.eye.effect(319, 20, h.now(), false, { persistent: true });
-    h.step(300);
+    h.step(301);
     assert.equal(h.stats().active, 1, 'repeat: true loops; repeat: false ends');
     assert.equal(h.eye.stop(held.token), 1);
     assert.ok(start < h.now());
   });
-  behavior('FX hook a random sound keeps its roll on a typed row and across replays', async mount => {
+  behavior('FX hook a random sound on a typed row plays at every run', async mount => {
     const { h } = host(mount, { data: rows(ring({ duration: 300, wav: 'hit%d', rand: [3, 4] })) });
     h.eye.effect(800, 20, h.now(), false, { persistent: true });
-    await settled(); h.step(300);
-    assert.deepEqual(h.sounds.map(sound => sound.wav), ['hit4', 'hit4']);
+    await settled(); h.step(301);
+    assert.deepEqual(h.sounds.map(sound => sound.wav), ['hit4', 'hit4'], 'the fixture rolls .5 both times; the roll itself is in the Legacy cases');
   });
   behavior('FX hook a sound left over from the last opening stays void after reopening', async mount => {
     const { h } = host(mount);

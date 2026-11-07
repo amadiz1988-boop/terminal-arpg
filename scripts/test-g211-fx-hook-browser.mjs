@@ -31,13 +31,24 @@ async function openPage(browser) {
     }
     const queue = new Map();
     let serial = 0;
-    const state = { clock: 1000, fill: '#fff', sounds: [], loaded: 0 };
-    const loadImage = () => { const c = makeCanvas(16, 16), g = c.getContext('2d'); g.fillStyle = state.fill; g.fillRect(0, 0, 16, 16); state.loaded++; return c; };
-    const data = { ...globalThis.roOdinFxData, effects: { ...globalThis.roOdinFxData.effects,
-      900: [{ type: 'CYLINDER', textureName: 'ring_yellow', attachedEntity: true, bottomSize: 2, topSize: 2, height: 4, duration: 10000, blendMode: 2 }] } };
+    const state = { clock: 1000, fill: '#fff', split: false, map: 'prt_fild08', sounds: [], loaded: 0 };
+    const CLEAR = '/fixture/clear.png';
+    const loadImage = url => {
+      state.loaded++;
+      // A texel with colour and no alpha: only ImageData keeps it, a canvas premultiplies it away.
+      if (url === CLEAR) { const pixels = new ImageData(16, 16); pixels.data.fill(255); for (let n = 3; n < pixels.data.length; n += 4) pixels.data[n] = 0; return pixels; }
+      const c = makeCanvas(16, 16), g = c.getContext('2d');
+      g.fillStyle = state.split ? '#f00' : state.fill; g.fillRect(0, 0, 16, 16);
+      if (state.split) { g.fillStyle = '#00f'; g.fillRect(8, 0, 8, 16); }
+      return c;
+    };
+    const tube = { type: 'CYLINDER', textureName: 'ring_yellow', attachedEntity: true, bottomSize: 2, topSize: 2, height: 4, duration: 10000, blendMode: 2 };
+    const data = { ...globalThis.roOdinFxData, assets: { ...globalThis.roOdinFxData.assets, 'data/texture/effect/clearglass.tga': CLEAR }, effects: { ...globalThis.roOdinFxData.effects,
+      900: [tube], 901: [{ ...tube, angleX: 45 }], 902: [{ ...tube, angleX: -90, fixedPerspective: true, posZ: 1.5 }],
+      903: [{ ...tube, blendMode: 8 }, { ...tube, textureName: 'clearglass', blendMode: 1 }] } };
     const eye = roOdinEye.mount({ document, window: document.querySelector('.combat-window'), log: document.querySelector('#log'), button: document.querySelector('#toggle'), storage: null,
       requestAnimationFrame: fn => { queue.set(++serial, fn); counts.raf++; return serial; }, cancelAnimationFrame: id => queue.delete(id), now: () => state.clock, selfId: () => 10, makeCanvas,
-      live: () => ({ map: 'prt_fild08', playerX: 100, playerY: 100, monsters: [{ id: 20, classId: 1002, x: 101, y: 100 }], players: [] }),
+      live: () => ({ map: state.map, playerX: 100, playerY: 100, monsters: [{ id: 20, classId: 1002, x: 101, y: 100 }], players: [] }),
       playEffect: (wav, when, valid) => state.sounds.push({ wav, when, valid }),
       fx: { data, loadImage, random: () => .5 } });
     const layer = () => document.querySelector('.odin-eye-fx');
@@ -54,9 +65,22 @@ async function openPage(browser) {
       return { painted, left, right, top, bottom, width: c.width, height: c.height };
     }
     const step = ms => { state.clock += ms; const due = [...queue.values()]; queue.clear(); for (const fn of due) fn(); };
+    // Red and blue either side of a column, and the brightest colour anywhere, from the frame just drawn.
+    function colours(middle, gap) {
+      const c = layer(), gl = context(), pixels = new Uint8Array(c.width * c.height * 4), out = { left: [0, 0], right: [0, 0], brightest: 0 };
+      gl.readPixels(0, 0, c.width, c.height, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+      for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) {
+        const at = (y * c.width + x) * 4;
+        out.brightest = Math.max(out.brightest, pixels[at], pixels[at + 1], pixels[at + 2]);
+        if (!pixels[at + 3]) continue;
+        const side = x < middle - gap ? out.left : x > middle + gap ? out.right : null;
+        if (side) { side[0] += pixels[at]; side[1] += pixels[at + 2]; }
+      }
+      return out;
+    }
     globalThis.f = { eye, state, counts, queue, step, box, context, layer, stats: () => eye.fxStats(),
       feet: () => { const p = eye.projectDamage(20, [0, 0, 0]); return { x: p.x / 2, y: p.y / 2 }; },
-      stepBox: ms => { step(ms); return box(); }, now: () => state.clock };
+      stepBox: ms => { step(ms); return box(); }, stepColours: (ms, middle, gap) => { step(ms); return colours(middle, gap); }, now: () => state.clock };
   });
   return { page, errors };
 }
@@ -108,14 +132,14 @@ behavior('FX hook browser bottom and top size the cone the right way round', () 
   nearly(seen.box.top / scale, seen.feet.y - 6 * CELL, 'far side of the top ring, 4 cells up');
 }));
 behavior('FX hook browser until ends the effect on its own', () => withEye(async page => {
-  const made = await page.evaluate(() => f.eye.effect(12, 20, f.now(), false, { until: f.now() + 800 }));
+  const made = await page.evaluate(() => f.eye.effect(900, 20, f.now(), false, { until: f.now() + 800 }));
   assert.equal(made.count, 1);
   await loaded(page);
   assert.ok((await page.evaluate(() => f.stepBox(400))).painted > 0, 'alive before until');
-  await page.evaluate(() => f.step(399));
+  assert.ok((await page.evaluate(() => f.stepBox(400))).painted > 0, 'the end tick still draws (RBL EffectManager.js:547, Effects/Cylinder.js:370)');
   const after = await page.evaluate(() => { const box = f.stepBox(1); return { box, active: f.stats().active }; });
   assert.equal(after.active, 0);
-  assert.equal(after.box.painted, 0, 'gone at until with no stop');
+  assert.equal(after.box.painted, 0, 'gone past until with no stop');
 }));
 behavior('FX hook browser persistent stays until stop', () => withEye(async page => {
   const made = await page.evaluate(() => f.eye.effect(900, 20, f.now(), false, { persistent: true }));
@@ -162,6 +186,61 @@ behavior('FX hook browser sprites still draw and rows with repeat and tilt build
   const frames = await page.evaluate(() => { const before = f.counts.drawArrays, one = f.stepBox(50), draws = f.counts.drawArrays - before; return { painted: one.painted, draws, active: f.stats().active }; });
   assert.ok(frames.painted > 0);
   assert.equal(frames.draws, frames.active, 'one draw per instance');
+}));
+// Effects/Cylinder.vs:32-33 multiplies a row vector by the matrix, so each screen axis is a dot with one column; Effects/Cylinder.js:315-347 builds the matrix with gl-matrix. Hand results, in cells:
+// angleX 45: y' - z' = height * (cos + sin) and the ring's own z cancels. Screen up 4 * 1.4142 and nothing below the feet.
+behavior('FX hook browser angleX turns the tube as RBL\'s matrix does', () => withEye(async page => {
+  await page.evaluate(() => f.eye.effect(901, 20, f.now(), false, { until: f.now() + 3000 }));
+  await loaded(page);
+  const seen = await page.evaluate(() => ({ box: f.stepBox(100), feet: f.feet() }));
+  const scale = seen.box.width / (390 / ZOOM);
+  assert.ok(seen.box.painted > 0);
+  nearly(seen.box.left / scale, seen.feet.x - 2 * CELL, 'radius 2 on x');
+  nearly(seen.box.right / scale, seen.feet.x + 2 * CELL, 'radius 2 on x');
+  nearly(seen.box.top / scale, seen.feet.y - 4 * Math.SQRT2 * CELL, 'height 4 stretched by the turn');
+  nearly(seen.box.bottom / scale, seen.feet.y, 'nothing below the feet');
+}));
+// Effect 16's shape: angleX -90 then the camera's 60 is a turn of -30. y' - z' = -4 * .3660 - 2 * cos(a) * 1.3660 at the top, +/- 2 * 1.3660 at the bottom, lifted by posZ * cos 60 = .75.
+behavior('FX hook browser angleX with fixedPerspective lands where RBL\'s camera tilt puts it', () => withEye(async page => {
+  await page.evaluate(() => f.eye.effect(902, 20, f.now(), false, { until: f.now() + 3000 }));
+  await loaded(page);
+  const seen = await page.evaluate(() => ({ box: f.stepBox(100), feet: f.feet() }));
+  const scale = seen.box.width / (390 / ZOOM), c = Math.cos(Math.PI / 6), s = .5;
+  assert.ok(seen.box.painted > 0);
+  nearly(seen.box.left / scale, seen.feet.x - 2 * CELL, 'radius 2 on x');
+  nearly(seen.box.right / scale, seen.feet.x + 2 * CELL, 'radius 2 on x');
+  nearly(seen.box.top / scale, seen.feet.y - (.75 + 4 * (c - s) + 2 * (c + s)) * CELL, 'far side of the top ring');
+  nearly(seen.box.bottom / scale, seen.feet.y + (2 * (c + s) - .75) * CELL, 'near side of the bottom ring');
+}));
+// Effects/Cylinder.js:44-81: u runs with the angle, sin(2 pi u) is x, so the first half of the texture is the right of the ring. Effects/Cylinder.js:225-226: u, v follow the three position floats.
+behavior('FX hook browser a texture wraps round the ring from RBL\'s UV', () => withEye(async page => {
+  await page.evaluate(() => { f.state.split = true; f.eye.effect(900, 20, f.now(), false, { until: f.now() + 3000 }); });
+  await loaded(page);
+  const seen = await page.evaluate(() => { const p = f.feet(), width = f.layer().width, scale = width / (390 / 2), colours = f.stepColours(100, p.x * scale, 3 * scale); return { colours }; });
+  const { left, right } = seen.colours;
+  assert.ok(right[0] > 0, 'the first half of the texture, red, on the right');
+  assert.equal(right[1], 0, 'no blue on the right');
+  assert.ok(left[1] > 0, 'the second half, blue, on the left');
+  assert.equal(left[0], 0, 'no red on the left');
+}));
+// Effects/Cylinder.fs:18-30 discards a texel with no alpha whatever its colour. Only a destination factor of zero (blendMode 1) can show the difference: it would black out what is under it.
+behavior('FX hook browser a texel with no alpha is discarded whatever its colour', () => withEye(async page => {
+  await page.evaluate(() => f.eye.effect(903, 20, f.now(), false, { until: f.now() + 3000 }));
+  await loaded(page, 2);
+  const seen = await page.evaluate(() => f.stepColours(100, 0, 0));
+  assert.ok(seen.brightest > 200, `the row under it keeps its colour: ${seen.brightest}`);
+}));
+// MapRenderer.js:240 -> EffectManager.js:451-470.
+behavior('FX hook browser a new map empties the layer, keeps the eye and does not come back', () => withEye(async page => {
+  const made = await page.evaluate(() => f.eye.effect(900, 20, f.now(), false, { persistent: true }));
+  assert.equal(made.count, 1);
+  await loaded(page);
+  assert.ok((await page.evaluate(() => f.stepBox(16))).painted > 0);
+  const away = await page.evaluate(() => { f.state.map = 'other'; const box = f.stepBox(16); return { box, active: f.stats().active, enabled: f.stats().enabled, programs: f.stats().gl.programs }; });
+  assert.equal(away.box.painted, 0);
+  assert.deepEqual([away.active, away.enabled, away.programs >= 1], [0, true, true]);
+  const back = await page.evaluate(() => { f.state.map = 'prt_fild08'; const box = f.stepBox(16); return { box, active: f.stats().active, again: f.eye.effect(900, 20, f.now(), false, { until: f.now() + 1000 }).count }; });
+  assert.deepEqual([back.box.painted, back.active, back.again], [0, 0, 1]);
 }));
 behavior('FX hook browser the button closes everything: no rAF, no draw, no texture, no revival', () => withEye(async page => {
   const made = await page.evaluate(() => f.eye.effect(12, 20, f.now(), false, { persistent: true }));
@@ -212,6 +291,8 @@ behavior('FX hook browser performance: a persistent cylinder adds one draw and b
 
 // M36: what only real pixels can see. The engine and eye decisions die in scripts/test-g211-fx-mutations.mjs, through the fixture's recording GL.
 const self = fileURLToPath(import.meta.url), glFile = 'odin-fx-gl.mjs';
+const TURNED = 'vec3 w = vec3(dot(v, uTurn[0].xyz), dot(v, uTurn[1].xyz), dot(v, uTurn[2].xyz));';
+const TRANSPOSED = 'vec3 w = vec3(dot(v, vec3(uTurn[0].x, uTurn[1].x, uTurn[2].x)), dot(v, vec3(uTurn[0].y, uTurn[1].y, uTurn[2].y)), dot(v, vec3(uTurn[0].z, uTurn[1].z, uTurn[2].z)));';
 const SHADER_MUTANTS = [
   { name: 'vertex-up-flipped', test: 'FX hook browser effect 12 draws at the caster\'s feet and stop empties the next frame', edits: [['uShape.w * vec2(w.x, w.y - w.z)', 'uShape.w * vec2(w.x, w.z - w.y)']] },
   { name: 'vertex-x-flipped', test: 'FX hook browser a ground position with no entity appears at its cell', edits: [['uShape.w * vec2(w.x, w.y - w.z)', 'uShape.w * vec2(-w.x - 8.0, w.y - w.z)']] },
@@ -223,6 +304,13 @@ const SHADER_MUTANTS = [
   { name: 'fragment-black-kept', test: 'FX hook browser black texels are discarded like RBL\'s fragment shader', edits: [[' || all(lessThan(texel.rgb, vec3(0.01)))', '']] },
   { name: 'mesh-program-restore-deleted', test: 'FX hook browser sprites still draw and rows with repeat and tilt build in real GL', edits: [['if (cmd.mesh) return drawCylinder(cmd);\n      if (onCylinder) restoreSprite();', 'if (cmd.mesh) return drawCylinder(cmd);']] },
   { name: 'draw-as-strip', test: 'FX hook browser effect 12 draws at the caster\'s feet and stop empties the next frame', edits: [['gl.drawArrays(gl.TRIANGLES, 0, cmd.mesh.count)', 'gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)']] },
+  { name: 's-ignores-turn', test: 'FX hook browser angleX turns the tube as RBL\'s matrix does', edits: [[TURNED, 'vec3 w = v;']] },
+  { name: 's-ignores-turn-with-tilt', test: 'FX hook browser angleX with fixedPerspective lands where RBL\'s camera tilt puts it', edits: [[TURNED, 'vec3 w = v;']] },
+  { name: 's-turn-transposed', test: 'FX hook browser angleX turns the tube as RBL\'s matrix does', edits: [[TURNED, TRANSPOSED]] },
+  { name: 's-turn-transposed-with-tilt', test: 'FX hook browser angleX with fixedPerspective lands where RBL\'s camera tilt puts it', edits: [[TURNED, TRANSPOSED]] },
+  { name: 's-mesh-uv-offset', test: 'FX hook browser a texture wraps round the ring from RBL\'s UV', edits: [['gl.vertexAttribPointer(uv, 2, gl.FLOAT, false, 20, 12);', 'gl.vertexAttribPointer(uv, 2, gl.FLOAT, false, 20, 0);']] },
+  { name: 's-mesh-position-size', test: 'FX hook browser effect 12 draws at the caster\'s feet and stop empties the next frame', edits: [['gl.vertexAttribPointer(position, 3, gl.FLOAT, false, 20, 0);', 'gl.vertexAttribPointer(position, 2, gl.FLOAT, false, 20, 0);']] },
+  { name: 's-fragment-keeps-transparent', test: 'FX hook browser a texel with no alpha is discarded whatever its colour', edits: [['uColor.a == 0.0 || texel.a == 0.0 || ', 'uColor.a == 0.0 || ']] },
 ];
 function runMutant(mutant) {
   const hook = `

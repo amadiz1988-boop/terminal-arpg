@@ -58,7 +58,7 @@
     }
     const before = [], after = [];
     let destroyed = false, wanted = false, halted = false, generation = 0, dropped = 0, sequence = 0, tokens = 0, frame = -1, width = 1, height = 1, beforeCount = 0, afterCount = 0, anchorCount = 0;
-    let heldBase = null, heldToken = null;
+    let heldBase = null, heldToken = null, updating = false;
     let lastTick = null, passMask = 0, began = false, lastSweep = null, preloaded = false, sweeping = false;
     const enabled = () => !destroyed && !halted && !!gl?.enabled;
     function report(code, detail) {
@@ -81,8 +81,8 @@
     const range = (values, integer = false) => roll(values[0], values[1], integer);
     function projectAt(instance, offset) {
       // A held token denotes the initial world position, NOT cached screen coordinates. The host projects it
-      // again as the camera moves. Attached effects intentionally omit it and follow the current entity.
-      return project(instance.entity, offset, instance.attached ? undefined : instance.held);
+      // again as the camera moves. Attached effects intentionally omit it and follow the current entity. true: a frame's lookup, answered from the host's scratch with nothing built (RBL Effects/Cylinder.js:116 reads the position it keeps).
+      return project(instance.entity, offset, instance.attached ? undefined : instance.held, true);
     }
     // One lookup per anchor per update, no per-point CPU projection (RBL sends the world position as a uniform: Renderer/SpriteRenderer.js:57;
     // EffectManager.js:517-523 only reads it per effect for the distance cull). The top-down view has fixed axes: +x = cell right, +y and +z = cell up.
@@ -90,14 +90,16 @@
     function anchorOf(instance) {
       const held = instance.attached ? null : instance.held, key = held ?? instance.entity;
       for (let n = 0; n < anchorCount; n++) if (anchorKeys[n] === key) return anchorPoints[n];
-      let anchor;
+      let anchor = anchorSpots[anchorCount] ??= { x: 0, y: 0 };
       if (held && heldToken && held.map === heldToken.map) {
-        anchor = anchorSpots[anchorCount] ??= { x: 0, y: 0 };
         anchor.x = heldBase.x + (held.x - heldToken.x) * cell; anchor.y = heldBase.y - (held.y - heldToken.y) * cell;
       } else {
-        anchor = projectAt(instance, ZERO);
-        if (!point(anchor)) anchor = null;
-        else if (held) { heldBase = anchor; heldToken = held; }
+        const seen = projectAt(instance, ZERO);
+        if (!seen) anchor = null;
+        else {
+          anchor.x = seen.x; anchor.y = seen.y;
+          if (held) { heldBase = anchor; heldToken = held; }
+        }
       }
       anchorKeys[anchorCount] = key; anchorPoints[anchorCount++] = anchor;
       return anchor;
@@ -221,7 +223,7 @@
       instance.imageCount = instance.retained = 0;
     }
     function blankInstance() {
-      const instance = { effectId: 0, entity: null, relatedToSelf: false, start: 0, end: 0, hardEnd: 0, d: null, held: null, order: -1, token: 0, cycle: 0, attached: false, mesh: null,
+      const instance = { effectId: 0, entity: null, relatedToSelf: false, start: 0, end: 0, hardEnd: 0, d: null, held: null, order: -1, token: 0, cycle: 0, duplicate: 0, attached: false, mesh: null,
         ready: false, dead: true, failed: false, uploaded: false, str: null, json: null, materials: null, texturePath: '', choice: null, candidate: 0,
         images: [], imageCount: 0, retained: 0, files: [], fileCount: 0, commands: [], commandCount: 0,
         sprite: { posx: new Float64Array(2), posy: new Float64Array(2), posz: new Float64Array(2), offsetx: new Float64Array(2), offsety: new Float64Array(2),
@@ -366,28 +368,32 @@
       let created = 0;
       for (let k = 0; k < definitions.length; k++) {
         const d = definitions[k];
-        // A row with no type is only its sound (RBL EffectManager.js:725-741 runs before the type switch at :796).
-        if (d.type === undefined ? !d.wav : d.type !== 'STR' && d.type !== '3D' && d.type !== 'CYLINDER' && !(String(effectId) === '1' && d.type === '2D')) continue;
+        const typed = d.type === 'STR' || d.type === '3D' || d.type === 'CYLINDER' || (String(effectId) === '1' && d.type === '2D');
+        if (!typed && !d.wav) continue;
         // This API has one known actor position, not an invented secondary target (RBL's +/-5 fallback, Renderer/EffectManager.js:695-696).
-        if (d.fromSrc || d.toSrc) { report('secondary-position-required', effectId); continue; }
+        const secondary = !!(d.fromSrc || d.toSrc);
+        if (secondary && (typed || d.type === undefined)) report('secondary-position-required', effectId);
+        const drawn = typed && !secondary;
         const count = Math.min(999, d.duplicate === -1 ? 999 : Math.max(1, num(d.duplicate, 1)));
         // RBL EffectManager.js:716-721: a row's repeat overrides the caller. A call with no token can never be stopped, so it never loops.
         const loops = !!token && !!(d.repeat ?? persistent);
         for (let n = 0; n < count; n++) {
-          if (d.type === undefined) { sound(d, startTick + num(d.timeBetweenDupli, 200) * n + num(d.delayWav), d.rand ? Math.round(range(d.rand)) : null); continue; }
+          const choice = d.rand ? Math.round(range(d.rand)) : null;
           const start = startTick + num(d.timeBetweenDupli, 200) * n + num(d.delayStart);
           const hardEnd = bounded ? until : loops ? Infinity : startTick + LIMIT.lifetime;
           const duration = d.type !== 'STR' && d.duration > 0 ? d.duration : bounded ? until - start : LIMIT.lifetime;
           const end = Math.min(hardEnd, start + duration);
-          if (start >= end || now() >= (loops ? hardEnd : end)) continue;
+          // RBL EffectManager.js:725-742 plays the sound before the type switch at :791: a row this API cannot draw, or whose life is already over, still sounds.
+          if (!drawn || start >= end || now() > (loops ? hardEnd : end)) {
+            if (d.wav) sound(d, start - num(d.delayStart) + num(d.delayWav), choice);
+            continue;
+          }
           if (active.length >= LIMIT.instances) evict();
           const instance = free.pop() ?? blankInstance();
           instance.effectId = effectId; instance.entity = entity; instance.relatedToSelf = !!relatedToSelf; instance.start = start; instance.end = end;
           instance.hardEnd = hardEnd; instance.d = d; instance.held = origin.held; instance.order = sequence++; instance.dead = false;
-          instance.token = token; instance.cycle = loops ? duration : 0; instance.attached = !!d.attachedEntity && entity !== null && entity !== undefined;
+          instance.token = token; instance.cycle = loops ? duration : 0; instance.duplicate = n; instance.attached = !!d.attachedEntity && entity !== null;
           try {
-            const choice = d.rand ? Math.round(range(d.rand)) : null;
-            instance.choice = choice;
             if (d.wav) sound(d, startTick + num(d.timeBetweenDupli, 200) * n + num(d.delayWav), choice);
             if (d.type === 'STR') selectStr(instance, choice); else if (d.type === 'CYLINDER') prepareCylinder(instance, choice); else prepareSprite(instance, n, choice);
           } catch (error) { retire(instance); throw error; } // The pool and its references survive a broken cue.
@@ -402,12 +408,16 @@
     }
     // A token names one call's instances until they end. Tokens are never reused, so a stale one stops nothing.
     function hold(effectId, entity, startTick, relatedToSelf, position, until, persistent) {
-      const token = ++tokens, count = place(effectId, entity, startTick, relatedToSelf, position, token, until, persistent);
+      const token = ++tokens;
+      let count;
+      // A later row that throws leaves its caller with no token: nothing could ever stop the rows already placed.
+      try { count = place(effectId, entity, startTick, relatedToSelf, position, token, until, persistent); } catch (error) { stop(token); throw error; }
       return { count, token: count ? token : null };
     }
     // RBL Renderer/EffectManager.js:366-367 clears persistent before removing. Here the instance goes at once, so the next frame draws nothing and its references are back.
     function stop(token) {
       if (!(token > 0)) return 0;
+      if (updating) return stopInUpdate(token);
       let kept = 0;
       const total = active.length;
       for (let n = 0; n < total; n++) {
@@ -417,11 +427,26 @@
       active.length = kept;
       return total - kept;
     }
-    // RBL Renderer/EffectManager.js:286-298: the next run is timed from the original schedule, not from the frame that noticed.
+    // A sound played from inside update can ask for a stop; the loop running over the list retires it, at the check right after the replay.
+    function stopInUpdate(token) {
+      let found = 0;
+      for (let n = 0; n < active.length; n++) if (active[n].token === token && !active[n].failed) { active[n].failed = true; found++; }
+      return found;
+    }
+    // RBL Renderer/EffectManager.js:286-298: the next run is timed from the original schedule, not from the frame that noticed. Each run is RBL's re-spam (:322):
+    // an unattached row starts where its owner is now (:687,:705), and the sound's file and the row's random values roll again (:728-732, Effects/Cylinder.js:144).
     function replay(instance, t) {
+      const d = instance.d, gen = generation;
       instance.start += instance.cycle * Math.floor((t - instance.start) / instance.cycle);
       instance.end = Math.min(instance.hardEnd, instance.start + instance.cycle);
-      if (instance.d.wav) sound(instance.d, instance.start + num(instance.d.delayWav), instance.choice);
+      const origin = project(instance.entity, ZERO);
+      if (point(origin)) instance.held = origin.held; // An owner out of sight keeps the last place, as RBL's owner object keeps its position.
+      const choice = d.rand ? Math.round(range(d.rand)) : null;
+      // The effect outlives its sound here: one bad sound must not turn FX off for the session.
+      if (d.wav) { try { sound(d, instance.start + num(d.delayWav), choice); } catch (error) { cueFailed(error); } }
+      if (gen !== generation || d.type === 'STR') return; // A closed eye has nothing to prepare for; a STR keeps the file it loaded, its JSON is not fetched again inside a frame.
+      instance.fileCount = 0; instance.uploaded = false;
+      if (d.type === 'CYLINDER') prepareCylinder(instance, choice); else prepareSprite(instance, instance.duplicate, choice);
     }
     function onCue(cue) {
       const f = cue?.facts;
@@ -539,7 +564,8 @@
       let lift = posY + posZ;
       if (d.fixedPerspective) {
         turn(m, 1, 2, TILT);
-        lift = posZ * TILT_COS - posY * TILT_SIN + (posX || posY ? (posY + posZ) * TILT_SIN : 0);
+        // RBL Effects/Cylinder.js:331-346: with no posZ there is no tilt to work out and `magic` stays posY.
+        lift = posZ ? posZ * TILT_COS - posY * TILT_SIN + (posX || posY ? (posY + posZ) * TILT_SIN : 0) : posY;
       }
       cmd.x = origin.x + cell * posX; cmd.y = origin.y - cell * lift;
       cmd.shape[0] = bottom; cmd.shape[1] = top; cmd.shape[2] = height; cmd.shape[3] = cell;
@@ -629,6 +655,8 @@
         if (done) sweeping = false; else requestIdle(chunk);
       });
     }
+    // RBL EffectManager.js:547, Effects/Cylinder.js:370, ThreeDEffect.js:891: an effect still draws at its end tick and goes on the first tick past it. Effects/StrEffect.js:390 ends a STR at its last key.
+    function over(instance, t, end) { return instance.d.type === 'STR' ? t >= end : t > end; }
     function update(t, sceneWidth, sceneHeight) {
       if (!enabled() || !Number.isFinite(t) || lastTick === t) return;
       lastTick = t;
@@ -639,11 +667,14 @@
       beforeCount = afterCount = 0; passMask = 0; began = false; frame++; anchorCount = 0;
       heldToken = heldBase = null;
       let kept = 0;
+      const gen = generation;
+      updating = true;
       for (let n = 0; n < active.length; n++) {
         const i = active[n];
-        if (i.failed || t >= i.end) {
-          if (i.failed || !i.cycle || t >= i.hardEnd) { retire(i); continue; }
+        if (i.failed || over(i, t, i.end)) {
+          if (i.failed || !i.cycle || over(i, t, i.hardEnd)) { retire(i); continue; }
           replay(i, t);
+          if (gen !== generation) return; // Its sound closed the eye or left the map: the list is already empty and the flag is down.
         }
         i.ready = false;
         for (let c = 0; c < i.commandCount; c++) i.commands[c].visible = false;
@@ -658,6 +689,7 @@
         if (i.failed) { retire(i); continue; }
         active[kept++] = i;
       }
+      updating = false;
       active.length = kept;
       if (!beforeCount && !afterCount) gl.wipe();
     }
@@ -671,13 +703,24 @@
       for (let n = 0; n < count; n++) if (!commands[n].owner.dead) gl.draw(commands[n]);
     }
     function clear() { wanted = false; reset(); gl?.shrink(); }
+    // RBL Renderer/MapRenderer.js:240,288 -> EffectManager.js:451-470: a new map ends every effect, persistent or not, and a sound still waiting goes with it. Files and GL programs stay (Core/MemoryManager.js keeps files across maps).
+    // RBL frees before any packet of the new map; the eye sees the change a frame late, so an effect already placed on the new map stays.
+    function leaveMap(map) {
+      generation++; sweeping = false;
+      let kept = 0;
+      for (let n = 0; n < active.length; n++) {
+        const i = active[n];
+        if (i.held?.map === map) active[kept++] = i; else retire(i);
+      }
+      active.length = kept; beforeCount = afterCount = 0;
+    }
     // One bad frame must not stop the eye or its numbers: FX stays off until the eye next opens or resumes, so a fault cannot repeat every frame.
     function fail(error) { report('frame-error', error?.message); halted = true; clear(); }
     // RBL Renderer/EffectManager.js has no try/catch to follow. One bad cue costs only that cue: the next hit plays as usual.
     function cueFailed(error) { report('frame-error', error?.message); }
     // Also the context-lost path: every handle is already gone and CPU copies reload fresh on restore (RBL Renderer/Renderer.js:190-197).
     function reset() {
-      generation++;
+      generation++; updating = false;
       for (const i of active) release(i);
       active.length = before.length = after.length = free.length = 0;
       beforeCount = afterCount = anchorCount = anchorKeys.length = anchorPoints.length = 0;
@@ -686,7 +729,7 @@
       lastSweep = null; sweeping = false; preloaded = false;
       gl?.clear();
     }
-    return { onCue, spawn, hold, stop, update, draw, clear, fail, cueFailed, preload, get canvas() { return gl?.canvas ?? null; },
+    return { onCue, spawn, hold, stop, leaveMap, update, draw, clear, fail, cueFailed, preload, get canvas() { return gl?.canvas ?? null; },
       destroy() { if (!destroyed) { clear(); destroyed = true; gl?.destroy(); } },
       stats() { return { enabled: enabled(), active: active.length, free: free.length, dropped, evicted: gl?.stats().evicted ?? 0, frame, generation, limits: { ...LIMIT },
         effects: active.map(i => ({ effectId: i.effectId, entity: i.entity, relatedToSelf: i.relatedToSelf,
