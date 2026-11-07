@@ -383,7 +383,7 @@ export const HOOK_MUTANTS = [
   ['effect-persistent-lost', D, 'origin, last.until, last.persistent)', 'origin, last.until, false)'],
   ['effect-named-counts-only', D, 'return named ? fx.hold(id, owner, tick, related, origin, last.until, last.persistent) : fx.spawn(id, owner, tick, related, origin);', 'return fx.spawn(id, owner, tick, related, origin);'],
   // holdGround.
-  ['ground-accepts-bad-cell', D, 'const p = point(position);\n      if (!p) return null;', 'const p = point(position) ?? { x: NaN, y: NaN };'],
+  ['ground-accepts-bad-cell', D, 'if (!p) return null;\n      syncSight();', 'syncSight();'],
   ['ground-accepts-no-world', D, 'if (!ours && !map) return null;', ''],
   ['ground-not-held', D, '      damageHolds.add(held);\n      return held;', '      return held;'],
   ['ground-without-map', D, 'const held = ours ?? { x: p.x, y: p.y, map: map.map };', 'const held = ours ?? { x: p.x, y: p.y, map: null };'],
