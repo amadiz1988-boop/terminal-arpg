@@ -431,6 +431,18 @@ test('declared: with no path a bent walk is one even line, start to end, however
   const middle = slight.values(1135 + 225).find(e => e.id === ID);
   near(middle.x, 102.5, 'slight x'); near(middle.y, 100.95, 'slight y');
 });
+test('declared: only a really straight walk has a first segment: a bend of a hundred-thousandth of a cell is a bend', () => {
+  const store = storeWith(100, 100);
+  // A hair north of the row, then on along the row, to 100.4 and still a hair north: the first waypoint is off the line by about 9e-5 in the cross product.
+  store.apply({ e: 'mv', id: ID, fx: 100, fy: 100, tx: 100, ty: 110, t0: 1000, at: 1000 });
+  store.apply({ e: 'mv', id: ID, fx: 100, fy: 100, tx: 110, ty: 100, t0: 1000, at: 1000.0015 });
+  const along = store.get(ID).walk, then = along.t0 + along.duration * 0.04;
+  store.values(then);
+  store.apply({ e: 'mv', id: ID, fx: 100, fy: 100, tx: 110, ty: 100, t0: Math.floor(then), at: then });
+  const w = store.get(ID).walk;
+  assert.ok(w.fy > 100 && w.fy < 100.00002 && w.fx > 100.3 && w.fx < 100.5, `shown ${w.fx},${w.fy}`);
+  near(store.values(w.t0 + w.duration * 0.05).find(e => e.id === ID).x, w.fx + (w.tx - w.fx) * 0.05, 'an even line');
+});
 test('declared: no clock guard, so a walk far older than its path fast-forwards as far as the kind allows', () => {
   for (const [kd, expected] of [['mob', 101], ['pc', 102]]) {
     const store = createEntityStore();

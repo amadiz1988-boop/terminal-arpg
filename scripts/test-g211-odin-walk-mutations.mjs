@@ -120,6 +120,7 @@ const MUTANTS = [
   ['timing: every walk even', 'if (Math.abs(firstX * (to.y - from.y) - firstY * (to.x - from.x)) > 1e-9) return', 'if (true) return'],
   ['timing: straight test exact', ') > 1e-9) return', ') > 0) return'],
   ['timing: straight test lax', ') > 1e-9) return', ') > 0.5) return'],
+  ['review: straight test 1e-3', ') > 1e-9) return', ') > 1e-3) return'],
   ['timing: first share sqrt less', 'firstCells / (firstCells + diagonals * Math.SQRT2 + straights)', 'firstCells / (firstCells + diagonals + straights)'],
   ['timing: first share 1.414', 'firstCells / (firstCells + diagonals * Math.SQRT2 + straights)', 'firstCells / (firstCells + diagonals * 1.414 + straights)'],
   ['timing: first share without straights', 'firstCells / (firstCells + diagonals * Math.SQRT2 + straights)', 'firstCells / (firstCells + diagonals * Math.SQRT2)'],
