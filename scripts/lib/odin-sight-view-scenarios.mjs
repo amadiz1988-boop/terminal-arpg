@@ -226,7 +226,7 @@ export const VIEW_SCENARIOS = [
   }},
   {name: 'stage: the eye hands the view one stage for all its frames, the right one', transformAsset(path, text) {
     if (path !== '/odin-combat-view.mjs') return text;
-    const anchor = 'function draw(ctx,t,drawHero,stage=DEFAULT_STAGE) {';
+    const anchor = 'function draw(frameCtx,frameT,frameHero,stage=DEFAULT_STAGE) {';
     assert.ok(text.includes(anchor), 'the stage anchor moved');
     return text.replace(anchor, () => `${anchor}(globalThis.__stages ??= new Set()).add(stage);`);
   }, async run(s) {

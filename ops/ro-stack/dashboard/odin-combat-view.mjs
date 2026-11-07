@@ -22,12 +22,12 @@ export function createOdinCombatView({timeline,identity,now=() => performance.no
   // One frame's values, and one object each for what they are handed on in: nothing per frame (Legacy's _matrix, _vector, EntityRender.js:147-151).
   // Neither is kept: a0 draw and drawHero take position's values (...position); world.draw reads sightStage's and goes.
   const position={x:0,y:0,scale:1},sightStage={pxPerCell:0,feet:0,paintHero,heroShadow:false};
-  let paintContext=null,paintTime=0,paintFallback=null,paintMotion=null;
+  let ctx=null,t=0,drawHero=null,motion=null;
   function paintHero(scale) {
     position.scale=scale;
     // Optional A0 preparation never blocks the shell's authored showcase fallback.
-    const painted=hero?.draw(paintContext,paintTime,position)===true;
-    if(!painted)paintFallback?.(paintContext,paintTime,{action:paintMotion.action==='attack'?'attack':'stand',start:paintMotion.t,speed:paintMotion.speed,duration:paintMotion.until-paintMotion.t,...position});
+    const painted=hero?.draw(ctx,t,position)===true;
+    if(!painted)drawHero?.(ctx,t,{action:motion.action==='attack'?'attack':'stand',start:motion.t,speed:motion.speed,duration:motion.until-motion.t,...position});
   }
   const world=createOdinSightView({monsterOf:id => manifest?.monsters?.[id],imageOf:imageFor,makeCanvas});
   const seenAt=id => {const entity=seen?.find(e => e.id===id);return entity?{x:entity.x,y:entity.y}:null;};
@@ -82,10 +82,11 @@ export function createOdinCombatView({timeline,identity,now=() => performance.no
     return images.get(url).image;
   }
   // stage is the shell's one scale source: pxPerCell (35/ZM) and the player's feet on its canvas.
-  function draw(ctx,t,drawHero,stage=DEFAULT_STAGE) {
+  function draw(frameCtx,frameT,frameHero,stage=DEFAULT_STAGE) {
     if(!active || !syncIdentity())return;
+    ctx=frameCtx;t=frameT;drawHero=frameHero;
     const frame=sampleOdinScene(scene,t,Number(actor.heroId));
-    paintContext=ctx;paintTime=t;paintFallback=drawHero;paintMotion=frame.heroMotion;
+    motion=frame.heroMotion;
     position.y=stage.feet;
     const view=sight?.(t);
     if(view) {
