@@ -82,13 +82,17 @@ test('mv uses t0 and spd, stop snaps, in.w starts moving and out freezes its pos
   assert.equal(store.values(1500).find(e => e.id === 2).x, 2);
 });
 
-test('walking delay fast-forwards mobs by at most one cell, PCs by full elapsed path', () => {
+test('walking delay fast-forwards mobs by at most one cell, PCs by full elapsed path; a new walk goes on from the shown cell and arrives on the server time', () => {
   const s = populated();
   for (const id of [1, 2]) applySightEvent(s, { e: 'mv', id, at: 1300, t0: 1000, fx: 0, fy: 0, tx: 4, ty: 0 });
   assert.equal(s.values(1300).find(e => e.id === 2)?.x, 1);
   assert.equal(s.values(1300).find(e => e.id === 1)?.x, 3);
   applySightEvent(s, { e: 'mv', id: 2, at: 1300, t0: 1300, fx: 0, fy: 0, tx: 2, ty: 2 });
-  assert.ok(Math.abs(s.values(1441.4).find(e => e.id === 2).x - 1) < 1e-10);
+  // Legacy EntityWalk.js walkTo/walkProcess output (test-g211-odin-walk-legacy-diff.mjs): shown at 1,0 it starts there, not on 0,0, and is on 2,2 at t0 + 282.8.
+  const mobAt = t => s.values(t).find(e => e.id === 2);
+  assert.deepEqual([mobAt(1300).x, mobAt(1300).y], [1, 0]);
+  assert.equal(mobAt(1582.7).walking, true);
+  assert.deepEqual([mobAt(1582.9).x, mobAt(1582.9).y, mobAt(1582.9).walking], [2, 2, false]);
 });
 
 /** @type {Array<[Record<string, unknown>, (store: ReturnType<typeof createEntityStore>) => unknown, unknown]>} */

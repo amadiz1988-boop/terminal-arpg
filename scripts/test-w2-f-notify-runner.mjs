@@ -83,6 +83,14 @@ test('Odin scene and private monster asset tests have both scheduling and explic
   }
 });
 
+test('Odin walk Legacy differential, its mutants and its browser scenario have both scheduling and explicit registrations', () => {
+  const registry = readNotifyRegistry();
+  for (const file of ['scripts/test-g211-odin-walk-legacy-diff.mjs', 'scripts/test-g211-odin-walk-mutations.mjs', 'scripts/test-g211-odin-walk-resume-browser.mjs']) {
+    assert.equal(stages.flat().filter(arg => arg === file).length, 1);
+    assert.equal(registry.added.filter(arg => arg === file).length, 1);
+  }
+});
+
 test('CI wiring fixture expands only the connected real runner, preserving all arguments and outer steps', () => {
   const expanded = stages.map(args => args.join(' ')).join(' && ');
   assert.equal(expandNotifyCommand('node scripts/run-notify-suite.mjs'), expanded);

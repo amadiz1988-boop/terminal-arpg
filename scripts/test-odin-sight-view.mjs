@@ -40,7 +40,7 @@ test('1 stop freezes at once and the next mv starts over from its own start', as
   await w.tick(5300);
   near(w.mobs()[0].x, groundX(2), 'new walk x'); near(w.mobs()[0].y, groundY(2), 'new walk y');
 });
-test('1 a mid-walk mv starts over from the server start (D1: no path to re-plan), and arrives on the server time', async () => {
+test('1 a mid-walk mv goes on from the shown position (EntityWalk.js:337-345), and arrives on the server time (:457-466)', async () => {
   const w = await opened();
   w.ev(mob(MOB, {x:100,y:100,at:1000}));
   await w.tick(1000);
@@ -48,9 +48,10 @@ test('1 a mid-walk mv starts over from the server start (D1: no path to re-plan)
   await w.tick(1225); // 1.5 cells along
   w.ev({e:'mv',id:MOB,fx:102,fy:100,tx:106,ty:100,t0:1225,at:1225});
   await w.tick(1225);
-  near(w.mobs()[0].x, groundX(2), 'the server cell');
+  near(w.mobs()[0].x, groundX(1.5), 'the shown position, not the server cell');
   await w.tick(1225 + 300);
-  near(w.mobs()[0].x, groundX(4), 'half of the new walk');
+  // Legacy walkTo/walkProcess output (test-g211-odin-walk-legacy-diff.mjs): first segment 1.5 cells in 206.25 ms, then 131.25 ms a cell.
+  near(w.mobs()[0].x, groundX(3 + 93.75 / 131.25), 'halfway through the time of the new walk');
   await w.tick(1225 + 600);
   near(w.mobs()[0].x, groundX(6), 'server arrival');
 });
@@ -98,7 +99,7 @@ test('3 a walk straightens the head (EntityWalk.js:476): the next turn starts fr
   w.punch({amo:50},1000);
   await w.tick(1000); // dir 7, head 2
   await w.tick(1100);
-  w.ev({e:'mv',id:MOB,fx:97,fy:101,tx:98,ty:100,t0:1100,at:1100}); // walk south east: dir 7, head 0
+  w.ev({e:'mv',id:MOB,fx:97,fy:100,tx:98,ty:99,t0:1100,at:1100}); // walk south east: dir 7, head 0
   await w.tick(1100);
   assert.equal(w.mobs()[0].dir, 7);
   w.ev({e:'stop',id:MOB,x:97,y:100,at:1200});
