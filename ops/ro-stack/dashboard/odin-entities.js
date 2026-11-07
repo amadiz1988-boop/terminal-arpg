@@ -28,7 +28,7 @@ function validate(event) {
         ['hp', 'mhp'].some(key => event[key] !== undefined && !Number.isSafeInteger(event[key]))) return 'invalid_in';
     if (event.w !== undefined && (!event.w || !['tx', 'ty', 't0'].every(key => Number.isFinite(event.w[key])))) return 'invalid_walk';
   }
-  if (event.e === 'mv' && event.spd !== undefined && !Number.isSafeInteger(event.spd)) return 'invalid_fields';
+  if (event.e === 'mv' && event.spd !== undefined && (!Number.isSafeInteger(event.spd) || event.spd < 0)) return 'invalid_fields';
   if (event.e === 'out' && (event.why < 0 || event.why > 4)) return 'invalid_out';
   if (event.e === 'sc' && (![0, 1].includes(event.on) || (event.ms !== undefined && !Number.isFinite(event.ms)))) return 'invalid_status';
   return null;

@@ -6,10 +6,11 @@
 // One change to the Legacy modules as they load: Float32Array is Float64Array, so that |delta| <= 1e-6 judges their rules and not 32-bit rounding at coordinates near 100 (one step is 7.6e-6).
 // Declared differences, each counted and printed, none of them a tolerance:
 // - No client pathfinding: where the Legacy path is not one straight line from the shown position, the start, the end, the arrival time and the direction of every frame must agree; the position in the middle is known to differ.
-//   So a further change after a bent walk starts from a shown position that already differs: "the start agrees" holds for the first change only; the end and the arrival time still agree. Obstacles are out of this grid: on open ground the first waypoint and the 32-cell limit need no search, on a real map they would.
+//   So a further change after a bent walk starts from a shown position that already differs: "the start agrees" holds for the first change only; the end and the arrival time generally agree, and do not where a clamp, the floor or the 16 / 32 cell limit comes in. Obstacles are out of this grid: on open ground the first waypoint and the 32-cell limit need no search, on a real map they would.
 // - No clock-mismatch guard (EntityWalk.js:101 elapsed > 4 x path): those cells start at their fast-forward instead of now. The other cells of the grid hold us to everything else.
 // - Shown on the end's own cell, Legacy's direction comes from a reset path entry (:471-476 reads path[2] = 0, the way to the map's corner): we compare the position, not that direction.
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
 import test from 'node:test';
@@ -21,6 +22,7 @@ const src = `${legacyRoot}/src`;
 const hasLegacy = existsSync(`${src}/Renderer/Entity/EntityWalk.js`);
 const skip = !hasLegacy && `no Legacy snapshot at ${src}`;
 if (!hasLegacy) console.log(`SKIP test-g211-odin-walk-legacy-diff: Legacy snapshot not found at ${src} (set ODIN_LEGACY_ROOT)`);
+const LEGACY_COMMIT = '00018f7';
 
 const stub = {
   'Renderer/Map/Altitude.js': 'export default { getCellHeight() { return 0; } };',
@@ -231,6 +233,10 @@ function row(env, { kd, spd, display, route: [, dx, dy], late: [, lateCells], se
   tally[legacyPath.cells === 0 ? 'ownCell' : legacyPath.straight ? 'straight' : 'bent']++;
 }
 
+test('the Legacy snapshot is the commit these rows were checked against', { skip }, () => {
+  const head = execFileSync('git', ['-c', `safe.directory=${legacyRoot}`, '-C', legacyRoot, 'rev-parse', 'HEAD'], { encoding: 'utf8', windowsHide: true }).trim();
+  assert.ok(head.startsWith(LEGACY_COMMIT), `snapshot at ${head}, expected ${LEGACY_COMMIT}`);
+});
 test('Legacy differential: a new walk from every shown position, route, speed, kind and lateness (Entity.js:229-391, EntityWalk.js:331-477,:649-800)', { skip, timeout: 240000 }, async () => {
   const env = await legacy();
   for (const display of DISPLAYS) for (const route of ROUTES) for (const spd of SPEEDS) for (const kd of KINDS) for (const late of LATES)
@@ -492,10 +498,19 @@ test('declared: only a walking packet changes the speed', () => {
   assert.equal(store.diagnostics.rejected, 0);
   assert.equal(store.get(ID).hp, 2);
 });
-test('declared: a speed that is not a whole number is rejected with the packet, and the walk goes on at the old one', () => {
-  const store = storeWith(100, 100);
-  store.apply({ e: 'mv', id: ID, fx: 100, fy: 100, tx: 110, ty: 100, t0: 1000, at: 1000, spd: 'fast' });
-  assert.equal(store.diagnostics.lastReason, 'invalid_fields');
-  assert.equal(store.get(ID).spd, 150);
-  assert.equal(store.get(ID).walk, null);
+test('declared: a speed that is not a whole number, or is below 0, is rejected with the packet, and the walk goes on at the old one (PacketStructure.js:12753 readShort; `in` rejects below 0 too)', () => {
+  for (const spd of ['fast', 150.5, -1, 2 ** 53]) {
+    const store = storeWith(100, 100);
+    store.apply({ e: 'mv', id: ID, fx: 100, fy: 100, tx: 110, ty: 100, t0: 1000, at: 1000, spd });
+    assert.equal(store.diagnostics.lastReason, 'invalid_fields', `spd ${spd}`);
+    assert.equal(store.get(ID).spd, 150, `spd ${spd}`);
+    assert.equal(store.get(ID).walk, null, `spd ${spd}`);
+  }
+});
+test('declared, no snapshot needed: a shown position off the cell faces the first waypoint, rounded and wrapped to 0 (the value of the real Legacy set + walkProcess)', () => {
+  const store = storeWith(100, 100, 100);
+  store.apply({ e: 'mv', id: ID, fx: 100, fy: 100, tx: 75, ty: 125, t0: 1000, at: 1000 });
+  store.values(1070.7);
+  store.apply({ e: 'mv', id: ID, fx: 100, fy: 100, tx: 100, ty: 94, t0: 1071, at: 1070.7 });
+  assert.equal(store.values(1070.7).find(e => e.id === ID).dir, 0);
 });

@@ -30,7 +30,7 @@ Flow checker另有已查明的版本差異：337321ad snapshot缺既有registry�
 |---|---|---|
 | in / spawn | id,kd:"pc"\|"mob",cls,x,y,dir,st:0\|1\|2,spd,opt,lv,nm?,hp?,mhp?,look?:12-tuple,src:"spawn" | clif.cpp:1683–1703 `clif_spawn`；1216–1317 `clif_spawn_unit` 的來源、外觀、座標與條件 HP。不是 DB NEARBY。 |
 | in / sight | 同上，src:"sight"；走路時 w?:{tx,ty,t0} | clif.cpp:5670–5697 insight；5037–5074 先過隱身／NPC／cloak 過濾，再選 idle 或 walking；1044–1154 idle 欄位；1372–1454 walking 的 status、外觀、MoveData、tick。 |
-| mv | id,fx,fy,tx,ty,t0 | clif.cpp:2069–2091 `clif_move`→walking，1417 MoveData，1399 moveStartTime；自己 walkok 見2056–2066。不是從兩次座標猜移動。 |
+| mv | id,fx,fy,tx,ty,t0,spd? | clif.cpp:2069–2091 `clif_move`→walking，1417 MoveData，1399 moveStartTime；自己 walkok 見2056–2066。不是從兩次座標猜移動。spd：走路封包帶的速度，非負整數（Legacy Entity.js:338、PacketStructure.js:12753）；沒帶就沿用舊速度。 |
 | stop | id,x,y | clif.cpp:2207–2221 `clif_fixpos`／ZC_STOPMOVE。 |
 | out | id,why:0..4 | clif.cpp:955–985 clear single/area：0出視野、1死亡、2登出、3傳送、4假死；5612–5664 outsight 兩方向均受 session/visibility 條件限制。 |
 | act | s,t,amo,dmo,dmg,dmg2,div,ty | clif.cpp:5244–5318 `clif_damage`：5248–5274 delay/幻覺/同步修正，5276–5305 最終封包值與 hide_woe_damage；不得用未修正參數洩漏傷害。 |
