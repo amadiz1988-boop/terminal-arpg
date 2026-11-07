@@ -1,9 +1,9 @@
 # G8L-211 P3: char-server lifecycle for restart-group.ps1. Side-effect-free on import.
 # Production and isolated runtimes share one machine, so every process lookup is by exact executable path.
 # Char runs in session 0 under GhostIslandRO-CanonicalChar (Start-ServerTask, char-launcher.ps1): no logoff or caller exit reaches it.
-# Start-CharDetached is the pre-boot-task start, kept for cutover-login-char-boot-tasks.ps1 rollback: a CIM (WmiPrvSE)
-# worker outside the caller's job creates char with its own hidden console and file-backed stdout/stderr, publishes
-# state.json, and exits (10/16 03:22 incident, d1-group/clog-result-0335.md).
+# Start-CharDetached is the pre-boot-task start: a CIM (WmiPrvSE) worker outside the caller's job creates char with its own
+# hidden console and file-backed stdout/stderr, publishes state.json, and exits (10/16 03:22 incident, d1-group/clog-result-0335.md).
+# No product path calls it any more; test-restart-group.ps1 and test-krm-restart-group.mjs still pin it.
 . (Join-Path $PSScriptRoot 'restart-map.lib.ps1')
 
 $RestartHookStages=@('before_stop','while_stopped','char_gate_failed','after_ready','finished')
@@ -99,14 +99,17 @@ function Write-CharLaunchFile([string]$Path,[object]$Value){
 function Publish-CharState {
   # Re-read immediately before publication (map-launcher.ps1 pattern) and replace only this server's entry.
   param([string]$StatePath,[int]$CharId,[string]$ExePath,[string]$Stdout,[string]$Stderr,[string]$Name='char')
-  $state=Get-Content -LiteralPath $StatePath -Encoding UTF8 -Raw|ConvertFrom-Json
-  $entries=@($state.processes|Where-Object name -ne $Name)
-  $entries+=[pscustomobject]@{name=$Name;id=$CharId;path=$ExePath;stdout=$Stdout;stderr=$Stderr}
-  $state.processes=$entries
   $pending=$StatePath+'.'+[guid]::NewGuid().ToString('N')+'.pending'
   try{
-    [IO.File]::WriteAllText($pending,($state|ConvertTo-Json -Depth 20),[Text.UTF8Encoding]::new($false))
-    [IO.File]::Replace($pending,$StatePath,[NullString]::Value)
+    # Each try re-reads, so nobody else's entry is lost to a retry.
+    Invoke-MapIoRetry -Body {
+      $state=Get-Content -LiteralPath $StatePath -Encoding UTF8 -Raw|ConvertFrom-Json
+      $entries=@($state.processes|Where-Object name -ne $Name)
+      $entries+=[pscustomobject]@{name=$Name;id=$CharId;path=$ExePath;stdout=$Stdout;stderr=$Stderr}
+      $state.processes=$entries
+      [IO.File]::WriteAllText($pending,($state|ConvertTo-Json -Depth 20),[Text.UTF8Encoding]::new($false))
+      [IO.File]::Replace($pending,$StatePath,[NullString]::Value)
+    }
   }finally{if(Test-Path -LiteralPath $pending){Remove-Item -LiteralPath $pending}}
 }
 
@@ -288,7 +291,7 @@ function Start-ServerTask {
   # IgnoreNew drops a start while the previous launcher is still finishing.
   Wait-MapCondition -Watch $watch -TimeoutMilliseconds $TimeoutMilliseconds -ErrorCode "${tag}_TASK_NOT_READY" -Probe {(Get-ScheduledTask -TaskName $TaskName -ErrorAction Stop).State -eq 'Ready'}|Out-Null
   if(@(Get-RuntimeProcess -ExePath $ExePath).Count){throw "${tag}_ALREADY_RUNNING"}
-  $old=if(Test-Path -LiteralPath $StatePath){@((Get-Content -LiteralPath $StatePath -Encoding UTF8 -Raw|ConvertFrom-Json).processes|Where-Object name -eq $Name)}else{@()}
+  $old=if(Test-Path -LiteralPath $StatePath){@((Invoke-MapIoRetry -Body {Get-Content -LiteralPath $StatePath -Encoding UTF8 -Raw|ConvertFrom-Json}).processes|Where-Object name -eq $Name)}else{@()}
   $oldId=if($old.Count -eq 1){[int]$old[0].id}else{0};$oldLog=if($old.Count -eq 1){$old[0].stdout}else{$null}
   $launch=[datetime]::UtcNow
   Start-ScheduledTask -TaskName $TaskName -ErrorAction Stop

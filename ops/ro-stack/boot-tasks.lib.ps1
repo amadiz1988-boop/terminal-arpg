@@ -11,7 +11,10 @@ function Initialize-ServerState {
   param([Parameter(Mandatory=$true)][string]$StatePath)
   if(Test-Path -LiteralPath $StatePath){return}
   $value=[ordered]@{startedAt=[DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds();processes=@()}
-  [IO.File]::WriteAllText($StatePath,($value|ConvertTo-Json -Depth 4),[Text.UTF8Encoding]::new($false))
+  # Whole file or nothing: the other launchers are already polling this path.
+  $pending=$StatePath+'.'+[guid]::NewGuid().ToString('N')+'.pending'
+  [IO.File]::WriteAllText($pending,($value|ConvertTo-Json -Depth 4),[Text.UTF8Encoding]::new($false))
+  [IO.File]::Move($pending,$StatePath)
 }
 
 function Invoke-ServerLauncher {

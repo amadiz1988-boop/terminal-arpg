@@ -49,14 +49,45 @@ foreach($f in @('restart-group.ps1','char-lifecycle.lib.ps1','restart-map.lib.ps
 [IO.File]::WriteAllText((Join-Path $fx_ops 'map-console.lib.ps1'),'function Test-MapConsoleLibLoaded {$true}')
 [IO.File]::WriteAllText((Join-Path $fx_ops 'runtime-guard.ps1'),'exit 0')
 [IO.File]::WriteAllText((Join-Path $fx_ops 'stack.config.psd1'),"@{LoginPort=$($fx_portOf.login);CharacterPort=$($fx_portOf.char);MapPort=$($fx_portOf.map);MariaDbPort=$($fx_portOf.db);MariaDbService='FixtureMariaDb';PersistentAgentEnabled=`$true}")
-# Stands in for graceful-console-signal.ps1 on the direct path: same-session rule through BOOT_TEST_BLOCKED_PIDS.
-[IO.File]::WriteAllText((Join-Path $fx_ops 'graceful-console-signal.ps1'),@'
-param([int]$TargetPid,[string]$ExpectedPath,[long]$ExpectedCreationTicks,[string]$ResultPath,[switch]$ProbeOnly,[long]$DeadlineUtcTicks)
-$blocked=@(([string]$env:BOOT_TEST_BLOCKED_PIDS) -split ',')
-$r=if($blocked -contains [string]$TargetPid){@{status='GRACEFUL_SIGNAL_FAILED';pid=$TargetPid;creation_ticks=$ExpectedCreationTicks;error='SESSION'}}else{@{status='GRACEFUL_SIGNAL_SENT';pid=$TargetPid;creation_ticks=$ExpectedCreationTicks;signal_sent_utc='x'}}
-[IO.File]::WriteAllText($ResultPath,($r|ConvertTo-Json -Compress))
-if($r.status -eq 'GRACEFUL_SIGNAL_SENT'){[IO.File]::WriteAllText((Join-Path $PSScriptRoot ('direct-'+$TargetPid+'.signal')),'x')}
-'@)
+# The direct-signal path runs "<SystemRoot>\...\powershell.exe -File graceful-console-signal.ps1": a compiled stand-in keeps the real
+# child-process call but not its two seconds per start. Same-session rule through BOOT_TEST_BLOCKED_PIDS.
+[IO.File]::WriteAllText((Join-Path $fx_ops 'graceful-console-signal.ps1'),'# fixture: see the stand-in shell in test-boot-tasks.harness.ps1')
+$fx_system=Join-Path $fx_root 'system'
+$fx_shell=Join-Path $fx_system 'System32\WindowsPowerShell\v1.0\powershell.exe'
+[IO.Directory]::CreateDirectory((Split-Path $fx_shell))|Out-Null
+Add-Type -OutputAssembly $fx_shell -OutputType ConsoleApplication -TypeDefinition @'
+using System;
+using System.IO;
+public static class BootTestShell {
+  public static int Main(string[] a) {
+    string pid = "", result = "", file = "", ticks = "0"; bool probe = false;
+    for (int i = 0; i < a.Length; i++) {
+      if (a[i] == "-TargetPid") pid = a[++i];
+      else if (a[i] == "-ResultPath") result = a[++i];
+      else if (a[i] == "-File") file = a[++i];
+      else if (a[i] == "-ExpectedCreationTicks") ticks = a[++i];
+      else if (a[i] == "-ProbeOnly") probe = true;
+    }
+    // Hook scripts stay real: only the signal helper is replaced.
+    if (!file.EndsWith("graceful-console-signal.ps1")) {
+      var quoted = new System.Text.StringBuilder();
+      foreach (string x in a) quoted.Append('"').Append(x).Append("\" ");
+      var si = new System.Diagnostics.ProcessStartInfo(Environment.GetEnvironmentVariable("SystemRoot") + @"\System32\WindowsPowerShell\v1.0\powershell.exe", quoted.ToString()) { UseShellExecute = false };
+      using (var p = System.Diagnostics.Process.Start(si)) { p.WaitForExit(); return p.ExitCode; }
+    }
+    bool blocked = ("," + Environment.GetEnvironmentVariable("BOOT_TEST_BLOCKED_PIDS") + ",").Contains("," + pid + ",");
+    string status = blocked ? "GRACEFUL_SIGNAL_FAILED" : probe ? "GRACEFUL_SIGNAL_PROBE_OK" : "GRACEFUL_SIGNAL_SENT";
+    File.WriteAllText(result, "{\"status\":\"" + status + "\",\"pid\":" + pid + ",\"creation_ticks\":" + ticks + (blocked ? ",\"error\":\"SESSION\"" : "") + "}");
+    if (!blocked) File.WriteAllText(Path.Combine(Path.GetDirectoryName(file), (probe ? "dprobe-" : "direct-") + pid + ".signal"), "x");
+    return 0;
+  }
+}
+'@
+function Join-Path {
+  param($Path,$ChildPath)
+  if($ChildPath -eq 'System32\WindowsPowerShell\v1.0\powershell.exe'){return $fx_shell}
+  Microsoft.PowerShell.Management\Join-Path -Path $Path -ChildPath $ChildPath
+}
 foreach($p in $fx_exe.Values){[IO.File]::WriteAllText($p,'fixture exe')}
 $fx_decoyExe=Join-Path $fx_root 'other\char-server.exe'
 [IO.Directory]::CreateDirectory((Split-Path $fx_decoyExe))|Out-Null
@@ -68,7 +99,7 @@ $fx_roStack=Join-Path $fx_ops 'ro-stack.ps1'
 $fx_launcherFile=@{login=(Join-Path $fx_ops 'login-launcher.ps1');char=(Join-Path $fx_ops 'char-launcher.ps1');map=(Join-Path $fx_ops 'map-launcher.ps1')}
 
 function Sync-HelperRule {
-  $env:BOOT_TEST_BLOCKED_PIDS=(@($mock.procs.Values|Where-Object {$_.SessionId -ne $mock.callerSession}|ForEach-Object {$_.ProcessId}) -join ',')
+  $env:BOOT_TEST_BLOCKED_PIDS=(@(@($mock.procs.Values|Where-Object {$_.SessionId -ne $mock.callerSession}|ForEach-Object {$_.ProcessId})+@($mock.helperBlocked)) -join ',')
 }
 function New-Log([string]$Name,[string]$Text){
   $path=Join-Path $fx_logs ("old-$Name-"+[guid]::NewGuid().ToString('N')+'.log')
@@ -99,7 +130,7 @@ function Reset-World([int]$LoginSession=0,[int]$CharSession=0,[int]$MapSession=0
   $mock.tasks[$fx_taskOf.map]=New-TaskRecord $fx_taskOf.map ($base -f $fx_launcherFile.map)
   if(-not $NoCharTask){$mock.tasks[$fx_taskOf.char]=New-TaskRecord $fx_taskOf.char ($base -f $fx_launcherFile.char)}
   if(-not $NoLoginTask){$mock.tasks[$fx_taskOf.login]=New-TaskRecord $fx_taskOf.login ($base -f $fx_launcherFile.login)}
-  Get-ChildItem -LiteralPath $fx_ops -Filter 'direct-*.signal'|Remove-Item
+  Get-ChildItem -LiteralPath $fx_ops -Filter '*-*.signal'|Remove-Item
   Get-ChildItem -LiteralPath $fx_logs -Filter 'boot-task-*'|Remove-Item
   $l=Add-Proc 'login' $LoginSession;$c=Add-Proc 'char' $CharSession;$m=Add-Proc 'map' $MapSession
   $mock.decoy=[pscustomobject]@{ProcessId=4999;Name='char-server.exe';ExecutablePath=$fx_decoyExe;SessionId=1;CreationDate=[datetime]::UtcNow;CommandLine='decoy';ParentProcessId=1}
@@ -114,10 +145,15 @@ function Set-Down([string]$Name){
   foreach($p in @($mock.procs.Values|Where-Object Name -eq "$Name-server.exe")){Remove-Proc $p}
 }
 function Drain-DirectSignals {
+  foreach($f in @(Get-ChildItem -LiteralPath $fx_ops -Filter 'dprobe-*.signal')){
+    Add-Seq ('dprobe:'+($mock.procs[[int]($f.BaseName -replace '^dprobe-','')].Name -replace '-server\.exe$',''))
+    Remove-Item -LiteralPath $f.FullName
+  }
   foreach($f in @(Get-ChildItem -LiteralPath $fx_ops -Filter 'direct-*.signal')){
     $id=[int]($f.BaseName -replace '^direct-','')
     Add-Seq ('direct:'+($mock.procs[$id].Name -replace '-server\.exe$',''))
-    if($mock.procs.ContainsKey($id)){Remove-Proc $mock.procs[$id]}
+    # slowExitPid took the signal and is still saving.
+    if($mock.procs.ContainsKey($id) -and $id -ne $mock.slowExitPid){Remove-Proc $mock.procs[$id]}
     Remove-Item -LiteralPath $f.FullName
   }
 }
@@ -139,6 +175,8 @@ function Get-FixtureTcpTable {
     if($p.Silent){continue}
     $n=$p.Name -replace '-server\.exe$',''
     if(-not $mock["nolisten_$n"]){[BootTestTcpRow]@{OwningProcess=$(if($mock["wrongowner_$n"]){7777}else{$p.ProcessId});State='Listen';LocalPort=$fx_portOf[$n];RemotePort=0;RemoteAddress=''}}
+    # A foreign socket to login must never count as char's link.
+    if($n -eq 'char' -and $mock.foreignCharLink){[BootTestTcpRow]@{OwningProcess=7777;State='Established';LocalPort=1002;RemotePort=$fx_portOf.login;RemoteAddress='127.0.0.1'}}
     if($n -eq 'char' -and -not $mock.nocharlink){[BootTestTcpRow]@{OwningProcess=$p.ProcessId;State='Established';LocalPort=1000;RemotePort=$fx_portOf.login;RemoteAddress='127.0.0.1'}}
     if($n -eq 'map' -and -not $mock.nomaplink){[BootTestTcpRow]@{OwningProcess=$p.ProcessId;State='Established';LocalPort=1001;RemotePort=$fx_portOf.char;RemoteAddress='127.0.0.1'}}
   }
@@ -176,12 +214,26 @@ function New-Object {
   $c|Add-Member ScriptMethod Dispose {}
   return $c
 }
+# Seconds are only ro-stack's legacy spacing delays; onSleep lets a case release a held file between polls.
+function Start-Sleep {
+  param($Seconds,$Milliseconds)
+  $mock.sleeps++
+  if($mock.onSleep){& $mock.onSleep}
+  if($Milliseconds){Microsoft.PowerShell.Utility\Start-Sleep -Milliseconds $Milliseconds}
+}
 function Set-Service {throw 'FORBIDDEN_SERVICE_CONFIG'}
 function Stop-Service {throw 'FORBIDDEN_SERVICE_STOP'}
 function Stop-Process {throw 'FORBIDDEN_KILL'}
 function Start-Process {
   param($FilePath,$ArgumentList,$WorkingDirectory,$WindowStyle,$RedirectStandardOutput,$RedirectStandardError,[switch]$Wait,[switch]$PassThru)
-  if($FilePath -like '*-server.exe'){Add-Seq ('legacy_start:'+(Split-Path $FilePath -Leaf));throw 'LEGACY_START_REACHED'}
+  if($FilePath -like '*-server.exe'){
+    Add-Seq ('legacy_start:'+(Split-Path $FilePath -Leaf))
+    if(-not $mock.legacyStartOk){throw 'LEGACY_START_REACHED'}
+    $n=(Split-Path $FilePath -Leaf) -replace '-server\.exe$',''
+    [IO.File]::WriteAllText($RedirectStandardOutput,$readyText[$n]);[IO.File]::WriteAllText($RedirectStandardError,'')
+    $lp=Add-Proc $n $mock.callerSession;$lp.CreationDate=[datetime]::UtcNow
+    return [pscustomobject]@{Id=$lp.ProcessId}
+  }
   # ro-stack.ps1 same-session direct signal.
   $target=[int]$ArgumentList[($ArgumentList.IndexOf('-TargetPid')+1)]
   Add-Seq ('rs_direct:'+($mock.procs[$target].Name -replace '-server\.exe$',''))
@@ -202,6 +254,8 @@ function New-MapConsoleProcess {
   [IO.File]::WriteAllText($StandardOutput,$(if($mock["notready_$n"]){''}else{$readyText[$n]}))
   [IO.File]::WriteAllText($StandardError,$(if($mock["paerr_$n"]){'PA_ATOMIC_ fixture'}else{''}))
   if($mock["dies_$n"]){Remove-Proc $p}
+  # A held state file: readable but not replaceable until a case lets go of it.
+  if($mock.holdStateAtConsole){$mock.stateHold=[IO.File]::Open($fx_statePath,'Open','Read','ReadWrite')}
   # Alive until the launcher polls it once: childWaits proves the launcher stayed with its child.
   $process=[pscustomobject]@{Id=$p.ProcessId;HasExited=$false;ExitCode=0}
   $process|Add-Member ScriptMethod Refresh {$this.HasExited=$true;$mock.childWaits++}
@@ -258,6 +312,12 @@ function Unregister-ScheduledTask {
   Add-Seq "unregister:$TaskName"
   [void]$mock.tasks.Remove($TaskName)
 }
+function Stop-ScheduledTask {
+  param($TaskName,$ErrorAction)
+  $n=($TaskName -replace '^GhostIslandRO-Canonical','').ToLowerInvariant()
+  Add-Seq "stop_task:$n"
+  if(-not $mock.stopTaskStuck){$mock["taskbusy_$n"]=$false}
+}
 function Run-Launcher([string]$Name,[string]$Arguments){
   $extra=@{}
   if($Arguments -match '-UpstreamWaitSeconds (\d+)'){$extra.UpstreamWaitSeconds=[int]$Matches[1]}
@@ -297,37 +357,7 @@ function Start-ScheduledTask {
   $mock.launchSession=$(if($null -ne $mock["tasksession_$n"]){$mock["tasksession_$n"]}else{$mock.taskSession})
   Run-Launcher $n $t.arguments
 }
-function New-CimInstance {param($ClassName,[switch]$ClientOnly,$Property);[pscustomobject]@{Property=$Property}}
-function Invoke-CimMethod {
-  param($ClassName,$MethodName,$Arguments)
-  Require ($ClassName -eq 'Win32_Process' -and $MethodName -eq 'Create') 'UNEXPECTED_CIM_METHOD'
-  $cmd=[string]$Arguments.CommandLine
-  $mock.launchSession=$mock.callerSession
-  if($cmd.Contains('login-launcher.ps1')){
-    Add-Seq 'cim:login'
-    Require ($Arguments.ProcessStartupInformation.Property.ShowWindow -eq 0) 'LOGIN_WINDOW_NOT_HIDDEN'
-    if($mock.cimLoginFails){return [pscustomobject]@{ReturnValue=9;ProcessId=0}}
-    Run-Launcher 'login' ''
-    return [pscustomobject]@{ReturnValue=0;ProcessId=8800}
-  }
-  # Start-CharDetached's worker: same publication, in the caller's session.
-  Require ($cmd -match '-EncodedCommand (\S+)') 'UNEXPECTED_CIM_COMMAND'
-  $decoded=[Text.Encoding]::Unicode.GetString([Convert]::FromBase64String($Matches[1]))
-  Require ($decoded -match "-RequestPath '([^']+)'") 'REQUEST_PATH_MISSING'
-  $r=[IO.File]::ReadAllText($Matches[1])|ConvertFrom-Json
-  Add-Seq 'cim:char'
-  $p=Add-Proc 'char' $mock.callerSession
-  $p.CreationDate=[datetime]::UtcNow
-  [IO.File]::WriteAllText($r.stdout,$(if($mock.cimCharNotReady){''}else{$readyText.char}));[IO.File]::WriteAllText($r.stderr,'')
-  Publish-TestState 'char' $p.ProcessId $r.stdout $r.stderr
-  @{token=$r.token;pid=$p.ProcessId;creation_ticks=$p.CreationDate.ToUniversalTime().Ticks;session=$p.SessionId;worker_pid=8801;worker_in_job=$false;char_in_job=$false;stdout=$r.stdout;stderr=$r.stderr}|ConvertTo-Json|Set-Content -LiteralPath $r.started -Encoding UTF8
-  return [pscustomobject]@{ReturnValue=0;ProcessId=8801}
-}
-function Publish-TestState([string]$Name,[int]$Id,[string]$Out,[string]$Err){
-  $s=Get-Content -LiteralPath $fx_statePath -Encoding UTF8 -Raw|ConvertFrom-Json
-  $e=@($s.processes|Where-Object name -ne $Name);$e+=[pscustomobject]@{name=$Name;id=$Id;path=$fx_exe[$Name];stdout=$Out;stderr=$Err};$s.processes=$e
-  [IO.File]::WriteAllText($fx_statePath,($s|ConvertTo-Json -Depth 5),[Text.UTF8Encoding]::new($false))
-}
+function Invoke-CimMethod {throw 'UNEXPECTED_CIM_METHOD'}
 
 # ---- entry helpers
 # Budgets default wide: cases that expect a wait to expire pass their own.
@@ -341,9 +371,9 @@ function Invoke-Group([string]$Action,[int]$CharReady=30,[int]$Ready=30,[string]
   $receipt=[IO.File]::ReadAllText((Join-Path $fx_runRoot "$id.json"))|ConvertFrom-Json
   return [pscustomobject]@{rc=$rc;r=$receipt;out=($out -join "`n")}
 }
-function Invoke-Cutover([switch]$Execute,[int]$Stop=30,[int]$Start=30){
+function Invoke-Cutover([switch]$Execute,[switch]$Rollback,[int]$Stop=30,[int]$Start=30){
   $id='C'+[guid]::NewGuid().ToString('N')
-  $a=@{ProductionRoot=$fx_root;RunId=$id;RunRoot=$fx_runRoot;StopTimeoutSeconds=$Stop;StartTimeoutSeconds=$Start;Execute=[bool]$Execute}
+  $a=@{ProductionRoot=$fx_root;RunId=$id;RunRoot=$fx_runRoot;StopTimeoutSeconds=$Stop;StartTimeoutSeconds=$Start;Execute=[bool]$Execute;Rollback=[bool]$Rollback}
   $global:LASTEXITCODE=0
   $out=& $fx_cutover @a 2>&1
   $rc=$LASTEXITCODE

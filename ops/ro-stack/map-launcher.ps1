@@ -27,7 +27,7 @@ if($UpstreamWaitSeconds -gt 0){
     exit 1
   }
 }
-$state=Get-Content -LiteralPath $statePath -Encoding UTF8 -Raw|ConvertFrom-Json
+$state=Invoke-MapIoRetry -Body {Get-Content -LiteralPath $statePath -Encoding UTF8 -Raw|ConvertFrom-Json}
 $old=@($state.processes|Where-Object name -eq 'map')
 $oldId=0;if($old.Count -eq 1){$oldId=[int]$old[0].id}
 $live=@(Get-CimInstance Win32_Process -Filter "Name='map-server.exe'")
@@ -110,20 +110,26 @@ $process=New-MapConsoleProcess -FilePath $mapExe -WorkingDirectory $rathenaRoot 
 try {
   Write-MapTelemetry "PROCESS_CREATED=YES pid=$($process.Id) stdout=$out stderr=$err"
   # Re-read immediately before publication, preserving updates made during launch.
-  $state=Get-Content -LiteralPath $statePath -Encoding UTF8 -Raw|ConvertFrom-Json
-  $entries=@($state.processes|Where-Object name -ne 'map')
-  $entries+=[pscustomobject]@{name='map';id=[int]$process.Id;path=$mapExe;stdout=$out;stderr=$err}
-  $state.processes=$entries
   $pending=$statePath+'.'+$runId+'.pending'
-  [IO.File]::WriteAllText($pending,($state|ConvertTo-Json -Depth 20),[Text.UTF8Encoding]::new($false))
-  [IO.File]::Replace($pending,$statePath,[NullString]::Value)
+  # Each try re-reads, so nobody else's entry is lost to a retry.
+  Invoke-MapIoRetry -Body {
+    $state=Get-Content -LiteralPath $statePath -Encoding UTF8 -Raw|ConvertFrom-Json
+    $entries=@($state.processes|Where-Object name -ne 'map')
+    $entries+=[pscustomobject]@{name='map';id=[int]$process.Id;path=$mapExe;stdout=$out;stderr=$err}
+    $state.processes=$entries
+    [IO.File]::WriteAllText($pending,($state|ConvertTo-Json -Depth 20),[Text.UTF8Encoding]::new($false))
+    [IO.File]::Replace($pending,$statePath,[NullString]::Value)
+  }
   $ready=Wait-MapReady -NewMapId $process.Id -OldMapId $oldId -ExpectedPath $mapExe -LogPath $out -MapPort ([int]$config.MapPort) -CharPort ([int]$config.CharacterPort) -TimeoutMilliseconds $ReadyTimeoutMilliseconds
   Write-MapTelemetry "MAP_READY pid=$($ready.pid) port=$($ready.port) char_connected=True listening=True"
+  # Also replaces a failure left by an earlier start.
+  Write-ServerBootResult -LogsRoot $logsRoot -Server 'map' -Result ([ordered]@{server='map';run=$runId;status='READY';pid=[int]$process.Id;stdout=$out;stderr=$err})
   Write-Output "MAP_READY pid=$($ready.pid) port=$($ready.port) char_connected=True listening=True"
 } catch {
   Write-MapTelemetry "MAP_LAUNCH_FAILED pid=$($process.Id) reason=$($_.Exception.Message)"
   # Keep owning a live child even after a failed ready probe. No kill or retry.
   Write-Warning ('MAP_LAUNCH_FAILED: '+$_.Exception.Message)
+  Write-ServerBootResult -LogsRoot $logsRoot -Server 'map' -Result ([ordered]@{server='map';run=$runId;status='READY_FAILED';pid=[int]$process.Id;error=$_.Exception.Message})
 } finally {
   if($pending -and (Test-Path -LiteralPath $pending)){Remove-Item -LiteralPath $pending}
   # The deployment path waits for Ready before Start-ScheduledTask (IgnoreNew).

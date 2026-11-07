@@ -2,7 +2,12 @@
 
 工具：`ops/ro-stack/restart-group.ps1`（`-Action preflight|restart|resume`）＋ `ops/ro-stack/char-lifecycle.lib.ps1`。
 流程：Stop-Map → Stop-Char → `while_stopped` hook → Start-Char（排程 `GhostIslandRO-CanonicalChar`，工作階段 0）→ 上游閘門 → Start-Map。
-G8L-211 起 login、char 跟 map 一樣由開機排程帶起：preflight 要求 char、map 都在工作階段 0（`CHAR_SESSION_NOT_ZERO`／`MAP_SESSION_NOT_ZERO`），呼叫者在哪個工作階段都能跑，訊號走一次性排程。切換：`cutover-login-char-boot-tasks.ps1`（預設 DRY-RUN）。
+G8L-211 起 login、char 跟 map 一樣由開機排程帶起：preflight 要求 char、map 都在工作階段 0（`CHAR_SESSION_NOT_ZERO`／`MAP_SESSION_NOT_ZERO`），呼叫者在哪個工作階段都能跑，訊號走一次性排程。切換：`cutover-login-char-boot-tasks.ps1`（預設 DRY-RUN；`-Execute` 失敗就停在該步，不自動回退，可重跑；`-Rollback` 由部署班決定）。
+
+切換後要知道的三件事：
+- map 排程動作帶 `-UpstreamWaitSeconds 300`，`restart-map.ps1` 也會過這個閘門。正常時立刻放行；char、login 斷線時 launcher 會卡著等到上限，這段期間 IgnoreNew 會吞掉 recovery 的再次啟動。
+- `ro-stack.ps1 start -LegacyCallerSession`（破窗）的程序會繼承呼叫者的「忽略 CTRL_C」旗標。從工具 shell（例如 Git Bash）底下起服，之後會停不掉，`-ProbeOnly` 也測不出來，所以破窗一律從 CIM 帶起的程序跑。
+- 檔案鎖只擋 restart-group、restart-map 和切換腳本；`ro-stack.ps1` 的鎖是寫完就關檔的 JSON 標記，擋不住它們。切換或 restart-group 進行中不要按 dashboard 的起停。
 不強制終止任何遊戲伺服器；login 不動；所有程序查找都比完整 exe 路徑。
 
 ## Hook 呼叫約定（給 PR #284 rotate-interserver 的轉接 hook 對齊）

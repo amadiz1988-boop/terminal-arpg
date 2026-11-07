@@ -105,11 +105,31 @@ function Wait-MapReady {
   throw 'MAP_READY_TIMEOUT'
 }
 
+function Test-MapIoBusy {
+  # .NET calls arrive wrapped in MethodInvocationException, cmdlets as the exception itself.
+  param($Exception)
+  for($e=$Exception;$e;$e=$e.InnerException){if($e -is [IO.IOException] -or $e -is [UnauthorizedAccessException]){return $true}}
+  return $false
+}
+function Invoke-MapIoRetry {
+  # state.json publishers and pollers overlap (File.Replace against Get-Content): a short sharing violation is normal.
+  # Bounded: a file that stays busy past the limit throws the real error.
+  param([Parameter(Mandatory=$true)][scriptblock]$Body,[ValidateRange(1,600000)][int]$TimeoutMilliseconds=5000,[ValidateRange(1,5000)][int]$PollMilliseconds=50)
+  $watch=[Diagnostics.Stopwatch]::StartNew()
+  while($true){
+    try{return (& $Body)}
+    catch{
+      if(-not (Test-MapIoBusy $_.Exception) -or $watch.ElapsedMilliseconds -ge $TimeoutMilliseconds){throw}
+      Start-Sleep -Milliseconds $PollMilliseconds
+    }
+  }
+}
 function Wait-MapCondition {
   param([scriptblock]$Probe,[Diagnostics.Stopwatch]$Watch,[int]$TimeoutMilliseconds,
     [string]$ErrorCode,[int]$PollMilliseconds=100)
   while($Watch.ElapsedMilliseconds -lt $TimeoutMilliseconds){
-    $value=& $Probe
+    # A busy file (state.json being replaced under a reader) is "not yet", never the end of a bounded wait.
+    try{$value=& $Probe}catch{if(-not (Test-MapIoBusy $_.Exception)){throw};$value=$false}
     if($Watch.ElapsedMilliseconds -ge $TimeoutMilliseconds){break}
     if($value){return $value}
     $remaining=$TimeoutMilliseconds-$Watch.ElapsedMilliseconds
@@ -207,6 +227,8 @@ function Wait-ServerUpstream {
   $seen=@{gap='not_checked'}
   try{
     Wait-MapCondition -Watch ([Diagnostics.Stopwatch]::StartNew()) -TimeoutMilliseconds $TimeoutMilliseconds -ErrorCode 'UPSTREAM_TIMEOUT' -PollMilliseconds $PollMilliseconds -Probe {
+      # Stays "state_unreadable" when the read below finds state.json busy until the limit.
+      $seen.gap='state_unreadable'
       $seen.gap=Get-ServerUpstreamGap -Server $Server -StatePath $StatePath -DatabasePort $DatabasePort -LoginPort $LoginPort -CharPort $CharPort
       return (-not $seen.gap)
     }|Out-Null
@@ -223,7 +245,7 @@ function Write-ServerBootResult {
   $path=Join-Path $LogsRoot ("boot-task-$Server.json")
   $pending=$path+'.'+[guid]::NewGuid().ToString('N')+'.pending'
   [IO.File]::WriteAllText($pending,($Result|ConvertTo-Json -Depth 6),[Text.UTF8Encoding]::new($false))
-  if(Test-Path -LiteralPath $path){[IO.File]::Replace($pending,$path,[NullString]::Value)}else{[IO.File]::Move($pending,$path)}
+  Invoke-MapIoRetry -Body {if(Test-Path -LiteralPath $path){[IO.File]::Replace($pending,$path,[NullString]::Value)}else{[IO.File]::Move($pending,$path)}}
 }
 
 function Invoke-MapPhase {

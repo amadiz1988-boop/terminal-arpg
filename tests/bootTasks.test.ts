@@ -18,6 +18,8 @@ describe('G8L-211 boot tasks with mocked Windows APIs', () => {
     expect(result.cases).toContain('preflight-char-in-session1-fails-even-from-session1');
     expect(result.cases).toContain('restart-from-session1-graceful-through-tasks');
     expect(result.cases).toContain('cutover-default-is-dry-run');
+    expect(result.cases).toContain('cutover-execute-moves-to-session0');
+    expect(result.cases).toContain('rollback-from-switched-returns-to-todays-layout');
     expect(result.runtime).toBe('MOCK_ONLY');
     expect(result.production_touched).toBe(false);
     expect(result.game_processes_started).toBe(0);

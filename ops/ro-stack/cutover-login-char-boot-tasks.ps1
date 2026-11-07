@@ -1,16 +1,22 @@
-# G8L-211 deployment switch: login/char from the logon session to the session-0 boot tasks. DRY-RUN unless -Execute.
-#   preflight -> back up map task + state.json -> register tasks -> gracefully stop map, char, login -> gate the map action
-#   -> start login, char, map through the tasks -> verify session 0, boot trigger, S4U, connection gates.
-# Any failure after the backup rolls back: stop what the tasks started, remove the new tasks, restore the map action,
-# then login (launcher through CIM) and char (Start-CharDetached) in this session, map through its task.
-# Result: <RunRoot>\<RunId>.json. Exit 0 PASS / DRY_RUN_PASS / ALREADY_CUTOVER, 1 preflight failed (nothing changed),
-# 2 ROLLED_BACK, 3 ROLLBACK_FAILED (next_step ESCALATE). Run it from the logon session the servers are in.
+# G8L-211 deployment switch: login/char from the logon session to the session-0 boot tasks. A one-time job with deployers present.
+#   (default)  DRY-RUN: reads only, reports the servers and the plan.
+#   -Execute   lock -> ProbeOnly every console -> stop map, char, login -> register tasks, gate map action -> start through the
+#              tasks -> Assert-Verified. The first failure stops right there: receipt and console name the step, the three servers
+#              and the next command. No automatic rollback. Rerun continues from whatever is up, and an already-switched
+#              stack gets the whole Assert-Verified.
+#   -Rollback  The deployer's call: stop launchers without a child, stop the servers, remove the tasks and the map gate, start through
+#              ro-stack.ps1 -LegacyCallerSession, put map back on its task, verify. Every segment runs and every error is kept.
+# Start it through CIM from the logon session the servers are in (REPORT ROLLBACK): a child inherits a shell's "ignore CTRL_C" flag,
+# and -ProbeOnly cannot see that flag, so a server started under such a shell would only show up as *_DID_NOT_EXIT at its next stop.
+# Result: <RunRoot>\<RunId>.json. Exit 0 PASS / DRY_RUN_PASS / ALREADY_CUTOVER / ROLLED_BACK / ALREADY_ROLLED_BACK, 1 this run changed
+# nothing, 2 STOPPED or VERIFY_FAILED (not switched, see next_step), 3 ROLLBACK_FAILED (rollback not verified).
 [CmdletBinding()]
 param(
   [string]$ProductionRoot='C:\Users\Administrator\ghost-island-production\ro-stack',
   [ValidatePattern('^[A-Za-z0-9][A-Za-z0-9_.-]*$')][string]$RunId=('CUTOVER-'+(Get-Date -Format 'yyyyMMdd-HHmmss')),
   [string]$RunRoot,
   [switch]$Execute,
+  [switch]$Rollback,
   [ValidatePattern('^[A-Za-z0-9][A-Za-z0-9_.-]*$')][string]$MapTaskName='GhostIslandRO-CanonicalMap',
   [ValidatePattern('^[A-Za-z0-9][A-Za-z0-9_.-]*$')][string]$LoginTaskName='GhostIslandRO-CanonicalLogin',
   [ValidatePattern('^[A-Za-z0-9][A-Za-z0-9_.-]*$')][string]$CharTaskName='GhostIslandRO-CanonicalChar',
@@ -19,6 +25,7 @@ param(
   [ValidateRange(1,600)][int]$StartTimeoutSeconds=120
 )
 $ErrorActionPreference='Stop'
+if($Execute -and $Rollback){throw 'CUTOVER_MODE_CONFLICT'}
 . (Join-Path $PSScriptRoot 'boot-tasks.lib.ps1')
 $ProductionRoot=[IO.Path]::GetFullPath($ProductionRoot)
 $ops=Join-Path $ProductionRoot 'ops\ro-stack'
@@ -28,9 +35,9 @@ $logs=Join-Path $runtime 'logs'
 $statePath=Join-Path $runtime 'state.json'
 $helper=Join-Path $ops 'graceful-console-signal.ps1'
 $mapLauncher=Join-Path $ops 'map-launcher.ps1'
-$loginLauncher=Join-Path $ops 'login-launcher.ps1'
 $servers=@('map','char','login')
 $exe=@{login=(Join-Path $rathena 'login-server.exe');char=(Join-Path $rathena 'char-server.exe');map=(Join-Path $rathena 'map-server.exe')}
+$taskOf=@{login=$LoginTaskName;char=$CharTaskName;map=$MapTaskName}
 if(-not $RunRoot){$RunRoot=Join-Path $logs 'cutover'}
 [IO.Directory]::CreateDirectory($RunRoot)|Out-Null
 $receiptPath=Join-Path $RunRoot ($RunId+'.json')
@@ -39,18 +46,74 @@ $config=Import-PowerShellDataFile -LiteralPath (Join-Path $ops 'stack.config.psd
 $ports=@{login=[int]$config.LoginPort;char=[int]$config.CharacterPort;map=[int]$config.MapPort}
 $stopBudget=$StopTimeoutSeconds*1000
 $startBudget=$StartTimeoutSeconds*1000
-$receipt=[ordered]@{run=$RunId;mode=$(if($Execute){'EXECUTE'}else{'DRY_RUN'});production_root=$ProductionRoot;result='RUNNING';steps=[ordered]@{}}
+$self='powershell -NoProfile -ExecutionPolicy Bypass -File "{0}"' -f $PSCommandPath
+$receipt=[ordered]@{run=$RunId;mode=$(if($Execute){'EXECUTE'}elseif($Rollback){'ROLLBACK'}else{'DRY_RUN'});production_root=$ProductionRoot;result='RUNNING';steps=[ordered]@{}}
+$lock=$null
 function Save{$receipt.updated_utc=[datetime]::UtcNow.ToString('o');[IO.File]::WriteAllText($receiptPath,($receipt|ConvertTo-Json -Depth 8),[Text.UTF8Encoding]::new($false))}
 function Step([string]$Name,[scriptblock]$Body){
   $receipt.steps[$Name]='RUNNING';Save
-  try{$v=& $Body;$receipt.steps[$Name]='PASS';Save;return $v}catch{$receipt.steps[$Name]='FAIL:'+$_.Exception.Message;Save;throw}
+  try{$v=& $Body;$receipt.steps[$Name]='PASS';Save;return $v}catch{$receipt.steps[$Name]='FAIL:'+$_.Exception.Message;$receipt.stopped_at=$Name;Save;throw}
 }
-function Get-Tracked([string]$Name){@((Get-Content -LiteralPath $statePath -Encoding UTF8 -Raw|ConvertFrom-Json).processes|Where-Object name -eq $Name)}
+function Get-Servers{
+  $out=[ordered]@{}
+  foreach($n in @('login','char','map')){
+    try{
+      $live=@(Get-RuntimeProcess -ExePath $exe[$n])
+      $out[$n]=if($live.Count){@($live|ForEach-Object {"UP pid=$($_.ProcessId) session=$($_.SessionId)"}) -join ' + '}else{'DOWN'}
+    }catch{$out[$n]='UNKNOWN:'+$_.Exception.Message}
+  }
+  return $out
+}
+function Finish([string]$Result,[int]$Code,[string]$Next){
+  $receipt.result=$Result;$receipt.servers=Get-Servers
+  if($Next){$receipt.next_step=$Next}
+  Save
+  if($lock){$lock.Dispose()}
+  "RESULT=$Result receipt=$receiptPath"
+  if($receipt.Contains('stopped_at')){"STOPPED_AT=$($receipt.stopped_at)"}
+  if($receipt.Contains('error')){"ERROR=$($receipt.error)"}
+  "SERVERS=$((@($receipt.servers.Keys|ForEach-Object {"$_=$($receipt.servers[$_])"})) -join '; ')"
+  if($Next){"NEXT=$Next"}
+  exit $Code
+}
+function Get-Tracked([string]$Name){
+  if(-not (Test-Path -LiteralPath $statePath)){return @()}
+  @((Invoke-MapIoRetry -Body {Get-Content -LiteralPath $statePath -Encoding UTF8 -Raw|ConvertFrom-Json}).processes|Where-Object name -eq $Name)
+}
 function Stop-One([string]$Name,$Principal){
   # Session 0 goes through a signal task; a logon-session server is signalled directly (helper enforces same session).
   foreach($p in @(Get-RuntimeProcess -ExePath $exe[$Name])){
     $by=if($p.SessionId -eq 0){$Principal}else{$null}
     Stop-CharGraceful -Process $p -ExePath $exe[$Name] -HelperPath $helper -ResultPath (Join-Path $RunRoot "$RunId-$Name-signal-$(Get-Date -f HHmmssfff).json") -CharPort $ports[$Name] -TimeoutMilliseconds $stopBudget -Principal $by -LogsRoot $logs|Out-Null
+  }
+}
+function Assert-Probe([string]$Name,$Principal){
+  # Real AttachConsole before anything stops. It proves the console is reachable, not that the server reacts to CTRL_C (header).
+  foreach($p in @(Get-RuntimeProcess -ExePath $exe[$Name])){
+    $ticks=([datetime]$p.CreationDate).ToUniversalTime().Ticks
+    try{
+      if($p.SessionId -eq 0){
+        Invoke-MapSignalTask -HelperPath $helper -TargetPid $p.ProcessId -ExpectedPath $exe[$Name] -CreationTicks $ticks -LogsRoot $logs -Principal $Principal -ProbeOnly -TimeoutMilliseconds $stopBudget|Out-Null
+      }else{
+        $result=Join-Path $RunRoot "$RunId-$Name-probe-$(Get-Date -f HHmmssfff).json"
+        & (Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe') -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $helper -TargetPid $p.ProcessId -ExpectedPath $exe[$Name] -ExpectedCreationTicks $ticks -ResultPath $result -ProbeOnly 2>&1|Out-Null
+        try{
+          $status=if(Test-Path -LiteralPath $result){([IO.File]::ReadAllText($result)|ConvertFrom-Json).status}else{'NO_RESULT'}
+          if($status -ne 'GRACEFUL_SIGNAL_PROBE_OK'){throw $status}
+        }finally{if(Test-Path -LiteralPath $result){Remove-Item -LiteralPath $result}}
+      }
+    }catch{throw "CUTOVER_PROBE_FAILED_${Name}:$($_.Exception.Message)"}
+  }
+}
+function Stop-WaitingLaunchers{
+  # A launcher still waiting for its upstream has no child yet. Unregistering would leave it running, and it would start its server the
+  # moment the gate opens, so it is stopped first. A launcher that owns a live server is left alone: it ends when the server does.
+  foreach($n in $servers){
+    $t=Get-ScheduledTask -TaskName $taskOf[$n] -ErrorAction SilentlyContinue
+    if($t -and $t.State -eq 'Running' -and -not @(Get-RuntimeProcess -ExePath $exe[$n]).Count){
+      Stop-ScheduledTask -TaskName $taskOf[$n] -ErrorAction Stop
+      Wait-MapCondition -Watch ([Diagnostics.Stopwatch]::StartNew()) -TimeoutMilliseconds $stopBudget -ErrorCode "CUTOVER_LAUNCHER_STILL_RUNNING_$n" -Probe {(Get-ScheduledTask -TaskName $taskOf[$n] -ErrorAction Stop).State -ne 'Running'}|Out-Null
+    }
   }
 }
 function Assert-Preflight{
@@ -65,7 +128,10 @@ function Assert-Preflight{
   $caller=(Get-CimInstance Win32_Process -Filter "ProcessId=$PID").SessionId
   $facts=[ordered]@{caller_session=[int]$caller}
   foreach($n in $servers){
+    # A stopped server is what a rerun finds after a run that stopped half way; -Execute just starts it.
     $live=@(Get-RuntimeProcess -ExePath $exe[$n]);$tracked=@(Get-Tracked $n)
+    $facts["${n}_session"]=-1
+    if(-not $live.Count){continue}
     if($live.Count -ne 1 -or $tracked.Count -ne 1 -or $tracked[0].id -ne $live[0].ProcessId){throw "CUTOVER_IDENTITY_MISMATCH_$n"}
     $listen=@(Get-MapTcpConnection -State Listen -LocalPort $ports[$n])
     if(-not $listen.Count -or @($listen|Where-Object OwningProcess -ne $live[0].ProcessId).Count){throw "CUTOVER_PORT_OWNER_MISMATCH_$n"}
@@ -73,121 +139,142 @@ function Assert-Preflight{
     # Direct signal only works from the server's own session: refuse before anything stops, not halfway through.
     if($live[0].SessionId -ne 0 -and $live[0].SessionId -ne $caller){throw "CUTOVER_RUN_FROM_SESSION_$($live[0].SessionId)"}
   }
-  if($facts.map_session -ne 0){throw 'MAP_SESSION_NOT_ZERO'}
+  if($facts.map_session -gt 0){throw 'MAP_SESSION_NOT_ZERO'}
   return $facts
 }
-function Assert-Verified{
-  $out=[ordered]@{}
-  foreach($t in @(@{n='login';task=$LoginTaskName},@{n='char';task=$CharTaskName},@{n='map';task=$MapTaskName})){
-    $n=$t.n
-    $live=@(Get-RuntimeProcess -ExePath $exe[$n]);$tracked=@(Get-Tracked $n)
-    if($live.Count -ne 1 -or $tracked.Count -ne 1 -or $tracked[0].id -ne $live[0].ProcessId){throw "CUTOVER_VERIFY_IDENTITY_$n"}
-    if($live[0].SessionId -ne 0){throw "CUTOVER_VERIFY_SESSION_$n"}
-    $task=Get-ScheduledTask -TaskName $t.task -ErrorAction Stop
-    if($task.State -ne 'Running'){throw "CUTOVER_VERIFY_TASK_NOT_RUNNING_$n"}
-    if(-not @($task.Triggers|Where-Object {$_.CimClass.CimClassName -eq 'MSFT_TaskBootTrigger'}).Count){throw "CUTOVER_VERIFY_TRIGGER_$n"}
-    Assert-BootPrincipal -Task $task
-    $out[$n]=[ordered]@{pid=[int]$live[0].ProcessId;session=[int]$live[0].SessionId;task_state=[string]$task.State;trigger='MSFT_TaskBootTrigger';logon_type=[string]$task.Principal.LogonType;run_level=[string]$task.Principal.RunLevel}
-  }
+function Assert-Identity([string]$Name,[string]$Code){
+  $live=@(Get-RuntimeProcess -ExePath $exe[$Name]);$tracked=@(Get-Tracked $Name)
+  if($live.Count -ne 1 -or $tracked.Count -ne 1 -or $tracked[0].id -ne $live[0].ProcessId){throw "${Code}_IDENTITY_$Name"}
+  return $live[0]
+}
+function Assert-Gates{
+  $l=@(Get-Tracked 'login')[0]
+  Wait-LoginGate -LoginPid ([int]$l.id) -ExePath $exe.login -StdoutPath $l.stdout -LoginPort $ports.login -TimeoutMilliseconds $startBudget|Out-Null
   $c=@(Get-Tracked 'char')[0]
   Wait-CharGate -CharPid ([int]$c.id) -ExePath $exe.char -StdoutPath $c.stdout -StderrPath $c.stderr -CharPort $ports.char -LoginPort $ports.login -TimeoutMilliseconds $startBudget|Out-Null
   $m=@(Get-Tracked 'map')[0]
   Wait-MapReady -NewMapId ([int]$m.id) -OldMapId 0 -ExpectedPath $exe.map -LogPath $m.stdout -MapPort $ports.map -CharPort $ports.char -TimeoutMilliseconds $startBudget|Out-Null
+}
+function Assert-Verified([switch]$NoProbe){
+  $out=[ordered]@{}
+  foreach($n in @('login','char','map')){
+    $live=Assert-Identity $n 'CUTOVER_VERIFY'
+    if($live.SessionId -ne 0){throw "CUTOVER_VERIFY_SESSION_$n"}
+    $task=Get-ScheduledTask -TaskName $taskOf[$n] -ErrorAction Stop
+    if($task.State -ne 'Running'){throw "CUTOVER_VERIFY_TASK_NOT_RUNNING_$n"}
+    if(-not @($task.Triggers|Where-Object {$_.CimClass.CimClassName -eq 'MSFT_TaskBootTrigger'}).Count){throw "CUTOVER_VERIFY_TRIGGER_$n"}
+    Assert-BootPrincipal -Task $task
+    $out[$n]=[ordered]@{pid=[int]$live.ProcessId;session=[int]$live.SessionId;task_state=[string]$task.State;trigger='MSFT_TaskBootTrigger';logon_type=[string]$task.Principal.LogonType;run_level=[string]$task.Principal.RunLevel}
+  }
+  Assert-Gates
+  # Without this the switch could pass and the first restart-group afterwards find the servers cannot be stopped.
+  if(-not $NoProbe){foreach($n in $servers){Assert-Probe $n (Get-ScheduledTask -TaskName $taskOf[$n] -ErrorAction Stop).Principal}}
   return $out
 }
-function Start-LoginInThisSession{
-  # The launcher without its task: same gates and state.json, in the caller's session, outside the caller's job (CIM).
-  $old=@(Get-Tracked 'login');$oldId=if($old.Count -eq 1){[int]$old[0].id}else{0}
-  $shell=Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
-  $si=New-CimInstance -ClassName Win32_ProcessStartup -ClientOnly -Property @{ShowWindow=[uint16]0}
-  $r=Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{CommandLine=('"'+$shell+'" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "'+$loginLauncher+'"');CurrentDirectory=$ops;ProcessStartupInformation=$si}
-  if($r.ReturnValue -ne 0){throw ('LOGIN_LAUNCHER_CREATE_FAILED:'+$r.ReturnValue)}
-  $new=Wait-MapCondition -Watch ([Diagnostics.Stopwatch]::StartNew()) -TimeoutMilliseconds $startBudget -ErrorCode 'LOGIN_START_TIMEOUT' -Probe {$e=@(Get-Tracked 'login');if($e.Count -eq 1 -and $e[0].id -ne $oldId -and @(Get-RuntimeProcess -ExePath $exe.login).Count -eq 1){$e[0]}}
-  Wait-LoginGate -LoginPid ([int]$new.id) -ExePath $exe.login -StdoutPath $new.stdout -LoginPort $ports.login -TimeoutMilliseconds $startBudget|Out-Null
-}
-function Invoke-Rollback($Done,$MapTask,$OriginalAction){
-  if($Done.stopping){
-    # Only what the tasks started: anything still in the logon session was never stopped and stays.
-    foreach($n in $servers){if(@(Get-RuntimeProcess -ExePath $exe[$n]|Where-Object SessionId -eq 0).Count){Stop-One $n $MapTask.Principal}}
+function Assert-RolledBack{
+  foreach($n in @('login','char')){if(Get-ScheduledTask -TaskName $taskOf[$n] -ErrorAction SilentlyContinue){throw "ROLLBACK_VERIFY_TASK_LEFT_$n"}}
+  if([string]@((Get-ScheduledTask -TaskName $MapTaskName -ErrorAction Stop).Actions)[0].Arguments -match '-UpstreamWaitSeconds\b'){throw 'ROLLBACK_VERIFY_MAP_STILL_GATED'}
+  $caller=(Get-CimInstance Win32_Process -Filter "ProcessId=$PID").SessionId
+  foreach($n in $servers){
+    $live=Assert-Identity $n 'ROLLBACK_VERIFY'
+    $want=if($n -eq 'map'){0}else{$caller}
+    if($live.SessionId -ne $want){throw "ROLLBACK_VERIFY_SESSION_$n"}
   }
-  if($Done.registered){
-    foreach($t in @($LoginTaskName,$CharTaskName)){
-      if(Get-ScheduledTask -TaskName $t -ErrorAction SilentlyContinue){
-        Wait-MapCondition -Watch ([Diagnostics.Stopwatch]::StartNew()) -TimeoutMilliseconds $stopBudget -ErrorCode 'ROLLBACK_TASK_BUSY' -Probe {(Get-ScheduledTask -TaskName $t).State -ne 'Running'}|Out-Null
-        Unregister-ScheduledTask -TaskName $t -Confirm:$false
-      }
+  Assert-Gates
+}
+function Segment([string]$Name,[scriptblock]$Body){
+  $receipt.steps[$Name]='RUNNING';Save
+  try{& $Body|Out-Null;$receipt.steps[$Name]='PASS'}catch{$receipt.steps[$Name]='FAIL:'+$_.Exception.Message;$errors.Add("${Name}:$($_.Exception.Message)")}
+  Save
+}
+function Invoke-Rollback{
+  Segment 'read_map_task' {$script:mapTask=Get-ScheduledTask -TaskName $MapTaskName -ErrorAction Stop}
+  Segment 'stop_waiting_launchers' {Stop-WaitingLaunchers}
+  foreach($n in $servers){Segment "stop_$n" {Stop-One $n $script:mapTask.Principal}}
+  foreach($n in @('login','char')){
+    Segment "remove_task_$n" {if(Get-ScheduledTask -TaskName $taskOf[$n] -ErrorAction SilentlyContinue){Unregister-ScheduledTask -TaskName $taskOf[$n] -Confirm:$false}}
+  }
+  Segment 'remove_map_gate' {
+    $a=@((Get-ScheduledTask -TaskName $MapTaskName -ErrorAction Stop).Actions)[0]
+    if([string]$a.Arguments -match '-UpstreamWaitSeconds\b'){
+      Set-ScheduledTask -TaskName $MapTaskName -Action (New-ScheduledTaskAction -Execute $a.Execute -Argument ([string]$a.Arguments -replace '\s*-UpstreamWaitSeconds\s+\d+','') -WorkingDirectory $a.WorkingDirectory) -ErrorAction Stop|Out-Null
     }
   }
-  if($Done.map_action){Set-ScheduledTask -TaskName $MapTaskName -Action $OriginalAction -ErrorAction Stop|Out-Null}
-  if(-not @(Get-RuntimeProcess -ExePath $exe.login).Count){Start-LoginInThisSession}
-  if(-not @(Get-RuntimeProcess -ExePath $exe.char).Count){
-    $l=Start-CharDetached -ExePath $exe.char -CommandLine ('"'+$exe.char+'"') -WorkingDirectory $rathena -LogsRoot $logs -StatePath $statePath
-    Wait-CharGate -CharPid ([int]$l.pid) -CreationTicks ([long]$l.creation_ticks) -ExePath $exe.char -StdoutPath $l.stdout -StderrPath $l.stderr -CharPort $ports.char -LoginPort $ports.login -TimeoutMilliseconds $startBudget|Out-Null
+  # ro-stack.ps1 keeps its own lock in this same file, so ours has to be closed first.
+  if($lock){$lock.Dispose()}
+  Segment 'legacy_start' {
+    foreach($n in $servers){if(@(Get-RuntimeProcess -ExePath $exe[$n]).Count){throw "ROLLBACK_STILL_RUNNING_$n"}}
+    # Start-Stack refuses an existing state file; every server it names is down by now.
+    if(Test-Path -LiteralPath $statePath){Remove-Item -LiteralPath $statePath}
+    $global:LASTEXITCODE=0
+    & (Join-Path $ops 'ro-stack.ps1') start -LegacyCallerSession *>&1|Out-Null
+    if($LASTEXITCODE){throw "ROLLBACK_RO_STACK_START_RC_$LASTEXITCODE"}
   }
-  if(-not @(Get-RuntimeProcess -ExePath $exe.map).Count){
-    $m=Start-ServerTask -Name 'map' -TaskName $MapTaskName -ExePath $exe.map -StatePath $statePath -LogsRoot $logs -TimeoutMilliseconds $startBudget
-    Wait-MapReady -NewMapId $m.pid -OldMapId 0 -ExpectedPath $exe.map -LogPath $m.stdout -MapPort $ports.map -CharPort $ports.char -TimeoutMilliseconds $startBudget -ExpectedCreationTicks $m.creation_ticks|Out-Null
+  # -LegacyCallerSession starts all three in this session; map belongs on its own task as before the switch.
+  Segment 'map_back_on_task' {
+    foreach($p in @(Get-RuntimeProcess -ExePath $exe.map)){if($p.SessionId -ne 0){Stop-One 'map' $script:mapTask.Principal}}
+    if(-not @(Get-RuntimeProcess -ExePath $exe.map).Count){Start-ServerTask -Name 'map' -TaskName $MapTaskName -ExePath $exe.map -StatePath $statePath -LogsRoot $logs -TimeoutMilliseconds $startBudget}
   }
+  Segment 'verify' {Assert-RolledBack}
 }
 
 Save
+if($Execute -or $Rollback){
+  # Same lock restart-group.ps1 and restart-map.ps1 hold: someone else is working on these processes, so nothing here may touch them.
+  try{$lock=[IO.File]::Open((Join-Path $runtime 'lifecycle.lock'),'OpenOrCreate','ReadWrite','None')}
+  catch{$receipt.error='CUTOVER_LOCK_BUSY';Finish 'FAIL' 1 'THIS_RUN_CHANGED_NOTHING: wait for the lifecycle job holding lifecycle.lock, then rerun'}
+}
+if($Rollback){
+  $alreadyError=$null
+  try{Assert-RolledBack}catch{$alreadyError=$_.Exception.Message}
+  if(-not $alreadyError){Finish 'ALREADY_ROLLED_BACK' 0 'RESTORE_PREVIOUS_OPS_SCRIPTS_SEE_REPORT_ROLLBACK'}
+  $receipt.was_not_rolled_back_because=$alreadyError
+  $errors=[Collections.Generic.List[string]]::new()
+  Invoke-Rollback
+  if($errors.Count){
+    $receipt.errors=@($errors);$receipt.error=$errors[0]
+    Finish 'ROLLBACK_FAILED' 3 "ROLLBACK_NOT_VERIFIED: fix what errors[] names, then rerun: $self -Rollback"
+  }
+  Finish 'ROLLED_BACK' 0 'RESTORE_PREVIOUS_OPS_SCRIPTS_SEE_REPORT_ROLLBACK'
+}
+$rerun="fix the error, then rerun: $self -Execute (or undo: $self -Rollback)"
 try{
   $receipt.preflight=Assert-Preflight
-  $receipt.already_cutover=($receipt.preflight.login_session -eq 0 -and $receipt.preflight.char_session -eq 0)
 }catch{
-  $receipt.result='FAIL';$receipt.error=$_.Exception.Message;$receipt.next_step='NOTHING_CHANGED_FIX_ERROR_AND_RERUN_DRY_RUN';Save
-  "RESULT=FAIL receipt=$receiptPath error=$($receipt.error)"
-  exit 1
+  $receipt.error=$_.Exception.Message
+  Finish 'FAIL' 1 "THIS_RUN_CHANGED_NOTHING: $rerun"
 }
-if($receipt.already_cutover){$receipt.result='ALREADY_CUTOVER';Save;"RESULT=ALREADY_CUTOVER receipt=$receiptPath";exit 0}
+if($receipt.preflight.login_session -eq 0 -and $receipt.preflight.char_session -eq 0 -and $receipt.preflight.map_session -eq 0){
+  # Sessions alone say nothing about the tasks: only the whole verification makes this a finished switch.
+  try{$receipt.verified=Assert-Verified -NoProbe:(-not $Execute)}
+  catch{
+    $receipt.error=$_.Exception.Message
+    Finish 'VERIFY_FAILED' 2 "NOT_SWITCHED: powershell -NoProfile -ExecutionPolicy Bypass -File `"$(Join-Path $ops 'ro-stack.ps1')`" stop, then rerun: $self -Execute (or undo: $self -Rollback)"
+  }
+  Finish 'ALREADY_CUTOVER' 0 'VERIFY_ON_DEMAND_AND_REBOOT_PER_REPORT'
+}
 if(-not $Execute){
-  $receipt.result='DRY_RUN_PASS'
-  $receipt.plan=@('backup map task and state.json',"register $LoginTaskName and $CharTaskName (boot, S4U, map principal and settings)",'stop map, char, login gracefully',"map action -UpstreamWaitSeconds $UpstreamWaitSeconds",'start login, char, map through the tasks','verify session 0, trigger, principal, gates')
-  Save
-  "RESULT=DRY_RUN_PASS receipt=$receiptPath"
-  exit 0
+  $receipt.plan=@('backup map task and state.json','ProbeOnly every running console (cannot see an inherited CTRL_C-ignore flag)','stop launchers without a child','stop map, char, login gracefully',"register $LoginTaskName and $CharTaskName (boot, S4U, map principal and settings)","map action -UpstreamWaitSeconds $UpstreamWaitSeconds",'start login, char, map through the tasks','verify session 0, trigger, principal, gates, ProbeOnly')
+  Finish 'DRY_RUN_PASS' 0 "$self -Execute"
 }
-$lock=$null
-$done=@{registered=$false;stopping=$false;map_action=$false}
-$mapTask=Get-ScheduledTask -TaskName $MapTaskName -ErrorAction Stop
-$originalAction=@($mapTask.Actions)[0]
+$changed=$false
 try{
-  # Same lock restart-group.ps1 and restart-map.ps1 hold.
-  $lock=[IO.File]::Open((Join-Path $runtime 'lifecycle.lock'),'OpenOrCreate','ReadWrite','None')
+  $mapTask=Get-ScheduledTask -TaskName $MapTaskName -ErrorAction Stop
   Step 'backup' {
     [IO.File]::WriteAllText((Join-Path $RunRoot "$RunId-map-task.xml"),(Export-ScheduledTask -TaskName $MapTaskName),[Text.UTF8Encoding]::new($false))
-    Copy-Item -LiteralPath $statePath -Destination (Join-Path $RunRoot "$RunId-state.json")
+    if(Test-Path -LiteralPath $statePath){Copy-Item -LiteralPath $statePath -Destination (Join-Path $RunRoot "$RunId-state.json")}
   }
-  $done.registered=$true
+  Step 'probe' {foreach($n in $servers){Assert-Probe $n $mapTask.Principal}}
+  $changed=$true
+  Step 'stop_waiting_launchers' {Stop-WaitingLaunchers}
+  foreach($n in $servers){Step "stop_$n" {Stop-One $n $mapTask.Principal}}
   Step 'register_tasks' {Register-ServerBootTasks -OpsRoot $ops -MapTask $mapTask -LoginTaskName $LoginTaskName -CharTaskName $CharTaskName}
-  $done.stopping=$true
-  Step 'stop_map' {
-    Stop-One 'map' $mapTask.Principal
-    # IgnoreNew: the launcher must be gone before the map task can be started again.
-    Wait-MapCondition -Watch ([Diagnostics.Stopwatch]::StartNew()) -TimeoutMilliseconds $stopBudget -ErrorCode 'MAP_TASK_NOT_READY' -Probe {(Get-ScheduledTask -TaskName $MapTaskName).State -eq 'Ready'}|Out-Null
-  }
-  Step 'stop_char' {Stop-One 'char' $mapTask.Principal}
-  Step 'stop_login' {Stop-One 'login' $mapTask.Principal}
-  $done.map_action=$true
   Step 'gate_map_action' {Set-ScheduledTask -TaskName $MapTaskName -Action (Get-MapTaskUpstreamAction -MapTask $mapTask -MapLauncherPath $mapLauncher -Seconds $UpstreamWaitSeconds) -ErrorAction Stop|Out-Null}
   $receipt.started=Step 'start_tasks' {Start-CanonicalServerTasks -OpsRoot $ops -Config $config -LoginTaskName $LoginTaskName -CharTaskName $CharTaskName -MapTaskName $MapTaskName -TimeoutMilliseconds $startBudget}
   $receipt.verified=Step 'verify' {Assert-Verified}
-  $receipt.result='PASS';$receipt.next_step='VERIFY_ON_DEMAND_AND_REBOOT_PER_REPORT'
-  Save
-  "RESULT=PASS receipt=$receiptPath"
-  exit 0
 }catch{
-  $receipt.error=$_.Exception.Message;$receipt.result='ROLLING_BACK';Save
-  try{
-    Step 'rollback' {Invoke-Rollback $done $mapTask $originalAction}
-    $receipt.result='ROLLED_BACK';$receipt.next_step='RESTORE_PREVIOUS_OPS_SCRIPTS_SEE_REPORT_ROLLBACK';Save
-    "RESULT=ROLLED_BACK receipt=$receiptPath error=$($receipt.error)"
-    exit 2
-  }catch{
-    $receipt.result='ROLLBACK_FAILED';$receipt.rollback_error=$_.Exception.Message;$receipt.next_step='ESCALATE';Save
-    "RESULT=ROLLBACK_FAILED receipt=$receiptPath error=$($receipt.error) rollback_error=$($receipt.rollback_error)"
-    exit 3
-  }
-}finally{
-  if($lock){$lock.Dispose()}
+  $receipt.error=$_.Exception.Message
+  if(-not $changed){Finish 'FAIL' 1 "THIS_RUN_CHANGED_NOTHING: $rerun"}
+  Finish 'STOPPED' 2 $rerun
 }
+Finish 'PASS' 0 'VERIFY_ON_DEMAND_AND_REBOOT_PER_REPORT'
