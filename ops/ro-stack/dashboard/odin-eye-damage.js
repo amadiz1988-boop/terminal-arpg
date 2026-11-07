@@ -54,12 +54,12 @@
       sightEntities = name !== null ? view.entities : null;
       const self = sightEntity(view?.selfId ?? NaN), identity = self?.identity ?? null;
       // Damage.free and EffectManager.free (MapRenderer.js:194,238-240): a new map, or a warp within one, since every base makes a new self (odin-entities.js base). A new object per visit: what they dropped does not revive on the way back.
-      const changed = name !== sightMapName || (identity && sightIdentity && identity !== sightIdentity), freed = changed && sightMapName !== null;
+      const changed = name !== sightMapName || (identity && sightIdentity && identity !== sightIdentity);
       if (changed) {
         sightMapName = name; sightMap = { name }; sightSelf = false; sightIdentity = null;
       }
       if (self) { sightX = self.x; sightY = self.y; sightSelf = true; sightIdentity = identity; }
-      return freed;
+      return changed;
     }
     function answerSight(dx, dy, position, held) {
       const f = st.field;

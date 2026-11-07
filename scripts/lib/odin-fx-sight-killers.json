@@ -111,18 +111,6 @@
   "scripts/test-g211-fx-sight-eye.mjs",
   "M52: repeated queries reuse the answer: a counted scan, no list method, no new hold while the target walks"
  ],
- "sync: nothing freed": [
-  "scripts/test-g211-fx-sight-eye.mjs",
-  "a warp on the same map: the old hold answers null, numbers and effects are cleared, and the next hit plays"
- ],
- "sync: the first base frees": [
-  "scripts/test-g211-fx-sight-eye.mjs",
-  "a closed lane frees the hold, also after it reopens; the first base frees nothing"
- ],
- "sync: free test inverted": [
-  "scripts/test-g211-fx-sight-eye.mjs",
-  "a warp on the same map: the old hold answers null, numbers and effects are cleared, and the next hit plays"
- ],
  "sync: frees without a change": [
   "scripts/test-g211-fx-sight-eye.mjs",
   "FX production condition: a hit makes instances and draws them on the sight entity"
@@ -546,6 +534,22 @@
  "eye: closing frames free": [
   "scripts/test-g211-fx-sight-eye.mjs",
   "the frames of a closing eye free nothing more"
+ ],
+ "eye: frame reads before any query": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "a closed lane frees the hold, also after it reopens; the first base frees nothing"
+ ],
+ "sync: frames never read": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "the lane is read with the eye's frame clock, once a frame however many queries"
+ ],
+ "sync: queries never read a first map": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "production condition: observed false and no monster list, the sight entity places the anchor on the ground projection"
+ ],
+ "sync: frames read once anything was read": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "a closed lane frees the hold, also after it reopens; the first base frees nothing"
  ],
  "eye: numbers not cleared": [
   "scripts/test-g211-fx-sight-eye.mjs",

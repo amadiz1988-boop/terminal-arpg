@@ -581,6 +581,7 @@ test('the frames of a closing eye free nothing more', async () => {
   const h = mountSight(() => sightView(), { data: FX_DATA() }, { clearDamage: () => { cleared++; } });
   try {
     h.step(1);
+    h.eye.projectDamage(20, [0, 0, 0]); // Something stands on sight: the closing frame would have it to free.
     h.eye.close();
     const assets = h.eye.fxStats().assets, after = cleared;
     h.step(100); h.step(100);

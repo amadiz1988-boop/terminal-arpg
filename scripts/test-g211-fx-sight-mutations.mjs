@@ -33,7 +33,6 @@ const REPEAT = 'if (sightFrame === st.sightAt || (frame && sightMapName === null
 const NEWMAP = `if (changed) {
         sightMapName = name; sightMap = { name }; sightSelf = false; sightIdentity = null;
       }`;
-const FREED = 'freed = changed && sightMapName !== null;';
 const CLOCK = 'st.sightAt = st.opened && (!options.sightActive || safe(options.sightActive) === true) ? t : null;';
 const TABLE = 'sightEntities = name !== null ? view.entities : null;';
 const SELFID = 'const self = sightEntity(view?.selfId ?? NaN), identity = self?.identity ?? null;';
@@ -84,10 +83,7 @@ export const MUTANTS = [
   ['sync: no self yet counts as a new base', DAMAGE, '(identity && sightIdentity && ', '(sightIdentity && '],
   ['sync: first self counts as a new base', DAMAGE, '(identity && sightIdentity && ', '(identity && '],
   ['sync: identity compare inverted', DAMAGE, 'identity !== sightIdentity', 'identity === sightIdentity'],
-  ['sync: nothing freed', DAMAGE, FREED, 'freed = false;'],
-  ['sync: the first base frees', DAMAGE, ' && sightMapName !== null;', ';'],
-  ['sync: free test inverted', DAMAGE, 'sightMapName !== null;', 'sightMapName === null;'],
-  ['sync: frees without a change', DAMAGE, 'freed = changed && ', 'freed = '],
+  ['sync: frees without a change', DAMAGE, 'return changed;', 'return true;'],
   ['sync: map name not stored', DAMAGE, 'sightMapName = name; sightMap', 'sightMap'],
   ['sync: map token is the name, a return revives', DAMAGE, 'sightMap = { name };', 'sightMap = name;'],
   ['sync: token not renewed', DAMAGE, 'sightMap = { name }; ', 'sightMap ??= { name }; '],
@@ -107,7 +103,7 @@ export const MUTANTS = [
   ['sync: self y not copied', DAMAGE, 'sightY = self.y; ', ''],
   ['sync: self never seen', DAMAGE, ' sightSelf = true;', ''],
   ['sync: identity not recorded', DAMAGE, ' sightIdentity = identity; }', ' }'],
-  ['sync: never reports', DAMAGE, 'return freed;', 'return false;'],
+  ['sync: never reports', DAMAGE, 'return changed;', 'return false;'],
   // answerSight
   ['answer: offset x dropped', DAMAGE, '(dx + position[0])', '(dx)'],
   ['answer: offset y dropped', DAMAGE, '(dy + position[1] + position[2])', '(dy + position[2])'],
