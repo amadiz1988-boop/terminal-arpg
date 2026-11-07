@@ -526,6 +526,32 @@ test('a closed lane frees the hold, also after it reopens; the first base frees 
   assert.equal(cleared, opening + 1, 'the reopening base has nothing left to free');
   p.eye.destroy();
 });
+test('a lane that is not open is not read, frame after frame; closing under an open eye frees once', () => {
+  let open = false, reads = 0, cleared = 0;
+  const p = page({ sightActive: () => open, sight: () => { reads++; return sightView(); }, clearDamage: () => { cleared++; } });
+  p.step(); p.step();
+  assert.equal(reads, 0, 'frames stay idle while the lane is held (test-g211-odin-sight-wiring: frame-while-held)');
+  assert.equal(p.eye.projectDamage(20, [0, 0, 0]), null);
+  const opening = cleared;
+  open = true; p.step();
+  assert.equal(reads, 1);
+  assert.equal(cleared, opening, 'the lane opening has nothing to free');
+  const { held } = p.eye.projectDamage(20, [0, 0, 0]);
+  open = false; p.step();
+  assert.equal(cleared, opening + 1, 'freed with the lane');
+  assert.equal(p.eye.projectDamage(held, [0, 0, 0]), null);
+  open = true; p.step();
+  assert.equal(p.eye.projectDamage(held, [0, 0, 0]), null, 'and not revived');
+  assert.equal(cleared, opening + 1);
+  p.eye.destroy();
+  const thrown = page({ sightActive: () => { throw new Error('lane'); }, sight: () => sightView() });
+  thrown.step();
+  assert.equal(thrown.eye.projectDamage(20, [0, 0, 0]), null, 'a throwing answer is not open, and the frame goes on');
+  thrown.eye.destroy();
+  const truthy = page({ sightActive: () => 'yes', sight: () => sightView() });
+  assert.equal(truthy.eye.projectDamage(20, [0, 0, 0]), null, 'only true opens it');
+  truthy.eye.destroy();
+});
 test('the frames of a closing eye free nothing more', async () => {
   let cleared = 0;
   const h = mountSight(() => sightView(), { data: FX_DATA() }, { clearDamage: () => { cleared++; } });

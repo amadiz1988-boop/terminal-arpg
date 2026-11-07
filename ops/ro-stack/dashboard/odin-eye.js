@@ -637,9 +637,9 @@
       if (st.closeAt !== null && t - st.closeAt > 900) { finishClose(); return; }
       if (!visible()) { pause(); return; } // 分頁／文件隱藏：暫態效果立即收掉，尺寸／可見事件接續
       syncDamageWindow();
-      st.sightAt = st.opened ? t : null;
+      st.sightAt = st.opened && (!options.sightActive || safe(options.sightActive) === true) ? t : null; // A lane that is not open has nothing to read: frames stay idle while its packets are held.
       if (options.sightFrame) { try { options.sightFrame(t); } catch { /* The lane never stops the eye's own frame. */ } }
-      if (syncSight()) freeSight();
+      if (syncSight() && st.opened) freeSight();
       st.frames += 1;
       const th = theme(t);
       paintButton(th);

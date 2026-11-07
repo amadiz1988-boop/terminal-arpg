@@ -123,10 +123,6 @@
   "scripts/test-g211-fx-sight-eye.mjs",
   "a warp on the same map: the old hold answers null, numbers and effects are cleared, and the next hit plays"
  ],
- "sync: frames of a closing eye free": [
-  "scripts/test-g211-fx-sight-eye.mjs",
-  "the frames of a closing eye free nothing more"
- ],
  "sync: frees without a change": [
   "scripts/test-g211-fx-sight-eye.mjs",
   "FX production condition: a hit makes instances and draws them on the sight entity"
@@ -499,6 +495,22 @@
   "scripts/test-g211-fx-sight-eye.mjs",
   "the frames of a closing eye leave no picture for the next open"
  ],
+ "eye: a lane that is not open is read": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "a lane that is not open is not read, frame after frame; closing under an open eye frees once"
+ ],
+ "eye: no lane option reads nothing": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "production condition: observed false and no monster list, the sight entity places the anchor on the ground projection"
+ ],
+ "eye: lane option unguarded": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "a lane that is not open is not read, frame after frame; closing under an open eye frees once"
+ ],
+ "eye: any lane answer opens it": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "a lane that is not open is not read, frame after frame; closing under an open eye frees once"
+ ],
  "eye: pause keeps the clock": [
   "scripts/test-g211-fx-sight-eye.mjs",
   "a hidden page reads nothing, and coming back starts from a fresh frame"
@@ -530,6 +542,10 @@
  "eye: frame always frees": [
   "scripts/test-g211-fx-sight-eye.mjs",
   "the lane is read with the eye's frame clock, once a frame however many queries"
+ ],
+ "eye: closing frames free": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "the frames of a closing eye free nothing more"
  ],
  "eye: numbers not cleared": [
   "scripts/test-g211-fx-sight-eye.mjs",

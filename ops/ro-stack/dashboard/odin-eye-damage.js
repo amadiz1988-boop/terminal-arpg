@@ -45,7 +45,7 @@
       }
       return null;
     }
-    // Called first by the eye's frame, the one place nothing is walking the numbers or the effects: true when this frame's sight freed them. Without a frame there is nothing left to free (pause and close already did).
+    // Called first by the eye's frame, the one place nothing is walking the numbers or the effects: true when this frame's sight freed them.
     function syncSight() {
       if (sightFrame === st.sightAt) return false;
       sightFrame = st.sightAt;
@@ -53,7 +53,7 @@
       sightEntities = name !== null ? view.entities : null;
       const self = sightEntity(view?.selfId ?? NaN), identity = self?.identity ?? null;
       // Damage.free and EffectManager.free (MapRenderer.js:194,238-240): a new map, or a warp within one, since every base makes a new self (odin-entities.js base). A new object per visit: what they dropped does not revive on the way back.
-      const changed = name !== sightMapName || (identity && sightIdentity && identity !== sightIdentity), freed = changed && sightFrame !== null && sightMapName !== null;
+      const changed = name !== sightMapName || (identity && sightIdentity && identity !== sightIdentity), freed = changed && sightMapName !== null;
       if (changed) {
         sightMapName = name; sightMap = { name }; sightSelf = false; sightIdentity = null;
       }

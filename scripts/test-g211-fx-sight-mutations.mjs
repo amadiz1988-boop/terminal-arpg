@@ -33,7 +33,8 @@ const REPEAT = 'if (sightFrame === st.sightAt) return false;';
 const NEWMAP = `if (changed) {
         sightMapName = name; sightMap = { name }; sightSelf = false; sightIdentity = null;
       }`;
-const FREED = 'freed = changed && sightFrame !== null && sightMapName !== null;';
+const FREED = 'freed = changed && sightMapName !== null;';
+const CLOCK = 'st.sightAt = st.opened && (!options.sightActive || safe(options.sightActive) === true) ? t : null;';
 const TABLE = 'sightEntities = name !== null ? view.entities : null;';
 const SELFID = 'const self = sightEntity(view?.selfId ?? NaN), identity = self?.identity ?? null;';
 const SELFSET = 'if (self) { sightX = self.x; sightY = self.y; sightSelf = true; sightIdentity = identity; }';
@@ -44,7 +45,7 @@ const ID = 'if (!held && (!Number.isSafeInteger(id) || id <= 0)) return null;';
 const SIGHTHOLD = 'if (held.map !== sightMap) return null;';
 const SEEN = 'const seen = sightSelf ? sightEntity(id) : null;';
 const ANSWER = 'if (seen) return answerSight((seen.x - sightX) * SIGHT_X, (seen.y - sightY) * SIGHT_Y, position, holdOf(seen));';
-const FRAMEFREE = 'if (syncSight()) freeSight();';
+const FRAMEFREE = 'if (syncSight() && st.opened) freeSight();';
 const FREEFX = 'try { if (fx?.stats().enabled) { fx.clear(); fx.preload(); } } catch (error) { fxFault(fx.fail, error); }';
 const MOUNTLINE = '  sightFrame: t => globalThis.roOdinSight?.tick(t),\n  sight: t => globalThis.roOdinSight?.view(t),\n';
 const KEEPSELF = 'else if (finite(selfId) && id === Number(selfId)) p = self;';
@@ -86,7 +87,6 @@ export const MUTANTS = [
   ['sync: nothing freed', DAMAGE, FREED, 'freed = false;'],
   ['sync: the first base frees', DAMAGE, ' && sightMapName !== null;', ';'],
   ['sync: free test inverted', DAMAGE, 'sightMapName !== null;', 'sightMapName === null;'],
-  ['sync: frames of a closing eye free', DAMAGE, ' && sightFrame !== null', ''],
   ['sync: frees without a change', DAMAGE, 'freed = changed && ', 'freed = '],
   ['sync: map name not stored', DAMAGE, 'sightMapName = name; sightMap', 'sightMap'],
   ['sync: map token is the name, a return revives', DAMAGE, 'sightMap = { name };', 'sightMap = name;'],
@@ -183,8 +183,12 @@ export const MUTANTS = [
   // odin-eye.js and app.js: call sites
   ['delete eye source', EYE, 'sight: options.sight ?? (() => null), ', ''],
   ['eye: ground scale wrong', EYE, 'GROUND_CELL: 35 / ZM', 'GROUND_CELL: CELL'],
-  ['eye: frame gives no clock', EYE, 'st.sightAt = st.opened ? t : null;', ''],
-  ['eye: closing frames keep the clock', EYE, 'st.sightAt = st.opened ? t : null;', 'st.sightAt = t;'],
+  ['eye: frame gives no clock', EYE, CLOCK, ''],
+  ['eye: closing frames keep the clock', EYE, 'st.sightAt = st.opened && (', 'st.sightAt = ('],
+  ['eye: a lane that is not open is read', EYE, ' && (!options.sightActive || safe(options.sightActive) === true) ? t', ' ? t'],
+  ['eye: no lane option reads nothing', EYE, '(!options.sightActive || safe(options.sightActive) === true) ? t', '(safe(options.sightActive) === true) ? t'],
+  ['eye: lane option unguarded', EYE, 'safe(options.sightActive) === true) ? t', 'options.sightActive() === true) ? t'],
+  ['eye: any lane answer opens it', EYE, 'safe(options.sightActive) === true) ? t', 'safe(options.sightActive) !== false) ? t'],
   ['eye: pause keeps the clock', EYE, 'function pause() {\n      st.sightAt = null;', 'function pause() {'],
   ['eye: close keeps the clock', EYE, 'function close() {\n      fx?.clear();\n      st.sightAt = null;', 'function close() {\n      fx?.clear();'],
   ['eye: wrapper unguarded', EYE, WRAP, ''],
@@ -193,6 +197,7 @@ export const MUTANTS = [
   ['eye: a copy per project', EYE, 'get held() { return copy ??= keepDamage(kept); }', 'held: kept && keepDamage(kept)'],
   ['eye: frame frees nothing', EYE, FRAMEFREE, ''],
   ['eye: frame always frees', EYE, FRAMEFREE, 'if (st.opened) freeSight();'],
+  ['eye: closing frames free', EYE, FRAMEFREE, 'if (syncSight()) freeSight();'],
   ['eye: numbers not cleared', EYE, 'safe(options.clearDamage); try { if (fx?.stats()', 'try { if (fx?.stats()'],
   ['eye: clearDamage unguarded', EYE, 'safe(options.clearDamage); try { if (fx?.stats()', 'options.clearDamage?.(); try { if (fx?.stats()'],
   ['eye: a halted engine restarts', EYE, 'if (fx?.stats().enabled) {', 'if (fx) {'],
