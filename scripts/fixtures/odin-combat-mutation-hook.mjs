@@ -14,7 +14,7 @@ const variants={
   'own-hit':['app.js','    presentCombatCue(next);',''],
   'double-number':['odin-combat-view.mjs','// Numbers have one outlet:',"for(const hit of frame.hits)ctx.fillText(hit.text,hit.x,hit.y); // Numbers have one outlet:"],
   'damage-window':['app.js','  if (odinDamageView?.isOpen() && odinDamageView.acceptDamageCue?.(cue) === false) return;',''],
-  'damage-reset':['odin-eye.js','      safe(options.clearDamage);',''],
+  'damage-reset':['odin-eye.js',' safe(options.clearDamage);',''],
   'own-hurt':['odin-combat-scene.mjs','const motion={','if(cue.kind===\'hurt\' && cue.entity===heroId && state.mob?.entity!==mob.entity)return state; const motion={'],
   speed:['odin-combat-scene.mjs','speed:cue.speed,',''],
   'speed-view':['odin-combat-view.mjs','speed:motion.speed,',''],

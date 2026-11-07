@@ -174,6 +174,7 @@
     resident: 'command bus only (gone/RELEASED handling)',
     closedThrough: 'command_seq closure watermark for the command bus; no drawn cell',
     arv: 'last arrival outcome is history, not the current standby reason (N-ARRIVE-W2)',
+    eye: 'Odin eye lane switch: read by the stream listener (odin-sight-link.mjs); no drawn cell',
   });
 
   // 'cells' (painted through the table), 'known' (known, not painted) or 'unknown'.

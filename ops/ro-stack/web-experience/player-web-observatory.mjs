@@ -2,7 +2,7 @@ const DOMAINS = Object.freeze([
   'ROUTE_NAVIGATION', 'HTTP_API', 'SSE', 'POLLING', 'MINIMAP',
   'COMBAT_PRESENTATION', 'INVENTORY', 'FARM_STATUS', 'QUEST_UI',
   'ASSET_LOADING', 'BROWSER_RENDER_HEALTH', 'CORE_WEB_VITALS',
-  'JS_RUNTIME_ERRORS', 'MAIN_THREAD_UI_STALL',
+  'JS_RUNTIME_ERRORS', 'MAIN_THREAD_UI_STALL', 'ODIN_SIGHT',
 ]);
 const SEVERITIES = Object.freeze(['NORMAL', 'ELEVATED', 'DEGRADED', 'SEVERE', 'RECOVERED']);
 const MAX_CONTEXT_KEYS = 12;
@@ -29,6 +29,7 @@ export const METRIC_CATALOG = Object.freeze({
   CORE_WEB_VITALS: ['lcp_ms', 'inp_ms', 'cls', 'fcp_ms', 'ttfb_ms'],
   JS_RUNTIME_ERRORS: ['window_error', 'unhandled_rejection'],
   MAIN_THREAD_UI_STALL: ['long_task_ms', 'stall_gap_ms'],
+  ODIN_SIGHT: ['hold_dropped', 'hold_oversize', 'hold_expired', 'link_load_failed', 'request_gave_up'],
 });
 export const EVENT_SCHEMA = Object.freeze({
   kind: 'WEB_OBSERVABILITY', required: ['timestamp', 'sessionId', 'route', 'domain', 'metric', 'value', 'unit', 'visibility'],

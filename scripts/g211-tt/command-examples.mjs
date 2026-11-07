@@ -43,6 +43,8 @@ export const COMMAND_EXAMPLES = Object.freeze({
   'farm.stop': example({ action: 'stop' }),
   'gacha.draw': example({ machineId: 'refine', drawCount: 1, poolVersion: 'g8l125-pools-v4', inventoryGeneration: 9 }),
   'gacha.redeem': example({ inventoryGeneration: 9 }),
+  'sight.eye': Object.freeze({...example({ action: 'odin_eye', on: true, viewerToken: 'page.a' }),
+    push: Object.freeze({confirmed: Object.freeze({receipt: Object.freeze({eye: {on: true}, values: {eye: {on: true}}}), f: Object.freeze({eye: {on: true}})})})}),
   'svc.enter': example({ action: 'service_enter', expectedRevision: 20, serviceKind: 'MERCHANT' }),
   'svc.savePoint': example({ action: 'service_save_point', ...SERVICE }),
   'svc.transport': example({ action: 'service_transport', ...SERVICE }),

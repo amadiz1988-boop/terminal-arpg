@@ -133,6 +133,51 @@ function allocationEntry({db, native, boundary = {}}) {
     },
   };
 }
+// The generic ownership route with the real queueOwnershipCommand; only the DB and the session are fixtures.
+function viewSwitchEntry({db, native}) {
+  const gate = createCommandGate({mode: 'enforce'}), admission = createItemActionAdmission({HttpError});
+  const sql = async text => {
+    const insert = /^INSERT IGNORE INTO persistent_agent_command \(command_id,char_id,action,payload,payload_hash,expected_revision,command_status,requested_at\) VALUES \('([0-9a-f-]{36})',(\d+),'([a-z_]+)','((?:[^']|'')*)','([0-9a-f]{64})',(\d+),/.exec(text);
+    if (insert) {
+      const result = await db.sql(text);
+      if (result === '1') Object.assign(db.rows.get(insert[1]), {hash: insert[5], revision: Number(insert[6]), seq: db.rows.size});
+      return `${result}\t${db.rows.size}`;
+    }
+    const id = /WHERE c\.command_id IN \('([0-9a-f-]{36})'\) LIMIT 1;$/.exec(text)?.[1];
+    if (!id || text !== commandViewSql({ids: [id], admission: true})) throw Error('unexpected view switch SQL');
+    await db.sql(text);
+    const row = db.rows.get(id);
+    return row ? [id, row.charId, row.action, row.revision, 'QUEUED', '', '', '', '', row.seq, '', row.hash, 3].join('\t') : '';
+  };
+  const push = createCommandResultPush({sql, broker: {publish() {}, clearWake() {}, expectWake() {}}, conflictError: () => new HttpError(409, 'idempotency_conflict')});
+  const forbidden = () => { throw Error('the view switch must not read world/policy or await Native'); };
+  const context = vm.createContext({
+    HttpError, createHash, randomUUID, structuredClone, stateSseBroker: {relay: {healthy: true}, live: {mirror: forbidden}, expectWake() {}},
+    commandResultPush: push, activeRequestIntent, buildCommandView, commandWriteGrant, enqueueCommand,
+    farmOperations: {assertCurrent() {}, recordActivation: forbidden}, AUCTION_ACTIONS: {}, CHAT_ACTIONS: new Set(), EMOTION_ACTIONS: new Set(), VOICE_ACTION: 'social_voice',
+    ownershipActions: new Set(['odin_eye']), rolloutGatedActions: new Set(), runtimeMode: 'production',
+    commandIdPattern: /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
+    isKafraAction: () => false, isGachaAction: () => false, sql, databaseQueueFull, worldTree: {ownsAction: () => false},
+    escapeSql: text => String(text).replaceAll("'", "''"), notifyPersistentAgentCommand() {}, sessionCapabilities: {read: forbidden},
+    waitForCommandResult: native?.waitFor ?? forbidden, SERVER_AGENT_OWNER: 'SERVER_AGENT', COMMAND_TABLE,
+  });
+  vm.runInContext(['queueOwnershipCommand', 'buildAgentCommandInsertSql', 'ownershipCommandReadback', 'commandControllerStatus'].map(name => functionSource(source, name)).join('\n') + '\n' +
+    between(source, "const STATE_REVISION = Symbol(", '\nasync function queueOwnershipCommand('), context);
+  const routeSource = between(source, '    const ownershipCommandsMatch = url.pathname.match(', '\n    const ownershipCommandMatch =');
+  return {
+    async submit({account, method, path, body, resend}) {
+      try {
+        const reply = await gate.dispatch({method, path, body}, () => admission(account, body, async (_account, input) => {
+          const route = vm.runInContext(`(async (url, request, response, account, requestBody, hasClientPath, json) => {${routeSource}})`, context);
+          return route({pathname: path}, {method}, {}, _account, async () => input, hasClientPath, (_response, status, data) => ({status, data}));
+        }, path, {resend}));
+        return {status: reply.status, data: reply.data?.command ?? reply.body};
+      } catch (error) {
+        return {status: error.statusCode, data: {code: error.publicCode || error.message}, mark: error.admission};
+      }
+    },
+  };
+}
 function webOwnEntry({db}) {
   const gate = createCommandGate({mode: 'enforce'}), admission = createItemActionAdmission({HttpError});
   const push = createCommandResultPush({sql: db.sql, broker: {publish() {}, clearWake() {}}});
@@ -157,5 +202,6 @@ function webOwnEntry({db}) {
 export function entryFactoryFor(row) {
   if (row.kind === 'web' && row.protocol === 'web-own' && COMMAND_TABLE.some(registered => registered.id === row.id && registered.protocol === 'web-own')) return webOwnEntry;
   if (row.id === 'stat.allocate' || row.id === 'skill.allocate') return allocationEntry;
+  if (row.id === 'sight.eye') return viewSwitchEntry;
   return row.id === 'command.abandon' && row.protocol === 'abandon' && row.entry?.gate === true ? abandonEntry : null;
 }
