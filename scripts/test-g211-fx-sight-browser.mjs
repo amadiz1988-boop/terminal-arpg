@@ -2,7 +2,6 @@
 // G8L-211 #577: the production page's condition in real Chromium WebGL2. The deploy measured observed false and live.monsters null with every hit in sight,
 // which the fixture rows without those flags cannot show (test-g211-fx-webgl-browser passes with the bug). Every wait is a condition with an upper bound.
 // The painter is the product's createOdinCombatView on the real rift-core timeline, and its monster is read back as real pixels; hits enter through the page's route, eye.onCombatCue, which is fx.onCue.
-// #607 still draws Y at 35 px per cell against the ground's 26.8: dy 1 here is 8.2 px apart, inside half a cell, until S11-B takes the ground's Y_SCALE.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';

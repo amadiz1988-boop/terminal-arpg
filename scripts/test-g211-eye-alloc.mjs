@@ -551,10 +551,33 @@ void test('lint self-test: keys count per function and kind, lines are 1-based, 
   assert.equal(bytesOfKind('Call:createLinearGradient'), BYTES.gradient);
 });
 
+// ---------- S-S: the same frame and hit with the eye reading sight entities (#610) ----------
+behavior('sight entities: steady frame, projection, cue', async (meter, t) => {
+  await import('../ops/ro-stack/dashboard/odin-ground.js');
+  t.after(() => { delete globalThis.roOdinGround; }); // Every other scenario here measures the eye with no ground module.
+  const view = { map: 'prt_fild08', selfId: 10, entities: [{ id: 10, x: 100, y: 100, identity: {} }, { id: 20, x: 101, y: 101, identity: {} }], units: [], blocked: false };
+  const eyeModule = globalThis.roOdinEye;
+  globalThis.roOdinEye = { ...eyeModule, mount: options => eyeModule.mount({ ...options, ground: { draw: () => false, close() {} }, sight: () => view, observed: () => false }) }; // The table itself is rift-core's cost, reused within a t; this bills only the eye's reads of it.
+  let h;
+  try { h = mount(t, { preheat: 'product' }); } finally { globalThis.roOdinEye = eyeModule; }
+  instrument(meter, h);
+  await warm(h);
+  ratchet('S-S.frame', frameOf(meter, h), { zero: false });
+  const position = [0, 0, 0], held = h.eye.projectDamage(20, position).held;
+  assert.ok(held?.sight, 'the monster answers from sight');
+  const batch = (entity, n) => { meter.reset(); meter.guard(() => { for (let i = 0; i < n; i++) h.eye.projectDamage(entity, position); }); const counts = meter.snapshot(); return { counts, bytes: meter.bytesOf(counts) }; };
+  ratchet('S-S.entity', batch(20, 1000), { zero: false });
+  ratchet('S-S.held', batch(held, 1000), { zero: false });
+  h.attack({ ty: 10 }, 'cue:sight');
+  const dispatch = frameOf(meter, h);
+  assert.equal(h.stats().active, 12, 'the critical is 12 instances');
+  ratchet('S-S.dispatch', dispatch, { zero: false, bytes: CUE_BYTES });
+});
+
 // ---------- S-L: the frame path as it is on main ----------
 const ROOTS = [
   { file: 'odin-eye.js', names: ['frame', 'theme', 'paintButton', 'applyMask', 'setMask', 'syncDamageWindow', 'drawUnder', 'shardPath', 'battleView', 'marker', 'blob', 'hero', 'unavailable', 'drawOver', 'drawFlyers', 'captureText', 'beamIntensity', 'revealRadius', 'progress', 'shardTime', 'image'] },
-  { file: 'odin-eye-damage.js', names: ['projectDamage', 'projectPoint', 'point', 'damageMask'] },
+  { file: 'odin-eye-damage.js', names: ['projectDamage', 'projectPoint', 'point', 'damageMask', 'syncSight', 'sightEntity', 'answerSight', 'holdOf', 'keepDamage'] },
   { file: 'odin-eye-text.js', names: ['grab'] },
   { file: 'odin-eye-post.js', names: ['postFrame'] },
   { file: 'odin-combat-view.mjs', names: ['draw', 'syncIdentity', 'imageFor'] },

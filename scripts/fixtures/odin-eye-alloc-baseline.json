@@ -584,7 +584,7 @@
         "Number.toFixed": 1,
         "Object.assign": 1,
         "String()": 16,
-        "WeakSet.add": 2,
+        "WeakSet.add": 3,
         "ctx.createLinearGradient": 22,
         "ctx.createRadialGradient": 8,
         "dataset.write": 7,
@@ -593,7 +593,7 @@
         "style.write": 20,
         "x.playEffectClosure": 1
       },
-      "bytes": 9136
+      "bytes": 9336
     },
     "S-H.first": {
       "counts": {
@@ -672,6 +672,9 @@
         "odin-combat-view.mjs#syncIdentity#Call:stringify": 1,
         "odin-eye-damage.js#damageMask#Call:toFixed": 2,
         "odin-eye-damage.js#damageMask#Template": 1,
+        "odin-eye-damage.js#holdOf#ObjectLiteral": 1,
+        "odin-eye-damage.js#keepDamage#ObjectLiteral": 1,
+        "odin-eye-damage.js#keepDamage#Spread": 1,
         "odin-eye-damage.js#point#Closure": 1,
         "odin-eye-damage.js#point#ObjectLiteral": 1,
         "odin-eye-damage.js#projectDamage#Closure": 4,
@@ -679,6 +682,7 @@
         "odin-eye-damage.js#projectDamage#Template": 2,
         "odin-eye-damage.js#projectPoint#Destructure": 1,
         "odin-eye-damage.js#projectPoint#ObjectLiteral": 1,
+        "odin-eye-damage.js#syncSight#ObjectLiteral": 1,
         "odin-eye-post.js#postFrame#Call:createImageData": 1,
         "odin-eye-post.js#postFrame#Call:createRadialGradient": 1,
         "odin-eye-post.js#postFrame#Call:toDataURL": 1,
@@ -758,7 +762,50 @@
         "odin-ground.js#project#Closure": 1,
         "odin-ground.js#project#ObjectLiteral": 1
       },
-      "bytes": 12896
+      "bytes": 13104
+    },
+    "S-S.frame": {
+      "counts": {
+        "Array.filter": 2,
+        "Array.iterator": 32,
+        "Array.join": 4,
+        "Array.map": 4,
+        "JSON.stringify": 1,
+        "Number.toFixed": 1,
+        "ctx.createLinearGradient": 22,
+        "ctx.createRadialGradient": 8,
+        "style.setProperty": 3
+      },
+      "bytes": 3792
+    },
+    "S-S.entity": {
+      "counts": {},
+      "bytes": 0
+    },
+    "S-S.held": {
+      "counts": {},
+      "bytes": 0
+    },
+    "S-S.dispatch": {
+      "counts": {
+        "Array.filter": 2,
+        "Array.iterator": 59,
+        "Array.join": 5,
+        "Array.map": 5,
+        "JSON.stringify": 1,
+        "Map.set": 4,
+        "Number.toFixed": 1,
+        "Object.assign": 1,
+        "String()": 15,
+        "WeakSet.add": 1,
+        "ctx.createLinearGradient": 22,
+        "ctx.createRadialGradient": 8,
+        "dataset.write": 7,
+        "dom.createElement": 8,
+        "style.setProperty": 3,
+        "style.write": 20
+      },
+      "bytes": 8648
     }
   },
   "ceiling": {
@@ -965,7 +1012,7 @@
         "Number.toFixed": 1,
         "Object.assign": 1,
         "String()": 16,
-        "WeakSet.add": 2,
+        "WeakSet.add": 3,
         "ctx.createLinearGradient": 22,
         "ctx.createRadialGradient": 8,
         "dataset.write": 7,
@@ -974,7 +1021,7 @@
         "style.write": 20,
         "x.playEffectClosure": 1
       },
-      "bytes": 9136
+      "bytes": 9336
     },
     "S-H.first": {
       "counts": {
@@ -1138,9 +1185,56 @@
         "odin-ground.js#project#Closure": 1,
         "odin-ground.js#project#ObjectLiteral": 1,
         "odin-eye.js#revealRadius#Closure": 1,
-        "odin-combat-view.mjs#draw#Closure": 1
+        "odin-combat-view.mjs#draw#Closure": 1,
+        "odin-eye-damage.js#holdOf#ObjectLiteral": 1,
+        "odin-eye-damage.js#keepDamage#ObjectLiteral": 1,
+        "odin-eye-damage.js#keepDamage#Spread": 1,
+        "odin-eye-damage.js#syncSight#ObjectLiteral": 1
       },
-      "bytes": 12896
+      "bytes": 13104
+    },
+    "S-S.frame": {
+      "counts": {
+        "Array.filter": 2,
+        "Array.iterator": 32,
+        "Array.join": 4,
+        "Array.map": 4,
+        "JSON.stringify": 1,
+        "Number.toFixed": 1,
+        "ctx.createLinearGradient": 22,
+        "ctx.createRadialGradient": 8,
+        "style.setProperty": 3
+      },
+      "bytes": 3792
+    },
+    "S-S.entity": {
+      "counts": {},
+      "bytes": 0
+    },
+    "S-S.held": {
+      "counts": {},
+      "bytes": 0
+    },
+    "S-S.dispatch": {
+      "counts": {
+        "Array.filter": 2,
+        "Array.iterator": 59,
+        "Array.join": 5,
+        "Array.map": 5,
+        "JSON.stringify": 1,
+        "Map.set": 4,
+        "Number.toFixed": 1,
+        "Object.assign": 1,
+        "String()": 15,
+        "WeakSet.add": 1,
+        "ctx.createLinearGradient": 22,
+        "ctx.createRadialGradient": 8,
+        "dataset.write": 7,
+        "dom.createElement": 8,
+        "style.setProperty": 3,
+        "style.write": 20
+      },
+      "bytes": 8648
     }
   },
   "increases": [
@@ -1191,6 +1285,244 @@
       "from": 3,
       "to": 4,
       "reason": "S11-B world path in the eye: PR #607 draws sight entities through combat-view draw (paintHero closure, stage object) and battleView passes the stage; no change from the R2 ground Y",
+      "date": "2026-11-07"
+    },
+    {
+      "key": "S-H.dispatch:bytes",
+      "from": 9136,
+      "to": 9336,
+      "reason": "MINOR 1 of PR #610: the FX hold is now copied once per project instead of three times and held is a getter memo, so one cue frame measures WeakSet.add 3 (was 2) and 9336 B (was 9136)",
+      "date": "2026-11-07"
+    },
+    {
+      "key": "S-H.dispatch:WeakSet.add",
+      "from": 2,
+      "to": 3,
+      "reason": "MINOR 1 of PR #610: the FX hold is now copied once per project instead of three times and held is a getter memo, so one cue frame measures WeakSet.add 3 (was 2) and 9336 B (was 9136)",
+      "date": "2026-11-07"
+    },
+    {
+      "key": "S-L:bytes",
+      "from": 12896,
+      "to": 13104,
+      "reason": "PR #610 adds syncSight, sightEntity, answerSight, holdOf and keepDamage to the scan: the sight map token on a new base, one hold per entity and one kept copy per hit, none of them per target per frame",
+      "date": "2026-11-07"
+    },
+    {
+      "key": "S-L:odin-eye-damage.js#holdOf#ObjectLiteral",
+      "from": 0,
+      "to": 1,
+      "reason": "PR #610 adds syncSight, sightEntity, answerSight, holdOf and keepDamage to the scan: the sight map token on a new base, one hold per entity and one kept copy per hit, none of them per target per frame",
+      "date": "2026-11-07"
+    },
+    {
+      "key": "S-L:odin-eye-damage.js#keepDamage#ObjectLiteral",
+      "from": 0,
+      "to": 1,
+      "reason": "PR #610 adds syncSight, sightEntity, answerSight, holdOf and keepDamage to the scan: the sight map token on a new base, one hold per entity and one kept copy per hit, none of them per target per frame",
+      "date": "2026-11-07"
+    },
+    {
+      "key": "S-L:odin-eye-damage.js#keepDamage#Spread",
+      "from": 0,
+      "to": 1,
+      "reason": "PR #610 adds syncSight, sightEntity, answerSight, holdOf and keepDamage to the scan: the sight map token on a new base, one hold per entity and one kept copy per hit, none of them per target per frame",
+      "date": "2026-11-07"
+    },
+    {
+      "key": "S-L:odin-eye-damage.js#syncSight#ObjectLiteral",
+      "from": 0,
+      "to": 1,
+      "reason": "PR #610 adds syncSight, sightEntity, answerSight, holdOf and keepDamage to the scan: the sight map token on a new base, one hold per entity and one kept copy per hit, none of them per target per frame",
+      "date": "2026-11-07"
+    },
+    {
+      "key": "S-S.frame:bytes",
+      "from": 0,
+      "to": 3792,
+      "reason": "PR #610 new S-S scenario: the eye reads sight entities each open frame and projects hits from them; first measurement of that path, nothing to compare it with",
+      "date": "2026-11-07"
+    },
+    {
+      "key": "S-S.frame:Array.filter",
+      "from": 0,
+      "to": 2,
+      "reason": "PR #610 new S-S scenario: the eye reads sight entities each open frame and projects hits from them; first measurement of that path, nothing to compare it with",
+      "date": "2026-11-07"
+    },
+    {
+      "key": "S-S.frame:Array.iterator",
+      "from": 0,
+      "to": 32,
+      "reason": "PR #610 new S-S scenario: the eye reads sight entities each open frame and projects hits from them; first measurement of that path, nothing to compare it with",
+      "date": "2026-11-07"
+    },
+    {
+      "key": "S-S.frame:Array.join",
+      "from": 0,
+      "to": 4,
+      "reason": "PR #610 new S-S scenario: the eye reads sight entities each open frame and projects hits from them; first measurement of that path, nothing to compare it with",
+      "date": "2026-11-07"
+    },
+    {
+      "key": "S-S.frame:Array.map",
+      "from": 0,
+      "to": 4,
+      "reason": "PR #610 new S-S scenario: the eye reads sight entities each open frame and projects hits from them; first measurement of that path, nothing to compare it with",
+      "date": "2026-11-07"
+    },
+    {
+      "key": "S-S.frame:JSON.stringify",
+      "from": 0,
+      "to": 1,
+      "reason": "PR #610 new S-S scenario: the eye reads sight entities each open frame and projects hits from them; first measurement of that path, nothing to compare it with",
+      "date": "2026-11-07"
+    },
+    {
+      "key": "S-S.frame:Number.toFixed",
+      "from": 0,
+      "to": 1,
+      "reason": "PR #610 new S-S scenario: the eye reads sight entities each open frame and projects hits from them; first measurement of that path, nothing to compare it with",
+      "date": "2026-11-07"
+    },
+    {
+      "key": "S-S.frame:ctx.createLinearGradient",
+      "from": 0,
+      "to": 22,
+      "reason": "PR #610 new S-S scenario: the eye reads sight entities each open frame and projects hits from them; first measurement of that path, nothing to compare it with",
+      "date": "2026-11-07"
+    },
+    {
+      "key": "S-S.frame:ctx.createRadialGradient",
+      "from": 0,
+      "to": 8,
+      "reason": "PR #610 new S-S scenario: the eye reads sight entities each open frame and projects hits from them; first measurement of that path, nothing to compare it with",
+      "date": "2026-11-07"
+    },
+    {
+      "key": "S-S.frame:style.setProperty",
+      "from": 0,
+      "to": 3,
+      "reason": "PR #610 new S-S scenario: the eye reads sight entities each open frame and projects hits from them; first measurement of that path, nothing to compare it with",
+      "date": "2026-11-07"
+    },
+    {
+      "key": "S-S.dispatch:bytes",
+      "from": 0,
+      "to": 8648,
+      "reason": "PR #610 new S-S scenario: the eye reads sight entities each open frame and projects hits from them; first measurement of that path, nothing to compare it with",
+      "date": "2026-11-07"
+    },
+    {
+      "key": "S-S.dispatch:Array.filter",
+      "from": 0,
+      "to": 2,
+      "reason": "PR #610 new S-S scenario: the eye reads sight entities each open frame and projects hits from them; first measurement of that path, nothing to compare it with",
+      "date": "2026-11-07"
+    },
+    {
+      "key": "S-S.dispatch:Array.iterator",
+      "from": 0,
+      "to": 59,
+      "reason": "PR #610 new S-S scenario: the eye reads sight entities each open frame and projects hits from them; first measurement of that path, nothing to compare it with",
+      "date": "2026-11-07"
+    },
+    {
+      "key": "S-S.dispatch:Array.join",
+      "from": 0,
+      "to": 5,
+      "reason": "PR #610 new S-S scenario: the eye reads sight entities each open frame and projects hits from them; first measurement of that path, nothing to compare it with",
+      "date": "2026-11-07"
+    },
+    {
+      "key": "S-S.dispatch:Array.map",
+      "from": 0,
+      "to": 5,
+      "reason": "PR #610 new S-S scenario: the eye reads sight entities each open frame and projects hits from them; first measurement of that path, nothing to compare it with",
+      "date": "2026-11-07"
+    },
+    {
+      "key": "S-S.dispatch:JSON.stringify",
+      "from": 0,
+      "to": 1,
+      "reason": "PR #610 new S-S scenario: the eye reads sight entities each open frame and projects hits from them; first measurement of that path, nothing to compare it with",
+      "date": "2026-11-07"
+    },
+    {
+      "key": "S-S.dispatch:Map.set",
+      "from": 0,
+      "to": 4,
+      "reason": "PR #610 new S-S scenario: the eye reads sight entities each open frame and projects hits from them; first measurement of that path, nothing to compare it with",
+      "date": "2026-11-07"
+    },
+    {
+      "key": "S-S.dispatch:Number.toFixed",
+      "from": 0,
+      "to": 1,
+      "reason": "PR #610 new S-S scenario: the eye reads sight entities each open frame and projects hits from them; first measurement of that path, nothing to compare it with",
+      "date": "2026-11-07"
+    },
+    {
+      "key": "S-S.dispatch:Object.assign",
+      "from": 0,
+      "to": 1,
+      "reason": "PR #610 new S-S scenario: the eye reads sight entities each open frame and projects hits from them; first measurement of that path, nothing to compare it with",
+      "date": "2026-11-07"
+    },
+    {
+      "key": "S-S.dispatch:String()",
+      "from": 0,
+      "to": 15,
+      "reason": "PR #610 new S-S scenario: the eye reads sight entities each open frame and projects hits from them; first measurement of that path, nothing to compare it with",
+      "date": "2026-11-07"
+    },
+    {
+      "key": "S-S.dispatch:WeakSet.add",
+      "from": 0,
+      "to": 1,
+      "reason": "PR #610 new S-S scenario: the eye reads sight entities each open frame and projects hits from them; first measurement of that path, nothing to compare it with",
+      "date": "2026-11-07"
+    },
+    {
+      "key": "S-S.dispatch:ctx.createLinearGradient",
+      "from": 0,
+      "to": 22,
+      "reason": "PR #610 new S-S scenario: the eye reads sight entities each open frame and projects hits from them; first measurement of that path, nothing to compare it with",
+      "date": "2026-11-07"
+    },
+    {
+      "key": "S-S.dispatch:ctx.createRadialGradient",
+      "from": 0,
+      "to": 8,
+      "reason": "PR #610 new S-S scenario: the eye reads sight entities each open frame and projects hits from them; first measurement of that path, nothing to compare it with",
+      "date": "2026-11-07"
+    },
+    {
+      "key": "S-S.dispatch:dataset.write",
+      "from": 0,
+      "to": 7,
+      "reason": "PR #610 new S-S scenario: the eye reads sight entities each open frame and projects hits from them; first measurement of that path, nothing to compare it with",
+      "date": "2026-11-07"
+    },
+    {
+      "key": "S-S.dispatch:dom.createElement",
+      "from": 0,
+      "to": 8,
+      "reason": "PR #610 new S-S scenario: the eye reads sight entities each open frame and projects hits from them; first measurement of that path, nothing to compare it with",
+      "date": "2026-11-07"
+    },
+    {
+      "key": "S-S.dispatch:style.setProperty",
+      "from": 0,
+      "to": 3,
+      "reason": "PR #610 new S-S scenario: the eye reads sight entities each open frame and projects hits from them; first measurement of that path, nothing to compare it with",
+      "date": "2026-11-07"
+    },
+    {
+      "key": "S-S.dispatch:style.write",
+      "from": 0,
+      "to": 20,
+      "reason": "PR #610 new S-S scenario: the eye reads sight entities each open frame and projects hits from them; first measurement of that path, nothing to compare it with",
       "date": "2026-11-07"
     }
   ]
