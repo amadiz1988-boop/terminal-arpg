@@ -402,6 +402,12 @@ try{
     try{Run-Launcher 'char' ''}finally{Release-State}
     Require ((Read-BootResult 'char').status -eq 'READY') (Read-BootResult 'char').status
   }
+  Assert-Case 'io-retry-throws-a-real-error-on-the-first-try' {
+    . (Join-Path $fx_ops 'restart-map.lib.ps1')
+    $tries=@{n=0}
+    $threw=$null;try{Invoke-MapIoRetry -Body {$tries.n++;throw 'REAL_ERROR'}}catch{$threw=$_.Exception.Message}
+    Require ($threw -eq 'REAL_ERROR' -and $tries.n -eq 1) "THREW $threw AFTER $($tries.n)"
+  }
   Assert-Case 'start-through-task-outlasts-a-busy-state-file' {
     # The poll in Start-ServerTask, the other wait a publisher can overlap.
     Reset-World;Set-Down 'map'
