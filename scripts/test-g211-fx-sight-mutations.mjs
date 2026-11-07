@@ -192,6 +192,7 @@ export const MUTANTS = [
   ['eye: a copy per instance', EYE, 'copy ??= keepDamage(kept)', 'keepDamage(kept)'],
   ['eye: a copy per project', EYE, 'get held() { return copy ??= keepDamage(kept); }', 'held: kept && keepDamage(kept)'],
   ['eye: frame frees nothing', EYE, FRAMEFREE, ''],
+  ['eye: frame reads before the tick', EYE, "if (options.sightFrame) { try { options.sightFrame(t); } catch { /* The lane never stops the eye's own frame. */ } }\n      if (syncSight(true) && st.opened) freeSight();", "if (syncSight(true) && st.opened) freeSight();\n      if (options.sightFrame) { try { options.sightFrame(t); } catch { /* The lane never stops the eye's own frame. */ } }"],
   ['eye: frame always frees', EYE, FRAMEFREE, 'if (st.opened) freeSight();'],
   ['eye: closing frames free', EYE, FRAMEFREE, 'if (syncSight(true)) freeSight();'],
   ['eye: frame reads before any query', EYE, FRAMEFREE, 'if (syncSight() && st.opened) freeSight();'],

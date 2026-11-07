@@ -527,6 +527,10 @@
   "scripts/test-g211-fx-sight-eye.mjs",
   "the lane is read with the eye's frame clock, once a frame however many queries"
  ],
+ "eye: frame reads before the tick": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "a frame reads sight after the lane has ticked: the entities the scene paints, not the frame before"
+ ],
  "eye: frame always frees": [
   "scripts/test-g211-fx-sight-eye.mjs",
   "the lane is read with the eye's frame clock, once a frame however many queries"

@@ -576,6 +576,15 @@ test('frames read sight only from the first query on, and stop again once it is 
   assert.equal(reads, gone + 1, 'a query still looks');
   p.eye.destroy();
 });
+test('a frame reads sight after the lane has ticked: the entities the scene paints, not the frame before', () => {
+  const calls = [];
+  const p = page({ sightFrame: () => { calls.push('tick'); }, sight: () => { calls.push('view'); return sightView(); } });
+  p.eye.projectDamage(20, [0, 0, 0]);
+  calls.length = 0;
+  p.step();
+  assert.deepEqual(calls, ['tick', 'view']);
+  p.eye.destroy();
+});
 test('the frames of a closing eye free nothing more', async () => {
   let cleared = 0;
   const h = mountSight(() => sightView(), { data: FX_DATA() }, { clearDamage: () => { cleared++; } });
