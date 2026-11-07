@@ -28,6 +28,29 @@ async function xianFolder(page: Page) {
   assert.ok(await image.evaluate(async (node: HTMLImageElement) => { await node.decode(); return node.naturalWidth === 88 && node.naturalHeight === 56; }));
 }
 
+// The real manifest's idlePan for an id (0 to 1): the film's idle framing the page must apply on a covering portrait frame.
+const idlePanOf = (id: string) => JSON.parse(readFileSync(join(resolveAuctionAssetRoot(), 'npcs/lobby-xian-manifest-r2.json'), 'utf8')).npcs.find((npc: {id: string}) => npc.id === id).idlePan as number;
+const inside = ([x, y]: number[], [left, top, right, bottom]: number[]) => x >= left && x <= right && y >= top && y <= bottom;
+// Idle face frame [l,t,r,b] on screen: objectPosition x is idlePan*100 and both side edges lie between 0 and the viewport width.
+async function assertIdleFaceOnScreen(at: (fraction: number[]) => Promise<any>, face: number[], idlePan: number) {
+  const [left, , right] = face, y = (face[1] + face[3]) / 2, a = await at([left, y]), b = await at([right, y]);
+  assert.ok(Math.abs(a.pan - idlePan * 100) < .001, `objectPosition x ${a.pan} is not idlePan*100 = ${idlePan * 100}`);
+  assert.ok(a.x >= 0 && b.x <= a.vw && a.x < b.x, `idle face spans screen x ${a.x}..${b.x}, viewport 0..${a.vw}`);
+}
+// A source-frame point on row .9 that is on screen under the idlePan framing and in no reaction region (the one nearest the screen centre).
+async function pointOutsideRegions(at: (fraction: number[]) => Promise<any>, regions: number[][]) {
+  let best: {x: number, y: number, vw: number, vh: number} | undefined, bestGap = Infinity;
+  for (let step = 1; step < 20; step++) {
+    const fraction = [step / 20, .9], point = await at(fraction);
+    if (regions.some(region => inside(fraction, region))) continue;
+    if (!(point.x >= 8 && point.x <= point.vw - 8 && point.y >= 8 && point.y <= point.vh - 8)) continue;
+    const gap = Math.abs(point.x - point.vw / 2);
+    if (gap < bestGap) { best = point; bestGap = gap; }
+  }
+  assert.ok(best, 'no source-frame point outside every region lands on screen under the idlePan framing');
+  return best;
+}
+
 // Selects the film, holds it on the presented idle frame and returns the screen position of a source-frame fraction.
 async function selectAndHold(page: Page) {
   await xianFolder(page);
@@ -45,7 +68,7 @@ async function selectAndHold(page: Page) {
   return (fraction: number[]) => page.locator(FILM).evaluate((node: HTMLVideoElement, [x, y]) => {
     const box = node.getBoundingClientRect(), k = Math.max(box.width / node.videoWidth, box.height / node.videoHeight);
     const [px, py] = getComputedStyle(node).objectPosition.split(' ').map(part => parseFloat(part) / 100);
-    return {x: box.left + (box.width - node.videoWidth * k) * px + x * node.videoWidth * k, y: box.top + (box.height - node.videoHeight * k) * py + y * node.videoHeight * k, left: box.left, width: box.width, videoWidth: node.videoWidth, videoHeight: node.videoHeight};
+    return {x: box.left + (box.width - node.videoWidth * k) * px + x * node.videoWidth * k, y: box.top + (box.height - node.videoHeight * k) * py + y * node.videoHeight * k, left: box.left, width: box.width, videoWidth: node.videoWidth, videoHeight: node.videoHeight, pan: px * 100, vw: innerWidth, vh: innerHeight};
   }, fraction);
 }
 
@@ -53,12 +76,11 @@ it('守護神 lists 仙人 second with 藍莓仙 third, the Chinese name and gen
   await withFolderLobby(xianFolder, options);
 }, 120000);
 
-it('the portrait film plays at source size on 390x844 with the idle face inside the middle band', async () => {
+it('the portrait film plays at source size on 390x844 with objectPosition at the manifest idlePan and the whole idle face on screen', async () => {
   await withFolderLobby(async (page: Page) => {
     const at = await selectAndHold(page), face = await at(centre(accepted.faces.idle));
     assert.deepEqual([face.videoWidth, face.videoHeight], [720, 1246]);
-    const share = (face.x - face.left) / face.width;
-    assert.ok(share >= .35 && share <= .65, `idle face at ${share}`);
+    await assertIdleFaceOnScreen(at, accepted.faces.idle, idlePanOf(ID));
   }, options);
 }, 120000);
 
@@ -73,7 +95,7 @@ it.each([['chest', 'react-chest.mp4', 0], ['hip', 'react-hip.mp4', 1]] as const)
 
 it('a tap outside both regions starts no reaction: it enters the shock segment', async () => {
   await withFolderLobby(async (page: Page) => {
-    const at = await selectAndHold(page), point = await at([.1, .9]);
+    const at = await selectAndHold(page), point = await pointOutsideRegions(at, accepted.reactions.map(reaction => reaction.region));
     await page.mouse.click(point.x, point.y);
     await page.waitForFunction(selector => document.querySelector<HTMLVideoElement>(selector)!.currentTime >= 12.08, FILM);
     assert.equal(await page.locator('.lobby-film-reaction.is-on').count(), 0);
