@@ -1,0 +1,22 @@
+// G8L-211 S-S of test-g211-eye-alloc: the same frame and hit with the eye reading sight entities (#610). The harness is that file's; this holds only the scenario.
+import assert from 'node:assert/strict';
+
+export async function measureSight(meter, mount, t, { instrument, warm, frameOf }) {
+  await import('../../ops/ro-stack/dashboard/odin-ground.js');
+  t.after(() => { delete globalThis.roOdinGround; }); // Every other scenario measures the eye with no ground module.
+  const view = { map: 'prt_fild08', selfId: 10, entities: [{ id: 10, x: 100, y: 100, identity: {} }, { id: 20, x: 101, y: 101, identity: {} }], units: [], blocked: false };
+  const eyeModule = globalThis.roOdinEye;
+  globalThis.roOdinEye = { ...eyeModule, mount: options => eyeModule.mount({ ...options, ground: { draw: () => false, close() {} }, sight: () => view, observed: () => false }) }; // The table itself is rift-core's cost, reused within a t; this bills only the eye's reads of it.
+  let h;
+  try { h = mount(t, { preheat: 'product' }); } finally { globalThis.roOdinEye = eyeModule; }
+  instrument(meter, h);
+  await warm(h);
+  const frame = frameOf(meter, h), position = [0, 0, 0], held = h.eye.projectDamage(20, position).held;
+  assert.ok(held?.sight, 'the monster answers from sight');
+  const batch = (entity, n) => { meter.reset(); meter.guard(() => { for (let i = 0; i < n; i++) h.eye.projectDamage(entity, position); }); const counts = meter.snapshot(); return { counts, bytes: meter.bytesOf(counts) }; };
+  const entity = batch(20, 1000), kept = batch(held, 1000);
+  h.attack({ ty: 10 }, 'cue:sight');
+  const dispatch = frameOf(meter, h);
+  assert.equal(h.stats().active, 12, 'the critical is 12 instances');
+  return { frame, entity, held: kept, dispatch };
+}
