@@ -118,7 +118,7 @@ const MUTANTS = [
   ['perf frame: the eye ticks twice', EYE, `try { options.sightFrame(t); } catch`, `try { options.sightFrame(t); options.sightFrame(t); } catch`, PERF_FRAME],
   ['perf frame: due twice', LINK, `      session.due(t);\n`, `      session.due(t);\n      session.due(t);\n`, PERF_FRAME],
   ['perf frame: view twice', LINK, `      seen = session.view(t);\n`, `      seen = session.view(t);\n      session.view(t);\n`, PERF_FRAME],
-  ['perf frame: the drawing does its own pass', LINK, `const view = seen !== null && seenAt === t ? seen : session?.view(t) ?? null;`, `const view = session?.view(t) ?? null;`, PERF_FRAME],
+  ['perf frame: the drawing does its own pass', LINK, `const view = seen !== null && seenAt === t ? seen : session?.view(t) ?? CLOSED_VIEW;`, `const view = session?.view(t) ?? CLOSED_VIEW;`, PERF_FRAME],
   ['perf frame: reads layout', LINK, `      session.due(t);\n`, `      document.body.getBoundingClientRect();\n      session.due(t);\n`, PERF_FRAME],
   ['perf frame: starts a timer', LINK, `      session.due(t);\n`, `      setTimeout(() => {}, 0);\n      session.due(t);\n`, PERF_FRAME],
   ['perf frame: runs before the eye opens', LINK, `    tick(t) {\n      if (session?.isOpen() !== true) return;\n`, `    tick(t) {\n      if (session === null) return;\n`, PERF_HOLD],
