@@ -128,6 +128,16 @@ export const VIEW_SCENARIOS = [
     WANT_ABOUT(p.body.tx, entry.x, 'the player on the world origin');
     WANT_ABOUT(p.body.ty, entry.y + FEET * entry.scale, 'and on the feet row the ground centres on');
   }},
+  {name: 'ground: on the page a monster\'s feet are on the ground\'s own cell, north and south of the player, and the row does not move x', async run(s) {
+    const cells = [[3, 7], [1, 2], [2, -2]]; // far first
+    await openWorld(s, cells.map(([dx, dy], i) => mob(POR + i, 170 + dx, 375 + dy)));
+    const p = await untilPicture(s, 'three', v => v.body && v.mobs.length === 3);
+    const want = await s.evaluate(rows => rows.map(([dx, dy]) => globalThis.roOdinGround.project(dx, dy, 35)), cells);
+    p.mobs.forEach((body, i) => {
+      WANT_ABOUT(body.feetX - p.body.tx, want[i].x, `x of ${cells[i]}`);
+      WANT_ABOUT(body.feetY - p.body.ty, want[i].y, `y of ${cells[i]}`);
+    });
+  }},
   {name: 'plan1 and D7: a walk goes from the server start to its end at the server time, walking frames then standing', async run(s) {
     await openWorld(s, [mob(POR, 171, 375)]);
     const start = await untilPicture(s, 'Poring', v => v.body && v.mobs.length === 1);
@@ -143,7 +153,7 @@ export const VIEW_SCENARIOS = [
     await untilPicture(s, 'turned south', v => v.mobs[0]?.dir === 0 && v.mobs[0]?.action === 'move');
     s.ev(4, {e:'stop', id:POR, x:175, y:374, at:Date.now()});
     // The walk may already be over on a busy page: only the stop's own cell ends this wait.
-    await untilPicture(s, 'stopped one cell south of the player row', v => v.mobs[0]?.action === 'stand' && Math.abs(v.mobs[0].feetY - v.body.ty - CSS_PER_CELL) <= 0.01);
+    await untilPicture(s, 'stopped one cell south of the player row', v => v.mobs[0]?.action === 'stand' && Math.abs(v.mobs[0].feetY - v.body.ty - CSS_PER_CELL * globalThis.roOdinGround.Y_SCALE) <= 0.01);
   }},
   {name: 'D3 and D4: a long-finished walk and a far start place the monster with no slide', async run(s) {
     await openWorld(s, [mob(POR, 171, 375)]);

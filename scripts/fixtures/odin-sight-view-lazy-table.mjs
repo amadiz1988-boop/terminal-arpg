@@ -8,6 +8,7 @@ if (process.argv[2] === 'fail') registerHooks({resolve(specifier, context, next)
   if (specifier.endsWith('odin-skill-tables.generated.js')) { refused = true; throw new Error('table unavailable'); }
   return next(specifier, context);
 }});
+await import('../../ops/ro-stack/dashboard/odin-ground.js'); // Unrelated to the table: the page always has it by the first frame.
 const {createOdinSightView} = await import('../../ops/ro-stack/dashboard/odin-sight-view.mjs');
 const row = base => [[base,0,1,1,0,0],[base + 1,0,1,1,0,0]];
 const action = base => ({delayMs:[100],rects:[row(base)]});
