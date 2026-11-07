@@ -5,7 +5,6 @@
 // walk frames EntityRender.js:979-1017 (odin-combat-scene monsterFrame); a reused GID Entity.js:393-397.
 import { liveOdinCue, monsterFrame } from './odin-combat-scene.mjs';
 import { lookTo } from './odin-entities.js';
-import './odin-skill-tables.generated.js';
 
 const SPRITE_PX_PER_CELL = 35; // SpriteRenderer.js:96 size/175*xSize, xSize=5
 const BABY_SCALE = 0.8; // EntityView.js:270 xSize 4 of 5
@@ -22,13 +21,21 @@ const MARK = {half:9,lift:6,r:7,width:2,fill:'#3d6fa8',stroke:'rgba(223,240,255,
 const STAND_FRAME_MS = 100; // manifest stand delay when a monster's atlas has none (odin-combat-scene monsterFrame)
 const SKILL_HOLD_MIN_MS = 400, SKILL_HOLD_MAX_MS = 9999; // DB/Skills/SkillAction.js makeAttackSkillAction, Entity.js:1569 attackMT cap
 const SORT_EVERY_FRAMES = 3; // EntityManager.js:437-442
-const {actionForms: SKILL_FORMS, actionFormOf: SKILL_FORM_OF, actionFormDefault: SKILL_FORM_DEFAULT} = globalThis.roOdinSkillTables;
+// The whole table comes with the first frame of an open eye, not with the page (ROBROWSER-MAP rule 4). Before it is here no body is drawn yet, so a skill cue plays nothing.
+let skillTablesAsked = false;
+function askSkillTables() {
+  if (skillTablesAsked) return;
+  skillTablesAsked = true;
+  import('./odin-skill-tables.generated.js').catch(() => {});
+}
 // TYPE_MOB has only IDLE, WALK, ATTACK, HURT and DIE (EntityAction.js:222-229). Every other action a skill names is -1, and setAction plays -1 as IDLE (:115-117).
 const mobAction = name => name === 'ATTACK' ? 'attack' : 'stand';
 // Entity.js:1602-1616: a listed skill's own action, false for none (null here), anything else DEFAULT.
 const skillForm = skill => {
-  const index = Object.hasOwn(SKILL_FORM_OF, skill) ? SKILL_FORM_OF[skill] : SKILL_FORM_DEFAULT;
-  return index === null ? null : SKILL_FORMS[index];
+  const tables = globalThis.roOdinSkillTables;
+  if (!tables) return null;
+  const index = Object.hasOwn(tables.actionFormOf, skill) ? tables.actionFormOf[skill] : tables.actionFormDefault;
+  return index === null ? null : tables.actionForms[index];
 };
 // One step of the chain, as motionEnd and monsterFrame read it. Only a first step has a delay on its next (SkillAction.js next.delay = tick + hold), so it counts from the skill; a last step never ends, so it needs none.
 function skillStep(chain, i, t) {
@@ -195,6 +202,7 @@ export function createOdinSightView({monsterOf, imageOf, makeCanvas = defaultCan
       }
     },
     draw(ctx, t, view, {pxPerCell, feet, paintHero, heroShadow}) {
+      askSkillTables();
       const entities = view.entities, selfId = view.selfId;
       const self = entities.find(entity => entity.id === selfId);
       // Nobody to look at (a blocked lane): a turn is of its moment, Legacy turns on the packet or not at all.

@@ -1,6 +1,8 @@
 // G8L-211 S11-B R1: the review's survivors of #607 and the decisions the first full mutant table left alive, each from the public entry by a value only that line decides. Rules with Legacy's own numbers: test-odin-sight-view-legacy-rules.mjs.
 import assert from 'node:assert/strict';
+import {spawnSync} from 'node:child_process';
 import test from 'node:test';
+import {fileURLToPath} from 'node:url';
 import {ATLAS, MOB, SELF, STAGE, createWorld, mob, pc} from './fixtures/odin-sight-view-case.mjs';
 import {createOdinSightView, odinSpriteScale} from '../ops/ro-stack/dashboard/odin-sight-view.mjs';
 import {lookTo} from '../ops/ro-stack/dashboard/odin-entities.js';
@@ -385,4 +387,16 @@ test('store: a walk to its own cell is over at once; a monster seen late catches
   // A monster on its way already: no catching up beyond what it is owed.
   w.ev({e:'mv',id:MOB,at:2500,fx:97,fy:100,tx:97,ty:110,t0:2500});
   near(w.session.view(2500).entities.find(entity => entity.id === MOB).y, 100, 'on time, from its start');
+});
+const lazyTable = (...args) => {
+  const inherited = process.execArgv.flatMap((arg, i, all) => arg === '--import' ? [arg, all[i + 1]] : []);
+  const run = spawnSync(process.execPath, [...inherited, fileURLToPath(new URL('./fixtures/odin-sight-view-lazy-table.mjs', import.meta.url)), ...args], {encoding:'utf8', timeout:20000, windowsHide:true});
+  assert.equal(run.status, 0, run.stderr.slice(-300));
+  return JSON.parse(run.stdout.trim().split('\n').at(-1));
+};
+test('rule 4: the skill table waits for the first frame; a cue before it plays nothing, a cue after it plays', () => {
+  assert.deepEqual(lazyTable(), {atImport:false, beforeAnyFrame:false, cueWithNoTable:0, afterFrame:true, cueWithTable:2, unhandled:[]});
+});
+test('rule 4: a table that cannot load costs the skill actions only: nothing unhandled, the body still stands', () => {
+  assert.deepEqual(lazyTable('fail'), {atImport:false, beforeAnyFrame:false, cueWithNoTable:0, afterFrame:false, cueWithTable:0, unhandled:[]});
 });

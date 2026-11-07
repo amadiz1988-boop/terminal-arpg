@@ -14,7 +14,7 @@ const hook = new URL('./fixtures/odin-sight-view-mutation-hook.mjs', import.meta
 const targets = ['./test-odin-sight-view.mjs', './test-odin-sight-view-interaction.mjs', './test-odin-sight-view-legacy-rules.mjs', './test-odin-sight-view-survivors.mjs'].map(file => fileURLToPath(new URL(file, import.meta.url)));
 const VIEW = 'odin-sight-view.mjs', STORE = 'odin-entities.js', COMBAT = 'odin-combat-view.mjs', SCENE = 'odin-combat-scene.mjs', A0 = 'odin-a0-combat.mjs';
 // [what changes, file, anchor, replacement]
-// Not mutated, proved equivalent: lookTo's last `entity.headDir = 0` (Entity.js:691-692 as is; only reached with head already 0); forget's `slots.length = 0` (only memory: with slotOf cleared the next frame rebuilds it, counter-proof in REPORT).
+// Not mutated, proved equivalent: askSkillTables' `if (skillTablesAsked) return` (an import of a loaded module is the same module; counter-proof in REPORT); lookTo's last `entity.headDir = 0` (Entity.js:691-692 as is; only reached with head already 0); forget's `slots.length = 0` (only memory: with slotOf cleared the next frame rebuilds it, counter-proof in REPORT).
 const NODE_MUTANTS = [
   // scale
   ['baby: delete', VIEW, `* (BABY.has(cls) ? BABY_SCALE : 1)`, ``],
@@ -160,9 +160,13 @@ const NODE_MUTANTS = [
   // MAJOR 2: the skill's action
   ['skill: every name is attack', VIEW, `name === 'ATTACK' ? 'attack' : 'stand'`, `'attack'`],
   ['skill: every name is stand', VIEW, `name === 'ATTACK' ? 'attack' : 'stand'`, `'stand'`],
-  ['skill: table ignored', VIEW, `Object.hasOwn(SKILL_FORM_OF, skill) ? SKILL_FORM_OF[skill] : SKILL_FORM_DEFAULT`, `SKILL_FORM_DEFAULT`],
-  ['skill: unlisted is nothing', VIEW, `Object.hasOwn(SKILL_FORM_OF, skill) ? SKILL_FORM_OF[skill] : SKILL_FORM_DEFAULT`, `SKILL_FORM_OF[skill] ?? null`],
-  ['skill: false is the default', VIEW, `return index === null ? null : SKILL_FORMS[index];`, `return SKILL_FORMS[index ?? SKILL_FORM_DEFAULT];`],
+  ['skill: table ignored', VIEW, `Object.hasOwn(tables.actionFormOf, skill) ? tables.actionFormOf[skill] : tables.actionFormDefault`, `tables.actionFormDefault`],
+  ['skill: unlisted is nothing', VIEW, `Object.hasOwn(tables.actionFormOf, skill) ? tables.actionFormOf[skill] : tables.actionFormDefault`, `tables.actionFormOf[skill] ?? null`],
+  ['skill: false is the default', VIEW, `return index === null ? null : tables.actionForms[index];`, `return tables.actionForms[index ?? tables.actionFormDefault];`],
+  ['table: at boot', VIEW, `const SPRITE_PX_PER_CELL = 35;`, `import './odin-skill-tables.generated.js';\nconst SPRITE_PX_PER_CELL = 35;`],
+  ['table: never asked', VIEW, `      askSkillTables();\n`, ``],
+  ['table: a cue before it throws', VIEW, `  if (!tables) return null;\n`, ``],
+  ['table: failing to load is unhandled', VIEW, `import('./odin-skill-tables.generated.js').catch(() => {});`, `import('./odin-skill-tables.generated.js');`],
   ['skill: speed lost', VIEW, `return {action:mobAction(action), t, speed, repeat,`, `return {action:mobAction(action), t, repeat,`],
   ['skill: repeat lost', VIEW, `t, speed, repeat, play, frame, length, hold`, `t, speed, play, frame, length, hold`],
   ['skill: play lost', VIEW, `t, speed, repeat, play, frame, length, hold`, `t, speed, repeat, frame, length, hold`],
@@ -330,6 +334,8 @@ const BROWSER_MUTANTS = [
   ['eye: feet lost', '/odin-eye.js', `{ pxPerCell: 35 / ZM, feet: FEET }`, `{ pxPerCell: 35 / ZM, feet: 0 }`, 'scale'],
   ['core: no time in the view', '/rift-viewer/rift-core.js', `selfId: store.selfId, at, entities`, `selfId: store.selfId, entities`, 'plan7 monster'],
   ['link: reused view outlives its session', '/odin-sight-link.mjs', `  function destroySession() {\n    seen = null;\n`, `  function destroySession() {\n`, 'plan8: the frame'],
+  ['table: fetched at boot', '/odin-sight-view.mjs', `const SPRITE_PX_PER_CELL = 35;`, `import './odin-skill-tables.generated.js';\nconst SPRITE_PX_PER_CELL = 35;`, 'rule 4: the skill table'],
+  ['table: never fetched', '/odin-sight-view.mjs', `      askSkillTables();\n`, ``, 'rule 4: the skill table'],
   ['view: atlas drawn before it is ready', '/odin-combat-view.mjs', `const image=new Image();image.src=url;return image.decode().then(() => image);`, `const image=new Image();image.src=url;return image;`, 'async atlas later'],
 ];
 

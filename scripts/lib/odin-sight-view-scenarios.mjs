@@ -185,6 +185,13 @@ export const VIEW_SCENARIOS = [
     await untilPicture(s, 'removed', v => v.mobs.length === 0);
     assert.ok(Date.now() - died >= 5000, 'kept 5000 ms');
   }},
+  {name: 'rule 4: the skill table comes with an open eye, not with the page', async run(s) {
+    const loaded = () => s.evaluate(() => globalThis.roOdinSkillTables !== undefined);
+    assert.equal(await loaded(), false, 'the page is up, the eye is shut');
+    await openWorld(s, [mob(POR)]);
+    await untilPicture(s, 'Poring', v => v.mobs.length === 1);
+    await s.until('the table', loaded);
+  }},
   {name: 'plan8: the frame\'s reused view dies with the session', async run(s) {
     await openWorld(s, [mob(POR)]);
     await untilPicture(s, 'Poring', v => v.mobs.length === 1);

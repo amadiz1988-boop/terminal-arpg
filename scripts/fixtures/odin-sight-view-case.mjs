@@ -1,5 +1,6 @@
 // G8L-211 S11-B: the real view, store, session and combat timeline around a recording canvas. Time is injected; no browser or timer.
 import { createOdinCombatView } from '../../ops/ro-stack/dashboard/odin-combat-view.mjs';
+import '../../ops/ro-stack/dashboard/odin-skill-tables.generated.js'; // The page has it from the first open frame; here it is simply there, the delay has its own test.
 import { createCombatTimeline } from '../../ops/ro-stack/dashboard/combat-timeline.mjs';
 import { createSightSession, createTimeline } from '../../ops/ro-stack/dashboard/rift-viewer/rift-core.js';
 import { item } from './g285-combat-frame.mjs';
