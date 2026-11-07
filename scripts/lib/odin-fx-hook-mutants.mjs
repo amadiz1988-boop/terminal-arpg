@@ -239,6 +239,9 @@ export const HOOK_MUTANTS = [
   ['p6-missing-file-not-collected', E, 'missingFiles.add(item.path);', ''],
   ['p6-missing-blocks-the-effect', E, "if (missing) for (const path of missing) report('missing-asset', path);", "if (missing) { for (const path of missing) report('missing-asset', path); return 0; }"],
   ['p6-missing-not-reported', E, "if (missing) for (const path of missing) report('missing-asset', path);", ''],
+  ['p6-missing-checks-the-raw-name', E, 'missingFiles.has(norm(`data/wav/${name}.wav`))', 'missingFiles.has(norm(`data/wav/${d.wav}.wav`))'],
+  ['p6-missing-keeps-the-case', E, 'missingFiles.has(norm(`data/wav/${name}.wav`))', 'missingFiles.has(`data/wav/${name}.wav`)'],
+  ['p6-missing-always-looked-up', E, "if (missing) for (const path of missing) report('missing-asset', path);", "for (const path of missing) report('missing-asset', path);"],
   // MINOR-4: inside update the loop owns the list; it is trimmed when the loop ends.
   ['evict-in-update-at-once', E, 'if (updating) return; // RBL has no cap', '// RBL has no cap'],
   ['evict-waits-outside-update', E, 'if (updating) return; // RBL has no cap', 'if (!updating) return; // RBL has no cap'],

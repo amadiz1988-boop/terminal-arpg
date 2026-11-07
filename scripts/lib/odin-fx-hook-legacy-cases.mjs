@@ -203,6 +203,19 @@ export function registerHookLegacyCases(behavior) {
     assert.ok(c.draws.length > 0);
     assert.deepEqual(h.diagnoses.filter(([code]) => code === 'missing-asset').map(([, path]) => path), ['data/wav/effect/bash3d5.wav']);
   });
+  // :728-732 picks the file first, and the manifest's paths are lower case: the file looked up is the one this roll would play.
+  behavior('FX hook the sound left out is the file the roll picked, whatever its case', async mount => {
+    const data = { ...rows(ring({ duration: 1000, wav: 'Effect/A%d', rand: [1, 1] }), ring({ duration: 1000, wav: 'effect/b%d', rand: [1, 1] })), missing: [{ path: 'data/wav/effect/a1.wav', refs: ['800/0'] }] };
+    const { h } = host(mount, { data });
+    assert.equal(h.eye.effect(800, 20), 2);
+    assert.deepEqual(h.sounds.map(sound => sound.wav), ['effect/b1']);
+  });
+  behavior('FX hook an id with nothing missing reports nothing missing', async mount => {
+    const { h } = host(mount, { data: rows(ring({ duration: 1000, wav: 'effect/a' })) });
+    assert.equal(h.eye.effect(800, 20), 1);
+    assert.deepEqual(h.sounds.map(sound => sound.wav), ['effect/a']);
+    assert.deepEqual(h.diagnoses.filter(([code]) => code === 'missing-asset'), []);
+  });
   // R4: a missing texture costs that row only, and the row's wav still plays (:725-742 before the switch at :791); the other row draws.
   for (const { row, path } of [{ row: ring({ textureName: 'gone', wav: 'effect/a' }), path: 'data/texture/effect/gone.tga' }, { row: { type: '3D', file: 'gone.tga', duration: 1000, size: 35, wav: 'effect/a' }, path: 'data/texture/gone.tga' }]) behavior(`FX hook a missing ${row.type} texture costs its row and not its sound`, async mount => {
     const data = { ...rows(row, ring({ duration: 1000 })), missing: [{ path, refs: ['800/0'] }] };
@@ -423,7 +436,8 @@ export function registerHookLegacyCases(behavior) {
   for (const { label, loopFirst, extra, related, stopped } of EVICTED) behavior(`FX hook a replay sound that places past the cap keeps the list whole when the one to go is ${label}`, async mount => {
     const { h, c } = host(mount, { data: customData({ 800: [ring({ duration: 300, wav: 'effect/a' })], 801: [ring({ duration: 4000 })] }, UNIT) });
     const loop = () => h.eye.effect(800, 20, h.now(), false, { persistent: true });
-    const fill = () => { for (let n = 0; n < FULL - 1; n++) h.eye.effect(801, 20, h.now(), related, extra); };
+    const held = [], place = () => { const one = h.eye.effect(801, 20, h.now(), related, extra); if (extra) held.push(one.token); };
+    const fill = () => { for (let n = 0; n < FULL - 1; n++) place(); };
     let made;
     if (loopFirst) { made = loop(); fill(); } else { fill(); made = loop(); }
     await settled(); h.step(1);
@@ -431,7 +445,7 @@ export function registerHookLegacyCases(behavior) {
     const { dropped } = h.stats(), real = h.options.playEffect;
     h.options.playEffect = (...args) => {
       h.options.playEffect = real;
-      for (let n = 0; n < 3; n++) h.eye.effect(801, 20, h.now(), related, extra);
+      for (let n = 0; n < 3; n++) place();
       return real(...args);
     };
     const drawn = c.draws.length;
@@ -440,7 +454,6 @@ export function registerHookLegacyCases(behavior) {
     assert.equal(h.stats().enabled, true);
     assert.equal(h.stats().active, FULL, 'back to the cap by the end of the frame');
     assert.equal(h.stats().dropped, dropped + 3);
-    assert.equal(h.stats().free, 3, 'all three back in the pool, none lost from it');
     assert.equal(h.stats().assetReferences, FULL, 'each one left holds its texture, the ones gone hold nothing');
     assert.equal(c.draws.length - drawn, FULL, 'the one gone does not draw in that frame');
     const next = c.draws.length;
@@ -448,6 +461,11 @@ export function registerHookLegacyCases(behavior) {
     assert.equal(c.draws.length - next, FULL);
     assert.equal(h.stats().active, FULL);
     assert.equal(h.eye.stop(made.token), stopped);
+    for (const token of held) h.eye.stop(token);
+    h.step(4001);
+    assert.equal(h.stats().active, 0);
+    assert.equal(h.stats().assetReferences, 0, 'nothing kept a texture');
+    assert.ok(h.stats().free >= FULL && h.stats().free <= FULL + 3, `every instance made is back in the pool, once: ${h.stats().free}`);
   });
   behavior('FX hook a frame at exactly the cap drops nothing', async mount => {
     const { h } = host(mount, { data: customData({ 800: [ring({ duration: 300, wav: 'effect/a' })], 801: [ring({ duration: 4000 })] }, UNIT) });
