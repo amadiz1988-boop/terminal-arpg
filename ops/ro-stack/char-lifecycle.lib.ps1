@@ -274,7 +274,7 @@ function Get-MapReplacementByPath {
 function Assert-CharTask {
   # Assert-MapTask's shape (IgnoreNew, available, non-interactive principal, single launcher action) plus the boot trigger.
   param($Task,[string]$LauncherPath)
-  try{Assert-MapTask -Task $Task -LauncherPath $LauncherPath}catch{throw ($_.Exception.Message -replace '^MAP_','CHAR_')}
+  try{Assert-MapTask -Task $Task -LauncherPath $LauncherPath}catch{throw ($_.Exception.Message -replace 'MAP_','CHAR_')}
   if(-not @($Task.Triggers|Where-Object {$_.CimClass.CimClassName -eq 'MSFT_TaskBootTrigger'}).Count){throw 'CHAR_TASK_REQUIRES_BOOT_TRIGGER'}
 }
 

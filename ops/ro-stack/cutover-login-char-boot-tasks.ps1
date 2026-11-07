@@ -172,7 +172,7 @@ function Assert-Verified([switch]$NoProbe){
 }
 function Assert-RolledBack{
   foreach($n in @('login','char')){if(Get-ScheduledTask -TaskName $taskOf[$n] -ErrorAction SilentlyContinue){throw "ROLLBACK_VERIFY_TASK_LEFT_$n"}}
-  if([string]@((Get-ScheduledTask -TaskName $MapTaskName -ErrorAction Stop).Actions)[0].Arguments -match '-UpstreamWaitSeconds\b'){throw 'ROLLBACK_VERIFY_MAP_STILL_GATED'}
+  if([string]@((Get-ScheduledTask -TaskName $MapTaskName -ErrorAction Stop).Actions)[0].Arguments -match '-UpstreamWaitSeconds'){throw 'ROLLBACK_VERIFY_MAP_STILL_GATED'}
   $caller=(Get-CimInstance Win32_Process -Filter "ProcessId=$PID").SessionId
   foreach($n in $servers){
     $live=Assert-Identity $n 'ROLLBACK_VERIFY'
@@ -195,7 +195,7 @@ function Invoke-Rollback{
   }
   Segment 'remove_map_gate' {
     $a=@((Get-ScheduledTask -TaskName $MapTaskName -ErrorAction Stop).Actions)[0]
-    if([string]$a.Arguments -match '-UpstreamWaitSeconds\b'){
+    if([string]$a.Arguments -match '-UpstreamWaitSeconds'){
       Set-ScheduledTask -TaskName $MapTaskName -Action (New-ScheduledTaskAction -Execute $a.Execute -Argument ([string]$a.Arguments -replace '\s*-UpstreamWaitSeconds\s+\d+','') -WorkingDirectory $a.WorkingDirectory) -ErrorAction Stop|Out-Null
     }
   }

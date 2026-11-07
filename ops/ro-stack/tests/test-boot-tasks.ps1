@@ -255,6 +255,9 @@ try{
     Reset-World
     Run-Launcher 'char' ''
     Require ($mock.exitCodes.char -ne 0 -and (Read-BootResult 'char').error -eq 'CHAR_ALREADY_RUNNING_OR_PORT_BUSY') 'RUNNING_NOT_REFUSED'
+    Reset-World;$mock.nolisten_char=$true
+    Run-Launcher 'char' ''
+    Require ($mock.exitCodes.char -ne 0 -and (Read-BootResult 'char').error -eq 'CHAR_ALREADY_RUNNING_OR_PORT_BUSY') 'RUNNING_WITHOUT_PORT_NOT_REFUSED'
     Reset-World;Set-Down 'char';$mock.portStuck=$true
     Run-Launcher 'char' ''
     Require ($mock.exitCodes.char -ne 0 -and (Read-BootResult 'char').error -eq 'CHAR_ALREADY_RUNNING_OR_PORT_BUSY') 'PORT_NOT_REFUSED'
@@ -401,6 +404,20 @@ try{
     $mock.onSleep={if($mock.stateHold -and $mock.sleeps -ge $mock.releaseAt){$mock.stateHold.Dispose();$mock.stateHold=$null}}
     try{Run-Launcher 'char' ''}finally{Release-State}
     Require ((Read-BootResult 'char').status -eq 'READY') (Read-BootResult 'char').status
+  }
+  Assert-Case 'start-through-task-new-server-gone-at-once-is-a-fact-not-a-throw' {
+    Reset-World
+    $vanish=@{done=$false}
+    $orig=${function:Get-CimInstance}
+    function Get-CimInstance {
+      param($ClassName,$Filter,$ErrorAction)
+      if(-not $vanish.done -and (Get-PSCallStack)[1].Command -eq 'Start-ServerTask' -and $Filter -match '^ProcessId=\d+$'){$vanish.done=$true;return $null}
+      & $orig -ClassName $ClassName -Filter $Filter -ErrorAction $ErrorAction
+    }
+    $x=Invoke-Group 'restart'
+    Require ($vanish.done) 'NEVER_ASKED'
+    Require ($x.r.error -notlike '*COMMAND_LINE*') ("ERR $($x.r.error)")
+    Require ($x.r.char_launch.exited_at_start -eq $true -and $x.r.char_launch.session -eq -1 -and $x.r.char_launch.parent_pid -eq 0 -and $x.r.char_launch.command_line -eq '') 'RECEIPT'
   }
   Assert-Case 'io-retry-throws-a-real-error-on-the-first-try' {
     . (Join-Path $fx_ops 'restart-map.lib.ps1')

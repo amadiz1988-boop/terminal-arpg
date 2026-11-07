@@ -92,7 +92,7 @@ function Get-MapTaskUpstreamAction {
   if([IO.File]::ReadAllText($MapLauncherPath) -notmatch '\$UpstreamWaitSeconds'){throw 'BOOT_MAP_LAUNCHER_TOO_OLD'}
   $action=@($MapTask.Actions)[0]
   $arguments=[string]$action.Arguments
-  if($arguments -notmatch '-UpstreamWaitSeconds\b'){$arguments+=" -UpstreamWaitSeconds $Seconds"}
+  if($arguments -notmatch '-UpstreamWaitSeconds'){$arguments+=" -UpstreamWaitSeconds $Seconds"}
   return (New-ScheduledTaskAction -Execute $action.Execute -Argument $arguments -WorkingDirectory $action.WorkingDirectory)
 }
 
