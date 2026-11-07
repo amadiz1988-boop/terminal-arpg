@@ -35,7 +35,6 @@ export const HOOK_MUTANTS = [
   ['place-expiry-deleted', E, '!enabled() || !Number.isFinite(startTick) || expiry <= now()', '!enabled() || !Number.isFinite(startTick)'],
   ['place-expiry-off-by-one', E, 'expiry <= now()) return 0;', 'expiry < now()) return 0;'],
   // place: rows.
-  ['missing-files-ignored', E, '      if (missing) {\n        for (const path of missing) report', '      if (false) {\n        for (const path of missing) report'],
   ['missing-files-unreported', E, "for (const path of missing) report('missing-asset', path);", ''],
   ['undefined-effect-unreported', E, "report('undefined-effect', effectId); return 0;", 'return 0;'],
   ['position-not-used', E, 'const origin = position === undefined ? project(entity, ZERO) : position;', 'const origin = project(entity, ZERO);'],
@@ -236,6 +235,18 @@ export const HOOK_MUTANTS = [
   ['place-row-end-off-by-one', E, 'now() > (loops ? hardEnd : end)', 'now() >= (loops ? hardEnd : end)'],
   ['loop-finished-before-now-skipped', E, 'now() > (loops ? hardEnd : end)', 'now() > end'],
   ['one-shot-finished-before-now-started', E, 'now() > (loops ? hardEnd : end)', 'now() > hardEnd'],
+  // P6: a missing file costs only itself (RBL EffectManager.js:738).
+  ['p6-missing-wav-still-sounds', E, 'if (missingFiles.has(norm(`data/wav/${name}.wav`))) return;', ''],
+  ['p6-missing-file-not-collected', E, 'missingFiles.add(item.path);', ''],
+  ['p6-missing-blocks-the-effect', E, "if (missing) for (const path of missing) report('missing-asset', path);", "if (missing) { for (const path of missing) report('missing-asset', path); return 0; }"],
+  ['p6-missing-not-reported', E, "if (missing) for (const path of missing) report('missing-asset', path);", ''],
+  // MINOR-4: inside update the loop owns the list; it is trimmed when the loop ends.
+  ['evict-in-update-at-once', E, 'if (updating) return; // RBL has no cap', '// RBL has no cap'],
+  ['evict-waits-outside-update', E, 'if (updating) return; // RBL has no cap', 'if (!updating) return; // RBL has no cap'],
+  ['update-never-trims', E, 'while (active.length > LIMIT.instances) evict();\n', ''],
+  ['update-trims-once', E, 'while (active.length > LIMIT.instances) evict();', 'if (active.length > LIMIT.instances) evict();'],
+  ['update-trims-at-the-cap', E, 'while (active.length > LIMIT.instances) evict();', 'while (active.length >= LIMIT.instances) evict();'],
+  ['update-trims-before-the-list-is-cut', E, 'active.length = kept;\n      while (active.length > LIMIT.instances) evict();\n', 'while (active.length > LIMIT.instances) evict();\n      active.length = kept;\n'],
   ['duplicate-not-stored', E, 'instance.duplicate = n; ', ''],
   ['angle-no-floor', E, 'Math.floor(clamp(random()) * num(d.angleZRandom))', 'clamp(random()) * num(d.angleZRandom)'],
   ['tokens-reused-after-reset', E, 'generation++; updating = false;\n', 'generation++; updating = false; tokens = 0;\n'],

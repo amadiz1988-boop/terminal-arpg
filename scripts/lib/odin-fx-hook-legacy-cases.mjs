@@ -189,6 +189,31 @@ export function registerHookLegacyCases(behavior) {
     assert.deepEqual(h.sounds.map(sound => sound.when), [start - 400]);
     assert.equal(h.stats().active, 0);
   });
+  // :738 hands the name to Sound.play, which fails alone.
+  behavior('FX hook real effect 145: a missing sprite does not stop the row\'s sound', async mount => {
+    const { h } = host(mount);
+    assert.equal(h.eye.effect(145, 20), 0);
+    assert.deepEqual(h.sounds.map(sound => sound.wav), ['effect/hunter_shockwavetrap']);
+  });
+  behavior('FX hook real effect 628: a missing wav costs only the sound, the cylinders draw', async mount => {
+    const { h, c } = host(mount);
+    assert.ok(h.eye.effect(628, 20) > 0);
+    assert.deepEqual(h.sounds, []);
+    await settled(); h.step(1);
+    assert.ok(c.draws.length > 0);
+    assert.deepEqual(h.diagnoses.filter(([code]) => code === 'missing-asset').map(([, path]) => path), ['data/wav/effect/bash3d5.wav']);
+  });
+  // R4: a missing texture costs that row only, and the row's wav still plays (:725-742 before the switch at :791); the other row draws.
+  for (const { row, path } of [{ row: ring({ textureName: 'gone', wav: 'effect/a' }), path: 'data/texture/effect/gone.tga' }, { row: { type: '3D', file: 'gone.tga', duration: 1000, size: 35, wav: 'effect/a' }, path: 'data/texture/gone.tga' }]) behavior(`FX hook a missing ${row.type} texture costs its row and not its sound`, async mount => {
+    const data = { ...rows(row, ring({ duration: 1000 })), missing: [{ path, refs: ['800/0'] }] };
+    const { h, c } = host(mount, { data });
+    assert.equal(h.eye.effect(800, 20), 1, 'the other row');
+    assert.deepEqual(h.sounds.map(sound => sound.wav), ['effect/a']);
+    await settled(); h.step(1);
+    assert.equal(h.stats().active, 1);
+    assert.equal(c.draws.length, 1);
+    assert.deepEqual(h.diagnoses.filter(([code]) => code === 'missing-asset').map(([, file]) => file), [path]);
+  });
   // :322 re-spams; :687 reads ownerEntity.position again and :705 copies it.
   behavior('FX hook an unattached persistent row starts each run where its owner is then', async mount => {
     const { h, c, feet } = host(mount, { data: rows(ring({ attachedEntity: false, duration: 500 })) });
@@ -386,6 +411,61 @@ export function registerHookLegacyCases(behavior) {
     assert.equal(again.count, 2);
     assert.equal(h.eye.stop(again.token), 2);
     assert.equal(h.stats().active, 0, 'a later stop is immediate again: no update is left open');
+  });
+  // MINOR-4. RBL has no cap and its sound waits on Events.setTimeout (EffectManager.js:735), so it has no such path. What it has is the rule: its render loop only appends (:578) and splices the effect it stands on (:584).
+  // Whichever instance has to go, the sound inside update only adds and the list is trimmed once the loop is over: no fault, nothing lost from the pool, the 96 left all draw.
+  const FULL = 96, EVICTED = [
+    { label: 'already behind the loop', loopFirst: false, extra: undefined, related: false, stopped: 1 },
+    { label: 'still ahead of the loop', loopFirst: true, extra: undefined, related: false, stopped: 1 },
+    // A replay has just moved its start, so age does not pick it. It goes first as the one held call not related to the player.
+    { label: 'the replaying instance itself', loopFirst: true, extra: { persistent: true }, related: true, stopped: 0 },
+  ];
+  for (const { label, loopFirst, extra, related, stopped } of EVICTED) behavior(`FX hook a replay sound that places past the cap keeps the list whole when the one to go is ${label}`, async mount => {
+    const { h, c } = host(mount, { data: customData({ 800: [ring({ duration: 300, wav: 'effect/a' })], 801: [ring({ duration: 4000 })] }, UNIT) });
+    const loop = () => h.eye.effect(800, 20, h.now(), false, { persistent: true });
+    const fill = () => { for (let n = 0; n < FULL - 1; n++) h.eye.effect(801, 20, h.now(), related, extra); };
+    let made;
+    if (loopFirst) { made = loop(); fill(); } else { fill(); made = loop(); }
+    await settled(); h.step(1);
+    assert.equal(h.stats().active, FULL);
+    const { dropped } = h.stats(), real = h.options.playEffect;
+    h.options.playEffect = (...args) => {
+      h.options.playEffect = real;
+      for (let n = 0; n < 3; n++) h.eye.effect(801, 20, h.now(), related, extra);
+      return real(...args);
+    };
+    const drawn = c.draws.length;
+    h.step(300);
+    assert.deepEqual(h.diagnoses.filter(([code]) => code === 'frame-error'), []);
+    assert.equal(h.stats().enabled, true);
+    assert.equal(h.stats().active, FULL, 'back to the cap by the end of the frame');
+    assert.equal(h.stats().dropped, dropped + 3);
+    assert.equal(h.stats().free, 3, 'all three back in the pool, none lost from it');
+    assert.equal(h.stats().assetReferences, FULL, 'each one left holds its texture, the ones gone hold nothing');
+    assert.equal(c.draws.length - drawn, FULL, 'the one gone does not draw in that frame');
+    const next = c.draws.length;
+    h.step(1);
+    assert.equal(c.draws.length - next, FULL);
+    assert.equal(h.stats().active, FULL);
+    assert.equal(h.eye.stop(made.token), stopped);
+  });
+  behavior('FX hook a frame at exactly the cap drops nothing', async mount => {
+    const { h } = host(mount, { data: customData({ 800: [ring({ duration: 300, wav: 'effect/a' })], 801: [ring({ duration: 4000 })] }, UNIT) });
+    h.eye.effect(800, 20, h.now(), false, { persistent: true });
+    for (let n = 0; n < FULL - 1; n++) h.eye.effect(801, 20);
+    await settled(); h.step(1); h.step(300);
+    assert.equal(h.stats().active, FULL);
+    assert.equal(h.stats().dropped, 0);
+  });
+  behavior('FX hook a sound that places while a cue is placing goes back to the cap on the next frame', async mount => {
+    const { h } = host(mount, { data: customData({ 801: [ring({ duration: 4000 })], 802: [ring({ duration: 4000, wav: 'effect/a' })] }, UNIT) });
+    for (let n = 0; n < FULL; n++) h.eye.effect(801, 20);
+    const real = h.options.playEffect;
+    h.options.playEffect = (...args) => { h.options.playEffect = real; h.eye.effect(801, 20); return real(...args); };
+    assert.equal(h.eye.effect(802, 20), 1);
+    await settled(); h.step(1);
+    assert.equal(h.stats().active, FULL);
+    assert.deepEqual(h.diagnoses.filter(([code]) => code === 'frame-error'), []);
   });
   // MINOR-5. A token is not reused, across a close either: a stale one stops nothing.
   behavior('FX hook a token from before a close does not name anything after it', async mount => {

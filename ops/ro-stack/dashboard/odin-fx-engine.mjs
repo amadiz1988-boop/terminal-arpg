@@ -50,11 +50,12 @@
     // iOS Safari has no requestIdleCallback; a task of its own still keeps the cleanup out of the rAF callback.
     const requestIdle = options.requestIdle ?? globalThis.requestIdleCallback?.bind(globalThis) ??
       (run => setTimeout(() => run({ timeRemaining: () => 1 }), 0));
-    const missingByEffect = new Map();
+    const missingByEffect = new Map(), missingFiles = new Set();
     for (const item of data.missing ?? []) for (const ref of item.refs) {
       const id = ref.split('/')[0];
       if (!missingByEffect.has(id)) missingByEffect.set(id, new Set());
       missingByEffect.get(id).add(item.path);
+      missingFiles.add(item.path);
     }
     const before = [], after = [];
     let destroyed = false, wanted = false, halted = false, generation = 0, dropped = 0, sequence = 0, tokens = 0, frame = -1, width = 1, height = 1, beforeCount = 0, afterCount = 0, anchorCount = 0;
@@ -243,6 +244,7 @@
       free.push(instance);
     }
     function evict() {
+      if (updating) return; // RBL has no cap, and its render loop only appends (EffectManager.js:578) and splices the effect it stands on (:584): here too, a sound inside update only adds, and update trims when it ends.
       let victim = -1;
       for (let i = 0; i < active.length; i++) {
         const a = active[i], b = active[victim];
@@ -349,18 +351,17 @@
     const pickName = (name, choice) => { const text = String(name); return text.includes('%d') ? text.replaceAll('%d', String(choice)) : text; };
     // RBL Renderer/EffectManager.js:725-741: the sound is scheduled with the effect and knows nothing of its textures or lifetime.
     function sound(d, when, choice) {
-      const gen = generation;
-      playEffect(pickName(d.wav, choice), when, () => enabled() && gen === generation);
+      const gen = generation, name = pickName(d.wav, choice);
+      // RBL EffectManager.js:738 hands the name to Sound.play, which fails alone: the effect still draws.
+      if (missingFiles.has(norm(`data/wav/${name}.wav`))) return;
+      playEffect(name, when, () => enabled() && gen === generation);
     }
     // until/persistent are RBL's Inst.endTick/persistent (EffectManager.js:266-267,286-298,716-721): a row's own duration still wins (:750-755), the instance's life fills the rest.
     function place(effectId, entity, startTick, relatedToSelf, position, token, until, persistent) {
       const bounded = Number.isFinite(until), expiry = bounded ? until : persistent ? Infinity : startTick + LIMIT.lifetime;
       if (!enabled() || !Number.isFinite(startTick) || expiry <= now()) return 0;
       const missing = missingByEffect.get(String(effectId));
-      if (missing) {
-        for (const path of missing) report('missing-asset', path);
-        return 0;
-      }
+      if (missing) for (const path of missing) report('missing-asset', path);
       const definitions = data.effects?.[effectId];
       if (!Array.isArray(definitions)) { report('undefined-effect', effectId); return 0; }
       const origin = position === undefined ? project(entity, ZERO) : position;
@@ -691,6 +692,7 @@
       }
       updating = false;
       active.length = kept;
+      while (active.length > LIMIT.instances) evict();
       if (!beforeCount && !afterCount) gl.wipe();
     }
     // Both passes land on the one layer in order: before-entities first, after-entities on top.

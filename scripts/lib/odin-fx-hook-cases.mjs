@@ -293,10 +293,9 @@ export function registerHookCases(behavior = hookCase) {
     assert.equal(h.stats().active, 0);
     h.diagnoses.length = 0;
     const missing = realData.missing.find(item => item.path.endsWith('.wav')), broken = Number(missing.refs[0].split('/')[0]);
-    assert.equal(h.eye.effect(broken, 20), 0, 'a known id with a missing file');
-    assert.deepEqual(h.eye.effect(broken, 20, h.now(), false, { persistent: true }), { count: 0, token: null });
+    assert.equal(h.eye.effect(broken, 20), 1, 'a known id with a missing wav still draws');
     assert.deepEqual(h.diagnoses, [['missing-asset', missing.path]]);
-    assert.deepEqual(h.sounds, [], 'and silent');
+    assert.deepEqual(h.sounds, [], 'and is silent');
   });
   behavior('FX hook types outside the plan stay out and a second position is still refused', async mount => {
     const assets = { 'data/texture/effect/unit.tga': '/fixture/ring.png' };
