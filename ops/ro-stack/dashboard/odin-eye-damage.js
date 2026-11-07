@@ -144,17 +144,17 @@
     }
     // Only a frame of an open, visible eye asks, about an entity or a hold that already projected when it was placed. The same rules as projectDamage, in its order: sight first, the old path only for what sight does not hold.
     function trackFx(target) {
-      syncSight();
       const held = damageHolds.has(target);
       if (held && target.sight) return target.map === sightMap ? fxSpot(target.x - sightX * SIGHT_SCALE, target.y - sightY * SIGHT_SCALE) : null;
-      const id = held ? 0 : Number(target), seen = sightSelf && !held ? sightEntity(id) : null;
+      const id = held ? NaN : Number(target), seen = sightSelf ? sightEntity(id) : null;
       if (seen) return fxSpot((seen.x - sightX) * SIGHT_SCALE, (seen.y - sightY) * SIGHT_SCALE);
-      const live = safe(source.live), own = live ? positionOf('self') : null, fromLive = own === null || own === undefined;
+      const live = safe(source.live), own = positionOf('self'), fromLive = own === null || own === undefined;
       if (!live || !readCell(selfCell, fromLive ? live.playerX : own.x, fromLive ? live.playerY : own.y)) return null;
-      const observed = safe(source.observed) !== false, mine = held ? null : safe(source.selfId);
+      const observed = safe(source.observed) !== false;
       let cell = null;
       if (held) cell = target.map === live.map ? target : null;
       else {
+        const mine = safe(source.selfId);
         if (finite(mine) && Number(mine) === id) cell = selfCell;
         else if (observed) {
           let record = recordOf(live.monsters, id);
@@ -177,7 +177,7 @@
     }
     function spawnSpot(held) {
       const p = projectDamage(held, GROUND);
-      return p && { x: p.x / ZM, y: p.y / ZM, held };
+      return p && { x: p.x, y: p.y, held }; // Placing only asks that it projects; every frame looks up its own spot.
     }
     // Only the eye knows the map, and sight's map is the one the scene paints. RBL Renderer/MapRenderer.js:240,288 frees on every map load; a frame is the first this eye can see one.
     let fxMap;

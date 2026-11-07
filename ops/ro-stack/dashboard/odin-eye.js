@@ -332,9 +332,9 @@
     const fx = root.roOdinFxEngine?.create({ ...options.fx, now, makeCanvas, selfId: source.selfId, cell: CELL, currentMap: fxMapName,
       project: (entity, offset, held, frame) => {
         if (frame) return trackFx(held ?? entity);
-        const p = projectDamage(held ?? entity, offset);
+        const p = projectDamage(entity, offset);
         if (!p) return p;
-        const kept = held ?? p.held;
+        const kept = p.held;
         // Read only at spawn, with no hold yet; an attached effect asks every frame and never takes a copy.
         return { x: p.x / ZM, y: p.y / ZM, get held() { return keepDamage(kept); } };
       },

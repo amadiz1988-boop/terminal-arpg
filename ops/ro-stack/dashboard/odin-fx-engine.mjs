@@ -59,7 +59,7 @@
     }
     const before = [], after = [];
     let destroyed = false, wanted = false, halted = false, generation = 0, dropped = 0, sequence = 0, tokens = 0, frame = -1, width = 1, height = 1, beforeCount = 0, afterCount = 0, anchorCount = 0;
-    let heldBase = null, heldToken = null, updating = false, leftAt = -1, leftTo = null;
+    let heldBase = null, heldToken = null, updating = false, leftAt = -1;
     let lastTick = null, passMask = 0, began = false, lastSweep = null, preloaded = false, sweeping = false;
     const enabled = () => !destroyed && !halted && !!gl?.enabled;
     function report(code, detail) {
@@ -355,9 +355,9 @@
       const gen = generation, name = pickName(d.wav, choice), map = mapOf(held);
       // RBL EffectManager.js:738 hands the name to Sound.play, which fails alone: the effect still draws.
       if (missingFiles.has(norm(`data/wav/${name}.wav`))) return;
-      // RBL frees before the new map's packets (MapRenderer.js:240), so a sound of the new map survives the free. Here the eye sees the map a frame late: only the one leave to that same map lets it through.
+      // RBL frees before the new map's packets (MapRenderer.js:240), so a sound of the new map survives the free. Here the eye sees the map a frame late: only one leave, and then only to the map it was placed on, lets it through.
       playEffect(name, when, () => {
-        if (!enabled() || (gen !== generation && !(gen + 1 === generation && generation === leftAt && map === leftTo))) return false;
+        if (!enabled() || (gen !== generation && !(gen + 1 === generation && generation === leftAt))) return false;
         const seen = map === undefined ? null : currentMap(); // A frame with nothing on the list frees nothing, so a sound with no effect left checks the map itself.
         return seen === null || seen === undefined || seen === map;
       });
@@ -717,7 +717,7 @@
     // RBL Renderer/MapRenderer.js:240,288 -> EffectManager.js:451-470: a new map ends every effect, persistent or not, and a sound still waiting goes with it. Files and GL programs stay (Core/MemoryManager.js keeps files across maps).
     // RBL frees before any packet of the new map; the eye sees the change a frame late, so an effect already placed on the new map stays.
     function leaveMap(map) {
-      leftAt = ++generation; leftTo = map; sweeping = false;
+      leftAt = ++generation; sweeping = false;
       let kept = 0;
       for (let n = 0; n < active.length; n++) {
         const i = active[n];

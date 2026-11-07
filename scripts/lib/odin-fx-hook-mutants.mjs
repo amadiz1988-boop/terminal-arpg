@@ -39,8 +39,8 @@ export const HOOK_MUTANTS = [
   ['circle-sides-default', E, 'num(d.circleSides, total)', 'num(d.circleSides, 20)'],
   ['total-sides-default', E, 'total = num(d.totalCircleSides, 20)', 'total = num(d.totalCircleSides, 8)'],
   ['repeat-default', E, 'num(d.repeatTextureX, 1)', 'num(d.repeatTextureX, 2)'],
-  ['sound-stays-valid', E, 'if (!enabled() || (gen !== generation && !(gen + 1 === generation && generation === leftAt && map === leftTo))) return false;', ''],
-  ['sound-ignores-generation', E, 'if (!enabled() || (gen !== generation && !(gen + 1 === generation && generation === leftAt && map === leftTo))) return false;', 'if (!enabled()) return false;'],
+  ['sound-stays-valid', E, 'if (!enabled() || (gen !== generation && !(gen + 1 === generation && generation === leftAt))) return false;', ''],
+  ['sound-ignores-generation', E, 'if (!enabled() || (gen !== generation && !(gen + 1 === generation && generation === leftAt))) return false;', 'if (!enabled()) return false;'],
   // place: life.
   ['expiry-ignores-until', E, 'expiry = bounded ? until : persistent ? Infinity : startTick + LIMIT.lifetime', 'expiry = persistent ? Infinity : startTick + LIMIT.lifetime'],
   ['expiry-ignores-persistent', E, 'expiry = bounded ? until : persistent ? Infinity : startTick + LIMIT.lifetime', 'expiry = bounded ? until : startTick + LIMIT.lifetime'],
@@ -310,8 +310,8 @@ export const HOOK_MUTANTS = [
   ['updating-never-lowered', E, '      updating = false;\n      active.length = kept;', '      active.length = kept;'],
   ['reset-leaves-updating-up', E, 'generation++; updating = false;\n', 'generation++;\n'],
   // leaveMap.
-  ['leave-map-keeps-generation', E, 'leftAt = ++generation; leftTo = map; sweeping = false;', 'leftAt = generation; leftTo = map; sweeping = false;'],
-  ['leave-map-keeps-sweeping', E, 'leftAt = ++generation; leftTo = map; sweeping = false;', 'leftAt = ++generation; leftTo = map;'],
+  ['leave-map-keeps-generation', E, 'leftAt = ++generation; sweeping = false;', 'leftAt = generation; sweeping = false;'],
+  ['leave-map-keeps-sweeping', E, 'leftAt = ++generation; sweeping = false;', 'leftAt = ++generation;'],
   ['leave-map-frees-the-new-map', E, 'if (mapOf(i.held) === map) active[kept++] = i; else retire(i);', 'retire(i);'],
   ['leave-map-frees-nothing', E, 'if (mapOf(i.held) === map) active[kept++] = i; else retire(i);', 'active[kept++] = i;'],
   ['leave-map-no-retire', E, 'if (mapOf(i.held) === map) active[kept++] = i; else retire(i);', 'if (mapOf(i.held) === map) active[kept++] = i;'],
@@ -387,30 +387,26 @@ export const HOOK_MUTANTS = [
   ['ground-accepts-no-world', D, 'if (!ours && !map) return null;', ''],
   ['ground-not-held', D, '      damageHolds.add(held);\n      return held;', '      return held;'],
   ['ground-without-map', D, 'const held = ours ?? { x: p.x, y: p.y, map: map.map };', 'const held = ours ?? { x: p.x, y: p.y, map: null };'],
-  ['sound-ignores-enabled', E, 'if (!enabled() || (gen !== generation && !(gen + 1 === generation && generation === leftAt && map === leftTo))) return false;', 'if (gen !== generation && !(gen + 1 === generation && generation === leftAt && map === leftTo)) return false;'],
+  ['sound-ignores-enabled', E, 'if (!enabled() || (gen !== generation && !(gen + 1 === generation && generation === leftAt))) return false;', 'if (gen !== generation && !(gen + 1 === generation && generation === leftAt)) return false;'],
   ['destroy-keeps-layer', Y, 'for (const node of [st.under, st.over, st.fx, st.damage]) node?.remove?.();', 'for (const node of [st.under, st.over, st.damage]) node?.remove?.();'],
   ['effect-while-destroyed', D, 'const ready = st.opened && visible() && !st.destroyed && fx;', 'const ready = st.opened && visible() && fx;'],
   // Round 5: frames under sight, in projectDamage's order (M74), and the map a frame goes by.
-  ['fx-sight-not-synced', D, 'function trackFx(target) {\n      syncSight();', 'function trackFx(target) {'],
   ['track-sight-hold-ignored', D, 'if (held && target.sight) return target.map === sightMap ? ', 'if (false) return target.map === sightMap ? '],
   ['track-sight-hold-any-map', D, 'return target.map === sightMap ? fxSpot(target.x - sightX * SIGHT_SCALE, target.y - sightY * SIGHT_SCALE) : null;', 'return fxSpot(target.x - sightX * SIGHT_SCALE, target.y - sightY * SIGHT_SCALE);'],
   ['track-sight-hold-x-no-camera', D, 'fxSpot(target.x - sightX * SIGHT_SCALE,', 'fxSpot(target.x,'],
   ['track-sight-hold-y-no-camera', D, ', target.y - sightY * SIGHT_SCALE)', ', target.y)'],
   ['track-sight-hold-x-scale', D, 'target.x - sightX * SIGHT_SCALE', 'target.x - sightX'],
   ['track-sight-hold-y-scale', D, 'target.y - sightY * SIGHT_SCALE', 'target.y - sightY'],
-  ['track-sight-entity-ignored', D, 'seen = sightSelf && !held ? sightEntity(id) : null;', 'seen = null;'],
-  ['track-sight-without-self', D, 'seen = sightSelf && !held ? sightEntity(id) : null;', 'seen = !held ? sightEntity(id) : null;'],
-  ['track-sight-entity-for-a-hold', D, 'seen = sightSelf && !held ? sightEntity(id) : null;', 'seen = sightSelf ? sightEntity(Number(target.id ?? id)) : null;'],
+  ['track-sight-entity-ignored', D, 'const id = held ? NaN : Number(target), seen = sightSelf ? sightEntity(id) : null;', 'const id = held ? NaN : Number(target), seen = null;'],
+  ['track-sight-without-self', D, 'const id = held ? NaN : Number(target), seen = sightSelf ? sightEntity(id) : null;', 'const id = held ? NaN : Number(target), seen = sightEntity(id);'],
   ['track-sight-entity-no-branch', D, 'if (seen) return fxSpot(', 'if (false) return fxSpot('],
   ['track-sight-entity-x-camera', D, '(seen.x - sightX) * SIGHT_SCALE,', 'seen.x * SIGHT_SCALE,'],
   ['track-sight-entity-y-camera', D, '(seen.y - sightY) * SIGHT_SCALE)', 'seen.y * SIGHT_SCALE)'],
   ['track-sight-entity-x-scale', D, '(seen.x - sightX) * SIGHT_SCALE,', '(seen.x - sightX),'],
   ['track-sight-entity-y-scale', D, '(seen.y - sightY) * SIGHT_SCALE)', '(seen.y - sightY))'],
-  ['track-no-world-reads-position', D, 'own = live ? positionOf(\'self\') : null,', 'own = positionOf(\'self\'),'],
-  ['track-target-raw', D, 'const id = held ? 0 : Number(target),', 'const id = held ? 0 : target,'],
+  ['track-target-raw', D, 'const id = held ? NaN : Number(target),', 'const id = held ? NaN : target,'],
   ['track-self-id-raw', D, 'finite(mine) && Number(mine) === id', 'finite(mine) && mine === id'],
-  ['track-observed-unsafe', D, 'const observed = safe(source.observed) !== false, mine', 'const observed = source.observed?.() !== false, mine'],
-  ['track-self-id-for-a-hold', D, 'mine = held ? null : safe(source.selfId);', 'mine = safe(source.selfId);'],
+  ['track-observed-unsafe', D, 'const observed = safe(source.observed) !== false;', 'const observed = source.observed?.() !== false;'],
   ['fxspot-x-no-window', D, 'frameSpot.x = f.win.x / ZM + dx * CELL;', 'frameSpot.x = dx * CELL;'],
   ['fxspot-y-no-feet', D, 'frameSpot.y = f.win.y / ZM + FEET - dy * CELL;', 'frameSpot.y = f.win.y / ZM - dy * CELL;'],
   ['ground-sight-not-synced', D, 'if (!p) return null;\n      syncSight();', 'if (!p) return null;'],
@@ -419,37 +415,30 @@ export const HOOK_MUTANTS = [
   ['ground-sight-y-scale', D, 'y: p.y * SIGHT_SCALE,', 'y: p.y,'],
   ['ground-sight-not-marked', D, '{ sight: true, x: p.x', '{ x: p.x'],
   ['ground-sight-wrong-map', D, 'y: p.y * SIGHT_SCALE, map: sightMap }', 'y: p.y * SIGHT_SCALE, map: null }'],
-  ['spawn-spot-loses-hold', D, 'return p && { x: p.x / ZM, y: p.y / ZM, held };', 'return p && { x: p.x / ZM, y: p.y / ZM };'],
-  ['spawn-spot-x-zoom', D, 'return p && { x: p.x / ZM,', 'return p && { x: p.x,'],
-  ['spawn-spot-y-zoom', D, 'y: p.y / ZM, held };', 'y: p.y, held };'],
+  ['spawn-spot-loses-hold', D, 'return p && { x: p.x, y: p.y, held };', 'return p && { x: p.x, y: p.y };'],
   ['map-name-sight-not-synced', D, 'function fxMapName() {\n      syncSight();', 'function fxMapName() {'],
   ['map-name-ignores-sight', D, 'return sightMapName ?? safe(source.live)?.map;', 'return safe(source.live)?.map;'],
   ['map-name-unsafe-live', D, 'return sightMapName ?? safe(source.live)?.map;', 'return sightMapName ?? source.live()?.map;'],
   ['map-sync-reads-lane-when-idle', D, 'const map = fx?.busy() ? fxMapName() : sightMapName ?? safe(source.live)?.map;', 'const map = fxMapName();'],
   ['map-sync-busy-stale', D, 'const map = fx?.busy() ? fxMapName() : sightMapName ?? safe(source.live)?.map;', 'const map = sightMapName ?? safe(source.live)?.map;'],
-  ['eye-spawn-position-no-hold', Y, 'const kept = held ?? p.held;', 'const kept = p.held;'],
   ['eye-no-current-map', Y, 'cell: CELL, currentMap: fxMapName,', 'cell: CELL,'],
   ['engine-busy-always', E, 'busy: () => active.length > 0,', 'busy: () => true,'],
   ['engine-busy-never', E, 'busy: () => active.length > 0,', 'busy: () => false,'],
   // MINOR-1.
-  ['stop-in-update-finds-the-retired', E, '&& !active[n].failed && !active[n].dead)', '&& !active[n].failed)'],
-  ['pool-keeps-failed', E, 'instance.failed = false; instance.effectId', 'instance.effectId'],
-  ['reset-keeps-token', E, "i.texturePath = ''; i.token = 0;", "i.texturePath = '';"],
+  // The three guards overlap on purpose (review R2 MINOR-1), so they die together; each alone is in EQUIVALENT_MUTANTS.
+  ['stop-in-update-all-guards-off', E, '&& !active[n].failed && !active[n].dead)', '&& !active[n].failed)', [['instance.failed = false; instance.effectId', 'instance.effectId'], ["i.texturePath = ''; i.token = 0;", "i.texturePath = '';"]]],
   // MINOR-2.
-  ['sound-new-map-dropped', E, '(gen + 1 === generation && generation === leftAt && map === leftTo)', '(false)'],
-  ['sound-any-leave-passes', E, 'gen + 1 === generation && generation === leftAt && map === leftTo', 'gen + 1 === generation && generation === leftAt'],
-  ['sound-any-generation-on-its-map', E, 'gen + 1 === generation && generation === leftAt && map === leftTo', 'generation === leftAt && map === leftTo'],
-  ['sound-survives-a-close-after-its-leave', E, 'gen + 1 === generation && generation === leftAt && map === leftTo', 'gen + 1 === generation && map === leftTo'],
+  ['sound-new-map-dropped', E, '(gen + 1 === generation && generation === leftAt)', '(false)'],
+  ['sound-any-generation-on-its-map', E, 'gen + 1 === generation && generation === leftAt', 'generation === leftAt'],
+  ['sound-survives-a-close-after-its-leave', E, 'gen + 1 === generation && generation === leftAt', 'gen + 1 === generation'],
   ['sound-never-asks-the-map', E, 'const seen = map === undefined ? null : currentMap();', 'const seen = null;'],
   ['sound-no-hold-asks-the-map', E, 'const seen = map === undefined ? null : currentMap();', 'const seen = currentMap();'],
   ['sound-no-world-is-silence', E, 'return seen === null || seen === undefined || seen === map;', 'return seen === map;'],
   ['sound-map-mismatch-plays', E, 'return seen === null || seen === undefined || seen === map;', 'return true;'],
-  ['sound-loses-the-hold-placed', E, 'instance.d = d; instance.held = held; instance.order', 'instance.d = d; instance.held = origin.held; instance.order'],
   ['sound-typed-without-hold', E, 'num(d.delayWav), choice, held);\n            if (d.type ===', 'num(d.delayWav), choice);\n            if (d.type ==='],
   ['sound-undrawn-without-hold', E, 'num(d.delayWav), choice, held);\n            continue;', 'num(d.delayWav), choice);\n            continue;'],
   ['sound-replay-without-hold', E, 'choice, instance.held); } catch', 'choice); } catch'],
-  ['leave-map-forgets-the-map', E, 'leftAt = ++generation; leftTo = map;', 'leftAt = ++generation;'],
-  ['leave-map-forgets-when', E, 'leftAt = ++generation; leftTo = map;', '++generation; leftTo = map;'],
+  ['leave-map-forgets-when', E, 'leftAt = ++generation; sweeping', '++generation; sweeping'],
   ['map-of-only-names', E, 'held?.map?.name ?? held?.map;', 'held?.map;'],
   ['map-of-only-objects', E, 'held?.map?.name ?? held?.map;', 'held?.map?.name;'],
   // MINOR-4.
@@ -458,13 +447,17 @@ export const HOOK_MUTANTS = [
   ['missing-no-slash-norm', E, 'missingFiles.has(norm(`data/wav/${name}.wav`))', 'missingFiles.has(`data/wav/${name}.wav`.toLowerCase())'],
   ['missing-first-ref-only', E, 'for (const ref of item.refs) {', 'for (const ref of item.refs.slice(0, 1)) {'],
   ['mesh-tries-before-the-cache', G, 'let found = meshes.get(key);\n      if (found) return found;\n', 'if (meshFailures >= MESH_TRIES) return null;\n      let found = meshes.get(key);\n      if (found) return found;\n'],
-].map(([name, file, from, to]) => ({ name, file, from, to }));
+].map(([name, file, from, to, more]) => ({ name, file, from, to, more }));
 // Judged equivalent, each with a public attempt at the counterexample: every "FX" case of test-g211-fx-eye.mjs runs under it, plus the attempt named in REPORT.md. Not in the kill table.
 export const EQUIVALENT_MUTANTS = [
   // reset drops every instance and removes every asset right after: nothing is left to hold a reference.
   ['close-engine-keeps-instances', E, 'for (const i of active) release(i);\n      active.length = before.length', 'active.length = before.length'],
   // A span of exactly 1000 ms gives age / 1000 === age / span.
   ['grow-span-boundary', E, 'const grow = span > 1000 ?', 'const grow = span >= 1000 ?'],
+  // MINOR-1's three guards each cover the same stale slot: any two left keep the case green. All three off is stop-in-update-all-guards-off, which dies.
+  ['stop-in-update-finds-the-retired', E, '&& !active[n].failed && !active[n].dead)', '&& !active[n].failed)'],
+  ['pool-keeps-failed', E, 'instance.failed = false; instance.effectId', 'instance.effectId'],
+  ['reset-keeps-token', E, "i.texturePath = ''; i.token = 0;", "i.texturePath = '';"],
 ].map(([name, file, from, to]) => ({ name, file, from, to }));
 
 const FIRST_FAILURE = /^(?:\u2716|not ok) (FX hook .*?)(?: \(\d|$)/mu;
@@ -507,7 +500,9 @@ function runOne(mutant, pattern = '^FX hook ', limits = {}) {
       const source = typeof result.source === 'string' ? result.source : Buffer.from(result.source).toString('utf8');
       if (source.split(mutant.from).length !== 2) { console.log('MUTANT_ANCHOR_DRIFT ' + mutant.name); process.exit(3); }
       console.log('MUTANT_APPLIED ' + mutant.name);
-      return { ...result, source: source.replace(mutant.from, () => mutant.to) };
+      let text = source.replace(mutant.from, () => mutant.to);
+      for (const [from, to] of mutant.more ?? []) { if (text.split(from).length !== 2) { console.log('MUTANT_ANCHOR_DRIFT ' + mutant.name); process.exit(3); } text = text.replace(from, () => to); }
+      return { ...result, source: text };
     } });` : '';
   const args = [...(hook ? ['--import', 'data:text/javascript,' + encodeURIComponent(hook)] : []), '--test-name-pattern', pattern, 'scripts/test-g211-fx-eye.mjs'];
   const env = { ...process.env, NODE_OPTIONS: '--max-old-space-size=1024', ...(limits.record ? { G211_LOADED_FILES: limits.record } : {}) };

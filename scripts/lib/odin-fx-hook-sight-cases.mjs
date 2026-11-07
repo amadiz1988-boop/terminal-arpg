@@ -136,6 +136,26 @@ export function registerHookSightCases(behavior) {
     assert.equal(h.stats().active, 2, 'the same map by name: nothing was left');
     placedAt(c.draws.at(-2), at(3, 2), 'sight holds the monster now');
   });
+  behavior('FX hook production page: a lane that names no self places nothing by its own table', async mount => {
+    const view = { map: 'prt_fild08', selfId: 10, entities: [{ id: 20, x: 110, y: 110 }], units: [], blocked: false };
+    const { h, c, at } = sightPage(mount, { sight: () => view, observed: () => true, live: () => ({ map: 'prt_fild08', playerX: 100, playerY: 100, monsters: [{ id: 20, x: 102, y: 100 }], players: [] }) });
+    h.eye.effect(800, 20, h.now(), false, persistent(h));
+    await settled(); h.step(1);
+    const { x, y } = at(0, 0);
+    placedAt(c.draws[0], { x: x + 2 * CELL, y }, 'with no self to measure from, the old path answers');
+  });
+  behavior('FX hook production page: a kept place belongs to one visit of the lane, as a number\'s does', async mount => {
+    const { h, c, lane } = sightPage(mount);
+    h.eye.effect(801, 20, h.now(), false, persistent(h));
+    await settled(); h.step(1);
+    assert.equal(c.draws.length, 1);
+    lane.on = false;
+    h.step(1);
+    lane.on = true;
+    h.step(1); h.step(1);
+    assert.equal(c.draws.length, 1, 'MapRenderer.js:194,239 through sightMap: what went with the lane does not come back');
+    assert.equal(h.stats().active, 1, 'the same map by name: it waits for its own end or its stop');
+  });
   behavior('FX hook a frame reads the lane once with an effect on it and not at all without one', async mount => {
     const { h, lane } = sightPage(mount);
     lane.reads = 0;
@@ -165,9 +185,10 @@ export function registerHookSightCases(behavior) {
   // MINOR-1: EffectManager.js:584 splices on the spot, so its stop only ever finds the living. Ours retires in the loop and trims after it: a stop must not see what the loop already retired.
   behavior('FX hook a stop inside update finds only the living, and costs the next effect nothing', async mount => {
     const { h, c } = hostWith(mount, given => given, { data: customData({ 800: [ring({ duration: 300, wav: 'effect/a' })], 801: [ring({ duration: 4000 })] }, UNIT) });
+    // In this order the first has been retired and its slot not yet written over when the second's sound plays; the third is still ahead of the loop.
     const gone = h.eye.effect(801, 20, h.now(), false, { until: h.now() + 100 });
-    const alive = h.eye.effect(801, 20, h.now(), false, { until: h.now() + 4000 });
     h.eye.effect(800, 20, h.now(), false, { persistent: true });
+    const alive = h.eye.effect(801, 20, h.now(), false, { until: h.now() + 4000 });
     await settled(); h.step(1);
     assert.equal(h.stats().active, 3);
     const real = h.options.playEffect;
@@ -180,9 +201,8 @@ export function registerHookSightCases(behavior) {
     };
     h.step(300);
     assert.equal(late, 0, 'the first one already ended in this frame');
-    assert.equal(live, 1, 'the second is still there to stop');
-    h.step(1);
-    assert.equal(h.stats().active, 1, 'the loop that already passed it retires it at its next visit');
+    assert.equal(live, 1, 'the third is still there to stop');
+    assert.equal(h.stats().active, 1, 'the loop reaches it in this very frame');
     const drawn = c.draws.length;
     assert.equal(h.eye.effect(801, 20), 1, 'the next effect takes a clean instance from the pool');
     assert.equal(h.stats().active, 2);
@@ -220,6 +240,49 @@ export function registerHookSightCases(behavior) {
     assert.equal(h.stats().active, 1);
     h.eye.close();
     assert.equal(sound.valid(), false, 'closing still ends it');
+  });
+
+  behavior('FX hook a replay\'s sound belongs to the map it replays on', async mount => {
+    const { h } = hostWith(mount, given => given, { data: rows(ring({ duration: 300, wav: 'effect/a', delayWav: 100 })) });
+    h.eye.effect(800, 20, h.now(), false, { persistent: true });
+    await settled(); h.step(1);
+    h.step(300);
+    const replayed = h.sounds.at(-1);
+    assert.equal(h.sounds.length, 2);
+    assert.equal(replayed.valid(), true);
+    h.sink.live = live => ({ ...live, map: 'other', monsters: [] });
+    h.step(1);
+    assert.equal(replayed.valid(), false);
+  });
+  behavior('FX hook a sound placed where no map is known plays on whatever map is named next', async mount => {
+    const { h } = hostWith(mount, given => given, { data: rows(ring({ duration: 1e6, wav: 'effect/a', delayWav: 400 })) });
+    h.sink.live = live => ({ ...live, map: undefined });
+    h.eye.effect(800, 20, h.now(), false, { persistent: true });
+    const [sound] = h.sounds;
+    h.sink.live = live => ({ ...live, map: 'other' });
+    h.step(1);
+    assert.equal(sound.valid(), true);
+  });
+  behavior('FX hook a world that stops naming its map does not silence a sound placed on one', async mount => {
+    const { h } = hostWith(mount, given => given, { data: rows(ring({ duration: 1e6, wav: 'effect/a', delayWav: 400 })) });
+    h.eye.effect(800, 20, h.now(), false, { persistent: true });
+    const [sound] = h.sounds;
+    h.sink.live = live => ({ ...live, map: undefined });
+    h.step(1);
+    assert.equal(sound.valid(), true);
+  });
+  behavior('FX hook closing right after a map change ends a sound of that map, however soon the eye reopens', async mount => {
+    const { h } = hostWith(mount, given => given, { data: rows(ring({ duration: 1e6, wav: 'effect/a', delayWav: 400 })) });
+    h.eye.effect(800, 20, h.now(), false, { persistent: true });
+    h.sink.live = live => ({ ...live, map: 'other' });
+    h.step(1);
+    h.eye.effect(800, 20, h.now(), false, { persistent: true });
+    const sound = h.sounds.at(-1);
+    assert.equal(sound.valid(), true);
+    h.eye.close();
+    h.eye.open(false);
+    h.step(1);
+    assert.equal(sound.valid(), false);
   });
 
   // MINOR-4: EffectManager.js:294,:301 only starts a run while repeatEnd is past its start. A late frame landing on until itself has no next run: no NaN, no extra sound.
