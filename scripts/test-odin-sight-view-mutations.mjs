@@ -120,9 +120,7 @@ const NODE_MUTANTS = [
   ['close: shadow kept', VIEW, `shadow = null; mark = null;`, `mark = null;`],
   // store
   ['walk: east is west', STORE, `(-Math.atan2(dy, dx) / (Math.PI / 4) + 6)`, `(Math.atan2(dy, dx) / (Math.PI / 4) + 6)`],
-  ['walk: no wrap', STORE, `% 8 + 8) % 8) % 8;`, `) % 8);`],
-  ['walk: floor, not round', STORE, `Math.round(((-Math.atan2`, `Math.floor(((-Math.atan2`],
-  ['walk: eight stays eight', STORE, `+ 8) % 8) % 8;`, `+ 8) % 8);`],
+  // walk: no wrap, floor not round, eight stays eight: only a direction from a shown position off the cell reaches them; test-g211-odin-walk-mutations.mjs holds them against Legacy.
   ['walk: keeps the packet dir', STORE, `entity.dir = timing.firstDir; entity.headDir = 0;`, ``],
   ['walk: own cell turns', STORE, `if (tx !== fx || ty !== fy) {`, `{`],
   ['walk: x only', STORE, `if (tx !== fx || ty !== fy) {`, `if (tx !== fx) {`],

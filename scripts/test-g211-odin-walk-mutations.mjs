@@ -136,6 +136,10 @@ const MUTANTS = [
   ['facing: turn from the start', 'const facing = { firstEnd: firstMs, turnAt,', 'const facing = { firstEnd: firstMs, turnAt: firstMs,'],
   ['facing: first end from the start', 'const facing = { firstEnd: firstMs,', 'const facing = { firstEnd: 0,'],
   ['facing: straight first end, unfixed', 'const facing = { firstEnd: firstMs,', 'const facing = { firstEnd: firstCells * spd,'],
+  // walkDirection, from test-odin-sight-view-mutations.mjs: only a shown position off the cell reaches them
+  ['walkDirection: no wrap', '% 8 + 8) % 8) % 8;', ') % 8);'],
+  ['walkDirection: floor, not round', 'Math.round(((-Math.atan2', 'Math.floor(((-Math.atan2'],
+  ['walkDirection: eight stays eight', '+ 8) % 8) % 8;', '+ 8) % 8);'],
   // walkFacing
   ['walkFacing: never the last', '  if (elapsed >= w.turnAt) return w.lastDir;\n', ''],
   ['walkFacing: last one tick late', 'if (elapsed >= w.turnAt) return', 'if (elapsed > w.turnAt) return'],
