@@ -624,7 +624,7 @@ async function selfTest() {
 function writeKillers(logs) {
   const known = new Map();
   for (const log of logs) for (const line of readFileSync(log, 'utf8').split('\n')) {
-    const found = /^KILLED (\S+) status=\S+ by=(.*?) (?:quick=\S+ )?peakGB=/.exec(line);
+    const found = /^KILLED (\S+) status=\S+ by=(.*?)(?: quick=\S+)?(?: peakGB=\S+)?$/.exec(line.trim());
     if (found) known.set(found[1], found[2]);
   }
   const table = Object.fromEntries(HOOK_MUTANTS.filter(mutant => known.has(mutant.name)).map(mutant => [mutant.name, known.get(mutant.name)]));
