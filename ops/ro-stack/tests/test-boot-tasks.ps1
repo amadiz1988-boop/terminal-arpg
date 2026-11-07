@@ -310,7 +310,9 @@ try{
     @{c='char-foreign-owner';g='char_listener';a={$mock.wrongowner_char=$true}},
     @{c='char-listening-on-another-port';g='char_listener';a={$mock.nolisten_char=$true;$mock.elsewhere_char=$true}},
     @{c='login-listening-on-another-port';g='login_listener';a={$mock.nolisten_login=$true;$mock.elsewhere_login=$true}},
+    @{c='char-port-only-an-accepted-socket';g='char_listener';a={$mock.nolisten_char=$true;$mock.charAcceptedOnly=$true}},
     @{c='char-login-link';g='char_login_link';a={$mock.nocharlink=$true}},
+    @{c='char-login-link-still-connecting';g='char_login_link';a={$mock.nocharlink=$true;$mock.charLinkConnecting=$true}},
     @{c='char-login-link-foreign-owner';g='char_login_link';a={$mock.nocharlink=$true;$mock.foreignCharLink=$true}},
     @{c='no-state-file';g='login_listener';a={Remove-Item -LiteralPath $fx_statePath}}
   )){
