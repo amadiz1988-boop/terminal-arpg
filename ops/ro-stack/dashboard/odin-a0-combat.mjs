@@ -77,7 +77,7 @@ export function createOdinA0Hero({lookOf,appearanceOptions,prepare=(look,options
       frame=Math.floor((t-nextAt)/readyCadence.intervalMs)%readyCadence.count;
     }
     if(action===0)frame=Math.min(headDir,ready.cadence[direction].count-1); // RBL EntityRender.js:949-958
-    return actor.draw({action,dir:direction,frame,...position,scale:.5})===true;
+    return actor.draw({scale:.5,action,dir:direction,frame,...position})===true;
   }
-  return {refresh,onCue,draw,reset(){generation++;request?.abort();request=null;signature='';pending=null;motion=null;direction=DEFAULT_DIRECTION;headDir=0;retryAt=retryDelay=0;discard();},destroy(){if(destroyed)return;destroyed=true;generation++;request?.abort();request=null;discard();}};
+  return {refresh,onCue,draw,ready:() => snapshot!==null,reset(){generation++;request?.abort();request=null;signature='';pending=null;motion=null;direction=DEFAULT_DIRECTION;headDir=0;retryAt=retryDelay=0;discard();},destroy(){if(destroyed)return;destroyed=true;generation++;request?.abort();request=null;discard();}};
 }

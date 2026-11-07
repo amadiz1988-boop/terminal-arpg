@@ -14,6 +14,7 @@ const repo = fileURLToPath(new URL('../', import.meta.url));
 const OUTPUT = 'ops/ro-stack/dashboard/odin-skill-tables.generated.js';
 const NAMES = 'docs/ro-asset-index/skills.json';
 const SCOPE = 'scripts/fixtures/odin-fx-scope.json';
+const MOB_JOB = 1002;
 const legacyRoot = (process.env.ODIN_LEGACY_ROOT || 'E:/codex-task-data/upstream/roBrowserLegacy').replaceAll('\\', '/');
 const src = `${legacyRoot}/src`;
 const SOURCES = ['DB/Skills/SkillEffect.js', 'DB/Skills/SkillAction.js', 'DB/Skills/CastAuraRule.js', 'DB/Skills/SkillConst.js',
@@ -34,7 +35,8 @@ const fail = message => { throw new Error(`generate-odin-skill-tables: ${message
 function loadLegacy() {
   const stub = {
     'Renderer/EntityManager.js': 'export default { get() { return null; } };',
-    'DB/DBManager.js': 'export default { getAttackSlice() { return true; }, isDoram() { return false; }, isMonk() { return false; } };',
+    // A job of a monster has no attack slice (DBManager.js getAttackSlice lists players only); nameless callers keep the slice.
+    'DB/DBManager.js': `export default { getAttackSlice(job) { return job !== ${MOB_JOB}; }, isDoram() { return false; }, isMonk() { return false; } };`,
   };
   registerHooks({
     resolve(specifier, context, next) {
@@ -72,6 +74,25 @@ function chainOf(fn) {
   const chain = [];
   for (let step = fn(entity, 0, {}); step && chain.length < 16; step = step.next) chain.push(step.action);
   return chain;
+}
+
+// What a monster's setAction chain leaves for calcAnimation (EntityAction.js:115-145): the action by name, as the view maps it for TYPE_MOB, and how it plays.
+// hold is the delay of the step, the time from the skill until it may start: 'attackMT' is max(attackMT, 400) (SkillAction.js makeAttackSkillAction), a number is fixed, 0 has none.
+function formOf(fn) {
+  const TICK = 1e6;
+  const entity = { ACTION: new Proxy({}, { get: (_, name) => String(name) }), _job: MOB_JOB, weapon: 0 };
+  const walk = attackMT => {
+    const steps = [];
+    for (let step = fn(entity, TICK, { attackMT }); step && steps.length < 16; step = step.next) steps.push(step);
+    return steps;
+  };
+  const [low, one, two] = [100, 1000, 2000].map(walk);
+  return one.map((step, i) => {
+    const delays = [low, one, two].map(steps => steps[i].delay ? steps[i].delay - TICK : 0);
+    const hold = delays.join() === '400,1000,2000' ? 'attackMT' : delays[0] === delays[1] && delays[1] === delays[2] ? delays[0] : fail(`skill step delay ${delays}`);
+    if (step.speed !== two[i].speed) fail('skill step speed depends on attackMT');
+    return { action: step.action, repeat: step.repeat === true, play: step.play !== false, frame: step.frame || 0, length: step.length || 0, speed: step.speed || 0, hold };
+  });
 }
 
 export async function build() {
@@ -117,6 +138,15 @@ export async function build() {
     if (/^\d+$/.test(key)) actions[key] = value; else if (/^DEFAULT/.test(key)) actionDefaults[key] = value;
     else if (key !== 'undefined') fail(`unexpected SkillAction key ${key}`);
   }
+  // One copy of each shape: 205 skills have 16. A skill with no action (false) has null, Entity.js:1602-1604 does nothing for it.
+  const actionForms = [], formIndex = new Map(), actionFormOf = {};
+  const formAt = fn => {
+    const form = formOf(fn), text = JSON.stringify(form);
+    if (!formIndex.has(text)) { formIndex.set(text, actionForms.length); actionForms.push(form); }
+    return formIndex.get(text);
+  };
+  for (const key of Object.keys(actions)) actionFormOf[key] = SkillAction[key] === false ? null : formAt(SkillAction[key]);
+  const actionFormDefault = formAt(SkillAction.DEFAULT);
   const units = {};
   for (const [kind, value] of Object.entries(unitModule.default)) units[kind] = [value].flat();
   const unitFallback = {};
@@ -148,7 +178,7 @@ export async function build() {
       'NO_MOTION_EFFECT_RANGES', 'UNKNOWN_RANGES', 'NONE_RANGES', 'MOTION_EFFECT_RANGES']
       .map(name => [name, Object.hasOwn(motionModule, name) ? motionModule[name] : fail(`SkillMotionEffect.js has no export ${name}`)])),
     nameLatinAllowed: LATIN_ALLOWED,
-    elements, exclude, effects, actions, actionDefaults, units, unitFallback, names, fxScope: scope,
+    elements, exclude, effects, actions, actionDefaults, actionForms, actionFormOf, actionFormDefault, units, unitFallback, names, fxScope: scope,
     counts: { effects: Object.keys(effects).length, actions: Object.keys(actions).length, exclude: exclude.length,
       units: Object.keys(units).length, names: Object.keys(names).length, fxScope: scope.length },
   };

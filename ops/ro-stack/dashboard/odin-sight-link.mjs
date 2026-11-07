@@ -22,7 +22,7 @@ const encoder = new TextEncoder();
 
 export function createOdinSightLink({ charId, viewerToken, ready, closeView, changed, notify, trace, commands }) {
   let wanted = false, session = null, nativeEye = null, lossy = false;
-  let held = [], heldBytes = 0, heldItems = 0, holdTimer = null;
+  let held = [], heldBytes = 0, heldItems = 0, holdTimer = null, seen = null, seenAt = null;
   let sentOn = null, lastSentAt = -Infinity, desired = false, sendTimer = null;
   // The one request the page is waiting on: an on until its base arrives, an off until its receipt.
   let request = null, requestTimer = null, attempts = 0, reasks = 0, reaskWindowFrom = -Infinity;
@@ -42,6 +42,7 @@ export function createOdinSightLink({ charId, viewerToken, ready, closeView, cha
     holdTimer = null;
   }
   function destroySession() {
+    seen = null;
     clearHold();
     lossy = false;
     const closing = session;
@@ -249,11 +250,12 @@ export function createOdinSightLink({ charId, viewerToken, ready, closeView, cha
     tick(t) {
       if (session?.isOpen() !== true) return;
       session.due(t);
-      session.view(t);
+      seen = session.view(t);
+      seenAt = t;
     },
-    // A blocked timeline waits for its next base (rift-core): whoever draws never gets the half scene.
+    // A blocked timeline waits for its next base (rift-core): whoever draws never gets the half scene. The frame's drawing reuses its tick's pass.
     view(t) {
-      const view = session?.view(t) ?? CLOSED_VIEW;
+      const view = seen !== null && seenAt === t ? seen : session?.view(t) ?? CLOSED_VIEW;
       return view.blocked && view.entities.length ? { ...view, entities: [], units: [] } : view;
     },
     accepting: () => session !== null,
