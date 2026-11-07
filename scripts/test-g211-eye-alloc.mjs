@@ -743,7 +743,7 @@ void test('increase ledger: the write flow through the public entry (env vars, t
   const written = child({ ODIN_ALLOC_WRITE: '1', ODIN_ALLOC_INCREASE_REASON: REASON, ODIN_ALLOC_DATE: '2026-11-07' });
   assert.equal(written.status, 0, written.output);
   const after = JSON.parse(text());
-  assert.deepEqual(after.increases, [{ key: 'S-A:Array.iterator', from: 43, to: 44, reason: REASON, date: '2026-11-07' }]);
+  assert.deepEqual(after.increases.slice(stored.increases.length), [{ key: 'S-A:Array.iterator', from: 43, to: 44, reason: REASON, date: '2026-11-07' }], 'the rise is appended after the entries the real baseline already holds');
   assert.equal(after.baseline['S-A'].counts['Array.iterator'], 44);
   assert.equal(after.ceiling['S-A'].counts['Array.iterator'], 44);
   assert.equal(after.main['S-A'].counts['Array.iterator'], 43);
@@ -751,15 +751,15 @@ void test('increase ledger: the write flow through the public entry (env vars, t
   assert.equal(green.status, 0, green.output);
   const again = child({ ODIN_ALLOC_WRITE: '1', ODIN_ALLOC_INCREASE_REASON: REASON + ' second', ODIN_ALLOC_DATE: '2026-11-08' });
   assert.equal(again.status, 0, again.output);
-  assert.equal(JSON.parse(text()).increases.length, 1, 'nothing rose, so no second entry');
+  assert.equal(JSON.parse(text()).increases.length, stored.increases.length + 1, 'nothing rose, so no second entry');
 
   const lost = clone(after);
-  lost.increases[0].reason = '';
+  lost.increases.at(-1).reason = '';
   put(lost);
   const noReason = child({});
   assert.equal(noReason.status, 1, 'the reason was deleted');
   assert.match(noReason.output, /reason empty/);
-  lost.increases = [];
+  lost.increases.pop();
   put(lost);
   const noEntry = child({});
   assert.equal(noEntry.status, 1, 'the whole entry was deleted');
