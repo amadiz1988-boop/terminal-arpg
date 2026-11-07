@@ -82,7 +82,7 @@ async function openPage(browser, throttle) {
       },
       anchor() { const a = eye.projectDamage(20, [0, 0, 0]), b = box(eye.damageLayer()); return a && { x: b.left + a.x, y: b.top + a.y }; },
       paintedNumbers() { return Array.from(eye.damageLayer().children).filter(n => { const r = box(n); return n.style.visibility !== 'hidden' && r.width > 0 && r.height > 0; }).length; } };
-    document.querySelector('#toggle').click();
+    eye.open(false); // Settled at once: the reveal front is not what this test measures.
   });
   await page.waitForFunction(() => document.querySelector('.combat-window').dataset.odinEye === 'open' && f.stats().enabled && f.stats().assets >= 3 && f.stats().pending === 0 && f.eye.state().frames > 0, null, WAIT);
   return { page, errors };
