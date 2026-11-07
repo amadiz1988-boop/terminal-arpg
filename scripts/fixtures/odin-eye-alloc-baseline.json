@@ -661,10 +661,10 @@
         "odin-combat-scene.mjs#sampleOdinScene#Closure": 3,
         "odin-combat-scene.mjs#sampleOdinScene#ObjectLiteral": 3,
         "odin-combat-scene.mjs#sampleOdinScene#Spread": 1,
+        "odin-combat-view.mjs#draw#Closure": 1,
         "odin-combat-view.mjs#draw#Destructure": 1,
-        "odin-combat-view.mjs#draw#ObjectLiteral": 1,
-        "odin-combat-view.mjs#draw#Spread": 1,
-        "odin-combat-view.mjs#imageFor#Call:keys": 1,
+        "odin-combat-view.mjs#draw#ObjectLiteral": 4,
+        "odin-combat-view.mjs#draw#Spread": 2,
         "odin-combat-view.mjs#imageFor#Call:then": 2,
         "odin-combat-view.mjs#imageFor#Closure": 3,
         "odin-combat-view.mjs#imageFor#ObjectLiteral": 1,
@@ -707,7 +707,7 @@
         "odin-eye.js#battleView#Call:createRadialGradient": 1,
         "odin-eye.js#battleView#Closure": 4,
         "odin-eye.js#battleView#ForOf": 2,
-        "odin-eye.js#battleView#ObjectLiteral": 3,
+        "odin-eye.js#battleView#ObjectLiteral": 4,
         "odin-eye.js#battleView#Template": 3,
         "odin-eye.js#captureText#Call:filter": 1,
         "odin-eye.js#captureText#Closure": 1,
@@ -758,7 +758,7 @@
         "odin-ground.js#project#Closure": 1,
         "odin-ground.js#project#ObjectLiteral": 1
       },
-      "bytes": 12656
+      "bytes": 12896
     }
   },
   "ceiling": {
@@ -1043,8 +1043,8 @@
         "odin-combat-scene.mjs#sampleOdinScene#ObjectLiteral": 3,
         "odin-combat-scene.mjs#sampleOdinScene#Spread": 1,
         "odin-combat-view.mjs#draw#Destructure": 1,
-        "odin-combat-view.mjs#draw#ObjectLiteral": 1,
-        "odin-combat-view.mjs#draw#Spread": 1,
+        "odin-combat-view.mjs#draw#ObjectLiteral": 4,
+        "odin-combat-view.mjs#draw#Spread": 2,
         "odin-combat-view.mjs#imageFor#Call:keys": 1,
         "odin-combat-view.mjs#imageFor#Call:then": 2,
         "odin-combat-view.mjs#imageFor#Closure": 3,
@@ -1088,7 +1088,7 @@
         "odin-eye.js#battleView#Call:createRadialGradient": 1,
         "odin-eye.js#battleView#Closure": 4,
         "odin-eye.js#battleView#ForOf": 2,
-        "odin-eye.js#battleView#ObjectLiteral": 3,
+        "odin-eye.js#battleView#ObjectLiteral": 4,
         "odin-eye.js#battleView#Template": 3,
         "odin-eye.js#captureText#Call:filter": 1,
         "odin-eye.js#captureText#Closure": 1,
@@ -1137,9 +1137,10 @@
         "odin-ground.js#build#ObjectLiteral": 1,
         "odin-ground.js#project#Closure": 1,
         "odin-ground.js#project#ObjectLiteral": 1,
-        "odin-eye.js#revealRadius#Closure": 1
+        "odin-eye.js#revealRadius#Closure": 1,
+        "odin-combat-view.mjs#draw#Closure": 1
       },
-      "bytes": 12656
+      "bytes": 12896
     }
   },
   "increases": [
@@ -1155,6 +1156,41 @@
       "from": 0,
       "to": 1,
       "reason": "main ad288a01e (#591) changed odin-eye.js revealRadius from a function declaration to a const arrow (:362, built once per mount; the lint counts the root arrow node itself as 1 Closure, 48 B); rise recorded for #606",
+      "date": "2026-11-07"
+    },
+    {
+      "key": "S-L:bytes",
+      "from": 12656,
+      "to": 12896,
+      "reason": "S11-B world path in the eye: PR #607 draws sight entities through combat-view draw (paintHero closure, stage object) and battleView passes the stage; no change from the R2 ground Y",
+      "date": "2026-11-07"
+    },
+    {
+      "key": "S-L:odin-combat-view.mjs#draw#Closure",
+      "from": 0,
+      "to": 1,
+      "reason": "S11-B world path in the eye: PR #607 draws sight entities through combat-view draw (paintHero closure, stage object) and battleView passes the stage; no change from the R2 ground Y",
+      "date": "2026-11-07"
+    },
+    {
+      "key": "S-L:odin-combat-view.mjs#draw#ObjectLiteral",
+      "from": 1,
+      "to": 4,
+      "reason": "S11-B world path in the eye: PR #607 draws sight entities through combat-view draw (paintHero closure, stage object) and battleView passes the stage; no change from the R2 ground Y",
+      "date": "2026-11-07"
+    },
+    {
+      "key": "S-L:odin-combat-view.mjs#draw#Spread",
+      "from": 1,
+      "to": 2,
+      "reason": "S11-B world path in the eye: PR #607 draws sight entities through combat-view draw (paintHero closure, stage object) and battleView passes the stage; no change from the R2 ground Y",
+      "date": "2026-11-07"
+    },
+    {
+      "key": "S-L:odin-eye.js#battleView#ObjectLiteral",
+      "from": 3,
+      "to": 4,
+      "reason": "S11-B world path in the eye: PR #607 draws sight entities through combat-view draw (paintHero closure, stage object) and battleView passes the stage; no change from the R2 ground Y",
       "date": "2026-11-07"
     }
   ]
