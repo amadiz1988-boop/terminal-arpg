@@ -1,6 +1,6 @@
 // G8L-211 odin walk resume: a monster changing its walk mid-way, on the shipped page in Chromium. Every frame's move stays within the speed for the time that frame covers: no jump to the server's start.
 // Time is the view's own `at`, the time the position on that frame was computed for, so a busy page only spaces the frames out. Waits are conditions with a ceiling.
-// The two changes are stamped a second ahead: a packet later than the playhead (delayMs 300) reads an older position than the frame shows and jumps, in Legacy too (EntityWalk.js:337,:445-455), so the speed only holds for a packet on time, and a busy host must not make this one late.
+// The three walks are stamped a second ahead: a packet later than the playhead (delayMs 300) reads an older position than the frame shows and jumps, in Legacy too (EntityWalk.js:337,:445-455), so the speed only holds for a packet on time, and a busy host must not make this one late.
 // A long stall can end the first walk before the second is sent: its start then is the first walk's end, every frame is still held to the speed, and WALK-FRAMES says midWalk false so that the evidence shows it.
 // ODIN_WALK_BROWSER_MUTANT='[anchor, replacement]' serves odin-entities.js with that change, in memory, for the negative control.
 import assert from 'node:assert/strict';
@@ -51,7 +51,7 @@ test('a monster that changes its walk half way moves no faster than its speed on
     const now = () => Date.now();
     await openWorld(s, [{e:'in', id:POR, at:now(), kd:'mob', cls:1002, x:HOME[0], y:HOME[1], dir:0, st:0, spd:SPD, opt:0, lv:1, look:LOOK, src:'sight', nm:'Poring'}]);
     await s.until('Poring on the page', async () => (await frames(s)).length > 0);
-    const t0 = now();
+    const t0 = now() + 1000;
     s.ev(2, {e:'mv', id:POR, fx:HOME[0], fy:HOME[1], tx:HOME[0] + CELLS, ty:HOME[1], t0, at:t0});
     await s.until('half a cell along', async () => (await frames(s)).some(f => f.x >= HOME[0] - 170 + 0.5));
     // Straight on: the server's cell is 1 to 2 cells behind where the monster is at that time, 6 cells of server time from the end: the walk slows, and the old code would jump back.
