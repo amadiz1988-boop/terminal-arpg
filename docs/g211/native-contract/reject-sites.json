@@ -197,6 +197,11 @@
    "why": "release completion failed; ownership only, no gameplay effect"
   },
   {
+   "key": "src/map/persistent_agent_player.cpp::process_odin_eye::reject_command::PersistentOwnershipResult::STORAGE_ERROR",
+   "rule": "R0",
+   "why": "Sight 6.1: failed durable terminal confirmation precedes notify_eye_set; fallback rejects only the command row, with eye, ring and dirty state unchanged."
+  },
+  {
    "key": "src/map/persistent_agent_service.cpp::restore_service_entry_interrupted::fail_service::SERVICE_ENTRY_RESTART_INTERRUPTED",
    "rule": "R1:MOVE",
    "why": "contract §3.7 E2: service_enter has only teleport/walk; a restart never repeats the warp"

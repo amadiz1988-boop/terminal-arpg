@@ -67,7 +67,8 @@ test('scheduled notify retains every frozen file and names every added file exac
 test('W-SIGHT-1 public behavior and memory mutation tests are explicitly registered and scheduled', () => {
   const registry = readNotifyRegistry();
   for (const file of ['scripts/test-g211-sight-entities.mjs', 'scripts/test-g211-sight-entity-mutations.mjs',
-    'scripts/test-g211-sight-mutations.mjs', 'scripts/test-g211-sight-relay.mjs']) {
+    'scripts/test-g211-sight-mutations.mjs', 'scripts/test-g211-sight-relay.mjs',
+    'scripts/test-g211-odin-sight-wiring.mjs', 'scripts/test-g211-odin-sight-mutations.mjs']) {
     assert.ok(registry.added.includes(file), `missing explicit sight registration: ${file}`);
     assert.equal(stages.flat().filter(value => value === file).length, 1, `missing/duplicate sight stage: ${file}`);
   }

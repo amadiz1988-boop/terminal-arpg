@@ -327,6 +327,7 @@
     "odin-fx-data.generated.js",
     "odin-fx-engine.mjs",
     "odin-fx-gl.mjs",
+    "odin-sight-link.mjs",
     "odin-ground.js",
     "original-minimap.js",
     "panel-subtabs.js",
