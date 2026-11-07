@@ -352,6 +352,7 @@
  "track-sight-entity-ignored": "FX hook performance: a frame adds nothing to the heap, on any kind of anchor, host sight",
  "track-sight-without-self": "FX hook production page: a lane that names no self places nothing by its own table",
  "track-sight-entity-no-branch": "FX hook performance: a frame adds nothing to the heap, on any kind of anchor, host sight",
+ "track-sight-hold-not-followed": "FX hook production page: a number kept on a monster follows it through the frames of an effect on it, and the kept copy of an unattached row does not",
  "track-sight-entity-x-camera": "FX hook performance: a frame adds nothing to the heap, on any kind of anchor, host sight",
  "track-sight-entity-y-camera": "FX hook performance: a frame adds nothing to the heap, on any kind of anchor, host sight",
  "track-sight-entity-x-scale": "FX hook production page: an effect on a monster draws where sight has it and follows it",
