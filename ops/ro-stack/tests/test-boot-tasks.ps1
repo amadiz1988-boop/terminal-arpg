@@ -313,6 +313,7 @@ try{
     @{c='char-port-only-an-accepted-socket';g='char_listener';a={$mock.nolisten_char=$true;$mock.charAcceptedOnly=$true}},
     @{c='char-login-link';g='char_login_link';a={$mock.nocharlink=$true}},
     @{c='char-login-link-still-connecting';g='char_login_link';a={$mock.nocharlink=$true;$mock.charLinkConnecting=$true}},
+    @{c='char-login-link-other-remote';g='char_login_link';a={$mock.nocharlink=$true;$mock.charAcceptedOnly=$true}},
     @{c='char-login-link-foreign-owner';g='char_login_link';a={$mock.nocharlink=$true;$mock.foreignCharLink=$true}},
     @{c='no-state-file';g='login_listener';a={Remove-Item -LiteralPath $fx_statePath}}
   )){
