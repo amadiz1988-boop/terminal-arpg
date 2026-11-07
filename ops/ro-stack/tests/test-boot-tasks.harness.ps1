@@ -119,7 +119,7 @@ function New-TaskRecord([string]$Name,[string]$Arguments){
   return @{name=$Name;execute='C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe';arguments=$Arguments;workdir=$fx_ops;boot=$true}
 }
 # All three up and tracked. Sessions: char and login as given, map always its scenario value.
-function Reset-World([int]$LoginSession=0,[int]$CharSession=0,[int]$MapSession=0,[switch]$NoCharTask,[switch]$NoLoginTask){
+function Reset-World([int]$LoginSession=0,[int]$CharSession=0,[int]$MapSession=0,[switch]$NoCharTask,[switch]$NoLoginTask,[switch]$MapGated){
   $mock.Clear()
   $mock.seq=[Collections.Generic.List[string]]::new()
   $mock.procs=@{};$mock.nextPid=5000;$mock.callerSession=1;$mock.dbUp=$true;$mock.serviceStatus='Running'
@@ -130,6 +130,7 @@ function Reset-World([int]$LoginSession=0,[int]$CharSession=0,[int]$MapSession=0
   $mock.tasks[$fx_taskOf.map]=New-TaskRecord $fx_taskOf.map ($base -f $fx_launcherFile.map)
   if(-not $NoCharTask){$mock.tasks[$fx_taskOf.char]=New-TaskRecord $fx_taskOf.char ($base -f $fx_launcherFile.char)}
   if(-not $NoLoginTask){$mock.tasks[$fx_taskOf.login]=New-TaskRecord $fx_taskOf.login ($base -f $fx_launcherFile.login)}
+  if($MapGated){$mock.tasks[$fx_taskOf.map].arguments+=' -UpstreamWaitSeconds 300'}
   Get-ChildItem -LiteralPath $fx_ops -Filter '*-*.signal'|Remove-Item
   Get-ChildItem -LiteralPath $fx_logs -Filter 'boot-task-*'|Remove-Item
   $l=Add-Proc 'login' $LoginSession;$c=Add-Proc 'char' $CharSession;$m=Add-Proc 'map' $MapSession

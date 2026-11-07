@@ -371,13 +371,13 @@
 
   # ---- cutover: an already switched stack must pass the whole verification
   Assert-Case 'cutover-already-done-passes-the-whole-verification' {
-    Reset-World
+    Reset-World -MapGated
     $x=Invoke-Cutover -Execute
     Require ($x.rc -eq 0 -and $x.r.result -eq 'ALREADY_CUTOVER') ("RESULT $($x.r.result) $($x.r.error)")
     Require ((Seq) -eq 'probe:map,probe:char,probe:login') ('SEQ:'+(Seq))
     Require ($x.r.verified.char.logon_type -eq 'S4U') 'NO_VERIFIED'
     Require ($x.r.next_step -eq 'VERIFY_ON_DEMAND_AND_REBOOT_PER_REPORT') 'NEXT'
-    Reset-World
+    Reset-World -MapGated
     $x=Invoke-Cutover
     Require ($x.r.result -eq 'ALREADY_CUTOVER') "DRY $($x.r.result)"
     Require ((Seq) -eq '') ('DRY_RUN_REGISTERS_PROBE_TASKS:'+(Seq))
@@ -394,12 +394,15 @@
     @{c='no-tasks';e="TASK_NOT_FOUND:$($fx_taskOf.login)";a={[void]$mock.tasks.Remove($fx_taskOf.login);[void]$mock.tasks.Remove($fx_taskOf.char)}},
     @{c='no-boot-trigger';e='CUTOVER_VERIFY_TRIGGER_char';a={$mock.tasks[$fx_taskOf.char].boot=$false}},
     @{c='wrong-principal';e='BOOT_TASK_PRINCIPAL_NOT_S4U_ADMIN_HIGHEST';a={$mock.principal_char=[pscustomobject]@{UserId='Guest';LogonType='S4U';RunLevel='Highest'}}},
+    @{c='map-not-gated';e='CUTOVER_VERIFY_MAP_NOT_GATED';a={$mock.tasks[$fx_taskOf.map].arguments=$mock.tasks[$fx_taskOf.map].arguments -replace '\s*-UpstreamWaitSeconds\s+\d+',''}},
+    @{c='login-task-runs-other-script';e='CUTOVER_VERIFY_ACTION_login';a={$mock.tasks[$fx_taskOf.login].arguments=$mock.tasks[$fx_taskOf.login].arguments.Replace('login-launcher.ps1','char-launcher.ps1')}},
+    @{c='char-task-runs-other-script';e='CUTOVER_VERIFY_ACTION_char';a={$mock.tasks[$fx_taskOf.char].arguments=$mock.tasks[$fx_taskOf.char].arguments.Replace('char-launcher.ps1','map-launcher.ps1')}},
     @{c='task-not-running';e='CUTOVER_VERIFY_TASK_NOT_RUNNING_login';a={$mock.taskstate_login='Ready'}},
     @{c='char-link-lost';e='CHAR_READY_TIMEOUT';a={$mock.nocharlink=$true}}
   )){
     Assert-Case ('cutover-already-done-but-'+$row.c) {
       foreach($execute in $true,$false){
-        Reset-World;& $row.a
+        Reset-World -MapGated;& $row.a
         $x=if($execute){Invoke-Cutover -Execute -Stop 1 -Start 1}else{Invoke-Cutover -Stop 1 -Start 1}
         Require ($x.rc -eq 2 -and $x.r.result -eq 'VERIFY_FAILED' -and $x.r.error -eq $row.e) ("RESULT $($x.rc) $($x.r.result) $($x.r.error)")
         Require ($x.r.next_step -like 'NOT_SWITCHED*ro-stack.ps1*stop*-Execute*-Rollback*') ('NEXT:'+$x.r.next_step)
@@ -408,7 +411,7 @@
     }
   }
   Assert-Case 'cutover-already-done-but-signal-broken' {
-    Reset-World;$mock.probefail_login=$true
+    Reset-World -MapGated;$mock.probefail_login=$true
     $x=Invoke-Cutover -Execute -Stop 1 -Start 1
     Require ($x.rc -eq 2 -and $x.r.result -eq 'VERIFY_FAILED' -and $x.r.error -like 'CUTOVER_PROBE_FAILED_login:*') ("RESULT $($x.rc) $($x.r.result) $($x.r.error)")
   }
@@ -421,6 +424,23 @@
     $x=Invoke-Cutover -Execute
     Require ($x.r.result -eq 'PASS') ("RESULT $($x.r.result) $($x.r.error) $(Seq)")
     foreach($n in 'login','char'){Require ($mock.tasks.ContainsKey($fx_taskOf[$n])) "TASK_$n"}
+  }
+  Assert-Case 'cutover-ungated-map-is-repaired-by-its-next-step' {
+    # Review V1-V3: all three in session 0 with their tasks but map without the upstream wait. The rerun used to say ALREADY_CUTOVER and leave it.
+    Reset-World
+    $x=Invoke-Cutover -Execute
+    Require ($x.rc -eq 2 -and $x.r.result -eq 'VERIFY_FAILED' -and $x.r.error -eq 'CUTOVER_VERIFY_MAP_NOT_GATED') ("RESULT $($x.rc) $($x.r.result) $($x.r.error)")
+    Require ($x.r.next_step -like 'NOT_SWITCHED*ro-stack.ps1*stop*-Execute*') ('NEXT:'+$x.r.next_step)
+    Require (-not $mock.tasks[$fx_taskOf.map].arguments.Contains('-UpstreamWaitSeconds')) 'GATED_BY_VERIFY'
+    $mock.callerSession=$ownSession;$mock.anySessionSignal=$true
+    & $fx_roStack stop *>&1|Out-Null
+    $mock.seq.Clear()
+    $y=Invoke-Cutover -Execute
+    Require ($y.rc -eq 0 -and $y.r.result -eq 'PASS') ("RERUN $($y.rc) $($y.r.result) $($y.r.error) $(Seq)")
+    Require ($y.r.steps.gate_map_action -eq 'PASS' -and $mock.tasks[$fx_taskOf.map].arguments.Contains('-UpstreamWaitSeconds')) 'GATE_NOT_ADDED'
+    $mock.seq.Clear()
+    $z=Invoke-Cutover -Execute
+    Require ($z.rc -eq 0 -and $z.r.result -eq 'ALREADY_CUTOVER') ("THIRD $($z.rc) $($z.r.result) $($z.r.error)")
   }
   Assert-Case 'cutover-second-execute-after-pass-is-already-done' {
     Reset-World -LoginSession 1 -CharSession 1 -NoCharTask -NoLoginTask

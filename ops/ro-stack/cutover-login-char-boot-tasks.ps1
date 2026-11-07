@@ -163,6 +163,10 @@ function Assert-Verified([switch]$NoProbe){
     if($task.State -ne 'Running'){throw "CUTOVER_VERIFY_TASK_NOT_RUNNING_$n"}
     if(-not @($task.Triggers|Where-Object {$_.CimClass.CimClassName -eq 'MSFT_TaskBootTrigger'}).Count){throw "CUTOVER_VERIFY_TRIGGER_$n"}
     Assert-BootPrincipal -Task $task
+    # The task must run its own launcher (Assert-MapTask: one powershell action with -File <launcher>, contract line present).
+    try{Assert-MapTask -Task $task -LauncherPath (Join-Path $ops "$n-launcher.ps1")}catch{throw "CUTOVER_VERIFY_ACTION_$n"}
+    # map-server exits when it cannot reach its DB/char upstream (rAthena map.cpp:4428), so a boot without the upstream wait can lose the race.
+    if($n -eq 'map' -and [string]@($task.Actions)[0].Arguments -notmatch '-UpstreamWaitSeconds'){throw 'CUTOVER_VERIFY_MAP_NOT_GATED'}
     $out[$n]=[ordered]@{pid=[int]$live.ProcessId;session=[int]$live.SessionId;task_state=[string]$task.State;trigger='MSFT_TaskBootTrigger';logon_type=[string]$task.Principal.LogonType;run_level=[string]$task.Principal.RunLevel}
   }
   Assert-Gates
