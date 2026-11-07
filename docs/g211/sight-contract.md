@@ -1,6 +1,6 @@
 # G8L-211 E0 — Sight CTR §6 提案／Web 鏡像
 
-狀態：E0 定稿列規格；Web W-SIGHT-1 transport、W-SIGHT-2 實體表／core 已實作。Native producer、odin_eye 指令、eye provider、N-LOOK 及 W-SIGHT-3 畫面接線未實作。本節供 Native `tools/pa-command-contract/PaNotifyNativeContract.md` 新增 §6 使用，不代表已合併 Native 契約或有可用 producer。
+狀態：E0 定稿列規格；Web W-SIGHT-1 transport、W-SIGHT-2 實體表／core 已實作；Native producer、odin_eye 指令、eye provider 已由 Native #264 合併（`4d4e563d`），契約已同步；S11-A 接線（`dashboard/odin-sight-link.mjs`：送端、監聽、`f.eye` 分流、session 生命週期、待開保留區）已實作。N-LOOK 及 W-SIGHT-3 畫面繪製（S11-B/C）未實作。
 
 ## 依據與四表定義
 
