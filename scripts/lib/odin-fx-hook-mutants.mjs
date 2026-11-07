@@ -15,7 +15,7 @@ const root = fileURLToPath(new URL('../../', import.meta.url));
 // What the table's verdict depends on: the mutated files, the cases and fixture they load (the control checks this list against what it really loaded), the table itself and the dependency lock.
 export const HOOK_INPUTS = [
   'package-lock.json',
-  ...['combat-act-data.generated.mjs', 'combat-act-profile.mjs', 'combat-audio.mjs', 'combat-sound-tables.mjs', 'combat-timeline.mjs', 'damage-fx-view.mjs', 'damage-fx.mjs', 'effect-table.generated.mjs', 'app.js', 'odin-eye-damage.js', 'odin-eye-post.js', 'odin-eye-text.js', 'odin-eye.js',
+  ...['combat-act-data.generated.mjs', 'combat-act-profile.mjs', 'combat-audio.mjs', 'combat-sound-tables.mjs', 'combat-timeline.mjs', 'command-outcome.mjs', 'damage-fx-view.mjs', 'damage-fx.mjs', 'effect-table.generated.mjs', 'app.js', 'odin-entities.js', 'reason-text.generated.mjs', 'odin-eye-damage.js', 'odin-eye-post.js', 'odin-eye-text.js', 'odin-eye.js',
     'odin-fx-data.generated.js', 'odin-fx-engine.mjs', 'odin-fx-gl.mjs', 'player-combat-event.mjs', 'rift-viewer/rift-core.js'].map(file => `ops/ro-stack/dashboard/${file}`),
   'ops/ro-stack/production-item-drop-files.mjs', 'ops/ro-stack/web-experience/player-web-observatory.mjs',
   ...['gen-dashboard-asset-versions.mjs', 'generate-odin-fx-data.mjs', 'generate-odin-fx-pack.mjs', 'test-g211-fx-eye.mjs', 'test-g211-fx-hook-browser.mjs'].map(file => `scripts/${file}`),

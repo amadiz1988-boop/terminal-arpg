@@ -124,14 +124,14 @@ behavior('FX hook browser effect 12 draws at the caster\'s feet and stop empties
   assert.deepEqual(await page.evaluate(() => f.state.sounds.map(sound => sound.wav)), ['effect/ef_beginspell']);
 }));
 behavior('FX hook browser production page: observed false, no monster list, sight holds the monster: real pixels at its cell', () => withEye(async page => {
-  await page.evaluate(() => { f.state.sight = { map: 'prt_fild08', selfId: 10, entities: [{ id: 10, x: 100, y: 100 }, { id: 20, x: 102, y: 100 }], units: [], blocked: false }; f.step(16); });
+  await page.evaluate(() => { f.state.sight = { map: 'prt_fild08', selfId: 10, entities: [{ id: 10, x: 100, y: 100 }, { id: 20, x: 99, y: 100 }], units: [], blocked: false }; f.step(16); });
   const made = await page.evaluate(() => f.eye.effect(12, 20, f.now(), false, { persistent: true }));
   assert.equal(made.count, 1, 'placed through sight');
   await loaded(page);
-  const seen = await page.evaluate(() => { const before = f.counts.drawArrays, box = f.stepBox(1500), { win } = f.eye.field(); return { box, draws: f.counts.drawArrays - before, centre: win.x / 2 + 2 * 17.5 }; });
+  const seen = await page.evaluate(() => { const before = f.counts.drawArrays, box = f.stepBox(1500), { win } = f.eye.field(); return { box, draws: f.counts.drawArrays - before, centre: win.x / 2 - 17.5 }; });
   assert.ok(seen.draws > 0, 'draw > 0');
   assert.ok(seen.box.painted > 100, 'non-transparent pixels on the layer');
-  // Two cells at 35 px (SpriteRenderer.js:88-89), 17.5 scene units each, right of the window's centre: the ring is centred there, not at the minimap's scale.
+  // One cell at 35 px (SpriteRenderer.js:88-89), 17.5 scene units, left of the window's centre: the ring is centred there and not 6 units off at the minimap's scale, and all of it fits inside the layer.
   const scale = seen.box.width / (390 / ZOOM);
   nearly((seen.box.left + seen.box.right) / 2 / scale, seen.centre, 'the ring is centred on the monster sight has');
 }));
