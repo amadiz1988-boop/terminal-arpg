@@ -23,11 +23,12 @@ const STAND_FRAME_MS = 100; // manifest stand delay when a monster's atlas has n
 const SKILL_HOLD_MIN_MS = 400, SKILL_HOLD_MAX_MS = 9999; // DB/Skills/SkillAction.js makeAttackSkillAction, Entity.js:1569 attackMT cap
 const SORT_EVERY_FRAMES = 3; // EntityManager.js:437-442
 // The whole table comes with the first frame of an open eye, not with the page (ROBROWSER-MAP rule 4). Before it is here no body is drawn yet, so a skill cue plays nothing.
-let skillTablesAsked = false;
+// Asked once per open: a failure is that open's and the next open asks again, as the manifest does (odin-combat-view.mjs); a frame never asks twice.
+let skillTablesAsked = false, skillTablesFailed = false;
 function askSkillTables() {
   if (skillTablesAsked) return;
   skillTablesAsked = true;
-  import('./odin-skill-tables.generated.js').catch(() => {});
+  import('./odin-skill-tables.generated.js').catch(() => { skillTablesFailed = true; });
 }
 // TYPE_MOB has only IDLE, WALK, ATTACK, HURT and DIE (EntityAction.js:222-229). Every other action a skill names is -1, and setAction plays -1 as IDLE (:115-117).
 const mobAction = name => name === 'ATTACK' ? 'attack' : 'stand';
@@ -59,6 +60,7 @@ export function createOdinSightView({monsterOf, imageOf, makeCanvas = defaultCan
   const motions = new Map(); // entity id -> the cue action it is playing, the entity's own setAction (EntityAction.js:130-145)
   const born = new Map(); // entity id -> when the body now holding that id came in; Legacy keeps this in the object itself (Entity.js:393-397)
   const turns = [], slots = [], slotOf = new Map(); // entity's identity -> its place in slots
+  const here = new Map(); // only while rebuilding: identity -> this frame's copy
   let framesSinceSort = 0, moved = false, shadow = null, mark = null;
 
   function forget() {
@@ -87,9 +89,10 @@ export function createOdinSightView({monsterOf, imageOf, makeCanvas = defaultCan
   }
   // An arrival or departure sorts at once; a change of row at most every third frame, in place (EntityManager.js:437-442). Legacy also sorts a still scene:
   // case added by this project, it skips that sort, since a stable sort of the same depths gives the same order.
+  // More entities than slots always shows as an unknown identity below: identities are unique (the store's own objects), so only fewer needs the count.
   function ordered(entities) {
     framesSinceSort += 1;
-    let dirty = entities.length !== slots.length;
+    let dirty = entities.length < slots.length;
     for (let i = 0; i < entities.length; i += 1) {
       const entity = entities[i], slot = slotOf.get(entity.identity);
       if (slot === undefined) { dirty = true; break; }
@@ -97,10 +100,20 @@ export function createOdinSightView({monsterOf, imageOf, makeCanvas = defaultCan
       slots[slot] = entity;
     }
     if (dirty) {
-      slots.length = 0;
-      for (const entity of entities) {
+      // Legacy's own list, not a new one: who left is taken out, who came in goes last (EntityManager.js:157-161), so a tie stays where the last sort left it.
+      for (let i = 0; i < entities.length; i += 1) here.set(entities[i].identity, entities[i]);
+      let kept = 0;
+      for (let i = 0; i < slots.length; i += 1) {
+        const entity = here.get(slots[i].identity);
+        if (entity) slots[kept++] = entity;
+      }
+      slots.length = kept;
+      here.clear();
+      for (let i = 0; i < entities.length; i += 1) {
+        const entity = entities[i];
+        if (slotOf.has(entity.identity)) continue;
         // A body that came in on a used id (rAthena's respawn, mob.cpp:1096-1100) takes nothing from the one before it. A corpse is no new body.
-        if (!slotOf.has(entity.identity) && entity.out === undefined) {
+        if (entity.out === undefined) {
           born.set(entity.id, entity.at);
           if (motions.get(entity.id)?.from < entity.at) motions.delete(entity.id);
         }
@@ -139,7 +152,7 @@ export function createOdinSightView({monsterOf, imageOf, makeCanvas = defaultCan
       const end = motionEnd(motion, monster, dir);
       if (t < end) return motion;
       const next = motion.chain?.form[motion.i + 1];
-      motion = next && !next.repeat ? {...skillStep(motion.chain, motion.i + 1, end), walk:motion.walk} : {rest:true, t:end};
+      motion = next && !next.repeat ? skillStep(motion.chain, motion.i + 1, end) : {rest:true, t:end};
       motions.set(entity.id, motion);
     }
     return motion;
@@ -149,12 +162,8 @@ export function createOdinSightView({monsterOf, imageOf, makeCanvas = defaultCan
     // A corpse dies once: a death after its own is the next body's on this id (Entity.js:393-397).
     if (motion?.action === 'die' && (entity.deathAt === undefined || motion.t <= t - (at - entity.deathAt))) return motion;
     if (entity.action === 'die') return {action:'die', t:entity.deathAt === undefined ? -Infinity : t - (at - entity.deathAt)};
-    if (motion) {
-      // A new walk is a setAction of its own (EntityWalk.js:478-485).
-      const walk = entity.identity.walk ?? null;
-      if (motion.walk === undefined) motion.walk = walk;
-      if (walk && walk !== motion.walk) { motions.delete(entity.id); motion = null; }
-    }
+    // A walk that began with or after this action is a setAction of its own (EntityWalk.js:478-485). By the server's times, not by which lane brought it first.
+    if (motion && entity.identity.walk?.t0 >= motion.from) { motions.delete(entity.id); motion = null; }
     if (motion) {
       motion = played(entity, motion, monster, t, dir);
       if (!motion.rest) return motion;
@@ -240,6 +249,7 @@ export function createOdinSightView({monsterOf, imageOf, makeCanvas = defaultCan
     close() {
       forget();
       shadow = null; mark = null;
+      if (skillTablesFailed) { skillTablesAsked = false; skillTablesFailed = false; }
     },
   };
 }

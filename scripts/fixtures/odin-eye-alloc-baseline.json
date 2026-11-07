@@ -661,13 +661,12 @@
         "odin-combat-scene.mjs#sampleOdinScene#Closure": 3,
         "odin-combat-scene.mjs#sampleOdinScene#ObjectLiteral": 3,
         "odin-combat-scene.mjs#sampleOdinScene#Spread": 1,
-        "odin-combat-view.mjs#draw#Closure": 1,
         "odin-combat-view.mjs#draw#Destructure": 1,
-        "odin-combat-view.mjs#draw#ObjectLiteral": 4,
-        "odin-combat-view.mjs#draw#Spread": 2,
         "odin-combat-view.mjs#imageFor#Call:then": 2,
         "odin-combat-view.mjs#imageFor#Closure": 3,
         "odin-combat-view.mjs#imageFor#ObjectLiteral": 1,
+        "odin-combat-view.mjs#paintHero#ObjectLiteral": 1,
+        "odin-combat-view.mjs#paintHero#Spread": 1,
         "odin-combat-view.mjs#syncIdentity#ArrayLiteral": 1,
         "odin-combat-view.mjs#syncIdentity#Call:stringify": 1,
         "odin-eye-damage.js#damageMask#Call:toFixed": 2,
@@ -707,7 +706,7 @@
         "odin-eye.js#battleView#Call:createRadialGradient": 1,
         "odin-eye.js#battleView#Closure": 4,
         "odin-eye.js#battleView#ForOf": 2,
-        "odin-eye.js#battleView#ObjectLiteral": 4,
+        "odin-eye.js#battleView#ObjectLiteral": 3,
         "odin-eye.js#battleView#Template": 3,
         "odin-eye.js#captureText#Call:filter": 1,
         "odin-eye.js#captureText#Closure": 1,
@@ -756,9 +755,22 @@
         "odin-fx-engine.mjs#spriteFrame#Helper:quad": 1,
         "odin-ground.js#build#ObjectLiteral": 1,
         "odin-ground.js#project#Closure": 1,
-        "odin-ground.js#project#ObjectLiteral": 1
+        "odin-ground.js#project#ObjectLiteral": 1,
+        "odin-sight-view.mjs#applyTurns#Closure": 2,
+        "odin-sight-view.mjs#applyTurns#ForOf": 1,
+        "odin-sight-view.mjs#askSkillTables#Closure": 1,
+        "odin-sight-view.mjs#draw#Closure": 3,
+        "odin-sight-view.mjs#draw#ForOf": 2,
+        "odin-sight-view.mjs#drawBody#Destructure": 1,
+        "odin-sight-view.mjs#drawBody#ObjectLiteral": 1,
+        "odin-sight-view.mjs#ordered#Call:keys": 2,
+        "odin-sight-view.mjs#ordered#Closure": 2,
+        "odin-sight-view.mjs#ordered#ForOf": 2,
+        "odin-sight-view.mjs#played#ObjectLiteral": 1,
+        "odin-sight-view.mjs#pose#ObjectLiteral": 3,
+        "odin-sight-view.mjs#skillStep#ObjectLiteral": 1
       },
-      "bytes": 12896
+      "bytes": 13680
     }
   },
   "ceiling": {
@@ -1043,8 +1055,8 @@
         "odin-combat-scene.mjs#sampleOdinScene#ObjectLiteral": 3,
         "odin-combat-scene.mjs#sampleOdinScene#Spread": 1,
         "odin-combat-view.mjs#draw#Destructure": 1,
-        "odin-combat-view.mjs#draw#ObjectLiteral": 4,
-        "odin-combat-view.mjs#draw#Spread": 2,
+        "odin-combat-view.mjs#draw#ObjectLiteral": 1,
+        "odin-combat-view.mjs#draw#Spread": 1,
         "odin-combat-view.mjs#imageFor#Call:keys": 1,
         "odin-combat-view.mjs#imageFor#Call:then": 2,
         "odin-combat-view.mjs#imageFor#Closure": 3,
@@ -1088,7 +1100,7 @@
         "odin-eye.js#battleView#Call:createRadialGradient": 1,
         "odin-eye.js#battleView#Closure": 4,
         "odin-eye.js#battleView#ForOf": 2,
-        "odin-eye.js#battleView#ObjectLiteral": 4,
+        "odin-eye.js#battleView#ObjectLiteral": 3,
         "odin-eye.js#battleView#Template": 3,
         "odin-eye.js#captureText#Call:filter": 1,
         "odin-eye.js#captureText#Closure": 1,
@@ -1138,9 +1150,23 @@
         "odin-ground.js#project#Closure": 1,
         "odin-ground.js#project#ObjectLiteral": 1,
         "odin-eye.js#revealRadius#Closure": 1,
-        "odin-combat-view.mjs#draw#Closure": 1
+        "odin-combat-view.mjs#paintHero#ObjectLiteral": 1,
+        "odin-combat-view.mjs#paintHero#Spread": 1,
+        "odin-sight-view.mjs#applyTurns#Closure": 2,
+        "odin-sight-view.mjs#applyTurns#ForOf": 1,
+        "odin-sight-view.mjs#askSkillTables#Closure": 1,
+        "odin-sight-view.mjs#draw#Closure": 3,
+        "odin-sight-view.mjs#draw#ForOf": 2,
+        "odin-sight-view.mjs#drawBody#Destructure": 1,
+        "odin-sight-view.mjs#drawBody#ObjectLiteral": 1,
+        "odin-sight-view.mjs#ordered#Call:keys": 2,
+        "odin-sight-view.mjs#ordered#Closure": 2,
+        "odin-sight-view.mjs#ordered#ForOf": 2,
+        "odin-sight-view.mjs#played#ObjectLiteral": 1,
+        "odin-sight-view.mjs#pose#ObjectLiteral": 3,
+        "odin-sight-view.mjs#skillStep#ObjectLiteral": 1
       },
-      "bytes": 12896
+      "bytes": 13680
     }
   },
   "increases": [
@@ -1161,36 +1187,113 @@
     {
       "key": "S-L:bytes",
       "from": 12656,
-      "to": 12896,
-      "reason": "S11-B world path in the eye: PR #607 draws sight entities through combat-view draw (paintHero closure, stage object) and battleView passes the stage; no change from the R2 ground Y",
+      "to": 13680,
+      "reason": "PR #607 S11-B R3: odin-sight-view.mjs enters the S-L ratchet as it stands (its pose objects and draw closures, READY item), and paintHero moves out of draw with the same literal.",
       "date": "2026-11-07"
     },
     {
-      "key": "S-L:odin-combat-view.mjs#draw#Closure",
+      "key": "S-L:odin-combat-view.mjs#paintHero#ObjectLiteral",
       "from": 0,
       "to": 1,
-      "reason": "S11-B world path in the eye: PR #607 draws sight entities through combat-view draw (paintHero closure, stage object) and battleView passes the stage; no change from the R2 ground Y",
+      "reason": "PR #607 S11-B R3: odin-sight-view.mjs enters the S-L ratchet as it stands (its pose objects and draw closures, READY item), and paintHero moves out of draw with the same literal.",
       "date": "2026-11-07"
     },
     {
-      "key": "S-L:odin-combat-view.mjs#draw#ObjectLiteral",
-      "from": 1,
-      "to": 4,
-      "reason": "S11-B world path in the eye: PR #607 draws sight entities through combat-view draw (paintHero closure, stage object) and battleView passes the stage; no change from the R2 ground Y",
+      "key": "S-L:odin-combat-view.mjs#paintHero#Spread",
+      "from": 0,
+      "to": 1,
+      "reason": "PR #607 S11-B R3: odin-sight-view.mjs enters the S-L ratchet as it stands (its pose objects and draw closures, READY item), and paintHero moves out of draw with the same literal.",
       "date": "2026-11-07"
     },
     {
-      "key": "S-L:odin-combat-view.mjs#draw#Spread",
-      "from": 1,
+      "key": "S-L:odin-sight-view.mjs#applyTurns#Closure",
+      "from": 0,
       "to": 2,
-      "reason": "S11-B world path in the eye: PR #607 draws sight entities through combat-view draw (paintHero closure, stage object) and battleView passes the stage; no change from the R2 ground Y",
+      "reason": "PR #607 S11-B R3: odin-sight-view.mjs enters the S-L ratchet as it stands (its pose objects and draw closures, READY item), and paintHero moves out of draw with the same literal.",
       "date": "2026-11-07"
     },
     {
-      "key": "S-L:odin-eye.js#battleView#ObjectLiteral",
-      "from": 3,
-      "to": 4,
-      "reason": "S11-B world path in the eye: PR #607 draws sight entities through combat-view draw (paintHero closure, stage object) and battleView passes the stage; no change from the R2 ground Y",
+      "key": "S-L:odin-sight-view.mjs#applyTurns#ForOf",
+      "from": 0,
+      "to": 1,
+      "reason": "PR #607 S11-B R3: odin-sight-view.mjs enters the S-L ratchet as it stands (its pose objects and draw closures, READY item), and paintHero moves out of draw with the same literal.",
+      "date": "2026-11-07"
+    },
+    {
+      "key": "S-L:odin-sight-view.mjs#askSkillTables#Closure",
+      "from": 0,
+      "to": 1,
+      "reason": "PR #607 S11-B R3: odin-sight-view.mjs enters the S-L ratchet as it stands (its pose objects and draw closures, READY item), and paintHero moves out of draw with the same literal.",
+      "date": "2026-11-07"
+    },
+    {
+      "key": "S-L:odin-sight-view.mjs#draw#Closure",
+      "from": 0,
+      "to": 3,
+      "reason": "PR #607 S11-B R3: odin-sight-view.mjs enters the S-L ratchet as it stands (its pose objects and draw closures, READY item), and paintHero moves out of draw with the same literal.",
+      "date": "2026-11-07"
+    },
+    {
+      "key": "S-L:odin-sight-view.mjs#draw#ForOf",
+      "from": 0,
+      "to": 2,
+      "reason": "PR #607 S11-B R3: odin-sight-view.mjs enters the S-L ratchet as it stands (its pose objects and draw closures, READY item), and paintHero moves out of draw with the same literal.",
+      "date": "2026-11-07"
+    },
+    {
+      "key": "S-L:odin-sight-view.mjs#drawBody#Destructure",
+      "from": 0,
+      "to": 1,
+      "reason": "PR #607 S11-B R3: odin-sight-view.mjs enters the S-L ratchet as it stands (its pose objects and draw closures, READY item), and paintHero moves out of draw with the same literal.",
+      "date": "2026-11-07"
+    },
+    {
+      "key": "S-L:odin-sight-view.mjs#drawBody#ObjectLiteral",
+      "from": 0,
+      "to": 1,
+      "reason": "PR #607 S11-B R3: odin-sight-view.mjs enters the S-L ratchet as it stands (its pose objects and draw closures, READY item), and paintHero moves out of draw with the same literal.",
+      "date": "2026-11-07"
+    },
+    {
+      "key": "S-L:odin-sight-view.mjs#ordered#Call:keys",
+      "from": 0,
+      "to": 2,
+      "reason": "PR #607 S11-B R3: odin-sight-view.mjs enters the S-L ratchet as it stands (its pose objects and draw closures, READY item), and paintHero moves out of draw with the same literal.",
+      "date": "2026-11-07"
+    },
+    {
+      "key": "S-L:odin-sight-view.mjs#ordered#Closure",
+      "from": 0,
+      "to": 2,
+      "reason": "PR #607 S11-B R3: odin-sight-view.mjs enters the S-L ratchet as it stands (its pose objects and draw closures, READY item), and paintHero moves out of draw with the same literal.",
+      "date": "2026-11-07"
+    },
+    {
+      "key": "S-L:odin-sight-view.mjs#ordered#ForOf",
+      "from": 0,
+      "to": 2,
+      "reason": "PR #607 S11-B R3: odin-sight-view.mjs enters the S-L ratchet as it stands (its pose objects and draw closures, READY item), and paintHero moves out of draw with the same literal.",
+      "date": "2026-11-07"
+    },
+    {
+      "key": "S-L:odin-sight-view.mjs#played#ObjectLiteral",
+      "from": 0,
+      "to": 1,
+      "reason": "PR #607 S11-B R3: odin-sight-view.mjs enters the S-L ratchet as it stands (its pose objects and draw closures, READY item), and paintHero moves out of draw with the same literal.",
+      "date": "2026-11-07"
+    },
+    {
+      "key": "S-L:odin-sight-view.mjs#pose#ObjectLiteral",
+      "from": 0,
+      "to": 3,
+      "reason": "PR #607 S11-B R3: odin-sight-view.mjs enters the S-L ratchet as it stands (its pose objects and draw closures, READY item), and paintHero moves out of draw with the same literal.",
+      "date": "2026-11-07"
+    },
+    {
+      "key": "S-L:odin-sight-view.mjs#skillStep#ObjectLiteral",
+      "from": 0,
+      "to": 1,
+      "reason": "PR #607 S11-B R3: odin-sight-view.mjs enters the S-L ratchet as it stands (its pose objects and draw closures, READY item), and paintHero moves out of draw with the same literal.",
       "date": "2026-11-07"
     }
   ]

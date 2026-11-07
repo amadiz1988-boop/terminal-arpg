@@ -8,13 +8,14 @@ import {after, test} from 'node:test';
 import {fileURLToPath} from 'node:url';
 import {closeSharedBrowser, openSightPage} from './lib/odin-sight-browser.mjs';
 import {VIEW_SCENARIOS, installWorld} from './lib/odin-sight-view-scenarios.mjs';
+import {REVIEW_NODE_MUTANTS, REVIEW_BROWSER_MUTANTS, REVIEW_EQUIVALENT} from './fixtures/odin-sight-view-review-mutants.mjs';
 
 const dash = new URL('../ops/ro-stack/dashboard/', import.meta.url);
 const hook = new URL('./fixtures/odin-sight-view-mutation-hook.mjs', import.meta.url).href;
-const targets = ['./test-odin-sight-view.mjs', './test-odin-sight-view-interaction.mjs', './test-odin-sight-view-legacy-rules.mjs', './test-odin-sight-view-survivors.mjs'].map(file => fileURLToPath(new URL(file, import.meta.url)));
+const targets = ['./test-odin-sight-view.mjs', './test-odin-sight-view-interaction.mjs', './test-odin-sight-view-legacy-rules.mjs', './test-odin-sight-view-survivors.mjs', './test-odin-sight-view-review-r2.mjs'].map(file => fileURLToPath(new URL(file, import.meta.url)));
 const VIEW = 'odin-sight-view.mjs', STORE = 'odin-entities.js', COMBAT = 'odin-combat-view.mjs', SCENE = 'odin-combat-scene.mjs', A0 = 'odin-a0-combat.mjs';
 // [what changes, file, anchor, replacement]
-// Not mutated, proved equivalent: askSkillTables' `if (skillTablesAsked) return` (an import of a loaded module is the same module; counter-proof in REPORT); lookTo's last `entity.headDir = 0` (Entity.js:691-692 as is; only reached with head already 0); forget's `slots.length = 0` (only memory: with slotOf cleared the next frame rebuilds it, counter-proof in REPORT).
+// Not mutated, proved equivalent: lookTo's last `entity.headDir = 0` (Entity.js:691-692 as is; only reached with head already 0); forget's `slots.length = 0` (only memory: with slotOf cleared the next frame rebuilds it, counter-proof in REPORT).
 const NODE_MUTANTS = [
   // scale
   ['baby: delete', VIEW, `* (BABY.has(cls) ? BABY_SCALE : 1)`, ``],
@@ -34,7 +35,7 @@ const NODE_MUTANTS = [
   ['order: near first', VIEW, `depthOf(b) - depthOf(a)`, `depthOf(a) - depthOf(b)`],
   ['order: tie break gone', VIEW, `entity.y + (entity.id % 100) / 1000`, `entity.y`],
   ['order: tie break reversed', VIEW, `entity.y + (entity.id % 100) / 1000`, `entity.y - (entity.id % 100) / 1000`],
-  ['order: count not watched', VIEW, `let dirty = entities.length !== slots.length;`, `let dirty = false;`],
+  ['order: count not watched', VIEW, `let dirty = entities.length < slots.length;`, `let dirty = false;`],
   ['order: motions of the departed kept', VIEW, `for (const id of motions.keys()) if (!slots.some(entity => entity.id === id)) motions.delete(id);`, ``],
   ['order: every motion dropped', VIEW, `if (!slots.some(entity => entity.id === id)) motions.delete(id);`, `motions.delete(id);`],
   // textures
@@ -102,11 +103,11 @@ const NODE_MUTANTS = [
   // combat view
   ['view: world never drawn', COMBAT, `    if(view) {\n      seen=view.entities;`, `    if(false) {\n      seen=view.entities;`],
   ['view: no remembered positions', COMBAT, `      seen=view.entities;\n`, ``],
-  ['view: player has no own shadow', COMBAT, `heroShadow:hero?.ready?.()===true`, `heroShadow:false`],
-  ['view: player always has one', COMBAT, `heroShadow:hero?.ready?.()===true`, `heroShadow:true`],
+  ['view: player has no own shadow', COMBAT, `sightStage.heroShadow=hero?.ready?.()===true`, `sightStage.heroShadow=false`],
+  ['view: player always has one', COMBAT, `sightStage.heroShadow=hero?.ready?.()===true`, `sightStage.heroShadow=true`],
   ['view: the old scale on the schematic spot', COMBAT, `stage.pxPerCell-ox*scale,stage.feet-oy*scale,w*scale,height*scale`, `stage.pxPerCell-ox,stage.feet-oy,w,height`],
-  ['view: player off the origin', COMBAT, `const position={x:0,y:stage.feet,scale};`, `const position={x:-19,y:stage.feet,scale};`],
-  ['view: player scale dropped', COMBAT, `const position={x:0,y:stage.feet,scale};`, `const position={x:0,y:stage.feet};`],
+  ['view: player off the origin', COMBAT, `const position={x:0,y:0,scale:1},`, `const position={x:-19,y:0,scale:1},`],
+  ['view: player scale dropped', COMBAT, `    position.scale=scale;\n`, ``],
   ['view: cues not for the world', COMBAT, `    world.onCue(cue);\n`, ``],
   ['view: motions outlive a character', COMBAT, `hero?.reset();world.reset();seen=null;`, `hero?.reset();seen=null;`],
   ['view: positions outlive a close', COMBAT, `hero?.reset();world.reset();seen=null;`, `hero?.reset();world.reset();`],
@@ -142,7 +143,7 @@ const NODE_MUTANTS = [
   ['e09 look: x floors', STORE, `const x = Math.round(toX - fromX), y`, `const x = Math.floor(toX - fromX), y`],
   ['e10 look: y floors', STORE, `y = Math.round(toY - fromY);`, `y = Math.floor(toY - fromY);`],
   ['c13 atlas: capitals refused', COMBAT, `/^[a-z0-9_-]+\\.png$/i`, `/^[a-z0-9_-]+\\.png$/`],
-  ['c15 view: feet fixed', COMBAT, `const position={x:0,y:stage.feet,scale};`, `const position={x:0,y:18,scale};`],
+  ['c15 view: feet fixed', COMBAT, `position.y=stage.feet;`, `position.y=18;`],
   ['c17 view: empty lane is schematic', COMBAT, `    if(view) {\n      seen=view.entities;`, `    if(view?.entities?.length) {\n      seen=view.entities;`],
   ['s06 stage: hero off the origin', SCENE, `hero:{x:0,y:18}`, `hero:{x:-19,y:18}`],
   // MAJOR 1: turning
@@ -186,7 +187,7 @@ const NODE_MUTANTS = [
   ['table: at boot', VIEW, `const SPRITE_PX_PER_CELL = 35;`, `import './odin-skill-tables.generated.js';\nconst SPRITE_PX_PER_CELL = 35;`],
   ['table: never asked', VIEW, `      askSkillTables();\n`, ``],
   ['table: a cue before it throws', VIEW, `  if (!tables) return null;\n`, ``],
-  ['table: failing to load is unhandled', VIEW, `import('./odin-skill-tables.generated.js').catch(() => {});`, `import('./odin-skill-tables.generated.js');`],
+  ['table: failing to load is unhandled', VIEW, `import('./odin-skill-tables.generated.js').catch(() => { skillTablesFailed = true; });`, `import('./odin-skill-tables.generated.js');`],
   ['skill: speed lost', VIEW, `return {action:mobAction(action), t, speed, repeat,`, `return {action:mobAction(action), t, repeat,`],
   ['skill: repeat lost', VIEW, `t, speed, repeat, play, frame, length, hold`, `t, speed, play, frame, length, hold`],
   ['skill: play lost', VIEW, `t, speed, repeat, play, frame, length, hold`, `t, speed, repeat, frame, length, hold`],
@@ -219,15 +220,13 @@ const NODE_MUTANTS = [
   ['chain: step not kept', VIEW, `      motions.set(entity.id, motion);\n    }\n    return motion;`, `    }\n    return motion;`],
   ['chain: past its end', VIEW, `if (t < end) return motion;`, `return motion;`],
   ['chain: one tick long', VIEW, `if (t < end) return motion;`, `if (t <= end) return motion;`],
-  ['chain: next starts at the wrong time', VIEW, `...skillStep(motion.chain, motion.i + 1, end)`, `...skillStep(motion.chain, motion.i + 1, t)`],
+  ['chain: next starts at the wrong time', VIEW, `skillStep(motion.chain, motion.i + 1, end)`, `skillStep(motion.chain, motion.i + 1, t)`],
   ['chain: rest starts now', VIEW, `{rest:true, t:end}`, `{rest:true, t}`],
-  ['chain: next forgets the walk', VIEW, `{...skillStep(motion.chain, motion.i + 1, end), walk:motion.walk}`, `skillStep(motion.chain, motion.i + 1, end)`],
+  ['chain: next forgets when the skill began', VIEW, `hold:next === 'attackMT' ? chain.attackHold : next, chain, i, from:chain.from}`, `hold:next === 'attackMT' ? chain.attackHold : next, chain, i}`],
   ['chain: a plain motion has no chain', VIEW, `motion.chain?.form[motion.i + 1]`, `motion.chain.form[motion.i + 1]`],
   ['chain: one step a frame', VIEW, `while (!motion.rest) {`, `if (!motion.rest) {`],
   // pose
-  ['pose: a body with no motion, walk read', VIEW, `    if (motion) {
-      // A new walk`, `    {
-      // A new walk`],
+  ['pose: a body with no motion, walk read', VIEW, `if (motion && entity.identity.walk?.t0 >= motion.from) {`, `if (entity.identity.walk?.t0 >= motion.from) {`],
   ['pose: a body with no motion, played', VIEW, `    if (motion) {
       motion = played`, `    {
       motion = played`],
@@ -238,11 +237,13 @@ const NODE_MUTANTS = [
   ['pose: sight death ignored', VIEW, `if (entity.action === 'die') return {action:'die', t:entity.deathAt === undefined ? -Infinity : t - (at - entity.deathAt)};`, ``],
   ['pose: corpse replays its death', VIEW, `t:entity.deathAt === undefined ? -Infinity : t - (at - entity.deathAt)`, `t:entity.deathAt === undefined ? t : t - (at - entity.deathAt)`],
   ['pose: death not from its time', VIEW, `t:entity.deathAt === undefined ? -Infinity : t - (at - entity.deathAt)`, `t:-Infinity`],
-  ['pose: a new walk does not end an action', VIEW, `if (walk && walk !== motion.walk) { motions.delete(entity.id); motion = null; }`, ``],
-  ['pose: any walk ends an action', VIEW, `if (walk && walk !== motion.walk) {`, `if (walk) {`],
-  ['pose: a stop ends an action', VIEW, `if (walk && walk !== motion.walk) {`, `if (walk !== motion.walk) {`],
-  ['pose: the walk is read each frame', VIEW, `if (motion.walk === undefined) motion.walk = walk;`, `motion.walk = walk;`],
-  ['pose: the walk is never read', VIEW, `      if (motion.walk === undefined) motion.walk = walk;\n`, ``],
+  ['pose: a new walk does not end an action', VIEW, `    if (motion && entity.identity.walk?.t0 >= motion.from) { motions.delete(entity.id); motion = null; }\n`, ``],
+  ['pose: any walk ends an action', VIEW, `if (motion && entity.identity.walk?.t0 >= motion.from) {`, `if (motion && entity.identity.walk) {`],
+  ['pose: a walk of the same instant does not', VIEW, `entity.identity.walk?.t0 >= motion.from`, `entity.identity.walk?.t0 > motion.from`],
+  ['pose: only an older walk ends it', VIEW, `entity.identity.walk?.t0 >= motion.from`, `entity.identity.walk?.t0 <= motion.from`],
+  ['pose: no walk throws', VIEW, `entity.identity.walk?.t0`, `entity.identity.walk.t0`],
+  ['pose: the motion lives on though ended', VIEW, `{ motions.delete(entity.id); motion = null; }`, `{ motion = null; }`],
+  ['pose: a motion ended but still drawn', VIEW, `{ motions.delete(entity.id); motion = null; }`, `{ motions.delete(entity.id); }`],
   ['pose: action past a new walk stays', VIEW, `{ motions.delete(entity.id); motion = null; }`, `{ motion = null; }`],
   ['pose: a rest is played', VIEW, `      if (!motion.rest) return motion;\n`, `      return motion;\n`],
   ['pose: walk not shown', VIEW, `if (entity.walking) return`, `if (false) return`],
@@ -296,8 +297,8 @@ const NODE_MUTANTS = [
   ['store: coming in does not start it', STORE, `    entity.standAt = event.at;\n`, ``],
   ['store: a stop does not start it', STORE, `entity.walk = null; entity.standAt = event.at; break;`, `entity.walk = null; break;`],
   // MAJOR 4: a used id
-  ['body: every comer is new', VIEW, `if (!slotOf.has(entity.identity) && entity.out === undefined) {`, `if (entity.out === undefined) {`],
-  ['body: a corpse is a new body', VIEW, `if (!slotOf.has(entity.identity) && entity.out === undefined) {`, `if (!slotOf.has(entity.identity)) {`],
+  ['body: every comer is new', VIEW, `        if (slotOf.has(entity.identity)) continue;\n`, ``],
+  ['body: a corpse is a new body', VIEW, `if (entity.out === undefined) {`, `{`],
   ['body: no birth', VIEW, `          born.set(entity.id, entity.at);\n`, ``],
   ['body: old motion kept', VIEW, `          if (motions.get(entity.id)?.from < entity.at) motions.delete(entity.id);\n`, ``],
   ['body: any motion dropped', VIEW, `if (motions.get(entity.id)?.from < entity.at) motions.delete(entity.id);`, `motions.delete(entity.id);`],
@@ -310,7 +311,7 @@ const NODE_MUTANTS = [
   ['body: hurt loses its time', VIEW, `next:cue.next, from});`, `next:cue.next});`],
   ['body: death loses its time', VIEW, `{action:'die', t:cue.t, from}`, `{action:'die', t:cue.t}`],
   // MAJOR 5: the order
-  ['order: sorts every frame', VIEW, `let dirty = entities.length !== slots.length;`, `let dirty = true;`],
+  ['order: sorts every frame', VIEW, `let dirty = entities.length < slots.length;`, `let dirty = true;`],
   ['order: new identity not watched', VIEW, `if (slot === undefined) { dirty = true; break; }`, `if (slot === undefined) continue;`],
   ['order: y not watched', VIEW, `      if (slots[slot].y !== entity.y) moved = true;\n`, ``],
   ['order: x watched instead', VIEW, `if (slots[slot].y !== entity.y) moved = true;`, `if (slots[slot].x !== entity.x) moved = true;`],
@@ -325,7 +326,7 @@ const NODE_MUTANTS = [
   ['order: places not kept', VIEW, `    for (let i = 0; i < slots.length; i += 1) slotOf.set(slots[i].identity, i);\n`, ``],
   ['order: frame count not reset', VIEW, `framesSinceSort = 0; moved = false;`, `moved = false;`],
   ['order: moved not reset', VIEW, `framesSinceSort = 0; moved = false;`, `framesSinceSort = 0;`],
-  ['order: old slots kept', VIEW, `      slots.length = 0;\n      for (const entity of entities) {`, `      for (const entity of entities) {`],
+  ['order: old slots kept', VIEW, `      slots.length = kept;\n`, ``],
   ['order: old places kept', VIEW, `      slotOf.clear();\n      sortSlots();`, `      sortSlots();`],
   // cues
   ['cue: any swing', VIEW, `cue.kind === 'motion' && facts.sk === 'mob'`, `cue.kind === 'motion'`],
@@ -345,6 +346,7 @@ const NODE_MUTANTS = [
   ['forget: turns kept', VIEW, `turns.length = 0; slots.length = 0;`, `slots.length = 0;`],
   // the generated table of a monster, as the tests read it: changing what the generator wrote changes a picture
   ['table: DEFAULT is not SKILL', 'odin-skill-tables.generated.js', `"actionFormDefault": 3`, `"actionFormDefault": 0`],
+  ...REVIEW_NODE_MUTANTS,
 ];
 // Decisions only the page can show: the shell's stage and composition.
 const scenario = name => VIEW_SCENARIOS.find(row => row.name.startsWith(name));
@@ -358,6 +360,7 @@ const BROWSER_MUTANTS = [
   ['ground: on the page, Y_SCALE gone', '/odin-sight-view.mjs', `screenY = entity => feet + (entity.y - self.y) * cell.y`, `screenY = entity => feet - (entity.y - self.y) * cell.x`, 'ground: on the page'],
   ['table: never fetched', '/odin-sight-view.mjs', `      askSkillTables();\n`, ``, 'rule 4: the skill table'],
   ['view: atlas drawn before it is ready', '/odin-combat-view.mjs', `const image=new Image();image.src=url;return image.decode().then(() => image);`, `const image=new Image();image.src=url;return image;`, 'async atlas later'],
+  ...REVIEW_BROWSER_MUTANTS,
 ];
 
 function runNode([, file, anchor, replacement]) {
@@ -377,7 +380,8 @@ async function runBrowser([, file, anchor, replacement, name]) {
   const row = scenario(name);
   assert.ok(row, `MUTATION_TOOL_ERROR no scenario ${name}`);
   let served = 0;
-  const transformAsset = (path, text) => {
+  const transformAsset = (path, source) => {
+    const text = row.transformAsset ? row.transformAsset(path, source) : source;
     if (path !== file) return text;
     assert.ok(text.includes(anchor), `MUTATION_TOOL_ERROR anchor missing at serve: ${anchor}`);
     served += 1;
@@ -401,12 +405,14 @@ const shard = process.env.ODIN_VIEW_MUTANT_ONLY ? new RegExp(process.env.ODIN_VI
 test('every anchor is live and unique', () => {
   for (const [guard, file, anchor] of NODE_MUTANTS) assert.equal(readFileSync(new URL(file, dash), 'utf8').split(anchor).length, 2, `MUTATION_TOOL_ERROR ${guard}`);
   for (const [guard, file, anchor] of BROWSER_MUTANTS) assert.equal(readFileSync(new URL('.' + file, dash), 'utf8').split(anchor).length, 2, `MUTATION_TOOL_ERROR ${guard}`);
+  // Not run, and still pinned: a changed line means its proof is old (M36).
+  for (const [guard, file, anchor] of REVIEW_EQUIVALENT) assert.equal(readFileSync(new URL(file, dash), 'utf8').split(anchor).length, 2, `MUTATION_TOOL_ERROR ${guard}`);
 });
 test('every decision mutated in the public Node tests is caught', {timeout: 1200000}, async () => {
   // Against a red baseline every mutant would read as caught.
   const env = {...process.env};
   delete env.NODE_TEST_CONTEXT;
-  const base = spawnSync(process.execPath, ['--max-old-space-size=1024', '--test', '--test-timeout=20000', ...targets], {encoding: 'utf8', timeout: 60000, windowsHide: true, env});
+  const base = spawnSync(process.execPath, ['--max-old-space-size=1024', '--test', '--test-timeout=20000', ...targets], {encoding: 'utf8', timeout: 180000, windowsHide: true, env});
   assert.equal(base.status, 0, `baseline red: ${base.stdout.slice(-400)}`);
   const bad = [];
   const queue = NODE_MUTANTS.filter(row => !shard || shard.test(row[0]));
@@ -421,7 +427,7 @@ test('every decision mutated in the public Node tests is caught', {timeout: 1200
   }));
   assert.deepEqual(bad, []);
 });
-test('every decision mutated in the page is caught', {timeout: 580000}, async () => {
+test('every decision mutated in the page is caught', {timeout: 1200000}, async () => {
   const bad = [];
   const queue = BROWSER_MUTANTS.filter(row => !shard || shard.test(row[0]));
   await Promise.all([1, 2].map(async () => {

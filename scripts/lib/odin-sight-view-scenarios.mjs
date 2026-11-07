@@ -18,9 +18,10 @@ const recorder = () => {
   const shown = globalThis.__numbersShown = new Set();
   const note = node => { if (node.dataset?.damageEntity) shown.add(node.dataset.damageEntity); for (const child of node.querySelectorAll?.('[data-damage-entity]') ?? []) shown.add(child.dataset.damageEntity); };
   new MutationObserver(records => { for (const r of records) { note(r.target); for (const n of r.addedNodes) note(n); } }).observe(document, {childList:true, subtree:true, attributes:true, attributeFilter:['data-damage-entity']});
-  const draw = CanvasRenderingContext2D.prototype.drawImage, out = globalThis.__sceneDraws = [];
+  const draw = CanvasRenderingContext2D.prototype.drawImage, out = globalThis.__sceneDraws = [], textures = globalThis.__sceneTextures = new Map();
   CanvasRenderingContext2D.prototype.drawImage = function (image, ...a) {
     if (globalThis.__sightScope() === 'scene') {
+      if (image instanceof HTMLCanvasElement) textures.set(`${image.width}x${image.height}`, image);
       const m = this.getTransform();
       out.push({f:globalThis.__sightProbe.work.sceneDraws, src:image.src ?? '', a, sx:m.a, sy:m.d, tx:m.e, ty:m.f, alpha:this.globalAlpha});
       if (out.length > 4000) out.splice(0, 2000);
@@ -85,7 +86,7 @@ export function pushCombat(s, facts) {
   const atMs = Date.now(), cs = s.combatSeq = (s.combatSeq ?? 0) + 1;
   const shared = {v:1, t:'combat', cid:9, aid:HERO, epoch, ts:atMs + 1};
   if (cs === 1) s.combat({...shared, k:'base', cs:0, replay:0, older:0});
-  s.combat({...shared, k:'ev', ev:[{cs, cursor:String(cs), eventId:`${epoch}:${cs}`, producerSequence:String(cs), executionEpoch:'3', eventType:'ATTACK_ACT', map:'prt_fild08', source:'rathena.clif.damage', atMs,
+  s.combat({...shared, k:'ev', ev:[{cs, cursor:String(cs), eventId:`${epoch}:${cs}`, producerSequence:String(cs), executionEpoch:'3', eventType:'ATTACK_ACT', map:'prt_fild08', source:facts.skl ? 'rathena.clif.skill_damage' : 'rathena.clif.damage', atMs,
     facts:{s:POR, t:HERO, sk:'mob', tk:'pc', sc:1002, tc:0, amo:300, dmo:200, dmg:37, dmg2:0, div:1, ty:0, skl:0, lv:0, ...facts}}]});
 }
 const WANT_ABOUT = (actual, expected, label, slack = 0.01) => assert.ok(Math.abs(actual - expected) <= slack, `${label}: ${actual} vs ${expected}`);
@@ -139,7 +140,8 @@ export const VIEW_SCENARIOS = [
     });
   }},
   {name: 'plan1 and D7: a walk goes from the server start to its end at the server time, walking frames then standing', async run(s) {
-    await openWorld(s, [mob(POR, 171, 375)]);
+    // Slow on purpose: the view's own 300 ms of delay plus a late packet or a stalled page must not swallow a whole walk (review R2 §7).
+    await openWorld(s, [mob(POR, 171, 375, {spd:1000})]);
     const start = await untilPicture(s, 'Poring', v => v.body && v.mobs.length === 1);
     const at = Date.now();
     s.ev(2, {e:'mv', id:POR, fx:171, fy:375, tx:175, ty:375, t0:at, at});
@@ -148,7 +150,7 @@ export const VIEW_SCENARIOS = [
     assert.ok(walking.mobs[0].feetX >= start.mobs[0].feetX, 'never backwards');
     const end = await untilPicture(s, 'arrived', v => v.mobs[0]?.action === 'stand');
     WANT_ABOUT(end.mobs[0].feetX - end.body.tx, 5 * CSS_PER_CELL, 'the end cell');
-    assert.ok(Date.now() - at >= 4 * 150, 'not before the server time');
+    assert.ok(Date.now() - at >= 4 * 1000, 'not before the server time');
     s.ev(3, {e:'mv', id:POR, fx:175, fy:375, tx:175, ty:371, t0:Date.now(), at:Date.now()});
     await untilPicture(s, 'turned south', v => v.mobs[0]?.dir === 0 && v.mobs[0]?.action === 'move');
     s.ev(4, {e:'stop', id:POR, x:175, y:374, at:Date.now()});
@@ -184,8 +186,10 @@ export const VIEW_SCENARIOS = [
   {name: 'plan7 monster: fading out, and a death held 5 s, on the page', async run(s) {
     await openWorld(s, [mob(POR, 171, 375), mob(POR + 1, 172, 375)]);
     await untilPicture(s, 'two', v => v.mobs.length === 2);
-    s.ev(2, {e:'out', id:POR, why:0, at:Date.now()});
-    const fading = await untilPicture(s, 'fading', v => v.mobs.some(m => m.alpha < 1));
+    // The fade is the store's own second: stamped ahead so a late delivery cannot miss it, read from every frame drawn so a late look cannot either.
+    const drawn = (await work(s)).sceneDraws;
+    s.ev(2, {e:'out', id:POR, why:0, at:Date.now() + 2000});
+    const fading = await untilShown(s, 'fading', drawn, v => v.mobs.some(m => m.alpha < 1));
     assert.equal(fading.mobs.filter(m => m.alpha === 1).length, 1, 'only that one');
     await untilPicture(s, 'gone', v => v.mobs.length === 1);
     const died = Date.now();
@@ -194,6 +198,64 @@ export const VIEW_SCENARIOS = [
     assert.equal(body.textures.length, 0, 'no shadow on a dead monster');
     await untilPicture(s, 'removed', v => v.mobs.length === 0);
     assert.ok(Date.now() - died >= 5000, 'kept 5000 ms');
+  }},
+  {name: 'clock: on the page a standing monster runs on its own clock, and a corpse reaches its last frame', async run(s) {
+    await openWorld(s, [mob(POR, 171, 375)]);
+    const from = (await work(s)).sceneDraws;
+    await untilShown(s, 'a stand frame past the first', from, v => v.mobs[0]?.action === 'stand' && v.mobs[0].frame > 0);
+    s.ev(2, {e:'out', id:POR, why:1, at:Date.now()});
+    await untilShown(s, 'its last death frame', from, v => v.mobs[0]?.action === 'die' && v.mobs[0].frame === 2);
+  }},
+  {name: 'texture: the shadow and the mark, read back in pixels', async run(s) {
+    await openWorld(s, [pc(30, 171, 375)]);
+    await untilPicture(s, 'a PC', v => v.textures.length === 2);
+    const pixel = (size, x, y) => s.evaluate(([key, px, py]) => [...globalThis.__sceneTextures.get(key).getContext('2d').getImageData(px, py, 1, 1).data], [size, x, y]);
+    const near = async (size, x, y, want, what, slack = 3) => {
+      const got = await pixel(size, x, y);
+      assert.ok(got.every((v, i) => Math.abs(v - want[i]) <= slack), `${what}: ${got} vs ${want}`);
+    };
+    // rgba(0,0,0,.35), whole ellipse: above and below its middle, nothing in the corner.
+    await near('40x12', 20, 6, [0, 0, 0, 89], 'shadow, middle');
+    await near('40x12', 20, 2, [0, 0, 0, 89], 'shadow, upper half');
+    await near('40x12', 20, 9, [0, 0, 0, 89], 'shadow, lower half');
+    await near('40x12', 0, 0, [0, 0, 0, 0], 'shadow, corner');
+    // #3d6fa8 inside, a ring of rgba(223,240,255,.85) two pixels wide on the radius of 7.
+    await near('18x18', 9, 9, [61, 111, 168, 255], 'mark, inside');
+    await near('18x18', 16, 9, [223, 240, 255, 217], 'mark, the ring from 6 to 8', 12);
+    await near('18x18', 0, 0, [0, 0, 0, 0], 'mark, corner');
+  }},
+  {name: 'stage: the eye hands the view one stage for all its frames, the right one', transformAsset(path, text) {
+    if (path !== '/odin-combat-view.mjs') return text;
+    const anchor = 'function draw(ctx,t,drawHero,stage=DEFAULT_STAGE) {';
+    assert.ok(text.includes(anchor), 'the stage anchor moved');
+    return text.replace(anchor, () => `${anchor}(globalThis.__stages ??= new Set()).add(stage);`);
+  }, async run(s) {
+    await openWorld(s, [mob(POR)]);
+    const from = (await work(s)).sceneDraws;
+    await s.until('frames', async () => (await work(s)).sceneDraws > from + 10);
+    assert.deepEqual(await s.evaluate(() => [...globalThis.__stages].map(stage => ({...stage}))), [{pxPerCell:17.5, feet:18}]);
+  }},
+  {name: 'table: a 404 costs one request in that open, whatever the frames; the next open asks again, and a skill plays', world: {}, async run(s) {
+    let asked = 0;
+    await s.page.route(/odin-skill-tables\.generated\.js/, route => { asked += 1; return asked === 1 ? route.fulfill({status:404, body:'missing'}) : route.fallback(); });
+    await openWorld(s, [mob(POR, 171, 375)]);
+    await s.until('the ask', () => asked >= 1);
+    const frames = (await work(s)).sceneDraws;
+    await s.until('many frames with no table', async () => (await work(s)).sceneDraws > frames + 30);
+    assert.equal(asked, 1, 'one open, one request');
+    assert.equal(await s.evaluate(() => globalThis.roOdinSkillTables), undefined);
+    await s.click();
+    await s.until('closed', async () => (await s.isOpen()) === false);
+    await s.until('the eye stopped', async () => (await s.eyeState()).running === false);
+    assert.equal(asked, 1, 'closing asks for nothing');
+    await openWorld(s, [mob(POR, 171, 375)]);
+    await untilPicture(s, 'Poring again', v => v.mobs[0]?.action === 'stand');
+    await s.until('the table on the second ask', () => s.evaluate(() => globalThis.roOdinSkillTables !== undefined));
+    assert.equal(asked, 2);
+    const swung = (await work(s)).sceneDraws;
+    pushCombat(s, {skl:5, lv:1, amo:1000, dmg:3, ty:8});
+    await untilShown(s, 'the skill plays', swung, v => v.mobs[0]?.action === 'attack');
+    assert.deepEqual(s.errors, []);
   }},
   {name: 'rule 4: the skill table comes with an open eye, not with the page', async run(s) {
     const loaded = () => s.evaluate(() => globalThis.roOdinSkillTables !== undefined);
