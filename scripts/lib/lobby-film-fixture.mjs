@@ -57,6 +57,35 @@ export async function ensureFilm(dir) {
   return {film: await fs.readFile(file), poster: await sharp(Buffer.from(frameSvg(0))).jpeg().toBuffer(), cutout};
 }
 
+// A portrait stand-in of any size and length (the lobby's new format; the sample is 720x1246, about 19 s): a red square in each corner of the frame, a magenta face at face.idle or face.shock,
+// and, until shockAt, a green rectangle on each region. Every mark is read back from screenshot pixels. Encoded once per parameter set; later runs reuse the file.
+export const PORTRAIT_TIMELINE = {idleEnd: 6, shockAt: 12, shockHit: 12.2, returnAt: 18.2};
+/** @param {string} dir @param {{width?: number, height?: number, seconds?: number, fps?: number, timeline?: typeof PORTRAIT_TIMELINE, face?: {idle: number[], shock: number[]}, regions?: number[][]}} [options] */
+export async function ensurePortraitFilm(dir, {width = 720, height = 1246, seconds = 19, fps = 10, timeline = PORTRAIT_TIMELINE, face = {idle: [0.45, 0.3], shock: [0.55, 0.28]}, regions = []} = {}) {
+  await fs.mkdir(dir, {recursive: true});
+  const key = [width, height, seconds, fps, timeline.shockAt, timeline.returnAt, face.idle, face.shock, regions].join('_').replace(/[^0-9_]/g, '');
+  const file = path.join(dir, 'portrait-' + key + '.webm'), corner = Math.round(width * 0.05);
+  const svg = t => {
+    const shock = t >= timeline.shockAt && t < timeline.returnAt, [fx, fy] = shock ? face.shock : face.idle;
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="${width}" height="${height}" fill="${shock ? '#1d3b2a' : '#1c2433'}"/>` +
+      [[0, 0], [width - corner, 0], [0, height - corner], [width - corner, height - corner]].map(([x, y]) => `<rect x="${x}" y="${y}" width="${corner}" height="${corner}" fill="#ff0000"/>`).join('') +
+      (t < timeline.shockAt ? regions.map(([x0, y0, x1, y1]) => `<rect x="${x0 * width}" y="${y0 * height}" width="${(x1 - x0) * width}" height="${(y1 - y0) * height}" fill="#00ff00"/>`).join('') : '') +
+      `<circle cx="${fx * width}" cy="${fy * height}" r="${width * 0.05}" fill="#ff00ff"/></svg>`;
+  };
+  if (!await fs.stat(file).then(s => s.size > 0, () => false)) {
+    const ffmpeg = process.env.FFMPEG || path.join(process.env.LOCALAPPDATA || '', 'ms-playwright/ffmpeg-1013/ffmpeg-win64.exe'), part = file + '.part';
+    const proc = spawn(ffmpeg, ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'image2pipe', '-c:v', 'mjpeg', '-framerate', String(fps), '-i', 'pipe:0', '-c:v', 'libvpx-vp9', '-deadline', 'realtime', '-cpu-used', '8', '-g', '5', '-b:v', '800k', '-pix_fmt', 'yuv420p', '-f', 'webm', part], {stdio: ['pipe', 'ignore', 'inherit']});
+    const closed = new Promise((resolve, reject) => proc.on('close', code => code === 0 ? resolve() : reject(new Error('ffmpeg ' + code))));
+    for (let i = 0; i < seconds * fps; i++) {
+      const jpeg = await sharp(Buffer.from(svg(i / fps))).jpeg({quality: 90}).toBuffer();
+      if (!proc.stdin.write(jpeg)) await new Promise(r => proc.stdin.once('drain', r));
+    }
+    proc.stdin.end(); await closed;
+    await fs.rename(part, file);
+  }
+  return {film: await fs.readFile(file), poster: await sharp(Buffer.from(svg(0))).jpeg().toBuffer()};
+}
+
 const sinEntry = i => ({weekday: i + 1, id: IDS[i], name: NAMES[i], video: `films/sin-${i + 1}-${IDS[i]}.mp4`, poster: `films/sin-${i + 1}-${IDS[i]}-poster.jpg`, idleFocus: IDLE, shockFocus: SHOCK});
 export const manifest = (patch = {}) => ({weekdayTimezone: 'Asia/Taipei', timeline: {greetFrom: 1.6, greetTo: 4.1, shockAt: 5, shockHit: 5.18, returnAt: 7.35}, sins: IDS.map((_id, i) => sinEntry(i)), ...patch});
 

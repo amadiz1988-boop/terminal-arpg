@@ -3,9 +3,9 @@
   "schemaVersion": 1,
   "publicGitTracked": false,
   "manifestSha256": "83efbf99ca436e9753f80fd2dae12167efd624f1ddb293d02e269efbc11e31d7",
-  "fileCount": 392,
-  "totalBytes": 645005190,
-  "assetTreeSha256": "32bcd0f42d42fdf954150e0aef0d5c5725aa2890740064d05c9d8eb0dd1cb59f",
+  "fileCount": 398,
+  "totalBytes": 656225412,
+  "assetTreeSha256": "ff156dbd2aff822c7d8839b31fb9572301f125a3c302ee168c64a5eb4288b908",
   "verification": "FILE_EXISTENCE_SIZE_SHA256_AND_WEEKDAY_PLAYLIST_ONLY",
   "mediaDecode": "NOT_MEASURED",
   "redistributionLicense": {
@@ -484,6 +484,34 @@
       "path": "npcs/benzaiten/wobble-bust-shy.mp4",
       "bytes": 409045,
       "sha256": "e2c038cfbb530318f1e7aa1a75fd850b3e43e04178503e8a10dcf911e3e2ac41",
+      "role": "video",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
+      "path": "npcs/blueberry/anim.mp4",
+      "bytes": 10703437,
+      "sha256": "bf787e37296fb26c0cafe097268eaadf70f5deb65fdfb8a5361b11e957585df3",
+      "role": "video",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
+      "path": "npcs/blueberry/poster.jpg",
+      "bytes": 143723,
+      "sha256": "1b7293d0ed11a3f9d891e55433d3833b181167f62c9eeb959851097c2365cbe5",
+      "role": "poster",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
+      "path": "npcs/blueberry/react-chest.mp4",
+      "bytes": 185131,
+      "sha256": "5319633d4fb35542608973be5c17245011ff47b2f6d617556341dbe00bb27d05",
+      "role": "video",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
+      "path": "npcs/blueberry/react-hip.mp4",
+      "bytes": 185737,
+      "sha256": "565d7501a1aeade1db8935613bf68d556c36acddcd92350dc072da7949ea4515",
       "role": "video",
       "sourceKind": "USER_PROVIDED_NPC_MEDIA"
     },
@@ -1629,6 +1657,13 @@
       "sourceKind": "PROJECT_AUTHORED_NPC_MANIFEST"
     },
     {
+      "path": "npcs/lobby-xian-manifest.json",
+      "bytes": 1060,
+      "sha256": "dc7ab7718bca014a96c1f281eb8f560ebacb1e02bddb273b944439072e4e0b8e",
+      "role": "manifest",
+      "sourceKind": "PROJECT_AUTHORED_NPC_MANIFEST"
+    },
+    {
       "path": "npcs/lubu/anim.mp4",
       "bytes": 2375694,
       "sha256": "fb47a06eb0b9046e0982db67551fc4bccd0b0ee37990b1cee5e02b9ecf458709",
@@ -2395,6 +2430,13 @@
       "path": "npcs/thumbs/benzaiten-v1.webp",
       "bytes": 1648,
       "sha256": "41551cec99f11ce6184f926ec4e3a9a09c6ca78844ad9becee0e725174eccc92",
+      "role": "thumb",
+      "sourceKind": "DERIVED_FROM_POSTER"
+    },
+    {
+      "path": "npcs/thumbs/blueberry-v1.webp",
+      "bytes": 1134,
+      "sha256": "2a8be2f8ab3edc18d21286adefd4c626163b7de1ed9fc27f4ef6e264c5e1e6d4",
       "role": "thumb",
       "sourceKind": "DERIVED_FROM_POSTER"
     },
