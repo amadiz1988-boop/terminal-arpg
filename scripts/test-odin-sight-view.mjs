@@ -10,7 +10,9 @@ const CELL = STAGE.pxPerCell;
 const groundX = cells => cells * CELL, groundY = cells => STAGE.feet - cells * CELL;
 
 // Durations by hand: 4 straight = 4 cells; 3,3 = 3 + 3*.414 = 4.242; 5,2 = 5 + 2*.414 = 5.828 (:434 straight*speed + diag*speed*1.414).
-for (const [name, dx, dy, cells] of [['straight', 4, 0, 4], ['diagonal', 3, 3, 4.242], ['mixed', 5, 2, 5.828]]) for (const spd of [150, 100]) {
+// Legacy walkTo/walkProcess output (test-g211-odin-walk-legacy-diff.mjs): a diagonal's first segment is sqrt 2 cells of time, the others 1.414 (:407-422), the gap shared (:457-466); the even share of time is 2.121.
+const SHARE = (4.242 - Math.SQRT2 - 2 * 1.414) / 3, DIAGONAL_MID = (1 + (2.121 - (Math.SQRT2 + SHARE)) / (1.414 + SHARE)) / 3;
+for (const [name, dx, dy, cells, mid] of [['straight', 4, 0, 4, 0.5], ['diagonal', 3, 3, 4.242, DIAGONAL_MID], ['mixed', 5, 2, 5.828, 0.5]]) for (const spd of [150, 100]) {
   test(`1 walk ${name} at speed ${spd}: midpoint at half the server time, end at its end`, async () => {
     const w = await opened();
     w.ev(mob(MOB, {x:100,y:100,spd,at:1000}));
@@ -18,7 +20,7 @@ for (const [name, dx, dy, cells] of [['straight', 4, 0, 4], ['diagonal', 3, 3, 4
     w.ev({e:'mv',id:MOB,fx:100,fy:100,tx:100 + dx,ty:100 + dy,t0:1000,at:1000});
     const duration = cells * spd;
     await w.tick(1000 + duration / 2);
-    near(w.mobs()[0].x, groundX(dx / 2), 'mid x'); near(w.mobs()[0].y, groundY(dy / 2), 'mid y');
+    near(w.mobs()[0].x, groundX(dx * mid), 'mid x'); near(w.mobs()[0].y, groundY(dy * mid), 'mid y');
     assert.equal(w.mobs()[0].action, 'move', 'D7 walking below k=1');
     await w.tick(1000 + duration);
     near(w.mobs()[0].x, groundX(dx), 'end x'); near(w.mobs()[0].y, groundY(dy), 'end y');
@@ -62,7 +64,15 @@ test('2 D3: four times the walk later the monster stands at the end', async () =
   await w.tick(1000 + 4 * 600 + 1);
   near(w.mobs()[0].x, groundX(4), 'end'); assert.equal(w.mobs()[0].action, 'stand');
 });
-for (const cells of [1, 16, 17, 40]) test(`2 D4: a start ${cells} cells away is on the server start at the first frame, with no slide`, async () => {
+for (const cells of [1, 16]) test(`2 a start ${cells} cells away goes on from the shown position at the first frame (EntityWalk.js:345)`, async () => {
+  const w = await opened();
+  w.ev(mob(MOB, {x:100,y:100,at:1000}));
+  await w.tick(1000);
+  w.ev({e:'mv',id:MOB,fx:100 + cells,fy:100,tx:100 + cells,ty:110,t0:1000,at:1000});
+  await w.tick(1000);
+  near(w.mobs()[0].x, groundX(0), 'x at the first frame');
+});
+for (const cells of [17, 40]) test(`2 D4: a start ${cells} cells away is on the server start at the first frame, with no slide`, async () => {
   const w = await opened();
   w.ev(mob(MOB, {x:100,y:100,at:1000}));
   await w.tick(1000);
