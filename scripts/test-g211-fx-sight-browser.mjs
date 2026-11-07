@@ -147,7 +147,8 @@ for (const [label, x, y] of [['up-right', 200, 200], ['down-left', 0, 0]]) void 
     await page.waitForFunction(() => f.paintedNumbers() > 0, null, WAIT);
     await page.waitForFunction(() => { f.hit(); return f.stats().active > 0; }, null, WAIT);
     await page.evaluate(([nx, ny]) => { f.warp(nx, ny); f.warpAt = f.eye.state().frames; }, [x, y]);
-    await page.waitForFunction(() => f.eye.state().frames > f.warpAt && f.number() === null, null, WAIT);
+    // Two frames, not until it is gone: a number ends by itself after 1500 ms (Damage.js:344), and that would pass with no free at all.
+    await page.waitForFunction(() => f.eye.state().frames >= f.warpAt + 2, null, WAIT);
     const after = await page.evaluate(() => ({ numbers: f.view.size(), effects: f.stats().active, kids: f.eye.damageLayer().children.length }));
     assert.deepEqual(after, { numbers: 0, effects: 0, kids: 0 });
     // The engine reloads its assets: a later hit draws again.
