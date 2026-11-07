@@ -304,6 +304,7 @@ try{
   }
   foreach($row in @(
     @{c='mariadb';g='mariadb_port';a={$mock.dbUp=$false}},
+    @{c='mariadb-not-listening';g='mariadb_port';a={$mock.dbUp=$false;$mock.dbEstablishedOnly=$true}},
     @{c='login';g='login_listener';a={Set-Down 'login';Set-Down 'char'}},
     @{c='char';g='char_listener';a={Set-Down 'char'}},
     @{c='char-foreign-owner';g='char_listener';a={$mock.wrongowner_char=$true}},
@@ -430,6 +431,14 @@ try{
     Require ($vanish.done) 'NEVER_ASKED'
     Require ($x.r.error -notlike '*COMMAND_LINE*') ("ERR $($x.r.error)")
     Require ($x.r.char_launch.exited_at_start -eq $true -and $x.r.char_launch.session -eq -1 -and $x.r.char_launch.parent_pid -eq 0 -and $x.r.char_launch.command_line -eq '') 'RECEIPT'
+  }
+  Assert-Case 'io-retry-waits-out-both-busy-errors' {
+    . (Join-Path $fx_ops 'restart-map.lib.ps1')
+    foreach($busy in @([UnauthorizedAccessException]::new('denied'),[IO.IOException]::new('in use'),[Exception]::new('wrapped',[IO.IOException]::new('in use')))){
+      $tries=@{n=0}
+      $got=Invoke-MapIoRetry -Body {$tries.n++;if($tries.n -lt 3){throw $busy};'OK'}
+      Require ($got -eq 'OK' -and $tries.n -eq 3) ("$($busy.GetType().Name) GOT $got AFTER $($tries.n)")
+    }
   }
   Assert-Case 'io-retry-throws-a-real-error-on-the-first-try' {
     . (Join-Path $fx_ops 'restart-map.lib.ps1')

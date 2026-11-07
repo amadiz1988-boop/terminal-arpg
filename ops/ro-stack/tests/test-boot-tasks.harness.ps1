@@ -171,6 +171,7 @@ function Get-CimInstance {
 function Get-FixtureTcpTable {
   Drain-DirectSignals
   if($mock.dbUp){[BootTestTcpRow]@{OwningProcess=3306;State='Listen';LocalPort=$fx_portOf.db;RemotePort=0;RemoteAddress=''}}
+  if($mock.dbEstablishedOnly){[BootTestTcpRow]@{OwningProcess=3306;State='Established';LocalPort=$fx_portOf.db;RemotePort=50000;RemoteAddress='127.0.0.1'}}
   foreach($p in @($mock.procs.Values)){
     if($p.Silent){continue}
     $n=$p.Name -replace '-server\.exe$',''
