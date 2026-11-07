@@ -5,6 +5,7 @@ import {readFileSync} from 'node:fs';
 import {parse} from 'acorn';
 import {createAppearancePaperdoll} from '../../ops/ro-stack/dashboard/appearance-paperdoll.mjs';
 import {PROFILE, LIMITS, validateAppearanceRoot} from '../../ops/ro-stack/dashboard/appearance-pack.mjs';
+import {ITEM_ACTIONS} from '../../ops/ro-stack/command-table.mjs';
 
 export const appUrl = new URL('../../ops/ro-stack/dashboard/app.js', import.meta.url).href;
 export const appearanceUrl = new URL('../../ops/ro-stack/dashboard/appearance-paperdoll.mjs', import.meta.url).href;
@@ -109,7 +110,7 @@ export async function runSessionProjection({effectiveLook}={}) {
   assert(route);
   const query=tree.body.find(n=>n.type==='FunctionDeclaration'&&n.id.name==='queryCharacter');assert(query);
   const row=[7,'fixture',12,'F',16,8,63,11,0,0,0,1,1,1,1,1,1,40,40,10,10,0,0,'izlude',1,1,0,'thief',16,0,872,40,0,0,0,12];
-  const context={request:{},url:new URL('http://fixture/api/session?view=entry'),account:{accountId:3,characterId:7,classId:0},response:{},supportRequestContext:null,
+  const context={ITEM_ACTIONS,request:{},url:new URL('http://fixture/api/session?view=entry'),account:{accountId:3,characterId:7,classId:0},response:{},supportRequestContext:null,
     sql:async()=>row.join('\t'),readCharacterMeta:async()=>({}),pushReadModel:{snapshot:()=>effectiveLook?{look:effectiveLook}:null},
     isAdminSurfaceHost:()=>false,discordAccountAuth:{view:async()=>({})},googleAccountAuth:{view:async()=>({})},accountCharacterReleaseUsed:async()=>false,accountHasPassword:async()=>false,characterAutonomyEligibility:()=>({}),publicObservationPolicy:()=>({}),webExperienceTelemetry:{publicConfig:()=>({})},json:(_res,status,body)=>({status,body})};
   vm.createContext(context);

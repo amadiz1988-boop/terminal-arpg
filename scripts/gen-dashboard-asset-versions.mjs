@@ -25,7 +25,7 @@ export function dashboardAssetVersions(source, readAsset, hashes = new Map(), do
     const ref = attribute(tag, name);
     if (!ref || /^(?:[a-z][a-z\d+.-]*:|\/\/)/i.test(ref)) return element;
     const url = new URL(ref.replaceAll('&amp;', '&'), documentBase);
-    if (!(script ? /\.js$/i : /\.css$/i).test(url.pathname)) return element;
+    if (!(script ? /\.m?js$/i : /\.css$/i).test(url.pathname)) return element;
     const path = decodeURIComponent(url.pathname).slice(1);
     if (!hashes.has(path)) hashes.set(path, createHash('sha256').update(readAsset(path)).digest('hex').slice(0, 16));
     const digest = hashes.get(path);

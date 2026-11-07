@@ -231,3 +231,100 @@ for(const kind of ['http','sha','budget'])test(`M58 A0 store ${kind} failure kee
   p.eye().open(false);await settle();assert.strictEqual(await a.view.updateAppearance(),false);
   await showsSceneWithoutA0(p);assert.equal(assets.loaders.length,0,'a rejected root builds no loader');p.eye().destroy();
 });
+
+// G8L-211 survivors of #583 (REVIEW.md:94-100, :375-383): store, view lifecycle and import buffer.
+import { odinRawParts, prepareOdinA0Appearance } from '../ops/ro-stack/dashboard/odin-a0-appearance.mjs';
+const ready104=label => ({label,dispose(){},cadence:Array.from({length:104},() => ({count:6,intervalMs:100})),profile:{motions:{attack:{action:44}}},loader:{}});
+const stubActor=() => ({prepare:async () => {},draw:() => true,destroy(){}});
+function viewCase(options={}){
+  const frames=[],clock={now:1000},state={look:{...look},session:'one'};
+  const timeline=createCombatTimeline({clock:{now:() => clock.now,requestFrame:fn => frames.push(fn)},profile:createCombatActProfile({lookOf:() => look,weaponTypeOf:() => 0})});
+  const view=createOdinCombatView({timeline,identity:() => ({charId:1,heroId:1,session:state.session}),now:() => clock.now,loadMonsters:async () => ({monsters:{}}),
+    loadHero:async () => odinA0,...options.view,heroOptions:{lookOf:() => state.look,createActor:stubActor,...options.hero}});
+  const strike=(...sequence) => {
+    timeline.ingest({frameTs:atMs,receivedAt:1000,events:sequence.map(cs => ({event:item(cs,{eventType:'ATTACK_ACT',atMs,source:'rathena.clif.damage',facts:{s:1,t:2,sk:'pc',tk:'mob',sc:0,tc:1002,amo:864,dmo:300,dmg:100,dmg2:0,div:1,ty:0,skl:0,lv:0}})}))});
+    clock.now=1300;for(const fn of frames.splice(0))fn(clock.now);
+  };
+  return {view,timeline,clock,state,strike,draw:ctx => view.draw(ctx??{},clock.now,() => {})};
+}
+
+// Expected: a closed eye owns no download (REVIEW.md MINOR 1: H9/H10/P3 hidden behind the generation check).
+test('G8L-211 H9 P3 closing the eye aborts the in-flight preparation and releases its loader before it settles',{timeout:60000},async () => {
+  const gate=deferred(),assets=appearanceCase({dependency:'base',gate:gate.promise});
+  const c=viewCase({hero:{appearanceOptions:assets.appearanceOptions}});c.view.setActive(true);const task=c.view.updateAppearance();
+  await until(() => assets.loaders[0]?.prepares===1,'loader preparing the base look',20000);
+  assert.equal(assets.loaders[0].disposed,0);c.view.setActive(false);
+  assert.equal(assets.loaders[0].disposed,1,'abort disposes the loader at once, not when the Worker finally answers');
+  gate.resolve();assert.equal(await task,false);assert.equal(assets.loaders.length,1);c.view.destroy();
+});
+test('G8L-211 H9 a changed look releases the loader of the old look before it settles',{timeout:60000},async () => {
+  const gate=deferred(),assets=appearanceCase({dependency:'base',gate:gate.promise});
+  const c=viewCase({hero:{appearanceOptions:assets.appearanceOptions}});c.view.setActive(true);const stale=c.view.updateAppearance();
+  await until(() => assets.loaders[0]?.prepares===1,'loader preparing the first look',20000);
+  c.state.look={...look,hairColor:1};const fresh=c.view.updateAppearance();
+  await until(() => assets.loaders[0].disposed===1,'old look aborted and released while its Worker is still busy',3000);
+  gate.resolve();assert.equal(await stale,false);assert.equal(await fresh,true);c.view.destroy();
+});
+// P5: no abort involved; a failed preparation frees its own loader (destroy would hide it).
+test('G8L-211 P5 a failed preparation disposes its loader without waiting for close or destroy',{timeout:60000},async () => {
+  const gate=deferred(),assets=appearanceCase({dependency:'base',gate:gate.promise});
+  const c=viewCase({hero:{appearanceOptions:assets.appearanceOptions}});c.view.setActive(true);const task=c.view.updateAppearance();
+  await until(() => assets.loaders[0]?.prepares===1,'loader preparing the base look',20000);
+  gate.reject(Error('controlled base failure'));assert.equal(await task,false);
+  assert.equal(assets.loaders[0].disposed,1,'released by the failure itself');c.view.destroy();
+});
+test('G8L-211 P3 aborting the signal itself disposes a loader whose Worker is still preparing',{timeout:60000},async () => {
+  const gate=deferred(),assets=appearanceCase({dependency:'base',gate:gate.promise}),abort=new AbortController();
+  const task=prepareOdinA0Appearance({...look},{...assets.appearanceOptions,signal:abort.signal});task.catch(() => {});
+  await until(() => assets.loaders[0]?.prepares===1,'loader preparing the base look',20000);
+  abort.abort();assert.equal(assets.loaders[0].disposed,1);gate.resolve();await assert.rejects(task);
+});
+// Expected: #568 role/kind equality; an offhand weapon (assetKind weapon) is never drawn as a shield (odin-a0-appearance.mjs comment above the guard).
+test('G8L-211 P1 an offhand weapon keeps the showcase instead of drawing as a shield',{timeout:60000},async () => {
+  const assets=appearanceCase({equipment:true}),equipped={...look,hair:0,weapon:2,shield:1};
+  const offhand={lookAsset:(kind,value,options) => kind==='shield'?{...assets.api.lookAsset(kind,value,options),assetKind:'weapon'}:assets.api.lookAsset(kind,value,options)};
+  const control=await prepareOdinA0Appearance(equipped,{...assets.appearanceOptions,lookApi:async () => assets.api});
+  assert.ok(control.parts.some(part => part.role==='shield'),'control: a real shield is composed');control.dispose();
+  await assert.rejects(prepareOdinA0Appearance(equipped,{...assets.appearanceOptions,lookApi:async () => offhand}),/offhand raw composition unavailable/);
+  assert.throws(() => odinRawParts(equipped,assets.store.root,offhand),/offhand raw composition unavailable/);
+  assert.equal(assets.loaders.length,1,'the rejected look built no second loader');
+});
+// H13: the shell replaces its canvas (resize / context loss): the next frame draws into the new context with a fresh actor.
+test('G8L-211 H13 a new canvas context gets its own actor and the old one is destroyed',{timeout:60000},async () => {
+  const created=[],c=viewCase({hero:{prepare:async () => ready104('one'),createActor:({ctx}) => {
+    const actor={ctx,draws:0,destroyed:0,prepare:async () => {},draw(){this.draws++;return true;},destroy(){this.destroyed++;}};created.push(actor);return actor;}}});
+  c.view.setActive(true);assert.equal(await c.view.updateAppearance(),true);
+  const first={},second={};c.draw(first);c.draw(second);c.draw(second);
+  assert.equal(created.length,2);assert.equal(created[0].ctx,first);assert.equal(created[1].ctx,second);
+  assert.equal(created[0].destroyed,1);assert.equal(created[0].draws,1,'the old context is not drawn into again');assert.equal(created[1].draws,2);c.view.destroy();
+});
+// L2: destroy is final. Reset alone would let the same view prepare again on the next open.
+test('G8L-211 L2 a destroyed view never prepares or paints A0 again',{timeout:60000},async () => {
+  let prepares=0,draws=0;
+  const c=viewCase({hero:{prepare:async () => {prepares++;return ready104('one');},createActor:() => ({...stubActor(),draw:() => {draws++;return true;}})}});
+  c.view.setActive(true);assert.equal(await c.view.updateAppearance(),true);c.draw();assert.equal(draws,1);
+  c.view.destroy();c.view.setActive(true);assert.equal(await c.view.updateAppearance(),false);c.draw();
+  assert.equal(prepares,1,'no preparation after destroy');assert.equal(draws,1,'no paint after destroy');
+});
+// N3: same open, new identity before the module arrives. Close/destroy are covered by the serial; only reset can drop these.
+test('G8L-211 N3 an identity change drops the cues buffered for the old identity before the A0 module arrives',{timeout:60000},async () => {
+  const gate=deferred(),paints=[];
+  const c=viewCase({view:{loadHero:() => gate.promise.then(() => odinA0)},hero:{prepare:async () => ready104('one'),createActor:() => ({...stubActor(),draw:state => {paints.push(state);return true;}})}});
+  c.view.setActive(true);c.strike(1);c.state.session='two';c.draw();
+  gate.resolve();assert.equal(await c.view.updateAppearance(),true);c.draw();
+  assert.equal(paints.at(-1).action,0,'the new identity must not replay the old identity\'s attack');c.view.destroy();
+  const keep=viewCase({view:{loadHero:() => gate.promise.then(() => odinA0)},hero:{prepare:async () => ready104('one'),createActor:() => ({...stubActor(),draw:state => {paints.push(state);return true;}})}});
+  keep.view.setActive(true);keep.strike(1);assert.equal(await keep.view.updateAppearance(),true);keep.draw();
+  assert.equal(paints.at(-1).action,40,'control: without an identity change the buffered cue is replayed');keep.view.destroy();
+});
+// N4: a stuck import must not grow the buffer. Expected: 64 newest cues survive (odin-combat-view.mjs buffer rule).
+test('G8L-211 N4 cues buffered while the A0 module is pending keep only the newest 64',{timeout:60000},async () => {
+  const gate=deferred(),heard=[],delivered=[];
+  const module={createOdinA0Hero:() => ({onCue:cue => {heard.push(cue);},reset(){},destroy(){},refresh:async () => true,draw:() => false})};
+  const c=viewCase({view:{loadHero:() => gate.promise.then(() => module)},hero:{}});
+  c.timeline.subscribe(cue => delivered.push(cue));c.view.setActive(true);
+  c.strike(...Array.from({length:80},(_,n) => n+1));
+  assert.ok(delivered.length>64,'control: more cues than the buffer holds were accepted');
+  gate.resolve();assert.equal(await c.view.updateAppearance(),true);
+  assert.equal(heard.length,64);assert.deepEqual(heard,delivered.slice(-64),'oldest dropped, newest kept in order');c.view.destroy();
+});

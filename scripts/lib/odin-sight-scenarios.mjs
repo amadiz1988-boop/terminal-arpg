@@ -3,6 +3,9 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {mob, self} from './odin-sight-browser.mjs';
+import {GUARD_SCENARIOS} from './odin-sight-guard-scenarios.mjs';
+import {INTENT_SCENARIOS} from './odin-sight-intent-scenarios.mjs';
+import {LIFECYCLE_SCENARIOS} from './odin-sight-lifecycle-scenarios.mjs';
 import {PERF_SCENARIOS} from './odin-sight-perf-scenarios.mjs';
 
 const contract = JSON.parse(readFileSync(new URL('../../docs/g211/native-contract/persistent_agent_commands.json', import.meta.url), 'utf8'));
@@ -390,7 +393,7 @@ export const SCENARIOS = [
     await s.waitPosts(1);
     assert.equal(s.posts[0].on, true);
   }},
-  {name: 'closed during the disconnect: the reconnect neither reopens nor sends', deps: 'disconnect:then-close', async run(s) {
+  {name: 'closed during the disconnect: the reconnect does not reopen, and tells a Native that is still on once', deps: 'disconnect:then-close', async run(s) {
     await s.openEye();
     s.setAutoFull(false);
     s.dropStream();
@@ -403,6 +406,10 @@ export const SCENARIOS = [
     assert.equal(await s.isOpen(), false);
     assert.equal((await s.diag()).session, false);
     assert.equal(s.sentCount(true), 1);
+    await s.until('off sent', () => s.sentCount(false) === 1);
+    s.full({on: true});
+    await s.settled();
+    assert.equal(s.sentCount(false), 1, 'once');
   }},
   {name: 'another page taking over the stream ends the session and its hold', deps: 'disconnect:taken', async run(s) {
     await s.click();
@@ -474,8 +481,7 @@ export const SCENARIOS = [
     assert.deepEqual(s.requests.filter(r => /odin-sight-link|rift-viewer/.test(r.path)), []);
     assert.equal(await s.diag(), null);
     assert.equal(s.posts.length, 0);
-    const closed = await s.evaluate(() => { const v = globalThis.roOdinSight.view(0); return {open: v.open, frozen: Object.isFrozen(v), n: v.entities.length}; });
-    assert.deepEqual(closed, {open: false, frozen: true, n: 0});
+    assert.equal(await s.evaluate(() => globalThis.roOdinSight.view(0) === undefined), true, 'no view object either');
     const window = await s.probe();
     assert.equal(window.eyeLive, 0);
     await s.until('other frames pass', async () => (await s.probe()).otherCalls >= window.otherCalls + 20);
@@ -507,7 +513,7 @@ export const SCENARIOS = [
     assert.equal(await s.isOpen(), false);
     await linkDead(s);
     assert.equal(await s.notice(), '角色目前不在地圖上，無法打開奧丁之眼');
-    assert.equal(await s.evaluate(() => localStorage.getItem('ghostIsland.odinEye.open')), '0');
+    assert.equal(await s.evaluate(() => localStorage.getItem('ghostIsland.odinEye.open')), '1', 'only the player clears the intent');
     s.eye(false);
     await s.settled();
     assert.equal(s.posts.length, 1);
@@ -519,6 +525,7 @@ export const SCENARIOS = [
     await s.until('closed', async () => (await s.eyeState()).open === false);
     assert.equal(await s.isOpen(), false);
     assert.equal((await s.diag()).wanted, false);
+    assert.equal(s.posts.length, 1, 'a refusal is an answer: no retry');
     await s.click();
     await s.waitPosts(2);
     assert.equal(s.posts[1].on, true);
@@ -549,22 +556,27 @@ export const SCENARIOS = [
     await s.settled();
     assert.equal((await s.diag()).wanted, true);
   }},
-  {name: 'M51 Native eye off closes locally and tells Native nothing', deps: 'eye:later', async run(s) {
+  {name: 'M51 Native eye off closes the picture and asks Native once, never an off', deps: 'eye:later', async run(s) {
     await s.openEye([mob(100)]);
     s.eye(false);
-    await s.until('closed', async () => (await s.eyeState()).open === false);
-    assert.equal(await s.isOpen(), false);
-    await linkDead(s);
+    await s.until('picture closed', async () => (await s.isOpen()) === false);
+    assert.equal((await s.view()).open, false);
+    assert.deepEqual((await s.view()).ids, []);
+    await s.waitPosts(2);
+    assert.equal(s.posts[1].on, true);
     await s.settled();
-    assert.equal(s.posts.length, 1);
+    assert.equal(s.posts.length, 2);
   }},
-  {name: 'Native end frame closes locally and tells Native nothing', deps: 'base:end', async run(s) {
+  {name: 'Native end frame closes the picture and asks Native once, never an off', deps: 'base:end', async run(s) {
     await s.openEye();
     s.end(1, 'GONE');
-    await s.until('closed', async () => (await s.eyeState()).open === false);
-    assert.equal(await s.isOpen(), false);
+    await s.until('picture closed', async () => (await s.isOpen()) === false);
+    assert.equal((await s.view()).open, false);
+    await s.waitPosts(2);
+    assert.equal(s.posts[1].on, true);
+    s.eye(false);
     await s.settled();
-    assert.equal(s.posts.length, 1);
+    assert.equal(s.posts.length, 2, 'the eye off behind the end frame asks nothing more');
   }},
   {name: 'an eye off older than the latest on does not close it', deps: 'eye:reordered', clock: true, async run(s) {
     await clockAhead(s);
@@ -585,16 +597,24 @@ export const SCENARIOS = [
     await s.waitPosts(3);
     s.eye(true); // The first on's value again, now after the new on left.
     await s.waitOpen();
-    s.eye(false); // The off, with the new on not answered yet.
+    s.eye(false); // The off, with the new on not answered yet: the picture follows Native, and the player's on stands.
     await s.settled();
-    assert.equal(await s.isOpen(), true);
+    assert.equal(await s.isOpen(), false);
+    assert.equal((await s.diag()).wanted, true);
+    await s.page.clock.runFor(500);
+    await s.settled();
+    assert.equal(s.posts.length, 3, 'the on already out answers this off: no new request');
     s.receipt(s.posts[2]);
     s.eye(true);
     s.base(0);
+    await s.waitOpen();
     await s.settled();
-    assert.equal(await s.isOpen(), true);
-    s.eye(false); // After the receipt it is real.
-    await s.until('closed', async () => (await s.eyeState()).open === false);
+    s.eye(false); // After the receipt it is real: Native's state, and the intent asks again.
+    await s.until('picture closed', async () => (await s.isOpen()) === false);
+    await s.page.clock.runFor(500);
+    await s.waitPosts(4);
+    assert.equal(s.posts[3].on, true);
+    assert.equal((await s.diag()).wanted, true);
   }},
   // --- M58 full; §6-1.
   {name: 'section6-1 full without eye changes nothing, open or waiting', deps: 'full:missing-eye', async run(s) {
@@ -732,5 +752,8 @@ export const SCENARIOS = [
     await s.waitOpen();
     await s.until('scene active', async () => (await s.probe()).sceneActive);
   }},
+  ...LIFECYCLE_SCENARIOS,
+  ...INTENT_SCENARIOS,
+  ...GUARD_SCENARIOS,
   ...PERF_SCENARIOS,
 ];

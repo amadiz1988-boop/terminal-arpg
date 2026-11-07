@@ -364,3 +364,62 @@ test('retired server modules are REMOVE but deleted maintenance tools are not de
   assert.equal(result.rows.find(row => row[2] === 'ops/ro-stack/worker.mjs')?.[0], 'REMOVE');
   assert.equal(result.rows.find(row => row[2] === 'ops/ro-stack/retired-tool.mjs')?.[0], 'TOOL');
 });
+
+test('provenance property keys naming docs paths are not reads, including the real generated act data', {timeout:90_000}, t => {
+  const f = fixture(t);
+  const generated = 'ops/ro-stack/dashboard/combat-act-data.generated.mjs';
+  f.write(generated, fs.readFileSync(path.join(root, generated)));
+  f.write('ops/ro-stack/worker.mjs', "import {COMBAT_ACT_DATA} from './dashboard/combat-act-data.generated.mjs';\nexport const SOURCE = Object.freeze({source:{'docs/ro-asset-index/layer-act-sounds.json':'abc', \"docs\\\\ro-asset-index\\\\weapon-action.json\":'def'}});\nexport const data = COMBAT_ACT_DATA;\n");
+  const result = run(f.repo, f.commit(), f.base);
+  assert.equal(result.status, 0, 'provenance key refused as a read: ' + result.stderr);
+  assert.equal(result.rows.find(row => row[2] === generated)?.[0], 'SERVER');
+  assert.equal(result.rows.some(row => row[2].startsWith('docs/ro-asset-index/layer-act')), false, 'a provenance key was inventoried as a runtime doc');
+});
+
+test('strings that merely resemble a docs path are not docs reads', {timeout:90_000}, t => {
+  const f = fixture(t);
+  f.write('ops/ro-stack/worker.mjs', "export const names = ['mydocs/a.json', 'docs-extra/b.json', 'ops/docsx', 'my-docs'];\n");
+  const result = run(f.repo, f.commit(), f.base);
+  assert.equal(result.status, 0, 'docs lookalike refused: ' + result.stderr);
+});
+
+test('docs json loaded by import() or require() is a graph edge, not an unregistered read', {timeout:90_000}, t => {
+  const f = fixture(t);
+  f.write('ops/ro-stack/worker.mjs', "export const lazy = () => import('../../docs/ro-asset-index/equipment.json', {with:{type:'json'}});\nexport const legacy = () => require('../../docs/ro-asset-index/items.json');\n");
+  const result = run(f.repo, f.commit(), f.base);
+  assert.equal(result.status, 0, 'docs import()/require() refused: ' + result.stderr);
+});
+
+test('the registry module is scanned for raw docs reads outside its declaration', {timeout:90_000}, t => {
+  const f = fixture(t);
+  f.write('ops/ro-stack/gacha-media.mjs', fs.readFileSync(path.join(root, 'ops/ro-stack/gacha-media.mjs'), 'utf8') + "\nexport const stray = () => fetch('docs/ro-asset-index/stray.json');\n");
+  const result = run(f.repo, f.commit(), f.base);
+  assert.notEqual(result.status, 0, 'raw docs read inside the registry module was admitted');
+  assert.ok(result.stderr.includes('UNREGISTERED_RUNTIME_DOC: ops/ro-stack/gacha-media.mjs -> docs/ro-asset-index/stray.json'), result.stderr);
+});
+
+test('docs paths as fetch or fs arguments, values or elements still refuse the manifest', {timeout:90_000}, t => {
+  const rows = [
+    ['fetch argument', "export const load = () => fetch('docs/ro-asset-index/layer-act-sounds.json');\n", 'docs/ro-asset-index/layer-act-sounds.json'],
+    ['readFile argument', "import {readFile} from 'node:fs/promises';\nexport const load = () => readFile('../../docs/ro-asset-index/layer-act-sounds.json', 'utf8');\n", '../../docs/ro-asset-index/layer-act-sounds.json'],
+    ['property value beside a key', "export const x = {'docs/ro-asset-index/key.json':'docs/ro-asset-index/weapon-action.json'};\n", 'docs/ro-asset-index/weapon-action.json'],
+    ['key does not launder a read of the same path', "const x = {'docs/ro-asset-index/same.json':'hash'};\nexport const load = () => fetch('docs/ro-asset-index/same.json', x);\n", 'docs/ro-asset-index/same.json'],
+    ['array element', "export const list = ['docs/ro-asset-index/mob-act-sounds.json'];\n", 'docs/ro-asset-index/mob-act-sounds.json'],
+    ['backslash path', "export const load = () => fetch('docs\\\\ro-asset-index\\\\back.json');\n", 'docs\\ro-asset-index\\back.json'],
+    ['computed concatenation', "export const load = () => fetch('docs/' + 'ro-asset-index/joined.json');\n", 'docs/ro-asset-index/joined.json'],
+    ['registered doc by raw literal still bypasses the registry', "import {readFile} from 'node:fs/promises';\nexport const load = () => readFile('../../docs/project-control/canonical-test-fixtures.json', 'utf8');\n", '../../docs/project-control/canonical-test-fixtures.json'],
+    ['second argument of import()', "export const load = () => import('node:fs', 'docs/ro-asset-index/second.json');\n", 'docs/ro-asset-index/second.json'],
+    ['second argument of require()', "export const load = () => require('node:fs', 'docs/ro-asset-index/second.json');\n", 'docs/ro-asset-index/second.json'],
+    ['bare docs segment',"export const dir = 'docs';\n", 'docs'],
+    ['nested docs segment', "export const p = 'ops/docs/nested.json';\n", 'ops/docs/nested.json'],
+    ['class field named by a docs path is not an object key', "export class A { 'docs/ro-asset-index/field.json' = 1; }\n", 'docs/ro-asset-index/field.json'],
+  ];
+  for (const [name, source, shown] of rows) {
+    const f = fixture(t);
+    f.write('ops/ro-stack/worker.mjs', source);
+    const result = run(f.repo, f.commit(), f.base);
+    assert.notEqual(result.status, 0, name + ': docs read admitted');
+    assert.ok(result.stderr.includes('UNREGISTERED_RUNTIME_DOC: ops/ro-stack/worker.mjs -> ' + shown), name + ': ' + result.stderr);
+    assert.equal(result.stdout, '', name + ': a rejected graph must not publish a partial manifest');
+  }
+});

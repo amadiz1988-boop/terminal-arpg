@@ -137,3 +137,40 @@ rescue-state 回應包含 charId、accountId、online、state（PA）、live、c
 ```
 
 範例省略 itemIdentity 等欄位。
+
+## 真人角色生命週期（G8L-211）
+
+把常駐的真人角色放回 DB（unload），之後再恢復常駐（reload）。與 `/api/admin/test-fixture/*` 分開：不讀 `is_test`、不經 GM allowlist，GM fixture 對真人仍拒絕。
+
+| 操作 | 路徑 | 方法 | Native 動作 |
+| --- | --- | --- | --- |
+| 下線放回 DB | /api/admin/characters/:charId/unload | POST | admin_character_unload |
+| 恢復常駐 | /api/admin/characters/:charId/reload | POST | admin_character_reload |
+| 結果 | /api/admin/characters/:charId/lifecycle-commands/:requestId | GET | 指令狀態＋角色 readback |
+
+本文只收 `{"accountId":2000102,"requestId":"<UUID，可省略>"}`，其他欄位 422。`accountId` 必填，與角色不符回 403 `account_mismatch`。
+
+條件：unload 要 `SERVER_AGENT` 擁有、`runtime_state=ACTIVE`、`agent_enabled=1`、`online=1`、`resident=1`，否則 409 `resident_character_required`；有玩家開著可見頁面回 409 `character_being_watched`（拒絕不踢，隱藏分頁不算）；查不到觀看者一律 503 `viewer_registry_unavailable`。reload 要 `agent_enabled=0`、`online=0`、`resident=0`，否則 409 `unloaded_character_required`。同角色有未完成指令回 409 `command_pending`。
+
+unload 排隊前先把 char／inventory／cart_inventory／skill／persistent_agent_state 寫到 `.local/ro-stack/admin-rescue/backups/<charId>/<requestId>.json`（`admin-rescue-backup-v1`），失敗回 503 `BACKUP_FAILED`，不排隊。audit 寫 `web_admin_quarantine_recovery_events`（ADMITTED／QUEUED／拒絕原因），寫不進去回 503 `admin_character_unavailable`，不排隊；Native 另寫 `persistent_agent_rollout_event`（`ADMIN_CHARACTER_COMMAND`）記執行結果。
+
+回 202 只代表已排隊。GET 的 `state`：`UNLOADED` 要 CONFIRMED 且離線、非常駐、`agent_enabled=0`；`RELOADED` 要 CONFIRMED 且上線、常駐、`agent_enabled=1`；Native 拒絕時 `FAILED`＋`reasonCode`；其餘 `PENDING`。掛機意圖留在 `persistent_agent_state`，`afterState.agentMode／targetMap` 可對照。
+
+```text
+node ops/ro-stack/admin-character-lifecycle-cli.mjs unload --char-id <id> --account-id <id>
+node ops/ro-stack/admin-character-lifecycle-cli.mjs reload --char-id <id> --account-id <id>
+node ops/ro-stack/admin-character-lifecycle-cli.mjs status --char-id <id> --request-id <uuid>
+```
+
+CLI 一次只發一個請求（不輪詢），走 127.0.0.1:`RO_DASHBOARD_PORT`（預設 8788）與 `RO_LOCAL_ADMIN_TOKEN`。已知限制：reload 的狀態更新成功但載入失敗時，角色會是 `agent_enabled=1` 且沒有 runtime，再送 reload 被拒，要等 map 重啟依意圖載回（與 fixture_reload 相同）。
+
+### 部署後驗收與玩家呈現
+
+先部署 Native，再部署 Web。**先用已核實 is_test=1 的角色走上列新 `/api/admin/characters/:charId/unload|reload` 路由**，不是舊 `/api/admin/test-fixture/*`（舊路由會清掛機意圖，不能驗證本功能）。先備妥 resident、fd=0、account 相符、沒有可見觀看者與未完成指令的角色，記錄 agent_mode／target_map／target_rules。
+
+1. unload 後手動查結果為 UNLOADED，核對 `char.online=0`、runtime 移除、備份五組角色列存在、Web／Native audit；重送同 UUID 應增加 REPLAY audit、不重複備份／排隊。
+2. 下線期間再打開該角色的玩家頁，記錄實際文字與可操作項目；不把按「進入遊戲」當作已恢復常駐的證據。
+3. reload 後手動查結果為 RELOADED，核對 resident 與原掛機意圖／實際掛機恢復；account 不符、無 admin 身分、非常駐、正在觀看等反向條件仍拒絕。
+4. is_test 新路徑全部過關後，才由中控依真人授權與備份／audit 條件選真人重做同一流程；舊 GM fixture 對真人仍須 403。
+
+**讀碼確認的呈現（未實機，不是新增 UI）**：角色仍留在選角列表，進入按鈕不依 online／resident 停用。新開遊戲頁尚無 Native 行為時，提示「正在讀取角色即時狀態」，開始／停止掛機停用，頂部狀態隱藏；不是固定顯示「離線」或「已卸載」（`dashboard.mjs:5390`、`dashboard/app.js:7916,8118,8622`、`dashboard/state-delta.js:780-800`）。原有頁面收到 gone 會保留先前行為（`dashboard/state-delta.js:368`），可能仍有舊狀態；`not_resident` 的原因文字是「角色目前不在線上，請稍後再試」，只有走到該原因分支才顯示。以上各情境都須在 is_test 階段實測，未證明整頁所有操作都被禁止，也不代表玩家可以自行 reload。

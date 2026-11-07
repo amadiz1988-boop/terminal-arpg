@@ -8,6 +8,8 @@ const codeFile = p => /\.(?:mjs|cjs|js)$/.test(p);
 const relative = (from, spec) => path.posix.normalize(path.posix.join(path.posix.dirname(from), spec));
 const docLiteral = value => /(?:^|\/)docs(?:\/|$)/.test(value.replaceAll('\\', '/'));
 const literal = node => node && ts.isStringLiteralLike(node) ? node.text : null;
+// An object-literal key is provenance metadata (e.g. a source-hash map); it names no file to read.
+const isPropertyKey = node => ts.isPropertyAssignment(node.parent) && node.parent.name === node;
 function staticString(node) {
   if (!node) return null;
   if (literal(node) !== null || ts.isTemplateHead(node) || ts.isTemplateMiddle(node) || ts.isTemplateTail(node)) return node.text;
@@ -260,7 +262,7 @@ export function runtimeFiles(paths, read, {validateReads = true, registryText} =
         if (!registry?.entries.has(key)) throw Error(`UNREGISTERED_RUNTIME_DOC: ${from} -> ${key ?? 'computed registry key'}`);
       }
       const value = staticString(node);
-      if (value !== null && docLiteral(value)) {
+      if (value !== null && docLiteral(value) && !isPropertyKey(node)) {
         const parent = node.parent;
         const imported = ((ts.isImportDeclaration(parent) || ts.isExportDeclaration(parent)) && parent.moduleSpecifier === node) ||
           ts.isCallExpression(parent) && (parent.expression.kind === ts.SyntaxKind.ImportKeyword ||

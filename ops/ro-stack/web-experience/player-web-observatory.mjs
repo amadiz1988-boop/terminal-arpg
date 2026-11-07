@@ -2,7 +2,7 @@ const DOMAINS = Object.freeze([
   'ROUTE_NAVIGATION', 'HTTP_API', 'SSE', 'POLLING', 'MINIMAP',
   'COMBAT_PRESENTATION', 'INVENTORY', 'FARM_STATUS', 'QUEST_UI',
   'ASSET_LOADING', 'BROWSER_RENDER_HEALTH', 'CORE_WEB_VITALS',
-  'JS_RUNTIME_ERRORS', 'MAIN_THREAD_UI_STALL',
+  'JS_RUNTIME_ERRORS', 'MAIN_THREAD_UI_STALL', 'ODIN_SIGHT',
 ]);
 const SEVERITIES = Object.freeze(['NORMAL', 'ELEVATED', 'DEGRADED', 'SEVERE', 'RECOVERED']);
 const MAX_CONTEXT_KEYS = 12;
@@ -22,10 +22,14 @@ export const METRIC_CATALOG = Object.freeze({
   FARM_STATUS: ['projection_freshness_ms', 'delivery_delay_ms', 'ui_update_ms', 'stale_state'],
   QUEST_UI: ['load_ms', 'event_delivery_ms', 'render_ms', 'error'],
   ASSET_LOADING: ['resource_load_ms', 'resource_failure', 'decode_failure'],
-  BROWSER_RENDER_HEALTH: ['frame_interval_ms', 'long_frame_count', 'frame_p50_ms', 'frame_p95_ms', 'frame_p99_ms', 'frame_max_ms'],
+  BROWSER_RENDER_HEALTH: ['frame_interval_ms', 'long_frame_count', 'frame_p50_ms', 'frame_p95_ms', 'frame_p99_ms', 'frame_max_ms',
+    'combat_cue_failed', 'combat_cue_late',
+    'odin_fx_asset_cap', 'odin_fx_asset_load', 'odin_fx_asset_load_exhausted', 'odin_fx_asset_load_timeout', 'odin_fx_context_lost', 'odin_fx_evict', 'odin_fx_frame_error', 'odin_fx_layer_cap',
+    'odin_fx_missing_asset', 'odin_fx_missing_str', 'odin_fx_secondary_position_required', 'odin_fx_str_binding', 'odin_fx_texture', 'odin_fx_texture_budget', 'odin_fx_texture_cap', 'odin_fx_undefined_effect', 'odin_fx_webgl2'],
   CORE_WEB_VITALS: ['lcp_ms', 'inp_ms', 'cls', 'fcp_ms', 'ttfb_ms'],
   JS_RUNTIME_ERRORS: ['window_error', 'unhandled_rejection'],
   MAIN_THREAD_UI_STALL: ['long_task_ms', 'stall_gap_ms'],
+  ODIN_SIGHT: ['hold_dropped', 'hold_oversize', 'hold_expired', 'link_load_failed', 'request_gave_up'],
 });
 export const EVENT_SCHEMA = Object.freeze({
   kind: 'WEB_OBSERVABILITY', required: ['timestamp', 'sessionId', 'route', 'domain', 'metric', 'value', 'unit', 'visibility'],

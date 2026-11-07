@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createRequire} from 'node:module';
+import {createPlayerWebObservatory} from '../../ops/ro-stack/web-experience/player-web-observatory.mjs';
 import {createFixture} from '../world-tree-browser-fixture.mjs';
 
 const dash = new URL('../../ops/ro-stack/dashboard/', import.meta.url);
@@ -113,6 +114,7 @@ const probe = () => {
     get: () => sight,
     set(value) { sight = Object.freeze({...value, tick(t) {
       state.frameTicks += 1; work.ticks += 1;
+      if (state.throwTick) throw Error('lane failure');
       if (t === lastTick) work.repeatTicks += 1;
       lastTick = t;
       return within('frame', () => value.tick(t));
@@ -155,17 +157,20 @@ const probe = () => {
 };
 
 // transformAsset(path, source) rewrites a served file in memory: the mutants never touch the tree.
-export async function openSightPage({storedOpen = false, sendFull = true, eyeInFull = {on:false}, refuse = null, transformAsset, countWork = false, clock = false, viewport = {width:1440,height:900}} = {}) {
+export async function openSightPage({storedOpen = false, sendFull = true, eyeInFull = {on:false}, refuse = null, transformAsset, countWork = false, clock = false, telemetry = false, viewport = {width:1440,height:900}} = {}) {
   const fixture = createFixture({realPage:{index:readFileSync(new URL('index.html',dash),'utf8'),
     registry:readFileSync(new URL('world-tree/registry.generated.mjs',dash),'utf8')},
     publicRoot:process.env.QA_G6B_PUBLIC_ROOT});
   const serve = fixture.server.listeners('request')[0];
   fixture.server.removeAllListeners('request');
-  const viewers = new Set(), posts = [], requests = [];
+  const viewers = new Set(), posts = [], requests = [], received = [];
+  // Not a copy of the receiver's rules: the real observatory behind the page's upload route.
+  const observatory = telemetry ? createPlayerWebObservatory({}) : null;
   let seq = 0, streams = 0, epoch = 'sight-e1', marker = 0, autoFull = sendFull, nextEye = eyeInFull, refuseNext = refuse;
   const fields = extra => ({rev:40,map:'prt_fild08',x:170,y:375,owner:'SERVER_AGENT',resident:true,phase:'IDLE',mode:'PERSISTENT_IDLE',job:0,lv:[10,10],hp:[100,100],sp:[50,50],...extra});
   const write = (name, row) => { for (const res of viewers) res.write(`event: ${name}\ndata: ${JSON.stringify(row)}\n\n`); };
   const fullRow = eye => ({cid:9,epoch,seq:++seq,f:fields(eye === undefined ? {} : {eye})});
+  const sightRow = row => ({type:'sight',characterId:9,v:1,t:'sight',cid:9,aid:3,epoch:'s-e1',ts:Date.now(),lost:0,...row});
   const json = (res, body, status = 200) => { res.writeHead(status, {'content-type':'application/json'}); res.end(JSON.stringify(body)); };
   fixture.server.on('request', async (req, res) => {
     const p = new URL(req.url, 'http://fixture').pathname;
@@ -180,6 +185,13 @@ export async function openSightPage({storedOpen = false, sendFull = true, eyeInF
       else res.write(': waiting\n\n');
       return;
     }
+    if (telemetry && p === '/api/web-experience/telemetry' && req.method === 'POST') {
+      let body = '';
+      for await (const chunk of req) body += chunk;
+      const events = JSON.parse(body).events;
+      observatory.ingestBatch(events).forEach((result, index) => received.push({domain:events[index].domain, metric:events[index].metric, result}));
+      return json(res, {ok:true}, 202);
+    }
     if (p === COMMANDS && req.method === 'POST') {
       let body = '';
       for await (const chunk of req) body += chunk;
@@ -188,6 +200,7 @@ export async function openSightPage({storedOpen = false, sendFull = true, eyeInF
         posts.push(data);
         const refusal = refuseNext;
         refuseNext = null;
+        if (refusal?.wait) await refusal.wait;
         if (refusal) return json(res, refusal.body, refusal.status);
         return json(res, {command:{commandId:data.commandId,charId:9,seq:posts.length,action:'odin_eye',status:'QUEUED'}}, 202);
       }
@@ -215,6 +228,8 @@ export async function openSightPage({storedOpen = false, sendFull = true, eyeInF
   await page.addInitScript(probe);
   if (storedOpen) await page.addInitScript(() => localStorage.setItem('ghostIsland.odinEye.open', '1'));
   if (clock) await page.clock.install();
+  // Whether this page may upload at all is the server's answer to a login; the upload itself stays real.
+  if (telemetry) await page.addInitScript(() => Object.defineProperty(globalThis, '__webExperienceTelemetryConfig', {configurable:true, get:() => ({enabled:true,eligible:true}), set() {}}));
 
   const close = async () => {
     await context.close();
@@ -235,7 +250,7 @@ export async function openSightPage({storedOpen = false, sendFull = true, eyeInF
   const evaluate = (...args) => page.evaluate(...args);
   const session = {
     page, posts, requests, errors, close, until, evaluate, origin, fixture,
-    streams: () => streams, viewerCount: () => viewers.size,
+    streams: () => streams, viewerCount: () => viewers.size, telemetry: received, observatory,
     setEpoch(value) { epoch = value; seq = 0; },
     setAutoFull(on, eye) { autoFull = on; if (arguments.length > 1) nextEye = eye; },
     refuseNext(value) { refuseNext = value; },
@@ -248,7 +263,9 @@ export async function openSightPage({storedOpen = false, sendFull = true, eyeInF
       write('command', {characterId:9,command:{commandId:data.commandId,charId:9,seq:1,action:'odin_eye',status,reasonCode,receipt:{eye:{on:data.on},values:{eye:{on:data.on}}}}});
     },
     combat(row) { write('combat', row); },
-    sight(row) { write('sight', {type:'sight',characterId:9,v:1,t:'sight',cid:9,aid:3,epoch:'s-e1',ts:Date.now(),lost:0,...row}); },
+    sight(row) { write('sight', sightRow(row)); },
+    // UTF-8 length of the frame as the page receives it (Date.now() keeps its 13 digits).
+    sightBytes: row => Buffer.byteLength(JSON.stringify(sightRow(row))),
     base(ss = 0, extra = {}) { session.sight({k:'base',ss,why:'OPEN',map:'prt_fild08',self:self(),...extra}); },
     ev(ss, ...ev) { session.sight({k:'ev',ss,ev}); },
     end(ss, why = 'CLOSE') { session.sight({k:'end',ss,why}); },

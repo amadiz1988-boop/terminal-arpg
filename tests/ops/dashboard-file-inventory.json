@@ -1,5 +1,9 @@
 [
   {
+    "path": "admin-character-lifecycle.mjs",
+    "kind": "伺服器專用"
+  },
+  {
     "path": "admin-quarantine-recovery.mjs",
     "kind": "伺服器專用"
   },
@@ -570,6 +574,10 @@
     "kind": "前端需要"
   },
   {
+    "path": "odin-eye-seam.js",
+    "kind": "前端需要"
+  },
+  {
     "path": "odin-eye-text.js",
     "kind": "前端需要"
   },
@@ -595,6 +603,18 @@
   },
   {
     "path": "odin-eye.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-fx-data.generated.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-fx-engine.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-fx-gl.mjs",
     "kind": "前端需要"
   },
   {
