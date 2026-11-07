@@ -2,9 +2,10 @@
 // argv[2] === 'fail': the table cannot be loaded. Prints one JSON line of what it saw.
 import { registerHooks } from 'node:module';
 const unhandled = [];
+let refused = false;
 process.on('unhandledRejection', error => { unhandled.push(String(error?.message ?? error)); });
 if (process.argv[2] === 'fail') registerHooks({resolve(specifier, context, next) {
-  if (specifier.endsWith('odin-skill-tables.generated.js')) throw new Error('table unavailable');
+  if (specifier.endsWith('odin-skill-tables.generated.js')) { refused = true; throw new Error('table unavailable'); }
   return next(specifier, context);
 }});
 const {createOdinSightView} = await import('../../ops/ro-stack/dashboard/odin-sight-view.mjs');
@@ -21,7 +22,7 @@ const out = {atImport:globalThis.roOdinSkillTables !== undefined};
 skill(10);
 out.beforeAnyFrame = globalThis.roOdinSkillTables !== undefined;
 out.cueWithNoTable = frame(20);
-for (let i = 0; i < 200 && !globalThis.roOdinSkillTables; i += 1) await new Promise(resolve => setTimeout(resolve, 10));
+for (let i = 0; i < 200 && !globalThis.roOdinSkillTables && !refused; i += 1) await new Promise(resolve => setTimeout(resolve, 10));
 await new Promise(resolve => setTimeout(resolve, 10));
 out.afterFrame = globalThis.roOdinSkillTables !== undefined;
 skill(1000);
