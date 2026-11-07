@@ -437,6 +437,13 @@ try{
     Require ($x.r.error -notlike '*COMMAND_LINE*') ("ERR $($x.r.error)")
     Require ($x.r.char_launch.exited_at_start -eq $true -and $x.r.char_launch.session -eq -1 -and $x.r.char_launch.parent_pid -eq 0 -and $x.r.char_launch.command_line -eq '') 'RECEIPT'
   }
+  Assert-Case 'start-through-task-does-not-take-the-old-server-for-the-new-one' {
+    # The state entry still names a server that is on its way out; the launcher has published nothing yet.
+    Reset-World;$mock.noop_char=$true
+    . (Join-Path $fx_ops 'char-lifecycle.lib.ps1')
+    $threw=$null;try{Start-ServerTask -Name 'char' -TaskName $fx_taskOf.char -ExePath $fx_exe.char -StatePath $fx_statePath -LogsRoot $fx_logs -TimeoutMilliseconds 300|Out-Null}catch{$threw=$_.Exception.Message}
+    Require ($threw -eq 'CHAR_START_TIMEOUT') "THREW $threw"
+  }
   Assert-Case 'io-retry-waits-out-both-busy-errors' {
     . (Join-Path $fx_ops 'restart-map.lib.ps1')
     foreach($busy in @([UnauthorizedAccessException]::new('denied'),[IO.IOException]::new('in use'),[Exception]::new('wrapped',[IO.IOException]::new('in use')),[Management.Automation.ItemNotFoundException]::new('gone'))){
