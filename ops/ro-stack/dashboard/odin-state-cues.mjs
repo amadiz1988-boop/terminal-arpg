@@ -11,10 +11,13 @@
 //             attackSpeedOf(id): the attacker's attack_speed the caller keeps (default Entity.prototype 300, Renderer/Entity/Entity.js:771) }
 //
 // in for a known entity (Entity.js:119-120 onEntitySpam: the entity exists, so only entity.set(pkt) runs and then aura.load, :285):
-//   kept      statuses, loops, guards, flags (Camouflage ...), vals, virtue and its tint, aura (Aura.isLoaded)
-//   replayed  body, health, effect/opt go through the normal transition from prev (thaw sound, READYFIGHT, tint, attachments),
+//   kept      statuses, loops, guards, flags (Camouflage ...), vals, aura (Aura.isLoaded); virtue and its tint too, only because Native's
+//             in has no virtue field (N4, clif_sight.inc:151; Legacy writes it from the entry packet through the setter, Entity.js:756)
+//   replayed  body, health, effect/opt go through the setter transition from prev (thaw sound, tint, attachments),
 //             lv (in.lv, or the caller's selfLv for the own character), the aura gate (EntityAura.js:66) against the kept flag
-//   absent    a field the packet lacks (N1: body, health; lv) is left alone
+//   pose      the setter's action / animation cues do not survive: set() starts with IDLE and the state field comes after bodyState in the
+//             packet (Renderer/Entity/Entity.js:234,315-323; PacketStructure.js:4664-4686), so in ends on the pose of st, play true
+//   absent    a field the packet lacks (N1: body, health; st; lv) is left alone
 // An entity not in the table starts from initialState().
 // act result: { state, cues, attackSpeed?: { id, value } }. attackSpeed is Legacy's srcEntity.attack_speed write (Entity.js:630); the
 // caller stores it and answers attackSpeedOf with it. Not modelled: a PC with a bow replaces attackMT by the arrow hit time (:661-663),
@@ -24,6 +27,8 @@
 // A field the packet does not carry (undefined) never counts as 0: it leaves that part of the state alone (Native gaps N1, N2).
 
 const WHITE = [1, 1, 1, 1];
+// Renderer/Entity/Entity.js:316 actions[unit.state]
+const POSES = ['IDLE', 'DIE', 'SIT'];
 
 export function initialState() {
   return { body: 0, health: 0, effect: 0, virtue: 0, lv: null, aura: false, visible: true,
@@ -172,8 +177,11 @@ function enter(event, prev, context, tables, scope) {
   if (Number.isInteger(event.body)) cues.push(...bodyCues(next, event.body, tables, actor, assets));
   if (Number.isInteger(event.health)) cues.push(...healthCues(next, event.health, tables, actor, assets));
   if (Number.isInteger(event.opt)) cues.push(...applyEffect(next, event.opt, tables, actor, context, scope, true));
-  cues.push(...auraCues(next, tables, actor, scope));
-  return { state: next, cues };
+  const kept = cues.filter(cue => cue.kind !== 'action' && cue.kind !== 'animation');
+  const pose = Number.isInteger(event.st) ? POSES[event.st] : undefined;
+  if (pose) kept.push({ op: 'set', kind: 'action', actor, key: 'pose:action', action: pose, frame: 0, repeat: event.st !== 1, play: true, draw: true });
+  kept.push(...auraCues(next, tables, actor, scope));
+  return { state: next, cues: kept };
 }
 
 function option(event, prev, context, tables, scope) {
@@ -207,6 +215,8 @@ function status(event, prev, context, tables, scope) {
   const assets = context.assets ?? new Set();
   const cues = [];
   const on = event.on === 1;
+  // these read pkt.state as true / false, everything else compares it with 1 (Entity.js:2016,2971; EntityState.js:91 toggleOpt3)
+  const truthy = Boolean(event.on);
   const name = sc.names[type];
   const base = { actor, source: `sc:${type}` };
 
@@ -228,7 +238,7 @@ function status(event, prev, context, tables, scope) {
   // opt3 tint
   if (sc.tint.includes(type)) {
     const bit = tables.virtue.statuses[type].bit;
-    const mask = on ? next.virtue | bit : next.virtue & ~bit;
+    const mask = truthy ? next.virtue | bit : next.virtue & ~bit;
     if (mask !== next.virtue) {
       next.virtue = mask;
       next.layers.virtue = virtueColor(mask, tables);
@@ -270,11 +280,11 @@ function status(event, prev, context, tables, scope) {
   }
   // Entity.js:2966 processBlockStatus (Kyrie / Auto Guard / Parrying): a falsy state removes
   if (tables.guard.statuses.includes(type)) {
-    if (on && !next.guards.includes(type)) next.guards.push(type);
-    else if (!on) next.guards = next.guards.filter(item => item !== type);
+    if (truthy && !next.guards.includes(type)) next.guards.push(type);
+    else if (!truthy) next.guards = next.guards.filter(item => item !== type);
   }
   // viewer's own Clairvoyance flips every entity's color (Entity.js:2014-2022): the caller re-sends refresh with the new context
-  if (name === 'CLAIRVOYANCE' && actor === context.selfId) cues.push({ ...base, op: 'set', kind: 'intravision', key: 'intravision', value: on, draw: true });
+  if (name === 'CLAIRVOYANCE' && actor === context.selfId) cues.push({ ...base, op: 'set', kind: 'intravision', key: 'intravision', value: truthy, draw: true });
   return { state: next, cues };
 }
 
@@ -289,7 +299,7 @@ function emotion(event, prev, context, tables) {
 
 // Entity.js:706-709: a normal hit (action 0) with zero damage on both hands against a guarded target. prev = the target's state.
 // Entity.js:595-630: no attacker, nothing; the attack actions fix attackMT (packet amo, else the attacker's attack_speed, else 432), cap it at
-// 864 and store it back on the attacker.
+// 864 and store it back on the attacker. A missing left hand counts as 0 (:627).
 function guard(event, prev, context, tables, scope) {
   const g = tables.guard;
   const known = context.known ?? (() => true);
@@ -298,7 +308,8 @@ function guard(event, prev, context, tables, scope) {
   const motion = typeof event.amo === 'number' && event.amo > 0 ? event.amo : own || g.avgAttackSpeed;
   const delayMs = Math.min(motion, g.maxAttackMt);
   const result = { state: prev, cues: [], attackSpeed: { id: event.s, value: delayMs } };
-  if (event.ty !== g.action || event.dmg !== g.damage || event.dmg2 !== g.leftDamage) return result;
+  const left = typeof event.dmg2 === 'number' ? event.dmg2 : 0;
+  if (event.ty !== g.action || event.dmg !== g.damage || left !== g.leftDamage) return result;
   if (prev === null || prev === undefined || prev.guards.length === 0) return result;
   result.cues.push(effectCue({ op: 'start', kind: 'effect', actor: event.t, key: 'guard', source: 'guard', oneShot: true, delayMs }, g.effectId, scope));
   return result;

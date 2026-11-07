@@ -88,6 +88,13 @@ test('Odin state cue data-layer test has both scheduling and explicit registrati
   assert.equal(registry.added.filter(arg => arg === file).length, 1);
 });
 
+test('Odin state cue Legacy differential test has both scheduling and explicit registration', () => {
+  const registry = readNotifyRegistry();
+  const file = 'scripts/test-g211-odin-state-cues-legacy.mjs';
+  assert.equal(stages.flat().filter(arg => arg === file).length, 1);
+  assert.equal(registry.added.filter(arg => arg === file).length, 1);
+});
+
 test('CI wiring fixture expands only the connected real runner, preserving all arguments and outer steps', () => {
   const expanded = stages.map(args => args.join(' ')).join(' && ');
   assert.equal(expandNotifyCommand('node scripts/run-notify-suite.mjs'), expanded);
