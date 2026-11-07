@@ -437,9 +437,15 @@ try{
     Require ($x.r.error -notlike '*COMMAND_LINE*') ("ERR $($x.r.error)")
     Require ($x.r.char_launch.exited_at_start -eq $true -and $x.r.char_launch.session -eq -1 -and $x.r.char_launch.parent_pid -eq 0 -and $x.r.char_launch.command_line -eq '') 'RECEIPT'
   }
-  Assert-Case 'start-through-task-does-not-take-the-old-server-for-the-new-one' {
-    # The state entry still names a server that is on its way out; the launcher has published nothing yet.
-    Reset-World;$mock.noop_char=$true
+  Assert-Case 'start-through-task-does-not-take-the-old-entry-for-the-new-server' {
+    # The launcher has published nothing yet and the state entry still has the old run's log. A process under the old pid is not the new server.
+    Reset-World
+    $keep=$mock.char;[void]$mock.procs.Remove([int]$keep.ProcessId);$mock.noop_char=$true
+    function Start-ScheduledTask {
+      param($TaskName,$ErrorAction)
+      $keep.CreationDate=[datetime]::UtcNow.AddSeconds(1)
+      $mock.procs[[int]$keep.ProcessId]=$keep
+    }
     . (Join-Path $fx_ops 'char-lifecycle.lib.ps1')
     $threw=$null;try{Start-ServerTask -Name 'char' -TaskName $fx_taskOf.char -ExePath $fx_exe.char -StatePath $fx_statePath -LogsRoot $fx_logs -TimeoutMilliseconds 300|Out-Null}catch{$threw=$_.Exception.Message}
     Require ($threw -eq 'CHAR_START_TIMEOUT') "THREW $threw"

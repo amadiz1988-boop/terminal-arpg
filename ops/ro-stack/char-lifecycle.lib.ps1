@@ -291,7 +291,8 @@ function Start-ServerTask {
   # IgnoreNew drops a start while the previous launcher is still finishing.
   Wait-MapCondition -Watch $watch -TimeoutMilliseconds $TimeoutMilliseconds -ErrorCode "${tag}_TASK_NOT_READY" -Probe {(Get-ScheduledTask -TaskName $TaskName -ErrorAction Stop).State -eq 'Ready'}|Out-Null
   if(@(Get-RuntimeProcess -ExePath $ExePath).Count){throw "${tag}_ALREADY_RUNNING"}
-  $old=if(Test-Path -LiteralPath $StatePath){@((Invoke-MapIoRetry -Body {Get-Content -LiteralPath $StatePath -Encoding UTF8 -Raw|ConvertFrom-Json}).processes|Where-Object name -eq $Name)}else{@()}
+  # @() around the if: an if expression unrolls a one-item array, and a lone PSCustomObject has no .Count in PS 5.
+  $old=@(if(Test-Path -LiteralPath $StatePath){(Invoke-MapIoRetry -Body {Get-Content -LiteralPath $StatePath -Encoding UTF8 -Raw|ConvertFrom-Json}).processes|Where-Object name -eq $Name})
   $oldId=if($old.Count -eq 1){[int]$old[0].id}else{0};$oldLog=if($old.Count -eq 1){$old[0].stdout}else{$null}
   $launch=[datetime]::UtcNow
   Start-ScheduledTask -TaskName $TaskName -ErrorAction Stop
