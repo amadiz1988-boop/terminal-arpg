@@ -278,7 +278,7 @@ const mutations = [
     edits: [["      entry.state = 'failed';\n      if (attempts", '      if (attempts']] },
   { name: 'sound-after-texture-check', file: engine,
     test: 'FX an effect whose texture is unknown still schedules its sound',
-    edits: [['if (d.wav) sound(d, startTick + num(d.timeBetweenDupli, 200) * n + num(d.delayWav), choice);', 'if (d.wav && !data.assets?.[norm(`data/texture/${d.file}`)]) continue;\n            if (d.wav) sound(d, startTick + num(d.timeBetweenDupli, 200) * n + num(d.delayWav), choice);']] },
+    edits: [['if (d.wav) sound(d, startTick + num(d.timeBetweenDupli, 200) * n + num(d.delayWav), choice, held);', 'if (d.wav && !data.assets?.[norm(`data/texture/${d.file}`)]) continue;\n            if (d.wav) sound(d, startTick + num(d.timeBetweenDupli, 200) * n + num(d.delayWav), choice, held);']] },
   // MAJOR-6: what reset must restart.
   { name: 'reset-keeps-preloaded', file: engine,
     test: 'FX reopening after many frames preheats again',
@@ -352,7 +352,7 @@ const mutations = [
   // MINOR-2: the sound is not tied to the effect.
   { name: 'sound-tied-to-effect', file: engine,
     test: 'FX audio decode outlives an expired or evicted effect and a failed texture',
-    edits: [['() => enabled() && gen === generation);', '() => enabled() && gen === generation && !instance.dead && now() < instance.end);']] },
+    edits: [['if (!enabled() || (gen !== generation && !(gen + 1 === generation && generation === leftAt))) return false;', 'if (!enabled() || (gen !== generation && !(gen + 1 === generation && generation === leftAt)) || instance.dead || now() >= instance.end) return false;']] },
   // MINOR-3: a closed eye holds no drawing buffer, a never-opened page no context.
   { name: 'context-made-at-mount', file: glFile,
     test: 'FX a page that never opens the eye holds no WebGL2 context',

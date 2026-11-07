@@ -361,7 +361,7 @@ void test('FX hook browser every shader and state mutant dies on real pixels', {
   assert.deepEqual(survivors, []);
 });
 const REPO = fileURLToPath(new URL('../', import.meta.url));
-void test('FX hook every engine, GL and eye mutant dies from a public entry', { timeout: 3000000 }, async () => {
+void test('FX hook every engine, GL and eye mutant dies from a public entry', { timeout: 1800000 }, async () => {
   const scope = scopeDecision({ inputs: HOOK_INPUTS, cwd: REPO });
   if (scope.skip) { console.log(`SKIP_NOT_TOUCHED ${scope.files}`); return; }
   console.log(`MUTATION_TABLE_RUNS ${scope.reason} ${scope.touched.join(' ')}`);

@@ -147,7 +147,8 @@
       const held = damageHolds.has(target);
       if (held && target.sight) return target.map === sightMap ? fxSpot(target.x - sightX * SIGHT_SCALE, target.y - sightY * SIGHT_SCALE) : null;
       const id = held ? NaN : Number(target), seen = sightSelf ? sightEntity(id) : null;
-      if (seen) return fxSpot((seen.x - sightX) * SIGHT_SCALE, (seen.y - sightY) * SIGHT_SCALE);
+      // The entity's own hold follows it here as in projectDamage. Sight's rows carry a stable identity (odin-entities.js:171), so this builds nothing.
+      if (seen) { holdOf(seen); return fxSpot((seen.x - sightX) * SIGHT_SCALE, (seen.y - sightY) * SIGHT_SCALE); }
       const live = safe(source.live), own = positionOf('self'), fromLive = own === null || own === undefined;
       if (!live || !readCell(selfCell, fromLive ? live.playerX : own.x, fromLive ? live.playerY : own.y)) return null;
       const observed = safe(source.observed) !== false;

@@ -9,7 +9,7 @@ const UNIT = { 'data/texture/effect/unit.tga': '/fixture/ring.png' };
 const STEP = 17.5, GROUND = { x: 105, y: 98 };
 const LOOKS = customData({ 800: [ring({ duration: 1e8 })], 801: [ring({ attachedEntity: false, duration: 1e8 })], 802: [ring({ duration: 300, attachedEntity: false, wav: 'effect/a' })], 803: [{ wav: 'effect/b', delayWav: 500 }] }, UNIT);
 function sightPage(mount, extra = {}) {
-  const lane = { map: 'prt_fild08', self: { id: 10, x: 100, y: 100 }, mob: { id: 20, x: 103, y: 102 }, others: [], reads: 0, on: true };
+  const lane = { map: 'prt_fild08', self: { id: 10, x: 100, y: 100 }, mob: { id: 20, x: 103, y: 102, identity: {} }, others: [], reads: 0, on: true };
   const live = { map: 'prt_fild08', playerX: 100, playerY: 100, monsters: null, players: [] };
   const made = hostWith(mount, given => ({ ...given, selfId: () => 10, observed: () => false, live: () => live,
     sight: () => { lane.reads++; return lane.on ? { map: lane.map, selfId: 10, entities: [lane.self, ...(lane.mob ? [lane.mob] : []), ...lane.others], units: [], blocked: false } : null; }, ...extra }), { data: LOOKS });
@@ -135,6 +135,20 @@ export function registerHookSightCases(behavior) {
     h.step(1);
     assert.equal(h.stats().active, 2, 'the same map by name: nothing was left');
     placedAt(c.draws.at(-2), at(3, 2), 'sight holds the monster now');
+  });
+  behavior('FX hook production page: a number kept on a monster follows it through the frames of an effect on it, and the kept copy of an unattached row does not', async mount => {
+    const { h, c, lane, at } = sightPage(mount);
+    const kept = h.eye.projectDamage(20, [0, 0, 0]).held;
+    h.eye.effect(801, 20, h.now(), false, persistent(h));
+    h.eye.effect(800, 20, h.now(), false, persistent(h));
+    await settled(); h.step(1);
+    lane.mob = { id: 20, x: 105, y: 102, identity: lane.mob.identity };
+    c.draws.length = 0;
+    h.step(1);
+    placedAt(c.draws[0], at(3, 2), 'the unattached row stays');
+    placedAt(c.draws[1], at(5, 2), 'the attached one follows');
+    const number = h.eye.projectDamage(kept, [0, 0, 0]);
+    close(number.x / 2, at(5, 2).x, 'Damage.js:346: the number keeps its entity');
   });
   behavior('FX hook production page: a lane that names no self places nothing by its own table', async mount => {
     const view = { map: 'prt_fild08', selfId: 10, entities: [{ id: 20, x: 110, y: 110 }], units: [], blocked: false };
