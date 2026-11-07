@@ -197,6 +197,14 @@ try{
     Require ($e.id -eq (Get-Live 'login')[0].ProcessId) 'STATE_NOT_CREATED'
     $b=Read-BootResult 'login'
     Require ($b.status -eq 'READY' -and $b.pid -eq $e.id) ('BOOT_RESULT '+$b.status)
+    Require ($mock.childWaits -ge 1) 'LAUNCHER_DID_NOT_STAY_WITH_CHILD'
+  }
+  Assert-Case 'boot-login-creates-missing-logs-directory' {
+    Reset-World;Set-Down 'login';$mock.launchSession=0
+    Remove-Item -LiteralPath $fx_logs -Recurse -Force
+    Run-Launcher 'login' ''
+    Require ($mock.exitCodes.login -eq 0) ('RC '+$mock.exitCodes.login)
+    Require ((Read-BootResult 'login').status -eq 'READY') 'NOT_READY'
   }
   Assert-Case 'boot-login-leaves-running-mariadb-alone' {
     Reset-World;Set-Down 'login';$mock.launchSession=0
@@ -410,6 +418,7 @@ try{
       $t=Get-ScheduledTask $fx_taskOf[$n]
       Require ($t.Actions[0].Arguments -match ('-File "'+[regex]::Escape($fx_launcherFile[$n])+'"')) "ACTION_$n"
       Require ($t.Actions[0].WorkingDirectory -eq $fx_ops) "WORKDIR_$n"
+      Require ($t.Actions[0].Execute -eq $mock.tasks[$fx_taskOf.map].execute) "SHELL_$n"
       Require ($t.Principal.LogonType -eq 'S4U' -and $t.Principal.RunLevel -eq 'Highest' -and $t.Triggers[0].CimClass.CimClassName -eq 'MSFT_TaskBootTrigger') "SHAPE_$n"
     }
     Require ($mock.tasks[$fx_taskOf.map].arguments -match '-UpstreamWaitSeconds 300$') 'MAP_NOT_GATED'
@@ -423,7 +432,8 @@ try{
   foreach($row in @(
     @{c='interactive';p=[pscustomobject]@{UserId='Administrator';LogonType='Interactive';RunLevel='Highest'};e='MAP_TASK_REQUIRES_NONINTERACTIVE_NO_PASSWORD'},
     @{c='limited';p=[pscustomobject]@{UserId='Administrator';LogonType='S4U';RunLevel='Limited'};e='BOOT_TASK_PRINCIPAL_NOT_S4U_ADMIN_HIGHEST'},
-    @{c='other-user';p=[pscustomobject]@{UserId='Guest';LogonType='S4U';RunLevel='Highest'};e='BOOT_TASK_PRINCIPAL_NOT_S4U_ADMIN_HIGHEST'}
+    @{c='other-user';p=[pscustomobject]@{UserId='Guest';LogonType='S4U';RunLevel='Highest'};e='BOOT_TASK_PRINCIPAL_NOT_S4U_ADMIN_HIGHEST'},
+    @{c='service-account';p=[pscustomobject]@{UserId='Administrator';LogonType='ServiceAccount';RunLevel='Highest'};e='BOOT_TASK_PRINCIPAL_NOT_S4U_ADMIN_HIGHEST'}
   )){
     Assert-Case ('register-refuses-principal-'+$row.c) {
       Reset-World -NoCharTask -NoLoginTask;$mock.principal_map=$row.p
@@ -431,6 +441,11 @@ try{
       Require ($threw -eq $row.e) "THREW $threw"
       Require ((Seq) -eq '') ('SEQ:'+(Seq))
     }
+  }
+  Assert-Case 'register-dry-run-refuses-bad-principal' {
+    Reset-World -NoCharTask -NoLoginTask;$mock.principal_map=[pscustomobject]@{UserId='Administrator';LogonType='ServiceAccount';RunLevel='Highest'}
+    $threw=$null;try{& $fx_register -ProductionRoot $fx_root|Out-Null}catch{$threw=$_.Exception.Message}
+    Require ($threw -eq 'BOOT_TASK_PRINCIPAL_NOT_S4U_ADMIN_HIGHEST') "THREW $threw"
   }
   Assert-Case 'register-accepts-administrator-identity-forms' {
     foreach($u in @('HOST\Administrator','S-1-5-21-1-2-3-500')){
@@ -494,6 +509,8 @@ try{
     @{c='char-port-owner';e='CUTOVER_PORT_OWNER_MISMATCH_char';a={$mock.wrongowner_char=$true}},
     @{c='wrong-caller-session';e='CUTOVER_RUN_FROM_SESSION_1';a={$mock.callerSession=2}},
     @{c='map-task-missing';e="TASK_NOT_FOUND:$($fx_taskOf.map)";a={[void]$mock.tasks.Remove($fx_taskOf.map)}},
+    @{c='map-task-policy';e='MAP_TASK_REQUIRES_IGNORE_NEW';a={$mock.policy_map='Parallel'}},
+    @{c='service-missing';e='FIXTURE_NO_SERVICE';a={$mock.serviceMissing=$true}},
     @{c='principal-limited';e='BOOT_TASK_PRINCIPAL_NOT_S4U_ADMIN_HIGHEST';a={$mock.principal_map=[pscustomobject]@{UserId='Administrator';LogonType='S4U';RunLevel='Limited'}}}
   )){
     Assert-Case ('cutover-preflight-'+$row.c) {
@@ -503,6 +520,28 @@ try{
       Require ($x.r.next_step -eq 'NOTHING_CHANGED_FIX_ERROR_AND_RERUN_DRY_RUN') 'NEXT'
       Require ((Seq) -eq '') ('SEQ:'+(Seq))
     }
+  }
+  Assert-Case 'cutover-preflight-duplicate-either-listing-order' {
+    # The tracked pid is tried in both positions: a duplicate is refused even when the first one listed is the tracked one.
+    foreach($pick in 0,1){
+      Reset-World -LoginSession 1 -CharSession 1 -NoCharTask -NoLoginTask
+      Add-Proc 'char' 1|Out-Null
+      $ids=@(Get-Live 'char'|ForEach-Object ProcessId)
+      Set-StateEntry 'char' @{id=$ids[$pick]}
+      $x=Invoke-Cutover -Execute
+      Require ($x.r.error -eq 'CUTOVER_IDENTITY_MISMATCH_char') ("PICK $pick RESULT $($x.r.result) $($x.r.error)")
+      Require ((Seq) -eq '') ('SEQ:'+(Seq))
+    }
+  }
+  Assert-Case 'cutover-preflight-map-launcher-without-gate' {
+    Reset-World -LoginSession 1 -CharSession 1 -NoCharTask -NoLoginTask
+    $keep=[IO.File]::ReadAllText($fx_launcherFile.map)
+    try{
+      [IO.File]::WriteAllText($fx_launcherFile.map,'# MAP_LAUNCHER_CONTRACT=G8L231_SINGLE_CHILD_CONSOLE_V2')
+      $x=Invoke-Cutover -Execute
+      Require ($x.rc -eq 1 -and $x.r.error -eq 'BOOT_MAP_LAUNCHER_TOO_OLD') ("RESULT $($x.rc) $($x.r.error)")
+      Require ((Seq) -eq '') ('SEQ:'+(Seq))
+    }finally{[IO.File]::WriteAllText($fx_launcherFile.map,$keep)}
   }
   Assert-Case 'cutover-preflight-map-session1' {
     Reset-World -LoginSession 1 -CharSession 1 -MapSession 1 -NoCharTask -NoLoginTask
@@ -519,6 +558,36 @@ try{
     $x=Invoke-Cutover
     $threw=$null;try{& $fx_cutover -ProductionRoot $fx_root -RunId $x.id -RunRoot $fx_runRoot|Out-Null}catch{$threw=$_.Exception.Message}
     Require ($threw -eq 'RUN_ID_ALREADY_USED') "THREW $threw"
+  }
+  Assert-Case 'cutover-default-run-root-is-created-under-logs' {
+    Reset-World -LoginSession 1 -CharSession 1 -NoCharTask -NoLoginTask
+    $root=Join-Path $fx_logs 'cutover'
+    if(Test-Path -LiteralPath $root){Remove-Item -LiteralPath $root -Recurse -Force}
+    $id='D'+[guid]::NewGuid().ToString('N')
+    & $fx_cutover -ProductionRoot $fx_root -RunId $id|Out-Null
+    Require ($LASTEXITCODE -eq 0) "RC $LASTEXITCODE"
+    Require (Test-Path -LiteralPath (Join-Path $root "$id.json")) 'NO_RECEIPT_IN_DEFAULT_ROOT'
+  }
+  Assert-Case 'cutover-normalizes-production-root' {
+    # Task actions name the launcher by its full path: an unnormalized root must still match them.
+    Reset-World -LoginSession 1 -CharSession 1 -NoCharTask -NoLoginTask
+    $id='N'+[guid]::NewGuid().ToString('N')
+    & $fx_cutover -ProductionRoot ($fx_root+'\.') -RunId $id -RunRoot $fx_runRoot|Out-Null
+    $r=[IO.File]::ReadAllText((Join-Path $fx_runRoot "$id.json"))|ConvertFrom-Json
+    Require ($r.result -eq 'DRY_RUN_PASS' -and $r.production_root -eq $fx_root) ("RESULT $($r.result) $($r.error) $($r.production_root)")
+  }
+  Assert-Case 'cutover-receipt-names-the-running-step' {
+    # What a deployer reads when the switch dies mid-step.
+    Reset-World -LoginSession 1 -CharSession 1 -NoCharTask -NoLoginTask
+    $orig=${function:Export-ScheduledTask}
+    function Export-ScheduledTask {
+      param($TaskName)
+      $mock.stepAtExport=([IO.File]::ReadAllText((Get-ChildItem -LiteralPath $fx_runRoot -Filter 'C*.json'|Sort-Object LastWriteTimeUtc|Select-Object -Last 1).FullName)|ConvertFrom-Json).steps.backup
+      & $orig -TaskName $TaskName
+    }
+    $x=Invoke-Cutover -Execute
+    Require ($x.r.result -eq 'PASS') $x.r.error
+    Require ($mock.stepAtExport -eq 'RUNNING') ('STEP '+$mock.stepAtExport)
   }
   function Assert-RolledBack($x,[string]$Error){
     Require ($x.rc -eq 2 -and $x.r.result -eq 'ROLLED_BACK') ("RESULT $($x.rc) $($x.r.result) $($x.r.error) ROLLBACK $($x.r.rollback_error) $(Seq)")
@@ -548,7 +617,53 @@ try{
     Require ((Seq).Contains('signal:login') -and (Seq).Contains('signal:char') -and (Seq).Contains('cim:login') -and (Seq).Contains('cim:char')) ('ROLLBACK_SEQ:'+(Seq))
     Require ((Seq).IndexOf("unregister:$($fx_taskOf.char)") -lt (Seq).IndexOf('cim:login')) 'TASK_REMOVED_AFTER_START'
     Require ((Seq).IndexOf('cim:login') -lt (Seq).IndexOf('cim:char')) 'ROLLBACK_ORDER'
-    Require ((Seq).LastIndexOf('start:map') -gt (Seq).IndexOf('cim:char')) 'MAP_BEFORE_CHAR'
+    Require ((Seq).IndexOf('start:map') -gt (Seq).IndexOf('cim:char')) 'MAP_STARTED_BEFORE_CHAR_GATE'
+  }
+  Assert-Case 'cutover-login-task-gate-fails-rolls-back' {
+    Reset-World -LoginSession 1 -CharSession 1 -NoCharTask -NoLoginTask;$mock.notready_login=$true;$mock.readyOverride=100
+    # Only the task launch misbehaves: the rollback start through CIM writes its own ready log.
+    $orig=${function:New-MapConsoleProcess}
+    function New-MapConsoleProcess {
+      param($FilePath,$WorkingDirectory,$StandardOutput,$StandardError)
+      $r=& $orig -FilePath $FilePath -WorkingDirectory $WorkingDirectory -StandardOutput $StandardOutput -StandardError $StandardError
+      if($FilePath -like '*login-server.exe'){$mock.notready_login=$false}
+      return $r
+    }
+    $x=Invoke-Cutover -Execute -Start 1
+    Assert-RolledBack $x 'LOGIN_READY_TIMEOUT'
+    Require (-not (Seq).Contains('start:char')) ('CHAR_STARTED_PAST_LOGIN_GATE:'+(Seq))
+  }
+  Assert-Case 'cutover-verify-refuses-duplicate-either-listing-order' {
+    $orig=${function:Start-ScheduledTask}
+    function Start-ScheduledTask {
+      param($TaskName,$ErrorAction)
+      & $orig -TaskName $TaskName -ErrorAction $ErrorAction
+      if($TaskName -eq $fx_taskOf.map -and $null -ne $mock.pick){
+        $pick=$mock.pick;$mock.pick=$null
+        # Holds no port, so the gates still pass and only the verify step can see it.
+        $dup=Add-Proc 'char' 0;$dup|Add-Member NoteProperty Silent $true
+        $ids=@(Get-Live 'char'|ForEach-Object ProcessId)
+        Set-StateEntry 'char' @{id=$ids[$pick]}
+      }
+    }
+    foreach($pick in 0,1){
+      Reset-World -LoginSession 1 -CharSession 1 -NoCharTask -NoLoginTask;$mock.pick=$pick
+      $x=Invoke-Cutover -Execute
+      Require ($x.r.error -eq 'CUTOVER_VERIFY_IDENTITY_char' -and $x.rc -ne 0) ("PICK $pick RESULT $($x.rc) $($x.r.result) $($x.r.error)")
+    }
+  }
+  Assert-Case 'cutover-principal-changes-after-preflight-rolls-back' {
+    Reset-World -LoginSession 1 -CharSession 1 -NoCharTask -NoLoginTask;$mock.mapQueries=0
+    $orig=${function:Get-ScheduledTask}
+    function Get-ScheduledTask {
+      param($TaskName,$ErrorAction)
+      if($TaskName -eq $fx_taskOf.map){$mock.mapQueries++;if($mock.mapQueries -ge 2){$mock.principal_map=[pscustomobject]@{UserId='Administrator';LogonType='S4U';RunLevel='Limited'}}}
+      & $orig $TaskName -ErrorAction $ErrorAction
+    }
+    $x=Invoke-Cutover -Execute
+    Assert-RolledBack $x 'BOOT_TASK_PRINCIPAL_NOT_S4U_ADMIN_HIGHEST'
+    Require (-not (Seq).Contains('register:')) ('REGISTERED:'+(Seq))
+    Require (-not (Seq).Contains('signal:') -and -not (Seq).Contains('direct:')) ('STOPPED:'+(Seq))
   }
   Assert-Case 'cutover-map-task-fails-rolls-back' {
     Reset-World -LoginSession 1 -CharSession 1 -NoCharTask -NoLoginTask;$mock.notready_map=$true
@@ -611,6 +726,12 @@ try{
       Require (@($t|Where-Object {$_ -gt 127}).Count -eq 0) "NON_ASCII_$f"
       $s=[Text.Encoding]::ASCII.GetString($t)
       Require ($s -notmatch '(?i)\bSet-Service\b|\bsc(\.exe)?\s+config\b') "SERVICE_CONFIG_$f"
+    }
+  }
+  Assert-Case 'new-entry-scripts-stop-on-first-error' {
+    # The tests run in-process under this file's own preference, so a script losing its line would not show anywhere else.
+    foreach($f in @('login-launcher.ps1','char-launcher.ps1','register-boot-tasks.ps1','cutover-login-char-boot-tasks.ps1')){
+      Require ([IO.File]::ReadAllText((Join-Path $SourceDir $f)) -match "(?m)^\`$ErrorActionPreference='Stop'\r?$") "NO_STOP_PREFERENCE_$f"
     }
   }
 }finally{

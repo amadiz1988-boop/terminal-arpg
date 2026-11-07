@@ -45,7 +45,8 @@ foreach($f in @('restart-group.ps1','char-lifecycle.lib.ps1','restart-map.lib.ps
   Copy-Item -LiteralPath (Join-Path $SourceDir $f) -Destination (Join-Path $fx_ops $f)
 }
 # New-MapConsoleProcess is supplied by test scope (test-map-console-mock.ps1 covers the real interop).
-[IO.File]::WriteAllText((Join-Path $fx_ops 'map-console.lib.ps1'),'# mock-only wrapper supplied by test scope')
+# The marker proves a launcher really dot-sourced the lib before reaching the wrapper.
+[IO.File]::WriteAllText((Join-Path $fx_ops 'map-console.lib.ps1'),'function Test-MapConsoleLibLoaded {$true}')
 [IO.File]::WriteAllText((Join-Path $fx_ops 'runtime-guard.ps1'),'exit 0')
 [IO.File]::WriteAllText((Join-Path $fx_ops 'stack.config.psd1'),"@{LoginPort=$($fx_portOf.login);CharacterPort=$($fx_portOf.char);MapPort=$($fx_portOf.map);MariaDbPort=$($fx_portOf.db);MariaDbService='FixtureMariaDb';PersistentAgentEnabled=`$true}")
 # Stands in for graceful-console-signal.ps1 on the direct path: same-session rule through BOOT_TEST_BLOCKED_PIDS.
@@ -135,6 +136,7 @@ function Get-FixtureTcpTable {
   Drain-DirectSignals
   if($mock.dbUp){[BootTestTcpRow]@{OwningProcess=3306;State='Listen';LocalPort=$fx_portOf.db;RemotePort=0;RemoteAddress=''}}
   foreach($p in @($mock.procs.Values)){
+    if($p.Silent){continue}
     $n=$p.Name -replace '-server\.exe$',''
     if(-not $mock["nolisten_$n"]){[BootTestTcpRow]@{OwningProcess=$(if($mock["wrongowner_$n"]){7777}else{$p.ProcessId});State='Listen';LocalPort=$fx_portOf[$n];RemotePort=0;RemoteAddress=''}}
     if($n -eq 'char' -and -not $mock.nocharlink){[BootTestTcpRow]@{OwningProcess=$p.ProcessId;State='Established';LocalPort=1000;RemotePort=$fx_portOf.login;RemoteAddress='127.0.0.1'}}
@@ -154,6 +156,7 @@ function Get-Process {
 }
 function Get-Service {
   param($Name,$ErrorAction)
+  if($mock.serviceMissing){throw 'FIXTURE_NO_SERVICE'}
   $s=[pscustomobject]@{Name=$Name;Status=$mock.serviceStatus}
   $s|Add-Member ScriptMethod Start {Add-Seq 'service_start';$mock.serviceStatus='Running';if(-not $mock.dbNeverUp){$mock.dbUp=$true}}
   return $s
@@ -190,6 +193,7 @@ function New-MapConsoleProcess {
   param($FilePath,$WorkingDirectory,$StandardOutput,$StandardError)
   $n=(Split-Path $FilePath -Leaf) -replace '-server\.exe$',''
   Require ($WorkingDirectory -eq $fx_rathena -and $FilePath -eq $fx_exe[$n]) 'UNSAFE_CONSOLE_START'
+  Require ([bool](Get-Command Test-MapConsoleLibLoaded -ErrorAction SilentlyContinue)) 'MAP_CONSOLE_LIB_NOT_LOADED'
   Add-Seq "console:$n"
   $mock["pa_env_at_$n"]=[bool]$env:PERSISTENT_AGENT_RESULT_WAKE_PORT
   $p=Add-Proc $n $mock.launchSession
@@ -198,8 +202,9 @@ function New-MapConsoleProcess {
   [IO.File]::WriteAllText($StandardOutput,$(if($mock["notready_$n"]){''}else{$readyText[$n]}))
   [IO.File]::WriteAllText($StandardError,$(if($mock["paerr_$n"]){'PA_ATOMIC_ fixture'}else{''}))
   if($mock["dies_$n"]){Remove-Proc $p}
-  $process=[pscustomobject]@{Id=$p.ProcessId;HasExited=$true;ExitCode=0}
-  $process|Add-Member ScriptMethod Refresh {}
+  # Alive until the launcher polls it once: childWaits proves the launcher stayed with its child.
+  $process=[pscustomobject]@{Id=$p.ProcessId;HasExited=$false;ExitCode=0}
+  $process|Add-Member ScriptMethod Refresh {$this.HasExited=$true;$mock.childWaits++}
   return $process
 }
 
