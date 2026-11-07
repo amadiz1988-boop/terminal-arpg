@@ -152,9 +152,9 @@ export function registerHookLegacyCases(behavior) {
       assert.equal(c.draws.length, 0);
     });
   }
-  for (const [label, row] of [['SPR', { type: 'SPR', file: 'x' }], ['FUNC', { type: 'FUNC' }], ['QuadHorn', { type: 'QuadHorn' }], ['2D', { type: '2D', file: 'unit.tga' }]]) {
-    behavior(`FX hook a ${String(label)} row plays its sound with its gap, delay and roll`, async mount => {
-      const h = mount({ data: customData({ 800: [{ ...Object(row), wav: 'hit%d', rand: [3, 4], duplicate: 2, timeBetweenDupli: 100, delayWav: 10 }] }) }), start = h.now();
+  for (const row of [{ type: 'SPR', file: 'x' }, { type: 'FUNC' }, { type: 'QuadHorn' }, { type: '2D', file: 'unit.tga' }]) {
+    behavior(`FX hook a ${row.type} row plays its sound with its gap, delay and roll`, async mount => {
+      const h = mount({ data: customData({ 800: [{ ...row, wav: 'hit%d', rand: [3, 4], duplicate: 2, timeBetweenDupli: 100, delayWav: 10 }] }) }), start = h.now();
       assert.equal(h.eye.effect(800, 20), 0);
       assert.deepEqual(h.sounds.map(sound => [sound.wav, sound.when]), [['hit4', start + 10], ['hit4', start + 110]]);
     });
@@ -274,10 +274,10 @@ export function registerHookLegacyCases(behavior) {
     assert.equal(h.stats().gl.references, 2, 'both files stay referenced for the instance');
   });
   // P8. EffectManager.js:547 tick > endTick; Effects/Cylinder.js:370 and ThreeDEffect.js:891 needCleanUp = endTick < tick: the end tick still draws.
-  for (const [label, data, draws] of [
-    ['a CYLINDER', rows(ring({ duration: 300 })), (h, c) => c.draws.length],
-    ['a 3D row', customData({ 800: [sprite({ attachedEntity: true, duration: 300 })] }), h => h.gpu.draws.length],
-  ]) behavior(`FX hook ${String(label)} still draws at its end tick and is gone on the next`, async mount => {
+  for (const { label, data, draws } of [
+    { label: 'a CYLINDER', data: rows(ring({ duration: 300 })), draws: (h, c) => c.draws.length },
+    { label: 'a 3D row', data: customData({ 800: [sprite({ attachedEntity: true, duration: 300 })] }), draws: h => h.gpu.draws.length },
+  ]) behavior(`FX hook ${label} still draws at its end tick and is gone on the next`, async mount => {
     const { h, c } = host(mount, { data });
     h.eye.effect(800, 20);
     await settled(); h.step(300);
@@ -313,10 +313,10 @@ export function registerHookLegacyCases(behavior) {
     assert.deepEqual(h.stats().effects.map(effect => effect.start), [start + 1000], 'Effects/StrEffect.js:390 keyIndex >= maxKey');
   });
   // MINOR-1. Effects/Cylinder.js:331-346: with no posZ the tilt adds nothing and `magic` stays posY.
-  for (const [label, extra, expected] of [
-    ['posY alone', { posY: 2 }, [0, 2]], ['posX alone', { posX: 1 }, [1, 0]], ['posX and posY', { posX: 1, posY: 2 }, [1, 2]],
-  ]) behavior(`FX hook fixed perspective with no posZ: ${String(label)}`, async mount => {
-    const { h, c, feet } = host(mount, { data: rows(ring({ duration: 1000, fixedPerspective: true, ...Object(extra) })) });
+  for (const { label, extra, expected } of [
+    { label: 'posY alone', extra: { posY: 2 }, expected: [0, 2] }, { label: 'posX alone', extra: { posX: 1 }, expected: [1, 0] }, { label: 'posX and posY', extra: { posX: 1, posY: 2 }, expected: [1, 2] },
+  ]) behavior(`FX hook fixed perspective with no posZ: ${label}`, async mount => {
+    const { h, c, feet } = host(mount, { data: rows(ring({ duration: 1000, fixedPerspective: true, ...extra })) });
     await aged(h, 800, 1);
     near([c.draws[0].x, c.draws[0].y], [feet().x + expected[0] * CELL, feet().y - expected[1] * CELL], 'cell offset');
   });
@@ -518,9 +518,9 @@ export function registerHookLegacyCases(behavior) {
   behavior('FX hook actor keys are built once per actor, kept apart by kind and bounded', async mount => {
     const asked = [];
     const { h } = hostWith(mount, given => ({ ...given, position: key => { asked.push(key); return null; } }));
-    const set = Map.prototype.set;
+    const set = Object.getOwnPropertyDescriptor(Map.prototype, 'set');
     let built = 0, biggest = 0;
-    Map.prototype.set = function (key, value) { if (typeof value === 'string' && /^(monster|player):/.test(value)) { built++; biggest = Math.max(biggest, this.size + 1); } return set.call(this, key, value); };
+    Map.prototype.set = function (key, value) { if (typeof value === 'string' && /^(monster|player):/.test(value)) { built++; biggest = Math.max(biggest, this.size + 1); } return set.value.call(this, key, value); };
     try {
       await aged(h, 12, 1, { persistent: true });
       built = 0; h.step(1); h.step(1);
@@ -539,7 +539,7 @@ export function registerHookLegacyCases(behavior) {
       }
       assert.ok(built >= 300);
       assert.ok(biggest <= 256, `bounded: ${biggest}`);
-    } finally { Map.prototype.set = set; }
+    } finally { Object.defineProperty(Map.prototype, 'set', set); }
   });
   // Round 3 survivors: what each still-untested judgement does, from the eye's surface.
   behavior('FX hook a row with nothing to draw or play is passed over without a word', async mount => {
