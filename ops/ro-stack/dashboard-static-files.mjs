@@ -312,6 +312,8 @@ const browserFiles = [
   "odin-sight-view.mjs",
   "odin-skill-cues.mjs",
   "odin-skill-tables.generated.js",
+  "odin-state-cues.mjs",
+  "odin-state-tables.generated.js",
   "original-minimap.js",
   "panel-subtabs.js",
   "paperdoll-fit.js",
