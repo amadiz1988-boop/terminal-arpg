@@ -1,7 +1,8 @@
 # restart-group：重啟 map＋char（不換檔）與 hook 呼叫約定
 
 工具：`ops/ro-stack/restart-group.ps1`（`-Action preflight|restart|resume`）＋ `ops/ro-stack/char-lifecycle.lib.ps1`。
-流程：Stop-Map → Stop-Char → `while_stopped` hook → Start-Char（脫離執行）→ 上游閘門 → Start-Map。
+流程：Stop-Map → Stop-Char → `while_stopped` hook → Start-Char（排程 `GhostIslandRO-CanonicalChar`，工作階段 0）→ 上游閘門 → Start-Map。
+G8L-211 起 login、char 跟 map 一樣由開機排程帶起：preflight 要求 char、map 都在工作階段 0（`CHAR_SESSION_NOT_ZERO`／`MAP_SESSION_NOT_ZERO`），呼叫者在哪個工作階段都能跑，訊號走一次性排程。切換：`cutover-login-char-boot-tasks.ps1`（預設 DRY-RUN）。
 不強制終止任何遊戲伺服器；login 不動；所有程序查找都比完整 exe 路徑。
 
 ## Hook 呼叫約定（給 PR #284 rotate-interserver 的轉接 hook 對齊）

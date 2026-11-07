@@ -166,6 +166,66 @@ function Wait-MapSignalResult {
   }
 }
 
+function Invoke-MapSignalTask {
+  # The map signal sequence (restart-group.ps1 Stop-Map) for any canonical console in session 0: the helper runs as a
+  # one-shot task under the canonical principal, so the caller's own session does not matter. Returns the helper result.
+  param([string]$HelperPath,[int]$TargetPid,[string]$ExpectedPath,[long]$CreationTicks,[string]$LogsRoot,
+    [Parameter(Mandatory=$true)]$Principal,[switch]$ProbeOnly,[Parameter(Mandatory=$true)][int]$TimeoutMilliseconds)
+  $deadline=if($ProbeOnly){0}else{[datetime]::UtcNow.AddMilliseconds($TimeoutMilliseconds).Ticks}
+  $sig=New-MapSignalTask -HelperPath $HelperPath -TargetPid $TargetPid -ExpectedPath $ExpectedPath -CreationTicks $CreationTicks -LogsRoot $LogsRoot -Principal $Principal -ProbeOnly:$ProbeOnly -DeadlineUtcTicks $deadline
+  try{
+    Start-ScheduledTask -TaskName $sig.name -ErrorAction Stop
+    return (Wait-MapSignalResult -SignalTask $sig -TargetPid $TargetPid -CreationTicks $CreationTicks -ProbeOnly:$ProbeOnly -Watch ([Diagnostics.Stopwatch]::StartNew()) -TimeoutMilliseconds $TimeoutMilliseconds)
+  }finally{
+    Wait-MapCondition -Watch ([Diagnostics.Stopwatch]::StartNew()) -TimeoutMilliseconds $TimeoutMilliseconds -ErrorCode 'SIGNAL_TASK_BUSY' -Probe {(Get-ScheduledTask -TaskName $sig.name).State -eq 'Ready'}|Out-Null
+    Unregister-ScheduledTask -TaskName $sig.name -Confirm:$false
+    if(Test-Path -LiteralPath $sig.result){Remove-Item -LiteralPath $sig.result}
+  }
+}
+
+function Get-ServerUpstreamGap {
+  # Boot order MariaDB -> login -> char -> map. Empty string = this server's upstream is up, otherwise the first thing missing.
+  # Port owners are compared with state.json, so a listener from anything else never opens the gate.
+  param([ValidateSet('login','char','map')][string]$Server,[string]$StatePath,[int]$DatabasePort,[int]$LoginPort,[int]$CharPort)
+  $tcp=@(Get-MapTcpConnection)
+  if(-not @($tcp|Where-Object {$_.State -eq 'Listen' -and $_.LocalPort -eq $DatabasePort}).Count){return 'mariadb_port'}
+  if($Server -eq 'login'){return ''}
+  $entries=if(Test-Path -LiteralPath $StatePath){@((Get-Content -LiteralPath $StatePath -Encoding UTF8 -Raw|ConvertFrom-Json).processes)}else{@()}
+  $loginId=@($entries|Where-Object name -eq 'login'|ForEach-Object {[int]$_.id})
+  if(-not @($tcp|Where-Object {$_.State -eq 'Listen' -and $_.LocalPort -eq $LoginPort -and $_.OwningProcess -in $loginId}).Count){return 'login_listener'}
+  if($Server -eq 'char'){return ''}
+  $charId=@($entries|Where-Object name -eq 'char'|ForEach-Object {[int]$_.id})
+  if(-not @($tcp|Where-Object {$_.State -eq 'Listen' -and $_.LocalPort -eq $CharPort -and $_.OwningProcess -in $charId}).Count){return 'char_listener'}
+  if(-not @($tcp|Where-Object {$_.State -eq 'Established' -and $_.RemotePort -eq $LoginPort -and $_.OwningProcess -in $charId}).Count){return 'char_login_link'}
+  return ''
+}
+
+function Wait-ServerUpstream {
+  # Bounded: <SERVER>_UPSTREAM_TIMEOUT:<what was still missing>.
+  param([ValidateSet('login','char','map')][string]$Server,[string]$StatePath,[int]$DatabasePort,[int]$LoginPort,[int]$CharPort,
+    [Parameter(Mandatory=$true)][int]$TimeoutMilliseconds,[int]$PollMilliseconds=500)
+  $seen=@{gap='not_checked'}
+  try{
+    Wait-MapCondition -Watch ([Diagnostics.Stopwatch]::StartNew()) -TimeoutMilliseconds $TimeoutMilliseconds -ErrorCode 'UPSTREAM_TIMEOUT' -PollMilliseconds $PollMilliseconds -Probe {
+      $seen.gap=Get-ServerUpstreamGap -Server $Server -StatePath $StatePath -DatabasePort $DatabasePort -LoginPort $LoginPort -CharPort $CharPort
+      return (-not $seen.gap)
+    }|Out-Null
+  }catch{
+    if($_.Exception.Message -ne 'UPSTREAM_TIMEOUT'){throw}
+    throw ($Server.ToUpperInvariant()+'_UPSTREAM_TIMEOUT:'+$seen.gap)
+  }
+}
+
+function Write-ServerBootResult {
+  # <logs>\boot-task-<server>.json: the latest launcher outcome, what a deployer reads after an on-demand or boot start.
+  param([Parameter(Mandatory=$true)][string]$LogsRoot,[Parameter(Mandatory=$true)][string]$Server,[Parameter(Mandatory=$true)][System.Collections.IDictionary]$Result)
+  $Result.updated_utc=[datetime]::UtcNow.ToString('o')
+  $path=Join-Path $LogsRoot ("boot-task-$Server.json")
+  $pending=$path+'.'+[guid]::NewGuid().ToString('N')+'.pending'
+  [IO.File]::WriteAllText($pending,($Result|ConvertTo-Json -Depth 6),[Text.UTF8Encoding]::new($false))
+  if(Test-Path -LiteralPath $path){[IO.File]::Replace($pending,$path,[NullString]::Value)}else{[IO.File]::Move($pending,$path)}
+}
+
 function Invoke-MapPhase {
   param([string]$Name,[System.Collections.IDictionary]$Receipt,[int]$TimeoutMilliseconds,[scriptblock]$Body)
   $phase=[ordered]@{started_utc=[datetime]::UtcNow.ToString('o');limit_seconds=$TimeoutMilliseconds/1000;status='RUNNING'}

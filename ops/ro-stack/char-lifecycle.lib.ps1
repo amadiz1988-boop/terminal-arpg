@@ -1,8 +1,9 @@
 # G8L-211 P3: char-server lifecycle for restart-group.ps1. Side-effect-free on import.
 # Production and isolated runtimes share one machine, so every process lookup is by exact executable path.
-# Char is started DETACHED: a CIM (WmiPrvSE) worker outside the caller's job creates it with its own hidden
-# console and file-backed stdout/stderr, publishes state.json, and exits. The script that asked for the start
-# can then be terminated (10/16 03:22 incident, d1-group/clog-result-0335.md) without char going with it.
+# Char runs in session 0 under GhostIslandRO-CanonicalChar (Start-ServerTask, char-launcher.ps1): no logoff or caller exit reaches it.
+# Start-CharDetached is the pre-boot-task start, kept for cutover-login-char-boot-tasks.ps1 rollback: a CIM (WmiPrvSE)
+# worker outside the caller's job creates char with its own hidden console and file-backed stdout/stderr, publishes
+# state.json, and exits (10/16 03:22 incident, d1-group/clog-result-0335.md).
 . (Join-Path $PSScriptRoot 'restart-map.lib.ps1')
 
 $RestartHookStages=@('before_stop','while_stopped','char_gate_failed','after_ready','finished')
@@ -96,11 +97,11 @@ function Write-CharLaunchFile([string]$Path,[object]$Value){
 }
 
 function Publish-CharState {
-  # Re-read immediately before publication (map-launcher.ps1 pattern) and replace only the char entry.
-  param([string]$StatePath,[int]$CharId,[string]$ExePath,[string]$Stdout,[string]$Stderr)
+  # Re-read immediately before publication (map-launcher.ps1 pattern) and replace only this server's entry.
+  param([string]$StatePath,[int]$CharId,[string]$ExePath,[string]$Stdout,[string]$Stderr,[string]$Name='char')
   $state=Get-Content -LiteralPath $StatePath -Encoding UTF8 -Raw|ConvertFrom-Json
-  $entries=@($state.processes|Where-Object name -ne 'char')
-  $entries+=[pscustomobject]@{name='char';id=$CharId;path=$ExePath;stdout=$Stdout;stderr=$Stderr}
+  $entries=@($state.processes|Where-Object name -ne $Name)
+  $entries+=[pscustomobject]@{name=$Name;id=$CharId;path=$ExePath;stdout=$Stdout;stderr=$Stderr}
   $state.processes=$entries
   $pending=$StatePath+'.'+[guid]::NewGuid().ToString('N')+'.pending'
   try{
@@ -211,21 +212,28 @@ function Wait-CharGate {
 }
 
 function Stop-CharGraceful {
-  # Console CTRL_C through graceful-console-signal.ps1 (same session); waits for exit and port release. Never kills.
+  # Console CTRL_C through graceful-console-signal.ps1; waits for exit and port release. Never kills.
+  # -Principal: the helper runs as a signal task in session 0 (any caller session). Without it the caller signals
+  # directly, which the helper only allows from the target's own session (a session-1 server during cutover).
   param(
     [Parameter(Mandatory=$true)]$Process,[Parameter(Mandatory=$true)][string]$ExePath,[Parameter(Mandatory=$true)][string]$HelperPath,
-    [Parameter(Mandatory=$true)][string]$ResultPath,[Parameter(Mandatory=$true)][int]$CharPort,[ValidateRange(1,600000)][int]$TimeoutMilliseconds=60000
+    [Parameter(Mandatory=$true)][string]$ResultPath,[Parameter(Mandatory=$true)][int]$CharPort,[ValidateRange(1,600000)][int]$TimeoutMilliseconds=60000,
+    $Principal,[string]$LogsRoot
   )
   if(-not $Process.ExecutablePath -or [IO.Path]::GetFullPath([string]$Process.ExecutablePath) -ine [IO.Path]::GetFullPath($ExePath)){throw 'CHAR_STOP_TARGET_PATH_MISMATCH'}
   $id=[int]$Process.ProcessId
   $ticks=([datetime]$Process.CreationDate).ToUniversalTime().Ticks
-  $shell=Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
-  & $shell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $HelperPath -TargetPid $id -ExpectedPath $ExePath -ExpectedCreationTicks $ticks -ResultPath $ResultPath 2>&1|Out-Null
-  try{
-    if(-not (Test-Path -LiteralPath $ResultPath)){throw 'CHAR_SIGNAL_RESULT_MISSING'}
-    $signal=[IO.File]::ReadAllText($ResultPath)|ConvertFrom-Json
-    if($signal.status -ne 'GRACEFUL_SIGNAL_SENT'){throw ('CHAR_SIGNAL_FAILED:'+$signal.error)}
-  }finally{if(Test-Path -LiteralPath $ResultPath){Remove-Item -LiteralPath $ResultPath}}
+  if($Principal){
+    $signal=Invoke-MapSignalTask -HelperPath $HelperPath -TargetPid $id -ExpectedPath $ExePath -CreationTicks $ticks -LogsRoot $LogsRoot -Principal $Principal -TimeoutMilliseconds $TimeoutMilliseconds
+  }else{
+    $shell=Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+    & $shell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $HelperPath -TargetPid $id -ExpectedPath $ExePath -ExpectedCreationTicks $ticks -ResultPath $ResultPath 2>&1|Out-Null
+    try{
+      if(-not (Test-Path -LiteralPath $ResultPath)){throw 'CHAR_SIGNAL_RESULT_MISSING'}
+      $signal=[IO.File]::ReadAllText($ResultPath)|ConvertFrom-Json
+      if($signal.status -ne 'GRACEFUL_SIGNAL_SENT'){throw ('CHAR_SIGNAL_FAILED:'+$signal.error)}
+    }finally{if(Test-Path -LiteralPath $ResultPath){Remove-Item -LiteralPath $ResultPath}}
+  }
   $watch=[Diagnostics.Stopwatch]::StartNew()
   Wait-MapCondition -Watch $watch -TimeoutMilliseconds $TimeoutMilliseconds -ErrorCode 'CHAR_DID_NOT_EXIT' -Probe {
     $p=Get-CimInstance Win32_Process -Filter "ProcessId=$id"
@@ -238,25 +246,77 @@ function Stop-CharGraceful {
 }
 
 function Get-MapReplacementByPath {
-  # Get-MapReplacement (restart-map.lib.ps1) with a path-scoped process count.
-  param([string]$StatePath,[string]$ExePath,[int]$OldMapId,[datetime]$LaunchTime,[string]$LogsRoot,[string]$OldLog)
+  # Get-MapReplacement (restart-map.lib.ps1) with a path-scoped process count; -Name reuses it for the login and char tasks.
+  param([string]$StatePath,[string]$ExePath,[int]$OldMapId,[datetime]$LaunchTime,[string]$LogsRoot,[string]$OldLog,[ValidateSet('login','char','map')][string]$Name='map')
+  $tag=$Name.ToUpperInvariant()
   $current=Get-Content -LiteralPath $StatePath -Encoding UTF8 -Raw|ConvertFrom-Json
-  $entry=@($current.processes|Where-Object name -eq 'map')
+  $entry=@($current.processes|Where-Object name -eq $Name)
   if($entry.Count -ne 1 -or $entry[0].id -eq $OldMapId){return $false}
   $all=@(Get-RuntimeProcess -ExePath $ExePath)
-  if($all.Count -gt 1){throw 'DUPLICATE_MAP_PROCESS'}
+  if($all.Count -gt 1){throw "DUPLICATE_${tag}_PROCESS"}
   if($all.Count -ne 1){return $false}
   $process=$all[0]
   $identity=Compare-MapProcessIdentity -Process $process -ExpectedPath $ExePath
   if($process.ProcessId -ne $entry[0].id -or $entry[0].path -ine $ExePath -or $identity -eq 'Different' -or
-      $process.SessionId -ne 0){throw 'REPLACEMENT_MAP_IDENTITY_MISMATCH'}
+      $process.SessionId -ne 0){throw "REPLACEMENT_${tag}_IDENTITY_MISMATCH"}
   if($identity -eq 'Indeterminate'){return $false}
-  if(([datetime]$process.CreationDate).ToUniversalTime().Ticks -lt ($LaunchTime.Ticks-[TimeSpan]::TicksPerSecond)){throw 'REPLACEMENT_MAP_IDENTITY_MISMATCH'}
+  if(([datetime]$process.CreationDate).ToUniversalTime().Ticks -lt ($LaunchTime.Ticks-[TimeSpan]::TicksPerSecond)){throw "REPLACEMENT_${tag}_IDENTITY_MISMATCH"}
   if(-not $entry[0].stdout -or $entry[0].stdout -eq $OldLog -or
-      [IO.Path]::GetDirectoryName([IO.Path]::GetFullPath($entry[0].stdout)) -ine $LogsRoot){throw 'REPLACEMENT_MAP_LOG_NOT_NEW'}
+      [IO.Path]::GetDirectoryName([IO.Path]::GetFullPath($entry[0].stdout)) -ine $LogsRoot){throw "REPLACEMENT_${tag}_LOG_NOT_NEW"}
   if(-not (Test-Path -LiteralPath $entry[0].stdout)){return $false}
-  if([IO.File]::GetCreationTimeUtc($entry[0].stdout) -lt $LaunchTime){throw 'REPLACEMENT_MAP_LOG_NOT_NEW'}
-  return [pscustomobject]@{id=$entry[0].id;stdout=$entry[0].stdout;creation_ticks=([datetime]$process.CreationDate).ToUniversalTime().Ticks}
+  if([IO.File]::GetCreationTimeUtc($entry[0].stdout) -lt $LaunchTime){throw "REPLACEMENT_${tag}_LOG_NOT_NEW"}
+  return [pscustomobject]@{id=$entry[0].id;stdout=$entry[0].stdout;stderr=$entry[0].stderr;creation_ticks=([datetime]$process.CreationDate).ToUniversalTime().Ticks}
+}
+
+function Assert-CharTask {
+  # Assert-MapTask's shape (IgnoreNew, available, non-interactive principal, single launcher action) plus the boot trigger.
+  param($Task,[string]$LauncherPath)
+  try{Assert-MapTask -Task $Task -LauncherPath $LauncherPath}catch{throw ($_.Exception.Message -replace '^MAP_','CHAR_')}
+  if(-not @($Task.Triggers|Where-Object {$_.CimClass.CimClassName -eq 'MSFT_TaskBootTrigger'}).Count){throw 'CHAR_TASK_REQUIRES_BOOT_TRIGGER'}
+}
+
+function Start-ServerTask {
+  # Starts login/char/map through its canonical task and returns the launch evidence once state.json names a new
+  # process in session 0. Readiness stays with the gates (Wait-LoginGate, Wait-CharGate, Wait-MapReady).
+  param(
+    [Parameter(Mandatory=$true)][ValidateSet('login','char','map')][string]$Name,[Parameter(Mandatory=$true)][string]$TaskName,
+    [Parameter(Mandatory=$true)][string]$ExePath,[Parameter(Mandatory=$true)][string]$StatePath,[Parameter(Mandatory=$true)][string]$LogsRoot,
+    [ValidateRange(1,600000)][int]$TimeoutMilliseconds=60000
+  )
+  $tag=$Name.ToUpperInvariant()
+  $watch=[Diagnostics.Stopwatch]::StartNew()
+  # IgnoreNew drops a start while the previous launcher is still finishing.
+  Wait-MapCondition -Watch $watch -TimeoutMilliseconds $TimeoutMilliseconds -ErrorCode "${tag}_TASK_NOT_READY" -Probe {(Get-ScheduledTask -TaskName $TaskName -ErrorAction Stop).State -eq 'Ready'}|Out-Null
+  if(@(Get-RuntimeProcess -ExePath $ExePath).Count){throw "${tag}_ALREADY_RUNNING"}
+  $old=if(Test-Path -LiteralPath $StatePath){@((Get-Content -LiteralPath $StatePath -Encoding UTF8 -Raw|ConvertFrom-Json).processes|Where-Object name -eq $Name)}else{@()}
+  $oldId=if($old.Count -eq 1){[int]$old[0].id}else{0};$oldLog=if($old.Count -eq 1){$old[0].stdout}else{$null}
+  $launch=[datetime]::UtcNow
+  Start-ScheduledTask -TaskName $TaskName -ErrorAction Stop
+  $new=Wait-MapCondition -Watch $watch -TimeoutMilliseconds $TimeoutMilliseconds -ErrorCode "${tag}_START_TIMEOUT" -Probe {if(Test-Path -LiteralPath $StatePath){Get-MapReplacementByPath -Name $Name -StatePath $StatePath -ExePath $ExePath -OldMapId $oldId -LaunchTime $launch -LogsRoot $LogsRoot -OldLog $oldLog}}
+  $live=Get-CimInstance Win32_Process -Filter "ProcessId=$([int]$new.id)"
+  if($live -and -not (Test-CharCommandLine -CommandLine ([string]$live.CommandLine) -ExePath $ExePath)){throw "${tag}_COMMAND_LINE_NOT_CANONICAL"}
+  $inJob=$false;if($live){$inJob=Test-CharProcessInJob ([int]$new.id)}
+  if($inJob){throw "${tag}_LAUNCH_NOT_INDEPENDENT"}
+  return [pscustomobject]@{pid=[int]$new.id;creation_ticks=[long]$new.creation_ticks;session=$(if($live){[int]$live.SessionId}else{-1});parent_pid=$(if($live){[int]$live.ParentProcessId}else{0});
+    command_line=$(if($live){[string]$live.CommandLine}else{''});stdout=$new.stdout;stderr=$new.stderr;exited_at_start=(-not $live);char_in_job=$inJob;started_utc=[datetime]::UtcNow.ToString('o');mechanism='SCHEDULED_TASK'}
+}
+
+function Wait-LoginGate {
+  # Login's gate for char: alive, says ready, owns the login port listener.
+  param(
+    [Parameter(Mandatory=$true)][int]$LoginPid,[long]$CreationTicks,[Parameter(Mandatory=$true)][string]$ExePath,
+    [Parameter(Mandatory=$true)][string]$StdoutPath,[Parameter(Mandatory=$true)][int]$LoginPort,
+    [ValidateRange(1,600000)][int]$TimeoutMilliseconds=60000,[ValidateRange(1,5000)][int]$PollMilliseconds=100
+  )
+  Wait-MapCondition -Watch ([Diagnostics.Stopwatch]::StartNew()) -TimeoutMilliseconds $TimeoutMilliseconds -ErrorCode 'LOGIN_READY_TIMEOUT' -PollMilliseconds $PollMilliseconds -Probe {
+    $p=Get-CimInstance Win32_Process -Filter "ProcessId=$LoginPid"
+    if(-not $p -or (Compare-MapProcessIdentity -Process $p -ExpectedPath $ExePath -ExpectedCreationTicks $CreationTicks) -eq 'Different'){throw 'LOGIN_EXITED'}
+    $listen=@(Get-MapTcpConnection -State Listen -LocalPort $LoginPort)
+    if((Read-MapSharedLog -Path $StdoutPath).Contains('The login-server is ready') -and $listen.Count -and @($listen|Where-Object OwningProcess -ne $LoginPid).Count -eq 0){
+      return [pscustomobject]@{pid=$LoginPid;listening=$true;ready_utc=[datetime]::UtcNow.ToString('o')}
+    }
+    return $false
+  }
 }
 
 function Invoke-RestartHook {

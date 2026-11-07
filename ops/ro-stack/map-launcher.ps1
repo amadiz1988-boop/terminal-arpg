@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([ValidateRange(1,30000)][int]$ReadyTimeoutMilliseconds=30000)
+param([ValidateRange(1,30000)][int]$ReadyTimeoutMilliseconds=30000,[ValidateRange(0,3600)][int]$UpstreamWaitSeconds=0)
 # MAP_LAUNCHER_CONTRACT=G8L231_SINGLE_CHILD_CONSOLE_V2
 # G8L-231: map-only canonical task. It never terminates an existing process.
 $ErrorActionPreference='Stop'
@@ -18,6 +18,15 @@ function Write-MapTelemetry([string]$Message){
   Add-Content -LiteralPath $telemetry -Encoding UTF8 -Value ("{0} run={1} {2}" -f [DateTimeOffset]::UtcNow.ToString('o'),$runId,$Message)
 }
 [IO.Directory]::CreateDirectory($logsRoot)|Out-Null
+# G8L-211 boot task only (task action -UpstreamWaitSeconds): map.cpp exits when MariaDB is not up yet, so never race it at boot.
+if($UpstreamWaitSeconds -gt 0){
+  try{Wait-ServerUpstream -Server 'map' -StatePath $statePath -DatabasePort ([int]$config.MariaDbPort) -LoginPort ([int]$config.LoginPort) -CharPort ([int]$config.CharacterPort) -TimeoutMilliseconds ($UpstreamWaitSeconds*1000)}
+  catch{
+    Write-MapTelemetry "MAP_UPSTREAM_FAILED reason=$($_.Exception.Message)"
+    Write-ServerBootResult -LogsRoot $logsRoot -Server 'map' -Result ([ordered]@{server='map';run=$runId;status='UPSTREAM_TIMEOUT';error=$_.Exception.Message})
+    exit 1
+  }
+}
 $state=Get-Content -LiteralPath $statePath -Encoding UTF8 -Raw|ConvertFrom-Json
 $old=@($state.processes|Where-Object name -eq 'map')
 $oldId=0;if($old.Count -eq 1){$oldId=[int]$old[0].id}
