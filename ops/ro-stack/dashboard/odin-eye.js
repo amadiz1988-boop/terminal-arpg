@@ -639,7 +639,7 @@
       syncDamageWindow();
       st.sightAt = st.opened && (!options.sightActive || safe(options.sightActive) === true) ? t : null; // A lane that is not open has nothing to read: frames stay idle while its packets are held.
       if (options.sightFrame) { try { options.sightFrame(t); } catch { /* The lane never stops the eye's own frame. */ } }
-      if (syncSight() && st.opened) freeSight();
+      if (syncSight(true) && st.opened) freeSight();
       st.frames += 1;
       const th = theme(t);
       paintButton(th);

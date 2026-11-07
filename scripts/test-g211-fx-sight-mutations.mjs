@@ -29,7 +29,7 @@ export const INPUTS = [
 const DAMAGE = 'odin-eye-damage.js', EYE = 'odin-eye.js', APP = 'app.js';
 const LIST = 'if (!sightEntities) return null;';
 const MATCH = 'if (e?.id === id && Number.isFinite(e.x) && Number.isFinite(e.y)) return e;';
-const REPEAT = 'if (sightFrame === st.sightAt) return false;';
+const REPEAT = 'if (sightFrame === st.sightAt || (frame && sightMapName === null)) return false;';
 const NEWMAP = `if (changed) {
         sightMapName = name; sightMap = { name }; sightSelf = false; sightIdentity = null;
       }`;
@@ -45,7 +45,7 @@ const ID = 'if (!held && (!Number.isSafeInteger(id) || id <= 0)) return null;';
 const SIGHTHOLD = 'if (held.map !== sightMap) return null;';
 const SEEN = 'const seen = sightSelf ? sightEntity(id) : null;';
 const ANSWER = 'if (seen) return answerSight((seen.x - sightX) * SIGHT_X, (seen.y - sightY) * SIGHT_Y, position, holdOf(seen));';
-const FRAMEFREE = 'if (syncSight() && st.opened) freeSight();';
+const FRAMEFREE = 'if (syncSight(true) && st.opened) freeSight();';
 const FREEFX = 'try { if (fx?.stats().enabled) { fx.clear(); fx.preload(); } } catch (error) { fxFault(fx.fail, error); }';
 const MOUNTLINE = '  sightFrame: t => globalThis.roOdinSight?.tick(t),\n  sight: t => globalThis.roOdinSight?.view(t),\n';
 const KEEPSELF = 'else if (finite(selfId) && id === Number(selfId)) p = self;';
@@ -197,7 +197,11 @@ export const MUTANTS = [
   ['eye: a copy per project', EYE, 'get held() { return copy ??= keepDamage(kept); }', 'held: kept && keepDamage(kept)'],
   ['eye: frame frees nothing', EYE, FRAMEFREE, ''],
   ['eye: frame always frees', EYE, FRAMEFREE, 'if (st.opened) freeSight();'],
-  ['eye: closing frames free', EYE, FRAMEFREE, 'if (syncSight()) freeSight();'],
+  ['eye: closing frames free', EYE, FRAMEFREE, 'if (syncSight(true)) freeSight();'],
+  ['eye: frame reads before any query', EYE, FRAMEFREE, 'if (syncSight() && st.opened) freeSight();'],
+  ['sync: frames never read', DAMAGE, '(frame && sightMapName === null)', 'frame'],
+  ['sync: queries never read a first map', DAMAGE, '(frame && sightMapName === null)', '(sightMapName === null)'],
+  ['sync: frames read once anything was read', DAMAGE, '(frame && sightMapName === null)', '(frame && sightMap === null)'],
   ['eye: numbers not cleared', EYE, 'safe(options.clearDamage); try { if (fx?.stats()', 'try { if (fx?.stats()'],
   ['eye: clearDamage unguarded', EYE, 'safe(options.clearDamage); try { if (fx?.stats()', 'options.clearDamage?.(); try { if (fx?.stats()'],
   ['eye: a halted engine restarts', EYE, 'if (fx?.stats().enabled) {', 'if (fx) {'],

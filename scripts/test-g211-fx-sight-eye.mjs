@@ -186,6 +186,7 @@ test('a closed eye projects nothing, and a reopened one starts from a fresh fram
 test('the lane is read with the eye\'s frame clock, once a frame however many queries', () => {
   const times = [];
   const p = page({ sight: t => { times.push(t); return sightView(); } });
+  p.eye.projectDamage(20, [0, 0, 0]);
   times.length = 0;
   const clock = p.options.now();
   p.step(16);
@@ -483,6 +484,7 @@ test('a self that arrives after the map change belongs to that change: it does n
   const self = () => ({ id: 10, x: 100, y: 100, identity: {} });
   let view = sightView([self(), MOB]), cleared = 0;
   const p = page({ sight: () => view, clearDamage: () => { cleared++; } }), opening = cleared;
+  p.eye.projectDamage(20, [0, 0, 0]);
   view = sightView([], { map: 'geffen' }); p.step();
   assert.equal(cleared, opening + 1, 'the new map, no self yet');
   view = sightView([self(), MOB], { map: 'geffen' }); p.step();
@@ -534,9 +536,10 @@ test('a lane that is not open is not read, frame after frame; closing under an o
   assert.equal(p.eye.projectDamage(20, [0, 0, 0]), null);
   const opening = cleared;
   open = true; p.step();
-  assert.equal(reads, 1);
+  assert.equal(reads, 0, 'nothing stands on sight yet');
   assert.equal(cleared, opening, 'the lane opening has nothing to free');
   const { held } = p.eye.projectDamage(20, [0, 0, 0]);
+  assert.equal(reads, 1);
   open = false; p.step();
   assert.equal(cleared, opening + 1, 'freed with the lane');
   assert.equal(p.eye.projectDamage(held, [0, 0, 0]), null);
@@ -551,6 +554,27 @@ test('a lane that is not open is not read, frame after frame; closing under an o
   const truthy = page({ sightActive: () => 'yes', sight: () => sightView() });
   assert.equal(truthy.eye.projectDamage(20, [0, 0, 0]), null, 'only true opens it');
   truthy.eye.destroy();
+});
+test('frames read sight only from the first query on, and stop again once it is gone', () => {
+  let current = sightView(), reads = 0;
+  const p = page({ sight: () => { reads++; return current; } });
+  p.step(); p.step();
+  assert.equal(reads, 0, 'no hit yet: the frames leave the lane alone');
+  p.eye.projectDamage(20, [0, 0, 0]);
+  assert.equal(reads, 1, 'the query itself reads');
+  p.eye.projectDamage(20, [0, 0, 0]);
+  assert.equal(reads, 1, 'once per frame');
+  p.step(); p.step();
+  assert.equal(reads, 3, 'each frame now reads, to see a new base');
+  p.step();
+  current = sightView([], { map: null });
+  p.step();
+  const gone = reads;
+  p.step(); p.step();
+  assert.equal(reads, gone, 'lane closed: back to idle');
+  assert.equal(p.eye.projectDamage(30, [0, 0, 0]), null);
+  assert.equal(reads, gone + 1, 'a query still looks');
+  p.eye.destroy();
 });
 test('the frames of a closing eye free nothing more', async () => {
   let cleared = 0;

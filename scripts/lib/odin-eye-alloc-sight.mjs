@@ -11,8 +11,9 @@ export async function measureSight(meter, mount, t, { instrument, warm, frameOf 
   try { h = mount(t, { preheat: 'product' }); } finally { globalThis.roOdinEye = eyeModule; }
   instrument(meter, h);
   await warm(h);
-  const frame = frameOf(meter, h), position = [0, 0, 0], held = h.eye.projectDamage(20, position).held;
+  const position = [0, 0, 0], held = h.eye.projectDamage(20, position).held; // Frames read sight only from the first query on.
   assert.ok(held?.sight, 'the monster answers from sight');
+  const frame = frameOf(meter, h);
   const batch = (entity, n) => { meter.reset(); meter.guard(() => { for (let i = 0; i < n; i++) h.eye.projectDamage(entity, position); }); const counts = meter.snapshot(); return { counts, bytes: meter.bytesOf(counts) }; };
   const entity = batch(20, 1000), kept = batch(held, 1000);
   h.attack({ ty: 10 }, 'cue:sight');

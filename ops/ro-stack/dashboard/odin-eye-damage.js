@@ -46,8 +46,9 @@
       return null;
     }
     // Called first by the eye's frame, the one place nothing is walking the numbers or the effects: true when this frame's sight freed them.
-    function syncSight() {
-      if (sightFrame === st.sightAt) return false;
+    // Until a query has read a map nothing stands on sight, so that frame has nothing to free and no reason to read: the lane's queue stays the tick's to advance (test-g211-odin-sight-mutations: frame: app ignores it).
+    function syncSight(frame) {
+      if (sightFrame === st.sightAt || (frame && sightMapName === null)) return false;
       sightFrame = st.sightAt;
       const view = sightFrame === null ? null : safe(readSight), name = view?.map ?? null;
       sightEntities = name !== null ? view.entities : null;
