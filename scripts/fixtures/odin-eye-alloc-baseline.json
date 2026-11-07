@@ -733,6 +733,7 @@
         "odin-eye.js#paintButton#Call:toFixed": 1,
         "odin-eye.js#paintButton#Template": 2,
         "odin-eye.js#progress#Closure": 1,
+        "odin-eye.js#revealRadius#Closure": 1,
         "odin-eye.js#shardPath#ForOf": 1,
         "odin-eye.js#shardTime#Closure": 1,
         "odin-eye.js#syncDamageWindow#ArrayLiteral": 1,
@@ -757,7 +758,7 @@
         "odin-ground.js#project#Closure": 1,
         "odin-ground.js#project#ObjectLiteral": 1
       },
-      "bytes": 12608
+      "bytes": 12656
     }
   },
   "ceiling": {
@@ -1135,10 +1136,26 @@
         "odin-fx-engine.mjs#spriteFrame#Helper:quad": 1,
         "odin-ground.js#build#ObjectLiteral": 1,
         "odin-ground.js#project#Closure": 1,
-        "odin-ground.js#project#ObjectLiteral": 1
+        "odin-ground.js#project#ObjectLiteral": 1,
+        "odin-eye.js#revealRadius#Closure": 1
       },
-      "bytes": 12608
+      "bytes": 12656
     }
   },
-  "increases": []
+  "increases": [
+    {
+      "key": "S-L:bytes",
+      "from": 12608,
+      "to": 12656,
+      "reason": "main ad288a01e (#591) changed odin-eye.js revealRadius from a function declaration to a const arrow (:362, built once per mount; the lint counts the root arrow node itself as 1 Closure, 48 B); rise recorded for #606",
+      "date": "2026-11-07"
+    },
+    {
+      "key": "S-L:odin-eye.js#revealRadius#Closure",
+      "from": 0,
+      "to": 1,
+      "reason": "main ad288a01e (#591) changed odin-eye.js revealRadius from a function declaration to a const arrow (:362, built once per mount; the lint counts the root arrow node itself as 1 Closure, 48 B); rise recorded for #606",
+      "date": "2026-11-07"
+    }
+  ]
 }
