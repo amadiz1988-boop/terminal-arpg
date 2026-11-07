@@ -284,6 +284,18 @@ try{
     Run-Launcher 'login' ''
     Require ((Read-BootResult 'login').error -eq 'LOGIN_EXITED') (Read-BootResult 'login').error
   }
+  Assert-Case 'boot-login-pid-reused-by-another-program-gate-reports' {
+    Reset-World;Set-Down 'login';$mock.launchSession=0
+    $orig=${function:Get-CimInstance}
+    function Get-CimInstance {
+      param($ClassName,$Filter,$ErrorAction)
+      $r=& $orig -ClassName $ClassName -Filter $Filter -ErrorAction $ErrorAction
+      if($r -and $Filter -match '^ProcessId=' -and (Get-PSCallStack).Command -contains 'Wait-LoginGate'){return [pscustomobject]@{ProcessId=$r.ProcessId;Name=$r.Name;ExecutablePath='C:\other\login-server.exe';SessionId=$r.SessionId;CreationDate=$r.CreationDate;CommandLine=$r.CommandLine;ParentProcessId=$r.ParentProcessId}}
+      $r
+    }
+    Run-Launcher 'login' ''
+    Require ((Read-BootResult 'login').error -eq 'LOGIN_EXITED') (Read-BootResult 'login').error
+  }
   Assert-Case 'boot-char-gate-failure-keeps-child-exits-nonzero' {
     Reset-World;Set-Down 'char';$mock.nocharlink=$true;$mock.launchSession=0
     Run-Launcher 'char' ''
