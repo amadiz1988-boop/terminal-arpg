@@ -199,6 +199,7 @@ export const MUTANTS = [
   ['eye: effects not cleared', EYE, ' fx.clear(); fx.preload(); ', ' fx.preload(); '],
   ['eye: engine left unready', EYE, ' fx.clear(); fx.preload(); ', ' fx.clear(); '],
   ['eye: a fault while freeing stops the frame', EYE, FREEFX, 'if (fx?.stats().enabled) { fx.clear(); fx.preload(); }'],
+  ['app: lane object required', APP, MOUNTLINE, '  sightFrame: t => globalThis.roOdinSight?.tick(t),\n  sight: t => globalThis.roOdinSight.view(t),\n'],
   ['delete call site', APP, MOUNTLINE, '  sightFrame: t => globalThis.roOdinSight?.tick(t),\n'],
   ['app: wrong clock', APP, MOUNTLINE, '  sightFrame: t => globalThis.roOdinSight?.tick(t),\n  sight: () => globalThis.roOdinSight?.view(),\n'],
 ];

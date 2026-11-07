@@ -417,6 +417,9 @@ test('app.js hands the eye the existing sight view', () => {
   vm.runInNewContext(app.slice(start, end + 4), { globalThis: { roOdinEye: { mount: value => { options = value; } }, roOdinSight: { view: t => { asks.push(t); return 'the view'; } } } });
   assert.equal(options.sight(1234), 'the view');
   assert.deepEqual(asks, [1234]);
+  let bare = null;
+  vm.runInNewContext(app.slice(start, end + 4), { globalThis: { roOdinEye: { mount: value => { bare = value; } } } });
+  assert.equal(bare.sight(1234), undefined, 'no lane object: no view, no exception');
 });
 
 // M36, MAJOR-3 of the #610 review: a new base frees numbers and effects (MapRenderer.js:238-240), on the real store.

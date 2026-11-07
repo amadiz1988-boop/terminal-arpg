@@ -555,6 +555,10 @@
   "scripts/test-g211-fx-sight-eye.mjs",
   "a fault while freeing effects does not stop the eye's frame, and numbers still clear"
  ],
+ "app: lane object required": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "app.js hands the eye the existing sight view"
+ ],
  "delete call site": [
   "scripts/test-g211-fx-sight-eye.mjs",
   "app.js hands the eye the existing sight view"
