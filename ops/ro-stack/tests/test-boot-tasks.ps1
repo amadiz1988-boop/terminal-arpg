@@ -487,6 +487,7 @@ try{
     Require (Test-Path -LiteralPath (Join-Path $fx_runRoot "$($x.id)-state.json")) 'NO_STATE_BACKUP'
     Require ($x.r.next_step -eq 'VERIFY_ON_DEMAND_AND_REBOOT_PER_REPORT') 'NEXT'
     Require ($x.r.preflight.caller_session -eq 1 -and $x.r.preflight.char_session -eq 1) 'PREFLIGHT_FACTS'
+    Require (@(Get-ChildItem -LiteralPath $fx_runRoot -Filter "$($x.id)-*-signal-*").Count -eq 0) 'SIGNAL_RESULT_FILES_LEFT'
   }
   Assert-Case 'cutover-already-done-is-idempotent' {
     Reset-World
@@ -684,6 +685,26 @@ try{
     $x=Invoke-Cutover -Execute
     Assert-RolledBack $x 'CUTOVER_VERIFY_TRIGGER_login'
   }
+  Assert-Case 'cutover-verify-principal-failure-rolls-back' {
+    Reset-World -LoginSession 1 -CharSession 1 -NoCharTask -NoLoginTask
+    $mock.principal_login=[pscustomobject]@{UserId='Administrator';LogonType='S4U';RunLevel='Limited'}
+    $x=Invoke-Cutover -Execute
+    Assert-RolledBack $x 'BOOT_TASK_PRINCIPAL_NOT_S4U_ADMIN_HIGHEST'
+    Require ($x.r.steps.verify -like 'FAIL:*') 'NOT_FROM_VERIFY'
+  }
+  Assert-Case 'cutover-map-link-lost-at-verify-escalates-when-rollback-map-is-not-ready' {
+    # The first map-task query after map's console exists is the verify step: from there map no longer reaches char, and neither does the rollback's map.
+    Reset-World -LoginSession 1 -CharSession 1 -NoCharTask -NoLoginTask
+    $orig=${function:Get-ScheduledTask}
+    function Get-ScheduledTask {
+      param($TaskName,$ErrorAction)
+      if($TaskName -eq $fx_taskOf.map -and (Seq).Contains('console:map')){$mock.nomaplink=$true}
+      & $orig $TaskName -ErrorAction $ErrorAction
+    }
+    $x=Invoke-Cutover -Execute -Start 1
+    Require ($x.r.steps.verify -eq 'FAIL:MAP_READY_TIMEOUT') ("VERIFY $($x.r.steps.verify) $($x.r.result)")
+    Require ($x.rc -eq 3 -and $x.r.result -eq 'ROLLBACK_FAILED' -and $x.r.rollback_error -eq 'MAP_READY_TIMEOUT') ("RESULT $($x.rc) $($x.r.result) $($x.r.rollback_error)")
+  }
   Assert-Case 'cutover-launch-outside-session0-rolls-back' {
     Reset-World -LoginSession 1 -CharSession 1 -NoCharTask -NoLoginTask;$mock.tasksession_char=1
     $x=Invoke-Cutover -Execute -Start 1
@@ -712,6 +733,41 @@ try{
     $x=Invoke-Cutover -Execute -Start 1
     Require ($x.rc -eq 3 -and $x.r.result -eq 'ROLLBACK_FAILED' -and $x.r.next_step -eq 'ESCALATE') ("RESULT $($x.rc) $($x.r.result)")
     Require ($x.r.rollback_error -eq 'LOGIN_LAUNCHER_CREATE_FAILED:9') $x.r.rollback_error
+  }
+  Assert-Case 'cutover-rollback-login-gate-fails-escalates' {
+    Reset-World -LoginSession 1 -CharSession 1 -NoCharTask -NoLoginTask;$mock.notready_login=$true;$mock.readyOverride=100
+    $x=Invoke-Cutover -Execute -Start 1
+    Require ($x.rc -eq 3 -and $x.r.error -eq 'LOGIN_READY_TIMEOUT' -and $x.r.rollback_error -eq 'LOGIN_READY_TIMEOUT') ("RESULT $($x.rc) $($x.r.result) $($x.r.error) $($x.r.rollback_error)")
+  }
+  Assert-Case 'cutover-rollback-char-gate-fails-escalates' {
+    Reset-World -LoginSession 1 -CharSession 1 -NoCharTask -NoLoginTask;$mock.notready_char=$true;$mock.readyOverride=100;$mock.cimCharNotReady=$true
+    $x=Invoke-Cutover -Execute -Start 1
+    Require ($x.rc -eq 3 -and $x.r.error -eq 'CHAR_READY_TIMEOUT' -and $x.r.rollback_error -eq 'CHAR_READY_TIMEOUT') ("RESULT $($x.rc) $($x.r.result) $($x.r.error) $($x.r.rollback_error)")
+  }
+  Assert-Case 'cutover-rollback-login-waits-for-state-to-name-the-new-process' {
+    # The launcher creates login before it publishes state.json: until then the entry still names the stopped login.
+    Reset-World -LoginSession 1 -CharSession 1 -NoCharTask -NoLoginTask;$mock.notready_char=$true;$mock.readyOverride=100
+    $origCim=${function:Invoke-CimMethod}
+    function Invoke-CimMethod {
+      param($ClassName,$MethodName,$Arguments)
+      if(-not ([string]$Arguments.CommandLine).Contains('login-launcher.ps1')){return (& $origCim -ClassName $ClassName -MethodName $MethodName -Arguments $Arguments)}
+      Add-Seq 'cim:login'
+      $p=Add-Proc 'login' $mock.callerSession;$p.CreationDate=[datetime]::UtcNow
+      $mock.loginToPublish=$p
+      return [pscustomobject]@{ReturnValue=0;ProcessId=8800}
+    }
+    function Start-Sleep {
+      param($Milliseconds)
+      if($mock.loginToPublish){
+        $p=$mock.loginToPublish;$mock.loginToPublish=$null
+        $out=New-Log 'login-new' $readyText.login
+        Publish-TestState 'login' $p.ProcessId $out 'x'
+      }
+      Microsoft.PowerShell.Utility\Start-Sleep -Milliseconds $Milliseconds
+    }
+    $x=Invoke-Cutover -Execute -Start 1
+    Assert-RolledBack $x 'CHAR_READY_TIMEOUT'
+    Require ($null -eq $mock.loginToPublish) 'LOGIN_NEVER_PUBLISHED'
   }
   Assert-Case 'cutover-rollback-task-stuck-escalates' {
     Reset-World -LoginSession 1 -CharSession 1 -NoCharTask -NoLoginTask;$mock.startfail_login=$true;$mock.taskbusy_login=$true

@@ -302,6 +302,7 @@ function Invoke-CimMethod {
   $mock.launchSession=$mock.callerSession
   if($cmd.Contains('login-launcher.ps1')){
     Add-Seq 'cim:login'
+    Require ($Arguments.ProcessStartupInformation.Property.ShowWindow -eq 0) 'LOGIN_WINDOW_NOT_HIDDEN'
     if($mock.cimLoginFails){return [pscustomobject]@{ReturnValue=9;ProcessId=0}}
     Run-Launcher 'login' ''
     return [pscustomobject]@{ReturnValue=0;ProcessId=8800}
@@ -314,7 +315,7 @@ function Invoke-CimMethod {
   Add-Seq 'cim:char'
   $p=Add-Proc 'char' $mock.callerSession
   $p.CreationDate=[datetime]::UtcNow
-  [IO.File]::WriteAllText($r.stdout,$readyText.char);[IO.File]::WriteAllText($r.stderr,'')
+  [IO.File]::WriteAllText($r.stdout,$(if($mock.cimCharNotReady){''}else{$readyText.char}));[IO.File]::WriteAllText($r.stderr,'')
   Publish-TestState 'char' $p.ProcessId $r.stdout $r.stderr
   @{token=$r.token;pid=$p.ProcessId;creation_ticks=$p.CreationDate.ToUniversalTime().Ticks;session=$p.SessionId;worker_pid=8801;worker_in_job=$false;char_in_job=$false;stdout=$r.stdout;stderr=$r.stderr}|ConvertTo-Json|Set-Content -LiteralPath $r.started -Encoding UTF8
   return [pscustomobject]@{ReturnValue=0;ProcessId=8801}
