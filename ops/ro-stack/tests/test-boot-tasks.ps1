@@ -82,6 +82,7 @@ try{
     Require ($x.r.new_char_pid -eq $c[0].ProcessId -and $x.r.old_char_pid -eq $oldChar) 'RECEIPT_CHAR_PIDS'
     Require ($x.r.char_launch.mechanism -eq 'SCHEDULED_TASK' -and $x.r.char_launch.session -eq 0 -and $x.r.char_launch.char_in_job -eq $false) 'RECEIPT_LAUNCH'
     Require ($x.r.char_launch.stdout -eq $e.stdout -and $x.r.char_launch.stderr -eq $e.stderr) 'RECEIPT_LOGS'
+    Require ($x.r.char_launch.parent_pid -eq $c[0].ParentProcessId -and $x.r.char_launch.parent_pid -gt 0) 'RECEIPT_PARENT'
     Require ($x.r.probes -eq 'CHAR_AND_MAP_CONSOLE_PROBE_OK') 'RECEIPT_PROBES'
     Require ($mock.signals.Count -eq 0 -and $mock.unregisteredSignals -eq 4) ('SIGNAL_TASKS_LEFT:'+$mock.signals.Count+'/'+$mock.unregisteredSignals)
     Require (@(Get-ChildItem -LiteralPath $fx_logs -Filter 'GhostIslandRO-MapSignal-*').Count -eq 0) 'SIGNAL_RESULT_FILES_LEFT'
@@ -571,7 +572,7 @@ try{
     Require ($threw -eq 'BOOT_TASK_PRINCIPAL_NOT_S4U_ADMIN_HIGHEST') "THREW $threw"
   }
   Assert-Case 'register-accepts-administrator-identity-forms' {
-    foreach($u in @('HOST\Administrator','S-1-5-21-1-2-3-500')){
+    foreach($u in @('HOST\Administrator','host\administrator','S-1-5-21-1-2-3-500')){
       Reset-World -NoCharTask -NoLoginTask
       $mock.principal.UserId=$u
       $o=& $fx_register -ProductionRoot $fx_root

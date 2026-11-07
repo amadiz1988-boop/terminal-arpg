@@ -83,7 +83,7 @@ function Assert-BootPrincipal {
   # The principal the new tasks copy from the canonical map task: S4U, Administrator, highest.
   param([Parameter(Mandatory=$true)]$Task)
   $p=$Task.Principal
-  if(-not $p -or [string]$p.LogonType -ne 'S4U' -or [string]$p.RunLevel -ne 'Highest' -or [string]$p.UserId -notmatch '(?i)(^|\\)Administrator$|^S-1-5-21-.*-500$'){throw 'BOOT_TASK_PRINCIPAL_NOT_S4U_ADMIN_HIGHEST'}
+  if([string]$p.LogonType -ne 'S4U' -or [string]$p.RunLevel -ne 'Highest' -or [string]$p.UserId -notmatch '(^|\\)Administrator$|^S-1-5-21-.*-500$'){throw 'BOOT_TASK_PRINCIPAL_NOT_S4U_ADMIN_HIGHEST'}
 }
 
 function Get-MapTaskUpstreamAction {
@@ -100,7 +100,6 @@ function Register-ServerBootTasks {
   # Copies the map task's principal and settings object unchanged; only the action and the (boot) trigger are its own.
   param([Parameter(Mandatory=$true)][string]$OpsRoot,[Parameter(Mandatory=$true)]$MapTask,
     [Parameter(Mandatory=$true)][string]$LoginTaskName,[Parameter(Mandatory=$true)][string]$CharTaskName)
-  Assert-BootPrincipal -Task $MapTask
   $shell=@($MapTask.Actions)[0].Execute
   foreach($t in @(@{name=$LoginTaskName;file='login-launcher.ps1'},@{name=$CharTaskName;file='char-launcher.ps1'})){
     $arguments='-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "{0}"' -f (Join-Path $OpsRoot $t.file)
