@@ -1,5 +1,5 @@
 // G8L-211 S11-B: the monster's side of a fight, the view on its own, and every asynchronous dependency, from the public view with an injected clock. Plan tests 1-8: test-odin-sight-view.mjs.
-// Expected values come from Legacy 00018f7 worked by hand: Entity.js:634-697,:1474-1476; EntityRender.js:1044-1049; DB/Skills/SkillAction.js.
+// Expected values come from Legacy 00018f7 worked by hand: Entity.js:634-697,:1547; EntityRender.js:1044-1049; DB/Skills/SkillAction.js.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {ATLAS, MOB, SELF, STAGE, createWorld, mob, pc} from './fixtures/odin-sight-view-case.mjs';
@@ -115,17 +115,17 @@ test('interaction: a miss has no hurt (Entity.js:2698-2758), the kill cue plays 
   await w.tick(9000);
   assert.deepEqual([w.mobs()[0].action, w.mobs()[0].frame], ['die', 2], 'it lies there until Native removes it');
 });
-test('interaction: a monster\'s self-targeted skill does not turn it (Entity.js:1474-1476), a skill on the player does', async () => {
+test('interaction: a monster\'s skill never turns it, on itself or on the player (onEntityUseSkillToAttack, Entity.js:1547, has no lookTo)', async () => {
   const w = await opened();
   w.ev(mob(MOB, {x:97,y:100,at:1000}));
   await w.tick(1000);
   await w.tick(1000);
   w.punch({t:MOB,tk:'mob',tc:1002,skl:5,lv:1,ty:6,dmg:0},1000);
   await w.tick(1000);
-  assert.deepEqual([w.mobs()[0].action, w.mobs()[0].dir], ['attack', 0], 'a skill falls back to the attack atlas');
+  assert.deepEqual([w.mobs()[0].action, w.mobs()[0].dir], ['attack', 0], 'skill 5 is the ATTACK form of SkillAction.js');
   w.punch({skl:5,lv:1,ty:8,amo:600},1500);
   await w.tick(1500);
-  assert.equal(w.mobs()[0].dir, 7);
+  assert.equal(w.mobs()[0].dir, 0);
 });
 test('interaction: a skill holds at least 400 ms (SkillAction.js makeGenericSkillAction), then stands', async () => {
   const w = await opened();
@@ -252,7 +252,7 @@ test('sight without the player: the player alone, at the shell scale, and no wor
     assert.equal(bare.drawn.length, 0);
   }
 });
-test('interaction: a skill on itself does not turn the caster (Entity.js:1474-1476)', async () => {
+test('interaction: a skill on itself does not turn the caster (Entity.js:1547)', async () => {
   const {createOdinSightView} = await import('../ops/ro-stack/dashboard/odin-sight-view.mjs');
   const bare = bareView(), view = bare.make(createOdinSightView);
   const entity = sightRecord(2, 3, 0, 'mob', 6);
@@ -265,7 +265,7 @@ test('interaction: a monster skill plays its attack frames to the last, past a s
   const attack = ATLAS.monsters[1002].actions.attack;
   const bare = bareView({...ATLAS.monsters[1002], actions:{...ATLAS.monsters[1002].actions, attack:{...attack, delayMs:Array(8).fill(300)}}}), view = bare.make(createOdinSightView);
   const entity = sightRecord(2, 0, 0);
-  view.onCue({...LIVE, kind:'motion', entity:2, t:1000, action:'skill', facts:{sk:'mob', s:2, t:9, amo:1}});
+  view.onCue({...LIVE, kind:'motion', entity:2, t:1000, action:'skill', skill:5, facts:{sk:'mob', s:2, t:9, amo:1}});
   const at = t => Math.floor(bare.frame(view, t, [sightRecord(1, 0, 0, 'pc'), entity]) [1] / 1000);
   assert.equal(at(1599), 2, '3 frames of 300: the last begins at 600, the hold of 400 is over');
   assert.equal(at(1600), 0, 'then it stands');

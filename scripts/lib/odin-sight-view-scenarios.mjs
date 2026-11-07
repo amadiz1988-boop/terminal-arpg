@@ -296,12 +296,13 @@ export const VIEW_SCENARIOS = [
       if (Date.now() - last < 200) return;
       last = Date.now();
       const id = ss % 20;
-      s.ev(++ss, {e:'mv', id:POR + id, fx:160 + id, fy:370 + id % 7, tx:162 + id, ty:370 + id % 7, t0:Date.now(), at:Date.now()});
+      // Half of them change row, so the order is always stale: the case the review measured.
+      s.ev(++ss, {e:'mv', id:POR + id, fx:160 + id, fy:370 + id % 7, tx:162 + id, ty:370 + id % 7 + (id % 2) * 2, t0:Date.now(), at:Date.now()});
     };
     const delta = await perfWindow(s, 'walking-20', 30, walk);
     assertNoReads({scene:{...delta.scene, parse:0}});
     assertTwoPerEntity(delta, 20);
-    assert.ok(delta.scene.sorts <= delta.sceneDraws, 'at most one sort a frame');
+    assert.ok(delta.scene.sorts <= Math.ceil(delta.sceneDraws / 3), `a sort every third frame (EntityManager.js:437-442): ${delta.scene.sorts} in ${delta.sceneDraws}`);
   }},
   {name: 'sim perf a wave in and out, and fading: no read and no canvas made per event', countWork: true, async run(s) {
     await openWorld(s, Array.from({length:5}, (_, i) => mob(POR + i, 165 + i, 375)));

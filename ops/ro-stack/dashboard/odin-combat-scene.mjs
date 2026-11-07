@@ -30,11 +30,17 @@ export function sampleOdinScene(state,t,heroId) {
     hits:state.hits.filter(h => t>=h.t && t-h.t<ODIN_STAGE.numberLife).map(h => ({...h,
       x:h.entity===heroId?ODIN_STAGE.hero.x:ODIN_STAGE.mob.x,y:-18-(t-h.t)*0.025,alpha:1-(t-h.t)/ODIN_STAGE.numberLife}))};
 }
+// EntityRender.js:49 WALK_STEP_SIZE*.37*4*25: cells walked to the frames of a walk.
+const WALK_DIST_TO_MOTION=4.6*0.37*4*25;
 // D2 builder schema is rects[direction][frame], delayMs[direction]. Freeze non-idle actions.
+// EntityRender.js:976-1042 calcAnimation: a walk goes by the distance walked; play:false stays on frame; length and frame cut a slice of the row.
 export function monsterFrame(monster,motion,t,dir=2) {
   const action=monster?.actions?.[motion.action] ?? (motion.action==='skill' ? monster?.actions?.attack : null);
   const frames=action?.rects?.[dir];
-  if (!frames?.length) return null;
-  const n=Math.floor(Math.max(0,t-motion.t)/Math.max(1,motion.speed || action.delayMs?.[dir] || 100));
-  return frames[motion.action==='stand' || motion.action==='move'?n%frames.length:Math.min(n,frames.length-1)] ?? null;
+  if (!frames) return null;
+  if (motion.dist!==undefined) return frames[Math.floor(motion.dist*WALK_DIST_TO_MOTION/(action.delayMs?.[dir] || 1))%frames.length] ?? null;
+  const count=motion.length || frames.length;
+  const n=motion.play===false?0:Math.floor(Math.max(0,t-motion.t)/Math.max(1,motion.speed || action.delayMs?.[dir] || 100));
+  const repeat=motion.repeat ?? motion.action==='stand';
+  return frames[((repeat?n%count:Math.min(n,count-1))+(motion.frame || 0))%frames.length] ?? null;
 }

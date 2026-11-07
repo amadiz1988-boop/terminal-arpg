@@ -79,13 +79,13 @@ for (const [dx, dy, dir] of DIRECTIONS) test(`3 walking ${dx},${dy} faces ${dir}
   await w.tick(1100);
   assert.equal(w.mobs()[0].dir, dir);
 });
-test('3 walking frames loop at ACT delay / 150 x speed (EntityRender.js:894), and the attack after them starts at its first frame', async () => {
+test('3 walking frames go by the distance walked (EntityRender.js:979-1017), and the attack after them starts at its first frame', async () => {
   const w = await opened();
   w.ev(mob(MOB, {x:100,y:100,spd:300,at:1000}), {e:'mv',id:MOB,fx:100,fy:100,tx:104,ty:100,t0:1000,at:1000});
   await w.tick(1000);
   const frames = [];
-  for (const t of [1000, 1049, 1050, 1099, 1100]) { await w.tick(t); frames.push(w.mobs()[0].frame); }
-  assert.deepEqual(frames, [0, 0, 1, 1, 0], '25/150*300 = 50 ms a frame, two frames');
+  for (const t of [1000, 1044, 1045, 1088, 1089]) { await w.tick(t); frames.push(w.mobs()[0].frame); }
+  assert.deepEqual(frames, [0, 0, 1, 1, 0], 'floor(ms/300*170.2/25)%2: 44 ms is 0.998, 45 is 1.02, 88 is 1.997, 89 is 2.02');
   w.punch({t:999,tk:'pc',amo:900},1100);
   await w.tick(1100);
   assert.deepEqual([w.mobs()[0].action, w.mobs()[0].frame], ['attack', 0], 'the action wins over the walk (EntityAction.js setAction)');
@@ -261,10 +261,10 @@ test('6 a still scene keeps its order on later frames and still shows the frame 
   await w.tick(1000);
   await w.tick(1000);
   const first = w.mobs().map(m => [m.x, m.frame]);
-  assert.deepEqual(first.map(([, frame]) => frame), [2, 2], 'stand loops at 100 ms a frame');
+  assert.deepEqual(first.map(([, frame]) => frame), [0, 0], 'each on its own clock, from when it came in (EntityAction.js:133)');
   await w.tick(1100);
   assert.deepEqual(w.mobs().map(m => m.x), first.map(([x]) => x));
-  assert.deepEqual(w.mobs().map(m => m.frame), [3, 3]);
+  assert.deepEqual(w.mobs().map(m => m.frame), [1, 1], 'stand loops at 100 ms a frame');
 });
 test('6 a replaced monster at the same count and place is drawn as itself', async () => {
   const w = await opened({monsters:{monsters:{...ATLAS.monsters,1003:{...ATLAS.monsters[1002],file:'lunatic.png'}}}});
