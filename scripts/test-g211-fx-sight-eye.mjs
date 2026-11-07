@@ -128,13 +128,13 @@ test('an old-path hold keeps projecting when observed drops: only a new map free
   assert.equal(p.eye.projectDamage(held, [0, 0, 0]), null, 'stopped by the map');
   p.eye.destroy();
 });
-for (const [name, sight] of [
-  ['not loaded yet (view undefined)', () => undefined], ['null view', () => null], ['the closed view', () => CLOSED_VIEW],
-  ['blocked and empty', () => sightView([], { blocked: true })], ['a view that throws', () => { throw new Error('lane'); }],
-  ['no entity list', () => ({ map: 'm', selfId: 10 })], ['a list without self', () => sightView([MOB])],
-  ['a junk row', () => sightView([null, { id: 10, x: 'bad', y: 1 }, { id: 20 }])],
-  ['a row without a y', () => sightView([{ id: 10, x: 100, y: 'bad' }, { id: 20, x: 1, y: 'bad' }])],
-]) test(`sight ${name}: no exception, and the old path answers`, () => {
+for (const [name, sight] of Object.entries({
+  'not loaded yet (view undefined)': () => undefined, 'null view': () => null, 'the closed view': () => CLOSED_VIEW,
+  'blocked and empty': () => sightView([], { blocked: true }), 'a view that throws': () => { throw new Error('lane'); },
+  'no entity list': () => ({ map: 'm', selfId: 10 }), 'a list without self': () => sightView([MOB]),
+  'a junk row': () => sightView([null, { id: 10, x: 'bad', y: 1 }, { id: 20 }]),
+  'a row without a y': () => sightView([{ id: 10, x: 100, y: 'bad' }, { id: 20, x: 1, y: 'bad' }]),
+})) test(`sight ${name}: no exception, and the old path answers`, () => {
   const p = page({ sight });
   assert.equal(p.eye.projectDamage(20, [0, 0, 0]), null, 'production condition has nothing else');
   near(p.eye.projectDamage(10, [0, 0, 0]), p.win.x, p.win.y + 36, 'self still has its old-path place');
@@ -250,7 +250,7 @@ test('FX a held effect stays where it started while its target walks; an attache
     const places = h.gpu.draws.map(draw => { const c = centre(draw); return [c.x, c.y]; });
     for (const cell of [[3, 2], [5, 2], [-2, 1]]) {
       const [px, py] = at(cell);
-      assert.ok(places.some(([x, y]) => Math.abs(x - px) < .001 && Math.abs(y - py) < .001), `${cell} at ${px},${py} in ${JSON.stringify(places)}`);
+      assert.ok(places.some(([x, y]) => Math.abs(x - px) < .001 && Math.abs(y - py) < .001), `${cell.join()} at ${px},${py} in ${JSON.stringify(places)}`);
     }
   } finally { h.cleanup(); }
 });
@@ -320,14 +320,14 @@ test('a zero-sized LOG projects nothing', () => {
   assert.equal(p.eye.projectDamage(20, [0, 0, 0]), null);
   p.eye.destroy();
 });
-for (const [name, position] of [['undefined', undefined], ['null', null], ['not a list', 'abc'], ['too short', [0, 0]], ['too long', [0, 0, 0, 0]], ['bad x', ['a', 0, 0]], ['bad y', [0, null, 0]], ['bad z', [0, 0, undefined]]])
+for (const [name, position] of Object.entries({ undefined: undefined, null: null, 'not a list': 'abc', 'too short': [0, 0], 'too long': [0, 0, 0, 0], 'bad x': ['a', 0, 0], 'bad y': [0, null, 0], 'bad z': [0, 0, undefined] }))
   test(`position ${name} projects nothing, in sight and on the old path`, () => {
     const p = page({ sight: () => sightView() }), { held } = p.eye.projectDamage(20, [0, 0, 0]);
     assert.equal(p.eye.projectDamage(20, position), null);
     assert.equal(p.eye.projectDamage(held, position), null);
     p.eye.destroy();
   });
-for (const [name, entity] of [['undefined', undefined], ['null', null], ['zero', 0], ['negative', -20], ['fraction', 20.5], ['beyond safe', 2 ** 53], ['text', 'x'], ['blank', ' '], ['forged hold', { x: 103, y: 102, map: 'prt_fild08', sight: true }], ['forged old hold', { x: 103, y: 102, map: 'prt_fild08' }]])
+for (const [name, entity] of Object.entries({ undefined: undefined, null: null, zero: 0, negative: -20, fraction: 20.5, 'beyond safe': 2 ** 53, text: 'x', blank: ' ', 'forged hold': { x: 103, y: 102, map: 'prt_fild08', sight: true }, 'forged old hold': { x: 103, y: 102, map: 'prt_fild08' } }))
   test(`entity ${name} is never guessed`, () => {
     const entities = [SELF, MOB, { id: 0, x: 1, y: 1 }, { id: -20, x: 1, y: 1 }, { id: 20.5, x: 1, y: 1 }, { id: 2 ** 53, x: 1, y: 1 }];
     const p = page({ sight: () => sightView(entities) });
