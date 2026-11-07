@@ -668,7 +668,7 @@
       beforeCount = afterCount = 0; passMask = 0; began = false; frame++; anchorCount = 0;
       heldToken = heldBase = null;
       let kept = 0;
-      const gen = generation;
+      const gen = generation, listed = active.length;
       updating = true;
       for (let n = 0; n < active.length; n++) {
         const i = active[n];
@@ -690,9 +690,10 @@
         if (i.failed) { retire(i); continue; }
         active[kept++] = i;
       }
+      const placed = active.length > listed;
       updating = false;
       active.length = kept;
-      while (active.length > LIMIT.instances) evict();
+      if (placed) while (active.length > LIMIT.instances) evict();
       if (!beforeCount && !afterCount) gl.wipe();
     }
     // Both passes land on the one layer in order: before-entities first, after-entities on top.

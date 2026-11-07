@@ -475,14 +475,15 @@ export function registerHookLegacyCases(behavior) {
     assert.equal(h.stats().active, FULL);
     assert.equal(h.stats().dropped, 0);
   });
-  behavior('FX hook a sound that places while a cue is placing goes back to the cap on the next frame', async mount => {
+  // Not update's list to trim: only what a sound placed inside update is. One over per nested sound until something ends, and a host's sound does not place (REPORT).
+  behavior('FX hook a sound that places while a cue is placing stands one over the cap without a fault', async mount => {
     const { h } = host(mount, { data: customData({ 801: [ring({ duration: 4000 })], 802: [ring({ duration: 4000, wav: 'effect/a' })] }, UNIT) });
     for (let n = 0; n < FULL; n++) h.eye.effect(801, 20);
     const real = h.options.playEffect;
     h.options.playEffect = (...args) => { h.options.playEffect = real; h.eye.effect(801, 20); return real(...args); };
     assert.equal(h.eye.effect(802, 20), 1);
     await settled(); h.step(1);
-    assert.equal(h.stats().active, FULL);
+    assert.equal(h.stats().active, FULL + 1);
     assert.deepEqual(h.diagnoses.filter(([code]) => code === 'frame-error'), []);
   });
   // MINOR-5. A token is not reused, across a close either: a stale one stops nothing.
