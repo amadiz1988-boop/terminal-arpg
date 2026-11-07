@@ -326,7 +326,7 @@
       if (st.fx) st.fx.style.clipPath = st.damage.style.clipPath;
       return true;
     }
-    const { prepareDamage, projectDamage, keepDamage, sightFreedNow, hideDamage, damageMask } = root.roOdinEyeDamage.create({
+    const { prepareDamage, projectDamage, keepDamage, syncSight, hideDamage, damageMask } = root.roOdinEyeDamage.create({
       doc, log, st, CELL, ZM, FEET, GROUND_CELL: 35 / ZM, safe, source, visible,
     });
     const fx = root.roOdinFxEngine?.create({ ...options.fx, now, makeCanvas, selfId: source.selfId, cell: CELL,
@@ -639,7 +639,7 @@
       syncDamageWindow();
       st.sightAt = st.opened ? t : null;
       if (options.sightFrame) { try { options.sightFrame(t); } catch { /* The lane never stops the eye's own frame. */ } }
-      if (sightFreedNow() && st.opened) freeSight();
+      if (syncSight()) freeSight();
       st.frames += 1;
       const th = theme(t);
       paintButton(th);

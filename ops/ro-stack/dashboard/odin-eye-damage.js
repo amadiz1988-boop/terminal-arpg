@@ -35,7 +35,7 @@
     const SIGHT_X = groundCell?.x / CELL, SIGHT_Y = -groundCell?.y / CELL;
     const readSight = () => groundCell ? source.sight(st.sightAt) : null;
     const sightHolds = new WeakMap(), sightAnswer = { x: 0, y: 0, held: undefined };
-    let sightFrame = null, sightEntities = null, sightMapName = null, sightMap = null, sightIdentity = null, sightFreed = false, sightSelf = false, sightX = 0, sightY = 0;
+    let sightFrame = null, sightEntities = null, sightMapName = null, sightMap = null, sightIdentity = null, sightSelf = false, sightX = 0, sightY = 0;
     // A counted scan: this runs per target per frame, so no callback, copy or index rebuild.
     function sightEntity(id) {
       if (!sightEntities) return null;
@@ -45,24 +45,19 @@
       }
       return null;
     }
+    // Called first by the eye's frame, the one place nothing is walking the numbers or the effects: true when this frame's sight freed them. Without a frame there is nothing left to free (pause and close already did).
     function syncSight() {
-      if (sightFrame === st.sightAt) return;
+      if (sightFrame === st.sightAt) return false;
       sightFrame = st.sightAt;
       const view = sightFrame === null ? null : safe(readSight), name = view?.map ?? null;
       sightEntities = name !== null ? view.entities : null;
       const self = sightEntity(view?.selfId ?? NaN), identity = self?.identity ?? null;
       // Damage.free and EffectManager.free (MapRenderer.js:194,238-240): a new map, or a warp within one, since every base makes a new self (odin-entities.js base). A new object per visit: what they dropped does not revive on the way back.
-      if (name !== sightMapName || (identity && sightIdentity && identity !== sightIdentity)) {
-        if (sightMapName !== null) sightFreed = true;
+      const changed = name !== sightMapName || (identity && sightIdentity && identity !== sightIdentity), freed = changed && sightFrame !== null && sightMapName !== null;
+      if (changed) {
         sightMapName = name; sightMap = { name }; sightSelf = false; sightIdentity = null;
       }
       if (self) { sightX = self.x; sightY = self.y; sightSelf = true; sightIdentity = identity; }
-    }
-    // The eye's frame, the one place nothing is walking the numbers or the effects: has this frame's sight freed them?
-    function sightFreedNow() {
-      syncSight();
-      const freed = sightFreed;
-      sightFreed = false;
       return freed;
     }
     function answerSight(dx, dy, position, held) {
@@ -135,7 +130,7 @@
       st.damage.style.maskSize = st.damage.style.webkitMaskSize = '100% 100%';
       st.damage.style.maskRepeat = st.damage.style.webkitMaskRepeat = 'no-repeat';
     }
-    return { prepareDamage, projectDamage, keepDamage, sightFreedNow, hideDamage, damageMask };
+    return { prepareDamage, projectDamage, keepDamage, syncSight, hideDamage, damageMask };
   }
   root.roOdinEyeDamage = Object.freeze({ create });
 })(typeof globalThis === 'object' ? globalThis : this);

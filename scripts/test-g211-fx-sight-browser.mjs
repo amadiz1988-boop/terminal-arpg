@@ -142,7 +142,7 @@ for (const throttle of [1, 4]) void test(`FX production condition in real WebGL2
 for (const [label, x, y] of [['up-right', 200, 200], ['down-left', 0, 0]]) void test(`a same-map warp ${label} in real Chromium ends the number and the effects, and the next hit plays`, { timeout: 120000 }, async () => {
   const browser = await chromium.launch({ headless: true });
   try {
-    const { page, errors } = await openPage(browser, 1);
+    const { page, errors } = await openPage(browser, 4);
     await page.evaluate(() => f.view.onCue({ kind: 'hit', entity: 20, damage: 246, t: performance.now(), facts: { s: 10, t: 20, tk: 'mob' } }));
     await page.waitForFunction(() => f.paintedNumbers() > 0, null, WAIT);
     await page.waitForFunction(() => { f.hit(); return f.stats().active > 0; }, null, WAIT);

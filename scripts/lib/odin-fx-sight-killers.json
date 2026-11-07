@@ -123,6 +123,14 @@
   "scripts/test-g211-fx-sight-eye.mjs",
   "a warp on the same map: the old hold answers null, numbers and effects are cleared, and the next hit plays"
  ],
+ "sync: frames of a closing eye free": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "the frames of a closing eye free nothing more"
+ ],
+ "sync: frees without a change": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "FX production condition: a hit makes instances and draws them on the sight entity"
+ ],
  "sync: map name not stored": [
   "scripts/test-g211-fx-sight-eye.mjs",
   "a kept position outlives the entity and scrolls with the sight self, observed false throughout"
@@ -199,15 +207,7 @@
   "scripts/test-g211-fx-sight-eye.mjs",
   "a warp on the same map: the old hold answers null, numbers and effects are cleared, and the next hit plays"
  ],
- "freed: frame does not sync": [
-  "scripts/test-g211-fx-sight-eye.mjs",
-  "the lane is read with the eye's frame clock, once a frame however many queries"
- ],
- "freed: flag never reset": [
-  "scripts/test-g211-fx-sight-eye.mjs",
-  "a warp on the same map: the old hold answers null, numbers and effects are cleared, and the next hit plays"
- ],
- "freed: never reported": [
+ "sync: never reports": [
   "scripts/test-g211-fx-sight-eye.mjs",
   "a warp on the same map: the old hold answers null, numbers and effects are cleared, and the next hit plays"
  ],
@@ -526,10 +526,6 @@
  "eye: frame frees nothing": [
   "scripts/test-g211-fx-sight-eye.mjs",
   "the lane is read with the eye's frame clock, once a frame however many queries"
- ],
- "eye: closing frames free": [
-  "scripts/test-g211-fx-sight-eye.mjs",
-  "the frames of a closing eye free nothing more"
  ],
  "eye: frame always frees": [
   "scripts/test-g211-fx-sight-eye.mjs",

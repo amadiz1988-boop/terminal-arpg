@@ -29,13 +29,11 @@ export const INPUTS = [
 const DAMAGE = 'odin-eye-damage.js', EYE = 'odin-eye.js', APP = 'app.js';
 const LIST = 'if (!sightEntities) return null;';
 const MATCH = 'if (e?.id === id && Number.isFinite(e.x) && Number.isFinite(e.y)) return e;';
-const REPEAT = 'if (sightFrame === st.sightAt) return;';
-const FREE = 'if (name !== sightMapName || (identity && sightIdentity && identity !== sightIdentity)) {';
-const NEWMAP = `${FREE}
-        if (sightMapName !== null) sightFreed = true;
+const REPEAT = 'if (sightFrame === st.sightAt) return false;';
+const NEWMAP = `if (changed) {
         sightMapName = name; sightMap = { name }; sightSelf = false; sightIdentity = null;
       }`;
-const FREEFLAG = 'if (sightMapName !== null) sightFreed = true;';
+const FREED = 'freed = changed && sightFrame !== null && sightMapName !== null;';
 const TABLE = 'sightEntities = name !== null ? view.entities : null;';
 const SELFID = 'const self = sightEntity(view?.selfId ?? NaN), identity = self?.identity ?? null;';
 const SELFSET = 'if (self) { sightX = self.x; sightY = self.y; sightSelf = true; sightIdentity = identity; }';
@@ -46,7 +44,7 @@ const ID = 'if (!held && (!Number.isSafeInteger(id) || id <= 0)) return null;';
 const SIGHTHOLD = 'if (held.map !== sightMap) return null;';
 const SEEN = 'const seen = sightSelf ? sightEntity(id) : null;';
 const ANSWER = 'if (seen) return answerSight((seen.x - sightX) * SIGHT_X, (seen.y - sightY) * SIGHT_Y, position, holdOf(seen));';
-const FRAMEFREE = 'if (sightFreedNow() && st.opened) freeSight();';
+const FRAMEFREE = 'if (syncSight()) freeSight();';
 const FREEFX = 'try { if (fx?.stats().enabled) { fx.clear(); fx.preload(); } } catch (error) { fxFault(fx.fail, error); }';
 const MOUNTLINE = '  sightFrame: t => globalThis.roOdinSight?.tick(t),\n  sight: t => globalThis.roOdinSight?.view(t),\n';
 const KEEPSELF = 'else if (finite(selfId) && id === Number(selfId)) p = self;';
@@ -70,7 +68,7 @@ export const MUTANTS = [
   ['entity: text y passes', DAMAGE, 'Number.isFinite(e.y)', 'finite(e.y)'],
   // syncSight
   ['sync: delete once-a-frame', DAMAGE, REPEAT, ''],
-  ['sync: invert once-a-frame', DAMAGE, REPEAT, 'if (sightFrame !== st.sightAt) return;'],
+  ['sync: invert once-a-frame', DAMAGE, REPEAT, 'if (sightFrame !== st.sightAt) return false;'],
   ['sync: frame not recorded', DAMAGE, 'sightFrame = st.sightAt;', ''],
   ['sync: read without a frame', DAMAGE, 'sightFrame === null ? null : safe(readSight)', 'safe(readSight)'],
   ['sync: frame test inverted', DAMAGE, 'sightFrame === null ? null : safe(readSight)', 'sightFrame !== null ? null : safe(readSight)'],
@@ -85,9 +83,11 @@ export const MUTANTS = [
   ['sync: no self yet counts as a new base', DAMAGE, '(identity && sightIdentity && ', '(sightIdentity && '],
   ['sync: first self counts as a new base', DAMAGE, '(identity && sightIdentity && ', '(identity && '],
   ['sync: identity compare inverted', DAMAGE, 'identity !== sightIdentity', 'identity === sightIdentity'],
-  ['sync: nothing freed', DAMAGE, FREEFLAG, ''],
-  ['sync: the first base frees', DAMAGE, FREEFLAG, 'sightFreed = true;'],
-  ['sync: free test inverted', DAMAGE, FREEFLAG, 'if (sightMapName === null) sightFreed = true;'],
+  ['sync: nothing freed', DAMAGE, FREED, 'freed = false;'],
+  ['sync: the first base frees', DAMAGE, ' && sightMapName !== null;', ';'],
+  ['sync: free test inverted', DAMAGE, 'sightMapName !== null;', 'sightMapName === null;'],
+  ['sync: frames of a closing eye free', DAMAGE, ' && sightFrame !== null', ''],
+  ['sync: frees without a change', DAMAGE, 'freed = changed && ', 'freed = '],
   ['sync: map name not stored', DAMAGE, 'sightMapName = name; sightMap', 'sightMap'],
   ['sync: map token is the name, a return revives', DAMAGE, 'sightMap = { name };', 'sightMap = name;'],
   ['sync: token not renewed', DAMAGE, 'sightMap = { name }; ', 'sightMap ??= { name }; '],
@@ -107,10 +107,7 @@ export const MUTANTS = [
   ['sync: self y not copied', DAMAGE, 'sightY = self.y; ', ''],
   ['sync: self never seen', DAMAGE, ' sightSelf = true;', ''],
   ['sync: identity not recorded', DAMAGE, ' sightIdentity = identity; }', ' }'],
-  // sightFreedNow
-  ['freed: frame does not sync', DAMAGE, 'syncSight();\n      const freed', 'const freed'],
-  ['freed: flag never reset', DAMAGE, 'sightFreed = false;\n      return freed;', 'return freed;'],
-  ['freed: never reported', DAMAGE, 'return freed;', 'return false;'],
+  ['sync: never reports', DAMAGE, 'return freed;', 'return false;'],
   // answerSight
   ['answer: offset x dropped', DAMAGE, '(dx + position[0])', '(dx)'],
   ['answer: offset y dropped', DAMAGE, '(dy + position[1] + position[2])', '(dy + position[2])'],
@@ -195,7 +192,6 @@ export const MUTANTS = [
   ['eye: a copy per instance', EYE, 'copy ??= keepDamage(kept)', 'keepDamage(kept)'],
   ['eye: a copy per project', EYE, 'get held() { return copy ??= keepDamage(kept); }', 'held: kept && keepDamage(kept)'],
   ['eye: frame frees nothing', EYE, FRAMEFREE, ''],
-  ['eye: closing frames free', EYE, FRAMEFREE, 'if (sightFreedNow()) freeSight();'],
   ['eye: frame always frees', EYE, FRAMEFREE, 'if (st.opened) freeSight();'],
   ['eye: numbers not cleared', EYE, 'safe(options.clearDamage); try { if (fx?.stats()', 'try { if (fx?.stats()'],
   ['eye: clearDamage unguarded', EYE, 'safe(options.clearDamage); try { if (fx?.stats()', 'options.clearDamage?.(); try { if (fx?.stats()'],
