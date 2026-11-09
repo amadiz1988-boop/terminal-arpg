@@ -1,6 +1,6 @@
 # G8L-211 P3: restart map+char WITHOUT swapping any file (split from d1-group-deploy.ps1 Restart-Group).
-#   Stop-Map (canonical task signal) -> Stop-Char (console signal) -> [hook while_stopped, e.g. I-46 rotation]
-#   -> Start-Char (DETACHED, same command line / working directory / hidden console, writes state.json)
+#   Stop-Map (canonical task signal) -> Stop-Char (signal task, same as map) -> [hook while_stopped, e.g. I-46 rotation]
+#   -> Start-Char (canonical task in session 0: same command line / working directory / hidden console, writes state.json)
 #   -> upstream gate (char ready + connected to login) -> Start-Map (canonical task) -> map ready.
 # Never kills a game server. Login is never touched. Every process lookup is path-scoped.
 # restart/resume relaunch themselves detached (CIM) unless -Foreground; progress and result: the receipt json.
@@ -18,6 +18,7 @@ param(
   [ValidatePattern('^[A-Za-z0-9][A-Za-z0-9_.-]*$')][string]$RunId=('RG-'+(Get-Date -Format 'yyyyMMdd-HHmmss')),
   [string]$RunRoot,
   [ValidatePattern('^[A-Za-z0-9][A-Za-z0-9_.-]*$')][string]$MapTaskName='GhostIslandRO-CanonicalMap',
+  [ValidatePattern('^[A-Za-z0-9][A-Za-z0-9_.-]*$')][string]$CharTaskName='GhostIslandRO-CanonicalChar',
   [string]$HookScript,
   [ValidateRange(1,3600)][int]$HookTimeoutSeconds=300,
   [ValidateRange(1,30)][int]$ReadyTimeoutSeconds=30,
@@ -36,6 +37,7 @@ $statePath=Join-Path $runtime 'state.json'
 $exe=@{map=(Join-Path $rathena 'map-server.exe');char=(Join-Path $rathena 'char-server.exe')}
 $helper=Join-Path $ops 'graceful-console-signal.ps1'
 $launcher=Join-Path $ops 'map-launcher.ps1'
+$charLauncher=Join-Path $ops 'char-launcher.ps1'
 if(-not $RunRoot){$RunRoot=Join-Path $logs 'restart-group'}
 [IO.Directory]::CreateDirectory($RunRoot)|Out-Null
 $receiptPath=Join-Path $RunRoot ($RunId+'.json')
@@ -45,7 +47,7 @@ if($Action -ne 'preflight' -and -not $Worker -and -not $Foreground){
   # Detached (CIM, outside the caller's job): terminating the caller cannot interrupt a half-done restart.
   if(Test-Path -LiteralPath $receiptPath){throw 'RUN_ID_ALREADY_USED'}
   $a=@('-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',"`"$PSCommandPath`"",'-Action',$Action,'-ProductionRoot',"`"$ProductionRoot`"",
-    '-RunId',$RunId,'-RunRoot',"`"$RunRoot`"",'-MapTaskName',$MapTaskName,'-HookTimeoutSeconds',$HookTimeoutSeconds,
+    '-RunId',$RunId,'-RunRoot',"`"$RunRoot`"",'-MapTaskName',$MapTaskName,'-CharTaskName',$CharTaskName,'-HookTimeoutSeconds',$HookTimeoutSeconds,
     '-ReadyTimeoutSeconds',$ReadyTimeoutSeconds,'-CharReadyTimeoutSeconds',$CharReadyTimeoutSeconds,'-Worker')
   if($HookScript){$a+=@('-HookScript',"`"$HookScript`"")}
   $ps=Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
@@ -83,10 +85,11 @@ function Assert-Preflight{
   $char=(Get-One 'char').live[0]
   if(-not (Test-CharCommandLine -CommandLine $char.CommandLine -ExePath $exe.char)){throw 'CHAR_COMMAND_LINE_NOT_CANONICAL'}
   $out.char_command_line=[string]$char.CommandLine
-  # The console signal only works from the char's own session (graceful-console-signal.ps1).
-  if($char.SessionId -ne (Get-CimInstance Win32_Process -Filter "ProcessId=$PID").SessionId){throw 'CHAR_SESSION_MISMATCH'}
+  # Both run in session 0 under their canonical tasks; the caller's session is irrelevant (signals go through a task).
+  if($char.SessionId -ne 0){throw 'CHAR_SESSION_NOT_ZERO'}
   if((Get-One 'map').live[0].SessionId -ne 0){throw 'MAP_SESSION_NOT_ZERO'}
   Assert-MapTask -Task (Get-ScheduledTask -TaskName $MapTaskName -ErrorAction Stop) -LauncherPath $launcher
+  Assert-CharTask -Task (Get-ScheduledTask -TaskName $CharTaskName -ErrorAction Stop) -LauncherPath $charLauncher
   if(-not (Test-Path -LiteralPath $helper)){throw 'GRACEFUL_HELPER_MISSING'}
   if($HookScript -and -not (Test-Path -LiteralPath $HookScript -PathType Leaf)){throw 'HOOK_SCRIPT_MISSING'}
   $out.char_exe_sha256=(Get-FileHash -LiteralPath $exe.char -Algorithm SHA256).Hash
@@ -114,12 +117,12 @@ function Stop-Map{
 }
 function Stop-Char{
   $o=Get-One 'char';if($o.live.Count -ne 1){throw 'CHAR_NOT_RUNNING'}
-  $r=Stop-CharGraceful -Process $o.live[0] -ExePath $exe.char -HelperPath $helper -ResultPath (Join-Path $RunRoot "$RunId-char-signal-$(Get-Date -f HHmmssfff).json") -CharPort $ports.char -TimeoutMilliseconds $charBudget
+  $r=Stop-CharGraceful -Process $o.live[0] -ExePath $exe.char -HelperPath $helper -ResultPath (Join-Path $RunRoot "$RunId-char-signal-$(Get-Date -f HHmmssfff).json") -CharPort $ports.char -TimeoutMilliseconds $charBudget -Principal (Get-ScheduledTask -TaskName $CharTaskName -ErrorAction Stop).Principal -LogsRoot $logs
   $receipt.char_exit_utc=[datetime]::UtcNow.ToString('o')
   "char pid $($r.pid) exited in $($r.seconds)s"
 }
 function Start-Char{
-  $l=Start-CharDetached -ExePath $exe.char -CommandLine $receipt.char_command_line -WorkingDirectory $rathena -LogsRoot $logs -StatePath $statePath
+  $l=Start-ServerTask -Name 'char' -TaskName $CharTaskName -ExePath $exe.char -StatePath $statePath -LogsRoot $logs -TimeoutMilliseconds $charBudget
   $receipt.new_char_pid=[int]$l.pid;$receipt.char_launch=$l;Save
   $l
 }
@@ -131,7 +134,7 @@ function Wait-CharReady($l){
 function Stop-NewChar($l){
   $p=Get-CimInstance Win32_Process -Filter "ProcessId=$([int]$l.pid)"
   if(-not $p -or (Compare-MapProcessIdentity -Process $p -ExpectedPath $exe.char -ExpectedCreationTicks ([long]$l.creation_ticks)) -eq 'Different'){return 'new char already exited'}
-  Stop-CharGraceful -Process $p -ExePath $exe.char -HelperPath $helper -ResultPath (Join-Path $RunRoot "$RunId-newchar-signal-$(Get-Date -f HHmmssfff).json") -CharPort $ports.char -TimeoutMilliseconds $charBudget|Out-Null
+  Stop-CharGraceful -Process $p -ExePath $exe.char -HelperPath $helper -ResultPath (Join-Path $RunRoot "$RunId-newchar-signal-$(Get-Date -f HHmmssfff).json") -CharPort $ports.char -TimeoutMilliseconds $charBudget -Principal (Get-ScheduledTask -TaskName $CharTaskName -ErrorAction Stop).Principal -LogsRoot $logs|Out-Null
   "new char pid $($l.pid) stopped"
 }
 function Start-Map{
@@ -166,9 +169,8 @@ try{
       $receipt.preflight=Assert-Preflight;$receipt.char_command_line=$receipt.preflight.char_command_line;$receipt.old_map_pid=$receipt.preflight.map_pid;$receipt.old_char_pid=$receipt.preflight.char_pid;Save
       # Real AttachConsole probes before anything stops (restart-map.ps1 console_probe).
       $char=(Get-One 'char').live[0]
-      $probe=Join-Path $RunRoot "$RunId-char-probe.json"
-      & (Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe') -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $helper -TargetPid $char.ProcessId -ExpectedPath $exe.char -ExpectedCreationTicks (([datetime]$char.CreationDate).ToUniversalTime().Ticks) -ResultPath $probe -ProbeOnly 2>&1|Out-Null
-      try{if(-not (Test-Path -LiteralPath $probe) -or ([IO.File]::ReadAllText($probe)|ConvertFrom-Json).status -ne 'GRACEFUL_SIGNAL_PROBE_OK'){throw 'CHAR_CONSOLE_PROBE_FAILED'}}finally{if(Test-Path -LiteralPath $probe){Remove-Item -LiteralPath $probe}}
+      try{Invoke-MapSignalTask -HelperPath $helper -TargetPid $char.ProcessId -ExpectedPath $exe.char -CreationTicks (([datetime]$char.CreationDate).ToUniversalTime().Ticks) -LogsRoot $logs -Principal (Get-ScheduledTask -TaskName $CharTaskName -ErrorAction Stop).Principal -ProbeOnly -TimeoutMilliseconds $budget|Out-Null}
+      catch{throw ('CHAR_CONSOLE_PROBE_FAILED:'+$_.Exception.Message)}
       $map=(Get-One 'map').live[0];$task=Get-ScheduledTask -TaskName $MapTaskName -ErrorAction Stop
       $mticks=([datetime]$map.CreationDate).ToUniversalTime().Ticks
       $sig=New-MapSignalTask -HelperPath $helper -TargetPid $map.ProcessId -ExpectedPath $exe.map -CreationTicks $mticks -LogsRoot $logs -Principal $task.Principal -ProbeOnly
@@ -188,6 +190,7 @@ try{
         $l=Start-Char;$receipt.steps.resume_start_char='PASS'
         Wait-CharReady $l|Out-Null;$receipt.steps.resume_char_gate='PASS'
       }else{
+        if($c.live[0].SessionId -ne 0){throw 'CHAR_SESSION_NOT_ZERO'}
         $t=$c.tracked|Where-Object id -eq $c.live[0].ProcessId
         if(-not $t){throw 'IDENTITY_MISMATCH_char'}
         Wait-CharReady ([pscustomobject]@{pid=$c.live[0].ProcessId;creation_ticks=([datetime]$c.live[0].CreationDate).ToUniversalTime().Ticks;stdout=$t.stdout;stderr=$t.stderr})|Out-Null

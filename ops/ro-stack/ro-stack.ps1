@@ -4,7 +4,9 @@ param(
   [ValidateSet('setup', 'start', 'stop', 'restart', 'health', 'probe', 'guard', 'inventory', 'clear-stale-lock')]
   [string]$Action,
   [string]$DatabaseRootPassword = $env:RO_DB_ROOT_PASSWORD,
-  [switch]$StopDatabase
+  [switch]$StopDatabase,
+  # Break-glass only: start every server as a child of this shell instead of through the canonical session-0 tasks.
+  [switch]$LegacyCallerSession
 )
 
 $ErrorActionPreference = 'Stop'
@@ -161,22 +163,31 @@ function Stop-TrackedProcesses {
     if ($process) {
       $helper = Join-Path $scriptRoot 'graceful-console-signal.ps1'
       if (-not (Test-Path -LiteralPath $helper)) { throw 'GRACEFUL_SHUTDOWN_HELPER_MISSING' }
-      $signalOut = Join-Path $logsRoot ('graceful-signal-{0}-{1}.out.log' -f $entry.name, $process.Id)
-      $signalErr = Join-Path $logsRoot ('graceful-signal-{0}-{1}.err.log' -f $entry.name, $process.Id)
-      $signalArgs = @{
-        FilePath = (Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe')
-        ArgumentList = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File',
-          ('"{0}"' -f $helper), '-TargetPid', [string]$process.Id,
-          '-ExpectedPath', ('"{0}"' -f [string]$entry.path))
-        WindowStyle = 'Hidden'
-        RedirectStandardOutput = $signalOut
-        RedirectStandardError = $signalErr
-        Wait = $true
-        PassThru = $true
-      }
-      $signal = Start-Process @signalArgs
-      if ($signal.ExitCode -ne 0) {
-        throw ('GRACEFUL_SHUTDOWN_SIGNAL_FAILED name={0} pid={1}' -f $entry.name, $process.Id)
+      if ($process.SessionId -ne [Diagnostics.Process]::GetCurrentProcess().SessionId) {
+        # A console can only be signalled from its own session: session-0 servers go through a signal task (Stop-Map's sequence).
+        . (Join-Path $scriptRoot 'restart-map.lib.ps1')
+        $target = Get-CimInstance Win32_Process -Filter "ProcessId=$($process.Id)"
+        try {
+          Invoke-MapSignalTask -HelperPath $helper -TargetPid $process.Id -ExpectedPath ([string]$entry.path) -CreationTicks (([datetime]$target.CreationDate).ToUniversalTime().Ticks) -LogsRoot $logsRoot -Principal (Get-ScheduledTask -TaskName 'GhostIslandRO-CanonicalMap' -ErrorAction Stop).Principal -TimeoutMilliseconds 20000 | Out-Null
+        } catch { throw ('GRACEFUL_SHUTDOWN_SIGNAL_FAILED name={0} pid={1} reason={2}' -f $entry.name, $process.Id, $_.Exception.Message) }
+      } else {
+        $signalOut = Join-Path $logsRoot ('graceful-signal-{0}-{1}.out.log' -f $entry.name, $process.Id)
+        $signalErr = Join-Path $logsRoot ('graceful-signal-{0}-{1}.err.log' -f $entry.name, $process.Id)
+        $signalArgs = @{
+          FilePath = (Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe')
+          ArgumentList = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File',
+            ('"{0}"' -f $helper), '-TargetPid', [string]$process.Id,
+            '-ExpectedPath', ('"{0}"' -f [string]$entry.path))
+          WindowStyle = 'Hidden'
+          RedirectStandardOutput = $signalOut
+          RedirectStandardError = $signalErr
+          Wait = $true
+          PassThru = $true
+        }
+        $signal = Start-Process @signalArgs
+        if ($signal.ExitCode -ne 0) {
+          throw ('GRACEFUL_SHUTDOWN_SIGNAL_FAILED name={0} pid={1}' -f $entry.name, $process.Id)
+        }
       }
       $timeout = if ($entry.name -eq 'map') { 40 } else { 20 }
       $deadline = [DateTime]::UtcNow.AddSeconds($timeout)
@@ -760,6 +771,27 @@ function Start-Stack {
   Write-Host "RO local services started: DB $($config.MariaDbPort), login $($config.LoginPort), character $($config.CharacterPort), map $($config.MapPort)."
 }
 
+function Start-StackTasks {
+  # Same launchers as a reboot: login -> char -> map, each in session 0 and past its gate.
+  if ($LegacyCallerSession) { Start-Stack; return }
+  $guardOutput = & (Join-Path $scriptRoot 'runtime-guard.ps1') -Slot Production -Action Guard 2>&1
+  if ($LASTEXITCODE -ne 0) { throw "SINGLE_RUNTIME_GUARD_BLOCKED: $guardOutput" }
+  if (-not (Test-Path (Join-Path $rathenaRoot 'login-server.exe'))) { throw 'Run setup first.' }
+  if ((Get-StackReadiness).healthy) {
+    Write-Host 'ALREADY_RUNNING'
+    return
+  }
+  if (Test-Path $statePath) { throw 'A runtime state already exists. Run health or stop first.' }
+  $service = Get-Service -Name $config.MariaDbService
+  if ($service.Status -ne 'Running') { Start-Service $config.MariaDbService }
+  New-Item -ItemType Directory -Force -Path $logsRoot | Out-Null
+  . (Join-Path $scriptRoot 'boot-tasks.lib.ps1')
+  Initialize-ServerState -StatePath $statePath
+  try { Start-CanonicalServerTasks -OpsRoot $scriptRoot -Config $config | Out-Null }
+  catch { Stop-TrackedProcesses; throw }
+  Write-Host "RO local services started: DB $($config.MariaDbPort), login $($config.LoginPort), character $($config.CharacterPort), map $($config.MapPort)."
+}
+
 function Get-Probe {
   $checks = [ordered]@{}
   $service = Get-Service -Name $config.MariaDbService -ErrorAction SilentlyContinue
@@ -829,7 +861,7 @@ switch ($Action) {
   'setup' { Setup-Stack }
   'start' {
     Enter-LifecycleLock 'STARTING'
-    try { Start-Stack } finally { Exit-LifecycleLock }
+    try { Start-StackTasks } finally { Exit-LifecycleLock }
   }
   'stop' {
     Enter-LifecycleLock 'STOPPING'
@@ -859,7 +891,7 @@ switch ($Action) {
         Stop-TrackedProcesses
         if (-not (Wait-StackStopped)) { Write-Host 'RESTART_FAILED reason=stop_timeout'; exit 1 }
       }
-      Start-Stack
+      Start-StackTasks
       if ((Get-StackReadiness).healthy) {
         Write-Host 'RESTART_SUCCESS'
       } else {

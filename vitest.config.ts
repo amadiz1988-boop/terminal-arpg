@@ -10,6 +10,7 @@ export default defineConfig({
     projects: [
       { test: { name: 'unit', environment: 'node', include: ['tests/**/*.test.ts'], exclude: [
         'tests/clearStaleLock.test.ts',
+        'tests/bootTasks.test.ts',
         'tests/mapRestart.test.ts',
         'tests/local-ingest-exclusion.test.ts',
         'tests/ops/admin-characters-render.test.ts',
@@ -35,6 +36,7 @@ export default defineConfig({
       ] } },
       { test: { name: 'process', environment: 'node', include: [
         'tests/clearStaleLock.test.ts',
+        'tests/bootTasks.test.ts',
         'tests/mapRestart.test.ts',
         'tests/local-ingest-exclusion.test.ts',
         'tests/ops/admin-characters-render.test.ts',
