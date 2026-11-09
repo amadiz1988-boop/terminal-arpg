@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([ValidateRange(1,30000)][int]$ReadyTimeoutMilliseconds=30000)
+param([ValidateRange(1,30000)][int]$ReadyTimeoutMilliseconds=30000,[ValidateRange(0,3600)][int]$UpstreamWaitSeconds=0)
 # MAP_LAUNCHER_CONTRACT=G8L231_SINGLE_CHILD_CONSOLE_V2
 # G8L-231: map-only canonical task. It never terminates an existing process.
 $ErrorActionPreference='Stop'
@@ -18,7 +18,16 @@ function Write-MapTelemetry([string]$Message){
   Add-Content -LiteralPath $telemetry -Encoding UTF8 -Value ("{0} run={1} {2}" -f [DateTimeOffset]::UtcNow.ToString('o'),$runId,$Message)
 }
 [IO.Directory]::CreateDirectory($logsRoot)|Out-Null
-$state=Get-Content -LiteralPath $statePath -Encoding UTF8 -Raw|ConvertFrom-Json
+# G8L-211 boot task only (task action -UpstreamWaitSeconds): map.cpp exits when MariaDB is not up yet, so never race it at boot.
+if($UpstreamWaitSeconds -gt 0){
+  try{Wait-ServerUpstream -Server 'map' -StatePath $statePath -DatabasePort ([int]$config.MariaDbPort) -LoginPort ([int]$config.LoginPort) -CharPort ([int]$config.CharacterPort) -TimeoutMilliseconds ($UpstreamWaitSeconds*1000)}
+  catch{
+    Write-MapTelemetry "MAP_UPSTREAM_FAILED reason=$($_.Exception.Message)"
+    Write-ServerBootResult -LogsRoot $logsRoot -Server 'map' -Result ([ordered]@{server='map';run=$runId;status='UPSTREAM_TIMEOUT';error=$_.Exception.Message})
+    exit 1
+  }
+}
+$state=Invoke-MapIoRetry -Body {Get-Content -LiteralPath $statePath -Encoding UTF8 -Raw|ConvertFrom-Json}
 $old=@($state.processes|Where-Object name -eq 'map')
 $oldId=0;if($old.Count -eq 1){$oldId=[int]$old[0].id}
 $live=@(Get-CimInstance Win32_Process -Filter "Name='map-server.exe'")
@@ -101,20 +110,26 @@ $process=New-MapConsoleProcess -FilePath $mapExe -WorkingDirectory $rathenaRoot 
 try {
   Write-MapTelemetry "PROCESS_CREATED=YES pid=$($process.Id) stdout=$out stderr=$err"
   # Re-read immediately before publication, preserving updates made during launch.
-  $state=Get-Content -LiteralPath $statePath -Encoding UTF8 -Raw|ConvertFrom-Json
-  $entries=@($state.processes|Where-Object name -ne 'map')
-  $entries+=[pscustomobject]@{name='map';id=[int]$process.Id;path=$mapExe;stdout=$out;stderr=$err}
-  $state.processes=$entries
   $pending=$statePath+'.'+$runId+'.pending'
-  [IO.File]::WriteAllText($pending,($state|ConvertTo-Json -Depth 20),[Text.UTF8Encoding]::new($false))
-  [IO.File]::Replace($pending,$statePath,[NullString]::Value)
+  # Each try re-reads, so nobody else's entry is lost to a retry.
+  Invoke-MapIoRetry -Body {
+    $state=Get-Content -LiteralPath $statePath -Encoding UTF8 -Raw|ConvertFrom-Json
+    $entries=@($state.processes|Where-Object name -ne 'map')
+    $entries+=[pscustomobject]@{name='map';id=[int]$process.Id;path=$mapExe;stdout=$out;stderr=$err}
+    $state.processes=$entries
+    [IO.File]::WriteAllText($pending,($state|ConvertTo-Json -Depth 20),[Text.UTF8Encoding]::new($false))
+    [IO.File]::Replace($pending,$statePath,[NullString]::Value)
+  }
   $ready=Wait-MapReady -NewMapId $process.Id -OldMapId $oldId -ExpectedPath $mapExe -LogPath $out -MapPort ([int]$config.MapPort) -CharPort ([int]$config.CharacterPort) -TimeoutMilliseconds $ReadyTimeoutMilliseconds
   Write-MapTelemetry "MAP_READY pid=$($ready.pid) port=$($ready.port) char_connected=True listening=True"
+  # Also replaces a failure left by an earlier start.
+  Write-ServerBootResult -LogsRoot $logsRoot -Server 'map' -Result ([ordered]@{server='map';run=$runId;status='READY';pid=[int]$process.Id;stdout=$out;stderr=$err})
   Write-Output "MAP_READY pid=$($ready.pid) port=$($ready.port) char_connected=True listening=True"
 } catch {
   Write-MapTelemetry "MAP_LAUNCH_FAILED pid=$($process.Id) reason=$($_.Exception.Message)"
   # Keep owning a live child even after a failed ready probe. No kill or retry.
   Write-Warning ('MAP_LAUNCH_FAILED: '+$_.Exception.Message)
+  Write-ServerBootResult -LogsRoot $logsRoot -Server 'map' -Result ([ordered]@{server='map';run=$runId;status='READY_FAILED';pid=[int]$process.Id;error=$_.Exception.Message})
 } finally {
   if($pending -and (Test-Path -LiteralPath $pending)){Remove-Item -LiteralPath $pending}
   # The deployment path waits for Ready before Start-ScheduledTask (IgnoreNew).
