@@ -28,7 +28,25 @@ login／char／map 的 PROD 路徑程序：PID、啟動時間、session、exe SH
 1. 開始前同上。備好 `<CandidateDir>`：路徑同 PROD，內容＝**PROD 自己現在的副本＋本項 patch**（不可整檔取自 main）。寫 `base.json`＝`{"ops/ro-stack/state-sse.mjs":"<patch 所依 PROD 的 sha256>", ...}`。
 2. `deploy-211.ps1 -DeployId G8L211-211-<commit7>-<ts> -CandidateDir <dir> -SourceCommit <40hex> -BaseManifest base.json` → 看 plan：每檔動作、URL、`node_load`、要不要重啟、0 blocker。
 3. 同命令加 `-Execute`。後端檔會讓 Dashboard 停約 10–30 秒；缺必要環境變數名稱或沒起來 → 自動還原（`FAILED_*`）。
-- 只收 `.mjs .js .css .html .json .gz .svg .png .webp .jpg .woff2 .txt`；`.ps1`／`.psd1`／`.exe` 是別項。
+- 只收 `.mjs .js .css .html .json .gz .svg .png .webp .jpg .woff2 .txt`；登記在 `ops-lifecycle-scripts.json` 的 `.ps1` 走 ops 項（見下節），其他 `.ps1`／`.psd1`／`.exe` 是別項。
+
+## ops 項（ops_lifecycle：#608 起停腳本）
+- **哪些檔**：只有 `ops-lifecycle-scripts.json` 列的腳本（相對 `ops/ro-stack/`）。目前 12 支：A 相容層 `restart-map.lib.ps1`、`char-lifecycle.lib.ps1`、`map-launcher.ps1`、`restart-map.ps1`、`restart-map-conf.lib.ps1`、`boot-tasks.lib.ps1`、`login-launcher.ps1`、`char-launcher.ps1`、`register-boot-tasks.ps1`、`cutover-login-char-boot-tasks.ps1`；B 切換綁定 `ro-stack.ps1`、`restart-group.ps1`。`runtime-guard.ps1`、`stack.config.psd1` 是 KEEP，不在清單，照舊擋 `FILE_TYPE_NOT_IN_211_SCOPE`。`make-web-manifest` 把清單內的路徑標 `OPS`（清單取自 target commit）。
+- **分批**：A 可先放；B 只在 cutover `-Execute` 前一刻放，退也要等 cutover 回退完成（cutover `-Rollback` 要用 B 的 `ro-stack.ps1`）。同一窗口時 A 先放、先驗，再放 B。
+- **候選**：每支＝正式機原檔＋本次 patch；行尾跟正式機原檔一致（正式機都是 CRLF），新檔用 CRLF，不一致擋 `OPS_LINE_ENDINGS_DIFFER`。`base.json` 用**正式機實測 hash**（不是 commit 推算），新檔寫 `"ABSENT"`。
+- **只能單獨成項**：同一項混 Dashboard 檔擋 `OPS_ITEM_MIXED`；沒帶 `-BaseManifest` 擋 `OPS_BASE_MANIFEST_REQUIRED`。ops 項**不重啟 Dashboard**，新腳本在各自下次啟動時生效。
+- **DRY RUN 多三項**：(a) 每支候選 PowerShell 語法檢查，錯擋 `OPS_SCRIPT_SYNTAX`；(b) 有 PowerShell 正在跑正式機那份 `ro-stack`／`restart-map`／`restart-group`／`cutover-login-char-boot-tasks`／`register-boot-tasks`／`login-launcher`／`char-launcher` 就擋 `OPS_SCRIPT_RUNNING`（它們之後才 dot-source 其他檔，會讀到新舊混版）；launcher 有活著的子程序（server）＝常駐，只列 UNCERTAIN 不擋；(c) `<PROD>\.local\ro-stack\lifecycle.lock` 被佔擋 `LIFECYCLE_BUSY`（dry run 只開不建檔）。
+- **Execute**：worker 在備份前用和 `restart-map.ps1`／`restart-group.ps1`／cutover 同一把 `lifecycle.lock`（OpenOrCreate、FileShare None）取鎖，取不到＝`FAILED_NOTHING_CHANGED`；取到後再查一次 (b)，有人在跑也是 `FAILED_NOTHING_CHANGED`。鎖一直握到 worker 結束（換檔、核 hash、換上後再做一次語法檢查、失敗時整組放回）。換到一半失敗照原規則整組放回並核 hash（`FAILED_SWAP_RESTORED`）。持鎖期間 restart-map／restart-group／cutover 會在開鎖時失敗、不動任何東西，`ro-stack.ps1` 寫鎖檔時會共用違規失敗；Dashboard／RoServerManager 收到失敗後重按即可。
+- **指令**（DeployId：`G8L211-OPS-A-<commit7>-<yyyymmdd-hhmm>`、`G8L211-OPS-B-…`）：
+```
+.\deploy-211.ps1 -DeployId <id> -CandidateDir <dir> -SourceCommit <40hex> -BaseManifest base.json   # 0 blocker
+.\deploy-211.ps1 -DeployId <id> -CandidateDir <dir> -SourceCommit <40hex> -BaseManifest base.json -Execute
+.\rollback-211.ps1 -DeployId <id> -CheckRollback   # 只准前/後兩種狀態；ops 紀錄同樣查 (b)(c)
+.\rollback-211.ps1 -DeployId <id> -Execute         # 同一把鎖、放回 prev、刪掉原本不存在的檔、核 hash
+```
+- 備份 `PROD\deploy-backups\<id>\prev\ops\ro-stack\<檔>`，原本不存在的列 `ABSENT.txt`；`record.json` 每檔記 `scope=ops_lifecycle`，回退據此走 ops 檢查。
+- **工具壞了的手動備案**：取 `lifecycle.lock`（獨佔），照 `record.json` 的 `prev_sha256` 從 `prev\` 逐檔 Copy 回去並核 hash，刪掉 `ABSENT.txt` 列的檔，最後放鎖。
+- 自動測試：`tests/ops/deploy-211-ops-lifecycle.test.ts`（`npm test`，Windows）；`scripts/test-make-web-manifest-ops.mjs`（notify）。手動變異：`node --max-old-space-size=1024 scripts/mutate-deploy-211-ops-lifecycle.mjs`。
 
 ## 回滾（只在本項服務掛掉／起不來／缺環境變數名稱時；先手動確認失敗）
 - #55：`rollback-55.ps1 -DeployId <id>`（dry run）→ `-Execute`；從 `PROD\deploy-backups\<id>\prev\...` 經 `restart-map.ps1` 還原，並對照部署前 `verify-before.json` 的 item 總數。沒有紀錄時用 `-BackupExe <檔> -BackupSha256 <sha>`（如 restart-map 自己的 `.bak`）。map 沒在跑時 restart-map 無法用：停報；手動路徑＝確認 map PID 已退出且 5122 已釋放 → 覆蓋 exe 並核 hash → 等 `GhostIslandRO-CanonicalMap` Ready → `Start-ScheduledTask` → `verify.ps1`。

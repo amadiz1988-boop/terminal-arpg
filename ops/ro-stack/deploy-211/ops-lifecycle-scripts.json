@@ -1,0 +1,17 @@
+{
+  "about": "ops scripts deploy-211 places as an ops_lifecycle item (no Dashboard restart; lifecycle.lock held for the swap). Paths are relative to ops/ro-stack/. G8L-211 #608 batch A (compatibility layer) + batch B (cutover-bound: ro-stack.ps1, restart-group.ps1); runtime-guard.ps1 and stack.config.psd1 stay KEEP. See RUNBOOK.md.",
+  "scripts": [
+    "boot-tasks.lib.ps1",
+    "char-launcher.ps1",
+    "char-lifecycle.lib.ps1",
+    "cutover-login-char-boot-tasks.ps1",
+    "login-launcher.ps1",
+    "map-launcher.ps1",
+    "register-boot-tasks.ps1",
+    "restart-group.ps1",
+    "restart-map-conf.lib.ps1",
+    "restart-map.lib.ps1",
+    "restart-map.ps1",
+    "ro-stack.ps1"
+  ]
+}
