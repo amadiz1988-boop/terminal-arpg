@@ -4181,7 +4181,7 @@ function connectCombatCues(timeline, { createCombatAudio, createSoundOutput, cre
     listener: () => { const view = sightView(); return view ? soundCell(view.selfId, view) : null; },
     diagnose, onStart: ({ file, whenMs, gain, tag }) => record(tag, { key: file, whenMs, backend: 'web-audio', volume: gain, started: true }) });
   let cue = null; // the cue being handed to combat-audio; its playAt calls are synchronous
-  const audio = createCombatAudio({ lookOf, lookAsset, diagnose, positionOf: entity => soundCell(entity), output: { playAt(file, whenMs, position) {
+  const audio = createCombatAudio({ lookOf, lookAsset, diagnose, positionOf: soundCell, output: { playAt(file, whenMs, position) {
     record(cue, { key: file, whenMs, requested: true });
     output.playAt(file, whenMs, position, cue);
   } } });

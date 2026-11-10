@@ -109,7 +109,7 @@ const cases = [
   { name: 'app-view-missing-crashes-cell', file: APP, edits: [['const found = view?.entities.find(', 'const found = view.entities.find(']] },
   { name: 'app-entity-mismatch', file: APP, edits: [['({ id }) => id === entity', '({ id }) => id !== entity']] },
   { name: 'app-out-of-sight-crashes', file: APP, edits: [['return found ? [found.x, found.y] : null;', 'return [found.x, found.y];']] },
-  { name: 'app-source-absent', file: APP, edits: [['diagnose, positionOf: entity => soundCell(entity), output:', 'diagnose, output:']] },
+  { name: 'app-source-absent', file: APP, edits: [['diagnose, positionOf: soundCell, output:', 'diagnose, output:']] },
   { name: 'app-seam-not-null', file: APP, edits: [['soundView = () => null) {', 'soundView = () => ({ selfId: 10, entities: [{ id: 10, x: 0, y: 0 }, { id: 20, x: 3, y: 4 }] })) {']] },
   { name: 'app-sink-without-cell', file: APP, edits: [['combatCueSinks = { soundCell, effectSound:', 'combatCueSinks = { soundCell: () => null, effectSound:']] },
   { name: 'app-play-effect-drops-cell', file: APP, edits: [['combatCueSinks?.effectSound.play(wav, tick, valid, cell)', 'combatCueSinks?.effectSound.play(wav, tick, valid)']] },
