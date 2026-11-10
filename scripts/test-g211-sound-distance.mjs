@@ -414,12 +414,14 @@ test('app wiring: with no account id yet, no attacker id gets the own look', { t
 });
 
 test('app wiring: a ground cell with no sight session stays at the master without a fault', { timeout: 15000 }, async t => {
-  const data = customData({ 901: [sprite({ wav: 'effect/ef_hit2' })] }), view = fakeView({});
-  view.closed = CLOSED_VIEW;
-  const { h, app } = scene(t, { data, preheat: [] }, { soundView: view });
-  assert.equal(h.eye.effect(901, null, h.now(), false, { x: 10, y: 0 }), 1); await settled();
-  assert.equal(started(app, r => r.key === app.fxUrl)[0].volume, .4);
-  assert.deepEqual(app.records.filter(([, metric]) => metric === 'combat_audio_position_failed'), []);
+  // A ground cell needs only the listener, so the listener is the one read that sees these answers (CLOSED_VIEW, null, undefined).
+  for (const answer of [CLOSED_VIEW, null, undefined]) {
+    const data = customData({ 901: [sprite({ wav: 'effect/ef_hit2' })] });
+    const { h, app } = scene(t, { data, preheat: [] }, { soundView: () => answer });
+    assert.equal(h.eye.effect(901, null, h.now(), false, { x: 10, y: 0 }), 1); await settled();
+    assert.equal(started(app, r => r.key === app.fxUrl)[0].volume, .4, String(answer));
+    assert.deepEqual(app.records.filter(([, metric]) => metric === 'combat_audio_position_failed'), [], String(answer));
+  }
 });
 
 // ---- spawn and the eye's public effect entry: what a sound gets to know, and which spawns never reach the exit -----------
