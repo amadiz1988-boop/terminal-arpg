@@ -13,7 +13,8 @@ const run = (event, prev = known(), context = {}) => stateCues(event, prev, cont
 const sc = (patch, prev, context) => run({ e: 'sc', at: 0, id: 7, type: SC.EXPLOSIONSPIRITS, on: 1, ...patch }, prev, context);
 const of = (list, kind) => list.filter(cue => cue.kind === kind);
 
-// N4 (G8L-211 odin-n45-web): Native in carries virtue (clif_sight.inc:151), the entry packet's opt3 (PacketStructure.js:4680,4711,4741,4774).
+// N4 (G8L-211 odin-n45-web): Native in carries virtue (clif_sight.inc:151), the entry packet's opt3 (PACKETVER 20211103:
+// 0x9fd / 0x9fe / 0x9ff, PacketStructure.js:12776,12819,12862 readLong).
 // Legacy writes it through the virtue setter (Entity.set default branch -> EntityState.js:597-601 updateVirtue :118-185), so the tint is
 // there on entry; sc then toggles one bit with | and & ~ (EntityState.js:91-105). Colors are literals of EntityState.js:124-180.
 const OPT3 = { QUICKEN: 1, OVERTHRUST: 2, ENERGYCOAT: 4, EXPLOSIONSPIRITS: 8, STEELBODY: 16, BLADESTOP: 32, AURABLADE: 64, BERSERK: 128,
@@ -74,7 +75,7 @@ test('N4 in.virtue on a known entity replaces the whole mask (Entity.set writes 
   assert.equal(tinted.virtue, OPT3.EXPLOSIONSPIRITS, 'prev is not mutated');
 });
 
-test('N4 in.virtue keeps the cue order of the entry packet: effectState, then virtue, then the st pose (PacketStructure.js:4660-4687 NOTIFY_STANDENTRY)', () => {
+test('N4 in.virtue keeps the cue order of the entry packet: effectState, then virtue, then the st pose (PacketStructure.js:12836-12877 NOTIFY_STANDENTRY11: :12843, :12862, :12868)', () => {
   const { cues } = enterWith(OPT3.BERSERK, null, { opt: EFFECT.HIDE });
   const kinds = cues.map(cue => cue.key);
   assert.ok(kinds.indexOf('tint:effect') < kinds.indexOf('tint:virtue'), kinds.join());

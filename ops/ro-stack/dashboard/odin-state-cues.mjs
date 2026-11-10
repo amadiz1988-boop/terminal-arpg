@@ -14,7 +14,8 @@
 //   kept      statuses, loops, guards, flags (Camouflage ...), vals, aura (Aura.isLoaded)
 //   replayed  body, health, effect/opt go through the setter transition from prev (thaw sound, tint, attachments),
 //             virtue: in.virtue (N4, Native clif_sight.inc:151) is the whole opt3 mask, written through the setter as Legacy does from the
-//             entry packet (PacketStructure.js:4774, Entity.js:756, EntityState.js:597-601); sc then toggles single bits of it (:91-105)
+//             entry packet (PACKETVER 20211103: 0x9fd / 0x9fe / 0x9ff, PacketStructure.js:12776,12819,12862 readLong; Entity.js:756,
+//             EntityState.js:597-601); sc then toggles single bits of it (:91-105)
 //             lv (in.lv, or the caller's selfLv for the own character), the aura gate (EntityAura.js:66) against the kept flag
 //   pose      the setter's action / animation cues do not survive: set() starts with IDLE and the state field comes after bodyState in the
 //             packet (Renderer/Entity/Entity.js:234,315-323; PacketStructure.js:4664-4686), so in ends on the pose of st, play true

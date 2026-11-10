@@ -444,8 +444,9 @@ test('R5 nativeLost resets when the Native epoch changes within one open eye', (
 });
 
 // N5 (G8L-211 odin-n45-web): Native mv carries spd (clif_sight.inc:255, the original unit_walking packet's speed). Legacy writes it on every
-// walking packet (Renderer/Entity/Entity.js:337-339 `this.walk.speed = unit.speed`), before MoveData walks (PacketStructure.js:4756 reads
-// speed first; Entity.js:371-390). Expected positions: cells x speed (EntityWalk.js:24-25 diagonal 1.414), literals below.
+// walking packet (Renderer/Entity/Entity.js:338-339 `this.walk.speed = unit.speed`), before MoveData walks (PACKETVER 20211103: 0x9fd
+// NOTIFY_MOVEENTRY11, PacketStructure.js:12753 speed before :12779 MoveData; Entity.js:371-390). Expected positions: cells x speed
+// (EntityWalk.js:26 diagonal 1.414), literals below.
 const at = (store, id, t) => store.values(t).find(e => e.id === id) ?? {}; // a missing entity fails an assertion, not a TypeError
 const mv = (extra = {}) => ({ e: 'mv', id: 2, fx: 0, fy: 0, tx: 4, ty: 0, t0: 1000, at: 1000, ...extra });
 
@@ -478,7 +479,7 @@ test('N5 mv.spd through the real sight session: the wire mv changes the speed th
 });
 
 for (const spd of [0, -1, 1.5, NaN, Infinity, -Infinity, '200', null, true, 2 ** 53, {}, undefined]) {
-  test(`N5 mv.spd ${typeof spd === 'object' && spd !== null ? '{}' : String(spd)} is not a speed: the mv still walks, at the old speed (in.spd rule)`, () => {
+  test(`N5 mv.spd ${typeof spd === 'object' && spd !== null ? '{}' : String(spd)} is not a speed: the mv still walks, at the old speed (N5-a, stricter than in)`, () => {
     const store = populated();
     applySightEvent(store, mv({ spd }));
     assert.equal(store.diagnostics.rejected, 0, 'the mv itself is kept');
@@ -486,6 +487,22 @@ for (const spd of [0, -1, 1.5, NaN, Infinity, -Infinity, '200', null, true, 2 **
     assert.equal(at(store, 2, 1200).x, 2);
   });
 }
+
+test('N5 mv.spd 1, the smallest positive integer, is a speed: 1 ms a cell (the boundary of N5-a)', () => {
+  const store = populated();
+  applySightEvent(store, mv({ spd: 1 }));
+  assert.equal(store.get(2).spd, 1);
+  assert.deepEqual([at(store, 2, 1002).x, at(store, 2, 1002).walking, at(store, 2, 1004).walking], [2, true, false]);
+});
+
+test('a mv moves the stored cell to the mv start whatever the entity was drawn at (walk(): entity.x / y = fx / fy)', () => {
+  const store = populated();
+  applySightEvent(store, mv({ fx: 3, fy: 5, tx: 6, ty: 5, spd: 200 }));
+  assert.deepEqual([store.get(2).x, store.get(2).y], [3, 5]);
+  applySightEvent(store, { e: 'stop', id: 2, x: 9, y: 9, at: 1100 });
+  applySightEvent(store, mv({ fx: 1, fy: 2, tx: 1, ty: 2, t0: 1200, at: 1200 }));
+  assert.deepEqual([store.get(2).x, store.get(2).y], [1, 2], 'no spd: same write');
+});
 
 test('N5 mv.spd mid-walk: the distance so far is at the old speed, the new route and the one-cell catch-up at the new one (EntityWalk.js:247,251-253)', () => {
   const store = populated();
@@ -498,7 +515,41 @@ test('N5 mv.spd mid-walk: the distance so far is at the old speed, the new route
   assert.equal(at(late, 2, 1300).x, 1, 'a mob catches up one new cell: start max(1000, 1300 - 200)');
 });
 
-test('N5 mv.spd is O(1) on the hot path: one read of spd, no new property or object, no DOM read', () => {
+// N5 hot path measured (review F2; 11/06 ruling M52 / M53): bytes store.apply allocates per mv, and keeps after gc, each case in its own child
+// (--expose-gc and a young space no window fills, so no scavenge runs inside it; one case's JIT feedback cannot reach another). The child is
+// given this process's --import preloads, so it runs the very code under test. Events are built before the window: only the store counts.
+const ALLOC_CHILD = `import v8 from 'node:v8';
+const [url, kind, count] = process.argv.slice(1);
+const { createEntityStore } = await import(url);
+const N = 20000, store = createEntityStore(), id = i => 2 + (i % +count);
+for (let n = 2; n < 2 + +count; n++) store.apply({ e: 'in', at: 1, id: n, kd: 'mob', cls: 1002, x: 5, y: 5, dir: 0, st: 0, spd: 150, opt: 0, lv: 1, src: 'sight' });
+const events = Array.from({ length: N }, (_, i) => (kind === 'stop' ? { e: 'stop', at: 1000 + i, id: id(i), x: i % 7, y: 3 }
+  : { e: 'mv', at: 1000 + i, id: id(i), fx: i % 7, fy: 3, tx: (i + 3) % 7, ty: 4, t0: 1000 + i, ...(kind === 'spd' ? { spd: 200 + (i % 3) } : {}) }));
+const run = () => { for (const event of events) store.apply(event); };
+const used = () => v8.getHeapStatistics().used_heap_size;
+run(); run(); gc(); gc();
+const a = used(); run(); const b = used(); gc(); gc(); const c = used();
+console.log(JSON.stringify({ allocated: (b - a) / N, retained: (c - a) / N }));`;
+// What one walk costs (mv minus stop: the same validate / lookup / dispatch around it) at main 2ae620073, before N5, Node 24 (review F2 log:
+// 385.3 - 169.2). The bound is that plus less than the smallest extra object: any object more per mv fails. A Node / V8 upgrade that
+// changes object layout moves it; re-measure with the stop / none cases of this test on main and update the literal.
+const WALK_BYTES = 216, ONE_OBJECT = 24;
+
+test('N5 mv hot path, measured: a mv with spd allocates what one without allocates, the same with 1 or 100 entities, and keeps nothing', { timeout: 120000 }, async () => {
+  const { execFileSync } = await import('node:child_process');
+  const preloads = process.execArgv.filter(arg => arg.startsWith('--import'));
+  const url = new URL('../ops/ro-stack/dashboard/odin-entities.js', import.meta.url).href;
+  const measure = (kind, count) => JSON.parse(execFileSync(process.execPath, ['--expose-gc', '--min-semi-space-size=64', '--max-semi-space-size=64',
+    '--max-old-space-size=512', ...preloads, '--input-type=module', '-e', ALLOC_CHILD, url, kind, String(count)], { encoding: 'utf8', timeout: 60000 }).trim().split('\n').at(-1));
+  const spd = measure('spd', 100), none = measure('none', 100), one = measure('spd', 1), stop = measure('stop', 100);
+  const detail = JSON.stringify({ spd, none, one, stop });
+  assert.ok(Math.abs(spd.allocated - none.allocated) < 1, `spd costs nothing more than no spd: ${detail}`);
+  assert.ok(Math.abs(spd.allocated - one.allocated) < 1, `O(1): 100 entities cost what 1 costs: ${detail}`);
+  for (const [name, m] of Object.entries({ spd, none, one })) assert.ok(Math.abs(m.retained) < 1, `${name} keeps nothing after gc: ${detail}`);
+  assert.ok(spd.allocated - stop.allocated < WALK_BYTES + ONE_OBJECT, `one walk record, nothing more: ${detail}`);
+});
+
+test('N5 mv hot path: no new property on the entity, the walk record keeps its shape, one read of spd, no DOM read', () => {
   const reads = new Map();
   const counted = event => new Proxy(event, { get(target, key, receiver) { reads.set(key, (reads.get(key) ?? 0) + 1); return Reflect.get(target, key, receiver); } });
   let dom = 0;
@@ -515,11 +566,13 @@ test('N5 mv.spd is O(1) on the hot path: one read of spd, no new property or obj
       reads.clear();
       store.apply(counted(mv(spd === undefined ? {} : { spd })));
       const fresh = [...objects(entity)].filter(value => !old.has(value));
-      return { spdReads: reads.get('spd') ?? 0, keys: Object.keys(entity).join() === keys, fresh: fresh.length, spd: typeof entity.spd };
+      return { spdReads: reads.get('spd') ?? 0, keys: Object.keys(entity).join() === keys, fresh: fresh.length, spd: typeof entity.spd,
+        walk: Object.entries(entity.walk).map(([key, value]) => `${key}:${typeof value}`).join() };
     };
+    const walk = 'fx:number,fy:number,tx:number,ty:number,t0:number,walked:number';
     for (const count of [0, 100]) {
-      assert.deepEqual(run(count, 200), { spdReads: 1, keys: true, fresh: 1, spd: 'number' }, `${count} other entities`);
-      assert.deepEqual(run(count, undefined), { spdReads: 1, keys: true, fresh: 1, spd: 'number' }, 'the walk record is the only object, with or without spd');
+      assert.deepEqual(run(count, 200), { spdReads: 1, keys: true, fresh: 1, spd: 'number', walk }, `${count} other entities`);
+      assert.deepEqual(run(count, undefined), { spdReads: 1, keys: true, fresh: 1, spd: 'number', walk }, 'the walk record is the only object, with or without spd');
     }
     assert.equal(dom, 0);
   } finally { Object.assign(globalThis, saved); }

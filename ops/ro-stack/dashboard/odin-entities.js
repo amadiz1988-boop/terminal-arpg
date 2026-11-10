@@ -76,8 +76,10 @@ export function lookTo(entity, toX, toY, fromX, fromY) {
 function walk(entity, fx, fy, tx, ty, t0, at, spd) {
   // RBL EntityWalk.js:251-253,:397-399: a new route starts its distance over, one taken mid-walk keeps it.
   const before = entity.walk ? position(entity, at) : null;
-  // RBL Entity.js:337-339: every walking packet writes walk.speed, before MoveData walks (PacketStructure.js:4756 reads speed first); Native mv.spd
-  // (clif_sight.inc:255). The walk so far was at the old speed; no spd (older Native, the own PLAYERMOVE) keeps it; not positive, as in.spd, is ignored.
+  // RBL Entity.js:338-339: every walking packet writes walk.speed, before MoveData walks (PACKETVER 20211103: 0x9fd NOTIFY_MOVEENTRY11,
+  // PacketStructure.js:12753 speed, :12766 moveStartTime, :12779 MoveData); Native mv.spd (clif_sight.inc:255). The walk so far was at the old
+  // speed; no spd (older Native, the own PLAYERMOVE) keeps it; a spd that is not a positive integer is ignored (stricter than in, which rejects
+  // only a negative spd: declared deviation N5-a).
   if (Number.isSafeInteger(spd) && spd > 0) entity.spd = spd;
   entity.x = fx; entity.y = fy;
   // RBL EntityWalk.js:449-462: mobs fast-forward at most one cell on entry.
