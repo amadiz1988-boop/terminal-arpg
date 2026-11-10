@@ -381,8 +381,8 @@ export const HOOK_MUTANTS = [
   ['position-undefined-is-a-position', D, 'const given = position !== undefined && position !== null,', 'const given = position !== null,'],
   ['position-keeps-the-owner', D, 'const owner = given ? null : entity;', 'const owner = entity;'],
   ['position-loses-the-owner-always', D, 'const owner = given ? null : entity;', 'const owner = null;'],
-  ['effect-until-lost', D, 'origin, last.until, last.persistent)', 'origin, undefined, last.persistent)'],
-  ['effect-persistent-lost', D, 'origin, last.until, last.persistent)', 'origin, last.until, false)'],
+  ['effect-until-lost', D, 'origin, last.until, last.persistent, cell)', 'origin, undefined, last.persistent, cell)'],
+  ['effect-persistent-lost', D, 'origin, last.until, last.persistent, cell)', 'origin, last.until, false, cell)'],
   ['effect-named-counts-only', D, 'return named ? fx.hold(id, owner, tick, related, origin, last.until, last.persistent, cell) : fx.spawn(id, owner, tick, related, origin, cell);', 'return fx.spawn(id, owner, tick, related, origin, cell);'],
   // holdGround.
   ['ground-accepts-bad-cell', D, 'if (!p) return null;\n      syncSight();', 'syncSight();'],

@@ -383,6 +383,7 @@
  "engine-busy-always": "FX hook a frame reads the lane once with an effect on it and not at all without one",
  "engine-busy-never": "FX hook production page: no lane yet, an effect takes the old path, and the lane takes it over once it names the same map",
  "stop-in-update-all-guards-off": "FX hook a stop inside update finds only the living, and costs the next effect nothing",
+ "map-of-only-names": "FX hook production page: an effect placed from inside the lane's tick on a new map stays, the last map's goes",
  "map-of-only-objects": "FX hook an effect placed on the new map before its first frame stays",
  "x-fxmap-live-first-idle": "FX hook production page: with sight and the world naming different maps, an effect placed after idle frames is not freed",
  "x-ground-any-sight-map": "FX hook production page: a ground cell is not placed on a sight that has no self, and with no world either nothing is",
