@@ -92,6 +92,9 @@ export const REVIEW_NODE_MUTANTS = [
   ['stage: world stage a new object each frame', C, `world.draw(ctx,t,view,sightStage);`, `world.draw(ctx,t,view,{...sightStage});`],
   ['stage: world scale not updated', C, `sightStage.pxPerCell=stage.pxPerCell;`, ``],
   ['stage: world feet not updated', C, `sightStage.feet=stage.feet;`, ``],
+  // The third review's own survivors (its REVIEW.md R3 §1 and MINOR 1).
+  ['q02 walk ends action: compared with local t', V, `entity.identity.walk?.t0 >= motion.from`, `entity.identity.walk?.t0 >= motion.t`],
+  ['q13 reset also clears the ask', V, `    reset: forget,`, `    reset() { forget(); skillTablesAsked = false; },`],
 ];
 export const REVIEW_BROWSER_MUTANTS = [
   ['p1 stand clock not on view.at', '/odin-sight-view.mjs', `t - (at - entity.standAt)`, `entity.standAt`, 'clock:'],
@@ -107,6 +110,7 @@ export const REVIEW_BROWSER_MUTANTS = [
   ['eye: a new stage each frame', '/odin-eye.js', `scene?.draw(ctx, t, hero, SCENE_STAGE); return; }`, `scene?.draw(ctx, t, hero, {...SCENE_STAGE}); return; }`, 'stage:'],
   ['table: asked each frame on the page', '/odin-sight-view.mjs', `  if (skillTablesAsked) return;\n`, ``, 'table: a 404'],
   ['table: never asked again on the page', '/odin-sight-view.mjs', `if (skillTablesFailed) { skillTablesAsked = false; skillTablesFailed = false; }`, ``, 'table: a 404'],
+  ['q02 walk ends action: compared with local t (page)', '/odin-sight-view.mjs', `entity.identity.walk?.t0 >= motion.from`, `entity.identity.walk?.t0 >= motion.t`, 'interaction: Poring walks one cell'],
 ];
 // [id, file, anchor, replacement, the proof]. Same behaviour on every public entry (fuzz log of this head, REPORT R3, with identity.walk, prototype keys, table load failure and the ground module among its inputs).
 export const REVIEW_EQUIVALENT = [

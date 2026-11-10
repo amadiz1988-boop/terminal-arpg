@@ -1,4 +1,4 @@
-// G8L-211 S11-B R3: run alone by test-odin-sight-view-review-r2 (an import is per process). Three opens of many frames, with the table's load refused as argv[2] says: ok, fail-once, fail.
+// G8L-211 S11-B R3: run alone by test-odin-sight-view-review-r2 (an import is per process). Three opens of many frames, with the table's load refused as argv[2] says: ok, fail-once, fail, fail-reset (fail-once with a reset inside the first open).
 // Counts what the page would count as requests: asks for the module. Prints one JSON line of what it saw.
 import { registerHooks } from 'node:module';
 const mode = process.argv[2], unhandled = [];
@@ -7,7 +7,7 @@ process.on('unhandledRejection', error => { unhandled.push(String(error?.message
 registerHooks({resolve(specifier, context, next) {
   if (specifier.endsWith('odin-skill-tables.generated.js')) {
     asks += 1;
-    if (mode === 'fail' || (mode === 'fail-once' && asks === 1)) throw new Error('table unavailable');
+    if (mode === 'fail' || (mode !== 'ok' && asks === 1)) throw new Error('table unavailable');
   }
   return next(specifier, context);
 }});
@@ -28,6 +28,8 @@ const out = {};
 await open(100);
 await new Promise(resolve => setTimeout(resolve, 50));
 out.firstOpen = asks; out.thereAfterFirst = there();
+// fail-reset: a new character inside the same open; it is still that open (review R3 q13).
+if (mode === 'fail-reset') { view.reset(); await open(500); await new Promise(resolve => setTimeout(resolve, 50)); out.afterReset = asks; }
 view.close();
 await open(1000);
 await new Promise(resolve => setTimeout(resolve, 50));

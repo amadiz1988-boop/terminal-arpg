@@ -422,7 +422,7 @@ test('every decision mutated in the public Node tests is caught', {timeout: 1200
       const {status, output, signal} = await runNode(mutant);
       const tool = /MUTATION_TOOL_ERROR|SyntaxError/.test(output) || !output.includes('MUTATION_APPLIED');
       const verdict = signal ? 'TIMEOUT' : tool ? 'TOOL_ERROR' : status === 1 ? 'CAUGHT' : 'SURVIVED';
-      console.log(`${verdict} | ${mutant[0]} | ${mutant[1]} | rc=${status}`);
+      console.log(`${verdict} | ${mutant[0]} | ${mutant[1]} | rc=${status}${verdict === 'CAUGHT' ? ` | ${/^FIRST_KILL .*$/m.exec(output)?.[0] ?? 'FIRST_KILL ?'}` : ''}`);
       if (verdict !== 'CAUGHT') bad.push(`${verdict} ${mutant[0]}`);
     }
   }));

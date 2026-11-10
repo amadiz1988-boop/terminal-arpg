@@ -303,6 +303,18 @@ export const VIEW_SCENARIOS = [
     pushCombat(s, {amo:1000});
     await untilShown(s, 'second swing completes the turn', again, v => v.mobs[0]?.action === 'attack' && v.mobs[0].dir === 6);
   }},
+  // Review R3 q02: on the page cue.t is the shell's clock and walk.t0 Native's; a walk long over stays on the store, and must not end the attack after it.
+  {name: 'interaction: Poring walks one cell, arrives, then attacks the player: the attack plays', async run(s) {
+    await openWorld(s, [mob(POR, 166, 375)]);
+    await untilPicture(s, 'Poring standing', v => v.body && v.mobs[0]?.action === 'stand');
+    const walked = (await work(s)).sceneDraws, at = Date.now();
+    s.ev(2, {e:'mv', id:POR, fx:166, fy:375, tx:167, ty:375, t0:at, at});
+    await untilShown(s, 'walking', walked, v => v.mobs[0]?.action === 'move');
+    await untilPicture(s, 'arrived next to the player', v => v.mobs[0]?.action === 'stand' && Math.abs(v.mobs[0].feetX - v.body.tx + 3 * CSS_PER_CELL) <= 0.01);
+    const swung = (await work(s)).sceneDraws;
+    pushCombat(s, {amo:1000});
+    await untilShown(s, 'attacking after the walk', swung, v => v.mobs[0]?.action === 'attack');
+  }},
   {name: 'interaction: the player hitting Poring plays its hurt, then it stands', async run(s) {
     await openWorld(s, [mob(POR, 171, 375)]);
     await untilPicture(s, 'Poring standing', v => v.body && v.mobs[0]?.action === 'stand');

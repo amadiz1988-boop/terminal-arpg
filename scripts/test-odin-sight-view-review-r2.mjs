@@ -72,6 +72,9 @@ test('table r01 r02: it loads: one ask in an open of many frames, none in the ne
 test('table r01 r02 MINOR 1: a 404 is that open\'s: no second ask in it, the next open asks, the skill plays, and then it is never asked again', () => {
   assert.deepEqual(retry('fail-once'), {firstOpen:1, thereAfterFirst:false, secondOpen:2, thereAfterSecond:true, skillAfterSecond:2, thirdOpen:2, unhandled:[]});
 });
+test('table q13: a 404, then a reset inside the same open (a new character): still one ask in that open; the next open asks, the skill plays', () => {
+  assert.deepEqual(retry('fail-reset'), {firstOpen:1, thereAfterFirst:false, afterReset:1, secondOpen:2, thereAfterSecond:true, skillAfterSecond:2, thirdOpen:2, unhandled:[]});
+});
 test('table: a table that never comes costs one ask per open, nothing unhandled, the body standing', () => {
   assert.deepEqual(retry('fail'), {firstOpen:1, thereAfterFirst:false, secondOpen:2, thereAfterSecond:false, skillAfterSecond:0, thirdOpen:3, unhandled:[]});
 });
@@ -328,6 +331,18 @@ test('MINOR 2: a walk that is over, or no walk at all, ends nothing', async () =
   const still = await walkingWorld();
   still.punch({amo:1500}, 2000);
   assert.deepEqual(await actionsAt(still, [2010, 2400]), ['attack', 'attack']);
+});
+// R3 review q02: the tests above give cue.t the server's time, so they cannot tell which clock the walk is compared with. As on the page: cue.t is the shell's
+// (combat-timeline toLocal, small), occurredAt and walk.t0 are Native's wall clock; a walk long over stays on identity.walk (only stop, in, out clear it).
+test('MINOR 2 q02: a walk long over, then an attack, on two clocks: the attack plays (the walk is compared with the server\'s time, not cue.t)', () => {
+  const SERVER = 1_762_000_000_000, LOCAL = 50_000, local = s => s - SERVER + LOCAL;
+  const {frame, view} = bare();
+  const walked = E(2, 3, 0, {at:SERVER - 6000, standAt:SERVER - 4400, identity:{dir:2, walk:{fx:0, fy:0, tx:3, ty:0, t0:SERVER - 5000, walked:0}}});
+  const actionOf = s => ['stand', 'move', 'attack', 'hurt', 'die'][Math.floor(sourceX(frame(local(s), s, [me(), walked]))[0] / 1000)];
+  assert.equal(actionOf(SERVER), 'stand');
+  const hit = SERVER + 100;
+  view.onCue(cue({t:local(hit), until:local(hit) + 600, occurredAt:new Date(hit).toISOString()}));
+  assert.deepEqual([hit + 10, hit + 150, hit + 400].map(actionOf), ['attack', 'attack', 'attack']);
 });
 
 // #606's ratchet: what the frame used to build it now reuses. Two frames, the same object, the right values each.
