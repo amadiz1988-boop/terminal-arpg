@@ -139,7 +139,7 @@ async function lockDuringSwap(f: Fixture, rel: string, size: number, resultFile:
   put(watcher, CRLF([
     `$t='${quote(path.join(f.target, rel))}';$res='NOT_SEEN';$deadline=(Get-Date).AddSeconds(300)`,
     'Set-Content -LiteralPath $env:G211_READY -Value $PID',
-    'while((Get-Date) -lt $deadline){',
+    `while((Get-Date) -lt $deadline -and -not (Test-Path -LiteralPath '${quote(resultFile)}')){`,
     '  $item=Get-Item -LiteralPath $t -ErrorAction SilentlyContinue;$now=if($item){$item.Length}else{-1}',
     `  if($now -eq ${size}){try{([IO.File]::Open('${quote(f.lock)}','OpenOrCreate','ReadWrite','None')).Dispose();$res=if(Test-Path -LiteralPath '${quote(resultFile)}'){'FREE_AFTER_RESULT'}else{'FREE_DURING_SWAP'}}catch{$res='HELD'};break}`,
     '}',
