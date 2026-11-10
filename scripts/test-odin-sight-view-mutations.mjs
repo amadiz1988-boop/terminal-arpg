@@ -12,6 +12,7 @@ import {REVIEW_NODE_MUTANTS, REVIEW_BROWSER_MUTANTS, REVIEW_EQUIVALENT} from './
 
 const dash = new URL('../ops/ro-stack/dashboard/', import.meta.url);
 const hook = new URL('./fixtures/odin-sight-view-mutation-hook.mjs', import.meta.url).href;
+const firstKill = new URL('./fixtures/odin-sight-view-first-kill.mjs', import.meta.url).href;
 const targets = ['./test-odin-sight-view.mjs', './test-odin-sight-view-interaction.mjs', './test-odin-sight-view-legacy-rules.mjs', './test-odin-sight-view-survivors.mjs', './test-odin-sight-view-review-r2.mjs'].map(file => fileURLToPath(new URL(file, import.meta.url)));
 const VIEW = 'odin-sight-view.mjs', STORE = 'odin-entities.js', COMBAT = 'odin-combat-view.mjs', SCENE = 'odin-combat-scene.mjs', A0 = 'odin-a0-combat.mjs';
 // [what changes, file, anchor, replacement]
@@ -367,7 +368,7 @@ function runNode([, file, anchor, replacement]) {
   const env = {...process.env, ODIN_VIEW_MUTANT: JSON.stringify([file, anchor, replacement])};
   delete env.NODE_TEST_CONTEXT;
   return new Promise(resolve => {
-    const child = spawn(process.execPath, ['--max-old-space-size=1024', '--import', hook, '--test', '--test-isolation=none', '--test-timeout=20000', ...targets], {windowsHide: true, env, stdio: ['ignore', 'pipe', 'pipe']});
+    const child = spawn(process.execPath, ['--max-old-space-size=1024', '--import', hook, '--test', '--test-isolation=none', '--test-timeout=20000', `--test-reporter=${firstKill}`, '--test-reporter-destination=stdout', ...targets], {windowsHide: true, env, stdio: ['ignore', 'pipe', 'pipe']});
     try { os.setPriority(child.pid, os.constants.priority.PRIORITY_BELOW_NORMAL); } catch {}
     let output = '', signal = null;
     child.stdout.on('data', chunk => { output += chunk; });
