@@ -26,6 +26,7 @@
   const clamp = value => Math.max(0, Math.min(1, value));
   const num = (value, fallback = 0) => Number.isFinite(value) ? value : fallback;
   const norm = value => String(value || '').replaceAll('\\', '/').toLowerCase();
+  const pickName = (name, choice) => { const text = String(name); return text.includes('%d') ? text.replaceAll('%d', String(choice)) : text; };
   const mix = (a, b, p, smooth) => a + (b - a) * (smooth ? Math.log10(1 + 9 * p) : p);
   const point = p => p && Number.isFinite(p.x) && Number.isFinite(p.y);
   // gl-matrix mat4.rotateX/Y/Z on the upper 3x3 (RBL Effects/Cylinder.js:315-349): columns a and b of three vec4 columns, in place, no allocation.
@@ -56,6 +57,17 @@
       if (!missingByEffect.has(id)) missingByEffect.set(id, new Set());
       missingByEffect.get(id).add(item.path);
       missingFiles.add(item.path);
+    }
+    // A missing wav is found by the name its row writes, worked out once here: a cue does no string work for it (RBL EffectManager.js:738 hands Sound.play the name as is).
+    const missingWavs = new Set();
+    if ([...missingFiles].some(path => path.startsWith('data/wav/'))) for (const rows of Object.values(data.effects ?? {})) for (const d of rows ?? []) {
+      if (!d?.wav) continue;
+      const first = d.rand ? Math.round(d.rand[0]) : null, last = d.rand ? Math.round(d.rand[1]) : null;
+      for (let choice = first; ; choice++) {
+        const name = pickName(d.wav, choice);
+        if (missingFiles.has(norm(`data/wav/${name}.wav`))) missingWavs.add(name);
+        if (choice === null || choice >= last) break;
+      }
     }
     const before = [], after = [];
     let destroyed = false, wanted = false, halted = false, generation = 0, dropped = 0, sequence = 0, tokens = 0, frame = -1, width = 1, height = 1, beforeCount = 0, afterCount = 0, anchorCount = 0;
@@ -322,7 +334,8 @@
     // RBL Effects/Cylinder.js:188-195 init: the mesh is built once per shape here at spawn (no per-frame buffer), the texture loads as any other. angleZRandom: :143-145, once per instance.
     function prepareCylinder(instance, choice) {
       const d = instance.d, total = num(d.totalCircleSides, 20);
-      command(instance, 0); instance.commandCount = 1;
+      const cmd = command(instance, 0); instance.commandCount = 1;
+      cmd.shape ??= new Float32Array(4); cmd.turn ??= new Float32Array(12); // Only a cylinder draws with them; the pooled command keeps them.
       instance.sprite.angle = Math.floor(clamp(random()) * num(d.angleZRandom));
       instance.files[instance.fileCount++] = spriteTexture(instance, kindOf(d), 0, choice);
       instance.mesh = gl.mesh(total, num(d.circleSides, total), num(d.repeatTextureX, 1));
@@ -349,12 +362,11 @@
       instance.failed = true; report('missing-str', instance.effectId);
     }
     const mapOf = held => held?.map?.name ?? held?.map; // A sight hold keeps one object per visit, the old path a name.
-    const pickName = (name, choice) => { const text = String(name); return text.includes('%d') ? text.replaceAll('%d', String(choice)) : text; };
     // RBL Renderer/EffectManager.js:725-741: the sound is scheduled with the effect and knows nothing of its textures or lifetime.
     function sound(d, when, choice) {
       const era = closes, name = pickName(d.wav, choice);
       // RBL EffectManager.js:738 hands the name to Sound.play, which fails alone: the effect still draws.
-      if (missingFiles.has(norm(`data/wav/${name}.wav`))) return;
+      if (missingWavs.has(name)) return;
       // RBL EffectManager.js:735 keeps no uid and its free (:451-470) leaves Events alone, so a sound still waiting plays across a new map. Closing is this eye's own rule (ROBROWSER-MAP 4): closed means silent.
       playEffect(name, when, () => enabled() && era === closes);
     }
@@ -490,7 +502,7 @@
     // Preallocated per pooled instance (RBL Renderer/Effects/StrEffect.js:34-44, Renderer/SpriteRenderer.js:474-484 keep their scratch arrays).
     function command(owner, index) {
       const cmd = owner.commands[index] ??= { owner, quad: new Float32Array(8), color: new Float32Array(4), strUv: new Float32Array(8), uv: UV, src: 5, dst: 6, texture: null, visible: false,
-        mesh: null, x: 0, y: 0, shape: new Float32Array(4), turn: new Float32Array(12), repeat: false };
+        mesh: null, x: 0, y: 0, shape: null, turn: null, repeat: false };
       cmd.uv = UV; cmd.src = 5; cmd.dst = 6; cmd.texture = null; cmd.visible = false; cmd.mesh = null;
       return cmd;
     }

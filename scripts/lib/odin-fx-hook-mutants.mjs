@@ -248,7 +248,10 @@ export const HOOK_MUTANTS = [
   ['loop-finished-before-now-skipped', E, 'now() > (loops ? hardEnd : end)', 'now() > end'],
   ['one-shot-finished-before-now-started', E, 'now() > (loops ? hardEnd : end)', 'now() > hardEnd'],
   // P6: a missing file costs only itself (RBL EffectManager.js:738).
-  ['p6-missing-wav-still-sounds', E, 'if (missingFiles.has(norm(`data/wav/${name}.wav`))) return;', ''],
+  ['p6-missing-wav-still-sounds', E, 'if (missingWavs.has(name)) return;', ''],
+  ['p6-missing-wav-first-choice-only', E, 'if (choice === null || choice >= last) break;', 'break;'],
+  ['p6-missing-wav-last-choice-skipped', E, 'if (choice === null || choice >= last) break;', 'if (choice === null || choice + 1 >= last) break;'],
+  ['p6-missing-wav-never-worked-out', E, "if ([...missingFiles].some(path => path.startsWith('data/wav/')))", 'if (false)'],
   ['p6-missing-file-not-collected', E, 'missingFiles.add(item.path);', ''],
   ['p6-missing-blocks-the-effect', E, "if (missing) for (const path of missing) report('missing-asset', path);", "if (missing) { for (const path of missing) report('missing-asset', path); return 0; }"],
   ['p6-missing-not-reported', E, "if (missing) for (const path of missing) report('missing-asset', path);", ''],

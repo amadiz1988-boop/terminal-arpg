@@ -402,7 +402,7 @@
     "S-B": {
       "counts": {
         "Array.filter": 2,
-        "Array.iterator": 222,
+        "Array.iterator": 221,
         "Array.join": 40,
         "Array.map": 4,
         "Array.slice": 1,
@@ -419,12 +419,12 @@
         "style.setProperty": 3,
         "style.write": 188
       },
-      "bytes": 40576
+      "bytes": 40528
     },
     "S-B.N1": {
       "counts": {
         "Array.filter": 2,
-        "Array.iterator": 66,
+        "Array.iterator": 65,
         "Array.join": 5,
         "Array.map": 4,
         "Array.slice": 1,
@@ -441,12 +441,12 @@
         "style.setProperty": 3,
         "style.write": 5
       },
-      "bytes": 8904
+      "bytes": 8856
     },
     "S-B.N18": {
       "counts": {
         "Array.filter": 2,
-        "Array.iterator": 134,
+        "Array.iterator": 133,
         "Array.join": 22,
         "Array.map": 4,
         "Array.slice": 1,
@@ -463,12 +463,12 @@
         "style.setProperty": 3,
         "style.write": 90
       },
-      "bytes": 23728
+      "bytes": 23680
     },
     "S-B.N36": {
       "counts": {
         "Array.filter": 2,
-        "Array.iterator": 206,
+        "Array.iterator": 205,
         "Array.join": 40,
         "Array.map": 4,
         "Array.slice": 1,
@@ -485,7 +485,7 @@
         "style.setProperty": 3,
         "style.write": 180
       },
-      "bytes": 39424
+      "bytes": 39376
     },
     "S-C.steady": {
       "counts": {
@@ -538,7 +538,7 @@
     "S-F": {
       "counts": {
         "Array.filter": 3,
-        "Array.iterator": 51,
+        "Array.iterator": 50,
         "Array.join": 7,
         "Array.map": 5,
         "Array.slice": 1,
@@ -558,7 +558,7 @@
         "x.sceneHitsFresh": 1,
         "x.sceneIdentityFresh": 1
       },
-      "bytes": 7336
+      "bytes": 7288
     },
     "S-G.entity": {
       "counts": {
@@ -598,7 +598,7 @@
     "S-H.first": {
       "counts": {
         "Array.filter": 2,
-        "Array.iterator": 44,
+        "Array.iterator": 43,
         "Array.join": 5,
         "Array.map": 4,
         "Array.slice": 1,
@@ -612,7 +612,7 @@
         "style.setProperty": 3,
         "style.write": 6
       },
-      "bytes": 5208
+      "bytes": 5160
     },
     "S-L": {
       "counts": {

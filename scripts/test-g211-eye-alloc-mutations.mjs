@@ -42,9 +42,9 @@ const PLAN = [
   { name: 'project-holds-every-frame', file: damage, via: 'both', tests: [S.G], edits: [['if (!held) damageHolds.add(anchor.held = { x: p.x, y: p.y, map: live.map });', 'damageHolds.add(anchor.held = held ?? { x: p.x, y: p.y, map: live.map });']] },
   { name: 'scene-fresh-object', file: scene, via: 'both', tests: [S.F, S.L], edits: [['alpha:1-(t-h.t)/ODIN_STAGE.numberLife}))};', 'alpha:1-(t-h.t)/ODIN_STAGE.numberLife})).slice()};']] },
   { name: 'engine-anchor-per-instance', file: engine, via: 'both', tests: [S.C, S.Ccue], edits: [['if (held && heldToken && held.map === heldToken.map) {', 'if (false) {']] },
-  { name: 'engine-update-filter', file: engine, via: 'both', tests: [S.C, S.L], edits: [['      let kept = 0;\n      for (let n = 0; n < active.length; n++) {', '      let kept = 0; void active.filter((i) => i);\n      for (let n = 0; n < active.length; n++) {']] },
+  { name: 'engine-update-filter', file: engine, via: 'both', tests: [S.C, S.L], edits: [['      let kept = 0;\n      const gen = generation, listed = active.length;', '      let kept = 0; void active.filter((i) => i);\n      const gen = generation, listed = active.length;']] },
   { name: 'engine-boxed-helper', file: engine, via: 'both', tests: [S.L], edits: [['const d = instance.d, s = instance.sprite, p = clamp((t - instance.start) / (instance.end - instance.start));', 'const d = instance.d, s = instance.sprite, p = clamp((t - instance.start) / (instance.end - instance.start)); void mix(0, 1, p, false);']] },
-  { name: 'engine-playeffect-closure-per-instance', file: engine, via: 'both', tests: [S.H], edits: [['playEffect(pickName(d.wav, choice), when, () => enabled() && gen === generation);', 'playEffect(pickName(d.wav, choice), when, () => enabled() && gen === generation); playEffect(pickName(d.wav, choice), when, () => true);']] },
+  { name: 'engine-playeffect-closure-per-instance', file: engine, via: 'both', tests: [S.H], edits: [['playEffect(name, when, () => enabled() && era === closes);', 'playEffect(name, when, () => enabled() && era === closes); playEffect(name, when, () => true);']] },
   { name: 'meter-disabled', file: METER, via: 'load', tests: [S.J, S.A], edits: [['depth++;\n    try { return fn(); }', 'try { return fn(); }']] },
 ];
 

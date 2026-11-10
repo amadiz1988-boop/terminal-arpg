@@ -278,7 +278,7 @@ const mutations = [
     edits: [["      entry.state = 'failed';\n      if (attempts", '      if (attempts']] },
   { name: 'sound-after-texture-check', file: engine,
     test: 'FX an effect whose texture is unknown still schedules its sound',
-    edits: [['if (d.wav) sound(d, startTick + num(d.timeBetweenDupli, 200) * n + num(d.delayWav), choice, held);', 'if (d.wav && !data.assets?.[norm(`data/texture/${d.file}`)]) continue;\n            if (d.wav) sound(d, startTick + num(d.timeBetweenDupli, 200) * n + num(d.delayWav), choice, held);']] },
+    edits: [['if (d.wav) sound(d, startTick + num(d.timeBetweenDupli, 200) * n + num(d.delayWav), choice);', 'if (d.wav && !data.assets?.[norm(`data/texture/${d.file}`)]) continue;\n            if (d.wav) sound(d, startTick + num(d.timeBetweenDupli, 200) * n + num(d.delayWav), choice);']] },
   // MAJOR-6: what reset must restart.
   { name: 'reset-keeps-preloaded', file: engine,
     test: 'FX reopening after many frames preheats again',
