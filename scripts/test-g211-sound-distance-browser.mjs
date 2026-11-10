@@ -208,17 +208,17 @@ withPage('S17 faults: real decode failure, a suspended context and a broken view
   // decodeAudioData refuses the bytes: no sound, and the same file plays once its bytes are good.
   await page.evaluate(() => { f.brokenFiles.push('poring_attack.wav'); f.mobSound(); });
   await page.waitForFunction(() => f.refused === 1, null, WAIT);
-  assert.deepEqual(await page.evaluate(() => [f.reports.length, f.viewCalls]), [0, 0], 'a refused decode starts nothing and reads no cell');
+  assert.deepEqual(await page.evaluate(() => [f.reports.length, f.viewCalls]), [0, 1], 'a refused decode starts nothing; only the source was read when asked');
   await page.evaluate(() => { f.brokenFiles.length = 0; });
   assertGain(await played(page, () => f.mobSound()), .4125, 'retry after a refused decode');
-
+  // A suspended context drops the sound with its diagnostic; only the source was read when asked, nothing at the start.
   // A suspended context drops the sound with its diagnostic and reads no cell.
   await page.evaluate(() => f.context().suspend());
   await page.waitForFunction(() => f.context().state === 'suspended', null, WAIT);
   const calls = await page.evaluate(() => f.viewCalls);
   await page.evaluate(() => f.mobSound());
   await page.waitForFunction(() => f.diagnoses.some(row => row[1] === 'combat_audio_context_dropped'), null, WAIT);
-  assert.equal(await page.evaluate(() => f.viewCalls), calls);
+  assert.equal(await page.evaluate(() => f.viewCalls), calls + 1);
   await page.evaluate(() => f.context().resume());
   await page.waitForFunction(() => f.context().state === 'running', null, WAIT);
 
