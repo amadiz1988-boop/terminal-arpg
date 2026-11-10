@@ -297,6 +297,14 @@ export function registerHookCases(behavior = hookCase) {
     assert.deepEqual(h.diagnoses, [['missing-asset', missing.path]]);
     assert.deepEqual(h.sounds, [], 'and is silent');
   });
+  // The missing wavs are worked out when the eye is made: every file a %d row can roll, not only its first.
+  behavior('FX hook every file a %d row can roll is checked against the missing list', async mount => {
+    const data = { ...customData({ 800: [{ wav: 'Effect/A%d', rand: [1, 3] }, { wav: 'effect/b%d', rand: [2, 3] }, { wav: 'effect/c%d', rand: [1, 1] }] }),
+      missing: [{ path: 'data/wav/effect/a2.wav', refs: ['800/0'] }, { path: 'data/wav/effect/b3.wav', refs: ['800/1'] }] };
+    const h = mount({ data });
+    h.eye.effect(800, 20);
+    assert.deepEqual(h.sounds.map(sound => sound.wav), ['effect/c1'], 'random .5: A2 in 1..3 and b3 at the top of 2..3 are missing');
+  });
   behavior('FX hook types outside the plan stay out and a second position is still refused', async mount => {
     const assets = { 'data/texture/effect/unit.tga': '/fixture/ring.png' };
     const { h } = host(mount, { data: customData({ 1: [{ type: 'SPR', file: 'unit.tga' }, sprite({ type: '2D' })], 800: [sprite({ type: '2D' })], 801: [{ type: 'QuadHorn', wav: 'effect/skip' }],

@@ -227,18 +227,6 @@ export function registerHookLegacyCases(behavior) {
     assert.equal(h.eye.effect(800, 20), 2);
     assert.deepEqual(h.sounds.map(sound => sound.wav), ['effect/b1']);
   });
-  // The missing wavs are worked out when the eye is made: every file a %d row can roll is one of them, not only the first.
-  behavior('FX hook a missing wav at the top of the roll is left out and the others play', async mount => {
-    let value = 1;
-    const data = { ...rows(ring({ duration: 1000, wav: 'Effect/A%d', rand: [1, 3] })), missing: [{ path: 'data/wav/effect/a3.wav', refs: ['800/0'] }] };
-    const { h } = withRandom(mount, () => value, { data });
-    assert.equal(h.eye.effect(800, 20), 1, 'Math.round(1 + 2 * 1) is 3: no sound, the effect still draws');
-    value = 0;
-    assert.equal(h.eye.effect(800, 20), 1);
-    value = .5;
-    assert.equal(h.eye.effect(800, 20), 1);
-    assert.deepEqual(h.sounds.map(sound => sound.wav), ['Effect/A1', 'Effect/A2']);
-  });
   behavior('FX hook an id with nothing missing reports nothing missing', async mount => {
     const { h } = host(mount, { data: rows(ring({ duration: 1000, wav: 'effect/a' })) });
     assert.equal(h.eye.effect(800, 20), 1);

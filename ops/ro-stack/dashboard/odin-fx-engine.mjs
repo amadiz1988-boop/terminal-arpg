@@ -380,7 +380,6 @@
       if (!Array.isArray(definitions)) { report('undefined-effect', effectId); return 0; }
       const origin = position === undefined ? project(entity, ZERO) : position;
       if (!point(origin)) return 0; // Never invent an origin for an unknown/despawned actor.
-      const held = origin.held;
       let created = 0;
       for (let k = 0; k < definitions.length; k++) {
         const d = definitions[k];
@@ -407,7 +406,7 @@
           if (active.length >= LIMIT.instances) evict();
           const instance = free.pop() ?? blankInstance();
           instance.failed = false; instance.effectId = effectId; instance.entity = entity; instance.relatedToSelf = !!relatedToSelf; instance.start = start; instance.end = end;
-          instance.hardEnd = hardEnd; instance.d = d; instance.held = held; instance.order = sequence++; instance.dead = false;
+          instance.hardEnd = hardEnd; instance.d = d; instance.held = origin.held; instance.order = sequence++; instance.dead = false;
           instance.token = token; instance.cycle = loops ? duration : 0; instance.duplicate = n; instance.attached = !!d.attachedEntity && entity !== null;
           try {
             if (d.wav) sound(d, startTick + num(d.timeBetweenDupli, 200) * n + num(d.delayWav), choice);

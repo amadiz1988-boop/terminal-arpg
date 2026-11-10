@@ -161,8 +161,8 @@ export const MUTANTS = [
   ['project: sight hold y without the scale', DAMAGE, 'held.y - sightY * SIGHT_Y', 'held.y - sightY'],
   ['project: entity without self', DAMAGE, SEEN, 'const seen = sightEntity(id);'],
   ['project: self test inverted', DAMAGE, SEEN, 'const seen = sightSelf ? null : sightEntity(id);'],
-  ['project: x not relative', DAMAGE, '(seen.x - sightX)', '(seen.x)'],
-  ['project: y not relative', DAMAGE, '(seen.y - sightY)', '(seen.y)'],
+  ['project: x not relative', DAMAGE, 'answerSight((seen.x - sightX)', 'answerSight((seen.x)'],
+  ['project: y not relative', DAMAGE, '(seen.y - sightY) * SIGHT_Y, position', '(seen.y) * SIGHT_Y, position'],
   // The old path: judgements of the same function, behaviour unchanged.
   ['old: delete no-live guard', DAMAGE, 'if (!live) return null;', ''],
   ['old: delete no-self guard', DAMAGE, 'if (!self) return null;', ''],
