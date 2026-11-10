@@ -38,7 +38,7 @@
   }
 
   function create(options = {}) {
-    const { project = () => null, cell = 1, selfId = () => null, playEffect = () => {}, diagnose = () => {}, currentMap = () => null,
+    const { project = () => null, cell = 1, selfId = () => null, playEffect = () => {}, diagnose = () => {},
       random = Math.random, now = () => globalThis.performance?.now?.() ?? Date.now() } = options;
     const data = options.data ?? globalThis.roOdinFxData ?? { effects: {}, assets: {} };
     const active = [], free = [], kinds = new Map(), cache = new Map(), failures = new Map(), events = new Map(), hits = new Map(), diagnostics = new Set(), anchorKeys = [], anchorPoints = [], anchorSpots = [];
@@ -59,7 +59,7 @@
     }
     const before = [], after = [];
     let destroyed = false, wanted = false, halted = false, generation = 0, dropped = 0, sequence = 0, tokens = 0, frame = -1, width = 1, height = 1, beforeCount = 0, afterCount = 0, anchorCount = 0;
-    let heldBase = null, heldToken = null, updating = false, leftAt = -1;
+    let heldBase = null, heldToken = null, updating = false, closes = 0;
     let lastTick = null, passMask = 0, began = false, lastSweep = null, preloaded = false, sweeping = false;
     const enabled = () => !destroyed && !halted && !!gl?.enabled;
     function report(code, detail) {
@@ -351,16 +351,12 @@
     const mapOf = held => held?.map?.name ?? held?.map; // A sight hold keeps one object per visit, the old path a name.
     const pickName = (name, choice) => { const text = String(name); return text.includes('%d') ? text.replaceAll('%d', String(choice)) : text; };
     // RBL Renderer/EffectManager.js:725-741: the sound is scheduled with the effect and knows nothing of its textures or lifetime.
-    function sound(d, when, choice, held) {
-      const gen = generation, name = pickName(d.wav, choice), map = mapOf(held);
+    function sound(d, when, choice) {
+      const era = closes, name = pickName(d.wav, choice);
       // RBL EffectManager.js:738 hands the name to Sound.play, which fails alone: the effect still draws.
       if (missingFiles.has(norm(`data/wav/${name}.wav`))) return;
-      // RBL frees before the new map's packets (MapRenderer.js:240), so a sound of the new map survives the free. Here the eye sees the map a frame late: only one leave, and then only to the map it was placed on, lets it through.
-      playEffect(name, when, () => {
-        if (!enabled() || (gen !== generation && !(gen + 1 === generation && generation === leftAt))) return false;
-        const seen = map === undefined ? null : currentMap(); // A frame with nothing on the list frees nothing, so a sound with no effect left checks the map itself.
-        return seen === null || seen === undefined || seen === map;
-      });
+      // RBL EffectManager.js:735 keeps no uid and its free (:451-470) leaves Events alone, so a sound still waiting plays across a new map. Closing is this eye's own rule (ROBROWSER-MAP 4): closed means silent.
+      playEffect(name, when, () => enabled() && era === closes);
     }
     // until/persistent are RBL's Inst.endTick/persistent (EffectManager.js:266-267,286-298,716-721): a row's own duration still wins (:750-755), the instance's life fills the rest.
     function place(effectId, entity, startTick, relatedToSelf, position, token, until, persistent) {
@@ -393,7 +389,7 @@
           const end = Math.min(hardEnd, start + duration);
           // RBL EffectManager.js:725-742 plays the sound before the type switch at :791: a row this API cannot draw, or whose life is already over, still sounds.
           if (!drawn || start >= end || now() > (loops ? hardEnd : end)) {
-            if (d.wav) sound(d, start - num(d.delayStart) + num(d.delayWav), choice, held);
+            if (d.wav) sound(d, start - num(d.delayStart) + num(d.delayWav), choice);
             continue;
           }
           if (active.length >= LIMIT.instances) evict();
@@ -402,7 +398,7 @@
           instance.hardEnd = hardEnd; instance.d = d; instance.held = held; instance.order = sequence++; instance.dead = false;
           instance.token = token; instance.cycle = loops ? duration : 0; instance.duplicate = n; instance.attached = !!d.attachedEntity && entity !== null;
           try {
-            if (d.wav) sound(d, startTick + num(d.timeBetweenDupli, 200) * n + num(d.delayWav), choice, held);
+            if (d.wav) sound(d, startTick + num(d.timeBetweenDupli, 200) * n + num(d.delayWav), choice);
             if (d.type === 'STR') selectStr(instance, choice); else if (d.type === 'CYLINDER') prepareCylinder(instance, choice); else prepareSprite(instance, n, choice);
           } catch (error) { retire(instance); throw error; } // The pool and its references survive a broken cue.
           if (instance.failed) { retire(instance); continue; }
@@ -451,7 +447,7 @@
       if (point(origin)) instance.held = origin.held; // An owner out of sight keeps the last place, as RBL's owner object keeps its position.
       const choice = d.rand ? Math.round(range(d.rand)) : null;
       // The effect outlives its sound here: one bad sound must not turn FX off for the session.
-      if (d.wav) { try { sound(d, instance.start + num(d.delayWav), choice, instance.held); } catch (error) { cueFailed(error); } }
+      if (d.wav) { try { sound(d, instance.start + num(d.delayWav), choice); } catch (error) { cueFailed(error); } }
       if (gen !== generation || d.type === 'STR') return; // A closed eye has nothing to prepare for; a STR keeps the file it loaded, its JSON is not fetched again inside a frame.
       instance.fileCount = 0; instance.uploaded = false;
       if (d.type === 'CYLINDER') prepareCylinder(instance, choice); else prepareSprite(instance, instance.duplicate, choice);
@@ -714,10 +710,10 @@
       for (let n = 0; n < count; n++) if (!commands[n].owner.dead) gl.draw(commands[n]);
     }
     function clear() { wanted = false; reset(); gl?.shrink(); }
-    // RBL Renderer/MapRenderer.js:240,288 -> EffectManager.js:451-470: a new map ends every effect, persistent or not, and a sound still waiting goes with it. Files and GL programs stay (Core/MemoryManager.js keeps files across maps).
+    // RBL Renderer/MapRenderer.js:240,288 -> EffectManager.js:451-470: a new map ends every effect, persistent or not. Files and GL programs stay (Core/MemoryManager.js keeps files across maps).
     // RBL frees before any packet of the new map; the eye sees the change a frame late, so an effect already placed on the new map stays.
     function leaveMap(map) {
-      leftAt = ++generation; sweeping = false;
+      generation++; sweeping = false;
       let kept = 0;
       for (let n = 0; n < active.length; n++) {
         const i = active[n];
@@ -731,7 +727,7 @@
     function cueFailed(error) { report('frame-error', error?.message); }
     // Also the context-lost path: every handle is already gone and CPU copies reload fresh on restore (RBL Renderer/Renderer.js:190-197).
     function reset() {
-      generation++; updating = false;
+      generation++; closes++; updating = false;
       for (const i of active) release(i);
       active.length = before.length = after.length = free.length = 0;
       beforeCount = afterCount = anchorCount = anchorKeys.length = anchorPoints.length = 0;

@@ -352,7 +352,7 @@ const mutations = [
   // MINOR-2: the sound is not tied to the effect.
   { name: 'sound-tied-to-effect', file: engine,
     test: 'FX audio decode outlives an expired or evicted effect and a failed texture',
-    edits: [['if (!enabled() || (gen !== generation && !(gen + 1 === generation && generation === leftAt))) return false;', 'if (!enabled() || (gen !== generation && !(gen + 1 === generation && generation === leftAt)) || instance.dead || now() >= instance.end) return false;']] },
+    edits: [['() => enabled() && era === closes);', '() => enabled() && era === closes && !instance.dead && now() < instance.end);']] },
   // MINOR-3: a closed eye holds no drawing buffer, a never-opened page no context.
   { name: 'context-made-at-mount', file: glFile,
     test: 'FX a page that never opens the eye holds no WebGL2 context',

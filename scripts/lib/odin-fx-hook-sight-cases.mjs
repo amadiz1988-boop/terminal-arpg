@@ -183,7 +183,7 @@ export function registerHookSightCases(behavior) {
     h.step(1); h.step(1); h.step(1);
     assert.equal(lane.reads, 3);
   });
-  behavior('FX hook a sound with no effect left checks the map itself, and a frame with nothing on the list stays free of the lane', async mount => {
+  behavior('FX hook a sound with no effect left still plays on a new map, and a frame with nothing on the list stays free of the lane', async mount => {
     const { h, lane } = sightPage(mount);
     assert.equal(h.eye.effect(803, 20), 0, 'a sound-only row places no instance');
     const [waiting] = h.sounds;
@@ -193,7 +193,7 @@ export function registerHookSightCases(behavior) {
     lane.reads = 0;
     h.step(1);
     assert.equal(lane.reads, 0, 'the frame did not ask');
-    assert.equal(waiting.valid(), false, 'a new map, with no frame having freed anything');
+    assert.equal(waiting.valid(), true, 'EffectManager.js:735: a new map does not take back a sound already waiting');
   });
 
   // MINOR-1: EffectManager.js:584 splices on the spot, so its stop only ever finds the living. Ours retires in the loop and trims after it: a stop must not see what the loop already retired.
@@ -225,8 +225,8 @@ export function registerHookSightCases(behavior) {
     assert.deepEqual(h.diagnoses.filter(([code]) => code === 'frame-error'), []);
   });
 
-  // MINOR-2: MapRenderer.js:240 frees before the new map's packets, so what plays after them plays. This eye learns the map a frame late.
-  behavior('FX hook a sound placed on the new map before its first frame still plays, and the old map\'s does not', async mount => {
+  // R6: EffectManager.js:735 schedules the sound with Events.setTimeout and keeps no uid; free (:451-470) does not touch Events and Events.free (Core/Events.js:100) has no caller. A waiting sound plays whatever the map.
+  behavior('FX hook a sound still waiting plays on whatever map comes next, the old map\'s and the new one\'s alike', async mount => {
     const { h } = hostWith(mount, given => given, { data: rows(ring({ duration: 1e6, wav: 'effect/a', delayWav: 400 })) });
     h.eye.effect(800, 20, h.now(), false, { persistent: true });
     const [old] = h.sounds;
@@ -237,13 +237,14 @@ export function registerHookSightCases(behavior) {
     h.step(1);
     assert.equal(h.stats().active, 1, 'the new map\'s effect stays');
     assert.equal(fresh.valid(), true, 'and so does its sound');
-    assert.equal(old.valid(), false, 'the old map\'s goes');
+    assert.equal(old.valid(), true, 'the old map\'s plays too, once');
     h.sink.live = live => ({ ...live, map: 'third', monsters: [{ id: 20, x: 101, y: 101 }] });
     h.step(1);
-    assert.equal(fresh.valid(), false, 'the next map takes it');
+    assert.equal(fresh.valid(), true, 'the next map does not take it');
     h.sink.live = live => ({ ...live, map: 'other', monsters: [{ id: 20, x: 101, y: 101 }] });
     h.step(1);
-    assert.equal(fresh.valid(), false, 'and going back does not bring it');
+    assert.equal(fresh.valid(), true, 'nor does going back');
+    assert.equal(h.sounds.length, 2, 'the persistent effects are gone: no replay sounds');
   });
   behavior('FX hook a sound placed before the eye\'s very first frame on a map survives that frame', async mount => {
     const { h } = hostWith(mount, given => given, { data: rows(ring({ duration: 1e6, wav: 'effect/a', delayWav: 400 })) });
@@ -256,7 +257,7 @@ export function registerHookSightCases(behavior) {
     assert.equal(sound.valid(), false, 'closing still ends it');
   });
 
-  behavior('FX hook a replay\'s sound belongs to the map it replays on', async mount => {
+  behavior('FX hook a replay\'s waiting sound still plays after a new map, and no further replay sounds', async mount => {
     const { h } = hostWith(mount, given => given, { data: rows(ring({ duration: 300, wav: 'effect/a', delayWav: 100 })) });
     h.eye.effect(800, 20, h.now(), false, { persistent: true });
     await settled(); h.step(1);
@@ -266,7 +267,9 @@ export function registerHookSightCases(behavior) {
     assert.equal(replayed.valid(), true);
     h.sink.live = live => ({ ...live, map: 'other', monsters: [] });
     h.step(1);
-    assert.equal(replayed.valid(), false);
+    assert.equal(replayed.valid(), true);
+    for (let n = 0; n < 5; n++) h.step(300);
+    assert.equal(h.sounds.length, 2);
   });
   behavior('FX hook a sound placed where no map is known plays on whatever map is named next', async mount => {
     const { h } = hostWith(mount, given => given, { data: rows(ring({ duration: 1e6, wav: 'effect/a', delayWav: 400 })) });

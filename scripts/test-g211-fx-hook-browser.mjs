@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
-import { HOOK_INPUTS, HOOK_MUTANTS, runControl, runMutants } from './lib/odin-fx-hook-mutants.mjs';
+import { classify, ENVIRONMENT_CHILDREN, HOOK_INPUTS, HOOK_MUTANTS, runControl, runMutants } from './lib/odin-fx-hook-mutants.mjs';
 import { missingInputs, scopeDecision } from './lib/mutation-scope.mjs';
 
 const SCRIPTS = ['odin-fx-data.generated.js', 'odin-fx-gl.mjs', 'odin-fx-engine.mjs', 'odin-eye-post.js', 'odin-eye-damage.js', 'odin-eye-text.js', 'odin-eye.js'];
@@ -367,8 +367,24 @@ void test('FX hook every engine, GL and eye mutant dies from a public entry', { 
   console.log(`MUTATION_TABLE_RUNS ${scope.reason} ${scope.touched.join(' ')}`);
   const control = await runControl();
   assert.equal(control.status, 0, `the cases must be green before a failure can count as a kill\n${control.output.slice(-3000)}`);
+  // A recorder that writes nothing leaves nothing to miss (review R3 MINOR-3): it must have seen a module through the loader and a classic script through readFileSync.
+  const seen = control.loaded.map(item => String(item).replaceAll('\\', '/'));
+  assert.ok(seen.some(item => item.startsWith('file:') && item.endsWith('/ops/ro-stack/dashboard/odin-fx-engine.mjs')), 'the module loader was recorded');
+  assert.ok(seen.some(item => !item.startsWith('file:') && item.endsWith('/ops/ro-stack/dashboard/app.js')), 'readFileSync was recorded');
   assert.deepEqual(missingInputs({ loaded: control.loaded, inputs: HOOK_INPUTS, root: REPO }), [], 'HOOK_INPUTS must cover every file the cases load, or the skip above can be wrong');
   const results = await runMutants(HOOK_MUTANTS, result => console.log(`${result.verdict} ${result.name} status=${result.status} by=${result.by} quick=${result.quick}`));
   assert.equal(results.length, HOOK_MUTANTS.length);
   assert.deepEqual(results.filter(result => result.verdict !== 'KILLED').map(result => `${result.verdict} ${result.name}`), []);
+});
+// Review R3 MAJOR-2: a case that failed for its machine's reasons is no kill. Each row is a real child running one real case of the table.
+void test('FX hook the table counts a failed case as a kill only when the mutant failed it', { timeout: 300000 }, async () => {
+  const scope = scopeDecision({ inputs: HOOK_INPUTS, cwd: REPO });
+  if (scope.skip) { console.log(`SKIP_NOT_TOUCHED ${scope.files}`); return; }
+  const wrong = [];
+  for (const row of ENVIRONMENT_CHILDREN) {
+    const got = classify(row.mutant, await row.run());
+    console.log(`${got.verdict} ${row.mutant.name} ${got.reason}`);
+    if (got.verdict !== row.verdict || !row.reason.test(got.reason)) wrong.push(`${row.label}: ${got.verdict} ${got.reason}`);
+  }
+  assert.deepEqual(wrong, []);
 });

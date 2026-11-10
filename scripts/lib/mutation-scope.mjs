@@ -5,7 +5,7 @@ import { spawnSync } from 'node:child_process';
 import { relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const gitIn = cwd => (...args) => {
+export const gitIn = cwd => (...args) => {
   const child = spawnSync('git', args, { cwd, encoding: 'utf8', windowsHide: true, timeout: 60000, maxBuffer: 16 * 1024 * 1024 });
   return { ok: child.status === 0 && !child.error, out: child.stdout ?? '' };
 };

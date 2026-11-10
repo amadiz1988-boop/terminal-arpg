@@ -39,8 +39,6 @@ export const HOOK_MUTANTS = [
   ['circle-sides-default', E, 'num(d.circleSides, total)', 'num(d.circleSides, 20)'],
   ['total-sides-default', E, 'total = num(d.totalCircleSides, 20)', 'total = num(d.totalCircleSides, 8)'],
   ['repeat-default', E, 'num(d.repeatTextureX, 1)', 'num(d.repeatTextureX, 2)'],
-  ['sound-stays-valid', E, 'if (!enabled() || (gen !== generation && !(gen + 1 === generation && generation === leftAt))) return false;', ''],
-  ['sound-ignores-generation', E, 'if (!enabled() || (gen !== generation && !(gen + 1 === generation && generation === leftAt))) return false;', 'if (!enabled()) return false;'],
   // place: life.
   ['expiry-ignores-until', E, 'expiry = bounded ? until : persistent ? Infinity : startTick + LIMIT.lifetime', 'expiry = persistent ? Infinity : startTick + LIMIT.lifetime'],
   ['expiry-ignores-persistent', E, 'expiry = bounded ? until : persistent ? Infinity : startTick + LIMIT.lifetime', 'expiry = bounded ? until : startTick + LIMIT.lifetime'],
@@ -231,15 +229,15 @@ export const HOOK_MUTANTS = [
   ['second-position-reported-always', E, 'if (secondary && (typed || d.type === undefined)) report', 'if (typed || d.type === undefined) report'],
   ['second-position-draws', E, 'const drawn = typed && !secondary;', 'const drawn = typed;'],
   ['any-row-draws', E, 'const drawn = typed && !secondary;', 'const drawn = !secondary;'],
-  ['typed-row-silent', E, 'if (d.wav) sound(d, startTick + num(d.timeBetweenDupli, 200) * n + num(d.delayWav), choice, held);', ''],
-  ['typed-row-ignores-gap', E, 'if (d.wav) sound(d, startTick + num(d.timeBetweenDupli, 200) * n + num(d.delayWav), choice, held);', 'if (d.wav) sound(d, startTick + num(d.delayWav), choice, held);'],
-  ['typed-row-gap-default', E, 'if (d.wav) sound(d, startTick + num(d.timeBetweenDupli, 200) * n + num(d.delayWav), choice, held);', 'if (d.wav) sound(d, startTick + num(d.timeBetweenDupli, 100) * n + num(d.delayWav), choice, held);'],
-  ['typed-row-ignores-delay', E, 'if (d.wav) sound(d, startTick + num(d.timeBetweenDupli, 200) * n + num(d.delayWav), choice, held);', 'if (d.wav) sound(d, startTick + num(d.timeBetweenDupli, 200) * n, choice, held);'],
-  ['typed-row-without-wav', E, 'if (d.wav) sound(d, startTick + num(d.timeBetweenDupli, 200) * n + num(d.delayWav), choice, held);', 'sound(d, startTick + num(d.timeBetweenDupli, 200) * n + num(d.delayWav), choice, held);'],
-  ['undrawn-row-silent', E, 'if (d.wav) sound(d, start - num(d.delayStart) + num(d.delayWav), choice, held);', ''],
-  ['undrawn-row-without-wav', E, 'if (d.wav) sound(d, start - num(d.delayStart) + num(d.delayWav), choice, held);', 'sound(d, start - num(d.delayStart) + num(d.delayWav), choice, held);'],
-  ['undrawn-row-ignores-delay', E, 'sound(d, start - num(d.delayStart) + num(d.delayWav), choice, held);', 'sound(d, start - num(d.delayStart), choice, held);'],
-  ['undrawn-row-sound-takes-delay-start', E, 'sound(d, start - num(d.delayStart) + num(d.delayWav), choice, held);', 'sound(d, start + num(d.delayWav), choice, held);'],
+  ['typed-row-silent', E, 'if (d.wav) sound(d, startTick + num(d.timeBetweenDupli, 200) * n + num(d.delayWav), choice);', ''],
+  ['typed-row-ignores-gap', E, 'if (d.wav) sound(d, startTick + num(d.timeBetweenDupli, 200) * n + num(d.delayWav), choice);', 'if (d.wav) sound(d, startTick + num(d.delayWav), choice);'],
+  ['typed-row-gap-default', E, 'if (d.wav) sound(d, startTick + num(d.timeBetweenDupli, 200) * n + num(d.delayWav), choice);', 'if (d.wav) sound(d, startTick + num(d.timeBetweenDupli, 100) * n + num(d.delayWav), choice);'],
+  ['typed-row-ignores-delay', E, 'if (d.wav) sound(d, startTick + num(d.timeBetweenDupli, 200) * n + num(d.delayWav), choice);', 'if (d.wav) sound(d, startTick + num(d.timeBetweenDupli, 200) * n, choice);'],
+  ['typed-row-without-wav', E, 'if (d.wav) sound(d, startTick + num(d.timeBetweenDupli, 200) * n + num(d.delayWav), choice);', 'sound(d, startTick + num(d.timeBetweenDupli, 200) * n + num(d.delayWav), choice);'],
+  ['undrawn-row-silent', E, 'if (d.wav) sound(d, start - num(d.delayStart) + num(d.delayWav), choice);', ''],
+  ['undrawn-row-without-wav', E, 'if (d.wav) sound(d, start - num(d.delayStart) + num(d.delayWav), choice);', 'sound(d, start - num(d.delayStart) + num(d.delayWav), choice);'],
+  ['undrawn-row-ignores-delay', E, 'sound(d, start - num(d.delayStart) + num(d.delayWav), choice);', 'sound(d, start - num(d.delayStart), choice);'],
+  ['undrawn-row-sound-takes-delay-start', E, 'sound(d, start - num(d.delayStart) + num(d.delayWav), choice);', 'sound(d, start + num(d.delayWav), choice);'],
   ['over-row-silent', E, 'if (!drawn || start >= end || now() > (loops ? hardEnd : end)) {\n            if (d.wav) sound', 'if (start >= end || now() > (loops ? hardEnd : end)) continue;\n          if (!drawn) {\n            if (d.wav) sound'],
   ['sound-ignores-roll', E, 'const choice = d.rand ? Math.round(range(d.rand)) : null;\n          const start', 'const choice = null;\n          const start'],
   ['start-ignores-delay', E, 'const start = startTick + num(d.timeBetweenDupli, 200) * n + num(d.delayStart);', 'const start = startTick + num(d.timeBetweenDupli, 200) * n;'],
@@ -270,7 +268,7 @@ export const HOOK_MUTANTS = [
   ['update-trims-before-the-list-is-cut', E, 'active.length = kept;\n      if (placed) while (active.length > LIMIT.instances) evict();\n', 'if (placed) while (active.length > LIMIT.instances) evict();\n      active.length = kept;\n'],
   ['duplicate-not-stored', E, 'instance.duplicate = n; ', ''],
   ['angle-no-floor', E, 'Math.floor(clamp(random()) * num(d.angleZRandom))', 'clamp(random()) * num(d.angleZRandom)'],
-  ['tokens-reused-after-reset', E, 'generation++; updating = false;\n', 'generation++; updating = false; tokens = 0;\n'],
+  ['tokens-reused-after-reset', E, 'generation++; closes++; updating = false;\n', 'generation++; closes++; updating = false; tokens = 0;\n'],
   // hold, stop.
   ['hold-leaves-rows-behind', E, 'catch (error) { stop(token); throw error; }', 'catch (error) { throw error; }'],
   ['hold-swallows-the-fault', E, 'catch (error) { stop(token); throw error; }', 'catch { stop(token); count = 0; }'],
@@ -286,10 +284,10 @@ export const HOOK_MUTANTS = [
   ['replay-keeps-its-place', E, 'if (point(origin)) instance.held = origin.held;', ''],
   ['replay-owner-gone-loses-place', E, 'if (point(origin)) instance.held = origin.held;', 'instance.held = origin?.held;'],
   ['replay-keeps-the-roll', E, 'const choice = d.rand ? Math.round(range(d.rand)) : null;\n      // The effect outlives', 'const choice = instance.choice;\n      // The effect outlives'],
-  ['replay-silent', E, 'if (d.wav) { try { sound(d, instance.start + num(d.delayWav), choice, instance.held); } catch (error) { cueFailed(error); } }', ''],
-  ['replay-sound-without-wav', E, 'if (d.wav) { try { sound(d, instance.start + num(d.delayWav), choice, instance.held); } catch (error) { cueFailed(error); } }', 'try { sound(d, instance.start + num(d.delayWav), choice, instance.held); } catch (error) { cueFailed(error); }'],
-  ['replay-sound-ignores-delay', E, 'sound(d, instance.start + num(d.delayWav), choice, instance.held); } catch', 'sound(d, instance.start, choice, instance.held); } catch'],
-  ['replay-sound-fault-ends-fx', E, 'if (d.wav) { try { sound(d, instance.start + num(d.delayWav), choice, instance.held); } catch (error) { cueFailed(error); } }', 'if (d.wav) sound(d, instance.start + num(d.delayWav), choice, instance.held);'],
+  ['replay-silent', E, 'if (d.wav) { try { sound(d, instance.start + num(d.delayWav), choice); } catch (error) { cueFailed(error); } }', ''],
+  ['replay-sound-without-wav', E, 'if (d.wav) { try { sound(d, instance.start + num(d.delayWav), choice); } catch (error) { cueFailed(error); } }', 'try { sound(d, instance.start + num(d.delayWav), choice); } catch (error) { cueFailed(error); }'],
+  ['replay-sound-ignores-delay', E, 'sound(d, instance.start + num(d.delayWav), choice); } catch', 'sound(d, instance.start, choice); } catch'],
+  ['replay-sound-fault-ends-fx', E, 'if (d.wav) { try { sound(d, instance.start + num(d.delayWav), choice); } catch (error) { cueFailed(error); } }', 'if (d.wav) sound(d, instance.start + num(d.delayWav), choice, instance.held);'],
   ['replay-sound-fault-silent', E, 'catch (error) { cueFailed(error); } }', 'catch { } }'],
   ['replay-prepares-after-a-close', E, "if (gen !== generation || d.type === 'STR') return;", "if (d.type === 'STR') return;"],
   ['replay-prepares-a-str', E, "if (gen !== generation || d.type === 'STR') return;", 'if (gen !== generation) return;'],
@@ -308,10 +306,10 @@ export const HOOK_MUTANTS = [
   ['update-goes-on-after-a-close', E, 'if (gen !== generation) return; // Its sound', '// Its sound'],
   ['updating-never-raised', E, 'updating = true;\n', ''],
   ['updating-never-lowered', E, '      updating = false;\n      active.length = kept;', '      active.length = kept;'],
-  ['reset-leaves-updating-up', E, 'generation++; updating = false;\n', 'generation++;\n'],
+  ['reset-leaves-updating-up', E, 'generation++; closes++; updating = false;\n', 'generation++; closes++;\n'],
   // leaveMap.
-  ['leave-map-keeps-generation', E, 'leftAt = ++generation; sweeping = false;', 'leftAt = generation; sweeping = false;'],
-  ['leave-map-keeps-sweeping', E, 'leftAt = ++generation; sweeping = false;', 'leftAt = ++generation;'],
+  ['leave-map-keeps-generation', E, 'generation++; sweeping = false;', 'sweeping = false;'],
+  ['leave-map-keeps-sweeping', E, 'generation++; sweeping = false;', 'generation++;'],
   ['leave-map-frees-the-new-map', E, 'if (mapOf(i.held) === map) active[kept++] = i; else retire(i);', 'retire(i);'],
   ['leave-map-frees-nothing', E, 'if (mapOf(i.held) === map) active[kept++] = i; else retire(i);', 'active[kept++] = i;'],
   ['leave-map-no-retire', E, 'if (mapOf(i.held) === map) active[kept++] = i; else retire(i);', 'if (mapOf(i.held) === map) active[kept++] = i;'],
@@ -387,7 +385,6 @@ export const HOOK_MUTANTS = [
   ['ground-accepts-no-world', D, 'if (!ours && !map) return null;', ''],
   ['ground-not-held', D, '      damageHolds.add(held);\n      return held;', '      return held;'],
   ['ground-without-map', D, 'const held = ours ?? { x: p.x, y: p.y, map: map.map };', 'const held = ours ?? { x: p.x, y: p.y, map: null };'],
-  ['sound-ignores-enabled', E, 'if (!enabled() || (gen !== generation && !(gen + 1 === generation && generation === leftAt))) return false;', 'if (gen !== generation && !(gen + 1 === generation && generation === leftAt)) return false;'],
   ['destroy-keeps-layer', Y, 'for (const node of [st.under, st.over, st.fx, st.damage]) node?.remove?.();', 'for (const node of [st.under, st.over, st.damage]) node?.remove?.();'],
   ['effect-while-destroyed', D, 'const ready = st.opened && visible() && !st.destroyed && fx;', 'const ready = st.opened && visible() && fx;'],
   // Round 5: frames under sight, in projectDamage's order (M74), and the map a frame goes by.
@@ -422,26 +419,20 @@ export const HOOK_MUTANTS = [
   ['map-name-unsafe-live', D, 'return sightMapName ?? safe(source.live)?.map;', 'return sightMapName ?? source.live()?.map;'],
   ['map-sync-reads-lane-when-idle', D, 'const map = fx?.busy() ? fxMapName() : sightMapName ?? safe(source.live)?.map;', 'const map = fxMapName();'],
   ['map-sync-busy-stale', D, 'const map = fx?.busy() ? fxMapName() : sightMapName ?? safe(source.live)?.map;', 'const map = sightMapName ?? safe(source.live)?.map;'],
-  ['eye-no-current-map', Y, 'cell: CELL, currentMap: fxMapName,', 'cell: CELL,'],
   ['engine-busy-always', E, 'busy: () => active.length > 0,', 'busy: () => true,'],
   ['engine-busy-never', E, 'busy: () => active.length > 0,', 'busy: () => false,'],
   // MINOR-1.
   // The three guards overlap on purpose (review R2 MINOR-1), so they die together; each alone is in EQUIVALENT_MUTANTS.
   ['stop-in-update-all-guards-off', E, '&& !active[n].failed && !active[n].dead)', '&& !active[n].failed)', [['instance.failed = false; instance.effectId', 'instance.effectId'], ["i.texturePath = ''; i.token = 0;", "i.texturePath = '';"]]],
   // MINOR-2.
-  ['sound-new-map-dropped', E, '(gen + 1 === generation && generation === leftAt)', '(false)'],
-  ['sound-any-generation-on-its-map', E, 'gen + 1 === generation && generation === leftAt', 'generation === leftAt'],
-  ['sound-survives-a-close-after-its-leave', E, 'gen + 1 === generation && generation === leftAt', 'gen + 1 === generation'],
-  ['sound-never-asks-the-map', E, 'const seen = map === undefined ? null : currentMap();', 'const seen = null;'],
-  ['sound-no-hold-asks-the-map', E, 'const seen = map === undefined ? null : currentMap();', 'const seen = currentMap();'],
-  ['sound-no-world-is-silence', E, 'return seen === null || seen === undefined || seen === map;', 'return seen === map;'],
-  ['sound-map-mismatch-plays', E, 'return seen === null || seen === undefined || seen === map;', 'return true;'],
-  ['sound-typed-without-hold', E, 'num(d.delayWav), choice, held);\n            if (d.type ===', 'num(d.delayWav), choice);\n            if (d.type ==='],
-  ['sound-undrawn-without-hold', E, 'num(d.delayWav), choice, held);\n            continue;', 'num(d.delayWav), choice);\n            continue;'],
-  ['sound-replay-without-hold', E, 'choice, instance.held); } catch', 'choice); } catch'],
-  ['leave-map-forgets-when', E, 'leftAt = ++generation; sweeping', '++generation; sweeping'],
   ['map-of-only-names', E, 'held?.map?.name ?? held?.map;', 'held?.map;'],
   ['map-of-only-objects', E, 'held?.map?.name ?? held?.map;', 'held?.map?.name;'],
+  // R6: the sound follows EffectManager.js:735 (a new map does not take it back); only this eye's close silences it.
+  ['sound-stays-valid', E, 'playEffect(name, when, () => enabled() && era === closes);', 'playEffect(name, when, () => true);'],
+  ['sound-ignores-enabled', E, '() => enabled() && era === closes);', '() => era === closes);'],
+  ['sound-outlives-close', E, '() => enabled() && era === closes);', '() => enabled());'],
+  ['reset-forgets-closes', E, 'generation++; closes++; updating = false;', 'generation++; updating = false;'],
+  ['sound-voided-by-map', E, 'const era = closes, name', 'const era = closes, gen = generation, name', [['enabled() && era === closes);', 'enabled() && era === closes && gen === generation);']]],
   // MINOR-4.
   ['replay-at-until', E, 'if (i.failed || !i.cycle || t >= i.hardEnd) { retire(i); continue; }', 'if (i.failed || !i.cycle || over(i, t, i.hardEnd)) { retire(i); continue; }'],
   // MINOR-5.
@@ -461,7 +452,10 @@ export const EQUIVALENT_MUTANTS = [
   ['reset-keeps-token', E, "i.texturePath = ''; i.token = 0;", "i.texturePath = '';"],
 ].map(([name, file, from, to]) => ({ name, file, from, to }));
 
-const FIRST_FAILURE = /^(?:\u2716|not ok) (FX hook .*?)(?: \(\d|$)/mu;
+// The children report in TAP, which prints each failure's failureType as soon as the case ends (spec keeps it for the summary, after the child is gone).
+const FIRST_FAILURE = /^(?:\u2716 |not ok \d+ - )(FX hook .*?)(?: \(\d|$)/mu, FAILURE_DONE = /^(?:not ok \d+ - FX hook [^\n]*\n(?: {2}[^\n]*\n)*? {2}\.\.\.$|\u2716 FX hook )/mu;
+// A case that failed for a reason of its own machine says nothing about the mutant: out of time, an error nobody awaited, no memory or files, a browser gone.
+const ENVIRONMENT = /failureType: '(?:testTimeoutFailure|uncaughtException|unhandledRejection)'|\b(?:ENOMEM|EMFILE|ECONNRESET)\b|heap out of memory|Target page, context or browser has been closed|[Bb]rowser has (?:been closed|disconnected)/u;
 const GB = 1024 ** 3;
 const KILLERS = JSON.parse(readFileSync(new URL('./odin-fx-hook-killers.json', import.meta.url), 'utf8'));
 // --max-old-space-size bounds the V8 heap only, and one mutant grew to 39.5 GB under it, so the size of the process itself is what is watched.
@@ -505,7 +499,7 @@ function runOne(mutant, pattern = '^FX hook ', limits = {}) {
       for (const [from, to] of mutant.more ?? []) { if (text.split(from).length !== 2) { console.log('MUTANT_ANCHOR_DRIFT ' + mutant.name); process.exit(3); } text = text.replace(from, () => to); }
       return { ...result, source: text };
     } });` : '';
-  const args = [...(hook ? ['--import', 'data:text/javascript,' + encodeURIComponent(hook)] : []), '--test-name-pattern', pattern, 'scripts/test-g211-fx-eye.mjs'];
+  const args = [...(hook ? ['--import', 'data:text/javascript,' + encodeURIComponent(hook)] : []), '--test-reporter=tap', '--test-name-pattern', pattern, 'scripts/test-g211-fx-eye.mjs'];
   const env = { ...process.env, NODE_OPTIONS: '--max-old-space-size=1024', ...(limits.record ? { G211_LOADED_FILES: limits.record } : {}) };
   delete env.NODE_TEST_CONTEXT;
   return new Promise(resolve => {
@@ -513,8 +507,8 @@ function runOne(mutant, pattern = '^FX hook ', limits = {}) {
     let output = '', timedOut = false, stopped = false, invalid = '';
     const settled = () => stopped || timedOut || invalid;
     const watch = watchMemory(child, reason => { if (settled()) return; invalid = reason; child.kill('SIGKILL'); }, limits);
-    // The first failed case settles the mutant; the rest of the cases would only cost time.
-    const collect = chunk => { if (output.length < 4 * 1024 * 1024) output += chunk; if (mutant && !mutant.keepGoing && !settled() && FIRST_FAILURE.test(output)) { stopped = true; child.kill(); } };
+    // The first failed case settles the mutant once its reason is printed; the rest of the cases would only cost time.
+    const collect = chunk => { if (output.length < 4 * 1024 * 1024) output += chunk; if (mutant && !mutant.keepGoing && !settled() && FAILURE_DONE.test(output)) { stopped = true; child.kill(); } };
     child.stdout.on('data', collect); child.stderr.on('data', collect);
     const timer = setTimeout(() => { if (settled()) return; timedOut = true; child.kill(); }, limits.ms ?? MUTANT_MS);
     child.on('close', (status, signal) => { clearTimeout(timer); watch.stop(); resolve({ status, signal, output, timedOut, stopped, invalid, peak: watch.peak() }); });
@@ -531,13 +525,18 @@ export async function runControl() {
   } finally { rmSync(folder, { recursive: true, force: true }); }
 }
 export function attempt(mutant) { return runOne({ ...mutant, keepGoing: true }, '^FX '); }
+// One case of the table, for the runner's own checks.
+export function runCase(mutant, name, limits = {}) { return runOne(mutant, `^${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, limits); }
 // KILLED is a case that failed against an applied mutant, SURVIVED a clean exit. Anything else says nothing about the mutant, so it is INVALID with its reason.
+// By exclusion: a failure of the environment is INVALID, any other failed case a kill. Requiring an AssertionError would lose the TypeErrors mutants really cause (review R3: 3 of 104).
 export function classify(mutant, child) {
   const invalid = reason => ({ verdict: 'INVALID', reason, by: reason });
   if (child.invalid) return invalid(child.invalid);
   if (child.timedOut) return invalid('TIMEOUT');
   if (child.output.includes('MUTANT_ANCHOR_DRIFT')) return { verdict: 'ANCHOR_DRIFT', reason: '', by: '' };
   if (!child.output.includes('MUTANT_APPLIED ' + mutant.name)) return invalid('NOT_APPLIED');
+  const environment = ENVIRONMENT.exec(child.output)?.[0];
+  if (environment) return invalid(`ENVIRONMENT ${environment}`);
   const failed = FIRST_FAILURE.exec(child.output)?.[1] ?? '';
   if (failed && (child.stopped || child.status === 1)) return /SyntaxError|ReferenceError/.test(child.output) ? invalid('BROKEN_MUTANT') : { verdict: 'KILLED', reason: '', by: failed };
   if (child.status === 0 && !child.signal && !failed) return { verdict: 'SURVIVED', reason: '', by: '' };
@@ -583,7 +582,33 @@ const CLASSIFY_ROWS = [
   [{ output: FAILED, status: 1 }, 'KILLED', ''],
   [{ output: FAILED, status: null, signal: 'SIGTERM', stopped: true }, 'KILLED', ''],
   [{ output: APPLIED, status: 0 }, 'SURVIVED', ''],
+  [{ output: tapFailure('testCodeFailure', 'TypeError'), status: 1 }, 'KILLED', ''],
+  [{ output: tapFailure('testCodeFailure', 'AssertionError'), status: null, signal: 'SIGTERM', stopped: true }, 'KILLED', ''],
+  [{ output: tapFailure('uncaughtException'), status: 1 }, 'INVALID', "ENVIRONMENT failureType: 'uncaughtException'"],
+  [{ output: tapFailure('unhandledRejection'), status: 1 }, 'INVALID', "ENVIRONMENT failureType: 'unhandledRejection'"],
+  [{ output: tapFailure('testTimeoutFailure'), status: 1 }, 'INVALID', "ENVIRONMENT failureType: 'testTimeoutFailure'"],
+  [{ output: tapFailure('testCodeFailure', 'Error', 'ENOMEM: not enough memory, read'), status: 1 }, 'INVALID', 'ENVIRONMENT ENOMEM'],
+  [{ output: tapFailure('testCodeFailure', 'Error', 'EMFILE: too many open files'), status: 1 }, 'INVALID', 'ENVIRONMENT EMFILE'],
+  [{ output: `${FAILED}\nFATAL ERROR: Reached heap limit Allocation failed - JavaScript heap out of memory`, status: 1 }, 'INVALID', 'ENVIRONMENT heap out of memory'],
+  [{ output: tapFailure('testCodeFailure', 'Error', 'page.evaluate: Target page, context or browser has been closed'), status: 1 }, 'INVALID', 'ENVIRONMENT Target page, context or browser has been closed'],
 ];
+function tapFailure(type, name = 'Error', error = 'x') { return `${APPLIED}\nnot ok 3 - FX hook a\n  ---\n  failureType: '${type}'\n  error: '${error}'\n  name: '${name}'\n  ...\n`; }
+// Review R3's table, each row on a real child running one real case: the fake edits that case and nothing else.
+const PROBE_CASE = 'FX hook a random sound on a typed row plays at every run', PROBE_HEAD = `behavior('${PROBE_CASE}', async mount => {`;
+const probe = (name, code) => ({ name, file: '/scripts/lib/odin-fx-hook-cases.mjs', from: PROBE_HEAD, to: `${PROBE_HEAD}\n    ${code}` });
+const LATER = 'await new Promise(resolve => setTimeout(resolve, 50));';
+export const ENVIRONMENT_CHILDREN = [
+  { label: 'a no-op mutant and an exception thrown from a timer', mutant: probe('env-uncaught', `setTimeout(() => { throw new Error('injected'); }, 0); ${LATER}`), verdict: 'INVALID', reason: /^ENVIRONMENT failureType: 'uncaughtException'$/ },
+  { label: 'a no-op mutant and a promise nobody awaits rejecting', mutant: probe('env-rejection', `void Promise.reject(new Error('injected')); ${LATER}`), verdict: 'INVALID', reason: /^ENVIRONMENT failureType: 'unhandledRejection'$/ },
+  { label: 'a case out of time', mutant: probe('env-case-timeout', 'await new Promise(resolve => setTimeout(resolve, 60000));'), verdict: 'INVALID', reason: /^ENVIRONMENT failureType: 'testTimeoutFailure'$/ },
+  { label: 'no memory', mutant: probe('env-enomem', "throw Object.assign(new Error('ENOMEM: not enough memory, read'), { code: 'ENOMEM' });"), verdict: 'INVALID', reason: /^ENVIRONMENT ENOMEM$/ },
+  { label: 'no file handles', mutant: probe('env-emfile', "throw Object.assign(new Error('EMFILE: too many open files, open'), { code: 'EMFILE' });"), verdict: 'INVALID', reason: /^ENVIRONMENT EMFILE$/ },
+  { label: 'exit 1 after a heap out of memory', mutant: probe('env-heap', "console.error('FATAL ERROR: Reached heap limit Allocation failed - JavaScript heap out of memory'); throw new Error('the child died');"), verdict: 'INVALID', reason: /^ENVIRONMENT heap out of memory$/ },
+  { label: 'a browser that is gone', mutant: probe('env-browser', "throw new Error('page.evaluate: Target page, context or browser has been closed');"), verdict: 'INVALID', reason: /^ENVIRONMENT Target page, context or browser has been closed$/ },
+  { label: 'exit 1 with no failed case', mutant: probe('env-exit', 'process.exit(1);'), verdict: 'INVALID', reason: /^EXIT 1$/ },
+  { label: 'a no-op mutant and nothing wrong', mutant: probe('env-none', 'void 0;'), verdict: 'SURVIVED', reason: /^$/ },
+  { label: 'a mutant that really breaks the case with a TypeError', mutant: probe('env-type-error', 'null.x;'), verdict: 'KILLED', reason: /^$/ },
+].map(row => ({ ...row, run: () => runCase(row.mutant, PROBE_CASE) }));
 const REAL_CHILDREN = [
   { label: '3 GB outside the heap is a MEMHOG', mutant: fake('self-hog', HOG), limits: {}, reason: /^MEMHOG rss=/ },
   // What really blew up: a failed assertion holding the fake DOM, 0.11 to 2.42 GB in 9 s before a line of output. A bare no-remove mutant stays at 0.11 GB.

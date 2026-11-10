@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { missingInputs, scopeDecision } from './lib/mutation-scope.mjs';
+import { gitIn, missingInputs, scopeDecision } from './lib/mutation-scope.mjs';
 import { HOOK_INPUTS } from './lib/odin-fx-hook-mutants.mjs';
 
 const folders = [];
@@ -95,6 +95,8 @@ describe('anything short of proof runs the table', () => {
     ['an empty merge base', PR, scripted(OK('false'), OK('  '), OK('other\0')), 'no-merge-base'],
     ['a diff that fails', PR, scripted(OK('false'), OK('a'), FAIL), 'diff-failed'],
     ['an empty diff', PR, scripted(OK('false'), OK('a'), OK('')), 'empty-diff'],
+    // Review R3 MINOR-4 s-git-exit-ignored: a part of the list is no list.
+    ['a diff that fails after printing part of its list', PR, scripted(OK('false'), OK('a'), { ok: false, out: 'other.txt\0' }), 'diff-failed'],
   ];
   for (const [label, env, git, reason] of CASES) it(label, () => {
     assert.deepEqual(scopeDecision({ inputs: INPUTS, cwd: '.', env, git }), { skip: false, reason, files: 0, touched: [] });
@@ -108,6 +110,14 @@ describe('anything short of proof runs the table', () => {
     const child = spawnSync('git', ['clone', '-q', '--depth=1', '--no-single-branch', `file://${r.cwd.replaceAll('\\', '/')}`, shallow], { encoding: 'utf8', windowsHide: true, timeout: 60000 });
     assert.equal(child.status, 0, child.stderr);
     assert.equal(decide(shallow).reason, 'shallow-or-unknown');
+  });
+  it('real git that exits non-zero is not ok, whatever it printed', () => {
+    const r = repo();
+    r.write(INPUTS[0], 'y');
+    r.commit('input');
+    const answer = gitIn(r.cwd)('diff', '--exit-code', '--name-only', r.base);
+    assert.equal(answer.out.trim(), INPUTS[0], 'git printed the list');
+    assert.equal(answer.ok, false, 'and exited 1, so the list does not count');
   });
   it('a real repository with no origin/main', () => {
     const r = repo();

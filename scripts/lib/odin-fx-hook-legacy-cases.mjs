@@ -25,7 +25,7 @@ export function registerHookLegacyCases(behavior) {
     ['an until effect', h => h.eye.effect(800, 20, h.now(), false, { until: h.now() + 60000 })],
     ['an old call', h => h.eye.effect(800, 20)],
   ];
-  for (const [label, place] of KINDS) behavior(`FX hook a new map ends ${String(label)}: nothing active, no sound, no draw, and going back brings nothing`, async mount => {
+  for (const [label, place] of KINDS) behavior(`FX hook a new map ends ${String(label)}: nothing active, no new sound, no draw, and going back brings nothing`, async mount => {
     const { h, c } = host(mount, { data: rows(ring({ duration: 500, wav: 'effect/loop', delayWav: 400 })) });
     const made = place(h);
     await settled(); h.step(1);
@@ -39,7 +39,7 @@ export function registerHookLegacyCases(behavior) {
     assert.deepEqual(h.stats().snapshot, { before: 0, after: 0 }, 'nothing left queued');
     assert.equal(h.stats().free, free + 1, 'back in the pool');
     assert.equal(h.stats().gl.references, 0, 'references back');
-    assert.equal(waiting.valid(), false, 'a sound still waiting goes with it');
+    assert.equal(waiting.valid(), true, 'EffectManager.js:735 keeps no uid and free (:451-470) leaves Events alone: a sound already waiting still plays, once');
     assert.equal(clears(h) - wiped, 1, 'the layer is wiped');
     for (let n = 0; n < 20; n++) h.step(500);
     assert.equal(h.sounds.length, sounds, 'no replay plays');
