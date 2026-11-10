@@ -89,19 +89,19 @@ function readyText(file: string) {
     throw error;
   }
 }
-async function waitForFile(file: string, child: ChildProcess) {
-  const deadline = Date.now() + 60_000;
+async function waitForFile(file: string, child: ChildProcess, readyMs = 60_000) {
+  const deadline = Date.now() + readyMs;
   while (!readyText(file)) {
     if (child.exitCode !== null) throw Error(`helper exited ${child.exitCode} before ${file}`);
     if (Date.now() > deadline) throw Error(`READY_TIMEOUT ${file}`);
     await new Promise(resolve => setTimeout(resolve, 50));
   }
 }
-async function start(f: Fixture, command: string, args: string[], env: Record<string, string> = {}, windowsVerbatimArguments = false) {
+async function start(f: Fixture, command: string, args: string[], env: Record<string, string> = {}, windowsVerbatimArguments = false, readyMs?: number) {
   const ready = path.join(f.root, `ready-${children.length}.txt`);
   const child = spawn(command, args, { windowsHide: true, stdio: 'ignore', windowsVerbatimArguments, env: { ...process.env, ...env, G211_READY: ready } });
   children.push(child);
-  await waitForFile(ready, child);
+  await waitForFile(ready, child, readyMs);
   return child;
 }
 // Holds a file the way restart-map.ps1:48 holds lifecycle.lock (or, with share ReadWrite, any other open handle).
@@ -184,6 +184,80 @@ async function cliBasicUser(f: Fixture) {
     env: { ...process.env, G211_BASIC_USER_EXE: exe, G211_BASIC_USER_COMMAND: command } });
   return { ...result, stdout: result.stdout + (fs.existsSync(log) ? fs.readFileSync(log, 'utf8') : `(no basic-user.log) ${result.error ?? ''}`) };
 }
+// R3 (REVIEW-r1 MAJOR-1): makes a launcher whose pid is one a still-living older process names as its parent, without luck.
+// 256 suspended parents each get a suspended child that names them (PROC_THREAD_ATTRIBUTE_PARENT_PROCESS); the parents are
+// killed, so 256 pids are poisoned the way a dead launcher's server pid is. Suspended launchers (killed again when they miss)
+// (with a hidden console: PowerShell needs one) are then created until Windows hands one a poisoned pid; that one is resumed
+// and runs PROD's script. Everything sits in a
+// kill-on-close job, so killing this helper by its PID takes all of it down. Exit 3: no poisoned pid within the bound
+// (never seen: 467-1585 tries, logs/r3-pid-reuse-probe.log); 4: Win32_Process does not show the older orphan as its child.
+const PID_REUSE = CRLF(['Add-Type @"', 'using System;using System.Runtime.InteropServices;', 'public static class Reuse{',
+  ' [StructLayout(LayoutKind.Sequential,CharSet=CharSet.Unicode)] public struct SI{public int cb;public string r,d,t;public int x,y,xs,ys,xc,yc,fa,fl;public short sw,cb2;public IntPtr r2,i,o,e;}',
+  ' [StructLayout(LayoutKind.Sequential)] public struct SIX{public SI si;public IntPtr attr;}',
+  ' [StructLayout(LayoutKind.Sequential)] public struct PI{public IntPtr hp,ht;public int pid,tid;}',
+  ' [StructLayout(LayoutKind.Sequential)] public struct BLI{public long a,b;public int flags;public UIntPtr c,d;public int e;public UIntPtr f;public int g,h;}',
+  ' [StructLayout(LayoutKind.Sequential)] public struct IOC{public ulong a,b,c,d,e,f;}',
+  ' [StructLayout(LayoutKind.Sequential)] public struct ELI{public BLI b;public IOC io;public UIntPtr pm,jm,ppm,pjm;}',
+  ' [DllImport("kernel32.dll",SetLastError=true,CharSet=CharSet.Unicode)] static extern bool CreateProcess(string app,string cmd,IntPtr pa,IntPtr ta,bool inh,uint fl,IntPtr env,string dir,ref SIX si,out PI pi);',
+  ' [DllImport("kernel32.dll",SetLastError=true)] static extern bool InitializeProcThreadAttributeList(IntPtr l,int n,int f,ref IntPtr size);',
+  ' [DllImport("kernel32.dll",SetLastError=true)] static extern bool UpdateProcThreadAttribute(IntPtr l,uint f,IntPtr a,IntPtr v,IntPtr s,IntPtr p,IntPtr r);',
+  ' [DllImport("kernel32.dll",SetLastError=true)] static extern IntPtr CreateJobObject(IntPtr a,string n);',
+  ' [DllImport("kernel32.dll",SetLastError=true)] static extern bool SetInformationJobObject(IntPtr j,int c,ref ELI i,int l);',
+  ' [DllImport("kernel32.dll",SetLastError=true)] static extern bool AssignProcessToJobObject(IntPtr j,IntPtr p);',
+  ' [DllImport("kernel32.dll")] static extern bool TerminateProcess(IntPtr p,uint c);',
+  ' [DllImport("kernel32.dll")] static extern uint WaitForSingleObject(IntPtr h,uint ms);',
+  ' [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr h);',
+  ' [DllImport("kernel32.dll")] public static extern uint ResumeThread(IntPtr t);',
+  ' static IntPtr Job;',
+  ' public static void MakeJob(){Job=CreateJobObject(IntPtr.Zero,null);ELI i=new ELI();i.b.flags=0x2000;',
+  '  if(!SetInformationJobObject(Job,9,ref i,Marshal.SizeOf(typeof(ELI))))throw new Exception("job "+Marshal.GetLastWin32Error());}',
+  ' public static PI Spawn(string cmd,IntPtr parent,uint console){',
+  '  SIX s=new SIX();s.si.cb=Marshal.SizeOf(typeof(SIX));',
+  '  if(parent!=IntPtr.Zero){IntPtr size=IntPtr.Zero;InitializeProcThreadAttributeList(IntPtr.Zero,1,0,ref size);s.attr=Marshal.AllocHGlobal(size);',
+  '   if(!InitializeProcThreadAttributeList(s.attr,1,0,ref size))throw new Exception("attr "+Marshal.GetLastWin32Error());',
+  '   IntPtr v=Marshal.AllocHGlobal(IntPtr.Size);Marshal.WriteIntPtr(v,parent);',
+  '   if(!UpdateProcThreadAttribute(s.attr,0,(IntPtr)0x20000,v,(IntPtr)IntPtr.Size,IntPtr.Zero,IntPtr.Zero))throw new Exception("parent "+Marshal.GetLastWin32Error());}',
+  '  PI pi;if(!CreateProcess(null,cmd,IntPtr.Zero,IntPtr.Zero,false,0x80000|console|0x4,IntPtr.Zero,null,ref s,out pi))throw new Exception("create "+Marshal.GetLastWin32Error());',
+  '  if(!AssignProcessToJobObject(Job,pi.hp)){TerminateProcess(pi.hp,1);throw new Exception("assign "+Marshal.GetLastWin32Error());}',
+  '  return pi;}',
+  ' public static void Kill(PI pi){TerminateProcess(pi.hp,1);WaitForSingleObject(pi.hp,0xFFFFFFFF);CloseHandle(pi.ht);CloseHandle(pi.hp);}',
+  '}', '"@',
+  '[Reuse]::MakeJob()',
+  '$ready=$env:G211_READY;$env:G211_READY=$env:G211_LAUNCHER_READY',
+  '$launcher="powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$env:G211_LAUNCHER`""',
+  '$poison=@{}',
+  'for($i=0;$i -lt 256;$i++){$p=[Reuse]::Spawn(\'cmd.exe\',[IntPtr]::Zero,8);$c=[Reuse]::Spawn(\'cmd.exe\',$p.hp,8);[Reuse]::Kill($p);$poison[$p.pid]=$c.pid}',
+  '$hit=$null',
+  'for($n=0;$n -lt 20000 -and -not $hit;$n++){$l=[Reuse]::Spawn($launcher,[IntPtr]::Zero,0x08000000);if($poison.ContainsKey($l.pid)){$hit=$l}else{[Reuse]::Kill($l)}}',
+  'if(-not $hit){exit 3}',
+  '$orphan=$poison[$hit.pid]',
+  '$self=Get-CimInstance Win32_Process -Filter "ProcessId=$($hit.pid)"',
+  '$seen=@(Get-CimInstance Win32_Process -Filter "ParentProcessId=$($hit.pid)"|Where-Object{$_.ProcessId -eq $orphan -and $_.CreationDate -lt $self.CreationDate})',
+  'if(-not $seen.Count){exit 4}',
+  '[void][Reuse]::ResumeThread($hit.ht)',
+  '$deadline=(Get-Date).AddSeconds(60)',
+  'while(-not (Get-Content -LiteralPath $env:G211_READY -ErrorAction SilentlyContinue)){if((Get-Date) -gt $deadline){exit 5};Start-Sleep -Milliseconds 50}',
+  'Set-Content -LiteralPath $env:G211_REUSE_OUT -Value "$($hit.pid) $orphan $n"',
+  'Set-Content -LiteralPath $ready -Value $PID',
+  'Start-Sleep -Seconds 600']);
+// Placed first: a mutant that lets an older process count as a launcher's child is killed here, by name (the FLAKE rule in
+// scripts/mutate-deploy-211-ops-lifecycle.mjs keys on "reused pid").
+describe.runIf(process.platform === 'win32')('deploy-211 ops_lifecycle: a reused pid is no parent (public CLI, -FixtureRoot)', () => {
+  test('a launcher waiting for its server on a reused pid (an older orphan names it) blocks the dry run: OPS_SCRIPT_RUNNING', async () => {
+    const f = fixture();
+    const rel = 'ops/ro-stack/char-launcher.ps1', out = path.join(f.root, 'reuse.txt');
+    put(path.join(f.root, 'pid-reuse.ps1'), PID_REUSE);
+    await start(f, 'powershell.exe', [...ps, '-File', path.join(f.root, 'pid-reuse.ps1')],
+      { G211_LAUNCHER: path.join(f.target, rel), G211_LAUNCHER_READY: path.join(f.root, 'launcher-ready.txt'), G211_REUSE_OUT: out }, false, 280_000);
+    const [launcher, orphan, tries] = fs.readFileSync(out, 'utf8').trim().split(' ').map(Number);
+    console.log(`REUSED_PID launcher=${launcher} older-orphan=${orphan} tries=${tries}`);
+    expect(fs.readFileSync(path.join(f.root, 'launcher-ready.txt'), 'utf8').trim()).toBe(String(launcher));
+    expectExit(await cli(f, 'deploy', []), 2);
+    const plan = read(f, 'plan.json');
+    expect(blockers(plan), `launcher ${launcher} older orphan ${orphan} after ${tries} tries`).toMatch(runningBlocker(rel, launcher));
+    expect(plan.uncertain.join('\n')).not.toMatch(new RegExp(`pid=${launcher} child=`));
+  }, 360_000);
+});
 
 describe.runIf(process.platform === 'win32')('deploy-211 ops_lifecycle item (public CLI, -FixtureRoot)', () => {
   test('places a registered ops group (modify + add) without a Dashboard restart and rolls it back by hash', async () => {
@@ -548,7 +622,8 @@ describe.runIf(process.platform === 'win32')('deploy-211 / rollback-211 ops_life
     const f = fixture();
     const unreadable = await sleeper(f);
     expectExit(await cliBasicUser(f), 2);
-    expect(blockers(read(f, 'plan.json'))).toMatch(new RegExp(`^OPS_SCRIPT_RUNNING\\(powershell\\.exe pid=${unreadable.pid} command line unreadable\\)`, 'm'));
+    // R3 MINOR-A: the blocker also names the process (path, creation time, parent) for the next look.
+    expect(blockers(read(f, 'plan.json'))).toMatch(new RegExp(`^OPS_SCRIPT_RUNNING\\(powershell\\.exe pid=${unreadable.pid} command line unreadable path=[^)]* created=\\d{4}-\\d\\d-\\d\\dT[\\d:.]+[+-]\\d\\d:\\d\\d parent=${process.pid}\\)`, 'm'));
   }, 120_000);
 });
 

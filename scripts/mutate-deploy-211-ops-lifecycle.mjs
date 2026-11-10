@@ -1,5 +1,6 @@
 // Manual mutation run for the ops_lifecycle item (RUNBOOK.md "ops 項"); 0 survivors besides the listed equivalents.
-// A run that is red only because of EBUSY / READY_TIMEOUT (no AssertionError) is FLAKE and is run again, never KILLED.
+// A run that is red only because of EBUSY / READY_TIMEOUT (no AssertionError), or only because a launcher case met a reused
+// pid (R3), is FLAKE and is run again, never KILLED.
 // Every condition, comparison and regex in the code this item added, plus deleting each new call. PS/runtime-scope
 // mutants live only in each test's disposable tool copy (DEPLOY_211_OPS_MUTATION); make-web-manifest uses registerHooks.
 // Usage: node --max-old-space-size=1024 scripts/mutate-deploy-211-ops-lifecycle.mjs <log dir> [name filter]
@@ -18,6 +19,10 @@ const ENTRY = ['ro-stack', 'restart-map', 'restart-group', 'cutover-login-char-b
 const O = 'ops-lifecycle.ps1', D = 'deploy-211.ps1', R = 'rollback-211.ps1', S = 'runtime-scope.mjs', W = 'scripts/make-web-manifest.mjs';
 const PROBE = '$probe=Get-OpsLifecycleDryRunFindings;$blockers+=$probe.blockers;$uncertain+=$probe.uncertain';
 const LOOKAHEAD = "\\.ps1(?=[\"''\\s]|$)'"; // as written in ops-lifecycle.ps1 Get-OpsLifecycleJobs
+const CREATED = ' -and $_.CreationDate -ge $p.CreationDate';
+// The cases where a launcher with no child must be blocked (not the reused-pid case): the ones a reused pid could turn red.
+const LAUNCHER_BLOCKED = /> (a lifecycle job running PROD's ops\/ro-stack\/(login|char)-launcher\.ps1 blocks the dry run|PROD's map-launcher\.ps1 waiting for its server|a PROD caller form is found by the dry run: mixed case, forward slashes, quoted)/;
+const UNREADABLE_DETAIL = " path=$($p.ExecutablePath) created=$($p.CreationDate.ToString('o')) parent=$($p.ParentProcessId)";
 // equivalent: the reason the public CLI cannot tell it apart (counter-proof: scripts run by the REPORT's M70 section).
 const mutations = [
   ...ENTRY.map(name => ({ name: `O-entry-drop-${name}`, file: O, from: NOT_ENTRY, to: `${NOT_ENTRY} -and $_ -ne '${name}.ps1'` })),
@@ -150,7 +155,7 @@ const mutations = [
   { name: 'N-unreadable-cond-inverted', file: O, from: 'if(-not $cmd -and @(Get-CimInstance', to: 'if($cmd -and @(Get-CimInstance' },
   { name: 'N-unreadable-reread-dropped', file: O, from: ' -and @(Get-CimInstance Win32_Process -Filter "ProcessId=$($p.ProcessId)"|Where-Object{-not $_.CommandLine}).Count', to: '' },
   { name: 'N-unreadable-reread-filter-inverted', file: O, from: 'Where-Object{-not $_.CommandLine}', to: 'Where-Object{$_.CommandLine}' },
-  { name: 'N-unreadable-block-deleted', file: O, from: '      $jobs.running+="$($p.Name) pid=$($p.ProcessId) command line unreadable";continue\n', to: '' },
+  { name: 'N-unreadable-block-deleted', file: O, from: `      $jobs.running+="$($p.Name) pid=$($p.ProcessId) command line unreadable${UNREADABLE_DETAIL}";continue\n`, to: '' },
   { name: 'N-cmd-read-deleted', file: O, from: '$cmd=[string]$p.CommandLine', to: "$cmd=''" },
   // R2 (Grok #337): entry scripts derived from the registry; notEntry (dot-sourced libraries) excluded.
   { name: 'R2-derive-hardcoded', file: O, from: DERIVE, to: LIST },
@@ -160,6 +165,12 @@ const mutations = [
   { name: 'R2-notentry-filter-inverted', file: O, from: NOT_ENTRY, to: '$_ -in $OpsLifecycleNotEntry' },
   { name: 'R2-ps1-strip-deleted', file: O, from: "|ForEach-Object{$_ -replace '\\.ps1$',''}", to: '' },
   { name: 'R2-ps1-strip-regex-dot-dropped', file: O, from: "'\\.ps1$',''", to: "'ps1$$',''" }, // $$: String.replace pattern for a literal $
+  // R3 (REVIEW-r1 MAJOR-1): a child is never older than its parent (pid reuse); MINOR-A: the unreadable blocker names the process.
+  { name: 'R3-creation-date-dropped', file: O, from: CREATED, to: '' },
+  { name: 'R3-creation-date-lt', file: O, from: CREATED, to: ' -and $_.CreationDate -lt $p.CreationDate' },
+  { name: 'R3-unreadable-path-dropped', file: O, from: ' path=$($p.ExecutablePath)', to: '' },
+  { name: 'R3-unreadable-created-dropped', file: O, from: " created=$($p.CreationDate.ToString('o'))", to: '' },
+  { name: 'R3-unreadable-parent-dropped', file: O, from: ' parent=$($p.ParentProcessId)', to: '' },
 ];
 
 const logDir = path.resolve(process.argv[2] || 'mutants-ops-lifecycle');
@@ -218,9 +229,15 @@ function run(m, attempt = 0) {
       // A red run with no assertion failure that hit a busy file or a helper that never got ready says nothing about the
       // mutant (reviewer MECHANIZE): FLAKE, run it again.
       const assertions = (output.match(/AssertionError/g) || []).length;
+      // R3 (REVIEW-r1 MAJOR-1): a waiting launcher taken for resident because an older orphan names its (reused) pid, in a
+      // case that is not the reused-pid one, is the machine's luck: FLAKE too. The reused-pid case runs first and kills
+      // every mutant that lets an older process count as a child, by name.
+      const failed = output.match(/^ FAIL .*$/gm) || [];
+      const reusedPidLuck = /resident launcher[^\n]*-launcher\.ps1 pid=\d+ child=\d/.test(output) && failed.length > 0
+        && failed.every(line => LAUNCHER_BLOCKED.test(line));
       const outcome = seconds * 1000 >= TIMEOUT_MS ? 'TIMEOUT'
         : !loaded || /MUTATION_TARGET_NOT_UNIQUE/.test(output) ? 'INVALID'
-          : status !== 0 && !assertions && /EBUSY|READY_TIMEOUT/.test(output) ? 'FLAKE'
+          : status !== 0 && ((!assertions && /EBUSY|READY_TIMEOUT/.test(output)) || reusedPidLuck) ? 'FLAKE'
             : status !== 0 && /(FAIL|✖|AssertionError)/.test(output) ? 'KILLED' : 'SURVIVED';
       fs.writeFileSync(path.join(logDir, `${m.name}${attempt ? `.attempt${attempt}` : ''}.log`), output);
       resolve({ mutation: m.name, file: m.file, outcome, exit: status, seconds, equivalent: m.equivalent || null });

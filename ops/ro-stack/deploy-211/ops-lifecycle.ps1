@@ -30,7 +30,8 @@ function Get-OpsLifecycleLockOwner($stream){
 }
 function Get-OpsLifecycleJobs{
   # PowerShell running PROD's own copy of an entry script. A launcher with a live child (not conhost) is resident:
-  # it loaded everything at start and only waits for its server, so it is reported, not blocked.
+  # it loaded everything at start and only waits for its server, so it is reported, not blocked. A child is never older
+  # than its parent: Windows keeps a dead parent's pid in its orphans, so an older process naming a reused pid is no child.
   $pattern='(?i)'+[regex]::Escape($opsRoot+'\')+'('+(($OpsLifecycleEntryScripts|ForEach-Object{[regex]::Escape($_)}) -join '|')+')\.ps1(?=["''\s]|$)'
   $all=@(Get-CimInstance Win32_Process)
   $jobs=[ordered]@{running=@();resident=@()}
@@ -40,12 +41,12 @@ function Get-OpsLifecycleJobs{
     # Fail closed: without rights to a process (another user, higher integrity) its command line reads empty. So does a
     # process that is exiting, for a moment: one more read of that pid, and only one still there and still empty counts.
     if(-not $cmd -and @(Get-CimInstance Win32_Process -Filter "ProcessId=$($p.ProcessId)"|Where-Object{-not $_.CommandLine}).Count){
-      $jobs.running+="$($p.Name) pid=$($p.ProcessId) command line unreadable";continue
+      $jobs.running+="$($p.Name) pid=$($p.ProcessId) command line unreadable path=$($p.ExecutablePath) created=$($p.CreationDate.ToString('o')) parent=$($p.ParentProcessId)";continue
     }
     $m=[regex]::Match(($cmd -replace '[\\/]+','\'),$pattern)
     if(-not $m.Success){continue}
     $label="$($m.Groups[1].Value).ps1 pid=$($p.ProcessId)"
-    $child=@($all|Where-Object{$_.ParentProcessId -eq $p.ProcessId -and $_.Name -ne 'conhost.exe'})|Select-Object -First 1
+    $child=@($all|Where-Object{$_.ParentProcessId -eq $p.ProcessId -and $_.Name -ne 'conhost.exe' -and $_.CreationDate -ge $p.CreationDate})|Select-Object -First 1
     if($m.Groups[1].Value -like '*-launcher' -and $child){$jobs.resident+="$label child=$($child.ProcessId)"}else{$jobs.running+=$label}
   }
   return $jobs
