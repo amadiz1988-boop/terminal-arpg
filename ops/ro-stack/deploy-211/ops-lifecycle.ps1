@@ -8,12 +8,21 @@ function Open-OpsLifecycleLock{[IO.File]::Open((Get-OpsLifecycleLockPath),'OpenO
 function Get-OpsLifecycleLockBusy{
   # Dry-run probe: opens without creating (PROD stays read-only). No lock file yet = nobody holds it; any other
   # failure (sharing violation, missing runtime folder) is what the worker's OpenOrCreate would hit too.
-  try{([IO.File]::Open((Get-OpsLifecycleLockPath),'Open','ReadWrite','None')).Dispose();return $null}
+  try{$stream=[IO.File]::Open((Get-OpsLifecycleLockPath),'Open','ReadWrite','None')}
   catch{
     $e=$_.Exception.GetBaseException()
     if($e -is [IO.FileNotFoundException]){return $null}
     return "LIFECYCLE_BUSY($($e.Message.Trim()))"
   }
+  try{Get-OpsLifecycleLockOwner $stream}finally{$stream.Dispose()}
+}
+function Get-OpsLifecycleLockOwner($stream){
+  # ro-stack.ps1 Enter-LifecycleLock (280-301) holds no handle: it writes {mode,pid} (UTF-8 with BOM) into the same file.
+  # Its own rule: busy while that pid is alive; empty, unreadable or dead-owner content is stale.
+  $bytes=New-Object byte[] $stream.Length;[void]$stream.Read($bytes,0,$bytes.Length)
+  try{$owner=[Text.Encoding]::UTF8.GetString($bytes).TrimStart([char]0xFEFF)|ConvertFrom-Json;$ownerPid=[int]$owner.pid}catch{return $null}
+  if($ownerPid -and (Get-Process -Id $ownerPid -ErrorAction SilentlyContinue)){return "LIFECYCLE_BUSY(ro-stack $($owner.mode) pid=$ownerPid)"}
+  return $null
 }
 function Get-OpsLifecycleJobs{
   # PowerShell running PROD's own copy of an entry script. A launcher with a live child (not conhost) is resident:
@@ -23,7 +32,13 @@ function Get-OpsLifecycleJobs{
   $jobs=[ordered]@{running=@();resident=@()}
   foreach($p in $all){
     if($p.Name -notin 'powershell.exe','pwsh.exe'){continue}
-    $m=[regex]::Match(([string]$p.CommandLine -replace '[\\/]+','\'),$pattern)
+    $cmd=[string]$p.CommandLine
+    # Fail closed: without rights to a process (another user, higher integrity) its command line reads empty. So does a
+    # process that is exiting, for a moment: one more read of that pid, and only one still there and still empty counts.
+    if(-not $cmd -and @(Get-CimInstance Win32_Process -Filter "ProcessId=$($p.ProcessId)"|Where-Object{-not $_.CommandLine}).Count){
+      $jobs.running+="$($p.Name) pid=$($p.ProcessId) command line unreadable";continue
+    }
+    $m=[regex]::Match(($cmd -replace '[\\/]+','\'),$pattern)
     if(-not $m.Success){continue}
     $label="$($m.Groups[1].Value).ps1 pid=$($p.ProcessId)"
     $child=@($all|Where-Object{$_.ParentProcessId -eq $p.ProcessId -and $_.Name -ne 'conhost.exe'})|Select-Object -First 1
@@ -41,10 +56,12 @@ function Get-OpsLifecycleDryRunFindings{
   return $findings
 }
 function Enter-OpsLifecycleSwap($result){
-  # Worker: take the lock before the first backup, then re-check jobs under it. Held until the worker ends
-  # (swap, hash, re-parse and any restore); the caller disposes $script:opsLock.
+  # Worker: take the lock before the first backup (a live ro-stack owner written in it is busy too), then re-check jobs
+  # under it. Held until the worker ends (swap, hash, re-parse and any restore); the caller disposes $script:opsLock.
   try{$script:opsLock=Open-OpsLifecycleLock}
   catch{$result.status='FAILED_NOTHING_CHANGED';throw "LIFECYCLE_BUSY($($_.Exception.GetBaseException().Message.Trim()))"}
+  $owner=Get-OpsLifecycleLockOwner $script:opsLock
+  if($owner){$result.status='FAILED_NOTHING_CHANGED';throw $owner}
   $jobs=Get-OpsLifecycleJobs
   $result.stages.ops_jobs=$jobs
   if($jobs.running.Count){$result.status='FAILED_NOTHING_CHANGED';throw "OPS_SCRIPT_RUNNING($($jobs.running -join '; '))"}

@@ -82,17 +82,24 @@ async function cli(f: Fixture, script: 'deploy' | 'rollback', args: string[], ba
 const read = (f: Fixture, name: string) => JSON.parse(fs.readFileSync(path.join(f.runs, 'ops', name), 'utf8').replace(/^﻿/, ''));
 const bytesAt = (f: Fixture, rel: string) => fs.existsSync(path.join(f.target, rel)) ? fs.readFileSync(path.join(f.target, rel), 'utf8') : 'ABSENT';
 const previousOf = (rel: string) => PREVIOUS[rel] ?? 'ABSENT';
+// The helper may still be writing the file (Set-Content holds it): busy or missing = not ready yet, keep waiting.
+function readyText(file: string) {
+  try { return fs.readFileSync(file, 'utf8').trim(); } catch (error) {
+    if (['ENOENT', 'EBUSY', 'EPERM'].includes((error as NodeJS.ErrnoException).code ?? '')) return '';
+    throw error;
+  }
+}
 async function waitForFile(file: string, child: ChildProcess) {
   const deadline = Date.now() + 60_000;
-  while (!fs.existsSync(file) || !fs.readFileSync(file, 'utf8').trim()) {
+  while (!readyText(file)) {
     if (child.exitCode !== null) throw Error(`helper exited ${child.exitCode} before ${file}`);
     if (Date.now() > deadline) throw Error(`READY_TIMEOUT ${file}`);
     await new Promise(resolve => setTimeout(resolve, 50));
   }
 }
-async function start(f: Fixture, command: string, args: string[], env: Record<string, string> = {}) {
+async function start(f: Fixture, command: string, args: string[], env: Record<string, string> = {}, windowsVerbatimArguments = false) {
   const ready = path.join(f.root, `ready-${children.length}.txt`);
-  const child = spawn(command, args, { windowsHide: true, stdio: 'ignore', env: { ...process.env, ...env, G211_READY: ready } });
+  const child = spawn(command, args, { windowsHide: true, stdio: 'ignore', windowsVerbatimArguments, env: { ...process.env, ...env, G211_READY: ready } });
   children.push(child);
   await waitForFile(ready, child);
   return child;
@@ -109,6 +116,74 @@ function expectExit(result: Awaited<ReturnType<typeof progressChild>>, code: num
 }
 const blockers = (plan: { blockers: string[] }) => plan.blockers.join('\n');
 const runningBlocker = (rel: string, pid?: number) => new RegExp(`^OPS_SCRIPT_RUNNING\\(${path.basename(rel).replaceAll('.', '\\.')} pid=${pid}\\)`, 'm');
+const quote = (text: string) => text.replaceAll("'", "''");
+// A PowerShell job whose command line is exactly `powershell.exe <tail>`, the way a PROD caller spells it.
+const job = (f: Fixture, tail: string) => start(f, 'powershell.exe', [tail], {}, true);
+// A process that only sleeps (not one of PROD's scripts): a live pid for ro-stack's lock content, or an unreadable job.
+const sleeper = (f: Fixture) => start(f, 'powershell.exe', [...ps, '-Command', 'Set-Content -LiteralPath $env:G211_READY -Value $PID;Start-Sleep -Seconds 600']);
+// ro-stack.ps1:296-300 Enter-LifecycleLock: ConvertTo-Json {mode,pid,startedAt} | Set-Content -Encoding utf8 (BOM), no handle kept.
+const roStackLock = (f: Fixture, content: string) => put(f.lock, '﻿' + content);
+const roStackOwner = (pid: number) => JSON.stringify({ mode: 'STOPPING', pid, startedAt: Date.now() });
+const DEAD_PID = 999_999; // Windows process ids are multiples of 4: never alive.
+// Pads a script with comment lines so copying, hashing and parsing it keeps the worker busy for a moment.
+const padded = (bytes: string) => bytes + CRLF(Array.from({ length: 60_000 }, (_, i) => `# padding ${i} ${'x'.repeat(60)}`));
+function setProd(f: Fixture, rel: string, bytes: string) {
+  put(path.join(f.target, rel), bytes);
+  put(f.base, JSON.stringify({ ...JSON.parse(fs.readFileSync(f.base, 'utf8')), [rel]: sha(bytes) }));
+}
+// Waits until `rel` has `size` bytes (or is gone: -1), then opens lifecycle.lock the way restart-map.ps1:48 does. Sizes, not
+// hashes: reading the file could stop the worker replacing it. The worker writes its result file before it lets the lock go,
+// so a free lock with no result file yet means the lock was let go during the swap.
+async function lockDuringSwap(f: Fixture, rel: string, size: number, resultFile: string, act: () => ReturnType<typeof cli>) {
+  const watcher = path.join(f.root, 'watch.ps1'), log = path.join(f.root, 'watch.txt');
+  put(watcher, CRLF([
+    `$t='${quote(path.join(f.target, rel))}';$res='NOT_SEEN';$deadline=(Get-Date).AddSeconds(300)`,
+    'Set-Content -LiteralPath $env:G211_READY -Value $PID',
+    'while((Get-Date) -lt $deadline){',
+    '  $item=Get-Item -LiteralPath $t -ErrorAction SilentlyContinue;$now=if($item){$item.Length}else{-1}',
+    `  if($now -eq ${size}){try{([IO.File]::Open('${quote(f.lock)}','OpenOrCreate','ReadWrite','None')).Dispose();$res=if(Test-Path -LiteralPath '${quote(resultFile)}'){'FREE_AFTER_RESULT'}else{'FREE_DURING_SWAP'}}catch{$res='HELD'};break}`,
+    '}',
+    `Set-Content -LiteralPath '${quote(log)}' -Value $res`]));
+  const watching = await start(f, 'powershell.exe', [...ps, '-File', watcher]);
+  const result = await act();
+  if (watching.exitCode === null) await new Promise(resolve => watching.once('exit', resolve));
+  return { result, watch: fs.readFileSync(log, 'utf8').trim() };
+}
+// Runs the deploy CLI with a Basic User token (what `runas /trustlevel:0x20000` builds: Safer NORMALUSER, Medium integrity), like
+// an operator without admin rights: it cannot read the command line of the admin PowerShell processes this test starts.
+const BASIC_USER = CRLF(['Add-Type @"', 'using System;using System.Runtime.InteropServices;', 'public static class BasicUser{',
+  ' [StructLayout(LayoutKind.Sequential,CharSet=CharSet.Unicode)] public struct SI{public int cb;public string r,d,t;public int x,y,xs,ys,xc,yc,fa,fl;public short sw,cb2;public IntPtr r2,i,o,e;}',
+  ' [StructLayout(LayoutKind.Sequential)] public struct PI{public IntPtr hp,ht;public int pid,tid;}',
+  ' [StructLayout(LayoutKind.Sequential)] public struct SAA{public IntPtr Sid;public int Attr;}',
+  ' [DllImport("advapi32.dll",SetLastError=true)] static extern bool SaferCreateLevel(uint scope,uint level,uint open,out IntPtr h,IntPtr r);',
+  ' [DllImport("advapi32.dll",SetLastError=true)] static extern bool SaferComputeTokenFromLevel(IntPtr l,IntPtr inTok,out IntPtr outTok,uint flags,IntPtr r);',
+  ' [DllImport("advapi32.dll",SetLastError=true)] static extern bool ConvertStringSidToSid(string s,out IntPtr sid);',
+  ' [DllImport("advapi32.dll")] static extern int GetLengthSid(IntPtr s);',
+  ' [DllImport("advapi32.dll",SetLastError=true)] static extern bool SetTokenInformation(IntPtr t,int c,ref SAA v,int l);',
+  ' [DllImport("advapi32.dll",SetLastError=true,CharSet=CharSet.Unicode)] static extern bool CreateProcessAsUser(IntPtr t,string app,string cmd,IntPtr pa,IntPtr ta,bool inh,uint fl,IntPtr env,string dir,ref SI si,out PI pi);',
+  ' [DllImport("kernel32.dll")] static extern uint WaitForSingleObject(IntPtr h,uint ms);',
+  ' [DllImport("kernel32.dll")] static extern bool GetExitCodeProcess(IntPtr h,out uint c);',
+  ' public static int Run(string app,string cmd){',
+  '  IntPtr l,t,sid;',
+  '  if(!SaferCreateLevel(2,0x20000,1,out l,IntPtr.Zero))throw new Exception("SaferCreateLevel "+Marshal.GetLastWin32Error());',
+  '  if(!SaferComputeTokenFromLevel(l,IntPtr.Zero,out t,0,IntPtr.Zero))throw new Exception("SaferComputeTokenFromLevel "+Marshal.GetLastWin32Error());',
+  '  ConvertStringSidToSid("S-1-16-8192",out sid);SAA a=new SAA();a.Sid=sid;a.Attr=0x20;',
+  '  if(!SetTokenInformation(t,25,ref a,Marshal.SizeOf(typeof(SAA))+GetLengthSid(sid)))throw new Exception("TokenIntegrityLevel "+Marshal.GetLastWin32Error());',
+  '  SI si=new SI();si.cb=Marshal.SizeOf(typeof(SI));PI pi;',
+  '  if(!CreateProcessAsUser(t,app,cmd,IntPtr.Zero,IntPtr.Zero,false,0x08000000,IntPtr.Zero,null,ref si,out pi))throw new Exception("CreateProcessAsUser "+Marshal.GetLastWin32Error());',
+  '  WaitForSingleObject(pi.hp,0xFFFFFFFF);uint c;GetExitCodeProcess(pi.hp,out c);return (int)c;', ' }', '}', '"@',
+  'exit [BasicUser]::Run($env:G211_BASIC_USER_EXE,$env:G211_BASIC_USER_COMMAND)']);
+async function cliBasicUser(f: Fixture) {
+  const launcher = path.join(f.root, 'basic-user.ps1'), log = path.join(f.root, 'basic-user.log');
+  put(launcher, BASIC_USER);
+  const exe = path.join(process.env.SystemRoot ?? 'C:/Windows', 'System32/WindowsPowerShell/v1.0/powershell.exe');
+  const deploy = [path.join(f.tool, 'deploy-211.ps1'), '-DeployId', 'ops', '-ProductionRoot', f.target, '-RunRoot', f.runs, '-FixtureRoot', f.root,
+    '-CandidateDir', f.candidate, '-SourceCommit', 'a'.repeat(40), '-BaseManifest', f.base].map(arg => arg.startsWith('-') ? arg : `'${quote(arg)}'`).join(' ');
+  const command = `"${exe}" ${ps.join(' ')} -Command "& ${deploy} *>&1 | Out-File -LiteralPath '${quote(log)}' -Encoding utf8; exit $LASTEXITCODE"`;
+  const result = await progressChild('powershell.exe', [...ps, '-File', launcher], { cwd: path.parse(f.root).root, encoding: 'utf8', windowsHide: true,
+    env: { ...process.env, G211_BASIC_USER_EXE: exe, G211_BASIC_USER_COMMAND: command } });
+  return { ...result, stdout: result.stdout + (fs.existsSync(log) ? fs.readFileSync(log, 'utf8') : `(no basic-user.log) ${result.error ?? ''}`) };
+}
 
 describe.runIf(process.platform === 'win32')('deploy-211 ops_lifecycle item (public CLI, -FixtureRoot)', () => {
   test('places a registered ops group (modify + add) without a Dashboard restart and rolls it back by hash', async () => {
@@ -335,4 +410,144 @@ describe.runIf(process.platform === 'win32')('rollback-211 of an ops_lifecycle i
     expect(result.error).toBe(`OPS_SCRIPT_RUNNING(restart-map.ps1 pid=${child.pid})`);
     for (const rel of ITEM) expect(bytesAt(f, rel)).toBe(candidateBytes(rel));
   }, 180_000);
+});
+
+// PR #611 review R1 (g211-pr611-review REVIEW.md MAJOR-1/2/3, MINOR-1/2/3). Command-line forms are the PROD callers':
+// dashboard.mjs:5360 (-File <path> start, unquoted), restart-group.ps1:49 (-File "<path>" -Action), boot-tasks.lib.ps1:105
+// (-File "<path>"), RoServerManager.Core.psm1:588 (-File "<path>" start), and -Command "& '<path>'".
+describe.runIf(process.platform === 'win32')('deploy-211 / rollback-211 ops_lifecycle: PROD caller forms, lock held, item shape (public CLI, -FixtureRoot)', () => {
+  async function deployed() {
+    const f = fixture();
+    expectExit(await cli(f, 'deploy', []), 0);
+    expectExit(await cli(f, 'deploy', ['-Execute']), 0);
+    return f;
+  }
+
+  test.each([
+    ['restart-group self-relaunch: -File "<path>" -Action restart', 'ops/ro-stack/restart-group.ps1', (p: string) => `${ps.join(' ')} -File "${p}" -Action restart`],
+    ['Dashboard: -File <path> start (unquoted)', 'ops/ro-stack/ro-stack.ps1', (p: string) => `-NoProfile -ExecutionPolicy Bypass -File ${p} start`],
+    ["-Command \"& '<path>' start\"", 'ops/ro-stack/ro-stack.ps1', (p: string) => `-NoProfile -Command "& '${p}' start"`],
+    ['doubled backslashes', 'ops/ro-stack/restart-map.ps1', (p: string) => `-NoProfile -File "${p.replaceAll('\\', '\\\\')}"`],
+    ['mixed case, forward slashes, quoted', 'ops/ro-stack/char-launcher.ps1', (p: string) => `-NoProfile -WindowStyle Hidden -File "${p.replace('char-launcher.ps1', 'Char-Launcher.PS1').replaceAll('\\', '/')}"`],
+  ])('a PROD caller form is found by the dry run: %s', async (_name, rel, tail) => {
+    const f = fixture();
+    const child = await job(f, tail(path.join(f.target, rel)));
+    expectExit(await cli(f, 'deploy', []), 2);
+    expect(blockers(read(f, 'plan.json'))).toMatch(new RegExp(`^OPS_SCRIPT_RUNNING\\(${path.basename(rel).replaceAll('.', '\\.')} pid=${child.pid}\\)`, 'mi'));
+  }, 120_000);
+
+  test('a rollback from a half-swapped state still checks for running jobs', async () => {
+    const f = await deployed();
+    put(path.join(f.target, ITEM[2]), PREVIOUS[ITEM[2]]); // as if the worker had died before this member
+    const child = await job(f, `-NoProfile -File "${path.join(f.target, 'ops/ro-stack/ro-stack.ps1')}" start`);
+    expectExit(await cli(f, 'rollback', ['-CheckRollback']), 2);
+    expect(blockers(read(f, 'rollback-plan.json'))).toMatch(runningBlocker('ro-stack.ps1', child.pid));
+  }, 180_000);
+
+  test('the deploy worker still holds lifecycle.lock after a member is swapped', async () => {
+    const f = fixture();
+    put(path.join(f.candidate, ITEM[2]), padded(candidateBytes(ITEM[2])));
+    expectExit(await cli(f, 'deploy', []), 0);
+    const { result, watch } = await lockDuringSwap(f, ITEM[1], Buffer.byteLength(candidateBytes(ITEM[1])), path.join(f.runs, 'ops/result.json'), () => cli(f, 'deploy', ['-Execute']));
+    expectExit(result, 0);
+    expect(watch).toBe('HELD');
+  }, 180_000);
+
+  test('the rollback worker still holds lifecycle.lock after a member is put back', async () => {
+    const f = fixture();
+    setProd(f, ITEM[2], padded(PREVIOUS[ITEM[2]]));
+    expectExit(await cli(f, 'deploy', []), 0);
+    expectExit(await cli(f, 'deploy', ['-Execute']), 0);
+    expectExit(await cli(f, 'rollback', ['-CheckRollback']), 0);
+    const { result, watch } = await lockDuringSwap(f, ITEM[1], Buffer.byteLength(PREVIOUS[ITEM[1]]), path.join(f.runs, 'ops/rollback-result.json'), () => cli(f, 'rollback', ['-Execute']));
+    expectExit(result, 0);
+    expect(watch).toBe('HELD');
+  }, 240_000);
+
+  test('a delete-only ops item takes lifecycle.lock too: FAILED_NOTHING_CHANGED', async () => {
+    const f = fixture([]);
+    const retired = 'ops/ro-stack/restart-map.lib.ps1';
+    expectExit(await cli(f, 'deploy', ['-RemovePaths', retired]), 0);
+    await hold(f, f.lock);
+    expectExit(await cli(f, 'deploy', ['-RemovePaths', retired, '-Execute']), 2);
+    const result = read(f, 'result.json');
+    expect(result.status).toBe('FAILED_NOTHING_CHANGED');
+    expect(result.error).toMatch(/^LIFECYCLE_BUSY\(/);
+    expect(bytesAt(f, retired)).toBe(PREVIOUS[retired]);
+  }, 120_000);
+
+  test('a single-file delete item needs -BaseManifest too: OPS_BASE_MANIFEST_REQUIRED', async () => {
+    const f = fixture([]);
+    expectExit(await cli(f, 'deploy', ['-RemovePaths', 'ops/ro-stack/restart-map.lib.ps1'], false), 2);
+    expect(blockers(read(f, 'plan.json'))).toMatch(/^OPS_BASE_MANIFEST_REQUIRED/m);
+  }, 120_000);
+
+  test('the Dashboard launcher cannot ride along in an ops item: OPS_ITEM_MIXED', async () => {
+    const f = fixture();
+    const launcher = 'ops/ro-stack/dashboard-service.ps1';
+    setProd(f, launcher, CRLF(['# old launcher']));
+    put(path.join(f.candidate, launcher), CRLF(['# launcher']));
+    expectExit(await cli(f, 'deploy', []), 2);
+    expect(blockers(read(f, 'plan.json'))).toMatch(/^OPS_ITEM_MIXED\(ops\\ro-stack\\dashboard-service\.ps1\)/m);
+  }, 120_000);
+
+  test('a new script that does not parse is refused in the dry run', async () => {
+    const f = fixture();
+    put(path.join(f.candidate, ADDED), CRLF(['function Broken {', '  if(']));
+    expectExit(await cli(f, 'deploy', []), 2);
+    expect(blockers(read(f, 'plan.json'))).toMatch(/^OPS_SCRIPT_SYNTAX\(ops\\ro-stack\\restart-map-conf\.lib\.ps1 line \d+: /m);
+  }, 120_000);
+
+  test('an ops item refuses -RestartDashboard: OPS_RESTART_DASHBOARD_REFUSED', async () => {
+    const f = fixture();
+    expectExit(await cli(f, 'deploy', ['-RestartDashboard']), 2);
+    expect(read(f, 'plan.json').blockers).toEqual(['OPS_RESTART_DASHBOARD_REFUSED - an ops item never restarts the Dashboard; drop -RestartDashboard']);
+  }, 120_000);
+
+  test('a live ro-stack owner written in lifecycle.lock blocks the dry run: LIFECYCLE_BUSY', async () => {
+    const f = fixture();
+    const owner = await sleeper(f);
+    roStackLock(f, roStackOwner(owner.pid!));
+    expectExit(await cli(f, 'deploy', []), 2);
+    expect(read(f, 'plan.json').blockers).toEqual([`LIFECYCLE_BUSY(ro-stack STOPPING pid=${owner.pid})`]);
+  }, 120_000);
+
+  test('a live ro-stack owner written in lifecycle.lock stops the worker: FAILED_NOTHING_CHANGED', async () => {
+    const f = fixture();
+    expectExit(await cli(f, 'deploy', []), 0);
+    const owner = await sleeper(f);
+    roStackLock(f, roStackOwner(owner.pid!));
+    expectExit(await cli(f, 'deploy', ['-Execute']), 2);
+    const result = read(f, 'result.json');
+    expect(result.status).toBe('FAILED_NOTHING_CHANGED');
+    expect(result.error).toBe(`LIFECYCLE_BUSY(ro-stack STOPPING pid=${owner.pid})`);
+    for (const rel of ITEM) expect(bytesAt(f, rel)).toBe(previousOf(rel));
+    expect(fs.existsSync(path.join(f.target, 'deploy-backups/ops'))).toBe(false);
+  }, 120_000);
+
+  test('a live ro-stack owner written in lifecycle.lock blocks the rollback dry run: LIFECYCLE_BUSY', async () => {
+    const f = await deployed();
+    const owner = await sleeper(f);
+    roStackLock(f, roStackOwner(owner.pid!));
+    expectExit(await cli(f, 'rollback', ['-CheckRollback']), 2);
+    expect(read(f, 'rollback-plan.json').blockers).toEqual([`LIFECYCLE_BUSY(ro-stack STOPPING pid=${owner.pid})`]);
+  }, 180_000);
+
+  test.each([
+    ['owner pid not alive', roStackOwner(DEAD_PID)],
+    ['not JSON', '{"mode":"STOPPING","pid":'],
+  ])('stale ro-stack content in lifecycle.lock (%s) does not block, as ro-stack itself takes it over', async (_name, content) => {
+    const f = fixture();
+    roStackLock(f, content);
+    expectExit(await cli(f, 'deploy', []), 0);
+    expectExit(await cli(f, 'deploy', ['-Execute']), 0);
+    expect(read(f, 'result.json').status).toBe('DEPLOYED_FILESYSTEM_VERIFIED');
+  }, 180_000);
+
+  test('a PowerShell whose command line cannot be read blocks the dry run (fail closed)', async () => {
+    const f = fixture();
+    const unreadable = await sleeper(f);
+    expectExit(await cliBasicUser(f), 2);
+    expect(blockers(read(f, 'plan.json'))).toMatch(new RegExp(`^OPS_SCRIPT_RUNNING\\(powershell\\.exe pid=${unreadable.pid} command line unreadable\\)`, 'm'));
+  }, 120_000);
 });

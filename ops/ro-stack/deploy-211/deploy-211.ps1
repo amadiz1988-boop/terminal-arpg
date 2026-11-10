@@ -251,6 +251,7 @@ function Get-Plan{
     $other=@($files|Where-Object{$_.scope -ne 'ops_lifecycle'}|ForEach-Object{$_.rel})
     if($other.Count){$blockers+="OPS_ITEM_MIXED($($other -join ', ')) - ops scripts are their own item (no Dashboard restart)"}
     if(-not $BaseManifest){$blockers+='OPS_BASE_MANIFEST_REQUIRED - give -BaseManifest with the hashes measured on PROD'}
+    if($RestartDashboard){$blockers+='OPS_RESTART_DASHBOARD_REFUSED - an ops item never restarts the Dashboard; drop -RestartDashboard'}
     if($mode -eq 'DRY_RUN'){$probe=Get-OpsLifecycleDryRunFindings;$blockers+=$probe.blockers;$uncertain+=$probe.uncertain}
   }
   if($restart -and -not $FixtureRoot){

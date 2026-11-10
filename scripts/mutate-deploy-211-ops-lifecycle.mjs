@@ -1,4 +1,5 @@
 // Manual mutation run for the ops_lifecycle item (RUNBOOK.md "ops 項"); 0 survivors besides the listed equivalents.
+// A run that is red only because of EBUSY / READY_TIMEOUT (no AssertionError) is FLAKE and is run again, never KILLED.
 // Every condition, comparison and regex in the code this item added, plus deleting each new call. PS/runtime-scope
 // mutants live only in each test's disposable tool copy (DEPLOY_211_OPS_MUTATION); make-web-manifest uses registerHooks.
 // Usage: node --max-old-space-size=1024 scripts/mutate-deploy-211-ops-lifecycle.mjs <log dir> [name filter]
@@ -13,14 +14,15 @@ const LIST = "$OpsLifecycleEntryScripts=@('ro-stack','restart-map','restart-grou
 const ENTRY = ['ro-stack', 'restart-map', 'restart-group', 'cutover-login-char-boot-tasks', 'register-boot-tasks', 'login-launcher', 'char-launcher'];
 const O = 'ops-lifecycle.ps1', D = 'deploy-211.ps1', R = 'rollback-211.ps1', S = 'runtime-scope.mjs', W = 'scripts/make-web-manifest.mjs';
 const PROBE = '$probe=Get-OpsLifecycleDryRunFindings;$blockers+=$probe.blockers;$uncertain+=$probe.uncertain';
+const LOOKAHEAD = "\\.ps1(?=[\"''\\s]|$)'"; // as written in ops-lifecycle.ps1 Get-OpsLifecycleJobs
 // equivalent: the reason the public CLI cannot tell it apart (counter-proof: scripts run by the REPORT's M70 section).
 const mutations = [
   ...ENTRY.map(name => ({ name: `O-entry-drop-${name}`, file: O, from: LIST, to: LIST.replace(`'${name}',`, '').replace(`,'${name}'`, '') })),
   { name: 'O-lock-path', file: O, from: "'.local\\ro-stack\\lifecycle.lock'", to: "'.local\\ro-stack\\lifecycle.lock.mutant'" },
   { name: 'O-worker-share-readwrite', file: O, from: "'OpenOrCreate','ReadWrite','None')}", to: "'OpenOrCreate','ReadWrite','ReadWrite')}" },
   { name: 'O-worker-open-no-create', file: O, from: "[IO.File]::Open((Get-OpsLifecycleLockPath),'OpenOrCreate'", to: "[IO.File]::Open((Get-OpsLifecycleLockPath),'Open'" },
-  { name: 'O-probe-creates-lock', file: O, from: "'Open','ReadWrite','None')).Dispose()", to: "'OpenOrCreate','ReadWrite','None')).Dispose()" },
-  { name: 'O-probe-share-readwrite', file: O, from: "'Open','ReadWrite','None')).Dispose()", to: "'Open','ReadWrite','ReadWrite')).Dispose()" },
+  { name: 'O-probe-creates-lock', file: O, from: "'Open','ReadWrite','None')}", to: "'OpenOrCreate','ReadWrite','None')}" },
+  { name: 'O-probe-share-readwrite', file: O, from: "'Open','ReadWrite','None')}", to: "'Open','ReadWrite','ReadWrite')}" },
   { name: 'O-missing-lock-cond-false', file: O, from: 'if($e -is [IO.FileNotFoundException]){return $null}', to: 'if($false){return $null}' },
   { name: 'O-missing-lock-line-deleted', file: O, from: '    if($e -is [IO.FileNotFoundException]){return $null}\n', to: '' },
   { name: 'O-missing-lock-isnot', file: O, from: '-is [IO.FileNotFoundException]', to: '-isnot [IO.FileNotFoundException]' },
@@ -30,7 +32,7 @@ const mutations = [
   { name: 'O-regex-end-word-boundary', file: O, from: "\\.ps1(?=[\"''\\s]|$)'", to: "\\.ps1\\b'" },
   { name: 'O-name-filter-false', file: O, from: "if($p.Name -notin 'powershell.exe','pwsh.exe'){continue}", to: 'if($false){continue}' },
   { name: 'O-name-filter-in', file: O, from: "-notin 'powershell.exe','pwsh.exe'", to: "-in 'powershell.exe','pwsh.exe'" },
-  { name: 'O-slash-normalize-dropped', file: O, from: "([string]$p.CommandLine -replace '[\\\\/]+','\\')", to: '([string]$p.CommandLine)' },
+  { name: 'O-slash-normalize-dropped', file: O, from: "($cmd -replace '[\\\\/]+','\\')", to: '($cmd)' },
   { name: 'O-match-guard-false', file: O, from: 'if(-not $m.Success){continue}', to: 'if($false){continue}' },
   { name: 'O-match-guard-inverted', file: O, from: 'if(-not $m.Success){continue}', to: 'if($m.Success){continue}' },
   { name: 'O-parent-ne', file: O, from: '$_.ParentProcessId -eq $p.ProcessId', to: '$_.ParentProcessId -ne $p.ProcessId' },
@@ -105,11 +107,53 @@ const mutations = [
   { name: 'W-base-snapshot', file: W, from: 'ops = opsScripts(after)', to: 'ops = opsScripts(before)' },
   { name: 'W-call-deleted', file: W, from: 'ops = opsScripts(after)', to: 'ops = new Set()' },
   { name: 'W-prefix-dropped', file: W, from: ".map(p => 'ops/ro-stack/' + p)", to: '.map(p => p)' },
+
+  // R1: the PR #611 reviewer's surviving mutants (g211-pr611-review logs/reviewer-mutants-3776f6b7b), same names and edits.
+  { name: 'V01-worker-lock-released-at-once', file: O, from: 'try{$script:opsLock=Open-OpsLifecycleLock}', to: 'try{(Open-OpsLifecycleLock).Dispose()}' },
+  { name: 'V02-deploy-lock-dropped-before-swap', file: D, from: "  L 'swap'\r\n", to: "  L 'swap';if($opsLock){$opsLock.Dispose()}\r\n" },
+  { name: 'V03-rollback-lock-dropped-after-take', file: R, from: "Enter-OpsLifecycleSwap $result;L 'lifecycle.lock held'", to: "Enter-OpsLifecycleSwap $result;if($opsLock){$opsLock.Dispose()};L 'lifecycle.lock held'" },
+  { name: 'V04-delete-only-item-takes-no-lock', file: D, from: "$opsFiles=@($plan.files|Where-Object{$_.scope -eq 'ops_lifecycle'})", to: "$opsFiles=@($plan.files|Where-Object{$_.scope -eq 'ops_lifecycle' -and $_.action -ne 'delete'})" },
+  { name: 'V08-lookahead-eol-only', file: O, from: LOOKAHEAD, to: "\\.ps1(?=$)'" },
+  { name: 'V09-lookahead-no-space', file: O, from: LOOKAHEAD, to: "\\.ps1(?=[\"'']|$)'" },
+  { name: 'V10-lookahead-no-quotes', file: O, from: LOOKAHEAD, to: "\\.ps1(?=\\s|$)'" },
+  { name: 'V12-slash-collapse-single', file: O, from: "-replace '[\\\\/]+','\\'", to: "-replace '[\\\\/]','\\'" },
+  { name: 'V13-slash-forward-only', file: O, from: "-replace '[\\\\/]+','\\'", to: "-replace '/','\\'" },
+  { name: 'V16-mixed-ignores-launcher', file: D, from: "$other=@($files|Where-Object{$_.scope -ne 'ops_lifecycle'}", to: "$other=@($files|Where-Object{$_.scope -notin 'ops_lifecycle','launcher'}" },
+  { name: 'V18-ops-checks-need-two-files', file: D, from: '  if($ops.Count){\r\n', to: '  if($ops.Count -gt 1){\r\n' },
+  { name: 'V19-base-required-only-multi', file: D, from: "if(-not $BaseManifest){$blockers+='OPS_BASE", to: "if(-not $BaseManifest -and $ops.Count -gt 1){$blockers+='OPS_BASE" },
+  { name: 'V20-new-file-syntax-unchecked', file: D, from: 'if($syntax){$blockers+="OPS_SCRIPT_SYNTAX', to: 'if($syntax -and $act -ne \'add\'){$blockers+="OPS_SCRIPT_SYNTAX' },
+  { name: 'V21-rollback-probe-only-when-none-already', file: R, from: " -and $mode -eq 'DRY_RUN'){", to: " -and $mode -eq 'DRY_RUN' -and -not $already){" },
+
+  // R1 MINOR-1: ro-stack's own lock is {mode,pid} content (ro-stack.ps1 Enter-LifecycleLock), busy while that pid lives.
+  { name: 'N-owner-cond-false', file: O, from: 'if($ownerPid -and (Get-Process -Id $ownerPid -ErrorAction SilentlyContinue)){return', to: 'if($false){return' },
+  { name: 'N-owner-line-deleted', file: O, from: '  if($ownerPid -and (Get-Process -Id $ownerPid -ErrorAction SilentlyContinue)){return "LIFECYCLE_BUSY(ro-stack $($owner.mode) pid=$ownerPid)"}\n', to: '' },
+  { name: 'N-owner-alive-dropped', file: O, from: 'if($ownerPid -and (Get-Process -Id $ownerPid -ErrorAction SilentlyContinue))', to: 'if($ownerPid)' },
+  { name: 'N-owner-pid-dropped', file: O, from: 'if($ownerPid -and (Get-Process -Id $ownerPid -ErrorAction SilentlyContinue))', to: 'if((Get-Process -Id $ownerPid -ErrorAction SilentlyContinue))' },
+  { name: 'N-owner-bom-kept', file: O, from: '.TrimStart([char]0xFEFF)', to: '' },
+  { name: 'N-owner-bad-content-throws', file: O, from: '$ownerPid=[int]$owner.pid}catch{return $null}', to: '$ownerPid=[int]$owner.pid}catch{throw}' },
+  { name: 'N-probe-owner-call-deleted', file: O, from: 'try{Get-OpsLifecycleLockOwner $stream}finally', to: 'try{$null}finally' },
+  { name: 'N-probe-dispose-deleted', file: O, equivalent: 'the dry-run process ends right after the plan; nothing else in it opens the lock and the OS closes the handle', from: 'finally{$stream.Dispose()}', to: 'finally{}' },
+  { name: 'N-worker-owner-call-deleted', file: O, from: '$owner=Get-OpsLifecycleLockOwner $script:opsLock', to: '$owner=$null' },
+  { name: 'N-worker-owner-cond-false', file: O, from: "if($owner){$result.status=", to: 'if($false){$result.status=' },
+  { name: 'N-worker-owner-status-deleted', file: O, from: "if($owner){$result.status='FAILED_NOTHING_CHANGED';throw $owner}", to: 'if($owner){throw $owner}' },
+  // R1 MINOR-2: an ops item refuses -RestartDashboard.
+  { name: 'N-restart-cond-false', file: D, from: "if($RestartDashboard){$blockers+='OPS_RESTART", to: "if($false){$blockers+='OPS_RESTART" },
+  { name: 'N-restart-cond-inverted', file: D, from: "if($RestartDashboard){$blockers+='OPS_RESTART", to: "if(-not $RestartDashboard){$blockers+='OPS_RESTART" },
+  { name: 'N-restart-line-deleted', file: D, from: "    if($RestartDashboard){$blockers+='OPS_RESTART_DASHBOARD_REFUSED - an ops item never restarts the Dashboard; drop -RestartDashboard'}\r\n", to: '' },
+  // R1 MINOR-3: a PowerShell whose command line cannot be read is a running job (fail closed).
+  // The re-read keeps an exiting PowerShell (empty for a moment, gone on the next read) from blocking; its kill needs such a
+  // process during a run (this machine starts and ends one about every 30 s).
+  { name: 'N-unreadable-cond-false', file: O, from: 'if(-not $cmd -and @(Get-CimInstance', to: 'if($false -and @(Get-CimInstance' },
+  { name: 'N-unreadable-cond-inverted', file: O, from: 'if(-not $cmd -and @(Get-CimInstance', to: 'if($cmd -and @(Get-CimInstance' },
+  { name: 'N-unreadable-reread-dropped', file: O, from: ' -and @(Get-CimInstance Win32_Process -Filter "ProcessId=$($p.ProcessId)"|Where-Object{-not $_.CommandLine}).Count', to: '' },
+  { name: 'N-unreadable-reread-filter-inverted', file: O, from: 'Where-Object{-not $_.CommandLine}', to: 'Where-Object{$_.CommandLine}' },
+  { name: 'N-unreadable-block-deleted', file: O, from: '      $jobs.running+="$($p.Name) pid=$($p.ProcessId) command line unreadable";continue\n', to: '' },
+  { name: 'N-cmd-read-deleted', file: O, from: '$cmd=[string]$p.CommandLine', to: "$cmd=''" },
 ];
 
 const logDir = path.resolve(process.argv[2] || 'mutants-ops-lifecycle');
 const filter = process.argv[3] && process.argv[3] !== '--validate' ? new RegExp(process.argv[3]) : null;
-const TIMEOUT_MS = 480_000, PARALLEL = 2;
+const TIMEOUT_MS = 900_000, PARALLEL = 2, FLAKE_RERUNS = 3;
 fs.mkdirSync(logDir, { recursive: true });
 const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'g211-ops-mutants-'));
 const hook = path.join(scratch, 'hook.mjs');
@@ -137,9 +181,9 @@ function valid(m) {
     : spawnSync(process.execPath, ['--check', file], { encoding: 'utf8', windowsHide: true });
   return r.status === 0 ? null : 'MUTANT_DOES_NOT_PARSE: ' + (r.stdout + r.stderr).trim();
 }
-function run(m) {
+function run(m, attempt = 0) {
   return new Promise(resolve => {
-    const applied = path.join(scratch, `${m.name}.applied`);
+    const applied = path.join(scratch, `${m.name}.applied${attempt}`);
     const env = { ...process.env, DEPLOY_211_MUTATION_APPLIED: applied, NODE_OPTIONS: '--max-old-space-size=1024' };
     let args;
     if (m.file === W) {
@@ -160,10 +204,14 @@ function run(m) {
       clearTimeout(timer);
       const seconds = Math.round((Date.now() - started) / 1000);
       const loaded = fs.existsSync(applied);
+      // A red run with no assertion failure that hit a busy file or a helper that never got ready says nothing about the
+      // mutant (reviewer MECHANIZE): FLAKE, run it again.
+      const assertions = (output.match(/AssertionError/g) || []).length;
       const outcome = seconds * 1000 >= TIMEOUT_MS ? 'TIMEOUT'
         : !loaded || /MUTATION_TARGET_NOT_UNIQUE/.test(output) ? 'INVALID'
-          : status !== 0 && /(FAIL|✖|AssertionError)/.test(output) ? 'KILLED' : 'SURVIVED';
-      fs.writeFileSync(path.join(logDir, `${m.name}.log`), output);
+          : status !== 0 && !assertions && /EBUSY|READY_TIMEOUT/.test(output) ? 'FLAKE'
+            : status !== 0 && /(FAIL|✖|AssertionError)/.test(output) ? 'KILLED' : 'SURVIVED';
+      fs.writeFileSync(path.join(logDir, `${m.name}${attempt ? `.attempt${attempt}` : ''}.log`), output);
       resolve({ mutation: m.name, file: m.file, outcome, exit: status, seconds, equivalent: m.equivalent || null });
     });
   });
@@ -181,7 +229,13 @@ const queue = [...selected];
 async function worker() {
   for (let m = queue.shift(); m; m = queue.shift()) {
     const invalid = valid(m);
-    const result = invalid ? { mutation: m.name, file: m.file, outcome: 'INVALID', error: invalid, equivalent: m.equivalent || null } : await run(m);
+    let result = invalid ? { mutation: m.name, file: m.file, outcome: 'INVALID', error: invalid, equivalent: m.equivalent || null } : await run(m);
+    const flakes = [];
+    while (result.outcome === 'FLAKE' && flakes.length < FLAKE_RERUNS) {
+      flakes.push(`${result.exit}/${result.seconds}s`);
+      result = await run(m, flakes.length);
+    }
+    if (flakes.length) result.flake_reruns = flakes;
     results.push(result);
     fs.appendFileSync(path.join(logDir, 'results.jsonl'), JSON.stringify(result) + '\n');
     console.log(JSON.stringify(result));
@@ -192,7 +246,8 @@ finally { fs.rmSync(scratch, { recursive: true, force: true }); }
 const count = outcome => results.filter(r => r.outcome === outcome).length;
 const unexpected = results.filter(r => r.outcome === 'SURVIVED' && !r.equivalent);
 const summary = { total: results.length, killed: count('KILLED'), survived: count('SURVIVED'), equivalent_survived: results.filter(r => r.outcome === 'SURVIVED' && r.equivalent).length,
-  timeout: count('TIMEOUT'), invalid: count('INVALID'), unexpected_survivors: unexpected.map(r => r.mutation) };
+  timeout: count('TIMEOUT'), invalid: count('INVALID'), flake: count('FLAKE'), flake_reruns: results.filter(r => r.flake_reruns).map(r => r.mutation),
+  unexpected_survivors: unexpected.map(r => r.mutation) };
 fs.writeFileSync(path.join(logDir, 'summary.json'), JSON.stringify(summary, null, 2));
 console.log(JSON.stringify(summary));
-process.exitCode = unexpected.length || summary.timeout || summary.invalid ? 1 : 0;
+process.exitCode = unexpected.length || summary.timeout || summary.invalid || summary.flake ? 1 : 0;
