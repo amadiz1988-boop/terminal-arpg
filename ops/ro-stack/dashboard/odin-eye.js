@@ -17,6 +17,7 @@
   const RF = '"Segoe UI Historic","Noto Sans Runic",serif';
   const PROTO_TOP = 326; // 原型 LOG 內容頂端的畫布 y；保留同一相位，讓 390 寬時邊界與原型一致
   const CS = 24, RW_L = 34, RW_G = 52, FLOOR = -0.75, ZM = 2, CELL = 6, FEET = 18, DUR = 1600;
+  const SCENE_STAGE = { pxPerCell: 35 / ZM, feet: FEET };
   const STORAGE_KEY = 'ghostIsland.odinEye.open';
   const KILL_LINE = /^\[擊倒\]/;
   const sm = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
@@ -169,7 +170,6 @@
         let a = Math.max(0, lam) * 0.45, b = Math.max(0, -lam) * 0.55;
         if (SIDE[i]) {
           const u = cl((HF[i] - FLOOR) / (1 - FLOOR), 0, 1); // 0＝谷底 1＝隆起頂
-          wa[i * 4] = 21; wa[i * 4 + 1] = 19; wa[i * 4 + 2] = 30; wa[i * 4 + 3] = 255 * Math.pow(u, 2.2); // 下坡牆面：LOG 黑色材質往下延伸，到谷底變透明
           if (u < 0.35) b = 0; // 谷底平台不加任何陰影
         }
         const g = 0.75 * Math.exp(-((d / 14) ** 2)) + 0.25 * Math.exp(-((d / 40) ** 2)); // 純光：沒有線，只是一團沿邊界的柔光
@@ -177,6 +177,8 @@
         hi[i * 4] = hi[i * 4 + 1] = hi[i * 4 + 2] = 255; hi[i * 4 + 3] = Math.min(255, a * 255);
         sh[i * 4 + 3] = Math.min(255, b * 255);
       }
+    // 下坡牆面：LOG 黑色材質往下延伸，到谷底變透明。含最外圈，否則面板邊緣留一條沒牆面的地圖。
+    for (let i = 0; i < gw * gh; i++) if (SIDE[i]) { wa[i * 4] = 21; wa[i * 4 + 1] = 19; wa[i * 4 + 2] = 30; wa[i * 4 + 3] = 255 * Math.pow(cl((HF[i] - FLOOR) / (1 - FLOOR), 0, 1), 2.2); }
     for (const name of ['hi', 'sh', 'wall', 'glow']) parts[name][0].putImageData(parts[name][1], 0, 0);
     out.tint = makeCanvas(gw, gh);
     // 兩張獨立抗鋸齒遮罩不能當互補遮罩：原三角形向外搭接 2px 黑底，封住交界與頂點的次像素漏底。
@@ -195,18 +197,22 @@
         seam.putImageData(pixels, 0, 0);
       }
     }
+    root.roOdinEyeSeam?.capWall(field, out, makeCanvas); // 牆面封邊在 odin-eye-seam.js
     // 文字遮罩：未崩的碎片＝看得到 LOG（黑底與文字），崩掉的碎片＝挖空露出遊戲畫面。
     const mask = makeCanvas(field.W, field.H), mg = mask?.getContext?.('2d');
     if (mg) {
       mg.fillStyle = mg.strokeStyle = '#000'; mg.lineWidth = 2; mg.lineJoin = 'round';
-      mg.beginPath();
-      for (const s of field.shards) if (!s.rev) { mg.moveTo(s.p[0][0], s.p[0][1]); mg.lineTo(s.p[1][0], s.p[1][1]); mg.lineTo(s.p[2][0], s.p[2][1]); mg.closePath(); }
+      shardPath(mg, field.shards.filter((s) => !s.rev));
       mg.fill(); mg.stroke();
       try { out.maskUrl = mask.toDataURL('image/png'); } catch { out.maskUrl = ''; }
     }
     return out;
   }
 
+  function shardPath(ctx, list) {
+    ctx.beginPath();
+    for (const s of list) { ctx.moveTo(s.p[0][0], s.p[0][1]); ctx.lineTo(s.p[1][0], s.p[1][1]); ctx.lineTo(s.p[2][0], s.p[2][1]); ctx.closePath(); }
+  }
   function beamIntensity(b, t) {
     const p = ((t + b.ph) % b.per) / b.per;
     let I = p < 0.3 ? Math.pow(Math.sin((p / 0.3) * Math.PI), 2) : 0;
@@ -232,16 +238,13 @@
     const raf = options.requestAnimationFrame ?? root.requestAnimationFrame?.bind(root);
     const storage = options.storage !== undefined ? options.storage : (() => { try { return root.localStorage; } catch { return null; } })();
     const makeCanvas = options.makeCanvas ?? ((w, h) => { const c = doc.createElement('canvas'); c.width = Math.max(1, Math.ceil(w)); c.height = Math.max(1, Math.ceil(h)); return c; });
-    const source = { live: options.live ?? (() => null), selfId: options.selfId ?? (() => null), observed: options.observed ?? (() => true), position: options.position ?? (() => null), map: options.map ?? (() => null), hero: options.hero ?? (() => null) };
+    const source = { live: options.live ?? (() => null), selfId: options.selfId ?? (() => null), observed: options.observed ?? (() => true), position: options.position ?? (() => null), sight: options.sight ?? (() => null), map: options.map ?? (() => null), hero: options.hero ?? (() => null) };
     const reduceMotion = () => { try { return Boolean(root.matchMedia?.('(prefers-reduced-motion: reduce)').matches); } catch { return false; } };
-    const st = { opened: false, wanted: false, destroyed: false, t0: -1e9, closeAt: null, field: null, tex: null, frame: null, under: null, over: null, fx: null, damage: null, damageSize: '', post: null, observer: null, resize: null, taken: [], flyers: [], dust: [], debris: [], runes: [], lastR: 0, lastKill: -1e9, heroAt: -1e9, hero: null, heroLoading: null, size: '', dpr: 1, frames: 0, mask: '', layout: { w: 0, h: 0, left: 0, top: 0 } };
+    const st = { opened: false, wanted: false, destroyed: false, sightAt: null, t0: -1e9, closeAt: null, field: null, tex: null, frame: null, under: null, over: null, fx: null, damage: null, damageSize: '', post: null, observer: null, resize: null, taken: [], flyers: [], dust: [], debris: [], runes: [], lastR: 0, lastKill: -1e9, heroAt: -1e9, hero: null, heroLoading: null, size: '', dpr: 1, frames: 0, mask: '', layout: { w: 0, h: 0, left: 0, top: 0 } };
     const ground = options.ground ?? root.roOdinGround?.create({ makeCanvas });
     let scene = null, timeline = null, damageActive = false, damageSince = Infinity, damageIdentity = '';
     if (options.timeline) void Promise.resolve(safe(options.timeline)).then(value => { timeline = value; }).catch(() => {});
-    function resetDamageWindow() {
-      damageActive = false; damageSince = Infinity;
-      safe(options.clearDamage);
-    }
+    function resetDamageWindow() { damageActive = false; damageSince = Infinity; safe(options.clearDamage); }
     function syncDamageWindow() {
       const identity = safe(options.combatIdentity);
       const key = JSON.stringify([identity?.charId, identity?.session, identity?.heroId]);
@@ -254,7 +257,7 @@
       return active;
     }
     // Numeric admission belongs to the shell, not the optional actor module.
-    const syncActor = () => scene?.setActive(!st.destroyed && st.opened && st.wanted && visible());
+    const syncActor = () => scene?.setActive(!st.destroyed && st.opened && st.wanted && visible() && (!options.sightActive || safe(options.sightActive) === true));
     const syncScene = () => { syncDamageWindow(); syncActor(); if (st.opened) fx?.preload(); }; // Runs on open/resume/resize, never inside a frame.
     if (options.scene) void Promise.resolve(options.scene).then(value => {
       if (st.destroyed) { value?.destroy?.(); return; }
@@ -324,14 +327,10 @@
       if (st.fx) st.fx.style.clipPath = st.damage.style.clipPath;
       return true;
     }
-    const { prepareDamage, projectDamage, hideDamage, damageMask } = root.roOdinEyeDamage.create({
-      doc, log, st, CELL, ZM, FEET, safe, source, visible,
+    const { prepareDamage, projectDamage, syncSight, placeEffect, syncFxMap, fxProject, hideDamage, damageMask } = root.roOdinEyeDamage.create({
+      doc, log, st, CELL, ZM, FEET, GROUND_CELL: 35 / ZM, safe, source, visible,
     });
-    const fx = root.roOdinFxEngine?.create({ ...options.fx, now, makeCanvas, selfId: source.selfId, cell: CELL,
-      project: (entity, offset, held) => {
-        const p = projectDamage(held ?? entity, offset);
-        return p && { x: p.x / ZM, y: p.y / ZM, held: held ?? p.held };
-      },
+    const fx = root.roOdinFxEngine?.create({ ...options.fx, now, makeCanvas, selfId: source.selfId, cell: CELL, project: fxProject,
       playEffect: (wav, tick, valid, cell) => options.playEffect?.(wav, tick, () => st.opened && visible() && valid(), cell),
       soundCell: entity => options.soundCell?.(entity) ?? null,
     });
@@ -358,10 +357,7 @@
       log.style.maskSize = log.style.webkitMaskSize = value ? '100% 100%' : '';
       log.style.maskRepeat = log.style.webkitMaskRepeat = value ? 'no-repeat' : '';
     }
-    function revealRadius(t) {
-      const f = st.field;
-      return ((shardTime(t) - st.t0) / 1000) * f.speed;
-    }
+    const revealRadius = (t) => ((shardTime(t) - st.t0) / 1000) * st.field.speed;
     const breakT = (s) => st.t0 + (s.dist / st.field.speed + s.jit) * 1000;
     const fxLevel = () => (!st.opened && st.closeAt === null ? 0 : 1);
     function seedDebris() {
@@ -404,7 +400,7 @@
       const rg = ctx.createRadialGradient(10, -6, 3, 10, -6, 80);
       rg.addColorStop(0, `rgba(${th.halo},${0.1 + 0.08 * th.breath})`); rg.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = rg; ctx.fillRect(-ext, -ext, ext * 2, ext * 2);
-      if (options.scene) { scene?.draw(ctx, t, hero); return; }
+      if (options.scene) { scene?.draw(ctx, t, hero, SCENE_STAGE); return; }
       if (!live || !self) return;
       const rel = (key, e) => { const p = safe(() => source.position(key)) ?? e; return { x: (Number(p?.x) - Number(self.x)) * CELL, y: FEET - (Number(p?.y) - Number(self.y)) * CELL }; };
       const inView = (p) => Number.isFinite(p.x) && Number.isFinite(p.y) && Math.abs(p.x) <= ext && Math.abs(p.y) <= ext;
@@ -470,10 +466,6 @@
     }
     function safe(fn) { try { return typeof fn === 'function' ? fn() : null; } catch { return null; } }
 
-    function shardPath(ctx, list) {
-      ctx.beginPath();
-      for (const s of list) { ctx.moveTo(s.p[0][0], s.p[0][1]); ctx.lineTo(s.p[1][0], s.p[1][1]); ctx.lineTo(s.p[2][0], s.p[2][1]); ctx.closePath(); }
-    }
     function drawUnder(t, th) {
       const c = st.under, ctx = c?.getContext?.('2d'), f = st.field;
       if (!ctx) return;
@@ -482,7 +474,8 @@
       const R = revealRadius(t);
       if (R <= 0) return;
       ctx.save();
-      if (R < f.maxDist + 40) { ctx.beginPath(); ctx.arc(f.corner.x, f.corner.y, R, 0, TAU); ctx.clip(); }
+      const front = Math.max(0, R - 0.08 * f.speed + 2); // 與 #log 遮罩的挖空前沿同半徑（多 2px 蓋住弧線反鋸齒）：地圖不跑在 LOG 玻璃底下
+      if (front < f.maxDist + 40) { ctx.beginPath(); ctx.arc(f.corner.x, f.corner.y, front, 0, TAU); ctx.clip(); }
       if (st.tex?.seam) ctx.drawImage(st.tex.seam, 0, 0);
       shardPath(ctx, f.revShards); ctx.clip();
       ctx.translate(f.win.x, f.win.y); ctx.scale(ZM, ZM);
@@ -608,7 +601,10 @@
     function fxFault(report, error) { try { report(error); } catch (failure) { root.console?.warn?.('Odin FX fault', failure); } }
     function visible() { return doc.visibilityState !== 'hidden' && st.layout.w > 0 && st.layout.h > 0; } // No layout read in frames or cues (RBL's render path reads no DOM).
     function laidOut() { measure(); return visible(); } // Only opening, ResizeObserver, visibilitychange and a kill line read layout.
+    function settleShards() { for (const s of st.field.shards) s.broken = s.rev; st.t0 = now() - st.field.collapseMs - DUR; motionAt = now(); motionValue = motionEnd(); motionRate = 1; }
+    function freeSight() { safe(options.clearDamage); try { if (fx?.stats().enabled) { fx.free(); fx.preload(); } } catch (error) { fxFault(fx.fail, error); } } // MapRenderer.js:238-240 Damage.free, EffectManager.free (a sound already waiting still plays, :735). The eye stays open, so the engine gets ready again; one a fault halted stays off until the eye next opens or resumes.
     function pause() {
+      st.sightAt = null;
       resetDamageWindow();
       scene?.setActive(false);
       if (st.closeAt !== null) { finishClose(); return; }
@@ -616,16 +612,13 @@
       postEnd(); restoreTaken();
       st.flyers.length = st.dust.length = st.runes.length = 0;
       if (st.field) {
-        for (const s of st.field.shards) s.broken = s.rev;
-        st.t0 = now() - st.field.collapseMs - DUR;
-        motionAt = now(); motionValue = motionEnd(); motionRate = 1;
+        settleShards();
         for (const d of st.debris) d.born = breakT(d.s);
       }
       for (const c of [st.under, st.over, st.fx]) if (c) c.hidden = true;
       hideDamage();
       setMask('');
-      if (st.frame !== null) (options.cancelAnimationFrame ?? root.cancelAnimationFrame?.bind(root))?.(st.frame);
-      st.frame = null;
+      stopFrame();
     }
     function onVisibility() {
       if (!laidOut()) { pause(); return; }
@@ -639,12 +632,15 @@
       if (st.closeAt !== null && t - st.closeAt > 900) { finishClose(); return; }
       if (!visible()) { pause(); return; } // 分頁／文件隱藏：暫態效果立即收掉，尺寸／可見事件接續
       syncDamageWindow();
+      st.sightAt = st.opened && (!options.sightActive || safe(options.sightActive) === true) ? t : null; // A lane that is not open has nothing to read: frames stay idle while its packets are held.
+      if (options.sightFrame) { try { options.sightFrame(t); } catch { /* The lane never stops the eye's own frame. */ } }
+      if (syncSight(true) && st.opened) freeSight();
       st.frames += 1;
       const th = theme(t);
       paintButton(th);
       applyMask(t);
       if (st.opened) {
-        try { fx?.update(t, st.layout.w / ZM, st.layout.h / ZM); fx?.draw(true); fx?.draw(false); } catch (error) { fxFault(fx.fail, error); }
+        try { syncFxMap(fx); fx?.update(t, st.layout.w / ZM, st.layout.h / ZM); fx?.draw(true); fx?.draw(false); } catch (error) { fxFault(fx.fail, error); }
       }
       drawUnder(t, th);
       drawOver(t, th);
@@ -653,6 +649,7 @@
       schedule();
     }
     function schedule() { if (!st.frame && raf) st.frame = raf(frame); }
+    function stopFrame() { if (st.frame !== null) (options.cancelAnimationFrame ?? root.cancelAnimationFrame?.bind(root))?.(st.frame); st.frame = null; }
     function onRows(records) {
       st.taken = st.taken.filter((span) => log.contains(span));
       if (!visible() || !st.opened) return;
@@ -681,9 +678,7 @@
             if (m.w > 40 && m.h > 40 && `${m.w}x${m.h}` !== st.size) { // 尺寸變了：先收完當前過場，不混用新網格與舊碎片
               if (st.closeAt !== null) { finishClose(); return; }
               restoreTaken(); postEnd(); prepare(); st.mask = null;
-              for (const s of st.field.shards) s.broken = s.rev;
-              st.t0 = now() - st.field.collapseMs - DUR;
-              motionAt = now(); motionValue = motionEnd(); motionRate = 1; seedDebris();
+              settleShards(); seedDebris();
             }
             prepare(); syncScene(); schedule();
           });
@@ -718,7 +713,7 @@
     function open(animate = true) {
       if (st.destroyed || st.opened) return; // closing → reverse (#566); destroyed stays shut (#567)
       st.wanted = true; // 按鈕狀態立即反映；LOG 還沒排版時，畫面等尺寸出現才開始
-      writeStored(storage, true);
+      writeStored(storage, true); safe(() => options.onIntent?.(true));
       if (st.closeAt !== null) {
         reverseShatter(now(), true);
         st.opened = true; st.closeAt = null; win.dataset.odinEye = 'open'; prepare(); syncScene(); schedule();
@@ -727,12 +722,13 @@
     }
     function close() {
       fx?.clear();
+      st.sightAt = null;
       resetDamageWindow();
       scene?.setActive(false);
       for (const c of [st.under, st.over]) c?.getContext?.('2d')?.clearRect(0, 0, c.width, c.height);
       ground?.close();
       st.wanted = false;
-      writeStored(storage, false);
+      writeStored(storage, false); safe(() => options.onIntent?.(false));
       if (!st.opened) { finishClose(); return; }
       reverseShatter(now(), false);
       st.opened = false; st.closeAt = now(); st.flyers.length = 0;
@@ -745,8 +741,7 @@
     }
     function finishClose() {
       fx?.clear();
-      if (st.frame !== null) (options.cancelAnimationFrame ?? root.cancelAnimationFrame?.bind(root))?.(st.frame);
-      st.frame = null;
+      stopFrame();
       st.opened = false; st.closeAt = null;
       syncScene();
       postEnd(); restoreTaken(); watch(false);
@@ -763,7 +758,7 @@
     }
     function destroy() {
       if (st.destroyed) return;
-      st.destroyed = true; st.wanted = false;
+      st.destroyed = true; st.wanted = false; safe(() => options.onIntent?.(false));
       ground?.close(); // destroy skips close(): abort in-flight ground loads and release ready textures here too
       finishClose(); fx?.destroy();
       scene?.destroy?.();
@@ -779,14 +774,16 @@
     paintButton(null);
     if (readStored(storage)) open(false); // 上次開著：直接回到開眼後的樣子，不重播震波
     const api = {
-      toggle, open, close, destroy,
+      toggle, open, close, destroy, sightChanged: () => syncActor(),
+      closeKeepingIntent: () => { close(); writeStored(storage, true); }, // Not the player's close: the stored choice stays.
       isOpen: () => st.opened,
       damageLayer: () => st.opened && visible() ? st.damage : null,
       acceptDamageCue: cue => syncDamageWindow()
         && (!options.timeline || Date.parse(cue.occurredAt) + (timeline?.offset() ?? 0) >= damageSince),
       projectDamage,
       onCombatCue: cue => { try { if (st.opened && visible() && !st.destroyed) fx?.onCue(cue); } catch (error) { fxFault(fx.cueFailed, error); } },
-      effect: (id, entity, tick = now(), related = false, position, groundCell) => st.opened && visible() && !st.destroyed ? fx?.spawn(id, entity, tick, related, position, groundCell) ?? 0 : 0,
+      effect: (id, entity, tick = now(), related = false, last) => placeEffect(fx, id, entity, tick, related, last),
+      stop: token => fx?.stop(token) ?? 0,
       fxStats: () => fx?.stats() ?? { enabled: false, active: 0, dropped: 0 },
       state: () => ({ open: st.opened || st.wanted, phase: st.closeAt !== null ? 'closing' : st.opened ? 'open' : 'closed', running: st.frame !== null, observing: st.observer !== null, revealRatio: st.field?.revealRatio ?? 0, taken: st.taken.length, frames: st.frames }),
       field: () => st.field,

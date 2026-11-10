@@ -3145,6 +3145,7 @@ async function queueOwnershipCommand(
     }
   }
   const allocation = action === 'allocate_stat_point' || action === 'allocate_skill_point';
+  const viewSwitch = action === 'odin_eye'; // Native never compares a revision here (persistent_agent_state_begin_player_view_command).
   if (allocation) {
     const capability = sessionCapabilities.read(account);
     if (!capability) throw new HttpError(503, 'PLAYER_STATE_UNAVAILABLE', 0, '', 'refused');
@@ -3152,9 +3153,9 @@ async function queueOwnershipCommand(
       throw new HttpError(409, 'SERVER_AGENT_REQUIRED', 0, '', 'refused');
   }
   // Native allocation uses domain admission; expected_revision is audit only, not a world CAS.
-  const stateRevision = !allocation && body.expectedRevision === STATE_REVISION;
+  const stateRevision = !allocation && !viewSwitch && body.expectedRevision === STATE_REVISION;
   const mirror = stateRevision && stateSseBroker.relay?.healthy ? stateSseBroker.live.mirror(charId) : null;
-  const expectedRevision = allocation ? 0 : stateRevision ? Number(mirror?.f?.rev) : Number(body.expectedRevision);
+  const expectedRevision = allocation || viewSwitch ? 0 : stateRevision ? Number(mirror?.f?.rev) : Number(body.expectedRevision);
   // Nothing is written yet and the answer depends on memory state only: a refusal (command-admission-mark.mjs).
   if (stateRevision && (!mirror || mirror.f?.rev == null))
     throw new HttpError(503, '系統狀態暫時無法讀取，已停止操作以保護角色', 0, '', 'refused');
@@ -3166,7 +3167,12 @@ async function queueOwnershipCommand(
   if (!commandIdPattern.test(commandId))
     throw new HttpError(422, 'invalid_command_id');
   let payloadObject = {};
-  if (isGachaAction(action)) payloadObject = prepareGachaIntent(action, body).payload;
+  if (viewSwitch) {
+    // Exactly Native's strict payload (persistent_agent_commands.json): Native compares the token with the owner hub token.
+    if (typeof body.on !== 'boolean' || typeof body.viewerToken !== 'string' || !body.viewerToken || body.viewerToken.length > 128)
+      throw new HttpError(422, 'invalid_payload');
+    payloadObject = { on: body.on, viewerToken: body.viewerToken };
+  } else if (isGachaAction(action)) payloadObject = prepareGachaIntent(action, body).payload;
   else if (serverResolvedPayload) {
     // Server-resolved SERVER_AGENT relocation payload. Only trusted server code
     // reaches this branch; the browser still never supplies route waypoints.
@@ -8341,6 +8347,7 @@ const handleAdminRescueRequest = withLegacyHandlerNativeWaitPermit("ops/ro-stack
   requestBody, json, sql, escapeSql, instancesRoot,
   outputRoot: join(root, '.local', 'ro-stack', 'admin-rescue'),
   issueGrant: grantNativeQuarantineRecovery, locks: adminAgentOperationLocks,
+  viewerDemand: characterId => webViewerRegistry.demand(characterId),
   maxLiveAgeMs: LIVE_STATUS_MAX_AGE_MS,
   readIdentity: readAdminCharacterIdentity, readState: readAgentStateRow,
   readLive: readPersistentAgentLiveStatusView, readKafra: readKafraSnapshot,

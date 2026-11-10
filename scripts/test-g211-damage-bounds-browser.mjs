@@ -365,6 +365,14 @@ test('dirty numbers are re-measured at most 8 per frame and a frame never reads 
   try {
     const page = await fixture.browser.newPage({ viewport: { width: 390, height: 844 } });
     await page.goto(`http://127.0.0.1:${fixture.server.address().port}/`, { waitUntil: 'networkidle' });
+    // Count only once the dashboard itself has settled: goto's networkidle can resolve while the document is still 'interactive',
+    // and its own boot (map zoom, status/equipment fit, preview layout) reads layout until the load event and the first frame after it.
+    await page.waitForLoadState('load', { timeout: 20000 });
+    await page.evaluate(() => document.fonts.ready);
+    // The settings preview lays itself out once when the lazily imported combat modules arrive (app.js combatCuesStarted.then) and
+    // again as its digit images settle; both are the dashboard's own reads, so they must be over before the window opens.
+    await page.waitForFunction(() => typeof combatCueSinks !== 'undefined' && !!combatCueSinks?.preview
+      && [...document.querySelectorAll('#damageFloatPreview img')].every(image => image.complete), null, { timeout: 20000 });
     const result = await page.evaluate(async () => {
       const { createDamageFxView } = await import('/damage-fx-view.mjs');
       const style = document.createElement('style');

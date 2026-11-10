@@ -103,7 +103,7 @@ export function createTimeline({ delayMs = 300, maxQueued = 4096, serverClock = 
   }
   function view(localTime) {
     const at = advance(localTime);
-    return { map: store.map, selfId: store.selfId, entities: store.values(at),
+    return { map: store.map, selfId: store.selfId, at, entities: store.values(at),
       units: [...store.units.values()], recovery: store.recovery, blocked, lost,
       diagnostics: { ...store.diagnostics } };
   }
@@ -113,7 +113,7 @@ export function createTimeline({ delayMs = 300, maxQueued = 4096, serverClock = 
 // M51: the picture's eye is open only while Native's pushed state says eye.on === true (notify `eye`,
 // clif/persistent_agent_notify.cpp). A click, a request or a CONFIRMED receipt never opens it, and a
 // rejected/failed odin_eye result leaves it exactly as Native last pushed. Closing releases the lane.
-const CLOSED_VIEW = Object.freeze({ open: false, map: null, selfId: null, entities: Object.freeze([]),
+export const CLOSED_VIEW = Object.freeze({ open: false, map: null, selfId: null, entities: Object.freeze([]),
   units: Object.freeze([]), recovery: null, blocked: true, lost: 0 });
 const NO_CUES = Object.freeze([]);
 export function createSightSession({ timeline = createTimeline(), onChange } = {}) {

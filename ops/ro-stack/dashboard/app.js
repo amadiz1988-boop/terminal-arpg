@@ -4170,7 +4170,7 @@ function connectCombatCues(timeline, { createCombatAudio, createSoundOutput, cre
   const lookOf = id => id > 0 && id === Number(gameEntryBootstrap?.character?.accountId) ? lastState?.character?.look ?? null : null;
   const record = (cue, detail) => reportCombatSound({ combatEventId: cue?.eventId ?? '', cueIndex: cue?.cueIndex, cueKind: cue?.kind,
     hitIndex: cue?.segment ?? 0, ...detail });
-  // S17 distance volume reads cells from the sight view of an open eye only; soundView is the seam (null until S11-A wires session.view(t)).
+  // S17 distance volume reads cells from the sight view (S11-A session.view(t)) of an open eye only; a closed eye or no view is factor 1.
   const sightView = () => odinDamageView?.isOpen() === true ? soundView(performance.now()) : null;
   const soundCell = (entity, view = sightView()) => {
     const found = view?.entities.find(({ id }) => id === entity);
@@ -4200,7 +4200,7 @@ function connectCombatCues(timeline, { createCombatAudio, createSoundOutput, cre
 }
 function startCombatCues() {
   return combatCuesStarted = Promise.all([combatLogReady, import('/combat-audio.mjs?v=g211-odin-audio-w4'), import('/combat-act-profile.mjs?v=g211-odin-audio-w4'), import('/damage-fx-view.mjs')])
-    .then(([log, audio, profile, damage]) => connectCombatCues(log.timeline, audio, profile, damage))
+    .then(([log, audio, profile, damage]) => connectCombatCues(log.timeline, audio, profile, damage, t => globalThis.roOdinSight?.view(t) ?? null))
     .catch(error => console.error('combat cue wiring failed', error));
 }
 void startCombatCues();
@@ -4878,7 +4878,7 @@ new ResizeObserver(() => {
 }).observe($('#minimap').closest('.minimap-wrap'));
 // G8L-211 奧丁之眼: live state stays push-only; static appearance uses the shared asset loader on demand.
 globalThis.roOdinScene = Promise.all([combatLogReady, import('./odin-combat-view.mjs')]).then(([log, module]) => {
-  return module.createOdinCombatView({ timeline: log.timeline, now: () => performance.now(), identity: () => ({ charId: lastState?.character?.charId, heroId: gameEntryBootstrap?.character?.accountId, session: globalThis.stateWriter?.token() }),
+  return module.createOdinCombatView({ timeline: log.timeline, now: () => performance.now(), sight: t => globalThis.roOdinSight?.view(t), identity: () => ({ charId: lastState?.character?.charId, heroId: gameEntryBootstrap?.character?.accountId, session: globalThis.stateWriter?.token() }),
     heroOptions: { lookOf: () => lastState?.character?.look,
       appearanceOptions: { lookApi: async () => { await loadRoAssetResolver(); return window.roAssetResolver.appearanceLookAssets(); } },
       positionOf: id => {
@@ -4886,8 +4886,46 @@ globalThis.roOdinScene = Promise.all([combatLogReady, import('./odin-combat-view
         return minimapLive?.monsters?.find(monster => Number(monster.id) === Number(id)) ?? null;
       } } });
 }).catch(error => { console.warn('Odin combat scene unavailable', error); return null; });
+// G8L-211 S11-A: Native's sight lane (odin-sight-link.mjs). Nothing is loaded or allocated until the player's first open intent.
+let odinSightLink = null, odinSightLoad = null, odinSightWanted = false;
+function odinSightIntent(on) {
+  odinSightWanted = on;
+  if (odinSightLink) { odinSightLink.setWanted(on); return; }
+  if (!on) return;
+  odinSightLoad ??= import('./odin-sight-link.mjs').then(({ createOdinSightLink }) => {
+    odinSightLink = createOdinSightLink({
+      charId: () => Number(lastState?.character?.charId ?? nativeLogCharacterId),
+      viewerToken: () => globalThis.stateWriter?.token() ?? '',
+      ready: () => stateStream?.fullSeen === true,
+      closeView: () => odinDamageView?.closeKeepingIntent(),
+      changed: () => odinDamageView?.sightChanged?.(),
+      notify: code => { $('#automationNotice').textContent = globalThis.StateDelta?.knownReasonText?.(code) ?? '這次操作沒有完成，請稍後再試'; },
+      trace: (metric, value, context) => globalThis.playerWebObservability?.record('ODIN_SIGHT', metric, value, 'count', context),
+      commands: globalThis.StateDelta?.commands,
+    });
+    odinSightLink.setWanted(odinSightWanted);
+  }).catch(error => {
+    odinSightLoad = null; // The next open intent asks for the module again.
+    globalThis.playerWebObservability?.record('ODIN_SIGHT', 'link_load_failed', 1, 'count', {});
+    console.warn('Odin sight link unavailable', error);
+  });
+}
+globalThis.roOdinSight = Object.freeze({
+  view: t => odinSightLink?.view(t), // Undefined until the first open intent: rift-core's CLOSED_VIEW is not even loaded before that.
+  isOpen: () => odinSightLink?.isOpen() === true,
+  tick: t => odinSightLink?.tick(t),
+  accepting: () => odinSightLink?.accepting() === true,
+  state: fields => odinSightLink?.state(fields),
+  frame: (frame, at, raw) => odinSightLink?.frame(frame, at, raw),
+  streamClosed: () => odinSightLink?.streamClosed(),
+  diagnostics: () => odinSightLink?.diagnostics() ?? null,
+});
 globalThis.roOdinEye?.mount({
   scene: globalThis.roOdinScene,
+  onIntent: on => odinSightIntent(on),
+  sightActive: () => globalThis.roOdinSight?.isOpen() ?? true,
+  sightFrame: t => globalThis.roOdinSight?.tick(t),
+  sight: t => globalThis.roOdinSight?.view(t),
   timeline: () => combatLogReady.then(log => log.timeline),
   combatIdentity: () => ({ charId: lastState?.character?.charId, heroId: gameEntryBootstrap?.character?.accountId, session: globalThis.stateWriter?.token() }),
   clearDamage: () => combatCueSinks?.damage.clear(),
@@ -5029,9 +5067,11 @@ function stateStreamHealthy() {
 function closeStateStream() {
   if (typeof stateDeltaClient !== 'undefined') stateDeltaClient?.release?.();
   if (typeof commandReplayClient === 'function') commandReplayClient.value?.closed?.(); stateStream?.close(); stateStream = null;
+  globalThis.roOdinSight?.streamClosed?.();
 }
 function closeStateStreamTemporarily() {
   if (typeof commandReplayClient === 'function') commandReplayClient.value?.closed?.(true); stateStream?.close(); stateStream = null;
+  globalThis.roOdinSight?.streamClosed?.();
 }
 const stateStreamWaiting = globalThis.StateDelta.createFullWait({
   onWaiting: () => { connectionLock?.waiting(); },
@@ -5214,6 +5254,9 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
         data = seen(type, event);
         if (!data) return;
         result = stateDeltaClient?.handle(type, data);
+        if (result === 'full') stream.fullSeen = true;
+        // Only a frame the delta client accepted: a duplicate or a gap must not bring an old eye value back.
+        if (result === 'full' || result === 'applied') globalThis.roOdinSight?.state?.(data.f);
         if (!pushApplyFailed && type === 'full' && result === 'full' &&
             Array.isArray(data.f?.inv?.d))
           setInventoryLoading(false);
@@ -5240,6 +5283,15 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
       const data = seen('patch', event);
       if (data) stateDeltaClient?.handle('patch', data);
     } catch {}
+  });
+  // Sight has its own envelope and no state seq (sight-contract.md §6.1). A closed eye drops the frame before parsing it.
+  stream.addEventListener('sight', (event) => {
+    if (stateStream !== stream || stateStreamSession.isTaken() || globalThis.roOdinSight?.accepting?.() !== true) return;
+    let data;
+    try {data = JSON.parse(event.data);} catch {return;}
+    if (!data || typeof data !== 'object' || Array.isArray(data) || !(nativeLogCharacterId > 0) || Number(data.cid) !== Number(nativeLogCharacterId)) return;
+    heard();
+    globalThis.roOdinSight.frame(data, performance.now(), event.data);
   });
   stream.addEventListener('combat', (event) => {
     if (stateStream !== stream || stateStreamSession.isTaken()) return;

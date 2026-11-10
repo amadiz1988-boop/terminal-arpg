@@ -3,9 +3,9 @@
   "schemaVersion": 1,
   "publicGitTracked": false,
   "manifestSha256": "83efbf99ca436e9753f80fd2dae12167efd624f1ddb293d02e269efbc11e31d7",
-  "fileCount": 392,
-  "totalBytes": 645005190,
-  "assetTreeSha256": "32bcd0f42d42fdf954150e0aef0d5c5725aa2890740064d05c9d8eb0dd1cb59f",
+  "fileCount": 413,
+  "totalBytes": 717275679,
+  "assetTreeSha256": "259fb52a8742b87ecac4a48bbae8e3ee40086b5ad0ec81402ee12c58556c2e36",
   "verification": "FILE_EXISTENCE_SIZE_SHA256_AND_WEEKDAY_PLAYLIST_ONLY",
   "mediaDecode": "NOT_MEASURED",
   "redistributionLicense": {
@@ -488,6 +488,34 @@
       "sourceKind": "USER_PROVIDED_NPC_MEDIA"
     },
     {
+      "path": "npcs/blueberry/anim.mp4",
+      "bytes": 10703437,
+      "sha256": "bf787e37296fb26c0cafe097268eaadf70f5deb65fdfb8a5361b11e957585df3",
+      "role": "video",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
+      "path": "npcs/blueberry/poster.jpg",
+      "bytes": 143723,
+      "sha256": "1b7293d0ed11a3f9d891e55433d3833b181167f62c9eeb959851097c2365cbe5",
+      "role": "poster",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
+      "path": "npcs/blueberry/react-chest.mp4",
+      "bytes": 185131,
+      "sha256": "5319633d4fb35542608973be5c17245011ff47b2f6d617556341dbe00bb27d05",
+      "role": "video",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
+      "path": "npcs/blueberry/react-hip.mp4",
+      "bytes": 185737,
+      "sha256": "565d7501a1aeade1db8935613bf68d556c36acddcd92350dc072da7949ea4515",
+      "role": "video",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
       "path": "npcs/change/anim.mp4",
       "bytes": 2182446,
       "sha256": "9fc92f72d06803c2a60352e66fc13d262cb7e7fb5da69cb98aee64be3b6bbf38",
@@ -789,6 +817,27 @@
       "sourceKind": "USER_PROVIDED_NPC_MEDIA"
     },
     {
+      "path": "npcs/grape/anim.mp4",
+      "bytes": 20216405,
+      "sha256": "9b0a9e73f339e71df8b34e6497905372258eee11f670d5486d91d47616c5e994",
+      "role": "video",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
+      "path": "npcs/grape/poster.jpg",
+      "bytes": 231476,
+      "sha256": "9a427fe81eca4cea03e1a432e8c10bdf9dc1e329b118f3569b7ce910f3a8508b",
+      "role": "poster",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
+      "path": "npcs/grape/react-chest.mp4",
+      "bytes": 326529,
+      "sha256": "b2cbe3598a991037a8044ffb07b0941ed0941668f6c9ea2eadd330b7e56bfb00",
+      "role": "video",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
       "path": "npcs/greed/anim.mp4",
       "bytes": 2092980,
       "sha256": "33d69547db6b1ccce6a4c1aa99a7c97002c743e3f90eed138ce55d1d203860bc",
@@ -841,6 +890,34 @@
       "path": "npcs/greed/v2/wobble-bust-shy.mp4",
       "bytes": 292792,
       "sha256": "25ffd9c364f4ec91395a637a72c731f5229a81cd44abfbfe56dd1da0660945cd",
+      "role": "video",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
+      "path": "npcs/guifei/anim.mp4",
+      "bytes": 17111091,
+      "sha256": "81656c1aeb7f85b2012148c78a67ccfcf8870db00d393268c3ac8c717c408a35",
+      "role": "video",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
+      "path": "npcs/guifei/poster.jpg",
+      "bytes": 315307,
+      "sha256": "db2a7389fe704cbef348aa35ce2796c3051683b21cb9ffad3f997f9ee57f66d7",
+      "role": "poster",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
+      "path": "npcs/guifei/react-chest.mp4",
+      "bytes": 298294,
+      "sha256": "69e7c21efcb49497c9450e1fe4a0bf8874f6d9ffec1c260c9514e4b59ffd3f82",
+      "role": "video",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
+      "path": "npcs/guifei/react-hip.mp4",
+      "bytes": 288477,
+      "sha256": "855f4454b67e9e2caa56c452d0976942243a3a4d5d3213bd44436d371ceb8509",
       "role": "video",
       "sourceKind": "USER_PROVIDED_NPC_MEDIA"
     },
@@ -1615,6 +1692,13 @@
       "sourceKind": "PROJECT_AUTHORED_NPC_MANIFEST"
     },
     {
+      "path": "npcs/lobby-guifei-manifest.json",
+      "bytes": 1045,
+      "sha256": "ac2fd2d0d4f11c011c56b2bbec1280d6f0def6a477f9613b08de5c02bc47d007",
+      "role": "manifest",
+      "sourceKind": "PROJECT_AUTHORED_NPC_MANIFEST"
+    },
+    {
       "path": "npcs/lobby-heroes-manifest.json",
       "bytes": 5327,
       "sha256": "2947b200463816397096bfe492c4c7d0efc37d7aa349e27eba3b0bc64deb906c",
@@ -1625,6 +1709,20 @@
       "path": "npcs/lobby-lucky-gods-manifest.json",
       "bytes": 7957,
       "sha256": "2965315a6c2ba2c190e1d41447c214b39dc491cd0cbdafad7155dceb4482424a",
+      "role": "manifest",
+      "sourceKind": "PROJECT_AUTHORED_NPC_MANIFEST"
+    },
+    {
+      "path": "npcs/lobby-xian-manifest-r2.json",
+      "bytes": 2898,
+      "sha256": "71cc3734bac94d3d58f0f8dfe044be2dc861e36cc885854274016ef83a0826c7",
+      "role": "manifest",
+      "sourceKind": "PROJECT_AUTHORED_NPC_MANIFEST"
+    },
+    {
+      "path": "npcs/lobby-xian-manifest.json",
+      "bytes": 1060,
+      "sha256": "dc7ab7718bca014a96c1f281eb8f560ebacb1e02bddb273b944439072e4e0b8e",
       "role": "manifest",
       "sourceKind": "PROJECT_AUTHORED_NPC_MANIFEST"
     },
@@ -2371,6 +2469,27 @@
       "sourceKind": "USER_PROVIDED_NPC_MEDIA"
     },
     {
+      "path": "npcs/strawberry/anim.mp4",
+      "bytes": 21638631,
+      "sha256": "d1c34105208c3f591ea814ec0e50b1a765382a6f39ddb62ecb795aa3b8f0e473",
+      "role": "video",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
+      "path": "npcs/strawberry/poster.jpg",
+      "bytes": 248014,
+      "sha256": "e672854a2ae2211211d212837a41e231c1ee0c0ee5270389b54d8d86a54e578d",
+      "role": "poster",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
+      "path": "npcs/strawberry/react-chest.mp4",
+      "bytes": 368436,
+      "sha256": "02fe4800998c2cd8c4c7916ef5e4f9996ec152846c94a9ab5666946eda4b7ce2",
+      "role": "video",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
       "path": "npcs/thumbs/amaterasu-v1.webp",
       "bytes": 1810,
       "sha256": "3c8371011382df1a183ccbf7c6f229fe71060feb68bdfd382faf92694866a029",
@@ -2395,6 +2514,13 @@
       "path": "npcs/thumbs/benzaiten-v1.webp",
       "bytes": 1648,
       "sha256": "41551cec99f11ce6184f926ec4e3a9a09c6ca78844ad9becee0e725174eccc92",
+      "role": "thumb",
+      "sourceKind": "DERIVED_FROM_POSTER"
+    },
+    {
+      "path": "npcs/thumbs/blueberry-v1.webp",
+      "bytes": 1134,
+      "sha256": "2a8be2f8ab3edc18d21286adefd4c626163b7de1ed9fc27f4ef6e264c5e1e6d4",
       "role": "thumb",
       "sourceKind": "DERIVED_FROM_POSTER"
     },
@@ -2462,9 +2588,23 @@
       "sourceKind": "DERIVED_FROM_POSTER"
     },
     {
+      "path": "npcs/thumbs/grape-v1.webp",
+      "bytes": 1174,
+      "sha256": "c53458b39fc24d3b3c53f830b761a4edc6a909b8f0d7b7ab742b08799b45a710",
+      "role": "thumb",
+      "sourceKind": "DERIVED_FROM_POSTER"
+    },
+    {
       "path": "npcs/thumbs/greed-v1.webp",
       "bytes": 1960,
       "sha256": "9d5ff0fbca9082ff9a021045d221217490c37fa6be831a85704bf537e29a22ad",
+      "role": "thumb",
+      "sourceKind": "DERIVED_FROM_POSTER"
+    },
+    {
+      "path": "npcs/thumbs/guifei-v1.webp",
+      "bytes": 1346,
+      "sha256": "a1ff7da102015585bc710c279de6f58ec44b1732ce478a24f2b6396842a63b9d",
       "role": "thumb",
       "sourceKind": "DERIVED_FROM_POSTER"
     },
@@ -2696,6 +2836,13 @@
       "path": "npcs/thumbs/sloth-v1.webp",
       "bytes": 1696,
       "sha256": "a5a20664c5662d0eacb1083ff822521d2af538f43d605bcd1d66ad77fa90ceb7",
+      "role": "thumb",
+      "sourceKind": "DERIVED_FROM_POSTER"
+    },
+    {
+      "path": "npcs/thumbs/strawberry-v1.webp",
+      "bytes": 1144,
+      "sha256": "0a4837291919c9eb94ba04bd0555d34dcfba44e9812060647ad744b9fed8208a",
       "role": "thumb",
       "sourceKind": "DERIVED_FROM_POSTER"
     },

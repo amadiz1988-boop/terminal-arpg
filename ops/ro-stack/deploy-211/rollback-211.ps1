@@ -34,6 +34,7 @@ if($Worker -and -not $Execute){throw 'WORKER_REQUIRES_EXECUTE'}
 $mode=if($Execute){'EXECUTE'}else{'DRY_RUN'}
 $here=$PSScriptRoot
 . (Join-Path $here 'dependencies.ps1')
+. (Join-Path $here 'ops-lifecycle.ps1')
 if(-not $ProductionRoot){$ProductionRoot=$DefaultProductionRoot}
 $ProductionRoot=Normalize-DeployPath $ProductionRoot
 $RunRoot=Normalize-DeployPath $RunRoot
@@ -75,7 +76,7 @@ function Get-Plan{
     $bk=if($f.prev_sha256 -ne 'ABSENT'){Sha $backup}else{'ABSENT'}
     if($f.prev_sha256 -ne 'ABSENT' -and $bk -ne $f.prev_sha256){$blockers+="BACKUP_MISSING_OR_CHANGED($($f.rel) $bk)"}
     $act=if($now -eq $f.prev_sha256){$already++;'none(already previous)'}elseif($now -eq $f.new_sha256){if($f.prev_sha256 -eq 'ABSENT'){'delete'}else{'restore'}}else{$blockers+="PROD_IS_NEITHER_DEPLOYED_NOR_PREVIOUS($($f.rel) $now) - another change happened; stop and report";'?'}
-    $files+=[ordered]@{rel=$f.rel;target=$target;action=$act;prod_sha256=$now;deployed_sha256=$f.new_sha256;restore_sha256=$f.prev_sha256;backup=$backup;url=$f.url}
+    $files+=[ordered]@{rel=$f.rel;target=$target;scope=$f.scope;action=$act;prod_sha256=$now;deployed_sha256=$f.new_sha256;restore_sha256=$f.prev_sha256;backup=$backup;url=$f.url}
   }
   $dependencies=$null
   if($rec){
@@ -84,6 +85,10 @@ function Get-Plan{
   }
   if($rec -and $already -eq @($rec.files).Count -and (-not $dependencies -or $dependencies.tree -eq $dependencies.previous_tree)){$blockers+='PROD_ALREADY_PREVIOUS_VERSION_NOTHING_TO_ROLL_BACK'}
   elseif($already){$uncertain+="$already file(s) already at the previous bytes (partial earlier restore?); only the others are changed"}
+  # An ops_lifecycle record goes back under the same checks and lock as its deploy (RUNBOOK "ops 項").
+  if(@($files|Where-Object{$_.scope -eq 'ops_lifecycle'}).Count -and $mode -eq 'DRY_RUN'){
+    $probe=Get-OpsLifecycleDryRunFindings;$blockers+=$probe.blockers;$uncertain+=$probe.uncertain
+  }
   $restart=[bool]($rec -and $rec.restart_dashboard)
   if($restart -and -not $FixtureRoot){
     if(-not (Test-Path -LiteralPath $service)){$blockers+='DASHBOARD_SERVICE_PS1_MISSING'}
@@ -177,7 +182,7 @@ function Restart-DashboardViaService([string]$tag,$stopped=$null){
 
 $lock=[IO.File]::Open((Join-Path $run 'rollback-worker.lock'),'CreateNew','Write','None')
 $result=[ordered]@{deploy_id=$DeployId;item='ROLLBACK Web PR #211 dashboard';status='STARTED';uncertain=@();stages=[ordered]@{}}
-$stopped=$null;$restoreStarted=$false;$restoreComplete=$false;$restartAttempted=$false
+$stopped=$null;$restoreStarted=$false;$restoreComplete=$false;$restartAttempted=$false;$opsLock=$null
 try{
   $plan=Get-Plan
   $result.uncertain=$plan.uncertain
@@ -199,6 +204,7 @@ try{
 
   }
   if($plan.restart_dashboard -and -not $FixtureRoot){$stopped=Stop-DashboardViaService 'runtime-rollback-stop';$result.stages.dependency_stop=$stopped}
+  if(@($plan.files|Where-Object{$_.scope -eq 'ops_lifecycle'}).Count){Enter-OpsLifecycleSwap $result;L 'lifecycle.lock held'}
   $restoreStarted=$true
   $out=@()
   foreach($f in $plan.files){
@@ -278,6 +284,7 @@ try{
   $result.finished=Now8
   Save 'rollback-result.json' $result
   L "RESULT $($result.status)"
+  if($opsLock){$opsLock.Dispose()}
   $lock.Dispose()
 }
 if($FixtureRoot -and $result.status -ne 'ROLLED_BACK_FILESYSTEM_VERIFIED'){exit 2}

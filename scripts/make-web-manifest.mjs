@@ -15,6 +15,12 @@ function staticFiles(snapshot, required = false) {
   if (!Array.isArray(files) || files.some(p => typeof p !== 'string' || !safePath(p))) throw Error('STATIC_CATALOG_INVALID');
   return new Set(files.map(p => 'ops/ro-stack/dashboard/' + p));
 }
+// Registered ops scripts are placed by deploy-211 as an ops item (RUNBOOK.md "ops 項"), not left as TOOL/SERVER.
+function opsScripts(snapshot) {
+  const registry = 'ops/ro-stack/deploy-211/ops-lifecycle-scripts.json';
+  if (!snapshot.tree.has(registry)) return new Set();
+  return new Set(JSON.parse(snapshot.read(registry)).scripts.map(p => 'ops/ro-stack/' + p));
+}
 const safePath = p => !/[\t\r\n\\]/.test(p) && !p.startsWith('/') && !p.split('/').includes('..');
 function snapshot(repo, ref) {
   const sha = git(repo, 'rev-parse', '--verify', `${ref}^{commit}`).toString('utf8').trim();
@@ -47,7 +53,7 @@ export function makeWebManifest(repo, target, base, {registryRef} = {}) {
   const changes = new Map();
   const diff = git(repo, 'diff', '--no-renames', '--name-status', '-z', before.sha, after.sha).toString('utf8').split('\0');
   for (let i = 0; i + 1 < diff.length; i += 2) changes.set(diff[i + 1], diff[i]);
-  const wanted = new Set(runtime.files);
+  const wanted = new Set(runtime.files), ops = opsScripts(after);
   for (const p of changes.keys()) {
     if (staticPath(p) || p.startsWith('ops/ro-stack/') && !p.includes('/tests/') ||
         !after.tree.has(p) && (previous.files.has(p) || wasStatic(p))) wanted.add(p);
@@ -56,7 +62,7 @@ export function makeWebManifest(repo, target, base, {registryRef} = {}) {
   for (const p of [...wanted].sort()) {
     const old = before.tree.get(p), current = after.tree.get(p);
     const isRuntime = runtime.files.has(p), isStatic = staticPath(p);
-    let category = isRuntime ? isStatic ? 'SERVER+STATIC' : 'SERVER' : isStatic ? 'STATIC' : 'TOOL';
+    let category = ops.has(p) ? 'OPS' : isRuntime ? isStatic ? 'SERVER+STATIC' : 'SERVER' : isStatic ? 'STATIC' : 'TOOL';
     const status = changes.get(p) || '=';
     if (!current) category = previous.files.has(p) || wasStatic(p) ? 'REMOVE' : 'TOOL';
     else if (old?.oid === current.oid) category = 'SKIP-已上';

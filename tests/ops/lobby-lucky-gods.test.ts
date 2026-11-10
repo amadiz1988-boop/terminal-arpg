@@ -38,11 +38,15 @@ async function reachableLuckyFolder(page: Page, top: number, bottom: number) {
   await (await page.context().newCDPSession(page)).send('Emulation.setSafeAreaInsetsOverride', {insets: {top, bottom, left: 0, right: 0}});
   await openFolders(page);
   await page.locator('[data-group="guardians"]').click();
-  const last = page.locator('[data-group="culture:lucky-gods"]');
+  const last = page.locator('[data-group]').last();
   await last.scrollIntoViewIfNeeded();
   const row = await last.boundingBox(), nav = await page.locator('#gameNavigation').boundingBox();
   assert.ok(row && nav && row.y + row.height <= nav.y, 'the full last folder scrolls above the bottom navigation and safe area');
-  await last.click();
+  const list = await page.locator('.lobby-list:not([hidden])').boundingBox();
+  assert.ok(list && nav && list.y + list.height <= nav.y, 'the flyout itself stops above the bottom navigation and safe area');
+  const lucky = page.locator('[data-group="culture:lucky-gods"]');
+  await lucky.scrollIntoViewIfNeeded();
+  await lucky.click();
   assert.deepEqual(await page.locator('[data-show] .lobby-item-label').allTextContents(), gods.map(([, name]) => name));
 }
 
@@ -88,7 +92,11 @@ async function legacyGuardian(page: Page) {
   }
   assert.ok(!/[A-Za-z]/.test(await page.locator('.lobby-confirm-text').innerText()));
 }
-const legacy = {saved: {mode: 'npc', sin: 'benzaiten:v1', off: [] as string[]}};
+const legacy = {saved: {mode: 'npc', sin: 'benzaiten:v1', off: [] as string[]},
+  // The account fixture has no gacha media route, so the coin 404s and the product removes the failed <img>; the assertion then raced that removal (red on a loaded runner). Serve the icon the way lobby-heroes does.
+  configure: async (context: import('playwright').BrowserContext) => {
+    await context.route('**/api/gacha/assets/gods/item-icons/gacha-currency.png', route => route.fulfill({contentType: 'image/png', body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=', 'base64')}));
+  }};
 it('the saved old guardian really mounts as 乙姬 in 東方, with no English item name', async () => {
   await withFolderLobby(legacyGuardian, legacy);
 }, 120000);

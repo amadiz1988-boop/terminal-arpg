@@ -6,8 +6,11 @@
 //   0 cells 0.96875 -> 0.484375   5 cells 0.825 -> 0.4125   25 cells 0.1 -> 0.05   no coordinate -> 0.5
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import test from 'node:test';
+import test, { after } from 'node:test';
 import { chromium } from 'playwright';
+import { WEAPON_HIT_SOUNDS } from '../ops/ro-stack/dashboard/combat-sound-tables.mjs';
+import { closeSharedBrowser, mob, openSightPage } from './lib/odin-sight-browser.mjs';
+import { pushCombat } from './lib/odin-sight-view-scenarios.mjs';
 
 const DASHBOARD = new URL('../ops/ro-stack/dashboard/', import.meta.url);
 const ORIGIN = 'http://s17-audio.test';
@@ -183,10 +186,21 @@ withPage('S17 decode: the cell is read when the decoded sound starts, not when i
   await openEye(page);
   await page.evaluate(() => { f.hold = new Promise(resolve => { f.release = resolve; }); f.cells[20] = [100, 125]; f.mobSound(); });
   await page.waitForFunction(() => f.reads === 1, null, WAIT);
-  assert.deepEqual(await page.evaluate(() => [f.viewCalls, f.reports.length]), [0, 0], 'nothing read or started during the decode');
+  assert.deepEqual(await page.evaluate(() => [f.viewCalls, f.reports.length]), [1, 0], 'only the source was read when asked, nothing started during the decode');
   await page.evaluate(() => { f.cells[20] = [103, 104]; f.release(); f.hold = null; });
   await page.waitForFunction(() => f.reports.length === 1, null, WAIT);
   assertGain(await page.evaluate(() => ({ graph: f.gains.at(-1).gain.value, report: f.reports.at(-1).volume })), .4125, 'moved during decode');
+});
+
+// R1 point 4: RBL keeps a removed entity's position array (Damage.js:621, EntitySound.js:65): leaving sight never makes it loud.
+withPage('S17 left sight: a monster gone from the view before its decoded sound starts keeps the cell it had when asked', async page => {
+  await openEye(page);
+  await page.evaluate(() => { f.hold = new Promise(resolve => { f.release = resolve; }); f.mobSound(); });
+  await page.waitForFunction(() => f.reads === 1, null, WAIT);
+  await page.evaluate(id => { delete f.cells[id]; f.release(); f.hold = null; }, MOB);
+  await page.waitForFunction(() => f.reports.length === 1, null, WAIT);
+  assertGain(await page.evaluate(() => ({ graph: f.gains.at(-1).gain.value, report: f.reports.at(-1).volume })), .4125, 'its last cell, 5 cells away');
+  assertGain(await played(page, () => f.mobSound()), .5, 'a sound asked for after it left has no cell: factor 1');
 });
 
 withPage('S17 faults: real decode failure, a suspended context and a broken view neither crash nor lose the next sound', async page => {
@@ -231,4 +245,56 @@ withPage('S17 no new frame work: an open eye with no sound never asks the view a
   await openEye(page);
   await page.evaluate(() => new Promise(resolve => { let n = 0; const step = () => (++n >= 60 ? resolve() : requestAnimationFrame(step)); requestAnimationFrame(step); }));
   assert.equal(await page.evaluate(() => f.viewCalls), 0);
+});
+
+// R1: the shipped page. index.html and the whole app.js (startCombatCues' own fifth argument, roOdinSight, odin-sight-link, rift-core)
+// against odin-sight-browser's stand-in for Native's push: sight frames place the monsters, an ATTACK_ACT on the combat lane is the hit.
+// The hit sounds from its target (RBL Damage.js:621 damage.entity.position). Self is at (10, 10), the attacker 2 cells away, the target 5:
+//   5 cells -> 0.825 of the page's own master; 2 cells (the attacker, if the wrong entity were read) would be 0.94875.
+after(closeSharedBrowser);
+const POR = 110000123, TARGET = 110000124;
+function silentWav() {
+  const samples = 400, bytes = Buffer.alloc(44 + samples, 128);
+  bytes.write('RIFF', 0); bytes.writeUInt32LE(36 + samples, 4); bytes.write('WAVEfmt ', 8); bytes.writeUInt32LE(16, 16); bytes.writeUInt16LE(1, 20); bytes.writeUInt16LE(1, 22);
+  bytes.writeUInt32LE(8000, 24); bytes.writeUInt32LE(8000, 28); bytes.writeUInt16LE(1, 32); bytes.writeUInt16LE(8, 34); bytes.write('data', 36); bytes.writeUInt32LE(samples, 40);
+  return bytes;
+}
+test('S17 shipped page: an open eye takes the hit target cell from the real sight view, a closed eye is factor 1', { timeout: 180000 }, async () => {
+  const s = await openSightPage();
+  try {
+    await s.page.route('**/ro/client/sfx/official/**', route => route.fulfill({ status: 200, contentType: 'audio/wav', body: silentWav() }));
+    await s.page.addInitScript(() => {
+      globalThis.__s17 = [];
+      document.addEventListener('ro-combat-sound', event => { if (event.detail.started) globalThis.__s17.push(event.detail); });
+    });
+    await s.enter({});
+    await s.until('audio context running', () => s.evaluate(() => combatAudioContext?.state === 'running'));
+    const master = await s.evaluate(() => Math.min(audioPrefs.soundVolume / 100 * masterGain(), 1));
+    assert.ok(master > 0 && master < 1, `a master that shows the factor: ${master}`);
+    const hitFiles = WEAPON_HIT_SOUNDS[0];
+    const hit = async () => {
+      const before = await s.evaluate(() => globalThis.__s17.length);
+      pushCombat(s, { s: POR, t: TARGET, sk: 'mob', tk: 'mob', sc: 1002, tc: 1002 });
+      const row = await s.until('the hit sound started', () => s.evaluate(([n, files]) => globalThis.__s17.slice(n).find(r => files.includes(r.key)) ?? null, [before, hitFiles]));
+      await s.settled();
+      return row.volume;
+    };
+    const near = (actual, expected, label) => assert.ok(Math.abs(actual - expected) < 1e-9, `${label}: ${actual} != ${expected}`);
+
+    near(await hit(), master, 'eye never opened');
+    await s.openEye([{ ...mob(POR, 12) }, { ...mob(TARGET, 15) }]);
+    await s.until('both monsters in the real view', () => s.evaluate(ids => {
+      const view = globalThis.roOdinSight.view(performance.now());
+      return ids.every(id => view.entities.some(entity => entity.id === id)) && view.entities.some(entity => entity.id === view.selfId);
+    }, [POR, TARGET]));
+    assert.equal(await s.evaluate(() => odinDamageView.isOpen()), true);
+    near(await hit(), master * .825, 'open eye: the target 5 cells away');
+
+    await s.click();
+    await s.until('eye closed', () => s.evaluate(() => odinDamageView.isOpen() === false));
+    near(await hit(), master, 'closed eye');
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.close();
+  }
 });

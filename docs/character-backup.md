@@ -51,6 +51,7 @@ exit 0 只表示 **catalog 守門通過**，不是已驗證指定角色可備份
 
 - **is_test**：有管理員授權且既有 fixture gate 已啟用時，送 `fixture_unload`，等 Native 推送 CONFIRMED（不輪詢），以 SELECT 核對上述全部離線條件才 backup。要恢復時送既有 `fixture_reload`，等推送確認。工具只接受已完成終態，不替操作者 disable／清 online。
 - **真人**：release_agent 的正式 Web gate 仍回 OPENKORE_HANDOFF_RETIRED。Native release 鏈雖已存在，本 PR 不加 admin.backup、不解除 gate。中控未提供合法停常駐鏈就停止；farm.stop、abandon、CLI quit 都不是停常駐，GM kick 也不能代替。
+- **真人（G8L-211 起）**：`POST /api/admin/characters/:id/unload` 可把常駐真人放回 DB，用法見 `docs/admin-rescue-api.md`「真人角色生命週期」。它自動留的是列快照（admin-rescue-backup-v1），不是本文件的 v3 備份；要 v3 備份，等離線後照本文件做。release_agent 的 gate 不變。
 - 修改與還原期間暫停對目標送指令，維持離線。保存 BACKED_UP 的 hash／schemaVersion／每表 count/hash。restore 使用全新 preimage；回退時將 preimage 當下一次 file、使用其外部 SHA，再指定第三個新 preimage。
 - 沒收到 RESTORED 就保持目標離線。preimage 存在不代表 COMMIT 成功；連線中斷／COMMIT 回覆遺失交中控查 outcome，不能盲目 retry 或手寫 UPDATE。
 

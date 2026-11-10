@@ -14,6 +14,7 @@ T1 驗證共用實作，並未逐一執行每個 endpoint 或遊戲 action。W�
 | D2 一般 fixture INSERT | `ops/ro-stack/test-fixture-command.mjs:199` | YES，IMPL1 已修 | YES，wake()；見 W1／W3 | T2 |
 | D3 M1 fixture INSERT | `ops/ro-stack/test-fixture-command.mjs:328` | YES，IMPL1 已修 | YES，wake()；見 W1 | T3 |
 | D4 Admin 隔離恢復 INSERT | `ops/ro-stack/dashboard/admin-quarantine-recovery.mjs:135` | NO | YES，ROW_COUNT=1 後 `ops/ro-stack/dashboard/admin-quarantine-recovery.mjs:152` | T4 |
+| D4b Admin 真人生命週期 INSERT | `ops/ro-stack/dashboard/admin-character-lifecycle.mjs`（enqueueCommand） | NO | YES，ROW_COUNT=1 後同檔 `wake(charId)` | `scripts/test-admin-character-lifecycle.mjs` |
 | D5 auction_mail_prune INSERT | `ops/ro-stack/auction-web-store.mjs:108` | NO | YES，交易 commit 後批次一次 `ops/ro-stack/auction-web-store.mjs:114` | T5 |
 | W1 Dashboard fixture／M1 建構 | `ops/ro-stack/dashboard.mjs:9778` | YES | YES，notifyPersistentAgentCommand | T2、T3 |
 | W2 Admin rescue 路由建構 | `ops/ro-stack/dashboard.mjs:9932` | NO，未傳入 notifier | YES，傳入 notifyPersistentAgentCommand | T4、T6 |

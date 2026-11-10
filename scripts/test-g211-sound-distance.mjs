@@ -68,15 +68,42 @@ test('gain rule: the master clamps the final gain to 1, not the factor', { timeo
 });
 
 // ---- PLAN D-b: read when the sound starts, as Legacy reads at the delayed playPosition (EM:735-738) -------------------
-test('D-b: both cells are read after decoding, the moved value wins, and each is read once', { timeout: 5000 }, async () => {
+test('D-b: both cells are read after decoding, the moved value wins; the source is also read once when asked', { timeout: 5000 }, async () => {
   const held = deferred(); let source = [60, 0], me = [0, 0];
   const readSource = counted(() => source), readMe = counted(() => me);
   const r = rig({ listener: readMe, load: () => held.promise });
   r.output.playAt('a.wav', 1000, readSource); await settled();
-  assert.deepEqual([readSource.reads, readMe.reads, r.started.length], [0, 0, 0], 'nothing is read while the decode is pending');
+  assert.deepEqual([readSource.reads, readMe.reads, r.started.length], [1, 0, 0], 'only the source is read while the decode is pending');
   source = [13, 0]; me = [10, 4]; held.resolve({}); await settled();
   near(r.started[0], FACTOR[5] * .5);
-  assert.deepEqual([readSource.reads, readMe.reads], [1, 1]);
+  assert.deepEqual([readSource.reads, readMe.reads], [2, 1]);
+});
+// R1 point 4: RBL hands playPosition the entity's own position array (Damage.js:621, EntitySound.js:65); a removed entity's array
+// still holds its last cell, so its sound is never louder for having left. Ours: the cell it had when asked.
+test('a source gone by the start keeps the cell it had when asked; one never seen is factor 1', { timeout: 5000 }, async () => {
+  for (const [name, atAsk, factor] of [['left sight', [3, 4], FACTOR[5]], ['never seen', null, 1]]) {
+    const held = deferred(); let cell = atAsk;
+    const r = rig({ load: () => held.promise });
+    r.output.playAt('a.wav', 1000, () => cell); await settled();
+    cell = null; held.resolve({}); await settled();
+    near(r.started[0], factor * .5, name);
+  }
+});
+test('a source that throws when asked is quiet then, and only the start reports it', { timeout: 5000 }, async () => {
+  let fail = true;
+  const r = rig(), source = () => { if (fail) throw new Error('fixture cell'); return [3, 4]; };
+  r.output.playAt('a.wav', 1000, source); fail = false; await settled();
+  near(r.started[0], FACTOR[5] * .5, 'recovered by the start');
+  assert.deepEqual(r.diagnosed.filter(([metric]) => metric === 'combat_audio_position_failed'), []);
+  fail = true; r.output.playAt('b.wav', 1000, source); await settled();
+  assert.equal(r.diagnosed.filter(([metric]) => metric === 'combat_audio_position_failed').length, 1);
+});
+test('the cell kept from the ask still needs the listener: no listener at the start is factor 1', { timeout: 5000 }, async () => {
+  const held = deferred(); let me = [0, 0], cell = [3, 4];
+  const r = rig({ listener: () => me, load: () => held.promise });
+  r.output.playAt('a.wav', 1000, () => cell); await settled();
+  cell = null; me = null; held.resolve({}); await settled();
+  assert.equal(r.started[0], .5);
 });
 test('D-b: a source without a cell does not read the listener', { timeout: 5000 }, async () => {
   const me = counted([0, 0]), r = rig({ listener: me });
@@ -105,8 +132,8 @@ for (const s of states) {
     assert.equal(r.started.length, s.started);
     assert.equal(r.loads.length, s.loads);
     assert.equal(r.diagnosed.filter(([metric]) => metric === 'combat_audio_context_dropped').length, s.dropped ?? 0);
-    assert.equal(source.reads, s.started, 'a sound that never starts reads no cell');
-    assert.equal(me.reads, s.started);
+    assert.equal(source.reads, s.loads + s.started, 'the source is read when a load is asked for and again only if the sound starts');
+    assert.equal(me.reads, s.started, 'the listener is read only by a sound that starts');
     if (s.started) near(r.started[0], FACTOR[5] * .5);
   });
 }
@@ -118,7 +145,7 @@ test('async state: a failed load keeps the rule on the retry', { timeout: 5000 }
   fail = false; r.output.playAt('a.wav', 1200, [3, 4]); await settled();
   near(r.started[0], FACTOR[5] * .5);
 });
-test('async state: the owner closing or the master muting during the decode starts nothing and reads nothing', { timeout: 5000 }, async () => {
+test('async state: the owner closing or the master muting during the decode starts nothing and reads nothing more', { timeout: 5000 }, async () => {
   for (const change of ['closed', 'muted']) {
     const held = deferred(), source = counted([3, 4]); let open = true;
     const r = rig({ load: () => held.promise });
@@ -126,7 +153,7 @@ test('async state: the owner closing or the master muting during the decode star
     if (change === 'closed') open = false; else r.master.value = 0;
     held.resolve({}); await settled();
     assert.equal(r.started.length, 0, change);
-    if (change === 'closed') assert.equal(source.reads, 0);
+    if (change === 'closed') assert.equal(source.reads, 1, 'only the read when asked');
   }
 });
 test('async state: a late or invalid or nameless cue is refused before anything loads', { timeout: 5000 }, async () => {
@@ -209,7 +236,7 @@ test('createCombatAudio: a hit and an ACT sound take the cell of their own entit
   const r = rig(), asked = [], a = audio(r, id => { asked.push(id); return { 20: [3, 4], 21: [10, 0] }[id] ?? null; });
   a.onCue(hitCue(1000)); a.onCue(soundCue(1000, 21)); await settled();
   near(r.started[0], FACTOR[5] * .5); near(r.started[1], FACTOR[10] * .5);
-  assert.deepEqual(asked, [20, 21]);
+  assert.deepEqual(asked, [20, 21, 20, 21], 'each when asked, then each when it starts');
 });
 test('createCombatAudio: positionOf that throws or has no cell leaves the cue alive at factor 1', { timeout: 5000 }, async () => {
   for (const positionOf of [THROW, () => null, undefined]) {
@@ -318,7 +345,7 @@ test('app wiring: a followed entity is read when its sound starts, a fixed groun
   const view = fakeView({ [SELF]: [0, 0] });
   const { h, app } = scene(t, { data, preheat: [] }, { soundView: view });
   const wavStarts = () => started(app, r => r.key === app.fxUrl);
-  assert.equal(h.eye.effect(901, null, h.now(), false, { x: 10, y: 10 }, [10, 0]), 1); await settled();
+  assert.equal(h.eye.effect(901, null, h.now(), false, { x: 10, y: 0 }), 1); await settled();
   near(wavStarts()[0].volume, FACTOR[10] * .4, 'ground effect uses its own cell');
   assert.equal(view.calls, 1, 'only the listener was read');
   h.step(200); view.cells[MOB] = [3, 4];
@@ -330,7 +357,7 @@ test('app wiring: a ground cell with no sight session stays at the master withou
   const data = customData({ 901: [sprite({ wav: 'effect/ef_hit2' })] }), view = fakeView({});
   view.closed = true;
   const { h, app } = scene(t, { data, preheat: [] }, { soundView: view });
-  assert.equal(h.eye.effect(901, null, h.now(), false, { x: 10, y: 10 }, [10, 0]), 1); await settled();
+  assert.equal(h.eye.effect(901, null, h.now(), false, { x: 10, y: 0 }), 1); await settled();
   assert.equal(started(app, r => r.key === app.fxUrl)[0].volume, .4);
   assert.deepEqual(app.records.filter(([, metric]) => metric === 'combat_audio_position_failed'), []);
 });
@@ -355,11 +382,31 @@ test('spawn: a followed entity hands over a function and asks for nothing until 
 });
 test('spawn: a ground cell goes through as it is, and an eye mounted without a seam answers null', { timeout: 15000 }, t => {
   const { h, seen } = effectBench(t);
-  h.eye.effect(901, MOB, h.now(), false, { x: 1, y: 1 }, [7, 8]);
+  h.eye.effect(901, MOB, h.now(), false, { x: 7, y: 8 });
   assert.deepEqual(seen[0].cell, [7, 8]);
   h.eye.effect(901, MOB);
   assert.equal(seen[1].cell(), null);
 });
+test('spawn: a held effect (FX-HOOK { position, until }) sounds from its cell, one without a position follows the entity', { timeout: 15000 }, t => {
+  const { h, seen } = effectBench(t);
+  h.options.soundCell = entity => entity === MOB ? [3, 4] : null;
+  assert.equal(h.eye.effect(901, MOB, h.now(), false, { position: { x: 7, y: 8 }, until: h.now() + 500 }).count, 1);
+  assert.deepEqual(seen[0].cell, [7, 8]);
+  assert.equal(h.eye.effect(901, MOB, h.now(), false, { until: h.now() + 500 }).count, 1);
+  assert.deepEqual(seen[1].cell(), [3, 4]);
+});
+// #609 replays a looping row's wav every cycle (RBL EffectManager.js:286-298 re-spam); each replay sounds from the same source as the first.
+for (const [name, last, read, wanted] of [['an entity', { persistent: true }, cell => cell(), [3, 4]], ['a ground cell', { position: { x: 7, y: 8 }, persistent: true }, cell => cell, [7, 8]]]) {
+  test(`spawn: a looping held effect on ${name} replays its sound from the same source`, { timeout: 15000 }, t => {
+    const { h, seen } = effectBench(t, { data: customData({ 906: [sprite({ wav: 'effect/ef_hit2', duration: 100 })] }) });
+    h.options.soundCell = entity => entity === MOB ? [3, 4] : null;
+    assert.equal(h.eye.effect(906, MOB, h.now(), false, last).count, 1);
+    assert.equal(seen.length, 1);
+    for (let n = 0; n < 15 && seen.length < 2; n++) h.step(16);
+    assert.ok(seen.length >= 2, `replayed: ${seen.length}`);
+    for (const row of seen) assert.deepEqual(read(row.cell), wanted);
+  });
+}
 test('spawn: effects that cannot exist reach neither the exit nor a diagnostic', { timeout: 15000 }, t => {
   const { h, seen } = effectBench(t);
   assert.equal(h.eye.effect(901, MOB, NaN), 0, 'a tick that is no number');
@@ -374,20 +421,18 @@ test('spawn: without WebGL there is no effect and no sound', { timeout: 15000 },
   assert.equal(h.eye.effect(901, MOB), 0);
   assert.deepEqual(seen, []);
 });
-test('spawn: a descriptor type the engine does not draw makes no sound', { timeout: 15000 }, t => {
-  const { h, seen } = effectBench(t, { data: customData({ 902: [{ type: 'CYLINDER', file: 'unit.tga', duration: 1000, wav: 'effect/ef_hit2' }], 1: [sprite({ type: '2D', wav: 'effect/ef_hit2' })], 903: [sprite({ type: '2D', wav: 'effect/ef_hit2' })] }) });
-  assert.equal(h.eye.effect(902, MOB), 0);
-  assert.equal(h.eye.effect(903, MOB), 0, '2D is drawn for effect 1 only');
-  assert.deepEqual(seen, []);
-  assert.equal(h.eye.effect(1, MOB), 1);
-  assert.equal(seen.length, 1);
-});
-test('spawn: an instance whose window is already over or never opens makes no sound', { timeout: 15000 }, t => {
-  const { h, seen } = effectBench(t, { data: customData({ 904: [sprite({ wav: 'effect/ef_hit2', delayStart: 6000 })], 905: [sprite({ wav: 'effect/ef_hit2', duration: 100 })] }) });
-  assert.equal(h.eye.effect(904, MOB), 0, 'starts past the five second cap');
-  assert.equal(h.eye.effect(905, MOB, h.now() - 200), 0, 'its 100 ms ended before it was asked');
-  assert.deepEqual(seen, []);
-  assert.equal(h.eye.effect(905, MOB, h.now() - 50), 1);
+// #609 (RBL EffectManager.js:725-742 plays the wav before the type switch at :791): a row that is not drawn, or whose window is
+// already over, still sounds. S17 only adds that such a sound follows its entity like any other.
+test('spawn: a row not drawn or already over still sounds, and its sound follows the entity', { timeout: 15000 }, t => {
+  const { h, seen } = effectBench(t, { data: customData({ 903: [sprite({ type: '2D', wav: 'effect/ef_hit2' })], 904: [sprite({ wav: 'effect/ef_hit2', delayStart: 6000 })], 905: [sprite({ wav: 'effect/ef_hit2', duration: 100 })] }) });
+  h.options.soundCell = entity => entity === MOB ? [3, 4] : null;
+  for (const [call, why] of [[() => h.eye.effect(903, MOB), '2D is drawn for effect 1 only'], [() => h.eye.effect(904, MOB), 'starts past the five second cap'],
+    [() => h.eye.effect(905, MOB, h.now() - 200), 'its 100 ms ended before it was asked']]) {
+    const before = seen.length;
+    assert.equal(call(), 0, why);
+    assert.equal(seen.length, before + 1, why);
+    assert.deepEqual(seen.at(-1).cell(), [3, 4], why);
+  }
 });
 test('eye: a page turned hidden before its event arrives already refuses effects and their sounds', { timeout: 15000 }, t => {
   const { h, seen } = effectBench(t);
@@ -396,7 +441,7 @@ test('eye: a page turned hidden before its event arrives already refuses effects
   h.document.visibilityState = 'hidden';
   assert.equal(seen[0].valid(), false, 'the wav asked for while visible does not start');
   assert.equal(h.eye.effect(901, MOB), 0);
-  assert.equal(h.eye.effect(901, null, h.now(), false, { x: 1, y: 1 }, [1, 1]), 0, 'a ground effect is not saved by its given position');
+  assert.equal(h.eye.effect(901, null, h.now(), false, { x: 1, y: 1 }), 0, 'a ground effect is not saved by its given position');
   h.document.visibilityState = 'visible';
   assert.equal(seen[0].valid(), true);
 });
@@ -410,7 +455,7 @@ test('frames ask nothing of the sight view: zero calls in 300 frames, then only 
   await attack(h, {});
   const sounds = app.reports.filter(report => report.started).length, afterSound = view.calls;
   assert.ok(sounds > 0);
-  assert.ok(afterSound <= sounds * 2, `each started sound reads the source and the listener once (${afterSound} for ${sounds})`);
+  assert.ok(afterSound <= sounds * 3, `each sound reads its source when asked and when it starts, and the listener once (${afterSound} for ${sounds})`);
   for (let n = 0; n < 300; n++) h.step(16);
   await settled();
   assert.equal(app.reports.filter(report => report.started).length, sounds);

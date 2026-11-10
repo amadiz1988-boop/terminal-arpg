@@ -295,3 +295,51 @@ test('F40 self-target plain attack still looks, there is no src guard at Entity.
   const p=await actorCase(fullLook,towards(1,0));p.send({t:1});
   assert.equal(p.draw(1300).dir,0,'plain attack delta 0,0 keeps the F40 [0,0] result');p.hero.destroy();
 });
+
+// G8L-211 survivors of #583 (REVIEW.md:94-100, :375-383): behaviours behind the generation check.
+function storeCase(){
+  const state={now:0,look:fullLook,fail:true,prepared:[],signals:[]};
+  const hero=createOdinA0Hero({now:() => state.now,lookOf:() => state.look,createActor:() => ({prepare:async () => {},draw:() => true,destroy(){}}),
+    prepare:async (look,{signal}) => {
+      state.prepared.push(look);state.signals.push(signal);
+      if(state.fail)throw Error('store down');
+      return {cadence:Array.from({length:104},() => ({count:6,intervalMs:100})),profile:{},loader:{},dispose(){}};
+    }});
+  return {state,hero,at:async t => {state.now=t;return hero.refresh();}};
+}
+// Expected: the retry gap doubles from 1 s and stops at 60 s (odin-a0-combat.mjs RETRY_MIN_MS/RETRY_MAX_MS, the product's own backoff rule).
+test('G8L-211 N10 N11 a dead store is retried after 1,2,4,8,16,32,60,60 s: never earlier, never later',async () => {
+  const c=storeCase();assert.equal(await c.at(0),false);let calls=1,last=0;
+  for(const gap of [1000,2000,4000,8000,16000,32000,60000,60000]){
+    assert.equal(await c.at(last+gap-1),false);assert.equal(c.state.prepared.length,calls,`no download ${gap-1} ms after the last failure`);
+    assert.equal(await c.at(last+gap),false);calls++;assert.equal(c.state.prepared.length,calls,`one download at gap ${gap}`);last+=gap;
+  }
+  c.hero.destroy();
+});
+test('G8L-211 N12 a success clears the backoff: the next failure waits one second again',async () => {
+  const c=storeCase();await c.at(0);await c.at(1000);c.state.fail=false;
+  assert.equal(await c.at(3000),true,'the third try succeeds after the 2 s gap');
+  c.state.fail=true;c.state.look={...fullLook,hairColor:1};const calls=c.state.prepared.length;
+  assert.equal(await c.at(3000),false);assert.equal(c.state.prepared.length,calls+1,'a new look is prepared at once');
+  await c.at(3999);assert.equal(c.state.prepared.length,calls+1);await c.at(4000);assert.equal(c.state.prepared.length,calls+2,'first failure after a success: 1000 ms');c.hero.destroy();
+});
+test('G8L-211 N13 reset (eye closed) clears the backoff: a reopened eye fails with the 1 s gap again',async () => {
+  const c=storeCase();await c.at(0);await c.at(1000);const calls=c.state.prepared.length;
+  c.hero.reset();assert.equal(await c.at(1000),false);assert.equal(c.state.prepared.length,calls+1,'a reopened eye prepares at once');
+  await c.at(1999);assert.equal(c.state.prepared.length,calls+1);await c.at(2000);assert.equal(c.state.prepared.length,calls+2,'gap restarts at 1000 ms, not 4000');c.hero.destroy();
+});
+test('G8L-211 H9 a changed look aborts the download of the old look and leaves the new one running',async () => {
+  const hung=deferred(),signals=[];let current=fullLook;
+  const hero=createOdinA0Hero({now:() => 0,lookOf:() => current,createActor:() => ({prepare:async () => {},draw:() => true,destroy(){}}),
+    prepare:(look,{signal}) => {signals.push(signal);return hung.promise;}});
+  void hero.refresh();await until(() => signals.length===1,'first download started',5000);
+  current={...fullLook,hairColor:2};void hero.refresh();await until(() => signals.length===2,'second download started',5000);
+  assert.equal(signals[0].aborted,true,'the old look no longer downloads');assert.equal(signals[1].aborted,false);
+  hero.destroy();assert.equal(signals[1].aborted,true);
+});
+// Expected: SkillAction.js:41 holdDelay is attackMT; the product caps amo at 9999 ms (odin-a0-combat.mjs hold), so a hostile or broken amo cannot freeze the body.
+test('G8L-211 N15 a skill with a huge amo returns to IDLE after 9999 ms, not after amo',async () => {
+  const p=await actorCase();p.send({skl:19,lv:1,amo:60000});p.draw(1300);
+  assert.equal(p.draw(1300+9998).action,96,'still holding the skill action');
+  assert.equal(p.draw(1300+9999).action,0,'amo is clamped to 9999');p.hero.destroy();
+});

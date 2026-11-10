@@ -11,7 +11,7 @@ const calls = vi.hoisted(() => ({film: [] as Array<[unknown, Record<string, unkn
 vi.mock('../../ops/ro-stack/dashboard/film-stage.mjs', () => ({filmStage: (...args: [unknown, Record<string, unknown>]) => { calls.film.push(args); return {video: {}, shock: vi.fn(), react: vi.fn(() => false), dispose: vi.fn()}; }}));
 
 const DASHBOARD = new URL('../../ops/ro-stack/dashboard/', import.meta.url).href;
-const ROOT = '/api/auction/assets/', NPC_URL = ROOT + 'npcs/draconia-manifest.json', R4_URL = ROOT + 'npcs/draconia-manifest-r4.json', BATCH_URL = ROOT + 'npcs/lobby-batch25-manifest-r2.json', BATCH2_URL = ROOT + 'npcs/lobby-batch2-manifest.json', LUCKY_URL = ROOT + 'npcs/lobby-lucky-gods-manifest.json', HEROES_URL = ROOT + 'npcs/lobby-heroes-manifest.json', SINS_URL = ROOT + 'manifest.json', LAYOUT_URL = '/lobby-showcase-layout.json';
+const ROOT = '/api/auction/assets/', NPC_URL = ROOT + 'npcs/draconia-manifest.json', R4_URL = ROOT + 'npcs/draconia-manifest-r4.json', BATCH_URL = ROOT + 'npcs/lobby-batch25-manifest-r2.json', BATCH2_URL = ROOT + 'npcs/lobby-batch2-manifest.json', LUCKY_URL = ROOT + 'npcs/lobby-lucky-gods-manifest.json', HEROES_URL = ROOT + 'npcs/lobby-heroes-manifest.json', XIAN_URL = ROOT + 'npcs/lobby-xian-manifest-r2.json', GUIFEI_URL = ROOT + 'npcs/lobby-guifei-manifest.json', SINS_URL = ROOT + 'manifest.json', LAYOUT_URL = '/lobby-showcase-layout.json';
 type Reaction = {region: number[]; startAt: number};
 type Layout = {npcs: Record<string, {reactions?: Reaction[]; idle: {face: number[]}; shock: {face: number[]}}>; defaultShowcase?: string};
 const REAL_LAYOUT = JSON.parse(readFileSync(new URL('lobby-showcase-layout.json', DASHBOARD), 'utf8')) as Layout;
@@ -245,7 +245,7 @@ describe('Draconia v4 and Dracolina in the list', () => {
     expect(show.kind).toBe('npc');
     const handle = (await show.mount(scene()))!;
     expect(Object.keys(handle).sort()).toEqual(['dispose', 'react', 'shock', 'video']);
-    expect(fetched.every(url => [NPC_URL, R4_URL, BATCH_URL, BATCH2_URL, LUCKY_URL, HEROES_URL, SINS_URL, LAYOUT_URL].includes(url)), fetched.join(', ')).toBe(true);
+    expect(fetched.every(url => [NPC_URL, R4_URL, BATCH_URL, BATCH2_URL, LUCKY_URL, HEROES_URL, XIAN_URL, GUIFEI_URL, SINS_URL, LAYOUT_URL].includes(url)), fetched.join(', ')).toBe(true);
   });
   it('each new showcase frames from its measured layout entry; a missing entry plays on focus alone, a partial one drops the film', async () => {
     const reg = await registry();

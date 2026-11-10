@@ -55,6 +55,7 @@ $mode=if($Execute){'EXECUTE'}else{'DRY_RUN'}
 $RemovePaths=@($RemovePaths|ForEach-Object{$_ -split ','}|ForEach-Object{$_.Trim().Trim('"')}|Where-Object{$_})   # -File passes one string
 $here=$PSScriptRoot
 . (Join-Path $here 'dependencies.ps1')
+. (Join-Path $here 'ops-lifecycle.ps1')
 if(-not $ProductionRoot){$ProductionRoot=$DefaultProductionRoot}
 $ProductionRoot=Normalize-DeployPath $ProductionRoot
 $RunRoot=Normalize-DeployPath $RunRoot
@@ -213,13 +214,13 @@ function Get-Plan{
     $target=$e.target
     $ok=Test-DeployPathWithin $prodFull $target
     $runtimeClass=$runtimeClasses.PSObject.Properties[$rel.Replace('\','/').ToLower()].Value
-    $scope=if($runtimeClass -in 'runtime_doc','launcher'){$runtimeClass}elseif($rel -in @('package.json','package-lock.json')){'dependency_manifest'}elseif($rel -like 'ops\ro-stack\dashboard\*'){'static_or_module'}elseif($rel -like 'public\*'){'static'}elseif($rel -like 'ops\ro-stack\*'){'backend'}else{'out_of_scope'}
+    $scope=if($runtimeClass -in 'runtime_doc','launcher','ops_lifecycle'){$runtimeClass}elseif($rel -in @('package.json','package-lock.json')){'dependency_manifest'}elseif($rel -like 'ops\ro-stack\dashboard\*'){'static_or_module'}elseif($rel -like 'public\*'){'static'}elseif($rel -like 'ops\ro-stack\*'){'backend'}else{'out_of_scope'}
     if(-not $ok -or $scope -eq 'out_of_scope'){$blockers+="OUT_OF_ITEM_SCOPE($rel) - only ops\ro-stack\** (dashboard backend/static) and public\** belong to #211";continue}
     if($rel -match '(^|\\)(\.local|deploy-backups|node_modules)(\\|$)'){$blockers+="FORBIDDEN_PATH($rel)";continue}
     $ext=[IO.Path]::GetExtension($rel).ToLower()
     $mediaExt=$ext -in '.mp4','.mp3','.wav','.m4a'
     $listedMedia=$serviceMediaFiles -contains ($rel.Replace('\','/'))
-    if($scope -ne 'launcher'){
+    if($scope -notin 'launcher','ops_lifecycle'){
       if($e.action -eq 'put' -and [IO.Path]::GetExtension($rel).ToLower() -notin $allowedExt){$blockers+="FILE_TYPE_NOT_IN_211_SCOPE($rel) - .ps1/.psd1/.exe/... are separate items"}
       elseif($e.action -eq 'put' -and $mediaExt -and -not $listedMedia){$blockers+="FILE_TYPE_NOT_IN_211_SCOPE($rel) - media must be on the service-media list"}
     }
@@ -229,6 +230,10 @@ function Get-Plan{
     $newSha=if($e.action -eq 'put'){Sha $e.src}else{'ABSENT'}
     $act=if($e.action -eq 'delete'){if($prodSha -eq 'ABSENT'){$blockers+="DELETE_TARGET_ABSENT($rel)"};'delete'}elseif($prodSha -eq 'ABSENT'){'add'}else{'modify'}
     if($scope -eq 'dependency_manifest' -and $e.action -eq 'delete'){$blockers+="DEPENDENCY_MANIFEST_CANNOT_BE_DELETED($rel)"}
+    if($scope -eq 'ops_lifecycle' -and $e.action -eq 'put'){
+      if((Test-BareLineFeed $e.src) -ne (Test-BareLineFeed $target)){$blockers+="OPS_LINE_ENDINGS_DIFFER($rel) - keep PROD's line endings (PROD and new ops scripts are CRLF)"}
+      $syntax=Get-OpsScriptSyntaxError $e.src;if($syntax){$blockers+="OPS_SCRIPT_SYNTAX($rel $syntax)"}
+    }
     if($act -eq 'modify' -and $prodSha -eq $newSha){
       if($scope -eq 'dependency_manifest' -and -not $dependencies.changed){continue}
       if($scope -ne 'dependency_manifest'){$blockers+="UNCHANGED($rel) - drop it from the item"}
@@ -237,16 +242,26 @@ function Get-Plan{
       $want=$base.PSObject.Properties[$rel.Replace('\','/')];if(-not $want){$want=$base.PSObject.Properties[$rel]}
       if(-not $want){$blockers+="NOT_IN_BASE_MANIFEST($rel)"}elseif(([string]$want.Value).ToUpper() -ne $prodSha){$blockers+="PROD_DRIFTED_SINCE_PATCH_BASE($rel prod=$prodSha base=$($want.Value))"}
     }
-    $files+=[ordered]@{rel=$rel;target=$target;action=$act;prod_sha256=$prodSha;candidate=$e.src;candidate_sha256=$newSha;url=Get-Url $rel;loaded_by_node_at_start=$loadedHere;backup=if($prodSha -ne 'ABSENT'){Normalize-DeployPath (Join-Path $backupRoot "prev\$rel")}else{'ABSENT'}}
+    $files+=[ordered]@{rel=$rel;target=$target;scope=$scope;action=$act;prod_sha256=$prodSha;candidate=$e.src;candidate_sha256=$newSha;url=Get-Url $rel;loaded_by_node_at_start=$loadedHere;backup=if($prodSha -ne 'ABSENT'){Normalize-DeployPath (Join-Path $backupRoot "prev\$rel")}else{'ABSENT'}}
   }
   if(Test-Path -LiteralPath $backupRoot){$blockers+='BACKUP_DIR_ALREADY_EXISTS(pick a new DeployId)'}
+  # ops_lifecycle (RUNBOOK "ops 項"): its own item, against hashes measured on PROD, never during a lifecycle job.
+  $ops=@($files|Where-Object{$_.scope -eq 'ops_lifecycle'})
+  if($ops.Count){
+    $other=@($files|Where-Object{$_.scope -ne 'ops_lifecycle'}|ForEach-Object{$_.rel})
+    if($other.Count){$blockers+="OPS_ITEM_MIXED($($other -join ', ')) - ops scripts are their own item (no Dashboard restart)"}
+    if(-not $BaseManifest){$blockers+='OPS_BASE_MANIFEST_REQUIRED - give -BaseManifest with the hashes measured on PROD'}
+    if($RestartDashboard){$blockers+='OPS_RESTART_DASHBOARD_REFUSED - an ops item never restarts the Dashboard; drop -RestartDashboard'}
+    if($mode -eq 'DRY_RUN'){$probe=Get-OpsLifecycleDryRunFindings;$blockers+=$probe.blockers;$uncertain+=$probe.uncertain}
+  }
   if($restart -and -not $FixtureRoot){
     if(-not (Test-Path -LiteralPath $service)){$blockers+='DASHBOARD_SERVICE_PS1_MISSING'}
     try{$t=Get-ScheduledTask -TaskName $taskName -ErrorAction Stop;$a=@($t.Actions)[0]
       if("$($a.Arguments)" -notmatch 'dashboard-service\.ps1"?\s+start'){$blockers+='DASHBOARD_TASK_NOT_DASHBOARD_SERVICE_START'}
     }catch{$blockers+='DASHBOARD_TASK_MISSING'}
     $uncertain+='dashboard restart: players lose the page/SSE for the restart window (~10-30 s); the restart uses dashboard-service.ps1 stop (its own Stop-Process of the owned node) and Start-ScheduledTask GhostIslandRO-CanonicalDashboard'
-  }else{$uncertain+='static-only: no restart; browsers pick up new bytes on next load (check ?v= cache-bust tokens in index.html if a file is long-cached)'}
+  }elseif($ops.Count){$uncertain+='ops_lifecycle: no Dashboard restart; each script takes effect at its next start'}
+  else{$uncertain+='static-only: no restart; browsers pick up new bytes on next load (check ?v= cache-bust tokens in index.html if a file is long-cached)'}
   $listen=@(if(-not $FixtureRoot){Get-NetTCPConnection -State Listen -LocalPort 8788 -ErrorAction SilentlyContinue})
   return [ordered]@{
     item='Web PR #211 (ghost-island-production) dashboard';deploy_id=$DeployId;mode=$mode;time_taiwan=Now8
@@ -368,7 +383,7 @@ function Restore-Files($list,[string]$why){
 # ------------------------------------------------------------------ worker (detached, -Execute)
 $lock=[IO.File]::Open((Join-Path $run 'worker.lock'),'CreateNew','Write','None')
 $result=[ordered]@{deploy_id=$DeployId;item='Web PR #211 dashboard';source_commit=$SourceCommit;status='STARTED';uncertain=@();stages=[ordered]@{}}
-$dependencyTouched=$false;$stopped=$null;$swapStarted=$false;$restartAttempted=$false
+$dependencyTouched=$false;$stopped=$null;$swapStarted=$false;$restartAttempted=$false;$opsLock=$null
 try{
   $plan=Get-Plan
   $result.uncertain=$plan.uncertain
@@ -392,6 +407,8 @@ try{
 
   }
   if($plan.restart_dashboard -and -not $FixtureRoot){$stopped=Stop-DashboardViaService 'runtime-stop';$result.stages.dependency_stop=$stopped}
+  $opsFiles=@($plan.files|Where-Object{$_.scope -eq 'ops_lifecycle'})
+  if($opsFiles.Count){Enter-OpsLifecycleSwap $result;L 'lifecycle.lock held'}
   L "backup listed files -> $backupRoot\prev"
   $absent=@()
   foreach($f in $plan.files){
@@ -404,7 +421,7 @@ try{
   Set-Content -LiteralPath (Join-Path $backupRoot 'ABSENT.txt') -Encoding utf8 -Value $(if($absent.Count){$absent}else{'(none)'})
   $result.stages.dependency_backup=Invoke-Dependencies 'backup'
   $result.stages.backup=[ordered]@{root=$backupRoot;absent_before=$absent}
-  Save 'record.json' ([ordered]@{deploy_id=$DeployId;item=$result.item;source_commit=$SourceCommit;restart_dashboard=$plan.restart_dashboard;dependencies=$plan.dependencies;fixture_root=$FixtureRoot;files=@($plan.files|ForEach-Object{[ordered]@{rel=$_.rel;target=$_.target;action=$_.action;prev_sha256=$_.prod_sha256;new_sha256=$_.candidate_sha256;backup=$_.backup;url=$_.url}})})
+  Save 'record.json' ([ordered]@{deploy_id=$DeployId;item=$result.item;source_commit=$SourceCommit;restart_dashboard=$plan.restart_dashboard;dependencies=$plan.dependencies;fixture_root=$FixtureRoot;files=@($plan.files|ForEach-Object{[ordered]@{rel=$_.rel;target=$_.target;scope=$_.scope;action=$_.action;prev_sha256=$_.prod_sha256;new_sha256=$_.candidate_sha256;backup=$_.backup;url=$_.url}})})
 
   L 'swap'
   $result.stages.swap_started=Now8
@@ -418,6 +435,7 @@ try{
       Move-Item -LiteralPath $tmp -Destination $f.target -Force
       if((Sha $f.target) -ne $f.candidate_sha256){throw "SWAP_HASH_MISMATCH($($f.rel))"}
     }
+    foreach($f in $opsFiles){if($f.action -ne 'delete'){$syntax=Get-OpsScriptSyntaxError $f.target;if($syntax){throw "OPS_SCRIPT_SYNTAX_AFTER_SWAP($($f.rel) $syntax)"}}}
     if($plan.dependencies.changed){$dependencyTouched=$true;$result.stages.dependency_swap=Invoke-Dependencies 'apply'}
   }catch{
     $result.status='FAILED_SWAP_RESTORED';throw
@@ -501,6 +519,7 @@ try{
   $result.finished=Now8
   Save 'result.json' $result
   L "RESULT $($result.status)"
+  if($opsLock){$opsLock.Dispose()}
   $lock.Dispose()
 }
 if($FixtureRoot -and $result.status -ne 'DEPLOYED_FILESYSTEM_VERIFIED'){exit 2}

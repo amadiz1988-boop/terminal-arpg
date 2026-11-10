@@ -25,6 +25,8 @@ export function distanceVolume(source, listener) {
 // clock the cues use; volume(): 0..1 master (0 when muted); listener(): [x, y] of the player; onStart({ file, whenMs, gain,
 // tag }) reports each sound that really started (tag is the caller's, passed through playAt). playAt's position is [x, y] or a
 // function returning it; both are read when the sound starts, as RBL reads them at the delayed playPosition (EffectManager.js:735-738).
+// A function is also read once when the sound is asked for: RBL hands over the entity's own position array (Damage.js:621,
+// EntitySound.js:65), which still holds its last cell after the entity is removed, so a source gone by the start keeps that cell.
 export function createSoundOutput({ context, loadBuffer, now, volume, listener = () => null, diagnose = () => {}, onStart = () => {} }) {
   const playing = new Map(); // file -> { instances, lastTick }
   const buffers = new Map(); // file -> Promise<AudioBuffer|null>
@@ -38,12 +40,13 @@ export function createSoundOutput({ context, loadBuffer, now, volume, listener =
     return buffers.get(file);
   }
   // Anything but two finite cells (no sight session, an entity out of sight, a source that throws) is no coordinate: factor 1.
-  function cellOf(value, file) {
+  // Only the read at the start reports a throw: one sound, one diagnostic.
+  function cellOf(value, file, quiet = false) {
     try {
       const cell = typeof value === 'function' ? value() : value;
       return Array.isArray(cell) && Number.isFinite(cell[0]) && Number.isFinite(cell[1]) ? cell : null;
     } catch {
-      diagnose('combat_audio_position_failed', 1, { file });
+      if (!quiet) diagnose('combat_audio_position_failed', 1, { file });
       return null;
     }
   }
@@ -53,12 +56,13 @@ export function createSoundOutput({ context, loadBuffer, now, volume, listener =
     if (!file || !ctx) return;
     if (now() - whenMs > COMBAT_AUDIO.lateCueMs) { diagnose('combat_audio_cue_late', 1, { file }); return; }
     if (volume() <= 0) return;
+    const asked = typeof position === 'function' ? cellOf(position, file, true) : null;
     bufferOf(file).then(buffer => {
       if (!buffer) return;
       if (!valid()) return; // Effect owner may have closed/expired while decoding its buffer.
       // Autoplay not unlocked / tab in the background: drop the sound rather than replay it late (SoundManager.js:86-89).
       if (ctx.state !== 'running') { diagnose('combat_audio_context_dropped', 1, { file }); return; }
-      const from = cellOf(position, file), where = from && cellOf(listener, file);
+      const from = cellOf(position, file) ?? asked, where = from && cellOf(listener, file);
       const gain = Math.min((where ? distanceVolume(from, where) : 1) * volume(), 1);
       if (gain <= 0) return;
       let entry = playing.get(file);

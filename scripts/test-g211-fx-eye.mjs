@@ -13,6 +13,8 @@ import { attachOdinApp } from './lib/odin-fx-app-fixture.mjs';
 import { registerSharedGlCases } from './lib/odin-fx-shared-gl-cases.mjs';
 import { registerReviewCases } from './lib/odin-fx-review-cases.mjs';
 import { registerFaultCases } from './lib/odin-fx-fault-cases.mjs';
+import { registerHookCases } from './lib/odin-fx-hook-cases.mjs';
+import { registerHookLifeCases } from './lib/odin-fx-hook-life-cases.mjs';
 
 const fixtureModule = { exports: {} };
 vm.runInNewContext(ts.transpileModule(readFileSync(new URL('../tests/ops/odin-eye-fixture.ts', import.meta.url), 'utf8'), {
@@ -358,6 +360,8 @@ for (const boundary of ['close', 'hidden', 'destroy']) behavior(`FX lifecycle ${
 registerSharedGlCases(behavior);
 registerReviewCases(behavior);
 registerFaultCases(behavior);
+registerHookCases();
+registerHookLifeCases();
 behavior('FX lifecycle expiry drops the instance and keeps its textures for reuse', async mount => {
   const h = mount(); await visibleAttack(h, { ty: 10 });
   const valid = h.sounds[0].valid;
@@ -594,13 +598,25 @@ behavior('FX all 44 generated undefined IDs skip without fallback and diagnose o
   assert.deepEqual(h.diagnoses, realData.undefinedEffects.map(id => ['undefined-effect', id]));
   assert.equal(h.stats().active, 0); assert.equal(h.sounds.length, 0); assert.equal(h.gpu.draws.length, 0);
 });
-for (const missing of realData.missing) behavior(`FX missing closure ${missing.path} skips its descriptor and diagnoses once`, async mount => {
-  const h = mount({ loadJson: () => ({ bindings: [] }) });
-  const id = Number(missing.refs[0].split('/')[0]);
-  assert.equal(h.eye.effect(id, 20), 0, 'a descriptor referencing a real missing asset must be skipped, not replaced');
-  assert.equal(h.eye.effect(id, 20), 0);
-  await settled(); h.step(1);
-  assert.equal(h.stats().active, 0); assert.equal(h.sounds.length, 0); assert.equal(h.gpu.draws.length, 0);
+// Counted by hand from the generated rows, not by the engine's rules (RBL EffectManager.js:738: a missing wav fails alone; :791: a row without its files draws nothing).
+// 145 is one SPR row that names a wav; 257 one STR row whose own wav is the missing file; 628 a wav-only row with the missing file, then two CYLINDER rows of 6.
+const MISSING_CLOSURE = { 145: { drawn: 0, sounding: 1 }, 257: { drawn: 1, sounding: 0 }, 628: { drawn: 12, sounding: 0 } };
+for (const missing of realData.missing) behavior(`FX missing closure ${missing.path} costs only that file and diagnoses once`, async mount => {
+  const { json } = strFixture(), [binding] = json.bindings, texture = 'data/texture/effect/alpha_center.tga';
+  binding.texturePath = ''; binding.str.layers[0].texname = [texture, texture];
+  const h = mount({ loadJson: () => json });
+  // The shared double accepts only the sprite draw; a cylinder is the one other draw.
+  const { gl, draws } = h.gpu, strip = gl.drawArrays;
+  Object.assign(gl, { TRIANGLES: 4000, REPEAT: 4001, STATIC_DRAW: 4002 });
+  gl.drawArrays = (mode, first, count) => { if (mode === gl.TRIANGLES) draws.push({ first, count }); else strip(mode, first, count); };
+  const id = Number(missing.refs[0].split('/')[0]), { drawn, sounding } = MISSING_CLOSURE[id];
+  assert.equal(h.eye.effect(id, 20), drawn, 'a missing wav costs its sound, a missing sprite its row');
+  assert.equal(h.eye.effect(id, 20), drawn);
+  assert.equal(h.sounds.length, 2 * sounding);
+  await settled(); h.step(1); await settled(); h.step(1);
+  assert.equal(h.stats().active, 2 * drawn);
+  if (drawn > 0) assert.ok(h.gpu.draws.length > 0, 'it really draws'); else assert.equal(h.gpu.draws.length, 0);
+  assert.equal(h.sounds.length, 2 * sounding, 'and a frame adds no sound');
   assert.equal(h.diagnoses.filter(([, detail]) => detail === missing.path).length, 1, 'each missing asset needs one diagnostic, including unsupported descriptor types and WAV-only descriptors');
 });
 

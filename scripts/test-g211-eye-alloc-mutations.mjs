@@ -1,0 +1,192 @@
+// Memory-only mutations of the allocation gate (G8L-211 B0), through Node's real module loader. Never writes a mutated file.
+// Two tables: PLAN 5.5 (product edits, each aimed at the case that must fail) and one generated mutant per decision, comparison,
+// logical operator, negation, arithmetic operator, regex and statement of the meter and the scanner themselves.
+// A mutant counts as KILLED only when the selected cases fail (exit 1, no SyntaxError/ReferenceError, the mutation really applied).
+// A survivor is only ever excused by an entry of EQUIVALENT carrying its counter-example attempts (M70); reading code is not evidence.
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { spawn } from 'node:child_process';
+import { appendFileSync, readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import ts from 'typescript';
+
+const root = fileURLToPath(new URL('../', import.meta.url));
+const dash = '/ops/ro-stack/dashboard/';
+const eye = dash + 'odin-eye.js', engine = dash + 'odin-fx-engine.mjs', app = dash + 'app.js', damageView = dash + 'damage-fx-view.mjs';
+const scene = dash + 'odin-combat-scene.mjs', damage = dash + 'odin-eye-damage.js';
+const METER = '/scripts/lib/odin-eye-alloc-meter.mjs', LINT = '/scripts/lib/odin-eye-alloc-lint.mjs', RATCHET = '/scripts/lib/odin-eye-alloc-ratchet.mjs';
+const JOBS = Number(process.env.ODIN_ALLOC_MUTANT_JOBS ?? 2), LIMIT_MS = Number(process.env.ODIN_ALLOC_MUTANT_TIMEOUT_MS ?? 90000);
+
+const S = { A: '^eye alloc idle open steady frame$', B: '^eye alloc at caps$', C: '^engine frame at the instance cap$', Ccue: '^engine cue frame$', D: '^beam text capture is bounded$',
+  E: '^damage view frame with 36 numbers$', F: '^eye and scene identity per frame$', G: '^projection per call$', H: '^cue frame bound$', I: '^closed eye does no frame work$',
+  J: '^meter self-test', K: '^lint self-test', L: '^lint contract', M: '^increase ledger: (?!the write flow)' }; // the write flow cases spawn their own children, which a load hook does not reach
+
+// PLAN 5.5 on main. The plan was written for the fixed code; where main already has the allocation, the mutant ADDS one more of the same kind.
+// via: 'both' mutates the module the cases import AND the text the scanner reads through fs.
+const PLAN = [
+  { name: 'theme-allocs-again', file: eye, via: 'both', tests: [S.A, S.L], edits: [["}).join(',');", "}).map((x) => x).join(',');"]] },
+  { name: 'beam-literal-again', file: eye, via: 'both', tests: [S.L], edits: [['for (const [k, al] of [[3.4, 0.05], [1.9, 0.08], [0.8, 0.13]]) {', 'void [[3.4, 0.05], [1.9, 0.08], [0.8, 0.13]];\n          for (const [k, al] of [[3.4, 0.05], [1.9, 0.08], [0.8, 0.13]]) {']] },
+  { name: 'beam-gradient-per-frame', file: eye, via: 'both', tests: [S.A, S.B], edits: [['const bg = ctx.createRadialGradient(', 'ctx.createLinearGradient(0, 0, 0, 1);\n          const bg = ctx.createRadialGradient(']] },
+  { name: 'rune-template-again', file: eye, via: 'both', tests: [S.B, S.L], edits: [['ctx.font = `bold ${r.size}px ${RF}`;', 'ctx.font = `bold ${String(r.size)}px ${RF}`;']] },
+  { name: 'identity-stringify-again', file: eye, via: 'both', tests: [S.A, S.F], edits: [['const key = JSON.stringify([identity?.charId, identity?.session, identity?.heroId]);', 'const key = JSON.stringify([identity?.charId, identity?.session, identity?.heroId]); void JSON.stringify(key);']] },
+  { name: 'identity-fresh-object', file: app, via: 'read', tests: [S.F], edits: [['combatIdentity: () => ({ charId: lastState?.character?.charId, heroId: gameEntryBootstrap?.character?.accountId, session: globalThis.stateWriter?.token() })', 'combatIdentity: () => ({ charId: lastState?.character?.charId, heroId: gameEntryBootstrap?.character?.accountId, session: String(globalThis.stateWriter?.token()) })']] },
+  { name: 'mask-template-per-frame', file: eye, via: 'both', tests: [S.L], edits: [["const base = st.tex?.maskUrl ?", "void `url(${st.tex?.maskUrl})`; const base = st.tex?.maskUrl ?"]] },
+  { name: 'filter-in-frame', file: eye, via: 'both', tests: [S.A, S.L], edits: [['      st.taken = st.taken.filter((span) => log.contains(span));\n      grab(t);', '      st.taken = st.taken.filter((span) => log.contains(span));\n      st.taken = st.taken.filter((span) => log.contains(span));\n      grab(t);']] },
+  { name: 'grab-every-frame', file: eye, via: 'both', tests: [S.A, S.D], edits: [['      grab(t);\n', '      grab(t); grab(t);\n']] },
+  { name: 'dust-unbounded', file: eye, via: 'both', tests: [S.D], edits: [['k < (a < 0.5 ? 3 : 1)', 'k < (a < 0.5 ? 9 : 3)']] },
+  { name: 'number-fresh-pose', file: damageView, via: 'both', tests: [S.E, S.L], edits: [['entry.pose = { left, top, scale: frame.scale, opacity: frame.opacity };', 'entry.pose = { left, top, scale: frame.scale, opacity: frame.opacity }; void Object.assign({}, entry.pose);']] },
+  { name: 'number-slice-in-render', file: damageView, via: 'both', tests: [S.E, S.L], edits: [['const flags = layers(), prefs = settings(), live = [];', 'const flags = layers(), prefs = settings(), live = []; void active.slice();']] },
+  { name: 'number-dataset-per-frame', file: damageView, via: 'both', tests: [S.E], edits: [['item.node.dataset.damageScale = String(frame.scale);', 'item.node.dataset.damageScale = String(frame.scale); item.node.dataset.damagePose = pose.left;']] },
+  { name: 'takerecords-every-frame', file: damageView, via: 'both', tests: [S.E], edits: [['if (live.length) containers.forEach(dropOwnWrites);', 'if (live.length) { containers.forEach(dropOwnWrites); containers.forEach(dropOwnWrites); }']] },
+  { name: 'project-closure', file: damage, via: 'both', tests: [S.L], edits: [['const live = safe(source.live);\n      if (!live) return null;', 'const live = safe(source.live); void safe(() => 0);\n      if (!live) return null;']] },
+  { name: 'project-holds-every-frame', file: damage, via: 'both', tests: [S.G], edits: [['if (!held) damageHolds.add(anchor.held = { x: p.x, y: p.y, map: live.map });', 'damageHolds.add(anchor.held = held ?? { x: p.x, y: p.y, map: live.map });']] },
+  { name: 'scene-fresh-object', file: scene, via: 'both', tests: [S.F, S.L], edits: [['alpha:1-(t-h.t)/ODIN_STAGE.numberLife}))};', 'alpha:1-(t-h.t)/ODIN_STAGE.numberLife})).slice()};']] },
+  { name: 'engine-anchor-per-instance', file: engine, via: 'both', tests: [S.C, S.Ccue], edits: [['if (held && heldToken && held.map === heldToken.map) {', 'if (false) {']] },
+  { name: 'engine-update-filter', file: engine, via: 'both', tests: [S.C, S.L], edits: [['      let kept = 0;\n      const gen = generation, listed = active.length;', '      let kept = 0; void active.filter((i) => i);\n      const gen = generation, listed = active.length;']] },
+  { name: 'engine-boxed-helper', file: engine, via: 'both', tests: [S.L], edits: [['const d = instance.d, s = instance.sprite, p = clamp((t - instance.start) / (instance.end - instance.start));', 'const d = instance.d, s = instance.sprite, p = clamp((t - instance.start) / (instance.end - instance.start)); void mix(0, 1, p, false);']] },
+  { name: 'engine-playeffect-closure-per-instance', file: engine, via: 'both', tests: [S.H], edits: [['playEffect(name, when, () => enabled() && era === closes, cellOf);', 'playEffect(name, when, () => enabled() && era === closes, cellOf); playEffect(name, when, () => true, cellOf);']] },
+  { name: 'meter-disabled', file: METER, via: 'load', tests: [S.J, S.A], edits: [['depth++;\n    try { return fn(); }', 'try { return fn(); }']] },
+];
+
+// ---------- generated mutants of the meter and the scanner ----------
+const OPPOSITE = new Map([['===', '!=='], ['!==', '==='], ['==', '!='], ['!=', '=='], ['<', '<='], ['<=', '<'], ['>', '>='], ['>=', '>'], ['&&', '||'], ['||', '&&'], ['??', '&&'], ['+', '-'], ['-', '+'], ['++', '--'], ['--', '++']]);
+export function generate(file) {
+  const text = readFileSync(root + file, 'utf8'), source = ts.createSourceFile(file, text, ts.ScriptTarget.ES2022, true);
+  const out = [], seen = new Map();
+  const add = (kind, node, to, start = node.getStart(source), end = node.getEnd()) => {
+    const line = source.getLineAndCharacterOfPosition(start).line + 1, id = `${file.split('/').pop()}:${line}:${kind}`;
+    const n = (seen.get(id) ?? 0) + 1;
+    seen.set(id, n);
+    out.push({ name: n > 1 ? `${id}#${n}` : id, file, start, end, from: text.slice(start, end), to, edits: [[start, end, text.slice(start, end), to]] });
+  };
+  const visit = node => {
+    const body = n => text.slice(n.getStart(source), n.getEnd());
+    if (ts.isIfStatement(node)) add('if-negated', node.expression, `!(${body(node.expression)})`);
+    if (ts.isConditionalExpression(node)) add('ternary-negated', node.condition, `!(${body(node.condition)})`);
+    if (ts.isBinaryExpression(node) && OPPOSITE.has(node.operatorToken.getText(source))) add('op-' + node.operatorToken.getText(source), node.operatorToken, OPPOSITE.get(node.operatorToken.getText(source)));
+    if ((ts.isPrefixUnaryExpression(node) || ts.isPostfixUnaryExpression(node)) && OPPOSITE.has(ts.tokenToString(node.operator))) {
+      const token = ts.tokenToString(node.operator), at = ts.isPrefixUnaryExpression(node) ? node.getStart(source) : node.operand.getEnd();
+      add('op-' + token, node, OPPOSITE.get(token) ?? '', at, at + 2);
+    }
+    if (ts.isPrefixUnaryExpression(node) && node.operator === ts.SyntaxKind.ExclamationToken) add('not-removed', node, body(node.operand));
+    if (ts.isRegularExpressionLiteral(node)) add('regex-never', node, '/(?!)/');
+    if (ts.isExpressionStatement(node)) add('statement-deleted', node, ';');
+    if (ts.isReturnStatement(node) && node.expression) add('return-deleted', node, 'return;');
+    if (ts.isThrowStatement(node)) add('throw-deleted', node, ';');
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return out;
+}
+
+// ---------- the runner ----------
+function hookOf(mutation) {
+  return `
+    import { registerHooks, syncBuiltinESMExports } from 'node:module';
+    import fs from 'node:fs';
+    const mutation = ${JSON.stringify(mutation)};
+    const mutate = source => {
+      for (const [from, to, found, replacement] of mutation.edits.map(edit => edit.length === 4 ? edit : [edit[0], edit[1]])) {
+        if (found !== undefined) {
+          if (source.slice(from, to) !== found) throw new Error('MUTANT_ANCHOR_DRIFT ' + mutation.name);
+          source = source.slice(0, from) + replacement + source.slice(to);
+        } else {
+          if (source.split(from).length !== 2) throw new Error('MUTANT_ANCHOR_DRIFT ' + mutation.name);
+          source = source.replace(from, () => to);
+        }
+      }
+      console.log('MUTANT_APPLIED ' + mutation.name);
+      return source;
+    };
+    const via = mutation.via ?? 'load';
+    if (via === 'read' || via === 'both') {
+      const read = fs.readFileSync;
+      fs.readFileSync = function (file, ...rest) {
+        const out = read.call(this, file, ...rest);
+        const name = (file instanceof URL ? file.pathname : String(file)).split(String.fromCharCode(92)).join('/');
+        return typeof out === 'string' && name.toLowerCase().endsWith(mutation.file) ? mutate(out) : out;
+      };
+      syncBuiltinESMExports();
+    }
+    if (via === 'load' || via === 'both') registerHooks({ load(url, context, nextLoad) {
+      const result = nextLoad(url, context);
+      if (!new URL(url).pathname.endsWith(mutation.file)) return result;
+      const source = typeof result.source === 'string' ? result.source : Buffer.from(result.source).toString('utf8');
+      return { ...result, source: mutate(source) };
+    }});
+  `;
+}
+function run(patterns, mutation, label) {
+  const args = ['--test', '--test-reporter=spec'];
+  for (const pattern of patterns) args.push('--test-name-pattern', pattern);
+  if (mutation) args.push('--import', 'data:text/javascript,' + encodeURIComponent(hookOf(mutation)));
+  args.push('scripts/test-g211-eye-alloc.mjs');
+  const env = { ...process.env, NODE_OPTIONS: '--max-old-space-size=1024' };
+  delete env.NODE_TEST_CONTEXT; // a nested --test must not inherit its parent's worker marker
+  for (const name of ['ODIN_ALLOC_WRITE', 'ODIN_ALLOC_INIT', 'ODIN_ALLOC_TARGET', 'ODIN_ALLOC_INCREASE_REASON', 'ODIN_ALLOC_BASELINE', 'ODIN_ALLOC_DATE']) delete env[name];
+  return new Promise(resolve => {
+    const child = spawn(process.execPath, args, { cwd: root, env, windowsHide: true });
+    let output = '', timedOut = false;
+    const timer = setTimeout(() => { timedOut = true; child.kill(); }, LIMIT_MS); // only our own child
+    child.stdout.on('data', chunk => { output += chunk; });
+    child.stderr.on('data', chunk => { output += chunk; });
+    child.on('close', (status, signal) => { clearTimeout(timer); resolve({ label, status, signal, timedOut, output }); });
+  });
+}
+const FATAL = /SyntaxError|ReferenceError|MUTANT_ANCHOR_DRIFT/;
+function judge(mutation, result) {
+  if (result.timedOut) return 'TIMEOUT';
+  const applied = result.output.includes('MUTANT_APPLIED ' + mutation.name);
+  const failed = [...result.output.matchAll(/^\s*✖ (.+?) \(/gm)].map(m => m[1]);
+  if (!applied || FATAL.test(result.output) || result.status !== 1) return 'NOT_KILLED';
+  const loadCrash = failed.some(name => name.endsWith('test-g211-eye-alloc.mjs')); // the file itself failed to load: every case is red
+  const wanted = loadCrash || mutation.tests.some(pattern => failed.some(name => new RegExp(pattern).test(name)));
+  return wanted ? (/AssertionError/.test(result.output) ? 'KILLED' : 'KILLED_CRASH') : 'NOT_KILLED';
+}
+async function pool(items, worker) {
+  const results = Array.from({ length: items.length });
+  let next = 0;
+  await Promise.all(Array.from({ length: Math.max(1, JOBS) }, async () => {
+    while (next < items.length) { const at = next++; results[at] = await worker(items[at]); }
+  }));
+  return results;
+}
+async function matrix(label, mutations, patternsOf) {
+  const controls = new Map();
+  for (const mutation of mutations) {
+    const key = patternsOf(mutation).join('|');
+    if (!controls.has(key)) controls.set(key, run(patternsOf(mutation), null, 'control'));
+  }
+  const settled = new Map(await Promise.all([...controls].map(async ([key, promise]) => [key, await promise])));
+  const rows = await pool(mutations, async mutation => {
+    const result = await run(patternsOf(mutation), mutation, mutation.name);
+    const verdict = judge(mutation, result);
+    const line = verdict + " " + label + " " + mutation.name;
+    console.log(line);
+    if (process.env.ODIN_ALLOC_MUTANT_LOG) appendFileSync(process.env.ODIN_ALLOC_MUTANT_LOG, line + '\n' + (verdict.startsWith('KILLED') ? '' : result.output + '\n'));
+    return { mutation, result, verdict };
+  });
+  return { controls: settled, rows };
+}
+
+// Mutants judged equivalent. Each needs the counter-example attempts that were run through the public entries (log under ODIN_ALLOC_EQUIVALENT_LOG).
+const EQUIVALENT = new Map();
+
+void test('alloc gate: PLAN 5.5 product mutants die from their intended case', { timeout: 1800000 }, async () => {
+  const { controls, rows } = await matrix('plan', PLAN, mutation => mutation.tests);
+  for (const [key, control] of controls) assert.ok(control.status === 0 && !control.timedOut, `the unmutated cases must pass: ${key}\n${control.output}`);
+  const bad = rows.filter(row => !row.verdict.startsWith('KILLED')).map(row => `${row.verdict} ${row.mutation.name}`);
+  assert.deepEqual(bad, [], 'every PLAN mutant is killed');
+  assert.equal(rows.length, 22);
+});
+
+for (const [label, file, tests] of [['meter', METER, [S.J, S.A, S.Ccue]], ['lint', LINT, [S.K, S.L]], ['ratchet', RATCHET, [S.M]]]) {
+  void test('alloc gate: every decision and statement of the ' + label + ' is mutated and killed', { timeout: 1800000 }, async () => {
+    const mutations = generate(file).map(mutation => ({ ...mutation, via: 'load', tests }));
+    assert.ok(mutations.length > 20, 'the generator found the decisions');
+    const { controls, rows } = await matrix(label, mutations, () => tests);
+    for (const [key, control] of controls) assert.ok(control.status === 0 && !control.timedOut, `the unmutated cases must pass: ${key}\n${control.output}`);
+    const survivors = rows.filter(row => !row.verdict.startsWith('KILLED') && !EQUIVALENT.has(row.mutation.name)).map(row => row.verdict + ' ' + row.mutation.name + ': ' + row.mutation.from + ' -> ' + row.mutation.to);
+    assert.deepEqual(survivors, [], label + ' mutants that survived');
+  });
+}

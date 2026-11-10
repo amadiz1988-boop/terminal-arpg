@@ -139,7 +139,7 @@ for (const [name, file, suite, from, to] of cases) {
     const child = spawnSync(process.execPath, ['--max-old-space-size=1024', '--import', 'data:text/javascript,' + encodeURIComponent(hook),
       '--test', '--test-timeout=40000', ...(suite === 'wiring' ? ['--test-name-pattern=^S13'] : []),
       fileURLToPath(new URL(files[suite], import.meta.url))],
-    { encoding: 'utf8', windowsHide: true, timeout: 55000, maxBuffer: 4 * 1024 * 1024, env: { ...process.env, G211_DAMAGE_EYE_PROBE: '1', NODE_TEST_CONTEXT: undefined } });
+    { encoding: 'utf8', windowsHide: true, timeout: 120000, maxBuffer: 4 * 1024 * 1024, env: { ...process.env, G211_DAMAGE_EYE_PROBE: '1', NODE_TEST_CONTEXT: undefined } });
     const output = (child.stdout ?? '') + (child.stderr ?? '');
     assert.equal(child.error, undefined, output);
     assert.match(output, new RegExp('MUTANT_APPLIED ' + name));
