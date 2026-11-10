@@ -490,4 +490,19 @@ export function registerHookSightCases(behavior) {
     h.eye.onCombatCue({ kind: 'hit', t: h.now(), eventId: 'cue-2', entity: 20, segment: 0, hand: 'right', damage: 120, facts: { s: 10, t: 20, sk: 'pc', tk: 'mob', ty: 10, skl: 3 } });
     assert.equal(h.stats().active, 2, 'a skill hit is not a basic hit');
   });
+  // A frame asks trackFx, so the host's copy is taken only when a spawn keeps an instance (EffectManager.js:609-621 copies the position of an unattached effect); a sound alone keeps nothing.
+  behavior('FX hook production page: a spawn that keeps no instance takes no copy of the place', async mount => {
+    const { h } = sightPage(mount);
+    h.eye.projectDamage(20, [0, 0, 0]); // The live hold exists before the counting starts.
+    const add = WeakSet.prototype.add;
+    let adds = 0;
+    WeakSet.prototype.add = function (value) { adds++; return add.call(this, value); };
+    try {
+      assert.equal(h.eye.effect(803, 20), 0);
+      assert.equal(h.sounds.length, 1, 'the sound is scheduled');
+      assert.equal(adds, 0, 'a sound-only spawn takes no copy');
+      assert.equal(h.eye.effect(802, 20), 1);
+      assert.equal(adds, 1, 'an unattached instance takes one');
+    } finally { WeakSet.prototype.add = add; }
+  });
 }

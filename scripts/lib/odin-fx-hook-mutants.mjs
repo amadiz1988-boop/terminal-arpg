@@ -363,6 +363,8 @@ export const HOOK_MUTANTS = [
   ['track-no-cell-goes-on', D, 'return cell ? fxSpot(cell.x - selfCell.x, cell.y - selfCell.y) : null;', 'return fxSpot(cell.x - selfCell.x, cell.y - selfCell.y);'],
   ['track-x-no-camera', D, 'fxSpot(cell.x - selfCell.x,', 'fxSpot(cell.x,'],
   ['track-y-no-camera', D, ', cell.y - selfCell.y) : null', ', cell.y) : null'],
+  // #610's "eye: a copy per project", seen where this PR's engine can see it: a spawn that makes no instance.
+  ['fxproject-copy-per-project', D, 'get held() { return copy ??= keepDamage(kept); }', 'held: kept && keepDamage(kept)'],
   ['fxspot-x-unzoomed', D, 'frameSpot.x = p.x / ZM;', 'frameSpot.x = p.x;'],
   ['fxspot-y-unzoomed', D, 'frameSpot.y = p.y / ZM;', 'frameSpot.y = p.y;'],
   ['fxspot-axes-swapped', D, 'const p = answerSight(dx, dy, GROUND, undefined);', 'const p = answerSight(dy, dx, GROUND, undefined);'],
