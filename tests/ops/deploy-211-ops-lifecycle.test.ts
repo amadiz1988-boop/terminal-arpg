@@ -10,7 +10,7 @@ import { progressChild } from '../../scripts/lib/progress-child.mjs';
 // Expectations: g211-ops-place-design DESIGN.md §2.2 items 1-4/6 (ops_lifecycle item, OPS_ITEM_MIXED,
 // OPS_BASE_MANIFEST_REQUIRED, PROD line endings, dry-run (a) syntax (b) OPS_SCRIPT_RUNNING (c) LIFECYCLE_BUSY,
 // worker lifecycle.lock -> FAILED_NOTHING_CHANGED, rollback same checks), §2.3 (resident launcher is uncertain, not
-// blocked). The (b) entry scripts are the seven DESIGN §2.2 3(b) names. Lock opening is the one restart-map.ps1:48 /
+// blocked). ENTRY is the seven DESIGN §2.2 3(b) names (the registry also makes map-launcher one: R2 describe). Lock opening is the one restart-map.ps1:48 /
 // restart-group.ps1:163 / cutover:227 use (FileShare None).
 // Only the public CLI in -FixtureRoot mode is driven; every process started here is killed by its own PID.
 const CRLF = (lines: string[]) => lines.join('\r\n') + '\r\n';
@@ -549,5 +549,72 @@ describe.runIf(process.platform === 'win32')('deploy-211 / rollback-211 ops_life
     const unreadable = await sleeper(f);
     expectExit(await cliBasicUser(f), 2);
     expect(blockers(read(f, 'plan.json'))).toMatch(new RegExp(`^OPS_SCRIPT_RUNNING\\(powershell\\.exe pid=${unreadable.pid} command line unreadable\\)`, 'm'));
+  }, 120_000);
+});
+
+// R2 (Grok #337 red flag 7): the (b) entry scripts are ops-lifecycle-scripts.json minus the scripts marked notEntry there.
+// Expectations: every *.lib.ps1 in the registry is only dot-sourced (git grep, REPORT R2); map-launcher.ps1 is started with -File
+// by restart-map.ps1:16 / register-boot-tasks.ps1:15 / restart-group.ps1:39, so it is an entry (launcher rule, REPORT:24).
+describe.runIf(process.platform === 'win32')('deploy-211 ops_lifecycle: entry scripts come from the registry (public CLI, -FixtureRoot)', () => {
+  const REGISTRY = 'ops-lifecycle-scripts.json';
+  const editRegistry = (f: Fixture, edit: (registry: { scripts: string[]; notEntry: Record<string, string> }) => void) => {
+    const file = path.join(f.tool, REGISTRY), registry = JSON.parse(fs.readFileSync(file, 'utf8'));
+    edit(registry);
+    fs.writeFileSync(file, JSON.stringify(registry, null, 2) + '\n');
+  };
+  const FAKE = 'ops/ro-stack/fake-entry.ps1';
+  const MAP_LAUNCHER = 'ops/ro-stack/map-launcher.ps1';
+
+  test('the registry marks exactly the dot-sourced libraries notEntry, each with a reason', () => {
+    const registry = JSON.parse(fs.readFileSync(`ops/ro-stack/deploy-211/${REGISTRY}`, 'utf8'));
+    expect(Object.keys(registry.notEntry).sort(byText)).toEqual(
+      ['boot-tasks.lib.ps1', 'char-lifecycle.lib.ps1', 'restart-map-conf.lib.ps1', 'restart-map.lib.ps1']);
+    for (const [name, reason] of Object.entries(registry.notEntry)) {
+      expect(registry.scripts).toContain(name);
+      expect(String(reason)).toMatch(/dot-sourced/);
+    }
+  });
+
+  test('a script added to the registry is a job the dry run finds, with no other change', async () => {
+    const f = fixture();
+    editRegistry(f, registry => { registry.scripts.push(path.basename(FAKE)); });
+    put(path.join(f.target, FAKE), runnable(`previous ${FAKE}`));
+    const child = await running(f, FAKE);
+    expectExit(await cli(f, 'deploy', []), 2);
+    expect(blockers(read(f, 'plan.json'))).toMatch(runningBlocker(FAKE, child.pid));
+  }, 120_000);
+
+  test('the same added script marked notEntry is not taken for a job', async () => {
+    const f = fixture();
+    editRegistry(f, registry => { registry.scripts.push(path.basename(FAKE)); registry.notEntry[path.basename(FAKE)] = 'dot-sourced (test)'; });
+    put(path.join(f.target, FAKE), runnable(`previous ${FAKE}`));
+    await running(f, FAKE);
+    expectExit(await cli(f, 'deploy', []), 0);
+    expect(read(f, 'plan.json').blockers).toEqual([]);
+  }, 120_000);
+
+  test('a registered library (notEntry) running under PowerShell is not taken for a job', async () => {
+    const f = fixture();
+    await running(f, 'ops/ro-stack/restart-map.lib.ps1');
+    expectExit(await cli(f, 'deploy', []), 0);
+    expect(read(f, 'plan.json').blockers).toEqual([]);
+  }, 120_000);
+
+  test('PROD\'s map-launcher.ps1 waiting for its server (no child) blocks the dry run: OPS_SCRIPT_RUNNING', async () => {
+    const f = fixture();
+    put(path.join(f.target, MAP_LAUNCHER), runnable(`previous ${MAP_LAUNCHER}`));
+    const child = await running(f, MAP_LAUNCHER);
+    expectExit(await cli(f, 'deploy', []), 2);
+    expect(blockers(read(f, 'plan.json'))).toMatch(runningBlocker(MAP_LAUNCHER, child.pid));
+  }, 120_000);
+
+  test('PROD\'s resident map-launcher.ps1 (live server child) is reported, not blocked', async () => {
+    const f = fixture();
+    put(path.join(f.target, MAP_LAUNCHER), runnable(`previous ${MAP_LAUNCHER}`));
+    const child = await running(f, MAP_LAUNCHER, undefined, { G211_CHILD: '1' });
+    expectExit(await cli(f, 'deploy', []), 0);
+    const plan = read(f, 'plan.json');
+    expect(plan.blockers).toEqual([]);
+    expect(plan.uncertain.join('\n')).toMatch(new RegExp(`resident launcher.*map-launcher\\.ps1 pid=${child.pid} child=\\d+`));
   }, 120_000);
 });

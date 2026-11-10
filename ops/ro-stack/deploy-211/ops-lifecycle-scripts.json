@@ -1,5 +1,5 @@
 {
-  "about": "ops scripts deploy-211 places as an ops_lifecycle item (no Dashboard restart; lifecycle.lock held for the swap). Paths are relative to ops/ro-stack/. G8L-211 #608 batch A (compatibility layer) + batch B (cutover-bound: ro-stack.ps1, restart-group.ps1); runtime-guard.ps1 and stack.config.psd1 stay KEEP. See RUNBOOK.md.",
+  "about": "ops scripts deploy-211 places as an ops_lifecycle item (no Dashboard restart; lifecycle.lock held for the swap). Paths are relative to ops/ro-stack/. G8L-211 #608 batch A (compatibility layer) + batch B (cutover-bound: ro-stack.ps1, restart-group.ps1); runtime-guard.ps1 and stack.config.psd1 stay KEEP. See RUNBOOK.md. notEntry: Registered scripts that never run as a process of their own, so the dry run (b) / worker OPS_SCRIPT_RUNNING check does not look for them. Every other script above is an entry. Each value is the reason.",
   "scripts": [
     "boot-tasks.lib.ps1",
     "char-launcher.ps1",
@@ -13,5 +13,11 @@
     "restart-map.lib.ps1",
     "restart-map.ps1",
     "ro-stack.ps1"
-  ]
+  ],
+  "notEntry": {
+    "boot-tasks.lib.ps1": "function library: only dot-sourced (login-launcher.ps1:6, char-launcher.ps1:6, register-boot-tasks.ps1:13, cutover-login-char-boot-tasks.ps1:29, ro-stack.ps1:788); no caller starts it with -File",
+    "char-lifecycle.lib.ps1": "function library: only dot-sourced (restart-group.ps1:30, boot-tasks.lib.ps1:4); no caller starts it with -File",
+    "restart-map-conf.lib.ps1": "function library: only dot-sourced (restart-map.ps1:25); no caller starts it with -File",
+    "restart-map.lib.ps1": "function library: only dot-sourced (restart-map.ps1:12, map-launcher.ps1:6, char-lifecycle.lib.ps1:7, ro-stack.ps1:168); no caller starts it with -File"
+  }
 }

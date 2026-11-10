@@ -10,14 +10,17 @@ import { pathToFileURL } from 'node:url';
 import { spawn, spawnSync } from 'node:child_process';
 
 const T = 'ops/ro-stack/deploy-211/';
+// R2: the (b) entry list is derived from ops-lifecycle-scripts.json (registered scripts minus notEntry).
+const NOT_ENTRY = '$_ -notin $OpsLifecycleNotEntry';
+const DERIVE = `$OpsLifecycleEntryScripts=@($OpsLifecycleRegistry.scripts|Where-Object{${NOT_ENTRY}}|ForEach-Object{$_ -replace '\\.ps1$',''})`;
 const LIST = "$OpsLifecycleEntryScripts=@('ro-stack','restart-map','restart-group','cutover-login-char-boot-tasks','register-boot-tasks','login-launcher','char-launcher')";
-const ENTRY = ['ro-stack', 'restart-map', 'restart-group', 'cutover-login-char-boot-tasks', 'register-boot-tasks', 'login-launcher', 'char-launcher'];
+const ENTRY = ['ro-stack', 'restart-map', 'restart-group', 'cutover-login-char-boot-tasks', 'register-boot-tasks', 'login-launcher', 'char-launcher', 'map-launcher'];
 const O = 'ops-lifecycle.ps1', D = 'deploy-211.ps1', R = 'rollback-211.ps1', S = 'runtime-scope.mjs', W = 'scripts/make-web-manifest.mjs';
 const PROBE = '$probe=Get-OpsLifecycleDryRunFindings;$blockers+=$probe.blockers;$uncertain+=$probe.uncertain';
 const LOOKAHEAD = "\\.ps1(?=[\"''\\s]|$)'"; // as written in ops-lifecycle.ps1 Get-OpsLifecycleJobs
 // equivalent: the reason the public CLI cannot tell it apart (counter-proof: scripts run by the REPORT's M70 section).
 const mutations = [
-  ...ENTRY.map(name => ({ name: `O-entry-drop-${name}`, file: O, from: LIST, to: LIST.replace(`'${name}',`, '').replace(`,'${name}'`, '') })),
+  ...ENTRY.map(name => ({ name: `O-entry-drop-${name}`, file: O, from: NOT_ENTRY, to: `${NOT_ENTRY} -and $_ -ne '${name}.ps1'` })),
   { name: 'O-lock-path', file: O, from: "'.local\\ro-stack\\lifecycle.lock'", to: "'.local\\ro-stack\\lifecycle.lock.mutant'" },
   { name: 'O-worker-share-readwrite', file: O, from: "'OpenOrCreate','ReadWrite','None')}", to: "'OpenOrCreate','ReadWrite','ReadWrite')}" },
   { name: 'O-worker-open-no-create', file: O, from: "[IO.File]::Open((Get-OpsLifecycleLockPath),'OpenOrCreate'", to: "[IO.File]::Open((Get-OpsLifecycleLockPath),'Open'" },
@@ -149,6 +152,14 @@ const mutations = [
   { name: 'N-unreadable-reread-filter-inverted', file: O, from: 'Where-Object{-not $_.CommandLine}', to: 'Where-Object{$_.CommandLine}' },
   { name: 'N-unreadable-block-deleted', file: O, from: '      $jobs.running+="$($p.Name) pid=$($p.ProcessId) command line unreadable";continue\n', to: '' },
   { name: 'N-cmd-read-deleted', file: O, from: '$cmd=[string]$p.CommandLine', to: "$cmd=''" },
+  // R2 (Grok #337): entry scripts derived from the registry; notEntry (dot-sourced libraries) excluded.
+  { name: 'R2-derive-hardcoded', file: O, from: DERIVE, to: LIST },
+  { name: 'R2-registry-read-deleted', file: O, from: "$OpsLifecycleRegistry=[IO.File]::ReadAllText((Join-Path $PSScriptRoot 'ops-lifecycle-scripts.json'))|ConvertFrom-Json", to: '$OpsLifecycleRegistry=$null' },
+  { name: 'R2-notentry-read-deleted', file: O, from: '$OpsLifecycleNotEntry=@($OpsLifecycleRegistry.notEntry.PSObject.Properties|ForEach-Object{$_.Name})', to: '$OpsLifecycleNotEntry=@()' },
+  { name: 'R2-notentry-filter-deleted', file: O, from: `|Where-Object{${NOT_ENTRY}}`, to: '' },
+  { name: 'R2-notentry-filter-inverted', file: O, from: NOT_ENTRY, to: '$_ -in $OpsLifecycleNotEntry' },
+  { name: 'R2-ps1-strip-deleted', file: O, from: "|ForEach-Object{$_ -replace '\\.ps1$',''}", to: '' },
+  { name: 'R2-ps1-strip-regex-dot-dropped', file: O, from: "'\\.ps1$',''", to: "'ps1$$',''" }, // $$: String.replace pattern for a literal $
 ];
 
 const logDir = path.resolve(process.argv[2] || 'mutants-ops-lifecycle');

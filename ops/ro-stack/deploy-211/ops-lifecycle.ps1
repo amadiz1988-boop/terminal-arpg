@@ -2,7 +2,11 @@
 # runs. A lifecycle job that is already running dot-sources some of them later (ro-stack stop, the restart-group worker,
 # launchers at start), so the swap must not overlap one. Same lock, same FileShare None as restart-map.ps1:48,
 # restart-group.ps1:163 and cutover-login-char-boot-tasks.ps1:227. Callers define $ProductionRoot and $opsRoot.
-$OpsLifecycleEntryScripts=@('ro-stack','restart-map','restart-group','cutover-login-char-boot-tasks','register-boot-tasks','login-launcher','char-launcher')
+# (b) entry scripts come from ops-lifecycle-scripts.json, the one list: every registered script except the ones marked
+# notEntry there (dot-sourced libraries, each with its reason). Launchers are entries; Get-OpsLifecycleJobs tells resident ones.
+$OpsLifecycleRegistry=[IO.File]::ReadAllText((Join-Path $PSScriptRoot 'ops-lifecycle-scripts.json'))|ConvertFrom-Json
+$OpsLifecycleNotEntry=@($OpsLifecycleRegistry.notEntry.PSObject.Properties|ForEach-Object{$_.Name})
+$OpsLifecycleEntryScripts=@($OpsLifecycleRegistry.scripts|Where-Object{$_ -notin $OpsLifecycleNotEntry}|ForEach-Object{$_ -replace '\.ps1$',''})
 function Get-OpsLifecycleLockPath{Join-Path $ProductionRoot '.local\ro-stack\lifecycle.lock'}
 function Open-OpsLifecycleLock{[IO.File]::Open((Get-OpsLifecycleLockPath),'OpenOrCreate','ReadWrite','None')}
 function Get-OpsLifecycleLockBusy{
