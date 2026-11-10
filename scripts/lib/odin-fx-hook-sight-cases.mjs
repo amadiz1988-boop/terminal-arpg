@@ -424,6 +424,26 @@ export function registerHookSightCases(behavior) {
     h.step(1); h.step(1);
     assert.equal(c.draws.length, 1, 'a hold of the last visit is not placed on this one');
   });
+  // (d), a new map: the tick's query took the change, so the frame frees nothing and the engine's leaveMap sorts the list. A sight hold carries its visit, whose name is the map's (odin-fx-engine.mjs mapOf).
+  behavior('FX hook production page: an effect placed from inside the lane\'s tick on a new map stays, the last map\'s goes', async mount => {
+    const ref = { place: false };
+    const { h, c, lane } = sightPage(mount, { sightFrame: () => {
+      if (!ref.place) return;
+      ref.place = false; ref.lane.map = 'prt_fild09';
+      ref.made = ref.h.eye.effect(801, 20, ref.h.now(), false, persistent(ref.h));
+    } });
+    Object.assign(ref, { h, lane });
+    assert.equal(h.eye.effect(801, 20, h.now(), false, persistent(h)).count, 1);
+    await settled(); h.step(1);
+    assert.equal(c.draws.length, 1);
+    ref.place = true;
+    h.step(1);
+    assert.equal(ref.made.count, 1, 'placed on the new map');
+    assert.equal(h.stats().active, 1, 'the last map\'s effect is gone, the new one stays');
+    const before = c.draws.length;
+    await settled(); h.step(1);
+    assert.equal(c.draws.length - before, 1, 'and only the new one draws');
+  });
   // (e) A lane that closes is #610's freeSight too: what stood on it goes, numbers and effects alike. The sound keeps RBL's rule.
   behavior('FX hook production page: a lane that closes frees its effects, a sound already waiting still plays, and closing the eye still silences', async mount => {
     let open = true;

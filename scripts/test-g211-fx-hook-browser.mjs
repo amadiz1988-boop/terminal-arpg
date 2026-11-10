@@ -10,7 +10,7 @@ import { chromium } from 'playwright';
 import { classify, ENVIRONMENT_CHILDREN, HOOK_INPUTS, HOOK_MUTANTS, runControl, runMutants } from './lib/odin-fx-hook-mutants.mjs';
 import { missingInputs, scopeDecision } from './lib/mutation-scope.mjs';
 
-const SCRIPTS = ['odin-fx-data.generated.js', 'odin-fx-gl.mjs', 'odin-fx-engine.mjs', 'odin-eye-post.js', 'odin-eye-damage.js', 'odin-eye-text.js', 'odin-eye.js'];
+const SCRIPTS = ['odin-ground.js', 'odin-fx-data.generated.js', 'odin-fx-gl.mjs', 'odin-fx-engine.mjs', 'odin-eye-post.js', 'odin-eye-damage.js', 'odin-eye-text.js', 'odin-eye.js'];
 const WAIT = { timeout: 30000 };
 const CELL = 6, ZOOM = 2;
 const THROTTLE = Number(process.env.G211_FX_HOOK_CPU_THROTTLE) || 1;

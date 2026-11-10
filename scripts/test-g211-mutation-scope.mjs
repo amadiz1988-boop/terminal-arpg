@@ -1,12 +1,12 @@
 // scripts/lib/mutation-scope.mjs on a real git repository: a pull request skips a mutation table only with proof that it touched none of its inputs; anything short of proof runs the table.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { gitIn, missingInputs, scopeDecision } from './lib/mutation-scope.mjs';
+import { gitIn, missingInputs, RECORD_HOOK, scopeDecision } from './lib/mutation-scope.mjs';
 import { HOOK_INPUTS } from './lib/odin-fx-hook-mutants.mjs';
 
 const folders = [];
@@ -142,6 +142,21 @@ describe('the input list', () => {
     const files = ['ops/a.js', 'scripts/b.mjs'];
     assert.deepEqual(missingInputs({ loaded: files.map(loaded), inputs: [], root }), files);
     assert.deepEqual(missingInputs({ loaded: files.map(loaded), inputs: files, root }), []);
+  });
+  // Review R3 MINOR-3 (s-record-no-readfile, s-record-no-loader, s-record-nothing-written): the recorder itself, in a real child.
+  it('the recorder writes what a child loaded, through the module loader and through readFileSync', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'g211-record-'));
+    folders.push(dir);
+    writeFileSync(join(dir, 'b.mjs'), 'export const b = 1;\n');
+    writeFileSync(join(dir, 'c.txt'), 'c\n');
+    writeFileSync(join(dir, 'a.mjs'), "import fs from 'node:fs';\nimport './b.mjs';\nfs.readFileSync(new URL('./c.txt', import.meta.url), 'utf8');\n");
+    const log = join(dir, 'loaded.txt');
+    const child = spawnSync(process.execPath, ['--import', `data:text/javascript,${encodeURIComponent(RECORD_HOOK)}`, join(dir, 'a.mjs')],
+      { encoding: 'utf8', windowsHide: true, timeout: 60000, env: { ...process.env, G211_LOADED_FILES: log } });
+    assert.equal(child.status, 0, child.stderr);
+    const seen = readFileSync(log, 'utf8').split('\n').filter(Boolean).map(item => item.replaceAll('\\', '/'));
+    assert.ok(seen.some(item => item.startsWith('file:') && item.endsWith('/b.mjs')), `the module loader was recorded: ${seen}`);
+    assert.ok(seen.some(item => !item.startsWith('file:') && item.endsWith('/c.txt')), `readFileSync was recorded: ${seen}`);
   });
   it('the FX-HOOK list names only files that are in the repository, once each', () => {
     const repoRoot = fileURLToPath(new URL('../', import.meta.url));
