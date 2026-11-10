@@ -73,9 +73,12 @@ export function lookTo(entity, toX, toY, fromX, fromY) {
   else { entity.dir = dir; entity.headDir = 0; }
 }
 // A walk starts from the server's own start, however far the entity was (D4; RBL EntityWalk.js:345 snaps beyond 16 cells, and with no path to re-plan we always do).
-function walk(entity, fx, fy, tx, ty, t0, at) {
+function walk(entity, fx, fy, tx, ty, t0, at, spd) {
   // RBL EntityWalk.js:251-253,:397-399: a new route starts its distance over, one taken mid-walk keeps it.
   const before = entity.walk ? position(entity, at) : null;
+  // RBL Entity.js:337-339: every walking packet writes walk.speed, before MoveData walks (PacketStructure.js:4756 reads speed first); Native mv.spd
+  // (clif_sight.inc:255). The walk so far was at the old speed; no spd (older Native, the own PLAYERMOVE) keeps it; not positive, as in.spd, is ignored.
+  if (Number.isSafeInteger(spd) && spd > 0) entity.spd = spd;
   entity.x = fx; entity.y = fy;
   // RBL EntityWalk.js:449-462: mobs fast-forward at most one cell on entry.
   const start = entity.kd === 'mob' ? Math.max(t0, at - entity.spd) : t0;
@@ -165,7 +168,7 @@ export function createEntityStore() {
     if (!entity) return [];
     switch (event.e) {
       case 'out': vanish(entity, event); break;
-      case 'mv': walk(entity, event.fx, event.fy, event.tx, event.ty, event.t0, event.at); break;
+      case 'mv': walk(entity, event.fx, event.fy, event.tx, event.ty, event.t0, event.at, event.spd); break;
       case 'stop': entity.x = event.x; entity.y = event.y; entity.walk = null; entity.standAt = event.at; break;
       case 'hp': entity.hp = event.hp; entity.mhp = event.mhp; break;
       case 'look': entity.look = [...event.look]; break;

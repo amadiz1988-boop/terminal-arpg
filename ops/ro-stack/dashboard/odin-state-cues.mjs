@@ -11,14 +11,15 @@
 //             attackSpeedOf(id): the attacker's attack_speed the caller keeps (default Entity.prototype 300, Renderer/Entity/Entity.js:771) }
 //
 // in for a known entity (Entity.js:119-120 onEntitySpam: the entity exists, so only entity.set(pkt) runs and then aura.load, :285):
-//   kept      statuses, loops, guards, flags (Camouflage ...), vals, aura (Aura.isLoaded); virtue and its tint too, only because Native's
-//             in has no virtue field (N4, clif_sight.inc:151; Legacy writes it from the entry packet through the setter, Entity.js:756)
+//   kept      statuses, loops, guards, flags (Camouflage ...), vals, aura (Aura.isLoaded)
 //   replayed  body, health, effect/opt go through the setter transition from prev (thaw sound, tint, attachments),
+//             virtue: in.virtue (N4, Native clif_sight.inc:151) is the whole opt3 mask, written through the setter as Legacy does from the
+//             entry packet (PacketStructure.js:4774, Entity.js:756, EntityState.js:597-601); sc then toggles single bits of it (:91-105)
 //             lv (in.lv, or the caller's selfLv for the own character), the aura gate (EntityAura.js:66) against the kept flag
 //   pose      the setter's action / animation cues do not survive: set() starts with IDLE and the state field comes after bodyState in the
 //             packet (Renderer/Entity/Entity.js:234,315-323; PacketStructure.js:4664-4686), so in ends on the pose of st, play true
 //             (NEWENTRY / MOVEENTRY have no state field; Native sends st 0 for them, clif_sight.inc:244,258: REPORT deviation 10)
-//   absent    a field the packet lacks (N1: body, health; st; lv) is left alone
+//   absent    a field the packet lacks (N1: body, health; st; lv; virtue from a Native older than N4) is left alone
 // An entity not in the table starts from initialState().
 // act result: { state, cues, attackSpeed?: { id, value } }. attackSpeed is Legacy's srcEntity.attack_speed write (Entity.js:630); the
 // caller stores it and answers attackSpeedOf with it. Not modelled: a PC with a bow replaces attackMT by the arrow hit time (:661-663),
@@ -178,6 +179,7 @@ function enter(event, prev, context, tables, scope) {
   if (Number.isInteger(event.body)) cues.push(...bodyCues(next, event.body, tables, actor, assets));
   if (Number.isInteger(event.health)) cues.push(...healthCues(next, event.health, tables, actor, assets));
   if (Number.isInteger(event.opt)) cues.push(...applyEffect(next, event.opt, tables, actor, context, scope, true));
+  if (Number.isInteger(event.virtue)) cues.push(...virtueCues(next, event.virtue, tables, actor));
   const kept = cues.filter(cue => cue.kind !== 'action' && cue.kind !== 'animation');
   const pose = Number.isInteger(event.st) ? POSES[event.st] : undefined;
   if (pose) kept.push({ op: 'set', kind: 'action', actor, key: 'pose:action', action: pose, frame: 0, repeat: event.st !== 1, play: true, draw: true });
@@ -205,6 +207,14 @@ function virtueColor(mask, tables) {
     for (const [channel, value] of group.writes) color[channel] = value;
   }
   return color;
+}
+
+// The virtue setter (EntityState.js:118-185,597-601): every opt3 bit is kept, only the tint groups have a color; one place for in and sc.
+function virtueCues(next, mask, tables, actor) {
+  if (mask === next.virtue) return [];
+  next.virtue = mask;
+  next.layers.virtue = virtueColor(mask, tables);
+  return [layerCue(actor, 'virtue', next.layers.virtue)];
 }
 
 // Entity.js:1978 onEntityStatusChange (sc: id, type, on, optional ms and v1..v3).
@@ -239,12 +249,7 @@ function status(event, prev, context, tables, scope) {
   // opt3 tint
   if (sc.tint.includes(type)) {
     const bit = tables.virtue.statuses[type].bit;
-    const mask = truthy ? next.virtue | bit : next.virtue & ~bit;
-    if (mask !== next.virtue) {
-      next.virtue = mask;
-      next.layers.virtue = virtueColor(mask, tables);
-      cues.push(layerCue(actor, 'virtue', next.layers.virtue));
-    }
+    cues.push(...virtueCues(next, truthy ? next.virtue | bit : next.virtue & ~bit, tables, actor));
   }
   // camouflage / stealth field / shadow form: val is only read as true / false (PLAN 1.9), so on decides
   if (has(sc.truthOnly, type)) {

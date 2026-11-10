@@ -442,3 +442,110 @@ test('R5 nativeLost resets when the Native epoch changes within one open eye', (
   assert.equal(t.ingest(base('e2', 2), 2000), true);
   assert.equal(t.view(2100).nativeLost, 2, 'new epoch must not inherit the old high-water mark');
 });
+
+// N5 (G8L-211 odin-n45-web): Native mv carries spd (clif_sight.inc:255, the original unit_walking packet's speed). Legacy writes it on every
+// walking packet (Renderer/Entity/Entity.js:337-339 `this.walk.speed = unit.speed`), before MoveData walks (PacketStructure.js:4756 reads
+// speed first; Entity.js:371-390). Expected positions: cells x speed (EntityWalk.js:24-25 diagonal 1.414), literals below.
+const at = (store, id, t) => store.values(t).find(e => e.id === id) ?? {}; // a missing entity fails an assertion, not a TypeError
+const mv = (extra = {}) => ({ e: 'mv', id: 2, fx: 0, fy: 0, tx: 4, ty: 0, t0: 1000, at: 1000, ...extra });
+
+test('N5 mv.spd: a mv moves at its own speed, every later mv writes it again, and one without spd keeps the last one', () => {
+  const store = populated();
+  applySightEvent(store, mv({ spd: 200 }));
+  assert.equal(store.get(2).spd, 200);
+  assert.equal(at(store, 2, 1200).x, 1, '200 ms a cell, not in.spd 100');
+  assert.equal(at(store, 2, 1400).x, 2);
+  assert.deepEqual([at(store, 2, 1799).walking, at(store, 2, 1800).walking, at(store, 2, 1800).x], [true, false, 4]);
+  applySightEvent(store, mv({ t0: 2000, at: 2000 }));
+  assert.equal(store.get(2).spd, 200, 'older Native / own PLAYERMOVE: no spd, the old speed');
+  assert.equal(at(store, 2, 2200).x, 1);
+  applySightEvent(store, mv({ t0: 3000, at: 3000, spd: 50 }));
+  assert.equal(at(store, 2, 3100).x, 2);
+  applySightEvent(store, mv({ t0: 4000, at: 4000, tx: 2, ty: 2, spd: 200 }));
+  assert.ok(Math.abs(at(store, 2, 4282.8).x - 1) < 1e-9, 'diagonal: (2 + 2 x 0.414) x 200 = 565.6 ms');
+  assert.equal(store.diagnostics.rejected, 0);
+});
+
+test('N5 mv.spd through the real sight session: the wire mv changes the speed the scene is drawn at', () => {
+  const t = createSightSession({ timeline: createTimeline({ delayMs: 0 }) });
+  t.applyState({ eye: { on: true } });
+  assert.equal(t.ingest(base(), 1000), true);
+  const ev = [unit(), { e: 'mv', id: 2, fx: 0, fy: 0, tx: 4, ty: 0, t0: 1000, at: 1000, spd: 400 }];
+  assert.equal(t.ingest({ v: 1, t: 'sight', cid: 99, aid: 8, epoch: 'a', k: 'ev', ss: 1, ts: 1000, ev }, 1000), true);
+  const v = t.view(1800);
+  assert.equal(v.diagnostics.rejected, 0);
+  assert.equal(v.entities.find(e => e.id === 2)?.x, 2, '800 ms at 400 ms a cell');
+});
+
+for (const spd of [0, -1, 1.5, NaN, Infinity, -Infinity, '200', null, true, 2 ** 53, {}, undefined]) {
+  test(`N5 mv.spd ${typeof spd === 'object' && spd !== null ? '{}' : String(spd)} is not a speed: the mv still walks, at the old speed (in.spd rule)`, () => {
+    const store = populated();
+    applySightEvent(store, mv({ spd }));
+    assert.equal(store.diagnostics.rejected, 0, 'the mv itself is kept');
+    assert.equal(store.get(2).spd, 100);
+    assert.equal(at(store, 2, 1200).x, 2);
+  });
+}
+
+test('N5 mv.spd mid-walk: the distance so far is at the old speed, the new route and the one-cell catch-up at the new one (EntityWalk.js:247,251-253)', () => {
+  const store = populated();
+  applySightEvent(store, mv());
+  applySightEvent(store, mv({ fx: 2, tx: 6, t0: 1200, at: 1200, spd: 400 }));
+  assert.equal(at(store, 2, 1200).walked, 2, '200 ms at 100 ms a cell');
+  assert.deepEqual([at(store, 2, 1600).x, at(store, 2, 1600).walked], [3, 3]);
+  const late = populated();
+  applySightEvent(late, mv({ at: 1300, spd: 200 }));
+  assert.equal(at(late, 2, 1300).x, 1, 'a mob catches up one new cell: start max(1000, 1300 - 200)');
+});
+
+test('N5 mv.spd is O(1) on the hot path: one read of spd, no new property or object, no DOM read', () => {
+  const reads = new Map();
+  const counted = event => new Proxy(event, { get(target, key, receiver) { reads.set(key, (reads.get(key) ?? 0) + 1); return Reflect.get(target, key, receiver); } });
+  let dom = 0;
+  const trap = new Proxy({}, { get() { dom++; return undefined; }, has() { dom++; return false; } });
+  const saved = { document: globalThis.document, window: globalThis.window };
+  globalThis.document = trap; globalThis.window = trap;
+  try {
+    const objects = entity => new Set(Object.values(entity).filter(value => value !== null && typeof value === 'object'));
+    const run = (count, spd) => {
+      const store = populated();
+      for (let id = 3; id < 3 + count; id++) applySightEvent(store, unit(id));
+      applySightEvent(store, mv({ t0: 900, at: 900 })); // the first walk adds headDir whatever spd says (walk(), before N5)
+      const entity = store.get(2), keys = Object.keys(entity).join(), old = objects(entity);
+      reads.clear();
+      store.apply(counted(mv(spd === undefined ? {} : { spd })));
+      const fresh = [...objects(entity)].filter(value => !old.has(value));
+      return { spdReads: reads.get('spd') ?? 0, keys: Object.keys(entity).join() === keys, fresh: fresh.length, spd: typeof entity.spd };
+    };
+    for (const count of [0, 100]) {
+      assert.deepEqual(run(count, 200), { spdReads: 1, keys: true, fresh: 1, spd: 'number' }, `${count} other entities`);
+      assert.deepEqual(run(count, undefined), { spdReads: 1, keys: true, fresh: 1, spd: 'number' }, 'the walk record is the only object, with or without spd');
+    }
+    assert.equal(dom, 0);
+  } finally { Object.assign(globalThis, saved); }
+});
+
+test('a mv after the last walk ended starts its distance over; one taken mid-walk keeps it (RBL EntityWalk.js:251-253, walk.dist)', () => {
+  const store = populated();
+  applySightEvent(store, mv());
+  applySightEvent(store, mv({ fx: 4, tx: 6, t0: 1500, at: 1500 }));
+  assert.equal(at(store, 2, 1500).walked, 0, 'the first walk was over at 1400');
+  applySightEvent(store, mv({ fx: 5, tx: 8, t0: 1600, at: 1600 }));
+  assert.equal(at(store, 2, 1600).walked, 1, 'mid-walk: one cell so far');
+});
+
+test('every entity event for an id that is not in the scene is ignored without touching anyone (EntityManager.get fails)', () => {
+  const kinds = [
+    { e: 'mv', id: 99, fx: 0, fy: 0, tx: 4, ty: 0, t0: 1000, spd: 50 }, { e: 'stop', id: 99, x: 1, y: 1 }, { e: 'out', id: 99, why: 1 },
+    { e: 'hp', id: 99, hp: 1, mhp: 2 }, { e: 'look', id: 99, look: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] }, { e: 'cast', s: 99, t: 2, x: 0, y: 0, sk: 1, ms: 1, el: 0 },
+    { e: 'cancel', id: 99 }, { e: 'use', s: 99, t: 98, sk: 28, val: 1, ok: 1 }, { e: 'gnd', s: 99, sk: 1, lv: 1, x: 0, y: 0 },
+    { e: 'opt', id: 99, body: 1, health: 1, effect: 1 }, { e: 'sc', id: 99, type: 5, on: 1 }, { e: 'fx', id: 99, ef: 1 }, { e: 'emo', id: 99, emo: 1 }];
+  const scene = store => JSON.stringify(store.values(1000), (key, value) => (value instanceof Map ? [...value] : key === 'identity' ? undefined : value));
+  for (const event of kinds) {
+    const store = populated();
+    const before = scene(store);
+    assert.doesNotThrow(() => assert.deepEqual(store.apply({ at: 1000, ...event }), []), event.e);
+    assert.equal(scene(store), before, event.e);
+    assert.equal(store.diagnostics.rejected, 0, event.e);
+  }
+});
