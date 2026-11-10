@@ -327,16 +327,10 @@
       if (st.fx) st.fx.style.clipPath = st.damage.style.clipPath;
       return true;
     }
-    const { prepareDamage, projectDamage, keepDamage, syncSight, hideDamage, damageMask } = root.roOdinEyeDamage.create({
+    const { prepareDamage, projectDamage, syncSight, placeEffect, syncFxMap, fxProject, hideDamage, damageMask } = root.roOdinEyeDamage.create({
       doc, log, st, CELL, ZM, FEET, GROUND_CELL: 35 / ZM, safe, source, visible,
     });
-    const fx = root.roOdinFxEngine?.create({ ...options.fx, now, makeCanvas, selfId: source.selfId, cell: CELL,
-      project: (entity, offset, held) => {
-        const p = projectDamage(held ?? entity, offset);
-        if (!p) return p;
-        const kept = p.held; let copy; // Read only at spawn, with no hold yet; an attached effect asks every frame and never takes a copy. Every instance of one hit reads the same copy: one anchor (engine onCue).
-        return { x: p.x / ZM, y: p.y / ZM, get held() { return copy ??= keepDamage(kept); } };
-      },
+    const fx = root.roOdinFxEngine?.create({ ...options.fx, now, makeCanvas, selfId: source.selfId, cell: CELL, project: fxProject,
       playEffect: (wav, tick, valid) => options.playEffect?.(wav, tick, () => st.opened && visible() && valid()),
     });
     // #log 遮罩：靜態碎片遮罩 ∪ 震波前沿外圈；崩解中前沿往外推、復原時往內收。
@@ -607,7 +601,7 @@
     function visible() { return doc.visibilityState !== 'hidden' && st.layout.w > 0 && st.layout.h > 0; } // No layout read in frames or cues (RBL's render path reads no DOM).
     function laidOut() { measure(); return visible(); } // Only opening, ResizeObserver, visibilitychange and a kill line read layout.
     function settleShards() { for (const s of st.field.shards) s.broken = s.rev; st.t0 = now() - st.field.collapseMs - DUR; motionAt = now(); motionValue = motionEnd(); motionRate = 1; }
-    function freeSight() { safe(options.clearDamage); try { if (fx?.stats().enabled) { fx.clear(); fx.preload(); } } catch (error) { fxFault(fx.fail, error); } } // MapRenderer.js:238-240 Damage.free, EffectManager.free. The eye stays open, so the engine gets ready again; one a fault halted stays off until the eye next opens or resumes.
+    function freeSight() { safe(options.clearDamage); try { if (fx?.stats().enabled) { fx.free(); fx.preload(); } } catch (error) { fxFault(fx.fail, error); } } // MapRenderer.js:238-240 Damage.free, EffectManager.free (a sound already waiting still plays, :735). The eye stays open, so the engine gets ready again; one a fault halted stays off until the eye next opens or resumes.
     function pause() {
       st.sightAt = null;
       resetDamageWindow();
@@ -645,7 +639,7 @@
       paintButton(th);
       applyMask(t);
       if (st.opened) {
-        try { fx?.update(t, st.layout.w / ZM, st.layout.h / ZM); fx?.draw(true); fx?.draw(false); } catch (error) { fxFault(fx.fail, error); }
+        try { syncFxMap(fx); fx?.update(t, st.layout.w / ZM, st.layout.h / ZM); fx?.draw(true); fx?.draw(false); } catch (error) { fxFault(fx.fail, error); }
       }
       drawUnder(t, th);
       drawOver(t, th);
@@ -787,7 +781,8 @@
         && (!options.timeline || Date.parse(cue.occurredAt) + (timeline?.offset() ?? 0) >= damageSince),
       projectDamage,
       onCombatCue: cue => { try { if (st.opened && visible() && !st.destroyed) fx?.onCue(cue); } catch (error) { fxFault(fx.cueFailed, error); } },
-      effect: (id, entity, tick = now(), related = false) => st.opened && visible() && !st.destroyed ? fx?.spawn(id, entity, tick, related) ?? 0 : 0,
+      effect: (id, entity, tick = now(), related = false, last) => placeEffect(fx, id, entity, tick, related, last),
+      stop: token => fx?.stop(token) ?? 0,
       fxStats: () => fx?.stats() ?? { enabled: false, active: 0, dropped: 0 },
       state: () => ({ open: st.opened || st.wanted, phase: st.closeAt !== null ? 'closing' : st.opened ? 'open' : 'closed', running: st.frame !== null, observing: st.observer !== null, revealRatio: st.field?.revealRatio ?? 0, taken: st.taken.length, frames: st.frames }),
       field: () => st.field,

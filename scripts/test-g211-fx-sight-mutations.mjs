@@ -45,7 +45,7 @@ const SIGHTHOLD = 'if (held.map !== sightMap) return null;';
 const SEEN = 'const seen = sightSelf ? sightEntity(id) : null;';
 const ANSWER = 'if (seen) return answerSight((seen.x - sightX) * SIGHT_X, (seen.y - sightY) * SIGHT_Y, position, holdOf(seen));';
 const FRAMEFREE = 'if (syncSight(true) && st.opened) freeSight();';
-const FREEFX = 'try { if (fx?.stats().enabled) { fx.clear(); fx.preload(); } } catch (error) { fxFault(fx.fail, error); }';
+const FREEFX = 'try { if (fx?.stats().enabled) { fx.free(); fx.preload(); } } catch (error) { fxFault(fx.fail, error); }';
 const MOUNTLINE = '  sightFrame: t => globalThis.roOdinSight?.tick(t),\n  sight: t => globalThis.roOdinSight?.view(t),\n';
 const KEEPSELF = 'else if (finite(selfId) && id === Number(selfId)) p = self;';
 const MONSTER = 'if ((record = live.monsters?.find?.((e) => Number(e.id) === id))) key = `monster:${id}`;';
@@ -161,8 +161,8 @@ export const MUTANTS = [
   ['project: sight hold y without the scale', DAMAGE, 'held.y - sightY * SIGHT_Y', 'held.y - sightY'],
   ['project: entity without self', DAMAGE, SEEN, 'const seen = sightEntity(id);'],
   ['project: self test inverted', DAMAGE, SEEN, 'const seen = sightSelf ? null : sightEntity(id);'],
-  ['project: x not relative', DAMAGE, '(seen.x - sightX)', '(seen.x)'],
-  ['project: y not relative', DAMAGE, '(seen.y - sightY)', '(seen.y)'],
+  ['project: x not relative', DAMAGE, 'answerSight((seen.x - sightX)', 'answerSight((seen.x)'],
+  ['project: y not relative', DAMAGE, '(seen.y - sightY) * SIGHT_Y, position', '(seen.y) * SIGHT_Y, position'],
   // The old path: judgements of the same function, behaviour unchanged.
   ['old: delete no-live guard', DAMAGE, 'if (!live) return null;', ''],
   ['old: delete no-self guard', DAMAGE, 'if (!self) return null;', ''],
@@ -187,10 +187,10 @@ export const MUTANTS = [
   ['eye: any lane answer opens it', EYE, 'safe(options.sightActive) === true) ? t', 'safe(options.sightActive) !== false) ? t'],
   ['eye: pause keeps the clock', EYE, 'function pause() {\n      st.sightAt = null;', 'function pause() {'],
   ['eye: close keeps the clock', EYE, 'function close() {\n      fx?.clear();\n      st.sightAt = null;', 'function close() {\n      fx?.clear();'],
-  ['eye: wrapper unguarded', EYE, WRAP, ''],
-  ['eye: spawn takes the moving hold', EYE, 'get held() { return copy ??= keepDamage(kept); }', 'get held() { return kept; }'],
-  ['eye: a copy per instance', EYE, 'copy ??= keepDamage(kept)', 'keepDamage(kept)'],
-  ['eye: a copy per project', EYE, 'get held() { return copy ??= keepDamage(kept); }', 'held: kept && keepDamage(kept)'],
+  ['eye: wrapper unguarded', DAMAGE, WRAP, ''],
+  ['eye: spawn takes the moving hold', DAMAGE, 'get held() { return copy ??= keepDamage(kept); }', 'get held() { return kept; }'],
+  ['eye: a copy per instance', DAMAGE, 'copy ??= keepDamage(kept)', 'keepDamage(kept)'],
+  ['eye: a copy per project', DAMAGE, 'get held() { return copy ??= keepDamage(kept); }', 'held: kept && keepDamage(kept)'],
   ['eye: frame frees nothing', EYE, FRAMEFREE, ''],
   ['eye: frame reads before the tick', EYE, "if (options.sightFrame) { try { options.sightFrame(t); } catch { /* The lane never stops the eye's own frame. */ } }\n      if (syncSight(true) && st.opened) freeSight();", "if (syncSight(true) && st.opened) freeSight();\n      if (options.sightFrame) { try { options.sightFrame(t); } catch { /* The lane never stops the eye's own frame. */ } }"],
   ['eye: frame always frees', EYE, FRAMEFREE, 'if (st.opened) freeSight();'],
@@ -202,9 +202,9 @@ export const MUTANTS = [
   ['eye: numbers not cleared', EYE, 'safe(options.clearDamage); try { if (fx?.stats()', 'try { if (fx?.stats()'],
   ['eye: clearDamage unguarded', EYE, 'safe(options.clearDamage); try { if (fx?.stats()', 'options.clearDamage?.(); try { if (fx?.stats()'],
   ['eye: a halted engine restarts', EYE, 'if (fx?.stats().enabled) {', 'if (fx) {'],
-  ['eye: effects not cleared', EYE, ' fx.clear(); fx.preload(); ', ' fx.preload(); '],
-  ['eye: engine left unready', EYE, ' fx.clear(); fx.preload(); ', ' fx.clear(); '],
-  ['eye: a fault while freeing stops the frame', EYE, FREEFX, 'if (fx?.stats().enabled) { fx.clear(); fx.preload(); }'],
+  ['eye: effects not cleared', EYE, ' fx.free(); fx.preload(); ', ' fx.preload(); '],
+  ['eye: engine left unready', EYE, ' fx.free(); fx.preload(); ', ' fx.free(); '],
+  ['eye: a fault while freeing stops the frame', EYE, FREEFX, 'if (fx?.stats().enabled) { fx.free(); fx.preload(); }'],
   ['app: lane object required', APP, MOUNTLINE, '  sightFrame: t => globalThis.roOdinSight?.tick(t),\n  sight: t => globalThis.roOdinSight.view(t),\n'],
   ['delete call site', APP, MOUNTLINE, '  sightFrame: t => globalThis.roOdinSight?.tick(t),\n'],
   ['app: wrong clock', APP, MOUNTLINE, '  sightFrame: t => globalThis.roOdinSight?.tick(t),\n  sight: () => globalThis.roOdinSight?.view(),\n'],
