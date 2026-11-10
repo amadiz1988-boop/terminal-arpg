@@ -14,7 +14,7 @@ import {parseArgs} from 'node:util';
 
 export const MAX_BYTES = 8192, WIDTH = 88, HEIGHT = 56, QUALITY = 70;
 export const THUMB_DIR = 'npcs/thumbs/';
-export const MANIFESTS = ['npcs/draconia-manifest.json', 'npcs/draconia-manifest-r4.json', 'npcs/lobby-batch25-manifest.json', 'npcs/lobby-batch2-manifest.json', 'npcs/lobby-lucky-gods-manifest.json', 'npcs/lobby-heroes-manifest.json'];
+export const MANIFESTS = ['npcs/draconia-manifest.json', 'npcs/draconia-manifest-r4.json', 'npcs/lobby-batch25-manifest.json', 'npcs/lobby-batch2-manifest.json', 'npcs/lobby-lucky-gods-manifest.json', 'npcs/lobby-heroes-manifest.json', 'npcs/lobby-xian-manifest-r2.json', 'npcs/lobby-guifei-manifest.json'];
 const REPO = fileURLToPath(new URL('..', import.meta.url));
 const RECORD = 'docs/project-control/world-tree-auction-v1-private-assets.json';
 const LAYOUT = 'ops/ro-stack/dashboard/lobby-showcase-layout.json';

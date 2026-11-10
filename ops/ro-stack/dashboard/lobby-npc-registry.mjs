@@ -5,7 +5,7 @@
 // background music follows the map, not the lobby).
 //   Seven sins: read at run time from /api/auction/assets/manifest.json (same path as
 //     poc/auction-v1/app.js). Video, poster, timeline, weekday and focus come from the manifest (the user's asset, never edited);
-//     film-stage plays them as ambient 'full-loop' (native 8 s loop, a click calls shock()). Framing is focusMode 'subject': where the
+//     film-stage plays them as ambient 'full-loop' (native loop of the file's own length, a click calls shock()). A sin's own timeline wins over the manifest's shared one, which old sins fall back on. Framing is focusMode 'subject': where the
 //     character is (face rectangle per segment, centred by its middle; the file also holds the body box, which nothing reads yet) comes from our own
 //     lobby-showcase-layout.json keyed by sin id, and is held in the middle of the cover-fitted frame; a sin the layout does not list (or no layout) falls back to the focus points alone.
 //     The optional shockCutout in that same layout entry is the transparent shock frame film-stage lays over the UI during the shock segment.
@@ -95,6 +95,23 @@ async function captureHeroes({includeHeroes = false, start = false} = {}) {
   const heroes = includeHeroes ? await (heroLoad ?? loadHeroes()).promise : null;
   return {heroes: heroes ?? settledHeroes, heroLoad, ready: heroLoad && !heroLoad.settled ? heroLoad.promise : null};
 }
+// 楊貴妃's manifest is optional and is never awaited on the shared path: each public entry captures it once (a failure is null) and hands that on; only a choice of her, or a complete list, waits for the answer.
+const GUIFEI = 'guifei:v1';
+let guifeiRequest = null;
+function loadGuifei() {
+  const promise = loadOptionalJson('lobby-guifei', 'npcs/lobby-guifei-manifest.json');
+  if (guifeiRequest?.promise !== promise) {
+    const request = {promise, settled: false};
+    guifeiRequest = request;
+    void promise.then(value => { request.value = value; request.settled = true; });
+  }
+  return guifeiRequest;
+}
+async function captureGuifei({start = false, wait = false} = {}) {
+  const request = start || wait ? loadGuifei() : guifeiRequest;
+  const guifei = wait ? await request.promise : request?.settled ? request.value : null;
+  return {guifei, guifeiReady: request && !request.settled ? request.promise : null};
+}
 
 export const SHOCK_CLICK_COOLDOWN_MS = 5000;
 let lastShockEnd = -Infinity;
@@ -132,6 +149,7 @@ function bindShock(scene, handle, policy) {
 }
 const releaseVideo = video => { video.pause(); video.removeAttribute('src'); video.load(); video.remove?.(); };
 
+const isRgb = v => Array.isArray(v) && v.length === 3 && v.every(n => finite(n) && n >= 0 && n <= 255);
 const isRegion = v => Array.isArray(v) && v.length === 4 && v.every(n => finite(n) && n >= 0 && n <= 1) && v[0] < v[2] && v[1] < v[3];
 // The manifest's reactions with the layout's defaults filled in by position; one that is not a full valid {region, clip, startAt} is dropped alone.
 function reactionsOf(item, defaults, root) {
@@ -152,29 +170,34 @@ function filmShowcase(item, layout, kind, tl) {
   const subject = subjectOf(layout, item.id, kind === 'npc');
   if (subject === null) return null;
   const film = {id: item.id, src: ASSET_ROOT + item.video, poster: ASSET_ROOT + item.poster};
-  const timing = Object.freeze({shockAt: tl.shockAt, hitAt: tl.shockHit, shockEnd: tl.returnAt});
+  // idleEnd (optional) only narrows where a reaction is taken: a bad one is ignored, not the showcase, which still plays correctly on the checked shockAt.
+  const timing = Object.freeze({shockAt: tl.shockAt, hitAt: tl.shockHit, shockEnd: tl.returnAt, ...(finite(tl.idleEnd) && tl.idleEnd > 0 && tl.idleEnd <= tl.shockAt ? {idleEnd: tl.idleEnd} : {})});
   // Optional breakout cutout: a missing or malformed path means no overlay, not a dropped showcase.
   const id = item.id, cutoutPath = layout?.sins?.[id]?.shockCutout;
   const cutout = typeof cutoutPath === 'string' && SAFE_PATH.test(cutoutPath) ? {src: ASSET_ROOT + cutoutPath} : undefined;
   const reactions = reactionsOf(item, layout?.sins?.[id]?.reactions, ASSET_ROOT);
+  // Optional framing and colours of a portrait film: a malformed one means the default, not a dropped showcase.
+  const idlePan = finite(item.idlePan) && item.idlePan >= 0 && item.idlePan <= 1 ? item.idlePan : undefined;
+  const fxTheme = isRgb(item.fxTheme?.main) && isRgb(item.fxTheme?.accent) ? {main: [...item.fxTheme.main], accent: [...item.fxTheme.accent]} : undefined;
   return {id: item.id, kind, label: item.name, poster: film.poster,
     mount: async (scene, options = {}) => {
       const policy = playbackPolicy(options, timing), {onShockWindow} = options;
-      return bindShock(scene, filmStage(scene, {film, timing, ambient: 'full-loop', music: false, className: 'lobby', focus: {idle: item.idleFocus, shock: item.shockFocus}, ...(options.canShock ? {shockPolicy: policy.check} : {}), focusMode: 'subject', subject, reactions, onShockWindow, cutout}), policy);
+      return bindShock(scene, filmStage(scene, {film, timing, ambient: 'full-loop', music: false, className: 'lobby', focus: {idle: item.idleFocus, shock: item.shockFocus}, ...(options.canShock ? {shockPolicy: policy.check} : {}), idlePan, fxTheme, focusMode: 'subject', subject, reactions, onShockWindow, cutout}), policy);
     },
   };
 }
 function sinShowcases(manifest, layout) {
   const tl = manifest?.timeline, zone = manifest?.weekdayTimezone;
   if (!Array.isArray(manifest?.sins) || typeof zone !== 'string' || weekdayIn(zone) === null) return [];
-  if (!tl || ![tl.shockAt, tl.shockHit, tl.returnAt].every(finite) || !(tl.shockAt > 0 && tl.shockAt < tl.shockHit && tl.shockHit < tl.returnAt)) return [];
+  // A missing shared timeline is fine when each sin has its own (filmShowcase checks every one); a malformed one still drops all seven.
+  if (tl !== undefined && (!tl || ![tl.shockAt, tl.shockHit, tl.returnAt].every(finite) || !(tl.shockAt > 0 && tl.shockAt < tl.shockHit && tl.shockHit < tl.returnAt))) return [];
   const days = new Map();
   for (const sin of manifest.sins) days.set(sin?.weekday, days.has(sin?.weekday) ? null : sin);
   const shows = [];
   for (const [weekday, sin] of days) {
     if (!sin || !Number.isInteger(weekday) || weekday < 1 || weekday > 7 || typeof sin.name !== 'string' || !sin.name) continue;
     const id = typeof sin.id === 'string' && sin.id ? sin.id : 'sin-' + weekday;
-    const show = filmShowcase({...sin, id}, layout, 'sin', tl);
+    const show = filmShowcase({...sin, id}, layout, 'sin', sin.timeline === undefined ? tl : sin.timeline);
     if (show) shows.push({...show, weekday});
   }
   return shows.sort((a, b) => a.weekday - b.weekday);
@@ -242,14 +265,15 @@ function cultureGroups(layout) {
 }
 const cultureMemberIds = layout => cultureGroups(layout).flatMap(group => group.members);
 const heroMemberIds = layout => cultureGroups(layout).filter(group => group.id === 'heroes').flatMap(group => group.members);
-async function draconiaShowcases(layout, ids, heroes) {
+async function draconiaShowcases(layout, ids, heroes, guifei) {
   const base = await loadAuctionJson('draconia', 'npcs/draconia-manifest.json'), extra = await loadOptionalJson('draconia-r4', 'npcs/draconia-manifest-r4.json');
   const batch = await loadOptionalJson('lobby-batch25', 'npcs/lobby-batch25-manifest-r2.json'), batch2 = await loadOptionalJson('lobby-batch2', 'npcs/lobby-batch2-manifest.json');
   const lucky = await loadOptionalJson('lobby-lucky-gods', 'npcs/lobby-lucky-gods-manifest.json');
-  return npcShowcases(layout, ids, {base, extra, batch, batch2, lucky, heroes});
+  const xian = await loadOptionalJson('lobby-xian', 'npcs/lobby-xian-manifest-r2.json');
+  return npcShowcases(layout, ids, {base, extra, batch, batch2, lucky, heroes, xian, guifei});
 }
-function npcShowcases(layout, ids, {base, extra, batch, batch2, lucky, heroes}) {
-  const npcs = [...[base, extra].flatMap(manifest => Array.isArray(manifest?.npcs) ? manifest.npcs : []), ...[batch, batch2].flatMap(manifest => Array.isArray(manifest?.npcs) ? manifest.npcs : []), ...(Array.isArray(lucky?.npcs) ? lucky.npcs : []), ...(Array.isArray(heroes?.npcs) ? heroes.npcs : [])];
+function npcShowcases(layout, ids, {base, extra, batch, batch2, lucky, heroes, xian, guifei}) {
+  const npcs = [...[base, extra].flatMap(manifest => Array.isArray(manifest?.npcs) ? manifest.npcs : []), ...[batch, batch2].flatMap(manifest => Array.isArray(manifest?.npcs) ? manifest.npcs : []), ...(Array.isArray(lucky?.npcs) ? lucky.npcs : []), ...(Array.isArray(heroes?.npcs) ? heroes.npcs : []), ...(Array.isArray(xian?.npcs) ? xian.npcs : []), ...(Array.isArray(guifei?.npcs) ? guifei.npcs : [])];
   return ids.flatMap(id => {
     const entries = npcs.filter(item => canonicalId(item?.id) === id);
     // The layout's displayNames are the one place a player-facing name is set (the private manifests are never edited and carry the English working name).
@@ -267,31 +291,38 @@ function npcShowcases(layout, ids, {base, extra, batch, batch2, lucky, heroes}) 
 const version = show => ({id: show.id, label: show.label, ...(show.poster ? {poster: show.poster} : {}), ...(show.thumb ? {thumb: show.thumb} : {})});
 // First-layer names are categories; Dracolina is shown only, party matchmaking is not open yet.
 const GROUPS = Object.freeze({
-  draconia: async ({heroes}) => ({label: '美容', versions: (await draconiaShowcases(await loadLayout(), DRACONIA, heroes)).map(version)}),
-  dracolina: async ({heroes}) => ({label: '組隊（即將開放）', versions: (await draconiaShowcases(await loadLayout(), DRACOLINA, heroes)).map(version)}),
+  draconia: async ({heroes, guifei}) => ({label: '美容', versions: (await draconiaShowcases(await loadLayout(), DRACONIA, heroes, guifei)).map(version)}),
+  dracolina: async ({heroes, guifei}) => ({label: '組隊（即將開放）', versions: (await draconiaShowcases(await loadLayout(), DRACOLINA, heroes, guifei)).map(version)}),
   guardians: async options => {
     const groups = await buildGroups([{id: 'sins'}, {id: 'cultures'}], options);
     return {label: '守護神（即將開放）', groups, versions: groups.flatMap(group => group.versions)};
   },
   // One folder per culture; even a single character stays inside its folder.
-  cultures: async ({deferKafra = false, heroes, heroesReady}) => {
+  cultures: async ({deferKafra = false, heroes, heroesReady, guifei, guifeiReady}) => {
     const layout = await loadLayout();
-    const shows = new Map((await draconiaShowcases(layout, cultureMemberIds(layout), heroes)).map(show => [show.id, show]));
+    const shows = new Map((await draconiaShowcases(layout, cultureMemberIds(layout), heroes, guifei)).map(show => [show.id, show]));
     const build = (group, shows) => {
       const versions = group.members.filter(id => shows.has(id)).map(id => version(shows.get(id)));
       if (!versions.length) return [];
       return [{id: 'culture:' + group.id, label: group.label, versions}];
     };
+    // A folder with `ready` cannot be entered, so she waits in a row of her own beside her group and the group's others stay open. That row is what keeps a saved choice of her (pendingMembers); the next list has her in the group.
+    const guifeiFolder = group => {
+      if (!guifeiReady || !group.members.includes(GUIFEI)) return [];
+      const label = layout?.displayNames?.[GUIFEI];
+      const ready = guifeiReady.then(value => draconiaShowcases(layout, [GUIFEI], heroes, value)).then(items => ({label, versions: items.map(version)}));
+      return [{id: 'culture:' + group.id + '-guifei', label, versions: [], pending: true, pendingMembers: [GUIFEI], ready}];
+    };
     return (await Promise.all(cultureGroups(layout).map(async group => {
-      if (group.id !== 'heroes' || !heroesReady) return build(group, shows);
-      const ready = heroesReady.then(value => draconiaShowcases(layout, group.members, value)).then(items => build(group, new Map(items.map(show => [show.id, show])))[0] ?? null);
+      if (group.id !== 'heroes' || !heroesReady) return [...build(group, shows), ...guifeiFolder(group)];
+      const ready = heroesReady.then(value => draconiaShowcases(layout, group.members, value, guifei)).then(items => build(group, new Map(items.map(show => [show.id, show])))[0] ?? null);
       // Only this deferred folder may advance to its captured response; other builders keep the entry snapshot.
       return deferKafra ? [{id: 'culture:' + group.id, label: group.label, versions: [], pending: true, pendingMembers: group.members, ready}] : [await ready].filter(Boolean);
     }))).flat();
   },
   // The legacy sins (the auction's own weekday films) step aside once a culture group that names them (replaces: 'sins') has a member that loads.
-  sins: async ({heroes}) => {
-    const layout = await loadLayout(), shows = new Set((await draconiaShowcases(layout, cultureMemberIds(layout), heroes)).map(show => show.id));
+  sins: async ({heroes, guifei}) => {
+    const layout = await loadLayout(), shows = new Set((await draconiaShowcases(layout, cultureMemberIds(layout), heroes, guifei)).map(show => show.id));
     if (cultureGroups(layout).some(group => group.replaces === 'sins' && group.members.some(id => shows.has(id)))) return null;
     return {label: '七大罪', versions: sinShowcases(await loadSinManifest(), layout).map(version)};
   },
@@ -315,13 +346,15 @@ export async function listGroups(list = LOBBY_LIST, options = {}) {
   // Only folders that can hold heroes wait for the layout; standalone folders (valkyrie, merchant…) never depend on it.
   const mayHoldHeroes = list.some(group => group.id === 'guardians' || group.id === 'cultures');
   const wantsHeroes = mayHoldHeroes && heroMemberIds(await loadLayout()).length > 0;
+  const wantsGuifei = mayHoldHeroes && cultureMemberIds(await loadLayout()).includes(GUIFEI);
+  const {guifei, guifeiReady} = await captureGuifei({start: wantsGuifei, wait: wantsGuifei && !options.deferKafra});
   const captured = await captureHeroes({start: wantsHeroes});
   const heroLoad = !options.deferKafra && wantsHeroes ? captured.heroLoad : null;
   // Complete lists capture a value once; builders never consult the mutable request cache.
   if (heroLoad) await heroLoad.promise;
   const heroes = heroLoad?.settled ? heroLoad.value : captured.heroes;
   const heroesReady = heroLoad?.settled ? null : captured.ready;
-  return buildGroups(list, Object.freeze({...options, heroes, heroesReady}));
+  return buildGroups(list, Object.freeze({...options, heroes, heroesReady, guifei, guifeiReady}));
 }
 async function buildGroups(list, options) {
   const groups = [];
@@ -342,8 +375,9 @@ export async function pick(id, {now = new Date()} = {}) {
   id = canonicalId(id);
   const layout = await loadLayout();
   const {heroes} = await captureHeroes({includeHeroes: heroMemberIds(layout).includes(id === 'rotate' ? layout?.defaultShowcase : id)});
+  const {guifei} = await captureGuifei({wait: id === GUIFEI || id === 'rotate' && layout?.defaultShowcase === GUIFEI});
   const manifest = await loadSinManifest();
-  const sins = sinShowcases(manifest, layout), draconia = await draconiaShowcases(layout, [...DRACONIA, ...DRACOLINA, ...cultureMemberIds(layout)], heroes);
+  const sins = sinShowcases(manifest, layout), draconia = await draconiaShowcases(layout, [...DRACONIA, ...DRACOLINA, ...cultureMemberIds(layout)], heroes, guifei);
   if (id === 'rotate') {
     const defaultShowcase = layout?.defaultShowcase;
     const preferred = [...draconia, ...sins].find(show => show.id === defaultShowcase);

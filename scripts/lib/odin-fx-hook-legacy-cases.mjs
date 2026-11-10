@@ -109,7 +109,24 @@ export function registerHookLegacyCases(behavior) {
     assert.equal(h.stats().active, 1);
     assert.equal(h.sounds[0].valid(), true);
   });
-  behavior('FX hook an idle sweep cut off by a new map does not stop the next one', async mount => {
+  // RBL Core/MemoryManager.js:111-160: the idle clean runs on its own clock, with no map hook; MapRenderer.js:240 frees effects, not files.
+  behavior('FX hook a new map leaves an idle sweep in progress alone', async mount => {
+    const { h } = host(mount, { data: rows(ring({ duration: 1e6 })) });
+    const made = h.eye.effect(800, 20, h.now(), false, { persistent: true });
+    await settled(); h.step(1);
+    const loaded = h.stats().assets;
+    assert.ok(loaded > 0);
+    assert.equal(h.eye.stop(made.token), 1, 'stopped');
+    h.step(20000);
+    assert.equal(h.idleOnce(), 1, 'a first sweep, too early to take anything');
+    h.step(20000);
+    assert.equal(h.stats().assets, loaded, 'the sweep is asked for, not yet run');
+    h.sink.live = live => ({ ...live, map: 'other' });
+    h.step(1);
+    assert.equal(h.idleOnce(), 1, 'one chunk was waiting');
+    assert.ok(h.stats().assets < loaded, 'the chunk asked before the new map still removes what nothing used for 30 s');
+  });
+  behavior('FX hook an idle sweep that spans a new map does not stop the next one', async mount => {
     const { h } = host(mount);
     h.step(10000);
     assert.equal(h.idleOnce(), 1, 'the first sweep runs and finishes');

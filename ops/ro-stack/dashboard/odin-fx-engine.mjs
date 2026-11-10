@@ -679,7 +679,7 @@
           // RBL EffectManager.js:294,:301: a run only starts while repeatEnd is past its start; an effect at its very last tick has no next run.
           if (i.failed || !i.cycle || t >= i.hardEnd) { retire(i); continue; }
           replay(i, t);
-          if (gen !== generation) return; // Its sound closed the eye or left the map: the list is already empty and the flag is down.
+          if (gen !== generation) return; // Its sound closed the eye: the list is already empty and the flag is down.
         }
         i.ready = false;
         for (let c = 0; c < i.commandCount; c++) i.commands[c].visible = false;
@@ -709,11 +709,12 @@
       if (!began && !(began = gl.begin(width, height))) return;
       for (let n = 0; n < count; n++) if (!commands[n].owner.dead) gl.draw(commands[n]);
     }
-    function clear() { wanted = false; reset(); gl?.shrink(); }
+    // free is RBL EffectManager.free (MapRenderer.js:238-240) for a new sight base: the same release, but a sound already waiting is RBL's Events (:735) and still plays. Closing is clear: closed means silent.
+    function clear(keepSounds = false) { wanted = false; reset(keepSounds); gl?.shrink(); }
     // RBL Renderer/MapRenderer.js:240,288 -> EffectManager.js:451-470: a new map ends every effect, persistent or not. Files and GL programs stay (Core/MemoryManager.js keeps files across maps).
     // RBL frees before any packet of the new map; the eye sees the change a frame late, so an effect already placed on the new map stays.
+    // Files are not the map's: RBL's idle clean (Core/MemoryManager.js:111-160) has no map hook, so a sweep in progress goes on.
     function leaveMap(map) {
-      generation++; sweeping = false;
       let kept = 0;
       for (let n = 0; n < active.length; n++) {
         const i = active[n];
@@ -726,8 +727,9 @@
     // RBL Renderer/EffectManager.js has no try/catch to follow. One bad cue costs only that cue: the next hit plays as usual.
     function cueFailed(error) { report('frame-error', error?.message); }
     // Also the context-lost path: every handle is already gone and CPU copies reload fresh on restore (RBL Renderer/Renderer.js:190-197).
-    function reset() {
-      generation++; closes++; updating = false;
+    function reset(keepSounds = false) {
+      generation++; updating = false;
+      if (!keepSounds) closes++;
       for (const i of active) release(i);
       active.length = before.length = after.length = free.length = 0;
       beforeCount = afterCount = anchorCount = anchorKeys.length = anchorPoints.length = 0;
@@ -736,7 +738,7 @@
       lastSweep = null; sweeping = false; preloaded = false;
       gl?.clear();
     }
-    return { onCue, spawn, hold, stop, leaveMap, busy: () => active.length > 0, update, draw, clear, fail, cueFailed, preload, get canvas() { return gl?.canvas ?? null; },
+    return { onCue, spawn, hold, stop, leaveMap, busy: () => active.length > 0, update, draw, clear: () => clear(), free: () => clear(true), fail, cueFailed, preload, get canvas() { return gl?.canvas ?? null; },
       destroy() { if (!destroyed) { clear(); destroyed = true; gl?.destroy(); } },
       stats() { return { enabled: enabled(), active: active.length, free: free.length, dropped, evicted: gl?.stats().evicted ?? 0, frame, generation, limits: { ...LIMIT },
         effects: active.map(i => ({ effectId: i.effectId, entity: i.entity, relatedToSelf: i.relatedToSelf,

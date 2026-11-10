@@ -1,0 +1,594 @@
+{
+ "entity: delete no-list guard": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "old condition, no sight option: observed true, monsters present, same anchors, keys and hold as before"
+ ],
+ "entity: invert no-list guard": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "production condition: observed false and no monster list, the sight entity places the anchor on the ground projection"
+ ],
+ "entity: scan only the first row": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "production condition: observed false and no monster list, the sight entity places the anchor on the ground projection"
+ ],
+ "entity: delete match": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "production condition: observed false and no monster list, the sight entity places the anchor on the ground projection"
+ ],
+ "entity: any id matches": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "production condition: observed false and no monster list, the sight entity places the anchor on the ground projection"
+ ],
+ "entity: id compare inverted": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "production condition: observed false and no monster list, the sight entity places the anchor on the ground projection"
+ ],
+ "entity: text id passes": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "a text id asks for the number it spells; a row of the sight table is numbers, as rift-core validates them"
+ ],
+ "entity: junk row throws": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "sight a junk row: no exception, and the old path answers"
+ ],
+ "entity: x not checked": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "sight a junk row: no exception, and the old path answers"
+ ],
+ "entity: y not checked": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "sight a row without a y: no exception, and the old path answers"
+ ],
+ "entity: text x passes": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "a text id asks for the number it spells; a row of the sight table is numbers, as rift-core validates them"
+ ],
+ "entity: text y passes": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "a text id asks for the number it spells; a row of the sight table is numbers, as rift-core validates them"
+ ],
+ "sync: delete once-a-frame": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "the lane is read with the eye's frame clock, once a frame however many queries"
+ ],
+ "sync: invert once-a-frame": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "production condition: observed false and no monster list, the sight entity places the anchor on the ground projection"
+ ],
+ "sync: frame not recorded": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "production condition: observed false and no monster list, the sight entity places the anchor on the ground projection"
+ ],
+ "sync: read without a frame": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "a closed eye projects nothing, and a reopened one starts from a fresh frame"
+ ],
+ "sync: frame test inverted": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "production condition: observed false and no monster list, the sight entity places the anchor on the ground projection"
+ ],
+ "sync: read unguarded": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "sight a view that throws: no exception, and the old path answers"
+ ],
+ "sync: undefined view throws": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "old condition, no sight option: observed true, monsters present, same anchors, keys and hold as before"
+ ],
+ "sync: undefined map kept apart from null": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "old condition, no sight option: observed true, monsters present, same anchors, keys and hold as before"
+ ],
+ "sync: delete map change": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "a blocked lane keeps a kept position on its last self; only a new map frees it"
+ ],
+ "sync: map change inverted": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "a blocked lane keeps a kept position on its last self; only a new map frees it"
+ ],
+ "sync: a closed lane is no change": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "a closed lane frees the hold, also after it reopens; the first base frees nothing"
+ ],
+ "sync: a new map is no change": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "a blocked lane keeps a kept position on its last self; only a new map frees it"
+ ],
+ "sync: a new base is no change": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "a warp on the same map: the old hold answers null, numbers and effects are cleared, and the next hit plays"
+ ],
+ "sync: no self yet counts as a new base": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "a lost frame blocks the lane without freeing; the base that recovers it frees once"
+ ],
+ "sync: first self counts as a new base": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "a self that arrives after the map change belongs to that change: it does not free a second time"
+ ],
+ "sync: identity compare inverted": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "M52: repeated queries reuse the answer: a counted scan, no list method, no new hold while the target walks"
+ ],
+ "sync: frees without a change": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "FX production condition: a hit makes instances and draws them on the sight entity"
+ ],
+ "sync: map name not stored": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "a kept position outlives the entity and scrolls with the sight self, observed false throughout"
+ ],
+ "sync: map token is the name, a return revives": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "a number that saw another map stays freed after the player returns"
+ ],
+ "sync: token not renewed": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "a blocked lane keeps a kept position on its last self; only a new map frees it"
+ ],
+ "sync: self kept over a change": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "a new map without a self yet places nothing on the last map's self"
+ ],
+ "sync: identity kept over a change": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "a self that arrives after the map change belongs to that change: it does not free a second time"
+ ],
+ "sync: delete table": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "production condition: observed false and no monster list, the sight entity places the anchor on the ground projection"
+ ],
+ "sync: table without a map": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "a view with no map is no sight, whatever its list says"
+ ],
+ "sync: map test inverted": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "production condition: observed false and no monster list, the sight entity places the anchor on the ground projection"
+ ],
+ "sync: selfId read unguarded": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "old condition, no sight option: observed true, monsters present, same anchors, keys and hold as before"
+ ],
+ "sync: text selfId passes": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "a text id asks for the number it spells; a row of the sight table is numbers, as rift-core validates them"
+ ],
+ "sync: no selfId matches a row with no id": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "a text id asks for the number it spells; a row of the sight table is numbers, as rift-core validates them"
+ ],
+ "sync: self is any first row": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "sight a list without self: no exception, and the old path answers"
+ ],
+ "sync: identity not read": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "a warp on the same map: the old hold answers null, numbers and effects are cleared, and the next hit plays"
+ ],
+ "sync: no self throws": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "old condition, no sight option: observed true, monsters present, same anchors, keys and hold as before"
+ ],
+ "sync: delete self copy": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "production condition: observed false and no monster list, the sight entity places the anchor on the ground projection"
+ ],
+ "sync: self x not copied": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "production condition: observed false and no monster list, the sight entity places the anchor on the ground projection"
+ ],
+ "sync: self y not copied": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "production condition: observed false and no monster list, the sight entity places the anchor on the ground projection"
+ ],
+ "sync: self never seen": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "production condition: observed false and no monster list, the sight entity places the anchor on the ground projection"
+ ],
+ "sync: identity not recorded": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "a warp on the same map: the old hold answers null, numbers and effects are cleared, and the next hit plays"
+ ],
+ "sync: never reports": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "a warp on the same map: the old hold answers null, numbers and effects are cleared, and the next hit plays"
+ ],
+ "answer: offset x dropped": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "production condition: observed false and no monster list, the sight entity places the anchor on the ground projection"
+ ],
+ "answer: offset y dropped": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "production condition: observed false and no monster list, the sight entity places the anchor on the ground projection"
+ ],
+ "answer: offset z dropped": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "production condition: observed false and no monster list, the sight entity places the anchor on the ground projection"
+ ],
+ "answer: y axis flipped": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "production condition: observed false and no monster list, the sight entity places the anchor on the ground projection"
+ ],
+ "answer: held not cleared": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "M52: repeated queries reuse the answer: a counted scan, no list method, no new hold while the target walks"
+ ],
+ "hold: keyed by the frame record": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "M52 real shape: a fresh record per frame, one identity: same hold walking in x and y"
+ ],
+ "hold: identity required": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "production condition: observed false and no monster list, the sight entity places the anchor on the ground projection"
+ ],
+ "hold: new every call": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "M52: repeated queries reuse the answer: a counted scan, no list method, no new hold while the target walks"
+ ],
+ "hold: not registered": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "a kept position outlives the entity and scrolls with the sight self, observed false throughout"
+ ],
+ "hold: not stored": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "M52: repeated queries reuse the answer: a counted scan, no list method, no new hold while the target walks"
+ ],
+ "hold: not marked sight": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "a kept position outlives the entity and scrolls with the sight self, observed false throughout"
+ ],
+ "hold: delete update": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "a kept position outlives the entity and scrolls with the sight self, observed false throughout"
+ ],
+ "hold: x not updated": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "a kept position outlives the entity and scrolls with the sight self, observed false throughout"
+ ],
+ "hold: y not updated": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "a blocked lane keeps a kept position on its last self; only a new map frees it"
+ ],
+ "hold: map not updated": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "a monster that outlasts a new self is held on the new token: a number placed after it keeps its place when the monster leaves"
+ ],
+ "hold: x at world scale": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "a kept position outlives the entity and scrolls with the sight self, observed false throughout"
+ ],
+ "hold: y at world scale": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "a blocked lane keeps a kept position on its last self; only a new map frees it"
+ ],
+ "keep: no copy, the effect follows": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "FX a held effect stays where it started while its target walks; an attached one follows; a second hold places by delta on the same scale"
+ ],
+ "keep: copy not registered": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "FX production condition: a hit makes instances and draws them on the sight entity"
+ ],
+ "project: x scale 1": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "production condition: observed false and no monster list, the sight entity places the anchor on the ground projection"
+ ],
+ "project: y scale 1": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "production condition: observed false and no monster list, the sight entity places the anchor on the ground projection"
+ ],
+ "project: y without the ground tilt": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "production condition: observed false and no monster list, the sight entity places the anchor on the ground projection"
+ ],
+ "project: x not from the module": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "the projection is the module's, not a second copy of its numbers; no ground module, no sight"
+ ],
+ "project: y sign": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "production condition: observed false and no monster list, the sight entity places the anchor on the ground projection"
+ ],
+ "project: no ground module throws": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "the projection is the module's, not a second copy of its numbers; no ground module, no sight"
+ ],
+ "project: sight without a ground": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "the projection is the module's, not a second copy of its numbers; no ground module, no sight"
+ ],
+ "project: ground test inverted": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "production condition: observed false and no monster list, the sight entity places the anchor on the ground projection"
+ ],
+ "project: delete open guard": [
+  "scripts/test-g211-damage-eye.mjs",
+  "eye bridge behavior: real scene projection, shard clipping, resize and lifecycle"
+ ],
+ "project: ignores closed": [
+  "scripts/test-g211-damage-eye.mjs",
+  "eye bridge behavior: real scene projection, shard clipping, resize and lifecycle"
+ ],
+ "project: ignores hidden": [
+  "scripts/test-g211-damage-eye.mjs",
+  "eye bridge behavior: real scene projection, shard clipping, resize and lifecycle"
+ ],
+ "project: delete position guard": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "position undefined projects nothing, in sight and on the old path"
+ ],
+ "project: not a list passes": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "position undefined projects nothing, in sight and on the old path"
+ ],
+ "project: any length passes": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "position too short projects nothing, in sight and on the old path"
+ ],
+ "project: length compare inverted": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "production condition: observed false and no monster list, the sight entity places the anchor on the ground projection"
+ ],
+ "project: bad offsets pass": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "position bad x projects nothing, in sight and on the old path"
+ ],
+ "project: text offsets pass": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "position text x projects nothing, in sight and on the old path"
+ ],
+ "project: any object is a hold": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "entity forged old hold is never guessed"
+ ],
+ "project: delete non-number guard": [
+  "scripts/test-g211-damage-eye.mjs",
+  "eye bridge behavior: real scene projection, shard clipping, resize and lifecycle"
+ ],
+ "project: non-number guard skips ids": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "production condition: observed false and no monster list, the sight entity places the anchor on the ground projection"
+ ],
+ "project: delete id guard": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "entity zero is never guessed"
+ ],
+ "project: unsafe id passes": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "entity fraction is never guessed"
+ ],
+ "project: zero id passes": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "entity zero is never guessed"
+ ],
+ "project: negative id passes": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "entity zero is never guessed"
+ ],
+ "delete sight query": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "a closed eye projects nothing, and a reopened one starts from a fresh frame"
+ ],
+ "delete sight lookup answer": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "production condition: observed false and no monster list, the sight entity places the anchor on the ground projection"
+ ],
+ "project: sight hold not special": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "a kept position outlives the entity and scrolls with the sight self, observed false throughout"
+ ],
+ "project: sight hold throws on a plain id": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "production condition: observed false and no monster list, the sight entity places the anchor on the ground projection"
+ ],
+ "project: delete sight hold map test": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "a blocked lane keeps a kept position on its last self; only a new map frees it"
+ ],
+ "project: sight hold map test inverted": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "a kept position outlives the entity and scrolls with the sight self, observed false throughout"
+ ],
+ "project: sight hold on live.map": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "a kept position outlives the entity and scrolls with the sight self, observed false throughout"
+ ],
+ "project: sight hold x without the scale": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "a kept position outlives the entity and scrolls with the sight self, observed false throughout"
+ ],
+ "project: sight hold y without the scale": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "a blocked lane keeps a kept position on its last self; only a new map frees it"
+ ],
+ "project: entity without self": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "sight a list without self: no exception, and the old path answers"
+ ],
+ "project: self test inverted": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "production condition: observed false and no monster list, the sight entity places the anchor on the ground projection"
+ ],
+ "project: x not relative": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "production condition: observed false and no monster list, the sight entity places the anchor on the ground projection"
+ ],
+ "project: y not relative": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "production condition: observed false and no monster list, the sight entity places the anchor on the ground projection"
+ ],
+ "old: delete no-live guard": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "old path: no live state or no self position answers nothing, in either form"
+ ],
+ "old: delete no-self guard": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "old path: no live state or no self position answers nothing, in either form"
+ ],
+ "old: hold survives a new map": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "the sight map is the one compared for a sight hold: live.map moving first does not free it, an old-path hold still follows live.map"
+ ],
+ "old: hold stopped by observed": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "an old-path hold keeps projecting when observed drops: only a new map frees it"
+ ],
+ "old: delete self id": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "sight not loaded yet (view undefined): no exception, and the old path answers"
+ ],
+ "old: self id compare inverted": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "an entity sight does not hold falls to the old path unchanged"
+ ],
+ "old: observed ignored": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "old condition, no sight option: observed true, monsters present, same anchors, keys and hold as before"
+ ],
+ "old: delete monster row": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "an entity sight does not hold falls to the old path unchanged"
+ ],
+ "old: delete player row": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "an entity sight does not hold falls to the old path unchanged"
+ ],
+ "old: track ignored": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "old condition, no sight option: observed true, monsters present, same anchors, keys and hold as before"
+ ],
+ "old: no key, no place": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "an entity sight does not hold falls to the old path unchanged"
+ ],
+ "old: no hold issued": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "old condition, no sight option: observed true, monsters present, same anchors, keys and hold as before"
+ ],
+ "delete eye source": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "production condition: observed false and no monster list, the sight entity places the anchor on the ground projection"
+ ],
+ "eye: ground scale wrong": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "production condition: observed false and no monster list, the sight entity places the anchor on the ground projection"
+ ],
+ "eye: frame gives no clock": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "production condition: observed false and no monster list, the sight entity places the anchor on the ground projection"
+ ],
+ "eye: closing frames keep the clock": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "the frames of a closing eye leave no picture for the next open"
+ ],
+ "eye: a lane that is not open is read": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "a lane that is not open is not read, frame after frame; closing under an open eye frees once"
+ ],
+ "eye: no lane option reads nothing": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "production condition: observed false and no monster list, the sight entity places the anchor on the ground projection"
+ ],
+ "eye: lane option unguarded": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "a lane that is not open is not read, frame after frame; closing under an open eye frees once"
+ ],
+ "eye: any lane answer opens it": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "a lane that is not open is not read, frame after frame; closing under an open eye frees once"
+ ],
+ "eye: pause keeps the clock": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "a hidden page reads nothing, and coming back starts from a fresh frame"
+ ],
+ "eye: close keeps the clock": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "a closed eye projects nothing, and a reopened one starts from a fresh frame"
+ ],
+ "eye: wrapper unguarded": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "FX an unknown target builds nothing and does not throw"
+ ],
+ "eye: spawn takes the moving hold": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "FX a held effect stays where it started while its target walks; an attached one follows; a second hold places by delta on the same scale"
+ ],
+ "eye: a copy per instance": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "M52: one hit's instances share one kept copy, and an attached effect takes none frame after frame"
+ ],
+ "eye: a copy per project": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "M52: one hit's instances share one kept copy, and an attached effect takes none frame after frame"
+ ],
+ "eye: frame frees nothing": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "the lane is read with the eye's frame clock, once a frame however many queries"
+ ],
+ "eye: frame reads before the tick": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "a frame reads sight after the lane has ticked: the entities the scene paints, not the frame before"
+ ],
+ "eye: frame always frees": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "the lane is read with the eye's frame clock, once a frame however many queries"
+ ],
+ "eye: closing frames free": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "the frames of a closing eye free nothing more"
+ ],
+ "eye: frame reads before any query": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "a closed lane frees the hold, also after it reopens; the first base frees nothing"
+ ],
+ "sync: frames never read": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "the lane is read with the eye's frame clock, once a frame however many queries"
+ ],
+ "sync: queries never read a first map": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "production condition: observed false and no monster list, the sight entity places the anchor on the ground projection"
+ ],
+ "sync: frames read once anything was read": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "a closed lane frees the hold, also after it reopens; the first base frees nothing"
+ ],
+ "eye: numbers not cleared": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "a warp on the same map: the old hold answers null, numbers and effects are cleared, and the next hit plays"
+ ],
+ "eye: clearDamage unguarded": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "a throwing clearDamage does not stop the frame, and the effects still clear"
+ ],
+ "eye: a halted engine restarts": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "an engine a fault halted stays off through a warp"
+ ],
+ "eye: effects not cleared": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "a warp on the same map: the old hold answers null, numbers and effects are cleared, and the next hit plays"
+ ],
+ "eye: engine left unready": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "a warp on the same map: the old hold answers null, numbers and effects are cleared, and the next hit plays"
+ ],
+ "eye: a fault while freeing stops the frame": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "a fault while freeing effects does not stop the eye's frame, and numbers still clear"
+ ],
+ "app: lane object required": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "app.js hands the eye the existing sight view"
+ ],
+ "delete call site": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "app.js hands the eye the existing sight view"
+ ],
+ "app: wrong clock": [
+  "scripts/test-g211-fx-sight-eye.mjs",
+  "app.js hands the eye the existing sight view"
+ ]
+}

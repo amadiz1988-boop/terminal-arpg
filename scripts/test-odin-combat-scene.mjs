@@ -219,7 +219,7 @@ test('actual app public composition: null look uses showcase attack and shared h
   assert.ok(before?.source.endsWith('/body-stand.png'));
   assert.equal(p.preparations(),1,'scene opening must prepare existing showcase');
   assert.equal(body(p).sx,0);assert.equal(body(p).sy,0);
-  assert.ok(p.calls.some(([k,a]) => k==='translate' && a[0]===-19 && a[1]===18),'schematic hero feet');
+  assert.ok(p.calls.some(([k,a]) => k==='translate' && a[0]===0 && a[1]===18),'schematic hero feet');
   assert.ok(p.calls.some(([k,a]) => k==='drawImage' && a[0]?.monster?.endsWith('/poring.png')));
   await p.step(100);assert.equal(body(p).sx,96);
   await p.step(200);assert.equal(body(p).sx,288);

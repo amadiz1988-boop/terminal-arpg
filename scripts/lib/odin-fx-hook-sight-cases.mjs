@@ -1,20 +1,21 @@
 // FX-HOOK round 5: an effect on the production page (observed false, no monster list, sight holds the entities) and the review's minors. Each expected value is hand arithmetic or names its Legacy line under src/Renderer.
-// A cell of sight is 35 px on screen (SpriteRenderer.js:88-89), 17.5 in the eye's scene at ZOOM 2; the feet sit 18 under the window's centre.
+// Sight stands on the ground's projection (#610, odin-ground.js:8-9): a cell is 35 px across and 35 x Y_SCALE 0.766044443 up on screen, half that in the eye's scene at ZOOM 2; the feet sit 18 under the window's centre.
 import assert from 'node:assert/strict';
+import '../../ops/ro-stack/dashboard/odin-ground.js';
 import { settled, customData } from './odin-fx-fixture.mjs';
 import { CELL, close, ring, rows } from './odin-fx-hook-cases.mjs';
 import { hostWith } from './odin-fx-hook-legacy-cases.mjs';
 
 const UNIT = { 'data/texture/effect/unit.tga': '/fixture/ring.png' };
-const STEP = 17.5, GROUND = { x: 105, y: 98 };
-const LOOKS = customData({ 800: [ring({ duration: 1e8 })], 801: [ring({ attachedEntity: false, duration: 1e8 })], 802: [ring({ duration: 300, attachedEntity: false, wav: 'effect/a' })], 803: [{ wav: 'effect/b', delayWav: 500 }] }, UNIT);
+const STEP_X = 17.5, STEP_Y = 17.5 * 0.766044443, GROUND = { x: 105, y: 98 };
+const LOOKS = customData({ 0: [ring({ duration: 1e8 })], 1: [ring({ attachedEntity: false, duration: 1e8 })], 800: [ring({ duration: 1e8 })], 801: [ring({ attachedEntity: false, duration: 1e8 })], 802: [ring({ duration: 300, attachedEntity: false, wav: 'effect/a' })], 803: [{ wav: 'effect/b', delayWav: 500 }] }, UNIT);
 function sightPage(mount, extra = {}) {
   const lane = { map: 'prt_fild08', self: { id: 10, x: 100, y: 100 }, mob: { id: 20, x: 103, y: 102, identity: {} }, others: [], reads: 0, on: true };
   const live = { map: 'prt_fild08', playerX: 100, playerY: 100, monsters: null, players: [] };
   const made = hostWith(mount, given => ({ ...given, selfId: () => 10, observed: () => false, live: () => live,
     sight: () => { lane.reads++; return lane.on ? { map: lane.map, selfId: 10, entities: [lane.self, ...(lane.mob ? [lane.mob] : []), ...lane.others], units: [], blocked: false } : null; }, ...extra }), { data: LOOKS });
   made.h.step(1);
-  const at = (dx, dy) => { const { win } = made.h.eye.field(); return { x: win.x / 2 + dx * STEP, y: win.y / 2 + 18 - dy * STEP }; };
+  const at = (dx, dy) => { const { win } = made.h.eye.field(); return { x: win.x / 2 + dx * STEP_X, y: win.y / 2 + 18 - dy * STEP_Y }; };
   return { ...made, lane, live, at };
 }
 function placedAt(draw, spot, label) {
@@ -168,7 +169,7 @@ export function registerHookSightCases(behavior) {
     lane.on = true;
     h.step(1); h.step(1);
     assert.equal(c.draws.length, 1, 'MapRenderer.js:194,239 through sightMap: what went with the lane does not come back');
-    assert.equal(h.stats().active, 1, 'the same map by name: it waits for its own end or its stop');
+    assert.equal(h.stats().active, 0, '#610 freeSight: a lane that goes away frees what stood on it, numbers and effects alike');
   });
   behavior('FX hook a frame reads the lane once with an effect on it and not at all without one', async mount => {
     const { h, lane } = sightPage(mount);
@@ -183,7 +184,7 @@ export function registerHookSightCases(behavior) {
     h.step(1); h.step(1); h.step(1);
     assert.equal(lane.reads, 3);
   });
-  behavior('FX hook a sound with no effect left still plays on a new map, and a frame with nothing on the list stays free of the lane', async mount => {
+  behavior('FX hook a sound with no effect left still plays on a new map, and a frame reads the lane once', async mount => {
     const { h, lane } = sightPage(mount);
     assert.equal(h.eye.effect(803, 20), 0, 'a sound-only row places no instance');
     const [waiting] = h.sounds;
@@ -192,7 +193,7 @@ export function registerHookSightCases(behavior) {
     lane.map = 'other';
     lane.reads = 0;
     h.step(1);
-    assert.equal(lane.reads, 0, 'the frame did not ask');
+    assert.equal(lane.reads, 1, '#610: once a query has named a map, each frame reads the lane once, at its start');
     assert.equal(waiting.valid(), true, 'EffectManager.js:735: a new map does not take back a sound already waiting');
   });
 
@@ -371,5 +372,122 @@ export function registerHookSightCases(behavior) {
     for (let n = 0; n < 4; n++) assert.equal(h.eye.effect(801, 20), 0, 'refused');
     h.gpu.gl.createBuffer = real;
     assert.equal(h.eye.effect(800, 20), 1, 'the cache does not ask the GPU');
+  });
+
+  // R6b, review R3 item 3 on merging #610. (b) One Y: a frame's spot is the numbers' answerSight, so a hit's number and its effect cannot part on any ground.
+  behavior('FX hook production page: a hit\'s number and its effect stand on one spot, on the ground\'s own axes', async mount => {
+    const { h, c, lane, at } = sightPage(mount);
+    h.eye.effect(800, 20, h.now(), false, persistent(h));
+    await settled(); h.step(1);
+    const number = h.eye.projectDamage(20, [0, 0, 0]);
+    close(c.draws[0].x, number.x / 2, 'x');
+    close(c.draws[0].y, number.y / 2, 'y');
+    placedAt(c.draws[0], at(3, 2), 'three across, two up at 0.766 a cell');
+    lane.mob = { id: 20, x: 103, y: 106, identity: lane.mob.identity };
+    h.step(1);
+    const moved = h.eye.projectDamage(20, [0, 0, 0]);
+    close(c.draws[1].y, moved.y / 2, 'and after it moved');
+    assert.deepEqual(h.diagnoses.filter(([code]) => code === 'frame-error'), [], '(a) no SIGHT_SCALE left to throw');
+  });
+  // (c) MapRenderer.js:180-240: a local teleport frees as a new map does (EntityManager, Damage and EffectManager.free). A name alone cannot see it, so freeSight does, before the frame's leaveMap.
+  behavior('FX hook production page: a warp on the same map frees every effect, a sound already waiting still plays, and the next hit draws', async mount => {
+    const { h, c, lane, at } = sightPage(mount);
+    lane.self = { id: 10, x: 100, y: 100, identity: {} };
+    h.step(1);
+    h.eye.effect(800, 20, h.now(), false, persistent(h));
+    h.eye.effect(803, 20);
+    const waiting = h.sounds.at(-1);
+    await settled(); h.step(1);
+    assert.equal(h.stats().active, 1);
+    lane.self = { id: 10, x: 100, y: 100, identity: {} };
+    h.step(1);
+    assert.equal(h.stats().active, 0, 'a new self on the same map name');
+    assert.equal(waiting.valid(), true, 'EffectManager.js:735: Events keeps the sound');
+    const drawn = c.draws.length;
+    assert.equal(h.eye.effect(800, 20, h.now(), false, persistent(h)).count, 1);
+    await settled(); h.step(1);
+    assert.equal(c.draws.length, drawn + 1);
+    placedAt(c.draws.at(-1), at(3, 2), 'on the new base');
+  });
+  // (d) The frame reads sight at its start, after the lane's tick. A host whose tick asks the eye first takes that frame's change (the production tick asks nothing, odin-sight-link.mjs:249-254): what was held on the last visit still does not draw.
+  behavior('FX hook production page: a query from inside the lane\'s tick on a warp frame draws nothing of the last visit', async mount => {
+    const ref = { ask: false };
+    const { h, c, lane } = sightPage(mount, { sightFrame: () => { if (ref.ask) ref.h.eye.projectDamage(10, [0, 0, 0]); } });
+    ref.h = h;
+    lane.self = { id: 10, x: 100, y: 100, identity: {} };
+    h.step(1);
+    h.eye.effect(801, 20, h.now(), false, persistent(h));
+    await settled(); h.step(1);
+    assert.equal(c.draws.length, 1);
+    lane.self = { id: 10, x: 101, y: 100, identity: {} };
+    ref.ask = true;
+    h.step(1); h.step(1);
+    assert.equal(c.draws.length, 1, 'a hold of the last visit is not placed on this one');
+  });
+  // (e) A lane that closes is #610's freeSight too: what stood on it goes, numbers and effects alike. The sound keeps RBL's rule.
+  behavior('FX hook production page: a lane that closes frees its effects, a sound already waiting still plays, and closing the eye still silences', async mount => {
+    let open = true;
+    const { h, c } = sightPage(mount, { sightActive: () => open });
+    h.eye.effect(800, 20, h.now(), false, persistent(h));
+    h.eye.effect(803, 20);
+    const waiting = h.sounds.at(-1);
+    await settled(); h.step(1);
+    assert.equal(c.draws.length, 1);
+    open = false;
+    h.step(1);
+    assert.equal(h.stats().active, 0, 'freed with the lane');
+    assert.equal(waiting.valid(), true);
+    h.eye.close();
+    assert.equal(waiting.valid(), false, 'closed means silent');
+  });
+  // (f) #610 matches sight's rows strictly (e?.id === id): a row whose id is text is no one's, for numbers and effects alike.
+  behavior('FX hook production page: a sight row with a text id is found neither by a number nor by an effect', async mount => {
+    const { h, c, lane } = sightPage(mount);
+    lane.mob = { id: '20', x: 103, y: 102 };
+    h.step(1);
+    assert.equal(h.eye.projectDamage(20, [0, 0, 0]), null, 'numbers');
+    assert.equal(h.eye.effect(800, 20, h.now(), false, persistent(h)).count, 0, 'effects: the old path has no monster list either');
+    await settled(); h.step(1);
+    assert.equal(c.draws.length, 0);
+  });
+  // Review R3 MINOR-4 x-ground-any-sight-map: sight with a map but no self has no camera, so a ground cell is not placed on it (as a number is not).
+  behavior('FX hook production page: a ground cell is not placed on a sight that has no self, and with no world either nothing is', async mount => {
+    const { h, c, lane } = sightPage(mount, { live: () => null });
+    lane.self = null;
+    h.step(1);
+    assert.equal(h.eye.projectDamage(20, [0, 0, 0]), null);
+    assert.equal(h.eye.effect(800, null, h.now(), false, { position: GROUND, persistent: true }).count, 0);
+    await settled(); h.step(1);
+    assert.equal(c.draws.length, 0);
+  });
+  // Review R3 MINOR-4 x-fxmap-live-first-idle: an idle frame takes sight's map first, as a busy one does, so a change nobody made frees nothing.
+  behavior('FX hook production page: with sight and the world naming different maps, an effect placed after idle frames is not freed', async mount => {
+    const { h, c, lane, live } = sightPage(mount);
+    lane.map = 'prt_fild09';
+    lane.self = null;
+    h.step(1);
+    assert.equal(h.eye.projectDamage(10, [0, 0, 0]).x > 0, true, 'a query: sight now names its map');
+    h.step(1);
+    assert.equal(h.eye.effect(800, null, h.now(), false, { position: GROUND, persistent: true }).count, 1, 'no self in sight: the old path holds it');
+    await settled(); h.step(1); h.step(1);
+    assert.equal(h.stats().active, 1);
+    assert.equal(c.draws.length, 2);
+    assert.equal(live.map, 'prt_fild08');
+  });
+  // Review R3 MINOR-5 (M74): the production page's own entry, app.js:4204 onCombatCue -> odin-eye.js onCombatCue -> fx.onCue, under the production page's conditions.
+  behavior('FX hook production page: a hit through onCombatCue draws where sight has the monster, F11 follows it and F12 stays', async mount => {
+    const { h, c, lane, at } = sightPage(mount);
+    h.eye.onCombatCue({ kind: 'hit', t: h.now(), eventId: 'cue-1', entity: 20, segment: 0, hand: 'right', damage: 120, facts: { s: 10, t: 20, sk: 'pc', tk: 'mob', ty: 10, skl: 0 } });
+    await settled(); h.step(1);
+    assert.equal(h.stats().active, 2, 'F11 and F12');
+    assert.equal(c.draws.length, 2, 'draw > 0');
+    for (const draw of c.draws) placedAt(draw, at(3, 2), 'sight\'s place');
+    lane.mob = { id: 20, x: 104, y: 102, identity: lane.mob.identity };
+    h.step(1);
+    const [attached, kept] = c.draws.slice(2).sort((a, b) => b.x - a.x);
+    placedAt(attached, at(4, 2), 'the attached row follows (EffectManager.js:609-621)');
+    placedAt(kept, at(3, 2), 'the other keeps where it started');
+    h.eye.onCombatCue({ kind: 'hit', t: h.now(), eventId: 'cue-2', entity: 20, segment: 0, hand: 'right', damage: 120, facts: { s: 10, t: 20, sk: 'pc', tk: 'mob', ty: 10, skl: 3 } });
+    assert.equal(h.stats().active, 2, 'a skill hit is not a basic hit');
   });
 }

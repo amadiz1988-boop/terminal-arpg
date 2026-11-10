@@ -105,11 +105,32 @@ function Wait-MapReady {
   throw 'MAP_READY_TIMEOUT'
 }
 
+function Test-MapIoBusy {
+  # .NET calls arrive wrapped in MethodInvocationException, cmdlets as the exception itself.
+  # Get-Content right after Test-Path can also see the file gone for an instant during File.Replace: ItemNotFoundException.
+  param($Exception)
+  for($e=$Exception;$e;$e=$e.InnerException){if($e -is [IO.IOException] -or $e -is [UnauthorizedAccessException] -or $e -is [Management.Automation.ItemNotFoundException]){return $true}}
+  return $false
+}
+function Invoke-MapIoRetry {
+  # state.json publishers and pollers overlap (File.Replace against Get-Content): a short sharing violation is normal.
+  # Bounded: a file that stays busy past the limit throws the real error.
+  param([Parameter(Mandatory=$true)][scriptblock]$Body,[ValidateRange(1,600000)][int]$TimeoutMilliseconds=5000,[ValidateRange(1,5000)][int]$PollMilliseconds=50)
+  $watch=[Diagnostics.Stopwatch]::StartNew()
+  while($true){
+    try{return (& $Body)}
+    catch{
+      if(-not (Test-MapIoBusy $_.Exception) -or $watch.ElapsedMilliseconds -ge $TimeoutMilliseconds){throw}
+      Start-Sleep -Milliseconds $PollMilliseconds
+    }
+  }
+}
 function Wait-MapCondition {
   param([scriptblock]$Probe,[Diagnostics.Stopwatch]$Watch,[int]$TimeoutMilliseconds,
     [string]$ErrorCode,[int]$PollMilliseconds=100)
   while($Watch.ElapsedMilliseconds -lt $TimeoutMilliseconds){
-    $value=& $Probe
+    # A busy file (state.json being replaced under a reader) is "not yet", never the end of a bounded wait.
+    try{$value=& $Probe}catch{if(-not (Test-MapIoBusy $_.Exception)){throw};$value=$false}
     if($Watch.ElapsedMilliseconds -ge $TimeoutMilliseconds){break}
     if($value){return $value}
     $remaining=$TimeoutMilliseconds-$Watch.ElapsedMilliseconds
@@ -164,6 +185,68 @@ function Wait-MapSignalResult {
         (Get-ScheduledTask -TaskName $SignalTask.name -ErrorAction Stop).State -eq 'Ready'){throw 'GRACEFUL_SIGNAL_RESULT_MISSING'}
     return $false
   }
+}
+
+function Invoke-MapSignalTask {
+  # The map signal sequence (restart-group.ps1 Stop-Map) for any canonical console in session 0: the helper runs as a
+  # one-shot task under the canonical principal, so the caller's own session does not matter. Returns the helper result.
+  param([string]$HelperPath,[int]$TargetPid,[string]$ExpectedPath,[long]$CreationTicks,[string]$LogsRoot,
+    [Parameter(Mandatory=$true)]$Principal,[switch]$ProbeOnly,[Parameter(Mandatory=$true)][int]$TimeoutMilliseconds)
+  $deadline=if($ProbeOnly){0}else{[datetime]::UtcNow.AddMilliseconds($TimeoutMilliseconds).Ticks}
+  $sig=New-MapSignalTask -HelperPath $HelperPath -TargetPid $TargetPid -ExpectedPath $ExpectedPath -CreationTicks $CreationTicks -LogsRoot $LogsRoot -Principal $Principal -ProbeOnly:$ProbeOnly -DeadlineUtcTicks $deadline
+  try{
+    Start-ScheduledTask -TaskName $sig.name -ErrorAction Stop
+    return (Wait-MapSignalResult -SignalTask $sig -TargetPid $TargetPid -CreationTicks $CreationTicks -ProbeOnly:$ProbeOnly -Watch ([Diagnostics.Stopwatch]::StartNew()) -TimeoutMilliseconds $TimeoutMilliseconds)
+  }finally{
+    Wait-MapCondition -Watch ([Diagnostics.Stopwatch]::StartNew()) -TimeoutMilliseconds $TimeoutMilliseconds -ErrorCode 'SIGNAL_TASK_BUSY' -Probe {(Get-ScheduledTask -TaskName $sig.name).State -eq 'Ready'}|Out-Null
+    Unregister-ScheduledTask -TaskName $sig.name -Confirm:$false
+    if(Test-Path -LiteralPath $sig.result){Remove-Item -LiteralPath $sig.result}
+  }
+}
+
+function Get-ServerUpstreamGap {
+  # Boot order MariaDB -> login -> char -> map. Empty string = this server's upstream is up, otherwise the first thing missing.
+  # Port owners are compared with state.json, so a listener from anything else never opens the gate.
+  param([ValidateSet('login','char','map')][string]$Server,[string]$StatePath,[int]$DatabasePort,[int]$LoginPort,[int]$CharPort)
+  $tcp=@(Get-MapTcpConnection)
+  if(-not @($tcp|Where-Object {$_.State -eq 'Listen' -and $_.LocalPort -eq $DatabasePort}).Count){return 'mariadb_port'}
+  if($Server -eq 'login'){return ''}
+  $entries=if(Test-Path -LiteralPath $StatePath){@((Get-Content -LiteralPath $StatePath -Encoding UTF8 -Raw|ConvertFrom-Json).processes)}else{@()}
+  $loginId=@($entries|Where-Object name -eq 'login'|ForEach-Object {[int]$_.id})
+  if(-not @($tcp|Where-Object {$_.State -eq 'Listen' -and $_.LocalPort -eq $LoginPort -and $_.OwningProcess -in $loginId}).Count){return 'login_listener'}
+  if($Server -eq 'char'){return ''}
+  $charId=@($entries|Where-Object name -eq 'char'|ForEach-Object {[int]$_.id})
+  if(-not @($tcp|Where-Object {$_.State -eq 'Listen' -and $_.LocalPort -eq $CharPort -and $_.OwningProcess -in $charId}).Count){return 'char_listener'}
+  if(-not @($tcp|Where-Object {$_.State -eq 'Established' -and $_.RemotePort -eq $LoginPort -and $_.OwningProcess -in $charId}).Count){return 'char_login_link'}
+  return ''
+}
+
+function Wait-ServerUpstream {
+  # Bounded: <SERVER>_UPSTREAM_TIMEOUT:<what was still missing>.
+  param([ValidateSet('login','char','map')][string]$Server,[string]$StatePath,[int]$DatabasePort,[int]$LoginPort,[int]$CharPort,
+    [Parameter(Mandatory=$true)][int]$TimeoutMilliseconds,[int]$PollMilliseconds=500)
+  $seen=@{gap='not_checked'}
+  try{
+    Wait-MapCondition -Watch ([Diagnostics.Stopwatch]::StartNew()) -TimeoutMilliseconds $TimeoutMilliseconds -ErrorCode 'UPSTREAM_TIMEOUT' -PollMilliseconds $PollMilliseconds -Probe {
+      # Stays "state_unreadable" when the read below finds state.json busy until the limit.
+      $seen.gap='state_unreadable'
+      $seen.gap=Get-ServerUpstreamGap -Server $Server -StatePath $StatePath -DatabasePort $DatabasePort -LoginPort $LoginPort -CharPort $CharPort
+      return (-not $seen.gap)
+    }|Out-Null
+  }catch{
+    if($_.Exception.Message -ne 'UPSTREAM_TIMEOUT'){throw}
+    throw ($Server.ToUpperInvariant()+'_UPSTREAM_TIMEOUT:'+$seen.gap)
+  }
+}
+
+function Write-ServerBootResult {
+  # <logs>\boot-task-<server>.json: the latest launcher outcome, what a deployer reads after an on-demand or boot start.
+  param([Parameter(Mandatory=$true)][string]$LogsRoot,[Parameter(Mandatory=$true)][string]$Server,[Parameter(Mandatory=$true)][System.Collections.IDictionary]$Result)
+  $Result.updated_utc=[datetime]::UtcNow.ToString('o')
+  $path=Join-Path $LogsRoot ("boot-task-$Server.json")
+  $pending=$path+'.'+[guid]::NewGuid().ToString('N')+'.pending'
+  [IO.File]::WriteAllText($pending,($Result|ConvertTo-Json -Depth 6),[Text.UTF8Encoding]::new($false))
+  Invoke-MapIoRetry -Body {if(Test-Path -LiteralPath $path){[IO.File]::Replace($pending,$path,[NullString]::Value)}else{[IO.File]::Move($pending,$path)}}
 }
 
 function Invoke-MapPhase {
