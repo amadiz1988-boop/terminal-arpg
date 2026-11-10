@@ -486,7 +486,7 @@ function readRss(pid) {
   }));
 }
 // Every breach kills at once and names itself; reads that overlap are skipped so a slow machine cannot pile them up.
-function watchMemory(child, breach, { rss = readRss, free = freemem } = {}) {
+export function watchMemory(child, breach, { rss = readRss, free = freemem } = {}) {
   let reading = false, blind = 0, peak = 0;
   const timer = setInterval(async () => {
     const available = free();
