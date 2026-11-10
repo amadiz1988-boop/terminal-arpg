@@ -439,6 +439,9 @@ describe('a 1080x1870 film sits where a 720x1246 one does', () => {
     await quakeOver(page);
     const shockFace = seen((await pixels(page)).find(MAGENTA), 'shock face');
     await page.emulateMedia({reducedMotion: 'no-preference'});
+    // The stage reads the setting from the media query's change event, which comes with a real rendering frame; the page's animation frames run on the test clock and
+    // can paint the hit frame before it. The camera is read only once the stage has taken the setting: the camera, cleared under reduced motion, is back on.
+    await page.waitForFunction(s => document.querySelector<HTMLVideoElement>(s)!.style.transform !== '', FILM, {timeout: 4000});
     const camera = [];
     for (const t of [T.shockHit + 0.03, T.shockHit + 0.1, 2]) {
       await park(page, t);
