@@ -39,7 +39,7 @@
   }
 
   function create(options = {}) {
-    const { project = () => null, cell = 1, selfId = () => null, playEffect = () => {}, diagnose = () => {},
+    const { project = () => null, cell = 1, selfId = () => null, playEffect = () => {}, soundCell = () => null, diagnose = () => {},
       random = Math.random, now = () => globalThis.performance?.now?.() ?? Date.now() } = options;
     const data = options.data ?? globalThis.roOdinFxData ?? { effects: {}, assets: {} };
     const active = [], free = [], kinds = new Map(), cache = new Map(), failures = new Map(), events = new Map(), hits = new Map(), diagnostics = new Set(), anchorKeys = [], anchorPoints = [], anchorSpots = [];
@@ -236,7 +236,7 @@
       instance.imageCount = instance.retained = 0;
     }
     function blankInstance() {
-      const instance = { effectId: 0, entity: null, relatedToSelf: false, start: 0, end: 0, hardEnd: 0, d: null, held: null, order: -1, token: 0, cycle: 0, duplicate: 0, attached: false, mesh: null,
+      const instance = { effectId: 0, entity: null, soundAt: null, relatedToSelf: false, start: 0, end: 0, hardEnd: 0, d: null, held: null, order: -1, token: 0, cycle: 0, duplicate: 0, attached: false, mesh: null,
         ready: false, dead: true, failed: false, uploaded: false, str: null, json: null, materials: null, texturePath: '', choice: null, candidate: 0,
         images: [], imageCount: 0, retained: 0, files: [], fileCount: 0, commands: [], commandCount: 0,
         sprite: { posx: new Float64Array(2), posy: new Float64Array(2), posz: new Float64Array(2), offsetx: new Float64Array(2), offsety: new Float64Array(2),
@@ -245,7 +245,7 @@
       return instance;
     }
     function resetInstance(i) {
-      i.ready = i.failed = i.uploaded = false; i.str = i.json = i.materials = i.d = i.held = i.entity = null; i.texturePath = ''; i.token = 0;
+      i.ready = i.failed = i.uploaded = false; i.str = i.json = i.materials = i.d = i.held = i.entity = i.soundAt = null; i.texturePath = ''; i.token = 0;
       for (let n = 0; n < i.fileCount; n++) i.files[n] = null;
       i.fileCount = i.commandCount = 0;
     }
@@ -363,17 +363,20 @@
     }
     const mapOf = held => held?.map?.name ?? held?.map; // A sight hold keeps one object per visit, the old path a name.
     // RBL Renderer/EffectManager.js:725-741: the sound is scheduled with the effect and knows nothing of its textures or lifetime.
-    function sound(d, when, choice) {
+    // cellOf is the sound's source cell (S17) or a function of the sound's sight snapshot, read once by the output.
+    function sound(d, when, choice, cellOf) {
       const era = closes, name = pickName(d.wav, choice);
       // RBL EffectManager.js:738 hands the name to Sound.play, which fails alone: the effect still draws.
       if (missingWavs.has(name)) return;
       // RBL EffectManager.js:735 keeps no uid and its free (:451-470) leaves Events alone, so a sound still waiting plays across a new map. Closing is this eye's own rule (ROBROWSER-MAP 4): closed means silent.
-      playEffect(name, when, () => enabled() && era === closes);
+      playEffect(name, when, () => enabled() && era === closes, cellOf);
     }
     // until/persistent are RBL's Inst.endTick/persistent (EffectManager.js:266-267,286-298,716-721): a row's own duration still wins (:750-755), the instance's life fills the rest.
-    function place(effectId, entity, startTick, relatedToSelf, position, token, until, persistent) {
+    // groundCell: a ground effect's [x, y]; without it the sound follows the entity.
+    function place(effectId, entity, startTick, relatedToSelf, position, token, until, persistent, groundCell) {
       const bounded = Number.isFinite(until), expiry = bounded ? until : persistent ? Infinity : startTick + LIMIT.lifetime;
       if (!enabled() || !Number.isFinite(startTick) || expiry <= now()) return 0;
+      const cellOf = groundCell ?? (view => soundCell(entity, view));
       const missing = missingByEffect.get(String(effectId));
       if (missing) for (const path of missing) report('missing-asset', path);
       const definitions = data.effects?.[effectId];
@@ -400,16 +403,16 @@
           const end = Math.min(hardEnd, start + duration);
           // RBL EffectManager.js:725-742 plays the sound before the type switch at :791: a row this API cannot draw, or whose life is already over, still sounds.
           if (!drawn || start >= end || now() > (loops ? hardEnd : end)) {
-            if (d.wav) sound(d, start - num(d.delayStart) + num(d.delayWav), choice);
+            if (d.wav) sound(d, start - num(d.delayStart) + num(d.delayWav), choice, cellOf);
             continue;
           }
           if (active.length >= LIMIT.instances) evict();
           const instance = free.pop() ?? blankInstance();
-          instance.failed = false; instance.effectId = effectId; instance.entity = entity; instance.relatedToSelf = !!relatedToSelf; instance.start = start; instance.end = end;
+          instance.failed = false; instance.effectId = effectId; instance.entity = entity; instance.soundAt = cellOf; instance.relatedToSelf = !!relatedToSelf; instance.start = start; instance.end = end;
           instance.hardEnd = hardEnd; instance.d = d; instance.held = origin.held; instance.order = sequence++; instance.dead = false;
           instance.token = token; instance.cycle = loops ? duration : 0; instance.duplicate = n; instance.attached = !!d.attachedEntity && entity !== null;
           try {
-            if (d.wav) sound(d, startTick + num(d.timeBetweenDupli, 200) * n + num(d.delayWav), choice);
+            if (d.wav) sound(d, startTick + num(d.timeBetweenDupli, 200) * n + num(d.delayWav), choice, cellOf);
             if (d.type === 'STR') selectStr(instance, choice); else if (d.type === 'CYLINDER') prepareCylinder(instance, choice); else prepareSprite(instance, n, choice);
           } catch (error) { retire(instance); throw error; } // The pool and its references survive a broken cue.
           if (instance.failed) { retire(instance); continue; }
@@ -418,15 +421,15 @@
       }
       return created;
     }
-    function spawn(effectId, entity, startTick = now(), relatedToSelf = false, position) {
-      return place(effectId, entity, startTick, relatedToSelf, position, 0, undefined, false);
+    function spawn(effectId, entity, startTick = now(), relatedToSelf = false, position, groundCell) {
+      return place(effectId, entity, startTick, relatedToSelf, position, 0, undefined, false, groundCell);
     }
     // A token names one call's instances until they end. Tokens are never reused, so a stale one stops nothing.
-    function hold(effectId, entity, startTick, relatedToSelf, position, until, persistent) {
+    function hold(effectId, entity, startTick, relatedToSelf, position, until, persistent, groundCell) {
       const token = ++tokens;
       let count;
       // A later row that throws leaves its caller with no token: nothing could ever stop the rows already placed.
-      try { count = place(effectId, entity, startTick, relatedToSelf, position, token, until, persistent); } catch (error) { stop(token); throw error; }
+      try { count = place(effectId, entity, startTick, relatedToSelf, position, token, until, persistent, groundCell); } catch (error) { stop(token); throw error; }
       return { count, token: count ? token : null };
     }
     // RBL Renderer/EffectManager.js:366-367 clears persistent before removing. Here the instance goes at once, so the next frame draws nothing and its references are back.
@@ -458,7 +461,7 @@
       if (point(origin)) instance.held = origin.held; // An owner out of sight keeps the last place, as RBL's owner object keeps its position.
       const choice = d.rand ? Math.round(range(d.rand)) : null;
       // The effect outlives its sound here: one bad sound must not turn FX off for the session.
-      if (d.wav) { try { sound(d, instance.start + num(d.delayWav), choice); } catch (error) { cueFailed(error); } }
+      if (d.wav) { try { sound(d, instance.start + num(d.delayWav), choice, instance.soundAt); } catch (error) { cueFailed(error); } }
       if (gen !== generation || d.type === 'STR') return; // A closed eye has nothing to prepare for; a STR keeps the file it loaded, its JSON is not fetched again inside a frame.
       instance.fileCount = 0; instance.uploaded = false;
       if (d.type === 'CYLINDER') prepareCylinder(instance, choice); else prepareSprite(instance, instance.duplicate, choice);

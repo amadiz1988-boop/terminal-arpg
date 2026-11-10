@@ -229,15 +229,15 @@ export const HOOK_MUTANTS = [
   ['second-position-reported-always', E, 'if (secondary && (typed || d.type === undefined)) report', 'if (typed || d.type === undefined) report'],
   ['second-position-draws', E, 'const drawn = typed && !secondary;', 'const drawn = typed;'],
   ['any-row-draws', E, 'const drawn = typed && !secondary;', 'const drawn = !secondary;'],
-  ['typed-row-silent', E, 'if (d.wav) sound(d, startTick + num(d.timeBetweenDupli, 200) * n + num(d.delayWav), choice);', ''],
-  ['typed-row-ignores-gap', E, 'if (d.wav) sound(d, startTick + num(d.timeBetweenDupli, 200) * n + num(d.delayWav), choice);', 'if (d.wav) sound(d, startTick + num(d.delayWav), choice);'],
-  ['typed-row-gap-default', E, 'if (d.wav) sound(d, startTick + num(d.timeBetweenDupli, 200) * n + num(d.delayWav), choice);', 'if (d.wav) sound(d, startTick + num(d.timeBetweenDupli, 100) * n + num(d.delayWav), choice);'],
-  ['typed-row-ignores-delay', E, 'if (d.wav) sound(d, startTick + num(d.timeBetweenDupli, 200) * n + num(d.delayWav), choice);', 'if (d.wav) sound(d, startTick + num(d.timeBetweenDupli, 200) * n, choice);'],
-  ['typed-row-without-wav', E, 'if (d.wav) sound(d, startTick + num(d.timeBetweenDupli, 200) * n + num(d.delayWav), choice);', 'sound(d, startTick + num(d.timeBetweenDupli, 200) * n + num(d.delayWav), choice);'],
-  ['undrawn-row-silent', E, 'if (d.wav) sound(d, start - num(d.delayStart) + num(d.delayWav), choice);', ''],
-  ['undrawn-row-without-wav', E, 'if (d.wav) sound(d, start - num(d.delayStart) + num(d.delayWav), choice);', 'sound(d, start - num(d.delayStart) + num(d.delayWav), choice);'],
-  ['undrawn-row-ignores-delay', E, 'sound(d, start - num(d.delayStart) + num(d.delayWav), choice);', 'sound(d, start - num(d.delayStart), choice);'],
-  ['undrawn-row-sound-takes-delay-start', E, 'sound(d, start - num(d.delayStart) + num(d.delayWav), choice);', 'sound(d, start + num(d.delayWav), choice);'],
+  ['typed-row-silent', E, 'if (d.wav) sound(d, startTick + num(d.timeBetweenDupli, 200) * n + num(d.delayWav), choice, cellOf);', ''],
+  ['typed-row-ignores-gap', E, 'if (d.wav) sound(d, startTick + num(d.timeBetweenDupli, 200) * n + num(d.delayWav), choice, cellOf);', 'if (d.wav) sound(d, startTick + num(d.delayWav), choice, cellOf);'],
+  ['typed-row-gap-default', E, 'if (d.wav) sound(d, startTick + num(d.timeBetweenDupli, 200) * n + num(d.delayWav), choice, cellOf);', 'if (d.wav) sound(d, startTick + num(d.timeBetweenDupli, 100) * n + num(d.delayWav), choice, cellOf);'],
+  ['typed-row-ignores-delay', E, 'if (d.wav) sound(d, startTick + num(d.timeBetweenDupli, 200) * n + num(d.delayWav), choice, cellOf);', 'if (d.wav) sound(d, startTick + num(d.timeBetweenDupli, 200) * n, choice, cellOf);'],
+  ['typed-row-without-wav', E, 'if (d.wav) sound(d, startTick + num(d.timeBetweenDupli, 200) * n + num(d.delayWav), choice, cellOf);', 'sound(d, startTick + num(d.timeBetweenDupli, 200) * n + num(d.delayWav), choice, cellOf);'],
+  ['undrawn-row-silent', E, 'if (d.wav) sound(d, start - num(d.delayStart) + num(d.delayWav), choice, cellOf);', ''],
+  ['undrawn-row-without-wav', E, 'if (d.wav) sound(d, start - num(d.delayStart) + num(d.delayWav), choice, cellOf);', 'sound(d, start - num(d.delayStart) + num(d.delayWav), choice, cellOf);'],
+  ['undrawn-row-ignores-delay', E, 'sound(d, start - num(d.delayStart) + num(d.delayWav), choice, cellOf);', 'sound(d, start - num(d.delayStart), choice, cellOf);'],
+  ['undrawn-row-sound-takes-delay-start', E, 'sound(d, start - num(d.delayStart) + num(d.delayWav), choice, cellOf);', 'sound(d, start + num(d.delayWav), choice, cellOf);'],
   ['over-row-silent', E, 'if (!drawn || start >= end || now() > (loops ? hardEnd : end)) {\n            if (d.wav) sound', 'if (start >= end || now() > (loops ? hardEnd : end)) continue;\n          if (!drawn) {\n            if (d.wav) sound'],
   ['sound-ignores-roll', E, 'const choice = d.rand ? Math.round(range(d.rand)) : null;\n          const start', 'const choice = null;\n          const start'],
   ['start-ignores-delay', E, 'const start = startTick + num(d.timeBetweenDupli, 200) * n + num(d.delayStart);', 'const start = startTick + num(d.timeBetweenDupli, 200) * n;'],
@@ -287,10 +287,10 @@ export const HOOK_MUTANTS = [
   ['replay-keeps-its-place', E, 'if (point(origin)) instance.held = origin.held;', ''],
   ['replay-owner-gone-loses-place', E, 'if (point(origin)) instance.held = origin.held;', 'instance.held = origin?.held;'],
   ['replay-keeps-the-roll', E, 'const choice = d.rand ? Math.round(range(d.rand)) : null;\n      // The effect outlives', 'const choice = instance.choice;\n      // The effect outlives'],
-  ['replay-silent', E, 'if (d.wav) { try { sound(d, instance.start + num(d.delayWav), choice); } catch (error) { cueFailed(error); } }', ''],
-  ['replay-sound-without-wav', E, 'if (d.wav) { try { sound(d, instance.start + num(d.delayWav), choice); } catch (error) { cueFailed(error); } }', 'try { sound(d, instance.start + num(d.delayWav), choice); } catch (error) { cueFailed(error); }'],
-  ['replay-sound-ignores-delay', E, 'sound(d, instance.start + num(d.delayWav), choice); } catch', 'sound(d, instance.start, choice); } catch'],
-  ['replay-sound-fault-ends-fx', E, 'if (d.wav) { try { sound(d, instance.start + num(d.delayWav), choice); } catch (error) { cueFailed(error); } }', 'if (d.wav) sound(d, instance.start + num(d.delayWav), choice, instance.held);'],
+  ['replay-silent', E, 'if (d.wav) { try { sound(d, instance.start + num(d.delayWav), choice, instance.soundAt); } catch (error) { cueFailed(error); } }', ''],
+  ['replay-sound-without-wav', E, 'if (d.wav) { try { sound(d, instance.start + num(d.delayWav), choice, instance.soundAt); } catch (error) { cueFailed(error); } }', 'try { sound(d, instance.start + num(d.delayWav), choice, instance.soundAt); } catch (error) { cueFailed(error); }'],
+  ['replay-sound-ignores-delay', E, 'sound(d, instance.start + num(d.delayWav), choice, instance.soundAt); } catch', 'sound(d, instance.start, choice, instance.soundAt); } catch'],
+  ['replay-sound-fault-ends-fx', E, 'if (d.wav) { try { sound(d, instance.start + num(d.delayWav), choice, instance.soundAt); } catch (error) { cueFailed(error); } }', 'if (d.wav) sound(d, instance.start + num(d.delayWav), choice, instance.soundAt, instance.held);'],
   ['replay-sound-fault-silent', E, 'catch (error) { cueFailed(error); } }', 'catch { } }'],
   ['replay-prepares-after-a-close', E, "if (gen !== generation || d.type === 'STR') return;", "if (d.type === 'STR') return;"],
   ['replay-prepares-a-str', E, "if (gen !== generation || d.type === 'STR') return;", 'if (gen !== generation) return;'],
@@ -381,9 +381,9 @@ export const HOOK_MUTANTS = [
   ['position-undefined-is-a-position', D, 'const given = position !== undefined && position !== null,', 'const given = position !== null,'],
   ['position-keeps-the-owner', D, 'const owner = given ? null : entity;', 'const owner = entity;'],
   ['position-loses-the-owner-always', D, 'const owner = given ? null : entity;', 'const owner = null;'],
-  ['effect-until-lost', D, 'origin, last.until, last.persistent)', 'origin, undefined, last.persistent)'],
-  ['effect-persistent-lost', D, 'origin, last.until, last.persistent)', 'origin, last.until, false)'],
-  ['effect-named-counts-only', D, 'return named ? fx.hold(id, owner, tick, related, origin, last.until, last.persistent) : fx.spawn(id, owner, tick, related, origin);', 'return fx.spawn(id, owner, tick, related, origin);'],
+  ['effect-until-lost', D, 'origin, last.until, last.persistent, cell)', 'origin, undefined, last.persistent, cell)'],
+  ['effect-persistent-lost', D, 'origin, last.until, last.persistent, cell)', 'origin, last.until, false, cell)'],
+  ['effect-named-counts-only', D, 'return named ? fx.hold(id, owner, tick, related, origin, last.until, last.persistent, cell) : fx.spawn(id, owner, tick, related, origin, cell);', 'return fx.spawn(id, owner, tick, related, origin, cell);'],
   // holdGround.
   ['ground-accepts-bad-cell', D, 'if (!p) return null;\n      syncSight();', 'syncSight();'],
   ['ground-accepts-no-world', D, 'if (!ours && !map) return null;', ''],
@@ -441,15 +441,15 @@ export const HOOK_MUTANTS = [
   ['x-fxmap-live-first-idle', D, 'fxMapName() : sightMapName ?? safe(source.live)?.map;', 'fxMapName() : safe(source.live)?.map ?? sightMapName;'],
   ['x-ground-any-sight-map', D, 'const ours = sightSelf ? {', 'const ours = sightMapName ? {'],
   // R6: the sound follows EffectManager.js:735 (a new map does not take it back); only this eye's close silences it.
-  ['sound-stays-valid', E, 'playEffect(name, when, () => enabled() && era === closes);', 'playEffect(name, when, () => true);'],
-  ['sound-ignores-enabled', E, '() => enabled() && era === closes);', '() => era === closes);'],
-  ['sound-outlives-close', E, '() => enabled() && era === closes);', '() => enabled());'],
+  ['sound-stays-valid', E, 'playEffect(name, when, () => enabled() && era === closes, cellOf);', 'playEffect(name, when, () => true, cellOf);'],
+  ['sound-ignores-enabled', E, '() => enabled() && era === closes, cellOf);', '() => era === closes, cellOf);'],
+  ['sound-outlives-close', E, '() => enabled() && era === closes, cellOf);', '() => enabled(), cellOf);'],
   ['reset-forgets-closes', E, '      if (!keepSounds) closes++;\n', ''],
   ['reset-always-keeps-sounds', E, 'if (!keepSounds) closes++;', 'if (false) closes++;'],
   ['free-ends-sounds', E, 'free: () => clear(true),', 'free: () => clear(),'],
   ['clear-keeps-sounds', E, 'clear: () => clear(), free:', 'clear: () => clear(true), free:'],
   ['eye-free-is-clear', Y, '{ fx.free(); fx.preload(); }', '{ fx.clear(); fx.preload(); }'],
-  ['sound-voided-by-map', E, 'const era = closes, name', 'const era = closes, gen = generation, name', [['enabled() && era === closes);', 'enabled() && era === closes && gen === generation);']]],
+  ['sound-voided-by-map', E, 'const era = closes, name', 'const era = closes, gen = generation, name', [['enabled() && era === closes, cellOf);', 'enabled() && era === closes && gen === generation, cellOf);']]],
   // MINOR-4.
   ['replay-at-until', E, 'if (i.failed || !i.cycle || t >= i.hardEnd) { retire(i); continue; }', 'if (i.failed || !i.cycle || over(i, t, i.hardEnd)) { retire(i); continue; }'],
   // MINOR-5.
@@ -486,7 +486,7 @@ function readRss(pid) {
   }));
 }
 // Every breach kills at once and names itself; reads that overlap are skipped so a slow machine cannot pile them up.
-function watchMemory(child, breach, { rss = readRss, free = freemem } = {}) {
+export function watchMemory(child, breach, { rss = readRss, free = freemem } = {}) {
   let reading = false, blind = 0, peak = 0;
   const timer = setInterval(async () => {
     const available = free();

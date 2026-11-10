@@ -209,7 +209,9 @@
       const given = position !== undefined && position !== null, origin = given ? spawnSpot(holdGround(position)) : undefined;
       // RBL EffectManager.js:675,:703-705 uses a given position whatever the row; attachedEntity only decides whether it is copied. Engine/MapEngine/Skill.js:142: caster + cell draws on the cell.
       const owner = given ? null : entity;
-      return named ? fx.hold(id, owner, tick, related, origin, last.until, last.persistent) : fx.spawn(id, owner, tick, related, origin);
+      // S17: a ground effect sounds from its cell (RBL EffectManager.js:737 plays at the effect's position), an actor's from the actor.
+      const cell = given ? [position.x, position.y] : undefined;
+      return named ? fx.hold(id, owner, tick, related, origin, last.until, last.persistent, cell) : fx.spawn(id, owner, tick, related, origin, cell);
     }
     // The FX engine's host (odin-eye.js passes it as project). A frame's lookup answers from scratch; a spawn is read once, with no hold yet.
     function fxProject(entity, offset, held, frame) {

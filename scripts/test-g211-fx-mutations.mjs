@@ -278,7 +278,7 @@ const mutations = [
     edits: [["      entry.state = 'failed';\n      if (attempts", '      if (attempts']] },
   { name: 'sound-after-texture-check', file: engine,
     test: 'FX an effect whose texture is unknown still schedules its sound',
-    edits: [['if (d.wav) sound(d, startTick + num(d.timeBetweenDupli, 200) * n + num(d.delayWav), choice);', 'if (d.wav && !data.assets?.[norm(`data/texture/${d.file}`)]) continue;\n            if (d.wav) sound(d, startTick + num(d.timeBetweenDupli, 200) * n + num(d.delayWav), choice);']] },
+    edits: [['if (d.wav) sound(d, startTick + num(d.timeBetweenDupli, 200) * n + num(d.delayWav), choice, cellOf);', 'if (d.wav && !data.assets?.[norm(`data/texture/${d.file}`)]) continue;\n            if (d.wav) sound(d, startTick + num(d.timeBetweenDupli, 200) * n + num(d.delayWav), choice, cellOf);']] },
   // MAJOR-6: what reset must restart.
   { name: 'reset-keeps-preloaded', file: engine,
     test: 'FX reopening after many frames preheats again',
@@ -352,7 +352,7 @@ const mutations = [
   // MINOR-2: the sound is not tied to the effect.
   { name: 'sound-tied-to-effect', file: engine,
     test: 'FX audio decode outlives an expired or evicted effect and a failed texture',
-    edits: [['() => enabled() && era === closes);', '() => enabled() && era === closes && !instance.dead && now() < instance.end);']] },
+    edits: [['() => enabled() && era === closes, cellOf);', '() => enabled() && era === closes && !instance.dead && now() < instance.end, cellOf);']] },
   // MINOR-3: a closed eye holds no drawing buffer, a never-opened page no context.
   { name: 'context-made-at-mount', file: glFile,
     test: 'FX a page that never opens the eye holds no WebGL2 context',
@@ -375,7 +375,7 @@ const mutations = [
     edits: [['  odinDamageView?.onCombatCue?.(cue);\n', '']] },
   { name: 'app-play-effect-disconnected', file: app, via: 'read',
     test: 'FX real app cue wiring critical ty10 reaches ef_hit2 once through shared volume and mute',
-    edits: [['combatCueSinks?.effectSound.play(wav, tick, valid)', 'void [wav, tick, valid]']] },
+    edits: [['combatCueSinks?.effectSound.play(wav, tick, valid, cell)', 'void [wav, tick, valid, cell]']] },
   // Second review of #577. The observatory's catalog and the timeline's trace are reached through the real client and ingest.
   ...['odin_fx_asset_load', 'odin_fx_asset_load_exhausted', 'odin_fx_asset_load_timeout', 'odin_fx_context_lost', 'odin_fx_evict', 'odin_fx_frame_error', 'odin_fx_webgl2'].map(metric => ({ name: `catalog-drops-${metric}`, file: observatory,
     test: 'FX every diagnostic the engine can send is accepted by the real server ingest', edits: [[metric === 'odin_fx_webgl2' ? "'odin_fx_undefined_effect', 'odin_fx_webgl2'" : `'${metric}', `, metric === 'odin_fx_webgl2' ? "'odin_fx_undefined_effect'" : '']] })),

@@ -22,9 +22,14 @@ export function distanceVolume(source, listener) {
 }
 
 // context(): the page's AudioContext or null; loadBuffer(file): Promise<AudioBuffer|null>; now(): local ms on the
-// clock the cues use; volume(): 0..1 master (0 when muted); listener(): [x, y] of the player; onStart({ file, whenMs, gain,
-// tag }) reports each sound that really started (tag is the caller's, passed through playAt).
-export function createSoundOutput({ context, loadBuffer, now, volume, listener = () => null, diagnose = () => {}, onStart = () => {} }) {
+// clock the cues use; volume(): 0..1 master (0 when muted); snapshot(): what the cells are read from (the sight view) or null;
+// listener(snapshot): [x, y] of the player; onStart({ file, whenMs, gain, tag }) reports each sound that really started (tag is
+// the caller's, passed through playAt). playAt's position is [x, y] or a function of the snapshot returning it.
+// RBL reads both cells once, when playPosition is called, and decodes with that volume (SoundManager.js:190-193, :134-142).
+// Here a sound with a position takes one snapshot when it is asked for, after the caller's frame callback has returned (a
+// sight view is not a free read, so it stays out of rAF), and reads its source and the listener from that snapshot only.
+// A source that leaves sight later keeps the cell it was asked with, as RBL's removed entity keeps its position array.
+export function createSoundOutput({ context, loadBuffer, now, volume, snapshot = () => null, listener = () => null, diagnose = () => {}, onStart = () => {} }) {
   const playing = new Map(); // file -> { instances, lastTick }
   const buffers = new Map(); // file -> Promise<AudioBuffer|null>
   function bufferOf(file) {
@@ -36,20 +41,35 @@ export function createSoundOutput({ context, loadBuffer, now, volume, listener =
     }
     return buffers.get(file);
   }
+  const cellIn = (value, shot) => {
+    const cell = typeof value === 'function' ? value(shot) : value;
+    return Array.isArray(cell) && Number.isFinite(cell[0]) && Number.isFinite(cell[1]) ? cell : null;
+  };
+  // Anything but two finite cells (no sight session, an entity out of sight, a snapshot or cell that throws) is no coordinate:
+  // factor 1. A throw is one diagnostic for its sound.
+  function levelOf(position, file) {
+    try {
+      const shot = snapshot(), from = cellIn(position, shot), where = from && cellIn(listener, shot);
+      return where ? distanceVolume(from, where) : 1;
+    } catch {
+      diagnose('combat_audio_position_failed', 1, { file });
+      return 1;
+    }
+  }
   function playAt(file, whenMs, position = null, tag = null, valid = () => true) {
     if (!valid()) return;
     const ctx = context();
     if (!file || !ctx) return;
     if (now() - whenMs > COMBAT_AUDIO.lateCueMs) { diagnose('combat_audio_cue_late', 1, { file }); return; }
-    const where = position && listener();
-    const level = where ? distanceVolume(position, where) : 1;
-    if (level * volume() <= 0) return;
-    bufferOf(file).then(buffer => {
+    if (volume() <= 0) return;
+    // Every sound takes the same hops, so sounds of one file still start in the order they were asked for.
+    const loading = bufferOf(file), level = Promise.resolve().then(() => position === null ? 1 : levelOf(position, file));
+    void Promise.all([loading, level]).then(([buffer, factor]) => {
       if (!buffer) return;
       if (!valid()) return; // Effect owner may have closed/expired while decoding its buffer.
       // Autoplay not unlocked / tab in the background: drop the sound rather than replay it late (SoundManager.js:86-89).
       if (ctx.state !== 'running') { diagnose('combat_audio_context_dropped', 1, { file }); return; }
-      const gain = Math.min(level * volume(), 1);
+      const gain = Math.min(factor * volume(), 1);
       if (gain <= 0) return;
       let entry = playing.get(file);
       if (!entry) playing.set(file, entry = { instances: [], lastTick: -Infinity });
@@ -77,10 +97,11 @@ export function createSoundOutput({ context, loadBuffer, now, volume, listener =
 
 // EffectManager's wav shares the exact same output, preferences and same-file limits.
 export function createEffectSound({ output, assets }) {
-  return { play(wav, whenMs, valid) {
+  // position: the effect's cell, or a function of the snapshot returning it (see playAt).
+  return { play(wav, whenMs, valid, position = null) {
     const name = String(wav).replaceAll('\\', '/').toLowerCase();
     const url = assets?.[`data/wav/${name.endsWith('.wav') ? name : name + '.wav'}`];
-    if (url) output.playAt(url, whenMs, null, null, valid);
+    if (url) output.playAt(url, whenMs, position, null, valid);
   } };
 }
 
@@ -131,9 +152,10 @@ export function createWeaponTypeOf(lookAsset) {
   };
 }
 
-// lookOf(entityId) -> { weapon, job } | null; positionOf(entityId) -> [x, y] | null; kindOf is the cue's facts (sk / tk).
-export function createCombatAudio({ output, lookOf, lookAsset, positionOf = () => null,
+// lookOf(entityId) -> { weapon, job } | null; cellOf(entityId, snapshot) -> [x, y] | null, read once per sound (see playAt); kindOf is the cue's facts (sk / tk).
+export function createCombatAudio({ output, lookOf, lookAsset, positionOf: cellOf = () => null,
   random = Math.random, diagnose = () => {} }) {
+  const positionOf = entity => shot => cellOf(entity, shot);
   const weaponTypeOf = createWeaponTypeOf(lookAsset);
   const swingFileOf = entity => {
     if (entity.kind !== 'pc') return null; // RBL only loads an attack file when a player's weapon layer loads (EntityView.js:738)

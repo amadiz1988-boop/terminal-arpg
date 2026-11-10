@@ -44,7 +44,7 @@ const PLAN = [
   { name: 'engine-anchor-per-instance', file: engine, via: 'both', tests: [S.C, S.Ccue], edits: [['if (held && heldToken && held.map === heldToken.map) {', 'if (false) {']] },
   { name: 'engine-update-filter', file: engine, via: 'both', tests: [S.C, S.L], edits: [['      let kept = 0;\n      const gen = generation, listed = active.length;', '      let kept = 0; void active.filter((i) => i);\n      const gen = generation, listed = active.length;']] },
   { name: 'engine-boxed-helper', file: engine, via: 'both', tests: [S.L], edits: [['const d = instance.d, s = instance.sprite, p = clamp((t - instance.start) / (instance.end - instance.start));', 'const d = instance.d, s = instance.sprite, p = clamp((t - instance.start) / (instance.end - instance.start)); void mix(0, 1, p, false);']] },
-  { name: 'engine-playeffect-closure-per-instance', file: engine, via: 'both', tests: [S.H], edits: [['playEffect(name, when, () => enabled() && era === closes);', 'playEffect(name, when, () => enabled() && era === closes); playEffect(name, when, () => true);']] },
+  { name: 'engine-playeffect-closure-per-instance', file: engine, via: 'both', tests: [S.H], edits: [['playEffect(name, when, () => enabled() && era === closes, cellOf);', 'playEffect(name, when, () => enabled() && era === closes, cellOf); playEffect(name, when, () => true, cellOf);']] },
   { name: 'meter-disabled', file: METER, via: 'load', tests: [S.J, S.A], edits: [['depth++;\n    try { return fn(); }', 'try { return fn(); }']] },
 ];
 
