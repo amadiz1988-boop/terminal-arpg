@@ -17,6 +17,7 @@
   const RF = '"Segoe UI Historic","Noto Sans Runic",serif';
   const PROTO_TOP = 326; // 原型 LOG 內容頂端的畫布 y；保留同一相位，讓 390 寬時邊界與原型一致
   const CS = 24, RW_L = 34, RW_G = 52, FLOOR = -0.75, ZM = 2, CELL = 6, FEET = 18, DUR = 1600;
+  const SCENE_STAGE = { pxPerCell: 35 / ZM, feet: FEET };
   const STORAGE_KEY = 'ghostIsland.odinEye.open';
   const KILL_LINE = /^\[擊倒\]/;
   const sm = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
@@ -404,7 +405,7 @@
       const rg = ctx.createRadialGradient(10, -6, 3, 10, -6, 80);
       rg.addColorStop(0, `rgba(${th.halo},${0.1 + 0.08 * th.breath})`); rg.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = rg; ctx.fillRect(-ext, -ext, ext * 2, ext * 2);
-      if (options.scene) { scene?.draw(ctx, t, hero, { pxPerCell: 35 / ZM, feet: FEET }); return; }
+      if (options.scene) { scene?.draw(ctx, t, hero, SCENE_STAGE); return; }
       if (!live || !self) return;
       const rel = (key, e) => { const p = safe(() => source.position(key)) ?? e; return { x: (Number(p?.x) - Number(self.x)) * CELL, y: FEET - (Number(p?.y) - Number(self.y)) * CELL }; };
       const inView = (p) => Number.isFinite(p.x) && Number.isFinite(p.y) && Math.abs(p.x) <= ext && Math.abs(p.y) <= ext;

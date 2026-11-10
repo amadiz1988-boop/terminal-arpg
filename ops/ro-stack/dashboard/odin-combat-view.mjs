@@ -6,6 +6,7 @@ const fetchMonsters=async () => {const response=await fetch(`${MONSTERS}manifest
 const importA0=() => import('./odin-a0-combat.mjs');
 // Decoded off the frame, once per kind: the first drawImage of an atlas must not pay for it.
 const browserImage=url => {const image=new Image();image.src=url;return image.decode().then(() => image);};
+const DEFAULT_STAGE={pxPerCell:ODIN_STAGE.mob.x,feet:ODIN_STAGE.hero.y};
 
 /** Presentation only: no RAF, timer, sight, game fetch, or classic side-effect import.
  * The shell calls draw with its clock; only createCombatTimeline dispatches cues. */
@@ -18,6 +19,16 @@ export function createOdinCombatView({timeline,identity,now=() => performance.no
   // Asked once: a failure is that open's null and the next open asks again; the good answer is one static snapshot and stays.
   let manifest=null,manifestTask=null,seen=null;
   const images=new Map();
+  // One frame's values, and one object each for what they are handed on in: nothing per frame (Legacy's _matrix, _vector, EntityRender.js:147-151).
+  // Neither is kept: a0 draw and drawHero take position's values (...position); world.draw reads sightStage's and goes.
+  const position={x:0,y:0,scale:1},sightStage={pxPerCell:0,feet:0,paintHero,heroShadow:false};
+  let ctx=null,t=0,drawHero=null,motion=null;
+  function paintHero(scale) {
+    position.scale=scale;
+    // Optional A0 preparation never blocks the shell's authored showcase fallback.
+    const painted=hero?.draw(ctx,t,position)===true;
+    if(!painted)drawHero?.(ctx,t,{action:motion.action==='attack'?'attack':'stand',start:motion.t,speed:motion.speed,duration:motion.until-motion.t,...position});
+  }
   const world=createOdinSightView({monsterOf:id => manifest?.monsters?.[id],imageOf:imageFor,makeCanvas});
   const seenAt=id => {const entity=seen?.find(e => e.id===id);return entity?{x:entity.x,y:entity.y}:null;};
   function reset() {scene=emptyOdinScene();heroCues&&=[];hero?.reset();world.reset();seen=null;clearDamage();}
@@ -71,19 +82,17 @@ export function createOdinCombatView({timeline,identity,now=() => performance.no
     return images.get(url).image;
   }
   // stage is the shell's one scale source: pxPerCell (35/ZM) and the player's feet on its canvas.
-  function draw(ctx,t,drawHero,stage={pxPerCell:ODIN_STAGE.mob.x,feet:ODIN_STAGE.hero.y}) {
+  function draw(frameCtx,frameT,frameHero,stage=DEFAULT_STAGE) {
     if(!active || !syncIdentity())return;
-    const frame=sampleOdinScene(scene,t,Number(actor.heroId)),motion=frame.heroMotion;
-    const paintHero=scale => {
-      const position={x:0,y:stage.feet,scale};
-      // Optional A0 preparation never blocks the shell's authored showcase fallback.
-      const painted=hero?.draw(ctx,t,position)===true;
-      if(!painted)drawHero?.(ctx,t,{action:motion.action==='attack'?'attack':'stand',start:motion.t,speed:motion.speed,duration:motion.until-motion.t,...position});
-    };
+    ctx=frameCtx;t=frameT;drawHero=frameHero;
+    const frame=sampleOdinScene(scene,t,Number(actor.heroId));
+    motion=frame.heroMotion;
+    position.y=stage.feet;
     const view=sight?.(t);
     if(view) {
       seen=view.entities;
-      world.draw(ctx,t,view,{...stage,paintHero,heroShadow:hero?.ready?.()===true});
+      sightStage.pxPerCell=stage.pxPerCell;sightStage.feet=stage.feet;sightStage.heroShadow=hero?.ready?.()===true;
+      world.draw(ctx,t,view,sightStage);
       return;
     }
     // No sight lane in this composition: the focused monster on its schematic spot, at the one scale.

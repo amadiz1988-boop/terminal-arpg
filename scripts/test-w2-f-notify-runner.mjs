@@ -69,7 +69,7 @@ test('W-SIGHT-1 public behavior and memory mutation tests are explicitly registe
   for (const file of ['scripts/test-g211-sight-entities.mjs', 'scripts/test-g211-sight-entity-mutations.mjs',
     'scripts/test-g211-sight-mutations.mjs', 'scripts/test-g211-sight-relay.mjs',
     'scripts/test-g211-odin-sight-wiring.mjs', 'scripts/test-g211-odin-sight-mutations.mjs',
-    'scripts/test-g211-odin-sight-view.mjs', 'scripts/test-odin-sight-view.mjs', 'scripts/test-odin-sight-view-interaction.mjs', 'scripts/test-odin-sight-view-legacy-rules.mjs', 'scripts/test-odin-sight-view-mutations.mjs', 'scripts/test-odin-sight-view-survivors.mjs']) {
+    'scripts/test-g211-odin-sight-view.mjs', 'scripts/test-odin-sight-view.mjs', 'scripts/test-odin-sight-view-interaction.mjs', 'scripts/test-odin-sight-view-legacy-rules.mjs', 'scripts/test-odin-sight-view-mutations.mjs', 'scripts/test-odin-sight-view-review-r2.mjs', 'scripts/test-odin-sight-view-survivors.mjs']) {
     assert.ok(registry.added.includes(file), `missing explicit sight registration: ${file}`);
     assert.equal(stages.flat().filter(value => value === file).length, 1, `missing/duplicate sight stage: ${file}`);
   }

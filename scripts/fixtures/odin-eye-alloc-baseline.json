@@ -661,13 +661,12 @@
         "odin-combat-scene.mjs#sampleOdinScene#Closure": 3,
         "odin-combat-scene.mjs#sampleOdinScene#ObjectLiteral": 3,
         "odin-combat-scene.mjs#sampleOdinScene#Spread": 1,
-        "odin-combat-view.mjs#draw#Closure": 1,
         "odin-combat-view.mjs#draw#Destructure": 1,
-        "odin-combat-view.mjs#draw#ObjectLiteral": 4,
-        "odin-combat-view.mjs#draw#Spread": 2,
         "odin-combat-view.mjs#imageFor#Call:then": 2,
         "odin-combat-view.mjs#imageFor#Closure": 3,
         "odin-combat-view.mjs#imageFor#ObjectLiteral": 1,
+        "odin-combat-view.mjs#paintHero#ObjectLiteral": 1,
+        "odin-combat-view.mjs#paintHero#Spread": 1,
         "odin-combat-view.mjs#syncIdentity#ArrayLiteral": 1,
         "odin-combat-view.mjs#syncIdentity#Call:stringify": 1,
         "odin-eye-damage.js#damageMask#Call:toFixed": 2,
@@ -711,7 +710,7 @@
         "odin-eye.js#battleView#Call:createRadialGradient": 1,
         "odin-eye.js#battleView#Closure": 4,
         "odin-eye.js#battleView#ForOf": 2,
-        "odin-eye.js#battleView#ObjectLiteral": 4,
+        "odin-eye.js#battleView#ObjectLiteral": 3,
         "odin-eye.js#battleView#Template": 3,
         "odin-eye.js#captureText#Call:filter": 1,
         "odin-eye.js#captureText#Closure": 1,
@@ -760,9 +759,22 @@
         "odin-fx-engine.mjs#spriteFrame#Helper:quad": 1,
         "odin-ground.js#build#ObjectLiteral": 1,
         "odin-ground.js#project#Closure": 1,
-        "odin-ground.js#project#ObjectLiteral": 1
+        "odin-ground.js#project#ObjectLiteral": 1,
+        "odin-sight-view.mjs#applyTurns#Closure": 2,
+        "odin-sight-view.mjs#applyTurns#ForOf": 1,
+        "odin-sight-view.mjs#askSkillTables#Closure": 1,
+        "odin-sight-view.mjs#draw#Closure": 3,
+        "odin-sight-view.mjs#draw#ForOf": 2,
+        "odin-sight-view.mjs#drawBody#Destructure": 1,
+        "odin-sight-view.mjs#drawBody#ObjectLiteral": 1,
+        "odin-sight-view.mjs#ordered#Call:keys": 2,
+        "odin-sight-view.mjs#ordered#Closure": 2,
+        "odin-sight-view.mjs#ordered#ForOf": 2,
+        "odin-sight-view.mjs#played#ObjectLiteral": 1,
+        "odin-sight-view.mjs#pose#ObjectLiteral": 3,
+        "odin-sight-view.mjs#skillStep#ObjectLiteral": 1
       },
-      "bytes": 13104
+      "bytes": 13888
     },
     "S-S.frame": {
       "counts": {
@@ -1090,8 +1102,8 @@
         "odin-combat-scene.mjs#sampleOdinScene#ObjectLiteral": 3,
         "odin-combat-scene.mjs#sampleOdinScene#Spread": 1,
         "odin-combat-view.mjs#draw#Destructure": 1,
-        "odin-combat-view.mjs#draw#ObjectLiteral": 4,
-        "odin-combat-view.mjs#draw#Spread": 2,
+        "odin-combat-view.mjs#draw#ObjectLiteral": 1,
+        "odin-combat-view.mjs#draw#Spread": 1,
         "odin-combat-view.mjs#imageFor#Call:keys": 1,
         "odin-combat-view.mjs#imageFor#Call:then": 2,
         "odin-combat-view.mjs#imageFor#Closure": 3,
@@ -1135,7 +1147,7 @@
         "odin-eye.js#battleView#Call:createRadialGradient": 1,
         "odin-eye.js#battleView#Closure": 4,
         "odin-eye.js#battleView#ForOf": 2,
-        "odin-eye.js#battleView#ObjectLiteral": 4,
+        "odin-eye.js#battleView#ObjectLiteral": 3,
         "odin-eye.js#battleView#Template": 3,
         "odin-eye.js#captureText#Call:filter": 1,
         "odin-eye.js#captureText#Closure": 1,
@@ -1185,13 +1197,27 @@
         "odin-ground.js#project#Closure": 1,
         "odin-ground.js#project#ObjectLiteral": 1,
         "odin-eye.js#revealRadius#Closure": 1,
-        "odin-combat-view.mjs#draw#Closure": 1,
+        "odin-combat-view.mjs#paintHero#ObjectLiteral": 1,
+        "odin-combat-view.mjs#paintHero#Spread": 1,
+        "odin-sight-view.mjs#applyTurns#Closure": 2,
+        "odin-sight-view.mjs#applyTurns#ForOf": 1,
+        "odin-sight-view.mjs#askSkillTables#Closure": 1,
+        "odin-sight-view.mjs#draw#Closure": 3,
+        "odin-sight-view.mjs#draw#ForOf": 2,
+        "odin-sight-view.mjs#drawBody#Destructure": 1,
+        "odin-sight-view.mjs#drawBody#ObjectLiteral": 1,
+        "odin-sight-view.mjs#ordered#Call:keys": 2,
+        "odin-sight-view.mjs#ordered#Closure": 2,
+        "odin-sight-view.mjs#ordered#ForOf": 2,
+        "odin-sight-view.mjs#played#ObjectLiteral": 1,
+        "odin-sight-view.mjs#pose#ObjectLiteral": 3,
+        "odin-sight-view.mjs#skillStep#ObjectLiteral": 1,
         "odin-eye-damage.js#holdOf#ObjectLiteral": 1,
         "odin-eye-damage.js#keepDamage#ObjectLiteral": 1,
         "odin-eye-damage.js#keepDamage#Spread": 1,
         "odin-eye-damage.js#syncSight#ObjectLiteral": 1
       },
-      "bytes": 13104
+      "bytes": 13888
     },
     "S-S.frame": {
       "counts": {
@@ -1255,275 +1281,352 @@
     {
       "key": "S-L:bytes",
       "from": 12656,
-      "to": 12896,
-      "reason": "S11-B world path in the eye: PR #607 draws sight entities through combat-view draw (paintHero closure, stage object) and battleView passes the stage; no change from the R2 ground Y",
+      "to": 13680,
+      "reason": "PR #607 S11-B R3: odin-sight-view.mjs enters the S-L ratchet as it stands (its pose objects and draw closures, READY item), and paintHero moves out of draw with the same literal.",
       "date": "2026-11-07"
     },
     {
-      "key": "S-L:odin-combat-view.mjs#draw#Closure",
+      "key": "S-L:odin-combat-view.mjs#paintHero#ObjectLiteral",
       "from": 0,
       "to": 1,
-      "reason": "S11-B world path in the eye: PR #607 draws sight entities through combat-view draw (paintHero closure, stage object) and battleView passes the stage; no change from the R2 ground Y",
+      "reason": "PR #607 S11-B R3: odin-sight-view.mjs enters the S-L ratchet as it stands (its pose objects and draw closures, READY item), and paintHero moves out of draw with the same literal.",
       "date": "2026-11-07"
     },
     {
-      "key": "S-L:odin-combat-view.mjs#draw#ObjectLiteral",
-      "from": 1,
-      "to": 4,
-      "reason": "S11-B world path in the eye: PR #607 draws sight entities through combat-view draw (paintHero closure, stage object) and battleView passes the stage; no change from the R2 ground Y",
+      "key": "S-L:odin-combat-view.mjs#paintHero#Spread",
+      "from": 0,
+      "to": 1,
+      "reason": "PR #607 S11-B R3: odin-sight-view.mjs enters the S-L ratchet as it stands (its pose objects and draw closures, READY item), and paintHero moves out of draw with the same literal.",
       "date": "2026-11-07"
     },
     {
-      "key": "S-L:odin-combat-view.mjs#draw#Spread",
-      "from": 1,
+      "key": "S-L:odin-sight-view.mjs#applyTurns#Closure",
+      "from": 0,
       "to": 2,
-      "reason": "S11-B world path in the eye: PR #607 draws sight entities through combat-view draw (paintHero closure, stage object) and battleView passes the stage; no change from the R2 ground Y",
+      "reason": "PR #607 S11-B R3: odin-sight-view.mjs enters the S-L ratchet as it stands (its pose objects and draw closures, READY item), and paintHero moves out of draw with the same literal.",
       "date": "2026-11-07"
     },
     {
-      "key": "S-L:odin-eye.js#battleView#ObjectLiteral",
-      "from": 3,
-      "to": 4,
-      "reason": "S11-B world path in the eye: PR #607 draws sight entities through combat-view draw (paintHero closure, stage object) and battleView passes the stage; no change from the R2 ground Y",
+      "key": "S-L:odin-sight-view.mjs#applyTurns#ForOf",
+      "from": 0,
+      "to": 1,
+      "reason": "PR #607 S11-B R3: odin-sight-view.mjs enters the S-L ratchet as it stands (its pose objects and draw closures, READY item), and paintHero moves out of draw with the same literal.",
+      "date": "2026-11-07"
+    },
+    {
+      "key": "S-L:odin-sight-view.mjs#askSkillTables#Closure",
+      "from": 0,
+      "to": 1,
+      "reason": "PR #607 S11-B R3: odin-sight-view.mjs enters the S-L ratchet as it stands (its pose objects and draw closures, READY item), and paintHero moves out of draw with the same literal.",
+      "date": "2026-11-07"
+    },
+    {
+      "key": "S-L:odin-sight-view.mjs#draw#Closure",
+      "from": 0,
+      "to": 3,
+      "reason": "PR #607 S11-B R3: odin-sight-view.mjs enters the S-L ratchet as it stands (its pose objects and draw closures, READY item), and paintHero moves out of draw with the same literal.",
+      "date": "2026-11-07"
+    },
+    {
+      "key": "S-L:odin-sight-view.mjs#draw#ForOf",
+      "from": 0,
+      "to": 2,
+      "reason": "PR #607 S11-B R3: odin-sight-view.mjs enters the S-L ratchet as it stands (its pose objects and draw closures, READY item), and paintHero moves out of draw with the same literal.",
+      "date": "2026-11-07"
+    },
+    {
+      "key": "S-L:odin-sight-view.mjs#drawBody#Destructure",
+      "from": 0,
+      "to": 1,
+      "reason": "PR #607 S11-B R3: odin-sight-view.mjs enters the S-L ratchet as it stands (its pose objects and draw closures, READY item), and paintHero moves out of draw with the same literal.",
+      "date": "2026-11-07"
+    },
+    {
+      "key": "S-L:odin-sight-view.mjs#drawBody#ObjectLiteral",
+      "from": 0,
+      "to": 1,
+      "reason": "PR #607 S11-B R3: odin-sight-view.mjs enters the S-L ratchet as it stands (its pose objects and draw closures, READY item), and paintHero moves out of draw with the same literal.",
+      "date": "2026-11-07"
+    },
+    {
+      "key": "S-L:odin-sight-view.mjs#ordered#Call:keys",
+      "from": 0,
+      "to": 2,
+      "reason": "PR #607 S11-B R3: odin-sight-view.mjs enters the S-L ratchet as it stands (its pose objects and draw closures, READY item), and paintHero moves out of draw with the same literal.",
+      "date": "2026-11-07"
+    },
+    {
+      "key": "S-L:odin-sight-view.mjs#ordered#Closure",
+      "from": 0,
+      "to": 2,
+      "reason": "PR #607 S11-B R3: odin-sight-view.mjs enters the S-L ratchet as it stands (its pose objects and draw closures, READY item), and paintHero moves out of draw with the same literal.",
+      "date": "2026-11-07"
+    },
+    {
+      "key": "S-L:odin-sight-view.mjs#ordered#ForOf",
+      "from": 0,
+      "to": 2,
+      "reason": "PR #607 S11-B R3: odin-sight-view.mjs enters the S-L ratchet as it stands (its pose objects and draw closures, READY item), and paintHero moves out of draw with the same literal.",
+      "date": "2026-11-07"
+    },
+    {
+      "key": "S-L:odin-sight-view.mjs#played#ObjectLiteral",
+      "from": 0,
+      "to": 1,
+      "reason": "PR #607 S11-B R3: odin-sight-view.mjs enters the S-L ratchet as it stands (its pose objects and draw closures, READY item), and paintHero moves out of draw with the same literal.",
+      "date": "2026-11-07"
+    },
+    {
+      "key": "S-L:odin-sight-view.mjs#pose#ObjectLiteral",
+      "from": 0,
+      "to": 3,
+      "reason": "PR #607 S11-B R3: odin-sight-view.mjs enters the S-L ratchet as it stands (its pose objects and draw closures, READY item), and paintHero moves out of draw with the same literal.",
+      "date": "2026-11-07"
+    },
+    {
+      "key": "S-L:odin-sight-view.mjs#skillStep#ObjectLiteral",
+      "from": 0,
+      "to": 1,
+      "reason": "PR #607 S11-B R3: odin-sight-view.mjs enters the S-L ratchet as it stands (its pose objects and draw closures, READY item), and paintHero moves out of draw with the same literal.",
       "date": "2026-11-07"
     },
     {
       "key": "S-H.dispatch:bytes",
       "from": 9136,
       "to": 9336,
-      "reason": "MINOR 1 of PR #610: the FX hold is now copied once per project instead of three times and held is a getter memo, so one cue frame measures WeakSet.add 3 (was 2) and 9336 B (was 9136)",
-      "date": "2026-11-07"
+      "reason": "PR #610 R1 on top of #607 R3: MINOR 1 FX hold copied once per hit (getter memo, S-H.dispatch WeakSet.add 2->3, +200 B); syncSight, sightEntity, answerSight, holdOf, keepDamage added to the scan (new base map token, one hold per entity, one kept copy per hit, none per target per frame); new S-S scenario with sight entities",
+      "date": "2026-11-10"
     },
     {
       "key": "S-H.dispatch:WeakSet.add",
       "from": 2,
       "to": 3,
-      "reason": "MINOR 1 of PR #610: the FX hold is now copied once per project instead of three times and held is a getter memo, so one cue frame measures WeakSet.add 3 (was 2) and 9336 B (was 9136)",
-      "date": "2026-11-07"
-    },
-    {
-      "key": "S-L:bytes",
-      "from": 12896,
-      "to": 13104,
-      "reason": "PR #610 adds syncSight, sightEntity, answerSight, holdOf and keepDamage to the scan: the sight map token on a new base, one hold per entity and one kept copy per hit, none of them per target per frame",
-      "date": "2026-11-07"
-    },
-    {
-      "key": "S-L:odin-eye-damage.js#holdOf#ObjectLiteral",
-      "from": 0,
-      "to": 1,
-      "reason": "PR #610 adds syncSight, sightEntity, answerSight, holdOf and keepDamage to the scan: the sight map token on a new base, one hold per entity and one kept copy per hit, none of them per target per frame",
-      "date": "2026-11-07"
-    },
-    {
-      "key": "S-L:odin-eye-damage.js#keepDamage#ObjectLiteral",
-      "from": 0,
-      "to": 1,
-      "reason": "PR #610 adds syncSight, sightEntity, answerSight, holdOf and keepDamage to the scan: the sight map token on a new base, one hold per entity and one kept copy per hit, none of them per target per frame",
-      "date": "2026-11-07"
-    },
-    {
-      "key": "S-L:odin-eye-damage.js#keepDamage#Spread",
-      "from": 0,
-      "to": 1,
-      "reason": "PR #610 adds syncSight, sightEntity, answerSight, holdOf and keepDamage to the scan: the sight map token on a new base, one hold per entity and one kept copy per hit, none of them per target per frame",
-      "date": "2026-11-07"
-    },
-    {
-      "key": "S-L:odin-eye-damage.js#syncSight#ObjectLiteral",
-      "from": 0,
-      "to": 1,
-      "reason": "PR #610 adds syncSight, sightEntity, answerSight, holdOf and keepDamage to the scan: the sight map token on a new base, one hold per entity and one kept copy per hit, none of them per target per frame",
-      "date": "2026-11-07"
+      "reason": "PR #610 R1 on top of #607 R3: MINOR 1 FX hold copied once per hit (getter memo, S-H.dispatch WeakSet.add 2->3, +200 B); syncSight, sightEntity, answerSight, holdOf, keepDamage added to the scan (new base map token, one hold per entity, one kept copy per hit, none per target per frame); new S-S scenario with sight entities",
+      "date": "2026-11-10"
     },
     {
       "key": "S-S.frame:bytes",
       "from": 0,
       "to": 3792,
-      "reason": "PR #610 new S-S scenario: the eye reads sight entities each open frame and projects hits from them; first measurement of that path, nothing to compare it with",
-      "date": "2026-11-07"
+      "reason": "PR #610 R1 on top of #607 R3: MINOR 1 FX hold copied once per hit (getter memo, S-H.dispatch WeakSet.add 2->3, +200 B); syncSight, sightEntity, answerSight, holdOf, keepDamage added to the scan (new base map token, one hold per entity, one kept copy per hit, none per target per frame); new S-S scenario with sight entities",
+      "date": "2026-11-10"
     },
     {
       "key": "S-S.frame:Array.filter",
       "from": 0,
       "to": 2,
-      "reason": "PR #610 new S-S scenario: the eye reads sight entities each open frame and projects hits from them; first measurement of that path, nothing to compare it with",
-      "date": "2026-11-07"
+      "reason": "PR #610 R1 on top of #607 R3: MINOR 1 FX hold copied once per hit (getter memo, S-H.dispatch WeakSet.add 2->3, +200 B); syncSight, sightEntity, answerSight, holdOf, keepDamage added to the scan (new base map token, one hold per entity, one kept copy per hit, none per target per frame); new S-S scenario with sight entities",
+      "date": "2026-11-10"
     },
     {
       "key": "S-S.frame:Array.iterator",
       "from": 0,
       "to": 32,
-      "reason": "PR #610 new S-S scenario: the eye reads sight entities each open frame and projects hits from them; first measurement of that path, nothing to compare it with",
-      "date": "2026-11-07"
+      "reason": "PR #610 R1 on top of #607 R3: MINOR 1 FX hold copied once per hit (getter memo, S-H.dispatch WeakSet.add 2->3, +200 B); syncSight, sightEntity, answerSight, holdOf, keepDamage added to the scan (new base map token, one hold per entity, one kept copy per hit, none per target per frame); new S-S scenario with sight entities",
+      "date": "2026-11-10"
     },
     {
       "key": "S-S.frame:Array.join",
       "from": 0,
       "to": 4,
-      "reason": "PR #610 new S-S scenario: the eye reads sight entities each open frame and projects hits from them; first measurement of that path, nothing to compare it with",
-      "date": "2026-11-07"
+      "reason": "PR #610 R1 on top of #607 R3: MINOR 1 FX hold copied once per hit (getter memo, S-H.dispatch WeakSet.add 2->3, +200 B); syncSight, sightEntity, answerSight, holdOf, keepDamage added to the scan (new base map token, one hold per entity, one kept copy per hit, none per target per frame); new S-S scenario with sight entities",
+      "date": "2026-11-10"
     },
     {
       "key": "S-S.frame:Array.map",
       "from": 0,
       "to": 4,
-      "reason": "PR #610 new S-S scenario: the eye reads sight entities each open frame and projects hits from them; first measurement of that path, nothing to compare it with",
-      "date": "2026-11-07"
+      "reason": "PR #610 R1 on top of #607 R3: MINOR 1 FX hold copied once per hit (getter memo, S-H.dispatch WeakSet.add 2->3, +200 B); syncSight, sightEntity, answerSight, holdOf, keepDamage added to the scan (new base map token, one hold per entity, one kept copy per hit, none per target per frame); new S-S scenario with sight entities",
+      "date": "2026-11-10"
     },
     {
       "key": "S-S.frame:JSON.stringify",
       "from": 0,
       "to": 1,
-      "reason": "PR #610 new S-S scenario: the eye reads sight entities each open frame and projects hits from them; first measurement of that path, nothing to compare it with",
-      "date": "2026-11-07"
+      "reason": "PR #610 R1 on top of #607 R3: MINOR 1 FX hold copied once per hit (getter memo, S-H.dispatch WeakSet.add 2->3, +200 B); syncSight, sightEntity, answerSight, holdOf, keepDamage added to the scan (new base map token, one hold per entity, one kept copy per hit, none per target per frame); new S-S scenario with sight entities",
+      "date": "2026-11-10"
     },
     {
       "key": "S-S.frame:Number.toFixed",
       "from": 0,
       "to": 1,
-      "reason": "PR #610 new S-S scenario: the eye reads sight entities each open frame and projects hits from them; first measurement of that path, nothing to compare it with",
-      "date": "2026-11-07"
+      "reason": "PR #610 R1 on top of #607 R3: MINOR 1 FX hold copied once per hit (getter memo, S-H.dispatch WeakSet.add 2->3, +200 B); syncSight, sightEntity, answerSight, holdOf, keepDamage added to the scan (new base map token, one hold per entity, one kept copy per hit, none per target per frame); new S-S scenario with sight entities",
+      "date": "2026-11-10"
     },
     {
       "key": "S-S.frame:ctx.createLinearGradient",
       "from": 0,
       "to": 22,
-      "reason": "PR #610 new S-S scenario: the eye reads sight entities each open frame and projects hits from them; first measurement of that path, nothing to compare it with",
-      "date": "2026-11-07"
+      "reason": "PR #610 R1 on top of #607 R3: MINOR 1 FX hold copied once per hit (getter memo, S-H.dispatch WeakSet.add 2->3, +200 B); syncSight, sightEntity, answerSight, holdOf, keepDamage added to the scan (new base map token, one hold per entity, one kept copy per hit, none per target per frame); new S-S scenario with sight entities",
+      "date": "2026-11-10"
     },
     {
       "key": "S-S.frame:ctx.createRadialGradient",
       "from": 0,
       "to": 8,
-      "reason": "PR #610 new S-S scenario: the eye reads sight entities each open frame and projects hits from them; first measurement of that path, nothing to compare it with",
-      "date": "2026-11-07"
+      "reason": "PR #610 R1 on top of #607 R3: MINOR 1 FX hold copied once per hit (getter memo, S-H.dispatch WeakSet.add 2->3, +200 B); syncSight, sightEntity, answerSight, holdOf, keepDamage added to the scan (new base map token, one hold per entity, one kept copy per hit, none per target per frame); new S-S scenario with sight entities",
+      "date": "2026-11-10"
     },
     {
       "key": "S-S.frame:style.setProperty",
       "from": 0,
       "to": 3,
-      "reason": "PR #610 new S-S scenario: the eye reads sight entities each open frame and projects hits from them; first measurement of that path, nothing to compare it with",
-      "date": "2026-11-07"
+      "reason": "PR #610 R1 on top of #607 R3: MINOR 1 FX hold copied once per hit (getter memo, S-H.dispatch WeakSet.add 2->3, +200 B); syncSight, sightEntity, answerSight, holdOf, keepDamage added to the scan (new base map token, one hold per entity, one kept copy per hit, none per target per frame); new S-S scenario with sight entities",
+      "date": "2026-11-10"
     },
     {
       "key": "S-S.dispatch:bytes",
       "from": 0,
       "to": 8648,
-      "reason": "PR #610 new S-S scenario: the eye reads sight entities each open frame and projects hits from them; first measurement of that path, nothing to compare it with",
-      "date": "2026-11-07"
+      "reason": "PR #610 R1 on top of #607 R3: MINOR 1 FX hold copied once per hit (getter memo, S-H.dispatch WeakSet.add 2->3, +200 B); syncSight, sightEntity, answerSight, holdOf, keepDamage added to the scan (new base map token, one hold per entity, one kept copy per hit, none per target per frame); new S-S scenario with sight entities",
+      "date": "2026-11-10"
     },
     {
       "key": "S-S.dispatch:Array.filter",
       "from": 0,
       "to": 2,
-      "reason": "PR #610 new S-S scenario: the eye reads sight entities each open frame and projects hits from them; first measurement of that path, nothing to compare it with",
-      "date": "2026-11-07"
+      "reason": "PR #610 R1 on top of #607 R3: MINOR 1 FX hold copied once per hit (getter memo, S-H.dispatch WeakSet.add 2->3, +200 B); syncSight, sightEntity, answerSight, holdOf, keepDamage added to the scan (new base map token, one hold per entity, one kept copy per hit, none per target per frame); new S-S scenario with sight entities",
+      "date": "2026-11-10"
     },
     {
       "key": "S-S.dispatch:Array.iterator",
       "from": 0,
       "to": 59,
-      "reason": "PR #610 new S-S scenario: the eye reads sight entities each open frame and projects hits from them; first measurement of that path, nothing to compare it with",
-      "date": "2026-11-07"
+      "reason": "PR #610 R1 on top of #607 R3: MINOR 1 FX hold copied once per hit (getter memo, S-H.dispatch WeakSet.add 2->3, +200 B); syncSight, sightEntity, answerSight, holdOf, keepDamage added to the scan (new base map token, one hold per entity, one kept copy per hit, none per target per frame); new S-S scenario with sight entities",
+      "date": "2026-11-10"
     },
     {
       "key": "S-S.dispatch:Array.join",
       "from": 0,
       "to": 5,
-      "reason": "PR #610 new S-S scenario: the eye reads sight entities each open frame and projects hits from them; first measurement of that path, nothing to compare it with",
-      "date": "2026-11-07"
+      "reason": "PR #610 R1 on top of #607 R3: MINOR 1 FX hold copied once per hit (getter memo, S-H.dispatch WeakSet.add 2->3, +200 B); syncSight, sightEntity, answerSight, holdOf, keepDamage added to the scan (new base map token, one hold per entity, one kept copy per hit, none per target per frame); new S-S scenario with sight entities",
+      "date": "2026-11-10"
     },
     {
       "key": "S-S.dispatch:Array.map",
       "from": 0,
       "to": 5,
-      "reason": "PR #610 new S-S scenario: the eye reads sight entities each open frame and projects hits from them; first measurement of that path, nothing to compare it with",
-      "date": "2026-11-07"
+      "reason": "PR #610 R1 on top of #607 R3: MINOR 1 FX hold copied once per hit (getter memo, S-H.dispatch WeakSet.add 2->3, +200 B); syncSight, sightEntity, answerSight, holdOf, keepDamage added to the scan (new base map token, one hold per entity, one kept copy per hit, none per target per frame); new S-S scenario with sight entities",
+      "date": "2026-11-10"
     },
     {
       "key": "S-S.dispatch:JSON.stringify",
       "from": 0,
       "to": 1,
-      "reason": "PR #610 new S-S scenario: the eye reads sight entities each open frame and projects hits from them; first measurement of that path, nothing to compare it with",
-      "date": "2026-11-07"
+      "reason": "PR #610 R1 on top of #607 R3: MINOR 1 FX hold copied once per hit (getter memo, S-H.dispatch WeakSet.add 2->3, +200 B); syncSight, sightEntity, answerSight, holdOf, keepDamage added to the scan (new base map token, one hold per entity, one kept copy per hit, none per target per frame); new S-S scenario with sight entities",
+      "date": "2026-11-10"
     },
     {
       "key": "S-S.dispatch:Map.set",
       "from": 0,
       "to": 4,
-      "reason": "PR #610 new S-S scenario: the eye reads sight entities each open frame and projects hits from them; first measurement of that path, nothing to compare it with",
-      "date": "2026-11-07"
+      "reason": "PR #610 R1 on top of #607 R3: MINOR 1 FX hold copied once per hit (getter memo, S-H.dispatch WeakSet.add 2->3, +200 B); syncSight, sightEntity, answerSight, holdOf, keepDamage added to the scan (new base map token, one hold per entity, one kept copy per hit, none per target per frame); new S-S scenario with sight entities",
+      "date": "2026-11-10"
     },
     {
       "key": "S-S.dispatch:Number.toFixed",
       "from": 0,
       "to": 1,
-      "reason": "PR #610 new S-S scenario: the eye reads sight entities each open frame and projects hits from them; first measurement of that path, nothing to compare it with",
-      "date": "2026-11-07"
+      "reason": "PR #610 R1 on top of #607 R3: MINOR 1 FX hold copied once per hit (getter memo, S-H.dispatch WeakSet.add 2->3, +200 B); syncSight, sightEntity, answerSight, holdOf, keepDamage added to the scan (new base map token, one hold per entity, one kept copy per hit, none per target per frame); new S-S scenario with sight entities",
+      "date": "2026-11-10"
     },
     {
       "key": "S-S.dispatch:Object.assign",
       "from": 0,
       "to": 1,
-      "reason": "PR #610 new S-S scenario: the eye reads sight entities each open frame and projects hits from them; first measurement of that path, nothing to compare it with",
-      "date": "2026-11-07"
+      "reason": "PR #610 R1 on top of #607 R3: MINOR 1 FX hold copied once per hit (getter memo, S-H.dispatch WeakSet.add 2->3, +200 B); syncSight, sightEntity, answerSight, holdOf, keepDamage added to the scan (new base map token, one hold per entity, one kept copy per hit, none per target per frame); new S-S scenario with sight entities",
+      "date": "2026-11-10"
     },
     {
       "key": "S-S.dispatch:String()",
       "from": 0,
       "to": 15,
-      "reason": "PR #610 new S-S scenario: the eye reads sight entities each open frame and projects hits from them; first measurement of that path, nothing to compare it with",
-      "date": "2026-11-07"
+      "reason": "PR #610 R1 on top of #607 R3: MINOR 1 FX hold copied once per hit (getter memo, S-H.dispatch WeakSet.add 2->3, +200 B); syncSight, sightEntity, answerSight, holdOf, keepDamage added to the scan (new base map token, one hold per entity, one kept copy per hit, none per target per frame); new S-S scenario with sight entities",
+      "date": "2026-11-10"
     },
     {
       "key": "S-S.dispatch:WeakSet.add",
       "from": 0,
       "to": 1,
-      "reason": "PR #610 new S-S scenario: the eye reads sight entities each open frame and projects hits from them; first measurement of that path, nothing to compare it with",
-      "date": "2026-11-07"
+      "reason": "PR #610 R1 on top of #607 R3: MINOR 1 FX hold copied once per hit (getter memo, S-H.dispatch WeakSet.add 2->3, +200 B); syncSight, sightEntity, answerSight, holdOf, keepDamage added to the scan (new base map token, one hold per entity, one kept copy per hit, none per target per frame); new S-S scenario with sight entities",
+      "date": "2026-11-10"
     },
     {
       "key": "S-S.dispatch:ctx.createLinearGradient",
       "from": 0,
       "to": 22,
-      "reason": "PR #610 new S-S scenario: the eye reads sight entities each open frame and projects hits from them; first measurement of that path, nothing to compare it with",
-      "date": "2026-11-07"
+      "reason": "PR #610 R1 on top of #607 R3: MINOR 1 FX hold copied once per hit (getter memo, S-H.dispatch WeakSet.add 2->3, +200 B); syncSight, sightEntity, answerSight, holdOf, keepDamage added to the scan (new base map token, one hold per entity, one kept copy per hit, none per target per frame); new S-S scenario with sight entities",
+      "date": "2026-11-10"
     },
     {
       "key": "S-S.dispatch:ctx.createRadialGradient",
       "from": 0,
       "to": 8,
-      "reason": "PR #610 new S-S scenario: the eye reads sight entities each open frame and projects hits from them; first measurement of that path, nothing to compare it with",
-      "date": "2026-11-07"
+      "reason": "PR #610 R1 on top of #607 R3: MINOR 1 FX hold copied once per hit (getter memo, S-H.dispatch WeakSet.add 2->3, +200 B); syncSight, sightEntity, answerSight, holdOf, keepDamage added to the scan (new base map token, one hold per entity, one kept copy per hit, none per target per frame); new S-S scenario with sight entities",
+      "date": "2026-11-10"
     },
     {
       "key": "S-S.dispatch:dataset.write",
       "from": 0,
       "to": 7,
-      "reason": "PR #610 new S-S scenario: the eye reads sight entities each open frame and projects hits from them; first measurement of that path, nothing to compare it with",
-      "date": "2026-11-07"
+      "reason": "PR #610 R1 on top of #607 R3: MINOR 1 FX hold copied once per hit (getter memo, S-H.dispatch WeakSet.add 2->3, +200 B); syncSight, sightEntity, answerSight, holdOf, keepDamage added to the scan (new base map token, one hold per entity, one kept copy per hit, none per target per frame); new S-S scenario with sight entities",
+      "date": "2026-11-10"
     },
     {
       "key": "S-S.dispatch:dom.createElement",
       "from": 0,
       "to": 8,
-      "reason": "PR #610 new S-S scenario: the eye reads sight entities each open frame and projects hits from them; first measurement of that path, nothing to compare it with",
-      "date": "2026-11-07"
+      "reason": "PR #610 R1 on top of #607 R3: MINOR 1 FX hold copied once per hit (getter memo, S-H.dispatch WeakSet.add 2->3, +200 B); syncSight, sightEntity, answerSight, holdOf, keepDamage added to the scan (new base map token, one hold per entity, one kept copy per hit, none per target per frame); new S-S scenario with sight entities",
+      "date": "2026-11-10"
     },
     {
       "key": "S-S.dispatch:style.setProperty",
       "from": 0,
       "to": 3,
-      "reason": "PR #610 new S-S scenario: the eye reads sight entities each open frame and projects hits from them; first measurement of that path, nothing to compare it with",
-      "date": "2026-11-07"
+      "reason": "PR #610 R1 on top of #607 R3: MINOR 1 FX hold copied once per hit (getter memo, S-H.dispatch WeakSet.add 2->3, +200 B); syncSight, sightEntity, answerSight, holdOf, keepDamage added to the scan (new base map token, one hold per entity, one kept copy per hit, none per target per frame); new S-S scenario with sight entities",
+      "date": "2026-11-10"
     },
     {
       "key": "S-S.dispatch:style.write",
       "from": 0,
       "to": 20,
-      "reason": "PR #610 new S-S scenario: the eye reads sight entities each open frame and projects hits from them; first measurement of that path, nothing to compare it with",
-      "date": "2026-11-07"
+      "reason": "PR #610 R1 on top of #607 R3: MINOR 1 FX hold copied once per hit (getter memo, S-H.dispatch WeakSet.add 2->3, +200 B); syncSight, sightEntity, answerSight, holdOf, keepDamage added to the scan (new base map token, one hold per entity, one kept copy per hit, none per target per frame); new S-S scenario with sight entities",
+      "date": "2026-11-10"
+    },
+    {
+      "key": "S-L:bytes",
+      "from": 13680,
+      "to": 13888,
+      "reason": "PR #610 R1 on top of #607 R3: MINOR 1 FX hold copied once per hit (getter memo, S-H.dispatch WeakSet.add 2->3, +200 B); syncSight, sightEntity, answerSight, holdOf, keepDamage added to the scan (new base map token, one hold per entity, one kept copy per hit, none per target per frame); new S-S scenario with sight entities",
+      "date": "2026-11-10"
+    },
+    {
+      "key": "S-L:odin-eye-damage.js#holdOf#ObjectLiteral",
+      "from": 0,
+      "to": 1,
+      "reason": "PR #610 R1 on top of #607 R3: MINOR 1 FX hold copied once per hit (getter memo, S-H.dispatch WeakSet.add 2->3, +200 B); syncSight, sightEntity, answerSight, holdOf, keepDamage added to the scan (new base map token, one hold per entity, one kept copy per hit, none per target per frame); new S-S scenario with sight entities",
+      "date": "2026-11-10"
+    },
+    {
+      "key": "S-L:odin-eye-damage.js#keepDamage#ObjectLiteral",
+      "from": 0,
+      "to": 1,
+      "reason": "PR #610 R1 on top of #607 R3: MINOR 1 FX hold copied once per hit (getter memo, S-H.dispatch WeakSet.add 2->3, +200 B); syncSight, sightEntity, answerSight, holdOf, keepDamage added to the scan (new base map token, one hold per entity, one kept copy per hit, none per target per frame); new S-S scenario with sight entities",
+      "date": "2026-11-10"
+    },
+    {
+      "key": "S-L:odin-eye-damage.js#keepDamage#Spread",
+      "from": 0,
+      "to": 1,
+      "reason": "PR #610 R1 on top of #607 R3: MINOR 1 FX hold copied once per hit (getter memo, S-H.dispatch WeakSet.add 2->3, +200 B); syncSight, sightEntity, answerSight, holdOf, keepDamage added to the scan (new base map token, one hold per entity, one kept copy per hit, none per target per frame); new S-S scenario with sight entities",
+      "date": "2026-11-10"
+    },
+    {
+      "key": "S-L:odin-eye-damage.js#syncSight#ObjectLiteral",
+      "from": 0,
+      "to": 1,
+      "reason": "PR #610 R1 on top of #607 R3: MINOR 1 FX hold copied once per hit (getter memo, S-H.dispatch WeakSet.add 2->3, +200 B); syncSight, sightEntity, answerSight, holdOf, keepDamage added to the scan (new base map token, one hold per entity, one kept copy per hit, none per target per frame); new S-S scenario with sight entities",
+      "date": "2026-11-10"
     }
   ]
 }

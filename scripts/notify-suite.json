@@ -249,7 +249,7 @@
     "scripts/test-odin-seam-gap.mjs",
     "scripts/test-odin-sight-view-interaction.mjs",
     "scripts/test-odin-sight-view-legacy-rules.mjs",
-    "scripts/test-odin-sight-view-mutations.mjs",
+    "scripts/test-odin-sight-view-review-r2.mjs",
     "scripts/test-odin-sight-view-survivors.mjs",
     "scripts/test-odin-sight-view.mjs",
     "scripts/test-pa-command-hint-mutations.mjs",
@@ -434,6 +434,11 @@
     "scripts/test-handler-native-wait-runtime.mjs",
     "scripts/test-handler-native-wait-release.mjs",
     "scripts/test-handler-native-wait-wiring.mjs"
+  ],
+  [
+    "node",
+    "--max-old-space-size=2048",
+    "scripts/test-odin-sight-view-mutations.mjs"
   ],
   [
     "node",
