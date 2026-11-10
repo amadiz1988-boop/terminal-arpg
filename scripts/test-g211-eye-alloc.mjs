@@ -19,6 +19,7 @@ import { mountFx, realData, settled, image, typedGl } from './lib/odin-fx-fixtur
 import { reasonProblem, compare, ledgerProblems, planWrite, keyOf, REASON_MIN } from './lib/odin-eye-alloc-ratchet.mjs';
 import { createAllocMeter, categoryOf, BYTES } from './lib/odin-eye-alloc-meter.mjs';
 import { scanFrameAllocations, groupFindings, bytesOfKind, ALLOCATING_CALLS, KIND_CATEGORY } from './lib/odin-eye-alloc-lint.mjs';
+import { measureSight } from './lib/odin-eye-alloc-sight.mjs';
 import { createDamageFxView } from '../ops/ro-stack/dashboard/damage-fx-view.mjs';
 import { createOdinCombatView } from '../ops/ro-stack/dashboard/odin-combat-view.mjs';
 import { sampleOdinScene } from '../ops/ro-stack/dashboard/odin-combat-scene.mjs';
@@ -551,10 +552,13 @@ void test('lint self-test: keys count per function and kind, lines are 1-based, 
   assert.equal(bytesOfKind('Call:createLinearGradient'), BYTES.gradient);
 });
 
+// ---------- S-S: the same frame and hit with the eye reading sight entities (#610) ----------
+behavior('sight entities: steady frame, projection, cue', async (meter, t) => { for (const [name, measured] of Object.entries(await measureSight(meter, mount, t, { instrument, warm, frameOf }))) ratchet(`S-S.${name}`, measured, { zero: false, bytes: name === 'dispatch' ? CUE_BYTES : STEADY_BYTES }); });
+
 // ---------- S-L: the frame path as it is on main ----------
 const ROOTS = [
   { file: 'odin-eye.js', names: ['frame', 'theme', 'paintButton', 'applyMask', 'setMask', 'syncDamageWindow', 'drawUnder', 'shardPath', 'battleView', 'marker', 'blob', 'hero', 'unavailable', 'drawOver', 'drawFlyers', 'captureText', 'beamIntensity', 'revealRadius', 'progress', 'shardTime', 'image'] },
-  { file: 'odin-eye-damage.js', names: ['projectDamage', 'projectPoint', 'point', 'damageMask'] },
+  { file: 'odin-eye-damage.js', names: ['projectDamage', 'projectPoint', 'point', 'damageMask', 'syncSight', 'sightEntity', 'answerSight', 'holdOf', 'keepDamage'] },
   { file: 'odin-eye-text.js', names: ['grab'] },
   { file: 'odin-eye-post.js', names: ['postFrame'] },
   { file: 'odin-combat-view.mjs', names: ['draw', 'paintHero', 'syncIdentity', 'imageFor'] },
