@@ -5975,6 +5975,720 @@
    "IDLE"
   ]
  },
+ "actionForms": [
+  [
+   {
+    "action": "ATTACK",
+    "repeat": false,
+    "play": true,
+    "frame": 0,
+    "length": 0,
+    "speed": 0,
+    "hold": 0
+   },
+   {
+    "action": "READYFIGHT",
+    "repeat": true,
+    "play": true,
+    "frame": 0,
+    "length": 0,
+    "speed": 0,
+    "hold": "attackMT"
+   }
+  ],
+  [
+   {
+    "action": "READYFIGHT",
+    "repeat": false,
+    "play": true,
+    "frame": 0,
+    "length": 0,
+    "speed": 0,
+    "hold": 0
+   },
+   {
+    "action": "IDLE",
+    "repeat": true,
+    "play": true,
+    "frame": 0,
+    "length": 0,
+    "speed": 0,
+    "hold": "attackMT"
+   }
+  ],
+  [
+   {
+    "action": "IDLE",
+    "repeat": true,
+    "play": true,
+    "frame": 0,
+    "length": 0,
+    "speed": 0,
+    "hold": 0
+   }
+  ],
+  [
+   {
+    "action": "SKILL",
+    "repeat": false,
+    "play": true,
+    "frame": 0,
+    "length": 0,
+    "speed": 0,
+    "hold": 0
+   },
+   {
+    "action": "IDLE",
+    "repeat": true,
+    "play": true,
+    "frame": 0,
+    "length": 0,
+    "speed": 0,
+    "hold": "attackMT"
+   }
+  ],
+  [
+   {
+    "action": "ATTACK2",
+    "repeat": false,
+    "play": true,
+    "frame": 0,
+    "length": 0,
+    "speed": 0,
+    "hold": 0
+   },
+   {
+    "action": "READYFIGHT",
+    "repeat": true,
+    "play": true,
+    "frame": 0,
+    "length": 0,
+    "speed": 0,
+    "hold": "attackMT"
+   }
+  ],
+  [
+   {
+    "action": "ATTACK",
+    "repeat": false,
+    "play": true,
+    "frame": 0,
+    "length": 0,
+    "speed": 50,
+    "hold": 0
+   },
+   {
+    "action": "READYFIGHT",
+    "repeat": true,
+    "play": true,
+    "frame": 0,
+    "length": 0,
+    "speed": 0,
+    "hold": "attackMT"
+   }
+  ],
+  [
+   {
+    "action": "ATTACK1",
+    "repeat": false,
+    "play": true,
+    "frame": 0,
+    "length": 0,
+    "speed": 0,
+    "hold": 0
+   },
+   {
+    "action": "READYFIGHT",
+    "repeat": true,
+    "play": true,
+    "frame": 0,
+    "length": 0,
+    "speed": 0,
+    "hold": "attackMT"
+   }
+  ],
+  [
+   {
+    "action": "ATTACK",
+    "repeat": false,
+    "play": false,
+    "frame": 0,
+    "length": 0,
+    "speed": 0,
+    "hold": 0
+   }
+  ],
+  [
+   {
+    "action": "PICKUP",
+    "repeat": false,
+    "play": true,
+    "frame": 0,
+    "length": 0,
+    "speed": 0,
+    "hold": 0
+   },
+   {
+    "action": "IDLE",
+    "repeat": true,
+    "play": true,
+    "frame": 0,
+    "length": 0,
+    "speed": 0,
+    "hold": "attackMT"
+   }
+  ],
+  [
+   {
+    "action": "ATTACK",
+    "repeat": false,
+    "play": true,
+    "frame": 0,
+    "length": 0,
+    "speed": 0,
+    "hold": 0
+   },
+   {
+    "action": "ATTACK",
+    "repeat": false,
+    "play": true,
+    "frame": 0,
+    "length": 0,
+    "speed": 30,
+    "hold": 0
+   },
+   {
+    "action": "ATTACK",
+    "repeat": false,
+    "play": true,
+    "frame": 0,
+    "length": 0,
+    "speed": 30,
+    "hold": 0
+   },
+   {
+    "action": "ATTACK",
+    "repeat": false,
+    "play": true,
+    "frame": 0,
+    "length": 0,
+    "speed": 30,
+    "hold": 0
+   },
+   {
+    "action": "ATTACK",
+    "repeat": false,
+    "play": true,
+    "frame": 0,
+    "length": 0,
+    "speed": 30,
+    "hold": 0
+   },
+   {
+    "action": "ATTACK",
+    "repeat": false,
+    "play": true,
+    "frame": 0,
+    "length": 0,
+    "speed": 30,
+    "hold": 0
+   },
+   {
+    "action": "ATTACK",
+    "repeat": false,
+    "play": true,
+    "frame": 0,
+    "length": 0,
+    "speed": 30,
+    "hold": 0
+   },
+   {
+    "action": "ATTACK",
+    "repeat": false,
+    "play": true,
+    "frame": 0,
+    "length": 0,
+    "speed": 30,
+    "hold": 0
+   },
+   {
+    "action": "READYFIGHT",
+    "repeat": true,
+    "play": true,
+    "frame": 0,
+    "length": 0,
+    "speed": 0,
+    "hold": 0
+   }
+  ],
+  [
+   {
+    "action": "SKILL",
+    "repeat": false,
+    "play": false,
+    "frame": 4,
+    "length": 0,
+    "speed": 0,
+    "hold": 0
+   }
+  ],
+  [
+   {
+    "action": "SKILL",
+    "repeat": false,
+    "play": false,
+    "frame": 3,
+    "length": 0,
+    "speed": 0,
+    "hold": 0
+   },
+   {
+    "action": "IDLE",
+    "repeat": true,
+    "play": true,
+    "frame": 0,
+    "length": 0,
+    "speed": 0,
+    "hold": 3000
+   }
+  ],
+  [
+   {
+    "action": "SKILL",
+    "repeat": true,
+    "play": true,
+    "frame": 1,
+    "length": 3,
+    "speed": 250,
+    "hold": 0
+   }
+  ],
+  [
+   {
+    "action": "ATTACK3",
+    "repeat": false,
+    "play": true,
+    "frame": 0,
+    "length": 0,
+    "speed": 0,
+    "hold": 0
+   },
+   {
+    "action": "READYFIGHT",
+    "repeat": true,
+    "play": true,
+    "frame": 0,
+    "length": 0,
+    "speed": 0,
+    "hold": "attackMT"
+   }
+  ],
+  [
+   {
+    "action": "ACTION",
+    "repeat": false,
+    "play": true,
+    "frame": 0,
+    "length": 0,
+    "speed": 0,
+    "hold": 0
+   },
+   {
+    "action": "IDLE",
+    "repeat": true,
+    "play": true,
+    "frame": 0,
+    "length": 0,
+    "speed": 0,
+    "hold": "attackMT"
+   }
+  ],
+  [
+   {
+    "action": "ATTACK",
+    "repeat": false,
+    "play": true,
+    "frame": 0,
+    "length": 0,
+    "speed": 0,
+    "hold": 0
+   },
+   {
+    "action": "ATTACK",
+    "repeat": false,
+    "play": true,
+    "frame": 0,
+    "length": 0,
+    "speed": 30,
+    "hold": 0
+   },
+   {
+    "action": "ATTACK",
+    "repeat": false,
+    "play": true,
+    "frame": 0,
+    "length": 0,
+    "speed": 30,
+    "hold": 0
+   },
+   {
+    "action": "ATTACK",
+    "repeat": false,
+    "play": true,
+    "frame": 0,
+    "length": 0,
+    "speed": 30,
+    "hold": 0
+   },
+   {
+    "action": "ATTACK",
+    "repeat": false,
+    "play": true,
+    "frame": 0,
+    "length": 0,
+    "speed": 30,
+    "hold": 0
+   },
+   {
+    "action": "ATTACK",
+    "repeat": false,
+    "play": true,
+    "frame": 0,
+    "length": 0,
+    "speed": 30,
+    "hold": 0
+   },
+   {
+    "action": "ATTACK",
+    "repeat": false,
+    "play": true,
+    "frame": 0,
+    "length": 0,
+    "speed": 30,
+    "hold": 0
+   },
+   {
+    "action": "ATTACK",
+    "repeat": false,
+    "play": true,
+    "frame": 0,
+    "length": 0,
+    "speed": 30,
+    "hold": 0
+   },
+   {
+    "action": "ATTACK",
+    "repeat": false,
+    "play": true,
+    "frame": 0,
+    "length": 0,
+    "speed": 30,
+    "hold": 0
+   },
+   {
+    "action": "READYFIGHT",
+    "repeat": true,
+    "play": true,
+    "frame": 0,
+    "length": 0,
+    "speed": 0,
+    "hold": 0
+   }
+  ],
+  [
+   {
+    "action": "PICKUP",
+    "repeat": false,
+    "play": false,
+    "frame": 1,
+    "length": 0,
+    "speed": 0,
+    "hold": 0
+   }
+  ],
+  [
+   {
+    "action": "ATTACK",
+    "repeat": false,
+    "play": true,
+    "frame": 0,
+    "length": 0,
+    "speed": 0,
+    "hold": 0
+   },
+   {
+    "action": "ATTACK",
+    "repeat": false,
+    "play": true,
+    "frame": 0,
+    "length": 0,
+    "speed": 30,
+    "hold": 0
+   },
+   {
+    "action": "ATTACK",
+    "repeat": false,
+    "play": true,
+    "frame": 0,
+    "length": 0,
+    "speed": 30,
+    "hold": 0
+   },
+   {
+    "action": "ATTACK",
+    "repeat": false,
+    "play": true,
+    "frame": 0,
+    "length": 0,
+    "speed": 30,
+    "hold": 0
+   },
+   {
+    "action": "ATTACK",
+    "repeat": false,
+    "play": true,
+    "frame": 0,
+    "length": 0,
+    "speed": 30,
+    "hold": 0
+   },
+   {
+    "action": "ATTACK",
+    "repeat": false,
+    "play": true,
+    "frame": 0,
+    "length": 0,
+    "speed": 30,
+    "hold": 0
+   },
+   {
+    "action": "ATTACK",
+    "repeat": false,
+    "play": true,
+    "frame": 0,
+    "length": 0,
+    "speed": 30,
+    "hold": 0
+   },
+   {
+    "action": "READYFIGHT",
+    "repeat": true,
+    "play": true,
+    "frame": 0,
+    "length": 0,
+    "speed": 0,
+    "hold": 0
+   }
+  ]
+ ],
+ "actionFormOf": {
+  "1": null,
+  "5": 0,
+  "7": 0,
+  "8": 1,
+  "29": 2,
+  "34": 3,
+  "42": 4,
+  "46": 0,
+  "47": 5,
+  "52": 4,
+  "56": 0,
+  "57": 0,
+  "58": 0,
+  "59": 6,
+  "61": 7,
+  "62": 0,
+  "110": 0,
+  "116": 8,
+  "117": 8,
+  "118": 8,
+  "119": 8,
+  "120": 8,
+  "121": 8,
+  "122": 8,
+  "123": 8,
+  "124": 8,
+  "125": 8,
+  "136": 9,
+  "143": null,
+  "148": 0,
+  "149": 6,
+  "150": null,
+  "151": 8,
+  "152": 6,
+  "153": 4,
+  "212": 0,
+  "214": 0,
+  "219": 0,
+  "229": 6,
+  "230": 6,
+  "231": 6,
+  "232": 6,
+  "250": 0,
+  "251": 6,
+  "253": 0,
+  "261": 2,
+  "262": 2,
+  "263": 0,
+  "264": 2,
+  "266": 10,
+  "267": 10,
+  "268": 2,
+  "269": 11,
+  "270": 2,
+  "271": 0,
+  "272": 0,
+  "273": 0,
+  "306": 12,
+  "307": 12,
+  "308": 12,
+  "309": 12,
+  "310": 12,
+  "312": 12,
+  "313": 12,
+  "316": 0,
+  "317": 12,
+  "319": 12,
+  "320": 12,
+  "321": 12,
+  "322": 12,
+  "324": 0,
+  "325": 12,
+  "327": 12,
+  "328": 12,
+  "329": 12,
+  "330": 12,
+  "337": 6,
+  "338": 0,
+  "358": null,
+  "366": 0,
+  "368": 0,
+  "370": 0,
+  "371": 0,
+  "372": 0,
+  "379": 13,
+  "380": 14,
+  "382": 0,
+  "389": 2,
+  "394": 15,
+  "395": 12,
+  "396": 12,
+  "397": 0,
+  "398": 0,
+  "399": 0,
+  "401": 2,
+  "406": 0,
+  "412": null,
+  "413": 0,
+  "414": null,
+  "415": 0,
+  "416": null,
+  "417": 0,
+  "418": null,
+  "419": 0,
+  "420": null,
+  "421": 0,
+  "426": null,
+  "480": 6,
+  "488": 12,
+  "490": 0,
+  "502": 0,
+  "503": 0,
+  "512": 0,
+  "513": 0,
+  "514": 0,
+  "515": 0,
+  "516": 0,
+  "518": 0,
+  "519": 0,
+  "520": 0,
+  "521": 0,
+  "523": 6,
+  "524": 6,
+  "525": 0,
+  "526": 6,
+  "527": 16,
+  "528": 0,
+  "530": 0,
+  "544": 0,
+  "689": 3,
+  "690": 2,
+  "1004": 6,
+  "1009": 0,
+  "1011": 12,
+  "1013": 8,
+  "1015": 2,
+  "2002": 0,
+  "2004": 0,
+  "2005": 0,
+  "2006": 0,
+  "2008": 0,
+  "2022": 17,
+  "2023": 0,
+  "2029": 0,
+  "2030": 0,
+  "2031": 0,
+  "2034": 0,
+  "2036": 0,
+  "2037": 0,
+  "2233": 0,
+  "2236": 0,
+  "2238": 8,
+  "2239": 8,
+  "2249": 8,
+  "2250": 8,
+  "2251": 8,
+  "2252": 8,
+  "2253": 8,
+  "2254": 8,
+  "2257": 0,
+  "2258": 0,
+  "2259": 0,
+  "2260": 0,
+  "2261": 0,
+  "2264": null,
+  "2265": null,
+  "2278": 6,
+  "2279": 0,
+  "2280": 0,
+  "2284": 0,
+  "2288": 0,
+  "2307": 0,
+  "2308": 0,
+  "2309": 0,
+  "2310": 0,
+  "2312": 0,
+  "2314": 0,
+  "2317": 0,
+  "2320": 0,
+  "2321": 0,
+  "2323": 0,
+  "2326": 0,
+  "2327": 0,
+  "2328": 16,
+  "2329": 0,
+  "2330": 0,
+  "2333": 0,
+  "2334": 2,
+  "2335": 2,
+  "2338": 2,
+  "2339": 2,
+  "2340": 2,
+  "2341": 2,
+  "2343": 0,
+  "2344": 2,
+  "2345": 2,
+  "2346": 2,
+  "2347": 2,
+  "2348": 2,
+  "2476": 4,
+  "2493": 6,
+  "5020": null,
+  "5022": null,
+  "5435": 0,
+  "5437": 0
+ },
+ "actionFormDefault": 3,
  "units": {
   "126": [
    315

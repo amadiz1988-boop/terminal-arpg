@@ -43,21 +43,45 @@ function cueBudget(event) {
   return 1 + hands * Math.max(1, event.div) + hits;
 }
 const clamp = value => Math.max(0, Math.min(1, value));
+// RBL EntityWalk.js:145-166 offsetToFloatDir + quantizeDir: 0 south, 2 west, 4 north, 6 east.
+const walkDirection = (dx, dy) => Math.round(((-Math.atan2(dy, dx) / (Math.PI / 4) + 6) % 8 + 8) % 8) % 8;
 function position(entity, at) {
   const w = entity.walk;
-  if (!w) return { x: entity.x, y: entity.y };
+  if (!w) return { x: entity.x, y: entity.y, walking: false };
   const dx = w.tx - w.fx, dy = w.ty - w.fy;
   const diagonal = Math.min(Math.abs(dx), Math.abs(dy));
   // RBL EntityWalk.js:24-25: server diagonal duration uses 1.414, not sqrt(2).
-  const duration = (Math.max(Math.abs(dx), Math.abs(dy)) + diagonal * 0.414) * entity.spd;
+  const cells = Math.max(Math.abs(dx), Math.abs(dy)) + diagonal * 0.414;
+  const duration = cells * entity.spd;
   const k = duration > 0 ? clamp((at - w.t0) / duration) : 1;
-  return { x: w.fx + dx * k, y: w.fy + dy * k };
+  // Past the end, however late, k stays 1: the walk is over at its destination (D3; EntityWalk.js:101 guards a replay we do not have).
+  // walked: RBL walk.dist (EntityWalk.js:805), the cells of this route; standAt: arriving is the setAction back to IDLE, read only once it is not walking.
+  return { x: w.fx + dx * k, y: w.fy + dy * k, walking: k < 1, walked: w.walked + cells * k, standAt: w.t0 + duration };
 }
+// RBL Renderer/Entity/Entity.js:634-697 as is: the body may stay one octant behind the head.
+export function lookTo(entity, toX, toY, fromX, fromY) {
+  const x = Math.round(toX - fromX), y = Math.round(toY - fromY);
+  const dir = x >= 1 ? (y >= 1 ? 5 : y === 0 ? 6 : 7) : x === 0 ? (y >= 1 ? 4 : 0) : (y >= 1 ? 3 : y === 0 ? 2 : 1);
+  const head = entity.headDir;
+  if (entity.dir === dir) { entity.headDir = 0; return; }
+  const turn = ((entity.dir - dir + 8) % 8) - 4;
+  if ((turn === -3 && head === 2) || (turn === 3 && head === 1)) { entity.dir = dir; entity.headDir = 0; }
+  else if (turn >= -3 && turn <= -1) { entity.dir = (dir + 9) % 8; entity.headDir = 2; }
+  else if (turn >= 1 && turn <= 3) { entity.dir = (dir + 7) % 8; entity.headDir = 1; }
+  else if (head === 2) entity.dir = (dir + 9) % 8;
+  else if (head === 1) entity.dir = (dir + 7) % 8;
+  else { entity.dir = dir; entity.headDir = 0; }
+}
+// A walk starts from the server's own start, however far the entity was (D4; RBL EntityWalk.js:345 snaps beyond 16 cells, and with no path to re-plan we always do).
 function walk(entity, fx, fy, tx, ty, t0, at) {
+  // RBL EntityWalk.js:251-253,:397-399: a new route starts its distance over, one taken mid-walk keeps it.
+  const before = entity.walk ? position(entity, at) : null;
   entity.x = fx; entity.y = fy;
   // RBL EntityWalk.js:449-462: mobs fast-forward at most one cell on entry.
   const start = entity.kd === 'mob' ? Math.max(t0, at - entity.spd) : t0;
-  entity.walk = { fx, fy, tx, ty, t0: start };
+  entity.walk = { fx, fy, tx, ty, t0: start, walked: before?.walking ? before.walked : 0 };
+  // RBL EntityWalk.js:471-476: a walk with somewhere to go decides the direction once, and straightens the head.
+  if (tx !== fx || ty !== fy) { entity.dir = walkDirection(tx - fx, ty - fy); entity.headDir = 0; }
 }
 
 export function createEntityStore() {
@@ -85,6 +109,7 @@ export function createEntityStore() {
     entity.look = event.look ? [...event.look] : entity.look;
     entity.action = event.st === 1 ? 'die' : event.st === 2 ? 'sit' : 'idle';
     entity.walk = null;
+    entity.standAt = event.at;
     if (event.w) walk(entity, event.x, event.y, event.w.tx, event.w.ty, event.w.t0, event.at);
     return entity;
   }
@@ -141,7 +166,7 @@ export function createEntityStore() {
     switch (event.e) {
       case 'out': vanish(entity, event); break;
       case 'mv': walk(entity, event.fx, event.fy, event.tx, event.ty, event.t0, event.at); break;
-      case 'stop': entity.x = event.x; entity.y = event.y; entity.walk = null; break;
+      case 'stop': entity.x = event.x; entity.y = event.y; entity.walk = null; entity.standAt = event.at; break;
       case 'hp': entity.hp = event.hp; entity.mhp = event.mhp; break;
       case 'look': entity.look = [...event.look]; break;
       case 'cast': entity.cast = { ...event }; break;

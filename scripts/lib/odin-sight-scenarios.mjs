@@ -285,6 +285,8 @@ export const SCENARIOS = [
   }},
   {name: 'the timeline drains on the eye frame without any view call from outside', mutantKey: 'eye frame advances queue', deps: 'view', async run(s) {
     await s.openEye();
+    // S11-B's drawing also takes a view each frame: with no scene to draw, the eye's own frame must still do it.
+    await s.evaluate(() => { globalThis.__sightProbe.sceneOff = true; });
     // Far above the timeline's 4096 cap in total: only the per-frame advance keeps it from overflowing and blocking.
     const at = Date.now() - 60000;
     for (let round = 0, ss = 1; round < 6; round += 1) {

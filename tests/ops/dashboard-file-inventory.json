@@ -622,6 +622,10 @@
     "kind": "前端需要"
   },
   {
+    "path": "odin-sight-view.mjs",
+    "kind": "前端需要"
+  },
+  {
     "path": "odin-ground.js",
     "kind": "前端需要"
   },

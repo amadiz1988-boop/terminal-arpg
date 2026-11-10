@@ -50,12 +50,14 @@ const probe = () => {
   const parse = JSON.parse, raf = globalThis.requestAnimationFrame.bind(globalThis), cancel = globalThis.cancelAnimationFrame.bind(globalThis);
   const live = new Map(), state = {sightParses:0, marker:0, eyeCalls:0, eyeLive:0, otherCalls:0, traces:[], loadFailures:0, frameTicks:0, sceneActive:false};
   // Work done inside one eye frame (scope 'frame') or one sight event (scope 'packet'); anything else on the page is not counted.
-  const scoped = () => ({layout:0, draw:0, dom:0, net:0, timer:0, raf:0, parse:0, encode:0});
-  const work = state.work = {ticks:0, repeatTicks:0, dues:0, views:0, ingests:0, ingestsInFrame:0, baseApplies:0, frame:scoped(), packet:scoped()};
+  // 'scene' (S11-B) is one draw of the world on the eye's canvas.
+  const scoped = () => ({layout:0, draw:0, dom:0, net:0, timer:0, raf:0, parse:0, encode:0, image:0, pixels:0, measure:0, sorts:0});
+  const work = state.work = {ticks:0, repeatTicks:0, dues:0, views:0, ingests:0, ingestsInFrame:0, baseApplies:0, sceneDraws:0, frame:scoped(), packet:scoped(), scene:scoped()};
   let scope = null, lastTick = null;
   const bump = kind => { if (scope) work[scope][kind] += 1; };
   const within = (name, fn) => { const outer = scope; scope = name; try { return fn(); } finally { scope = outer; } };
   globalThis.__sightCount = name => { work[name] += 1; if (name === 'ingests' && scope === 'frame') work.ingestsInFrame += 1; };
+  globalThis.__sightScope = () => scope;
   const count = (owner, name, kind) => {
     const original = owner?.[name];
     if (typeof original === 'function') owner[name] = function (...args) { bump(kind); return original.apply(this, args); };
@@ -69,6 +71,12 @@ const probe = () => {
   for (const name of ['offsetWidth', 'offsetHeight', 'offsetTop', 'offsetLeft']) countGetter(HTMLElement.prototype, name, 'layout');
   for (const name of ['clientWidth', 'clientHeight', 'scrollWidth', 'scrollHeight']) countGetter(Element.prototype, name, 'layout');
   for (const name of ['clearRect', 'fillRect', 'drawImage', 'fill', 'stroke', 'fillText']) count(CanvasRenderingContext2D.prototype, name, 'draw');
+  count(CanvasRenderingContext2D.prototype, 'drawImage', 'image');
+  count(CanvasRenderingContext2D.prototype, 'getImageData', 'pixels');
+  count(CanvasRenderingContext2D.prototype, 'measureText', 'measure');
+  const sort = Array.prototype.sort;
+  // The timeline sorts its own cues; a sort of entities is the scene's.
+  Array.prototype.sort = function (...args) { if (this[0]?.identity) bump('sorts'); return sort.apply(this, args); };
   for (const gl of [globalThis.WebGLRenderingContext, globalThis.WebGL2RenderingContext]) for (const name of ['drawArrays', 'drawElements']) count(gl?.prototype, name, 'draw');
   for (const name of ['createElement', 'querySelector', 'querySelectorAll', 'getElementById']) count(Document.prototype, name, 'dom');
   for (const name of ['querySelector', 'querySelectorAll', 'setAttribute']) count(Element.prototype, name, 'dom');
@@ -113,7 +121,8 @@ const probe = () => {
     }}); }});
   Object.defineProperty(globalThis, 'roOdinScene', {configurable:true,
     get: () => scene,
-    set(value) { scene = Promise.resolve(value).then(made => made && {...made, setActive(on) { state.sceneActive = on; return made.setActive(on); }}); }});
+    set(value) { scene = Promise.resolve(value).then(made => made && {...made, setActive(on) { state.sceneActive = on; return made.setActive(on); },
+      draw(...args) { work.sceneDraws += 1; if (state.sceneOff) return undefined; const m = args[0]?.getTransform?.(); if (m) work.sceneEntry = {x:m.e, y:m.f, scale:m.d}; return within('scene', () => made.draw(...args)); }}); }});
   JSON.parse = function (text, ...rest) {
     bump('parse');
     if (typeof text === 'string') {
@@ -253,6 +262,7 @@ export async function openSightPage({storedOpen = false, sendFull = true, eyeInF
     receipt(data, status = 'CONFIRMED', reasonCode = null) {
       write('command', {characterId:9,command:{commandId:data.commandId,charId:9,seq:1,action:'odin_eye',status,reasonCode,receipt:{eye:{on:data.on},values:{eye:{on:data.on}}}}});
     },
+    combat(row) { write('combat', row); },
     sight(row) { write('sight', sightRow(row)); },
     // UTF-8 length of the frame as the page receives it (Date.now() keeps its 13 digits).
     sightBytes: row => Buffer.byteLength(JSON.stringify(sightRow(row))),
@@ -298,7 +308,7 @@ export async function openSightPage({storedOpen = false, sendFull = true, eyeInF
     },
     async waitLinkless() { await until('stream up', () => viewers.size > 0); },
     async enter({gate = true} = {}) {
-      await page.goto(origin);
+      await page.goto(origin, {timeout:60000});
       await page.locator('#selectEnter').click();
       // Without a full the page never reaches ready; only the button and the stream are needed then.
       if (gate) await page.waitForFunction(() => document.querySelector('#game')?.dataset.hydrationState === 'background-ready');
