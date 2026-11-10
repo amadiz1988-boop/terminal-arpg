@@ -589,3 +589,164 @@ test(`random sequences (${SEQUENCES} x ${EVENTS} events of in, opt, sc, act, emo
   for (const kind of ['in', 'opt', 'sc', 'act', 'emo']) assert.ok(w.seen[kind] > SEQUENCES, kind);
   assert.ok(w.seen.guardPlayed > 0, 'the guard effect played');
 });
+
+// N4 / N5 (G8L-211 odin-n45-web, M71 chain). Native in.virtue (clif_sight.inc:151) and mv.spd (:255) come from the original entry / unit_walking
+// packets; at PACKETVER 20211103 those are 0x9fd / 0x9fe / 0x9ff (Native packets_struct.hpp:108,730-734; Legacy PacketRegister.js:746-748
+// NOTIFY_MOVEENTRY11 / NEWENTRY11 / STANDENTRY11), read in PacketStructure.js:12749-12877 (speed :12753,12797,12840 readShort; virtue
+// :12776,12819,12862 readLong; MOVEENTRY11 then moveStartTime :12766 and MoveData :12779) and both go through onEntitySpam
+// (Engine/MapEngine/Entity.js:116-120; the v11 NEWENTRY11 / MOVEENTRY11 / STANDENTRY11 hooks :3009-3011) -> Entity.set: 'speed' :338-339 writes walk.speed,
+// virtue falls to the declared-field write and the setter EntityState.js:597-601. sc goes through onEntityStatusChange -> toggleOpt3 (:2132; :91-105).
+// Our side: odin-entities store (spd) and stateCues (virtue), fed the very same events. A host is created before its first in (same set() call
+// as Legacy's new Entity() path, with EntityWalk.js:128's walk.speed 150): in always carries spd, so that default is never what is compared.
+const OPT3_BITS = [1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048, 4096, 8192, 16384, 32768, 65536, 131072, 262144];
+function n45World(createEntityStore) {
+  const store = createEntityStore();
+  const states = new Map();
+  const host = id => legacy.hosts.get(id);
+  const kd = id => (id === 2 ? 'pc' : 'mob');
+  legacy.hosts.clear(); active.clear();
+  Session.Entity = null;
+  const mismatches = [];
+  // Legacy's walk.speed under declared deviation N5-a (a mv speed that is not a positive integer is not written here); Legacy itself must
+  // still equal it until such a mv, and equal any speed it was just given.
+  const speed = new Map(), deviated = new Set();
+  const step = ev => {
+    if (!host(ev.id) && ev.e !== 'in') {
+      // Before the first in. Native never sends mv for an entity out of view (clif_sight.inc:253-258 makes it an in with w), and for Legacy
+      // a MOVEENTRY of an unknown GID is itself the entry, so mv is not fed to Legacy: ours ignores it. sc: Legacy's onEntityStatusChange
+      // finds no entity and returns; ours: the store ignores it and the stateCues caller drops an unknown id (as world() does).
+      if (ev.e === 'sc') legacy.onEntityStatusChange({ AID: ev.id, index: ev.type, state: ev.on, val: [0, 0, 0], RemainMS: 0 });
+      const cues = store.apply(ev);
+      if (host(ev.id) || store.get(ev.id) || cues.length) mismatches.push({ ev, before: 'in', legacy: Boolean(host(ev.id)), ours: store.get(ev.id) ?? null });
+      return { legacy: null, ours: null };
+    }
+    if (ev.e === 'in' || (ev.e === 'mv' && Number.isSafeInteger(ev.spd) && ev.spd > 0)) { speed.set(ev.id, ev.spd); deviated.delete(ev.id); }
+    else if (ev.e === 'mv' && ev.spd !== undefined) deviated.add(ev.id);
+    if (ev.e === 'in') {
+      if (!host(ev.id)) legacy.hosts.set(ev.id, legacy.withSet(legacy.makeHost({ GID: ev.id, walk: { speed: 150 } })));
+      legacy.onEntitySpam({ GID: ev.id, speed: ev.spd, effectState: ev.opt, ...(ev.virtue === undefined ? {} : { virtue: ev.virtue }), state: ev.st, clevel: ev.lv });
+      store.apply({ e: 'in', at: ev.at, id: ev.id, kd: kd(ev.id), cls: kd(ev.id) === 'pc' ? 0 : 1002, x: 0, y: 0, dir: 0, st: ev.st, spd: ev.spd, opt: ev.opt, lv: ev.lv, src: 'sight', ...(ev.virtue === undefined ? {} : { virtue: ev.virtue }) });
+      states.set(ev.id, stateCues(ev, states.get(ev.id) ?? null, { tables }).state);
+    } else if (ev.e === 'mv') {
+      legacy.onEntitySpam({ GID: ev.id, ...(ev.spd === undefined ? {} : { speed: ev.spd }), moveStartTime: ev.t0, MoveData: [ev.fx, ev.fy, ev.tx, ev.ty] });
+      store.apply(ev);
+    } else {
+      legacy.onEntityStatusChange({ AID: ev.id, index: ev.type, state: ev.on, val: [0, 0, 0], RemainMS: 0 });
+      store.apply(ev);
+      states.set(ev.id, stateCues(ev, states.get(ev.id), { tables }).state);
+    }
+    const id = ev.id, legacyRow = [host(id).walk.speed, host(id).virtue, [...host(id)._virtueColor]];
+    const ourRow = [store.get(id).spd, states.get(id).virtue, states.get(id).layers.virtue];
+    const expected = [deviated.has(id) ? speed.get(id) : legacyRow[0], legacyRow[1], legacyRow[2]];
+    if (!deviated.has(id) && legacyRow[0] !== speed.get(id)) mismatches.push({ ev, legacy: legacyRow, written: speed.get(id) });
+    if (expected[0] !== ourRow[0] || expected[1] !== ourRow[1] || !near(expected[2], ourRow[2])) mismatches.push({ ev, legacy: legacyRow, ours: ourRow });
+    return { legacy: legacyRow, ours: ourRow };
+  };
+  return { step, mismatches, host, store, states, deviated };
+}
+
+test('N4/N5 differential, table: every step of in / mv / sc leaves walk.speed and virtue (mask and tint) equal to the real Legacy handlers', { skip: missing }, async () => {
+  const { createEntityStore } = await import('../ops/ro-stack/dashboard/odin-entities.js');
+  const w = n45World(createEntityStore);
+  const O = legacy.StatusState.OPT3;
+  const rows = [ // [event, walk.speed, virtue] after the event: what Entity.js:337-339 and EntityState.js:91-105 do, as literals
+    [{ e: 'in', at: 1000, id: 7, st: 0, spd: 200, opt: 0, lv: 1, virtue: O.EXPLOSIONSPIRITS | O.STEELBODY }, 200, 24],
+    [{ e: 'mv', at: 1100, id: 7, fx: 0, fy: 0, tx: 3, ty: 0, t0: 1100, spd: 400 }, 400, 24],
+    [{ e: 'mv', at: 1200, id: 7, fx: 1, fy: 0, tx: 3, ty: 0, t0: 1200 }, 400, 24],
+    [{ e: 'sc', at: 1300, id: 7, type: 86, on: 0 }, 400, 16],
+    [{ e: 'sc', at: 1300, id: 7, type: 107, on: 1 }, 400, 144],
+    [{ e: 'mv', at: 1400, id: 7, fx: 3, fy: 0, tx: 0, ty: 0, t0: 1400, spd: 150 }, 150, 144],
+    [{ e: 'in', at: 1500, id: 7, st: 0, spd: 150, opt: 0, lv: 1 }, 150, 144],
+    [{ e: 'in', at: 1600, id: 7, st: 0, spd: 100, opt: 0, lv: 1, virtue: 0 }, 100, 0],
+    [{ e: 'sc', at: 1700, id: 7, type: 87, on: 1 }, 100, 16],
+    [{ e: 'sc', at: 1700, id: 7, type: 87, on: 0 }, 100, 0],
+  ];
+  for (const [ev, speed, virtue] of rows) {
+    const { legacy: real, ours } = w.step(ev);
+    assert.deepEqual([real[0], real[1]], [speed, virtue], `Legacy ${JSON.stringify(ev)}`);
+    assert.deepEqual([ours[0], ours[1]], [speed, virtue], `ours ${JSON.stringify(ev)}`);
+  }
+  assert.deepEqual(w.mismatches, []);
+});
+
+test('N4/N5 differential, random: 400 sequences of in (virtue 0 / every bit / some / none, spd 0 too) / mv (spd 0, negative, 1.5, 1, valid or none) / sc, also before the first in, agree with Legacy at every step', { skip: missing, timeout: 300000 }, async t => {
+  const { createEntityStore } = await import('../ops/ro-stack/dashboard/odin-entities.js');
+  let seed = 4545;
+  const rnd = n => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return (seed >>> 8) % n; };
+  const pick = list => list[rnd(list.length)];
+  const tintTypes = Object.keys(shipped.virtue.statuses).map(Number);
+  const others = [19, 4, 95, 160, 184, 360];
+  const ALL = OPT3_BITS.reduce((sum, bit) => sum | bit, 0);
+  const seen = { inVirtue: 0, inVirtueZero: 0, inVirtueAll: 0, inNoVirtue: 0, inSpdZero: 0, mvSpd: 0, mvSpdOne: 0, mvSpdZero: 0, mvSpdNegative: 0,
+    mvSpdFraction: 0, mvNoSpd: 0, scTint: 0, scOther: 0, mvBeforeIn: 0, scBeforeIn: 0, speedChanged: 0, virtueChanged: 0 };
+  const mvSpd = () => {
+    const kind = pick(['mvNoSpd', 'mvSpdZero', 'mvSpdNegative', 'mvSpdFraction', 'mvSpdOne', 'mvSpd', 'mvSpd', 'mvSpd']);
+    seen[kind]++;
+    return { mvNoSpd: undefined, mvSpdZero: 0, mvSpdNegative: pick([-1, -32768]), mvSpdFraction: 1.5, mvSpdOne: 1, mvSpd: pick([60, 100, 133, 150, 200, 400, 800]) }[kind];
+  };
+  const mv = (id, at) => { const spd = mvSpd(); return { e: 'mv', at, id, fx: rnd(5), fy: rnd(5), tx: rnd(5), ty: rnd(5), t0: at, ...(spd === undefined ? {} : { spd }) }; };
+  const sc = (id, at) => { const tint = rnd(4) !== 0; seen[tint ? 'scTint' : 'scOther']++; return { e: 'sc', at, id, type: tint ? pick(tintTypes) : pick(others), on: pick([0, 1]) }; };
+  let mismatches = 0, steps = 0;
+  for (let run = 0; run < 400; run++) {
+    const w = n45World(createEntityStore);
+    const entered = [];
+    for (let index = 0, at = 1000; index < 40; index++, at += 50) {
+      const id = pick([2, 7, 8]);
+      let ev;
+      if (!entered.includes(id) && rnd(4) === 0) {
+        ev = rnd(10) < 5 ? mv(id, at) : sc(id, at);
+        seen[ev.e === 'mv' ? 'mvBeforeIn' : 'scBeforeIn']++;
+      } else if (!entered.includes(id) || rnd(5) === 0) {
+        const kind = pick(['inNoVirtue', 'inVirtueZero', 'inVirtueAll', 'inVirtue', 'inVirtue', 'inVirtue']);
+        seen[kind]++;
+        const virtue = { inNoVirtue: undefined, inVirtueZero: 0, inVirtueAll: ALL }[kind] ?? OPT3_BITS.reduce((sum, bit) => (rnd(8) === 0 ? sum | bit : sum), 0);
+        const spd = pick([0, 1, 75, 100, 150, 200, 400, 1000]);
+        if (spd === 0) seen.inSpdZero++;
+        ev = { e: 'in', at, id, st: pick([0, 0, 1, 2]), spd, opt: 0, lv: 1, ...(virtue === undefined ? {} : { virtue }) };
+        if (!entered.includes(id)) entered.push(id);
+      } else ev = rnd(2) ? mv(id, at) : sc(id, at);
+      const before = w.host(id) ? [w.host(id).walk.speed, w.host(id).virtue] : null;
+      const { legacy: real } = w.step(ev);
+      if (before && before[0] !== real[0]) seen.speedChanged++;
+      if (before && before[1] !== real[1]) seen.virtueChanged++;
+      steps++;
+    }
+    mismatches += w.mismatches.length;
+    if (w.mismatches.length) t.diagnostic(`run ${run}: ${JSON.stringify(w.mismatches.slice(0, 2))}`);
+  }
+  t.diagnostic(`N45 steps ${steps} seen ${JSON.stringify(seen)}`);
+  assert.equal(mismatches, 0);
+  for (const [kind, count] of Object.entries(seen)) assert.ok(count > 100, `${kind} ${count}`);
+});
+
+test('N4 differential through the full S16 world: random in carrying virtue plus sc, every layer, sound, attachment and pose still equals Legacy', { skip: missing, timeout: 300000 }, () => {
+  let seed = 271;
+  const rnd = n => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return (seed >>> 8) % n; };
+  const pick = list => list[rnd(list.length)];
+  const tintTypes = Object.keys(shipped.virtue.statuses).map(Number);
+  const w = world();
+  let withVirtue = 0;
+  for (let run = 0; run < 150; run++) {
+    w.reset();
+    for (let index = 0; index < 30; index++) {
+      if (rnd(3) === 0) {
+        const virtue = rnd(5) === 0 ? undefined : OPT3_BITS.reduce((sum, bit) => (rnd(6) === 0 ? sum | bit : sum), 0);
+        if (virtue !== undefined) withVirtue++;
+        w.step({ e: 'in', id: pick([7, 8]), st: pick([0, 0, 1, 2]), opt: 0, lv: pick([1, 99]), body: 0, health: 0, ...(virtue === undefined ? {} : { virtue }) });
+      } else w.step({ e: 'sc', id: pick([7, 8, SELF]), type: pick(tintTypes), on: pick([0, 1, 1]) });
+    }
+  }
+  assert.ok(withVirtue > 500, String(withVirtue));
+  assert.deepEqual(w.differences(), {});
+  assert.deepEqual(w.thrown, []);
+});
+
+test('declared deviation N5-a: a mv speed that is not a positive integer is ignored here (stricter than in, which rejects only a negative spd); Legacy writes whatever the short says', { skip: missing }, async () => {
+  const { createEntityStore } = await import('../ops/ro-stack/dashboard/odin-entities.js');
+  for (const spd of [0, -1, -32768]) {
+    const w = n45World(createEntityStore);
+    w.step({ e: 'in', at: 1000, id: 7, st: 0, spd: 200, opt: 0, lv: 1 });
+    const { legacy: real, ours } = w.step({ e: 'mv', at: 1100, id: 7, fx: 0, fy: 0, tx: 3, ty: 0, t0: 1100, spd });
+    assert.deepEqual([real[0], ours[0]], [spd, 200], String(spd));
+  }
+});
