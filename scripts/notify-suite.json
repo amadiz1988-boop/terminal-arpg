@@ -110,7 +110,6 @@
     "scripts/test-g211-flow-guard-pins.mjs",
     "scripts/test-g211-full-storm.mjs",
     "scripts/test-g211-fx-eye.mjs",
-    "scripts/test-g211-fx-hook-browser.mjs",
     "scripts/test-g211-fx-mutations.mjs",
     "scripts/test-g211-fx-sight-browser.mjs",
     "scripts/test-g211-fx-sight-eye.mjs",
@@ -441,6 +440,11 @@
     "node",
     "--max-old-space-size=2048",
     "scripts/test-odin-sight-view-mutations.mjs"
+  ],
+  [
+    "node",
+    "--max-old-space-size=2048",
+    "scripts/test-g211-fx-hook-browser.mjs"
   ],
   [
     "node",
