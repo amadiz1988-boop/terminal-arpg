@@ -86,6 +86,7 @@ const cases = [
   { name: 'combat-positionof-default-removed', file: AUDIO, edits: [['positionOf: cellOf = () => null,', 'positionOf: cellOf,']] },
   // place (main's #609 body; S17 adds the sound source): the source, then the judgements of place that S17's tests reach.
   // The rest of place's judgements are #609's own table (scripts/lib/odin-fx-hook-mutants.mjs), see COVERED below.
+  { name: 'engine-soundcell-default-removed', file: ENGINE, pattern: 'made without a soundCell', edits: [['soundCell = () => null, diagnose', 'soundCell, diagnose']] },
   { name: 'sound-cell-dropped', file: ENGINE, edits: [['() => enabled() && era === closes, cellOf);', '() => enabled() && era === closes);']] },
   { name: 'place-ignores-ground-cell', file: ENGINE, edits: [['const cellOf = groundCell ?? (view => soundCell(entity, view));', 'const cellOf = view => soundCell(entity, view);']] },
   { name: 'place-never-follows', file: ENGINE, edits: [['const cellOf = groundCell ?? (view => soundCell(entity, view));', 'const cellOf = groundCell;']] },
@@ -163,7 +164,6 @@ const equivalent = [
   ['instance-sound-not-reset', ENGINE, 'i.soundAt = null in resetInstance: place writes soundAt before an instance can replay, so a pooled one only holds a closure longer'],
   ['output-listener-default-removed', AUDIO, 'listener = () => null in createSoundOutput: an undefined listener is no function and no pair, the same no-cell as a null answer'],
   ['effect-position-default-undefined', AUDIO, "position = null in createEffectSound.play: undefined reaches playAt's own position = null default"],
-  ['engine-soundcell-default-removed', ENGINE, 'soundCell = () => null in the FX engine: its one host (odin-eye.js) always passes soundCell'],
   ['engine-groundcell-or', ENGINE, 'groundCell ?? in place: a ground cell is an array (truthy) or undefined; null and undefined fall through both ways'],
   ['app-isopen-truthy', APP, '=== true after odinDamageView?.isOpen(): the eye answers st.opened, a boolean, and undefined when no eye is mounted'],
   ['app-mount-sinks-optional', APP, 'combatCueSinks?. in the mount soundCell: soundCell is only read by a sound of effectSound, which exists only once combatCueSinks does'],

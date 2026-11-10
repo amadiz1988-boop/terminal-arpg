@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createCombatAudio, createEffectSound, createSoundOutput } from '../ops/ro-stack/dashboard/combat-audio.mjs';
-import { mountFx, settled, deferred, customData, sprite } from './lib/odin-fx-fixture.mjs';
+import { mountFx, settled, deferred, customData, sprite, typedGl, image } from './lib/odin-fx-fixture.mjs';
 import { attachOdinApp } from './lib/odin-fx-app-fixture.mjs';
 import { CLOSED_VIEW } from '../ops/ro-stack/dashboard/rift-viewer/rift-core.js';
 
@@ -469,6 +469,19 @@ for (const [name, last, read, wanted] of [['an entity', { persistent: true }, ce
     for (const row of seen) assert.deepEqual(read(row.cell), wanted);
   });
 }
+// odin-fx-engine.mjs create is a module entry of its own: a host that gives no soundCell gets sources that answer null, never a throw.
+test('spawn: an FX engine made without a soundCell hands over sources that answer null, and a ground cell as it is', { timeout: 15000 }, async () => {
+  const seen = [], gpu = typedGl();
+  const fx = globalThis.roOdinFxEngine.create({ data: wavData(), now: () => 1000, random: () => .5, requestIdle: () => {}, selfId: () => SELF, cell: 16,
+    makeCanvas: () => ({ width: 1, height: 1, getContext: kind => kind === 'webgl2' ? gpu.gl : null }), loadImage: url => image(url),
+    project: entity => ({ x: 50, y: 50, held: { entity } }), playEffect: (wav, when, valid, cell) => seen.push(cell) });
+  fx.preload(); await settled();
+  assert.equal(fx.spawn(901, MOB, 1000), 1);
+  assert.equal(fx.spawn(901, MOB, 1000, false, undefined, [7, 8]), 1);
+  for (const view of [{ selfId: SELF, entities: [{ id: MOB, x: 3, y: 4 }] }, null, undefined]) assert.equal(seen[0](view), null);
+  assert.deepEqual(seen[1], [7, 8]);
+  fx.clear();
+});
 test('spawn: effects that cannot exist reach neither the exit nor a diagnostic', { timeout: 15000 }, t => {
   const { h, seen } = effectBench(t);
   assert.equal(h.eye.effect(901, MOB, NaN), 0, 'a tick that is no number');
