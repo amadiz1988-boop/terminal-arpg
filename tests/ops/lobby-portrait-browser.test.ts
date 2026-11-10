@@ -636,7 +636,10 @@ const CHECKS: Record<Check, {run: (page: Page) => Promise<void>; vp?: Vp}> = {
     assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('#game .tabs')!).transitionDuration.split(', ').at(-1)), '0.2s', 'the fade back is RECEDE_OUT');
   }, vp: TALL},
   reduced: {run: async page => {
+    // The hit frame is judged only after the stage has taken the setting: its camera, on before, is cleared by the same reduced-motion read the UI signal uses.
+    await page.waitForFunction(s => document.querySelector<HTMLVideoElement>(s)!.style.transform !== '', FILM, {timeout: 4000});
     await page.emulateMedia({reducedMotion: 'reduce'});
+    await page.waitForFunction(s => document.querySelector<HTMLVideoElement>(s)!.style.transform === '', FILM, {timeout: 4000});
     await park(page, T.shockHit + 0.01);
     await page.waitForFunction(() => document.body.classList.contains('lobby-shock-hide'), null, {timeout: 4000});
     assert.equal(await page.evaluate(s => getComputedStyle(document.querySelector(s)!).transform, FILM), 'none');
