@@ -146,8 +146,9 @@ export const MUTANTS = [
 // 'use misdirected to caster' unreachable, so it stays as it was.
 export const EQUIVALENT = [
   ['apply.lookup.no-source-fallback', E, "(event.e === 'use' ? event.t : event.s)) ?? active.get(event.s);", "(event.e === 'use' ? event.t : event.s));"],
-  // R1 (lesson M70, REPORT has both logs): V8 scalar-replaces the one-element array, so the measured bytes per mv equal head's; the value
-  // written is the same number for every spd.
+  // R1 (lesson M70, REPORT has both logs): equivalent in the steady state (TurboFan), the hot path's tier: there V8 scalar-replaces the
+  // one-element array, so the measured bytes per mv equal head's; the value written is the same number for every spd. Cold or after a
+  // deopt (Maglev / Sparkplug / interpreter) each mv with spd allocates the array, about 56-72 B more (R1 review m1).
   ['h.alloc.boxed-spd', E, 'spd > 0) entity.spd = spd;', 'spd > 0) entity.spd = [spd][0];'],
   // R1: next.virtue is always an integer the setter wrote (initialState 0, or a mask an earlier in / sc stored), and mask is an integer,
   // so == and === agree; only a caller handing stateCues a prev whose virtue is not a number tells them apart.

@@ -594,7 +594,7 @@ test(`random sequences (${SEQUENCES} x ${EVENTS} events of in, opt, sc, act, emo
 // packets; at PACKETVER 20211103 those are 0x9fd / 0x9fe / 0x9ff (Native packets_struct.hpp:108,730-734; Legacy PacketRegister.js:746-748
 // NOTIFY_MOVEENTRY11 / NEWENTRY11 / STANDENTRY11), read in PacketStructure.js:12749-12877 (speed :12753,12797,12840 readShort; virtue
 // :12776,12819,12862 readLong; MOVEENTRY11 then moveStartTime :12766 and MoveData :12779) and both go through onEntitySpam
-// (Engine/MapEngine/Entity.js:116-120, hooked for every entry and MOVEENTRY :2983-3010) -> Entity.set: 'speed' :338-339 writes walk.speed,
+// (Engine/MapEngine/Entity.js:116-120; the v11 NEWENTRY11 / MOVEENTRY11 / STANDENTRY11 hooks :3009-3011) -> Entity.set: 'speed' :338-339 writes walk.speed,
 // virtue falls to the declared-field write and the setter EntityState.js:597-601. sc goes through onEntityStatusChange -> toggleOpt3 (:2132; :91-105).
 // Our side: odin-entities store (spd) and stateCues (virtue), fed the very same events. A host is created before its first in (same set() call
 // as Legacy's new Entity() path, with EntityWalk.js:128's walk.speed 150): in always carries spd, so that default is never what is compared.

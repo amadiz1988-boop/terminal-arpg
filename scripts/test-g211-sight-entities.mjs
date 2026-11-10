@@ -518,6 +518,8 @@ test('N5 mv.spd mid-walk: the distance so far is at the old speed, the new route
 // N5 hot path measured (review F2; 11/06 ruling M52 / M53): bytes store.apply allocates per mv, and keeps after gc, each case in its own child
 // (--expose-gc and a young space no window fills, so no scavenge runs inside it; one case's JIT feedback cannot reach another). The child is
 // given this process's --import preloads, so it runs the very code under test. Events are built before the window: only the store counts.
+// R2: the child is not a test file, so it does not get NODE_TEST_CONTEXT: under node --test (notify, CI) that is child-v8, and with the
+// inherited --import resource-deadline.mjs (which imports node:test) the child would answer in the runner's v8 protocol, not our JSON.
 const ALLOC_CHILD = `import v8 from 'node:v8';
 const [url, kind, count] = process.argv.slice(1);
 const { createEntityStore } = await import(url);
@@ -537,10 +539,12 @@ const WALK_BYTES = 216, ONE_OBJECT = 24;
 
 test('N5 mv hot path, measured: a mv with spd allocates what one without allocates, the same with 1 or 100 entities, and keeps nothing', { timeout: 120000 }, async () => {
   const { execFileSync } = await import('node:child_process');
-  const preloads = process.execArgv.filter(arg => arg.startsWith('--import'));
+  // Both spellings: under --test a preload is one --import=X argument, run directly it is --import, X (as odin-fx-hook-legacy-cases.mjs:784).
+  const preloads = process.execArgv.flatMap((arg, at, all) => (arg === '--import' ? [arg, all[at + 1]] : arg.startsWith('--import=') ? [arg] : []));
+  const { NODE_TEST_CONTEXT: _context, ...env } = process.env;
   const url = new URL('../ops/ro-stack/dashboard/odin-entities.js', import.meta.url).href;
   const measure = (kind, count) => JSON.parse(execFileSync(process.execPath, ['--expose-gc', '--min-semi-space-size=64', '--max-semi-space-size=64',
-    '--max-old-space-size=512', ...preloads, '--input-type=module', '-e', ALLOC_CHILD, url, kind, String(count)], { encoding: 'utf8', timeout: 60000 }).trim().split('\n').at(-1));
+    '--max-old-space-size=512', ...preloads, '--input-type=module', '-e', ALLOC_CHILD, url, kind, String(count)], { encoding: 'utf8', timeout: 60000, env }).trim().split('\n').at(-1));
   const spd = measure('spd', 100), none = measure('none', 100), one = measure('spd', 1), stop = measure('stop', 100);
   const detail = JSON.stringify({ spd, none, one, stop });
   assert.ok(Math.abs(spd.allocated - none.allocated) < 1, `spd costs nothing more than no spd: ${detail}`);
