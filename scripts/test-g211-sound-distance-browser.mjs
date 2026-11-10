@@ -65,9 +65,13 @@ const pageScript = `
     ${mountLine(/^\s*soundCell: .*$/m)}
   };
   globalThis.f = { hold: null, reads: 0, refused: 0, brokenFiles: [], gains: [], reports: [], diagnoses: [], cells: { [${SELF}]: [100, 100], [${MOB}]: [103, 104] }, viewCalls: 0, viewFails: false, viewNull: false,
+    framing: 0, viewInFrame: 0, frames: 0,
     setContext(ctx) { combatAudioContext = ctx; },
     context: () => combatAudioContext };
   globalThis.playerWebObservability = { record: (...args) => f.diagnoses.push(args) };
+  // The rAF probe: every frame callback on the page (the eye's, the bench's) runs with f.framing set.
+  const realFrame = window.requestAnimationFrame.bind(window);
+  window.requestAnimationFrame = callback => realFrame(t => { f.framing++; f.frames++; try { callback(t); } finally { f.framing--; } });
   document.addEventListener('ro-combat-sound', event => { if (event.detail.started) f.reports.push(event.detail); });
   globalThis.startPage = async () => {
     const [audio, profile, damage] = await Promise.all(['/combat-audio.mjs', '/combat-act-profile.mjs', '/damage-fx-view.mjs'].map(url => import(url)));
@@ -78,7 +82,7 @@ const pageScript = `
       live: () => ({ map: 'prt_fild08', playerX: 100, playerY: 100, monsters: [{ id: ${MOB}, classId: 1002, x: 101, y: 101 }], players: [] }),
       fx: { loadImage }, ...mountOptions });
     const view = () => {
-      f.viewCalls++;
+      f.viewCalls++; if (f.framing) f.viewInFrame++;
       if (f.viewFails) throw new Error('fixture view');
       return f.viewNull ? null : { selfId: ${SELF}, entities: Object.entries(f.cells).map(([id, [x, y]]) => ({ id: Number(id), x, y })) };
     };
@@ -182,14 +186,16 @@ withPage('S17 skill wav: ef_hit2 with a cell falls with distance', async page =>
   assert.ok(far.report < near.report);
 });
 
-withPage('S17 decode: the cell is read when the decoded sound starts, not when it was asked for', async page => {
+// RBL SoundManager.js:190-193 computes the volume once, when playPosition is called, and decodes with it (:134-142).
+withPage('S17 decode: the one snapshot is taken when the sound is asked for; a move during the decode changes nothing', async page => {
   await openEye(page);
   await page.evaluate(() => { f.hold = new Promise(resolve => { f.release = resolve; }); f.cells[20] = [100, 125]; f.mobSound(); });
-  await page.waitForFunction(() => f.reads === 1, null, WAIT);
-  assert.deepEqual(await page.evaluate(() => [f.viewCalls, f.reports.length]), [1, 0], 'only the source was read when asked, nothing started during the decode');
+  await page.waitForFunction(() => f.reads === 1 && f.viewCalls === 1, null, WAIT);
+  assert.equal(await page.evaluate(() => f.reports.length), 0, 'nothing started during the decode');
   await page.evaluate(() => { f.cells[20] = [103, 104]; f.release(); f.hold = null; });
   await page.waitForFunction(() => f.reports.length === 1, null, WAIT);
-  assertGain(await page.evaluate(() => ({ graph: f.gains.at(-1).gain.value, report: f.reports.at(-1).volume })), .4125, 'moved during decode');
+  assertGain(await page.evaluate(() => ({ graph: f.gains.at(-1).gain.value, report: f.reports.at(-1).volume })), .05, '25 cells when asked');
+  assert.equal(await page.evaluate(() => f.viewCalls), 1, 'one snapshot for the sound');
 });
 
 // R1 point 4: RBL keeps a removed entity's position array (Damage.js:621, EntitySound.js:65): leaving sight never makes it loud.
@@ -241,10 +247,20 @@ withPage('S17 interface sounds keep their fixed gain and never ask the view, wit
   assert.equal(await page.evaluate(() => f.viewCalls), calls);
 });
 
-withPage('S17 no new frame work: an open eye with no sound never asks the view across real frames', async page => {
+// Review R2 MAJOR-1, in real frames: sounds asked for inside a rAF callback take their snapshot after it, one each.
+withPage('S17 rAF probe: no sound asks nothing; sounds asked inside a frame ask the view once each, outside every frame; a closing eye asks nothing', async page => {
   await openEye(page);
   await page.evaluate(() => new Promise(resolve => { let n = 0; const step = () => (++n >= 60 ? resolve() : requestAnimationFrame(step)); requestAnimationFrame(step); }));
-  assert.equal(await page.evaluate(() => f.viewCalls), 0);
+  assert.deepEqual(await page.evaluate(() => [f.viewCalls, f.frames > 60]), [0, true], 'an open eye with no sound never asks the view across real frames');
+  const before = await page.evaluate(() => f.reports.length);
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => { f.swing(); f.mobSound(); f.hit(); f.effect(); resolve(); })));
+  await page.waitForFunction(n => f.reports.length >= n, before + 4, WAIT);
+  assert.deepEqual(await page.evaluate(() => [f.viewInFrame, f.viewCalls]), [0, 4], 'four sounds, four snapshots, none inside the frame');
+  await page.evaluate(() => f.eye.close());
+  const calls = await page.evaluate(() => f.viewCalls);
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => { f.swing(); f.mobSound(); resolve(); })));
+  await page.waitForFunction(n => f.reports.length >= n, before + 6, WAIT);
+  assert.deepEqual(await page.evaluate(() => [f.viewCalls, f.reports.at(-1).volume]), [calls, .5], 'a closing eye (its 0.9 s tail) asks nothing, factor 1');
 });
 
 // R1: the shipped page. index.html and the whole app.js (startCombatCues' own fifth argument, roOdinSight, odin-sight-link, rift-core)
@@ -289,6 +305,16 @@ test('S17 shipped page: an open eye takes the hit target cell from the real sigh
     }, [POR, TARGET]));
     assert.equal(await s.evaluate(() => odinDamageView.isOpen()), true);
     near(await hit(), master * .825, 'open eye: the target 5 cells away');
+    // Review R2: an open eye whose sight link is gone (no roOdinSight) has no cell, which is no fault.
+    await s.evaluate(() => {
+      const real = globalThis.playerWebObservability;
+      globalThis.__s17Faults = [];
+      globalThis.playerWebObservability = { record: (...args) => { if (args[1] === 'combat_audio_position_failed') globalThis.__s17Faults.push(args); return real?.record(...args); } };
+      globalThis.__s17Sight = globalThis.roOdinSight; delete globalThis.roOdinSight;
+    });
+    near(await hit(), master, 'open eye, no sight link');
+    assert.equal(await s.evaluate(() => globalThis.__s17Faults.length), 0, 'a missing sight link is not a fault');
+    await s.evaluate(() => { globalThis.roOdinSight = globalThis.__s17Sight; });
 
     await s.click();
     await s.until('eye closed', () => s.evaluate(() => odinDamageView.isOpen() === false));

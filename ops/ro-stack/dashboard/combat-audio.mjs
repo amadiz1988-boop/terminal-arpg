@@ -22,12 +22,14 @@ export function distanceVolume(source, listener) {
 }
 
 // context(): the page's AudioContext or null; loadBuffer(file): Promise<AudioBuffer|null>; now(): local ms on the
-// clock the cues use; volume(): 0..1 master (0 when muted); listener(): [x, y] of the player; onStart({ file, whenMs, gain,
-// tag }) reports each sound that really started (tag is the caller's, passed through playAt). playAt's position is [x, y] or a
-// function returning it; both are read when the sound starts, as RBL reads them at the delayed playPosition (EffectManager.js:735-738).
-// A function is also read once when the sound is asked for: RBL hands over the entity's own position array (Damage.js:621,
-// EntitySound.js:65), which still holds its last cell after the entity is removed, so a source gone by the start keeps that cell.
-export function createSoundOutput({ context, loadBuffer, now, volume, listener = () => null, diagnose = () => {}, onStart = () => {} }) {
+// clock the cues use; volume(): 0..1 master (0 when muted); snapshot(): what the cells are read from (the sight view) or null;
+// listener(snapshot): [x, y] of the player; onStart({ file, whenMs, gain, tag }) reports each sound that really started (tag is
+// the caller's, passed through playAt). playAt's position is [x, y] or a function of the snapshot returning it.
+// RBL reads both cells once, when playPosition is called, and decodes with that volume (SoundManager.js:190-193, :134-142).
+// Here a sound with a position takes one snapshot when it is asked for, after the caller's frame callback has returned (a
+// sight view is not a free read, so it stays out of rAF), and reads its source and the listener from that snapshot only.
+// A source that leaves sight later keeps the cell it was asked with, as RBL's removed entity keeps its position array.
+export function createSoundOutput({ context, loadBuffer, now, volume, snapshot = () => null, listener = () => null, diagnose = () => {}, onStart = () => {} }) {
   const playing = new Map(); // file -> { instances, lastTick }
   const buffers = new Map(); // file -> Promise<AudioBuffer|null>
   function bufferOf(file) {
@@ -39,15 +41,19 @@ export function createSoundOutput({ context, loadBuffer, now, volume, listener =
     }
     return buffers.get(file);
   }
-  // Anything but two finite cells (no sight session, an entity out of sight, a source that throws) is no coordinate: factor 1.
-  // Only the read at the start reports a throw: one sound, one diagnostic.
-  function cellOf(value, file, quiet = false) {
+  const cellIn = (value, shot) => {
+    const cell = typeof value === 'function' ? value(shot) : value;
+    return Array.isArray(cell) && Number.isFinite(cell[0]) && Number.isFinite(cell[1]) ? cell : null;
+  };
+  // Anything but two finite cells (no sight session, an entity out of sight, a snapshot or cell that throws) is no coordinate:
+  // factor 1. A throw is one diagnostic for its sound.
+  function levelOf(position, file) {
     try {
-      const cell = typeof value === 'function' ? value() : value;
-      return Array.isArray(cell) && Number.isFinite(cell[0]) && Number.isFinite(cell[1]) ? cell : null;
+      const shot = snapshot(), from = cellIn(position, shot), where = from && cellIn(listener, shot);
+      return where ? distanceVolume(from, where) : 1;
     } catch {
-      if (!quiet) diagnose('combat_audio_position_failed', 1, { file });
-      return null;
+      diagnose('combat_audio_position_failed', 1, { file });
+      return 1;
     }
   }
   function playAt(file, whenMs, position = null, tag = null, valid = () => true) {
@@ -56,14 +62,14 @@ export function createSoundOutput({ context, loadBuffer, now, volume, listener =
     if (!file || !ctx) return;
     if (now() - whenMs > COMBAT_AUDIO.lateCueMs) { diagnose('combat_audio_cue_late', 1, { file }); return; }
     if (volume() <= 0) return;
-    const asked = typeof position === 'function' ? cellOf(position, file, true) : null;
-    bufferOf(file).then(buffer => {
+    // Every sound takes the same hops, so sounds of one file still start in the order they were asked for.
+    const loading = bufferOf(file), level = Promise.resolve().then(() => position === null ? 1 : levelOf(position, file));
+    void Promise.all([loading, level]).then(([buffer, factor]) => {
       if (!buffer) return;
       if (!valid()) return; // Effect owner may have closed/expired while decoding its buffer.
       // Autoplay not unlocked / tab in the background: drop the sound rather than replay it late (SoundManager.js:86-89).
       if (ctx.state !== 'running') { diagnose('combat_audio_context_dropped', 1, { file }); return; }
-      const from = cellOf(position, file) ?? asked, where = from && cellOf(listener, file);
-      const gain = Math.min((where ? distanceVolume(from, where) : 1) * volume(), 1);
+      const gain = Math.min(factor * volume(), 1);
       if (gain <= 0) return;
       let entry = playing.get(file);
       if (!entry) playing.set(file, entry = { instances: [], lastTick: -Infinity });
@@ -91,7 +97,7 @@ export function createSoundOutput({ context, loadBuffer, now, volume, listener =
 
 // EffectManager's wav shares the exact same output, preferences and same-file limits.
 export function createEffectSound({ output, assets }) {
-  // position: the effect's cell, or a function returning it (see playAt).
+  // position: the effect's cell, or a function of the snapshot returning it (see playAt).
   return { play(wav, whenMs, valid, position = null) {
     const name = String(wav).replaceAll('\\', '/').toLowerCase();
     const url = assets?.[`data/wav/${name.endsWith('.wav') ? name : name + '.wav'}`];
@@ -146,10 +152,10 @@ export function createWeaponTypeOf(lookAsset) {
   };
 }
 
-// lookOf(entityId) -> { weapon, job } | null; cellOf(entityId) -> [x, y] | null, read when the sound starts; kindOf is the cue's facts (sk / tk).
+// lookOf(entityId) -> { weapon, job } | null; cellOf(entityId, snapshot) -> [x, y] | null, read once per sound (see playAt); kindOf is the cue's facts (sk / tk).
 export function createCombatAudio({ output, lookOf, lookAsset, positionOf: cellOf = () => null,
   random = Math.random, diagnose = () => {} }) {
-  const positionOf = entity => () => cellOf(entity);
+  const positionOf = entity => shot => cellOf(entity, shot);
   const weaponTypeOf = createWeaponTypeOf(lookAsset);
   const swingFileOf = entity => {
     if (entity.kind !== 'pc') return null; // RBL only loads an attack file when a player's weapon layer loads (EntityView.js:738)

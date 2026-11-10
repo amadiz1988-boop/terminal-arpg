@@ -363,7 +363,7 @@
     }
     const mapOf = held => held?.map?.name ?? held?.map; // A sight hold keeps one object per visit, the old path a name.
     // RBL Renderer/EffectManager.js:725-741: the sound is scheduled with the effect and knows nothing of its textures or lifetime.
-    // cellOf is the sound's source cell (S17), read by the output when the sound starts.
+    // cellOf is the sound's source cell (S17) or a function of the sound's sight snapshot, read once by the output.
     function sound(d, when, choice, cellOf) {
       const era = closes, name = pickName(d.wav, choice);
       // RBL EffectManager.js:738 hands the name to Sound.play, which fails alone: the effect still draws.
@@ -376,7 +376,7 @@
     function place(effectId, entity, startTick, relatedToSelf, position, token, until, persistent, groundCell) {
       const bounded = Number.isFinite(until), expiry = bounded ? until : persistent ? Infinity : startTick + LIMIT.lifetime;
       if (!enabled() || !Number.isFinite(startTick) || expiry <= now()) return 0;
-      const cellOf = groundCell ?? (() => soundCell(entity));
+      const cellOf = groundCell ?? (view => soundCell(entity, view));
       const missing = missingByEffect.get(String(effectId));
       if (missing) for (const path of missing) report('missing-asset', path);
       const definitions = data.effects?.[effectId];

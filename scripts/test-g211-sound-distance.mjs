@@ -1,5 +1,6 @@
 // G8L-211 S17: distance volume through public entries only. Rule: a sound's gain is min(factor x master, 1); the factor is
-// RBL SoundManager.js:191-192 when the listener and the source both have a cell at the moment the sound starts, else 1 (PLAN D-a).
+// RBL SoundManager.js:191-192 when the listener and the source both have a cell in the one snapshot the sound takes when it is
+// asked for (RBL computes the volume once, at playPosition, and decodes with it: SoundManager.js:190-193, :134-142), else 1 (PLAN D-a).
 // Expected numbers are worked by hand from that line: factor(d) = max(1 - |(d - 1) x 0.99 / 24 + 0.01|, 0.1), d = floor(hypot).
 //   0 -> 0.96875   1 -> 0.99   5 -> 0.825   10 -> 0.61875   25 and on -> 0.1
 import assert from 'node:assert/strict';
@@ -7,6 +8,7 @@ import test from 'node:test';
 import { createCombatAudio, createEffectSound, createSoundOutput } from '../ops/ro-stack/dashboard/combat-audio.mjs';
 import { mountFx, settled, deferred, customData, sprite } from './lib/odin-fx-fixture.mjs';
 import { attachOdinApp } from './lib/odin-fx-app-fixture.mjs';
+import { CLOSED_VIEW } from '../ops/ro-stack/dashboard/rift-viewer/rift-core.js';
 
 await import('../ops/ro-stack/dashboard/odin-eye-post.js');
 await import('../ops/ro-stack/dashboard/odin-eye-damage.js');
@@ -16,15 +18,16 @@ await import('../ops/ro-stack/dashboard/odin-eye.js');
 const FACTOR = { 0: .96875, 1: .99, 5: .825, 10: .61875, 25: .1 };
 const near = (actual, expected, message) => assert.ok(Math.abs(actual - expected) < 1e-9, `${message ?? 'gain'}: ${actual} != ${expected}`);
 
-function rig({ volume = .5, state = 'running', contextReady = true, listener = () => [0, 0], load = () => Promise.resolve({}) } = {}) {
+function rig({ volume = .5, state = 'running', contextReady = true, snapshot = () => SHOT, listener = () => [0, 0], load = () => Promise.resolve({}) } = {}) {
   const started = [], whens = [], sources = [], loads = [], diagnosed = [], clock = { now: 1000 }, master = { value: volume };
   const ctx = { state, currentTime: 5, destination: {},
     createGain: () => ({ gain: { value: 0 }, connect() {}, disconnect() {} }),
     createBufferSource: () => { const source = { connect(gain) { source.gain = gain; }, start(when) { whens.push(when); sources.push(source); started.push(source.gain.gain.value); } }; return source; } };
-  const output = createSoundOutput({ context: () => contextReady ? ctx : null, now: () => clock.now, volume: () => master.value, listener,
+  const output = createSoundOutput({ context: () => contextReady ? ctx : null, now: () => clock.now, volume: () => master.value, snapshot, listener,
     loadBuffer: file => { loads.push(file); return load(file); }, diagnose: (metric, count, detail) => diagnosed.push([metric, detail]) });
   return { output, started, whens, sources, loads, diagnosed, clock, master, ctx };
 }
+const SHOT = Object.freeze({ fixture: 'snapshot' });
 const counted = value => { const fn = () => { fn.reads++; return typeof value === 'function' ? value() : value; }; fn.reads = 0; return fn; };
 
 // ---- the one rule, one row per kind of coordinate ------------------------------------------------------------------
@@ -42,6 +45,7 @@ const rows = [
   ['no listener', [3, 4], () => null, 1, 0],
   ['source function throws', THROW, () => [0, 0], 1, 1],
   ['listener throws', [3, 4], THROW, 1, 1],
+  ['source and listener are functions of the snapshot', shot => shot === SHOT ? [3, 4] : null, shot => shot === SHOT ? [0, 0] : null, FACTOR[5], 0],
   ['source x is NaN', [NaN, 4], () => [0, 0], 1, 0],
   ['source y is Infinity', [3, Infinity], () => [0, 0], 1, 0],
   ['listener y is NaN', [3, 4], () => [0, NaN], 1, 0],
@@ -67,19 +71,45 @@ test('gain rule: the master clamps the final gain to 1, not the factor', { timeo
   near(quiet.started[0], .2);
 });
 
-// ---- PLAN D-b: read when the sound starts, as Legacy reads at the delayed playPosition (EM:735-738) -------------------
-test('D-b: both cells are read after decoding, the moved value wins; the source is also read once when asked', { timeout: 5000 }, async () => {
-  const held = deferred(); let source = [60, 0], me = [0, 0];
-  const readSource = counted(() => source), readMe = counted(() => me);
-  const r = rig({ listener: readMe, load: () => held.promise });
-  r.output.playAt('a.wav', 1000, readSource); await settled();
-  assert.deepEqual([readSource.reads, readMe.reads, r.started.length], [1, 0, 0], 'only the source is read while the decode is pending');
-  source = [13, 0]; me = [10, 4]; held.resolve({}); await settled();
-  near(r.started[0], FACTOR[5] * .5);
-  assert.deepEqual([readSource.reads, readMe.reads], [2, 1]);
+// ---- one snapshot per sound, taken when it is asked for (RBL SoundManager.js:190-193 reads both cells once, at playPosition) ---------
+test('snapshot: one per sound, after the caller returns; source and listener both read it once, before the decode', { timeout: 5000 }, async () => {
+  const held = deferred(), seen = []; let source = [13, 0], me = [10, 4];
+  const shot = counted(() => SHOT), readSource = counted(() => source), readMe = counted(() => me);
+  const r = rig({ snapshot: shot, listener: view => { seen.push(['listener', view]); return readMe(); }, load: () => held.promise });
+  r.output.playAt('a.wav', 1000, view => { seen.push(['source', view]); return readSource(); });
+  assert.deepEqual([shot.reads, readSource.reads, readMe.reads], [0, 0, 0], 'nothing is read inside the caller (a frame callback)');
+  await settled();
+  assert.deepEqual([shot.reads, readSource.reads, readMe.reads, r.started.length], [1, 1, 1, 0], 'one snapshot, each cell once, while the decode is pending');
+  assert.deepEqual(seen, [['source', SHOT], ['listener', SHOT]], 'both from the same snapshot');
+  source = [60, 0]; me = null; held.resolve({}); await settled();
+  near(r.started[0], FACTOR[5] * .5, 'the volume of the ask, as RBL decodes with the vol playPosition computed');
+  assert.deepEqual([shot.reads, readSource.reads, readMe.reads], [1, 1, 1], 'nothing more at the start');
+});
+test('snapshot: a fixed cell still reads the listener from the snapshot; no position takes none', { timeout: 5000 }, async () => {
+  const shot = counted(() => SHOT), me = counted([0, 0]), r = rig({ snapshot: shot, listener: me });
+  r.output.playAt('a.wav', 1000, [3, 4]); await settled();
+  assert.deepEqual([shot.reads, me.reads], [1, 1]); near(r.started[0], FACTOR[5] * .5);
+  r.output.playAt('b.wav', 1000, null); r.output.playAt('c.wav', 1000); await settled();
+  assert.deepEqual([shot.reads, me.reads], [1, 1], 'a sound without a position asks nothing');
+  assert.deepEqual(r.started.slice(1), [.5, .5]);
+});
+test('snapshot: one that throws or is null is factor 1; only a throw is one diagnostic for its sound', { timeout: 5000 }, async () => {
+  for (const [name, snapshot, failures] of [['throws', THROW, 1], ['null', () => null, 0], ['undefined', () => undefined, 0]]) {
+    const r = rig({ snapshot, listener: view => view === SHOT ? [0, 0] : null });
+    r.output.playAt('a.wav', 1000, view => view === SHOT ? [3, 4] : null); await settled();
+    assert.deepEqual(r.started, [.5], name);
+    assert.equal(r.diagnosed.filter(([metric]) => metric === 'combat_audio_position_failed').length, failures, name);
+  }
+});
+test('snapshot: an output made without one (as before S17) is factor 1 for every cell, with no fault', { timeout: 5000 }, async () => {
+  const r = rig(), diagnosed = [];
+  const output = createSoundOutput({ context: () => r.ctx, now: () => r.clock.now, volume: () => .5, loadBuffer: () => Promise.resolve({}),
+    diagnose: metric => diagnosed.push(metric) });
+  output.playAt('a.wav', 1000, [3, 4]); output.playAt('b.wav', 1000, view => view ? [3, 4] : null); await settled();
+  assert.deepEqual([r.started, diagnosed], [[.5, .5], []]);
 });
 // R1 point 4: RBL hands playPosition the entity's own position array (Damage.js:621, EntitySound.js:65); a removed entity's array
-// still holds its last cell, so its sound is never louder for having left. Ours: the cell it had when asked.
+// still holds its last cell, so its sound is never louder for having left. Ours: the cell in the snapshot of the ask.
 test('a source gone by the start keeps the cell it had when asked; one never seen is factor 1', { timeout: 5000 }, async () => {
   for (const [name, atAsk, factor] of [['left sight', [3, 4], FACTOR[5]], ['never seen', null, 1]]) {
     const held = deferred(); let cell = atAsk;
@@ -89,25 +119,15 @@ test('a source gone by the start keeps the cell it had when asked; one never see
     near(r.started[0], factor * .5, name);
   }
 });
-test('a source that throws when asked is quiet then, and only the start reports it', { timeout: 5000 }, async () => {
-  let fail = true;
-  const r = rig(), source = () => { if (fail) throw new Error('fixture cell'); return [3, 4]; };
-  r.output.playAt('a.wav', 1000, source); fail = false; await settled();
-  near(r.started[0], FACTOR[5] * .5, 'recovered by the start');
-  assert.deepEqual(r.diagnosed.filter(([metric]) => metric === 'combat_audio_position_failed'), []);
-  fail = true; r.output.playAt('b.wav', 1000, source); await settled();
-  assert.equal(r.diagnosed.filter(([metric]) => metric === 'combat_audio_position_failed').length, 1);
-});
-test('the cell kept from the ask still needs the listener: no listener at the start is factor 1', { timeout: 5000 }, async () => {
-  const held = deferred(); let me = [0, 0], cell = [3, 4];
-  const r = rig({ listener: () => me, load: () => held.promise });
-  r.output.playAt('a.wav', 1000, () => cell); await settled();
-  cell = null; me = null; held.resolve({}); await settled();
-  assert.equal(r.started[0], .5);
+test('sounds of one file start in the order asked, with or without a position', { timeout: 5000 }, async () => {
+  const r = rig();
+  r.output.playAt('a.wav', 1000, [3, 4]); r.output.playAt('a.wav', 1200, null); r.output.playAt('a.wav', 1400, () => [10, 0]); await settled();
+  assert.deepEqual(r.whens, [0, 5.2, 5.4]);
+  near(r.started[0], FACTOR[5] * .5); assert.equal(r.started[1], .5); near(r.started[2], FACTOR[10] * .5);
 });
 test('D-b: a source without a cell does not read the listener', { timeout: 5000 }, async () => {
   const me = counted([0, 0]), r = rig({ listener: me });
-  r.output.playAt('a.wav', 1000, null); await settled();
+  r.output.playAt('a.wav', 1000, () => null); await settled();
   assert.equal(me.reads, 0); near(r.started[0], .5);
 });
 
@@ -132,8 +152,9 @@ for (const s of states) {
     assert.equal(r.started.length, s.started);
     assert.equal(r.loads.length, s.loads);
     assert.equal(r.diagnosed.filter(([metric]) => metric === 'combat_audio_context_dropped').length, s.dropped ?? 0);
-    assert.equal(source.reads, s.loads + s.started, 'the source is read when a load is asked for and again only if the sound starts');
-    assert.equal(me.reads, s.started, 'the listener is read only by a sound that starts');
+    const asked = s.loads && !s.syncThrow ? 1 : 0;
+    assert.equal(source.reads, asked, 'a sound that gets as far as its load reads its source once, whatever the load does');
+    assert.equal(me.reads, asked, 'and the listener once, from the same snapshot');
     if (s.started) near(r.started[0], FACTOR[5] * .5);
   });
 }
@@ -236,7 +257,7 @@ test('createCombatAudio: a hit and an ACT sound take the cell of their own entit
   const r = rig(), asked = [], a = audio(r, id => { asked.push(id); return { 20: [3, 4], 21: [10, 0] }[id] ?? null; });
   a.onCue(hitCue(1000)); a.onCue(soundCue(1000, 21)); await settled();
   near(r.started[0], FACTOR[5] * .5); near(r.started[1], FACTOR[10] * .5);
-  assert.deepEqual(asked, [20, 21, 20, 21], 'each when asked, then each when it starts');
+  assert.deepEqual(asked, [20, 21], 'each once, when asked');
 });
 test('createCombatAudio: positionOf that throws or has no cell leaves the cue alive at factor 1', { timeout: 5000 }, async () => {
   for (const positionOf of [THROW, () => null, undefined]) {
@@ -247,21 +268,29 @@ test('createCombatAudio: positionOf that throws or has no cell leaves the cue al
     assert.equal(r.diagnosed.filter(([metric]) => metric === 'combat_audio_position_failed').length, positionOf === THROW ? 2 : 0);
   }
 });
-test('createCombatAudio: positionOf is read when the sound starts, not when the cue arrives', { timeout: 5000 }, async () => {
-  const held = deferred(); let cell = [60, 0];
-  const r = rig({ load: () => held.promise }), a = audio(r, () => cell);
+test("createCombatAudio: positionOf gets the sound's snapshot, once, and a move during the decode changes nothing", { timeout: 5000 }, async () => {
+  const held = deferred(), calls = []; let cell = [3, 4];
+  const r = rig({ load: () => held.promise }), a = audio(r, (id, view) => { calls.push([id, view]); return cell; });
   a.onCue(soundCue(1000)); await settled();
-  cell = [3, 4]; held.resolve({}); await settled();
+  cell = [60, 0]; held.resolve({}); await settled();
   near(r.started[0], FACTOR[5] * .5);
+  assert.deepEqual(calls, [[20, SHOT]]);
 });
 
 // ---- the real app.js wiring: timeline -> connectCombatCues -> real eye and FX engine -> real output ----------------------
 const SELF = 10, MOB = 20;
+// closed: the answer of a sight link whose session is gone (rift-core.js CLOSED_VIEW), or any other stand-in answer.
+let framing = false; // set while a frame callback (the eye's or the timeline's) runs: the rAF probe
 function fakeView(cells) {
-  const view = t => { view.calls++; view.times.push(t === view.clock()); if (view.fail) throw new Error('fixture view'); return view.closed ? null : { selfId: SELF, entities: Object.entries(view.cells).map(([id, [x, y]]) => ({ id: Number(id), x, y })) }; };
-  view.calls = 0; view.times = []; view.cells = cells; view.clock = () => null;
+  const view = t => {
+    view.calls++; if (framing) view.inFrame++; view.times.push(t === view.clock());
+    if (view.fail) throw new Error('fixture view');
+    return view.closed !== undefined ? view.closed : { selfId: SELF, entities: Object.entries(view.cells).map(([id, [x, y]]) => ({ id: Number(id), x, y })) };
+  };
+  view.calls = view.inFrame = 0; view.times = []; view.cells = cells; view.clock = () => null; view.closed = undefined;
   return view;
 }
+function framed(h) { const step = h.step; h.step = ms => { framing = true; try { step(ms); } finally { framing = false; } }; }
 const started = (app, match) => app.reports.filter(report => report.started && match(report));
 const scene = (t, options = {}, appOptions = {}) => {
   const h = mountFx({ numbers: false, ...options });
@@ -298,7 +327,7 @@ test('app wiring: closing the eye returns the same hit to the master even if the
   assert.equal(started(app, weapon).length, 2);
   assert.equal(view.calls, calls, 'a closed eye does not ask the view');
 });
-for (const [name, patch] of [['throws', v => { v.fail = true; }], ['has no session', v => { v.closed = true; }]]) {
+for (const [name, patch] of [['throws', v => { v.fail = true; }], ['has no session (CLOSED_VIEW)', v => { v.closed = CLOSED_VIEW; }], ['answers null', v => { v.closed = null; }]]) {
   test(`app wiring: a view that ${name} leaves the page alive at the master`, { timeout: 15000 }, async t => {
     const view = fakeView({ [SELF]: [100, 100], [MOB]: [103, 104] });
     const { h, app, fx, weapon } = scene(t, {}, { soundView: view });
@@ -340,22 +369,53 @@ test('app wiring: only the own look is known, another player has no weapon sound
   await attack(h, { s: 11 });
   assert.deepEqual(started(app, () => true), []);
 });
-test('app wiring: a followed entity is read when its sound starts, a fixed ground cell never asks the entity', { timeout: 15000 }, async t => {
+test('app wiring: a followed entity and a fixed ground cell each take one snapshot, the ground cell never asks the entity', { timeout: 15000 }, async t => {
   const data = customData({ 901: [sprite({ wav: 'effect/ef_hit2' })] });
   const view = fakeView({ [SELF]: [0, 0] });
   const { h, app } = scene(t, { data, preheat: [] }, { soundView: view });
   const wavStarts = () => started(app, r => r.key === app.fxUrl);
   assert.equal(h.eye.effect(901, null, h.now(), false, { x: 10, y: 0 }), 1); await settled();
   near(wavStarts()[0].volume, FACTOR[10] * .4, 'ground effect uses its own cell');
-  assert.equal(view.calls, 1, 'only the listener was read');
+  assert.equal(view.calls, 1, 'one snapshot, for the listener');
   h.step(200); view.cells[MOB] = [3, 4];
   assert.equal(h.eye.effect(901, MOB, h.now()), 1); await settled();
   near(wavStarts()[1].volume, FACTOR[5] * .4, 'an entity effect follows the entity');
 });
 
+// Review R2 MAJOR-2: a ground cell is [x, y] from the eye (odin-eye-damage placeEffect), the listener comes from the view.
+// Self (3, 9), ground (9, 3): hypot(6, 6) = 8.49, 8 cells -> 1 - (7 x 0.99 / 24 + 0.01) = 0.70125; read as (9, 3) it would be 0 cells.
+test('app wiring: a ground cell against a listener whose x and y differ takes the distance between them as they are', { timeout: 15000 }, async t => {
+  const data = customData({ 901: [sprite({ wav: 'effect/ef_hit2' })] }), view = fakeView({ [SELF]: [3, 9], [MOB]: [9, 3] });
+  const { h, app } = scene(t, { data, preheat: [] }, { soundView: view });
+  const wavStarts = () => started(app, r => r.key === app.fxUrl);
+  assert.equal(h.eye.effect(901, null, h.now(), false, { x: 9, y: 3 }), 1); await settled();
+  near(wavStarts()[0].volume, .70125 * .4, 'ground (9, 3) heard from (3, 9)');
+  h.step(200);
+  assert.equal(h.eye.effect(901, MOB, h.now()), 1); await settled();
+  near(wavStarts()[1].volume, .70125 * .4, 'the monster standing on (9, 3)');
+});
+// Review R2 MAJOR-2: odin-eye.js not loaded (roOdinEye missing, onMount never called) is a closed eye, not a fault.
+test('app wiring: a page without the eye plays every sound at the master, asks no view and reports no fault', { timeout: 15000 }, async t => {
+  const view = fakeView({ [SELF]: [100, 100], [MOB]: [103, 104] });
+  const { h, app, weapon } = scene(t, {}, { soundView: view, mounted: false });
+  await attack(h, {});
+  assert.equal(started(app, weapon)[0]?.volume, .4);
+  assert.equal(view.calls, 0);
+  assert.deepEqual(app.records.filter(([, metric]) => metric === 'combat_audio_position_failed'), []);
+});
+// Review R2 MAJOR-3 (app-look-id-positive): before the bootstrap names the account, Number(null) is 0. Block id 0 never reaches
+// lookOf (player-combat-event.mjs:21 takes positive s and t only), so no account id still means no own look and no weapon sound.
+test('app wiring: with no account id yet, no attacker id gets the own look', { timeout: 15000 }, async t => {
+  for (const accountId of [null, 0]) for (const s of [0, -1, 10]) {
+    const { h, app } = scene(t, {}, { soundView: fakeView({ [SELF]: [100, 100], [MOB]: [103, 104] }), accountId });
+    await attack(h, { s });
+    assert.deepEqual(started(app, () => true), [], `account ${accountId}, attacker ${s}`);
+  }
+});
+
 test('app wiring: a ground cell with no sight session stays at the master without a fault', { timeout: 15000 }, async t => {
   const data = customData({ 901: [sprite({ wav: 'effect/ef_hit2' })] }), view = fakeView({});
-  view.closed = true;
+  view.closed = CLOSED_VIEW;
   const { h, app } = scene(t, { data, preheat: [] }, { soundView: view });
   assert.equal(h.eye.effect(901, null, h.now(), false, { x: 10, y: 0 }), 1); await settled();
   assert.equal(started(app, r => r.key === app.fxUrl)[0].volume, .4);
@@ -447,17 +507,59 @@ test('eye: a page turned hidden before its event arrives already refuses effects
 });
 
 // ---- no new per-frame work (PLAN §4.1 has no perf gate because of this) --------------------------------------------------
-test('frames ask nothing of the sight view: zero calls in 300 frames, then only the sounds that start', { timeout: 15000 }, async t => {
+// Review R2 MAJOR-1: the rAF probe. A sound is asked for inside a frame callback (the timeline's dispatch, the FX engine's replay),
+// but its one snapshot is taken after that callback has returned.
+test('rAF probe: frames with no sound ask nothing; a hit dispatched in the timeline frame asks once per sound, outside the frame', { timeout: 15000 }, async t => {
   const view = fakeView({ [SELF]: [100, 100], [MOB]: [103, 104] });
-  const { h, app } = scene(t, {}, { soundView: view });
+  const { h, app } = scene(t, { attackSound: true }, { soundView: view });
+  framed(h); view.clock = h.now;
   for (let n = 0; n < 300; n++) h.step(16);
   assert.equal(view.calls, 0, 'open eye, no sound, no view() call');
-  await attack(h, {});
-  const sounds = app.reports.filter(report => report.started).length, afterSound = view.calls;
-  assert.ok(sounds > 0);
-  assert.ok(afterSound <= sounds * 3, `each sound reads its source when asked and when it starts, and the listener once (${afterSound} for ${sounds})`);
+  await attack(h, { ty: 10 });
+  const sounds = app.reports.filter(report => report.started).length;
+  assert.equal(sounds, 3, 'F12 ef_hit2, the hit and the swing');
+  assert.equal(view.inFrame, 0, 'no view() inside a frame callback');
+  assert.equal(view.calls, sounds, 'one snapshot per sound');
   for (let n = 0; n < 300; n++) h.step(16);
   await settled();
   assert.equal(app.reports.filter(report => report.started).length, sounds);
-  assert.equal(view.calls, afterSound, 'frames after the sound add nothing');
+  assert.equal(view.calls, sounds, 'frames after the sound add nothing');
+});
+test('rAF probe: a looping held effect replays its sound from the eye frame, each replay one snapshot outside the frame', { timeout: 15000 }, async t => {
+  const view = fakeView({ [SELF]: [100, 100], [MOB]: [103, 104] });
+  const { h, app } = scene(t, { data: customData({ 906: [sprite({ wav: 'effect/ef_hit2', duration: 100 })] }), preheat: [] }, { soundView: view });
+  framed(h);
+  let asked = 0; const play = h.options.playEffect;
+  h.options.playEffect = (...args) => { asked++; return play(...args); };
+  assert.equal(h.eye.effect(906, MOB, h.now(), false, { persistent: true }).count, 1);
+  for (let n = 0; n < 40; n++) { h.step(16); await settled(); }
+  assert.ok(asked >= 4, `replayed: ${asked}`);
+  assert.equal(view.inFrame, 0, 'no view() inside the eye frame');
+  assert.equal(view.calls, asked, 'one snapshot per sound asked for');
+  near(app.fxStarts().at(-1).volume, FACTOR[5] * .4, 'the replay still follows the monster');
+});
+// ROBROWSER-MAP rule 4: a closed eye does no work. close() clears the effects and drops st.opened at once (odin-eye.js:723-734),
+// the 0.9 s shatter tail keeps frames until finishClose; sounds asked for in that time take no snapshot.
+test('closed eye: from close through the 0.9 s tail and after, no view() call, no replayed sound and no frame left', { timeout: 15000 }, async t => {
+  const view = fakeView({ [SELF]: [100, 100], [MOB]: [103, 104] });
+  const { h, app, weapon } = scene(t, { data: customData({ 906: [sprite({ wav: 'effect/ef_hit2', duration: 100 })] }), preheat: [] }, { soundView: view });
+  app.prefs.damageFloatsEnabled = false; // the log's own damage floats animate in frames of their own; they are not the eye's
+  assert.equal(h.eye.effect(906, MOB, h.now(), false, { persistent: true }).count, 1);
+  for (let n = 0; n < 12; n++) { h.step(16); await settled(); }
+  assert.ok(view.calls > 0, 'the open eye replays and asks');
+  h.eye.close();
+  const calls = view.calls, replays = app.fxStarts().length, closedAt = h.now();
+  let tail = 0;
+  while (h.frames.size > 0 && tail < 200) { // the tail's own frames, bounded
+    h.step(16); tail++;
+    if (tail % 10 === 0) await attack(h, {}); else await settled();
+  }
+  assert.equal(h.frames.size, 0, 'finishClose left no frame');
+  assert.ok(h.now() - closedAt > 900 && tail > 40, `the 0.9 s tail ran its frames: ${tail}`);
+  assert.ok(started(app, weapon).length > 0 && started(app, weapon).every(row => row.volume === .4), 'hits during the tail are at the master');
+  for (let n = 0; n < 60; n++) h.step(16);
+  await attack(h, {});
+  assert.equal(h.frames.size, 0, 'no frame after it either');
+  assert.equal(view.calls, calls, 'no view() call after close');
+  assert.equal(app.fxStarts().length, replays, 'no replayed sound after close');
 });
