@@ -661,6 +661,24 @@ test('M52: one hit\'s instances share one kept copy, and an attached effect take
     assert.equal(await counted(() => { for (let n = 0; n < 10; n++) h.step(1); }), 0, 'no copy per frame, attached or held');
   } finally { h.cleanup(); }
 });
+// EffectManager.js:609-621 copies the position only for an effect it keeps; a sound-only row (:725-742) keeps no instance, so nothing is copied.
+test('M52: a spawn that is only a sound and keeps no instance takes no copy', async () => {
+  const add = WeakSet.prototype.add;
+  let adds = 0;
+  const h = mountSight(() => sightView(), { data: customData({ 701: [sprite()], 703: [{ wav: 'effect/b' }] }) });
+  try {
+    h.step(1);
+    h.eye.projectDamage(20, [0, 0, 0]); // The live hold exists before the counting starts.
+    WeakSet.prototype.add = function (value) { adds++; return add.call(this, value); };
+    try {
+      assert.equal(h.eye.effect(703, 20), 0, 'no instance');
+      assert.equal(h.sounds.length, 1, 'the sound is scheduled');
+      assert.equal(adds, 0, 'a sound-only spawn takes no copy');
+      assert.equal(h.eye.effect(701, 20), 1);
+      assert.equal(adds, 1, 'a kept instance takes one');
+    } finally { WeakSet.prototype.add = add; }
+  } finally { h.cleanup(); }
+});
 test('the sight path stands on the ground\'s project: dy 7 is 35 x 0.766 x 7 px, in the answer, in a hold and after a scroll', () => {
   let view = sightView([SELF, { id: 20, x: 100, y: 107 }]);
   const p = page({ sight: () => view });
