@@ -47,8 +47,9 @@ export function runNotifySuite(commands = stages) {
 // slice, in order; the slice only decides which job runs it, never which stages run. n=3 isolates the serial Native-wait
 // lane (the heaviest single stage, --test-concurrency=1) so it runs beside the rest instead of behind it.
 // n=2 (the two test lanes) cuts by historical duration when scripts/notify-stage-durations.json is usable, so lane a
-// (notify 1/2 + vitest 2/2) and lane b (notify 2/2 + vitest 1/2) land close together. A missing or unusable file keeps
-// the count cut below; CI must not fail closed on the durations file.
+// (notify 1/2 + vitest 2/2) and lane b (notify 2/2 + vitest 1/2) land close together. The long --test-concurrency=2
+// list is already two stages in notify-suite.json (per-file durations from the generator); this cut only picks the
+// stage boundary. A missing or unusable durations file keeps the count cut below; CI must not fail closed on it.
 const SERIAL_LANE = 'scripts/test-check-no-handler-native-wait.mjs';
 const DURATION_FILE = new URL('./notify-stage-durations.json', import.meta.url);
 // ci.yml pairs notify 1/2 with vitest 2/2 (353s) and notify 2/2 with vitest 1/2 (186s).

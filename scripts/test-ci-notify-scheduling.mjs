@@ -17,10 +17,12 @@ const guards = [
 ];
 
 test('notify uses two bounded file workers and retains a separate serial handler lane', () => {
-  assert.equal(batches.length, 2);
-  assert.match(batches[0], /^node --max-old-space-size=2048 --test --test-concurrency=2 /);
-  assert.match(batches[1], /^node --max-old-space-size=2048 --test --test-concurrency=1 /);
-  assert.deepEqual(batches[1].match(/scripts\/[^ ]+\.mjs/g), guards.map(name => `scripts/${name}`));
+  assert.ok(batches.length >= 2);
+  const workers = /^node --max-old-space-size=2048 --test --test-concurrency=2 /;
+  for (const batch of batches.slice(0, -1)) assert.match(batch, workers);
+  const guardsBatch = batches[batches.length - 1];
+  assert.match(guardsBatch, /^node --max-old-space-size=2048 --test --test-concurrency=1 /);
+  assert.deepEqual(guardsBatch.match(/scripts\/[^ ]+\.mjs/g), guards.map(name => `scripts/${name}`));
 });
 
 test('notify lanes select each literal test once without name or skip filters', () => {

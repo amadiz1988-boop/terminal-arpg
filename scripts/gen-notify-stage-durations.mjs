@@ -1,26 +1,43 @@
 #!/usr/bin/env node
-// Build scripts/notify-stage-durations.json from successful main CI logs.
+// Build scripts/notify-stage-durations.json from successful main CI logs, and split the
+// --test-concurrency=2 stage in scripts/notify-suite.json into two bins.
 //   node scripts/gen-notify-stage-durations.mjs --write [--runs id,id] [--cache dir] [--evidence file]
 //   node scripts/gen-notify-stage-durations.mjs --check
-// --check (the default) only validates the committed file. It does not call GitHub.
-// Durations are the median wall seconds from `gh run view <id> --log`: the gap from the
-// `notify shard` line, then from each real NOTIFY-STAGE line, to the next one. Lines that
-// tests print while a stage is running are ignored unless they are the next expected stage.
+// --check (the default) only validates the committed files. It does not call GitHub.
+// Stage durations are NOTIFY-STAGE wall deltas. These runners do not print a ✔ path line per
+// file; a file's seconds are the sum of its own top-level ✔/✖ name (duration_ms) lines.
+// --write packs files longest-first into two stages. A missing per-file table keeps one stage.
 import {spawn, execFileSync} from 'node:child_process';
 import {mkdirSync, readFileSync, writeFileSync} from 'node:fs';
 import {dirname, resolve} from 'node:path';
 import {StringDecoder} from 'node:string_decoder';
 import {fileURLToPath} from 'node:url';
+import {buildFileNameIndex, parseTopLevelTestMessage, stripAnsi} from './lib/notify-file-durations.mjs';
 import {
-  describeStage, medianSeconds, planNotifyLanes, sameStageLabel, shardStagesByCount, stages,
+  chooseContiguousCut, describeStage, medianSeconds, planNotifyLanes, sameStageLabel, shardStagesByCount,
+  stageWeightDetail, stages, VITEST_PAIRED_SECONDS,
 } from './run-notify-suite.mjs';
+
+export {buildFileNameIndex, parseTopLevelTestMessage};
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const OUT_FILE = fileURLToPath(new URL('./notify-stage-durations.json', import.meta.url));
 const STAGE_LINE = /^NOTIFY-STAGE (PASS|FAIL) (\d+) (.*)$/;
 const SHARD_LINE = /^notify shard ([1-9]\d*)\/([1-9]\d*):/;
-const HEAVY_STAGE = 'scripts/test-admin-character-lifecycle-mutations.mjs';
-const PR618_EXTRA_SECONDS = 638;
+const SERIAL_FILE = 'scripts/test-check-no-handler-native-wait.mjs';
+const PR618_EXTRA_WALL_SECONDS = 638;
+const PR618_FILES = [
+  'scripts/test-g211-odin-entity-port-mutations.mjs',
+  'scripts/test-g211-odin-entity-port-perf.mjs',
+  'scripts/test-g211-odin-entity-port-r2.mjs',
+  'scripts/test-g211-odin-entity-port.mjs',
+  'scripts/test-g211-odin-entity-vendor.mjs',
+];
+const PR618_RUN = 43057322518;
+const PR618_JOB = 130654172393;
+const FILE_RESULT = /^\u2714 (\S+\.mjs) \(([0-9]+(?:\.[0-9]+)?)ms\)/;
+const FILE_METHOD = 'test-name-rollup-v1';
+const SUITE_FILE = fileURLToPath(new URL('./notify-suite.json', import.meta.url));
 
 export function parseGhTimestamp(stamp) {
   const match = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(?:\.(\d+))?Z$/.exec(stamp);
@@ -42,7 +59,7 @@ export function stageLabels(commands) {
   return commands.map(command => describeStage(command[0], command.slice(1)));
 }
 
-export function createGhLogAccumulator(labelsForShard) {
+export function createGhLogAccumulator(labelsForShard, filesForShard = () => [], nameIndex = null) {
   const jobs = new Map();
   let seq = 0;
   return {
@@ -51,18 +68,39 @@ export function createGhLogAccumulator(labelsForShard) {
       if (!parsed) return;
       const shard = SHARD_LINE.exec(parsed.message);
       const stage = STAGE_LINE.exec(parsed.message);
-      if (!shard && !stage) return;
+      const fileHit = parseFileResultMessage(parsed.message);
+      const testHit = nameIndex ? parseTopLevelTestMessage(parsed.message) : null;
+      if (!shard && !stage && !fileHit && !testHit) return;
       let job = jobs.get(parsed.job);
       if (!job) {
-        job = {shard: null, events: []};
+        job = {shard: null, events: [], files: new Map(), tests: new Map(), pending: [], matched: 0, expected: null};
         jobs.set(parsed.job, job);
       }
-      if (shard && !job.shard) job.shard = {index: Number(shard[1]), count: Number(shard[2]), timeMs: parsed.timeMs};
-      if (stage && stage[1] === 'PASS') job.events.push({seq, timeMs: parsed.timeMs, label: stage[3].trim()});
+      if (shard && !job.shard) {
+        job.shard = {index: Number(shard[1]), count: Number(shard[2]), timeMs: parsed.timeMs};
+        job.expected = labelsForShard(job.shard.index, job.shard.count);
+      }
+      if (testHit) job.pending.push(testHit);
+      if (stage && stage[1] === 'PASS') {
+        job.events.push({seq, timeMs: parsed.timeMs, label: stage[3].trim()});
+        const want = job.expected?.[job.matched];
+        if (want && sameStageLabel(stage[3].trim(), want)) {
+          if (nameIndex?.parallelLabel && sameStageLabel(want, nameIndex.parallelLabel)) {
+            for (const hit of job.pending) noteTest(job, nameIndex.assign(hit.name), hit);
+          }
+          job.pending = [];
+          job.matched += 1;
+        }
+      }
+      if (fileHit) {
+        const prev = job.files.get(fileHit.file) ?? -1;
+        if (fileHit.seconds > prev) job.files.set(fileHit.file, fileHit.seconds);
+      }
       seq += 1;
     },
     finish() {
       const samples = [];
+      const fileSamples = [];
       const report = [];
       for (const [jobName, job] of jobs) {
         if (!job.shard) continue;
@@ -81,17 +119,199 @@ export function createGhLogAccumulator(labelsForShard) {
         }
         const usable = cursor === expected.length && matched.every(item => item.seconds >= 0 && item.seconds <= 90 * 60);
         report.push({job: jobName, shard: `${job.shard.index}/${job.shard.count}`, expected: expected.length, matched: cursor, usable});
-        if (usable) samples.push(...matched);
+        if (!usable) continue;
+        samples.push(...matched);
+        const allowed = new Set(filesForShard(job.shard.index, job.shard.count));
+        const sums = new Map();
+        for (const [key, seconds] of job.tests) {
+          const file = key.slice(0, key.indexOf('\0'));
+          if (job.files.has(file)) continue;
+          sums.set(file, (sums.get(file) ?? 0) + seconds);
+        }
+        for (const [file, seconds] of job.files) sums.set(file, seconds);
+        for (const [file, seconds] of sums) {
+          if (allowed.has(file)) fileSamples.push({file, seconds, job: jobName});
+        }
       }
-      return {samples, jobs: report};
+      return {samples, jobs: report, files: fileSamples};
     },
   };
 }
 
-export function durationsFromGhLog(text, labelsForShard) {
-  const accumulator = createGhLogAccumulator(labelsForShard);
+export function durationsFromGhLog(text, labelsForShard, filesForShard, nameIndex = null) {
+  const accumulator = createGhLogAccumulator(labelsForShard, filesForShard, nameIndex);
   for (const line of text.split(/\n/)) accumulator.push(line);
   return accumulator.finish();
+}
+
+function byText(left, right) {
+  if (left < right) return -1;
+  if (left > right) return 1;
+  return 0;
+}
+
+function noteTest(job, file, hit) {
+  if (!file) return;
+  const key = `${file}\0${hit.name}`;
+  const prev = job.tests.get(key) ?? 0;
+  if (hit.seconds > prev) job.tests.set(key, hit.seconds);
+}
+
+export function parseFileResultMessage(message) {
+  const clean = stripAnsi(message).trim();
+  const match = FILE_RESULT.exec(clean);
+  if (!match) return null;
+  const seconds = Number(match[2]) / 1000;
+  if (!Number.isFinite(seconds) || seconds < 0) return null;
+  const normalized = match[1].replace(/\\/g, '/');
+  const at = normalized.lastIndexOf('scripts/');
+  if (at < 0) return null;
+  const file = normalized.slice(at);
+  if (!file.startsWith('scripts/') || file.includes('..')) return null;
+  return {file, seconds};
+}
+
+export function isParallelStage(command) {
+  return Array.isArray(command) && command.includes('--test-concurrency=2');
+}
+
+export function isSerialStage(command) {
+  return Array.isArray(command) && command.includes('--test-concurrency=1') && command.includes(SERIAL_FILE);
+}
+
+export function commandFiles(command) {
+  return command.filter(arg => typeof arg === 'string' && arg.endsWith('.mjs'));
+}
+
+function commandPrefix(command) {
+  const files = new Set(commandFiles(command));
+  return command.filter(arg => !files.has(arg));
+}
+
+export function fileDurationTable(data) {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return null;
+  const source = data.files;
+  if (!source || typeof source !== 'object' || Array.isArray(source)) return null;
+  const cleaned = {};
+  for (const [key, value] of Object.entries(source)) {
+    const file = String(key).replace(/\\/g, '/');
+    if (!file.startsWith('scripts/') || file.includes('..')) continue;
+    if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) continue;
+    cleaned[file] = value;
+  }
+  const values = Object.values(cleaned);
+  if (values.length === 0) return null;
+  return {files: cleaned, medianSeconds: medianSeconds(values)};
+}
+
+export function packLongestFirst(files, table) {
+  const weight = file => (typeof table.files[file] === 'number' ? table.files[file] : table.medianSeconds);
+  const ranked = [...files].sort((left, right) => weight(right) - weight(left) || byText(left, right));
+  const bins = [[], []];
+  const sums = [0, 0];
+  for (const file of ranked) {
+    const bin = sums[1] < sums[0] ? 1 : 0;
+    bins[bin].push(file);
+    sums[bin] += weight(file);
+  }
+  for (const bin of bins) bin.sort(byText);
+  return {bins, sums, weight};
+}
+
+function singleParallel(kept, keptBefore, prefix, files) {
+  const single = [...prefix, ...[...files].sort(byText)];
+  return {
+    commands: [...kept.slice(0, keptBefore), single, ...kept.slice(keptBefore)],
+    split: false,
+    reason: 'missing file durations',
+    walls: null,
+    bins: null,
+    binCommands: null,
+  };
+}
+
+export function rebuildNotifyStages(commands, fileDocument, options = {}) {
+  const parallelIndexes = [];
+  commands.forEach((command, index) => { if (isParallelStage(command)) parallelIndexes.push(index); });
+  if (parallelIndexes.length === 0) return {commands, split: false, reason: 'no parallel stage', walls: null, bins: null, binCommands: null};
+  const anchor = parallelIndexes[0];
+  const prefix = commandPrefix(commands[anchor]);
+  const seen = new Set();
+  const unique = [];
+  for (const index of parallelIndexes) {
+    for (const file of commandFiles(commands[index])) {
+      if (seen.has(file)) continue;
+      seen.add(file);
+      unique.push(file);
+    }
+  }
+  const kept = commands.filter((_, index) => !parallelIndexes.includes(index));
+  const keptBefore = commands.slice(0, anchor).filter(command => !isParallelStage(command)).length;
+  const table = fileDurationTable(fileDocument);
+  if (!table || unique.length < 2) return singleParallel(kept, keptBefore, prefix, unique);
+  const packed = packLongestFirst(unique, table);
+  if (packed.bins[0].length === 0 || packed.bins[1].length === 0) return singleParallel(kept, keptBefore, prefix, unique);
+  const basis = (options.scaleFiles ?? unique).filter(file => typeof table.files[file] === 'number');
+  const basisSum = basis.reduce((sum, file) => sum + table.files[file], 0);
+  const wall = options.parallelWallSeconds;
+  const scale = typeof wall === 'number' && wall > 0 && basisSum > 0 ? wall / basisSum : 1;
+  const walls = packed.sums.map(sum => Math.round(sum * scale * 1000) / 1000);
+  const binA = [...prefix, ...packed.bins[0]];
+  const binB = [...prefix, ...packed.bins[1]];
+  const serialIdx = kept.findIndex(isSerialStage);
+  const serial = serialIdx >= 0 ? kept[serialIdx] : null;
+  const body = serialIdx >= 0 ? kept.filter((_, index) => index !== serialIdx) : kept.slice();
+  let bodyAnchor = keptBefore;
+  if (serialIdx >= 0 && serialIdx < keptBefore) bodyAnchor -= 1;
+  const head = body.slice(0, bodyAnchor);
+  const tail = body.slice(bodyAnchor);
+  const weightOf = options.weightOf ?? (() => 1);
+  let best = null;
+  for (let mid = 0; mid <= tail.length; mid += 1) {
+    const seq = [...head, binA, ...tail.slice(0, mid), binB];
+    if (serial) seq.push(serial);
+    seq.push(...tail.slice(mid));
+    const weights = seq.map(command => {
+      if (command === binA) return walls[0];
+      if (command === binB) return walls[1];
+      const seconds = weightOf(command);
+      return Number.isFinite(seconds) ? seconds : 0;
+    });
+    const chosen = chooseContiguousCut(weights, options.extras ?? VITEST_PAIRED_SECONDS);
+    if (!chosen) continue;
+    const gap = chosen.gapMs / 1000;
+    const ok = gap <= 300 && chosen.left <= 70 * 60;
+    if (!best || (ok && !best.ok) || (ok === best.ok && (gap < best.gap - 1e-6 || (Math.abs(gap - best.gap) <= 1e-6 && mid < best.mid)))) {
+      best = {mid, gap, ok, cut: chosen.k, laneA: chosen.left, laneB: chosen.right, commands: seq};
+    }
+  }
+  return {
+    commands: best.commands, split: true, reason: 'per-file durations', walls, bins: packed.bins,
+    binCommands: [binA, binB], gapSeconds: best.gap, cut: best.cut, laneA: best.laneA, laneB: best.laneB, scale,
+  };
+}
+
+export function medianByKey(samples, key) {
+  const buckets = new Map();
+  for (const sample of samples) {
+    if (typeof sample?.seconds !== 'number' || !Number.isFinite(sample.seconds) || sample.seconds < 0) continue;
+    const id = sample[key];
+    if (typeof id !== 'string' || id === '') continue;
+    const list = buckets.get(id) ?? [];
+    list.push(sample.seconds);
+    buckets.set(id, list);
+  }
+  const values = {};
+  const counts = {};
+  for (const id of [...buckets.keys()].sort(byText)) {
+    values[id] = medianSeconds(buckets.get(id));
+    counts[id] = buckets.get(id).length;
+  }
+  return {values, counts};
+}
+
+function sortObject(object) {
+  return Object.fromEntries(Object.entries(object).sort(([left], [right]) => byText(left, right)));
 }
 
 export function taipeiTimestamp(date = new Date()) {
@@ -166,9 +386,11 @@ function inspectRun(repo, runId) {
   return {runId: row.databaseId, sha: row.headSha};
 }
 
-function streamRunLog(repo, runId, onLine) {
+function streamRunLog(repo, runId, onLine, jobId) {
+  const args = ['run', 'view', String(runId), '--log', '--repo', repo];
+  if (jobId) args.push('--job', String(jobId));
   return new Promise((resolvePromise, reject) => {
-    const child = spawn('gh', ['run', 'view', String(runId), '--log', '--repo', repo], {cwd: ROOT, windowsHide: true});
+    const child = spawn('gh', args, {cwd: ROOT, windowsHide: true});
     const decoder = new StringDecoder('utf8');
     let buffer = '';
     let stderr = '';
@@ -218,39 +440,36 @@ function formatPlan(title, plan) {
   ];
 }
 
-export function simulateLanePlans(table) {
-  const mainDuration = planNotifyLanes(stages, {durations: table});
-  const mainCount = planNotifyLanes(stages, {durations: table, cut: mainDuration.countCut});
-  const heavy = stages.findIndex(command => command.includes(HEAVY_STAGE));
-  const boosted = structuredClone(table);
-  const heavyLabel = describeStage(stages[heavy][0], stages[heavy].slice(1));
-  const stored = Object.keys(boosted.stages).find(key => sameStageLabel(key, heavyLabel)) ?? heavyLabel;
-  boosted.stages[stored] = (boosted.stages[stored] ?? boosted.medianSeconds) + PR618_EXTRA_SECONDS;
-  const prDuration = planNotifyLanes(stages, {durations: boosted});
-  const prCount = planNotifyLanes(stages, {durations: boosted, cut: prDuration.countCut});
-  const separate = structuredClone(table);
-  const extra = ['node', 'scripts/test-g211-odin-entity-port-mutations.mjs'];
-  const extraLabel = describeStage(extra[0], extra.slice(1));
-  separate.stages[extraLabel] = PR618_EXTRA_SECONDS;
-  const inserted = [...stages.slice(0, heavy + 1), extra, ...stages.slice(heavy + 1)];
-  const separatePlan = planNotifyLanes(inserted, {durations: separate});
-  return {mainDuration, mainCount, prDuration, prCount, separatePlan, heavy, heavyLabel, storedKey: stored};
+function weightTableOf(stageSeconds) {
+  const values = Object.values(stageSeconds);
+  return {stages: stageSeconds, medianSeconds: values.length ? medianSeconds(values) : 0};
 }
 
-function renderEvidence(document, plans) {
-  const counted = Object.values(document.samples);
+function durationTable(commands, binCommands, walls, weightOf) {
+  const stageSeconds = {};
+  for (const command of commands) {
+    const label = describeStage(command[0], command.slice(1));
+    if (command === binCommands[0]) stageSeconds[label] = walls[0];
+    else if (command === binCommands[1]) stageSeconds[label] = walls[1];
+    else stageSeconds[label] = weightOf(command);
+  }
+  return {stages: stageSeconds};
+}
+
+function renderEvidence(document, rebuilt, mainPlan, prPlan, prNote, covered, parallelCount) {
+  const goal = plan => plan.gapSeconds <= 300 && plan.lanes[0] <= 70 * 60;
   const lines = [
     `generatedAt ${document.generatedAt}`,
     `sourceRunIds ${document.sourceRunIds.join(', ')}`,
-    `stages with a median ${Object.keys(document.stages).length} / current ${stages.length}`,
-    `samples per stage min ${Math.min(...counted)} max ${Math.max(...counted)}`,
-    '#618 model: +638s on the existing parallel stage (PR diff inserts the mutation files into that command, not a new stage)',
-    `heavy stage index ${plans.heavy} key ${plans.heavyLabel}`,
-    ...formatPlan('main count cut', plans.mainCount),
-    ...formatPlan('main duration cut', plans.mainDuration),
-    ...formatPlan('#618 +638s on the parallel stage, count cut', plans.prCount),
-    ...formatPlan('#618 +638s on the parallel stage, duration cut', plans.prDuration),
-    ...formatPlan('#618 counterfactual: 638s as its own stage just after the parallel stage', plans.separatePlan),
+    `parallel wall ${document.parallelWallSeconds}s`,
+    `file medians ${covered}/${parallelCount}`,
+    `bins ${rebuilt.bins.map(bin => bin.length).join(' + ')} files`,
+    `bin walls ${rebuilt.walls.join(' + ')} s`,
+    ...formatPlan('main duration cut', mainPlan),
+    prNote,
+    ...formatPlan('#618 duration cut', prPlan),
+    `goal main gap<=5min and lane a<=70min: ${goal(mainPlan)}`,
+    `goal #618 gap<=5min and lane a<=70min: ${goal(prPlan)}`,
   ];
   return `${lines.join('\n')}\n`;
 }
@@ -261,35 +480,162 @@ function checkDocument(text) {
     throw new Error('notify-stage-durations.json needs at least 5 source run ids');
   }
   if (typeof document.generatedAt !== 'string' || document.generatedAt.length < 10) throw new Error('missing generatedAt');
-  const values = Object.values(document.stages ?? {});
-  if (values.length === 0 || values.some(value => typeof value !== 'number' || !Number.isFinite(value) || value < 0)) {
+  if (typeof document.parallelWallSeconds !== 'number' || !(document.parallelWallSeconds > 0)) throw new Error('missing parallelWallSeconds');
+  const stageValues = Object.values(document.stages ?? {});
+  if (stageValues.length === 0 || stageValues.some(value => typeof value !== 'number' || !Number.isFinite(value) || value < 0)) {
     throw new Error('stages must be a non-empty map of non-negative seconds');
   }
+  const fileValues = Object.values(document.files ?? {});
+  if (fileValues.length === 0 || fileValues.some(value => typeof value !== 'number' || !Number.isFinite(value) || value < 0)) {
+    throw new Error('files must be a non-empty map of non-negative seconds');
+  }
+  const weightTable = weightTableOf(document.stages);
+  const rebuilt = rebuildNotifyStages(stages, document, {
+    parallelWallSeconds: document.parallelWallSeconds,
+    weightOf: command => stageWeightDetail(command, weightTable).seconds,
+  });
+  if (!rebuilt.split) throw new Error(`notify suite was not split: ${rebuilt.reason}`);
+  if (JSON.stringify(rebuilt.commands) !== JSON.stringify(stages)) throw new Error('notify-suite.json drifted from per-file durations');
+  const labels = rebuilt.binCommands.map(command => describeStage(command[0], command.slice(1)));
+  if (document.stages[labels[0]] !== rebuilt.walls[0] || document.stages[labels[1]] !== rebuilt.walls[1]) {
+    throw new Error(`stored bin walls ${document.stages[labels[0]]},${document.stages[labels[1]]} != ${rebuilt.walls.join(',')}`);
+  }
   return document;
+}
+
+function dedupeFiles(items) {
+  const byFile = new Map();
+  for (const item of items) {
+    const prev = byFile.get(item.file);
+    if (prev == null || item.seconds > prev) byFile.set(item.file, item.seconds);
+  }
+  return [...byFile].map(([file, seconds]) => ({file, seconds})).sort((left, right) => byText(left.file, right.file));
+}
+
+function blobsAt(sha, files) {
+  if (files.length === 0) return new Map();
+  const raw = execFileSync('git', ['-C', ROOT, 'cat-file', '--batch'], {
+    input: Buffer.from(`${files.map(file => `${sha}:${file}`).join('\n')}\n`),
+    maxBuffer: 64 * 1024 * 1024,
+  });
+  const sources = new Map();
+  let offset = 0;
+  for (const file of files) {
+    const newline = raw.indexOf(0x0a, offset);
+    const header = raw.toString('utf8', offset, newline);
+    offset = newline + 1;
+    if (header.endsWith(' missing')) continue;
+    const size = Number(header.slice(header.lastIndexOf(' ') + 1));
+    sources.set(file, raw.toString('utf8', offset, offset + size));
+    offset += size + 1;
+  }
+  return sources;
+}
+
+function nameIndexAt(sha, parallelLabel, files) {
+  const sources = blobsAt(sha, files);
+  const claims = new Map();
+  const importsOf = source => {
+    if (!/test\(\s*[A-Za-z_$][\w$.]*\.name\b/.test(source)) return [];
+    const specs = [];
+    const re = /from\s+['"](\.\/(?:lib|fixtures)\/[^'"]+)['"]/g;
+    let match;
+    while ((match = re.exec(source))) {
+      const spec = match[1].endsWith('.mjs') ? match[1] : `${match[1]}.mjs`;
+      specs.push(`scripts/${spec.slice(2)}`);
+    }
+    return specs;
+  };
+  for (const file of files) {
+    for (const spec of importsOf(sources.get(file) ?? '')) {
+      const prev = claims.get(spec);
+      claims.set(spec, prev === undefined || prev === file ? file : null);
+    }
+  }
+  const modules = blobsAt(sha, [...claims.entries()].filter(([, owner]) => owner).map(([spec]) => spec));
+  const entries = files.map(file => ({
+    file,
+    source: sources.get(file) ?? '',
+    ownedSources: [...claims.entries()].filter(([, owner]) => owner === file).map(([spec]) => modules.get(spec) ?? ''),
+  }));
+  return {...buildFileNameIndex(entries), parallelLabel};
 }
 
 async function collectRun(repo, run, cacheDir) {
   const cachePath = cacheDir ? resolve(cacheDir, `run-${run.runId}.json`) : null;
   const cached = cachePath ? readCache(cachePath) : null;
-  if (cached && cached.sha === run.sha && Array.isArray(cached.samples)) {
-    console.log(`run ${run.runId} cache hit samples=${cached.samples.length}`);
+  if (cached?.sha === run.sha && cached.fileMethod === FILE_METHOD && Array.isArray(cached.samples) && Array.isArray(cached.files) && typeof cached.parallelSeconds === 'number') {
+    console.log(`run ${run.runId} cache hit samples=${cached.samples.length} files=${cached.files.length}`);
     return cached;
   }
   const commands = stagesAt(run.sha);
   const labelsForShard = (index, count) => stageLabels(shardStagesByCount(commands, index, count));
-  const accumulator = createGhLogAccumulator(labelsForShard);
+  const filesForShard = (index, count) => shardStagesByCount(commands, index, count).filter(isParallelStage).flatMap(commandFiles);
+  const parallel = commands.find(isParallelStage);
+  const parallelLabel = parallel ? describeStage(parallel[0], parallel.slice(1)) : null;
+  const nameIndex = parallel ? nameIndexAt(run.sha, parallelLabel, commandFiles(parallel)) : null;
+  const accumulator = createGhLogAccumulator(labelsForShard, filesForShard, nameIndex);
   console.log(`run ${run.runId} ${run.sha} downloading log`);
   await streamRunLog(repo, run.runId, line => accumulator.push(line));
-  const {samples, jobs} = accumulator.finish();
+  const {samples, jobs, files: rawFiles} = accumulator.finish();
   for (const job of jobs) console.log(`  ${job.job} shard ${job.shard} matched ${job.matched}/${job.expected} usable=${job.usable}`);
   const usable = jobs.filter(job => job.usable).length;
   if (usable < 2) throw new Error(`run ${run.runId} produced ${usable} usable lanes`);
-  const stored = {runId: run.runId, sha: run.sha, samples, jobs};
+  const hits = samples.filter(sample => parallelLabel && sameStageLabel(sample.label, parallelLabel));
+  const parallelSeconds = hits.length === 0 ? null : medianSeconds(hits.map(hit => hit.seconds));
+  const files = dedupeFiles(rawFiles);
+  if (files.length === 0 || typeof parallelSeconds !== 'number') {
+    throw new Error(`run ${run.runId} files=${files.length} parallelSeconds=${parallelSeconds}`);
+  }
+  const stored = {runId: run.runId, sha: run.sha, fileMethod: FILE_METHOD, samples, jobs, files, parallelSeconds};
   if (cachePath) {
     mkdirSync(dirname(cachePath), {recursive: true});
     writeFileSync(cachePath, `${JSON.stringify(stored)}\n`);
   }
+  console.log(`run ${run.runId} files=${files.length} parallelSeconds=${parallelSeconds}`);
   return stored;
+}
+
+async function pr618Shares(repo, cacheDir, scale) {
+  const cachePath = cacheDir ? resolve(cacheDir, 'pr618-files.json') : null;
+  let measured = cachePath ? readCache(cachePath)?.files : null;
+  if (!measured) {
+    const wanted = new Set(PR618_FILES);
+    const found = new Map();
+    try {
+      console.log(`run ${PR618_RUN} downloading lane a log for #618 file times`);
+      await streamRunLog(repo, PR618_RUN, line => {
+        const parsed = parseGhLogLine(line);
+        if (!parsed) return;
+        const hit = parseFileResultMessage(parsed.message);
+        if (!hit || !wanted.has(hit.file)) return;
+        const prev = found.get(hit.file) ?? -1;
+        if (hit.seconds > prev) found.set(hit.file, hit.seconds);
+      }, PR618_JOB);
+      measured = Object.fromEntries(found);
+      if (cachePath) {
+        mkdirSync(dirname(cachePath), {recursive: true});
+        writeFileSync(cachePath, `${JSON.stringify({runId: PR618_RUN, jobId: PR618_JOB, files: measured}, null, 2)}\n`);
+      }
+    } catch (error) {
+      console.log(`pr618 file scan skipped: ${error.message}`);
+      measured = {};
+    }
+  }
+  const have = PR618_FILES.filter(file => typeof measured[file] === 'number' && measured[file] > 0);
+  const target = PR618_EXTRA_WALL_SECONDS / scale;
+  if (have.length === PR618_FILES.length) {
+    const total = have.reduce((sum, file) => sum + measured[file], 0);
+    return {
+      note: `#618 run ${PR618_RUN} proportions scaled to ${PR618_EXTRA_WALL_SECONDS}s wall`,
+      files: Object.fromEntries(PR618_FILES.map(file => [file, measured[file] / total * target])),
+    };
+  }
+  const each = target / PR618_FILES.length;
+  return {
+    note: `#618 equal split of ${PR618_EXTRA_WALL_SECONDS}s wall across ${PR618_FILES.length} added files (measured ${have.length}/${PR618_FILES.length})`,
+    files: Object.fromEntries(PR618_FILES.map(file => [file, each])),
+  };
 }
 
 async function writeDurations(options) {
@@ -298,21 +644,74 @@ async function writeDurations(options) {
   if (runs.length < 5) throw new Error(`need at least 5 successful main runs, found ${runs.length}`);
   const collected = [];
   for (const run of runs) collected.push(await collectRun(repo, run, options.cacheDir));
-  const document = buildDurationDocument({
-    runs,
-    samples: collected.flatMap(run => run.samples.map(sample => ({...sample, runId: run.runId}))),
-    commands: stages,
-    generatedAt: taipeiTimestamp(),
+  const generatedAt = taipeiTimestamp();
+  const samples = collected.flatMap(run => run.samples.map(sample => ({...sample, runId: run.runId})));
+  const parallelWalls = collected.map(run => run.parallelSeconds).filter(value => typeof value === 'number');
+  if (parallelWalls.length < 5) throw new Error(`parallel stage wall from ${parallelWalls.length} runs`);
+  const parallelWall = medianSeconds(parallelWalls);
+  const nonParallel = stages.filter(command => !isParallelStage(command));
+  const weightDocument = buildDurationDocument({runs, samples, commands: nonParallel, generatedAt});
+  const weightOf = command => stageWeightDetail(command, weightTableOf(weightDocument.stages)).seconds;
+  const fileSummary = medianByKey(collected.flatMap(run => run.files.map(item => ({...item, runId: run.runId}))), 'file');
+  const currentParallel = stages.filter(isParallelStage).flatMap(commandFiles);
+  const covered = currentParallel.filter(file => typeof fileSummary.values[file] === 'number').length;
+  if (covered < currentParallel.length * 0.8) {
+    throw new Error(`file durations cover ${covered}/${currentParallel.length}; parser missed the per-file lines`);
+  }
+  const rebuilt = rebuildNotifyStages(stages, {files: fileSummary.values}, {parallelWallSeconds: parallelWall, weightOf});
+  if (!rebuilt.split) throw new Error(`refusing to write an unsplit suite: ${rebuilt.reason}`);
+  const stageSeconds = {};
+  const sampleCounts = {};
+  for (const command of rebuilt.commands) {
+    const label = describeStage(command[0], command.slice(1));
+    if (command === rebuilt.binCommands[0] || command === rebuilt.binCommands[1]) {
+      stageSeconds[label] = command === rebuilt.binCommands[0] ? rebuilt.walls[0] : rebuilt.walls[1];
+      sampleCounts[label] = parallelWalls.length;
+    } else {
+      stageSeconds[label] = weightOf(command);
+      const count = weightDocument.samples[label];
+      if (typeof count === 'number') sampleCounts[label] = count;
+    }
+  }
+  const document = {
+    generatedAt,
+    unit: 'seconds',
+    method: 'stage medians are NOTIFY-STAGE wall deltas; file seconds are medians of the sum of that file\'s top-level node:test ✔/✖ lines (duration_ms), because these logs do not print a ✔ path line per file; a real ✔ path line wins when one exists; the two --test-concurrency=2 stages are longest-first bins whose walls scale to the historical parallel-stage median; the second bin is placed so the contiguous lane cut is closest, and the serial guards stage follows it',
+    sourceRunIds: runs.map(run => run.runId),
+    sources: runs.map(run => ({runId: run.runId, sha: run.sha})),
+    parallelWallSeconds: parallelWall,
+    stages: sortObject(stageSeconds),
+    samples: sortObject(sampleCounts),
+    files: sortObject(fileSummary.values),
+    fileSamples: sortObject(fileSummary.counts),
+  };
+  const mainPlan = planNotifyLanes(rebuilt.commands, {durations: durationTable(rebuilt.commands, rebuilt.binCommands, rebuilt.walls, weightOf)});
+  const shares = await pr618Shares(repo, options.cacheDir, rebuilt.scale);
+  const withExtras = stages.map(command => [...command]);
+  withExtras[withExtras.findIndex(isParallelStage)].push(...PR618_FILES);
+  const prRebuilt = rebuildNotifyStages(withExtras, {files: {...fileSummary.values, ...shares.files}}, {
+    parallelWallSeconds: parallelWall,
+    scaleFiles: currentParallel.filter(file => typeof fileSummary.values[file] === 'number'),
+    weightOf,
   });
-  writeFileSync(OUT_FILE, `${JSON.stringify(document, null, 2)}\n`);
-  const plans = simulateLanePlans(document);
-  const evidence = renderEvidence(document, plans);
+  const prPlan = planNotifyLanes(prRebuilt.commands, {
+    durations: durationTable(prRebuilt.commands, prRebuilt.binCommands, prRebuilt.walls, weightOf),
+  });
+  const evidence = renderEvidence(document, rebuilt, mainPlan, prPlan, shares.note, covered, currentParallel.length);
   console.log(evidence);
   if (options.evidence) {
     mkdirSync(dirname(options.evidence), {recursive: true});
     writeFileSync(options.evidence, evidence);
   }
+  const laneOk = plan => plan.gapSeconds <= 300 && plan.lanes[0] <= 70 * 60;
+  if (!laneOk(mainPlan) || !laneOk(prPlan)) {
+    throw new Error(`lane goal missed main gap=${Math.round(mainPlan.gapSeconds)}s a=${Math.round(mainPlan.lanes[0])}s; #618 gap=${Math.round(prPlan.gapSeconds)}s a=${Math.round(prPlan.lanes[0])}s`);
+  }
+  writeFileSync(OUT_FILE, `${JSON.stringify(document, null, 2)}\n`);
+  writeFileSync(SUITE_FILE, `${JSON.stringify(rebuilt.commands, null, 2)}\n`);
   console.log(`wrote ${OUT_FILE}`);
+  console.log(`wrote ${SUITE_FILE}`);
+  return document;
 }
 
 function parseArgs(argv) {

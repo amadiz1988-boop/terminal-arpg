@@ -218,7 +218,8 @@ jobs:
 
   # 並行群組：兩台執行器各領一組。兩組跑同一份步驟，差異只在參數：
   #   notify：同一份 stage 依 scripts/notify-stage-durations.json 的歷史耗時連續切開
-  #   （run-notify-suite --shard i/2；每個 stage 只進一段、順序不變；檔案缺失或壞掉就退回依數量切）；
+  #   （run-notify-suite --shard i/2；每個 stage 只進一段、順序不變；檔案缺失或壞掉就退回依數量切）。
+  #   最長的 --test-concurrency=2 已依每檔耗時拆成兩段，第二段放在連續切能讓兩條 lane 接近的位置。
   #   npm test：vitest 內建 --shard i/2（依檔案雜湊排序後取連續區段，不重疊、不遺漏；兩段與 notify 段交叉配對以平衡時間）；
   #   Handler Native-wait guard 只在 a 組。
   # PR：快道綠且為 full 才放行；兩組不互相取消，才能完整比對 PR 與 main 的失敗步驟。
@@ -230,9 +231,9 @@ jobs:
       && (github.event_name != 'pull_request' || (github.event.pull_request.draft == false && contains(github.event.pull_request.labels.*.name, 'ci')))
       && (github.event_name == 'push' || (needs.fast.result == 'success' && needs.fast.outputs.mode == 'full')) }}
     runs-on: [self-hosted, g211-web]
-    # 11/06 lane a 撞上舊的 55 分上限後，上限改 80。11/12 起 notify 依耗時連續切
-    # （scripts/notify-stage-durations.json）；切點把 vitest 2/2（353 秒）算進 lane a、
-    # vitest 1/2（186 秒）算進 lane b。80 維持上限。
+    # 11/06 lane a 撞上舊的 55 分上限後，上限改 80。11/12 起 notify 依耗時連續切，
+    # 並把 --test-concurrency=2 依每檔耗時拆成兩段（scripts/notify-stage-durations.json）。
+    # 切點把 vitest 2/2（353 秒）算進 lane a、vitest 1/2（186 秒）算進 lane b。80 維持上限。
     timeout-minutes: 80
     strategy:
       fail-fast: false

@@ -4,8 +4,10 @@ import {mkdtempSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {
-  buildDurationDocument, durationsFromGhLog, stageLabels,
+  buildDurationDocument, buildFileNameIndex, commandFiles, durationsFromGhLog, fileDurationTable, isParallelStage,
+  packLongestFirst, parseFileResultMessage, parseTopLevelTestMessage, rebuildNotifyStages, stageLabels,
 } from './gen-notify-stage-durations.mjs';
+import {readFileSync} from 'node:fs';
 import {
   describeStage, medianSeconds, normalizeDurationTable, planNotifyLanes, shardStages, shardStagesByCount,
   stageWeightDetail, stages, VITEST_PAIRED_SECONDS,
@@ -168,4 +170,129 @@ test('the duration document stores medians under the current stage label', () =>
   assert.equal(document.stages['node scripts/z.mjs'], 4);
   assert.deepEqual(document.sourceRunIds, [11, 12]);
   assert.equal(document.generatedAt, '2026-11-12T02:00:00+08:00');
+});
+
+const PARALLEL_FIXTURE = [
+  ['npm', 'run', 'test:card-synthesis'],
+  ['node', '--max-old-space-size=2048', '--test', '--test-concurrency=2', 'scripts/b.mjs', 'scripts/a.mjs', 'scripts/d.mjs', 'scripts/c.mjs'],
+  ['node', 'scripts/mid.mjs'],
+  ['node', '--max-old-space-size=2048', '--test', '--test-concurrency=1', 'scripts/test-check-no-handler-native-wait.mjs'],
+  ['node', 'scripts/tail.mjs'],
+];
+const PARALLEL_FILES = ['scripts/a.mjs', 'scripts/b.mjs', 'scripts/c.mjs', 'scripts/d.mjs'];
+
+test('a node:test file result line yields the file and its duration_ms', () => {
+  const hit = parseFileResultMessage('✔ scripts\\test-card-synthesis-web.mjs (1621.4259ms)');
+  assert.deepEqual(hit, {file: 'scripts/test-card-synthesis-web.mjs', seconds: 1.6214259});
+  assert.equal(parseFileResultMessage('✔ outcome copy in state-delta.js matches (0.5111ms)'), null);
+  assert.equal(parseFileResultMessage('ℹ duration_ms 1877.5395'), null);
+});
+
+test('longest-first packing is deterministic and breaks duration ties by filename', () => {
+  const table = fileDurationTable({files: {'scripts/a.mjs': 5, 'scripts/b.mjs': 5, 'scripts/c.mjs': 1}});
+  const once = packLongestFirst(['scripts/c.mjs', 'scripts/b.mjs', 'scripts/a.mjs'], table);
+  const twice = packLongestFirst(['scripts/b.mjs', 'scripts/c.mjs', 'scripts/a.mjs'], table);
+  assert.deepEqual(once.bins, twice.bins);
+  assert.deepEqual(once.sums, twice.sums);
+  assert.deepEqual(once.bins, [['scripts/a.mjs', 'scripts/c.mjs'], ['scripts/b.mjs']]);
+  assert.deepEqual(once.sums, [6, 5]);
+});
+
+test('a file missing from the duration table uses the median and the file set is unchanged', () => {
+  const table = fileDurationTable({files: {'scripts/a.mjs': 10, 'scripts/c.mjs': 30}});
+  assert.equal(table.medianSeconds, 20);
+  const packed = packLongestFirst(['scripts/a.mjs', 'scripts/new.mjs', 'scripts/c.mjs'], table);
+  assert.equal(packed.weight('scripts/new.mjs'), 20);
+  const byName = (left, right) => left < right ? -1 : left > right ? 1 : 0;
+  assert.deepEqual(packed.bins.flat().sort(byName), ['scripts/a.mjs', 'scripts/c.mjs', 'scripts/new.mjs']);
+  const files = {'scripts/a.mjs': 10, 'scripts/c.mjs': 30, 'scripts/b.mjs': 4};
+  const rebuilt = rebuildNotifyStages(PARALLEL_FIXTURE, {files}, {parallelWallSeconds: 40, weightOf: () => 1});
+  assert.equal(rebuilt.split, true);
+  const after = rebuilt.commands.filter(isParallelStage).flatMap(commandFiles);
+  assert.deepEqual([...after].sort(byName), ['scripts/a.mjs', 'scripts/b.mjs', 'scripts/c.mjs', 'scripts/d.mjs']);
+  assert.equal(rebuilt.commands.filter(isParallelStage).length, 2);
+  const again = rebuildNotifyStages(rebuilt.commands, {files}, {parallelWallSeconds: 40, weightOf: () => 1});
+  assert.deepEqual(again.commands, rebuilt.commands);
+});
+
+test('missing per-file durations fall back to one parallel stage', () => {
+  for (const document of [null, {}, {files: {}}, {files: []}, {files: {'scripts/a.mjs': 'no'}}]) {
+    const rebuilt = rebuildNotifyStages(PARALLEL_FIXTURE, document);
+    assert.equal(rebuilt.split, false, JSON.stringify(document));
+    const parallel = rebuilt.commands.filter(isParallelStage);
+    assert.equal(parallel.length, 1);
+    assert.deepEqual(commandFiles(parallel[0]), [...PARALLEL_FILES].sort());
+    assert.equal(rebuilt.commands.filter(isSerial => isSerial.includes('--test-concurrency=1')).length, 1);
+  }
+});
+
+test('the committed suite is the generator split of its file durations', () => {
+  const document = JSON.parse(readFileSync(new URL('./notify-stage-durations.json', import.meta.url), 'utf8'));
+  const table = normalizeDurationTable(document);
+  const rebuilt = rebuildNotifyStages(stages, document, {
+    parallelWallSeconds: document.parallelWallSeconds,
+    weightOf: command => stageWeightDetail(command, table).seconds,
+  });
+  assert.equal(rebuilt.split, true);
+  assert.deepEqual(rebuilt.commands, stages);
+  const parallel = stages.filter(isParallelStage);
+  assert.equal(parallel.length, 2);
+  const files = parallel.flatMap(commandFiles);
+  assert.equal(new Set(files).size, files.length);
+  const batches = parallel.concat(stages.filter(command => command.includes('--test-concurrency=1') && command.includes('scripts/test-check-no-handler-native-wait.mjs')));
+  assert.equal(batches.at(-1).includes('--test-concurrency=1'), true);
+});
+
+test('a top-level node:test result line keeps the name and duration_ms', () => {
+  assert.deepEqual(parseTopLevelTestMessage('✔ alpha case runs (1500.5ms)'), {name: 'alpha case runs', seconds: 1.5005});
+  assert.equal(parseTopLevelTestMessage('  ✔ nested case (10ms)'), null);
+  assert.equal(parseTopLevelTestMessage('✔ scripts\\a.mjs (10ms)'), null);
+  assert.equal(parseTopLevelTestMessage('ℹ duration_ms 10'), null);
+});
+
+test('file names come from exact tests, unique templates, literal ties, and an owned module', () => {
+  const index = buildFileNameIndex([
+    {file: 'scripts/a.mjs', source: "test('alpha case runs', () => {});\n"},
+    {file: 'scripts/b.mjs', source: 'test(`skill mutant ${name}`, () => {});\n'},
+    {file: 'scripts/c.mjs', source: "test(`mutant killed: ${name}`, () => {});\nconst name = 'cold body stays';\n"},
+    {file: 'scripts/d.mjs', source: "test(`mutant killed: ${name}`, () => {});\nconst name = 'warm body stays';\n"},
+    {file: 'scripts/e.mjs', source: 'test(scenario.name, () => {});\n', ownedSources: ["export const VIEW = [{name: 'plan7 monster stays on the page for the whole beat'}];\n"]},
+    {file: 'scripts/f.mjs', source: "test('same long name is shared', () => {});\n"},
+    {file: 'scripts/g.mjs', source: "test('same long name is shared', () => {});\n"},
+  ]);
+  assert.equal(index.assign('alpha case runs'), 'scripts/a.mjs');
+  assert.equal(index.assign('skill mutant missing-helper'), 'scripts/b.mjs');
+  assert.equal(index.assign('mutant killed: cold body stays'), 'scripts/c.mjs');
+  assert.equal(index.assign('mutant killed: warm body stays'), 'scripts/d.mjs');
+  assert.equal(index.assign('plan7 monster stays on the page for the whole beat'), 'scripts/e.mjs');
+  assert.equal(index.assign('same long name is shared'), null);
+  assert.deepEqual(index.assign('alpha case runs'), index.assign('alpha case runs'));
+});
+
+test('rolled-up file time is the parallel stage only, and a ✔ path line wins', () => {
+  const log = [
+    'test (a)\tSTEP\t2026-11-11T00:00:00.0000000Z notify shard 1/2: 1 of 2 stages',
+    'test (a)\tSTEP\t2026-11-11T00:00:01.0000000Z ✔ alpha case runs (1500ms)',
+    'test (a)\tSTEP\t2026-11-11T00:00:01.1000000Z ✔ alpha case runs (200ms)',
+    'test (a)\tSTEP\t2026-11-11T00:00:01.2000000Z   ✔ nested case (9000ms)',
+    'test (a)\tSTEP\t2026-11-11T00:00:01.3000000Z ✔ scripts\\a.mjs (4000ms)',
+    'test (a)\tSTEP\t2026-11-11T00:00:02.0000000Z NOTIFY-STAGE PASS 0 node scripts/a.mjs (+1 files)',
+    'test (a)\tSTEP\t2026-11-11T00:00:03.0000000Z ✔ alpha case runs (9000ms)',
+    'test (a)\tSTEP\t2026-11-11T00:00:04.0000000Z NOTIFY-STAGE PASS 0 node scripts/b.mjs',
+  ].join('\n');
+  const index = buildFileNameIndex([{file: 'scripts/a.mjs', source: "test('alpha case runs', () => {});\n"}]);
+  index.parallelLabel = 'node scripts/a.mjs (+1 files)';
+  const collected = durationsFromGhLog(log, () => ['node scripts/a.mjs (+1 files)', 'node scripts/b.mjs'], () => ['scripts/a.mjs'], index);
+  assert.deepEqual(collected.files.map(item => [item.file, item.seconds]), [['scripts/a.mjs', 4]]);
+});
+
+test('log collection keeps a file duration only for the shard that owns it', () => {
+  const log = [
+    'test (a)\tSTEP\t2026-11-11T00:00:00.0000000Z notify shard 1/2: 1 of 1 stages',
+    'test (a)\tSTEP\t2026-11-11T00:00:01.0000000Z ✔ scripts\\a.mjs (1500.5ms)',
+    'test (a)\tSTEP\t2026-11-11T00:00:01.1000000Z ✔ scripts\\other.mjs (10ms)',
+    'test (a)\tSTEP\t2026-11-11T00:00:02.0000000Z NOTIFY-STAGE PASS 0 node scripts/a.mjs',
+  ].join('\n');
+  const collected = durationsFromGhLog(log, () => ['node scripts/a.mjs'], () => ['scripts/a.mjs']);
+  assert.deepEqual(collected.files, [{file: 'scripts/a.mjs', seconds: 1.5005, job: 'test (a)'}]);
 });
