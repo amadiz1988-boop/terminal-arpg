@@ -34,9 +34,13 @@ export const StatusState = Object.freeze({ EffectState: Object.freeze({ RIDING: 
   DRAGON2: 0x800000, DRAGON3: 0x1000000, DRAGON4: 0x2000000, DRAGON5: 0x4000000 }) });
 // DB/Jobs/JobConst.js:253-265, the jobs MapEngine/Entity.js:850-854 names.
 export const JobId = Object.freeze({ KAGEROU: 4211, OBORO: 4212, KAGEROU_B: 4223, OBORO_B: 4224 });
-// DB/DBManager.js getWeaponAction / getAttackSlice (EntityAction.js:92-108). Sight carries no weapon type yet, so this is Legacy's own
-// "No action loaded yet" answer (EntityAction.js:110-112): ATTACK1, no slice. Declared gap (REPORT), not a rule of ours.
-export const DB = Object.freeze({ getWeaponAction: () => 0, getAttackSlice: () => null });
+// DB/DBManager.js getWeaponAction / getAttackSlice (EntityAction.js:92-108). What Legacy keeps in entity.weapon (a view id it looks up)
+// is here the answer already looked up from the entity's look in the generated WeaponAction / AttackSlice tables (combat-act-profile,
+// DECISIONS:1403; odin-entities armSwing). An entity nobody armed gets Legacy's "No action loaded yet" (EntityAction.js:110-112): ATTACK1, no slice.
+export const DB = Object.freeze({
+  getWeaponAction: weapon => weapon?.attack ?? 0,
+  getAttackSlice: (job, weapon) => weapon?.slice ?? null,
+});
 // Core/Client.js: set() asks for the shadow sprite; files are this project's manifests, not Client's.
 export const Client = Object.freeze({ loadFile() {} });
 

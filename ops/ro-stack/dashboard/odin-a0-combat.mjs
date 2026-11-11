@@ -3,6 +3,19 @@ import { createRawAppearanceActor } from './appearance-raw-loader.mjs';
 import { prepareOdinA0Appearance } from './odin-a0-appearance.mjs';
 
 const RETRY_MIN_MS=1000,RETRY_MAX_MS=60000;
+const ATTACKS=[5,10,11]; // EntityAction.js:102 [ATTACK1, ATTACK2, ATTACK3][DB.getWeaponAction(...)]
+// The look's swing as DB answers it (odin-rbl-adapter DB): combat-act-profile's motions are its WeaponAction / AttackSlice / skill rows.
+const swings=new WeakMap();
+function swingOf(ready){
+  const motions=ready.profile?.motions;
+  if(!motions)return null;
+  if(!swings.has(ready)){
+    const attack=motions.attack,skill=motions.skill;
+    swings.set(ready,Object.freeze({attack:Math.max(0,ATTACKS.indexOf(Math.floor(attack.action/8))),
+      slice:attack.length?Object.freeze({frame:attack.frame??0,length:attack.length}):null,skill:Math.floor(skill.action/8)}));
+  }
+  return swings.get(ready);
+}
 
 /** One prepared appearance, drawn as the hero's own Legacy entity stands. Optional preparation cannot suppress fallback.
  * G8L-211 P1: action, facing and frame are the entity's (odin-entities OdinEntity: Legacy setAction / lookTo / walkTo / calcAnimation);
@@ -36,6 +49,8 @@ export function createOdinA0Hero({lookOf,appearanceOptions,prepare=(look,options
   function draw(ctx,t,position={x:0,y:0},entity=null){
     const ready=snapshot;
     if(destroyed || !ready || !entity)return false;
+    const swing=swingOf(ready);
+    if(swing && entity.weapon!==swing)entity.armSwing(swing);
     if(context!==ctx){actor?.destroy();context=ctx;actor=createActor({loader:ready.loader,ctx});void actor.prepare(ready).catch(() => {});}
     if(!actor){actor=createActor({loader:ready.loader,ctx});void actor.prepare(ready).catch(() => {});}
     const dir=((entity.direction%8)+8)%8,action=(entity.action<0?entity.ACTION.IDLE:entity.action)*8;

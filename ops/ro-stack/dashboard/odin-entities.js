@@ -8,7 +8,7 @@ import initAction from './vendor/robrowser-legacy/Renderer/Entity/EntityAction.j
 import initAnimations from './vendor/robrowser-legacy/Renderer/Entity/EntityAnimations.js';
 import { EntityStatics, set, lookTo, declareFields, calcAnimation, onPlayerMove, onEntitySpam, onEntityStopMove,
   attackLook, attackAction, skillLook, hurtAction } from './vendor/robrowser-legacy/excerpts.js';
-import { bindEntity, withRegistry, withServerStart, setClock, clockNow, Session, useCells, releaseCells, setActView, pathStats,
+import { bindEntity, withRegistry, withServerStart, setClock, clockNow, Renderer, Session, useCells, releaseCells, setActView, pathStats,
   NO_SOUND, NO_FILES } from './odin-rbl-adapter.mjs';
 
 // Legacy Renderer/Entity/Entity.js:184-224 constructor, with the mixins this port has (PLAN §3.2): action, walk, animations. GL, UI and
@@ -37,10 +37,20 @@ export class OdinEntity extends EntityStatics {
     const left = cue.hand === 'left';
     attackAction(this, { leftDamage: left ? 1 : 0, attackMT: Number(cue.until) || 0 }, Number(cue.speed) || 0, 0);
   }
-  // onEntityUseSkill:1473-1476: a skill turns toward its target, never toward oneself. Its action is P3's (SkillAction.js).
+  // What DB.getWeaponAction / getAttackSlice answer for this entity (odin-rbl-adapter DB): its look's row of the generated WeaponAction /
+  // AttackSlice tables, { attack: 0 | 1 | 2, slice: { frame, length } | null, skill: ACTION }. Legacy keeps the weapon view id there.
+  armSwing(swing) { this.weapon = swing; }
+  // onEntityUseSkill:1473-1476: a skill turns toward its target, never toward oneself. Until P3 vendors DB/Skills/SkillAction.js, an armed
+  // entity plays the default skill action as before the port (makeGenericSkillAction :39-57 via MapEngine/Entity.js:1600-1612: the look's
+  // SKILL / Monk IDLE / Doram ATTACK2, IDLE after max(attackMT, 400), attackMT at most 9999), through Legacy's setAction.
   odinSkill(target, cue) {
     setClock(cue.t);
     skillLook(this, target);
+    const action = this.weapon?.skill;
+    if (action === undefined || this.action === this.ACTION.DIE || this.action === this.ACTION.SIT) return;
+    const hold = Math.max(Math.min(9999, Number(cue.facts?.amo) || 0), 400);
+    this.setAction({ action, frame: 0, repeat: false, play: true,
+      next: { delay: Renderer.tick + hold, action: this.ACTION.IDLE, frame: 0, repeat: true, play: true, next: false } });
   }
   // onEntityWillBeHitSub impendingAttack (:2817-2834), at the hurt cue combat-timeline already placed; attackedMT is the cue's next.
   odinHurt(cue) {
