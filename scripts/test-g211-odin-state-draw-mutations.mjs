@@ -113,6 +113,7 @@ export const MUTANTS = [
   ["release: nothing stopped", S, "if (eye) stopAll(eye, null); tokens.clear(); },", "tokens.clear(); },"],
   ["release: no-eye test dropped", S, "if (eye) stopAll(eye, null); tokens.clear(); },", "stopAll(eye, null); tokens.clear(); },"],
   ["release: tokens kept", S, "stopAll(eye, null); tokens.clear(); },", "stopAll(eye, null); },"],
+  ["resume: no entity walked", S, 'for (const row of view.entities) {', 'for (const row of []) {'],
   ["resume: unguarded", S, "if (held) for (const key of Object.keys(held))", "for (const key of Object.keys(held))"],
   ["resume: delete enqueue", S, "enqueue({ cue: held[key], at: t, pc: row.identity.kd === 'pc' });", "{ }"],
   ["resume: a player's loop taken for a monster's", S, "at: t, pc: row.identity.kd === 'pc' });", "at: t, pc: false });"],
@@ -165,6 +166,10 @@ export const MUTANTS = [
   ['place: loop test inverted', S, 'loop: life.persistent === true, pc: item.pc }', 'loop: life.persistent !== true, pc: item.pc }'],
   ['place: every owner a player', S, 'loop: life.persistent === true, pc: item.pc }', 'loop: life.persistent === true, pc: true }'],
   ['place: no owner a player', S, 'loop: life.persistent === true, pc: item.pc }', 'loop: life.persistent === true, pc: false }'],
+  // R1 judgement map (gates/r1/JUDGEMENT-MAP-*.txt): the cue walk and the previous state handed to S16-A
+  ['take: no cue walked', S, 'for (const cue of result.cues) {', 'for (const cue of []) {'],
+  ['run: prev unguarded', S, 'stateCues(event, entity?.cue?.state ?? null, context())', 'stateCues(event, entity.cue.state ?? null, context())'],
+  ['run: prev fallback dropped', S, 'stateCues(event, entity?.cue?.state ?? null, context())', 'stateCues(event, entity?.cue?.state, context())', 'EQUIVALENT: S16-A takes null and undefined alike for "no state yet" (odin-state-cues.mjs stateCues / enter); see the differential proof case'],
   // The review's rows (REVIEW 2894bee05 MAJOR-2, extra-mutation-table): every judgement of the context, the stop count and eye.sound.
   ['X01 context: known always true', S, 'known: id => store.get(id) !== undefined', 'known: () => true'],
   ['X01b context: known test inverted', S, 'known: id => store.get(id) !== undefined', 'known: id => store.get(id) === undefined'],
@@ -392,19 +397,20 @@ test('equivalence proof (public entry, every parameter incl. null / undefined): 
   console.log(`EQUIVALENCE-PROOF events=${events} cues=${cues} scTypes=${scTypes.length} persistentDrawn=${bad.persistent.length} playOnce=${bad.playOnce.length}`);
   assert.deepEqual(bad, { persistent: [], playOnce: [] });
 });
-// X07 (EQUIVALENT): the lane's own entry (rift-core createTimeline + createSightStates), the real module and the X07 mutant side by side in
-// this process (both read from disk and changed in memory, nothing written), the same frames into both: every out reason 0..4 and null /
-// undefined, out ids held / unknown / 0 / null / undefined, with in / opt / sc / emo / act / an own level change / a base / an end in the
-// same frame and around it. Each pair must hand the eye the very same calls and end with the same diagnostics.
+// X07 and "run: prev fallback dropped" (EQUIVALENT): the lane's own entry (rift-core createTimeline + createSightStates), the real module and
+// the mutant side by side in this process (both read from disk and changed in memory, nothing written), the same frames into both: every
+// out reason 0..4 and null / undefined, ids held / unknown / 0 / null / undefined (out, and the target of an act), with in (new and known) /
+// opt / sc / emo / act / an own level change / a base / an end in the same frame and around it. Each pair must hand the eye the very same
+// calls and end with the same diagnostics. (A sensitivity check of this harness: tools/x07-harness-sensitivity.mjs, task folder.)
 async function loadStates(mutate) {
   const url = dash(S), base = new URL('./', url).href;
   let source = readFileSync(url, 'utf8').replaceAll("from './", `from '${base}`).replaceAll("import './", `import '${base}`);
   if (mutate) source = mutate(source);
   return import(`data:text/javascript,${encodeURIComponent(source)}`);
 }
-test('X07 differential proof (public entry, every out reason and id incl. null / undefined): the mutant hands the eye what the real one does', async () => {
-  const X07 = ['if (item.actor !== undefined && !item.cue)', 'if (item.actor !== undefined)'];
-  const real = await loadStates(), mutant = await loadStates(source => { assert.equal(source.split(X07[0]).length, 2); return source.replace(X07[0], X07[1]); });
+for (const name of ['X07 place: actor stop without cue test', 'run: prev fallback dropped']) test(`${name}: differential proof (public entry, every out reason and id incl. null / undefined), the mutant hands the eye what the real one does`, async () => {
+  const [, , from, to] = MUTANTS.find(row => row[0] === name);
+  const real = await loadStates(), mutant = await loadStates(source => { assert.equal(source.split(from).length, 2); return source.replace(from, to); });
   const { createTimeline } = await import(new URL('../ops/ro-stack/dashboard/rift-viewer/rift-core.js', import.meta.url).href);
   const fakeEye = () => { let token = 0; const calls = [];
     return { calls, fxEra: () => 0, effect: (...args) => { calls.push(['effect', ...args]); return args[4] === undefined ? 1 : { count: 1, token: ++token }; },
@@ -421,15 +427,19 @@ test('X07 differential proof (public entry, every out reason and id incl. null /
     ev(unit(20, 'mob'), unit(30, 'pc'), unit(21, 'mob'), { e: 'opt', id: 20, body: 0, health: 1, effect: 1 }, { e: 'opt', id: 30, body: 0, health: 0, effect: 1 },
       { e: 'sc', id: 21, type: 19, on: 1 });
     tick(1100);
-    ev({ e: 'out', id, why }, { e: 'act', s: 20, t: 21, amo: 400, dmo: 300, dmg: 0, dmg2: 0, div: 1, ty: 0 }, unit(22, 'mob'), { e: 'emo', id: 21, emo: 3 },
+    ev({ e: 'act', s: 20, t: id, amo: 400, dmo: 300, dmg: 0, dmg2: 0, div: 1, ty: 0 }, { e: 'out', id, why },
+      { e: 'act', s: 20, t: 21, amo: 400, dmo: 300, dmg: 0, dmg2: 0, div: 1, ty: 0 }, unit(22, 'mob'), { e: 'emo', id: 21, emo: 3 },
       { e: 'opt', id: 21, body: 2, health: 0, effect: 1 }, { e: 'out', id, why });
     lv = level;
     tick(1200);
+    ev({ e: 'act', s: 21, t: 20, amo: 0, dmo: 300, dmg: 0, dmg2: 0, div: 1, ty: 0 }, { e: 'act', s: 20, t: 21, amo: 0, dmo: 300, dmg: 0, dmg2: 0, div: 1, ty: 0 });
+    tick(1250);
+    const cues = JSON.stringify(tl.view(1250).entities.map(entity => [entity.id, entity.identity.cue]));
     ev({ e: 'out', id: 21, why }, unit(20, 'mob'));
     tick(1300);
     frame('end', { ss: ++ss, why: 'CLOSE' });
     tick(1400);
-    return JSON.stringify([eye.calls, states.diagnostics()]);
+    return JSON.stringify([eye.calls, states.diagnostics(), cues]);
   };
   let pairs = 0, calls = 0;
   const differ = [];
@@ -438,7 +448,7 @@ test('X07 differential proof (public entry, every out reason and id incl. null /
     pairs++; calls += JSON.parse(a)[0].length;
     if (a !== b) differ.push({ why, id, level });
   }
-  console.log(`X07-DIFFERENTIAL-PROOF pairs=${pairs} eyeCalls=${calls} differences=${differ.length}`);
+  console.log(`DIFFERENTIAL-PROOF ${name}: pairs=${pairs} eyeCalls=${calls} differences=${differ.length}`);
   assert.ok(calls > pairs * 4, 'the scripts reached the eye');
   assert.deepEqual(differ, []);
 });

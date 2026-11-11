@@ -106,7 +106,7 @@ export function createSightStates({ selfLv = () => null } = {}) {
     // Called from the eye's frame through the lane's tick: hands this frame's cues to the eye. No eye (not mounted), nothing is taken.
     present(eye, t, view) {
       if (!eye || !store) return;
-      const era = eye.fxEra?.() ?? 0;
+      const era = eye.fxEra(); // the mounted eye always answers (odin-eye.js fxEra, 0 with no engine)
       // The engine cleared (pause, a new map, a fault): every held instance is gone. What is still on is placed again.
       if (era !== lastEra) { lastEra = era; tokens.clear(); resume(view, t); }
       const lv = selfLv();
@@ -130,7 +130,7 @@ export function createSightStates({ selfLv = () => null } = {}) {
   // What is on now and held (the 99 aura): placed again from the entities' own record, after the engine ended them. The frame's view, not a new one.
   // A Sight / Ruwach run is not placed again: Legacy spams it once for its row's duration (Entity.js:2900), so a cleared one stays ended.
   function resume(view, t) {
-    for (const row of view?.entities ?? []) {
+    for (const row of view.entities) { // present() is always handed the frame's view (link.tick: session.view(t))
       const held = row.identity.cue?.held;
       if (held) for (const key of Object.keys(held)) enqueue({ cue: held[key], at: t, pc: row.identity.kd === 'pc' });
     }
