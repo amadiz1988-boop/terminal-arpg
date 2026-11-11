@@ -333,7 +333,7 @@ test('(c7) eye closes after loading: everything released; reopening fetches agai
 test('(c9) bad input asks for nothing; positions off the map still get a window holding the nearest edge', { timeout: 10000 }, async () => {
   const calls = [];
   const cells = createOdinMapCells({ fetch: fileFetch(packs, calls) });
-  for (const [map, x, y] of [['../x', 1, 1], ['PRT_FILD08', 1, 1], ['', 1, 1], [null, 1, 1], ['prt_fild08', NaN, 1], ['prt_fild08', 1, Infinity]]) cells.focus(map, x, y);
+  for (const [map, x, y] of [['../x', 1, 1], ['PRT_FILD08', 1, 1], ['', 1, 1], [null, 1, 1], [undefined, 1, 1], [12, 1, 1], ['prt_fild08', NaN, 1], ['prt_fild08', 1, Infinity]]) cells.focus(map, x, y);
   assert.equal(calls.length, 0); assert.equal(cells.gat(), null);
   cells.focus('prt_fild08', 500, 520); await cells.settled();
   let snap = cells.gat();

@@ -133,6 +133,18 @@ const mutants = [
   ['write-mode-dropped', gen, "argv.includes('--write') ? 'write' :", "false ? 'write' :", '^\\(d10'],
   ['verify-branch-skipped', gen, "if (mode === 'verify') {", 'if (false) {', '^\\(d14'],
   ['check-branch-skipped', gen, "if (mode === 'check') {", 'if (false) {', '^\\(d2'],
+  ['map-id-type-unchecked', loader, "typeof map === 'string' && ", '', '^\\(c9'],
+  ['fnv-loop-le', loader, 'for (let i = 0; i < bytes.length; i++) hash', 'for (let i = 0; i <= bytes.length; i++) hash', '^\\(a'],
+  ['precheck-rows-le', loader, 'by < next.blocksY;', 'by <= next.blocksY;', '^\\(a'],
+  ['precheck-cols-le', loader, 'bx < next.blocksX;', 'bx <= next.blocksX;', '^\\(a'],
+  ['window-rows-lt', loader, 'by <= w.by1;', 'by < w.by1;', '^\\(c3'],
+  ['window-cols-lt', loader, 'bx <= w.bx1;', 'bx < w.bx1;', '^\\(c3'],
+  ['window-row-le', loader, 'row < part.height;', 'row <= part.height;', '^\\(c3'],
+  ['parse-count-le', gen, 'for (let i = 0; i < count; i++)', 'for (let i = 0; i <= count; i++)', '^\\(d(1|8)'],
+  ['encode-rows-le', gen, 'by < blocksY;', 'by <= blocksY;', '^\\(d1\\)'],
+  ['encode-cols-le', gen, 'bx < blocksX;', 'bx <= blocksX;', '^\\(d1\\)'],
+  ['encode-block-rows-le', gen, 'row < bh;', 'row <= bh;', '^\\(d1\\)'],
+  ['encode-runs-le', gen, 'for (let i = 0; i < codes.length;)', 'for (let i = 0; i <= codes.length;)', '^\\(d1\\)'],
   ['verify-falls-through', gen, "log(`odin-map-cells verify-maps OK: ${maps.length} maps`);\n    return;", 'log(`odin-map-cells verify-maps OK: ${maps.length} maps`);', '^\\(d14'],
 ];
 
@@ -150,5 +162,5 @@ for (const [name, target, from, to, pattern] of mutants) test(`odin-map-cells mu
   assert.ok(!output.includes('MUTATION_ANCHOR_INVALID'), output.slice(-4000));
   assert.doesNotMatch(output, /testTimeoutFailure/);
   // A forged table that slips past readPack, or a window past the map's edge, makes gat() itself throw: walking would break, so that kills too.
-  assert.match(output, /ERR_ASSERTION|AssertionError|Error: MAP_CELLS_BLOCK|RangeError: (Invalid typed array length|Offset is outside the bounds)/);
+  assert.match(output, /ERR_ASSERTION|AssertionError|Error: MAP_CELLS_BLOCK|RangeError: (Invalid typed array length|Offset is outside the bounds|offset is out of bounds)/);
 });

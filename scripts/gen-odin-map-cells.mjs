@@ -78,8 +78,10 @@ export function encodePack(entry) {
   let payload = 0, stored = 0;
   for (let by = 0; by < blocksY; by++) for (let bx = 0; bx < blocksX; bx++) {
     const bw = Math.min(b, width - bx * b), bh = Math.min(b, height - by * b), codes = new Uint8Array(bw * bh);
-    for (let row = 0; row < bh; row++) for (let col = 0; col < bw; col++)
-      codes[col + row * bw] = cellCode(cells[bx * b + col + (by * b + row) * width]);
+    for (let row = 0; row < bh; row++) {
+      const start = bx * b + (by * b + row) * width;
+      codes.set(cells.subarray(start, start + bw).map(cellCode), row * bw);
+    }
     const at = HEADER_BYTES + (by * blocksX + bx) * ENTRY_BYTES;
     if (codes.every((code) => code === codes[0])) { header.writeUInt8(codes[0], at); continue; }
     const out = [];

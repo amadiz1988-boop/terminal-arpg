@@ -64,8 +64,7 @@ export function readBlock(pack, bx, by) {
     // A short run list leaves code-0 cells, which the hash catches unless they really were code 0.
     if (fnv1a(codes) !== pack.view.getUint32(at + 12, true)) throw Error('MAP_CELLS_BLOCK');
   } else throw Error('MAP_CELLS_BLOCK');
-  for (let i = 0; i < codes.length; i++) codes[i] = CODE_TYPES[codes[i]];
-  return { width: bw, height: bh, types: codes };
+  return { width: bw, height: bh, types: codes.map((code) => CODE_TYPES[code]) };
 }
 
 export const mapCellsUrl = (map) => `/ro/data/odin-map-cells/${map}.bin`;
