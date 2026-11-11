@@ -72,8 +72,8 @@ const NODE_MUTANTS = [
   ["close: forgets nothing","odin-sight-view.mjs","      forget();\n",""],
   ['close: shadow kept', VIEW, `shadow = null; mark = null;`, `mark = null;`],
   // store
-  ['walking: always', STORE, `walking: entity.action === entity.ACTION.WALK, walked`, `walking: true, walked`],
-  ['walking: never', STORE, `walking: entity.action === entity.ACTION.WALK, walked`, `walking: false, walked`],
+  ['walking: always', STORE, `row.walking = entity.action === entity.ACTION.WALK;`, `row.walking = true;`],
+  ['walking: never', STORE, `row.walking = entity.action === entity.ACTION.WALK;`, `row.walking = false;`],
   // combat view
   ['view: world never drawn', COMBAT, `    if(view) {\n      sightStage.pxPerCell`, `    if(false) {\n      sightStage.pxPerCell`],
   ['view: player has no own shadow', COMBAT, `sightStage.heroShadow=hero?.ready?.()===true`, `sightStage.heroShadow=false`],
@@ -241,9 +241,9 @@ const NODE_MUTANTS = [
   ['frame: slice start ignored', SCENE, `+(motion.frame || 0))%frames.length]`, `)%frames.length]`],
   ['frame: row not wrapped', SCENE, `+(motion.frame || 0))%frames.length]`, `+(motion.frame || 0))]`],
   ['frame: held frame over', SCENE, `Math.min(n,count-1)`, `Math.min(n,count)`],
-  ['store: walked lost', STORE, `walked: entity.walk.dist,`, ``],
-  ['store: walked is k', STORE, `walked: entity.walk.dist,`, `walked: entity.walk.dist / Math.max(1, entity.walk.total),`],
-  ['store: stand clock from the start', STORE, `standAt: at - (now - entity.animation.tick),`, `standAt: entity.walkFrom ?? at - (now - entity.animation.tick),`],
+  ['store: walked lost', STORE, ` row.walked = entity.walk.dist;`, ``],
+  ['store: walked is k', STORE, `row.walked = entity.walk.dist;`, `row.walked = entity.walk.dist / Math.max(1, entity.walk.total);`],
+  ['store: stand clock from the start', STORE, `row.standAt = rowAt - (rowNow - entity.animation.tick);`, `row.standAt = entity.walkFrom ?? rowAt - (rowNow - entity.animation.tick);`],
   // MAJOR 4: a used id
   ['body: every comer is new', VIEW, `        if (slotOf.has(entity.identity)) continue;\n`, ``],
   ['body: a corpse is a new body', VIEW, `if (entity.out === undefined) {`, `{`],
@@ -261,10 +261,10 @@ const NODE_MUTANTS = [
   // MAJOR 5: the order
   ['order: sorts every frame', VIEW, `let dirty = entities.length < slots.length;`, `let dirty = true;`],
   ['order: new identity not watched', VIEW, `if (slot === undefined) { dirty = true; break; }`, `if (slot === undefined) continue;`],
-  ['order: y not watched', VIEW, `      if (slots[slot].y !== entity.y) moved = true;\n`, ``],
-  ['order: x watched instead', VIEW, `if (slots[slot].y !== entity.y) moved = true;`, `if (slots[slot].x !== entity.x) moved = true;`],
-  ['order: y always moved', VIEW, `if (slots[slot].y !== entity.y) moved = true;`, `moved = true;`],
-  ['order: stale records', VIEW, `      slots[slot] = entity;\n`, ``],
+  ['order: y not watched', VIEW, `      if (slotY[slot] !== entity.y) moved = true;\n`, ``],
+  ['order: x watched instead', VIEW, `if (slotY[slot] !== entity.y) moved = true;`, `if (slots[slot].x !== entity.x) moved = true;`],
+  ['order: y always moved', VIEW, `if (slotY[slot] !== entity.y) moved = true;`, `moved = true;`],
+  ['order: stale records', VIEW, `slots[slot] = entity; slotY[slot] = entity.y;`, `slotY[slot] = entity.y;`],
   ['order: frames not counted', VIEW, `    framesSinceSort += 1;\n`, ``],
   ['order: sorted each frame it moved', VIEW, `else if (moved && framesSinceSort >= SORT_EVERY_FRAMES) sortSlots();`, `else if (moved) sortSlots();`],
   ['order: sorted still', VIEW, `else if (moved && framesSinceSort >= SORT_EVERY_FRAMES) sortSlots();`, `else if (framesSinceSort >= SORT_EVERY_FRAMES) sortSlots();`],

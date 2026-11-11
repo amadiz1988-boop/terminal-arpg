@@ -150,6 +150,7 @@
     "scripts/test-g211-odin-audio-w4-wiring.mjs",
     "scripts/test-g211-odin-entity-port-mutations.mjs",
     "scripts/test-g211-odin-entity-port-perf.mjs",
+    "scripts/test-g211-odin-entity-port-r2.mjs",
     "scripts/test-g211-odin-entity-port.mjs",
     "scripts/test-g211-odin-entity-vendor.mjs",
     "scripts/test-g211-odin-n45-mutations.mjs",

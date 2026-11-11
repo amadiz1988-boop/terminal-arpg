@@ -116,8 +116,8 @@ export function heroSight({self,mobs=[],at=1000,map='fixture'}){
 
 // The oracle side of the same hero: roBrowserLegacy 00018f7's REAL code from the pinned fixture (scripts/lib/rbl-entity-legacy.mjs: Entity set /
 // lookTo, EntityAction setAction, EntityRender calcAnimation, onEntitySpam), entered with the same sight units and the same cues.
-// MapEngine/Entity.js statements are taken verbatim from the fixture by line: :848-885 (the attack's setAction), :1473-1476 (a skill turns
-// unless aimed at itself), :2817-2834 (impendingAttack). DB is a leaf: getWeaponAction / getAttackSlice answer the look's row of the
+// MapEngine/Entity.js statements are taken verbatim from the fixture by line: :848-885 (the attack's setAction), :2817-2834 (impendingAttack);
+// a skill cue is the oracle's whole onEntityUseSkillToAttack (:1547-1741, no turn). DB is a leaf: getWeaponAction / getAttackSlice answer the look's row of the
 // generated WeaponAction / AttackSlice tables (combat-act-profile, DECISIONS:1403), as DBManager's tables do in Legacy.
 const LEGACY=readFixture().text,ENGINE='Engine/MapEngine/Entity.js';
 const legacyLines=(file,from,to,first) => {

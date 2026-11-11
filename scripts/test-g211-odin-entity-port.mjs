@@ -5,7 +5,6 @@
 // another's in / mv = MapEngine/Entity.js onEntitySpam (0x9fd / 0x9ff), stop = onEntityStopMove, act = onEntityAction, its hurt =
 // onEntityWillBeHitSub's Events.setTimeout, skill = onEntityUseSkill. Expected values are whatever Legacy computes.
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { createLegacyWorld } from './lib/rbl-entity-legacy.mjs';
 import { createEntityStore } from '../ops/ro-stack/dashboard/odin-entities.js';
@@ -13,98 +12,9 @@ import { createOdinSightView } from '../ops/ro-stack/dashboard/odin-sight-view.m
 import { expandAttackAct } from '../ops/ro-stack/dashboard/combat-timeline.mjs';
 import { createOdinMapCells } from '../ops/ro-stack/dashboard/odin-map-cells.mjs';
 import { EntityManager, PathFinding, Session, withStore } from '../ops/ro-stack/dashboard/odin-rbl-adapter.mjs';
+import { ACT_VIEW, SELF, fileFetch, frames, unit, world } from './lib/odin-entity-port-world.mjs';
 
-const SELF = 1;
-const unit = (id, kd, x, y, extra = {}) => ({ id, kd, cls: kd === 'pc' ? 0 : 1002, x, y, dir: 0, st: 0, spd: 150, opt: 0, lv: 1, src: 'sight', ...extra });
-const PC = 0, MOB = 5;
-
-// The packets Legacy would have received for these sight events (PacketStructure.js:12749-12877 field order).
-function legacyApply(L, event, selfId) {
-  L.setClock(event.at, event.at);
-  if (event.e === 'in') {
-    const pkt = { objecttype: event.kd === 'pc' ? PC : MOB, GID: event.id, speed: event.spd, job: event.cls };
-    if (event.w) Object.assign(pkt, { moveStartTime: event.w.t0, MoveData: [event.x, event.y, event.w.tx, event.w.ty] });
-    else Object.assign(pkt, { PosDir: [event.x, event.y, event.dir], state: event.st });
-    L.handlers.onEntitySpam(pkt);
-    if (event.id === selfId) L.Session.Entity = L.EntityManager.get(event.id);
-  } else if (event.e === 'mv') {
-    const entity = L.EntityManager.get(event.id);
-    if (event.id === selfId) {
-      if (Number.isSafeInteger(event.spd) && event.spd > 0) entity.walk.speed = event.spd; // Main.js:227-228 SPEED
-      L.handlers.onPlayerMove({ MoveData: [event.fx, event.fy, event.tx, event.ty], moveStartTime: event.t0 });
-    } else {
-      const pkt = { objecttype: entity.objecttype, GID: event.id };
-      if (Number.isSafeInteger(event.spd) && event.spd > 0) pkt.speed = event.spd;
-      Object.assign(pkt, { job: entity._job, moveStartTime: event.t0, MoveData: [event.fx, event.fy, event.tx, event.ty] });
-      L.handlers.onEntitySpam(pkt);
-    }
-  } else if (event.e === 'stop') L.handlers.onEntityStopMove({ AID: event.id, xPos: event.x, yPos: event.y });
-}
-const ACT_VIEW = [8, 75]; // a walk-like action of 8 frames at 75 ms (showcase novice walk)
-function snapshot(entity, now, calc) {
-  const a = entity.animation, w = entity.walk;
-  return { x: +entity.position[0].toFixed(4), y: +entity.position[1].toFixed(4), direction: entity.direction, headDir: entity.headDir, action: entity.action,
-    anim: { tick: a.tick, frame: a.frame, play: a.play, repeat: a.repeat, delay: a.delay, speed: a.speed, save: a.save ? a.save.action : false,
-      next: a.next ? a.next.action : false },
-    walk: { dist: +w.dist.toFixed(4), index: w.index, total: w.total, speed: w.speed }, frame: calc(entity) };
-}
-
-// One world of each, the same script. steps: [at, event | {cue} | null (a frame)]. Every frame compares every entity.
-function world({ cells = null, gat = null, act = ACT_VIEW } = {}) {
-  const store = createEntityStore({ cells }), L = createLegacyWorld({ gat });
-  const view = createOdinSightView({ monsterOf: () => null, imageOf: () => null, makeCanvas: () => ({ getContext: () => null }) });
-  const ctx = { save() {}, restore() {}, drawImage() {}, set globalAlpha(v) {}, get globalAlpha() { return 1; }, imageSmoothingEnabled: false };
-  const stage = { pxPerCell: 35, feet: 0, paintHero() {}, heroShadow: false };
-  const log = [];
-  function frame(at) {
-    const values = store.values(at);
-    view.draw(ctx, at, { entities: values, selfId: store.selfId, at }, stage);
-    L.setClock(at, at);
-    L.runTimers();
-    for (const entity of L.hosts.values()) L.frame(entity);
-    for (const ours of values) {
-      const theirs = L.EntityManager.get(ours.id);
-      if (!theirs) continue;
-      const a = snapshot(ours.identity, at, e => e.odinFrame(...act, 'body', at));
-      const b = snapshot(theirs, at, e => L.calcAnimation(e, L.act(...act), 'body', L.now() - e.animation.tick));
-      log.push({ at, id: ours.id, ours: a, legacy: b });
-      assert.deepEqual(a, b, `entity ${ours.id} at ${at}`);
-    }
-    return values;
-  }
-  return {
-    store, L, view, log, frame,
-    base(self, ts = 1000) { store.base({ map: 'prontera', ts, self }); legacyApply(L, { ...self, e: 'in', at: ts }, self.id); },
-    event(event) { store.apply(event); legacyApply(L, event, store.selfId); },
-    // An ATTACK_ACT at server `at`: our cues are combat-timeline's (expandAttackAct), played at the same local time.
-    act(at, facts) {
-      const plan = expandAttackAct({ skl: 0, dmg2: 0, div: 1, ty: 0, dmo: 288, ...facts }, {});
-      const occurredAt = new Date(1e12 + at).toISOString();
-      view.onCue({ kind: 'motion', t: at, ...plan.motion, facts, occurredAt });
-      L.setClock(at, at);
-      L.handlers.onEntityAction({ GID: facts.s, targetGID: facts.t, action: facts.ty ?? 0, damage: facts.dmg, leftDamage: facts.dmg2 ?? 0,
-        attackMT: facts.amo, attackedMT: facts.dmo ?? 288, count: facts.div ?? 1 });
-      return plan.hurts.map(h => ({ kind: 'hurt', t: at + h.at, entity: h.entity, next: h.next, facts, occurredAt }));
-    },
-    // Our hurt cue and Legacy's Events.setTimeout (onEntityWillBeHitSub), both at the cue's time.
-    hurt(cue) { view.onCue(cue); L.setClock(cue.t, cue.t); L.runTimers(); },
-    // A skill cue is ZC_NOTIFY_SKILL, Legacy onEntityUseSkillToAttack:1547-1741; its SkillActionTable action is P3 (REPORT, declared gap),
-    // so the two are compared on facing alone and Legacy's caster gets its pre-skill action back.
-    skill(at, facts) {
-      const occurredAt = new Date(1e12 + at).toISOString();
-      view.onCue({ kind: 'motion', t: at, entity: facts.s, action: 'skill', skill: facts.sk, facts, occurredAt });
-      L.setClock(at, at);
-      const caster = L.EntityManager.get(facts.s), action = caster.action, animation = { ...caster.animation };
-      L.handlers.onEntityUseSkillToAttack({ SKID: facts.sk, AID: facts.s, targetID: facts.t, level: 1, attackMT: 0, attackedMT: 0, damage: 0, count: 1, action: 6 });
-      caster.action = action;
-      Object.assign(caster.animation, animation);
-      const ours = store.get(facts.s);
-      assert.deepEqual([ours.direction, ours.headDir], [caster.direction, caster.headDir], `skill ${facts.sk} facing`);
-    },
-  };
-}
-const frames = (w, from, to, step = 50) => { for (let at = from; at <= to; at += step) w.frame(at); };
-
+/** @type {Array<[string, number[]]>} */
 const WALKS = [
   ['(p1) own straight walk', [10, 10, 14, 10]], ['(p1) own diagonal walk', [10, 10, 13, 13]], ['(p1) own walk 3,1 (diagonal first, then straight)', [10, 10, 13, 11]],
   ['(p1) own walk 1,3', [10, 10, 11, 13]], ['(p1) own walk -3,-1', [10, 10, 7, 9]], ['(p1) own walk -1,-3', [10, 10, 9, 7]],
@@ -319,7 +229,6 @@ test('(p12) walk frames follow walk.dist (EntityRender.js:986-1015): the phase o
 });
 
 // 中控補充 C: a path rAthena walks around a wall that Legacy 00018f7's search does not find (review #617: prt_fild08 (74 358)->(86 369)).
-const fileFetch = url => Promise.resolve(new Response(readFileSync(new URL(`../public/ro/data/odin-map-cells/${url.split('/').pop()}`, import.meta.url))));
 test('(c1) a server path Legacy search misses: Legacy stands still, the eye walks the server\'s route on Legacy\'s straight line (declared deviation)', async () => {
   const cells = createOdinMapCells({ fetch: fileFetch });
   cells.focus('prt_fild08', 74, 358);
@@ -362,7 +271,7 @@ test('(c1) standing off the server start on a path Legacy misses: walkTo second 
   store.base({ map: 'prt_fild08', ts: 1000, self: unit(SELF, 'pc', ...from) });
   store.apply({ e: 'mv', at: 1100, id: SELF, fx: 74, fy: 358, tx: 86, ty: 369, t0: 1100 });
   const self = store.get(SELF);
-  assert.deepEqual([...self.walk.path.slice(0, 2)], [74, 358], 'the route starts at the server start');
+  assert.deepEqual(Array.from(self.walk.path.subarray(0, 2)), [74, 358], 'the route starts at the server start');
   assert.deepEqual([self.position[0], self.position[1]], [74, 358], 'usedFallback snaps to the server start');
   cells.close();
 });
@@ -445,8 +354,8 @@ test('(c1) a path Legacy search does find is Legacy\'s, never the straight line'
   const gat = cells.gat(), L = createLegacyWorld({ gat }), out = new Int16Array(70);
   const n = L.PathFinding.search(125 - gat.originX, 80 - gat.originY, 119 - gat.originX, 81 - gat.originY, 0, out);
   assert.ok(n > 0);
-  const legacyPath = [...out.slice(0, n * 2)].map((v, i) => v + (i % 2 ? gat.originY : gat.originX));
-  assert.deepEqual([...self.walk.path.slice(0, n * 2)], legacyPath, 'the route is Legacy search\'s, in map cells');
+  const legacyPath = Array.from(out.subarray(0, n * 2), (v, i) => v + (i % 2 ? gat.originY : gat.originX));
+  assert.deepEqual(Array.from(self.walk.path.subarray(0, n * 2)), legacyPath, 'the route is Legacy search\'s, in map cells');
   cells.close();
 });
 
@@ -470,8 +379,10 @@ function skillWorld(swing) {
   const skill = (at, t, amo) => view.onCue({ kind: 'motion', t: at, entity: SELF, action: 'skill', skill: 5, facts: { s: SELF, t, amo }, occurredAt: new Date(1e12 + at).toISOString() });
   return { store, draw, skill, self: () => store.get(SELF) };
 }
-for (const [name, swing, action] of [['SKILL 12', { attack: 0, slice: null, skill: 12 }, 12], ['Monk IDLE 0', { attack: 0, slice: null, skill: 0 }, 0],
-  ['Doram ATTACK2 10', { attack: 1, slice: null, skill: 10 }, 10]]) {
+/** @type {Array<[string, { attack: number, slice: null, skill: number }, number]>} */
+const ARMED_SKILLS = [['SKILL 12', { attack: 0, slice: null, skill: 12 }, 12], ['Monk IDLE 0', { attack: 0, slice: null, skill: 0 }, 0],
+  ['Doram ATTACK2 10', { attack: 1, slice: null, skill: 10 }, 10]];
+for (const [name, swing, action] of ARMED_SKILLS) {
   test(`(p9) an armed skill plays ${name}, then IDLE after max(attackMT, 400) (SkillAction.js:39-57)`, () => {
     for (const [amo, hold] of [[50, 400], [700, 700], [20000, 9999]]) {
       const w = skillWorld(swing);
@@ -596,7 +507,7 @@ test('(a0) no entity: A0 draws nothing (the showcase stands in); with one it dra
   assert.deepEqual([w.actorCalls[0].action, w.actorCalls[0].frame], [0, self.odinFrame(idle.count, idle.intervalMs, 'body', 1300)], 'SIT is not in the sheet: drawn as IDLE');
 });
 test('(a0) the look arms Legacy DB: a sword swings ATTACK2, a sliced fist plays its slice; no profile, or one without both swings, stays Legacy\'s ATTACK1', async () => {
-  for (const [profile, action, slice] of [[SWORD, 10, null], [{ motions: { attack: { action: 11 * 8 + 4 }, skill: { action: 0 * 8 + 4 } } }, 11, null],
+  for (const [profile, action, slice] of [[SWORD, 10, null], [{ motions: { attack: { action: 11 * 8 + 4 }, skill: { action: 4 } } }, 11, null] /* skill: action 0 (IDLE), dir 4 */,
     [{ motions: { attack: { action: 5 * 8 + 4, frame: 2, length: 3 }, skill: { action: 12 * 8 + 4 } } }, 5, { frame: 2, length: 3 }], [null, 5, null],
     [{ motions: { skill: { action: 12 * 8 + 4 } } }, 5, null], [{ motions: { attack: { action: 10 * 8 + 4 } } }, 5, null]]) {
     const w = await a0World(profile);

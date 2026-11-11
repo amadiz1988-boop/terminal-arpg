@@ -109,8 +109,6 @@ function cueBudget(event) {
   return 1 + hands * Math.max(1, event.div) + hits;
 }
 const clamp = value => Math.max(0, Math.min(1, value));
-// Sight keys Legacy's packet carries itself (PosDir / MoveData) or that are the entity's own state: not copied onto the entity.
-const OWN = new Set(['e', 'x', 'y', 'dir', 'w', 'action', 'walk', 'position', 'direction', 'headDir', 'animation']);
 // Entity.TYPE_* (Renderer/Entity/Entity.js:102-124) of sight's two kinds.
 const objecttype = kd => kd === 'pc' ? OdinEntity.TYPE_PC : OdinEntity.TYPE_MOB;
 // rAthena's speed (Native in.spd / mv.spd): a walking packet writes walk.speed before MoveData (Entity.js:338-341, PacketStructure.js:12753);
@@ -143,7 +141,7 @@ export function createEntityStore({ cells = null } = {}) {
   const legacy = (fn, pkt) => withStore(active, active.get(selfId) ?? null, gat, fn, pkt);
   function reset() {
     active.clear(); retired.clear(); units.clear();
-    map = null; selfId = null; recovery = null; steppedAt = null;
+    map = null; selfId = null; recovery = null; steppedAt = null; list = [];
   }
   const at2local = at => at + offset;
   // An event plays at its own at: Legacy's packet arrives at Date.now() with serverTick at that moment (computeWalkStartTick).
@@ -160,7 +158,13 @@ export function createEntityStore({ cells = null } = {}) {
     legacy(event.w ? otherWalk : onEntitySpam, pkt);
     entity = active.get(event.id);
     entity.statuses ??= new Map();
-    for (const key of Object.keys(event)) if (!OWN.has(key)) entity[key] = event[key];
+    // The in's own record (sight-contract §6.2: id, kd, cls, st, spd, opt, lv, src, at; nm, hp, mhp when sent), each by name: no other key
+    // of the event reaches the entity (not __proto__, not constructor), and a store by name keeps it a fast object as Legacy's is.
+    entity.id = event.id; entity.kd = event.kd; entity.cls = event.cls; entity.st = event.st; entity.spd = event.spd; entity.opt = event.opt;
+    entity.lv = event.lv; entity.src = event.src; entity.at = event.at;
+    if (event.nm !== undefined) entity.nm = event.nm;
+    if (event.hp !== undefined) entity.hp = event.hp;
+    if (event.mhp !== undefined) entity.mhp = event.mhp;
     entity.look = event.look ? [...event.look] : entity.look;
     entity.walkFrom = event.w ? event.at : null;
     return entity;
@@ -263,10 +267,12 @@ export function createEntityStore({ cells = null } = {}) {
     setClock(at2local(at), at);
     const self = selfId === null ? null : active.get(selfId);
     if (cells && self && map) cells.focus(map, self.position[0], self.position[1]);
-    legacy(() => {
-      for (const entity of active.values()) frame(entity);
-      for (const entity of retired) frame(entity);
-    });
+    legacy(frameAll);
+  }
+  // Map / Set forEach with these fixed callbacks: a frame builds no iterator and no closure (Legacy walks its own list, EntityManager.js).
+  function frameAll() {
+    active.forEach(frame);
+    retired.forEach(frame);
   }
   function frame(entity) {
     entity.animations.process();
@@ -279,20 +285,47 @@ export function createEntityStore({ cells = null } = {}) {
     if (entity.deathAt !== undefined && at >= entity.deathAt) return 'die';
     return entity.action === entity.ACTION.DIE ? 'die' : entity.action === entity.ACTION.SIT ? 'sit' : 'idle';
   }
+  // A frame's row of an entity. Legacy's renderer reads the entity itself every frame and builds nothing (EntityRender.js:147-151): here
+  // each entity has one row, made once and refreshed in place each frame: the entity's own fields (as main's { ...entity } had them),
+  // then what the frame computes. A plain object, not one whose prototype is its entity: rows of a kind share one shape, so a reader's
+  // x / y load stays monomorphic (a megamorphic load of a double field boxes it: FX hook heap probe, host sight, 62-481 B a frame).
+  const rows = new WeakMap();
+  // values(at)'s frame, read by the callbacks below: at, the local clock, the next place in the list and whether the list still holds.
+  let rowAt = 0, rowNow = 0, rowIndex = 0, rowSame = true;
+  function rowOf(entity) {
+    let row = rows.get(entity);
+    if (row === undefined) { row = {}; rows.set(entity, row); }
+    Object.assign(row, entity);
+    row.identity = entity;
+    row.x = entity.position[0]; row.y = entity.position[1];
+    row.walking = entity.action === entity.ACTION.WALK; row.walked = entity.walk.dist;
+    row.standAt = rowAt - (rowNow - entity.animation.tick);
+    row.action = actionName(entity, rowAt);
+    row.opacity = entity.out === 0 ? clamp((entity.removeAt - rowAt) / 1000) : 1;
+    if (row !== list[rowIndex++]) rowSame = false;
+  }
+  function expire(entity) {
+    if (entity.removeAt > rowAt) return;
+    // An old corpse may share a reused GID with a different live object.
+    if (active.get(entity.id) === entity) active.delete(entity.id);
+    retired.delete(entity);
+  }
+  function listed(entity) { list.push(rows.get(entity)); }
+  // The frame's list: the last one while the same rows are in it, in the same order (nothing to build); a new one only when anyone came
+  // or went, so a list a caller kept still holds the frame it was.
+  let list = [];
   function values(at) {
-    for (const entity of retired) if (entity.removeAt <= at) {
-      // An old corpse may share a reused GID with a different live object.
-      if (active.get(entity.id) === entity) active.delete(entity.id);
-      retired.delete(entity);
-    }
+    rowAt = at;
+    retired.forEach(expire);
     step(at);
-    const now = clockNow();
-    return [...active.values(), ...retired].map(entity => ({ ...entity, x: entity.position[0], y: entity.position[1],
-      walking: entity.action === entity.ACTION.WALK, walked: entity.walk.dist,
-      standAt: at - (now - entity.animation.tick),
-      identity: entity,
-      action: actionName(entity, at),
-      opacity: entity.out === 0 ? clamp((entity.removeAt - at) / 1000) : 1 }));
+    rowNow = clockNow(); rowIndex = 0; rowSame = list.length === active.size + retired.size;
+    active.forEach(rowOf);
+    retired.forEach(rowOf);
+    if (rowSame) return list;
+    list = [];
+    active.forEach(listed);
+    retired.forEach(listed);
+    return list;
   }
   return { apply, base, reset, validate, cueBudget, reject, diagnostics, get: id => active.get(id), values, units, setTime, step,
     paths: pathStats,

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createOdinCombatView } from '../ops/ro-stack/dashboard/odin-combat-view.mjs';
+import { createOdinSightLink } from '../ops/ro-stack/dashboard/odin-sight-link.mjs';
 import { createCombatTimeline } from '../ops/ro-stack/dashboard/combat-timeline.mjs';
 import { createCombatActProfile } from '../ops/ro-stack/dashboard/combat-act-profile.mjs';
 import { appearanceCase, composeA0, rawLoaderCase, deferred, heroSight, runAppStatePush, sightUnit, until } from './fixtures/odin-a0-case.mjs';
@@ -336,9 +337,37 @@ test('G8L-211 N3 an identity change drops the cues buffered for the old identity
   keep.view.setActive(true);keep.draw();keep.ingest(1);keep.deliver();assert.equal(await keep.view.updateAppearance(),true);keep.draw();
   assert.equal(paints.at(-1).action,40,'control: without an identity change the buffered cue is replayed');keep.view.destroy();
 });
+// N3's premise (PR #618 review MINOR-3): a new identity is a new sight base, so a cue the old identity's hero entity already took is never
+// the new identity's to draw. The identity's session is the state stream's token (app.js combatIdentity: stateWriter.token()): a new token is a
+// new stream, and the old stream's end is the link's streamClosed (app.js roOdinSight.streamClosed). From there the link holds nothing of
+// the old base: no entity in its view, no frame applied before the next base, and that base is a new hero entity in its entry pose.
+test('G8L-211 N3 premise: a closed stream drops the sight base; no frame applies before the next base, which is a new hero entity',{timeout:60000},() => {
+  const unit=(id,kd,x,y) => ({e:'in',at:1000,id,kd,cls:kd==='mob'?1002:0,x,y,dir:0,st:0,spd:150,opt:0,lv:7,src:'sight'});
+  const frameOf=(k,ts,rest) => ({v:1,t:'sight',cid:99,aid:8,epoch:'a',k,ts,...rest});
+  const l=createOdinSightLink({charId:() => 0,viewerToken:() => '',ready:() => false,closeView(){},changed(){},notify(){},trace(){},commands:undefined,
+    mapCellsFetch:() => new Promise(() => {})});
+  const hero=t => l.view(t).entities.find(row => row.id===10)?.identity ?? null;
+  l.setWanted(true);l.state({eye:{on:true}});
+  assert.equal(l.frame(frameOf('base',1000,{ss:0,map:'prt_fild08',self:unit(10,'pc',100,100),why:'OPEN'}),1000),true);
+  l.tick(1500); // sight plays behind its at (rift-core's delay): the base is on screen by then
+  const old=hero(1500);
+  old.odinAttack(null,{t:1500,until:500,speed:0});
+  assert.equal(old.action,old.ACTION.ATTACK1,'control: the old identity\'s hero entity took its attack (EntityAction.js:101-102)');
+  l.streamClosed();
+  assert.equal(l.view(1600).entities.length,0,'the closed stream\'s base is gone');
+  assert.equal(l.frame(frameOf('ev',1600,{ss:1,ev:[{e:'mv',at:1600,id:10,fx:100,fy:100,tx:103,ty:100,t0:1600}]}),1600),false,'no frame applies on no base');
+  l.state({eye:{on:true}}); // the next stream's full push, the eye still on at Native
+  l.tick(2000);
+  assert.equal(l.view(2000).entities.length,0,'the next stream shows nothing until its own base');
+  assert.equal(l.frame(frameOf('base',2000,{ss:0,map:'prt_fild08',self:{...unit(10,'pc',100,100),at:2000},why:'OPEN'}),2000),true);
+  l.tick(2600);
+  const next=hero(2600);
+  assert.ok(next && next!==old,'the next base is a new hero entity');
+  assert.equal(next.action,next.ACTION.IDLE,'in the entry pose, not the old one\'s attack (Entity.js:229-438 set, st 0)');
+});
 // N4: a stuck import must not grow the buffer. D31 (b): A0 takes no cue at all, so nothing is buffered for it while it is pending: every
 // accepted cue goes to the hero's sight entity at once, the newest one is what the arrived module draws.
-test('G8L-211 N4 cues buffered while the A0 module is pending keep only the newest 64',{timeout:60000},async () => {
+test('G8L-211 N4 cues accepted while the A0 module is pending go to the hero entity at once, none buffered for A0',{timeout:60000},async () => {
   const gate=deferred(),heard=[],delivered=[],drawn=[];
   const module={createOdinA0Hero:() => ({onCue:cue => {heard.push(cue);},reset(){},destroy(){},refresh:async () => true,draw:(ctx,t,position,entity) => {drawn.push(entity);return false;}})};
   const c=viewCase({view:{loadHero:() => gate.promise.then(() => module)},hero:{}});

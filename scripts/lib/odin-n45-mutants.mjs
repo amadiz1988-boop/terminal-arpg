@@ -122,7 +122,9 @@ export const MUTANTS = [
   ['h.alloc.nested-in-walk', E, '    if (speed !== undefined) entity.spd = speed;', '    if (speed !== undefined) entity.spd = speed; entity.walk.meta = { spd: speed };'],
   ['h.alloc.module-history', E, '    if (speed !== undefined) entity.spd = speed;', '    if (speed !== undefined) entity.spd = speed;\n    (globalThis.__mvHistory ??= []).push({ spd: speed });'],
   ['h.on.scene-scan', E, '      case \'mv\': move(', '      case \'mv\': void [...active.values()].length; move('],
-  // G8L-211 P1: was EQUIVALENT under TurboFan (it scalar-replaces the array); the N5 measurement now runs at --max-opt=1, where it allocates.
+  // G8L-211 P1 R2: not equivalent; N5 measures both tiers (test-g211-sight-entities). Measured per mv: at the default tier TurboFan
+  // scalar-replaces the array (spd-none 71.96 B, as without the mutant); at --max-opt=1 it is allocated (spd-none 144.08 B against
+  // Legacy's 72.09 B), which the --max-opt=1 N5 kills (REPORT R2, logs/r2/n45-boxed-spd-tiers).
   ['h.alloc.boxed-spd', E, ') entity.spd = speed;', ') entity.spd = [speed][0];'],
 ];
 // Not in the table, equivalent on the Native contract (lesson M70: shown by running both versions through store.apply / values, every

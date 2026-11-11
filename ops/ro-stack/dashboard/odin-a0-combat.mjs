@@ -4,6 +4,7 @@ import { prepareOdinA0Appearance } from './odin-a0-appearance.mjs';
 
 const RETRY_MIN_MS=1000,RETRY_MAX_MS=60000;
 const ATTACKS=[5,10,11]; // EntityAction.js:102 [ATTACK1, ATTACK2, ATTACK3][DB.getWeaponAction(...)]
+const NO_STATE=Object.freeze({}); // actor.update's argument when only its answer (prepared, not destroyed) is read: draw is given the whole state
 // The look's swing as DB answers it (odin-rbl-adapter DB): combat-act-profile's motions are its WeaponAction / AttackSlice / skill rows.
 const swings=new WeakMap();
 function swingOf(ready){
@@ -52,6 +53,10 @@ export function createOdinA0Hero({lookOf,appearanceOptions,prepare=(look,options
     if(swing && entity.weapon!==swing)entity.armSwing(swing);
     if(context!==ctx){actor?.destroy();context=ctx;actor=createActor({loader:ready.loader,ctx});void actor.prepare(ready).catch(() => {});}
     if(!actor){actor=createActor({loader:ready.loader,ctx});void actor.prepare(ready).catch(() => {});}
+    // Legacy takes a layer's frame only for a body it draws (EntityRender.js:796-800 after the sprite and act are there): calcAnimation may
+    // take the action's next at its last frame, so an actor with nothing prepared yet (update's answer, appearance-raw-loader) leaves the
+    // entity's animation to the drawer that does draw it, the showcase.
+    if(actor.update && !actor.update(NO_STATE))return false;
     const dir=entity.direction,action=entity.action*8; // Legacy keeps direction in 0..7, and setAction turns -1 into IDLE (EntityAction.js:121)
     const cadence=ready.cadence[action+dir] ?? ready.cadence[dir];
     const frame=entity.odinFrame(cadence.count,cadence.intervalMs,'body',t);

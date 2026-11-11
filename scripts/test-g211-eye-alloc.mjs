@@ -565,7 +565,7 @@ const ROOTS = [
   { file: 'odin-sight-view.mjs', names: ['draw', 'ordered', 'sortSlots', 'motionEnd', 'played', 'pose', 'drawBody', 'drawShadow', 'drawMark', 'shadowTexture', 'markTexture', 'askSkillTables', 'skillStep', 'odinSpriteScale', 'odinShadowVisible'] },
   { file: 'odin-combat-scene.mjs', names: ['sampleOdinScene', 'monsterFrame'] },
   { file: 'odin-ground.js', names: ['draw', 'build', 'project', 'paintRange', 'fill'] },
-  { file: 'odin-a0-combat.mjs', names: ['draw'] },
+  { file: 'odin-a0-combat.mjs', names: ['draw'] }, { file: 'odin-entities.js', names: ['values', 'rowOf', 'expire', 'step', 'frameAll', 'frame', 'actionName'] }, // PR #618: + the store's frame
   { file: 'damage-fx-view.mjs', names: ['render', 'anchorOf', 'measureDirty', 'schedule', 'sizeBox'] },
   { file: 'damage-fx.mjs', names: ['damageFx', 'damageFxScreenOffset'] },
   { file: 'odin-fx-engine.mjs', names: ['update', 'draw', 'anchorOf', 'projectAt', 'inView', 'attach', 'strFrame', 'command', 'retire', 'release', 'resetInstance', 'evict', 'quad', 'mix', 'clamp', 'num'] },

@@ -652,28 +652,35 @@ const a = used(); run(); const b = used(); gc(); gc(); const c = used();
 console.log(JSON.stringify({ allocated: (b - a) / N, retained: (c - a) / N }));`;
 // Less than the smallest extra object: any object more per mv fails.
 const ONE_OBJECT = 24;
-// Both children run at --max-opt=1 (interpreter and Sparkplug): the bytes the code asks for. The optimizing tiers elide some of Legacy's
-// arrays depending on how many receivers a site has seen (measured: 1 entity 1114.7 B, 100 entities 1139.4 B per mv; at --max-opt=1 both
-// 1998.8 B), which says nothing about this code. The same tier also allocates what TurboFan would scalar-replace (n45 h.alloc.boxed-spd).
-const TIER = '--max-opt=1';
+// PR #618 R2 (MAJOR-1): both tiers, both asserted. The default tier is what the page runs; --max-opt=1 (interpreter and Sparkplug) is
+// every byte the code asks for, including what TurboFan scalar-replaces (n45 h.alloc.boxed-spd). Measured at 8199e8b8c, where an in's keys
+// were copied onto the entity by computed key (more than V8's keyed-store limit of new properties: a dictionary-mode entity): default spd-one
+// 14.17 B, Legacy 0.09 B; with the record stored by name (odin-entities enter) it is 0.00 B at both tiers.
+// At the default tier the heap after gc ends below where it began, Legacy's too (-2.30 B per mv at 100 entities): the code V8 drops
+// between the two reads is in it. There "keeps nothing" is Legacy's own figure measured the same way; at --max-opt=1 it is 0 as before.
+/** @type {Array<[string, string[]]>} */
+const TIERS = [['default', []], ['--max-opt=1', ['--max-opt=1']]];
 
-test('N5 mv hot path, measured: a mv with spd allocates what one without allocates, the same with 1 or 100 entities, and keeps nothing', { timeout: 120000 }, async () => {
+for (const [tierName, tier] of TIERS) test(`N5 mv hot path, measured at ${tierName}: a mv with spd allocates what one without allocates, the same with 1 or 100 entities, and keeps nothing`, { timeout: 120000 }, async () => {
   const { execFileSync } = await import('node:child_process');
   // Both spellings: under --test a preload is one --import=X argument, run directly it is --import, X (as odin-fx-hook-legacy-cases.mjs:784).
   const preloads = process.execArgv.flatMap((arg, at, all) => (arg === '--import' ? [arg, all[at + 1]] : arg.startsWith('--import=') ? [arg] : []));
   const { NODE_TEST_CONTEXT: _context, ...env } = process.env;
   const url = new URL('../ops/ro-stack/dashboard/odin-entities.js', import.meta.url).href;
   const oracle = new URL('./lib/rbl-entity-legacy.mjs', import.meta.url).href;
-  const child = (source, module) => (kind, count) => JSON.parse(execFileSync(process.execPath, [TIER, '--expose-gc', '--min-semi-space-size=64', '--max-semi-space-size=64',
+  const child = (source, module) => (kind, count) => JSON.parse(execFileSync(process.execPath, [...tier, '--expose-gc', '--min-semi-space-size=64', '--max-semi-space-size=64',
     '--max-old-space-size=512', ...preloads, '--input-type=module', '-e', source, module, kind, String(count)], { encoding: 'utf8', timeout: 60000, env }).trim().split('\n').at(-1));
   const measure = child(ALLOC_CHILD, url), legacy = child(LEGACY_ALLOC_CHILD, oracle);
   const spd = measure('spd', 100), none = measure('none', 100), one = measure('spd', 1), stop = measure('stop', 100);
-  const L = { spd: legacy('spd', 100), none: legacy('none', 100), stop: legacy('stop', 100) };
-  const detail = JSON.stringify({ spd, none, one, stop, legacy: L });
+  const L = { spd: legacy('spd', 100), none: legacy('none', 100), one: legacy('spd', 1), stop: legacy('stop', 100) };
+  const detail = JSON.stringify({ tierName, spd, none, one, stop, legacy: L });
   // Legacy's walk.speed write before MoveData (Entity.js:338-341) is what an spd costs: the same bytes as Legacy, nothing of ours.
   assert.ok(Math.abs((spd.allocated - none.allocated) - (L.spd.allocated - L.none.allocated)) < 1, `spd costs what it costs Legacy: ${detail}`);
   assert.ok(Math.abs(spd.allocated - one.allocated) < 1, `O(1): 100 entities cost what 1 costs: ${detail}`);
-  for (const [name, m] of Object.entries({ spd, none, one })) assert.ok(Math.abs(m.retained) < 1, `${name} keeps nothing after gc: ${detail}`);
+  for (const [name, m] of Object.entries({ spd, none, one })) {
+    if (tier.length) assert.ok(Math.abs(m.retained) < 1, `${name} keeps nothing after gc: ${detail}`);
+    else assert.ok(m.retained - L[name].retained < 1, `${name} keeps nothing after gc that Legacy does not: ${detail}`);
+  }
   assert.ok((spd.allocated - stop.allocated) - (L.spd.allocated - L.stop.allocated) < ONE_OBJECT, `Legacy's walk, nothing more: ${detail}`);
 });
 

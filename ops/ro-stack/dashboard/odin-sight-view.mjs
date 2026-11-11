@@ -65,6 +65,7 @@ export function createOdinSightView({monsterOf, imageOf, makeCanvas = defaultCan
   const motions = new Map(); // entity id -> the cue action it is playing, the entity's own setAction (EntityAction.js:130-145)
   const born = new Map(); // entity id -> when the body now holding that id came in; Legacy keeps this in the object itself (Entity.js:393-397)
   const slots = [], slotOf = new Map(); // entity's identity -> its place in slots
+  const slotY = []; // the row a slot's entity stood on when last seen: the store's row is the same object every frame (odin-entities values)
   const here = new Map(); // only while rebuilding: identity -> this frame's copy
   let framesSinceSort = 0, moved = false, shadow = null, mark = null, present = null; // present: the last drawn frame's entities
   const posed = new Map(), stills = new Map(); // entity id -> the state pose taken (its n); the stop it is held at ([n, t, at])
@@ -91,7 +92,7 @@ export function createOdinSightView({monsterOf, imageOf, makeCanvas = defaultCan
   }
   function sortSlots() {
     slots.sort(farFirst);
-    for (let i = 0; i < slots.length; i += 1) slotOf.set(slots[i].identity, i);
+    for (let i = 0; i < slots.length; i += 1) { slotOf.set(slots[i].identity, i); slotY[i] = slots[i].y; }
     framesSinceSort = 0; moved = false;
   }
   // An arrival or departure sorts at once; a change of row at most every third frame, in place (EntityManager.js:437-442). Legacy also sorts a still scene:
@@ -103,8 +104,8 @@ export function createOdinSightView({monsterOf, imageOf, makeCanvas = defaultCan
     for (let i = 0; i < entities.length; i += 1) {
       const entity = entities[i], slot = slotOf.get(entity.identity);
       if (slot === undefined) { dirty = true; break; }
-      if (slots[slot].y !== entity.y) moved = true;
-      slots[slot] = entity;
+      if (slotY[slot] !== entity.y) moved = true;
+      slots[slot] = entity; slotY[slot] = entity.y;
     }
     if (dirty) {
       // Legacy's own list, not a new one: who left is taken out, who came in goes last (EntityManager.js:157-161), so a tie stays where the last sort left it.
