@@ -11,6 +11,7 @@ import { dirname, join, resolve } from 'node:path';
 import test from 'node:test';
 import { createOdinSightLink } from '../ops/ro-stack/dashboard/odin-sight-link.mjs';
 import { createEntityStore } from '../ops/ro-stack/dashboard/odin-entities.js';
+import { createTimeline } from '../ops/ro-stack/dashboard/rift-viewer/rift-core.js';
 import { clockNow } from '../ops/ro-stack/dashboard/odin-rbl-adapter.mjs';
 
 const DASH = resolve(import.meta.dirname, '../ops/ro-stack/dashboard');
@@ -105,6 +106,20 @@ test('(B) cells that fail to load: the map walks all-walkable, and the eye\'s di
   let self = null;
   for (let t = 1400; t <= 3500; t += 50) { l.tick(t); self = l.view(t).entities.find(e => e.id === 10); }
   assert.deepEqual([self.x, self.y], [104, 100]);
+});
+
+test('(A) the timeline\'s store walks on the open eye\'s cells, and each frame moves their window with the hero', () => {
+  const focused = [];
+  let windows = 0;
+  const cells = { focus: (map, x, y) => focused.push([map, Math.round(x)]), gat: () => { windows++; return null; } };
+  const timeline = createTimeline({ cells, delayMs: 0 });
+  timeline.ingest(frameOf('base', { ss: 0, map: 'prt_fild08', self: unit(10, 'pc', 100, 100), why: 'OPEN' }), 1000);
+  timeline.ingest(frameOf('ev', { ss: 1, ev: [{ e: 'mv', at: 1000, id: 10, fx: 100, fy: 100, tx: 110, ty: 100, t0: 1000 }] }), 1000);
+  for (let t = 1000; t <= 3000; t += 100) timeline.view(t);
+  assert.ok(windows > 0, 'Legacy PathFinding.setGat took the cells\' window');
+  const xs = focused.map(([, x]) => x);
+  assert.deepEqual([focused[0][0], xs[0]], ['prt_fild08', 100], 'the base names the map where the hero is');
+  assert.ok(xs.at(-1) >= 108, `the window follows the walking hero: ${xs.join(' ')}`);
 });
 
 test('(A) a base held while the eye opens asks for its map when the hold is let go, not at a frame', () => {

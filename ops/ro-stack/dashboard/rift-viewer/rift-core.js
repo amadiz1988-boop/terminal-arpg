@@ -48,6 +48,9 @@ export function createTimeline({ delayMs = 300, maxQueued = 4096, serverClock = 
       epoch = frame.epoch; cid = frame.cid; ss = 0; blocked = false;
       pending = [{ at: frame.ts, frame }];
       cues = []; ready = [];
+      // G8L-211 P1: a base names the map; its cells are asked for as it arrives, never by a frame (a frame does no network work; the
+      // store's focus in a frame only moves the window over the same map).
+      cells?.focus(frame.map, frame.self.x, frame.self.y);
     } else {
       if (blocked || frame.epoch !== epoch || frame.cid !== cid || frame.ss <= ss) return false;
       if (frame.ss !== ss + 1) { blocked = true; return false; }
