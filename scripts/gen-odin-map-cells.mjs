@@ -120,7 +120,7 @@ export async function selectMaps(nativeRoot, merged) {
   const savedPointSources = await Promise.all(['npc/kafras/kafras.txt', 'npc/re/kafras/kafras.txt']
     .map(async (path) => ({ path, text: await nativeText(path) })));
   const projection = buildPlayerWorldMapProjection({ mapInfo, catalog, mapCache, graph, townFlagMaps, mapNames, sourceIndex, savedPointSources });
-  return [...projection.rows.keys()].sort(); // map ids are plain ASCII strings: code-unit order
+  return [...projection.rows.keys()].sort((a, b) => (a < b ? -1 : 1)); // map ids are unique: no equal case
 }
 
 export function buildOutputs(merged, sources, maps) {
