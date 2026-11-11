@@ -59,7 +59,7 @@ const mutants = [
   ['uniform-kind-ignored', loader, 'if (kind < STORED) codes.fill(kind);', 'if (kind < STORED) codes.fill(0);', '^\\(b2'],
   ['http-status-ignored', loader, '!response.ok || ', '', '^\\(c4'],
   ['content-length-ignored', loader, " || Number(response.headers.get('Content-Length')) > LIMITS.packBytes", '', '^\\(c4'],
-  ['late-bytes-kept', loader, "if (!current()) return;\n        const next = readPack(raw);", 'const next = readPack(raw);', '^\\(c5'],
+  ['late-bytes-kept', loader, "if (!current()) return;\n        const next = readPack(raw);", 'const next = readPack(raw);', '^\\(c(5|10)'],
   ['late-error-kept', loader, 'if (current()) fail(name', 'if (true) fail(name', '^\\(c(5|6)'],
   ['blocks-not-prechecked', loader, 'for (let by = 0; by < next.blocksY; by++) for (let bx = 0; bx < next.blocksX; bx++) readBlock(next, bx, by);', '', '^\\(c4'],
   ['stale-snapshot-after-load', loader, "pack = next; status = 'ready'; snapshot = null; snapshotKey = '';", "pack = next; status = 'ready';", '^\\(c2'],
@@ -90,7 +90,7 @@ const mutants = [
   ['parse-zero-height', gen, ' || height <= 0 || length <= 0', ' || length <= 0', '^\\(d8'],
   ['parse-zero-length', gen, ' || length <= 0 || end > bytes.length', ' || end > bytes.length', '^\\(d8'],
   ['parse-past-end', gen, ' || end > bytes.length) throw', ') throw', '^\\(d8'],
-  ['pin-unchecked', gen, 'if (actual !== pin.sha256) throw', 'if (false) throw', '^\\(d3'],
+  ['pin-unchecked', gen, 'if (pinned && actual !== pin.sha256) throw', 'if (pinned && false) throw', '^\\(d3'],
   ['import-pinned-by-bytes', gen, "pin.pin === 'file' ? sha256(bytes) : decodedDigest(maps)", 'sha256(bytes)', '^\\(d1'],
   ['last-cache-wins', gen, 'if (!merged.has(map.name)) merged.set', 'merged.set', '^\\(d9'],
   ['cells-size-unchecked', gen, 'if (cells.length !== entry.width * entry.height) throw', 'if (false) throw', '^\\(d6'],
@@ -108,7 +108,7 @@ const mutants = [
   ['check-missing-unnoticed', gen, 'if (!present.includes(name) || !readFileSync', 'if (!readFileSync', '^\\(d2'],
   ['check-bytes-unchecked', gen, ' || !readFileSync(join(out, name)).equals(bytes)) drift.push(name);', ') drift.push(name);', '^\\(d2'],
   ['check-extra-unnoticed', gen, 'for (const name of present) if (!files.has(name)) drift.push(', 'for (const name of present) if (false) drift.push(', '^\\(d2'],
-  ['check-drift-ignored', gen, 'if (drift.length) throw', 'if (false) throw', '^\\(d2'],
+  ['check-drift-ignored', gen, 'if (drift.length) throw Error(`STALE', 'if (false) throw Error(`STALE', '^\\(d2'],
   ['write-keeps-stale', gen, "if (name.endsWith('.bin')) rmSync", 'if (false) rmSync', '^\\(d10'],
   ['arg-index-gt0', gen, 'return i >= 0 ? argv[i + 1] : undefined;', 'return i > 0 ? argv[i + 1] : undefined;', '^\\(d12'],
   ['present-exists', gen, 'existsSync(out) ? readdirSync(out) : []', 'readdirSync(out)', '^\\(d13'],
@@ -140,6 +140,6 @@ for (const [name, target, from, to, pattern] of mutants) test(`odin-map-cells mu
   assert.ok(output.includes(`MUTATION_APPLIED:${name}`), output.slice(-4000));
   assert.ok(!output.includes('MUTATION_ANCHOR_INVALID'), output.slice(-4000));
   assert.doesNotMatch(output, /testTimeoutFailure/);
-  // A forged table that slips past readPack makes gat() itself throw MAP_CELLS_BLOCK: walking would break, so that kills too.
-  assert.match(output, /ERR_ASSERTION|AssertionError|Error: MAP_CELLS_BLOCK/);
+  // A forged table that slips past readPack, or a window past the map's edge, makes gat() itself throw: walking would break, so that kills too.
+  assert.match(output, /ERR_ASSERTION|AssertionError|Error: MAP_CELLS_BLOCK|RangeError: (Invalid typed array length|Offset is outside the bounds)/);
 });

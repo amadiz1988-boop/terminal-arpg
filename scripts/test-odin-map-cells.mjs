@@ -306,6 +306,17 @@ test('(c10) eye closes while the body is still arriving: reading stops, body can
   assert.equal(cells.gat(), null);
 });
 
+test('(c10) eye closes just as the body ends: the finished bytes are dropped', { timeout: 10000 }, async () => {
+  const pack = packBytes('prt_fild08'), parts = sliced(pack, 4096), last = Math.ceil(pack.length / 4096), diagnostics = [];
+  let cells = null;
+  const meter = countingBody(parts, (i) => { if (i === last) cells.close(); });
+  cells = createOdinMapCells({ fetch: () => Promise.resolve(new Response(meter.body)), diagnose: (d) => diagnostics.push(d) });
+  cells.focus('prt_fild08', 50, 50); await cells.settled();
+  assert.equal(meter.pulled, pack.length, 'every byte arrived before the close');
+  assert.deepEqual([cells.state().status, cells.state().bytes, cells.state().packBytes, diagnostics.length], ['closed', 0, 0, 0]);
+  assert.equal(cells.gat(), null);
+});
+
 test('(c7) eye closes after loading: everything released; reopening fetches again', { timeout: 10000 }, async () => {
   const calls = [];
   const cells = createOdinMapCells({ fetch: fileFetch(packs, calls) });
