@@ -65,7 +65,9 @@ export function createOdinSightView({monsterOf, imageOf, makeCanvas = defaultCan
   const motions = new Map(); // entity id -> the cue action it is playing, the entity's own setAction (EntityAction.js:130-145)
   const born = new Map(); // entity id -> when the body now holding that id came in; Legacy keeps this in the object itself (Entity.js:393-397)
   const slots = [], slotOf = new Map(); // entity's identity -> its place in slots
-  const slotY = []; // the row a slot's entity stood on when last seen: the store's row is the same object every frame (odin-entities values)
+  // The row each slot's entity stood on at the last sort: the store's row is the same object every frame (odin-entities values), so the
+  // y to compare with is kept here. moved latches until the next sort, which takes them all again, so a frame need not.
+  const slotY = [];
   const here = new Map(); // only while rebuilding: identity -> this frame's copy
   let framesSinceSort = 0, moved = false, shadow = null, mark = null, present = null; // present: the last drawn frame's entities
   const posed = new Map(), stills = new Map(); // entity id -> the state pose taken (its n); the stop it is held at ([n, t, at])
@@ -105,7 +107,7 @@ export function createOdinSightView({monsterOf, imageOf, makeCanvas = defaultCan
       const entity = entities[i], slot = slotOf.get(entity.identity);
       if (slot === undefined) { dirty = true; break; }
       if (slotY[slot] !== entity.y) moved = true;
-      slots[slot] = entity; slotY[slot] = entity.y;
+      slots[slot] = entity;
     }
     if (dirty) {
       // Legacy's own list, not a new one: who left is taken out, who came in goes last (EntityManager.js:157-161), so a tie stays where the last sort left it.

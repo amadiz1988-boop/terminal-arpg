@@ -264,7 +264,7 @@ const NODE_MUTANTS = [
   ['order: y not watched', VIEW, `      if (slotY[slot] !== entity.y) moved = true;\n`, ``],
   ['order: x watched instead', VIEW, `if (slotY[slot] !== entity.y) moved = true;`, `if (slots[slot].x !== entity.x) moved = true;`],
   ['order: y always moved', VIEW, `if (slotY[slot] !== entity.y) moved = true;`, `moved = true;`],
-  ['order: stale records', VIEW, `slots[slot] = entity; slotY[slot] = entity.y;`, `slotY[slot] = entity.y;`],
+  ['order: stale records', VIEW, `      slots[slot] = entity;\n`, ``],
   ['order: frames not counted', VIEW, `    framesSinceSort += 1;\n`, ``],
   ['order: sorted each frame it moved', VIEW, `else if (moved && framesSinceSort >= SORT_EVERY_FRAMES) sortSlots();`, `else if (moved) sortSlots();`],
   ['order: sorted still', VIEW, `else if (moved && framesSinceSort >= SORT_EVERY_FRAMES) sortSlots();`, `else if (framesSinceSort >= SORT_EVERY_FRAMES) sortSlots();`],

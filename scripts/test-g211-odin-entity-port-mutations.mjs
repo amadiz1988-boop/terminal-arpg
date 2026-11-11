@@ -221,7 +221,6 @@ export const MUTANTS = [
   ['r2.a0.update-has', A0, 'if(actor.update && !actor.update(NO_STATE))', 'if(false && !actor.update(NO_STATE))', 'QP'],
   ['r2.a0.update-neg', A0, 'if(actor.update && !actor.update(NO_STATE))', 'if(actor.update && actor.update(NO_STATE))', 'QP'],
   ['r2.view.slotY-moved', V, 'if (slotY[slot] !== entity.y) moved = true;', 'if (false) moved = true;', 'VLTIQP'],
-  ['r2.view.slotY-write', V, 'slots[slot] = entity; slotY[slot] = entity.y;', 'slots[slot] = entity;', 'VLTIQP'],
   ['r2.view.slotY-sort', V, '{ slotOf.set(slots[i].identity, i); slotY[i] = slots[i].y; }', '{ slotOf.set(slots[i].identity, i); }', 'VLTIQP'],
   ['r2.view.slotY-read', V, 'if (slotY[slot] !== entity.y) moved = true;', 'if (slots[slot].y !== entity.y) moved = true;', 'VLTIQP'],
   // PR #618 review (E:/codex-task-data/g211-pr618-review/mut/mutants.mjs), the review's killing suite first; R2 re-anchored own.*, step.active, values.*

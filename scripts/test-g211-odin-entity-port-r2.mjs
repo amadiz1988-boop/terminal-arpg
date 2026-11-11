@@ -261,6 +261,20 @@ test('(r2-rows) each entity has one row for every frame, rewritten in place; the
   store.reset();
   assert.deepEqual(store.values(2600), []);
 });
+test('(r2-rows) one leaves and another comes between two frames: as many rows as before, but a new list with the newcomer in it', () => {
+  const store = createEntityStore();
+  store.base({ map: 'm', ts: 1000, self: unit(SELF, 'pc', 10, 10) });
+  store.apply({ e: 'in', at: 1000, ...unit(2, 'mob', 12, 10) });
+  const before = store.values(1100);
+  store.apply({ e: 'out', at: 1150, id: 2, why: 2 });
+  store.apply({ e: 'in', at: 1150, ...unit(3, 'mob', 14, 10) });
+  const after = store.values(1200);
+  assert.equal(after.length, before.length);
+  assert.notEqual(after, before, 'not the last list');
+  assert.deepEqual(after.map(row => row.id), [SELF, 3]);
+  assert.equal(after[1].identity, store.get(3));
+  assert.deepEqual(before.map(row => row.id), [SELF, 2], 'the kept list still holds the frame it was');
+});
 
 // MAJOR-2 measured (scripts/fixtures/odin-store-values-alloc.mjs, the review's tools/values-alloc.mjs method: values alone, a young space no
 // window fills, every frame's list kept). Main 7506707a at 50 entities: 30350 B allocated per frame (default), 34660 (--max-opt=1), 14370
