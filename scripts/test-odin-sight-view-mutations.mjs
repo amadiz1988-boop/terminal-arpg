@@ -271,7 +271,7 @@ const NODE_MUTANTS = [
   ['order: never again', VIEW, ` else if (moved && framesSinceSort >= SORT_EVERY_FRAMES) sortSlots();`, ``],
   ['order: period', VIEW, `const SORT_EVERY_FRAMES = 3;`, `const SORT_EVERY_FRAMES = 4;`],
   ['order: comparison off by one', VIEW, `framesSinceSort >= SORT_EVERY_FRAMES`, `framesSinceSort > SORT_EVERY_FRAMES`],
-  ['order: places not kept', VIEW, `    for (let i = 0; i < slots.length; i += 1) slotOf.set(slots[i].identity, i);\n`, ``],
+  ['order: places not kept', VIEW, `{ slotOf.set(slots[i].identity, i); slotY[i] = slots[i].y; }`, `{ slotY[i] = slots[i].y; }`],
   ['order: frame count not reset', VIEW, `framesSinceSort = 0; moved = false;`, `moved = false;`],
   ['order: moved not reset', VIEW, `framesSinceSort = 0; moved = false;`, `framesSinceSort = 0;`],
   ['order: old slots kept', VIEW, `      slots.length = kept;\n`, ``],
