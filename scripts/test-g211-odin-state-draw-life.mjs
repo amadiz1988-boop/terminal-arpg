@@ -112,6 +112,20 @@ test('a stop of a held effect the engine had already ended is not counted as sto
   live.ev({ e: 'opt', id: 20, body: 0, health: 0, effect: 0 });
   live.tick(16100);
   assert.deepEqual([live.states.diagnostics().stopped, live.states.diagnostics().held], [1, 0], 'one the engine did stop is counted');
+  for (const why of [1, 4]) {
+    const gone = lane({ eye: { ...fakeEye(), stop: () => 0 } });
+    gone.base(); gone.ev(gone.unit(20, 'mob', { lv: 99 }));
+    gone.tick(16200);
+    gone.ev({ e: 'out', id: 20, why });
+    gone.tick(16300);
+    assert.deepEqual([gone.states.diagnostics().stopped, gone.states.diagnostics().held], [0, 0], `out why ${why}: the ownerless loop is forgotten, a no-op stop not counted`);
+    const kept = lane();
+    kept.base(); kept.ev(kept.unit(20, 'mob', { lv: 99 }));
+    kept.tick(16200);
+    kept.ev({ e: 'out', id: 20, why });
+    kept.tick(16300);
+    assert.deepEqual([kept.states.diagnostics().stopped, kept.states.diagnostics().held], [1, 0], `out why ${why}: a real stop is counted`);
+  }
 });
 
 // A hidden tab or a layout of 0 x 0 is a paused eye (odin-eye.js frame -> pause): like a closed one, it plays no state sound and withdraws
