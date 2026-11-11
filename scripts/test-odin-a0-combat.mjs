@@ -146,7 +146,13 @@ for(const [x,y,body,head,second] of [[1,1,4,1,5],[1,0,5,1,6],[1,-1,6,1,7],[0,1,4
     const skill=await actorCase(fullLook,place);skill.send({skl:19,lv:1});skill.draw(1300);
     // D31 (b): a skill cue is onEntityUseSkillToAttack:1547-1741, which turns no head: IDLE draws Legacy's headDir frame, 0 (was `head`).
     assert.equal(skill.draw(1801).frame,skill.legacy.hero.headDir,'IDLE draws the headDir frame, RBL EntityRender.js:949-958');
-    assert.equal(skill.legacy.hero.headDir,0,'no skill turn');assert.ok(head>=0);skill.hero.destroy();
+    assert.equal(skill.legacy.hero.headDir,0,'no skill turn');skill.hero.destroy();
+    // The head an attack's lookTo leaves (onEntityAction :695,700) is what IDLE draws (EntityRender.js:949-958): after the swing a re-entry
+    // of the hero (set() IDLE from st 0, excerpts.js:44; no headDir key, so the head stays) shows it.
+    const look=await actorCase(fullLook,place);look.send();look.draw(1300);
+    const again={e:'in',at:2000,...sightUnit(1,'pc',10,10,{cls:fullLook.job})};look.sight.event(again);look.legacy.event(again);
+    const idle=look.draw(2001);assert.deepEqual([idle.action,look.legacy.hero.headDir],[0,head],'Legacy IDLE with the attack\'s head turn');
+    assert.equal(idle.frame,head,'IDLE draws the headDir frame');look.hero.destroy();
   });
 
 test('F40 ATTACK_ACT body direction follows the Legacy lookTo state machine over every 3-hit turn',async () => {

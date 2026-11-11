@@ -49,7 +49,8 @@ const mutations={
   // REVIEW MAJOR-4
   'static-import':[view,"import { emptyOdinScene","import './odin-a0-combat.mjs';\nimport { emptyOdinScene"],
   // REVIEW R2-MAJOR-1 self skill guard: onEntityUseSkill :1473-1476 (skill), onEntityAction :695-700 has none (plain attack)
-  'self-skill-guard':[legacy,'if (srcEntity && dstEntity !== srcEntity) {','if (srcEntity) {'],
+  // G8L-211 P1: a skill cue turns no one (onEntityUseSkillToAttack:1547-1741); the mutant turns the caster toward another target.
+  'self-skill-guard':[entities,lines('    setLocalClock(cue.t);','    const action = this.weapon?.skill;'),lines('    setLocalClock(cue.t);','    if (target && target !== this) this.lookTo(target.position[0], target.position[1]);','    const action = this.weapon?.skill;')],
   'self-skill-guard-all':[legacy,lines(tabs(3)+'if (dstEntity) {',tabs(4)+'srcEntity.lookTo('),lines(tabs(3)+'if (dstEntity && dstEntity !== srcEntity) {',tabs(4)+'srcEntity.lookTo(')],
   'close-import':[view,'serial===heroOpen?value?.refresh?.():false','value?.refresh?.()'],
   // A cue accepted before the module arrived reaches the hero entity whether or not A0 is there.
