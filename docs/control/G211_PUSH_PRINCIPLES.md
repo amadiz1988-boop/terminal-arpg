@@ -66,5 +66,6 @@
 
 ## 十、roBrowser 連線重寫定案（2026-10-17 01:07）
 使用者 2026-10-17 01:07 定案：Web 推送全面照 roBrowser 連線方式改寫；只學設計、自己重寫，不可複製程式碼（GPL v3）。新功能與本重構一律對照下列規格。
+- 例外：奧丁之眼實體走路／動作／面向依 11/11 使用者裁定移植 roBrowserLegacy（DECISIONS 11/11 10:20；使用者接受 GPL-3），保留出處與 THIRD_PARTY_NOTICES；其餘範圍仍只參考設計。
 - 規格＋測試計畫：[G211_ROBROWSER_SPEC.md](./G211_ROBROWSER_SPEC.md)
 - 研究報告：[G211_ROBROWSER_REPORT.md](./G211_ROBROWSER_REPORT.md)

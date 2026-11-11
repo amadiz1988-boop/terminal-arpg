@@ -612,3 +612,50 @@ test('(a0) the look arms Legacy DB: a sword swings ATTACK2, a sliced fist plays 
     else assert.equal(armed, Object.getPrototypeOf(self).weapon, 'never armed: the Legacy field as set() left it');
   }
 });
+
+// R1 item 3 (D31 b): the hero's facing is decided by its own sight entity alone, at the eye's public draw (odin-combat-view draw): A0 is
+// handed that entity and draws its direction; with no A0 the showcase pose carries it. Expected: Legacy's hero direction at the same time.
+test('(face) the eye draws the hero facing its walk, then the monster it hits: A0 and the showcase show Legacy\'s hero direction every frame', async () => {
+  const { createOdinCombatView } = await import('../ops/ro-stack/dashboard/odin-combat-view.mjs');
+  const w = world();
+  w.base(unit(SELF, 'pc', 10, 10, { dir: 0 }));
+  w.event({ e: 'in', at: 1000, ...unit(2, 'mob', 14, 13, { spd: 200 }) });
+  const cadence = {};
+  // The world's own oracle draws ACT_VIEW: A0's cadence is the same act, so calcAnimation sees one act on both sides.
+  for (let action = 0; action < 13; action++) for (let dir = 0; dir < 8; dir++) cadence[action * 8 + dir] = { count: ACT_VIEW[0], intervalMs: ACT_VIEW[1] };
+  const actorDirs = [], poses = [];
+  const heroOptions = { lookOf: () => Array(12).fill(0), prepare: async () => ({ loader: {}, cadence, profile: null, dispose() {} }),
+    createActor: () => ({ prepare: async () => {}, draw: args => { actorDirs.push(args.dir); return true; }, destroy() {} }) };
+  const view = options => createOdinCombatView({ timeline: { subscribe: () => () => {}, offset: () => 0 },
+    identity: () => ({ charId: 7, heroId: SELF, session: 's' }), now: () => 1000, loadMonsters: async () => ({ monsters: {} }),
+    loadImage: async () => null, makeCanvas: () => ({ getContext: () => null }), sight: t => ({ entities: w.store.values(t), selfId: SELF, at: t }), ...options });
+  const a0 = view({ heroOptions, loadHero: () => import('../ops/ro-stack/dashboard/odin-a0-combat.mjs') }), showcase = view({});
+  a0.setActive(true); showcase.setActive(true);
+  for (let i = 0; i < 5; i++) await new Promise(resolve => setTimeout(resolve, 0));
+  const ctx = { save() {}, restore() {}, drawImage() {}, globalAlpha: 1, imageSmoothingEnabled: false };
+  const seen = new Map();
+  function drawFrames(from, to) {
+    for (let at = from; at <= to; at += 50) {
+      w.frame(at);
+      const legacy = w.L.EntityManager.get(SELF).direction;
+      actorDirs.length = 0; poses.length = 0;
+      a0.draw(ctx, at, () => {}, { pxPerCell: 35, feet: 80 });
+      showcase.draw(ctx, at, (c, t, pose) => poses.push(pose), { pxPerCell: 35, feet: 80 });
+      assert.deepEqual(actorDirs, [legacy], `A0 draws Legacy's hero direction at ${at}`);
+      assert.equal(poses.length, 1, `the showcase draws once at ${at}`);
+      assert.equal(poses[0].entity.direction, legacy, `the showcase pose faces as Legacy's hero at ${at}`);
+      seen.set(at, legacy);
+    }
+  }
+  const stood = w.L.EntityManager.get(SELF).direction;
+  w.event({ e: 'mv', at: 1100, id: SELF, fx: 10, fy: 10, tx: 6, ty: 10, t0: 1100 });
+  drawFrames(1100, 2200);
+  const hurts = w.act(2250, { s: SELF, t: 2, sk: 'pc', tk: 'mob', amo: 500, dmg: 10 });
+  drawFrames(2250, 2400);
+  for (const cue of hurts) w.hurt(cue);
+  drawFrames(2450, 2800);
+  // Each phase turned the hero (Legacy's own numbers, read back above): the walk off its standing facing, the attack off the walk's.
+  assert.notEqual(seen.get(1300), stood, 'the walk turned the hero');
+  assert.notEqual(seen.get(2800), seen.get(2200), 'the attack turned the hero again, toward the monster');
+  a0.setActive(false); showcase.setActive(false);
+});

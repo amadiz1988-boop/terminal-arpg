@@ -14,9 +14,12 @@ const mutants = [
   ['death loses 200 ms sync', actors, 'entity.deathSyncAt + 200', 'entity.deathSyncAt'],
   ['PC corpse expires', actors, "entity.kd === 'pc' ? Infinity", "entity.kd === 'pc' ? event.at + 5000"],
   ['GID cleanup deletes replacement', actors, 'if (active.get(entity.id) === entity) active.delete(entity.id);', 'active.delete(entity.id);'],
-  ['mob fast-forward cap lost', actors, "entity.kd === 'mob' ? Math.max(t0, at - entity.spd) : t0", 't0'],
-  ['movement loses server start', actors, 'clamp((at - w.t0) / duration)', 'clamp((at - w.t0 - 100) / duration)'],
-  ['stop uses wrong cell', actors, 'entity.x = event.x; entity.y = event.y;', 'entity.x = event.y; entity.y = event.x;'],
+  // R1: the walk itself is Legacy's (vendor EntityWalk.js); these three rows mutate the adapter judgment that feeds it.
+  // Mob cap (EntityWalk.js:243-252 isPlayerLike) keys on objecttype: a mob seen as a PC fast-forwards a whole path.
+  ['mob fast-forward cap lost', actors, "const objecttype = kd => kd === 'pc' ?", 'const objecttype = kd => true ?'],
+  ['movement loses server start', actors, 'if (walking) { pkt.moveStartTime = t0;', 'if (walking) { pkt.moveStartTime = 0;'],
+  ['stop uses wrong cell', actors, 'legacy(onEntityStopMove, { AID: entity.id, xPos: event.x, yPos: event.y });',
+    'legacy(onEntityStopMove, { AID: entity.id, xPos: event.y, yPos: event.x });'],
   ['no pending act cues', actors, "return [cue('motion', plan.motion), ...plan.hits.map(hit => cue('hit', hit)),", "return [...plan.hits.map(hit => cue('hit', hit)),"],
   ['lose last-hit death synchronization', actors, 'target.deathSyncAt = Math.max(target.deathSyncAt ?? 0, event.at + plan.lastHitDelay);', 'target.deathSyncAt = 0;'],
   ['duplicate lane frames admitted', core, 'frame.ss <= ss', 'frame.ss < ss'],
