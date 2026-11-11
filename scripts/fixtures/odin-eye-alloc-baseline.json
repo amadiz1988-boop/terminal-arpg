@@ -663,8 +663,8 @@
         "odin-combat-view.mjs#imageFor#Call:then": 2,
         "odin-combat-view.mjs#imageFor#Closure": 3,
         "odin-combat-view.mjs#imageFor#ObjectLiteral": 1,
-        "odin-combat-view.mjs#paintHero#ObjectLiteral": 1,
-        "odin-combat-view.mjs#paintHero#Spread": 1,
+        "odin-combat-view.mjs#paintHero#ObjectLiteral": 2,
+        "odin-combat-view.mjs#paintHero#Spread": 2,
         "odin-combat-view.mjs#syncIdentity#ArrayLiteral": 1,
         "odin-combat-view.mjs#syncIdentity#Call:stringify": 1,
         "odin-eye-damage.js#damageMask#Call:toFixed": 2,
@@ -770,7 +770,7 @@
         "odin-sight-view.mjs#pose#ObjectLiteral": 3,
         "odin-sight-view.mjs#skillStep#ObjectLiteral": 1
       },
-      "bytes": 13600
+      "bytes": 13712
     },
     "S-S.frame": {
       "counts": {
@@ -1193,8 +1193,8 @@
         "odin-ground.js#project#Closure": 1,
         "odin-ground.js#project#ObjectLiteral": 1,
         "odin-eye.js#revealRadius#Closure": 1,
-        "odin-combat-view.mjs#paintHero#ObjectLiteral": 1,
-        "odin-combat-view.mjs#paintHero#Spread": 1,
+        "odin-combat-view.mjs#paintHero#ObjectLiteral": 2,
+        "odin-combat-view.mjs#paintHero#Spread": 2,
         "odin-sight-view.mjs#applyTurns#Closure": 2,
         "odin-sight-view.mjs#applyTurns#ForOf": 1,
         "odin-sight-view.mjs#askSkillTables#Closure": 1,
@@ -1623,6 +1623,27 @@
       "to": 1,
       "reason": "PR #610 R1 on top of #607 R3: MINOR 1 FX hold copied once per hit (getter memo, S-H.dispatch WeakSet.add 2->3, +200 B); syncSight, sightEntity, answerSight, holdOf, keepDamage added to the scan (new base map token, one hold per entity, one kept copy per hit, none per target per frame); new S-S scenario with sight entities",
       "date": "2026-11-10"
+    },
+    {
+      "key": "S-L:bytes",
+      "from": 13600,
+      "to": 13712,
+      "reason": "PR #618 G8L-211 P1: paintHero hands the sight-entity fallback a pose object of its own each frame, as the schematic branch does (review-r2 'the fallback gets values of its own'); S-L bytes 13712 stay under main's 13888",
+      "date": "2026-11-11"
+    },
+    {
+      "key": "S-L:odin-combat-view.mjs#paintHero#ObjectLiteral",
+      "from": 1,
+      "to": 2,
+      "reason": "PR #618 G8L-211 P1: paintHero hands the sight-entity fallback a pose object of its own each frame, as the schematic branch does (review-r2 'the fallback gets values of its own'); S-L bytes 13712 stay under main's 13888",
+      "date": "2026-11-11"
+    },
+    {
+      "key": "S-L:odin-combat-view.mjs#paintHero#Spread",
+      "from": 1,
+      "to": 2,
+      "reason": "PR #618 G8L-211 P1: paintHero hands the sight-entity fallback a pose object of its own each frame, as the schematic branch does (review-r2 'the fallback gets values of its own'); S-L bytes 13712 stay under main's 13888",
+      "date": "2026-11-11"
     }
   ]
 }
