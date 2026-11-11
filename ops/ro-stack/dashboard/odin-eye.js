@@ -784,6 +784,8 @@
       onCombatCue: cue => { try { if (st.opened && visible() && !st.destroyed) fx?.onCue(cue); } catch (error) { fxFault(fx.cueFailed, error); } },
       effect: (id, entity, tick = now(), related = false, last) => placeEffect(fx, id, entity, tick, related, last),
       stop: token => fx?.stop(token) ?? 0,
+      // S16-B: a state sound (EntityState.js Sound.playPosition) takes the FX sound outlet; fxEra changes whenever every held effect has ended (clear / free).
+      sound: (file, entity, tick = now()) => { if (st.opened && visible() && !st.destroyed) options.playEffect?.(file, tick, () => st.opened && visible(), view => options.soundCell?.(entity, view) || null); }, fxEra: () => fx?.era() ?? 0,
       fxStats: () => fx?.stats() ?? { enabled: false, active: 0, dropped: 0 },
       state: () => ({ open: st.opened || st.wanted, phase: st.closeAt !== null ? 'closing' : st.opened ? 'open' : 'closed', running: st.frame !== null, observing: st.observer !== null, revealRatio: st.field?.revealRatio ?? 0, taken: st.taken.length, frames: st.frames }),
       field: () => st.field,

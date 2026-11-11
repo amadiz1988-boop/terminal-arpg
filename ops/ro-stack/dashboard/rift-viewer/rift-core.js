@@ -11,7 +11,8 @@ export function applySightEvent(store, event) {
 
 // Pure playback driver. W-SIGHT-3 calls view/due from its existing render pass;
 // the timestamps, lane order and entity identities here are shared by picture and LOG.
-export function createTimeline({ delayMs = 300, maxQueued = 4096, serverClock = createServerClock() } = {}) {
+// states (S16-B, odin-sight-states.mjs): told of every event the store applied, in the same advance; absent, nothing changes.
+export function createTimeline({ delayMs = 300, maxQueued = 4096, serverClock = createServerClock(), states = null } = {}) {
   maxQueued = Number.isSafeInteger(maxQueued) && maxQueued > 0 ? Math.min(maxQueued, 4096) : 4096;
   const store = createEntityStore();
   let epoch = null, cid = null, ss = -1, blocked = true;
@@ -85,6 +86,7 @@ export function createTimeline({ delayMs = 300, maxQueued = 4096, serverClock = 
         }
         cues.push(...applySightEvent(store, item.event));
       }
+      states?.apply(item.event, store, item.frame);
       if (overBudget()) break;
     }
     cues.sort((a, b) => a.t - b.t);

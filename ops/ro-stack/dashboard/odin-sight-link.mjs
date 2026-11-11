@@ -3,7 +3,8 @@
 // Closing is local first, then one off to Native. Legacy has no eye; the push -> handler shape follows its Engine/MapEngine/Entity.js (:293, :416).
 import { commandOutcome } from './command-outcome.mjs';
 import { commandAdmissionRefused, commandPath, requestCommandJson } from './command-post.mjs';
-import { CLOSED_VIEW, createSightSession } from './rift-viewer/rift-core.js';
+import { CLOSED_VIEW, createSightSession, createTimeline } from './rift-viewer/rift-core.js';
+import { createSightStates } from './odin-sight-states.mjs';
 import { stateFetch } from './state-write.mjs';
 
 // conf/persistent_agent_commands.json:44 admits 2 odin_eye per second per character.
@@ -20,8 +21,9 @@ const RATE_LIMITED = 'ODIN_EYE_RATE_LIMITED';
 const TRACE_LIMIT = 16;
 const encoder = new TextEncoder();
 
-export function createOdinSightLink({ charId, viewerToken, ready, closeView, changed, notify, trace, commands }) {
-  let wanted = false, session = null, nativeEye = null, lossy = false;
+// eye / selfLv (S16-B): the mounted eye controller (effect, stop, sound, fxEra) and the own base level of the state push.
+export function createOdinSightLink({ charId, viewerToken, ready, closeView, changed, notify, trace, commands, eye = () => null, selfLv = () => null }) {
+  let wanted = false, session = null, nativeEye = null, lossy = false, states = null;
   let held = [], heldBytes = 0, heldItems = 0, holdTimer = null, seen = null, seenAt = null;
   let sentOn = null, lastSentAt = -Infinity, desired = false, sendTimer = null;
   // The one request the page is waiting on: an on until its base arrives, an off until its receipt.
@@ -46,11 +48,14 @@ export function createOdinSightLink({ charId, viewerToken, ready, closeView, cha
     clearHold();
     lossy = false;
     const closing = session;
+    states?.release(eye()); // S16-B: what this lane placed ends with it
+    states = null;
     session = null;
     closing?.destroy();
   }
   function buildSession() {
-    session = createSightSession({ onChange(open) {
+    states = createSightStates({ selfLv });
+    session = createSightSession({ timeline: createTimeline({ states }), onChange(open) {
       if (open) flush();
       changed();
     } });
@@ -252,6 +257,7 @@ export function createOdinSightLink({ charId, viewerToken, ready, closeView, cha
       session.due(t);
       seen = session.view(t);
       seenAt = t;
+      states.present(eye(), t, seen); // S16-B: the state cues this tick applied go to the eye in this same frame
     },
     // A blocked timeline waits for its next base (rift-core): whoever draws never gets the half scene. The frame's drawing reuses its tick's pass.
     view(t) {
@@ -259,6 +265,7 @@ export function createOdinSightLink({ charId, viewerToken, ready, closeView, cha
       return view.blocked && view.entities.length ? { ...view, entities: [], units: [] } : view;
     },
     accepting: () => session !== null,
+    stateDiagnostics: () => states?.diagnostics() ?? null,
     isOpen: () => session?.isOpen() === true,
     diagnostics: () => ({ wanted, session: session !== null, held: held.length, heldBytes, heldItems, holding: holdTimer !== null,
       sentOn, nativeEye, lossy, request: request === null ? null : { on: request.on, answered: request.answered }, attempts, reasks, ...counts, result: session?.diagnostics().result ?? null }),

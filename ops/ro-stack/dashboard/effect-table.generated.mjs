@@ -20,7 +20,7 @@ export const ODIN_EFFECT_TABLE = {
  "scope": {
   "projectSkills": 348,
   "mobSkills": 286,
-  "skillEffectCount": 336,
+  "skillEffectCount": 343,
   "evaluatedSkillEffectCount": 333,
   "extraEffects": [
    "0",
@@ -840,6 +840,54 @@ export const ODIN_EFFECT_TABLE = {
     "file": "thunderstorm",
     "wav": "effect/magician_thunderstorm",
     "attachedEntity": false
+   }
+  ],
+  "33": [
+   {
+    "type": "3D",
+    "shadowTexture": true,
+    "alphaMax": 0.5,
+    "attachedEntity": true,
+    "blendMode": 8,
+    "duration": 12200,
+    "duplicate": 8,
+    "timeBetweenDupli": 0,
+    "nbOfRotation": 8,
+    "posx": -2,
+    "rotateLate": 0.7,
+    "rotateLateDelta": -0.1,
+    "rotatePosX": 3,
+    "rotatePosY": 3,
+    "rotationClockwise": true,
+    "size": 0.4,
+    "sizeDelta": 0.15
+   },
+   {
+    "type": "3D",
+    "spriteName": "particle2",
+    "alphaMax": 0.07,
+    "alphaMaxDelta": 0.07,
+    "attachedEntity": true,
+    "blendMode": 2,
+    "red": 0,
+    "green": 1,
+    "blue": 1,
+    "duration": 12200,
+    "duplicate": 10,
+    "timeBetweenDupli": 0,
+    "nbOfRotation": 8,
+    "posx": -2,
+    "posz": 2,
+    "rotateLate": 0.7,
+    "rotateLateDelta": -0.1,
+    "rotatePosX": 3,
+    "rotatePosY": 3,
+    "rotationClockwise": true,
+    "size": 80,
+    "sizeDelta": 30
+   },
+   {
+    "wav": "effect/ef_ruwach"
    }
   ],
   "37": [
@@ -2715,6 +2763,33 @@ export const ODIN_EFFECT_TABLE = {
     "attachedEntity": true
    }
   ],
+  "200": [
+   {
+    "type": "FUNC",
+    "attachedEntity": true,
+    "func": {
+     "rblFunction": "function (Params) {\r\n\t\t\t\tthis.add(\r\n\t\t\t\t\tnew SwirlingAura(Params.Init.ownerEntity.position, 'ring_blue.tga', Params.Inst.startTick),\r\n\t\t\t\t\tParams\r\n\t\t\t\t);\r\n\t\t\t}"
+    }
+   }
+  ],
+  "201": [
+   {
+    "type": "FUNC",
+    "attachedEntity": true,
+    "func": {
+     "rblFunction": "function (Params) {\r\n\t\t\t\tthis.add(\r\n\t\t\t\t\tnew GroundAura(\r\n\t\t\t\t\t\tParams.Init.ownerEntity.position,\r\n\t\t\t\t\t\t100, // size (same as original Aura.js)\r\n\t\t\t\t\t\t15.0, // distance (same as original Aura.js)\r\n\t\t\t\t\t\t'pikapika2.bmp',\r\n\t\t\t\t\t\tParams.Inst.startTick\r\n\t\t\t\t\t),\r\n\t\t\t\t\tParams\r\n\t\t\t\t);\r\n\t\t\t}"
+    }
+   }
+  ],
+  "202": [
+   {
+    "type": "FUNC",
+    "attachedEntity": true,
+    "func": {
+     "rblFunction": "function (Params) {\r\n\t\t\t\t// Default to blue variant (flag1 = 1) unless overridden\r\n\t\t\t\tlet flag1 = 1;\r\n\r\n\t\t\t\t// Allow effect table or caller to override tint variant\r\n\t\t\t\tif (typeof Params.effect.flag1 !== 'undefined') {\r\n\t\t\t\t\tflag1 = Params.effect.flag1;\r\n\t\t\t\t} else if (Params.Inst && typeof Params.Inst.flag1 !== 'undefined') {\r\n\t\t\t\t\tflag1 = Params.Inst.flag1;\r\n\t\t\t\t}\r\n\r\n\t\t\t\tthis.add(\r\n\t\t\t\t\tnew Level99Bubble(Params.Init.ownerEntity.position, 'whitelight.tga', Params.Inst.startTick, flag1),\r\n\t\t\t\t\tParams\r\n\t\t\t\t);\r\n\t\t\t}"
+    }
+   }
+  ],
   "212": [
    {
     "type": "SPR",
@@ -2734,6 +2809,13 @@ export const ODIN_EFFECT_TABLE = {
    {
     "type": "STR",
     "file": "keeping",
+    "attachedEntity": true
+   }
+  ],
+  "215": [
+   {
+    "type": "SPR",
+    "file": "smoke",
     "attachedEntity": true
    }
   ],
@@ -5011,11 +5093,23 @@ export const ODIN_EFFECT_TABLE = {
     "angle": -315
    }
   ],
+  "426": [
+   {
+    "wav": "effect/복호격",
+    "attachedEntity": true
+   }
+  ],
   "440": [
    {
     "type": "STR",
     "file": "asum",
     "wav": "effect/아숨프티오",
+    "attachedEntity": true
+   }
+  ],
+  "444": [
+   {
+    "wav": "effect/t_효과음1",
     "attachedEntity": true
    }
   ],

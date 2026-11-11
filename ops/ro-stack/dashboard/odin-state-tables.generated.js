@@ -2,7 +2,7 @@
 // Source: roBrowserLegacy 00018f7 (ODIN_LEGACY_ROOT), scope scripts/fixtures/odin-fx-scope.json: Renderer/Entity/EntityState.js, EntityAura.js, Engine/MapEngine/Entity.js,
 // StatusEffects.js, DB/Status/*, DB/Emotions.js, Preferences/Map.js.
 // Regenerate: node scripts/generate-odin-state-tables.mjs --write   (stale check: --check)
-// Source sha256: Renderer/Entity/EntityState.js=322181894f754fe6 Renderer/Entity/EntityAura.js=9ce5cfb1b39d5f4a Engine/MapEngine/Entity.js=e85aa0cb8645f2a7 Engine/MapEngine/StatusEffects.js=06a2e1281a1910d5 DB/Status/StatusEffectTable.js=ecd8a845fec2a045 DB/Status/StatusState.js=b30628bdbad90c94 DB/Status/StatusConst.js=315365f4b00e69d3 DB/Effects/EffectConst.js=617336166f8aa247 DB/Emotions.js=64014a4551038882 Preferences/Map.js=c0dd42c7634a3fdf Renderer/Entity/Entity.js=897f04e77e113f05 Engine/MapEngine/Main.js=8b24cd5a7b16bb24 Renderer/EffectManager.js=6b9e6cb57c25bea5 scripts/fixtures/odin-fx-scope.json=d198f6f037b8d8a8
+// Source sha256: Renderer/Entity/EntityState.js=322181894f754fe6 Renderer/Entity/EntityAura.js=9ce5cfb1b39d5f4a Engine/MapEngine/Entity.js=e85aa0cb8645f2a7 Engine/MapEngine/StatusEffects.js=06a2e1281a1910d5 DB/Status/StatusEffectTable.js=ecd8a845fec2a045 DB/Status/StatusState.js=b30628bdbad90c94 DB/Status/StatusConst.js=315365f4b00e69d3 DB/Effects/EffectConst.js=617336166f8aa247 DB/Emotions.js=64014a4551038882 Preferences/Map.js=c0dd42c7634a3fdf Renderer/Entity/Entity.js=897f04e77e113f05 Engine/MapEngine/Main.js=8b24cd5a7b16bb24 Renderer/EffectManager.js=6b9e6cb57c25bea5 scripts/fixtures/odin-fx-scope.json=9d347fa6ffc3eb4b
 (() => {
   'use strict';
   const freeze = value => {
@@ -1770,6 +1770,8 @@
   "24",
   "25",
   "27",
+  "28",
+  "29",
   "100",
   "101",
   "102",
@@ -1838,9 +1840,13 @@
   "196",
   "197",
   "198",
+  "200",
+  "201",
+  "202",
   "212",
   "213",
   "214",
+  "215",
   "216",
   "217",
   "220",
@@ -1893,7 +1899,6 @@
   "278_ground",
   "279",
   "279_ground",
-  "28",
   "280",
   "280_ground",
   "281",
@@ -1914,17 +1919,18 @@
   "288_ground",
   "289",
   "289_ground",
-  "29",
   "290_ground",
   "291",
   "291_ground",
   "292",
   "292_ground",
   "293",
+  "1020",
   "293_ground",
   "294",
   "294_ground",
   "30",
+  "33",
   "37",
   "38",
   "39",
@@ -1963,12 +1969,11 @@
   "96",
   "97",
   "98",
+  "99",
   "295",
   "296",
   "298",
   "299",
-  "98_beforecast",
-  "99",
   "300",
   "302",
   "308",
@@ -1999,11 +2004,13 @@
   "411",
   "413",
   "414",
+  "426",
   "435",
   "439",
   "440",
   "442",
   "443",
+  "444",
   "445",
   "450",
   "451",
@@ -2067,7 +2074,7 @@
   "732",
   "804",
   "805",
-  "1020",
+  "98_beforecast",
   "ef_anklesnare",
   "ef_arrow_projectile",
   "ef_arrow_shower_projectile",
@@ -2106,7 +2113,7 @@
   "truthOnly": 3,
   "guardStatuses": 3,
   "emotions": 88,
-  "fxScope": 336
+  "fxScope": 343
  }
 });
 })();

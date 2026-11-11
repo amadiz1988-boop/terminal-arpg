@@ -118,7 +118,7 @@ void test('pack is byte-identical twice and missing paths are complete and sorte
 void test('closure retains approved scope, excludes unrelated effects and includes arrow SPR plus ACT', () => {
   const t = loadSelectedTable();
   assert.equal(t.scope.projectSkills, 348); assert.equal(t.scope.mobSkills, 286);
-  assert.equal(t.scope.skillEffectCount, 336);
+  assert.equal(t.scope.skillEffectCount, 343); // S16-B adds 33, 200, 201, 202, 215, 426, 444 to odin-fx-scope.json
   assert.ok(!Object.hasOwn(t.effects, 'ef_abc_abyss_dagger'));
   assert.ok(t.undefinedEffects.includes('srcAID'), 'measurement variable is not invented into an effect');
   const { requests } = collectRequests(t);

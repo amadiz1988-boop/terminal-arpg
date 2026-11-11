@@ -310,6 +310,7 @@ const browserFiles = [
   "odin-ground.js",
   "odin-map-cells.mjs",
   "odin-sight-link.mjs",
+  "odin-sight-states.mjs",
   "odin-sight-view.mjs",
   "odin-skill-cues.mjs",
   "odin-skill-tables.generated.js",

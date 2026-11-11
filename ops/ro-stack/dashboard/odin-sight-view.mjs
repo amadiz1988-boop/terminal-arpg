@@ -19,6 +19,10 @@ const NO_SHADOW_CLASS = 45; // EntityRender.js:371 warp
 const SHADOW = {rx:20,ry:6,fill:'rgba(0,0,0,.35)'};
 // The standing mark of a PC with no body yet (S12): the shell's marker in sprite px, same colours (10/15 ruling: position only, no stand-in look).
 const MARK = {half:9,lift:6,r:7,width:2,fill:'#3d6fa8',stroke:'rgba(223,240,255,.85)'};
+const MARK_RECT = [0, 0, MARK.half * 2, MARK.half * 2];
+// S16-B: a state colour (entity.cue, odin-sight-states.mjs) multiplies the sprite as Legacy's SpriteRenderer.color does (EntityState.js:34-58,
+// EntityRender.js). A 2D canvas has no per-draw colour, so each (frame, colour) is multiplied once into its own canvas and drawn from there after.
+const TINTS_MAX = 256; // past this many tinted frames the cache starts over (a miss costs one frame's build, never a wrong colour)
 const STAND_FRAME_MS = 100; // manifest stand delay when a monster's atlas has none (odin-combat-scene monsterFrame)
 const SKILL_HOLD_MIN_MS = 400, SKILL_HOLD_MAX_MS = 9999; // DB/Skills/SkillAction.js makeAttackSkillAction, Entity.js:1569 attackMT cap
 const SORT_EVERY_FRAMES = 3; // EntityManager.js:437-442
@@ -62,9 +66,11 @@ export function createOdinSightView({monsterOf, imageOf, makeCanvas = defaultCan
   const turns = [], slots = [], slotOf = new Map(); // entity's identity -> its place in slots
   const here = new Map(); // only while rebuilding: identity -> this frame's copy
   let framesSinceSort = 0, moved = false, shadow = null, mark = null;
+  const posed = new Map(), stills = new Map(); // entity id -> the state pose taken (its n); the stop it is held at ([n, t, at])
+  let tints = new WeakMap(), tintCount = 0, marking = null;
 
   function forget() {
-    motions.clear(); born.clear(); slotOf.clear();
+    motions.clear(); born.clear(); slotOf.clear(); posed.clear(); stills.clear();
     turns.length = 0; slots.length = 0;
   }
 
@@ -123,6 +129,7 @@ export function createOdinSightView({monsterOf, imageOf, makeCanvas = defaultCan
       sortSlots();
       for (const id of motions.keys()) if (!slots.some(entity => entity.id === id)) motions.delete(id);
       for (const id of born.keys()) if (!slots.some(entity => entity.id === id)) born.delete(id);
+      pruneStates();
     } else if (moved && framesSinceSort >= SORT_EVERY_FRAMES) sortSlots();
     return slots;
   }
@@ -176,16 +183,65 @@ export function createOdinSightView({monsterOf, imageOf, makeCanvas = defaultCan
     const monster = monsterOf(entity.cls), dir = entity.identity.dir;
     const image = imageOf(monster);
     if (!image) return;
+    const cue = entity.cue;
+    if (cue) takePose(entity, cue, t, at);
+    // EntityState.js:241 animation.play = false: the body stays on the frame it showed when it stopped (stone), both clocks held.
+    const held = cue?.still ? stills.get(entity.id) : null;
+    if (held) { t = held[1]; at = held[2]; }
     const rect = monsterFrame(monster, pose(entity, monster, t, at, dir), t, dir) ?? monsterFrame(monster, {action:'stand', t:0}, t, dir);
     if (!rect) return;
     const [sx, sy, w, h, ox, oy] = rect;
-    ctx.drawImage(image, sx, sy, w, h, x - ox * scale, y - oy * scale, w * scale, h * scale);
+    // A tinted frame is its own canvas, drawn from its corner; the state's alpha multiplies what the loop set (EntityRender.js effectColor[3]).
+    const source = cue?.tint ? tinted(image, rect, cue.tint) : image, before = ctx.globalAlpha;
+    if (cue && cue.alpha !== 1) ctx.globalAlpha = before * cue.alpha;
+    ctx.drawImage(source, source === image ? sx : 0, source === image ? sy : 0, w, h, x - ox * scale, y - oy * scale, w * scale, h * scale);
+    ctx.globalAlpha = before;
+  }
+  // A setter's setAction (odin-sight-states take), once per pose as a cue's action is (EntityAction.js:130-145): FREEZE2 play false holds
+  // frame 0, READYFIGHT and an entry's pose play IDLE again. An animation's stop is taken here too, at this frame's two clocks.
+  function takePose(entity, cue, t, at) {
+    const p = cue.pose;
+    if (p && posed.get(entity.id) !== p.n) {
+      posed.set(entity.id, p.n);
+      // An entry's plain stand runs on the store's own clock (standAt), not from the first frame that saw it; an older pose ends with it.
+      if (p.entry) motions.delete(entity.id);
+      else if (motions.get(entity.id)?.action !== 'die') motions.set(entity.id, {action:'stand', t, play:p.play, frame:p.frame, repeat:p.repeat, hold:0, from:p.at});
+    }
+    if (cue.still && stills.get(entity.id)?.[0] !== cue.still) stills.set(entity.id, [cue.still, t, at]);
+  }
+  function pruneStates() {
+    for (const id of posed.keys()) if (!slots.some(entity => entity.id === id)) posed.delete(id);
+    for (const id of stills.keys()) if (!slots.some(entity => entity.id === id)) stills.delete(id);
+  }
+  // The frame times the colour (SpriteRenderer.color): multiply darkens each channel, destination-in gives back the sprite's own alpha.
+  function tinted(image, rect, css) {
+    let byRect = tints.get(image);
+    if (!byRect) tints.set(image, byRect = new WeakMap());
+    let byColor = byRect.get(rect);
+    if (!byColor) byRect.set(rect, byColor = new Map());
+    let canvas = byColor.get(css);
+    if (canvas) return canvas;
+    if (tintCount >= TINTS_MAX) { tints = new WeakMap(); tintCount = 0; tints.set(image, byRect = new WeakMap()); byRect.set(rect, byColor = new Map()); }
+    const [sx, sy, w, h] = rect;
+    canvas = makeCanvas(w, h);
+    const g = canvas.getContext('2d');
+    if (g) {
+      g.drawImage(image, sx, sy, w, h, 0, 0, w, h);
+      g.globalCompositeOperation = 'multiply'; g.fillStyle = css; g.fillRect(0, 0, w, h);
+      g.globalCompositeOperation = 'destination-in'; g.drawImage(image, sx, sy, w, h, 0, 0, w, h);
+    }
+    byColor.set(css, canvas); tintCount++;
+    return canvas;
   }
   function drawShadow(ctx, x, y, scale) {
     ctx.drawImage(shadowTexture(), x - SHADOW.rx * scale, y - SHADOW.ry * scale, SHADOW.rx * 2 * scale, SHADOW.ry * 2 * scale);
   }
+  // drawMark draws `marking` (set by the body loop): a player with no body yet still shows its state colour and alpha.
   function drawMark(ctx, x, y, scale) {
-    ctx.drawImage(markTexture(), x - MARK.half * scale, y - (MARK.lift + MARK.half) * scale, MARK.half * 2 * scale, MARK.half * 2 * scale);
+    const cue = marking?.cue, image = cue?.tint ? tinted(markTexture(), MARK_RECT, cue.tint) : markTexture(), before = ctx.globalAlpha;
+    if (cue && cue.alpha !== 1) ctx.globalAlpha = before * cue.alpha;
+    ctx.drawImage(image, x - MARK.half * scale, y - (MARK.lift + MARK.half) * scale, MARK.half * 2 * scale, MARK.half * 2 * scale);
+    ctx.globalAlpha = before;
   }
 
   return {
@@ -229,6 +285,9 @@ export function createOdinSightView({monsterOf, imageOf, makeCanvas = defaultCan
       for (const entity of list) {
         // The die cue is already action === DIE (EntityRender.js:371), before sight's own out.
         if (!odinShadowVisible(entity) || motions.get(entity.id)?.action === 'die' || (entity === self && !heroShadow)) continue;
+        // EntityRender.js:129 renders an entity, its shadow included (:370-383), only while effectColor[3] is not 0: a hidden one has neither.
+        // Not isVisible (EntityState.js:539, aura and AI only): the viewer's Clairvoyance shows a hidden body black at alpha 1.
+        if (entity !== self && entity.cue?.alpha === 0) continue;
         if (entity.opacity < 1) ctx.globalAlpha = entity.opacity;
         drawShadow(ctx, screenX(entity), screenY(entity), odinSpriteScale(pxPerCell, entity.cls));
         if (entity.opacity < 1) ctx.globalAlpha = 1;
@@ -236,19 +295,24 @@ export function createOdinSightView({monsterOf, imageOf, makeCanvas = defaultCan
       for (const entity of list) {
         const scale = odinSpriteScale(pxPerCell, entity.cls);
         if (entity === self) { paintHero(scale); continue; }
+        if (entity.cue?.alpha === 0) continue; // EntityRender.js:129: no body while effectColor[3] is 0
+        marking = entity;
         if (entity.opacity < 1) ctx.globalAlpha = entity.opacity;
         if (entity.kd === 'mob') drawBody(ctx, entity, screenX(entity), screenY(entity), scale, t, view.at);
         else drawMark(ctx, screenX(entity), screenY(entity), scale);
         if (entity.opacity < 1) ctx.globalAlpha = 1;
       }
+      marking = null;
       ctx.restore();
     },
     // A new character or session: nobody's motion carries over.
     reset: forget,
+    // S16-B: what the state book holds (tinted frames, poses and stops taken): all 0 once the eye closed.
+    stats: () => ({ tints: tintCount, posed: posed.size, stills: stills.size }),
     // Closed eye: the pre-composed textures go too (ROBROWSER-MAP rule 4).
     close() {
       forget();
-      shadow = null; mark = null;
+      shadow = null; mark = null; tints = new WeakMap(); tintCount = 0; // the tinted frames go with the eye (ROBROWSER-MAP rule 4)
       if (skillTablesFailed) { skillTablesAsked = false; skillTablesFailed = false; }
     },
   };

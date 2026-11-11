@@ -23,7 +23,7 @@
  "scope": {
   "projectSkills": 348,
   "mobSkills": 286,
-  "skillEffectCount": 336,
+  "skillEffectCount": 343,
   "evaluatedSkillEffectCount": 333,
   "extraEffects": [
    "0",
@@ -32,7 +32,7 @@
    "ef_arrow_projectile"
   ]
  },
- "effectCount": 293,
+ "effectCount": 300,
  "undefinedEffects": [
   "172",
   "173",
@@ -79,10 +79,10 @@
   "ef_anklesnare",
   "srcAID"
  ],
- "requestedCount": 785,
- "fileCount": 781,
- "totalBytes": 64751843,
- "sourceBytes": 55989106,
+ "requestedCount": 793,
+ "fileCount": 789,
+ "totalBytes": 64843917,
+ "sourceBytes": 56094934,
  "missingCount": 4,
  "missing": [
   {
@@ -156,6 +156,27 @@
    "ref": "183/1/func",
    "kind": "inline",
    "paths": []
+  },
+  {
+   "ref": "200/0/func",
+   "kind": "inline",
+   "paths": [
+    "ring_blue.tga"
+   ]
+  },
+  {
+   "ref": "201/0/func",
+   "kind": "inline",
+   "paths": [
+    "pikapika2.bmp"
+   ]
+  },
+  {
+   "ref": "202/0/func",
+   "kind": "inline",
+   "paths": [
+    "whitelight.tga"
+   ]
   },
   {
    "ref": "217/1/func",
@@ -412,6 +433,7 @@
    "sourceSha256": "87ec393360e9aba9b1b07ed416e305586675c8feec055446923b322826ce1062",
    "refs": [
     "22/0",
+    "33/0",
     "62/0",
     "62/10",
     "62/12",
@@ -432,6 +454,7 @@
    "sourceSha256": "0dbb900969eda93bc64989fff90094513759b00eb75f5325dcbe1f8854c76acf",
    "refs": [
     "22/0",
+    "33/0",
     "62/0",
     "62/10",
     "62/12",
@@ -591,6 +614,30 @@
    ]
   },
   {
+   "path": "sprite/%ec%9d%b4%ed%8c%a9%ed%8a%b8/particle2.act",
+   "bytes": 96,
+   "sha256": "01d6eafd204030e4d1ff0c2d746b3d66db65095324694ad4f23302649d020679",
+   "grf": "data0.grf",
+   "sourceGrfPath": "data/sprite/이팩트/particle2.act",
+   "sourceBytes": 96,
+   "sourceSha256": "01d6eafd204030e4d1ff0c2d746b3d66db65095324694ad4f23302649d020679",
+   "refs": [
+    "33/1"
+   ]
+  },
+  {
+   "path": "sprite/%ec%9d%b4%ed%8c%a9%ed%8a%b8/particle2.spr",
+   "bytes": 17420,
+   "sha256": "e4ba6cbc4738e62b02855191f3e2364cecab04710662605607c747d7d7b4141b",
+   "grf": "data0.grf",
+   "sourceGrfPath": "data/sprite/이팩트/particle2.spr",
+   "sourceBytes": 17420,
+   "sourceSha256": "e4ba6cbc4738e62b02855191f3e2364cecab04710662605607c747d7d7b4141b",
+   "refs": [
+    "33/1"
+   ]
+  },
+  {
    "path": "sprite/%ec%9d%b4%ed%8c%a9%ed%8a%b8/particle3.act",
    "bytes": 96,
    "sha256": "bd4e617904528735e6be4c7495f055c94d17f092560fdce234e7f5b4cc0b7521",
@@ -726,6 +773,30 @@
     "62/5",
     "62/7",
     "62/9"
+   ]
+  },
+  {
+   "path": "sprite/%ec%9d%b4%ed%8c%a9%ed%8a%b8/smoke.act",
+   "bytes": 2688,
+   "sha256": "e9b9ee9632fde5cc923495f59bdb513700a39bd58b8263740cba0f1aca732f1e",
+   "grf": "data0.grf",
+   "sourceGrfPath": "data/sprite/이팩트/smoke.act",
+   "sourceBytes": 2688,
+   "sourceSha256": "e9b9ee9632fde5cc923495f59bdb513700a39bd58b8263740cba0f1aca732f1e",
+   "refs": [
+    "215/0"
+   ]
+  },
+  {
+   "path": "sprite/%ec%9d%b4%ed%8c%a9%ed%8a%b8/smoke.spr",
+   "bytes": 3320,
+   "sha256": "c9c0a7b0ff9c1b4d3f3cc1ac61ef268aeacf5867b837aa7b51d8317108e1119c",
+   "grf": "data0.grf",
+   "sourceGrfPath": "data/sprite/이팩트/smoke.spr",
+   "sourceBytes": 3320,
+   "sourceSha256": "c9c0a7b0ff9c1b4d3f3cc1ac61ef268aeacf5867b837aa7b51d8317108e1119c",
+   "refs": [
+    "215/0"
    ]
   },
   {
@@ -6565,6 +6636,7 @@
    "sourceBytes": 49208,
    "sourceSha256": "71fc345383efef393740527e37c6524650a2279d99e28779003a50340dd0ae59",
    "refs": [
+    "201/0/func:FUNC",
     "309/0"
    ],
    "width": 128,
@@ -7397,6 +7469,7 @@
    "sourceBytes": 16428,
    "sourceSha256": "4afb6b406b03b119ca39579af295ab2a858123f95d93120f4d9e58f852225f54",
    "refs": [
+    "200/0/func:FUNC",
     "240/0/func:FUNC",
     "253/0",
     "253/1",
@@ -9140,6 +9213,20 @@
    ]
   },
   {
+   "path": "texture/effect/whitelight.tga.png",
+   "bytes": 2674,
+   "sha256": "990f56fc3499839803a3aed6a1ca01a3d32e760892187f211854f041c1eb1a7c",
+   "grf": "data0.grf",
+   "sourceGrfPath": "data/texture/effect/whitelight.tga",
+   "sourceBytes": 16428,
+   "sourceSha256": "37f6402a42aec51605ba07c54d47f3775dec7e928c0c7cfe3ac02becd63a7206",
+   "refs": [
+    "202/0/func:FUNC"
+   ],
+   "width": 64,
+   "height": 64
+  },
+  {
    "path": "texture/effect/wideb.str.json",
    "bytes": 15530,
    "sha256": "83b1d6886783688fcb1b1287e50dc01abdd6f695969a40317a9723943184e97b",
@@ -10423,6 +10510,18 @@
    ]
   },
   {
+   "path": "wav/effect/ef_ruwach.wav",
+   "bytes": 34402,
+   "sha256": "18ea36b4a41e87b956c36258c1edfc8368c15366f2135cb1d585761c26bc14c5",
+   "grf": "data0.grf",
+   "sourceGrfPath": "data/wav/effect/ef_ruwach.wav",
+   "sourceBytes": 34402,
+   "sourceSha256": "18ea36b4a41e87b956c36258c1edfc8368c15366f2135cb1d585761c26bc14c5",
+   "refs": [
+    "33/2"
+   ]
+  },
+  {
    "path": "wav/effect/ef_sight.wav",
    "bytes": 44022,
    "sha256": "405e9d78bfbe3a1f194f82c94d7cac0c012cf37aa5229150bcc3488daf8b3a3d",
@@ -11059,6 +11158,18 @@
    ]
   },
   {
+   "path": "wav/effect/t_%ed%9a%a8%ea%b3%bc%ec%9d%8c1.wav",
+   "bytes": 12596,
+   "sha256": "20f50bac59c72d14fae53790f7ae1cdbb58244d6e45e873adf158ec0c2963fc2",
+   "grf": "data0.grf",
+   "sourceGrfPath": "data/wav/effect/t_효과음1.wav",
+   "sourceBytes": 12596,
+   "sourceSha256": "20f50bac59c72d14fae53790f7ae1cdbb58244d6e45e873adf158ec0c2963fc2",
+   "refs": [
+    "444/0"
+   ]
+  },
+  {
    "path": "wav/effect/wideb.wav",
    "bytes": 17898,
    "sha256": "1ff7804b6b6fbd503f83fb45358aad964def557dd4d8faa25bf246219a879a35",
@@ -11410,6 +11521,18 @@
    "sourceSha256": "b9a098c5174935eb356b7907dbb36b3a4fc405306a10ea98fcbfd2ed0aa55dc9",
    "refs": [
     "409/0"
+   ]
+  },
+  {
+   "path": "wav/effect/%eb%b3%b5%ed%98%b8%ea%b2%a9.wav",
+   "bytes": 18878,
+   "sha256": "2fb48f4d52267b79ef887b557e9c82cc413e1b0c35c7979c261661aa464cfd1b",
+   "grf": "data0.grf",
+   "sourceGrfPath": "data/wav/effect/복호격.wav",
+   "sourceBytes": 18878,
+   "sourceSha256": "2fb48f4d52267b79ef887b557e9c82cc413e1b0c35c7979c261661aa464cfd1b",
+   "refs": [
+    "426/0"
    ]
   },
   {

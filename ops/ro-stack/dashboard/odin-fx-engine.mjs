@@ -752,7 +752,7 @@
       lastSweep = null; sweeping = false; preloaded = false;
       gl?.clear();
     }
-    return { onCue, spawn, hold, stop, leaveMap, busy: () => active.length > 0, update, draw, clear: () => clear(), free: () => clear(true), fail, cueFailed, preload, get canvas() { return gl?.canvas ?? null; },
+    return { onCue, spawn, hold, stop, leaveMap, busy: () => active.length > 0, era: () => generation, update, draw, clear: () => clear(), free: () => clear(true), fail, cueFailed, preload, get canvas() { return gl?.canvas ?? null; },
       destroy() { if (!destroyed) { clear(); destroyed = true; gl?.destroy(); } },
       stats() { return { enabled: enabled(), active: active.length, free: free.length, dropped, evicted: gl?.stats().evicted ?? 0, frame, generation, limits: { ...LIMIT },
         effects: active.map(i => ({ effectId: i.effectId, entity: i.entity, relatedToSelf: i.relatedToSelf,

@@ -4902,6 +4902,7 @@ function odinSightIntent(on) {
       notify: code => { $('#automationNotice').textContent = globalThis.StateDelta?.knownReasonText?.(code) ?? '這次操作沒有完成，請稍後再試'; },
       trace: (metric, value, context) => globalThis.playerWebObservability?.record('ODIN_SIGHT', metric, value, 'count', context),
       commands: globalThis.StateDelta?.commands,
+      eye: () => odinDamageView, selfLv: () => lastState?.character?.baseLevel, // S16-B: state cues go to the mounted eye; the own level is the state push's (PLAN 1.12)
     });
     odinSightLink.setWanted(odinSightWanted);
   }).catch(error => {
@@ -4919,6 +4920,7 @@ globalThis.roOdinSight = Object.freeze({
   frame: (frame, at, raw) => odinSightLink?.frame(frame, at, raw),
   streamClosed: () => odinSightLink?.streamClosed(),
   diagnostics: () => odinSightLink?.diagnostics() ?? null,
+  states: () => odinSightLink?.stateDiagnostics() ?? null, // S16-B: what the state layer applied, placed and skipped (odin-sight-states diagnostics)
 });
 globalThis.roOdinEye?.mount({
   scene: globalThis.roOdinScene,

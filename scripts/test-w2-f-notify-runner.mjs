@@ -111,6 +111,14 @@ test('Odin state cue Legacy differential test has both scheduling and explicit r
   assert.equal(registry.added.filter(arg => arg === file).length, 1);
 });
 
+test('S16-B state draw tests have both scheduling and explicit registrations', () => {
+  const registry = readNotifyRegistry();
+  for (const file of ['scripts/test-g211-odin-state-draw.mjs', 'scripts/test-g211-odin-state-draw-life.mjs', 'scripts/test-g211-odin-state-draw-perf.mjs', 'scripts/test-g211-odin-state-draw-browser.mjs', 'scripts/test-g211-odin-state-draw-mutations.mjs']) {
+    assert.equal(stages.flat().filter(arg => arg === file).length, 1);
+    assert.equal(registry.added.filter(arg => arg === file).length, 1);
+  }
+});
+
 test('S17 distance volume tests have both scheduling and explicit registrations', () => {
   const registry = readNotifyRegistry();
   for (const file of ['scripts/test-g211-sound-distance.mjs', 'scripts/test-g211-sound-distance-browser.mjs', 'scripts/test-g211-sound-distance-mutations.mjs']) {
