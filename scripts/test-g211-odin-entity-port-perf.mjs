@@ -63,19 +63,18 @@ function link({ fail = false } = {}) {
 }
 const settle = () => new Promise(resolve => setTimeout(resolve, 0));
 
-test('(A) cells are asked for by the open eye\'s first frame only, once per open, and let go on close', async () => {
+test('(A) cells are asked for when the open eye\'s base arrives, once per open, never by a frame, and let go on close', async () => {
   const { l, asked, open } = link();
   l.setWanted(true);
   assert.deepEqual(asked, [], 'wanting the eye asks for nothing');
   l.setWanted(false);
   open();
   assert.equal(l.isOpen(), true);
-  assert.deepEqual(asked, [], 'an open eye with no frame drawn asks for nothing');
-  l.tick(1100);
-  assert.deepEqual(asked, [], 'nor one whose timeline has not reached the base yet (rift-core delay)');
-  l.tick(1300);
-  assert.equal(asked.length, 1);
+  assert.equal(asked.length, 1, 'the base names the map: asked as it arrives, before any frame');
   assert.match(asked[0], /prt_fild08/);
+  l.tick(1100);
+  l.tick(1300);
+  assert.equal(asked.length, 1, 'the frame that applies the base asks nothing more');
   for (let t = 1150; t < 3000; t += 50) l.tick(t);
   await settle();
   for (let t = 3000; t < 4000; t += 50) l.tick(t);
@@ -106,6 +105,18 @@ test('(B) cells that fail to load: the map walks all-walkable, and the eye\'s di
   let self = null;
   for (let t = 1400; t <= 3500; t += 50) { l.tick(t); self = l.view(t).entities.find(e => e.id === 10); }
   assert.deepEqual([self.x, self.y], [104, 100]);
+});
+
+test('(A) a base held while the eye opens asks for its map when the hold is let go, not at a frame', () => {
+  const { l, asked } = link();
+  l.setWanted(true);
+  l.frame(frameOf('base', { ss: 0, map: 'prt_fild08', self: unit(10, 'pc', 100, 100), why: 'OPEN' }), 1000);
+  assert.deepEqual(asked, [], 'held: the eye is not open yet');
+  l.state({ eye: { on: true } });
+  assert.equal(l.isOpen(), true);
+  assert.equal(asked.length, 1, 'the hold is let go: the base arrives, its map is asked for');
+  l.tick(1300);
+  assert.equal(asked.length, 1);
 });
 
 test('(D) after close the entities get no frame: Legacy\'s per-frame work stops with the eye', () => {

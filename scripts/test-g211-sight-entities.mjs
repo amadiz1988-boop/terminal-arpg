@@ -82,7 +82,7 @@ function besideLegacy(store) {
     // The store's view fields of a walk (odin-entities values), read off Legacy's entity.
     view(id) {
       const e = entity(id);
-      return { x: e.position[0], y: e.position[1], walking: e.action === e.ACTION.WALK && e.walk.total > 0, walked: e.walk.dist, direction: e.direction };
+      return { x: e.position[0], y: e.position[1], walking: e.action === e.ACTION.WALK, walked: e.walk.dist, direction: e.direction };
     },
   };
 }

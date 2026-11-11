@@ -144,7 +144,9 @@ for(const [x,y,body,head,second] of [[1,1,4,1,5],[1,0,5,1,6],[1,-1,6,1,7],[0,1,4
     assert.equal(p.draw(1300).dir,body,'a new entity body lags the head by one octant');p.send({},atMs);
     assert.equal(p.draw(1301).dir,second,'the next look completes the turn');p.hero.destroy();
     const skill=await actorCase(fullLook,place);skill.send({skl:19,lv:1});skill.draw(1300);
-    assert.equal(skill.draw(1801).frame,head,'IDLE draws the headDir frame, RBL EntityRender.js:949-958');skill.hero.destroy();
+    // D31 (b): a skill cue is onEntityUseSkillToAttack:1547-1741, which turns no head: IDLE draws Legacy's headDir frame, 0 (was `head`).
+    assert.equal(skill.draw(1801).frame,skill.legacy.hero.headDir,'IDLE draws the headDir frame, RBL EntityRender.js:949-958');
+    assert.equal(skill.legacy.hero.headDir,0,'no skill turn');assert.ok(head>=0);skill.hero.destroy();
   });
 
 test('F40 ATTACK_ACT body direction follows the Legacy lookTo state machine over every 3-hit turn',async () => {
@@ -338,13 +340,15 @@ for(const how of ['close','destroy'])test(`eye switch invariant with real dynami
   p.eye().destroy();
 });
 
-// REVIEW R2-MAJOR-1: RBL Engine/MapEngine/Entity.js:1474-1476, :1848-1849 turn a skill caster only when dst !== src.
-test('F40 self-target skill ATTACK_ACT twice keeps the direction, a skill on another target still turns',async () => {
+// REVIEW R2-MAJOR-1 / D31 (b): a skill_damage cue is ZC_NOTIFY_SKILL, RBL Engine/MapEngine/Entity.js:1547-1741 onEntityUseSkillToAttack,
+// which turns no caster (the cast turn, :1848-1849, is onEntityCastSkill: S15-B / P3). Was: a skill on another target turns (5).
+test('F40 self-target skill ATTACK_ACT twice keeps the direction, a skill on another target does not turn either',async () => {
   const p=await actorCase(fullLook,{target:[1,0]});
   p.send({skl:19,lv:1,t:1});assert.equal(p.draw(1300).dir,4,'first self skill does not look anywhere');
   p.send({skl:19,lv:1,t:1});assert.equal(p.draw(1301).dir,4,'second self skill keeps the direction');p.hero.destroy();
   const other=await actorCase(fullLook,{target:[1,0]});
-  other.send({skl:19,lv:1});assert.equal(other.draw(1300).dir,5,'skill on a monster still looks at it');other.hero.destroy();
+  other.send({skl:19,lv:1});assert.equal(other.draw(1300).dir,other.legacy.hero.direction,'Legacy facing');
+  assert.equal(other.draw(1301).dir,4,'skill on a monster does not look at it');other.hero.destroy();
 });
 test('F40 self-target plain attack still looks, there is no src guard at Entity.js:700',async () => {
   const p=await actorCase(fullLook,{target:[1,0]});p.send({t:1});

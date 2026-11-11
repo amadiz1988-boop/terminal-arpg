@@ -73,12 +73,15 @@ export function createOdinSightLink({ charId, viewerToken, ready, closeView, cha
       changed();
     } });
   }
+  // A base names the map: its cells are asked for as it arrives, never by a frame (a frame does no network work; the store's focus in a
+  // frame only moves the window over the same map).
+  const cellsFor = frame => cells?.focus(frame.map, frame.self?.x, frame.self?.y);
   function flush() {
     const frames = held, incomplete = lossy;
     clearHold();
     lossy = false;
     let base = false;
-    for (const { frame, at } of frames) if (session.ingest(frame, at) && frame.k === 'base') base = true;
+    for (const { frame, at } of frames) if (session.ingest(frame, at) && frame.k === 'base') { base = true; cellsFor(frame); }
     if (base) baseArrived();
     // Dropped frames never come back, and the timeline now waits for a base: ask Native for one.
     if (incomplete) requestSend(true);
@@ -255,7 +258,7 @@ export function createOdinSightLink({ charId, viewerToken, ready, closeView, cha
         return false;
       }
       const accepted = session.ingest(frame, at);
-      if (accepted && frame.k === 'base') baseArrived();
+      if (accepted && frame.k === 'base') { cellsFor(frame); baseArrived(); }
       return accepted;
     },
     streamClosed() {

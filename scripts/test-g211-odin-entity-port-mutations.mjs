@@ -101,6 +101,8 @@ export const MUTANTS = [
   ['store.setTime.delete', E, 'if (Number.isFinite(localTime) && Number.isFinite(at)) offset = localTime - at;', '', 'PFSVDW'],
   ['store.step.once', E, '    if (steppedAt === at) return;\n', '', 'PFSVDW'],
   ['store.step.focus', E, '    if (cells && self && map) cells.focus(', '    if (false) cells.focus(', 'PFSVDW'],
+  ['link.base.cells', L, "if (accepted && frame.k === 'base') { cellsFor(frame); baseArrived(); }", "if (accepted && frame.k === 'base') { baseArrived(); }", 'F'],
+  ['link.flush.cells', L, "frame.k === 'base') { base = true; cellsFor(frame); }", "frame.k === 'base') { base = true; }", 'F'],
   ['store.step.retired', E, '      for (const entity of retired) frame(entity);\n', '', 'PFSVDW'],
   ['store.frame.process', E, '    entity.animations.process();\n', '', 'PFSVDW'],
   ['store.frame.walk', E, '    entity.walkProcess();\n', '', 'PFSVDW'],

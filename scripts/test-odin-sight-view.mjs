@@ -76,7 +76,7 @@ function besideLegacy(w, selfExtra = {}) {
 }
 const openedBesideLegacy = async options => { const w = besideLegacy(createWorld(options), options?.selfExtra); w.view.setActive(true); await w.tick(); return w; };
 // The monster drawer's name of the Legacy entity's action while it only walks or stands (odin-sight-view: walking draws move).
-const walkName = entity => entity.action === entity.ACTION.WALK && entity.walk.total > 0 ? 'move' : 'stand';
+const walkName = entity => entity.action === entity.ACTION.WALK ? 'move' : 'stand'; // Legacy draws WALK frames whenever its action is WALK (EntityRender.js:979-1017)
 const CELL = STAGE.pxPerCell;
 const {Y_SCALE} = globalThis.roOdinGround;
 const groundX = cells => cells * CELL, groundY = cells => STAGE.feet - cells * CELL * Y_SCALE;

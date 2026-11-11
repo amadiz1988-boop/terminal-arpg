@@ -126,7 +126,6 @@ const legacyLines=(file,from,to,first) => {
   return text;
 };
 const attackBlock=new Function('srcEntity','pkt','animSpeed','delayTime','Renderer','JobId',legacyLines(ENGINE,848,885,'if (pkt.leftDamage) {'));
-const skillTurn=new Function('srcEntity','dstEntity',legacyLines(ENGINE,1473,1476,'if (dstEntity) {')+'\n}');
 const impending=new Function('dstEntity','pkt',legacyLines(ENGINE,2817,2834,'function impendingAttack() {')+'\nimpendingAttack();');
 const JOB_ID={KAGEROU:4211,OBORO:4212,KAGEROU_B:4223,OBORO_B:4224}; // DB/Jobs/JobConst.js
 const actionInit=(DB,now) => {
@@ -168,13 +167,19 @@ export function legacyHero({self,mobs=[],at=1000,weapon=null}){
       else if(e.e==='mv' && e.id===self.id)L.handlers.onPlayerMove({MoveData:[e.fx,e.fy,e.tx,e.ty],moveStartTime:e.t0});
       else if(e.e==='mv'){const u=L.EntityManager.get(e.id);L.handlers.onEntitySpam({objecttype:u.objecttype,GID:e.id,job:u._job,moveStartTime:e.t0,MoveData:[e.fx,e.fy,e.tx,e.ty]});}
     },
-    // One cue of combat-timeline, at its own time: the motion of the hero (onEntityAction :695-700 lookTo, :848-885 setAction; a skill's
-    // turn :1473-1476) or its hurt (onEntityWillBeHitSub's impendingAttack). pkt.attackMT is the cue's until, animSpeed its speed.
+    // One cue of combat-timeline, at its own time: the motion of the hero (onEntityAction :695-700 lookTo, :848-885 setAction; a skill is
+    // onEntityUseSkillToAttack :1547-1741) or its hurt (onEntityWillBeHitSub's impendingAttack). pkt.attackMT is the cue's until, animSpeed its speed.
     onCue(cue){
       if(cue.entity!==self.id || cue.late || cue.historical)return;
       L.setClock(cue.t,cue.t);
       const target=L.EntityManager.get(cue.facts?.t);
-      if(cue.kind==='motion' && cue.action==='skill')skillTurn(hero,target);
+      if(cue.kind==='motion' && cue.action==='skill'){
+        // Our skill cue is ZC_NOTIFY_SKILL: onEntityUseSkillToAttack:1547-1741, which turns no one. Its SkillActionTable action is P3, so
+        // the hero gets its action back and only its facing is compared (as scripts/test-g211-odin-entity-port.mjs).
+        const action=hero.action,animation={...hero.animation};
+        L.handlers.onEntityUseSkillToAttack({SKID:cue.facts?.skl,AID:self.id,targetID:cue.facts?.t,level:cue.facts?.lv,attackMT:Number(cue.facts?.amo)||0,attackedMT:0,damage:0,count:1,action:6});
+        hero.action=action;Object.assign(hero.animation,animation);
+      }
       else if(cue.kind==='motion'){
         if(target)hero.lookTo(target.position[0],target.position[1]);
         attackBlock(hero,{leftDamage:cue.hand==='left'?1:0,attackMT:Number(cue.until)||0},Number(cue.speed)||0,0,Renderer,JOB_ID);

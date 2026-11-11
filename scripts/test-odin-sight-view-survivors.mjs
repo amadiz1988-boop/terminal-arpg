@@ -287,6 +287,42 @@ test('chain: a step once ended stays ended when the direction later changes its 
   L.handlers.onEntitySpam({objecttype:L.Entity.TYPE_MOB, GID:MOB, speed:150, job:1002, PosDir:[103, 100, 4], state:0});
   assert.deepEqual([w.mobs()[0].action, w.mobs()[0].dir], ['stand', L.EntityManager.get(MOB).direction]);
 });
+// D31 survivor 'chain: step not kept': the step an action has reached is the entity's own setAction (EntityAction.js:130-145), taken once at
+// that action's last frame (EntityRender.js:1044-1049); a facing that changes after it does not take it back. Here the facing changes by a walk
+// that began before the attack (its mv late on its lane), which keeps the attack (pose, EntityWalk.js:478-485 by the server's times), and the
+// new facing's attack row is long enough to still be playing had the attack been timed by it.
+test('chain: an action over stays over when a walk older than it turns the body to a longer row', async () => {
+  const monsters = structuredClone(ATLAS);
+  monsters.monsters[1002].actions.attack.rects[4] = Array.from({length:99}, (_, f) => [2400 + f, 0, 37, 36, 18, 30]);
+  const w = await opened({monsters});
+  w.ev(mob(MOB, {at:1000}));
+  await w.tick(1000);
+  await w.tick(1000);
+  w.punch({amo:300}, 2000);
+  await w.tick(2000);
+  await w.tick(2010);
+  assert.deepEqual([w.mobs()[0].action, w.mobs()[0].dir], ['attack', 3]);
+  await w.tick(2350); // past attackMT 300: the attack has ended on its own row
+  assert.deepEqual([w.mobs()[0].action, w.mobs()[0].dir], ['stand', 3]);
+  w.ev({e:'mv', id:MOB, at:1990, fx:103, fy:100, tx:103, ty:110, t0:1990});
+  await w.tick(2400);
+  // The pinned Legacy given the same packets: the walk is a setAction WALK of its own, facing the way it goes (MapEngine/Entity.js:116-152).
+  const L = createLegacyWorld();
+  L.setClock(1000, 1000);
+  L.handlers.onEntitySpam({objecttype:L.Entity.TYPE_PC, GID:SELF, speed:150, job:0, PosDir:[100, 100, 0], state:0});
+  L.handlers.onEntitySpam({objecttype:L.Entity.TYPE_MOB, GID:MOB, speed:150, job:1002, PosDir:[103, 100, 0], state:0});
+  L.setClock(2000, 2000);
+  L.handlers.onEntityAction({GID:MOB, targetGID:SELF, action:0, damage:10, leftDamage:0, attackMT:300, attackedMT:300, count:1});
+  L.setClock(2350, 2350);
+  L.handlers.onEntitySpam({objecttype:L.Entity.TYPE_MOB, GID:MOB, speed:150, job:1002, moveStartTime:1990, MoveData:[103, 100, 103, 110]});
+  L.setClock(2400, 2400);
+  const legacy = L.EntityManager.get(MOB);
+  L.frame(legacy);
+  assert.equal(legacy.action, legacy.ACTION.WALK, 'oracle: Legacy walks');
+  assert.deepEqual([w.mobs()[0].action, w.mobs()[0].dir], ['move', legacy.direction]);
+  await w.tick(3600); // ten cells at 150 ms from 1990: the walk is over, the attack does not come back
+  assert.equal(w.mobs()[0].action, 'stand');
+});
 test('death: a body seen dying plays from the die cue, not from sight that came after', async () => {
   const w = await west();
   w.kill(1500);
