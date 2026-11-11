@@ -23,10 +23,19 @@ This project uses OpenKore as the compatibility reference for field parsing and 
 
 ## roBrowser
 
-This project consults roBrowser as a behavior reference for how the Ragnarok Online client renders and sequences things (for example sprite/palette handling, damage effects, and waiting for map data). No roBrowser source code is copied into this repository.
+This project consults roBrowser as a behavior reference for how the Ragnarok Online client renders and sequences things (for example sprite/palette handling, damage effects, and waiting for map data).
+
+Parts of roBrowserLegacy are copied under GPL-3.0 (compatible with this repository's LICENSE):
+- ops/ro-stack/dashboard/vendor/robrowser-legacy/ — entity walk, action, animation and path-finding code
+  from roBrowserLegacy 00018f7 (src/Renderer/Entity/EntityWalk.js, EntityAction.js, EntityAnimations.js,
+  src/Utils/PathFinding.js, and excerpts of Renderer/Entity/Entity.js, EntityRender.js,
+  Engine/MapEngine/Entity.js, Engine/MapEngine/Main.js). Function bodies are verbatim; each file
+  lists its source path, git blob and changes. Regenerate with scripts/gen-rbl-entity-vendor.mjs.
+- scripts/fixtures/rbl-*/ — unmodified upstream files used as test oracles (SOURCE.json pins blobs).
+Other modules cite roBrowserLegacy as a behavior reference ("RBL <path>:<line>").
 
 - Upstream: https://github.com/vthibault/roBrowser and https://github.com/MrAntares/roBrowserLegacy
-- Reference commit noted in `docs/RO_OFFICIAL_UI_ASSET_POLICY.md`: roBrowserLegacy `5787945be9ccc61b2f3d641a198ab3fd5d8e6583`
+- Reference commit noted in `docs/RO_OFFICIAL_UI_ASSET_POLICY.md`: roBrowserLegacy `5787945be9ccc61b2f3d641a198ab3fd5d8e6583`; copied code: roBrowserLegacy `00018f7458da9a43a2cfddd47c85891bcf3537c3`
 - License: GNU General Public License version 3
 
 We thank the roBrowser authors and contributors for their work.

@@ -1,0 +1,116 @@
+// G8L-211 P1: what roBrowserLegacy's entity code (vendor/robrowser-legacy, PLAN g211-odin-port-design §3.2) imports, bound to the Odin eye.
+// The vendor files import from here instead of Legacy's own modules (V1); nothing here decides a walk, a facing or an action: that is the
+// vendor code. This module only answers the environment Legacy reads: its clocks, the map cells, the entity registry and the asset tables.
+// Loaded only through rift-core -> odin-entities after the first open intent (ROBROWSER-MAP rule 4), never with the page.
+import LegacyPathFinding from './vendor/robrowser-legacy/Utils/PathFinding.js';
+
+// Two clocks (PLAN §1.2-2). local is Legacy's Date.now()/Renderer.tick: an epoch ms, because EntityAction.js:83 tells a relative delay from an
+// absolute one by `delay < 1e9`. server is Session.serverTick (Engine/MapEngine.js:466): sight's own `at`. The caller sets both before each step.
+const clock = { local: 0, server: 0 };
+const ORIGIN = Number.isFinite(globalThis.performance?.timeOrigin) ? globalThis.performance.timeOrigin : 0;
+// A page-clock time (performance.now(), what the eye draws with) as Legacy's epoch Date.now().
+export const epochOf = t => ORIGIN + t;
+export function setClock(localT, serverAt) {
+  clock.local = epochOf(localT);
+  if (Number.isFinite(serverAt)) clock.server = serverAt;
+}
+export const clockNow = () => clock.local;
+
+// Legacy reads `Date.now()` and, in one console line (EntityWalk.js:682), `new Date()`: both are the set clock. Shadowing the global in the
+// vendor modules' scope is what lets the function bodies stay verbatim.
+class AdapterDate extends globalThis.Date {
+  constructor(...args) { super(...(args.length ? args : [clock.local])); }
+  static now() { return clock.local; }
+}
+export { AdapterDate as Date };
+// Renderer.js:398-401: tick is Date.now() of the frame.
+export const Renderer = Object.freeze({ get tick() { return clock.local; } });
+// Engine/SessionStorage.js: serverTick for computeWalkStartTick (EntityWalk.js:89-111), Entity for onPlayerMove (Main.js:44-54).
+export const Session = { get serverTick() { return clock.server; }, Entity: null, AdminList: [] };
+// Renderer/Map/Altitude.js:359-364. A top-down 2D stage has no height (PLAN §1.2-3).
+export const Altitude = Object.freeze({ TYPE: Object.freeze({ NONE: 1, WALKABLE: 2, WATER: 4, SNIPABLE: 8 }), getCellHeight: () => 0 });
+// DB/Status/StatusState.js:43-60, the bits EntityWalk.js:28-36 reads at load.
+export const StatusState = Object.freeze({ EffectState: Object.freeze({ RIDING: 0x20, DRAGON1: 0x80000, WUGRIDER: 0x200000, MADOGEAR: 0x400000,
+  DRAGON2: 0x800000, DRAGON3: 0x1000000, DRAGON4: 0x2000000, DRAGON5: 0x4000000 }) });
+// DB/Jobs/JobConst.js:253-265, the jobs MapEngine/Entity.js:850-854 names.
+export const JobId = Object.freeze({ KAGEROU: 4211, OBORO: 4212, KAGEROU_B: 4223, OBORO_B: 4224 });
+// DB/DBManager.js getWeaponAction / getAttackSlice (EntityAction.js:92-108). Sight carries no weapon type yet, so this is Legacy's own
+// "No action loaded yet" answer (EntityAction.js:110-112): ATTACK1, no slice. Declared gap (REPORT), not a rule of ours.
+export const DB = Object.freeze({ getWeaponAction: () => 0, getAttackSlice: () => null });
+// Core/Client.js: set() asks for the shadow sprite; files are this project's manifests, not Client's.
+export const Client = Object.freeze({ loadFile() {} });
+
+// Renderer/EntityManager.js: the store's own map of live entities, bound for the length of one store call.
+let registry = null;
+export const EntityManager = {
+  get: id => registry?.get(id) ?? null,
+  add(entity) { registry?.set(entity.GID, entity); },
+  pendingTransformations: {},
+  getFocusEntity: () => null,
+};
+export function withRegistry(map, fn) {
+  const before = registry;
+  registry = map;
+  try { return fn(); } finally { registry = before; }
+}
+
+// The class set() builds and its action table: odin-entities binds them once (an import of its own would be a module cycle,
+// odin-entities -> vendor -> this file -> odin-entities). Live bindings: the vendor reads them only when called.
+export let Entity = null;
+export let entityAction = null;
+export function bindEntity(EntityClass, actionInit) { Entity = EntityClass; entityAction = actionInit; }
+
+// Map cells (PLAN §3.2, 中控補充 A): PathFinding.setGat takes the window the map-cells loader holds (odin-map-cells.mjs, PR #617); while it
+// loads or after it failed that window is all walkable. With no loader at all (a store used on its own) one all-walkable map of rAthena's
+// largest size stands in, built on first use and dropped with releaseCells().
+const MAX_MAP = 512;
+let fallback = null, cells = null, straight = null;
+const counts = { searches: 0, straightWalks: 0 };
+export function useCells(source) { cells = source; }
+export function releaseCells() { fallback = null; }
+function currentGat() {
+  const gat = cells?.();
+  if (gat) return gat;
+  fallback ??= Object.freeze({ width: MAX_MAP, height: MAX_MAP, cells: new Uint8Array(MAX_MAP * MAX_MAP).fill(Altitude.TYPE.WALKABLE | Altitude.TYPE.SNIPABLE),
+    types: Altitude.TYPE, originX: 0, originY: 0 });
+  return fallback;
+}
+// The server start of the walk being applied: Native already walked from there to its destination on server cells.
+export function withServerStart(fx, fy, fn) {
+  const before = straight;
+  straight = { fx, fy };
+  try { return fn(); } finally { straight = before; }
+}
+// Legacy's search, on the window's own coordinates. Deviation (中控補充 C, REPORT): Legacy 00018f7 search returns 0 for some paths
+// rAthena walks around a wall (8 of 36 in the #617 review, the original file on a full-map GAT too), and EntityWalk.walkTo then does not
+// move at all while the server walks. When walkTo's last try, the one from the server's start (EntityWalk.js:418-423), finds nothing,
+// Legacy's own straight line (PathFinding.searchLongIgnoreCellType, the one walkToNonWalkableGround uses) takes the server's route.
+export const PathFinding = Object.freeze({
+  MAX_HEAP: LegacyPathFinding.MAX_HEAP,
+  MAX_WALKPATH: LegacyPathFinding.MAX_WALKPATH,
+  search(x0, y0, x1, y1, range, out) {
+    counts.searches++;
+    const gat = currentGat(), ox = gat.originX, oy = gat.originY;
+    LegacyPathFinding.setGat(gat);
+    let total = LegacyPathFinding.search(x0 - ox, y0 - oy, x1 - ox, y1 - oy, range, out);
+    for (let i = 0; i < total * 2; i += 2) { out[i] += ox; out[i + 1] += oy; }
+    if (!total && straight && x0 === straight.fx && y0 === straight.fy) {
+      const line = LegacyPathFinding.searchLongIgnoreCellType(x0, y0, x1, y1, range, out);
+      if (line.success) { total = line.pathLength + 1; counts.straightWalks++; }
+    }
+    return total;
+  },
+});
+export const pathStats = () => ({ ...counts });
+
+// calcAnimation reads only act.animations.length and act.delay (EntityRender.js:922-1056). Our three asset formats (monster atlas,
+// showcase manifest, A0 cadence) are not ACT objects: one view object, rewritten per call, stands for the one action (PLAN §1.2-4).
+export const actView = { animations: { length: 1 }, delay: 0 };
+export function setActView(frames, delayMs) {
+  actView.animations.length = Math.max(1, Math.floor(frames) || 1);
+  actView.delay = Number.isFinite(delayMs) && delayMs > 0 ? delayMs : 0;
+  return actView;
+}
+// The leaf stubs set() and setAction/calcAnimation reach on an entity (mixins Legacy has and this port does not: GL, UI, sound).
+export const NO_SOUND = Object.freeze({ free() {}, freeOnAnimationEnd() {} });
+export const NO_FILES = Object.freeze({ shadow: Object.freeze({ spr: null, act: null }) });

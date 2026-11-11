@@ -638,6 +638,10 @@
     "kind": "前端需要"
   },
   {
+    "path": "odin-rbl-adapter.mjs",
+    "kind": "前端需要"
+  },
+  {
     "path": "odin-skill-cues.mjs",
     "kind": "前端需要"
   },
@@ -1047,6 +1051,26 @@
   },
   {
     "path": "valkyrie-film.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/robrowser-legacy/Renderer/Entity/EntityAction.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/robrowser-legacy/Renderer/Entity/EntityAnimations.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/robrowser-legacy/Renderer/Entity/EntityWalk.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/robrowser-legacy/Utils/PathFinding.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/robrowser-legacy/excerpts.js",
     "kind": "前端需要"
   },
   {

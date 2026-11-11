@@ -431,9 +431,12 @@
       ctx.fillStyle = c; ctx.beginPath(); ctx.ellipse(x, y - 9 + b, 14, 12, 0, 0, TAU); ctx.fill();
       ctx.fillStyle = '#3a1a24'; ctx.fillRect(x - 5, y - 12 + b, 2, 3); ctx.fillRect(x + 3, y - 12 + b, 2, 3);
     }
-    // 主角紙娃娃：沿用排行榜／選角圖層與錨點；cue 控制攻擊進度，站姿第 0 格、朝南。
+    // 主角紙娃娃：沿用排行榜／選角圖層與錨點。G8L-211 P1：有視野實體（entity，odin-entities OdinEntity）時，動作表、方向列與格都照 Legacy
+    // （EntityRender.js:796-800：方向＝(Camera.direction 0＋entity.direction)%8＝圖列；格＝實體自己的 calcAnimation，本檔是 classic script，不載移植碼）。
+    // 沒有實體（無視野的示意路徑）：cue 控制攻擊進度，站姿第 0 格、朝南。
     const HERO_ORDER = [['headTop', 'backSrc'], ['headMid', 'backSrc'], ['headLow', 'backSrc'], ['weapon', 'backSrc'], ['hair', 'backSrc'], ['body', 'src'], ['weapon', 'frontSrc'], ['hair', 'frontSrc'], ['headLow', 'frontSrc'], ['headMid', 'frontSrc'], ['headTop', 'frontSrc']];
-    function hero(ctx, t, { action = 'stand', start = t, speed = 0, duration = Infinity, x = 0, y = FEET } = {}) {
+    const HEAD_LAYERS = new Set(['headTop', 'headMid', 'headLow', 'hair']); // calcAnimation 'head'（EntityRender.js:960-970 doridori）
+    function hero(ctx, t, { action = 'stand', entity = null, start = t, speed = 0, duration = Infinity, x = 0, y = FEET } = {}) {
       if (st.heroAction !== action || t - st.heroAt > 2000) { st.heroAction = action; st.heroAt = t; st.hero = safe(() => source.hero(action)); }
       const h = st.hero, layers = h?.layers, body = layers?.body, bodyImg = image(body?.src);
       if (!h && st.heroLoading) return; // manifest 在途尚不能判定缺圖（同 roBrowser 等 sprite ready）。
@@ -443,18 +446,22 @@
       // 與排行榜同規則（ranking-appearance-unavailable）：身體或頭髮缺圖就不畫，不用替代外觀頂替（10/15 定案）。
       if (!bodyImg || !hairImg) { unavailable(ctx); return; }
       const fw = Number(h.manifest?.frameWidth) || 96, fh = Number(h.manifest?.frameHeight) || 160, ox = Number(h.manifest?.originX) || 48, oy = Number(h.manifest?.originY) || 108;
-      const count = Math.max(1, Number(body?.frameCounts?.[0]) || 1);
+      const dir = entity ? ((entity.direction % 8) + 8) % 8 : 0;
+      const count = Math.max(1, Number(body?.frameCounts?.[dir]) || 1);
       const age = Math.min(Math.max(0, t - start), Math.max(0, duration - 1));
-      const frame = action === 'attack' ? Math.min(count - 1, Math.floor(age / (speed || Math.max(25, Number(body.delay) || 100)))) : 0;
+      const layerFrames = (asset, type) => safe(() => entity.odinFrame(Math.max(1, Number(asset.frameCounts?.[dir]) || 1), Number(asset.delay) || 0, type, t)) ?? 0;
+      const frame = entity ? layerFrames(body, 'body') :
+        action === 'attack' ? Math.min(count - 1, Math.floor(age / (speed || Math.max(25, Number(body.delay) || 100)))) : 0;
       ctx.save(); ctx.translate(x, y); ctx.scale(0.5, 0.5); // 放大 2 倍後＝原圖 1:1
       ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(0, 0, 20, 6, 0, 0, TAU); ctx.fill();
       ctx.imageSmoothingEnabled = false;
       for (const [name, key] of HERO_ORDER) {
         const asset = layers[name], im = image(key === 'frontSrc' ? asset?.frontSrc ?? asset?.src : asset?.[key]);
         if (!asset || !im) continue;
-        const layerFrame = Math.min(frame, Math.max(1, Number(asset.frameCounts?.[0]) || 1) - 1);
-        const a = typeof h.anchor === 'function' && name !== 'body' ? safe(() => h.anchor(asset, body, 0, layerFrame, frame)) ?? { x: 0, y: 0 } : { x: 0, y: 0 };
-        ctx.drawImage(im, layerFrame * fw, 0, fw, fh, -ox + a.x, -oy + a.y, fw, fh);
+        const layerFrame = !entity ? Math.min(frame, Math.max(1, Number(asset.frameCounts?.[0]) || 1) - 1) :
+          name === 'body' ? frame : layerFrames(asset, HEAD_LAYERS.has(name) ? 'head' : name);
+        const a = typeof h.anchor === 'function' && name !== 'body' ? safe(() => h.anchor(asset, body, dir, layerFrame, frame)) ?? { x: 0, y: 0 } : { x: 0, y: 0 };
+        ctx.drawImage(im, layerFrame * fw, dir * fh, fw, fh, -ox + a.x, -oy + a.y, fw, fh);
       }
       ctx.restore();
     }
