@@ -156,7 +156,7 @@ export const MUTANTS = [
   ['eye.hero.layer', EYE, '        const layerFrame = !entity ?', '        const layerFrame = true ?', 'H'],
   ['eye.hero.head', EYE, "HEAD_LAYERS.has(name) ? 'head' : name", 'name', 'H'],
   ['eye.hero.row', EYE, 'ctx.drawImage(im, layerFrame * fw, dir * fh, fw, fh,', 'ctx.drawImage(im, layerFrame * fw, 0, fw, fh,', 'H'],
-  ['eye.entityFrame.catch', EYE, '{ try { return entity.odinFrame(', '{ { return entity.odinFrame(', 'H'],
+  ['eye.entityFrame.catch', EYE, '} catch { return 0; } }', '} catch (error) { throw error; } }', 'H'],
   ['eye.entityFrame.count', EYE, 'entity.odinFrame(Math.max(1, Number(asset.frameCounts?.[dir]) || 1),', 'entity.odinFrame(Math.max(1, Number(asset.frameCounts?.[0]) || 1),', 'H'],
   // odin-sight-link.mjs
   ['link.fallback.record', L, '      cellsFallback = { map: detail.map, reason: detail.reason };\n', '', 'F'],
