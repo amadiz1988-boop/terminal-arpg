@@ -88,20 +88,20 @@ test('opt.body freeze: the body turns blue and stops on frame 0; thawing gives b
   const h = lane(), p = painter();
   h.base(); h.ev(h.unit(20, 'mob'));
   let sight = h.tick(); p.draw(1000, sight);
-  const playing = [1000, 1100, 1200, 1300].map(t => p.body(p.draw(t, sight), sight.entities.find(e => e.id === 20), sight).frame);
+  const playing = [1000, 1100, 1200, 1300].map(t => p.body(p.draw(t, sight = h.tick(t)), sight.entities.find(e => e.id === 20), sight).frame);
   assert.deepEqual(playing, [0, 1, 0, 1], 'standing plays its two frames before the freeze');
   h.ev({ e: 'opt', id: 20, body: 2, health: 0, effect: 0 });
   sight = h.tick();
   const cue = h.cue(20);
   assert.equal(cue.tint, 'rgb(0,102,204)', '_bodyStateColor 0, 0.4, 0.8 (:262-266)');
   assert.deepEqual([cue.pose.play, cue.pose.frame], [false, 0], 'FREEZE2 play:false (:267); a monster has no FREEZE2, so IDLE frame 0 (EntityAction.js:115-117)');
-  const frozen = [1350, 1450, 1550, 1650].map(t => p.body(p.draw(t, sight), sight.entities.find(e => e.id === 20), sight));
+  const frozen = [1350, 1450, 1550, 1650].map(t => p.body(p.draw(t, sight = h.tick(t)), sight.entities.find(e => e.id === 20), sight));
   assert.deepEqual(frozen.map(b => [b.frame, b.tint]), Array(4).fill([0, 'rgb(0,102,204)']), 'stopped on frame 0, multiplied by the freeze colour');
   h.ev({ e: 'opt', id: 20, body: 0, health: 0, effect: 0 });
   sight = h.tick();
   assert.equal(h.cue(20).tint, null, 'white again (:199-202)');
   assert.deepEqual(h.eye.of('sound').map(call => call.slice(1, 3)), [['_frozen_explosion.wav', 20]], 'the thaw sound, at the monster (:211)');
-  const thawed = [1700, 1800, 1900].map(t => p.body(p.draw(t, sight), sight.entities.find(e => e.id === 20), sight));
+  const thawed = [1700, 1800, 1900].map(t => p.body(p.draw(t, sight = h.tick(t)), sight.entities.find(e => e.id === 20), sight));
   assert.deepEqual(thawed.map(b => [b.frame, b.tint]), [[0, null], [1, null], [0, null]], 'READYFIGHT plays again (:212-213)');
 });
 
@@ -110,15 +110,15 @@ test('opt.body stone: dark and the animation stops where it is; it goes on when 
   h.base(); h.ev(h.unit(20, 'mob'));
   let sight = h.tick();
   p.draw(1000, sight);
-  assert.equal(p.body(p.draw(1100, sight), sight.entities.find(e => e.id === 20), sight).frame, 1, 'frame 1 when the stone comes');
+  assert.equal(p.body(p.draw(1100, sight = h.tick(1100)), sight.entities.find(e => e.id === 20), sight).frame, 1, 'frame 1 when the stone comes');
   h.ev({ e: 'opt', id: 20, body: 1, health: 0, effect: 0 });
   sight = h.tick();
   assert.equal(h.cue(20).tint, 'rgb(26,26,26)', '_bodyStateColor 0.1 (:238-240)');
-  const still = [1150, 1250, 1350, 1450].map(t => p.body(p.draw(t, sight), sight.entities.find(e => e.id === 20), sight).frame);
+  const still = [1150, 1250, 1350, 1450].map(t => p.body(p.draw(t, sight = h.tick(t)), sight.entities.find(e => e.id === 20), sight).frame);
   assert.deepEqual(still, [1, 1, 1, 1], 'animation.play = false holds the frame it showed');
   h.ev({ e: 'opt', id: 20, body: 0, health: 0, effect: 0 });
   sight = h.tick();
-  const going = [1500, 1600].map(t => p.body(p.draw(t, sight), sight.entities.find(e => e.id === 20), sight).frame);
+  const going = [1500, 1600].map(t => p.body(p.draw(t, sight = h.tick(t)), sight.entities.find(e => e.id === 20), sight).frame);
   assert.notEqual(going[0], going[1], 'play = true again (:227)');
   assert.equal(h.cue(20).tint, null);
 });
@@ -425,18 +425,32 @@ test('a stoned entity seen again plays its entry pose (set() starts with IDLE an
   const h = lane(), p = painter();
   h.base(); h.ev(h.unit(20, 'mob'));
   let sight = h.tick();
-  p.draw(1000, sight); p.draw(1100, sight);
+  p.draw(1000, sight); p.draw(1100, sight = h.tick(1100));
   h.ev({ e: 'opt', id: 20, body: 1, health: 0, effect: 0 });
-  sight = h.tick();
-  assert.deepEqual([1150, 1250].map(t => p.body(p.draw(t, sight), sight.entities.find(e => e.id === 20), sight).frame), [1, 1], 'stoned: held');
-  h.ev(h.unit(20, 'mob'));
-  sight = h.tick();
-  const frames = [1300, 1400, 1500].map(t => p.body(p.draw(t, sight), sight.entities.find(e => e.id === 20), sight));
-  assert.notEqual(frames[0].frame, frames[1].frame, 'the entry pose plays (play true)');
+  sight = h.tick(1100);
+  assert.deepEqual([1150, 1250].map(t => p.body(p.draw(t, sight = h.tick(t)), sight.entities.find(e => e.id === 20), sight).frame), [1, 1], 'stoned: held');
+  h.at = 1300; h.ev(h.unit(20, 'mob'));
+  sight = h.tick(1300);
+  const frames = [1300, 1400, 1500].map(t => p.body(p.draw(t, sight = h.tick(t)), sight.entities.find(e => e.id === 20), sight));
+  assert.deepEqual(frames.map(b => b.frame), [0, 1, 0], 'the entry pose plays (play true), from the in (standAt), not from where the stone held it');
   assert.equal(frames[0].tint, 'rgb(26,26,26)', 'the stone colour stays: the body state did not change');
   h.ev(h.unit(23, 'mob', { st: 1 }));
   h.tick();
   assert.equal(h.cue(23).pose, null, 'DIE is not a state pose: the store poses the death (odin-entities st)');
+});
+
+test('an entry\'s stand runs on the store\'s clock from the in (standAt, EntityAction.js:133), not from the first frame that saw it; a frozen body seen again plays', () => {
+  const h = lane(), p = painter();
+  h.base(); h.ev(h.unit(20, 'mob'));
+  let sight;
+  const frames = [1100, 1200, 1300].map(t => frameOf(p, h, 20, t, sight = h.tick(t)));
+  assert.deepEqual(frames, [1, 0, 1], 'it came in at 1000: 100 ms later it is on frame 1 already');
+  assert.equal(h.cue(20).pose.entry, true, 'the in\'s pose is an entry');
+  h.at = 1300; h.ev({ e: 'opt', id: 20, body: 2, health: 0, effect: 0 });
+  assert.deepEqual([1350, 1450].map(t => frameOf(p, h, 20, t, h.tick(t))), [0, 0], 'frozen: FREEZE2 holds frame 0');
+  assert.equal(h.cue(20).pose.entry, false, 'an opt\'s pose is not an entry');
+  h.at = 1500; h.ev(h.unit(20, 'mob'));
+  assert.deepEqual([1550, 1650].map(t => frameOf(p, h, 20, t, h.tick(t))), [0, 1], 'seen again at 1500: the freeze pose ends with the entry, its stand from 1500');
 });
 
 test('the viewer\'s own Clairvoyance draws a hidden entity black, still not isVisible, and hides it again when it ends (Entity.js:2014-2022; EntityRender.js:129 draws while effectColor[3] is not 0)', () => {
@@ -611,18 +625,18 @@ test('a pose a new lane gives again is taken again: the scene forgets the poses 
 });
 
 test('a stop a new lane gives again holds its own frame: the scene forgets the stops of bodies that left and of a closed eye', () => {
-  const run = (p, entered, at, after) => {
+  const run = (p, at, after) => {
     const h = lane();
     h.base(); h.ev(h.unit(20, 'mob'));
-    let sight = h.tick(1000); p.draw(entered, sight); // the entry pose's clock starts here
-    h.ev({ e: 'opt', id: 20, body: 1, health: 0, effect: 0 }); sight = h.tick(1000);
-    const frames = [at, at + 100, at + 200].map(t => frameOf(p, h, 20, t, sight));
+    p.draw(1000, h.tick(1000)); // standAt 1000: the entry stand's clock
+    h.ev({ e: 'opt', id: 20, body: 1, health: 0, effect: 0 });
+    const frames = [at, at + 100, at + 200].map(t => frameOf(p, h, 20, t, h.tick(t)));
     after(h);
     return frames;
   };
   for (const [name, leave] of [['the body left (out)', (p, h) => { h.ev({ e: 'out', id: 20, why: 0 }); p.draw(2000, h.tick(3000)); }], ['the eye closed', p => p.view.close()]]) {
     const p = painter();
-    const first = run(p, 1000, 1150, h => leave(p, h)), second = run(p, 1100, 1300, () => {});
+    const first = run(p, 1150, h => leave(p, h)), second = run(p, 1200, () => {});
     assert.deepEqual([first, second], [[1, 1, 1], [0, 0, 0]], `${name}: each lane's stone holds the frame it met`);
   }
 });
@@ -745,7 +759,7 @@ test('a translucent state multiplies a fading body (EntityRender.js effectColor[
   const mark = draws.find(d => d.args.length === 5 && d.args[0].ctx?.fills?.[0]?.[0] === 'rgb(255,87,181)');
   assert.equal(mark.alpha, 0.5, 'the mark at the state alpha');
   assert.equal(draws.filter(d => d.alpha !== 1).length, 2, 'the body and the mark, nothing after them');
-  const later = p.draw(1100, sight), body20 = p.body(later, sight.entities.find(e => e.id === 20), sight);
+  const later = p.draw(1100, sight = h.tick(1100)), body20 = p.body(later, sight.entities.find(e => e.id === 20), sight);
   const tintedBody = later.find(d => d.args.length === 9 && d.args[0] !== p.image);
   assert.deepEqual([body20.frame, ...tintedBody.args.slice(1, 3)], [1, 0, 0], 'stand frame 1 (atlas x 40), tinted: its own canvas, read from 0, 0');
   h.ev({ e: 'out', id: 20, why: 0 });

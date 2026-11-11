@@ -47,13 +47,14 @@ export function createSightStates({ selfLv = () => null, intravision = false } =
   }
   // One event's cues: what is the entity's goes on its cue, what has a life on screen is queued for present(). The entity is the store's
   // (apply skips one the store does not hold; an act on an unknown target gets no cues from S16-A, odin-state-cues.mjs guard()).
-  function take(entity, result, at) {
+  function take(entity, result, at, entry) {
     for (const cue of result.cues) {
       if (cue.kind === 'tint') continue; // the colour is the product of the state's layers, painted below
       else if (cue.kind === 'visibility') entity.cue.visible = cue.visible;
       // TYPE_MOB has IDLE WALK ATTACK HURT DIE only, every other name is -1 and plays as IDLE (EntityAction.js:115-117,222-229); DIE belongs
       // to the store's own st / out (odin-entities.js), the one source of a death.
-      else if (cue.kind === 'action') { if (cue.action !== 'DIE') { entity.cue.pose = { n: ++seq, frame: cue.frame, play: cue.play !== false, repeat: cue.repeat !== false, at }; entity.cue.still = 0; } }
+      // An entry's pose (IDLE or SIT, frame 0, playing: Entity.js:234) is the setAction the store already keeps, standAt = the in's at (odin-entities.js).
+      else if (cue.kind === 'action') { if (cue.action !== 'DIE') { entity.cue.pose = { n: ++seq, frame: cue.frame, play: cue.play !== false, repeat: cue.repeat !== false, at, entry }; entity.cue.still = 0; } }
       // EntityState.js:241 animation.play = false stops the body on the frame it shows; true lets it go on (:227).
       else if (cue.kind === 'animation') entity.cue.still = cue.play ? 0 : ++seq;
       else if (cue.kind === 'intravision') sight = cue.value;
@@ -68,7 +69,7 @@ export function createSightStates({ selfLv = () => null, intravision = false } =
     if (entity) (entity.cue ??= blankCue()).state = result.state;
     // Entity.js:630 srcEntity.attack_speed, whatever the target (S16-A REPORT :141); S16-A names a source only when the store knows it.
     if (result.attackSpeed) store.get(result.attackSpeed.id).cue.attackSpeed = result.attackSpeed.value;
-    take(entity, result, at);
+    take(entity, result, at, event.e === 'in');
     counts.applied++;
   }
   // Entity.js:2014-2022: the viewer's own Clairvoyance rewrites every entity's effectState. Rare, so this walks the table.

@@ -33,7 +33,7 @@ function scenario(tinted) {
   if (tinted) for (let n = 0; n < 5; n++) ev.push({ e: 'opt', at, id: 20 + n, body: 0, health: POISON, effect: 0 });
   tl.ingest({ v: 1, t: 'sight', cid: 9, aid: 3, epoch: 'e', k: 'ev', ss: 1, ts: at, ev }, at);
   // One eye frame as the shell runs it: the lane's tick (due, view, present), then the scene paints that view.
-  const frame = t => { tl.due(at); const v = tl.view(at); counts.presents++; states.present(eye, t, v); view.draw(ctx, t, v, stage); };
+  const frame = t => { tl.due(t); const v = tl.view(t); counts.presents++; states.present(eye, t, v); view.draw(ctx, t, v, stage); };
   return { counts, frame, states, view, release: () => { states.release(eye); view.close(); } };
 }
 const delta = (after, before) => Object.fromEntries(Object.keys(after).map(key => [key, after[key] - before[key]]));

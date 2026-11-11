@@ -203,7 +203,9 @@ export function createOdinSightView({monsterOf, imageOf, makeCanvas = defaultCan
     const p = cue.pose;
     if (p && posed.get(entity.id) !== p.n) {
       posed.set(entity.id, p.n);
-      if (motions.get(entity.id)?.action !== 'die') motions.set(entity.id, {action:'stand', t, play:p.play, frame:p.frame, repeat:p.repeat, hold:0, from:p.at});
+      // An entry's plain stand runs on the store's own clock (standAt), not from the first frame that saw it; an older pose ends with it.
+      if (p.entry) motions.delete(entity.id);
+      else if (motions.get(entity.id)?.action !== 'die') motions.set(entity.id, {action:'stand', t, play:p.play, frame:p.frame, repeat:p.repeat, hold:0, from:p.at});
     }
     if (cue.still && stills.get(entity.id)?.[0] !== cue.still) stills.set(entity.id, [cue.still, t, at]);
   }
