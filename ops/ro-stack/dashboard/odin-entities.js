@@ -8,7 +8,7 @@ import initAction from './vendor/robrowser-legacy/Renderer/Entity/EntityAction.j
 import initAnimations from './vendor/robrowser-legacy/Renderer/Entity/EntityAnimations.js';
 import { EntityStatics, set, lookTo, declareFields, calcAnimation, onPlayerMove, onEntitySpam, onEntityStopMove,
   attackLook, attackAction, skillLook, hurtAction } from './vendor/robrowser-legacy/excerpts.js';
-import { bindEntity, withRegistry, withServerStart, setClock, clockNow, Renderer, Session, useCells, releaseCells, setActView, pathStats,
+import { bindEntity, withStore, withServerStart, setClock, setLocalClock, clockNow, Renderer, setActView, pathStats,
   NO_SOUND, NO_FILES } from './odin-rbl-adapter.mjs';
 
 // Legacy Renderer/Entity/Entity.js:184-224 constructor, with the mixins this port has (PLAN §3.2): action, walk, animations. GL, UI and
@@ -32,7 +32,7 @@ export class OdinEntity extends EntityStatics {
   // Legacy's attack on screen (MapEngine/Entity.js:695-700, :848-885) at the cue's local time t. A cue carries attackMT (until) and the
   // right hand's animSpeed (combat-timeline expandAttackAct); the left hand turns at attackMT + delayTime, which the cue has as one sum.
   odinAttack(target, cue) {
-    setClock(cue.t);
+    setLocalClock(cue.t);
     attackLook(this, target);
     const left = cue.hand === 'left';
     attackAction(this, { leftDamage: left ? 1 : 0, attackMT: Number(cue.until) || 0 }, Number(cue.speed) || 0, 0);
@@ -44,7 +44,7 @@ export class OdinEntity extends EntityStatics {
   // entity plays the default skill action as before the port (makeGenericSkillAction :39-57 via MapEngine/Entity.js:1600-1612: the look's
   // SKILL / Monk IDLE / Doram ATTACK2, IDLE after max(attackMT, 400), attackMT at most 9999), through Legacy's setAction.
   odinSkill(target, cue) {
-    setClock(cue.t);
+    setLocalClock(cue.t);
     skillLook(this, target);
     const action = this.weapon?.skill;
     if (action === undefined || this.action === this.ACTION.DIE || this.action === this.ACTION.SIT) return;
@@ -54,12 +54,12 @@ export class OdinEntity extends EntityStatics {
   }
   // onEntityWillBeHitSub impendingAttack (:2817-2834), at the hurt cue combat-timeline already placed; attackedMT is the cue's next.
   odinHurt(cue) {
-    setClock(cue.t);
+    setLocalClock(cue.t);
     hurtAction(this, { attackedMT: Number(cue.next) || 0 });
   }
   // The frame of one layer (EntityRender.js:796-800 calcAnimation) for an asset that is not an ACT: its frame count and delay of this action.
   odinFrame(frames, delayMs, type, t) {
-    if (Number.isFinite(t)) setClock(t);
+    setLocalClock(t);
     return calcAnimation(this, setActView(frames, delayMs), type, clockNow() - this.animation.tick);
   }
 }
@@ -138,12 +138,10 @@ export function createEntityStore({ cells = null } = {}) {
   // local - server: the caller's frame clock against sight's at (rift-core advance). A store on its own runs both on at.
   let offset = 0, steppedAt = null;
   const gat = cells ? () => cells.gat() : null;
-  const legacy = fn => withRegistry(active, () => { useCells(gat); return fn(); });
+  const legacy = fn => withStore(active, active.get(selfId) ?? null, gat, fn);
   function reset() {
     active.clear(); retired.clear(); units.clear();
     map = null; selfId = null; recovery = null; steppedAt = null;
-    Session.Entity = null;
-    releaseCells();
   }
   const at2local = at => at + offset;
   // An event plays at its own at: Legacy's packet arrives at Date.now() with serverTick at that moment (computeWalkStartTick).
@@ -170,7 +168,7 @@ export function createEntityStore({ cells = null } = {}) {
     if (reason) { reject(reason); return false; }
     reset();
     map = frame.map; selfId = frame.self.id;
-    Session.Entity = enter({ ...frame.self, at: frame.ts });
+    enter({ ...frame.self, at: frame.ts });
   }
   // Own walk: 0x87 NOTIFY_PLAYERMOVE -> Main.js:44-54 onPlayerMove; Native's mv.spd is the SPEED status Main.js:227-228 writes.
   // Another's: 0x9fd MOVEENTRY11 -> onEntitySpam -> set() (PacketRegister.js:746, PLAN §1.1).
@@ -182,7 +180,6 @@ export function createEntityStore({ cells = null } = {}) {
     legacy(() => withServerStart(event.fx, event.fy, () => {
       if (entity.id === selfId) {
         if (speed !== undefined) entity.walk.speed = speed;
-        Session.Entity = entity;
         onPlayerMove({ MoveData: [event.fx, event.fy, event.tx, event.ty], moveStartTime: event.t0 });
       } else onEntitySpam(spamPacket(entity.kd, entity.cls, event, [event.fx, event.fy], [event.tx, event.ty], event.t0));
     }));

@@ -53,7 +53,7 @@ export function createOdinA0Hero({lookOf,appearanceOptions,prepare=(look,options
     if(swing && entity.weapon!==swing)entity.armSwing(swing);
     if(context!==ctx){actor?.destroy();context=ctx;actor=createActor({loader:ready.loader,ctx});void actor.prepare(ready).catch(() => {});}
     if(!actor){actor=createActor({loader:ready.loader,ctx});void actor.prepare(ready).catch(() => {});}
-    const dir=((entity.direction%8)+8)%8,action=(entity.action<0?entity.ACTION.IDLE:entity.action)*8;
+    const dir=entity.direction,action=entity.action*8; // Legacy keeps direction in 0..7, and setAction turns -1 into IDLE (EntityAction.js:121)
     const cadence=ready.cadence[action+dir] ?? ready.cadence[dir];
     const frame=entity.odinFrame(cadence.count,cadence.intervalMs,'body',t);
     return actor.draw({scale:.5,action:ready.cadence[action+dir]?action:0,dir,frame,...position})===true;

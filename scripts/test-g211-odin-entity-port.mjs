@@ -12,6 +12,7 @@ import { createEntityStore } from '../ops/ro-stack/dashboard/odin-entities.js';
 import { createOdinSightView } from '../ops/ro-stack/dashboard/odin-sight-view.mjs';
 import { expandAttackAct } from '../ops/ro-stack/dashboard/combat-timeline.mjs';
 import { createOdinMapCells } from '../ops/ro-stack/dashboard/odin-map-cells.mjs';
+import { EntityManager, PathFinding, Session, withStore } from '../ops/ro-stack/dashboard/odin-rbl-adapter.mjs';
 
 const SELF = 1;
 const unit = (id, kd, x, y, extra = {}) => ({ id, kd, cls: kd === 'pc' ? 0 : 1002, x, y, dir: 0, st: 0, spd: 150, opt: 0, lv: 1, src: 'sight', ...extra });
@@ -49,7 +50,7 @@ function snapshot(entity, now, calc) {
 }
 
 // One world of each, the same script. steps: [at, event | {cue} | null (a frame)]. Every frame compares every entity.
-function world({ cells = null, gat = null } = {}) {
+function world({ cells = null, gat = null, act = ACT_VIEW } = {}) {
   const store = createEntityStore({ cells }), L = createLegacyWorld({ gat });
   const view = createOdinSightView({ monsterOf: () => null, imageOf: () => null, makeCanvas: () => ({ getContext: () => null }) });
   const ctx = { save() {}, restore() {}, drawImage() {}, set globalAlpha(v) {}, get globalAlpha() { return 1; }, imageSmoothingEnabled: false };
@@ -64,8 +65,8 @@ function world({ cells = null, gat = null } = {}) {
     for (const ours of values) {
       const theirs = L.EntityManager.get(ours.id);
       if (!theirs) continue;
-      const a = snapshot(ours.identity, at, e => e.odinFrame(...ACT_VIEW, 'body', at));
-      const b = snapshot(theirs, at, e => L.calcAnimation(e, L.act(...ACT_VIEW), 'body', L.now() - e.animation.tick));
+      const a = snapshot(ours.identity, at, e => e.odinFrame(...act, 'body', at));
+      const b = snapshot(theirs, at, e => L.calcAnimation(e, L.act(...act), 'body', L.now() - e.animation.tick));
       log.push({ at, id: ours.id, ours: a, legacy: b });
       assert.deepEqual(a, b, `entity ${ours.id} at ${at}`);
     }
@@ -162,6 +163,16 @@ test('(p4) another PC walking into sight (0x9fd): set() faces 4 and stands first
   frames(w, 1700, 2800);
 });
 
+test('(p4) an entry speed is written as sent, even 0 (Entity.js:338-341); a later mv without a speed keeps it', () => {
+  const w = world();
+  w.base(unit(SELF, 'pc', 10, 10));
+  w.event({ e: 'in', at: 1000, ...unit(5, 'pc', 20, 20, { spd: 0 }) });
+  frames(w, 1000, 1100);
+  w.event({ e: 'mv', at: 1150, id: 5, fx: 20, fy: 20, tx: 22, ty: 20, t0: 1150 });
+  frames(w, 1150, 1600);
+  assert.equal(w.store.get(5).walk.speed, 0);
+});
+
 for (let dir = 0; dir < 8; dir++) test(`(p5) F-DIR: standing entry dir ${dir} faces [4,3,2,1,0,7,6,5][${dir}] (Entity.js:303)`, () => {
   const w = world();
   w.base(unit(SELF, 'pc', 10, 10, { dir }));
@@ -204,6 +215,34 @@ test('(p7) act on a target out of sight: the attacker swings without turning (En
   w.act(1150, { s: SELF, t: 99, sk: 'pc', amo: 500, dmg: 0 }); // dmg 0: Legacy's battle chat line reads dstEntity.display (:950)
   frames(w, 1150, 1800);
   assert.equal(w.log.at(-1).ours.direction, 0);
+});
+
+test('(p7) an attackMT longer than the swing: the last frame holds until attackMT, then READYFIGHT (Entity.js:868-881, EntityRender.js:1044-1049)', () => {
+  // A 3-frame swing at the cue's speed (144 ms: 432 ms) under attackMT 864 (amo 1500 capped, combat-timeline MAX_ATTACKMT).
+  const w = world({ act: [3, 75] });
+  w.base(unit(SELF, 'pc', 10, 10));
+  w.event({ e: 'in', at: 1000, ...unit(2, 'mob', 13, 10, { spd: 200 }) });
+  frames(w, 1000, 1100);
+  w.act(1150, { s: SELF, t: 2, sk: 'pc', tk: 'mob', amo: 1500, dmg: 0 });
+  frames(w, 1150, 3000);
+  const self = w.log.filter(row => row.id === SELF);
+  const ready = self.find(row => row.ours.action === 4);
+  assert.ok(ready.at >= 1150 + 864, `READYFIGHT at ${ready.at}, not at the body end`);
+  assert.equal(self.find(row => row.at === 1150 + 600).ours.action, 5, 'the last frame holds past the body end');
+});
+
+test('(p11) a frame asked at any page time is Legacy calcAnimation at that time, frame steps or not', () => {
+  const w = world();
+  w.base(unit(SELF, 'pc', 10, 10));
+  w.event({ e: 'in', at: 1000, ...unit(2, 'mob', 13, 10, { spd: 200 }) });
+  frames(w, 1000, 1100);
+  w.act(1150, { s: SELF, t: 2, sk: 'pc', tk: 'mob', amo: 1500, dmg: 0 });
+  w.frame(1150);
+  const ours = w.store.get(SELF), theirs = w.L.EntityManager.get(SELF);
+  for (const t of [1160, 1240, 1390, 1600]) {
+    w.L.setClock(t, t);
+    assert.equal(ours.odinFrame(8, 75, 'body', t), w.L.calcAnimation(theirs, w.L.act(8, 75), 'body', w.L.now() - theirs.animation.tick), `at ${t}`);
+  }
 });
 
 test('(p8) a left-hand hit swings ATTACK3 and turns READYFIGHT at attackMT + delayTime (Entity.js:848-865)', () => {
@@ -297,7 +336,41 @@ test('(c1) a server path Legacy search misses: Legacy stands still, the eye walk
   const L = createLegacyWorld({ gat: { width: gat.width, height: gat.height, cells: gat.cells, types: gat.types } });
   const out = new Int16Array(70);
   assert.equal(L.PathFinding.search(74 - gat.originX, 358 - gat.originY, 86 - gat.originX, 369 - gat.originY, 0, out), 0);
+  // Outside the store's calls nothing is left bound: no entity registry (a closed eye holds no entity), and no server walk, so a search
+  // anyone else makes is Legacy's alone (the straight line is only ever the server start's).
+  assert.equal(EntityManager.get(SELF), null);
+  assert.equal(Session.Entity, null);
+  assert.equal(withStore(new Map(), null, () => cells.gat(), () => PathFinding.search(74, 358, 86, 369, 0, new Int16Array(70))), 0);
   cells.close();
+});
+
+test('(c1) standing off the server start on a path Legacy misses: walkTo second try from the start takes the straight line and snaps there (EntityWalk.js:384-392)', async () => {
+  const cells = createOdinMapCells({ fetch: fileFetch });
+  cells.focus('prt_fild08', 74, 358);
+  await cells.settled();
+  const gat = cells.gat(), L = createLegacyWorld({ gat }), out = new Int16Array(70);
+  const walkable = (x, y) => (gat.cells[(x - gat.originX) + (y - gat.originY) * gat.width] & gat.types.WALKABLE) !== 0;
+  const misses = (x, y) => L.PathFinding.search(x - gat.originX, y - gat.originY, 86 - gat.originX, 369 - gat.originY, 0, out) === 0;
+  // Same x as the start, another y: a check of x alone, or none, would take the straight line from here instead.
+  const from = [357, 359, 356, 360, 355, 361].map(y => [74, y]).find(([x, y]) => walkable(x, y) && misses(x, y));
+  assert.ok(from, 'a walkable cell beside the start whose path Legacy also misses');
+  const store = createEntityStore({ cells });
+  store.base({ map: 'prt_fild08', ts: 1000, self: unit(SELF, 'pc', ...from) });
+  store.apply({ e: 'mv', at: 1100, id: SELF, fx: 74, fy: 358, tx: 86, ty: 369, t0: 1100 });
+  const self = store.get(SELF);
+  assert.deepEqual([...self.walk.path.slice(0, 2)], [74, 358], 'the route starts at the server start');
+  assert.deepEqual([self.position[0], self.position[1]], [74, 358], 'usedFallback snaps to the server start');
+  cells.close();
+});
+
+test('(p13) a mv beyond Legacy MAX_WALKPATH: what Legacy does, frame by frame (the straight line is capped the same)', () => {
+  const w = world();
+  w.base(unit(SELF, 'pc', 10, 10));
+  const before = w.store.paths().straightWalks;
+  w.event({ e: 'mv', at: 1100, id: SELF, fx: 10, fy: 10, tx: 60, ty: 10, t0: 1100 });
+  frames(w, 1100, 3000, 100);
+  assert.equal(w.store.paths().straightWalks, before);
+  assert.deepEqual([w.log.at(-1).ours.x, w.log.at(-1).ours.action], [10, 0], 'Legacy stands: no path, no line');
 });
 
 test('(c1) a path Legacy search does find is Legacy\'s, never the straight line', async () => {
@@ -316,4 +389,166 @@ test('(c1) a path Legacy search does find is Legacy\'s, never the straight line'
   const legacyPath = [...out.slice(0, n * 2)].map((v, i) => v + (i % 2 ? gat.originY : gat.originX));
   assert.deepEqual([...self.walk.path.slice(0, n * 2)], legacyPath, 'the route is Legacy search\'s, in map cells');
   cells.close();
+});
+
+// Until P3 vendors DB/Skills/SkillAction.js, an entity its look armed (A0: combat-act-profile's rows) plays Legacy's default skill action
+// through Legacy setAction: makeGenericSkillAction (SkillAction.js:39-57, 00018f7) chosen as MapEngine/Entity.js:1600-1612 does
+// (DEFAULT SKILL, DEFAULT_MONK IDLE, DEFAULT_DORAM ATTACK2), IDLE after max(attackMT, 400); the 9999 cap is the old A0's (N15).
+function skillWorld(swing) {
+  const store = createEntityStore();
+  const view = createOdinSightView({ monsterOf: () => null, imageOf: () => null, makeCanvas: () => ({ getContext: () => null }) });
+  const ctx = { save() {}, restore() {}, drawImage() {}, globalAlpha: 1, imageSmoothingEnabled: false };
+  store.base({ map: 'prontera', ts: 1000, self: unit(SELF, 'pc', 10, 10) });
+  store.apply({ e: 'in', at: 1000, ...unit(2, 'mob', 13, 10, { spd: 200 }) });
+  // The hero's body is drawn every frame (A0 draw -> calcAnimation, a 3-frame action at 100 ms): Legacy takes `next` at the body's last frame
+  // (EntityRender.js:1044-1049), then the saved action when its delay has passed (EntityRender.js:350-352, the store's frame).
+  const draw = at => {
+    view.draw(ctx, at, { entities: store.values(at), selfId: SELF, at }, { pxPerCell: 35, feet: 0, paintHero() {}, heroShadow: false });
+    store.get(SELF).odinFrame(3, 100, 'body', at);
+  };
+  draw(1000);
+  if (swing) store.get(SELF).armSwing(swing);
+  const skill = (at, t, amo) => view.onCue({ kind: 'motion', t: at, entity: SELF, action: 'skill', skill: 5, facts: { s: SELF, t, amo }, occurredAt: new Date(1e12 + at).toISOString() });
+  return { store, draw, skill, self: () => store.get(SELF) };
+}
+for (const [name, swing, action] of [['SKILL 12', { attack: 0, slice: null, skill: 12 }, 12], ['Monk IDLE 0', { attack: 0, slice: null, skill: 0 }, 0],
+  ['Doram ATTACK2 10', { attack: 1, slice: null, skill: 10 }, 10]]) {
+  test(`(p9) an armed skill plays ${name}, then IDLE after max(attackMT, 400) (SkillAction.js:39-57)`, () => {
+    for (const [amo, hold] of [[50, 400], [700, 700], [20000, 9999]]) {
+      const w = skillWorld(swing);
+      w.draw(1100);
+      w.skill(1120, 2, amo); // the cue's own time, not the last frame's
+      assert.equal(w.self().action, action, `amo ${amo}`);
+      for (let at = 1150; at < 1120 + hold; at += 50) w.draw(at);
+      w.draw(1120 + hold - 1);
+      assert.equal(w.self().action, action, `still at ${hold - 1}`);
+      w.draw(1120 + hold + 1);
+      assert.equal(w.self().action, 0, `IDLE after ${hold}`);
+    }
+  });
+}
+test('(p9) a skill does not change the action of an entity nobody armed (P3), nor of a dead or sitting one (MapEngine/Entity.js:1597)', () => {
+  const w = skillWorld(null);
+  w.store.apply({ e: 'mv', at: 1050, id: SELF, fx: 10, fy: 10, tx: 10, ty: 16, t0: 1050 });
+  w.draw(1100);
+  w.skill(1100, 2, 500);
+  assert.equal(w.self().action, 1, 'still walking');
+  for (const state of ['DIE', 'SIT']) {
+    const armed = skillWorld({ attack: 0, slice: null, skill: 12 });
+    armed.self().setAction({ action: armed.self().ACTION[state], frame: 0, repeat: false, play: true });
+    armed.skill(1100, 2, 500);
+    assert.equal(armed.self().action, armed.self().ACTION[state], state);
+  }
+});
+
+test('(c1) walking into sight on a path Legacy search misses: the entry walks the server\'s straight route too', async () => {
+  const cells = createOdinMapCells({ fetch: fileFetch });
+  cells.focus('prt_fild08', 74, 358);
+  await cells.settled();
+  const store = createEntityStore({ cells });
+  store.base({ map: 'prt_fild08', ts: 1000, self: unit(SELF, 'pc', 70, 355) });
+  const before = store.paths().straightWalks;
+  store.apply({ e: 'in', at: 1000, ...unit(9, 'pc', 74, 358, { w: { tx: 86, ty: 369, t0: 1000 } }) });
+  assert.equal(store.paths().straightWalks, before + 1);
+  let last = null;
+  for (let at = 1000; at <= 5000; at += 100) last = store.values(at).find(entity => entity.id === 9);
+  assert.deepEqual([last.x, last.y], [86, 369]);
+  cells.close();
+});
+
+// odin-combat-view: the hero's sight entity goes to A0 first; when A0 does not paint, the showcase draws that entity with the showcase
+// sheet of its Legacy action (walk / sit / attack, anything else stands).
+async function combatView({ hero = null, heroOptions, loadHero } = {}) {
+  const { createOdinCombatView } = await import('../ops/ro-stack/dashboard/odin-combat-view.mjs');
+  const store = createEntityStore();
+  store.base({ map: 'prontera', ts: 1000, self: unit(SELF, 'pc', 10, 10) });
+  const drawn = [];
+  const cv = createOdinCombatView({ timeline: { subscribe: () => () => {}, offset: () => 0 }, identity: () => ({ charId: 7, heroId: SELF, session: 's' }),
+    now: () => 1000, loadMonsters: async () => ({ monsters: {} }), loadImage: async () => null, hero, heroOptions, loadHero,
+    sight: t => ({ entities: store.values(t), selfId: SELF, at: t }), makeCanvas: () => ({ getContext: () => null }) });
+  const ctx = { save() {}, restore() {}, drawImage() {}, globalAlpha: 1, imageSmoothingEnabled: false };
+  const draw = t => cv.draw(ctx, t, (c, at, pose) => drawn.push({ ...pose }), { pxPerCell: 35, feet: 80 });
+  return { cv, store, drawn, draw, self: () => store.get(SELF) };
+}
+test('(v) no A0 picture: the showcase draws the hero entity with its Legacy action\'s sheet', async () => {
+  const v = await combatView();
+  v.cv.setActive(true);
+  const self = v.self();
+  for (const [action, sheet] of [['IDLE', 'stand'], ['WALK', 'walk'], ['SIT', 'sit'], ['ATTACK1', 'attack'], ['ATTACK2', 'attack'], ['ATTACK3', 'attack'],
+    ['READYFIGHT', 'stand'], ['HURT', 'stand'], ['DIE', 'stand']]) {
+    self.action = self.ACTION[action];
+    v.drawn.length = 0;
+    v.draw(1100);
+    assert.equal(v.drawn.length, 1, action);
+    assert.equal(v.drawn[0].action, sheet, action);
+    assert.equal(v.drawn[0].entity, self);
+    assert.equal(v.drawn[0].y, 80);
+  }
+});
+test('(v) an A0 that painted suppresses the showcase; one that did not leaves it; A0 is imported once however often the eye opens', async () => {
+  let painted = true, loads = 0;
+  const a0 = { draw: (ctx, t, position, entity) => (entity === v.self() ? painted : false), ready: () => true, refresh: async () => true, reset() {}, destroy() {} };
+  const v = await combatView({ heroOptions: {}, loadHero: async () => { loads++; return { createOdinA0Hero: () => a0 }; } });
+  v.cv.setActive(true);
+  await new Promise(resolve => setTimeout(resolve, 0));
+  v.draw(1100);
+  assert.equal(v.drawn.length, 0, 'A0 painted the hero');
+  painted = false;
+  v.draw(1150);
+  assert.equal(v.drawn.length, 1, 'the showcase stands in');
+  v.cv.setActive(false); v.cv.setActive(true); v.cv.setActive(false); v.cv.setActive(true);
+  await new Promise(resolve => setTimeout(resolve, 0));
+  assert.equal(loads, 1);
+});
+
+// odin-a0-combat: A0 draws what the hero's entity is (EntityRender.js:796-800): ACT action * 8 + direction at calcAnimation's frame for that
+// action's cadence; an action the prepared sheet does not have is drawn as IDLE (:365). Its look arms the entity's DB answers.
+async function a0World(profile) {
+  const { createOdinA0Hero } = await import('../ops/ro-stack/dashboard/odin-a0-combat.mjs');
+  const cadence = {};
+  for (const action of [0, 1, 4, 5, 6, 10, 11, 12]) for (let dir = 0; dir < 8; dir++) cadence[action * 8 + dir] = { count: 3 + dir + action, intervalMs: 50 + action };
+  const actorCalls = [];
+  const snapshot = { loader: {}, cadence, profile, dispose() {} };
+  const hero = createOdinA0Hero({ lookOf: () => Array(12).fill(0), prepare: async () => snapshot,
+    createActor: () => ({ prepare: async () => {}, draw: args => { actorCalls.push(args); return true; }, destroy() {} }) });
+  await hero.refresh();
+  const store = createEntityStore();
+  store.base({ map: 'prontera', ts: 1000, self: unit(SELF, 'pc', 10, 10, { dir: 2 }) });
+  store.apply({ e: 'in', at: 1000, ...unit(2, 'mob', 13, 12, { spd: 200 }) });
+  return { hero, store, actorCalls, cadence, self: () => store.get(SELF) };
+}
+const SWORD = { motions: { attack: { action: 10 * 8 + 4 }, skill: { action: 12 * 8 + 4 } } };
+test('(a0) no entity: A0 draws nothing (the showcase stands in); with one it draws action*8+direction at the entity\'s calcAnimation frame', async () => {
+  const w = await a0World(SWORD);
+  assert.equal(w.hero.draw({}, 1000, { x: 1, y: 2 }, null), false);
+  assert.equal(w.actorCalls.length, 0);
+  const self = w.self();
+  for (const [action, at] of [[0, 1000], [1, 1100], [4, 1200]]) {
+    self.setAction({ action, frame: 0, repeat: true, play: true });
+    w.actorCalls.length = 0;
+    assert.equal(w.hero.draw({}, at, { x: 1, y: 2 }, self), true);
+    const c = w.cadence[action * 8 + self.direction];
+    assert.deepEqual(w.actorCalls[0], { scale: 0.5, action: action * 8, dir: self.direction, frame: self.odinFrame(c.count, c.intervalMs, 'body', at), x: 1, y: 2 });
+  }
+  self.setAction({ action: self.ACTION.SIT, frame: 0, repeat: true, play: true });
+  w.actorCalls.length = 0;
+  w.hero.draw({}, 1300, { x: 0, y: 0 }, self);
+  const idle = w.cadence[self.direction];
+  assert.deepEqual([w.actorCalls[0].action, w.actorCalls[0].frame], [0, self.odinFrame(idle.count, idle.intervalMs, 'body', 1300)], 'SIT is not in the sheet: drawn as IDLE');
+});
+test('(a0) the look arms Legacy DB: a sword swings ATTACK2, a sliced fist plays its slice, no profile stays Legacy\'s ATTACK1', async () => {
+  for (const [profile, action, slice] of [[SWORD, 10, null], [{ motions: { attack: { action: 11 * 8 + 4 }, skill: { action: 0 * 8 + 4 } } }, 11, null],
+    [{ motions: { attack: { action: 5 * 8 + 4, frame: 2, length: 3 }, skill: { action: 12 * 8 + 4 } } }, 5, { frame: 2, length: 3 }], [null, 5, null]]) {
+    const w = await a0World(profile);
+    const self = w.self();
+    w.hero.draw({}, 1000, { x: 0, y: 0 }, self);
+    const armed = self.weapon;
+    w.hero.draw({}, 1010, { x: 0, y: 0 }, self);
+    assert.equal(self.weapon, armed, 'armed once per prepared look');
+    self.odinAttack(w.store.get(2), { t: 1100, hand: 'right', until: 500, speed: 0 });
+    assert.equal(self.action, action);
+    assert.deepEqual(self.animation.length ? { frame: self.animation.frame, length: self.animation.length } : null, slice);
+    if (profile) assert.equal(armed.skill, Math.floor(profile.motions.skill.action / 8));
+    else assert.equal(armed, Object.getPrototypeOf(self).weapon, 'never armed: the Legacy field as set() left it');
+  }
 });

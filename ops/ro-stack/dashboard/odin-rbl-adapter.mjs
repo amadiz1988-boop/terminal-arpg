@@ -12,14 +12,15 @@ const ORIGIN = Number.isFinite(globalThis.performance?.timeOrigin) ? globalThis.
 export const epochOf = t => ORIGIN + t;
 export function setClock(localT, serverAt) {
   clock.local = epochOf(localT);
-  if (Number.isFinite(serverAt)) clock.server = serverAt;
+  clock.server = serverAt;
 }
+// A cue or a drawing at page time t: Date.now() only; serverTick is read only while a packet is applied (computeWalkStartTick), set by setClock.
+export function setLocalClock(localT) { clock.local = epochOf(localT); }
 export const clockNow = () => clock.local;
 
-// Legacy reads `Date.now()` and, in one console line (EntityWalk.js:682), `new Date()`: both are the set clock. Shadowing the global in the
-// vendor modules' scope is what lets the function bodies stay verbatim.
+// Legacy reads `Date.now()`: the set clock. Shadowing the global in the vendor modules' scope is what lets the function bodies stay verbatim.
+// `new Date()` (only the timestamp of a debug console line, EntityWalk.js:692) stays the wall clock.
 class AdapterDate extends globalThis.Date {
-  constructor(...args) { super(...(args.length ? args : [clock.local])); }
   static now() { return clock.local; }
 }
 export { AdapterDate as Date };
@@ -44,7 +45,7 @@ export const DB = Object.freeze({
 // Core/Client.js: set() asks for the shadow sprite; files are this project's manifests, not Client's.
 export const Client = Object.freeze({ loadFile() {} });
 
-// Renderer/EntityManager.js: the store's own map of live entities, bound for the length of one store call.
+// Renderer/EntityManager.js: the store's own map of live entities, bound for the length of one store call (withStore).
 let registry = null;
 export const EntityManager = {
   get: id => registry?.get(id) ?? null,
@@ -52,11 +53,6 @@ export const EntityManager = {
   pendingTransformations: {},
   getFocusEntity: () => null,
 };
-export function withRegistry(map, fn) {
-  const before = registry;
-  registry = map;
-  try { return fn(); } finally { registry = before; }
-}
 
 // The class set() builds and its action table: odin-entities binds them once (an import of its own would be a module cycle,
 // odin-entities -> vendor -> this file -> odin-entities). Live bindings: the vendor reads them only when called.
@@ -66,12 +62,17 @@ export function bindEntity(EntityClass, actionInit) { Entity = EntityClass; enti
 
 // Map cells (PLAN §3.2, 中控補充 A): PathFinding.setGat takes the window the map-cells loader holds (odin-map-cells.mjs, PR #617); while it
 // loads or after it failed that window is all walkable. With no loader at all (a store used on its own) one all-walkable map of rAthena's
-// largest size stands in, built on first use and dropped with releaseCells().
+// largest size stands in, built once (a store on its own is a test's; the page's always has the loader, whose own fallback is all walkable).
 const MAX_MAP = 512;
 let fallback = null, cells = null, straight = null;
 const counts = { searches: 0, straightWalks: 0 };
-export function useCells(source) { cells = source; }
-export function releaseCells() { fallback = null; }
+// One store call into Legacy: its EntityManager, Session.Entity (onPlayerMove, Main.js:44-54) and map cells, bound for that call only, so
+// nothing here holds an entity or a loader once the call returns (a closed eye holds nothing, ROBROWSER-MAP rule 4).
+export function withStore(map, self, source, fn) {
+  const before = [registry, Session.Entity, cells];
+  registry = map; Session.Entity = self; cells = source;
+  try { return fn(); } finally { [registry, Session.Entity, cells] = before; }
+}
 function currentGat() {
   const gat = cells?.();
   if (gat) return gat;

@@ -446,11 +446,10 @@
       // 與排行榜同規則（ranking-appearance-unavailable）：身體或頭髮缺圖就不畫，不用替代外觀頂替（10/15 定案）。
       if (!bodyImg || !hairImg) { unavailable(ctx); return; }
       const fw = Number(h.manifest?.frameWidth) || 96, fh = Number(h.manifest?.frameHeight) || 160, ox = Number(h.manifest?.originX) || 48, oy = Number(h.manifest?.originY) || 108;
-      const dir = entity ? ((entity.direction % 8) + 8) % 8 : 0;
-      const count = Math.max(1, Number(body?.frameCounts?.[dir]) || 1);
+      const dir = entity ? entity.direction : 0;
+      const count = Math.max(1, Number(body?.frameCounts?.[0]) || 1);
       const age = Math.min(Math.max(0, t - start), Math.max(0, duration - 1));
-      const layerFrames = (asset, type) => safe(() => entity.odinFrame(Math.max(1, Number(asset.frameCounts?.[dir]) || 1), Number(asset.delay) || 0, type, t)) ?? 0;
-      const frame = entity ? layerFrames(body, 'body') :
+      const frame = entity ? entityFrame(entity, body, dir, 'body', t) :
         action === 'attack' ? Math.min(count - 1, Math.floor(age / (speed || Math.max(25, Number(body.delay) || 100)))) : 0;
       ctx.save(); ctx.translate(x, y); ctx.scale(0.5, 0.5); // 放大 2 倍後＝原圖 1:1
       ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(0, 0, 20, 6, 0, 0, TAU); ctx.fill();
@@ -459,11 +458,15 @@
         const asset = layers[name], im = image(key === 'frontSrc' ? asset?.frontSrc ?? asset?.src : asset?.[key]);
         if (!asset || !im) continue;
         const layerFrame = !entity ? Math.min(frame, Math.max(1, Number(asset.frameCounts?.[0]) || 1) - 1) :
-          name === 'body' ? frame : layerFrames(asset, HEAD_LAYERS.has(name) ? 'head' : name);
+          entityFrame(entity, asset, dir, HEAD_LAYERS.has(name) ? 'head' : name, t);
         const a = typeof h.anchor === 'function' && name !== 'body' ? safe(() => h.anchor(asset, body, dir, layerFrame, frame)) ?? { x: 0, y: 0 } : { x: 0, y: 0 };
         ctx.drawImage(im, layerFrame * fw, dir * fh, fw, fh, -ox + a.x, -oy + a.y, fw, fh);
       }
       ctx.restore();
+    }
+    // 一層圖的格：實體自己的 calcAnimation（該層該方向的格數與間隔）；壞資料畫第 0 格。
+    function entityFrame(entity, asset, dir, type, t) {
+      try { return entity.odinFrame(Math.max(1, Number(asset.frameCounts?.[dir]) || 1), Number(asset.delay) || 0, type, t) ?? 0; } catch { return 0; }
     }
     function unavailable(ctx) {
       ctx.font = '6px "Noto Sans TC","Microsoft JhengHei",sans-serif'; ctx.textAlign = 'center';

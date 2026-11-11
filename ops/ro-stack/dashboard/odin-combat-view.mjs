@@ -27,7 +27,7 @@ export function createOdinCombatView({timeline,identity,now=() => performance.no
   const images=new Map();
   // One frame's values, and one object each for what they are handed on in: nothing per frame (Legacy's _matrix, _vector, EntityRender.js:147-151).
   // Neither is kept: a0 draw and drawHero take position's values (...position); world.draw reads sightStage's and goes.
-  const position={x:0,y:0,scale:1},sightStage={pxPerCell:0,feet:0,paintHero,heroShadow:false};
+  const position={x:0,y:0,scale:1},entityPose={action:'stand',entity:null,x:0,y:0,scale:1},sightStage={pxPerCell:0,feet:0,paintHero,heroShadow:false};
   let ctx=null,t=0,drawHero=null,motion=null;
   // entity: the hero's own Legacy entity in sight (odin-entities OdinEntity); its action, facing and frame clock are what both drawers show.
   // No sight (the schematic composition below): no entity, the scene's motion as before.
@@ -36,7 +36,10 @@ export function createOdinCombatView({timeline,identity,now=() => performance.no
     // Optional A0 preparation never blocks the shell's authored showcase fallback.
     const painted=hero?.draw(ctx,t,position,entity)===true;
     if(painted)return;
-    if(entity)drawHero?.(ctx,t,{action:showcaseAction(entity),entity,...position});
+    if(entity){
+      entityPose.action=showcaseAction(entity);entityPose.entity=entity;entityPose.x=position.x;entityPose.y=position.y;entityPose.scale=position.scale;
+      drawHero?.(ctx,t,entityPose);
+    }
     else drawHero?.(ctx,t,{action:motion.action==='attack'?'attack':'stand',start:motion.t,speed:motion.speed,duration:motion.until-motion.t,...position});
   }
   const world=createOdinSightView({monsterOf:id => manifest?.monsters?.[id],imageOf:imageFor,makeCanvas});

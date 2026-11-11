@@ -760,8 +760,6 @@
         "odin-ground.js#build#ObjectLiteral": 1,
         "odin-ground.js#project#Closure": 1,
         "odin-ground.js#project#ObjectLiteral": 1,
-        "odin-sight-view.mjs#applyTurns#Closure": 2,
-        "odin-sight-view.mjs#applyTurns#ForOf": 1,
         "odin-sight-view.mjs#askSkillTables#Closure": 1,
         "odin-sight-view.mjs#draw#Closure": 3,
         "odin-sight-view.mjs#draw#ForOf": 2,
@@ -774,7 +772,7 @@
         "odin-sight-view.mjs#pose#ObjectLiteral": 3,
         "odin-sight-view.mjs#skillStep#ObjectLiteral": 1
       },
-      "bytes": 13888
+      "bytes": 13744
     },
     "S-S.frame": {
       "counts": {
