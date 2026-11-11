@@ -43,6 +43,10 @@ export function checkRatchet({ current, base, today, routeAlive = () => true }) 
   // This is not a package extension: no command, field, pending file or other code debt inherits it.
   const followsD63 = (now, was) => now.scope === 'c2-terminal-push' && now.owner === 'N-RESULT' && was.owner === now.owner
     && was.until === '2026-11-02' && !was.extendedBy && now.until === '2026-11-17' && now.extendedBy === 'D63';
+  // D67 (2026-11-11): only notify-fields may move once from 11/13 to 11/27.
+  // Field groups do not follow a pack extension. No other field, code, pending file or command inherits this.
+  const followsD67 = (now, was) => now.scope === 'notify-fields' && now.owner === 'W6-B' && was.owner === now.owner
+    && was.until === '2026-11-13' && !was.extendedBy && now.until === '2026-11-27' && now.extendedBy === 'D67';
   const later = (a, b) => a !== null && b !== null && a > b;
   const compareGroup = (kind, now, was, keyOf, label, follows = () => false) => {
     const wasByKey = new Map(was.map(entry => [keyOf(entry), entry]));
@@ -70,7 +74,7 @@ export function checkRatchet({ current, base, today, routeAlive = () => true }) 
   const legacyCount = snapshot => snapshot.commands.filter(row => row.status === 'legacy').length;
   if (!weak && legacyCount(current) > legacyCount(base)) failures.push(`RATCHET_LEGACY_UP:commands ${legacyCount(base)} -> ${legacyCount(current)}`);
   // fields / codes / pending files
-  compareGroup('field group', current.fields, base.fields, entry => entry.scope, entry => `fields:${entry.scope}`);
+  compareGroup('field group', current.fields, base.fields, entry => entry.scope, entry => `fields:${entry.scope}`, followsD67);
   compareGroup('code group', current.codes, base.codes, entry => entry.scope, entry => `codes:${entry.scope}`, followsD63);
   compareGroup('pending file', current.pending, base.pending, entry => entry.file, entry => `pending:${entry.file}`);
   const queuedLabel = entry => `queues:${entry.key.split(' ')[1]}`;

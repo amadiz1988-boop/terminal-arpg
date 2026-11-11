@@ -48,6 +48,19 @@ test('D64: W-GATE is extended once to 11/17; the voice queues debt follows that 
   assert.deepEqual(voiceExpiry('2026-11-18'), ['LEGACY_EXPIRED:queues:/api/social/voice until=2026-11-17 today=2026-11-18']);
 });
 
+test('D67: W6-B is extended once to 11/27; notify-fields follows that day and is not due on 11/14', () => {
+  assert.deepEqual(PACKAGE_DUE['W6-B'], { due: '2026-11-27', extendedBy: 'D67' });
+  const fields = FIELD_GROUPS.find(group => group.scope === 'notify-fields');
+  assert.equal(fields.owner, 'W6-B');
+  assert.equal(fields.until, '2026-11-27');
+  assert.equal(fields.extendedBy, 'D67');
+  assert.deepEqual(fields.legacy, ['app-not-applying-state-apply']);
+  assert.deepEqual(checkGroupDeadline(fields, rules), []);
+  assert.equal(fields.until < '2026-11-14', false);
+  assert.equal(fields.until < '2026-11-27', false);
+  assert.equal(fields.until < '2026-11-28', true);
+});
+
 test('RETIRE rows carry reasonOwner RETIRE for every reason (the route is deleted, the reasons go with it) and say why', () => {
   const retire = COMMAND_TABLE.filter(row => row.owner === 'RETIRE');
   // fix3 F6: no floor on the number of RETIRE rows - each one that is retired for real leaves the table, and the rest are still checked

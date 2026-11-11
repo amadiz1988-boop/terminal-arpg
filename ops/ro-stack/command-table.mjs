@@ -19,6 +19,7 @@
 //   is deleted, every reason goes with it) and the three hunt rows (Native farm_go stops first, W-HUNT admits with 0 SQL).
 //   PACKAGE_DUE only moves earlier; a delay needs `extendedBy` (a DECISIONS card, once per pack) - the ratchet checks it.
 //   D62 extends W-HUNT and its three rows once to 2026-11-17. D64 extends W-GATE once to 2026-11-17; G/R rows and the voice queues debt follow that day.
+//   D67 extends W6-B once to 2026-11-27. The notify-fields register follows that day (field groups do not inherit a pack extension).
 // film (control ruling 2, DECISIONS "g211-plan-fix 待裁 11 件" no. 1 and 2): ONE start signal for the travel film: the marker stage 'travel'. 'travel' = this
 //   command has a film. While the command is not terminal the marker rides in the pushed result frame (command.stage === 'travel', ACCEPTED or
 //   CONFIRMED, never the 202). service_enter that has to move is a travel too (entryMode is only window data). null = no film.
@@ -47,7 +48,7 @@ const OWNERSHIP = '/api/ro/agents/:id/ownership/commands';
 // `{ due, extendedBy: '<DECISIONS card>' }`, once per pack.
 export const PACKAGE_DUE = Object.freeze(Object.fromEntries(Object.entries({
   'TT-N': '2026-10-29', 'W2-F': '2026-10-30', 'N-SKILLCFG': '2026-10-30', 'W-ADMIT': '2026-10-30', 'N-RESULT': '2026-11-02', 'W-HUNT': { due: '2026-11-17', extendedBy: 'D62' }, RETIRE: '2026-11-03',
-  'W-GATE': { due: '2026-11-17', extendedBy: 'D64' }, J2: '2026-11-10', 'W-RESULT': '2026-11-10', 'W-RESULT-a': '2026-11-10', 'N-PREFIX': '2026-11-12', 'W6-B': '2026-11-13',
+  'W-GATE': { due: '2026-11-17', extendedBy: 'D64' }, J2: '2026-11-10', 'W-RESULT': '2026-11-10', 'W-RESULT-a': '2026-11-10', 'N-PREFIX': '2026-11-12', 'W6-B': { due: '2026-11-27', extendedBy: 'D67' },
   J1: '2026-11-17', J3: '2026-11-17', J4: '2026-11-27',
 }).map(([pack, due]) => [pack, Object.freeze(typeof due === 'string' ? { due } : due)])));
 // Which pack removes a reason (waits-native: the pack that rewrites the handler = the row's own pack, so it is not listed).

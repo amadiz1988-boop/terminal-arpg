@@ -38,6 +38,31 @@ test('D63: only the approved C2 registration gets one extension, keeps its owner
   assert.ok(check({ ...extended, legacy: [...extended.legacy, 'another-gap'] }).some(line => line.startsWith('RATCHET_REASON_ADDED:')), 'D63_EXTENSION: no new reasons');
 });
 
+test('D67: only the approved notify-fields registration gets one extension, keeps its owner and expires after 11/27', () => {
+  const debt = { scope: 'notify-fields', owner: 'W6-B', status: 'legacy', until: '2026-11-13', legacy: ['app-not-applying-state-apply'] };
+  const snapshot = fields => ({ commands: [], fields, codes: [], pending: [], serverOnly: [] });
+  const base = snapshot([debt]);
+  const extended = { ...debt, until: '2026-11-27', extendedBy: 'D67' };
+  const check = (entry, prior = base, today = '2026-11-14') => checkRatchet({ current: snapshot([entry]), base: prior, today });
+  assert.deepEqual(check(extended), [], 'D67_EXTENSION: the approved notify-fields extension must be accepted');
+  assert.deepEqual(check(extended, snapshot([extended]), '2026-11-27'), []);
+  assert.deepEqual(check(extended, snapshot([extended]), '2026-11-28'), ['LEGACY_EXPIRED:fields:notify-fields until=2026-11-27 today=2026-11-28']);
+  for (const entry of [
+    { ...extended, extendedBy: undefined }, { ...extended, extendedBy: 'D64' },
+    { ...extended, until: '2026-11-28' }, { ...extended, owner: 'J1' },
+    { ...extended, scope: 'another-field-group' },
+  ]) assert.notDeepEqual(check(entry), [], `D67_EXTENSION: refuse ${JSON.stringify(entry)}`);
+  assert.notDeepEqual(check({ ...extended, until: '2026-11-28', extendedBy: 'D68' }, snapshot([extended])), [], 'D67_EXTENSION: never extend twice');
+  assert.notDeepEqual(check(extended, snapshot([{ ...debt, extendedBy: 'D64' }])), [], 'D67_EXTENSION: a prior extension cannot be replaced');
+  assert.notDeepEqual(check(extended, snapshot([{ ...debt, until: '2026-11-12' }])), [], 'D67_EXTENSION: only the 11/13 debt was approved');
+  assert.notDeepEqual(check({ ...extended, owner: 'J1' }, snapshot([{ ...debt, owner: 'J1' }])), [], 'D67_EXTENSION: another owner cannot inherit the approval');
+  assert.notDeepEqual(check(extended, snapshot([{ ...debt, owner: 'J1' }])), [], 'D67_EXTENSION: the original owner must be retained');
+  assert.notDeepEqual(check({ ...extended, scope: 'another-field-group' }, snapshot([{ ...debt, scope: 'another-field-group' }])), [], 'D67_EXTENSION: another field group cannot inherit the approval');
+  const codes = { ...base, fields: [], codes: [debt] };
+  assert.notDeepEqual(checkRatchet({ current: { ...codes, codes: [extended] }, base: codes, today: '2026-11-14' }), [], 'D67_EXTENSION: no code-group extension');
+  assert.ok(check({ ...extended, legacy: [...extended.legacy, 'another-gap'] }).some(line => line.startsWith('RATCHET_REASON_ADDED:')), 'D67_EXTENSION: no new reasons');
+});
+
 const root = new URL('../', import.meta.url);
 const current = snapshotOf(COMMAND_TABLE, { fields: FIELD_GROUPS, codes: CODE_GROUPS, pending: PENDING, serverOnly: SERVER_ONLY, queued: NOT_COMMAND_ROUTES.filter(entry => entry.queues === true) }, { packageDue: PACKAGE_DUE, reasonOwner: REASON_OWNER });
 const dashboard = readRepo('ops/ro-stack/dashboard.mjs'), gacha = readRepo('ops/ro-stack/gacha-transaction.mjs');
