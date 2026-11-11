@@ -324,7 +324,6 @@ export const MUTANTS = [
   ['r.combat.paintHero.fallback-entity', CV, 'drawHero?.(ctx,t,{action:showcaseAction(entity),entity,...position});', 'drawHero?.(ctx,t,{action:showcaseAction(entity),...position});', 'QPIV'],
   ['r.combat.paintHero.fallback-action', CV, '{action:showcaseAction(entity),entity', '{action:\'stand\',entity', 'QPIV'],
   ['r.combat.paintHero.painted-cond', CV, 'const painted=hero?.draw(ctx,t,position,entity)===true;', 'const painted=hero?.draw(ctx,t,position,entity)!==false;', 'QPIV'],
-  ['r.combat.openHero.count', CV, '    heroOpen++;\n    if(hero', '    if(hero', 'QPIV'],
   ['r.combat.onCue.world', CV, '    world.onCue(cue); // the hero', '    // the hero', 'IQPV'],
   ['r.combat.showcase.default', CV, '\'attack\':\'stand\';', '\'attack\':\'walk\';', 'QPIV'],
   ['r.eye.entityFrame.delay', EYE, 'Number(asset.delay) || 0, type, t)', '0, type, t)', 'H'],

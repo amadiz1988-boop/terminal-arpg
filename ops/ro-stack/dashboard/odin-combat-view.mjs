@@ -20,6 +20,7 @@ export function createOdinCombatView({timeline,identity,now=() => performance.no
   loadMonsters=fetchMonsters,loadImage=browserImage,clearDamage=() => {},hero=null,heroOptions,loadHero=importA0,sight=null,makeCanvas}={}) {
   // Optional A0 graph: imported on first open, captured once per open (a failure is that
   // open's null), so showcase, monsters and numbers never wait for or depend on it.
+  // heroOpen counts closes: a refresh asked for before one is not the next open's (setActive(false) advances it).
   let heroTask=Promise.resolve(hero),heroOpen=0;
   let active=false,unsubscribe=null,scene=emptyOdinScene(),key='',actor=null,activeSince=Infinity;
   // Asked once: a failure is that open's null and the next open asks again; the good answer is one static snapshot and stays.
@@ -45,7 +46,6 @@ export function createOdinCombatView({timeline,identity,now=() => performance.no
   const world=createOdinSightView({monsterOf:id => manifest?.monsters?.[id],imageOf:imageFor,makeCanvas});
   function reset() {scene=emptyOdinScene();hero?.reset();world.reset();clearDamage();}
   function openHero() {
-    heroOpen++;
     if(hero || !heroOptions)return;
     heroTask=Promise.resolve().then(loadHero).then(module => {
       hero??=module.createOdinA0Hero({now,...heroOptions});

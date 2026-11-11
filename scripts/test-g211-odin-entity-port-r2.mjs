@@ -201,6 +201,21 @@ test('(r2-reopen) an appearance asked for before the eye closed is not this open
   cv.setActive(false);
 });
 
+// MUT-TABLE §4c (r.store.own.xy / own.w): an in's cell, facing and walk are Legacy's to hold (position, direction, walk); the entity keeps
+// no second copy of them under the event's names, standing or walking in.
+test('(r2-own) an in leaves no x / y / w / e / dir of its own on the entity: Legacy\'s position, direction and walk hold them', () => {
+  const store = createEntityStore();
+  store.base({ map: 'm', ts: 1000, self: unit(SELF, 'pc', 10, 10) });
+  store.apply({ e: 'in', at: 1000, ...unit(2, 'mob', 12, 10, { dir: 3 }) });
+  store.apply({ e: 'in', at: 1000, ...unit(3, 'mob', 14, 10, { w: { tx: 18, ty: 10, t0: 950 } }) });
+  for (const id of [SELF, 2, 3]) {
+    const entity = store.get(id);
+    assert.deepEqual(['x', 'y', 'w', 'e', 'dir'].filter(key => Object.hasOwn(entity, key)), [], `entity ${id}`);
+    assert.deepEqual(Array.from(entity.position.slice(0, 2), Math.round), [[10, 10], [12, 10], [14, 10]][id === SELF ? 0 : id - 1].map(Math.round), `entity ${id} stands where the in put it`);
+  }
+  assert.equal(store.get(3).walk.total > 0, true, 'the walking in walks');
+});
+
 // MINOR-2: sight's JSON may carry any key. The entity takes the in's own record by name and nothing else: a __proto__ or constructor key
 // leaves it the Legacy entity it is (its walk, attack and frame), as main's plain record was unharmed by them.
 test('(r2-proto) an in carrying __proto__ / constructor keys (JSON.parse) leaves a working Legacy entity: it walks, attacks, is hurt and is drawn', () => {
