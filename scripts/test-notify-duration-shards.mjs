@@ -1,16 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtempSync, rmSync, writeFileSync} from 'node:fs';
+import {spawnSync} from 'node:child_process';
+import {mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
+import {fileURLToPath} from 'node:url';
 import {
-  buildDurationDocument, buildFileNameIndex, commandFiles, durationsFromGhLog, fileDurationTable, isParallelStage,
-  packLongestFirst, parseFileResultMessage, parseTopLevelTestMessage, rebuildNotifyStages, stageLabels,
+  buildDurationDocument, buildFileNameIndex, checkDurationDocument, commandFiles, durationsFromGhLog, fileDurationTable,
+  isParallelStage, packLongestFirst, parseFileResultMessage, parseTopLevelTestMessage, rebuildNotifyStages, stageLabels,
+  vitestShardWallsFromJobs,
 } from './gen-notify-stage-durations.mjs';
-import {readFileSync} from 'node:fs';
 import {
-  describeStage, medianSeconds, normalizeDurationTable, planNotifyLanes, shardStages, shardStagesByCount,
-  stageWeightDetail, stages, VITEST_PAIRED_SECONDS,
+  describeStage, medianSeconds, normalizeDurationTable, planNotifyLanes, reportDurationFallback, shardStages,
+  shardStagesByCount, stageWeightDetail, stages, VITEST_PAIRED_SECONDS, vitestExtrasFromTable,
 } from './run-notify-suite.mjs';
 
 const SERIAL = 'scripts/test-check-no-handler-native-wait.mjs';
@@ -284,6 +286,112 @@ test('rolled-up file time is the parallel stage only, and a ✔ path line wins',
   index.parallelLabel = 'node scripts/a.mjs (+1 files)';
   const collected = durationsFromGhLog(log, () => ['node scripts/a.mjs (+1 files)', 'node scripts/b.mjs'], () => ['scripts/a.mjs'], index);
   assert.deepEqual(collected.files.map(item => [item.file, item.seconds]), [['scripts/a.mjs', 4]]);
+});
+
+test('vitest shard step walls are the npmtest started_at to completed_at pair', () => {
+  const jobs = [
+    {name: 'fast', steps: [{name: 'npmtest（npm test）', conclusion: 'success', started_at: '2026-11-11T00:00:00Z', completed_at: '2026-11-11T00:01:00Z'}]},
+    {name: 'test (a, 1/2, 2/2)', steps: [
+      {name: 'notify（test:g211-notify）', conclusion: 'success', started_at: '2026-11-11T07:41:57Z', completed_at: '2026-11-11T08:43:55Z'},
+      {name: 'npmtest（npm test）', conclusion: 'success', started_at: '2026-11-11T08:45:30Z', completed_at: '2026-11-11T08:58:45Z'},
+    ]},
+    {name: 'test (b, 2/2, 1/2)', steps: [
+      {name: 'npmtest（npm test）', conclusion: 'skipped', started_at: '2026-11-11T08:26:52Z', completed_at: '2026-11-11T08:26:52Z'},
+      {name: 'npmtest（npm test）', conclusion: 'success', started_at: '2026-11-11T08:26:52Z', completed_at: '2026-11-11T08:39:22Z'},
+    ]},
+  ];
+  assert.deepEqual(vitestShardWallsFromJobs(jobs), {'1/2': 750, '2/2': 795});
+  assert.equal(vitestShardWallsFromJobs([{name: 'test (a, 1/2, 2/2)', steps: []}]), null);
+});
+
+test('a durations table with vitest shard seconds replaces the local 353/186 pair', () => {
+  const commands = Array.from({length: 4}, (_, index) => ['node', `scripts/s${index}.mjs`]);
+  const stageMap = Object.fromEntries(commands.map(command => [describeStage(command[0], command.slice(1)), 100]));
+  const measured = planNotifyLanes(commands, {durations: {stages: stageMap, vitestShardSeconds: {'2/2': 10, '1/2': 0}}});
+  const fallback = planNotifyLanes(commands, {durations: {stages: stageMap}});
+  const broken = planNotifyLanes(commands, {durations: {stages: stageMap, vitestShardSeconds: {'2/2': 'x', '1/2': 1}}});
+  assert.deepEqual(measured.vitest, [10, 0]);
+  assert.deepEqual(fallback.vitest, [...VITEST_PAIRED_SECONDS]);
+  assert.deepEqual(broken.vitest, [...VITEST_PAIRED_SECONDS]);
+  assert.notEqual(measured.cut, fallback.cut);
+  assert.deepEqual(vitestExtrasFromTable(normalizeDurationTable({stages: stageMap, vitestShardSeconds: {'2/2': 10, '1/2': 0}})), [10, 0]);
+});
+
+test('duration fallback warns, and adds a GitHub annotation only when GITHUB_ACTIONS is set', {timeout: 30000}, () => {
+  const root = fileURLToPath(new URL('..', import.meta.url));
+  const source = `
+    import {mkdtempSync, rmSync, writeFileSync} from 'node:fs';
+    import {tmpdir} from 'node:os';
+    import {join} from 'node:path';
+    import {shardStages, stages} from './scripts/run-notify-suite.mjs';
+    const dir = mkdtempSync(join(process.env.G211_TEST_TMP_ROOT ?? tmpdir(), 'notify-duration-warn-'));
+    try {
+      const bad = join(dir, 'bad.json');
+      writeFileSync(bad, '{');
+      shardStages(stages, 1, 2, {durationsPath: bad});
+      shardStages(stages, 1, 2, {durationsPath: join(dir, 'missing.json')});
+    } finally { rmSync(dir, {recursive: true, force: true}); }
+  `;
+  const run = actions => {
+    const env = {...process.env};
+    delete env.NODE_TEST_CONTEXT;
+    if (typeof env.NODE_OPTIONS === 'string') {
+      const stripped = env.NODE_OPTIONS.replace(/--import(?:=|\s+)\S+/g, '').trim();
+      if (stripped) env.NODE_OPTIONS = stripped;
+      else delete env.NODE_OPTIONS;
+    }
+    if (actions) env.GITHUB_ACTIONS = 'true';
+    else delete env.GITHUB_ACTIONS;
+    return spawnSync(process.execPath, ['--input-type=module', '-e', source], {
+      cwd: root, env, encoding: 'utf8', timeout: 20000, windowsHide: true,
+    });
+  };
+  const plain = run(false);
+  assert.equal(plain.status, 0, plain.stderr);
+  assert.match(plain.stderr, /notify durations unavailable, count split fallback: .*bad\.json/);
+  assert.match(plain.stderr, /notify durations unavailable, count split fallback: .*missing\.json/);
+  assert.doesNotMatch(plain.stdout, /::warning::/);
+  const actions = run(true);
+  assert.equal(actions.status, 0, actions.stderr);
+  assert.match(actions.stderr, /notify durations unavailable, count split fallback: .*bad\.json/);
+  assert.match(actions.stdout, /::warning::notify durations unavailable, count split fallback: .*bad\.json/);
+  assert.match(actions.stdout, /::warning::notify durations unavailable, count split fallback: .*missing\.json/);
+  const warnings = [];
+  const logs = [];
+  reportDurationFallback('missing.json', {}, {warn: message => warnings.push(message), log: message => logs.push(message)});
+  reportDurationFallback('missing.json', {GITHUB_ACTIONS: 'true'}, {warn: message => warnings.push(message), log: message => logs.push(message)});
+  assert.equal(warnings.length, 2);
+  assert.deepEqual(logs, ['::warning::notify durations unavailable, count split fallback: missing.json']);
+});
+
+test('check derives bin walls from the per-file table when stored bin labels are absent', () => {
+  const document = JSON.parse(readFileSync(new URL('./notify-stage-durations.json', import.meta.url), 'utf8'));
+  const labels = stages.filter(isParallelStage).map(command => describeStage(command[0], command.slice(1)));
+  assert.equal(labels.length, 2);
+  delete document.stages[labels[0]];
+  delete document.stages[labels[1]];
+  assert.equal(checkDurationDocument(document, stages).sourceRunIds.length >= 5, true);
+});
+
+test('check still rejects a durations file that cannot rebuild the suite', () => {
+  const empty = JSON.parse(readFileSync(new URL('./notify-stage-durations.json', import.meta.url), 'utf8'));
+  empty.files = {};
+  assert.throws(() => checkDurationDocument(empty, stages), /files must be a non-empty map/);
+  const drifted = JSON.parse(readFileSync(new URL('./notify-stage-durations.json', import.meta.url), 'utf8'));
+  drifted.files[Object.keys(drifted.files)[0]] = 1e9;
+  assert.throws(() => checkDurationDocument(drifted, stages), /drifted from per-file durations|not split/);
+  const badPair = JSON.parse(readFileSync(new URL('./notify-stage-durations.json', import.meta.url), 'utf8'));
+  badPair.vitestShardSeconds = {'1/2': -1, '2/2': 1};
+  assert.throws(() => checkDurationDocument(badPair, stages), /vitestShardSeconds/);
+});
+
+test('the committed durations file supplies vitest shard walls instead of the local pair', () => {
+  const document = JSON.parse(readFileSync(new URL('./notify-stage-durations.json', import.meta.url), 'utf8'));
+  const extras = vitestExtrasFromTable(document);
+  assert.deepEqual(extras, [document.vitestShardSeconds['2/2'], document.vitestShardSeconds['1/2']]);
+  assert.notDeepEqual(extras, [...VITEST_PAIRED_SECONDS]);
+  assert.ok(document.vitestShardSamples['1/2'] >= 5);
+  assert.equal(document.vitestShardSamples['1/2'], document.vitestShardSamples['2/2']);
 });
 
 test('log collection keeps a file duration only for the shard that owns it', () => {
