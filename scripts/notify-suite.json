@@ -251,6 +251,8 @@
     "scripts/test-odin-ground-pack.mjs",
     "scripts/test-odin-ground-web-mutations.mjs",
     "scripts/test-odin-ground-web.mjs",
+    "scripts/test-odin-map-cells-mutations.mjs",
+    "scripts/test-odin-map-cells.mjs",
     "scripts/test-odin-monster-private-assets.mjs",
     "scripts/test-odin-seam-gap-mutations.mjs",
     "scripts/test-odin-seam-gap.mjs",
