@@ -23,7 +23,11 @@ const clearLog = () => Object.values(log).forEach(list => { list.length = 0; });
 const active = new Map(); // owner -> effect ids the EffectManager stub holds
 const EffectManager = {
   spam(p) { log.spams.push(p); const set = active.get(p.ownerAID) ?? new Set(); set.add(p.effectId); active.set(p.ownerAID, set); },
-  remove(_, owner, ids) { for (const id of [ids].flat()) { log.removes.push([owner, id]); active.get(owner)?.delete(id); } },
+  remove(_, owner, ids) {
+    // EffectManager.js:331-341 clean(): no effect id (onEntityVanish OUTOFSIGHT passes null, Entity.js:353) ends every effect of the owner
+    if (!ids) { log.removes.push([owner, null]); active.delete(owner); return; }
+    for (const id of [ids].flat()) { log.removes.push([owner, id]); active.get(owner)?.delete(id); }
+  },
   has(owner, id) { return active.get(owner)?.has(id) ?? false; },
 };
 const Session = { Entity: null, AdminList: [], mapState: {} };
@@ -74,7 +78,8 @@ async function loadLegacy() {
     apply: () => universal, construct: () => universal, has: () => false, set: () => true,
   });
   const hosts = new Map();
-  const EntityManager = { get: id => hosts.get(id) ?? null, add: entity => { hosts.set(entity.GID, entity); }, remove() {}, forEach: fn => [...hosts.values()].forEach(fn), getLife: () => null, pendingTransformations: {}, storePendingTransform() {} };
+  const EntityManager = { get: id => hosts.get(id) ?? null, add: entity => { hosts.set(entity.GID, entity); }, remove() {}, forEach: fn => [...hosts.values()].forEach(fn), getLife: () => null, pendingTransformations: {}, storePendingTransform() {},
+    removeGID: id => { hosts.delete(id); }, removeLife() {} }; // onEntityVanish (Entity.js:363,396): removeGID drops the lookup only
   const makeHost = (extra = {}) => {
     const target = { ACTION: new Proxy({}, { get: (_, name) => String(name) }), position: [0, 0, 0], _job: 0, costume: 0, head: 0, job: 0, _bodyState: 0, _healthState: 0, _effectState: 0, _virtue: 0,
       _allRidingState: 0, Camouflage: 0, Stealthfield: 0, Shadowform: 0, attack_speed: 300, clevel: 0, objecttype: 5, weapon: 0, shield: 0, GUID: 0, falcon: null, wug: null, cart: null, WarlockSpheres: false,
@@ -99,9 +104,15 @@ async function loadLegacy() {
   const withSet = host => { host.set = realSet; return host; };
   scopeVars.Entity = function () { return withSet(makeHost()); };
   scopeVars.Entity.prototype = { hasOwnProperty: key => declared.has(key) };
+  // Entity.VT (the vanish types) and Entity.TYPE_* from the Legacy class text itself (Renderer/Entity/Entity.js:102-134), for onEntityVanish
+  const vtStart = rendererText.indexOf('static VT = {');
+  if (vtStart < 0) throw new Error('Legacy Entity.VT not found');
+  scopeVars.Entity.VT = Object.fromEntries([...rendererText.slice(vtStart, rendererText.indexOf('};', vtStart)).matchAll(/(\w+):\s*(\d+)/g)].map(match => [match[1], Number(match[2])]));
+  for (const match of rendererText.matchAll(/static (TYPE_\w+) = (-?\d+);/g)) scopeVars.Entity[match[1]] = Number(match[2]);
   for (const name of ['processBlockStatus', 'addStateEffect', 'updateWarlockSpheres']) scopeVars[name] = bind(fnText(name));
   return { hosts, makeHost, withSet, initState, StatusState, onEntitySpam: bind(fnText('onEntitySpam')), onEntityOptionChange: bind(fnText('onEntityOptionChange')),
-    onEntityStatusChange: bind(fnText('onEntityStatusChange')), onEntityEmotion: bind(fnText('onEntityEmotion')), onEntityAction: bind(fnText('onEntityAction')) };
+    onEntityStatusChange: bind(fnText('onEntityStatusChange')), onEntityEmotion: bind(fnText('onEntityEmotion')), onEntityAction: bind(fnText('onEntityAction')),
+    onEntityVanish: bind(fnText('onEntityVanish')), Entity: scopeVars.Entity };
 }
 
 const legacy = missing ? null : await loadLegacy();
@@ -295,6 +306,43 @@ for (const [name, events, expected] of SCENARIOS) {
     assert.deepEqual(w.differences(), {});
   });
 }
+
+// G8L-211 S16-B R2 (review f748ac7be MAJOR-R1-1, M71): what an out ends, against the REAL onEntityVanish (function text, as above). Chain:
+// Native clif_clearunit_single / _area (clif.cpp:965-993) send ZC_NOTIFY_VANISH 0x80 <id>.L <type>.B, type = clr_type 0..4 (clif.hpp:356-363);
+// clif_sight.inc:275-284 emits out { id, why = type } -> Legacy PacketRegister.js:34 0x80 NOTIFY_VANISH -> PacketStructure.js:4817-4821 (GID
+// readULong, type readUChar) -> Entity.js:3014 hookPacket -> onEntityVanish (:293-409). Both sides: in (clevel 99, the aura), opt (the Sight
+// bit), then the out; compared: which of the aura (EF_LEVEL99*) and Sight (EF_SIGHT 22) each ended. Ours: the S16-B lane (lib/odin-state-lane.mjs).
+const AURA_IDS = new Set([200, 201, 202]);
+const heldOf = set => [...([...(set ?? [])].some(id => AURA_IDS.has(id)) ? ['aura'] : []), ...(set?.has(22) ? ['sight'] : [])];
+function legacyVanish(why, kd, self) {
+  legacy.hosts.clear(); active.clear();
+  const viewer = legacy.withSet(legacy.makeHost({ GID: SELF, clevel: 50, intravision: 0 }));
+  legacy.hosts.set(SELF, viewer); Session.Entity = viewer;
+  const id = self ? SELF : 20, objecttype = kd === 'pc' ? legacy.Entity.TYPE_PC : legacy.Entity.TYPE_MOB;
+  legacy.onEntitySpam({ GID: id, objecttype, bodyState: 0, healthState: 0, effectState: 0, state: 0, clevel: 99 });
+  legacy.onEntityOptionChange({ AID: id, bodyState: 0, healthState: 0, effectState: shipped.effect.bits.SIGHT, isPKModeON: 0 });
+  assert.equal(legacy.hosts.get(id).objecttype, objecttype, `${kd}: the entity is what the packet said`);
+  assert.deepEqual(heldOf(active.get(id)), ['aura', 'sight'], `Legacy ${why}/${kd}: aura and Sight on before the out`);
+  legacy.onEntityVanish({ GID: id, type: why });
+  return ['aura', 'sight'].filter(name => !heldOf(active.get(id)).includes(name));
+}
+test('out by every vanish reason x monster / player / own player: the aura and Sight it ends equal the real onEntityVanish (Entity.js:293-409); TRICKDEAD 4 is the declared deviation §3-8', { skip: missing }, async () => {
+  const { endedByOut } = await import('./lib/odin-state-lane.mjs');
+  assert.deepEqual(legacy.Entity.VT, { OUTOFSIGHT: 0, DEAD: 1, EXIT: 2, TELEPORT: 3, TRICKDEAD: 4 }, 'Entity.VT read from Legacy = Native clr_type 0..4');
+  const rows = [];
+  for (const why of [0, 1, 2, 3, 4, null, undefined, 5]) for (const [kd, self] of [['mob', false], ['pc', false], ['pc', true]]) {
+    const real = legacyVanish(why, kd, self), ours = endedByOut(why, kd, self, shipped.effect.bits.SIGHT);
+    rows.push(`${why}/${kd}/${self ? 'self' : 'other'} legacy=[${real}] ours=[${ours.ended}] entities=${ours.entities} held=${ours.held}`);
+    if (why === 4) {
+      // Declared deviation (REPORT §3-8, odin-sight-states.mjs vanish): Legacy has no TRICKDEAD case and ends nothing; ours ends the aura loop and
+      // leaves the Sight run to its own end. Native sends 4 only from unit_refresh, right before clif_spawn of the same id (unit.cpp:3977-3982).
+      assert.deepEqual([real, ours.ended], [[], ['aura']], `declared deviation: ${rows.at(-1)}`);
+    } else if (typeof why === 'number' && why >= 0 && why <= 4) assert.deepEqual(ours.ended, real, rows.at(-1));
+    // Outside clr_type 0..4 (Native never sends it): Legacy matches no case, ends nothing; the lane refuses the frame and drops its whole table.
+    else assert.deepEqual([real, ours.entities, ours.held], [[], 0, 0], rows.at(-1));
+  }
+  console.log(`VANISH-LEGACY-DIFF ${rows.join(' | ')}`);
+});
 
 test('the entry packet carries state after bodyState, which is why the st pose wins; NEWENTRY / MOVEENTRY carry no state (PacketStructure.js:4660-4687,4692,4754)', { skip: missing }, () => {
   const text = readFileSync(`${src}/Network/PacketStructure.js`, 'utf8');

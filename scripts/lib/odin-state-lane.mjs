@@ -39,3 +39,20 @@ export function fakeEye() {
   };
 }
 export const effects = (eye, id) => eye.of('effect').filter(call => call[1] === id);
+// G8L-211 S16-B R2: an entity (the own one, id 10, or another, id 20) with the 99 aura and the Sight bit on, then out { why }. Returns what
+// the out ended on it ('aura' / 'sight', sorted), with what the lane holds after it (entities in view, held effects).
+export function endedByOut(why, kd, self, sightBit) {
+  const h = lane({ selfLv: () => 99 }), id = self ? 10 : 20;
+  h.base({ lv: 99 });
+  if (!self) h.ev(h.unit(id, kd, { lv: 99 }));
+  h.ev({ e: 'opt', id, body: 0, health: 0, effect: sightBit });
+  h.tick(13000);
+  // the fake eye hands out tokens 1, 2, ... in the order of the held calls
+  const tokenOf = new Map(h.eye.of('effect').filter(call => call[4] !== null).map((call, n) => [n + 1, [call[2], call[1] === 22 ? 'sight' : 'aura']]));
+  const own = [...tokenOf.values()].filter(([owner]) => owner === id).map(([, name]) => name).sort();
+  if (own.join() !== 'aura,sight') throw new Error(`${why}/${kd}: aura and Sight must be on before the out, got ${own}`);
+  h.ev({ e: 'out', id, why });
+  h.tick(13100);
+  const ended = h.eye.of('stop').map(call => tokenOf.get(call[1])).filter(entry => entry?.[0] === id).map(([, name]) => name).sort();
+  return { ended, entities: h.tl.view(13100).entities.length, held: h.states.diagnostics().held };
+}

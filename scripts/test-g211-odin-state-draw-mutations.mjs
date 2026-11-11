@@ -8,7 +8,7 @@
 // A pull request that touched no input prints SKIP_NOT_TOUCHED (lib/mutation-scope.mjs); a push to main always runs.
 import assert from 'node:assert/strict';
 import { execFile, spawn } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { freemem } from 'node:os';
 import { before, describe, it, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -23,8 +23,14 @@ const dash = name => new URL(`../ops/ro-stack/dashboard/${name}`, import.meta.ur
 const S = 'odin-sight-states.mjs', V = 'odin-sight-view.mjs', CORE = 'rift-viewer/rift-core.js', LINK = 'odin-sight-link.mjs', APP = 'app.js', EYE = 'odin-eye.js', FX = 'odin-fx-engine.mjs';
 // The suites that load each file: a suite that never loads it can neither kill nor clear a mutant.
 const RUN_BY = { [S]: [DRAW, LIFE, PERF, PAGE], [V]: [DRAW, PERF, PAGE], [CORE]: [DRAW, LIFE, PERF, PAGE], [LINK]: [PAGE], [APP]: [PAGE], [EYE]: [DRAW, LIFE, PAGE], [FX]: [DRAW, LIFE, PAGE] };
+// A row with a named killer runs only that suite and only its matching cases: R2 (review f748ac7be MAJOR-R1-1) wants the Legacy differential
+// of onEntityVanish to kill the no-split mutant by itself. It needs the read-only Legacy snapshot, as that suite does.
+const LEGACY = 'scripts/test-g211-odin-state-cues-legacy.mjs';
+const LEGACY_MISSING = existsSync(`${(process.env.ODIN_LEGACY_ROOT || 'E:/codex-task-data/upstream/roBrowserLegacy').replaceAll('\\', '/')}/src/Engine/MapEngine/Entity.js`)
+  ? false : 'the Legacy snapshot is not on this machine (ODIN_LEGACY_ROOT)';
+const KILLER = { 'vanish: no reason split, against the real onEntityVanish': { suite: LEGACY, pattern: 'vanish reason' } };
 export const INPUTS = ['package-lock.json', ...Object.keys(RUN_BY).map(name => `ops/ro-stack/dashboard/${name}`), 'ops/ro-stack/dashboard/odin-state-cues.mjs',
-  'ops/ro-stack/dashboard/odin-state-tables.generated.js', 'ops/ro-stack/dashboard/odin-entities.js', ...SUITES, 'scripts/test-g211-odin-state-draw-mutations.mjs',
+  'ops/ro-stack/dashboard/odin-state-tables.generated.js', 'ops/ro-stack/dashboard/odin-entities.js', ...SUITES, LEGACY, 'scripts/test-g211-odin-state-draw-mutations.mjs',
   'scripts/lib/odin-sight-browser.mjs', 'scripts/lib/odin-fx-fixture.mjs', 'scripts/lib/odin-state-lane.mjs', 'scripts/lib/odin-eye-alloc-meter.mjs', 'tests/ops/odin-eye-fixture.ts'];
 
 export const MUTANTS = [
@@ -126,6 +132,7 @@ export const MUTANTS = [
   ['stopAll: tokens kept', S, 'if (prefix === null || key.startsWith(prefix)) { counts.stopped += eye.stop(held.token) > 0 ? 1 : 0; tokens.delete(key); }', 'if (prefix === null || key.startsWith(prefix)) { counts.stopped += eye.stop(held.token) > 0 ? 1 : 0; }'],
   // vanish (Engine/MapEngine/Entity.js:328-370 by out.why, and the ownerless-loop rule)
   ['vanish: every reason ends all', S, '    if (why !== 1 && why !== 4) { stopAll(eye, prefix); return; }\n', "    { stopAll(eye, prefix); return; }\n"],
+  ['vanish: no reason split, against the real onEntityVanish', S, '    if (why !== 1 && why !== 4) { stopAll(eye, prefix); return; }\n', '    stopAll(eye, prefix); return;\n'],
   ['vanish: delete the all-ends reasons', S, '    if (why !== 1 && why !== 4) { stopAll(eye, prefix); return; }\n', ''],
   ['vanish: reason test inverted', S, 'if (why !== 1 && why !== 4) {', 'if (why === 1 || why === 4) {'],
   ['vanish: DEAD ends all', S, 'if (why !== 1 && why !== 4) {', 'if (why !== 4) {'],
@@ -294,7 +301,7 @@ function hookFor(file, from, to) {
     syncBuiltinESMExports();`;
 }
 const GB = 1024 ** 3, MEMHOG_BYTES = 2 * GB, MIN_FREE_BYTES = 3 * GB, WATCH_MS = 1000, BLIND_READS = 5;
-const LIMIT_MS = { [DRAW]: 120000, [LIFE]: 120000, [PERF]: 120000, [PAGE]: 240000 };
+const LIMIT_MS = { [DRAW]: 120000, [LIFE]: 120000, [PERF]: 120000, [PAGE]: 240000, [LEGACY]: 120000 };
 const FIRST_FAILURE = /^\s*(?:✖|not ok \d+ -) (.+?)(?: \(\d|$)/mu;
 function readRss(pid) {
   const [file, args] = process.platform === 'win32' ? ['tasklist', ['/FI', `PID eq ${pid}`, '/FO', 'CSV', '/NH']] : ['ps', ['-o', 'rss=', '-p', String(pid)]];
@@ -319,11 +326,11 @@ function watchMemory(child, breach) {
   return () => clearInterval(timer);
 }
 // One suite in its own process (NODE_TEST_CONTEXT removed, so it runs as a test file of its own), stopped at its first failure.
-function runSuite(suite, { hook } = {}) {
+function runSuite(suite, { hook, pattern } = {}) {
   return new Promise(resolve => {
     const env = { ...process.env, NODE_OPTIONS: '--max-old-space-size=1024' };
     delete env.NODE_TEST_CONTEXT;
-    const child = spawn(process.execPath, [...(hook ? ['--import', hook] : []), '--test', '--test-reporter=spec', suite], { cwd: REPO, windowsHide: true, env });
+    const child = spawn(process.execPath, [...(hook ? ['--import', hook] : []), '--test', '--test-reporter=spec', ...(pattern ? ['--test-name-pattern', pattern] : []), suite], { cwd: REPO, windowsHide: true, env });
     let output = '', timedOut = false, stopped = false, invalid = '';
     const settled = () => stopped || timedOut || invalid;
     const kill = () => { if (process.platform === 'win32') execFile('taskkill', ['/PID', String(child.pid), '/T', '/F'], { windowsHide: true }, () => {}); else child.kill('SIGKILL'); };
@@ -347,11 +354,12 @@ export function classify(child) {
   if (child.status === 0 && !child.signal && !failed) return { verdict: 'SURVIVED', reason: '', by: '' };
   return invalid(child.signal ? `SIGNAL ${child.signal}` : `EXIT ${child.status}`);
 }
-async function run(file, from, to) {
+async function run(name, file, from, to) {
   const hook = `data:text/javascript,${encodeURIComponent(hookFor(file, from, to))}`;
+  const killer = KILLER[name];
   let result, suite;
-  for (suite of RUN_BY[file]) {
-    result = classify(await runSuite(suite, { hook }));
+  for (suite of killer ? [killer.suite] : RUN_BY[file]) {
+    result = classify(await runSuite(suite, { hook, pattern: killer?.pattern }));
     if (result.verdict !== 'SURVIVED') break;
   }
   return { ...result, suite };
@@ -364,38 +372,45 @@ test('every anchor is live and unique', () => {
 // The two EQUIVALENT rows: through S16-A's public entry (stateCues), every event kind the lane hands it, every table value and the absent ones
 // (undefined, null), on a fresh, a changed and no previous state. What would tell the mutant apart never occurs:
 //  persistent: a drawn (draw true) effect cue with persistent true; repeat: an action cue that reaches the scene (not DIE) with play true and repeat false.
-test('equivalence proof (public entry, every parameter incl. null / undefined): no drawn persistent effect cue, no play-once pose', () => {
-  const T = globalThis.roOdinStateTables, ctx = { selfId: 10, selfLv: 50, intravision: false, assets: new Set(), known: () => true, attackSpeedOf: () => undefined };
-  const absent = [undefined, null];
+// R2 (review f748ac7be MINOR-2, M70): every value list, the event id and the context (selfId, selfLv, intravision, known) also take prototype
+// keys and unknown numbers.
+test('equivalence proof (public entry, every parameter incl. null / undefined, prototype keys, unknown numbers): no drawn persistent effect cue, no play-once pose', () => {
+  const T = globalThis.roOdinStateTables;
+  const absent = [undefined, null, '__proto__', 'constructor', 'toString', 'hasOwnProperty', 9999, -1];
   const bodies = [...Object.keys(T.body.enter).map(Number), 0, ...absent], healths = [0, ...Object.values(T.health.bits), 3, 511, ...absent];
   const effects = [0, ...Object.values(T.effect.bits), ...absent], virtues = [0, ...Object.values(T.virtue.bits), ...absent];
-  const scTypes = [...new Set([...Object.keys(T.sc.names), ...Object.keys(T.sc.effects)].map(Number))], ons = [1, 0, ...absent];
-  const unit = extra => ({ e: 'in', at: 1, id: 20, kd: 'mob', cls: 1002, x: 1, y: 1, dir: 0, spd: 1, opt: 0, lv: 7, ...extra });
-  const fresh = stateCues(unit({ st: 0 }), null, ctx).state, changed = stateCues({ e: 'opt', at: 1, id: 20, body: 2, health: 3, effect: 2 }, fresh, ctx).state;
+  const scTypes = [...new Set([...Object.keys(T.sc.names), ...Object.keys(T.sc.effects)].map(Number)), ...absent], ons = [1, 0, ...absent];
+  const contexts = [];
+  for (const selfId of [10, 20, '__proto__', null]) for (const selfLv of [50, 99, null, undefined, 'constructor']) for (const intravision of [false, true]) for (const known of [true, false])
+    contexts.push({ selfId, selfLv, intravision, assets: new Set(), known: () => known, attackSpeedOf: () => undefined });
   let cues = 0, events = 0;
   const bad = { persistent: [], playOnce: [] };
-  const look = (event, prev) => {
-    const result = stateCues(event, prev, ctx);
-    events++;
-    for (const cue of result.cues) {
-      cues++;
-      if (cue.kind === 'effect' && cue.persistent && cue.draw) bad.persistent.push([event, cue]);
-      if (cue.kind === 'action' && cue.action !== 'DIE' && cue.play !== false && cue.repeat === false) bad.playOnce.push([event, cue]);
+  for (const ctx of contexts) for (const id of [20, '__proto__', 'constructor', 9999]) {
+    const unit = extra => ({ e: 'in', at: 1, id, kd: 'mob', cls: 1002, x: 1, y: 1, dir: 0, spd: 1, opt: 0, lv: 7, ...extra });
+    const fresh = stateCues(unit({ st: 0 }), null, ctx).state, changed = stateCues({ e: 'opt', at: 1, id, body: 2, health: 3, effect: 2 }, fresh, ctx).state;
+    const look = (event, prev) => {
+      const result = stateCues(event, prev, ctx);
+      events++;
+      for (const cue of result.cues) {
+        cues++;
+        if (cue.kind === 'effect' && cue.persistent && cue.draw) bad.persistent.push([event, cue]);
+        if (cue.kind === 'action' && cue.action !== 'DIE' && cue.play !== false && cue.repeat === false) bad.playOnce.push([event, cue]);
+      }
+    };
+    for (const prev of [null, undefined, fresh, changed]) {
+      for (const st of [0, 1, 2, ...absent]) for (const body of bodies) look(unit({ st, body }), prev);
+      for (const health of healths) for (const opt of effects) look(unit({ st: 0, health, opt }), prev);
+      for (const virtue of virtues) for (const lv of [1, 98, 99, ...absent]) look(unit({ st: 0, virtue, lv }), prev);
+      if (!prev) continue; // opt / sc on an entity nobody holds never runs (odin-sight-states apply)
+      for (const body of bodies) for (const health of healths) look({ e: 'opt', at: 1, id, body, health, effect: 0 }, prev);
+      for (const effect of effects) look({ e: 'opt', at: 1, id, body: 0, health: 0, effect }, prev);
+      for (const type of scTypes) for (const on of ons) look({ e: 'sc', at: 1, id, type, on }, prev);
+      for (const emo of [3, ...absent]) look({ e: 'emo', at: 1, id, emo }, prev);
+      for (const ty of [0, 8, 10, ...absent]) look({ e: 'act', at: 1, s: 21, t: id, amo: 400, dmo: 300, dmg: 0, dmg2: 0, div: 1, ty }, prev);
     }
-  };
-  for (const prev of [null, undefined, fresh, changed]) {
-    for (const st of [0, 1, 2, ...absent]) for (const body of bodies) look(unit({ st, body }), prev);
-    for (const health of healths) for (const opt of effects) look(unit({ st: 0, health, opt }), prev);
-    for (const virtue of virtues) for (const lv of [1, 98, 99, ...absent]) look(unit({ st: 0, virtue, lv }), prev);
-    if (!prev) continue; // opt / sc on an entity nobody holds never runs (odin-sight-states apply)
-    for (const body of bodies) for (const health of healths) look({ e: 'opt', at: 1, id: 20, body, health, effect: 0 }, prev);
-    for (const effect of effects) look({ e: 'opt', at: 1, id: 20, body: 0, health: 0, effect }, prev);
-    for (const type of scTypes) for (const on of ons) look({ e: 'sc', at: 1, id: 20, type, on }, prev);
-    look({ e: 'emo', at: 1, id: 20, emo: 3 }, prev);
-    look({ e: 'act', at: 1, s: 21, t: 20, amo: 400, dmo: 300, dmg: 0, dmg2: 0, div: 1, ty: 0 }, prev);
   }
-  console.log(`EQUIVALENCE-PROOF events=${events} cues=${cues} scTypes=${scTypes.length} persistentDrawn=${bad.persistent.length} playOnce=${bad.playOnce.length}`);
-  assert.deepEqual(bad, { persistent: [], playOnce: [] });
+  console.log(`EQUIVALENCE-PROOF contexts=${contexts.length} events=${events} cues=${cues} scTypes=${scTypes.length} persistentDrawn=${bad.persistent.length} playOnce=${bad.playOnce.length}`);
+  assert.deepEqual([bad.persistent.slice(0, 3), bad.playOnce.slice(0, 3)], [[], []]);
 });
 // X07 and "run: prev fallback dropped" (EQUIVALENT): the lane's own entry (rift-core createTimeline + createSightStates), the real module and
 // the mutant side by side in this process (both read from disk and changed in memory, nothing written), the same frames into both: every
@@ -408,7 +423,7 @@ async function loadStates(mutate) {
   if (mutate) source = mutate(source);
   return import(`data:text/javascript,${encodeURIComponent(source)}`);
 }
-for (const name of ['X07 place: actor stop without cue test', 'run: prev fallback dropped']) test(`${name}: differential proof (public entry, every out reason and id incl. null / undefined), the mutant hands the eye what the real one does`, async () => {
+for (const name of ['X07 place: actor stop without cue test', 'run: prev fallback dropped']) test(`${name}: differential proof (public entry, every out reason, id and own level incl. null / undefined, prototype keys, unknown numbers), the mutant hands the eye what the real one does`, async () => {
   const [, , from, to] = MUTANTS.find(row => row[0] === name);
   const real = await loadStates(), mutant = await loadStates(source => { assert.equal(source.split(from).length, 2); return source.replace(from, to); });
   const { createTimeline } = await import(new URL('../ops/ro-stack/dashboard/rift-viewer/rift-core.js', import.meta.url).href);
@@ -443,7 +458,9 @@ for (const name of ['X07 place: actor stop without cue test', 'run: prev fallbac
   };
   let pairs = 0, calls = 0;
   const differ = [];
-  for (const why of [0, 1, 2, 3, 4, null, undefined]) for (const id of [20, 30, 99, 0, null, undefined]) for (const level of [50, 99, null, undefined]) {
+  // R2 (review f748ac7be MINOR-2, M70): prototype keys and unknown numbers too, for the reason, the id and the own level
+  const odd = ['__proto__', 'constructor', 'toString', 'hasOwnProperty'];
+  for (const why of [0, 1, 2, 3, 4, null, undefined, 5, -1, ...odd]) for (const id of [20, 30, 99, 0, null, undefined, 1e9, -1, ...odd]) for (const level of [50, 99, null, undefined, 9999, ...odd]) {
     const a = drive(real, why, id, level), b = drive(mutant, why, id, level);
     pairs++; calls += JSON.parse(a)[0].length;
     if (a !== b) differ.push({ why, id, level });
@@ -478,9 +495,13 @@ else {
         const child = await runSuite(suite);
         assert.equal(child.status, 0, `the suites must be green before a failure can count as a kill\n${child.output.slice(-3000)}`);
       }
+      for (const { suite, pattern } of LEGACY_MISSING ? [] : Object.values(KILLER)) {
+        const child = await runSuite(suite, { pattern });
+        assert.ok(child.status === 0 && /^ℹ pass [1-9]/mu.test(child.output), `a named killer must run its cases green first\n${child.output.slice(-3000)}`);
+      }
     }, { timeout: 600000 });
-    for (const [name, file, from, to, equivalent] of MUTANTS.filter(([name]) => !only || only.test(name))) it(name, { timeout: 900000 }, async () => {
-      const { verdict, reason, by, suite } = await run(file, from, to);
+    for (const [name, file, from, to, equivalent] of MUTANTS.filter(([name]) => !only || only.test(name))) it(name, { timeout: 900000, skip: KILLER[name] ? LEGACY_MISSING : false }, async () => {
+      const { verdict, reason, by, suite } = await run(name, file, from, to);
       console.log(`${verdict} | ${name} | ${file} | ${suite} | ${by || reason}${equivalent ? ` | ${equivalent}` : ''}`);
       // An EQUIVALENT row must survive (its proof case above holds); one that is killed is no longer equivalent and its mark has to go.
       assert.equal(verdict, equivalent ? 'SURVIVED' : 'KILLED', `${name}: ${verdict} ${reason}`);

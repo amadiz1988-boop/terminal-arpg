@@ -142,11 +142,13 @@ export function createSightStates({ selfLv = () => null } = {}) {
   // OUTOFSIGHT, whose EffectManager.remove(null, GID, null) ends every effect of the entity (:352-353); DEAD (:365-369) ends only a non-PC's
   // aura (EntityAura.js:105-110), a PC keeps its effects on its corpse (the store keeps a PC corpse drawn, removeAt Infinity, odin-entities.js);
   // TRICKDEAD has no case and ends none. Entity.clean() (Renderer/Entity/Entity.js:443-453) only frees the aura flag (EntityAura.js:115-118).
-  // Not Legacy (a property of this engine): in Legacy an effect whose entity is gone goes on drawing at the position it holds by reference
-  // (EffectManager.js:683-705), a persistent one for ever (:286-298). Our engine draws an attached instance only on the entity in the frame's
-  // view (odin-fx-engine.mjs projectAt / anchorOf: no entity, no draw) and holds at most 96 instances, a held one evicted last (evict). So a
-  // loop whose owner leaves with no corpse that stays (a non-PC's death, TRICKDEAD) would never be drawn again yet keep its slots until the
-  // map ends: it is stopped. What has an end of its own (a Sight run) still ends by itself, as in Legacy.
+  // A non-PC's DEAD ends its loops: the only loop is the 99 aura, what Legacy's aura.remove ends. TRICKDEAD ending the loop is ours (declared
+  // deviation): Native sends CLR_TRICKDEAD only from unit_refresh (unit.cpp:3977-3982), clif_clearunit_area and right after it clif_spawn of
+  // the same id, so an in of the same entity follows at once. Kept as in Legacy, that in's start would replace the aura under the same key
+  // (place: "a start replaces the one of the same key"); stopped here, the in starts it again: the eye gets one stop and one start either way,
+  // and one aura stays. Stopping it also bounds a 4 with no in after it (none in Native today): our engine draws an attached instance only on
+  // an entity in the frame's view (odin-fx-engine.mjs projectAt / anchorOf) and holds at most 96 instances (evict), where Legacy draws one at
+  // the position it holds by reference (EffectManager.js:683-705, a persistent one for ever :286-298). A Sight run, an end of its own, is left.
   function vanish(eye, actor, why) {
     const prefix = `${actor}:`;
     if (why !== 1 && why !== 4) { stopAll(eye, prefix); return; }

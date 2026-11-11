@@ -14,9 +14,10 @@ const KYRIE = 19;
 // Engine/MapEngine/Entity.js:328-370 onEntityVanish, a switch that falls through (Entity.VT, Renderer/Entity/Entity.js:129-134):
 //  EXIT 2 / TELEPORT 3 run into OUTOFSIGHT 0: EffectManager.remove(null, GID, null), every effect (:352-353);
 //  DEAD 1: a non-PC's aura only (:365-369, EntityAura.js:105-110); a PC keeps what it holds on its corpse; TRICKDEAD 4: no case, nothing.
-//  Ours beyond Legacy (odin-sight-states.mjs vanish): a loop whose owner leaves with no corpse that stays (non-PC DEAD, TRICKDEAD) is stopped,
-//  the engine would hold it undrawn till the map ends; a Sight run (an end of its own) is left to end by itself, as Legacy leaves it.
-test('out ends what Legacy\'s onEntityVanish ends, by its reason: 0 / 2 / 3 all, 1 a non-PC\'s aura (a PC keeps all), 4 none but an ownerless loop', () => {
+//  Ours beyond Legacy (odin-sight-states.mjs vanish, declared deviation): TRICKDEAD stops the aura loop; Native sends it only from unit_refresh,
+//  right before the in of the same id (case below). A Sight run (an end of its own) is left to end by itself, as Legacy leaves it.
+//  These rows are the readable summary; the same outs against the real onEntityVanish: test-g211-odin-state-cues-legacy.mjs "out by every vanish reason".
+test('out ends what Legacy\'s onEntityVanish ends, by its reason: 0 / 2 / 3 all, 1 a non-PC\'s aura (a PC keeps all), 4 the aura loop (declared deviation)', () => {
   const AURA = 'aura', SIGHT = 'sight';
   const rows = [
     [0, 'mob', [AURA, SIGHT]], [0, 'pc', [AURA, SIGHT]], [2, 'mob', [AURA, SIGHT]], [2, 'pc', [AURA, SIGHT]], [3, 'mob', [AURA, SIGHT]], [3, 'pc', [AURA, SIGHT]],
@@ -37,6 +38,25 @@ test('out ends what Legacy\'s onEntityVanish ends, by its reason: 0 / 2 / 3 all,
     h.ev({ e: 'out', id: 21, why: 0 });
     h.tick(13200);
     assert.ok(h.eye.of('stop').some(call => tokenOf.get(call[1]) === '21:aura'), 'the onlooker\'s own out still ends its own');
+  }
+});
+
+// R2 (review f748ac7be MINOR-1): Native sends TRICKDEAD only from unit_refresh (unit.cpp:3977-3982): clif_clearunit_area(CLR_TRICKDEAD), then
+// clif_spawn of the same id. Whether the in lands in the out's frame or the next, one aura is left on the entity, and the eye saw one stop, one start.
+test('out 4 (TRICKDEAD, unit_refresh) then in of the same id, in the same frame or the next: one aura left, the old one stopped once', () => {
+  for (const kd of ['mob', 'pc']) for (const sameFrame of [true, false]) {
+    const h = lane(), id = kd === 'pc' ? 30 : 20;
+    h.base(); h.ev(h.unit(id, kd, { lv: 99 }));
+    h.tick(16000);
+    assert.deepEqual(effects(h.eye, 202).map(call => call[2]), [id], `${kd}: the aura is on`);
+    if (sameFrame) h.ev({ e: 'out', id, why: 4 }, h.unit(id, kd, { lv: 99 }));
+    else { h.ev({ e: 'out', id, why: 4 }); h.tick(16050); h.ev(h.unit(id, kd, { lv: 99 })); }
+    h.tick(16100);
+    const label = `${kd}, ${sameFrame ? 'same frame' : 'next frame'}`;
+    assert.deepEqual(h.eye.of('stop'), [['stop', 1]], `${label}: the old aura stopped once`);
+    assert.deepEqual(effects(h.eye, 202).map(call => call[2]), [id, id], `${label}: started again by the in`);
+    assert.equal(h.states.diagnostics().held, 1, `${label}: one aura held`);
+    assert.ok(h.tl.view(16100).entities.some(entity => entity.id === id), `${label}: the entity is back`);
   }
 });
 
@@ -164,7 +184,9 @@ test('a destroyed eye plays no state sound for any argument, whatever it was doi
       h.eye.destroy();
       for (const again of [false, true]) {
         if (again) { h.eye.open(false); h.step(16); h.document.visibilityState = 'visible'; h.listeners.get('visibilitychange')?.(); h.eye.destroy(); }
-        for (const file of ['_poison.wav', '', null, undefined]) for (const entity of [20, 0, null, undefined]) for (const tick of [1234, 0, null, undefined]) {
+        // R2 (review f748ac7be MINOR-2, M70): prototype keys and unknown numbers too
+        const odd = ['__proto__', 'constructor', 'toString', 9999, -1];
+        for (const file of ['_poison.wav', '', null, undefined, ...odd]) for (const entity of [20, 0, null, undefined, ...odd]) for (const tick of [1234, 0, null, undefined, ...odd]) {
           h.eye.sound(file, entity, tick); calls++;
         }
         assert.equal(h.eye.state().open, false, `${way}${again ? ', opened and destroyed again' : ''}: not open`);
