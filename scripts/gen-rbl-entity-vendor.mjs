@@ -48,8 +48,6 @@ export const EXCERPTS = Object.freeze([
     open: 'export function attackLook(srcEntity, dstEntity) {', close: '\t\t\t}\n}', why: 'onEntityAction:695,700 (lookTo when the target is on screen)', shell: 'V3' },
   { src: 'Engine/MapEngine/Entity.js', lines: [[848, 885]], first: '\t\t\tif (pkt.leftDamage) {',
     open: 'export function attackAction(srcEntity, pkt, animSpeed, delayTime) {', close: '}', why: 'onEntityAction:848-885 (the attack setAction)', shell: 'V3' },
-  { src: 'Engine/MapEngine/Entity.js', lines: [[1473, 1476]], flat: true, first: '\tif (dstEntity) {',
-    open: 'export function skillLook(srcEntity, dstEntity) {', close: '\t}\n}', why: 'onEntityUseSkill:1473-1476 (no turn toward oneself)', shell: 'V3' },
   { src: 'Engine/MapEngine/Entity.js', lines: [[2817, 2834]], first: '\t\tfunction impendingAttack() {',
     open: 'export function hurtAction(dstEntity, pkt) {', close: '\t\timpendingAttack();\n}', why: 'onEntityWillBeHitSub:2817-2834 (impendingAttack, run at the hurt cue)', shell: 'V3' },
 ]);

@@ -680,15 +680,6 @@ export function attackAction(srcEntity, pkt, animSpeed, delayTime) { // V3
 			}
 } // V3
 
-// Engine/MapEngine/Entity.js:1473-1476 blob c7759eb55cde6ce7348a562a94dd7ddef5004d68 — onEntityUseSkill:1473-1476 (no turn toward oneself)
-export function skillLook(srcEntity, dstEntity) { // V3
-	if (dstEntity) {
-		if (srcEntity && dstEntity !== srcEntity) {
-			srcEntity.lookTo(dstEntity.position[0], dstEntity.position[1]);
-		}
-	} // V3
-} // V3
-
 // Engine/MapEngine/Entity.js:2817-2834 blob c7759eb55cde6ce7348a562a94dd7ddef5004d68 — onEntityWillBeHitSub:2817-2834 (impendingAttack, run at the hurt cue)
 export function hurtAction(dstEntity, pkt) { // V3
 		function impendingAttack() {

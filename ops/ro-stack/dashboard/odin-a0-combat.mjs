@@ -7,10 +7,9 @@ const ATTACKS=[5,10,11]; // EntityAction.js:102 [ATTACK1, ATTACK2, ATTACK3][DB.g
 // The look's swing as DB answers it (odin-rbl-adapter DB): combat-act-profile's motions are its WeaponAction / AttackSlice / skill rows.
 const swings=new WeakMap();
 function swingOf(ready){
-  const motions=ready.profile?.motions;
-  if(!motions)return null;
+  const motions=ready.profile?.motions,attack=motions?.attack,skill=motions?.skill;
+  if(!attack || !skill)return null; // a profile without both swings arms nothing: DB.getWeaponAction answers 0, no skill action
   if(!swings.has(ready)){
-    const attack=motions.attack,skill=motions.skill;
     swings.set(ready,Object.freeze({attack:Math.max(0,ATTACKS.indexOf(Math.floor(attack.action/8))),
       slice:attack.length?Object.freeze({frame:attack.frame??0,length:attack.length}):null,skill:Math.floor(skill.action/8)}));
   }

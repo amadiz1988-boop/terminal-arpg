@@ -5,7 +5,8 @@ import test from 'node:test';
 import {fileURLToPath} from 'node:url';
 import {ATLAS, MOB, SELF, STAGE, createWorld, mob, pc} from './fixtures/odin-sight-view-case.mjs';
 import {createOdinSightView, odinSpriteScale} from '../ops/ro-stack/dashboard/odin-sight-view.mjs';
-import {lookTo} from '../ops/ro-stack/dashboard/odin-entities.js';
+import {OdinEntity} from '../ops/ro-stack/dashboard/odin-entities.js';
+import {createLegacyWorld} from './lib/rbl-entity-legacy.mjs';
 import {ODIN_STAGE, emptyOdinScene, monsterFrame, reduceOdinScene, sampleOdinScene} from '../ops/ro-stack/dashboard/odin-combat-scene.mjs';
 
 const opened = async options => { const w = createWorld(options); w.view.setActive(true); await w.tick(); return w; };
@@ -18,6 +19,44 @@ const west = async (options, dir = 2) => {
 };
 const near = (actual, expected, label) => assert.ok(Math.abs(actual - expected) < 1e-6, `${label}: ${actual} != ${expected}`);
 const live = w => w.mobs().filter(m => Math.round(m.x / STAGE.pxPerCell) === 5);
+
+// G8L-211 P1 (D31 a, c): every sight entity is roBrowserLegacy's own Entity, so a walk's position and an entry's facing are expected to be
+// what Legacy 00018f7 computes. The oracle is the pinned original code (scripts/lib/rbl-entity-legacy.mjs), given the sight events the world
+// is given at their own at (another's in / mv = MapEngine/Entity.js:116-152 onEntitySpam, PLAN g211-odin-port-design §1.1) and one frame
+// per sight view's at (EntityRender.js:117,120,350-352), the view the eye draws from. legacy(id) is Legacy's entity after the last view.
+function besideLegacy(w) {
+  const L = createLegacyWorld(), {ev} = w, view = w.session.view, pending = [];
+  let stepped = null;
+  L.setClock(1000, 1000);
+  L.handlers.onEntitySpam({objecttype:L.Entity.TYPE_PC, GID:SELF, speed:150, job:0, PosDir:[100, 100, 0], state:0}); // the world's self()
+  function play(event) {
+    L.setClock(event.at, event.at);
+    if (event.e === 'in') {
+      L.handlers.onEntitySpam({objecttype:event.kd === 'pc' ? L.Entity.TYPE_PC : L.Entity.TYPE_MOB, GID:event.id, speed:event.spd, job:event.cls,
+        PosDir:[event.x, event.y, event.dir], state:event.st});
+      return;
+    }
+    const entity = L.EntityManager.get(event.id);
+    if (entity && event.e === 'mv') {
+      const pkt = {objecttype:entity.objecttype, GID:event.id};
+      if (Number.isSafeInteger(event.spd) && event.spd > 0) pkt.speed = event.spd;
+      L.handlers.onEntitySpam(Object.assign(pkt, {job:entity._job, moveStartTime:event.t0, MoveData:[event.fx, event.fy, event.tx, event.ty]}));
+    }
+  }
+  w.ev = (...events) => { ev(...events); pending.push(...events); };
+  w.session.view = t => {
+    const seen = view(t);
+    while (pending.length && pending[0].at <= seen.at) play(pending.shift());
+    if (stepped !== seen.at) {
+      stepped = seen.at;
+      L.setClock(seen.at, seen.at);
+      for (const entity of L.hosts.values()) L.frame(entity);
+    }
+    return seen;
+  };
+  w.legacy = id => L.EntityManager.get(id);
+  return w;
+}
 
 // The review's survivors (MAJOR 6): each by a value only that line decides.
 const BABY_TABLE = [4023,4024,4025,4026,4027,4028,4029,4030,4031,4032,4033,4034,4035,4036,4037,4038,4039,4040,4041,4042,4043,4044,4045,
@@ -49,11 +88,25 @@ const bare = (atlas, {canvases = []} = {}) => {
   const frame = (t, entities, stage = {}, selfId = 1, at = t) => { log.length = 0; view.draw(ctx, t, {selfId, at, entities}, {pxPerCell:35, feet:18, paintHero() { log.push({hero:true}); }, heroShadow:false, ...stage}); return log; };
   return {view, entity, frame, log};
 };
+// D31 (b, d): the turn is the on-screen entity's own Legacy lookTo, at the cue (MapEngine/Entity.js:695-700 dstEntity from EntityManager, the
+// last frame's sight here): the record's identity is its OdinEntity, drawn once before the cue. Expected: the pinned Legacy entity given the
+// same attack on itself (onEntityAction GID = targetGID), from the same facing.
 test('v51 the self-attack in a bare world: the machine turns it even on itself', () => {
   const {view, entity, frame} = bare(ATLAS.monsters[1002]);
-  const me = entity(2, 3, 0, 'mob', {identity:{dir:2,headDir:0}});
+  const ours = new OdinEntity();
+  ours.position[0] = 3; ours.position[1] = 0; ours.direction = 2; ours.headDir = 0;
+  const me = entity(2, 3, 0, 'mob', {identity:ours});
+  frame(0, [entity(1, 0, 0, 'pc'), me]);
   view.onCue({kind:'motion', entity:2, t:1, action:'attack', occurredAt:'2026-01-01T00:00:00Z', facts:{sk:'mob', s:2, t:2}});
   frame(1, [entity(1, 0, 0, 'pc'), me]);
+  const L = createLegacyWorld();
+  L.setClock(0, 0);
+  L.handlers.onEntitySpam({objecttype:L.Entity.TYPE_MOB, GID:2, speed:150, job:1002, PosDir:[3, 0, 0], state:0});
+  const legacy = L.EntityManager.get(2);
+  legacy.direction = 2; legacy.headDir = 0;
+  L.setClock(1, 1);
+  L.handlers.onEntityAction({GID:2, targetGID:2, action:0, damage:0, leftDamage:0, attackMT:0, attackedMT:0, count:1});
+  assert.deepEqual([me.identity.dir, me.identity.headDir], [legacy.direction, legacy.headDir]);
   assert.equal(me.identity.dir, 1);
 });
 test('v61 v64 an atlas that has neither the action nor delays: one frame, then the 100 ms fallback of monsterFrame', () => {
@@ -119,11 +172,15 @@ test('v153 closing lets the mark texture go, as the shadow: both are made again'
   frame(3, world());
   assert.deepEqual(canvases.map(c => c.w), [40, 18, 40, 18]);
 });
+// D31 (d): lookTo is the entity's own method, Legacy's (OdinEntity.prototype.lookTo, excerpts of Entity.js:634-700), from its position;
+// each row also runs on the pinned Legacy Entity (scripts/lib/rbl-entity-legacy.mjs): the hand values must be Legacy's.
 test('e09 e10 lookTo rounds, it does not floor: a fractional neighbour reads as the nearest cell', () => {
+  const L = createLegacyWorld();
   for (const [dx, dy, dir] of [[0.6, 0, 6], [0.4, 0, 0], [-0.4, 0, 0], [-0.6, 0, 2], [0, 0.6, 4], [0, -0.4, 0], [0.6, 0.6, 5], [0.6, -0.4, 6], [-0.6, -0.6, 1], [0.4, 0.6, 4]]) {
-    const body = {dir, headDir:0};
-    lookTo(body, 10 + dx, 10 + dy, 10, 10);
-    assert.deepEqual([body.dir, body.headDir], [dir, 0], `${dx},${dy}`);
+    const body = new OdinEntity(), legacy = new L.Entity();
+    for (const entity of [body, legacy]) { entity.position[0] = 10; entity.position[1] = 10; entity.direction = dir; entity.headDir = 0; entity.lookTo(10 + dx, 10 + dy); }
+    assert.deepEqual([body.direction, body.headDir], [legacy.direction, legacy.headDir], `${dx},${dy}: oracle pairwise`);
+    assert.deepEqual([body.direction, body.headDir], [dir, 0], `${dx},${dy}`);
   }
 });
 test('c13 c15 an atlas name in capitals is fine; the player stands on the feet of the stage it is given', async () => {
@@ -218,7 +275,17 @@ test('chain: a step once ended stays ended when the direction later changes its 
   assert.equal(w.mobs()[0].action, 'stand');
   w.ev(mob(MOB, {at:1300,dir:4}));
   await w.tick(1301);
-  assert.deepEqual([w.mobs()[0].action, w.mobs()[0].dir], ['stand', 4]);
+  // D31 (c): the second in is Legacy's set() on the same entity: facing 4 first, then F-DIR of Native's dir 4 (Entity.js:233-239,:303). The
+  // pinned Legacy given the same packets (in, the attack, in again; MapEngine/Entity.js:116-152, :590) says which.
+  const L = createLegacyWorld();
+  L.setClock(1000, 1000);
+  L.handlers.onEntitySpam({objecttype:L.Entity.TYPE_PC, GID:SELF, speed:150, job:0, PosDir:[100, 100, 0], state:0});
+  L.handlers.onEntitySpam({objecttype:L.Entity.TYPE_MOB, GID:MOB, speed:150, job:1002, PosDir:[103, 100, 0], state:0});
+  L.setClock(1100, 1100);
+  L.handlers.onEntityAction({GID:MOB, targetGID:SELF, action:0, damage:10, leftDamage:0, attackMT:100, attackedMT:300, count:1});
+  L.setClock(1300, 1300);
+  L.handlers.onEntitySpam({objecttype:L.Entity.TYPE_MOB, GID:MOB, speed:150, job:1002, PosDir:[103, 100, 4], state:0});
+  assert.deepEqual([w.mobs()[0].action, w.mobs()[0].dir], ['stand', L.EntityManager.get(MOB).direction]);
 });
 test('death: a body seen dying plays from the die cue, not from sight that came after', async () => {
   const w = await west();
@@ -371,7 +438,12 @@ test('frame: the lines of monsterFrame the view does not reach by itself', () =>
   assert.strictEqual(monsterFrame({actions:{stand:row([10])}}, {action:'stand',t:0}, NaN, 0), null, 'a clock read wrong is no frame');
 });
 test('store: a walk to its own cell is over at once; a monster seen late catches up one cell, a player does not', async () => {
-  const w = await west();
+  const w = besideLegacy(createWorld());
+  w.view.setActive(true);
+  await w.tick();
+  w.ev(mob(MOB, {x:97,y:100,dir:2,at:1000}));
+  await w.tick(1000);
+  await w.tick(1000);
   w.ev({e:'mv',id:MOB,at:1300,fx:97,fy:100,tx:97,ty:100,t0:1300});
   await w.tick(1300);
   assert.equal(w.mobs()[0].action, 'stand');
@@ -384,9 +456,10 @@ test('store: a walk to its own cell is over at once; a monster seen late catches
   w.ev({...pc(77, {x:90,y:100,at:2000})});
   w.ev({e:'mv',id:77,at:2300,fx:90,fy:100,tx:90,ty:110,t0:2000});
   near(w.session.view(2300).entities.find(entity => entity.id === 77).y, 102, 'all of it');
-  // A monster on its way already: no catching up beyond what it is owed.
+  // A monster on its way already: no catching up beyond what it is owed. D31 (a): the mv goes on from where Legacy's walk is (walkTo within
+  // 16 cells, EntityWalk.js:345-350), not from fx / fy: oracle pairwise.
   w.ev({e:'mv',id:MOB,at:2500,fx:97,fy:100,tx:97,ty:110,t0:2500});
-  near(w.session.view(2500).entities.find(entity => entity.id === MOB).y, 100, 'on time, from its start');
+  near(w.session.view(2500).entities.find(entity => entity.id === MOB).y, w.legacy(MOB).position[1], 'on time, from where it is');
 });
 const alone = (fixture, ...args) => {
   const inherited = process.execArgv.flatMap((arg, i, all) => arg === '--import' ? [arg, all[i + 1]] : []);

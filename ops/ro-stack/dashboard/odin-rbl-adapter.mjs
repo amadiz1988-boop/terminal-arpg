@@ -64,14 +64,15 @@ export function bindEntity(EntityClass, actionInit) { Entity = EntityClass; enti
 // loads or after it failed that window is all walkable. With no loader at all (a store used on its own) one all-walkable map of rAthena's
 // largest size stands in, built once (a store on its own is a test's; the page's always has the loader, whose own fallback is all walkable).
 const MAX_MAP = 512;
-let fallback = null, cells = null, straight = null;
+// straight: a server start is set (withServerStart), at straightX, straightY. Plain values: nothing is allocated per walk.
+let fallback = null, cells = null, straight = false, straightX = 0, straightY = 0;
 const counts = { searches: 0, straightWalks: 0 };
 // One store call into Legacy: its EntityManager, Session.Entity (onPlayerMove, Main.js:44-54) and map cells, bound for that call only, so
 // nothing here holds an entity or a loader once the call returns (a closed eye holds nothing, ROBROWSER-MAP rule 4).
-export function withStore(map, self, source, fn) {
-  const before = [registry, Session.Entity, cells];
+export function withStore(map, self, source, fn, arg) {
+  const was = registry, wasSelf = Session.Entity, wasCells = cells;
   registry = map; Session.Entity = self; cells = source;
-  try { return fn(); } finally { [registry, Session.Entity, cells] = before; }
+  try { return fn(arg); } finally { registry = was; Session.Entity = wasSelf; cells = wasCells; }
 }
 function currentGat() {
   const gat = cells?.();
@@ -81,10 +82,10 @@ function currentGat() {
   return fallback;
 }
 // The server start of the walk being applied: Native already walked from there to its destination on server cells.
-export function withServerStart(fx, fy, fn) {
-  const before = straight;
-  straight = { fx, fy };
-  try { return fn(); } finally { straight = before; }
+export function withServerStart(fx, fy, fn, arg) {
+  const was = straight, wasX = straightX, wasY = straightY;
+  straight = true; straightX = fx; straightY = fy;
+  try { return fn(arg); } finally { straight = was; straightX = wasX; straightY = wasY; }
 }
 // Legacy's search, on the window's own coordinates. Deviation (中控補充 C, REPORT): Legacy 00018f7 search returns 0 for some paths
 // rAthena walks around a wall (8 of 36 in the #617 review, the original file on a full-map GAT too), and EntityWalk.walkTo then does not
@@ -99,7 +100,7 @@ export const PathFinding = Object.freeze({
     LegacyPathFinding.setGat(gat);
     let total = LegacyPathFinding.search(x0 - ox, y0 - oy, x1 - ox, y1 - oy, range, out);
     for (let i = 0; i < total * 2; i += 2) { out[i] += ox; out[i + 1] += oy; }
-    if (!total && straight && x0 === straight.fx && y0 === straight.fy) {
+    if (!total && straight && x0 === straightX && y0 === straightY) {
       const line = LegacyPathFinding.searchLongIgnoreCellType(x0, y0, x1, y1, range, out);
       if (line.success) { total = line.pathLength + 1; counts.straightWalks++; }
     }

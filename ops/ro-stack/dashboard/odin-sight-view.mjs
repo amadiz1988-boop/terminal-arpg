@@ -248,7 +248,7 @@ export function createOdinSightView({monsterOf, imageOf, makeCanvas = defaultCan
       const from = Date.parse(cue.occurredAt);
       if (from < born.get(cue.entity)) return;
       // Every kind alike (Entity.js:590-700): the source's own Legacy entity turns to a target on screen and takes the attack's setAction;
-      // a skill turns unless it is aimed at itself (:1473-1476); the hurt is the target's impendingAttack (:2817-2834).
+      // a skill takes no turn (onEntityUseSkillToAttack:1547-1741); the hurt is the target's impendingAttack (:2817-2834).
       if (cue.kind === 'motion') {
         const source = onScreen(cue.entity), target = onScreen(facts.t);
         if (cue.action === 'skill') source?.odinSkill?.(target, cue);

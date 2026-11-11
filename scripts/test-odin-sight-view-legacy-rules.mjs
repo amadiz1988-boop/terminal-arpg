@@ -3,8 +3,53 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {ATLAS, MOB, SELF, STAGE, createWorld, mob, pc} from './fixtures/odin-sight-view-case.mjs';
-import {lookTo} from '../ops/ro-stack/dashboard/odin-entities.js';
 import {monsterFrame} from '../ops/ro-stack/dashboard/odin-combat-scene.mjs';
+import {createLegacyWorld} from './lib/rbl-entity-legacy.mjs';
+
+// G8L-211 P1 (D31 a, c): every sight entity is roBrowserLegacy's own Entity, so a walk and its frames are expected to be what Legacy 00018f7
+// computes. The oracle is the pinned original code (scripts/lib/rbl-entity-legacy.mjs), run beside the world on the sight events the world is
+// given, at their own at (another's in / mv = MapEngine/Entity.js:116-152 onEntitySpam, stop = :436-454 onEntityStopMove, PLAN
+// g211-odin-port-design §1.1), and one frame per drawn at (EntityRender.js:117,120,350-352). legacyFrame is Legacy's calcAnimation of the body
+// (EntityRender.js:922-1056) for an action of `count` frames at `delay` ms. Only sight events and frames: these tests' cues are not walks.
+function besideLegacy(w) {
+  const L = createLegacyWorld(), {ev, tick} = w, pending = [];
+  let stepped = null, rendered = -Infinity;
+  L.setClock(1000, 1000);
+  L.handlers.onEntitySpam({objecttype:L.Entity.TYPE_PC, GID:SELF, speed:150, job:0, PosDir:[100, 100, 0], state:0}); // the world's self()
+  function play(event) {
+    L.setClock(event.at, event.at);
+    if (event.e === 'in') {
+      L.handlers.onEntitySpam({objecttype:event.kd === 'pc' ? L.Entity.TYPE_PC : L.Entity.TYPE_MOB, GID:event.id, speed:event.spd, job:event.cls,
+        PosDir:[event.x, event.y, event.dir], state:event.st});
+      return;
+    }
+    const entity = L.EntityManager.get(event.id);
+    if (!entity) return;
+    if (event.e === 'mv') {
+      const pkt = {objecttype:entity.objecttype, GID:event.id};
+      if (Number.isSafeInteger(event.spd) && event.spd > 0) pkt.speed = event.spd;
+      L.handlers.onEntitySpam(Object.assign(pkt, {job:entity._job, moveStartTime:event.t0, MoveData:[event.fx, event.fy, event.tx, event.ty]}));
+    } else if (event.e === 'stop') L.handlers.onEntityStopMove({AID:event.id, xPos:event.x, yPos:event.y});
+  }
+  w.ev = (...events) => { ev(...events); pending.push(...events); };
+  w.tick = async (t = w.local) => {
+    await tick(t);
+    const at = rendered = Math.max(rendered, t);
+    while (pending.length && pending[0].at <= at) play(pending.shift());
+    if (stepped !== at) {
+      stepped = at;
+      L.setClock(at, at);
+      for (const entity of L.hosts.values()) L.frame(entity);
+    }
+    return w;
+  };
+  w.legacy = id => L.EntityManager.get(id);
+  w.legacyFrame = (id, count, delay) => { const e = w.legacy(id); return L.calcAnimation(e, L.act(count, delay), 'body', L.now() - e.animation.tick); };
+  return w;
+}
+const openedBesideLegacy = async options => { const w = besideLegacy(createWorld(options)); w.view.setActive(true); await w.tick(); return w; };
+// The monster drawer's name of the Legacy entity's action while it only walks or stands (odin-sight-view: walking draws move).
+const walkName = entity => entity.action === entity.ACTION.WALK && entity.walk.total > 0 ? 'move' : 'stand';
 
 const opened = async options => { const w = createWorld(options); w.view.setActive(true); await w.tick(); return w; };
 const near = (actual, expected, label) => assert.ok(Math.abs(actual - expected) < 1e-6, `${label}: ${actual} != ${expected}`);
@@ -162,15 +207,19 @@ const WALK = [
   [150, 240, 4, [[0,0],[211,0],[212,1],[1000,0]]], // 212/150*.7092 = 1.002; 1000/150*.7092 = 4.73 -> 4%4 = 0
   [100, 25, 2, [[0,0],[14,0],[15,1],[30,0]]], // 15/100*6.808 = 1.02; 30/100*6.808 = 2.04
 ];
+// D31 (a): the route is 32 cells, the longest Legacy walks (Utils/PathFinding.js:23 MAX_WALKPATH; a 40-cell one finds no path and stands,
+// EntityWalk.js:331-499); each row's frame is also Legacy calcAnimation's of the walk (EntityRender.js:986-1015) on Legacy's own walk.dist.
 for (const [spd, delay, count, rows] of WALK) test(`walk: spd ${spd}, delay ${delay}, ${count} frames`, async () => {
   const actions = {...ATLAS.monsters[1002].actions, move:{delayMs:Array(8).fill(delay), rects:Array.from({length:8},(_,dir) => Array.from({length:count},(_,f) => [1000 + dir * 100 + f,0,37,36,18,30]))}};
-  const w = await opened({monsters:{monsters:{1002:{...ATLAS.monsters[1002],actions}}}});
+  const w = await openedBesideLegacy({monsters:{monsters:{1002:{...ATLAS.monsters[1002],actions}}}});
   w.ev(mob(MOB, {x:50,y:100,spd,at:1000}));
   await w.tick(1000);
-  w.ev({e:'mv',id:MOB,fx:50,fy:100,tx:90,ty:100,t0:1000,at:1000});
+  w.ev({e:'mv',id:MOB,fx:50,fy:100,tx:82,ty:100,t0:1000,at:1000});
   for (const [dt, frame] of rows) {
     await w.tick(1000 + dt);
-    assert.deepEqual([w.mobs()[0].action, w.mobs()[0].frame], ['move', frame], `at +${dt}`);
+    assert.equal(walkName(w.legacy(MOB)), 'move', `Legacy walks at +${dt}`);
+    assert.deepEqual([w.mobs()[0].action, w.mobs()[0].frame], ['move', w.legacyFrame(MOB, count, delay)], `at +${dt}: oracle pairwise`);
+    assert.equal(w.mobs()[0].frame, frame, `at +${dt}`);
   }
 });
 test('walk: an atlas with no delay reads 1 ms, like act.delay || 1', () => {
@@ -181,7 +230,7 @@ test('walk: an atlas with no delay reads 1 ms, like act.delay || 1', () => {
   assert.equal(frame([100]), 0);
 });
 test('walk: the frames of a new route start over; one taken mid-walk goes on from the distance it has', async () => {
-  const w = await opened();
+  const w = await openedBesideLegacy();
   // The world atlas: move 2 x 25 -> a frame every 25/170.2 = .1469 cells.
   w.ev(mob(MOB, {x:50,y:100,at:1000}));
   await w.tick(1000);
@@ -189,10 +238,12 @@ test('walk: the frames of a new route start over; one taken mid-walk goes on fro
   await w.tick(1000 + 150);
   const whole = 150 / 150 * 170.2 / 25; // 6.808
   assert.equal(w.mobs()[0].frame, Math.floor(whole) % 2);
-  // Mid-walk: 22 ms more on the new route is 22/150 cells: 6.808 + 0.998 = 7.806 -> 7 -> 1. Starting over would read floor(.998) = 0.
+  // D31 (a): the mid-walk mv is Legacy walkTo's: whether walk.dist goes on or starts over is EntityWalk.js:357,395-397's, and the frame is
+  // Legacy calcAnimation's on it (EntityRender.js:986-1015): oracle pairwise.
   w.ev({e:'mv',id:MOB,fx:51,fy:100,tx:51,ty:110,t0:1150,at:1150});
   await w.tick(1150 + 22);
-  assert.equal(w.mobs()[0].frame, 1);
+  assert.equal(walkName(w.legacy(MOB)), 'move', 'Legacy walks the new route');
+  assert.equal(w.mobs()[0].frame, w.legacyFrame(MOB, 2, 25));
   // Arrived, then a new route: 0.
   await w.tick(9000);
   assert.equal(w.mobs()[0].action, 'stand');
@@ -476,7 +527,11 @@ test('blocked: a turn with nobody to look at is dropped, not carried into the ne
   w.session.ingest({v:1,t:'sight',cid:9,aid:SELF,epoch:'e',k:'base',ss:0,ts:2000,why:'OPEN',map:'prt_fild08',lost:0,self:{id:SELF,kd:'pc',cls:0,x:100,y:100,dir:0,st:0,spd:150,opt:0,lv:1,src:'sight',look:[0,0,0,0,0,0,0,0,0,0,0,0]}},2000);
   w.session.ingest({v:1,t:'sight',cid:9,aid:SELF,epoch:'e',k:'ev',ss:1,ts:2000,lost:0,ev:[mob(MOB, {x:97,y:100,at:2000,dir:0})]},2000);
   await w.tick(2500);
-  assert.deepEqual([w.mobs()[0].dir, w.mobs()[0].action], [0, 'stand'], 'Native says 0 and no new cue');
+  // D31 (c): Native's dir 0 is Legacy's F-DIR of it (Entity.js:303), the pinned set() given the same in (MapEngine/Entity.js:116-152).
+  const L = createLegacyWorld();
+  L.setClock(2000, 2000);
+  L.handlers.onEntitySpam({objecttype:L.Entity.TYPE_MOB, GID:MOB, speed:150, job:1002, PosDir:[97, 100, 0], state:0});
+  assert.deepEqual([w.mobs()[0].dir, w.mobs()[0].action], [L.EntityManager.get(MOB).direction, 'stand'], 'Native says 0 and no new cue');
 });
 test('shadow: the die cue is already DIE, before sight\'s out (EntityRender.js:371)', async () => {
   const w = await opened();

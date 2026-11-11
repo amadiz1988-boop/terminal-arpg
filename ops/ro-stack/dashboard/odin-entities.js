@@ -7,7 +7,7 @@ import initWalk from './vendor/robrowser-legacy/Renderer/Entity/EntityWalk.js';
 import initAction from './vendor/robrowser-legacy/Renderer/Entity/EntityAction.js';
 import initAnimations from './vendor/robrowser-legacy/Renderer/Entity/EntityAnimations.js';
 import { EntityStatics, set, lookTo, declareFields, calcAnimation, onPlayerMove, onEntitySpam, onEntityStopMove,
-  attackLook, attackAction, skillLook, hurtAction } from './vendor/robrowser-legacy/excerpts.js';
+  attackLook, attackAction, hurtAction } from './vendor/robrowser-legacy/excerpts.js';
 import { bindEntity, withStore, withServerStart, setClock, setLocalClock, clockNow, Renderer, setActView, pathStats,
   NO_SOUND, NO_FILES } from './odin-rbl-adapter.mjs';
 
@@ -40,12 +40,12 @@ export class OdinEntity extends EntityStatics {
   // What DB.getWeaponAction / getAttackSlice answer for this entity (odin-rbl-adapter DB): its look's row of the generated WeaponAction /
   // AttackSlice tables, { attack: 0 | 1 | 2, slice: { frame, length } | null, skill: ACTION }. Legacy keeps the weapon view id there.
   armSwing(swing) { this.weapon = swing; }
-  // onEntityUseSkill:1473-1476: a skill turns toward its target, never toward oneself. Until P3 vendors DB/Skills/SkillAction.js, an armed
+  // Our skill cue is ZC_NOTIFY_SKILL, onEntityUseSkillToAttack:1547-1741, which does not turn the caster (the cast turn, onEntityCastSkill
+  // :1848-1861, is S15-B / P3). Until P3 vendors DB/Skills/SkillAction.js, an armed
   // entity plays the default skill action as before the port (makeGenericSkillAction :39-57 via MapEngine/Entity.js:1600-1612: the look's
   // SKILL / Monk IDLE / Doram ATTACK2, IDLE after max(attackMT, 400), attackMT at most 9999), through Legacy's setAction.
   odinSkill(target, cue) {
     setLocalClock(cue.t);
-    skillLook(this, target);
     const action = this.weapon?.skill;
     if (action === undefined || this.action === this.ACTION.DIE || this.action === this.ACTION.SIT) return;
     const hold = Math.max(Math.min(9999, Number(cue.facts?.amo) || 0), 400);
@@ -117,16 +117,18 @@ const objecttype = kd => kd === 'pc' ? OdinEntity.TYPE_PC : OdinEntity.TYPE_MOB;
 // one that is not a positive integer is left out, so the speed so far stays (declared deviation N5-a).
 const speedOf = spd => Number.isSafeInteger(spd) && spd > 0 ? spd : undefined;
 // The packet Legacy's onEntitySpam reads, keys in PacketStructure.js:12749-12877 order (set() runs them in Object.keys order: objecttype
-// before everything, speed before MoveData). Native pushes no headDir: the key is absent.
-function spamPacket(kd, cls, event, from, to, t0) {
+// before everything, speed before MoveData). Native pushes no headDir: the key is absent. speed: in.spd as it is, an mv.spd through speedOf.
+function spamPacket(kd, cls, event, speed, walking, fx, fy, tx, ty, t0) {
   const pkt = { objecttype: objecttype(kd), GID: event.id };
-  const speed = event.e === 'in' ? event.spd : speedOf(event.spd);
   if (speed !== undefined) pkt.speed = speed;
   pkt.job = cls;
-  if (to) { pkt.moveStartTime = t0; pkt.MoveData = [from[0], from[1], to[0], to[1]]; }
+  if (walking) { pkt.moveStartTime = t0; pkt.MoveData = [fx, fy, tx, ty]; }
   else { pkt.PosDir = [event.x, event.y, event.dir]; pkt.state = event.st; }
   return pkt;
 }
+// A walk packet is applied from the server's start (withServerStart): Native already walked from there. Plain functions: no closure per walk.
+const ownWalk = pkt => withServerStart(pkt.MoveData[0], pkt.MoveData[1], onPlayerMove, pkt);
+const otherWalk = pkt => withServerStart(pkt.MoveData[0], pkt.MoveData[1], onEntitySpam, pkt);
 
 // cells (optional, 中控補充 A): the map-cells loader (odin-map-cells.mjs createOdinMapCells) the open eye owns; without it every cell walks.
 export function createEntityStore({ cells = null } = {}) {
@@ -138,7 +140,7 @@ export function createEntityStore({ cells = null } = {}) {
   // local - server: the caller's frame clock against sight's at (rift-core advance). A store on its own runs both on at.
   let offset = 0, steppedAt = null;
   const gat = cells ? () => cells.gat() : null;
-  const legacy = fn => withStore(active, active.get(selfId) ?? null, gat, fn);
+  const legacy = (fn, pkt) => withStore(active, active.get(selfId) ?? null, gat, fn, pkt);
   function reset() {
     active.clear(); retired.clear(); units.clear();
     map = null; selfId = null; recovery = null; steppedAt = null;
@@ -153,9 +155,9 @@ export function createEntityStore({ cells = null } = {}) {
     // A resurrected/reappearing PC must not leave an immortal old corpse.
     if (!active.has(event.id)) for (const old of retired) if (old.id === event.id && old.kd === 'pc') retired.delete(old);
     playAt(event.at);
-    const pkt = event.w ? spamPacket(event.kd, event.cls, event, [event.x, event.y], [event.w.tx, event.w.ty], event.w.t0) :
-      spamPacket(event.kd, event.cls, event);
-    legacy(() => event.w ? withServerStart(event.x, event.y, () => onEntitySpam(pkt)) : onEntitySpam(pkt));
+    const pkt = event.w ? spamPacket(event.kd, event.cls, event, event.spd, true, event.x, event.y, event.w.tx, event.w.ty, event.w.t0) :
+      spamPacket(event.kd, event.cls, event, event.spd, false);
+    legacy(event.w ? otherWalk : onEntitySpam, pkt);
     entity = active.get(event.id);
     entity.statuses ??= new Map();
     for (const key of Object.keys(event)) if (!OWN.has(key)) entity[key] = event[key];
@@ -177,12 +179,10 @@ export function createEntityStore({ cells = null } = {}) {
     entity.walkFrom = event.at;
     const speed = speedOf(event.spd);
     if (speed !== undefined) entity.spd = speed; // the sight record's speed is the one walk.speed now has
-    legacy(() => withServerStart(event.fx, event.fy, () => {
-      if (entity.id === selfId) {
-        if (speed !== undefined) entity.walk.speed = speed;
-        onPlayerMove({ MoveData: [event.fx, event.fy, event.tx, event.ty], moveStartTime: event.t0 });
-      } else onEntitySpam(spamPacket(entity.kd, entity.cls, event, [event.fx, event.fy], [event.tx, event.ty], event.t0));
-    }));
+    if (entity.id === selfId) {
+      if (speed !== undefined) entity.walk.speed = speed;
+      legacy(ownWalk, { MoveData: [event.fx, event.fy, event.tx, event.ty], moveStartTime: event.t0 });
+    } else legacy(otherWalk, spamPacket(entity.kd, entity.cls, event, speed, true, event.fx, event.fy, event.tx, event.ty, event.t0));
   }
   function vanish(entity, event) {
     active.delete(event.id);
@@ -230,7 +230,7 @@ export function createEntityStore({ cells = null } = {}) {
       case 'stop':
         playAt(event.at);
         entity.walkFrom = null;
-        legacy(() => onEntityStopMove({ AID: entity.id, xPos: event.x, yPos: event.y }));
+        legacy(onEntityStopMove, { AID: entity.id, xPos: event.x, yPos: event.y });
         break;
       case 'hp': entity.hp = event.hp; entity.mhp = event.mhp; break;
       case 'look': entity.look = [...event.look]; break;

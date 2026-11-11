@@ -97,8 +97,8 @@ test('the verbatim check sees a changed body line, a changed shell, and a change
     ['Renderer/Entity/EntityAction.js', "import { DB } from", "import { DBX } from"],
     ['excerpts.js', 'this.direction = (dir + 9) % 8;', 'this.direction = (dir + 1) % 8;'],
     ['excerpts.js', '\t\t\tsrcEntity.lookTo(dstEntity.position[0], dstEntity.position[1]);', '\t\t\tsrcEntity.lookTo(0, 0);'],
-    ['excerpts.js', 'export function skillLook(srcEntity, dstEntity) { // V3', 'export function skillLook(srcEntity, dstEntity) { srcEntity.lookTo(0, 0); // V3'],
-    ['excerpts.js', '\tif (dstEntity) {\n\t\tif (srcEntity && dstEntity !== srcEntity) {', '\tif (dstEntity) {\n\t\tif (srcEntity) {'],
+    ['excerpts.js', 'export function attackLook(srcEntity, dstEntity) { // V3', 'export function attackLook(srcEntity, dstEntity) { srcEntity.lookTo(0, 0); // V3'],
+    ['excerpts.js', '\t\t\tif (dstEntity) {', '\t\t\tif (srcEntity) {'],
   ];
   for (const [file, from, to] of cases) {
     const files = vendored();

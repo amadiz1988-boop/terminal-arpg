@@ -88,14 +88,14 @@ function world({ cells = null, gat = null, act = ACT_VIEW } = {}) {
     },
     // Our hurt cue and Legacy's Events.setTimeout (onEntityWillBeHitSub), both at the cue's time.
     hurt(cue) { view.onCue(cue); L.setClock(cue.t, cue.t); L.runTimers(); },
-    // A skill: P1 ports only its turn (onEntityUseSkill:1473-1476); its SkillActionTable action is P3 (REPORT, declared gap), so the
-    // two are compared on facing alone and Legacy's caster gets its pre-skill action back.
+    // A skill cue is ZC_NOTIFY_SKILL, Legacy onEntityUseSkillToAttack:1547-1741; its SkillActionTable action is P3 (REPORT, declared gap),
+    // so the two are compared on facing alone and Legacy's caster gets its pre-skill action back.
     skill(at, facts) {
       const occurredAt = new Date(1e12 + at).toISOString();
       view.onCue({ kind: 'motion', t: at, entity: facts.s, action: 'skill', skill: facts.sk, facts, occurredAt });
       L.setClock(at, at);
       const caster = L.EntityManager.get(facts.s), action = caster.action, animation = { ...caster.animation };
-      L.handlers.onEntityUseSkill({ SKID: facts.sk, srcAID: facts.s, targetAID: facts.t, level: 1, result: 1 });
+      L.handlers.onEntityUseSkillToAttack({ SKID: facts.sk, AID: facts.s, targetID: facts.t, level: 1, attackMT: 0, attackedMT: 0, damage: 0, count: 1, action: 6 });
       caster.action = action;
       Object.assign(caster.animation, animation);
       const ours = store.get(facts.s);
@@ -259,7 +259,7 @@ test('(p8) a left-hand hit swings ATTACK3 and turns READYFIGHT at attackMT + del
   assert.equal(w.store.get(SELF).action, 11);
 });
 
-test('(p9) a skill on oneself does not turn, one on another does (onEntityUseSkill:1473-1476)', () => {
+test('(p9) a skill cue turns no one, on oneself or on another (onEntityUseSkillToAttack:1547-1741)', () => {
   const w = world();
   w.base(unit(SELF, 'pc', 10, 10, { dir: 4 }));
   w.event({ e: 'in', at: 1000, ...unit(2, 'mob', 13, 10, { spd: 200 }) });
@@ -269,6 +269,10 @@ test('(p9) a skill on oneself does not turn, one on another does (onEntityUseSki
   assert.equal(w.store.get(SELF).direction, 0);
   w.skill(1250, { s: SELF, t: 2, sk: 5 });
   frames(w, 1250, 1300);
+  assert.equal(w.store.get(SELF).direction, 0);
+  // An attack at the same target does turn (onEntityAction:695,700), so the mob sits where a turn would show.
+  w.act(1350, { s: SELF, t: 2, sk: 'pc', tk: 'mob', amo: 300, dmg: 0 });
+  frames(w, 1350, 1400);
   assert.notEqual(w.store.get(SELF).direction, 0);
 });
 
@@ -536,9 +540,10 @@ test('(a0) no entity: A0 draws nothing (the showcase stands in); with one it dra
   const idle = w.cadence[self.direction];
   assert.deepEqual([w.actorCalls[0].action, w.actorCalls[0].frame], [0, self.odinFrame(idle.count, idle.intervalMs, 'body', 1300)], 'SIT is not in the sheet: drawn as IDLE');
 });
-test('(a0) the look arms Legacy DB: a sword swings ATTACK2, a sliced fist plays its slice, no profile stays Legacy\'s ATTACK1', async () => {
+test('(a0) the look arms Legacy DB: a sword swings ATTACK2, a sliced fist plays its slice; no profile, or one without both swings, stays Legacy\'s ATTACK1', async () => {
   for (const [profile, action, slice] of [[SWORD, 10, null], [{ motions: { attack: { action: 11 * 8 + 4 }, skill: { action: 0 * 8 + 4 } } }, 11, null],
-    [{ motions: { attack: { action: 5 * 8 + 4, frame: 2, length: 3 }, skill: { action: 12 * 8 + 4 } } }, 5, { frame: 2, length: 3 }], [null, 5, null]]) {
+    [{ motions: { attack: { action: 5 * 8 + 4, frame: 2, length: 3 }, skill: { action: 12 * 8 + 4 } } }, 5, { frame: 2, length: 3 }], [null, 5, null],
+    [{ motions: { skill: { action: 12 * 8 + 4 } } }, 5, null], [{ motions: { attack: { action: 10 * 8 + 4 } } }, 5, null]]) {
     const w = await a0World(profile);
     const self = w.self();
     w.hero.draw({}, 1000, { x: 0, y: 0 }, self);
@@ -548,7 +553,7 @@ test('(a0) the look arms Legacy DB: a sword swings ATTACK2, a sliced fist plays 
     self.odinAttack(w.store.get(2), { t: 1100, hand: 'right', until: 500, speed: 0 });
     assert.equal(self.action, action);
     assert.deepEqual(self.animation.length ? { frame: self.animation.frame, length: self.animation.length } : null, slice);
-    if (profile) assert.equal(armed.skill, Math.floor(profile.motions.skill.action / 8));
+    if (profile?.motions.attack && profile.motions.skill) assert.equal(armed.skill, Math.floor(profile.motions.skill.action / 8));
     else assert.equal(armed, Object.getPrototypeOf(self).weapon, 'never armed: the Legacy field as set() left it');
   }
 });

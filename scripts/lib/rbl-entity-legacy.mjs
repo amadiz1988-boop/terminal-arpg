@@ -1,7 +1,7 @@
 // G8L-211 P1 test oracle: roBrowserLegacy 00018f7's REAL entity code, run from the pinned verbatim fixture (scripts/fixtures/rbl-entity-00018f7,
 // every blob checked), never from the vendor copy under test. Whole files (EntityWalk, EntityAction, EntityAnimations, PathFinding) run as
 // modules with their imports bound; Entity.set / lookTo / the prototype fields, EntityRender calcAnimation and the MapEngine handlers
-// (onEntitySpam, onEntityStopMove, onEntityAction, onEntityWillBeHitSub, onEntityUseSkill, Main.js onPlayerMove) are their function text
+// (onEntitySpam, onEntityStopMove, onEntityAction, onEntityWillBeHitSub, onEntityUseSkill, onEntityUseSkillToAttack, Main.js onPlayerMove) are their function text
 // taken from the file, as scripts/test-g211-odin-state-cues-legacy.mjs:31-117 does. Stubs are leaves only (GL, UI, sound, effects).
 // Lesson M71: the comparison starts at Legacy's packet handler, not at a helper of ours.
 import { compileFunction } from 'node:vm';
@@ -34,7 +34,7 @@ export function createLegacyWorld({ gat = null } = {}) {
     static now() { return clock.local; }
   }
   const Renderer = { get tick() { return clock.local; } };
-  const Session = { get serverTick() { return clock.server; }, Entity: null, AdminList: [] };
+  const Session = { get serverTick() { return clock.server; }, Entity: null, AdminList: [], pet: { friendly: 0 } }; // no pet: Entity.js:1617-1631 pet talk is a leaf
   const TYPE = { NONE: 1, WALKABLE: 2, WATER: 4, SNIPABLE: 8 };
   const Altitude = { TYPE, getCellHeight: () => 0 };
   const StatusState = { EffectState: {} };
@@ -100,7 +100,7 @@ export function createLegacyWorld({ gat = null } = {}) {
   LegacyEntity.prototype.lookTo = bind(`function (to_x, to_y) ${methodText(entityText, 'lookTo(to_x, to_y)')}`);
   for (const name of ['getAnimationDelay', 'calcAnimation']) scopeVars[name] = bind(fnText(render, name));
   for (const name of ['bowAttackTiming', 'onEntityWillBeHitSub']) if (engine.includes(`\nfunction ${name}(`)) scopeVars[name] = bind(fnText(engine, name));
-  const handlers = Object.fromEntries(['onEntitySpam', 'onEntityStopMove', 'onEntityAction', 'onEntityUseSkill'].map(name => [name, bind(fnText(engine, name))]));
+  const handlers = Object.fromEntries(['onEntitySpam', 'onEntityStopMove', 'onEntityAction', 'onEntityUseSkill', 'onEntityUseSkillToAttack'].map(name => [name, bind(fnText(engine, name))]));
   handlers.onPlayerMove = bind(fnText(text['Engine/MapEngine/Main.js'], 'onPlayerMove'));
 
   return {
