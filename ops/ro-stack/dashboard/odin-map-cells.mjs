@@ -10,7 +10,9 @@ export const CODE_TYPES = Object.freeze([TYPE.NONE, TYPE.SNIPABLE, TYPE.WALKABLE
 export const FALLBACK_TYPE = TYPE.WALKABLE | TYPE.SNIPABLE;
 // block: 64 cells a side. radius: rAthena area_size 14 (conf/battle/client.conf:39) + MAX_WALKPATH 32 (path.hpp:14) — an entity at the edge
 // of sight walking a server path never leaves it. 2*46+1 = 93 cells <= 2*64+1, so the window spans at most 3 blocks an axis: 9 resident.
-export const LIMITS = Object.freeze({ block: 64, areaSize: 14, maxWalkPath: 32, radius: 46, residentBlocks: 9, packBytes: 256 * 1024 });
+// mapCells: rAthena MAX_MAP_SIZE 512*512 (src/map/map.hpp:82); map_readfromcache drops any bigger map (map.cpp:3713-3717).
+export const LIMITS = Object.freeze({ block: 64, areaSize: 14, maxWalkPath: 32, radius: 46, residentBlocks: 9, packBytes: 256 * 1024,
+  mapCells: 512 * 512 });
 export const MAGIC = 0x31434d4f; // 'OMC1' little-endian
 export const HEADER_BYTES = 16, ENTRY_BYTES = 16, STORED = 4;
 
@@ -35,11 +37,11 @@ export function fnv1a(bytes) {
 // one byte per run, code << 6 | (length - 1), row-major inside the block.
 export function readPack(bytes) {
   // Short headers and tables throw RangeError from the DataView reads; the caller treats every throw alike.
-  if (bytes.byteLength > LIMITS.packBytes) throw Error('MAP_CELLS_PACK');
+  // The bytes are already capped by bodyBytes; the map-size cap keeps the load-time check of every block to one legal map's cells.
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const width = view.getUint16(4, true), height = view.getUint16(6, true), block = view.getUint8(8);
   const blocksX = view.getUint16(10, true), blocksY = view.getUint16(12, true);
-  if (view.getUint32(0, true) !== MAGIC || block !== LIMITS.block || !width || !height ||
+  if (view.getUint32(0, true) !== MAGIC || block !== LIMITS.block || !width || !height || width * height > LIMITS.mapCells ||
       blocksX !== Math.ceil(width / block) || blocksY !== Math.ceil(height / block)) throw Error('MAP_CELLS_PACK');
   return { bytes, view, width, height, blocksX, blocksY, payload: HEADER_BYTES + blocksX * blocksY * ENTRY_BYTES };
 }
@@ -69,6 +71,24 @@ export function readBlock(pack, bx, by) {
 export const mapCellsUrl = (map) => `/ro/data/odin-map-cells/${map}.bin`;
 const validMap = (map) => typeof map === 'string' && /^[a-z0-9_@-]{1,24}$/.test(map);
 
+// Bound the bytes actually read, not just a possibly absent Content-Length: the dashboard's static route answers chunked
+// (static-content.mjs:48-49). Same as odin-ground.js bytes(): cancel the body once it passes the limit or the eye lets go.
+async function bodyBytes(response, signal) {
+  const reader = response.body.getReader(), chunks = [];
+  let size = 0;
+  try {
+    for (let part = await reader.read(); !part.done; part = await reader.read()) {
+      size += part.value.byteLength;
+      if (signal.aborted || size > LIMITS.packBytes) throw Error('MAP_CELLS_PACK');
+      chunks.push(part.value);
+    }
+  } catch (error) { await reader.cancel().catch(() => {}); throw error; }
+  const out = new Uint8Array(size);
+  let at = 0;
+  for (const chunk of chunks) { out.set(chunk, at); at += chunk.byteLength; }
+  return out;
+}
+
 // A snapshot is what Legacy PathFinding.setGat takes (Utils/PathFinding.js:190: {width, height, cells, types}) plus the window origin:
 // cells cover [originX, originX + width) x [originY, originY + height), so the adapter searches with x - originX / y - originY.
 // Snapshots never change after they are handed out; a new window or a finished load makes a new one, so one search sees one snapshot.
@@ -96,7 +116,7 @@ export function createOdinMapCells(options = {}) {
       try {
         const response = await fetcher(mapCellsUrl(name), { signal: token.signal });
         if (!response.ok || Number(response.headers.get('Content-Length')) > LIMITS.packBytes) throw Error('MAP_CELLS_HTTP');
-        const raw = new Uint8Array(await response.arrayBuffer());
+        const raw = await bodyBytes(response, token.signal);
         if (!current()) return;
         const next = readPack(raw);
         // Every block is checked once here, so a later window change cannot fail halfway through a walk.

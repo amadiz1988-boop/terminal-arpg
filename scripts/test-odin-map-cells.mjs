@@ -7,6 +7,7 @@ import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { test } from 'node:test';
+import { pathToFileURL } from 'node:url';
 import { inflateSync, deflateSync } from 'node:zlib';
 import { LIMITS, TYPE, createOdinMapCells, mapCellsUrl } from '../ops/ro-stack/dashboard/odin-map-cells.mjs';
 import { buildOutputs, encodePack, loadPinnedCaches, parseMapCacheFile } from './gen-odin-map-cells.mjs';
@@ -55,6 +56,32 @@ const cellAt = (snap, x, y) => snap.cells[x - snap.originX + (y - snap.originY) 
 const packBytes = (name) => readFileSync(join(packs, `${name}.bin`));
 // A one-map map_cache entry shaped like the generator's input.
 const syntheticEntry = (name, width, height, cells) => ({ name, width, height, compressed: deflateSync(Buffer.from(cells)) });
+// A whole map_cache file (doc/map_cache.txt) from parsed entries.
+function cacheFile(entries) {
+  const parts = entries.map(({ name, width, height, compressed }) => {
+    const head = Buffer.alloc(20); head.write(name, 0, 'latin1'); head.writeInt16LE(width, 12); head.writeInt16LE(height, 14);
+    head.writeInt32LE(compressed.length, 16); return Buffer.concat([head, compressed]);
+  });
+  const all = Buffer.concat([Buffer.alloc(8), ...parts]); all.writeUInt32LE(all.length, 0); all.writeUInt16LE(entries.length, 4); return all;
+}
+// A body with no Content-Length that hands out chunk(i) one read at a time (no read-ahead) and counts what was pulled.
+function countingBody(chunk, onPull = () => {}) {
+  const meter = { pulled: 0, cancelled: false };
+  let i = 0;
+  meter.body = new ReadableStream({
+    pull(controller) {
+      onPull(i);
+      const next = chunk(i++);
+      if (!next) return controller.close();
+      meter.pulled += next.byteLength; controller.enqueue(next);
+    },
+    cancel() { meter.cancelled = true; },
+  }, { highWaterMark: 0 });
+  return meter;
+}
+// A valid pack padded with zeros to exactly the loader's byte limit.
+const packAtLimit = () => { const pack = packBytes('prt_fild08'); return Buffer.concat([pack, Buffer.alloc(LIMITS.packBytes - pack.length)]); };
+const sliced = (bytes, size) => (i) => (i * size < bytes.length ? bytes.subarray(i * size, (i + 1) * size) : null);
 
 // (a) >= 20 cells per known map, walkability and exact Legacy type, through the loader's public gat().
 for (const name of ['prt_fild08', 'g8l_hub', 'prontera', 'abbey01', 'gl_cas01']) {
@@ -179,10 +206,16 @@ for (const [label, respond] of [
   // One byte past the runs: it reads as one more cell than the block has.
   ['forged run length', (call) => call.resolve(new Response(forged((b) => b.writeUInt32LE(b.readUInt32LE(24) + 1, 24))))],
   ['forged huge run length', (call) => call.resolve(new Response(forged((b) => b.writeUInt32LE(0xffffffff, 24))))],
+  // The run list is read from wherever the table points; reads past the file are undefined and the block hash refuses them.
+  ['forged offset far past the file', (call) => call.resolve(new Response(forged((b) => b.writeUInt32LE(0xfffffff0, 20))))],
+  ['forged offset at the file end', (call) => call.resolve(new Response(forged((b) => b.writeUInt32LE(b.length - 16 - 16, 20))))],
+  // A well-formed pack one column past rAthena's MAX_MAP_SIZE (map.hpp:82): the server drops such a map, so must the eye.
+  ['map past MAX_MAP_SIZE', (call) => call.resolve(new Response(encodePack(syntheticEntry('big', 513, 512, new Uint8Array(513 * 512))).bytes))],
 ]) test(`(c4) fetch fails (${String(label)}): all-walkable fallback, one diagnostic, no retry storm`, { timeout: 10000 }, async () => {
   const { calls, fetch } = deferredFetch(), diagnostics = [];
   const cells = createOdinMapCells({ fetch, diagnose: (d) => diagnostics.push(d) });
   cells.focus('prt_fild08', 50, 50); respond(calls[0]); await cells.settled();
+  assert.equal(cells.state().status, 'failed');
   const snap = cells.gat();
   assert.equal(snap.complete, false);
   assert.ok(snap.cells.every((type) => type === (TYPE.WALKABLE | TYPE.SNIPABLE)));
@@ -224,6 +257,53 @@ for (const ending of ['resolve', 'reject']) test(`(c6) map changes while the fet
   const snap = cells.gat(), server = serverMap('g8l_hub');
   assert.deepEqual([snap.map, snap.width, snap.height, snap.complete], ['g8l_hub', server.width, server.height, true]);
   assert.equal(cellAt(snap, 0, 0), TYPE.NONE); assert.equal(cellAt(snap, 20, 15), LEGACY_TYPE_TABLE[server.cells[20 + 15 * 40]]);
+});
+
+// (c10) The byte limit holds on what is actually read: the dashboard's static route sends no Content-Length (chunked).
+test('(c10) oversize body without Content-Length: reading stops one chunk past the limit and the body is cancelled', { timeout: 10000 }, async () => {
+  const chunk = new Uint8Array(64 * 1024), meter = countingBody((i) => (i < 1024 ? chunk : null)), diagnostics = [];
+  const cells = createOdinMapCells({ fetch: () => Promise.resolve(new Response(meter.body)), diagnose: (d) => diagnostics.push(d) });
+  cells.focus('prt_fild08', 50, 50); await cells.settled();
+  console.log(`no-length body: limit=${LIMITS.packBytes} pulled=${meter.pulled} cancelled=${meter.cancelled}`);
+  assert.ok(meter.pulled <= LIMITS.packBytes + chunk.length, `pulled ${meter.pulled}`);
+  assert.equal(meter.cancelled, true);
+  assert.equal(cells.state().status, 'failed');
+  assert.deepEqual(diagnostics.map((d) => d.reason), ['MAP_CELLS_PACK']);
+  assert.ok(cells.gat().cells.every((type) => type === (TYPE.WALKABLE | TYPE.SNIPABLE)));
+});
+
+test('(c10) a pack of exactly the limit, no Content-Length, in many chunks: loads', { timeout: 10000 }, async () => {
+  const meter = countingBody(sliced(packAtLimit(), 4096));
+  const cells = createOdinMapCells({ fetch: () => Promise.resolve(new Response(meter.body)) });
+  cells.focus('prt_fild08', 200, 200); await cells.settled();
+  assert.deepEqual([cells.state().status, cells.state().bytes, meter.cancelled], ['ready', LIMITS.packBytes, false]);
+  assert.equal(cellAt(cells.gat(), 200, 200), LEGACY_TYPE_TABLE[serverMap('prt_fild08').cells[200 + 200 * 400]]);
+});
+
+test('(c10) Content-Length exactly the limit: loads', { timeout: 10000 }, async () => {
+  const body = packAtLimit();
+  const cells = createOdinMapCells({ fetch: () => Promise.resolve(new Response(body, { headers: { 'Content-Length': String(LIMITS.packBytes) } })) });
+  cells.focus('prt_fild08', 200, 200); await cells.settled();
+  assert.deepEqual([cells.state().status, cells.gat().complete], ['ready', true]);
+});
+
+test('(c10) a 512 x 512 map (rAthena MAX_MAP_SIZE, 64 blocks): loads', { timeout: 10000 }, async () => {
+  const pack = encodePack(syntheticEntry('max', 512, 512, new Uint8Array(512 * 512).fill(5)));
+  const cells = createOdinMapCells({ fetch: () => Promise.resolve(new Response(pack.bytes)) });
+  cells.focus('max', 511, 511); await cells.settled();
+  assert.deepEqual([cells.state().status, cellAt(cells.gat(), 511, 511)], ['ready', TYPE.SNIPABLE]);
+});
+
+test('(c10) eye closes while the body is still arriving: reading stops, body cancelled, nothing kept', { timeout: 10000 }, async () => {
+  const pack = packBytes('prt_fild08'), diagnostics = [];
+  let cells = null;
+  const meter = countingBody(sliced(pack, 512), (i) => { if (i === 1) cells.close(); });
+  cells = createOdinMapCells({ fetch: () => Promise.resolve(new Response(meter.body)), diagnose: (d) => diagnostics.push(d) });
+  cells.focus('prt_fild08', 50, 50); await cells.settled();
+  assert.ok(meter.pulled <= 2 * 512, `pulled ${meter.pulled} of ${pack.length}`);
+  assert.equal(meter.cancelled, true);
+  assert.deepEqual([cells.state().status, cells.state().bytes, cells.state().packBytes, diagnostics.length], ['closed', 0, 0, 0]);
+  assert.equal(cells.gat(), null);
 });
 
 test('(c7) eye closes after loading: everything released; reopening fetches again', { timeout: 10000 }, async () => {
@@ -270,8 +350,8 @@ test('(c8) the window covers sight + one server walk path and never holds more t
 });
 
 // (d) Generator --check: pins and every output byte.
-const runCli = (args) => spawnSync(process.execPath, [cli, ...args], { encoding: 'utf8', timeout: 60000, windowsHide: true,
-  env: { ...process.env, NODE_TEST_CONTEXT: undefined } });
+const runCli = (args, env = {}) => spawnSync(process.execPath, [cli, ...args], { encoding: 'utf8', timeout: 110000, windowsHide: true,
+  env: { ...process.env, NODE_TEST_CONTEXT: undefined, ...env } });
 function temporary(fn) {
   const dir = mkdtempSync(join(tmpdir(), 'odin-map-cells-'));
   try { return fn(dir); } finally { rmSync(dir, { recursive: true, force: true }); }
@@ -399,3 +479,51 @@ test('(d11) no mode is a usage error; --check without a recorded list is an erro
   result = runCli(['--check', '--native-root', requireNative(), '--out', dir]);
   assert.equal(result.status, 1); assert.match(result.stderr, /MISSING_INDEX/);
 }));
+
+test('(d12) --native-root works as the first argument (no env fallback)', { timeout: 60000 }, () => {
+  const result = runCli(['--native-root', requireNative(), '--check'], { G108_NATIVE_ROOT: '', GHOST_ISLAND_NATIVE_ROOT: '' });
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /check OK/);
+});
+
+test('(d13) --write into a directory that does not exist yet creates it', { timeout: 120000 }, () => temporary((dir) => {
+  const out = join(dir, 'new', 'deeper');
+  const result = runCli(['--write', '--native-root', requireNative(), '--out', out]);
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(readFileSync(join(out, 'prt_fild08.bin')), packBytes('prt_fild08'));
+  assert.deepEqual(JSON.parse(readFileSync(join(out, 'index.json'), 'utf8')).selection.maps,
+    JSON.parse(readFileSync(join(packs, 'index.json'), 'utf8')).selection.maps);
+}));
+
+// A server's import cache is the old one plus the hub (krm-rollover-admission.mjs:788-796): its file never matches the pin,
+// so the server check compares each recorded map's cells.
+test('(d14) --verify-maps: other maps in the import cache pass; a changed or missing recorded map fails by name', { timeout: 120000 }, () => temporary((dir) => {
+  const out = join(dir, 'packs'); mkdirSync(out);
+  for (const name of readdirSync(packs)) copyFileSync(join(packs, name), join(out, name));
+  for (const name of ['db/re/map_cache.dat', 'db/map_cache.dat']) {
+    mkdirSync(join(dir, name, '..'), { recursive: true }); copyFileSync(join(requireNative(), name), join(dir, name));
+  }
+  mkdirSync(join(dir, 'db/import'), { recursive: true });
+  const [hub] = parseMapCacheFile(readFileSync(join(requireNative(), 'db/import/map_cache.dat')));
+  const other = syntheticEntry('other_map', 2, 2, [1, 1, 1, 1]);
+  const changed = inflateSync(hub.compressed); changed[1 + hub.width] = 1;
+  const verify = (entries) => {
+    writeFileSync(join(dir, 'db/import/map_cache.dat'), cacheFile(entries));
+    return runCli(['--verify-maps', '--native-root', dir, '--out', out]);
+  };
+  let result = verify([other, hub]);
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(result.stdout.trim().split('\n'), [`odin-map-cells verify-maps OK: ${readdirSync(packs).length - 1} maps`]);
+  assert.match(runCli(['--check', '--native-root', dir, '--out', out]).stderr, /PIN_MISMATCH db\/import\/map_cache\.dat/);
+  result = verify([other, { ...hub, compressed: deflateSync(changed) }]);
+  assert.equal(result.status, 1); assert.match(result.stderr, /MAP_DRIFT 1: g8l_hub$/m);
+  result = verify([other]);
+  assert.equal(result.status, 1); assert.match(result.stderr, /MAP_DRIFT 1: g8l_hub$/m);
+  assert.deepEqual(readFileSync(join(out, 'g8l_hub.bin')), packBytes('g8l_hub'), 'verify never writes');
+}));
+
+test('(d15) importing the generator runs nothing', { timeout: 30000 }, () => {
+  const result = spawnSync(process.execPath, ['--input-type=module', '-e', `await import(${JSON.stringify(pathToFileURL(cli).href)})`],
+    { encoding: 'utf8', timeout: 30000, windowsHide: true, env: { ...process.env, NODE_TEST_CONTEXT: undefined } });
+  assert.deepEqual([result.status, result.stdout, result.stderr], [0, '', '']);
+});

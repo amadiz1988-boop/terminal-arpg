@@ -1,6 +1,7 @@
 // G8L-211: per-map walkable cells for the Odin eye's Legacy PathFinding, from Native's map_cache (the data path.cpp searches on).
 // node scripts/gen-odin-map-cells.mjs --check [--native-root <native>] [--out <dir>]   verify pins and every output byte
 // node scripts/gen-odin-map-cells.mjs --write --native-root <native> [--select]          regenerate (--select recomputes the map list)
+// node scripts/gen-odin-map-cells.mjs --verify-maps --native-root <server>               a deployed server: the recorded maps' cells only
 // <native> is an origin/main snapshot with db/import/map_cache.dat built by tools/shared-service-hub/build.py (same as Web ci.yml).
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -48,13 +49,13 @@ function decodedDigest(maps) {
   return hash.digest('hex');
 }
 
-// Pinned caches in rAthena's lookup order; throws on any pin drift.
-export function loadPinnedCaches(nativeRoot, pins = PINS) {
+// Pinned caches in rAthena's lookup order; throws on any pin drift unless pinned is false (--verify-maps).
+export function loadPinnedCaches(nativeRoot, pins = PINS, { pinned = true } = {}) {
   const merged = new Map(), sources = [];
   for (const pin of pins) {
     const bytes = readFileSync(join(nativeRoot, pin.path)), maps = parseMapCacheFile(bytes);
     const actual = pin.pin === 'file' ? sha256(bytes) : decodedDigest(maps);
-    if (actual !== pin.sha256) throw Error(`PIN_MISMATCH ${pin.path} ${pin.pin} expected ${pin.sha256} actual ${actual}`);
+    if (pinned && actual !== pin.sha256) throw Error(`PIN_MISMATCH ${pin.path} ${pin.pin} expected ${pin.sha256} actual ${actual}`);
     sources.push({ path: pin.path, pin: pin.pin, sha256: pin.sha256 });
     for (const map of maps) if (!merged.has(map.name)) merged.set(map.name, { ...map, source: pin.path });
   }
@@ -142,15 +143,23 @@ export function buildOutputs(merged, sources, maps) {
 
 export async function run(argv, log = console.log) {
   const arg = (name) => { const i = argv.indexOf(name); return i >= 0 ? argv[i + 1] : undefined; };
-  const mode = argv.includes('--write') ? 'write' : argv.includes('--check') ? 'check' : null;
-  if (!mode) throw Error('usage: --check | --write [--select] --native-root <dir> [--out <dir>]');
+  const mode = argv.includes('--write') ? 'write' : argv.includes('--check') ? 'check' : argv.includes('--verify-maps') ? 'verify' : null;
+  if (!mode) throw Error('usage: --check | --write [--select] | --verify-maps --native-root <dir> [--out <dir>]');
   const nativeRoot = arg('--native-root') ?? process.env.G108_NATIVE_ROOT ?? process.env.GHOST_ISLAND_NATIVE_ROOT;
   if (!nativeRoot) throw Error('NATIVE_ROOT_REQUIRED: pass --native-root or set G108_NATIVE_ROOT');
   const out = resolve(arg('--out') ?? DEFAULT_OUT);
-  const { merged, sources } = loadPinnedCaches(nativeRoot);
+  const { merged, sources } = loadPinnedCaches(nativeRoot, PINS, { pinned: mode !== 'verify' });
   const recorded = existsSync(join(out, 'index.json')) ? JSON.parse(readFileSync(join(out, 'index.json'), 'utf8')).selection.maps : null;
   const maps = mode === 'write' && (argv.includes('--select') || !recorded) ? await selectMaps(nativeRoot, merged) : recorded;
   if (!maps) throw Error(`MISSING_INDEX ${join(out, 'index.json')}`);
+  if (mode === 'verify') {
+    // A server's import cache merges other maps (krm-rollover-admission.mjs:788-796), so its file pin never matches; each recorded
+    // map is compared by what the packs carry instead: size and every cell's Legacy code, from the first cache in rAthena order.
+    const drift = maps.filter((name) => !merged.has(name) || !encodePack(merged.get(name)).bytes.equals(readFileSync(join(out, `${name}.bin`))));
+    if (drift.length) throw Error(`MAP_DRIFT ${drift.length}: ${drift.slice(0, 10).join(', ')}`);
+    log(`odin-map-cells verify-maps OK: ${maps.length} maps`);
+    return;
+  }
   const files = buildOutputs(merged, sources, maps);
   const present = existsSync(out) ? readdirSync(out) : [];
   if (mode === 'check') {
