@@ -6,8 +6,9 @@ export const OWNERS = Object.freeze(['J1', 'J2', 'J3', 'J4', 'W-HUNT', 'W2-F', '
 
 // Native notify keys (37, pinned notify-fields.json). One group: the page does not apply pushed fields through
 // StateApply yet (state-apply.js: "Nothing calls this file yet"); W6-B wires app.js.
+// D67: one extension to 2026-11-27. Field groups do not follow PACKAGE_DUE, so the ratchet allows this move once.
 export const FIELD_GROUPS = Object.freeze([
-  Object.freeze({ scope: 'notify-fields', owner: 'W6-B', status: 'legacy', until: '2026-11-13', legacy: Object.freeze(['app-not-applying-state-apply']) }),
+  Object.freeze({ scope: 'notify-fields', owner: 'W6-B', status: 'legacy', until: '2026-11-27', extendedBy: 'D67', legacy: Object.freeze(['app-not-applying-state-apply']) }),
 ]);
 
 // Reason codes (reason-codes.json): C1 has no missing generated player sentences, C4 agrees in the actual module/VM
