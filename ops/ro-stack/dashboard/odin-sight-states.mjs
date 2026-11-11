@@ -1,0 +1,162 @@
+// G8L-211 S16-B: Native's sight state events through the S16-A data layer (odin-state-cues.mjs) onto the open eye.
+// It runs inside the sight lane: rift-core's advance applies an event, then this (PLAN §2.3: the existing eye's rAF, the existing session).
+// The lane exists only while the eye is wanted (odin-sight-link.mjs builds it on the open intent and drops it on close), so a closed eye
+// parses, keeps and draws none of this, and the tables load with the lane, not with the page (ROBROWSER-MAP rule 4).
+//
+// Per entity the state rides on the store's own entity object as `entity.cue` (no second table): the S16-A state, the colour product
+// (EntityState.js:34-58 recalculateBlendingColor: body x health x effect x virtue), visibility (:375 updateEffectState, isVisible), a pose a
+// setter asked for and whether the animation is stopped. odin-sight-view.mjs reads those while it draws.
+// What has a start and an end on screen (effects, sounds) is queued per event and handed to the eye by present(), once, in the frame that
+// applied the event: eye.effect / eye.stop / eye.sound (PLAN §2.3 calls 1 and 2). Nothing here runs per frame but present()'s two reads.
+//
+// Legacy 00018f7 chain (lesson M71): Native sight in / opt / sc / emo / act (clif_sight.inc) -> the client packets of PACKETVER 20211103
+// (0x9fd / 0x9fe / 0x9ff, PacketStructure.js:12749-12877; ZC_STATE_CHANGE, ZC_MSG_STATE_CHANGE, ZC_EMOTION, ZC_NOTIFY_ACT) -> Entity.js
+// onEntitySpam :119-120 / onEntityOptionChange :2520 / onEntityStatusChange :1978 / onEntityEmotion :535 / onEntityAction :706 -> the setters.
+import './odin-state-tables.generated.js';
+import { stateCues } from './odin-state-cues.mjs';
+
+const NO_ASSETS = Object.freeze(new Set()); // no attachment / emotion sprite is drawn yet: their cues say asset-missing (S16-A rule)
+const MAX_QUEUED = 4096; // the lane's own queue cap (rift-core maxQueued)
+// EffectManager.spam with no endTick (Entity.js:2900): the row's own duration decides (EffectManager.js:750-755), a stop ends it sooner.
+const OPEN_ENDED = Number.MAX_SAFE_INTEGER;
+
+function blankCue() {
+  return { state: null, color: [1, 1, 1, 1], tint: null, alpha: 1, visible: true, pose: null, still: 0, held: null, attackSpeed: undefined };
+}
+
+// The colour the sprite is multiplied by. tint is the css of the rgb part, null when white (nothing to do); alpha multiplies opacity.
+function paint(cue) {
+  const { body, health, effect, virtue } = cue.state.layers, color = cue.color;
+  for (let c = 0; c < 4; c++) color[c] = body[c] * health[c] * effect[c] * virtue[c];
+  const white = color[0] === 1 && color[1] === 1 && color[2] === 1;
+  cue.tint = white ? null : `rgb(${Math.round(color[0] * 255)},${Math.round(color[1] * 255)},${Math.round(color[2] * 255)})`;
+  cue.alpha = color[3];
+}
+
+export function createSightStates({ selfLv = () => null, intravision = false } = {}) {
+  let store = null, seq = 0, lastEra = null, lastLv, sight = intravision;
+  const queue = [], tokens = new Map(); // `${actor}:${key}` -> the eye's token of a held effect
+  const counts = { applied: 0, placed: 0, unplaced: 0, stopped: 0, dropped: 0, skipped: {} };
+
+  const context = () => ({ selfId: store.selfId, selfLv: selfLv(), intravision: sight, assets: NO_ASSETS,
+    known: id => store.get(id) !== undefined, attackSpeedOf: id => store.get(id)?.cue?.attackSpeed });
+
+  function enqueue(item) {
+    if (queue.length >= MAX_QUEUED) { counts.dropped++; return; }
+    queue.push(item);
+  }
+  // One event's cues: what is the entity's goes on its cue, what has a life on screen is queued for present(). The entity is the store's
+  // (apply skips one the store does not hold; an act on an unknown target gets no cues from S16-A, odin-state-cues.mjs guard()).
+  function take(entity, result, at) {
+    for (const cue of result.cues) {
+      if (cue.kind === 'tint') continue; // the colour is the product of the state's layers, painted below
+      else if (cue.kind === 'visibility') entity.cue.visible = cue.visible;
+      // TYPE_MOB has IDLE WALK ATTACK HURT DIE only, every other name is -1 and plays as IDLE (EntityAction.js:115-117,222-229); DIE belongs
+      // to the store's own st / out (odin-entities.js), the one source of a death.
+      else if (cue.kind === 'action') { if (cue.action !== 'DIE') { entity.cue.pose = { n: ++seq, frame: cue.frame, play: cue.play !== false, repeat: cue.repeat !== false, at }; entity.cue.still = 0; } }
+      // EntityState.js:241 animation.play = false stops the body on the frame it shows; true lets it go on (:227).
+      else if (cue.kind === 'animation') entity.cue.still = cue.play ? 0 : ++seq;
+      else if (cue.kind === 'intravision') sight = cue.value;
+      else if (!cue.draw) counts.skipped[cue.reason] = (counts.skipped[cue.reason] ?? 0) + 1;
+      else if (cue.kind === 'effect' || cue.kind === 'sound') enqueue({ cue, at });
+      else counts.skipped['no-painter'] = (counts.skipped['no-painter'] ?? 0) + 1; // an attachment's stop: no SPR attachment is drawn on this canvas yet
+    }
+    if (entity) paint(entity.cue);
+  }
+  function run(event, entity, at) {
+    const result = stateCues(event, entity?.cue?.state ?? null, context());
+    if (entity) (entity.cue ??= blankCue()).state = result.state;
+    // Entity.js:630 srcEntity.attack_speed, whatever the target (S16-A REPORT :141); S16-A names a source only when the store knows it.
+    if (result.attackSpeed) store.get(result.attackSpeed.id).cue.attackSpeed = result.attackSpeed.value;
+    take(entity, result, at);
+    counts.applied++;
+  }
+  // Entity.js:2014-2022: the viewer's own Clairvoyance rewrites every entity's effectState. Rare, so this walks the table.
+  function refreshAll(at) {
+    for (const row of store.values(at)) run({ e: 'refresh', id: row.id }, row.identity, at); // every stored entity entered through in: it has a state
+  }
+
+  return {
+    // rift-core advance: after the store applied `event` (or a base frame). The base is Legacy's map load: every effect ends (MapRenderer.js:240).
+    apply(event, lane, frame) {
+      store = lane;
+      if (frame) {
+        enqueue({ clear: true });
+        run({ ...frame.self, e: 'in' }, store.get(frame.self.id), frame.ts); // rift-core takes no base whose self the store would refuse (ingest)
+        return;
+      }
+      const e = event.e;
+      // Entity.js onEntityVanish -> EffectManager.remove(null, GID): what was held on the entity ends with it.
+      if (e === 'out') { enqueue({ actor: event.id }); return; }
+      if (e !== 'in' && e !== 'opt' && e !== 'sc' && e !== 'emo' && e !== 'act') return;
+      const entity = store.get(e === 'act' ? event.t : event.id);
+      // EntityManager.get null: onEntityOptionChange / onEntityEmotion / onEntityStatusChange return (Entity.js:2521-2524,536-537,1979); an in the
+      // store refused has no entity either. An act still writes its source's attack speed (Entity.js:630, before the target is looked at).
+      if (!entity && e !== 'act') return;
+      const before = sight;
+      run(event, entity, event.at);
+      if (sight !== before) refreshAll(event.at);
+    },
+    // Called from the eye's frame through the lane's tick: hands this frame's cues to the eye. No eye (not mounted), nothing is taken.
+    present(eye, t, view) {
+      if (!eye || !store) return;
+      const era = eye.fxEra?.() ?? 0;
+      // The engine cleared (pause, a new map, a fault): every held instance is gone. What is still on is placed again.
+      if (era !== lastEra) { lastEra = era; tokens.clear(); resume(view, t); }
+      const lv = selfLv();
+      if (lv !== lastLv) {
+        lastLv = lv;
+        const self = store.get(store.selfId);
+        if (self) run({ e: 'lv', id: store.selfId, lv }, self, t); // Main.js:334-335 the own clevel; EntityAura.js:66 gate
+      }
+      // place() never queues, so the queue is walked in place and emptied after: no array per frame.
+      for (let n = 0; n < queue.length; n++) place(eye, queue[n], t);
+      queue.length = 0;
+      // After what this frame placed: rift-core dropped its table without a base (an end frame, a rejected or over-budget lane), so Legacy's
+      // entities and their effects go with it. Nothing held, nothing to walk.
+      if (store.map === null) stopAll(eye, null);
+    },
+    // The lane closed or is dropped while the eye may still be open: what this lane placed ends now (Legacy frees with its map, MapRenderer.js:240).
+    release(eye) { queue.length = 0; if (eye) stopAll(eye, null); tokens.clear(); },
+    diagnostics: () => ({ ...counts, skipped: { ...counts.skipped }, queued: queue.length, held: tokens.size, intravision: sight }),
+  };
+
+  // What is on now and held (the 99 aura): placed again from the entities' own record, after the engine ended them. The frame's view, not a new one.
+  // A Sight / Ruwach run is not placed again: Legacy spams it once for its row's duration (Entity.js:2900), so a cleared one stays ended.
+  function resume(view, t) {
+    for (const row of view?.entities ?? []) {
+      const held = row.identity.cue?.held;
+      if (held) for (const key of Object.keys(held)) enqueue({ cue: held[key], at: t });
+    }
+  }
+  function stopAll(eye, prefix) {
+    for (const [key, token] of tokens) if (prefix === null || key.startsWith(prefix)) { counts.stopped += eye.stop(token) > 0 ? 1 : 0; tokens.delete(key); }
+  }
+  function place(eye, item, t) {
+    if (item.clear) { stopAll(eye, null); return; }
+    if (item.actor !== undefined && !item.cue) { stopAll(eye, `${item.actor}:`); return; }
+    const cue = item.cue, slot = `${cue.actor}:${cue.key}`;
+    if (cue.kind === 'sound') { eye.sound?.(cue.file, cue.actor, t); return; }
+    const owner = store.get(cue.actor); // undefined once out took it (a start queued in the same frame as its out)
+    if (cue.op === 'stop') {
+      const token = tokens.get(slot);
+      if (token !== undefined) { counts.stopped += eye.stop(token) > 0 ? 1 : 0; tokens.delete(slot); }
+      if (owner?.cue?.held) delete owner.cue.held[cue.key];
+      return;
+    }
+    if (cue.oneShot) {
+      // Entity.js:706-711 startTick = Renderer.tick + attackMT for the guard; the spawns of a status start now.
+      const count = eye.effect(cue.effectId, cue.actor, t + (cue.delayMs ?? 0));
+      if (count > 0) counts.placed++; else counts.unplaced++;
+      return;
+    }
+    // A start replaces the one of the same key (a re-entry, a resume): never two of one aura on one entity.
+    const old = tokens.get(slot);
+    if (old !== undefined) { eye.stop(old); tokens.delete(slot); }
+    // EntityAura.js persistent aura; addStateEffect (Entity.js:2886-2901) spams once with no end, the row's duration decides.
+    const life = cue.persistent || cue.source === 'aura99' ? { persistent: true } : { until: OPEN_ENDED };
+    const placed = eye.effect(cue.effectId, cue.actor, t, false, life);
+    if (placed?.token) { tokens.set(slot, placed.token); counts.placed++; } else counts.unplaced++;
+    if (owner && life.persistent) (owner.cue.held ??= {})[cue.key] = cue; // a resume writes the same record again
+  }
+}

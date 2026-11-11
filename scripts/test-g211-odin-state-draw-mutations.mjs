@@ -1,0 +1,380 @@
+// G8L-211 S16-B: every judgement and comparison of the functions S16-B changed, one line deleted and one condition changed, each reached from a
+// public entry: the lane (rift-core createTimeline + createSightStates), the scene (createOdinSightView), the mounted eye (roOdinEye.mount) and,
+// for the link and app.js, the shipped page in a real browser (test-g211-odin-state-draw-browser.mjs; its fixture server reads each dashboard
+// file through fs, so the same in-memory hook mutates what the page loads).
+// Mutants live in memory (registerHooks, readFileSync and fs.promises.readFile), never in the product tree. Two run at a time, each with its
+// own time limit and an RSS watchdog (> 2 GB: killed, MEMHOG, INVALID). KILLED is a case that failed against an applied mutant; anything else
+// (a crash, a timeout, a mutant not applied) says nothing about the mutant and leaves the table red.
+// A pull request that touched no input prints SKIP_NOT_TOUCHED (lib/mutation-scope.mjs); a push to main always runs.
+import assert from 'node:assert/strict';
+import { execFile, spawn } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { freemem } from 'node:os';
+import { before, describe, it, test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { scopeDecision } from './lib/mutation-scope.mjs';
+import '../ops/ro-stack/dashboard/odin-state-tables.generated.js';
+import { stateCues } from '../ops/ro-stack/dashboard/odin-state-cues.mjs';
+
+const REPO = fileURLToPath(new URL('../', import.meta.url));
+const DRAW = 'scripts/test-g211-odin-state-draw.mjs', PERF = 'scripts/test-g211-odin-state-draw-perf.mjs', PAGE = 'scripts/test-g211-odin-state-draw-browser.mjs';
+const SUITES = [DRAW, PERF, PAGE];
+const dash = name => new URL(`../ops/ro-stack/dashboard/${name}`, import.meta.url);
+const S = 'odin-sight-states.mjs', V = 'odin-sight-view.mjs', CORE = 'rift-viewer/rift-core.js', LINK = 'odin-sight-link.mjs', APP = 'app.js', EYE = 'odin-eye.js', FX = 'odin-fx-engine.mjs';
+// The suites that load each file: a suite that never loads it can neither kill nor clear a mutant.
+const RUN_BY = { [S]: [DRAW, PERF, PAGE], [V]: [DRAW, PERF, PAGE], [CORE]: [DRAW, PERF, PAGE], [LINK]: [PAGE], [APP]: [PAGE], [EYE]: [DRAW, PAGE], [FX]: [DRAW, PAGE] };
+export const INPUTS = ['package-lock.json', ...Object.keys(RUN_BY).map(name => `ops/ro-stack/dashboard/${name}`), 'ops/ro-stack/dashboard/odin-state-cues.mjs',
+  'ops/ro-stack/dashboard/odin-state-tables.generated.js', 'ops/ro-stack/dashboard/odin-entities.js', ...SUITES, 'scripts/test-g211-odin-state-draw-mutations.mjs',
+  'scripts/lib/odin-sight-browser.mjs', 'scripts/lib/odin-fx-fixture.mjs', 'scripts/lib/odin-eye-alloc-meter.mjs', 'tests/ops/odin-eye-fixture.ts'];
+
+export const MUTANTS = [
+  // odin-sight-states.mjs blankCue / paint
+  ['blankCue: a new cue starts hidden', S, 'alpha: 1, visible: true, pose: null', 'alpha: 1, visible: false, pose: null'],
+  ['paint: virtue layer dropped', S, '* effect[c] * virtue[c]', '* effect[c]'],
+  ['paint: alpha channel not multiplied', S, 'for (let c = 0; c < 4; c++)', 'for (let c = 0; c < 3; c++)'],
+  ['paint: white test inverted', S, 'const white = color[0] === 1 &&', 'const white = color[0] !== 1 &&'],
+  ['paint: blue ignored by the white test', S, ' && color[2] === 1;', ';'],
+  ['paint: delete tint', S, "cue.tint = white ? null : `rgb(${Math.round(color[0] * 255)},${Math.round(color[1] * 255)},${Math.round(color[2] * 255)})`;", ''],
+  ['paint: delete alpha', S, 'cue.alpha = color[3];', ''],
+  // enqueue
+  ['enqueue: delete the cap', S, 'if (queue.length >= MAX_QUEUED) { counts.dropped++; return; }', ''],
+  ['enqueue: cap off by one', S, 'if (queue.length >= MAX_QUEUED)', 'if (queue.length > MAX_QUEUED)'],
+  // take
+  ["take: tint kind inverted", S, "if (cue.kind === 'tint') continue;", "if (cue.kind !== 'tint') continue;"],
+  ["take: tint not skipped", S, "if (cue.kind === 'tint') continue;", "if (false) continue;"],
+  ["take: delete visibility", S, "else if (cue.kind === 'visibility') entity.cue.visible = cue.visible;", "else if (cue.kind === 'visibility') { }"],
+  ["take: DIE taken as a pose", S, "if (cue.action !== 'DIE') {", "if (true) {"],
+  ["take: DIE test inverted", S, "if (cue.action !== 'DIE') {", "if (cue.action === 'DIE') {"],
+  ["take: pose always plays", S, "play: cue.play !== false", "play: true"],
+  ["take: pose never repeats", S, "repeat: cue.repeat !== false", "repeat: false"],
+  ["take: pose frame wrong", S, "frame: cue.frame,", "frame: 1,"],
+  ["take: a pose keeps the stop", S, "entity.cue.still = 0; } }", "} }"],
+  ["take: animation stop inverted", S, "entity.cue.still = cue.play ? 0 : ++seq;", "entity.cue.still = cue.play ? ++seq : 0;"],
+  ["take: delete animation", S, "else if (cue.kind === 'animation') entity.cue.still = cue.play ? 0 : ++seq;", "else if (cue.kind === 'animation') { }"],
+  ["take: delete intravision", S, "else if (cue.kind === 'intravision') sight = cue.value;", "else if (cue.kind === 'intravision') { }"],
+  ["take: delete undrawn skip", S, "else if (!cue.draw) counts.skipped[cue.reason] = (counts.skipped[cue.reason] ?? 0) + 1;", ""],
+  ["take: undrawn test inverted", S, "else if (!cue.draw) counts", "else if (cue.draw) counts"],
+  ["take: sounds not queued", S, "else if (cue.kind === 'effect' || cue.kind === 'sound') enqueue", "else if (cue.kind === 'effect') enqueue"],
+  ["take: effects not queued", S, "else if (cue.kind === 'effect' || cue.kind === 'sound') enqueue", "else if (cue.kind === 'sound') enqueue"],
+  ["take: delete no-painter count", S, "else counts.skipped['no-painter'] = (counts.skipped['no-painter'] ?? 0) + 1;", ""],
+  ["take: paint unguarded", S, "    if (entity) paint(entity.cue);\n", "    paint(entity.cue);\n"],
+  ["take: delete paint", S, "    if (entity) paint(entity.cue);\n", ""],
+  ["run: state on no entity", S, "if (entity) (entity.cue ??= blankCue()).state = result.state;", "if (true) (entity.cue ??= blankCue()).state = result.state;"],
+  ["run: delete state write", S, "if (entity) (entity.cue ??= blankCue()).state = result.state;", ""],
+  ["run: cue never created", S, "(entity.cue ??= blankCue()).state", "entity.cue.state"],
+  ["run: attack speed ignored", S, "if (result.attackSpeed) store.get", "if (false) store.get"],
+  ["run: attack speed test dropped", S, "if (result.attackSpeed) store.get(result.attackSpeed.id)", "store.get(result.attackSpeed?.id)"],
+  ["run: delete take", S, "    take(entity, result, at);\n", ""],
+  ["run: delete applied count", S, "    counts.applied++;\n", ""],
+  ["refreshAll: delete run", S, "for (const row of store.values(at)) run({ e: 'refresh', id: row.id }, row.identity, at);", ""],
+  ['apply: delete store', S, '      store = lane;\n', ''],
+  ['apply: frame test inverted', S, '      if (frame) {\n', '      if (!frame) {\n'],
+  ['apply: base does not clear', S, '        enqueue({ clear: true });\n', ''],
+  ["apply: base self not run", S, "        run({ ...frame.self, e: 'in' }, store.get(frame.self.id), frame.ts);", ""],
+  ['apply: delete out', S, "if (e === 'out') { enqueue({ actor: event.id }); return; }", ''],
+  ['apply: out test inverted', S, "if (e === 'out') {", "if (e !== 'out') {"],
+  ['apply: delete the kind filter', S, "if (e !== 'in' && e !== 'opt' && e !== 'sc' && e !== 'emo' && e !== 'act') return;", ''],
+  ['apply: in filtered out', S, "if (e !== 'in' && e !== 'opt'", "if (e !== 'opt'"],
+  ['apply: opt filtered out', S, "e !== 'in' && e !== 'opt' && e !== 'sc'", "e !== 'in' && e !== 'sc'"],
+  ['apply: sc filtered out', S, "e !== 'opt' && e !== 'sc' && e !== 'emo'", "e !== 'opt' && e !== 'emo'"],
+  ['apply: emo filtered out', S, "e !== 'sc' && e !== 'emo' && e !== 'act'", "e !== 'sc' && e !== 'act'"],
+  ['apply: act filtered out', S, "e !== 'emo' && e !== 'act') return;", "e !== 'emo') return;"],
+  ["apply: act runs on the source", S, "store.get(e === 'act' ? event.t : event.id)", "store.get(event.id)"],
+  ["apply: delete the no-entity skip", S, "      if (!entity && e !== 'act') return;\n", ""],
+  ["apply: an act on nobody skipped", S, "if (!entity && e !== 'act') return;", "if (!entity) return;"],
+  ["apply: every non-act skipped", S, "if (!entity && e !== 'act') return;", "if (e !== 'act') return;"],
+  ['apply: delete refresh', S, 'if (sight !== before) refreshAll(event.at);', ''],
+  ['apply: refresh test inverted', S, 'if (sight !== before) refreshAll', 'if (sight === before) refreshAll'],
+  // present
+  ['present: delete the guard', S, 'if (!eye || !store) return;', ''],
+  ['present: no-eye test dropped', S, 'if (!eye || !store) return;', 'if (!store) return;'],
+  ['present: no-store test dropped', S, 'if (!eye || !store) return;', 'if (!eye) return;'],
+  ['present: era test inverted', S, 'if (era !== lastEra) {', 'if (era === lastEra) {'],
+  ['present: delete era', S, 'if (era !== lastEra) { lastEra = era; tokens.clear(); resume(view, t); }', ''],
+  ['present: era not recorded', S, '{ lastEra = era; tokens.clear(); resume(view, t); }', '{ tokens.clear(); resume(view, t); }'],
+  ['present: era keeps stale tokens', S, '{ lastEra = era; tokens.clear(); resume(view, t); }', '{ lastEra = era; resume(view, t); }'],
+  ['present: era does not resume', S, '{ lastEra = era; tokens.clear(); resume(view, t); }', '{ lastEra = era; tokens.clear(); }'],
+  ['present: level test inverted', S, 'if (lv !== lastLv) {', 'if (lv === lastLv) {'],
+  ['present: level not recorded', S, '        lastLv = lv;\n', ''],
+  ["present: self run unguarded", S, "if (self) run({ e: 'lv'", "run({ e: 'lv'"],
+  ["present: delete self level run", S, "if (self) run({ e: 'lv', id: store.selfId, lv }, self, t);", ""],
+  ["present: delete dropped-table stop", S, "      if (store.map === null) stopAll(eye, null);\n", ""],
+  ["present: dropped-table test inverted", S, "if (store.map === null) stopAll(eye, null);", "if (store.map !== null) stopAll(eye, null);"],
+  ["present: dropped-table stop before placing", S, "      for (let n = 0; n < queue.length; n++) place(eye, queue[n], t);\n      queue.length = 0;\n      // After what this frame placed: rift-core dropped its table without a base (an end frame, a rejected or over-budget lane), so Legacy's\n      // entities and their effects go with it. Nothing held, nothing to walk.\n      if (store.map === null) stopAll(eye, null);\n", "      if (store.map === null) stopAll(eye, null);\n      for (let n = 0; n < queue.length; n++) place(eye, queue[n], t);\n      queue.length = 0;\n      // After what this frame placed: rift-core dropped its table without a base (an end frame, a rejected or over-budget lane), so Legacy's\n      // entities and their effects go with it. Nothing held, nothing to walk.\n"],
+  ["present: last item not placed", S, "for (let n = 0; n < queue.length; n++) place(eye, queue[n], t);", "for (let n = 0; n < queue.length - 1; n++) place(eye, queue[n], t);"],
+  ["present: queue not emptied", S, "      queue.length = 0;\n      // After", "      // After"],
+  // release / resume / stopAll
+  ["release: queue kept", S, "release(eye) { queue.length = 0; if", "release(eye) { if"],
+  ["release: nothing stopped", S, "if (eye) stopAll(eye, null); tokens.clear(); },", "tokens.clear(); },"],
+  ["release: no-eye test dropped", S, "if (eye) stopAll(eye, null); tokens.clear(); },", "stopAll(eye, null); tokens.clear(); },"],
+  ["release: tokens kept", S, "stopAll(eye, null); tokens.clear(); },", "stopAll(eye, null); },"],
+  ["resume: unguarded", S, "if (held) for (const key of Object.keys(held))", "for (const key of Object.keys(held))"],
+  ["resume: delete enqueue", S, "enqueue({ cue: held[key], at: t });", "{ }"],
+  ['stopAll: a clear stops nothing', S, 'if (prefix === null || key.startsWith(prefix))', 'if (key.startsWith(prefix))'],
+  ['stopAll: an actor stops everything', S, 'if (prefix === null || key.startsWith(prefix))', 'if (true)'],
+  ['stopAll: count any stop', S, 'counts.stopped += eye.stop(token) > 0 ? 1 : 0; tokens.delete(key);', 'counts.stopped += 1; eye.stop(token); tokens.delete(key);'],
+  ['stopAll: tokens kept', S, 'counts.stopped += eye.stop(token) > 0 ? 1 : 0; tokens.delete(key);', 'counts.stopped += eye.stop(token) > 0 ? 1 : 0;'],
+  // place
+  ['place: delete clear', S, 'if (item.clear) { stopAll(eye, null); return; }', ''],
+  ['place: delete actor stop', S, 'if (item.actor !== undefined && !item.cue) { stopAll(eye, `${item.actor}:`); return; }', ''],
+  ['place: actor test inverted', S, 'if (item.actor !== undefined && !item.cue)', 'if (item.actor === undefined && !item.cue)'],
+  ['place: delete sound', S, "if (cue.kind === 'sound') { eye.sound?.(cue.file, cue.actor, t); return; }", ''],
+  ['place: sound test inverted', S, "if (cue.kind === 'sound') {", "if (cue.kind !== 'sound') {"],
+  ['place: stop test inverted', S, "if (cue.op === 'stop') {", "if (cue.op !== 'stop') {"],
+  ['place: delete stop', S, 'if (token !== undefined) { counts.stopped += eye.stop(token) > 0 ? 1 : 0; tokens.delete(slot); }', ''],
+  ['place: stop token test inverted', S, 'if (token !== undefined) { counts.stopped', 'if (token === undefined) { counts.stopped'],
+  ['place: stopped token kept', S, 'counts.stopped += eye.stop(token) > 0 ? 1 : 0; tokens.delete(slot); }', 'counts.stopped += eye.stop(token) > 0 ? 1 : 0; }'],
+  ['place: stop keeps the record', S, 'if (owner?.cue?.held) delete owner.cue.held[cue.key];', ''],
+  ['place: one-shot test inverted', S, 'if (cue.oneShot) {', 'if (!cue.oneShot) {'],
+  ['place: one-shot delay ignored', S, 't + (cue.delayMs ?? 0)', 't'],
+  ['place: one-shot always counted placed', S, 'if (count > 0) counts.placed++; else counts.unplaced++;', 'counts.placed++;'],
+  ['place: one-shot count test inverted', S, 'if (count > 0) counts.placed++;', 'if (count <= 0) counts.placed++;'],
+  ['place: two of one key', S, 'if (old !== undefined) { eye.stop(old); tokens.delete(slot); }', ''],
+  ['place: old test inverted', S, 'if (old !== undefined) { eye.stop(old);', 'if (old === undefined) { eye.stop(old);'],
+  ['place: aura99 not persistent', S, "cue.persistent || cue.source === 'aura99' ?", 'cue.persistent ?'],
+  ['place: persistent row not persistent', S, "cue.persistent || cue.source === 'aura99' ?", "cue.source === 'aura99' ?", 'EQUIVALENT: no drawn effect cue is persistent (every status loop is a named STR), see the proof case'],
+  ['place: nothing persistent', S, "cue.persistent || cue.source === 'aura99' ? { persistent: true } : { until: OPEN_ENDED }", '{ until: OPEN_ENDED }'],
+  ['place: open end bounded', S, 'const OPEN_ENDED = Number.MAX_SAFE_INTEGER;', 'const OPEN_ENDED = 5000;'],
+  ['place: token test dropped', S, 'if (placed?.token) { tokens.set(slot, placed.token); counts.placed++; } else counts.unplaced++;', 'tokens.set(slot, placed.token); counts.placed++;'],
+  ['place: token not kept', S, 'if (placed?.token) { tokens.set(slot, placed.token);', 'if (placed?.token) {'],
+  ["place: delete held record", S, "if (owner && life.persistent) (owner.cue.held ??= {})[cue.key] = cue;", ""],
+  ["place: open-ended run recorded", S, "if (owner && life.persistent) (owner", "if (owner) (owner"],
+  ["place: held record unguarded", S, "if (owner && life.persistent) (owner", "if (life.persistent) (owner"],
+  // odin-sight-view.mjs
+  ['view: forget keeps poses', V, 'posed.clear(); stills.clear();', ''],
+  ['view: delete prune', V, '      pruneStates();\n', ''],
+  ['view: delete takePose', V, 'if (cue) takePose(entity, cue, t, at);', ''],
+  ['view: takePose unguarded', V, 'if (cue) takePose(entity, cue, t, at);', 'takePose(entity, cue, t, at);'],
+  ['view: stop never held', V, 'const held = cue?.still ? stills.get(entity.id) : null', 'const held = null'],
+  ['view: stop test inverted', V, 'const held = cue?.still ? stills.get(entity.id) : null', 'const held = cue?.still ? null : stills.get(entity.id) ?? null'],
+  ["view: delete the held clocks", V, "    if (held) { t = held[1]; at = held[2]; }\n", ""],
+  ["view: held frame clock only", V, "if (held) { t = held[1]; at = held[2]; }", "if (held) { t = held[1]; }"],
+  ["view: held lane clock only", V, "if (held) { t = held[1]; at = held[2]; }", "if (held) { at = held[2]; }"],
+  ["view: tint never drawn", V, "const source = cue?.tint ? tinted(image, rect, cue.tint) : image", "const source = image"],
+  ["view: tint test inverted", V, "const source = cue?.tint ? tinted(image, rect, cue.tint) : image", "const source = !cue?.tint ? image : image"],
+  ["view: tinted frame read at the atlas corner", V, "source === image ? sx : 0, source === image ? sy : 0", "sx, sy"],
+  ["view: body alpha ignored", V, "    if (cue && cue.alpha !== 1) ctx.globalAlpha = before * cue.alpha;\n    ctx.drawImage(source", "    ctx.drawImage(source"],
+  ["view: body alpha replaces the fade", V, "if (cue && cue.alpha !== 1) ctx.globalAlpha = before * cue.alpha;\n    ctx.drawImage(source", "if (cue && cue.alpha !== 1) ctx.globalAlpha = cue.alpha;\n    ctx.drawImage(source"],
+  ["view: body alpha test inverted", V, "if (cue && cue.alpha !== 1) ctx.globalAlpha = before * cue.alpha;\n    ctx.drawImage(source", "if (cue && cue.alpha === 1) ctx.globalAlpha = before * cue.alpha;\n    ctx.drawImage(source"],
+  ["view: body alpha kept after it", V, "    ctx.drawImage(source, source === image ? sx : 0, source === image ? sy : 0, w, h, x - ox * scale, y - oy * scale, w * scale, h * scale);\n    ctx.globalAlpha = before;\n", "    ctx.drawImage(source, source === image ? sx : 0, source === image ? sy : 0, w, h, x - ox * scale, y - oy * scale, w * scale, h * scale);\n"],
+  ["drawMark: tint ignored", V, "image = cue?.tint ? tinted(markTexture(), MARK_RECT, cue.tint) : markTexture()", "image = markTexture()"],
+  ["drawMark: mark alpha ignored", V, "    if (cue && cue.alpha !== 1) ctx.globalAlpha = before * cue.alpha;\n    ctx.drawImage(image, x - MARK", "    ctx.drawImage(image, x - MARK"],
+  ["drawMark: mark alpha kept after it", V, "MARK.half * 2 * scale);\n    ctx.globalAlpha = before;\n", "MARK.half * 2 * scale);\n"],
+  ["draw: hidden body drawn", V, "        if (entity.cue?.alpha === 0) continue; // EntityRender.js:129: no body while effectColor[3] is 0\n", ""],
+  ["draw: body alpha 0 test inverted", V, "if (entity.cue?.alpha === 0) continue; // EntityRender.js:129: no body", "if (entity.cue?.alpha !== 0) continue; // EntityRender.js:129: no body"],
+  ["draw: body gated on isVisible", V, "if (entity.cue?.alpha === 0) continue; // EntityRender.js:129: no body", "if (entity.cue?.visible === false) continue; // EntityRender.js:129: no body"],
+  ["draw: mark reads no entity", V, "        marking = entity;\n", ""],
+  ['takePose: every frame', V, 'if (p && posed.get(entity.id) !== p.n) {', 'if (p) {'],
+  ['takePose: pose test inverted', V, 'if (p && posed.get(entity.id) !== p.n) {', 'if (p && posed.get(entity.id) === p.n) {'],
+  ['takePose: no-pose test dropped', V, 'if (p && posed.get(entity.id) !== p.n) {', 'if (posed.get(entity.id) !== p?.n) {'],
+  ['takePose: delete posed record', V, '      posed.set(entity.id, p.n);\n', ''],
+  ['takePose: a death is posed over', V, "if (motions.get(entity.id)?.action !== 'die') motions.set", 'motions.set'],
+  ['takePose: die test inverted', V, "if (motions.get(entity.id)?.action !== 'die') motions.set", "if (motions.get(entity.id)?.action === 'die') motions.set"],
+  ['takePose: pose always plays', V, 'play:p.play, frame:p.frame', 'play:true, frame:p.frame'],
+  ['takePose: pose frame wrong', V, 'play:p.play, frame:p.frame', 'play:p.play, frame:1'],
+  ['takePose: pose repeat ignored', V, 'repeat:p.repeat, hold:0', 'repeat:true, hold:0', 'EQUIVALENT: no action cue plays once (play true, repeat false), see the proof case'],
+  ['takePose: pose clock from the frame', V, 'from:p.at});', 'from:at});'],
+  ['takePose: delete stop', V, 'if (cue.still && stills.get(entity.id)?.[0] !== cue.still) stills.set(entity.id, [cue.still, t, at]);', ''],
+  ['takePose: stop taken with no stop', V, 'if (cue.still && stills.get(entity.id)?.[0] !== cue.still)', 'if (stills.get(entity.id)?.[0] !== cue.still)'],
+  ['takePose: stop retaken every frame', V, 'if (cue.still && stills.get(entity.id)?.[0] !== cue.still)', 'if (cue.still)'],
+  ['takePose: stop test inverted', V, 'if (cue.still && stills.get(entity.id)?.[0] !== cue.still)', 'if (cue.still && stills.get(entity.id)?.[0] === cue.still)'],
+  ['prune: poses always dropped', V, 'if (!slots.some(entity => entity.id === id)) posed.delete(id);', 'posed.delete(id);'],
+  ['prune: pose test inverted', V, 'if (!slots.some(entity => entity.id === id)) posed.delete(id);', 'if (slots.some(entity => entity.id === id)) posed.delete(id);'],
+  ['prune: stops always dropped', V, 'if (!slots.some(entity => entity.id === id)) stills.delete(id);', 'stills.delete(id);'],
+  ['prune: stop test inverted', V, 'if (!slots.some(entity => entity.id === id)) stills.delete(id);', 'if (slots.some(entity => entity.id === id)) stills.delete(id);'],
+  ['tinted: delete cache hit', V, '    if (canvas) return canvas;\n', ''],
+  ['tinted: cache hit inverted', V, '    if (canvas) return canvas;\n', '    if (!canvas) return canvas;\n'],
+  ['tinted: no image map', V, 'if (!byRect) tints.set(image, byRect = new WeakMap());', 'byRect ??= new WeakMap();'],
+  ['tinted: no rect map', V, 'if (!byColor) byRect.set(rect, byColor = new Map());', 'byColor ??= new Map();'],
+  ['tinted: delete the bound', V, 'if (tintCount >= TINTS_MAX) { tints = new WeakMap(); tintCount = 0; tints.set(image, byRect = new WeakMap()); byRect.set(rect, byColor = new Map()); }', ''],
+  ['tinted: bound off by one', V, 'if (tintCount >= TINTS_MAX)', 'if (tintCount > TINTS_MAX)'],
+  ['tinted: bound test inverted', V, 'if (tintCount >= TINTS_MAX)', 'if (tintCount < TINTS_MAX)'],
+  ['tinted: no-context test inverted', V, '    if (g) {\n      g.drawImage(image, sx, sy, w, h, 0, 0, w, h);', '    if (!g) {\n      g.drawImage(image, sx, sy, w, h, 0, 0, w, h);'],
+  ['tinted: colour drawn over, not multiplied', V, "g.globalCompositeOperation = 'multiply';", "g.globalCompositeOperation = 'source-over';"],
+  ['tinted: no alpha mask', V, "g.globalCompositeOperation = 'destination-in'; g.drawImage(image, sx, sy, w, h, 0, 0, w, h);", ''],
+  ['tinted: not counted', V, 'byColor.set(css, canvas); tintCount++;', 'byColor.set(css, canvas);'],
+  ["draw: hidden casts a shadow", V, "        if (entity !== self && entity.cue?.alpha === 0) continue;\n", ""],
+  ["draw: hidden self casts no shadow", V, "if (entity !== self && entity.cue?.alpha === 0) continue;", "if (entity.cue?.alpha === 0) continue;"],
+  ["draw: shadow alpha test inverted", V, "if (entity !== self && entity.cue?.alpha === 0) continue;", "if (entity !== self && entity.cue?.alpha !== 0) continue;"],
+  ["draw: shadow gated on isVisible", V, "if (entity !== self && entity.cue?.alpha === 0) continue;", "if (entity !== self && entity.cue?.visible === false) continue;"],
+  ['close: tinted frames kept', V, 'tints = new WeakMap(); tintCount = 0; // the tinted frames go with the eye', '// the tinted frames go with the eye'],
+  // rift-core.js advance
+  ['core: delete the states hook', CORE, '      states?.apply(item.event, store, item.frame);\n', ''],
+  ['core: base frame not passed', CORE, 'states?.apply(item.event, store, item.frame);', 'states?.apply(item.event, store, null);'],
+  // odin-sight-link.mjs
+  ['link: drop does not release', LINK, 'states?.release(eye()); // S16-B: what this lane placed ends with it', '// release deleted'],
+  ['link: no own level', LINK, 'states = createSightStates({ selfLv });', 'states = createSightStates({});'],
+  ['link: states not in the lane', LINK, 'timeline: createTimeline({ states })', 'timeline: createTimeline({})'],
+  ['link: delete present', LINK, 'states.present(eye(), t, seen);', ''],
+  ['link: no diagnostics', LINK, 'stateDiagnostics: () => states?.diagnostics() ?? null,', 'stateDiagnostics: () => null,'],
+  // app.js
+  ['app: no eye', APP, 'eye: () => odinDamageView, selfLv:', 'eye: () => null, selfLv:'],
+  ['app: no own level', APP, 'selfLv: () => lastState?.character?.baseLevel,', 'selfLv: () => null,'],
+  ['app: no states accessor', APP, 'states: () => odinSightLink?.stateDiagnostics() ?? null,', 'states: () => null,'],
+  // odin-eye.js / odin-fx-engine.mjs
+  ['eye: sound while closed', EYE, 'if (st.opened && visible() && !st.destroyed) options.playEffect?.(file, tick', 'options.playEffect?.(file, tick'],
+  ['eye: sound never withdrawn', EYE, 'options.playEffect?.(file, tick, () => st.opened && visible(), view', 'options.playEffect?.(file, tick, () => true, view'],
+  ['eye: state sound heard from nowhere', EYE, 'view => options.soundCell?.(entity, view) || null)', 'view => null)'],
+  ['eye: state sound cell left undefined', EYE, 'view => options.soundCell?.(entity, view) || null)', 'view => options.soundCell?.(entity, view))'],
+  ['eye: era fixed', EYE, 'fxEra: () => fx?.era() ?? 0,', 'fxEra: () => 0,'],
+  ['engine: era fixed', FX, 'era: () => generation,', 'era: () => 0,'],
+];
+
+function hookFor(file, from, to) {
+  const target = dash(file).href, path = fileURLToPath(dash(file)).toLowerCase();
+  return `import { registerHooks, syncBuiltinESMExports } from 'node:module';
+    import fs from 'node:fs';
+    import { resolve } from 'node:path';
+    const swap = text => { const source = String(text), from = ${JSON.stringify(from)};
+      if (source.split(from).length !== 2) throw Error('mutation anchor drift');
+      console.log('MUTANT_APPLIED');
+      return source.replace(from, () => ${JSON.stringify(to)}); };
+    const ours = name => name instanceof URL ? name.href === ${JSON.stringify(target)} : typeof name === 'string' && resolve(name).toLowerCase() === ${JSON.stringify(path)};
+    const swapValue = value => typeof value === 'string' ? swap(value) : Buffer.isBuffer(value) ? Buffer.from(swap(value.toString('utf8')), 'utf8') : value;
+    registerHooks({ load(url, context, next) { const result = next(url, context);
+      return url === ${JSON.stringify(target)} ? { ...result, source: swap(result.source) } : result; } });
+    const read = fs.readFileSync;
+    fs.readFileSync = function (name, ...rest) { const value = read.call(this, name, ...rest); return ours(name) ? swapValue(value) : value; };
+    const readAsync = fs.promises.readFile;
+    fs.promises.readFile = async function (name, ...rest) { const value = await readAsync.call(this, name, ...rest); return ours(name) ? swapValue(value) : value; };
+    syncBuiltinESMExports();`;
+}
+const GB = 1024 ** 3, MEMHOG_BYTES = 2 * GB, MIN_FREE_BYTES = 3 * GB, WATCH_MS = 1000, BLIND_READS = 5;
+const LIMIT_MS = { [DRAW]: 120000, [PERF]: 120000, [PAGE]: 240000 };
+const FIRST_FAILURE = /^\s*(?:✖|not ok \d+ -) (.+?)(?: \(\d|$)/mu;
+function readRss(pid) {
+  const [file, args] = process.platform === 'win32' ? ['tasklist', ['/FI', `PID eq ${pid}`, '/FO', 'CSV', '/NH']] : ['ps', ['-o', 'rss=', '-p', String(pid)]];
+  return new Promise(resolve => execFile(file, args, { windowsHide: true, timeout: 5000 }, (error, stdout) => {
+    const kb = process.platform === 'win32' ? /"([\d,.\s]+?)\s*K"\s*$/.exec(stdout)?.[1] : stdout;
+    const digits = error ? '' : String(kb ?? '').replace(/\D/g, '');
+    resolve(digits ? Number(digits) * 1024 : null);
+  }));
+}
+function watchMemory(child, breach) {
+  let reading = false, blind = 0;
+  const timer = setInterval(async () => {
+    if (freemem() < MIN_FREE_BYTES) return breach(`LOW_MEMORY free=${(freemem() / GB).toFixed(2)}GB`);
+    if (reading) return;
+    reading = true;
+    const bytes = await readRss(child.pid);
+    reading = false;
+    if (bytes === null) { if (++blind >= BLIND_READS) breach(`WATCHDOG_BLIND ${blind} reads`); return; }
+    blind = 0;
+    if (bytes > MEMHOG_BYTES) breach(`MEMHOG rss=${(bytes / GB).toFixed(2)}GB`);
+  }, WATCH_MS);
+  return () => clearInterval(timer);
+}
+// One suite in its own process (NODE_TEST_CONTEXT removed, so it runs as a test file of its own), stopped at its first failure.
+function runSuite(suite, { hook } = {}) {
+  return new Promise(resolve => {
+    const env = { ...process.env, NODE_OPTIONS: '--max-old-space-size=1024' };
+    delete env.NODE_TEST_CONTEXT;
+    const child = spawn(process.execPath, [...(hook ? ['--import', hook] : []), '--test', '--test-reporter=spec', suite], { cwd: REPO, windowsHide: true, env });
+    let output = '', timedOut = false, stopped = false, invalid = '';
+    const settled = () => stopped || timedOut || invalid;
+    const kill = () => { if (process.platform === 'win32') execFile('taskkill', ['/PID', String(child.pid), '/T', '/F'], { windowsHide: true }, () => {}); else child.kill('SIGKILL'); };
+    const stopWatch = watchMemory(child, reason => { if (settled()) return; invalid = reason; kill(); });
+    const take = chunk => { if (output.length < 4 * 1024 * 1024) output += chunk; if (!settled() && FIRST_FAILURE.test(output)) { stopped = true; kill(); } };
+    child.stdout.on('data', take);
+    child.stderr.on('data', chunk => { if (output.length < 4 * 1024 * 1024) output += chunk; });
+    const timer = setTimeout(() => { if (settled()) return; timedOut = true; kill(); }, LIMIT_MS[suite]);
+    child.on('close', (status, signal) => { clearTimeout(timer); stopWatch(); resolve({ status, signal, output, timedOut, stopped, invalid }); });
+  });
+}
+export function classify(child) {
+  const invalid = reason => ({ verdict: 'INVALID', reason, by: '' });
+  if (child.invalid) return invalid(child.invalid);
+  if (child.timedOut) return { verdict: 'TIMEOUT', reason: 'TIMEOUT', by: '' };
+  if (/mutation anchor drift/.test(child.output)) return invalid('ANCHOR_DRIFT');
+  if (/SyntaxError/.test(child.output)) return invalid('BROKEN_MUTANT');
+  if (!child.output.includes('MUTANT_APPLIED')) return invalid('NOT_APPLIED');
+  const failed = FIRST_FAILURE.exec(child.output)?.[1] ?? '';
+  if (failed && (child.stopped || child.status === 1)) return { verdict: 'KILLED', reason: '', by: failed };
+  if (child.status === 0 && !child.signal && !failed) return { verdict: 'SURVIVED', reason: '', by: '' };
+  return invalid(child.signal ? `SIGNAL ${child.signal}` : `EXIT ${child.status}`);
+}
+async function run(file, from, to) {
+  const hook = `data:text/javascript,${encodeURIComponent(hookFor(file, from, to))}`;
+  let result, suite;
+  for (suite of RUN_BY[file]) {
+    result = classify(await runSuite(suite, { hook }));
+    if (result.verdict !== 'SURVIVED') break;
+  }
+  return { ...result, suite };
+}
+
+test('every anchor is live and unique', () => {
+  for (const [name, file, from] of MUTANTS) assert.equal(readFileSync(dash(file), 'utf8').split(from).length, 2, `anchor of ${name}`);
+  assert.equal(new Set(MUTANTS.map(([name]) => name)).size, MUTANTS.length, 'names are unique');
+});
+// The two EQUIVALENT rows: through S16-A's public entry (stateCues), every event kind the lane hands it, every table value and the absent ones
+// (undefined, null), on a fresh, a changed and no previous state. What would tell the mutant apart never occurs:
+//  persistent: a drawn (draw true) effect cue with persistent true; repeat: an action cue that reaches the scene (not DIE) with play true and repeat false.
+test('equivalence proof (public entry, every parameter incl. null / undefined): no drawn persistent effect cue, no play-once pose', () => {
+  const T = globalThis.roOdinStateTables, ctx = { selfId: 10, selfLv: 50, intravision: false, assets: new Set(), known: () => true, attackSpeedOf: () => undefined };
+  const absent = [undefined, null];
+  const bodies = [...Object.keys(T.body.enter).map(Number), 0, ...absent], healths = [0, ...Object.values(T.health.bits), 3, 511, ...absent];
+  const effects = [0, ...Object.values(T.effect.bits), ...absent], virtues = [0, ...Object.values(T.virtue.bits), ...absent];
+  const scTypes = [...new Set([...Object.keys(T.sc.names), ...Object.keys(T.sc.effects)].map(Number))], ons = [1, 0, ...absent];
+  const unit = extra => ({ e: 'in', at: 1, id: 20, kd: 'mob', cls: 1002, x: 1, y: 1, dir: 0, spd: 1, opt: 0, lv: 7, ...extra });
+  const fresh = stateCues(unit({ st: 0 }), null, ctx).state, changed = stateCues({ e: 'opt', at: 1, id: 20, body: 2, health: 3, effect: 2 }, fresh, ctx).state;
+  let cues = 0, events = 0;
+  const bad = { persistent: [], playOnce: [] };
+  const look = (event, prev) => {
+    const result = stateCues(event, prev, ctx);
+    events++;
+    for (const cue of result.cues) {
+      cues++;
+      if (cue.kind === 'effect' && cue.persistent && cue.draw) bad.persistent.push([event, cue]);
+      if (cue.kind === 'action' && cue.action !== 'DIE' && cue.play !== false && cue.repeat === false) bad.playOnce.push([event, cue]);
+    }
+  };
+  for (const prev of [null, undefined, fresh, changed]) {
+    for (const st of [0, 1, 2, ...absent]) for (const body of bodies) look(unit({ st, body }), prev);
+    for (const health of healths) for (const opt of effects) look(unit({ st: 0, health, opt }), prev);
+    for (const virtue of virtues) for (const lv of [1, 98, 99, ...absent]) look(unit({ st: 0, virtue, lv }), prev);
+    if (!prev) continue; // opt / sc on an entity nobody holds never runs (odin-sight-states apply)
+    for (const body of bodies) for (const health of healths) look({ e: 'opt', at: 1, id: 20, body, health, effect: 0 }, prev);
+    for (const effect of effects) look({ e: 'opt', at: 1, id: 20, body: 0, health: 0, effect }, prev);
+    for (const type of scTypes) for (const on of ons) look({ e: 'sc', at: 1, id: 20, type, on }, prev);
+    look({ e: 'emo', at: 1, id: 20, emo: 3 }, prev);
+    look({ e: 'act', at: 1, s: 21, t: 20, amo: 400, dmo: 300, dmg: 0, dmg2: 0, div: 1, ty: 0 }, prev);
+  }
+  console.log(`EQUIVALENCE-PROOF events=${events} cues=${cues} scTypes=${scTypes.length} persistentDrawn=${bad.persistent.length} playOnce=${bad.playOnce.length}`);
+  assert.deepEqual(bad, { persistent: [], playOnce: [] });
+});
+test('the verdict rules: only a failed case against an applied mutant is a kill', () => {
+  const APPLIED = 'MUTANT_APPLIED', FAILED = `${APPLIED}\n✖ a case (1ms)`;
+  for (const [child, verdict, reason] of [
+    [{ invalid: 'MEMHOG rss=2.10GB', output: FAILED, status: 1 }, 'INVALID', 'MEMHOG rss=2.10GB'],
+    [{ timedOut: true, output: APPLIED, status: null, signal: 'SIGTERM' }, 'TIMEOUT', 'TIMEOUT'],
+    [{ output: APPLIED, status: 134 }, 'INVALID', 'EXIT 134'],
+    [{ output: APPLIED, status: 1 }, 'INVALID', 'EXIT 1'],
+    [{ output: `${FAILED}\nSyntaxError: x`, status: 1 }, 'INVALID', 'BROKEN_MUTANT'],
+    [{ output: 'mutation anchor drift', status: 1 }, 'INVALID', 'ANCHOR_DRIFT'],
+    [{ output: 'no marker', status: 0 }, 'INVALID', 'NOT_APPLIED'],
+    [{ output: FAILED, status: 1 }, 'KILLED', ''],
+    [{ output: FAILED, status: null, signal: 'SIGTERM', stopped: true }, 'KILLED', ''],
+    [{ output: APPLIED, status: 0 }, 'SURVIVED', ''],
+  ]) assert.deepEqual([classify(child).verdict, classify(child).reason], [verdict, reason], JSON.stringify(child));
+});
+const scope = scopeDecision({ inputs: INPUTS, cwd: REPO });
+const only = process.env.G211_STATE_MUTANTS ? new RegExp(process.env.G211_STATE_MUTANTS) : null; // a subset by name, for a rerun by hand
+if (scope.skip) console.log(`SKIP_NOT_TOUCHED ${scope.files}`);
+else {
+  console.log(`MUTATION_TABLE_RUNS ${scope.reason} ${scope.touched.join(' ')}`);
+  describe('S16-B state draw mutants', { concurrency: 2 }, () => {
+    before(async () => {
+      for (const suite of SUITES) {
+        const child = await runSuite(suite);
+        assert.equal(child.status, 0, `the suites must be green before a failure can count as a kill\n${child.output.slice(-3000)}`);
+      }
+    }, { timeout: 600000 });
+    for (const [name, file, from, to, equivalent] of MUTANTS.filter(([name]) => !only || only.test(name))) it(name, { timeout: 900000 }, async () => {
+      const { verdict, reason, by, suite } = await run(file, from, to);
+      console.log(`${verdict} | ${name} | ${file} | ${suite} | ${by || reason}${equivalent ? ` | ${equivalent}` : ''}`);
+      // An EQUIVALENT row must survive (its proof case above holds); one that is killed is no longer equivalent and its mark has to go.
+      assert.equal(verdict, equivalent ? 'SURVIVED' : 'KILLED', `${name}: ${verdict} ${reason}`);
+    });
+  });
+}

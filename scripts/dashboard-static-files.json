@@ -328,6 +328,7 @@
     "odin-fx-engine.mjs",
     "odin-fx-gl.mjs",
     "odin-sight-link.mjs",
+    "odin-sight-states.mjs",
     "odin-sight-view.mjs",
     "odin-ground.js",
     "odin-skill-cues.mjs",

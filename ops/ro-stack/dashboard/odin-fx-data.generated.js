@@ -793,6 +793,54 @@
     "attachedEntity": false
    }
   ],
+  "33": [
+   {
+    "type": "3D",
+    "shadowTexture": true,
+    "alphaMax": 0.5,
+    "attachedEntity": true,
+    "blendMode": 8,
+    "duration": 12200,
+    "duplicate": 8,
+    "timeBetweenDupli": 0,
+    "nbOfRotation": 8,
+    "posx": -2,
+    "rotateLate": 0.7,
+    "rotateLateDelta": -0.1,
+    "rotatePosX": 3,
+    "rotatePosY": 3,
+    "rotationClockwise": true,
+    "size": 0.4,
+    "sizeDelta": 0.15
+   },
+   {
+    "type": "3D",
+    "spriteName": "particle2",
+    "alphaMax": 0.07,
+    "alphaMaxDelta": 0.07,
+    "attachedEntity": true,
+    "blendMode": 2,
+    "red": 0,
+    "green": 1,
+    "blue": 1,
+    "duration": 12200,
+    "duplicate": 10,
+    "timeBetweenDupli": 0,
+    "nbOfRotation": 8,
+    "posx": -2,
+    "posz": 2,
+    "rotateLate": 0.7,
+    "rotateLateDelta": -0.1,
+    "rotatePosX": 3,
+    "rotatePosY": 3,
+    "rotationClockwise": true,
+    "size": 80,
+    "sizeDelta": 30
+   },
+   {
+    "wav": "effect/ef_ruwach"
+   }
+  ],
   "37": [
    {
     "alphaMax": 1,
@@ -2666,6 +2714,33 @@
     "attachedEntity": true
    }
   ],
+  "200": [
+   {
+    "type": "FUNC",
+    "attachedEntity": true,
+    "func": {
+     "rblFunction": "function (Params) {\r\n\t\t\t\tthis.add(\r\n\t\t\t\t\tnew SwirlingAura(Params.Init.ownerEntity.position, 'ring_blue.tga', Params.Inst.startTick),\r\n\t\t\t\t\tParams\r\n\t\t\t\t);\r\n\t\t\t}"
+    }
+   }
+  ],
+  "201": [
+   {
+    "type": "FUNC",
+    "attachedEntity": true,
+    "func": {
+     "rblFunction": "function (Params) {\r\n\t\t\t\tthis.add(\r\n\t\t\t\t\tnew GroundAura(\r\n\t\t\t\t\t\tParams.Init.ownerEntity.position,\r\n\t\t\t\t\t\t100, // size (same as original Aura.js)\r\n\t\t\t\t\t\t15.0, // distance (same as original Aura.js)\r\n\t\t\t\t\t\t'pikapika2.bmp',\r\n\t\t\t\t\t\tParams.Inst.startTick\r\n\t\t\t\t\t),\r\n\t\t\t\t\tParams\r\n\t\t\t\t);\r\n\t\t\t}"
+    }
+   }
+  ],
+  "202": [
+   {
+    "type": "FUNC",
+    "attachedEntity": true,
+    "func": {
+     "rblFunction": "function (Params) {\r\n\t\t\t\t// Default to blue variant (flag1 = 1) unless overridden\r\n\t\t\t\tlet flag1 = 1;\r\n\r\n\t\t\t\t// Allow effect table or caller to override tint variant\r\n\t\t\t\tif (typeof Params.effect.flag1 !== 'undefined') {\r\n\t\t\t\t\tflag1 = Params.effect.flag1;\r\n\t\t\t\t} else if (Params.Inst && typeof Params.Inst.flag1 !== 'undefined') {\r\n\t\t\t\t\tflag1 = Params.Inst.flag1;\r\n\t\t\t\t}\r\n\r\n\t\t\t\tthis.add(\r\n\t\t\t\t\tnew Level99Bubble(Params.Init.ownerEntity.position, 'whitelight.tga', Params.Inst.startTick, flag1),\r\n\t\t\t\t\tParams\r\n\t\t\t\t);\r\n\t\t\t}"
+    }
+   }
+  ],
   "212": [
    {
     "type": "SPR",
@@ -2685,6 +2760,13 @@
    {
     "type": "STR",
     "file": "keeping",
+    "attachedEntity": true
+   }
+  ],
+  "215": [
+   {
+    "type": "SPR",
+    "file": "smoke",
     "attachedEntity": true
    }
   ],
@@ -4962,11 +5044,23 @@
     "angle": -315
    }
   ],
+  "426": [
+   {
+    "wav": "effect/복호격",
+    "attachedEntity": true
+   }
+  ],
   "440": [
    {
     "type": "STR",
     "file": "asum",
     "wav": "effect/아숨프티오",
+    "attachedEntity": true
+   }
+  ],
+  "444": [
+   {
+    "wav": "effect/t_효과음1",
     "attachedEntity": true
    }
   ],
@@ -6340,6 +6434,8 @@
   "data/sprite/이팩트/m_ef02.spr": "/ro/client/fx/sprite/%ec%9d%b4%ed%8c%a9%ed%8a%b8/m_ef02.spr",
   "data/sprite/이팩트/particle1.act": "/ro/client/fx/sprite/%ec%9d%b4%ed%8c%a9%ed%8a%b8/particle1.act",
   "data/sprite/이팩트/particle1.spr": "/ro/client/fx/sprite/%ec%9d%b4%ed%8c%a9%ed%8a%b8/particle1.spr",
+  "data/sprite/이팩트/particle2.act": "/ro/client/fx/sprite/%ec%9d%b4%ed%8c%a9%ed%8a%b8/particle2.act",
+  "data/sprite/이팩트/particle2.spr": "/ro/client/fx/sprite/%ec%9d%b4%ed%8c%a9%ed%8a%b8/particle2.spr",
   "data/sprite/이팩트/particle3.act": "/ro/client/fx/sprite/%ec%9d%b4%ed%8c%a9%ed%8a%b8/particle3.act",
   "data/sprite/이팩트/particle3.spr": "/ro/client/fx/sprite/%ec%9d%b4%ed%8c%a9%ed%8a%b8/particle3.spr",
   "data/sprite/이팩트/particle5.act": "/ro/client/fx/sprite/%ec%9d%b4%ed%8c%a9%ed%8a%b8/particle5.act",
@@ -6350,6 +6446,8 @@
   "data/sprite/이팩트/poisonhit.spr": "/ro/client/fx/sprite/%ec%9d%b4%ed%8c%a9%ed%8a%b8/poisonhit.spr",
   "data/sprite/이팩트/sight.act": "/ro/client/fx/sprite/%ec%9d%b4%ed%8c%a9%ed%8a%b8/sight.act",
   "data/sprite/이팩트/sight.spr": "/ro/client/fx/sprite/%ec%9d%b4%ed%8c%a9%ed%8a%b8/sight.spr",
+  "data/sprite/이팩트/smoke.act": "/ro/client/fx/sprite/%ec%9d%b4%ed%8c%a9%ed%8a%b8/smoke.act",
+  "data/sprite/이팩트/smoke.spr": "/ro/client/fx/sprite/%ec%9d%b4%ed%8c%a9%ed%8a%b8/smoke.spr",
   "data/sprite/이팩트/waterball.act": "/ro/client/fx/sprite/%ec%9d%b4%ed%8c%a9%ed%8a%b8/waterball.act",
   "data/sprite/이팩트/waterball.spr": "/ro/client/fx/sprite/%ec%9d%b4%ed%8c%a9%ed%8a%b8/waterball.spr",
   "data/sprite/이팩트/wink.act": "/ro/client/fx/sprite/%ec%9d%b4%ed%8c%a9%ed%8a%b8/wink.act",
@@ -6906,6 +7004,7 @@
   "data/texture/effect/weapone.bmp": "/ro/client/fx/texture/effect/weapone.bmp.png",
   "data/texture/effect/weaponperfection.str": "/ro/client/fx/texture/effect/weaponperfection.str.json",
   "data/texture/effect/weaponperfection_min.str": "/ro/client/fx/texture/effect/weaponperfection_min.str.json",
+  "data/texture/effect/whitelight.tga": "/ro/client/fx/texture/effect/whitelight.tga.png",
   "data/texture/effect/wideb.str": "/ro/client/fx/texture/effect/wideb.str.json",
   "data/texture/effect/windhit1.str": "/ro/client/fx/texture/effect/windhit1.str.json",
   "data/texture/effect/windhit2.str": "/ro/client/fx/texture/effect/windhit2.str.json",
@@ -7000,6 +7099,7 @@
   "data/wav/effect/ef_incagility.wav": "/ro/client/fx/wav/effect/ef_incagility.wav",
   "data/wav/effect/ef_magnumbreak.wav": "/ro/client/fx/wav/effect/ef_magnumbreak.wav",
   "data/wav/effect/ef_poisonattack.wav": "/ro/client/fx/wav/effect/ef_poisonattack.wav",
+  "data/wav/effect/ef_ruwach.wav": "/ro/client/fx/wav/effect/ef_ruwach.wav",
   "data/wav/effect/ef_sight.wav": "/ro/client/fx/wav/effect/ef_sight.wav",
   "data/wav/effect/ef_signum.wav": "/ro/client/fx/wav/effect/ef_signum.wav",
   "data/wav/effect/ef_soulstrike.wav": "/ro/client/fx/wav/effect/ef_soulstrike.wav",
@@ -7052,6 +7152,7 @@
   "data/wav/effect/t_날라차기.wav": "/ro/client/fx/wav/effect/t_%eb%82%a0%eb%9d%bc%ec%b0%a8%ea%b8%b0.wav",
   "data/wav/effect/t_벽튕김.wav": "/ro/client/fx/wav/effect/t_%eb%b2%bd%ed%8a%95%ea%b9%80.wav",
   "data/wav/effect/t_회피2.wav": "/ro/client/fx/wav/effect/t_%ed%9a%8c%ed%94%bc2.wav",
+  "data/wav/effect/t_효과음1.wav": "/ro/client/fx/wav/effect/t_%ed%9a%a8%ea%b3%bc%ec%9d%8c1.wav",
   "data/wav/effect/wideb.wav": "/ro/client/fx/wav/effect/wideb.wav",
   "data/wav/effect/wizard_earthspike.wav": "/ro/client/fx/wav/effect/wizard_earthspike.wav",
   "data/wav/effect/wizard_fire_ivy.wav": "/ro/client/fx/wav/effect/wizard_fire_ivy.wav",
@@ -7081,6 +7182,7 @@
   "data/wav/effect/로키.wav": "/ro/client/fx/wav/effect/%eb%a1%9c%ed%82%a4.wav",
   "data/wav/effect/매지컬블릿.wav": "/ro/client/fx/wav/effect/%eb%a7%a4%ec%a7%80%ec%bb%ac%eb%b8%94%eb%a6%bf.wav",
   "data/wav/effect/메테오 어썰트.wav": "/ro/client/fx/wav/effect/%eb%a9%94%ed%85%8c%ec%98%a4%20%ec%96%b4%ec%8d%b0%ed%8a%b8.wav",
+  "data/wav/effect/복호격.wav": "/ro/client/fx/wav/effect/%eb%b3%b5%ed%98%b8%ea%b2%a9.wav",
   "data/wav/effect/불사신.wav": "/ro/client/fx/wav/effect/%eb%b6%88%ec%82%ac%ec%8b%a0.wav",
   "data/wav/effect/브라기의 시.wav": "/ro/client/fx/wav/effect/%eb%b8%8c%eb%9d%bc%ea%b8%b0%ec%9d%98%20%ec%8b%9c.wav",
   "data/wav/effect/빙정락.wav": "/ro/client/fx/wav/effect/%eb%b9%99%ec%a0%95%eb%9d%bd.wav",
