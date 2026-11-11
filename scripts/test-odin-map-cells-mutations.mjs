@@ -145,6 +145,13 @@ const mutants = [
   ['encode-cols-le', gen, 'bx < blocksX;', 'bx <= blocksX;', '^\\(d1\\)'],
   ['encode-block-rows-le', gen, 'row < bh;', 'row <= bh;', '^\\(d1\\)'],
   ['encode-runs-le', gen, 'for (let i = 0; i < codes.length;)', 'for (let i = 0; i <= codes.length;)', '^\\(d1\\)'],
+  ['fetch-option-ignored', loader, 'options.fetch ?? globalThis.fetch', 'globalThis.fetch', '^\\(a'],
+  ['diagnose-option-ignored', loader, 'options.diagnose ?? (() => {})', '(() => {})', '^\\(c4'],
+  ['reason-unwrapped', loader, 'String(error?.message ?? error)', 'String(error)', '^\\(c10'],
+  ['out-default-dropped', gen, "arg('--out') ?? DEFAULT_OUT", "arg('--out')", '^\\(d1\\)'],
+  ['env-root-dropped', gen, ' ?? process.env.G108_NATIVE_ROOT', '', '^\\(d16'],
+  ['env-second-root-dropped', gen, ' ?? process.env.GHOST_ISLAND_NATIVE_ROOT', '', '^\\(d16'],
+  ['argv1-undefined', gen, "pathToFileURL(process.argv[1] ?? '')", 'pathToFileURL(process.argv[1])', '^\\(d15'],
   ['verify-falls-through', gen, "log(`odin-map-cells verify-maps OK: ${maps.length} maps`);\n    return;", 'log(`odin-map-cells verify-maps OK: ${maps.length} maps`);', '^\\(d14'],
 ];
 

@@ -534,6 +534,14 @@ test('(d14) --verify-maps: other maps in the import cache pass; a changed or mis
   assert.deepEqual(readFileSync(join(out, 'g8l_hub.bin')), packBytes('g8l_hub'), 'verify never writes');
 }));
 
+test('(d16) without --native-root the Native root comes from G108_NATIVE_ROOT, then GHOST_ISLAND_NATIVE_ROOT', { timeout: 120000 }, () => {
+  for (const env of [{ G108_NATIVE_ROOT: requireNative(), GHOST_ISLAND_NATIVE_ROOT: '' }, { G108_NATIVE_ROOT: undefined, GHOST_ISLAND_NATIVE_ROOT: requireNative() }]) {
+    const result = runCli(['--check'], env);
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout, /check OK/);
+  }
+});
+
 test('(d15) importing the generator runs nothing', { timeout: 30000 }, () => {
   const result = spawnSync(process.execPath, ['--input-type=module', '-e', `await import(${JSON.stringify(pathToFileURL(cli).href)})`],
     { encoding: 'utf8', timeout: 30000, windowsHide: true, env: { ...process.env, NODE_TEST_CONTEXT: undefined } });
