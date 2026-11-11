@@ -144,6 +144,7 @@ test('(c1) before the eye opens: no request, no GAT', { timeout: 10000 }, () => 
   const { calls, fetch } = deferredFetch();
   const cells = createOdinMapCells({ fetch });
   assert.equal(cells.gat(), null);
+  assert.ok(cells.settled() instanceof Promise, 'settled() is awaitable before anything was asked');
   assert.equal(calls.length, 0);
   assert.equal(cells.state().requests, 0);
 });

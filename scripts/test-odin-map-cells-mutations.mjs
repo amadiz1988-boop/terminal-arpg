@@ -99,7 +99,7 @@ const mutants = [
   ['pack-limit-unchecked', gen, 'if (bytes.length > LIMITS.packBytes) throw', 'if (false) throw', '^\\(d5'],
   ['unsafe-id-accepted', gen, 'if (!/^[a-z0-9_@-]{1,24}$/.test(name)) throw', 'if (false) throw', '^\\(d7'],
   ['unknown-map-accepted', gen, "if (!entry) throw Error(`${name}: not in any pinned map_cache`);", '', '^\\(d7'],
-  ['selection-unsorted', gen, '.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));', ';', '^\\(d10'],
+  ['selection-unsorted', gen, '[...projection.rows.keys()].sort();', '[...projection.rows.keys()];', '^\\(d10'],
   ['no-mode-accepted', gen, "if (!mode) throw Error('usage:", "if (false) throw Error('usage:", '^\\(d11'],
   ['native-root-optional', gen, "if (!nativeRoot) throw Error('NATIVE_ROOT_REQUIRED", "if (false) throw Error('NATIVE_ROOT_REQUIRED", '^\\(d4'],
   ['select-flag-ignored', gen, "(argv.includes('--select') || !recorded)", '!recorded', '^\\(d10'],
@@ -124,6 +124,14 @@ const mutants = [
   ['verify-missing-map-unnoticed', gen, '!merged.has(name) || !encodePack', '!encodePack', '^\\(d14'],
   ['verify-cells-unchecked', gen, ' || !encodePack(merged.get(name)).bytes.equals(readFileSync(join(out, `${name}.bin`)))', '', '^\\(d14'],
   ['verify-drift-ignored', gen, 'if (drift.length) throw Error(`MAP_DRIFT', 'if (false) throw Error(`MAP_DRIFT', '^\\(d14'],
+  ['body-done-ignored', loader, '!part.done; part = await reader.read()', 'true; part = await reader.read()', '^\\(a'],
+  ['pack-bytes-kept', loader, 'packBytes: pack?.bytes.byteLength ?? 0', 'packBytes: pack?.bytes.byteLength ?? 1', '^\\(c(5|7)'],
+  ['settled-null', loader, 'settled: () => pending ?? Promise.resolve()', 'settled: () => pending', '^\\(c1'],
+  ['json-keys-unsorted', gen, 'Object.keys(v).sort().map(', 'Object.keys(v).map(', '^\\(d1\\)'],
+  ['json-arrays-objectified', gen, "typeof v === 'object' && !Array.isArray(v)", "typeof v === 'object'", '^\\(d1\\)'],
+  ['write-mode-dropped', gen, "argv.includes('--write') ? 'write' :", "false ? 'write' :", '^\\(d10'],
+  ['verify-branch-skipped', gen, "if (mode === 'verify') {", 'if (false) {', '^\\(d14'],
+  ['check-branch-skipped', gen, "if (mode === 'check') {", 'if (false) {', '^\\(d2'],
   ['verify-falls-through', gen, "log(`odin-map-cells verify-maps OK: ${maps.length} maps`);\n    return;", 'log(`odin-map-cells verify-maps OK: ${maps.length} maps`);', '^\\(d14'],
 ];
 
