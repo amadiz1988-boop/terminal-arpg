@@ -131,7 +131,7 @@ export function createSightStates({ selfLv = () => null } = {}) {
   // A Sight / Ruwach run is not placed again: Legacy spams it once for its row's duration (Entity.js:2900), so a cleared one stays ended.
   function resume(view, t) {
     for (const row of view.entities) { // present() is always handed the frame's view (link.tick: session.view(t))
-      const held = row.identity.cue?.held;
+      const held = row.identity.cue.held; // every stored entity came in through an in (or the base self): run() gave it its cue
       if (held) for (const key of Object.keys(held)) enqueue({ cue: held[key], at: t, pc: row.identity.kd === 'pc' });
     }
   }
