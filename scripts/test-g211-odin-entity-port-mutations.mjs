@@ -12,7 +12,7 @@ const HOOK = new URL('./fixtures/odin-p1-mutation-hook.mjs', import.meta.url).hr
 const SUITES = {
   P: 'scripts/test-g211-odin-entity-port.mjs', F: 'scripts/test-g211-odin-entity-port-perf.mjs', C: 'scripts/test-g211-odin-state-cues-legacy.mjs',
   H: 'tests/ops/odin-eye-hero-entity.test.ts', S: 'scripts/test-g211-sight-entities.mjs', V: 'scripts/test-odin-sight-view.mjs',
-  D: 'scripts/test-g211-odin-state-draw-life.mjs', W: 'scripts/test-g211-odin-state-draw.mjs',
+  D: 'scripts/test-g211-odin-state-draw-life.mjs', W: 'scripts/test-g211-odin-state-draw.mjs', I: 'scripts/test-odin-sight-view-interaction.mjs',
 };
 const A = 'odin-rbl-adapter.mjs', E = 'odin-entities.js', V = 'odin-sight-view.mjs', CV = 'odin-combat-view.mjs', A0 = 'odin-a0-combat.mjs',
   EYE = 'odin-eye.js', L = 'odin-sight-link.mjs', R = 'rift-viewer/rift-core.js';
@@ -121,7 +121,7 @@ export const MUTANTS = [
   ['view.onCue.hurt', V, "} else if (cue.kind === 'hurt') onScreen(cue.entity)?.odinHurt?.(cue);", '}', 'PV'],
   ['view.onScreen', V, 'present?.find(entity => entity.id === id)?.identity ?? null', 'null', 'PV'],
   ['view.present', V, '      present = entities; // in sight', '      present = null; // in sight', 'PV'],
-  ['view.paintHero.identity', V, 'if (entity === self) { paintHero(scale, self.identity); continue; }', 'if (entity === self) { paintHero(scale, null); continue; }', 'PV'],
+  ['view.paintHero.identity', V, 'if (entity === self) { paintHero(scale, self.identity); continue; }', 'if (entity === self) { paintHero(scale, null); continue; }', 'PVI'],
   ['view.paintHero.ground', V, "paintHero(odinSpriteScale(pxPerCell, null), self?.identity ?? null); return; }", 'paintHero(odinSpriteScale(pxPerCell, null), null); return; }', 'PV'],
   // odin-combat-view.mjs
   ['combat.showcase.walk', CV, "return action===ACTION.WALK?'walk':", 'return false?\'walk\':', 'P'],
