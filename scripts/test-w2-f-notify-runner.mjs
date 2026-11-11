@@ -45,15 +45,19 @@ test('scheduled notify retains every frozen file and names every added file exac
   const required = readdirSync(new URL('./', import.meta.url))
     .filter(name => /^test-.*\.mjs$/.test(name)).map(name => 'scripts/' + name)
     .filter(file => !excluded.has(file) && !indirect.has(file));
-  assert.deepEqual([...files].sort(), [...new Set([
+  const byName = (left, right) => left < right ? -1 : left > right ? 1 : 0;
+  assert.deepEqual([...files].sort(byName), [...new Set([
     ...frozen, ...required, 'scripts/run-orphan-mutations.mjs',
-  ])].sort(), 'every required test must be registered; no unexpected files');
+  ])].sort(byName), 'every required test must be registered; no unexpected files');
   const serial = stages.filter(args => args.includes('--test-concurrency=1'));
   const parallel = stages.filter(args => args.includes('--test-concurrency=2'));
   assert.equal(serial.length, 1);
-  assert.equal(parallel.length, 1);
-  const parallelFiles = parallel[0].filter(arg => arg.endsWith('.mjs'));
-  assert.deepEqual(parallelFiles, [...parallelFiles].sort(), 'insert parallel notify tests in path order');
+  // G8L-211 lane balance: the one parallel list is two duration bins, each still path-sorted.
+  assert.equal(parallel.length, 2);
+  for (const stage of parallel) {
+    const parallelFiles = stage.filter(arg => arg.endsWith('.mjs'));
+    assert.deepEqual(parallelFiles, [...parallelFiles].sort((left, right) => left < right ? -1 : left > right ? 1 : 0), 'insert parallel notify tests in path order');
+  }
   assert.deepEqual(serial[0].slice(4), [
     'scripts/test-check-no-handler-native-wait.mjs',
     'scripts/test-check-no-handler-native-wait-dated.mjs',

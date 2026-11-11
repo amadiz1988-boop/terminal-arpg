@@ -217,7 +217,9 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Failed to remove owned job TEMP/cache' }
 
   # 並行群組：兩台執行器各領一組。兩組跑同一份步驟，差異只在參數：
-  #   notify：同一份 132 個 stage 依序切成兩段（run-notify-suite --shard i/2，各 stage 只在一段跑一次）；
+  #   notify：同一份 stage 依 scripts/notify-stage-durations.json 的歷史耗時連續切開
+  #   （run-notify-suite --shard i/2；每個 stage 只進一段、順序不變；檔案缺失或壞掉就退回依數量切）。
+  #   最長的 --test-concurrency=2 已依每檔耗時拆成兩段，第二段放在連續切能讓兩條 lane 接近的位置。
   #   npm test：vitest 內建 --shard i/2（依檔案雜湊排序後取連續區段，不重疊、不遺漏；兩段與 notify 段交叉配對以平衡時間）；
   #   Handler Native-wait guard 只在 a 組。
   # PR：快道綠且為 full 才放行；兩組不互相取消，才能完整比對 PR 與 main 的失敗步驟。
@@ -229,15 +231,15 @@ jobs:
       && (github.event_name != 'pull_request' || (github.event.pull_request.draft == false && contains(github.event.pull_request.labels.*.name, 'ci')))
       && (github.event_name == 'push' || (needs.fast.result == 'success' && needs.fast.outputs.mode == 'full')) }}
     runs-on: [self-hosted, g211-web]
-    # 11 successful runs/lane: a p99 1429s, b 1956s; same formula, slower lane -> 55min.
-    # 11/06: lane a grew to 39-51 min (11/05 runs) and main 5bec5e7b / PR #564 hit 55 min (notify 1/2 ~28-33 min,
-    # vitest 2/2 811s -> 1399s under host load), so every lane a was being cancelled. 80 min until the lanes are rebalanced.
+    # 11/06 lane a 撞上舊的 55 分上限後，上限改 80。11/12 起 notify 依耗時連續切，
+    # 並把 --test-concurrency=2 依每檔耗時拆成兩段（scripts/notify-stage-durations.json）。
+    # 切點把 vitest 2/2（353 秒）算進 lane a、vitest 1/2（186 秒）算進 lane b。80 維持上限。
     timeout-minutes: 80
     strategy:
       fail-fast: false
       matrix:
         include:
-          # vitest 兩段本機實測 186 秒／353 秒（61／60 檔），所以較重的 vitest 2/2 配給較輕的 notify 1/2。
+          # vitest 兩段本機實測 186 秒／353 秒，notify 依耗時切時把這兩段算進對應 lane。
           - lane: a
             notify: 1/2
             vitest: 2/2
