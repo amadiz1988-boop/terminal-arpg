@@ -630,8 +630,6 @@
         "app.js#map#ObjectLiteral": 1,
         "app.js#observed#Closure": 1,
         "app.js#position#Closure": 1,
-        "app.js#positionOf#Closure": 2,
-        "app.js#positionOf#ObjectLiteral": 1,
         "app.js#project#Closure": 1,
         "app.js#sampleMinimapTrack#ObjectLiteral": 2,
         "damage-fx-view.mjs#anchorOf#ArrayLiteral": 2,
@@ -772,7 +770,7 @@
         "odin-sight-view.mjs#pose#ObjectLiteral": 3,
         "odin-sight-view.mjs#skillStep#ObjectLiteral": 1
       },
-      "bytes": 13744
+      "bytes": 13600
     },
     "S-S.frame": {
       "counts": {

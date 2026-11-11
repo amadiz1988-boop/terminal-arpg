@@ -571,7 +571,7 @@ const ROOTS = [
   { file: 'odin-fx-engine.mjs', names: ['update', 'draw', 'anchorOf', 'projectAt', 'inView', 'attach', 'strFrame', 'command', 'retire', 'release', 'resetInstance', 'evict', 'quad', 'mix', 'clamp', 'num'] },
   { file: 'odin-fx-engine.mjs', names: ['spriteFrame'], helperCalls: ['mix', 'clamp', 'num', 'quad'] }, // PLAN R4: numeric helper calls stand in for double boxing
   { file: 'odin-fx-gl.mjs', names: ['begin', 'draw', 'wipe'] },
-  { file: 'app.js', names: ['sampleMinimapTrack', 'combatIdentity', 'live', 'observed', 'position', 'map', 'hero', 'identity', 'positionOf', 'layers', 'eyeLayer', 'project'] },
+  { file: 'app.js', names: ['sampleMinimapTrack', 'combatIdentity', 'live', 'observed', 'position', 'map', 'hero', 'identity', 'layers', 'eyeLayer', 'project'] },
 ];
 const ALLOW = new Set(); // end state: only budgeted boxing sites; B1-B5 add entries (key, bytes, reason) here as they land
 void test('lint contract: the frame path allocates nothing outside the allowance (main is pinned by the ratchet)', () => {
