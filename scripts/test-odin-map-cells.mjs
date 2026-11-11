@@ -281,7 +281,31 @@ test('(c10) a pack of exactly the limit, no Content-Length, in many chunks: load
   assert.equal(cellAt(cells.gat(), 200, 200), LEGACY_TYPE_TABLE[serverMap('prt_fild08').cells[200 + 200 * 400]]);
 });
 
-test('(c10) Content-Length exactly the limit: loads', { timeout: 10000 }, async () => {
+// The over-limit throw must reach the caller: a valid pack read whole and then one byte too many is still refused.
+test('(c10) a valid pack of the limit plus 1 byte, no Content-Length: refused, not loaded from the bytes read so far', { timeout: 10000 }, async () => {
+  const body = packAtLimit(), whole = Math.ceil(body.length / 4096), diagnostics = [];
+  const meter = countingBody((i) => (i < whole ? sliced(body, 4096)(i) : i === whole ? new Uint8Array(1) : null));
+  const cells = createOdinMapCells({ fetch: () => Promise.resolve(new Response(meter.body)), diagnose: (d) => diagnostics.push(d) });
+  cells.focus('prt_fild08', 200, 200); await cells.settled();
+  assert.deepEqual([meter.pulled, meter.cancelled], [LIMITS.packBytes + 1, true]);
+  assert.deepEqual([cells.state().status, cells.state().bytes, cells.gat().complete], ['failed', 0, false]);
+  assert.deepEqual(diagnostics.map((d) => [d.code, d.map, d.reason]), [['ODIN_MAP_CELLS_FALLBACK', 'prt_fild08', 'MAP_CELLS_PACK']]);
+  assert.ok(cells.gat().cells.every((type) => type === (TYPE.WALKABLE | TYPE.SNIPABLE)));
+});
+
+test('(c10) the body errors after the whole pack arrived (network reset): refused, all walkable', { timeout: 10000 }, async () => {
+  const pack = packBytes('prt_fild08'), parts = sliced(pack, 4096), last = Math.ceil(pack.length / 4096), diagnostics = [];
+  const body = new ReadableStream({
+    start(controller) { for (let i = 0; i < last; i++) controller.enqueue(parts(i)); controller.error(Error('NET_RESET')); },
+  });
+  const cells = createOdinMapCells({ fetch: () => Promise.resolve(new Response(body)), diagnose: (d) => diagnostics.push(d) });
+  cells.focus('prt_fild08', 50, 50); await cells.settled();
+  assert.deepEqual([cells.state().status, cells.state().bytes, cells.gat().complete], ['failed', 0, false]);
+  assert.deepEqual(diagnostics.map((d) => [d.code, d.map, d.reason]), [['ODIN_MAP_CELLS_FALLBACK', 'prt_fild08', 'NET_RESET']]);
+  assert.ok(cells.gat().cells.every((type) => type === (TYPE.WALKABLE | TYPE.SNIPABLE)));
+});
+
+test('(c10) Content-Length exactly the limit: loads',{ timeout: 10000 }, async () => {
   const body = packAtLimit();
   const cells = createOdinMapCells({ fetch: () => Promise.resolve(new Response(body, { headers: { 'Content-Length': String(LIMITS.packBytes) } })) });
   cells.focus('prt_fild08', 200, 200); await cells.settled();
