@@ -9,9 +9,12 @@
 // What has a start and an end on screen (effects, sounds) is queued per event and handed to the eye by present(), once, in the frame that
 // applied the event: eye.effect / eye.stop / eye.sound (PLAN §2.3 calls 1 and 2). Nothing here runs per frame but present()'s two reads.
 //
-// Legacy 00018f7 chain (lesson M71): Native sight in / opt / sc / emo / act (clif_sight.inc) -> the client packets of PACKETVER 20211103
-// (0x9fd / 0x9fe / 0x9ff, PacketStructure.js:12749-12877; ZC_STATE_CHANGE, ZC_MSG_STATE_CHANGE, ZC_EMOTION, ZC_NOTIFY_ACT) -> Entity.js
-// onEntitySpam :119-120 / onEntityOptionChange :2520 / onEntityStatusChange :1978 / onEntityEmotion :535 / onEntityAction :706 -> the setters.
+// Legacy 00018f7 chain (lesson M71): Native sight events (clif_sight.inc) -> the client packets of PACKETVER 20211103 (PacketRegister.js)
+// -> Engine/MapEngine/Entity.js handlers -> the setters:
+//   in  0x9fd / 0x9fe / 0x9ff NOTIFY_MOVE/NEW/STANDENTRY11 (:746-748, PacketStructure.js:12749-12877) -> onEntitySpam :119-120
+//   opt 0x229 STATE_CHANGE3 (:311) -> onEntityOptionChange :2520      sc  0x983 MSG_STATE_CHANGE4 (:669) / 0x196 MSG_STATE_CHANGE (:216) -> onEntityStatusChange :1978
+//   emo 0xc0 EMOTION (:77) -> onEntityEmotion :535                    act 0x8c8 NOTIFY_ACT3 (:651) -> onEntityAction :590-711
+//   out 0x80 NOTIFY_VANISH (:34) -> onEntityVanish :293-370
 import './odin-state-tables.generated.js';
 import { stateCues } from './odin-state-cues.mjs';
 
@@ -33,9 +36,11 @@ function paint(cue) {
   cue.alpha = color[3];
 }
 
-export function createSightStates({ selfLv = () => null, intravision = false } = {}) {
-  let store = null, seq = 0, lastEra = null, lastLv, sight = intravision;
-  const queue = [], tokens = new Map(); // `${actor}:${key}` -> the eye's token of a held effect
+// sight: Session intravision, off until the viewer's own Clairvoyance turns it on (Entity.js:2014-2022); the link is the one caller.
+export function createSightStates({ selfLv = () => null } = {}) {
+  let store = null, seq = 0, lastEra = null, lastLv, sight = false;
+  // `${actor}:${key}` -> { token: the eye's token of a held effect, loop: it has no end of its own, pc: its owner is a player }
+  const queue = [], tokens = new Map();
   const counts = { applied: 0, placed: 0, unplaced: 0, stopped: 0, dropped: 0, skipped: {} };
 
   const context = () => ({ selfId: store.selfId, selfLv: selfLv(), intravision: sight, assets: NO_ASSETS,
@@ -59,7 +64,7 @@ export function createSightStates({ selfLv = () => null, intravision = false } =
       else if (cue.kind === 'animation') entity.cue.still = cue.play ? 0 : ++seq;
       else if (cue.kind === 'intravision') sight = cue.value;
       else if (!cue.draw) counts.skipped[cue.reason] = (counts.skipped[cue.reason] ?? 0) + 1;
-      else if (cue.kind === 'effect' || cue.kind === 'sound') enqueue({ cue, at });
+      else if (cue.kind === 'effect' || cue.kind === 'sound') enqueue({ cue, at, pc: entity?.kd === 'pc' }); // the cue's actor is the entity
       else counts.skipped['no-painter'] = (counts.skipped['no-painter'] ?? 0) + 1; // an attachment's stop: no SPR attachment is drawn on this canvas yet
     }
     if (entity) paint(entity.cue);
@@ -87,8 +92,8 @@ export function createSightStates({ selfLv = () => null, intravision = false } =
         return;
       }
       const e = event.e;
-      // Entity.js onEntityVanish -> EffectManager.remove(null, GID): what was held on the entity ends with it.
-      if (e === 'out') { enqueue({ actor: event.id }); return; }
+      // The vanish reason (out.why = Entity.VT, Renderer/Entity/Entity.js:129-134) decides what ends: see vanish() below.
+      if (e === 'out') { enqueue({ actor: event.id, why: event.why }); return; }
       if (e !== 'in' && e !== 'opt' && e !== 'sc' && e !== 'emo' && e !== 'act') return;
       const entity = store.get(e === 'act' ? event.t : event.id);
       // EntityManager.get null: onEntityOptionChange / onEntityEmotion / onEntityStatusChange return (Entity.js:2521-2524,536-537,1979); an in the
@@ -127,21 +132,37 @@ export function createSightStates({ selfLv = () => null, intravision = false } =
   function resume(view, t) {
     for (const row of view?.entities ?? []) {
       const held = row.identity.cue?.held;
-      if (held) for (const key of Object.keys(held)) enqueue({ cue: held[key], at: t });
+      if (held) for (const key of Object.keys(held)) enqueue({ cue: held[key], at: t, pc: row.identity.kd === 'pc' });
     }
   }
   function stopAll(eye, prefix) {
-    for (const [key, token] of tokens) if (prefix === null || key.startsWith(prefix)) { counts.stopped += eye.stop(token) > 0 ? 1 : 0; tokens.delete(key); }
+    for (const [key, held] of tokens) if (prefix === null || key.startsWith(prefix)) { counts.stopped += eye.stop(held.token) > 0 ? 1 : 0; tokens.delete(key); }
+  }
+  // Legacy onEntityVanish (Engine/MapEngine/Entity.js:328-370) is a switch that falls through: EXIT / TELEPORT (:329-330) run on into
+  // OUTOFSIGHT, whose EffectManager.remove(null, GID, null) ends every effect of the entity (:352-353); DEAD (:365-369) ends only a non-PC's
+  // aura (EntityAura.js:105-110), a PC keeps its effects on its corpse (the store keeps a PC corpse drawn, removeAt Infinity, odin-entities.js);
+  // TRICKDEAD has no case and ends none. Entity.clean() (Renderer/Entity/Entity.js:443-453) only frees the aura flag (EntityAura.js:115-118).
+  // Not Legacy (a property of this engine): in Legacy an effect whose entity is gone goes on drawing at the position it holds by reference
+  // (EffectManager.js:683-705), a persistent one for ever (:286-298). Our engine draws an attached instance only on the entity in the frame's
+  // view (odin-fx-engine.mjs projectAt / anchorOf: no entity, no draw) and holds at most 96 instances, a held one evicted last (evict). So a
+  // loop whose owner leaves with no corpse that stays (a non-PC's death, TRICKDEAD) would never be drawn again yet keep its slots until the
+  // map ends: it is stopped. What has an end of its own (a Sight run) still ends by itself, as in Legacy.
+  function vanish(eye, actor, why) {
+    const prefix = `${actor}:`;
+    if (why !== 1 && why !== 4) { stopAll(eye, prefix); return; }
+    for (const [key, held] of tokens) if (key.startsWith(prefix) && held.loop && !(why === 1 && held.pc)) {
+      counts.stopped += eye.stop(held.token) > 0 ? 1 : 0; tokens.delete(key);
+    }
   }
   function place(eye, item, t) {
     if (item.clear) { stopAll(eye, null); return; }
-    if (item.actor !== undefined && !item.cue) { stopAll(eye, `${item.actor}:`); return; }
+    if (item.actor !== undefined && !item.cue) { vanish(eye, item.actor, item.why); return; }
     const cue = item.cue, slot = `${cue.actor}:${cue.key}`;
     if (cue.kind === 'sound') { eye.sound?.(cue.file, cue.actor, t); return; }
     const owner = store.get(cue.actor); // undefined once out took it (a start queued in the same frame as its out)
     if (cue.op === 'stop') {
-      const token = tokens.get(slot);
-      if (token !== undefined) { counts.stopped += eye.stop(token) > 0 ? 1 : 0; tokens.delete(slot); }
+      const held = tokens.get(slot);
+      if (held !== undefined) { counts.stopped += eye.stop(held.token) > 0 ? 1 : 0; tokens.delete(slot); }
       if (owner?.cue?.held) delete owner.cue.held[cue.key];
       return;
     }
@@ -153,11 +174,11 @@ export function createSightStates({ selfLv = () => null, intravision = false } =
     }
     // A start replaces the one of the same key (a re-entry, a resume): never two of one aura on one entity.
     const old = tokens.get(slot);
-    if (old !== undefined) { eye.stop(old); tokens.delete(slot); }
+    if (old !== undefined) { eye.stop(old.token); tokens.delete(slot); }
     // EntityAura.js persistent aura; addStateEffect (Entity.js:2886-2901) spams once with no end, the row's duration decides.
     const life = cue.persistent || cue.source === 'aura99' ? { persistent: true } : { until: OPEN_ENDED };
     const placed = eye.effect(cue.effectId, cue.actor, t, false, life);
-    if (placed?.token) { tokens.set(slot, placed.token); counts.placed++; } else counts.unplaced++;
+    if (placed?.token) { tokens.set(slot, { token: placed.token, loop: life.persistent === true, pc: item.pc }); counts.placed++; } else counts.unplaced++;
     if (owner && life.persistent) (owner.cue.held ??= {})[cue.key] = cue; // a resume writes the same record again
   }
 }

@@ -17,15 +17,15 @@ import '../ops/ro-stack/dashboard/odin-state-tables.generated.js';
 import { stateCues } from '../ops/ro-stack/dashboard/odin-state-cues.mjs';
 
 const REPO = fileURLToPath(new URL('../', import.meta.url));
-const DRAW = 'scripts/test-g211-odin-state-draw.mjs', PERF = 'scripts/test-g211-odin-state-draw-perf.mjs', PAGE = 'scripts/test-g211-odin-state-draw-browser.mjs';
-const SUITES = [DRAW, PERF, PAGE];
+const DRAW = 'scripts/test-g211-odin-state-draw.mjs', LIFE = 'scripts/test-g211-odin-state-draw-life.mjs', PERF = 'scripts/test-g211-odin-state-draw-perf.mjs', PAGE = 'scripts/test-g211-odin-state-draw-browser.mjs';
+const SUITES = [DRAW, LIFE, PERF, PAGE];
 const dash = name => new URL(`../ops/ro-stack/dashboard/${name}`, import.meta.url);
 const S = 'odin-sight-states.mjs', V = 'odin-sight-view.mjs', CORE = 'rift-viewer/rift-core.js', LINK = 'odin-sight-link.mjs', APP = 'app.js', EYE = 'odin-eye.js', FX = 'odin-fx-engine.mjs';
 // The suites that load each file: a suite that never loads it can neither kill nor clear a mutant.
-const RUN_BY = { [S]: [DRAW, PERF, PAGE], [V]: [DRAW, PERF, PAGE], [CORE]: [DRAW, PERF, PAGE], [LINK]: [PAGE], [APP]: [PAGE], [EYE]: [DRAW, PAGE], [FX]: [DRAW, PAGE] };
+const RUN_BY = { [S]: [DRAW, LIFE, PERF, PAGE], [V]: [DRAW, PERF, PAGE], [CORE]: [DRAW, LIFE, PERF, PAGE], [LINK]: [PAGE], [APP]: [PAGE], [EYE]: [DRAW, LIFE, PAGE], [FX]: [DRAW, LIFE, PAGE] };
 export const INPUTS = ['package-lock.json', ...Object.keys(RUN_BY).map(name => `ops/ro-stack/dashboard/${name}`), 'ops/ro-stack/dashboard/odin-state-cues.mjs',
   'ops/ro-stack/dashboard/odin-state-tables.generated.js', 'ops/ro-stack/dashboard/odin-entities.js', ...SUITES, 'scripts/test-g211-odin-state-draw-mutations.mjs',
-  'scripts/lib/odin-sight-browser.mjs', 'scripts/lib/odin-fx-fixture.mjs', 'scripts/lib/odin-eye-alloc-meter.mjs', 'tests/ops/odin-eye-fixture.ts'];
+  'scripts/lib/odin-sight-browser.mjs', 'scripts/lib/odin-fx-fixture.mjs', 'scripts/lib/odin-state-lane.mjs', 'scripts/lib/odin-eye-alloc-meter.mjs', 'tests/ops/odin-eye-fixture.ts'];
 
 export const MUTANTS = [
   // odin-sight-states.mjs blankCue / paint
@@ -75,7 +75,8 @@ export const MUTANTS = [
   ['apply: frame test inverted', S, '      if (frame) {\n', '      if (!frame) {\n'],
   ['apply: base does not clear', S, '        enqueue({ clear: true });\n', ''],
   ["apply: base self not run", S, "        run({ ...frame.self, e: 'in' }, store.get(frame.self.id), frame.ts);", ""],
-  ['apply: delete out', S, "if (e === 'out') { enqueue({ actor: event.id }); return; }", ''],
+  ['apply: delete out', S, "if (e === 'out') { enqueue({ actor: event.id, why: event.why }); return; }", ''],
+  ['apply: out reason not passed', S, 'enqueue({ actor: event.id, why: event.why })', 'enqueue({ actor: event.id })'],
   ['apply: out test inverted', S, "if (e === 'out') {", "if (e !== 'out') {"],
   ['apply: delete the kind filter', S, "if (e !== 'in' && e !== 'opt' && e !== 'sc' && e !== 'emo' && e !== 'act') return;", ''],
   ['apply: in filtered out', S, "if (e !== 'in' && e !== 'opt'", "if (e !== 'opt'"],
@@ -113,34 +114,75 @@ export const MUTANTS = [
   ["release: no-eye test dropped", S, "if (eye) stopAll(eye, null); tokens.clear(); },", "stopAll(eye, null); tokens.clear(); },"],
   ["release: tokens kept", S, "stopAll(eye, null); tokens.clear(); },", "stopAll(eye, null); },"],
   ["resume: unguarded", S, "if (held) for (const key of Object.keys(held))", "for (const key of Object.keys(held))"],
-  ["resume: delete enqueue", S, "enqueue({ cue: held[key], at: t });", "{ }"],
+  ["resume: delete enqueue", S, "enqueue({ cue: held[key], at: t, pc: row.identity.kd === 'pc' });", "{ }"],
+  ["resume: a player's loop taken for a monster's", S, "at: t, pc: row.identity.kd === 'pc' });", "at: t, pc: false });"],
+  ["resume: kind test inverted", S, "at: t, pc: row.identity.kd === 'pc' });", "at: t, pc: row.identity.kd !== 'pc' });"],
+  ["take: a player's effect taken for a monster's", S, "enqueue({ cue, at, pc: entity?.kd === 'pc' });", "enqueue({ cue, at, pc: false });"],
+  ["take: kind test inverted", S, "enqueue({ cue, at, pc: entity?.kd === 'pc' });", "enqueue({ cue, at, pc: entity?.kd !== 'pc' });"],
   ['stopAll: a clear stops nothing', S, 'if (prefix === null || key.startsWith(prefix))', 'if (key.startsWith(prefix))'],
   ['stopAll: an actor stops everything', S, 'if (prefix === null || key.startsWith(prefix))', 'if (true)'],
-  ['stopAll: count any stop', S, 'counts.stopped += eye.stop(token) > 0 ? 1 : 0; tokens.delete(key);', 'counts.stopped += 1; eye.stop(token); tokens.delete(key);'],
-  ['stopAll: tokens kept', S, 'counts.stopped += eye.stop(token) > 0 ? 1 : 0; tokens.delete(key);', 'counts.stopped += eye.stop(token) > 0 ? 1 : 0;'],
+  ['stopAll: count any stop', S, 'if (prefix === null || key.startsWith(prefix)) { counts.stopped += eye.stop(held.token) > 0 ? 1 : 0; tokens.delete(key); }', 'if (prefix === null || key.startsWith(prefix)) { counts.stopped += 1; eye.stop(held.token); tokens.delete(key); }'],
+  ['stopAll: tokens kept', S, 'if (prefix === null || key.startsWith(prefix)) { counts.stopped += eye.stop(held.token) > 0 ? 1 : 0; tokens.delete(key); }', 'if (prefix === null || key.startsWith(prefix)) { counts.stopped += eye.stop(held.token) > 0 ? 1 : 0; }'],
+  // vanish (Engine/MapEngine/Entity.js:328-370 by out.why, and the ownerless-loop rule)
+  ['vanish: every reason ends all', S, '    if (why !== 1 && why !== 4) { stopAll(eye, prefix); return; }\n', "    { stopAll(eye, prefix); return; }\n"],
+  ['vanish: delete the all-ends reasons', S, '    if (why !== 1 && why !== 4) { stopAll(eye, prefix); return; }\n', ''],
+  ['vanish: reason test inverted', S, 'if (why !== 1 && why !== 4) {', 'if (why === 1 || why === 4) {'],
+  ['vanish: DEAD ends all', S, 'if (why !== 1 && why !== 4) {', 'if (why !== 4) {'],
+  ['vanish: TRICKDEAD ends all', S, 'if (why !== 1 && why !== 4) {', 'if (why !== 1) {'],
+  ['vanish: other actors\' loops end', S, 'if (key.startsWith(prefix) && held.loop && !(why === 1 && held.pc)) {', 'if (held.loop && !(why === 1 && held.pc)) {'],
+  ['vanish: a run with its own end ends too', S, 'if (key.startsWith(prefix) && held.loop && !(why === 1 && held.pc)) {', 'if (key.startsWith(prefix) && !(why === 1 && held.pc)) {'],
+  ['vanish: a dead player loses its loops', S, 'if (key.startsWith(prefix) && held.loop && !(why === 1 && held.pc)) {', 'if (key.startsWith(prefix) && held.loop) {'],
+  ['vanish: a dead monster keeps its loops', S, 'held.loop && !(why === 1 && held.pc)) {', 'held.loop && !held.pc) {'],
+  ['vanish: TRICKDEAD keeps a player\'s loops', S, 'held.loop && !(why === 1 && held.pc)) {', 'held.loop && !(why === 1 || held.pc)) {'],
+  ['vanish: a dead player is any entity', S, 'held.loop && !(why === 1 && held.pc)) {', 'held.loop && !(why === 1)) {'],
+  ['vanish: count any stop', S, '      counts.stopped += eye.stop(held.token) > 0 ? 1 : 0; tokens.delete(key);\n    }\n  }', '      counts.stopped += 1; eye.stop(held.token); tokens.delete(key);\n    }\n  }'],
+  ['vanish: tokens kept', S, '      counts.stopped += eye.stop(held.token) > 0 ? 1 : 0; tokens.delete(key);\n    }\n  }', '      counts.stopped += eye.stop(held.token) > 0 ? 1 : 0;\n    }\n  }'],
   // place
   ['place: delete clear', S, 'if (item.clear) { stopAll(eye, null); return; }', ''],
-  ['place: delete actor stop', S, 'if (item.actor !== undefined && !item.cue) { stopAll(eye, `${item.actor}:`); return; }', ''],
+  ['place: delete actor stop', S, 'if (item.actor !== undefined && !item.cue) { vanish(eye, item.actor, item.why); return; }', ''],
   ['place: actor test inverted', S, 'if (item.actor !== undefined && !item.cue)', 'if (item.actor === undefined && !item.cue)'],
   ['place: delete sound', S, "if (cue.kind === 'sound') { eye.sound?.(cue.file, cue.actor, t); return; }", ''],
   ['place: sound test inverted', S, "if (cue.kind === 'sound') {", "if (cue.kind !== 'sound') {"],
   ['place: stop test inverted', S, "if (cue.op === 'stop') {", "if (cue.op !== 'stop') {"],
-  ['place: delete stop', S, 'if (token !== undefined) { counts.stopped += eye.stop(token) > 0 ? 1 : 0; tokens.delete(slot); }', ''],
-  ['place: stop token test inverted', S, 'if (token !== undefined) { counts.stopped', 'if (token === undefined) { counts.stopped'],
-  ['place: stopped token kept', S, 'counts.stopped += eye.stop(token) > 0 ? 1 : 0; tokens.delete(slot); }', 'counts.stopped += eye.stop(token) > 0 ? 1 : 0; }'],
+  ['place: delete stop', S, 'if (held !== undefined) { counts.stopped += eye.stop(held.token) > 0 ? 1 : 0; tokens.delete(slot); }', ''],
+  ['place: stop token test inverted', S, 'if (held !== undefined) { counts.stopped', 'if (held === undefined) { counts.stopped'],
+  ['place: stopped token kept', S, 'counts.stopped += eye.stop(held.token) > 0 ? 1 : 0; tokens.delete(slot); }', 'counts.stopped += eye.stop(held.token) > 0 ? 1 : 0; }'],
   ['place: stop keeps the record', S, 'if (owner?.cue?.held) delete owner.cue.held[cue.key];', ''],
   ['place: one-shot test inverted', S, 'if (cue.oneShot) {', 'if (!cue.oneShot) {'],
   ['place: one-shot delay ignored', S, 't + (cue.delayMs ?? 0)', 't'],
   ['place: one-shot always counted placed', S, 'if (count > 0) counts.placed++; else counts.unplaced++;', 'counts.placed++;'],
   ['place: one-shot count test inverted', S, 'if (count > 0) counts.placed++;', 'if (count <= 0) counts.placed++;'],
-  ['place: two of one key', S, 'if (old !== undefined) { eye.stop(old); tokens.delete(slot); }', ''],
-  ['place: old test inverted', S, 'if (old !== undefined) { eye.stop(old);', 'if (old === undefined) { eye.stop(old);'],
+  ['place: two of one key', S, 'if (old !== undefined) { eye.stop(old.token); tokens.delete(slot); }', ''],
+  ['place: old test inverted', S, 'if (old !== undefined) { eye.stop(old.token);', 'if (old === undefined) { eye.stop(old?.token);'],
   ['place: aura99 not persistent', S, "cue.persistent || cue.source === 'aura99' ?", 'cue.persistent ?'],
   ['place: persistent row not persistent', S, "cue.persistent || cue.source === 'aura99' ?", "cue.source === 'aura99' ?", 'EQUIVALENT: no drawn effect cue is persistent (every status loop is a named STR), see the proof case'],
   ['place: nothing persistent', S, "cue.persistent || cue.source === 'aura99' ? { persistent: true } : { until: OPEN_ENDED }", '{ until: OPEN_ENDED }'],
   ['place: open end bounded', S, 'const OPEN_ENDED = Number.MAX_SAFE_INTEGER;', 'const OPEN_ENDED = 5000;'],
-  ['place: token test dropped', S, 'if (placed?.token) { tokens.set(slot, placed.token); counts.placed++; } else counts.unplaced++;', 'tokens.set(slot, placed.token); counts.placed++;'],
-  ['place: token not kept', S, 'if (placed?.token) { tokens.set(slot, placed.token);', 'if (placed?.token) {'],
+  ['place: token test dropped', S, "if (placed?.token) { tokens.set(slot, { token: placed.token, loop: life.persistent === true, pc: item.pc }); counts.placed++; } else counts.unplaced++;", "tokens.set(slot, { token: placed?.token, loop: life.persistent === true, pc: item.pc }); counts.placed++;"],
+  ['place: token not kept', S, "if (placed?.token) { tokens.set(slot, { token: placed.token, loop: life.persistent === true, pc: item.pc });", 'if (placed?.token) {'],
+  ['place: every held effect a loop', S, 'loop: life.persistent === true, pc: item.pc }', 'loop: true, pc: item.pc }'],
+  ['place: no held effect a loop', S, 'loop: life.persistent === true, pc: item.pc }', 'loop: false, pc: item.pc }'],
+  ['place: loop test inverted', S, 'loop: life.persistent === true, pc: item.pc }', 'loop: life.persistent !== true, pc: item.pc }'],
+  ['place: every owner a player', S, 'loop: life.persistent === true, pc: item.pc }', 'loop: life.persistent === true, pc: true }'],
+  ['place: no owner a player', S, 'loop: life.persistent === true, pc: item.pc }', 'loop: life.persistent === true, pc: false }'],
+  // The review's rows (REVIEW 2894bee05 MAJOR-2, extra-mutation-table): every judgement of the context, the stop count and eye.sound.
+  ['X01 context: known always true', S, 'known: id => store.get(id) !== undefined', 'known: () => true'],
+  ['X01b context: known test inverted', S, 'known: id => store.get(id) !== undefined', 'known: id => store.get(id) === undefined'],
+  ['X02 context: attackSpeedOf never answers', S, 'attackSpeedOf: id => store.get(id)?.cue?.attackSpeed', 'attackSpeedOf: () => undefined'],
+  ['X03 context: selfId dropped', S, 'selfId: store.selfId,', 'selfId: null,'],
+  ['X04 context: selfLv dropped', S, 'selfLv: selfLv(), intravision', 'selfLv: null, intravision'],
+  ['X05 context: intravision always false', S, 'intravision: sight, assets', 'intravision: false, assets'],
+  ['X06 intravision starts on', S, 'lastLv, sight = false;', 'lastLv, sight = true;'],
+  ['X07 place: actor stop without cue test', S, 'if (item.actor !== undefined && !item.cue)', 'if (item.actor !== undefined)', 'EQUIVALENT: a queued cue item ({ cue, at, pc }) has no actor of its own, only an out item does; see the differential proof case'],
+  ['X08 place: replaced aura not stopped', S, 'if (old !== undefined) { eye.stop(old.token); tokens.delete(slot); }', 'if (old !== undefined) { tokens.delete(slot); }'],
+  ['X09 place: stop counts a no-op stop', S, 'if (held !== undefined) { counts.stopped += eye.stop(held.token) > 0 ? 1 : 0;', 'if (held !== undefined) { counts.stopped += eye.stop(held.token) >= 0 ? 1 : 0;'],
+  ['X10 place: one-shot 0 counted placed', S, 'if (count > 0) counts.placed++;', 'if (count >= 0) counts.placed++;'],
+  ['X11 drawMark: alpha test inverted', V, '    if (cue && cue.alpha !== 1) ctx.globalAlpha = before * cue.alpha;\n    ctx.drawImage(image, x - MARK', '    if (cue && cue.alpha === 1) ctx.globalAlpha = before * cue.alpha;\n    ctx.drawImage(image, x - MARK'],
+  ['X12 drawBody: alpha unguarded', V, '    if (cue && cue.alpha !== 1) ctx.globalAlpha = before * cue.alpha;\n    ctx.drawImage(source', '    if (cue.alpha !== 1) ctx.globalAlpha = before * cue.alpha;\n    ctx.drawImage(source'],
+  ['X13 eye: sound while hidden', EYE, 'if (st.opened && visible() && !st.destroyed) options.playEffect?.(file, tick', 'if (st.opened && !st.destroyed) options.playEffect?.(file, tick'],
+  ['X14 eye: sound after destroy', EYE, 'if (st.opened && visible() && !st.destroyed) options.playEffect?.(file, tick', 'if (st.opened && visible()) options.playEffect?.(file, tick', 'EQUIVALENT: destroy() runs finishClose(), so st.opened is false after it (odin-eye.js destroy); see the draw-life case "a destroyed eye plays no state sound for any argument"'],
+  ['X15 eye: sound kept when hidden', EYE, 'options.playEffect?.(file, tick, () => st.opened && visible(), view', 'options.playEffect?.(file, tick, () => st.opened, view'],
+  ['X16 link: states kept after drop', LINK, '    states?.release(eye()); // S16-B: what this lane placed ends with it\n    states = null;\n', '    states?.release(eye()); // S16-B: what this lane placed ends with it\n'],
   ["place: delete held record", S, "if (owner && life.persistent) (owner.cue.held ??= {})[cue.key] = cue;", ""],
   ["place: open-ended run recorded", S, "if (owner && life.persistent) (owner", "if (owner) (owner"],
   ["place: held record unguarded", S, "if (owner && life.persistent) (owner", "if (life.persistent) (owner"],
@@ -247,7 +289,7 @@ function hookFor(file, from, to) {
     syncBuiltinESMExports();`;
 }
 const GB = 1024 ** 3, MEMHOG_BYTES = 2 * GB, MIN_FREE_BYTES = 3 * GB, WATCH_MS = 1000, BLIND_READS = 5;
-const LIMIT_MS = { [DRAW]: 120000, [PERF]: 120000, [PAGE]: 240000 };
+const LIMIT_MS = { [DRAW]: 120000, [LIFE]: 120000, [PERF]: 120000, [PAGE]: 240000 };
 const FIRST_FAILURE = /^\s*(?:✖|not ok \d+ -) (.+?)(?: \(\d|$)/mu;
 function readRss(pid) {
   const [file, args] = process.platform === 'win32' ? ['tasklist', ['/FI', `PID eq ${pid}`, '/FO', 'CSV', '/NH']] : ['ps', ['-o', 'rss=', '-p', String(pid)]];
@@ -349,6 +391,56 @@ test('equivalence proof (public entry, every parameter incl. null / undefined): 
   }
   console.log(`EQUIVALENCE-PROOF events=${events} cues=${cues} scTypes=${scTypes.length} persistentDrawn=${bad.persistent.length} playOnce=${bad.playOnce.length}`);
   assert.deepEqual(bad, { persistent: [], playOnce: [] });
+});
+// X07 (EQUIVALENT): the lane's own entry (rift-core createTimeline + createSightStates), the real module and the X07 mutant side by side in
+// this process (both read from disk and changed in memory, nothing written), the same frames into both: every out reason 0..4 and null /
+// undefined, out ids held / unknown / 0 / null / undefined, with in / opt / sc / emo / act / an own level change / a base / an end in the
+// same frame and around it. Each pair must hand the eye the very same calls and end with the same diagnostics.
+async function loadStates(mutate) {
+  const url = dash(S), base = new URL('./', url).href;
+  let source = readFileSync(url, 'utf8').replaceAll("from './", `from '${base}`).replaceAll("import './", `import '${base}`);
+  if (mutate) source = mutate(source);
+  return import(`data:text/javascript,${encodeURIComponent(source)}`);
+}
+test('X07 differential proof (public entry, every out reason and id incl. null / undefined): the mutant hands the eye what the real one does', async () => {
+  const X07 = ['if (item.actor !== undefined && !item.cue)', 'if (item.actor !== undefined)'];
+  const real = await loadStates(), mutant = await loadStates(source => { assert.equal(source.split(X07[0]).length, 2); return source.replace(X07[0], X07[1]); });
+  const { createTimeline } = await import(new URL('../ops/ro-stack/dashboard/rift-viewer/rift-core.js', import.meta.url).href);
+  const fakeEye = () => { let token = 0; const calls = [];
+    return { calls, fxEra: () => 0, effect: (...args) => { calls.push(['effect', ...args]); return args[4] === undefined ? 1 : { count: 1, token: ++token }; },
+      stop: t => { calls.push(['stop', t]); return 1; }, sound: (...args) => { calls.push(['sound', ...args]); } }; };
+  const drive = (module, why, id, level) => {
+    const eye = fakeEye();
+    let lv = 50, ss = 0;
+    const states = module.createSightStates({ selfLv: () => lv }), tl = createTimeline({ delayMs: 0, states });
+    const unit = (uid, kd, extra = {}) => ({ e: 'in', at: 1000, id: uid, kd, cls: kd === 'mob' ? 1002 : 0, x: 100 + (uid % 7), y: 100, dir: 2, st: 0, spd: 150, opt: 0, lv: 99, src: 'sight', ...extra });
+    const frame = (k, rest) => tl.ingest({ v: 1, t: 'sight', cid: 9, aid: 3, epoch: 'e', k, ts: 1000, ...rest }, 1000);
+    const ev = (...list) => frame('ev', { ss: ++ss, ev: list.map(event => ({ at: 1000, ...event })) });
+    const tick = t => { tl.due(t); states.present(eye, t, tl.view(t)); };
+    frame('base', { ss: 0, map: 'prt_fild08', self: unit(10, 'pc') });
+    ev(unit(20, 'mob'), unit(30, 'pc'), unit(21, 'mob'), { e: 'opt', id: 20, body: 0, health: 1, effect: 1 }, { e: 'opt', id: 30, body: 0, health: 0, effect: 1 },
+      { e: 'sc', id: 21, type: 19, on: 1 });
+    tick(1100);
+    ev({ e: 'out', id, why }, { e: 'act', s: 20, t: 21, amo: 400, dmo: 300, dmg: 0, dmg2: 0, div: 1, ty: 0 }, unit(22, 'mob'), { e: 'emo', id: 21, emo: 3 },
+      { e: 'opt', id: 21, body: 2, health: 0, effect: 1 }, { e: 'out', id, why });
+    lv = level;
+    tick(1200);
+    ev({ e: 'out', id: 21, why }, unit(20, 'mob'));
+    tick(1300);
+    frame('end', { ss: ++ss, why: 'CLOSE' });
+    tick(1400);
+    return JSON.stringify([eye.calls, states.diagnostics()]);
+  };
+  let pairs = 0, calls = 0;
+  const differ = [];
+  for (const why of [0, 1, 2, 3, 4, null, undefined]) for (const id of [20, 30, 99, 0, null, undefined]) for (const level of [50, 99, null, undefined]) {
+    const a = drive(real, why, id, level), b = drive(mutant, why, id, level);
+    pairs++; calls += JSON.parse(a)[0].length;
+    if (a !== b) differ.push({ why, id, level });
+  }
+  console.log(`X07-DIFFERENTIAL-PROOF pairs=${pairs} eyeCalls=${calls} differences=${differ.length}`);
+  assert.ok(calls > pairs * 4, 'the scripts reached the eye');
+  assert.deepEqual(differ, []);
 });
 test('the verdict rules: only a failed case against an applied mutant is a kill', () => {
   const APPLIED = 'MUTANT_APPLIED', FAILED = `${APPLIED}\n✖ a case (1ms)`;

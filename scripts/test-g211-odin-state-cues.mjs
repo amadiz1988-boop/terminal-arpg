@@ -17,6 +17,8 @@ const HEALTH = { POISON: 1, CURSE: 2, SILENCE: 4, BLIND: 16 };
 const EFFECT = { SIGHT: 1, HIDE: 2, CLOAK: 4, INVISIBLE: 0x40, RUWACH: 0x2000, CHASEWALK: 0x4000 };
 const ALL_SCOPE = [...tables.fxScope, '202', '200', '201', '33', '215'];
 const widened = { ...tables, fxScope: ALL_SCOPE };
+// The scope gate (an id odin-fx-scope.json does not list is not drawn, it says why): the shipped scope with the given ids taken out.
+const without = (...ids) => ({ tables: { ...tables, fxScope: tables.fxScope.filter(id => !ids.map(String).includes(String(id))) } });
 
 const known = (extra = {}) => ({ ...initialState(), ...extra });
 const run = (event, prev = known(), context = {}) => stateCues(event, prev, context);
@@ -181,6 +183,8 @@ test('Sight and Ruwach: bit clear -> set starts, set -> clear stops, unchanged i
   assert.deepEqual(off.map(cue => [cue.op, cue.effectId, cue.draw]), [['stop', 22, true]]);
   const ruwach = of(opt({ effect: EFFECT.RUWACH }).cues, 'effect');
   assert.deepEqual(ruwach.map(cue => [cue.op, cue.effectId, cue.draw, cue.reason]), [['start', 33, true, undefined]], 'effect 33 is in odin-fx-scope.json (S16-B)');
+  const outside = of(opt({ effect: EFFECT.RUWACH }, undefined, without(33)).cues, 'effect');
+  assert.deepEqual(outside.map(cue => [cue.op, cue.effectId, cue.draw, cue.reason]), [['start', 33, false, 'not-in-scope']], 'effect 33 is not in odin-fx-scope.json');
   const both = of(opt({ effect: EFFECT.SIGHT | EFFECT.RUWACH }).cues, 'effect').map(cue => cue.effectId);
   assert.deepEqual(both, [22, 33]);
 });
@@ -268,6 +272,11 @@ test('sc spawn statuses: hiding, run, ting, c_marker (Entity.js:2063,2138,2154,2
   assert.deepEqual(one(SC.RUN, 0), [[444, true, true]]); // in scope since S16-B
   assert.deepEqual(one(SC.TING, 1), [[426, true, true]]); // in scope since S16-B
   assert.deepEqual(one(SC.TING, 0), [[426, true, true]], 'quake body plays for either state');
+  const outside = (type, on) => sc({ type, on }, undefined, without(215, 444, 426)).cues.map(cue => [cue.effectId, cue.draw, cue.oneShot]);
+  assert.deepEqual(outside(SC.HIDING, 0), [[215, false, true]], 'EF_SUMMONSLAVE 215 is not in scope');
+  assert.deepEqual(outside(SC.RUN, 0), [[444, false, true]]);
+  assert.deepEqual(outside(SC.TING, 1), [[426, false, true]]);
+  assert.deepEqual(outside(SC.TING, 0), [[426, false, true]], 'quake body plays for either state');
   assert.deepEqual(one(SC.C_MARKER, 1), [['ef_c_marker2', false, true]]);
   assert.deepEqual(one(SC.C_MARKER, 0), [], 'c_marker only on state 1');
   assert.equal(sc({ type: SC.HIDING }).cues[0].reason, undefined);
@@ -361,6 +370,8 @@ test('99 aura: default strength 1 plays only EF_LEVEL99_3 (202); 200 / 201 / 202
   assert.deepEqual([...tables.aura.normalEffects], [200, 201, 202]);
   const cues = run({ e: 'in', id: 7, opt: 0, lv: 99 }, null).cues;
   assert.deepEqual(cues.map(cue => [cue.effectId, cue.draw, cue.reason]), [[202, true, undefined]]);
+  const outside = run({ e: 'in', id: 7, opt: 0, lv: 99 }, null, without(200, 201, 202)).cues;
+  assert.deepEqual(outside.map(cue => [cue.effectId, cue.draw, cue.reason]), [[202, false, 'not-in-scope']], '200 / 201 / 202 outside odin-fx-scope: the plain table says why');
   const full = run({ e: 'in', id: 7, opt: 0, lv: 99 }, null, { tables: { ...widened, aura: { ...tables.aura, preference: 2 } } }).cues;
   assert.deepEqual(full.map(cue => cue.effectId), [200, 201, 202], 'strength 2 plays all three (:39 aura < 2 ? simple : normal)');
   const off = run({ e: 'in', id: 7, opt: 0, lv: 99 }, null, { tables: { ...widened, aura: { ...tables.aura, preference: 0 } } }).cues;

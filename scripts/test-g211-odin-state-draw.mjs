@@ -12,47 +12,12 @@ import { createTimeline } from '../ops/ro-stack/dashboard/rift-viewer/rift-core.
 import { createSightStates } from '../ops/ro-stack/dashboard/odin-sight-states.mjs';
 import { createOdinSightView } from '../ops/ro-stack/dashboard/odin-sight-view.mjs';
 import { mountFx } from './lib/odin-fx-fixture.mjs';
+import { effects, fakeEye, lane } from './lib/odin-state-lane.mjs';
 
 const T = globalThis.roOdinStateTables;
 const EFFECT = T.effect.bits, HEALTH = T.health.bits;
 const KYRIE = 19, OPEN_ENDED = Number.MAX_SAFE_INTEGER;
 
-// ---------- the lane, as odin-sight-link builds it (createTimeline({ states }), tick = due, view, present) ----------
-function lane({ selfLv = () => 50, eye = fakeEye() } = {}) {
-  let level = selfLv;
-  const states = createSightStates({ selfLv: () => level() });
-  const tl = createTimeline({ delayMs: 0, states });
-  let ss = 0, at = 1000;
-  const unit = (id, kd, extra = {}) => ({ e: 'in', at, id, kd, cls: kd === 'mob' ? 1002 : 0, x: 100 + (id % 7), y: 100, dir: 2, st: 0, spd: 150, opt: 0, lv: 7, src: 'sight', ...extra });
-  const frame = (k, rest) => tl.ingest({ v: 1, t: 'sight', cid: 9, aid: 3, epoch: 'e', k, ts: at, ...rest }, at);
-  const h = {
-    tl, states, eye, unit,
-    base(extra = {}) { ss = 0; frame('base', { ss: 0, map: 'prt_fild08', self: unit(10, 'pc', extra) }); },
-    ev(...ev) { frame('ev', { ss: ++ss, ev: ev.map(event => ({ at, ...event })) }); },
-    end() { frame('end', { ss: ++ss, why: 'CLOSE' }); },
-    // link.tick: the lane's due and view, then the states of this tick go to the eye
-    tick(t = at) { tl.due(t); const view = tl.view(t); states.present(eye, t, view); return view; },
-    cue: (id, t = at) => tl.view(t).entities.find(entity => entity.id === id)?.cue,
-    setLevel(fn) { level = fn; },
-    get at() { return at; }, set at(value) { at = value; },
-  };
-  return h;
-}
-function fakeEye() {
-  let era = 0, token = 0;
-  const calls = [];
-  return { calls, bump() { era++; },
-    fxEra: () => era,
-    effect(id, entity, tick, related, last) {
-      calls.push(['effect', id, entity, tick, last === undefined ? null : last]);
-      return last === undefined ? 1 : { count: 1, token: ++token };
-    },
-    stop(t) { calls.push(['stop', t]); return 1; },
-    sound(file, entity, tick) { calls.push(['sound', file, entity, tick]); },
-    of: kind => calls.filter(call => call[0] === kind),
-  };
-}
-const effects = (eye, id) => eye.of('effect').filter(call => call[1] === id);
 
 // ---------- the scene painter on a recording 2D context ----------
 const STAND = [[[0, 0, 40, 40, 20, 40], [40, 0, 40, 40, 20, 40]]]; // two stand frames per direction, 100 ms each
@@ -246,7 +211,7 @@ test('emotion: no emotion sprite on this canvas yet, so nothing is drawn and the
 });
 
 // ---------- life of what was placed ----------
-test('what an entity holds ends with it: out stops its aura, a base or an end frame stops all, a dropped lane releases (Entity.js onEntityVanish; MapRenderer.js:240)', () => {
+test('what an entity holds ends with it: out of sight stops its aura, a base or an end frame stops all, a dropped lane releases (Engine/MapEngine/Entity.js:352-353 OUTOFSIGHT EffectManager.remove(null, GID, null); MapRenderer.js:240)', () => {
   const h = lane();
   h.base(); h.ev(h.unit(20, 'mob', { lv: 99 }), h.unit(21, 'mob', { lv: 99 }));
   h.tick(10000);

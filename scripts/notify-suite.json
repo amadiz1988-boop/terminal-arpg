@@ -158,6 +158,7 @@
     "scripts/test-g211-odin-state-cues-legacy.mjs",
     "scripts/test-g211-odin-state-cues.mjs",
     "scripts/test-g211-odin-state-draw-browser.mjs",
+    "scripts/test-g211-odin-state-draw-life.mjs",
     "scripts/test-g211-odin-state-draw-mutations.mjs",
     "scripts/test-g211-odin-state-draw-perf.mjs",
     "scripts/test-g211-odin-state-draw.mjs",
