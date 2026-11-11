@@ -290,6 +290,51 @@ test('(r2-rows) one leaves and another comes between two frames: as many rows as
   assert.equal(after[1].identity, store.get(3));
   assert.deepEqual(before.map(row => row.id), [SELF, 2], 'the kept list still holds the frame it was');
 });
+// PR #618 review R1 (MAJOR-3 left over): the retired bodies count in "nobody came or went" too: a PC corpse stays for good (removeAt
+// Infinity), so a list that counted only the living would be rebuilt every frame for as long as one lies there.
+test('(r3-rows) a corpse and a body fading out, nobody coming or going: the same list every frame; a new one only when the fade ends', () => {
+  const store = createEntityStore();
+  store.base({ map: 'm', ts: 1000, self: unit(SELF, 'pc', 10, 10) });
+  store.apply({ e: 'in', at: 1000, ...unit(2, 'pc', 12, 10) });
+  store.apply({ e: 'in', at: 1000, ...unit(3, 'mob', 14, 10) });
+  store.apply({ e: 'out', at: 1000, id: 2, why: 1 });
+  store.apply({ e: 'out', at: 1000, id: 3, why: 0 });
+  const first = store.values(1100);
+  assert.deepEqual(first.map(row => [row.id, row.out]), [[SELF, undefined], [2, 1], [3, 0]]);
+  for (const at of [1200, 1500, 1900]) assert.equal(store.values(at), first, `${at}: a corpse and a fading body, nobody came or went: the same list`);
+  const faded = store.values(2100);
+  assert.notEqual(faded, first, 'the fade ended (someone went): a new list');
+  assert.deepEqual(faded.map(row => row.id), [SELF, 2], 'the PC corpse stays');
+  for (const at of [2200, 9000]) assert.equal(store.values(at), faded, `${at}: the corpse alone with the living: the same list`);
+});
+test('(r3-reset) a list a caller kept still holds the frame it was after a reset and after a new base', () => {
+  const store = createEntityStore();
+  store.base({ map: 'm', ts: 1000, self: unit(SELF, 'pc', 10, 10) });
+  store.apply({ e: 'in', at: 1000, ...unit(2, 'mob', 12, 10) });
+  const kept = store.values(1100);
+  store.reset();
+  assert.deepEqual(kept.map(row => row.id), [SELF, 2], 'reset: the kept list is untouched');
+  assert.deepEqual(store.values(1200), []);
+  store.base({ map: 'm', ts: 1300, self: unit(SELF, 'pc', 10, 10) });
+  store.apply({ e: 'in', at: 1300, ...unit(4, 'mob', 11, 10) });
+  const keptToo = store.values(1300);
+  store.base({ map: 'n', ts: 1400, self: unit(SELF, 'pc', 20, 20) });
+  assert.deepEqual(store.values(1400).map(row => row.id), [SELF]);
+  assert.deepEqual([kept.map(row => row.id), keptToo.map(row => row.id)], [[SELF, 2], [SELF, 4]], 'a new base: both kept lists untouched');
+});
+// Legacy's frame runs with its globals there: EntityManager and Session.Entity (Renderer/EntityManager.js, Main.js:44-54); a callback an
+// entity's animations run that frame (EntityAnimations.js:46-55) reads them. The store's frame binds its own for the length of the frame.
+test('(r3-frame-bound) a frame\'s animation callbacks see the store\'s entities and hero as Legacy\'s EntityManager and Session.Entity', async () => {
+  const { EntityManager, Session } = await import('../ops/ro-stack/dashboard/odin-rbl-adapter.mjs');
+  const store = createEntityStore();
+  store.base({ map: 'm', ts: 1000, self: unit(SELF, 'pc', 10, 10) });
+  store.apply({ e: 'in', at: 1000, ...unit(2, 'mob', 12, 10) });
+  const seen = [];
+  store.get(2).animations.add(() => { seen.push([EntityManager.get(2), EntityManager.get(SELF), Session.Entity]); return true; });
+  store.values(1100);
+  assert.deepEqual(seen, [[store.get(2), store.get(SELF), store.get(SELF)]], 'one frame, inside the store\'s binding');
+  assert.deepEqual([EntityManager.get(2), Session.Entity], [null, null], 'nothing held once the frame returns');
+});
 
 // MAJOR-2 measured (scripts/fixtures/odin-store-values-alloc.mjs, the review's tools/values-alloc.mjs method: values alone, a young space no
 // window fills, every frame's list kept). Main 7506707a at 50 entities: 30350 B allocated per frame (default), 34660 (--max-opt=1), 14370

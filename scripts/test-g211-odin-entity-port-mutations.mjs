@@ -214,6 +214,12 @@ export const MUTANTS = [
   ['r2.values.rows-retired', E, '    active.forEach(rowOf);\n    retired.forEach(rowOf);', '    active.forEach(rowOf);', 'QPSV'],
   ['r2.values.expire', E, '    retired.forEach(expire);\n', '', 'QPSV'],
   ['r2.values.at', E, '    rowAt = at;\n', '', 'QPSV'],
+  // PR #618 review R1 (MAJOR-3 left over): the sub-conditions of rowSame each on their own, the reset's list and the frame's binding.
+  ['r3.values.same-noretired', E, 'rowSame = list.length === active.size + retired.size;', 'rowSame = list.length === active.size;', 'QP'],
+  ['r3.values.same-noactive', E, 'rowSame = list.length === active.size + retired.size;', 'rowSame = list.length === retired.size;', 'QP'],
+  ['r3.values.same-ne', E, 'rowSame = list.length === active.size + retired.size;', 'rowSame = list.length !== active.size + retired.size;', 'QP'],
+  ['r3.reset.list-truncate', E, 'steppedAt = null; list = [];', 'steppedAt = null; list.length = 0;', 'QP'],
+  ['r3.step.frameAll-bare', E, '    legacy(frameAll);\n', '    frameAll();\n', 'QP'],
   ['r2.expire.boundary', E, 'if (entity.removeAt > rowAt) return;', 'if (entity.removeAt >= rowAt) return;', 'QPSV'],
   ['r2.expire.reused-gid', E, '    if (active.get(entity.id) === entity) active.delete(entity.id);\n', '    active.delete(entity.id);\n', 'QPSV'],
   ['r2.expire.retired', E, '    retired.delete(entity);\n  }\n  function listed', '  }\n  function listed', 'QPSV'],
@@ -375,23 +381,46 @@ function run(command, args, env) {
     child.stdout.on('data', chunk => { output += chunk; });
     child.stderr.on('data', chunk => { output += chunk; });
     const timer = setTimeout(() => { child.kill(); output += '\nTIMEOUT'; }, 240000);
-    child.on('close', status => { clearTimeout(timer); resolve({ status, output }); });
+    child.on('close', status => { clearTimeout(timer); resolve({ status, output: plain(output) }); });
   });
 }
+// CI's runner colours vitest's summary (`Tests \x1b[22m \x1b[1m\x1b[31m3 failed`, PR #618 review R1 MAJOR-5): read the text without colour.
+// eslint-disable-next-line no-control-regex
+export const plain = output => output.replace(/\x1b\[[0-9;]*m/g, '');
 async function suite(key, [, file, from, to]) {
-  const env = { ...process.env, NODE_OPTIONS: '--max-old-space-size=1024' };
+  const env = { ...process.env, NODE_OPTIONS: '--max-old-space-size=1024', NO_COLOR: '1' };
   delete env.NODE_TEST_CONTEXT;
+  delete env.FORCE_COLOR;
   if (key === 'H') return run('npx', ['vitest', 'run', SUITES.H], { ...env, ODIN_P1_EYE_MUTANT: JSON.stringify([file, from, to]) });
   return run(process.execPath, ['--import', HOOK, SUITES[key]], { ...env, ODIN_P1_MUTANT: JSON.stringify([file, from, to]) });
 }
+// A suite's own per-test failure: vitest's summary, node:test's not ok / ✖.
+const testFailed = (output, key) => (key === 'H' ? /Tests\s+\d+ failed/.test(plain(output)) : /^\s*(?:not ok \d+|✖ )/m.test(plain(output)));
 // Killed: a public-entry test failed (an assertion, or the code under test threw); never a tool error, a syntax error or a timeout.
-const killedBy = ({ status, output }, key) => status !== 0 && !/MUTATION_TOOL_ERROR|TIMEOUT|SyntaxError/.test(output) &&
-  (key === 'H' ? /Tests\s+\d+ failed/.test(output) : /^\s*(?:not ok \d+|✖ )/m.test(output));
+const killedBy = ({ status, output }, key) => status !== 0 && !/MUTATION_TOOL_ERROR|TIMEOUT|SyntaxError/.test(output) && testFailed(output, key);
+// KILLED, PASSED (the suite stayed green), or INVALID: vitest exited non-zero with no failed test to show for it (it never ran the cases),
+// which says nothing about the mutant either way.
+export function verdict(result, key) {
+  if (killedBy(result, key)) return 'KILLED';
+  if (key === 'H' && result.status !== 0) return 'INVALID';
+  return 'PASSED';
+}
 
 describe('G8L-211 P1 mutants', { concurrency: 2 }, () => {
   test('every mutant names its own file and suites', () => {
     assert.equal(new Set(MUTANTS.map(m => m[0])).size, MUTANTS.length);
     for (const m of MUTANTS) assert.ok(m[4].length > 0 && m[4].split('').every(k => k in SUITES), m[0]);
+  });
+  // PR #618 review R1 MAJOR-5: CI's lane a judged 12 eye rows SURVIVED (H:1) on a summary it could not read through the colour codes.
+  test('the verdict reads vitest\'s summary with or without colour, and calls a non-zero vitest with no failed test INVALID', () => {
+    const coloured = ' \x1b[2m Test Files \x1b[22m \x1b[1m\x1b[31m1 failed\x1b[39m\x1b[22m\x1b[90m (1)\x1b[39m\n\x1b[2m      Tests \x1b[22m \x1b[1m\x1b[31m3 failed\x1b[39m\x1b[22m\x1b[2m | \x1b[22m\x1b[1m\x1b[32m1 passed\x1b[39m\x1b[22m\x1b[90m (4)\x1b[39m\n';
+    assert.equal(verdict({ status: 1, output: coloured }, 'H'), 'KILLED');
+    assert.equal(verdict({ status: 1, output: plain(coloured) }, 'H'), 'KILLED');
+    assert.equal(verdict({ status: 1, output: 'Error: [vitest-pool]: Timeout starting forks runner.\n' }, 'H'), 'INVALID');
+    assert.equal(verdict({ status: 1, output: `${coloured}MUTATION_TOOL_ERROR anchor not unique` }, 'H'), 'INVALID');
+    assert.equal(verdict({ status: 0, output: '      Tests  4 passed (4)\n' }, 'H'), 'PASSED');
+    assert.equal(verdict({ status: 1, output: '\x1b[31m✖ a case\x1b[39m\n' }, 'P'), 'KILLED');
+    assert.equal(verdict({ status: 1, output: 'TIMEOUT' }, 'P'), 'PASSED');
   });
   test('every equivalent mutant is out of the run and still names one place in this head', async () => {
     const { readFile } = await import('node:fs/promises');
@@ -406,15 +435,22 @@ describe('G8L-211 P1 mutants', { concurrency: 2 }, () => {
     if (only && !only.test(mutant[0])) continue;
     test(`mutant ${mutant[0]} is killed`, { timeout: 600000 }, async () => {
       const results = [];
+      let last = null;
       for (const key of mutant[4].split('')) {
         const result = await suite(key, mutant);
         if (key !== 'H') assert.match(result.output, /MUTATION_APPLIED/, `${mutant[0]}: not applied\n${result.output.slice(-2000)}`);
         assert.doesNotMatch(result.output, /MUTATION_TOOL_ERROR/, result.output.slice(-2000));
         results.push(`${key}:${result.status}`);
-        if (killedBy(result, key)) { console.log(`MUTANT ${mutant[0]} KILLED by ${SUITES[key]} (rc=${result.status})`); return; }
+        const outcome = verdict(result, key);
+        if (outcome === 'KILLED') { console.log(`MUTANT ${mutant[0]} KILLED by ${SUITES[key]} (rc=${result.status})`); return; }
+        if (outcome === 'INVALID') {
+          console.log(`MUTANT ${mutant[0]} INVALID (${results.join(' ')})`);
+          assert.fail(`${mutant[0]} INVALID: ${SUITES[key]} exited ${result.status} with no failed test\n${result.output.slice(-2000)}`);
+        }
+        last = result;
       }
       console.log(`MUTANT ${mutant[0]} SURVIVED (${results.join(' ')})`);
-      assert.fail(`${mutant[0]} survived ${results.join(' ')}`);
+      assert.fail(`${mutant[0]} survived ${results.join(' ')}\n${last?.output.slice(-2000) ?? ''}`);
     });
   }
 });

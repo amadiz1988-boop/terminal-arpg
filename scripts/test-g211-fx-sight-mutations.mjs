@@ -16,7 +16,9 @@ const REPO = fileURLToPath(new URL('../', import.meta.url));
 const SUITES = ['scripts/test-g211-fx-sight-eye.mjs', 'scripts/test-g211-damage-eye.mjs'];
 const KILLERS_FILE = new URL('./lib/odin-fx-sight-killers.json', import.meta.url);
 const dash = name => new URL(`../ops/ro-stack/dashboard/${name}`, import.meta.url);
-const DASHBOARD_INPUTS = ['odin-eye-damage.js', 'odin-eye.js', 'odin-ground.js', 'odin-entities.js', 'rift-viewer/rift-core.js', 'damage-fx-view.mjs', 'damage-fx.mjs', 'odin-fx-engine.mjs', 'odin-fx-gl.mjs', 'odin-fx-data.generated.js', 'odin-eye-post.js', 'odin-eye-text.js', 'combat-timeline.mjs', 'player-combat-event.mjs', 'command-outcome.mjs', 'reason-text.generated.mjs'];
+const DASHBOARD_INPUTS = ['odin-eye-damage.js', 'odin-eye.js', 'odin-ground.js', 'odin-entities.js', 'rift-viewer/rift-core.js', 'damage-fx-view.mjs', 'damage-fx.mjs', 'odin-fx-engine.mjs', 'odin-fx-gl.mjs', 'odin-fx-data.generated.js', 'odin-eye-post.js', 'odin-eye-text.js', 'combat-timeline.mjs', 'player-combat-event.mjs', 'command-outcome.mjs', 'reason-text.generated.mjs',
+  // G8L-211 P1 (#618): odin-entities.js loads the roBrowserLegacy port.
+  'odin-rbl-adapter.mjs', ...['excerpts.js', 'Renderer/Entity/EntityAction.js', 'Renderer/Entity/EntityAnimations.js', 'Renderer/Entity/EntityWalk.js', 'Utils/PathFinding.js'].map(file => `vendor/robrowser-legacy/${file}`)];
 // What the table's verdict depends on; the control below checks this list against what the suites really load.
 export const INPUTS = [
   'package-lock.json',
