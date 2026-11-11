@@ -72,8 +72,8 @@ const NODE_MUTANTS = [
   ["close: forgets nothing","odin-sight-view.mjs","      forget();\n",""],
   ['close: shadow kept', VIEW, `shadow = null; mark = null;`, `mark = null;`],
   // store
-  ['walking: always', STORE, `walking: entity.action === entity.ACTION.WALK && entity.walk.total > 0, walked`, `walking: true, walked`],
-  ['walking: never', STORE, `walking: entity.action === entity.ACTION.WALK && entity.walk.total > 0, walked`, `walking: false, walked`],
+  ['walking: always', STORE, `walking: entity.action === entity.ACTION.WALK, walked`, `walking: true, walked`],
+  ['walking: never', STORE, `walking: entity.action === entity.ACTION.WALK, walked`, `walking: false, walked`],
   // combat view
   ['view: world never drawn', COMBAT, `    if(view) {\n      sightStage.pxPerCell`, `    if(false) {\n      sightStage.pxPerCell`],
   ['view: player has no own shadow', COMBAT, `sightStage.heroShadow=hero?.ready?.()===true`, `sightStage.heroShadow=false`],

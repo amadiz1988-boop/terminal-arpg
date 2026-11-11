@@ -109,7 +109,7 @@ export const MUTANTS = [
   ['store.actionName.death', E, "    if (entity.deathAt !== undefined && at >= entity.deathAt) return 'die';\n", '', 'PFSVDW'],
   ['store.actionName.sit', E, "entity.action === entity.ACTION.SIT ? 'sit' : 'idle'", "'idle'", 'PFSVDW'],
   ['store.actionName.die', E, "return entity.action === entity.ACTION.DIE ? 'die' :", 'return', 'PFSVDW'],
-  ['store.values.walking', E, 'walking: entity.action === entity.ACTION.WALK && entity.walk.total > 0', 'walking: entity.action === entity.ACTION.WALK', 'PFSVDW'],
+  ['store.values.walking', E, 'walking: entity.action === entity.ACTION.WALK,', 'walking: entity.action === entity.ACTION.WALK && entity.walk.total > 0,', 'PFSVDW'],
   ['store.values.standAt', E, 'standAt: at - (now - entity.animation.tick),', 'standAt: at,', 'PFSVDW'],
   ['store.legacy.cells', E, 'withStore(active, active.get(selfId) ?? null, gat, fn, pkt)', 'withStore(active, active.get(selfId) ?? null, null, fn, pkt)', 'PFSVDW'],
   ['store.legacy.self', E, 'withStore(active, active.get(selfId) ?? null, gat, fn, pkt)', 'withStore(active, null, gat, fn, pkt)', 'PFSVDW'],

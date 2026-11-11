@@ -377,6 +377,61 @@ test('(p13) a mv beyond Legacy MAX_WALKPATH: what Legacy does, frame by frame (t
   assert.deepEqual([w.log.at(-1).ours.x, w.log.at(-1).ours.action], [10, 0], 'Legacy stands: no path, no line');
 });
 
+test('(p13) mid-walk, a mv with no path keeps Legacy\'s WALK on an empty route (EntityWalk.js:359 resetRoute, :478 WALK only on a path): walking is its action', () => {
+  const w = world();
+  w.base(unit(SELF, 'pc', 10, 10));
+  w.event({ e: 'mv', at: 1100, id: SELF, fx: 10, fy: 10, tx: 14, ty: 10, t0: 1100 });
+  frames(w, 1100, 1300);
+  w.event({ e: 'mv', at: 1350, id: SELF, fx: 11, fy: 10, tx: 60, ty: 10, t0: 1350 });
+  let stuck = 0;
+  for (let at = 1350; at <= 2000; at += 50) {
+    const ours = w.frame(at).find(v => v.id === SELF), theirs = w.L.EntityManager.get(SELF);
+    assert.equal(ours.walking, theirs.action === theirs.ACTION.WALK, `walking at ${at}`);
+    if (theirs.action === theirs.ACTION.WALK && theirs.walk.total === 0) stuck++;
+  }
+  assert.ok(stuck > 0, 'Legacy is in WALK with no route');
+});
+
+test('(p14) an in, walking or standing, hands Legacy its speed as it is, 0 too (set() speed, excerpts.js:44; only an mv speed is filtered, N5-a)', () => {
+  const w = world();
+  w.base(unit(SELF, 'pc', 10, 10));
+  w.event({ e: 'in', at: 1100, ...unit(2, 'mob', 20, 10, { spd: 0, w: { tx: 24, ty: 10, t0: 1100 } }) });
+  w.event({ e: 'in', at: 1100, ...unit(3, 'mob', 30, 10, { spd: 0 }) });
+  frames(w, 1100, 1300);
+  assert.deepEqual([w.store.get(2).walk.speed, w.store.get(3).walk.speed], [0, 0]);
+});
+
+test('(p15) the store\'s own record of an in: a new kind on an id is a new body, its look is its own copy, walkFrom is a walking in\'s at', () => {
+  const store = createEntityStore();
+  store.base({ map: 'prontera', ts: 1000, self: unit(SELF, 'pc', 10, 10) });
+  store.apply({ e: 'in', at: 1100, ...unit(5, 'mob', 12, 10) });
+  const mob = store.get(5);
+  store.apply({ e: 'in', at: 1200, ...unit(5, 'pc', 12, 10, { cls: 1002 }) });
+  assert.notEqual(store.get(5), mob, 'kind alone changed: a new body');
+  const look = Array.from({ length: 12 }, (_, i) => i);
+  store.apply({ e: 'in', at: 1300, ...unit(6, 'pc', 14, 10, { look }) });
+  look[0] = 99;
+  assert.equal(store.get(6).look[0], 0, 'the in\'s array is not kept');
+  store.apply({ e: 'in', at: 1400, ...unit(6, 'pc', 14, 10) });
+  assert.deepEqual(store.get(6).look, Array.from({ length: 12 }, (_, i) => i), 'an in without a look keeps the one it had');
+  store.apply({ e: 'in', at: 1500, ...unit(7, 'mob', 16, 10, { w: { tx: 18, ty: 10, t0: 1500 } }) });
+  assert.deepEqual([store.get(7).walkFrom, store.get(6).walkFrom], [1500, null]);
+});
+
+test('(p16) setTime with a clock that is not a number keeps the offset it had: the walk is where it would be without the call', () => {
+  const run = extra => {
+    const store = createEntityStore();
+    store.base({ map: 'prontera', ts: 1000, self: unit(SELF, 'pc', 10, 10) });
+    store.setTime(1500, 1000);
+    if (extra) { store.setTime(NaN, 1000); store.setTime(1500, Infinity); }
+    store.apply({ e: 'mv', at: 1100, id: SELF, fx: 10, fy: 10, tx: 14, ty: 10, t0: 1100 });
+    return [1200, 1400, 1600].map(at => store.values(at).find(v => v.id === SELF).x);
+  };
+  const plain = run(false);
+  assert.ok(plain.every(Number.isFinite) && plain[2] > 10);
+  assert.deepEqual(run(true), plain);
+});
+
 test('(c1) a path Legacy search does find is Legacy\'s, never the straight line', async () => {
   const cells = createOdinMapCells({ fetch: fileFetch });
   cells.focus('prt_fild08', 125, 80);

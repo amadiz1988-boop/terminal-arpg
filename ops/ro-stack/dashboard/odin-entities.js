@@ -288,7 +288,7 @@ export function createEntityStore({ cells = null } = {}) {
     step(at);
     const now = clockNow();
     return [...active.values(), ...retired].map(entity => ({ ...entity, x: entity.position[0], y: entity.position[1],
-      walking: entity.action === entity.ACTION.WALK && entity.walk.total > 0, walked: entity.walk.dist,
+      walking: entity.action === entity.ACTION.WALK, walked: entity.walk.dist,
       standAt: at - (now - entity.animation.tick),
       identity: entity,
       action: actionName(entity, at),
