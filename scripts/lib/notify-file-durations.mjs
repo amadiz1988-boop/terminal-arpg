@@ -152,3 +152,19 @@ export function buildFileNameIndex(entries) {
   };
   return {assign};
 }
+
+const VITEST_STEP = 'npmtest（npm test）';
+
+export function vitestShardWallsFromJobs(jobs) {
+  const found = {};
+  for (const job of jobs ?? []) {
+    const shard = /^test \(([^,]+), ([^,]+), ([^)]+)\)$/.exec(String(job?.name ?? ''))?.[3];
+    if (shard !== '1/2' && shard !== '2/2') continue;
+    const step = (job.steps ?? []).find(item => item?.name === VITEST_STEP && item.conclusion === 'success');
+    const start = Date.parse(step?.started_at);
+    const end = Date.parse(step?.completed_at);
+    if (!Number.isFinite(start) || !Number.isFinite(end) || end < start) continue;
+    found[shard] = (end - start) / 1000;
+  }
+  return typeof found['1/2'] === 'number' && typeof found['2/2'] === 'number' ? found : null;
+}

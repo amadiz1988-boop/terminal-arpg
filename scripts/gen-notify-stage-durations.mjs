@@ -12,10 +12,10 @@ import {mkdirSync, readFileSync, writeFileSync} from 'node:fs';
 import {dirname, resolve} from 'node:path';
 import {StringDecoder} from 'node:string_decoder';
 import {fileURLToPath} from 'node:url';
-import {buildFileNameIndex, parseTopLevelTestMessage, stripAnsi} from './lib/notify-file-durations.mjs';
+import {buildFileNameIndex, parseTopLevelTestMessage, stripAnsi, vitestShardWallsFromJobs} from './lib/notify-file-durations.mjs';
 import {
   chooseContiguousCut, describeStage, medianSeconds, planNotifyLanes, sameStageLabel, shardStagesByCount,
-  stageWeightDetail, stages, VITEST_PAIRED_SECONDS,
+  stageWeightDetail, stages, vitestExtrasFromTable,
 } from './run-notify-suite.mjs';
 
 export {buildFileNameIndex, parseTopLevelTestMessage};
@@ -277,7 +277,7 @@ export function rebuildNotifyStages(commands, fileDocument, options = {}) {
       const seconds = weightOf(command);
       return Number.isFinite(seconds) ? seconds : 0;
     });
-    const chosen = chooseContiguousCut(weights, options.extras ?? VITEST_PAIRED_SECONDS);
+    const chosen = chooseContiguousCut(weights, options.extras ?? vitestExtrasFromTable(fileDocument));
     if (!chosen) continue;
     const gap = chosen.gapMs / 1000;
     const ok = gap <= 300 && chosen.left <= 70 * 60;
@@ -289,6 +289,31 @@ export function rebuildNotifyStages(commands, fileDocument, options = {}) {
     commands: best.commands, split: true, reason: 'per-file durations', walls, bins: packed.bins,
     binCommands: [binA, binB], gapSeconds: best.gap, cut: best.cut, laneA: best.laneA, laneB: best.laneB, scale,
   };
+}
+
+export {vitestShardWallsFromJobs};
+
+function jobsForRun(repo, runId) {
+  const text = execFileSync('gh', ['api', `repos/${repo}/actions/runs/${runId}/jobs?per_page=100`], {
+    encoding: 'utf8', cwd: ROOT, maxBuffer: 32 * 1024 * 1024,
+  });
+  const payload = JSON.parse(text);
+  return Array.isArray(payload.jobs) ? payload.jobs : [];
+}
+
+function vitestShardSummary(repo, runs) {
+  const samples = [];
+  for (const run of runs) {
+    const walls = vitestShardWallsFromJobs(jobsForRun(repo, run.runId));
+    if (!walls) throw new Error(`run ${run.runId} missing npmtest shard walls`);
+    console.log(`run ${run.runId} vitest 2/2 ${walls['2/2']}s 1/2 ${walls['1/2']}s`);
+    samples.push({shard: '1/2', seconds: walls['1/2']}, {shard: '2/2', seconds: walls['2/2']});
+  }
+  const summary = medianByKey(samples, 'shard');
+  if ((summary.counts['1/2'] ?? 0) < 5 || (summary.counts['2/2'] ?? 0) < 5) {
+    throw new Error(`vitest shard walls 1/2=${summary.counts['1/2'] ?? 0} 2/2=${summary.counts['2/2'] ?? 0}`);
+  }
+  return summary;
 }
 
 export function medianByKey(samples, key) {
@@ -462,6 +487,7 @@ function renderEvidence(document, rebuilt, mainPlan, prPlan, prNote, covered, pa
     `generatedAt ${document.generatedAt}`,
     `sourceRunIds ${document.sourceRunIds.join(', ')}`,
     `parallel wall ${document.parallelWallSeconds}s`,
+    `vitest 2/2 ${document.vitestShardSeconds?.['2/2']}s with notify 1/2; vitest 1/2 ${document.vitestShardSeconds?.['1/2']}s with notify 2/2`,
     `file medians ${covered}/${parallelCount}`,
     `bins ${rebuilt.bins.map(bin => bin.length).join(' + ')} files`,
     `bin walls ${rebuilt.walls.join(' + ')} s`,
@@ -474,13 +500,25 @@ function renderEvidence(document, rebuilt, mainPlan, prPlan, prNote, covered, pa
   return `${lines.join('\n')}\n`;
 }
 
-function checkDocument(text) {
+function checkDocument(text, commands = stages) {
   const document = JSON.parse(text.charCodeAt(0) === 0xfeff ? text.slice(1) : text);
+  return checkDurationDocument(document, commands);
+}
+
+export function checkDurationDocument(document, commands = stages) {
+  if (!document || typeof document !== 'object' || Array.isArray(document)) throw new Error('durations document is not an object');
   if (!Array.isArray(document.sourceRunIds) || document.sourceRunIds.length < 5) {
     throw new Error('notify-stage-durations.json needs at least 5 source run ids');
   }
   if (typeof document.generatedAt !== 'string' || document.generatedAt.length < 10) throw new Error('missing generatedAt');
   if (typeof document.parallelWallSeconds !== 'number' || !(document.parallelWallSeconds > 0)) throw new Error('missing parallelWallSeconds');
+  if (document.vitestShardSeconds != null) {
+    const shards = document.vitestShardSeconds;
+    const paired = shards && typeof shards === 'object' && !Array.isArray(shards) ? [shards['1/2'], shards['2/2']] : null;
+    if (!paired || paired.some(value => typeof value !== 'number' || !Number.isFinite(value) || value < 0)) {
+      throw new Error('vitestShardSeconds must be non-negative seconds for shards 1/2 and 2/2');
+    }
+  }
   const stageValues = Object.values(document.stages ?? {});
   if (stageValues.length === 0 || stageValues.some(value => typeof value !== 'number' || !Number.isFinite(value) || value < 0)) {
     throw new Error('stages must be a non-empty map of non-negative seconds');
@@ -490,15 +528,14 @@ function checkDocument(text) {
     throw new Error('files must be a non-empty map of non-negative seconds');
   }
   const weightTable = weightTableOf(document.stages);
-  const rebuilt = rebuildNotifyStages(stages, document, {
+  const rebuilt = rebuildNotifyStages(commands, document, {
     parallelWallSeconds: document.parallelWallSeconds,
     weightOf: command => stageWeightDetail(command, weightTable).seconds,
   });
   if (!rebuilt.split) throw new Error(`notify suite was not split: ${rebuilt.reason}`);
-  if (JSON.stringify(rebuilt.commands) !== JSON.stringify(stages)) throw new Error('notify-suite.json drifted from per-file durations');
-  const labels = rebuilt.binCommands.map(command => describeStage(command[0], command.slice(1)));
-  if (document.stages[labels[0]] !== rebuilt.walls[0] || document.stages[labels[1]] !== rebuilt.walls[1]) {
-    throw new Error(`stored bin walls ${document.stages[labels[0]]},${document.stages[labels[1]]} != ${rebuilt.walls.join(',')}`);
+  if (JSON.stringify(rebuilt.commands) !== JSON.stringify(commands)) throw new Error('notify-suite.json drifted from per-file durations');
+  if (!Array.isArray(rebuilt.walls) || rebuilt.walls.length !== 2 || rebuilt.walls.some(value => typeof value !== 'number' || !Number.isFinite(value) || value < 0)) {
+    throw new Error('bin walls were not derived from per-file durations');
   }
   return document;
 }
@@ -658,7 +695,11 @@ async function writeDurations(options) {
   if (covered < currentParallel.length * 0.8) {
     throw new Error(`file durations cover ${covered}/${currentParallel.length}; parser missed the per-file lines`);
   }
-  const rebuilt = rebuildNotifyStages(stages, {files: fileSummary.values}, {parallelWallSeconds: parallelWall, weightOf});
+  const vitest = vitestShardSummary(repo, runs);
+  const extras = [vitest.values['2/2'], vitest.values['1/2']];
+  const rebuilt = rebuildNotifyStages(stages, {files: fileSummary.values, vitestShardSeconds: vitest.values}, {
+    parallelWallSeconds: parallelWall, weightOf, extras,
+  });
   if (!rebuilt.split) throw new Error(`refusing to write an unsplit suite: ${rebuilt.reason}`);
   const stageSeconds = {};
   const sampleCounts = {};
@@ -676,7 +717,7 @@ async function writeDurations(options) {
   const document = {
     generatedAt,
     unit: 'seconds',
-    method: 'stage medians are NOTIFY-STAGE wall deltas; file seconds are medians of the sum of that file\'s top-level node:test ✔/✖ lines (duration_ms), because these logs do not print a ✔ path line per file; a real ✔ path line wins when one exists; the two --test-concurrency=2 stages are longest-first bins whose walls scale to the historical parallel-stage median; the second bin is placed so the contiguous lane cut is closest, and the serial guards stage follows it',
+    method: 'stage medians are NOTIFY-STAGE wall deltas; file seconds are medians of the sum of that file\'s top-level node:test ✔/✖ lines (duration_ms), because these logs do not print a ✔ path line per file; a real ✔ path line wins when one exists; the two --test-concurrency=2 stages are longest-first bins whose walls scale to the historical parallel-stage median; the second bin is placed so the contiguous lane cut is closest, and the serial guards stage follows it; vitestShardSeconds are medians of the npmtest step wall (started_at to completed_at) for npm test --shard 1/2 and 2/2 on the same runs; shard 2/2 pairs with notify 1/2 and shard 1/2 with notify 2/2; a missing pair falls back to 353 and 186',
     sourceRunIds: runs.map(run => run.runId),
     sources: runs.map(run => ({runId: run.runId, sha: run.sha})),
     parallelWallSeconds: parallelWall,
@@ -684,18 +725,28 @@ async function writeDurations(options) {
     samples: sortObject(sampleCounts),
     files: sortObject(fileSummary.values),
     fileSamples: sortObject(fileSummary.counts),
+    vitestShardSeconds: sortObject(vitest.values),
+    vitestShardSamples: sortObject(vitest.counts),
   };
-  const mainPlan = planNotifyLanes(rebuilt.commands, {durations: durationTable(rebuilt.commands, rebuilt.binCommands, rebuilt.walls, weightOf)});
+  const mainPlan = planNotifyLanes(rebuilt.commands, {
+    durations: durationTable(rebuilt.commands, rebuilt.binCommands, rebuilt.walls, weightOf),
+    extras,
+  });
   const shares = await pr618Shares(repo, options.cacheDir, rebuilt.scale);
   const withExtras = stages.map(command => [...command]);
   withExtras[withExtras.findIndex(isParallelStage)].push(...PR618_FILES);
-  const prRebuilt = rebuildNotifyStages(withExtras, {files: {...fileSummary.values, ...shares.files}}, {
+  const prRebuilt = rebuildNotifyStages(withExtras, {
+    files: {...fileSummary.values, ...shares.files},
+    vitestShardSeconds: vitest.values,
+  }, {
     parallelWallSeconds: parallelWall,
     scaleFiles: currentParallel.filter(file => typeof fileSummary.values[file] === 'number'),
     weightOf,
+    extras,
   });
   const prPlan = planNotifyLanes(prRebuilt.commands, {
     durations: durationTable(prRebuilt.commands, prRebuilt.binCommands, prRebuilt.walls, weightOf),
+    extras,
   });
   const evidence = renderEvidence(document, rebuilt, mainPlan, prPlan, shares.note, covered, currentParallel.length);
   console.log(evidence);

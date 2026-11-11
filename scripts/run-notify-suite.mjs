@@ -52,8 +52,20 @@ export function runNotifySuite(commands = stages) {
 // stage boundary. A missing or unusable durations file keeps the count cut below; CI must not fail closed on it.
 const SERIAL_LANE = 'scripts/test-check-no-handler-native-wait.mjs';
 const DURATION_FILE = new URL('./notify-stage-durations.json', import.meta.url);
-// ci.yml pairs notify 1/2 with vitest 2/2 (353s) and notify 2/2 with vitest 1/2 (186s).
+// Fallback only. ci.yml pairs notify 1/2 with vitest shard 2/2 and notify 2/2 with shard 1/2.
+// The durations file stores those two step walls; this pair is the local measurement used when the file has no pair.
 export const VITEST_PAIRED_SECONDS = Object.freeze([353, 186]);
+export function vitestExtrasFromTable(table) {
+  const shards = table?.vitestShardSeconds;
+  const paired = shards && typeof shards === 'object' && !Array.isArray(shards) ? [shards['2/2'], shards['1/2']] : null;
+  if (paired && paired.every(value => typeof value === 'number' && Number.isFinite(value) && value >= 0)) return paired;
+  return VITEST_PAIRED_SECONDS;
+}
+export function reportDurationFallback(path, env = process.env, sink = console) {
+  const message = `notify durations unavailable, count split fallback: ${path}`;
+  sink.warn(message);
+  if (env?.GITHUB_ACTIONS) sink.log(`::warning::${message}`);
+}
 export function parseShard(argv) {
   const at = argv.findIndex(arg => arg === '--shard' || arg.startsWith('--shard='));
   if (at < 0) { if (argv.length) throw new Error(`unknown notify argument: ${argv[0]}`); return null; }
@@ -86,19 +98,28 @@ export function normalizeDurationTable(data) {
   }
   const values = Object.values(cleaned);
   if (values.length === 0) return null;
+  const shards = data.vitestShardSeconds;
+  const vitestPair = shards && typeof shards === 'object' && !Array.isArray(shards) ? [shards['2/2'], shards['1/2']] : null;
+  const vitestShardSeconds = vitestPair && vitestPair.every(value => typeof value === 'number' && Number.isFinite(value) && value >= 0)
+    ? {'1/2': shards['1/2'], '2/2': shards['2/2']}
+    : null;
   return {
     stages: cleaned,
     medianSeconds: medianSeconds(values),
     sourceRunIds: Array.isArray(data.sourceRunIds) ? data.sourceRunIds : [],
     generatedAt: typeof data.generatedAt === 'string' ? data.generatedAt : null,
+    ...(vitestShardSeconds ? {vitestShardSeconds} : {}),
   };
 }
 function readDurationTable(path) {
   try {
     const text = readFileSync(path, 'utf8');
     const body = text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
-    return normalizeDurationTable(JSON.parse(body));
+    const table = normalizeDurationTable(JSON.parse(body));
+    if (!table) reportDurationFallback(path);
+    return table;
   } catch {
+    reportDurationFallback(path);
     return null;
   }
 }
@@ -107,7 +128,6 @@ function defaultDurationTable() {
   if (cachedDefault !== undefined) return cachedDefault;
   const path = fileURLToPath(DURATION_FILE);
   cachedDefault = readDurationTable(path);
-  if (!cachedDefault) console.warn(`notify durations unavailable, count split fallback: ${path}`);
   return cachedDefault;
 }
 function resolveDurationTable(options) {
@@ -134,7 +154,7 @@ function sumWeights(weights, from, to) {
   return total;
 }
 // Contiguous optimum for two lanes. pytest-split's duration_based_chunks greedily cuts at total/n; that target is
-// wrong here because vitest 2/2 (353s) is pinned to notify 1/2 and vitest 1/2 (186s) to notify 2/2. Scanning every
+// wrong here because vitest shard 2/2 is pinned to notify 1/2 and shard 1/2 to notify 2/2. Scanning every
 // boundary is still O(n), keeps order, and picks one deterministic cut (smaller gap, then the earlier boundary).
 export function chooseContiguousCut(weights, extras = VITEST_PAIRED_SECONDS) {
   if (weights.length < 2) return null;
@@ -165,7 +185,7 @@ export function planNotifyLanes(commands, options = {}) {
   if (!table) return null;
   const details = commands.map(command => stageWeightDetail(command, table));
   const weights = details.map(detail => detail.seconds);
-  const extras = options.extras ?? VITEST_PAIRED_SECONDS;
+  const extras = options.extras ?? vitestExtrasFromTable(table);
   const chosen = chooseContiguousCut(weights, extras);
   const serial = commands.findIndex(args => args.includes(SERIAL_LANE));
   const countCut = serial >= 0 ? serial : Math.ceil(commands.length / 2);
@@ -184,7 +204,7 @@ export function shardStages(all, index, count, options = {}) {
   const table = resolveDurationTable(options);
   if (!table) return shardStagesByCount(all, index, count);
   const weights = all.map(command => stageWeight(command, table));
-  const chosen = chooseContiguousCut(weights, options.extras ?? VITEST_PAIRED_SECONDS);
+  const chosen = chooseContiguousCut(weights, options.extras ?? vitestExtrasFromTable(table));
   if (!chosen) return shardStagesByCount(all, index, count);
   const bounds = [0, chosen.k, all.length];
   return all.slice(bounds[index - 1], bounds[index]);
