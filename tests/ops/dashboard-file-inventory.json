@@ -630,6 +630,10 @@
     "kind": "前端需要"
   },
   {
+    "path": "odin-map-cells.mjs",
+    "kind": "前端需要"
+  },
+  {
     "path": "odin-skill-cues.mjs",
     "kind": "前端需要"
   },

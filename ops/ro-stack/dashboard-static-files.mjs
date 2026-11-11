@@ -308,6 +308,7 @@ const browserFiles = [
   "odin-fx-engine.mjs",
   "odin-fx-gl.mjs",
   "odin-ground.js",
+  "odin-map-cells.mjs",
   "odin-sight-link.mjs",
   "odin-sight-view.mjs",
   "odin-skill-cues.mjs",
