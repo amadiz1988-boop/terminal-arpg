@@ -261,7 +261,7 @@
     const syncScene = () => { syncDamageWindow(); syncActor(); if (st.opened) fx?.preload(); }; // Runs on open/resume/resize, never inside a frame.
     if (options.scene) void Promise.resolve(options.scene).then(value => {
       if (st.destroyed) { value?.destroy?.(); return; }
-      scene = value; syncActor();
+      if (typeof value?.skillHitCues === 'function') fx?.setSkillHits(value.skillHitCues); scene = value; syncActor();
     }).catch(() => {});
     let motionAt = 0, motionValue = 0, motionRate = 1;
     const motionEnd = () => st.field.collapseMs + 1000;
@@ -626,7 +626,7 @@
       if (!laidOut()) { pause(); return; }
       if (st.wanted && !st.opened) { start(false); return; }
       if (st.opened || st.closeAt !== null) { prepare(); syncScene(); schedule(); }
-    }
+    } const skillSink = { effect: (id, entity, tick, related, last) => placeEffect(fx, id, entity, tick ?? now(), related, last), stop: token => fx?.stop(token) ?? 0 };
     function frame() {
       st.frame = null;
       const t = now();
@@ -636,7 +636,7 @@
       syncDamageWindow();
       st.sightAt = st.opened && (!options.sightActive || safe(options.sightActive) === true) ? t : null; // A lane that is not open has nothing to read: frames stay idle while its packets are held.
       if (options.sightFrame) { try { options.sightFrame(t); } catch { /* The lane never stops the eye's own frame. */ } }
-      if (syncSight(true) && st.opened) freeSight();
+      if (syncSight(true) && st.opened) freeSight(); if (st.opened && scene && scene.presentSkillSight && options.sight) { let skillView = null; try { skillView = options.sight(t); } catch { skillView = null; } try { scene.presentSkillSight(skillView, skillSink, t); } catch (error) { if (fx) fxFault(fx.cueFailed, error); } }
       st.frames += 1;
       const th = theme(t);
       paintButton(th);

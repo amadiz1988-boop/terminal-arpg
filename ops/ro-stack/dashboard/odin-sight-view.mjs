@@ -7,6 +7,7 @@
 // G8L-211 P1: the facing and action of every entity are its own Legacy Entity's (odin-entities.js OdinEntity, vendor/robrowser-legacy): a cue
 // calls that entity's ported handler. This module imports none of it: it is part of the page's boot graph (odin-combat-view), the port is not.
 import { liveOdinCue, monsterFrame } from './odin-combat-scene.mjs';
+import { skillCues } from './odin-skill-cues.mjs';
 
 const SPRITE_PX_PER_CELL = 35; // SpriteRenderer.js:96 size/175*xSize, xSize=5
 const BABY_SCALE = 0.8; // EntityView.js:270 xSize 4 of 5
@@ -72,10 +73,86 @@ export function createOdinSightView({monsterOf, imageOf, makeCanvas = defaultCan
   let framesSinceSort = 0, moved = false, shadow = null, mark = null, present = null; // present: the last drawn frame's entities
   const posed = new Map(), stills = new Map(); // entity id -> the state pose taken (its n); the stop it is held at ([n, t, at])
   let tints = new WeakMap(), tintCount = 0, marking = null;
+  // Skill events already applied by the store, seen once (M52: the table runs when the event object changes, not per frame).
+  const castSeen = new Map(), useSeen = new Map(), gndSeen = new Map(), unitSeen = new Map();
+  const deadIds = [];
+  let unitGen = 0;
 
   function forget() {
     motions.clear(); born.clear(); slotOf.clear(); posed.clear(); stills.clear();
+    castSeen.clear(); useSeen.clear(); gndSeen.clear(); unitSeen.clear(); deadIds.length = 0;
     slots.length = 0; present = null;
+  }
+  function entityContext(view, id) {
+    const entities = view.entities;
+    if (!entities) return null;
+    for (let i = 0; i < entities.length; i++) {
+      const row = entities[i];
+      if (row.id === id) return { kd: row.kd, action: row.action, cls: row.cls };
+    }
+    return null;
+  }
+  // EffectManager.spam's position / persistent arguments (eye.effect's last object). Motion is not drawn (P3).
+  function placeCue(cue, eye, t, tokens) {
+    if (!cue.draw) return 0;
+    if (cue.slot === 'motionEffect') return 0;
+    const kind = cue.kind;
+    if (kind !== 'effect' && kind !== 'ring' && kind !== 'lockon' && kind !== 'groundSample' && kind !== 'groundUnit') return 0;
+    const positioned = Number.isFinite(cue.x) && Number.isFinite(cue.y);
+    let last = null;
+    if (positioned || cue.persistent) {
+      last = {};
+      if (positioned) last.position = { x: cue.x, y: cue.y };
+      if (cue.persistent) last.persistent = true;
+    }
+    const times = cue.count > 0 ? cue.count : 1;
+    let calls = 0;
+    for (let n = 0; n < times; n++) {
+      const placed = eye.effect(cue.effectId, cue.actor, t, false, last);
+      calls++;
+      if (tokens && cue.persistent && placed && placed.token) tokens.push(placed.token);
+    }
+    return calls;
+  }
+  function playEvent(event, view, eye, t, tokens) {
+    const list = skillCues(event, { entity: id => entityContext(view, id) });
+    let calls = 0;
+    for (let i = 0; i < list.length; i++) calls += placeCue(list[i], eye, t, tokens);
+    return calls;
+  }
+  function watch(map, id, event, view, eye, t) {
+    const next = event && event.e ? event : null;
+    const prev = map.has(id) ? map.get(id) : undefined;
+    if (prev === next || (prev === undefined && next === null)) return 0;
+    map.set(id, next);
+    if (!next) return 0;
+    return playEvent(next, view, eye, t, null);
+  }
+  function watchUnit(event, view, eye, t) {
+    const rec = unitSeen.get(event.id);
+    if (rec && rec.event === event) { rec.gen = unitGen; return 0; }
+    if (rec) stopHeld(eye, rec);
+    const tokens = [];
+    const calls = playEvent(event, view, eye, t, tokens);
+    unitSeen.set(event.id, { event, tokens, gen: unitGen });
+    return calls;
+  }
+  function stopHeld(eye, rec) {
+    const tokens = rec.tokens;
+    for (let i = 0; i < tokens.length; i++) if (typeof eye.stop === 'function') eye.stop(tokens[i]);
+  }
+  function collectDead(rec, id) { if (rec.gen !== unitGen) deadIds.push(id); }
+  function endUnits(eye) {
+    deadIds.length = 0;
+    unitSeen.forEach(collectDead);
+    let stopped = 0;
+    for (let i = 0; i < deadIds.length; i++) {
+      const id = deadIds[i], rec = unitSeen.get(id);
+      stopHeld(eye, rec);
+      unitSeen.delete(id);
+      stopped++;
+    }
+    return stopped;
   }
 
   function shadowTexture() {
@@ -311,6 +388,24 @@ export function createOdinSightView({monsterOf, imageOf, makeCanvas = defaultCan
     // A new character or session: nobody's motion carries over.
     reset: forget,
     // S16-B: what the state book holds (tinted frames, poses and stops taken): all 0 once the eye closed.
+    // Sight events the store already applied (cast / use / gnd / unit). Called once a frame; skillCues runs only when the event object changes.
+    presentSkillSight(view, eye, t) {
+      if (!view || !eye || typeof eye.effect !== 'function') return 0; askSkillTables();
+      if (!globalThis.roOdinSkillTables) return 0;
+      let calls = 0;
+      const entities = view.entities;
+      if (entities) for (let i = 0; i < entities.length; i++) {
+        const row = entities[i];
+        calls += watch(castSeen, row.id, row.cast, view, eye, t);
+        calls += watch(useSeen, row.id, row.use, view, eye, t);
+        calls += watch(gndSeen, row.id, row.gnd, view, eye, t);
+      }
+      unitGen++;
+      const units = view.units;
+      if (units) for (let i = 0; i < units.length; i++) calls += watchUnit(units[i], view, eye, t);
+      if (unitSeen.size) endUnits(eye);
+      return calls;
+    },
     stats: () => ({ tints: tintCount, posed: posed.size, stills: stills.size }),
     // Closed eye: the pre-composed textures go too (ROBROWSER-MAP rule 4).
     close() {
