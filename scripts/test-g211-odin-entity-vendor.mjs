@@ -13,6 +13,7 @@ const PROVENANCE = /^\/\/ (\S+\.js):([\d,-]+) blob ([0-9a-f]{40})(?: — .*)?$/;
 // The only shapes a shell line may have: an exported function / class head, closing braces, the call that runs a handler's inner function,
 // and the export list (PLAN §3.3 V2, V3).
 const SHELL = /^(?:export (?:function \w+\([\w, ]*\)|class \w+) \{|\t*\}+|\t*impendingAttack\(\);|export \{ [\w, ]+ \};) \/\/ V[23]$/;
+const byText = (a, b) => a.localeCompare(b);
 const ranges = text => text.split(',').map(part => part.split('-').map(Number)).map(([a, b = a]) => [a, b]);
 
 // Everything in `vendor` that is not the fixture, or not an allowed change. Empty when the vendored files are the upstream code.
@@ -64,7 +65,7 @@ test('the fixture is roBrowserLegacy 00018f7: every file is the git blob SOURCE.
   const onDisk = [];
   const walk = dir => { for (const entry of readdirSync(dir, { withFileTypes: true })) entry.isDirectory() ? walk(join(dir, entry.name)) : onDisk.push(relative(FIXTURE, join(dir, entry.name)).replaceAll('\\', '/')); };
   walk(FIXTURE);
-  assert.deepEqual(onDisk.filter(path => path !== 'SOURCE.json').sort(), Object.keys(meta.blobs).sort(), 'no unpinned file');
+  assert.deepEqual(onDisk.filter(path => path !== 'SOURCE.json').sort(byText), Object.keys(meta.blobs).sort(byText), 'no unpinned file');
   for (const [path, blob] of Object.entries(meta.blobs)) assert.equal(gitBlobId(readFileSync(join(FIXTURE, path))), blob, path);
 });
 
@@ -114,7 +115,7 @@ test('only odin-entities.js and the adapter import the vendor; the vendor import
     if (!/\.(m?js)$/.test(name)) continue;
     if (/from '[^']*vendor\/robrowser-legacy\//.test(readFileSync(join(dashboard, name), 'utf8'))) importers.push(name);
   }
-  assert.deepEqual(importers.sort(), ['odin-entities.js', 'odin-rbl-adapter.mjs']);
+  assert.deepEqual(importers.sort(byText), ['odin-entities.js', 'odin-rbl-adapter.mjs']);
   for (const [path, text] of vendored()) {
     for (const [, from] of text.matchAll(/^import .* from '([^']+)';$/gm)) assert.match(from, /odin-rbl-adapter\.mjs$/, `${path} imports ${from}`);
   }

@@ -25,7 +25,7 @@ const encoder = new TextEncoder();
 // eye / selfLv (S16-B): the mounted eye controller (effect, stop, sound, fxEra) and the own base level of the state push.
 // mapCellsFetch (G8L-211 P1): the fetch the map-cells loader uses (odin-map-cells.mjs; the page's own fetch by default).
 export function createOdinSightLink({ charId, viewerToken, ready, closeView, changed, notify, trace, commands, eye = () => null, selfLv = () => null,
-  mapCellsFetch = undefined }) {
+  mapCellsFetch }) {
   let wanted = false, session = null, nativeEye = null, lossy = false, states = null, cells = null;
   // A map whose cells did not load walks on all-walkable cells (odin-map-cells FALLBACK_TYPE): said here, in the eye's own diagnostics and trace.
   let cellsFallback = null;

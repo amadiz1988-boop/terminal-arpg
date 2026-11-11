@@ -140,13 +140,12 @@ export const MUTANTS = [
   ['a0.arm.delete', A0, '    if(swing && entity.weapon!==swing)entity.armSwing(swing);\n', '', 'P'],
   ['a0.arm.cond', A0, 'if(swing && entity.weapon!==swing)entity.armSwing(swing);', 'if(entity.weapon!==swing)entity.armSwing(swing);', 'P'],
   // odin-eye.js (classic script: the vitest reads it, ODIN_P1_EYE_MUTANT)
-  ['eye.hero.dir', EYE, 'const dir = entity ? entity.direction : 0;', 'const dir = 0;', 'H'],
+  ['eye.hero.dir', EYE, 'const dir = entity ? entity.direction : 0,', 'const dir = 0,', 'H'],
   ['eye.hero.frame', EYE, "const frame = entity ? entityFrame(entity, body, dir, 'body', t) :", "const frame = false ? entityFrame(entity, body, dir, 'body', t) :", 'H'],
   ['eye.hero.layer', EYE, '        const layerFrame = !entity ?', '        const layerFrame = true ?', 'H'],
   ['eye.hero.head', EYE, "HEAD_LAYERS.has(name) ? 'head' : name", 'name', 'H'],
   ['eye.hero.row', EYE, 'ctx.drawImage(im, layerFrame * fw, dir * fh, fw, fh,', 'ctx.drawImage(im, layerFrame * fw, 0, fw, fh,', 'H'],
-  ['eye.entityFrame.catch', EYE, "      try { return entity.odinFrame(Math.max(1, Number(asset.frameCounts?.[dir]) || 1), Number(asset.delay) || 0, type, t) ?? 0; } catch { return 0; }",
-    "      return entity.odinFrame(Math.max(1, Number(asset.frameCounts?.[dir]) || 1), Number(asset.delay) || 0, type, t) ?? 0;", 'H'],
+  ['eye.entityFrame.catch', EYE, '{ try { return entity.odinFrame(', '{ { return entity.odinFrame(', 'H'],
   ['eye.entityFrame.count', EYE, 'entity.odinFrame(Math.max(1, Number(asset.frameCounts?.[dir]) || 1),', 'entity.odinFrame(Math.max(1, Number(asset.frameCounts?.[0]) || 1),', 'H'],
   // odin-sight-link.mjs
   ['link.fallback.record', L, '      cellsFallback = { map: detail.map, reason: detail.reason };\n', '', 'F'],
@@ -186,13 +185,13 @@ const killedBy = ({ status, output }, key) => status !== 0 && !/MUTATION_TOOL_ER
 describe('G8L-211 P1 mutants', { concurrency: 2 }, () => {
   test('every mutant names its own file and suites', () => {
     assert.equal(new Set(MUTANTS.map(m => m[0])).size, MUTANTS.length);
-    for (const m of MUTANTS) assert.ok(m[4].length > 0 && [...m[4]].every(k => k in SUITES), m[0]);
+    for (const m of MUTANTS) assert.ok(m[4].length > 0 && m[4].split('').every(k => k in SUITES), m[0]);
   });
   for (const mutant of MUTANTS) {
     if (only && !only.test(mutant[0])) continue;
     test(`mutant ${mutant[0]} is killed`, { timeout: 600000 }, async () => {
       const results = [];
-      for (const key of mutant[4]) {
+      for (const key of mutant[4].split('')) {
         const result = await suite(key, mutant);
         if (key !== 'H') assert.match(result.output, /MUTATION_APPLIED/, `${mutant[0]}: not applied\n${result.output.slice(-2000)}`);
         assert.doesNotMatch(result.output, /MUTATION_TOOL_ERROR/, result.output.slice(-2000));

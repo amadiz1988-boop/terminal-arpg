@@ -119,6 +119,14 @@ test('S16-B state draw tests have both scheduling and explicit registrations', (
   }
 });
 
+test('P1 entity port tests have both scheduling and explicit registrations', () => {
+  const registry = readNotifyRegistry();
+  for (const file of ['scripts/test-g211-odin-entity-port.mjs', 'scripts/test-g211-odin-entity-port-perf.mjs', 'scripts/test-g211-odin-entity-port-mutations.mjs', 'scripts/test-g211-odin-entity-vendor.mjs']) {
+    assert.equal(stages.flat().filter(arg => arg === file).length, 1);
+    assert.equal(registry.added.filter(arg => arg === file).length, 1);
+  }
+});
+
 test('S17 distance volume tests have both scheduling and explicit registrations', () => {
   const registry = readNotifyRegistry();
   for (const file of ['scripts/test-g211-sound-distance.mjs', 'scripts/test-g211-sound-distance-browser.mjs', 'scripts/test-g211-sound-distance-mutations.mjs']) {
