@@ -336,6 +336,24 @@ test('app wiring: closing the eye returns the same hit to the master even if the
   assert.equal(started(app, weapon).length, 2);
   assert.equal(view.calls, calls, 'a closed eye does not ask the view');
 });
+// #595 review MINOR-3: the eye closing while the three buffers decode. Only the effect wav carries the eye's owner gate; the hit and the swing
+// never followed the eye switch (the case above), so they start at the factor of the ask, as SoundManager.js:137-146 does not read again.
+test('app wiring: closing the eye during the decode silences the effect wav; the hit and the swing keep the volume of the ask', { timeout: 15000 }, async t => {
+  const view = fakeView({ [SELF]: [100, 100], [MOB]: [103, 104] });
+  const { h, app, fx } = scene(t, { attackSound: true }, { soundView: view });
+  const begun = () => started(app, () => true);
+  h.attack({ ty: 10 }); h.step(1);
+  await null; // the one microtask every sound takes its snapshot in; the three decodes are still pending
+  assert.deepEqual([view.calls, app.urls.length, begun().length], [3, 3, 0], 'three sounds asked and snapshotted, none decoded yet');
+  h.eye.close();
+  await settled(); h.step(1); await settled();
+  assert.equal(h.eye.isOpen(), false);
+  assert.deepEqual(started(app, fx), [], 'F12 ef_hit2 belongs to the eye: closed before its decode, it does not start');
+  near(started(app, r => r.key === '_hit_sword.wav')[0].volume, FACTOR[5] * .4, 'the hit keeps the 5 cells of the ask');
+  near(started(app, r => r.key === 'attack_short_sword.wav')[0].volume, FACTOR[0] * .4, 'the own swing keeps the 0 cells of the ask');
+  assert.equal(begun().length, 2);
+  assert.equal(view.calls, 3, 'nothing is read again after the close');
+});
 for (const [name, patch] of [['throws', v => { v.fail = true; }], ['has no session (CLOSED_VIEW)', v => { v.closed = CLOSED_VIEW; }], ['answers null', v => { v.closed = null; }]]) {
   test(`app wiring: a view that ${name} leaves the page alive at the master`, { timeout: 15000 }, async t => {
     const view = fakeView({ [SELF]: [100, 100], [MOB]: [103, 104] });

@@ -52,6 +52,8 @@ const cases = [
   { name: 'level-ignored', file: AUDIO, edits: [['const gain = Math.min(factor * volume(), 1);', 'const gain = Math.min(volume(), 1);']] },
   { name: 'no-buffer-starts', file: AUDIO, edits: [['      if (!buffer) return;\n', '']] },
   { name: 'gate-not-checked-after-decode', file: AUDIO, edits: [['      if (!valid()) return; // Effect owner may have closed/expired while decoding its buffer.\n', '']] },
+  // #595 review MINOR-3: the same line, killed by the app-wiring case alone (the eye closes while the three buffers decode)
+  { name: 'gate-not-checked-after-decode-eye-closes', file: AUDIO, pattern: '^app wiring: closing the eye during the decode', edits: [['      if (!valid()) return; // Effect owner may have closed/expired while decoding its buffer.\n', '']] },
   { name: 'context-state-ignored', file: AUDIO, edits: [["if (ctx.state !== 'running') {", 'if (false) {']] },
   { name: 'context-state-only-closed', file: AUDIO, edits: [["ctx.state !== 'running'", "ctx.state === 'closed'"]] },
   { name: 'gain-not-clamped', file: AUDIO, edits: [['const gain = Math.min(factor * volume(), 1);', 'const gain = factor * volume();']] },
