@@ -85,10 +85,10 @@
   "ef_anklesnare",
   "srcAID"
  ],
- "requestedCount": 846,
- "fileCount": 842,
- "totalBytes": 66832388,
- "sourceBytes": 57422566,
+ "requestedCount": 847,
+ "fileCount": 843,
+ "totalBytes": 66866987,
+ "sourceBytes": 57488146,
  "missingCount": 4,
  "missing": [
   {
@@ -8147,6 +8147,8 @@
    "sourceSha256": "6433dd2c7484fccb1de33085d71153601f7db7a07cc0f78404cf10b8129a9e4a",
    "refs": [
     "12/0",
+    "17/0",
+    "17/2",
     "241/0/func:FUNC",
     "252/0",
     "261/0",
@@ -10100,6 +10102,20 @@
    ],
    "width": 85,
    "height": 85
+  },
+  {
+   "path": "texture/effect/%eb%8c%80%ed%8f%ad%eb%b0%9c.tga.png",
+   "bytes": 34599,
+   "sha256": "ddf1cedc550ece0bdcc0c58ba8284c8d7fe2c304a68282b16ed681f813f39483",
+   "grf": "data0.grf",
+   "sourceGrfPath": "data/texture/effect/대폭발.tga",
+   "sourceBytes": 65580,
+   "sourceSha256": "cdc674faac5b5d73cbd9f63719fce204f18dd8ab7c40408154dffc116492cb76",
+   "refs": [
+    "17/1"
+   ],
+   "width": 128,
+   "height": 128
   },
   {
    "path": "texture/effect/%eb%94%94%ec%8a%a4%ed%8e%a0.str.json",

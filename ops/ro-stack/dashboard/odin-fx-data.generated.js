@@ -7773,6 +7773,7 @@
   "data/texture/effect/wing_paticle02.bmp": "/ro/client/fx/texture/effect/wing_paticle02.bmp.png",
   "data/texture/effect/x.bmp": "/ro/client/fx/texture/effect/x.bmp.png",
   "data/texture/effect/zz.bmp": "/ro/client/fx/texture/effect/zz.bmp.png",
+  "data/texture/effect/대폭발.tga": "/ro/client/fx/texture/effect/%eb%8c%80%ed%8f%ad%eb%b0%9c.tga.png",
   "data/texture/effect/디스펠.str": "/ro/client/fx/texture/effect/%eb%94%94%ec%8a%a4%ed%8e%a0.str.json",
   "data/texture/effect/레드젬스톤.bmp": "/ro/client/fx/texture/effect/%eb%a0%88%eb%93%9c%ec%a0%ac%ec%8a%a4%ed%86%a4.bmp.png",
   "data/texture/effect/매직로드.str": "/ro/client/fx/texture/effect/%eb%a7%a4%ec%a7%81%eb%a1%9c%eb%93%9c.str.json",

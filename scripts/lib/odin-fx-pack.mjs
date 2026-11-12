@@ -135,6 +135,8 @@ export function collectRequests(table, sounds = []) {
     }
     if (node.textureName) for (const name of expand(node.textureName)) add(`data/texture/effect/${name}.tga`, ref);
     if (node.textureFile) for (const name of expand(node.textureFile)) add(`data/texture/${name}`, ref);
+    // A PRIM row loads its texture as written (RBL 00018f7 Renderer/Effects/EffectPrim.js:51, entered at EffectManager.js:804).
+    if (node.type === 'PRIM' && node.texture) add(`data/texture/effect/${node.texture}.tga`, ref);
     for (const [key, value] of Object.entries(node)) if (value && typeof value === 'object') visit(value, `${ref}/${key}`);
   };
   for (const [id, rows] of Object.entries(table.effects)) visit(rows, id);

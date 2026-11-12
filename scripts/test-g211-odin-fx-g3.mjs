@@ -4,7 +4,8 @@
 // literals are checked against the REAL Legacy module where the read-only snapshot is on the machine (lesson M71; ODIN_LEGACY_ROOT as the
 // table generators). What Legacy loads for a row: CYLINDER textureName -> data/texture/effect/<name>.tga (Renderer/Effects/Cylinder.js:186),
 // STR file -> data/texture/effect/<file>.str (Renderer/EffectManager.js:117-136), 3D file -> data/texture/<file>
-// (Renderer/Effects/ThreeDEffect.js:483), wav -> data/wav/<wav>.wav (Renderer/EffectManager.js:738, Audio/SoundManager.js:80).
+// (Renderer/Effects/ThreeDEffect.js:483), wav -> data/wav/<wav>.wav (Renderer/EffectManager.js:738, Audio/SoundManager.js:80),
+// PRIM texture -> data/texture/effect/<texture>.tga (Renderer/Effects/EffectPrim.js:51, entered at Renderer/EffectManager.js:804).
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -44,6 +45,8 @@ const G3 = [
   { cls: 'recovery', id: 331, line: 8028, loads: ['data/texture/effect/pok1.tga', 'data/wav/_heal_effect.wav'] },
   { cls: 'MVP', id: 68, line: 2905, loads: ['data/texture/effect/mvp.str', 'data/wav/effect/st_mvp.wav'] },
 ];
+// 17 is not a G3 id: its rows are PRIM (EffectTable.js:1157), a type the engine does not draw yet, but its files stay in the tree.
+const MAGNUM_BREAK = { line: 1157, loads: [ring('ring_yellow'), ring('대폭발'), 'data/wav/effect/ef_magnumbreak.wav'] };
 // Renderer/Entity/EntityState.js line (00018f7) of each Sound.playPosition, in the order the events below reach them.
 const STATE_SOUNDS = [['_stun.wav', 280], ['_frozen_explosion.wav', 211], ['_stonecurse.wav', 248], ['_stone_explosion.wav', 226],
   ['_poison.wav', 334], ['_curse.wav', 314], ['_silence.wav', 351], ['_blind.wav', 344]];
@@ -154,6 +157,7 @@ function legacyLoads(rows) {
     if (row.type === 'CYLINDER') out.add(`data/texture/effect/${row.textureName}.tga`);
     else if (row.type === 'STR') out.add(`data/texture/effect/${row.file}.str`);
     else if (row.type === '3D' && row.file) out.add(`data/texture/${row.file}`);
+    else if (row.type === 'PRIM') out.add(`data/texture/effect/${row.texture}.tga`);
     else if (row.type !== undefined) throw new Error(`a row type this oracle does not know: ${row.type}`);
   }
   return [...out].sort();
@@ -173,6 +177,12 @@ void test('G3 legacy: every new id reaches exactly the files the real 00018f7 Ef
     assert.deepEqual(recordLoads(row.id), legacy, `${row.id}: generated record == Legacy`);
     assert.deepEqual(JSON.parse(JSON.stringify(realData.effects[row.id])), JSON.parse(JSON.stringify(table[row.id])), `${row.id}: browser rows == Legacy rows`);
   }
+  // Magnum Break (17) became three PRIM rows at 00018f7: Legacy still loads the fire sphere texture, so the record still lists it (review M1).
+  assert.ok(lines[MAGNUM_BREAK.line - 1].startsWith('\t17: ['), `EffectTable.js:${MAGNUM_BREAK.line} opens effect 17`);
+  const magnum = legacyPlain(table, lines.join('\n'))(17);
+  assert.deepEqual(magnum.map(row => row.type), ['PRIM', 'PRIM', 'PRIM']);
+  assert.deepEqual(legacyLoads(magnum), [...MAGNUM_BREAK.loads].sort(), '17: the literal beside it is what the real rows load');
+  assert.deepEqual(recordLoads(17), legacyLoads(magnum), '17: generated record == Legacy');
   const state = readFileSync(`${src}/Renderer/Entity/EntityState.js`, 'latin1').split('\n');
   const positional = state.flatMap((text, n) => [...text.matchAll(/Sound\.playPosition\('([^']+)'/g)].map(match => [match[1], n + 1]));
   assert.deepEqual(positional.sort(), [...STATE_SOUNDS].sort(), 'EntityState.js plays these eight at a position, at these lines');
@@ -236,6 +246,21 @@ void test('G3 generator: a sound name is requested below data/wav with its own r
   assert.deepEqual([...both.refs].sort(), ['9/0', 'sound:effect/x.wav']);
 });
 
+void test('G3 generator: a PRIM row requests data/texture/effect/<texture>.tga; a row of another type, or a PRIM row without a texture, requests none', () => {
+  const requested = rows => [...collectRequests({ effects: { 7: rows } }).requests.values()].map(item => [item.path, [...item.refs].sort()]).sort(([a], [b]) => a < b ? -1 : 1);
+  assert.deepEqual(requested([{ type: 'PRIM', texture: 'Ring_Yellow', wav: 'effect/x' }, { type: 'PRIM', texture: '대폭발' }, { type: 'PRIM', texture: 'ring_yellow' }]),
+    [['data/texture/effect/ring_yellow.tga', ['7/0', '7/2']], ['data/texture/effect/대폭발.tga', ['7/1']], ['data/wav/effect/x.wav', ['7/0']]]);
+  assert.deepEqual(requested([{ type: 'PRIM' }]), []);
+  for (const texture of [undefined, null, '', 0, false]) assert.deepEqual(requested([{ type: 'PRIM', texture }]), [], `PRIM with texture ${String(texture)}`);
+  for (const type of [undefined, null, '', 0, false, 'prim', 'CYLINDER', 'STR', '3D', '2D', 'toString', '__proto__', 'constructor'])
+    assert.deepEqual(requested([{ type, texture: 'ring_red' }]), [], `type ${String(type)} does not read texture`);
+  assert.deepEqual(requested({ type: 'PRIM', texture: 'ring_red' }), [['data/texture/effect/ring_red.tga', ['7']]], 'a single row that is not in a list');
+  // the shipped record: Magnum Break keeps the three files its 00018f7 rows load
+  assert.deepEqual(recordLoads(17), [...MAGNUM_BREAK.loads].sort());
+  assert.deepEqual(fileOf(MAGNUM_BREAK.loads[1]).refs, ['17/1']);
+  assert.equal(realData.assets[MAGNUM_BREAK.loads[1]], '/ro/client/fx/texture/effect/%eb%8c%80%ed%8f%ad%eb%b0%9c.tga.png');
+});
+
 void test('G3 generator: buildPack writes a present sound byte for byte and lists an absent one as missing with its ref', async () => {
   const table = { effects: {} }, client = wavClient(['data/wav/_stun.wav']);
   const pack = await buildPack(table, client, ['_stun.wav', '_curse.wav']);
@@ -284,8 +309,8 @@ void test('G3 generator: the shipped record and browser data hold every new file
   JSON.stringify(globalThis.roOdinStateTables, (key, value) => { if (key === 'sounds' && Array.isArray(value)) for (const sound of value) stateSounds.add(sound.file); return value; });
   assert.deepEqual([...stateSounds].sort(), [...STATE_SOUNDS.map(([name]) => name), 'effect/assasin_cloaking.wav'].sort());
   for (const file of stateSounds) assert.ok(realData.assets[`data/wav/${file}`], `state sound ${file} has an asset`);
-  assert.deepEqual([record.effectCount, record.fileCount, record.missingCount, record.files.length], [318, 842, 4, 842]);
-  assert.deepEqual(generateData({ mode: '--check' }), { effects: 318, assets: 842, missing: 4 });
+  assert.deepEqual([record.effectCount, record.fileCount, record.missingCount, record.files.length], [318, 843, 4, 843]);
+  assert.deepEqual(generateData({ mode: '--check' }), { effects: 318, assets: 843, missing: 4 });
 });
 
 // ---------- the pin loader (public buildEffectTables), on small modules written the way the pinned ones are ----------
@@ -305,7 +330,15 @@ const pinned = {
 void test('G3 loader: a pinned module is evaluated with the pinned modules it imports: default, named, renamed and combined imports, LF or CRLF', () => {
   const rows = [{ type: '3D', duration: 18 }, { wav: 'x', n: 8, base: 10, none: true }];
   assert.deepEqual(loaderRows(pinned), rows);
-  assert.deepEqual(loaderRows(Object.fromEntries(Object.entries(pinned).map(([name, text]) => [name, text.replaceAll('\n', '\r\n')]))), rows);
+  const crlf = modules => Object.fromEntries(Object.entries(modules).map(([name, text]) => [name, text.replaceAll('\n', '\r\n')]));
+  assert.deepEqual(loaderRows(crlf(pinned)), rows);
+  // an import line may end in blanks before its line break, with or without its semicolon
+  for (const tail of [' ', '\t', ' \t ']) {
+    const blank = Object.fromEntries(Object.entries(pinned).map(([name, text]) => [name, text.replace(/(from '[^']+';?)$/gm, line => line + tail)]));
+    assert.equal(blank.EffectTable.split(tail + '\n').length, 5, 'each of the four imports of EffectTable ends in the blanks');
+    assert.deepEqual(loaderRows(blank), rows, `imports ending in ${JSON.stringify(tail)}`);
+    assert.deepEqual(loaderRows(crlf(blank)), rows, `imports ending in ${JSON.stringify(tail)} and CRLF`);
+  }
   // the skill table is read through the same loader, and its effect ids choose the rows
   const skills = { SkillConst: 'export default { BASH: 5 };\n', SkillEffect: 'import SK from \'DB/Skills/SkillConst.js\';\nimport EntityManager from \'Renderer/EntityManager.js\';\n'
     + 'const SkillEffect = {};\nSkillEffect[SK.BASH] = { hitEffectId: [\'a\'] };\nexport default SkillEffect;\n' };
@@ -325,12 +358,21 @@ void test('G3 loader: a module two pinned modules import is evaluated once', () 
 });
 
 void test('G3 loader: an unpinned import, a text-only FUNC source and a module named like an Object.prototype key stay named stand-ins that cannot be called', () => {
-  const table = body => ({ Songs: 'import * as Tiles from \'Renderer/Effects/Tiles.js\';\nexport default {};\n', EffectTable: 'import Camera from \'Renderer/Camera.js\';\n'
+  // each FUNC source is pinned as text: evaluating one would stop at its import * (the loader does not read that form)
+  const funcSource = name => `import * as Tiles from 'Renderer/Effects/Tiles.js';\nexport default { ${name}: true };\n`;
+  const funcSources = Object.fromEntries(['Songs', 'LPEffect', 'SpiderWeb', 'PropertyGround', 'MagicRing'].map(name => [name, funcSource(name)]));
+  const table = body => ({ ...funcSources, EffectTable: 'import Camera from \'Renderer/Camera.js\';\n'
     + 'import { startStrobe, planPath as planIcePath } from \'Renderer/Effects/Other.js\';\nimport SongEffects from \'Renderer/Effects/Songs.js\';\n'
+    + 'import LPEffect from \'Renderer/Effects/LPEffect.js\';\nimport SpiderWeb from \'Renderer/Effects/SpiderWeb.js\';\n'
+    + 'import PropertyGround from \'Renderer/Effects/PropertyGround.js\';\nimport MagicRing from \'Renderer/Effects/MagicRing.js\';\n'
     + 'import Built from \'Core/constructor.js\';\nimport Text from \'Core/toString.js\';\nimport Proto from \'Core/__proto__.js\';\n' + `export default { a: [${body}] };\n` });
   assert.deepEqual(loaderRows(table('{ func: Camera.shake, a: startStrobe, b: planIcePath, c: SongEffects.Lullaby, d: Built, e: Text, f: Proto, g: () => Camera.x }')),
     [{ func: { rblSymbol: 'Camera.shake' }, a: { rblSymbol: 'startStrobe' }, b: { rblSymbol: 'planIcePath' }, c: { rblSymbol: 'SongEffects.Lullaby' },
       d: { rblSymbol: 'Built' }, e: { rblSymbol: 'Text' }, f: { rblSymbol: 'Proto' }, g: { rblFunction: '() => Camera.x' } }]);
+  assert.deepEqual(loaderRows(table('{ a: LPEffect, b: SpiderWeb.init, c: PropertyGround, d: MagicRing }')),
+    [{ a: { rblSymbol: 'LPEffect' }, b: { rblSymbol: 'SpiderWeb.init' }, c: { rblSymbol: 'PropertyGround' }, d: { rblSymbol: 'MagicRing' } }]);
+  const built = buildEffectTables({ meta: {}, text: { SkillEffect: 'export default {};\n', ...table('{}') } }, [], [], ['a']);
+  assert.deepEqual(built.functionSources, funcSources, 'the five FUNC sources go to the asset collector as their pinned text');
   assert.equal(loaderRows(table('Camera.make()')), 'Error: Unexpected RBL table initialization call: Camera.make');
   assert.equal(loaderRows(table('{ duration: planIcePath * 2 }')), 'Error: Unexpected RBL table initialization call: planIcePath.Symbol(Symbol.toPrimitive)');
 });
@@ -342,6 +384,7 @@ void test('G3 loader: an export the pinned module does not have, and module synt
   assert.equal(loaderRows(table('import { TICK as nope } from \'DB/Effects/Numbers.js\';', '{ value: nope }')).at?.(0).value, 4, 'the export is looked up by its own name');
   assert.equal(loaderRows(table('import * as Sim from \'DB/Effects/Numbers.js\';', '{ value: Sim.TICK }')), 'Error: Unsupported RBL import in DB/Effects/EffectTable.js: * as Sim');
   assert.equal(loaderRows(table('import * as Sim from \'DB/Effects/Numbers.js\';')), 'Error: Unsupported RBL import in DB/Effects/EffectTable.js: * as Sim');
+  assert.equal(loaderRows(table('import Base, * as Sim from \'DB/Effects/Numbers.js\';', '{ value: Base.base }')), 'Error: Unsupported RBL import in DB/Effects/EffectTable.js: Base, * as Sim');
   assert.equal(loaderRows(table('import \'DB/Effects/Numbers.js\';')), 'Error: Unsupported RBL module syntax: DB/Effects/EffectTable.js');
   for (const line of ['export { TICK as SPIKE };', 'export class Late {}', 'export let late = 1;'])
     assert.equal(loaderRows({ Numbers: `${NUMBERS}${line}\n`, EffectTable: 'import { TICK } from \'DB/Effects/Numbers.js\';\nexport default { a: [{ TICK }] };\n' }),
@@ -467,57 +510,125 @@ behavior('G3 closed: after closing, every new texture is released, waiting sound
 });
 
 // ---------- mutations: every changed line of the generator dies through a public entry (registerHooks, in memory) ----------
-void test('G3 mutations die through the generator\'s public entries', { timeout: 600000 }, () => {
-  const lib = 'lib/odin-fx-pack.mjs', gen = 'generate-odin-fx-pack.mjs', ldr = 'lib/rbl-effect-tables.mjs';
-  const selection = file => file === ldr ? '^G3 loader' : '^G3 generator';
-  const mutations = [
-    ['delete the sound request line', lib, '  for (const name of sounds) add(`data/wav/${name}`, `sound:${name}`);\n', ''],
-    ['sound loop over nothing', lib, 'for (const name of sounds) add(', 'for (const name of []) add('],
-    ['sound under the effect folder', lib, 'add(`data/wav/${name}`, `sound:${name}`)', 'add(`data/wav/effect/${name}`, `sound:${name}`)'],
-    ['sound ref without its kind', lib, 'add(`data/wav/${name}`, `sound:${name}`)', 'add(`data/wav/${name}`, `${name}`)'],
-    ['collectRequests loses its default', lib, 'export function collectRequests(table, sounds = []) {', 'export function collectRequests(table, sounds) {'],
-    ['collectRequests default is null', lib, 'export function collectRequests(table, sounds = []) {', 'export function collectRequests(table, sounds = null) {'],
-    ['collectRequests ignores its argument', lib, 'export function collectRequests(table, sounds = []) {', 'export function collectRequests(table, _sounds, sounds = []) {'],
-    ['buildPack drops the sounds', lib, 'collectRequests(table, sounds);', 'collectRequests(table);'],
-    ['buildPack passes an empty list', lib, 'collectRequests(table, sounds);', 'collectRequests(table, []);'],
-    ['generator drops the scope sounds', gen, 'await openClient(clientRoot), loadScopeSounds());', 'await openClient(clientRoot));'],
-    ['generator passes no list', gen, 'await openClient(clientRoot), loadScopeSounds());', 'await openClient(clientRoot), []);'],
-    ['scope sounds read from a wrong key', gen, 'export const loadScopeSounds = () => scope().sounds;', 'export const loadScopeSounds = () => scope().sound;'],
-    ['scope sounds emptied', gen, 'export const loadScopeSounds = () => scope().sounds;', 'export const loadScopeSounds = () => [];'],
-    ['scope sounds cut short', gen, 'export const loadScopeSounds = () => scope().sounds;', 'export const loadScopeSounds = () => scope().sounds.slice(1);'],
-    ['closure ignores the approved ids', gen, 'scope().effectIds);', 'null);'],
-    ['closure without the last approved id', gen, 'scope().effectIds);', 'scope().effectIds.slice(0, -1));'],
-    ['closure without ring 54', gen, 'scope().effectIds);', "scope().effectIds.filter(id => id !== '54'));"],
-    // run() of the pin loader (R1: the 00018f7 table imports rows from other modules)
-    ['a module is evaluated again on every import', ldr, '  if (cache.has(module)) return cache.get(module);\n', ''],
-    ['cache test inverted', ldr, 'if (cache.has(module)) return', 'if (!cache.has(module)) return'],
-    ['cache never filled', ldr, '  cache.set(module, exported);\n', ''],
-    ['a pinned import is a stand-in', ldr, '? run(text, from, cache) : null;', '? null : null;'],
-    ['an unpinned import is evaluated', ldr, 'Object.hasOwn(text, moduleName(from)) && !TEXT_ONLY', '!TEXT_ONLY'],
-    ['pinned test through the prototype chain', ldr, 'Object.hasOwn(text, moduleName(from))', '(moduleName(from) in text)'],
-    ['a text-only source is evaluated', ldr, ' && !TEXT_ONLY.includes(moduleName(from)) ?', ' ?'],
-    ['Songs is no longer text only', ldr, "const TEXT_ONLY = ['Songs', ", 'const TEXT_ONLY = ['],
-    ['an import clause the loader cannot read is dropped', ldr, '    if (!standard && !named) throw new Error(`Unsupported RBL import in ${path}: ${clause}`);\n', ''],
-    ['a default-only import is refused', ldr, 'if (!standard && !named) throw', 'if (!standard || !named) throw'],
-    ['default import not bound', ldr, '    if (standard) scope[standard] = real ? real.default : imported(standard);\n', ''],
-    ['default import of a pinned module is a stand-in', ldr, 'scope[standard] = real ? real.default : imported(standard);', 'scope[standard] = imported(standard);'],
-    ['default import of an unpinned module is nothing', ldr, 'scope[standard] = real ? real.default : imported(standard);', 'scope[standard] = real ? real.default : undefined;'],
-    ['a renamed import keeps its source name', ldr, 'for (const [, name, local = name] of named.matchAll(', 'for (const [, name, , local = name] of named.matchAll('],
-    ['only the first named import is read', ldr, '(/(\\w+)(?:\\s+as\\s+(\\w+))?/g)) {', '(/(\\w+)(?:\\s+as\\s+(\\w+))?/g).take(1)) {'],
-    ['a missing export is accepted', ldr, '      if (real && !Object.hasOwn(real, name)) throw new Error(`RBL ${from} does not export ${name}`);\n', ''],
-    ['export test through the prototype chain', ldr, 'if (real && !Object.hasOwn(real, name)) throw', 'if (real && !(name in real)) throw'],
-    ['export test also on a stand-in', ldr, 'if (real && !Object.hasOwn(real, name)) throw', 'if (!Object.hasOwn(real ?? {}, name)) throw'],
-    ['named import not bound', ldr, '      scope[local] = real ? real[name] : imported(local);\n', ''],
-    ['named import of a pinned module is a stand-in', ldr, 'scope[local] = real ? real[name] : imported(local);', 'scope[local] = imported(local);'],
-    ['a named stand-in carries the source name', ldr, 'scope[local] = real ? real[name] : imported(local);', 'scope[local] = real ? real[name] : imported(name);'],
-    ['default export not captured', ldr, ".replace(/^export default\\s+/m, 'const __default = ')", ''],
-    ['named export not listed', ldr, '    names.push(name);\n', ''],
-    ['leftover module syntax is accepted', ldr, '  if (/^(?:import|export)\\b/m.test(body)) throw new Error(`Unsupported RBL module syntax: ${path}`);\n', ''],
-    ['leftover test inverted', ldr, 'if (/^(?:import|export)\\b/m.test(body)) throw', 'if (!/^(?:import|export)\\b/m.test(body)) throw'],
-    ['a module must have a default export', ldr, "default: typeof __default === 'undefined' ? undefined : __default,", 'default: __default,'],
-    ['skill table read without its default export', ldr, "run(text, 'DB/Skills/SkillEffect.js').default;", "run(text, 'DB/Skills/SkillEffect.js');"],
-    ['effect table read without its default export', ldr, "run(text, 'DB/Effects/EffectTable.js').default;", "run(text, 'DB/Effects/EffectTable.js');"],
-  ];
+const lib = 'lib/odin-fx-pack.mjs', gen = 'generate-odin-fx-pack.mjs', ldr = 'lib/rbl-effect-tables.mjs';
+const selection = file => file === ldr ? '^G3 loader' : '^G3 generator';
+const PRIM_LINE = 'if (node.type === \'PRIM\' && node.texture) add(`data/texture/effect/${node.texture}.tga`, ref);';
+const GENERATOR_MUTATIONS = [
+  ['delete the sound request line', lib, '  for (const name of sounds) add(`data/wav/${name}`, `sound:${name}`);\n', ''],
+  ['sound loop over nothing', lib, 'for (const name of sounds) add(', 'for (const name of []) add('],
+  ['sound under the effect folder', lib, 'add(`data/wav/${name}`, `sound:${name}`)', 'add(`data/wav/effect/${name}`, `sound:${name}`)'],
+  ['sound ref without its kind', lib, 'add(`data/wav/${name}`, `sound:${name}`)', 'add(`data/wav/${name}`, `${name}`)'],
+  ['collectRequests loses its default', lib, 'export function collectRequests(table, sounds = []) {', 'export function collectRequests(table, sounds) {'],
+  ['collectRequests default is null', lib, 'export function collectRequests(table, sounds = []) {', 'export function collectRequests(table, sounds = null) {'],
+  ['collectRequests ignores its argument', lib, 'export function collectRequests(table, sounds = []) {', 'export function collectRequests(table, _sounds, sounds = []) {'],
+  ['buildPack drops the sounds', lib, 'collectRequests(table, sounds);', 'collectRequests(table);'],
+  ['buildPack passes an empty list', lib, 'collectRequests(table, sounds);', 'collectRequests(table, []);'],
+  ['generator drops the scope sounds', gen, 'await openClient(clientRoot), loadScopeSounds());', 'await openClient(clientRoot));'],
+  ['generator passes no list', gen, 'await openClient(clientRoot), loadScopeSounds());', 'await openClient(clientRoot), []);'],
+  ['scope sounds read from a wrong key', gen, 'export const loadScopeSounds = () => scope().sounds;', 'export const loadScopeSounds = () => scope().sound;'],
+  ['scope sounds emptied', gen, 'export const loadScopeSounds = () => scope().sounds;', 'export const loadScopeSounds = () => [];'],
+  ['scope sounds cut short', gen, 'export const loadScopeSounds = () => scope().sounds;', 'export const loadScopeSounds = () => scope().sounds.slice(1);'],
+  ['closure ignores the approved ids', gen, 'scope().effectIds);', 'null);'],
+  ['closure without the last approved id', gen, 'scope().effectIds);', 'scope().effectIds.slice(0, -1));'],
+  ['closure without ring 54', gen, 'scope().effectIds);', "scope().effectIds.filter(id => id !== '54'));"],
+  ['only the sounds after the first are requested', lib, 'for (const name of sounds) add(', 'for (const name of sounds.slice(1)) add('],
+  ['only the first sound is requested', lib, 'for (const name of sounds) add(', 'for (const name of sounds.slice(0, 1)) add('],
+  ['scope read from the mob skill fixture', gen, "const scope = () => json('scripts/fixtures/odin-fx-scope.json');", "const scope = () => json('scripts/fixtures/odin-fx-mob-skills.json');"],
+  ['buildPack gets the effect ids as sounds', gen, 'await openClient(clientRoot), loadScopeSounds());', 'await openClient(clientRoot), scope().effectIds);'],
+  // the PRIM texture rule of the asset collector (R2, review M1)
+  ['delete the PRIM texture line', lib, `    ${PRIM_LINE}\n`, ''],
+  ['PRIM test inverted', lib, "if (node.type === 'PRIM' && node.texture) add(", "if (node.type !== 'PRIM' && node.texture) add("],
+  ['every row type reads texture', lib, "if (node.type === 'PRIM' && node.texture) add(", 'if (node.texture) add('],
+  ['PRIM type compared without its case', lib, "if (node.type === 'PRIM' && node.texture) add(", "if (String(node.type).toUpperCase() === 'PRIM' && node.texture) add("],
+  ['a PRIM row without a texture requests one', lib, "if (node.type === 'PRIM' && node.texture) add(", "if (node.type === 'PRIM') add("],
+  ['texture test inverted', lib, "if (node.type === 'PRIM' && node.texture) add(", "if (node.type === 'PRIM' && !node.texture) add("],
+  ['PRIM or texture', lib, "if (node.type === 'PRIM' && node.texture) add(", "if (node.type === 'PRIM' || node.texture) add("],
+  ['PRIM texture outside the effect folder', lib, 'add(`data/texture/effect/${node.texture}.tga`, ref);', 'add(`data/texture/${node.texture}.tga`, ref);'],
+  ['PRIM texture without its extension', lib, 'add(`data/texture/effect/${node.texture}.tga`, ref);', 'add(`data/texture/effect/${node.texture}`, ref);'],
+  ['PRIM texture as a bitmap', lib, 'add(`data/texture/effect/${node.texture}.tga`, ref);', 'add(`data/texture/effect/${node.texture}.bmp`, ref);'],
+  ['PRIM texture under a fixed ref', lib, 'add(`data/texture/effect/${node.texture}.tga`, ref);', "add(`data/texture/effect/${node.texture}.tga`, 'PRIM');"],
+];
+// run() of the pin loader and its two call sites (R1: the 00018f7 table imports rows from other modules)
+const LOADER_MUTATIONS = [
+  ['a module is evaluated again on every import', ldr, '  if (cache.has(module)) return cache.get(module);\n', ''],
+  ['cache test inverted', ldr, 'if (cache.has(module)) return', 'if (!cache.has(module)) return'],
+  ['cache never filled', ldr, '  cache.set(module, exported);\n', ''],
+  ['a pinned import is a stand-in', ldr, '? run(text, from, cache) : null;', '? null : null;'],
+  ['an unpinned import is evaluated', ldr, 'Object.hasOwn(text, moduleName(from)) && !TEXT_ONLY', '!TEXT_ONLY'],
+  ['pinned test through the prototype chain', ldr, 'Object.hasOwn(text, moduleName(from))', '(moduleName(from) in text)'],
+  ['a text-only source is evaluated', ldr, ' && !TEXT_ONLY.includes(moduleName(from)) ?', ' ?'],
+  ['Songs is no longer text only', ldr, "const TEXT_ONLY = ['Songs', ", 'const TEXT_ONLY = ['],
+  ['an import clause the loader cannot read is dropped', ldr, '    if (!standard && !named) throw new Error(`Unsupported RBL import in ${path}: ${clause}`);\n', ''],
+  ['a default-only import is refused', ldr, 'if (!standard && !named) throw', 'if (!standard || !named) throw'],
+  ['default import not bound', ldr, '    if (standard) scope[standard] = real ? real.default : imported(standard);\n', ''],
+  ['default import of a pinned module is a stand-in', ldr, 'scope[standard] = real ? real.default : imported(standard);', 'scope[standard] = imported(standard);'],
+  ['default import of an unpinned module is nothing', ldr, 'scope[standard] = real ? real.default : imported(standard);', 'scope[standard] = real ? real.default : undefined;'],
+  ['a renamed import keeps its source name', ldr, 'for (const [, name, local = name] of named.matchAll(', 'for (const [, name, , local = name] of named.matchAll('],
+  ['only the first named import is read', ldr, '(/(\\w+)(?:\\s+as\\s+(\\w+))?/g)) {', '(/(\\w+)(?:\\s+as\\s+(\\w+))?/g).take(1)) {'],
+  ['a missing export is accepted', ldr, '      if (real && !Object.hasOwn(real, name)) throw new Error(`RBL ${from} does not export ${name}`);\n', ''],
+  ['export test through the prototype chain', ldr, 'if (real && !Object.hasOwn(real, name)) throw', 'if (real && !(name in real)) throw'],
+  ['export test also on a stand-in', ldr, 'if (real && !Object.hasOwn(real, name)) throw', 'if (!Object.hasOwn(real ?? {}, name)) throw'],
+  ['named import not bound', ldr, '      scope[local] = real ? real[name] : imported(local);\n', ''],
+  ['named import of a pinned module is a stand-in', ldr, 'scope[local] = real ? real[name] : imported(local);', 'scope[local] = imported(local);'],
+  ['a named stand-in carries the source name', ldr, 'scope[local] = real ? real[name] : imported(local);', 'scope[local] = real ? real[name] : imported(name);'],
+  ['default export not captured', ldr, ".replace(/^export default\\s+/m, 'const __default = ')", ''],
+  ['named export not listed', ldr, '    names.push(name);\n', ''],
+  ['leftover module syntax is accepted', ldr, '  if (/^(?:import|export)\\b/m.test(body)) throw new Error(`Unsupported RBL module syntax: ${path}`);\n', ''],
+  ['leftover test inverted', ldr, 'if (/^(?:import|export)\\b/m.test(body)) throw', 'if (!/^(?:import|export)\\b/m.test(body)) throw'],
+  ['a module must have a default export', ldr, "default: typeof __default === 'undefined' ? undefined : __default,", 'default: __default,'],
+  ['skill table read without its default export', ldr, "run(text, 'DB/Skills/SkillEffect.js').default;", "run(text, 'DB/Skills/SkillEffect.js');"],
+  ['effect table read without its default export', ldr, "run(text, 'DB/Effects/EffectTable.js').default;", "run(text, 'DB/Effects/EffectTable.js');"],
+  // R2: the decision points the R1 table left out (review M2)
+  ['moduleName keeps the folder', ldr, "const moduleName = path => path.split('/').pop().replace('.js', '');", "const moduleName = path => path.replace('.js', '');"],
+  ['moduleName keeps the extension', ldr, "const moduleName = path => path.split('/').pop().replace('.js', '');", "const moduleName = path => path.split('/').pop();"],
+  ['a nested import gets a fresh cache', ldr, '? run(text, from, cache) : null;', '? run(text, from) : null;'],
+  ['run has no default cache', ldr, 'function run(text, path, cache = new Map()) {', 'function run(text, path, cache) {'],
+  ['an import needs its semicolon', ldr, "from\\s+'([^']+)';?[ \\t]*$/gm", "from\\s+'([^']+)';[ \\t]*$/gm"],
+  ['an import line may not end in blanks', ldr, "from\\s+'([^']+)';?[ \\t]*$/gm", "from\\s+'([^']+)';?$/gm"],
+  ['an import line may end in a blank but not a tab', ldr, "from\\s+'([^']+)';?[ \\t]*$/gm", "from\\s+'([^']+)';?[ ]*$/gm"],
+  ['an import line may end in a tab but not a blank', ldr, "from\\s+'([^']+)';?[ \\t]*$/gm", "from\\s+'([^']+)';?[\\t]*$/gm"],
+  ['an import line may end in one blank only', ldr, "from\\s+'([^']+)';?[ \\t]*$/gm", "from\\s+'([^']+)';?[ \\t]?$/gm"],
+  ['an import clause is one word only', ldr, "/^import\\s+([^;']+?)\\s+from", '/^import\\s+(\\w+)\\s+from'],
+  ['only the first import is read', ldr, "';?[ \\t]*$/gm, (_, clause, from)", "';?[ \\t]*$/m, (_, clause, from)"],
+  ['import pattern not line anchored', ldr, "';?[ \\t]*$/gm, (_, clause, from)", "';?[ \\t]*$/g, (_, clause, from)"],
+  ['pinned test or text-only test', ldr, 'Object.hasOwn(text, moduleName(from)) && !TEXT_ONLY', 'Object.hasOwn(text, moduleName(from)) || !TEXT_ONLY'],
+  ['pinned test by the full path', ldr, 'Object.hasOwn(text, moduleName(from)) &&', 'Object.hasOwn(text, from) &&'],
+  ['text-only test inverted', ldr, ' && !TEXT_ONLY.includes(moduleName(from)) ?', ' && TEXT_ONLY.includes(moduleName(from)) ?'],
+  ['LPEffect is no longer text only', ldr, "'LPEffect', ", ''],
+  ['SpiderWeb is no longer text only', ldr, "'SpiderWeb', ", ''],
+  ['PropertyGround is no longer text only', ldr, "'PropertyGround', ", ''],
+  ['MagicRing is no longer text only', ldr, ", 'MagicRing']", ']'],
+  ['an unreadable clause destructures null', ldr, ') ?? [];', ');'],
+  ['clause without the comma form', ldr, '/^(\\w+)?\\s*,?\\s*(?:\\{([^}]*)\\})?$/', '/^(\\w+)?\\s*(?:\\{([^}]*)\\})?$/'],
+  ['clause without the braces form', ldr, '/^(\\w+)?\\s*,?\\s*(?:\\{([^}]*)\\})?$/', '/^(\\w+)?\\s*,?\\s*$/'],
+  ['clause pattern not anchored at its start', ldr, '/^(\\w+)?\\s*,?\\s*(?:\\{([^}]*)\\})?$/', '/(\\w+)?\\s*,?\\s*(?:\\{([^}]*)\\})?$/'],
+  ['clause pattern not anchored at its end', ldr, '/^(\\w+)?\\s*,?\\s*(?:\\{([^}]*)\\})?$/', '/^(\\w+)?\\s*,?\\s*(?:\\{([^}]*)\\})?/'],
+  ['clause named part has no default', ldr, "const [, standard, named = ''] =", 'const [, standard, named] ='],
+  ['default binding without its test', ldr, 'if (standard) scope[standard] =', 'if (true) scope[standard] ='],
+  ['default binding test inverted', ldr, 'if (standard) scope[standard] =', 'if (!standard) scope[standard] ='],
+  ['a default import takes the whole module', ldr, 'scope[standard] = real ? real.default : imported(standard);', 'scope[standard] = real ? real : imported(standard);'],
+  ['an unrenamed import has no local name', ldr, 'for (const [, name, local = name] of named.matchAll(', 'for (const [, name, local] of named.matchAll('],
+  ['named pattern without the as form', ldr, '(/(\\w+)(?:\\s+as\\s+(\\w+))?/g)) {', '(/(\\w+)/g)) {'],
+  ['export test without the pinned test', ldr, 'if (real && !Object.hasOwn(real, name)) throw', 'if (real || !Object.hasOwn(real ?? {}, name)) throw'],
+  ['export test inverted', ldr, 'if (real && !Object.hasOwn(real, name)) throw', 'if (real && Object.hasOwn(real, name)) throw'],
+  ['a named import takes the default', ldr, 'scope[local] = real ? real[name] : imported(local);', 'scope[local] = real ? real.default : imported(local);'],
+  ['export default only at the top of the file', ldr, "/^export default\\s+/m, 'const __default = ')", "/^export default\\s+/, 'const __default = ')"],
+  ['export function not rewritten', ldr, '/^export\\s+(const|function)\\s+(\\w+)/gm', '/^export\\s+(const)\\s+(\\w+)/gm'],
+  ['export const not rewritten', ldr, '/^export\\s+(const|function)\\s+(\\w+)/gm', '/^export\\s+(function)\\s+(\\w+)/gm'],
+  ['only the first named export is rewritten', ldr, '/^export\\s+(const|function)\\s+(\\w+)/gm', '/^export\\s+(const|function)\\s+(\\w+)/m'],
+  ['named export pattern not line anchored', ldr, '/^export\\s+(const|function)\\s+(\\w+)/gm', '/^export\\s+(const|function)\\s+(\\w+)/g'],
+  ['leftover test sees imports only', ldr, 'if (/^(?:import|export)\\b/m.test(body)) throw', 'if (/^(?:import)\\b/m.test(body)) throw'],
+  ['leftover test sees exports only', ldr, 'if (/^(?:import|export)\\b/m.test(body)) throw', 'if (/^(?:export)\\b/m.test(body)) throw'],
+  ['leftover test only at the top of the file', ldr, 'if (/^(?:import|export)\\b/m.test(body)) throw', 'if (/^(?:import|export)\\b/.test(body)) throw'],
+  ['default export test inverted', ldr, "default: typeof __default === 'undefined' ? undefined : __default,", "default: typeof __default !== 'undefined' ? undefined : __default,"],
+  ['skill table from the effect module', ldr, "run(text, 'DB/Skills/SkillEffect.js').default;", "run(text, 'DB/Effects/EffectTable.js').default;"],
+  ['effect table from the skill module', ldr, "const table = run(text, 'DB/Effects/EffectTable.js').default;", "const table = run(text, 'DB/Skills/SkillEffect.js').default;"],
+  ['function sources emptied', ldr, 'const functionSources = Object.fromEntries(TEXT_ONLY.map(name => [name, text[name]]));', 'const functionSources = {};'],
+  ['function sources lose Songs', ldr, 'Object.fromEntries(TEXT_ONLY.map(name => [name, text[name]]));', 'Object.fromEntries(TEXT_ONLY.slice(1).map(name => [name, text[name]]));'],
+  ['function sources carry the name instead of the text', ldr, 'TEXT_ONLY.map(name => [name, text[name]]));', 'TEXT_ONLY.map(name => [name, name]));'],
+];
+// One child per mutation, each with its own time limit (spawnSync ends the child it started, nothing else).
+function mutationsDie(mutations) {
   const results = [];
   for (const [name, file, from, to] of mutations) {
     const url = new URL(`./${file}`, import.meta.url);
@@ -541,11 +652,14 @@ void test('G3 mutations die through the generator\'s public entries', { timeout:
   assert.deepEqual(results.filter(([, verdict]) => verdict !== 'KILLED'), []);
   // the unmutated file passes the same selection, so a kill is the mutation's doing
   const env = { ...process.env }; delete env.NODE_TEST_CONTEXT;
-  for (const pattern of [selection(gen), selection(ldr)]) {
+  for (const pattern of unique(mutations.map(([, file]) => selection(file)))) {
     const control = spawnSync(process.execPath, ['--max-old-space-size=768', '--test', '--test-isolation=none', '--test-timeout=60000', `--test-name-pattern=${pattern}`, fileURLToPath(import.meta.url)],
       { env, encoding: 'utf8', timeout: 90000, windowsHide: true, maxBuffer: 8 * 1024 * 1024 });
     assert.equal(control.status, 0, `control: ${control.stdout}\n${control.stderr}`);
     assert.match(control.stdout, /^. pass [1-9]/m, 'the selection ran tests');
     console.log(`CONTROL unmutated ${pattern}: rc 0`);
   }
-});
+}
+const mutationLimit = rows => ({ timeout: rows.length * 90000 + 200000 }); // every child is bounded at 90 s; a run takes about 1.5 s each
+void test('G3 mutations die through the generator\'s public entries', mutationLimit(GENERATOR_MUTATIONS), () => mutationsDie(GENERATOR_MUTATIONS));
+void test('G3 mutations of the pin loader die through buildEffectTables', mutationLimit(LOADER_MUTATIONS), () => mutationsDie(LOADER_MUTATIONS));
