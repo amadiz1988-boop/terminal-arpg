@@ -260,7 +260,40 @@ export function buildDashboardAssetVersions({ repoRoot = REPO, overlayRoot, outp
   return { assets: result.assets, pages: result.documents.length };
 }
 
+// The link app.js:3 turns the raw paperdoll on from: link[rel="preload"][as="fetch"][href*="/ro/client/appearance/root."].
+// Comments and whole script elements are consumed first, so markup inside them never counts.
+export function appearanceRootPreload(html) {
+  for (const [element] of html.matchAll(elements)) {
+    if (!/^<link\b/i.test(element)) continue;
+    const href = attribute(element, 'href');
+    if (attribute(element, 'rel') === 'preload' && attribute(element, 'as') === 'fetch' && href?.includes('/ro/client/appearance/root.')) return href;
+  }
+  return null;
+}
+
+// A candidate that carries its own index.html replaces the installed page. If the installed page preloads the
+// appearance root and the replacement does not, the paperdoll falls back without any error, so refuse it here.
+function assertAppearanceRootKept(repoRoot, candidateRoot) {
+  const page = root => join(root, 'ops/ro-stack/dashboard/index.html');
+  if (!existsSync(page(repoRoot)) || !existsSync(page(candidateRoot))) return;
+  const kept = appearanceRootPreload(readFileSync(page(repoRoot), 'utf8'));
+  if (kept && !appearanceRootPreload(readFileSync(page(candidateRoot), 'utf8')))
+    throw new Error(`APPEARANCE_ROOT_PRELOAD_DROPPED: production index.html preloads ${kept} but the candidate index.html does not, so the paperdoll would silently fall back; rebuild the candidate with --appearance-root-url ${kept}`);
+}
+
+// The a0v3 record that ships with this generator. Once it is deployable, a build for a tree that can serve the
+// record's root (appearance-static.mjs sends public/<url>.br) preloads it without anyone remembering
+// --appearance-root-url. An unauthorized record, or a tree where the root is not installed, changes nothing.
+const APPEARANCE_RECORD = fileURLToPath(new URL('../docs/project-control/odin-a0v3-private-assets.json', import.meta.url));
+export function authorizedAppearanceRoot(repoRoot, recordFile = APPEARANCE_RECORD) {
+  const record = JSON.parse(readFileSync(recordFile, 'utf8'));
+  if (record.deployable !== true) return { reason: 'the a0v3 record is not deployable' };
+  const url = String(record.rootUrl), file = join(repoRoot, 'public', url.slice(1) + '.br');
+  return existsSync(file) ? { url } : { reason: `${file} is not installed` };
+}
+
 export function checkDashboardCandidateVersions(repoRoot, candidateRoot, removedPaths = [], { appearanceRootUrl } = {}) {
+  assertAppearanceRootKept(repoRoot, candidateRoot);
   return syncDashboardAssetVersions(join(repoRoot, 'ops/ro-stack/dashboard'), { repoRoot, overlayRoot: candidateRoot, removedPaths, appearanceRootUrl });
 }
 
@@ -270,14 +303,19 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       write: { type: 'boolean' }, check: { type: 'boolean' }, 'dashboard-dir': { type: 'string' },
       'repo-root': { type: 'string' }, 'overlay-root': { type: 'string' },
       'output-dir': { type: 'string' }, 'check-candidate': { type: 'string' }, 'removed-path': { type: 'string', multiple: true },
-      'appearance-root-url': { type: 'string' },
+      'appearance-root-url': { type: 'string' }, 'appearance-record': { type: 'string' },
     } });
     if (values.write && values.check) throw new Error('Use --write or --check, not both');
     const repoRoot = values['repo-root'] ?? REPO;
     const removedPaths = values['removed-path'] ?? [];
     const options = { repoRoot, overlayRoot: values['overlay-root'], removedPaths, appearanceRootUrl: values['appearance-root-url'] };
     let result;
-    if (values['output-dir']) result = buildDashboardAssetVersions({ ...options, outputDir: values['output-dir'] });
+    if (values['output-dir']) {
+      // Only the build takes the root from the record; the checks judge the bytes they are given.
+      const root = options.appearanceRootUrl === undefined ? authorizedAppearanceRoot(repoRoot, values['appearance-record']) : { url: options.appearanceRootUrl };
+      result = buildDashboardAssetVersions({ ...options, outputDir: values['output-dir'], appearanceRootUrl: root.url });
+      console.log(`appearance root preload: ${root.url ?? `not added by this build (${root.reason})`}`);
+    }
     else if (values['check-candidate']) result = checkDashboardCandidateVersions(repoRoot, values['check-candidate'], removedPaths, options);
     else if (values['dashboard-dir'] || values.write)
       result = syncDashboardAssetVersions(values['dashboard-dir'], { ...options, write: values.write });

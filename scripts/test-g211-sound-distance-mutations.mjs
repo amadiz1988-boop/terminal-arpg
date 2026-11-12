@@ -27,6 +27,8 @@ const cases = [
   { name: 'level-throw-silent', file: AUDIO, edits: [["      diagnose('combat_audio_position_failed', 1, { file });\n      return 1;", '      return 1;']] },
   { name: 'level-throw-escapes', file: AUDIO, edits: [["    } catch {\n      diagnose('combat_audio_position_failed', 1, { file });\n      return 1;\n    }", '    } finally { void 0; }']] },
   { name: 'level-throw-not-1', file: AUDIO, edits: [["      diagnose('combat_audio_position_failed', 1, { file });\n      return 1;", "      diagnose('combat_audio_position_failed', 1, { file });\n      return 0.1;"]] },
+  { name: 'level-throw-file-dropped', file: AUDIO, edits: [["diagnose('combat_audio_position_failed', 1, { file });", "diagnose('combat_audio_position_failed', 1, {});"]] },
+  { name: 'level-throw-file-of-another', file: AUDIO, edits: [["diagnose('combat_audio_position_failed', 1, { file });", "diagnose('combat_audio_position_failed', 1, { file: 'first.wav' });"]] },
   { name: 'listener-read-without-source', file: AUDIO, edits: [['where = from && cellIn(listener, shot)', 'where = cellIn(listener, shot)']] },
   { name: 'source-not-required', file: AUDIO, edits: [['return where ? distanceVolume(from, where) : 1;', 'return where ? distanceVolume(from ?? [0, 0], where) : 1;'], ['where = from && cellIn(listener, shot)', 'where = cellIn(listener, shot)']] },
   { name: 'listener-own-snapshot', file: AUDIO, edits: [['where = from && cellIn(listener, shot)', 'where = from && cellIn(listener, snapshot())']] },
@@ -50,6 +52,8 @@ const cases = [
   { name: 'level-ignored', file: AUDIO, edits: [['const gain = Math.min(factor * volume(), 1);', 'const gain = Math.min(volume(), 1);']] },
   { name: 'no-buffer-starts', file: AUDIO, edits: [['      if (!buffer) return;\n', '']] },
   { name: 'gate-not-checked-after-decode', file: AUDIO, edits: [['      if (!valid()) return; // Effect owner may have closed/expired while decoding its buffer.\n', '']] },
+  // #595 review MINOR-3: the same line, killed by the app-wiring case alone (the eye closes while the three buffers decode)
+  { name: 'gate-not-checked-after-decode-eye-closes', file: AUDIO, pattern: '^app wiring: closing the eye during the decode', edits: [['      if (!valid()) return; // Effect owner may have closed/expired while decoding its buffer.\n', '']] },
   { name: 'context-state-ignored', file: AUDIO, edits: [["if (ctx.state !== 'running') {", 'if (false) {']] },
   { name: 'context-state-only-closed', file: AUDIO, edits: [["ctx.state !== 'running'", "ctx.state === 'closed'"]] },
   { name: 'gain-not-clamped', file: AUDIO, edits: [['const gain = Math.min(factor * volume(), 1);', 'const gain = factor * volume();']] },
