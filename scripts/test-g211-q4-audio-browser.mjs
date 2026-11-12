@@ -388,4 +388,7 @@ page('Q4 distance: a sound source is found by id whatever type the id arrives in
   const words = [{ id: 'null', x: 1, y: 1 }, { id: 'undefined', x: 2, y: 2 }, { id: null, x: 3, y: 3 }, { id: undefined, x: 4, y: 4 }];
   for (const miss of [null, undefined, 'null', 'undefined']) assert.equal(await cell(miss, miss === 'null' || miss === 'undefined' ? [{ id: null, x: 3, y: 3 }, { id: undefined, x: 4, y: 4 }] : words), null, `${miss} among ${miss === null || miss === undefined ? 'the words' : 'missing ids'}`);
   assert.deepEqual(await cell('null', words), [1, 1], 'the string "null" is a string id like any other');
+  // An account id that is not a number (Number(undefined)) is NaN: it names no one, not even an entry that is NaN too.
+  assert.equal(await cell(NaN, [{ id: NaN, x: 5, y: 5 }, { id: 'NaN', x: 6, y: 6 }]), null, 'NaN finds no one');
+  assert.equal(await cell('NaN', [{ id: NaN, x: 5, y: 5 }]), null, 'no one is found by the text NaN');
 });

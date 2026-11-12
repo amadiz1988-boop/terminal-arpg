@@ -4045,7 +4045,8 @@ function connectCombatCues(timeline, { createCombatAudio, createSoundOutput, cre
   // its source and the listener from it. Q4: a closed eye reads the cells of the state push instead (RBL SoundManager.js:191 has
   // no eye to ask, it always has Session.Entity.position); no view and no state is factor 1.
   const soundCell = (entity, view) => {
-    const found = entity == null ? null : view?.entities.find(({ id }) => id != null && String(id) === String(entity));
+    const nobody = value => value == null || Number.isNaN(value); // a missing or unknown id (an account id that is not a number) names no one
+    const found = nobody(entity) ? null : view?.entities.find(({ id }) => !nobody(id) && String(id) === String(entity));
     return found ? [found.x, found.y] : null;
   };
   const output = createSoundOutput({ context: () => combatAudioContext, loadBuffer: combatSoundBuffer, now: () => performance.now(),
