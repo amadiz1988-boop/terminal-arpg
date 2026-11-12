@@ -21,7 +21,7 @@ for (const name of ['toString', '__proto__', 'constructor', 'hasOwnProperty', 'v
       const seen = await page.evaluate(async ({ url, name, own, south }) => {
         // Written as text: JSON.parse makes "__proto__" an own key, which an object literal would not.
         if (own) f.files[url] = new Blob([`{"version":1,"maps":{${JSON.stringify(name)}:"${south}","prt_fild08":"${south}"}}`]);
-        const urls = () => f.requests.map((r) => r.url.split('/').pop());
+        const urls = () => f.requests.map((r) => String(r.url).split('/').pop());
         f.live.map = name; await f.open();
         const first = [f.state().status, f.state().map, urls()];
         for (let i = 0; i < 5; i++) f.step();
@@ -88,7 +88,7 @@ const letGo = async (page) => page.evaluate(async () => {
 const atRest = (page) => page.evaluate(() => {
   const s = f.state(), alive = f.requests.filter((r) => !r.signal.aborted);
   return { status: s.status, map: s.map, kept: [s.dataBytes > 0, s.textureBytes, s.cacheTiles > 0], textures: f.bitmaps.filter((b) => !b.closed).length,
-    alive: alive.map((r) => r.url.split('/').pop()), loads: new Set(alive.map((r) => r.signal)).size };
+    alive: alive.map((r) => String(r.url).split('/').pop()), loads: new Set(alive.map((r) => r.signal)).size };
 });
 const READY = (map, files) => ({ status: 'ready', map, kept: [true, 4096, true], textures: 1, alive: files, loads: 1 });
 const CLOSED = { status: 'closed', map: null, kept: [false, 0, false], textures: 0, alive: [], loads: 0 };

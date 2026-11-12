@@ -591,9 +591,9 @@ for (const [name, index, status, requests, recovers] of /** @type {any[][]} */ (
       for (let i = 0; i < 5; i++) f.step();
       const frames = f.requests.length;
       f.eye.close(); f.step(1000); await f.open();
-      const again = [f.state().status, f.requests.map((r) => r.url.split('/').pop())];
+      const again = [f.state().status, f.requests.map((r) => String(r.url).split('/').pop())];
       delete f.files[url]; f.eye.close(); f.step(1000); await f.open();
-      return { frames, again, good: [f.state().status, f.state().map, f.requests.map((r) => r.url.split('/').pop())] };
+      return { frames, again, good: [f.state().status, f.state().map, f.requests.map((r) => String(r.url).split('/').pop())] };
     }, indexUrl);
     assert.deepEqual(later, { frames: 1, again: ['failed', ['odin-ground-index.json', 'odin-ground-index.json']],
       good: ['ready', 'prt_fild08', ['odin-ground-index.json', 'odin-ground-index.json', 'odin-ground-index.json', 'south.json', 'fixture.png']] }, name);
