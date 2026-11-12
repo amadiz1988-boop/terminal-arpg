@@ -578,7 +578,7 @@ function itemHarness(appText, soundLog) {
   assert.ok(from > 0 && end > from, 'the optimistic-action harness is where this test expects it');
   const swaps = [["new URL('../', import.meta.url)", 'rootUrl'], ['playCombatSound = () => {}', 'playCombatSound = (...asked) => __sounds.push(asked[0])'],
     ['vm.createContext({ GhostIslandItemActions', 'vm.createContext({ __sounds: soundLog, GhostIslandItemActions'],
-    ["name: '紅色藥水'", "name: item.displayName ?? '紅色藥水'"], [tail, '  return { run, context };\n}']];
+    ["name: '紅色藥水'", "name: item.displayName ?? '紅色藥水', category: before.category"], [tail, '  return { run, context };\n}']];
   let body = text.slice(from, end + tail.length);
   for (const [a, b] of swaps) { assert.equal(body.split(a).length, 2, `harness anchor: ${a}`); body = body.replace(a, () => b); }
   const make = new Function('assert', 'vm', 'loadDashboardCore', 'ITEM_ACTIONS', 'readFileSync', 'rootUrl', 'soundLog', `${body}\nreturn createHarness;`);
@@ -598,18 +598,19 @@ test('item double-click: equip, unequip, use (a potion and anything else) and ca
   for (const [name, { card, opens, ...request }] of cases) {
     sounds.length = 0;
     const h = itemHarness(appText, sounds);
-    let opened = 0;
+    let opened = 0, dialogReads = 0;
     h.context.openCardMergeDialog = () => { opened++; };
     if (card) {
       const side = (itemKey, itemId) => ({ itemId, binId: null, itemKey, inventoryIndex: null });
       h.context.selectedCardIdentity = () => ({ itemKey: 'card1', binId: null, inventoryIndex: null });
       h.context.cardPickerCurrent = () => true; h.context.closeCardMergeDialog = () => {};
-      h.context.$ = selector => selector === '#cardMergeDialog'
+      h.context.$ = selector => selector === '#cardMergeDialog' && ++dialogReads
         ? { cardIntent: { source: side('card1', 4001), target: side('k1', 1201), targetSeen: { refine: 0, cardIds: [], inventoryGeneration: 1 }, frozen: {} } } : { textContent: '' };
     }
     const result = await settle(h.run(request), name);
     assert.deepEqual(sounds, [], `${name}: no sound asked`);
     assert.equal(opened, opens ? 1 : 0, `${name}: the card dialog`);
+    assert.equal(dialogReads, card ? 1 : 0, `${name}: the card path was (not) taken`);
     assert.ok(opens || result.calls.length === 1, `${name}: the command still goes out (${result.calls.length} calls)`);
     logPair(`item-dblclick\t${name}\tsounds=${sounds.length}\tcalls=${result.calls.length}`);
   }
