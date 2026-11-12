@@ -14,6 +14,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import vm from 'node:vm';
 import { createEffectSound, createSoundOutput, stateSoundView } from '../ops/ro-stack/dashboard/combat-audio.mjs';
 import { audioPrefs } from '../ops/ro-stack/dashboard/audio-prefs.mjs';
 import { OUTPUT_PATH, RECORD_PATH, SOURCE, bgmFileOf, generate, mapTracks, missingTracks, parseNameTable, readOutput, recordedBgmFiles,
@@ -417,6 +418,23 @@ test('generator: the tracked output is in step with the asset record and with it
   assert.ok(product.missing.length > 0 && product.missing.every(track => !Object.hasOwn(product.files, track)));
   assert.deepEqual(readOutput(renderMapBgm({ sourceSha256: SOURCE.sha256, pairs: new Array(product.source.pairs), files: product.files, tracks: product.tracks })), product,
     'rendering the same table again gives the same output');
+});
+
+test('generator: the shipped script publishes a deeply frozen table and preserves script-like metadata literally', () => {
+  const scope = vm.createContext({});
+  const text = renderMapBgm({ sourceSha256: '</script>', pairs: [], files: { '01.mp3': '01.mp3' }, tracks: { 'a.rsw': null, 'b.rsw': '01.mp3' } });
+  vm.runInContext(text, scope);
+  assert.equal(scope.roMapBgm.source.sha256, '</script>');
+  assert.equal(text.includes('</script>'), false, 'safe if a consumer embeds the generated script');
+  const walk = value => {
+    if (value !== null && typeof value === 'object') {
+      assert.equal(Object.isFrozen(value), true, 'each published object/array is immutable');
+      for (const child of Object.values(value)) walk(child);
+    }
+  };
+  walk(scope.roMapBgm);
+  assert.equal(scope.roMapBgm.tracks['a.rsw'], null);
+  assert.equal(scope.roMapBgm.tracks['b.rsw'], '01.mp3');
 });
 
 // generate() on a copy of the two files it reads, so the tree is never touched. SYNTHETIC with its own sha256 is the source here: the

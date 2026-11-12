@@ -225,6 +225,16 @@ page('Q4 button sound: choosing a character plays it at the sound preference; ta
   await s.until('the level-up after the clicks started', () => s.evaluate(n => globalThis.__q4.sounds.slice(n).some(r => r.key === 'levelUp' && r.started), before));
   assert.deepEqual(await s.evaluate(n => globalThis.__q4.sounds.slice(n).map(r => r.key).filter(key => key !== 'levelUp'), before), []);
   assert.equal(await s.evaluate(() => document.documentElement.dataset.uiOriginalButtonStarted === '1' || document.documentElement.dataset.uiOriginalButtonFailed === '1'), true, 'one button sound in all');
+  // The preserved cancel branch is still distinct from the login/character-select button sound.
+  const cancel = await s.evaluate(() => globalThis.__q4.sounds.length);
+  await s.evaluate(() => {
+    const button = document.body.appendChild(document.createElement('button'));
+    button.id = 'cardMergeCancel';
+    button.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    button.remove();
+  });
+  const cancelled = await s.until('the cancel sound started', () => s.evaluate(n => globalThis.__q4.sounds.slice(n).find(r => r.key === 'uiOriginalCancel' && r.started) ?? null, cancel));
+  near(cancelled.volume, .19, 'preserved cancel gain .38 at preference .5');
   // The login button (LoginEngine.js:234). The form's own submit is held back: only the click is under test.
   const login = await s.evaluate(() => globalThis.__q4.sounds.length);
   await s.evaluate(() => {
@@ -236,6 +246,13 @@ page('Q4 button sound: choosing a character plays it at the sound preference; ta
     button.disabled = true;
     click(label); // inside a disabled button: no sound
     button.disabled = false;
+    // M70 refutation: the public DOM can put data-tab on a login button. The tab guard is NOT equivalent to deleting it.
+    // Probe absent/undefined/null/0/empty/false/prototype-key attribute values, then remove it before the one audible click.
+    for (const value of [undefined, null, 0, '', false, 'toString', '__proto__', 'constructor']) {
+      button.setAttribute('data-tab', String(value));
+      click(label);
+    }
+    button.removeAttribute('data-tab');
     click(label);
     label.remove();
   });

@@ -5,7 +5,8 @@
 // over 2 GB, or the machine under 3 GB free, is killed and recorded INVALID, never KILLED). Q4_MUTANT_RESULTS names a file that
 // gets one result line per mutant as it finishes; Q4_MUTANT_ONLY (a regular expression) runs a part of the table.
 import assert from 'node:assert/strict';
-import { appendFileSync } from 'node:fs';
+import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import test from 'node:test';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -105,12 +106,16 @@ const cases = [
   { name: 'log-heal-regex-off', file: APP, test: BROWSER, pattern: '^Q4 LOG text', edits: [['if (/heal|healed|恢復|治癒/i.test(line))', 'if (/^$/.test(line))']] },
   { name: 'log-pickup-restored', file: APP, test: BROWSER, pattern: '^Q4 LOG text', edits: [['  if (/Job (?:Level|Lv).*?(?:up|提升)|職業等級/i.test(line)) {', "  if (/picked up|取得道具|獲得物品|drop|丟棄|丟下|Zeny|金幣|Potion|藥水|紅水|藍水/i.test(line)) { playCombatSound('levelUp', 0, '', 0, 0.5); playCombatSound('heal', 0, '', 0, 0.5); return; }\n  if (/Job (?:Level|Lv).*?(?:up|提升)|職業等級/i.test(line)) {"]] },
   // ---- app.js the click handler ----
+  { name: 'button-cancel-deleted', file: APP, test: BROWSER, pattern: '^Q4 button sound', edits: [["    playCombatSound('uiOriginalCancel', 0, '', 0, 0.38);\n", '']] },
+  { name: 'button-cancel-inverted', file: APP, test: BROWSER, pattern: '^Q4 button sound', edits: [["if (button.matches('#selectLogout, #cardMergeCancel'))", "if (!button.matches('#selectLogout, #cardMergeCancel'))"]] },
   { name: 'button-sound-gone', file: APP, test: BROWSER, pattern: '^Q4 button sound', edits: [['  ' + BUTTON + '\n', '']] },
   { name: 'button-any', file: APP, test: BROWSER, pattern: '^Q4 button sound', edits: [["if (button.matches('#loginForm button, #characterSelectForm button')) playCombatSound", 'if (true) playCombatSound']] },
   { name: 'button-inverted', file: APP, test: BROWSER, pattern: '^Q4 button sound', edits: [["if (button.matches('#loginForm button, #characterSelectForm button')) playCombatSound", "if (!button.matches('#loginForm button, #characterSelectForm button')) playCombatSound"]] },
   { name: 'button-no-charselect', file: APP, test: BROWSER, pattern: '^Q4 button sound', edits: [["button.matches('#loginForm button, #characterSelectForm button')) playCombatSound", "button.matches('#loginForm button')) playCombatSound"]] },
   { name: 'button-no-login', file: APP, test: BROWSER, pattern: '^Q4 button sound', edits: [["button.matches('#loginForm button, #characterSelectForm button')) playCombatSound", "button.matches('#characterSelectForm button')) playCombatSound"]] },
   { name: 'button-quiet', file: APP, test: BROWSER, pattern: '^Q4 button sound', edits: [["playCombatSound('uiOriginalButton');", "playCombatSound('uiOriginalButton', 0, '', 0, 0.38);"]] },
+  { name: 'button-tab-check-removed', file: APP, test: BROWSER, pattern: '^Q4 button sound', edits: [[" || button.matches('[data-tab]')", '']] },
+  { name: 'button-tab-check-inverted', file: APP, test: BROWSER, pattern: '^Q4 button sound', edits: [["|| button.matches('[data-tab]')", "|| !button.matches('[data-tab]')"]] },
   { name: 'button-disabled-sounds', file: APP, test: BROWSER, pattern: '^Q4 button sound', edits: [["if (!button || button.disabled || button.matches('[data-tab]')) return;", "if (!button || button.matches('[data-tab]')) return;"]] },
   { name: 'button-nonbutton-crashes', file: APP, test: BROWSER, pattern: '^Q4 button sound', edits: [["if (!button || button.disabled || button.matches('[data-tab]')) return;", "if (button.disabled || button.matches('[data-tab]')) return;"]] },
   // ---- gen-map-bgm-table.mjs parseNameTable ----
@@ -174,6 +179,15 @@ const cases = [
   { name: 'gen-missing-order-by-text', file: GEN, pattern: '^generator: missing lists', edits: [['parseInt(a, 10) - parseInt(b, 10) || (a < b ? -1 : 1)', '(a < b ? -1 : 1)']] },
   { name: 'gen-missing-no-tiebreak', file: GEN, pattern: '^generator: missing lists', edits: [['parseInt(a, 10) - parseInt(b, 10) || (a < b ? -1 : 1)', 'parseInt(a, 10) - parseInt(b, 10)']] },
   { name: 'gen-missing-tiebreak-reversed', file: GEN, pattern: '^generator: missing lists', edits: [['|| (a < b ? -1 : 1)', '|| (a < b ? 1 : -1)']] },
+  // ---- additional decisions in the complete new generator functions, including the emitted runtime ----
+  { name: 'gen-parser-loop-boundary', file: GEN, pattern: '^Legacy diff: a table with every syntax case', edits: [['i < elements.length;', 'i <= elements.length;']] },
+  { name: 'gen-track-value-inverted', file: GEN, pattern: '^Legacy diff: a table with every syntax case', edits: [['const track = value ? bgmFileOf(value) : null;', 'const track = !value ? bgmFileOf(value) : null;']] },
+  { name: 'gen-render-unsafe-script', file: GEN, pattern: '^generator: the shipped script', edits: [[".replaceAll('<', '\\\\u003c')", '']] },
+  { name: 'gen-freeze-null-unguarded', file: GEN, pattern: '^generator: the shipped script', edits: [["if (value && typeof value === 'object')", "if (typeof value === 'object')"]] },
+  { name: 'gen-freeze-type-inverted', file: GEN, pattern: '^generator: the shipped script', edits: [["if (value && typeof value === 'object')", "if (value && typeof value !== 'object')"]] },
+  { name: 'gen-freeze-recursion-deleted', file: GEN, pattern: '^generator: the shipped script', edits: [['      for (const child of Object.values(value)) freeze(child);\n', '']] },
+  { name: 'gen-freeze-deleted', file: GEN, pattern: '^generator: the shipped script', edits: [['      Object.freeze(value);\n', '']] },
+  { name: 'cli-loop-boundary', file: GEN, pattern: '^generator CLI: the tree passes', edits: [['i < args.length;', 'i <= args.length;']] },
   // ---- readOutput / generate ----
   { name: 'gen-read-no-table-crash', file: GEN, pattern: 'refuses no table in the file', edits: [['sandbox.roMapBgm ?? null', 'sandbox.roMapBgm']] },
   { name: 'gen-mode-unchecked', file: GEN, pattern: '^generate: an unknown mode', edits: [["  if (!['--write', '--check'].includes(mode)) throw new Error('Expected --write or --check');\n", '']] },
@@ -220,12 +234,7 @@ const cases = [
 const resultsFile = process.env.Q4_MUTANT_RESULTS;
 const row = line => { console.log(line); if (resultsFile) appendFileSync(resultsFile, line + '\n'); };
 
-// A mutant that no page can tell from the product. Each is listed with the log of its public-entry refutation run
-// (E:/codex-task-data/g211-odin-q4-audio/logs/eq-refute-<name>.<head>.log), not skipped silently.
-const equivalent = [
-  ['button-tab-check-removed', APP, "|| button.matches('[data-tab]') in the click handler (a line this change did not edit, pinned by test-web-full-production-superset.mjs:94): since Q4 a tab button plays nothing either way, because no [data-tab] button is inside #loginForm or #characterSelectForm or is #selectLogout / #cardMergeCancel"],
-];
-for (const [name, file, reason] of equivalent) row(`EQUIVALENT\t${name}\t${file}\t${reason}\tlogs/eq-refute-${name}`);
+// No equivalent exclusions: M70's public-DOM refutation found a counterexample to removing the tab guard; it is killed above.
 
 const only = process.env.Q4_MUTANT_ONLY ? new RegExp(process.env.Q4_MUTANT_ONLY) : null;
 for (const item of cases) {
@@ -279,16 +288,23 @@ for (const item of cases) {
     const watch = watchMemory(child, stop), timer = setTimeout(() => stop('TIMEOUT'), 150_000);
     const [status, signal] = await new Promise(resolve => child.on('close', (code, sig) => resolve([code, sig])));
     clearTimeout(timer); watch.stop();
+    if (process.env.Q4_MUTANT_LOG_DIR) {
+      mkdirSync(process.env.Q4_MUTANT_LOG_DIR, { recursive: true });
+      writeFileSync(join(process.env.Q4_MUTANT_LOG_DIR, item.name + '.log'), output);
+    }
+    // A framework timeout/crashed browser is not evidence that an assertion killed a mutant.
+    const timedOut = stopped === 'TIMEOUT' || /test timed out after|testTimeoutFailure|ERR_TEST_TIMEOUT/.test(output);
+    const environmentFailed = /heap out of memory|Target page, context or browser has been closed|[Bb]rowser has (?:been closed|disconnected)|\b(?:ENOMEM|EMFILE)\b/.test(output);
     const applied = output.includes('MUTANT_APPLIED ' + item.name);
     // A test failure exits 1; anything else (a signal, a crash code, a watchdog stop) says nothing about the mutant.
-    const invalid = stopped !== 'TIMEOUT' && (stopped !== null || signal !== null || (status !== 0 && status !== 1));
+    const invalid = !timedOut && (environmentFailed || stopped !== null || signal !== null || (status !== 0 && status !== 1));
     // Killed: a test of the file failed. A file that did not load (a mutant that is not JavaScript, or a drifted anchor) fails as one
     // test named after the file; only a plain script (item.script, no test() inside) may fail that way, with an assertion.
     const failures = Number(/^ℹ fail (\d+)$/m.exec(output)?.[1] ?? 0), ran = Number(/^ℹ tests (\d+)$/m.exec(output)?.[1] ?? 0);
     const fileLevel = new RegExp(`^✖ .*${(item.test ?? NODE).slice(2).replaceAll('.', '\\.')} \\(`, 'm').test(output);
     const broken = /mutation anchor drift/.test(output) || (fileLevel && !(item.script && /AssertionError/.test(output)));
     const killed = stopped === null && !invalid && status === 1 && applied && failures > 0 && ran > 0 && !broken;
-    const verdict = stopped === 'TIMEOUT' ? 'TIMEOUT' : invalid ? 'INVALID' : killed ? 'KILLED' : broken ? 'TOOL_ERROR' : 'NOT_KILLED';
+    const verdict = timedOut ? 'TIMEOUT' : invalid ? 'INVALID' : killed ? 'KILLED' : broken ? 'TOOL_ERROR' : 'NOT_KILLED';
     row(`${verdict}\t${item.name}\t${item.file}\trc=${status}\tsignal=${signal}\tapplied=${applied}\tfail=${failures}/${ran}\t${Date.now() - began}ms\tpeakMB=${Math.round(watch.peak() / 2 ** 20)}${stopped ? '\t' + stopped : ''}`);
     assert.equal(verdict, 'KILLED', `${item.name}: ${verdict}\n${output.slice(-1500)}`);
   });
