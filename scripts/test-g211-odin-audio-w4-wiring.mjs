@@ -225,7 +225,7 @@ test('S13 public combat entry: ty13, MISS, Lucky, incoming red and signed skill 
     const got = p.rows.numbers.map(n => [n.damageText, n.damageType]);
     console.log('NUMBER_FIXTURE', name, JSON.stringify(p.rows.numbers.map(n => [n.at - T0of(at, 20), n.damageText, n.damageType ?? n.damageKind, n.damageEntity ?? null])));
     assert.deepEqual(got, want, name);
-    if (name === 'miss') { assert.equal(p.rows.numbers[0].damageEntity, String(SELF)); assert.equal(p.rows.numbers[0].damageFallback, 'msg:0'); }
+    if (name === 'miss') { assert.equal(p.rows.numbers[0].damageEntity, String(SELF)); assert.equal(p.rows.numbers[0].damageFallback, undefined, 'G1: drawn from the msg.spr #0 frame, no text fallback'); }
     if (name === 'lucky') assert.equal(p.rows.numbers[0].damageEntity, String(MOB));
     if (name === 'incoming') assert.equal(p.rows.numbers[0].color, 'rgb(255,0,0)');
   });
