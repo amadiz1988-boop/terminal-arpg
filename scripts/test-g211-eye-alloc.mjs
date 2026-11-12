@@ -562,16 +562,16 @@ const ROOTS = [
   { file: 'odin-eye-text.js', names: ['grab'] },
   { file: 'odin-eye-post.js', names: ['postFrame'] },
   { file: 'odin-combat-view.mjs', names: ['draw', 'paintHero', 'syncIdentity', 'imageFor'] },
-  { file: 'odin-sight-view.mjs', names: ['draw', 'ordered', 'sortSlots', 'applyTurns', 'motionEnd', 'played', 'pose', 'drawBody', 'drawShadow', 'drawMark', 'shadowTexture', 'markTexture', 'askSkillTables', 'skillStep', 'odinSpriteScale', 'odinShadowVisible'] },
+  { file: 'odin-sight-view.mjs', names: ['draw', 'ordered', 'sortSlots', 'motionEnd', 'played', 'pose', 'drawBody', 'drawShadow', 'drawMark', 'shadowTexture', 'markTexture', 'askSkillTables', 'skillStep', 'odinSpriteScale', 'odinShadowVisible'] },
   { file: 'odin-combat-scene.mjs', names: ['sampleOdinScene', 'monsterFrame'] },
   { file: 'odin-ground.js', names: ['draw', 'build', 'project', 'paintRange', 'fill'] },
-  { file: 'odin-a0-combat.mjs', names: ['draw'] },
+  { file: 'odin-a0-combat.mjs', names: ['draw'] }, { file: 'odin-entities.js', names: ['values', 'rowOf', 'expire', 'step', 'frameAll', 'frame', 'actionName'] }, // PR #618: + the store's frame
   { file: 'damage-fx-view.mjs', names: ['render', 'anchorOf', 'measureDirty', 'schedule', 'sizeBox'] },
   { file: 'damage-fx.mjs', names: ['damageFx', 'damageFxScreenOffset'] },
   { file: 'odin-fx-engine.mjs', names: ['update', 'draw', 'anchorOf', 'projectAt', 'inView', 'attach', 'strFrame', 'command', 'retire', 'release', 'resetInstance', 'evict', 'quad', 'mix', 'clamp', 'num'] },
   { file: 'odin-fx-engine.mjs', names: ['spriteFrame'], helperCalls: ['mix', 'clamp', 'num', 'quad'] }, // PLAN R4: numeric helper calls stand in for double boxing
   { file: 'odin-fx-gl.mjs', names: ['begin', 'draw', 'wipe'] },
-  { file: 'app.js', names: ['sampleMinimapTrack', 'combatIdentity', 'live', 'observed', 'position', 'map', 'hero', 'identity', 'positionOf', 'layers', 'eyeLayer', 'project'] },
+  { file: 'app.js', names: ['sampleMinimapTrack', 'combatIdentity', 'live', 'observed', 'position', 'map', 'hero', 'identity', 'layers', 'eyeLayer', 'project'] },
 ];
 const ALLOW = new Set(); // end state: only budgeted boxing sites; B1-B5 add entries (key, bytes, reason) here as they land
 void test('lint contract: the frame path allocates nothing outside the allowance (main is pinned by the ratchet)', () => {

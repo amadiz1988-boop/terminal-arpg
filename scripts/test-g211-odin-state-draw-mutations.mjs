@@ -265,7 +265,7 @@ export const MUTANTS = [
   // odin-sight-link.mjs
   ['link: drop does not release', LINK, 'states?.release(eye()); // S16-B: what this lane placed ends with it', '// release deleted'],
   ['link: no own level', LINK, 'states = createSightStates({ selfLv });', 'states = createSightStates({});'],
-  ['link: states not in the lane', LINK, 'timeline: createTimeline({ states })', 'timeline: createTimeline({})'],
+  ['link: states not in the lane', LINK, 'timeline: createTimeline({ states, cells })', 'timeline: createTimeline({ cells })'],
   ['link: delete present', LINK, 'states.present(eye(), t, seen);', ''],
   ['link: no diagnostics', LINK, 'stateDiagnostics: () => states?.diagnostics() ?? null,', 'stateDiagnostics: () => null,'],
   // app.js

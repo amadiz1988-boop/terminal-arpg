@@ -12,9 +12,10 @@ export function applySightEvent(store, event) {
 // Pure playback driver. W-SIGHT-3 calls view/due from its existing render pass;
 // the timestamps, lane order and entity identities here are shared by picture and LOG.
 // states (S16-B, odin-sight-states.mjs): told of every event the store applied, in the same advance; absent, nothing changes.
-export function createTimeline({ delayMs = 300, maxQueued = 4096, serverClock = createServerClock(), states = null } = {}) {
+// cells (G8L-211 P1): the open eye's map-cells loader (odin-map-cells.mjs) for the ported Legacy PathFinding; absent, every cell walks.
+export function createTimeline({ delayMs = 300, maxQueued = 4096, serverClock = createServerClock(), states = null, cells = null } = {}) {
   maxQueued = Number.isSafeInteger(maxQueued) && maxQueued > 0 ? Math.min(maxQueued, 4096) : 4096;
-  const store = createEntityStore();
+  const store = createEntityStore({ cells });
   let epoch = null, cid = null, ss = -1, blocked = true;
   let pending = [], cues = [], ready = [], renderedAt = -Infinity, lost = 0;
   function overBudget() {
@@ -47,6 +48,9 @@ export function createTimeline({ delayMs = 300, maxQueued = 4096, serverClock = 
       epoch = frame.epoch; cid = frame.cid; ss = 0; blocked = false;
       pending = [{ at: frame.ts, frame }];
       cues = []; ready = [];
+      // G8L-211 P1: a base names the map; its cells are asked for as it arrives, never by a frame (a frame does no network work; the
+      // store's focus in a frame only moves the window over the same map).
+      cells?.focus(frame.map, frame.self.x, frame.self.y);
     } else {
       if (blocked || frame.epoch !== epoch || frame.cid !== cid || frame.ss <= ss) return false;
       if (frame.ss !== ss + 1) { blocked = true; return false; }
@@ -75,6 +79,8 @@ export function createTimeline({ delayMs = 300, maxQueued = 4096, serverClock = 
   function advance(localTime) {
     const at = Math.max(renderedAt, localTime - (serverClock.offset() ?? 0) - delayMs);
     renderedAt = at;
+    // G8L-211 P1: Legacy's clocks for this frame (odin-rbl-adapter): Date.now() is localTime, Session.serverTick is at; each event plays at its own at.
+    store.setTime(localTime, at);
     while (pending.length && pending[0].at <= at) {
       const item = pending.shift();
       if (item.frame) { store.base(item.frame); cues = []; ready = []; }

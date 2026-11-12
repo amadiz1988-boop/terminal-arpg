@@ -9,7 +9,8 @@ import {MOB, createWorld, mob} from './fixtures/odin-sight-view-case.mjs';
 import {createOdinSightView} from '../ops/ro-stack/dashboard/odin-sight-view.mjs';
 import {createOdinCombatView} from '../ops/ro-stack/dashboard/odin-combat-view.mjs';
 import {liveOdinCue, monsterFrame} from '../ops/ro-stack/dashboard/odin-combat-scene.mjs';
-import {createEntityStore} from '../ops/ro-stack/dashboard/odin-entities.js';
+import {OdinEntity, createEntityStore} from '../ops/ro-stack/dashboard/odin-entities.js';
+import {createLegacyWorld} from './lib/rbl-entity-legacy.mjs';
 
 const row = (base, n) => Array.from({length:n}, (_, f) => [base + f, 0, 10, 10, 5, 10]);
 const rows = (base, n) => ({delayMs:Array(8).fill(100), rects:Array.from({length:8}, (_, d) => row(base + 100 * d, n))});
@@ -111,7 +112,20 @@ test('r72: a second in on a live id restarts its stand clock (EntityAction.js:13
   const enter = at => ({e:'in', id:5, at, kd:'mob', cls:1002, x:1, y:1, dir:0, st:0, spd:150, opt:0, lv:1, src:'sight'});
   store.apply(enter(100));
   store.apply(enter(900));
-  assert.equal(store.get(5).standAt, 900);
+  // D31 (a): standAt is the view's (odin-entities values: at - (now - animation.tick)) of the Legacy entity's own stand clock; expected:
+  // the pinned Legacy given the same two packets (MapEngine/Entity.js:116-152 onEntitySpam -> set() -> setAction IDLE, EntityAction.js:133)
+  // and the same frame at 900 (EntityRender.js:117,120,350-352).
+  const L = createLegacyWorld();
+  for (const at of [100, 900]) {
+    L.setClock(at, at);
+    L.handlers.onEntitySpam({objecttype:L.Entity.TYPE_MOB, GID:5, speed:150, job:1002, PosDir:[1, 1, 0], state:0});
+  }
+  const legacy = L.EntityManager.get(5);
+  const ours = store.values(900).find(entity => entity.id === 5);
+  L.setClock(900, 900);
+  L.frame(legacy);
+  assert.equal(ours.standAt, 900 - (L.now() - legacy.animation.tick), 'oracle pairwise');
+  assert.equal(ours.standAt, 900);
 });
 test('r16: a fading body first seen here is no new body: the motion it came with goes on', () => {
   const {view, frame} = bare();
@@ -337,7 +351,8 @@ test('MINOR 2: a walk that is over, or no walk at all, ends nothing', async () =
 test('MINOR 2 q02: a walk long over, then an attack, on two clocks: the attack plays (the walk is compared with the server\'s time, not cue.t)', () => {
   const SERVER = 1_762_000_000_000, LOCAL = 50_000, local = s => s - SERVER + LOCAL;
   const {frame, view} = bare();
-  const walked = E(2, 3, 0, {at:SERVER - 6000, standAt:SERVER - 4400, identity:{dir:2, walk:{fx:0, fy:0, tx:3, ty:0, t0:SERVER - 5000, walked:0}}});
+  // D31 (a): the walk's server time the store keeps is the identity's walkFrom, the at of the mv that began it (odin-entities.js move); walk stays as it was.
+  const walked = E(2, 3, 0, {at:SERVER - 6000, standAt:SERVER - 4400, identity:{dir:2, walk:{fx:0, fy:0, tx:3, ty:0, t0:SERVER - 5000, walked:0}, walkFrom:SERVER - 5000}});
   const actionOf = s => ['stand', 'move', 'attack', 'hurt', 'die'][Math.floor(sourceX(frame(local(s), s, [me(), walked]))[0] / 1000)];
   assert.equal(actionOf(SERVER), 'stand');
   const hit = SERVER + 100;
@@ -358,9 +373,18 @@ test('position: the player gets one object in every frame, with this frame\'s fe
   assert.equal(seen[0], seen[1]);
   assert.deepEqual(values, [{x:0, y:18, scale:1}, {x:0, y:40, scale:.4}]);
 });
+// D31 (b, d): the hero's sight record carries its own Legacy entity (odin-entities OdinEntity), which the eye hands to the hero's drawers:
+// the one the sight store makes of a base's self (Legacy set() of a PC, MapEngine/Entity.js:116-152), standing at the world origin.
+const sightHero = () => {
+  const store = createEntityStore();
+  store.base({map:'prontera', ts:1, self:{id:1, kd:'pc', cls:0, x:0, y:0, dir:0, st:0, spd:150, opt:0, lv:1, src:'sight'}});
+  return store.get(1);
+};
+assert.ok(sightHero() instanceof OdinEntity);
 test('position: the fallback gets values of its own: what it keeps of one frame the next does not change', () => {
   const kept = [];
-  const c = quietView({sight: () => ({selfId:1, at:1, entities:[me()]})});
+  const hero = sightHero();
+  const c = quietView({sight: () => ({selfId:1, at:1, entities:[E(1, 0, 0, {kd:'pc', cls:0, identity:hero})]})});
   c.setActive(true);
   c.draw(silent, 1, (_c, _t, p) => kept.push(p), {pxPerCell:35, feet:18});
   c.draw(silent, 2, (_c, _t, p) => kept.push(p), {pxPerCell:35, feet:40});
@@ -371,7 +395,9 @@ test('paint: the player is painted with this frame\'s canvas, time and fallback,
   let listener;
   const heroCalls = [], fallbacks = [];
   const hero = {refresh() {}, onCue() {}, ready: () => true, reset() {}, draw: (ctx, t) => { heroCalls.push([ctx, t]); return false; }};
-  const c = quietView({hero, timeline:{subscribe: f => { listener = f; return () => {}; }, offset: () => 0}, sight: () => ({selfId:1, at:1, entities:[me()]})});
+  // D31 (b, d): the hero's sight record carries its own Legacy entity; the swing is that entity's setAction (MapEngine/Entity.js:848-885).
+  const self = sightHero();
+  const c = quietView({hero, timeline:{subscribe: f => { listener = f; return () => {}; }, offset: () => 0}, sight: () => ({selfId:1, at:1, entities:[E(1, 0, 0, {kd:'pc', cls:0, identity:self})]})});
   c.setActive(true);
   const a = {save() {}, restore() {}, drawImage() {}}, b = {save() {}, restore() {}, drawImage() {}};
   c.draw(a, 10, (ctx, t, p) => fallbacks.push(['first', ctx, t, p.action]), {pxPerCell:35, feet:18});
@@ -379,6 +405,72 @@ test('paint: the player is painted with this frame\'s canvas, time and fallback,
   c.draw(b, 20, (ctx, t, p) => fallbacks.push(['second', ctx, t, p.action]), {pxPerCell:35, feet:18});
   assert.deepEqual(heroCalls, [[a, 10], [b, 20]]);
   assert.deepEqual(fallbacks, [['first', a, 10, 'stand'], ['second', b, 20, 'attack']]);
+});
+// D31 survivors 'position: fallback handed the object itself' and "paint: another frame's motion": the schematic branch (no sight lane) keeps the
+// same promises as the sight branch above: each frame hands the fallback values of its own, and the pose is this frame's scene motion.
+const heroCue = extra => ({kind:'motion', action:'attack', entity:1, t:15, until:900, speed:100, occurredAt:new Date(1000).toISOString(), facts:{sk:'pc', s:1, tk:'mob', t:2, tc:1002, sc:0}, ...extra});
+test('position: with no sight lane too, the fallback gets values of its own: what it keeps of one frame the next does not change', () => {
+  const kept = [];
+  const c = quietView({});
+  c.setActive(true);
+  c.draw(silent, 1, (_c, _t, p) => kept.push(p), {pxPerCell:35, feet:18});
+  c.draw(silent, 2, (_c, _t, p) => kept.push(p), {pxPerCell:17.5, feet:40});
+  assert.notEqual(kept[0], kept[1]);
+  assert.deepEqual(kept.map(p => [p.x, p.y, p.scale, p.action]), [[0, 18, 1, 'stand'], [0, 40, .5, 'stand']]);
+});
+test('paint: with no sight lane, the fallback shows this frame\'s motion: a stand, then the swing that came after it', () => {
+  let listener;
+  const fallbacks = [];
+  const c = quietView({timeline:{subscribe: f => { listener = f; return () => {}; }, offset: () => 0}});
+  c.setActive(true);
+  c.draw(silent, 10, (_c, t, p) => fallbacks.push([t, p.action, p.start]), {pxPerCell:35, feet:18});
+  listener(heroCue());
+  c.draw(silent, 20, (_c, t, p) => fallbacks.push([t, p.action, p.start]), {pxPerCell:35, feet:18});
+  assert.deepEqual(fallbacks, [[10, 'stand', 0], [20, 'attack', 15]]);
+});
+// D31 survivor 'r62 view: close without reset': a closed eye is a reset (the shell's new character or session is the same): the scene, the
+// hero drawer and the damage outlet are cleared, so an open after it starts from nothing, as the first open did.
+test('close: what reset clears goes with a closed eye: the scene\'s swing, the hero drawer\'s state, the numbers', () => {
+  let listener, heroResets = 0, damageClears = 0;
+  const fallbacks = [];
+  const hero = {refresh() {}, onCue() {}, ready: () => false, reset() { heroResets += 1; }, draw: () => false};
+  const c = quietView({hero, clearDamage: () => { damageClears += 1; }, timeline:{subscribe: f => { listener = f; return () => {}; }, offset: () => 0}});
+  c.setActive(true);
+  assert.deepEqual([heroResets, damageClears], [1, 1], 'the first open is a new identity');
+  listener(heroCue());
+  c.draw(silent, 20, (_c, t, p) => fallbacks.push([t, p.action]), {pxPerCell:35, feet:18});
+  c.setActive(false);
+  assert.deepEqual([heroResets, damageClears], [2, 2]);
+  c.setActive(true);
+  assert.deepEqual([heroResets, damageClears], [2, 2], 'the same identity opens again: no reset of its own');
+  c.draw(silent, 30, (_c, t, p) => fallbacks.push([t, p.action]), {pxPerCell:35, feet:18});
+  assert.deepEqual(fallbacks, [[20, 'attack'], [30, 'stand']]);
+});
+// D31 survivor 'forget: turns kept': reset and close forget the sight, as Legacy's EntityManager.reset empties its list; a cue before the next
+// frame then finds no entity (EntityManager.get, MapEngine/Entity.js:591-596, onEntityAction does nothing without its source): no turn, no setAction.
+test('forget: after reset or close, a cue before the next frame turns and moves nobody of the forgotten sight', () => {
+  for (const end of ['reset', 'close']) {
+    const store = createEntityStore();
+    store.base({map:'prontera', ts:1, self:{id:1, kd:'pc', cls:0, x:0, y:0, dir:0, st:0, spd:150, opt:0, lv:1, src:'sight'}});
+    store.apply({e:'in', id:2, at:1, kd:'mob', cls:1002, x:3, y:0, dir:0, st:0, spd:150, opt:0, lv:1, src:'sight'});
+    const self = store.get(1), body = store.get(2);
+    const {view, frame} = bare();
+    frame(1, 1, [E(1, 0, 0, {kd:'pc', cls:0, identity:self}), E(2, 3, 0, {identity:body})]);
+    const before = [body.action, body.direction];
+    view[end]();
+    view.onCue(cue({t:1000}));
+    assert.deepEqual([body.action, body.direction], before, end);
+  }
+  // The same cue on a frame that holds the body does act on it: what the test above asks is not a cue that acts on nobody anyway.
+  const store = createEntityStore();
+  store.base({map:'prontera', ts:1, self:{id:1, kd:'pc', cls:0, x:0, y:0, dir:0, st:0, spd:150, opt:0, lv:1, src:'sight'}});
+  store.apply({e:'in', id:2, at:1, kd:'mob', cls:1002, x:3, y:0, dir:0, st:0, spd:150, opt:0, lv:1, src:'sight'});
+  const self = store.get(1), body = store.get(2);
+  const {view, frame} = bare();
+  frame(1, 1, [E(1, 0, 0, {kd:'pc', cls:0, identity:self}), E(2, 3, 0, {identity:body})]);
+  const before = [body.action, body.direction];
+  view.onCue(cue({t:1000}));
+  assert.notDeepEqual([body.action, body.direction], before);
 });
 test('rebuild: the frame that rebuilds the list draws this frame\'s copies, listed after a newcomer or not', () => {
   const {frame} = bare();

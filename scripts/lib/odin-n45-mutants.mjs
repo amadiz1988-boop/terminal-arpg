@@ -18,30 +18,17 @@ export const INPUTS = ['ops/ro-stack/dashboard/odin-entities.js', 'ops/ro-stack/
 
 // [id, file, from, to]: from must occur exactly once.
 export const MUTANTS = [
-  // odin-entities.js walk()
-  ['walk.before.always-null', E, 'const before = entity.walk ? position(entity, at) : null;', 'const before = null;'],
-  ['walk.before.cond-negated', E, 'const before = entity.walk ? position(entity, at) : null;', 'const before = !entity.walk ? position(entity, at) : null;'],
-  ['walk.spd.delete-line', E, '  if (Number.isSafeInteger(spd) && spd > 0) entity.spd = spd;\n', ''],
-  ['walk.spd.gt-to-ge', E, 'Number.isSafeInteger(spd) && spd > 0)', 'Number.isSafeInteger(spd) && spd >= 0)'],
-  ['walk.spd.and-to-or', E, 'Number.isSafeInteger(spd) && spd > 0)', 'Number.isSafeInteger(spd) || spd > 0)'],
-  ['walk.spd.no-integer-check', E, 'Number.isSafeInteger(spd) && spd > 0)', 'spd > 0)'],
-  ['walk.spd.no-sign-check', E, 'Number.isSafeInteger(spd) && spd > 0)', 'Number.isSafeInteger(spd))'],
-  ['walk.spd.finite-not-integer', E, 'Number.isSafeInteger(spd) && spd > 0)', 'Number.isFinite(spd) && spd > 0)'],
-  ['walk.spd.after-catch-up', E, '  if (Number.isSafeInteger(spd) && spd > 0) entity.spd = spd;\n  entity.x = fx; entity.y = fy;\n  // RBL EntityWalk.js:449-462: mobs fast-forward at most one cell on entry.\n  const start = entity.kd === \'mob\' ? Math.max(t0, at - entity.spd) : t0;\n',
-    '  entity.x = fx; entity.y = fy;\n  const start = entity.kd === \'mob\' ? Math.max(t0, at - entity.spd) : t0;\n  if (Number.isSafeInteger(spd) && spd > 0) entity.spd = spd;\n'],
-  ['walk.spd.before-distance', E, '  const before = entity.walk ? position(entity, at) : null;\n  // RBL Entity.js:338-339',
-    '  if (Number.isSafeInteger(spd) && spd > 0) entity.spd = spd;\n  const before = entity.walk ? position(entity, at) : null;\n  // RBL Entity.js:338-339'],
-  ['walk.catch-up.kind-negated', E, "entity.kd === 'mob' ? Math.max(t0, at - entity.spd) : t0", "entity.kd !== 'mob' ? Math.max(t0, at - entity.spd) : t0"],
-  ['walk.catch-up.delete', E, "entity.kd === 'mob' ? Math.max(t0, at - entity.spd) : t0", 't0'],
-  ['walk.walked.always-0', E, 'walked: before?.walking ? before.walked : 0', 'walked: 0'],
-  ['walk.walked.cond-before-only', E, 'walked: before?.walking ? before.walked : 0', 'walked: before ? before.walked : 0'],
-  ['walk.dir.delete-line', E, '  if (tx !== fx || ty !== fy) { entity.dir = walkDirection(tx - fx, ty - fy); entity.headDir = 0; }\n', ''],
-  ['walk.dir.always', E, 'if (tx !== fx || ty !== fy) {', 'if (true) {'],
-  ['walk.dir.x-only', E, 'if (tx !== fx || ty !== fy) {', 'if (tx !== fx) {'],
-  ['walk.dir.y-only', E, 'if (tx !== fx || ty !== fy) {', 'if (ty !== fy) {'],
+  // odin-entities.js speedOf / spamPacket / move() (D31: walk() is gone; its catch-up, walked, dir and x/y are Legacy's own, EntityWalk.js:94, :336-504, :594, :654)
+  ['walk.spd.delete-line', E, '    if (speed !== undefined) entity.spd = speed; // the sight record\'s speed is the one walk.speed now has\n', ''],
+  ['walk.spd.gt-to-ge', E, 'Number.isSafeInteger(spd) && spd > 0 ? spd', 'Number.isSafeInteger(spd) && spd >= 0 ? spd'],
+  ['walk.spd.and-to-or', E, 'Number.isSafeInteger(spd) && spd > 0 ? spd', 'Number.isSafeInteger(spd) || spd > 0 ? spd'],
+  ['walk.spd.no-integer-check', E, 'Number.isSafeInteger(spd) && spd > 0 ? spd', 'spd > 0 ? spd'],
+  ['walk.spd.no-sign-check', E, 'Number.isSafeInteger(spd) && spd > 0 ? spd', 'Number.isSafeInteger(spd) ? spd'],
+  ['walk.spd.finite-not-integer', E, 'Number.isSafeInteger(spd) && spd > 0 ? spd', 'Number.isFinite(spd) && spd > 0 ? spd'],
+  ['walk.spd.after-catch-up', E, '  if (speed !== undefined) pkt.speed = speed;\n  pkt.job = cls;\n  if (walking) { pkt.moveStartTime = t0; pkt.MoveData = [fx, fy, tx, ty]; }\n', '  pkt.job = cls;\n  if (walking) { pkt.moveStartTime = t0; pkt.MoveData = [fx, fy, tx, ty]; }\n  if (speed !== undefined) pkt.speed = speed;\n'],
   // odin-entities.js apply()
-  ['apply.mv.spd-not-passed', E, 'event.t0, event.at, event.spd); break;', 'event.t0, event.at); break;'],
-  ['apply.mv.delete-line', E, "      case 'mv': walk(entity, event.fx, event.fy, event.tx, event.ty, event.t0, event.at, event.spd); break;\n", ''],
+  ['apply.mv.spd-not-passed', E, 'event, speed, true, event.fx, event.fy', 'event, undefined, true, event.fx, event.fy'],
+  ['apply.mv.delete-line', E, '      case \'mv\': move(entity, event); break;\n', ''],
   ['apply.reason.ignored', E, '    if (reason) { reject(reason); return []; }\n    if (event.e === \'in\')', "    if (event.e === 'in')"],
   ['apply.in.cond-negated', E, "if (event.e === 'in') { enter(event); return []; }", "if (event.e !== 'in') { enter(event); return []; }"],
   ['apply.in.delete-line', E, "    if (event.e === 'in') { enter(event); return []; }\n", ''],
@@ -122,11 +109,8 @@ export const MUTANTS = [
   ['status.clairvoyance.anyone', S, "if (name === 'CLAIRVOYANCE' && actor === context.selfId)", "if (name === 'CLAIRVOYANCE')"],
   ['status.clairvoyance.never', S, "if (name === 'CLAIRVOYANCE' && actor === context.selfId)", 'if (false)'],
   // PR #614 review (R1): decisions / statements the table missed, and the hot path (M52 / M53) allocating once more per mv or walking the scene
-  ['x.walk.xy.delete-line', E, '  entity.x = fx; entity.y = fy;\n  // RBL EntityWalk.js:449-462', '  // RBL EntityWalk.js:449-462'],
-  ['x.walk.catch-up.max-to-min', E, 'Math.max(t0, at - entity.spd)', 'Math.min(t0, at - entity.spd)'],
-  ['x.walk.catch-up.minus-to-plus', E, 'Math.max(t0, at - entity.spd)', 'Math.max(t0, at + entity.spd)'],
-  ['x.walk.spd.gt0-to-gt1', E, 'Number.isSafeInteger(spd) && spd > 0)', 'Number.isSafeInteger(spd) && spd > 1)'],
-  ['x.walk.spd.gt0-to-ne0', E, 'Number.isSafeInteger(spd) && spd > 0)', 'Number.isSafeInteger(spd) && spd !== 0)'],
+  ['x.walk.spd.gt0-to-gt1', E, 'Number.isSafeInteger(spd) && spd > 0 ? spd', 'Number.isSafeInteger(spd) && spd > 1 ? spd'],
+  ['x.walk.spd.gt0-to-ne0', E, 'Number.isSafeInteger(spd) && spd > 0 ? spd', 'Number.isSafeInteger(spd) && spd !== 0 ? spd'],
   ['x.enter.assets.context-ignored', S, '  const assets = context.assets ?? new Set();\n  const self = actor === context.selfId', '  const assets = new Set();\n  const self = actor === context.selfId'],
   ['x.enter.pose.repeat-negated', S, 'repeat: event.st !== 1, play: true', 'repeat: event.st === 1, play: true'],
   ['x.status.attachment.shown-always', S, 'const shown = assets.has(item.file);', 'const shown = true;'],
@@ -134,11 +118,14 @@ export const MUTANTS = [
   ['x.status.guard.filter-negated', S, 'next.guards = next.guards.filter(item => item !== type);', 'next.guards = next.guards.filter(item => item === type);'],
   ['x.status.clairvoyance.value-strict', S, "key: 'intravision', value: truthy, draw: true", "key: 'intravision', value: on, draw: true"],
   ['x.status.tint.bit-zero', S, '    const bit = tables.virtue.statuses[type].bit;', '    const bit = 0;'],
-  ['h.alloc.new-key', E, '  entity.x = fx; entity.y = fy;\n', '  entity.x = fx; entity.y = fy; entity.lastMv = { spd };\n'],
-  ['h.alloc.nested-in-walk', E, 'walked: before?.walking ? before.walked : 0 };', 'walked: before?.walking ? before.walked : 0, meta: { spd } };'],
-  ['h.alloc.module-history', E, '  if (Number.isSafeInteger(spd) && spd > 0) entity.spd = spd;\n', '  if (Number.isSafeInteger(spd) && spd > 0) entity.spd = spd;\n  (globalThis.__mvHistory ??= []).push({ spd });\n'],
-  ['h.alloc.temp-copy', E, 'const before = entity.walk ? position(entity, at) : null;', 'const before = entity.walk ? { ...position(entity, at) } : null;'],
-  ['h.on.scene-scan', E, "      case 'mv': walk(", "      case 'mv': void [...active.values()].length; walk("],
+  ['h.alloc.new-key', E, '    entity.walkFrom = event.at;\n    const speed', '    entity.walkFrom = event.at; entity.lastMv = { spd: event.spd };\n    const speed'],
+  ['h.alloc.nested-in-walk', E, '    if (speed !== undefined) entity.spd = speed;', '    if (speed !== undefined) entity.spd = speed; entity.walk.meta = { spd: speed };'],
+  ['h.alloc.module-history', E, '    if (speed !== undefined) entity.spd = speed;', '    if (speed !== undefined) entity.spd = speed;\n    (globalThis.__mvHistory ??= []).push({ spd: speed });'],
+  ['h.on.scene-scan', E, '      case \'mv\': move(', '      case \'mv\': void [...active.values()].length; move('],
+  // G8L-211 P1 R2: not equivalent; N5 measures both tiers (test-g211-sight-entities). Measured per mv: at the default tier TurboFan
+  // scalar-replaces the array (spd-none 71.96 B, as without the mutant); at --max-opt=1 it is allocated (spd-none 144.08 B against
+  // Legacy's 72.09 B), which the --max-opt=1 N5 kills (REPORT R2, logs/r2/n45-boxed-spd-tiers).
+  ['h.alloc.boxed-spd', E, ') entity.spd = speed;', ') entity.spd = [speed][0];'],
 ];
 // Not in the table, equivalent on the Native contract (lesson M70: shown by running both versions through store.apply / values, every
 // event kind x id / s / t in {known, unknown, null, undefined}: 125 contract cases equal; REPORT has the log). Only an off-contract
@@ -146,10 +133,6 @@ export const MUTANTS = [
 // 'use misdirected to caster' unreachable, so it stays as it was.
 export const EQUIVALENT = [
   ['apply.lookup.no-source-fallback', E, "(event.e === 'use' ? event.t : event.s)) ?? active.get(event.s);", "(event.e === 'use' ? event.t : event.s));"],
-  // R1 (lesson M70, REPORT has both logs): equivalent in the steady state (TurboFan), the hot path's tier: there V8 scalar-replaces the
-  // one-element array, so the measured bytes per mv equal head's; the value written is the same number for every spd. Cold or after a
-  // deopt (Maglev / Sparkplug / interpreter) each mv with spd allocates the array, about 56-72 B more (R1 review m1).
-  ['h.alloc.boxed-spd', E, 'spd > 0) entity.spd = spd;', 'spd > 0) entity.spd = [spd][0];'],
   // R1: next.virtue is always an integer the setter wrote (initialState 0, or a mask an earlier in / sc stored), and mask is an integer,
   // so == and === agree; only a caller handing stateCues a prev whose virtue is not a number tells them apart.
   ['x.virtue.same-mask.loose', S, 'if (mask === next.virtue) return [];', 'if (mask == next.virtue) return [];'],

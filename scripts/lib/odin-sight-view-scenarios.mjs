@@ -290,14 +290,14 @@ export const VIEW_SCENARIOS = [
   {name: 'interaction: Poring attacking the player turns to it, plays attack, stands after its last frame; the number shows on the player', async run(s) {
     await openWorld(s, [mob(POR, 167, 375)]);
     const before = await untilPicture(s, 'Poring standing', v => v.body && v.mobs[0]?.action === 'stand');
-    assert.equal(before.mobs[0].dir, 0);
+    assert.equal(before.mobs[0].dir, 4, 'PosDir 0 enters facing 4 (Legacy Entity.js:303 set)');
     const swung = (await work(s)).sceneDraws;
     pushCombat(s, {amo:1000});
     const swing = await untilShown(s, 'attacking', swung, v => v.mobs[0]?.action === 'attack');
-    assert.equal(swing.mobs[0].dir, 7, 'west of the player: Entity.js:634-697 from 0 toward 6 leaves it on 7');
+    assert.equal(swing.mobs[0].dir, 5, 'west of the player: Legacy Entity.js:634-701 lookTo from 4 toward 6 turns the head, the body to 5');
     await untilShown(s, 'its last frame', swung, v => v.mobs[0]?.action === 'attack' && v.mobs[0].frame === 2);
     const after = await untilPicture(s, 'standing again', v => v.mobs[0]?.action === 'stand');
-    assert.equal(after.mobs[0].dir, 7, 'keeps facing');
+    assert.equal(after.mobs[0].dir, 5, 'keeps facing');
     await s.until('a number on the player', () => numberShown(s));
     const again = (await work(s)).sceneDraws;
     pushCombat(s, {amo:1000});
@@ -321,7 +321,7 @@ export const VIEW_SCENARIOS = [
     const hit = (await work(s)).sceneDraws;
     pushCombat(s, {s:HERO, t:POR, sk:'pc', tk:'mob', sc:0, tc:1002, amo:100, dmo:1000});
     const hurt = await untilShown(s, 'hurt', hit, v => v.mobs[0]?.action === 'hurt');
-    assert.equal(hurt.mobs[0].dir, 0, 'being hit does not turn it');
+    assert.equal(hurt.mobs[0].dir, 4, 'being hit does not turn it (entered facing 4, Legacy Entity.js:303)');
     await untilPicture(s, 'standing', v => v.mobs[0]?.action === 'stand');
   }},
   {name: 'async manifest later: shadow and player first, the body when it arrives', world: {manifest:'later'}, async run(s) {

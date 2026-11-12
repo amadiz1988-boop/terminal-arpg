@@ -2,28 +2,101 @@
 // Expected values come from Legacy 00018f7 worked by hand: EntityWalk.js:145-166,:419,:434; Entity.js:634-697; EntityRender.js:371,:1044-1049; SpriteRenderer.js:96.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {ATLAS, MOB, SELF, STAGE, createWorld, mob, pc} from './fixtures/odin-sight-view-case.mjs';
+import {ATLAS, MOB, SELF, STAGE, createWorld, mob, pc, self as selfUnit} from './fixtures/odin-sight-view-case.mjs';
+import {createLegacyWorld} from './lib/rbl-entity-legacy.mjs';
 
 const near = (actual, expected, label) => assert.ok(Math.abs(actual - expected) < 1e-6, `${label}: ${actual} != ${expected}`);
 const opened = async options => { const w = createWorld(options); w.view.setActive(true); await w.tick(); return w; };
+
+// G8L-211 P1 (D31 a, c): every sight entity is roBrowserLegacy's own Entity, so a walk's position and every facing are expected to be what
+// Legacy 00018f7 computes. The oracle is the pinned original code (scripts/lib/rbl-entity-legacy.mjs), run beside the world on what the world
+// is given, in the order the eye plays it each tick: the combat cues due by then (an ATTACK_ACT is MapEngine/Entity.js:590 onEntityAction at
+// its own time, its hurt the Events.setTimeout of onEntityWillBeHitSub at its own time), then the sight events up to the frame's at (another's
+// in / mv = onEntitySpam :116-152, stop = onEntityStopMove :436-454, PLAN g211-odin-port-design §1.1), then one frame per at
+// (EntityRender.js:117,120,350-352). A skill ATTACK_ACT is ZC_NOTIFY_SKILL, onEntityUseSkillToAttack (:1547, hook :3035-3036), which has no
+// lookTo: it turns nobody (asserted on the pinned file below). w.legacy(id) is Legacy's entity after the last tick.
+const LEGACY_ORIGIN = performance.timeOrigin;
+function besideLegacy(w, selfExtra = {}) {
+  const L = createLegacyWorld(), {ev, punch, tick} = w, pending = [], acts = [];
+  let stepped = null, rendered = -Infinity;
+  const hero = selfUnit(selfExtra);
+  L.setClock(1000, 1000);
+  L.handlers.onEntitySpam({objecttype:L.Entity.TYPE_PC, GID:SELF, speed:hero.spd, job:hero.cls, PosDir:[hero.x, hero.y, hero.dir], state:hero.st});
+  L.Session.Entity = L.EntityManager.get(SELF);
+  function play(event) {
+    L.setClock(event.at, event.at);
+    if (event.e === 'in') {
+      const pkt = {objecttype:event.kd === 'pc' ? L.Entity.TYPE_PC : L.Entity.TYPE_MOB, GID:event.id, speed:event.spd, job:event.cls};
+      if (event.w) Object.assign(pkt, {moveStartTime:event.w.t0, MoveData:[event.x, event.y, event.w.tx, event.w.ty]});
+      else Object.assign(pkt, {PosDir:[event.x, event.y, event.dir], state:event.st});
+      L.handlers.onEntitySpam(pkt);
+      return;
+    }
+    const entity = L.EntityManager.get(event.id);
+    if (!entity) return;
+    if (event.e === 'mv') {
+      const pkt = {objecttype:entity.objecttype, GID:event.id};
+      if (Number.isSafeInteger(event.spd) && event.spd > 0) pkt.speed = event.spd;
+      L.handlers.onEntitySpam(Object.assign(pkt, {job:entity._job, moveStartTime:event.t0, MoveData:[event.fx, event.fy, event.tx, event.ty]}));
+    } else if (event.e === 'stop') L.handlers.onEntityStopMove({AID:event.id, xPos:event.x, yPos:event.y});
+  }
+  function act({at, facts}) {
+    L.setClock(at, at);
+    if (facts.skl > 0) return; // onEntityUseSkillToAttack: no lookTo (see the test on the pinned file)
+    L.handlers.onEntityAction({GID:facts.s, targetGID:facts.t, action:facts.ty, damage:facts.dmg, leftDamage:facts.dmg2, attackMT:facts.amo,
+      attackedMT:facts.dmo, count:facts.div});
+  }
+  w.ev = (...events) => { ev(...events); pending.push(...events); };
+  w.punch = (facts, at = w.local) => {
+    punch(facts, at);
+    acts.push({at, facts:{s:MOB, t:SELF, amo:500, dmo:300, dmg:10, dmg2:0, div:1, ty:0, skl:0, ...facts}});
+  };
+  w.tick = async (t = w.local) => {
+    await tick(t);
+    for (;;) {
+      L.timers.sort((a, b) => a.at - b.at);
+      const timer = L.timers[0]?.at - LEGACY_ORIGIN <= t ? L.timers[0] : null, next = acts.find(a => a.at <= t);
+      if (!timer && !next) break;
+      if (next && (!timer || next.at <= timer.at - LEGACY_ORIGIN)) { acts.splice(acts.indexOf(next), 1); act(next); }
+      else { L.timers.shift(); L.setClock(timer.at - LEGACY_ORIGIN); timer.fn(); }
+    }
+    const at = rendered = Math.max(rendered, t);
+    while (pending.length && pending[0].at <= at) play(pending.shift());
+    if (stepped !== at) {
+      stepped = at;
+      L.setClock(at, at);
+      for (const entity of L.hosts.values()) L.frame(entity);
+    }
+    return w;
+  };
+  w.legacy = id => L.EntityManager.get(id);
+  // The screen point of a Legacy entity, relative to Legacy's hero, as the eye draws it (odin-sight-view: (x - self.x) * cell).
+  w.legacyAt = id => ({x:groundX(w.legacy(id).position[0] - w.legacy(SELF).position[0]), y:groundY(w.legacy(id).position[1] - w.legacy(SELF).position[1])});
+  return w;
+}
+const openedBesideLegacy = async options => { const w = besideLegacy(createWorld(options), options?.selfExtra); w.view.setActive(true); await w.tick(); return w; };
+// The monster drawer's name of the Legacy entity's action while it only walks or stands (odin-sight-view: walking draws move).
+const walkName = entity => entity.action === entity.ACTION.WALK ? 'move' : 'stand'; // Legacy draws WALK frames whenever its action is WALK (EntityRender.js:979-1017)
 const CELL = STAGE.pxPerCell;
 const {Y_SCALE} = globalThis.roOdinGround;
 const groundX = cells => cells * CELL, groundY = cells => STAGE.feet - cells * CELL * Y_SCALE;
 
 // Durations by hand: 4 straight = 4 cells; 3,3 = 3 + 3*.414 = 4.242; 5,2 = 5 + 2*.414 = 5.828 (:434 straight*speed + diag*speed*1.414).
 for (const [name, dx, dy, cells] of [['straight', 4, 0, 4], ['diagonal', 3, 3, 4.242], ['mixed', 5, 2, 5.828]]) for (const spd of [150, 100]) {
-  test(`1 walk ${name} at speed ${spd}: midpoint at half the server time, end at its end`, async () => {
-    const w = await opened();
+  // D31 (a): at half and at the whole of the server time the monster is where Legacy walkProcess has it (EntityWalk.js:649-826), oracle pairwise.
+  test(`1 walk ${name} at speed ${spd}: at half the server time and at its end it is where Legacy's walk is`, async () => {
+    const w = await openedBesideLegacy();
     w.ev(mob(MOB, {x:100,y:100,spd,at:1000}));
     await w.tick(1000);
     w.ev({e:'mv',id:MOB,fx:100,fy:100,tx:100 + dx,ty:100 + dy,t0:1000,at:1000});
     const duration = cells * spd;
     await w.tick(1000 + duration / 2);
-    near(w.mobs()[0].x, groundX(dx / 2), 'mid x'); near(w.mobs()[0].y, groundY(dy / 2), 'mid y');
-    assert.equal(w.mobs()[0].action, 'move', 'D7 walking below k=1');
+    near(w.mobs()[0].x, w.legacyAt(MOB).x, 'mid x'); near(w.mobs()[0].y, w.legacyAt(MOB).y, 'mid y');
+    assert.equal(w.legacy(MOB).action, w.legacy(MOB).ACTION.WALK, 'Legacy walks at half the server time');
+    assert.equal(w.mobs()[0].action, walkName(w.legacy(MOB)), 'D7 walking below k=1');
     await w.tick(1000 + duration);
-    near(w.mobs()[0].x, groundX(dx), 'end x'); near(w.mobs()[0].y, groundY(dy), 'end y');
-    assert.equal(w.mobs()[0].action, 'stand', 'D7 stands at k=1');
+    near(w.mobs()[0].x, w.legacyAt(MOB).x, 'end x'); near(w.mobs()[0].y, w.legacyAt(MOB).y, 'end y');
+    assert.equal(w.mobs()[0].action, walkName(w.legacy(MOB)), 'D7 at the end of the server time: Legacy walks or stands');
   });
 }
 test('1 stop freezes at once and the next mv starts over from its own start', async () => {
@@ -41,19 +114,20 @@ test('1 stop freezes at once and the next mv starts over from its own start', as
   await w.tick(5300);
   near(w.mobs()[0].x, groundX(2), 'new walk x'); near(w.mobs()[0].y, groundY(2), 'new walk y');
 });
-test('1 a mid-walk mv starts over from the server start (D1: no path to re-plan), and arrives on the server time', async () => {
-  const w = await opened();
+// D31 (a): a mid-walk mv within 16 cells goes on from where Legacy's walk is (EntityWalk.js:331-499 walkTo; :345-350 snaps beyond 16 only).
+test('1 a mid-walk mv goes on from where Legacy\'s walk is (walkTo), and arrives where Legacy does', async () => {
+  const w = await openedBesideLegacy();
   w.ev(mob(MOB, {x:100,y:100,at:1000}));
   await w.tick(1000);
   w.ev({e:'mv',id:MOB,fx:100,fy:100,tx:110,ty:100,t0:1000,at:1000});
   await w.tick(1225); // 1.5 cells along
   w.ev({e:'mv',id:MOB,fx:102,fy:100,tx:106,ty:100,t0:1225,at:1225});
   await w.tick(1225);
-  near(w.mobs()[0].x, groundX(2), 'the server cell');
+  near(w.mobs()[0].x, w.legacyAt(MOB).x, 'the cell after the mv');
   await w.tick(1225 + 300);
-  near(w.mobs()[0].x, groundX(4), 'half of the new walk');
+  near(w.mobs()[0].x, w.legacyAt(MOB).x, 'half of the new walk');
   await w.tick(1225 + 600);
-  near(w.mobs()[0].x, groundX(6), 'server arrival');
+  near(w.mobs()[0].x, w.legacyAt(MOB).x, 'server arrival');
 });
 test('2 D3: four times the walk later the monster stands at the end', async () => {
   const w = await opened();
@@ -62,23 +136,26 @@ test('2 D3: four times the walk later the monster stands at the end', async () =
   await w.tick(1000 + 4 * 600 + 1);
   near(w.mobs()[0].x, groundX(4), 'end'); assert.equal(w.mobs()[0].action, 'stand');
 });
-for (const cells of [1, 16, 17, 40]) test(`2 D4: a start ${cells} cells away is on the server start at the first frame, with no slide`, async () => {
-  const w = await opened();
+// D31 (a): D4 retired. Legacy's walkTo starts on the server start only beyond 16 cells (EntityWalk.js:345-350), else from where it stands.
+for (const cells of [1, 16, 17, 40]) test(`2 a start ${cells} cells away is at the first frame where Legacy walkTo puts it (EntityWalk.js:345-350)`, async () => {
+  const w = await openedBesideLegacy();
   w.ev(mob(MOB, {x:100,y:100,at:1000}));
   await w.tick(1000);
   w.ev({e:'mv',id:MOB,fx:100 + cells,fy:100,tx:100 + cells,ty:110,t0:1000,at:1000});
   await w.tick(1000);
-  near(w.mobs()[0].x, groundX(cells), 'x at the first frame');
+  near(w.mobs()[0].x, w.legacyAt(MOB).x, 'x at the first frame');
 });
-// EntityWalk.js:145-166 by hand: dir = round((-atan2(dy,dx)/(PI/4) + 6) mod 8) mod 8.
-const DIRECTIONS = [[0,-1,0],[-1,-1,1],[-1,0,2],[-1,1,3],[0,1,4],[1,1,5],[1,0,6],[1,-1,7],
-  [2,1,5],[3,1,6],[1,2,5],[1,3,4],[-3,-1,2],[-1,-3,0],[1,-3,0],[-3,1,2]];
-for (const [dx, dy, dir] of DIRECTIONS) test(`3 walking ${dx},${dy} faces ${dir}`, async () => {
-  const w = await opened();
+// D31 (a): the facing of a walk is Legacy walkProcess's per segment (EntityWalk.js:145-166 offsetToFloatDir / quantizeDir on each step of
+// the PathFinding route, :649-826), oracle pairwise; a route that starts diagonal faces its first segment.
+const DIRECTIONS = [[0,-1],[-1,-1],[-1,0],[-1,1],[0,1],[1,1],[1,0],[1,-1],
+  [2,1],[3,1],[1,2],[1,3],[-3,-1],[-1,-3],[1,-3],[-3,1]];
+for (const [dx, dy] of DIRECTIONS) test(`3 walking ${dx},${dy} faces Legacy's walk direction`, async () => {
+  const w = await openedBesideLegacy();
   w.ev(mob(MOB, {x:100,y:100,at:1000}), {e:'mv',id:MOB,fx:100,fy:100,tx:100 + dx * 4,ty:100 + dy * 4,t0:1000,at:1000});
   await w.tick(1000);
   await w.tick(1100);
-  assert.equal(w.mobs()[0].dir, dir);
+  assert.equal(w.legacy(MOB).action, w.legacy(MOB).ACTION.WALK, 'Legacy is walking');
+  assert.equal(w.mobs()[0].dir, w.legacy(MOB).direction);
 });
 test('3 walking frames go by the distance walked (EntityRender.js:979-1017), and the attack after them starts at its first frame', async () => {
   const w = await opened();
@@ -91,22 +168,29 @@ test('3 walking frames go by the distance walked (EntityRender.js:979-1017), and
   await w.tick(1100);
   assert.deepEqual([w.mobs()[0].action, w.mobs()[0].frame], ['attack', 0], 'the action wins over the walk (EntityAction.js setAction)');
 });
+// D31 (a, b, c): facing and head after the attack, the walk and the second attack are Legacy's (lookTo Entity.js:634-700, walkTo
+// EntityWalk.js:471-476, entry F-DIR Entity.js:303), oracle pairwise; the head is read on the store's entity beside Legacy's.
 test('3 a walk straightens the head (EntityWalk.js:476): the next turn starts from a whole body', async () => {
-  const w = await opened();
+  const w = await openedBesideLegacy();
+  const facing = () => [w.mobs()[0].dir, w.timeline.store.get(MOB).headDir];
+  const legacyFacing = () => [w.legacy(MOB).direction, w.legacy(MOB).headDir];
   w.ev(mob(MOB, {x:97,y:100,at:1000}));
   await w.tick(1000);
   await w.tick(1000);
   w.punch({amo:50},1000);
-  await w.tick(1000); // dir 7, head 2
+  await w.tick(1000);
+  assert.notEqual(w.legacy(MOB).headDir, 0, 'Legacy: the first attack leaves the head turned');
+  assert.deepEqual(facing(), legacyFacing(), 'after the first attack');
   await w.tick(1100);
-  w.ev({e:'mv',id:MOB,fx:97,fy:101,tx:98,ty:100,t0:1100,at:1100}); // walk south east: dir 7, head 0
+  w.ev({e:'mv',id:MOB,fx:97,fy:101,tx:98,ty:100,t0:1100,at:1100});
   await w.tick(1100);
-  assert.equal(w.mobs()[0].dir, 7);
+  assert.equal(w.legacy(MOB).headDir, 0, 'Legacy: the walk straightens the head');
+  assert.deepEqual(facing(), legacyFacing(), 'walking');
   w.ev({e:'stop',id:MOB,x:97,y:100,at:1200});
   await w.tick(1200);
   w.punch({amo:50},1200);
   await w.tick(1200);
-  assert.equal(w.mobs()[0].dir, 7, 'turn -3 with head 0 lags: (6+9)%8; with head 2 left over it would have finished on 6');
+  assert.deepEqual(facing(), legacyFacing(), 'the second turn starts from the whole body Legacy has');
 });
 test('3 walking in while walking takes its direction from the walk, not the packet dir (clif_sight.inc:250)', async () => {
   const w = await opened();
@@ -117,12 +201,14 @@ test('3 walking in while walking takes its direction from the walk, not the pack
   await w.tick(9000);
   assert.equal(w.mobs()[0].dir, 6, 'the direction stays after arriving');
 });
-test('3 a walk to its own cell keeps the direction (EntityWalk.js:471 total >= 2)', async () => {
-  const w = await opened();
+// D31 (a, c): Legacy's set() of the MOVEENTRY faces 4 first (Entity.js:233-239) and walkTo to its own cell turns nothing (EntityWalk.js:471
+// total >= 2): the direction is Legacy's, oracle pairwise.
+test('3 a walk to its own cell keeps the direction Legacy\'s set() left (EntityWalk.js:471 total >= 2)', async () => {
+  const w = await openedBesideLegacy();
   w.ev(mob(MOB, {x:100,y:100,dir:3,at:1000}), {e:'mv',id:MOB,fx:100,fy:100,tx:100,ty:100,t0:1000,at:1000});
   await w.tick(1000);
   await w.tick(1100);
-  assert.equal(w.mobs()[0].dir, 3);
+  assert.equal(w.mobs()[0].dir, w.legacy(MOB).direction);
 });
 for (const [name, entity, expected] of [
   ['standing', mob(MOB, {st:0}), 1],

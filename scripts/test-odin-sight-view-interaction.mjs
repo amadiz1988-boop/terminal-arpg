@@ -2,7 +2,9 @@
 // Expected values come from Legacy 00018f7 worked by hand: Entity.js:634-697,:1547; EntityRender.js:1044-1049; DB/Skills/SkillAction.js.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {ATLAS, MOB, SELF, STAGE, createWorld, mob, pc} from './fixtures/odin-sight-view-case.mjs';
+import {ATLAS, MOB, SELF, STAGE, createWorld, mob, pc, self as selfUnit} from './fixtures/odin-sight-view-case.mjs';
+import {createLegacyWorld} from './lib/rbl-entity-legacy.mjs';
+import {readFixture} from './gen-rbl-entity-vendor.mjs';
 
 const near = (actual, expected, label) => assert.ok(Math.abs(actual - expected) < 1e-6, `${label}: ${actual} != ${expected}`);
 const opened = async options => { const w = createWorld(options); w.view.setActive(true); await w.tick(); return w; };
@@ -10,16 +12,96 @@ const CELL = STAGE.pxPerCell;
 const {Y_SCALE} = globalThis.roOdinGround;
 const groundX = cells => cells * CELL, groundY = cells => STAGE.feet - cells * CELL * Y_SCALE;
 
+// G8L-211 P1 (D31 b, c): every sight entity is roBrowserLegacy's own Entity, so every facing is expected to be what Legacy 00018f7 computes:
+// the entry's F-DIR (Entity.js:303), an attack's lookTo (MapEngine/Entity.js:695-700, Entity.js:634-700), a walk's (EntityWalk.js). The oracle is
+// the pinned original code (scripts/lib/rbl-entity-legacy.mjs), run beside the world on what the world is given, in the order the eye plays
+// it each tick: the combat cues due by then (an ATTACK_ACT is MapEngine/Entity.js:590 onEntityAction at its own time, its hurt the
+// Events.setTimeout of onEntityWillBeHitSub at its own time), then the sight events up to the frame's at (another's in / mv = onEntitySpam
+// :116-152, stop = onEntityStopMove :436-454, PLAN g211-odin-port-design §1.1), then one frame per at (EntityRender.js:117,120,350-352).
+// A skill ATTACK_ACT is ZC_NOTIFY_SKILL, onEntityUseSkillToAttack (:1547, hook :3035-3036), which has no lookTo (SKILL_TO_ATTACK below,
+// read off the pinned file): it turns nobody. w.legacy(id) is Legacy's entity after the last tick.
+const LEGACY_ORIGIN = performance.timeOrigin;
+const SKILL_TO_ATTACK = (() => {
+  const engine = readFixture().text['Engine/MapEngine/Entity.js'], start = engine.indexOf('\nfunction onEntityUseSkillToAttack(');
+  return engine.slice(start, engine.indexOf('\n}\n', start));
+})();
+function besideLegacy(w) {
+  const L = createLegacyWorld(), {ev, punch, tick} = w, pending = [], acts = [];
+  let stepped = null, rendered = -Infinity;
+  const hero = selfUnit();
+  L.setClock(1000, 1000);
+  L.handlers.onEntitySpam({objecttype:L.Entity.TYPE_PC, GID:SELF, speed:hero.spd, job:hero.cls, PosDir:[hero.x, hero.y, hero.dir], state:hero.st});
+  L.Session.Entity = L.EntityManager.get(SELF);
+  function play(event) {
+    L.setClock(event.at, event.at);
+    if (event.e === 'in') {
+      const pkt = {objecttype:event.kd === 'pc' ? L.Entity.TYPE_PC : L.Entity.TYPE_MOB, GID:event.id, speed:event.spd, job:event.cls};
+      if (event.w) Object.assign(pkt, {moveStartTime:event.w.t0, MoveData:[event.x, event.y, event.w.tx, event.w.ty]});
+      else Object.assign(pkt, {PosDir:[event.x, event.y, event.dir], state:event.st});
+      L.handlers.onEntitySpam(pkt);
+      return;
+    }
+    const entity = L.EntityManager.get(event.id);
+    if (!entity) return;
+    if (event.e === 'mv') {
+      const pkt = {objecttype:entity.objecttype, GID:event.id};
+      if (Number.isSafeInteger(event.spd) && event.spd > 0) pkt.speed = event.spd;
+      L.handlers.onEntitySpam(Object.assign(pkt, {job:entity._job, moveStartTime:event.t0, MoveData:[event.fx, event.fy, event.tx, event.ty]}));
+    } else if (event.e === 'stop') L.handlers.onEntityStopMove({AID:event.id, xPos:event.x, yPos:event.y});
+  }
+  function act({at, facts}) {
+    L.setClock(at, at);
+    if (facts.skl > 0) return; // ZC_NOTIFY_SKILL: onEntityUseSkillToAttack has no lookTo
+    try {
+      L.handlers.onEntityAction({GID:facts.s, targetGID:facts.t, action:facts.ty, damage:facts.dmg, leftDamage:facts.dmg2, attackMT:facts.amo,
+        attackedMT:facts.dmo, count:facts.div});
+    } catch (error) {
+      // Legacy's own battle chat line (MapEngine/Entity.js:949-958) reads dstEntity.GID / display after the facing and the setAction are
+      // done; with the target out of sight it throws there. Nothing else may throw.
+      if (!(error instanceof TypeError) || L.EntityManager.get(facts.t) || !(facts.dmg > 0)) throw error;
+    }
+  }
+  w.ev = (...events) => { ev(...events); pending.push(...events); };
+  w.punch = (facts, at = w.local) => {
+    punch(facts, at);
+    acts.push({at, facts:{s:MOB, t:SELF, amo:500, dmo:300, dmg:10, dmg2:0, div:1, ty:0, skl:0, ...facts}});
+  };
+  // A cue the eye drops (it happened before this open): Legacy never got that packet in this open.
+  w.punchBeforeOpen = punch;
+  w.tick = async (t = w.local) => {
+    await tick(t);
+    for (;;) {
+      L.timers.sort((a, b) => a.at - b.at);
+      const timer = L.timers[0]?.at - LEGACY_ORIGIN <= t ? L.timers[0] : null, next = acts.find(a => a.at <= t);
+      if (!timer && !next) break;
+      if (next && (!timer || next.at <= timer.at - LEGACY_ORIGIN)) { acts.splice(acts.indexOf(next), 1); act(next); }
+      else { L.timers.shift(); L.setClock(timer.at - LEGACY_ORIGIN); timer.fn(); }
+    }
+    const at = rendered = Math.max(rendered, t);
+    while (pending.length && pending[0].at <= at) play(pending.shift());
+    if (stepped !== at) {
+      stepped = at;
+      L.setClock(at, at);
+      for (const entity of L.hosts.values()) L.frame(entity);
+    }
+    return w;
+  };
+  w.legacy = id => L.EntityManager.get(id);
+  return w;
+}
+const openedBesideLegacy = async options => { const w = besideLegacy(createWorld(options)); w.view.setActive(true); await w.tick(); return w; };
+
 test('interaction: a monster attacking the player faces it with the Entity.js:634-697 machine, plays attack, then stands', async () => {
-  const w = await opened();
-  // West of the player, so it must look east. Fresh dir 0, target dir 6: (0-6+8)%8-4=-2 -> direction (6+9)%8=7, headDir 2.
+  const w = await openedBesideLegacy();
+  // West of the player, so it must look east. D31 (c): it comes in facing Legacy's F-DIR of dir 0 (Entity.js:303), and every facing after
+  // that is Legacy lookTo's (MapEngine/Entity.js:700): oracle pairwise.
   w.ev(mob(MOB, {x:97,y:100,at:1000}));
   await w.tick(1000);
   await w.tick(1000);
-  assert.deepEqual([w.mobs()[0].action, w.mobs()[0].dir], ['stand', 0]);
+  assert.deepEqual([w.mobs()[0].action, w.mobs()[0].dir], ['stand', w.legacy(MOB).direction]);
   w.punch({amo:100},1000);
   await w.tick(1000);
-  assert.deepEqual([w.mobs()[0].action, w.mobs()[0].dir, w.mobs()[0].frame], ['attack', 7, 0]);
+  assert.deepEqual([w.mobs()[0].action, w.mobs()[0].dir, w.mobs()[0].frame], ['attack', w.legacy(MOB).direction, 0]);
   await w.tick(1025);
   assert.equal(w.mobs()[0].frame, 1);
   await w.tick(1050);
@@ -27,11 +109,13 @@ test('interaction: a monster attacking the player faces it with the Entity.js:63
   await w.tick(1099);
   assert.deepEqual([w.mobs()[0].action, w.mobs()[0].frame], ['attack', 2], 'attackMT holds the last frame (:878, EntityAction.js:82-90)');
   await w.tick(1100);
-  assert.deepEqual([w.mobs()[0].action, w.mobs()[0].frame, w.mobs()[0].dir], ['stand', 0, 7], 'READYFIGHT is idle for a monster and starts over; the body keeps facing');
-  // Second swing: prev 7, dir 6: (7-6+8)%8-4=-3 with headDir 2 -> direction 6, headDir 0.
+  const faced = w.legacy(MOB).direction;
+  assert.deepEqual([w.mobs()[0].action, w.mobs()[0].frame, w.mobs()[0].dir], ['stand', 0, faced], 'READYFIGHT is idle for a monster and starts over; the body keeps facing');
+  // Second swing: Legacy's lookTo from the head state the first left (Entity.js:634-700), oracle pairwise; it ends facing the player (east, 6).
   w.punch({amo:100},1200);
   await w.tick(1200);
-  assert.deepEqual([w.mobs()[0].action, w.mobs()[0].dir], ['attack', 6]);
+  assert.deepEqual([w.mobs()[0].action, w.mobs()[0].dir], ['attack', w.legacy(MOB).direction]);
+  assert.equal(w.legacy(MOB).direction, 6, 'Legacy: two turns bring the body round to the player');
 });
 test('interaction: a slow ACT is not cut by a short attackMT; the action changes only at its last frame (EntityRender.js:1044-1049)', async () => {
   const w = await opened();
@@ -45,19 +129,34 @@ test('interaction: a slow ACT is not cut by a short attackMT; the action changes
   assert.equal(w.mobs()[0].action, 'stand');
 });
 test('interaction: lookTo table from the Legacy machine, one turn from a fresh monster', async () => {
-  // prev=0,headDir=0. target 0 -> equal; 4 -> 0 -> 4; 2 -> 2 -> (2+7)%8=1; 6 -> -2 -> 7; 5 -> -1 -> (5+9)%8=6; 3 -> 1 -> (3+7)%8=2; 1 -> 3 -> (1+7)%8=0; 7 -> -3 -> (7+9)%8=0.
-  for (const [[dx, dy], body] of [[[0,3],0],[[0,-3],4],[[3,0],1],[[-3,0],7],[[-3,-3],6],[[3,-3],2],[[3,3],0],[[-3,3],0]]) {
-    const w = await opened();
+  // D31 (c): a fresh monster comes in facing Legacy's F-DIR of dir 0 (Entity.js:303), so the one turn is Legacy lookTo's from there
+  // (Entity.js:634-700, MapEngine/Entity.js:700): oracle pairwise, facing and head.
+  for (const [dx, dy] of [[0,3],[0,-3],[3,0],[-3,0],[-3,-3],[3,-3],[3,3],[-3,3]]) {
+    const w = await openedBesideLegacy();
     w.ev(mob(MOB, {x:100 + dx,y:100 + dy,at:1000}));
     await w.tick(1000);
     await w.tick(1000);
     w.punch({amo:100},1000);
     await w.tick(1000);
-    assert.equal(w.mobs()[0].dir, body, `mob at ${dx},${dy}`);
+    assert.equal(w.mobs()[0].dir, w.legacy(MOB).direction, `mob at ${dx},${dy}`);
+    assert.equal(w.timeline.store.get(MOB).headDir, w.legacy(MOB).headDir, `mob at ${dx},${dy}: head`);
   }
 });
 test('interaction: the lookTo machine keeps its head state across turns, by hand from Entity.js:634-697', async () => {
-  const {lookTo} = await import('../ops/ro-stack/dashboard/odin-entities.js');
+  // D31 (d): lookTo is the entity's own method, Legacy's (OdinEntity.prototype.lookTo, excerpts of Entity.js:634-700), from its position.
+  // Each row is also run on the pinned Legacy Entity (scripts/lib/rbl-entity-legacy.mjs): the hand values must be Legacy's.
+  const {OdinEntity} = await import('../ops/ro-stack/dashboard/odin-entities.js');
+  const L = createLegacyWorld();
+  const lookTo = (entity, x, y) => {
+    const legacy = new L.Entity();
+    legacy.direction = entity.dir; legacy.headDir = entity.headDir;
+    legacy.lookTo(x, y);
+    const ours = new OdinEntity();
+    ours.direction = entity.dir; ours.headDir = entity.headDir;
+    ours.lookTo(x, y);
+    assert.deepEqual([ours.direction, ours.headDir], [legacy.direction, legacy.headDir], `oracle pairwise from ${entity.dir}/${entity.headDir} to ${x},${y}`);
+    entity.dir = ours.direction; entity.headDir = ours.headDir;
+  };
   const facing = (direction, headDir) => ({x:0,y:0,dir:direction,headDir});
   const WEST = [-3,0], EAST = [3,0], NORTH = [0,3], SOUTH = [0,-3];
   // [start direction, head, target, body after, head after]
@@ -83,15 +182,17 @@ test('interaction: the lookTo machine keeps its head state across turns, by hand
   assert.deepEqual([fractional.dir, fractional.headDir], [0, 0]);
 });
 test('interaction: the player hitting a monster plays hurt, then dmo after its last frame it stands; it does not turn', async () => {
-  const w = await opened();
+  const w = await openedBesideLegacy();
   w.ev(mob(MOB, {x:103,y:100,at:1000}));
   await w.tick(1000);
   await w.tick(1000);
+  const entered = w.legacy(MOB).direction; // D31 (c): Legacy's F-DIR of dir 0 (Entity.js:303)
   w.punch({s:SELF,t:MOB,sk:'pc',tk:'mob',sc:0,tc:1002,amo:100,dmo:50},1000);
   await w.tick(1099);
   assert.equal(w.mobs()[0].action, 'stand');
   await w.tick(1100);
-  assert.deepEqual([w.mobs()[0].action, w.mobs()[0].frame, w.mobs()[0].dir], ['hurt', 0, 0]);
+  assert.equal(w.legacy(MOB).direction, entered, 'Legacy: the hurt (onEntityWillBeHitSub :2817-2834) turns nobody');
+  assert.deepEqual([w.mobs()[0].action, w.mobs()[0].frame, w.mobs()[0].dir], ['hurt', 0, w.legacy(MOB).direction]);
   await w.tick(1200);
   assert.deepEqual([w.mobs()[0].action, w.mobs()[0].frame], ['hurt', 1]);
   await w.tick(1249);
@@ -117,16 +218,18 @@ test('interaction: a miss has no hurt (Entity.js:2698-2758), the kill cue plays 
   assert.deepEqual([w.mobs()[0].action, w.mobs()[0].frame], ['die', 2], 'it lies there until Native removes it');
 });
 test('interaction: a monster\'s skill never turns it, on itself or on the player (onEntityUseSkillToAttack, Entity.js:1547, has no lookTo)', async () => {
-  const w = await opened();
+  assert.equal(SKILL_TO_ATTACK.includes('lookTo'), false, 'the pinned onEntityUseSkillToAttack has no lookTo');
+  const w = await openedBesideLegacy();
   w.ev(mob(MOB, {x:97,y:100,at:1000}));
   await w.tick(1000);
   await w.tick(1000);
   w.punch({t:MOB,tk:'mob',tc:1002,skl:5,lv:1,ty:6,dmg:0},1000);
   await w.tick(1000);
-  assert.deepEqual([w.mobs()[0].action, w.mobs()[0].dir], ['attack', 0], 'skill 5 is the ATTACK form of SkillAction.js');
+  // D31 (c): the facing it came in with is Legacy's F-DIR of dir 0 (Entity.js:303); the skill keeps it.
+  assert.deepEqual([w.mobs()[0].action, w.mobs()[0].dir], ['attack', w.legacy(MOB).direction], 'skill 5 is the ATTACK form of SkillAction.js');
   w.punch({skl:5,lv:1,ty:8,amo:600},1500);
   await w.tick(1500);
-  assert.equal(w.mobs()[0].dir, 0);
+  assert.equal(w.mobs()[0].dir, w.legacy(MOB).direction);
 });
 test('interaction: a skill holds at least 400 ms (SkillAction.js makeGenericSkillAction), then stands', async () => {
   const w = await opened();
@@ -300,21 +403,25 @@ test('the A0 hero answers ready only with its snapshot, and takes the scale it i
   assert.strictEqual(hero.ready(), false);
   await hero.refresh();
   assert.strictEqual(hero.ready(), true);
-  hero.draw({}, 1, {x:0, y:18, scale:.4});
+  // D31 (b): the A0 hero has no state of its own; it draws the hero's Legacy entity it is handed (odin-entities OdinEntity).
+  const {OdinEntity} = await import('../ops/ro-stack/dashboard/odin-entities.js');
+  const entity = new OdinEntity();
+  hero.draw({}, 1, {x:0, y:18, scale:.4}, entity);
   assert.equal(drawn.at(-1).scale, .4);
-  hero.draw({}, 1, {x:0, y:18});
+  hero.draw({}, 1, {x:0, y:18}, entity);
   assert.equal(drawn.at(-1).scale, .5, 'a caller without a stage keeps the shell scale');
   hero.destroy();
   assert.strictEqual(hero.ready(), false);
 });
 test('interaction: a target out of sight leaves the monster\'s facing alone (Entity.js:700 needs dstEntity); an attacker out of sight draws nothing', async () => {
-  const w = await opened();
+  const w = await openedBesideLegacy();
   w.ev(mob(MOB, {x:97,y:100,at:1000}));
   await w.tick(1000);
   await w.tick(1000);
   w.punch({t:999,tk:'pc'},1000);
   await w.tick(1000);
-  assert.deepEqual([w.mobs()[0].action, w.mobs()[0].dir], ['attack', 0]);
+  // D31 (c): the facing it came in with, Legacy's F-DIR of dir 0 (Entity.js:303), kept: oracle pairwise.
+  assert.deepEqual([w.mobs()[0].action, w.mobs()[0].dir], ['attack', w.legacy(MOB).direction]);
   w.punch({s:MOB + 9,sc:1002},1010);
   await w.tick(1010);
   assert.equal(w.mobs().length, 1, 'no stand-in for an unseen attacker');
@@ -335,25 +442,29 @@ test('interaction: the same GID coming back alive drops the old motion', async (
   assert.equal(w.mobs()[0].action, 'stand');
 });
 test('interaction: the player\'s own swing never reaches a monster body, and another PC stays a mark', async () => {
-  const w = await opened();
+  const w = await openedBesideLegacy();
   w.ev(mob(MOB, {x:103,y:100,at:1000}), pc(30, {x:102,y:100,at:1000}));
   await w.tick(1000);
   await w.tick(1000);
   w.punch({s:SELF,t:MOB,sk:'pc',tk:'mob',sc:0,tc:1002,amo:400},1000);
   await w.tick(1000);
-  assert.deepEqual([w.mobs()[0].action, w.mobs()[0].dir], ['stand', 0], 'the swing is the player\'s');
+  // D31 (b, c): the player's swing turns the player (Legacy lookTo on the source, MapEngine/Entity.js:700), the monster keeps Legacy's F-DIR.
+  assert.deepEqual([w.mobs()[0].action, w.mobs()[0].dir], ['stand', w.legacy(MOB).direction], 'the swing is the player\'s');
+  assert.deepEqual([w.timeline.store.get(SELF).direction, w.timeline.store.get(SELF).headDir], [w.legacy(SELF).direction, w.legacy(SELF).headDir],
+    'the player turned as Legacy\'s did');
   w.punch({s:30,t:MOB,sk:'pc',tk:'mob',sc:0,tc:1002,amo:400},1010);
   await w.tick(1010);
   assert.equal(w.markers().length, 1);
 });
 test('interaction: a historical or late cue, or one from before this open, moves nobody', async () => {
-  const w = await opened();
+  const w = await openedBesideLegacy();
   w.ev(mob(MOB, {x:97,y:100,at:1000}));
   await w.tick(1000);
   await w.tick(1000);
-  w.punch({amo:900},500);
+  w.punchBeforeOpen({amo:900},500);
   await w.tick(1000);
-  assert.deepEqual([w.mobs()[0].action, w.mobs()[0].dir], ['stand', 0]);
+  // D31 (c): nobody moved: the facing it came in with, Legacy's F-DIR of dir 0 (Entity.js:303), which never got that packet.
+  assert.deepEqual([w.mobs()[0].action, w.mobs()[0].dir], ['stand', w.legacy(MOB).direction]);
 });
 test('without a sight lane the combat stage keeps its schematic spot at the shared scale', async () => {
   const w = createWorld({sight:false});
@@ -480,22 +591,30 @@ test('unknown monster, or an atlas file that is no plain name: shadow without a 
   await FLUSH(w);
   assert.deepEqual([w.mobs().length, w.shadows().length, w.counts.images.length], [0, 2, 0]);
 });
-test('the player keeps facing what the world shows: the A0 hero is told sight positions before the page\'s own', async () => {
+// D31 (b): the A0 hero keeps no facing and asks no positions (its lookTo is gone): it faces as the hero's own Legacy entity in sight does,
+// which turns on the act itself (MapEngine/Entity.js:700). What the world shows is that entity, handed to the A0 draw each frame.
+test('the player keeps facing what the world shows: the A0 hero is handed the hero\'s own sight entity, never the page\'s', async () => {
   const {createOdinCombatView} = await import('../ops/ro-stack/dashboard/odin-combat-view.mjs');
-  let positionOf = null;
-  const hero = {onCue() {}, refresh: async () => true, reset() {}, destroy() {}, draw: () => true};
-  const entities = [{id:SELF,x:100,y:100,kd:'pc',identity:{}}, {id:MOB,x:97,y:100,kd:'mob',cls:1002,identity:{}}];
+  let options = null;
+  const handed = [];
+  const hero = {onCue() {}, refresh: async () => true, reset() {}, destroy() {}, draw: (ctx, t, position, entity) => { handed.push(entity); return true; }};
+  const selfIdentity = {direction:6, headDir:1}, mobIdentity = {direction:2, headDir:0};
+  const entities = [{id:SELF,x:100,y:100,kd:'pc',identity:selfIdentity}, {id:MOB,x:97,y:100,kd:'mob',cls:1002,identity:mobIdentity}];
   const view = createOdinCombatView({timeline:{subscribe:() => () => {},offset:() => 0},identity:() => ({charId:9,heroId:SELF,session:'s'}),now:() => 1,
     loadMonsters: async () => ATLAS, loadImage: async url => ({monster:url}), makeCanvas: () => ({getContext:() => null}),
     sight: () => ({open:true,selfId:SELF,at:1,entities}),
-    loadHero: async () => ({createOdinA0Hero: options => { positionOf = options.positionOf; return hero; }}),
+    loadHero: async () => ({createOdinA0Hero: given => { options = given; return hero; }}),
     heroOptions:{positionOf: id => (id === 777 ? {x:1,y:2} : null)}});
   view.setActive(true);
   for (let i = 0; i < 30; i += 1) await Promise.resolve();
-  view.draw(new Proxy({},{get:() => () => {},set:() => true}),1,() => {},STAGE);
-  assert.deepEqual(positionOf(MOB), {x:97,y:100});
-  assert.deepEqual(positionOf(SELF), {x:100,y:100});
-  assert.deepEqual(positionOf(777), {x:1,y:2}, 'outside sight the page still answers');
+  const ctx = new Proxy({},{get:() => () => {},set:() => true});
+  view.draw(ctx,1,() => {},STAGE);
+  assert.equal(handed.at(-1), selfIdentity, 'the hero\'s own sight entity, not the monster\'s');
+  assert.notEqual(handed.at(-1), mobIdentity);
+  assert.deepEqual(options.positionOf(777), {x:1,y:2}, 'the page\'s own options reach the hero as they are');
+  assert.equal(options.positionOf(MOB), null, 'no sight answer is put in front of the page\'s');
   view.setActive(false);
-  assert.equal(positionOf(MOB), null, 'nothing is remembered from a closed open');
+  const before = handed.length;
+  view.draw(ctx,2,() => {},STAGE);
+  assert.equal(handed.length, before, 'nothing is drawn from a closed open');
 });

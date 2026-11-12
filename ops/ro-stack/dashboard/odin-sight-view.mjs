@@ -4,8 +4,9 @@
 // motion Engine/MapEngine/Entity.js:700,:870-878,:2820-2826; skill Entity.js:1547,:1600-1616 (ZC_NOTIFY_SKILL, hook :3035-3036); end of an action EntityRender.js:1044-1049;
 // walk frames EntityRender.js:979-1017 (odin-combat-scene monsterFrame); a reused GID Entity.js:393-397;
 // ground and entities on one camera MapRenderer.js:328 (Map/Ground.js:76,:83, EntityRender.js:92): here that camera is odin-ground.js project, the sprite itself stays a billboard.
+// G8L-211 P1: the facing and action of every entity are its own Legacy Entity's (odin-entities.js OdinEntity, vendor/robrowser-legacy): a cue
+// calls that entity's ported handler. This module imports none of it: it is part of the page's boot graph (odin-combat-view), the port is not.
 import { liveOdinCue, monsterFrame } from './odin-combat-scene.mjs';
-import { lookTo } from './odin-entities.js';
 
 const SPRITE_PX_PER_CELL = 35; // SpriteRenderer.js:96 size/175*xSize, xSize=5
 const BABY_SCALE = 0.8; // EntityView.js:270 xSize 4 of 5
@@ -63,15 +64,18 @@ const defaultCanvas = (width, height) => Object.assign(globalThis.document.creat
 export function createOdinSightView({monsterOf, imageOf, makeCanvas = defaultCanvas}) {
   const motions = new Map(); // entity id -> the cue action it is playing, the entity's own setAction (EntityAction.js:130-145)
   const born = new Map(); // entity id -> when the body now holding that id came in; Legacy keeps this in the object itself (Entity.js:393-397)
-  const turns = [], slots = [], slotOf = new Map(); // entity's identity -> its place in slots
+  const slots = [], slotOf = new Map(); // entity's identity -> its place in slots
+  // The row each slot's entity stood on at the last sort: the store's row is the same object every frame (odin-entities values), so the
+  // y to compare with is kept here. moved latches until the next sort, which takes them all again, so a frame need not.
+  const slotY = [];
   const here = new Map(); // only while rebuilding: identity -> this frame's copy
-  let framesSinceSort = 0, moved = false, shadow = null, mark = null;
+  let framesSinceSort = 0, moved = false, shadow = null, mark = null, present = null; // present: the last drawn frame's entities
   const posed = new Map(), stills = new Map(); // entity id -> the state pose taken (its n); the stop it is held at ([n, t, at])
   let tints = new WeakMap(), tintCount = 0, marking = null;
 
   function forget() {
     motions.clear(); born.clear(); slotOf.clear(); posed.clear(); stills.clear();
-    turns.length = 0; slots.length = 0;
+    slots.length = 0; present = null;
   }
 
   function shadowTexture() {
@@ -90,7 +94,7 @@ export function createOdinSightView({monsterOf, imageOf, makeCanvas = defaultCan
   }
   function sortSlots() {
     slots.sort(farFirst);
-    for (let i = 0; i < slots.length; i += 1) slotOf.set(slots[i].identity, i);
+    for (let i = 0; i < slots.length; i += 1) { slotOf.set(slots[i].identity, i); slotY[i] = slots[i].y; }
     framesSinceSort = 0; moved = false;
   }
   // An arrival or departure sorts at once; a change of row at most every third frame, in place (EntityManager.js:437-442). Legacy also sorts a still scene:
@@ -102,7 +106,7 @@ export function createOdinSightView({monsterOf, imageOf, makeCanvas = defaultCan
     for (let i = 0; i < entities.length; i += 1) {
       const entity = entities[i], slot = slotOf.get(entity.identity);
       if (slot === undefined) { dirty = true; break; }
-      if (slots[slot].y !== entity.y) moved = true;
+      if (slotY[slot] !== entity.y) moved = true;
       slots[slot] = entity;
     }
     if (dirty) {
@@ -133,14 +137,8 @@ export function createOdinSightView({monsterOf, imageOf, makeCanvas = defaultCan
     } else if (moved && framesSinceSort >= SORT_EVERY_FRAMES) sortSlots();
     return slots;
   }
-  // Engine/MapEngine/Entity.js:700: both must be on screen. Only a plain attack queues one: onEntityUseSkillToAttack (@1547) has no lookTo.
-  function applyTurns(entities) {
-    for (const {s, t} of turns) {
-      const source = entities.find(entity => entity.id === s), target = entities.find(entity => entity.id === t);
-      if (source && target) lookTo(source.identity, target.x, target.y, source.x, source.y);
-    }
-    turns.length = 0;
-  }
+  // EntityManager.get (Engine/MapEngine/Entity.js:591-596) over the last frame's sight: null when sight does not hold it.
+  const onScreen = id => present?.find(entity => entity.id === id)?.identity ?? null;
   // Where the motion ends: next is only taken at the body's last frame (EntityRender.js:1044-1049). An attack or skill delay is absolute from the
   // action (Entity.js:878, SkillAction.js), a hurt delay relative to that last frame (Entity.js:2826, EntityAction.js:82-90).
   // A step that repeats or does not play never reaches its next (EntityRender.js:976-983, :1020): only another setAction ends it.
@@ -170,7 +168,7 @@ export function createOdinSightView({monsterOf, imageOf, makeCanvas = defaultCan
     if (motion?.action === 'die' && (entity.deathAt === undefined || motion.t <= t - (at - entity.deathAt))) return motion;
     if (entity.action === 'die') return {action:'die', t:entity.deathAt === undefined ? -Infinity : t - (at - entity.deathAt)};
     // A walk that began with or after this action is a setAction of its own (EntityWalk.js:478-485). By the server's times, not by which lane brought it first.
-    if (motion && entity.identity.walk?.t0 >= motion.from) { motions.delete(entity.id); motion = null; }
+    if (motion && entity.identity.walkFrom >= motion.from) { motions.delete(entity.id); motion = null; }
     if (motion) {
       motion = played(entity, motion, monster, t, dir);
       if (!motion.rest) return motion;
@@ -252,6 +250,13 @@ export function createOdinSightView({monsterOf, imageOf, makeCanvas = defaultCan
       // Legacy's delayed hurt and death close over the old object: what began before this body came in is not this body's.
       const from = Date.parse(cue.occurredAt);
       if (from < born.get(cue.entity)) return;
+      // Every kind alike (Entity.js:590-700): the source's own Legacy entity turns to a target on screen and takes the attack's setAction;
+      // a skill takes no turn (onEntityUseSkillToAttack:1547-1741); the hurt is the target's impendingAttack (:2817-2834).
+      if (cue.kind === 'motion') {
+        const source = onScreen(cue.entity), target = onScreen(facts.t);
+        if (cue.action === 'skill') source?.odinSkill?.(target, cue);
+        else source?.odinAttack?.(target, cue);
+      } else if (cue.kind === 'hurt') onScreen(cue.entity)?.odinHurt?.(cue);
       if (cue.kind === 'motion' && facts.sk === 'mob') {
         if (cue.action === 'skill') {
           // Entity.js:1600: a dead one takes no skill action. Its SIT half is always true of a monster: ACTION.SIT is -1 and setAction never leaves -1 (EntityAction.js:115-117).
@@ -260,7 +265,6 @@ export function createOdinSightView({monsterOf, imageOf, makeCanvas = defaultCan
           return;
         }
         motions.set(cue.entity, {action:cue.action, t:cue.t, speed:cue.speed, hold:cue.until ?? 0, from});
-        turns.push({s:facts.s, t:facts.t});
       } else if (cue.kind === 'hurt' && facts.tk === 'mob') {
         if (motions.get(cue.entity)?.action !== 'die') motions.set(cue.entity, {action:'hurt', t:cue.t, next:cue.next, from});
       } else if (cue.kind === 'die') {
@@ -274,10 +278,9 @@ export function createOdinSightView({monsterOf, imageOf, makeCanvas = defaultCan
       // The ground's own projection, read per frame from its classic script (index.html, before the eye): importing it here would make it part of app.js's boot import (ROBROWSER-MAP rule 4).
       // It is linear, so one call covers every entity with no object per entity. No ground, no sight: there is no scale to stand on, and no second copy of it here.
       const cell = globalThis.roOdinGround?.project(1, 1, pxPerCell);
-      // Nobody to look at (a blocked lane): a turn is of its moment, Legacy turns on the packet or not at all.
-      if (!self || !cell) { turns.length = 0; paintHero(odinSpriteScale(pxPerCell, null)); return; }
+      present = entities; // in sight is on screen (EntityManager holds what sight holds), drawn or not
+      if (!self || !cell) { paintHero(odinSpriteScale(pxPerCell, null), self?.identity ?? null); return; }
       const list = ordered(entities);
-      applyTurns(entities);
       const screenX = entity => (entity.x - self.x) * cell.x, screenY = entity => feet + (entity.y - self.y) * cell.y;
       ctx.save();
       ctx.imageSmoothingEnabled = false;
@@ -294,7 +297,7 @@ export function createOdinSightView({monsterOf, imageOf, makeCanvas = defaultCan
       }
       for (const entity of list) {
         const scale = odinSpriteScale(pxPerCell, entity.cls);
-        if (entity === self) { paintHero(scale); continue; }
+        if (entity === self) { paintHero(scale, self.identity); continue; }
         if (entity.cue?.alpha === 0) continue; // EntityRender.js:129: no body while effectColor[3] is 0
         marking = entity;
         if (entity.opacity < 1) ctx.globalAlpha = entity.opacity;

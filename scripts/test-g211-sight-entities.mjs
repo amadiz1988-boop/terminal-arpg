@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createEntityStore } from '../ops/ro-stack/dashboard/odin-entities.js';
 import { applySightEvent, createTimeline, createServerClock, createSightSession } from '../ops/ro-stack/dashboard/rift-viewer/rift-core.js';
+import { createLegacyWorld } from './lib/rbl-entity-legacy.mjs';
 
 const unit = (id = 2, kd = 'mob') => ({ e: 'in', at: 1000, id, kd, cls: kd === 'mob' ? 1002 : 0,
   x: 0, y: 0, dir: 0, st: 0, spd: 100, opt: 0, lv: 7, nm: '波利', src: 'sight' });
@@ -16,14 +17,92 @@ function populated() {
   return store;
 }
 
+// G8L-211 P1 (D31 a, c): every sight entity is roBrowserLegacy's own Entity, so a walk's position, distance and facing are expected to be
+// what Legacy 00018f7 computes. The oracle is the pinned original code (scripts/lib/rbl-entity-legacy.mjs, never the vendor copy under test),
+// fed the packets these sight events are (PLAN g211-odin-port-design §1.1: another's in / mv = MapEngine/Entity.js:116-152 onEntitySpam,
+// the own mv = Main.js:44-54 onPlayerMove, stop = MapEngine/Entity.js:436-454 onEntityStopMove) at the event's at, and one frame per values(at)
+// (EntityRender.js:117,120,350-352). An entity gone out of sight keeps its frames while it fades: MapEngine/Entity.js:392-397 removeGID
+// keeps it in the render list. legacy.view(id) is read after the store's values(at) of the same at.
+function besideLegacy(store) {
+  const L = createLegacyWorld(), fading = new Map();
+  let selfId = null, stepped = null;
+  const { base: storeBase, apply, values } = store;
+  const speedOf = spd => (Number.isSafeInteger(spd) && spd > 0 ? spd : undefined);
+  function play(event) {
+    L.setClock(event.at, event.at);
+    if (event.e === 'in') {
+      const pkt = { objecttype: event.kd === 'pc' ? L.Entity.TYPE_PC : L.Entity.TYPE_MOB, GID: event.id, speed: event.spd, job: event.cls };
+      if (event.w) Object.assign(pkt, { moveStartTime: event.w.t0, MoveData: [event.x, event.y, event.w.tx, event.w.ty] });
+      else Object.assign(pkt, { PosDir: [event.x, event.y, event.dir], state: event.st });
+      L.handlers.onEntitySpam(pkt);
+      if (event.id === selfId) L.Session.Entity = L.EntityManager.get(event.id);
+      return;
+    }
+    const entity = L.EntityManager.get(event.id);
+    if (!entity) return;
+    if (event.e === 'mv') {
+      const speed = speedOf(event.spd);
+      if (event.id === selfId) {
+        if (speed !== undefined) entity.walk.speed = speed; // Main.js:227-228 SPEED
+        L.handlers.onPlayerMove({ MoveData: [event.fx, event.fy, event.tx, event.ty], moveStartTime: event.t0 });
+      } else {
+        const pkt = { objecttype: entity.objecttype, GID: event.id };
+        if (speed !== undefined) pkt.speed = speed;
+        L.handlers.onEntitySpam(Object.assign(pkt, { job: entity._job, moveStartTime: event.t0, MoveData: [event.fx, event.fy, event.tx, event.ty] }));
+      }
+    } else if (event.e === 'stop') L.handlers.onEntityStopMove({ AID: event.id, xPos: event.x, yPos: event.y });
+    else if (event.e === 'out') {
+      L.hosts.delete(event.id);
+      if (event.why <= 1) fading.set(event.id, entity);
+    }
+  }
+  store.base = frame => {
+    storeBase(frame);
+    L.hosts.clear(); fading.clear(); stepped = null; selfId = frame.self.id;
+    play({ ...frame.self, e: 'in', at: frame.ts });
+  };
+  store.apply = event => {
+    const rejected = store.diagnostics.rejected, cues = apply(event);
+    if (store.diagnostics.rejected === rejected) play(event);
+    return cues;
+  };
+  store.values = at => {
+    const result = values(at);
+    if (stepped !== at) {
+      stepped = at;
+      L.setClock(at, at);
+      L.runTimers();
+      for (const entity of [...L.hosts.values(), ...fading.values()]) L.frame(entity);
+    }
+    return result;
+  };
+  const entity = id => L.EntityManager.get(id) ?? fading.get(id);
+  return {
+    L, entity,
+    // The store's view fields of a walk (odin-entities values), read off Legacy's entity.
+    view(id) {
+      const e = entity(id);
+      return { x: e.position[0], y: e.position[1], walking: e.action === e.ACTION.WALK, walked: e.walk.dist, direction: e.direction };
+    },
+  };
+}
+const walkView = e => ({ x: e.x, y: e.y, walking: e.walking, walked: e.walked, direction: e.direction });
+function populatedBesideLegacy() {
+  const store = createEntityStore(), legacy = besideLegacy(store);
+  store.base(base());
+  applySightEvent(store, unit());
+  return { store, legacy };
+}
+
 test('in is idempotent, updates the same live entity and preserves optional name', () => {
-  const store = populated(), first = store.get(2);
+  const { store, legacy } = populatedBesideLegacy(), first = store.get(2);
   applySightEvent(store, { ...unit(), x: 4 });
   const { nm: _nm, ...again } = unit();
   applySightEvent(store, { ...again, x: 8, lv: 9 });
   assert.equal(store.get(2), first);
   assert.equal(store.values(1000).length, 2);
-  assert.equal(store.get(2).x, 8);
+  // D31 (a, d): the cell is the Legacy entity's position (Entity.js set PosDir), no x of our own; Legacy's after the same two packets.
+  assert.deepEqual([store.get(2).position[0], legacy.entity(2).position[0]], [8, 8]);
   assert.equal(store.get(2).nm, '波利');
   assert.equal(store.get(2).lv, 9);
 });
@@ -69,26 +148,31 @@ test('retiring an old GID never deletes its replacement or routes a late hit to 
   assert.equal(store.get(2).cls, 1113);
 });
 
-test('mv uses t0 and spd, stop snaps, in.w starts moving and out freezes its position', () => {
-  const store = populated();
+test('mv uses t0 and spd, stop snaps, in.w starts moving and out keeps the Legacy walk while it fades', () => {
+  const { store, legacy } = populatedBesideLegacy();
   applySightEvent(store, { e: 'mv', id: 2, fx: 0, fy: 0, tx: 4, ty: 0, t0: 1000, at: 1000 });
   assert.equal(store.values(1200).find(e => e.id === 2).x, 2);
-  assert.equal(store.values(900).find(e => e.id === 2).x, 0);
+  // D31 (a): Legacy's walk is a state walkProcess advances (EntityWalk.js:649-826); a frame at an earlier at does not take it back.
+  assert.deepEqual(walkView(store.values(900).find(e => e.id === 2)), legacy.view(2), 'oracle pairwise at 900');
   assert.equal(store.values(1500).find(e => e.id === 2).x, 4);
   applySightEvent(store, { e: 'stop', id: 2, x: 1, y: 3, at: 1250 });
-  assert.deepEqual([store.values(1300).find(e => e.id === 2).x, store.get(2).y], [1, 3]);
+  // D31 (a): the cell is the Legacy entity's position (onEntityStopMove :436-454), no y of our own.
+  assert.deepEqual([store.values(1300).find(e => e.id === 2).x, store.get(2).position[1]], [1, 3]);
+  assert.deepEqual(walkView(store.values(1300).find(e => e.id === 2)), legacy.view(2), 'oracle pairwise at 1300');
   applySightEvent(store, { ...unit(), w: { tx: 4, ty: 0, t0: 1000 } });
   applySightEvent(store, { e: 'out', id: 2, why: 0, at: 1200 });
-  assert.equal(store.values(1500).find(e => e.id === 2).x, 2);
+  // D31 (a): an out entity keeps walking while it fades (MapEngine/Entity.js:392-397, EntityRender.js:120): Legacy's position at 1500.
+  assert.deepEqual(walkView(store.values(1500).find(e => e.id === 2)), legacy.view(2), 'oracle pairwise at 1500');
 });
 
 test('walking delay fast-forwards mobs by at most one cell, PCs by full elapsed path', () => {
-  const s = populated();
+  const { store: s, legacy } = populatedBesideLegacy();
   for (const id of [1, 2]) applySightEvent(s, { e: 'mv', id, at: 1300, t0: 1000, fx: 0, fy: 0, tx: 4, ty: 0 });
   assert.equal(s.values(1300).find(e => e.id === 2)?.x, 1);
   assert.equal(s.values(1300).find(e => e.id === 1)?.x, 3);
   applySightEvent(s, { e: 'mv', id: 2, at: 1300, t0: 1300, fx: 0, fy: 0, tx: 2, ty: 2 });
-  assert.ok(Math.abs(s.values(1441.4).find(e => e.id === 2).x - 1) < 1e-10);
+  // D31 (a): a mv taken mid-walk goes on from where Legacy's walk is (EntityWalk.js:331-499 walkTo), not from fx / fy: oracle pairwise.
+  assert.deepEqual(walkView(s.values(1441.4).find(e => e.id === 2)), legacy.view(2), 'oracle pairwise at 1441.4');
 });
 
 /** @type {Array<[Record<string, unknown>, (store: ReturnType<typeof createEntityStore>) => unknown, unknown]>} */
@@ -451,7 +535,7 @@ const at = (store, id, t) => store.values(t).find(e => e.id === id) ?? {}; // a 
 const mv = (extra = {}) => ({ e: 'mv', id: 2, fx: 0, fy: 0, tx: 4, ty: 0, t0: 1000, at: 1000, ...extra });
 
 test('N5 mv.spd: a mv moves at its own speed, every later mv writes it again, and one without spd keeps the last one', () => {
-  const store = populated();
+  const { store, legacy } = populatedBesideLegacy();
   applySightEvent(store, mv({ spd: 200 }));
   assert.equal(store.get(2).spd, 200);
   assert.equal(at(store, 2, 1200).x, 1, '200 ms a cell, not in.spd 100');
@@ -459,11 +543,15 @@ test('N5 mv.spd: a mv moves at its own speed, every later mv writes it again, an
   assert.deepEqual([at(store, 2, 1799).walking, at(store, 2, 1800).walking, at(store, 2, 1800).x], [true, false, 4]);
   applySightEvent(store, mv({ t0: 2000, at: 2000 }));
   assert.equal(store.get(2).spd, 200, 'older Native / own PLAYERMOVE: no spd, the old speed');
-  assert.equal(at(store, 2, 2200).x, 1);
+  // D31 (a): the walk's speed is Legacy's walk.speed (Entity.js:338-339 writes it only from a packet that has one).
+  assert.deepEqual([store.get(2).walk.speed, legacy.entity(2).walk.speed], [200, 200], 'no spd: the walk keeps the old speed');
+  // D31 (a): Legacy walks from where its entity stands (4,0: within 16 cells of fx, EntityWalk.js:345-350): oracle pairwise.
+  assert.deepEqual(walkView(at(store, 2, 2200)), legacy.view(2), 'oracle pairwise at 2200');
   applySightEvent(store, mv({ t0: 3000, at: 3000, spd: 50 }));
-  assert.equal(at(store, 2, 3100).x, 2);
+  assert.deepEqual([store.get(2).walk.speed, legacy.entity(2).walk.speed], [50, 50], 'a later mv writes its speed again');
+  assert.deepEqual(walkView(at(store, 2, 3100)), legacy.view(2), 'oracle pairwise at 3100');
   applySightEvent(store, mv({ t0: 4000, at: 4000, tx: 2, ty: 2, spd: 200 }));
-  assert.ok(Math.abs(at(store, 2, 4282.8).x - 1) < 1e-9, 'diagonal: (2 + 2 x 0.414) x 200 = 565.6 ms');
+  assert.deepEqual(walkView(at(store, 2, 4282.8)), legacy.view(2), 'oracle pairwise at 4282.8 (diagonal, EntityWalk.js:26 1.414)');
   assert.equal(store.diagnostics.rejected, 0);
 });
 
@@ -489,27 +577,33 @@ for (const spd of [0, -1, 1.5, NaN, Infinity, -Infinity, '200', null, true, 2 **
 }
 
 test('N5 mv.spd 1, the smallest positive integer, is a speed: 1 ms a cell (the boundary of N5-a)', () => {
-  const store = populated();
+  const { store, legacy } = populatedBesideLegacy();
   applySightEvent(store, mv({ spd: 1 }));
   assert.equal(store.get(2).spd, 1);
-  assert.deepEqual([at(store, 2, 1002).x, at(store, 2, 1002).walking, at(store, 2, 1004).walking], [2, true, false]);
+  assert.deepEqual([store.get(2).walk.speed, legacy.entity(2).walk.speed], [1, 1], 'Legacy walk.speed 1 (Entity.js:338-339)');
+  // D31 (a): position and walking at 1002 and 1004 are Legacy walkProcess's (EntityWalk.js:649-826): oracle pairwise.
+  assert.deepEqual(walkView(at(store, 2, 1002)), legacy.view(2), 'oracle pairwise at 1002');
+  assert.deepEqual(walkView(at(store, 2, 1004)), legacy.view(2), 'oracle pairwise at 1004');
 });
 
-test('a mv moves the stored cell to the mv start whatever the entity was drawn at (walk(): entity.x / y = fx / fy)', () => {
-  const store = populated();
+// D31 (a): Legacy's walkTo starts from where the entity stands, and from the server start only beyond 16 cells (EntityWalk.js:345-350).
+test('a mv moves the stored cell where Legacy walkTo puts it, with or without spd (EntityWalk.js:331-499)', () => {
+  const { store, legacy } = populatedBesideLegacy();
+  const cell = id => [...store.get(id).position.slice(0, 2)], legacyCell = id => [...legacy.entity(id).position.slice(0, 2)];
   applySightEvent(store, mv({ fx: 3, fy: 5, tx: 6, ty: 5, spd: 200 }));
-  assert.deepEqual([store.get(2).x, store.get(2).y], [3, 5]);
+  assert.deepEqual(cell(2), legacyCell(2), 'oracle pairwise');
   applySightEvent(store, { e: 'stop', id: 2, x: 9, y: 9, at: 1100 });
   applySightEvent(store, mv({ fx: 1, fy: 2, tx: 1, ty: 2, t0: 1200, at: 1200 }));
-  assert.deepEqual([store.get(2).x, store.get(2).y], [1, 2], 'no spd: same write');
+  assert.deepEqual(cell(2), legacyCell(2), 'no spd: oracle pairwise');
 });
 
 test('N5 mv.spd mid-walk: the distance so far is at the old speed, the new route and the one-cell catch-up at the new one (EntityWalk.js:247,251-253)', () => {
-  const store = populated();
+  const { store, legacy } = populatedBesideLegacy();
   applySightEvent(store, mv());
   applySightEvent(store, mv({ fx: 2, tx: 6, t0: 1200, at: 1200, spd: 400 }));
-  assert.equal(at(store, 2, 1200).walked, 2, '200 ms at 100 ms a cell');
-  assert.deepEqual([at(store, 2, 1600).x, at(store, 2, 1600).walked], [3, 3]);
+  // D31 (a): walked is Legacy's walk.dist (EntityWalk.js:357,395-397 keeps it only on a route it takes over): oracle pairwise.
+  assert.deepEqual(walkView(at(store, 2, 1200)), legacy.view(2), 'oracle pairwise at 1200');
+  assert.deepEqual(walkView(at(store, 2, 1600)), legacy.view(2), 'oracle pairwise at 1600');
   const late = populated();
   applySightEvent(late, mv({ at: 1300, spd: 200 }));
   assert.equal(at(late, 2, 1300).x, 1, 'a mob catches up one new cell: start max(1000, 1300 - 200)');
@@ -532,25 +626,62 @@ const used = () => v8.getHeapStatistics().used_heap_size;
 run(); run(); gc(); gc();
 const a = used(); run(); const b = used(); gc(); gc(); const c = used();
 console.log(JSON.stringify({ allocated: (b - a) / N, retained: (c - a) / N }));`;
-// What one walk costs (mv minus stop: the same validate / lookup / dispatch around it) at main 2ae620073, before N5, Node 24 (review F2 log:
-// 385.3 - 169.2). The bound is that plus less than the smallest extra object: any object more per mv fails. A Node / V8 upgrade that
-// changes object layout moves it; re-measure with the stop / none cases of this test on main and update the literal.
-const WALK_BYTES = 216, ONE_OBJECT = 24;
+// G8L-211 P1 (D31 a): a walk is Legacy's own walkTo (EntityWalk.js:336-504) and onEntitySpam / set() (Entity.js:116-152, excerpts.js:44),
+// which allocate what they allocate (its path, segment and packet arrays). So the expectation is Legacy 00018f7 itself, the pinned oracle
+// (scripts/lib/rbl-entity-legacy.mjs) fed the same packets in the same kind of child: our routing may add less than one object to it.
+const LEGACY_ALLOC_CHILD = `import v8 from 'node:v8';
+const [url, kind, count] = process.argv.slice(1);
+const { createLegacyWorld } = await import(url);
+const L = createLegacyWorld(), N = 20000, id = i => 2 + (i % +count);
+L.setClock(1, 1);
+for (let n = 2; n < 2 + +count; n++) L.handlers.onEntitySpam({ objecttype: L.Entity.TYPE_MOB, GID: n, speed: 150, job: 1002, PosDir: [5, 5, 0], state: 0 });
+const events = Array.from({ length: N }, (_, i) => (kind === 'stop' ? { at: 1000 + i, id: id(i), x: i % 7, y: 3 }
+  : { at: 1000 + i, id: id(i), fx: i % 7, fy: 3, tx: (i + 3) % 7, ty: 4, t0: 1000 + i, ...(kind === 'spd' ? { spd: 200 + (i % 3) } : {}) }));
+const play = event => {
+  L.setClock(event.at, event.at);
+  if (kind === 'stop') return L.handlers.onEntityStopMove({ AID: event.id, xPos: event.x, yPos: event.y });
+  const pkt = { objecttype: L.Entity.TYPE_MOB, GID: event.id };
+  if (event.spd !== undefined) pkt.speed = event.spd;
+  pkt.job = 1002; pkt.moveStartTime = event.t0; pkt.MoveData = [event.fx, event.fy, event.tx, event.ty];
+  L.handlers.onEntitySpam(pkt);
+};
+const run = () => { for (const event of events) play(event); };
+const used = () => v8.getHeapStatistics().used_heap_size;
+run(); run(); gc(); gc();
+const a = used(); run(); const b = used(); gc(); gc(); const c = used();
+console.log(JSON.stringify({ allocated: (b - a) / N, retained: (c - a) / N }));`;
+// Less than the smallest extra object: any object more per mv fails.
+const ONE_OBJECT = 24;
+// PR #618 R2 (MAJOR-1): both tiers, both asserted. The default tier is what the page runs; --max-opt=1 (interpreter and Sparkplug) is
+// every byte the code asks for, including what TurboFan scalar-replaces (n45 h.alloc.boxed-spd). Measured at 8199e8b8c, where an in's keys
+// were copied onto the entity by computed key (more than V8's keyed-store limit of new properties: a dictionary-mode entity): default spd-one
+// 14.17 B, Legacy 0.09 B; with the record stored by name (odin-entities enter) it is 0.00 B at both tiers.
+// At the default tier the heap after gc ends below where it began, Legacy's too (-2.30 B per mv at 100 entities): the code V8 drops
+// between the two reads is in it. There "keeps nothing" is Legacy's own figure measured the same way; at --max-opt=1 it is 0 as before.
+/** @type {Array<[string, string[]]>} */
+const TIERS = [['default', []], ['--max-opt=1', ['--max-opt=1']]];
 
-test('N5 mv hot path, measured: a mv with spd allocates what one without allocates, the same with 1 or 100 entities, and keeps nothing', { timeout: 120000 }, async () => {
+for (const [tierName, tier] of TIERS) test(`N5 mv hot path, measured at ${tierName}: a mv with spd allocates what one without allocates, the same with 1 or 100 entities, and keeps nothing`, { timeout: 120000 }, async () => {
   const { execFileSync } = await import('node:child_process');
   // Both spellings: under --test a preload is one --import=X argument, run directly it is --import, X (as odin-fx-hook-legacy-cases.mjs:784).
   const preloads = process.execArgv.flatMap((arg, at, all) => (arg === '--import' ? [arg, all[at + 1]] : arg.startsWith('--import=') ? [arg] : []));
   const { NODE_TEST_CONTEXT: _context, ...env } = process.env;
   const url = new URL('../ops/ro-stack/dashboard/odin-entities.js', import.meta.url).href;
-  const measure = (kind, count) => JSON.parse(execFileSync(process.execPath, ['--expose-gc', '--min-semi-space-size=64', '--max-semi-space-size=64',
-    '--max-old-space-size=512', ...preloads, '--input-type=module', '-e', ALLOC_CHILD, url, kind, String(count)], { encoding: 'utf8', timeout: 60000, env }).trim().split('\n').at(-1));
+  const oracle = new URL('./lib/rbl-entity-legacy.mjs', import.meta.url).href;
+  const child = (source, module) => (kind, count) => JSON.parse(execFileSync(process.execPath, [...tier, '--expose-gc', '--min-semi-space-size=64', '--max-semi-space-size=64',
+    '--max-old-space-size=512', ...preloads, '--input-type=module', '-e', source, module, kind, String(count)], { encoding: 'utf8', timeout: 60000, env }).trim().split('\n').at(-1));
+  const measure = child(ALLOC_CHILD, url), legacy = child(LEGACY_ALLOC_CHILD, oracle);
   const spd = measure('spd', 100), none = measure('none', 100), one = measure('spd', 1), stop = measure('stop', 100);
-  const detail = JSON.stringify({ spd, none, one, stop });
-  assert.ok(Math.abs(spd.allocated - none.allocated) < 1, `spd costs nothing more than no spd: ${detail}`);
+  const L = { spd: legacy('spd', 100), none: legacy('none', 100), one: legacy('spd', 1), stop: legacy('stop', 100) };
+  const detail = JSON.stringify({ tierName, spd, none, one, stop, legacy: L });
+  // Legacy's walk.speed write before MoveData (Entity.js:338-341) is what an spd costs: the same bytes as Legacy, nothing of ours.
+  assert.ok(Math.abs((spd.allocated - none.allocated) - (L.spd.allocated - L.none.allocated)) < 1, `spd costs what it costs Legacy: ${detail}`);
   assert.ok(Math.abs(spd.allocated - one.allocated) < 1, `O(1): 100 entities cost what 1 costs: ${detail}`);
-  for (const [name, m] of Object.entries({ spd, none, one })) assert.ok(Math.abs(m.retained) < 1, `${name} keeps nothing after gc: ${detail}`);
-  assert.ok(spd.allocated - stop.allocated < WALK_BYTES + ONE_OBJECT, `one walk record, nothing more: ${detail}`);
+  for (const [name, m] of Object.entries({ spd, none, one })) {
+    if (tier.length) assert.ok(Math.abs(m.retained) < 1, `${name} keeps nothing after gc: ${detail}`);
+    else assert.ok(m.retained - L[name].retained < 1, `${name} keeps nothing after gc that Legacy does not: ${detail}`);
+  }
+  assert.ok((spd.allocated - stop.allocated) - (L.spd.allocated - L.stop.allocated) < ONE_OBJECT, `Legacy's walk, nothing more: ${detail}`);
 });
 
 test('N5 mv hot path: no new property on the entity, the walk record keeps its shape, one read of spd, no DOM read', () => {
@@ -573,22 +704,38 @@ test('N5 mv hot path: no new property on the entity, the walk record keeps its s
       return { spdReads: reads.get('spd') ?? 0, keys: Object.keys(entity).join() === keys, fresh: fresh.length, spd: typeof entity.spd,
         walk: Object.entries(entity.walk).map(([key, value]) => `${key}:${typeof value}`).join() };
     };
-    const walk = 'fx:number,fy:number,tx:number,ty:number,t0:number,walked:number';
+    // D31 (a, d): the walk record is Legacy's WalkStructure (EntityWalk.js:127), and Legacy's set() of a walking packet renews the entity's
+    // action tables (Entity.js set objecttype -> EntityAction.js:157-158 new Action / new Animation). Shape and fresh objects expected are
+    // what Legacy's own entity shows for the same packets (MapEngine/Entity.js:116-152 onEntitySpam), the oracle in this process.
+    const legacyRun = spd => {
+      const L = createLegacyWorld();
+      L.setClock(1000, 1000);
+      L.handlers.onEntitySpam({ objecttype: L.Entity.TYPE_MOB, GID: 2, speed: 100, job: 1002, PosDir: [0, 0, 0], state: 0 });
+      L.setClock(900, 900);
+      L.handlers.onEntitySpam({ objecttype: L.Entity.TYPE_MOB, GID: 2, job: 1002, moveStartTime: 900, MoveData: [0, 0, 4, 0] });
+      const entity = L.EntityManager.get(2), old = objects(entity);
+      L.setClock(1000, 1000);
+      L.handlers.onEntitySpam({ objecttype: L.Entity.TYPE_MOB, GID: 2, ...(spd === undefined ? {} : { speed: spd }), job: 1002, moveStartTime: 1000, MoveData: [0, 0, 4, 0] });
+      return { fresh: [...objects(entity)].filter(value => !old.has(value)).length,
+        walk: Object.entries(entity.walk).map(([key, value]) => `${key}:${typeof value}`).join() };
+    };
     for (const count of [0, 100]) {
-      assert.deepEqual(run(count, 200), { spdReads: 1, keys: true, fresh: 1, spd: 'number', walk }, `${count} other entities`);
-      assert.deepEqual(run(count, undefined), { spdReads: 1, keys: true, fresh: 1, spd: 'number', walk }, 'the walk record is the only object, with or without spd');
+      const withSpd = legacyRun(200), without = legacyRun(undefined);
+      assert.deepEqual(run(count, 200), { spdReads: 1, keys: true, fresh: withSpd.fresh, spd: 'number', walk: withSpd.walk }, `${count} other entities`);
+      assert.deepEqual(run(count, undefined), { spdReads: 1, keys: true, fresh: without.fresh, spd: 'number', walk: without.walk }, 'the objects Legacy renews, nothing more, with or without spd');
     }
     assert.equal(dom, 0);
   } finally { Object.assign(globalThis, saved); }
 });
 
 test('a mv after the last walk ended starts its distance over; one taken mid-walk keeps it (RBL EntityWalk.js:251-253, walk.dist)', () => {
-  const store = populated();
+  const { store, legacy } = populatedBesideLegacy();
   applySightEvent(store, mv());
   applySightEvent(store, mv({ fx: 4, tx: 6, t0: 1500, at: 1500 }));
   assert.equal(at(store, 2, 1500).walked, 0, 'the first walk was over at 1400');
   applySightEvent(store, mv({ fx: 5, tx: 8, t0: 1600, at: 1600 }));
-  assert.equal(at(store, 2, 1600).walked, 1, 'mid-walk: one cell so far');
+  // D31 (a): walked is Legacy's walk.dist after its walkTo of the mid-walk mv (EntityWalk.js:357,395-397): oracle pairwise.
+  assert.deepEqual(walkView(at(store, 2, 1600)), legacy.view(2), 'mid-walk: oracle pairwise at 1600');
 });
 
 test('every entity event for an id that is not in the scene is ignored without touching anyone (EntityManager.get fails)', () => {
@@ -597,7 +744,21 @@ test('every entity event for an id that is not in the scene is ignored without t
     { e: 'hp', id: 99, hp: 1, mhp: 2 }, { e: 'look', id: 99, look: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] }, { e: 'cast', s: 99, t: 2, x: 0, y: 0, sk: 1, ms: 1, el: 0 },
     { e: 'cancel', id: 99 }, { e: 'use', s: 99, t: 98, sk: 28, val: 1, ok: 1 }, { e: 'gnd', s: 99, sk: 1, lv: 1, x: 0, y: 0 },
     { e: 'opt', id: 99, body: 1, health: 1, effect: 1 }, { e: 'sc', id: 99, type: 5, on: 1 }, { e: 'fx', id: 99, ef: 1 }, { e: 'emo', id: 99, emo: 1 }];
-  const scene = store => JSON.stringify(store.values(1000), (key, value) => (value instanceof Map ? [...value] : key === 'identity' ? undefined : value));
+  // D31 (d): a view row now carries its Legacy entity's own objects, which point back at it (EntityAnimations.js entity): a back reference to
+  // an object being written is marked, every other value is written in full.
+  const scene = store => {
+    const open = [];
+    return JSON.stringify(store.values(1000), function (key, value) {
+      if (value instanceof Map) return [...value];
+      if (key === 'identity') return undefined;
+      if (value !== null && typeof value === 'object') {
+        while (open.length && open.at(-1) !== this) open.pop();
+        if (open.includes(value)) return '[back reference]';
+        open.push(value);
+      }
+      return value;
+    });
+  };
   for (const event of kinds) {
     const store = populated();
     const before = scene(store);

@@ -8,6 +8,9 @@ import vm from 'node:vm';
 import ts from 'typescript';
 import { dashboard } from './odin-combat-page.mjs';
 import { brotliCompressSync } from 'node:zlib';
+import { createEntityStore } from '../../ops/ro-stack/dashboard/odin-entities.js';
+import { createLegacyWorld } from '../lib/rbl-entity-legacy.mjs';
+import { readFixture } from '../gen-rbl-entity-vendor.mjs';
 
 function equipmentStore(store){
   const put=(rel,bytes) => {store.files.set(rel,{bytes,enc:brotliCompressSync(bytes).length});return rel;};
@@ -94,23 +97,102 @@ export async function until(check,label,limitMs=30000){
   }
 }
 
-// RBL Renderer/Entity/Entity.js:634-697, copied word for word; new entity 4 / 0 (:233, :767).
-export function legacyLookTo(self,to_x,to_y){
-  const x=Math.round(to_x-self.position[0]),y=Math.round(to_y-self.position[1]);let dir;
-  if(x>=1)dir=y>=1?5:y===0?6:7;
-  if(x===0)dir=y>=1?4:0;
-  if(x<=-1)dir=y>=1?3:y===0?2:1;
-  const prevDirection=self.direction;
-  if(prevDirection===dir){self.headDir=0;return;}
-  /* eslint-disable no-fallthrough */
-  switch(((prevDirection-dir+8)%8)-4){
-    case -3: if(self.headDir===2){self.direction=dir;self.headDir=0;break;}
-    case -2: case -1: self.direction=(dir+9)%8;self.headDir=2;break;
-    case 3: if(self.headDir===1){self.direction=dir;self.headDir=0;break;}
-    case 2: case 1: self.direction=(dir+7)%8;self.headDir=1;break;
-    case 0: switch(self.headDir){case 2:self.direction=(dir+9)%8;break;case 1:self.direction=(dir+7)%8;break;default:self.direction=dir;self.headDir=0;}break;
-    default: self.direction=dir;
+// G8L-211 P1 (D31 b): the hero's facing and action are its own sight entity's (odin-entities OdinEntity). A sight lane for the tests:
+// the real entity store (createEntityStore, rift-core's own) fed the sight events Native pushes; only the transport is a fixture.
+export const sightUnit=(id,kd,x,y,extra={}) => ({id,kd,cls:kd==='pc'?0:1002,x,y,dir:0,st:0,spd:150,opt:0,lv:1,src:'sight',...extra});
+export function heroSight({self,mobs=[],at=1000,map='fixture'}){
+  const store=createEntityStore();
+  const lane={store,open:true,
+    // A new open or session is a new sight base (rift-core createSightSession setOpen(false) -> timeline.reset(), then Native's base frame).
+    base(ts=at){store.base({map,ts,self});for(const mob of mobs)store.apply({e:'in',at:ts,...mob});return lane;},
+    entity:() => store.get(self.id),
+    event:e => store.apply(e),
+    // rift-core view(localTime) shape (rift-viewer/rift-core.js:109-113); here local time is sight's at (offset 0).
+    view:t => lane.open?{open:true,map:store.map,selfId:store.selfId,at:t,entities:store.values(t),units:[],recovery:null,blocked:false,lost:0,nativeLost:0}:undefined,
+    // app.js roOdinSight: isOpen / tick / view are what the eye and the scene ask (app.js:4915-4930).
+    app:{isOpen:() => lane.open,tick(){},view:t => lane.view(t),accepting:() => lane.open,diagnostics:() => null,states:() => null}};
+  return lane.base();
+}
+
+// The oracle side of the same hero: roBrowserLegacy 00018f7's REAL code from the pinned fixture (scripts/lib/rbl-entity-legacy.mjs: Entity set /
+// lookTo, EntityAction setAction, EntityRender calcAnimation, onEntitySpam), entered with the same sight units and the same cues.
+// MapEngine/Entity.js statements are taken verbatim from the fixture by line: :848-885 (the attack's setAction), :2817-2834 (impendingAttack);
+// a skill cue is the oracle's whole onEntityUseSkillToAttack (:1547-1741, no turn). DB is a leaf: getWeaponAction / getAttackSlice answer the look's row of the
+// generated WeaponAction / AttackSlice tables (combat-act-profile, DECISIONS:1403), as DBManager's tables do in Legacy.
+const LEGACY=readFixture().text,ENGINE='Engine/MapEngine/Entity.js';
+const legacyLines=(file,from,to,first) => {
+  const text=LEGACY[file].split('\n').slice(from-1,to).join('\n');
+  if(!text.trimStart().startsWith(first))throw Error(`Legacy ${file}:${from} is not "${first}"`);
+  return text;
+};
+const attackBlock=new Function('srcEntity','pkt','animSpeed','delayTime','Renderer','JobId',legacyLines(ENGINE,848,885,'if (pkt.leftDamage) {'));
+const impending=new Function('dstEntity','pkt',legacyLines(ENGINE,2817,2834,'function impendingAttack() {')+'\nimpendingAttack();');
+const JOB_ID={KAGEROU:4211,OBORO:4212,KAGEROU_B:4223,OBORO_B:4224}; // DB/Jobs/JobConst.js
+const actionInit=(DB,now) => {
+  class LegacyDate extends Date{static now(){return now();}}
+  const body=LEGACY['Renderer/Entity/EntityAction.js'].replace(/^import\s+(\w+)\s+from\s+'[^']+';?\s*$/gm,'').replace(/^export default\s+/m,'return ');
+  return new Function('DB','Date',body)(DB,LegacyDate);
+};
+// The look's DB row: ATTACK index (EntityAction.js:102 [ATTACK1, ATTACK2, ATTACK3]) and AttackSlice, from the profile's generated tables.
+export function legacyWeapon(profile){
+  const attack=profile?.motions?.attack;
+  if(!attack)return null;
+  return {attack:Math.max(0,[5,10,11].indexOf(attack.action>>3)),slice:attack.length?{frame:attack.frame??0,length:attack.length}:null};
+}
+export function legacyHero({self,mobs=[],at=1000,weapon=null}){
+  const L=createLegacyWorld();
+  // The packets Legacy receives for sight's in (0x9fd / 0x9ff, PacketStructure.js:12749-12877 field order), as scripts/test-g211-odin-entity-port.mjs.
+  const spam=(u,ts) => {
+    L.setClock(ts,ts);
+    const pkt={objecttype:u.kd==='pc'?0:5,GID:u.id,speed:u.spd,job:u.cls};
+    if(u.w)Object.assign(pkt,{moveStartTime:u.w.t0,MoveData:[u.x,u.y,u.w.tx,u.w.ty]});else Object.assign(pkt,{PosDir:[u.x,u.y,u.dir],state:u.st});
+    L.handlers.onEntitySpam(pkt);
+  };
+  const init=actionInit({getWeaponAction:w => w?.attack ?? 0,getAttackSlice:(job,w) => w?.slice ?? null},L.now),holder=Object.create(L.Entity.prototype);
+  init.call(holder);
+  let hero=null;
+  // A new base: every entity is new (EntityManager empty), as in a new map / session.
+  function base(ts){
+    L.hosts.clear();spam(self,ts);for(const mob of mobs)spam(mob,ts);
+    hero=L.EntityManager.get(self.id);L.Session.Entity=hero;hero.setAction=holder.setAction;hero.weapon=weapon;
   }
+  base(at);
+  const Renderer={get tick(){return L.now();}};
+  let sampled=null;
+  return {L,get hero(){return hero;},base,
+    // A sight event after the base: in = onEntitySpam; own mv = Main.js onPlayerMove; another's mv = onEntitySpam with MoveData.
+    event(e){
+      L.setClock(e.at,e.at);
+      if(e.e==='in')spam(e,e.at);
+      else if(e.e==='mv' && e.id===self.id)L.handlers.onPlayerMove({MoveData:[e.fx,e.fy,e.tx,e.ty],moveStartTime:e.t0});
+      else if(e.e==='mv'){const u=L.EntityManager.get(e.id);L.handlers.onEntitySpam({objecttype:u.objecttype,GID:e.id,job:u._job,moveStartTime:e.t0,MoveData:[e.fx,e.fy,e.tx,e.ty]});}
+    },
+    // One cue of combat-timeline, at its own time: the motion of the hero (onEntityAction :695-700 lookTo, :848-885 setAction; a skill is
+    // onEntityUseSkillToAttack :1547-1741) or its hurt (onEntityWillBeHitSub's impendingAttack). pkt.attackMT is the cue's until, animSpeed its speed.
+    onCue(cue){
+      if(cue.entity!==self.id || cue.late || cue.historical)return;
+      L.setClock(cue.t,cue.t);
+      const target=L.EntityManager.get(cue.facts?.t);
+      if(cue.kind==='motion' && cue.action==='skill'){
+        // Our skill cue is ZC_NOTIFY_SKILL: onEntityUseSkillToAttack:1547-1741, which turns no one. Its SkillActionTable action is P3, so
+        // the hero gets its action back and only its facing is compared (as scripts/test-g211-odin-entity-port.mjs).
+        const action=hero.action,animation={...hero.animation};
+        L.handlers.onEntityUseSkillToAttack({SKID:cue.facts?.skl,AID:self.id,targetID:cue.facts?.t,level:cue.facts?.lv,attackMT:Number(cue.facts?.amo)||0,attackedMT:0,damage:0,count:1,action:6});
+        hero.action=action;Object.assign(hero.animation,animation);
+      }
+      else if(cue.kind==='motion'){
+        if(target)hero.lookTo(target.position[0],target.position[1]);
+        attackBlock(hero,{leftDamage:cue.hand==='left'?1:0,attackMT:Number(cue.until)||0},Number(cue.speed)||0,0,Renderer,JOB_ID);
+      }else if(cue.kind==='hurt')impending(hero,{attackedMT:Number(cue.next)||0});
+    },
+    // One rendered frame at t (EntityRender.js:117,120,350-352, once per t) and the hero's body as A0 would draw it from the ACT index
+    // action * 8 + direction (EntityRender.js:796-800, an action it cannot draw as IDLE :365) with calcAnimation's frame.
+    sample(t,count,intervalMs){
+      L.setClock(t,t);
+      if(sampled!==t){sampled=t;for(const entity of L.hosts.values())L.frame(entity);}
+      const action=(hero.action<0?hero.ACTION.IDLE:hero.action)*8;
+      return {action,dir:hero.direction,frame:L.calcAnimation(hero,L.act(count,intervalMs),'body',L.now()-hero.animation.tick)};
+    }};
 }
 
 // The real app composition: real resolver wait, real positionOf; only the store is a fixture.

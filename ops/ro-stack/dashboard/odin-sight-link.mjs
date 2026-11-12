@@ -5,6 +5,7 @@ import { commandOutcome } from './command-outcome.mjs';
 import { commandAdmissionRefused, commandPath, requestCommandJson } from './command-post.mjs';
 import { CLOSED_VIEW, createSightSession, createTimeline } from './rift-viewer/rift-core.js';
 import { createSightStates } from './odin-sight-states.mjs';
+import { createOdinMapCells } from './odin-map-cells.mjs';
 import { stateFetch } from './state-write.mjs';
 
 // conf/persistent_agent_commands.json:44 admits 2 odin_eye per second per character.
@@ -22,13 +23,17 @@ const TRACE_LIMIT = 16;
 const encoder = new TextEncoder();
 
 // eye / selfLv (S16-B): the mounted eye controller (effect, stop, sound, fxEra) and the own base level of the state push.
-export function createOdinSightLink({ charId, viewerToken, ready, closeView, changed, notify, trace, commands, eye = () => null, selfLv = () => null }) {
-  let wanted = false, session = null, nativeEye = null, lossy = false, states = null;
+// mapCellsFetch (G8L-211 P1): the fetch the map-cells loader uses (odin-map-cells.mjs; the page's own fetch by default).
+export function createOdinSightLink({ charId, viewerToken, ready, closeView, changed, notify, trace, commands, eye = () => null, selfLv = () => null,
+  mapCellsFetch }) {
+  let wanted = false, session = null, nativeEye = null, lossy = false, states = null, cells = null;
+  // A map whose cells did not load walks on all-walkable cells (odin-map-cells FALLBACK_TYPE): said here, in the eye's own diagnostics and trace.
+  let cellsFallback = null;
   let held = [], heldBytes = 0, heldItems = 0, holdTimer = null, seen = null, seenAt = null;
   let sentOn = null, lastSentAt = -Infinity, desired = false, sendTimer = null;
   // The one request the page is waiting on: an on until its base arrives, an off until its receipt.
   let request = null, requestTimer = null, attempts = 0, reasks = 0, reaskWindowFrom = -Infinity;
-  const counts = { hold_dropped: 0, hold_oversize: 0, hold_expired: 0, request_gave_up: 0 }, traced = { ...counts };
+  const counts = { hold_dropped: 0, hold_oversize: 0, hold_expired: 0, request_gave_up: 0, map_cells_fallback: 0 }, traced = { ...counts };
   const marked = new Set();
 
   // One record per metric per hold, and a page-long ceiling; counts keep the true totals.
@@ -50,12 +55,20 @@ export function createOdinSightLink({ charId, viewerToken, ready, closeView, cha
     const closing = session;
     states?.release(eye()); // S16-B: what this lane placed ends with it
     states = null;
+    cells?.close(); // G8L-211 P1: a closed eye holds no map cells (ROBROWSER-MAP rule 4)
+    cells = null;
     session = null;
     closing?.destroy();
   }
   function buildSession() {
     states = createSightStates({ selfLv });
-    session = createSightSession({ timeline: createTimeline({ states }), onChange(open) {
+    // The loader asks for nothing until the open eye's first frame focuses it on a map (odin-entities step).
+    cells = createOdinMapCells({ fetch: mapCellsFetch, diagnose(detail) {
+      cellsFallback = { map: detail.map, reason: detail.reason };
+      counts.map_cells_fallback += 1;
+      if (traced.map_cells_fallback < TRACE_LIMIT) { traced.map_cells_fallback += 1; trace('map_cells_fallback', 1, cellsFallback); }
+    } });
+    session = createSightSession({ timeline: createTimeline({ states, cells }), onChange(open) {
       if (open) flush();
       changed();
     } });
@@ -268,7 +281,8 @@ export function createOdinSightLink({ charId, viewerToken, ready, closeView, cha
     stateDiagnostics: () => states?.diagnostics() ?? null,
     isOpen: () => session?.isOpen() === true,
     diagnostics: () => ({ wanted, session: session !== null, held: held.length, heldBytes, heldItems, holding: holdTimer !== null,
-      sentOn, nativeEye, lossy, request: request === null ? null : { on: request.on, answered: request.answered }, attempts, reasks, ...counts, result: session?.diagnostics().result ?? null }),
+      sentOn, nativeEye, lossy, request: request === null ? null : { on: request.on, answered: request.answered }, attempts, reasks, ...counts, result: session?.diagnostics().result ?? null,
+      mapCells: cells?.state() ?? null, mapCellsFallback: cellsFallback }),
     destroy() {
       unsubscribe?.();
       cancelSend();

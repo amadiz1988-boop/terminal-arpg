@@ -1,0 +1,15 @@
+{
+  "repository": "https://github.com/MrAntares/roBrowserLegacy",
+  "sha": "00018f7458da9a43a2cfddd47c85891bcf3537c3",
+  "root": "src",
+  "blobs": {
+    "Renderer/Entity/EntityWalk.js": "e2d2e159dcc1ecd5af658abcd55dfee32dd62aa2",
+    "Renderer/Entity/EntityAction.js": "050c8d29422437839bbf2e202dc899a04aafd09b",
+    "Renderer/Entity/EntityAnimations.js": "caf1e91d1d911a60c918a4ee3892eaba0ec4c5d6",
+    "Utils/PathFinding.js": "325753bfbd22c29e1d1e47e22834fd5b30635ad6",
+    "Renderer/Entity/Entity.js": "c6c9288c006f4ffc1cef405da25a6a7e3bfb1547",
+    "Renderer/Entity/EntityRender.js": "a1c69c483e2dbee2d703d097ac206c914b2e7a7b",
+    "Engine/MapEngine/Main.js": "7615fc970393442376c11f22775098834f36b7cc",
+    "Engine/MapEngine/Entity.js": "c7759eb55cde6ce7348a562a94dd7ddef5004d68"
+  }
+}
