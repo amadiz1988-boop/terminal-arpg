@@ -1,4 +1,4 @@
-// In-memory mutation host for scripts/odin-eye-mutants.mjs: rewrites odin-eye.js on load (nothing written to disk).
+// In-memory mutation host for scripts/odin-eye-mutants.mjs: rewrites odin-eye.js (or the mutant's own dashboard file) on load (nothing written to disk).
 import { defineConfig } from 'vitest/config';
 import { HANG_CEILING_MS } from './lib/hang-ceiling.mjs';
 
@@ -9,7 +9,7 @@ export default defineConfig({
     name: 'odin-eye-mutant',
     enforce: 'pre',
     transform(code, id) {
-      if (!id.replaceAll('\\', '/').endsWith('/ops/ro-stack/dashboard/odin-eye.js')) return null;
+      if (!id.replaceAll('\\', '/').endsWith(`/ops/ro-stack/dashboard/${mutant.file ?? 'odin-eye.js'}`)) return null;
       const at = code.indexOf(mutant.from);
       if (at < 0 || code.indexOf(mutant.from, at + 1) >= 0) {
         throw new Error(`MUTANT_ANCHOR ${at < 0 ? 'missing' : 'ambiguous'}: ${mutant.from.slice(0, 60)}`);
