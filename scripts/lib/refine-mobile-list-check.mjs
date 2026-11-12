@@ -117,18 +117,20 @@ export const measureRefine = page => page.evaluate(() => {
     gap: visibleBottom === null ? null : navTop - visibleBottom};
 });
 
-// The page has stopped moving: mobile-nav's follow-up alignment and the late service mount are done once the geometry
-// is the same for 12 animation frames in a row. Bounded by the page's default timeout, which fails the test.
-export const waitSettled = page => page.waitForFunction(() => {
-  const list = document.querySelector('#refine .forge-list'), rows = document.querySelector('#refine .forge-list-rows');
-  const frame = document.querySelector('#refine .forge-window');
-  if (!list || !rows || !frame || !rows.querySelector('.forge-list-row')) return false;
-  const r = list.getBoundingClientRect();
-  const now = [scrollY, r.top, r.bottom, rows.scrollTop, rows.clientHeight, frame.scrollTop].map(v => Math.round(v * 4) / 4).join(',');
-  const state = window.__refineSettle ??= {last: '', same: 0};
-  state.same = state.last === now ? state.same + 1 : 0; state.last = now;
-  return state.same >= 12;
-}, null, {polling: 'raf'});
+// Retrying assertion (the web-first pattern): the late service mount and mobile-nav's follow-up alignment finish on their
+// own schedule, so `check` (measure + assert) is repeated once per animation frame until it holds. It has an upper bound:
+// after SETTLE_MS the last assertion error fails the test with its own message.
+export const SETTLE_MS = 10000;
+export async function eventually(page, check, ms = SETTLE_MS) {
+  const deadline = Date.now() + ms;
+  for (;;) {
+    try { return await check(); }
+    catch (error) {
+      if (Date.now() >= deadline) throw error;
+      await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => resolve())));
+    }
+  }
+}
 
 export async function stamp(page, text) {
   await page.evaluate(label => {
@@ -156,25 +158,29 @@ export async function runRefineMobileListChecks({engine = 'chromium', transform,
           await stamp(page, '');
         };
         await session.enter('refine');
-        await waitSettled(page);
-        const open = await measureRefine(page);
+        const open = await eventually(page, async () => {
+          const m = await measureRefine(page);
+          assert.equal(m.rowCount, ITEM_COUNT, where + 'every refinable item has a row');
+          assert.ok(m.gap !== null && Math.abs(m.gap) <= TOLERANCE_PX, where + `visible list bottom ${m.visibleBottom} must meet the menu top ${m.navTop} within ${TOLERANCE_PX}px (gap ${m.gap})`);
+          assert.ok(Math.abs(m.window.bottom - m.navTop) <= 0.5, where + `forge window bottom ${m.window.bottom} sits on the menu top ${m.navTop}`);
+          assert.ok(m.rowsScrollHeight > m.rowsClientHeight + 1, where + `the rows scroll inside the list (${m.rowsScrollHeight} in ${m.rowsClientHeight})`);
+          assert.ok(m.rowsClientHeight >= MIN_ROWS_PX, where + `at least two rows fit in the list (${m.rowsClientHeight}px)`);
+          assert.ok(Math.abs(m.list.bottom - m.rows.bottom) <= TOLERANCE_PX, where + `rows ${m.rows.bottom} fill the list down to its bottom edge ${m.list.bottom}`);
+          return m;
+        });
         await shot('refine');
         // The player brings the last row into view. scrollIntoView moves whatever has to move; the checks below say what may.
         await page.locator('#refine .forge-list-row').last().evaluate(row => row.scrollIntoView({block: 'nearest'}));
-        await waitSettled(page);
-        const end = await measureRefine(page);
+        const end = await eventually(page, async () => {
+          const m = await measureRefine(page);
+          assert.equal(m.scrollY, open.scrollY, where + 'reaching the last row does not scroll the page');
+          assert.ok(m.gap !== null && Math.abs(m.gap) <= TOLERANCE_PX, where + `visible list bottom still meets the menu top at the end of the list (gap ${m.gap})`);
+          assert.ok(m.last.bottom <= m.navTop + TOLERANCE_PX && m.last.top >= m.list.top, where + `last row ${m.last.top}-${m.last.bottom} is above the menu top ${m.navTop}`);
+          assert.ok(m.lastHit, where + 'last row is the topmost element at its centre (visible and tappable)');
+          return m;
+        });
         await shot('refine-end');
         results.push({engine, viewport: vp.name, open, end});
-        assert.equal(open.rowCount, ITEM_COUNT, where + 'every refinable item has a row');
-        assert.ok(open.gap !== null && Math.abs(open.gap) <= TOLERANCE_PX, where + `visible list bottom ${open.visibleBottom} must meet the menu top ${open.navTop} within ${TOLERANCE_PX}px (gap ${open.gap})`);
-        assert.ok(Math.abs(open.window.bottom - open.navTop) <= 0.5, where + `forge window bottom ${open.window.bottom} sits on the menu top ${open.navTop}`);
-        assert.ok(open.rowsScrollHeight > open.rowsClientHeight + 1, where + `the rows scroll inside the list (${open.rowsScrollHeight} in ${open.rowsClientHeight})`);
-        assert.ok(open.rowsClientHeight >= MIN_ROWS_PX, where + `at least two rows fit in the list (${open.rowsClientHeight}px)`);
-        assert.ok(Math.abs(open.list.bottom - open.rows.bottom) <= TOLERANCE_PX, where + `rows ${open.rows.bottom} fill the list down to its bottom edge ${open.list.bottom}`);
-        assert.equal(end.scrollY, open.scrollY, where + 'reaching the last row does not scroll the page');
-        assert.ok(end.gap !== null && Math.abs(end.gap) <= TOLERANCE_PX, where + `visible list bottom still meets the menu top at the end of the list (gap ${end.gap})`);
-        assert.ok(end.last.bottom <= end.navTop + TOLERANCE_PX && end.last.top >= end.list.top, where + `last row ${end.last.top}-${end.last.bottom} is above the menu top ${end.navTop}`);
-        assert.ok(end.lastHit, where + 'last row is the topmost element at its centre (visible and tappable)');
         await page.locator('#refine .forge-list-row').last().click();
         assert.equal(await page.locator('#refine .forge-list-row').last().evaluate(n => n.classList.contains('selected')), true, where + 'last row can be chosen');
         assert.deepEqual(session.errors, [], where + 'no page errors');
@@ -186,12 +192,14 @@ export async function runRefineMobileListChecks({engine = 'chromium', transform,
       try {
         const where = `${engine} ${vp.name} two items: `;
         await session.enter('refine');
-        await waitSettled(session.page);
-        const few = await measureRefine(session.page);
+        const few = await eventually(session.page, async () => {
+          const m = await measureRefine(session.page);
+          assert.equal(m.rowCount, 2, where + 'both items have a row');
+          assert.ok(m.gap !== null && Math.abs(m.gap) <= TOLERANCE_PX, where + `a short list still reaches the menu top ${m.navTop} (visible bottom ${m.visibleBottom}, gap ${m.gap})`);
+          assert.ok(m.lastHit, where + 'last row is visible and tappable');
+          return m;
+        });
         results.push({engine, viewport: vp.name + '-two-items', open: few, end: few});
-        assert.equal(few.rowCount, 2, where + 'both items have a row');
-        assert.ok(few.gap !== null && Math.abs(few.gap) <= TOLERANCE_PX, where + `a short list still reaches the menu top ${few.navTop} (visible bottom ${few.visibleBottom}, gap ${few.gap})`);
-        assert.ok(few.lastHit, where + 'last row is visible and tappable');
         assert.deepEqual(session.errors, [], where + 'no page errors');
       } finally { await session.close(); }
     }
