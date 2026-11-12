@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-11-12T03:54:28+08:00",
+  "generatedAt": "2026-11-12T05:33:21+08:00",
   "unit": "seconds",
-  "method": "stage medians are NOTIFY-STAGE wall deltas; file seconds are medians of the sum of that file's top-level node:test ✔/✖ lines (duration_ms), because these logs do not print a ✔ path line per file; a real ✔ path line wins when one exists; the two --test-concurrency=2 stages are longest-first bins whose walls scale to the historical parallel-stage median; the second bin is placed so the contiguous lane cut is closest, and the serial guards stage follows it",
+  "method": "stage medians are NOTIFY-STAGE wall deltas; file seconds are medians of the sum of that file's top-level node:test ✔/✖ lines (duration_ms), because these logs do not print a ✔ path line per file; a real ✔ path line wins when one exists; the two --test-concurrency=2 stages are longest-first bins whose walls scale to the historical parallel-stage median; the second bin is placed so the contiguous lane cut is closest, and the serial guards stage follows it; vitestShardSeconds are medians of the npmtest step wall (started_at to completed_at) for npm test --shard 1/2 and 2/2 on the same runs; shard 2/2 pairs with notify 1/2 and shard 1/2 with notify 2/2; a missing pair falls back to 353 and 186",
   "sourceRunIds": [
     42980767212,
     42940198324,
@@ -1136,5 +1136,13 @@
     "scripts/test-web-manifest-runtime.mjs": 6,
     "scripts/test-web-readonly-performance.mjs": 6,
     "scripts/test-world-tree-return-join.mjs": 6
+  },
+  "vitestShardSeconds": {
+    "1/2": 598,
+    "2/2": 754
+  },
+  "vitestShardSamples": {
+    "1/2": 6,
+    "2/2": 6
   }
 }
