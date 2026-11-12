@@ -300,6 +300,11 @@ scripts/fixtures/rbl-fx-b6ee6af5/*.js -text whitespace=cr-at-eol
 # G8L-211 P1: pinned roBrowserLegacy 00018f7 entity sources (SOURCE.json pins every blob, three are CRLF upstream).
 scripts/fixtures/rbl-entity-00018f7/**/*.js -text whitespace=cr-at-eol
 scripts/fixtures/rbl-entity-00018f7/SOURCE.json text eol=lf
+# G8L-211 Q1: pinned roBrowserLegacy 00018f7 ground / world loaders and ground shaders (the shaders are CRLF upstream).
+scripts/fixtures/rbl-ground-00018f7/**/*.js -text whitespace=cr-at-eol
+scripts/fixtures/rbl-ground-00018f7/**/*.vs -text whitespace=cr-at-eol
+scripts/fixtures/rbl-ground-00018f7/**/*.fs -text whitespace=cr-at-eol
+scripts/fixtures/rbl-ground-00018f7/SOURCE.json text eol=lf
 
 # S9 generator checks and provenance hashes require exact LF bytes.
 docs/project-control/odin-fx-v1-private-assets.json text eol=lf

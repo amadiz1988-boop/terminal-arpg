@@ -52,13 +52,15 @@ export async function pageFixture(browser, config = {}) {
     if(config.textureFormat==='webp') layout.textures[0].path='/ro/client/ground/textures/fixture.webp';
     Object.assign(layout, config.layout ?? {});
     const index = {version:1,maps:{prt_fild08:'/ro/client/ground/layouts/south.json',pay_fild01:'/ro/client/ground/layouts/pay.json',dic_dun02:'/ro/client/ground/layouts/dic.json',dic_dun03:'/ro/client/ground/layouts/dic.json'}};
-    const requests = [], gates = [], bitmaps = [], draws = [], groundCanvases = [];
+    const requests = [], gates = [], bitmaps = [], draws = [], groundCanvases = [], files = {};
     let deferredResolve;
     const deferred = new Promise(resolve => { deferredResolve=resolve; });
     const fetcher = async (url, options = {}) => {
       requests.push({url,signal:options.signal});
       if (config.defer && url.endsWith(config.defer)) { deferredResolve(); await new Promise(resolve => gates.push(resolve)); }
       if (config.fail && url.endsWith(config.fail)) throw Error('fixture download failed');
+      // A test's own bytes for one URL (the light pictures of test-odin-ground-light-web.mjs); every other picture is the fixture texture.
+      if (Object.hasOwn(files, url)) return new Response(files[url]);
       if (/\.(png|webp)$/.test(url)) return new Response(blob);
       return new Response(JSON.stringify(url.endsWith('index.json') ? index : layout), {headers:{'Content-Type':'application/json'}});
     };
@@ -75,7 +77,7 @@ export async function pageFixture(browser, config = {}) {
       storage:null,makeCanvas,now:()=>time,requestAnimationFrame:f=>{frames.set(++id,f);return id;},cancelAnimationFrame:i=>frames.delete(i),
       live:()=>live,map:()=>({width:40,height:40,background:{mode:'RO_ORIGINAL',image:fallback}})});
     const step = (ms=16) => {time+=ms;const due=[...frames.values()];frames.clear();for(const f of due)f();};
-    globalThis.f = {eye,provider,live,requests,gates,bitmaps,draws,groundCanvases,step,makeCanvas,layout,frames,deferred,
+    globalThis.f = {eye,provider,live,requests,gates,bitmaps,draws,groundCanvases,files,step,makeCanvas,layout,frames,deferred,
       async open(){eye.open(false);step();await provider?.settled();step();},
       state:()=>provider?.state(), pixel:(canvas,x,y)=>[...canvas.getContext('2d').getImageData(x,y,1,1).data]};
   }, config);

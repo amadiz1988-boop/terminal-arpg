@@ -74,6 +74,86 @@ export function parseGround(bytes) {
   return { width, height, textures, textureKeys, tiles, surfaces };
 }
 
+export const LIGHT_CELL = 8, LIGHT_BYTES = 16 * 2 ** 20;
+// The top surfaces' light, in RBL 00018f7's own pixel layouts and nothing else (no heights, no walls):
+//  shadow  Loaders/Ground.js:289-326 createShadowmapData, byte for byte: 8x8 intensity per surface, 255 where there is no top.
+//  glow    the same placing for the lightmap colour of :244-251 (createLightmapImage reads it per_cell after the intensity).
+//  color   :263-284 createTilesColorImage, byte for byte: one RGBA per surface from the tile's B, G, R, A; zero where there is no top.
+// bytes are the GND that parseGround accepted as ground: the sections are where :93-94, :123-135 and :146 put them.
+export function bakeGroundLight(bytes, ground) {
+  const { width, height, surfaces } = ground, cell = LIGHT_CELL, per = cell * cell;
+  const header = 26 + bytes.readUInt32LE(18) * bytes.readUInt32LE(22), count = bytes.readUInt32LE(header), start = header + 16;
+  requireValid(bytes.readUInt32LE(header + 4) === cell && bytes.readUInt32LE(header + 8) === cell && bytes.readUInt32LE(header + 12) === 1, 'GND lightmap cell must be 8x8x1');
+  // What the page accepts (odin-ground.js LIMITS.lightBytes): a map past it would pack and then never draw.
+  requireValid(width * height * per * 4 <= LIGHT_BYTES, 'GND light exceeds 16MiB');
+  const tileStart = start + count * per * 4 + 4;
+  const side = width * cell, shadow = Buffer.alloc(side * height * cell, 255);
+  const glow = Buffer.alloc(shadow.length * 3), color = Buffer.alloc(width * height * 4);
+  for (let y = 0; y < height; y += 1) for (let x = 0; x < width; x += 1) {
+    const up = surfaces[x + y * width];
+    if (up < 0) continue;
+    // :184-185: the tile's lightmap index, then its colour stored B, G, R, A.
+    const tile = tileStart + up * 40, light = bytes.readUInt16LE(tile + 34);
+    requireValid(light < count, 'GND top lightmap index invalid');
+    const from = start + light * per * 4;
+    color.set([bytes[tile + 38], bytes[tile + 37], bytes[tile + 36], bytes[tile + 39]], (x + y * width) * 4);
+    for (let j = 0; j < cell; j += 1) for (let i = 0; i < cell; i += 1) {
+      const to = x * cell + i + (y * cell + j) * side, at = from + per + (i + j * cell) * 3;
+      shadow[to] = bytes[from + i + j * cell];
+      glow[to * 3] = bytes[at]; glow[to * 3 + 1] = bytes[at + 1]; glow[to * 3 + 2] = bytes[at + 2];
+    }
+  }
+  return { width: side, height: height * cell, shadow, glow, color };
+}
+
+// Opaque RGBA transports, so a browser decode gives the bytes back with no alpha premultiplication:
+// glow as is, shadow as grey, color as its RGB rows followed by its alpha rows as grey.
+export function lightImages(light, width, height) {
+  const opaque = (pixels, read) => {
+    const out = Buffer.alloc(pixels * 4, 255);
+    for (let i = 0; i < pixels; i += 1) read(out, i * 4, i);
+    return out;
+  };
+  const texels = light.width * light.height, cells = width * height;
+  return {
+    glow: { width: light.width, height: light.height, rgba: opaque(texels, (out, at, i) => { out[at] = light.glow[i * 3]; out[at + 1] = light.glow[i * 3 + 1]; out[at + 2] = light.glow[i * 3 + 2]; }) },
+    shadow: { width: light.width, height: light.height, rgba: opaque(texels, (out, at, i) => { out[at] = out[at + 1] = out[at + 2] = light.shadow[i]; }) },
+    color: { width, height: height * 2, rgba: opaque(cells * 2, (out, at, i) => {
+      if (i < cells) { out[at] = light.color[i * 4]; out[at + 1] = light.color[i * 4 + 1]; out[at + 2] = light.color[i * 4 + 2]; }
+      else out[at] = out[at + 1] = out[at + 2] = light.color[(i - cells) * 4 + 3];
+    }) },
+  };
+}
+
+// RBL 00018f7 Loaders/World.js:74-80 (defaults), :88-157 (the fields before the light, by version). Water, models and the rest are not read.
+export function parseWorldLight(bytes) {
+  requireValid(bytes.length >= 6 && bytes.toString('ascii', 0, 4) === 'GRSW', 'RSW signature invalid');
+  const version = bytes.readInt8(4) + bytes.readInt8(5) / 10;
+  let offset = 6;
+  function take(size) {
+    requireValid(offset + size <= bytes.length, 'Truncated RSW');
+    const start = offset; offset += size; return start;
+  }
+  if (version >= 2.5) take(4);
+  if (version >= 2.2) take(1);
+  take(120);
+  if (version >= 1.4) take(40);
+  if (version < 2.6) {
+    if (version >= 1.3) take(4);
+    if (version >= 1.8) take(16);
+    if (version >= 1.9) take(4);
+  }
+  const light = { longitude: 45, latitude: 45, diffuse: [1, 1, 1], ambient: [0, 0, 0], opacity: 1 };
+  if (version >= 1.5) {
+    light.longitude = bytes.readInt32LE(take(4)); light.latitude = bytes.readInt32LE(take(4));
+    light.diffuse = [0, 1, 2].map(() => bytes.readFloatLE(take(4)));
+    light.ambient = [0, 1, 2].map(() => bytes.readFloatLE(take(4)));
+    if (version >= 1.7) light.opacity = bytes.readFloatLE(take(4));
+  }
+  requireValid([...light.diffuse, ...light.ambient, light.opacity].every(Number.isFinite), 'RSW light must be finite');
+  return light;
+}
+
 export function verifyAltitude(bytes, ground) {
   requireValid(bytes.length >= 14 && bytes.toString('ascii', 0, 4) === 'GRAT', 'GAT signature invalid');
   requireValid(bytes[4] === 1 && bytes[5] === 2, 'Unsupported GAT version');
