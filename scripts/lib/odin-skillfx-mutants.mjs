@@ -6,6 +6,7 @@ export const SIGHT = 'odin-sight-view.mjs';
 export const EYE = 'odin-eye.js';
 export const COMBAT = 'odin-combat-view.mjs';
 export const DAMAGE = 'odin-eye-damage.js';
+export const LINK = 'odin-sight-link.mjs';
 export const MUTANTS = [
   ['hit slots dropped', CUES, `    if (cue.slot !== 'hitEffectId' && cue.slot !== 'hitEffectIdOnCaster' && cue.slot !== 'firstHitEffectId') continue;\n`, ``],
   ['hit slots inverted', CUES, `cue.slot !== 'hitEffectId'`, `cue.slot === 'hitEffectId'`],
@@ -97,28 +98,33 @@ export const MUTANTS = [
   ['R42 identity sync inverted', COMBAT, `if (active) syncIdentity();`, `if (!active) syncIdentity();`],
   ['R43 present no longer asks for the table', SIGHT, `      askSkillTables(); // Present needs the table before it releases the hold. Draw asks on its own.\n`, ``],
   ['R44 a throwing sight aborts the frame (syncSight safe removed)', DAMAGE, `safe(readSight)`, `readSight()`],
-  ['R45 a throwing read keeps the last snapshot', EYE, `      sightSnap = null;\n      sightSnap = suppliedSight(tick);\n`, `      sightSnap = suppliedSight(tick);\n`],
   ['R46 forget clears unitSeen before stopping', SIGHT, `    unitSeen.forEach(stopForgotten);\n    motions.clear();`, `    unitSeen.clear(); unitSeen.forEach(stopForgotten);\n    motions.clear();`],
   // R3 MINOR-1: armSkillEye keeps the last eye that can stop.
   ['R47 armSkillEye takes any eye (R2 code)', SIGHT, `if (eye && typeof eye.stop === 'function') skillEye = eye;`, `skillEye = eye ?? null;`],
   ['R48 armSkillEye without the null check', SIGHT, `if (eye && typeof eye.stop === 'function') skillEye = eye;`, `if (typeof eye.stop === 'function') skillEye = eye;`],
   ['R49 armSkillEye without the stop check', SIGHT, `if (eye && typeof eye.stop === 'function') skillEye = eye;`, `if (eye) skillEye = eye;`],
   ['R50 armSkillEye inverted', SIGHT, `if (eye && typeof eye.stop === 'function') skillEye = eye;`, `if (!(eye && typeof eye.stop === 'function')) skillEye = eye;`],
-  // R3 N1: the open eye reads sight for the scene every frame, once a tick, without a damage number first.
-  ['R51 frame no longer presents skills', EYE, `      if (scene && st.sightAt !== null) presentSkills(st.sightAt);\n`, ``],
-  ['R52 present without a scene', EYE, `if (scene && st.sightAt !== null) presentSkills`, `if (st.sightAt !== null) presentSkills`],
-  ['R53 present while the lane is closed', EYE, `if (scene && st.sightAt !== null) presentSkills`, `if (scene) presentSkills`],
-  ['R54 present gate inverted on the lane', EYE, `if (scene && st.sightAt !== null) presentSkills`, `if (scene && st.sightAt === null) presentSkills`],
-  ['R55 present does not read sight (waits for a damage number)', EYE, `      try { takenSight(t); } catch { /* The lane never stops the frame: this tick has no snapshot, the next tick reads again. */ }\n`, ``],
-  ['R56 a throwing sight aborts the frame (present read)', EYE, `      try { takenSight(t); } catch { /* The lane never stops the frame: this tick has no snapshot, the next tick reads again. */ }`, `      takenSight(t);`],
-  ['R57 a throwing present aborts the frame', EYE, `      try { scene.presentSkillSight(sightSnap, skillSink, t); }\n      catch (error) { if (fx) fxFault(fx.cueFailed, error); }`, `      scene.presentSkillSight(sightSnap, skillSink, t);`],
-  ['R58 sight read twice a tick (memo removed)', EYE, `      if (tick === sightTick) return sightSnap;\n`, ``],
-  ['R59 sight memo inverted', EYE, `if (tick === sightTick) return sightSnap;`, `if (tick !== sightTick) return sightSnap;`],
-  ['R60 sight memo never stamps the tick', EYE, `      sightTick = tick;\n      sightSnap = null;\n`, `      sightSnap = null;\n`],
-  ['R61 sight tick stamped after the read', EYE, `      sightTick = tick;\n      sightSnap = null;\n      sightSnap = suppliedSight(tick);\n`, `      sightSnap = null;\n      sightSnap = suppliedSight(tick);\n      sightTick = tick;\n`],
-  ['R62 damage queries bypass the shared read', EYE, `    source.sight = takenSight;\n`, ``],
-  ['R63 shared read returns nothing', EYE, `      sightSnap = suppliedSight(tick);\n      return sightSnap;`, `      sightSnap = suppliedSight(tick);\n      return null;`],
-  ['R64 present gets no snapshot', EYE, `scene.presentSkillSight(sightSnap, skillSink, t)`, `scene.presentSkillSight(null, skillSink, t)`],
+  // R4: the skill present moved into the lane's tick (odin-sight-link.mjs), the eye only takes the tick's view (presentSkills).
+  // R45 and R51-R64 (the eye's own sight read of R3) are retired with the code they changed; R33 still anchors on presentSkills' catch.
+  ['R65 tick no longer presents skills', LINK, `      eye()?.presentSkills?.(whole(seen), t);\n`, ``],
+  ['R66 tick presents the previous tick\'s view', LINK, `      seen = session.view(t);\n      seenAt = t;\n      states.present(eye(), t, seen); // S16-B: the state cues this tick applied go to the eye in this same frame\n      // S15: the skill events (cast / use / gnd / unit) this tick applied, in this same frame and from this same pass (Legacy plays a skill as\n      // its packet is applied: Entity.js onEntityCastSkill / onEntityUseSkill -> EffectManager.js:968-1036, :1524-1525 -> EffectManager.js:902).\n      eye()?.presentSkills?.(whole(seen), t);\n`, `      if (seen !== null) eye()?.presentSkills?.(whole(seen), t);\n      seen = session.view(t);\n      seenAt = t;\n      states.present(eye(), t, seen);\n`],
+  ['R67 tick presents a second pass, not its own', LINK, `eye()?.presentSkills?.(whole(seen), t);`, `eye()?.presentSkills?.(whole(session.view(t)), t);`],
+  ['R68 tick presents the half scene', LINK, `eye()?.presentSkills?.(whole(seen), t);`, `eye()?.presentSkills?.(seen, t);`],
+  ['R69 tick without the eye check', LINK, `eye()?.presentSkills?.(whole(seen), t);`, `eye().presentSkills?.(whole(seen), t);`],
+  ['R70 tick without the presentSkills check', LINK, `eye()?.presentSkills?.(whole(seen), t);`, `eye()?.presentSkills(whole(seen), t);`],
+  ['R71 whole() keeps the half scene', LINK, `    return view.blocked && view.entities.length ? { ...view, entities: [], units: [] } : view;\n`, `    return view;\n`],
+  ['R72 whole() inverted on blocked', LINK, `return view.blocked && view.entities.length ? {`, `return !view.blocked && view.entities.length ? {`],
+  ['R73 whole() empties a blocked lane with no entities too', LINK, `return view.blocked && view.entities.length ? {`, `return view.blocked ? {`],
+  ['R74 presentSkills guard removed', EYE, `      if (!scene || !st.opened) return;\n      try { scene.presentSkillSight(view, skillSink, t); }`, `      try { scene.presentSkillSight(view, skillSink, t); }`],
+  ['R75 presentSkills without the scene check', EYE, `if (!scene || !st.opened) return;\n      try { scene.presentSkillSight(view`, `if (!st.opened) return;\n      try { scene.presentSkillSight(view`],
+  ['R76 presentSkills while the eye is closed', EYE, `if (!scene || !st.opened) return;\n      try { scene.presentSkillSight(view`, `if (!scene) return;\n      try { scene.presentSkillSight(view`],
+  ['R77 presentSkills guard inverted', EYE, `if (!scene || !st.opened) return;\n      try { scene.presentSkillSight(view`, `if (scene && st.opened) return;\n      try { scene.presentSkillSight(view`],
+  ['R78 a throwing present aborts the tick', EYE, `      try { scene.presentSkillSight(view, skillSink, t); }\n      catch (error) { if (fx) fxFault(fx.cueFailed, error); }`, `      scene.presentSkillSight(view, skillSink, t);`],
+  ['R79 present fault without the engine check', EYE, `      catch (error) { if (fx) fxFault(fx.cueFailed, error); }\n    }\n    function frame() {`, `      catch (error) { fxFault(fx.cueFailed, error); }\n    }\n    function frame() {`],
+  ['R80 present gets no view', EYE, `scene.presentSkillSight(view, skillSink, t)`, `scene.presentSkillSight(null, skillSink, t)`],
+  ['R81 the eye does not offer presentSkills', EYE, `      presentSkills, // S15: the sight lane's tick (odin-sight-link.mjs) hands over the view it applied this frame\n`, ``],
+  ['R82 a throwing lane tick aborts the frame (sightFrame catch removed)', EYE, `if (options.sightFrame) { try { options.sightFrame(t); } catch { /* The lane never stops the eye's own frame. */ } }`, `if (options.sightFrame) options.sightFrame(t);`],
+  ['R83 the eye frame reads sight for skills again (R3 shape)', EYE, `      if (syncSight(true) && st.opened) freeSight();\n`, `      if (syncSight(true) && st.opened) freeSight();\n      if (st.sightAt !== null) safe(() => source.sight(st.sightAt));\n`],
 ];
 // Rows whose public-entry JSON (motion entry proof) must match the plain run; anything else has to be killed.
 export const EQUIVALENT = new Set([

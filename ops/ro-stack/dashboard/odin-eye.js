@@ -122,17 +122,6 @@
     const storage = options.storage !== undefined ? options.storage : (() => { try { return root.localStorage; } catch { return null; } })();
     const makeCanvas = options.makeCanvas ?? ((w, h) => { const c = doc.createElement('canvas'); c.width = Math.max(1, Math.ceil(w)); c.height = Math.max(1, Math.ceil(h)); return c; });
     const source = { live: options.live ?? (() => null), selfId: options.selfId ?? (() => null), observed: options.observed ?? (() => true), position: options.position ?? (() => null), sight: options.sight ?? (() => null), map: options.map ?? (() => null), hero: options.hero ?? (() => null) };
-    // One read of the lane per tick, shared by the damage queries and the skill present (M52). A read that throws leaves null for its tick.
-    let sightTick = NaN, sightSnap = null;
-    const suppliedSight = source.sight;
-    function takenSight(tick) {
-      if (tick === sightTick) return sightSnap;
-      sightTick = tick;
-      sightSnap = null;
-      sightSnap = suppliedSight(tick);
-      return sightSnap;
-    }
-    source.sight = takenSight;
     const reduceMotion = () => { try { return Boolean(root.matchMedia?.('(prefers-reduced-motion: reduce)').matches); } catch { return false; } };
     const st = { opened: false, wanted: false, destroyed: false, sightAt: null, t0: -1e9, closeAt: null, field: null, tex: null, frame: null, under: null, over: null, fx: null, damage: null, damageSize: '', post: null, observer: null, resize: null, taken: [], flyers: [], dust: [], debris: [], runes: [], lastR: 0, lastKill: -1e9, heroAt: -1e9, hero: null, heroLoading: null, size: '', dpr: 1, frames: 0, mask: '', layout: { w: 0, h: 0, left: 0, top: 0 } };
     const ground = options.ground ?? root.roOdinGround?.create({ makeCanvas });
@@ -523,11 +512,12 @@
       if (st.opened || st.closeAt !== null) { prepare(); syncScene(); schedule(); }
     }
     const skillSink = { effect: (id, entity, tick, related, last) => placeEffect(fx, id, entity, tick ?? now(), related, last), stop: token => fx?.stop(token) ?? 0 };
-    // Legacy plays a skill when its packet arrives, whatever else has run (Entity.js onEntityCastSkill / onEntityUseSkill, :1524-1525 onSkillAppear).
-    // So an open lane is read for the scene every frame, not only once a damage number named the map (odin-eye-damage.js syncSight's frame gate).
-    function presentSkills(t) {
-      try { takenSight(t); } catch { /* The lane never stops the frame: this tick has no snapshot, the next tick reads again. */ }
-      try { scene.presentSkillSight(sightSnap, skillSink, t); }
+    // Legacy plays a skill when its packet is applied (Entity.js onEntityCastSkill / onEntityUseSkill -> EffectManager.js:968-1036 spamSkill,
+    // :1524-1525 onSkillAppear -> EffectManager.js:902). The lane's tick hands over the view it applied this frame (odin-sight-link.mjs tick),
+    // so the eye reads no sight for skills and needs no damage number first.
+    function presentSkills(view, t) {
+      if (!scene || !st.opened) return;
+      try { scene.presentSkillSight(view, skillSink, t); }
       catch (error) { if (fx) fxFault(fx.cueFailed, error); }
     }
     function frame() {
@@ -540,7 +530,6 @@
       st.sightAt = st.opened && (!options.sightActive || safe(options.sightActive) === true) ? t : null; // A lane that is not open has nothing to read: frames stay idle while its packets are held.
       if (options.sightFrame) { try { options.sightFrame(t); } catch { /* The lane never stops the eye's own frame. */ } }
       if (syncSight(true) && st.opened) freeSight();
-      if (scene && st.sightAt !== null) presentSkills(st.sightAt);
       st.frames += 1;
       const th = theme(t);
       paintButton(th);
@@ -687,6 +676,7 @@
       acceptDamageCue: cue => syncDamageWindow()
         && (!options.timeline || Date.parse(cue.occurredAt) + (timeline?.offset() ?? 0) >= damageSince),
       projectDamage,
+      presentSkills, // S15: the sight lane's tick (odin-sight-link.mjs) hands over the view it applied this frame
       onCombatCue: cue => { try { if (st.opened && visible() && !st.destroyed) fx?.onCue(cue); } catch (error) { fxFault(fx.cueFailed, error); } },
       effect: (id, entity, tick = now(), related = false, last) => placeEffect(fx, id, entity, tick, related, last),
       stop: token => fx?.stop(token) ?? 0,

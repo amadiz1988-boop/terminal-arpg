@@ -8,6 +8,8 @@ import test, { describe } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { mountFx, settled } from './lib/odin-fx-fixture.mjs';
 import { publicEntryProof } from './lib/odin-skillfx-proof.mjs';
+import { DELAY, laneOn } from './lib/odin-skillfx-lane.mjs';
+import { createOdinSightLink } from '../ops/ro-stack/dashboard/odin-sight-link.mjs';
 import { EQUIVALENT, MUTANTS, SIGHT } from './lib/odin-skillfx-mutants.mjs';
 import '../ops/ro-stack/dashboard/odin-skill-tables.generated.js';
 import '../ops/ro-stack/dashboard/odin-ground.js';
@@ -28,9 +30,13 @@ function sceneOf() {
   });
 }
 
+// sight: a view per tick. It stands in for the lane the way odin-sight-link.mjs tick does it (one view a tick, handed to eye.presentSkills;
+// a lane that is not open does nothing) and is the eye's own sight read (damage). laneOn() (odin-skillfx-lane.mjs) wires the real link.
 function mountWired(t, sight, scene = sceneOf(), extra = {}) {
   const saved = globalThis.roOdinEye;
-  globalThis.roOdinEye = { ...saved, mount: options => saved.mount({ ...options, scene, ...(sight ? { sight } : {}), ...extra }) };
+  let eye = null;
+  const lane = sight ? { sight, sightFrame: tick => { if (extra.sightActive?.() === false) return; eye.presentSkills(sight(tick), tick); } } : {};
+  globalThis.roOdinEye = { ...saved, mount: options => (eye = saved.mount({ ...options, scene, ...lane, ...extra })) };
   let host;
   try { host = mountFx(); } finally { globalThis.roOdinEye = saved; }
   t.after(() => host.cleanup());
@@ -319,98 +325,91 @@ test('skillfx the first present notes a stored cast and still creates a skill un
 
 const beginspell = h => h.sounds.filter(sound => sound.wav === 'effect/ef_beginspell').length;
 
-test('skillfx with no damage at all the open eye notes a stored cast, plays later casts and units, and reads sight once a frame', async t => {
-  const standing = { ...pc(10), x: 100, y: 100, cast: { e: 'cast', s: 10, sk: 271, ms: 0 } };
-  const unit = { e: 'unit', id: 50, x: 3, y: 4, kind: 127, src: 10, lv: 1 };
-  let view = { map: 'prt_fild08', selfId: 10, entities: [standing], units: [unit] };
-  const reads = [];
-  const scene = sceneOf();
-  const presents = [];
-  const realPresent = scene.presentSkillSight.bind(scene);
-  scene.presentSkillSight = (seen, eye, tick) => { presents.push(seen); return realPresent(seen, eye, tick); };
-  const h = mountWired(t, tick => { reads.push(tick); return view; }, scene);
+test('skillfx the lane tick plays a cast and a unit in the frame that applies them, with no damage, and the eye reads no sight', async t => {
+  const lane = laneOn(t, mountWired, sceneOf());
+  const { h } = lane;
   await settled();
-  assert.equal(presents.length, 0, 'the opening step ran before the scene was installed');
-  assert.equal(reads.length, 0, 'that step does not read sight');
   h.step(20);
-  assert.equal(reads.length, 1, 'the first open frame with a scene reads sight once, with no damage number before it');
-  assert.equal(presents.length, 1);
-  assert.equal(presents[0], view, 'present gets the snapshot that read returned');
-  assert.equal(beginspell(h), 0, 'the cast already in the store is not played');
-  assert.ok(countEffect(h, 25) > 0, 'the skill unit in view is created when the eye opens onto it (onSkillAppear)');
-  const oneUnit = countEffect(h, 25);
-  view = { map: 'prt_fild08', selfId: 10, entities: [{ ...pc(10), x: 100, y: 100, cast: { e: 'cast', s: 10, sk: 271, ms: 0 } }], units: [unit] };
+  assert.equal(lane.presented.length, 0, 'a lane that is not open presents nothing');
+  lane.open();
+  h.step(DELAY + 20);
+  assert.equal(lane.link.isOpen(), true);
+  const before = lane.presented.length;
   h.step(20);
-  assert.equal(reads.length, 2, 'the next frame adds one sight read');
-  assert.equal(beginspell(h), 1, 'a cast that arrives after the eye opened plays once, with no damage number');
+  assert.equal(lane.presented.length, before + 1, 'one present a tick');
+  assert.equal(lane.presented.at(-1).view, lane.link.view(h.now()), 'the view of the tick that applied it, not a second pass');
+  assert.equal(lane.presented.at(-1).tick, h.now());
+  assert.deepEqual(lane.eyeReads, [], 'the eye frame reads no sight for skills (with no damage and no effect playing, #610 reads none)');
+  lane.ev(lane.cast());
+  h.step(DELAY / 2);
+  assert.equal(beginspell(h), 0, 'not applied yet');
+  h.step(DELAY / 2 + 20);
+  assert.equal(beginspell(h), 1, 'played in the frame whose tick applied it, with no damage number');
   assert.ok(countEffect(h, 12) > 0);
-  const later = { e: 'unit', id: 51, x: 5, y: 6, kind: 127, src: 10, lv: 1 };
-  view = { ...view, units: [unit, later] };
   h.step(20);
-  assert.equal(reads.length, 3);
-  assert.equal(beginspell(h), 1, 'the same cast object does not play again');
-  assert.equal(countEffect(h, 25), oneUnit * 2, 'a unit that appears later is created once');
-  assert.notEqual(h.eye.projectDamage(10, [0, 0, 0]), null, 'a damage query in the same tick answers from the frame\'s snapshot');
-  assert.equal(reads.length, 3, 'that query does not read sight again');
+  assert.equal(beginspell(h), 1, 'the same cast does not play again');
+  lane.ev(lane.unit());
+  h.step(DELAY + 20);
+  const placed = countEffect(h, 25);
+  assert.ok(placed > 0, 'a unit is created in the frame that applies it (onSkillAppear)');
   h.step(20);
-  assert.equal(reads.length, 4, 'once a damage number named the map, the frame still reads sight once');
-  assert.equal(presents.length, 4);
-  assert.equal(presents[3], view);
-  assert.equal(countEffect(h, 25), oneUnit * 2);
+  assert.equal(countEffect(h, 25), placed);
+  lane.ev(lane.unitdel());
+  h.step(DELAY + 20);
+  assert.equal(countEffect(h, 25), 0, 'unitdel stops it (onSkillDisapear)');
 });
 
-test('skillfx a closed lane, a closed eye or a page without the scene does not read sight for skills', async t => {
-  const view = { map: 'prt_fild08', selfId: 10, entities: [{ ...pc(10), x: 100, y: 100 }], units: [] };
-  const reads = [];
-  let lane = false;
-  const h = mountWired(t, tick => { reads.push(tick); return view; }, sceneOf(), { sightActive: () => lane });
+test('skillfx a blocked lane hands over no half scene, so its units stop', async t => {
+  const lane = laneOn(t, mountWired, sceneOf());
+  const { h } = lane;
   await settled();
+  lane.open();
+  h.step(DELAY + 20);
+  lane.ev(lane.unit());
+  h.step(DELAY + 20);
+  assert.ok(countEffect(h, 25) > 0);
+  lane.gap(lane.cast());
   h.step(20);
-  h.step(20);
-  assert.equal(reads.length, 0, 'a lane that is not open has nothing to read');
-  lane = true;
-  h.step(20);
-  assert.equal(reads.length, 1, 'the open lane is read on its next frame');
-  h.eye.close();
-  const closedAt = reads.length;
-  h.step(20);
-  h.step(20);
-  assert.equal(reads.length, closedAt, 'a closed eye does not read sight');
-  const bare = [];
-  const plain = mountWired(t, tick => { bare.push(tick); return view; }, null);
-  await settled();
-  const faults = plain.diagnoses.length;
-  plain.step(20);
-  plain.step(20);
-  assert.equal(bare.length, 0, 'with no scene there is nothing to present');
-  assert.equal(plain.diagnoses.slice(faults).filter(row => row[0] === 'frame-error').length, 0);
+  assert.equal(lane.link.view(h.now()).entities.length, 0, 'rift-core is waiting for its next base');
+  assert.equal(lane.presented.at(-1).view.units.length, 0);
+  assert.equal(countEffect(h, 25), 0, 'the units of a blocked lane end with its picture');
 });
 
-test('skillfx a sight that throws for one frame plays the cast on the next frame, with and without damage', async t => {
+test('skillfx a lane tick that throws for one frame plays the cast on the next frame, with and without damage', async t => {
   for (const damage of [false, true]) {
     let boom = false;
-    const reads = [];
     const row = { ...pc(10), x: 100, y: 100 };
     const view = { map: 'prt_fild08', selfId: 10, entities: [row], units: [] };
-    const h = mountWired(t, tick => { reads.push(tick); if (boom) throw new Error('sight down'); return view; });
+    const h = mountWired(t, () => { if (boom) throw new Error('sight down'); return view; });
     await settled();
     if (damage) h.eye.projectDamage(10, [0, 0, 0]);
     h.step(20);
     const faults = h.diagnoses.length;
-    const before = reads.length;
+    const frames = h.eye.state().frames;
     boom = true;
     row.cast = { e: 'cast', s: 10, sk: 271, ms: 0 };
     assert.doesNotThrow(() => h.step(20), `damage=${damage}`);
-    assert.equal(reads.length, before + 1, `a throwing read is tried once in its frame (damage=${damage})`);
-    assert.equal(beginspell(h), 0, `the throwing frame presents nothing, not the last snapshot (damage=${damage})`);
+    assert.equal(h.eye.state().frames, frames + 1, `the frame goes on (damage=${damage})`);
+    assert.equal(beginspell(h), 0, `the throwing frame presents nothing (damage=${damage})`);
     assert.equal(h.diagnoses.slice(faults).filter(r => r[0] === 'frame-error').length, 0);
     boom = false;
     h.step(20);
-    assert.equal(beginspell(h), 1, `the next frame reads again and plays the cast once (damage=${damage})`);
+    assert.equal(beginspell(h), 1, `the next frame plays the cast once (damage=${damage})`);
     assert.ok(countEffect(h, 12) > 0);
     h.step(20);
     assert.equal(beginspell(h), 1);
   }
+  const lane = laneOn(t, mountWired, sceneOf());
+  await settled();
+  lane.open();
+  lane.h.step(DELAY + 20);
+  lane.fail(true);
+  lane.ev(lane.cast());
+  assert.doesNotThrow(() => lane.h.step(DELAY + 20));
+  assert.equal(beginspell(lane.h), 0, 'the real lane: its tick threw before the present');
+  lane.fail(false);
+  lane.h.step(20);
+  assert.equal(beginspell(lane.h), 1, 'the real lane: the next tick plays it once');
 });
 
 test('skillfx a throwing present is reported and does not stop the frame', async t => {
@@ -423,6 +422,55 @@ test('skillfx a throwing present is reported and does not stop the frame', async
   assert.doesNotThrow(() => quiet.step(20));
   assert.ok(quiet.eye.state().frames > 1);
   assert.ok(quiet.diagnoses.slice(beforeFault).some(row => row[0] === 'frame-error'), 'a present that throws is reported');
+  const saved = globalThis.roOdinFxEngine;
+  delete globalThis.roOdinFxEngine;
+  let bare;
+  try { bare = mountWired(t, null, scene); } finally { globalThis.roOdinFxEngine = saved; }
+  await settled();
+  assert.doesNotThrow(() => bare.eye.presentSkills(view, bare.now()), 'with no FX engine a throwing present is dropped, not thrown');
+});
+
+test('skillfx a closed eye or a page without the scene presents nothing and reports nothing', async t => {
+  const row = { ...pc(10), x: 100, y: 100 };
+  const view = { map: 'prt_fild08', selfId: 10, entities: [row], units: [] };
+  const h = mountWired(t, () => view);
+  await settled();
+  h.step(20);
+  h.eye.close();
+  row.cast = { e: 'cast', s: 10, sk: 271, ms: 0 };
+  h.step(20);
+  h.eye.presentSkills(view, h.now());
+  assert.equal(beginspell(h), 0, 'a closed eye places nothing');
+  view.units = [{ e: 'unit', id: 50, x: 3, y: 4, kind: 127, src: 10, lv: 1 }];
+  h.eye.presentSkills(view, h.now());
+  h.step(1000);
+  assert.equal(countEffect(h, 25), 0);
+  h.eye.open(false);
+  h.step(20);
+  assert.ok(countEffect(h, 25) > 0, 'a closed eye does not use up the unit it could not place: the reopened eye places it');
+  const plain = mountWired(t, () => view, null);
+  await settled();
+  plain.step(20);
+  assert.doesNotThrow(() => plain.eye.presentSkills(view, plain.now()));
+  assert.equal(plain.diagnoses.filter(r => r[0] === 'frame-error').length, 0, 'with no scene there is nothing to present (counted from the mount: the engine reports a code once)');
+});
+
+test('skillfx the lane tick with no eye, or an eye without presentSkills, still runs', async t => {
+  const make = eye => createOdinSightLink({ charId: () => 0, viewerToken: () => '', ready: () => false, closeView() {}, changed() {}, notify() {}, trace() {},
+    commands: undefined, eye, mapCellsFetch: () => Promise.resolve(new Response(new Uint8Array(4), { status: 404 })) });
+  const placed = [];
+  const stateOnly = { fxEra: () => 0, effect: (...args) => { placed.push(args); return 1; }, stop: () => 1, sound() {} };
+  for (const eye of [() => null, () => stateOnly]) {
+    const link = make(eye);
+    t.after(() => link.destroy());
+    assert.ok(Object.isFrozen(link.view(0)), 'a lane with no base hands over rift-core CLOSED_VIEW itself');
+    link.setWanted(true);
+    link.state({ eye: { on: true } });
+    link.frame({ v: 1, t: 'sight', cid: 99, aid: 8, epoch: 'a', k: 'base', ss: 0, ts: 1000, map: 'prt_fild08', why: 'OPEN',
+      self: { e: 'in', at: 1000, id: 10, kd: 'pc', cls: 0, x: 100, y: 100, dir: 2, st: 0, spd: 100, opt: 0, lv: 7, nm: 'x', src: 'sight' } }, 1000);
+    for (const tick of [1100, 1400, 1700]) assert.doesNotThrow(() => link.tick(tick));
+    assert.equal(link.view(1700).selfId, 10);
+  }
 });
 
 test('skillfx a reset with an eye that cannot stop, and a present with no eye, keep the units stoppable', () => {

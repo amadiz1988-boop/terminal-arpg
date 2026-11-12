@@ -19,7 +19,10 @@ export async function measureSight(meter, mount, t, { instrument, warm, frameOf 
   t.after(() => { if (savedTables === undefined) delete globalThis.roOdinSkillTables; else globalThis.roOdinSkillTables = savedTables; });
   const view = { map: 'prt_fild08', selfId: 10, entities: [{ id: 10, x: 100, y: 100, identity: {} }, { id: 20, x: 101, y: 101, identity: {} }], units: [], blocked: false };
   const eyeModule = globalThis.roOdinEye;
-  globalThis.roOdinEye = { ...eyeModule, mount: options => eyeModule.mount({ ...options, scene, ground: { draw: () => false, close() {} }, sight: () => view, observed: () => false }) }; // The table itself is rift-core's cost, reused within a t; this bills only the eye's reads of it.
+  // S15 R4: the lane's tick hands the eye the view it applied (odin-sight-link.mjs tick -> eye.presentSkills), so the frame bills the skill present.
+  let eye = null;
+  const sightFrame = tick => eye?.presentSkills(view, tick);
+  globalThis.roOdinEye = { ...eyeModule, mount: options => (eye = eyeModule.mount({ ...options, scene, ground: { draw: () => false, close() {} }, sight: () => view, sightFrame, observed: () => false })) }; // The table itself is rift-core's cost, reused within a t; this bills only the eye's reads of it.
   let h;
   try { h = mount(t, { preheat: 'product' }); } finally { globalThis.roOdinEye = eyeModule; }
   instrument(meter, h);
