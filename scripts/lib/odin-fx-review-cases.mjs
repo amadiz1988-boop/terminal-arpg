@@ -42,7 +42,7 @@ export function registerReviewCases(behavior) {
     h.attack({ ty: 10 }); h.step(1); await settled(); h.step(1);
     assert.equal(h.stats().pending, 3); assert.equal(requests.length, 3, 'the cue joins the preheat requests');
     assert.equal(h.gpu.draws.length, 0, 'nothing to draw yet');
-    assert.equal(h.eye.damageLayer().children.length, 1, 'numbers do not wait'); assert.equal(h.sounds.length, 1, 'the sound does not wait');
+    assert.equal(h.eyeNumbers().filter(number => number.style.visibility === '').length, 1, 'numbers do not wait'); assert.equal(h.sounds.length, 1, 'the sound does not wait');
     h.step(400); await settled();
     assert.equal(h.stats().active, 0); assert.equal(h.stats().pending, 3, 'expiry cancels nothing');
     for (const d of held.values()) d.resolve(image('late'));
@@ -239,14 +239,17 @@ export function registerReviewCases(behavior) {
     assert.deepEqual(failCode(h, 'texture'), []);
   });
   // M58 cells. Existing features never depend on FX loading.
-  async function everythingElseWorks(h) {
+  // Q3: a number is a quad drawn by odin-fx-gl.mjs (its own instance and context). drawn: false is the one page that has no such script.
+  async function everythingElseWorks(h, { drawn = true } = {}) {
     const kinds = kind => h.cues.filter(cue => cue.kind === kind).length;
-    const before = { cues: h.cues.length, numbers: h.eye.damageLayer().children.length, sounds: h.sounds.length, motions: kinds('motion'), swings: kinds('sound') };
+    const shown = () => h.eyeNumbers().filter(number => number.style.visibility === '').length;
+    const before = { cues: h.cues.length, numbers: h.eyeNumbers().length, sounds: h.sounds.length, motions: kinds('motion'), swings: kinds('sound') };
     h.attack({ ty: 10 }); h.step(1); await settled(); h.step(1);
     assert.ok(h.cues.length > before.cues, 'cues still flow');
     assert.equal(kinds('motion'), before.motions + 1, 'the attack action still flows');
     assert.equal(kinds('sound'), before.swings + 1, 'the attack sound still flows');
-    assert.ok(h.eye.damageLayer().children.length > before.numbers, 'numbers still appear');
+    assert.ok(h.eyeNumbers().length > before.numbers, 'numbers still appear');
+    assert.equal(shown() > 0, drawn, 'and are drawn in their own GL layer');
     assert.equal(h.eye.state().running, true);
     return before;
   }
@@ -280,7 +283,7 @@ export function registerReviewCases(behavior) {
     t.after(() => { globalThis[script] = keep; });
     const h = mount({ attackSound: true, preheat: 'product' });
     assert.equal(h.eye.isOpen(), true);
-    await everythingElseWorks(h);
+    await everythingElseWorks(h, { drawn: script !== 'roOdinFxGl' });
     assert.equal(h.stats().active, 0); assert.equal(h.gpu.draws.length, 0);
   });
   // Invalidation points of the review's MAJOR-6.
@@ -412,7 +415,7 @@ export function registerReviewCases(behavior) {
     gl.drawArrays = keep;
     h.attack({ ty: 10 }); h.step(1); await settled(); h.step(1);
     assert.equal(h.stats().active, 0, 'FX stays off until the eye next opens');
-    assert.ok(h.eye.damageLayer().children.length > 0, 'numbers keep coming');
+    assert.ok(h.eyeNumbers().filter(number => number.style.visibility === '').length > 0, 'numbers keep coming');
     h.eye.close(); assertBalanced(h);
     h.eye.open(false); await settled(); h.step(1);
     const draws = h.gpu.draws.length;

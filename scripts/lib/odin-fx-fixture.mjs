@@ -5,6 +5,7 @@ import vm from 'node:vm';
 import ts from 'typescript';
 import { createCombatTimeline } from '../../ops/ro-stack/dashboard/combat-timeline.mjs';
 import { createDamageFxView } from '../../ops/ro-stack/dashboard/damage-fx-view.mjs';
+import { numberDocument, numberHost } from './damage-gl-double.mjs';
 import '../../ops/ro-stack/dashboard/odin-fx-data.generated.js';
 import '../../ops/ro-stack/dashboard/odin-fx-gl.mjs';
 import '../../ops/ro-stack/dashboard/odin-fx-engine.mjs';
@@ -92,11 +93,26 @@ export function mountFx({ data, loadImage = url => image(url), loadJson, webgl =
     monsters: [{ id: 20, x: 101, y: 101 }], players: [{ id: 30, x: 99, y: 100 }] }; return sink.live?.(live) ?? live; };
   p.options.fx = { ...(data ? { data } : {}), loadImage, loadJson, random: () => .5, diagnose: (...args) => { diagnoses.push(args); sink.diagnose?.(...args); }, requestIdle: run => idleQueue.push(run), ...(preheat === 'product' ? {} : { preheat }) };
   p.options.playEffect = (wav, when, valid) => sounds.push({ wav, when, valid });
+  // Q3: the eye's numbers are quads in their own GL canvas (damage-fx-gl.mjs). They get a WebGL2 double of their own, so gpu.* stays
+  // the FX engine's alone; their files answer at once, like a warm cache. The hooks are app.js's (clearDamage / prepareDamage / releaseDamage).
+  // No WebGL2 on the page is no WebGL2 for either context.
+  const numberScene = numberDocument(p.document, numberHost({ autoLoad: true, webgl }));
+  if (missingApi) delete numberScene.host.gpu.gl[missingApi];
+  let numeric = null;
+  p.options.clearDamage = () => numeric?.clear();
+  p.options.prepareDamage = () => numeric?.prepareEye();
+  p.options.releaseDamage = () => numeric?.releaseEye();
   const eye = globalThis.roOdinEye.mount(p.options);
-  if (open) { eye.open(false); p.step(1); }
-  const numeric = createDamageFxView({ document: p.document, now: p.options.now,
-    requestFrame: p.options.requestAnimationFrame, logLayer: () => p.log, eyeLayer: eye.damageLayer,
+  // The fixture's elements have no layout; the number layer's box is the one the eye styled it with (odin-eye-damage.js prepareDamage).
+  const eyeLayer = () => {
+    const layer = eye.damageLayer();
+    if (layer && !('clientWidth' in layer)) Object.defineProperties(layer, { clientWidth: { get: () => parseFloat(layer.style.width) }, clientHeight: { get: () => parseFloat(layer.style.height) } });
+    return layer;
+  };
+  numeric = createDamageFxView({ document: numberScene.document, now: p.options.now,
+    requestFrame: p.options.requestAnimationFrame, logLayer: () => p.log, eyeLayer,
     project: eye.projectDamage, layers: () => ({ log: false, eye: numbers }) });
+  if (open) { eye.open(false); p.step(1); }
   // attackSound: the attacker's look carries one swing sound, so the timeline dispatches a real sound cue (combat-timeline actSoundCues).
   const swingLook = { layers: { body: { attack: { frames: 2, delayMs: 50, events: [{ frame: 0, file: 'atk' }] } } } };
   const timeline = createCombatTimeline({ delayMs: 0, clock: { now: p.options.now, requestFrame: callback => timelineFrames.push(callback) },
@@ -123,6 +139,7 @@ export function mountFx({ data, loadImage = url => image(url), loadJson, webgl =
     for (const [key, descriptor] of originals) { if (descriptor) Object.defineProperty(globalThis, key, descriptor); else delete globalThis[key]; }
   }
   return { ...p, eye, gpu, sounds, diagnoses, sink, cues, timeline, numeric, attack, step, cleanup, now: p.options.now,
+    numberGpu: numberScene.host.gpu, numberHost: numberScene.host, eyeNumbers: () => numberScene.numbers(numeric),
     stats: eye.fxStats, fxCanvas: () => fxCanvas, idleOnce, drainIdle,
     composites: () => p.calls.filter(([name, args]) => name === 'drawImage' && args[0] === fxCanvas).length };
 }

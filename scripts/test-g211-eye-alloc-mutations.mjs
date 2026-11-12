@@ -13,7 +13,7 @@ import ts from 'typescript';
 const root = fileURLToPath(new URL('../', import.meta.url));
 const dash = '/ops/ro-stack/dashboard/';
 const eye = dash + 'odin-eye.js', engine = dash + 'odin-fx-engine.mjs', app = dash + 'app.js', damageView = dash + 'damage-fx-view.mjs';
-const scene = dash + 'odin-combat-scene.mjs', damage = dash + 'odin-eye-damage.js';
+const scene = dash + 'odin-combat-scene.mjs', damage = dash + 'odin-eye-damage.js', damageGl = dash + 'damage-fx-gl.mjs';
 const METER = '/scripts/lib/odin-eye-alloc-meter.mjs', LINT = '/scripts/lib/odin-eye-alloc-lint.mjs', RATCHET = '/scripts/lib/odin-eye-alloc-ratchet.mjs';
 const JOBS = Number(process.env.ODIN_ALLOC_MUTANT_JOBS ?? 2), LIMIT_MS = Number(process.env.ODIN_ALLOC_MUTANT_TIMEOUT_MS ?? 90000);
 
@@ -34,10 +34,12 @@ const PLAN = [
   { name: 'filter-in-frame', file: eye, via: 'both', tests: [S.A, S.L], edits: [['      st.taken = st.taken.filter((span) => log.contains(span));\n      grab(t);', '      st.taken = st.taken.filter((span) => log.contains(span));\n      st.taken = st.taken.filter((span) => log.contains(span));\n      grab(t);']] },
   { name: 'grab-every-frame', file: eye, via: 'both', tests: [S.A, S.D], edits: [['      grab(t);\n', '      grab(t); grab(t);\n']] },
   { name: 'dust-unbounded', file: eye, via: 'both', tests: [S.D], edits: [['k < (a < 0.5 ? 3 : 1)', 'k < (a < 0.5 ? 9 : 3)']] },
-  { name: 'number-fresh-pose', file: damageView, via: 'both', tests: [S.E, S.L], edits: [['entry.pose = { left, top, scale: frame.scale, opacity: frame.opacity };', 'entry.pose = { left, top, scale: frame.scale, opacity: frame.opacity }; void Object.assign({}, entry.pose);']] },
-  { name: 'number-slice-in-render', file: damageView, via: 'both', tests: [S.E, S.L], edits: [['const flags = layers(), prefs = settings(), live = [];', 'const flags = layers(), prefs = settings(), live = []; void active.slice();']] },
-  { name: 'number-dataset-per-frame', file: damageView, via: 'both', tests: [S.E], edits: [['item.node.dataset.damageScale = String(frame.scale);', 'item.node.dataset.damageScale = String(frame.scale); item.node.dataset.damagePose = pose.left;']] },
-  { name: 'takerecords-every-frame', file: damageView, via: 'both', tests: [S.E], edits: [['if (live.length) containers.forEach(dropOwnWrites);', 'if (live.length) { containers.forEach(dropOwnWrites); containers.forEach(dropOwnWrites); }']] },
+  // Q3: with the eye open a number is a GL quad (damage-fx-gl.mjs render); the four rows below are the same four leaks in that frame loop.
+  // They edited the DOM number path of damage-fx-view.mjs, which an open eye's frame no longer runs (its render returns before it).
+  { name: 'number-fresh-pose', file: damageGl, via: 'both', tests: [S.E, S.L], edits: [['      item.shown = place(item.number, item.x, item.y, scale, opacity);', '      item.shown = place(item.number, item.x, item.y, scale, opacity); void Object.assign({}, item);']] },
+  { name: 'number-slice-in-render', file: damageGl, via: 'both', tests: [S.E, S.L], edits: [['    const count = list.length;\n    let kept = 0;', '    const count = list.length; void list.slice();\n    let kept = 0;']] },
+  { name: 'number-rebuilt-per-frame', file: damageGl, via: 'both', tests: [S.E], edits: [['      const anchor = visible && item.number ? anchorOf(item) : null;', '      item.number = null; build(item);\n      const anchor = visible && item.number ? anchorOf(item) : null;']] },
+  { name: 'number-drawn-twice-per-frame', file: damageGl, via: 'both', tests: [S.E], edits: [['      item.shown = place(item.number, item.x, item.y, scale, opacity);', '      place(item.number, item.x, item.y, scale, opacity);\n      item.shown = place(item.number, item.x, item.y, scale, opacity);']] },
   { name: 'project-closure', file: damage, via: 'both', tests: [S.L], edits: [['const live = safe(source.live);\n      if (!live) return null;', 'const live = safe(source.live); void safe(() => 0);\n      if (!live) return null;']] },
   { name: 'project-holds-every-frame', file: damage, via: 'both', tests: [S.G], edits: [['if (!held) damageHolds.add(anchor.held = { x: p.x, y: p.y, map: live.map });', 'damageHolds.add(anchor.held = held ?? { x: p.x, y: p.y, map: live.map });']] },
   { name: 'scene-fresh-object', file: scene, via: 'both', tests: [S.F, S.L], edits: [['alpha:1-(t-h.t)/ODIN_STAGE.numberLife}))};', 'alpha:1-(t-h.t)/ODIN_STAGE.numberLife})).slice()};']] },

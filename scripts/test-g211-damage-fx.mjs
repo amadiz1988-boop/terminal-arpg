@@ -122,7 +122,7 @@ test('cue classification: ty 13, MISS attacker, Lucky target, ENEMY bit on whate
   const f = { s: 1, t: 2, sk: 'pc', tk: 'mob', ty: 13 };
   assert.equal(damageFxForCue({ kind: 'hit', damage: 50, facts: f, entity: 2 }).type, 'critical');
   assert.deepEqual(damageFxForCue({ kind: 'hit', damage: 0, facts: f, entity: 1 }),
-    { type: 'miss', enemy: true, text: 'MISS', entity: 1, final: false });
+    { type: 'critical', enemy: true, miss: true, text: 'MISS', entity: 1, final: false }); // Q3 / G1 MINOR: Entity.js:754-755 passes TYPE.CRIT with 0 damage, Damage.js:338,424 keeps it and draws msg.spr #0
   assert.equal(damageFxForCue({ kind: 'hit', damage: 0, facts: { ...f, sk: 'mob' }, entity: 1 }).enemy, false);
   assert.equal(damageFxForCue({ kind: 'hit', damage: 50, facts: f, entity: 2 }).enemy, false);
   const incoming = damageFxForCue({ kind: 'hit', damage: 50, facts: { ...f, tk: 'pc' }, entity: 2 });

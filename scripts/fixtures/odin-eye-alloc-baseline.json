@@ -402,90 +402,78 @@
     "S-B": {
       "counts": {
         "Array.filter": 2,
-        "Array.iterator": 221,
-        "Array.join": 40,
+        "Array.iterator": 94,
+        "Array.join": 4,
         "Array.map": 4,
-        "Array.slice": 1,
         "JSON.stringify": 1,
         "Number.toFixed": 1,
-        "String()": 73,
+        "String()": 1,
         "WeakSet.add": 36,
         "ctx.createLinearGradient": 22,
         "ctx.createRadialGradient": 8,
-        "dataset.write": 72,
         "dom.createRange": 1,
         "dom.createTreeWalker": 23,
         "dom.getBoundingClientRect": 24,
-        "style.setProperty": 3,
-        "style.write": 188
+        "style.setProperty": 3
       },
-      "bytes": 40528
+      "bytes": 16704
     },
     "S-B.N1": {
       "counts": {
         "Array.filter": 2,
-        "Array.iterator": 65,
-        "Array.join": 5,
+        "Array.iterator": 59,
+        "Array.join": 4,
         "Array.map": 4,
-        "Array.slice": 1,
         "JSON.stringify": 1,
         "Number.toFixed": 1,
-        "String()": 3,
+        "String()": 1,
         "WeakSet.add": 1,
         "ctx.createLinearGradient": 22,
         "ctx.createRadialGradient": 8,
-        "dataset.write": 2,
         "dom.createRange": 1,
         "dom.createTreeWalker": 23,
         "dom.getBoundingClientRect": 24,
-        "style.setProperty": 3,
-        "style.write": 5
+        "style.setProperty": 3
       },
-      "bytes": 8856
+      "bytes": 8024
     },
     "S-B.N18": {
       "counts": {
         "Array.filter": 2,
-        "Array.iterator": 133,
-        "Array.join": 22,
+        "Array.iterator": 76,
+        "Array.join": 4,
         "Array.map": 4,
-        "Array.slice": 1,
         "JSON.stringify": 1,
         "Number.toFixed": 1,
-        "String()": 37,
+        "String()": 1,
         "WeakSet.add": 18,
         "ctx.createLinearGradient": 22,
         "ctx.createRadialGradient": 8,
-        "dataset.write": 36,
         "dom.createRange": 1,
         "dom.createTreeWalker": 23,
         "dom.getBoundingClientRect": 24,
-        "style.setProperty": 3,
-        "style.write": 90
+        "style.setProperty": 3
       },
-      "bytes": 23680
+      "bytes": 12240
     },
     "S-B.N36": {
       "counts": {
         "Array.filter": 2,
-        "Array.iterator": 205,
-        "Array.join": 40,
+        "Array.iterator": 94,
+        "Array.join": 4,
         "Array.map": 4,
-        "Array.slice": 1,
         "JSON.stringify": 1,
         "Number.toFixed": 1,
-        "String()": 73,
+        "String()": 1,
         "WeakSet.add": 36,
         "ctx.createLinearGradient": 22,
         "ctx.createRadialGradient": 8,
-        "dataset.write": 72,
         "dom.createRange": 1,
         "dom.createTreeWalker": 23,
         "dom.getBoundingClientRect": 24,
-        "style.setProperty": 3,
-        "style.write": 180
+        "style.setProperty": 3
       },
-      "bytes": 39376
+      "bytes": 16704
     },
     "S-C.steady": {
       "counts": {
@@ -524,41 +512,30 @@
       "bytes": 51440
     },
     "S-E": {
-      "counts": {
-        "Array.iterator": 111,
-        "Array.join": 36,
-        "Array.slice": 1,
-        "MutationObserver.takeRecords": 1,
-        "String()": 72,
-        "dataset.write": 72,
-        "style.write": 180
-      },
-      "bytes": 22736
+      "counts": {},
+      "bytes": 0
     },
     "S-F": {
       "counts": {
         "Array.filter": 3,
-        "Array.iterator": 50,
-        "Array.join": 7,
+        "Array.iterator": 38,
+        "Array.join": 4,
         "Array.map": 5,
-        "Array.slice": 1,
         "JSON.stringify": 2,
         "Number.toFixed": 1,
-        "String()": 7,
+        "String()": 1,
         "WeakSet.add": 3,
         "ctx.createLinearGradient": 22,
         "ctx.createRadialGradient": 8,
-        "dataset.write": 6,
         "dom.createRange": 1,
         "dom.getBoundingClientRect": 1,
         "style.setProperty": 3,
-        "style.write": 15,
         "x.eyeIdentityFresh": 1,
         "x.sceneFrameFresh": 1,
         "x.sceneHitsFresh": 1,
         "x.sceneIdentityFresh": 1
       },
-      "bytes": 7288
+      "bytes": 5208
     },
     "S-G.entity": {
       "counts": {
@@ -576,43 +553,36 @@
     "S-H.dispatch": {
       "counts": {
         "Array.filter": 2,
-        "Array.iterator": 63,
-        "Array.join": 5,
-        "Array.map": 5,
+        "Array.iterator": 42,
+        "Array.join": 4,
+        "Array.map": 4,
         "JSON.stringify": 1,
-        "Map.set": 4,
+        "Map.set": 3,
         "Number.toFixed": 1,
-        "Object.assign": 1,
-        "String()": 16,
+        "String()": 13,
         "WeakSet.add": 3,
         "ctx.createLinearGradient": 22,
         "ctx.createRadialGradient": 8,
-        "dataset.write": 7,
-        "dom.createElement": 8,
         "style.setProperty": 3,
-        "style.write": 20,
         "x.playEffectClosure": 1
       },
-      "bytes": 9336
+      "bytes": 6144
     },
     "S-H.first": {
       "counts": {
         "Array.filter": 2,
-        "Array.iterator": 43,
-        "Array.join": 5,
+        "Array.iterator": 35,
+        "Array.join": 4,
         "Array.map": 4,
-        "Array.slice": 1,
         "JSON.stringify": 1,
         "Number.toFixed": 1,
-        "String()": 3,
+        "String()": 1,
         "WeakSet.add": 1,
         "ctx.createLinearGradient": 22,
         "ctx.createRadialGradient": 8,
-        "dataset.write": 2,
-        "style.setProperty": 3,
-        "style.write": 6
+        "style.setProperty": 3
       },
-      "bytes": 5160
+      "bytes": 4184
     },
     "S-L": {
       "counts": {
@@ -632,21 +602,19 @@
         "app.js#position#Closure": 1,
         "app.js#project#Closure": 1,
         "app.js#sampleMinimapTrack#ObjectLiteral": 2,
-        "damage-fx-view.mjs#anchorOf#ArrayLiteral": 2,
         "damage-fx-view.mjs#render#ArrayLiteral": 1,
         "damage-fx-view.mjs#render#Call:String": 2,
         "damage-fx-view.mjs#render#Call:join": 1,
-        "damage-fx-view.mjs#render#Call:slice": 2,
-        "damage-fx-view.mjs#render#Destructure": 1,
-        "damage-fx-view.mjs#render#ForOf": 4,
-        "damage-fx-view.mjs#render#ObjectLiteral": 4,
+        "damage-fx-view.mjs#render#Call:slice": 1,
+        "damage-fx-view.mjs#render#ForOf": 3,
+        "damage-fx-view.mjs#render#ObjectLiteral": 2,
         "damage-fx-view.mjs#render#Spread": 1,
         "damage-fx-view.mjs#render#Template": 3,
         "damage-fx-view.mjs#schedule#Closure": 1,
         "damage-fx-view.mjs#sizeBox#ArrayLiteral": 1,
         "damage-fx-view.mjs#sizeBox#ForOf": 1,
         "damage-fx-view.mjs#sizeBox#ObjectLiteral": 1,
-        "damage-fx.mjs#damageFx#ArrayLiteral": 10,
+        "damage-fx.mjs#damageFx#ArrayLiteral": 7,
         "damage-fx.mjs#damageFx#ObjectLiteral": 2,
         "damage-fx.mjs#damageFx#Spread": 7,
         "damage-fx.mjs#damageFxScreenOffset#ArrayLiteral": 1,
@@ -775,7 +743,7 @@
         "odin-sight-view.mjs#watchUnit#ArrayLiteral": 1,
         "odin-sight-view.mjs#watchUnit#ObjectLiteral": 1
       },
-      "bytes": 13984
+      "bytes": 13408
     },
     "S-S.frame": {
       "counts": {
@@ -802,23 +770,19 @@
     "S-S.dispatch": {
       "counts": {
         "Array.filter": 2,
-        "Array.iterator": 59,
-        "Array.join": 5,
-        "Array.map": 5,
+        "Array.iterator": 38,
+        "Array.join": 4,
+        "Array.map": 4,
         "JSON.stringify": 1,
-        "Map.set": 4,
+        "Map.set": 3,
         "Number.toFixed": 1,
-        "Object.assign": 1,
-        "String()": 15,
+        "String()": 12,
         "WeakSet.add": 1,
         "ctx.createLinearGradient": 22,
         "ctx.createRadialGradient": 8,
-        "dataset.write": 7,
-        "dom.createElement": 8,
-        "style.setProperty": 3,
-        "style.write": 20
+        "style.setProperty": 3
       },
-      "bytes": 8648
+      "bytes": 5456
     }
   },
   "ceiling": {

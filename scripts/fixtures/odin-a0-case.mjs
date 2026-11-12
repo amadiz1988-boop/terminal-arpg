@@ -199,7 +199,7 @@ export function legacyHero({self,mobs=[],at=1000,weapon=null}){
 export async function composeA0(p,assets,{view:viewOptions={},hero:heroOptions={},importView=url => import(url)}={}){
   const holder={view:null,resolver:p.ctx.roAssetResolver},{lookApi:_fixtureLookApi,...store}=assets.appearanceOptions;
   const createElement=p.document.createElement;
-  p.document.createElement=tag => {const element=createElement(tag);if(tag==='canvas'){const ctx=element.getContext('2d');element.getContext=() => ctx;}return element;};
+  p.document.createElement=tag => {const element=createElement(tag);if(tag==='canvas'){const ctx=element.getContext('2d'),getContext=element.getContext;element.getContext=kind => kind==='webgl2'?getContext(kind):ctx;}return element;}; // Q3: 'webgl2' stays the page's own answer (the damage numbers' GL double), not the 2D recorder
   p.ctx.roAssetResolver={...holder.resolver,appearanceLookAssets:async () => assets.api};
   await p.compose(async url => {
     const real=await importView(url);

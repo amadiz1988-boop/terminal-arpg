@@ -4927,6 +4927,8 @@ globalThis.roOdinEye?.mount({
   timeline: () => combatLogReady.then(log => log.timeline),
   combatIdentity: () => ({ charId: lastState?.character?.charId, heroId: gameEntryBootstrap?.character?.accountId, session: globalThis.stateWriter?.token() }),
   clearDamage: () => combatCueSinks?.damage.clear(),
+  prepareDamage: () => combatCueSinks?.damage.prepareEye(),
+  releaseDamage: () => combatCueSinks?.damage.releaseEye(),
   onMount: view => { odinDamageView = view; },
   fx: { diagnose: (code, detail) => globalThis.playerWebObservability?.record('BROWSER_RENDER_HEALTH', `odin_fx_${code.replaceAll('-', '_')}`, 1, 'count', { detail }) },
   playEffect: (wav, tick, valid, cell) => combatCueSinks?.effectSound.play(wav, tick, valid, cell),

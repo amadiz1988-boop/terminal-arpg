@@ -22,7 +22,7 @@ const cases = [
   ['miss-duration', 'damage-fx.mjs', 'fx', 'const MISS_MS = 800;', 'const MISS_MS = 1500;'],
   ['arc-height', 'damage-fx.mjs', 'fx', '(.5 + p * 1.5)) * 5', '(.5 + p * 1.5)) * 2'],
   ['fixed-size', 'damage-fx.mjs', 'fx', 'scale = (1 - p) * 4;', 'scale = 4;'],
-  ['fixed-opacity', 'damage-fx.mjs', 'fx', 'opacity: 1 - p', 'opacity: 1'],
+  ['fixed-opacity', 'damage-fx.mjs', 'fx', 'out.opacity = 1 - p;', 'out.opacity = 1;'],
   ['red-is-white', 'damage-fx.mjs', 'fx', 'const RED = [1, 0, 0];', 'const RED = [1, 1, 1];'],
   ['green-is-white', 'damage-fx.mjs', 'fx', 'const GREEN = [0, 1, 0];', 'const GREEN = [1, 1, 1];'],
   ['background-offset', 'damage-fx.mjs', 'fx', 'offset: [0, -6]', 'offset: [0, 0]'],
@@ -37,8 +37,8 @@ const cases = [
   };
   bg.onerror`, `  };
   bg.onerror`],
-  ['eye-no-window-slide', 'damage-fx-view.mjs', 'view', 'if (width) ({ left, top }', 'if (false) ({ left, top }'],
-  ['eye-shrinks-to-window', 'damage-fx-view.mjs', 'view', 'entry.pose = { left, top, scale: frame.scale, opacity: frame.opacity };', 'entry.pose = { left, top, scale: fitDamageFxPanel(left, top, frame.scale, width, height, box.w, box.h, box.pad).scale, opacity: frame.opacity };'],
+  // Q3: 'eye-no-window-slide' and 'eye-shrinks-to-window' guarded the retired "slide the eye's number inside its window" rule. The eye's
+  // numbers are GL quads now (damage-fx-gl.mjs); a clamp or a shrink coming back is killed in test-g211-damage-gl-mutations.mjs.
   ['background-offset-scales', 'damage-fx-view.mjs', 'view', '${background.offset[1] / s}px', '${background.offset[1]}px'],
   ['screen-8px-per-cell', 'damage-fx.mjs', 'fx', 'const PX_PER_CELL = 35;', 'const PX_PER_CELL = 8;'],
   ['camera-flat', 'damage-fx.mjs', 'fx', 'z * CAMERA_UP_Z + y * CAMERA_UP_Y', 'z + y'],
@@ -63,7 +63,7 @@ const cases = [
   // The key must follow the node's computed font size: a fixed creation-time size lets text outgrow its fitted position.
   ['r5-cache-key-omits-font', 'damage-fx-view.mjs', 'browser', 'const size = textSizeOf(item);', 'const size = item.track.text.size;'],
   ['r5-resize-skips-text-size', 'damage-fx-view.mjs', 'browser', "for (const item of active) if (item.container === container && item.track.text) sizeBox(item);", ''],
-  ['r5-family-not-resolved', 'damage-fx-view.mjs', 'browser', 'entry.family = css || EYE_FAMILY;', 'entry.family = EYE_FAMILY;'],
+  ['r5-family-not-resolved', 'damage-fx-view.mjs', 'browser', 'entry.family = css || DEFAULT_FAMILY;', 'entry.family = DEFAULT_FAMILY;'],
   // S13 perf: the frame never asks layout. The first two put the reads back; the rest remove one creation-time decision or release.
   ['perf-frame-reads-layer-size', 'damage-fx-view.mjs', 'view', 'const { w: width, h: height } = containers.get(item.container), box = item.box;', 'const { w: width, h: height } = { w: item.container.clientWidth, h: item.container.clientHeight }, box = item.box;'],
   ['perf-frame-reads-glyph-size', 'damage-fx-view.mjs', 'view', 'const { w: width, h: height } = containers.get(item.container), box = item.box;', 'const { w: width, h: height } = containers.get(item.container), box = { ...item.box, w: Math.max(item.box.w, item.node.offsetWidth || 0) };'],
@@ -71,7 +71,7 @@ const cases = [
   ['perf-creation-text-size-skipped', 'damage-fx-view.mjs', 'view', 'track.text = { text, size: fontSize };', 'track.text = null;'],
   ['perf-layer-size-read-per-number', 'damage-fx-view.mjs', 'view', 'if (containers.has(container)) return;', ''],
   ['perf-resize-ignored', 'damage-fx-view.mjs', 'view', 'entry.w = container.clientWidth; entry.h = container.clientHeight;', ''],
-  ['perf-eye-close-keeps-numbers', 'damage-fx-view.mjs', 'view', "if (!flags.eye) for (const item of active.slice()) if (item.layer === 'eye') remove(item);", ''],
+  ['perf-eye-close-keeps-numbers', 'damage-fx-view.mjs', 'view', 'if (!flags.eye) scene.clear(); else scene.render(t);', 'scene.render(t);'],
   ['perf-layer-cache-not-released', 'damage-fx-view.mjs', 'view', 'if (!active.some(other => other.container === item.container)) releaseContainer(item.container);', ''],
   // R3: size changes nothing announces (inline, class, ancestor variable) reach the view through MutationObserver only.
   ['r3-no-layer-observer', 'damage-fx-view.mjs', 'browser', 'entry.mut = observeMutations(container, LAYER_MUTATIONS, records => onMutations(records, container));', ''],
@@ -86,10 +86,11 @@ const cases = [
   ['r3-own-writes-delivered-browser', 'damage-fx-view.mjs', 'browser', 'if (live.length) containers.forEach(dropOwnWrites);', ''],
   ['r3-no-feature-detect', 'damage-fx-view.mjs', 'view', "if (typeof Observer !== 'function') return null;", ''],
   // R4 M02: the view side of retention, back to hiding once the entity left the live list.
-  ['m02-view-drops-hold', 'damage-fx-view.mjs', 'eye', '?? (item.held ? project(item.held, [0, 0, 0]) : null)', ''],
-  ['m02-view-never-records', 'damage-fx-view.mjs', 'eye', 'if (anchor?.held) item.held = anchor.held;', ''],
-  ['m02-no-record-at-cue', 'damage-fx-view.mjs', 'eye', "if (layer === 'eye') anchorOf(item);", ''],
-  ['m02-real-page-wrapper', 'damage-fx-view.mjs', 'browser', '?? (item.held ? project(item.held, [0, 0, 0]) : null)', ''],
+  // Q3: the eye's anchor moved with its numbers to damage-fx-gl.mjs (same three statements).
+  ['m02-view-drops-hold', 'damage-fx-gl.mjs', 'eye', ' ?? (item.held ? project(item.held, ZERO) : null)', ''],
+  ['m02-view-never-records', 'damage-fx-gl.mjs', 'eye', 'if (anchor?.held) item.held = anchor.held;', ''],
+  ['m02-no-record-at-cue', 'damage-fx-gl.mjs', 'eye', "    anchorOf(item); // records the entity's place now, before any frame", ''],
+  ['m02-real-page-wrapper', 'damage-fx-gl.mjs', 'browser', ' ?? (item.held ? project(item.held, ZERO) : null)', ''],
   // R4 M03: back to the ENEMY class replacing the motion, then each branch of the else-if chain the bit selects.
   ['m03-enemy-replaces-motion', 'damage-fx.mjs', 'fx', "const title = type === 'combo' || type === 'blueCombo';", "const title = !enemy && (type === 'combo' || type === 'blueCombo');"],
   ['m03-enemy-replaces-motion-from-cue', 'damage-fx.mjs', 'view', "cue.blue ? 'blueCombo' : 'damage'", "cue.blue && !enemy ? 'blueCombo' : 'damage'"],
@@ -125,10 +126,10 @@ const cases = [
   ['g1-fx-heal-rises-at-once', 'damage-fx.mjs', 'fx', '(p < .4 ? 0 : (p - .4) * 5)', '((p - .4) * 5)'],
   ['g1-fx-critical-no-backdrop', 'damage-fx.mjs', 'fx', "type === 'critical' ? CRIT_BG : type === 'blueCombo' ? BLUE_BG : null", "type === 'blueCombo' ? BLUE_BG : null"],
   ['g1-fx-blue-no-backdrop', 'damage-fx.mjs', 'fx', "type === 'critical' ? CRIT_BG : type === 'blueCombo' ? BLUE_BG : null", "type === 'critical' ? CRIT_BG : null"],
-  ['g1-fx-visible-before-start', 'damage-fx.mjs', 'fx', 'visible: elapsedMs >= 0 && elapsedMs <= duration', 'visible: elapsedMs <= duration'],
-  ['g1-fx-visible-not-at-start', 'damage-fx.mjs', 'fx', 'visible: elapsedMs >= 0 && elapsedMs <= duration', 'visible: elapsedMs > 0 && elapsedMs <= duration'],
-  ['g1-fx-visible-after-end', 'damage-fx.mjs', 'fx', 'visible: elapsedMs >= 0 && elapsedMs <= duration', 'visible: elapsedMs >= 0'],
-  ['g1-fx-visible-not-at-end', 'damage-fx.mjs', 'fx', 'visible: elapsedMs >= 0 && elapsedMs <= duration', 'visible: elapsedMs >= 0 && elapsedMs < duration'],
+  ['g1-fx-visible-before-start', 'damage-fx.mjs', 'fx', 'out.visible = elapsedMs >= 0 && elapsedMs <= duration', 'out.visible = elapsedMs <= duration'],
+  ['g1-fx-visible-not-at-start', 'damage-fx.mjs', 'fx', 'out.visible = elapsedMs >= 0 && elapsedMs <= duration', 'out.visible = elapsedMs > 0 && elapsedMs <= duration'],
+  ['g1-fx-visible-after-end', 'damage-fx.mjs', 'fx', 'out.visible = elapsedMs >= 0 && elapsedMs <= duration', 'out.visible = elapsedMs >= 0'],
+  ['g1-fx-visible-not-at-end', 'damage-fx.mjs', 'fx', 'out.visible = elapsedMs >= 0 && elapsedMs <= duration', 'out.visible = elapsedMs >= 0 && elapsedMs < duration'],
   ['g1-fx-no-title-cut', 'damage-fx.mjs', 'fx', ' && !(title && !final && p > .15)', ''],
   ['g1-fx-cut-any-number', 'damage-fx.mjs', 'fx', '!(title && !final && p > .15)', '!(!final && p > .15)'],
   ['g1-fx-cut-final-title', 'damage-fx.mjs', 'fx', '!(title && !final && p > .15)', '!(title && p > .15)'],
@@ -137,9 +138,9 @@ const cases = [
   ['g1-fx-critical-not-yellow', 'damage-fx.mjs', 'fx', "type === 'critical' || type === 'combo' ? [...YELLOW]", "type === 'combo' ? [...YELLOW]"],
   ['g1-fx-combo-not-yellow', 'damage-fx.mjs', 'fx', "type === 'critical' || type === 'combo' ? [...YELLOW]", "type === 'critical' ? [...YELLOW]"],
   ['g1-fx-background-shared', 'damage-fx.mjs', 'fx', 'background: bg ? { ...bg, offset: [...bg.offset], color: [...bg.color] } : null,', 'background: bg,'],
-  ['g1-fx-miss-no-sprite', 'damage-fx.mjs', 'fx', "sprite: type === 'miss' ? MISS_SPRITE : null,", 'sprite: null,'],
-  ['g1-fx-lucky-gets-sprite', 'damage-fx.mjs', 'fx', "sprite: type === 'miss' ? MISS_SPRITE : null,", 'sprite: miss ? MISS_SPRITE : null,'],
-  ['g1-fx-every-number-sprite', 'damage-fx.mjs', 'fx', "sprite: type === 'miss' ? MISS_SPRITE : null,", 'sprite: MISS_SPRITE,'],
+  ['g1-fx-miss-no-sprite', 'damage-fx.mjs', 'fx', "sprite: type === 'miss' || effect.miss === true ? MISS_SPRITE : null,", 'sprite: null,'],
+  ['g1-fx-lucky-gets-sprite', 'damage-fx.mjs', 'fx', "sprite: type === 'miss' || effect.miss === true ? MISS_SPRITE : null,", "sprite: type === 'miss' || type === 'lucky' || effect.miss === true ? MISS_SPRITE : null,"],
+  ['g1-fx-every-number-sprite', 'damage-fx.mjs', 'fx', "sprite: type === 'miss' || effect.miss === true ? MISS_SPRITE : null,", 'sprite: MISS_SPRITE,'],
   // damage-fx-view.mjs mountDamageFxGlyphs (and the frame-name helper it reports a missing frame with)
   ['g1-missing-frame-raw-name', 'damage-fx-view.mjs', 'view', "file.replace(/-(\\d+)\\.png$/, ':$1')", 'file'],
   ['g1-mount-fallback-needs-track', 'damage-fx-view.mjs', 'view', 'if (track) { track.digits = null;', '{ track.digits = null;'],

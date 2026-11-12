@@ -20,6 +20,7 @@ import { reasonProblem, compare, ledgerProblems, planWrite, keyOf, REASON_MIN } 
 import { createAllocMeter, categoryOf, BYTES } from './lib/odin-eye-alloc-meter.mjs';
 import { scanFrameAllocations, groupFindings, bytesOfKind, ALLOCATING_CALLS, KIND_CATEGORY } from './lib/odin-eye-alloc-lint.mjs';
 import { measureSight } from './lib/odin-eye-alloc-sight.mjs';
+import { numberHost } from './lib/damage-gl-double.mjs';
 import { createDamageFxView } from '../ops/ro-stack/dashboard/damage-fx-view.mjs';
 import { createOdinCombatView } from '../ops/ro-stack/dashboard/odin-combat-view.mjs';
 import { sampleOdinScene } from '../ops/ro-stack/dashboard/odin-combat-scene.mjs';
@@ -67,6 +68,7 @@ function instrument(meter, h, { capture = false } = {}) {
   }
   meter.watchHost({ document: h.document });
   meter.exempt(h.gpu.gl);
+  meter.exempt(h.numberGpu.gl); // Q3: the numbers' own GL double (damage-fx-gl.mjs draws through a second odin-fx-gl instance)
   for (const node of [h.log, h.win, h.panel, h.button]) meter.watchElement(node);
 }
 function logRow(h, text) {
@@ -157,7 +159,7 @@ async function atCaps(meter, t, { normal, critical }) {
 const proofOf = (h, from) => ({ numbers: h.numeric.size(), instances: h.stats().active, beams: h.eye.field().beams.filter(b => b.I > .12).length, runeText: calls(h, 'fillText', from) });
 behavior('eye alloc at caps', async (meter, t) => {
   const h = await atCaps(meter, t, { normal: 28, critical: 8 });
-  assert.equal(h.numeric.size(), CAPS.numbers, 'MAX_NUMBERS live numbers');
+  assert.equal(h.numeric.size(), CAPS.numbers, '36 live numbers (the old cap; Q3: the eye\'s scene has none)');
   assert.equal(h.stats().active, CAPS.instances, 'the FX instance cap');
   const from = h.calls.length;
   const run = measureFrames(meter, h, 10);
@@ -265,7 +267,10 @@ behavior('damage view frame with 36 numbers', async meter => {
   class Observer { observe() {} disconnect() {} takeRecords() { return []; } }
   const log = new Node(), eye = new Node(), queue = [];
   let time = 1000;
-  const doc = { createElement: () => new Node(), defaultView: { MutationObserver: Observer }, documentElement: new Node(), body: new Node() };
+  // Q3: the eye's numbers are GL quads (damage-fx-gl.mjs), so the view's canvases and <img>s are the counting GL double's.
+  const scene = numberHost({ autoLoad: true });
+  meter.exempt(scene.gpu.gl);
+  const doc = { createElement: tag => tag === 'canvas' || tag === 'img' ? scene.element(tag) : new Node(), defaultView: { MutationObserver: Observer }, documentElement: new Node(), body: new Node() };
   meter.watchHost({ document: doc });
   meter.watchCall(Observer.prototype, 'takeRecords', 'MutationObserver.takeRecords', 'array');
   for (const node of [log, eye, doc.documentElement, doc.body]) meter.watchElement(node);
@@ -275,14 +280,17 @@ behavior('damage view frame with 36 numbers', async meter => {
   assert.equal(view.size(), CAPS.numbers);
   const at = ms => { time = ms; for (const callback of queue.splice(0)) meter.guard(() => callback(ms)); };
   for (let n = 0; n < 3; n++) at(1000 + n * 16);
-  const peak = { counts: {}, bytes: 0 };
+  const peak = { counts: {}, bytes: 0 }, drawn = scene.gpu.draws.length, uploads = scene.gpu.uploads();
   for (let n = 0; n < 10; n++) {
     meter.reset(); at(1100 + n * 16);
     const counts = meter.snapshot();
     worse(peak.counts, counts); peak.bytes = Math.max(peak.bytes, meter.bytesOf(counts));
   }
   assert.equal(view.size(), CAPS.numbers, 'numbers stayed live');
-  assert.ok(peak.counts['style.write'] > 0, 'the frame really wrote number styles');
+  // Q3: was "the frame really wrote number styles" (style.write > 0). A frame now draws each number once and writes no style.
+  assert.equal(scene.gpu.draws.length - drawn, 10 * CAPS.numbers, 'the frame really drew every number');
+  assert.equal(scene.gpu.uploads() - uploads, 0, 'and uploaded nothing');
+  assert.equal(peak.counts['style.write'] ?? 0, 0);
   if (TARGET && !WRITE) {
     assert.ok(peak.counts['style.write'] <= CAPS.numbers, 'at most one style write per number');
     assert.equal(peak.counts['dataset.write'] ?? 0, 0);
@@ -566,8 +574,9 @@ const ROOTS = [
   { file: 'odin-combat-scene.mjs', names: ['sampleOdinScene', 'monsterFrame'] },
   { file: 'odin-ground.js', names: ['draw', 'build', 'project', 'paintRange', 'fill'] },
   { file: 'odin-a0-combat.mjs', names: ['draw'] }, { file: 'odin-entities.js', names: ['values', 'rowOf', 'expire', 'step', 'frameAll', 'frame', 'actionName'] }, // PR #618: + the store's frame
-  { file: 'damage-fx-view.mjs', names: ['render', 'anchorOf', 'measureDirty', 'schedule', 'sizeBox'] },
-  { file: 'damage-fx.mjs', names: ['damageFx', 'damageFxScreenOffset'] },
+  { file: 'damage-fx-view.mjs', names: ['render', 'measureDirty', 'schedule', 'sizeBox'] },
+  { file: 'damage-fx-gl.mjs', names: ['render', 'place', 'anchorOf', 'discard', 'unwatch'] }, // Q3: the eye's numbers (anchorOf moved here from the view)
+  { file: 'damage-fx.mjs', names: ['damageFx', 'damageFxMotion', 'damageFxScreenOffset'] },
   { file: 'odin-fx-engine.mjs', names: ['update', 'draw', 'anchorOf', 'projectAt', 'inView', 'attach', 'strFrame', 'command', 'retire', 'release', 'resetInstance', 'evict', 'quad', 'mix', 'clamp', 'num'] },
   { file: 'odin-fx-engine.mjs', names: ['spriteFrame'], helperCalls: ['mix', 'clamp', 'num', 'quad'] }, // PLAN R4: numeric helper calls stand in for double boxing
   { file: 'odin-fx-gl.mjs', names: ['begin', 'draw', 'wipe'] },

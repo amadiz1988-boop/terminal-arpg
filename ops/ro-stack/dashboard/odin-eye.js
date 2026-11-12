@@ -141,7 +141,12 @@
     }
     // Numeric admission belongs to the shell, not the optional actor module.
     const syncActor = () => scene?.setActive(!st.destroyed && st.opened && st.wanted && visible() && (!options.sightActive || safe(options.sightActive) === true));
-    const syncScene = () => { syncDamageWindow(); syncActor(); if (st.opened) fx?.preload(); }; // Runs on open/resume/resize, never inside a frame.
+    // Runs on open/resume/resize, never inside a frame. The numbers' GL state is Legacy's Damage.init (Renderer/MapRenderer.js:624): made here, not on a cue.
+    const syncScene = () => {
+      syncDamageWindow(); syncActor();
+      if (st.opened) fx?.preload();
+      if (st.opened) safe(options.prepareDamage);
+    };
     if (options.scene) void Promise.resolve(options.scene).then(value => {
       if (st.destroyed) { value?.destroy?.(); return; }
       if (typeof value?.skillHitCues === 'function') fx?.setSkillHits(value.skillHitCues);
@@ -495,6 +500,7 @@
       scene?.setActive(false);
       if (st.closeAt !== null) { finishClose(); return; }
       fx?.clear();
+      safe(options.releaseDamage);
       postEnd(); restoreTaken();
       st.flyers.length = st.dust.length = st.runes.length = 0;
       if (st.field) {
@@ -619,6 +625,7 @@
       fx?.clear();
       st.sightAt = null;
       resetDamageWindow();
+      safe(options.releaseDamage); // The numbers' GL state goes with the engine's, before the 0.9 s closing animation.
       scene?.setActive(false);
       for (const c of [st.under, st.over]) c?.getContext?.('2d')?.clearRect(0, 0, c.width, c.height);
       ground?.close();
@@ -636,6 +643,7 @@
     }
     function finishClose() {
       fx?.clear();
+      safe(options.releaseDamage);
       stopFrame();
       st.opened = false; st.closeAt = null;
       syncScene();

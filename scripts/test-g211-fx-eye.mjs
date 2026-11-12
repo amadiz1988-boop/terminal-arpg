@@ -76,8 +76,8 @@ behavior('FX normal ATTACK_ACT creates four F11 quads without F12 or effect soun
     near(draw.color.slice(0, 3), [1, 1, 1], 'F11 RGB');
     assert.deepEqual(draw.blend, [h.gpu.gl.SRC_ALPHA, h.gpu.gl.ONE_MINUS_SRC_ALPHA, h.gpu.gl.ONE, h.gpu.gl.ONE_MINUS_SRC_ALPHA]);
   }
-  assert.equal(h.eye.damageLayer().children[0].dataset.damageText, '120');
-  assert.equal(h.eye.damageLayer().children[0].style.visibility, '');
+  assert.equal(h.eyeNumbers()[0].dataset.damageText, '120');
+  assert.equal(h.eyeNumbers()[0].style.visibility, '');
 });
 
 for (const ty of [10, 13]) behavior(`FX critical ty${ty} has 12 instances and ef_hit2 once at the numeric hit tick`, async mount => {
@@ -92,7 +92,7 @@ for (const ty of [10, 13]) behavior(`FX critical ty${ty} has 12 instances and ef
   assert.equal(h.stats().gl.textures, 3);
   assert.equal(h.stats().gl.references, 12);
   assert.deepEqual(h.stats().effects.map(effect => effect.end - effect.start), [300, 300, 300, 300, 250, 250, 250, 250, 250, 250, 250, 250]);
-  assert.equal(h.eye.damageLayer().children[0].dataset.damageKind, 'critical');
+  assert.equal(h.eyeNumbers()[0].dataset.damageKind, 'critical');
   assert.deepEqual(h.stats().effects.map(effect => effect.start), Array(12).fill(hit(h).t));
 });
 
@@ -119,7 +119,7 @@ behavior('FX MISS leaves only the existing MISS numeric path', async mount => {
   const h = mount();
   await visibleAttack(h, { dmg: 0, ty: 10 });
   assert.equal(h.stats().active, 0); assert.equal(h.sounds.length, 0); assert.equal(h.gpu.draws.length, 0);
-  assert.equal(h.eye.damageLayer().children[0].dataset.damageText, 'MISS');
+  assert.equal(h.eyeNumbers()[0].dataset.damageText, 'MISS');
 });
 for (const mode of ['closed', 'hidden', 'destroyed']) behavior(`FX ${mode} eye rejects ATTACK_ACT and explicit public effects`, async mount => {
   const h = mount({ open: mode !== 'closed' });
@@ -136,9 +136,11 @@ for (const options of [{ webgl: false }, { missingApi: 'createVertexArray' }]) b
   assert.equal(h.stats().enabled, false);
   assert.equal(h.stats().active, 0); assert.equal(h.sounds.length, 0); assert.equal(h.gpu.draws.length, 0);
   assert.equal(h.eye.isOpen(), true); assert.equal(h.eye.state().running, true);
-  const number = h.eye.damageLayer().children[0];
-  assert.equal(number.dataset.damageText, '120'); assert.equal(number.style.visibility, '');
-  assert.match(number.style.transform, /scale\(/);
+  // Q3: the number is a GL quad too, so without WebGL2 it is counted and timed but not drawn (Legacy has no renderer without WebGL).
+  // Was: a DOM number, visible with a scale() transform.
+  const [number] = h.eyeNumbers();
+  assert.equal(number.dataset.damageText, '120'); assert.equal(number.style.visibility, 'hidden');
+  assert.equal(h.numberGpu.draws.length, 0);
   assert.ok(h.eye.projectDamage(20, [0, 0, 0]));
 });
 behavior('FX skill and incoming-PC hits do not acquire F11 or F12', async mount => {
@@ -172,10 +174,10 @@ for (const phase of ['cached-before-trigger', 'resolve-after-trigger', 'resolve-
     } else if (phase === 'load-failure') {
       h.step(1); assert.equal(h.stats().active, 0); assert.equal(h.stats().pending, 0);
       assert.equal(h.gpu.draws.length, 0); assert.equal(h.diagnoses.filter(([code]) => code === 'asset-load').length, 1);
-      assert.equal(h.eye.damageLayer().children.length, 1); h.eye.close(); assertBalanced(h);
+      assert.equal(h.eyeNumbers().filter(number => number.style.visibility === '').length, 1); h.eye.close(); assertBalanced(h);
     } else {
       h.step(1); assert.equal(h.gpu.draws.length, 0); assert.equal(h.stats().pending, 1);
-      assert.equal(h.eye.damageLayer().children.length, 1, 'a held texture must not block numbers');
+      assert.equal(h.eyeNumbers().filter(number => number.style.visibility === '').length, 1, 'a held texture must not block numbers');
       if (phase === 'resolve-after-expiry') h.step(300);
       pending.resolve(loaded); await settled(); h.step(1);
       if (phase === 'resolve-after-trigger') {
@@ -198,7 +200,7 @@ behavior('FX pending F11 never blocks ready F12 or damageLayer', async mount => 
   await visibleAttack(h, { ty: 10 });
   assert.deepEqual(counts(h), [4, 8]); assert.equal(h.stats().pending, 1);
   assert.equal(h.stats().effects.filter(effect => effect.ready).length, 8);
-  assert.equal(h.gpu.draws.length, 8); assert.equal(h.eye.damageLayer().children.length, 1);
+  assert.equal(h.gpu.draws.length, 8); assert.equal(h.eyeNumbers().filter(number => number.style.visibility === '').length, 1);
   held.resolve(image('pok3')); await settled();
   const before = h.gpu.draws.length; h.step(1); assert.equal(h.gpu.draws.length - before, 12);
 });

@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 import ts from 'typescript';
 import { createDamageFxView } from '../ops/ro-stack/dashboard/damage-fx-view.mjs';
+import { numberDocument } from './lib/damage-gl-double.mjs';
 
 const fixtureModule = { exports: {} };
 vm.runInNewContext(ts.transpileModule(readFileSync(new URL('../tests/ops/odin-eye-fixture.ts', import.meta.url), 'utf8'), {
@@ -33,6 +34,14 @@ function page(extra = {}) {
   const eye = globalThis.roOdinEye.mount({ ...p.options, live: () => live, selfId: () => 10,
     position: key => { keys.push(key); return tracks.get(key) ?? null; }, ...extra });
   return { ...p, eye, live, tracks, keys };
+}
+// Q3: the eye's numbers are quads in a GL canvas inside the eye's number layer. The view gets the fixture's document with a counting
+// WebGL2 canvas; numbers(view) presents what was last drawn in the fields the DOM numbers had (left/top = quad centre, visibility).
+// The fixture's elements have no layout: the layer's client size is the LOG's (odin-eye-damage.js prepareDamage sets both).
+function scene(p) {
+  const gl = numberDocument(p.document), layer = p.eye.damageLayer();
+  layer.clientWidth = p.log.offsetWidth; layer.clientHeight = p.log.offsetHeight;
+  return gl;
 }
 function nearPoint(actual, x, y) {
   assert.ok(actual, 'known visible entity must project');
@@ -88,16 +97,19 @@ test('eye bridge behavior: real scene projection, shard clipping, resize and lif
   assert.equal(eye.projectDamage(20, [0, 0, 0]), null);
   p.live.monsters[0].x = 103;
 
-  const view = createDamageFxView({ document: p.document, now: p.options.now, requestFrame: p.options.requestAnimationFrame,
+  const gl = scene(p);
+  const view = createDamageFxView({ document: gl.document, now: p.options.now, requestFrame: p.options.requestAnimationFrame,
     eyeLayer: eye.damageLayer, project: eye.projectDamage, layers: () => ({ log: false, eye: true }) });
   view.onCue({ kind: 'hit', entity: 20, damage: 0, t: p.options.now(), facts: { s: 20, t: 10, tk: 'pc' } });
+  gl.host.settle();
   view.render(p.options.now());
-  assert.equal(layer.children.length, 1);
-  assert.equal(layer.children[0].dataset.damageText, 'MISS');
-  assert.equal(layer.children[0].children[0].children[0].src, '/ro/client/damage/msg-0.png'); // G1: the msg.spr #0 frame, Damage.js:423-430
-  assert.equal(layer.children[0].style.left, `${field.win.x + 36}px`);
+  assert.ok(layer.children.length === 1 && layer.children[0] === gl.host.glCanvas, `Q3: the layer holds the numbers' one GL canvas and no node per number (${layer.children.length} children)`);
+  assert.equal(gl.numbers(view).length, 1);
+  assert.equal(gl.numbers(view)[0].dataset.damageText, 'MISS');
+  assert.deepEqual(gl.numbers(view)[0].files, ['msg-0.png']); // G1: the msg.spr #0 frame, Damage.js:423-430
+  assert.ok(Math.abs(parseFloat(gl.numbers(view)[0].style.left) - (field.win.x + 36)) < .01, gl.numbers(view)[0].style.left); // a GL vertex is float32
   // Feet at ground 12 px/cell (+24), MISS z=3.5 lifted at 35 px/cell through the 230 deg camera (3.5*35*.64279).
-  assert.ok(Math.abs(parseFloat(layer.children[0].style.top) - (field.win.y + 24 - 78.7415)) < .01, layer.children[0].style.top);
+  assert.ok(Math.abs(parseFloat(gl.numbers(view)[0].style.top) - (field.win.y + 24 - 78.7415)) < .01, gl.numbers(view)[0].style.top);
   view.clear();
   const originalClip = layer.style.clipPath;
   p.log.offsetWidth = 900; p.log.offsetHeight = 520; p.log.offsetLeft = 23; p.log.offsetTop = 41;
@@ -141,51 +153,56 @@ function retained(extra = {}) {
   const p = page(extra), { eye } = p;
   eye.open(false); p.step();
   let time = 5000;
-  const view = createDamageFxView({ document: p.document, now: () => time, requestFrame: () => {},
+  const gl = scene(p);
+  const view = createDamageFxView({ document: gl.document, now: () => time, requestFrame: () => {},
     eyeLayer: eye.damageLayer, project: (entity, position) => eye.projectDamage(entity, position), layers: () => ({ log: false, eye: true }) });
   view.onCue({ kind: 'hit', entity: 20, damage: 246, t: 5000, facts: { s: 10, t: 20, tk: 'mob' } });
-  return { ...p, view, node: eye.damageLayer().children[0], at(t) { time = t; view.render(t); } };
+  gl.host.settle();
+  // node: the number as the last frame drew it (a live read: there is no element to hold on to).
+  return { ...p, view, gl, get node() { return gl.numbers(view)[0]; }, at(t) { time = t; view.render(t); } };
 }
 test('M02 an already placed number keeps its entity position for its whole life after the entity leaves the live list', () => {
-  const p = retained(), { eye, view, node } = p;
+  const p = retained(), { eye, view } = p;
   p.at(5000);
-  const x = parseFloat(node.style.left), y = parseFloat(node.style.top);
-  assert.equal(node.style.visibility, '');
+  const x = parseFloat(p.node.style.left), y = parseFloat(p.node.style.top);
+  assert.equal(p.node.style.visibility, '');
   p.live.monsters = []; p.tracks.delete('monster:20');
   assert.equal(eye.projectDamage(20, [0, 0, 0]), null, 'a bare id is still never guessed once the entity is gone');
   p.at(5000);
-  assert.equal(node.style.visibility, '', 'not cut short');
-  assert.ok(Math.abs(parseFloat(node.style.left) - x) < 1e-9 && Math.abs(parseFloat(node.style.top) - y) < 1e-9, 'same world place');
+  assert.equal(p.node.style.visibility, '', 'not cut short');
+  assert.ok(Math.abs(parseFloat(p.node.style.left) - x) < 1e-9 && Math.abs(parseFloat(p.node.style.top) - y) < 1e-9, 'same world place');
   p.at(6500);
-  assert.equal(node.style.visibility, '', 'visible up to the last moment');
+  assert.equal(p.node.style.visibility, '', 'visible up to the last moment');
   p.at(6501);
   assert.equal(view.size(), 0, 'and still bounded by its own lifetime');
   eye.destroy();
 });
 test('M02 the position recorded when the cue arrived is enough, with no frame in between', () => {
-  const p = retained(), { eye, node } = p;
+  const p = retained(), { eye } = p;
   p.live.monsters = []; p.tracks.delete('monster:20');
   p.at(5001);
-  assert.equal(node.style.visibility, '');
+  assert.equal(p.node.style.visibility, '');
   eye.destroy();
 });
 test('M02 the kept position is a world position: it scrolls with the player like the scene does', () => {
-  const p = retained(), { eye, node } = p;
+  const p = retained(), { eye } = p;
   p.at(5000);
-  const before = parseFloat(node.style.left);
+  const before = parseFloat(p.node.style.left);
   p.live.monsters = []; p.tracks.delete('monster:20');
   p.tracks.set('self', { x: 102, y: 101 }); // one cell east: 12 px/cell ground (test header)
   p.at(5000);
-  assert.ok(Math.abs(parseFloat(node.style.left) - (before - 12)) < 1e-9, node.style.left);
+  assert.ok(Math.abs(parseFloat(p.node.style.left) - (before - 12)) < 1e-3, p.node.style.left); // a GL vertex is float32 (was 1e-9 on a CSS string)
   eye.destroy();
 });
 test('M02 retention never invents a place: an entity never seen stays hidden, a new map hides the number, lost observation does not', () => {
   const never = page(); never.eye.open(false); never.step();
-  const view = createDamageFxView({ document: never.document, now: () => 5000, requestFrame: () => {},
+  const gl = scene(never);
+  const view = createDamageFxView({ document: gl.document, now: () => 5000, requestFrame: () => {},
     eyeLayer: never.eye.damageLayer, project: never.eye.projectDamage, layers: () => ({ log: false, eye: true }) });
   view.onCue({ kind: 'hit', entity: 77, damage: 1, t: 5000, facts: { s: 10, t: 77, tk: 'mob' } });
+  gl.host.settle();
   view.render(5000);
-  assert.equal(never.eye.damageLayer().children[0].style.visibility, 'hidden');
+  assert.equal(gl.numbers(view)[0].style.visibility, 'hidden');
   for (const forged of [{ x: 1, y: 2 }, { x: 1, y: 2, map: undefined }]) assert.equal(never.eye.projectDamage(forged, [0, 0, 0]), null, 'only the eye can issue a kept position');
   never.eye.destroy();
 
