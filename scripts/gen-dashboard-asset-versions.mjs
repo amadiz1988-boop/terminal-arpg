@@ -281,12 +281,15 @@ function assertAppearanceRootKept(repoRoot, candidateRoot) {
     throw new Error(`APPEARANCE_ROOT_PRELOAD_DROPPED: production index.html preloads ${kept} but the candidate index.html does not, so the paperdoll would silently fall back; rebuild the candidate with --appearance-root-url ${kept}`);
 }
 
-// The a0v3 record that ships with this generator. Once it is deployable, every built index.html gets its root
-// without anyone remembering --appearance-root-url; an unauthorized record changes nothing.
+// The a0v3 record that ships with this generator. Once it is deployable, a build for a tree that can serve the
+// record's root (appearance-static.mjs sends public/<url>.br) preloads it without anyone remembering
+// --appearance-root-url. An unauthorized record, or a tree where the root is not installed, changes nothing.
 const APPEARANCE_RECORD = fileURLToPath(new URL('../docs/project-control/odin-a0v3-private-assets.json', import.meta.url));
-export function authorizedAppearanceRootUrl(recordFile = APPEARANCE_RECORD) {
+export function authorizedAppearanceRoot(repoRoot, recordFile = APPEARANCE_RECORD) {
   const record = JSON.parse(readFileSync(recordFile, 'utf8'));
-  return record.deployable === true ? String(record.rootUrl) : undefined;
+  if (record.deployable !== true) return { reason: 'the a0v3 record is not deployable' };
+  const url = String(record.rootUrl), file = join(repoRoot, 'public', url.slice(1) + '.br');
+  return existsSync(file) ? { url } : { reason: `${file} is not installed` };
 }
 
 export function checkDashboardCandidateVersions(repoRoot, candidateRoot, removedPaths = [], { appearanceRootUrl } = {}) {
@@ -307,9 +310,12 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     const removedPaths = values['removed-path'] ?? [];
     const options = { repoRoot, overlayRoot: values['overlay-root'], removedPaths, appearanceRootUrl: values['appearance-root-url'] };
     let result;
-    // Only the build takes the root from the record; the checks judge the bytes they are given.
-    if (values['output-dir']) result = buildDashboardAssetVersions({ ...options, outputDir: values['output-dir'],
-      appearanceRootUrl: options.appearanceRootUrl ?? authorizedAppearanceRootUrl(values['appearance-record']) });
+    if (values['output-dir']) {
+      // Only the build takes the root from the record; the checks judge the bytes they are given.
+      const root = options.appearanceRootUrl === undefined ? authorizedAppearanceRoot(repoRoot, values['appearance-record']) : { url: options.appearanceRootUrl };
+      result = buildDashboardAssetVersions({ ...options, outputDir: values['output-dir'], appearanceRootUrl: root.url });
+      console.log(`appearance root preload: ${root.url ?? `not added by this build (${root.reason})`}`);
+    }
     else if (values['check-candidate']) result = checkDashboardCandidateVersions(repoRoot, values['check-candidate'], removedPaths, options);
     else if (values['dashboard-dir'] || values.write)
       result = syncDashboardAssetVersions(values['dashboard-dir'], { ...options, write: values.write });

@@ -34,7 +34,7 @@ node scripts/gen-dashboard-asset-versions.mjs --repo-root <BASE> --check-candida
 
 外觀 root 預載（`<link rel="preload" as="fetch" … data-appearance-root>`，`app.js:3` 靠它決定走不走原廠紙娃娃）：
 
-- 建置（`--output-dir`）時，工具 checkout 內的 `docs/project-control/odin-a0v3-private-assets.json` 若 `deployable:true`，自動帶入它的 `rootUrl`；`deployable:false` 不帶。明寫 `--appearance-root-url` 優先。兩個檢查模式不自動帶，只看拿到的 bytes。
+- 建置（`--output-dir`）時，工具 checkout 內的 `docs/project-control/odin-a0v3-private-assets.json` 若 `deployable:true`，而且 `--repo-root` 那棵樹裝了它的 root 檔（`public/<rootUrl>.br`，`appearance-static.mjs` 實際送的那個檔），自動帶入它的 `rootUrl`；`deployable:false` 或樹上沒有 root 檔都不帶。明寫 `--appearance-root-url` 優先。輸出會多一行 `appearance root preload: <url>` 或 `not added by this build (<原因>)`。兩個檢查模式不自動帶，只看拿到的 bytes。
 - 封版檢查（`--check-candidate`，`deploy-211.ps1` 也走這裡）：正式機 `index.html` 有這條預載、候選自帶的 `index.html` 沒有，回 `APPEARANCE_ROOT_PRELOAD_DROPPED`（在 `deploy-211` 顯示為 `ASSET_VERSIONS_NOT_SEALED(APPEARANCE_ROOT_PRELOAD_DROPPED: …)`），照訊息用 `--appearance-root-url <url>` 重建候選。`deploy-211` 沒有「故意拿掉預載」的放行路徑：啟用那一班要退就用 `rollback-211.ps1` 放回備份的 `index.html`，之後才想關要另案。
 
 生成完成後再做 dry-run、封存 source revision／候選 hash；HTML 與其修改資產是同一發布／還原單位。失敗回滾恢復備份的**原始 HTML 和資產 bytes**，不拿舊 HTML 對新資產重產。無需 git merge driver。

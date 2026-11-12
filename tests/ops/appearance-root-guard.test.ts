@@ -18,7 +18,7 @@ const page = (title: string, preload: boolean) =>
 type State = 'preload' | 'plain' | 'absent';
 const gen = versions as unknown as {
   appearanceRootPreload(html: string): string | null;
-  authorizedAppearanceRootUrl(recordFile?: string): string | undefined;
+  authorizedAppearanceRoot(repoRoot: string, recordFile?: string): {url?: string; reason?: string};
   checkDashboardCandidateVersions(repoRoot: string, candidateRoot: string, removed?: string[]): {changed: boolean};
 };
 
@@ -89,13 +89,31 @@ describe('record authorization supplies the build-time root URL', () => {
     writeFileSync(file, JSON.stringify(value));
     return file;
   };
-  it('returns the record root only for deployable:true', () => {
-    expect(gen.authorizedAppearanceRootUrl(record({deployable: true, rootUrl: ROOT}))).toBe(ROOT);
+  // appearance-static.mjs serves /ro/client/appearance/<name> from public/ro/client/appearance/<name>.br.
+  const install = (repo: string, url: string) => put(repo, `public${url}.br`, 'fixture root');
+  const tree = (...installed: string[]) => {
+    const repo = mkdtempSync(join(process.env.G211_TEST_TMP_ROOT ?? tmpdir(), 'appearance-tree-'));
+    roots.push(repo);
+    for (const url of installed) install(repo, url);
+    return repo;
+  };
+  it('gives the record root only for deployable:true on a tree that has that root installed', () => {
+    expect(gen.authorizedAppearanceRoot(tree(ROOT), record({deployable: true, rootUrl: ROOT}))).toEqual({url: ROOT});
     for (const deployable of [false, 1, 'true', null, undefined])
-      expect(gen.authorizedAppearanceRootUrl(record({deployable, rootUrl: ROOT}))).toBe(undefined);
+      expect(gen.authorizedAppearanceRoot(tree(ROOT), record({deployable, rootUrl: ROOT}))).toEqual({reason: 'the a0v3 record is not deployable'});
+    for (const repo of [tree(), tree(OTHER)]) {
+      const missing = gen.authorizedAppearanceRoot(repo, record({deployable: true, rootUrl: ROOT}));
+      expect(missing.url).toBe(undefined);
+      expect(missing.reason).toBe(`${join(repo, 'public/ro/client/appearance/root.0123456789abcdef.json.br')} is not installed`);
+    }
+    // The served file is <url>.br under public/, not the bare name and not another directory.
+    const bare = tree();
+    put(bare, `public${ROOT}`, 'not the served file');
+    put(bare, `${ROOT.slice(1)}.br`, 'outside public');
+    expect(gen.authorizedAppearanceRoot(bare, record({deployable: true, rootUrl: ROOT})).url).toBe(undefined);
   });
   it('the tracked a0v3 record is authorized and names its own root', () => {
-    expect(gen.authorizedAppearanceRootUrl()).toBe(TRACKED);
+    expect(gen.authorizedAppearanceRoot(tree(TRACKED))).toEqual({url: TRACKED});
   });
 
   const cli = (...args: string[]) => {
@@ -111,39 +129,50 @@ describe('record authorization supplies the build-time root URL', () => {
     const repo = join(root, 'source'), out = join(root, 'out');
     put(repo, PAGE, '<!doctype html><html><head><title>fixture</title></head><body><script src="/app.js"></script></body></html>');
     put(repo, 'ops/ro-stack/dashboard/app.js', 'globalThis.fixture = 1;');
+    install(repo, ROOT);
     return {repo, out, built: () => readFileSync(join(out, PAGE), 'utf8')};
   }
-  const builds: Array<[string, unknown, string[], string | null]> = [
-    ['deployable:true injects record.rootUrl without the flag', {deployable: true, rootUrl: ROOT}, [], ROOT],
-    ['deployable:false injects nothing without the flag', {deployable: false, rootUrl: ROOT}, [], null],
-    ['an explicit flag wins over an authorized record', {deployable: true, rootUrl: ROOT}, ['--appearance-root-url', OTHER], OTHER],
-    ['an explicit flag still works with an unauthorized record', {deployable: false, rootUrl: ROOT}, ['--appearance-root-url', OTHER], OTHER],
+  const authorized = {deployable: true, rootUrl: ROOT}, unauthorized = {deployable: false, rootUrl: ROOT};
+  // [name, record, extra arguments, preload in the built page, what the build reports]
+  const builds: Array<[string, unknown, string[], string | null, string]> = [
+    ['deployable:true adds record.rootUrl without the flag', authorized, [], ROOT, `appearance root preload: ${ROOT}`],
+    ['deployable:false adds nothing without the flag', unauthorized, [], null, 'appearance root preload: not added by this build (the a0v3 record is not deployable)'],
+    ['deployable:true adds nothing when the tree does not have that root', {deployable: true, rootUrl: OTHER}, [], null, 'root.fedcba9876543210.json.br is not installed)'],
+    ['an explicit flag wins over an authorized record', authorized, ['--appearance-root-url', OTHER], OTHER, `appearance root preload: ${OTHER}`],
+    ['an explicit flag still works with an unauthorized record', unauthorized, ['--appearance-root-url', OTHER], OTHER, `appearance root preload: ${OTHER}`],
   ];
-  for (const [name, value, extra, expected] of builds) it(`build: ${name}`, () => {
+  for (const [name, value, extra, expected, report] of builds) it(`build: ${name}`, () => {
     const {repo, out, built} = source();
     const result = cli('--repo-root', repo, '--output-dir', out, '--appearance-record', record(value), ...extra);
     expect(result.status, result.stdout + result.stderr).toBe(0);
     expect(gen.appearanceRootPreload(built())).toBe(expected);
     expect(built()).toContain('/app.js?v=');
+    expect(result.stdout).toContain(report);
   }, 60_000);
-  it('build: an authorized record with an unusable root fails instead of building without it', () => {
+  it('build: an authorized, installed root that is not a pinned URL fails instead of building without it', () => {
     const {repo, out} = source();
-    const result = cli('--repo-root', repo, '--output-dir', out, '--appearance-record', record({deployable: true}));
+    install(repo, '/ro/client/appearance/root.json');
+    const result = cli('--repo-root', repo, '--output-dir', out, '--appearance-record', record({deployable: true, rootUrl: '/ro/client/appearance/root.json'}));
     expect(result.status).toBe(1);
     expect(result.stderr).toMatch(/Invalid appearance root URL/);
     expect(existsSync(join(out, PAGE))).toBe(false);
   }, 60_000);
-  it('build: the deploy command shape (installed tree + author index.html overlay, no flag) keeps the tracked root', () => {
-    const {target, next, root} = trees('preload', 'plain');
-    const out = join(root, 'html-out');
-    const built = cli('--repo-root', target, '--overlay-root', next, '--output-dir', out);
-    expect(built.status, built.stdout + built.stderr).toBe(0);
-    const html = readFileSync(join(out, PAGE), 'utf8');
-    expect(gen.appearanceRootPreload(html)).toBe(TRACKED);
-    expect(html).toContain('<title>candidate</title>');
-    put(next, PAGE, html);
-    expect(cli('--repo-root', target, '--check-candidate', next).status).toBe(0);
-  }, 60_000);
+  for (const installed of [true, false])
+    it(`build: the deploy command shape (installed tree + author index.html overlay, no flag) ${installed ? 'keeps the tracked root' : 'cannot add a root the tree lacks, and the sealed check then blocks it'}`, () => {
+      const {target, next, root} = trees('preload', 'plain');
+      if (installed) install(target, TRACKED);
+      const out = join(root, 'html-out');
+      const built = cli('--repo-root', target, '--overlay-root', next, '--output-dir', out);
+      expect(built.status, built.stdout + built.stderr).toBe(0);
+      // The author page has nothing to stamp, so without a preload the build emits no index.html at all.
+      const html = existsSync(join(out, PAGE)) ? readFileSync(join(out, PAGE), 'utf8') : readFileSync(join(next, PAGE), 'utf8');
+      expect(gen.appearanceRootPreload(html)).toBe(installed ? TRACKED : null);
+      expect(html).toContain('<title>candidate</title>');
+      put(next, PAGE, html);
+      const sealed = cli('--repo-root', target, '--check-candidate', next);
+      expect(sealed.status, sealed.stdout + sealed.stderr).toBe(installed ? 0 : 1);
+      if (!installed) expect(sealed.stderr).toContain('APPEARANCE_ROOT_PRELOAD_DROPPED');
+    }, 60_000);
   it('importing the generator as a module runs no command', () => {
     const env: NodeJS.ProcessEnv = {...process.env};
     delete env.NODE_TEST_CONTEXT;
@@ -155,6 +184,7 @@ describe('record authorization supplies the build-time root URL', () => {
   }, 60_000);
   it('check-candidate never adds the record root: a sealed candidate without it stays sealed', () => {
     const {target, next} = trees('plain', 'plain');
+    install(target, ROOT);
     const result = cli('--repo-root', target, '--check-candidate', next, '--appearance-record', record({deployable: true, rootUrl: ROOT}));
     expect(result.status, result.stdout + result.stderr).toBe(0);
   }, 60_000);
