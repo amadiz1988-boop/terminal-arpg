@@ -75,6 +75,11 @@ describe('what counts as the appearance root preload (same link app.js:3 selects
     ['commented out', `<!-- ${link()} -->`, null],
     ['inside an inline script string', `<script>const html = '${link()}';</script>`, null],
     ['no link at all', '<title>fixture</title>', null],
+    // app.js:3 needs href*="/ro/client/appearance/root.": another appearance file or another directory is not the root.
+    ['preload of an appearance shard, not the root', '<link rel="preload" as="fetch" href="/ro/client/appearance/shard.0123456789abcdef.json">', null],
+    ['root file name outside /ro/client/', '<link rel="preload" as="fetch" href="/other/appearance/root.0123456789abcdef.json">', null],
+    // HTML element names are case-insensitive, so the browser selector matches this one too.
+    ['upper-case element name', `<LINK rel="preload" as="fetch" href="${ROOT}">`, ROOT],
   ];
   for (const [name, html, expected] of rows) it(name, () => {
     expect(gen.appearanceRootPreload(`<!doctype html><html><head>${html}</head><body></body></html>`)).toBe(expected);
@@ -173,6 +178,24 @@ describe('record authorization supplies the build-time root URL', () => {
       expect(sealed.status, sealed.stdout + sealed.stderr).toBe(installed ? 0 : 1);
       if (!installed) expect(sealed.stderr).toContain('APPEARANCE_ROOT_PRELOAD_DROPPED');
     }, 60_000);
+  // Only index.html reads the link (app.js:3), so no other page of the same build may carry it.
+  for (const [name, extra] of [['from the authorized record', []], ['from the explicit flag', ['--appearance-root-url', ROOT]]] as Array<[string, string[]]>)
+    it(`build: a multi-page dashboard gets the preload ${name} on index.html only`, () => {
+      const {repo, out, built} = source();
+      const others = ['privacy.html', 'admin/index.html', 'poc/demo.html'];
+      for (const other of others)
+        put(repo, `ops/ro-stack/dashboard/${other}`, `<!doctype html><html><head><title>${other}</title></head><body><script src="/app.js"></script></body></html>`);
+      const result = cli('--repo-root', repo, '--output-dir', out, '--appearance-record', record(authorized), ...extra);
+      expect(result.status, result.stdout + result.stderr).toBe(0);
+      expect(gen.appearanceRootPreload(built())).toBe(ROOT);
+      for (const other of others) {
+        const html = readFileSync(join(out, 'ops/ro-stack/dashboard', other), 'utf8');
+        expect(html, other).toContain(`<title>${other}</title>`);
+        expect(html, other).toContain('/app.js?v=');
+        expect(gen.appearanceRootPreload(html), other).toBe(null);
+        expect(html, other).not.toContain('data-appearance-root');
+      }
+    }, 60_000);
   it('refuses --write together with --check before doing either', () => {
     const {repo} = source();
     const before = readFileSync(join(repo, PAGE), 'utf8');
@@ -211,6 +234,7 @@ describe.runIf(process.platform === 'win32')('deploy-211 dry run blocks a candid
     ['probe case 3: production preloads, candidate does not', 'preload', 'plain', true],
     ['both preload', 'preload', 'preload', false],
     ['neither preloads', 'plain', 'plain', false],
+    ['enabling deploy: only the candidate preloads', 'plain', 'preload', false],
   ];
   for (const [name, production, candidate, blocked] of plans) it(name, () => {
     const {root, target, next} = trees(production, candidate);

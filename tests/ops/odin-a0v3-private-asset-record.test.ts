@@ -23,7 +23,7 @@ function temporary(test: (dir: string) => void) {
   try { test(dir); } finally { rmSync(dir, {recursive: true, force: true}); }
 }
 
-it('checks the tracked record from repository metadata, with exact historical hashes and no deployment approval', () => {
+it('checks the tracked record from repository metadata, with exact historical hashes and the recorded deployment authorization', () => {
   const sourceBytes = readFileSync(sourceFile), source = JSON.parse(sourceBytes.toString());
   const recordBytes = readFileSync(recordFile), record = JSON.parse(recordBytes.toString());
   const result = run('--check');
