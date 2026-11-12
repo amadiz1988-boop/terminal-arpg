@@ -39,8 +39,8 @@ it('checks the tracked record from repository metadata, with exact historical ha
   assert.equal(record.root.bytes, 7028);
   assert.equal(record.fileCount, 62975);
   assert.equal(record.totalBytes, 362005455);
-  assert.equal(record.notDeployed, true);
-  assert.equal(record.deployable, false);
+  assert.equal(record.notDeployed, false);
+  assert.equal(record.deployable, true);
   assert.ok(!Object.hasOwn(source.dep2, 'files'));
   assert.ok(!/outputRoot|[A-Z]:[\\/]|\/extract\//.test(sourceBytes.toString()));
   assert.deepEqual(readFileSync(recordFile), recordBytes, '--check never writes');

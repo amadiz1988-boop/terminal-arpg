@@ -125,5 +125,9 @@
     "sourceSelectorSha256": "2ef17bc885653aa497ff3b7a1ef5ae29fe305ceee63162ea54558e4dfed6240e",
     "statusCommand": "node r4-record.mjs",
     "statusHelperSha256": "34051461ec11ba01137755c63ac41320c74b41ea1265f7aa5120319c56f5c1cc"
+  },
+  "deployment": {
+    "authorized": true,
+    "decision": "User ruling 2026-11-12 17:20 (G8L-211 DECISIONS, A0 paperdoll enable): Odin's Eye, the character panel and character select switch together with no separate toggle; looks that cannot be drawn (changed body, dual-wield offhand, headgear 2308/2309) ship on the existing fallback."
   }
 }
