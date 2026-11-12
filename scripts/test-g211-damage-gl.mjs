@@ -191,6 +191,7 @@ test('Q3 the anchor is the entity itself for the number\'s whole life: it follow
   // An entity that never projected has no place: the number is counted and timed, never drawn, and no place is invented.
   const never = scene({ anchor: () => null }); never.open();
   never.view.onCue(hit()); never.at(1000);
+  assert.deepEqual(never.state.projected.map(([entity]) => entity), [2, 2], 'without a held entity, projection is never called with a missing anchor');
   assert.deepEqual([never.view.size(), never.gpu.frame().length, never.numbers()[0].style.visibility], [1, 0, 'hidden']);
   never.at(2501); assert.equal(never.view.size(), 0, 'and still ends on time');
 });

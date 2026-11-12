@@ -32,7 +32,6 @@ const STEADY_BYTES = 4096, CUE_BYTES = 4096 + 8192; // PLAN 5.0 T-STEADY / T-CUE
 const CAPS = { numbers: 36, instances: 96, beams: 7, runes: 20 };
 const stored = INIT ? {} : JSON.parse(readFileSync(BASELINE, 'utf8'));
 const results = {};
-
 // ---------- harness ----------
 function lcg(seed) { let s = seed >>> 0; return () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; }; }
 async function withMeter(fn) {
@@ -102,7 +101,6 @@ function measureFrames(meter, h, frames, { before = () => {}, ...frame } = {}) {
 }
 const byText = (a, b) => a.localeCompare(b);
 const sorted = counts => Object.fromEntries(Object.keys(counts).sort().map(k => [k, counts[k]]));
-
 // ---------- ratchet ----------
 function ratchet(name, measured, { zero = true, bytes = STEADY_BYTES } = {}) {
   const now = { counts: sorted(measured.counts), bytes: measured.bytes };
@@ -130,7 +128,6 @@ after(() => {
 
 const behavior = (name, fn) => void test(name, { timeout: 120000 }, async t => { await withMeter(meter => fn(meter, t)); });
 const mount = (t, options) => { const h = mountFx(options); t.after(() => h.cleanup()); return h; };
-
 // ---------- S-A ----------
 behavior('eye alloc idle open steady frame', async (meter, t) => {
   const h = mount(t, { preheat: 'product' });
@@ -141,7 +138,6 @@ behavior('eye alloc idle open steady frame', async (meter, t) => {
   assert.ok(h.stats().gl.textures >= 3 && h.eye.state().frames > 100, 'the eye really ran 150 frames');
   ratchet('S-A', run);
 });
-
 // ---------- S-B ----------
 const calls = (h, name, from) => h.calls.slice(from).filter(([call]) => call === name).length;
 async function atCaps(meter, t, { normal, critical }) {
@@ -182,7 +178,6 @@ void test('eye alloc counts do not depend on the number of live damage numbers',
   if (WRITE || !TARGET) return; // main still pays per number; the end state pays nothing per number
   assert.deepEqual(perN[1].counts, perN[36].counts); assert.deepEqual(perN[18].counts, perN[36].counts);
 });
-
 // ---------- S-C ----------
 async function engine(meter) {
   let clock = 1000, loads = 0, projections = 0;
@@ -227,7 +222,6 @@ behavior('engine cue frame', async meter => {
     ratchet('S-C.cue', run, { zero: false, bytes: CUE_BYTES });
   } finally { e.destroy(); }
 });
-
 // ---------- S-D ----------
 behavior('beam text capture is bounded', async (meter, t) => {
   const h = mount(t, { preheat: 'product' });
@@ -252,7 +246,6 @@ behavior('beam text capture is bounded', async (meter, t) => {
   }
   ratchet('S-D', run, { zero: false, bytes: Infinity });
 });
-
 // ---------- S-E ----------
 class Node {
   children = []; dataset = {}; style = {}; clientWidth = 400; clientHeight = 300;
@@ -298,7 +291,6 @@ behavior('damage view frame with 36 numbers', async meter => {
   }
   ratchet('S-E', peak, { zero: false });
 });
-
 // ---------- S-F ----------
 // The identity callbacks are cut out of the product app.js text (read through fs, so memory mutants can alter them).
 const appText = readFileSync(new URL(DASH + 'app.js', import.meta.url), 'utf8');
@@ -330,7 +322,6 @@ behavior('eye and scene identity per frame', async (meter, t) => {
   });
   ratchet('S-F', run, { zero: false });
 });
-
 // ---------- S-G ----------
 behavior('projection per call', async (meter, t) => {
   const h = mount(t, { preheat: 'product' });
@@ -342,7 +333,6 @@ behavior('projection per call', async (meter, t) => {
   ratchet('S-G.entity', batch(20, 1000), { zero: false });
   ratchet('S-G.held', batch(held, 1000), { zero: false });
 });
-
 // ---------- S-H ----------
 behavior('cue frame bound', async (meter, t) => {
   const h = mount(t, { preheat: 'product' });
@@ -358,7 +348,6 @@ behavior('cue frame bound', async (meter, t) => {
   ratchet('S-H.dispatch', dispatch, { zero: false, bytes: CUE_BYTES });
   ratchet('S-H.first', first, { zero: false, bytes: CUE_BYTES });
 });
-
 // ---------- S-I ----------
 behavior('closed eye does no frame work', async (meter, t) => {
   const h = mount(t, { preheat: 'product' });
@@ -372,7 +361,6 @@ behavior('closed eye does no frame work', async (meter, t) => {
   assert.deepEqual(run.counts, {}, 'a closed eye allocates nothing');
   assert.equal(h.frames.size, 0, 'and still schedules nothing');
 });
-
 // ---------- S-J: the doubles themselves (a broken meter must not read as a clean product) ----------
 // The category every counter must be filed under, written by category here and by name in the meter.
 const EXPECT_CATEGORY = Object.fromEntries(Object.entries({
@@ -487,7 +475,6 @@ void test('meter self-test: the contract byte table is the one in PLAN 5.0', () 
   assert.deepEqual({ ...BYTES }, { array: 64, object: 48, closure: 48, string: 48, typed: 96, iterator: 48, gradient: 48, promise: 96, collection: 200, rect: 64, boxed: 16, dom: 48, state: 0 });
   assert.ok(Object.isFrozen(BYTES));
 });
-
 // ---------- S-K: the scanner itself ----------
 const scan = (body, extra = {}, names = ['f']) => scanFrameAllocations({ files: { 'x.js': `function f() {\n${body}\n}\n${extra.after ?? ''}` }, roots: [{ file: 'x.js', names, helperCalls: extra.helperCalls }] });
 const kinds = (body, extra) => scan(body, extra).findings.map(f => f.kind);
@@ -559,10 +546,8 @@ void test('lint self-test: keys count per function and kind, lines are 1-based, 
   assert.equal(bytesOfKind('Call:map'), BYTES.array);
   assert.equal(bytesOfKind('Call:createLinearGradient'), BYTES.gradient);
 });
-
 // ---------- S-S: the same frame and hit with the eye reading sight entities (#610) ----------
 behavior('sight entities: steady frame, projection, cue', async (meter, t) => { for (const [name, measured] of Object.entries(await measureSight(meter, mount, t, { instrument, warm, frameOf }))) ratchet(`S-S.${name}`, measured, { zero: false, bytes: name === 'dispatch' ? CUE_BYTES : STEADY_BYTES }); });
-
 // ---------- S-L: the frame path as it is on main ----------
 const ROOTS = [
   { file: 'odin-eye.js', names: ['frame', 'theme', 'paintButton', 'applyMask', 'setMask', 'syncDamageWindow', 'drawUnder', 'shardPath', 'battleView', 'marker', 'blob', 'hero', 'unavailable', 'drawOver', 'drawFlyers', 'captureText', 'beamIntensity', 'revealRadius', 'progress', 'shardTime', 'image', 'presentSkills'] },
@@ -592,7 +577,6 @@ void test('lint contract: the frame path allocates nothing outside the allowance
   const bytes = findings.filter(f => !ALLOW.has(f.key)).reduce((sum, f) => sum + f.bytes, 0);
   ratchet('S-L', { counts: groups, bytes });
 });
-
 // ---------- increase ledger (R2): a justified rise needs a recorded reason ----------
 const REASON = 'cast bar and shout text are new per-frame drawing, PR #4242';
 const clone = value => JSON.parse(JSON.stringify(value));

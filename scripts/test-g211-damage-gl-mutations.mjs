@@ -5,11 +5,13 @@
 // Rows of the same files that predate Q3 (the LOG panel's DOM numbers, damageFx's motion) stay in test-g211-damage-mutations.mjs.
 import assert from 'node:assert/strict';
 import { describe, it, test } from 'node:test';
-import { spawn } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
+import { freemem } from 'node:os';
 import { fileURLToPath } from 'node:url';
+import { watchMemory } from './lib/odin-fx-hook-mutants.mjs';
 
 const D = 'ops/ro-stack/dashboard/', GL = 'damage-fx-gl.mjs', FX = 'damage-fx.mjs', VIEW = 'damage-fx-view.mjs', EYE = 'odin-eye.js', APP = 'app.js';
-const LIMIT_MS = Number(process.env.G211_DAMAGE_GL_MUTANT_TIMEOUT_MS ?? 120000), JOBS = Number(process.env.G211_DAMAGE_GL_MUTANT_JOBS ?? 2);
+const LIMIT_MS = Number(process.env.G211_DAMAGE_GL_MUTANT_TIMEOUT_MS ?? 120000), JOBS = Math.max(1, Math.min(2, Number(process.env.G211_DAMAGE_GL_MUTANT_JOBS ?? 2)));
 // suite -> [test file, name pattern]. alloc is the allocation gate's eye-number frame (S-E) and its lint (S-L).
 const SUITES = {
   gl: ['test-g211-damage-gl.mjs'],
@@ -120,7 +122,7 @@ const cases = [
   ['gl-unwatch-stops-twice', GL, 'gl', 'function unwatch() { stopResize?.(); stopResize = null; }', 'function unwatch() { stopResize?.(); }'],
   // ---- anchorOf (its three statements are also in test-g211-damage-mutations.mjs m02-*) / titles / discard / removeAt / add ----
   ['gl-anchor-hold-first', GL, 'gl', 'project(item.effect.entity, ZERO) ?? (item.held ? project(item.held, ZERO) : null)', '(item.held ? project(item.held, ZERO) : null) ?? project(item.effect.entity, ZERO)'],
-  ['gl-anchor-needs-no-hold', GL, 'view', '(item.held ? project(item.held, ZERO) : null)', 'project(item.held, ZERO)'],
+  ['gl-anchor-needs-no-hold', GL, 'gl', '(item.held ? project(item.held, ZERO) : null)', 'project(item.held, ZERO)'],
   ['gl-title-yellow-only', GL, 'gl', "effect.type === 'combo' || effect.type === 'blueCombo';", "effect.type === 'combo';"],
   ['gl-title-blue-only', GL, 'gl', "effect.type === 'combo' || effect.type === 'blueCombo';", "effect.type === 'blueCombo';"],
   ['gl-discard-keeps-texture', GL, 'gl', 'function discard(item) { gl.drop(item.own); }', 'function discard() {}'],
@@ -254,19 +256,39 @@ const cases = [
 ];
 export const MUTANTS = cases.map(([name, file, suite]) => ({ name, file, suite }));
 
+// The preload also reaches node:test's isolated child, whose external memory is not bounded by V8's heap limit.
+const memoryHook = `setInterval(() => { if (process.memoryUsage().rss > 2 * 2 ** 30) { process.stderr.write('MEMHOG\\n'); process.exit(97); } }, 500).unref();`;
+function invalidReason({ status, signal, output, timedOut, invalid }) {
+  if (invalid) return invalid;
+  if (timedOut) return 'TIMEOUT';
+  if (status === 97 || /MEMHOG/.test(output)) return 'MEMHOG';
+  if (signal) return 'SIGNAL ' + signal;
+  if (/SyntaxError|mutation anchor drift|testTimeoutFailure|cancelledByParent|uncaughtException|unhandledRejection|out of memory|ENOMEM|EMFILE|ERR_MODULE_NOT_FOUND/.test(output)) return 'ENVIRONMENT_OR_BROKEN_MUTANT';
+  return status === 0 || status === 1 ? '' : 'EXIT ' + status;
+}
 function run(suite, hook) {
+  assert.ok(freemem() >= 4 * 2 ** 30, 'LOW_MEMORY: a batch needs 4 GiB available');
   const [file, pattern] = SUITES[suite];
-  const args = ['--max-old-space-size=1024', ...(hook ? ['--import', 'data:text/javascript,' + encodeURIComponent(hook)] : []), '--test', '--test-timeout=60000',
+  const args = ['--max-old-space-size=1024', '--import', 'data:text/javascript,' + encodeURIComponent(memoryHook + (hook ?? '')), '--test', '--test-timeout=60000',
     ...(pattern ? ['--test-name-pattern=' + pattern] : []), fileURLToPath(new URL(file, import.meta.url))];
   return new Promise(resolve => {
-    // A child of this test only: it is killed by the handle made here, never by name or command line.
+    // Owned PID recorded at spawn; its executable/arguments are constructed above, never a gh-runner.
     const child = spawn(process.execPath, args, { windowsHide: true, env: { ...process.env, G211_DAMAGE_EYE_PROBE: '1', NODE_TEST_CONTEXT: undefined, NODE_OPTIONS: '--max-old-space-size=1024' } });
-    let output = '', timedOut = false;
-    const limit = setTimeout(() => { timedOut = true; child.kill(); }, LIMIT_MS);
-    child.stdout.on('data', chunk => { output += chunk; });
-    child.stderr.on('data', chunk => { output += chunk; });
-    child.on('close', status => { clearTimeout(limit); resolve({ status, output, timedOut }); });
-    child.on('error', error => { clearTimeout(limit); resolve({ status: null, output: output + String(error), timedOut }); });
+    console.log(`OWNED_CHILD pid=${child.pid} suite=${suite}`);
+    let output = '', timedOut = false, invalid = '', stopping = false;
+    const stop = () => {
+      if (stopping) return;
+      stopping = true;
+      if (process.platform === 'win32') execFile('taskkill', ['/PID', String(child.pid), '/T', '/F'], { windowsHide: true }, error => { if (error && child.exitCode === null) child.kill(); });
+      else child.kill('SIGKILL');
+    };
+    const watch = watchMemory(child, reason => { invalid = reason; stop(); });
+    const limit = setTimeout(() => { timedOut = true; stop(); }, LIMIT_MS);
+    const collect = chunk => { if (output.length < 4 * 2 ** 20) output += chunk; };
+    child.stdout.on('data', collect);
+    child.stderr.on('data', collect);
+    child.on('close', (status, signal) => { clearTimeout(limit); watch.stop(); resolve({ status, signal, output, timedOut, invalid }); });
+    child.on('error', error => { clearTimeout(limit); watch.stop(); resolve({ status: null, output: output + String(error), timedOut, invalid: 'SPAWN_ERROR' }); });
   });
 }
 const hookOf = (name, target, from, to) => `import {registerHooks,syncBuiltinESMExports} from 'node:module';
@@ -292,11 +314,24 @@ const hookOf = (name, target, from, to) => `import {registerHooks,syncBuiltinESM
 if (process.env.G211_DAMAGE_GL_MUTANTS_LIST === '1') {
   for (const [name, file, suite] of cases) console.log(`${name}\t${file}\t${suite}`);
 } else {
+  test('runner never counts resource failures, timeouts or abnormal exits as kills', () => {
+    const green = { status: 1, output: 'AssertionError', timedOut: false };
+    assert.equal(invalidReason(green), '');
+    assert.equal(invalidReason({ ...green, invalid: 'LOW_MEMORY' }), 'LOW_MEMORY');
+    assert.equal(invalidReason({ ...green, timedOut: true }), 'TIMEOUT');
+    assert.equal(invalidReason({ ...green, status: 97 }), 'MEMHOG');
+    assert.equal(invalidReason({ ...green, output: 'MEMHOG AssertionError' }), 'MEMHOG');
+    assert.equal(invalidReason({ ...green, signal: 'SIGKILL' }), 'SIGNAL SIGKILL');
+    assert.equal(invalidReason({ ...green, status: null }), 'EXIT null');
+    assert.equal(invalidReason({ ...green, output: 'testTimeoutFailure AssertionError' }), 'ENVIRONMENT_OR_BROKEN_MUTANT');
+    assert.equal(invalidReason({ ...green, output: 'SyntaxError' }), 'ENVIRONMENT_OR_BROKEN_MUTANT');
+  });
   test('unmutated suites pass before any verdict', { timeout: 4 * LIMIT_MS }, async () => {
     assert.equal(new Set(cases.map(([name]) => name)).size, cases.length, 'mutant names are unique');
     for (const suite of Object.keys(SUITES)) {
-      const { status, output, timedOut } = await run(suite, null);
-      assert.equal(timedOut, false, suite + ': TIMEOUT');
+      const result = await run(suite, null);
+      const { status, output } = result;
+      assert.equal(invalidReason(result), '', suite + ': ' + invalidReason(result));
       assert.equal(status, 0, output);
       assert.match(output, /(?:skipped 0|# skipped 0)/);
       console.log('CONTROL_GREEN ' + suite);
@@ -305,8 +340,9 @@ if (process.env.G211_DAMAGE_GL_MUTANTS_LIST === '1') {
   describe('Q3 damage GL mutants', { concurrency: JOBS }, () => {
     for (const [name, file, suite, from, to] of cases) {
       it(`${name} is killed by ${suite}`, { timeout: LIMIT_MS + 30000 }, async () => {
-        const { status, output, timedOut } = await run(suite, hookOf(name, new URL('../' + D + file, import.meta.url), from, to));
-        assert.equal(timedOut, false, `TIMEOUT ${name} after ${LIMIT_MS} ms`);
+        const result = await run(suite, hookOf(name, new URL('../' + D + file, import.meta.url), from, to));
+        const { status, output } = result;
+        assert.equal(invalidReason(result), '', `INVALID ${name}: ${invalidReason(result)} after limit ${LIMIT_MS} ms`);
         assert.match(output, new RegExp('MUTANT_APPLIED ' + name + '\\b'), 'the mutant was not applied\n' + output.slice(-2000));
         assert.doesNotMatch(output, /SyntaxError|mutation anchor drift|testTimeoutFailure|cancelledByParent/, output.slice(-3000));
         assert.equal(status, 1, 'SURVIVED ' + name + '\n' + output.slice(-3000));

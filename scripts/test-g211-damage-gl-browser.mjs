@@ -56,16 +56,16 @@ async function openPage(browser, throttle) {
     const { createDamageFxView } = await import('/d/damage-fx-view.mjs');
     const makeCanvas = (w, h) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.ceil(w)); c.height = Math.max(1, Math.ceil(h)); return c; };
     const live = { map: 'prt_fild08', playerX: 100, playerY: 100, monsters: [{ id: 20, x: 102, y: 101 }], players: [] };
-    let view = null, frames = 0;
+    let view = null, frames = 0, pending = 0;
     const f = globalThis.f = { clock: 100000, live };
     const eye = roOdinEye.mount({ document, window: document.querySelector('.combat-window'), log: document.querySelector('#log'), button: document.querySelector('#toggle'), storage: null,
       requestAnimationFrame: fn => requestAnimationFrame(fn), cancelAnimationFrame: id => cancelAnimationFrame(id), now: () => performance.now(), selfId: () => 10, makeCanvas,
       live: () => live, clearDamage: () => view?.clear(), prepareDamage: () => view?.prepareEye(), releaseDamage: () => view?.releaseEye(), fx: { loadImage: () => makeCanvas(16, 16) } });
     // The numbers' own clock and frame requests: the clock is the test's, the requests are counted.
-    view = createDamageFxView({ document, now: () => f.clock, requestFrame: fn => { frames++; return requestAnimationFrame(fn); }, eyeLayer: eye.damageLayer, project: eye.projectDamage,
+    view = createDamageFxView({ document, now: () => f.clock, requestFrame: fn => { frames++; pending++; return requestAnimationFrame(t => { pending--; fn(t); }); }, eyeLayer: eye.damageLayer, project: eye.projectDamage,
       layers: () => ({ log: false, eye: eye.isOpen() }) });
     const canvasOf = () => eye.damageLayer()?.querySelector('canvas') ?? f.canvas;
-    Object.assign(f, { eye, view, frames: () => frames, canvasOf,
+    Object.assign(f, { eye, view, frames: () => frames, pending: () => pending, canvasOf,
       cue(patch) { view.onCue({ kind: 'hit', entity: 20, damage: 8, t: f.clock, eventId: `e${frames}:${Math.random()}`, segment: 0, facts: { s: 10, t: 20, sk: 'pc', tk: 'mob', ty: 0, skl: 0 }, ...patch }); },
       anchor: id => { const a = eye.projectDamage(id, [0, 0, 0]); return a && { x: a.x, y: a.y }; },
       // What the number canvas holds right now: the box of its non-transparent pixels and its most opaque pixel (a digit's own colour, not the gap between two).
@@ -152,11 +152,11 @@ for (const throttle of THROTTLES) {
       await page.evaluate(() => f.eye.close());
       // Released by close() itself, before the closing animation ends.
       assert.deepEqual(await page.evaluate(() => { const gl = f.view.eyeStats().gl; return [f.view.size(), gl.textures, gl.programs, gl.buffers, f.canvas.width, f.canvas.height]; }), [0, 0, 0, 0, 1, 1]);
-      await page.waitForFunction(() => f.eye.state().phase === 'closed' && !f.eye.state().running, null, WAIT);
-      // The numbers ask for no frame while the eye is closed: the count stands still across animation frames of the page.
+      await page.waitForFunction(() => f.eye.state().phase === 'closed' && !f.eye.state().running && f.pending() === 0, null, WAIT);
+      // Drain by state, not by an arbitrary number of frames. A cue through the public entry while closed must schedule nothing.
       const frames = await page.evaluate(() => f.frames());
-      await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-      assert.equal(await page.evaluate(() => f.frames()), frames, 'no number frame was requested after the eye closed');
+      await page.evaluate(() => f.cue({ damage: 999 }));
+      assert.deepEqual(await page.evaluate(() => [f.frames(), f.pending(), f.view.size()]), [frames, 0, 0], 'closed-eye cues neither paint nor request a frame');
       assert.deepEqual(await page.evaluate(() => f.view.eyeStats().gl.textures), 0);
 
       await page.evaluate(() => f.eye.open(false));

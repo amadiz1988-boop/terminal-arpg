@@ -5,7 +5,9 @@
 // A survivor is only ever excused by an entry of EQUIVALENT carrying its counter-example attempts (M70); reading code is not evidence.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { spawn } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
+import { freemem } from 'node:os';
+import { watchMemory } from './lib/odin-fx-hook-mutants.mjs';
 import { appendFileSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
@@ -15,7 +17,7 @@ const dash = '/ops/ro-stack/dashboard/';
 const eye = dash + 'odin-eye.js', engine = dash + 'odin-fx-engine.mjs', app = dash + 'app.js', damageView = dash + 'damage-fx-view.mjs';
 const scene = dash + 'odin-combat-scene.mjs', damage = dash + 'odin-eye-damage.js', damageGl = dash + 'damage-fx-gl.mjs';
 const METER = '/scripts/lib/odin-eye-alloc-meter.mjs', LINT = '/scripts/lib/odin-eye-alloc-lint.mjs', RATCHET = '/scripts/lib/odin-eye-alloc-ratchet.mjs';
-const JOBS = Number(process.env.ODIN_ALLOC_MUTANT_JOBS ?? 2), LIMIT_MS = Number(process.env.ODIN_ALLOC_MUTANT_TIMEOUT_MS ?? 90000);
+const JOBS = Math.max(1, Math.min(2, Number(process.env.ODIN_ALLOC_MUTANT_JOBS ?? 2))), LIMIT_MS = Number(process.env.ODIN_ALLOC_MUTANT_TIMEOUT_MS ?? 90000);
 
 const S = { A: '^eye alloc idle open steady frame$', B: '^eye alloc at caps$', C: '^engine frame at the instance cap$', Ccue: '^engine cue frame$', D: '^beam text capture is bounded$',
   E: '^damage view frame with 36 numbers$', F: '^eye and scene identity per frame$', G: '^projection per call$', H: '^cue frame bound$', I: '^closed eye does no frame work$',
@@ -119,7 +121,9 @@ function hookOf(mutation) {
   `;
 }
 function run(patterns, mutation, label) {
-  const args = ['--test', '--test-reporter=spec'];
+  assert.ok(freemem() >= 4 * 2 ** 30, 'LOW_MEMORY: a batch needs 4 GiB available');
+  const memoryHook = `setInterval(() => { if (process.memoryUsage().rss > 2 * 2 ** 30) { process.stderr.write('MEMHOG\\n'); process.exit(97); } }, 500).unref();`;
+  const args = ['--test', '--test-reporter=spec', '--import', 'data:text/javascript,' + encodeURIComponent(memoryHook)];
   for (const pattern of patterns) args.push('--test-name-pattern', pattern);
   if (mutation) args.push('--import', 'data:text/javascript,' + encodeURIComponent(hookOf(mutation)));
   args.push('scripts/test-g211-eye-alloc.mjs');
@@ -128,16 +132,26 @@ function run(patterns, mutation, label) {
   for (const name of ['ODIN_ALLOC_WRITE', 'ODIN_ALLOC_INIT', 'ODIN_ALLOC_TARGET', 'ODIN_ALLOC_INCREASE_REASON', 'ODIN_ALLOC_BASELINE', 'ODIN_ALLOC_DATE']) delete env[name];
   return new Promise(resolve => {
     const child = spawn(process.execPath, args, { cwd: root, env, windowsHide: true });
-    let output = '', timedOut = false;
-    const timer = setTimeout(() => { timedOut = true; child.kill(); }, LIMIT_MS); // only our own child
-    child.stdout.on('data', chunk => { output += chunk; });
-    child.stderr.on('data', chunk => { output += chunk; });
-    child.on('close', (status, signal) => { clearTimeout(timer); resolve({ label, status, signal, timedOut, output }); });
+    let output = '', timedOut = false, invalid = '', stopping = false;
+    const stop = () => {
+      if (stopping) return;
+      stopping = true;
+      // Only the PID just spawned above and its children; no process-name or command-line discovery.
+      if (process.platform === 'win32') execFile('taskkill', ['/PID', String(child.pid), '/T', '/F'], { windowsHide: true }, () => {});
+      else child.kill('SIGKILL');
+    };
+    const watch = watchMemory(child, reason => { invalid = reason; stop(); });
+    const timer = setTimeout(() => { timedOut = true; stop(); }, LIMIT_MS);
+    const collect = chunk => { if (output.length < 4 * 2 ** 20) output += chunk; };
+    child.stdout.on('data', collect); child.stderr.on('data', collect);
+    child.on('error', error => { invalid = 'SPAWN_ERROR'; output += String(error); });
+    child.on('close', (status, signal) => { clearTimeout(timer); watch.stop(); resolve({ label, status, signal, timedOut, invalid, output }); });
   });
 }
 const FATAL = /SyntaxError|ReferenceError|MUTANT_ANCHOR_DRIFT/;
 function judge(mutation, result) {
   if (result.timedOut) return 'TIMEOUT';
+  if (result.invalid || result.signal || result.status === 97 || /MEMHOG|out of memory|testTimeoutFailure|cancelledByParent/.test(result.output)) return 'INVALID';
   const applied = result.output.includes('MUTANT_APPLIED ' + mutation.name);
   const failed = [...result.output.matchAll(/^\s*✖ (.+?) \(/gm)].map(m => m[1]);
   if (!applied || FATAL.test(result.output) || result.status !== 1) return 'NOT_KILLED';
@@ -157,9 +171,9 @@ async function matrix(label, mutations, patternsOf) {
   const controls = new Map();
   for (const mutation of mutations) {
     const key = patternsOf(mutation).join('|');
-    if (!controls.has(key)) controls.set(key, run(patternsOf(mutation), null, 'control'));
+    if (!controls.has(key)) controls.set(key, patternsOf(mutation));
   }
-  const settled = new Map(await Promise.all([...controls].map(async ([key, promise]) => [key, await promise])));
+  const settled = new Map(await pool([...controls], async ([key, patterns]) => [key, await run(patterns, null, 'control')]));
   const rows = await pool(mutations, async mutation => {
     const result = await run(patternsOf(mutation), mutation, mutation.name);
     const verdict = judge(mutation, result);

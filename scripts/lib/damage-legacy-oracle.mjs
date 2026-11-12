@@ -4,12 +4,14 @@
 // Line numbers: Legacy 00018f7 (this snapshot; Damage.js is byte-identical in b6ee6af5, Entity.js is 16 lines longer here), Native 9d3cf713,
 // PACKETVER 20211103 (Native src/config/packets.hpp:16).
 //   ATTACK_ACT from Native src/map/clif.cpp:5244 clif_damage -> :5276 PACKET_ZC_NOTIFY_ACT, header 0x8c8 (src/map/packets.hpp:1412-1426)
+//     -> Legacy Network/PacketStructure.js:10924-10936 NOTIFY_ACT3 (damage :10930, count :10932, action :10933, leftDamage :10934)
 //     -> Legacy Network/PacketRegister.js:651 `0x8c8: PACKET.ZC.NOTIFY_ACT3` (:41 0x8a NOTIFY_ACT and :428 0x2e1 NOTIFY_ACT2 are the older headers;
 //     all three are hooked to the same handler) -> Engine/MapEngine/Entity.js:3018-3020 hookPacket -> onEntityAction (:590):
 //     `case 10: type = Damage.TYPE.CRIT` (:737-738), `Damage.add(pkt.damage, target, Renderer.tick + pkt.attackMT, srcWeapon, type)` (:741),
 //     `target = pkt.damage ? dstEntity : srcEntity` (:716), `case 13: type = Damage.TYPE.CRIT` (:754-755),
 //     running totals `Damage.TYPE.COMBO` (:773, :782), final totals `Damage.TYPE.COMBO | Damage.TYPE.COMBO_FINAL` (:789, :797).
 //   ATTACK_ACT from Native src/map/clif.cpp:6059 clif_skill_damage -> :6063 PACKET_ZC_NOTIFY_SKILL, header 0x1de (src/map/packets_struct.hpp:4657-4671)
+//     -> Legacy Network/PacketStructure.js:7130-7142 NOTIFY_SKILL2 (damage :7137, count :7139, action :7140)
 //     -> Legacy Network/PacketRegister.js:262 `0x1de: PACKET.ZC.NOTIFY_SKILL2` (:130 0x114 NOTIFY_SKILL is the older header)
 //     -> Engine/MapEngine/Entity.js:3035-3037 hookPacket -> onEntityUseSkillToAttack (:1547), `if (pkt.damage && target && ...)` (:1673): blue single hit
 //     `Damage.TYPE.COMBO_B | (i + 1 === pkt.count ? Damage.TYPE.COMBO_FINAL : 0)` (:1686-1693), plain `Damage.add(pkt.damage / pkt.count, target, startTick, srcWeapon)` (:1696),
