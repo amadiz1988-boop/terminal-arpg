@@ -12,10 +12,23 @@ const repo = fileURLToPath(new URL('../../', import.meta.url));
 const script = join(repo, 'scripts/build-odin-a0v3-private-asset-record.mjs');
 const sourceFile = join(repo, 'docs/project-control/odin-a0v3-private-assets.source.json');
 const PENDING = 'Central review and real-device acceptance pending; deployment not authorized';
-type Json = Record<string, any>;
-const tracked = () => JSON.parse(readFileSync(sourceFile, 'utf8')) as Json;
+// Only the fields these cases edit or read; the generator sees the whole manifest.
+interface Source {
+  schema: string;
+  deployment?: {authorized?: unknown; decision?: unknown};
+  dep2: {
+    runtimeRoot: string; rootRel: string; rootUrl: string; sha256: string; fileSetSha256: string; addedSetSha256: string;
+    fileCount: number; totalBytes: number; objectCount: number;
+    root: {path: string; sha256: string; decodedSha256: string; bytes: number; decodedBytes: number};
+    legacy: {allBytesEqual: boolean}; boundsVerification: {testedActSprPairs: number};
+  };
+  boundsEvidence: {rootRel: string; sha256: string; checkedPairs: number; passedPairs: number; rejectCount: number; skippedPairCount: number; skippedLayersTotal: number};
+}
+interface Built {notDeployed: boolean; deployable: boolean; blockers: string[]; rootUrl: string; authorization?: {decision: string}}
+type Edit = (source: Source) => void;
+const tracked = () => JSON.parse(readFileSync(sourceFile, 'utf8')) as Source;
 
-function generate(edit: (source: Json) => void) {
+function generate(edit: Edit) {
   const base = process.env.G211_TEST_TMP_ROOT || join(tmpdir(), 'odin-a0v3-authorization-tests');
   mkdirSync(base, {recursive: true});
   const dir = mkdtempSync(join(base, 'case-'));
@@ -28,14 +41,14 @@ function generate(edit: (source: Json) => void) {
     delete env.NODE_TEST_CONTEXT;
     const result = spawnSync(process.execPath, ['--max-old-space-size=128', script, '--execute', '--source', input, '--out', out],
       {cwd: repo, encoding: 'utf8', windowsHide: true, timeout: 10_000, maxBuffer: 128 * 1024, env});
-    const record = result.status === 0 ? JSON.parse(readFileSync(out, 'utf8')) as Json : null;
-    return {result, record, stdout: result.status === 0 ? JSON.parse(result.stdout) as Json : null};
+    const record = result.status === 0 ? JSON.parse(readFileSync(out, 'utf8')) as Built : null;
+    return {result, record, stdout: result.status === 0 ? JSON.parse(result.stdout) as {deployable: boolean} : null};
   } finally { rmSync(dir, {recursive: true, force: true}); }
 }
 
 describe('a0v3 record deployment authorization', () => {
   it('the tracked source manifest carries the ruling and regenerates an authorized record', () => {
-    const decision = tracked().deployment.decision;
+    const decision = tracked().deployment?.decision;
     expect(decision).toMatch(/2026-11-12/);
     const {result, record, stdout} = generate(() => {});
     expect(result.status, result.stderr).toBe(0);
@@ -44,12 +57,12 @@ describe('a0v3 record deployment authorization', () => {
     expect(stdout!.deployable).toBe(true);
   }, 30_000);
 
-  const unauthorized: Array<[string, (source: Json) => void]> = [
+  const unauthorized: Array<[string, Edit]> = [
     ['no deployment block (what an evidence re-import writes)', source => { delete source.deployment; }],
-    ['authorized:false', source => { source.deployment.authorized = false; }],
+    ['authorized:false', source => { source.deployment = {...source.deployment, authorized: false}; }],
     ['authorized:false without a decision', source => { source.deployment = {authorized: false}; }],
-    ['authorized:1 is not true', source => { source.deployment.authorized = 1; }],
-    ['authorized:"true" is not true', source => { source.deployment.authorized = 'true'; }],
+    ['authorized:1 is not true', source => { source.deployment = {...source.deployment, authorized: 1}; }],
+    ['authorized:"true" is not true', source => { source.deployment = {...source.deployment, authorized: 'true'}; }],
   ];
   for (const [name, edit] of unauthorized) it(`stays unauthorized: ${name}`, () => {
     const {result, record, stdout} = generate(edit);
@@ -71,7 +84,7 @@ describe('a0v3 record deployment authorization', () => {
 // so the case only fails closed while that one check exists.
 describe('a0v3 record generator fails closed on each inconsistent source field', () => {
   const hex = (char: string) => char.repeat(64);
-  const rows: Array<[string, (source: Json) => void, RegExp]> = [
+  const rows: Array<[string, Edit, RegExp]> = [
     ['source schema', s => { s.schema = 'odin-a0v3-private-assets-source/2'; }, /SOURCE_SCHEMA_MISMATCH/],
     ['runtime root', s => { s.dep2.runtimeRoot = 'ro/client/other'; s.dep2.rootUrl = '/ro/client/other/' + s.dep2.rootRel; }, /ERR_ASSERTION/],
     ['root name shape', s => {
@@ -87,10 +100,16 @@ describe('a0v3 record generator fails closed on each inconsistent source field',
     ['added set sha', s => { s.dep2.addedSetSha256 = hex('z'); }, /ERR_ASSERTION/],
     ['bounds evidence sha', s => { s.boundsEvidence.sha256 = hex('z'); }, /ERR_ASSERTION/],
     ['root content sha shape', s => { s.dep2.root.decodedSha256 = s.dep2.root.decodedSha256.slice(0, 16) + 'z'.repeat(48); }, /ERR_ASSERTION/],
-    ...([[s => s.dep2, 'fileCount'], [s => s.dep2, 'totalBytes'], [s => s.dep2, 'objectCount'], [s => s.dep2.root, 'bytes'], [s => s.dep2.root, 'decodedBytes'],
-      [s => s.boundsEvidence, 'checkedPairs'], [s => s.boundsEvidence, 'passedPairs'], [s => s.boundsEvidence, 'rejectCount'],
-      [s => s.boundsEvidence, 'skippedPairCount'], [s => s.boundsEvidence, 'skippedLayersTotal']] as Array<[(s: Json) => Json, string]>)
-      .map(([owner, key]): [string, (source: Json) => void, RegExp] => [`negative ${key}`, s => { owner(s)[key] = -1; }, /INVALID_METADATA_COUNT/]),
+    ['negative fileCount', s => { s.dep2.fileCount = -1; }, /INVALID_METADATA_COUNT/],
+    ['negative totalBytes', s => { s.dep2.totalBytes = -1; }, /INVALID_METADATA_COUNT/],
+    ['negative objectCount', s => { s.dep2.objectCount = -1; }, /INVALID_METADATA_COUNT/],
+    ['negative root.bytes', s => { s.dep2.root.bytes = -1; }, /INVALID_METADATA_COUNT/],
+    ['negative root.decodedBytes', s => { s.dep2.root.decodedBytes = -1; }, /INVALID_METADATA_COUNT/],
+    ['negative checkedPairs', s => { s.boundsEvidence.checkedPairs = -1; }, /INVALID_METADATA_COUNT/],
+    ['negative passedPairs', s => { s.boundsEvidence.passedPairs = -1; }, /INVALID_METADATA_COUNT/],
+    ['negative rejectCount', s => { s.boundsEvidence.rejectCount = -1; }, /INVALID_METADATA_COUNT/],
+    ['negative skippedPairCount', s => { s.boundsEvidence.skippedPairCount = -1; }, /INVALID_METADATA_COUNT/],
+    ['negative skippedLayersTotal', s => { s.boundsEvidence.skippedLayersTotal = -1; }, /INVALID_METADATA_COUNT/],
     ['fractional count', s => { s.dep2.objectCount = 1.5; }, /INVALID_METADATA_COUNT/],
     ['file count sum', s => { s.dep2.fileCount += 1; }, /ERR_ASSERTION/],
     ['byte total sum', s => { s.dep2.totalBytes += 1; }, /ERR_ASSERTION/],
