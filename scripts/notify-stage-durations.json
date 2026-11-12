@@ -193,7 +193,9 @@
     "node scripts/test-world-tree-teleport-intent.mjs": 0.122,
     "npm run test:card-synthesis": 2.393,
     "npm run test:g211-async-q": 4.795,
-    "npm run test:g211-tt": 49.14
+    "npm run test:g211-tt": 49.14,
+    "node scripts/test-admin-character-lifecycle-mutations.mjs (+199 files)": 1575.899,
+    "node scripts/test-admin-game-cli-mutations.mjs (+198 files)": 1575.897
   },
   "samples": {
     "node scripts/check-dashboard-syntax.mjs": 6,

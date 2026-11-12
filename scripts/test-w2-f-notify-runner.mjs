@@ -101,6 +101,13 @@ test('Odin skill effect wiring test has both scheduling and explicit registratio
   assert.equal(registry.added.filter(arg => arg === file).length, 1);
 });
 
+test('Odin skill effect page-frame test has both scheduling and explicit registration', () => {
+  const registry = readNotifyRegistry();
+  const file = 'scripts/test-g211-skillfx-browser.mjs';
+  assert.equal(stages.flat().filter(arg => arg === file).length, 1);
+  assert.equal(registry.added.filter(arg => arg === file).length, 1);
+});
+
 test('Odin state cue data-layer test has both scheduling and explicit registration', () => {
   const registry = readNotifyRegistry();
   const file = 'scripts/test-g211-odin-state-cues.mjs';

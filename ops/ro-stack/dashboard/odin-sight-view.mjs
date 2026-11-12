@@ -76,11 +76,12 @@ export function createOdinSightView({monsterOf, imageOf, makeCanvas = defaultCan
   // Skill events already applied by the store, seen once (M52: the table runs when the event object changes, not per frame).
   const castSeen = new Map(), useSeen = new Map(), gndSeen = new Map(), unitSeen = new Map();
   const deadIds = [];
-  let unitGen = 0;
+  let unitGen = 0, holdSkills = true;
 
   function forget() {
     motions.clear(); born.clear(); slotOf.clear(); posed.clear(); stills.clear();
     castSeen.clear(); useSeen.clear(); gndSeen.clear(); unitSeen.clear(); deadIds.length = 0;
+    holdSkills = true;
     slots.length = 0; present = null;
   }
   function entityContext(view, id) {
@@ -119,6 +120,9 @@ export function createOdinSightView({monsterOf, imageOf, makeCanvas = defaultCan
     let calls = 0;
     for (let i = 0; i < list.length; i++) calls += placeCue(list[i], eye, t, tokens);
     return calls;
+  }
+  function note(map, id, event) {
+    map.set(id, event && event.e ? event : null);
   }
   function watch(map, id, event, view, eye, t) {
     const next = event && event.e ? event : null;
@@ -389,16 +393,27 @@ export function createOdinSightView({monsterOf, imageOf, makeCanvas = defaultCan
     reset: forget,
     // S16-B: what the state book holds (tinted frames, poses and stops taken): all 0 once the eye closed.
     // Sight events the store already applied (cast / use / gnd / unit). Called once a frame; skillCues runs only when the event object changes.
+    // Legacy plays cast/use/ground when the packet arrives (Entity.js onEntityCastSkill / onEntityUseSkill / Skill.js:142), not when the
+    // screen opens onto a store that already holds them. The first present after open or forget only records those three.
+    // A skill unit is created when it enters view (Entity.js:1284 spamSkillZone for TYPE_UNIT), including that first present.
     presentSkillSight(view, eye, t) {
       if (!view || !eye || typeof eye.effect !== 'function') return 0; askSkillTables();
       if (!globalThis.roOdinSkillTables) return 0;
       let calls = 0;
+      const holding = holdSkills;
+      if (holding) holdSkills = false;
       const entities = view.entities;
       if (entities) for (let i = 0; i < entities.length; i++) {
         const row = entities[i];
-        calls += watch(castSeen, row.id, row.cast, view, eye, t);
-        calls += watch(useSeen, row.id, row.use, view, eye, t);
-        calls += watch(gndSeen, row.id, row.gnd, view, eye, t);
+        if (holding) {
+          note(castSeen, row.id, row.cast);
+          note(useSeen, row.id, row.use);
+          note(gndSeen, row.id, row.gnd);
+        } else {
+          calls += watch(castSeen, row.id, row.cast, view, eye, t);
+          calls += watch(useSeen, row.id, row.use, view, eye, t);
+          calls += watch(gndSeen, row.id, row.gnd, view, eye, t);
+        }
       }
       unitGen++;
       const units = view.units;
