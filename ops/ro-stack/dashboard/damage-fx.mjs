@@ -6,8 +6,11 @@ const WHITE = [1, 1, 1]; // Renderer/Effects/Damage.js:416-420
 const YELLOW = [.9, .9, .15]; // Renderer/Effects/Damage.js:363-373
 const RED = [1, 0, 0]; // Renderer/Effects/Damage.js:339-341,358-362
 const GREEN = [0, 1, 0]; // Renderer/Effects/Damage.js:353-357
-const CRIT_BG = { asset: 'critical-bg.png', scale: .6, offset: [0, -6], color: [.66, .66, .66] }; // Damage.js:375-385
+// msg.spr #3 as extracted: Damage.js:378,382 draws the frame itself and multiplies by .66 when it renders. critical-bg.png is that
+// frame already multiplied (record transform RGBx.66), so it would be darkened twice here; it stays for the settings reference only.
+const CRIT_BG = { asset: 'msg-3.png', scale: .6, offset: [0, -6], color: [.66, .66, .66] }; // Damage.js:375-385
 const BLUE_BG = { ...CRIT_BG, asset: 'bluemsg-3.png' }; // Renderer/Effects/Damage.js:403-413
+const MISS_SPRITE = 'msg-0.png'; // Damage.js:72,423-430: msg.spr #0 at its own size instead of digits, tinted like any number
 // Camera.js:122,275,539 rotateX(230 deg) + SpriteRenderer.vs Project(): view up = z*-cos(230) + y*-sin(230).
 const CAMERA_UP_Z = -Math.cos(230 * Math.PI / 180), CAMERA_UP_Y = -Math.sin(230 * Math.PI / 180);
 // SpriteRenderer.js:88-89 size/175*xSize(5) = size/35 cells; at PLAN F44's 1 cell = 35 px, texture px * effect scale = CSS px.
@@ -44,6 +47,7 @@ export function damageFx(effect, elapsedMs) {
     visible: elapsedMs >= 0 && elapsedMs <= duration && !(title && !final && p > .15), // Damage.js:548-553,577-579
     color: type === 'heal' ? [...GREEN] : enemy ? [...RED] : type === 'critical' || type === 'combo' ? [...YELLOW] : [...WHITE],
     background: bg ? { ...bg, offset: [...bg.offset], color: [...bg.color] } : null,
+    sprite: type === 'miss' ? MISS_SPRITE : null, // LUCKY is an attachment (msg.act, Entity.js:819-828): still text until it is extracted
   };
 }
 
