@@ -173,6 +173,14 @@ describe('record authorization supplies the build-time root URL', () => {
       expect(sealed.status, sealed.stdout + sealed.stderr).toBe(installed ? 0 : 1);
       if (!installed) expect(sealed.stderr).toContain('APPEARANCE_ROOT_PRELOAD_DROPPED');
     }, 60_000);
+  it('refuses --write together with --check before doing either', () => {
+    const {repo} = source();
+    const before = readFileSync(join(repo, PAGE), 'utf8');
+    const result = cli('--repo-root', repo, '--dashboard-dir', join(repo, 'ops/ro-stack/dashboard'), '--write', '--check');
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain('Use --write or --check, not both');
+    expect(readFileSync(join(repo, PAGE), 'utf8')).toBe(before);
+  }, 60_000);
   it('importing the generator as a module runs no command', () => {
     const env: NodeJS.ProcessEnv = {...process.env};
     delete env.NODE_TEST_CONTEXT;
