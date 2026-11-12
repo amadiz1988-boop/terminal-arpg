@@ -93,7 +93,8 @@ test('eye bridge behavior: real scene projection, shard clipping, resize and lif
   view.onCue({ kind: 'hit', entity: 20, damage: 0, t: p.options.now(), facts: { s: 20, t: 10, tk: 'pc' } });
   view.render(p.options.now());
   assert.equal(layer.children.length, 1);
-  assert.equal(layer.children[0].textContent, 'MISS');
+  assert.equal(layer.children[0].dataset.damageText, 'MISS');
+  assert.equal(layer.children[0].children[0].children[0].src, '/ro/client/damage/msg-0.png'); // G1: the msg.spr #0 frame, Damage.js:423-430
   assert.equal(layer.children[0].style.left, `${field.win.x + 36}px`);
   // Feet at ground 12 px/cell (+24), MISS z=3.5 lifted at 35 px/cell through the 230 deg camera (3.5*35*.64279).
   assert.ok(Math.abs(parseFloat(layer.children[0].style.top) - (field.win.y + 24 - 78.7415)) < .01, layer.children[0].style.top);

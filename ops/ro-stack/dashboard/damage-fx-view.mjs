@@ -4,7 +4,8 @@ export { damageFx } from './damage-fx.mjs';
 const DAMAGE_ROOT = '/ro/client/damage';
 const DIGIT_PADDING = 2; // Renderer/Effects/Damage.js:308,436 (PADDING after every digit)
 const DIGIT_HEIGHT = 13; // tallest runtime number-N.png; text stands in for a failed digit at the same height
-const SCALED_TEXT_HEIGHT = 26; // INFERENCE: msg #0/#4/#5 are not extracted yet (S9); MISS/LUCKY text is 13 px after their .5 scale
+const SCALED_TEXT_HEIGHT = 26; // text standing in for a msg frame (LUCKY always, MISS when msg-0.png fails): 13 px after the .5 scale
+const missingFrame = file => file.replace(/-(\d+)\.png$/, ':$1'); // 'msg-0.png' -> 'msg:0', the frame a text fallback stands in for
 const PANEL_DEFAULT_SCALE = 500; // Server/DB default damageFloatScale: the untouched preference shows RBL size 1:1
 const PANEL_ORIGIN = damageFxScreenOffset([0, 0, 2]); // Damage.js:615 damage starts at z=2: the panel position is its start
 
@@ -41,7 +42,8 @@ function panelBox(node, background) {
 
 // Original digit masks and backdrop at texture px; every size comes from the node's transform. changed() re-sizes.
 // track (optional) collects what the decoder already knows, like Damage.js:196-247 sizing its canvases from the frame:
-// track.digits[i] = [w, h], track.bg = [w, h], track.text = { text, size } once a missing frame falls back to text.
+// track.digits[i] = [w, h] (digits, or the one msg frame of a MISS), track.gap = px after each of them, track.bg = [w, h],
+// track.text = { text, size } once a missing frame falls back to text.
 export function mountDamageFxGlyphs(document, node, effect, changed, track = null) {
   const frame = damageFx(effect, 0);
   const fallback = (text, missing, fontSize = DIGIT_HEIGHT) => {
@@ -53,29 +55,32 @@ export function mountDamageFxGlyphs(document, node, effect, changed, track = nul
   };
   node.style.color = `rgb(${frame.color.map(c => c * 255).join(',')})`;
   node.style.isolation = 'isolate'; node.style.minWidth = '0'; node.style.padding = '0'; node.style.gap = '0'; node.style.lineHeight = '1';
-  const blueBackdrop = effect.type === 'blueCombo' && frame.background;
-  if (!/^\d+$/.test(effect.text) || blueBackdrop) {
-    if (blueBackdrop) fallback(effect.text, 'bluemsg:3');
-    else fallback(effect.text, effect.type === 'miss' ? 'msg:0' : 'msg:4,5', SCALED_TEXT_HEIGHT);
+  // Damage.js:423-430: a MISS is one msg.spr frame where the digits would be, under the same colour. LUCKY has no frame yet.
+  const sprite = frame.sprite;
+  if (!sprite && !/^\d+$/.test(effect.text)) {
+    fallback(effect.text, 'msg:4,5', SCALED_TEXT_HEIGHT);
     return null;
   }
   node.textContent = '';
   node.style.fontSize = `${DIGIT_HEIGHT}px`;
   node.style.display = 'inline-flex'; node.style.alignItems = 'center';
-  if (track) { track.digits = Array(effect.text.length).fill(null); track.text = null; }
-  for (const [index, digit] of [...effect.text].entries()) {
+  const glyphs = sprite ? [sprite] : [...effect.text]; // the one msg frame, or one frame per digit
+  const gap = sprite ? 0 : DIGIT_PADDING; // Damage.js:427 takes the msg frame as it is; :438 pads after every digit
+  if (track) { track.digits = Array(glyphs.length).fill(null); track.gap = gap; track.text = null; }
+  for (const [index, glyph] of glyphs.entries()) {
     const mask = document.createElement('span'), image = document.createElement('img');
-    const src = `${DAMAGE_ROOT}/number-${digit}.png`;
-    mask.style.cssText = `display:inline-block;flex:none;margin-right:${DIGIT_PADDING}px;font-size:0;background:currentColor;mask:url("${src}") center/100% 100% no-repeat`;
+    const file = sprite ?? `number-${glyph}.png`, src = `${DAMAGE_ROOT}/${file}`;
+    mask.style.cssText = `display:inline-block;flex:none;margin-right:${gap}px;font-size:0;background:currentColor;mask:url("${src}") center/100% 100% no-repeat`;
     image.src = src; image.alt = ''; image.style.cssText = 'display:block;mix-blend-mode:multiply'; // Damage.js:348-367 tints by multiplying, keeping dark pixels
     image.onload = () => { if (track?.digits) track.digits[index] = [image.naturalWidth, image.naturalHeight]; changed(); };
-    image.onerror = () => fallback(effect.text, `number:${digit}`);
+    image.onerror = () => fallback(effect.text, missingFrame(file), sprite ? SCALED_TEXT_HEIGHT : DIGIT_HEIGHT);
     mask.append(image); node.append(mask);
   }
   if (!frame.background) return null;
   const bg = document.createElement('img');
   bg.src = `${DAMAGE_ROOT}/${frame.background.asset}`; bg.alt = '';
-  bg.style.cssText = 'position:absolute;left:50%;top:50%;z-index:-1;filter:brightness(.66);max-width:none';
+  // Damage.js:378,406: the backdrop frame is drawn under a grey multiplier. The frame is untinted, so this is the only darkening.
+  bg.style.cssText = `position:absolute;left:50%;top:50%;z-index:-1;filter:brightness(${frame.background.color[0]});max-width:none`;
   bg.onload = () => {
     bg.style.width = `${bg.naturalWidth * frame.background.scale}px`;
     bg.style.height = `${bg.naturalHeight * frame.background.scale}px`;
@@ -84,7 +89,7 @@ export function mountDamageFxGlyphs(document, node, effect, changed, track = nul
     if (track) track.bg = [bg.naturalWidth * frame.background.scale, bg.naturalHeight * frame.background.scale];
     changed();
   };
-  bg.onerror = () => fallback(effect.text, 'msg:3');
+  bg.onerror = () => fallback(effect.text, missingFrame(frame.background.asset));
   bg.style.transform = backgroundTransform(frame.background, frame.scale);
   node.append(bg);
   return { image: bg, offset: frame.background.offset };
@@ -255,7 +260,7 @@ export function createDamageFxView({ document, now, requestFrame, logLayer, eyeL
       const size = textSizeOf(item);
       w = measureText(track.text.text, fontOf(item, size), size); h = size;
     } else {
-      for (const size of track.digits ?? []) { w += (size?.[0] ?? 0) + DIGIT_PADDING; h = Math.max(h, size?.[1] ?? 0); }
+      for (const size of track.digits ?? []) { w += (size?.[0] ?? 0) + track.gap; h = Math.max(h, size?.[1] ?? 0); }
     }
     const box = item.box ??= { w: 0, h: 0, pad: 0 }; // updated in place: re-measuring a dirty number allocates nothing
     box.w = Math.max(w, track.bg?.[0] ?? 0); box.h = Math.max(h, track.bg?.[1] ?? 0); box.pad = background ? Math.abs(background.offset[1]) : 0;
