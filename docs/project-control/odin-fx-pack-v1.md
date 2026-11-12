@@ -20,12 +20,13 @@ FX 必須明確指定 `--stage`；damage 舊入口未指定 stage 時仍輸出�
 
 ## 表格與範圍
 
-- 固定 roBrowserLegacy `b6ee6af55cf9` 原始檔位於 `scripts/fixtures/rbl-fx-b6ee6af5/`；`SOURCE.json` 記 Git blob hash，載入先驗每份原始位元組；`.gitattributes` 對此資料目錄保留原始 CP949／CRLF，不做換行正規化。
-- 只移除 import、轉換 export，再評估原廠 SkillConst/JobConst/SkillEffect/EffectTable 初始化；import 用 symbolic Proxy，禁止呼叫，不執行 renderer/FUNC。
+- 固定 roBrowserLegacy `00018f7458da` 原始檔位於 `scripts/fixtures/rbl-fx-00018f7/`（G6 裁定 2026-11-12：對照版一律 00018f7，原 `b6ee6af55cf9` 釘版移除）；`SOURCE.json` 記 Git blob hash，載入先驗每份原始位元組；`.gitattributes` 對此資料目錄保留原始 CP949／CRLF，不做換行正規化。
+- 只移除 import、轉換 export，再評估原廠 SkillConst/JobConst/SkillEffect/EffectTable 初始化。00018f7 的 EffectTable.js:40-51 從 `DB/Effects/EndureEffect.js`、`SoulStrikeEffect.js`、`ArrowShowerEffects.js` 取列，這三檔再讀 `Renderer/Effects/EffectPrimSim.js`、`EndureSim.js`、`SoulStrikeSim.js` 的數值，所以這六檔也在釘版內並照原樣評估；釘版內只當文字用的 FUNC 來源（Songs／LPEffect／SpiderWeb／PropertyGround／MagicRing）與釘版外的 import 一律是 symbolic Proxy，禁止呼叫，不執行 renderer/FUNC。載入器不認得的 import／export 寫法直接失敗。
 - 核准 seed 清單為 `scripts/fixtures/odin-fx-scope.json`；來源專案 348 技能＋286 怪物技能。額外收 EF_HIT1、EF_HIT2、EF_GUARD、弓箭。
 - 設計量測的 334 個 seed 不等同 334 份已實作效果。實際評估 SkillEffect 為 331；舊文字量測另收註解 22、131 及變數 `srcAID`。保留核准清單，不擅改範圍。
 - union 額外效果後 335 個 requested ID；291 個有 EffectTable 定義，44 個列 `undefinedEffects`，不補造 row。這與素材 `missing` 分開。（S9 當時的數字；現況見下一條。）
-- G3（G8L-211 盤點）：`effectIds` 再收 15 個事件特效——屬性詠唱光環 54～59／454、升級 371／158、傳送 6／34／61、自己死亡 372、自然回復 331、MVP 68；核准清單 358 個，閉包 315 個有定義、44 個 `undefinedEffects`。這 15 個 id 的列在 `b6ee6af55cf9` 與 `00018f7` 兩版逐列相同（`scripts/test-g211-odin-fx-g3.mjs` 對 00018f7 真模組比對）。
+- G3（G8L-211 盤點）：`effectIds` 再收 15 個事件特效——屬性詠唱光環 54～59／454、升級 371／158、傳送 6／34／61、自己死亡 372、自然回復 331、MVP 68；核准清單 358 個，閉包 315 個有定義、44 個 `undefinedEffects`（釘版仍是 `b6ee6af55cf9` 時的數字）。
+- 釘版換到 00018f7 後：SkillEffect.js 的技能閉包多出 0（:100 等）、26（:119）、31（:132）、`stonecurse_sound`（:125）、`ef_arrow_shower_target`（:173），`ef_arrow_shower_projectile` 不再是 EffectTable 的列而移出清單；核准清單 362 個，閉包 318 個有定義、44 個 `undefinedEffects`。`scripts/test-g211-odin-fx-g3.mjs` 把 00018f7 的 EffectTable.js 當真模組載入，對兩份產生物逐 id 全表比對。
 - G3 另加 `sounds`：EffectTable 沒有列、由 `Renderer/Entity/EntityState.js` `Sound.playPosition` 直接播的 8 個狀態音（`data/wav/_stun.wav` 等）。產生器以 `sound:<檔名>` 為 ref 收進同一份 record；瀏覽器端仍由 `odin-fx-data.generated.js` 的 `assets` 查到網址。
 - `ops/ro-stack/dashboard/effect-table.generated.mjs` 輸出 `ODIN_EFFECT_TABLE`，只含核准閉包。FUNC 為 `{rblFunction: source}`／`{rblSymbol: name}` 描述，不是可執行引擎。
 - FUNC 素材依 TypeScript AST 靜態收集 literal、PropertyGround/MagicRing textureName、Songs 有界隨機名稱等固定來源依賴。不是一般 JavaScript interpreter；升級上游時須重新核對閉包、補案例，不能把此資料包當完整 renderer。
@@ -49,7 +50,7 @@ FX 必須明確指定 `--stage`；damage 舊入口未指定 stage 時仍輸出�
 
 record 位於本目錄，列各檔 path/bytes/sha256/grf/sourceGrfPath；FX 另含 sourceBytes/sourceSha256/refs。damage 的 source hash 見 `public/ro/client/damage/provenance.json`，record 綁其 hash。damage manifest 保留原數字／critical-bg／lens／hit sound 的 key、RGBA、hash，追加 msg/bluemsg 所有格，不移除舊語意。
 
-本版 FX 843 檔／66,866,987 bytes（S9 769 → S16-B 789 → G3 843，每次只新增），damage 36 檔／40,353 bytes（既有 24＋新增 12）。這是 record 中的私有產物總量，不含 tracked metadata，不是完整部署候選。DEP-2 需另走正式私有素材發布及部署授權；本 PR 不發布 release、不複製正式目錄。
+本版 FX 842 檔／66,832,388 bytes（S9 769 → S16-B 789 → G3 843，每次只新增；釘版 00018f7 後 842：17 號改成 PRIM 列，`data/texture/effect/대폭발.tga` 不再被收集器認得的欄位引用），damage 36 檔／40,353 bytes（既有 24＋新增 12）。這是 record 中的私有產物總量，不含 tracked metadata，不是完整部署候選。DEP-2 需另走正式私有素材發布及部署授權；本 PR 不發布 release、不複製正式目錄。
 
 確實缺四檔（record 列完整 refs，排序穩定）：
 

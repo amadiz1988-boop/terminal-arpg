@@ -1,7 +1,8 @@
 {
  "source": "g211-odin-fx-plan/scripts/skill-fx-closure.mjs; approved project348PlusMobSkills scope",
- "note": "The measured seed set includes comment references 22/131 and variable srcAID. Retained as approved scope; srcAID has no EffectTable definition. G3 (G8L-211 gap audit) adds event effects the eye is wired or about to be wired for: element cast rings 54-59/454, level up 371/158, warp 6/34/61, own death 372, natural recovery 331, MVP 68.",
+ "note": "The measured seed set includes comment references 22/131 and variable srcAID. Retained as approved scope; srcAID has no EffectTable definition. G3 (G8L-211 gap audit) adds event effects the eye is wired or about to be wired for: element cast rings 54-59/454, level up 371/158, warp 6/34/61, own death 372, natural recovery 331, MVP 68. Pin 00018f7 (G6 ruling 11/12): the skill closure there reaches 0 (hit, :100 and others), 26 (cold bolt), 31 (fire bolt), stonecurse_sound and ef_arrow_shower_target (DB/Skills/SkillEffect.js:119,125,132,173), and ef_arrow_shower_projectile is no longer a row of EffectTable.js, so it left the list.",
  "effectIds": [
+  "0",
   "1",
   "10",
   "100",
@@ -125,6 +126,7 @@
   "256",
   "257",
   "258",
+  "26",
   "261",
   "262",
   "263",
@@ -186,6 +188,7 @@
   "302",
   "308",
   "309",
+  "31",
   "310",
   "311",
   "312",
@@ -339,7 +342,7 @@
   "99",
   "ef_anklesnare",
   "ef_arrow_projectile",
-  "ef_arrow_shower_projectile",
+  "ef_arrow_shower_target",
   "ef_bs_adrenaline2",
   "ef_coldbolt",
   "ef_firebolt",
@@ -359,6 +362,7 @@
   "quake_magnum",
   "spear_hit_sound",
   "srcAID",
+  "stonecurse_sound",
   "white_pulse"
  ],
  "sounds": [

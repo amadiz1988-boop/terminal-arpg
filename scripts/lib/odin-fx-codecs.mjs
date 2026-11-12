@@ -1,4 +1,4 @@
-// STR layout and BMP color key follow roBrowserLegacy b6ee6af5 Loaders/Str.js / Utils/Texture.js.
+// STR layout and BMP color key follow roBrowserLegacy 00018f7 Loaders/Str.js / Utils/Texture.js.
 import { decodeFileName } from './rbl-sound-tables.mjs';
 
 export function decodeStr(bytes, texturePath = '') {

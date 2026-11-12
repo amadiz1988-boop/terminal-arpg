@@ -17,8 +17,10 @@ import { assertBalanced, image, mountFx, realData, settled, strFixture } from '.
 import { attachOdinApp } from './lib/odin-fx-app-fixture.mjs';
 import { lane } from './lib/odin-state-lane.mjs';
 import { buildPack, collectRequests, sha256 } from './lib/odin-fx-pack.mjs';
+import { buildEffectTables } from './lib/rbl-effect-tables.mjs';
 import { generate, loadScopeSounds, loadSelectedTable } from './generate-odin-fx-pack.mjs';
 import { generate as generateData } from './generate-odin-fx-data.mjs';
+import { ODIN_EFFECT_TABLE } from '../ops/ro-stack/dashboard/effect-table.generated.mjs';
 
 const read = path => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'));
 const record = read('../docs/project-control/odin-fx-v1-private-assets.json');
@@ -113,7 +115,7 @@ async function loadLegacyTable() {
       if (url.startsWith(stubUrl)) {
         const specifier = url.slice(stubUrl.length), text = readFileSync(`${src}/${specifier}`, 'latin1');
         const names = unique([...text.matchAll(/^export\s+(?:async\s+)?(?:const|let|var|function\*?|class)\s+([A-Za-z_$][\w$]*)/gm)].map(match => match[1]));
-        const stub = `const stub = name => new Proxy(function () {}, { get: (_, key) => stub(name + '.' + String(key)),
+        const stub = `const stub = name => new Proxy(function () {}, { get: (_, key) => key === Symbol.for('odin-g3-legacy-stub') ? name : stub(name + '.' + String(key)),
           apply() { throw new Error('Legacy table initialisation called ' + name); }, construct() { throw new Error('Legacy table initialisation built ' + name); } });`;
         return { format: 'module', shortCircuit: true, source: `${stub}\nexport default stub(${JSON.stringify(specifier)});\n${names.map(name => `export const ${name} = stub(${JSON.stringify(name)});`).join('\n')}` };
       }
@@ -122,6 +124,28 @@ async function loadLegacyTable() {
     },
   });
   return (await import(pathToFileURL(`${src}/DB/Effects/EffectTable.js`).href)).default;
+}
+let legacyTable;
+const legacy = () => legacyTable ??= loadLegacyTable();
+// The real module's rows as plain data, written the way the generated table writes them: a function is its source, a stand-in is the
+// name EffectTable.js imports it under, a file name is CP949 (the source was read as latin1).
+function legacyPlain(table, source) {
+  const locals = new Map(), korean = new TextDecoder('euc-kr'), stubKey = Symbol.for('odin-g3-legacy-stub');
+  for (const [, clause, from] of source.matchAll(/^import\s+([^;']+?)\s+from\s+'([^']+)'/gm)) {
+    const [, standard, named = ''] = clause.match(/^(\w+)?\s*,?\s*(?:\{([^}]*)\})?$/);
+    if (standard) locals.set(from, standard);
+    for (const pair of named.split(',').map(part => part.trim()).filter(Boolean)) locals.set(pair.split(/\s+as\s+/)[0], pair.split(/\s+as\s+/).at(-1));
+  }
+  const symbol = name => {
+    const head = [...locals.keys()].find(key => name === key || name.startsWith(`${key}.`));
+    assert.ok(head, `a stand-in EffectTable.js does not import: ${name}`);
+    return locals.get(head) + name.slice(head.length);
+  };
+  const plain = value => typeof value === 'function' ? (value[stubKey] ? { rblSymbol: symbol(value[stubKey]) } : { rblFunction: value.toString() })
+    : Array.isArray(value) ? value.map(plain)
+    : value && typeof value === 'object' ? Object.fromEntries(Object.entries(value).map(([key, item]) => [key, plain(item)]))
+    : typeof value === 'string' && /[\x80-\xff]/.test(value) ? korean.decode(Uint8Array.from(value, ch => ch.charCodeAt(0))) : value;
+  return id => JSON.parse(JSON.stringify(plain(table[id])).replaceAll('\\r\\n', '\\n'));
 }
 function legacyLoads(rows) {
   const out = new Set();
@@ -139,7 +163,7 @@ const recordLoads = id => [...record.files.map(file => [file.sourceGrfPath, file
   .filter(([, refs]) => refs.some(ref => ref.startsWith(`${id}/`))).map(([path]) => path).sort();
 
 void test('G3 legacy: every new id reaches exactly the files the real 00018f7 EffectTable.js rows load, at the cited lines', { skip: legacyMissing, timeout: 60000 }, async () => {
-  const table = await loadLegacyTable();
+  const table = await legacy();
   const lines = readFileSync(`${src}/DB/Effects/EffectTable.js`, 'latin1').split('\n');
   assert.equal(Object.keys(table).length, 1378, 'the whole real table was evaluated');
   for (const row of G3) {
@@ -152,6 +176,28 @@ void test('G3 legacy: every new id reaches exactly the files the real 00018f7 Ef
   const state = readFileSync(`${src}/Renderer/Entity/EntityState.js`, 'latin1').split('\n');
   const positional = state.flatMap((text, n) => [...text.matchAll(/Sound\.playPosition\('([^']+)'/g)].map(match => [match[1], n + 1]));
   assert.deepEqual(positional.sort(), [...STATE_SOUNDS].sort(), 'EntityState.js plays these eight at a position, at these lines');
+});
+
+// The whole generated table, not only the new ids: the pin is 00018f7, so every row we ship is the row the real module evaluates to.
+void test('G3 legacy: every id of the generated tables is row for row the real 00018f7 EffectTable.js, and an undefined id is not in it', { skip: legacyMissing, timeout: 60000 }, async () => {
+  const table = await legacy(), row = legacyPlain(table, readFileSync(`${src}/DB/Effects/EffectTable.js`, 'latin1'));
+  const stable = value => JSON.parse(JSON.stringify(value).replaceAll('\\r\\n', '\\n'));
+  assert.equal(ODIN_EFFECT_TABLE.source.sha, '00018f7458da');
+  assert.equal(realData.source.sha, '00018f7458da');
+  assert.deepEqual(Object.keys(realData.effects), Object.keys(ODIN_EFFECT_TABLE.effects));
+  let rows = 0;
+  for (const id of Object.keys(ODIN_EFFECT_TABLE.effects)) {
+    assert.ok(Object.hasOwn(table, id), `${id} is a row of the real table`);
+    const real = row(id);
+    assert.deepEqual(stable(ODIN_EFFECT_TABLE.effects[id]), real, `${id}: effect-table.generated.mjs == Legacy`);
+    assert.deepEqual(stable(realData.effects[id]), real, `${id}: odin-fx-data.generated.js == Legacy`);
+    rows += [real].flat().length;
+  }
+  assert.deepEqual(realData.undefinedEffects, ODIN_EFFECT_TABLE.undefinedEffects);
+  for (const id of ODIN_EFFECT_TABLE.undefinedEffects) assert.ok(!Object.hasOwn(table, id), `${id} is not a row of the real table`);
+  const listed = [...Object.keys(ODIN_EFFECT_TABLE.effects), ...ODIN_EFFECT_TABLE.undefinedEffects].sort();
+  assert.deepEqual(listed, unique([...scope.effectIds, '0', '1', '336', 'ef_arrow_projectile']).sort(), 'every approved id is either a real row or reported undefined');
+  console.log(`M71 full table: ${Object.keys(ODIN_EFFECT_TABLE.effects).length} ids (${rows} rows) identical to Legacy 00018f7 EffectTable.js in both generated files; ${ODIN_EFFECT_TABLE.undefinedEffects.length} undefined ids absent from it`);
 });
 
 // ---------- generator (public exports) ----------
@@ -167,8 +213,8 @@ void test('G3 generator: the scope file lists the fifteen effect ids and the eig
     assert.ok(Object.hasOwn(table.effects, id), `closure holds ${id}`);
     assert.ok(!table.undefinedEffects.includes(String(id)));
   }
-  assert.equal(table.scope.skillEffectCount, 343 + G3.length);
-  assert.equal(Object.keys(table.effects).length, 300 + G3.length);
+  assert.equal(table.scope.skillEffectCount, 347 + G3.length); // 343 skill ids at b6ee6af5, -1 +5 at 00018f7 (odin-fx-scope.json note)
+  assert.equal(Object.keys(table.effects).length, 303 + G3.length);
 });
 
 void test('G3 generator: a sound name is requested below data/wav with its own ref; none, undefined and a table of effects only request no sound', () => {
@@ -214,9 +260,10 @@ void test('G3 generator: the public generator stages the scope file\'s sounds fr
     assert.deepEqual(made.files.map(file => [file.path, file.refs]), [['wav/_stun.wav', ['sound:_stun.wav']]]);
     assert.deepEqual(readFileSync(join(root, 'stage/public/ro/client/fx/wav/_stun.wav')), bytes);
     const others = STATE_SOUNDS.map(([name]) => name).filter(name => name !== '_stun.wav').sort();
+    // 00018f7 EffectTable.js:1349 stonecurse_sound plays the same file as the state sound, so that one carries both refs
     assert.deepEqual(made.missing.filter(file => file.refs.some(ref => ref.startsWith('sound:'))).map(file => [file.path, file.refs]),
-      others.map(name => [`data/wav/${name}`, [`sound:${name}`]]));
-    assert.equal(made.effectCount, 300 + G3.length);
+      others.map(name => [`data/wav/${name}`, name === '_stonecurse.wav' ? [`sound:${name}`, 'stonecurse_sound/0'] : [`sound:${name}`]]));
+    assert.equal(made.effectCount, 303 + G3.length);
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
 
@@ -227,7 +274,7 @@ void test('G3 generator: the shipped record and browser data hold every new file
     assert.equal(`/ro/client/fx/${file.path}`, urlOf(path));
     assert.equal(realData.assets[path], urlOf(path));
   }
-  for (const [name] of STATE_SOUNDS) assert.deepEqual(fileOf(`data/wav/${name}`).refs, [`sound:${name}`]);
+  for (const [name] of STATE_SOUNDS) assert.deepEqual(fileOf(`data/wav/${name}`).refs.filter(ref => ref.startsWith('sound:')), [`sound:${name}`]);
   for (const path of G3.flatMap(row => row.loads).filter(path => path.endsWith('.str'))) {
     assert.ok(strTextures(path).length > 0, `${path} brings its own textures`);
     for (const texture of strTextures(path)) assert.equal(realData.assets[texture], urlOf(texture));
@@ -237,8 +284,68 @@ void test('G3 generator: the shipped record and browser data hold every new file
   JSON.stringify(globalThis.roOdinStateTables, (key, value) => { if (key === 'sounds' && Array.isArray(value)) for (const sound of value) stateSounds.add(sound.file); return value; });
   assert.deepEqual([...stateSounds].sort(), [...STATE_SOUNDS.map(([name]) => name), 'effect/assasin_cloaking.wav'].sort());
   for (const file of stateSounds) assert.ok(realData.assets[`data/wav/${file}`], `state sound ${file} has an asset`);
-  assert.deepEqual([record.effectCount, record.fileCount, record.missingCount, record.files.length], [315, 843, 4, 843]);
-  assert.deepEqual(generateData({ mode: '--check' }), { effects: 315, assets: 843, missing: 4 });
+  assert.deepEqual([record.effectCount, record.fileCount, record.missingCount, record.files.length], [318, 842, 4, 842]);
+  assert.deepEqual(generateData({ mode: '--check' }), { effects: 318, assets: 842, missing: 4 });
+});
+
+// ---------- the pin loader (public buildEffectTables), on small modules written the way the pinned ones are ----------
+// Rows of effect "a", or what stopped the build: an Error of the loader by its message, anything else as one fixed phrase.
+function loaderRows(modules, skills = [], approved = ['a']) {
+  try { return buildEffectTables({ meta: {}, text: { SkillEffect: 'export default {};\n', ...modules } }, skills, [], approved).effects.a; }
+  catch (error) { return error.constructor === Error ? `Error: ${error.message}` : 'threw while the modules were evaluated'; }
+}
+const NUMBERS = 'export const TICK = 4;\nexport function twice(n) {\n\treturn n * 2;\n}\nexport default { base: 10 };\n';
+const pinned = {
+  Numbers: NUMBERS,
+  Rows: 'import Base, { TICK, twice as double } from \'Renderer/Effects/Numbers.js\';\nexport const rows = [{ type: \'3D\', duration: double(TICK) + Base.base }];\n',
+  EffectTable: 'import { rows } from \'DB/Effects/Rows.js\';\nimport Base from \'Renderer/Effects/Numbers.js\';\nimport {\n\tTICK as T,\n\ttwice,\n} from \'Renderer/Effects/Numbers.js\';\n'
+    + 'import NoDefault from \'DB/Effects/Rows.js\'\nexport default {\n\ta: [...rows, { wav: \'x\', n: twice(T), base: Base.base, none: NoDefault === undefined }]\n};\n',
+};
+
+void test('G3 loader: a pinned module is evaluated with the pinned modules it imports: default, named, renamed and combined imports, LF or CRLF', () => {
+  const rows = [{ type: '3D', duration: 18 }, { wav: 'x', n: 8, base: 10, none: true }];
+  assert.deepEqual(loaderRows(pinned), rows);
+  assert.deepEqual(loaderRows(Object.fromEntries(Object.entries(pinned).map(([name, text]) => [name, text.replaceAll('\n', '\r\n')]))), rows);
+  // the skill table is read through the same loader, and its effect ids choose the rows
+  const skills = { SkillConst: 'export default { BASH: 5 };\n', SkillEffect: 'import SK from \'DB/Skills/SkillConst.js\';\nimport EntityManager from \'Renderer/EntityManager.js\';\n'
+    + 'const SkillEffect = {};\nSkillEffect[SK.BASH] = { hitEffectId: [\'a\'] };\nexport default SkillEffect;\n' };
+  assert.deepEqual(loaderRows({ ...pinned, ...skills }, [5], null), rows);
+  assert.equal(loaderRows({ ...pinned, ...skills }, [5], []), 'Error: RBL skill effects exceed approved scope');
+});
+
+void test('G3 loader: a module two pinned modules import is evaluated once', () => {
+  delete globalThis.odinG3Count;
+  const rows = loaderRows({
+    Count: 'globalThis.odinG3Count = (globalThis.odinG3Count ?? 0) + 1;\nexport const n = globalThis.odinG3Count;\n',
+    Left: 'import { n } from \'DB/Effects/Count.js\';\nexport const left = n;\n', Right: 'import { n } from \'DB/Effects/Count.js\';\nexport const right = n;\n',
+    EffectTable: 'import { left } from \'DB/Effects/Left.js\';\nimport { right } from \'DB/Effects/Right.js\';\nexport default { a: [{ left, right }] };\n',
+  });
+  delete globalThis.odinG3Count;
+  assert.deepEqual(rows, [{ left: 1, right: 1 }]);
+});
+
+void test('G3 loader: an unpinned import, a text-only FUNC source and a module named like an Object.prototype key stay named stand-ins that cannot be called', () => {
+  const table = body => ({ Songs: 'import * as Tiles from \'Renderer/Effects/Tiles.js\';\nexport default {};\n', EffectTable: 'import Camera from \'Renderer/Camera.js\';\n'
+    + 'import { startStrobe, planPath as planIcePath } from \'Renderer/Effects/Other.js\';\nimport SongEffects from \'Renderer/Effects/Songs.js\';\n'
+    + 'import Built from \'Core/constructor.js\';\nimport Text from \'Core/toString.js\';\nimport Proto from \'Core/__proto__.js\';\n' + `export default { a: [${body}] };\n` });
+  assert.deepEqual(loaderRows(table('{ func: Camera.shake, a: startStrobe, b: planIcePath, c: SongEffects.Lullaby, d: Built, e: Text, f: Proto, g: () => Camera.x }')),
+    [{ func: { rblSymbol: 'Camera.shake' }, a: { rblSymbol: 'startStrobe' }, b: { rblSymbol: 'planIcePath' }, c: { rblSymbol: 'SongEffects.Lullaby' },
+      d: { rblSymbol: 'Built' }, e: { rblSymbol: 'Text' }, f: { rblSymbol: 'Proto' }, g: { rblFunction: '() => Camera.x' } }]);
+  assert.equal(loaderRows(table('Camera.make()')), 'Error: Unexpected RBL table initialization call: Camera.make');
+  assert.equal(loaderRows(table('{ duration: planIcePath * 2 }')), 'Error: Unexpected RBL table initialization call: planIcePath.Symbol(Symbol.toPrimitive)');
+});
+
+void test('G3 loader: an export the pinned module does not have, and module syntax the loader does not read, stop the build', () => {
+  const table = (imports, body = '{}') => ({ Numbers: NUMBERS, EffectTable: `${imports}\nexport default { a: [${body}] };\n` });
+  for (const name of ['nope', 'toString', 'constructor', '__proto__', 'hasOwnProperty'])
+    assert.equal(loaderRows(table(`import { ${name} } from 'DB/Effects/Numbers.js';`, `{ value: ${name} }`)), `Error: RBL DB/Effects/Numbers.js does not export ${name}`);
+  assert.equal(loaderRows(table('import { TICK as nope } from \'DB/Effects/Numbers.js\';', '{ value: nope }')).at?.(0).value, 4, 'the export is looked up by its own name');
+  assert.equal(loaderRows(table('import * as Sim from \'DB/Effects/Numbers.js\';', '{ value: Sim.TICK }')), 'Error: Unsupported RBL import in DB/Effects/EffectTable.js: * as Sim');
+  assert.equal(loaderRows(table('import * as Sim from \'DB/Effects/Numbers.js\';')), 'Error: Unsupported RBL import in DB/Effects/EffectTable.js: * as Sim');
+  assert.equal(loaderRows(table('import \'DB/Effects/Numbers.js\';')), 'Error: Unsupported RBL module syntax: DB/Effects/EffectTable.js');
+  for (const line of ['export { TICK as SPIKE };', 'export class Late {}', 'export let late = 1;'])
+    assert.equal(loaderRows({ Numbers: `${NUMBERS}${line}\n`, EffectTable: 'import { TICK } from \'DB/Effects/Numbers.js\';\nexport default { a: [{ TICK }] };\n' }),
+      'Error: Unsupported RBL module syntax: DB/Effects/Numbers.js');
 });
 
 // ---------- the open eye plays them (eye.effect / the sight lane -> eye.sound -> the app's sound outlet) ----------
@@ -309,7 +416,8 @@ behavior('G3 fallback: a state sound whose fetch fails is dropped and the next o
 });
 
 // ---------- Odin invariant (ROBROWSER-MAP rule 4): a closed eye loads, keeps and schedules nothing ----------
-const newFiles = record.files.filter(file => file.refs.every(ref => ref.startsWith('sound:') || G3.some(row => ref.startsWith(`${row.id}/`)) || /:STR$/.test(ref)
+// (stonecurse_sound/0 is the 00018f7 skill effect that plays the state sound _stonecurse.wav, EffectTable.js:1349.)
+const newFiles = record.files.filter(file => file.refs.every(ref => ref.startsWith('sound:') || ref === 'stonecurse_sound/0' || G3.some(row => ref.startsWith(`${row.id}/`)) || /:STR$/.test(ref)
   && G3.some(row => row.loads.includes(ref.slice(0, -4))))).map(file => `/ro/client/fx/${file.path}`);
 
 behavior('G3 closed: an eye that was never opened takes no effect, plays no state sound, fetches no file and schedules no frame', async mount => {
@@ -327,7 +435,7 @@ behavior('G3 closed: an eye that was never opened takes no effect, plays no stat
 behavior('G3 closed: opening preloads none of the new files; they come with their first use only', async mount => {
   const { h, loaded, app } = host(mount, { preheat: 'product' });
   await frames(h, 4); h.drainIdle(); await settled();
-  assert.equal(newFiles.length, 843 - 789, 'the files this scope adds: every ref of theirs is a G3 id, a state sound or an STR of a G3 id');
+  assert.equal(newFiles.length, 54, 'the files this scope adds: every ref of theirs is a G3 id, a state sound or an STR of a G3 id');
   assert.deepEqual([...loaded.images, ...loaded.jsons, ...app.urls].filter(url => newFiles.includes(url)), [], 'the preheat list holds no G3 file');
   assert.ok(loaded.images.length > 0, 'the product preheat itself ran');
 });
@@ -360,7 +468,8 @@ behavior('G3 closed: after closing, every new texture is released, waiting sound
 
 // ---------- mutations: every changed line of the generator dies through a public entry (registerHooks, in memory) ----------
 void test('G3 mutations die through the generator\'s public entries', { timeout: 600000 }, () => {
-  const lib = 'lib/odin-fx-pack.mjs', gen = 'generate-odin-fx-pack.mjs';
+  const lib = 'lib/odin-fx-pack.mjs', gen = 'generate-odin-fx-pack.mjs', ldr = 'lib/rbl-effect-tables.mjs';
+  const selection = file => file === ldr ? '^G3 loader' : '^G3 generator';
   const mutations = [
     ['delete the sound request line', lib, '  for (const name of sounds) add(`data/wav/${name}`, `sound:${name}`);\n', ''],
     ['sound loop over nothing', lib, 'for (const name of sounds) add(', 'for (const name of []) add('],
@@ -379,6 +488,35 @@ void test('G3 mutations die through the generator\'s public entries', { timeout:
     ['closure ignores the approved ids', gen, 'scope().effectIds);', 'null);'],
     ['closure without the last approved id', gen, 'scope().effectIds);', 'scope().effectIds.slice(0, -1));'],
     ['closure without ring 54', gen, 'scope().effectIds);', "scope().effectIds.filter(id => id !== '54'));"],
+    // run() of the pin loader (R1: the 00018f7 table imports rows from other modules)
+    ['a module is evaluated again on every import', ldr, '  if (cache.has(module)) return cache.get(module);\n', ''],
+    ['cache test inverted', ldr, 'if (cache.has(module)) return', 'if (!cache.has(module)) return'],
+    ['cache never filled', ldr, '  cache.set(module, exported);\n', ''],
+    ['a pinned import is a stand-in', ldr, '? run(text, from, cache) : null;', '? null : null;'],
+    ['an unpinned import is evaluated', ldr, 'Object.hasOwn(text, moduleName(from)) && !TEXT_ONLY', '!TEXT_ONLY'],
+    ['pinned test through the prototype chain', ldr, 'Object.hasOwn(text, moduleName(from))', '(moduleName(from) in text)'],
+    ['a text-only source is evaluated', ldr, ' && !TEXT_ONLY.includes(moduleName(from)) ?', ' ?'],
+    ['Songs is no longer text only', ldr, "const TEXT_ONLY = ['Songs', ", 'const TEXT_ONLY = ['],
+    ['an import clause the loader cannot read is dropped', ldr, '    if (!standard && !named) throw new Error(`Unsupported RBL import in ${path}: ${clause}`);\n', ''],
+    ['a default-only import is refused', ldr, 'if (!standard && !named) throw', 'if (!standard || !named) throw'],
+    ['default import not bound', ldr, '    if (standard) scope[standard] = real ? real.default : imported(standard);\n', ''],
+    ['default import of a pinned module is a stand-in', ldr, 'scope[standard] = real ? real.default : imported(standard);', 'scope[standard] = imported(standard);'],
+    ['default import of an unpinned module is nothing', ldr, 'scope[standard] = real ? real.default : imported(standard);', 'scope[standard] = real ? real.default : undefined;'],
+    ['a renamed import keeps its source name', ldr, 'for (const [, name, local = name] of named.matchAll(', 'for (const [, name, , local = name] of named.matchAll('],
+    ['only the first named import is read', ldr, '(/(\\w+)(?:\\s+as\\s+(\\w+))?/g)) {', '(/(\\w+)(?:\\s+as\\s+(\\w+))?/g).take(1)) {'],
+    ['a missing export is accepted', ldr, '      if (real && !Object.hasOwn(real, name)) throw new Error(`RBL ${from} does not export ${name}`);\n', ''],
+    ['export test through the prototype chain', ldr, 'if (real && !Object.hasOwn(real, name)) throw', 'if (real && !(name in real)) throw'],
+    ['export test also on a stand-in', ldr, 'if (real && !Object.hasOwn(real, name)) throw', 'if (!Object.hasOwn(real ?? {}, name)) throw'],
+    ['named import not bound', ldr, '      scope[local] = real ? real[name] : imported(local);\n', ''],
+    ['named import of a pinned module is a stand-in', ldr, 'scope[local] = real ? real[name] : imported(local);', 'scope[local] = imported(local);'],
+    ['a named stand-in carries the source name', ldr, 'scope[local] = real ? real[name] : imported(local);', 'scope[local] = real ? real[name] : imported(name);'],
+    ['default export not captured', ldr, ".replace(/^export default\\s+/m, 'const __default = ')", ''],
+    ['named export not listed', ldr, '    names.push(name);\n', ''],
+    ['leftover module syntax is accepted', ldr, '  if (/^(?:import|export)\\b/m.test(body)) throw new Error(`Unsupported RBL module syntax: ${path}`);\n', ''],
+    ['leftover test inverted', ldr, 'if (/^(?:import|export)\\b/m.test(body)) throw', 'if (!/^(?:import|export)\\b/m.test(body)) throw'],
+    ['a module must have a default export', ldr, "default: typeof __default === 'undefined' ? undefined : __default,", 'default: __default,'],
+    ['skill table read without its default export', ldr, "run(text, 'DB/Skills/SkillEffect.js').default;", "run(text, 'DB/Skills/SkillEffect.js');"],
+    ['effect table read without its default export', ldr, "run(text, 'DB/Effects/EffectTable.js').default;", "run(text, 'DB/Effects/EffectTable.js');"],
   ];
   const results = [];
   for (const [name, file, from, to] of mutations) {
@@ -391,7 +529,7 @@ void test('G3 mutations die through the generator\'s public entries', { timeout:
     }});`;
     const env = { ...process.env }; delete env.NODE_TEST_CONTEXT;
     const result = spawnSync(process.execPath, ['--max-old-space-size=768', '--import', `data:text/javascript,${encodeURIComponent(hook)}`,
-      '--test', '--test-isolation=none', '--test-timeout=60000', '--test-name-pattern=^G3 generator', fileURLToPath(import.meta.url)],
+      '--test', '--test-isolation=none', '--test-timeout=60000', `--test-name-pattern=${selection(file)}`, fileURLToPath(import.meta.url)],
     { env, encoding: 'utf8', timeout: 90000, windowsHide: true, maxBuffer: 8 * 1024 * 1024 });
     const output = result.stdout + result.stderr;
     const verdict = result.error?.code === 'ETIMEDOUT' ? 'TIMEOUT' : !/MUTATION_APPLIED/.test(output) ? 'NOT_APPLIED'
@@ -403,8 +541,11 @@ void test('G3 mutations die through the generator\'s public entries', { timeout:
   assert.deepEqual(results.filter(([, verdict]) => verdict !== 'KILLED'), []);
   // the unmutated file passes the same selection, so a kill is the mutation's doing
   const env = { ...process.env }; delete env.NODE_TEST_CONTEXT;
-  const control = spawnSync(process.execPath, ['--max-old-space-size=768', '--test', '--test-isolation=none', '--test-timeout=60000', '--test-name-pattern=^G3 generator', fileURLToPath(import.meta.url)],
-    { env, encoding: 'utf8', timeout: 90000, windowsHide: true, maxBuffer: 8 * 1024 * 1024 });
-  assert.equal(control.status, 0, `control: ${control.stdout}\n${control.stderr}`);
-  console.log('CONTROL unmutated ^G3 generator: rc 0');
+  for (const pattern of [selection(gen), selection(ldr)]) {
+    const control = spawnSync(process.execPath, ['--max-old-space-size=768', '--test', '--test-isolation=none', '--test-timeout=60000', `--test-name-pattern=${pattern}`, fileURLToPath(import.meta.url)],
+      { env, encoding: 'utf8', timeout: 90000, windowsHide: true, maxBuffer: 8 * 1024 * 1024 });
+    assert.equal(control.status, 0, `control: ${control.stdout}\n${control.stderr}`);
+    assert.match(control.stdout, /^. pass [1-9]/m, 'the selection ran tests');
+    console.log(`CONTROL unmutated ${pattern}: rc 0`);
+  }
 });

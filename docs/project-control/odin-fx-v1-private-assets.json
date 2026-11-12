@@ -6,25 +6,31 @@
   "manifestSha256": "dfcbb9a05970b2591035491c1e6bb07a3cef5b9ff070e7dbe98ef5ef35a78538"
  },
  "rbl": {
-  "sha": "b6ee6af55cf9",
+  "sha": "00018f7458da",
   "blobs": {
-   "DB/Effects/EffectTable.js": "76c2ceaac667860e2d2c84b7d4df2dfba87d2a04",
-   "DB/Effects/EffectConst.js": "5ae6f6b57a6ad964d24237d20dc2ec6769ad166c",
-   "DB/Skills/SkillEffect.js": "dd199a4813d4d7edf5cb46bb42eecffbfd2ef30c",
-   "DB/Skills/SkillConst.js": "0b374afcf3098c88f39c4c0f3f9d52090c132f45",
-   "DB/Jobs/JobConst.js": "faf95d5f1f641f20ddabeb0a483a7bbafb69eabc",
-   "Renderer/Effects/Songs.js": "4242da0075fa6a9453c5a456f4dfc2bb8b5ac8db",
+   "DB/Effects/EffectTable.js": "09dda00611645ea9f4dd0f4e6aed6dd8cd1f93b1",
+   "DB/Effects/EffectConst.js": "8924339a79ca7df73570930d026ca7626a92d423",
+   "DB/Skills/SkillEffect.js": "3edbdeac00c8ed5d5c5d1643033e6fac3869877b",
+   "DB/Skills/SkillConst.js": "b9d685224c86f82838664cb930f0820028b404a0",
+   "DB/Jobs/JobConst.js": "2d1a885f6345ab428dbc763cdd48fecdd2d1887b",
+   "Renderer/Effects/Songs.js": "6addc3f0f3ee3f8228caf94831adfed20d12cd21",
    "Renderer/Effects/LPEffect.js": "501cbf7b0cd8af0ad2514e29f7acb1368678c108",
    "Renderer/Effects/SpiderWeb.js": "e76602276466a3503f7b91f2efe0dc28f925aed7",
    "Renderer/Effects/PropertyGround.js": "a58460dae632c9c8489377162efa2e99eccd0f75",
-   "Renderer/Effects/MagicRing.js": "3e37676b2577c6ad60e07b52417fb4ec4ebbcb6a"
+   "Renderer/Effects/MagicRing.js": "3e37676b2577c6ad60e07b52417fb4ec4ebbcb6a",
+   "DB/Effects/EndureEffect.js": "88bdc13ecb695010f5a64ea743c825292ce4f748",
+   "DB/Effects/SoulStrikeEffect.js": "12b5cd4fc7ea9bbaf89d7bc45af85096d8a86794",
+   "DB/Effects/ArrowShowerEffects.js": "0ab5cc355b7d670e920b880ae8b63cdc97923927",
+   "Renderer/Effects/EffectPrimSim.js": "8fc593b95d2152e6ff4ef91b64bc888bcfd45a01",
+   "Renderer/Effects/EndureSim.js": "845d78b5af306ef035383acbef09d5e328f5922b",
+   "Renderer/Effects/SoulStrikeSim.js": "40f46c825433a64bf76e57a60f006d87cee00ebf"
   }
  },
  "scope": {
   "projectSkills": 348,
   "mobSkills": 286,
-  "skillEffectCount": 358,
-  "evaluatedSkillEffectCount": 333,
+  "skillEffectCount": 362,
+  "evaluatedSkillEffectCount": 334,
   "extraEffects": [
    "0",
    "1",
@@ -32,7 +38,7 @@
    "ef_arrow_projectile"
   ]
  },
- "effectCount": 315,
+ "effectCount": 318,
  "undefinedEffects": [
   "172",
   "173",
@@ -79,10 +85,10 @@
   "ef_anklesnare",
   "srcAID"
  ],
- "requestedCount": 847,
- "fileCount": 843,
- "totalBytes": 66866987,
- "sourceBytes": 57488146,
+ "requestedCount": 846,
+ "fileCount": 842,
+ "totalBytes": 66832388,
+ "sourceBytes": 57422566,
  "missingCount": 4,
  "missing": [
   {
@@ -115,6 +121,41 @@
   }
  ],
  "functions": [
+  {
+   "ref": "11/0/track",
+   "kind": "inline",
+   "paths": []
+  },
+  {
+   "ref": "11/1/func",
+   "kind": "inline",
+   "paths": []
+  },
+  {
+   "ref": "15/0/func",
+   "kind": "inline",
+   "paths": []
+  },
+  {
+   "ref": "26/0/func",
+   "kind": "inline",
+   "paths": []
+  },
+  {
+   "ref": "27/0/func",
+   "kind": "inline",
+   "paths": []
+  },
+  {
+   "ref": "28/0/func",
+   "kind": "inline",
+   "paths": []
+  },
+  {
+   "ref": "31/0/func",
+   "kind": "inline",
+   "paths": []
+  },
   {
    "ref": "79/6/func",
    "kind": "inline",
@@ -377,6 +418,11 @@
    ]
   },
   {
+   "ref": "ef_arrow_projectile/0/duration",
+   "kind": "inline",
+   "paths": []
+  },
+  {
    "ref": "maximize_power_sounds/0/func",
    "kind": "inline",
    "paths": [
@@ -407,7 +453,15 @@
    "sourceSha256": "b47a538e6c148b1483c7a39e8c742d289b0f416ecb74ba32303421f657633312",
    "refs": [
     "ef_arrow_projectile/0",
-    "ef_arrow_shower_projectile/0"
+    "ef_arrow_shower_target/0",
+    "ef_arrow_shower_target/1",
+    "ef_arrow_shower_target/2",
+    "ef_arrow_shower_target/3",
+    "ef_arrow_shower_target/4",
+    "ef_arrow_shower_target/5",
+    "ef_arrow_shower_target/6",
+    "ef_arrow_shower_target/7",
+    "ef_arrow_shower_target/8"
    ]
   },
   {
@@ -420,7 +474,15 @@
    "sourceSha256": "e6accc0d4a0d2798009d7c55b785771e52d59608447a0bf9fe620e752d0882b9",
    "refs": [
     "ef_arrow_projectile/0",
-    "ef_arrow_shower_projectile/0"
+    "ef_arrow_shower_target/0",
+    "ef_arrow_shower_target/1",
+    "ef_arrow_shower_target/2",
+    "ef_arrow_shower_target/3",
+    "ef_arrow_shower_target/4",
+    "ef_arrow_shower_target/5",
+    "ef_arrow_shower_target/6",
+    "ef_arrow_shower_target/7",
+    "ef_arrow_shower_target/8"
    ]
   },
   {
@@ -522,7 +584,10 @@
    "sourceBytes": 484,
    "sourceSha256": "13d9315e3f5e6e85a7ccd2773e6f228144c4f7d6fac0f1849bdf052f683c981a",
    "refs": [
-    "24/0"
+    "24/0",
+    "24/1",
+    "24/2",
+    "24/3"
    ]
   },
   {
@@ -534,7 +599,10 @@
    "sourceBytes": 99360,
    "sourceSha256": "4111a88f518dcb537b9745d585894367e914bee09e442956a56aaf44622e573d",
    "refs": [
-    "24/0"
+    "24/0",
+    "24/1",
+    "24/2",
+    "24/3"
    ]
   },
   {
@@ -594,7 +662,6 @@
    "sourceBytes": 96,
    "sourceSha256": "b21273790389eb74c12a837c8e683b151fded518bd933042b3ef8e245db74326",
    "refs": [
-    "15/1",
     "216/0",
     "217/0"
    ]
@@ -608,7 +675,6 @@
    "sourceBytes": 17420,
    "sourceSha256": "fd487449104a2ccbb67eec300637e47920465397aad2b3c2e6aca80b8feaa5d2",
    "refs": [
-    "15/1",
     "216/0",
     "217/0"
    ]
@@ -3648,7 +3714,6 @@
    "sourceBytes": 15008,
    "sourceSha256": "a83c3683d00beac17dcaf6f4cb55a8becf5c5ee79509c5754766313244ce2ccc",
    "refs": [
-    "28/0",
     "619/0"
    ]
   },
@@ -4123,7 +4188,6 @@
    "sourceBytes": 65580,
    "sourceSha256": "8756d0777dfec4722f4012a66552f1663d371b4e4ee481222c017e50bd58577a",
    "refs": [
-    "27/0/spawn/0",
     "74/0",
     "74/1",
     "74/2"
@@ -7353,7 +7417,6 @@
    "sourceSha256": "1caab1bcfacc26e2fb0ccf7ead8b1e9a6ae140f739676d114ec3e9d8b912cec4",
    "refs": [
     "0/0",
-    "15/0",
     "253/3",
     "253/4",
     "253/5",
@@ -8084,7 +8147,6 @@
    "sourceSha256": "6433dd2c7484fccb1de33085d71153601f7db7a07cc0f78404cf10b8129a9e4a",
    "refs": [
     "12/0",
-    "17/0",
     "241/0/func:FUNC",
     "252/0",
     "261/0",
@@ -9808,7 +9870,6 @@
    "sourceBytes": 20788,
    "sourceSha256": "2544ae0b17311b8b9a164c399115380549a12b6c5ab722d125c4734e1fcc1fe6",
    "refs": [
-    "29/1",
     "52/0"
    ]
   },
@@ -9821,7 +9882,6 @@
    "sourceBytes": 20788,
    "sourceSha256": "62e5ce1e6ba692a821bce5953d28ec206e3ae6cad0860850d7395481fa63a052",
    "refs": [
-    "29/1",
     "52/0"
    ]
   },
@@ -9834,7 +9894,6 @@
    "sourceBytes": 20788,
    "sourceSha256": "62e5ce1e6ba692a821bce5953d28ec206e3ae6cad0860850d7395481fa63a052",
    "refs": [
-    "29/1",
     "52/0"
    ]
   },
@@ -10041,20 +10100,6 @@
    ],
    "width": 85,
    "height": 85
-  },
-  {
-   "path": "texture/effect/%eb%8c%80%ed%8f%ad%eb%b0%9c.tga.png",
-   "bytes": 34599,
-   "sha256": "ddf1cedc550ece0bdcc0c58ba8284c8d7fe2c304a68282b16ed681f813f39483",
-   "grf": "data0.grf",
-   "sourceGrfPath": "data/texture/effect/대폭발.tga",
-   "sourceBytes": 65580,
-   "sourceSha256": "cdc674faac5b5d73cbd9f63719fce204f18dd8ab7c40408154dffc116492cb76",
-   "refs": [
-    "17/1"
-   ],
-   "width": 128,
-   "height": 128
   },
   {
    "path": "texture/effect/%eb%94%94%ec%8a%a4%ed%8e%a0.str.json",
@@ -10617,7 +10662,8 @@
    "sourceBytes": 21068,
    "sourceSha256": "b6448cc9a699098be6e1dfc883b188d280ca23cf1eea2654e175c1b74274159d",
    "refs": [
-    "sound:_stonecurse.wav"
+    "sound:_stonecurse.wav",
+    "stonecurse_sound/0"
    ]
   },
   {
@@ -11025,6 +11071,7 @@
    "sourceBytes": 28662,
    "sourceSha256": "4ea6c333110b01a48101def905bc83b9ddd9bccbb1d0424dacc7f26617ae2dbd",
    "refs": [
+    "31/1",
     "618/0",
     "ef_firebolt/0"
    ]
@@ -11038,6 +11085,7 @@
    "sourceBytes": 29686,
    "sourceSha256": "c6b6004b437a8d487a0a79100a0cf50a2edf455733127f56fdc298ca099fa015",
    "refs": [
+    "31/1",
     "618/0",
     "ef_firebolt/0"
    ]
@@ -11051,6 +11099,7 @@
    "sourceBytes": 23440,
    "sourceSha256": "6920a84a3f73b402ad29637e58c421d906acccd8f0e73032a1ca7200adb800c9",
    "refs": [
+    "31/1",
     "618/0",
     "ef_firebolt/0"
    ]
@@ -11064,7 +11113,10 @@
    "sourceBytes": 60848,
    "sourceSha256": "fd599999705c4615813a2a50e0a6d936b65943917c9a8f397cd4771e320be0a8",
    "refs": [
-    "24/1",
+    "24/4",
+    "24/5",
+    "24/6",
+    "24/7",
     "80/0"
    ]
   },
@@ -11114,7 +11166,7 @@
    "sourceBytes": 20624,
    "sourceSha256": "7073baaa39ed0837cf622fee637914f4b70d960077256bf113ac39beba637455",
    "refs": [
-    "28/0"
+    "28/1"
    ]
   },
   {
@@ -11165,6 +11217,7 @@
    "sourceBytes": 13108,
    "sourceSha256": "1b4351822341722610738c6c91407d3c73e941c624f103c8d2453bf7642b34e4",
    "refs": [
+    "26/1",
     "619/0",
     "ef_coldbolt/0"
    ]
@@ -11178,6 +11231,7 @@
    "sourceBytes": 15990,
    "sourceSha256": "614093c8a4d27f18930ae6bea24d3c596ffa8ee0821b31f31a857761158eb1e9",
    "refs": [
+    "26/1",
     "619/0",
     "ef_coldbolt/0"
    ]
@@ -11191,6 +11245,7 @@
    "sourceBytes": 11256,
    "sourceSha256": "b7d662cac53694ac7585ab388710236daeba2611864b4a8e4e4b22c09f07764d",
    "refs": [
+    "26/1",
     "619/0",
     "ef_coldbolt/0"
    ]
@@ -11216,7 +11271,7 @@
    "sourceBytes": 49132,
    "sourceSha256": "b4c1cb62ed35e29cf0b411f61cca9044b61f7dfb78289fffa2c72a652bca459f",
    "refs": [
-    "17/1",
+    "17/0",
     "170/0",
     "339/1"
    ]
@@ -11290,7 +11345,6 @@
    "sourceBytes": 22666,
    "sourceSha256": "cede05d1d704a4a9f6c01179be6526e0e9006b5aba8025cc2b54854155e2da28",
    "refs": [
-    "15/0",
     "451/0"
    ]
   },
@@ -11875,7 +11929,8 @@
    "sourceSha256": "052885ee2f921541a66b30fac2c8935979497e9ace647ac74ccdb49fc93bf1ee",
    "refs": [
     "403/0",
-    "67/0"
+    "67/0",
+    "67/1"
    ]
   },
   {
