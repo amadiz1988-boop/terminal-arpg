@@ -20,7 +20,7 @@ export const ODIN_EFFECT_TABLE = {
  "scope": {
   "projectSkills": 348,
   "mobSkills": 286,
-  "skillEffectCount": 343,
+  "skillEffectCount": 358,
   "evaluatedSkillEffectCount": 333,
   "extraEffects": [
    "0",
@@ -409,6 +409,51 @@ export const ODIN_EFFECT_TABLE = {
     "type": "2D",
     "overlay": true,
     "zIndex": 1
+   }
+  ],
+  "6": [
+   {
+    "alphaMax": 0.62,
+    "animation": 1,
+    "attachedEntity": false,
+    "blendMode": 8,
+    "bottomSize": 0.9,
+    "duration": 500,
+    "fade": true,
+    "height": 7.5,
+    "rotate": true,
+    "textureName": "ring_blue",
+    "topSize": 0.9,
+    "type": "CYLINDER",
+    "wav": "effect/ef_portal"
+   },
+   {
+    "alphaMax": 0.62,
+    "animation": 1,
+    "attachedEntity": true,
+    "blendMode": 8,
+    "bottomSize": 0.85,
+    "duration": 500,
+    "fade": true,
+    "height": 8,
+    "rotate": true,
+    "textureName": "ring_blue",
+    "topSize": 0.85,
+    "type": "CYLINDER"
+   },
+   {
+    "alphaMax": 0.8,
+    "animation": 1,
+    "attachedEntity": true,
+    "blendMode": 8,
+    "bottomSize": 0.9,
+    "duration": 500,
+    "fade": true,
+    "height": 1,
+    "rotate": true,
+    "textureName": "ring_blue",
+    "topSize": 1.5,
+    "type": "CYLINDER"
    }
   ],
   "10": [
@@ -890,6 +935,26 @@ export const ODIN_EFFECT_TABLE = {
     "wav": "effect/ef_ruwach"
    }
   ],
+  "34": [
+   {
+    "type": "CYLINDER",
+    "alphaMax": 0.5,
+    "animation": 5,
+    "attachedEntity": true,
+    "blendMode": 8,
+    "bottomSize": 0.8,
+    "duration": 1000,
+    "fade": true,
+    "red": 1,
+    "green": 1,
+    "blue": 1,
+    "height": 35,
+    "rotate": true,
+    "textureName": "ring_blue",
+    "topSize": 0.7,
+    "wav": "effect/ef_teleportation"
+   }
+  ],
   "37": [
    {
     "alphaMax": 1,
@@ -1149,6 +1214,339 @@ export const ODIN_EFFECT_TABLE = {
     "file": "poisonhit",
     "wav": "effect/ef_poisonattack",
     "attachedEntity": false
+   }
+  ],
+  "54": [
+   {
+    "alphaMax": 0.2,
+    "animation": 1,
+    "attachedEntity": true,
+    "blendMode": 2,
+    "blue": 1,
+    "bottomSize": 1,
+    "fade": true,
+    "green": 0.5,
+    "height": 30,
+    "red": 0.5,
+    "rotate": true,
+    "textureName": "ring_blue",
+    "topSize": 1,
+    "type": "CYLINDER"
+   },
+   {
+    "alphaMax": 0.2,
+    "animation": 1,
+    "attachedEntity": true,
+    "blendMode": 2,
+    "blue": 1,
+    "bottomSize": 1,
+    "fade": true,
+    "green": 0.5,
+    "height": 1,
+    "red": 0.5,
+    "rotate": true,
+    "textureName": "ring_blue",
+    "topSize": 1.3,
+    "type": "CYLINDER"
+   },
+   {
+    "alphaMax": 0.6,
+    "animation": 2,
+    "attachedEntity": true,
+    "blendMode": 2,
+    "blue": 1,
+    "bottomSize": 1,
+    "fade": true,
+    "green": 0.5,
+    "height": 3,
+    "red": 0.5,
+    "rotate": true,
+    "textureName": "ring_blue",
+    "topSize": 4,
+    "type": "CYLINDER",
+    "wav": "effect/ef_beginspell"
+   }
+  ],
+  "55": [
+   {
+    "alphaMax": 0.3,
+    "animation": 1,
+    "attachedEntity": true,
+    "blendMode": 2,
+    "blue": 0.4,
+    "bottomSize": 1,
+    "fade": true,
+    "green": 0.4,
+    "height": 30,
+    "red": 1,
+    "rotate": true,
+    "textureName": "ring_red",
+    "topSize": 1,
+    "type": "CYLINDER"
+   },
+   {
+    "alphaMax": 0.7,
+    "animation": 1,
+    "attachedEntity": true,
+    "blendMode": 2,
+    "blue": 0.4,
+    "bottomSize": 1,
+    "fade": true,
+    "green": 0.4,
+    "height": 2,
+    "red": 1,
+    "rotate": true,
+    "textureName": "ring_red",
+    "topSize": 1.3,
+    "type": "CYLINDER"
+   },
+   {
+    "alphaMax": 0.7,
+    "animation": 2,
+    "attachedEntity": true,
+    "blendMode": 2,
+    "blue": 0.4,
+    "bottomSize": 1,
+    "fade": true,
+    "green": 0.4,
+    "height": 3,
+    "red": 1,
+    "rotate": true,
+    "textureName": "ring_red",
+    "topSize": 4,
+    "type": "CYLINDER",
+    "wav": "effect/ef_beginspell"
+   }
+  ],
+  "56": [
+   {
+    "alphaMax": 0.3,
+    "animation": 1,
+    "attachedEntity": true,
+    "blendMode": 2,
+    "blue": 0.6,
+    "bottomSize": 1,
+    "fade": true,
+    "green": 1,
+    "height": 30,
+    "red": 0.6,
+    "rotate": true,
+    "textureName": "ring_white",
+    "topSize": 1,
+    "type": "CYLINDER"
+   },
+   {
+    "alphaMax": 0.6,
+    "animation": 1,
+    "attachedEntity": true,
+    "blendMode": 2,
+    "blue": 0.6,
+    "bottomSize": 1,
+    "fade": true,
+    "green": 1,
+    "height": 2,
+    "red": 0.6,
+    "rotate": true,
+    "textureName": "ring_white",
+    "topSize": 1.3,
+    "type": "CYLINDER"
+   },
+   {
+    "alphaMax": 0.6,
+    "animation": 2,
+    "attachedEntity": true,
+    "blendMode": 2,
+    "blue": 0.6,
+    "bottomSize": 1,
+    "fade": true,
+    "green": 1,
+    "height": 3,
+    "red": 0.6,
+    "rotate": true,
+    "textureName": "ring_white",
+    "topSize": 4,
+    "type": "CYLINDER",
+    "wav": "effect/ef_beginspell"
+   }
+  ],
+  "57": [
+   {
+    "alphaMax": 0.5,
+    "animation": 1,
+    "attachedEntity": true,
+    "blendMode": 0,
+    "blue": 1,
+    "bottomSize": 1,
+    "fade": true,
+    "green": 1,
+    "height": 30,
+    "red": 1,
+    "rotate": true,
+    "textureName": "ring_yellow",
+    "topSize": 1,
+    "type": "CYLINDER"
+   },
+   {
+    "alphaMax": 1,
+    "animation": 1,
+    "attachedEntity": true,
+    "blendMode": 0,
+    "blue": 1,
+    "bottomSize": 1.1,
+    "fade": true,
+    "green": 1,
+    "height": 3,
+    "red": 1,
+    "rotate": true,
+    "textureName": "ring_yellow",
+    "topSize": 1.2,
+    "type": "CYLINDER"
+   },
+   {
+    "alphaMax": 1,
+    "animation": 2,
+    "attachedEntity": true,
+    "blendMode": 0,
+    "blue": 1,
+    "bottomSize": 1,
+    "fade": true,
+    "green": 1,
+    "height": 3,
+    "red": 1,
+    "rotate": true,
+    "textureName": "ring_yellow",
+    "topSize": 4,
+    "type": "CYLINDER",
+    "wav": "effect/ef_beginspell"
+   }
+  ],
+  "58": [
+   {
+    "alphaMax": 0.8,
+    "animation": 2,
+    "attachedEntity": true,
+    "blendMode": 2,
+    "blue": 1,
+    "bottomSize": 1,
+    "fade": true,
+    "green": 1,
+    "height": 4,
+    "red": 1,
+    "rotate": true,
+    "textureName": "ring_white",
+    "topSize": 5,
+    "type": "CYLINDER",
+    "wav": "effect/ef_beginspell"
+   }
+  ],
+  "59": [
+   {
+    "alphaMax": 0.3,
+    "animation": 1,
+    "attachedEntity": true,
+    "blendMode": 2,
+    "blue": 0.8,
+    "bottomSize": 1,
+    "fade": true,
+    "green": 0.8,
+    "height": 30,
+    "red": 0.8,
+    "rotate": true,
+    "textureName": "ring_purple",
+    "topSize": 1,
+    "type": "CYLINDER"
+   },
+   {
+    "alphaMax": 0.7,
+    "animation": 1,
+    "attachedEntity": true,
+    "blendMode": 2,
+    "blue": 0.8,
+    "bottomSize": 1,
+    "fade": true,
+    "green": 0.8,
+    "height": 3,
+    "red": 0.8,
+    "rotate": true,
+    "textureName": "ring_purple",
+    "topSize": 1.3,
+    "type": "CYLINDER"
+   },
+   {
+    "alphaMax": 0.7,
+    "animation": 2,
+    "attachedEntity": true,
+    "blendMode": 2,
+    "blue": 0.8,
+    "bottomSize": 1,
+    "fade": true,
+    "green": 0.8,
+    "height": 3,
+    "red": 0.8,
+    "rotate": true,
+    "textureName": "ring_purple",
+    "topSize": 4,
+    "type": "CYLINDER",
+    "wav": "effect/ef_beginspell"
+   }
+  ],
+  "61": [
+   {
+    "alphaMax": 0.3,
+    "animation": 3,
+    "attachedEntity": true,
+    "blendMode": 2,
+    "blue": 1,
+    "bottomSize": 2,
+    "duration": 2800,
+    "fade": true,
+    "green": 0.5,
+    "height": 1.1,
+    "red": 0.5,
+    "rotate": true,
+    "textureName": "ring_blue",
+    "topSize": 3.3,
+    "type": "CYLINDER"
+   },
+   {
+    "alphaMax": 0.3,
+    "animation": 3,
+    "attachedEntity": true,
+    "blendMode": 2,
+    "blue": 1,
+    "bottomSize": 1.9,
+    "duration": 2800,
+    "fade": true,
+    "green": 0.5,
+    "height": 1.1,
+    "red": 0.5,
+    "rotate": true,
+    "textureName": "ring_blue",
+    "topSize": 3.2,
+    "type": "CYLINDER"
+   },
+   {
+    "alphaMax": 1,
+    "attachedEntity": true,
+    "blue": 1,
+    "duration": 1000,
+    "duplicate": 3,
+    "fadeIn": true,
+    "fadeOut": true,
+    "file": "effect/pok1.tga",
+    "green": 1,
+    "posxStartRand": 3,
+    "posxStartRandMiddle": 0,
+    "posyStartRand": 3,
+    "posyStartRandMiddle": 0,
+    "poszEndRand": 2,
+    "poszEndRandMiddle": 2,
+    "poszStart": 0,
+    "red": 1,
+    "size": 100,
+    "sizeRand": 17,
+    "type": "3D",
+    "zIndex": 1
    }
   ],
   "62": [
@@ -1530,6 +1928,14 @@ export const ODIN_EFFECT_TABLE = {
     "type": "STR",
     "file": "provoke",
     "wav": "effect/swordman_provoke",
+    "attachedEntity": true
+   }
+  ],
+  "68": [
+   {
+    "type": "STR",
+    "file": "mvp",
+    "wav": "effect/st_mvp",
     "attachedEntity": true
    }
   ],
@@ -2646,6 +3052,13 @@ export const ODIN_EFFECT_TABLE = {
     "type": "STR",
     "file": "concentration",
     "wav": "effect/ac_concentration",
+    "attachedEntity": true
+   }
+  ],
+  "158": [
+   {
+    "type": "STR",
+    "file": "joblvup",
     "attachedEntity": true
    }
   ],
@@ -4778,6 +5191,40 @@ export const ODIN_EFFECT_TABLE = {
     "delayWav": 400
    }
   ],
+  "331": [
+   {
+    "type": "3D",
+    "duplicate": 12,
+    "file": "effect/pok1.tga",
+    "delay": 500,
+    "timeBetweenDupli": 10,
+    "alphaMax": 0.8,
+    "fadeOut": true,
+    "fadeIn": true,
+    "zIndex": 1,
+    "size": 30,
+    "sizeRand": 20,
+    "red": 0.9,
+    "green": 1,
+    "blue": 0.9,
+    "blendMode": 2,
+    "poszStartRand": 1.5,
+    "poszStartRandMiddle": 2,
+    "poszEndRandMiddle": 5,
+    "poszEndRand": 1,
+    "sparkling": true,
+    "sparkNumberRand": [
+     3,
+     6
+    ],
+    "posxRand": 0.6,
+    "posyRand": 0.6,
+    "attachedEntity": true
+   },
+   {
+    "wav": "_heal_effect"
+   }
+  ],
   "336": [
    {
     "wav": "effect/kyrie_guard",
@@ -4913,6 +5360,21 @@ export const ODIN_EFFECT_TABLE = {
     "func": {
      "rblFunction": "function (Params) {\r\n\t\t\t\tconst start = Params.Inst.startTick + 500;\r\n\t\t\t\tCamera.setQuake(start);\r\n\t\t\t}"
     }
+   }
+  ],
+  "371": [
+   {
+    "type": "STR",
+    "file": "angel",
+    "wav": "levelup",
+    "attachedEntity": true
+   }
+  ],
+  "372": [
+   {
+    "type": "STR",
+    "file": "devil",
+    "attachedEntity": true
    }
   ],
   "388": [
@@ -5167,6 +5629,25 @@ export const ODIN_EFFECT_TABLE = {
     "type": "SPR",
     "file": "스톱",
     "attachedEntity": true
+   }
+  ],
+  "454": [
+   {
+    "alphaMax": 0.8,
+    "animation": 2,
+    "attachedEntity": true,
+    "blendMode": 2,
+    "blue": 1,
+    "bottomSize": 1,
+    "fade": true,
+    "green": 1,
+    "height": 4,
+    "red": 1,
+    "rotate": true,
+    "textureName": "ring_black",
+    "topSize": 5,
+    "type": "CYLINDER",
+    "wav": "effect/ef_beginspell"
    }
   ],
   "456": [

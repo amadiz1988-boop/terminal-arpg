@@ -73,7 +73,8 @@ export function functionPaths(text) {
   return [...paths].sort(compare);
 }
 
-export function collectRequests(table) {
+// sounds: wav names below data/wav that no EffectTable row plays (the state sounds of EntityState.js Sound.playPosition).
+export function collectRequests(table, sounds = []) {
   const requests = new Map();
   const functions = [];
   const modulePaths = new Map();
@@ -137,6 +138,7 @@ export function collectRequests(table) {
     for (const [key, value] of Object.entries(node)) if (value && typeof value === 'object') visit(value, `${ref}/${key}`);
   };
   for (const [id, rows] of Object.entries(table.effects)) visit(rows, id);
+  for (const name of sounds) add(`data/wav/${name}`, `sound:${name}`);
   return { requests, functions, add };
 }
 
@@ -165,8 +167,8 @@ export async function openClient(root) {
   };
 }
 
-export async function buildPack(table, client) {
-  const { requests, functions, add } = collectRequests(table);
+export async function buildPack(table, client, sounds) {
+  const { requests, functions, add } = collectRequests(table, sounds);
   const files = [], missing = [], outputs = new Map();
   const loaded = new Map();
   const get = path => { if (!loaded.has(path)) loaded.set(path, client.read(path)); return loaded.get(path); };

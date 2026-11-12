@@ -362,6 +362,51 @@
     "zIndex": 1
    }
   ],
+  "6": [
+   {
+    "alphaMax": 0.62,
+    "animation": 1,
+    "attachedEntity": false,
+    "blendMode": 8,
+    "bottomSize": 0.9,
+    "duration": 500,
+    "fade": true,
+    "height": 7.5,
+    "rotate": true,
+    "textureName": "ring_blue",
+    "topSize": 0.9,
+    "type": "CYLINDER",
+    "wav": "effect/ef_portal"
+   },
+   {
+    "alphaMax": 0.62,
+    "animation": 1,
+    "attachedEntity": true,
+    "blendMode": 8,
+    "bottomSize": 0.85,
+    "duration": 500,
+    "fade": true,
+    "height": 8,
+    "rotate": true,
+    "textureName": "ring_blue",
+    "topSize": 0.85,
+    "type": "CYLINDER"
+   },
+   {
+    "alphaMax": 0.8,
+    "animation": 1,
+    "attachedEntity": true,
+    "blendMode": 8,
+    "bottomSize": 0.9,
+    "duration": 500,
+    "fade": true,
+    "height": 1,
+    "rotate": true,
+    "textureName": "ring_blue",
+    "topSize": 1.5,
+    "type": "CYLINDER"
+   }
+  ],
   "10": [
    {
     "type": "STR",
@@ -841,6 +886,26 @@
     "wav": "effect/ef_ruwach"
    }
   ],
+  "34": [
+   {
+    "type": "CYLINDER",
+    "alphaMax": 0.5,
+    "animation": 5,
+    "attachedEntity": true,
+    "blendMode": 8,
+    "bottomSize": 0.8,
+    "duration": 1000,
+    "fade": true,
+    "red": 1,
+    "green": 1,
+    "blue": 1,
+    "height": 35,
+    "rotate": true,
+    "textureName": "ring_blue",
+    "topSize": 0.7,
+    "wav": "effect/ef_teleportation"
+   }
+  ],
   "37": [
    {
     "alphaMax": 1,
@@ -1100,6 +1165,339 @@
     "file": "poisonhit",
     "wav": "effect/ef_poisonattack",
     "attachedEntity": false
+   }
+  ],
+  "54": [
+   {
+    "alphaMax": 0.2,
+    "animation": 1,
+    "attachedEntity": true,
+    "blendMode": 2,
+    "blue": 1,
+    "bottomSize": 1,
+    "fade": true,
+    "green": 0.5,
+    "height": 30,
+    "red": 0.5,
+    "rotate": true,
+    "textureName": "ring_blue",
+    "topSize": 1,
+    "type": "CYLINDER"
+   },
+   {
+    "alphaMax": 0.2,
+    "animation": 1,
+    "attachedEntity": true,
+    "blendMode": 2,
+    "blue": 1,
+    "bottomSize": 1,
+    "fade": true,
+    "green": 0.5,
+    "height": 1,
+    "red": 0.5,
+    "rotate": true,
+    "textureName": "ring_blue",
+    "topSize": 1.3,
+    "type": "CYLINDER"
+   },
+   {
+    "alphaMax": 0.6,
+    "animation": 2,
+    "attachedEntity": true,
+    "blendMode": 2,
+    "blue": 1,
+    "bottomSize": 1,
+    "fade": true,
+    "green": 0.5,
+    "height": 3,
+    "red": 0.5,
+    "rotate": true,
+    "textureName": "ring_blue",
+    "topSize": 4,
+    "type": "CYLINDER",
+    "wav": "effect/ef_beginspell"
+   }
+  ],
+  "55": [
+   {
+    "alphaMax": 0.3,
+    "animation": 1,
+    "attachedEntity": true,
+    "blendMode": 2,
+    "blue": 0.4,
+    "bottomSize": 1,
+    "fade": true,
+    "green": 0.4,
+    "height": 30,
+    "red": 1,
+    "rotate": true,
+    "textureName": "ring_red",
+    "topSize": 1,
+    "type": "CYLINDER"
+   },
+   {
+    "alphaMax": 0.7,
+    "animation": 1,
+    "attachedEntity": true,
+    "blendMode": 2,
+    "blue": 0.4,
+    "bottomSize": 1,
+    "fade": true,
+    "green": 0.4,
+    "height": 2,
+    "red": 1,
+    "rotate": true,
+    "textureName": "ring_red",
+    "topSize": 1.3,
+    "type": "CYLINDER"
+   },
+   {
+    "alphaMax": 0.7,
+    "animation": 2,
+    "attachedEntity": true,
+    "blendMode": 2,
+    "blue": 0.4,
+    "bottomSize": 1,
+    "fade": true,
+    "green": 0.4,
+    "height": 3,
+    "red": 1,
+    "rotate": true,
+    "textureName": "ring_red",
+    "topSize": 4,
+    "type": "CYLINDER",
+    "wav": "effect/ef_beginspell"
+   }
+  ],
+  "56": [
+   {
+    "alphaMax": 0.3,
+    "animation": 1,
+    "attachedEntity": true,
+    "blendMode": 2,
+    "blue": 0.6,
+    "bottomSize": 1,
+    "fade": true,
+    "green": 1,
+    "height": 30,
+    "red": 0.6,
+    "rotate": true,
+    "textureName": "ring_white",
+    "topSize": 1,
+    "type": "CYLINDER"
+   },
+   {
+    "alphaMax": 0.6,
+    "animation": 1,
+    "attachedEntity": true,
+    "blendMode": 2,
+    "blue": 0.6,
+    "bottomSize": 1,
+    "fade": true,
+    "green": 1,
+    "height": 2,
+    "red": 0.6,
+    "rotate": true,
+    "textureName": "ring_white",
+    "topSize": 1.3,
+    "type": "CYLINDER"
+   },
+   {
+    "alphaMax": 0.6,
+    "animation": 2,
+    "attachedEntity": true,
+    "blendMode": 2,
+    "blue": 0.6,
+    "bottomSize": 1,
+    "fade": true,
+    "green": 1,
+    "height": 3,
+    "red": 0.6,
+    "rotate": true,
+    "textureName": "ring_white",
+    "topSize": 4,
+    "type": "CYLINDER",
+    "wav": "effect/ef_beginspell"
+   }
+  ],
+  "57": [
+   {
+    "alphaMax": 0.5,
+    "animation": 1,
+    "attachedEntity": true,
+    "blendMode": 0,
+    "blue": 1,
+    "bottomSize": 1,
+    "fade": true,
+    "green": 1,
+    "height": 30,
+    "red": 1,
+    "rotate": true,
+    "textureName": "ring_yellow",
+    "topSize": 1,
+    "type": "CYLINDER"
+   },
+   {
+    "alphaMax": 1,
+    "animation": 1,
+    "attachedEntity": true,
+    "blendMode": 0,
+    "blue": 1,
+    "bottomSize": 1.1,
+    "fade": true,
+    "green": 1,
+    "height": 3,
+    "red": 1,
+    "rotate": true,
+    "textureName": "ring_yellow",
+    "topSize": 1.2,
+    "type": "CYLINDER"
+   },
+   {
+    "alphaMax": 1,
+    "animation": 2,
+    "attachedEntity": true,
+    "blendMode": 0,
+    "blue": 1,
+    "bottomSize": 1,
+    "fade": true,
+    "green": 1,
+    "height": 3,
+    "red": 1,
+    "rotate": true,
+    "textureName": "ring_yellow",
+    "topSize": 4,
+    "type": "CYLINDER",
+    "wav": "effect/ef_beginspell"
+   }
+  ],
+  "58": [
+   {
+    "alphaMax": 0.8,
+    "animation": 2,
+    "attachedEntity": true,
+    "blendMode": 2,
+    "blue": 1,
+    "bottomSize": 1,
+    "fade": true,
+    "green": 1,
+    "height": 4,
+    "red": 1,
+    "rotate": true,
+    "textureName": "ring_white",
+    "topSize": 5,
+    "type": "CYLINDER",
+    "wav": "effect/ef_beginspell"
+   }
+  ],
+  "59": [
+   {
+    "alphaMax": 0.3,
+    "animation": 1,
+    "attachedEntity": true,
+    "blendMode": 2,
+    "blue": 0.8,
+    "bottomSize": 1,
+    "fade": true,
+    "green": 0.8,
+    "height": 30,
+    "red": 0.8,
+    "rotate": true,
+    "textureName": "ring_purple",
+    "topSize": 1,
+    "type": "CYLINDER"
+   },
+   {
+    "alphaMax": 0.7,
+    "animation": 1,
+    "attachedEntity": true,
+    "blendMode": 2,
+    "blue": 0.8,
+    "bottomSize": 1,
+    "fade": true,
+    "green": 0.8,
+    "height": 3,
+    "red": 0.8,
+    "rotate": true,
+    "textureName": "ring_purple",
+    "topSize": 1.3,
+    "type": "CYLINDER"
+   },
+   {
+    "alphaMax": 0.7,
+    "animation": 2,
+    "attachedEntity": true,
+    "blendMode": 2,
+    "blue": 0.8,
+    "bottomSize": 1,
+    "fade": true,
+    "green": 0.8,
+    "height": 3,
+    "red": 0.8,
+    "rotate": true,
+    "textureName": "ring_purple",
+    "topSize": 4,
+    "type": "CYLINDER",
+    "wav": "effect/ef_beginspell"
+   }
+  ],
+  "61": [
+   {
+    "alphaMax": 0.3,
+    "animation": 3,
+    "attachedEntity": true,
+    "blendMode": 2,
+    "blue": 1,
+    "bottomSize": 2,
+    "duration": 2800,
+    "fade": true,
+    "green": 0.5,
+    "height": 1.1,
+    "red": 0.5,
+    "rotate": true,
+    "textureName": "ring_blue",
+    "topSize": 3.3,
+    "type": "CYLINDER"
+   },
+   {
+    "alphaMax": 0.3,
+    "animation": 3,
+    "attachedEntity": true,
+    "blendMode": 2,
+    "blue": 1,
+    "bottomSize": 1.9,
+    "duration": 2800,
+    "fade": true,
+    "green": 0.5,
+    "height": 1.1,
+    "red": 0.5,
+    "rotate": true,
+    "textureName": "ring_blue",
+    "topSize": 3.2,
+    "type": "CYLINDER"
+   },
+   {
+    "alphaMax": 1,
+    "attachedEntity": true,
+    "blue": 1,
+    "duration": 1000,
+    "duplicate": 3,
+    "fadeIn": true,
+    "fadeOut": true,
+    "file": "effect/pok1.tga",
+    "green": 1,
+    "posxStartRand": 3,
+    "posxStartRandMiddle": 0,
+    "posyStartRand": 3,
+    "posyStartRandMiddle": 0,
+    "poszEndRand": 2,
+    "poszEndRandMiddle": 2,
+    "poszStart": 0,
+    "red": 1,
+    "size": 100,
+    "sizeRand": 17,
+    "type": "3D",
+    "zIndex": 1
    }
   ],
   "62": [
@@ -1481,6 +1879,14 @@
     "type": "STR",
     "file": "provoke",
     "wav": "effect/swordman_provoke",
+    "attachedEntity": true
+   }
+  ],
+  "68": [
+   {
+    "type": "STR",
+    "file": "mvp",
+    "wav": "effect/st_mvp",
     "attachedEntity": true
    }
   ],
@@ -2597,6 +3003,13 @@
     "type": "STR",
     "file": "concentration",
     "wav": "effect/ac_concentration",
+    "attachedEntity": true
+   }
+  ],
+  "158": [
+   {
+    "type": "STR",
+    "file": "joblvup",
     "attachedEntity": true
    }
   ],
@@ -4729,6 +5142,40 @@
     "delayWav": 400
    }
   ],
+  "331": [
+   {
+    "type": "3D",
+    "duplicate": 12,
+    "file": "effect/pok1.tga",
+    "delay": 500,
+    "timeBetweenDupli": 10,
+    "alphaMax": 0.8,
+    "fadeOut": true,
+    "fadeIn": true,
+    "zIndex": 1,
+    "size": 30,
+    "sizeRand": 20,
+    "red": 0.9,
+    "green": 1,
+    "blue": 0.9,
+    "blendMode": 2,
+    "poszStartRand": 1.5,
+    "poszStartRandMiddle": 2,
+    "poszEndRandMiddle": 5,
+    "poszEndRand": 1,
+    "sparkling": true,
+    "sparkNumberRand": [
+     3,
+     6
+    ],
+    "posxRand": 0.6,
+    "posyRand": 0.6,
+    "attachedEntity": true
+   },
+   {
+    "wav": "_heal_effect"
+   }
+  ],
   "336": [
    {
     "wav": "effect/kyrie_guard",
@@ -4864,6 +5311,21 @@
     "func": {
      "rblFunction": "function (Params) {\r\n\t\t\t\tconst start = Params.Inst.startTick + 500;\r\n\t\t\t\tCamera.setQuake(start);\r\n\t\t\t}"
     }
+   }
+  ],
+  "371": [
+   {
+    "type": "STR",
+    "file": "angel",
+    "wav": "levelup",
+    "attachedEntity": true
+   }
+  ],
+  "372": [
+   {
+    "type": "STR",
+    "file": "devil",
+    "attachedEntity": true
    }
   ],
   "388": [
@@ -5118,6 +5580,25 @@
     "type": "SPR",
     "file": "스톱",
     "attachedEntity": true
+   }
+  ],
+  "454": [
+   {
+    "alphaMax": 0.8,
+    "animation": 2,
+    "attachedEntity": true,
+    "blendMode": 2,
+    "blue": 1,
+    "bottomSize": 1,
+    "fade": true,
+    "green": 1,
+    "height": 4,
+    "red": 1,
+    "rotate": true,
+    "textureName": "ring_black",
+    "topSize": 5,
+    "type": "CYLINDER",
+    "wav": "effect/ef_beginspell"
    }
   ],
   "456": [
@@ -6508,7 +6989,9 @@
   "data/texture/effect/agi_up.bmp": "/ro/client/fx/texture/effect/agi_up.bmp.png",
   "data/texture/effect/alpha_center.tga": "/ro/client/fx/texture/effect/alpha_center.tga.png",
   "data/texture/effect/alpha_down.tga": "/ro/client/fx/texture/effect/alpha_down.tga.png",
+  "data/texture/effect/angel.str": "/ro/client/fx/texture/effect/angel.str.json",
   "data/texture/effect/angelus.str": "/ro/client/fx/texture/effect/angelus.str.json",
+  "data/texture/effect/anglewing.bmp": "/ro/client/fx/texture/effect/anglewing.bmp.png",
   "data/texture/effect/armor.bmp": "/ro/client/fx/texture/effect/armor.bmp.png",
   "data/texture/effect/aspersio.str": "/ro/client/fx/texture/effect/aspersio.str.json",
   "data/texture/effect/aspersio_cup .bmp": "/ro/client/fx/texture/effect/aspersio_cup%20.bmp.png",
@@ -6596,6 +7079,23 @@
   "data/texture/effect/curse.bmp": "/ro/client/fx/texture/effect/curse.bmp.png",
   "data/texture/effect/cwound.str": "/ro/client/fx/texture/effect/cwound.str.json",
   "data/texture/effect/deffender.str": "/ro/client/fx/texture/effect/deffender.str.json",
+  "data/texture/effect/devil.bmp": "/ro/client/fx/texture/effect/devil.bmp.png",
+  "data/texture/effect/devil.str": "/ro/client/fx/texture/effect/devil.str.json",
+  "data/texture/effect/devil_hand.bmp": "/ro/client/fx/texture/effect/devil_hand.bmp.png",
+  "data/texture/effect/devil_wing0000.bmp": "/ro/client/fx/texture/effect/devil_wing0000.bmp.png",
+  "data/texture/effect/devil_wing0001.bmp": "/ro/client/fx/texture/effect/devil_wing0001.bmp.png",
+  "data/texture/effect/devil_wing0002.bmp": "/ro/client/fx/texture/effect/devil_wing0002.bmp.png",
+  "data/texture/effect/devil_wing0003.bmp": "/ro/client/fx/texture/effect/devil_wing0003.bmp.png",
+  "data/texture/effect/devil_wing0004.bmp": "/ro/client/fx/texture/effect/devil_wing0004.bmp.png",
+  "data/texture/effect/devil_wing0005.bmp": "/ro/client/fx/texture/effect/devil_wing0005.bmp.png",
+  "data/texture/effect/devil_wing0006.bmp": "/ro/client/fx/texture/effect/devil_wing0006.bmp.png",
+  "data/texture/effect/devil_wing0007.bmp": "/ro/client/fx/texture/effect/devil_wing0007.bmp.png",
+  "data/texture/effect/devil_wing0008.bmp": "/ro/client/fx/texture/effect/devil_wing0008.bmp.png",
+  "data/texture/effect/devil_wing0009.bmp": "/ro/client/fx/texture/effect/devil_wing0009.bmp.png",
+  "data/texture/effect/devil_wing0010.bmp": "/ro/client/fx/texture/effect/devil_wing0010.bmp.png",
+  "data/texture/effect/devil_wing0011.bmp": "/ro/client/fx/texture/effect/devil_wing0011.bmp.png",
+  "data/texture/effect/devil_wing0012.bmp": "/ro/client/fx/texture/effect/devil_wing0012.bmp.png",
+  "data/texture/effect/devil_wing0013.bmp": "/ro/client/fx/texture/effect/devil_wing0013.bmp.png",
   "data/texture/effect/devotion.bmp": "/ro/client/fx/texture/effect/devotion.bmp.png",
   "data/texture/effect/devotion.str": "/ro/client/fx/texture/effect/devotion.str.json",
   "data/texture/effect/dragon_h.str": "/ro/client/fx/texture/effect/dragon_h.str.json",
@@ -6643,8 +7143,11 @@
   "data/texture/effect/freezing_stick.bmp": "/ro/client/fx/texture/effect/freezing_stick.bmp.png",
   "data/texture/effect/gas_out.bmp": "/ro/client/fx/texture/effect/gas_out.bmp.png",
   "data/texture/effect/gas_smoke.bmp": "/ro/client/fx/texture/effect/gas_smoke.bmp.png",
+  "data/texture/effect/ghost01.bmp": "/ro/client/fx/texture/effect/ghost01.bmp.png",
   "data/texture/effect/ghost01_pix.bmp": "/ro/client/fx/texture/effect/ghost01_pix.bmp.png",
+  "data/texture/effect/ghost02.bmp": "/ro/client/fx/texture/effect/ghost02.bmp.png",
   "data/texture/effect/ghost02_pix.bmp": "/ro/client/fx/texture/effect/ghost02_pix.bmp.png",
+  "data/texture/effect/ghost03.bmp": "/ro/client/fx/texture/effect/ghost03.bmp.png",
   "data/texture/effect/ghost03_pix.bmp": "/ro/client/fx/texture/effect/ghost03_pix.bmp.png",
   "data/texture/effect/gloria.str": "/ro/client/fx/texture/effect/gloria.str.json",
   "data/texture/effect/gloria_bible.bmp": "/ro/client/fx/texture/effect/gloria_bible.bmp.png",
@@ -6667,6 +7170,12 @@
   "data/texture/effect/icearrow.tga": "/ro/client/fx/texture/effect/icearrow.tga.png",
   "data/texture/effect/icy.str": "/ro/client/fx/texture/effect/icy.str.json",
   "data/texture/effect/idun_apple.bmp": "/ro/client/fx/texture/effect/idun_apple.bmp.png",
+  "data/texture/effect/igle_a.bmp": "/ro/client/fx/texture/effect/igle_a.bmp.png",
+  "data/texture/effect/igle_b.bmp": "/ro/client/fx/texture/effect/igle_b.bmp.png",
+  "data/texture/effect/igle_c.bmp": "/ro/client/fx/texture/effect/igle_c.bmp.png",
+  "data/texture/effect/igle_d.bmp": "/ro/client/fx/texture/effect/igle_d.bmp.png",
+  "data/texture/effect/igle_e.bmp": "/ro/client/fx/texture/effect/igle_e.bmp.png",
+  "data/texture/effect/igle_f.bmp": "/ro/client/fx/texture/effect/igle_f.bmp.png",
   "data/texture/effect/impositio.str": "/ro/client/fx/texture/effect/impositio.str.json",
   "data/texture/effect/increasing_activity/increasing_activity/inc_glow_01.bmp": "/ro/client/fx/texture/effect/increasing_activity/increasing_activity/inc_glow_01.bmp.png",
   "data/texture/effect/increasing_activity/increasing_activity/inc_helix_00.bmp": "/ro/client/fx/texture/effect/increasing_activity/increasing_activity/inc_helix_00.bmp.png",
@@ -6724,6 +7233,8 @@
   "data/texture/effect/increasing_activity/increasing_activity_cast_bottom/increasing_activity_cast_bottom.str": "/ro/client/fx/texture/effect/increasing_activity/increasing_activity_cast_bottom/increasing_activity_cast_bottom.str.json",
   "data/texture/effect/increasing_activity/increasing_activity_cast_bottom/min_increasing_activity_cast_bottom.str": "/ro/client/fx/texture/effect/increasing_activity/increasing_activity_cast_bottom/min_increasing_activity_cast_bottom.str.json",
   "data/texture/effect/invenom_ring.bmp": "/ro/client/fx/texture/effect/invenom_ring.bmp.png",
+  "data/texture/effect/job.bmp": "/ro/client/fx/texture/effect/job.bmp.png",
+  "data/texture/effect/joblvup.str": "/ro/client/fx/texture/effect/joblvup.str.json",
   "data/texture/effect/jong0001.bmp": "/ro/client/fx/texture/effect/jong0001.bmp.png",
   "data/texture/effect/jong0002.bmp": "/ro/client/fx/texture/effect/jong0002.bmp.png",
   "data/texture/effect/jong0003.bmp": "/ro/client/fx/texture/effect/jong0003.bmp.png",
@@ -6791,6 +7302,7 @@
   "data/texture/effect/lord_stick_plazma_b.bmp": "/ro/client/fx/texture/effect/lord_stick_plazma_b.bmp.png",
   "data/texture/effect/lord_stick_plazma_c.bmp": "/ro/client/fx/texture/effect/lord_stick_plazma_c.bmp.png",
   "data/texture/effect/loud.str": "/ro/client/fx/texture/effect/loud.str.json",
+  "data/texture/effect/lv.bmp": "/ro/client/fx/texture/effect/lv.bmp.png",
   "data/texture/effect/maemor.str": "/ro/client/fx/texture/effect/maemor.str.json",
   "data/texture/effect/magic_green.tga": "/ro/client/fx/texture/effect/magic_green.tga.png",
   "data/texture/effect/magic_red.tga": "/ro/client/fx/texture/effect/magic_red.tga.png",
@@ -6822,6 +7334,8 @@
   "data/texture/effect/meteor2.str": "/ro/client/fx/texture/effect/meteor2.str.json",
   "data/texture/effect/meteor3.str": "/ro/client/fx/texture/effect/meteor3.str.json",
   "data/texture/effect/meteor4.str": "/ro/client/fx/texture/effect/meteor4.str.json",
+  "data/texture/effect/mvp.bmp": "/ro/client/fx/texture/effect/mvp.bmp.png",
+  "data/texture/effect/mvp.str": "/ro/client/fx/texture/effect/mvp.str.json",
   "data/texture/effect/myul_a.bmp": "/ro/client/fx/texture/effect/myul_a.bmp.png",
   "data/texture/effect/myul_b.bmp": "/ro/client/fx/texture/effect/myul_b.bmp.png",
   "data/texture/effect/new_counter_slash/new_counter_slash/cou_slash_00.bmp": "/ro/client/fx/texture/effect/new_counter_slash/new_counter_slash/cou_slash_00.bmp.png",
@@ -6864,6 +7378,7 @@
   "data/texture/effect/pok2.tga": "/ro/client/fx/texture/effect/pok2.tga.png",
   "data/texture/effect/pok3.tga": "/ro/client/fx/texture/effect/pok3.tga.png",
   "data/texture/effect/pokjuk_a.bmp": "/ro/client/fx/texture/effect/pokjuk_a.bmp.png",
+  "data/texture/effect/pokjuk_b.bmp": "/ro/client/fx/texture/effect/pokjuk_b.bmp.png",
   "data/texture/effect/pokjuk_c.bmp": "/ro/client/fx/texture/effect/pokjuk_c.bmp.png",
   "data/texture/effect/pokjuk_d.bmp": "/ro/client/fx/texture/effect/pokjuk_d.bmp.png",
   "data/texture/effect/preist_resurrection_angel.bmp": "/ro/client/fx/texture/effect/preist_resurrection_angel.bmp.png",
@@ -6901,10 +7416,12 @@
   "data/texture/effect/ring_black.tga": "/ro/client/fx/texture/effect/ring_black.tga.png",
   "data/texture/effect/ring_blue.tga": "/ro/client/fx/texture/effect/ring_blue.tga.png",
   "data/texture/effect/ring_jadu.tga": "/ro/client/fx/texture/effect/ring_jadu.tga.png",
+  "data/texture/effect/ring_purple.tga": "/ro/client/fx/texture/effect/ring_purple.tga.png",
   "data/texture/effect/ring_red.tga": "/ro/client/fx/texture/effect/ring_red.tga.png",
   "data/texture/effect/ring_white.tga": "/ro/client/fx/texture/effect/ring_white.tga.png",
   "data/texture/effect/ring_yellow.tga": "/ro/client/fx/texture/effect/ring_yellow.tga.png",
   "data/texture/effect/ring_zigzag.bmp": "/ro/client/fx/texture/effect/ring_zigzag.bmp.png",
+  "data/texture/effect/rockon.bmp": "/ro/client/fx/texture/effect/rockon.bmp.png",
   "data/texture/effect/round_kirakira.bmp": "/ro/client/fx/texture/effect/round_kirakira.bmp.png",
   "data/texture/effect/round_sphere.bmp": "/ro/client/fx/texture/effect/round_sphere.bmp.png",
   "data/texture/effect/safeline.bmp": "/ro/client/fx/texture/effect/safeline.bmp.png",
@@ -6937,6 +7454,7 @@
   "data/texture/effect/snow_a.bmp": "/ro/client/fx/texture/effect/snow_a.bmp.png",
   "data/texture/effect/snow_b.bmp": "/ro/client/fx/texture/effect/snow_b.bmp.png",
   "data/texture/effect/sonicblow.str": "/ro/client/fx/texture/effect/sonicblow.str.json",
+  "data/texture/effect/spark01.bmp": "/ro/client/fx/texture/effect/spark01.bmp.png",
   "data/texture/effect/spearboomerang.str": "/ro/client/fx/texture/effect/spearboomerang.str.json",
   "data/texture/effect/spearstab.str": "/ro/client/fx/texture/effect/spearstab.str.json",
   "data/texture/effect/spell.str": "/ro/client/fx/texture/effect/spell.str.json",
@@ -6996,6 +7514,7 @@
   "data/texture/effect/twirl.bmp": "/ro/client/fx/texture/effect/twirl.bmp.png",
   "data/texture/effect/twirl_soft.bmp": "/ro/client/fx/texture/effect/twirl_soft.bmp.png",
   "data/texture/effect/twohand.str": "/ro/client/fx/texture/effect/twohand.str.json",
+  "data/texture/effect/up.bmp": "/ro/client/fx/texture/effect/up.bmp.png",
   "data/texture/effect/venomdust.str": "/ro/client/fx/texture/effect/venomdust.str.json",
   "data/texture/effect/venomsplasher.str": "/ro/client/fx/texture/effect/venomsplasher.str.json",
   "data/texture/effect/water_out_a.bmp": "/ro/client/fx/texture/effect/water_out_a.bmp.png",
@@ -7009,6 +7528,10 @@
   "data/texture/effect/windhit1.str": "/ro/client/fx/texture/effect/windhit1.str.json",
   "data/texture/effect/windhit2.str": "/ro/client/fx/texture/effect/windhit2.str.json",
   "data/texture/effect/windhit3.str": "/ro/client/fx/texture/effect/windhit3.str.json",
+  "data/texture/effect/wing000.bmp": "/ro/client/fx/texture/effect/wing000.bmp.png",
+  "data/texture/effect/wing002.bmp": "/ro/client/fx/texture/effect/wing002.bmp.png",
+  "data/texture/effect/wing003.bmp": "/ro/client/fx/texture/effect/wing003.bmp.png",
+  "data/texture/effect/wing004.bmp": "/ro/client/fx/texture/effect/wing004.bmp.png",
   "data/texture/effect/wing1.bmp": "/ro/client/fx/texture/effect/wing1.bmp.png",
   "data/texture/effect/wing2.bmp": "/ro/client/fx/texture/effect/wing2.bmp.png",
   "data/texture/effect/wing3.bmp": "/ro/client/fx/texture/effect/wing3.bmp.png",
@@ -7043,14 +7566,22 @@
   "data/texture/유저인터페이스/item/염산병.bmp": "/ro/client/fx/texture/%ec%9c%a0%ec%a0%80%ec%9d%b8%ed%84%b0%ed%8e%98%ec%9d%b4%ec%8a%a4/item/%ec%97%bc%ec%82%b0%eb%b3%91.bmp.png",
   "data/texture/유저인터페이스/item/쿠나이_독.bmp": "/ro/client/fx/texture/%ec%9c%a0%ec%a0%80%ec%9d%b8%ed%84%b0%ed%8e%98%ec%9d%b4%ec%8a%a4/item/%ec%bf%a0%eb%82%98%ec%9d%b4_%eb%8f%85.bmp.png",
   "data/texture/유저인터페이스/item/풍마_뇌우.bmp": "/ro/client/fx/texture/%ec%9c%a0%ec%a0%80%ec%9d%b8%ed%84%b0%ed%8e%98%ec%9d%b4%ec%8a%a4/item/%ed%92%8d%eb%a7%88_%eb%87%8c%ec%9a%b0.bmp.png",
+  "data/wav/_blind.wav": "/ro/client/fx/wav/_blind.wav",
+  "data/wav/_curse.wav": "/ro/client/fx/wav/_curse.wav",
   "data/wav/_enemy_hit_normal1.wav": "/ro/client/fx/wav/_enemy_hit_normal1.wav",
   "data/wav/_enemy_hit_wind1.wav": "/ro/client/fx/wav/_enemy_hit_wind1.wav",
+  "data/wav/_frozen_explosion.wav": "/ro/client/fx/wav/_frozen_explosion.wav",
   "data/wav/_heal_effect.wav": "/ro/client/fx/wav/_heal_effect.wav",
   "data/wav/_hit_fist1.wav": "/ro/client/fx/wav/_hit_fist1.wav",
   "data/wav/_hit_fist2.wav": "/ro/client/fx/wav/_hit_fist2.wav",
   "data/wav/_hit_fist3.wav": "/ro/client/fx/wav/_hit_fist3.wav",
   "data/wav/_hit_fist4.wav": "/ro/client/fx/wav/_hit_fist4.wav",
   "data/wav/_hit_spear.wav": "/ro/client/fx/wav/_hit_spear.wav",
+  "data/wav/_poison.wav": "/ro/client/fx/wav/_poison.wav",
+  "data/wav/_silence.wav": "/ro/client/fx/wav/_silence.wav",
+  "data/wav/_stone_explosion.wav": "/ro/client/fx/wav/_stone_explosion.wav",
+  "data/wav/_stonecurse.wav": "/ro/client/fx/wav/_stonecurse.wav",
+  "data/wav/_stun.wav": "/ro/client/fx/wav/_stun.wav",
   "data/wav/amon_ra_die01.wav": "/ro/client/fx/wav/amon_ra_die01.wav",
   "data/wav/apocalips_attack.wav": "/ro/client/fx/wav/apocalips_attack.wav",
   "data/wav/effect/ac_concentration.wav": "/ro/client/fx/wav/effect/ac_concentration.wav",
@@ -7099,12 +7630,14 @@
   "data/wav/effect/ef_incagility.wav": "/ro/client/fx/wav/effect/ef_incagility.wav",
   "data/wav/effect/ef_magnumbreak.wav": "/ro/client/fx/wav/effect/ef_magnumbreak.wav",
   "data/wav/effect/ef_poisonattack.wav": "/ro/client/fx/wav/effect/ef_poisonattack.wav",
+  "data/wav/effect/ef_portal.wav": "/ro/client/fx/wav/effect/ef_portal.wav",
   "data/wav/effect/ef_ruwach.wav": "/ro/client/fx/wav/effect/ef_ruwach.wav",
   "data/wav/effect/ef_sight.wav": "/ro/client/fx/wav/effect/ef_sight.wav",
   "data/wav/effect/ef_signum.wav": "/ro/client/fx/wav/effect/ef_signum.wav",
   "data/wav/effect/ef_soulstrike.wav": "/ro/client/fx/wav/effect/ef_soulstrike.wav",
   "data/wav/effect/ef_steal.wav": "/ro/client/fx/wav/effect/ef_steal.wav",
   "data/wav/effect/ef_stonecurse.wav": "/ro/client/fx/wav/effect/ef_stonecurse.wav",
+  "data/wav/effect/ef_teleportation.wav": "/ro/client/fx/wav/effect/ef_teleportation.wav",
   "data/wav/effect/ef_thunderstorm.wav": "/ro/client/fx/wav/effect/ef_thunderstorm.wav",
   "data/wav/effect/hunter_blastmine.wav": "/ro/client/fx/wav/effect/hunter_blastmine.wav",
   "data/wav/effect/hunter_blitzbeat.wav": "/ro/client/fx/wav/effect/hunter_blitzbeat.wav",
@@ -7148,6 +7681,7 @@
   "data/wav/effect/rog_steal coin.wav": "/ro/client/fx/wav/effect/rog_steal%20coin.wav",
   "data/wav/effect/sage_magic rod.wav": "/ro/client/fx/wav/effect/sage_magic%20rod.wav",
   "data/wav/effect/sage_spell breake.wav": "/ro/client/fx/wav/effect/sage_spell%20breake.wav",
+  "data/wav/effect/st_mvp.wav": "/ro/client/fx/wav/effect/st_mvp.wav",
   "data/wav/effect/swordman_provoke.wav": "/ro/client/fx/wav/effect/swordman_provoke.wav",
   "data/wav/effect/t_날라차기.wav": "/ro/client/fx/wav/effect/t_%eb%82%a0%eb%9d%bc%ec%b0%a8%ea%b8%b0.wav",
   "data/wav/effect/t_벽튕김.wav": "/ro/client/fx/wav/effect/t_%eb%b2%bd%ed%8a%95%ea%b9%80.wav",
@@ -7206,6 +7740,7 @@
   "data/wav/effect/화염진.wav": "/ro/client/fx/wav/effect/%ed%99%94%ec%97%bc%ec%a7%84.wav",
   "data/wav/effect/흡기.wav": "/ro/client/fx/wav/effect/%ed%9d%a1%ea%b8%b0.wav",
   "data/wav/effect/흥얼거림.wav": "/ro/client/fx/wav/effect/%ed%9d%a5%ec%96%bc%ea%b1%b0%eb%a6%bc.wav",
+  "data/wav/levelup.wav": "/ro/client/fx/wav/levelup.wav",
   "data/wav/permeter_attack.wav": "/ro/client/fx/wav/permeter_attack.wav"
  },
  "missing": [

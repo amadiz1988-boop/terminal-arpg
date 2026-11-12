@@ -8,16 +8,19 @@ import { buildPack, openClient, sha256, RUNTIME_DIR, RECORD_PATH, TABLE_PATH } f
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const json = path => JSON.parse(readFileSync(join(repo, path), 'utf8'));
+const scope = () => json('scripts/fixtures/odin-fx-scope.json');
 export function loadSelectedTable() {
   return buildEffectTables(loadEffectSource(), json('docs/ro-asset-index/skills.json').entries.map(e => e.skillId),
-    json('scripts/fixtures/odin-fx-mob-skills.json').ids, json('scripts/fixtures/odin-fx-scope.json').effectIds);
+    json('scripts/fixtures/odin-fx-mob-skills.json').ids, scope().effectIds);
 }
+// The approved wav names outside every EffectTable row (odin-fx-scope.json sounds).
+export const loadScopeSounds = () => scope().sounds;
 
 export async function generate({ mode, clientRoot, stage, repository = repo }) {
   if (!['--write', '--check'].includes(mode) || !clientRoot || !stage)
     throw new Error('Usage: RO_CLIENT_FULL=<dir> node scripts/generate-odin-fx-pack.mjs --write|--check --stage <private-dir>');
   const table = loadSelectedTable();
-  const { outputs, record } = await buildPack(table, await openClient(clientRoot));
+  const { outputs, record } = await buildPack(table, await openClient(clientRoot), loadScopeSounds());
   const metadata = new Map([
     [RECORD_PATH, Buffer.from(`${JSON.stringify(record, null, 1)}\n`)],
     [TABLE_PATH, Buffer.from(renderEffectModule(table))],

@@ -131,6 +131,14 @@ test('P1 entity port tests have both scheduling and explicit registrations', () 
   }
 });
 
+test('G3 FX scope test has both scheduling and explicit registration', () => {
+  const registry = readNotifyRegistry();
+  for (const file of ['scripts/test-g211-odin-fx-g3.mjs']) {
+    assert.equal(stages.flat().filter(arg => arg === file).length, 1);
+    assert.equal(registry.added.filter(arg => arg === file).length, 1);
+  }
+});
+
 test('S17 distance volume tests have both scheduling and explicit registrations', () => {
   const registry = readNotifyRegistry();
   for (const file of ['scripts/test-g211-sound-distance.mjs', 'scripts/test-g211-sound-distance-browser.mjs', 'scripts/test-g211-sound-distance-mutations.mjs']) {
