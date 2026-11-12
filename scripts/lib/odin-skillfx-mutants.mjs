@@ -38,7 +38,7 @@ export const MUTANTS = [
   ['non-effect cues are sent to the eye', SIGHT, `    if (kind !== 'effect' && kind !== 'ring' && kind !== 'lockon' && kind !== 'groundSample' && kind !== 'groundUnit') return 0;\n`, ``],
   ['persistent flag dropped', SIGHT, `      if (cue.persistent) last.persistent = true;\n`, ``],
   ['unit stop removed', SIGHT, `    for (let i = 0; i < tokens.length; i++) if (typeof eye.stop === 'function') eye.stop(tokens[i]);\n`, ``],
-  ['unit stop inverted', SIGHT, `typeof eye.stop === 'function'`, `typeof eye.stop !== 'function'`],
+  ['unit stop inverted', SIGHT, `if (typeof eye.stop === 'function') eye.stop(tokens[i]);`, `if (typeof eye.stop !== 'function') eye.stop(tokens[i]);`],
   ['living units are stopped', SIGHT, `if (rec.gen !== unitGen) deadIds.push(id);`, `if (rec.gen === unitGen) deadIds.push(id);`],
   ['gone units are not collected', SIGHT, `  function collectDead(rec, id) { if (rec.gen !== unitGen) deadIds.push(id); }\n`, `  function collectDead() {}\n`],
   ['unit end pass removed', SIGHT, `      if (unitSeen.size) endUnits(eye);\n`, ``],
