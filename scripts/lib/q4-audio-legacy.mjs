@@ -50,7 +50,7 @@ async function importLegacyAudio() {
     Client: { loadFile(path, onload) { if (path.startsWith('BGM/')) world.bgmLoads.push(path); onload(`blob:${path}`); } },
     Memory: { search: () => [], remove() {} },
     Session: { Entity: { position: [0, 0, 0] } },
-    Preferences: { get: (name, defaults) => structuredClone(defaults), save() {} },
+    Preferences: { get: (name, defaults) => Object.assign(structuredClone(defaults), { save() {} }), save() {} }, // the real one hands back an object with save()
   };
   registerHooks({
     resolve(specifier, context, next) {

@@ -309,7 +309,7 @@ function itemHarness(inventory) {
     refreshes: 0, refresh() { ctx.refreshes += 1; }, renderInventory() {}, shownEquipment: [], setEquipment(character, list) { ctx.shownEquipment = list; },
     closeCardArtPreview() {}, openCardMergeDialog() {}, selectedCardIdentity: () => ({ itemKey: '', binId: null, inventoryIndex: null }),
     beginExperienceTrace: () => null, markExperienceRequest() {}, markExperienceAuthoritative() {}, settleExperienceTrace: async () => {},
-    playCombatSound() {}, equipSoundKey: () => '', authoritativePositionOf: () => null, authoritativePositionChanged: () => false,
+    playCombatSound() {}, authoritativePositionOf: () => null, authoritativePositionChanged: () => false,
     characterCommandMeta: () => ({ commandId: `cmd-${++ids}`, charId: 7 }),
     api: async (path, options) => { const body = JSON.parse(options.body); posts.push(body); return { commandId: body.commandId, charId: 7, action: `${body.action}_item`, status: 'ACCEPTED', reasonCode: null }; },
   });

@@ -11,9 +11,14 @@ const importedMaps = [
     /^  '([^']+)',$/gm,
   ),
 ].map((match) => match[1]);
+// Expected state of a map in the generated table (Q4: MapRenderer.js:607 plays mapInfo.mp3 || '01.mp3'):
+//   a track number  the table row names NN.mp3
+//   KEEP            the table has the row but no .mp3 in it: BGM.play returns, the music stays (BGM.js:96-97)
+//   FALLBACK_01     the table has no row for the map: the page plays 01.mp3
+const KEEP = 'KEEP', FALLBACK_01 = 'FALLBACK_01';
 const expected = new Map([
   ...['iz_int', 'iz_int01', 'iz_int02', 'iz_int03', 'iz_int04', 'izlude', 'izlude_a', 'izlude_b', 'izlude_c', 'izlude_d', 'izlude_in', 'iz_ac01', 'iz_ac01_a', 'iz_ac01_b', 'iz_ac01_c', 'iz_ac01_d', 'iz_ac02', 'iz_ac02_a', 'iz_ac02_b', 'iz_ac02_c', 'iz_ac02_d'].map((map) => [map, 26]),
-  ...['int_land', 'int_land01', 'int_land02', 'int_land03', 'int_land04'].map((map) => [map, null]),
+  ...['int_land', 'int_land01', 'int_land02', 'int_land03', 'int_land04'].map((map) => [map, FALLBACK_01]),
   ['new_1-3', 30], ['prontera', 8], ['prt_in', 8], ['prt_fild08', 12],
   ['prt_church', 10], ['prt_fild05', 12], ['mjolnir_09', 31], ['prt_fild00', 5],
   ['mjolnir_07', 31], ['mjolnir_06', 31], ['gef_fild00', 25], ['geffen', 13],
@@ -30,20 +35,18 @@ const generated = vm.createContext({});
 vm.runInContext(readFileSync(join(root, 'ops', 'ro-stack', 'dashboard', 'map-bgm.generated.js'), 'utf8'), generated);
 const { tracks } = generated.roMapBgm;
 for (const [map, track] of expected) {
-  assert.equal(
-    Object.hasOwn(tracks, `${map}.rsw`) ? tracks[`${map}.rsw`] : null,
-    track === null ? null : `${String(track).padStart(2, '0')}.mp3`,
-    `${map} 的 BGM 映射錯誤`,
-  );
+  const row = Object.hasOwn(tracks, `${map}.rsw`);
+  if (track === FALLBACK_01) assert.equal(row, false, `${map} 表中不應有列（應退回 01）`);
+  else if (track === KEEP) assert.ok(row && tracks[`${map}.rsw`] === null, `${map} 應有列但無曲目（沿用現曲）`);
+  else assert.equal(row ? tracks[`${map}.rsw`] : undefined, `${String(track).padStart(2, '0')}.mp3`, `${map} 的 BGM 映射錯誤`);
 }
-assert.ok(!app.includes("musicSources[context] ? context : 'title'"));
 
 const manifest = JSON.parse(
   readFileSync(join(root, 'public', 'ro', 'client', 'manifest.json'), 'utf8'),
 );
 const bgmEntries = manifest.imported.filter((entry) => entry.kind === 'bgm');
 const hashes = new Set(bgmEntries.map((entry) => entry.sha256));
-for (const track of new Set([...expected.values()].filter(Boolean))) {
+for (const track of new Set([...expected.values()].filter(Number.isInteger))) {
   const id = String(track).padStart(2, '0');
   const name = id === '01' ? '01-title.mp3' : id === '08' ? '08-prontera.mp3' : id === '12' ? '12-streamside.mp3' : `${id}.mp3`;
   const asset = join(root, 'public', 'ro', 'client', 'bgm', name);
@@ -74,7 +77,7 @@ if (nameTablePath) {
     if (match) official.set(match[1].toLowerCase(), Number(match[2]));
   }
   for (const [map, track] of expected) {
-    if (track === null) {
+    if (track === FALLBACK_01) {
       assert.ok(!official.has(map), `${map} 在原廠表中已有曲目，請補上映射`);
       continue;
     }
@@ -83,5 +86,5 @@ if (nameTablePath) {
 }
 
 console.log(
-  `RO_MAP_BGM_PASS maps=${expected.size} imported_maps=${importedMaps.length} tracks=${new Set([...expected.values()].filter(Boolean)).size}`,
+  `RO_MAP_BGM_PASS maps=${expected.size} imported_maps=${importedMaps.length} tracks=${new Set([...expected.values()].filter(Number.isInteger)).size}`,
 );

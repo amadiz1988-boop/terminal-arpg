@@ -3184,8 +3184,8 @@ function syncAudioControls() {
   }
   requestAnimationFrame(layoutDamageFloatPreview);
   const bgm = $('#bgm');
-  // Preserve the displayed percentage while halving physical BGM output.
-  bgm.volume = Math.max(0, Math.min(0.5, audioPrefs.musicVolume / 200 * masterGain()));
+  // RBL BGM.js:142,180 sets audio.volume to the preference as it is (Preferences/Audio.js:21: 0.5); only our master slider scales it.
+  bgm.volume = Math.max(0, Math.min(1, audioPrefs.musicVolume / 100 * masterGain()));
   bgm.muted = !(audioPrefs.musicEnabled && !audioPrefs.muted) || serviceMusicActive;
   for (const session of travelCueSessions.values()) session.updateVolume?.();
   const audioToggle = $('#quickAudio');
@@ -4045,7 +4045,7 @@ function connectCombatCues(timeline, { createCombatAudio, createSoundOutput, cre
   // its source and the listener from it. Q4: a closed eye reads the cells of the state push instead (RBL SoundManager.js:191 has
   // no eye to ask, it always has Session.Entity.position); no view and no state is factor 1.
   const soundCell = (entity, view) => {
-    const found = view?.entities.find(({ id }) => id === entity);
+    const found = entity == null ? null : view?.entities.find(({ id }) => id != null && String(id) === String(entity));
     return found ? [found.x, found.y] : null;
   };
   const output = createSoundOutput({ context: () => combatAudioContext, loadBuffer: combatSoundBuffer, now: () => performance.now(),

@@ -89,8 +89,50 @@ page('Q4 defaults: a browser with stored volumes keeps them when the account has
   near(await hit(s), .65, 'a hit at the stored volume');
 });
 
+// ---- the music volume ---------------------------------------------------------------------------------------------------
+// RBL BGM.js:142 / :180: audio.volume is the preference as it is (Preferences/Audio.js:21: 0.5); the master slider of ours scales it.
+page('Q4 music volume: #bgm.volume is the preference itself (new player 0.5, 100 is 1), the master slider scales it, muting mutes (RBL BGM.js:142,180)', {}, async s => {
+  assert.equal(legacyAudioMissing, false, String(legacyAudioMissing));
+  const legacy = await loadLegacyAudio();
+  await settledPrefs(s);
+  const volume = () => s.evaluate(() => ({ volume: document.querySelector('#bgm').volume, muted: document.querySelector('#bgm').muted }));
+  const apply = patch => s.evaluate(p => window.roAudio.set(p), patch); // the page's own entry for the volume sliders
+  const rows = [], legacyRow = (musicVolume, master) => {
+    legacy.BGM.setVolume(musicVolume / 100); // the real Legacy BGM: the slider sets audio.volume to the value
+    return Math.min(legacy.world.bgmAudio.volume * master, 1); // our master slider (1 = untouched) is the only scale on top
+  };
+  assert.equal((await volume()).volume, .5, 'a new player: 0.5, as Legacy Preferences.BGM.volume');
+  assert.equal(legacy.Preferences.BGM.volume, .5);
+  for (const [musicVolume, masterVolume, expected] of [[50, 100, .5], [100, 100, 1], [100, 50, .5], [40, 100, .4], [80, 50, .4], [0, 100, 0], [100, 0, 0], [30, 100, .3]]) {
+    await apply({ musicVolume, masterVolume, muted: false, musicEnabled: true });
+    const now = await volume();
+    near(now.volume, expected, `music ${musicVolume} master ${masterVolume}`);
+    near(now.volume, legacyRow(musicVolume, masterVolume / 100), `the same preference through the real Legacy BGM (${musicVolume}/${masterVolume})`);
+    rows.push([musicVolume, masterVolume, now.volume]);
+  }
+  await apply({ musicVolume: 100, masterVolume: 100, muted: true });
+  assert.equal((await volume()).muted, true, 'muted');
+  await apply({ muted: false, musicEnabled: false });
+  assert.equal((await volume()).muted, true, 'music off');
+  await apply({ musicEnabled: true });
+  assert.equal((await volume()).muted, false, 'on again');
+  await s.evaluate(() => window.setServiceMusicActive(true));
+  assert.equal((await volume()).muted, true, 'the service entry music holds the map music');
+  await s.evaluate(() => window.setServiceMusicActive(false));
+  assert.equal((await volume()).muted, false, 'and gives it back');
+  assert.equal(rows.length, 8);
+});
+page('Q4 music volume: a stored value outside 0..100 is held to 0..1 (an element refuses anything else)', { stored: { musicVolume: 250, soundVolume: 50 }, preferencesStatus: 500 }, async s => {
+  await s.until('the stored value on the page', () => s.evaluate(() => audioPrefs.musicVolume === 250));
+  assert.equal(await s.evaluate(() => document.querySelector('#bgm').volume), 1, '250 is the top');
+  await s.evaluate(() => window.roAudio.set({ musicVolume: -20 }));
+  assert.equal(await s.evaluate(() => document.querySelector('#bgm').volume), 0, '-20 is the bottom');
+  await s.evaluate(() => window.roAudio.set({ musicVolume: 100, masterVolume: 400 }));
+  assert.equal(await s.evaluate(() => document.querySelector('#bgm').volume), 1, 'a master over 100 is held at 100 (masterGain)');
+});
+
 // ---- map music --------------------------------------------------------------------------------------------------------
-const bgm = s => s.evaluate(() => ({ src: document.querySelector('#bgm').getAttribute('src'), loop: document.querySelector('#bgm').loop, loads: globalThis.__q4.loads }));
+const bgm =s => s.evaluate(() => ({ src: document.querySelector('#bgm').getAttribute('src'), loop: document.querySelector('#bgm').loop, loads: globalThis.__q4.loads }));
 const srcOf = track => product.root + (Object.hasOwn(product.files, track) ? product.files[track] : product.files['01.mp3']);
 async function moveTo(s, map) {
   s.delta({ map, x: 100, y: 100 });
@@ -133,6 +175,9 @@ page('Q4 map music: the same map again leaves a playing track alone and resumes 
   // A world-map travel film owns the sound while it runs (worldMapTravelPresentation, as before Q4).
   await s.evaluate(() => { globalThis.__q4.film = worldMapTravelPresentation; worldMapTravelPresentation = { isTransitionActive: () => true }; setMusicContext('geffen'); });
   assert.equal((await counts()).src, before.src, 'held during the film');
+  const held = await counts();
+  await s.evaluate(() => unlockAudio());
+  assert.equal((await counts()).plays, held.plays, 'and any other asker (unlockAudio) is held too: no play during the film');
   await s.evaluate(() => { worldMapTravelPresentation = { isTransitionActive: () => false }; setMusicContext('geffen'); worldMapTravelPresentation = globalThis.__q4.film; });
   assert.equal((await counts()).src, '/ro/client/bgm/13.mp3', 'and changed once it is over');
 });
@@ -286,4 +331,61 @@ page('Q4 distance: with the eye closed a hit is as far as the state push says; t
   near(await hit(s), master, 'closed again: the state push that followed lists no monster');
   await s.evaluate(([id, x, y]) => { minimapLive = { ...minimapLive, monsters: [{ id, x, y }] }; }, [TARGET, own[0] + 25, own[1]]);
   near(await hit(s), master * .1, 'closed, the state lists it again: the state cells');
+});
+
+// ---- the track change asks #bgm to play; #logout is not a button with a sound; ids of mixed types ---------------------------------
+page('Q4 map music: a track change starts playback (BGM.js:142-149 loads and plays), and so does a paused same-file return', {}, async s => {
+  await s.until('#bgm playing', () => s.evaluate(() => !document.querySelector('#bgm').paused));
+  const plays = () => s.evaluate(() => globalThis.__q4.plays);
+  const before = await plays();
+  await s.evaluate(() => setMusicContext('geffen'));
+  await s.until('play asked after the change', () => plays().then(n => n === before + 1));
+  assert.equal((await bgm(s)).src, '/ro/client/bgm/13.mp3');
+  // A change while the music is off or at 0 asks nothing (unlockAudio's own condition), and a film holds it as before.
+  await s.evaluate(() => window.roAudio.set({ musicEnabled: false }));
+  const off = await plays();
+  await s.evaluate(() => setMusicContext('payon'));
+  assert.equal((await bgm(s)).src, '/ro/client/bgm/14.mp3', 'the file still changes');
+  assert.equal(await plays(), off, 'music off: no play asked');
+  await s.evaluate(() => window.roAudio.set({ musicEnabled: true, musicVolume: 0 }));
+  await s.evaluate(() => setMusicContext('alberta'));
+  assert.equal(await plays(), off, 'volume 0: no play asked');
+  await s.evaluate(() => window.roAudio.set({ musicVolume: 50 }));
+  const on = await plays(); // turning the music back on may itself ask; the change is what is counted
+  await s.evaluate(() => setMusicContext('geffen'));
+  await s.until('play asked with music on', () => plays().then(n => n === on + 1));
+});
+page('Q4 button sound: #logout makes no sound (RBL has none there); the preserved cancel buttons still do', {}, async s => {
+  await s.until('audio context running', () => s.evaluate(() => combatAudioContext?.state === 'running'));
+  const before = await s.evaluate(() => globalThis.__q4.sounds.length);
+  // The real #logout is bound to the page's logout; a stand-in with the same id takes the click, and goes away.
+  await s.evaluate(() => {
+    const real = document.querySelector('#logout'), stand = document.createElement('button');
+    real.id = 'logout-real'; stand.id = 'logout'; document.body.append(stand);
+    stand.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+    stand.remove(); real.id = 'logout';
+  });
+  await s.evaluate(() => renderEventDelta(['Base Level up to 11'], false));
+  await s.until('the level-up after the click started', () => s.evaluate(n => globalThis.__q4.sounds.slice(n).some(r => r.key === 'levelUp' && r.started), before));
+  await s.settled();
+  assert.deepEqual(await s.evaluate(n => globalThis.__q4.sounds.slice(n).map(r => r.key).filter(key => key !== 'levelUp'), before), [], '#logout: no button sound, no cancel sound');
+  const cancel = await s.evaluate(() => globalThis.__q4.sounds.length);
+  await s.evaluate(() => { const b = document.body.appendChild(document.createElement('button')); b.id = 'selectLogout'; b.dispatchEvent(new MouseEvent('click', { bubbles: true })); b.remove(); });
+  await s.until('#selectLogout still plays the cancel', () => s.evaluate(n => globalThis.__q4.sounds.slice(n).some(r => r.key === 'uiOriginalCancel' && r.started), cancel));
+});
+page('Q4 distance: a sound source is found by id whatever type the id arrives in; null, undefined and prototype keys find nothing', {}, async s => {
+  const cell = (entity, entities) => s.evaluate(([e, list]) => combatCueSinks.soundCell(e, { entities: list }), [entity, entities]);
+  const list = [{ id: 5, x: 1, y: 2 }, { id: '7', x: 3, y: 4 }, { id: 0, x: 8, y: 9 }];
+  assert.deepEqual(await cell(5, list), [1, 2]);
+  assert.deepEqual(await cell('5', list), [1, 2], 'a string id finds a number id');
+  assert.deepEqual(await cell(7, list), [3, 4], 'a number id finds a string id');
+  assert.deepEqual(await cell(0, list), [8, 9]);
+  for (const miss of [null, undefined, '', NaN, 'constructor', '__proto__', 'toString', 6]) assert.equal(await cell(miss, list), null, String(miss));
+  assert.equal(await cell(0, [{ id: null, x: 1, y: 1 }, { id: undefined, x: 2, y: 2 }]), null, 'a null or undefined id is nobody');
+  assert.equal(await s.evaluate(() => combatCueSinks.soundCell(null, undefined)), null);
+  assert.equal(await s.evaluate(() => combatCueSinks.soundCell(5, undefined)), null, 'no view is no cell');
+  // The text of a missing id is not an id: "null" and "undefined" find nothing, and nothing finds a null or undefined id.
+  const words = [{ id: 'null', x: 1, y: 1 }, { id: 'undefined', x: 2, y: 2 }, { id: null, x: 3, y: 3 }, { id: undefined, x: 4, y: 4 }];
+  for (const miss of [null, undefined, 'null', 'undefined']) assert.equal(await cell(miss, miss === 'null' || miss === 'undefined' ? [{ id: null, x: 3, y: 3 }, { id: undefined, x: 4, y: 4 }] : words), null, `${miss} among ${miss === null || miss === undefined ? 'the words' : 'missing ids'}`);
+  assert.deepEqual(await cell('null', words), [1, 1], 'the string "null" is a string id like any other');
 });

@@ -260,7 +260,7 @@ try {
     layout.musicControlType === 'button' &&
     ['on', 'muted'].includes(layout.musicAudioState) &&
     layout.musicLegacyControls === 0 &&
-    Math.abs(layout.physicalMusicVolume - 0.1) < 0.001 &&
+    Math.abs(layout.physicalMusicVolume - 0.2) < 0.001 &&
     layout.combatSoundRequestCount === 40 &&
     femalePreview.includes('novice-female-hair-1.png') &&
     appearanceControls.hair === '2' &&

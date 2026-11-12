@@ -22,6 +22,9 @@ import { OUTPUT_PATH, RECORD_PATH, SOURCE, bgmFileOf, generate, mapTracks, missi
 import { customData, mountFx, realData, settled, sprite } from './lib/odin-fx-fixture.mjs';
 import { attachOdinApp } from './lib/odin-fx-app-fixture.mjs';
 import { legacyAudioMissing, loadLegacyAudio } from './lib/q4-audio-legacy.mjs';
+import { readDashboardTestFile } from './lib/dashboard-asset-version-test.mjs';
+import { loadDashboardCore } from './lib/load-dashboard-core.mjs';
+import { ITEM_ACTIONS } from '../ops/ro-stack/command-table.mjs';
 
 await import('../ops/ro-stack/dashboard/odin-eye-post.js');
 await import('../ops/ro-stack/dashboard/odin-eye-damage.js');
@@ -563,4 +566,51 @@ test('generator CLI: with the client file, --check --source rebuilds every byte 
   const result = cli(repo, ['--check', '--source', SOURCE_FILE]);
   assert.equal(result.rc, 0, result.out);
   assert.equal(JSON.parse(result.out).verified, 'source');
+});
+
+// ---- the item double-click makes no sound (RBL has no Sound.play for equip, unequip, use or card) --------------------------------
+// The real app.js dblclick handler, in the vm harness of scripts/test-item-action-optimistic.mjs taken from that file's own text (so
+// the two cannot drift apart), with playCombatSound turned from a no-op into a recorder. Before Q4 equip and unequip played an
+// equip sound and a potion its drink sound at this very line, before the command left.
+function itemHarness(appText, soundLog) {
+  const text = readDashboardTestFile(new URL('../scripts/test-item-action-optimistic.mjs', import.meta.url), 'utf8');
+  const from = text.indexOf("const root = new URL('../', import.meta.url);"), tail = '  return { run };\n}', end = text.indexOf(tail);
+  assert.ok(from > 0 && end > from, 'the optimistic-action harness is where this test expects it');
+  const swaps = [["new URL('../', import.meta.url)", 'rootUrl'], ['playCombatSound = () => {}', 'playCombatSound = (...asked) => __sounds.push(asked[0])'],
+    ['vm.createContext({ GhostIslandItemActions', 'vm.createContext({ __sounds: soundLog, GhostIslandItemActions'],
+    ["name: '紅色藥水'", "name: item.displayName ?? '紅色藥水'"], [tail, '  return { run, context };\n}']];
+  let body = text.slice(from, end + tail.length);
+  for (const [a, b] of swaps) { assert.equal(body.split(a).length, 2, `harness anchor: ${a}`); body = body.replace(a, () => b); }
+  const make = new Function('assert', 'vm', 'loadDashboardCore', 'ITEM_ACTIONS', 'readFileSync', 'rootUrl', 'soundLog', `${body}\nreturn createHarness;`);
+  return make(assert, vm, loadDashboardCore, ITEM_ACTIONS, readDashboardTestFile, new URL('../', import.meta.url), soundLog)(appText, { seed: 7 });
+}
+test('item double-click: equip, unequip, use (a potion and anything else) and card ask for no sound', { timeout: 60000 }, async () => {
+  const appText = readFileSync(join(repo, 'ops', 'ro-stack', 'dashboard', 'app.js'), 'utf8');
+  const sounds = [];
+  const settle = (promise, what) => Promise.race([promise, new Promise((_, reject) => setTimeout(() => reject(new Error(`${what} did not settle`)), 20000).unref())]);
+  const cases = [
+    ['equip', { action: 'equip', item: { amount: 1 } }], ['unequip', { action: 'unequip', item: { amount: 1, equipped: true } }],
+    ['use a potion', { action: 'use', item: { amount: 5, displayName: '紅色藥水' } }], ['use a potion by its English name', { action: 'use', item: { amount: 5, displayName: 'Red Potion' } }],
+    ['use something that is not one', { action: 'use', item: { amount: 5, displayName: '蒼蠅翅膀' } }],
+    ['card picked from the bag (opens the dialog)', { action: 'card', item: { amount: 1 }, opens: true }],
+    ['card inserted into a piece of equipment', { action: 'equip', item: { amount: 1 }, card: true }],
+  ];
+  for (const [name, { card, opens, ...request }] of cases) {
+    sounds.length = 0;
+    const h = itemHarness(appText, sounds);
+    let opened = 0;
+    h.context.openCardMergeDialog = () => { opened++; };
+    if (card) {
+      const side = (itemKey, itemId) => ({ itemId, binId: null, itemKey, inventoryIndex: null });
+      h.context.selectedCardIdentity = () => ({ itemKey: 'card1', binId: null, inventoryIndex: null });
+      h.context.cardPickerCurrent = () => true; h.context.closeCardMergeDialog = () => {};
+      h.context.$ = selector => selector === '#cardMergeDialog'
+        ? { cardIntent: { source: side('card1', 4001), target: side('k1', 1201), targetSeen: { refine: 0, cardIds: [], inventoryGeneration: 1 }, frozen: {} } } : { textContent: '' };
+    }
+    const result = await settle(h.run(request), name);
+    assert.deepEqual(sounds, [], `${name}: no sound asked`);
+    assert.equal(opened, opens ? 1 : 0, `${name}: the card dialog`);
+    assert.ok(opens || result.calls.length === 1, `${name}: the command still goes out (${result.calls.length} calls)`);
+    logPair(`item-dblclick\t${name}\tsounds=${sounds.length}\tcalls=${result.calls.length}`);
+  }
 });
