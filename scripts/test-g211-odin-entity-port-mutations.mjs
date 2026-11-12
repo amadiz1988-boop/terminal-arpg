@@ -370,6 +370,11 @@ export const MUTANTS = [
   ['late.setTime.frame-local', E, 'if (Number.isFinite(localTime) && Number.isFinite(at)) frameAt = at;', 'if (Number.isFinite(at)) frameAt = at;', 'Q'],
   ['late.setTime.frame-at', E, 'if (Number.isFinite(localTime) && Number.isFinite(at)) frameAt = at;', 'if (Number.isFinite(localTime)) frameAt = at;', 'Q'],
   ['late.setTime.frame-local-time', E, 'if (Number.isFinite(localTime) && Number.isFinite(at)) frameAt = at;', 'if (Number.isFinite(localTime) && Number.isFinite(at)) frameAt = localTime;', 'Q'],
+  // PR #626 review (9433675d8) MINOR-1..3: the frame's at goes down with the server clock, a reset clears it, and it starts as no frame
+  ['late.setTime.frame-max', E, 'if (Number.isFinite(localTime) && Number.isFinite(at)) frameAt = at;', 'if (Number.isFinite(localTime) && Number.isFinite(at)) frameAt = Math.max(frameAt, at);', 'Q'],
+  ['late.reset.frame-delete', E, '    frameAt = -Infinity; // the cleared picture', '    // the cleared picture', 'Q'],
+  ['late.reset.frame-zero', E, '    frameAt = -Infinity; // the cleared picture', '    frameAt = 0; // the cleared picture', 'Q'],
+  ['late.init.zero', E, 'let frameAt = -Infinity;', 'let frameAt = 0;', 'Q'],
 ];
 
 // MUT-TABLE §4a (review of 8199e8b8c): equivalent at every public entry, so not run here. Counter-evidence on this head, with and without

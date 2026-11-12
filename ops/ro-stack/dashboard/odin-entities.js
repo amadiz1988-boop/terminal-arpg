@@ -144,6 +144,7 @@ export function createEntityStore({ cells = null } = {}) {
   function reset() {
     active.clear(); retired.clear(); units.clear();
     map = null; selfId = null; recovery = null; steppedAt = null; list = [];
+    frameAt = -Infinity; // the cleared picture's frame is not one a passed mv arrives at; setTime names the next
   }
   const at2local = at => at + offset;
   // An event plays at its own at: Legacy's packet arrives at Date.now() with serverTick at that moment (computeWalkStartTick).

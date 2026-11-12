@@ -488,16 +488,20 @@ test('(late-mv) in time (200 ms, inside the playback delay) a mv still plays at 
 });
 
 test('(late-mv) a store on its own: a passed mv arrives at the last drawn frame; with nothing drawn yet a mv plays at its own at', () => {
-  const w = world();
-  w.base(unit(SELF, 'pc', 50, 50));
-  w.event({ e: 'in', at: 1000, ...unit(MOVER, 'mob', 100, 100) });
-  w.event({ e: 'mv', at: 1000, id: MOVER, fx: 100, fy: 100, tx: 120, ty: 100, t0: 1000 });
-  frames(w, 1000, 2600);
-  const turn = { e: 'mv', at: 2000, id: MOVER, fx: 107, fy: 100, tx: 101, ty: 100, t0: 2000 };
-  w.store.apply(turn);
-  legacyArrive(w.L, turn, SELF, 2600, 2600);
-  frames(w, 2650, 6000);
-  assert.deepEqual([w.log.at(-1).ours.x, w.log.at(-1).ours.y], [101, 100]);
+  // The same on a clock below zero, after a base and with none (PR #626 review MINOR-3): "no frame yet" is not a frame at 0, neither
+  // the store's first (no setTime, no base) nor the one a base's reset leaves.
+  for (const [from, based] of [[1000, true], [-9000, true], [-9000, false]]) {
+    const w = world(), label = `from ${from}${based ? '' : ', no base'}`;
+    if (based) w.base(unit(SELF, 'pc', 50, 50), from);
+    w.event({ e: 'in', at: from, ...unit(MOVER, 'mob', 100, 100) });
+    w.event({ e: 'mv', at: from, id: MOVER, fx: 100, fy: 100, tx: 120, ty: 100, t0: from });
+    frames(w, from, from + 1600);
+    const turn = { e: 'mv', at: from + 1000, id: MOVER, fx: 107, fy: 100, tx: 101, ty: 100, t0: from + 1000 };
+    w.store.apply(turn);
+    legacyArrive(w.L, turn, SELF, from + 1600, from + 1600);
+    frames(w, from + 1650, from + 5000);
+    assert.deepEqual([w.log.at(-1).ours.x, w.log.at(-1).ours.y], [101, 100], label);
+  }
   // Nothing drawn yet (an at below zero, so that "no frame" is not read as a frame at 0).
   const fresh = world();
   fresh.base(unit(SELF, 'pc', 50, 50), -1000);
@@ -506,6 +510,46 @@ test('(late-mv) a store on its own: a passed mv arrives at the last drawn frame;
   fresh.event({ e: 'mv', at: -850, id: MOVER, fx: 100, fy: 100, tx: 104, ty: 100, t0: -850 });
   frames(fresh, -850, 500);
   assert.deepEqual([fresh.log.at(-1).ours.x, fresh.log.at(-1).ours.y], [104, 100]);
+});
+
+test('(late-mv) a store on its own, cleared: a frame named before the reset (setTime, a higher clock) is not the one a passed mv arrives at', () => {
+  // PR #626 review MINOR-2 (its D4): one setTime of a higher clock, then the store is cleared and never told a time again. The passed
+  // mv arrives at the last frame drawn since, as Legacy's does; held to the old frame's clocks the body stood still for 88 s.
+  for (const cleared of ['base', 'reset']) {
+    const w = world();
+    w.store.setTime(90000, 90000);
+    if (cleared === 'base') w.base(unit(SELF, 'pc', 50, 50)); else w.store.reset();
+    w.event({ e: 'in', at: 1000, ...unit(MOVER, 'mob', 100, 100) });
+    w.event({ e: 'mv', at: 1000, id: MOVER, fx: 100, fy: 100, tx: 120, ty: 100, t0: 1000 });
+    frames(w, 1000, 2600);
+    const turn = { e: 'mv', at: 2000, id: MOVER, fx: 107, fy: 100, tx: 101, ty: 100, t0: 2000 };
+    w.store.apply(turn);
+    legacyArrive(w.L, turn, SELF, 2600, 2600);
+    frames(w, 2650, 6000);
+    assert.deepEqual([w.log.at(-1).ours.x, w.log.at(-1).ours.y], [101, 100], `cleared by ${cleared}`);
+  }
+});
+
+test('(late-mv) a store on its own told a lower time with no reset: a passed mv arrives at the frame named last, not at the highest ever named', () => {
+  // PR #626 review MINOR-1 (rv.setTime.max). On the page a base clears the store before a lower clock's first event (the session test
+  // below), so only a store on its own can be told a time that goes down: one frame named on a higher clock and never drawn, then the
+  // picture goes on from 1000. Every frame is Legacy's real handlers at the clocks the store was last told.
+  const store = createEntityStore(), L = createLegacyWorld();
+  const play = event => { store.apply(event); legacyArrive(L, event, SELF, event.at + DELAY, event.at); };
+  store.setTime(1000 + DELAY, 1000);
+  store.base({ map: 'm', ts: 1000, self: unit(SELF, 'pc', 50, 50) });
+  legacyArrive(L, { ...unit(SELF, 'pc', 50, 50), e: 'in', at: 1000 }, SELF, 1000 + DELAY, 1000);
+  play({ e: 'in', at: 1000, ...unit(MOVER, 'mob', 100, 100) });
+  play({ e: 'mv', at: 1000, id: MOVER, fx: 100, fy: 100, tx: 120, ty: 100, t0: 1000 });
+  store.setTime(90000 + DELAY, 90000);
+  const frame = at => { store.setTime(at + DELAY, at); sameFrame(L, store.values(at), at + DELAY, at, 'a lower time'); };
+  for (let at = 1000; at <= 2600; at += 50) frame(at);
+  store.setTime(2650 + DELAY, 2650);
+  const turn = { e: 'mv', at: 2000, id: MOVER, fx: 107, fy: 100, tx: 101, ty: 100, t0: 2000 };
+  store.apply(turn);
+  legacyArrive(L, turn, SELF, 2650 + DELAY, 2650);
+  for (let at = 2650; at <= 6000; at += 50) frame(at);
+  assert.deepEqual([store.get(MOVER).position[0], store.get(MOVER).position[1]], [101, 100]);
 });
 
 test('(late-mv) a body not on a route (standing, or its walk already over) given a mv 400 / 600 / 1000 / 1200 ms late starts as Legacy does, when it arrives', () => {
@@ -537,5 +581,60 @@ test('(late-mv) a time the store refuses (setTime, not finite) is not the frame 
     legacyArrive(L, turn, SELF, 2600 + DELAY, 2600);
     for (let at = 2650; at <= 6000; at += 50) frame(at);
     assert.deepEqual([store.get(MOVER).position[0], store.get(MOVER).position[1]], [101, 100], label);
+  }
+});
+
+// ---------- PR #626 review (9433675d8) MINOR-1: the eye opened again on a server clock that went down ----------
+// The page's entry (createSightSession over one timeline, odin-sight-link.mjs:71). A sitting: the mover seen at 100,100 on server clock
+// `server`, begun at local clock `local`, walks to 120,100 (or only stands) and is turned at server + 1000 by a mv that reaches us 600 ms
+// late. The second sitting on a session that has had one (a higher clock, its own late mv) is, every frame, the same sitting on a
+// session that has had none: no frame of the first is the one the second's passed mv arrives at.
+const { createSightSession } = await import('../ops/ro-stack/dashboard/rift-viewer/rift-core.js');
+function sitting(epoch, server, local, standing) {
+  const sight = { v: 1, t: 'sight', epoch, cid: 1 };
+  const walk = standing ? [] : [{ e: 'mv', at: server, id: MOVER, fx: 100, fy: 100, tx: 120, ty: 100, t0: server }];
+  const turn = { e: 'mv', at: server + 1000, id: MOVER, fx: standing ? 100 : 107, fy: 100, tx: standing ? 110 : 101, ty: 100, t0: server + 1000 };
+  return [[local, { ...sight, k: 'base', ss: 0, ts: server, map: 'prontera', self: unit(SELF, 'pc', 50, 50) }],
+    [local, { ...sight, k: 'ev', ss: 1, ts: server, ev: [{ e: 'in', at: server, ...unit(MOVER, 'mob', 100, 100) }, ...walk] }],
+    [local + 1600, { ...sight, k: 'ev', ss: 2, ts: server + 1000, ev: [turn] }]];
+}
+// feeds: [local arrival, sight frame]; acts: [local, what the session is told]. One view every 16 ms; the mover's row from `traceFrom` on.
+function watch({ feeds, acts = [], from, to, traceFrom }) {
+  const session = createSightSession({ timeline: createTimeline({ delayMs: DELAY }) });
+  session.applyState({ eye: { on: true } });
+  const queue = [...feeds].sort((a, b) => a[0] - b[0]), todo = [...acts].sort((a, b) => a[0] - b[0]), trace = [];
+  let was = null, jump = 0;
+  for (let local = from; local <= to; local += FRAME) {
+    while (todo.length && todo[0][0] <= local) todo.shift()[1](session);
+    while (queue.length && queue[0][0] <= local) { const [at, frame] = queue.shift(); assert.equal(session.ingest(frame, at), true, `ingest ${frame.epoch} ${frame.k} ${frame.ss}`); }
+    const view = session.view(local);
+    if (local < traceFrom) continue;
+    const row = view.entities.find(entity => entity.id === MOVER) ?? null;
+    if (row && was) jump = Math.max(jump, Math.hypot(row.x - was[0], row.y - was[1]));
+    was = row && [row.x, row.y];
+    trace.push(row ? [local, view.at, row.x, row.y, row.walking, row.identity.direction, row.identity.action, row.identity.walk.index, row.identity.walk.total] : [local, view.at]);
+  }
+  return { trace, jump };
+}
+test('(late-mv) the eye opened again on a lower server clock: a passed mv arrives at this sitting\'s frame, every frame as on a session that had no other', () => {
+  const FIRST = BASE, SECOND = 20000, LOCAL = BASE + 6000; // the second sitting begins at local BASE + 6000 on a server clock 80 s lower
+  const shut = [BASE + 5000, session => session.applyState({ eye: { on: false } })], opened = [BASE + 5500, session => session.applyState({ eye: { on: true } })];
+  const end = [BASE + 4000, { v: 1, t: 'sight', epoch: 'first', cid: 1, k: 'end', ss: 3, ts: FIRST + 4000 }];
+  const BETWEEN = {
+    'closed and opened': { acts: [shut, opened] },
+    'a new epoch with no close': {},
+    'an end frame, then a new epoch': { feeds: [end] },
+    'closed and opened, a standing body': { acts: [shut, opened], standing: true },
+    'closed and opened, the clock going on (control)': { acts: [shut, opened], server: FIRST + 6000 },
+  };
+  for (const [name, { acts = [], feeds = [], standing = false, server = SECOND }] of Object.entries(BETWEEN)) {
+    const second = sitting('second', server, LOCAL, standing), span = { from: LOCAL, to: LOCAL + 5000, traceFrom: LOCAL + 400 };
+    // The first 300 ms of the second sitting are not compared: until its base is due the used session still shows what it had.
+    const used = watch({ feeds: [...sitting('first', FIRST, FIRST, false), ...feeds, ...second], acts, ...span, from: FIRST });
+    const fresh = watch({ feeds: second, ...span });
+    assert.deepEqual(used.trace, fresh.trace, name);
+    const last = fresh.trace.at(-1);
+    assert.deepEqual([last[2], last[3], last[4]], [standing ? 110 : 101, 100, false], `${name}: control: the second sitting's mover ends on the turn's destination`);
+    assert.ok(fresh.jump > FRAME / 150 + 1e-6, `${name}: control: the passed mv is seen as a fast-forward (${fresh.jump})`);
   }
 });
