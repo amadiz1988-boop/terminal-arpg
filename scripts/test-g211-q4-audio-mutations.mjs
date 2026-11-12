@@ -237,10 +237,11 @@ const row = line => { console.log(line); if (resultsFile) appendFileSync(results
 // No equivalent exclusions: M70's public-DOM refutation found a counterexample to removing the tab guard; it is killed above.
 
 const only = process.env.Q4_MUTANT_ONLY ? new RegExp(process.env.Q4_MUTANT_ONLY) : null;
-for (const item of cases) {
-  if (only && !only.test(item.name)) continue;
+// Bounded two-worker queue: the complete file fits a verification segment without imposing a whole-table timeout.
+test('Q4 complete mutation table (at most two children)', { concurrency: 2 }, async t => {
+  await Promise.all(cases.filter(item => !only || only.test(item.name)).map(item => {
   // A slow machine stretches one mutant, not the file: 150 s is well above a healthy run (about 25 s for the longest page case).
-  test(item.name + ' is killed from a public entry', { timeout: 180_000 }, async () => {
+  return t.test(item.name + ' is killed from a public entry', { timeout: 180_000 }, async () => {
     const target = fileURLToPath(new URL('../' + item.file, import.meta.url));
     const mutation = { href: new URL('../' + item.file, import.meta.url).href, target: target.toLowerCase(), edits: item.edits };
     const hook = `import {registerHooks, syncBuiltinESMExports} from 'node:module';
@@ -308,4 +309,5 @@ for (const item of cases) {
     row(`${verdict}\t${item.name}\t${item.file}\trc=${status}\tsignal=${signal}\tapplied=${applied}\tfail=${failures}/${ran}\t${Date.now() - began}ms\tpeakMB=${Math.round(watch.peak() / 2 ** 20)}${stopped ? '\t' + stopped : ''}`);
     assert.equal(verdict, 'KILLED', `${item.name}: ${verdict}\n${output.slice(-1500)}`);
   });
-}
+  }));
+});
