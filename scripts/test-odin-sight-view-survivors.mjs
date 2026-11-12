@@ -320,7 +320,7 @@ test('chain: an action over stays over when a walk older than it turns the body 
   L.frame(legacy);
   assert.equal(legacy.action, legacy.ACTION.WALK, 'oracle: Legacy walks');
   assert.deepEqual([w.mobs()[0].action, w.mobs()[0].dir], ['move', legacy.direction]);
-  await w.tick(3600); // ten cells at 150 ms from 1990: the walk is over, the attack does not come back
+  await w.tick(3800); // ten cells at 150 ms from 1990: the walk is over, the attack does not come back
   assert.equal(w.mobs()[0].action, 'stand');
 });
 test('death: a body seen dying plays from the die cue, not from sight that came after', async () => {

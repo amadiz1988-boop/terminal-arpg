@@ -422,13 +422,14 @@ function sameFrame(L, rows, local, server, label) {
 const BASE = 100000, DELAY = 300, FRAME = 16, MOVER = 2;
 // who walks 100,100 -> 120,100 from BASE (150 ms a cell); the server turns it at BASE + 1000 (cell 107) and that mv reaches us `late` ms
 // after it was sent. plain: Legacy with no playback delay handed the same packet at the same arrival (probe S12's Legacy).
-function lateWalk({ who, late, to: [dx, dy], t0Back = 0, evAt = BASE + 1000, arriveAt = evAt + late }) {
+// route: where it is seen and where its first walk goes (null: it only stands); fx: the cell the late mv starts from.
+function lateWalk({ who, late, to: [dx, dy], t0Back = 0, evAt = BASE + 1000, arriveAt = evAt + late, route: [x0, tx0] = [100, 120], fx = 107 }) {
   const timeline = createTimeline({ delayMs: DELAY }), L = createLegacyWorld(), plain = createLegacyWorld();
   const id = who === 'self' ? SELF : MOVER, label = `${who} late ${late} to ${dx},${dy}`;
-  const self = who === 'self' ? unit(SELF, 'pc', 100, 100) : unit(SELF, 'pc', 50, 50);
-  const first = [...(who === 'self' ? [] : [{ e: 'in', at: BASE, ...unit(MOVER, who, 100, 100) }]),
-    { e: 'mv', at: BASE, id, fx: 100, fy: 100, tx: 120, ty: 100, t0: BASE }];
-  const turn = { e: 'mv', at: evAt, id, fx: 107, fy: 100, tx: 107 + dx, ty: 100 + dy, t0: evAt - t0Back };
+  const self = who === 'self' ? unit(SELF, 'pc', x0, 100) : unit(SELF, 'pc', 50, 50);
+  const first = [...(who === 'self' ? [] : [{ e: 'in', at: BASE, ...unit(MOVER, who, x0, 100) }]),
+    ...(tx0 === null ? [] : [{ e: 'mv', at: BASE, id, fx: x0, fy: 100, tx: tx0, ty: 100, t0: BASE }])];
+  const turn = { e: 'mv', at: evAt, id, fx, fy: 100, tx: fx + dx, ty: 100 + dy, t0: evAt - t0Back };
   const sight = { v: 1, t: 'sight', epoch: 'e', cid: 1 };
   assert.equal(timeline.ingest({ ...sight, k: 'base', ss: 0, ts: BASE, map: 'prontera', self }, BASE), true);
   assert.equal(timeline.ingest({ ...sight, k: 'ev', ss: 1, ts: BASE, ev: first }, BASE), true);
@@ -459,7 +460,7 @@ function lateWalk({ who, late, to: [dx, dy], t0Back = 0, evAt = BASE + 1000, arr
     was = now;
   }
   const end = timeline.view(arriveAt + 6000 + FRAME).entities.find(row => row.id === id);
-  assert.deepEqual([end.x, end.y, end.walking], [107 + dx, 100 + dy, false], `${label}: it ends on the new destination`);
+  assert.deepEqual([end.x, end.y, end.walking], [fx + dx, 100 + dy, false], `${label}: it ends on the new destination`);
   return jump;
 }
 const ROUTES = { reverse: [-6, 0], 'same way': [6, 0], across: [0, 6] };
@@ -507,18 +508,15 @@ test('(late-mv) a store on its own: a passed mv arrives at the last drawn frame;
   assert.deepEqual([fresh.log.at(-1).ours.x, fresh.log.at(-1).ours.y], [104, 100]);
 });
 
-test('(late-mv) a body not on a route (standing, or its walk already over) starts a passed mv at the mv\'s own at, by the server\'s times', () => {
-  for (const walkedBefore of [false, true]) {
-    const w = world();
-    w.base(unit(SELF, 'pc', 50, 50));
-    w.event({ e: 'in', at: 1000, ...unit(MOVER, 'mob', walkedBefore ? 98 : 100, 100) });
-    if (walkedBefore) w.event({ e: 'mv', at: 1000, id: MOVER, fx: 98, fy: 100, tx: 100, ty: 100, t0: 1000 });
-    frames(w, 1000, 2600);
-    assert.deepEqual([w.log.at(-1).ours.x, w.log.at(-1).ours.walk.total], [100, 0], 'control: it stands on 100,100 with no route');
-    w.event({ e: 'mv', at: 2000, id: MOVER, fx: 100, fy: 100, tx: 110, ty: 100, t0: 2000 }); // both at 2000, 600 ms behind the last frame
-    frames(w, 2650, 4000);
-    // ten cells at 150 ms from 2000 end at 3500: by the server's times it is there; a packet arriving at 2600 under the cap would end at 3950
-    assert.deepEqual(w.log.filter(row => row.id === MOVER && row.at === 3500).map(row => [row.ours.x, row.ours.walk.total]), [[110, 0]]);
+test('(late-mv) a body not on a route (standing, or its walk already over) given a mv 400 / 600 / 1000 / 1200 ms late starts as Legacy does, when it arrives', () => {
+  // Legacy (EntityWalk.js:445-452): the packet starts the walk when it arrives, and the time behind it is made up under maxFastForward, a
+  // cell for a monster. Every frame is Legacy's real handlers on the same picture (lateWalk), and the largest single-frame move is no
+  // more than Legacy's with no playback delay. By the server's times alone (main) a monster made up 6 cells in one frame at 1200 ms.
+  const BODIES = { standing: [100, null], 'walk over': [98, 100] }; // the first walk, two cells, is over 700 ms before the mv
+  for (const [body, route] of Object.entries(BODIES)) for (const late of [400, 600, 1000, 1200]) for (const who of ['mob', 'pc', 'self']) {
+    const jump = lateWalk({ who, late, to: [10, 0], route, fx: 100 });
+    assert.ok(jump.ours <= jump.plain + 1e-9, `${body} ${who} ${late}: ours ${jump.ours} > Legacy ${jump.plain}`);
+    if (who === 'mob') assert.ok(jump.plain <= 1 + 1e-9 && jump.ours > FRAME / 150 + 1e-6, `${body} ${late}: control: Legacy's cap is a cell (${jump.plain}), ours fast-forwards (${jump.ours})`);
   }
 });
 
