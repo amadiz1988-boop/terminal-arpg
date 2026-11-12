@@ -11,8 +11,9 @@ import { fileURLToPath } from 'node:url';
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const GROUND = 'odin-ground.js', LIB = 'scripts/lib/odin-ground-pack.mjs', GEN = 'scripts/generate-odin-ground-pack.mjs', GLUE = 'scripts/convert-odin-ground-light.py';
 // Test files: the light's own, and the ground's earlier one for the decisions select and paintRange already had.
-export const SUITES = { light: 'scripts/test-odin-ground-light-web.mjs', web: 'scripts/test-odin-ground-web.mjs', pack: 'scripts/test-odin-ground-light.mjs' };
-const L = 'light', W = 'web';
+export const SUITES = { light: 'scripts/test-odin-ground-light-web.mjs', web: 'scripts/test-odin-ground-web.mjs', pack: 'scripts/test-odin-ground-light.mjs',
+  select: 'scripts/test-odin-ground-light-select.mjs' };
+const L = 'light', W = 'web', S = 'select';
 
 // select from the retirement wait to the layout path, as one anchor: the two checks at its ends cover for each other (see WEB_EQUIVALENT).
 const STALE = '          if (!current()) return;\n', RETIRED = '          if (retirement) await retirement;\n', PATH = '          const path=';
@@ -62,16 +63,24 @@ export const WEB_MUTANTS = [
   ['pixels.close', 'pixels', 'decoded picture closed (statement)', L, 'light is read once', '      } finally { decoded.close?.(); }\n    }\n    // Legacy\'s own lightmap texel', '      } finally {}\n    }\n    // Legacy\'s own lightmap texel'],
   ['pixels.canvas', 'pixels', 'read-back canvas given back (statement)', L, 'light is read once', '        canvas.width=canvas.height=1;\n        return out;', '        return out;'],
   ['pixels.limit', 'pixels', 'download bounded by lightBytes (statement)', L, 'light is read once', 'const raw=await bytes(image.path,signal,LIMITS.lightBytes);', 'const raw=await bytes(image.path,signal,0);'],
+  ['pixels.limit.unbounded', 'pixels', 'download bounded by lightBytes (bound removed)', L, 'past 16 MiB', 'const raw=await bytes(image.path,signal,LIMITS.lightBytes);', 'const raw=await bytes(image.path,signal,Infinity);'],
+  ['pixels.limit.texture', 'pixels', "download bounded by lightBytes (the textures' 32 MiB instead)", L, 'past 16 MiB', 'const raw=await bytes(image.path,signal,LIMITS.lightBytes);', 'const raw=await bytes(image.path,signal,LIMITS.textureBytes);'],
   ['loadLight.absent', 'loadLight', 'value.light===undefined', L, 'map change drops', "      if (value.light===undefined) return null;\n", ''],
   ['loadLight.intensity', 'loadLight', 'at<texels.length (intensity into alpha)', L, 'dungeon light', '      for (let at=3;at<texels.length;at+=4) texels[at]=shadow[at-3];\n', ''],
   ['loadLight.alpha', 'loadLight', 'cell<cells (tile colour alpha)', L, 'dungeon light', '      for (let cell=0;cell<cells;cell++) colors[cell*4+3]=tint[(cells+cell)*4];\n', ''],
   ['loadLight.order', 'loadLight', 'glow, shadow, color in order (statement)', L, 'light is read once', 'const texels=await pixels(value.light.glow,signal,current), shadow=await pixels(value.light.shadow,signal,current);', 'const shadow=await pixels(value.light.shadow,signal,current), texels=await pixels(value.light.glow,signal,current);'],
+  ['loadLight.slice', 'loadLight', 'colours cut to the map (alpha rows not kept twice)', L, 'light is read once', 'colors=tint.slice(0,cells*4);', 'colors=tint;'],
   ['scratch.reuse', 'scratch', 'if (shade)', L, 'new scale', '      if (shade) { shade.width=side*3; shade.height=side; }\n      else { shade=makeCanvas', '      if (false) { shade.width=side*3; shade.height=side; }\n      else { shade=makeCanvas'],
   ['scratch.opaque', 'scratch', 'opaque fill (statement)', L, 'dungeon light', '      shadeData.data.fill(255);\n', ''],
   ['shadeTile.scratch.never', 'shadeTile', 'shadeSide!==side', L, 'dungeon light', 'if (shadeSide!==side) scratch(side);', 'if (false) scratch(side);'],
   ['shadeTile.scratch.always', 'shadeTile', 'shadeSide!==side (made once)', L, 'per-frame cost', 'if (shadeSide!==side) scratch(side);', 'scratch(side);'],
   ['shadeTile.solid.never', 'shadeTile', '(alpha & alpha & alpha & alpha)===255', L, 'per-frame cost', '&colors[c11+3])===255;', '&colors[c11+3])===256;'],
   ['shadeTile.solid.always', 'shadeTile', '(alpha...)===255 (translucent tiles)', L, 'dungeon light', '&colors[c11+3])===255;', '&colors[c11+3])!==256;'],
+  // "solid" folds four comparisons into one: each corner's alpha is a decision of its own.
+  ['shadeTile.solid.here', 'shadeTile', "solid: this surface's alpha", L, 'map edge', '(colors[c00+3]&colors[c10+3]&colors[c01+3]&colors[c11+3])===255', '(colors[c10+3]&colors[c01+3]&colors[c11+3])===255'],
+  ['shadeTile.solid.east', 'shadeTile', "solid: the east neighbour's alpha", L, 'map edge', '(colors[c00+3]&colors[c10+3]&colors[c01+3]&colors[c11+3])===255', '(colors[c00+3]&colors[c01+3]&colors[c11+3])===255'],
+  ['shadeTile.solid.north', 'shadeTile', "solid: the north neighbour's alpha", L, 'map edge', '(colors[c00+3]&colors[c10+3]&colors[c01+3]&colors[c11+3])===255', '(colors[c00+3]&colors[c10+3]&colors[c11+3])===255'],
+  ['shadeTile.solid.northeast', 'shadeTile', "solid: the north-east neighbour's alpha", L, 'map edge', '(colors[c00+3]&colors[c10+3]&colors[c01+3]&colors[c11+3])===255', '(colors[c00+3]&colors[c10+3]&colors[c01+3])===255'],
   ['shadeTile.rows', 'shadeTile', 'j<side', L, 'dungeon light', 'for (let j=0;j<side;j++) {', 'for (let j=0;j<side-1;j++) {'],
   ['shadeTile.columns', 'shadeTile', 'i<side', L, 'dungeon light', 'for (let i=0;i<side;i++) {', 'for (let i=0;i<side-1;i++) {'],
   ['shadeTile.channels', 'shadeTile', 'c<3', L, 'dungeon light', 'for (let c=0;c<3;c++) {', 'for (let c=0;c<2;c++) {'],
@@ -93,6 +102,10 @@ export const WEB_MUTANTS = [
   ['shadeTile.transform', 'shadeTile', 'identity transform (statement)', L, 'dungeon light', '      cacheCtx.resetTransform();\n', ''],
   ['shadeTile.reset', 'shadeTile', 'blend reset (statement)', L, 'dungeon light', "      cacheCtx.globalCompositeOperation='source-over';\n    }", '    }'],
   ['close.scratch', 'close', 'if (shade)', L, 'light is read once', '      if (shade) { shade.width=shade.height=1; shade=null;', '      if (!shade) { shade.width=shade.height=1; shade=null;'],
+  ['close.scratch.deleted', 'close', 'if (shade) (line)', L, 'light is read once', '      if (shade) { shade.width=shade.height=1; shade=null; shadeCtx=null; shadeData=null; shadeSide=0; }\n', ''],
+  ['close.scratch.size', 'close', 'scratch canvas given back as 1x1 (statement)', L, 'light is read once', 'if (shade) { shade.width=shade.height=1; shade=null;', 'if (shade) { shade=null;'],
+  ['close.scratch.side', 'close', 'scratch side forgotten (statement)', L, 'light is read once', 'shadeData=null; shadeSide=0; }', 'shadeData=null; }'],
+  ['close.at.once', 'close', 'a closing eye does no ground work (statement: the light and raster are dropped at close)', L, 'closing the eye ends', "      release(); map=null; status='closed';\n      if (shade)", "      map=null; status='closed';\n      if (shade)"],
   ['state.lightBytes', 'state', 'data?.lit ? bytes : 0', L, 'light is read once', 'lightBytes:data?.lit?data.lit.texels.length+data.lit.colors.length:0,', 'lightBytes:0,'],
   ['state.lightBytes.colors', 'state', 'texels + colours', L, 'light is read once', 'lightBytes:data?.lit?data.lit.texels.length+data.lit.colors.length:0,', 'lightBytes:data?.lit?data.lit.texels.length:0,'],
   // paintRange: one line of it is new; every decision it already had is here too.
@@ -133,17 +146,26 @@ export const WEB_MUTANTS = [
   ['select.failed', 'select', 'catch: if (current())', W, 'close and superseding', "          if (current()) { release(); status='failed'; }", "          { release(); status='failed'; }"],
 ];
 
-// Decisions select already had that no input through the page can tell from their mutant (lesson M70). Each was run against both whole test
-// files, including the tests written to reach it (index contents, a close at every await and between awaits): all green with the mutant in.
-// Last field: why. scripts/test-odin-ground-light-web-mutations.mjs keeps the anchors alive; the runs are in the PR evidence.
+// Decisions no input through the page can tell from their mutant (lesson M70). Each is run against the three whole test files (the ground's,
+// the light's and the select inputs'), which hold the inputs that reach it: index.maps absent / null / 0 / '' / false, map names every object
+// inherits (with and without the index owning them), live maps that are no map, a close / map change / reopen / there-and-back at every await
+// of select and while old textures are released, and a light, rsw or picture entry of every kind of value. All green with the mutant in.
+// Fields: id, function, decision, the file and tests that feed it, from, to, why. scripts/test-odin-ground-light-web-mutations.mjs keeps the
+// anchors alive; the whole-file runs are in the PR evidence.
 export const WEB_EQUIVALENT = [
-  ['select.stale.retired', 'select', '!current() after retirement', L, 'select: a map change waits', "          if (retirement) await retirement;\n          if (!current()) return;\n", '          if (retirement) await retirement;\n', "With the index already downloaded (it always is once a map has been loaded, and only then is there a retirement to wait for) the next check, before the layout path, stops the same superseded load with no await in between. The two together are the row select.stale.waiting."],
-  ['select.same.closed', 'select', "status!=='closed'", W, 'public mount', "if (nextMap===map && status!=='closed') return;", 'if (nextMap===map) return;', "close() is the only way to 'closed' and it sets map to null, which draw() never passes (it needs a map): closed implies nextMap!==map."],
-  ['select.current.token', 'select', 'controller===token', W, 'close and superseding', 'const current = () => controller===token && !token.signal.aborted;', 'const current = () => !token.signal.aborted;', "Every place that replaces controller aborts the old one first (select, close): a token that is no longer the controller is always aborted."],
-  ['select.current.aborted', 'select', '!token.signal.aborted', W, 'close and superseding', 'const current = () => controller===token && !token.signal.aborted;', 'const current = () => controller===token;', "Every abort is followed at once by a new controller or null (select, close): an aborted token is never the controller."],
-  ['select.index.maps', 'select', '!value.maps', W, 'hard data', "if (value.version!==1 || !value.maps || Object.keys(value.maps).length>1024", 'if (value.version!==1 || Object.keys(value.maps).length>1024', "Without it Object.keys(undefined or null) throws, and any other falsy maps has no entry for the map: the load fails either way, with no request made."],
-  ['select.stale.before.path', 'select', '!current() before the layout path', W, 'close and superseding', "          }\n          if (!current()) return;\n          const path=", '          }\n          const path=', "No await lies between this check and the one before it (after the retirement wait, or after the index download): nothing can supersede the load in between."],
-  ['select.own.map', 'select', 'Object.hasOwn(index,nextMap)', W, 'hard data', 'const path=Object.hasOwn(index,nextMap) ? index[nextMap] : null;', 'const path=index[nextMap];', "An inherited name (toString, constructor, __proto__) is not a string, so the layoutPath check on the next line refuses it: the load fails either way, with no request made."],
+  ['select.stale.retired', 'select', '!current() after retirement', S, 'superseded while the old textures', "          if (retirement) await retirement;\n          if (!current()) return;\n", '          if (retirement) await retirement;\n', "With the index already downloaded (it always is once a map has been loaded, and only then is there a retirement to wait for) the next check, before the layout path, stops the same superseded load with no await in between. The two together are the row select.stale.waiting."],
+  ['select.same.closed', 'select', "status!=='closed'", S, 'is no map|provider.draw without', "if (nextMap===map && status!=='closed') return;", 'if (nextMap===map) return;', "close() is the only way to 'closed' and it sets map to null, which draw() never passes (it needs a map): closed implies nextMap!==map."],
+  ['select.current.token', 'select', 'controller===token', S, 'superseded while', 'const current = () => controller===token && !token.signal.aborted;', 'const current = () => !token.signal.aborted;', "Every place that replaces controller aborts the old one first (select, close): a token that is no longer the controller is always aborted."],
+  ['select.current.aborted', 'select', '!token.signal.aborted', S, 'superseded while', 'const current = () => controller===token && !token.signal.aborted;', 'const current = () => controller===token;', "Every abort is followed at once by a new controller or null (select, close): an aborted token is never the controller."],
+  ['select.index.maps', 'select', '!value.maps', L, 'no maps at all|maps is', "if (value.version!==1 || !value.maps || Object.keys(value.maps).length>1024", 'if (value.version!==1 || Object.keys(value.maps).length>1024', "Without it Object.keys(undefined or null) throws, and any other falsy maps has no entry for the map: the load fails either way, with no request made."],
+  ['select.stale.before.path', 'select', '!current() before the layout path', S, 'superseded while', "          }\n          if (!current()) return;\n          const path=", '          }\n          const path=', "No await lies between this check and the one before it (after the retirement wait, or after the index download): nothing can supersede the load in between."],
+  ['select.own.map', 'select', 'Object.hasOwn(index,nextMap)', S, 'a map named', 'const path=Object.hasOwn(index,nextMap) ? index[nextMap] : null;', 'const path=index[nextMap];', "An inherited name (toString, constructor, __proto__) is not a string, so the layoutPath check on the next line refuses it: the load fails either way, with no request made."],
+  // The optional chains of the light's validation. Without one, a null or missing object throws a TypeError where the chain gave undefined and the
+  // next comparison refused it: select's catch makes the same failed ground of both, before any picture is asked for. Any other value (0, false,
+  // text, a list) has no such property with or without the chain.
+  ['lightImage.chain', 'lightImage', 'image?.path', L, 'broken light', 'lightPath(image?.path) && image.width === width', 'lightPath(image.path) && image.width === width', "A light picture entry that is null or missing: with the chain lightPath(undefined) is false and validateLight throws GROUND_LIGHT_IMAGE; without it reading .path throws a TypeError. Both end in select's catch as the same failed ground, with no picture asked for."],
+  ['validateLight.light.chain', 'validateLight', 'value.light?.rsw', L, 'broken light', 'const rsw=value.light?.rsw,', 'const rsw=value.light.rsw,', "A light that is null (undefined has returned on the line before): with the chain rsw is undefined and the next line throws GROUND_LIGHT; without it reading .rsw throws a TypeError. Both end in select's catch as the same failed ground."],
+  ['validateLight.rsw.chain', 'validateLight', 'rsw?.latitude', L, 'broken light', '!Number.isFinite(rsw?.latitude)', '!Number.isFinite(rsw.latitude)', "An rsw that is null or missing: with the chain the latitude is undefined, not finite, and GROUND_LIGHT is thrown; without it reading .latitude throws a TypeError. Both end in select's catch as the same failed ground."],
 ];
 
 // The generator, its library and the codec glue. [id, function, decision, target, test name pattern, from, to]

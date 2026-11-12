@@ -228,6 +228,26 @@ test('light is read once per map: three pictures, their bytes accounted, release
   });
 });
 
+test('closing the eye ends the lit ground at once: no ground call in any frame of the closing 0.9 s, and no frame is left scheduled after it', { timeout: 120000 }, async () => {
+  await run({}, whole(), [10, 10], async (page) => {
+    await page.evaluate(() => f.open());
+    const seen = await page.evaluate(() => {
+      for (let i = 0; i < 30; i++) lit.step();
+      const from = lit.calls.length, requests = f.requests.length;
+      f.eye.close();
+      const s = f.state(), atOnce = [s.status, s.lightBytes, s.dataBytes, s.textureBytes, s.cacheBytes, f.groundCanvases.every((c) => c.width === 1 && c.height === 1), f.bitmaps.every((b) => b.closed)];
+      // Frame by frame, 16 ms each, for as long as the eye schedules one; then ten more steps of the clock with nothing scheduled.
+      let frames = 0; const perFrame = [];
+      while (f.frames.size && frames < 200) { const before = lit.calls.length; lit.step(16); frames++; perFrame.push(lit.calls.length - before); }
+      const drawn = f.draws.length; for (let i = 0; i < 10; i++) lit.step(16);
+      return { atOnce, frames, ground: lit.calls.slice(from).map((call) => call.kind), busiest: Math.max(...perFrame), scheduled: f.frames.size, drawnAfter: f.draws.length - drawn, asked: f.requests.length - requests,
+        canvases: f.groundCanvases.length, state: [f.state().status, f.state().lightBytes] };
+    });
+    assert.ok(seen.frames >= 56 && seen.frames <= 58, `the closing takes 0.9 s of 16 ms frames (${seen.frames})`);
+    assert.deepEqual({ ...seen, frames: 0 }, { atOnce: ['closed', 0, 0, 0, 0, true, true], frames: 0, ground: [], busiest: 0, scheduled: 0, drawnAfter: 0, asked: 0, canvases: 5, state: ['closed', 0] });
+  });
+});
+
 test('map change drops the old light before the next map draws; an unlit pack still draws as it did', { timeout: 120000 }, async () => {
   const fixture = fixtureOf(litScene(1), DUNGEON), w = windowOf(fixture.layout, 10, 10);
   await run({}, fixture, [10, 10], async (page) => {
@@ -270,6 +290,24 @@ test('M71 lit ground equals Legacy Ground.fs under lights that clamp: over-brigh
 const whole = () => fixtureOf(litScene(1), DUNGEON);
 const broken = /** @type {any[][]} */ ([
   ['light is null', (layout) => { layout.light = null; }],
+  // Every kind of value where the light, its rsw or one of its pictures should be an object: with or without the optional chains
+  // (odin-ground.js lightImage, validateLight) each of these is a failed ground, by a refusal or by a TypeError that select catches.
+  ['light is 0', (layout) => { layout.light = 0; }],
+  ['light is false', (layout) => { layout.light = false; }],
+  ['light is text', (layout) => { layout.light = 'light'; }],
+  ['light is a list', (layout) => { layout.light = []; }],
+  ['light is empty', (layout) => { layout.light = {}; }],
+  ['rsw is null', (layout) => { layout.light.rsw = null; }],
+  ['rsw is 0', (layout) => { layout.light.rsw = 0; }],
+  ['rsw is text', (layout) => { layout.light.rsw = 'rsw'; }],
+  ['rsw is a list', (layout) => { layout.light.rsw = []; }],
+  ['glow is null', (layout) => { layout.light.glow = null; }],
+  ['glow is 0', (layout) => { layout.light.glow = 0; }],
+  ['glow is its path alone', (layout) => { layout.light.glow = layout.light.glow.path; }],
+  ['shadow is null', (layout) => { layout.light.shadow = null; }],
+  ['shadow is false', (layout) => { layout.light.shadow = false; }],
+  ['color is null', (layout) => { layout.light.color = null; }],
+  ['color is a list', (layout) => { layout.light.color = []; }],
   ['no rsw', (layout) => { delete layout.light.rsw; }],
   ['latitude is text', (layout) => { layout.light.rsw.latitude = '72'; }],
   ['latitude is missing', (layout) => { layout.light.rsw.latitude = null; }],
@@ -331,6 +369,36 @@ test('light size limit: 65536 surfaces (16 MiB of lightmap) load, one more is re
       assert.equal(await page.evaluate(() => f.state().lightBytes), status === 'ready' ? 256 * 256 * 256 + 256 * 256 * 4 : 0);
       assert.equal(await page.evaluate(() => f.requests.filter((r) => r.url.includes('/light/')).length), status === 'ready' ? 3 : 0);
     } finally { await page.close(); }
+  }
+});
+
+test('a light picture file past 16 MiB is refused as it downloads, and one of exactly 16 MiB loads', { timeout: 300000 }, async () => {
+  // The bound is the one the generator packs under (scripts/lib/odin-ground-pack.mjs LIGHT_BYTES): no light picture of a real map is larger.
+  const LIMIT = 16 * 1024 * 1024, lightBytes = 12 * 8 * 12 * 8 * 4 + 12 * 12 * 4;
+  for (const [name, index, extra, status] of /** @type {any[][]} */ ([['glow', 1, 0, 'ready'], ['glow', 1, 1, 'failed'], ['shadow', 2, 1, 'failed'], ['color', 3, 1, 'failed']])) {
+    const fixture = whole();
+    await run({}, fixture, [10, 10], async (page) => {
+      // The right picture with zero bytes after it: a decoder reads the RIFF it is given and nothing past it, so only the size of the file differs.
+      const served = await page.evaluate(async ({ url, size }) => {
+        const right = f.files[url]; f.files[url] = new Blob([right, new Uint8Array(size - right.size)], { type: right.type });
+        await f.open();
+        return [f.files[url].size, roOdinGround.LIMITS.lightBytes];
+      }, { url: NAMES[name], size: LIMIT + extra });
+      assert.deepEqual(served, [LIMIT + extra, LIMIT], `${name} +${extra}`);
+      const lights = await page.evaluate(() => f.requests.filter((r) => r.url.includes('/light/')).map((r) => r.url));
+      if (status === 'ready') {
+        assert.deepEqual(await page.evaluate(() => [f.state().status, f.state().lightBytes]), ['ready', lightBytes], 'a picture of exactly the bound is whole');
+        assert.deepEqual(lights, [NAMES.glow, NAMES.shadow, NAMES.color]);
+        await compare(page, fixture, windowOf(fixture.layout, 10, 10));
+        return;
+      }
+      assert.deepEqual(await page.evaluate(() => [f.state().status, f.state().lightBytes, f.state().cacheBytes, f.bitmaps.every((b) => b.closed)]), ['failed', 0, 0, true], `${name}: one byte past the bound`);
+      assert.deepEqual(lights, [NAMES.glow, NAMES.shadow, NAMES.color].slice(0, index), `${name}: no later picture is asked for`);
+      // The oversized picture is never decoded, drawn or read: the texture and the pictures before it were, this one was not.
+      assert.deepEqual(await page.evaluate(() => [f.bitmaps.length, lit.count('reader'), lit.count('read')]), [index, index - 1, index - 1]);
+      assert.equal(await page.evaluate(() => f.draws.some((d) => d.kind === 'minimap')), true, 'minimap drawn');
+      assert.equal(await page.evaluate(() => { const n = f.requests.length; for (let i = 0; i < 10; i++) f.step(); return f.requests.length - n; }), 0, 'no retry per frame');
+    });
   }
 });
 
@@ -500,17 +568,35 @@ test('select: the index is downloaded once for the session, whatever the number 
 });
 
 const layoutPaths = (count) => Object.fromEntries(Array.from({ length: count }, (_, i) => [i ? `map_${i}` : 'prt_fild08', i ? `/ro/client/ground/layouts/m${i}.json` : southUrl]));
-for (const [name, index, status, requests] of /** @type {any[][]} */ ([
+for (const [name, index, status, requests, recovers] of /** @type {any[][]} */ ([
   ['version 1 with 1024 maps is whole', { version: 1, maps: layoutPaths(1024) }, 'ready', 3],
   ['version 2', { version: 2, maps: layoutPaths(2) }, 'failed', 1],
   ['1025 maps', { version: 1, maps: layoutPaths(1025) }, 'failed', 1],
   ['another map with a path outside the layouts', { version: 1, maps: { ...layoutPaths(2), map_1: '/ro/client/ground/textures/m1.json' } }, 'failed', 1],
   ['the opened map is not in it', { version: 1, maps: { pay_fild01: southUrl } }, 'failed', 1],
+  // An index with no maps, of every falsy kind JSON can carry: a failed ground, and nothing of the bad index is kept for the session.
+  ['no maps at all', { version: 1 }, 'failed', 1, true],
+  ['maps is null', { version: 1, maps: null }, 'failed', 1, true],
+  ['maps is 0', { version: 1, maps: 0 }, 'failed', 1, true],
+  ['maps is empty text', { version: 1, maps: '' }, 'failed', 1, true],
+  ['maps is false', { version: 1, maps: false }, 'failed', 1, true],
 ])) test(`select: index (${name}) is ${status}, and nothing else is asked for a failed one`, { timeout: 60000 }, async () => {
   await plain({}, async (page) => {
     await page.evaluate(async ({ url, index }) => { f.files[url] = new Blob([JSON.stringify(index)]); await f.open(); }, { url: indexUrl, index });
     assert.deepEqual(await page.evaluate(() => [f.state().status, f.requests.length]), [status, requests], name);
     if (status === 'failed') assert.equal(await page.evaluate(() => f.draws.some((d) => d.kind === 'minimap')), true);
+    if (!recovers) return;
+    // Frames do not ask again; a reopen does, fails the same way, and with the index made good the same session has its ground.
+    const later = await page.evaluate(async (url) => {
+      for (let i = 0; i < 5; i++) f.step();
+      const frames = f.requests.length;
+      f.eye.close(); f.step(1000); await f.open();
+      const again = [f.state().status, f.requests.map((r) => r.url.split('/').pop())];
+      delete f.files[url]; f.eye.close(); f.step(1000); await f.open();
+      return { frames, again, good: [f.state().status, f.state().map, f.requests.map((r) => r.url.split('/').pop())] };
+    }, indexUrl);
+    assert.deepEqual(later, { frames: 1, again: ['failed', ['odin-ground-index.json', 'odin-ground-index.json']],
+      good: ['ready', 'prt_fild08', ['odin-ground-index.json', 'odin-ground-index.json', 'odin-ground-index.json', 'south.json', 'fixture.png']] }, name);
   });
 });
 
