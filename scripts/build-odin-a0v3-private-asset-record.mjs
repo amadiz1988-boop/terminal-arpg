@@ -1,4 +1,5 @@
-// Metadata only: no licensed assets are opened and no deployment authority is granted.
+// Metadata only: no licensed assets are opened. Deployment authority is never decided here; the record is
+// deployable only when the source manifest carries a `deployment` ruling ({authorized: true, decision}).
 // Default: dry run. --execute writes; --check compares exact bytes without writing.
 // Normal rerun: node scripts/build-odin-a0v3-private-asset-record.mjs --check
 // Refresh compact metadata from preserved evidence (never rerun historical helpers):
@@ -96,10 +97,14 @@ function buildRecord(source, sourceBytes) {
   assert.equal(b.checkedPairs, m.boundsVerification.testedActSprPairs);
   assert.equal(m.root.decodedSha256.slice(0, 16), m.rootRel.slice(5, 21));
   const historicalGenerator = pick(source.historicalGenerator, generatorKeys);
+  // Deployment authority is a hand-entered ruling in the source manifest, never inferred from the metadata.
+  // compactSource() rewrites the manifest without it, so a re-imported tree starts unauthorized again.
+  const ruling = source.deployment, authorized = ruling?.authorized === true;
+  if (authorized) assert.ok(typeof ruling.decision === 'string' && ruling.decision.trim() !== '', 'AUTHORIZATION_DECISION_REQUIRED');
   return {
     schema: 'odin-a0v3-private-assets/1',
     source: 'User-authorized private RO Client originals; licensed bytes are not for public Git.',
-    notDeployed: true, deployable: false,
+    notDeployed: !authorized, deployable: authorized,
     ...pick(m, ['runtimeRoot', 'rootRel', 'rootUrl']),
     root: {...m.root, path: m.runtimeRoot + '/' + m.root.path},
     ...pick(m, ['fileCount', 'totalBytes', 'objectCount', 'legacy', 'added', 'fileSetSha256', 'addedSetSha256']),
@@ -110,7 +115,8 @@ function buildRecord(source, sourceBytes) {
       testedActSprPairs: b.checkedPairs, passedActSprPairs: b.passedPairs,
       skippedAbsentLayers: {pairs: b.skippedPairCount, layers: b.skippedLayersTotal, evidence: b.privateEvidence},
     },
-    blockers: ['Central review and real-device acceptance pending; deployment not authorized'],
+    blockers: authorized ? [] : ['Central review and real-device acceptance pending; deployment not authorized'],
+    ...(authorized ? {authorization: {decision: ruling.decision}} : {}),
     deferred: m.deferred,
     dep2: {
       privateEvidence: m.privateEvidence, sha256: m.sha256, fileCount: m.fileCount,
