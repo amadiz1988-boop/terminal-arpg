@@ -77,7 +77,10 @@ export async function openPhonePage({browser, engine, vp, transform = (_p, text)
       await cdp.send('Emulation.setSafeAreaInsetsOverride', {insets: vp.insets});
       if (cpuRate > 1) await cdp.send('Emulation.setCPUThrottlingRate', {rate: cpuRate});
     }
-    await page.goto(`http://127.0.0.1:${fixture.server.address().port}/`);
+    // Not the window's load event: that also waits for every picture and manifest of the lobby, which this layout does not need
+    // (one WebKit run sat 30 s in page.goto). The conditions below are the ones the checks depend on.
+    await page.goto(`http://127.0.0.1:${fixture.server.address().port}/`, {waitUntil: 'commit'});
+    await page.waitForFunction(() => { const sheets = [...document.querySelectorAll('link[rel="stylesheet"]')]; return sheets.length > 0 && sheets.every(link => link.sheet); });
     await page.locator('#selectEnter').waitFor({state: 'visible'});
     await page.locator('#selectEnter').click();
     await page.locator('#game:not(.hidden)').waitFor();
