@@ -148,6 +148,7 @@ const cases = [
   ['g1-mount-loose-digit-test', 'damage-fx-view.mjs', 'view', '!/^\\d+$/.test(effect.text)', '!/\\d/.test(effect.text)'],
   ['g1-mount-lucky-no-fallback', 'damage-fx-view.mjs', 'view', "    fallback(effect.text, 'msg:4,5', SCALED_TEXT_HEIGHT);", ''],
   ['g1-mount-miss-as-digit-files', 'damage-fx-view.mjs', 'view', 'const glyphs = sprite ? [sprite] :', 'const glyphs = false ? [sprite] :'],
+  ['g1-mount-miss-file-is-a-digit', 'damage-fx-view.mjs', 'view', 'const file = sprite ?? `number-${glyph}.png`,', 'const file = `number-${glyph}.png`,'],
   ['g1-mount-miss-padded', 'damage-fx-view.mjs', 'view', 'const gap = sprite ? 0 : DIGIT_PADDING;', 'const gap = DIGIT_PADDING;'],
   ['g1-mount-digits-unpadded', 'damage-fx-view.mjs', 'view', 'const gap = sprite ? 0 : DIGIT_PADDING;', 'const gap = 0;'],
   ['g1-mount-digits-need-track', 'damage-fx-view.mjs', 'view', 'if (track) { track.digits = Array(glyphs.length)', '{ track.digits = Array(glyphs.length)'],
