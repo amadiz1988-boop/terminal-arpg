@@ -398,7 +398,7 @@ test('(r2-a0-unready) an A0 actor not yet prepared draws nothing and takes no fr
 // ---------- G8L-211 walk-resume MINOR-1 (review of 14931952c, probe S12): a mv the picture has already passed ----------
 // Legacy has no playback delay: a late packet is handled when it arrives, at Date.now() and Session.serverTick of that moment, so walkTo
 // goes on from the last drawn position (EntityWalk.js:337-338) and fast-forwards serverTick - moveStartTime under its own cap
-// (:89-110, :445-449). Here the picture is the timeline's: a mv whose at is not after the last drawn frame arrives at the frame that
+// (:89-110, :445-449). Here the picture is the timeline's: a mv whose at is before the last drawn frame arrives at the frame that
 // applies it. The oracle is Legacy's real handlers on that same picture: an event in time at its own at, a passed one at the frame's clocks.
 const { snapshot, legacyApply, ACT_VIEW } = await import('./lib/odin-entity-port-world.mjs');
 // legacyApply's packets at the clocks given (it plays an event at its own at; a late packet arrives at another time).
@@ -445,7 +445,7 @@ function lateWalk({ who, late, to: [dx, dy], t0Back = 0, evAt = BASE + 1000, arr
     }
     const view = timeline.view(local), at = view.at;
     while (waiting.length && waiting[0].at <= at) {
-      const event = waiting.shift(), passed = lastAt !== null && event.at <= lastAt;
+      const event = waiting.shift(), passed = lastAt !== null && event.at < lastAt;
       legacyArrive(L, event, SELF, passed ? local : event.at + (local - at), passed ? at : event.at);
     }
     sameFrame(L, view.entities, local, at, label);
@@ -479,10 +479,10 @@ test('(late-mv) the largest single-frame move of a monster turned 600 / 1200 ms 
   }
 });
 
-test('(late-mv) in time (200 ms, inside the playback delay) a mv still plays at its own at; one at exactly the last drawn at has passed', () => {
+test('(late-mv) in time (200 ms, inside the playback delay) a mv still plays at its own at, and so does one at exactly the last drawn at', () => {
   lateWalk({ who: 'mob', late: 200, to: ROUTES.reverse });
   // frame k draws at BASE + 16k - 300: k = 81 draws BASE + 996, and the mv of that at arrives 1 ms after that frame. Its walk began
-  // 400 ms before (t0), past a monster's cap of one cell (150 ms), so the frame it arrives at shows in where it stands.
+  // 400 ms before (t0), past a monster's cap of one cell (150 ms), so arriving at the next frame instead would show in where it stands.
   lateWalk({ who: 'mob', late: 0, to: ROUTES.reverse, evAt: BASE + 996, t0Back: 400, arriveAt: BASE + 81 * FRAME + 1 });
 });
 
@@ -501,9 +501,25 @@ test('(late-mv) a store on its own: a passed mv arrives at the last drawn frame;
   const fresh = world();
   fresh.base(unit(SELF, 'pc', 50, 50), -1000);
   fresh.event({ e: 'in', at: -1000, ...unit(MOVER, 'mob', 100, 100) });
-  fresh.event({ e: 'mv', at: -900, id: MOVER, fx: 100, fy: 100, tx: 104, ty: 100, t0: -900 });
-  frames(fresh, -900, 500);
+  fresh.event({ e: 'mv', at: -900, id: MOVER, fx: 100, fy: 100, tx: 110, ty: 100, t0: -900 });
+  fresh.event({ e: 'mv', at: -850, id: MOVER, fx: 100, fy: 100, tx: 104, ty: 100, t0: -850 });
+  frames(fresh, -850, 500);
   assert.deepEqual([fresh.log.at(-1).ours.x, fresh.log.at(-1).ours.y], [104, 100]);
+});
+
+test('(late-mv) a body not on a route (standing, or its walk already over) starts a passed mv at the mv\'s own at, by the server\'s times', () => {
+  for (const walkedBefore of [false, true]) {
+    const w = world();
+    w.base(unit(SELF, 'pc', 50, 50));
+    w.event({ e: 'in', at: 1000, ...unit(MOVER, 'mob', walkedBefore ? 98 : 100, 100) });
+    if (walkedBefore) w.event({ e: 'mv', at: 1000, id: MOVER, fx: 98, fy: 100, tx: 100, ty: 100, t0: 1000 });
+    frames(w, 1000, 2600);
+    assert.deepEqual([w.log.at(-1).ours.x, w.log.at(-1).ours.walk.total], [100, 0], 'control: it stands on 100,100 with no route');
+    w.event({ e: 'mv', at: 2000, id: MOVER, fx: 100, fy: 100, tx: 110, ty: 100, t0: 2000 }); // both at 2000, 600 ms behind the last frame
+    frames(w, 2650, 4000);
+    // ten cells at 150 ms from 2000 end at 3500: by the server's times it is there; a packet arriving at 2600 under the cap would end at 3950
+    assert.deepEqual(w.log.filter(row => row.id === MOVER && row.at === 3500).map(row => [row.ours.x, row.ours.walk.total]), [[110, 0]]);
+  }
 });
 
 test('(late-mv) a time the store refuses (setTime, not finite) is not the frame a passed mv arrives at', () => {

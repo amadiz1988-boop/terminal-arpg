@@ -185,10 +185,11 @@ export function createEntityStore({ cells = null } = {}) {
     entity.walkFrom = event.at;
     const speed = speedOf(event.spd);
     if (speed !== undefined) entity.spd = speed; // the sight record's speed is the one walk.speed now has
-    // A mv the picture has already passed (its at is not after the last drawn frame) is Legacy's late packet: it arrives now, at this
-    // frame's clocks, not back at its own at. walkTo then goes on from the last drawn position (EntityWalk.js:337-338) and its own
-    // fast-forward cap holds (computeWalkStartTick :89-110 on serverTick - moveStartTime, maxFastForward :445-449).
-    if (steppedAt !== null && event.at <= steppedAt) playAt(Math.max(steppedAt, frameAt));
+    // A new route for a body on one (Legacy's hadRoute, EntityWalk.js:351) that the picture has already passed (its at is before the
+    // last drawn frame) is Legacy's late packet: it arrives now, at this frame's clocks, not back at its own at. walkTo then goes on
+    // from the last drawn position (:337-338) and its own fast-forward cap holds (computeWalkStartTick :89-110 on serverTick -
+    // moveStartTime, maxFastForward :445-449). A body not on a route still starts at the mv's own at, by the server's times.
+    if (entity.walk.total > 0 && steppedAt !== null && event.at < steppedAt) playAt(Math.max(steppedAt, frameAt));
     if (entity.id === selfId) {
       if (speed !== undefined) entity.walk.speed = speed;
       legacy(ownWalk, { MoveData: [event.fx, event.fy, event.tx, event.ty], moveStartTime: event.t0 });
