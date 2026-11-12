@@ -732,6 +732,16 @@
   [
     "node",
     "--max-old-space-size=2048",
+    "scripts/test-refine-mobile-list-browser.mjs"
+  ],
+  [
+    "node",
+    "--max-old-space-size=2048",
+    "scripts/test-refine-mobile-list-mutations.mjs"
+  ],
+  [
+    "node",
+    "--max-old-space-size=2048",
     "scripts/test-chat-dock-browser.mjs"
   ],
   [

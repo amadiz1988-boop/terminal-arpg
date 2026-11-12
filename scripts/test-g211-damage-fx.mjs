@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { damageFx, damageFxForCue, damageFxScreenOffset } from '../ops/ro-stack/dashboard/damage-fx.mjs';
 
@@ -66,9 +67,48 @@ test('MISS on a player: red, the motion unchanged; heal stays green whatever it 
 });
 test('critical background: original grey, 0.6 dimensions, -6 offset; no S14 hit rays', () => {
   assert.deepEqual(damageFx({ type: 'critical' }, 500).background,
-    { asset: 'critical-bg.png', scale: .6, offset: [0, -6], color: [.66, .66, .66] });
+    { asset: 'msg-3.png', scale: .6, offset: [0, -6], color: [.66, .66, .66] });
   assert.equal(damageFx({ type: 'damage' }, 500).background, null);
   assert.equal(damageFx({ type: 'blueCombo', final: true }, 0).background.asset, 'bluemsg-3.png');
+});
+// G1. Damage.js:71-78 names the msg.spr frames; of the six it loads (:192-256) it draws three: :382 msg #3 under :378's .66,
+// :410 bluemsg #3 under :406's .66, :426 msg #0 for a MISS. The private-asset record says what each of our PNGs is.
+const record = JSON.parse(readFileSync(new URL('../docs/project-control/odin-damage-v1-private-assets.json', import.meta.url), 'utf8'));
+const recorded = path => record.files.find(file => file.path === path);
+const sprName = entry => entry.sourceGrfPath.split('/').pop();
+test('G1 backdrops: the frame Legacy draws, darkened once (Damage.js:378,382,406,410)', () => {
+  for (const [type, spr] of [['critical', 'msg.spr'], ['blueCombo', 'bluemsg.spr']]) {
+    const bg = damageFx({ type, final: true }, 0).background;
+    assert.ok(bg, `${type} has a backdrop`);
+    const entry = recorded(bg.asset);
+    assert.ok(entry, `${bg.asset} is a recorded runtime asset`);
+    assert.deepEqual([sprName(entry), entry.frame], [spr, 3], `${type}: critbg is frame 3 of ${spr}`);
+    // What reaches the screen is (what the file already holds) x (the runtime multiplier): it must be Legacy's .66, not .66 x .66.
+    const baked = entry.transform ? entry.transform.match(/[\d.]+/g).map(Number) : [1, 1, 1];
+    assert.deepEqual(bg.color.map((c, i) => Math.round(c * baked[i] * 1e4) / 1e4), [.66, .66, .66], `${type}: ${bg.asset} ${entry.transform ?? 'untinted'}`);
+    assert.deepEqual([bg.scale, bg.offset], [.6, [0, -6]]);
+  }
+});
+// Damage.js:548-553: a number is not drawn before its tick or after tick + delay; in between perc runs 0..1 (:563). Outside it rests at an end pose.
+test('G1 life: drawn from its tick to its delay inclusive, resting at the first pose before and the last pose after', () => {
+  for (const [effect, duration] of [[{ type: 'damage' }, 1500], [{ type: 'miss' }, 800], [{ type: 'combo', final: true }, 3000], [{ type: 'blueCombo', final: true }, 1500]]) {
+    assert.deepEqual([-1, 0, duration, duration + 1].map(ms => damageFx(effect, ms).visible), [false, true, true, false], effect.type);
+    const first = damageFx(effect, 0), last = damageFx(effect, duration);
+    assert.deepEqual([last.opacity, first.opacity], [0, 1]);
+    for (const [outside, pose] of [[-500, first], [duration * 2, last]]) {
+      const frame = damageFx(effect, outside);
+      assert.deepEqual([frame.position, frame.scale, frame.opacity], [pose.position, pose.scale, pose.opacity], `${effect.type} at ${outside} ms`);
+    }
+  }
+});
+test('G1 MISS: msg.spr frame 0 stands where the digits would, on a monster and on a player; nothing else is a sprite', () => {
+  for (const enemy of [false, true]) {
+    const frame = damageFx({ type: 'miss', enemy }, 0), entry = recorded(frame.sprite);
+    assert.ok(entry, `a MISS names a recorded frame, not ${frame.sprite}`);
+    assert.deepEqual([sprName(entry), entry.frame, entry.transform], ['msg.spr', 0, undefined]);
+    assert.equal(frame.background, null);
+  }
+  for (const type of ['damage', 'critical', 'combo', 'blueCombo', 'heal', 'lucky']) assert.equal(damageFx({ type, final: true }, 0).sprite, null, type);
 });
 test('effect results own their arrays; consumers cannot mutate a subsequent frame', () => {
   const first = damageFx({ type: 'critical' }, 0);

@@ -1,11 +1,12 @@
 /* eslint-disable no-undef -- page.evaluate bodies run in the page, where combatCueSinks and presentCombatCue are classic-script globals */
 // G8L-211 S13 R3: real Chromium layout of the damage numbers. The fake-DOM suites cannot see CSS, decoded images or hidden tabs.
-// Sizes come from the runtime PNGs measured in R2/R3 (digits 6x11, 8x11, 10x13; critical-bg 70x60) and RBL:
+// Sizes come from the runtime PNGs measured in R2/R3 and G1 (digits 6x11, 8x11, 10x13; msg-3, bluemsg-3 and critical-bg 70x60; msg-0 49x16) and RBL:
 // Damage.js:588 starting size 4, :375-385 background x.6 offset -6, :308 digit padding 2; SpriteRenderer.js:88-89 1 cell = 35 px.
-// The licensed PNGs are not in Git, so same-sized transparent stand-ins are served by the page route.
+// The licensed PNGs are not in Git, so same-sized opaque white stand-ins are served by the page route.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { deflateSync } from 'node:zlib';
+import sharp from 'sharp';
 import { createDashboardFixture } from './lib/dashboard-browser-fixture.mjs';
 import { DESKTOP } from './lib/top-bar-browser-checks.mjs';
 
@@ -14,6 +15,8 @@ const VIEWPORTS = { 'phone-59-34': { width: 390, height: 844, mobile: true, inse
   // Narrower than a 1000% critical background (336 px): the size clamp itself has to work here.
   'phone-narrow': { width: 320, height: 640, mobile: true, insets: null }, desktop: DESKTOP };
 const SIZES = { 0: [8, 11], 1: [6, 11], 2: [8, 11], 3: [10, 13], 4: [10, 13], 5: [10, 13], 6: [10, 13], 7: [10, 13], 8: [10, 13], 9: [10, 13] };
+// critical-bg.png is still what the settings reference sample asks for (app.js); the live numbers ask for the msg/bluemsg frames.
+const FRAMES = { 'critical-bg.png': [70, 60], 'msg-3.png': [70, 60], 'bluemsg-3.png': [70, 60], 'msg-0.png': [49, 16] };
 
 function crc32(bytes) {
   let crc = ~0;
@@ -35,11 +38,22 @@ function png(width, height) {
 async function serveAssets(page) {
   await page.route('**/ro/client/damage/*', route => {
     const name = new URL(route.request().url()).pathname.split('/').pop(), digit = /^number-(\d)\.png$/.exec(name);
-    const size = digit ? SIZES[digit[1]] : name === 'critical-bg.png' ? [70, 60] : null;
+    const size = digit ? SIZES[digit[1]] : FRAMES[name] ?? null;
     return size ? route.fulfill({ status: 200, contentType: 'image/png', body: png(...size) }) : route.fulfill({ status: 404, body: '' });
   });
   await page.route('**/api/**', route => route.fulfill({ status: 200, contentType: 'application/json', body: '{"preferences":{}}' }));
 }
+// Since G1 every number is drawn from images, so the text the font tests need is the missing-frame fallback: without the page route the
+// fixture server answers 404 for the licensed PNGs and each number becomes its text at 13 px. The wait is on that state, capped at 5 s.
+const withTextFallback = page => page.addInitScript(() => {
+  window.damageTextFallback = async nodes => {
+    const images = nodes.flatMap(node => [...node.querySelectorAll('img')]), end = performance.now() + 5000; // collected while still attached
+    while (!(images.every(image => image.complete) && nodes.every(node => node.dataset.damageFallback))) {
+      if (performance.now() > end) throw new Error('the missing-frame text fallback never arrived');
+      await new Promise(requestAnimationFrame);
+    }
+  };
+});
 const setPrefs = (page, prefs) => page.evaluate(values => {
   for (const [id, value] of Object.entries(values)) {
     const input = document.getElementById(id); input.value = String(value);
@@ -168,6 +182,7 @@ test('font cache: fallback, applied family/weight/size, preferences and loadingd
   const fixture = await createDashboardFixture();
   try {
     const page = await fixture.browser.newPage({ viewport: { width: 390, height: 844 } });
+    await withTextFallback(page);
     await page.goto(`http://127.0.0.1:${fixture.server.address().port}/`, { waitUntil: 'networkidle' });
     const result = await page.evaluate(async () => {
       const { createDamageFxView } = await import('/damage-fx-view.mjs');
@@ -178,6 +193,7 @@ test('font cache: fallback, applied family/weight/size, preferences and loadingd
       const view = createDamageFxView({ document, now: () => 0, requestFrame: () => {}, logLayer: () => container, settings: () => prefs });
       view.onCue({ kind: 'combo', blue: true, damage: 123456789, entity: 20, t: 0, final: true });
       const node = container.firstElementChild, samples = [];
+      await damageTextFallback([node]);
       const snap = label => {
         view.render(75);
         const b = node.getBoundingClientRect(), p = container.getBoundingClientRect();
@@ -304,6 +320,7 @@ test('style-only font size changes (inline, class, ancestor variable) refit from
   const fixture = await createDashboardFixture();
   try {
     const page = await fixture.browser.newPage({ viewport: { width: 390, height: 844 } });
+    await withTextFallback(page);
     await page.goto(`http://127.0.0.1:${fixture.server.address().port}/`, { waitUntil: 'networkidle' });
     const result = await page.evaluate(async () => {
       const { createDamageFxView } = await import('/damage-fx-view.mjs');
@@ -319,6 +336,7 @@ test('style-only font size changes (inline, class, ancestor variable) refit from
         const view = createDamageFxView({ document, now: () => 75, requestFrame: requestAnimationFrame, logLayer: () => container, settings: () => prefs });
         view.onCue({ kind: 'combo', blue: true, damage: 123456789, entity: 20, t: 0, final: true });
         const node = container.firstElementChild;
+        await damageTextFallback([node]);
         const measure = () => {
           const b = node.getBoundingClientRect(), p = container.getBoundingClientRect();
           return { width: node.offsetWidth, left: b.left - p.left, right: b.right - p.left, size: getComputedStyle(node).fontSize };
@@ -364,6 +382,7 @@ test('dirty numbers are re-measured at most 8 per frame and a frame never reads 
   const fixture = await createDashboardFixture();
   try {
     const page = await fixture.browser.newPage({ viewport: { width: 390, height: 844 } });
+    await withTextFallback(page);
     await page.goto(`http://127.0.0.1:${fixture.server.address().port}/`, { waitUntil: 'networkidle' });
     // Count only once the dashboard itself has settled: goto's networkidle can resolve while the document is still 'interactive',
     // and its own boot (map zoom, status/equipment fit, preview layout) reads layout until the load event and the first frame after it.
@@ -384,7 +403,9 @@ test('dirty numbers are re-measured at most 8 per frame and a frame never reads 
       const prefs = { damageFloatScale: 500, damageFloatPositionX: 100, damageFloatPositionY: 50, damageFloatWeight: 800, damageFloatFont: 'classic' };
       const view = createDamageFxView({ document, now: () => 75, requestFrame: requestAnimationFrame, logLayer: () => container, settings: () => prefs });
       for (let i = 0; i < 100; i++) view.onCue({ kind: 'combo', blue: true, damage: 123456789, entity: 100 + i, t: 0, final: true });
-      const nodes = [...container.children], frames = n => new Promise(resolve => { let left = n; const step = () => --left ? requestAnimationFrame(step) : resolve(); requestAnimationFrame(step); });
+      const nodes = [...container.children].filter(n => n.isConnected);
+      await damageTextFallback(nodes);
+      const frames = n => new Promise(resolve => { let left = n; const step = () => --left ? requestAnimationFrame(step) : resolve(); requestAnimationFrame(step); });
       await frames(4);
       let measured = 0, layoutReads = 0;
       const original = window.getComputedStyle;
@@ -423,6 +444,7 @@ test('media-query font size change refits through the layer resize event', { tim
   const fixture = await createDashboardFixture();
   try {
     const page = await fixture.browser.newPage({ viewport: { width: 390, height: 844 } });
+    await withTextFallback(page);
     await page.goto(`http://127.0.0.1:${fixture.server.address().port}/`, { waitUntil: 'networkidle' });
     const measureIn = () => page.evaluate(async () => {
       const node = document.querySelector('#r3mq .damage-fx-number'), p = document.querySelector('#r3mq').getBoundingClientRect(), b = node.getBoundingClientRect();
@@ -440,6 +462,7 @@ test('media-query font size change refits through the layer resize event', { tim
       const prefs = { damageFloatScale: 500, damageFloatPositionX: 100, damageFloatPositionY: 50, damageFloatWeight: 800, damageFloatFont: 'classic' };
       const view = createDamageFxView({ document, now: () => 75, requestFrame: requestAnimationFrame, logLayer: () => container, settings: () => prefs });
       view.onCue({ kind: 'combo', blue: true, damage: 123456789, entity: 20, t: 0, final: true });
+      await damageTextFallback([container.firstElementChild]);
       await new Promise(requestAnimationFrame); await new Promise(requestAnimationFrame);
     });
     const wide = await measureIn();
@@ -455,6 +478,65 @@ test('media-query font size change refits through the layer resize event', { tim
     assert.equal(wide.size, '13px'); assert.equal(narrow.size, '18px');
     assert.notEqual(narrow.width, wide.width, 'the width follows the media-query size');
     assert.ok(narrow.right <= narrow.layer - 4.9 && narrow.right >= 0, `inside the layer: ${JSON.stringify(narrow)}`);
+    await page.close();
+  } finally { await fixture.close(); }
+});
+
+// G1: what Chromium really paints. The stand-ins are opaque white, so a painted pixel is exactly the multiplier put on the frame:
+// a backdrop under the .66 of Damage.js:378/:406 is 255 x .66 = 168 (darkened twice it is 111), and a MISS frame is the number's colour.
+const TO_MOB = { s: 1, t: 2, sk: 'pc', tk: 'mob', ty: 0, skl: 0 };
+const G1_CASES = [
+  // [name, cue, render time, frame files, first glyph box (w, h), glyph colour, backdrop box (w, h) or null]. Alpha is 1 - perc (Damage.js:660):
+  // the title is sampled at perc .05, where its size has reached 3.5 (Damage.js:574), so it is painted at .95 over the blue layer.
+  ['MISS by a player: red msg.spr #0', { kind: 'hit', entity: 1, damage: 0, t: 0, facts: TO_MOB }, 0, ['msg-0.png'], [49 * .5, 16 * .5], [255, 0, 0], null],
+  ['MISS by a monster: white msg.spr #0', { kind: 'hit', entity: 1, damage: 0, t: 0, facts: { ...TO_MOB, sk: 'mob', tk: 'pc' } }, 0, ['msg-0.png'], [49 * .5, 16 * .5], [255, 255, 255], null],
+  ['critical: msg.spr #3 under yellow digits', { kind: 'hit', entity: 2, damage: 123, t: 0, facts: { ...TO_MOB, ty: 10 } }, 0,
+    ['number-1.png', 'number-2.png', 'number-3.png', 'msg-3.png'], [6 * 4, 11 * 4], [230, 230, 38], [70 * .6 * 4, 60 * .6 * 4]],
+  ['blue title: bluemsg.spr #3 under white digits', { kind: 'combo', entity: 2, damage: 123, blue: true, final: true, t: 0 }, 75,
+    ['number-1.png', 'number-2.png', 'number-3.png', 'bluemsg-3.png'], [6 * 3.5, 11 * 3.5], [255, 255, 255], [70 * .6 * 3.5, 60 * .6 * 3.5]],
+];
+test('G1 real browser: MISS and both backdrops are painted from their original frames, a backdrop darkened exactly once', { timeout: 60000 }, async () => {
+  const fixture = await createDashboardFixture();
+  try {
+    const page = await fixture.browser.newPage({ viewport: { width: 390, height: 844 } });
+    page.errors = [];
+    page.on('pageerror', error => page.errors.push(error.message));
+    await serveAssets(page);
+    await page.goto(`http://127.0.0.1:${fixture.server.address().port}/`, { waitUntil: 'domcontentloaded' });
+    for (const [name, cue, at, files, glyph, colour, backdrop] of G1_CASES) {
+      const alpha = 1 - at / 1500, over = rgb => rgb.map((value, i) => value * alpha + [0, 0, 255][i] * (1 - alpha));
+      const shown = await page.evaluate(async ({ cue, at }) => {
+        const { createDamageFxView } = await import('/damage-fx-view.mjs');
+        document.querySelector('#g1Layer')?.remove();
+        const container = document.createElement('div');
+        container.id = 'g1Layer';
+        container.style.cssText = 'position:fixed;left:0;top:0;width:340px;height:418px;overflow:hidden;background:rgb(0,0,255);z-index:2147483647';
+        document.body.append(container);
+        const view = createDamageFxView({ document, now: () => at, requestFrame: () => {}, logLayer: () => container, settings: () => ({}) });
+        view.onCue(cue);
+        const node = container.firstElementChild, images = [...node.querySelectorAll('img')];
+        await Promise.all(images.map(image => image.decode())); // the frames' own completion; a 404 rejects and fails the case
+        view.render(at);
+        const rect = element => { const box = element.getBoundingClientRect(); return { x: box.x, y: box.y, w: box.width, h: box.height }; };
+        const bg = node.querySelector(':scope > img'), glyph = node.querySelector(':scope > span');
+        return { fallback: node.dataset.damageFallback ?? null, text: node.textContent, files: images.map(image => new URL(image.src).pathname.split('/').pop()),
+          opacity: getComputedStyle(node).opacity, glyph: glyph ? rect(glyph) : null, bg: bg ? rect(bg) : null, filter: bg ? getComputedStyle(bg).filter : null };
+      }, { cue, at });
+      const { data, info } = await sharp(await page.screenshot({ clip: { x: 0, y: 0, width: 340, height: 418 } })).raw().toBuffer({ resolveWithObject: true });
+      const pixel = (x, y) => { const at = (Math.round(y) * info.width + Math.round(x)) * info.channels; return [...data.subarray(at, at + 3)]; };
+      const sameColour = (actual, expected, label) => assert.ok(actual.every((value, i) => Math.abs(value - expected[i]) <= 2), `${name} ${label}: painted ${actual}, expected ${expected}`);
+      assert.deepEqual([shown.fallback, shown.text, shown.files, Number(shown.opacity)], [null, '', files, alpha], `${name}: images, no text`);
+      assert.ok(shown.glyph, `${name}: a glyph image`);
+      const glyphPixel = pixel(shown.glyph.x + shown.glyph.w / 2, shown.glyph.y + shown.glyph.h / 2), bgPixel = shown.bg && pixel(shown.bg.x + 4, shown.bg.y + 4);
+      console.log('G1_PAINT ' + JSON.stringify({ name, ...shown, glyphPixel, bgPixel }));
+      within(shown.glyph.w, glyph[0], `${name} glyph width`); within(shown.glyph.h, glyph[1], `${name} glyph height`);
+      sameColour(glyphPixel, over(colour), 'glyph');
+      if (!backdrop) { assert.equal(shown.bg, null, `${name}: no backdrop`); continue; }
+      within(shown.bg.w, backdrop[0], `${name} backdrop width`); within(shown.bg.h, backdrop[1], `${name} backdrop height`);
+      assert.equal(shown.filter, 'brightness(0.66)', `${name}: one multiplier`);
+      sameColour(bgPixel, over([168, 168, 168]), 'backdrop corner, clear of the digits');
+    }
+    assert.deepEqual(page.errors, [], 'page errors');
     await page.close();
   } finally { await fixture.close(); }
 });

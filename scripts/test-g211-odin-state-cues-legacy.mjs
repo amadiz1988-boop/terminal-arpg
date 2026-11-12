@@ -146,7 +146,7 @@ function world() {
 
   const legacyRun = ev => {
     if (ev.e === 'in') {
-      // same field order as the entry packet: bodyState, healthState, effectState ... state, clevel (PacketStructure.js:4664-4687)
+      // same field order as the entry packet: bodyState, healthState, effectState ... state, clevel (0x9ff NOTIFY_STANDENTRY11, PacketStructure.js:12841-12843,12862,12868-12869)
       legacy.onEntitySpam({ GID: ev.id, ...(ev.body === undefined ? {} : { bodyState: ev.body }), ...(ev.health === undefined ? {} : { healthState: ev.health }), effectState: ev.opt, ...(ev.virtue === undefined ? {} : { virtue: ev.virtue }), ...(ev.st === undefined ? {} : { state: ev.st }), clevel: ev.lv });
     } else if (ev.e === 'opt') legacy.onEntityOptionChange({ AID: ev.id, bodyState: ev.body, healthState: ev.health, effectState: ev.effect, isPKModeON: 0 });
     else if (ev.e === 'sc') legacy.onEntityStatusChange({ AID: ev.id, index: ev.type, ...(ev.on === undefined ? {} : { state: ev.on }), val: [ev.v1 ?? 0, 0, 0], RemainMS: 0 });
