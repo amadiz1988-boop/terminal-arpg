@@ -255,7 +255,7 @@ export function skillCues(event, context) {
 }
 
 // One combat-timeline hit (the timeline already split div into one cue per hit) -> spamSkillHit's rows only.
-// EffectManager.js:913-952 plays hitEffectId on the target and hitEffectIdOnCaster on the caster; :1321 hitEffectOnce
+// EffectManager.js:1313-1376 plays hitEffectId on the target and hitEffectIdOnCaster on the caster; hitEffectOnce
 // plays those rows on the first hit only. Motion stays out (spamSkillMotion is port P3).
 export function combatSkillHitCues(facts, damage, segment = 0) {
   if (!facts || !(facts.skl > 0) || !(damage > 0)) return [];

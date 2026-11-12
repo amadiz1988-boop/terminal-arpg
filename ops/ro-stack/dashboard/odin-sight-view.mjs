@@ -76,9 +76,13 @@ export function createOdinSightView({monsterOf, imageOf, makeCanvas = defaultCan
   // Skill events already applied by the store, seen once (M52: the table runs when the event object changes, not per frame).
   const castSeen = new Map(), useSeen = new Map(), gndSeen = new Map(), unitSeen = new Map();
   const deadIds = [];
-  let unitGen = 0, holdSkills = true;
+  let unitGen = 0, holdSkills = true, skillEye = null;
 
+  function stopForgotten(rec) { if (skillEye) stopHeld(skillEye, rec); }
   function forget() {
+    // EffectManager.js:902 removes the uid before a new zone, and a new character rebuilds MapEngine.
+    // Stop the tokens this eye still holds, then drop the maps so the next present creates what is in view.
+    unitSeen.forEach(stopForgotten);
     motions.clear(); born.clear(); slotOf.clear(); posed.clear(); stills.clear();
     castSeen.clear(); useSeen.clear(); gndSeen.clear(); unitSeen.clear(); deadIds.length = 0;
     holdSkills = true;
@@ -389,15 +393,18 @@ export function createOdinSightView({monsterOf, imageOf, makeCanvas = defaultCan
       marking = null;
       ctx.restore();
     },
-    // A new character or session: nobody's motion carries over.
+    // A new character or session: nobody's motion carries over. Persistent units stop on the eye armed for this present.
+    armSkillEye(eye) { skillEye = eye ?? null; },
     reset: forget,
     // S16-B: what the state book holds (tinted frames, poses and stops taken): all 0 once the eye closed.
     // Sight events the store already applied (cast / use / gnd / unit). Called once a frame; skillCues runs only when the event object changes.
     // Legacy plays cast/use/ground when the packet arrives (Entity.js onEntityCastSkill / onEntityUseSkill / Skill.js:142), not when the
     // screen opens onto a store that already holds them. The first present after open or forget only records those three.
-    // A skill unit is created when it enters view (Entity.js:1284 spamSkillZone for TYPE_UNIT), including that first present.
+    // A skill unit is created when its packet arrives (Entity.js:1524-1525 onSkillAppear → EffectManager.spamSkillZone).
+    // spamSkillZone removes that uid first (EffectManager.js:902). Disappear is Entity.js:1533-1536 onSkillDisapear.
     presentSkillSight(view, eye, t) {
-      if (!view || !eye || typeof eye.effect !== 'function') return 0; askSkillTables();
+      if (!view || !eye || typeof eye.effect !== 'function') return 0;
+      askSkillTables(); // Present needs the table before it releases the hold. Draw asks on its own.
       if (!globalThis.roOdinSkillTables) return 0;
       let calls = 0;
       const holding = holdSkills;

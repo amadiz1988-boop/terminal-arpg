@@ -466,7 +466,7 @@
       instance.fileCount = 0; instance.uploaded = false;
       if (d.type === 'CYLINDER') prepareCylinder(instance, choice); else prepareSprite(instance, instance.duplicate, choice);
     }
-    // EffectManager.js:913-952 spamSkillHit. The combat scene installs the row function (skillHitCues); this script cannot import it.
+    // EffectManager.js:1313-1376 spamSkillHit. The combat scene installs the row function (skillHitCues); this script cannot import it.
     // A basic hit never enters here: skl > 0 returns before the F11/F12 path below. null means the table is not loaded yet: do not remember.
     let skillHits = null;
     function setSkillHits(fn) { skillHits = typeof fn === 'function' ? fn : null; }

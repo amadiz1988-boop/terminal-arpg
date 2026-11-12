@@ -83,7 +83,7 @@ test('skillfx page frame: stored cast stays quiet, a later cast and a Bash hit p
   try {
     const { page, errors } = await openPage(browser);
     await page.evaluate(() => f.arm());
-    await page.waitForFunction(() => f.frames() > f.marked && !f.has(12), null, WAIT);
+    await page.waitForFunction(() => f.frames() >= f.marked + 5 && !f.has(12), null, WAIT);
     const held = await page.evaluate(() => ({ cast: f.has(12), bash: f.has(1) }));
     assert.equal(held.cast, false, 'skill 271 beginCastEffectId 12 was already in the store when the eye opened');
     assert.equal(held.bash, false);

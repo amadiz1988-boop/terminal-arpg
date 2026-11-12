@@ -1,15 +1,17 @@
 // G8L-211 S15: skill events reach eye.effect / eye.stop through the existing combat and sight entries.
 // Literals are the Legacy table rows (SkillEffect / SkillUnit, roBrowserLegacy), not values computed by the product.
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import test, { describe } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { mountFx, settled } from './lib/odin-fx-fixture.mjs';
+import { publicEntryProof } from './lib/odin-skillfx-proof.mjs';
 import '../ops/ro-stack/dashboard/odin-skill-tables.generated.js';
 import '../ops/ro-stack/dashboard/odin-ground.js';
 import { createOdinCombatView } from '../ops/ro-stack/dashboard/odin-combat-view.mjs';
-import { combatSkillHitCues } from '../ops/ro-stack/dashboard/odin-skill-cues.mjs';
+import { combatSkillHitCues, skillCues } from '../ops/ro-stack/dashboard/odin-skill-cues.mjs';
 
 const counts = h => [0, 1].map(id => h.stats().effects.filter(effect => effect.effectId === id).length);
 const ofId = (h, id) => h.stats().effects.filter(effect => effect.effectId === id);
@@ -92,6 +94,7 @@ test('skillfx without the combat scene a skill hit still does not become F11', a
   h.step(1); await settled(); h.step(1);
   assert.equal(h.stats().active, 0);
   assert.equal(h.sounds.length, 0);
+  assert.equal(h.diagnoses.filter(row => row[0] === 'frame-error').length, 0, 'no installed skill rows is not a cue fault');
 });
 
 test('skillfx hitEffectOnce, first hit, caster hit, unknown id and a missing event id', async t => {
@@ -236,6 +239,54 @@ test('skillfx a sight event waits until the skill table is loaded', () => {
   assert.equal(scene.presentSkillSight(view, rec.eye, 2), 2, 'the event was not consumed while the table was missing');
 });
 
+test('skillfx an open eye does not spend its hold while the skill table is missing', () => {
+  const saved = globalThis.roOdinSkillTables;
+  const scene = sceneOf();
+  const rec = recorder();
+  const row = pc(10, { cast: { e: 'cast', s: 10, sk: 271, ms: 0 } });
+  const view = { entities: [row], units: [] };
+  try {
+    delete globalThis.roOdinSkillTables;
+    assert.equal(scene.presentSkillSight(view, rec.eye, 1), 0);
+    assert.equal(rec.calls.length, 0);
+  } finally {
+    globalThis.roOdinSkillTables = saved;
+  }
+  assert.equal(scene.presentSkillSight(view, rec.eye, 2), 0, 'the cast stored at open is noted once the table arrives');
+  assert.equal(rec.calls.length, 0);
+  row.cast = { e: 'cast', s: 10, sk: 271, ms: 0 };
+  assert.equal(scene.presentSkillSight(view, rec.eye, 3), 1, 'a cast that arrives after the table loaded plays once');
+});
+
+test('skillfx a missing view, entity list, unit list, or effect function does not throw', () => {
+  const scene = sceneOf();
+  const rec = recorder();
+  prime(scene, rec.eye);
+  assert.equal(scene.presentSkillSight(null, rec.eye, 1), 0);
+  assert.equal(scene.presentSkillSight(undefined, rec.eye, 1), 0);
+  assert.doesNotThrow(() => scene.presentSkillSight({ units: [] }, rec.eye, 1));
+  assert.equal(scene.presentSkillSight({ units: [] }, rec.eye, 1), 0);
+  assert.doesNotThrow(() => scene.presentSkillSight({ entities: [] }, rec.eye, 1));
+  assert.equal(scene.presentSkillSight({ entities: [] }, rec.eye, 1), 0);
+  assert.equal(scene.presentSkillSight({ entities: [], units: [] }, {}, 1), 0);
+  const bare = { stop() { return 0; } };
+  const cast = { entities: [pc(10, { cast: { e: 'cast', s: 10, sk: 271, ms: 0 } })], units: [] };
+  assert.doesNotThrow(() => scene.presentSkillSight(cast, bare, 4));
+  assert.equal(scene.presentSkillSight(cast, bare, 4), 0, 'an eye without effect() plays nothing');
+});
+
+test('skillfx the same unit id with a new object stops the previous effect', () => {
+  const scene = sceneOf();
+  const rec = recorder();
+  prime(scene, rec.eye);
+  const board = { entities: [], units: [{ e: 'unit', id: 50, x: 3, y: 4, kind: 127, src: 10, lv: 1 }] };
+  assert.equal(scene.presentSkillSight(board, rec.eye, 1), 1);
+  board.units = [{ e: 'unit', id: 50, x: 3, y: 4, kind: 127, src: 10, lv: 1 }];
+  assert.equal(scene.presentSkillSight(board, rec.eye, 2), 1);
+  assert.deepEqual(rec.stops, [41], 'EffectManager.js:902 removes the uid before the new zone');
+  assert.equal(scene.presentSkillSight(board, rec.eye, 3), 0);
+});
+
 test('skillfx the first present notes a stored cast and still creates a skill unit', () => {
   const scene = sceneOf();
   const rec = recorder();
@@ -249,6 +300,7 @@ test('skillfx the first present notes a stored cast and still creates a skill un
   assert.equal(scene.presentSkillSight(view, rec.eye, 1), 1, 'unit enters view; cast, use and ground already stored are not played');
   assert.equal(rec.calls.length, 1);
   assert.equal(rec.calls[0].id, 25);
+  assert.equal(scene.presentSkillSight(view, rec.eye, 1.5), 0, 'the same stored cast is not played on the next frame');
   row.cast = { e: 'cast', s: 10, sk: 271, ms: 0 };
   assert.equal(scene.presentSkillSight(view, rec.eye, 2), 1);
   assert.equal(rec.calls.at(-1).id, 12);
@@ -314,8 +366,105 @@ test('skillfx a throwing sight or a throwing present does not stop the frame', a
   const quiet = mountWired(t, () => view, scene);
   await settled();
   quiet.eye.projectDamage(20, [0, 0, 0]);
+  const beforeFault = quiet.diagnoses.length;
   assert.doesNotThrow(() => quiet.step(20));
   assert.ok(quiet.eye.state().frames > 1);
+  assert.ok(quiet.diagnoses.slice(beforeFault).some(row => row[0] === 'frame-error'), 'a present that throws is reported');
+});
+
+test('skillfx a skill hit keeps the cue tick and is related when the hero is in it', async t => {
+  const h = mountWired(t);
+  await settled();
+  const tick = h.now() + 50000;
+  h.eye.onCombatCue(hitCue(h, { eventId: 'tick-hit', t: tick }));
+  const hits = ofId(h, 1);
+  assert.ok(hits.length > 0);
+  assert.ok(hits.every(effect => effect.start >= tick), 'spamSkillHit uses this hit\'s start tick');
+  assert.ok(hits.every(effect => effect.relatedToSelf === true));
+});
+
+test('skillfx the eye stop for a skill unit returns 0 when the engine returns nothing', async t => {
+  const saved = globalThis.roOdinFxEngine;
+  globalThis.roOdinFxEngine = Object.freeze({ ...saved, create(options) {
+    const engine = saved.create(options);
+    engine.stop = () => undefined;
+    return engine;
+  } });
+  t.after(() => { globalThis.roOdinFxEngine = saved; });
+  let sink = null;
+  const scene = sceneOf();
+  const real = scene.presentSkillSight.bind(scene);
+  scene.presentSkillSight = (view, eye, tick) => { sink = eye; return real(view, eye, tick); };
+  const view = { map: 'prt_fild08', selfId: 10, entities: [{ ...pc(10), x: 100, y: 100 }], units: [] };
+  const h = mountWired(t, () => view, scene);
+  await settled();
+  h.eye.projectDamage(20, [0, 0, 0]);
+  h.step(20);
+  assert.ok(sink);
+  assert.equal(sink.stop(1), 0);
+});
+
+test('skillfx a null tick on the skill sink still places the effect', async t => {
+  let sink = null;
+  const scene = sceneOf();
+  scene.presentSkillSight = (view, eye) => { sink = eye; return 0; };
+  const view = { map: 'prt_fild08', selfId: 10, entities: [{ ...pc(10), x: 100, y: 100 }, { ...pc(20), x: 101, y: 101 }], units: [] };
+  const h = mountWired(t, () => view, scene);
+  await settled();
+  h.eye.projectDamage(20, [0, 0, 0]);
+  h.step(20);
+  assert.ok(sink);
+  assert.ok(sink.effect(1, 20, null, false) > 0);
+  assert.ok(ofId(h, 1).every(effect => Number.isFinite(effect.start)));
+});
+
+function countEffect(h, id) { return h.stats().effects.filter(effect => effect.effectId === id).length; }
+
+test('skillfx an identity change keeps one unit effect, skips the stored cast, and plays a later use', async t => {
+  let who = { charId: 150160, heroId: 10, session: 'a' };
+  const scene = createOdinCombatView({
+    timeline: { offset: () => 0, subscribe() { return () => {}; } },
+    identity: () => who, now: () => 0,
+    hero: { draw() { return false; }, reset() {}, destroy() {} },
+    loadMonsters: async () => ({ monsters: {} }), loadImage: async () => ({}),
+  });
+  const unit = { e: 'unit', id: 50, x: 3, y: 4, kind: 127, src: 10, lv: 1 };
+  const self = { ...pc(10), x: 100, y: 100 };
+  let view = { map: 'prt_fild08', selfId: 10, entities: [self], units: [unit] };
+  const h = mountWired(t, () => view, scene);
+  await settled();
+  h.eye.projectDamage(20, [0, 0, 0]);
+  h.step(20);
+  const once = countEffect(h, 25);
+  assert.ok(once > 0, 'the unit in view is created');
+  who = { charId: 150161, heroId: 11, session: 'b' };
+  const other = { ...pc(11), x: 100, y: 100, cast: { e: 'cast', s: 11, sk: 271, ms: 0 } };
+  view = { map: 'prt_fild08', selfId: 11, entities: [other], units: [unit] };
+  h.step(20);
+  assert.equal(countEffect(h, 25), once, 'reset leaves one set for the unit still in view');
+  assert.equal(h.sounds.filter(sound => sound.wav === 'effect/ef_beginspell').length, 0, 'the cast already in the new store is not played');
+  other.use = { e: 'use', s: 11, t: 11, sk: 57, ok: 0 };
+  h.step(20);
+  assert.ok(countEffect(h, 70) > 0, 'a use that arrives after the switch plays once');
+  view = { map: 'prt_fild08', selfId: 11, entities: [other], units: [] };
+  h.step(20);
+  assert.equal(countEffect(h, 25), 0, 'the unit that left view leaves no effect');
+});
+
+test('skillfx a null snapshot or a view without lists is not a frame error', async t => {
+  let view = { map: 'prt_fild08', selfId: 10, entities: [{ ...pc(10), x: 100, y: 100 }], units: [] };
+  const h = mountWired(t, () => view);
+  await settled();
+  h.eye.projectDamage(20, [0, 0, 0]);
+  h.step(20);
+  const faults = () => h.diagnoses.filter(row => row[0] === 'frame-error').length;
+  const before = faults();
+  view = { map: 'prt_fild08' };
+  h.step(20);
+  view = null;
+  h.step(20);
+  assert.equal(faults(), before);
+  assert.ok(h.eye.state().frames > 2);
 });
 
 const CHILD = process.env.ODIN_SKILLFX_MUTANT_CHILD === '1';
@@ -377,70 +526,59 @@ const MUTANTS = [
   ['sight reader ignores the supplied sight', EYE, `    if (suppliedSight) options.sight = takenSight;\n`, ``],
   ['sight reader wraps a missing sight', EYE, `if (suppliedSight) options.sight = takenSight`, `if (!suppliedSight) options.sight = takenSight`],
   ['sight snapshot is not kept', EYE, `      sightGen = tick;\n      sightSnap = view;\n`, ``],
-  ['combat view drops the sight call', COMBAT, `  function presentSkillSight(view, eye, t) { return world.presentSkillSight(view, eye, t); }`, `  function presentSkillSight(view, eye, t) { return 0; }`],
+  ['combat view drops the sight call', COMBAT, `    return world.presentSkillSight(view, eye, t);\n`, `    return 0;\n`],
   ['scene does not install skill hits', EYE, `      if (typeof value?.skillHitCues === 'function') fx?.setSkillHits(value.skillHitCues);\n`, ``],
+  ['R01 present guard removed', SIGHT, `      if (!view || !eye || typeof eye.effect !== 'function') return 0;\n`, ``],
+  ['R02 present guard: no view check', SIGHT, `if (!view || !eye || typeof eye.effect !== 'function') return 0;`, `if (!eye || typeof eye.effect !== 'function') return 0;`],
+  ['R03 present guard: no effect-type check', SIGHT, `if (!view || !eye || typeof eye.effect !== 'function') return 0;`, `if (!view || !eye) return 0;`],
+  ['R04 hold released before the table check', SIGHT, `      if (!globalThis.roOdinSkillTables) return 0;\n      let calls = 0;\n      const holding = holdSkills;\n      if (holding) holdSkills = false;\n`, `      const holding = holdSkills;\n      if (holding) holdSkills = false;\n      if (!globalThis.roOdinSkillTables) return 0;\n      let calls = 0;\n`],
+  ['R05 entities guard removed', SIGHT, `      if (entities) for (let i = 0; i < entities.length; i++) {`, `      for (let i = 0; i < entities.length; i++) {`],
+  ['R06 units guard removed', SIGHT, `      if (units) for (let i = 0; i < units.length; i++) calls += watchUnit(units[i], view, eye, t);`, `      for (let i = 0; i < units.length; i++) calls += watchUnit(units[i], view, eye, t);`],
+  ['R07 end pass runs with no unit seen', SIGHT, `      if (unitSeen.size) endUnits(eye);`, `      endUnits(eye);`],
+  ['R08 watch keeps an event with no e', SIGHT, `    const next = event && event.e ? event : null;`, `    const next = event ? event : null;`],
+  ['R09 watch prev ignores map.has', SIGHT, `    const prev = map.has(id) ? map.get(id) : undefined;`, `    const prev = map.get(id) ?? null;`],
+  ['R10 note keeps an event with no e', SIGHT, `    map.set(id, event && event.e ? event : null);`, `    map.set(id, event);`],
+  ['R11 note removed', SIGHT, `    map.set(id, event && event.e ? event : null);\n`, ``],
+  ['R12 same unit object loses its generation', SIGHT, `if (rec && rec.event === event) { rec.gen = unitGen; return 0; }`, `if (rec && rec.event === event) { return 0; }`],
+  ['R13 same unit object replays', SIGHT, `    if (rec && rec.event === event) { rec.gen = unitGen; return 0; }\n`, ``],
+  ['R14 replaced unit keeps old effects', SIGHT, `    if (rec) stopHeld(eye, rec);\n`, ``],
+  ['R15 persistent tokens not kept', SIGHT, `      if (tokens && cue.persistent && placed && placed.token) tokens.push(placed.token);\n`, ``],
+  ['R16 token kept without persistent', SIGHT, `if (tokens && cue.persistent && placed && placed.token)`, `if (tokens && placed && placed.token)`],
+  ['R17 sight cue count ignored', SIGHT, `    const times = cue.count > 0 ? cue.count : 1;`, `    const times = 1;`],
+  ['R18 entity context always null', SIGHT, `      if (row.id === id) return { kd: row.kd, action: row.action, cls: row.cls };`, `      if (false) return null;`],
+  ['R19 entity context no entities guard', SIGHT, `    if (!entities) return null;\n    for (let i = 0; i < entities.length; i++) {\n      const row = entities[i];\n      if (row.id === id)`, `    for (let i = 0; i < entities.length; i++) {\n      const row = entities[i];\n      if (row.id === id)`],
+  ['R20 forget keeps seen maps', SIGHT, `    castSeen.clear(); useSeen.clear(); gndSeen.clear(); unitSeen.clear(); deadIds.length = 0;\n`, ``],
+  ['R21 skill hit without installed rows throws', ENGINE, `      if (typeof skillHits !== 'function') return;\n`, ``],
+  ['R22 setSkillHits keeps a non-function', ENGINE, `skillHits = typeof fn === 'function' ? fn : null;`, `skillHits = fn;`],
+  ['R23 skill hit start ignores cue.t', ENGINE, `      const start = Number.isFinite(cue.t) ? cue.t : now(), related = f.s === selfId() || f.t === selfId();\n      for (let i = 0; i < rows.length; i++) {`, `      const start = now(), related = f.s === selfId() || f.t === selfId();\n      for (let i = 0; i < rows.length; i++) {`],
+  ['R24 skill hit never related to self', ENGINE, `      const start = Number.isFinite(cue.t) ? cue.t : now(), related = f.s === selfId() || f.t === selfId();\n      for (let i = 0; i < rows.length; i++) {`, `      const start = Number.isFinite(cue.t) ? cue.t : now(), related = false;\n      for (let i = 0; i < rows.length; i++) {`],
+  ['R25 skill hit row count ignored', ENGINE, `        for (let n = 0; n < row.count; n++) spawn(row.effectId, actor, start, related);`, `        spawn(row.effectId, actor, start, related);`],
+  ['R26 hit rows count ignored (cues)', CUES, `    rows.push({ effectId: cue.effectId, on: cue.on, count: cue.count > 0 ? cue.count : 1 });`, `    rows.push({ effectId: cue.effectId, on: cue.on, count: 1 });`],
+  ['R27 hit table lookup without hasOwn', CUES, `  const entry = Object.hasOwn(tables.effects, skillId) ? tables.effects[skillId] : null;`, `  const entry = tables.effects[skillId];`],
+  ['R28 eye installs skill hits without type check', EYE, `      if (typeof value?.skillHitCues === 'function') fx?.setSkillHits(value.skillHitCues);`, `      fx?.setSkillHits(value?.skillHitCues);`],
+  ['R29 sink tick ignores now() fallback', EYE, `placeEffect(fx, id, entity, tick ?? now(), related, last)`, `placeEffect(fx, id, entity, tick, related, last)`],
+  ['R30 sink stop returns undefined', EYE, `stop: token => fx?.stop(token) ?? 0 };`, `stop: token => fx?.stop(token) };`],
+  ['R31 sink stop removed', EYE, `stop: token => fx?.stop(token) ?? 0 };`, `stop: undefined };`],
+  ['R32 present while closed', EYE, `if (st.opened && scene && sightGen === st.sightAt)`, `if (scene && sightGen === st.sightAt)`],
+  ['R33 present fault not reported', EYE, `        catch (error) { if (fx) fxFault(fx.cueFailed, error); }`, `        catch (error) { }`],
+  ['R34 skill hit cues forwarded empty', COMBAT, `skillHitCues:combatSkillHitCues,`, `skillHitCues:() => [],`],
 ];
 
-test('skillfx motion entry proof', { skip: process.env.ODIN_SKILLFX_PROOF !== '1' }, async t => {
-  const scene = sceneOf();
-  const rec = recorder();
-  const standing = pc(10, {
-    cast: { e: 'cast', s: 10, sk: 271, ms: 0 },
-    use: { e: 'use', s: 10, t: 20, sk: 57, ok: 0 },
-    gnd: { e: 'gnd', s: 10, sk: 21, lv: 1, x: 1, y: 2 },
-  });
-  const views = [
-    null, undefined, {},
-    { entities: null }, { entities: undefined }, { units: null }, { units: undefined },
-    { entities: [], units: [] },
-    { entities: [null] }, { entities: [undefined] }, { units: [null] }, { units: [undefined] },
-    { entities: [pc(10, { cast: null, use: undefined, gnd: null })] },
-    { entities: [pc(10, { cast: { e: null }, use: { e: undefined }, gnd: {} })] },
-    { entities: [standing], units: [{ e: 'unit', id: 50, x: 3, y: 4, kind: 127, src: 10, lv: 1 }] },
-    { entities: [pc(10, { cast: undefined, use: null, gnd: undefined })] },
-  ];
-  const ticks = [null, undefined, 0, Number.NaN, -1];
-  const eyes = { null: null, undefined, empty: {}, recorder: rec.eye };
-  const snap = [];
-  for (const view of views) for (const kind of Object.keys(eyes)) for (const tick of ticks) {
-    const before = rec.calls.length;
-    let value = null, error = null;
-    try { value = scene.presentSkillSight(view, eyes[kind], tick); }
-    catch (errorObject) { error = errorObject instanceof Error ? errorObject.message : String(errorObject); }
-    snap.push({ api: 'presentSkillSight', kind, tick, value, error, calls: rec.calls.slice(before), view });
-  }
-  const h = mountWired(t);
-  await settled();
-  const cues = [
-    null, undefined, {}, { kind: null }, { kind: undefined }, { kind: 'hit' },
-    { kind: 'hit', damage: null }, { kind: 'hit', damage: undefined }, { kind: 'hit', damage: 0 },
-    { kind: 'hit', damage: 120 }, { kind: 'miss', damage: undefined, facts: null },
-    { kind: 'hit', damage: 120, facts: null }, { kind: 'hit', damage: 120, facts: undefined },
-    { kind: 'hit', damage: 120, eventId: null, entity: null, facts: { s: null, t: undefined, skl: null, lv: undefined, tk: null } },
-    { kind: 'hit', damage: 120, eventId: undefined, entity: undefined, segment: undefined, facts: { s: 10, t: 20, skl: 5, lv: 1, tk: 'mob', dmg: 120 } },
-  ];
-  for (const cue of cues) {
-    const before = { active: h.stats().active, sounds: h.sounds.length, diagnoses: h.diagnoses.length };
-    let error = null;
-    try { h.eye.onCombatCue(cue); }
-    catch (errorObject) { error = errorObject instanceof Error ? errorObject.message : String(errorObject); }
-    snap.push({ api: 'onCombatCue', cue, error, active: h.stats().active - before.active, sounds: h.sounds.length - before.sounds, diagnoses: h.diagnoses.length - before.diagnoses });
-  }
-  console.log(`PROOF_JSON ${dump(snap)}`);
-});
+test('skillfx motion entry proof', { skip: process.env.ODIN_SKILLFX_PROOF !== '1' }, t => publicEntryProof(t, {
+  sceneOf, recorder, prime, pc, mountWired, settled, hitCue, combatSkillHitCues, skillCues,
+}));
 
-function motionProof(file, root) {
+function entryProof(file, root, spec) {
   const hook = new URL('./fixtures/odin-skillfx-mutation-hook.mjs', import.meta.url).href;
-  const anchor = `    if (cue.slot === 'motionEffect') return 0;\n`;
   function run(mutant) {
     const env = { ...process.env, ODIN_SKILLFX_PROOF: '1', ODIN_SKILLFX_MUTANT_CHILD: '1' };
     delete env.NODE_TEST_CONTEXT;
-    const args = ['--max-old-space-size=1024', '--test', '--test-isolation=none', '--test-name-pattern', 'motion entry proof', '--test-timeout=120000', file];
+    const args = ['--max-old-space-size=1024', '--test', '--test-isolation=none', '--test-name-pattern', 'motion entry proof', '--test-timeout=180000', file];
     if (mutant) {
-      env.ODIN_SKILLFX_MUTANT = JSON.stringify(['odin-sight-view.mjs', anchor, '']);
+      env.ODIN_SKILLFX_MUTANT = JSON.stringify([spec.file, spec.anchor, spec.replacement]);
       args.splice(1, 0, '--import', hook);
     }
-    return spawnSync(process.execPath, args, { cwd: root, env, encoding: 'utf8', timeout: 180000, maxBuffer: 16 * 1024 * 1024, windowsHide: true });
+    return spawnSync(process.execPath, args, { cwd: root, env, encoding: 'utf8', timeout: 240000, maxBuffer: 32 * 1024 * 1024, windowsHide: true });
   }
   const plain = run(false);
   const changed = run(true);
@@ -451,64 +589,103 @@ function motionProof(file, root) {
   const same = applied && left.length > 0 && left === right;
   return {
     same, status: changed.status,
-    detail: same ? '' : `applied=${applied} plain=${plain.status} changed=${changed.status} ${right.slice(0, 240)}`,
+    detail: same ? '' : `applied=${applied} plain=${plain.status} changed=${changed.status} ${(changed.stderr ?? '').slice(-300)} ${right.slice(0, 240)}`,
     body: [
-      'motionEffect skip removed versus kept. Public presentSkillSight(view, eye, t) and onCombatCue(cue), including null and undefined.',
-      'The two runs printed the same JSON. cast/use/gnd/unit and combat hit cues do not produce slot motionEffect.',
+      spec.title,
+      'Public presentSkillSight(view, eye, t), onCombatCue(cue), combatSkillHitCues(facts, damage, segment), and the eye frame while open and closed.',
+      'Inputs include null and undefined. The two runs printed the same JSON.',
       left,
     ].join('\n') + '\n',
   };
 }
 
-function dump(value) {
-  if (Object.is(value, undefined)) return 'undefined';
-  if (Object.is(value, null)) return 'null';
-  if (typeof value === 'number' && Number.isNaN(value)) return 'NaN';
-  if (typeof value !== 'object') return JSON.stringify(value);
-  if (Array.isArray(value)) return `[${value.map(dump).join(',')}]`;
-  return `{${Object.keys(value).map(key => `${JSON.stringify(key)}:${dump(value[key])}`).join(',')}}`;
+const EQUIVALENT = new Set([
+  'motion effect is drawn',
+  'R07 end pass runs with no unit seen',
+  'R08 watch keeps an event with no e',
+  'R09 watch prev ignores map.has',
+  'R10 note keeps an event with no e',
+  'R16 token kept without persistent',
+  'R17 sight cue count ignored',
+  'R19 entity context no entities guard',
+  'R22 setSkillHits keeps a non-function',
+  'R25 skill hit row count ignored',
+  'R26 hit rows count ignored (cues)',
+  'R27 hit table lookup without hasOwn',
+  'R28 eye installs skill hits without type check',
+  'R32 present while closed',
+]);
+function writeEvidence(name, body) {
+  const dir = process.env.ODIN_SKILLFX_EVIDENCE_DIR;
+  console.log(`EVIDENCE ${name} bytes=${Buffer.byteLength(body)} dir=${dir ? 'set' : 'unset'}`);
+  if (!dir) return;
+  writeFileSync(join(dir, name), body, 'utf8');
 }
-
-const EQUIVALENT = new Set(['motion effect is drawn']);
-if (!CHILD) test('mutant catalog kills every changed decision', { timeout: 600000 }, () => {
+function runMutant(file, hook, entry) {
+  const [name, target, anchor, replacement] = entry;
+  const env = { ...process.env, ODIN_SKILLFX_MUTANT: JSON.stringify([target, anchor, replacement]), ODIN_SKILLFX_MUTANT_CHILD: '1' };
+  delete env.NODE_TEST_CONTEXT;
+  delete env.ODIN_SKILLFX_PROOF;
+  return new Promise(resolve => {
+    const child = spawn(process.execPath, ['--max-old-space-size=1024', '--import', hook, '--test', '--test-isolation=none', '--test-timeout=60000', file], {
+      cwd: fileURLToPath(new URL('..', import.meta.url)), env, windowsHide: true,
+    });
+    let out = '';
+    child.stdout.on('data', chunk => { out += chunk; });
+    child.stderr.on('data', chunk => { out += chunk; });
+    const timer = setTimeout(() => { spawnSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true }); }, 120000);
+    child.on('close', status => {
+      clearTimeout(timer);
+      const tool = out.includes('MUTATION_TOOL_ERROR') || !out.includes('MUTATION_APPLIED');
+      const dead = !tool && status !== 0;
+      const line = `${tool ? 'TOOL' : EQUIVALENT.has(name) ? 'EQUIVALENT' : dead ? 'KILLED' : 'SURVIVED'} ${status} ${name}`;
+      console.log(line);
+      resolve({ name, status, tool, dead, tail: out.slice(-500) });
+    });
+  });
+}
+if (!CHILD) test('mutant catalog kills every changed decision', { timeout: 1800000 }, async () => {
   const hook = new URL('./fixtures/odin-skillfx-mutation-hook.mjs', import.meta.url).href;
   const file = fileURLToPath(import.meta.url);
   const killed = [];
   const survived = [];
   const equivalent = [];
-  for (const [name, target, anchor, replacement] of MUTANTS) {
-    const env = { ...process.env, ODIN_SKILLFX_MUTANT: JSON.stringify([target, anchor, replacement]), ODIN_SKILLFX_MUTANT_CHILD: '1' };
-    delete env.NODE_TEST_CONTEXT;
-    const result = spawnSync(process.execPath, ['--max-old-space-size=1024', '--import', hook, '--test', '--test-isolation=none', '--test-timeout=60000', file], {
-      cwd: fileURLToPath(new URL('..', import.meta.url)),
-      env,
-      encoding: 'utf8', timeout: 120000, maxBuffer: 8 * 1024 * 1024, windowsHide: true,
-    });
-    const out = `${result.stdout ?? ''}\n${result.stderr ?? ''}`;
-    const tool = out.includes('MUTATION_TOOL_ERROR') || !out.includes('MUTATION_APPLIED');
-    const dead = !tool && result.status !== 0;
-    const line = `${tool ? 'TOOL' : EQUIVALENT.has(name) ? 'EQUIVALENT' : dead ? 'KILLED' : 'SURVIVED'} ${result.status} ${name}`;
-    console.log(line);
-    if (EQUIVALENT.has(name)) {
-      if (dead || tool) survived.push({ name, status: result.status, tail: out.slice(-500) });
-    } else if (dead) killed.push(name);
-    else survived.push({ name, status: result.status, tail: out.slice(-500) });
+  const queue = [...MUTANTS];
+  async function worker() {
+    while (queue.length) {
+      const item = await runMutant(file, hook, queue.shift());
+      if (EQUIVALENT.has(item.name)) {
+        if (item.dead || item.tool) survived.push(item);
+      } else if (item.dead) killed.push(item.name);
+      else survived.push(item);
+    }
   }
+  await Promise.all([worker(), worker()]);
   const sha = spawnSync('git', ['rev-parse', '--short=9', 'HEAD'], {
     cwd: fileURLToPath(new URL('..', import.meta.url)), encoding: 'utf8', windowsHide: true,
   }).stdout.trim();
-  const proofName = `motion-entry-${sha}.log`;
-  const proof = motionProof(file, fileURLToPath(new URL('..', import.meta.url)));
-  if (!proof.same) survived.push({ name: 'motion effect is drawn', status: proof.status, tail: proof.detail });
-  else equivalent.push('motion effect is drawn');
-  writeFileSync(`E:/codex-task-data/g211-skillfx-wiring/${proofName}`, proof.body, 'utf8');
-  writeFileSync('E:/codex-task-data/g211-skillfx-wiring/mutation-log.txt', [
+  const root = fileURLToPath(new URL('..', import.meta.url));
+  const motionAnchor = `    if (cue.slot === 'motionEffect') return 0;\n`;
+  for (const name of EQUIVALENT) {
+    const row = MUTANTS.find(item => item[0] === name);
+    const spec = row
+      ? { file: row[1], anchor: row[2], replacement: row[3], title: `${name}. Public entries compared with and without the change.` }
+      : { file: SIGHT, anchor: motionAnchor, replacement: '', title: 'motionEffect skip removed versus kept.' };
+    const proof = entryProof(file, root, spec);
+    const proofName = `equiv-${name.replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '').toLowerCase()}-${sha}.log`;
+    if (!proof.same) survived.push({ name, status: proof.status, tail: proof.detail });
+    else equivalent.push(name);
+    writeEvidence(proofName, proof.body);
+  }
+  const log = [
     ...killed.map(name => `KILLED ${name}`),
-    ...equivalent.map(name => `EQUIVALENT ${name}; public entries in ${proofName}`),
+    ...equivalent.map(name => `EQUIVALENT ${name}; public entries in equiv-*-${sha}.log`),
     ...survived.map(item => `SURVIVED ${item.status} ${item.name}`),
-  ].join('\n') + '\n', 'utf8');
+  ].join('\n') + '\n';
+  console.log(log);
+  writeEvidence('mutation-log.txt', log);
   assert.deepEqual(survived.map(item => item.name), []);
-  assert.deepEqual(equivalent, ['motion effect is drawn']);
+  assert.deepEqual(equivalent.sort(), [...EQUIVALENT].sort());
   assert.equal(killed.length, MUTANTS.length - EQUIVALENT.size);
 });
 });

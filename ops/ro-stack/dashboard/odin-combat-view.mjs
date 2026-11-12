@@ -114,7 +114,11 @@ export function createOdinCombatView({timeline,identity,now=() => performance.no
     // Numbers have one outlet: damage-fx-view -> roOdinEyeDamage, on the shared timeline.
     // This view owns actor motion only; never paint another copy on the scene canvas.
   }
-  function presentSkillSight(view, eye, t) { return world.presentSkillSight(view, eye, t); }
+  function presentSkillSight(view, eye, t) {
+    world.armSkillEye(eye);
+    if (active) syncIdentity();
+    return world.presentSkillSight(view, eye, t);
+  }
   return {setActive,draw,presentSkillSight,skillHitCues:combatSkillHitCues,updateAppearance:refreshHero,acceptDamageCue(cue) {
     return active && syncIdentity() && Date.parse(cue.occurredAt)+(timeline.offset() ?? 0)>=activeSince;
   },destroy(){setActive(false);hero?.destroy();images.clear();}};
