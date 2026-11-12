@@ -206,7 +206,7 @@ test('app wiring: an open eye whose sight view answers nothing does not fall bac
   assert.deepEqual(app.records.filter(([, metric]) => metric === 'combat_audio_position_failed'), []);
 });
 test('app wiring: the own id of a closed eye is the account id as a number, so the own swing finds the own cell whatever type the bootstrap gives', { timeout: 15000 }, async t => {
-  for (const accountId of [10, '10']) {
+  for (const accountId of [10, '10', '010', ' 10']) {
     const { h, app, hit, swing } = scene(t, { mounted: false, accountId, live: { playerX: 100, playerY: 100, monsters: [{ id: MOB, x: 103, y: 104 }] } });
     await attack(h, {});
     near(started(app, swing)[0].volume, .96875 * MASTER, 'the own swing, account id ' + typeof accountId);
