@@ -10,6 +10,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
 import { pathToFileURL } from 'node:url';
+import { compileFunction } from 'node:vm';
 
 const src = `${(process.env.ODIN_LEGACY_ROOT || 'E:/codex-task-data/upstream/roBrowserLegacy').replaceAll('\\', '/')}/src`;
 export const legacyAudioMissing = existsSync(`${src}/Audio/SoundManager.js`) ? false
@@ -89,15 +90,15 @@ async function importLegacyAudio() {
     const MapTable = {};
     const Client = { loadFile: (filename, onload) => onload(bytes) };
     const TextEncoding = { decode: data => Buffer.from(data).toString('latin1') };
-    new Function('MapTable', 'Client', 'TextEncoding', 'userCharpage', 'onLoad', 'console', `${loadTableText}\n${callText}`)(
+    compileFunction(`${loadTableText}\n${callText}`, ['MapTable', 'Client', 'TextEncoding', 'userCharpage', 'onLoad', 'console'])(
       MapTable, Client, TextEncoding, null, () => () => {}, { log() {} });
     return MapTable;
   }
-  const onMapComplete = new Function('DB', 'BGM', `${mapLines.join('\n')}`);
+  const onMapComplete = compileFunction(mapLines.join('\n'), ['DB', 'BGM']);
   // A fresh player for one sequence of maps (`name.gat`, as MapRenderer.currentMap is): what BGM.play loaded, in order. The
   // element is "playing" after each load, as it is in a page.
   function bgmOf(table, maps) {
-    const DB = { getMap: new Function('MapTable', `${getMapText}\nreturn getMap;`)(table) };
+    const DB = { getMap: compileFunction(`${getMapText}\nreturn getMap;`, ['MapTable'])(table) };
     BGM.filename = null; BGM.cache = { filename: null, currentTime: 0 }; audio.paused = true; audio.src = '';
     const out = [];
     for (const map of maps) {

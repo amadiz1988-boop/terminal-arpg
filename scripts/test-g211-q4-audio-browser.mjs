@@ -39,7 +39,7 @@ async function open({ preferences, stored, preferencesStatus = 200 } = {}) {
   await s.page.addInitScript(storedPrefs => {
     globalThis.__q4 = { sounds: [], loads: 0, plays: 0 };
     document.addEventListener('ro-combat-sound', event => globalThis.__q4.sounds.push(event.detail));
-    const load = HTMLMediaElement.prototype.load, play = HTMLMediaElement.prototype.play;
+    const load = Reflect.get(HTMLMediaElement.prototype, 'load'), play = Reflect.get(HTMLMediaElement.prototype, 'play');
     HTMLMediaElement.prototype.load = function () { if (this.id === 'bgm') globalThis.__q4.loads += 1; return load.call(this); };
     HTMLMediaElement.prototype.play = function () { if (this.id === 'bgm') globalThis.__q4.plays += 1; return play.call(this); };
     if (storedPrefs && !localStorage.getItem('q4-seeded')) { localStorage.setItem('ro-audio', JSON.stringify(storedPrefs)); localStorage.setItem('q4-seeded', '1'); }

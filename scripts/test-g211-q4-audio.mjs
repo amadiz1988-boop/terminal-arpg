@@ -62,8 +62,8 @@ withLegacy('Legacy diff: a closed eye gives every source/listener pair the gain 
     const live = { playerX: listener[0], playerY: listener[1], monsters: [{ id: MOB, x: source[0], y: source[1] }] };
     const r = rig({ volume: legacy.Sound.volume, stateView: () => stateSoundView(live, SELF) });
     r.output.playAt(nextFile(), 1000, view => cellOf(MOB, view)); await settled();
-    logPair(`distance\tlistener=${listener}\tsource=${source}\tlegacy=${expected}\tours=${r.started[0]}`);
-    near(r.started[0], expected, `listener ${listener} source ${source}`);
+    logPair(`distance\tlistener=${JSON.stringify(listener)}\tsource=${JSON.stringify(source)}\tlegacy=${expected}\tours=${r.started[0]}`);
+    near(r.started[0], expected, `listener ${JSON.stringify(listener)} source ${JSON.stringify(source)}`);
     assert.deepEqual(r.diagnosed, []);
     pairs++;
   }
@@ -77,8 +77,8 @@ withLegacy('Legacy diff: the same pairs through an open eye (the sight view) mat
     const view = { selfId: SELF, entities: [{ id: SELF, x: listener[0], y: listener[1] }, { id: MOB, x: source[0], y: source[1] }] };
     const r = rig({ snapshot: () => view, stateView: () => { asked++; return stateSoundView({ playerX: 0, playerY: 0, monsters: [{ id: MOB, x: 60, y: 0 }] }, SELF); } });
     r.output.playAt(nextFile(), 1000, shot => cellOf(MOB, shot)); await settled();
-    logPair(`distance-open\tlistener=${listener}\tsource=${source}\tlegacy=${expected}\tours=${r.started[0]}`);
-    near(r.started[0], expected, `listener ${listener} source ${source}`);
+    logPair(`distance-open\tlistener=${JSON.stringify(listener)}\tsource=${JSON.stringify(source)}\tlegacy=${expected}\tours=${r.started[0]}`);
+    near(r.started[0], expected, `listener ${JSON.stringify(listener)} source ${JSON.stringify(source)}`);
     assert.equal(asked, 0, 'a view that answers is the only one read');
   }
 });
@@ -95,9 +95,9 @@ test('stateSoundView: no state is no view', () => {
   assert.equal(stateSoundView(), null);
 });
 test('stateSoundView: a state without a monster list is the own cell alone, whatever stands in for the list', () => {
-  for (const monsters of [...NOTHINGS, 'poring', {}, { length: 1, 0: { id: MOB, x: 1, y: 1 } }, Object.prototype.toString, { __proto__: [{ id: MOB, x: 1, y: 1 }] }]) {
+  for (const monsters of [...NOTHINGS, 'poring', {}, { length: 1, 0: { id: MOB, x: 1, y: 1 } }, Reflect.get(Object.prototype, 'toString'), { __proto__: [{ id: MOB, x: 1, y: 1 }] }]) {
     const view = stateSoundView({ playerX: 5, playerY: 6, monsters }, SELF);
-    assert.deepEqual(view, { selfId: SELF, entities: [{ id: SELF, x: 5, y: 6 }] }, String(monsters));
+    assert.deepEqual(view, { selfId: SELF, entities: [{ id: SELF, x: 5, y: 6 }] }, JSON.stringify(monsters) ?? typeof monsters);
   }
   assert.deepEqual(stateSoundView({ playerX: 5, playerY: 6 }, SELF).entities.length, 1);
   assert.deepEqual(stateSoundView({ playerX: 5, playerY: 6, constructor: [], toString: [], monsters: [] }, SELF).entities.length, 1, 'prototype keys of the state are not lists');
@@ -224,8 +224,8 @@ test('createSoundOutput: a snapshot that answers anything but null or undefined 
     let asked = 0;
     const r = rig({ snapshot: () => answer, stateView: () => { asked++; return state(); } });
     r.output.playAt(nextFile(), 1000, view => view?.entities ? cellOf(MOB, view) : null); await settled();
-    assert.equal(asked, asks, String(answer));
-    near(r.started[0], (asks ? .825 : 1) * .5, String(answer));
+    assert.equal(asked, asks, JSON.stringify(answer) ?? typeof answer);
+    near(r.started[0], (asks ? .825 : 1) * .5, JSON.stringify(answer) ?? typeof answer);
   }
 });
 
@@ -244,7 +244,7 @@ withLegacy('Legacy diff: the cloaking sound has no distance (Sound.play with or 
     const positional = await legacy.gainOf('playPosition', [...listener, 0], [...source, 0]);
     assert.equal(flat, .5); assert.equal(flatWithPosition, .5, 'EntityState.js:476 passes this.position: not a number, so volume 1');
     const ours = { state: await play('playState', CLOAK), stun: await play('playState', '_stun.wav'), effect: await play('play', 'effect/assasin_cloaking') };
-    logPair(`cloaking\tlistener=${listener}\tsource=${source}\tlegacyPlay=${flatWithPosition}\tours=${ours.state}\tlegacyPlayPosition=${positional}\toursStun=${ours.stun}\toursEffect=${ours.effect}`);
+    logPair(`cloaking\tlistener=${JSON.stringify(listener)}\tsource=${JSON.stringify(source)}\tlegacyPlay=${flatWithPosition}\tours=${ours.state}\tlegacyPlayPosition=${positional}\toursStun=${ours.stun}\toursEffect=${ours.effect}`);
     near(ours.state, flatWithPosition, 'the state cloaking sound');
     near(ours.stun, positional, 'another state sound');
     near(ours.effect, positional, "EffectManager's wav of the same file");
@@ -416,7 +416,7 @@ test('generator: the tracked output is in step with the asset record and with it
   assert.deepEqual([result.maps, result.files, result.missing], [Object.keys(product.tracks).length, Object.keys(product.files).length, product.missing.length]);
   assert.equal(product.files['01.mp3'], '01-title.mp3');
   assert.ok(product.missing.length > 0 && product.missing.every(track => !Object.hasOwn(product.files, track)));
-  assert.deepEqual(readOutput(renderMapBgm({ sourceSha256: SOURCE.sha256, pairs: new Array(product.source.pairs), files: product.files, tracks: product.tracks })), product,
+  assert.deepEqual(readOutput(renderMapBgm({ sourceSha256: SOURCE.sha256, pairs: Array.from({ length: product.source.pairs }), files: product.files, tracks: product.tracks })), product,
     'rendering the same table again gives the same output');
 });
 
@@ -488,7 +488,7 @@ const stale = [
   ['a record that gained a BGM file', RECORD_PATH, text => text.replace('"relative_path": "public/ro/client/bgm/03.mp3"', '"relative_path": "public/ro/client/bgm/02.mp3"'), /does not match the BGM files/],
 ];
 for (const [name, file, change, message] of stale) {
-  test(`generate: --check without the source refuses ${name}`, t => {
+  test(`generate: --check without the source refuses ${String(name)}`, t => {
     const s = sandbox(t);
     s.edit(file, change);
     assert.throws(() => s.run('--check', { source: null }), message);

@@ -27,7 +27,7 @@ const sha256 = value => createHash('sha256').update(value).digest('hex');
 // A pair is handed over when the next one starts (:4735-4738): the text after the last '#' is what ends the last pair.
 export function parseNameTable(bytes) {
   const content = ('\n' + Buffer.from(bytes).toString('latin1')).replace(/\n(\/\/[^\n]+)/g, '');
-  const elements = content.split('#'), pairs = [], args = new Array(3);
+  const elements = content.split('#'), pairs = [], args = Array.from({ length: 3 });
   for (let i = 0; i < elements.length; i++) {
     if (i % 2 === 0) {
       if (i) pairs.push([args[1], args[2]]);
