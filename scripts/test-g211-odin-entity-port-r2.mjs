@@ -394,3 +394,134 @@ test('(r2-a0-unready) an A0 actor not yet prepared draws nothing and takes no fr
   assert.ok(ready.drawn.length > 0);
   assert.ok(ready.actions.some(([ours, twin]) => ours !== twin), 'control: a ready actor takes the frames, and at the last one (calcAnimation :575-582) the attack stops playing, its next set; the undrawn twin still plays');
 });
+
+// ---------- G8L-211 walk-resume MINOR-1 (review of 14931952c, probe S12): a mv the picture has already passed ----------
+// Legacy has no playback delay: a late packet is handled when it arrives, at Date.now() and Session.serverTick of that moment, so walkTo
+// goes on from the last drawn position (EntityWalk.js:337-338) and fast-forwards serverTick - moveStartTime under its own cap
+// (:89-110, :445-449). Here the picture is the timeline's: a mv whose at is not after the last drawn frame arrives at the frame that
+// applies it. The oracle is Legacy's real handlers on that same picture: an event in time at its own at, a passed one at the frame's clocks.
+const { snapshot, legacyApply, ACT_VIEW } = await import('./lib/odin-entity-port-world.mjs');
+// legacyApply's packets at the clocks given (it plays an event at its own at; a late packet arrives at another time).
+function legacyArrive(L, event, selfId, local, server) {
+  const setClock = L.setClock;
+  L.setClock(local, server);
+  L.setClock = () => {};
+  try { legacyApply(L, event, selfId); } finally { L.setClock = setClock; }
+}
+// One frame of Legacy at these clocks, then every row of ours against its Legacy entity.
+function sameFrame(L, rows, local, server, label) {
+  L.setClock(local, server);
+  L.runTimers();
+  for (const entity of L.hosts.values()) L.frame(entity);
+  for (const ours of rows) {
+    const a = snapshot(ours.identity, local, e => e.odinFrame(...ACT_VIEW, 'body', local));
+    const b = snapshot(L.EntityManager.get(ours.id), local, e => L.calcAnimation(e, L.act(...ACT_VIEW), 'body', L.now() - e.animation.tick));
+    assert.deepEqual(a, b, `${label}: entity ${ours.id} at local ${local}`);
+  }
+}
+const BASE = 100000, DELAY = 300, FRAME = 16, MOVER = 2;
+// who walks 100,100 -> 120,100 from BASE (150 ms a cell); the server turns it at BASE + 1000 (cell 107) and that mv reaches us `late` ms
+// after it was sent. plain: Legacy with no playback delay handed the same packet at the same arrival (probe S12's Legacy).
+function lateWalk({ who, late, to: [dx, dy], t0Back = 0, evAt = BASE + 1000, arriveAt = evAt + late }) {
+  const timeline = createTimeline({ delayMs: DELAY }), L = createLegacyWorld(), plain = createLegacyWorld();
+  const id = who === 'self' ? SELF : MOVER, label = `${who} late ${late} to ${dx},${dy}`;
+  const self = who === 'self' ? unit(SELF, 'pc', 100, 100) : unit(SELF, 'pc', 50, 50);
+  const first = [...(who === 'self' ? [] : [{ e: 'in', at: BASE, ...unit(MOVER, who, 100, 100) }]),
+    { e: 'mv', at: BASE, id, fx: 100, fy: 100, tx: 120, ty: 100, t0: BASE }];
+  const turn = { e: 'mv', at: evAt, id, fx: 107, fy: 100, tx: 107 + dx, ty: 100 + dy, t0: evAt - t0Back };
+  const sight = { v: 1, t: 'sight', epoch: 'e', cid: 1 };
+  assert.equal(timeline.ingest({ ...sight, k: 'base', ss: 0, ts: BASE, map: 'prontera', self }, BASE), true);
+  assert.equal(timeline.ingest({ ...sight, k: 'ev', ss: 1, ts: BASE, ev: first }, BASE), true);
+  const waiting = [{ ...self, e: 'in', at: BASE }, ...first];
+  for (const event of waiting) legacyArrive(plain, event, SELF, event.at, event.at);
+  let lastAt = null, sent = false, appliedAt = null, was = null;
+  const jump = { ours: 0, plain: 0 };
+  for (let local = BASE; local <= arriveAt + 6000; local += FRAME) {
+    if (!sent && local >= arriveAt) {
+      assert.equal(timeline.ingest({ ...sight, k: 'ev', ss: 2, ts: evAt, ev: [turn] }, arriveAt), true);
+      waiting.push(turn);
+      legacyArrive(plain, turn, SELF, local, local);
+      sent = true; appliedAt = local;
+    }
+    const view = timeline.view(local), at = view.at;
+    while (waiting.length && waiting[0].at <= at) {
+      const event = waiting.shift(), passed = lastAt !== null && event.at <= lastAt;
+      legacyArrive(L, event, SELF, passed ? local : event.at + (local - at), passed ? at : event.at);
+    }
+    sameFrame(L, view.entities, local, at, label);
+    lastAt = at;
+    plain.setClock(local, local);
+    for (const entity of plain.hosts.values()) plain.frame(entity);
+    const ours = view.entities.find(row => row.id === id), theirs = plain.EntityManager.get(id);
+    const now = ours && { ours: [ours.x, ours.y], plain: [theirs.position[0], theirs.position[1]] };
+    if (now && was && sent && local < appliedAt + 200) for (const key of ['ours', 'plain'])
+      jump[key] = Math.max(jump[key], Math.hypot(now[key][0] - was[key][0], now[key][1] - was[key][1]));
+    was = now;
+  }
+  const end = timeline.view(arriveAt + 6000 + FRAME).entities.find(row => row.id === id);
+  assert.deepEqual([end.x, end.y, end.walking], [107 + dx, 100 + dy, false], `${label}: it ends on the new destination`);
+  return jump;
+}
+const ROUTES = { reverse: [-6, 0], 'same way': [6, 0], across: [0, 6] };
+
+test('(late-mv) a mv 600 / 1200 ms late on the real timeline: every frame as Legacy\'s real handlers handed it at the frame that applies it', () => {
+  for (const who of ['mob', 'pc', 'self']) for (const late of [600, 1200]) for (const to of Object.values(ROUTES)) lateWalk({ who, late, to });
+});
+
+test('(late-mv) the largest single-frame move of a monster turned 600 / 1200 ms late is no more than Legacy\'s with no playback delay', () => {
+  // reverse and across: the turn leaves the old line, the picture's 300 ms delay only shortens what is left to make up. (The same way is
+  // not in this bound: there the delayed picture has more cells left to the destination than Legacy's own, so Legacy's FixPathTime
+  // (:459-467) squeezes its segments less; it is in the test above, equal to Legacy on the same picture.)
+  for (const late of [600, 1200]) for (const route of ['reverse', 'across']) {
+    const jump = lateWalk({ who: 'mob', late, to: ROUTES[route] });
+    assert.ok(jump.ours > FRAME / 150 + 1e-6, `${route} ${late}: control: the turn is seen as a fast-forward (${jump.ours})`);
+    assert.ok(jump.ours <= jump.plain + 1e-9, `${route} ${late}: ours ${jump.ours} > Legacy ${jump.plain}`);
+  }
+});
+
+test('(late-mv) in time (200 ms, inside the playback delay) a mv still plays at its own at; one at exactly the last drawn at has passed', () => {
+  lateWalk({ who: 'mob', late: 200, to: ROUTES.reverse });
+  // frame k draws at BASE + 16k - 300: k = 81 draws BASE + 996, and the mv of that at arrives 1 ms after that frame. Its walk began
+  // 400 ms before (t0), past a monster's cap of one cell (150 ms), so the frame it arrives at shows in where it stands.
+  lateWalk({ who: 'mob', late: 0, to: ROUTES.reverse, evAt: BASE + 996, t0Back: 400, arriveAt: BASE + 81 * FRAME + 1 });
+});
+
+test('(late-mv) a store on its own: a passed mv arrives at the last drawn frame; with nothing drawn yet a mv plays at its own at', () => {
+  const w = world();
+  w.base(unit(SELF, 'pc', 50, 50));
+  w.event({ e: 'in', at: 1000, ...unit(MOVER, 'mob', 100, 100) });
+  w.event({ e: 'mv', at: 1000, id: MOVER, fx: 100, fy: 100, tx: 120, ty: 100, t0: 1000 });
+  frames(w, 1000, 2600);
+  const turn = { e: 'mv', at: 2000, id: MOVER, fx: 107, fy: 100, tx: 101, ty: 100, t0: 2000 };
+  w.store.apply(turn);
+  legacyArrive(w.L, turn, SELF, 2600, 2600);
+  frames(w, 2650, 6000);
+  assert.deepEqual([w.log.at(-1).ours.x, w.log.at(-1).ours.y], [101, 100]);
+  // Nothing drawn yet (an at below zero, so that "no frame" is not read as a frame at 0).
+  const fresh = world();
+  fresh.base(unit(SELF, 'pc', 50, 50), -1000);
+  fresh.event({ e: 'in', at: -1000, ...unit(MOVER, 'mob', 100, 100) });
+  fresh.event({ e: 'mv', at: -900, id: MOVER, fx: 100, fy: 100, tx: 104, ty: 100, t0: -900 });
+  frames(fresh, -900, 500);
+  assert.deepEqual([fresh.log.at(-1).ours.x, fresh.log.at(-1).ours.y], [104, 100]);
+});
+
+test('(late-mv) a time the store refuses (setTime, not finite) is not the frame a passed mv arrives at', () => {
+  for (const refused of [[NaN, 2900], [3200, NaN], [NaN, NaN]]) {
+    const store = createEntityStore(), L = createLegacyWorld(), label = `refused ${refused}`;
+    const play = event => { store.apply(event); legacyArrive(L, event, SELF, event.at + DELAY, event.at); };
+    store.setTime(1000 + DELAY, 1000);
+    store.base({ map: 'm', ts: 1000, self: unit(SELF, 'pc', 50, 50) });
+    legacyArrive(L, { ...unit(SELF, 'pc', 50, 50), e: 'in', at: 1000 }, SELF, 1000 + DELAY, 1000);
+    play({ e: 'in', at: 1000, ...unit(MOVER, 'mob', 100, 100) });
+    play({ e: 'mv', at: 1000, id: MOVER, fx: 100, fy: 100, tx: 120, ty: 100, t0: 1000 });
+    const frame = at => { store.setTime(at + DELAY, at); sameFrame(L, store.values(at), at + DELAY, at, label); };
+    for (let at = 1000; at <= 2600; at += 50) frame(at);
+    store.setTime(...refused);
+    const turn = { e: 'mv', at: 2000, id: MOVER, fx: 107, fy: 100, tx: 101, ty: 100, t0: 2000 };
+    store.apply(turn);
+    legacyArrive(L, turn, SELF, 2600 + DELAY, 2600);
+    for (let at = 2650; at <= 6000; at += 50) frame(at);
+    assert.deepEqual([store.get(MOVER).position[0], store.get(MOVER).position[1]], [101, 100], label);
+  }
+});

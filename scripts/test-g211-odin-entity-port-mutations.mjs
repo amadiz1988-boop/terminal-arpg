@@ -352,6 +352,22 @@ export const MUTANTS = [
   ['r.rift.base.focus-xy', R, 'cells?.focus(frame.map, frame.self.x, frame.self.y);', 'cells?.focus(frame.map, frame.self.y, frame.self.x);', 'QPF'],
   ['r.rift.base.focus-optional', R, 'cells?.focus(frame.map, frame.self.x, frame.self.y);', 'cells.focus(frame.map, frame.self.x, frame.self.y);', 'RF'],
   ['r.rift.setTime.args', R, 'store.setTime(localTime, at);', 'store.setTime(at, at);', 'F'],
+  // G8L-211 walk-resume MINOR-1: a mv the picture has already passed arrives at the frame that applies it (test-g211-odin-entity-port-r2 late-mv)
+  ['late.move.delete', E, '    if (steppedAt !== null && event.at <= steppedAt) playAt(Math.max(steppedAt, frameAt));\n', '', 'Q'],
+  ['late.move.back-to-event-at', E, 'playAt(Math.max(steppedAt, frameAt));', 'playAt(event.at);', 'Q'],
+  ['late.move.never', E, 'if (steppedAt !== null && event.at <= steppedAt) playAt(', 'if (false) playAt(', 'Q'],
+  ['late.move.always', E, 'if (steppedAt !== null && event.at <= steppedAt) playAt(', 'if (steppedAt !== null) playAt(', 'Q'],
+  ['late.move.nothing-drawn', E, 'if (steppedAt !== null && event.at <= steppedAt) playAt(', 'if (event.at <= steppedAt) playAt(', 'Q'],
+  ['late.move.boundary', E, 'if (steppedAt !== null && event.at <= steppedAt) playAt(', 'if (steppedAt !== null && event.at < steppedAt) playAt(', 'Q'],
+  ['late.move.inverted', E, 'if (steppedAt !== null && event.at <= steppedAt) playAt(', 'if (steppedAt !== null && event.at >= steppedAt) playAt(', 'Q'],
+  ['late.move.last-drawn-only', E, 'playAt(Math.max(steppedAt, frameAt));', 'playAt(steppedAt);', 'Q'],
+  ['late.move.frame-only', E, 'playAt(Math.max(steppedAt, frameAt));', 'playAt(frameAt);', 'Q'],
+  ['late.move.min', E, 'playAt(Math.max(steppedAt, frameAt));', 'playAt(Math.min(steppedAt, frameAt));', 'Q'],
+  ['late.setTime.frame-delete', E, '    if (Number.isFinite(localTime) && Number.isFinite(at)) frameAt = at;\n', '', 'Q'],
+  ['late.setTime.frame-guard', E, 'if (Number.isFinite(localTime) && Number.isFinite(at)) frameAt = at;', 'frameAt = at;', 'Q'],
+  ['late.setTime.frame-local', E, 'if (Number.isFinite(localTime) && Number.isFinite(at)) frameAt = at;', 'if (Number.isFinite(at)) frameAt = at;', 'Q'],
+  ['late.setTime.frame-at', E, 'if (Number.isFinite(localTime) && Number.isFinite(at)) frameAt = at;', 'if (Number.isFinite(localTime)) frameAt = at;', 'Q'],
+  ['late.setTime.frame-local-time', E, 'if (Number.isFinite(localTime) && Number.isFinite(at)) frameAt = at;', 'if (Number.isFinite(localTime) && Number.isFinite(at)) frameAt = localTime;', 'Q'],
 ];
 
 // MUT-TABLE §4a (review of 8199e8b8c): equivalent at every public entry, so not run here. Counter-evidence on this head, with and without
