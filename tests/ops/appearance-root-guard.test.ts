@@ -5,6 +5,7 @@ import {spawnSync} from 'node:child_process';
 import {existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {dirname, join, resolve} from 'node:path';
+import {pathToFileURL} from 'node:url';
 import * as versions from '../../scripts/gen-dashboard-asset-versions.mjs';
 
 const ROOT = '/ro/client/appearance/root.0123456789abcdef.json';
@@ -142,6 +143,15 @@ describe('record authorization supplies the build-time root URL', () => {
     expect(html).toContain('<title>candidate</title>');
     put(next, PAGE, html);
     expect(cli('--repo-root', target, '--check-candidate', next).status).toBe(0);
+  }, 60_000);
+  it('importing the generator as a module runs no command', () => {
+    const env: NodeJS.ProcessEnv = {...process.env};
+    delete env.NODE_TEST_CONTEXT;
+    const result = spawnSync(process.execPath, ['--max-old-space-size=256', '--input-type=module', '-e',
+      `await import(${JSON.stringify(pathToFileURL(resolve('scripts/gen-dashboard-asset-versions.mjs')).href)});`],
+    {encoding: 'utf8', timeout: 30_000, windowsHide: true, env});
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stdout).toBe('');
   }, 60_000);
   it('check-candidate never adds the record root: a sealed candidate without it stays sealed', () => {
     const {target, next} = trees('plain', 'plain');
