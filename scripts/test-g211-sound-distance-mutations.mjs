@@ -27,6 +27,8 @@ const cases = [
   { name: 'level-throw-silent', file: AUDIO, edits: [["      diagnose('combat_audio_position_failed', 1, { file });\n      return 1;", '      return 1;']] },
   { name: 'level-throw-escapes', file: AUDIO, edits: [["    } catch {\n      diagnose('combat_audio_position_failed', 1, { file });\n      return 1;\n    }", '    } finally { void 0; }']] },
   { name: 'level-throw-not-1', file: AUDIO, edits: [["      diagnose('combat_audio_position_failed', 1, { file });\n      return 1;", "      diagnose('combat_audio_position_failed', 1, { file });\n      return 0.1;"]] },
+  { name: 'level-throw-file-dropped', file: AUDIO, edits: [["diagnose('combat_audio_position_failed', 1, { file });", "diagnose('combat_audio_position_failed', 1, {});"]] },
+  { name: 'level-throw-file-of-another', file: AUDIO, edits: [["diagnose('combat_audio_position_failed', 1, { file });", "diagnose('combat_audio_position_failed', 1, { file: 'first.wav' });"]] },
   { name: 'listener-read-without-source', file: AUDIO, edits: [['where = from && cellIn(listener, shot)', 'where = cellIn(listener, shot)']] },
   { name: 'source-not-required', file: AUDIO, edits: [['return where ? distanceVolume(from, where) : 1;', 'return where ? distanceVolume(from ?? [0, 0], where) : 1;'], ['where = from && cellIn(listener, shot)', 'where = cellIn(listener, shot)']] },
   { name: 'listener-own-snapshot', file: AUDIO, edits: [['where = from && cellIn(listener, shot)', 'where = from && cellIn(listener, snapshot())']] },

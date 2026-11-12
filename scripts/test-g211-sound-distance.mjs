@@ -1,6 +1,6 @@
 // G8L-211 S17: distance volume through public entries only. Rule: a sound's gain is min(factor x master, 1); the factor is
 // RBL SoundManager.js:191-192 when the listener and the source both have a cell in the one snapshot the sound takes when it is
-// asked for (RBL computes the volume once, at playPosition, and decodes with it: SoundManager.js:190-193, :134-142), else 1 (PLAN D-a).
+// asked for (RBL computes the volume once, at playPosition, and decodes with it: SoundManager.js:190-193, :137-146), else 1 (PLAN D-a).
 // Expected numbers are worked by hand from that line: factor(d) = max(1 - |(d - 1) x 0.99 / 24 + 0.01|, 0.1), d = floor(hypot).
 //   0 -> 0.96875   1 -> 0.99   5 -> 0.825   10 -> 0.61875   25 and on -> 0.1
 import assert from 'node:assert/strict';
@@ -99,6 +99,15 @@ test('snapshot: one that throws or is null is factor 1; only a throw is one diag
     r.output.playAt('a.wav', 1000, view => view === SHOT ? [3, 4] : null); await settled();
     assert.deepEqual(r.started, [.5], name);
     assert.equal(r.diagnosed.filter(([metric]) => metric === 'combat_audio_position_failed').length, failures, name);
+  }
+});
+// #595 review R1 MINOR-2: the diagnostic of a failed read names the sound it belongs to (app.js hands the detail to the page telemetry as its context).
+test('snapshot: a read that throws reports the file of its own sound, once each', { timeout: 5000 }, async () => {
+  for (const [name, options, source] of [['snapshot', { snapshot: THROW }, [3, 4]], ['source', {}, THROW], ['listener', { listener: THROW }, [3, 4]]]) {
+    const r = rig(options);
+    r.output.playAt('first.wav', 1000, source); r.output.playAt('second.wav', 1000, source); r.output.playAt('quiet.wav', 1000, null); await settled();
+    assert.deepEqual(r.diagnosed, [['combat_audio_position_failed', { file: 'first.wav' }], ['combat_audio_position_failed', { file: 'second.wav' }]], name);
+    assert.deepEqual(r.started, [.5, .5, .5], name);
   }
 });
 test('snapshot: an output made without one (as before S17) is factor 1 for every cell, with no fault', { timeout: 5000 }, async () => {

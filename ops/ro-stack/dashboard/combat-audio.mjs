@@ -15,7 +15,7 @@ export const COMBAT_AUDIO = Object.freeze({
   weaponTypeMax: 103, // RBL WeaponType.MAX; sprite numbers between 31 and this go through WEAPON_TYPE_EXPANSION
 });
 
-// RBL SoundManager.js:192-193 playPosition. Cells are [x, y]; 25 cells away is the 0.1 floor.
+// RBL SoundManager.js:191-192 playPosition. Cells are [x, y]; 25 cells away is the 0.1 floor.
 export function distanceVolume(source, listener) {
   const dist = Math.floor(Math.hypot(source[0] - listener[0], source[1] - listener[1]));
   return Math.max(1 - Math.abs(((dist - 1) * (1 - 0.01)) / (25 - 1) + 0.01), 0.1);
@@ -25,9 +25,11 @@ export function distanceVolume(source, listener) {
 // clock the cues use; volume(): 0..1 master (0 when muted); snapshot(): what the cells are read from (the sight view) or null;
 // listener(snapshot): [x, y] of the player; onStart({ file, whenMs, gain, tag }) reports each sound that really started (tag is
 // the caller's, passed through playAt). playAt's position is [x, y] or a function of the snapshot returning it.
-// RBL reads both cells once, when playPosition is called, and decodes with that volume (SoundManager.js:190-193, :134-142).
-// Here a sound with a position takes one snapshot when it is asked for, after the caller's frame callback has returned (a
-// sight view is not a free read, so it stays out of rAF), and reads its source and the listener from that snapshot only.
+// RBL reads both cells once, when playPosition is called (SoundManager.js:190-193); after the decode it only multiplies that
+// volume by the master, with no second read of a position (:137-146). Here a sound with a position takes one snapshot when it is
+// asked for: not inside the caller's frame callback, but in a microtask of that same frame, one view per sound (a sight view is
+// not a free read; RBL reads its cells inside the frame too, Damage.render in the render loop, MapRenderer.js:406 at 00018f7).
+// The sound reads its source and the listener from that snapshot only.
 // A source that leaves sight later keeps the cell it was asked with, as RBL's removed entity keeps its position array.
 export function createSoundOutput({ context, loadBuffer, now, volume, snapshot = () => null, listener = () => null, diagnose = () => {}, onStart = () => {} }) {
   const playing = new Map(); // file -> { instances, lastTick }
@@ -35,7 +37,7 @@ export function createSoundOutput({ context, loadBuffer, now, volume, snapshot =
   function bufferOf(file) {
     if (!buffers.has(file)) {
       const loading = Promise.resolve(loadBuffer(file)).catch(() => null);
-      // A failed load is not kept, the next play retries (RBL SoundManager.js:78-83).
+      // A failed load is not kept, the next play retries (RBL SoundManager.js:94-98).
       void loading.then(buffer => { if (!buffer && buffers.get(file) === loading) buffers.delete(file); });
       buffers.set(file, loading);
     }
@@ -67,7 +69,7 @@ export function createSoundOutput({ context, loadBuffer, now, volume, snapshot =
     void Promise.all([loading, level]).then(([buffer, factor]) => {
       if (!buffer) return;
       if (!valid()) return; // Effect owner may have closed/expired while decoding its buffer.
-      // Autoplay not unlocked / tab in the background: drop the sound rather than replay it late (SoundManager.js:86-89).
+      // Autoplay not unlocked / tab in the background: drop the sound rather than replay it late (SoundManager.js:141-144).
       if (ctx.state !== 'running') { diagnose('combat_audio_context_dropped', 1, { file }); return; }
       const gain = Math.min(factor * volume(), 1);
       if (gain <= 0) return;
