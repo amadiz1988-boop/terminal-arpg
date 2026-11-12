@@ -43,6 +43,10 @@ export function createOdinSightLink({ charId, viewerToken, ready, closeView, cha
     marked.add(metric); traced[metric] += 1;
     trace(metric, 1, { held: held.length, heldBytes });
   }
+  // A blocked timeline waits for its next base (rift-core): whoever draws or presents never gets the half scene.
+  function whole(view) {
+    return view.blocked && view.entities.length ? { ...view, entities: [], units: [] } : view;
+  }
   function clearHold() {
     held = []; heldBytes = 0; heldItems = 0; marked.clear();
     if (holdTimer !== null) clearTimeout(holdTimer);
@@ -271,11 +275,14 @@ export function createOdinSightLink({ charId, viewerToken, ready, closeView, cha
       seen = session.view(t);
       seenAt = t;
       states.present(eye(), t, seen); // S16-B: the state cues this tick applied go to the eye in this same frame
+      // S15: the skill events (cast / use / gnd / unit) this tick applied, in this same frame and from this same pass (Legacy plays a skill as
+      // its packet is applied: Entity.js onEntityCastSkill / onEntityUseSkill -> EffectManager.js:968-1036, :1524-1525 -> EffectManager.js:902).
+      eye()?.presentSkills?.(whole(seen), t);
     },
-    // A blocked timeline waits for its next base (rift-core): whoever draws never gets the half scene. The frame's drawing reuses its tick's pass.
+    // The frame's drawing reuses its tick's pass.
     view(t) {
       const view = seen !== null && seenAt === t ? seen : session?.view(t) ?? CLOSED_VIEW;
-      return view.blocked && view.entities.length ? { ...view, entities: [], units: [] } : view;
+      return whole(view);
     },
     accepting: () => session !== null,
     stateDiagnostics: () => states?.diagnostics() ?? null,
