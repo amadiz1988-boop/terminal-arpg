@@ -6,37 +6,6 @@ import { basename, join } from 'node:path';
 
 const root = process.cwd();
 const app = readFileSync(join(root, 'ops', 'ro-stack', 'dashboard', 'app.js'), 'utf8');
-if(process.argv.includes('--playlist-only')) {
-  const bgm={src:null,loop:true,paused:false,loads:0,load(){this.loads++;},pause(){},removeAttribute(){}};
-  const context=vm.createContext({$:()=>bgm, musicSources:{title:'title',prt_fild08:'streamside',prontera:'prontera'},
-    lastState:{character:{charId:9}},gameEntryBootstrap:null,currentMusic:null,worldMapTravelPresentation:null,unlockAudio(){}});
-  vm.runInContext(app.slice(app.indexOf('const userMapMusic ='),app.indexOf('function reportCombatSound(')),context);
-  const set=map=>vm.runInContext(`setMusicContext(${JSON.stringify(map)})`,context);
-  set('prt_fild08');assert.match(bgm.src,/g108-one-step-closer.mp3$/);
-  const firstLoads=bgm.loads;set('prt_fild08');assert.equal(bgm.loads,firstLoads);
-  bgm.onended();assert.equal(bgm.src,'streamside');set('prt_fild08');assert.equal(bgm.src,'streamside');
-  bgm.onended();assert.match(bgm.src,/g108-one-step-closer.mp3$/);
-  const tracks=['g121-let-it-out.mp3','g121-hioriyitai.mp3','g121-homura.mp3','g121-ai-wo-komete-hanataba-wo.mp3','g121-beautiful.mp3'];
-  const oldEnded=bgm.onended;set('g8l_hub');assert.equal(basename(bgm.src),tracks[0]);
-  oldEnded();assert.equal(basename(bgm.src),tracks[0]);
-  for(let cycle=0;cycle<2;cycle++) for(const track of tracks) {
-    assert.equal(basename(bgm.src),track);
-    const loads=bgm.loads;set('g8l_hub');assert.equal(bgm.loads,loads);
-    bgm.onended();
-  }
-  assert.equal(basename(bgm.src),tracks[0]);
-  bgm.onended();context.lastState.character.charId=10;set('g8l_hub');assert.equal(basename(bgm.src),tracks[0]);
-  const hubEnded=bgm.onended;set('prontera');assert.equal(bgm.src,'prontera');assert.equal(bgm.loop,true);assert.equal(bgm.onended,null);
-  hubEnded();assert.equal(bgm.src,'prontera');
-  context.worldMapTravelPresentation={isTransitionActive:()=>true};set('g8l_hub');assert.equal(bgm.src,'prontera');
-  context.worldMapTravelPresentation=null;set('g8l_hub');assert.equal(basename(bgm.src),tracks[0]);
-  const metadata=JSON.parse(readFileSync(join(root,'docs/ro-user-map-music-g108.json'),'utf8'));
-  assert.deepEqual(metadata.playlists.g8l_hub,tracks);
-  assert.deepEqual(Array.from(vm.runInContext('mapMusicPlaylists.g8l_hub',context),x=>basename(x)),tracks);
-  assert.deepEqual(metadata.playlists.prt_fild08,['g108-one-step-closer.mp3','12-streamside.mp3']);
-  console.log('PASS five-track order, two wraps, same-map state, stale handlers, character reset, South Gate/other maps, transition guard and metadata. Source VM only; no Browser/live proof.');
-  process.exit(0);
-}
 const importedMaps = [
   ...readFileSync(join(root, 'scripts', 'import-openkore-fields.mjs'), 'utf8').matchAll(
     /^  '([^']+)',$/gm,
@@ -56,11 +25,14 @@ const expected = new Map([
 
 for (const map of importedMaps)
   assert.ok(expected.has(map), `開放地圖缺少原廠 BGM 查核：${map}`);
+// Q4 (11/12): the map table is generated from the client's mp3nametable.txt (scripts/gen-map-bgm-table.mjs).
+const generated = vm.createContext({});
+vm.runInContext(readFileSync(join(root, 'ops', 'ro-stack', 'dashboard', 'map-bgm.generated.js'), 'utf8'), generated);
+const { tracks } = generated.roMapBgm;
 for (const [map, track] of expected) {
-  const escaped = map.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  assert.match(
-    app,
-    new RegExp(`(?:'${escaped}'|${escaped}): ${track === null ? 'null' : `bgmTrack\\(${track}\\)`}`),
+  assert.equal(
+    Object.hasOwn(tracks, `${map}.rsw`) ? tracks[`${map}.rsw`] : null,
+    track === null ? null : `${String(track).padStart(2, '0')}.mp3`,
     `${map} 的 BGM 映射錯誤`,
   );
 }

@@ -28,15 +28,8 @@ ok('shell navigation gate');
 const app = read('ops/ro-stack/dashboard/poc/gacha-v1/app.js');
 for (const guard of ["LIVE && liveEntry?.available === true", "!canTransact('draw')", "canTransact('redeem')", "if (LIVE) return liveTransaction('draw'", "LIVE ? quote?.prices", "if (LIVE) {"])
   assert.ok(app.includes(guard), guard);
-const dash = read('ops/ro-stack/dashboard/app.js');
-const um = Object.fromEntries([...dash.matchAll(/(\w+): '([^']+)'/g)].map((m) => [m[1], m[2]]));
-const refs = dash.match(/g8l_hub: \[([^\]]+)\],/)[1].split(',').map((ref) => ref.trim());
-const expected = refs.map((ref) => { assert.ok(ref.startsWith('userMapMusic.')); return um[ref.slice('userMapMusic.'.length)]; });
-assert.ok(expected.length > 0 && expected.every((url) => typeof url === 'string'));
-const list = JSON.parse(app.match(/export const WORLD_TREE_BGM = (\[[^\]]+\]);/)[1].replaceAll("'", '"'));
-assert.deepEqual(list, expected);
 assert.ok(!/<script>/.test(read('ops/ro-stack/dashboard/poc/gacha-v1/live.html')), 'CSP: no inline script');
-ok('live page fail-closed and shared World Tree playlist');
+ok('live page fail-closed');
 
 // 4. Entry projection: only a fresh g8l_hub live row counts; it never opens transactions.
 const acc = { characterId: 150001 };

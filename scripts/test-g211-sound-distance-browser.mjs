@@ -28,7 +28,7 @@ const mountLine = pattern => { const found = app.match(pattern); assert.ok(found
 // The page's own composition, with its host (preferences, asset read, bootstrap) given values and the timeline a one-subscriber stand-in.
 const pageScript = `
   const officialCombatSoundRoot = '/ro/client/sfx/official';
-  let combatAudioContext = null, combatCueSinks = null, odinDamageView = null;
+  let combatAudioContext = null, combatCueSinks = null, odinDamageView = null, minimapLive = null; // minimapLive: no state push in this composition (Q4: a closed eye reads its cells)
   const audioPrefs = { soundEnabled: true, muted: false, soundVolume: 50, damageFloatsEnabled: false };
   const masterGain = () => 1;
   const gameEntryBootstrap = { character: { accountId: ${SELF} } }, lastState = { character: { look: { weapon: 1201, job: 6, sex: 1, shield: 0 } } };

@@ -7555,8 +7555,8 @@ async function setAutomationIntent(accountId, desired) {
 const defaultPreferences = Object.freeze({
   musicEnabled: true,
   soundEnabled: true,
-  musicVolume: 40,
-  soundVolume: 70,
+  musicVolume: 50, // RBL Preferences/Audio.js:21 BGM.volume 0.5; an account with a stored row keeps its own
+  soundVolume: 50, // RBL Preferences/Audio.js:26 Sound.volume 0.5
   masterVolume: 100,
   damageFloatsEnabled: true,
   damageFloatSize: 14,

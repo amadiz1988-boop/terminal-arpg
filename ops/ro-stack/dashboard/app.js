@@ -264,8 +264,8 @@ const jobNames = {
     musicEnabled: true,
     soundEnabled: true,
     muted: false,
-    musicVolume: 40,
-    soundVolume: 70,
+    musicVolume: 50, // RBL Preferences/Audio.js:21 BGM.volume 0.5
+    soundVolume: 50, // RBL Preferences/Audio.js:26 Sound.volume 0.5
     masterVolume: 100,
     damageFloatsEnabled: true,
     damageFloatSize: 14,
@@ -297,78 +297,15 @@ const officialDamageSources = Object.freeze({
   criticalBackground: `${officialDamageRoot}/critical-bg.png`,
   rays: [`${officialDamageRoot}/lens1.png`, `${officialDamageRoot}/lens2.png`],
 });
-const bgmTrack = (number) => {
-  const id = String(number).padStart(2, '0');
-  return `/ro/client/bgm/${
-    id === '01'
-      ? '01-title'
-      : id === '08'
-        ? '08-prontera'
-        : id === '12'
-          ? '12-streamside'
-          : id
-  }.mp3`;
-};
-// Gravity client data/mp3nametable.txt is the source of truth for map music.
-const musicSources = Object.freeze({
-  title: bgmTrack(1),
-  iz_int: bgmTrack(26),
-  iz_int01: bgmTrack(26),
-  iz_int02: bgmTrack(26),
-  iz_int03: bgmTrack(26),
-  iz_int04: bgmTrack(26),
-  // int_land variants have no entry in the locked client's table. A transition
-  // from iz_int therefore keeps track 26; a direct login starts them silently.
-  int_land: null,
-  int_land01: null,
-  int_land02: null,
-  int_land03: null,
-  int_land04: null,
-  'new_1-3': bgmTrack(30),
-  prontera: bgmTrack(8),
-  prt_in: bgmTrack(8),
-  prt_fild08: bgmTrack(12),
-  izlude: bgmTrack(26),
-  izlude_a: bgmTrack(26),
-  izlude_b: bgmTrack(26),
-  izlude_c: bgmTrack(26),
-  izlude_d: bgmTrack(26),
-  izlude_in: bgmTrack(26),
-  iz_ac01: bgmTrack(26),
-  iz_ac01_a: bgmTrack(26),
-  iz_ac01_b: bgmTrack(26),
-  iz_ac01_c: bgmTrack(26),
-  iz_ac01_d: bgmTrack(26),
-  iz_ac02: bgmTrack(26),
-  iz_ac02_a: bgmTrack(26),
-  iz_ac02_b: bgmTrack(26),
-  iz_ac02_c: bgmTrack(26),
-  iz_ac02_d: bgmTrack(26),
-  prt_church: bgmTrack(10),
-  prt_fild05: bgmTrack(12),
-  mjolnir_09: bgmTrack(31),
-  prt_fild00: bgmTrack(5),
-  mjolnir_07: bgmTrack(31),
-  mjolnir_06: bgmTrack(31),
-  gef_fild00: bgmTrack(25),
-  geffen: bgmTrack(13),
-  geffen_in: bgmTrack(13),
-  moc_fild01: bgmTrack(24),
-  moc_fild11: bgmTrack(37),
-  pay_fild04: bgmTrack(3),
-  moc_fild02: bgmTrack(3),
-  pay_gld: bgmTrack(66),
-  payon: bgmTrack(14),
-  pay_arche: bgmTrack(14),
-  payon_in02: bgmTrack(14),
-  pay_dun00: bgmTrack(20),
-  morocc: bgmTrack(11),
-  moc_para01: bgmTrack(11),
-  moc_fild19: bgmTrack(37),
-  moc_ruins: bgmTrack(52),
-  moc_pryd01: bgmTrack(22),
-  moc_prydb1: bgmTrack(22),
-});
+// Map music is the client's data/mp3nametable.txt, generated into map-bgm.generated.js (scripts/gen-map-bgm-table.mjs).
+// RBL MapRenderer.js:607 BGM.play((mapInfo && mapInfo.mp3) || '01.mp3'); the title screens play 01.mp3 (LoginEngine.js:941).
+// A map without a row, and a track the private asset record has no file for (roMapBgm.missing), play 01.mp3. A null track is
+// BGM.js:96-97: play() returns. Keys end in .rsw and tracks in .mp3 (the generator refuses anything else), so no name of ours
+// (title, g8l_hub) and no prototype key can meet a row.
+function mapMusicSource(context) {
+  const { tracks, files, root } = globalThis.roMapBgm, track = tracks[`${context}.rsw`];
+  return track === null ? null : root + (files[track] ?? files['01.mp3']);
+}
 const officialCombatSoundRoot = '/ro/client/sfx/official';
 const combatSounds = {
   playerDamageMale: `${officialCombatSoundRoot}/damage_male.wav`,
@@ -394,16 +331,6 @@ const combatSounds = {
   uiTab: `${officialCombatSoundRoot}/ui_tab.wav`,
   uiOpen: `${officialCombatSoundRoot}/ui_open.wav`,
   uiClose: `${officialCombatSoundRoot}/ui_close.wav`,
-  itemPickup: `${officialCombatSoundRoot}/item_pickup.wav`,
-  itemDrop: `${officialCombatSoundRoot}/item_drop.wav`,
-  equipItem01: `${officialCombatSoundRoot}/equip_item_01.wav`,
-  equipItem02: `${officialCombatSoundRoot}/equip_item_02.wav`,
-  equipItem03: `${officialCombatSoundRoot}/equip_item_03.wav`,
-  equipItem04: `${officialCombatSoundRoot}/equip_item_04.wav`,
-  equipItem05: `${officialCombatSoundRoot}/equip_item_05.wav`,
-  equipItem06: `${officialCombatSoundRoot}/equip_item_06.wav`,
-  equipItem07: `${officialCombatSoundRoot}/equip_item_07.wav`,
-  itemDrinkPotion: `${officialCombatSoundRoot}/item_drink_potion.wav`,
   flyWing: `${officialCombatSoundRoot}/fly_wing.wav`,
   warp: `${officialCombatSoundRoot}/warp.wav`,
   readyPortal: `${officialCombatSoundRoot}/ready_portal.wav`,
@@ -413,7 +340,6 @@ const combatSounds = {
   jobLevelUp: `${officialCombatSoundRoot}/job_level_up.wav`,
   success: `${officialCombatSoundRoot}/success.wav`,
   failure: `${officialCombatSoundRoot}/failure.wav`,
-  getCoin: `${officialCombatSoundRoot}/get_coin.wav`,
 };
 const travelCueKeys = new Set(['readyPortal', 'portal', 'warp', 'flyWing']);
 const combatAudio = Object.fromEntries(Object.keys(combatSounds).map(key => [
@@ -3474,47 +3400,12 @@ function unlockAudio(fromUserGesture = false) {
       void combatAudioContext.resume().catch(() => {});
   }
 }
-const userMapMusic = Object.freeze({
-  oneStepCloser: '/ro/client/bgm/g108-one-step-closer.mp3',
-  themeOfProntera: '/ro/client/bgm/g108-theme-of-prontera22.mp3',
-  letItOut: '/ro/client/bgm/g121-let-it-out.mp3',
-  hioriyitai: '/ro/client/bgm/g121-hioriyitai.mp3',
-  homura: '/ro/client/bgm/g121-homura.mp3',
-  aiWoKometeHanatabaWo: '/ro/client/bgm/g121-ai-wo-komete-hanataba-wo.mp3',
-  beautiful: '/ro/client/bgm/g121-beautiful.mp3',
-});
-const mapMusicPlaylists = Object.freeze({
-  prt_fild08: [userMapMusic.oneStepCloser, musicSources.prt_fild08],
-  g8l_hub: [userMapMusic.letItOut, userMapMusic.hioriyitai, userMapMusic.homura, userMapMusic.aiWoKometeHanatabaWo, userMapMusic.beautiful],
-});
-let musicPlaylistContext = null, musicPlaylistIndex = 0;
 function setMusicContext(context) {
   if (worldMapTravelPresentation?.isTransitionActive()) return;
-  const bgm = $('#bgm');
-  const characterId = lastState?.character?.charId ?? gameEntryBootstrap?.character?.charId ?? null;
-  const identity = context === 'title' ? 'title' : `${characterId}:${context}`;
-  const changed = identity !== musicPlaylistContext;
-  if (changed) { musicPlaylistContext = identity; musicPlaylistIndex = 0; }
-  const playlist = mapMusicPlaylists[context] ?? [musicSources[context]];
-  const source = playlist[musicPlaylistIndex];
-  bgm.loop = playlist.length === 1;
-  bgm.onended = playlist.length > 1 ? () => {
-    if (musicPlaylistContext !== identity) return;
-    musicPlaylistIndex = (musicPlaylistIndex + 1) % playlist.length;
-    setMusicContext(context);
-  } : null;
-  if (!source) {
-    // The original table has maps without an explicit track. Preserve a real
-    // map track across a transition, while preventing the login theme from
-    // leaking into a directly loaded gameplay map.
-    if (currentMusic !== musicSources.title) return;
-    currentMusic = null;
-    bgm.pause();
-    bgm.removeAttribute('src');
-    bgm.load();
-    return;
-  }
-  if (source === currentMusic && !changed) {
+  if (typeof context !== 'string' || !context) return; // no map is known yet
+  const bgm = $('#bgm'), source = mapMusicSource(context);
+  if (source === null) return;
+  if (source === currentMusic) { // BGM.js:99: the same file keeps playing; it loops by the element's own attribute (BGM.js:47)
     if (bgm.paused) unlockAudio();
     return;
   }
@@ -4062,22 +3953,6 @@ function playInterfaceEventSound(line) {
     playCombatSound('flyWing', 0, '', 0, 0.72);
     return;
   }
-  if (/Item .+ picked up|picked up .+|取得道具|獲得物品/i.test(line)) {
-    playCombatSound('itemPickup', 0, '', 0, 0.55);
-    return;
-  }
-  if (/drop|丟棄|丟下/i.test(line)) {
-    playCombatSound('itemDrop', 0, '', 0, 0.5);
-    return;
-  }
-  if (/Zeny|zeny|金幣/i.test(line)) {
-    playCombatSound('getCoin', 0, '', 0, 0.5);
-    return;
-  }
-  if (/You use .*(?:Potion|potion)|使用.*(?:藥水|紅水|藍水)/i.test(line)) {
-    playCombatSound('itemDrinkPotion', 0, '', 0, 0.58);
-    return;
-  }
   if (/Job (?:Level|Lv).*?(?:up|提升)|職業等級/i.test(line)) {
     playCombatSound('jobLevelUp', 0, '', 0, 0.65);
     return;
@@ -4088,10 +3963,6 @@ function playInterfaceEventSound(line) {
   }
   if (/heal|healed|恢復|治癒/i.test(line))
     playCombatSound('heal', 0, '', 0, 0.52);
-}
-function equipSoundKey(item) {
-  const itemId = Number(item?.itemId ?? item?.binId ?? 0);
-  return `equipItem${String((Math.abs(itemId) % 7) + 1).padStart(2, '0')}`;
 }
 function monsterNameFromLine(line, suffix) {
   const native = line.match(/^擊倒 (.+?)(?:\s+\(\d+\))?$/);
@@ -4163,7 +4034,7 @@ function combatSoundBuffer(file) {
   return readClassicAsset(url, { cache: 'default', decode: 'blob' })
     .then(blob => blob.arrayBuffer()).then(bytes => context.decodeAudioData(bytes));
 }
-function connectCombatCues(timeline, { createCombatAudio, createSoundOutput, createWeaponTypeOf, createEffectSound }, { createCombatActProfile }, { createDamageFxView, damageFx, damageFxPanelPose, mountDamageFxGlyphs, damageFxPreviewFrames }, soundView = () => null) {
+function connectCombatCues(timeline, { createCombatAudio, createSoundOutput, createWeaponTypeOf, createEffectSound, stateSoundView }, { createCombatActProfile }, { createDamageFxView, damageFx, damageFxPanelPose, mountDamageFxGlyphs, damageFxPreviewFrames }, soundView = () => null) {
   const diagnose = (metric, count, context) => globalThis.playerWebObservability?.record('BROWSER_RENDER_HEALTH', metric, count, 'count', context);
   const lookAsset = (kind, value, options) => { try { return window.roAssetResolver.lookAsset(kind, value, options); } catch { return { valid: false }; } };
   // ATTACK_ACT names a player by its block id, the account id; only the own look is known (state look, decision q5).
@@ -4171,7 +4042,8 @@ function connectCombatCues(timeline, { createCombatAudio, createSoundOutput, cre
   const record = (cue, detail) => reportCombatSound({ combatEventId: cue?.eventId ?? '', cueIndex: cue?.cueIndex, cueKind: cue?.kind,
     hitIndex: cue?.segment ?? 0, ...detail });
   // S17 distance volume: each sound takes one snapshot of the sight view (S11-A session.view(t)), of an open eye only, and reads
-  // its source and the listener from it; a closed eye or no view is factor 1.
+  // its source and the listener from it. Q4: a closed eye reads the cells of the state push instead (RBL SoundManager.js:191 has
+  // no eye to ask, it always has Session.Entity.position); no view and no state is factor 1.
   const soundCell = (entity, view) => {
     const found = view?.entities.find(({ id }) => id === entity);
     return found ? [found.x, found.y] : null;
@@ -4179,6 +4051,7 @@ function connectCombatCues(timeline, { createCombatAudio, createSoundOutput, cre
   const output = createSoundOutput({ context: () => combatAudioContext, loadBuffer: combatSoundBuffer, now: () => performance.now(),
     volume: () => audioPrefs.soundEnabled && !audioPrefs.muted ? Math.max(0, Math.min(1, audioPrefs.soundVolume / 100 * masterGain())) : 0,
     snapshot: () => odinDamageView?.isOpen() === true ? soundView(performance.now()) : null, listener: view => soundCell(view?.selfId, view),
+    stateView: () => odinDamageView?.isOpen() ? null : stateSoundView(minimapLive, Number(gameEntryBootstrap?.character?.accountId)),
     diagnose, onStart: ({ file, whenMs, gain, tag }) => record(tag, { key: file, whenMs, backend: 'web-audio', volume: gain, started: true }) });
   let cue = null; // the cue being handed to combat-audio; its playAt calls are synchronous
   const audio = createCombatAudio({ lookOf, lookAsset, diagnose, positionOf: soundCell, output: { playAt(file, whenMs, position) {
@@ -4929,7 +4802,7 @@ globalThis.roOdinEye?.mount({
   clearDamage: () => combatCueSinks?.damage.clear(),
   onMount: view => { odinDamageView = view; },
   fx: { diagnose: (code, detail) => globalThis.playerWebObservability?.record('BROWSER_RENDER_HEALTH', `odin_fx_${code.replaceAll('-', '_')}`, 1, 'count', { detail }) },
-  playEffect: (wav, tick, valid, cell) => combatCueSinks?.effectSound.play(wav, tick, valid, cell),
+  playEffect: (wav, tick, valid, cell, state) => state ? combatCueSinks?.effectSound.playState(wav, tick, valid, cell) : combatCueSinks?.effectSound.play(wav, tick, valid, cell),
   soundCell: (entity, view) => combatCueSinks?.soundCell(entity, view) ?? null,
   selfId: () => gameEntryBootstrap?.character?.accountId,
   prepareHero: () => loadCharacterShowcase({ preload: false }),
@@ -9265,7 +9138,6 @@ document.querySelectorAll('[data-tab]').forEach((button) =>
           ? beginLatencyInteraction('inventory_open')
           : null;
     if(window.ServiceEntryContext?.navigate(button.dataset.tab)===false)return;
-    playCombatSound('uiOriginalButton', 0, '', 0, 0.38);
     document
       .querySelectorAll('[data-tab],.panel')
       .forEach((element) => element.classList.remove('active'));
@@ -9368,18 +9240,12 @@ document.addEventListener('click', (event) => {
     playCombatSound('uiOriginalCancel', 0, '', 0, 0.38);
     return;
   }
-  if (button.matches('#loginForm button, #characterSelectForm button, #logout')) {
-    playCombatSound('uiOriginalButton', 0, '', 0, 0.38);
-    return;
-  }
-  if (button.matches('#cardArtPreviewAction') && button.dataset.itemAction !== 'card') return;
-  if (button.matches('.card-merge-candidate')) return;
-  if (button.matches('[data-inventory]')) return;
-  playCombatSound('uiOriginalButton', 0, '', 0, 0.38);
+  // RBL plays the button sound when the login is sent and when a character is chosen (LoginEngine.js:234, CharEngine.js:785),
+  // through Sound.play without a volume: the sound preference alone (SoundManager.js:123-125).
+  if (button.matches('#loginForm button, #characterSelectForm button')) playCombatSound('uiOriginalButton');
 }, true);
 document.querySelectorAll('[data-inventory]').forEach((button) =>
   button.addEventListener('click', () => {
-    playCombatSound('uiOriginalButton', 0, '', 0, 0.38);
     document
       .querySelectorAll('[data-inventory]')
       .forEach((element) => element.classList.remove('active'));
@@ -10291,19 +10157,6 @@ document.addEventListener('dblclick', async (event) => {
     setInventory(lastState?.inventory ?? []);
     setEquipment(lastState?.character, optimisticItemActions.size ? equippedItemEntries() : lastState?.equipment ?? []);
   };
-  if (action === 'equip' || action === 'unequip')
-    playCombatSound(equipSoundKey(before), 0, '', 0, 0.56);
-  else if (action === 'use')
-    playCombatSound(
-      /potion|藥水/i.test(item.dataset.name || item.textContent || '')
-        ? 'itemDrinkPotion'
-        : 'uiConfirm',
-      0,
-      '',
-      0,
-      0.5,
-    );
-  else if (action === 'card') playCombatSound('uiConfirm', 0, '', 0, 0.5);
   pendingItemCommands.add(pendingKey);
   if (action !== 'card') {
     // G8L-201: show the expected result now; withdraw() above drops it on a refusal or failure.

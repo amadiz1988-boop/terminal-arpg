@@ -740,6 +740,21 @@
   [
     "node",
     "--max-old-space-size=2048",
+    "scripts/test-g211-q4-audio.mjs"
+  ],
+  [
+    "node",
+    "--max-old-space-size=2048",
+    "scripts/test-g211-q4-audio-browser.mjs"
+  ],
+  [
+    "node",
+    "--max-old-space-size=2048",
+    "scripts/test-g211-q4-audio-mutations.mjs"
+  ],
+  [
+    "node",
+    "--max-old-space-size=2048",
     "scripts/test-chat-dock-browser.mjs"
   ],
   [

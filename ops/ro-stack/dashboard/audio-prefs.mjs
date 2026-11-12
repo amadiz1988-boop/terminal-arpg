@@ -1,7 +1,8 @@
 // Global audio preferences shared by service music and game sound effects (no DOM dependencies).
 // window.roAudio is provided by app.js; isolated previews fall back to the same localStorage key.
 const KEY = 'ro-audio', EVENT = 'ro-audio-change';
-const DEFAULTS = Object.freeze({musicEnabled: true, soundEnabled: true, muted: false, musicVolume: 40, soundVolume: 70, masterVolume: 100});
+// Volumes default to RBL Preferences/Audio.js:21 (BGM 0.5) and :26 (Sound 0.5); a stored preference keeps its own values.
+const DEFAULTS = Object.freeze({musicEnabled: true, soundEnabled: true, muted: false, musicVolume: 50, soundVolume: 50, masterVolume: 100});
 // Preserve the existing service music gain and sound calibration.
 const MUSIC_GAIN = 0.7, SOUND_REFERENCE = 35;
 

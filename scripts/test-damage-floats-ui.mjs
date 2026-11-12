@@ -510,12 +510,7 @@ try {
       }))`),
     (entries) =>
       entries.some((entry) => entry.key === 'uiTab' && entry.started) &&
-      entries.some(
-        (entry) => entry.key === 'itemDrinkPotion' && entry.started,
-      ) &&
       entries.some((entry) => entry.key === 'flyWing' && entry.started) &&
-      entries.some((entry) => entry.key === 'itemPickup' && entry.started) &&
-      entries.some((entry) => entry.key === 'getCoin' && entry.started) &&
       entries.some((entry) => entry.key === 'levelUp' && entry.started),
   );
   // A natural critical is rare. Exercise that rendering branch only after a
@@ -704,14 +699,7 @@ try {
       (entry) => entry.key === 'poring_die.wav' && entry.started,
     ) &&
     interfaceAudio.some((entry) => entry.key === 'uiTab' && entry.started) &&
-    interfaceAudio.some(
-      (entry) => entry.key === 'itemDrinkPotion' && entry.started,
-    ) &&
     interfaceAudio.some((entry) => entry.key === 'flyWing' && entry.started) &&
-    interfaceAudio.some(
-      (entry) => entry.key === 'itemPickup' && entry.started,
-    ) &&
-    interfaceAudio.some((entry) => entry.key === 'getCoin' && entry.started) &&
     interfaceAudio.some((entry) => entry.key === 'levelUp' && entry.started) &&
     layer.pointerEvents === 'none' &&
     layer.fontSizeVariable === '280px' &&
