@@ -8,17 +8,21 @@
 //   around it 24 (settings padding) + 2 (window border) + 12 (menu padding) + 2 (menu border) = 550, + 17 for a classic scrollbar
 //   = 567, rounded up to 568: the desktop menu width. It sits under 更多, on the right edge of the 980px column (top-bar.css).
 import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
 import {createDashboardFixture} from './dashboard-browser-fixture.mjs';
+
+const {chromium} = createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE || 'playwright');
 
 const WAIT = 15000; // upper bound of every conditional wait; reaching it fails the check
 const SAFE = {top: 59, bottom: 34, left: 0, right: 0};
 export const MENU_WIDTH = 568, PREVIEW_MIN = 510, CLASSIC_SCROLLBAR = 17;
-/** scrollbar: px of a classic (space-taking) scrollbar; headless Chromium otherwise overlays it. */
+/** classic: a browser whose scrollbars take space, as desktop Chrome / Firefox on Windows (15 / 17px); Playwright's headless default hides them.
+ *  scrollbar: force that width; without it the browser's own classic scrollbar (>= 15px) is used. */
 export const MENU_VIEWPORTS = {
   'desktop-1280': {width: 1280, height: 800},
   'desktop-1440': {width: 1440, height: 900},
-  'desktop-1280-short-scrollbar': {width: 1280, height: 560, scrollbar: CLASSIC_SCROLLBAR},
-  'desktop-721-scrollbar': {width: 721, height: 560, scrollbar: CLASSIC_SCROLLBAR},
+  'desktop-1280-short-scrollbar': {width: 1280, height: 560, classic: true},
+  'desktop-721-scrollbar-17': {width: 721, height: 560, classic: true, scrollbar: CLASSIC_SCROLLBAR},
   'tablet-720': {width: 720, height: 800},
   'phone-375-safe': {width: 375, height: 812, mobile: true, insets: SAFE},
   'phone-375-no-safe': {width: 375, height: 812, mobile: true},
@@ -38,8 +42,8 @@ async function must(wait, message) {
   catch (error) { if (error?.name !== 'TimeoutError') throw error; return assert.fail(`${message} (waited ${WAIT}ms)`); }
 }
 
-export async function openGame(fixture, {width, height, mobile = false, insets}) {
-  const page = await fixture.browser.newPage({viewport: {width, height}, isMobile: mobile, hasTouch: mobile});
+export async function openGame(fixture, {width, height, mobile = false, insets}, browser = fixture.browser) {
+  const page = await browser.newPage({viewport: {width, height}, isMobile: mobile, hasTouch: mobile});
   page.errors = [];
   page.on('pageerror', error => page.errors.push(error.message));
   await page.route('**/api/**', route => route.fulfill({status: 200, contentType: 'application/json', body: '{"preferences":{}}'}));
@@ -81,26 +85,34 @@ export const measureMenu = page => page.evaluate(() => {
     const r = preview.getBoundingClientRect(), y = Math.max(r.top, box.top) + Math.min(r.height, box.height) / 2;
     // What is really painted at the frame's two side edges: an ancestor that clips shows something else there.
     const seen = x => { const hit = document.elementFromPoint(x, y); return !!hit && preview.contains(hit); };
-    out.preview = {left: r.left, right: r.right, width: r.width, leftEdgeSeen: seen(r.left + 2), rightEdgeSeen: seen(r.right - 2), label: preview.getAttribute('aria-label')};
+    const pane = preview.closest('.window').getBoundingClientRect();
+    out.preview = {left: r.left, right: r.right, width: r.width, gapLeft: r.left - pane.left, gapRight: pane.right - r.right, leftEdgeSeen: seen(r.left + 2), rightEdgeSeen: seen(r.right - 2), label: preview.getAttribute('aria-label')};
   }
   return out;
 });
 
-export async function menuChecks({transform, viewports = MENU_VIEWPORTS, log} = {}) {
+// placement: also check where the menu sits and how wide it is. The mutation check turns it off to prove that the "nothing is cut off"
+// checks kill a too-narrow menu on their own; the behaviour test always runs with it on.
+export async function menuChecks({transform, viewports = MENU_VIEWPORTS, log, placement = true, tabs = SUBTABS} = {}) {
   const fixture = await createDashboardFixture(transform);
+  let classic;
   try {
     for (const [name, viewport] of Object.entries(viewports)) {
-      const page = await openGame(fixture, viewport), desktop = viewport.width >= 721;
+      // The classic-scrollbar browser loads the same served bytes (and the same mutation) over HTTP from the fixture's server.
+      if (viewport.classic) classic ??= await chromium.launch({ignoreDefaultArgs: ['--hide-scrollbars']});
+      const page = await openGame(fixture, viewport, viewport.classic ? classic : fixture.browser), desktop = viewport.width >= 721;
       await openMenu(page, viewport);
-      for (const tab of SUBTABS) {
+      for (const tab of tabs) {
         await openSubtab(page, tab);
         const m = await measureMenu(page), where = `${name} ${tab}`;
         log?.({viewport: name, tab, ...m});
         assert.ok(m.controls > 0, `${where}: the sub-page has controls`);
         assert.deepEqual(m.cut, [], `${where}: controls cut off at the side of the menu`);
         assert.ok(m.sideScroll <= 0, `${where}: the menu scrolls sideways by ${m.sideScroll}px`);
-        if (viewport.scrollbar) assert.equal(m.scrollbar, viewport.scrollbar, `${where}: the classic scrollbar takes its ${viewport.scrollbar}px (menu taller than the screen: ${m.scrolls})`);
-        if (desktop) {
+        // A scrollbar row only proves something where the page is taller than the menu: the preview page (420px frame on a 560px screen) must be.
+        if (viewport.classic && tab === 'combat-display') assert.ok(m.scrolls, `${where}: this row needs the menu to scroll`);
+        if (viewport.classic && m.scrolls) assert.ok(viewport.scrollbar ? m.scrollbar === viewport.scrollbar : m.scrollbar >= 15, `${where}: the classic scrollbar takes ${m.scrollbar}px, expected ${viewport.scrollbar ?? '>= 15'}`);
+        if (!placement) { /* fit checks only */ } else if (desktop) {
           // Desktop: a compact panel under 更多, its right edge on the right edge of the 980px column (never closer than 4px to the screen).
           const right = m.vw - Math.max(4, (m.vw - 980) / 2);
           assert.ok(Math.abs(m.menu.width - MENU_WIDTH) <= 0.5, `${where}: desktop menu is ${m.menu.width}px wide, expected ${MENU_WIDTH}`);
@@ -113,6 +125,8 @@ export async function menuChecks({transform, viewports = MENU_VIEWPORTS, log} = 
         assert.equal(m.preview.label, '傷害跳字預覽');
         assert.ok(m.preview.leftEdgeSeen, `${where}: the left edge of the preview frame is covered or cut off`);
         assert.ok(m.preview.rightEdgeSeen, `${where}: the right edge of the preview frame is covered or cut off`);
+        // The frame keeps the same margin on both sides of its window: a frame pushed into the right margin is about to be cut.
+        assert.ok(Math.abs(m.preview.gapLeft - m.preview.gapRight) <= 0.5, `${where}: preview frame margins differ, left ${m.preview.gapLeft} right ${m.preview.gapRight}`);
         // Above 650px the settings keep two columns, so the frame keeps its full two-column width.
         if (viewport.width > 650) assert.ok(m.preview.width >= PREVIEW_MIN - 0.5, `${where}: preview frame is ${m.preview.width}px wide, two columns need ${PREVIEW_MIN}`);
       }
@@ -120,7 +134,7 @@ export async function menuChecks({transform, viewports = MENU_VIEWPORTS, log} = 
       await page.close();
     }
   } catch (error) { fixture.report(error); throw error; }
-  finally { await fixture.close(); }
+  finally { try { await classic?.close(); } finally { await fixture.close(); } }
 }
 
 const NAME = '奧丁之眼';

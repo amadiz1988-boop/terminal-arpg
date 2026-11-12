@@ -740,6 +740,16 @@
   [
     "node",
     "--max-old-space-size=2048",
+    "scripts/test-g211-odin-g4-ui-browser.mjs"
+  ],
+  [
+    "node",
+    "--max-old-space-size=2048",
+    "scripts/test-g211-odin-g4-ui-mutants.mjs"
+  ],
+  [
+    "node",
+    "--max-old-space-size=2048",
     "scripts/test-chat-dock-browser.mjs"
   ],
   [
