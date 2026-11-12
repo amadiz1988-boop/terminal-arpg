@@ -394,7 +394,8 @@ export function createOdinSightView({monsterOf, imageOf, makeCanvas = defaultCan
       ctx.restore();
     },
     // A new character or session: nobody's motion carries over. Persistent units stop on the eye armed for this present.
-    armSkillEye(eye) { skillEye = eye ?? null; },
+    // Only an eye that can stop replaces the held one, so a present without one still leaves forget the eye that placed the units.
+    armSkillEye(eye) { if (eye && typeof eye.stop === 'function') skillEye = eye; },
     reset: forget,
     // S16-B: what the state book holds (tinted frames, poses and stops taken): all 0 once the eye closed.
     // Sight events the store already applied (cast / use / gnd / unit). Called once a frame; skillCues runs only when the event object changes.

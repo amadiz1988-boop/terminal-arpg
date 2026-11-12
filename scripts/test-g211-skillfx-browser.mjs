@@ -2,6 +2,7 @@
 // G8L-211 S15 R1: the real odin-eye.js frame, in Chromium. A Bash hit (skill 5, hitEffectId 1)
 // and a cast that arrives after the eye is open (skill 271, beginCastEffectId 12) show up in fx stats.
 // A cast already in the store when the eye opens does not. Every wait is a condition with an upper bound.
+// R3: no damage number is projected first; the page frame alone has to read sight (Legacy plays on packet arrival).
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -68,7 +69,11 @@ async function openPage(browser) {
       sight, fx: { loadImage } });
     const has = id => eye.fxStats().effects.some(effect => effect.effectId === id);
     globalThis.f = { eye, has, frames: () => eye.state().frames,
-      arm: () => { f.marked = eye.state().frames; eye.projectDamage(20, [0, 0, 0]); },
+      arm: () => {
+        f.marked = eye.state().frames; f.seen = false;
+        const look = () => { if (has(12)) f.seen = true; if (!f.seen) requestAnimationFrame(look); };
+        requestAnimationFrame(look);
+      },
       newCast: () => cast(271),
       bash: () => eye.onCombatCue({ kind: 'hit', entity: 20, damage: 120, t: performance.now(), eventId: `bash${++cue}`, segment: 0, hand: 0,
         facts: { s: 10, t: 20, sk: 'pc', tk: 'mob', sc: 0, tc: 1002, amo: 1, dmo: 1, dmg: 120, dmg2: 0, div: 1, ty: 0, skl: 5, lv: 1 } }) };
@@ -83,8 +88,8 @@ test('skillfx page frame: stored cast stays quiet, a later cast and a Bash hit p
   try {
     const { page, errors } = await openPage(browser);
     await page.evaluate(() => f.arm());
-    await page.waitForFunction(() => f.frames() >= f.marked + 5 && !f.has(12), null, WAIT);
-    const held = await page.evaluate(() => ({ cast: f.has(12), bash: f.has(1) }));
+    await page.waitForFunction(() => f.frames() >= f.marked + 5, null, WAIT);
+    const held = await page.evaluate(() => ({ cast: f.seen || f.has(12), bash: f.has(1) }));
     assert.equal(held.cast, false, 'skill 271 beginCastEffectId 12 was already in the store when the eye opened');
     assert.equal(held.bash, false);
     await page.evaluate(() => f.newCast());

@@ -182,7 +182,6 @@ export async function publicEntryProof(t, { sceneOf, recorder, prime, pc, mountW
   let closedView = { map: 'prt_fild08', selfId: 10, entities: [{ ...pc(10), x: 100, y: 100 }], units: [] };
   const closed = mountWired(t, () => closedView);
   await settled();
-  closed.eye.projectDamage(20, [0, 0, 0]);
   closed.step(20);
   const heard = closed.sounds.filter(sound => sound.wav === 'effect/ef_beginspell').length;
   closed.eye.close();
