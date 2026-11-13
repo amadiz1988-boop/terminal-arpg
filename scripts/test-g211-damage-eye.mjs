@@ -247,10 +247,10 @@ test('trackDamage places what projectDamage places for self, monster and player;
   assert.deepEqual(self, { x: 101, y: 102, map: p.live.map, known: true }, 'the player is the player\'s own place');
   p.tracks.set('self', { x: 101, y: 101 });
   // No hold, or one that cannot be written: nothing is placed, nothing written, nothing thrown.
-  for (const bad of [undefined, null, 0, 1, '', 'hold', true, false, NaN, Symbol('h'), () => ({}), Object.freeze(HOLD()), Object.freeze({ x: 1, y: 2, map: p.live.map, known: true })]) {
+  for (const [n, bad] of [undefined, null, 0, 1, '', 'hold', true, false, NaN, Symbol('h'), () => ({}), Object.freeze(HOLD()), Object.freeze({ x: 1, y: 2, map: p.live.map, known: true })].entries()) {
     let got;
-    assert.doesNotThrow(() => { got = eye.trackDamage(20, bad); }, `hold ${String(bad)}`);
-    assert.equal(got, null, `hold ${String(bad)}`);
+    assert.doesNotThrow(() => { got = eye.trackDamage(20, bad); }, `hold #${n}`);
+    assert.equal(got, null, `hold #${n}`);
   }
   const fn = Object.assign(() => {}, { x: 0, y: 0, map: null, known: false });
   assert.equal(eye.trackDamage(20, fn), null, 'a function is no hold'); assert.equal(fn.known, false, 'and is not written');
@@ -432,8 +432,7 @@ function appTrack(eye) {
   const start = source.indexOf('eyeLayer: () => odinDamageView?.damageLayer() ?? null,'), end = source.indexOf('}) };', start);
   assert.ok(start > 0 && end > start, 'app.js connectCombatCues hands the view the eye\'s layer');
   const wired = source.slice(start, end).match(/\btrack: (.+?)\s*,?\s*$/m)?.[1];
-  // eslint-disable-next-line no-new-func -- the page's own expression, evaluated with the page's name for the eye
-  return wired ? new Function('odinDamageView', `return (${wired});`)(eye) : null;
+  return wired ? vm.runInNewContext(`(${wired})`, { odinDamageView: eye }) : null; // the page's own expression, with the page's name for the eye
 }
 async function lastSeen(lane) {
   await import('../ops/ro-stack/dashboard/odin-ground.js');
