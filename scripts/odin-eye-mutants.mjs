@@ -24,9 +24,9 @@ export const mutants = [
   ['close is a toggle no-op', 'function toggle() { if (st.opened || st.wanted) close(); else open(true); }', 'function toggle() { open(true); }'],
   ['button not pressed', "button.setAttribute('aria-pressed', on ? 'true' : 'false');", "button.setAttribute('aria-pressed', 'false');"],
   ['under layer above the log', "if (cls === 'odin-eye-under') log.before?.(c); else log.after?.(c);", 'log.after?.(c);'],
-  ['boundary reveals about half', 'P2 = { x: W, y: H * 0.9 }', 'P2 = { x: W, y: H * 1.4 }'],
-  ['boundary reveals too little', 'P2 = { x: W, y: H * 0.9 }', 'P2 = { x: W, y: H * 0.5 }'],
-  ['collapse starts at the wrong corner', 'const SGN = rawSd(corner.x, corner.y) < 0 ? 1 : -1;', 'const SGN = rawSd(corner.x, corner.y) < 0 ? -1 : 1;'],
+  ['boundary reveals about half', 'P2 = { x: W, y: H * 0.9 }', 'P2 = { x: W, y: H * 1.4 }', 'odin-eye-post.js'],
+  ['boundary reveals too little', 'P2 = { x: W, y: H * 0.9 }', 'P2 = { x: W, y: H * 0.5 }', 'odin-eye-post.js'],
+  ['collapse starts at the wrong corner', 'const SGN = rawSd(corner.x, corner.y) < 0 ? 1 : -1;', 'const SGN = rawSd(corner.x, corner.y) < 0 ? -1 : 1;', 'odin-eye-post.js'],
   ['wave front collapses inward', 'const R = ((shardTime(t) - st.t0 - 80) / 1000) * f.speed;', 'const R = f.maxDist - ((shardTime(t) - st.t0 - 80) / 1000) * f.speed;'],
   ['restore wave never shrinks', 'motionRate = opening ? 1 : -motionValue / 900;', 'motionRate = opening ? 1 : 0;'],
   ['pending open never starts', '            if (st.wanted && !st.opened) { start(false); return; }\n', ''],
@@ -37,11 +37,11 @@ export const mutants = [
   ['no canvas context throws', "const c = st.under, ctx = c?.getContext?.('2d'), f = st.field;\n      if (!ctx) return;", "const c = st.under, ctx = c.getContext('2d'), f = st.field;\n      ctx.save();"],
 ];
 
-function run([name, from, to]) {
+function run([name, from, to, file]) {
   return new Promise((resolve) => {
     const child = spawn(process.execPath, [vitest, 'run', '--config', config], {
       cwd: root, stdio: ['ignore', 'pipe', 'pipe'],
-      env: { ...process.env, ODIN_EYE_MUTANT: JSON.stringify({ from, to }) },
+      env: { ...process.env, ODIN_EYE_MUTANT: JSON.stringify({ from, to, file }) },
     });
     let out = '';
     child.stdout.on('data', (d) => { out += d; });

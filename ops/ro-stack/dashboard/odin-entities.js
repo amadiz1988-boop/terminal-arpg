@@ -137,11 +137,14 @@ export function createEntityStore({ cells = null } = {}) {
   let map = null, selfId = null, recovery = null;
   // local - server: the caller's frame clock against sight's at (rift-core advance). A store on its own runs both on at.
   let offset = 0, steppedAt = null;
+  // The at of the frame being played (setTime): its events are applied before it is drawn, so it is ahead of steppedAt, the last one drawn.
+  let frameAt = -Infinity;
   const gat = cells ? () => cells.gat() : null;
   const legacy = (fn, pkt) => withStore(active, active.get(selfId) ?? null, gat, fn, pkt);
   function reset() {
     active.clear(); retired.clear(); units.clear();
     map = null; selfId = null; recovery = null; steppedAt = null; list = [];
+    frameAt = -Infinity; // the cleared picture's frame is not one a passed mv arrives at; setTime names the next
   }
   const at2local = at => at + offset;
   // An event plays at its own at: Legacy's packet arrives at Date.now() with serverTick at that moment (computeWalkStartTick).
@@ -183,6 +186,11 @@ export function createEntityStore({ cells = null } = {}) {
     entity.walkFrom = event.at;
     const speed = speedOf(event.spd);
     if (speed !== undefined) entity.spd = speed; // the sight record's speed is the one walk.speed now has
+    // A mv the picture has already passed (its at is before the last drawn frame) is Legacy's late packet, on a route or standing: it
+    // arrives now, at this frame's clocks, not back at its own at. walkTo then goes on from the last drawn position
+    // (EntityWalk.js:337-338) and its own fast-forward cap holds (computeWalkStartTick :89-110 on serverTick - moveStartTime,
+    // maxFastForward :445-449).
+    if (steppedAt !== null && event.at < steppedAt) playAt(Math.max(steppedAt, frameAt));
     if (entity.id === selfId) {
       if (speed !== undefined) entity.walk.speed = speed;
       legacy(ownWalk, { MoveData: [event.fx, event.fy, event.tx, event.ty], moveStartTime: event.t0 });
@@ -258,6 +266,7 @@ export function createEntityStore({ cells = null } = {}) {
   // rift-core: the frame's local clock against sight's at, before this frame's events and values.
   function setTime(localTime, at) {
     if (Number.isFinite(localTime) && Number.isFinite(at)) offset = localTime - at;
+    if (Number.isFinite(localTime) && Number.isFinite(at)) frameAt = at;
   }
   // One frame of every entity, Legacy's call order (EntityRender.js:117 animations.process, :120 walkProcess, :350-352 a saved action
   // whose delay passed). Once per at: walkProcess keeps state, and a frame's view may be asked for more than once.
