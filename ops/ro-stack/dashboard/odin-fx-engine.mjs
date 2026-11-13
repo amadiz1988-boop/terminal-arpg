@@ -483,8 +483,21 @@
         for (let n = 0; n < row.count; n++) spawn(row.effectId, actor, start, related);
       }
     }
+    // Entity.js:1714,1728,1733-1734 spamSkillBeforeHit/Damage/Release/spamSkill: a skill packet's own rows once, at its motion cue (the packet's Renderer.tick). Hit rows: playSkillHit.
+    let skillPacket = null; const inSight = id => point(project(id, ZERO));
+    function setSkillPacket(fn) { skillPacket = typeof fn === 'function' ? fn : null; }
+    function playSkillPacket(cue) {
+      const packet = cue.facts, id = cue.eventId, key = id + '|pk';
+      if (!enabled() || !packet || !(packet.skl > 0) || skillPacket === null || id === undefined || id === null || events.has(key)) return;
+      const list = skillPacket(packet, inSight, random);
+      if (list === null || list === undefined) return; // The table is not loaded yet: the packet is not remembered.
+      remember(events, key);
+      const at = Number.isFinite(cue.t) ? cue.t : now(), mine = packet.s === selfId() || packet.t === selfId();
+      for (const item of list) for (let k = 0; k < item.count; k++) spawn(item.effectId, item.actor, at + item.at + item.step * k, mine);
+    }
     function onCue(cue) {
       const f = cue?.facts;
+      if (cue?.kind === 'motion') { playSkillPacket(cue); return; }
       if (!enabled() || cue.kind !== 'hit' || !f || !(cue.damage > 0)) return;
       if (f.skl > 0) { playSkillHit(cue, f); return; }
       if (f.tk !== 'mob') return;
@@ -771,7 +784,7 @@
       lastSweep = null; sweeping = false; preloaded = false;
       gl?.clear();
     }
-    return { onCue, setSkillHits, spawn, hold, stop, leaveMap, busy: () => active.length > 0, era: () => generation, update, draw, clear: () => clear(), free: () => clear(true), fail, cueFailed, preload, get canvas() { return gl?.canvas ?? null; },
+    return { onCue, setSkillHits, setSkillPacket, spawn, hold, stop, leaveMap, busy: () => active.length > 0, era: () => generation, update, draw, clear: () => clear(), free: () => clear(true), fail, cueFailed, preload, get canvas() { return gl?.canvas ?? null; },
       destroy() { if (!destroyed) { clear(); destroyed = true; gl?.destroy(); } },
       stats() { return { enabled: enabled(), active: active.length, free: free.length, dropped, evicted: gl?.stats().evicted ?? 0, frame, generation, limits: { ...LIMIT },
         effects: active.map(i => ({ effectId: i.effectId, entity: i.entity, relatedToSelf: i.relatedToSelf,

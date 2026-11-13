@@ -122,6 +122,20 @@ test('Odin skill cue Legacy differential test has both scheduling and explicit r
   assert.equal(registry.added.filter(arg => arg === file).length, 1);
 });
 
+test('Odin K1 skill packet wiring test has both scheduling and explicit registration', () => {
+  const registry = readNotifyRegistry();
+  const file = 'scripts/test-g211-odin-k1-skill-packet.mjs';
+  assert.equal(stages.flat().filter(arg => arg === file).length, 1);
+  assert.equal(registry.added.filter(arg => arg === file).length, 1);
+});
+
+test('Odin K1 Legacy tick differential test has both scheduling and explicit registration', () => {
+  const registry = readNotifyRegistry();
+  const file = 'scripts/test-g211-odin-k1-legacy-ticks.mjs';
+  assert.equal(stages.flat().filter(arg => arg === file).length, 1);
+  assert.equal(registry.added.filter(arg => arg === file).length, 1);
+});
+
 test('Odin state cue Legacy differential test has both scheduling and explicit registration', () => {
   const registry = readNotifyRegistry();
   const file = 'scripts/test-g211-odin-state-cues-legacy.mjs';

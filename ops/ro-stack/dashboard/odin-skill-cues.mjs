@@ -161,6 +161,14 @@ function motionCues(event, tables, entry, caster, targetFound, scope) {
   return slotCues({ motionEffect: effectId }, 'motionEffect', caster, { kind: 'effect', on: 'caster' }, scope);
 }
 
+// EffectManager.js:1253-1257 (spamSkillDamage play): entry.at(Math.floor(random() * entry.length)) for each list inside the row, in row order.
+// A row without such a list is returned as is: no random draw, no copy.
+function pickOne(entry, slot, random) {
+  const raw = entry[slot];
+  if (!Array.isArray(raw) || !raw.some(Array.isArray)) return entry;
+  return { [slot]: raw.map(item => Array.isArray(item) ? item.at(Math.floor(random() * item.length)) : item) };
+}
+
 // Entity.js:1585-1734 onEntityUseSkillToAttack.
 function damageCues(event, context, tables, scope) {
   const source = context.entity(event.s);
@@ -185,9 +193,10 @@ function damageCues(event, context, tables, scope) {
     cues.push(...slotCues(entry, 'firstHitEffectId', owner.target, on.target, scope, { count: 1 }));
     cues.push(...slotCues(entry, 'hitEffectIdOnCaster', owner.caster, on.caster, scope, { count: hitRows }));
   }
-  // :1728 spamSkillDamage: each damage packet.
-  cues.push(...slotCues(entry, 'damageEffectIdOnCaster', owner.caster, on.caster, scope));
-  cues.push(...slotCues(entry, 'damageEffectIdOnTarget', owner.target, on.target, scope));
+  // :1728 spamSkillDamage: each damage packet. EffectManager.js:1253-1257: a list inside the row plays one of its effects, picked at random.
+  const random = typeof context.random === 'function' ? context.random : Math.random;
+  cues.push(...slotCues(pickOne(entry, 'damageEffectIdOnCaster', random), 'damageEffectIdOnCaster', owner.caster, on.caster, scope));
+  cues.push(...slotCues(pickOne(entry, 'damageEffectIdOnTarget', random), 'damageEffectIdOnTarget', owner.target, on.target, scope));
   // :1729 spamSkillMotion: every packet, the target only has to be known or not.
   cues.push(...motionCues(event, tables, entry, owner.caster, Boolean(target), scope));
   // :1732-1735 release and the table effects, both ends present and not a splash packet.
@@ -252,6 +261,45 @@ export function skillCues(event, context) {
     }
     default: return [];
   }
+}
+
+// Entity.js:101 C_MULTIHIT_DELAY (PLUSATTACKED_MOTIONTIME), the same constant as combat-timeline.mjs.
+const C_MULTIHIT_DELAY = 200;
+// The rows Legacy spams once per ZC_NOTIFY_SKILL outside spamSkillHit, by slot, and when (ms after the packet's Renderer.tick):
+//   Entity.js:1714 spamSkillBeforeHit  tick + C_MULTIHIT_DELAY * i for i < pkt.count, inside the damaging, non-self branch (:1671-1673)
+//   Entity.js:1728 spamSkillDamage     tick, once, hitCount = pkt.count
+//   Entity.js:1733 spamSkillRelease    tick                (srcEntity && dstEntity && action != SPLASH, :1731)
+//   Entity.js:1734 spamSkill           tick + pkt.attackMT (same condition; attackMT capped to 1..9999 at :1569-1570)
+const PACKET_TIMING = Object.freeze({ __proto__: null,
+  beforeHitEffectId: 'beforeHit', beforeHitEffectIdOnCaster: 'beforeHit',
+  damageEffectIdOnCaster: 'damage', damageEffectIdOnTarget: 'damage',
+  releaseEffectId: 'release', effectId: 'skill', effectIdOnCaster: 'skill' });
+
+// One combat-timeline skill packet (its motion cue is the packet's Renderer.tick) -> the rows above, with their start offset.
+// present(id): the actor is in sight (Legacy EntityManager.get); release / spamSkill need both ends, before-hit the target. Hit rows are
+// combatSkillHitCues' (one call per hit): the two share no slot, so one packet never plays a row twice. null: the table is not loaded yet.
+export function combatSkillPacketCues(facts, present, random = Math.random) {
+  if (!(facts && facts.skl > 0)) return [];
+  const loaded = globalThis.roOdinSkillTables;
+  if (loaded === undefined || loaded === null) return null;
+  const actorBody = { kd: 'pc', action: 'idle' };
+  const known = typeof present === 'function' ? present : () => false;
+  const packetCues = skillCues({
+    e: 'skl', s: facts.s, t: facts.t, sk: facts.skl, lv: facts.lv, amo: facts.amo, dmo: facts.dmo,
+    dmg: facts.dmg, div: facts.div, ty: facts.ty,
+  }, { tables: loaded, entity: id => known(id) ? actorBody : null, random });
+  const attackMT = Math.max(1, Math.min(9999, facts.amo));
+  const out = [];
+  for (const cue of packetCues) {
+    if (cue.draw !== true) continue;
+    const timing = PACKET_TIMING[cue.slot];
+    if (timing === undefined) continue;
+    const row = { effectId: cue.effectId, actor: cue.actor, on: cue.on, slot: cue.slot, at: timing === 'skill' ? attackMT : 0,
+      step: timing === 'beforeHit' ? C_MULTIHIT_DELAY : 0, count: cue.count > 0 ? cue.count : 1 };
+    if (timing === 'damage') row.hitCount = facts.div;
+    out.push(row);
+  }
+  return out;
 }
 
 // One combat-timeline hit (the timeline already split div into one cue per hit) -> spamSkillHit's rows only.

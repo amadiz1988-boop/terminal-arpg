@@ -145,6 +145,7 @@
     if (options.scene) void Promise.resolve(options.scene).then(value => {
       if (st.destroyed) { value?.destroy?.(); return; }
       if (typeof value?.skillHitCues === 'function') fx?.setSkillHits(value.skillHitCues);
+      if (typeof value?.skillPacketCues === 'function') fx?.setSkillPacket(value.skillPacketCues);
       scene = value; syncActor();
     }).catch(() => {});
     let motionAt = 0, motionValue = 0, motionRate = 1;
