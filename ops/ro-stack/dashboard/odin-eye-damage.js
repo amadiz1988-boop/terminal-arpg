@@ -107,8 +107,8 @@
       else if (finite(selfId) && id === Number(selfId)) p = self;
       else if (safe(source.observed) !== false) {
         let record, key;
-        if ((record = live.monsters?.find?.((e) => Number(e.id) === id))) key = `monster:${id}`;
-        else if ((record = live.players?.find?.((e) => Number(e.id) === id))) key = `player:${id}`;
+        if ((record = live.monsters?.find?.((e) => Number(e.id) === id))) key = actorKey('monster', id);
+        else if ((record = live.players?.find?.((e) => Number(e.id) === id))) key = actorKey('player', id);
         if (key) p = point(safe(() => source.position(key)) ?? record);
       }
       if (!p) return null; // No S4 table, ID guessing or fallback placement for unknown entities.
@@ -145,18 +145,20 @@
       return readCell(actorCell, p.x, p.y) ? actorCell : null;
     }
     // The numbers' own formula (answerSight), so a hit's number and its effect cannot part: one Y for both, whatever the ground's axes.
-    function fxSpot(dx, dy) {
+    function fxSpot(dx, dy, unit) {
       const p = answerSight(dx, dy, GROUND, undefined);
-      frameSpot.x = p.x / ZM; frameSpot.y = p.y / ZM;
+      frameSpot.x = p.x / unit; frameSpot.y = p.y / unit;
       return frameSpot;
     }
     // Only a frame of an open, visible eye asks, about an entity or a hold that already projected when it was placed. The same rules as projectDamage, in its order: sight first, the old path only for what sight does not hold.
-    function trackFx(target) {
+    function trackFx(target) { return track(target, ZM); }
+    // `unit` is what the answer's scene px are divided by: ZM for the FX engine's cells, 1 for the numbers' scene px.
+    function track(target, unit) {
       const held = damageHolds.has(target);
-      if (held && target.sight) return target.map === sightMap ? fxSpot(target.x - sightX * SIGHT_X, target.y - sightY * SIGHT_Y) : null;
+      if (held && target.sight) return target.map === sightMap ? fxSpot(target.x - sightX * SIGHT_X, target.y - sightY * SIGHT_Y, unit) : null;
       const id = held ? NaN : Number(target), seen = sightSelf ? sightEntity(id) : null;
       // The entity's own hold follows it here as in projectDamage. Sight's rows carry a stable identity (odin-entities.js:171), so this builds nothing.
-      if (seen) { holdOf(seen); return fxSpot((seen.x - sightX) * SIGHT_X, (seen.y - sightY) * SIGHT_Y); }
+      if (seen) { holdOf(seen); return fxSpot((seen.x - sightX) * SIGHT_X, (seen.y - sightY) * SIGHT_Y, unit); }
       const live = safe(source.live), own = positionOf('self'), fromLive = own === null || own === undefined;
       if (!live || !readCell(selfCell, fromLive ? live.playerX : own.x, fromLive ? live.playerY : own.y)) return null;
       const observed = safe(source.observed) !== false;
@@ -171,7 +173,20 @@
           else if ((record = recordOf(live.players, id))) cell = actorInto('player', record, id);
         }
       }
-      return cell ? fxSpot(cell.x - selfCell.x, cell.y - selfCell.y) : null;
+      return cell ? fxSpot(cell.x - selfCell.x, cell.y - selfCell.y, unit) : null;
+    }
+    // A number's frame: projectDamage's answer (scene px, no ZM division) from scratch, as Damage.js render only rewrites the position it keeps (:545-615).
+    // It builds no hold and takes no copy; the same rules and order as projectDamage, so a target it cannot place is null.
+    // Read the answer before the next call: it is one reused object (frameSpot, shared with trackFx).
+    function trackDamage(target) {
+      if (!(st.opened && visible() && st.field)) return null; // a frame of a closed eye asks nothing
+      if (!damageHolds.has(target)) {
+        if (!finite(target)) return null;
+        const id = Number(target);
+        if (!Number.isSafeInteger(id) || id <= 0) return null;
+      }
+      syncSight();
+      return track(target, 1);
     }
     // A ground effect has a cell and no actor: it is held exactly as a hit's position is, so the camera still moves under it. Under sight that is the ground's axes and sight's map.
     function holdGround(position) {
@@ -235,7 +250,7 @@
       st.damage.style.maskSize = st.damage.style.webkitMaskSize = '100% 100%';
       st.damage.style.maskRepeat = st.damage.style.webkitMaskRepeat = 'no-repeat';
     }
-    return { prepareDamage, projectDamage, keepDamage, syncSight, trackFx, placeEffect, syncFxMap, fxProject, hideDamage, damageMask };
+    return { prepareDamage, projectDamage, trackDamage, keepDamage, syncSight, trackFx, placeEffect, syncFxMap, fxProject, hideDamage, damageMask };
   }
   root.roOdinEyeDamage = Object.freeze({ create });
 })(typeof globalThis === 'object' ? globalThis : this);

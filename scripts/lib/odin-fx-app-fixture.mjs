@@ -80,7 +80,7 @@ export function attachOdinApp(h, { soundVolume = 80, master = .5, soundView, loo
   // The fixture's direct timeline->eye line is replaced; the app wrapper is the only caller of the real eye.
   const eye = h.eye, realOnCombatCue = eye.onCombatCue.bind(eye);
   eye.onCombatCue = () => {};
-  const view = { isOpen: () => eye.isOpen(), damageLayer: () => eye.damageLayer(), projectDamage: (...a) => eye.projectDamage(...a),
+  const view = { isOpen: () => eye.isOpen(), damageLayer: () => eye.damageLayer(), projectDamage: (...a) => eye.projectDamage(...a), trackDamage: (...a) => eye.trackDamage(...a),
     onCombatCue: cue => { forwarded.push(cue); return realOnCombatCue(cue); } };
   if (mounted) exported.mountOptions.onMount(view);
   h.options.playEffect = exported.mountOptions.playEffect; // eye reads options.playEffect lazily

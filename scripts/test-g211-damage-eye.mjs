@@ -99,7 +99,7 @@ test('eye bridge behavior: real scene projection, shard clipping, resize and lif
 
   const gl = scene(p);
   const view = createDamageFxView({ document: gl.document, now: p.options.now, requestFrame: p.options.requestAnimationFrame,
-    eyeLayer: eye.damageLayer, project: eye.projectDamage, layers: () => ({ log: false, eye: true }) });
+    eyeLayer: eye.damageLayer, project: eye.projectDamage, track: eye.trackDamage, layers: () => ({ log: false, eye: true }) });
   view.onCue({ kind: 'hit', entity: 20, damage: 0, t: p.options.now(), facts: { s: 20, t: 10, tk: 'pc' } });
   gl.host.settle();
   view.render(p.options.now());
@@ -155,7 +155,7 @@ function retained(extra = {}) {
   let time = 5000;
   const gl = scene(p);
   const view = createDamageFxView({ document: gl.document, now: () => time, requestFrame: () => {},
-    eyeLayer: eye.damageLayer, project: (entity, position) => eye.projectDamage(entity, position), layers: () => ({ log: false, eye: true }) });
+    eyeLayer: eye.damageLayer, project: (entity, position) => eye.projectDamage(entity, position), track: entity => eye.trackDamage(entity), layers: () => ({ log: false, eye: true }) });
   view.onCue({ kind: 'hit', entity: 20, damage: 246, t: 5000, facts: { s: 10, t: 20, tk: 'mob' } });
   gl.host.settle();
   // node: the number as the last frame drew it (a live read: there is no element to hold on to).
@@ -191,14 +191,14 @@ test('M02 the kept position is a world position: it scrolls with the player like
   p.live.monsters = []; p.tracks.delete('monster:20');
   p.tracks.set('self', { x: 102, y: 101 }); // one cell east: 12 px/cell ground (test header)
   p.at(5000);
-  assert.ok(Math.abs(parseFloat(p.node.style.left) - (before - 12)) < 1e-3, p.node.style.left); // a GL vertex is float32 (was 1e-9 on a CSS string)
+  assert.ok(Math.abs(parseFloat(p.node.style.left) - (before - 12)) < 1e-4, p.node.style.left); // a GL vertex is float32 (was 1e-9 on a CSS string)
   eye.destroy();
 });
 test('M02 retention never invents a place: an entity never seen stays hidden, a new map hides the number, lost observation does not', () => {
   const never = page(); never.eye.open(false); never.step();
   const gl = scene(never);
   const view = createDamageFxView({ document: gl.document, now: () => 5000, requestFrame: () => {},
-    eyeLayer: never.eye.damageLayer, project: never.eye.projectDamage, layers: () => ({ log: false, eye: true }) });
+    eyeLayer: never.eye.damageLayer, project: never.eye.projectDamage, track: never.eye.trackDamage, layers: () => ({ log: false, eye: true }) });
   view.onCue({ kind: 'hit', entity: 77, damage: 1, t: 5000, facts: { s: 10, t: 77, tk: 'mob' } });
   gl.host.settle();
   view.render(5000);
@@ -221,6 +221,50 @@ test('M02 retention never invents a place: an entity never seen stays hidden, a 
   lost.eye.destroy();
 });
 
+// Q3 R3 (MAJOR-2): a number's frame asks trackDamage (Damage.js render only rewrites the position it keeps): projectDamage's x/y from scratch.
+const answer = a => a ? { x: a.x, y: a.y } : a;
+const TARGETS = [10, 20, 30, '20', ' 20', 999, 12345, 0, -1, 1.5, NaN, Infinity, 2 ** 53, null, undefined, true, false, '', 'toString', '__proto__', 'constructor', 'hasOwnProperty', [20], {}, { x: 1, y: 2 }, 'monster:20'];
+test('trackDamage places what projectDamage places for self, monster, player and kept positions; it holds nothing and builds nothing', () => {
+  let observed = true;
+  const p = page({ observed: () => observed }), { eye } = p;
+  eye.open(false); p.step();
+  const held = eye.projectDamage(20, [0, 0, 0])?.held;
+  assert.ok(held, 'a placed entity hands out its kept position');
+  for (const target of [...TARGETS, held]) assert.deepEqual(answer(eye.trackDamage(target)), answer(eye.projectDamage(target, [0, 0, 0])), `target ${String(target?.map ?? target)}`);
+  const field = eye.field();
+  nearPoint(eye.trackDamage(10), field.win.x, field.win.y + 36); // the scene's own self: 12 px per cell, feet 36 below
+  nearPoint(eye.trackDamage('20'), field.win.x + 48, field.win.y); // the tracked monster, a cell offset from self
+  assert.equal(eye.trackDamage(10), eye.trackDamage(20), 'one reused answer: nothing is built per number');
+  assert.equal(eye.trackDamage(10).held, undefined, 'a frame answer carries no hold and takes no copy');
+  // The monster leaves the live list: a bare id is nothing, the kept position still answers, and scrolls with the player.
+  p.live.monsters = []; p.tracks.delete('monster:20');
+  assert.equal(eye.trackDamage(20), null);
+  assert.deepEqual(answer(eye.trackDamage(held)), answer(eye.projectDamage(held, [0, 0, 0])));
+  const before = eye.trackDamage(held).x;
+  p.tracks.set('self', { x: 102, y: 101 });
+  assert.ok(Math.abs(eye.trackDamage(held).x - (before - 12)) < 1e-9, 'one cell east of the player');
+  observed = false; // lost observation does not stop a kept position (Damage.js:346)
+  assert.ok(eye.trackDamage(held)); assert.deepEqual(answer(eye.trackDamage(held)), answer(eye.projectDamage(held, [0, 0, 0])));
+  observed = true;
+  // A new map frees it (MapRenderer.js:194,239).
+  p.live.map = 'other_map';
+  assert.equal(eye.trackDamage(held), null); assert.equal(eye.projectDamage(held, [0, 0, 0]), null);
+  p.live.map = undefined;
+  // A forged object is no hold: only the eye issues one.
+  assert.equal(eye.trackDamage({ x: 1, y: 2, map: undefined }), null);
+  // An unobserved minimap places no unknown entity, and the player's own place is still the player's.
+  const q = page({ observed: () => false }); q.eye.open(true); q.step(240);
+  for (const target of [10, 20, 30]) assert.deepEqual(answer(q.eye.trackDamage(target)), answer(q.eye.projectDamage(target, [0, 0, 0])), `unobserved ${target}`);
+  assert.equal(q.eye.trackDamage(20), null); assert.ok(q.eye.trackDamage(10));
+  // A closed eye and a hidden tab answer nothing.
+  p.document.visibilityState = 'hidden'; p.listeners.get('visibilitychange')();
+  for (const target of [10, held]) assert.equal(eye.trackDamage(target), null, 'hidden');
+  p.document.visibilityState = 'visible'; p.listeners.get('visibilitychange')(); p.step();
+  eye.close();
+  for (const target of [10, 20, held]) assert.equal(eye.trackDamage(target), null, 'closed');
+  q.eye.destroy(); eye.destroy();
+});
+
 if (process.env.G211_DAMAGE_EYE_PROBE !== '1') {
   const target = new URL('../ops/ro-stack/dashboard/odin-eye-damage.js', import.meta.url).href;
   const mutants = [
@@ -231,7 +275,7 @@ if (process.env.G211_DAMAGE_EYE_PROBE !== '1') {
     ['m02-hold-survives-map-change', 'held.map === live.map ? held : null', 'true ? held : null'],
     ['m02-hold-stopped-by-observation', 'held.map === live.map ? held : null', 'safe(source.observed) !== false && held.map === live.map ? held : null'],
     ['wrong-self-id', 'const selfId = safe(source.selfId);', 'const selfId = live.playerId;'],
-    ['wrong-monster-id-map', 'key = `monster:${id}`;', 'key = `player:${id}`;'],
+    ['wrong-monster-id-map', "key = actorKey('monster', id);", "key = actorKey('player', id);"],
     ['drop-shard-clip', 'st.damage.style.clipPath =', 'st.damage.style.unusedClip ='],
     ['ignore-close', 'if (!st.opened || !visible() || !st.field) return null;', 'if (!visible() || !st.field) return null;'],
   ];

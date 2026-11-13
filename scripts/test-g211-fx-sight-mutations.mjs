@@ -51,8 +51,8 @@ const FRAMEFREE = 'if (syncSight(true) && st.opened) freeSight();';
 const FREEFX = 'try { if (fx?.stats().enabled) { fx.free(); fx.preload(); } } catch (error) { fxFault(fx.fail, error); }';
 const MOUNTLINE = '  sightFrame: t => globalThis.roOdinSight?.tick(t),\n  sight: t => globalThis.roOdinSight?.view(t),\n';
 const KEEPSELF = 'else if (finite(selfId) && id === Number(selfId)) p = self;';
-const MONSTER = 'if ((record = live.monsters?.find?.((e) => Number(e.id) === id))) key = `monster:${id}`;';
-const PLAYER = 'else if ((record = live.players?.find?.((e) => Number(e.id) === id))) key = `player:${id}`;';
+const MONSTER = "if ((record = live.monsters?.find?.((e) => Number(e.id) === id))) key = actorKey('monster', id);";
+const PLAYER = "else if ((record = live.players?.find?.((e) => Number(e.id) === id))) key = actorKey('player', id);";
 const WRAP = 'if (!p) return p;';
 
 export const MUTANTS = [

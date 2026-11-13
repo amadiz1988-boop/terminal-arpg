@@ -216,7 +216,7 @@
       if (st.fx) st.fx.style.clipPath = st.damage.style.clipPath;
       return true;
     }
-    const { prepareDamage, projectDamage, syncSight, placeEffect, syncFxMap, fxProject, hideDamage, damageMask } = root.roOdinEyeDamage.create({
+    const { prepareDamage, projectDamage, trackDamage, syncSight, placeEffect, syncFxMap, fxProject, hideDamage, damageMask } = root.roOdinEyeDamage.create({
       doc, log, st, CELL, ZM, FEET, GROUND_CELL: 35 / ZM, safe, source, visible,
     });
     const fx = root.roOdinFxEngine?.create({ ...options.fx, now, makeCanvas, selfId: source.selfId, cell: CELL, project: fxProject,
@@ -683,7 +683,7 @@
       damageLayer: () => st.opened && visible() ? st.damage : null,
       acceptDamageCue: cue => syncDamageWindow()
         && (!options.timeline || Date.parse(cue.occurredAt) + (timeline?.offset() ?? 0) >= damageSince),
-      projectDamage,
+      projectDamage, trackDamage,
       presentSkills, // S15: the sight lane's tick (odin-sight-link.mjs) hands over the view it applied this frame
       onCombatCue: cue => { try { if (st.opened && visible() && !st.destroyed) fx?.onCue(cue); } catch (error) { fxFault(fx.cueFailed, error); } },
       effect: (id, entity, tick = now(), related = false, last) => placeEffect(fx, id, entity, tick, related, last),

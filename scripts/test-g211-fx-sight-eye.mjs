@@ -62,7 +62,7 @@ function numbers(p, hits = [20]) {
   const gl = numberDocument(p.document), layer = p.eye.damageLayer();
   layer.clientWidth = p.log.offsetWidth; layer.clientHeight = p.log.offsetHeight; // the fixture's elements have no layout
   const view = createDamageFxView({ document: gl.document, now: () => 5000, requestFrame: () => {}, eyeLayer: p.eye.damageLayer,
-    project: p.eye.projectDamage, layers: () => ({ log: false, eye: true }) });
+    project: p.eye.projectDamage, track: p.eye.trackDamage, layers: () => ({ log: false, eye: true }) });
   for (const entity of hits) view.onCue({ kind: 'hit', entity, damage: 246, t: 5000, facts: { s: 10, t: entity, tk: 'mob' } });
   gl.host.settle();
   return { view, get nodes() { return gl.numbers(view); }, render() { view.render(5000); } };
@@ -716,4 +716,32 @@ test('the projection is the module\'s, not a second copy of its numbers; no grou
     near(q.eye.projectDamage(10, [0, 0, 0]), q.win.x, q.win.y + 36, 'the old path still answers');
     q.eye.destroy();
   } finally { globalThis.roOdinGround = real; }
+});
+
+// Q3 R3 (MAJOR-2): a number's frame asks trackDamage, which must place exactly where projectDamage places, from scratch.
+const AT = (eye, target) => { const a = eye.trackDamage(target); return a ? { x: a.x, y: a.y } : a; };
+const PROJECT = (eye, target) => { const a = eye.projectDamage(target, [0, 0, 0]); return a ? { x: a.x, y: a.y } : a; };
+const TARGETS = [10, 20, 21, '20', ' 20', 0, -1, 1.5, NaN, Infinity, 2 ** 53, null, undefined, true, false, '', 'toString', '__proto__', 'constructor', 'hasOwnProperty', [20], {}, { x: 1, y: 2 }, 'monster:20'];
+test('trackDamage places what projectDamage places, under sight and on the old path, for every kind of target; a closed or hidden eye answers nothing', () => {
+  let view = sightView([SELF, MOB]);
+  const p = page({ sight: () => view, observed: () => true, live: () => ({ map: 'prt_fild08', playerX: 100, playerY: 100, monsters: [{ id: 21, x: 101, y: 100 }], players: [] }) });
+  const { eye } = p, held = eye.projectDamage(20, [0, 0, 0]).held, oldHeld = eye.projectDamage(21, [0, 0, 0]).held;
+  for (const target of [...TARGETS, held, oldHeld]) assert.deepEqual(AT(eye, target), PROJECT(eye, target), `target ${String(target?.id ?? target)}`);
+  assert.ok(AT(eye, 20) && AT(eye, 21) && AT(eye, held) && AT(eye, oldHeld), 'sight, old path and both holds are all placed');
+  assert.equal(eye.trackDamage(20), eye.trackDamage(21), 'one reused answer: nothing is built per number');
+  // A sight hold scrolls with the sight self and the old-path hold stays; both agree with projectDamage after the scroll and a new map.
+  view = sightView([{ id: 10, x: 101, y: 100 }, MOB]); p.step();
+  for (const target of [20, 21, held, oldHeld]) assert.deepEqual(AT(eye, target), PROJECT(eye, target), 'after a scroll');
+  view = sightView([SELF, MOB], { map: 'geffen' }); p.step();
+  for (const target of [20, held, oldHeld]) assert.deepEqual(AT(eye, target), PROJECT(eye, target), 'after a new map');
+  // Never a hold: asking by frame leaves the eye's holds as they were (a forged object is still no hold).
+  const forged = { x: 1, y: 2, map: 'geffen' };
+  assert.equal(eye.trackDamage(forged), null);
+  assert.equal(eye.projectDamage(forged, [0, 0, 0]), null);
+  p.document.visibilityState = 'hidden'; p.listeners.get('visibilitychange')();
+  for (const target of [20, held]) assert.equal(eye.trackDamage(target), null, 'a hidden eye');
+  p.document.visibilityState = 'visible'; p.listeners.get('visibilitychange')(); p.step();
+  eye.close();
+  for (const target of [20, 10, held]) assert.equal(eye.trackDamage(target), null, 'a closed eye');
+  eye.destroy();
 });

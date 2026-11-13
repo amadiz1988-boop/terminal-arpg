@@ -175,8 +175,9 @@ for (const n of [1, 18, 36]) behavior(`eye alloc with ${n} live damage numbers`,
   ratchet('S-B.N' + n, perN[n]);
 });
 void test('eye alloc counts do not depend on the number of live damage numbers', () => {
-  if (WRITE || !TARGET) return; // main still pays per number; the end state pays nothing per number
+  if (WRITE) return; // a frame's anchor is the eye's scratch trackDamage (Damage.js render builds nothing per number): the same counts at 1, 18 and 36, in every mode
   assert.deepEqual(perN[1].counts, perN[36].counts); assert.deepEqual(perN[18].counts, perN[36].counts);
+  assert.equal(perN[1].bytes, perN[36].bytes); assert.equal(perN[18].bytes, perN[36].bytes);
 });
 // ---------- S-C ----------
 async function engine(meter) {

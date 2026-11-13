@@ -93,9 +93,13 @@ class Canvas extends Element {
     if (kind !== '2d') return null;
     const canvas = this;
     return this.pen ??= { font: '', drawImage(source, x, y) { canvas.draws.push({ source, x, y }); },
-      clearRect() { canvas.draws = []; },
+      // A pixel model of clearRect: a draw is gone when the rectangle covers every pixel of it (the whole canvas covers any draw, text included).
+      clearRect(x, y, w, h) {
+        const whole = x <= 0 && y <= 0 && x + w >= canvas.width && y + h >= canvas.height;
+        canvas.draws = canvas.draws.filter(d => !whole && !(d.source && x <= d.x && y <= d.y && d.x + d.source.naturalWidth <= x + w && d.y + d.source.naturalHeight <= y + h));
+      },
       // A fixed-pitch meter: .6 of the font size per character, so widths are hand-computable.
-      measureText(text) { canvas.host.measures.push([text, this.font]); return { width: [...text].length * parseFloat(/(\d+(?:\.\d+)?)px/.exec(this.font)[1]) * .6 }; },
+      measureText(text) { canvas.host.measures.push([text, this.font]); return { width: canvas.host.measureWidth?.(text) ?? [...text].length * parseFloat(/(\d+(?:\.\d+)?)px/.exec(this.font)[1]) * .6 }; },
       fillText(text, x, y) { canvas.draws.push({ text, x, y, font: this.font, fillStyle: this.fillStyle, shadowColor: this.shadowColor, shadowOffsetY: this.shadowOffsetY,
         shadowBlur: this.shadowBlur, textAlign: this.textAlign, textBaseline: this.textBaseline }); } };
   }
@@ -104,7 +108,7 @@ class Canvas extends Element {
 // A document for the view: canvases, <img> doubles that load when the test says so, plain elements for the LOG path.
 // autoLoad: every <img> decodes the moment its src is set (the product sets its handlers first), as a warm HTTP cache answers.
 export function numberHost({ webgl = true, onDraw, autoLoad = false } = {}) {
-  const host = { webgl, gpu: numberGpu({ onDraw }), images: [], canvases: [], resizes: [], measures: [], glCanvas: null };
+  const host = { webgl, gpu: numberGpu({ onDraw }), images: [], canvases: [], resizes: [], measures: [], glCanvas: null, measureWidth: null };
   host.document = { defaultView: { devicePixelRatio: 1 }, createElement(tag) {
     if (tag === 'canvas') return new Canvas(host);
     const node = new Element(tag);

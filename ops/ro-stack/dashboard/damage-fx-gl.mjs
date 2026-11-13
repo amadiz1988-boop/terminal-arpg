@@ -32,7 +32,7 @@ const powerOfTwo = size => 2 ** Math.ceil(Math.log2(size));
 
 // Made by damage-fx-view.mjs, which hands over its own options: project(entity, position) is the eye's (odin-eye-damage.js projectDamage),
 // glFactory is odin-fx-gl.mjs (without it nothing is drawn), observeResize(element, callback) returns the function that stops it.
-export function createDamageFxGl({ document, project, glFactory, observeResize }) {
+export function createDamageFxGl({ document, project, track = null, glFactory, observeResize }) {
   const list = [], images = new Map(), shared = new Map(), motion = { position: [0, 0, 0], scale: 0, opacity: 0, duration: 0, visible: false };
   let prepared = false, usable = false, proc = null, pen = null, stopResize = null, width = 0, height = 0;
   const makeCanvas = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
@@ -158,10 +158,16 @@ export function createDamageFxGl({ document, project, glFactory, observeResize }
 
   // Damage.js:346,545-615: a number keeps its entity for its whole life, so a target that left the live list does not cut it short.
   // The eye hands out that kept position with each projection; a number never placed stays unplaced.
+  // Spawn asks project once, for the position to keep (`held`); a frame asks track, which answers from scratch and builds nothing
+  // (Damage.js render only rewrites the position it keeps). A host without track is asked through project every time.
   function anchorOf(item) {
     const anchor = project(item.effect.entity, ZERO) ?? (item.held ? project(item.held, ZERO) : null);
     if (anchor?.held) item.held = anchor.held;
     return anchor;
+  }
+  const follow = track ?? ((target) => project(target, ZERO));
+  function frameAnchorOf(item) {
+    return follow(item.effect.entity) ?? (item.held ? follow(item.held) : null);
   }
   const isTitle = effect => effect.type === 'combo' || effect.type === 'blueCombo';
   function discard(item) { gl.drop(item.own); } // Damage.js:554-556; a number drawn from a shared msg frame holds no key and drops nothing
@@ -200,7 +206,7 @@ export function createDamageFxGl({ document, project, glFactory, observeResize }
       item.shown = false;
       if (!visible && t >= item.t) { discard(item); continue; } // Damage.js:553-560; one that has not started yet stays (:548)
       list[kept++] = item;
-      const anchor = visible && item.number ? anchorOf(item) : null;
+      const anchor = visible && item.number ? frameAnchorOf(item) : null;
       if (!anchor) continue;
       item.x = anchor.x + position[0] * PX_X; item.y = anchor.y + position[1] * PX_Y + position[2] * PX_Z;
       if (item.backdrop) place(item.backdrop, item.x, item.y, scale, opacity);

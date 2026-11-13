@@ -111,7 +111,7 @@ export function mountFx({ data, loadImage = url => image(url), loadJson, webgl =
   };
   numeric = createDamageFxView({ document: numberScene.document, now: p.options.now,
     requestFrame: p.options.requestAnimationFrame, logLayer: () => p.log, eyeLayer,
-    project: eye.projectDamage, layers: () => ({ log: false, eye: numbers }) });
+    project: eye.projectDamage, track: eye.trackDamage, layers: () => ({ log: false, eye: numbers }) });
   if (open) { eye.open(false); p.step(1); }
   // attackSound: the attacker's look carries one swing sound, so the timeline dispatches a real sound cue (combat-timeline actSoundCues).
   const swingLook = { layers: { body: { attack: { frames: 2, delayMs: 50, events: [{ frame: 0, file: 'atk' }] } } } };

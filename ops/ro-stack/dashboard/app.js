@@ -4191,7 +4191,8 @@ function connectCombatCues(timeline, { createCombatAudio, createSoundOutput, cre
       // R2b/Q2: one cue has one destination; the mounted eye owns its actual scene projection.
       layers: () => { const eye = odinDamageView?.isOpen() === true; return { log: !eye, eye }; },
       eyeLayer: () => odinDamageView?.damageLayer() ?? null,
-      project: (entity, position) => odinDamageView?.projectDamage(entity, position) ?? null }) };
+      project: (entity, position) => odinDamageView?.projectDamage(entity, position) ?? null,
+      track: entity => odinDamageView?.trackDamage(entity) ?? null }) };
   timeline.subscribe(next => {
     cue = next;
     try { audio.onCue(next); } finally { cue = null; }
