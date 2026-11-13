@@ -21,8 +21,18 @@ export function distanceVolume(source, listener) {
   return Math.max(1 - Math.abs(((dist - 1) * (1 - 0.01)) / (25 - 1) + 0.01), 0.1);
 }
 
+// Q4 (11/12): RBL's playPosition reads Session.Entity.position whether or not anything is drawn (SoundManager.js:191). A closed eye
+// has no sight view, so its cells are the state push's: the player's own cell and the monsters it lists, in the sight view's shape
+// ({ selfId, entities: [{ id, x, y }] }). No state is no coordinate (null); a cell that is not two finite numbers is none either.
+export function stateSoundView(live, selfId) {
+  if (!live) return null;
+  const monsters = Array.isArray(live.monsters) ? live.monsters : [];
+  return { selfId, entities: [{ id: selfId, x: live.playerX, y: live.playerY }, ...monsters.map(({ id, x, y }) => ({ id: Number(id), x, y }))] };
+}
+
 // context(): the page's AudioContext or null; loadBuffer(file): Promise<AudioBuffer|null>; now(): local ms on the
 // clock the cues use; volume(): 0..1 master (0 when muted); snapshot(): what the cells are read from (the sight view) or null;
+// stateView(): the cells of a closed eye (stateSoundView) or null, asked only when snapshot() gave nothing;
 // listener(snapshot): [x, y] of the player; onStart({ file, whenMs, gain, tag }) reports each sound that really started (tag is
 // the caller's, passed through playAt). playAt's position is [x, y] or a function of the snapshot returning it.
 // RBL reads both cells once, when playPosition is called (SoundManager.js:190-193); after the decode it only multiplies that
@@ -31,7 +41,7 @@ export function distanceVolume(source, listener) {
 // not a free read; RBL reads its cells inside the frame too, Damage.render in the render loop, MapRenderer.js:406 at 00018f7).
 // The sound reads its source and the listener from that snapshot only.
 // A source that leaves sight later keeps the cell it was asked with, as RBL's removed entity keeps its position array.
-export function createSoundOutput({ context, loadBuffer, now, volume, snapshot = () => null, listener = () => null, diagnose = () => {}, onStart = () => {} }) {
+export function createSoundOutput({ context, loadBuffer, now, volume, snapshot = () => null, listener = () => null, stateView = () => null, diagnose = () => {}, onStart = () => {} }) {
   const playing = new Map(); // file -> { instances, lastTick }
   const buffers = new Map(); // file -> Promise<AudioBuffer|null>
   function bufferOf(file) {
@@ -51,7 +61,7 @@ export function createSoundOutput({ context, loadBuffer, now, volume, snapshot =
   // factor 1. A throw is one diagnostic for its sound.
   function levelOf(position, file) {
     try {
-      const shot = snapshot(), from = cellIn(position, shot), where = from && cellIn(listener, shot);
+      const shot = snapshot() ?? stateView(), from = cellIn(position, shot), where = from && cellIn(listener, shot);
       return where ? distanceVolume(from, where) : 1;
     } catch {
       diagnose('combat_audio_position_failed', 1, { file });
@@ -97,14 +107,23 @@ export function createSoundOutput({ context, loadBuffer, now, volume, snapshot =
   return { playAt };
 }
 
+// RBL EntityState.js plays its state sounds with Sound.playPosition, except the cloaking sound of Camouflage / Stealth Field (:460)
+// and Shadow Form (:476): those are Sound.play, where a position is not a volume (SoundManager.js:123-125), so no distance.
+const STATE_SOUNDS_WITHOUT_DISTANCE = Object.freeze(['effect/assasin_cloaking.wav']);
+
 // EffectManager's wav shares the exact same output, preferences and same-file limits.
 export function createEffectSound({ output, assets }) {
   // position: the effect's cell, or a function of the snapshot returning it (see playAt).
-  return { play(wav, whenMs, valid, position = null) {
+  const sound = { play(wav, whenMs, valid, position = null) {
     const name = String(wav).replaceAll('\\', '/').toLowerCase();
     const url = assets?.[`data/wav/${name.endsWith('.wav') ? name : name + '.wav'}`];
     if (url) output.playAt(url, whenMs, position, null, valid);
+  },
+  // An EntityState sound (the eye's sound outlet): the file name is the state table's, as EntityState.js writes it.
+  playState(wav, whenMs, valid, position) {
+    sound.play(wav, whenMs, valid, STATE_SOUNDS_WITHOUT_DISTANCE.includes(wav) ? null : position);
   } };
+  return sound;
 }
 
 // RBL EntitySound.js. state per entity: the last played action / frame / file, so a frame drawn again is not replayed.

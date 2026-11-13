@@ -43,7 +43,9 @@ function line(app, pattern) {
 }
 
 // mounted: false is a page whose odin-eye.js never loaded (no onMount); accountId is the bootstrap's, null before it arrives.
-export function attachOdinApp(h, { soundVolume = 80, master = .5, soundView, look = null, lookAsset = () => ({ valid: false }), mounted = true, accountId = 10 } = {}) {
+// live: the state push's minimap snapshot (app.js minimapLive), null until a state arrives; a closed eye reads its cells (Q4).
+// bootstrap: app.js gameEntryBootstrap as a whole (null before the game is entered); the default carries accountId.
+export function attachOdinApp(h, { soundVolume = 80, master = .5, soundView, look = null, lookAsset = () => ({ valid: false }), mounted = true, accountId = 10, live = null, bootstrap = { character: { accountId } } } = {}) {
   const app = readFileSync(appPath, 'utf8'); // read through fs so memory mutants can alter it
   const prefs = { soundEnabled: true, muted: false, soundVolume, damageFloatsEnabled: true, master };
   const urls = [], starts = [], gains = [], reports = [], forwarded = [], records = [], telemetry = realTelemetry(h.now);
@@ -57,15 +59,15 @@ export function attachOdinApp(h, { soundVolume = 80, master = .5, soundView, loo
     document, performance: { now: h.now }, requestAnimationFrame: h.options.requestAnimationFrame,
     $: key => key === '#damageFloatLayer' ? h.log : null, playerWebObservability: { record(...args) { records.push(args); telemetry.record(...args); } },
     CustomEvent: class { constructor(type, init) { this.type = type; this.detail = init.detail; } },
-    roOdinFxData: realData, __accountId: accountId, __context: context, __prefs: prefs, __look: look, __lookAsset: lookAsset,
+    roOdinFxData: realData, __bootstrap: bootstrap, __live: live, __context: context, __prefs: prefs, __look: look, __lookAsset: lookAsset,
     __read: async url => { urls.push(url); return { arrayBuffer: async () => new ArrayBuffer(4) }; } });
   const mountLines = [/^\s*onMount: .*$/m, /^\s*fx: \{ diagnose.*$/m, /^\s*playEffect: .*$/m, /^\s*soundCell: .*$/m, /^\s*diagnose: \(metric, count, context\) => .*$/m].map(pattern => line(app, pattern)).join('\n');
   const exported = vm.runInContext(`
     const window = globalThis, officialCombatSoundRoot = '/ro/client/sfx/official';
     window.roAssetResolver = { lookAsset: __lookAsset };
-    let combatAudioContext = __context, combatCueSinks = null;
+    let combatAudioContext = __context, combatCueSinks = null, minimapLive = __live;
     const audioPrefs = __prefs, masterGain = () => __prefs.master, readClassicAsset = __read;
-    const gameEntryBootstrap = { character: { accountId: __accountId } }, lastState = { character: { look: __look } };
+    const gameEntryBootstrap = __bootstrap, lastState = { character: { look: __look } };
     ${app.slice(app.indexOf('let odinDamageView = null;'), app.indexOf('\n', app.indexOf('let odinDamageView = null;')))}
     ${extract(app, 'combatSoundBuffer')}
     ${extract(app, 'reportCombatSound')}
