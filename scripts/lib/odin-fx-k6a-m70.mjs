@@ -12,7 +12,7 @@ const digest = value => createHash('sha256').update(value).digest('hex').slice(0
 const run = (label, fn) => {
   let result;
   try { result = fn(); } catch (error) { result = { throws: `${error?.constructor?.name}: ${error?.message}` }; }
-  out.push(`${label} => ${JSON.stringify(result)}`);
+  out.push(`${label} => ${JSON.stringify(result, (_key, value) => typeof value === 'number' && !Number.isFinite(value) ? String(value) : value)}`);
 };
 const view = d => ({ width: d.width, height: d.height, rgba: digest(d.rgba), frames: d.frames.map(f => [f.w, f.h, +f.u0.toFixed(6), +f.v0.toFixed(6), +f.u1.toFixed(6), +f.v1.toFixed(6)]), rgbaBase: d.rgbaBase });
 const one = (width, height, index = 1) => ({ width, height, pixels: new Array(width * height).fill(index) });
@@ -54,6 +54,34 @@ for (const [id, times] of [[900, [0, 10, 5, 0, 80, 79, 160, 240, 400]], [901, [0
   gl.prepare(); gl.batch(SPRITE.BATCH);
   for (const [name, texture] of Object.entries({ ...VALUES, proto: Object.create({ texture: 1 }) })) {
     run(`gl.draw texture=${name}`, () => ({ drawn: gl.draw({ count: 1, batch: new Float32Array(SPRITE.BATCH), texture, src: 5, dst: 6 }), drawArrays: double.calls.get('drawArrays') ?? 0 }));
+  }
+}
+// R1 (PR638 review MAJOR-1): the reviewer's counter-inputs, kept so a later equivalence claim meets them too. RGBA frames with negative (i16) sizes,
+// ages before the start and NaN, the exported draw with every kind of missing texture and clocks before / at its begin; bytes as a view with an offset.
+const px = n => Array.from({ length: n * 4 }, (_, i) => (i % 4 === 0 ? 255 : 100));
+const rgbaAct = actBytes({ version: 2.0, actions: [{ animations: [[{ x: 0, y: 0, index: 1, mirror: false, type: 1 }]] }] });
+for (const [label, rgba] of [['neg w,h then 2x2', [{ width: -2, height: -2, abgr: px(4) }, { width: 2, height: 2, abgr: px(4) }]],
+  ['neg w only', [{ width: -2, height: 2, abgr: [] }]], ['2x2 then neg h,w', [{ width: 2, height: 2, abgr: px(4) }, { width: -3, height: -1, abgr: px(3) }]],
+  ['-1x-1', [{ width: -1, height: -1, abgr: px(1) }]], ['none', []]]) {
+  run(`decode rgba ${label}`, () => view(SPRITE.decode(sprBytes({ version: 2.0, indexed: [], rgba }), rgbaAct)));
+}
+{
+  const bytes = sprBytes({ version: 2.0, indexed: [one(3, 2, 7)] }), padded = new Uint8Array(bytes.length + 5);
+  padded.set(bytes, 5);
+  run('decode spr as a view at offset 5', () => view(SPRITE.decode(padded.subarray(5), act)));
+  run('decode spr as an ArrayBuffer', () => view(SPRITE.decode(bytes.slice().buffer, act)));
+  run('decode spr as a plain array', () => view(SPRITE.decode(Array.from(bytes), act)));
+}
+for (const fadeInMs of [0, -0, null, '', false, undefined, -5]) for (const age of [-10, -0.5, NaN, 0]) run(`fade fadeInMs=${String(fadeInMs)} age=${age}`, () => SPRITE.fade({ fadeInMs }, age, 100));
+{
+  const spr = SPRITE.decode(sprBytes({ version: 2.0, indexed: [], rgba: [{ width: 2, height: 2, abgr: px(4) }, { width: 2, height: 2, abgr: px(4) }] }), rgbaAct);
+  for (const [name, texture] of Object.entries({ ...VALUES, set: 1 })) {
+    const cmd = { batch: new Float32Array(SPRITE.BATCH), count: 0, begin: -1, done: false, visible: false, texture: null };
+    run(`draw texture=${name}`, () => ({ gone: SPRITE.draw({ d: { type: 'SPR', repeat: true }, commands: [cmd], files: [{ value: spr, texture }] }, 1000, { x: 10, y: 10 }, 35, true), visible: cmd.visible, count: cmd.count }));
+  }
+  for (const [b, t] of [[-1, NaN], [500, NaN], [500, 400], [500, 500], [-1, 0], [500, 900]]) {
+    const cmd = { batch: new Float32Array(SPRITE.BATCH), count: 0, begin: b, done: false, visible: false, texture: 1 };
+    run(`draw begin=${b} t=${t}`, () => ({ gone: SPRITE.draw({ d: { type: 'SPR' }, commands: [cmd], files: [{ value: spr, texture: 1 }] }, t, { x: 0, y: 0 }, 35, false), visible: cmd.visible, count: cmd.count, done: cmd.done, first: cmd.batch[0] }));
   }
 }
 console.log(out.join('\n'));

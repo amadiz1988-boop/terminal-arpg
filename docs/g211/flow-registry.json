@@ -289,6 +289,7 @@
   {"kind":"client-call","file":"ops/ro-stack/dashboard/app.js","key":"readClassicAsset('/skill-ui-assets.json'","flow":"F053"},
   {"kind":"client-call","file":"ops/ro-stack/dashboard/app.js","key":"readClassicAsset(url","flow":"F128"},
   {"kind":"client-call","file":"ops/ro-stack/dashboard/odin-fx-engine.mjs","key":"fetch(url","flow":"F128"},
+  {"kind":"client-call","file":"ops/ro-stack/dashboard/odin-fx-sprite.mjs","key":"fetch(url","flow":"F128"},
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/odin-fx-engine.mjs","key":"alias::const requestIdle = options.requestIdle ?? globalThis.requestIdleCallback?.bind(globalThis) ??","flow":"UI"},
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/odin-fx-engine.mjs","key":"timeout::(run => setTimeout(() => run({ timeRemaining: () => 1 }), 0));","flow":"UI"},
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/odin-fx-engine.mjs","key":"idle::requestIdle(function chunk(deadline) {","flow":"UI"},

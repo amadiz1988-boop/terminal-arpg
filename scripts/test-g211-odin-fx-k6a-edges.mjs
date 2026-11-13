@@ -442,3 +442,73 @@ void test('K6a gl: a lost context forgets the batch: after it, the module builds
   assert.equal(gl.draw({ count: 1, batch: new Float32Array(SPRITE.BATCH), texture: {}, src: 5, dst: 6 }), true);
   assert.deepEqual(double.draws.map(d => d.program), ['batch']);
 });
+
+// ---------- R1 (PR638 review MAJOR-1/2/3): the exported helpers on their edges, held SPR past the lifetime, a full layer batch ----------
+void test('K6a decode: an RGBA frame with both sizes negative reads its w*h*4 bytes as Sprite.js:161-171 does, holds no pixel and moves no other frame', () => {
+  // Loaders/Sprite.js:161-171 reads width/height as signed shorts and takes width*height*4 bytes: (-2)*(-2)*4 = 16. Ours: such a frame is an empty box
+  // (it has no pixel to show) and the file goes on from the same byte, so the frame after it decodes where it is.
+  const px = n => Array.from({ length: n * 4 }, (_, i) => [255, 30, 20, 10][i % 4]); // ABGR: alpha 255, b 30, g 20, r 10
+  const only = SPRITE.decode(sprBytes({ version: 2.1, rgba: [{ width: 2, height: 2, abgr: px(4) }] }), act());
+  for (const [label, negative] of [['-2x-2', { width: -2, height: -2, abgr: px(4) }], ['-1x-1', { width: -1, height: -1, abgr: px(1) }], ['-3x-1', { width: -3, height: -1, abgr: px(3) }]]) {
+    const d = SPRITE.decode(sprBytes({ version: 2.1, rgba: [negative, { width: 2, height: 2, abgr: px(4) }] }), act());
+    assert.deepEqual([d.width, d.height], [only.width, only.height], `${label}: the atlas is the one the good frame alone needs`);
+    assert.deepEqual([d.frames[0].w, d.frames[0].h], [0, 0], `${label}: an empty box`);
+    const good = d.frames[1];
+    assert.ok([good.u0, good.v0, good.u1, good.v1].every(Number.isFinite), `${label}: ${JSON.stringify(good)}`);
+    assert.deepEqual([good.w, good.h], [2, 2]);
+    const x = Math.round(good.u0 * d.width), y = Math.round(good.v0 * d.height), at = (y * d.width + x) * 4;
+    assert.deepEqual(Array.from(d.rgba.subarray(at, at + 4)), [10, 20, 30, 255], `${label}: the next frame's pixels, read from the right byte`);
+    assertLayout(label, d);
+  }
+  // Negative first, then a second negative after a good frame: every box stays finite.
+  const mixed = SPRITE.decode(sprBytes({ version: 2.1, rgba: [{ width: 2, height: 2, abgr: px(4) }, { width: -3, height: -1, abgr: px(3) }] }), act());
+  assert.ok(mixed.frames.every(f => [f.w, f.h, f.u0, f.v0, f.u1, f.v1].every(Number.isFinite)) && Number.isFinite(mixed.height) && mixed.width === 256, JSON.stringify(mixed.frames));
+});
+void test('K6a atlas: a sprite with no frame still has a 1 px tall atlas (ours: a texture is never 0 px), 256 wide', () => {
+  const d = SPRITE.decode(sprBytes({ version: 2.0, indexed: [] }), act());
+  assert.deepEqual([d.width, d.height, d.frames.length, d.rgba.length], [256, 1, 0, 256 * 4]);
+  const empty = SPRITE.decode(sprBytes({ version: 2.0, indexed: [one(0, 0)] }), act());
+  assert.deepEqual([empty.width, empty.height], [256, 2], 'one empty box keeps its 1 px gutters');
+});
+void test('K6a fade: a missing or zero fadeInMs is no millisecond fade at any age, before the start too (twoDAlpha :25 tests it for truth)', () => {
+  for (const fadeInMs of [0, -0, null, undefined, '', false]) for (const age of [-10, -0.5, 0, 50]) {
+    assert.equal(SPRITE.fade({ fadeInMs }, age, 100), -1, `fadeInMs=${String(fadeInMs)} age=${age}`);
+  }
+  for (const age of [-10, 0]) assert.equal(SPRITE.fade({}, age, 100), -1, `no field, age=${age}`);
+  assert.equal(SPRITE.fade({ fadeInMs: 40 }, 10, 100), 0.25, 'a set fadeInMs still fades');
+});
+void test('K6a draw: an SPR frame without a texture fills its layers but is not visible; with one it is', () => {
+  const px = n => Array.from({ length: n * 4 }, (_, i) => (i % 4 === 0 ? 255 : 100));
+  const spr = SPRITE.decode(sprBytes({ version: 2.0, rgba: [{ width: 2, height: 2, abgr: px(4) }] }), actBytes({ version: 2.0, actions: [{ animations: [[{ x: 0, y: 0, index: 0, mirror: false, type: 1 }]] }] }));
+  for (const [label, texture, visible] of [['null', null, false], ['undefined', undefined, false], ['0', 0, false], ["''", '', false], ['false', false, false], ['a texture', {}, true]]) {
+    const cmd = { batch: new Float32Array(SPRITE.BATCH), count: 0, begin: -1, done: false, visible: false, texture: 'stale' };
+    const gone = SPRITE.draw({ d: { type: 'SPR', repeat: true }, commands: [cmd], files: [{ value: spr, texture }] }, T0, { x: 10, y: 10 }, 35, true);
+    assert.deepEqual({ gone, visible: cmd.visible, count: cmd.count }, { gone: false, visible, count: 1 }, `texture ${label}`);
+  }
+});
+void test('K6a engine: a held SPR (persistent, until Infinity, as odin-eye-damage.js:249 holds it) draws past the 5 s lifetime until stopped, and never asks for a missing file', async () => {
+  const m = mountEngine({ data: rowData({ 900: [sprRow({ repeat: true })], 901: [sprRow()] }, SPR_ASSETS), assets: sampleAssets() });
+  const a = m.fx.hold(900, 1, T0, false, undefined, Infinity, true), b = m.fx.hold(901, 1, T0, false, undefined, Infinity, true);
+  assert.deepEqual([a.count, b.count], [1, 1]);
+  await ready();
+  for (let t = T0; t <= T0 + 12000; t += 500) assert.deepEqual(programs(m.frame(t)), ['batch/batch', 'batch/batch'], `t=${t - T0}`);
+  assert.deepEqual(m.diagnoses.filter(([code]) => code === 'missing-asset'), []);
+  m.fx.stop(a.token);
+  assert.deepEqual(programs(m.frame(T0 + 12016)), ['batch/batch']);
+  m.fx.stop(b.token);
+  assert.deepEqual(m.frame(T0 + 12032), []);
+  assert.equal(m.fx.stats().active, 0);
+});
+void test('K6a engine: an ACT frame of 64 layers (LIMIT.layers) is one batch draw of all 64, the whole of it in the batch buffer', async () => {
+  const layers = Array.from({ length: LIMIT.layers }, (_, n) => ({ x: n, y: -n, index: 0, mirror: false }));
+  const full = { spr: sprBytes({ version: 2.0, indexed: [one(2, 2)] }), act: actBytes({ version: 2.0, actions: [{ animations: [layers] }] }) };
+  const m = mountEngine({ data: rowData({ 900: [sprRow({ repeat: true })] }, SPR_ASSETS), assets: sampleAssets(full) });
+  m.fx.spawn(900, 1, T0);
+  await ready();
+  const [draw, ...rest] = m.frame(T0);
+  assert.deepEqual(rest, []);
+  assert.equal(draw.vertices, LIMIT.layers * 6);
+  const last = draw.corners.slice((LIMIT.layers - 1) * 48, LIMIT.layers * 48);
+  assert.ok(last.length === 48 && last.every(Number.isFinite), 'the 64th layer reached the GPU');
+  assert.equal(+(last[0] + last[8]).toFixed(4) / 2, 400 + 63, 'layer 63 sits 63 px right of its owner');
+});
