@@ -257,10 +257,10 @@ test('trackDamage places what projectDamage places for self, monster and player;
   // The monster leaves the live list: its hold stays, and scrolls with the player.
   p.live.monsters = []; p.tracks.delete('monster:20');
   assert.equal(eye.trackDamage(20, HOLD()), null, 'a bare id with a fresh hold is nothing');
-  const before = eye.trackDamage(20, hold).x;
+  const before = eye.trackDamage(20, hold)?.x;
   assert.deepEqual(hold, { x: 105, y: 104, map: p.live.map, known: true }, 'no answer writes nothing');
   p.tracks.set('self', { x: 102, y: 101 });
-  assert.ok(Math.abs(eye.trackDamage(20, hold).x - (before - 12)) < 1e-9, 'one cell east of the player');
+  assert.ok(Math.abs(eye.trackDamage(20, hold)?.x - (before - 12)) < 1e-9, 'one cell east of the player');
   observed = false; // lost observation does not stop a kept place (Damage.js:346)
   assert.ok(eye.trackDamage(20, hold));
   observed = true;
@@ -349,6 +349,22 @@ test('R4 a host without track (asked through project every frame) also keeps the
   p.live.monsters = []; p.tracks.delete('monster:20');
   p.at(5000);
   assert.ok(Math.abs(parseFloat(p.node.style.left) - walked) < 1e-4, `stays at ${walked}, got ${p.node.style.left}`);
+  eye.destroy();
+});
+// R5: numbers no longer ask projectDamage for a kept position; the holds it hands out are the effects' (fxProject, spawnSpot). Their two rules,
+// asked directly: a new map frees one (MapRenderer.js:194,239), lost observation does not stop one (Damage.js:346 keeps the entity).
+test('R5 an effect hold from projectDamage is freed by a new map and is not stopped by lost observation', () => {
+  let observed = true;
+  const p = page({ observed: () => observed }), { eye } = p;
+  eye.open(false); p.step();
+  const held = eye.projectDamage(20, [0, 0, 0])?.held;
+  assert.ok(held, 'the eye hands out a hold with its answer');
+  p.live.monsters = []; p.tracks.delete('monster:20');
+  observed = false;
+  assert.ok(eye.projectDamage(held, [0, 0, 0]), 'lost observation does not stop it');
+  observed = true;
+  p.live.map = 'other_map';
+  assert.equal(eye.projectDamage(held, [0, 0, 0]), null, 'a new map frees it');
   eye.destroy();
 });
 test('R5 a number has one hold from its spawn: every frame hands the eye that same object, and no frame builds one', () => {
@@ -445,7 +461,7 @@ async function lastSeen(lane) {
   return { p, eye, at, place, mobLive, mobGone, sightSees, sightLoses, spawn, setSight: patch => { sight = { ...sight, ...patch }; } };
 }
 // The number's own offset from its anchor (motion at elapsed 0), the same in every frame of a scenario.
-const offsetOf = (drawn, anchor) => ({ x: drawn.x - anchor.x, y: drawn.y - anchor.y });
+const offsetOf = (drawn, anchor) => { assert.ok(drawn && anchor, `drawn ${JSON.stringify(drawn)} and placed ${JSON.stringify(anchor)}`); return { x: drawn.x - anchor.x, y: drawn.y - anchor.y }; };
 const same = (a, b, label) => assert.ok(a && b && Math.abs(a.x - b.x) < 1e-3 && Math.abs(a.y - b.y) < 1e-3, `${label}: ${JSON.stringify(a)} vs ${JSON.stringify(b)}`);
 const LIVE_CELL = 12, SIGHT_CELL = 35; // the fixture's 12 px per cell; sight stands on the ground's 35 px cell (odin-ground.js)
 
