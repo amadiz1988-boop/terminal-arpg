@@ -12,18 +12,24 @@
   globalThis.roOdinFxData = freeze({
  "schema": "odin-effect-table/1",
  "source": {
-  "sha": "b6ee6af55cf9",
+  "sha": "00018f7458da",
   "blobs": {
-   "DB/Effects/EffectTable.js": "76c2ceaac667860e2d2c84b7d4df2dfba87d2a04",
-   "DB/Effects/EffectConst.js": "5ae6f6b57a6ad964d24237d20dc2ec6769ad166c",
-   "DB/Skills/SkillEffect.js": "dd199a4813d4d7edf5cb46bb42eecffbfd2ef30c",
-   "DB/Skills/SkillConst.js": "0b374afcf3098c88f39c4c0f3f9d52090c132f45",
-   "DB/Jobs/JobConst.js": "faf95d5f1f641f20ddabeb0a483a7bbafb69eabc",
-   "Renderer/Effects/Songs.js": "4242da0075fa6a9453c5a456f4dfc2bb8b5ac8db",
+   "DB/Effects/EffectTable.js": "09dda00611645ea9f4dd0f4e6aed6dd8cd1f93b1",
+   "DB/Effects/EffectConst.js": "8924339a79ca7df73570930d026ca7626a92d423",
+   "DB/Skills/SkillEffect.js": "3edbdeac00c8ed5d5c5d1643033e6fac3869877b",
+   "DB/Skills/SkillConst.js": "b9d685224c86f82838664cb930f0820028b404a0",
+   "DB/Jobs/JobConst.js": "2d1a885f6345ab428dbc763cdd48fecdd2d1887b",
+   "Renderer/Effects/Songs.js": "6addc3f0f3ee3f8228caf94831adfed20d12cd21",
    "Renderer/Effects/LPEffect.js": "501cbf7b0cd8af0ad2514e29f7acb1368678c108",
    "Renderer/Effects/SpiderWeb.js": "e76602276466a3503f7b91f2efe0dc28f925aed7",
    "Renderer/Effects/PropertyGround.js": "a58460dae632c9c8489377162efa2e99eccd0f75",
-   "Renderer/Effects/MagicRing.js": "3e37676b2577c6ad60e07b52417fb4ec4ebbcb6a"
+   "Renderer/Effects/MagicRing.js": "3e37676b2577c6ad60e07b52417fb4ec4ebbcb6a",
+   "DB/Effects/EndureEffect.js": "88bdc13ecb695010f5a64ea743c825292ce4f748",
+   "DB/Effects/SoulStrikeEffect.js": "12b5cd4fc7ea9bbaf89d7bc45af85096d8a86794",
+   "DB/Effects/ArrowShowerEffects.js": "0ab5cc355b7d670e920b880ae8b63cdc97923927",
+   "Renderer/Effects/EffectPrimSim.js": "8fc593b95d2152e6ff4ef91b64bc888bcfd45a01",
+   "Renderer/Effects/EndureSim.js": "845d78b5af306ef035383acbef09d5e328f5922b",
+   "Renderer/Effects/SoulStrikeSim.js": "40f46c825433a64bf76e57a60f006d87cee00ebf"
   }
  },
  "effects": {
@@ -362,6 +368,51 @@
     "zIndex": 1
    }
   ],
+  "6": [
+   {
+    "alphaMax": 0.62,
+    "animation": 1,
+    "attachedEntity": false,
+    "blendMode": 8,
+    "bottomSize": 0.9,
+    "duration": 500,
+    "fade": true,
+    "height": 7.5,
+    "rotate": true,
+    "textureName": "ring_blue",
+    "topSize": 0.9,
+    "type": "CYLINDER",
+    "wav": "effect/ef_portal"
+   },
+   {
+    "alphaMax": 0.62,
+    "animation": 1,
+    "attachedEntity": true,
+    "blendMode": 8,
+    "bottomSize": 0.85,
+    "duration": 500,
+    "fade": true,
+    "height": 8,
+    "rotate": true,
+    "textureName": "ring_blue",
+    "topSize": 0.85,
+    "type": "CYLINDER"
+   },
+   {
+    "alphaMax": 0.8,
+    "animation": 1,
+    "attachedEntity": true,
+    "blendMode": 8,
+    "bottomSize": 0.9,
+    "duration": 500,
+    "fade": true,
+    "height": 1,
+    "rotate": true,
+    "textureName": "ring_blue",
+    "topSize": 1.5,
+    "type": "CYLINDER"
+   }
+  ],
   "10": [
    {
     "type": "STR",
@@ -374,18 +425,23 @@
   "11": [
    {
     "type": "3D",
+    "file": "effect/endure.tga",
+    "sharedTexture": true,
     "alphaMax": 1,
     "attachedEntity": true,
-    "duration": 1000,
-    "fadeIn": true,
-    "fadeOut": true,
-    "file": "effect/endure.tga",
-    "posz": 2,
-    "sizeEnd": 70,
-    "sizeSmooth": true,
-    "sizeStart": 200,
-    "wav": "effect/ef_endure",
-    "zIndex": 10
+    "duration": 1333.3333333333335,
+    "zIndex": 10,
+    "track": {
+     "rblFunction": "track(age) {\n\t\t\tconst p = at(age);\n\t\t\tif (!p) {\n\t\t\t\treturn null;\n\t\t\t}\n\t\t\treturn {\n\t\t\t\tx: 0,\n\t\t\t\ty: 0,\n\t\t\t\tz: 0,\n\t\t\t\toffsetX: p.offsetX,\n\t\t\t\toffsetY: p.offsetY,\n\t\t\t\tsizeX: p.sizeX,\n\t\t\t\tsizeY: p.sizeY,\n\t\t\t\talpha: p.alpha / 255,\n\t\t\t\tangle: p.angle\n\t\t\t};\n\t\t}"
+    },
+    "wav": "effect/ef_endure"
+   },
+   {
+    "type": "FUNC",
+    "attachedEntity": true,
+    "func": {
+     "rblFunction": "function (Params) {\n\t\t\tplanStreaks().forEach((streak, i) => {\n\t\t\t\tthis.spamEffect({\n\t\t\t\t\teffect: endureStreakEffect(streak),\n\t\t\t\t\tInst: {\n\t\t\t\t\t\teffectID: 11,\n\t\t\t\t\t\tduplicateID: i + 1,\n\t\t\t\t\t\tstartTick: Params.Inst.startTick + streak.spawn * PRIM_TICK_MS\n\t\t\t\t\t},\n\t\t\t\t\tInit: Params.Init\n\t\t\t\t});\n\t\t\t});\n\t\t}"
+    }
    }
   ],
   "12": [
@@ -406,42 +462,11 @@
   ],
   "15": [
    {
-    "alphaMax": 1,
-    "attachedEntity": true,
-    "blue": 1,
-    "duration": 200,
-    "delayLate": 250,
-    "fadeIn": true,
-    "fadeOut": true,
-    "file": "effect/pok3.tga",
-    "toSrc": true,
-    "green": 1,
-    "poszEnd": 1,
-    "poszSmooth": true,
-    "poszStartRand": 5,
-    "poszStartRandMiddle": 6,
-    "red": 1,
-    "size": 50,
-    "timeBetweenDupli": 150,
-    "type": "3D",
-    "wav": "effect/ef_soulstrike",
-    "zIndex": 1
-   },
-   {
-    "type": "3D",
-    "duration": 250,
-    "duplicate": 5,
-    "timeBetweenDupli": 20,
-    "absoluteSpriteName": "data/sprite/이팩트/particle1",
-    "playSprite": true,
-    "toSrc": true,
-    "rotateToTarget": true,
-    "sizeStart": 100,
-    "sizeEnd": 500,
-    "zOffsetStart": 3,
-    "arc": 4,
-    "retreat": 3,
-    "soulStrikePattern": true
+    "type": "FUNC",
+    "attachedEntity": false,
+    "func": {
+     "rblFunction": "function (Params) {\n\t\t\tconst from = Params.Inst.position;\n\t\t\tconst to = Params.Inst.otherPosition || from;\n\t\t\tconst { dir, distance, rise } = soulAim(from, to);\n\t\t\tplanSouls(Params.Init.hitCount || 1).forEach((soul, s) => {\n\t\t\t\tfor (let i = 0; i \u003c SOUL.trail; i++) {\n\t\t\t\t\tthis.spamEffect({\n\t\t\t\t\t\teffect: soulTrailEffect(soul, dir, distance, i, rise),\n\t\t\t\t\t\tInst: {\n\t\t\t\t\t\t\teffectID: 15,\n\t\t\t\t\t\t\tduplicateID: s * SOUL.trail + i,\n\t\t\t\t\t\t\tstartTick: Params.Inst.startTick + soul.spawn * PRIM_TICK_MS\n\t\t\t\t\t\t},\n\t\t\t\t\t\tInit: Params.Init\n\t\t\t\t\t});\n\t\t\t\t}\n\t\t\t});\n\t\t}"
+    }
    }
   ],
   "16": [
@@ -510,31 +535,47 @@
   ],
   "17": [
    {
-    "type": "CYLINDER",
-    "alphaMax": 0.7,
-    "animation": 4,
-    "attachedEntity": true,
-    "bottomSize": 4,
-    "duration": 300,
-    "fade": true,
-    "height": 1,
-    "rotate": true,
-    "textureName": "ring_yellow",
-    "topSize": 6
+    "type": "PRIM",
+    "prim": "ring",
+    "texture": "ring_yellow",
+    "attachedEntity": false,
+    "duration": 500,
+    "frames": 30,
+    "radiusSpeed": 1.75,
+    "radiusAccel": -0.029166666666666667,
+    "width": 12,
+    "alpha": 0,
+    "alphaSpeed": 16.933333333333334,
+    "fadeOutFrame": 15,
+    "wav": "effect/ef_magnumbreak"
    },
    {
-    "type": "CYLINDER",
-    "alphaMax": 0.6,
-    "animation": 4,
-    "attachedEntity": true,
-    "bottomSize": 4,
-    "duration": 300,
-    "fade": true,
-    "height": 4,
-    "rotate": true,
-    "textureName": "대폭발",
-    "topSize": 1,
-    "wav": "effect/ef_magnumbreak"
+    "type": "PRIM",
+    "prim": "sphere",
+    "texture": "대폭발",
+    "attachedEntity": false,
+    "duration": 500,
+    "frames": 30,
+    "radiusSpeed": 1.15,
+    "radiusAccel": -0.019166666666666665,
+    "spin": 3,
+    "alpha": 0,
+    "alphaSpeed": 16.933333333333334,
+    "fadeOutFrame": 15
+   },
+   {
+    "type": "PRIM",
+    "prim": "ring",
+    "texture": "ring_yellow",
+    "attachedEntity": false,
+    "duration": 500,
+    "frames": 30,
+    "radiusSpeed": 1.75,
+    "radiusAccel": -0.029166666666666667,
+    "width": 12,
+    "alpha": 0,
+    "alphaSpeed": 16.933333333333334,
+    "fadeOutFrame": 15
    }
   ],
   "18": [
@@ -672,25 +713,88 @@
   "24": [
    {
     "type": "3D",
-    "alphaMax": 0.2,
-    "alphaMaxDelta": 0.2,
-    "attachedEntity": true,
-    "duration": 250,
-    "delayOffset": 160,
-    "delayOffsetDelta": -40,
     "spriteName": "fireball",
     "playSprite": true,
-    "duplicate": 5,
-    "timeBetweenDupli": 0,
-    "toSrc": true,
+    "attachedEntity": false,
+    "fromSrc": true,
     "rotateToTarget": true,
     "rotateWithCamera": true,
-    "zOffset": 2,
-    "size": 200,
+    "zOffset": 3,
+    "delayStart": 333,
+    "duration": 333,
+    "alphaMax": 1,
+    "size": 130,
     "zIndex": 1
    },
    {
-    "wav": "effect/ef_fireball"
+    "type": "3D",
+    "spriteName": "fireball",
+    "playSprite": true,
+    "attachedEntity": false,
+    "fromSrc": true,
+    "rotateToTarget": true,
+    "rotateWithCamera": true,
+    "zOffset": 3,
+    "delayStart": 400,
+    "duration": 333,
+    "alphaMax": 0.7058823529411765,
+    "red": 0.9647058823529412,
+    "green": 0.7803921568627451,
+    "blue": 0.2980392156862745,
+    "size": 130,
+    "zIndex": 1
+   },
+   {
+    "type": "3D",
+    "spriteName": "fireball",
+    "playSprite": true,
+    "attachedEntity": false,
+    "fromSrc": true,
+    "rotateToTarget": true,
+    "rotateWithCamera": true,
+    "zOffset": 3,
+    "delayStart": 467,
+    "duration": 333,
+    "alphaMax": 0.5098039215686274,
+    "red": 0.9647058823529412,
+    "green": 0.7803921568627451,
+    "blue": 0.2980392156862745,
+    "size": 130,
+    "zIndex": 1
+   },
+   {
+    "type": "3D",
+    "spriteName": "fireball",
+    "playSprite": true,
+    "attachedEntity": false,
+    "fromSrc": true,
+    "rotateToTarget": true,
+    "rotateWithCamera": true,
+    "zOffset": 3,
+    "delayStart": 533,
+    "duration": 333,
+    "alphaMax": 0.3137254901960784,
+    "red": 0.9647058823529412,
+    "green": 0.7803921568627451,
+    "blue": 0.2980392156862745,
+    "size": 130,
+    "zIndex": 1
+   },
+   {
+    "wav": "effect/ef_fireball",
+    "delayWav": 333
+   },
+   {
+    "wav": "effect/ef_fireball",
+    "delayWav": 400
+   },
+   {
+    "wav": "effect/ef_fireball",
+    "delayWav": 467
+   },
+   {
+    "wav": "effect/ef_fireball",
+    "delayWav": 533
    }
   ],
   "25": [
@@ -707,65 +811,44 @@
     "wav": "effect/ef_firewall"
    }
   ],
+  "26": [
+   {
+    "type": "FUNC",
+    "attachedEntity": true,
+    "func": {
+     "rblFunction": "function (Params) {\n\t\t\t\tthis.add(\n\t\t\t\t\tnew BoltRain(Params.Init.ownerEntity.position, Params.Inst.startTick, Params.Init.hitCount, 'cold'),\n\t\t\t\t\tParams\n\t\t\t\t);\n\t\t\t}"
+    }
+   },
+   {
+    "wav": "effect/ef_icearrow%d",
+    "rand": [
+     1,
+     3
+    ],
+    "delayWav": 200,
+    "attachedEntity": true
+   }
+  ],
   "27": [
    {
-    "type": "TRAIL",
-    "attachedEntity": false,
-    "duration": 2500,
-    "speed": 24,
-    "interval": 17,
-    "stopAtTarget": true,
-    "overshoot": 2,
-    "spread": [
-     0.1,
-     0.3
-    ],
-    "spawn": [
-     {
-      "type": "QuadHorn",
-      "textureFile": "effect/ice.tga",
-      "attachedEntity": false,
-      "duration": 670,
-      "height": [
-       0.2,
-       1.8
-      ],
-      "offsetX": 0,
-      "offsetY": 0,
-      "offsetZ": 0,
-      "bottomSize": [
-       0.06,
-       0.22
-      ],
-      "blendMode": 8,
-      "rotateX": [
-       -15,
-       15
-      ],
-      "rotateY": [
-       0,
-       360
-      ],
-      "color": [
-       1,
-       1,
-       1,
-       1
-      ],
-      "animation": 4,
-      "animationSpeed": 330,
-      "riseDistance": 2,
-      "fadeOut": 170
-     }
-    ]
+    "type": "FUNC",
+    "attachedEntity": true,
+    "func": {
+     "rblFunction": "function (Params) {\n\t\t\t\tconst caster = Params.Init.ownerEntity;\n\t\t\t\tconst target = Params.Init.otherEntity;\n\t\t\t\tif (!target) {\n\t\t\t\t\treturn;\n\t\t\t\t}\n\t\t\t\tconst at = [caster.position[0], caster.position[1], caster.position[2]];\n\t\t\t\tconst spikes = planIcePath((target.position[0] - at[0]) * 5, (target.position[1] - at[1]) * 5);\n\t\t\t\tthis.add(new IceSpikes(at, Params.Inst.startTick, spikes, ICE_PATH.life), Params);\n\t\t\t}"
+    }
    }
   ],
   "28": [
    {
+    "type": "FUNC",
     "attachedEntity": true,
-    "file": "freeze",
-    "type": "STR",
-    "wav": "effect/ef_frostdiver2"
+    "func": {
+     "rblFunction": "function (Params) {\n\t\t\t\tthis.add(\n\t\t\t\t\tnew IceSpikes(\n\t\t\t\t\t\tParams.Init.ownerEntity.position,\n\t\t\t\t\t\tParams.Inst.startTick,\n\t\t\t\t\t\tplanIceShards(),\n\t\t\t\t\t\tICE_SHARDS.life\n\t\t\t\t\t),\n\t\t\t\t\tParams\n\t\t\t\t);\n\t\t\t}"
+    }
+   },
+   {
+    "wav": "effect/ef_frostdiver2",
+    "attachedEntity": true
    }
   ],
   "29": [
@@ -773,15 +856,6 @@
     "attachedEntity": true,
     "duplicate": 1,
     "file": "lightning",
-    "type": "STR"
-   },
-   {
-    "attachedEntity": true,
-    "file": "windhit%d",
-    "rand": [
-     1,
-     3
-    ],
     "type": "STR"
    }
   ],
@@ -791,6 +865,24 @@
     "file": "thunderstorm",
     "wav": "effect/magician_thunderstorm",
     "attachedEntity": false
+   }
+  ],
+  "31": [
+   {
+    "type": "FUNC",
+    "attachedEntity": true,
+    "func": {
+     "rblFunction": "function (Params) {\n\t\t\t\tconst target = Params.Init.ownerEntity;\n\t\t\t\tconst spark = (s, startTick) => {\n\t\t\t\t\t// A particle4 sprite flying from the bolt back up its line, shrinking away\n\t\t\t\t\tconst at = [target.position[0], target.position[1], target.position[2]];\n\t\t\t\t\tthis.spamEffect({\n\t\t\t\t\t\teffect: {\n\t\t\t\t\t\t\ttype: '3D',\n\t\t\t\t\t\t\tspriteName: 'particle4',\n\t\t\t\t\t\t\tplaySprite: true,\n\t\t\t\t\t\t\tattachedEntity: false,\n\t\t\t\t\t\t\tduration: (s.life * 1000) / 60,\n\t\t\t\t\t\t\tposxStart: s.start.x / 5,\n\t\t\t\t\t\t\tposyStart: s.start.y / 5,\n\t\t\t\t\t\t\tposzStart: s.start.up / 5,\n\t\t\t\t\t\t\tposxEnd: s.end.x / 5,\n\t\t\t\t\t\t\tposyEnd: s.end.y / 5,\n\t\t\t\t\t\t\tposzEnd: s.end.up / 5,\n\t\t\t\t\t\t\tsizeStart: s.scale * 100,\n\t\t\t\t\t\t\tsizeEnd: 1,\n\t\t\t\t\t\t\talphaMax: 1,\n\t\t\t\t\t\t\tfadeOut: true,\n\t\t\t\t\t\t\tzIndex: 1\n\t\t\t\t\t\t},\n\t\t\t\t\t\tInst: { effectID: 31, duplicateID: 0, startTick },\n\t\t\t\t\t\tInit: Object.assign({}, Params.Init, { position: at })\n\t\t\t\t\t});\n\t\t\t\t};\n\t\t\t\tthis.add(\n\t\t\t\t\tnew BoltRain(\n\t\t\t\t\t\ttarget.position,\n\t\t\t\t\t\tParams.Inst.startTick,\n\t\t\t\t\t\tParams.Init.hitCount,\n\t\t\t\t\t\t'fire',\n\t\t\t\t\t\tMath.random,\n\t\t\t\t\t\tspark\n\t\t\t\t\t),\n\t\t\t\t\tParams\n\t\t\t\t);\n\t\t\t}"
+    }
+   },
+   {
+    "wav": "effect/ef_firearrow%d",
+    "rand": [
+     1,
+     3
+    ],
+    "delayWav": 200,
+    "attachedEntity": true
    }
   ],
   "33": [
@@ -839,6 +931,26 @@
    },
    {
     "wav": "effect/ef_ruwach"
+   }
+  ],
+  "34": [
+   {
+    "type": "CYLINDER",
+    "alphaMax": 0.5,
+    "animation": 5,
+    "attachedEntity": true,
+    "blendMode": 8,
+    "bottomSize": 0.8,
+    "duration": 1000,
+    "fade": true,
+    "red": 1,
+    "green": 1,
+    "blue": 1,
+    "height": 35,
+    "rotate": true,
+    "textureName": "ring_blue",
+    "topSize": 0.7,
+    "wav": "effect/ef_teleportation"
    }
   ],
   "37": [
@@ -1100,6 +1212,339 @@
     "file": "poisonhit",
     "wav": "effect/ef_poisonattack",
     "attachedEntity": false
+   }
+  ],
+  "54": [
+   {
+    "alphaMax": 0.2,
+    "animation": 1,
+    "attachedEntity": true,
+    "blendMode": 2,
+    "blue": 1,
+    "bottomSize": 1,
+    "fade": true,
+    "green": 0.5,
+    "height": 30,
+    "red": 0.5,
+    "rotate": true,
+    "textureName": "ring_blue",
+    "topSize": 1,
+    "type": "CYLINDER"
+   },
+   {
+    "alphaMax": 0.2,
+    "animation": 1,
+    "attachedEntity": true,
+    "blendMode": 2,
+    "blue": 1,
+    "bottomSize": 1,
+    "fade": true,
+    "green": 0.5,
+    "height": 1,
+    "red": 0.5,
+    "rotate": true,
+    "textureName": "ring_blue",
+    "topSize": 1.3,
+    "type": "CYLINDER"
+   },
+   {
+    "alphaMax": 0.6,
+    "animation": 2,
+    "attachedEntity": true,
+    "blendMode": 2,
+    "blue": 1,
+    "bottomSize": 1,
+    "fade": true,
+    "green": 0.5,
+    "height": 3,
+    "red": 0.5,
+    "rotate": true,
+    "textureName": "ring_blue",
+    "topSize": 4,
+    "type": "CYLINDER",
+    "wav": "effect/ef_beginspell"
+   }
+  ],
+  "55": [
+   {
+    "alphaMax": 0.3,
+    "animation": 1,
+    "attachedEntity": true,
+    "blendMode": 2,
+    "blue": 0.4,
+    "bottomSize": 1,
+    "fade": true,
+    "green": 0.4,
+    "height": 30,
+    "red": 1,
+    "rotate": true,
+    "textureName": "ring_red",
+    "topSize": 1,
+    "type": "CYLINDER"
+   },
+   {
+    "alphaMax": 0.7,
+    "animation": 1,
+    "attachedEntity": true,
+    "blendMode": 2,
+    "blue": 0.4,
+    "bottomSize": 1,
+    "fade": true,
+    "green": 0.4,
+    "height": 2,
+    "red": 1,
+    "rotate": true,
+    "textureName": "ring_red",
+    "topSize": 1.3,
+    "type": "CYLINDER"
+   },
+   {
+    "alphaMax": 0.7,
+    "animation": 2,
+    "attachedEntity": true,
+    "blendMode": 2,
+    "blue": 0.4,
+    "bottomSize": 1,
+    "fade": true,
+    "green": 0.4,
+    "height": 3,
+    "red": 1,
+    "rotate": true,
+    "textureName": "ring_red",
+    "topSize": 4,
+    "type": "CYLINDER",
+    "wav": "effect/ef_beginspell"
+   }
+  ],
+  "56": [
+   {
+    "alphaMax": 0.3,
+    "animation": 1,
+    "attachedEntity": true,
+    "blendMode": 2,
+    "blue": 0.6,
+    "bottomSize": 1,
+    "fade": true,
+    "green": 1,
+    "height": 30,
+    "red": 0.6,
+    "rotate": true,
+    "textureName": "ring_white",
+    "topSize": 1,
+    "type": "CYLINDER"
+   },
+   {
+    "alphaMax": 0.6,
+    "animation": 1,
+    "attachedEntity": true,
+    "blendMode": 2,
+    "blue": 0.6,
+    "bottomSize": 1,
+    "fade": true,
+    "green": 1,
+    "height": 2,
+    "red": 0.6,
+    "rotate": true,
+    "textureName": "ring_white",
+    "topSize": 1.3,
+    "type": "CYLINDER"
+   },
+   {
+    "alphaMax": 0.6,
+    "animation": 2,
+    "attachedEntity": true,
+    "blendMode": 2,
+    "blue": 0.6,
+    "bottomSize": 1,
+    "fade": true,
+    "green": 1,
+    "height": 3,
+    "red": 0.6,
+    "rotate": true,
+    "textureName": "ring_white",
+    "topSize": 4,
+    "type": "CYLINDER",
+    "wav": "effect/ef_beginspell"
+   }
+  ],
+  "57": [
+   {
+    "alphaMax": 0.5,
+    "animation": 1,
+    "attachedEntity": true,
+    "blendMode": 0,
+    "blue": 1,
+    "bottomSize": 1,
+    "fade": true,
+    "green": 1,
+    "height": 30,
+    "red": 1,
+    "rotate": true,
+    "textureName": "ring_yellow",
+    "topSize": 1,
+    "type": "CYLINDER"
+   },
+   {
+    "alphaMax": 1,
+    "animation": 1,
+    "attachedEntity": true,
+    "blendMode": 0,
+    "blue": 1,
+    "bottomSize": 1.1,
+    "fade": true,
+    "green": 1,
+    "height": 3,
+    "red": 1,
+    "rotate": true,
+    "textureName": "ring_yellow",
+    "topSize": 1.2,
+    "type": "CYLINDER"
+   },
+   {
+    "alphaMax": 1,
+    "animation": 2,
+    "attachedEntity": true,
+    "blendMode": 0,
+    "blue": 1,
+    "bottomSize": 1,
+    "fade": true,
+    "green": 1,
+    "height": 3,
+    "red": 1,
+    "rotate": true,
+    "textureName": "ring_yellow",
+    "topSize": 4,
+    "type": "CYLINDER",
+    "wav": "effect/ef_beginspell"
+   }
+  ],
+  "58": [
+   {
+    "alphaMax": 0.8,
+    "animation": 2,
+    "attachedEntity": true,
+    "blendMode": 2,
+    "blue": 1,
+    "bottomSize": 1,
+    "fade": true,
+    "green": 1,
+    "height": 4,
+    "red": 1,
+    "rotate": true,
+    "textureName": "ring_white",
+    "topSize": 5,
+    "type": "CYLINDER",
+    "wav": "effect/ef_beginspell"
+   }
+  ],
+  "59": [
+   {
+    "alphaMax": 0.3,
+    "animation": 1,
+    "attachedEntity": true,
+    "blendMode": 2,
+    "blue": 0.8,
+    "bottomSize": 1,
+    "fade": true,
+    "green": 0.8,
+    "height": 30,
+    "red": 0.8,
+    "rotate": true,
+    "textureName": "ring_purple",
+    "topSize": 1,
+    "type": "CYLINDER"
+   },
+   {
+    "alphaMax": 0.7,
+    "animation": 1,
+    "attachedEntity": true,
+    "blendMode": 2,
+    "blue": 0.8,
+    "bottomSize": 1,
+    "fade": true,
+    "green": 0.8,
+    "height": 3,
+    "red": 0.8,
+    "rotate": true,
+    "textureName": "ring_purple",
+    "topSize": 1.3,
+    "type": "CYLINDER"
+   },
+   {
+    "alphaMax": 0.7,
+    "animation": 2,
+    "attachedEntity": true,
+    "blendMode": 2,
+    "blue": 0.8,
+    "bottomSize": 1,
+    "fade": true,
+    "green": 0.8,
+    "height": 3,
+    "red": 0.8,
+    "rotate": true,
+    "textureName": "ring_purple",
+    "topSize": 4,
+    "type": "CYLINDER",
+    "wav": "effect/ef_beginspell"
+   }
+  ],
+  "61": [
+   {
+    "alphaMax": 0.3,
+    "animation": 3,
+    "attachedEntity": true,
+    "blendMode": 2,
+    "blue": 1,
+    "bottomSize": 2,
+    "duration": 2800,
+    "fade": true,
+    "green": 0.5,
+    "height": 1.1,
+    "red": 0.5,
+    "rotate": true,
+    "textureName": "ring_blue",
+    "topSize": 3.3,
+    "type": "CYLINDER"
+   },
+   {
+    "alphaMax": 0.3,
+    "animation": 3,
+    "attachedEntity": true,
+    "blendMode": 2,
+    "blue": 1,
+    "bottomSize": 1.9,
+    "duration": 2800,
+    "fade": true,
+    "green": 0.5,
+    "height": 1.1,
+    "red": 0.5,
+    "rotate": true,
+    "textureName": "ring_blue",
+    "topSize": 3.2,
+    "type": "CYLINDER"
+   },
+   {
+    "alphaMax": 1,
+    "attachedEntity": true,
+    "blue": 1,
+    "duration": 1000,
+    "duplicate": 3,
+    "fadeIn": true,
+    "fadeOut": true,
+    "file": "effect/pok1.tga",
+    "green": 1,
+    "posxStartRand": 3,
+    "posxStartRandMiddle": 0,
+    "posyStartRand": 3,
+    "posyStartRandMiddle": 0,
+    "poszEndRand": 2,
+    "poszEndRandMiddle": 2,
+    "poszStart": 0,
+    "red": 1,
+    "size": 100,
+    "sizeRand": 17,
+    "type": "3D",
+    "zIndex": 1
    }
   ],
   "62": [
@@ -1481,6 +1926,19 @@
     "type": "STR",
     "file": "provoke",
     "wav": "effect/swordman_provoke",
+    "delayWav": 83,
+    "attachedEntity": true
+   },
+   {
+    "wav": "effect/swordman_provoke",
+    "delayWav": 500
+   }
+  ],
+  "68": [
+   {
+    "type": "STR",
+    "file": "mvp",
+    "wav": "effect/st_mvp",
     "attachedEntity": true
    }
   ],
@@ -1859,7 +2317,7 @@
     "type": "FUNC",
     "attachedEntity": true,
     "func": {
-     "rblFunction": "function (Params) {\r\n\t\t\t\tconst start = Params.Inst.startTick;\r\n\t\t\t\tconst duration = 200;\r\n\t\t\t\tCamera.setQuake(start, duration);\r\n\t\t\t}"
+     "rblFunction": "function (Params) {\n\t\t\t\tconst start = Params.Inst.startTick;\n\t\t\t\tconst duration = 200;\n\t\t\t\tCamera.setQuake(start, duration);\n\t\t\t}"
     }
    }
   ],
@@ -1959,7 +2417,7 @@
     "type": "FUNC",
     "attachedEntity": true,
     "func": {
-     "rblFunction": "function (Params) {\r\n\t\t\t\tconst start = Params.Inst.startTick + 600;\r\n\t\t\t\tCamera.setQuake(start);\r\n\t\t\t}"
+     "rblFunction": "function (Params) {\n\t\t\t\tconst start = Params.Inst.startTick + 600;\n\t\t\t\tCamera.setQuake(start);\n\t\t\t}"
     }
    }
   ],
@@ -2096,7 +2554,7 @@
     "type": "FUNC",
     "attachedEntity": true,
     "func": {
-     "rblFunction": "function (Params) {\r\n\t\t\t\tconst start = Params.Inst.startTick + 350;\r\n\t\t\t\tCamera.setQuake(start);\r\n\t\t\t}"
+     "rblFunction": "function (Params) {\n\t\t\t\tconst start = Params.Inst.startTick + 350;\n\t\t\t\tCamera.setQuake(start);\n\t\t\t}"
     }
    }
   ],
@@ -2244,7 +2702,7 @@
     "type": "FUNC",
     "attachedEntity": true,
     "func": {
-     "rblFunction": "function (Params) {\r\n\t\t\t\tconst entity = Params.Init.ownerEntity;\r\n\t\t\t\tconst delay = Params.Inst.startTick - Renderer.tick;\r\n\r\n\t\t\t\tentity.animations.add(function (tick) {\r\n\t\t\t\t\tif (tick >= delay) {\r\n\t\t\t\t\t\tentity.direction = (entity.direction + 2) % 8; // Spinning around\r\n\t\t\t\t\t\treturn true;\r\n\t\t\t\t\t}\r\n\t\t\t\t});\r\n\t\t\t}"
+     "rblFunction": "function (Params) {\n\t\t\t\tconst entity = Params.Init.ownerEntity;\n\t\t\t\tconst delay = Params.Inst.startTick - Renderer.tick;\n\n\t\t\t\tentity.animations.add(function (tick) {\n\t\t\t\t\tif (tick >= delay) {\n\t\t\t\t\t\tentity.direction = (entity.direction + 2) % 8; // Spinning around\n\t\t\t\t\t\treturn true;\n\t\t\t\t\t}\n\t\t\t\t});\n\t\t\t}"
     }
    }
   ],
@@ -2500,7 +2958,7 @@
    {
     "type": "FUNC",
     "func": {
-     "rblFunction": "function (Params) {\r\n\t\t\t\tfor (let i = -2; i \u003c= 2; i++) {\r\n\t\t\t\t\tfor (let j = -2; j \u003c= 2; j++) {\r\n\t\t\t\t\t\tconst newParams = {\r\n\t\t\t\t\t\t\teffect: {\r\n\t\t\t\t\t\t\t\ttype: 'QuadHorn',\r\n\t\t\t\t\t\t\t\ttextureFile: 'effect/stone.bmp',\r\n\t\t\t\t\t\t\t\tattachedEntity: false,\r\n\t\t\t\t\t\t\t\tduration: 1000,\r\n\t\t\t\t\t\t\t\theight: [0.75, 1.2],\r\n\t\t\t\t\t\t\t\toffsetX: [0.2, 0.2],\r\n\t\t\t\t\t\t\t\toffsetY: [0.2, 0.2],\r\n\t\t\t\t\t\t\t\toffsetZ: -0.1,\r\n\t\t\t\t\t\t\t\tbottomSize: [0.4, 0.7],\r\n\t\t\t\t\t\t\t\tblendMode: 1,\r\n\t\t\t\t\t\t\t\trotateY: [1, 360],\r\n\t\t\t\t\t\t\t\trotateZ: [-8.0, 8.0],\r\n\t\t\t\t\t\t\t\tcolor: [1.0, 1.0, 1.0, 1.0],\r\n\t\t\t\t\t\t\t\tanimation: 3,\r\n\t\t\t\t\t\t\t\tanimationSpeed: 250,\r\n\t\t\t\t\t\t\t\tanimationOut: true\r\n\t\t\t\t\t\t\t},\r\n\t\t\t\t\t\t\tInit: {},\r\n\t\t\t\t\t\t\tInst: {}\r\n\t\t\t\t\t\t};\r\n\t\t\t\t\t\tconst newPos = [Params.Init.position[0] + i, Params.Init.position[1] + j];\r\n\t\t\t\t\t\tObject.assign(newParams.Init, Params.Init);\r\n\t\t\t\t\t\tnewParams.Init.position = [newPos[0], newPos[1], Altitude.getCellHeight(newPos[0], newPos[1])];\r\n\t\t\t\t\t\tnewParams.Init.duration = newParams.effect.duration;\r\n\t\t\t\t\t\tObject.assign(newParams.Inst, Params.Inst);\r\n\t\t\t\t\t\tnewParams.Inst.position = [newPos[0], newPos[1], Altitude.getCellHeight(newPos[0], newPos[1])];\r\n\t\t\t\t\t\tnewParams.Inst.duration = newParams.effect.duration;\r\n\t\t\t\t\t\tnewParams.Inst.endTick = newParams.Inst.startTick + newParams.effect.duration;\r\n\t\t\t\t\t\tthis.add(new QuadHorn(newParams.effect, newParams.Inst, newParams.Init), newParams);\r\n\t\t\t\t\t}\r\n\t\t\t\t}\r\n\t\t\t}"
+     "rblFunction": "function (Params) {\n\t\t\t\tfor (let i = -2; i \u003c= 2; i++) {\n\t\t\t\t\tfor (let j = -2; j \u003c= 2; j++) {\n\t\t\t\t\t\tconst newParams = {\n\t\t\t\t\t\t\teffect: {\n\t\t\t\t\t\t\t\ttype: 'QuadHorn',\n\t\t\t\t\t\t\t\ttextureFile: 'effect/stone.bmp',\n\t\t\t\t\t\t\t\tattachedEntity: false,\n\t\t\t\t\t\t\t\tduration: 1000,\n\t\t\t\t\t\t\t\theight: [0.75, 1.2],\n\t\t\t\t\t\t\t\toffsetX: [0.2, 0.2],\n\t\t\t\t\t\t\t\toffsetY: [0.2, 0.2],\n\t\t\t\t\t\t\t\toffsetZ: -0.1,\n\t\t\t\t\t\t\t\tbottomSize: [0.4, 0.7],\n\t\t\t\t\t\t\t\tblendMode: 1,\n\t\t\t\t\t\t\t\trotateY: [1, 360],\n\t\t\t\t\t\t\t\trotateZ: [-8.0, 8.0],\n\t\t\t\t\t\t\t\tcolor: [1.0, 1.0, 1.0, 1.0],\n\t\t\t\t\t\t\t\tanimation: 3,\n\t\t\t\t\t\t\t\tanimationSpeed: 250,\n\t\t\t\t\t\t\t\tanimationOut: true\n\t\t\t\t\t\t\t},\n\t\t\t\t\t\t\tInit: {},\n\t\t\t\t\t\t\tInst: {}\n\t\t\t\t\t\t};\n\t\t\t\t\t\tconst newPos = [Params.Init.position[0] + i, Params.Init.position[1] + j];\n\t\t\t\t\t\tObject.assign(newParams.Init, Params.Init);\n\t\t\t\t\t\tnewParams.Init.position = [newPos[0], newPos[1], Altitude.getCellHeight(newPos[0], newPos[1])];\n\t\t\t\t\t\tnewParams.Init.duration = newParams.effect.duration;\n\t\t\t\t\t\tObject.assign(newParams.Inst, Params.Inst);\n\t\t\t\t\t\tnewParams.Inst.position = [newPos[0], newPos[1], Altitude.getCellHeight(newPos[0], newPos[1])];\n\t\t\t\t\t\tnewParams.Inst.duration = newParams.effect.duration;\n\t\t\t\t\t\tnewParams.Inst.endTick = newParams.Inst.startTick + newParams.effect.duration;\n\t\t\t\t\t\tthis.add(new QuadHorn(newParams.effect, newParams.Inst, newParams.Init), newParams);\n\t\t\t\t\t}\n\t\t\t\t}\n\t\t\t}"
     }
    },
    {
@@ -2511,7 +2969,7 @@
     "type": "FUNC",
     "attachedEntity": true,
     "func": {
-     "rblFunction": "function (Params) {\r\n\t\t\t\tconst start = Params.Inst.startTick;\r\n\t\t\t\tconst duration = 200;\r\n\t\t\t\tCamera.setQuake(start, duration);\r\n\t\t\t}"
+     "rblFunction": "function (Params) {\n\t\t\t\tconst start = Params.Inst.startTick;\n\t\t\t\tconst duration = 200;\n\t\t\t\tCamera.setQuake(start, duration);\n\t\t\t}"
     }
    }
   ],
@@ -2600,11 +3058,18 @@
     "attachedEntity": true
    }
   ],
+  "158": [
+   {
+    "type": "STR",
+    "file": "joblvup",
+    "attachedEntity": true
+   }
+  ],
   "166": [
    {
     "type": "FUNC",
     "func": {
-     "rblFunction": "function (Params) {\r\n\t\t\t\tconst entity = Params.Init.ownerEntity;\r\n\t\t\t\tif (!entity) {\r\n\t\t\t\t\treturn;\r\n\t\t\t\t}\r\n\r\n\t\t\t\tentity._enableTrail = true;\r\n\t\t\t\tentity._blurType = 1;\r\n\r\n\t\t\t\tsetTimeout(() => {\r\n\t\t\t\t\tentity._enableTrail = false;\r\n\t\t\t\t}, Params.Init.duration || 2000);\r\n\t\t\t}"
+     "rblFunction": "function (Params) {\n\t\t\t\tconst entity = Params.Init.ownerEntity;\n\t\t\t\tif (!entity) {\n\t\t\t\t\treturn;\n\t\t\t\t}\n\n\t\t\t\tentity._enableTrail = true;\n\t\t\t\tentity._blurType = 1;\n\n\t\t\t\tsetTimeout(() => {\n\t\t\t\t\tentity._enableTrail = false;\n\t\t\t\t}, Params.Init.duration || 2000);\n\t\t\t}"
     }
    }
   ],
@@ -2661,7 +3126,7 @@
     "type": "FUNC",
     "attachedEntity": true,
     "func": {
-     "rblFunction": "function (Params) {\r\n\t\t\t\tconst start = Params.Inst.startTick;\r\n\t\t\t\tconst duration = 200;\r\n\t\t\t\tCamera.setQuake(start, duration);\r\n\t\t\t}"
+     "rblFunction": "function (Params) {\n\t\t\t\tconst start = Params.Inst.startTick;\n\t\t\t\tconst duration = 200;\n\t\t\t\tCamera.setQuake(start, duration);\n\t\t\t}"
     }
    }
   ],
@@ -2719,7 +3184,7 @@
     "type": "FUNC",
     "attachedEntity": true,
     "func": {
-     "rblFunction": "function (Params) {\r\n\t\t\t\tthis.add(\r\n\t\t\t\t\tnew SwirlingAura(Params.Init.ownerEntity.position, 'ring_blue.tga', Params.Inst.startTick),\r\n\t\t\t\t\tParams\r\n\t\t\t\t);\r\n\t\t\t}"
+     "rblFunction": "function (Params) {\n\t\t\t\tthis.add(\n\t\t\t\t\tnew SwirlingAura(Params.Init.ownerEntity.position, 'ring_blue.tga', Params.Inst.startTick),\n\t\t\t\t\tParams\n\t\t\t\t);\n\t\t\t}"
     }
    }
   ],
@@ -2728,7 +3193,7 @@
     "type": "FUNC",
     "attachedEntity": true,
     "func": {
-     "rblFunction": "function (Params) {\r\n\t\t\t\tthis.add(\r\n\t\t\t\t\tnew GroundAura(\r\n\t\t\t\t\t\tParams.Init.ownerEntity.position,\r\n\t\t\t\t\t\t100, // size (same as original Aura.js)\r\n\t\t\t\t\t\t15.0, // distance (same as original Aura.js)\r\n\t\t\t\t\t\t'pikapika2.bmp',\r\n\t\t\t\t\t\tParams.Inst.startTick\r\n\t\t\t\t\t),\r\n\t\t\t\t\tParams\r\n\t\t\t\t);\r\n\t\t\t}"
+     "rblFunction": "function (Params) {\n\t\t\t\tthis.add(\n\t\t\t\t\tnew GroundAura(\n\t\t\t\t\t\tParams.Init.ownerEntity.position,\n\t\t\t\t\t\t100, // size (same as original Aura.js)\n\t\t\t\t\t\t15.0, // distance (same as original Aura.js)\n\t\t\t\t\t\t'pikapika2.bmp',\n\t\t\t\t\t\tParams.Inst.startTick\n\t\t\t\t\t),\n\t\t\t\t\tParams\n\t\t\t\t);\n\t\t\t}"
     }
    }
   ],
@@ -2737,7 +3202,7 @@
     "type": "FUNC",
     "attachedEntity": true,
     "func": {
-     "rblFunction": "function (Params) {\r\n\t\t\t\t// Default to blue variant (flag1 = 1) unless overridden\r\n\t\t\t\tlet flag1 = 1;\r\n\r\n\t\t\t\t// Allow effect table or caller to override tint variant\r\n\t\t\t\tif (typeof Params.effect.flag1 !== 'undefined') {\r\n\t\t\t\t\tflag1 = Params.effect.flag1;\r\n\t\t\t\t} else if (Params.Inst && typeof Params.Inst.flag1 !== 'undefined') {\r\n\t\t\t\t\tflag1 = Params.Inst.flag1;\r\n\t\t\t\t}\r\n\r\n\t\t\t\tthis.add(\r\n\t\t\t\t\tnew Level99Bubble(Params.Init.ownerEntity.position, 'whitelight.tga', Params.Inst.startTick, flag1),\r\n\t\t\t\t\tParams\r\n\t\t\t\t);\r\n\t\t\t}"
+     "rblFunction": "function (Params) {\n\t\t\t\t// Default to blue variant (flag1 = 1) unless overridden\n\t\t\t\tlet flag1 = 1;\n\n\t\t\t\t// Allow effect table or caller to override tint variant\n\t\t\t\tif (typeof Params.effect.flag1 !== 'undefined') {\n\t\t\t\t\tflag1 = Params.effect.flag1;\n\t\t\t\t} else if (Params.Inst && typeof Params.Inst.flag1 !== 'undefined') {\n\t\t\t\t\tflag1 = Params.Inst.flag1;\n\t\t\t\t}\n\n\t\t\t\tthis.add(\n\t\t\t\t\tnew Level99Bubble(Params.Init.ownerEntity.position, 'whitelight.tga', Params.Inst.startTick, flag1),\n\t\t\t\t\tParams\n\t\t\t\t);\n\t\t\t}"
     }
    }
   ],
@@ -2815,14 +3280,14 @@
     "type": "FUNC",
     "attachedEntity": true,
     "func": {
-     "rblFunction": "function EffectBodyColor(Params) {\r\n\t\t\t\tconst entity = Params.Init.ownerEntity;\r\n\t\t\t\tentity.animations.add(function (tick) {\r\n\t\t\t\t\t// Wait for drain particles from Part 1 (Soul Drain travel)\r\n\t\t\t\t\tif (tick \u003c 500) {\r\n\t\t\t\t\t\treturn false;\r\n\t\t\t\t\t}\r\n\r\n\t\t\t\t\tconst time = tick - 500;\r\n\r\n\t\t\t\t\t// Part 2: Blue tint progression (200ms duration from official source)\r\n\t\t\t\t\tif (time \u003c 200) {\r\n\t\t\t\t\t\t// Formula from official source: m_master->SetArgb(-1, 255-(m_stateCnt+50), 255-(m_stateCnt+50), 255)\r\n\t\t\t\t\t\tconst val = (255 - (time + 50)) / 255;\r\n\t\t\t\t\t\tentity._flashColor[0] = val;\r\n\t\t\t\t\t\tentity._flashColor[1] = val;\r\n\t\t\t\t\t\tentity._flashColor[2] = 1.0;\r\n\t\t\t\t\t\tentity._flashColor[3] = 1.0;\r\n\t\t\t\t\t\tentity.recalculateBlendingColor();\r\n\t\t\t\t\t\treturn false;\r\n\t\t\t\t\t}\r\n\r\n\t\t\t\t\t// Part 3: Smooth fade back to normal (200ms) for premium feel\r\n\t\t\t\t\tif (time \u003c 400) {\r\n\t\t\t\t\t\tconst progress = (time - 200) / 200;\r\n\t\t\t\t\t\tconst startVal = 5 / 255; // 255 - (200 + 50)\r\n\t\t\t\t\t\tconst val = startVal + (1.0 - startVal) * progress;\r\n\t\t\t\t\t\tentity._flashColor[0] = val;\r\n\t\t\t\t\t\tentity._flashColor[1] = val;\r\n\t\t\t\t\t\tentity._flashColor[2] = 1.0;\r\n\t\t\t\t\t\tentity._flashColor[3] = 1.0;\r\n\t\t\t\t\t\tentity.recalculateBlendingColor();\r\n\t\t\t\t\t\treturn false;\r\n\t\t\t\t\t}\r\n\r\n\t\t\t\t\t// Final reset\r\n\t\t\t\t\tentity._flashColor[0] = 1.0;\r\n\t\t\t\t\tentity._flashColor[1] = 1.0;\r\n\t\t\t\t\tentity._flashColor[2] = 1.0;\r\n\t\t\t\t\tentity._flashColor[3] = 1.0;\r\n\t\t\t\t\tentity.recalculateBlendingColor();\r\n\t\t\t\t\treturn true;\r\n\t\t\t\t});\r\n\t\t\t}"
+     "rblFunction": "function EffectBodyColor(Params) {\n\t\t\t\tconst entity = Params.Init.ownerEntity;\n\t\t\t\tentity.animations.add(function (tick) {\n\t\t\t\t\t// Wait for drain particles from Part 1 (Soul Drain travel)\n\t\t\t\t\tif (tick \u003c 500) {\n\t\t\t\t\t\treturn false;\n\t\t\t\t\t}\n\n\t\t\t\t\tconst time = tick - 500;\n\n\t\t\t\t\t// Part 2: Blue tint progression (200ms duration from official source)\n\t\t\t\t\tif (time \u003c 200) {\n\t\t\t\t\t\t// Formula from official source: m_master->SetArgb(-1, 255-(m_stateCnt+50), 255-(m_stateCnt+50), 255)\n\t\t\t\t\t\tconst val = (255 - (time + 50)) / 255;\n\t\t\t\t\t\tentity._flashColor[0] = val;\n\t\t\t\t\t\tentity._flashColor[1] = val;\n\t\t\t\t\t\tentity._flashColor[2] = 1.0;\n\t\t\t\t\t\tentity._flashColor[3] = 1.0;\n\t\t\t\t\t\tentity.recalculateBlendingColor();\n\t\t\t\t\t\treturn false;\n\t\t\t\t\t}\n\n\t\t\t\t\t// Part 3: Smooth fade back to normal (200ms) for premium feel\n\t\t\t\t\tif (time \u003c 400) {\n\t\t\t\t\t\tconst progress = (time - 200) / 200;\n\t\t\t\t\t\tconst startVal = 5 / 255; // 255 - (200 + 50)\n\t\t\t\t\t\tconst val = startVal + (1.0 - startVal) * progress;\n\t\t\t\t\t\tentity._flashColor[0] = val;\n\t\t\t\t\t\tentity._flashColor[1] = val;\n\t\t\t\t\t\tentity._flashColor[2] = 1.0;\n\t\t\t\t\t\tentity._flashColor[3] = 1.0;\n\t\t\t\t\t\tentity.recalculateBlendingColor();\n\t\t\t\t\t\treturn false;\n\t\t\t\t\t}\n\n\t\t\t\t\t// Final reset\n\t\t\t\t\tentity._flashColor[0] = 1.0;\n\t\t\t\t\tentity._flashColor[1] = 1.0;\n\t\t\t\t\tentity._flashColor[2] = 1.0;\n\t\t\t\t\tentity._flashColor[3] = 1.0;\n\t\t\t\t\tentity.recalculateBlendingColor();\n\t\t\t\t\treturn true;\n\t\t\t\t});\n\t\t\t}"
     }
    },
    {
     "type": "FUNC",
     "attachedEntity": true,
     "func": {
-     "rblFunction": "function EffectBodyColor(Params) {\r\n\t\t\t\t// make target blue\r\n\t\t\t\tconst entity = Params.Init.otherEntity;\r\n\t\t\t\tif (!entity) return true;\r\n\t\t\t\tentity.animations.add(function (tick) {\r\n\t\t\t\t\tconst time = tick;\r\n\r\n\t\t\t\t\t// Part 1: Blue tint progression (200ms duration from official source)\r\n\t\t\t\t\tif (time \u003c 200) {\r\n\t\t\t\t\t\t// Formula from official source: m_master->SetArgb(-1, 255-(m_stateCnt+50), 255-(m_stateCnt+50), 255)\r\n\t\t\t\t\t\tconst val = (255 - (time + 50)) / 255;\r\n\t\t\t\t\t\tentity._flashColor[0] = val;\r\n\t\t\t\t\t\tentity._flashColor[1] = val;\r\n\t\t\t\t\t\tentity._flashColor[2] = 1.0;\r\n\t\t\t\t\t\tentity._flashColor[3] = 1.0;\r\n\t\t\t\t\t\tentity.recalculateBlendingColor();\r\n\t\t\t\t\t\treturn false;\r\n\t\t\t\t\t}\r\n\r\n\t\t\t\t\t// Part 2: Smooth fade back to normal (200ms) for premium feel\r\n\t\t\t\t\tif (time \u003c 400) {\r\n\t\t\t\t\t\tconst progress = (time - 200) / 200;\r\n\t\t\t\t\t\tconst startVal = 5 / 255; // 255 - (200 + 50)\r\n\t\t\t\t\t\tconst val = startVal + (1.0 - startVal) * progress;\r\n\t\t\t\t\t\tentity._flashColor[0] = val;\r\n\t\t\t\t\t\tentity._flashColor[1] = val;\r\n\t\t\t\t\t\tentity._flashColor[2] = 1.0;\r\n\t\t\t\t\t\tentity._flashColor[3] = 1.0;\r\n\t\t\t\t\t\tentity.recalculateBlendingColor();\r\n\t\t\t\t\t\treturn false;\r\n\t\t\t\t\t}\r\n\r\n\t\t\t\t\t// Final reset\r\n\t\t\t\t\tentity._flashColor[0] = 1.0;\r\n\t\t\t\t\tentity._flashColor[1] = 1.0;\r\n\t\t\t\t\tentity._flashColor[2] = 1.0;\r\n\t\t\t\t\tentity._flashColor[3] = 1.0;\r\n\t\t\t\t\tentity.recalculateBlendingColor();\r\n\t\t\t\t\treturn true;\r\n\t\t\t\t});\r\n\t\t\t}"
+     "rblFunction": "function EffectBodyColor(Params) {\n\t\t\t\t// make target blue\n\t\t\t\tconst entity = Params.Init.otherEntity;\n\t\t\t\tif (!entity) return true;\n\t\t\t\tentity.animations.add(function (tick) {\n\t\t\t\t\tconst time = tick;\n\n\t\t\t\t\t// Part 1: Blue tint progression (200ms duration from official source)\n\t\t\t\t\tif (time \u003c 200) {\n\t\t\t\t\t\t// Formula from official source: m_master->SetArgb(-1, 255-(m_stateCnt+50), 255-(m_stateCnt+50), 255)\n\t\t\t\t\t\tconst val = (255 - (time + 50)) / 255;\n\t\t\t\t\t\tentity._flashColor[0] = val;\n\t\t\t\t\t\tentity._flashColor[1] = val;\n\t\t\t\t\t\tentity._flashColor[2] = 1.0;\n\t\t\t\t\t\tentity._flashColor[3] = 1.0;\n\t\t\t\t\t\tentity.recalculateBlendingColor();\n\t\t\t\t\t\treturn false;\n\t\t\t\t\t}\n\n\t\t\t\t\t// Part 2: Smooth fade back to normal (200ms) for premium feel\n\t\t\t\t\tif (time \u003c 400) {\n\t\t\t\t\t\tconst progress = (time - 200) / 200;\n\t\t\t\t\t\tconst startVal = 5 / 255; // 255 - (200 + 50)\n\t\t\t\t\t\tconst val = startVal + (1.0 - startVal) * progress;\n\t\t\t\t\t\tentity._flashColor[0] = val;\n\t\t\t\t\t\tentity._flashColor[1] = val;\n\t\t\t\t\t\tentity._flashColor[2] = 1.0;\n\t\t\t\t\t\tentity._flashColor[3] = 1.0;\n\t\t\t\t\t\tentity.recalculateBlendingColor();\n\t\t\t\t\t\treturn false;\n\t\t\t\t\t}\n\n\t\t\t\t\t// Final reset\n\t\t\t\t\tentity._flashColor[0] = 1.0;\n\t\t\t\t\tentity._flashColor[1] = 1.0;\n\t\t\t\t\tentity._flashColor[2] = 1.0;\n\t\t\t\t\tentity._flashColor[3] = 1.0;\n\t\t\t\t\tentity.recalculateBlendingColor();\n\t\t\t\t\treturn true;\n\t\t\t\t});\n\t\t\t}"
     }
    }
   ],
@@ -2837,7 +3302,7 @@
     "type": "FUNC",
     "attachedEntity": true,
     "func": {
-     "rblFunction": "function (Params) {\r\n\t\t\t\tconst start = Params.Inst.startTick + 200;\r\n\t\t\t\tconst duration = 200;\r\n\t\t\t\tCamera.setQuake(start, duration);\r\n\t\t\t}"
+     "rblFunction": "function (Params) {\n\t\t\t\tconst start = Params.Inst.startTick + 200;\n\t\t\t\tconst duration = 200;\n\t\t\t\tCamera.setQuake(start, duration);\n\t\t\t}"
     }
    }
   ],
@@ -3395,7 +3860,7 @@
     "type": "FUNC",
     "attachedEntity": false,
     "func": {
-     "rblFunction": "function (Params) {\r\n\t\t\t\tthis.add(\r\n\t\t\t\t\tnew PropertyGround(Params.Inst.position, 3.0, 1.0, 2, 'ring_red', Params.Inst.startTick),\r\n\t\t\t\t\tParams\r\n\t\t\t\t);\r\n\t\t\t}"
+     "rblFunction": "function (Params) {\n\t\t\t\tthis.add(\n\t\t\t\t\tnew PropertyGround(Params.Inst.position, 3.0, 1.0, 2, 'ring_red', Params.Inst.startTick),\n\t\t\t\t\tParams\n\t\t\t\t);\n\t\t\t}"
     }
    }
   ],
@@ -3404,7 +3869,7 @@
     "type": "FUNC",
     "attachedEntity": false,
     "func": {
-     "rblFunction": "function (Params) {\r\n\t\t\t\tthis.add(\r\n\t\t\t\t\tnew PropertyGround(Params.Inst.position, 3.0, 1.0, 2, 'ring_blue', Params.Inst.startTick),\r\n\t\t\t\t\tParams\r\n\t\t\t\t);\r\n\t\t\t}"
+     "rblFunction": "function (Params) {\n\t\t\t\tthis.add(\n\t\t\t\t\tnew PropertyGround(Params.Inst.position, 3.0, 1.0, 2, 'ring_blue', Params.Inst.startTick),\n\t\t\t\t\tParams\n\t\t\t\t);\n\t\t\t}"
     }
    }
   ],
@@ -3413,7 +3878,7 @@
     "type": "FUNC",
     "attachedEntity": false,
     "func": {
-     "rblFunction": "function (Params) {\r\n\t\t\t\tthis.add(\r\n\t\t\t\t\tnew PropertyGround(Params.Inst.position, 3.0, 1.0, 2, 'ring_yellow', Params.Inst.startTick),\r\n\t\t\t\t\tParams\r\n\t\t\t\t);\r\n\t\t\t}"
+     "rblFunction": "function (Params) {\n\t\t\t\tthis.add(\n\t\t\t\t\tnew PropertyGround(Params.Inst.position, 3.0, 1.0, 2, 'ring_yellow', Params.Inst.startTick),\n\t\t\t\t\tParams\n\t\t\t\t);\n\t\t\t}"
     }
    }
   ],
@@ -3422,7 +3887,7 @@
     "type": "FUNC",
     "attachedEntity": false,
     "func": {
-     "rblFunction": "function (Params) {\r\n\t\t\t\tthis.add(new LPEffect(Params.Inst.position, Params.Inst.startTick), Params);\r\n\t\t\t}"
+     "rblFunction": "function (Params) {\n\t\t\t\tthis.add(new LPEffect(Params.Inst.position, Params.Inst.startTick), Params);\n\t\t\t}"
     }
    }
   ],
@@ -3980,7 +4445,7 @@
     "type": "FUNC",
     "attachedEntity": true,
     "func": {
-     "rblFunction": "function (Params) {\r\n\t\t\t\tif (Params.Init.ownerAID == Session.Entity.GID) {\r\n\t\t\t\t\tconst msg = DB.getRandomJoke();\r\n\t\t\t\t\tif (msg) {\r\n\t\t\t\t\t\tChatBox.onRequestTalk('', msg, ChatBox.TYPE.PUBLIC);\r\n\t\t\t\t\t}\r\n\t\t\t\t}\r\n\t\t\t}"
+     "rblFunction": "function (Params) {\n\t\t\t\tif (Params.Init.ownerAID == Session.Entity.GID) {\n\t\t\t\t\tconst msg = DB.getRandomJoke();\n\t\t\t\t\tif (msg) {\n\t\t\t\t\t\tChatBox.onRequestTalk('', msg, ChatBox.TYPE.PUBLIC);\n\t\t\t\t\t}\n\t\t\t\t}\n\t\t\t}"
     }
    }
   ],
@@ -3989,7 +4454,7 @@
     "type": "FUNC",
     "attachedEntity": true,
     "func": {
-     "rblFunction": "function (Params) {\r\n\t\t\t\tif (Params.Init.ownerAID == Session.Entity.GID) {\r\n\t\t\t\t\tconst msg = DB.getRandomScream();\r\n\t\t\t\t\tif (msg) {\r\n\t\t\t\t\t\tChatBox.onRequestTalk('', msg, ChatBox.TYPE.PUBLIC);\r\n\t\t\t\t\t}\r\n\t\t\t\t}\r\n\t\t\t}"
+     "rblFunction": "function (Params) {\n\t\t\t\tif (Params.Init.ownerAID == Session.Entity.GID) {\n\t\t\t\t\tconst msg = DB.getRandomScream();\n\t\t\t\t\tif (msg) {\n\t\t\t\t\t\tChatBox.onRequestTalk('', msg, ChatBox.TYPE.PUBLIC);\n\t\t\t\t\t}\n\t\t\t\t}\n\t\t\t}"
     }
    }
   ],
@@ -4048,13 +4513,25 @@
   "309": [
    {
     "type": "2D",
-    "alphaMax": 0.2,
+    "alphaMax": 0.3137254901960784,
     "blendMode": 2,
     "file": "effect/pikapika2.bmp",
-    "fadeOut": true,
-    "duration": 1000,
-    "size": 100,
-    "posz": 2,
+    "red": 0.5882352941176471,
+    "green": 0.5882352941176471,
+    "blue": 0.9803921568627451,
+    "angleRand": [
+     0,
+     359
+    ],
+    "fadeInMs": 333.33333333333337,
+    "fadeOutStartMs": 1666.6666666666667,
+    "duration": 3000,
+    "size": 140,
+    "sizePulse": {
+     "amount": 0.05,
+     "degPerTick": 3
+    },
+    "posz": 2.4,
     "wav": "_heal_effect"
    }
   ],
@@ -4729,6 +5206,40 @@
     "delayWav": 400
    }
   ],
+  "331": [
+   {
+    "type": "3D",
+    "duplicate": 12,
+    "file": "effect/pok1.tga",
+    "delay": 500,
+    "timeBetweenDupli": 10,
+    "alphaMax": 0.8,
+    "fadeOut": true,
+    "fadeIn": true,
+    "zIndex": 1,
+    "size": 30,
+    "sizeRand": 20,
+    "red": 0.9,
+    "green": 1,
+    "blue": 0.9,
+    "blendMode": 2,
+    "poszStartRand": 1.5,
+    "poszStartRandMiddle": 2,
+    "poszEndRandMiddle": 5,
+    "poszEndRand": 1,
+    "sparkling": true,
+    "sparkNumberRand": [
+     3,
+     6
+    ],
+    "posxRand": 0.6,
+    "posyRand": 0.6,
+    "attachedEntity": true
+   },
+   {
+    "wav": "_heal_effect"
+   }
+  ],
   "336": [
    {
     "wav": "effect/kyrie_guard",
@@ -4862,8 +5373,23 @@
     "type": "FUNC",
     "attachedEntity": true,
     "func": {
-     "rblFunction": "function (Params) {\r\n\t\t\t\tconst start = Params.Inst.startTick + 500;\r\n\t\t\t\tCamera.setQuake(start);\r\n\t\t\t}"
+     "rblFunction": "function (Params) {\n\t\t\t\tconst start = Params.Inst.startTick + 500;\n\t\t\t\tCamera.setQuake(start);\n\t\t\t}"
     }
+   }
+  ],
+  "371": [
+   {
+    "type": "STR",
+    "file": "angel",
+    "wav": "levelup",
+    "attachedEntity": true
+   }
+  ],
+  "372": [
+   {
+    "type": "STR",
+    "file": "devil",
+    "attachedEntity": true
    }
   ],
   "388": [
@@ -4890,7 +5416,7 @@
     "type": "FUNC",
     "attachedEntity": true,
     "func": {
-     "rblFunction": "function EffectBodyColor(Params) {\r\n\t\t\t\tconst entity = Params.Init.ownerEntity;\r\n\t\t\t\tentity.animations.add(function (tick) {\r\n\t\t\t\t\tif (tick \u003c 1000) {\r\n\t\t\t\t\t\tentity._flashColor[0] = Math.random();\r\n\t\t\t\t\t\tentity._flashColor[1] = Math.random();\r\n\t\t\t\t\t\tentity._flashColor[2] = Math.random();\r\n\t\t\t\t\t\tentity.recalculateBlendingColor();\r\n\t\t\t\t\t} else {\r\n\t\t\t\t\t\tentity._flashColor[0] = 1;\r\n\t\t\t\t\t\tentity._flashColor[1] = 1;\r\n\t\t\t\t\t\tentity._flashColor[2] = 1;\r\n\t\t\t\t\t\tentity._flashColor[3] = 1;\r\n\t\t\t\t\t\tentity.recalculateBlendingColor();\r\n\t\t\t\t\t\treturn true;\r\n\t\t\t\t\t}\r\n\t\t\t\t});\r\n\t\t\t}"
+     "rblFunction": "function EffectBodyColor(Params) {\n\t\t\t\tconst entity = Params.Init.ownerEntity;\n\t\t\t\tentity.animations.add(function (tick) {\n\t\t\t\t\tif (tick \u003c 1000) {\n\t\t\t\t\t\tentity._flashColor[0] = Math.random();\n\t\t\t\t\t\tentity._flashColor[1] = Math.random();\n\t\t\t\t\t\tentity._flashColor[2] = Math.random();\n\t\t\t\t\t\tentity.recalculateBlendingColor();\n\t\t\t\t\t} else {\n\t\t\t\t\t\tentity._flashColor[0] = 1;\n\t\t\t\t\t\tentity._flashColor[1] = 1;\n\t\t\t\t\t\tentity._flashColor[2] = 1;\n\t\t\t\t\t\tentity._flashColor[3] = 1;\n\t\t\t\t\t\tentity.recalculateBlendingColor();\n\t\t\t\t\t\treturn true;\n\t\t\t\t\t}\n\t\t\t\t});\n\t\t\t}"
     },
     "wav": "effect/swordman_provoke"
    }
@@ -4900,7 +5426,7 @@
     "type": "FUNC",
     "attachedEntity": false,
     "func": {
-     "rblFunction": "function (Params) {\r\n\t\t\t\tthis.add(new SpiderWeb(Params.Inst.position, Params.Inst.startTick), Params);\r\n\t\t\t}"
+     "rblFunction": "function (Params) {\n\t\t\t\tthis.add(new SpiderWeb(Params.Inst.position, Params.Inst.startTick), Params);\n\t\t\t}"
     }
    }
   ],
@@ -5118,6 +5644,25 @@
     "type": "SPR",
     "file": "스톱",
     "attachedEntity": true
+   }
+  ],
+  "454": [
+   {
+    "alphaMax": 0.8,
+    "animation": 2,
+    "attachedEntity": true,
+    "blendMode": 2,
+    "blue": 1,
+    "bottomSize": 1,
+    "fade": true,
+    "green": 1,
+    "height": 4,
+    "red": 1,
+    "rotate": true,
+    "textureName": "ring_black",
+    "topSize": 5,
+    "type": "CYLINDER",
+    "wav": "effect/ef_beginspell"
    }
   ],
   "456": [
@@ -5403,7 +5948,7 @@
     "type": "FUNC",
     "attachedEntity": true,
     "func": {
-     "rblFunction": "function (Params) {\r\n\t\t\t\tconst start = Params.Inst.startTick + 200;\r\n\t\t\t\tCamera.setQuake(start);\r\n\t\t\t}"
+     "rblFunction": "function (Params) {\n\t\t\t\tconst start = Params.Inst.startTick + 200;\n\t\t\t\tCamera.setQuake(start);\n\t\t\t}"
     }
    }
   ],
@@ -5772,7 +6317,7 @@
     "duplicate": 3,
     "timeBetweenDupli": 35,
     "func": {
-     "rblFunction": "function (Params) {\r\n\t\t\t\tconst start = Params.Inst.startTick;\r\n\t\t\t\tCamera.setQuake(start);\r\n\t\t\t}"
+     "rblFunction": "function (Params) {\n\t\t\t\tconst start = Params.Inst.startTick;\n\t\t\t\tCamera.setQuake(start);\n\t\t\t}"
     }
    }
   ],
@@ -5787,7 +6332,7 @@
     "type": "FUNC",
     "attachedEntity": true,
     "func": {
-     "rblFunction": "function (Params) {\r\n\t\t\t\tconst start = Params.Inst.startTick;\r\n\t\t\t\tCamera.setQuake(start);\r\n\t\t\t}"
+     "rblFunction": "function (Params) {\n\t\t\t\tconst start = Params.Inst.startTick;\n\t\t\t\tCamera.setQuake(start);\n\t\t\t}"
     }
    }
   ],
@@ -5804,7 +6349,7 @@
     "type": "FUNC",
     "attachedEntity": false,
     "func": {
-     "rblFunction": "function (Params) {\r\n\t\t\t\tconst self = this;\r\n\t\t\t\tEvillandEffects.forEach(function (effect) {\r\n\t\t\t\t\tself.add(new effect(Params.Inst.position, Params.Inst.startTick), Params);\r\n\t\t\t\t});\r\n\t\t\t}"
+     "rblFunction": "function (Params) {\n\t\t\t\tconst self = this;\n\t\t\t\tEvillandEffects.forEach(function (effect) {\n\t\t\t\t\tself.add(new effect(Params.Inst.position, Params.Inst.startTick), Params);\n\t\t\t\t});\n\t\t\t}"
     }
    }
   ],
@@ -5870,7 +6415,7 @@
     "type": "FUNC",
     "attachedEntity": true,
     "func": {
-     "rblFunction": "function (Params) {\r\n\t\t\t\tconst start = Params.Inst.startTick;\r\n\t\t\t\tconst duration = 200;\r\n\t\t\t\tCamera.setQuake(start, duration);\r\n\t\t\t}"
+     "rblFunction": "function (Params) {\n\t\t\t\tconst start = Params.Inst.startTick;\n\t\t\t\tconst duration = 200;\n\t\t\t\tCamera.setQuake(start, duration);\n\t\t\t}"
     }
    }
   ],
@@ -5884,7 +6429,7 @@
     "type": "FUNC",
     "attachedEntity": true,
     "func": {
-     "rblFunction": "function EffectBodyColor(Params) {\r\n\t\t\t\tconst entity = Params.Init.ownerEntity;\r\n\t\t\t\tentity.animations.add(function (tick) {\r\n\t\t\t\t\tif (!entity.cast.display) {\r\n\t\t\t\t\t\t//we don't know cast time here so.. let's hack\r\n\t\t\t\t\t\tentity._flashColor[0] = 1.0;\r\n\t\t\t\t\t\tentity._flashColor[1] = 1.0;\r\n\t\t\t\t\t\tentity._flashColor[2] = 1.0;\r\n\t\t\t\t\t\tentity._flashColor[3] = 1.0;\r\n\t\t\t\t\t\tentity.recalculateBlendingColor();\r\n\t\t\t\t\t\treturn true;\r\n\t\t\t\t\t}\r\n\t\t\t\t\tentity._flashColor[0] = Math.random();\r\n\t\t\t\t\tentity._flashColor[1] = Math.random();\r\n\t\t\t\t\tentity._flashColor[2] = Math.random();\r\n\t\t\t\t\tentity._flashColor[3] = 0.5 + Math.random() / 2;\r\n\t\t\t\t\tentity.recalculateBlendingColor();\r\n\t\t\t\t});\r\n\t\t\t}"
+     "rblFunction": "function EffectBodyColor(Params) {\n\t\t\t\tconst entity = Params.Init.ownerEntity;\n\t\t\t\tentity.animations.add(function (tick) {\n\t\t\t\t\tif (!entity.cast.display) {\n\t\t\t\t\t\t//we don't know cast time here so.. let's hack\n\t\t\t\t\t\tentity._flashColor[0] = 1.0;\n\t\t\t\t\t\tentity._flashColor[1] = 1.0;\n\t\t\t\t\t\tentity._flashColor[2] = 1.0;\n\t\t\t\t\t\tentity._flashColor[3] = 1.0;\n\t\t\t\t\t\tentity.recalculateBlendingColor();\n\t\t\t\t\t\treturn true;\n\t\t\t\t\t}\n\t\t\t\t\tentity._flashColor[0] = Math.random();\n\t\t\t\t\tentity._flashColor[1] = Math.random();\n\t\t\t\t\tentity._flashColor[2] = Math.random();\n\t\t\t\t\tentity._flashColor[3] = 0.5 + Math.random() / 2;\n\t\t\t\t\tentity.recalculateBlendingColor();\n\t\t\t\t});\n\t\t\t}"
     }
    }
   ],
@@ -5904,7 +6449,7 @@
     "type": "FUNC",
     "attachedEntity": false,
     "func": {
-     "rblFunction": "function (Params) {\r\n\t\t\t\tconst self = this;\r\n\t\t\t\tDissonanceEffects.forEach(function (effect) {\r\n\t\t\t\t\tself.add(new effect(Params.Inst.position, Params.Inst.startTick), Params);\r\n\t\t\t\t});\r\n\t\t\t}"
+     "rblFunction": "function (Params) {\n\t\t\t\tconst self = this;\n\t\t\t\tDissonanceEffects.forEach(function (effect) {\n\t\t\t\t\tself.add(new effect(Params.Inst.position, Params.Inst.startTick), Params);\n\t\t\t\t});\n\t\t\t}"
     }
    }
   ],
@@ -5913,7 +6458,7 @@
     "type": "FUNC",
     "attachedEntity": false,
     "func": {
-     "rblFunction": "function (Params) {\r\n\t\t\t\tconst self = this;\r\n\t\t\t\tLullabyEffects.forEach(function (effect) {\r\n\t\t\t\t\tself.add(new effect(Params.Inst.position, Params.Inst.startTick), Params);\r\n\t\t\t\t});\r\n\t\t\t}"
+     "rblFunction": "function (Params) {\n\t\t\t\tconst self = this;\n\t\t\t\tLullabyEffects.forEach(function (effect) {\n\t\t\t\t\tself.add(new effect(Params.Inst.position, Params.Inst.startTick), Params);\n\t\t\t\t});\n\t\t\t}"
     }
    }
   ],
@@ -5922,7 +6467,7 @@
     "type": "FUNC",
     "attachedEntity": false,
     "func": {
-     "rblFunction": "function (Params) {\r\n\t\t\t\tconst self = this;\r\n\t\t\t\tMrKimEffects.forEach(function (effect) {\r\n\t\t\t\t\tself.add(new effect(Params.Inst.position, Params.Inst.startTick), Params);\r\n\t\t\t\t});\r\n\t\t\t}"
+     "rblFunction": "function (Params) {\n\t\t\t\tconst self = this;\n\t\t\t\tMrKimEffects.forEach(function (effect) {\n\t\t\t\t\tself.add(new effect(Params.Inst.position, Params.Inst.startTick), Params);\n\t\t\t\t});\n\t\t\t}"
     }
    }
   ],
@@ -5931,7 +6476,7 @@
     "type": "FUNC",
     "attachedEntity": false,
     "func": {
-     "rblFunction": "function (Params) {\r\n\t\t\t\tconst self = this;\r\n\t\t\t\tEtChaosEffects.forEach(function (effect) {\r\n\t\t\t\t\tself.add(new effect(Params.Inst.position, Params.Inst.startTick), Params);\r\n\t\t\t\t});\r\n\t\t\t}"
+     "rblFunction": "function (Params) {\n\t\t\t\tconst self = this;\n\t\t\t\tEtChaosEffects.forEach(function (effect) {\n\t\t\t\t\tself.add(new effect(Params.Inst.position, Params.Inst.startTick), Params);\n\t\t\t\t});\n\t\t\t}"
     }
    }
   ],
@@ -5940,7 +6485,7 @@
     "type": "FUNC",
     "attachedEntity": false,
     "func": {
-     "rblFunction": "function (Params) {\r\n\t\t\t\tconst self = this;\r\n\t\t\t\tDrumEffects.forEach(function (effect) {\r\n\t\t\t\t\tself.add(new effect(Params.Inst.position, Params.Inst.startTick), Params);\r\n\t\t\t\t});\r\n\t\t\t}"
+     "rblFunction": "function (Params) {\n\t\t\t\tconst self = this;\n\t\t\t\tDrumEffects.forEach(function (effect) {\n\t\t\t\t\tself.add(new effect(Params.Inst.position, Params.Inst.startTick), Params);\n\t\t\t\t});\n\t\t\t}"
     }
    }
   ],
@@ -5949,7 +6494,7 @@
     "type": "FUNC",
     "attachedEntity": false,
     "func": {
-     "rblFunction": "function (Params) {\r\n\t\t\t\tconst self = this;\r\n\t\t\t\tNibelungEffects.forEach(function (effect) {\r\n\t\t\t\t\tself.add(new effect(Params.Inst.position, Params.Inst.startTick), Params);\r\n\t\t\t\t});\r\n\t\t\t}"
+     "rblFunction": "function (Params) {\n\t\t\t\tconst self = this;\n\t\t\t\tNibelungEffects.forEach(function (effect) {\n\t\t\t\t\tself.add(new effect(Params.Inst.position, Params.Inst.startTick), Params);\n\t\t\t\t});\n\t\t\t}"
     }
    }
   ],
@@ -5958,7 +6503,7 @@
     "type": "FUNC",
     "attachedEntity": false,
     "func": {
-     "rblFunction": "function (Params) {\r\n\t\t\t\tconst self = this;\r\n\t\t\t\tLokiEffects.forEach(function (effect) {\r\n\t\t\t\t\tself.add(new effect(Params.Inst.position, Params.Inst.startTick), Params);\r\n\t\t\t\t});\r\n\t\t\t}"
+     "rblFunction": "function (Params) {\n\t\t\t\tconst self = this;\n\t\t\t\tLokiEffects.forEach(function (effect) {\n\t\t\t\t\tself.add(new effect(Params.Inst.position, Params.Inst.startTick), Params);\n\t\t\t\t});\n\t\t\t}"
     }
    }
   ],
@@ -5967,7 +6512,7 @@
     "type": "FUNC",
     "attachedEntity": false,
     "func": {
-     "rblFunction": "function (Params) {\r\n\t\t\t\tconst self = this;\r\n\t\t\t\tAbyssEffects.forEach(function (effect) {\r\n\t\t\t\t\tself.add(new effect(Params.Inst.position, Params.Inst.startTick), Params);\r\n\t\t\t\t});\r\n\t\t\t}"
+     "rblFunction": "function (Params) {\n\t\t\t\tconst self = this;\n\t\t\t\tAbyssEffects.forEach(function (effect) {\n\t\t\t\t\tself.add(new effect(Params.Inst.position, Params.Inst.startTick), Params);\n\t\t\t\t});\n\t\t\t}"
     }
    }
   ],
@@ -5976,7 +6521,7 @@
     "type": "FUNC",
     "attachedEntity": false,
     "func": {
-     "rblFunction": "function (Params) {\r\n\t\t\t\tconst self = this;\r\n\t\t\t\tSiegfiedEffects.forEach(function (effect) {\r\n\t\t\t\t\tself.add(new effect(Params.Inst.position, Params.Inst.startTick), Params);\r\n\t\t\t\t});\r\n\t\t\t}"
+     "rblFunction": "function (Params) {\n\t\t\t\tconst self = this;\n\t\t\t\tSiegfiedEffects.forEach(function (effect) {\n\t\t\t\t\tself.add(new effect(Params.Inst.position, Params.Inst.startTick), Params);\n\t\t\t\t});\n\t\t\t}"
     }
    }
   ],
@@ -5985,7 +6530,7 @@
     "type": "FUNC",
     "attachedEntity": false,
     "func": {
-     "rblFunction": "function (Params) {\r\n\t\t\t\tconst self = this;\r\n\t\t\t\tWhistleEffects.forEach(function (effect) {\r\n\t\t\t\t\tself.add(new effect(Params.Inst.position, Params.Inst.startTick), Params);\r\n\t\t\t\t});\r\n\t\t\t}"
+     "rblFunction": "function (Params) {\n\t\t\t\tconst self = this;\n\t\t\t\tWhistleEffects.forEach(function (effect) {\n\t\t\t\t\tself.add(new effect(Params.Inst.position, Params.Inst.startTick), Params);\n\t\t\t\t});\n\t\t\t}"
     }
    }
   ],
@@ -5994,7 +6539,7 @@
     "type": "FUNC",
     "attachedEntity": false,
     "func": {
-     "rblFunction": "function (Params) {\r\n\t\t\t\tconst self = this;\r\n\t\t\t\tSinEffects.forEach(function (effect) {\r\n\t\t\t\t\tself.add(new effect(Params.Inst.position, Params.Inst.startTick), Params);\r\n\t\t\t\t});\r\n\t\t\t}"
+     "rblFunction": "function (Params) {\n\t\t\t\tconst self = this;\n\t\t\t\tSinEffects.forEach(function (effect) {\n\t\t\t\t\tself.add(new effect(Params.Inst.position, Params.Inst.startTick), Params);\n\t\t\t\t});\n\t\t\t}"
     }
    }
   ],
@@ -6003,7 +6548,7 @@
     "type": "FUNC",
     "attachedEntity": false,
     "func": {
-     "rblFunction": "function (Params) {\r\n\t\t\t\tconst self = this;\r\n\t\t\t\tconst bragiNoteEffect = getBragiSpellNote();\r\n\t\t\t\tself.add(new bragiNoteEffect(Params.Inst.position, Params.Inst.startTick, 2), Params);\r\n\t\t\t}"
+     "rblFunction": "function (Params) {\n\t\t\t\tconst self = this;\n\t\t\t\tconst bragiNoteEffect = getBragiSpellNote();\n\t\t\t\tself.add(new bragiNoteEffect(Params.Inst.position, Params.Inst.startTick, 2), Params);\n\t\t\t}"
     }
    }
   ],
@@ -6012,7 +6557,7 @@
     "type": "FUNC",
     "attachedEntity": false,
     "func": {
-     "rblFunction": "function (Params) {\r\n\t\t\t\tconst self = this;\r\n\t\t\t\tAppleEffects.forEach(function (effect) {\r\n\t\t\t\t\tself.add(new effect(Params.Inst.position, Params.Inst.startTick), Params);\r\n\t\t\t\t});\r\n\t\t\t}"
+     "rblFunction": "function (Params) {\n\t\t\t\tconst self = this;\n\t\t\t\tAppleEffects.forEach(function (effect) {\n\t\t\t\t\tself.add(new effect(Params.Inst.position, Params.Inst.startTick), Params);\n\t\t\t\t});\n\t\t\t}"
     }
    }
   ],
@@ -6021,7 +6566,7 @@
     "type": "FUNC",
     "attachedEntity": false,
     "func": {
-     "rblFunction": "function (Params) {\r\n\t\t\t\tconst self = this;\r\n\t\t\t\tUglyEffects.forEach(function (effect) {\r\n\t\t\t\t\tself.add(new effect(Params.Inst.position, Params.Inst.startTick), Params);\r\n\t\t\t\t});\r\n\t\t\t}"
+     "rblFunction": "function (Params) {\n\t\t\t\tconst self = this;\n\t\t\t\tUglyEffects.forEach(function (effect) {\n\t\t\t\t\tself.add(new effect(Params.Inst.position, Params.Inst.startTick), Params);\n\t\t\t\t});\n\t\t\t}"
     }
    }
   ],
@@ -6030,7 +6575,7 @@
     "type": "FUNC",
     "attachedEntity": false,
     "func": {
-     "rblFunction": "function (Params) {\r\n\t\t\t\tconst self = this;\r\n\t\t\t\tHummingEffects.forEach(function (effect) {\r\n\t\t\t\t\tself.add(new effect(Params.Inst.position, Params.Inst.startTick), Params);\r\n\t\t\t\t});\r\n\t\t\t}"
+     "rblFunction": "function (Params) {\n\t\t\t\tconst self = this;\n\t\t\t\tHummingEffects.forEach(function (effect) {\n\t\t\t\t\tself.add(new effect(Params.Inst.position, Params.Inst.startTick), Params);\n\t\t\t\t});\n\t\t\t}"
     }
    }
   ],
@@ -6039,7 +6584,7 @@
     "type": "FUNC",
     "attachedEntity": false,
     "func": {
-     "rblFunction": "function (Params) {\r\n\t\t\t\tconst self = this;\r\n\t\t\t\tForgetEffects.forEach(function (effect) {\r\n\t\t\t\t\tself.add(new effect(Params.Inst.position, Params.Inst.startTick), Params);\r\n\t\t\t\t});\r\n\t\t\t}"
+     "rblFunction": "function (Params) {\n\t\t\t\tconst self = this;\n\t\t\t\tForgetEffects.forEach(function (effect) {\n\t\t\t\t\tself.add(new effect(Params.Inst.position, Params.Inst.startTick), Params);\n\t\t\t\t});\n\t\t\t}"
     }
    }
   ],
@@ -6048,7 +6593,7 @@
     "type": "FUNC",
     "attachedEntity": false,
     "func": {
-     "rblFunction": "function (Params) {\r\n\t\t\t\tconst self = this;\r\n\t\t\t\tFortuneEffects.forEach(function (effect) {\r\n\t\t\t\t\tself.add(new effect(Params.Inst.position, Params.Inst.startTick), Params);\r\n\t\t\t\t});\r\n\t\t\t}"
+     "rblFunction": "function (Params) {\n\t\t\t\tconst self = this;\n\t\t\t\tFortuneEffects.forEach(function (effect) {\n\t\t\t\t\tself.add(new effect(Params.Inst.position, Params.Inst.startTick), Params);\n\t\t\t\t});\n\t\t\t}"
     }
    }
   ],
@@ -6057,7 +6602,7 @@
     "type": "FUNC",
     "attachedEntity": false,
     "func": {
-     "rblFunction": "function (Params) {\r\n\t\t\t\tconst self = this;\r\n\t\t\t\tServiceEffects.forEach(function (effect) {\r\n\t\t\t\t\tself.add(new effect(Params.Inst.position, Params.Inst.startTick), Params);\r\n\t\t\t\t});\r\n\t\t\t}"
+     "rblFunction": "function (Params) {\n\t\t\t\tconst self = this;\n\t\t\t\tServiceEffects.forEach(function (effect) {\n\t\t\t\t\tself.add(new effect(Params.Inst.position, Params.Inst.startTick), Params);\n\t\t\t\t});\n\t\t\t}"
     }
    }
   ],
@@ -6066,7 +6611,7 @@
     "type": "FUNC",
     "attachedEntity": true,
     "func": {
-     "rblFunction": "function EffectBodyColor(Params) {\r\n\t\t\t\tconst entity = Params.Init.ownerEntity;\r\n\t\t\t\tentity._flashColor[0] = 1.0;\r\n\t\t\t\tentity._flashColor[1] = 1.0;\r\n\t\t\t\tentity._flashColor[2] = 1.0;\r\n\t\t\t\tentity._flashColor[3] = 1.0;\r\n\t\t\t\tentity.recalculateBlendingColor();\r\n\r\n\t\t\t\tentity.animations.add(function (tick) {\r\n\t\t\t\t\tif (!entity.cast.display) {\r\n\t\t\t\t\t\t//we don't know cast time here so.. let's hack\r\n\t\t\t\t\t\tentity._flashColor[0] = 1.0;\r\n\t\t\t\t\t\tentity._flashColor[1] = 1.0;\r\n\t\t\t\t\t\tentity._flashColor[2] = 1.0;\r\n\t\t\t\t\t\tentity._flashColor[3] = 1.0;\r\n\t\t\t\t\t\tentity.recalculateBlendingColor();\r\n\t\t\t\t\t\treturn true;\r\n\t\t\t\t\t}\r\n\t\t\t\t\tentity._flashColor[1] = 0.0 + Math.sin(tick / (6 * Math.PI));\r\n\t\t\t\t\tentity._flashColor[2] = 0.0 + Math.sin(tick / (6 * Math.PI));\r\n\t\t\t\t\tentity.recalculateBlendingColor();\r\n\t\t\t\t});\r\n\t\t\t}"
+     "rblFunction": "function EffectBodyColor(Params) {\n\t\t\t\tconst entity = Params.Init.ownerEntity;\n\t\t\t\tentity._flashColor[0] = 1.0;\n\t\t\t\tentity._flashColor[1] = 1.0;\n\t\t\t\tentity._flashColor[2] = 1.0;\n\t\t\t\tentity._flashColor[3] = 1.0;\n\t\t\t\tentity.recalculateBlendingColor();\n\n\t\t\t\tentity.animations.add(function (tick) {\n\t\t\t\t\tif (!entity.cast.display) {\n\t\t\t\t\t\t//we don't know cast time here so.. let's hack\n\t\t\t\t\t\tentity._flashColor[0] = 1.0;\n\t\t\t\t\t\tentity._flashColor[1] = 1.0;\n\t\t\t\t\t\tentity._flashColor[2] = 1.0;\n\t\t\t\t\t\tentity._flashColor[3] = 1.0;\n\t\t\t\t\t\tentity.recalculateBlendingColor();\n\t\t\t\t\t\treturn true;\n\t\t\t\t\t}\n\t\t\t\t\tentity._flashColor[1] = 0.0 + Math.sin(tick / (6 * Math.PI));\n\t\t\t\t\tentity._flashColor[2] = 0.0 + Math.sin(tick / (6 * Math.PI));\n\t\t\t\t\tentity.recalculateBlendingColor();\n\t\t\t\t});\n\t\t\t}"
     }
    }
   ],
@@ -6075,7 +6620,7 @@
     "type": "FUNC",
     "attachedEntity": true,
     "func": {
-     "rblFunction": "function (Params) {\r\n\t\t\t\tconst entity = Params.Init.ownerEntity;\r\n\t\t\t\tthis.add(new MagicRing(entity, 2.45, 0.8, 2.8, 'ring_jadu', Params.Inst.startTick + 10000), Params);\r\n\t\t\t}"
+     "rblFunction": "function (Params) {\n\t\t\t\tconst entity = Params.Init.ownerEntity;\n\t\t\t\tthis.add(new MagicRing(entity, 2.45, 0.8, 2.8, 'ring_jadu', Params.Inst.startTick + 10000), Params);\n\t\t\t}"
     }
    }
   ],
@@ -6091,7 +6636,9 @@
     "alphaMax": 1,
     "angle": 180,
     "attachedEntity": true,
-    "duration": 140,
+    "duration": {
+     "rblFunction": "Params => arrowFlightBetween(Params.Inst.otherPosition, Params.Inst.position)"
+    },
     "fadeIn": true,
     "fadeOut": true,
     "absoluteSpriteName": "data/sprite/npc/skel_archer_arrow",
@@ -6103,26 +6650,186 @@
     "zIndex": 1
    }
   ],
-  "ef_arrow_shower_projectile": [
+  "ef_arrow_shower_target": [
    {
     "type": "3D",
     "alphaMax": 1,
     "angle": 180,
     "attachedEntity": false,
-    "duration": 140,
-    "duplicate": 10,
-    "timeBetweenDupli": 0,
-    "fadeIn": true,
-    "fadeOut": true,
+    "delayStart": 432,
+    "duration": 192,
     "absoluteSpriteName": "data/sprite/npc/skel_archer_arrow",
     "toSrc": true,
+    "endCellOffset": [
+     0,
+     0
+    ],
     "rotateToTarget": true,
     "rotateWithCamera": true,
     "size": 100,
-    "zOffset": 1,
-    "zIndex": 1,
-    "posxEndRand": 1.5,
-    "posyEndRand": 1.5
+    "zOffset": 2,
+    "zOffsetEnd": 2,
+    "zIndex": 1
+   },
+   {
+    "type": "3D",
+    "alphaMax": 1,
+    "angle": 180,
+    "attachedEntity": false,
+    "delayStart": 432,
+    "duration": 192,
+    "absoluteSpriteName": "data/sprite/npc/skel_archer_arrow",
+    "toSrc": true,
+    "endCellOffset": [
+     1,
+     0
+    ],
+    "rotateToTarget": true,
+    "rotateWithCamera": true,
+    "size": 100,
+    "zOffset": 2,
+    "zOffsetEnd": 2,
+    "zIndex": 1
+   },
+   {
+    "type": "3D",
+    "alphaMax": 1,
+    "angle": 180,
+    "attachedEntity": false,
+    "delayStart": 432,
+    "duration": 192,
+    "absoluteSpriteName": "data/sprite/npc/skel_archer_arrow",
+    "toSrc": true,
+    "endCellOffset": [
+     1,
+     1
+    ],
+    "rotateToTarget": true,
+    "rotateWithCamera": true,
+    "size": 100,
+    "zOffset": 2,
+    "zOffsetEnd": 2,
+    "zIndex": 1
+   },
+   {
+    "type": "3D",
+    "alphaMax": 1,
+    "angle": 180,
+    "attachedEntity": false,
+    "delayStart": 432,
+    "duration": 192,
+    "absoluteSpriteName": "data/sprite/npc/skel_archer_arrow",
+    "toSrc": true,
+    "endCellOffset": [
+     1,
+     -1
+    ],
+    "rotateToTarget": true,
+    "rotateWithCamera": true,
+    "size": 100,
+    "zOffset": 2,
+    "zOffsetEnd": 2,
+    "zIndex": 1
+   },
+   {
+    "type": "3D",
+    "alphaMax": 1,
+    "angle": 180,
+    "attachedEntity": false,
+    "delayStart": 432,
+    "duration": 192,
+    "absoluteSpriteName": "data/sprite/npc/skel_archer_arrow",
+    "toSrc": true,
+    "endCellOffset": [
+     -1,
+     0
+    ],
+    "rotateToTarget": true,
+    "rotateWithCamera": true,
+    "size": 100,
+    "zOffset": 2,
+    "zOffsetEnd": 2,
+    "zIndex": 1
+   },
+   {
+    "type": "3D",
+    "alphaMax": 1,
+    "angle": 180,
+    "attachedEntity": false,
+    "delayStart": 432,
+    "duration": 192,
+    "absoluteSpriteName": "data/sprite/npc/skel_archer_arrow",
+    "toSrc": true,
+    "endCellOffset": [
+     -1,
+     1
+    ],
+    "rotateToTarget": true,
+    "rotateWithCamera": true,
+    "size": 100,
+    "zOffset": 2,
+    "zOffsetEnd": 2,
+    "zIndex": 1
+   },
+   {
+    "type": "3D",
+    "alphaMax": 1,
+    "angle": 180,
+    "attachedEntity": false,
+    "delayStart": 432,
+    "duration": 192,
+    "absoluteSpriteName": "data/sprite/npc/skel_archer_arrow",
+    "toSrc": true,
+    "endCellOffset": [
+     -1,
+     -1
+    ],
+    "rotateToTarget": true,
+    "rotateWithCamera": true,
+    "size": 100,
+    "zOffset": 2,
+    "zOffsetEnd": 2,
+    "zIndex": 1
+   },
+   {
+    "type": "3D",
+    "alphaMax": 1,
+    "angle": 180,
+    "attachedEntity": false,
+    "delayStart": 432,
+    "duration": 192,
+    "absoluteSpriteName": "data/sprite/npc/skel_archer_arrow",
+    "toSrc": true,
+    "endCellOffset": [
+     0,
+     1
+    ],
+    "rotateToTarget": true,
+    "rotateWithCamera": true,
+    "size": 100,
+    "zOffset": 2,
+    "zOffsetEnd": 2,
+    "zIndex": 1
+   },
+   {
+    "type": "3D",
+    "alphaMax": 1,
+    "angle": 180,
+    "attachedEntity": false,
+    "delayStart": 432,
+    "duration": 192,
+    "absoluteSpriteName": "data/sprite/npc/skel_archer_arrow",
+    "toSrc": true,
+    "endCellOffset": [
+     0,
+     -1
+    ],
+    "rotateToTarget": true,
+    "rotateWithCamera": true,
+    "size": 100,
+    "zOffset": 2,
+    "zOffsetEnd": 2,
+    "zIndex": 1
    }
   ],
   "ef_bs_adrenaline2": [
@@ -6337,7 +7044,7 @@
     "type": "FUNC",
     "attachedEntity": true,
     "func": {
-     "rblFunction": "function MaximizePowerSounds(Params) {\r\n\t\t\t\tEvents.setTimeout(function () {\r\n\t\t\t\t\tSoundManager.play('effect/black_maximize_power_circle.wav');\r\n\t\t\t\t}, 1);\r\n\t\t\t\tEvents.setTimeout(function () {\r\n\t\t\t\t\tSoundManager.play('effect/black_maximize_power_sword.wav');\r\n\t\t\t\t}, 550);\r\n\t\t\t\tEvents.setTimeout(function () {\r\n\t\t\t\t\tSoundManager.play('effect/black_maximize_power_sword.wav');\r\n\t\t\t\t}, 700);\r\n\t\t\t\tEvents.setTimeout(function () {\r\n\t\t\t\t\tSoundManager.play('effect/black_maximize_power_sword_bic.wav');\r\n\t\t\t\t}, 950);\r\n\t\t\t}"
+     "rblFunction": "function MaximizePowerSounds(Params) {\n\t\t\t\tEvents.setTimeout(function () {\n\t\t\t\t\tSoundManager.play('effect/black_maximize_power_circle.wav');\n\t\t\t\t}, 1);\n\t\t\t\tEvents.setTimeout(function () {\n\t\t\t\t\tSoundManager.play('effect/black_maximize_power_sword.wav');\n\t\t\t\t}, 550);\n\t\t\t\tEvents.setTimeout(function () {\n\t\t\t\t\tSoundManager.play('effect/black_maximize_power_sword.wav');\n\t\t\t\t}, 700);\n\t\t\t\tEvents.setTimeout(function () {\n\t\t\t\t\tSoundManager.play('effect/black_maximize_power_sword_bic.wav');\n\t\t\t\t}, 950);\n\t\t\t}"
     }
    }
   ],
@@ -6346,7 +7053,7 @@
     "type": "FUNC",
     "attachedEntity": true,
     "func": {
-     "rblFunction": "function (Params) {\r\n\t\t\t\tconst start = Params.Inst.startTick;\r\n\t\t\t\tCamera.setQuake(start);\r\n\t\t\t}"
+     "rblFunction": "function (Params) {\n\t\t\t\tconst start = Params.Inst.startTick;\n\t\t\t\tCamera.setQuake(start);\n\t\t\t}"
     }
    }
   ],
@@ -6355,13 +7062,19 @@
     "type": "FUNC",
     "attachedEntity": true,
     "func": {
-     "rblFunction": "function (Params) {\r\n\t\t\t\tconst start = Params.Inst.startTick;\r\n\t\t\t\tconst duration = 50;\r\n\t\t\t\tCamera.setQuake(start, duration);\r\n\t\t\t}"
+     "rblFunction": "function (Params) {\n\t\t\t\tconst start = Params.Inst.startTick;\n\t\t\t\tconst duration = 50;\n\t\t\t\tCamera.setQuake(start, duration);\n\t\t\t}"
     }
    }
   ],
   "spear_hit_sound": [
    {
     "wav": "_hit_spear",
+    "attachedEntity": true
+   }
+  ],
+  "stonecurse_sound": [
+   {
+    "wav": "_stonecurse",
     "attachedEntity": true
    }
   ],
@@ -6508,7 +7221,9 @@
   "data/texture/effect/agi_up.bmp": "/ro/client/fx/texture/effect/agi_up.bmp.png",
   "data/texture/effect/alpha_center.tga": "/ro/client/fx/texture/effect/alpha_center.tga.png",
   "data/texture/effect/alpha_down.tga": "/ro/client/fx/texture/effect/alpha_down.tga.png",
+  "data/texture/effect/angel.str": "/ro/client/fx/texture/effect/angel.str.json",
   "data/texture/effect/angelus.str": "/ro/client/fx/texture/effect/angelus.str.json",
+  "data/texture/effect/anglewing.bmp": "/ro/client/fx/texture/effect/anglewing.bmp.png",
   "data/texture/effect/armor.bmp": "/ro/client/fx/texture/effect/armor.bmp.png",
   "data/texture/effect/aspersio.str": "/ro/client/fx/texture/effect/aspersio.str.json",
   "data/texture/effect/aspersio_cup .bmp": "/ro/client/fx/texture/effect/aspersio_cup%20.bmp.png",
@@ -6596,6 +7311,23 @@
   "data/texture/effect/curse.bmp": "/ro/client/fx/texture/effect/curse.bmp.png",
   "data/texture/effect/cwound.str": "/ro/client/fx/texture/effect/cwound.str.json",
   "data/texture/effect/deffender.str": "/ro/client/fx/texture/effect/deffender.str.json",
+  "data/texture/effect/devil.bmp": "/ro/client/fx/texture/effect/devil.bmp.png",
+  "data/texture/effect/devil.str": "/ro/client/fx/texture/effect/devil.str.json",
+  "data/texture/effect/devil_hand.bmp": "/ro/client/fx/texture/effect/devil_hand.bmp.png",
+  "data/texture/effect/devil_wing0000.bmp": "/ro/client/fx/texture/effect/devil_wing0000.bmp.png",
+  "data/texture/effect/devil_wing0001.bmp": "/ro/client/fx/texture/effect/devil_wing0001.bmp.png",
+  "data/texture/effect/devil_wing0002.bmp": "/ro/client/fx/texture/effect/devil_wing0002.bmp.png",
+  "data/texture/effect/devil_wing0003.bmp": "/ro/client/fx/texture/effect/devil_wing0003.bmp.png",
+  "data/texture/effect/devil_wing0004.bmp": "/ro/client/fx/texture/effect/devil_wing0004.bmp.png",
+  "data/texture/effect/devil_wing0005.bmp": "/ro/client/fx/texture/effect/devil_wing0005.bmp.png",
+  "data/texture/effect/devil_wing0006.bmp": "/ro/client/fx/texture/effect/devil_wing0006.bmp.png",
+  "data/texture/effect/devil_wing0007.bmp": "/ro/client/fx/texture/effect/devil_wing0007.bmp.png",
+  "data/texture/effect/devil_wing0008.bmp": "/ro/client/fx/texture/effect/devil_wing0008.bmp.png",
+  "data/texture/effect/devil_wing0009.bmp": "/ro/client/fx/texture/effect/devil_wing0009.bmp.png",
+  "data/texture/effect/devil_wing0010.bmp": "/ro/client/fx/texture/effect/devil_wing0010.bmp.png",
+  "data/texture/effect/devil_wing0011.bmp": "/ro/client/fx/texture/effect/devil_wing0011.bmp.png",
+  "data/texture/effect/devil_wing0012.bmp": "/ro/client/fx/texture/effect/devil_wing0012.bmp.png",
+  "data/texture/effect/devil_wing0013.bmp": "/ro/client/fx/texture/effect/devil_wing0013.bmp.png",
   "data/texture/effect/devotion.bmp": "/ro/client/fx/texture/effect/devotion.bmp.png",
   "data/texture/effect/devotion.str": "/ro/client/fx/texture/effect/devotion.str.json",
   "data/texture/effect/dragon_h.str": "/ro/client/fx/texture/effect/dragon_h.str.json",
@@ -6643,8 +7375,11 @@
   "data/texture/effect/freezing_stick.bmp": "/ro/client/fx/texture/effect/freezing_stick.bmp.png",
   "data/texture/effect/gas_out.bmp": "/ro/client/fx/texture/effect/gas_out.bmp.png",
   "data/texture/effect/gas_smoke.bmp": "/ro/client/fx/texture/effect/gas_smoke.bmp.png",
+  "data/texture/effect/ghost01.bmp": "/ro/client/fx/texture/effect/ghost01.bmp.png",
   "data/texture/effect/ghost01_pix.bmp": "/ro/client/fx/texture/effect/ghost01_pix.bmp.png",
+  "data/texture/effect/ghost02.bmp": "/ro/client/fx/texture/effect/ghost02.bmp.png",
   "data/texture/effect/ghost02_pix.bmp": "/ro/client/fx/texture/effect/ghost02_pix.bmp.png",
+  "data/texture/effect/ghost03.bmp": "/ro/client/fx/texture/effect/ghost03.bmp.png",
   "data/texture/effect/ghost03_pix.bmp": "/ro/client/fx/texture/effect/ghost03_pix.bmp.png",
   "data/texture/effect/gloria.str": "/ro/client/fx/texture/effect/gloria.str.json",
   "data/texture/effect/gloria_bible.bmp": "/ro/client/fx/texture/effect/gloria_bible.bmp.png",
@@ -6667,6 +7402,12 @@
   "data/texture/effect/icearrow.tga": "/ro/client/fx/texture/effect/icearrow.tga.png",
   "data/texture/effect/icy.str": "/ro/client/fx/texture/effect/icy.str.json",
   "data/texture/effect/idun_apple.bmp": "/ro/client/fx/texture/effect/idun_apple.bmp.png",
+  "data/texture/effect/igle_a.bmp": "/ro/client/fx/texture/effect/igle_a.bmp.png",
+  "data/texture/effect/igle_b.bmp": "/ro/client/fx/texture/effect/igle_b.bmp.png",
+  "data/texture/effect/igle_c.bmp": "/ro/client/fx/texture/effect/igle_c.bmp.png",
+  "data/texture/effect/igle_d.bmp": "/ro/client/fx/texture/effect/igle_d.bmp.png",
+  "data/texture/effect/igle_e.bmp": "/ro/client/fx/texture/effect/igle_e.bmp.png",
+  "data/texture/effect/igle_f.bmp": "/ro/client/fx/texture/effect/igle_f.bmp.png",
   "data/texture/effect/impositio.str": "/ro/client/fx/texture/effect/impositio.str.json",
   "data/texture/effect/increasing_activity/increasing_activity/inc_glow_01.bmp": "/ro/client/fx/texture/effect/increasing_activity/increasing_activity/inc_glow_01.bmp.png",
   "data/texture/effect/increasing_activity/increasing_activity/inc_helix_00.bmp": "/ro/client/fx/texture/effect/increasing_activity/increasing_activity/inc_helix_00.bmp.png",
@@ -6724,6 +7465,8 @@
   "data/texture/effect/increasing_activity/increasing_activity_cast_bottom/increasing_activity_cast_bottom.str": "/ro/client/fx/texture/effect/increasing_activity/increasing_activity_cast_bottom/increasing_activity_cast_bottom.str.json",
   "data/texture/effect/increasing_activity/increasing_activity_cast_bottom/min_increasing_activity_cast_bottom.str": "/ro/client/fx/texture/effect/increasing_activity/increasing_activity_cast_bottom/min_increasing_activity_cast_bottom.str.json",
   "data/texture/effect/invenom_ring.bmp": "/ro/client/fx/texture/effect/invenom_ring.bmp.png",
+  "data/texture/effect/job.bmp": "/ro/client/fx/texture/effect/job.bmp.png",
+  "data/texture/effect/joblvup.str": "/ro/client/fx/texture/effect/joblvup.str.json",
   "data/texture/effect/jong0001.bmp": "/ro/client/fx/texture/effect/jong0001.bmp.png",
   "data/texture/effect/jong0002.bmp": "/ro/client/fx/texture/effect/jong0002.bmp.png",
   "data/texture/effect/jong0003.bmp": "/ro/client/fx/texture/effect/jong0003.bmp.png",
@@ -6791,6 +7534,7 @@
   "data/texture/effect/lord_stick_plazma_b.bmp": "/ro/client/fx/texture/effect/lord_stick_plazma_b.bmp.png",
   "data/texture/effect/lord_stick_plazma_c.bmp": "/ro/client/fx/texture/effect/lord_stick_plazma_c.bmp.png",
   "data/texture/effect/loud.str": "/ro/client/fx/texture/effect/loud.str.json",
+  "data/texture/effect/lv.bmp": "/ro/client/fx/texture/effect/lv.bmp.png",
   "data/texture/effect/maemor.str": "/ro/client/fx/texture/effect/maemor.str.json",
   "data/texture/effect/magic_green.tga": "/ro/client/fx/texture/effect/magic_green.tga.png",
   "data/texture/effect/magic_red.tga": "/ro/client/fx/texture/effect/magic_red.tga.png",
@@ -6822,6 +7566,8 @@
   "data/texture/effect/meteor2.str": "/ro/client/fx/texture/effect/meteor2.str.json",
   "data/texture/effect/meteor3.str": "/ro/client/fx/texture/effect/meteor3.str.json",
   "data/texture/effect/meteor4.str": "/ro/client/fx/texture/effect/meteor4.str.json",
+  "data/texture/effect/mvp.bmp": "/ro/client/fx/texture/effect/mvp.bmp.png",
+  "data/texture/effect/mvp.str": "/ro/client/fx/texture/effect/mvp.str.json",
   "data/texture/effect/myul_a.bmp": "/ro/client/fx/texture/effect/myul_a.bmp.png",
   "data/texture/effect/myul_b.bmp": "/ro/client/fx/texture/effect/myul_b.bmp.png",
   "data/texture/effect/new_counter_slash/new_counter_slash/cou_slash_00.bmp": "/ro/client/fx/texture/effect/new_counter_slash/new_counter_slash/cou_slash_00.bmp.png",
@@ -6864,6 +7610,7 @@
   "data/texture/effect/pok2.tga": "/ro/client/fx/texture/effect/pok2.tga.png",
   "data/texture/effect/pok3.tga": "/ro/client/fx/texture/effect/pok3.tga.png",
   "data/texture/effect/pokjuk_a.bmp": "/ro/client/fx/texture/effect/pokjuk_a.bmp.png",
+  "data/texture/effect/pokjuk_b.bmp": "/ro/client/fx/texture/effect/pokjuk_b.bmp.png",
   "data/texture/effect/pokjuk_c.bmp": "/ro/client/fx/texture/effect/pokjuk_c.bmp.png",
   "data/texture/effect/pokjuk_d.bmp": "/ro/client/fx/texture/effect/pokjuk_d.bmp.png",
   "data/texture/effect/preist_resurrection_angel.bmp": "/ro/client/fx/texture/effect/preist_resurrection_angel.bmp.png",
@@ -6901,10 +7648,12 @@
   "data/texture/effect/ring_black.tga": "/ro/client/fx/texture/effect/ring_black.tga.png",
   "data/texture/effect/ring_blue.tga": "/ro/client/fx/texture/effect/ring_blue.tga.png",
   "data/texture/effect/ring_jadu.tga": "/ro/client/fx/texture/effect/ring_jadu.tga.png",
+  "data/texture/effect/ring_purple.tga": "/ro/client/fx/texture/effect/ring_purple.tga.png",
   "data/texture/effect/ring_red.tga": "/ro/client/fx/texture/effect/ring_red.tga.png",
   "data/texture/effect/ring_white.tga": "/ro/client/fx/texture/effect/ring_white.tga.png",
   "data/texture/effect/ring_yellow.tga": "/ro/client/fx/texture/effect/ring_yellow.tga.png",
   "data/texture/effect/ring_zigzag.bmp": "/ro/client/fx/texture/effect/ring_zigzag.bmp.png",
+  "data/texture/effect/rockon.bmp": "/ro/client/fx/texture/effect/rockon.bmp.png",
   "data/texture/effect/round_kirakira.bmp": "/ro/client/fx/texture/effect/round_kirakira.bmp.png",
   "data/texture/effect/round_sphere.bmp": "/ro/client/fx/texture/effect/round_sphere.bmp.png",
   "data/texture/effect/safeline.bmp": "/ro/client/fx/texture/effect/safeline.bmp.png",
@@ -6937,6 +7686,7 @@
   "data/texture/effect/snow_a.bmp": "/ro/client/fx/texture/effect/snow_a.bmp.png",
   "data/texture/effect/snow_b.bmp": "/ro/client/fx/texture/effect/snow_b.bmp.png",
   "data/texture/effect/sonicblow.str": "/ro/client/fx/texture/effect/sonicblow.str.json",
+  "data/texture/effect/spark01.bmp": "/ro/client/fx/texture/effect/spark01.bmp.png",
   "data/texture/effect/spearboomerang.str": "/ro/client/fx/texture/effect/spearboomerang.str.json",
   "data/texture/effect/spearstab.str": "/ro/client/fx/texture/effect/spearstab.str.json",
   "data/texture/effect/spell.str": "/ro/client/fx/texture/effect/spell.str.json",
@@ -6996,6 +7746,7 @@
   "data/texture/effect/twirl.bmp": "/ro/client/fx/texture/effect/twirl.bmp.png",
   "data/texture/effect/twirl_soft.bmp": "/ro/client/fx/texture/effect/twirl_soft.bmp.png",
   "data/texture/effect/twohand.str": "/ro/client/fx/texture/effect/twohand.str.json",
+  "data/texture/effect/up.bmp": "/ro/client/fx/texture/effect/up.bmp.png",
   "data/texture/effect/venomdust.str": "/ro/client/fx/texture/effect/venomdust.str.json",
   "data/texture/effect/venomsplasher.str": "/ro/client/fx/texture/effect/venomsplasher.str.json",
   "data/texture/effect/water_out_a.bmp": "/ro/client/fx/texture/effect/water_out_a.bmp.png",
@@ -7009,6 +7760,10 @@
   "data/texture/effect/windhit1.str": "/ro/client/fx/texture/effect/windhit1.str.json",
   "data/texture/effect/windhit2.str": "/ro/client/fx/texture/effect/windhit2.str.json",
   "data/texture/effect/windhit3.str": "/ro/client/fx/texture/effect/windhit3.str.json",
+  "data/texture/effect/wing000.bmp": "/ro/client/fx/texture/effect/wing000.bmp.png",
+  "data/texture/effect/wing002.bmp": "/ro/client/fx/texture/effect/wing002.bmp.png",
+  "data/texture/effect/wing003.bmp": "/ro/client/fx/texture/effect/wing003.bmp.png",
+  "data/texture/effect/wing004.bmp": "/ro/client/fx/texture/effect/wing004.bmp.png",
   "data/texture/effect/wing1.bmp": "/ro/client/fx/texture/effect/wing1.bmp.png",
   "data/texture/effect/wing2.bmp": "/ro/client/fx/texture/effect/wing2.bmp.png",
   "data/texture/effect/wing3.bmp": "/ro/client/fx/texture/effect/wing3.bmp.png",
@@ -7043,14 +7798,22 @@
   "data/texture/유저인터페이스/item/염산병.bmp": "/ro/client/fx/texture/%ec%9c%a0%ec%a0%80%ec%9d%b8%ed%84%b0%ed%8e%98%ec%9d%b4%ec%8a%a4/item/%ec%97%bc%ec%82%b0%eb%b3%91.bmp.png",
   "data/texture/유저인터페이스/item/쿠나이_독.bmp": "/ro/client/fx/texture/%ec%9c%a0%ec%a0%80%ec%9d%b8%ed%84%b0%ed%8e%98%ec%9d%b4%ec%8a%a4/item/%ec%bf%a0%eb%82%98%ec%9d%b4_%eb%8f%85.bmp.png",
   "data/texture/유저인터페이스/item/풍마_뇌우.bmp": "/ro/client/fx/texture/%ec%9c%a0%ec%a0%80%ec%9d%b8%ed%84%b0%ed%8e%98%ec%9d%b4%ec%8a%a4/item/%ed%92%8d%eb%a7%88_%eb%87%8c%ec%9a%b0.bmp.png",
+  "data/wav/_blind.wav": "/ro/client/fx/wav/_blind.wav",
+  "data/wav/_curse.wav": "/ro/client/fx/wav/_curse.wav",
   "data/wav/_enemy_hit_normal1.wav": "/ro/client/fx/wav/_enemy_hit_normal1.wav",
   "data/wav/_enemy_hit_wind1.wav": "/ro/client/fx/wav/_enemy_hit_wind1.wav",
+  "data/wav/_frozen_explosion.wav": "/ro/client/fx/wav/_frozen_explosion.wav",
   "data/wav/_heal_effect.wav": "/ro/client/fx/wav/_heal_effect.wav",
   "data/wav/_hit_fist1.wav": "/ro/client/fx/wav/_hit_fist1.wav",
   "data/wav/_hit_fist2.wav": "/ro/client/fx/wav/_hit_fist2.wav",
   "data/wav/_hit_fist3.wav": "/ro/client/fx/wav/_hit_fist3.wav",
   "data/wav/_hit_fist4.wav": "/ro/client/fx/wav/_hit_fist4.wav",
   "data/wav/_hit_spear.wav": "/ro/client/fx/wav/_hit_spear.wav",
+  "data/wav/_poison.wav": "/ro/client/fx/wav/_poison.wav",
+  "data/wav/_silence.wav": "/ro/client/fx/wav/_silence.wav",
+  "data/wav/_stone_explosion.wav": "/ro/client/fx/wav/_stone_explosion.wav",
+  "data/wav/_stonecurse.wav": "/ro/client/fx/wav/_stonecurse.wav",
+  "data/wav/_stun.wav": "/ro/client/fx/wav/_stun.wav",
   "data/wav/amon_ra_die01.wav": "/ro/client/fx/wav/amon_ra_die01.wav",
   "data/wav/apocalips_attack.wav": "/ro/client/fx/wav/apocalips_attack.wav",
   "data/wav/effect/ac_concentration.wav": "/ro/client/fx/wav/effect/ac_concentration.wav",
@@ -7099,12 +7862,14 @@
   "data/wav/effect/ef_incagility.wav": "/ro/client/fx/wav/effect/ef_incagility.wav",
   "data/wav/effect/ef_magnumbreak.wav": "/ro/client/fx/wav/effect/ef_magnumbreak.wav",
   "data/wav/effect/ef_poisonattack.wav": "/ro/client/fx/wav/effect/ef_poisonattack.wav",
+  "data/wav/effect/ef_portal.wav": "/ro/client/fx/wav/effect/ef_portal.wav",
   "data/wav/effect/ef_ruwach.wav": "/ro/client/fx/wav/effect/ef_ruwach.wav",
   "data/wav/effect/ef_sight.wav": "/ro/client/fx/wav/effect/ef_sight.wav",
   "data/wav/effect/ef_signum.wav": "/ro/client/fx/wav/effect/ef_signum.wav",
   "data/wav/effect/ef_soulstrike.wav": "/ro/client/fx/wav/effect/ef_soulstrike.wav",
   "data/wav/effect/ef_steal.wav": "/ro/client/fx/wav/effect/ef_steal.wav",
   "data/wav/effect/ef_stonecurse.wav": "/ro/client/fx/wav/effect/ef_stonecurse.wav",
+  "data/wav/effect/ef_teleportation.wav": "/ro/client/fx/wav/effect/ef_teleportation.wav",
   "data/wav/effect/ef_thunderstorm.wav": "/ro/client/fx/wav/effect/ef_thunderstorm.wav",
   "data/wav/effect/hunter_blastmine.wav": "/ro/client/fx/wav/effect/hunter_blastmine.wav",
   "data/wav/effect/hunter_blitzbeat.wav": "/ro/client/fx/wav/effect/hunter_blitzbeat.wav",
@@ -7148,6 +7913,7 @@
   "data/wav/effect/rog_steal coin.wav": "/ro/client/fx/wav/effect/rog_steal%20coin.wav",
   "data/wav/effect/sage_magic rod.wav": "/ro/client/fx/wav/effect/sage_magic%20rod.wav",
   "data/wav/effect/sage_spell breake.wav": "/ro/client/fx/wav/effect/sage_spell%20breake.wav",
+  "data/wav/effect/st_mvp.wav": "/ro/client/fx/wav/effect/st_mvp.wav",
   "data/wav/effect/swordman_provoke.wav": "/ro/client/fx/wav/effect/swordman_provoke.wav",
   "data/wav/effect/t_날라차기.wav": "/ro/client/fx/wav/effect/t_%eb%82%a0%eb%9d%bc%ec%b0%a8%ea%b8%b0.wav",
   "data/wav/effect/t_벽튕김.wav": "/ro/client/fx/wav/effect/t_%eb%b2%bd%ed%8a%95%ea%b9%80.wav",
@@ -7206,6 +7972,7 @@
   "data/wav/effect/화염진.wav": "/ro/client/fx/wav/effect/%ed%99%94%ec%97%bc%ec%a7%84.wav",
   "data/wav/effect/흡기.wav": "/ro/client/fx/wav/effect/%ed%9d%a1%ea%b8%b0.wav",
   "data/wav/effect/흥얼거림.wav": "/ro/client/fx/wav/effect/%ed%9d%a5%ec%96%bc%ea%b1%b0%eb%a6%bc.wav",
+  "data/wav/levelup.wav": "/ro/client/fx/wav/levelup.wav",
   "data/wav/permeter_attack.wav": "/ro/client/fx/wav/permeter_attack.wav"
  },
  "missing": [
