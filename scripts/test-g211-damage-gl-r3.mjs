@@ -78,11 +78,12 @@ test('Q3 R3 stats says which numbers are built: one waiting for its files is not
 
 test('Q3 R5 every number has one hold of its own from its spawn: track writes the entity into it, a frame asks only track, and no answer keeps the last place (Damage.js:346,583-650)', () => {
   const where = { x: 100, y: 200 }, gone = new Set();
+  let freed = false; // the eye answers nothing for a kept place on another map (Damage.free)
   // A stand-in for the eye's trackDamage: an answer is written into the hold in place, no answer writes nothing, the hold is what is drawn.
   const s = scene({ anchor: () => assert.fail('a host with track is never asked project'),
     track: (target, hold) => {
       if (!gone.has(target) && target === 2) Object.assign(hold, { x: where.x, y: where.y, known: true });
-      return hold.known ? hold : null;
+      return hold.known && !freed ? hold : null;
     } });
   s.open();
   for (let n = 0; n < 5; n++) s.view.onCue(hit({ eventId: `n${n}` }));
@@ -101,6 +102,9 @@ test('Q3 R5 every number has one hold of its own from its spawn: track writes th
   gone.add(2); where.x = 900; s.at(1500);
   assert.deepEqual([s.gpu.frame().length, s.view.size()], [5, 5], 'still drawn, not removed');
   near(s.gpu.frame()[0].x, 300 + 46.6667, 'at its last seen place, not the spawn and not a later place', .01);
+  // Drawn last frame, no place this frame: not drawn and not reported shown, still counted until its time.
+  freed = true; s.at(1500);
+  assert.deepEqual([s.gpu.frame().length, s.view.size(), s.view.eyeStats().numbers.map(number => number.shown)], [0, 5, [false, false, false, false, false]]);
   // A host without track is asked through project every frame, as before.
   const plain = scene(); plain.open(); plain.view.onCue(hit());
   plain.state.projected.length = 0; plain.at(1000); plain.at(1016);

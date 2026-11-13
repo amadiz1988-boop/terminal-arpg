@@ -463,6 +463,17 @@ async function lastSeen(lane) {
 const offsetOf = (drawn, anchor) => { assert.ok(drawn && anchor, `drawn ${JSON.stringify(drawn)} and placed ${JSON.stringify(anchor)}`); return { x: drawn.x - anchor.x, y: drawn.y - anchor.y }; };
 const same = (a, b, label) => assert.ok(a && b && Math.abs(a.x - b.x) < 1e-3 && Math.abs(a.y - b.y) < 1e-3, `${label}: ${JSON.stringify(a)} vs ${JSON.stringify(b)}`);
 const LIVE_CELL = 12, SIGHT_CELL = 35; // the fixture's 12 px per cell; sight stands on the ground's 35 px cell (odin-ground.js)
+// The number's own offset from its anchor at elapsed 0, measured once on the live path (no sight camera in it). Each sight scenario's
+// drawn place minus the scene's place for its entity (projectDamage) must equal it: that pins sight's camera, not only its deltas.
+let reference = null;
+async function numberOffset() {
+  if (reference) return reference;
+  const s = await lastSeen('A');
+  s.mobLive(105, 104); s.spawn();
+  reference = offsetOf(s.at(), s.place());
+  s.eye.destroy();
+  return reference;
+}
 
 test('R5 A live: hit, walked 3 cells, left the live list: the number stays where it was last seen (R3-1)', async () => {
   const s = await lastSeen('A');
@@ -498,6 +509,7 @@ test('R5 C sight: spawned unknown to sight and live, sight then sees it, it walk
   const first = s.at();
   assert.ok(first, 'placed once sight sees it');
   const off = offsetOf(first, s.place());
+  same(off, await numberOffset(), "drawn on the place the scene gives it (sight camera, absolute)");
   s.sightSees(105, 102);
   const walked = s.at();
   same(walked, { x: first.x + 2 * SIGHT_CELL, y: first.y }, 'followed the walk on the ground\'s cells');
@@ -511,6 +523,7 @@ test('R5 D sight then live: seen by sight at spawn, sight loses it while the liv
   s.sightSees(103, 102); s.at(); s.spawn();
   const first = s.at();
   assert.ok(first, 'placed by sight');
+  same(offsetOf(first, s.place()), await numberOffset(), "drawn on the place the scene gives it (sight camera, absolute)");
   s.sightLoses(); s.mobLive(103, 102);
   same(s.at(), first, 'the same cell from the live list: the same place (one camera, one unit)');
   s.mobLive(106, 102);
@@ -532,6 +545,7 @@ test('R5 E live then sight: spawned on the live path, sight then sees it walk 2,
   same(first, { x: spawned.x + LIVE_CELL, y: spawned.y }, 'it follows the live list, not sight\'s row, while sight has no player');
   s.setSight({ selfId: 10 }); s.sightSees(103, 102);
   const seen = s.at(), off = offsetOf(seen, s.place());
+  same(off, await numberOffset(), "drawn on the place the scene gives it (sight camera, absolute)");
   s.sightSees(105, 102); s.mobLive(105, 102);
   const walked = s.at();
   same(walked, { x: seen.x + 2 * SIGHT_CELL, y: seen.y }, 'followed the walk');
@@ -544,6 +558,7 @@ test('R5 F sight: seen, walked 2 in sight, left sight: last seen; a new sight ma
   const s = await lastSeen('F');
   s.sightSees(103, 102); s.at(); s.spawn();
   const first = s.at(), off = offsetOf(first, s.place());
+  same(off, await numberOffset(), "drawn on the place the scene gives it (sight camera, absolute)");
   s.sightSees(105, 102);
   const walked = s.at();
   same(walked, { x: first.x + 2 * SIGHT_CELL, y: first.y }, 'followed the walk');

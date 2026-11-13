@@ -191,7 +191,7 @@
     }
     function trackDamage(target, hold) {
       if (!(st.opened && visible() && st.field)) return null;
-      if (hold === null || typeof hold !== 'object' || Object.isFrozen(hold)) return null;
+      if (typeof hold !== 'object' || Object.isFrozen(hold)) return null; // Object.isFrozen(null) is true: null is no hold either
       syncSight();
       const live = safe(source.live), own = positionOf('self'), tracked = own !== null && own !== undefined;
       const liveSelf = !!live && (tracked ? readCell(selfCell, own.x, own.y) : readCell(selfCell, live.playerX, live.playerY));
