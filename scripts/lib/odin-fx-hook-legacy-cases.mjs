@@ -176,7 +176,7 @@ export function registerHookLegacyCases(behavior) {
       assert.deepEqual(h.sounds.map(sound => [sound.wav, sound.when]), [['hit4', start + 10], ['hit4', start + 110]]);
     });
   }
-  for (const [id, wav, times] of [[15, 'effect/ef_soulstrike', 1], [117, 'effect/wizard_waterball_chulung', 20], [265, 'effect/mon_탄지신통', 1], [361, 'effect/기공포', 1], [451, 'effect/ef_soulstrike', 1]]) behavior(`FX hook real effect ${id}: a row with a second position still sounds, draws nothing and is reported`, async mount => {
+  for (const [id, wav, times] of [[117, 'effect/wizard_waterball_chulung', 20], [265, 'effect/mon_탄지신통', 1], [361, 'effect/기공포', 1], [451, 'effect/ef_soulstrike', 1]]) behavior(`FX hook real effect ${id}: a row with a second position still sounds, draws nothing and is reported`, async mount => {
     const { h } = host(mount);
     assert.equal(h.eye.effect(id, 20), 0);
     assert.deepEqual(h.sounds.map(sound => sound.wav), Array(times).fill(wav));

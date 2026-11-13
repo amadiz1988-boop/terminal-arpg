@@ -4,7 +4,7 @@ import { compileFunction } from 'node:vm';
 import ts from 'typescript';
 import { gitBlobId, decodeFileName } from './rbl-sound-tables.mjs';
 
-const fixture = new URL('../fixtures/rbl-fx-b6ee6af5/', import.meta.url);
+const fixture = new URL('../fixtures/rbl-fx-00018f7/', import.meta.url);
 const symbolName = Symbol('rbl import');
 const imported = name => new Proxy(function () {}, {
   get: (_, key) => key === symbolName ? name : imported(`${name}.${String(key)}`),
@@ -22,13 +22,33 @@ export function loadEffectSource(dir = fixture) {
   return { meta, text };
 }
 
-function run(text, bindings = {}) {
-  const scope = { ...bindings };
-  const body = text.replace(/^import\s+(\w+)\s+from\s+'[^']+';?\s*$/gm, (_, name) => {
-    if (!(name in scope)) scope[name] = imported(name);
+// A pinned module is evaluated as written, together with the pinned modules it imports (00018f7 EffectTable.js:40-51 takes rows from
+// DB/Effects/*, which read the *Sim.js numbers). The FUNC sources are pinned as text only: they and every unpinned import stay stand-ins.
+const TEXT_ONLY = ['Songs', 'LPEffect', 'SpiderWeb', 'PropertyGround', 'MagicRing'];
+const moduleName = path => path.split('/').pop().replace('.js', '');
+function run(text, path, cache = new Map()) {
+  const module = moduleName(path);
+  if (cache.has(module)) return cache.get(module);
+  const scope = {}, names = [];
+  const body = text[module].replace(/^import\s+([^;']+?)\s+from\s+'([^']+)';?[ \t]*$/gm, (_, clause, from) => {
+    const real = Object.hasOwn(text, moduleName(from)) && !TEXT_ONLY.includes(moduleName(from)) ? run(text, from, cache) : null;
+    const [, standard, named = ''] = clause.match(/^(\w+)?\s*,?\s*(?:\{([^}]*)\})?$/) ?? [];
+    if (!standard && !named) throw new Error(`Unsupported RBL import in ${path}: ${clause}`);
+    if (standard) scope[standard] = real ? real.default : imported(standard);
+    for (const [, name, local = name] of named.matchAll(/(\w+)(?:\s+as\s+(\w+))?/g)) {
+      if (real && !Object.hasOwn(real, name)) throw new Error(`RBL ${from} does not export ${name}`);
+      scope[local] = real ? real[name] : imported(local);
+    }
     return '';
-  }).replace(/^export default\s+/m, 'return ');
-  return compileFunction(body, Object.keys(scope))(...Object.values(scope));
+  }).replace(/^export default\s+/m, 'const __default = ').replace(/^export\s+(const|function)\s+(\w+)/gm, (_, kind, name) => {
+    names.push(name);
+    return `${kind} ${name}`;
+  });
+  if (/^(?:import|export)\b/m.test(body)) throw new Error(`Unsupported RBL module syntax: ${path}`);
+  const exported = compileFunction(`${body}\nreturn { default: typeof __default === 'undefined' ? undefined : __default, ${names.join(', ')} };`,
+    Object.keys(scope))(...Object.values(scope));
+  cache.set(module, exported);
+  return exported;
 }
 
 function serialize(value) {
@@ -74,9 +94,8 @@ function selectorEffects(selector, skill, field) {
 
 export function buildEffectTables(source, projectIds, mobIds, approvedIds = null) {
   const { text, meta } = source;
-  const SK = run(text.SkillConst), JobId = run(text.JobConst);
-  const skillEffects = run(text.SkillEffect, { SK, JobId });
-  const table = run(text.EffectTable);
+  const skillEffects = run(text, 'DB/Skills/SkillEffect.js').default;
+  const table = run(text, 'DB/Effects/EffectTable.js').default;
   const base = new Set();
   for (const id of [...projectIds, ...mobIds]) {
     for (const [key, value] of Object.entries(skillEffects[id] ?? {})) {
@@ -96,7 +115,7 @@ export function buildEffectTables(source, projectIds, mobIds, approvedIds = null
     if (!table[id]) { undefinedEffects.push(id); continue; }
     effects[id] = serialize(table[id]);
   }
-  const functionSources = Object.fromEntries(['Songs', 'LPEffect', 'SpiderWeb', 'PropertyGround', 'MagicRing'].map(name => [name, text[name]]));
+  const functionSources = Object.fromEntries(TEXT_ONLY.map(name => [name, text[name]]));
   return { schema: 'odin-effect-table/1', source: meta, functionSources, scope: {
     projectSkills: projectIds.length, mobSkills: mobIds.length, skillEffectCount: approvedIds?.length ?? base.size,
     evaluatedSkillEffectCount: base.size,
