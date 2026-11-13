@@ -145,6 +145,7 @@
     if (options.scene) void Promise.resolve(options.scene).then(value => {
       if (st.destroyed) { value?.destroy?.(); return; }
       if (typeof value?.skillHitCues === 'function') fx?.setSkillHits(value.skillHitCues);
+      fx?.setSkillPacket(value?.skillPacketCues); // The engine keeps only a function.
       scene = value; syncActor();
     }).catch(() => {});
     let motionAt = 0, motionValue = 0, motionRate = 1;
@@ -680,6 +681,7 @@
       onCombatCue: cue => { try { if (st.opened && visible() && !st.destroyed) fx?.onCue(cue); } catch (error) { fxFault(fx.cueFailed, error); } },
       effect: (id, entity, tick = now(), related = false, last) => placeEffect(fx, id, entity, tick, related, last),
       stop: token => fx?.stop(token) ?? 0,
+      forget: entity => { fx?.forget(entity); }, // K1: an entity's vanish (odin-sight-states vanish) ends the effects it owns, a packet row still ahead of its tick too.
       // S16-B: a state sound (EntityState.js Sound.playPosition) takes the FX sound outlet; fxEra changes whenever every held effect has ended (clear / free).
       sound: (file, entity, tick = now()) => { if (st.opened && visible() && !st.destroyed) options.playEffect?.(file, tick, () => st.opened && visible(), view => options.soundCell?.(entity, view) || null); }, fxEra: () => fx?.era() ?? 0,
       fxStats: () => fx?.stats() ?? { enabled: false, active: 0, dropped: 0 },

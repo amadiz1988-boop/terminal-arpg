@@ -451,6 +451,8 @@
       for (let n = 0; n < active.length; n++) if (active[n].token === token && !active[n].failed && !active[n].dead) { active[n].failed = true; found++; }
       return found;
     }
+    // Legacy onEntityVanish (Entity.js:352-353) -> EffectManager.remove(null, GID) (EffectManager.js:1712-1716): what the entity owns ends, begun or still ahead of its start (a packet row). Marked as stopInUpdate marks: the next update retires it before it draws.
+    function forget(entity) { if (entity !== null && entity !== undefined) for (let n = 0; n < active.length; n++) if (active[n].entity === entity) active[n].failed = true; }
     // RBL Renderer/EffectManager.js:286-298: the next run is timed from the original schedule, not from the frame that noticed. Each run is RBL's re-spam (:322):
     // an unattached row starts where its owner is now (:687,:705), and the sound's file and the row's random values roll again (:728-732, Effects/Cylinder.js:144).
     function replay(instance, t) {
@@ -483,8 +485,20 @@
         for (let n = 0; n < row.count; n++) spawn(row.effectId, actor, start, related);
       }
     }
+    let skillPacket = null; // Entity.js:1714,1728,1733-1734 spamSkillBeforeHit/Damage/Release/spamSkill: a packet's own rows once, at its motion cue (Renderer.tick). Hit rows: playSkillHit.
+    const inSight = id => point(project(id, ZERO));
+    function setSkillPacket(fn) { skillPacket = typeof fn === 'function' ? fn : null; }
+    function playSkillPacket(cue) {
+      const packet = cue.facts, id = cue.eventId, key = id + '|pk';
+      if (!enabled() || !packet || !(packet.skl > 0) || skillPacket === null || id == null || events.has(key)) return;
+      const list = skillPacket(packet, inSight, random);
+      if (list == null || !remember(events, key)) return; // null: the table is not loaded yet, and the packet stays unremembered.
+      const at = Number.isFinite(cue.t) ? cue.t : now(), mine = packet.s === selfId() || packet.t === selfId();
+      for (const item of list) for (let k = 0; k < item.count; k++) spawn(item.effectId, item.actor, at + item.at + item.step * k, mine);
+    }
     function onCue(cue) {
       const f = cue?.facts;
+      if (cue?.kind === 'motion') playSkillPacket(cue);
       if (!enabled() || cue.kind !== 'hit' || !f || !(cue.damage > 0)) return;
       if (f.skl > 0) { playSkillHit(cue, f); return; }
       if (f.tk !== 'mob') return;
@@ -771,7 +785,7 @@
       lastSweep = null; sweeping = false; preloaded = false;
       gl?.clear();
     }
-    return { onCue, setSkillHits, spawn, hold, stop, leaveMap, busy: () => active.length > 0, era: () => generation, update, draw, clear: () => clear(), free: () => clear(true), fail, cueFailed, preload, get canvas() { return gl?.canvas ?? null; },
+    return { onCue, setSkillHits, setSkillPacket, spawn, hold, stop, forget, leaveMap, busy: () => active.length > 0, era: () => generation, update, draw, clear: () => clear(), free: () => clear(true), fail, cueFailed, preload, get canvas() { return gl?.canvas ?? null; },
       destroy() { if (!destroyed) { clear(); destroyed = true; gl?.destroy(); } },
       stats() { return { enabled: enabled(), active: active.length, free: free.length, dropped, evicted: gl?.stats().evicted ?? 0, frame, generation, limits: { ...LIMIT },
         effects: active.map(i => ({ effectId: i.effectId, entity: i.entity, relatedToSelf: i.relatedToSelf,
