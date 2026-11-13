@@ -501,11 +501,15 @@ function run(name, mutation) {
   return { status: child.status, signal: child.signal, error: child.error, output: child.stdout + child.stderr };
 }
 
+// R3 MINOR-9: G211_FX_MUTANT_PART=k/n runs every n-th row from k (every row is in exactly one part), so the table fits the 540 s gate limit.
+const [part, parts] = (process.env.G211_FX_MUTANT_PART ?? '0/1').split('/').map(Number);
+assert.ok(Number.isInteger(part) && Number.isInteger(parts) && parts >= 1 && part >= 0 && part < parts, 'G211_FX_MUTANT_PART is k/n with 0 <= k < n');
+
 void test('FX all memory mutants die from their targeted public behavior assertion', { timeout: 1200000 }, () => {
   // Targeted controls remain independently attributable even when another matrix case is legitimately red.
   // Do not let an unrelated baseline AssertionError masquerade as a mutation kill.
   const controls = new Map();
-  const reports = mutations.map(mutation => {
+  const reports = mutations.filter((_, index) => index % parts === part).map(mutation => {
     if (!controls.has(mutation.test)) controls.set(mutation.test, run(mutation.test, null));
     const control = controls.get(mutation.test);
     const child = run(mutation.test, mutation);
