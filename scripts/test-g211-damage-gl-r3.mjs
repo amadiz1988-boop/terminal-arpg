@@ -11,12 +11,12 @@ const hit = (patch = {}) => ({ kind: 'hit', t: 1000, entity: 2, damage: 123, eve
 
 // The public view over a counting WebGL2 / 2D / <img> host. Files decode only when the test settles them.
 function scene({ webgl = true, flags = { log: false, eye: true }, anchor = () => ({ x: 100, y: 200 }), track = null, dpr = 1 } = {}) {
-  const host = numberHost({ webgl }), eye = host.element('div'), log = host.element('div'), frames = [], state = { flags, anchor, time: 1000, projected: [], tracked: [], layer: eye };
+  const host = numberHost({ webgl }), eye = host.element('div'), log = host.element('div'), frames = [], state = { flags, anchor, time: 1000, projected: [], tracked: [], holds: [], layer: eye };
   host.document.defaultView.devicePixelRatio = dpr;
   const view = createDamageFxView({ document: host.document, now: () => state.time, requestFrame: callback => frames.push(callback),
     logLayer: () => log, eyeLayer: () => state.layer, layers: () => state.flags, observeResize: host.observeResize,
     project: (entity, position) => { state.projected.push([entity, position]); return state.anchor(entity, position); },
-    track: track && (target => { state.tracked.push(target); return track(target); }) });
+    track: track && ((target, hold) => { state.tracked.push(target); state.holds.push(hold); return track(target, hold); }) });
   return { host, gpu: host.gpu, view, eye, log, frames, state, numbers: () => eyeNumberNodes(view, host.gpu),
     open() { view.prepareEye(); host.settle(); }, // an open eye whose files have all decoded
     at(t) { state.time = t; for (const callback of frames.splice(0)) callback(t); } };
@@ -76,26 +76,31 @@ test('Q3 R3 stats says which numbers are built: one waiting for its files is not
   assert.deepEqual(s.view.eyeStats().numbers.map(number => number.built), [true]);
 });
 
-test('Q3 R3 a frame asks track, which is zero-allocation in the eye; project is asked once per number, when it spawns (Damage.js:346 vs render)', () => {
-  const where = { x: 100, y: 200 }, held = { id: 'hold' }, gone = new Set();
-  const s = scene({ anchor: entity => entity === 2 ? { x: 100, y: 200, held } : null,
-    track: target => gone.has(target) ? null : target === 2 || target === held ? where : null });
+test('Q3 R5 every number has one hold of its own from its spawn: track writes the entity into it, a frame asks only track, and no answer keeps the last place (Damage.js:346,583-650)', () => {
+  const where = { x: 100, y: 200 }, gone = new Set();
+  // A stand-in for the eye's trackDamage: an answer is written into the hold in place, no answer writes nothing, the hold is what is drawn.
+  const s = scene({ anchor: () => assert.fail('a host with track is never asked project'),
+    track: (target, hold) => {
+      if (!gone.has(target) && target === 2) Object.assign(hold, { x: where.x, y: where.y, known: true });
+      return hold.known ? hold : null;
+    } });
   s.open();
   for (let n = 0; n < 5; n++) s.view.onCue(hit({ eventId: `n${n}` }));
-  assert.equal(s.state.projected.length, 5, 'one projection per number, at its spawn');
-  s.state.projected.length = 0;
+  assert.equal(s.state.tracked.length, 5, 'the place is read once at each spawn');
+  const holds = s.state.holds.slice();
+  assert.equal(new Set(holds).size, 5, 'one hold per number');
   for (let frame = 0; frame < 20; frame++) s.at(1000 + frame * 16);
-  assert.equal(s.state.projected.length, 0, 'no frame asks project');
-  assert.equal(s.state.tracked.length, 5 * 20, 'every frame asks track once per drawn number');
-  assert.ok(s.state.tracked.every(target => target === 2));
+  assert.equal(s.state.projected.length, 0, 'no spawn or frame asks project');
+  assert.equal(s.state.tracked.length, 5 + 5 * 20, 'every frame asks track once per drawn number');
+  assert.ok(s.state.tracked.every(target => target === 2), 'always the entity, never a kept position');
+  assert.ok(s.state.holds.every((hold, n) => hold === holds[n % 5]), 'each number hands the same hold every time: nothing is replaced');
   assert.equal(s.gpu.frame().length, 5);
-  // The entity leaves the live list: the kept position (held) answers, as Damage.js:346 keeps the entity itself.
-  s.state.tracked.length = 0; gone.add(2); where.x = 300;
-  s.at(1500);
-  assert.deepEqual([...new Set(s.state.tracked)], [2, held], 'the entity first, the kept position when it answers nothing');
-  near(s.gpu.frame()[0].x, 300 + 46.6667, 'drawn at the kept place', .01);
-  gone.add(held); s.at(1520);
-  assert.deepEqual([s.gpu.frame().length, s.view.size()], [0, 5], 'neither answers: not drawn, not removed');
+  // The entity walks, then leaves the live list: the number stays where it was last seen, as Damage.js keeps the entity itself.
+  where.x = 300; s.at(1500);
+  near(s.gpu.frame()[0].x, 300 + 46.6667, 'it walked: so did the number', .01);
+  gone.add(2); where.x = 900; s.at(1500);
+  assert.deepEqual([s.gpu.frame().length, s.view.size()], [5, 5], 'still drawn, not removed');
+  near(s.gpu.frame()[0].x, 300 + 46.6667, 'at its last seen place, not the spawn and not a later place', .01);
   // A host without track is asked through project every frame, as before.
   const plain = scene(); plain.open(); plain.view.onCue(hit());
   plain.state.projected.length = 0; plain.at(1000); plain.at(1016);

@@ -30,7 +30,7 @@ const NO_GL = Object.freeze({ canvas: null, prepare: () => false, warm: () => fa
 // leaves the frames unscaled in the middle: the same pixels on screen under a wider empty border, so that factor is not taken.
 const powerOfTwo = size => 2 ** Math.ceil(Math.log2(size));
 
-// Made by damage-fx-view.mjs, which hands over its own options: project(entity, position) is the eye's (odin-eye-damage.js projectDamage),
+// Made by damage-fx-view.mjs, which hands over its own options: track(entity, hold) is the eye's (odin-eye-damage.js trackDamage; project is asked only without it),
 // glFactory is odin-fx-gl.mjs (without it nothing is drawn), observeResize(element, callback) returns the function that stops it.
 export function createDamageFxGl({ document, project, track = null, glFactory, observeResize }) {
   const list = [], images = new Map(), shared = new Map(), motion = { position: [0, 0, 0], scale: 0, opacity: 0, duration: 0, visible: false };
@@ -156,25 +156,17 @@ export function createDamageFxGl({ document, project, track = null, glFactory, o
   // A watch is stopped once: the callback, and the layer it holds, go with it.
   function unwatch() { stopResize?.(); stopResize = null; }
 
-  // Damage.js:346,545-615: a number keeps its entity for its whole life, so a target that left the live list does not cut it short.
-  // The eye hands out that kept position with each projection; a number never placed stays unplaced.
-  // Spawn asks project once, for the position to keep (`held`); a frame asks track, which answers from scratch and builds nothing
-  // (Damage.js render only rewrites the position it keeps). A host without track is asked through project every time.
-  function anchorOf(item) {
-    const anchor = project(item.effect.entity, ZERO);
-    if (anchor?.held) item.held = anchor.held;
-    return anchor;
+  // Damage.js:346,583-650: a number keeps its one entity object and reads its position every frame; an entity that left keeps its
+  // last value. Here that object is the number's hold, made once when it spawns and never replaced: track(entity, hold) writes the
+  // entity's place into it in place when anyone knows it, writes nothing when nobody does, and answers where the hold is drawn now
+  // (null while it was never placed). The eye's trackDamage is that track. A host without one (no eye: previews, tests) has no
+  // camera, so its project answer is already the scene place: it is written into the same hold the same way.
+  function projected(entity, hold) {
+    const p = project(entity, ZERO);
+    if (p) { hold.x = p.x; hold.y = p.y; hold.known = true; }
+    return hold.known ? hold : null;
   }
-  // The kept position follows the entity in place (track writes the eye's own hold), so a number whose entity left stays at its last seen spot.
-  const follow = track ?? ((target) => project(target, ZERO));
-  function frameAnchorOf(item) {
-    const anchor = follow(item.effect.entity, item.held);
-    if (anchor) {
-      if (anchor.held) item.held = anchor.held; // the eye builds one only for a number with none (spawn could not place it): once. A host without track hands a fresh one each time: the latest place
-      return anchor;
-    }
-    return item.held ? follow(item.held) : null;
-  }
+  const follow = track ?? projected;
   const isTitle = effect => effect.type === 'combo' || effect.type === 'blueCombo';
   function discard(item) { gl.drop(item.own); } // Damage.js:554-556; a number drawn from a shared msg frame holds no key and drops nothing
   function removeAt(index) {
@@ -189,9 +181,9 @@ export function createDamageFxGl({ document, project, track = null, glFactory, o
     if (isTitle(effect)) for (let n = list.length - 1; n >= 0; n--) if (list[n].effect.entity === effect.entity && isTitle(list[n].effect)) removeAt(n);
     if (!list.length) watch(container);
     const look = damageFx(effect, 0);
-    const item = { effect, t, look, digits: DIGITS.test(effect.text), held: null, own: null, backdrop: null, number: null, x: NaN, y: NaN, shown: false };
+    const item = { effect, t, look, digits: DIGITS.test(effect.text), hold: { x: 0, y: 0, map: null, known: false }, own: null, backdrop: null, number: null, x: NaN, y: NaN, shown: false };
     build(item);
-    anchorOf(item); // records the entity's place now, before any frame
+    follow(effect.entity, item.hold); // records the entity's place now, before any frame: a killing blow's entity can be gone by then
     list.push(item);
   }
   function place(cmd, x, y, scale, alpha) {
@@ -212,7 +204,7 @@ export function createDamageFxGl({ document, project, track = null, glFactory, o
       item.shown = false;
       if (!visible && t >= item.t) { discard(item); continue; } // Damage.js:553-560; one that has not started yet stays (:548)
       list[kept++] = item;
-      const anchor = visible && item.number ? frameAnchorOf(item) : null;
+      const anchor = visible && item.number ? follow(item.effect.entity, item.hold) : null;
       if (!anchor) continue;
       item.x = anchor.x + position[0] * PX_X; item.y = anchor.y + position[1] * PX_Y + position[2] * PX_Z;
       if (item.backdrop) place(item.backdrop, item.x, item.y, scale, opacity);

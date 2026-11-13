@@ -116,7 +116,7 @@ export function damageFxPreviewFrames(node, effect, { width, height, prefs, star
 // One numeric view with two destinations; a cue has one (layers()). The timeline owns all hit/hand/combo start times.
 // Eye open: the number is drawn in the eye's GL scene (damage-fx-gl.mjs), as Legacy draws it: unclamped, uncapped, on its entity.
 // project(entity, position) is supplied by the eye's scene; no entity table or guessed positions live here.
-// track(entity) is the same answer a frame asks for from scratch (no hold, no object); a host without it is asked through project.
+// track(entity, hold) is the eye's trackDamage: it writes the entity's place into the number's own hold (damage-fx-gl.mjs) and answers where it is drawn.
 // Eye closed: the LOG panel's own DOM numbers below (not in Legacy: bounded, kept inside the panel by fitDamageFxPanel).
 // Sizes follow Damage.js:196-247,300-460: a number's box is decided once, when it is built and when its own assets finish
 // loading (digit and backdrop sizes come from the decoded PNGs, text from a canvas measure), never read back from layout.

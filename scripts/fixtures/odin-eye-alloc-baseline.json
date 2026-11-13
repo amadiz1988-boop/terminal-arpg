@@ -548,20 +548,20 @@
     "S-H.dispatch": {
       "counts": {
         "Array.filter": 2,
-        "Array.iterator": 42,
+        "Array.iterator": 41,
         "Array.join": 4,
         "Array.map": 4,
         "JSON.stringify": 1,
         "Map.set": 4,
         "Number.toFixed": 1,
         "String()": 13,
-        "WeakSet.add": 3,
+        "WeakSet.add": 2,
         "ctx.createLinearGradient": 22,
         "ctx.createRadialGradient": 8,
         "style.setProperty": 3,
         "x.playEffectClosure": 1
       },
-      "bytes": 6344
+      "bytes": 6096
     },
     "S-H.first": {
       "counts": {

@@ -35,12 +35,12 @@ const critical = (patch = {}) => hit({ facts: { s: 1, t: 2, sk: 'pc', tk: 'mob',
 
 // The public view over a counting WebGL2 / 2D / <img> host. Files decode only when the test settles them.
 function scene({ webgl = true, flags = { log: false, eye: true }, anchor = () => ({ x: 100, y: 200 }), track = null, dpr = 1 } = {}) {
-  const host = numberHost({ webgl }), eye = host.element('div'), log = host.element('div'), frames = [], state = { flags, anchor, time: 1000, projected: [], tracked: [], layer: eye };
+  const host = numberHost({ webgl }), eye = host.element('div'), log = host.element('div'), frames = [], state = { flags, anchor, time: 1000, projected: [], tracked: [], holds: [], layer: eye };
   host.document.defaultView.devicePixelRatio = dpr;
   const view = createDamageFxView({ document: host.document, now: () => state.time, requestFrame: callback => frames.push(callback),
     logLayer: () => log, eyeLayer: () => state.layer, layers: () => state.flags, observeResize: host.observeResize,
     project: (entity, position) => { state.projected.push([entity, position]); return state.anchor(entity, position); },
-    track: track && (target => { state.tracked.push(target); return track(target); }) });
+    track: track && ((target, hold) => { state.tracked.push(target); state.holds.push(hold); return track(target, hold); }) });
   return { host, gpu: host.gpu, view, eye, log, frames, state, numbers: () => eyeNumberNodes(view, host.gpu),
     open() { view.prepareEye(); host.settle(); }, // an open eye whose files have all decoded
     at(t) { state.time = t; for (const callback of frames.splice(0)) callback(t); } };
@@ -172,27 +172,27 @@ test('Q3 a number at the window edge is not clamped: it stays on its entity at t
 });
 
 test('Q3 the anchor is the entity itself for the number\'s whole life: it follows a moving entity and keeps the last place of one that left (Damage.js:346,581-615)', () => {
-  let where = { x: 100, y: 200, held: { id: 'hold' } };
-  const s = scene({ anchor: entity => entity === 2 ? where : entity?.id === 'hold' ? { x: 300, y: 50 } : null }); s.open();
+  let where = { x: 100, y: 200 };
+  const s = scene({ anchor: entity => entity === 2 ? where : null }); s.open();
   s.view.onCue(hit());
   assert.deepEqual(s.state.projected, [[2, [0, 0, 0]]], 'the place is recorded when the cue arrives, before any frame');
   s.at(1000); near(s.gpu.frame()[0].x, 100, 'on the entity');
-  where = { x: 180, y: 90, held: { id: 'hold' } };
+  where = { x: 180, y: 90 };
   s.at(1000); near(s.gpu.frame()[0].x, 180, 'the entity walked: so did the number'); near(s.gpu.frame()[0].y, 90 - 44.9951, 'y', .01);
   assert.equal(s.view.eyeStats().numbers[0].shown, true);
-  where = null; // the entity left the eye's table: the number goes on from the position the eye kept for it
-  s.at(1000); near(s.gpu.frame()[0].x, 300, 'kept position'); near(s.gpu.frame()[0].y, 50 - 44.9951, 'kept y', .01);
+  where = null; // the entity left the eye's table: the number stays where it was last seen (R5: one hold, written in place, kept)
+  s.at(1000); near(s.gpu.frame()[0].x, 180, 'kept position'); near(s.gpu.frame()[0].y, 90 - 44.9951, 'kept y', .01);
   assert.equal(s.view.size(), 1, 'not cut short');
-  // A number that was drawn and then has no place at all (the eye answers null for its entity and for its kept position) is not drawn that frame.
+  // A number whose place was recorded at spawn and whose entity is gone by its first frame (a killing blow) is drawn there.
   const gone = scene({ anchor: () => gone.place }); gone.place = { x: 10, y: 10 }; gone.open();
-  gone.view.onCue(hit()); gone.at(1000);
-  assert.equal(gone.view.eyeStats().numbers[0].shown, true);
-  gone.place = null; gone.at(1016);
-  assert.deepEqual([gone.view.eyeStats().numbers[0].shown, gone.gpu.frame().length, gone.view.size()], [false, 0, 1]);
+  gone.view.onCue(hit());
+  gone.place = null; gone.at(1000);
+  assert.deepEqual([gone.view.eyeStats().numbers[0].shown, gone.gpu.frame().length, gone.view.size()], [true, 1, 1]);
+  near(gone.gpu.frame()[0].x, 10, 'the spawn place');
   // An entity that never projected has no place: the number is counted and timed, never drawn, and no place is invented.
   const never = scene({ anchor: () => null }); never.open();
   never.view.onCue(hit()); never.at(1000);
-  assert.deepEqual(never.state.projected.map(([entity]) => entity), [2, 2], 'without a held entity, projection is never called with a missing anchor');
+  assert.deepEqual(never.state.projected.map(([entity]) => entity), [2, 2], 'only the entity is ever asked, at spawn and on the frame');
   assert.deepEqual([never.view.size(), never.gpu.frame().length, never.numbers()[0].style.visibility], [1, 0, 'hidden']);
   never.at(2501); assert.equal(never.view.size(), 0, 'and still ends on time');
 });
@@ -636,6 +636,27 @@ test('Q3 app.js wires the eye to the numbers: opening prepares, a hit is one GL 
   p.send({}, EPOCH + 1900); await p.step(1000); // the page clock is 1800 ms on: a hit 100 ms from now, drawn 800 ms after that (play delay + amo)
   const [logged] = p.damageNumbers();
   assert.deepEqual([logged.dataset.damageText, logged.dataset.damageLayer, gl.live.size], ['100', 'log', 0], 'closed eye: the LOG panel\'s DOM number, the scene untouched');
+});
+test('Q3 R5 app.js hands the eye each number\'s own hold: a number follows its walking entity and stays where it was last seen once it left the live list (Damage.js:346,583-650)', async () => {
+  const p = appPage();
+  await p.compose(async url => {
+    const real = await import(url);
+    return { createOdinCombatView: options => real.createOdinCombatView({ ...options, loadMonsters: async () => ({ monsters: {} }), loadImage: async source => ({ monster: source }) }) };
+  });
+  const eye = p.eye(), live = p.ctx.minimapLive, [mob] = live.monsters;
+  eye.open(false); await appSettle();
+  p.send(); await p.step(800);
+  // step(0): the frames run on the same clock, so the number's own motion is the same and only its anchor can move.
+  const left = async () => { await p.step(0); const [n] = p.damageNumbers().filter(n => n.dataset.damageLayer === 'eye'); return n ? parseFloat(n.style.left) : null; };
+  const first = await left();
+  assert.ok(Number.isFinite(first), 'drawn on its entity');
+  mob.x += 3; // the monster walks 3 cells east
+  const walked = await left();
+  assert.ok(walked > first + 1, `it followed the walk (${first} -> ${walked})`);
+  live.monsters = live.monsters.filter(m => m !== mob); // it leaves the live list
+  const after = await left();
+  assert.ok(after !== null && Math.abs(after - walked) < 1e-3, `stays where it was last seen (${walked}), not back at the spawn (${first}): ${after}`);
+  eye.destroy?.();
 });
 
 // ---- M71: the public view against the REAL Legacy Damage.add + Damage.render, frame by frame ------------------------------------------------

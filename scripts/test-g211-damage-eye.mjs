@@ -155,7 +155,7 @@ function retained(extra = {}, withTrack = true) {
   let time = 5000;
   const gl = scene(p);
   const view = createDamageFxView({ document: gl.document, now: () => time, requestFrame: () => {},
-    eyeLayer: eye.damageLayer, project: (entity, position) => eye.projectDamage(entity, position), track: withTrack ? (entity, keep) => eye.trackDamage(entity, keep) : null, layers: () => ({ log: false, eye: true }) });
+    eyeLayer: eye.damageLayer, project: (entity, position) => eye.projectDamage(entity, position), track: withTrack ? (entity, hold) => eye.trackDamage(entity, hold) : null, layers: () => ({ log: false, eye: true }) });
   view.onCue({ kind: 'hit', entity: 20, damage: 246, t: 5000, facts: { s: 10, t: 20, tk: 'mob' } });
   gl.host.settle();
   // node: the number as the last frame drew it (a live read: there is no element to hold on to).
@@ -221,61 +221,107 @@ test('M02 retention never invents a place: an entity never seen stays hidden, a 
   lost.eye.destroy();
 });
 
-// Q3 R3 (MAJOR-2): a number's frame asks trackDamage (Damage.js render only rewrites the position it keeps): projectDamage's x/y from scratch.
+// Q3 R5: a number's frame asks trackDamage(entity, hold) with the number's own hold, made once at its spawn (damage-fx-gl.mjs add).
+// With a fresh hold the answer is projectDamage's x/y now; nothing is built, and only the hold handed in is ever written.
 const answer = a => a ? { x: a.x, y: a.y } : a;
+const HOLD = () => ({ x: 0, y: 0, map: null, known: false });
 const TARGETS = [10, 20, 30, '20', ' 20', 999, 12345, 0, -1, 1.5, NaN, Infinity, 2 ** 53, null, undefined, true, false, '', 'toString', '__proto__', 'constructor', 'hasOwnProperty', [20], {}, { x: 1, y: 2 }, 'monster:20'];
-test('trackDamage places what projectDamage places for self, monster, player and kept positions; it holds nothing and builds nothing', () => {
+test('trackDamage places what projectDamage places for self, monster and player; a hold is no target, and nothing is built', () => {
   let observed = true;
   const p = page({ observed: () => observed }), { eye } = p;
   eye.open(false); p.step();
   const held = eye.projectDamage(20, [0, 0, 0])?.held;
-  assert.ok(held, 'a placed entity hands out its kept position');
-  for (const target of [...TARGETS, held]) assert.deepEqual(answer(eye.trackDamage(target)), answer(eye.projectDamage(target, [0, 0, 0])), `target ${String(target?.map ?? target)}`);
+  assert.ok(held, 'a placed entity hands out an effect hold');
+  for (const target of TARGETS) assert.deepEqual(answer(eye.trackDamage(target, HOLD())), answer(eye.projectDamage(target, [0, 0, 0])), `target ${String(target)}`);
+  assert.equal(eye.trackDamage(held, HOLD()), null, 'a hold is not an entity: a number keeps its own');
   const field = eye.field();
-  nearPoint(eye.trackDamage(10), field.win.x, field.win.y + 36); // the scene's own self: 12 px per cell, feet 36 below
-  nearPoint(eye.trackDamage('20'), field.win.x + 48, field.win.y); // the tracked monster, a cell offset from self
-  assert.equal(eye.trackDamage(10), eye.trackDamage(20), 'one reused answer: nothing is built per number');
-  assert.equal(eye.trackDamage(10).held, undefined, 'a frame answer carries no hold and takes no copy');
-  // The monster leaves the live list: a bare id is nothing, the kept position still answers, and scrolls with the player.
+  nearPoint(eye.trackDamage(10, HOLD()), field.win.x, field.win.y + 36); // the scene's own self: 12 px per cell, feet 36 below
+  nearPoint(eye.trackDamage('20', HOLD()), field.win.x + 48, field.win.y); // the tracked monster, a cell offset from self
+  assert.equal(eye.trackDamage(10, HOLD()), eye.trackDamage(20, HOLD()), 'one reused answer: nothing is built per number');
+  // The hold handed in is the only thing written: the entity's world cell and the map it was seen on.
+  const hold = HOLD();
+  eye.trackDamage(20, hold);
+  assert.deepEqual(hold, { x: 105, y: 104, map: p.live.map, known: true });
+  const self = HOLD(); eye.trackDamage(10, self);
+  assert.deepEqual(self, { x: 101, y: 101, map: p.live.map, known: true }, 'the player is the player\'s own place');
+  // No hold, or one that cannot be written: nothing is placed, nothing written, nothing thrown.
+  for (const bad of [undefined, null, 0, 1, '', 'hold', true, false, NaN, Symbol('h'), () => ({}), Object.freeze(HOLD()), Object.freeze({ x: 1, y: 2, map: p.live.map, known: true })]) {
+    let got;
+    assert.doesNotThrow(() => { got = eye.trackDamage(20, bad); }, `hold ${String(bad)}`);
+    assert.equal(got, null, `hold ${String(bad)}`);
+  }
+  const fn = Object.assign(() => {}, { x: 0, y: 0, map: null, known: false });
+  assert.equal(eye.trackDamage(20, fn), null, 'a function is no hold'); assert.equal(fn.known, false, 'and is not written');
+  // The monster leaves the live list: its hold stays, and scrolls with the player.
   p.live.monsters = []; p.tracks.delete('monster:20');
-  assert.equal(eye.trackDamage(20), null);
-  assert.deepEqual(answer(eye.trackDamage(held)), answer(eye.projectDamage(held, [0, 0, 0])));
-  const before = eye.trackDamage(held).x;
+  assert.equal(eye.trackDamage(20, HOLD()), null, 'a bare id with a fresh hold is nothing');
+  const before = eye.trackDamage(20, hold).x;
+  assert.deepEqual(hold, { x: 105, y: 104, map: p.live.map, known: true }, 'no answer writes nothing');
   p.tracks.set('self', { x: 102, y: 101 });
-  assert.ok(Math.abs(eye.trackDamage(held).x - (before - 12)) < 1e-9, 'one cell east of the player');
-  observed = false; // lost observation does not stop a kept position (Damage.js:346)
-  assert.ok(eye.trackDamage(held)); assert.deepEqual(answer(eye.trackDamage(held)), answer(eye.projectDamage(held, [0, 0, 0])));
+  assert.ok(Math.abs(eye.trackDamage(20, hold).x - (before - 12)) < 1e-9, 'one cell east of the player');
+  observed = false; // lost observation does not stop a kept place (Damage.js:346)
+  assert.ok(eye.trackDamage(20, hold));
   observed = true;
-  // A new map frees it (MapRenderer.js:194,239).
+  // A new map frees it (MapRenderer.js:194,239); an unknown map name is still a name.
   p.live.map = 'other_map';
-  assert.equal(eye.trackDamage(held), null); assert.equal(eye.projectDamage(held, [0, 0, 0]), null);
+  assert.equal(eye.trackDamage(20, hold), null);
   p.live.map = undefined;
-  // A forged object is no hold: only the eye issues one.
-  assert.equal(eye.trackDamage({ x: 1, y: 2, map: undefined }), null);
+  assert.ok(eye.trackDamage(20, hold), 'the map it was seen on');
   // An unobserved minimap places no unknown entity, and the player's own place is still the player's.
   const q = page({ observed: () => false }); q.eye.open(true); q.step(240);
-  for (const target of [10, 20, 30]) assert.deepEqual(answer(q.eye.trackDamage(target)), answer(q.eye.projectDamage(target, [0, 0, 0])), `unobserved ${target}`);
-  assert.equal(q.eye.trackDamage(20), null); assert.ok(q.eye.trackDamage(10));
+  for (const target of [10, 20, 30]) assert.deepEqual(answer(q.eye.trackDamage(target, HOLD())), answer(q.eye.projectDamage(target, [0, 0, 0])), `unobserved ${target}`);
+  assert.equal(q.eye.trackDamage(20, HOLD()), null); assert.ok(q.eye.trackDamage(10, HOLD()));
+  // The player's place: its own tracked cell first, the live list's only when it has none (null or undefined alike).
+  for (const none of [null, undefined]) {
+    const r = page({ position: key => key === 'self' ? none : p.tracks.get(key) ?? null }); r.eye.open(false); r.step();
+    assert.deepEqual(answer(r.eye.trackDamage(10, HOLD())), answer(r.eye.projectDamage(10, [0, 0, 0])), `self from the live list (${none})`);
+    const h = HOLD(); r.eye.trackDamage(10, h);
+    assert.deepEqual([h.x, h.y], [100, 100], `the live list's player cell (${none})`);
+    r.eye.destroy();
+  }
+  // No live list: nothing is placed and a kept place is not drawn (there is no camera to draw it through).
+  let src = null;
+  const s = page({ live: () => src }); src = s.live; s.eye.open(false); s.step();
+  const k = HOLD(); assert.ok(s.eye.trackDamage(20, k));
+  src = null;
+  assert.equal(s.eye.trackDamage(20, k), null); assert.equal(s.eye.trackDamage(20, HOLD()), null);
+  s.eye.destroy();
   // Ids that are no entity's (0, negative, fractional, past the safe integers) place nothing, even when the live list holds a row with that very id or the player has it.
   const odd = page({ selfId: () => 0 });
-  odd.live.monsters.push({ id: 0, x: 101, y: 101 }, { id: -1, x: 102, y: 101 }, { id: 2 ** 53, x: 103, y: 101 }, { id: 1.5, x: 104, y: 101 }, { id: 7, x: 105, y: 101 });
+  odd.live.monsters.push({ id: 0, x: 101, y: 101 }, { id: -1, x: 102, y: 101 }, { id: 2 ** 53, x: 103, y: 101 }, { id: 1.5, x: 104, y: 101 }, { id: 7, x: 105, y: 101 }, { id: 1, x: 106, y: 101 });
   odd.eye.open(false); odd.step();
   for (const id of [0, -1, 2 ** 53, 1.5, '0', '-1', '1.5']) {
-    assert.equal(odd.eye.projectDamage(id, [0, 0, 0]), null, `project ${id}`); assert.equal(odd.eye.trackDamage(id), null, `track ${id}`);
+    const h = HOLD();
+    assert.equal(odd.eye.projectDamage(id, [0, 0, 0]), null, `project ${id}`); assert.equal(odd.eye.trackDamage(id, h), null, `track ${id}`);
+    assert.equal(h.known, false, `nothing written for ${id}`);
   }
-  assert.ok(odd.eye.projectDamage(7, [0, 0, 0]) && odd.eye.trackDamage(7), 'an ordinary id in the same list is placed');
+  assert.ok(odd.eye.projectDamage(7, [0, 0, 0]) && odd.eye.trackDamage(7, HOLD()), 'an ordinary id in the same list is placed');
+  assert.ok(odd.eye.trackDamage(1, HOLD()), 'and the first id there is');
   odd.eye.destroy();
-  // A closed eye and a hidden tab answer nothing.
+  // A player id that is not a finite number is nobody's: monster 1 is monster 1 even when selfId answers true (Number(true) is 1).
+  const truthy = page({ selfId: () => true }); truthy.live.monsters.push({ id: 1, x: 106, y: 101 }); truthy.eye.open(false); truthy.step();
+  const one = HOLD(); truthy.eye.trackDamage(1, one);
+  assert.deepEqual([one.x, one.y], [106, 101], 'the monster, not the player');
+  // A never seen number on a live list with no map name (null) is still not drawn: a hold is drawn only once it was written.
+  truthy.live.map = null;
+  assert.equal(truthy.eye.trackDamage(77, HOLD()), null);
+  truthy.eye.destroy();
+  // A player found in the live list, not a monster: its own tracked cell.
+  const pl = HOLD(); eye.trackDamage(30, pl);
+  assert.deepEqual([pl.x, pl.y], [99, 105]);
+  // A closed eye and a hidden tab answer nothing and write nothing.
   p.document.visibilityState = 'hidden'; p.listeners.get('visibilitychange')();
-  for (const target of [10, held]) assert.equal(eye.trackDamage(target), null, 'hidden');
+  const hidden = HOLD();
+  for (const target of [10, 30]) assert.equal(eye.trackDamage(target, hidden), null, 'hidden');
+  assert.equal(hidden.known, false);
   p.document.visibilityState = 'visible'; p.listeners.get('visibilitychange')(); p.step();
   eye.close();
-  for (const target of [10, 20, held]) assert.equal(eye.trackDamage(target), null, 'closed');
+  for (const target of [10, 20, 30]) assert.equal(eye.trackDamage(target, HOLD()), null, 'closed');
   q.eye.destroy(); eye.destroy();
 });
 
 // Q3 R4: the kept position is the entity's last seen place (Damage.js:346 keeps the entity, render :583-650 reads entity.position each frame, so a number whose
-// entity left the scene stays where it was last). The frame's lookup writes the eye's own non-sight hold in place and builds nothing.
+// entity left the scene stays where it was last). The frame's lookup writes the number's own hold in place and builds nothing.
 test('R4 a number whose entity walked and then left the live list stays at the last seen place, not at its spawn place', () => {
   const p = retained(), { eye } = p;
   p.at(5000);
@@ -303,20 +349,21 @@ test('R4 a host without track (asked through project every frame) also keeps the
   assert.ok(Math.abs(parseFloat(p.node.style.left) - walked) < 1e-4, `stays at ${walked}, got ${p.node.style.left}`);
   eye.destroy();
 });
-test('R4 a number that was placed at spawn builds no hold on any frame (the frame answers carry none)', () => {
-  const built = [];
-  const p = retained({}), { eye } = p;
-  const real = eye.trackDamage;
-  eye.trackDamage = (entity, keep) => { const a = real.call(eye, entity, keep); if (a) built.push(a.held); return a; };
-  // retained's view was made with the unwrapped track: remake one through the wrapper
+test('R5 a number has one hold from its spawn: every frame hands the eye that same object, and no frame builds one', () => {
+  const asked = [];
+  const p = page(), { eye } = p;
+  eye.open(false); p.step();
   const gl = scene(p);
   const view = createDamageFxView({ document: gl.document, now: () => 5000, requestFrame: () => {}, eyeLayer: eye.damageLayer,
-    project: (entity, position) => eye.projectDamage(entity, position), track: (entity, keep) => eye.trackDamage(entity, keep), layers: () => ({ log: false, eye: true }) });
+    project: (entity, position) => eye.projectDamage(entity, position), track: (entity, hold) => { asked.push(hold); return eye.trackDamage(entity, hold); }, layers: () => ({ log: false, eye: true }) });
   view.onCue({ kind: 'hit', entity: 20, damage: 7, t: 5000, facts: { s: 10, t: 20, tk: 'mob' } });
+  view.onCue({ kind: 'hit', entity: 20, damage: 8, t: 5000, facts: { s: 10, t: 20, tk: 'mob' } });
   gl.host.settle();
   for (let n = 0; n < 5; n++) view.render(5000);
-  assert.ok(built.length >= 5, `frames asked (${built.length})`);
-  assert.ok(built.every(held => held === undefined), 'no frame built a hold');
+  assert.equal(asked.length, 2 + 2 * 5, 'asked once at each spawn, then once per number per frame');
+  assert.notEqual(asked[0], asked[1], 'each number its own hold');
+  assert.ok(asked.every((hold, n) => hold === asked[n % 2]), 'the same two objects throughout');
+  assert.deepEqual(asked[0], { x: 105, y: 104, map: p.live.map, known: true }, 'the entity, written in place');
   eye.destroy();
 });
 test('R4 the kept place carries the map it was last seen on: a number kept from the new map is hidden once that map is left', () => {
@@ -341,7 +388,7 @@ test('R4 an entity first recognised after the number spawned is kept once, then 
   const time = 5000;
   const gl = scene(p);
   const view = createDamageFxView({ document: gl.document, now: () => time, requestFrame: () => {}, eyeLayer: eye.damageLayer,
-    project: (entity, position) => eye.projectDamage(entity, position), track: (entity, keep) => eye.trackDamage(entity, keep), layers: () => ({ log: false, eye: true }) });
+    project: (entity, position) => eye.projectDamage(entity, position), track: (entity, hold) => eye.trackDamage(entity, hold), layers: () => ({ log: false, eye: true }) });
   view.onCue({ kind: 'hit', entity: 20, damage: 5, t: 5000, facts: { s: 10, t: 20, tk: 'mob' } });
   gl.host.settle(); view.render(5000);
   assert.equal(gl.numbers(view)[0].style.visibility, 'hidden', 'not placed while unknown');
@@ -359,52 +406,146 @@ test('R4 an entity first recognised after the number spawned is kept once, then 
   assert.ok(Math.abs(parseFloat(gl.numbers(view)[0].style.left) - moved) < 1e-4, 'the first recognition built the hold; it followed from then on');
   eye.destroy();
 });
-test('R4 trackDamage with a kept hold writes it in place and builds nothing; a forged or unknown keep is never written', () => {
-  const p = page(), { eye } = p;
-  eye.open(false); p.step();
-  const placed = eye.projectDamage(20, [0, 0, 0]);
-  assert.ok(placed, 'the monster projects'); const held = placed.held;
-  assert.ok(held, 'and the eye issues its hold');
-  p.tracks.set('monster:20', { x: 107, y: 104 });
-  assert.equal(eye.trackDamage(20, held), eye.trackDamage(30, held), 'one reused answer');
-  eye.trackDamage(20, held);
-  assert.deepEqual({ x: held.x, y: held.y }, { x: 107, y: 104 }, 'the hold is the entity cell');
-  assert.equal(eye.trackDamage(20, held).held, undefined, 'an existing keep is not reported as built');
-  const forged = { x: 1, y: 2, map: p.live.map };
-  eye.trackDamage(20, forged); assert.deepEqual(forged, { x: 1, y: 2, map: p.live.map }, 'only holds this eye issued are written');
-  assert.equal(eye.trackDamage(20).held, undefined, 'no keep asked: nothing is built');
-  const built = eye.trackDamage(20, null).held;
-  assert.ok(built && built.x === 107 && built.y === 104 && built.map === p.live.map, 'a null keep gets one hold, built once');
-  assert.equal(eye.trackDamage(20, built).held, undefined);
-  // a target that is itself a hold is answered as it is: no keep is written or built for it
-  const other = eye.projectDamage(30, [0, 0, 0]).held, otherBefore = { ...other };
-  assert.ok(eye.trackDamage(held, other)); assert.deepEqual({ ...other }, otherBefore, 'a hold target writes no keep');
-  assert.equal(eye.trackDamage(held, null).held, undefined, 'a hold target builds no keep');
-  eye.destroy();
-});
-test('R4 a sight hold is not rewritten by a live answer: its units are sight table units, and sight rewrites it whenever the entity is seen', async () => {
+// Q3 R5 (RETRO-r5, review R4-1): Damage.js:346 keeps one entity object and render :583-650 reads entity.position every frame, so a number
+// stays where its entity was last seen, whichever table saw it last. Six scenarios through the public entries: the real eye, the real
+// view, and the track app.js connectCombatCues hands the view (read from app.js and run against this eye, as the page runs it).
+function appTrack(eye) {
+  const source = readFileSync(new URL('../ops/ro-stack/dashboard/app.js', import.meta.url), 'utf8');
+  const start = source.indexOf('eyeLayer: () => odinDamageView?.damageLayer() ?? null,'), end = source.indexOf('}) };', start);
+  assert.ok(start > 0 && end > start, 'app.js connectCombatCues hands the view the eye\'s layer');
+  const wired = source.slice(start, end).match(/\btrack: (.+?)\s*,?\s*$/m)?.[1];
+  // eslint-disable-next-line no-new-func -- the page's own expression, evaluated with the page's name for the eye
+  return wired ? new Function('odinDamageView', `return (${wired});`)(eye) : null;
+}
+async function lastSeen(lane) {
   await import('../ops/ro-stack/dashboard/odin-ground.js');
-  const both = [{ id: 10, x: 100, y: 100 }, { id: 20, x: 103, y: 102 }];
-  let view = { map: 'prt_fild08', selfId: 10, entities: both, units: [], blocked: false };
-  const p = page({ sight: () => view, ground: { draw: () => false, close() {} }, observed: () => true, position: () => null,
-    live: () => ({ map: 'prt_fild08', playerX: 100, playerY: 100, monsters: [{ id: 20, x: 104, y: 101 }], players: [] }) });
-  p.eye.open(false); p.step();
-  const win = p.eye.field().win;
-  const placed = p.eye.projectDamage(20, [0, 0, 0]);
-  assert.ok(placed, 'sight places the monster'); const held = placed.held;
-  assert.ok(held?.sight, 'sight issued this hold');
-  const before = { ...held };
-  view = { ...view, entities: [both[0]] }; // sight lost the monster; the live list still has it
-  p.step(16);
-  const live = p.eye.trackDamage(20, held);
-  assert.ok(live && Math.abs(live.x - (win.x + 48)) < 1e-9, 'the answer is the live cell (4 cells east of self at 12 px)');
-  assert.deepEqual({ ...held }, before, 'the sight hold keeps its own units');
-  // a live hold built meanwhile, then sight sees it again: the reused answer must not still carry that hold
-  const built = p.eye.trackDamage(20, null).held;
-  assert.ok(built && !built.sight, 'a live hold is built for a number with none');
-  view = { ...view, entities: both }; p.step(16);
-  assert.equal(p.eye.trackDamage(20, built).held, undefined, 'a sight answer carries no stale hold');
-  p.eye.destroy();
+  const sighted = 'CDEF'.includes(lane);
+  const p = fixture(); Object.assign(globalThis, p.globals);
+  p.document.removeEventListener = () => {}; p.button.removeEventListener = () => {};
+  p.log.offsetLeft = 17; p.log.offsetTop = 29;
+  const live = { map: 'prt_fild08', playerId: 999, playerX: 100, playerY: 100, monsters: [], players: [] };
+  const tracks = new Map([['self', { x: 100, y: 100 }]]);
+  const selfRow = { id: 10, x: 100, y: 100, identity: { k: 'self' } }, mobRow = { id: 20, x: 103, y: 102, identity: { k: 'mob20' } };
+  let sight = { map: 'prt_fild08', selfId: 10, entities: [selfRow], units: [], blocked: false };
+  const eye = globalThis.roOdinEye.mount({ ...p.options, live: () => live, selfId: () => 10, position: k => tracks.get(k) ?? null,
+    ...(sighted ? { sight: () => sight, ground: { draw: () => false, close() {} }, observed: () => true } : {}) });
+  eye.open(false); p.step();
+  const gl = scene({ ...p, eye });
+  const view = createDamageFxView({ document: gl.document, now: () => 5000, requestFrame: () => {}, eyeLayer: eye.damageLayer,
+    project: (e, pos) => eye.projectDamage(e, pos) ?? null, track: appTrack(eye), layers: () => ({ log: false, eye: true }) });
+  const at = () => { p.step(16); view.render(5000); const n = gl.numbers(view)[0]; return n?.style.visibility === '' ? { x: parseFloat(n.style.left), y: parseFloat(n.style.top) } : null; };
+  const place = () => { const a = eye.projectDamage(20, [0, 0, 0]); return a && { x: a.x, y: a.y }; }; // where the scene puts the entity now
+  const mobLive = (x, y) => { live.monsters = [{ id: 20, x, y }]; tracks.set('monster:20', { x, y }); };
+  const mobGone = () => { live.monsters = []; tracks.delete('monster:20'); };
+  const sightSees = (x, y) => { mobRow.x = x; mobRow.y = y; sight = { ...sight, entities: [selfRow, mobRow] }; };
+  const sightLoses = () => { sight = { ...sight, entities: [selfRow] }; };
+  const spawn = () => { view.onCue({ kind: 'hit', entity: 20, damage: 246, t: 5000, facts: { s: 10, t: 20, tk: 'mob' } }); gl.host.settle(); };
+  return { p, eye, at, place, mobLive, mobGone, sightSees, sightLoses, spawn, setSight: patch => { sight = { ...sight, ...patch }; } };
+}
+// The number's own offset from its anchor (motion at elapsed 0), the same in every frame of a scenario.
+const offsetOf = (drawn, anchor) => ({ x: drawn.x - anchor.x, y: drawn.y - anchor.y });
+const same = (a, b, label) => assert.ok(a && b && Math.abs(a.x - b.x) < 1e-3 && Math.abs(a.y - b.y) < 1e-3, `${label}: ${JSON.stringify(a)} vs ${JSON.stringify(b)}`);
+const LIVE_CELL = 12, SIGHT_CELL = 35; // the fixture's 12 px per cell; sight stands on the ground's 35 px cell (odin-ground.js)
+
+test('R5 A live: hit, walked 3 cells, left the live list: the number stays where it was last seen (R3-1)', async () => {
+  const s = await lastSeen('A');
+  s.mobLive(105, 104); s.spawn();
+  const first = s.at(), off = offsetOf(first, s.place());
+  s.mobLive(108, 104);
+  const walked = s.at();
+  same(walked, { x: first.x + 3 * LIVE_CELL, y: first.y }, 'followed the walk');
+  same(offsetOf(walked, s.place()), off, 'on the entity');
+  s.mobGone();
+  same(s.at(), walked, 'last seen, not the spawn');
+  s.eye.destroy();
+});
+test('R5 B live: spawned while unknown, recognised, walked 1 cell, left: last seen', async () => {
+  const s = await lastSeen('B');
+  s.spawn();
+  assert.equal(s.at(), null, 'nothing to place yet');
+  s.mobLive(105, 104);
+  const first = s.at();
+  assert.ok(first, 'placed once recognised');
+  s.mobLive(106, 104);
+  const walked = s.at();
+  same(walked, { x: first.x + LIVE_CELL, y: first.y }, 'followed the walk');
+  s.mobGone();
+  same(s.at(), walked, 'last seen');
+  s.eye.destroy();
+});
+test('R5 C sight: spawned unknown to sight and live, sight then sees it, it walks 2 in sight and leaves sight: last seen', async () => {
+  const s = await lastSeen('C');
+  s.at(); s.spawn();
+  assert.equal(s.at(), null, 'nothing to place yet');
+  s.sightSees(103, 102);
+  const first = s.at();
+  assert.ok(first, 'placed once sight sees it');
+  const off = offsetOf(first, s.place());
+  s.sightSees(105, 102);
+  const walked = s.at();
+  same(walked, { x: first.x + 2 * SIGHT_CELL, y: first.y }, 'followed the walk on the ground\'s cells');
+  same(offsetOf(walked, s.place()), off, 'on the entity');
+  s.sightLoses();
+  same(s.at(), walked, 'last seen, not hidden');
+  s.eye.destroy();
+});
+test('R5 D sight then live: seen by sight at spawn, sight loses it while the live list has it, it walks 3 there and leaves: last seen', async () => {
+  const s = await lastSeen('D');
+  s.sightSees(103, 102); s.at(); s.spawn();
+  const first = s.at();
+  assert.ok(first, 'placed by sight');
+  s.sightLoses(); s.mobLive(103, 102);
+  same(s.at(), first, 'the same cell from the live list: the same place (one camera, one unit)');
+  s.mobLive(106, 102);
+  const walked = s.at();
+  same(walked, { x: first.x + 3 * SIGHT_CELL, y: first.y }, 'followed the walk, through sight\'s camera');
+  s.mobGone();
+  same(s.at(), walked, 'last seen, not where sight last saw it');
+  s.eye.destroy();
+});
+test('R5 E live then sight: spawned on the live path, sight then sees it walk 2, it leaves both: last seen', async () => {
+  const s = await lastSeen('E');
+  s.setSight({ selfId: 999 }); // sight has no player yet: the live path places the spawn
+  s.sightSees(110, 102); // sight lists the monster elsewhere, but without the player it is no answer (projectDamage's rule)
+  s.mobLive(102, 102); s.at(); s.spawn();
+  const spawned = s.at();
+  assert.ok(spawned, 'placed by the live list');
+  s.mobLive(103, 102);
+  const first = s.at();
+  same(first, { x: spawned.x + LIVE_CELL, y: spawned.y }, 'it follows the live list, not sight\'s row, while sight has no player');
+  s.setSight({ selfId: 10 }); s.sightSees(103, 102);
+  const seen = s.at(), off = offsetOf(seen, s.place());
+  s.sightSees(105, 102); s.mobLive(105, 102);
+  const walked = s.at();
+  same(walked, { x: seen.x + 2 * SIGHT_CELL, y: seen.y }, 'followed the walk');
+  same(offsetOf(walked, s.place()), off, 'on the entity');
+  s.sightLoses(); s.mobGone();
+  same(s.at(), walked, 'last seen, not the spawn');
+  s.eye.destroy();
+});
+test('R5 F sight: seen, walked 2 in sight, left sight: last seen; a new sight map frees it', async () => {
+  const s = await lastSeen('F');
+  s.sightSees(103, 102); s.at(); s.spawn();
+  const first = s.at(), off = offsetOf(first, s.place());
+  s.sightSees(105, 102);
+  const walked = s.at();
+  same(walked, { x: first.x + 2 * SIGHT_CELL, y: first.y }, 'followed the walk');
+  same(offsetOf(walked, s.place()), off, 'on the entity');
+  s.sightLoses();
+  same(s.at(), walked, 'last seen');
+  s.setSight({ map: 'geffen' });
+  assert.equal(s.at(), null, 'Damage.free: kept from another map, not drawn on this one');
+  s.eye.destroy();
+});
+test('R5 the number is asked where its entity is only through the hold app.js hands on (wiring read from app.js)', async () => {
+  const s = await lastSeen('A');
+  const track = appTrack(s.eye), hold = { x: 0, y: 0, map: null, known: false };
+  s.mobLive(105, 104);
+  assert.ok(track(20, hold), 'the page\'s track places the entity');
+  assert.deepEqual(hold, { x: 105, y: 104, map: 'prt_fild08', known: true }, 'and writes the hold it was handed');
+  s.mobGone();
+  assert.ok(track(20, hold), 'the hold answers once the entity left');
+  s.eye.destroy();
 });
 
 if (process.env.G211_DAMAGE_EYE_PROBE !== '1') {
@@ -426,45 +567,8 @@ if (process.env.G211_DAMAGE_EYE_PROBE !== '1') {
     ['track-ignores-hidden', 'if (!(st.opened && visible() && st.field)) return null;', 'if (!(st.opened && st.field)) return null;'],
     ['track-answers-when-any-holds', 'if (!(st.opened && visible() && st.field)) return null;', 'if (!(st.opened || visible() || st.field)) return null;'],
     ['track-guard-deleted', 'if (!(st.opened && visible() && st.field)) return null;', ''],
-    ['track-hold-always-checked', 'if (!damageHolds.has(target)) {\n        if (!finite(target))', 'if (true) {\n        if (!finite(target))'],
-    ['track-hold-never-skips-checks', 'if (!damageHolds.has(target)) {\n        if (!finite(target))', 'if (false) {\n        if (!finite(target))'],
-    ['track-hold-skips-checks-inverted', 'if (!damageHolds.has(target)) {\n        if (!finite(target))', 'if (damageHolds.has(target)) {\n        if (!finite(target))'],
-    ['track-non-number-passes', 'if (!finite(target)) return null;\n        const id = Number(target);', 'const id = Number(target);'],
-    ['track-number-rejected', 'if (!finite(target)) return null;\n        const id = Number(target);', 'if (finite(target)) return null;\n        const id = Number(target);'],
-    ['track-id-unchecked', 'if (id < 1 || !Number.isSafeInteger(id)) return null;', ''],
-    ['track-zero-id-passes', 'if (id < 1 || !Number.isSafeInteger(id)) return null;', 'if (id < 0 || !Number.isSafeInteger(id)) return null;'],
-    ['track-negative-id-passes', 'if (id < 1 || !Number.isSafeInteger(id)) return null;', 'if (id === 0 || !Number.isSafeInteger(id)) return null;'],
-    ['track-unsafe-id-passes', 'if (id < 1 || !Number.isSafeInteger(id)) return null;', 'if (id < 1) return null;'],
-    ['track-every-id-rejected', 'if (id < 1 || !Number.isSafeInteger(id)) return null;', 'if (id < 1 || Number.isSafeInteger(id)) return null;'],
-    ['track-id-rule-and', 'if (id < 1 || !Number.isSafeInteger(id)) return null;', 'if (id < 1 && !Number.isSafeInteger(id)) return null;'],
-    ['track-answer-zoomed-as-cells', 'return track(target, 1, keep);', 'return track(target, ZM, keep);'],
-    ['track-answer-no-scale', 'return track(target, 1, keep);', 'return track(target, 0, keep);'],
-    ['track-drops-keep', 'return track(target, 1, keep);', 'return track(target, 1);'],
-    // R4: the last-seen write and its decisions (track's keep), each deleted and changed.
-    // Not here (equivalent, M70 matrix 221 target x keep rows identical, REPORT R4; tools/equiv-r4.mjs): dropping `keep !== undefined` from the keep block's guard (undefined falls to the foreign-keep branch and is nulled), and `keep === null` -> `keep == null` (inside that guard keep is never undefined).
-    ['track-no-in-place-write', 'if (keep) { keep.x = cell.x; keep.y = cell.y; keep.map = live.map; }', ''],
-    ['track-write-skips-x', 'keep.x = cell.x; keep.y', 'keep.y'],
-    ['track-write-skips-y', 'keep.y = cell.y; keep.map', 'keep.map'],
-    ['track-write-skips-map', 'keep.map = live.map; }\n      }', '}\n      }'],
-    ['track-write-never', 'if (keep) { keep.x = cell.x;', 'if (false) { keep.x = cell.x;'],
-    ['track-keep-block-deleted', 'if (!held && keep !== undefined) {', 'if (false) {'],
-    ['track-keep-block-for-holds', 'if (!held && keep !== undefined) {', 'if (held && keep !== undefined) {'],
-    ['track-keep-block-even-for-holds', 'if (!held && keep !== undefined) {', 'if (keep !== undefined) {'],
-    ['track-keep-block-needs-either', 'if (!held && keep !== undefined) {', 'if (!held || keep !== undefined) {'],
-    ['track-keep-block-defined-inverted', 'if (!held && keep !== undefined) {', 'if (!held && keep === undefined) {'],
-    ['track-null-keep-builds-nothing', 'if (keep === null) damageHolds.add(built = keep = { x: 0, y: 0, map: live.map });', 'if (keep === null) built = keep = { x: 0, y: 0, map: live.map };'],
-    ['track-null-keep-never-built', 'if (keep === null) damageHolds.add(built = keep = { x: 0, y: 0, map: live.map });', 'if (false) damageHolds.add(built = keep = { x: 0, y: 0, map: live.map });'],
-    ['track-keep-built-always', 'if (keep === null) damageHolds.add(built = keep = { x: 0, y: 0, map: live.map });', 'if (true) damageHolds.add(built = keep = { x: 0, y: 0, map: live.map });'],
-    ['track-keep-built-inverted', 'if (keep === null) damageHolds.add(built = keep = { x: 0, y: 0, map: live.map });', 'if (keep !== null) damageHolds.add(built = keep = { x: 0, y: 0, map: live.map });'],
-    ['track-built-not-reported', 'spot.held = built;', ''],
-    ['track-keep-reported', 'spot.held = built;', 'spot.held = keep;'],
-    ['track-answer-held-not-reset', 'frameSpot.held = undefined;', ''],
-    ['track-foreign-keep-written', 'else if (!damageHolds.has(keep) || keep.sight) keep = null;', ''],
-    ['track-sight-keep-written', 'else if (!damageHolds.has(keep) || keep.sight) keep = null;', 'else if (!damageHolds.has(keep)) keep = null;'],
-    ['track-any-keep-skipped', 'else if (!damageHolds.has(keep) || keep.sight) keep = null;', 'else if (true) keep = null;'],
-    ['track-eye-keep-skipped', 'else if (!damageHolds.has(keep) || keep.sight) keep = null;', 'else if (!damageHolds.has(keep) || !keep.sight) keep = null;'],
-    ['track-keep-rule-and', 'else if (!damageHolds.has(keep) || keep.sight) keep = null;', 'else if (!damageHolds.has(keep) && keep.sight) keep = null;'],
-    ['track-foreign-only-keep', 'else if (!damageHolds.has(keep) || keep.sight) keep = null;', 'else if (damageHolds.has(keep) || keep.sight) keep = null;'],
+    // R5: the rest of trackDamage (one hold per number, written in place) and its helpers keepAt/liveCellOf are in test-g211-damage-gl-mutations.mjs (eyed-* rows),
+    // whose runner also counts a TypeError as a kill; the R3/R4 rows of track()'s keep block went with that block (RETRO-r5: no source branches).
   ];
   for (const [name, from, to] of mutants) test(`eye bridge mutant ${name} is killed`, { timeout: 30000 }, () => {
     const hook = `import { registerHooks } from 'node:module';

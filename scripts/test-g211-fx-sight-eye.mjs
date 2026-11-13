@@ -718,39 +718,44 @@ test('the projection is the module\'s, not a second copy of its numbers; no grou
   } finally { globalThis.roOdinGround = real; }
 });
 
-// Q3 R3 (MAJOR-2): a number's frame asks trackDamage, which must place exactly where projectDamage places, from scratch.
-const AT = (eye, target) => { const a = eye.trackDamage(target); return a ? { x: a.x, y: a.y } : a; };
+// Q3 R5: a number's frame asks trackDamage(entity, hold) with the number's own hold (damage-fx-gl.mjs add). With a fresh hold the answer
+// is where projectDamage places the entity now; there is one camera per frame, so an entity only the live list has is drawn through
+// sight's camera while sight has the player (as a sight entity on the same cell would be).
+const HOLD = () => ({ x: 0, y: 0, map: null, known: false });
+const AT = (eye, target, hold = HOLD()) => { const a = eye.trackDamage(target, hold); return a ? { x: a.x, y: a.y } : a; };
 const PROJECT = (eye, target) => { const a = eye.projectDamage(target, [0, 0, 0]); return a ? { x: a.x, y: a.y } : a; };
-const TARGETS = [10, 20, 21, '20', ' 20', 0, -1, 1.5, NaN, Infinity, 2 ** 53, null, undefined, true, false, '', 'toString', '__proto__', 'constructor', 'hasOwnProperty', [20], {}, { x: 1, y: 2 }, 'monster:20'];
+const TARGETS = [10, 20, '20', ' 20', 0, -1, 1.5, NaN, Infinity, 2 ** 53, null, undefined, true, false, '', 'toString', '__proto__', 'constructor', 'hasOwnProperty', [20], {}, { x: 1, y: 2 }, 'monster:20'];
 test('trackDamage places what projectDamage places, under sight and on the old path, for every kind of target; a closed or hidden eye answers nothing', () => {
-  let view = sightView([SELF, MOB]);
+  let view = sightView([SELF, MOB, { id: 22, x: 101, y: 100 }]);
   const p = page({ sight: () => view, observed: () => true, live: () => ({ map: 'prt_fild08', playerX: 100, playerY: 100, monsters: [{ id: 21, x: 101, y: 100 }], players: [] }) });
-  const { eye } = p, held = eye.projectDamage(20, [0, 0, 0]).held, oldHeld = eye.projectDamage(21, [0, 0, 0]).held;
-  for (const target of [...TARGETS, held, oldHeld]) assert.deepEqual(AT(eye, target), PROJECT(eye, target), `target ${String(target?.id ?? target)}`);
-  assert.ok(AT(eye, 20) && AT(eye, 21) && AT(eye, held) && AT(eye, oldHeld), 'sight, old path and both holds are all placed');
-  assert.equal(eye.trackDamage(20), eye.trackDamage(21), 'one reused answer: nothing is built per number');
-  // A sight hold scrolls with the sight self and the old-path hold stays; both agree with projectDamage after the scroll and a new map.
+  const { eye } = p, held = eye.projectDamage(20, [0, 0, 0]).held;
+  for (const target of TARGETS) assert.deepEqual(AT(eye, target), PROJECT(eye, target), `target ${String(target)}`);
+  assert.ok(AT(eye, 20) && AT(eye, 10), 'sight places its entities');
+  assert.deepEqual(AT(eye, 21), AT(eye, 22), 'a live-only entity: its cell through sight\'s camera, where a sight entity on that cell is drawn');
+  assert.equal(AT(eye, held), null, 'a hold is not an entity');
+  assert.equal(eye.trackDamage(20, HOLD()), eye.trackDamage(10, HOLD()), 'one reused answer: nothing is built per number');
+  // Without a hold, or with one it cannot write, nothing is placed and nothing is written.
+  for (const hold of [undefined, null, 0, '', false, true, 7, 'hold', Object.freeze(HOLD())]) assert.equal(eye.trackDamage(20, hold), null, `hold ${String(hold)}`);
+  // A number's hold follows its entity: after a scroll and on a new map it agrees with projectDamage.
+  const kept = HOLD();
+  AT(eye, 20, kept);
   view = sightView([{ id: 10, x: 101, y: 100 }, MOB]); p.step();
-  for (const target of [20, 21, held, oldHeld]) assert.deepEqual(AT(eye, target), PROJECT(eye, target), 'after a scroll');
+  assert.deepEqual(AT(eye, 20, kept), PROJECT(eye, 20), 'after a scroll');
   view = sightView([SELF, MOB], { map: 'geffen' }); p.step();
-  for (const target of [20, held, oldHeld]) assert.deepEqual(AT(eye, target), PROJECT(eye, target), 'after a new map');
-  // Never a hold: asking by frame leaves the eye's holds as they were (a forged object is still no hold).
-  const forged = { x: 1, y: 2, map: 'geffen' };
-  assert.equal(eye.trackDamage(forged), null);
-  assert.equal(eye.projectDamage(forged, [0, 0, 0]), null);
+  assert.deepEqual(AT(eye, 20, kept), PROJECT(eye, 20), 'after a new map');
   p.document.visibilityState = 'hidden'; p.listeners.get('visibilitychange')();
-  for (const target of [20, held]) assert.equal(eye.trackDamage(target), null, 'a hidden eye');
+  assert.equal(eye.trackDamage(20, kept), null, 'a hidden eye');
   p.document.visibilityState = 'visible'; p.listeners.get('visibilitychange')(); p.step();
   eye.close();
-  for (const target of [20, 10, held]) assert.equal(eye.trackDamage(target), null, 'a closed eye');
+  for (const target of [20, 10]) assert.equal(eye.trackDamage(target, kept), null, 'a closed eye');
   eye.destroy();
 });
 test('trackDamage reads sight itself when no query has yet: a lane that becomes ready after the eye opened places the number at once', () => {
   let view = null; // the lane has no map yet
-  const p = page({ sight: () => view }), { eye } = p;
-  assert.equal(eye.trackDamage(20), null);
+  const p = page({ sight: () => view }), { eye } = p, hold = HOLD();
+  assert.equal(eye.trackDamage(20, hold), null);
   view = sightView(); p.step(); // the frame does not read before a query has seen a map (odin-eye-damage.js syncSight)
-  near(eye.trackDamage(20), p.win.x + 3 * 35, p.win.y + 36 - 2 * CY, 'sight places it');
+  near(eye.trackDamage(20, hold), p.win.x + 3 * 35, p.win.y + 36 - 2 * CY, 'sight places it');
   assert.deepEqual(AT(eye, 20), PROJECT(eye, 20));
   eye.destroy();
 });

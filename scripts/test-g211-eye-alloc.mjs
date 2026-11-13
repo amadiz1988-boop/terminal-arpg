@@ -552,7 +552,7 @@ behavior('sight entities: steady frame, projection, cue', async (meter, t) => { 
 // ---------- S-L: the frame path as it is on main ----------
 const ROOTS = [
   { file: 'odin-eye.js', names: ['frame', 'theme', 'paintButton', 'applyMask', 'setMask', 'syncDamageWindow', 'drawUnder', 'shardPath', 'battleView', 'marker', 'blob', 'hero', 'unavailable', 'drawOver', 'drawFlyers', 'captureText', 'beamIntensity', 'revealRadius', 'progress', 'shardTime', 'image', 'presentSkills'] },
-  { file: 'odin-eye-damage.js', names: ['projectDamage', 'projectPoint', 'point', 'damageMask', 'syncSight', 'sightEntity', 'answerSight', 'holdOf', 'keepDamage'] },
+  { file: 'odin-eye-damage.js', names: ['projectDamage', 'projectPoint', 'point', 'damageMask', 'syncSight', 'sightEntity', 'answerSight', 'holdOf', 'keepDamage', 'trackDamage', 'keepAt', 'liveCellOf', 'recordOf', 'actorInto', 'readCell', 'positionOf'] },
   { file: 'odin-eye-text.js', names: ['grab'] },
   { file: 'odin-eye-post.js', names: ['postFrame'] },
   { file: 'odin-combat-view.mjs', names: ['draw', 'paintHero', 'syncIdentity', 'imageFor'] },
@@ -561,7 +561,7 @@ const ROOTS = [
   { file: 'odin-ground.js', names: ['draw', 'build', 'project', 'paintRange', 'fill'] },
   { file: 'odin-a0-combat.mjs', names: ['draw'] }, { file: 'odin-entities.js', names: ['values', 'rowOf', 'expire', 'step', 'frameAll', 'frame', 'actionName'] }, // PR #618: + the store's frame
   { file: 'damage-fx-view.mjs', names: ['render', 'measureDirty', 'schedule', 'sizeBox'] },
-  { file: 'damage-fx-gl.mjs', names: ['render', 'place', 'anchorOf', 'discard', 'unwatch'] }, // Q3: the eye's numbers (anchorOf moved here from the view)
+  { file: 'damage-fx-gl.mjs', names: ['render', 'place', 'projected', 'discard', 'unwatch'] }, // Q3: the eye's numbers (the view's anchorOf is now the number's hold: projected, or the eye's trackDamage)
   { file: 'damage-fx.mjs', names: ['damageFx', 'damageFxMotion', 'damageFxScreenOffset'] },
   { file: 'odin-fx-engine.mjs', names: ['update', 'draw', 'anchorOf', 'projectAt', 'inView', 'attach', 'strFrame', 'command', 'retire', 'release', 'resetInstance', 'evict', 'quad', 'mix', 'clamp', 'num'] },
   { file: 'odin-fx-engine.mjs', names: ['spriteFrame'], helperCalls: ['mix', 'clamp', 'num', 'quad'] }, // PLAN R4: numeric helper calls stand in for double boxing
