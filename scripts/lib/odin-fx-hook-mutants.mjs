@@ -411,7 +411,7 @@ export const HOOK_MUTANTS = [
   ['track-sight-entity-x-scale', D, '(seen.x - sightX) * SIGHT_X, (seen.y - sightY) * SIGHT_Y, unit); }', '(seen.x - sightX), (seen.y - sightY) * SIGHT_Y, unit); }'],
   ['track-sight-entity-x-takes-y', D, '(seen.x - sightX) * SIGHT_X, (seen.y - sightY) * SIGHT_Y, unit); }', '(seen.x - sightX) * SIGHT_Y, (seen.y - sightY) * SIGHT_Y, unit); }'],
   ['track-sight-entity-y-scale', D, '(seen.x - sightX) * SIGHT_X, (seen.y - sightY) * SIGHT_Y, unit); }', '(seen.x - sightX) * SIGHT_X, (seen.y - sightY), unit); }'],
-  ['track-sight-entity-y-takes-x', D, '(seen.x - sightX) * SIGHT_X, (seen.y - sightY) * SIGHT_Y); }', '(seen.x - sightX) * SIGHT_X, (seen.y - sightY) * SIGHT_X); }'],
+  ['track-sight-entity-y-takes-x', D, '(seen.x - sightX) * SIGHT_X, (seen.y - sightY) * SIGHT_Y, unit); }', '(seen.x - sightX) * SIGHT_X, (seen.y - sightY) * SIGHT_X, unit); }'],
   ['track-target-raw', D, 'const id = held ? NaN : Number(target),', 'const id = held ? NaN : target,'],
   ['track-self-id-raw', D, 'finite(mine) && Number(mine) === id', 'finite(mine) && mine === id'],
   ['track-observed-unsafe', D, 'const observed = safe(source.observed) !== false;', 'const observed = source.observed?.() !== false;'],

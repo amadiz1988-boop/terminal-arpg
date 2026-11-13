@@ -14,7 +14,7 @@ const D = 'ops/ro-stack/dashboard/', GL = 'damage-fx-gl.mjs', FX = 'damage-fx.mj
 const LIMIT_MS = Number(process.env.G211_DAMAGE_GL_MUTANT_TIMEOUT_MS ?? 120000), JOBS = Math.max(1, Math.min(2, Number(process.env.G211_DAMAGE_GL_MUTANT_JOBS ?? 2)));
 // suite -> [test file, name pattern]. alloc is the allocation gate's eye-number frame (S-E) and its lint (S-L).
 const SUITES = {
-  gl: ['test-g211-damage-gl.mjs'],
+  gl: ['test-g211-damage-gl.mjs', null, 'test-g211-damage-gl-r3.mjs'],
   view: ['test-g211-damage-view.mjs'],
   fx: ['test-g211-damage-fx.mjs'],
   alloc: ['test-g211-eye-alloc.mjs', '^(damage view frame with 36 numbers|lint contract)'],
@@ -294,9 +294,9 @@ function invalidReason({ status, signal, output, timedOut, invalid }) {
 }
 function run(suite, hook) {
   assert.ok(freemem() >= 4 * 2 ** 30, 'LOW_MEMORY: a batch needs 4 GiB available');
-  const [file, pattern] = SUITES[suite];
+  const [file, pattern, ...more] = SUITES[suite]; // more: further test files of the same suite
   const args = ['--max-old-space-size=1024', '--import', 'data:text/javascript,' + encodeURIComponent(memoryHook + (hook ?? '')), '--test', '--test-timeout=60000',
-    ...(pattern ? ['--test-name-pattern=' + pattern] : []), fileURLToPath(new URL(file, import.meta.url))];
+    ...(pattern ? ['--test-name-pattern=' + pattern] : []), ...[file, ...more].map(name => fileURLToPath(new URL(name, import.meta.url)))];
   return new Promise(resolve => {
     // Owned PID recorded at spawn; its executable/arguments are constructed above, never a gh-runner.
     const child = spawn(process.execPath, args, { windowsHide: true, env: { ...process.env, G211_DAMAGE_EYE_PROBE: '1', NODE_TEST_CONTEXT: undefined, NODE_OPTIONS: '--max-old-space-size=1024' } });
