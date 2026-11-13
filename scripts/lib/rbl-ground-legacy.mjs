@@ -109,6 +109,8 @@ export function renderLegacyInPage(input) {
   // Leaf: Utils/Texture.js load. Every texture is one flat colour, so the atlas UVs cannot change what is compared.
   const flat = document.createElement('canvas'); flat.width = flat.height = 256;
   const flatContext = flat.getContext('2d'); flatContext.fillStyle = `rgb(${texel.join(',')})`; flatContext.fillRect(0, 0, 256, 256);
+  // input.hole [x, y, w, h]: a transparent part of that texture (Q1b, the discard of Ground.fs:37-38).
+  if (input.hole) flatContext.clearRect(...input.hole);
   const procCanvas = document.createElement('canvas');
   // The module scope of Renderer/Map/Ground.js:18-64, with its imports.
   const scope = { procCanvas, procCtx: procCanvas.getContext('2d', { willReadFrequently: true }), document,

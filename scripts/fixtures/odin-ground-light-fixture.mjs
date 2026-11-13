@@ -77,3 +77,24 @@ export function litScene(seed = 1) {
   }
   return { width, height, lights, tiles, surfaces };
 }
+
+// G8L-211 Q1b: litScene(seed) with heights, so the top surfaces face every way (Loaders/Ground.js:209 heights, :350-413 normals).
+// A hill and a valley of sines, one row of cliffs, a flat plateau, and a few corners nudged at random; holes and the map edges stay where litScene has them.
+// GND heights grow downwards in Legacy's world (a flat floor's normal is (0,-1,0)); the values only need to be varied, not realistic.
+export function slopedScene(seed = 1, { amplitude = 30 } = {}) {
+  const scene = litScene(seed);
+  let state = (seed * 2654435761) >>> 0;
+  const next = () => { state = (Math.imul(state, 1664525) + 1013904223) >>> 0; return state / 2 ** 32; };
+  const { width } = scene;
+  const at = (x, y) => {
+    if (x >= 7 && y >= 7 && x <= 9 && y <= 9) return -40;
+    const cliff = y === 3 ? 60 : 0;
+    return Math.round(amplitude * Math.sin(x * 0.9 + seed) * Math.cos(y * 0.7 - seed) + cliff + (next() - 0.5) * 6);
+  };
+  scene.surfaces.forEach((surface, i) => {
+    const x = i % width, y = Math.floor(i / width);
+    // Corner order of the file: [0] (x,y), [1] (x+1,y), [2] (x,y+1), [3] (x+1,y+1) (Loaders/Ground.js:357-368).
+    surface.heights = [at(x, y), at(x + 1, y), at(x, y + 1), at(x + 1, y + 1)];
+  });
+  return scene;
+}

@@ -106,6 +106,67 @@ export function bakeGroundLight(bytes, ground) {
   return { width: side, height: height * cell, shadow, glow, color };
 }
 
+// MapRenderer.js:489-503 onWorldComplete: rotateY(longitude) then rotateX(latitude) of an identity, (0, 1, 0) through it, negated.
+// Vendors/gl-matrix.js:3121-3197 on an identity leaves only these products; every step is kept in a Float32Array there, so each is rounded here.
+export function lightDirection({ longitude, latitude }) {
+  const f = Math.fround, y = (longitude * Math.PI) / 180, x = (latitude * Math.PI) / 180;
+  return [-f(f(Math.sin(y)) * Math.sin(x)), -f(Math.cos(x)), -f(f(Math.cos(y)) * Math.sin(x))];
+}
+// Utils/gl-matrix.js:67-122 vec4.calcNormal, as written: the normals of triangles a b c and c d a, summed and normalized.
+function calcNormal(a, b, c, d, out, at) {
+  let x = 0, y = 0, z = 0;
+  for (const [p, q, r] of [[c, b, a], [a, d, c]]) {
+    const x1 = p[0] - q[0], y1 = p[1] - q[1], z1 = p[2] - q[2], x2 = r[0] - q[0], y2 = r[1] - q[1], z2 = r[2] - q[2];
+    const x3 = y1 * z2 - z1 * y2, y3 = z1 * x2 - x1 * z2, z3 = x1 * y2 - y1 * x2, dist = x3 * x3 + y3 * y3 + z3 * z3;
+    if (dist > 0) { const len = 1 / Math.sqrt(dist); x += x3 * len; y += y3 * len; z += z3 * len; }
+  }
+  const dist = x * x + y * y + z * z;
+  if (dist > 0) { const len = 1 / Math.sqrt(dist); out[at] = x * len; out[at + 1] = y * len; out[at + 2] = z * len; }
+}
+// Ground.vs:28-29's light weight max(normal . direction, 0) at every corner of the GND grid, (width+1) x (height+1), south row first, from Legacy's own normals:
+//  Loaders/Ground.js:350-373 a face normal per top surface from its four heights (:209 read / 5; a Float32 vec3, so rounded), zero where there is no top;
+//  :375-413 a corner's normal is the normalized sum of the four surfaces around it found by flat index, as Legacy does: x-1 on the west edge is the
+//  previous row's last surface, x+1 on the east edge the next row's first, and an index outside the grid adds nothing (`|| empty_vec`).
+// The four corners of a surface (Up Left, Up Right, Bottom Right, Bottom Left of :385-411) are the corners (x,y), (x+1,y), (x+1,y+1), (x,y+1).
+// Packed as the difference from the flat floor's weight max(cos(latitude), 0), the one the page used for the whole map, in steps of 1/32767
+// around 32768: a flat corner is exactly 32768, so a flat map lights exactly as before (normal (0,-1,0), dot = Float32 cos(latitude)).
+export const WEIGHT_STEP = 32767, WEIGHT_ZERO = 32768;
+export function bakeGroundWeight(bytes, ground, rsw) {
+  const { width, height, surfaces } = ground, f = Math.fround, count = width * height;
+  const header = 26 + bytes.readUInt32LE(18) * bytes.readUInt32LE(22), lightmaps = bytes.readUInt32LE(header);
+  const tiles = header + 16 + lightmaps * bytes.readUInt32LE(header + 4) * bytes.readUInt32LE(header + 8) * bytes.readUInt32LE(header + 12) * 4;
+  const start = tiles + 4 + bytes.readUInt32LE(tiles) * 40, normals = new Float32Array(count * 3);
+  for (let y = 0; y < height; y += 1) for (let x = 0; x < width; x += 1) {
+    if (surfaces[x + y * width] < 0) continue;
+    const at = start + (x + y * width) * 28, h = [0, 1, 2, 3].map((k) => f(bytes.readFloatLE(at + k * 4) / 5));
+    // Legacy would carry a NaN or an infinity into its normals; no client ground has one (281 maps), and a pack refuses it.
+    requireValid(h.every(Number.isFinite), 'GND top heights must be finite');
+    calcNormal([x * 2, h[0], y * 2], [(x + 1) * 2, h[1], y * 2], [(x + 1) * 2, h[3], (y + 1) * 2], [x * 2, h[2], (y + 1) * 2], normals, (x + y * width) * 3);
+  }
+  const direction = lightDirection(rsw), flat = Math.max(Math.cos(rsw.latitude * Math.PI / 180), 0);
+  const side = width + 1, codes = new Uint16Array(side * (height + 1));
+  for (let cy = 0; cy <= height; cy += 1) for (let cx = 0; cx <= width; cx += 1) {
+    let x = 0, y = 0, z = 0;
+    // :386-389 order: this surface, west, south-west, south (of the surface whose Up Left corner this is).
+    for (const i of [cx + cy * width, cx - 1 + cy * width, cx - 1 + (cy - 1) * width, cx + (cy - 1) * width]) {
+      if (i < 0 || i >= count) continue;
+      x += normals[i * 3]; y += normals[i * 3 + 1]; z += normals[i * 3 + 2];
+    }
+    const dist = x * x + y * y + z * z;
+    if (dist > 0) { const len = 1 / Math.sqrt(dist); x *= len; y *= len; z *= len; }
+    // The mesh keeps the normal in a Float32Array (:773); the shader takes the dot and max(, 0).
+    const weight = Math.max(f(x) * direction[0] + f(y) * direction[1] + f(z) * direction[2], 0);
+    codes[cx + cy * side] = WEIGHT_ZERO + Math.round((weight - flat) * WEIGHT_STEP);
+  }
+  return { width: side, height: height + 1, codes };
+}
+// The weights as an opaque picture: the step count's high byte in red, its low byte in green.
+export function weightImage({ width, height, codes }) {
+  const rgba = Buffer.alloc(width * height * 4, 255);
+  for (let i = 0; i < codes.length; i += 1) { rgba[i * 4] = codes[i] >> 8; rgba[i * 4 + 1] = codes[i] & 255; rgba[i * 4 + 2] = 0; }
+  return { width, height, rgba };
+}
+
 // Opaque RGBA transports, so a browser decode gives the bytes back with no alpha premultiplication:
 // glow as is, shadow as grey, color as its RGB rows followed by its alpha rows as grey.
 export function lightImages(light, width, height) {
