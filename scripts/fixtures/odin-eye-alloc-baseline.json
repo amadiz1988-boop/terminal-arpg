@@ -771,9 +771,11 @@
         "odin-sight-view.mjs#ordered#ForOf": 2,
         "odin-sight-view.mjs#played#ObjectLiteral": 1,
         "odin-sight-view.mjs#pose#ObjectLiteral": 3,
-        "odin-sight-view.mjs#skillStep#ObjectLiteral": 1
+        "odin-sight-view.mjs#skillStep#ObjectLiteral": 1,
+        "odin-sight-view.mjs#watchUnit#ArrayLiteral": 1,
+        "odin-sight-view.mjs#watchUnit#ObjectLiteral": 1
       },
-      "bytes": 13872
+      "bytes": 13984
     },
     "S-S.frame": {
       "counts": {
@@ -1217,9 +1219,11 @@
         "odin-eye-damage.js#syncSight#ObjectLiteral": 1,
         "odin-entities.js#rowOf#Call:assign": 1,
         "odin-entities.js#rowOf#ObjectLiteral": 1,
-        "odin-entities.js#values#ArrayLiteral": 1
+        "odin-entities.js#values#ArrayLiteral": 1,
+        "odin-sight-view.mjs#watchUnit#ArrayLiteral": 1,
+        "odin-sight-view.mjs#watchUnit#ObjectLiteral": 1
       },
-      "bytes": 13888
+      "bytes": 13984
     },
     "S-S.frame": {
       "counts": {
@@ -1678,6 +1682,27 @@
       "to": 1,
       "reason": "PR #618 G8L-211 R2 (MAJOR-2): odin-entities.js values enters the S-L ratchet (ROOTS only grow). Its array literal is the frame list, rebuilt only on a frame someone entered or left; rowOf's object literal is an entity's one row, made once (WeakMap), and Object.assign refreshes it in place: 0 B kept per entity per frame (logs/r2 values-alloc). S-L bytes 13872 stay under main's 13888",
       "date": "2026-11-11"
+    },
+    {
+      "key": "S-L:bytes",
+      "from": 13872,
+      "to": 13984,
+      "reason": "Skill-unit token list is allocated when a unit object enters view, not on a steady frame, PR #621",
+      "date": "2026-11-12"
+    },
+    {
+      "key": "S-L:odin-sight-view.mjs#watchUnit#ArrayLiteral",
+      "from": 0,
+      "to": 1,
+      "reason": "Skill-unit token list is allocated when a unit object enters view, not on a steady frame, PR #621",
+      "date": "2026-11-12"
+    },
+    {
+      "key": "S-L:odin-sight-view.mjs#watchUnit#ObjectLiteral",
+      "from": 0,
+      "to": 1,
+      "reason": "Skill-unit token list is allocated when a unit object enters view, not on a steady frame, PR #621",
+      "date": "2026-11-12"
     }
   ]
 }

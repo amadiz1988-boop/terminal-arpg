@@ -557,12 +557,12 @@ behavior('sight entities: steady frame, projection, cue', async (meter, t) => { 
 
 // ---------- S-L: the frame path as it is on main ----------
 const ROOTS = [
-  { file: 'odin-eye.js', names: ['frame', 'theme', 'paintButton', 'applyMask', 'setMask', 'syncDamageWindow', 'drawUnder', 'shardPath', 'battleView', 'marker', 'blob', 'hero', 'unavailable', 'drawOver', 'drawFlyers', 'captureText', 'beamIntensity', 'revealRadius', 'progress', 'shardTime', 'image'] },
+  { file: 'odin-eye.js', names: ['frame', 'theme', 'paintButton', 'applyMask', 'setMask', 'syncDamageWindow', 'drawUnder', 'shardPath', 'battleView', 'marker', 'blob', 'hero', 'unavailable', 'drawOver', 'drawFlyers', 'captureText', 'beamIntensity', 'revealRadius', 'progress', 'shardTime', 'image', 'presentSkills'] },
   { file: 'odin-eye-damage.js', names: ['projectDamage', 'projectPoint', 'point', 'damageMask', 'syncSight', 'sightEntity', 'answerSight', 'holdOf', 'keepDamage'] },
   { file: 'odin-eye-text.js', names: ['grab'] },
   { file: 'odin-eye-post.js', names: ['postFrame'] },
   { file: 'odin-combat-view.mjs', names: ['draw', 'paintHero', 'syncIdentity', 'imageFor'] },
-  { file: 'odin-sight-view.mjs', names: ['draw', 'ordered', 'sortSlots', 'motionEnd', 'played', 'pose', 'drawBody', 'drawShadow', 'drawMark', 'shadowTexture', 'markTexture', 'askSkillTables', 'skillStep', 'odinSpriteScale', 'odinShadowVisible'] },
+  { file: 'odin-sight-view.mjs', names: ['draw', 'ordered', 'sortSlots', 'motionEnd', 'played', 'pose', 'drawBody', 'drawShadow', 'drawMark', 'shadowTexture', 'markTexture', 'askSkillTables', 'skillStep', 'odinSpriteScale', 'odinShadowVisible', 'presentSkillSight', 'watch', 'watchUnit', 'endUnits', 'collectDead', 'note'] },
   { file: 'odin-combat-scene.mjs', names: ['sampleOdinScene', 'monsterFrame'] },
   { file: 'odin-ground.js', names: ['draw', 'build', 'project', 'paintRange', 'fill'] },
   { file: 'odin-a0-combat.mjs', names: ['draw'] }, { file: 'odin-entities.js', names: ['values', 'rowOf', 'expire', 'step', 'frameAll', 'frame', 'actionName'] }, // PR #618: + the store's frame

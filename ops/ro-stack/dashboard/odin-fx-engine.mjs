@@ -466,9 +466,28 @@
       instance.fileCount = 0; instance.uploaded = false;
       if (d.type === 'CYLINDER') prepareCylinder(instance, choice); else prepareSprite(instance, instance.duplicate, choice);
     }
+    // EffectManager.js:1313-1376 spamSkillHit. The combat scene installs the row function (skillHitCues); this script cannot import it.
+    // A basic hit never enters here: skl > 0 returns before the F11/F12 path below. null means the table is not loaded yet: do not remember.
+    let skillHits = null;
+    function setSkillHits(fn) { skillHits = typeof fn === 'function' ? fn : null; }
+    function playSkillHit(cue, f) {
+      if (typeof skillHits !== 'function') return;
+      const rows = skillHits(f, cue.damage, cue.segment ?? 0);
+      if (rows == null) return;
+      if (cue.eventId === undefined || cue.eventId === null) return;
+      if (!remember(events, cue.eventId + '|' + (cue.segment ?? 0) + '|sk')) return;
+      const start = Number.isFinite(cue.t) ? cue.t : now(), related = f.s === selfId() || f.t === selfId();
+      for (let i = 0; i < rows.length; i++) {
+        const row = rows[i];
+        const actor = row.on === 'target' ? cue.entity : f.s;
+        for (let n = 0; n < row.count; n++) spawn(row.effectId, actor, start, related);
+      }
+    }
     function onCue(cue) {
       const f = cue?.facts;
-      if (!enabled() || cue.kind !== 'hit' || !f || f.skl > 0 || f.tk !== 'mob' || !(cue.damage > 0)) return;
+      if (!enabled() || cue.kind !== 'hit' || !f || !(cue.damage > 0)) return;
+      if (f.skl > 0) { playSkillHit(cue, f); return; }
+      if (f.tk !== 'mob') return;
       const start = Number.isFinite(cue.t) ? cue.t : now(), related = f.s === selfId() || f.t === selfId();
       // Event ids come from combat-timeline; no wall-clock or packet-arrival approximation.
       if (cue.eventId === undefined || cue.eventId === null) return;
@@ -752,7 +771,7 @@
       lastSweep = null; sweeping = false; preloaded = false;
       gl?.clear();
     }
-    return { onCue, spawn, hold, stop, leaveMap, busy: () => active.length > 0, era: () => generation, update, draw, clear: () => clear(), free: () => clear(true), fail, cueFailed, preload, get canvas() { return gl?.canvas ?? null; },
+    return { onCue, setSkillHits, spawn, hold, stop, leaveMap, busy: () => active.length > 0, era: () => generation, update, draw, clear: () => clear(), free: () => clear(true), fail, cueFailed, preload, get canvas() { return gl?.canvas ?? null; },
       destroy() { if (!destroyed) { clear(); destroyed = true; gl?.destroy(); } },
       stats() { return { enabled: enabled(), active: active.length, free: free.length, dropped, evicted: gl?.stats().evicted ?? 0, frame, generation, limits: { ...LIMIT },
         effects: active.map(i => ({ effectId: i.effectId, entity: i.entity, relatedToSelf: i.relatedToSelf,

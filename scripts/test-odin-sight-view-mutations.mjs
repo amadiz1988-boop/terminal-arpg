@@ -306,7 +306,7 @@ const BROWSER_MUTANTS = [
   ['link: reused view outlives its session', '/odin-sight-link.mjs', `  function destroySession() {\n    seen = null;\n`, `  function destroySession() {\n`, 'plan8: the frame'],
   ['table: fetched at boot', '/odin-sight-view.mjs', `const SPRITE_PX_PER_CELL = 35;`, `import './odin-skill-tables.generated.js';\nconst SPRITE_PX_PER_CELL = 35;`, 'rule 4: the skill table'],
   ['ground: on the page, Y_SCALE gone', '/odin-sight-view.mjs', `screenY = entity => feet + (entity.y - self.y) * cell.y`, `screenY = entity => feet - (entity.y - self.y) * cell.x`, 'ground: on the page'],
-  ['table: never fetched', '/odin-sight-view.mjs', `      askSkillTables();\n`, ``, 'rule 4: the skill table'],
+  ['table: never fetched', '/odin-sight-view.mjs', `function askSkillTables() {\n`, `function askSkillTables() { return;\n`, 'rule 4: the skill table'],
   ['view: atlas drawn before it is ready', '/odin-combat-view.mjs', `const image=new Image();image.src=url;return image.decode().then(() => image);`, `const image=new Image();image.src=url;return image;`, 'async atlas later'],
   ...REVIEW_BROWSER_MUTANTS,
 ];

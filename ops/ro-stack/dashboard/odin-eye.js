@@ -15,14 +15,12 @@
   ];
   const RUNES = 'ᚠᚢᚦᚨᚱᚲᚷᚹᚺᚾᛁᛃᛇᛈᛉᛊᛏᛒᛖᛗᛚᛜᛞᛟ';
   const RF = '"Segoe UI Historic","Noto Sans Runic",serif';
-  const PROTO_TOP = 326; // 原型 LOG 內容頂端的畫布 y；保留同一相位，讓 390 寬時邊界與原型一致
-  const CS = 24, RW_L = 34, RW_G = 52, FLOOR = -0.75, ZM = 2, CELL = 6, FEET = 18, DUR = 1600;
+  const FLOOR = -0.75, ZM = 2, CELL = 6, FEET = 18, DUR = 1600;
   const SCENE_STAGE = { pxPerCell: 35 / ZM, feet: FEET };
   const STORAGE_KEY = 'ghostIsland.odinEye.open';
   const KILL_LINE = /^\[擊倒\]/;
   const sm = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
   const cl = (x, a, b) => Math.max(a, Math.min(b, x));
-  const rnd = (s) => { s = Math.sin(s * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
   const pick = (a) => a[Math.floor(Math.random() * a.length)];
 
   // 三色呼吸主題：金鴉枝眼→符文石盤→星空符文，5 秒一輪（吸氣變亮、吐氣換色）。
@@ -39,122 +37,7 @@
 
   // 邊界、碎片、光束基點與高度場。座標＝#log 外框的 CSS px，原點左上、崩解中心在右上角。
   // 距離場用 q（≥2）px 一格計算（約 6 萬格內），之後盒模糊＋平滑放大，與原型逐 px 的結果肉眼相同；公式仍以 px 為單位。
-  function buildField(width, height) {
-    const W = Math.max(8, Math.round(width)), H = Math.max(8, Math.round(height));
-    const corner = { x: W, y: 0 };
-    const P1 = { x: W * 0.1, y: 0 }, P2 = { x: W, y: H * 0.9 };
-    const LX = P2.x - P1.x, LY = P2.y - P1.y, LL = Math.hypot(LX, LY);
-    const rawSd = (x, y) => (LX * (y - P1.y) - LY * (x - P1.x)) / LL;
-    const SGN = rawSd(corner.x, corner.y) < 0 ? 1 : -1;
-    const S = (x, y) => { const yy = y + PROTO_TOP; return SGN * rawSd(x, y) + 14 * Math.sin(x * 0.045 + 1.3) + 9 * Math.sin(yy * 0.07 + 0.4) + 6 * Math.sin((x + yy) * 0.13); };
-    // 碎片：抖動網格三角化
-    const cols = Math.ceil(W / CS), rows = Math.ceil(H / CS), V = [];
-    for (let j = 0; j <= rows; j++)
-      for (let i = 0; i <= cols; i++) {
-        let x = Math.min(W, i * CS), y = j * CS;
-        if (i > 0 && i < cols) x += (rnd(i * 7 + j * 13) - 0.5) * CS * 0.75;
-        if (j > 0 && j < rows) y += (rnd(i * 11 + j * 5 + 3) - 0.5) * CS * 0.75;
-        V.push([x, Math.min(y, H)]);
-      }
-    const vi = (i, j) => j * (cols + 1) + i, shards = [], edgeMap = new Map();
-    let areaRev = 0, areaAll = 0;
-    for (let j = 0; j < rows; j++)
-      for (let i = 0; i < cols; i++) {
-        const a = vi(i, j), b = vi(i + 1, j), c = vi(i + 1, j + 1), d = vi(i, j + 1);
-        const tris = rnd(i * 3 + j * 17) < 0.5 ? [[a, b, c], [a, c, d]] : [[a, b, d], [b, c, d]];
-        for (const tr of tris) {
-          const p = tr.map((k) => V[k]), cx = (p[0][0] + p[1][0] + p[2][0]) / 3, cy = (p[0][1] + p[1][1] + p[2][1]) / 3;
-          const ar = Math.abs((p[1][0] - p[0][0]) * (p[2][1] - p[0][1]) - (p[2][0] - p[0][0]) * (p[1][1] - p[0][1])) / 2;
-          const s = { p, cx, cy, rev: S(cx, cy) < 0, dist: Math.hypot(cx - corner.x, cy - corner.y), jit: rnd(cx * 0.31 + cy * 0.71) * 0.14, broken: false, idx: shards.length };
-          areaAll += ar; if (s.rev) areaRev += ar;
-          shards.push(s);
-          for (let e = 0; e < 3; e++) {
-            const u = tr[e], w = tr[(e + 1) % 3], key = Math.min(u, w) + '-' + Math.max(u, w);
-            if (!edgeMap.has(key)) edgeMap.set(key, { a: u, b: w, s: [] });
-            edgeMap.get(key).s.push(s.idx);
-          }
-        }
-      }
-    const bEdges = [];
-    for (const e of edgeMap.values())
-      if (e.s.length === 2) {
-        const [s1, s2] = e.s.map((i) => shards[i]);
-        if (s1.rev !== s2.rev) bEdges.push({ rev: s1.rev ? s1 : s2, mx: (V[e.a][0] + V[e.b][0]) / 2, my: (V[e.a][1] + V[e.b][1]) / 2 });
-      }
-    const revShards = shards.filter((s) => s.rev);
-    const maxDist = Math.max(1, ...revShards.map((s) => s.dist));
-    // 原型 390 寬時崩解約 1.4 秒；寬桌面面板加快前沿，讓時長維持同一感受（速度下限＝原型 300 px/s）。
-    const speed = Math.max(300, maxDist / 1.25), collapseMs = (maxDist / speed + 0.14) * 1000;
-    const beams = [];
-    for (let k = 0; k < 7 && bEdges.length; k++) {
-      const u = 0.1 + (0.8 * k) / 6;
-      let best = bEdges[0], bd = 1e9;
-      for (const e of bEdges) {
-        const uu = ((e.mx - P1.x) * LX + (e.my - P1.y) * LY) / (LL * LL), dd = Math.abs(uu - u);
-        if (dd < bd) { bd = dd; best = e; }
-      }
-      const per = 2600 + rnd(k * 9) * 1800;
-      beams.push({ x: best.mx, y: best.my, per, ph: rnd(k * 5 + 1) * per, len: 190 + rnd(k * 3) * 90, sw: rnd(k) * 6, I: 0, kick: -1e9 });
-    }
-    // 重力波隆起高度場：LOG 平 → 邊界整塊推高 → 往遊戲側下坡 → 谷底平台。真實距離＝到 S=0 輪廓點（格網加速）。
-    const q = Math.max(2, Math.ceil(Math.sqrt((W * H) / 60000))), gw = Math.ceil(W / q), gh = Math.ceil(H / q), N = gw * gh;
-    const SG = new Float32Array(N), HF = new Float32Array(N), DF = new Float32Array(N), SIDE = new Uint8Array(N);
-    for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) SG[y * gw + x] = S((x + 0.5) * q, (y + 0.5) * q);
-    const cp = [];
-    for (let y = 0; y < gh - 1; y++)
-      for (let x = 0; x < gw - 1; x++) {
-        const v = SG[y * gw + x], r = SG[y * gw + x + 1], dn = SG[(y + 1) * gw + x];
-        if (v < 0 !== r < 0) cp.push(x + 0.5 + v / (v - r), y + 0.5);
-        if (v < 0 !== dn < 0) cp.push(x + 0.5, y + 0.5 + v / (v - dn));
-      }
-    // 離邊界 150 px 以外隆起高度與柔光都已趨近 0（exp(-(150/52)²)≈2e-4），直接用 S 當距離，只在邊界帶做精確搜尋。
-    const FAR = 150, CG = 16, cgw = Math.ceil(gw / CG), cgh = Math.ceil(gh / CG), grid = Array.from({ length: cgw * cgh }, () => []);
-    for (let k = 0; k < cp.length; k += 2) grid[Math.min(cgh - 1, (cp[k + 1] / CG) | 0) * cgw + Math.min(cgw - 1, (cp[k] / CG) | 0)].push(cp[k], cp[k + 1]);
-    for (let y = 0; y < gh; y++)
-      for (let x = 0; x < gw; x++) {
-        const px = x + 0.5, py = y + 0.5, cx0 = (px / CG) | 0, cy0 = (py / CG) | 0, far = Math.abs(SG[y * gw + x]) > FAR;
-        let best = cp.length && !far ? 1e12 : (SG[y * gw + x] / q) ** 2;
-        for (let rr = 0; rr < Math.max(cgw, cgh) && cp.length && !far; rr++) {
-          if (best < ((rr - 1) * CG) ** 2) break;
-          for (let gy = cy0 - rr; gy <= cy0 + rr; gy++) {
-            if (gy < 0 || gy >= cgh) continue;
-            for (let gx = cx0 - rr; gx <= cx0 + rr; gx++) {
-              if (gx < 0 || gx >= cgw || (Math.abs(gx - cx0) !== rr && Math.abs(gy - cy0) !== rr)) continue;
-              const c = grid[gy * cgw + gx];
-              for (let k = 0; k < c.length; k += 2) { const dx = c[k] - px, dy = c[k + 1] - py, dd = dx * dx + dy * dy; if (dd < best) best = dd; }
-            }
-          }
-        }
-        const i = y * gw + x, d = (SG[i] < 0 ? -1 : 1) * Math.sqrt(best) * q;
-        DF[i] = d; SIDE[i] = d < 0 ? 1 : 0;
-        HF[i] = d < 0 ? FLOOR + (1 - FLOOR) * Math.exp(-((d / RW_G) ** 2)) : Math.exp(-((d / RW_L) ** 2));
-      }
-    const tmp = new Float32Array(N), R = Math.max(1, Math.round(5 / q)); // 水平＋垂直盒模糊兩次，磨掉折角
-    for (let pass = 0; pass < 2; pass++) {
-      for (let y = 0; y < gh; y++) {
-        let acc = 0;
-        for (let x = -R; x <= R; x++) acc += HF[y * gw + cl(x, 0, gw - 1)];
-        for (let x = 0; x < gw; x++) { tmp[y * gw + x] = acc / (2 * R + 1); acc += HF[y * gw + cl(x + R + 1, 0, gw - 1)] - HF[y * gw + cl(x - R, 0, gw - 1)]; }
-      }
-      for (let x = 0; x < gw; x++) {
-        let acc = 0;
-        for (let y = -R; y <= R; y++) acc += tmp[cl(y, 0, gh - 1) * gw + x];
-        for (let y = 0; y < gh; y++) { HF[y * gw + x] = acc / (2 * R + 1); acc += tmp[cl(y + R + 1, 0, gh - 1) * gw + x] - tmp[cl(y - R, 0, gh - 1) * gw + x]; }
-      }
-    }
-    // 看得到的谷底平台（扣掉下坡牆面）的重心＝主角的位置
-    let ax = 0, ay = 0, n = 0, minX = W, minY = H, maxX = 0, maxY = 0;
-    for (let y = 0; y < gh; y++)
-      for (let x = 0; x < gw; x++) {
-        const i = y * gw + x;
-        if (!SIDE[i] || (HF[i] - FLOOR) / (1 - FLOOR) >= 0.55) continue;
-        const px = (x + 0.5) * q, py = (y + 0.5) * q;
-        ax += px; ay += py; n++;
-        minX = Math.min(minX, px); minY = Math.min(minY, py); maxX = Math.max(maxX, px); maxY = Math.max(maxY, py);
-      }
-    const win = n ? { x: ax / n, y: ay / n, minX, minY, maxX, maxY } : { x: W * 0.75, y: H * 0.25, minX: W / 2, minY: 0, maxX: W, maxY: H / 2 };
-    return { W, H, q, gw, gh, S, corner, shards, revShards, bEdges, beams, maxDist, speed, collapseMs, revealRatio: areaAll ? areaRev / areaAll : 0, HF, DF, SIDE, win };
-  }
+  function buildField(width, height) { return root.roOdinEyePost.buildField(width, height); }
 
   // 四張固定貼圖（牆面材質、陰影、受光、柔光）與文字遮罩，開啟時算一次。
   function buildTextures(field, makeCanvas) {
@@ -261,6 +144,7 @@
     const syncScene = () => { syncDamageWindow(); syncActor(); if (st.opened) fx?.preload(); }; // Runs on open/resume/resize, never inside a frame.
     if (options.scene) void Promise.resolve(options.scene).then(value => {
       if (st.destroyed) { value?.destroy?.(); return; }
+      if (typeof value?.skillHitCues === 'function') fx?.setSkillHits(value.skillHitCues);
       scene = value; syncActor();
     }).catch(() => {});
     let motionAt = 0, motionValue = 0, motionRate = 1;
@@ -627,6 +511,15 @@
       if (st.wanted && !st.opened) { start(false); return; }
       if (st.opened || st.closeAt !== null) { prepare(); syncScene(); schedule(); }
     }
+    const skillSink = { effect: (id, entity, tick, related, last) => placeEffect(fx, id, entity, tick ?? now(), related, last), stop: token => fx?.stop(token) ?? 0 };
+    // Legacy plays a skill when its packet is applied (Entity.js onEntityCastSkill / onEntityUseSkill -> EffectManager.js:968-1036 spamSkill,
+    // :1524-1525 onSkillAppear -> EffectManager.js:902). The lane's tick hands over the view it applied this frame (odin-sight-link.mjs tick),
+    // so the eye reads no sight for skills and needs no damage number first.
+    function presentSkills(view, t) {
+      if (!scene || !st.opened) return;
+      try { scene.presentSkillSight(view, skillSink, t); }
+      catch (error) { if (fx) fxFault(fx.cueFailed, error); }
+    }
     function frame() {
       st.frame = null;
       const t = now();
@@ -783,6 +676,7 @@
       acceptDamageCue: cue => syncDamageWindow()
         && (!options.timeline || Date.parse(cue.occurredAt) + (timeline?.offset() ?? 0) >= damageSince),
       projectDamage,
+      presentSkills, // S15: the sight lane's tick (odin-sight-link.mjs) hands over the view it applied this frame
       onCombatCue: cue => { try { if (st.opened && visible() && !st.destroyed) fx?.onCue(cue); } catch (error) { fxFault(fx.cueFailed, error); } },
       effect: (id, entity, tick = now(), related = false, last) => placeEffect(fx, id, entity, tick, related, last),
       stop: token => fx?.stop(token) ?? 0,
