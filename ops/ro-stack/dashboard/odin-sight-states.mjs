@@ -151,6 +151,9 @@ export function createSightStates({ selfLv = () => null } = {}) {
   // the position it holds by reference (EffectManager.js:683-705, a persistent one for ever :286-298). A Sight run, an end of its own, is left.
   function vanish(eye, actor, why) {
     const prefix = `${actor}:`;
+    // EffectManager.remove(null, GID) (EffectManager.js:1712-1716) also ends what this lane did not place: the engine's own rows of the entity,
+    // a skill packet's row still ahead of its tick among them (K1, Entity.js:1714,1734). An eye without an engine has nothing to end.
+    if (why !== 1 && why !== 4) eye.forget?.(actor);
     if (why !== 1 && why !== 4) { stopAll(eye, prefix); return; }
     for (const [key, held] of tokens) if (key.startsWith(prefix) && held.loop && !(why === 1 && held.pc)) {
       counts.stopped += eye.stop(held.token) > 0 ? 1 : 0; tokens.delete(key);
