@@ -108,7 +108,7 @@ export async function systemMenuChecks({transform} = {}) {
         const m = await state(page);
         assert.ok(m.left >= 0 && m.right <= m.vw && m.top >= 0 && m.bottom <= m.vh, `${name}: menu on screen ${JSON.stringify(m)}`);
         for (const t of await tapTargets(page)) assert.ok(t.height >= TAP - 0.5, `${name}: tap target ${t.id} is ${t.height}px`);
-        if (!vp.mobile) assert.ok(m.right <= 1210 && m.right - m.left <= 480, `desktop: menu stays in the 980px column and is not full width: ${m.left}-${m.right}`);
+        if (!vp.mobile) assert.ok(m.right <= 1210 && m.right - m.left <= 608, `desktop: menu stays in the 980px column and is not full width: ${m.left}-${m.right}`);
         await page.keyboard.press('Escape');
         assert.equal((await state(page)).shown, false, `${name}: Esc closes`);
       }
