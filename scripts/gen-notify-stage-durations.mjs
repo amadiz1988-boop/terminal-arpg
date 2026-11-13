@@ -1,30 +1,34 @@
 #!/usr/bin/env node
-// Build scripts/notify-stage-durations.json from successful main CI logs, and split the
-// --test-concurrency=2 stage in scripts/notify-suite.json into two bins.
+// Build scripts/notify-stage-durations.json from successful main CI logs. The two --test-concurrency=2 bins are NOT
+// stored anywhere: lib/notify-suite-plan.mjs derives them at run time from scripts/notify-suite.d/ + these durations.
 //   node scripts/gen-notify-stage-durations.mjs --write [--runs id,id] [--cache dir] [--evidence file]
 //   node scripts/gen-notify-stage-durations.mjs --check
-// --check (the default) only validates the committed files. It does not call GitHub.
+// --check (the default) validates that the committed declaration (notify-suite.json + notify-suite.d/) and the durations
+// are consistent (registry entries valid and on disk, durations usable, bins derivable). It does not call GitHub.
 // Stage durations are NOTIFY-STAGE wall deltas. These runners do not print a ✔ path line per
 // file; a file's seconds are the sum of its own top-level ✔/✖ name (duration_ms) lines.
-// --write packs files longest-first into two stages. A missing per-file table keeps one stage.
+// --write only refreshes the durations file. A test with no per-file entry weighs the median until the next --write.
 import {spawn, execFileSync} from 'node:child_process';
 import {mkdirSync, readFileSync, writeFileSync} from 'node:fs';
-import {dirname, resolve} from 'node:path';
+import {dirname, join, resolve} from 'node:path';
 import {StringDecoder} from 'node:string_decoder';
 import {fileURLToPath} from 'node:url';
 import {buildFileNameIndex, parseTopLevelTestMessage, stripAnsi, vitestShardWallsFromJobs} from './lib/notify-file-durations.mjs';
 import {
-  chooseContiguousCut, describeStage, medianSeconds, planNotifyLanes, sameStageLabel, shardStagesByCount,
-  stageWeightDetail, stages, vitestExtrasFromTable,
+  describeStage, medianSeconds, planNotifyLanes, sameStageLabel, shardStagesByCount, stageWeightDetail, stages,
 } from './run-notify-suite.mjs';
+import {
+  byText, commandFiles, declarationProblems, fileDurationTable, isParallelStage, isSerialStage, loadNotifySuite, packLongestFirst,
+  planNotifySuite, rebuildNotifyStages, readSuiteRegistry, weightTableOf,
+} from './lib/notify-suite-plan.mjs';
 
 export {buildFileNameIndex, parseTopLevelTestMessage};
+export {commandFiles, fileDurationTable, isParallelStage, isSerialStage, packLongestFirst, rebuildNotifyStages};
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const OUT_FILE = fileURLToPath(new URL('./notify-stage-durations.json', import.meta.url));
 const STAGE_LINE = /^NOTIFY-STAGE (PASS|FAIL) (\d+) (.*)$/;
 const SHARD_LINE = /^notify shard ([1-9]\d*)\/([1-9]\d*):/;
-const SERIAL_FILE = 'scripts/test-check-no-handler-native-wait.mjs';
 const PR618_EXTRA_WALL_SECONDS = 638;
 const PR618_FILES = [
   'scripts/test-g211-odin-entity-port-mutations.mjs',
@@ -37,7 +41,9 @@ const PR618_RUN = 43057322518;
 const PR618_JOB = 130654172393;
 const FILE_RESULT = /^\u2714 (\S+\.mjs) \(([0-9]+(?:\.[0-9]+)?)ms\)/;
 const FILE_METHOD = 'test-name-rollup-v1';
-const SUITE_FILE = fileURLToPath(new URL('./notify-suite.json', import.meta.url));
+const SUITE_REL = 'scripts/notify-suite.json';
+const REGISTRY_REL = 'scripts/notify-suite.d';
+const DURATIONS_REL = 'scripts/notify-stage-durations.json';
 
 export function parseGhTimestamp(stamp) {
   const match = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(?:\.(\d+))?Z$/.exec(stamp);
@@ -144,12 +150,6 @@ export function durationsFromGhLog(text, labelsForShard, filesForShard, nameInde
   return accumulator.finish();
 }
 
-function byText(left, right) {
-  if (left < right) return -1;
-  if (left > right) return 1;
-  return 0;
-}
-
 function noteTest(job, file, hit) {
   if (!file) return;
   const key = `${file}\0${hit.name}`;
@@ -169,126 +169,6 @@ export function parseFileResultMessage(message) {
   const file = normalized.slice(at);
   if (!file.startsWith('scripts/') || file.includes('..')) return null;
   return {file, seconds};
-}
-
-export function isParallelStage(command) {
-  return Array.isArray(command) && command.includes('--test-concurrency=2');
-}
-
-export function isSerialStage(command) {
-  return Array.isArray(command) && command.includes('--test-concurrency=1') && command.includes(SERIAL_FILE);
-}
-
-export function commandFiles(command) {
-  return command.filter(arg => typeof arg === 'string' && arg.endsWith('.mjs'));
-}
-
-function commandPrefix(command) {
-  const files = new Set(commandFiles(command));
-  return command.filter(arg => !files.has(arg));
-}
-
-export function fileDurationTable(data) {
-  if (!data || typeof data !== 'object' || Array.isArray(data)) return null;
-  const source = data.files;
-  if (!source || typeof source !== 'object' || Array.isArray(source)) return null;
-  const cleaned = {};
-  for (const [key, value] of Object.entries(source)) {
-    const file = String(key).replace(/\\/g, '/');
-    if (!file.startsWith('scripts/') || file.includes('..')) continue;
-    if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) continue;
-    cleaned[file] = value;
-  }
-  const values = Object.values(cleaned);
-  if (values.length === 0) return null;
-  return {files: cleaned, medianSeconds: medianSeconds(values)};
-}
-
-export function packLongestFirst(files, table) {
-  const weight = file => (typeof table.files[file] === 'number' ? table.files[file] : table.medianSeconds);
-  const ranked = [...files].sort((left, right) => weight(right) - weight(left) || byText(left, right));
-  const bins = [[], []];
-  const sums = [0, 0];
-  for (const file of ranked) {
-    const bin = sums[1] < sums[0] ? 1 : 0;
-    bins[bin].push(file);
-    sums[bin] += weight(file);
-  }
-  for (const bin of bins) bin.sort(byText);
-  return {bins, sums, weight};
-}
-
-function singleParallel(kept, keptBefore, prefix, files) {
-  const single = [...prefix, ...[...files].sort(byText)];
-  return {
-    commands: [...kept.slice(0, keptBefore), single, ...kept.slice(keptBefore)],
-    split: false,
-    reason: 'missing file durations',
-    walls: null,
-    bins: null,
-    binCommands: null,
-  };
-}
-
-export function rebuildNotifyStages(commands, fileDocument, options = {}) {
-  const parallelIndexes = [];
-  commands.forEach((command, index) => { if (isParallelStage(command)) parallelIndexes.push(index); });
-  if (parallelIndexes.length === 0) return {commands, split: false, reason: 'no parallel stage', walls: null, bins: null, binCommands: null};
-  const anchor = parallelIndexes[0];
-  const prefix = commandPrefix(commands[anchor]);
-  const seen = new Set();
-  const unique = [];
-  for (const index of parallelIndexes) {
-    for (const file of commandFiles(commands[index])) {
-      if (seen.has(file)) continue;
-      seen.add(file);
-      unique.push(file);
-    }
-  }
-  const kept = commands.filter((_, index) => !parallelIndexes.includes(index));
-  const keptBefore = commands.slice(0, anchor).filter(command => !isParallelStage(command)).length;
-  const table = fileDurationTable(fileDocument);
-  if (!table || unique.length < 2) return singleParallel(kept, keptBefore, prefix, unique);
-  const packed = packLongestFirst(unique, table);
-  if (packed.bins[0].length === 0 || packed.bins[1].length === 0) return singleParallel(kept, keptBefore, prefix, unique);
-  const basis = (options.scaleFiles ?? unique).filter(file => typeof table.files[file] === 'number');
-  const basisSum = basis.reduce((sum, file) => sum + table.files[file], 0);
-  const wall = options.parallelWallSeconds;
-  const scale = typeof wall === 'number' && wall > 0 && basisSum > 0 ? wall / basisSum : 1;
-  const walls = packed.sums.map(sum => Math.round(sum * scale * 1000) / 1000);
-  const binA = [...prefix, ...packed.bins[0]];
-  const binB = [...prefix, ...packed.bins[1]];
-  const serialIdx = kept.findIndex(isSerialStage);
-  const serial = serialIdx >= 0 ? kept[serialIdx] : null;
-  const body = serialIdx >= 0 ? kept.filter((_, index) => index !== serialIdx) : kept.slice();
-  let bodyAnchor = keptBefore;
-  if (serialIdx >= 0 && serialIdx < keptBefore) bodyAnchor -= 1;
-  const head = body.slice(0, bodyAnchor);
-  const tail = body.slice(bodyAnchor);
-  const weightOf = options.weightOf ?? (() => 1);
-  let best = null;
-  for (let mid = 0; mid <= tail.length; mid += 1) {
-    const seq = [...head, binA, ...tail.slice(0, mid), binB];
-    if (serial) seq.push(serial);
-    seq.push(...tail.slice(mid));
-    const weights = seq.map(command => {
-      if (command === binA) return walls[0];
-      if (command === binB) return walls[1];
-      const seconds = weightOf(command);
-      return Number.isFinite(seconds) ? seconds : 0;
-    });
-    const chosen = chooseContiguousCut(weights, options.extras ?? vitestExtrasFromTable(fileDocument));
-    if (!chosen) continue;
-    const gap = chosen.gapMs / 1000;
-    const ok = gap <= 300 && chosen.left <= 70 * 60;
-    if (!best || (ok && !best.ok) || (ok === best.ok && (gap < best.gap - 1e-6 || (Math.abs(gap - best.gap) <= 1e-6 && mid < best.mid)))) {
-      best = {mid, gap, ok, cut: chosen.k, laneA: chosen.left, laneB: chosen.right, commands: seq};
-    }
-  }
-  return {
-    commands: best.commands, split: true, reason: 'per-file durations', walls, bins: packed.bins,
-    binCommands: [binA, binB], gapSeconds: best.gap, cut: best.cut, laneA: best.laneA, laneB: best.laneB, scale,
-  };
 }
 
 export {vitestShardWallsFromJobs};
@@ -382,11 +262,16 @@ function originRepo() {
   return match[1];
 }
 
+function gitShow(sha, path) {
+  return execFileSync('git', ['-C', ROOT, 'show', `${sha}:${path}`], {encoding: 'utf8', maxBuffer: 32 * 1024 * 1024});
+}
+
 function stagesAt(sha) {
-  const text = execFileSync('git', ['-C', ROOT, 'show', `${sha}:scripts/notify-suite.json`], {
-    encoding: 'utf8', maxBuffer: 32 * 1024 * 1024,
-  });
-  return JSON.parse(text);
+  const declaration = JSON.parse(gitShow(sha, SUITE_REL));
+  if (commandFiles(declaration.find(isParallelStage) ?? []).length) return declaration;
+  const names = execFileSync('git', ['-C', ROOT, 'ls-tree', '--name-only', sha, `${REGISTRY_REL}/`], {encoding: 'utf8'}).split('\n').filter(Boolean);
+  const registryFiles = names.map(name => JSON.parse(gitShow(sha, name)).file).sort(byText);
+  return planNotifySuite({declaration, registryFiles, durations: JSON.parse(gitShow(sha, DURATIONS_REL))}).commands;
 }
 
 function listRuns(repo, limit) {
@@ -465,11 +350,6 @@ function formatPlan(title, plan) {
   ];
 }
 
-function weightTableOf(stageSeconds) {
-  const values = Object.values(stageSeconds);
-  return {stages: stageSeconds, medianSeconds: values.length ? medianSeconds(values) : 0};
-}
-
 function durationTable(commands, binCommands, walls, weightOf) {
   const stageSeconds = {};
   for (const command of commands) {
@@ -500,9 +380,21 @@ function renderEvidence(document, rebuilt, mainPlan, prPlan, prNote, covered, pa
   return `${lines.join('\n')}\n`;
 }
 
-function checkDocument(text, commands = stages) {
+// Declaration vs durations: the registry is valid and on disk, the durations can derive both bins, and every registered
+// test is scheduled exactly once. Tests with no per-file duration yet are counted (they weigh the median), never an error.
+export function checkNotifySuiteAt(rootDir = ROOT) {
+  const text = readFileSync(join(rootDir, DURATIONS_REL), 'utf8');
   const document = JSON.parse(text.charCodeAt(0) === 0xfeff ? text.slice(1) : text);
-  return checkDurationDocument(document, commands);
+  const declaration = JSON.parse(readFileSync(join(rootDir, SUITE_REL), 'utf8'));
+  const registry = readSuiteRegistry(join(rootDir, REGISTRY_REL));
+  const problems = declarationProblems(declaration, registry, rootDir);
+  if (problems.length) throw new Error(`notify suite declaration invalid:\n  ${problems.join('\n  ')}`);
+  const planned = planNotifySuite({declaration, registryFiles: registry.files, durations: document});
+  checkDurationDocument(document, planned.commands);
+  const scheduled = planned.commands.flatMap(commandFiles);
+  if (new Set(scheduled).size !== scheduled.length) throw new Error('a test file is scheduled twice');
+  const withoutDuration = registry.files.filter(file => typeof document.files?.[file] !== 'number');
+  return {document, registry, planned, withoutDuration};
 }
 
 export function checkDurationDocument(document, commands = stages) {
@@ -533,7 +425,6 @@ export function checkDurationDocument(document, commands = stages) {
     weightOf: command => stageWeightDetail(command, weightTable).seconds,
   });
   if (!rebuilt.split) throw new Error(`notify suite was not split: ${rebuilt.reason}`);
-  if (JSON.stringify(rebuilt.commands) !== JSON.stringify(commands)) throw new Error('notify-suite.json drifted from per-file durations');
   if (!Array.isArray(rebuilt.walls) || rebuilt.walls.length !== 2 || rebuilt.walls.some(value => typeof value !== 'number' || !Number.isFinite(value) || value < 0)) {
     throw new Error('bin walls were not derived from per-file durations');
   }
@@ -759,9 +650,7 @@ async function writeDurations(options) {
     throw new Error(`lane goal missed main gap=${Math.round(mainPlan.gapSeconds)}s a=${Math.round(mainPlan.lanes[0])}s; #618 gap=${Math.round(prPlan.gapSeconds)}s a=${Math.round(prPlan.lanes[0])}s`);
   }
   writeFileSync(OUT_FILE, `${JSON.stringify(document, null, 2)}\n`);
-  writeFileSync(SUITE_FILE, `${JSON.stringify(rebuilt.commands, null, 2)}\n`);
   console.log(`wrote ${OUT_FILE}`);
-  console.log(`wrote ${SUITE_FILE}`);
   return document;
 }
 
@@ -785,9 +674,11 @@ function parseArgs(argv) {
 const isMain = process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1]);
 if (isMain) {
   const options = parseArgs(process.argv.slice(2));
-  const pending = options.write ? writeDurations(options) : Promise.resolve(checkDocument(readFileSync(OUT_FILE, 'utf8')));
-  pending.then(document => {
-    if (!options.write) console.log(`notify durations ok runs=${document.sourceRunIds.length} stages=${Object.keys(document.stages).length}`);
+  const pending = options.write ? writeDurations(options) : Promise.resolve().then(() => checkNotifySuiteAt());
+  pending.then(result => {
+    if (options.write) return;
+    const {document, registry, withoutDuration} = result;
+    console.log(`notify durations ok runs=${document.sourceRunIds.length} stages=${Object.keys(document.stages).length} registered=${registry.files.length} median-weighted=${withoutDuration.length}`);
   }).catch(error => {
     console.error(error.message);
     process.exitCode = 1;

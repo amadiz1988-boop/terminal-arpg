@@ -377,9 +377,13 @@ test('check still rejects a durations file that cannot rebuild the suite', () =>
   const empty = JSON.parse(readFileSync(new URL('./notify-stage-durations.json', import.meta.url), 'utf8'));
   empty.files = {};
   assert.throws(() => checkDurationDocument(empty, stages), /files must be a non-empty map/);
-  const drifted = JSON.parse(readFileSync(new URL('./notify-stage-durations.json', import.meta.url), 'utf8'));
-  drifted.files[Object.keys(drifted.files)[0]] = 1e9;
-  assert.throws(() => checkDurationDocument(drifted, stages), /drifted from per-file durations|not split/);
+  // The bins are derived at run time now: a changed duration re-packs them, it can no longer "drift" a committed split.
+  const repacked = JSON.parse(readFileSync(new URL('./notify-stage-durations.json', import.meta.url), 'utf8'));
+  repacked.files[Object.keys(repacked.files)[0]] = 1e9;
+  assert.doesNotThrow(() => checkDurationDocument(repacked, stages));
+  const corrupt = JSON.parse(readFileSync(new URL('./notify-stage-durations.json', import.meta.url), 'utf8'));
+  corrupt.files[Object.keys(corrupt.files)[0]] = 'slow';
+  assert.throws(() => checkDurationDocument(corrupt, stages), /files must be a non-empty map/);
   const badPair = JSON.parse(readFileSync(new URL('./notify-stage-durations.json', import.meta.url), 'utf8'));
   badPair.vitestShardSeconds = {'1/2': -1, '2/2': 1};
   assert.throws(() => checkDurationDocument(badPair, stages), /vitestShardSeconds/);
