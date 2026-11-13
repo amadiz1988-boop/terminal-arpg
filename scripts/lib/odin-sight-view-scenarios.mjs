@@ -15,9 +15,6 @@ const pc = (id, x, y) => ({...mob(id, x, y),kd:'pc',cls:0,nm:'Other'});
 
 // Every drawImage inside one scene draw, in device pixels of the eye's canvas.
 const recorder = () => {
-  const shown = globalThis.__numbersShown = new Set();
-  const note = node => { if (node.dataset?.damageEntity) shown.add(node.dataset.damageEntity); for (const child of node.querySelectorAll?.('[data-damage-entity]') ?? []) shown.add(child.dataset.damageEntity); };
-  new MutationObserver(records => { for (const r of records) { note(r.target); for (const n of r.addedNodes) note(n); } }).observe(document, {childList:true, subtree:true, attributes:true, attributeFilter:['data-damage-entity']});
   const draw = CanvasRenderingContext2D.prototype.drawImage, out = globalThis.__sceneDraws = [], textures = globalThis.__sceneTextures = new Map();
   CanvasRenderingContext2D.prototype.drawImage = function (image, ...a) {
     if (globalThis.__sightScope() === 'scene') {
@@ -72,7 +69,11 @@ function pictureOf(rows) {
   const textures = rows.filter(r => !r.image && !r.src);
   return {rows, heroRows, mobs, textures, body:heroRows.find(r => r.src.includes('/body-')) ?? heroRows[0] ?? null};
 }
-const numberShown = s => s.evaluate(id => globalThis.__numbersShown.has(String(id)), HERO);
+// Q3: with the eye open a number is a quad in the eye's GL number layer (damage-fx-gl.mjs), not an element. app.js's one damage view
+// (combatCueSinks.damage) tells what its last frame drew; a number is on the player when that frame drew it and its hold, the entity's
+// place the eye wrote into it (odin-eye-damage.js trackDamage), is the player's cell on the player's map.
+const numberShown = s => s.evaluate(([id, x, y, map]) => combatCueSinks.damage.eyeStats().numbers.some(n =>
+  n.entity === id && n.shown && n.hold.known && n.hold.x === x && n.hold.y === y && n.hold.map === map), [HERO, hero().x, hero().y, 'prt_fild08']);
 const untilPicture = (s, name, test) => s.until(name, async () => { const p = await picture(s); return test(p) ? p : null; });
 // A short action can fall between two looks at a busy page: this reads every frame drawn since `from`, so it answers what was shown, whenever asked.
 const untilShown = (s, name, from, test) => s.until(name, async () => {

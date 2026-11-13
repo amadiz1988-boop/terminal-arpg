@@ -235,10 +235,12 @@ export function createDamageFxGl({ document, project, track = null, glFactory, o
     forget();
     gl.clear(); gl.shrink();
   }
-  // What the last frame drew, for diagnostics and tests (the FX engine's stats() is the precedent): scene px, not clamped.
+  // What the last frame drew, for diagnostics and tests (the FX engine's stats() is the precedent): scene px, not clamped. `hold` is
+  // a copy of the number's one entity place (the entity's cell and map as track last wrote it), so a page can tell whose number it is.
   function stats() {
     return { prepared, numbers: list.map(item => ({ text: item.effect.text, type: item.effect.type, enemy: item.effect.enemy === true, final: item.effect.final === true,
-      entity: item.effect.entity, t: item.t, built: !!item.number, shown: item.shown, x: item.x, y: item.y, backdrop: !!item.backdrop })), gl: gl.stats() };
+      entity: item.effect.entity, t: item.t, built: !!item.number, shown: item.shown, x: item.x, y: item.y, backdrop: !!item.backdrop,
+      hold: { x: item.hold.x, y: item.hold.y, map: item.hold.map, known: item.hold.known } })), gl: gl.stats() };
   }
   return { prepare, add, render, free, clear, size: () => list.length, stats };
 }
