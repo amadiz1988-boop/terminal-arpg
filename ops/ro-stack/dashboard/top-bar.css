@@ -204,8 +204,11 @@
   overscroll-behavior: contain;
   border-radius: 16px;
 }
+/* Desktop width 568 (G8L-211 Odin G4, W-PREVIEW-CROP): the settings pages keep two columns above 650px (styles.css .audio-settings), each
+ * 90 + 100 + 44 + 2 x 8 gaps = 250, 10 between them = 510, the width of the damage number preview frame. Around that: 24 settings padding
+ * + 2 window border + 12 menu padding + 2 menu border = 550, + 17 for a classic scrollbar = 567. At 440 the right 96px were cut off. */
 @media (min-width: 721px) {
-  #topBar .top-bar-menu { left: auto; right: max(var(--menu-edge-r), calc((100% - 980px) / 2)); width: min(440px, calc(100% - 8px)); }
+  #topBar .top-bar-menu { left: auto; right: max(var(--menu-edge-r), calc((100% - 980px) / 2)); width: min(568px, calc(100% - 8px)); }
 }
 #topBar .top-bar-menu > * { min-width: 0; }
 #topBar .top-bar-menu #worldLamp { flex: 1 1 auto; }
