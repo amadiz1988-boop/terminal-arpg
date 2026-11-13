@@ -364,6 +364,25 @@ describe('K1 R1 an entity that leaves sight takes its packet rows with it', { co
     assert.deepEqual([...placed(h, 148, pierce), ...placed(h, 116, ball)], [], 'the caster\'s own rows end');
     assert.deepEqual(placed(h, 94, packet(h, { skl: 84, div: 1 })), [[MOB, 0]], 'a later packet places again');
   });
+  test('K1 R1 a page without the FX engine: a vanish and a direct forget fault nothing', async t => {
+    const saved = globalThis.roOdinFxEngine;
+    delete globalThis.roOdinFxEngine;
+    let h;
+    try { h = mountFx({ data: DATA, preheat: [] }); } finally { globalThis.roOdinFxEngine = saved; }
+    t.after(() => h.cleanup());
+    assert.equal(h.eye.isOpen(), true, 'the eye opens without the engine');
+    const sight = lane({ eye: h.eye });
+    sight.base(); sight.ev(sight.unit(MOB, 'mob'));
+    sight.tick();
+    for (const why of [0, 2, 3]) {
+      sight.ev({ e: 'out', id: MOB, why });
+      assert.doesNotThrow(() => sight.tick(), `out why ${why}`);
+      sight.ev(sight.unit(MOB, 'mob')); sight.tick();
+    }
+    for (const id of [MOB, ...ODD]) assert.doesNotThrow(() => h.eye.forget(id), `forget(${String(id)})`);
+    h.step(16);
+    assert.equal(h.eye.isOpen(), true);
+  });
 });
 
 // The engine's own entry (roOdinFxEngine.create), as the review's M70 probe drives it (g211-pr634-review/probe/engine-survivor-probe.mjs).
