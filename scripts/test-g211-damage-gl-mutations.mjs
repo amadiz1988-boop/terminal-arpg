@@ -184,6 +184,7 @@ const cases = [
   ['gl-render-no-motion-call', GL, 'gl', '{ position, scale, opacity, visible } = damageFxMotion(item.effect, t - item.t, motion);', '{ position, scale, opacity, visible } = motion;'],
   ['gl-render-shown-sticks', GL, 'gl', line('      item.shown = false;'), ''],
   ['gl-render-drops-unstarted', GL, 'gl', 'if (!visible && t >= item.t) { discard(item); continue; }', 'if (!visible) { discard(item); continue; }'],
+  ['gl-render-expiry-strict', GL, 'gl', 'if (!visible && t >= item.t) {', 'if (!visible && t > item.t) {'],
   ['gl-render-never-expires', GL, 'gl', 'if (!visible && t >= item.t) { discard(item); continue; }', 'if (false) { discard(item); continue; }'],
   ['gl-render-expiry-keeps-texture', GL, 'gl', 'if (!visible && t >= item.t) { discard(item); continue; }', 'if (!visible && t >= item.t) { continue; }'],
   ['gl-render-draws-unstarted', GL, 'gl', 'const anchor = visible && item.number ? frameAnchorOf(item) : null;', 'const anchor = item.number ? frameAnchorOf(item) : null;'],

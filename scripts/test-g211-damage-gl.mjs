@@ -816,3 +816,12 @@ test('Q3 R3 a frame asks track, which is zero-allocation in the eye; project is 
   assert.equal(plain.state.projected.length, 2);
   assert.ok(plain.state.projected.every(([entity, position]) => entity === 2 && position.length === 3 && position.every(v => v === 0)));
 });
+
+test('Q3 R3 a number is dropped at the moment its own time is reached, even when that time is not finite (Damage.js:553-557 compares ticks with >=)', () => {
+  const s = scene(); s.open();
+  s.view.onCue(hit({ t: Infinity, eventId: 'inf' }));
+  assert.equal(s.view.size(), 1);
+  s.at(Infinity);
+  assert.equal(s.view.size(), 0, 'its time came: Infinity >= Infinity');
+  assert.equal(s.gpu.liveTextures(), 3, 'only the three msg frames are left');
+});
