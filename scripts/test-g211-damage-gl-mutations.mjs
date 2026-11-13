@@ -364,7 +364,10 @@ if (process.env.G211_DAMAGE_GL_MUTANTS_LIST === '1') {
     }
   });
   describe('Q3 damage GL mutants', { concurrency: JOBS }, () => {
-    for (const [name, file, suite, from, to] of cases) {
+    // R3 MINOR-9: G211_DAMAGE_GL_MUTANT_PART=k/n runs every n-th row from k (every row is in exactly one part).
+    const [part, parts] = (process.env.G211_DAMAGE_GL_MUTANT_PART ?? '0/1').split('/').map(Number);
+    assert.ok(Number.isInteger(part) && Number.isInteger(parts) && parts >= 1 && part >= 0 && part < parts, 'G211_DAMAGE_GL_MUTANT_PART is k/n with 0 <= k < n');
+    for (const [name, file, suite, from, to] of cases.filter((_, index) => index % parts === part)) {
       it(`${name} is killed by ${suite}`, { timeout: LIMIT_MS + 30000 }, async () => {
         const result = await run(suite, hookOf(name, new URL('../' + D + file, import.meta.url), from, to));
         const { status, output } = result;
