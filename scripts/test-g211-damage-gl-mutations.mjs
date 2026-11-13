@@ -121,7 +121,7 @@ const cases = [
   ['gl-unwatch-needs-a-watch', GL, 'gl', 'function unwatch() { stopResize?.(); stopResize', 'function unwatch() { stopResize(); stopResize'],
   ['gl-unwatch-stops-twice', GL, 'gl', 'function unwatch() { stopResize?.(); stopResize = null; }', 'function unwatch() { stopResize?.(); }'],
   // ---- anchorOf (its three statements are also in test-g211-damage-mutations.mjs m02-*) / titles / discard / removeAt / add ----
-  ['gl-anchor-hold-first', GL, 'gl', 'project(item.effect.entity, ZERO) ?? (item.held ? project(item.held, ZERO) : null)', '(item.held ? project(item.held, ZERO) : null) ?? project(item.effect.entity, ZERO)'],
+  // Not rows (equivalent, REPORT): anchorOf now runs at spawn only, where item.held is null, so asking the kept position first, and item.held = null vs undefined, change nothing; the frame's order is gl-frame-anchor-hold-first.
   ['gl-anchor-needs-no-hold', GL, 'gl', '(item.held ? project(item.held, ZERO) : null)', 'project(item.held, ZERO)'],
   ['gl-title-yellow-only', GL, 'gl', "effect.type === 'combo' || effect.type === 'blueCombo';", "effect.type === 'combo';"],
   ['gl-title-blue-only', GL, 'gl', "effect.type === 'combo' || effect.type === 'blueCombo';", "effect.type === 'blueCombo';"],
@@ -137,7 +137,6 @@ const cases = [
   ['gl-spawn-anchor-not-recorded', GL, 'gl', line("    anchorOf(item); // records the entity's place now, before any frame"), ''],
   ['gl-anchor-held-lost', GL, 'gl', line('    if (anchor?.held) item.held = anchor.held;'), ''],
   ['gl-anchor-held-needs-anchor', GL, 'gl', 'if (anchor?.held) item.held = anchor.held;', 'if (anchor.held) item.held = anchor.held;'],
-  ['gl-anchor-held-always', GL, 'gl', 'if (anchor?.held) item.held = anchor.held;', 'if (true) item.held = anchor?.held;'],
   ['gl-follow-ignores-track', GL, 'gl', 'const follow = track ?? ((target) => project(target, ZERO));', 'const follow = (target) => project(target, ZERO);'],
   ['gl-follow-needs-track', GL, 'gl', 'const follow = track ?? ((target) => project(target, ZERO));', 'const follow = track;'],
   ['gl-follow-without-offset', GL, 'gl', '((target) => project(target, ZERO))', '((target) => project(target))'],
