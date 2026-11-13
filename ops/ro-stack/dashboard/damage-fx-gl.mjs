@@ -165,9 +165,15 @@ export function createDamageFxGl({ document, project, track = null, glFactory, o
     if (anchor?.held) item.held = anchor.held;
     return anchor;
   }
+  // The kept position follows the entity in place (track writes the eye's own hold), so a number whose entity left stays at its last seen spot.
   const follow = track ?? ((target) => project(target, ZERO));
   function frameAnchorOf(item) {
-    return follow(item.effect.entity) ?? (item.held ? follow(item.held) : null);
+    const anchor = follow(item.effect.entity, item.held);
+    if (anchor) {
+      if (anchor.held) item.held = anchor.held; // the eye builds one only for a number with none (spawn could not place it): once. A host without track hands a fresh one each time: the latest place
+      return anchor;
+    }
+    return item.held ? follow(item.held) : null;
   }
   const isTitle = effect => effect.type === 'combo' || effect.type === 'blueCombo';
   function discard(item) { gl.drop(item.own); } // Damage.js:554-556; a number drawn from a shared msg frame holds no key and drops nothing

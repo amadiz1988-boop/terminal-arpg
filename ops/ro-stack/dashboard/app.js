@@ -4192,7 +4192,7 @@ function connectCombatCues(timeline, { createCombatAudio, createSoundOutput, cre
       layers: () => { const eye = odinDamageView?.isOpen() === true; return { log: !eye, eye }; },
       eyeLayer: () => odinDamageView?.damageLayer() ?? null,
       project: (entity, position) => odinDamageView?.projectDamage(entity, position) ?? null,
-      track: entity => odinDamageView?.trackDamage(entity) ?? null }) };
+      track: (entity, keep) => odinDamageView?.trackDamage(entity, keep) ?? null }) };
   timeline.subscribe(next => {
     cue = next;
     try { audio.onCue(next); } finally { cue = null; }

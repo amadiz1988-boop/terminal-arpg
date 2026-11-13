@@ -153,7 +153,12 @@
     // Only a frame of an open, visible eye asks, about an entity or a hold that already projected when it was placed. The same rules as projectDamage, in its order: sight first, the old path only for what sight does not hold.
     function trackFx(target) { return track(target, ZM); }
     // `unit` is what the answer's scene px are divided by: ZM for the FX engine's cells, 1 for the numbers' scene px.
-    function track(target, unit) {
+    // `keep` (numbers only): the hold the caller kept for this entity, or null for none yet; undefined asks for no hold at all (effects).
+    // Damage.js:346 reads the live entity.position each frame, so a number stays where the entity was last seen: a live answer is written
+    // into this eye's own non-sight hold in place (no object built). A sight hold is not written by a live answer: its x/y are sight's
+    // table units (SIGHT_X/SIGHT_Y), the live cell's are not, and sight's own answer rewrites it in place (holdOf) whenever the entity is seen.
+    function track(target, unit, keep) {
+      frameSpot.held = undefined;
       const held = damageHolds.has(target);
       if (held && target.sight) return target.map === sightMap ? fxSpot(target.x - sightX * SIGHT_X, target.y - sightY * SIGHT_Y, unit) : null;
       const id = held ? NaN : Number(target), seen = sightSelf ? sightEntity(id) : null;
@@ -173,12 +178,21 @@
           else if ((record = recordOf(live.players, id))) cell = actorInto('player', record, id);
         }
       }
-      return cell ? fxSpot(cell.x - selfCell.x, cell.y - selfCell.y, unit) : null;
+      if (!cell) return null;
+      let built;
+      if (!held && keep !== undefined) {
+        if (keep === null) damageHolds.add(built = keep = { x: 0, y: 0, map: live.map }); // first time this number's entity is placed: once, as at spawn
+        else if (!damageHolds.has(keep) || keep.sight) keep = null;
+        if (keep) { keep.x = cell.x; keep.y = cell.y; keep.map = live.map; }
+      }
+      const spot = fxSpot(cell.x - selfCell.x, cell.y - selfCell.y, unit);
+      spot.held = built; // the hold built here, so a caller with none yet can keep it
+      return spot;
     }
     // A number's frame: projectDamage's answer (scene px, no ZM division) from scratch, as Damage.js render only rewrites the position it keeps (:545-615).
     // It builds no hold and takes no copy; the same rules and order as projectDamage, so a target it cannot place is null.
     // Read the answer before the next call: it is one reused object (frameSpot, shared with trackFx).
-    function trackDamage(target) {
+    function trackDamage(target, keep) {
       if (!(st.opened && visible() && st.field)) return null; // a frame of a closed eye asks nothing
       if (!damageHolds.has(target)) {
         if (!finite(target)) return null;
@@ -186,7 +200,7 @@
         if (id < 1 || !Number.isSafeInteger(id)) return null;
       }
       syncSight();
-      return track(target, 1);
+      return track(target, 1, keep);
     }
     // A ground effect has a cell and no actor: it is held exactly as a hit's position is, so the camera still moves under it. Under sight that is the ground's axes and sight's map.
     function holdGround(position) {

@@ -149,13 +149,13 @@ test('eye bridge behavior: real scene projection, shard clipping, resize and lif
 });
 
 // Damage.js:346,545-615: an effect keeps its entity object, so a target leaving the live list does not shorten the number.
-function retained(extra = {}) {
+function retained(extra = {}, withTrack = true) {
   const p = page(extra), { eye } = p;
   eye.open(false); p.step();
   let time = 5000;
   const gl = scene(p);
   const view = createDamageFxView({ document: gl.document, now: () => time, requestFrame: () => {},
-    eyeLayer: eye.damageLayer, project: (entity, position) => eye.projectDamage(entity, position), track: entity => eye.trackDamage(entity), layers: () => ({ log: false, eye: true }) });
+    eyeLayer: eye.damageLayer, project: (entity, position) => eye.projectDamage(entity, position), track: withTrack ? (entity, keep) => eye.trackDamage(entity, keep) : null, layers: () => ({ log: false, eye: true }) });
   view.onCue({ kind: 'hit', entity: 20, damage: 246, t: 5000, facts: { s: 10, t: 20, tk: 'mob' } });
   gl.host.settle();
   // node: the number as the last frame drew it (a live read: there is no element to hold on to).
@@ -274,6 +274,123 @@ test('trackDamage places what projectDamage places for self, monster, player and
   q.eye.destroy(); eye.destroy();
 });
 
+// Q3 R4: the kept position is the entity's last seen place (Damage.js:346 keeps the entity, render :583-650 reads entity.position each frame, so a number whose
+// entity left the scene stays where it was last). The frame's lookup writes the eye's own non-sight hold in place and builds nothing.
+test('R4 a number whose entity walked and then left the live list stays at the last seen place, not at its spawn place', () => {
+  const p = retained(), { eye } = p;
+  p.at(5000);
+  const spawn = parseFloat(p.node.style.left);
+  p.tracks.set('monster:20', { x: 108, y: 104 }); // three cells east, 12 px per cell
+  p.at(5000);
+  const walked = parseFloat(p.node.style.left);
+  assert.ok(Math.abs(walked - (spawn + 36)) < 1e-4, `walked ${walked} from ${spawn}`);
+  p.live.monsters = []; p.tracks.delete('monster:20');
+  p.at(5000);
+  assert.equal(p.node.style.visibility, '');
+  assert.ok(Math.abs(parseFloat(p.node.style.left) - walked) < 1e-4, `stays at the last seen place ${walked}, got ${p.node.style.left} (spawn ${spawn})`);
+  eye.destroy();
+});
+test('R4 a host without track (asked through project every frame) also keeps the last seen place', () => {
+  const p = retained({}, false), { eye } = p;
+  p.at(5000);
+  const spawn = parseFloat(p.node.style.left);
+  p.tracks.set('monster:20', { x: 108, y: 104 });
+  p.at(5000);
+  const walked = parseFloat(p.node.style.left);
+  assert.ok(Math.abs(walked - (spawn + 36)) < 1e-4, `walked ${walked} from ${spawn}`);
+  p.live.monsters = []; p.tracks.delete('monster:20');
+  p.at(5000);
+  assert.ok(Math.abs(parseFloat(p.node.style.left) - walked) < 1e-4, `stays at ${walked}, got ${p.node.style.left}`);
+  eye.destroy();
+});
+test('R4 the kept place carries the map it was last seen on: a number kept from the new map is hidden once that map is left', () => {
+  const p = retained(), { eye } = p;
+  p.at(5000);
+  p.live.map = 'other_map'; // the monster id is still listed on the new map: it is seen there
+  p.tracks.set('monster:20', { x: 106, y: 104 });
+  p.at(5000);
+  assert.equal(p.node.style.visibility, '', 'seen on the new map');
+  p.live.monsters = []; p.tracks.delete('monster:20');
+  p.at(5000);
+  assert.equal(p.node.style.visibility, '', 'kept, on the map it was last seen on');
+  p.live.map = 'third_map';
+  p.at(5000);
+  assert.equal(p.node.style.visibility, 'hidden', 'and freed by the next map');
+  eye.destroy();
+});
+test('R4 an entity first recognised after the number spawned is kept once, then followed to its last seen place', () => {
+  const p = page(), { eye } = p;
+  eye.open(false); p.step();
+  p.live.monsters = []; p.tracks.delete('monster:20');
+  const time = 5000;
+  const gl = scene(p);
+  const view = createDamageFxView({ document: gl.document, now: () => time, requestFrame: () => {}, eyeLayer: eye.damageLayer,
+    project: (entity, position) => eye.projectDamage(entity, position), track: (entity, keep) => eye.trackDamage(entity, keep), layers: () => ({ log: false, eye: true }) });
+  view.onCue({ kind: 'hit', entity: 20, damage: 5, t: 5000, facts: { s: 10, t: 20, tk: 'mob' } });
+  gl.host.settle(); view.render(5000);
+  assert.equal(gl.numbers(view)[0].style.visibility, 'hidden', 'not placed while unknown');
+  p.live.monsters = [{ id: 20, x: 103, y: 101 }]; p.tracks.set('monster:20', { x: 105, y: 104 });
+  view.render(5000);
+  assert.equal(gl.numbers(view)[0].style.visibility, '');
+  const first = parseFloat(gl.numbers(view)[0].style.left);
+  p.tracks.set('monster:20', { x: 106, y: 104 });
+  view.render(5000);
+  const moved = parseFloat(gl.numbers(view)[0].style.left);
+  assert.ok(Math.abs(moved - (first + 12)) < 1e-4);
+  p.live.monsters = []; p.tracks.delete('monster:20');
+  view.render(5000);
+  assert.equal(gl.numbers(view)[0].style.visibility, '');
+  assert.ok(Math.abs(parseFloat(gl.numbers(view)[0].style.left) - moved) < 1e-4, 'the first recognition built the hold; it followed from then on');
+  eye.destroy();
+});
+test('R4 trackDamage with a kept hold writes it in place and builds nothing; a forged or unknown keep is never written', () => {
+  const p = page(), { eye } = p;
+  eye.open(false); p.step();
+  const placed = eye.projectDamage(20, [0, 0, 0]);
+  assert.ok(placed, 'the monster projects'); const held = placed.held;
+  assert.ok(held, 'and the eye issues its hold');
+  p.tracks.set('monster:20', { x: 107, y: 104 });
+  assert.equal(eye.trackDamage(20, held), eye.trackDamage(30, held), 'one reused answer');
+  eye.trackDamage(20, held);
+  assert.deepEqual({ x: held.x, y: held.y }, { x: 107, y: 104 }, 'the hold is the entity cell');
+  assert.equal(eye.trackDamage(20, held).held, undefined, 'an existing keep is not reported as built');
+  const forged = { x: 1, y: 2, map: p.live.map };
+  eye.trackDamage(20, forged); assert.deepEqual(forged, { x: 1, y: 2, map: p.live.map }, 'only holds this eye issued are written');
+  assert.equal(eye.trackDamage(20).held, undefined, 'no keep asked: nothing is built');
+  const built = eye.trackDamage(20, null).held;
+  assert.ok(built && built.x === 107 && built.y === 104 && built.map === p.live.map, 'a null keep gets one hold, built once');
+  assert.equal(eye.trackDamage(20, built).held, undefined);
+  // a target that is itself a hold is answered as it is: no keep is written or built for it
+  const other = eye.projectDamage(30, [0, 0, 0]).held, otherBefore = { ...other };
+  assert.ok(eye.trackDamage(held, other)); assert.deepEqual({ ...other }, otherBefore, 'a hold target writes no keep');
+  assert.equal(eye.trackDamage(held, null).held, undefined, 'a hold target builds no keep');
+  eye.destroy();
+});
+test('R4 a sight hold is not rewritten by a live answer: its units are sight table units, and sight rewrites it whenever the entity is seen', async () => {
+  await import('../ops/ro-stack/dashboard/odin-ground.js');
+  const both = [{ id: 10, x: 100, y: 100 }, { id: 20, x: 103, y: 102 }];
+  let view = { map: 'prt_fild08', selfId: 10, entities: both, units: [], blocked: false };
+  const p = page({ sight: () => view, ground: { draw: () => false, close() {} }, observed: () => true, position: () => null,
+    live: () => ({ map: 'prt_fild08', playerX: 100, playerY: 100, monsters: [{ id: 20, x: 104, y: 101 }], players: [] }) });
+  p.eye.open(false); p.step();
+  const win = p.eye.field().win;
+  const placed = p.eye.projectDamage(20, [0, 0, 0]);
+  assert.ok(placed, 'sight places the monster'); const held = placed.held;
+  assert.ok(held?.sight, 'sight issued this hold');
+  const before = { ...held };
+  view = { ...view, entities: [both[0]] }; // sight lost the monster; the live list still has it
+  p.step(16);
+  const live = p.eye.trackDamage(20, held);
+  assert.ok(live && Math.abs(live.x - (win.x + 48)) < 1e-9, 'the answer is the live cell (4 cells east of self at 12 px)');
+  assert.deepEqual({ ...held }, before, 'the sight hold keeps its own units');
+  // a live hold built meanwhile, then sight sees it again: the reused answer must not still carry that hold
+  const built = p.eye.trackDamage(20, null).held;
+  assert.ok(built && !built.sight, 'a live hold is built for a number with none');
+  view = { ...view, entities: both }; p.step(16);
+  assert.equal(p.eye.trackDamage(20, built).held, undefined, 'a sight answer carries no stale hold');
+  p.eye.destroy();
+});
+
 if (process.env.G211_DAMAGE_EYE_PROBE !== '1') {
   const target = new URL('../ops/ro-stack/dashboard/odin-eye-damage.js', import.meta.url).href;
   const mutants = [
@@ -304,8 +421,34 @@ if (process.env.G211_DAMAGE_EYE_PROBE !== '1') {
     ['track-unsafe-id-passes', 'if (id < 1 || !Number.isSafeInteger(id)) return null;', 'if (id < 1) return null;'],
     ['track-every-id-rejected', 'if (id < 1 || !Number.isSafeInteger(id)) return null;', 'if (id < 1 || Number.isSafeInteger(id)) return null;'],
     ['track-id-rule-and', 'if (id < 1 || !Number.isSafeInteger(id)) return null;', 'if (id < 1 && !Number.isSafeInteger(id)) return null;'],
-    ['track-answer-zoomed-as-cells', 'return track(target, 1);', 'return track(target, ZM);'],
-    ['track-answer-no-scale', 'return track(target, 1);', 'return track(target, 0);'],
+    ['track-answer-zoomed-as-cells', 'return track(target, 1, keep);', 'return track(target, ZM, keep);'],
+    ['track-answer-no-scale', 'return track(target, 1, keep);', 'return track(target, 0, keep);'],
+    ['track-drops-keep', 'return track(target, 1, keep);', 'return track(target, 1);'],
+    // R4: the last-seen write and its decisions (track's keep), each deleted and changed.
+    // Not here (equivalent, M70 matrix 221 target x keep rows identical, REPORT R4; tools/equiv-r4.mjs): dropping `keep !== undefined` from the keep block's guard (undefined falls to the foreign-keep branch and is nulled), and `keep === null` -> `keep == null` (inside that guard keep is never undefined).
+    ['track-no-in-place-write', 'if (keep) { keep.x = cell.x; keep.y = cell.y; keep.map = live.map; }', ''],
+    ['track-write-skips-x', 'keep.x = cell.x; keep.y', 'keep.y'],
+    ['track-write-skips-y', 'keep.y = cell.y; keep.map', 'keep.map'],
+    ['track-write-skips-map', 'keep.map = live.map; }\n      }', '}\n      }'],
+    ['track-write-never', 'if (keep) { keep.x = cell.x;', 'if (false) { keep.x = cell.x;'],
+    ['track-keep-block-deleted', 'if (!held && keep !== undefined) {', 'if (false) {'],
+    ['track-keep-block-for-holds', 'if (!held && keep !== undefined) {', 'if (held && keep !== undefined) {'],
+    ['track-keep-block-even-for-holds', 'if (!held && keep !== undefined) {', 'if (keep !== undefined) {'],
+    ['track-keep-block-needs-either', 'if (!held && keep !== undefined) {', 'if (!held || keep !== undefined) {'],
+    ['track-keep-block-defined-inverted', 'if (!held && keep !== undefined) {', 'if (!held && keep === undefined) {'],
+    ['track-null-keep-builds-nothing', 'if (keep === null) damageHolds.add(built = keep = { x: 0, y: 0, map: live.map });', 'if (keep === null) built = keep = { x: 0, y: 0, map: live.map };'],
+    ['track-null-keep-never-built', 'if (keep === null) damageHolds.add(built = keep = { x: 0, y: 0, map: live.map });', 'if (false) damageHolds.add(built = keep = { x: 0, y: 0, map: live.map });'],
+    ['track-keep-built-always', 'if (keep === null) damageHolds.add(built = keep = { x: 0, y: 0, map: live.map });', 'if (true) damageHolds.add(built = keep = { x: 0, y: 0, map: live.map });'],
+    ['track-keep-built-inverted', 'if (keep === null) damageHolds.add(built = keep = { x: 0, y: 0, map: live.map });', 'if (keep !== null) damageHolds.add(built = keep = { x: 0, y: 0, map: live.map });'],
+    ['track-built-not-reported', 'spot.held = built;', ''],
+    ['track-keep-reported', 'spot.held = built;', 'spot.held = keep;'],
+    ['track-answer-held-not-reset', 'frameSpot.held = undefined;', ''],
+    ['track-foreign-keep-written', 'else if (!damageHolds.has(keep) || keep.sight) keep = null;', ''],
+    ['track-sight-keep-written', 'else if (!damageHolds.has(keep) || keep.sight) keep = null;', 'else if (!damageHolds.has(keep)) keep = null;'],
+    ['track-any-keep-skipped', 'else if (!damageHolds.has(keep) || keep.sight) keep = null;', 'else if (true) keep = null;'],
+    ['track-eye-keep-skipped', 'else if (!damageHolds.has(keep) || keep.sight) keep = null;', 'else if (!damageHolds.has(keep) || !keep.sight) keep = null;'],
+    ['track-keep-rule-and', 'else if (!damageHolds.has(keep) || keep.sight) keep = null;', 'else if (!damageHolds.has(keep) && keep.sight) keep = null;'],
+    ['track-foreign-only-keep', 'else if (!damageHolds.has(keep) || keep.sight) keep = null;', 'else if (damageHolds.has(keep) || keep.sight) keep = null;'],
   ];
   for (const [name, from, to] of mutants) test(`eye bridge mutant ${name} is killed`, { timeout: 30000 }, () => {
     const hook = `import { registerHooks } from 'node:module';
