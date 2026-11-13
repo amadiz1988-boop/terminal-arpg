@@ -1,4 +1,5 @@
-// Pure RBL b6ee6af5 numeric effects. Positions are offsets in RO world units; views project them, not re-time them.
+// Pure RBL numeric effects (Renderer/Effects/Damage.js is byte-identical in b6ee6af5 and 00018f7; Engine/MapEngine/Entity.js lines are 00018f7's).
+// Positions are offsets in RO world units; views project them, not re-time them.
 const DAMAGE_MS = 1500; // Renderer/Effects/Damage.js:344
 const TITLE_MS = 3000; // Renderer/Effects/Damage.js:363-368 (yellow COMBO only)
 const MISS_MS = 800; // Renderer/Effects/Damage.js:634-649 (also LUCKY)
@@ -21,48 +22,66 @@ export function damageFxScreenOffset([x, y, z]) {
   return [x * PX_PER_CELL, -(z * CAMERA_UP_Z + y * CAMERA_UP_Y) * PX_PER_CELL];
 }
 
-export function damageFx(effect, elapsedMs) {
+// The per-frame half of damageFx, written into `out` ({ position: [x, y, z], scale, opacity, duration, visible }): a frame that
+// passes its own scratch builds nothing. Damage.js:563-660 writes the same values into SpriteRenderer's fields.
+export function damageFxMotion(effect, elapsedMs, out) {
   // enemy is the ENEMY bit (Damage.js:338-341): OR-ed onto the type, it picks colour and delay, never the motion.
   const { type, final = false, enemy = false } = effect;
   const title = type === 'combo' || type === 'blueCombo';
   const miss = type === 'miss' || type === 'lucky';
   const duration = miss ? MISS_MS : type === 'combo' && !enemy ? TITLE_MS : DAMAGE_MS; // Damage.js:358-368
   const p = Math.max(0, Math.min(1, elapsedMs / duration));
-  let position, scale;
+  const position = out.position;
+  let scale;
+  position[0] = position[1] = 0;
   if (title) {
     scale = Math.min(p, .05) * 70; // Renderer/Effects/Damage.js:574
-    position = [0, 0, 7 + p]; // Renderer/Effects/Damage.js:581-583
+    position[2] = 7 + p; // Renderer/Effects/Damage.js:581-583
   } else if (miss) {
-    scale = .5; position = [0, 0, 3.5 + p * 7]; // Renderer/Effects/Damage.js:634-649
+    scale = .5; position[2] = 3.5 + p * 7; // Renderer/Effects/Damage.js:634-649
   } else if (type === 'heal') {
     scale = Math.max((1 - p * 2) * 3, .8); // Renderer/Effects/Damage.js:628
-    position = [0, 0, 2 + (p < .4 ? 0 : (p - .4) * 5)]; // Renderer/Effects/Damage.js:629-631
+    position[2] = 2 + (p < .4 ? 0 : (p - .4) * 5); // Renderer/Effects/Damage.js:629-631
   } else {
     scale = (1 - p) * 4; // Renderer/Effects/Damage.js:588
-    position = [p * 4, -p * 4, 2 + Math.sin(-Math.PI / 2 + Math.PI * (.5 + p * 1.5)) * 5]; // Damage.js:593,610-615
+    position[0] = p * 4; position[1] = -p * 4; // Renderer/Effects/Damage.js:610-611
+    position[2] = 2 + Math.sin(-Math.PI / 2 + Math.PI * (.5 + p * 1.5)) * 5; // Renderer/Effects/Damage.js:593,615
   }
+  out.scale = scale; out.duration = duration;
+  out.opacity = 1 - p; // Renderer/Effects/Damage.js:660
+  out.visible = elapsedMs >= 0 && elapsedMs <= duration && !(title && !final && p > .15); // Damage.js:548-553,577-579
+  return out;
+}
+
+export function damageFx(effect, elapsedMs) {
+  const { type, enemy = false } = effect;
   const bg = enemy ? null : type === 'critical' ? CRIT_BG : type === 'blueCombo' ? BLUE_BG : null; // Damage.js:358-413 else-if chain
-  return {
-    position, scale, opacity: 1 - p, duration, // Renderer/Effects/Damage.js:660
-    visible: elapsedMs >= 0 && elapsedMs <= duration && !(title && !final && p > .15), // Damage.js:548-553,577-579
+  return damageFxMotion(effect, elapsedMs, {
+    position: [0, 0, 0], scale: 0, opacity: 0, duration: 0, visible: false,
     color: type === 'heal' ? [...GREEN] : enemy ? [...RED] : type === 'critical' || type === 'combo' ? [...YELLOW] : [...WHITE],
     background: bg ? { ...bg, offset: [...bg.offset], color: [...bg.color] } : null,
-    sprite: type === 'miss' ? MISS_SPRITE : null, // LUCKY is an attachment (msg.act, Entity.js:819-828): still text until it is extracted
-  };
+    // Damage.js:424-430: a number that is 0 keeps its type and takes msg.spr #0 for its texture. LUCKY is an attachment (msg.act,
+    // Engine/MapEngine/Entity.js:834-843): still text until it is extracted.
+    sprite: type === 'miss' || effect.miss === true ? MISS_SPRITE : null,
+  });
 }
 
 export function damageFxForCue(cue) {
   const f = cue.facts;
-  // Damage.js:338-341 marks any number attached to a PC. Lucky is an attachment (Entity.js:819-828), not a Damage.add.
+  // Damage.js:338-341 marks any number attached to a PC. Lucky is an attachment (Entity.js:834-843), not a Damage.add.
   const attachedTo = cue.entity === f?.t ? f?.tk : cue.entity === f?.s ? f?.sk : null;
   const enemy = cue.kind !== 'lucky' && attachedTo === 'pc';
   let type;
-  if (cue.kind === 'lucky') type = 'lucky'; // Engine/MapEngine/Entity.js:819-828 (attachment TODO; motion Damage.js:643-649)
-  else if (cue.kind === 'combo') type = cue.blue ? 'blueCombo' : 'combo'; // Entity.js:741-783,1676-1685
-  else if (cue.kind === 'heal') type = 'heal'; // Engine/MapEngine/Entity.js:1455-1458
+  if (cue.kind === 'lucky') type = 'lucky'; // Engine/MapEngine/Entity.js:834-843 (attachment TODO; motion Damage.js:643-649)
+  else if (cue.kind === 'combo') type = cue.blue ? 'blueCombo' : 'combo'; // Entity.js:764-797,1700-1709
+  else if (cue.kind === 'heal') type = 'heal'; // Engine/MapEngine/Entity.js:1479-1480
   else if (cue.kind === 'hit') {
-    if (!cue.damage) type = 'miss'; // Engine/MapEngine/Entity.js:700,725
-    else type = f?.skl > 0 ? (cue.blue ? 'blueCombo' : 'damage') : f?.ty === 10 || f?.ty === 13 ? 'critical' : 'damage'; // Entity.js:721,738,1661-1671
+    if (!cue.damage) type = 'miss'; // Engine/MapEngine/Entity.js:716 (on the attacker); Damage.js:338 MISS when its caller passed no type
+    else type = f?.skl > 0 && cue.blue ? 'blueCombo' : 'damage'; // Engine/MapEngine/Entity.js:1686-1696
+    // Entity.js:737-741,754-755 pass TYPE.CRIT whatever the amount and Damage.js:338 keeps it: a critical that deals 0 is still a critical.
+    if (!(f?.skl > 0) && (f?.ty === 10 || f?.ty === 13)) type = 'critical';
   } else return null;
-  return { type, enemy, text: type === 'miss' ? 'MISS' : type === 'lucky' ? 'LUCKY' : String(cue.damage), entity: cue.entity, final: cue.final === true };
+  // Damage.js:424-430: an amount of 0 draws msg.spr #0 where the digits would be, under its type's colour, backdrop and motion.
+  const miss = type === 'miss' || (type === 'critical' && !cue.damage);
+  return { type, enemy, miss, text: miss ? 'MISS' : type === 'lucky' ? 'LUCKY' : String(cue.damage), entity: cue.entity, final: cue.final === true };
 }

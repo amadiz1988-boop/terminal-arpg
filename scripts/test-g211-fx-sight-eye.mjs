@@ -7,6 +7,7 @@ import test from 'node:test';
 import vm from 'node:vm';
 import ts from 'typescript';
 import { createDamageFxView } from '../ops/ro-stack/dashboard/damage-fx-view.mjs';
+import { numberDocument } from './lib/damage-gl-double.mjs';
 import { CLOSED_VIEW, createTimeline } from '../ops/ro-stack/dashboard/rift-viewer/rift-core.js';
 import '../ops/ro-stack/dashboard/odin-ground.js';
 import { customData, mountFx, settled, sprite } from './lib/odin-fx-fixture.mjs';
@@ -55,11 +56,16 @@ function near(actual, x, y, label) {
   assert.ok(actual, `${label}: must project`);
   assert.ok(Math.abs(actual.x - x) < 1e-9 && Math.abs(actual.y - y) < 1e-9, `${label}: (${actual.x},${actual.y}) != (${x},${y})`);
 }
+// Q3: the eye's numbers are quads in a GL canvas inside the eye's number layer (damage-fx-gl.mjs). The view gets the fixture's document
+// with a counting WebGL2 canvas; nodes is what the last frame drew, in the fields the DOM numbers had (a live read, no element to keep).
 function numbers(p, hits = [20]) {
-  const view = createDamageFxView({ document: p.document, now: () => 5000, requestFrame: () => {}, eyeLayer: p.eye.damageLayer,
-    project: p.eye.projectDamage, layers: () => ({ log: false, eye: true }) });
+  const gl = numberDocument(p.document), layer = p.eye.damageLayer();
+  layer.clientWidth = p.log.offsetWidth; layer.clientHeight = p.log.offsetHeight; // the fixture's elements have no layout
+  const view = createDamageFxView({ document: gl.document, now: () => 5000, requestFrame: () => {}, eyeLayer: p.eye.damageLayer,
+    project: p.eye.projectDamage, track: p.eye.trackDamage, layers: () => ({ log: false, eye: true }) });
   for (const entity of hits) view.onCue({ kind: 'hit', entity, damage: 246, t: 5000, facts: { s: 10, t: entity, tk: 'mob' } });
-  return { view, nodes: Array.from(p.eye.damageLayer().children), render() { view.render(5000); } };
+  gl.host.settle();
+  return { view, get nodes() { return gl.numbers(view); }, render() { view.render(5000); } };
 }
 
 test('production condition: observed false and no monster list, the sight entity places the anchor on the ground projection', () => {
@@ -70,8 +76,9 @@ test('production condition: observed false and no monster list, the sight entity
   p.eye.destroy();
 });
 test('production condition: a hit number is placed through the real damage view', () => {
-  const p = page({ sight: () => sightView() }), n = numbers(p), [node] = n.nodes;
+  const p = page({ sight: () => sightView() }), n = numbers(p);
   n.render();
+  const [node] = n.nodes;
   assert.equal(node.style.visibility, '', 'painted, not hidden');
   p.eye.destroy();
 });
@@ -106,15 +113,17 @@ test('old condition, no sight option: observed true, monsters present, same anch
 });
 test('a kept position outlives the entity and scrolls with the sight self, observed false throughout', () => {
   let view = sightView();
-  const p = page({ sight: () => view }), n = numbers(p), [node] = n.nodes;
+  const p = page({ sight: () => view }), n = numbers(p);
   n.render();
+  let [node] = n.nodes;
   assert.equal(node.style.visibility, '');
   const left = parseFloat(node.style.left);
   view = sightView([{ id: 10, x: 101, y: 100 }]); p.step();
   assert.equal(p.eye.projectDamage(20, [0, 0, 0]), null, 'a bare id is not guessed once it left');
   n.render();
+  [node] = n.nodes;
   assert.equal(node.style.visibility, '', 'not cut short');
-  assert.ok(Math.abs(parseFloat(node.style.left) - (left - 35)) < 1e-9, `one cell east scrolls 35 px: ${node.style.left} from ${left}`);
+  assert.ok(Math.abs(parseFloat(node.style.left) - (left - 35)) < 1e-3, `one cell east scrolls 35 px: ${node.style.left} from ${left}`); // a GL vertex is float32 (was 1e-9 on a CSS string)
   p.eye.destroy();
 });
 test('a blocked lane keeps a kept position on its last self; only a new map frees it', () => {
@@ -707,4 +716,46 @@ test('the projection is the module\'s, not a second copy of its numbers; no grou
     near(q.eye.projectDamage(10, [0, 0, 0]), q.win.x, q.win.y + 36, 'the old path still answers');
     q.eye.destroy();
   } finally { globalThis.roOdinGround = real; }
+});
+
+// Q3 R5: a number's frame asks trackDamage(entity, hold) with the number's own hold (damage-fx-gl.mjs add). With a fresh hold the answer
+// is where projectDamage places the entity now; there is one camera per frame, so an entity only the live list has is drawn through
+// sight's camera while sight has the player (as a sight entity on the same cell would be).
+const HOLD = () => ({ x: 0, y: 0, map: null, known: false });
+const AT = (eye, target, hold = HOLD()) => { const a = eye.trackDamage(target, hold); return a ? { x: a.x, y: a.y } : a; };
+const PROJECT = (eye, target) => { const a = eye.projectDamage(target, [0, 0, 0]); return a ? { x: a.x, y: a.y } : a; };
+const TARGETS = [10, 20, '20', ' 20', 0, -1, 1.5, NaN, Infinity, 2 ** 53, null, undefined, true, false, '', 'toString', '__proto__', 'constructor', 'hasOwnProperty', [20], {}, { x: 1, y: 2 }, 'monster:20'];
+test('trackDamage places what projectDamage places, under sight and on the old path, for every kind of target; a closed or hidden eye answers nothing', () => {
+  let view = sightView([SELF, MOB, { id: 22, x: 101, y: 100 }]);
+  const p = page({ sight: () => view, observed: () => true, live: () => ({ map: 'prt_fild08', playerX: 100, playerY: 100, monsters: [{ id: 21, x: 101, y: 100 }], players: [] }) });
+  const { eye } = p, held = eye.projectDamage(20, [0, 0, 0]).held;
+  for (const target of TARGETS) assert.deepEqual(AT(eye, target), PROJECT(eye, target), `target ${String(target)}`);
+  assert.ok(AT(eye, 20) && AT(eye, 10), 'sight places its entities');
+  assert.deepEqual(AT(eye, 21), AT(eye, 22), 'a live-only entity: its cell through sight\'s camera, where a sight entity on that cell is drawn');
+  assert.equal(AT(eye, held), null, 'a hold is not an entity');
+  assert.equal(eye.trackDamage(20, HOLD()), eye.trackDamage(10, HOLD()), 'one reused answer: nothing is built per number');
+  // Without a hold, or with one it cannot write, nothing is placed and nothing is written.
+  for (const hold of [undefined, null, 0, '', false, true, 7, 'hold', Object.freeze(HOLD())]) assert.equal(eye.trackDamage(20, hold), null, `hold ${String(hold)}`);
+  // A number's hold follows its entity: after a scroll and on a new map it agrees with projectDamage.
+  const kept = HOLD();
+  AT(eye, 20, kept);
+  view = sightView([{ id: 10, x: 101, y: 100 }, MOB]); p.step();
+  assert.deepEqual(AT(eye, 20, kept), PROJECT(eye, 20), 'after a scroll');
+  view = sightView([SELF, MOB], { map: 'geffen' }); p.step();
+  assert.deepEqual(AT(eye, 20, kept), PROJECT(eye, 20), 'after a new map');
+  p.document.visibilityState = 'hidden'; p.listeners.get('visibilitychange')();
+  assert.equal(eye.trackDamage(20, kept), null, 'a hidden eye');
+  p.document.visibilityState = 'visible'; p.listeners.get('visibilitychange')(); p.step();
+  eye.close();
+  for (const target of [20, 10]) assert.equal(eye.trackDamage(target, kept), null, 'a closed eye');
+  eye.destroy();
+});
+test('trackDamage reads sight itself when no query has yet: a lane that becomes ready after the eye opened places the number at once', () => {
+  let view = null; // the lane has no map yet
+  const p = page({ sight: () => view }), { eye } = p, hold = HOLD();
+  assert.equal(eye.trackDamage(20, hold), null);
+  view = sightView(); p.step(); // the frame does not read before a query has seen a map (odin-eye-damage.js syncSight)
+  near(eye.trackDamage(20, hold), p.win.x + 3 * 35, p.win.y + 36 - 2 * CY, 'sight places it');
+  assert.deepEqual(AT(eye, 20), PROJECT(eye, 20));
+  eye.destroy();
 });

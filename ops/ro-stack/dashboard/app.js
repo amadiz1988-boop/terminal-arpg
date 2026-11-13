@@ -4191,7 +4191,8 @@ function connectCombatCues(timeline, { createCombatAudio, createSoundOutput, cre
       // R2b/Q2: one cue has one destination; the mounted eye owns its actual scene projection.
       layers: () => { const eye = odinDamageView?.isOpen() === true; return { log: !eye, eye }; },
       eyeLayer: () => odinDamageView?.damageLayer() ?? null,
-      project: (entity, position) => odinDamageView?.projectDamage(entity, position) ?? null }) };
+      project: (entity, position) => odinDamageView?.projectDamage(entity, position) ?? null,
+      track: (entity, hold) => odinDamageView?.trackDamage?.(entity, hold) ?? null }) };
   timeline.subscribe(next => {
     cue = next;
     try { audio.onCue(next); } finally { cue = null; }
@@ -4927,6 +4928,8 @@ globalThis.roOdinEye?.mount({
   timeline: () => combatLogReady.then(log => log.timeline),
   combatIdentity: () => ({ charId: lastState?.character?.charId, heroId: gameEntryBootstrap?.character?.accountId, session: globalThis.stateWriter?.token() }),
   clearDamage: () => combatCueSinks?.damage.clear(),
+  prepareDamage: () => combatCueSinks?.damage.prepareEye(),
+  releaseDamage: () => combatCueSinks?.damage.releaseEye(),
   onMount: view => { odinDamageView = view; },
   fx: { diagnose: (code, detail) => globalThis.playerWebObservability?.record('BROWSER_RENDER_HEALTH', `odin_fx_${code.replaceAll('-', '_')}`, 1, 'count', { detail }) },
   playEffect: (wav, tick, valid, cell) => combatCueSinks?.effectSound.play(wav, tick, valid, cell),

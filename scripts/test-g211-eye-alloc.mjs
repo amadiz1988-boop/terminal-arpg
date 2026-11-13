@@ -20,6 +20,7 @@ import { reasonProblem, compare, ledgerProblems, planWrite, keyOf, REASON_MIN } 
 import { createAllocMeter, categoryOf, BYTES } from './lib/odin-eye-alloc-meter.mjs';
 import { scanFrameAllocations, groupFindings, bytesOfKind, ALLOCATING_CALLS, KIND_CATEGORY } from './lib/odin-eye-alloc-lint.mjs';
 import { measureSight } from './lib/odin-eye-alloc-sight.mjs';
+import { numberHost } from './lib/damage-gl-double.mjs';
 import { createDamageFxView } from '../ops/ro-stack/dashboard/damage-fx-view.mjs';
 import { createOdinCombatView } from '../ops/ro-stack/dashboard/odin-combat-view.mjs';
 import { sampleOdinScene } from '../ops/ro-stack/dashboard/odin-combat-scene.mjs';
@@ -31,7 +32,6 @@ const STEADY_BYTES = 4096, CUE_BYTES = 4096 + 8192; // PLAN 5.0 T-STEADY / T-CUE
 const CAPS = { numbers: 36, instances: 96, beams: 7, runes: 20 };
 const stored = INIT ? {} : JSON.parse(readFileSync(BASELINE, 'utf8'));
 const results = {};
-
 // ---------- harness ----------
 function lcg(seed) { let s = seed >>> 0; return () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; }; }
 async function withMeter(fn) {
@@ -67,6 +67,7 @@ function instrument(meter, h, { capture = false } = {}) {
   }
   meter.watchHost({ document: h.document });
   meter.exempt(h.gpu.gl);
+  meter.exempt(h.numberGpu.gl); // Q3: the numbers' own GL double (damage-fx-gl.mjs draws through a second odin-fx-gl instance)
   for (const node of [h.log, h.win, h.panel, h.button]) meter.watchElement(node);
 }
 function logRow(h, text) {
@@ -100,7 +101,6 @@ function measureFrames(meter, h, frames, { before = () => {}, ...frame } = {}) {
 }
 const byText = (a, b) => a.localeCompare(b);
 const sorted = counts => Object.fromEntries(Object.keys(counts).sort().map(k => [k, counts[k]]));
-
 // ---------- ratchet ----------
 function ratchet(name, measured, { zero = true, bytes = STEADY_BYTES } = {}) {
   const now = { counts: sorted(measured.counts), bytes: measured.bytes };
@@ -128,7 +128,6 @@ after(() => {
 
 const behavior = (name, fn) => void test(name, { timeout: 120000 }, async t => { await withMeter(meter => fn(meter, t)); });
 const mount = (t, options) => { const h = mountFx(options); t.after(() => h.cleanup()); return h; };
-
 // ---------- S-A ----------
 behavior('eye alloc idle open steady frame', async (meter, t) => {
   const h = mount(t, { preheat: 'product' });
@@ -139,7 +138,6 @@ behavior('eye alloc idle open steady frame', async (meter, t) => {
   assert.ok(h.stats().gl.textures >= 3 && h.eye.state().frames > 100, 'the eye really ran 150 frames');
   ratchet('S-A', run);
 });
-
 // ---------- S-B ----------
 const calls = (h, name, from) => h.calls.slice(from).filter(([call]) => call === name).length;
 async function atCaps(meter, t, { normal, critical }) {
@@ -157,7 +155,7 @@ async function atCaps(meter, t, { normal, critical }) {
 const proofOf = (h, from) => ({ numbers: h.numeric.size(), instances: h.stats().active, beams: h.eye.field().beams.filter(b => b.I > .12).length, runeText: calls(h, 'fillText', from) });
 behavior('eye alloc at caps', async (meter, t) => {
   const h = await atCaps(meter, t, { normal: 28, critical: 8 });
-  assert.equal(h.numeric.size(), CAPS.numbers, 'MAX_NUMBERS live numbers');
+  assert.equal(h.numeric.size(), CAPS.numbers, '36 live numbers (the old cap; Q3: the eye\'s scene has none)');
   assert.equal(h.stats().active, CAPS.instances, 'the FX instance cap');
   const from = h.calls.length;
   const run = measureFrames(meter, h, 10);
@@ -177,10 +175,10 @@ for (const n of [1, 18, 36]) behavior(`eye alloc with ${n} live damage numbers`,
   ratchet('S-B.N' + n, perN[n]);
 });
 void test('eye alloc counts do not depend on the number of live damage numbers', () => {
-  if (WRITE || !TARGET) return; // main still pays per number; the end state pays nothing per number
+  if (WRITE) return; // a frame's anchor is the eye's scratch trackDamage (Damage.js render builds nothing per number): the same counts at 1, 18 and 36, in every mode
   assert.deepEqual(perN[1].counts, perN[36].counts); assert.deepEqual(perN[18].counts, perN[36].counts);
+  assert.equal(perN[1].bytes, perN[36].bytes); assert.equal(perN[18].bytes, perN[36].bytes);
 });
-
 // ---------- S-C ----------
 async function engine(meter) {
   let clock = 1000, loads = 0, projections = 0;
@@ -225,7 +223,6 @@ behavior('engine cue frame', async meter => {
     ratchet('S-C.cue', run, { zero: false, bytes: CUE_BYTES });
   } finally { e.destroy(); }
 });
-
 // ---------- S-D ----------
 behavior('beam text capture is bounded', async (meter, t) => {
   const h = mount(t, { preheat: 'product' });
@@ -250,7 +247,6 @@ behavior('beam text capture is bounded', async (meter, t) => {
   }
   ratchet('S-D', run, { zero: false, bytes: Infinity });
 });
-
 // ---------- S-E ----------
 class Node {
   children = []; dataset = {}; style = {}; clientWidth = 400; clientHeight = 300;
@@ -265,7 +261,10 @@ behavior('damage view frame with 36 numbers', async meter => {
   class Observer { observe() {} disconnect() {} takeRecords() { return []; } }
   const log = new Node(), eye = new Node(), queue = [];
   let time = 1000;
-  const doc = { createElement: () => new Node(), defaultView: { MutationObserver: Observer }, documentElement: new Node(), body: new Node() };
+  // Q3: the eye's numbers are GL quads (damage-fx-gl.mjs), so the view's canvases and <img>s are the counting GL double's.
+  const scene = numberHost({ autoLoad: true });
+  meter.exempt(scene.gpu.gl);
+  const doc = { createElement: tag => tag === 'canvas' || tag === 'img' ? scene.element(tag) : new Node(), defaultView: { MutationObserver: Observer }, documentElement: new Node(), body: new Node() };
   meter.watchHost({ document: doc });
   meter.watchCall(Observer.prototype, 'takeRecords', 'MutationObserver.takeRecords', 'array');
   for (const node of [log, eye, doc.documentElement, doc.body]) meter.watchElement(node);
@@ -275,14 +274,17 @@ behavior('damage view frame with 36 numbers', async meter => {
   assert.equal(view.size(), CAPS.numbers);
   const at = ms => { time = ms; for (const callback of queue.splice(0)) meter.guard(() => callback(ms)); };
   for (let n = 0; n < 3; n++) at(1000 + n * 16);
-  const peak = { counts: {}, bytes: 0 };
+  const peak = { counts: {}, bytes: 0 }, drawn = scene.gpu.draws.length, uploads = scene.gpu.uploads();
   for (let n = 0; n < 10; n++) {
     meter.reset(); at(1100 + n * 16);
     const counts = meter.snapshot();
     worse(peak.counts, counts); peak.bytes = Math.max(peak.bytes, meter.bytesOf(counts));
   }
   assert.equal(view.size(), CAPS.numbers, 'numbers stayed live');
-  assert.ok(peak.counts['style.write'] > 0, 'the frame really wrote number styles');
+  // Q3: was "the frame really wrote number styles" (style.write > 0). A frame now draws each number once and writes no style.
+  assert.equal(scene.gpu.draws.length - drawn, 10 * CAPS.numbers, 'the frame really drew every number');
+  assert.equal(scene.gpu.uploads() - uploads, 0, 'and uploaded nothing');
+  assert.equal(peak.counts['style.write'] ?? 0, 0);
   if (TARGET && !WRITE) {
     assert.ok(peak.counts['style.write'] <= CAPS.numbers, 'at most one style write per number');
     assert.equal(peak.counts['dataset.write'] ?? 0, 0);
@@ -290,7 +292,6 @@ behavior('damage view frame with 36 numbers', async meter => {
   }
   ratchet('S-E', peak, { zero: false });
 });
-
 // ---------- S-F ----------
 // The identity callbacks are cut out of the product app.js text (read through fs, so memory mutants can alter them).
 const appText = readFileSync(new URL(DASH + 'app.js', import.meta.url), 'utf8');
@@ -322,7 +323,6 @@ behavior('eye and scene identity per frame', async (meter, t) => {
   });
   ratchet('S-F', run, { zero: false });
 });
-
 // ---------- S-G ----------
 behavior('projection per call', async (meter, t) => {
   const h = mount(t, { preheat: 'product' });
@@ -334,7 +334,6 @@ behavior('projection per call', async (meter, t) => {
   ratchet('S-G.entity', batch(20, 1000), { zero: false });
   ratchet('S-G.held', batch(held, 1000), { zero: false });
 });
-
 // ---------- S-H ----------
 behavior('cue frame bound', async (meter, t) => {
   const h = mount(t, { preheat: 'product' });
@@ -350,7 +349,6 @@ behavior('cue frame bound', async (meter, t) => {
   ratchet('S-H.dispatch', dispatch, { zero: false, bytes: CUE_BYTES });
   ratchet('S-H.first', first, { zero: false, bytes: CUE_BYTES });
 });
-
 // ---------- S-I ----------
 behavior('closed eye does no frame work', async (meter, t) => {
   const h = mount(t, { preheat: 'product' });
@@ -364,7 +362,6 @@ behavior('closed eye does no frame work', async (meter, t) => {
   assert.deepEqual(run.counts, {}, 'a closed eye allocates nothing');
   assert.equal(h.frames.size, 0, 'and still schedules nothing');
 });
-
 // ---------- S-J: the doubles themselves (a broken meter must not read as a clean product) ----------
 // The category every counter must be filed under, written by category here and by name in the meter.
 const EXPECT_CATEGORY = Object.fromEntries(Object.entries({
@@ -479,7 +476,6 @@ void test('meter self-test: the contract byte table is the one in PLAN 5.0', () 
   assert.deepEqual({ ...BYTES }, { array: 64, object: 48, closure: 48, string: 48, typed: 96, iterator: 48, gradient: 48, promise: 96, collection: 200, rect: 64, boxed: 16, dom: 48, state: 0 });
   assert.ok(Object.isFrozen(BYTES));
 });
-
 // ---------- S-K: the scanner itself ----------
 const scan = (body, extra = {}, names = ['f']) => scanFrameAllocations({ files: { 'x.js': `function f() {\n${body}\n}\n${extra.after ?? ''}` }, roots: [{ file: 'x.js', names, helperCalls: extra.helperCalls }] });
 const kinds = (body, extra) => scan(body, extra).findings.map(f => f.kind);
@@ -551,14 +547,12 @@ void test('lint self-test: keys count per function and kind, lines are 1-based, 
   assert.equal(bytesOfKind('Call:map'), BYTES.array);
   assert.equal(bytesOfKind('Call:createLinearGradient'), BYTES.gradient);
 });
-
 // ---------- S-S: the same frame and hit with the eye reading sight entities (#610) ----------
 behavior('sight entities: steady frame, projection, cue', async (meter, t) => { for (const [name, measured] of Object.entries(await measureSight(meter, mount, t, { instrument, warm, frameOf }))) ratchet(`S-S.${name}`, measured, { zero: false, bytes: name === 'dispatch' ? CUE_BYTES : STEADY_BYTES }); });
-
 // ---------- S-L: the frame path as it is on main ----------
 const ROOTS = [
   { file: 'odin-eye.js', names: ['frame', 'theme', 'paintButton', 'applyMask', 'setMask', 'syncDamageWindow', 'drawUnder', 'shardPath', 'battleView', 'marker', 'blob', 'hero', 'unavailable', 'drawOver', 'drawFlyers', 'captureText', 'beamIntensity', 'revealRadius', 'progress', 'shardTime', 'image', 'presentSkills'] },
-  { file: 'odin-eye-damage.js', names: ['projectDamage', 'projectPoint', 'point', 'damageMask', 'syncSight', 'sightEntity', 'answerSight', 'holdOf', 'keepDamage'] },
+  { file: 'odin-eye-damage.js', names: ['projectDamage', 'projectPoint', 'point', 'damageMask', 'syncSight', 'sightEntity', 'answerSight', 'holdOf', 'keepDamage', 'trackDamage', 'keepAt', 'liveCellOf', 'recordOf', 'actorInto', 'readCell', 'positionOf'] },
   { file: 'odin-eye-text.js', names: ['grab'] },
   { file: 'odin-eye-post.js', names: ['postFrame'] },
   { file: 'odin-combat-view.mjs', names: ['draw', 'paintHero', 'syncIdentity', 'imageFor'] },
@@ -566,8 +560,9 @@ const ROOTS = [
   { file: 'odin-combat-scene.mjs', names: ['sampleOdinScene', 'monsterFrame'] },
   { file: 'odin-ground.js', names: ['draw', 'build', 'project', 'paintRange', 'fill'] },
   { file: 'odin-a0-combat.mjs', names: ['draw'] }, { file: 'odin-entities.js', names: ['values', 'rowOf', 'expire', 'step', 'frameAll', 'frame', 'actionName'] }, // PR #618: + the store's frame
-  { file: 'damage-fx-view.mjs', names: ['render', 'anchorOf', 'measureDirty', 'schedule', 'sizeBox'] },
-  { file: 'damage-fx.mjs', names: ['damageFx', 'damageFxScreenOffset'] },
+  { file: 'damage-fx-view.mjs', names: ['render', 'measureDirty', 'schedule', 'sizeBox'] },
+  { file: 'damage-fx-gl.mjs', names: ['render', 'place', 'projected', 'discard', 'unwatch'] }, // Q3: the eye's numbers (the view's anchorOf is now the number's hold: projected, or the eye's trackDamage)
+  { file: 'damage-fx.mjs', names: ['damageFx', 'damageFxMotion', 'damageFxScreenOffset'] },
   { file: 'odin-fx-engine.mjs', names: ['update', 'draw', 'anchorOf', 'projectAt', 'inView', 'attach', 'strFrame', 'command', 'retire', 'release', 'resetInstance', 'evict', 'quad', 'mix', 'clamp', 'num'] },
   { file: 'odin-fx-engine.mjs', names: ['spriteFrame'], helperCalls: ['mix', 'clamp', 'num', 'quad'] }, // PLAN R4: numeric helper calls stand in for double boxing
   { file: 'odin-fx-gl.mjs', names: ['begin', 'draw', 'wipe'] },
@@ -583,7 +578,6 @@ void test('lint contract: the frame path allocates nothing outside the allowance
   const bytes = findings.filter(f => !ALLOW.has(f.key)).reduce((sum, f) => sum + f.bytes, 0);
   ratchet('S-L', { counts: groups, bytes });
 });
-
 // ---------- increase ledger (R2): a justified rise needs a recorded reason ----------
 const REASON = 'cast bar and shout text are new per-frame drawing, PR #4242';
 const clone = value => JSON.parse(JSON.stringify(value));
