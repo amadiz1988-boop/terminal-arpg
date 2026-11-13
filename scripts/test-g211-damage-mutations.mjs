@@ -86,11 +86,11 @@ const cases = [
   ['r3-own-writes-delivered-browser', 'damage-fx-view.mjs', 'browser', 'if (live.length) containers.forEach(dropOwnWrites);', ''],
   ['r3-no-feature-detect', 'damage-fx-view.mjs', 'view', "if (typeof Observer !== 'function') return null;", ''],
   // R4 M02: the view side of retention, back to hiding once the entity left the live list.
-  // Q3: the eye's anchor moved with its numbers to damage-fx-gl.mjs (same three statements).
-  ['m02-view-drops-hold', 'damage-fx-gl.mjs', 'eye', ' ?? (item.held ? follow(item.held) : null)', ''],
-  ['m02-view-never-records', 'damage-fx-gl.mjs', 'eye', 'if (anchor?.held) item.held = anchor.held;', ''],
-  ['m02-no-record-at-cue', 'damage-fx-gl.mjs', 'eye', "    anchorOf(item); // records the entity's place now, before any frame", ''],
-  ['m02-real-page-wrapper', 'damage-fx-gl.mjs', 'browser', ' ?? (item.held ? follow(item.held) : null)', ''],
+  // Q3: the eye's anchor moved with its numbers to damage-fx-gl.mjs; R5: it is the number's one hold (made at add, handed to track every frame).
+  ['m02-view-drops-hold', 'damage-fx-gl.mjs', 'eye', 'follow(item.effect.entity, item.hold) : null;', 'follow(item.effect.entity, { x: 0, y: 0, map: null, known: false }) : null;'],
+  ['m02-view-never-records', 'damage-fx-gl.mjs', 'eye', 'hold: { x: 0, y: 0, map: null, known: false }, own: null', 'hold: Object.freeze({ x: 0, y: 0, map: null, known: false }), own: null'],
+  ['m02-no-record-at-cue', 'damage-fx-gl.mjs', 'eye', "    follow(effect.entity, item.hold); // records the entity's place now, before any frame: a killing blow's entity can be gone by then", ''],
+  ['m02-real-page-wrapper', 'damage-fx-gl.mjs', 'browser', 'follow(item.effect.entity, item.hold) : null;', 'follow(item.effect.entity, { x: 0, y: 0, map: null, known: false }) : null;'],
   // R4 M03: back to the ENEMY class replacing the motion, then each branch of the else-if chain the bit selects.
   ['m03-enemy-replaces-motion', 'damage-fx.mjs', 'fx', "const title = type === 'combo' || type === 'blueCombo';", "const title = !enemy && (type === 'combo' || type === 'blueCombo');"],
   ['m03-enemy-replaces-motion-from-cue', 'damage-fx.mjs', 'view', "cue.blue ? 'blueCombo' : 'damage'", "cue.blue && !enemy ? 'blueCombo' : 'damage'"],

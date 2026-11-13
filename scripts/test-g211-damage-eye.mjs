@@ -242,8 +242,10 @@ test('trackDamage places what projectDamage places for self, monster and player;
   const hold = HOLD();
   eye.trackDamage(20, hold);
   assert.deepEqual(hold, { x: 105, y: 104, map: p.live.map, known: true });
+  p.tracks.set('self', { x: 101, y: 102 }); // x != y: the axes cannot swap unseen
   const self = HOLD(); eye.trackDamage(10, self);
-  assert.deepEqual(self, { x: 101, y: 101, map: p.live.map, known: true }, 'the player is the player\'s own place');
+  assert.deepEqual(self, { x: 101, y: 102, map: p.live.map, known: true }, 'the player is the player\'s own place');
+  p.tracks.set('self', { x: 101, y: 101 });
   // No hold, or one that cannot be written: nothing is placed, nothing written, nothing thrown.
   for (const bad of [undefined, null, 0, 1, '', 'hold', true, false, NaN, Symbol('h'), () => ({}), Object.freeze(HOLD()), Object.freeze({ x: 1, y: 2, map: p.live.map, known: true })]) {
     let got;
@@ -273,10 +275,10 @@ test('trackDamage places what projectDamage places for self, monster and player;
   assert.equal(q.eye.trackDamage(20, HOLD()), null); assert.ok(q.eye.trackDamage(10, HOLD()));
   // The player's place: its own tracked cell first, the live list's only when it has none (null or undefined alike).
   for (const none of [null, undefined]) {
-    const r = page({ position: key => key === 'self' ? none : p.tracks.get(key) ?? null }); r.eye.open(false); r.step();
+    const r = page({ position: key => key === 'self' ? none : p.tracks.get(key) ?? null }); r.live.playerY = 102; r.eye.open(false); r.step();
     assert.deepEqual(answer(r.eye.trackDamage(10, HOLD())), answer(r.eye.projectDamage(10, [0, 0, 0])), `self from the live list (${none})`);
     const h = HOLD(); r.eye.trackDamage(10, h);
-    assert.deepEqual([h.x, h.y], [100, 100], `the live list's player cell (${none})`);
+    assert.deepEqual([h.x, h.y], [100, 102], `the live list's player cell (${none})`);
     r.eye.destroy();
   }
   // No live list: nothing is placed and a kept place is not drawn (there is no camera to draw it through).

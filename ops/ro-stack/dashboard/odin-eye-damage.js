@@ -181,8 +181,8 @@
     // reused object (answerSight), so read it before the next call. A frame of a closed eye asks nothing.
     function keepAt(hold, x, y, map) { hold.x = x; hold.y = y; hold.map = map; hold.known = true; }
     function liveCellOf(live, id) {
-      const mine = safe(source.selfId);
-      if (finite(mine) && Number(mine) === id) return selfCell;
+      const me = safe(source.selfId);
+      if (finite(me) && id === Number(me)) return selfCell;
       if (safe(source.observed) === false) return null;
       const monster = recordOf(live.monsters, id);
       if (monster) return actorInto('monster', monster, id);
@@ -193,11 +193,11 @@
       if (!(st.opened && visible() && st.field)) return null;
       if (hold === null || typeof hold !== 'object' || Object.isFrozen(hold)) return null;
       syncSight();
-      const live = safe(source.live), own = positionOf('self'), fromLive = own === null || own === undefined;
-      const liveSelf = !!live && readCell(selfCell, fromLive ? live.playerX : own.x, fromLive ? live.playerY : own.y);
+      const live = safe(source.live), own = positionOf('self'), tracked = own !== null && own !== undefined;
+      const liveSelf = !!live && (tracked ? readCell(selfCell, own.x, own.y) : readCell(selfCell, live.playerX, live.playerY));
       const id = finite(target) ? Number(target) : NaN;
       if (id >= 1 && Number.isSafeInteger(id)) {
-        const seen = sightSelf ? sightEntity(id) : null;
+        const seen = sightSelf && sightEntity(id);
         if (seen) keepAt(hold, seen.x, seen.y, sightMapName);
         else if (liveSelf) {
           const cell = liveCellOf(live, id);
