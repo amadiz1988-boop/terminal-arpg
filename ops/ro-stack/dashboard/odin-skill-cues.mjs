@@ -270,7 +270,7 @@ const C_MULTIHIT_DELAY = 200;
 //   Entity.js:1728 spamSkillDamage     tick, once, hitCount = pkt.count
 //   Entity.js:1733 spamSkillRelease    tick                (srcEntity && dstEntity && action != SPLASH, :1731)
 //   Entity.js:1734 spamSkill           tick + pkt.attackMT (same condition; attackMT capped to 1..9999 at :1569-1570)
-const PACKET_TIMING = Object.freeze({ __proto__: null,
+const PACKET_TIMING = Object.freeze({
   beforeHitEffectId: 'beforeHit', beforeHitEffectIdOnCaster: 'beforeHit',
   damageEffectIdOnCaster: 'damage', damageEffectIdOnTarget: 'damage',
   releaseEffectId: 'release', effectId: 'skill', effectIdOnCaster: 'skill' });

@@ -488,16 +488,16 @@
     function setSkillPacket(fn) { skillPacket = typeof fn === 'function' ? fn : null; }
     function playSkillPacket(cue) {
       const packet = cue.facts, id = cue.eventId, key = id + '|pk';
-      if (!enabled() || !packet || !(packet.skl > 0) || skillPacket === null || id === undefined || id === null || events.has(key)) return;
+      if (!enabled() || !packet || !(packet.skl > 0) || skillPacket === null || id == null || events.has(key)) return;
       const list = skillPacket(packet, inSight, random);
-      if (list === null || list === undefined) return; // The table is not loaded yet: the packet is not remembered.
+      if (list == null) return; // The table is not loaded yet: the packet is not remembered.
       remember(events, key);
       const at = Number.isFinite(cue.t) ? cue.t : now(), mine = packet.s === selfId() || packet.t === selfId();
       for (const item of list) for (let k = 0; k < item.count; k++) spawn(item.effectId, item.actor, at + item.at + item.step * k, mine);
     }
     function onCue(cue) {
       const f = cue?.facts;
-      if (cue?.kind === 'motion') { playSkillPacket(cue); return; }
+      if (cue?.kind === 'motion') playSkillPacket(cue);
       if (!enabled() || cue.kind !== 'hit' || !f || !(cue.damage > 0)) return;
       if (f.skl > 0) { playSkillHit(cue, f); return; }
       if (f.tk !== 'mob') return;
