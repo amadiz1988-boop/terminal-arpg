@@ -284,77 +284,91 @@ const row = line => { console.log(line); if (resultsFile) appendFileSync(results
 // No equivalent exclusions: M70's public-DOM refutation found a counterexample to removing the tab guard; it is killed above.
 
 const only = process.env.Q4_MUTANT_ONLY ? new RegExp(process.env.Q4_MUTANT_ONLY) : null;
-// Bounded two-worker queue: the complete file fits a verification segment without imposing a whole-table timeout.
-test('Q4 complete mutation table (at most two children)', { concurrency: 2 }, async t => {
-  await Promise.all(cases.filter(item => !only || only.test(item.name)).map(item => {
-  // A slow machine stretches one mutant, not the file: 150 s is well above a healthy run (about 25 s for the longest page case).
-  return t.test(item.name + ' is killed from a public entry', { timeout: 180_000 }, async () => {
-    const target = fileURLToPath(new URL('../' + item.file, import.meta.url));
-    const mutation = { href: new URL('../' + item.file, import.meta.url).href, target: target.toLowerCase(), edits: item.edits };
-    const hook = `import {registerHooks, syncBuiltinESMExports} from 'node:module';
-      import fs from 'node:fs';
-      const m = ${JSON.stringify(mutation)};
-      const mutate = source => {
-        const text = source.replace(/\\r\\n/g, '\\n');
-        let out = text;
-        for (const [from, to] of m.edits) {
-          if (out.split(from).length !== 2) throw Error('mutation anchor drift: ' + from.slice(0, 60));
-          out = out.replace(from, () => to);
-        }
-        console.log('MUTANT_APPLIED ${item.name}');
-        return out;
-      };
-      registerHooks({load(url, context, next) {
-        const loaded = next(url, context);
-        return url.split('?')[0] === m.href ? {...loaded, source: mutate(String(loaded.source))} : loaded;
-      }});
-      const same = file => (file instanceof URL ? file.pathname.replace(/^\\/([A-Za-z]:)/, '$1') : String(file)).replaceAll('/', '\\\\').toLowerCase() === m.target;
-      const read = fs.readFileSync;
-      fs.readFileSync = function (file, ...rest) {
-        const out = read.call(this, file, ...rest);
-        return same(file) && typeof out === 'string' ? mutate(out) : out;
-      };
-      // The shipped-page fixture serves dashboard files through fs/promises readFile (world-tree-browser-fixture.mjs).
-      const readAsync = fs.promises.readFile;
-      fs.promises.readFile = async function (file, ...rest) {
-        const out = await readAsync.call(this, file, ...rest);
-        if (!same(file)) return out;
-        return typeof out === 'string' ? mutate(out) : Buffer.from(mutate(out.toString('utf8')));
-      };
-      syncBuiltinESMExports();`;
-    const args = ['--max-old-space-size=1024', '--import', 'data:text/javascript,' + encodeURIComponent(hook), '--test', '--test-timeout=120000'];
-    if (item.pattern) args.push('--test-name-pattern', item.pattern);
-    args.push(fileURLToPath(new URL(item.test ?? NODE, import.meta.url)));
-    const began = Date.now();
-    const env = { ...process.env, NODE_OPTIONS: '--max-old-space-size=1024' };
-    delete env.NODE_TEST_CONTEXT;
-    const child = spawn(process.execPath, args, { windowsHide: true, env });
-    let output = '', stopped = null;
-    child.stdout.on('data', chunk => { output += chunk; });
-    child.stderr.on('data', chunk => { output += chunk; });
-    const stop = reason => { stopped ??= reason; child.kill(); };
-    const watch = watchMemory(child, stop), timer = setTimeout(() => stop('TIMEOUT'), 150_000);
-    const [status, signal] = await new Promise(resolve => child.on('close', (code, sig) => resolve([code, sig])));
-    clearTimeout(timer); watch.stop();
-    if (process.env.Q4_MUTANT_LOG_DIR) {
-      mkdirSync(process.env.Q4_MUTANT_LOG_DIR, { recursive: true });
-      writeFileSync(join(process.env.Q4_MUTANT_LOG_DIR, item.name + '.log'), output);
-    }
-    // A framework timeout/crashed browser is not evidence that an assertion killed a mutant.
-    const timedOut = stopped === 'TIMEOUT' || /test timed out after|testTimeoutFailure|ERR_TEST_TIMEOUT/.test(output);
-    const environmentFailed = /heap out of memory|Target page, context or browser has been closed|[Bb]rowser has (?:been closed|disconnected)|\b(?:ENOMEM|EMFILE)\b/.test(output);
-    const applied = output.includes('MUTANT_APPLIED ' + item.name);
-    // A test failure exits 1; anything else (a signal, a crash code, a watchdog stop) says nothing about the mutant.
-    const invalid = !timedOut && (environmentFailed || stopped !== null || signal !== null || (status !== 0 && status !== 1));
-    // Killed: a test of the file failed. A file that did not load (a mutant that is not JavaScript, or a drifted anchor) fails as one
-    // test named after the file; only a plain script (item.script, no test() inside) may fail that way, with an assertion.
-    const failures = Number(/^ℹ fail (\d+)$/m.exec(output)?.[1] ?? 0), ran = Number(/^ℹ tests (\d+)$/m.exec(output)?.[1] ?? 0);
-    const fileLevel = new RegExp(`^✖ .*${(item.test ?? NODE).slice(2).replaceAll('.', '\\.')} \\(`, 'm').test(output);
-    const broken = /mutation anchor drift/.test(output) || (fileLevel && !(item.script && /AssertionError/.test(output)));
-    const killed = stopped === null && !invalid && status === 1 && applied && failures > 0 && ran > 0 && !broken;
-    const verdict = timedOut ? 'TIMEOUT' : invalid ? 'INVALID' : killed ? 'KILLED' : broken ? 'TOOL_ERROR' : 'NOT_KILLED';
-    row(`${verdict}\t${item.name}\t${item.file}\trc=${status}\tsignal=${signal}\tapplied=${applied}\tfail=${failures}/${ran}\t${Date.now() - began}ms\tpeakMB=${Math.round(watch.peak() / 2 ** 20)}${stopped ? '\t' + stopped : ''}`);
-    assert.equal(verdict, 'KILLED', `${item.name}: ${verdict}\n${output.slice(-1500)}`);
+// One top-level test per mutant: a mutant's own timeout (180 s) covers that mutant alone, never the whole table (R4: the single
+// 'complete table' test hit the runner's 120 s limit on CI and cancelled 158 sub-tests). A pool of two children starts them in
+// table order in the background; each test only awaits the verdict of its own mutant.
+async function runCase(item) {
+  const target = fileURLToPath(new URL('../' + item.file, import.meta.url));
+  const mutation = { href: new URL('../' + item.file, import.meta.url).href, target: target.toLowerCase(), edits: item.edits };
+  const hook = `import {registerHooks, syncBuiltinESMExports} from 'node:module';
+    import fs from 'node:fs';
+    const m = ${JSON.stringify(mutation)};
+    const mutate = source => {
+      const text = source.replace(/\\r\\n/g, '\\n');
+      let out = text;
+      for (const [from, to] of m.edits) {
+        if (out.split(from).length !== 2) throw Error('mutation anchor drift: ' + from.slice(0, 60));
+        out = out.replace(from, () => to);
+      }
+      console.log('MUTANT_APPLIED ${item.name}');
+      return out;
+    };
+    registerHooks({load(url, context, next) {
+      const loaded = next(url, context);
+      return url.split('?')[0] === m.href ? {...loaded, source: mutate(String(loaded.source))} : loaded;
+    }});
+    const same = file => (file instanceof URL ? file.pathname.replace(/^\\/([A-Za-z]:)/, '$1') : String(file)).replaceAll('/', '\\\\').toLowerCase() === m.target;
+    const read = fs.readFileSync;
+    fs.readFileSync = function (file, ...rest) {
+      const out = read.call(this, file, ...rest);
+      return same(file) && typeof out === 'string' ? mutate(out) : out;
+    };
+    // The shipped-page fixture serves dashboard files through fs/promises readFile (world-tree-browser-fixture.mjs).
+    const readAsync = fs.promises.readFile;
+    fs.promises.readFile = async function (file, ...rest) {
+      const out = await readAsync.call(this, file, ...rest);
+      if (!same(file)) return out;
+      return typeof out === 'string' ? mutate(out) : Buffer.from(mutate(out.toString('utf8')));
+    };
+    syncBuiltinESMExports();`;
+  const args = ['--max-old-space-size=1024', '--import', 'data:text/javascript,' + encodeURIComponent(hook), '--test', '--test-timeout=120000'];
+  if (item.pattern) args.push('--test-name-pattern', item.pattern);
+  args.push(fileURLToPath(new URL(item.test ?? NODE, import.meta.url)));
+  const began = Date.now();
+  const env = { ...process.env, NODE_OPTIONS: '--max-old-space-size=1024' };
+  delete env.NODE_TEST_CONTEXT;
+  const child = spawn(process.execPath, args, { windowsHide: true, env });
+  let output = '', stopped = null;
+  child.stdout.on('data', chunk => { output += chunk; });
+  child.stderr.on('data', chunk => { output += chunk; });
+  const stop = reason => { stopped ??= reason; child.kill(); };
+  const watch = watchMemory(child, stop), timer = setTimeout(() => stop('TIMEOUT'), 150_000);
+  const [status, signal] = await new Promise(resolve => child.on('close', (code, sig) => resolve([code, sig])));
+  clearTimeout(timer); watch.stop();
+  if (process.env.Q4_MUTANT_LOG_DIR) {
+    mkdirSync(process.env.Q4_MUTANT_LOG_DIR, { recursive: true });
+    writeFileSync(join(process.env.Q4_MUTANT_LOG_DIR, item.name + '.log'), output);
+  }
+  // A framework timeout/crashed browser is not evidence that an assertion killed a mutant.
+  const timedOut = stopped === 'TIMEOUT' || /test timed out after|testTimeoutFailure|ERR_TEST_TIMEOUT/.test(output);
+  const environmentFailed = /heap out of memory|Target page, context or browser has been closed|[Bb]rowser has (?:been closed|disconnected)|\b(?:ENOMEM|EMFILE)\b/.test(output);
+  const applied = output.includes('MUTANT_APPLIED ' + item.name);
+  // A test failure exits 1; anything else (a signal, a crash code, a watchdog stop) says nothing about the mutant.
+  const invalid = !timedOut && (environmentFailed || stopped !== null || signal !== null || (status !== 0 && status !== 1));
+  // Killed: a test of the file failed. A file that did not load (a mutant that is not JavaScript, or a drifted anchor) fails as one
+  // test named after the file; only a plain script (item.script, no test() inside) may fail that way, with an assertion.
+  const failures = Number(/^ℹ fail (\d+)$/m.exec(output)?.[1] ?? 0), ran = Number(/^ℹ tests (\d+)$/m.exec(output)?.[1] ?? 0);
+  const fileLevel = new RegExp(`^✖ .*${(item.test ?? NODE).slice(2).replaceAll('.', '\\.')} \\(`, 'm').test(output);
+  const broken = /mutation anchor drift/.test(output) || (fileLevel && !(item.script && /AssertionError/.test(output)));
+  const killed = stopped === null && !invalid && status === 1 && applied && failures > 0 && ran > 0 && !broken;
+  const verdict = timedOut ? 'TIMEOUT' : invalid ? 'INVALID' : killed ? 'KILLED' : broken ? 'TOOL_ERROR' : 'NOT_KILLED';
+  row(`${verdict}\t${item.name}\t${item.file}\trc=${status}\tsignal=${signal}\tapplied=${applied}\tfail=${failures}/${ran}\t${Date.now() - began}ms\tpeakMB=${Math.round(watch.peak() / 2 ** 20)}${stopped ? '\t' + stopped : ''}`);
+  return { verdict, tail: output.slice(-1500) };
+}
+
+const selected = cases.filter(item => !only || only.test(item.name));
+let nextCase = 0;
+const verdicts = selected.map(() => Promise.withResolvers());
+async function worker() {
+  while (nextCase < selected.length) {
+    const index = nextCase++;
+    try { verdicts[index].resolve(await runCase(selected[index])); } catch (error) { verdicts[index].reject(error); }
+  }
+}
+if (selected.length) { void worker(); void worker(); }
+for (const [index, item] of selected.entries()) {
+  test(item.name + ' is killed from a public entry', { timeout: 180_000 }, async () => {
+    const { verdict, tail } = await verdicts[index].promise;
+    assert.equal(verdict, 'KILLED', `${item.name}: ${verdict}\n${tail}`);
   });
-  }));
-});
+}
