@@ -296,7 +296,7 @@ archive/G8L-236-production-payload/public/ro/data/rainbow-item-drops.json.gz -te
 docs/g211/native-contract/* -text
 
 # Pinned RBL source fixtures are data: preserve original CP949 bytes and CRLF.
-scripts/fixtures/rbl-fx-b6ee6af5/*.js -text whitespace=cr-at-eol
+scripts/fixtures/rbl-fx-00018f7/*.js -text whitespace=cr-at-eol
 # G8L-211 P1: pinned roBrowserLegacy 00018f7 entity sources (SOURCE.json pins every blob, three are CRLF upstream).
 scripts/fixtures/rbl-entity-00018f7/**/*.js -text whitespace=cr-at-eol
 scripts/fixtures/rbl-entity-00018f7/SOURCE.json text eol=lf
@@ -308,7 +308,7 @@ public/ro/client/damage/manifest.json text eol=lf
 public/ro/client/damage/provenance.json text eol=lf
 scripts/fixtures/odin-fx-mob-skills.json text eol=lf
 scripts/fixtures/odin-fx-scope.json text eol=lf
-scripts/fixtures/rbl-fx-b6ee6af5/SOURCE.json text eol=lf
+scripts/fixtures/rbl-fx-00018f7/SOURCE.json text eol=lf
 ops/ro-stack/dashboard/effect-table.generated.mjs text eol=lf
 
 # Content-addressed classic script/CSS URLs must hash identical bytes on every checkout.

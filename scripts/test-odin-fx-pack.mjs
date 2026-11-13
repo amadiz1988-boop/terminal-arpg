@@ -74,7 +74,7 @@ void test('BMP matches RBL strict magenta boundary and TGA PNG retains alpha', a
 
 void test('five RBL effects preserve STR, 3D, CYLINDER, EF_HIT2 and percent-d assets', async () => {
   const t = table(), pack = await buildPack(t, client());
-  // Independent oracle: EffectTable.js lines 438,468,981,1394,7163 in b6ee6af5.
+  // Independent oracle: EffectTable.js lines 457,487,986,1448,7274 in 00018f7.
   const cases = [
     ['0', '3D', 'file', 'effect/pok3.tga', 'texture/effect/pok3.tga.png'],
     ['1', '2D', 'wav', 'effect/ef_hit2', 'wav/effect/ef_hit2.wav'],
@@ -118,7 +118,7 @@ void test('pack is byte-identical twice and missing paths are complete and sorte
 void test('closure retains approved scope, excludes unrelated effects and includes arrow SPR plus ACT', () => {
   const t = loadSelectedTable();
   assert.equal(t.scope.projectSkills, 348); assert.equal(t.scope.mobSkills, 286);
-  assert.equal(t.scope.skillEffectCount, 343); // S16-B adds 33, 200, 201, 202, 215, 426, 444 to odin-fx-scope.json
+  assert.equal(t.scope.skillEffectCount, 362); // S16-B adds 33, 200, 201, 202, 215, 426, 444; G3 adds 6, 34, 54-59, 61, 68, 158, 331, 371, 372, 454 to odin-fx-scope.json; pin 00018f7 adds 0, 26, 31, stonecurse_sound, ef_arrow_shower_target and drops ef_arrow_shower_projectile
   assert.ok(!Object.hasOwn(t.effects, 'ef_abc_abyss_dagger'));
   assert.ok(t.undefinedEffects.includes('srcAID'), 'measurement variable is not invented into an effect');
   const { requests } = collectRequests(t);
@@ -177,7 +177,7 @@ void test('public byte-exact metadata survives autocrlf checkout filters', { tim
   const paths = ['docs/project-control/odin-fx-v1-private-assets.json',
     'docs/project-control/odin-damage-v1-private-assets.json', 'public/ro/client/damage/provenance.json',
     'public/ro/client/damage/manifest.json', 'scripts/fixtures/odin-fx-mob-skills.json',
-    'scripts/fixtures/odin-fx-scope.json', 'scripts/fixtures/rbl-fx-b6ee6af5/SOURCE.json',
+    'scripts/fixtures/odin-fx-scope.json', 'scripts/fixtures/rbl-fx-00018f7/SOURCE.json',
     'ops/ro-stack/dashboard/effect-table.generated.mjs'];
   for (const path of paths) {
     const git = args => execFileSync('git', ['-C', root, ...args], { windowsHide: true, maxBuffer: 4 * 1024 * 1024 });

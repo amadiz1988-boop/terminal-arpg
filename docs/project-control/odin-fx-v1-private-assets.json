@@ -6,25 +6,31 @@
   "manifestSha256": "dfcbb9a05970b2591035491c1e6bb07a3cef5b9ff070e7dbe98ef5ef35a78538"
  },
  "rbl": {
-  "sha": "b6ee6af55cf9",
+  "sha": "00018f7458da",
   "blobs": {
-   "DB/Effects/EffectTable.js": "76c2ceaac667860e2d2c84b7d4df2dfba87d2a04",
-   "DB/Effects/EffectConst.js": "5ae6f6b57a6ad964d24237d20dc2ec6769ad166c",
-   "DB/Skills/SkillEffect.js": "dd199a4813d4d7edf5cb46bb42eecffbfd2ef30c",
-   "DB/Skills/SkillConst.js": "0b374afcf3098c88f39c4c0f3f9d52090c132f45",
-   "DB/Jobs/JobConst.js": "faf95d5f1f641f20ddabeb0a483a7bbafb69eabc",
-   "Renderer/Effects/Songs.js": "4242da0075fa6a9453c5a456f4dfc2bb8b5ac8db",
+   "DB/Effects/EffectTable.js": "09dda00611645ea9f4dd0f4e6aed6dd8cd1f93b1",
+   "DB/Effects/EffectConst.js": "8924339a79ca7df73570930d026ca7626a92d423",
+   "DB/Skills/SkillEffect.js": "3edbdeac00c8ed5d5c5d1643033e6fac3869877b",
+   "DB/Skills/SkillConst.js": "b9d685224c86f82838664cb930f0820028b404a0",
+   "DB/Jobs/JobConst.js": "2d1a885f6345ab428dbc763cdd48fecdd2d1887b",
+   "Renderer/Effects/Songs.js": "6addc3f0f3ee3f8228caf94831adfed20d12cd21",
    "Renderer/Effects/LPEffect.js": "501cbf7b0cd8af0ad2514e29f7acb1368678c108",
    "Renderer/Effects/SpiderWeb.js": "e76602276466a3503f7b91f2efe0dc28f925aed7",
    "Renderer/Effects/PropertyGround.js": "a58460dae632c9c8489377162efa2e99eccd0f75",
-   "Renderer/Effects/MagicRing.js": "3e37676b2577c6ad60e07b52417fb4ec4ebbcb6a"
+   "Renderer/Effects/MagicRing.js": "3e37676b2577c6ad60e07b52417fb4ec4ebbcb6a",
+   "DB/Effects/EndureEffect.js": "88bdc13ecb695010f5a64ea743c825292ce4f748",
+   "DB/Effects/SoulStrikeEffect.js": "12b5cd4fc7ea9bbaf89d7bc45af85096d8a86794",
+   "DB/Effects/ArrowShowerEffects.js": "0ab5cc355b7d670e920b880ae8b63cdc97923927",
+   "Renderer/Effects/EffectPrimSim.js": "8fc593b95d2152e6ff4ef91b64bc888bcfd45a01",
+   "Renderer/Effects/EndureSim.js": "845d78b5af306ef035383acbef09d5e328f5922b",
+   "Renderer/Effects/SoulStrikeSim.js": "40f46c825433a64bf76e57a60f006d87cee00ebf"
   }
  },
  "scope": {
   "projectSkills": 348,
   "mobSkills": 286,
-  "skillEffectCount": 343,
-  "evaluatedSkillEffectCount": 333,
+  "skillEffectCount": 362,
+  "evaluatedSkillEffectCount": 334,
   "extraEffects": [
    "0",
    "1",
@@ -32,7 +38,7 @@
    "ef_arrow_projectile"
   ]
  },
- "effectCount": 300,
+ "effectCount": 318,
  "undefinedEffects": [
   "172",
   "173",
@@ -79,10 +85,10 @@
   "ef_anklesnare",
   "srcAID"
  ],
- "requestedCount": 793,
- "fileCount": 789,
- "totalBytes": 64843917,
- "sourceBytes": 56094934,
+ "requestedCount": 847,
+ "fileCount": 843,
+ "totalBytes": 66866987,
+ "sourceBytes": 57488146,
  "missingCount": 4,
  "missing": [
   {
@@ -115,6 +121,41 @@
   }
  ],
  "functions": [
+  {
+   "ref": "11/0/track",
+   "kind": "inline",
+   "paths": []
+  },
+  {
+   "ref": "11/1/func",
+   "kind": "inline",
+   "paths": []
+  },
+  {
+   "ref": "15/0/func",
+   "kind": "inline",
+   "paths": []
+  },
+  {
+   "ref": "26/0/func",
+   "kind": "inline",
+   "paths": []
+  },
+  {
+   "ref": "27/0/func",
+   "kind": "inline",
+   "paths": []
+  },
+  {
+   "ref": "28/0/func",
+   "kind": "inline",
+   "paths": []
+  },
+  {
+   "ref": "31/0/func",
+   "kind": "inline",
+   "paths": []
+  },
   {
    "ref": "79/6/func",
    "kind": "inline",
@@ -377,6 +418,11 @@
    ]
   },
   {
+   "ref": "ef_arrow_projectile/0/duration",
+   "kind": "inline",
+   "paths": []
+  },
+  {
    "ref": "maximize_power_sounds/0/func",
    "kind": "inline",
    "paths": [
@@ -407,7 +453,15 @@
    "sourceSha256": "b47a538e6c148b1483c7a39e8c742d289b0f416ecb74ba32303421f657633312",
    "refs": [
     "ef_arrow_projectile/0",
-    "ef_arrow_shower_projectile/0"
+    "ef_arrow_shower_target/0",
+    "ef_arrow_shower_target/1",
+    "ef_arrow_shower_target/2",
+    "ef_arrow_shower_target/3",
+    "ef_arrow_shower_target/4",
+    "ef_arrow_shower_target/5",
+    "ef_arrow_shower_target/6",
+    "ef_arrow_shower_target/7",
+    "ef_arrow_shower_target/8"
    ]
   },
   {
@@ -420,7 +474,15 @@
    "sourceSha256": "e6accc0d4a0d2798009d7c55b785771e52d59608447a0bf9fe620e752d0882b9",
    "refs": [
     "ef_arrow_projectile/0",
-    "ef_arrow_shower_projectile/0"
+    "ef_arrow_shower_target/0",
+    "ef_arrow_shower_target/1",
+    "ef_arrow_shower_target/2",
+    "ef_arrow_shower_target/3",
+    "ef_arrow_shower_target/4",
+    "ef_arrow_shower_target/5",
+    "ef_arrow_shower_target/6",
+    "ef_arrow_shower_target/7",
+    "ef_arrow_shower_target/8"
    ]
   },
   {
@@ -522,7 +584,10 @@
    "sourceBytes": 484,
    "sourceSha256": "13d9315e3f5e6e85a7ccd2773e6f228144c4f7d6fac0f1849bdf052f683c981a",
    "refs": [
-    "24/0"
+    "24/0",
+    "24/1",
+    "24/2",
+    "24/3"
    ]
   },
   {
@@ -534,7 +599,10 @@
    "sourceBytes": 99360,
    "sourceSha256": "4111a88f518dcb537b9745d585894367e914bee09e442956a56aaf44622e573d",
    "refs": [
-    "24/0"
+    "24/0",
+    "24/1",
+    "24/2",
+    "24/3"
    ]
   },
   {
@@ -594,7 +662,6 @@
    "sourceBytes": 96,
    "sourceSha256": "b21273790389eb74c12a837c8e683b151fded518bd933042b3ef8e245db74326",
    "refs": [
-    "15/1",
     "216/0",
     "217/0"
    ]
@@ -608,7 +675,6 @@
    "sourceBytes": 17420,
    "sourceSha256": "fd487449104a2ccbb67eec300637e47920465397aad2b3c2e6aca80b8feaa5d2",
    "refs": [
-    "15/1",
     "216/0",
     "217/0"
    ]
@@ -1570,6 +1636,18 @@
    "height": 64
   },
   {
+   "path": "texture/effect/angel.str.json",
+   "bytes": 603300,
+   "sha256": "94c8b610c9285e6db675bba2fba9dc22e6af01a77ce51e5346c4fe339977c368",
+   "grf": "data0.grf",
+   "sourceGrfPath": "data/texture/effect/angel.str",
+   "sourceBytes": 106124,
+   "sourceSha256": "1480457644e2d4159cc1258eb05059b396ccf282c9d16c0a9576f675cbd4f96d",
+   "refs": [
+    "371/0"
+   ]
+  },
+  {
    "path": "texture/effect/angelus.str.json",
    "bytes": 451981,
    "sha256": "ea69bba5e0c1f1940b6a2147d57c7fca237fca9d600138d6500a69d8a4d48b74",
@@ -1580,6 +1658,20 @@
    "refs": [
     "41/0"
    ]
+  },
+  {
+   "path": "texture/effect/anglewing.bmp.png",
+   "bytes": 1668,
+   "sha256": "3192d5dfb75a4f611e6047ac25b100c88adc51409f5d2ce8b12a7feb3511d1b9",
+   "grf": "data0.grf",
+   "sourceGrfPath": "data/texture/effect/anglewing.bmp",
+   "sourceBytes": 30056,
+   "sourceSha256": "5e4bc621d4f61aac966d91476894f302073e33652c69e43fc262fe7e0a4f0e67",
+   "refs": [
+    "data/texture/effect/angel.str:STR"
+   ],
+   "width": 100,
+   "height": 100
   },
   {
    "path": "texture/effect/armor.bmp.png",
@@ -2850,6 +2942,242 @@
    ]
   },
   {
+   "path": "texture/effect/devil.bmp.png",
+   "bytes": 1565,
+   "sha256": "8c50e42d50dbfecb2fd977ab8c406845c10c06d33c83b7ff28cb814c2483152e",
+   "grf": "data0.grf",
+   "sourceGrfPath": "data/texture/effect/devil.bmp",
+   "sourceBytes": 6104,
+   "sourceSha256": "a03b4fd0dfa07002f2c739dbfeeb0cb9f284eb3a0317b146a2e12747efbb6f70",
+   "refs": [
+    "data/texture/effect/devil.str:STR"
+   ],
+   "width": 60,
+   "height": 100
+  },
+  {
+   "path": "texture/effect/devil.str.json",
+   "bytes": 194316,
+   "sha256": "0195398fb2195056f246af24a479b5f5e00e36114b0e0affe75c72f53904c9f5",
+   "grf": "data0.grf",
+   "sourceGrfPath": "data/texture/effect/devil.str",
+   "sourceBytes": 38188,
+   "sourceSha256": "6ff1493cd240072c018dd5728b8ef820d5ff312f9b12c6ede207ac7afa9201a2",
+   "refs": [
+    "372/0"
+   ]
+  },
+  {
+   "path": "texture/effect/devil_hand.bmp.png",
+   "bytes": 708,
+   "sha256": "68d6b54df6d1faaa09641ffba7d0384a48170ba8558c7328a0a2e475d05c42a0",
+   "grf": "data0.grf",
+   "sourceGrfPath": "data/texture/effect/devil_hand.bmp",
+   "sourceBytes": 2392,
+   "sourceSha256": "c0f7d8788ed9c769acbd2827bfbc639c4c5ad9845d4893b978605bd37e799d68",
+   "refs": [
+    "data/texture/effect/devil.str:STR"
+   ],
+   "width": 42,
+   "height": 52
+  },
+  {
+   "path": "texture/effect/devil_wing0000.bmp.png",
+   "bytes": 240,
+   "sha256": "248cb3eaaf722992b6990fb4cd2ecc552ea71ca8d87026f4f0a6a60993e0c60c",
+   "grf": "data0.grf",
+   "sourceGrfPath": "data/texture/effect/devil_wing0000.bmp",
+   "sourceBytes": 4172,
+   "sourceSha256": "6006301b3af7589a32b3da028296d6d38e0ce7f7070d876954d7afc0cdec3ccd",
+   "refs": [
+    "data/texture/effect/devil.str:STR"
+   ],
+   "width": 64,
+   "height": 64
+  },
+  {
+   "path": "texture/effect/devil_wing0001.bmp.png",
+   "bytes": 243,
+   "sha256": "56dce2c27facfd50b9bd870d59d2004ccd5033fff82ea4c3f1810a0ac1352030",
+   "grf": "data0.grf",
+   "sourceGrfPath": "data/texture/effect/devil_wing0001.bmp",
+   "sourceBytes": 4172,
+   "sourceSha256": "9c78bd71b178fefd0c4bd60752502288ad4d085dc5e0d6bc13f67c9fa0872bf0",
+   "refs": [
+    "data/texture/effect/devil.str:STR"
+   ],
+   "width": 64,
+   "height": 64
+  },
+  {
+   "path": "texture/effect/devil_wing0002.bmp.png",
+   "bytes": 267,
+   "sha256": "0f7ec22e9ccfb5d3f57d975fc94145881fadc4350c2840ac83b8d39b3e70c8ad",
+   "grf": "data0.grf",
+   "sourceGrfPath": "data/texture/effect/devil_wing0002.bmp",
+   "sourceBytes": 4172,
+   "sourceSha256": "21109bdc7d52def9022c36d7bea69897eac57ca5b4a1126873ebdc40af8b2875",
+   "refs": [
+    "data/texture/effect/devil.str:STR"
+   ],
+   "width": 64,
+   "height": 64
+  },
+  {
+   "path": "texture/effect/devil_wing0003.bmp.png",
+   "bytes": 220,
+   "sha256": "23f04c7ec5e52dca750c9ddcbcc7f17c2f98f9a715ccf9e8f2ebd280f1dc29c8",
+   "grf": "data0.grf",
+   "sourceGrfPath": "data/texture/effect/devil_wing0003.bmp",
+   "sourceBytes": 4172,
+   "sourceSha256": "bb5a2b6f2e38d7b5eb1e8ec62ab6135d8595028a2bf0a5efdbe203d85219af25",
+   "refs": [
+    "data/texture/effect/devil.str:STR"
+   ],
+   "width": 64,
+   "height": 64
+  },
+  {
+   "path": "texture/effect/devil_wing0004.bmp.png",
+   "bytes": 223,
+   "sha256": "6b28cd5cd8c9c104609e26df17925942714abf93f29a33864274b110f96d15fb",
+   "grf": "data0.grf",
+   "sourceGrfPath": "data/texture/effect/devil_wing0004.bmp",
+   "sourceBytes": 4172,
+   "sourceSha256": "9135163827b1c191c678a8923a44c143d575a93aa0d55916a0e2da93362bbf8d",
+   "refs": [
+    "data/texture/effect/devil.str:STR"
+   ],
+   "width": 64,
+   "height": 64
+  },
+  {
+   "path": "texture/effect/devil_wing0005.bmp.png",
+   "bytes": 212,
+   "sha256": "43288ca10f2f6d084d1354cbf0ce911b746ff2a3603b2e98cbdaf3c48e45f7af",
+   "grf": "data0.grf",
+   "sourceGrfPath": "data/texture/effect/devil_wing0005.bmp",
+   "sourceBytes": 4172,
+   "sourceSha256": "ab42eeb932a7ea38f77a6709718bb2adc9963dcf4ac7bed84ec9fcdccc61cf3a",
+   "refs": [
+    "data/texture/effect/devil.str:STR"
+   ],
+   "width": 64,
+   "height": 64
+  },
+  {
+   "path": "texture/effect/devil_wing0006.bmp.png",
+   "bytes": 189,
+   "sha256": "17a73ff557ed27bc99790522d05818d67b6d80d0fa2075fd3d374d5d69e8e074",
+   "grf": "data0.grf",
+   "sourceGrfPath": "data/texture/effect/devil_wing0006.bmp",
+   "sourceBytes": 4172,
+   "sourceSha256": "12053d5299500cbe932d1b9d12102157871431c1e1bec8857a22e9e2acfb09a9",
+   "refs": [
+    "data/texture/effect/devil.str:STR"
+   ],
+   "width": 64,
+   "height": 64
+  },
+  {
+   "path": "texture/effect/devil_wing0007.bmp.png",
+   "bytes": 236,
+   "sha256": "776fbee4bc193cd21266558ae662b7c6eec676a0f520c86f2795807fa2baac97",
+   "grf": "data0.grf",
+   "sourceGrfPath": "data/texture/effect/devil_wing0007.bmp",
+   "sourceBytes": 4172,
+   "sourceSha256": "63a9eea2cb30bdc2d6b984bdc12b3105e6555156ec40cae580e645813075e7ed",
+   "refs": [
+    "data/texture/effect/devil.str:STR"
+   ],
+   "width": 64,
+   "height": 64
+  },
+  {
+   "path": "texture/effect/devil_wing0008.bmp.png",
+   "bytes": 273,
+   "sha256": "81e27e6c479ce4fade4e862e5deb5ead4f3fefda46d4ea19276f494141672127",
+   "grf": "data0.grf",
+   "sourceGrfPath": "data/texture/effect/devil_wing0008.bmp",
+   "sourceBytes": 4172,
+   "sourceSha256": "ec0bf7b39b5fb00e8f7b4f05263713c13e1991cacbff3729bf9afa29ccf4afab",
+   "refs": [
+    "data/texture/effect/devil.str:STR"
+   ],
+   "width": 64,
+   "height": 64
+  },
+  {
+   "path": "texture/effect/devil_wing0009.bmp.png",
+   "bytes": 296,
+   "sha256": "45247aab1e78fba927f429d133ddf171526566f270c339aa26c721c757242c57",
+   "grf": "data0.grf",
+   "sourceGrfPath": "data/texture/effect/devil_wing0009.bmp",
+   "sourceBytes": 4172,
+   "sourceSha256": "b6026a834e8096619c50d7a104edb7d2ea8a9bf670416b6e53ba7901379b3a52",
+   "refs": [
+    "data/texture/effect/devil.str:STR"
+   ],
+   "width": 64,
+   "height": 64
+  },
+  {
+   "path": "texture/effect/devil_wing0010.bmp.png",
+   "bytes": 322,
+   "sha256": "a898dbfcfba8f06edc8c23ee67fe398c96f8f947c8840d13713377e2f315a162",
+   "grf": "data0.grf",
+   "sourceGrfPath": "data/texture/effect/devil_wing0010.bmp",
+   "sourceBytes": 4172,
+   "sourceSha256": "49f463ac225ae84437037453fd1815ef78c6d14fd92dc3b8111c74547bf45bc7",
+   "refs": [
+    "data/texture/effect/devil.str:STR"
+   ],
+   "width": 64,
+   "height": 64
+  },
+  {
+   "path": "texture/effect/devil_wing0011.bmp.png",
+   "bytes": 401,
+   "sha256": "3d70e837cd0c394c176b5a3bc5be9df59163fe0fb4c23d900bcf13be0d7fe00f",
+   "grf": "data0.grf",
+   "sourceGrfPath": "data/texture/effect/devil_wing0011.bmp",
+   "sourceBytes": 4176,
+   "sourceSha256": "121b76d0534628bd3e72d489e37937f529986ead91f9801d7ad991743bacb5e3",
+   "refs": [
+    "data/texture/effect/devil.str:STR"
+   ],
+   "width": 64,
+   "height": 64
+  },
+  {
+   "path": "texture/effect/devil_wing0012.bmp.png",
+   "bytes": 400,
+   "sha256": "78e73e07c6e097edb32f07eed7cb0d585dd93419c2619af70c72a81cacdb4d18",
+   "grf": "data0.grf",
+   "sourceGrfPath": "data/texture/effect/devil_wing0012.bmp",
+   "sourceBytes": 4176,
+   "sourceSha256": "707662e43457417d08594aba7118cbab3cc74811772a54edd3ec7268d66159eb",
+   "refs": [
+    "data/texture/effect/devil.str:STR"
+   ],
+   "width": 64,
+   "height": 64
+  },
+  {
+   "path": "texture/effect/devil_wing0013.bmp.png",
+   "bytes": 382,
+   "sha256": "70bc92b933c6571ff6de601177e26ac4ddb6e8963d790c260b4c100829e19b66",
+   "grf": "data0.grf",
+   "sourceGrfPath": "data/texture/effect/devil_wing0013.bmp",
+   "sourceBytes": 4176,
+   "sourceSha256": "1666ad930899ec7c13bf3df8fba3546846b563223c8993684b68d76b0f0e9011",
+   "refs": [
+    "data/texture/effect/devil.str:STR"
+   ],
+   "width": 64,
+   "height": 64
+  },
+  {
    "path": "texture/effect/devotion.bmp.png",
    "bytes": 1309,
    "sha256": "9f6701b5529eba01c20758fdc17a43dec557bd39812cfb1b6e8c16f38006605a",
@@ -3003,6 +3331,7 @@
     "data/texture/effect/crashearth.str:STR",
     "data/texture/effect/freeze.str:STR",
     "data/texture/effect/icy.str:STR",
+    "data/texture/effect/joblvup.str:STR",
     "data/texture/effect/lexaeterna.str:STR",
     "data/texture/effect/lord.str:STR",
     "data/texture/effect/maemor.str:STR",
@@ -3385,7 +3714,6 @@
    "sourceBytes": 15008,
    "sourceSha256": "a83c3683d00beac17dcaf6f4cb55a8becf5c5ee79509c5754766313244ce2ccc",
    "refs": [
-    "28/0",
     "619/0"
    ]
   },
@@ -3455,9 +3783,11 @@
     "data/texture/effect/enc_ice.str:STR",
     "data/texture/effect/holyhit.str:STR",
     "data/texture/effect/icy.str:STR",
+    "data/texture/effect/joblvup.str:STR",
     "data/texture/effect/jong_mini.str:STR",
     "data/texture/effect/lord.str:STR",
     "data/texture/effect/magnificat_min.str:STR",
+    "data/texture/effect/mvp.str:STR",
     "data/texture/effect/providence.str:STR",
     "data/texture/effect/sandman.str:STR",
     "data/texture/effect/slowp.str:STR",
@@ -3553,6 +3883,20 @@
    "height": 64
   },
   {
+   "path": "texture/effect/ghost01.bmp.png",
+   "bytes": 643,
+   "sha256": "24d00e4b197dfc08465824968d49a28489751a7ed6a2c575840a8ff2a99e3ea9",
+   "grf": "data0.grf",
+   "sourceGrfPath": "data/texture/effect/ghost01.bmp",
+   "sourceBytes": 1360,
+   "sourceSha256": "b75f70993009e261abd9fd43fffce12d076a9f3ba0a813e82e33112d7b552b07",
+   "refs": [
+    "data/texture/effect/devil.str:STR"
+   ],
+   "width": 32,
+   "height": 39
+  },
+  {
    "path": "texture/effect/ghost01_pix.bmp.png",
    "bytes": 801,
    "sha256": "b3d4c3d565a68ca00094342e54954e6bf91f8ca6042dfdbfef8ed373398256a4",
@@ -3568,6 +3912,20 @@
    "height": 64
   },
   {
+   "path": "texture/effect/ghost02.bmp.png",
+   "bytes": 601,
+   "sha256": "458b1465a9472399d6a51d57e33dd59b57a15e6d63aa62245cceeaa190d1827c",
+   "grf": "data0.grf",
+   "sourceGrfPath": "data/texture/effect/ghost02.bmp",
+   "sourceBytes": 1356,
+   "sourceSha256": "91a3a70dd40a2fd9bab05aeff961df0b9086c47894c2340b19a170c52b2f382b",
+   "refs": [
+    "data/texture/effect/devil.str:STR"
+   ],
+   "width": 32,
+   "height": 39
+  },
+  {
    "path": "texture/effect/ghost02_pix.bmp.png",
    "bytes": 760,
    "sha256": "366111f002859778f6e7ea93f602d54e057ef8b0c3029c48452e97aa9be2cdb8",
@@ -3581,6 +3939,20 @@
    ],
    "width": 64,
    "height": 64
+  },
+  {
+   "path": "texture/effect/ghost03.bmp.png",
+   "bytes": 837,
+   "sha256": "4417630d4875fae38b1544b8af5423fd66ad1721a86ec892d39b6a493e056aa3",
+   "grf": "data0.grf",
+   "sourceGrfPath": "data/texture/effect/ghost03.bmp",
+   "sourceBytes": 1864,
+   "sourceSha256": "2ab149ce6d2e6fd7b962b512854f3d69aa9e7a5782ab9ad7090cbe0418739710",
+   "refs": [
+    "data/texture/effect/devil.str:STR"
+   ],
+   "width": 36,
+   "height": 48
   },
   {
    "path": "texture/effect/ghost03_pix.bmp.png",
@@ -3816,7 +4188,6 @@
    "sourceBytes": 65580,
    "sourceSha256": "8756d0777dfec4722f4012a66552f1663d371b4e4ee481222c017e50bd58577a",
    "refs": [
-    "27/0/spawn/0",
     "74/0",
     "74/1",
     "74/2"
@@ -3923,6 +4294,94 @@
    ],
    "width": 103,
    "height": 103
+  },
+  {
+   "path": "texture/effect/igle_a.bmp.png",
+   "bytes": 2506,
+   "sha256": "e423315a3d5c7f8941c82477add8bf4abc420a1ecef015e41c5546460a3c5f19",
+   "grf": "data0.grf",
+   "sourceGrfPath": "data/texture/effect/igle_a.bmp",
+   "sourceBytes": 17460,
+   "sourceSha256": "33ce4d33d32f116af4b18302df461dc54383654a9618f52cef969976da7fde3a",
+   "refs": [
+    "data/texture/effect/joblvup.str:STR",
+    "data/texture/effect/mvp.str:STR"
+   ],
+   "width": 128,
+   "height": 128
+  },
+  {
+   "path": "texture/effect/igle_b.bmp.png",
+   "bytes": 6461,
+   "sha256": "346cd44ab14e59103867a0de4aa727416add824a615d0fa39c7d01a0893ac07d",
+   "grf": "data0.grf",
+   "sourceGrfPath": "data/texture/effect/igle_b.bmp",
+   "sourceBytes": 17460,
+   "sourceSha256": "acd7369644f69ce579d391f18837a36c1a31684633f764696d73ba4aad9fd499",
+   "refs": [
+    "data/texture/effect/mvp.str:STR"
+   ],
+   "width": 128,
+   "height": 128
+  },
+  {
+   "path": "texture/effect/igle_c.bmp.png",
+   "bytes": 9723,
+   "sha256": "a25bd9542129540593f1d3bc78e57a5ed37ce27d87e7ecf0175adf6c7eac94c4",
+   "grf": "data0.grf",
+   "sourceGrfPath": "data/texture/effect/igle_c.bmp",
+   "sourceBytes": 17460,
+   "sourceSha256": "fec9b1f90497681411bf2184c6e92393b3fdc88aa096104448db36da2d4be465",
+   "refs": [
+    "data/texture/effect/mvp.str:STR"
+   ],
+   "width": 128,
+   "height": 128
+  },
+  {
+   "path": "texture/effect/igle_d.bmp.png",
+   "bytes": 10205,
+   "sha256": "b22bfbe92501f8a8132c6d0756a4a2588282a062c312f1fee12105ee98755442",
+   "grf": "data0.grf",
+   "sourceGrfPath": "data/texture/effect/igle_d.bmp",
+   "sourceBytes": 17460,
+   "sourceSha256": "43b2ffcb9a5ad8a7dfc2fe6217e0b67326e08ca1974710ab749b455a3c5a4b8d",
+   "refs": [
+    "data/texture/effect/joblvup.str:STR",
+    "data/texture/effect/mvp.str:STR"
+   ],
+   "width": 128,
+   "height": 128
+  },
+  {
+   "path": "texture/effect/igle_e.bmp.png",
+   "bytes": 10160,
+   "sha256": "f69d66c49a088573e9bf5cfe9bc62596b0cc4eec96dc6610bc0d062430b8a035",
+   "grf": "data0.grf",
+   "sourceGrfPath": "data/texture/effect/igle_e.bmp",
+   "sourceBytes": 17460,
+   "sourceSha256": "0eeabe43d55beca82cad9eb6304b87cc69f74d20e89d6183f8d832e541b6875f",
+   "refs": [
+    "data/texture/effect/joblvup.str:STR",
+    "data/texture/effect/mvp.str:STR"
+   ],
+   "width": 128,
+   "height": 128
+  },
+  {
+   "path": "texture/effect/igle_f.bmp.png",
+   "bytes": 31697,
+   "sha256": "4d09b2e5746447fc8e92bc02fe250eb9d3e82b53475f71a57301c4468c6c452a",
+   "grf": "data0.grf",
+   "sourceGrfPath": "data/texture/effect/igle_f.bmp",
+   "sourceBytes": 49208,
+   "sourceSha256": "cf3bc45f8d6a84639ddd13e7ef1a11dcd1f5eeb197d8bef6828c9305725a7836",
+   "refs": [
+    "data/texture/effect/joblvup.str:STR",
+    "data/texture/effect/mvp.str:STR"
+   ],
+   "width": 128,
+   "height": 128
   },
   {
    "path": "texture/effect/impositio.str.json",
@@ -4742,6 +5201,32 @@
    ],
    "width": 128,
    "height": 128
+  },
+  {
+   "path": "texture/effect/job.bmp.png",
+   "bytes": 500,
+   "sha256": "b17437aee79382fa7d4cf3574c4f09320b71e9b98b1781dbb39e346ff52697e1",
+   "grf": "data0.grf",
+   "sourceGrfPath": "data/texture/effect/job.bmp",
+   "sourceBytes": 15596,
+   "sourceSha256": "3ccf5044478296b066fd672123539e19720eafdc5b7d5c80ec24b4bfd5036f7a",
+   "refs": [
+    "data/texture/effect/joblvup.str:STR"
+   ],
+   "width": 140,
+   "height": 37
+  },
+  {
+   "path": "texture/effect/joblvup.str.json",
+   "bytes": 169359,
+   "sha256": "ee13a20ca2d4e859bd076378708d394e50f90ac02da218643ef0384f9928e0d0",
+   "grf": "data0.grf",
+   "sourceGrfPath": "data/texture/effect/joblvup.str",
+   "sourceBytes": 32416,
+   "sourceSha256": "d0fafb49e3127500e0f6a9f64a30090888cd399f5e180aabc92ea0b227ce2e20",
+   "refs": [
+    "158/0"
+   ]
   },
   {
    "path": "texture/effect/jong0001.bmp.png",
@@ -5838,6 +6323,20 @@
    ]
   },
   {
+   "path": "texture/effect/lv.bmp.png",
+   "bytes": 385,
+   "sha256": "d34391f8e3f2306c94729a608fcf4a6d00c1cc70bcbe9e15d6b8af788c81cd63",
+   "grf": "data0.grf",
+   "sourceGrfPath": "data/texture/effect/lv.bmp",
+   "sourceBytes": 15596,
+   "sourceSha256": "d9060c28f764244609830dc38710e851a67072a511fc1fa8403d3a201f70b069",
+   "refs": [
+    "data/texture/effect/joblvup.str:STR"
+   ],
+   "width": 140,
+   "height": 37
+  },
+  {
    "path": "texture/effect/maemor.str.json",
    "bytes": 291254,
    "sha256": "25c3b77f3457634e8924ae302e6427c4cdaaf95c5f320348d89f625e3f62202a",
@@ -6304,6 +6803,32 @@
    "sourceSha256": "f134a635fd406b23a5764b8c4972656b0b3da6cd35bf60ab22000186bcaa0d31",
    "refs": [
     "92/0"
+   ]
+  },
+  {
+   "path": "texture/effect/mvp.bmp.png",
+   "bytes": 1429,
+   "sha256": "2a9565ea9939caa9ceda0aa894126b2c11b38a9e925d3a10c8073e1d63855348",
+   "grf": "data0.grf",
+   "sourceGrfPath": "data/texture/effect/mvp.bmp",
+   "sourceBytes": 23024,
+   "sourceSha256": "fc86b5c17ced0288d8ffa688738d863bead6b05f4e7ed77660bab6bd1b969e7b",
+   "refs": [
+    "data/texture/effect/mvp.str:STR"
+   ],
+   "width": 87,
+   "height": 87
+  },
+  {
+   "path": "texture/effect/mvp.str.json",
+   "bytes": 214107,
+   "sha256": "a16df526eedea65577c0b7feedcdedcf45ca28f219566eedde431ec4f44bb2da",
+   "grf": "data0.grf",
+   "sourceGrfPath": "data/texture/effect/mvp.str",
+   "sourceBytes": 39056,
+   "sourceSha256": "1d63f442abc6bee29874819b056171f63892df37930e7f87ec36e3b128ba937b",
+   "refs": [
+    "68/0"
    ]
   },
   {
@@ -6861,7 +7386,9 @@
    "refs": [
     "18/0",
     "20/0",
-    "21/0"
+    "21/0",
+    "331/0",
+    "61/2"
    ],
    "width": 64,
    "height": 64
@@ -6890,7 +7417,6 @@
    "sourceSha256": "1caab1bcfacc26e2fb0ccf7ead8b1e9a6ae140f739676d114ec3e9d8b912cec4",
    "refs": [
     "0/0",
-    "15/0",
     "253/3",
     "253/4",
     "253/5",
@@ -6917,7 +7443,23 @@
    "refs": [
     "data/texture/effect/cross.str:STR",
     "data/texture/effect/holyhit.str:STR",
-    "data/texture/effect/magnus.str:STR"
+    "data/texture/effect/joblvup.str:STR",
+    "data/texture/effect/magnus.str:STR",
+    "data/texture/effect/mvp.str:STR"
+   ],
+   "width": 128,
+   "height": 128
+  },
+  {
+   "path": "texture/effect/pokjuk_b.bmp.png",
+   "bytes": 11857,
+   "sha256": "13d562d22b63097aa9dd35e16bcfbe34bc9d83e5e3a3e72a8f8dc8302514fa87",
+   "grf": "data0.grf",
+   "sourceGrfPath": "data/texture/effect/pokjuk_b.bmp",
+   "sourceBytes": 17460,
+   "sourceSha256": "3020034b53f245c41a561c31b6aece281b90bbfa92b1b604913980d2bd926e42",
+   "refs": [
+    "data/texture/effect/joblvup.str:STR"
    ],
    "width": 128,
    "height": 128
@@ -6940,6 +7482,7 @@
     "data/texture/effect/firehit1.str:STR",
     "data/texture/effect/firehit2.str:STR",
     "data/texture/effect/firehit3.str:STR",
+    "data/texture/effect/mvp.str:STR",
     "data/texture/effect/poison.str:STR",
     "data/texture/effect/spearboomerang.str:STR",
     "data/texture/effect/windhit1.str:STR",
@@ -6960,6 +7503,8 @@
    "refs": [
     "data/texture/effect/concentration.str:STR",
     "data/texture/effect/deffender.str:STR",
+    "data/texture/effect/joblvup.str:STR",
+    "data/texture/effect/mvp.str:STR",
     "data/texture/effect/slowp.str:STR",
     "data/texture/effect/spearboomerang.str:STR",
     "data/texture/effect/sword.str:STR",
@@ -7432,6 +7977,7 @@
     "data/texture/effect/devotion.str:STR",
     "data/texture/effect/dragon_h.str:STR",
     "data/texture/effect/holyhit.str:STR",
+    "data/texture/effect/joblvup.str:STR",
     "data/texture/effect/kyrie.str:STR",
     "data/texture/effect/loud.str:STR",
     "data/texture/effect/resurrection_min.str:STR",
@@ -7455,7 +8001,8 @@
    "sourceBytes": 16428,
    "sourceSha256": "08ed2da259f4485416c08a7eb084c998c1705069671c7930b9f6bb40a7269784",
    "refs": [
-    "222/0"
+    "222/0",
+    "454/0"
    ],
    "width": 64,
    "height": 64
@@ -7474,6 +8021,15 @@
     "253/0",
     "253/1",
     "253/2",
+    "34/0",
+    "54/0",
+    "54/1",
+    "54/2",
+    "6/0",
+    "6/1",
+    "6/2",
+    "61/0",
+    "61/1",
     "ef_coldbolt/1"
    ],
    "width": 64,
@@ -7489,6 +8045,22 @@
    "sourceSha256": "a2c2de04abbf3007d53b49219aa4247e00861b1a7e6c316d5027c0a0f7bdad73",
    "refs": [
     "496_beforecast/0/func:FUNC"
+   ],
+   "width": 64,
+   "height": 64
+  },
+  {
+   "path": "texture/effect/ring_purple.tga.png",
+   "bytes": 8436,
+   "sha256": "a7ff2d49bb8a7ddd4ae1c099154f8641049524c487fece6d5f2eed34e963e19b",
+   "grf": "data0.grf",
+   "sourceGrfPath": "data/texture/effect/ring_purple.tga",
+   "sourceBytes": 16428,
+   "sourceSha256": "570046c6f86bbb68e4a0875d78cdc93995ba201df3ad56db5aeebfc6f9fa435e",
+   "refs": [
+    "59/0",
+    "59/1",
+    "59/2"
    ],
    "width": 64,
    "height": 64
@@ -7529,7 +8101,10 @@
     "226/9",
     "239/0/func:FUNC",
     "318/0",
-    "318/1"
+    "318/1",
+    "55/0",
+    "55/1",
+    "55/2"
    ],
    "width": 64,
    "height": 64
@@ -7553,7 +8128,11 @@
     "328/0",
     "328/1",
     "510/0",
-    "510/1"
+    "510/1",
+    "56/0",
+    "56/1",
+    "56/2",
+    "58/0"
    ],
    "width": 64,
    "height": 64
@@ -7569,10 +8148,14 @@
    "refs": [
     "12/0",
     "17/0",
+    "17/2",
     "241/0/func:FUNC",
     "252/0",
     "261/0",
-    "263/0"
+    "263/0",
+    "57/0",
+    "57/1",
+    "57/2"
    ],
    "width": 64,
    "height": 64
@@ -7591,6 +8174,20 @@
    ],
    "width": 128,
    "height": 128
+  },
+  {
+   "path": "texture/effect/rockon.bmp.png",
+   "bytes": 104,
+   "sha256": "5f24f2c27d4352e06c53b3c8722b15c1ca69d8a5b147ca41b803b4695ae8340a",
+   "grf": "data0.grf",
+   "sourceGrfPath": "data/texture/effect/rockon.bmp",
+   "sourceBytes": 3126,
+   "sourceSha256": "60e7f0a2a632d33ac42f96e2cbb78ec18117989a8de51fff03f5e2786a6d7341",
+   "refs": [
+    "data/texture/effect/joblvup.str:STR"
+   ],
+   "width": 32,
+   "height": 32
   },
   {
    "path": "texture/effect/round_kirakira.bmp.png",
@@ -8087,6 +8684,20 @@
    "refs": [
     "143/0"
    ]
+  },
+  {
+   "path": "texture/effect/spark01.bmp.png",
+   "bytes": 191,
+   "sha256": "278fc79c96ee9e721bb3635b9648cfeab9193fc0b8b0bcf86627b341ae011382",
+   "grf": "data0.grf",
+   "sourceGrfPath": "data/texture/effect/spark01.bmp",
+   "sourceBytes": 320,
+   "sourceSha256": "9788728e5f47ce2d140e63a46c169d17581edf4b78a144f350f8160abc26e8ab",
+   "refs": [
+    "data/texture/effect/devil.str:STR"
+   ],
+   "width": 11,
+   "height": 19
   },
   {
    "path": "texture/effect/spearboomerang.str.json",
@@ -9109,6 +9720,20 @@
    ]
   },
   {
+   "path": "texture/effect/up.bmp.png",
+   "bytes": 536,
+   "sha256": "51a9961e7b269ebff924dbfbc10ae3de3980cbf29909caa1f688895c8c230018",
+   "grf": "data0.grf",
+   "sourceGrfPath": "data/texture/effect/up.bmp",
+   "sourceBytes": 15596,
+   "sourceSha256": "7663ada3ec9ef6380e874130aa82d54b4a6907137ba34e3e8fac8de9a97077c3",
+   "refs": [
+    "data/texture/effect/joblvup.str:STR"
+   ],
+   "width": 140,
+   "height": 37
+  },
+  {
    "path": "texture/effect/venomdust.str.json",
    "bytes": 90795,
    "sha256": "dc9116781aaeeaafecac4ffbea7a7e6643c2e6795289e8a6e7518439e200bb6e",
@@ -9247,7 +9872,6 @@
    "sourceBytes": 20788,
    "sourceSha256": "2544ae0b17311b8b9a164c399115380549a12b6c5ab722d125c4734e1fcc1fe6",
    "refs": [
-    "29/1",
     "52/0"
    ]
   },
@@ -9260,7 +9884,6 @@
    "sourceBytes": 20788,
    "sourceSha256": "62e5ce1e6ba692a821bce5953d28ec206e3ae6cad0860850d7395481fa63a052",
    "refs": [
-    "29/1",
     "52/0"
    ]
   },
@@ -9273,9 +9896,64 @@
    "sourceBytes": 20788,
    "sourceSha256": "62e5ce1e6ba692a821bce5953d28ec206e3ae6cad0860850d7395481fa63a052",
    "refs": [
-    "29/1",
     "52/0"
    ]
+  },
+  {
+   "path": "texture/effect/wing000.bmp.png",
+   "bytes": 1281,
+   "sha256": "dbd86cb5d54406692b3752ed89dee8baad36f742bb84521d98c3017674e94461",
+   "grf": "data0.grf",
+   "sourceGrfPath": "data/texture/effect/wing000.bmp",
+   "sourceBytes": 18056,
+   "sourceSha256": "251a6512a2602cde6497a8d12fb2985d0c5f424f569c29826f9cc582f4d2fb46",
+   "refs": [
+    "data/texture/effect/angel.str:STR"
+   ],
+   "width": 100,
+   "height": 60
+  },
+  {
+   "path": "texture/effect/wing002.bmp.png",
+   "bytes": 1404,
+   "sha256": "a7fefb5eccaa40698899b54f16eac2c711e1bc834455e08da9359b546c36270e",
+   "grf": "data0.grf",
+   "sourceGrfPath": "data/texture/effect/wing002.bmp",
+   "sourceBytes": 21656,
+   "sourceSha256": "868a332f746c30f36bfdf4d3e9a8b64394fb15062f4e8a357cad05a0843794ee",
+   "refs": [
+    "data/texture/effect/angel.str:STR"
+   ],
+   "width": 80,
+   "height": 90
+  },
+  {
+   "path": "texture/effect/wing003.bmp.png",
+   "bytes": 1645,
+   "sha256": "4adff40418365c4a18bbca1f789a7a585831426e79c829d18fd1951612205f4b",
+   "grf": "data0.grf",
+   "sourceGrfPath": "data/texture/effect/wing003.bmp",
+   "sourceBytes": 24536,
+   "sourceSha256": "d247ff1fe9b94c7fbfa1f769c2b1cb8d5a5d69485d06b1627553edcfab42e43a",
+   "refs": [
+    "data/texture/effect/angel.str:STR"
+   ],
+   "width": 90,
+   "height": 90
+  },
+  {
+   "path": "texture/effect/wing004.bmp.png",
+   "bytes": 1624,
+   "sha256": "2d0835f267dea24f17c71bed3b1249842a55837b3ce6c8c1a309813df047e8f7",
+   "grf": "data0.grf",
+   "sourceGrfPath": "data/texture/effect/wing004.bmp",
+   "sourceBytes": 36056,
+   "sourceSha256": "dfc95f03798227f0a15ad5b625e89e0ffef5ddcab14bdba8cb2284ad081e9a72",
+   "refs": [
+    "data/texture/effect/angel.str:STR"
+   ],
+   "width": 120,
+   "height": 100
   },
   {
    "path": "texture/effect/wing1.bmp.png",
@@ -9342,6 +10020,7 @@
    "sourceBytes": 10676,
    "sourceSha256": "efe5ddd3bdcc87d629ef76ddf4ce150c469b751e882a3586557856c4a4e965df",
    "refs": [
+    "data/texture/effect/angel.str:STR",
     "data/texture/effect/angelus.str:STR"
    ],
    "width": 130,
@@ -9356,6 +10035,7 @@
    "sourceBytes": 5152,
    "sourceSha256": "382f64c1d2a24fa8098ea669444c08596c96b6eec297cc145568090e89495e39",
    "refs": [
+    "data/texture/effect/angel.str:STR",
     "data/texture/effect/angelus.str:STR"
    ],
    "width": 70,
@@ -9370,6 +10050,7 @@
    "sourceBytes": 5640,
    "sourceSha256": "df06020fa0782a19f94724bddfb93ab4b34f77be04b5d8ed2a46bb88a3b7d74a",
    "refs": [
+    "data/texture/effect/angel.str:STR",
     "data/texture/effect/angelus.str:STR"
    ],
    "width": 90,
@@ -9811,6 +10492,30 @@
    "height": 24
   },
   {
+   "path": "wav/_blind.wav",
+   "bytes": 26412,
+   "sha256": "7b672e474e8d6d88398d3c485d71679d8a9cd463dc1fe0bcedce875055e84f7e",
+   "grf": "data0.grf",
+   "sourceGrfPath": "data/wav/_blind.wav",
+   "sourceBytes": 26412,
+   "sourceSha256": "7b672e474e8d6d88398d3c485d71679d8a9cd463dc1fe0bcedce875055e84f7e",
+   "refs": [
+    "sound:_blind.wav"
+   ]
+  },
+  {
+   "path": "wav/_curse.wav",
+   "bytes": 54168,
+   "sha256": "f35294177fbd34ad4ea0696c448ea5415823299a65b00de1f4bdd5f712a44040",
+   "grf": "data0.grf",
+   "sourceGrfPath": "data/wav/_curse.wav",
+   "sourceBytes": 54168,
+   "sourceSha256": "f35294177fbd34ad4ea0696c448ea5415823299a65b00de1f4bdd5f712a44040",
+   "refs": [
+    "sound:_curse.wav"
+   ]
+  },
+  {
    "path": "wav/_enemy_hit_normal1.wav",
    "bytes": 10668,
    "sha256": "0ce486a2059d284703f1980b6f8ebeee088f841c9322ed8f4fc2434cc8576004",
@@ -9839,6 +10544,18 @@
    ]
   },
   {
+   "path": "wav/_frozen_explosion.wav",
+   "bytes": 50874,
+   "sha256": "7276eab7eaaccad9c37b277defa194695d1540be6ae5836daa9f8659aacf238c",
+   "grf": "data0.grf",
+   "sourceGrfPath": "data/wav/_frozen_explosion.wav",
+   "sourceBytes": 50874,
+   "sourceSha256": "7276eab7eaaccad9c37b277defa194695d1540be6ae5836daa9f8659aacf238c",
+   "refs": [
+    "sound:_frozen_explosion.wav"
+   ]
+  },
+  {
    "path": "wav/_heal_effect.wav",
    "bytes": 59636,
    "sha256": "93128560287b03075f90cc34d820510b355065409d4a7cfa07f8bb6bfb0527ef",
@@ -9851,7 +10568,8 @@
     "312/0",
     "313/0",
     "313/1",
-    "320/0"
+    "320/0",
+    "331/1"
    ]
   },
   {
@@ -9913,6 +10631,67 @@
    "sourceSha256": "51cf3557e5fe5ff700b8d884f9e44af4175f8b1ebc3a8185d8069f399ffd382a",
    "refs": [
     "spear_hit_sound/0"
+   ]
+  },
+  {
+   "path": "wav/_poison.wav",
+   "bytes": 40564,
+   "sha256": "18a95d979613c12f59c15174a7faa966712df5adf5d1ee6f1d103b351afe07b3",
+   "grf": "data0.grf",
+   "sourceGrfPath": "data/wav/_poison.wav",
+   "sourceBytes": 40564,
+   "sourceSha256": "18a95d979613c12f59c15174a7faa966712df5adf5d1ee6f1d103b351afe07b3",
+   "refs": [
+    "sound:_poison.wav"
+   ]
+  },
+  {
+   "path": "wav/_silence.wav",
+   "bytes": 40922,
+   "sha256": "1b18e4b48135ec9db856e41dd8c6dfc01e132367368a22fce9bbbe22e27b2b24",
+   "grf": "data0.grf",
+   "sourceGrfPath": "data/wav/_silence.wav",
+   "sourceBytes": 40922,
+   "sourceSha256": "1b18e4b48135ec9db856e41dd8c6dfc01e132367368a22fce9bbbe22e27b2b24",
+   "refs": [
+    "sound:_silence.wav"
+   ]
+  },
+  {
+   "path": "wav/_stone_explosion.wav",
+   "bytes": 45604,
+   "sha256": "c81dfb16b2be04d746e7937bce7d9a865859e65b9b4d4e810ccb81eb9e0df441",
+   "grf": "data0.grf",
+   "sourceGrfPath": "data/wav/_stone_explosion.wav",
+   "sourceBytes": 45604,
+   "sourceSha256": "c81dfb16b2be04d746e7937bce7d9a865859e65b9b4d4e810ccb81eb9e0df441",
+   "refs": [
+    "sound:_stone_explosion.wav"
+   ]
+  },
+  {
+   "path": "wav/_stonecurse.wav",
+   "bytes": 21068,
+   "sha256": "b6448cc9a699098be6e1dfc883b188d280ca23cf1eea2654e175c1b74274159d",
+   "grf": "data0.grf",
+   "sourceGrfPath": "data/wav/_stonecurse.wav",
+   "sourceBytes": 21068,
+   "sourceSha256": "b6448cc9a699098be6e1dfc883b188d280ca23cf1eea2654e175c1b74274159d",
+   "refs": [
+    "sound:_stonecurse.wav",
+    "stonecurse_sound/0"
+   ]
+  },
+  {
+   "path": "wav/_stun.wav",
+   "bytes": 40528,
+   "sha256": "5a95d1c3ae1a48cf63b67010f047b7f8345b816f590087e8f8589494eed5d126",
+   "grf": "data0.grf",
+   "sourceGrfPath": "data/wav/_stun.wav",
+   "sourceBytes": 40528,
+   "sourceSha256": "5a95d1c3ae1a48cf63b67010f047b7f8345b816f590087e8f8589494eed5d126",
+   "refs": [
+    "sound:_stun.wav"
    ]
   },
   {
@@ -10216,7 +10995,14 @@
    "sourceBytes": 48436,
    "sourceSha256": "1d0cffd85fb30fd8c3eed158136266fbd2bbd9162cd2bf869b317bcd6c00d970",
    "refs": [
-    "12/0"
+    "12/0",
+    "454/0",
+    "54/2",
+    "55/2",
+    "56/2",
+    "57/2",
+    "58/0",
+    "59/2"
    ]
   },
   {
@@ -10301,6 +11087,7 @@
    "sourceBytes": 28662,
    "sourceSha256": "4ea6c333110b01a48101def905bc83b9ddd9bccbb1d0424dacc7f26617ae2dbd",
    "refs": [
+    "31/1",
     "618/0",
     "ef_firebolt/0"
    ]
@@ -10314,6 +11101,7 @@
    "sourceBytes": 29686,
    "sourceSha256": "c6b6004b437a8d487a0a79100a0cf50a2edf455733127f56fdc298ca099fa015",
    "refs": [
+    "31/1",
     "618/0",
     "ef_firebolt/0"
    ]
@@ -10327,6 +11115,7 @@
    "sourceBytes": 23440,
    "sourceSha256": "6920a84a3f73b402ad29637e58c421d906acccd8f0e73032a1ca7200adb800c9",
    "refs": [
+    "31/1",
     "618/0",
     "ef_firebolt/0"
    ]
@@ -10340,7 +11129,10 @@
    "sourceBytes": 60848,
    "sourceSha256": "fd599999705c4615813a2a50e0a6d936b65943917c9a8f397cd4771e320be0a8",
    "refs": [
-    "24/1",
+    "24/4",
+    "24/5",
+    "24/6",
+    "24/7",
     "80/0"
    ]
   },
@@ -10390,7 +11182,7 @@
    "sourceBytes": 20624,
    "sourceSha256": "7073baaa39ed0837cf622fee637914f4b70d960077256bf113ac39beba637455",
    "refs": [
-    "28/0"
+    "28/1"
    ]
   },
   {
@@ -10441,6 +11233,7 @@
    "sourceBytes": 13108,
    "sourceSha256": "1b4351822341722610738c6c91407d3c73e941c624f103c8d2453bf7642b34e4",
    "refs": [
+    "26/1",
     "619/0",
     "ef_coldbolt/0"
    ]
@@ -10454,6 +11247,7 @@
    "sourceBytes": 15990,
    "sourceSha256": "614093c8a4d27f18930ae6bea24d3c596ffa8ee0821b31f31a857761158eb1e9",
    "refs": [
+    "26/1",
     "619/0",
     "ef_coldbolt/0"
    ]
@@ -10467,6 +11261,7 @@
    "sourceBytes": 11256,
    "sourceSha256": "b7d662cac53694ac7585ab388710236daeba2611864b4a8e4e4b22c09f07764d",
    "refs": [
+    "26/1",
     "619/0",
     "ef_coldbolt/0"
    ]
@@ -10492,7 +11287,7 @@
    "sourceBytes": 49132,
    "sourceSha256": "b4c1cb62ed35e29cf0b411f61cca9044b61f7dfb78289fffa2c72a652bca459f",
    "refs": [
-    "17/1",
+    "17/0",
     "170/0",
     "339/1"
    ]
@@ -10507,6 +11302,18 @@
    "sourceSha256": "831b71ee09b4507de4beec0d1321a6eff65183a95cb9887b082201c997207f76",
    "refs": [
     "53/0"
+   ]
+  },
+  {
+   "path": "wav/effect/ef_portal.wav",
+   "bytes": 84656,
+   "sha256": "fe87f49897cc025485dbb86feeac2b8d4c03a84e9dba6651afaef81d0dea1cfe",
+   "grf": "data0.grf",
+   "sourceGrfPath": "data/wav/effect/ef_portal.wav",
+   "sourceBytes": 84656,
+   "sourceSha256": "fe87f49897cc025485dbb86feeac2b8d4c03a84e9dba6651afaef81d0dea1cfe",
+   "refs": [
+    "6/0"
    ]
   },
   {
@@ -10554,7 +11361,6 @@
    "sourceBytes": 22666,
    "sourceSha256": "cede05d1d704a4a9f6c01179be6526e0e9006b5aba8025cc2b54854155e2da28",
    "refs": [
-    "15/0",
     "451/0"
    ]
   },
@@ -10580,6 +11386,18 @@
    "sourceSha256": "aca9e93df7407d476806e54d3851aa885b2b90df19c0fb89b265f2bd4989e60b",
    "refs": [
     "121/0"
+   ]
+  },
+  {
+   "path": "wav/effect/ef_teleportation.wav",
+   "bytes": 54828,
+   "sha256": "7527a65b58ba61ddc664c9b1da5c03f2058417a6ef1036b6cef6d24c26ff5ffd",
+   "grf": "data0.grf",
+   "sourceGrfPath": "data/wav/effect/ef_teleportation.wav",
+   "sourceBytes": 54828,
+   "sourceSha256": "7527a65b58ba61ddc664c9b1da5c03f2058417a6ef1036b6cef6d24c26ff5ffd",
+   "refs": [
+    "34/0"
    ]
   },
   {
@@ -11106,6 +11924,18 @@
    ]
   },
   {
+   "path": "wav/effect/st_mvp.wav",
+   "bytes": 187644,
+   "sha256": "0a2b2467dfb506c61c052f7e392fee8c6569db0d12131ec3e587860d7bea32c2",
+   "grf": "data0.grf",
+   "sourceGrfPath": "data/wav/effect/st_mvp.wav",
+   "sourceBytes": 187644,
+   "sourceSha256": "0a2b2467dfb506c61c052f7e392fee8c6569db0d12131ec3e587860d7bea32c2",
+   "refs": [
+    "68/0"
+   ]
+  },
+  {
    "path": "wav/effect/swordman_provoke.wav",
    "bytes": 10448,
    "sha256": "052885ee2f921541a66b30fac2c8935979497e9ace647ac74ccdb49fc93bf1ee",
@@ -11115,7 +11945,8 @@
    "sourceSha256": "052885ee2f921541a66b30fac2c8935979497e9ace647ac74ccdb49fc93bf1ee",
    "refs": [
     "403/0",
-    "67/0"
+    "67/0",
+    "67/1"
    ]
   },
   {
@@ -11809,6 +12640,18 @@
    "sourceSha256": "a732b2a2a564fc4a38ec16aa2cf29042ee1c522206484d3eaa201132294fd0c3",
    "refs": [
     "291/0"
+   ]
+  },
+  {
+   "path": "wav/levelup.wav",
+   "bytes": 84650,
+   "sha256": "9a6e4d634aa7a9c19bcf37a0331bdb80d88fac67b60c992a49c412688074369b",
+   "grf": "data0.grf",
+   "sourceGrfPath": "data/wav/levelup.wav",
+   "sourceBytes": 84650,
+   "sourceSha256": "9a6e4d634aa7a9c19bcf37a0331bdb80d88fac67b60c992a49c412688074369b",
+   "refs": [
+    "371/0"
    ]
   },
   {
