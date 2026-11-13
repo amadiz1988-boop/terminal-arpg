@@ -1,3 +1,5 @@
+import { eyeNumberNodes, fileOf, numberGpu, sizeOfFile } from '../lib/damage-gl-double.mjs';
+const damageFile = /\/ro\/client\/damage\//;
 import fs from 'node:fs';
 import vm from 'node:vm';
 import ts from 'typescript';
@@ -19,18 +21,22 @@ export function showcaseFixture() {
 }
 export function page() {
   let time = 1000, serial = 0, sequence = 0, subscriptions = 0;
+  // Q3: with the eye open a number is a quad in the eye's GL scene (damage-fx-gl.mjs). A canvas of this page answers 'webgl2' with a
+  // counting WebGL2 double and the damage files decode as soon as they are asked for, like a warm cache; 2D contexts stay the page's own.
+  const numberGl = numberGpu();
   const frames = new Map(), calls = [], listeners = new Map(), observers = [], failedImages = new Set();
   const context2d = () => new Proxy({createImageData:(w,h) => ({data:new Uint8ClampedArray(w*h*4)}),
     createLinearGradient:() => ({addColorStop(){}}),createRadialGradient:() => ({addColorStop(){}})}, {
     get:(o,k) => k in o ? o[k] : (...a) => calls.push([k,a]),set:(o,k,v) => (o[k]=v,true)});
   function element(tag) {
-    const e = {tag,children:[],dataset:{},style:{setProperty(){},removeProperty(){}},classes:new Set(),offsetWidth:390,offsetHeight:410,
-      setAttribute(){},getContext:context2d,toDataURL:() => 'data:image/png;base64,AA',
+    const e = {tag,children:[],dataset:{},style:{setProperty(){},removeProperty(){}},classes:new Set(),offsetWidth:390,offsetHeight:410,clientWidth:390,clientHeight:410,
+      setAttribute(){},getContext:kind => kind === 'webgl2' ? numberGl.gl : context2d(),toDataURL:() => 'data:image/png;base64,AA',
       addEventListener:(k,f) => {e[k]=f;},closest:() => win,
       before:c => win.append(c),after:c => win.append(c),contains:() => false,
       append:(...children) => {for(const child of children){child.parent=e;e.children.push(child);}},
       remove(){if(e.parent)e.parent.children.splice(e.parent.children.indexOf(e),1);}};
     e.classList = {add:c => e.classes.add(c),remove:c => e.classes.delete(c),contains:c => e.classes.has(c),toggle:(c,on) => on ? e.classes.add(c) : e.classes.delete(c)};
+    if(tag === 'img') Object.defineProperty(e,'src',{get:() => e.url,set(url){e.url=url;if(!damageFile.test(url))return;[e.naturalWidth,e.naturalHeight]=sizeOfFile(fileOf(url));e.onload?.();}});
     return e;
   }
   const win = element('section'), log = element('div'), button = element('button');
@@ -69,7 +75,10 @@ export function page() {
     timeline.ingest({frameTs:epochMs,receivedAt:1000,events:[{event,row:{occurredAt:new Date(at).toISOString()}}]});return event;
   };
   return {ctx,document,log,button,options,calls,timeline,state,step,send,element,failedImages,damageLog,prefs,
-    damageNumbers:() => [damageLog,...win.children].flatMap(e => e.children).filter(n => n.dataset.damageText && n.style.visibility!=='hidden'),
+    // LOG numbers are elements; the eye's are what its GL layer last drew, in the same dataset/style fields (eyeNumberNodes).
+    damageNumbers:() => [...[damageLog,...win.children].flatMap(e => e.children).filter(n => n.dataset.damageText),
+      ...(ctx.combatCueSinks ? eyeNumberNodes(ctx.combatCueSinks.damage,numberGl) : [])].filter(n => n.style.visibility!=='hidden'),
+    numberGl,
     subscriptions:() => subscriptions-damageSubscriptions,pendingFrames:() => frames.size,
     showcase,preparations:() => preparations,eye:() => eye,resize:() => observers.forEach(o => o.fn([])),visibility:() => listeners.get('visibilitychange')?.(),time:() => time,
     mountScene:async scene => {eye=mount({...options,scene});await settle();return eye;},

@@ -15,12 +15,13 @@ const root = fileURLToPath(new URL('../../', import.meta.url));
 // What the table's verdict depends on: the mutated files, the cases and fixture they load (the control checks this list against what it really loaded), the table itself and the dependency lock.
 export const HOOK_INPUTS = [
   'package-lock.json',
-  ...['combat-act-data.generated.mjs', 'combat-act-profile.mjs', 'combat-audio.mjs', 'combat-sound-tables.mjs', 'combat-timeline.mjs', 'command-outcome.mjs', 'damage-fx-view.mjs', 'damage-fx.mjs', 'effect-table.generated.mjs', 'app.js', 'odin-entities.js', 'reason-text.generated.mjs', 'odin-eye-damage.js', 'odin-eye-post.js', 'odin-eye-text.js', 'odin-eye.js',
+  ...['combat-act-data.generated.mjs', 'combat-act-profile.mjs', 'combat-audio.mjs', 'combat-sound-tables.mjs', 'combat-timeline.mjs', 'command-outcome.mjs', 'damage-fx-gl.mjs', 'damage-fx-view.mjs', 'damage-fx.mjs', 'effect-table.generated.mjs', 'app.js', 'odin-entities.js', 'reason-text.generated.mjs', 'odin-eye-damage.js', 'odin-eye-post.js', 'odin-eye-text.js', 'odin-eye.js',
     'odin-fx-data.generated.js', 'odin-fx-engine.mjs', 'odin-fx-gl.mjs', 'odin-ground.js', 'odin-rbl-adapter.mjs', 'player-combat-event.mjs', 'rift-viewer/rift-core.js',
     ...['excerpts.js', 'Renderer/Entity/EntityAction.js', 'Renderer/Entity/EntityAnimations.js', 'Renderer/Entity/EntityWalk.js', 'Utils/PathFinding.js'].map(file => `vendor/robrowser-legacy/${file}`)].map(file => `ops/ro-stack/dashboard/${file}`),
   'ops/ro-stack/production-item-drop-files.mjs', 'ops/ro-stack/web-experience/player-web-observatory.mjs',
   ...['gen-dashboard-asset-versions.mjs', 'generate-odin-fx-data.mjs', 'generate-odin-fx-pack.mjs', 'test-g211-fx-eye.mjs', 'test-g211-fx-hook-browser.mjs'].map(file => `scripts/${file}`),
-  ...['mutation-scope.mjs', 'odin-fx-app-fixture.mjs', 'odin-fx-codecs.mjs', 'odin-fx-fault-cases.mjs', 'odin-fx-fixture.mjs', 'odin-fx-hook-cases.mjs', 'odin-fx-hook-heap-probe.mjs', 'odin-fx-hook-killers.json', 'odin-fx-hook-legacy-cases.mjs', 'odin-fx-hook-life-cases.mjs',
+  'docs/project-control/odin-damage-v1-private-assets.json', // Q3: the numbers' GL double (damage-gl-double.mjs) reads the recorded frame of each runtime file
+  ...['damage-gl-double.mjs', 'mutation-scope.mjs', 'odin-fx-app-fixture.mjs', 'odin-fx-codecs.mjs', 'odin-fx-fault-cases.mjs', 'odin-fx-fixture.mjs', 'odin-fx-hook-cases.mjs', 'odin-fx-hook-heap-probe.mjs', 'odin-fx-hook-killers.json', 'odin-fx-hook-legacy-cases.mjs', 'odin-fx-hook-life-cases.mjs',
     'odin-fx-hook-mutants.mjs', 'odin-fx-hook-sight-cases.mjs', 'odin-fx-pack.mjs', 'odin-fx-review-cases.mjs', 'odin-fx-shared-gl-cases.mjs', 'rbl-effect-tables.mjs', 'rbl-sound-tables.mjs', 'ro-client-image.mjs'].map(file => `scripts/lib/${file}`),
   'tests/ops/odin-eye-fixture.ts',
 ];

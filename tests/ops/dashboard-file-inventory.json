@@ -314,6 +314,10 @@
     "kind": "前端需要"
   },
   {
+    "path": "damage-fx-gl.mjs",
+    "kind": "前端需要"
+  },
+  {
     "path": "damage-fx-view.mjs",
     "kind": "前端需要"
   },

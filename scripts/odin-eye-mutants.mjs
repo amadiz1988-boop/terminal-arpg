@@ -1,8 +1,10 @@
 // G8L-211 奧丁之眼 MVP mutation check for ops/ro-stack/dashboard/odin-eye.js (not a test-* file: run by
 // tests/ops/odin-eye-mutants.test.ts). Each mutant rewrites the module in memory through a vite transform
 // (nothing is written to the product tree) and re-runs tests/ops/odin-eye.test.ts, which must fail.
-import { spawn } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { freemem } from 'node:os';
+import { watchMemory } from './lib/odin-fx-hook-mutants.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const config = fileURLToPath(new URL('./odin-eye-mutant.vitest.config.mjs', import.meta.url));
@@ -38,27 +40,36 @@ export const mutants = [
 ];
 
 function run([name, from, to, file]) {
+  if (freemem() < 4 * 2 ** 30) throw new Error('LOW_MEMORY: a batch needs 4 GiB available');
   return new Promise((resolve) => {
-    const child = spawn(process.execPath, [vitest, 'run', '--config', config], {
-      cwd: root, stdio: ['ignore', 'pipe', 'pipe'],
-      env: { ...process.env, ODIN_EYE_MUTANT: JSON.stringify({ from, to, file }) },
-    });
-    let out = '';
-    child.stdout.on('data', (d) => { out += d; });
-    child.stderr.on('data', (d) => { out += d; });
-    child.on('close', (code) => resolve({ name, code, out }));
+    const env = { ...process.env, ODIN_EYE_MUTANT: JSON.stringify({ from, to, file }), NODE_OPTIONS: '--max-old-space-size=1024' };
+    delete env.NODE_TEST_CONTEXT;
+    const child = spawn(process.execPath, [vitest, 'run', '--config', config], { cwd: root, stdio: ['ignore', 'pipe', 'pipe'], env });
+    let out = '', invalid = '', stopping = false;
+    const stop = reason => {
+      if (stopping) return;
+      stopping = true; invalid = reason;
+      // This handle/PID is the Node executable just spawned above, not a discovered runner or a name match.
+      if (process.platform === 'win32') execFile('taskkill', ['/PID', String(child.pid), '/T', '/F'], { windowsHide: true }, () => {});
+      else child.kill('SIGKILL');
+    };
+    const watch = watchMemory(child, stop), timer = setTimeout(() => stop('TIMEOUT'), 120000);
+    const collect = d => { if (out.length < 4 * 2 ** 20) out += d; };
+    child.stdout.on('data', collect); child.stderr.on('data', collect);
+    child.on('error', error => { invalid = 'SPAWN_ERROR'; out += String(error); });
+    child.on('close', (code, signal) => { clearTimeout(timer); watch.stop(); resolve({ name, code, out, invalid: invalid || (signal ? 'SIGNAL ' + signal : '') }); });
   });
 }
 
-export async function runMutants(concurrency = 4) {
+export async function runMutants(concurrency = 2) {
   const results = [];
   const queue = [...mutants];
-  await Promise.all(Array.from({ length: concurrency }, async () => {
+  await Promise.all(Array.from({ length: Math.max(1, Math.min(2, concurrency)) }, async () => {
     while (queue.length) results.push(await run(queue.shift()));
   }));
   // exit 1 = tests failed (killed); anything else (0 survived, 2+ tool error, anchor missing) is not a kill.
-  const survived = results.filter((r) => r.code !== 1).map((r) => r.name);
-  const toolErrors = results.filter((r) => r.code !== 0 && r.code !== 1 || /MUTANT_ANCHOR/u.test(r.out)).map((r) => r.name);
+  const survived = results.filter((r) => r.code !== 1 || r.invalid).map((r) => r.name);
+  const toolErrors = results.filter((r) => r.invalid || r.code !== 0 && r.code !== 1 || /MUTANT_ANCHOR|MEMHOG|out of memory/u.test(r.out)).map((r) => r.name);
   return { total: results.length, survived, toolErrors, results };
 }
 

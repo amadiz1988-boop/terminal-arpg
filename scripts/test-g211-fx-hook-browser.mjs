@@ -372,8 +372,12 @@ void test('FX hook every engine, GL and eye mutant dies from a public entry', { 
   assert.ok(seen.some(item => item.startsWith('file:') && item.endsWith('/ops/ro-stack/dashboard/odin-fx-engine.mjs')), 'the module loader was recorded');
   assert.ok(seen.some(item => !item.startsWith('file:') && item.endsWith('/ops/ro-stack/dashboard/app.js')), 'readFileSync was recorded');
   assert.deepEqual(missingInputs({ loaded: control.loaded, inputs: HOOK_INPUTS, root: REPO }), [], 'HOOK_INPUTS must cover every file the cases load, or the skip above can be wrong');
-  const results = await runMutants(HOOK_MUTANTS, result => console.log(`${result.verdict} ${result.name} status=${result.status} by=${result.by} quick=${result.quick}`));
-  assert.equal(results.length, HOOK_MUTANTS.length);
+  // R3 MINOR-9: G211_FX_HOOK_PART=k/n runs every n-th row from k, so a table that does not fit one time limit can be run in parts (every row is in exactly one part).
+  const [k, n] = (process.env.G211_FX_HOOK_PART ?? '0/1').split('/').map(Number);
+  assert.ok(Number.isInteger(k) && Number.isInteger(n) && n >= 1 && k >= 0 && k < n, 'G211_FX_HOOK_PART is k/n with 0 <= k < n');
+  const rows = HOOK_MUTANTS.filter((_, index) => index % n === k);
+  const results = await runMutants(rows, result => console.log(`${result.verdict} ${result.name} status=${result.status} by=${result.by} quick=${result.quick}`));
+  assert.equal(results.length, rows.length);
   assert.deepEqual(results.filter(result => result.verdict !== 'KILLED').map(result => `${result.verdict} ${result.name}`), []);
 });
 // Review R3 MAJOR-2: a case that failed for its machine's reasons is no kill. Each row is a real child running one real case of the table.

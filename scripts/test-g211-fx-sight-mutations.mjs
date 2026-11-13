@@ -16,7 +16,7 @@ const REPO = fileURLToPath(new URL('../', import.meta.url));
 const SUITES = ['scripts/test-g211-fx-sight-eye.mjs', 'scripts/test-g211-damage-eye.mjs'];
 const KILLERS_FILE = new URL('./lib/odin-fx-sight-killers.json', import.meta.url);
 const dash = name => new URL(`../ops/ro-stack/dashboard/${name}`, import.meta.url);
-const DASHBOARD_INPUTS = ['odin-eye-damage.js', 'odin-eye.js', 'odin-ground.js', 'odin-entities.js', 'rift-viewer/rift-core.js', 'damage-fx-view.mjs', 'damage-fx.mjs', 'odin-fx-engine.mjs', 'odin-fx-gl.mjs', 'odin-fx-data.generated.js', 'odin-eye-post.js', 'odin-eye-text.js', 'combat-timeline.mjs', 'player-combat-event.mjs', 'command-outcome.mjs', 'reason-text.generated.mjs',
+const DASHBOARD_INPUTS = ['odin-eye-damage.js', 'odin-eye.js', 'odin-ground.js', 'odin-entities.js', 'rift-viewer/rift-core.js', 'damage-fx-gl.mjs', 'damage-fx-view.mjs', 'damage-fx.mjs', 'odin-fx-engine.mjs', 'odin-fx-gl.mjs', 'odin-fx-data.generated.js', 'odin-eye-post.js', 'odin-eye-text.js', 'combat-timeline.mjs', 'player-combat-event.mjs', 'command-outcome.mjs', 'reason-text.generated.mjs',
   // G8L-211 P1 (#618): odin-entities.js loads the roBrowserLegacy port.
   'odin-rbl-adapter.mjs', ...['excerpts.js', 'Renderer/Entity/EntityAction.js', 'Renderer/Entity/EntityAnimations.js', 'Renderer/Entity/EntityWalk.js', 'Utils/PathFinding.js'].map(file => `vendor/robrowser-legacy/${file}`)];
 // What the table's verdict depends on; the control below checks this list against what the suites really load.
@@ -26,6 +26,7 @@ export const INPUTS = [
   ...SUITES,
   'scripts/test-g211-fx-sight-mutations.mjs',
   'scripts/lib/mutation-scope.mjs', 'scripts/lib/odin-fx-sight-killers.json', 'scripts/lib/odin-fx-fixture.mjs',
+  'scripts/lib/damage-gl-double.mjs', 'docs/project-control/odin-damage-v1-private-assets.json', // Q3: the eye's numbers draw through a GL double of their own
   'tests/ops/odin-eye-fixture.ts',
 ];
 const DAMAGE = 'odin-eye-damage.js', EYE = 'odin-eye.js', APP = 'app.js';
@@ -50,8 +51,8 @@ const FRAMEFREE = 'if (syncSight(true) && st.opened) freeSight();';
 const FREEFX = 'try { if (fx?.stats().enabled) { fx.free(); fx.preload(); } } catch (error) { fxFault(fx.fail, error); }';
 const MOUNTLINE = '  sightFrame: t => globalThis.roOdinSight?.tick(t),\n  sight: t => globalThis.roOdinSight?.view(t),\n';
 const KEEPSELF = 'else if (finite(selfId) && id === Number(selfId)) p = self;';
-const MONSTER = 'if ((record = live.monsters?.find?.((e) => Number(e.id) === id))) key = `monster:${id}`;';
-const PLAYER = 'else if ((record = live.players?.find?.((e) => Number(e.id) === id))) key = `player:${id}`;';
+const MONSTER = "if ((record = live.monsters?.find?.((e) => Number(e.id) === id))) key = actorKey('monster', id);";
+const PLAYER = "else if ((record = live.players?.find?.((e) => Number(e.id) === id))) key = actorKey('player', id);";
 const WRAP = 'if (!p) return p;';
 
 export const MUTANTS = [
@@ -153,6 +154,7 @@ export const MUTANTS = [
   ['project: zero id passes', DAMAGE, ' || id <= 0', ''],
   ['project: negative id passes', DAMAGE, 'id <= 0', 'id < 0'],
   ['delete sight query', DAMAGE, 'syncSight();\n      if (held?.sight)', 'if (held?.sight)'],
+  ['track: delete sight query', DAMAGE, "syncSight();\n      const live = safe(source.live), own = positionOf('self'), tracked", "const live = safe(source.live), own = positionOf('self'), tracked"],
   ['delete sight lookup answer', DAMAGE, ANSWER, ''],
   ['project: sight hold not special', DAMAGE, 'if (held?.sight) {', 'if (false) {'],
   ['project: sight hold throws on a plain id', DAMAGE, 'if (held?.sight) {', 'if (held.sight) {'],

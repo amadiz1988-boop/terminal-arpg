@@ -242,6 +242,7 @@ const browserFiles = [
   "command-tracking.js",
   "command-wait.mjs",
   "config-schema.mjs",
+  "damage-fx-gl.mjs",
   "damage-fx-view.mjs",
   "damage-fx.mjs",
   "emotion-contract.mjs",

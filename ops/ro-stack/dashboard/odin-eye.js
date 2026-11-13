@@ -141,7 +141,12 @@
     }
     // Numeric admission belongs to the shell, not the optional actor module.
     const syncActor = () => scene?.setActive(!st.destroyed && st.opened && st.wanted && visible() && (!options.sightActive || safe(options.sightActive) === true));
-    const syncScene = () => { syncDamageWindow(); syncActor(); if (st.opened) fx?.preload(); }; // Runs on open/resume/resize, never inside a frame.
+    // Runs on open/resume/resize, never inside a frame. The numbers' GL state is Legacy's Damage.init (Renderer/MapRenderer.js:624): made here, not on a cue.
+    const syncScene = () => {
+      syncDamageWindow(); syncActor();
+      if (st.opened) fx?.preload();
+      if (st.opened) safe(options.prepareDamage);
+    };
     if (options.scene) void Promise.resolve(options.scene).then(value => {
       if (st.destroyed) { value?.destroy?.(); return; }
       if (typeof value?.skillHitCues === 'function') fx?.setSkillHits(value.skillHitCues);
@@ -212,7 +217,7 @@
       if (st.fx) st.fx.style.clipPath = st.damage.style.clipPath;
       return true;
     }
-    const { prepareDamage, projectDamage, syncSight, placeEffect, syncFxMap, fxProject, hideDamage, damageMask } = root.roOdinEyeDamage.create({
+    const { prepareDamage, projectDamage, trackDamage, syncSight, placeEffect, syncFxMap, fxProject, hideDamage, damageMask } = root.roOdinEyeDamage.create({
       doc, log, st, CELL, ZM, FEET, GROUND_CELL: 35 / ZM, safe, source, visible,
     });
     const fx = root.roOdinFxEngine?.create({ ...options.fx, now, makeCanvas, selfId: source.selfId, cell: CELL, project: fxProject,
@@ -496,6 +501,7 @@
       scene?.setActive(false);
       if (st.closeAt !== null) { finishClose(); return; }
       fx?.clear();
+      safe(options.releaseDamage);
       postEnd(); restoreTaken();
       st.flyers.length = st.dust.length = st.runes.length = 0;
       if (st.field) {
@@ -620,6 +626,7 @@
       fx?.clear();
       st.sightAt = null;
       resetDamageWindow();
+      safe(options.releaseDamage); // The numbers' GL state goes with the engine's, before the 0.9 s closing animation.
       scene?.setActive(false);
       for (const c of [st.under, st.over]) c?.getContext?.('2d')?.clearRect(0, 0, c.width, c.height);
       ground?.close();
@@ -637,6 +644,7 @@
     }
     function finishClose() {
       fx?.clear();
+      safe(options.releaseDamage);
       stopFrame();
       st.opened = false; st.closeAt = null;
       syncScene();
@@ -676,7 +684,7 @@
       damageLayer: () => st.opened && visible() ? st.damage : null,
       acceptDamageCue: cue => syncDamageWindow()
         && (!options.timeline || Date.parse(cue.occurredAt) + (timeline?.offset() ?? 0) >= damageSince),
-      projectDamage,
+      projectDamage, trackDamage,
       presentSkills, // S15: the sight lane's tick (odin-sight-link.mjs) hands over the view it applied this frame
       onCombatCue: cue => { try { if (st.opened && visible() && !st.destroyed) fx?.onCue(cue); } catch (error) { fxFault(fx.cueFailed, error); } },
       effect: (id, entity, tick = now(), related = false, last) => placeEffect(fx, id, entity, tick, related, last),

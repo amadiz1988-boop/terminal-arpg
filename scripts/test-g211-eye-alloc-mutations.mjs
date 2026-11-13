@@ -5,7 +5,9 @@
 // A survivor is only ever excused by an entry of EQUIVALENT carrying its counter-example attempts (M70); reading code is not evidence.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { spawn } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
+import { freemem } from 'node:os';
+import { watchMemory } from './lib/odin-fx-hook-mutants.mjs';
 import { appendFileSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
@@ -13,9 +15,9 @@ import ts from 'typescript';
 const root = fileURLToPath(new URL('../', import.meta.url));
 const dash = '/ops/ro-stack/dashboard/';
 const eye = dash + 'odin-eye.js', engine = dash + 'odin-fx-engine.mjs', app = dash + 'app.js', damageView = dash + 'damage-fx-view.mjs';
-const scene = dash + 'odin-combat-scene.mjs', damage = dash + 'odin-eye-damage.js';
+const scene = dash + 'odin-combat-scene.mjs', damage = dash + 'odin-eye-damage.js', damageGl = dash + 'damage-fx-gl.mjs';
 const METER = '/scripts/lib/odin-eye-alloc-meter.mjs', LINT = '/scripts/lib/odin-eye-alloc-lint.mjs', RATCHET = '/scripts/lib/odin-eye-alloc-ratchet.mjs';
-const JOBS = Number(process.env.ODIN_ALLOC_MUTANT_JOBS ?? 2), LIMIT_MS = Number(process.env.ODIN_ALLOC_MUTANT_TIMEOUT_MS ?? 90000);
+const JOBS = Math.max(1, Math.min(2, Number(process.env.ODIN_ALLOC_MUTANT_JOBS ?? 2))), LIMIT_MS = Number(process.env.ODIN_ALLOC_MUTANT_TIMEOUT_MS ?? 90000);
 
 const S = { A: '^eye alloc idle open steady frame$', B: '^eye alloc at caps$', C: '^engine frame at the instance cap$', Ccue: '^engine cue frame$', D: '^beam text capture is bounded$',
   E: '^damage view frame with 36 numbers$', F: '^eye and scene identity per frame$', G: '^projection per call$', H: '^cue frame bound$', I: '^closed eye does no frame work$',
@@ -34,10 +36,12 @@ const PLAN = [
   { name: 'filter-in-frame', file: eye, via: 'both', tests: [S.A, S.L], edits: [['      st.taken = st.taken.filter((span) => log.contains(span));\n      grab(t);', '      st.taken = st.taken.filter((span) => log.contains(span));\n      st.taken = st.taken.filter((span) => log.contains(span));\n      grab(t);']] },
   { name: 'grab-every-frame', file: eye, via: 'both', tests: [S.A, S.D], edits: [['      grab(t);\n', '      grab(t); grab(t);\n']] },
   { name: 'dust-unbounded', file: eye, via: 'both', tests: [S.D], edits: [['k < (a < 0.5 ? 3 : 1)', 'k < (a < 0.5 ? 9 : 3)']] },
-  { name: 'number-fresh-pose', file: damageView, via: 'both', tests: [S.E, S.L], edits: [['entry.pose = { left, top, scale: frame.scale, opacity: frame.opacity };', 'entry.pose = { left, top, scale: frame.scale, opacity: frame.opacity }; void Object.assign({}, entry.pose);']] },
-  { name: 'number-slice-in-render', file: damageView, via: 'both', tests: [S.E, S.L], edits: [['const flags = layers(), prefs = settings(), live = [];', 'const flags = layers(), prefs = settings(), live = []; void active.slice();']] },
-  { name: 'number-dataset-per-frame', file: damageView, via: 'both', tests: [S.E], edits: [['item.node.dataset.damageScale = String(frame.scale);', 'item.node.dataset.damageScale = String(frame.scale); item.node.dataset.damagePose = pose.left;']] },
-  { name: 'takerecords-every-frame', file: damageView, via: 'both', tests: [S.E], edits: [['if (live.length) containers.forEach(dropOwnWrites);', 'if (live.length) { containers.forEach(dropOwnWrites); containers.forEach(dropOwnWrites); }']] },
+  // Q3: with the eye open a number is a GL quad (damage-fx-gl.mjs render); the four rows below are the same four leaks in that frame loop.
+  // They edited the DOM number path of damage-fx-view.mjs, which an open eye's frame no longer runs (its render returns before it).
+  { name: 'number-fresh-pose', file: damageGl, via: 'both', tests: [S.E, S.L], edits: [['      item.shown = place(item.number, item.x, item.y, scale, opacity);', '      item.shown = place(item.number, item.x, item.y, scale, opacity); void Object.assign({}, item);']] },
+  { name: 'number-slice-in-render', file: damageGl, via: 'both', tests: [S.E, S.L], edits: [['    const count = list.length;\n    let kept = 0;', '    const count = list.length; void list.slice();\n    let kept = 0;']] },
+  { name: 'number-rebuilt-per-frame', file: damageGl, via: 'both', tests: [S.E], edits: [['      const anchor = visible && item.number ? follow(item.effect.entity, item.hold) : null;', '      item.number = null; build(item);\n      const anchor = visible && item.number ? follow(item.effect.entity, item.hold) : null;']] },
+  { name: 'number-drawn-twice-per-frame', file: damageGl, via: 'both', tests: [S.E], edits: [['      item.shown = place(item.number, item.x, item.y, scale, opacity);', '      place(item.number, item.x, item.y, scale, opacity);\n      item.shown = place(item.number, item.x, item.y, scale, opacity);']] },
   { name: 'project-closure', file: damage, via: 'both', tests: [S.L], edits: [['const live = safe(source.live);\n      if (!live) return null;', 'const live = safe(source.live); void safe(() => 0);\n      if (!live) return null;']] },
   { name: 'project-holds-every-frame', file: damage, via: 'both', tests: [S.G], edits: [['if (!held) damageHolds.add(anchor.held = { x: p.x, y: p.y, map: live.map });', 'damageHolds.add(anchor.held = held ?? { x: p.x, y: p.y, map: live.map });']] },
   { name: 'scene-fresh-object', file: scene, via: 'both', tests: [S.F, S.L], edits: [['alpha:1-(t-h.t)/ODIN_STAGE.numberLife}))};', 'alpha:1-(t-h.t)/ODIN_STAGE.numberLife})).slice()};']] },
@@ -117,7 +121,9 @@ function hookOf(mutation) {
   `;
 }
 function run(patterns, mutation, label) {
-  const args = ['--test', '--test-reporter=spec'];
+  assert.ok(freemem() >= 4 * 2 ** 30, 'LOW_MEMORY: a batch needs 4 GiB available');
+  const memoryHook = `setInterval(() => { if (process.memoryUsage().rss > 2 * 2 ** 30) { process.stderr.write('MEMHOG\\n'); process.exit(97); } }, 500).unref();`;
+  const args = ['--test', '--test-reporter=spec', '--import', 'data:text/javascript,' + encodeURIComponent(memoryHook)];
   for (const pattern of patterns) args.push('--test-name-pattern', pattern);
   if (mutation) args.push('--import', 'data:text/javascript,' + encodeURIComponent(hookOf(mutation)));
   args.push('scripts/test-g211-eye-alloc.mjs');
@@ -126,16 +132,26 @@ function run(patterns, mutation, label) {
   for (const name of ['ODIN_ALLOC_WRITE', 'ODIN_ALLOC_INIT', 'ODIN_ALLOC_TARGET', 'ODIN_ALLOC_INCREASE_REASON', 'ODIN_ALLOC_BASELINE', 'ODIN_ALLOC_DATE']) delete env[name];
   return new Promise(resolve => {
     const child = spawn(process.execPath, args, { cwd: root, env, windowsHide: true });
-    let output = '', timedOut = false;
-    const timer = setTimeout(() => { timedOut = true; child.kill(); }, LIMIT_MS); // only our own child
-    child.stdout.on('data', chunk => { output += chunk; });
-    child.stderr.on('data', chunk => { output += chunk; });
-    child.on('close', (status, signal) => { clearTimeout(timer); resolve({ label, status, signal, timedOut, output }); });
+    let output = '', timedOut = false, invalid = '', stopping = false;
+    const stop = () => {
+      if (stopping) return;
+      stopping = true;
+      // Only the PID just spawned above and its children; no process-name or command-line discovery.
+      if (process.platform === 'win32') execFile('taskkill', ['/PID', String(child.pid), '/T', '/F'], { windowsHide: true }, () => {});
+      else child.kill('SIGKILL');
+    };
+    const watch = watchMemory(child, reason => { invalid = reason; stop(); });
+    const timer = setTimeout(() => { timedOut = true; stop(); }, LIMIT_MS);
+    const collect = chunk => { if (output.length < 4 * 2 ** 20) output += chunk; };
+    child.stdout.on('data', collect); child.stderr.on('data', collect);
+    child.on('error', error => { invalid = 'SPAWN_ERROR'; output += String(error); });
+    child.on('close', (status, signal) => { clearTimeout(timer); watch.stop(); resolve({ label, status, signal, timedOut, invalid, output }); });
   });
 }
 const FATAL = /SyntaxError|ReferenceError|MUTANT_ANCHOR_DRIFT/;
 function judge(mutation, result) {
   if (result.timedOut) return 'TIMEOUT';
+  if (result.invalid || result.signal || result.status === 97 || /MEMHOG|out of memory|testTimeoutFailure|cancelledByParent/.test(result.output)) return 'INVALID';
   const applied = result.output.includes('MUTANT_APPLIED ' + mutation.name);
   const failed = [...result.output.matchAll(/^\s*✖ (.+?) \(/gm)].map(m => m[1]);
   if (!applied || FATAL.test(result.output) || result.status !== 1) return 'NOT_KILLED';
@@ -155,9 +171,9 @@ async function matrix(label, mutations, patternsOf) {
   const controls = new Map();
   for (const mutation of mutations) {
     const key = patternsOf(mutation).join('|');
-    if (!controls.has(key)) controls.set(key, run(patternsOf(mutation), null, 'control'));
+    if (!controls.has(key)) controls.set(key, patternsOf(mutation));
   }
-  const settled = new Map(await Promise.all([...controls].map(async ([key, promise]) => [key, await promise])));
+  const settled = new Map(await pool([...controls], async ([key, patterns]) => [key, await run(patterns, null, 'control')]));
   const rows = await pool(mutations, async mutation => {
     const result = await run(patternsOf(mutation), mutation, mutation.name);
     const verdict = judge(mutation, result);

@@ -107,8 +107,8 @@
       else if (finite(selfId) && id === Number(selfId)) p = self;
       else if (safe(source.observed) !== false) {
         let record, key;
-        if ((record = live.monsters?.find?.((e) => Number(e.id) === id))) key = `monster:${id}`;
-        else if ((record = live.players?.find?.((e) => Number(e.id) === id))) key = `player:${id}`;
+        if ((record = live.monsters?.find?.((e) => Number(e.id) === id))) key = actorKey('monster', id);
+        else if ((record = live.players?.find?.((e) => Number(e.id) === id))) key = actorKey('player', id);
         if (key) p = point(safe(() => source.position(key)) ?? record);
       }
       if (!p) return null; // No S4 table, ID guessing or fallback placement for unknown entities.
@@ -173,6 +173,41 @@
       }
       return cell ? fxSpot(cell.x - selfCell.x, cell.y - selfCell.y) : null;
     }
+    // Damage.js:346,583-650: a number keeps its one entity object and reads entity.position every frame, so a number whose entity left
+    // stays where it was last seen. `hold` is that object here: the number's own, made once when it spawns ({ x, y, map, known }).
+    // Whoever answers this frame (sight's table first, as projectDamage, else the live list), the answer is written into the hold in
+    // place in one unit, world cells and the map's name; no answer writes nothing. The number is drawn only from its hold, through this
+    // frame's camera (sight's while sight has the player, else the player's live cell). Nothing is built: the answer is sight's one
+    // reused object (answerSight), so read it before the next call. A frame of a closed eye asks nothing.
+    function keepAt(hold, x, y, map) { hold.x = x; hold.y = y; hold.map = map; hold.known = true; }
+    function liveCellOf(live, id) {
+      const me = safe(source.selfId);
+      if (finite(me) && id === Number(me)) return selfCell;
+      if (safe(source.observed) === false) return null;
+      const monster = recordOf(live.monsters, id);
+      if (monster) return actorInto('monster', monster, id);
+      const player = recordOf(live.players, id);
+      return player ? actorInto('player', player, id) : null;
+    }
+    function trackDamage(target, hold) {
+      if (!(st.opened && visible() && st.field)) return null;
+      if (typeof hold !== 'object' || Object.isFrozen(hold)) return null; // Object.isFrozen(null) is true: null is no hold either
+      syncSight();
+      const live = safe(source.live), own = positionOf('self'), tracked = own !== null && own !== undefined;
+      const liveSelf = !!live && (tracked ? readCell(selfCell, own.x, own.y) : readCell(selfCell, live.playerX, live.playerY));
+      const id = finite(target) ? Number(target) : NaN;
+      if (id >= 1 && Number.isSafeInteger(id)) {
+        const seen = sightSelf && sightEntity(id);
+        if (seen) keepAt(hold, seen.x, seen.y, sightMapName);
+        else if (liveSelf) {
+          const cell = liveCellOf(live, id);
+          if (cell) keepAt(hold, cell.x, cell.y, live.map);
+        }
+      }
+      if (hold.known !== true) return null;
+      if (sightSelf) return hold.map === sightMapName ? answerSight((hold.x - sightX) * SIGHT_X, (hold.y - sightY) * SIGHT_Y, GROUND, undefined) : null;
+      return liveSelf && hold.map === live.map ? answerSight(hold.x - selfCell.x, hold.y - selfCell.y, GROUND, undefined) : null;
+    }
     // A ground effect has a cell and no actor: it is held exactly as a hit's position is, so the camera still moves under it. Under sight that is the ground's axes and sight's map.
     function holdGround(position) {
       const p = point(position);
@@ -235,7 +270,7 @@
       st.damage.style.maskSize = st.damage.style.webkitMaskSize = '100% 100%';
       st.damage.style.maskRepeat = st.damage.style.webkitMaskRepeat = 'no-repeat';
     }
-    return { prepareDamage, projectDamage, keepDamage, syncSight, trackFx, placeEffect, syncFxMap, fxProject, hideDamage, damageMask };
+    return { prepareDamage, projectDamage, trackDamage, keepDamage, syncSight, trackFx, placeEffect, syncFxMap, fxProject, hideDamage, damageMask };
   }
   root.roOdinEyeDamage = Object.freeze({ create });
 })(typeof globalThis === 'object' ? globalThis : this);

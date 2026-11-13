@@ -6,6 +6,7 @@
 // to rows derived here from the roBrowserLegacy b6ee6af5 (RBL) rules and the W3 client data files read directly
 // (docs/ro-asset-index/*.json); nothing below imports the product's expansion or profile code for the expectation.
 import assert from 'node:assert/strict';
+import { eyeNumberNodes } from './lib/damage-gl-double.mjs';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
@@ -195,7 +196,22 @@ function page({ look = { job: THIEF, sex: 1, weapon: 1201, shield: 0 }, context 
     sources[0].emit('combat', frame);
     await settle();
   }
-  return { clock, rows, arrive, advance, settle, ready: () => vm.runInContext('started', c),
+  // Q3: with the eye open a number is a quad in the eye's GL scene, not an element appended to its layer. What onAppend recorded
+  // for an element is recorded here when the cue that made the number returns: the view's own eyeStats(), in the dataset's fields.
+  async function ready() {
+    await vm.runInContext('started', c);
+    const view = vm.runInContext('combatCueSinks', c).damage, onCue = view.onCue;
+    const listed = () => eyeNumberNodes(view, { frame: () => [] }).map(node => JSON.stringify(node.dataset));
+    view.onCue = cue => {
+      const before = listed();
+      onCue(cue);
+      for (const entry of listed()) {
+        const known = before.indexOf(entry);
+        if (known >= 0) before.splice(known, 1); else rows.eyeNumbers.push({ at: clock.t, ...JSON.parse(entry) });
+      }
+    };
+  }
+  return { clock, rows, arrive, advance, settle, ready,
     openEye(value) { eyeOpen = value; }, eyeLayer: nodes['#eyeDamageLayer'] };
 }
 

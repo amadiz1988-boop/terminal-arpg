@@ -74,7 +74,7 @@ async function openPage(browser, throttle) {
     const eye = roOdinEye.mount({ document, window: document.querySelector('.combat-window'), log: document.querySelector('#log'), button: document.querySelector('#toggle'), storage: null,
       requestAnimationFrame: fn => requestAnimationFrame(fn), cancelAnimationFrame: id => cancelAnimationFrame(id), now: () => performance.now(), selfId: () => 10, makeCanvas, scene: painter,
       observed: () => false, live: () => ({ map: 'prt_fild08', playerX: 100, playerY: 100, monsters: null, players: [] }),
-      sight, clearDamage: () => view?.clear(), fx: { loadImage } });
+      sight, clearDamage: () => view?.clear(), prepareDamage: () => view?.prepareEye(), releaseDamage: () => view?.releaseEye(), fx: { loadImage } });
     view = createDamageFxView({ document, now: () => performance.now(), requestFrame: fn => requestAnimationFrame(fn), eyeLayer: eye.damageLayer, project: eye.projectDamage, layers: () => ({ log: false, eye: true }) });
     const box = element => element.getBoundingClientRect();
     globalThis.f = { eye, view, stats: () => eye.fxStats(), made: 0, peak: 0, warp: (x, y) => base(x, y, null, 'MAP'),
@@ -97,8 +97,22 @@ async function openPage(browser, throttle) {
         return n ? { x: b.left + x / n * k, y: b.top + bottom * k, n } : null;
       },
       anchor() { const a = eye.projectDamage(20, [0, 0, 0]), b = box(eye.damageLayer()); return a && { x: b.left + a.x, y: b.top + a.y }; },
-      number() { const n = eye.damageLayer().children[0]; return n ? { left: parseFloat(n.style.left), top: parseFloat(n.style.top), visibility: n.style.visibility } : null; },
-      paintedNumbers() { return Array.from(eye.damageLayer().children).filter(n => { const r = box(n); return n.style.visibility !== 'hidden' && r.width > 0 && r.height > 0; }).length; } };
+      // Q3: a number is a quad in the number layer's own WebGL canvas (damage-fx-gl.mjs), not an element. left/top are its centre in the layer.
+      number() { const [n] = view.eyeStats().numbers; return n ? { left: n.x, top: n.y, visibility: n.shown ? '' : 'hidden' } : null; },
+      // Painted = the view drew it this frame AND that canvas really holds pixels (its drawing buffer is only readable in the frame it was drawn).
+      numberPixels() {
+        const c = eye.damageLayer()?.querySelector('canvas');
+        if (!c || !c.width || !c.height) return 0;
+        const s = document.createElement('canvas');
+        s.width = c.width; s.height = c.height;
+        const g = s.getContext('2d');
+        g.drawImage(c, 0, 0);
+        const data = g.getImageData(0, 0, s.width, s.height).data;
+        let n = 0;
+        for (let i = 3; i < data.length; i += 4) if (data[i]) n++;
+        return n;
+      },
+      paintedNumbers() { return this.numberPixels() > 0 ? view.eyeStats().numbers.filter(n => n.shown).length : 0; } };
     eye.open(false); // Settled at once: the reveal front is not what this test measures.
   });
   await page.waitForFunction(() => document.querySelector('.combat-window').dataset.odinEye === 'open' && f.stats().enabled && f.stats().assets >= 3 && f.stats().pending === 0 && f.eye.state().frames > 0, null, WAIT);
@@ -148,8 +162,9 @@ for (const [label, x, y] of [['up-right', 200, 200], ['down-left', 0, 0]]) void 
     await page.evaluate(([nx, ny]) => { f.warp(nx, ny); f.warpAt = f.eye.state().frames; }, [x, y]);
     // Two frames, not until it is gone: a number ends by itself after 1500 ms (Damage.js:344), and that would pass with no free at all.
     await page.waitForFunction(() => f.eye.state().frames >= f.warpAt + 2, null, WAIT);
-    const after = await page.evaluate(() => ({ numbers: f.view.size(), effects: f.stats().active, kids: f.eye.damageLayer().children.length }));
-    assert.deepEqual(after, { numbers: 0, effects: 0, kids: 0 });
+    // Q3: kids are the layer's children other than the numbers' one GL canvas (was: every child, when a number was an element); pixels: what that canvas shows.
+    const after = await page.evaluate(() => ({ numbers: f.view.size(), effects: f.stats().active, kids: Array.from(f.eye.damageLayer().children).filter(n => n.tagName !== 'CANVAS').length, pixels: f.numberPixels() }));
+    assert.deepEqual(after, { numbers: 0, effects: 0, kids: 0, pixels: 0 });
     // The engine reloads its assets: a later hit draws again.
     await page.waitForFunction(() => { f.eye.effect(0, 10); return f.stats().active > 0 && f.stats().gl.draws > 0; }, null, WAIT);
     assert.deepEqual(errors, []);

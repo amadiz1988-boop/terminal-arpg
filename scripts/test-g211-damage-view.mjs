@@ -5,24 +5,32 @@ import { createDamageFxView, mountDamageFxGlyphs } from '../ops/ro-stack/dashboa
 import { attackActCues } from '../ops/ro-stack/dashboard/combat-timeline.mjs';
 import { item } from './fixtures/g285-combat-frame.mjs';
 import { LegacyEntity, legacyDamageMissing, legacyPaint, legacyTypeOf, loadLegacyDamage, sprFrameSize } from './lib/damage-legacy-oracle.mjs';
+import { eyeNumberNodes, fileOf, numberHost, sizeOfFile } from './lib/damage-gl-double.mjs';
 
 class Node {
   children = []; dataset = {}; style = {}; clientWidth = 400; clientHeight = 300;
   set textContent(value) { this.text = value; this.children = []; }
   get textContent() { return this.text; }
-  append(node) { node.parent = this; this.children.push(node); }
+  append(node) { node.parent = node.parentNode = this; this.children.push(node); }
   remove() { if (this.parent) this.parent.children.splice(this.parent.children.indexOf(this), 1); }
   setAttribute(name, value) { this[name] = value; }
 }
+// Q3: with the eye open a number is a quad in the eye's GL scene (damage-fx-gl.mjs), so the eye layer gets a canvas with a counting
+// WebGL2 double. eyeNumbers() presents what that context was last told to draw in the fields the DOM numbers had (left/top = the
+// quad's centre, scale = quad px per texture px, opacity = the colour's alpha): the assertions below read the same things as before.
 function fixture() {
-  const log = new Node(), eye = new Node(), frames = [], projections = [], observers = new Map();
+  const log = new Node(), eye = new Node(), frames = [], projections = [], observers = new Map(), host = numberHost(), images = [];
   let time = 1000, flags = { log: true, eye: true }, prefs = {};
-  const view = createDamageFxView({ document: { createElement: () => new Node() }, now: () => time,
+  const createElement = tag => { if (tag === 'canvas') return host.element(tag); const node = new Node(); if (tag === 'img') images.push(node); return node; };
+  const view = createDamageFxView({ document: { createElement }, now: () => time,
     requestFrame: callback => frames.push(callback), logLayer: () => log, eyeLayer: () => eye,
     settings: () => prefs, layers: () => flags,
     observeResize: (element, callback) => { observers.set(element, callback); return () => observers.delete(element); },
     project: (entity, position) => { projections.push([entity, position]); return entity === 99 ? null : { x: 100, y: 200 }; } });
-  return { view, log, eye, frames, projections, observers, flags: value => { flags = value; }, prefs: value => { prefs = value; },
+  return { view, log, eye, host, frames, projections, observers, flags: value => { flags = value; }, prefs: value => { prefs = value; },
+    eyeNumbers: () => eyeNumberNodes(view, host.gpu),
+    // The eye's own files (requested once per open eye, never attached to the document) finish decoding at their real sizes.
+    loadEye() { for (const image of images.filter(n => !n.parent && n.onload && !n.naturalWidth)) { [image.naturalWidth, image.naturalHeight] = sizeOfFile(fileOf(image.src)); image.onload(); } },
     // a layer resize is delivered through the observer, as ResizeObserver does after layout
     resize(element, width) { element.clientWidth = width; observers.get(element)?.(); },
     at(t) { time = t; for (const callback of frames.splice(0)) callback(t); } };
@@ -43,10 +51,13 @@ test('view: LOG and eye share three independent RBL arc samples, eye ignores LOG
   f.prefs({ damageFloatScale: 200, damageFloatOpacity: 50, damageFloatArc: 50, damageFloatWeight: 300 });
   f.view.onCue(hit());
   assert.equal(f.frames.length, 1);
-  const log = f.log.children[0], eye = f.eye.children[0];
+  const log = f.log.children[0];
+  f.loadEye();
+  let eye;
   // Hand-computed from Damage.js:588-615 at 1 cell = 35 px, camera rotateX 230 deg: [p=0, 1/3, 2/3], y-up factors .6428/.7660.
   for (const [t, dx, dy, logDy, scale, opacity] of [[1000, 0, -44.9951, 0, 4, 1], [1500, 46.6667, -121.734, -76.739, 8 / 3, 2 / 3], [2000, 93.3333, 26.4985, 71.4936, 4 / 3, 1 / 3]]) {
     f.at(t);
+    [eye] = f.eyeNumbers();
     near(parseFloat(log.style.left), 200 + dx / 2);
     near(parseFloat(log.style.top), 150 + logDy / 2);
     near(parseFloat(eye.style.left), 100 + dx);
@@ -55,49 +66,52 @@ test('view: LOG and eye share three independent RBL arc samples, eye ignores LOG
     close(Number(eye.style.opacity), opacity);
     close(Number(log.dataset.damageScale), scale);
     close(Number(log.style.transform.match(/scale\(([^)]+)\)/)[1]), scale * 200 / 500);
-    close(Number(eye.style.transform.match(/scale\(([^)]+)\)/)[1]), scale);
+    near(Number(eye.style.transform.match(/scale\(([^)]+)\)/)[1]), scale); // a GL vertex is float32
   }
-  assert.equal(eye.style.fontWeight, '800');
+  // Q3: the eye's number is the digit frames in one texture (Damage.js:436-469); it has no font to take from the preferences.
+  assert.deepEqual(eye.files, ['number-1.png', 'number-2.png', 'number-3.png']);
   assert.equal(log.style.fontWeight, '300');
   assert.equal(log.style.fontFamily, 'var(--damage-float-family, Tahoma, Arial, sans-serif)');
-  assert.equal(eye.style.fontFamily, 'Tahoma, Arial, sans-serif');
   assert.deepEqual(f.projections, Array(4).fill([2, [0, 0, 0]]), 'the eye supplies only the anchor');
   f.at(2501);
   assert.equal(f.view.size(), 0); assert.equal(f.frames.length, 0);
-  assert.equal(f.log.children.length, 0); assert.equal(f.eye.children.length, 0);
+  assert.equal(f.log.children.length, 0); assert.equal(f.eyeNumbers().length, 0);
 });
 
 test('view: LOG keeps configured scale but fits large native digits inside the panel; eye remains original size', () => {
   const f = fixture(); f.prefs({ damageFloatScale: 1000, damageFloatPositionX: 95, damageFloatPositionY: 95 });
   f.view.onCue(hit());
-  const log = f.log.children[0], eye = f.eye.children[0];
-  loadDigits(log, 8, 13); loadDigits(eye, 8, 13); // 3 digits x (8 + 2 padding) = 30 x 13, the box the old test set by hand
+  const log = f.log.children[0];
+  loadDigits(log, 8, 13); f.loadEye(); // 3 digits x (8 + 2 padding) = 30 x 13, the box the old test set by hand
   for (const time of [1000, 1500, 2000]) {
     f.at(time);
     const scale = Number(log.style.transform.match(/scale\(([^)]+)\)/)[1]);
     const x = parseFloat(log.style.left), y = parseFloat(log.style.top);
     assert.ok(x - 30 * scale / 2 >= 5 && x + 30 * scale / 2 <= 395);
     assert.ok(y - 13 * scale / 2 >= 5 && y + 13 * scale / 2 <= 295);
-    close(Number(eye.style.transform.match(/scale\(([^)]+)\)/)[1]), Number(eye.dataset.damageScale));
+    const [eye] = f.eyeNumbers();
+    near(Number(eye.style.transform.match(/scale\(([^)]+)\)/)[1]), Number(log.dataset.damageScale)); // this frame's RBL size, whatever the LOG preference is
   }
 });
 
-test('view: the eye keeps RBL size and slides the whole number inside its window', () => {
+// Q3 (user ruling 11/12; Legacy Damage.js:581-615, SpriteRenderer.js:98): the eye's number stays on its entity at the RBL size. It is
+// neither slid inside the window nor shrunk to it; what falls outside the window is not seen. Was: "slides the whole number inside".
+test('view: the eye keeps RBL size and never slides the number inside its window', () => {
   const f = fixture(); f.flags({ log: false, eye: true });
   f.view.onCue(hit({ entity: 2 }));
-  const eye = f.eye.children[0];
-  loadDigits(eye, 8, 13);
-  for (const time of [1000, 1500, 2000]) {
+  f.loadEye();
+  for (const [time, dx, size] of [[1000, 0, 4], [1500, 46.6667, 8 / 3], [2000, 93.3333, 4 / 3]]) {
     f.at(time);
-    const scale = Number(eye.style.transform.match(/scale\(([^)]+)\)/)[1]), x = parseFloat(eye.style.left);
-    close(scale, Number(eye.dataset.damageScale));
-    assert.ok(x - 15 * scale >= 5 && x + 15 * scale <= 395, eye.style.left);
-    assert.ok(parseFloat(eye.style.top) - 6.5 * scale >= 5, eye.style.top);
+    const [eye] = f.eyeNumbers(), scale = Number(eye.style.transform.match(/scale\(([^)]+)\)/)[1]), x = parseFloat(eye.style.left);
+    near(scale, size);
+    near(x, 100 + dx); // the anchor (100) plus the arc's own drift, nothing else
   }
   f.resize(f.eye, 150); f.at(1000);
-  near(parseFloat(eye.style.left), 145 - 15 * 4);
+  near(parseFloat(f.eyeNumbers()[0].style.left), 100); // was 145 - 15 * 4: pushed back inside a 150 px window
   f.resize(f.eye, 100); f.at(1000);
-  close(Number(eye.style.transform.match(/scale\(([^)]+)\)/)[1]), 4); // a window narrower than the number never shrinks it
+  const [eye] = f.eyeNumbers();
+  near(Number(eye.style.transform.match(/scale\(([^)]+)\)/)[1]), 4); // a window narrower than the number never shrinks it
+  assert.ok(eye.paint.right > 100 && eye.paint.left < 100, 'the number straddles the window edge its entity stands on');
 });
 
 test('view: decoded digit and background sizes are fitted on the next frame without another animation frame', () => {
@@ -243,15 +257,17 @@ test('view: flags, missing projections, historical/late cues, bounded cleanup an
   for (const cue of [hit({ historical: true }), hit({ late: true }), { kind: 'sound' }]) f.view.onCue(cue);
   assert.equal(f.view.size(), 0); assert.equal(f.frames.length, 0);
   f.flags({ log: false, eye: true }); f.view.onCue(hit({ entity: 99 })); f.at(1000);
-  assert.equal(f.log.children.length, 0); assert.equal(f.eye.children[0].style.visibility, 'hidden');
+  assert.equal(f.log.children.length, 0); assert.equal(f.eyeNumbers()[0].style.visibility, 'hidden');
   f.view.clear();
   f.flags({ log: true, eye: true }); f.prefs({ damageFloatsEnabled: false }); f.view.onCue(hit());
-  assert.equal(f.log.children.length, 0); assert.equal(f.eye.children.length, 1);
+  assert.equal(f.log.children.length, 0); assert.equal(f.eyeNumbers().length, 1);
   f.prefs({});
   for (let i = 0; i < 100; i++) f.view.onCue(hit({ eventId: `fixture:${i}` }));
-  assert.equal(f.view.size(), 36); assert.equal(f.frames.length, 1);
+  // Q3: the LOG panel keeps its own 36; the eye's scene has no cap (Legacy Damage.js has none). Was: 36 for both layers together.
+  assert.equal(f.log.children.length, 36); assert.equal(f.eyeNumbers().length, 101);
+  assert.equal(f.view.size(), 36 + 101); assert.equal(f.frames.length, 1);
   f.flags({ log: false, eye: false }); f.at(1100);
-  assert.ok([...f.log.children, ...f.eye.children].every(n => n.style.visibility === 'hidden'));
+  assert.ok([...f.log.children, ...f.eyeNumbers()].every(n => n.style.visibility === 'hidden'));
   f.view.clear(); f.at(1200);
   assert.equal(f.view.size(), 0); assert.equal(f.frames.length, 0);
 });
@@ -334,7 +350,7 @@ test('M01 the layer observer is released with its last number, and the eye layer
   assert.equal(f.observers.size, 2, 'LOG and eye layers are observed while they hold numbers');
   f.flags({ log: true, eye: false }); f.at(1100);
   assert.equal(f.observers.size, 1, 'eye closed: its layer is dropped on the next frame');
-  assert.equal(f.eye.children.length, 0, 'and its number is not drawn');
+  assert.equal(f.eyeNumbers().length, 0, 'and its number is not drawn');
   assert.equal(f.view.size(), 1);
   f.at(2501);
   assert.equal(f.observers.size, 0, 'no number left: no observer and no frame');
@@ -345,13 +361,13 @@ test('M01 eye closed: its numbers are released at once, schedule no more frames 
   const f = fixture(); f.flags({ log: false, eye: true });
   f.view.onCue(hit()); f.view.onCue(hit({ eventId: 'b' }));
   f.at(1000);
-  assert.equal(f.eye.children.length, 2);
+  assert.equal(f.eyeNumbers().length, 2);
   f.flags({ log: false, eye: false }); f.at(1100);
-  assert.equal(f.view.size(), 0); assert.equal(f.eye.children.length, 0);
+  assert.equal(f.view.size(), 0); assert.equal(f.eyeNumbers().length, 0);
   assert.equal(f.frames.length, 0, 'no animation frame is left behind');
   assert.equal(f.observers.size, 0, 'and no cached layer');
   f.flags({ log: false, eye: true }); f.at(1200);
-  assert.equal(f.eye.children.length, 0, 'reopening does not bring the old numbers back');
+  assert.equal(f.eyeNumbers().length, 0, 'reopening does not bring the old numbers back');
 });
 
 test('font cache invalidation: preferences and loadingdone re-measure text boxes once, never on a steady frame', () => {
@@ -457,22 +473,23 @@ function mutationFixture() {
 test('view R3: the layer and root observers exist only while numbers do, and the eye layer one leaves with the eye', () => {
   const f = mutationFixture(); f.view.onCue(hit());
   const named = [...f.watches].map(w => w.element);
-  assert.equal(named.length, 4);
-  for (const element of [f.log, f.eye, f.root, f.body]) assert.ok(named.includes(element), 'both layers, html and body are watched');
+  // Q3: the eye's numbers are textures; no style or class can resize them, so the eye layer is not watched. Was 4 (with f.eye), 2 subtrees.
+  assert.equal(named.length, 3);
+  for (const element of [f.log, f.root, f.body]) assert.ok(named.includes(element), 'the LOG layer, html and body are watched');
   for (const w of f.watches) assert.deepEqual(w.options.attributeFilter, ['style', 'class']);
-  assert.equal([...f.watches].filter(w => w.options.subtree).length, 2, 'the layers watch their subtree, the roots only themselves');
+  assert.equal([...f.watches].filter(w => w.options.subtree).length, 1, 'the layer watches its subtree, the roots only themselves');
   f.flags({ log: true, eye: false }); f.at(1100);
   const left = [...f.watches].map(w => w.element);
   assert.equal(left.length, 3);
-  assert.ok(!left.includes(f.eye), 'eye closed: its layer observer is disconnected at once');
+  assert.ok(!left.includes(f.eye), 'the eye layer is never observed for style');
   f.view.clear();
   assert.equal(f.watches.size, 0, 'nothing is observed once the last number is gone');
   f.at(1200); assert.equal(f.frames.length, 0, "no frame loop survives either");
 });
 test('view R3: the eye closing with only eye numbers disconnects every observer and clears the dirty set', () => {
   const f = mutationFixture(); f.flags({ log: false, eye: true }); f.texts(2);
-  assert.equal(f.watches.size, 3);
-  f.deliver(f.eye.children[0], f.eye);
+  assert.equal(f.watches.size, 0); // Q3: eye numbers are GL textures, nothing is observed for them. Was 3 (eye layer, html, body).
+  assert.equal(f.view.size(), 2);
   f.flags({ log: false, eye: false }); f.at(1100);
   assert.equal(f.watches.size, 0, 'eye closed: all observers are disconnected');
   assert.equal(f.view.size(), 0);
@@ -499,7 +516,7 @@ test('view R3: a marked number is re-measured on the next frame, only that numbe
 });
 test('view R3: a change outside the numbers marks all of them, and a frame re-measures at most 8', () => {
   for (const [label, pick] of [['layer', f => f.log], ['html', f => f.root], ['body', f => f.body]]) {
-    const f = mutationFixture(); f.flags({ log: true, eye: true }); f.texts(18); // 18 cues x (LOG + eye) = 36 numbers
+    const f = mutationFixture(); f.flags({ log: true, eye: false }); f.texts(36); // Q3: 36 LOG text numbers (was 18 cues x (LOG + eye); the eye's are not DOM any more)
     assert.equal(f.view.size(), 36);
     f.at(1000);
     const settled = f.measures.length, perFrame = [], target = pick(f);
@@ -587,10 +604,10 @@ test('G1 every mount outcome leaves a decided, finite box', () => {
     const f = fixture();
     assert.doesNotThrow(() => {
       f.view.onCue({ ...cue, eventId: name });
-      for (const layer of [f.log, f.eye]) settle(imagesOf(layer.children[0]));
+      for (const layer of [f.log]) settle(imagesOf(layer.children[0])); // Q3: the eye's outcomes are test-g211-damage-gl.mjs "every build outcome"
       f.at(1075);
     }, `${cue.kind} ${cue.damage ?? ''} ${name}`);
-    for (const node of [f.log.children[0], f.eye.children[0]]) {
+    for (const node of [f.log.children[0]]) {
       assert.ok(Number.isFinite(parseFloat(node.style.left)) && Number.isFinite(parseFloat(node.style.top)), `${cue.kind} ${cue.damage ?? ''} ${name}: ${node.style.left},${node.style.top}`);
     }
   }
@@ -663,7 +680,7 @@ for (const damage of [7, 1234567890]) {
   }
 }
 // A miss is drawn on the attacker (Entity.js:716): a player missing is red, a monster missing is white.
-for (const ty of [0, 4, 8, 9]) {
+for (const ty of [0, 4, 8, 9, 10, 13]) { // Q3: 10 and 13 keep TYPE.CRIT with 0 damage (Entity.js:737-741,754-755)
   LEGACY_CASES.push([`MISS ty ${ty} by a player`, { kind: 'hit', damage: 0, entity: PC_ID, facts: factsOf({ ty }) }, 'pc']);
   LEGACY_CASES.push([`MISS ty ${ty} by a monster`, { kind: 'hit', damage: 0, entity: MOB_ID, facts: factsOf({ ty, ...mobHitsPc }) }, 'mob']);
 }
@@ -713,10 +730,10 @@ test('G1 Legacy differential: every number paints the same frames, digit layout,
     assert.ok(compared >= 4500, `the grid really ran: ${compared} paints`);
   });
 
-// Declared, not changed by G1: a critical that deals 0 (Entity.js:737-741 passes TYPE.CRIT with damage 0). Legacy keeps the CRIT type, so the
-// MISS frame is yellow, has the critical backdrop and flies the damage arc for 1500 ms (Damage.js:369-387,424-430,587). Ours classifies every
-// 0-damage hit as a plain MISS (damage-fx.mjs damageFxForCue, untouched here). This case pins the difference so that it stays visible.
-test('G1 Legacy differential, declared difference: a 0-damage critical is a yellow arcing MISS with a backdrop in Legacy, a plain MISS here', { skip: legacyDamageMissing }, async () => {
+// A critical that deals 0 (Entity.js:737-741 passes TYPE.CRIT with damage 0). Legacy keeps the CRIT type, so the MISS frame is yellow, has
+// the critical backdrop and flies the damage arc for 1500 ms (Damage.js:369-387,424-430,587). G1 declared this as a difference and pinned
+// "a plain MISS here"; Q3 (G1 review MINOR) follows Legacy (damage-fx.mjs damageFxForCue), so both sides now paint the same.
+test('G1 Legacy differential: a 0-damage critical is a yellow arcing MISS with a backdrop, in Legacy and here', { skip: legacyDamageMissing }, async () => {
   const { Damage, gl, world } = await loadLegacyDamage();
   const entity = Object.assign(new LegacyEntity(), { GID: 999001, objecttype: LegacyEntity.TYPE_MOB, position: [0, 0, 0] });
   Damage.free(gl);
@@ -726,5 +743,5 @@ test('G1 Legacy differential, declared difference: a 0-damage critical is a yell
   assert.deepEqual(world.drawn.map(legacyPaint).map(flatPaint).map(p => [p.frames, p.scale, p.rgb]), [['msg.spr#3', 2.4, [.66, .66, .66]], ['msg.spr#0', 4, [.9, .9, .15]]]);
   const ours = ourNumber({ kind: 'hit', damage: 0, entity: MOB_ID, t: 5000, eventId: 'crit-miss', segment: 0, facts: factsOf({ ty: 10, ...mobHitsPc }) });
   ours.at(5000);
-  assert.deepEqual(ourPaints(ours).map(flatPaint).map(p => [p.frames, p.scale, p.rgb]), [['msg.spr#0', .5, [1, 1, 1]]]);
+  assert.deepEqual(ourPaints(ours).map(flatPaint).map(p => [p.frames, p.scale, p.rgb]), [['msg.spr#3', 2.4, [.66, .66, .66]], ['msg.spr#0', 4, [.9, .9, .15]]]);
 });

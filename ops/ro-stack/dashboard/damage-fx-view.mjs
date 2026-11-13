@@ -1,4 +1,5 @@
 import { damageFx, damageFxForCue, damageFxScreenOffset } from './damage-fx.mjs';
+import { createDamageFxGl } from './damage-fx-gl.mjs';
 export { damageFx } from './damage-fx.mjs';
 
 const DAMAGE_ROOT = '/ro/client/damage';
@@ -112,16 +113,19 @@ export function damageFxPreviewFrames(node, effect, { width, height, prefs, star
     backdrop: background ? [{ ...backdrop[0], offset: 0 }, ...backdrop, { ...backdrop.at(-1), offset: 1 }] : null };
 }
 
-// One bounded numeric view, shared by LOG and the eye. The timeline owns all hit/hand/combo start times.
+// One numeric view with two destinations; a cue has one (layers()). The timeline owns all hit/hand/combo start times.
+// Eye open: the number is drawn in the eye's GL scene (damage-fx-gl.mjs), as Legacy draws it: unclamped, uncapped, on its entity.
 // project(entity, position) is supplied by the eye's scene; no entity table or guessed positions live here.
+// track(entity, hold) is the eye's trackDamage: it writes the entity's place into the number's own hold (damage-fx-gl.mjs) and answers where it is drawn.
+// Eye closed: the LOG panel's own DOM numbers below (not in Legacy: bounded, kept inside the panel by fitDamageFxPanel).
 // Sizes follow Damage.js:196-247,300-460: a number's box is decided once, when it is built and when its own assets finish
 // loading (digit and backdrop sizes come from the decoded PNGs, text from a canvas measure), never read back from layout.
 // render() therefore only reads clocks/preferences and writes poses: no offsetWidth/Height, clientWidth/Height,
 // getBoundingClientRect or getComputedStyle on a frame.
-const EYE_FAMILY = 'Tahoma, Arial, sans-serif';
+const DEFAULT_FAMILY = 'Tahoma, Arial, sans-serif';
 const LOG_FAMILY = 'var(--damage-float-family, Tahoma, Arial, sans-serif)';
 const fontKeyOf = prefs => `${prefs.damageFloatFont}/${prefs.damageFloatWeight}`;
-const MAX_NUMBERS = 36; // two existing 18-number layer budgets (kept from #567)
+const MAX_NUMBERS = 36; // the LOG panel's own budget (two 18-number layers, kept from #567); the eye's scene has none, as Legacy
 const DIRTY_PER_FRAME = 8; // numbers re-measured per frame after an outside style change; the rest wait for the next frame
 const LAYER_MUTATIONS = { attributes: true, attributeFilter: ['style', 'class'], subtree: true };
 const ROOT_MUTATIONS = { attributes: true, attributeFilter: ['style', 'class'] };
@@ -152,13 +156,14 @@ function canvasTextMeter(document) {
 }
 
 export function createDamageFxView({ document, now, requestFrame, logLayer, eyeLayer = () => null,
-  project = () => null, settings = () => ({}), layers = () => ({ log: true, eye: false }),
+  project = () => null, track = null, settings = () => ({}), layers = () => ({ log: true, eye: false }),
   observeResize = (element, callback) => observeWithResizeObserver(document, element, callback),
   observeMutations = (element, options, callback) => observeWithMutationObserver(document, element, options, callback),
-  measureText = canvasTextMeter(document) } = {}) {
+  measureText = canvasTextMeter(document), glFactory = globalThis.roOdinFxGl } = {}) {
   const active = [], containers = new Map(); // container -> { w, h, family, stop, mut }: the only per-layer cache
   const byNode = new Map(), dirtyQueue = [], rootWatch = []; // preallocated: a frame creates none of these
   let scheduled = false, font = null, dirtyHead = 0;
+  const scene = createDamageFxGl({ document, project, track, observeResize, glFactory }); // the eye's numbers
   const remove = item => {
     item.node.remove(); active.splice(active.indexOf(item), 1);
     item.gone = true; byNode.delete(item.node);
@@ -166,16 +171,9 @@ export function createDamageFxView({ document, now, requestFrame, logLayer, eyeL
     if (!active.length) { document.fonts?.removeEventListener('loadingdone', invalidateFontBoxes); font = null; unwatchRoot(); }
   };
   function schedule() {
-    if (scheduled || !active.length) return;
+    if (scheduled || !(active.length || scene.size())) return;
     scheduled = true;
     requestFrame(() => { scheduled = false; render(now()); schedule(); });
-  }
-  // Damage.js:346,545-615: an effect keeps its entity object for its whole life, so a target leaving the live list does not
-  // cut the number short. The eye hands out that kept position with each projection; a number never placed stays unplaced.
-  function anchorOf(item) {
-    const anchor = project(item.effect.entity, [0, 0, 0]) ?? (item.held ? project(item.held, [0, 0, 0]) : null);
-    if (anchor?.held) item.held = anchor.held;
-    return anchor;
   }
   // Outside style changes mark the affected text numbers dirty; the next frame re-measures at most DIRTY_PER_FRAME of them.
   function markDirty(item) {
@@ -239,12 +237,12 @@ export function createDamageFxView({ document, now, requestFrame, logLayer, eyeL
     containers.delete(container);
   }
   const fontOf = (item, size) => {
-    const eye = item.layer === 'eye', entry = containers.get(item.container);
-    if (!eye && entry && entry.family === null) {
+    const entry = containers.get(item.container);
+    if (entry && entry.family === null) {
       const css = document.defaultView?.getComputedStyle?.(item.container)?.getPropertyValue?.('--damage-float-family')?.trim();
-      entry.family = css || EYE_FAMILY; // resolved on creation and on a font change, never on a frame
+      entry.family = css || DEFAULT_FAMILY; // resolved on creation and on a font change, never on a frame
     }
-    return `${item.weight} ${size}px ${eye ? EYE_FAMILY : entry?.family ?? EYE_FAMILY}`;
+    return `${item.weight} ${size}px ${entry?.family ?? DEFAULT_FAMILY}`;
   };
   // Text size is what the node actually computes (a stylesheet or the app may override the inline size). Read at the event
   // points only (creation, asset fallback, resize, preference change, loadingdone), never on a frame.
@@ -266,10 +264,9 @@ export function createDamageFxView({ document, now, requestFrame, logLayer, eyeL
     box.w = Math.max(w, track.bg?.[0] ?? 0); box.h = Math.max(h, track.bg?.[1] ?? 0); box.pad = background ? Math.abs(background.offset[1]) : 0;
   }
   function applyFont(item, prefs) {
-    item.weight = String(item.layer === 'eye' ? 800 : prefs.damageFloatWeight ?? 800);
-    const family = item.layer === 'eye' ? EYE_FAMILY : LOG_FAMILY;
+    item.weight = String(prefs.damageFloatWeight ?? 800);
     if (item.node.style.fontWeight !== item.weight) item.node.style.fontWeight = item.weight;
-    if (item.node.style.fontFamily !== family) item.node.style.fontFamily = family;
+    if (item.node.style.fontFamily !== LOG_FAMILY) item.node.style.fontFamily = LOG_FAMILY;
   }
   // A face change can only move text boxes: digits are images. Preference polls and loadingdone land here, not a frame read.
   function invalidateFontBoxes() {
@@ -282,9 +279,11 @@ export function createDamageFxView({ document, now, requestFrame, logLayer, eyeL
   }
   // Damage.js:543-660: one loop draws the list. Poses come from known sizes only; the writes are the whole frame.
   function render(t) {
-    const flags = layers(), prefs = settings(), live = [];
-    // Eye closed: its numbers have no layer to live in; drop them now so no frame work or cache outlives the eye.
-    if (!flags.eye) for (const item of active.slice()) if (item.layer === 'eye') remove(item);
+    const flags = layers();
+    // Eye closed: its numbers have no scene to live in; they and every texture go now, so no frame work or cache outlives the eye.
+    if (!flags.eye) scene.clear(); else scene.render(t);
+    if (!active.length) return; // only the eye's numbers are alive: the LOG panel below has nothing to pose, so the frame builds nothing
+    const prefs = settings(), live = [];
     for (const item of active.slice()) {
       const frame = damageFx(item.effect, t - item.t);
       if (!frame.visible && t >= item.t) remove(item);
@@ -295,21 +294,9 @@ export function createDamageFxView({ document, now, requestFrame, logLayer, eyeL
     if (dirtyQueue.length) measureDirty();
     for (const entry of live) {
       const { item, frame } = entry;
-      const enabled = item.layer === 'eye' ? flags.eye : flags.log && prefs.damageFloatsEnabled !== false;
-      if (!enabled || !frame.visible) continue;
-      // Eye anchors stay on its ground until S11 (PLAN F44); the number's own motion and size use 1 cell = 35 px like its actors.
-      const anchor = item.layer === 'eye' ? anchorOf(item) : null;
-      if (item.layer === 'eye' && !anchor) continue;
+      if (!(flags.log && prefs.damageFloatsEnabled !== false) || !frame.visible) continue;
       const { w: width, h: height } = containers.get(item.container), box = item.box;
-      if (item.layer === 'log') {
-        entry.pose = damageFxPanelPose(frame, { width: width || 390, height: height || 320, ...box, prefs });
-      } else {
-        const [x, y] = damageFxScreenOffset(frame.position);
-        let left = anchor.x + x, top = anchor.y + y;
-        // RBL centers its camera on the player; the eye's window does not. Keep the RBL size and slide the whole number inside it.
-        if (width) ({ left, top } = fitDamageFxPanel(left, top, frame.scale, width, height, box.w, box.h, box.pad));
-        entry.pose = { left, top, scale: frame.scale, opacity: frame.opacity };
-      }
+      entry.pose = damageFxPanelPose(frame, { width: width || 390, height: height || 320, ...box, prefs });
     }
     for (const { item, frame, pose } of live) {
       item.node.style.visibility = pose ? '' : 'hidden';
@@ -330,6 +317,7 @@ export function createDamageFxView({ document, now, requestFrame, logLayer, eyeL
     const flags = layers();
     for (const [layer, container] of [['log', flags.log && logLayer()], ['eye', flags.eye && eyeLayer()]]) {
       if (!container || (layer === 'log' && settings().damageFloatsEnabled === false)) continue;
+      if (layer === 'eye') { scene.add(effect, cue.t, container); continue; } // Damage.add: built once, drawn by the frame loop
       // Damage.js:566-571 replaces the previous title on the same entity, not an unrelated target's title.
       if (effect.type === 'combo' || effect.type === 'blueCombo') {
         for (const old of active.slice()) if (old.layer === layer && old.effect.entity === effect.entity &&
@@ -348,15 +336,16 @@ export function createDamageFxView({ document, now, requestFrame, logLayer, eyeL
       node.setAttribute('aria-label', effect.text);
       if (!active.length) { font = fontKeyOf(settings()); document.fonts?.addEventListener('loadingdone', invalidateFontBoxes); watchRoot(); }
       trackContainer(container);
-      const item = { node, container, effect, t: cue.t, layer, background: null, box: null, held: null, track: { digits: null, text: null, bg: null }, weight: '800', dirty: false, gone: false };
+      const item = { node, container, effect, t: cue.t, layer, background: null, box: null, track: { digits: null, text: null, bg: null }, weight: '800', dirty: false, gone: false };
       applyFont(item, settings());
       item.background = mountDamageFxGlyphs(document, node, effect, () => { sizeBox(item); schedule(); }, item.track);
-      if (layer === 'eye') anchorOf(item); // records the entity's place now, before this number touches the DOM
       active.push(item); byNode.set(node, item);
       container.append(node);
       sizeBox(item); // decided here (attached, so its computed font is real); asset completion decides it again, a frame never does
     }
     schedule(); // Damage.js:480-491: adding only queues; the frame loop draws it
   }
-  return { onCue, render, clear() { for (const item of active.slice()) remove(item); }, size: () => active.length };
+  // clear is Damage.free (every number, both destinations). prepareEye / releaseEye bracket an open eye: Damage.init, and nothing kept after it.
+  return { onCue, render, clear() { for (const item of active.slice()) remove(item); scene.free(); }, size: () => active.length + scene.size(),
+    prepareEye: () => scene.prepare(), releaseEye: () => scene.clear(), eyeStats: () => scene.stats() };
 }
