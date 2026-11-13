@@ -185,7 +185,7 @@
  "from-src-accepted": "FX hook types outside the plan stay out and a second position is still refused",
  "to-src-accepted": "FX hook types outside the plan stay out and a second position is still refused",
  "second-position-unreported": "FX hook types outside the plan stay out and a second position is still refused",
- "second-position-reported-for-any-row": "FX hook an SPR row with a second position is not reported: it would not draw anyway",
+ "second-position-reported-for-any-row": "FX hook an SPR or FUNC row with a second position is not reported: neither needs one to draw",
  "second-position-unreported-untyped": "FX hook types outside the plan stay out and a second position is still refused",
  "second-position-unreported-typed": "FX hook types outside the plan stay out and a second position is still refused",
  "second-position-reported-always": "FX hook ids outside the scope keep undefined-effect and return nothing",

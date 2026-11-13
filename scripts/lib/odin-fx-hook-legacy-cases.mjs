@@ -665,10 +665,10 @@ export function registerHookLegacyCases(behavior) {
     assert.deepEqual(h.sounds, []);
     assert.deepEqual(h.diagnoses, []);
   });
-  behavior('FX hook an SPR row with a second position is not reported: it would not draw anyway', async mount => {
-    const h = mount({ data: customData({ 800: [{ type: 'SPR', file: 'x', fromSrc: true, wav: 'effect/a' }] }) });
+  behavior('FX hook an SPR or FUNC row with a second position is not reported: neither needs one to draw', async mount => {
+    const h = mount({ data: customData({ 800: [{ type: 'SPR', file: 'x', fromSrc: true, wav: 'effect/a' }, { type: 'FUNC', toSrc: true, wav: 'effect/b' }] }) });
     assert.equal(h.eye.effect(800, 20), 0);
-    assert.equal(h.sounds.length, 1);
+    assert.equal(h.sounds.length, 2);
     // K6a: spamSprite never reads a second position (only ThreeDEffect.js:285,304 does); the row has no file in this record, so only that is said.
     assert.deepEqual(h.diagnoses.filter(([code]) => code === 'secondary-position-required'), []);
   });
@@ -678,8 +678,8 @@ export function registerHookLegacyCases(behavior) {
     h.eye.effect(800, 20);
     assert.deepEqual(h.sounds.map(sound => sound.when), [start, start + 200]);
   });
-  behavior('FX hook an undrawn row\'s sound does not wait for delayStart either (RBL :739)', async mount => {
-    const h = mount({ data: customData({ 800: [{ type: 'SPR', file: 'x', wav: 'effect/a', delayStart: 300, delayWav: 10 }] }) }), start = h.now();
+  behavior('FX hook an undrawn row\'s sound does not wait for delayStart either (RBL :739)', async mount => { // K6a: FUNC (SPR draws now)
+    const h = mount({ data: customData({ 800: [{ type: 'FUNC', wav: 'effect/a', delayStart: 300, delayWav: 10 }] }) }), start = h.now();
     assert.equal(h.eye.effect(800, 20), 0);
     assert.deepEqual(h.sounds.map(sound => sound.when), [start + 10]);
   });

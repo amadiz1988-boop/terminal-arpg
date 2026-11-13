@@ -68,7 +68,7 @@ export const HOOK_MUTANTS = [
   ['token-not-stored', E, 'instance.token = token; instance.cycle', 'instance.cycle'],
   ['never-replays', E, 'instance.cycle = loops ? duration : 0;', 'instance.cycle = 0;'],
   ['always-replays', E, 'instance.cycle = loops ? duration : 0;', 'instance.cycle = duration;'],
-  ['cylinder-not-prepared-as-cylinder', E, "else if (d.type === 'CYLINDER') prepareCylinder(instance, choice); else prepareSprite", 'else prepareSprite'],
+  ['cylinder-not-prepared-as-cylinder', E, "else if (d.type === 'CYLINDER') prepareCylinder(instance, choice); else if (d.type === 'SPR')", "else if (d.type === 'SPR')"],
   ['failed-instance-kept', E, 'if (instance.failed) { retire(instance); continue; }\n          active.push', 'active.push'],
   // hold, stop, replay, spawn.
   ['token-without-instance', E, 'return { count, token: count ? token : null };', 'return { count, token };'],
@@ -82,7 +82,7 @@ export const HOOK_MUTANTS = [
   ['pooled-command-keeps-mesh', E, 'cmd.visible = false; cmd.mesh = null;', 'cmd.visible = false;'],
   // update.
   ['replay-not-called', E, '          replay(i, t);\n', ''],
-  ['frame-ignores-cylinder', E, "else if (i.d.type === 'CYLINDER') cylinderFrame(i, t); else spriteFrame(i, t);", 'else spriteFrame(i, t);'],
+  ['frame-ignores-cylinder', E, "else if (i.d.type === 'CYLINDER') cylinderFrame(i, t); else if (i.d.type === 'SPR')", "else if (i.d.type === 'SPR')"],
   // cylinderFrame.
   ['cylinder-unknown-origin', E, 'const origin = anchorOf(instance);\n      if (!origin || !inView(origin)) return;\n      const d = instance.d, cmd = instance.commands[0], age', 'const origin = anchorOf(instance) ?? { x: 0, y: 0 };\n      if (!inView(origin)) return;\n      const d = instance.d, cmd = instance.commands[0], age'],
   ['cylinder-ignores-view', E, 'const origin = anchorOf(instance);\n      if (!origin || !inView(origin)) return;\n      const d = instance.d, cmd = instance.commands[0], age', 'const origin = anchorOf(instance);\n      if (!origin) return;\n      const d = instance.d, cmd = instance.commands[0], age'],
@@ -150,8 +150,8 @@ export const HOOK_MUTANTS = [
   ['restore-no-program', G, 'function restoreSprite() { gl.useProgram(program); ', 'function restoreSprite() { '],
   ['restore-no-geometry', G, 'gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, buffer); onCylinder', 'gl.bindBuffer(gl.ARRAY_BUFFER, buffer); onCylinder'],
   ['restore-no-buffer', G, 'gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, buffer); onCylinder', 'gl.bindVertexArray(vao); onCylinder'],
-  ['restore-keeps-flag', G, 'onCylinder = false; boundMesh = null; }\n    // One program', 'boundMesh = null; }\n    // One program'],
-  ['restore-keeps-mesh-binding', G, 'onCylinder = false; boundMesh = null; }\n    // One program', 'onCylinder = false; }\n    // One program'],
+  ['restore-keeps-flag', G, 'onCylinder = onBatch = false; boundMesh = null; }\n    // One program', 'onBatch = false; boundMesh = null; }\n    // One program'],
+  ['restore-keeps-mesh-binding', G, 'onCylinder = onBatch = false; boundMesh = null; }\n    // One program', 'onCylinder = onBatch = false; }\n    // One program'],
   ['mesh-accepts-no-total', G, 'if (!(total > 0) || !(sides > 0)) return null;', 'if (!(sides > 0)) return null;'],
   ['mesh-accepts-no-sides', G, 'if (!(total > 0) || !(sides > 0)) return null;', 'if (!(total > 0)) return null;'],
   ['mesh-key-ignores-total', G, '`${total}|${sides}|${repeat}`', '`${sides}|${repeat}`'],
