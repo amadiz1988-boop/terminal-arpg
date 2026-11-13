@@ -5,7 +5,7 @@ import io
 import json
 import sys
 
-from PIL import Image, __version__
+from PIL import Image, ImageChops, __version__
 
 Image.MAX_IMAGE_PIXELS = 1024 * 1024
 
@@ -21,6 +21,18 @@ def main():
             if original.width < 1 or original.height < 1 or original.width > 1024 or original.height > 1024:
                 raise ValueError("Texture exceeds 1024x1024 decode budget")
             image = original.convert("RGBA")
+            # The generator says whether Legacy loads this texture through Texture.removeMagenta (scripts/lib/odin-ground-pack.mjs
+            # legacyRemovesMagenta: a jpg, jpeg, bmp, gif or png yes, a tga no). Utils/Texture.js:156-176: r > 230, g < 20 and b > 230
+            # becomes 0, 0, 0, 0, a hole like any other (Renderer/Map/Ground.js:295 loads every ground texture so).
+            magenta = job.get("magenta")
+            if not isinstance(magenta, bool):
+                raise ValueError("Texture job without its magenta rule")
+            if magenta:
+                red, green, blue, _ = image.split()
+                mask = ImageChops.multiply(ImageChops.multiply(red.point(lambda v: 255 if v > 230 else 0),
+                                                               green.point(lambda v: 255 if v < 20 else 0)),
+                                           blue.point(lambda v: 255 if v > 230 else 0))
+                image.paste((0, 0, 0, 0), mask=mask)
             # Ground.fs:37-38 discards a texel under 0.1 alpha and blends the rest; the page keeps a texel or drops it, so a texture is
             # opaque or has holes, never partial alpha.
             alpha = image.getchannel("A").histogram()

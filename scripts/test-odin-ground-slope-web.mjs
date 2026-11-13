@@ -6,10 +6,14 @@
 // read from the pack's weight picture. Per-frame cost is a simulation (user ruling 11/06): calls counted per frame, not timed.
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { spawnSync } from 'node:child_process';
 import { launch, pageFixture } from './lib/odin-ground-browser.mjs';
-import { bakeGroundLight, bakeGroundWeight, compactGround, lightImages, parseGround, parseWorldLight, weightImage } from './lib/odin-ground-pack.mjs';
+import { bakeGroundLight, bakeGroundWeight, compactGround, lightImages, parseGround, parseWorldLight, sha256, weightImage } from './lib/odin-ground-pack.mjs';
 import { litScene, makeLitGround, makeWorld, slopedScene } from './fixtures/odin-ground-light-fixture.mjs';
-import { legacyGround, legacyLight, legacyPreferences, legacyRenderSources, legacyWorldLight, renderLegacyInPage } from './lib/rbl-ground-legacy.mjs';
+import { legacyGround, legacyLight, legacyLoadTextureInPage, legacyPreferences, legacyRenderSources, legacyTextureSource, legacyWorldLight, renderLegacyInPage } from './lib/rbl-ground-legacy.mjs';
 
 const SIDE = 35, RADIUS = 7, TEXEL = [200, 180, 160];
 const DUNGEON = { longitude: 45, latitude: 72, diffuse: [0.6, 0.5, 0.5], ambient: [0.3, 0.5, 0.7], opacity: 0.5 };
@@ -249,15 +253,24 @@ test('a broken weight picture fails the ground whole: wrong size, outside the li
     ['outside the light folder', (layout) => { layout.light.weight.path = '/ro/client/ground/textures/weight.webp'; }],
     ['a png', (layout) => { layout.light.weight.path = '/ro/client/ground/light/weight.png'; }],
     ['null', (layout) => { layout.light.weight = null; }],
+    // R2 (review MAJOR-3): every value that is there but no picture, falsy ones too, is refused with the layout.
+    ['0', (layout) => { layout.light.weight = 0; }],
+    ['empty text', (layout) => { layout.light.weight = ''; }],
+    ['false', (layout) => { layout.light.weight = false; }],
+    ['NaN', (layout) => { layout.light.weight = NaN; }],
     ['a texture alpha that is not true', (layout) => { layout.textures[0].alpha = false; }],
     ['a texture alpha that is text', (layout) => { layout.textures[0].alpha = 'true'; }],
     ['a texture alpha that is 1', (layout) => { layout.textures[0].alpha = 1; }],
   ];
-  for (const [name, change] of cases) {
+  for (const [name, change] of /** @type {[string, (layout: any) => void][]} */ (cases)) {
     const fixture = fixtureOf(slopedScene(1), DUNGEON); change(fixture.layout);
     await run(fixture, [10, 10], async (page) => {
       await page.evaluate(() => f.open());
       assert.deepEqual(await page.evaluate(() => [f.state().status, f.state().lightBytes, f.state().cacheBytes]), ['failed', 0, 0], name);
+      // Refused as the layout is checked, before any texture or light picture is asked for (validateLight runs on the layout alone).
+      const asked = await page.evaluate(() => f.requests.map((request) => request.url));
+      assert.ok(asked.length > 0, `${name}: the layout was asked for`);
+      assert.deepEqual(asked.filter((url) => /\/ro\/client\/ground\/(textures|light)\//.test(url)), [], `${name}: nothing fetched past the layout`);
     });
   }
   // The picture itself: its download fails, or it decodes to another size than the layout says, or it is one corner short across or down
@@ -284,4 +297,47 @@ test('a broken weight picture fails the ground whole: wrong size, outside the li
       assert.ok(await page.evaluate(() => f.bitmaps.every((b) => b.closed)), `${name}: no bitmap kept`);
     } finally { await page.close(); }
   }
+});
+
+// R2 (review MAJOR-1), M71: a client bmp's holes are Legacy's. Legacy's side is its REAL Utils/Texture.js load + removeMagenta (pinned fixture text)
+// given the bmp as FileManager.js:413 gives it (a blob URL), in this browser; ours is the texture glue the generator runs (python -I, Pillow) with
+// the magenta the generator says for a .bmp (legacyRemovesMagenta). Every colour on the thresholds of Texture.js:172 is in the picture.
+const TEXTURE_GLUE = process.env.ODIN_GROUND_TEXTURE_GLUE ?? join(import.meta.dirname, 'convert-odin-ground-textures.py');
+test('M71 a client bmp loses the same pixels as Legacy Texture.load + removeMagenta: alpha pixel for pixel, 729 colours around the thresholds', { timeout: 180000 }, async () => {
+  const levels = [0, 19, 20, 21, 229, 230, 231, 232, 255], side = 27, rgba = [];
+  for (const r of levels) for (const g of levels) for (const b of levels) rgba.push(r, g, b, 255);
+  const dir = mkdtempSync(join(tmpdir(), 'odin-ground-magenta-'));
+  let bmp, ours;
+  try {
+    const file = join(dir, 'pink.bmp');
+    const save = 'import sys,base64;from PIL import Image;Image.frombytes("RGBA",(27,27),base64.b64decode(sys.argv[2])).convert("RGB").save(sys.argv[1])';
+    const made = spawnSync('python', ['-I', '-c', save, file, Buffer.from(rgba).toString('base64')], { encoding: 'utf8', windowsHide: true });
+    assert.equal(made.status, 0, made.stderr);
+    bmp = readFileSync(file);
+    const converted = spawnSync('python', ['-I', TEXTURE_GLUE], { input: JSON.stringify([{ file, sha256: sha256(bmp), magenta: true }]), encoding: 'utf8', windowsHide: true, timeout: 120000 });
+    assert.equal(converted.status, 0, converted.stderr);
+    ours = JSON.parse(converted.stdout);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+  assert.deepEqual([ours.width, ours.height, ours.alpha], [side, side, true]);
+  const page = await browser.newPage();
+  try {
+    const [legacy, decoded] = await page.evaluate(async ({ bmp, webp, source, loader }) => {
+      const bytes = (text) => Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
+      // oxlint-disable-next-line no-implied-eval -- the Legacy loader is sent into the page as source
+      const legacy = await new Function(`return (${loader})`)()({ source, url: URL.createObjectURL(new Blob([bytes(bmp)], { type: 'image/bmp' })) });
+      // Our WebP as the page reads a texture: decoded by the browser, unpremultiplied by getImageData.
+      const image = await createImageBitmap(new Blob([bytes(webp)], { type: 'image/webp' })), canvas = document.createElement('canvas');
+      canvas.width = image.width; canvas.height = image.height;
+      const g = canvas.getContext('2d', { willReadFrequently: true }); g.drawImage(image, 0, 0);
+      return [legacy, [...g.getImageData(0, 0, image.width, image.height).data]];
+    }, { bmp: bmp.toString('base64'), webp: ours.data, source: legacyTextureSource(), loader: legacyLoadTextureInPage.toString() });
+    assert.equal(legacy.length, side * side * 4);
+    const holes = (pixels) => Array.from({ length: side * side }, (_, i) => pixels[i * 4 + 3]);
+    assert.deepEqual(holes(decoded), holes(legacy), 'alpha, pixel for pixel');
+    const gone = holes(legacy).filter((a) => a === 0).length;
+    // 3 reds above 230 (231, 232, 255), 2 greens below 20 (0, 19), 3 blues above 230: Legacy takes out 18 of the 729.
+    assert.equal(gone, 3 * 2 * 3);
+    assert.ok(holes(legacy).every((a) => a === 0 || a === 255));
+    console.log('LEGACY-MAGENTA ' + JSON.stringify({ pixels: side * side, holes: gone, sameAlpha: true }));
+  } finally { await page.close(); }
 });

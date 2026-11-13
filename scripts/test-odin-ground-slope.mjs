@@ -8,11 +8,11 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { test } from 'node:test';
-import { WEIGHT_STEP, WEIGHT_ZERO, bakeGroundWeight, lightDirection, parseGround, sha256, weightImage } from './lib/odin-ground-pack.mjs';
+import { WEIGHT_STEP, WEIGHT_ZERO, assetKey, bakeGroundLight, bakeGroundWeight, legacyRemovesMagenta, lightDirection, parseGround, sha256, weightImage } from './lib/odin-ground-pack.mjs';
 import { packGround } from './generate-odin-ground-pack.mjs';
 import { makeAltitude } from './fixtures/odin-ground-fixture.mjs';
 import { litScene, makeLitGround, makeWorld, slopedScene } from './fixtures/odin-ground-light-fixture.mjs';
-import { legacyGround, legacyLight, legacyWorldLight } from './lib/rbl-ground-legacy.mjs';
+import { legacyGround, legacyLight, legacyLoadsAsImage, legacyWorldLight } from './lib/rbl-ground-legacy.mjs';
 
 const LIGHTS = {
   noon: { longitude: 45, latitude: 45, diffuse: [1, 1, 1], ambient: [0.3, 0.3, 0.3], opacity: 0.5 },
@@ -38,12 +38,13 @@ function clientRoot(dir, files) {
 const identityCodec = (alpha = false) => (command, args, options) => ({ status: 0, stdout: JSON.parse(options.input).map((job) => JSON.stringify(job.rgba
   ? { sourceSha256: job.sha256, width: job.width, height: job.height, pillow: 'identity', data: Buffer.concat([Buffer.from(`${job.width}x${job.height}:`), Buffer.from(job.rgba, 'base64')]).toString('base64') }
   : { sourceSha256: job.sha256, width: 32, height: 32, pillow: 'identity', alpha, data: Buffer.from(job.sha256).toString('base64') })).join('\n') });
-// One map, syn_a, of the given scene and light, packed by the real generator.
-function packOne(scene, light, codec = identityCodec()) {
+// One map, syn_a, of the given scene and light, packed by the real generator. textures: the client's texture files by GND name (scene.names).
+function packOne(scene, light, codec = identityCodec(), textures = { 'grass.bmp': Buffer.from('synthetic texture') }) {
   const dir = mkdtempSync(join(tmpdir(), 'odin-ground-slope-'));
   try {
     const gnd = makeLitGround(scene), rsw = makeWorld({ light });
-    clientRoot(dir, { 'data\\texture\\grass.bmp': Buffer.from('synthetic texture'), 'data\\syn_a.gnd': gnd, 'data\\syn_a.rsw': rsw,
+    clientRoot(dir, { ...Object.fromEntries(Object.entries(textures).map(([name, bytes]) => [`data\\texture\\${name}`, bytes])),
+      'data\\syn_a.gnd': gnd, 'data\\syn_a.rsw': rsw,
       'data\\syn_a.gat': makeAltitude(scene.width * 2, scene.height * 2) });
     const selection = { maps: ['syn_a'], dimensions: { syn_a: { width: scene.width * 2, height: scene.height * 2 } } };
     const { record, outputs } = packGround({ '--client-root': dir, '--python': 'unused' }, selection, codec);
@@ -193,16 +194,17 @@ test('generator wiring: a texture with holes is marked alpha in the layout and t
 // The real texture glue (python -I and Pillow): holes are reported, partial alpha is refused.
 // A mutation run points this at a mutated copy (scripts/lib/odin-ground-light-mutants.mjs).
 const TEXTURE_GLUE = process.env.ODIN_GROUND_TEXTURE_GLUE ?? join(import.meta.dirname, 'convert-odin-ground-textures.py');
-// files: [name, rgba, job overrides?, [width, height]? (2x2 if not given)]
+// files: [name, rgba, job overrides?, [width, height]? (2x2 if not given)]. A name without an extension is a png; a .bmp is saved as RGB, as client
+// ground textures are. A job says magenta: false unless overridden (the generator always says one or the other).
+const PILLOW_SAVE = 'import sys,base64;from PIL import Image;im=Image.frombytes("RGBA",(int(sys.argv[3]),int(sys.argv[4])),base64.b64decode(sys.argv[2]));(im.convert("RGB") if sys.argv[1].endswith(".bmp") else im).save(sys.argv[1])';
 const glue = (files) => {
   const dir = mkdtempSync(join(tmpdir(), 'odin-ground-alpha-'));
   try {
     const jobs = files.map(([name, rgba, overrides = {}, [width, height] = [2, 2]]) => {
-      const file = join(dir, `${name}.png`);
-      const python = 'import sys,base64;from PIL import Image;Image.frombytes("RGBA",(int(sys.argv[3]),int(sys.argv[4])),base64.b64decode(sys.argv[2])).save(sys.argv[1])';
-      const made = spawnSync('python', ['-I', '-c', python, file, Buffer.from(rgba).toString('base64'), String(width), String(height)], { encoding: 'utf8', windowsHide: true });
+      const file = join(dir, name.includes('.') ? name : `${name}.png`);
+      const made = spawnSync('python', ['-I', '-c', PILLOW_SAVE, file, Buffer.from(rgba).toString('base64'), String(width), String(height)], { encoding: 'utf8', windowsHide: true });
       assert.equal(made.status, 0, made.stderr);
-      return { file, sha256: sha256(readFileSync(file)), ...overrides };
+      return { file, sha256: sha256(readFileSync(file)), magenta: false, ...overrides };
     });
     return spawnSync('python', ['-I', TEXTURE_GLUE], { input: JSON.stringify(jobs), encoding: 'utf8', windowsHide: true, timeout: 120000 });
   } finally { rmSync(dir, { recursive: true, force: true }); }
@@ -229,4 +231,112 @@ test('texture glue keeps its checks: a file changed after the MANIFEST check and
   const edge = glue([['wide', opaque(1024), {}, [1024, 1]], ['tall', opaque(1024), {}, [1, 1024]]]);
   assert.equal(edge.status, 0, edge.stderr);
   assert.deepEqual(edge.stdout.trim().split(/\r?\n/).map((line) => { const image = JSON.parse(line); return [image.width, image.height, image.alpha]; }), [[1024, 1, false], [1, 1024, false]]);
+});
+
+// R2 (review MAJOR-1): Legacy takes a texture's magenta out as it loads it, by the name the GND gives. Expected: Legacy's own FileManager text.
+const NAMES = ['grass.bmp', 'GRASS.BMP', 'rock.tga', 'rock.TGA', ' sand.Png ', 'sand.png', 'a.jpg', 'a.JPEG', 'a.gif', 'a.dds', 'a.webp', 'a.bmpx',
+  'a.tga.bmp', 'a.bmp.tga', 'dir/b.bmp', 'dir\\c.tga', 'xbmp', 'a.',
+  // CP949 bytes as the GND has them (MapLoader.js:398's water folder), one character per byte as Legacy reads them.
+  '\xbf\xf6\xc5\xcd\\water.bmp'];
+test('M71 which ground textures lose their magenta equals Legacy (FileManager.js:388-413 extension, Texture.js:55-75): by the GND name', () => {
+  let images = 0;
+  for (const name of NAMES) {
+    const logical = `data\\texture\\${name}`, key = assetKey(Buffer.from(logical, 'latin1'));
+    let legacy, ours;
+    try { legacy = legacyLoadsAsImage(Buffer.from(logical, 'latin1').toString('latin1')); } catch { legacy = 'throws'; }
+    try { ours = legacyRemovesMagenta(key); } catch { ours = 'throws'; }
+    assert.equal(ours, legacy, name);
+    if (legacy === true) images++;
+  }
+  // Every byte in every place of every extension, either case (the key is lowercase: assetKey; Legacy lowers the extension itself).
+  for (const extension of ['jpg', 'jpeg', 'bmp', 'gif', 'png', 'tga']) for (let at = 0; at < extension.length; at++) for (let byte = 0; byte < 256; byte++) {
+    const raw = Buffer.from(`data\\texture\\a.${extension}`, 'latin1'); raw[raw.length - extension.length + at] = byte;
+    let legacy, ours;
+    try { legacy = legacyLoadsAsImage(raw.toString('latin1')); } catch { legacy = 'throws'; }
+    try { ours = legacyRemovesMagenta(assetKey(raw)); } catch { ours = 'throws'; }
+    assert.equal(ours, legacy, `${extension} byte ${byte} at ${at}`);
+  }
+  // Independent of the oracle: a bmp, png, jpg, jpeg or gif is an image; a tga, a dds or a name with no extension is not.
+  assert.deepEqual([images, legacyRemovesMagenta(assetKey(Buffer.from('data\\texture\\grass.bmp'))), legacyRemovesMagenta(assetKey(Buffer.from('data\\texture\\rock.tga')))], [10, true, false]);
+});
+
+// A codec that remembers the texture jobs the generator sends (the light pictures go through as identityCodec does them).
+const jobsOf = () => { const jobs = []; return { jobs, codec: (command, args, options) => { for (const job of JSON.parse(options.input)) if (!job.rgba) jobs.push(job); return identityCodec()(command, args, options); } }; };
+const threeTextures = (names) => { const scene = litScene(1); scene.names = names; scene.tiles.forEach((tile, i) => { tile.texture = i % names.length; }); return scene; };
+test('generator wiring: each texture job says whether Legacy takes its magenta out, by its GND name; the same bytes must load alike under every name', () => {
+  const files = { 'grass.bmp': Buffer.from('grass texture'), 'rock.tga': Buffer.from('rock texture'), 'sand.PNG': Buffer.from('sand texture') };
+  const { jobs, codec } = jobsOf();
+  assert.doesNotThrow(() => packOne(threeTextures(Object.keys(files)), LIGHTS.noon, codec, files), 'three textures pack');
+  const bySha = (a, b) => a[0].localeCompare(b[0], 'en');
+  assert.deepEqual(jobs.map((job) => [job.sha256, job.magenta]).sort(bySha), [[sha256(files['grass.bmp']), true], [sha256(files['rock.tga']), false], [sha256(files['sand.PNG']), true]].sort(bySha));
+  // One file under two image names: one job, magenta out.
+  const same = Buffer.from('one texture'), twice = jobsOf();
+  assert.doesNotThrow(() => packOne(threeTextures(['a.bmp', 'b.png']), LIGHTS.noon, twice.codec, { 'a.bmp': same, 'b.png': same }), 'one file under two image names packs');
+  assert.deepEqual(twice.jobs.map((job) => [job.sha256, job.magenta]), [[sha256(same), true]]);
+  // ...and as an image under one name and a Targa under another: Legacy would show two textures, one file cannot be both.
+  for (const names of [['a.bmp', 'b.tga'], ['b.tga', 'a.bmp']])
+    assert.throws(() => packOne(threeTextures(names), LIGHTS.noon, identityCodec(), { [names[0]]: same, [names[1]]: same }), /both with and without Legacy's magenta removal/, names.join());
+});
+
+// Pixels of a 10x1 client bmp: magenta, the thresholds of Texture.js:172 (r > 230, g < 20, b > 230) each just in and just out, and colours that are not magenta.
+const MAGENTA_ROW = [[255, 0, 255], [231, 19, 231], [230, 19, 231], [231, 20, 231], [231, 19, 230], [240, 10, 240], [200, 0, 200], [255, 255, 255], [255, 0, 0], [0, 0, 255]];
+const MAGENTA_OUT = [true, true, false, false, false, true, false, false, false, false];
+const decodeWebp = (data) => {
+  const python = 'import sys,base64,io;from PIL import Image;sys.stdout.write(base64.b64encode(Image.open(io.BytesIO(base64.b64decode(sys.stdin.read()))).convert("RGBA").tobytes()).decode())';
+  const result = spawnSync('python', ['-I', '-c', python], { input: data, encoding: 'utf8', windowsHide: true });
+  assert.equal(result.status, 0, result.stderr); return [...Buffer.from(result.stdout, 'base64')];
+};
+test('texture glue takes the magenta out as Legacy removeMagenta does when the job says so, keeps it when not, and refuses a job that says neither', { timeout: 150000 }, () => {
+  const rgba = MAGENTA_ROW.flatMap((rgb) => [...rgb, 255]);
+  const result = glue([['row.bmp', rgba, { magenta: true }, [10, 1]], ['row2.bmp', rgba, { magenta: false }, [10, 1]]]);
+  assert.equal(result.status, 0, result.stderr);
+  const [out, kept] = result.stdout.trim().split(/\r?\n/).map((line) => JSON.parse(line));
+  assert.deepEqual([out.alpha, kept.alpha], [true, false]);
+  // Alpha is lossless in the WebP (Pillow's alpha_quality 100): exactly Legacy's 0 where magenta was, 255 elsewhere. The colour under a hole is
+  // the lossy codec's (Ground.fs:37-38 discards the texel whatever its colour; the page drops it the same way).
+  const removed = decodeWebp(out.data), plain = decodeWebp(kept.data);
+  assert.deepEqual(MAGENTA_ROW.map((_, i) => removed[i * 4 + 3]), MAGENTA_OUT.map((gone) => gone ? 0 : 255));
+  assert.deepEqual(MAGENTA_ROW.map((_, i) => plain[i * 4 + 3]), Array(10).fill(255), 'a Targa keeps its magenta');
+  // A png with holes of its own keeps them with its magenta out too.
+  const holed = glue([['holed', [...rgba.slice(0, 4), 9, 9, 9, 0, 9, 9, 9, 255, 9, 9, 9, 255], { magenta: true }]]);
+  assert.equal(holed.status, 0, holed.stderr); assert.deepEqual(decodeWebp(JSON.parse(holed.stdout).data).filter((_, i) => i % 4 === 3), [0, 0, 255, 255]);
+  for (const magenta of [undefined, 'true', 1, 0, null]) {
+    const refused = glue([['row.bmp', rgba, { magenta }, [10, 1]]]);
+    assert.notEqual(refused.status, 0, String(magenta)); assert.match(refused.stderr, /without its magenta rule/, String(magenta)); assert.equal(refused.stdout, '');
+  }
+});
+
+test('texture glue reports a texture with one hole as holed (alpha[0] counts from one pixel)', { timeout: 150000 }, () => {
+  for (const at of [0, 3]) {
+    const pixels = Array.from({ length: 4 }, (_, i) => [90, 90, 90, i === at ? 0 : 255]).flat();
+    const one = glue([['one', pixels], ['one.bmp', pixels.map((v, i) => i % 4 === 3 ? 255 : v), { magenta: true }]]);
+    assert.equal(one.status, 0, one.stderr);
+    assert.deepEqual(one.stdout.trim().split(/\r?\n/).map((line) => JSON.parse(line).alpha), [true, false], `hole at ${at}`);
+  }
+  const onePink = glue([['pink.bmp', [255, 0, 255, 255, 90, 90, 90, 255, 90, 90, 90, 255, 90, 90, 90, 255], { magenta: true }]]);
+  assert.equal(onePink.status, 0, onePink.stderr); assert.equal(JSON.parse(onePink.stdout).alpha, true, 'one magenta pixel is one hole');
+});
+
+// R2 (review MINOR-1): the weights, and Q1's light pictures, are read past the texture table, whose size is its count times its name length,
+// both from the file (Loaders/Ground.js:93-111). Client grounds all have names of 80; these do not.
+test('weights follow Legacy on grounds with several textures and a name length that is not 80 (the texture table is skipped by its own size)', () => {
+  for (const [names, nameLength] of /** @type {[string[], number][]} */ ([[['a.bmp', 'b.bmp', 'c.tga'], 40], [['only.bmp'], 120], [['a.bmp', 'b.bmp'], 80], [['x.bmp', 'y.bmp', 'z.bmp', 'w.bmp', 'v.bmp'], 24]])) {
+    const scene = slopedScene(3); scene.names = names; scene.nameLength = nameLength; scene.tiles.forEach((tile, i) => { tile.texture = i % names.length; });
+    const bytes = makeLitGround(scene), rsw = makeWorld({ light: LIGHTS.low }), ground = parseGround(bytes), label = `${names.length}x${nameLength}`;
+    assert.deepEqual([ground.textures, bytes.readUInt32LE(22)], [names, nameLength]);
+    // The light pictures are the same as the ground's with the usual one name of 80 (Q1's tests hold those to Legacy).
+    const usual = makeLitGround({ ...scene, names: ['grass.bmp'], nameLength: 80, tiles: scene.tiles.map((tile) => ({ ...tile, texture: 0 })) });
+    let light, baked;
+    assert.doesNotThrow(() => { light = bakeGroundLight(bytes, ground); }, label);
+    assert.deepEqual(light, bakeGroundLight(usual, parseGround(usual)), `${label}: light pictures`);
+    assert.doesNotThrow(() => { baked = bakeGroundWeight(bytes, ground, { ...LIGHTS.low, ...legacyWorldLight(rsw) }); }, label);
+    const flat = flatOf(LIGHTS.low);
+    let sloped = 0;
+    for (const { x, y, weight } of legacyVertices(bytes, rsw)) {
+      const ours = flat + (baked.codes[x + y * baked.width] - WEIGHT_ZERO) / WEIGHT_STEP;
+      assert.ok(Math.abs(ours - weight) <= 0.5 / WEIGHT_STEP + 1e-6, `${names.length}x${nameLength} corner ${x},${y}: ours ${ours} Legacy ${weight}`);
+      if (Math.abs(weight - flat) > 1 / 255) sloped++;
+    }
+    assert.ok(sloped > 100, `${names.length}x${nameLength}: the ground is sloped (${sloped})`);
+  }
 });

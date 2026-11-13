@@ -294,6 +294,8 @@ export const SLOPE_WEB_MUTANTS = [
   ['state.lightBytes.weights.bytes', 'state', 'weights in bytes', SW, 'a flat floor with its weights', 'data.lit.weights?.byteLength??0', 'data.lit.weights?.length??0'],
   ['state.lightBytes.weights.chain', 'state', 'weights?. (weightless pack)', SW, 'per-frame cost', 'data.lit.weights?.byteLength??0', 'data.lit.weights.byteLength??0'],
   ['state.lightBytes.weights.none', 'state', '?? 0 (weightless pack)', L, 'light is read once', 'data.lit.weights?.byteLength??0', 'data.lit.weights?.byteLength??1'],
+  // R2 (review MAJOR-3, RW.weight.truthy): a falsy weight that is there must be refused with the layout, before anything is fetched.
+  ['validateLight.weight.truthy', 'validateLight', 'value.light.weight!==undefined (a falsy weight)', SW, 'broken weight picture', 'if (value.light.weight!==undefined && !lightImage(value.light.weight', 'if (value.light.weight && !lightImage(value.light.weight'],
 ];
 // The generator, its library and the texture glue. [id, function, decision, target, test name pattern, from, to, suite]
 const TG = 'slope';
@@ -346,6 +348,43 @@ export const SLOPE_PACK_MUTANTS = [
   ['tglue.width.edge', 'main', 'width > 1024 (1024 itself)', TGLUE, 'texture glue keeps its checks', 'or original.width > 1024 or', 'or original.width >= 1024 or', TG],
   ['tglue.height.edge', 'main', 'height > 1024 (1024 itself)', TGLUE, 'texture glue keeps its checks', 'or original.height > 1024:', 'or original.height >= 1024:', TG],
   ['tglue.size.deleted', 'main', 'size budget (line)', TGLUE, 'texture glue keeps its checks', '            if original.width < 1 or original.height < 1 or original.width > 1024 or original.height > 1024:\n                raise ValueError("Texture exceeds 1024x1024 decode budget")\n', '', TG],
+  // R2 (review MAJOR-2, R.glue.flag.gt1): one transparent pixel is a hole.
+  ['tglue.flag.gt1', 'main', 'alpha[0] > 0 (one pixel)', TGLUE, 'texture glue reports a texture with one hole', '"alpha": alpha[0] > 0,', '"alpha": alpha[0] > 1,', TG],
+  // R2 (review MAJOR-1): Legacy's magenta removal, Utils/Texture.js:156-176, when the generator says the name loads as an image.
+  ['tglue.magenta.rule.deleted', 'main', 'the job says a magenta rule (line)', TGLUE, 'texture glue takes the magenta out', '            if not isinstance(magenta, bool):\n                raise ValueError("Texture job without its magenta rule")\n', '', TG],
+  ['tglue.magenta.rule.bool', 'main', 'isinstance(magenta, bool)', TGLUE, 'texture glue takes the magenta out', 'if not isinstance(magenta, bool):', 'if not isinstance(magenta, int):', TG],
+  ['tglue.magenta.never', 'main', 'if magenta (removed)', TGLUE, 'texture glue takes the magenta out', '            if magenta:\n', '            if False:\n', TG],
+  ['tglue.magenta.always', 'main', 'if magenta (kept)', TGLUE, 'texture glue takes the magenta out', '            if magenta:\n', '            if True:\n', TG],
+  ['tglue.magenta.red.edge', 'main', 'r > 230 (230 itself)', TGLUE, 'texture glue takes the magenta out', 'red.point(lambda v: 255 if v > 230 else 0)', 'red.point(lambda v: 255 if v >= 230 else 0)', TG],
+  ['tglue.magenta.red.over', 'main', 'r > 230 (231)', TGLUE, 'texture glue takes the magenta out', 'red.point(lambda v: 255 if v > 230 else 0)', 'red.point(lambda v: 255 if v > 231 else 0)', TG],
+  ['tglue.magenta.green.edge', 'main', 'g < 20 (20 itself)', TGLUE, 'texture glue takes the magenta out', 'green.point(lambda v: 255 if v < 20 else 0)', 'green.point(lambda v: 255 if v <= 20 else 0)', TG],
+  ['tglue.magenta.green.under', 'main', 'g < 20 (19)', TGLUE, 'texture glue takes the magenta out', 'green.point(lambda v: 255 if v < 20 else 0)', 'green.point(lambda v: 255 if v < 19 else 0)', TG],
+  ['tglue.magenta.blue.edge', 'main', 'b > 230 (230 itself)', TGLUE, 'texture glue takes the magenta out', 'blue.point(lambda v: 255 if v > 230 else 0)', 'blue.point(lambda v: 255 if v >= 230 else 0)', TG],
+  ['tglue.magenta.blue.over', 'main', 'b > 230 (231)', TGLUE, 'texture glue takes the magenta out', 'blue.point(lambda v: 255 if v > 230 else 0)', 'blue.point(lambda v: 255 if v > 231 else 0)', TG],
+  ['tglue.magenta.and.outer', 'main', '(r and g) and b', TGLUE, 'texture glue takes the magenta out', 'mask = ImageChops.multiply(ImageChops.multiply(', 'mask = ImageChops.add(ImageChops.multiply(', TG],
+  ['tglue.magenta.and.inner', 'main', 'r and g', TGLUE, 'texture glue takes the magenta out', 'ImageChops.multiply(ImageChops.multiply(red', 'ImageChops.multiply(ImageChops.add(red', TG],
+  ['tglue.magenta.paste.deleted', 'main', 'magenta becomes a hole (line)', TGLUE, 'texture glue takes the magenta out', '                image.paste((0, 0, 0, 0), mask=mask)\n', '', TG],
+  ['tglue.magenta.paste.alpha', 'main', 'to 0, 0, 0, 0 (alpha 0)', TGLUE, 'texture glue takes the magenta out', 'image.paste((0, 0, 0, 0), mask=mask)', 'image.paste((0, 0, 0, 255), mask=mask)', TG],
+  ['magenta.ext.jpg', 'legacyRemovesMagenta', "'jpg' is an image", LIB, 'which ground textures lose their magenta', "new Set(['jpg', 'jpeg', 'bmp', 'gif', 'png'])", "new Set(['jpeg', 'bmp', 'gif', 'png'])", TG],
+  ['magenta.ext.jpeg', 'legacyRemovesMagenta', "'jpeg' is an image", LIB, 'which ground textures lose their magenta', "new Set(['jpg', 'jpeg', 'bmp', 'gif', 'png'])", "new Set(['jpg', 'bmp', 'gif', 'png'])", TG],
+  ['magenta.ext.bmp', 'legacyRemovesMagenta', "'bmp' is an image", LIB, 'which ground textures lose their magenta', "new Set(['jpg', 'jpeg', 'bmp', 'gif', 'png'])", "new Set(['jpg', 'jpeg', 'gif', 'png'])", TG],
+  ['magenta.ext.gif', 'legacyRemovesMagenta', "'gif' is an image", LIB, 'which ground textures lose their magenta', "new Set(['jpg', 'jpeg', 'bmp', 'gif', 'png'])", "new Set(['jpg', 'jpeg', 'bmp', 'png'])", TG],
+  ['magenta.ext.png', 'legacyRemovesMagenta', "'png' is an image", LIB, 'which ground textures lose their magenta', "new Set(['jpg', 'jpeg', 'bmp', 'gif', 'png'])", "new Set(['jpg', 'jpeg', 'bmp', 'gif'])", TG],
+  ['magenta.ext.tga', 'legacyRemovesMagenta', "'tga' is not", LIB, 'which ground textures lose their magenta', "new Set(['jpg', 'jpeg', 'bmp', 'gif', 'png'])", "new Set(['jpg', 'jpeg', 'bmp', 'gif', 'png', 'tga'])", TG],
+  ['magenta.trim', 'legacyRemovesMagenta', 'name trimmed (FileManager.js:388)', LIB, 'which ground textures lose their magenta', ".toString('latin1').trim();", ".toString('latin1');", TG],
+  ['magenta.slice', 'legacyRemovesMagenta', "the match's first character dropped", LIB, 'which ground textures lose their magenta', '.match(/.[^.]+$/)[0].slice(1)', '.match(/.[^.]+$/)[0].slice(0)', TG],
+  ['magenta.regex', 'legacyRemovesMagenta', 'regex: any character then no dot to the end', LIB, 'which ground textures lose their magenta', '.match(/.[^.]+$/)', '.match(/\\.[^.]+$/)', TG],
+  ['pack.magenta.name', 'packGround', "each texture's own rule (statement)", GEN, 'each texture job says', 'magenta: legacyRemovesMagenta(key) }', 'magenta: true }', TG],
+  ['pack.magenta.job', 'packGround', 'the rule goes to the glue (statement)', GEN, 'each texture job says', '({ file, sha256: row.sha256, magenta })', '({ file, sha256: row.sha256 })', TG],
+  ['pack.magenta.conflict.deleted', 'packGround', 'one file loaded two ways refused (line)', GEN, 'each texture job says', "    if (seen && seen.magenta !== source.magenta) throw Error(`Texture loaded both with and without Legacy's magenta removal: ${source.row.logical}`);\n", '', TG],
+  ['pack.magenta.conflict.same', 'packGround', 'seen.magenta !== source.magenta', GEN, 'each texture job says', 'if (seen && seen.magenta !== source.magenta)', 'if (seen && seen.magenta === source.magenta)', TG],
+  ['pack.magenta.conflict.seen', 'packGround', 'seen (first name of a file)', GEN, 'each texture job says', 'if (seen && seen.magenta !== source.magenta)', 'if (seen.magenta !== source.magenta)', TG],
+  ['pack.magenta.unique', 'packGround', 'each file once (statement)', GEN, 'each texture job says', '    bySha.set(source.row.sha256, source);\n', '', TG],
+  // R2 (review MINOR-1): the surfaces start past the texture table, its count times its name length.
+  ['weight.header.length', 'bakeGroundWeight', 'texture table: x name length', LIB, 'several textures and a name length', 'bytes.readUInt32LE(18) * bytes.readUInt32LE(22), lightmaps = ', 'bytes.readUInt32LE(18) * 80, lightmaps = ', TG],
+  ['weight.header.count', 'bakeGroundWeight', 'texture table: count x', LIB, 'several textures and a name length', '26 + bytes.readUInt32LE(18) * bytes.readUInt32LE(22), lightmaps = ', '26 + bytes.readUInt32LE(22), lightmaps = ', TG],
+  ['light.header.length', 'bakeGroundLight', 'texture table: x name length', LIB, 'several textures and a name length', 'bytes.readUInt32LE(18) * bytes.readUInt32LE(22), count = ', 'bytes.readUInt32LE(18) * 80, count = ', TG],
+  ['light.header.count', 'bakeGroundLight', 'texture table: count x', LIB, 'several textures and a name length', '26 + bytes.readUInt32LE(18) * bytes.readUInt32LE(22), count = ', '26 + bytes.readUInt32LE(22), count = ', TG],
 ];
 // Decisions no input can tell from their mutant (lesson M70); each is run against its whole test file (evidence log), with the reason.
 // Fields: id, function, decision, target, suite key, from, to, why.

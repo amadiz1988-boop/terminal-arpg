@@ -2,14 +2,15 @@
 // Binary layouts: RBL 00018f7 Loaders/Ground.js:36-53,93-135,146-213 (GND 1.7) and Loaders/World.js:88-190 (RSW).
 
 // lights: [{ shadow: 64 bytes, glow: 192 bytes }]; tiles: [{ uv: 8 floats, texture, light, color: [b, g, r, a] }];
-// surfaces: [{ up, front, right, heights }], south row first as the file has them.
-export function makeLitGround({ width, height, names = ['grass.bmp'], lights, tiles, surfaces }) {
-  const lightStart = 26 + names.length * 80 + 16, tileStart = lightStart + lights.length * 256 + 4;
+// surfaces: [{ up, front, right, heights }], south row first as the file has them. names: the texture table, each name in nameLength bytes
+// (Loaders/Ground.js:93-111 reads the count and the length from the file; client grounds use 80).
+export function makeLitGround({ width, height, names = ['grass.bmp'], nameLength = 80, lights, tiles, surfaces }) {
+  const lightStart = 26 + names.length * nameLength + 16, tileStart = lightStart + lights.length * 256 + 4;
   const surfaceStart = tileStart + tiles.length * 40, bytes = Buffer.alloc(surfaceStart + width * height * 28);
   bytes.write('GRGN'); bytes[4] = 1; bytes[5] = 7;
   bytes.writeUInt32LE(width, 6); bytes.writeUInt32LE(height, 10); bytes.writeFloatLE(10, 14);
-  bytes.writeUInt32LE(names.length, 18); bytes.writeUInt32LE(80, 22);
-  names.forEach((name, i) => bytes.write(name, 26 + i * 80, 80, 'latin1'));
+  bytes.writeUInt32LE(names.length, 18); bytes.writeUInt32LE(nameLength, 22);
+  names.forEach((name, i) => bytes.write(name, 26 + i * nameLength, nameLength, 'latin1'));
   [lights.length, 8, 8, 1].forEach((v, i) => bytes.writeInt32LE(v, lightStart - 16 + i * 4));
   lights.forEach(({ shadow, glow }, i) => { bytes.set(shadow, lightStart + i * 256); bytes.set(glow, lightStart + i * 256 + 64); });
   bytes.writeUInt32LE(tiles.length, tileStart - 4);

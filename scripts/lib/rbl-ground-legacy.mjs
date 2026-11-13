@@ -136,3 +136,37 @@ export function renderLegacyInPage(input) {
   if (gl.getError()) throw Error('Legacy ground render raised a GL error');
   return out;
 }
+
+// Q1b: how Legacy loads a ground texture, from the files' own text. MapLoader.js:404-410 asks for data\texture\<GND name>; Core/FileManager.js
+// trims the name (:388), takes its extension (:391-395) and makes a blob of the image cases (:406-413); a blob reaches Utils/Texture.js load's
+// Image path (:55-75), which runs removeMagenta (:156-176). legacyLoadsAsImage(name): does the name take that path.
+export function legacyLoadsAsImage(filename) {
+  const source = text['Core/FileManager.js'].replaceAll('\r\n', '\n');
+  const load = /\n\t\tfilename = (filename\.replace\([^\n]+\));\n\n\t\tFileManager\.get\(filename, \(buffer, error\) => \{\n\t\t\tconst ext = (filename[^;]+);/.exec(source);
+  const trim = load?.[1], ext = load?.[2];
+  const images = /\n\t\t\t\t\t\/\/ Regular images files\n((?:\t+case '\w+':\n)+)\t+result = URL\.createObjectURL\(new Blob\(\[buffer\], \{ type: 'image\/' \+ ext \}\)\);/.exec(source);
+  if (!trim || !ext || !images) throw Error('Legacy FileManager image cases not found');
+  const cases = [...images[1].matchAll(/case '(\w+)':/g)].map((match) => match[1]);
+  // oxlint-disable-next-line no-implied-eval -- Legacy's own two lines, run as written
+  const extension = new Function('filename', `filename = ${trim}; return ${ext};`)(filename);
+  return cases.includes(extension);
+}
+// Utils/Texture.js load (:30-76) and removeMagenta (:156-176) as written, for the page: a module scope with its procCanvas and a Targa leaf.
+export function legacyTextureSource() {
+  const source = text['Utils/Texture.js'].replaceAll('\r\n', '\n'), part = (head) => {
+    const start = source.indexOf(`\n${head}`);
+    if (start < 0) throw Error(`Legacy Texture function not found: ${head}`);
+    return source.slice(start + 1, source.indexOf('\n};\n', start) + 3);
+  };
+  return part('Texture.load = function load(data, oncomplete) {') + part('Texture.removeMagenta = function removeMagenta(canvas) {');
+}
+// Runs IN THE PAGE: Legacy's Texture.load of an image blob URL; resolves the RGBA pixels of the canvas it hands to its callback.
+export function legacyLoadTextureInPage({ source, url }) {
+  const Texture = {}, procCanvas = document.createElement('canvas'), procCtx = procCanvas.getContext('2d', { willReadFrequently: true });
+  // oxlint-disable-next-line no-implied-eval -- Legacy's own function text, run in its module scope
+  new Function('Texture', 'procCanvas', 'procCtx', 'Targa', source)(Texture, procCanvas, procCtx, class Targa { load() { throw Error('not a tga'); } });
+  return new Promise((resolve, reject) => Texture.load(url, function loaded(success) {
+    if (!success) { reject(Error('Legacy texture load failed')); return; }
+    resolve([...this.getContext('2d').getImageData(0, 0, this.width, this.height).data]);
+  }));
+}

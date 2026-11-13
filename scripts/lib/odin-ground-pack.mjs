@@ -23,6 +23,16 @@ export function assetKey(bytes) {
   return Buffer.from(bytes).map((v) => v === 47 ? 92 : v >= 65 && v <= 90 ? v + 32 : v).toString('hex');
 }
 const decoder = new TextDecoder('euc-kr', { fatal: true });
+// Whether Legacy takes a texture's magenta out when it loads it, by the name the GND gives (the MANIFEST key, data\texture\ and all).
+// Core/FileManager.js:388 trims the name and :391-395 takes the extension as the text after /.[^.]+$/'s first character, lowercased (the key is
+// lowercase already: assetKey lowers A-Z, and lowering a byte of 128 or more never makes a letter of an extension); :406-413 hands a jpg, jpeg,
+// bmp, gif or png over as a blob, which Utils/Texture.js:55-75 draws to a canvas and runs removeMagenta on (:156-176); a tga (:428-430) or any
+// other name (:477-479) stays an ArrayBuffer, read by Targa (:41-52) with every pixel kept.
+const MAGENTA_EXTENSIONS = new Set(['jpg', 'jpeg', 'bmp', 'gif', 'png']);
+export function legacyRemovesMagenta(key) {
+  const name = Buffer.from(key, 'hex').toString('latin1').trim();
+  return MAGENTA_EXTENSIONS.has(name.match(/.[^.]+$/)[0].slice(1));
+}
 
 // RBL b6ee6af55cf9 Loaders/Ground.js:36-53,89-135,173-213. No atlas transform.
 export function parseGround(bytes) {

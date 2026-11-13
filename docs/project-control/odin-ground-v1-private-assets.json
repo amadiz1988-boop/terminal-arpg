@@ -1452,7 +1452,7 @@
   }
  ],
  "fileCount": 2402,
- "totalBytes": 136028012,
+ "totalBytes": 136025418,
  "textureFileCount": 1120,
  "lightFileCount": 1002,
  "maxLayoutBytes": 347722,
@@ -1461,9 +1461,9 @@
   {
    "map": "abbey01",
    "sourceMap": "abbey01",
-   "path": "/ro/client/ground/layouts/0c23e53e19f1bab3d3ad63ddac4db2312ea8bd113d5543d14d0ea1ae5369c170.json",
-   "bytes": 204798,
-   "sha256": "0c23e53e19f1bab3d3ad63ddac4db2312ea8bd113d5543d14d0ea1ae5369c170",
+   "path": "/ro/client/ground/layouts/8aa9a367ffc5c8b9cc5785d3a05d50179387b9cd3ea8dc26915321cc1df07db4.json",
+   "bytes": 204811,
+   "sha256": "8aa9a367ffc5c8b9cc5785d3a05d50179387b9cd3ea8dc26915321cc1df07db4",
    "width": 200,
    "height": 200,
    "textureCount": 26,
@@ -1901,9 +1901,9 @@
   {
    "map": "bif_fild01",
    "sourceMap": "bif_fild01",
-   "path": "/ro/client/ground/layouts/661b0092d6c6cb7e2b089376921af2447d1e3920aa89e9053fba3759a4d3aa42.json",
-   "bytes": 165683,
-   "sha256": "661b0092d6c6cb7e2b089376921af2447d1e3920aa89e9053fba3759a4d3aa42",
+   "path": "/ro/client/ground/layouts/df7ad72a2e5dea39fbbcae4a5d4b533202c13778c2a132cd44cb1f9f8924a2eb.json",
+   "bytes": 165696,
+   "sha256": "df7ad72a2e5dea39fbbcae4a5d4b533202c13778c2a132cd44cb1f9f8924a2eb",
    "width": 200,
    "height": 200,
    "textureCount": 9,
@@ -1921,9 +1921,9 @@
   {
    "map": "bif_fild02",
    "sourceMap": "bif_fild02",
-   "path": "/ro/client/ground/layouts/6957dd97f47de98e96f6fb7e652619843a5963d105d2106ff520c4226925847a.json",
-   "bytes": 153465,
-   "sha256": "6957dd97f47de98e96f6fb7e652619843a5963d105d2106ff520c4226925847a",
+   "path": "/ro/client/ground/layouts/5276a4673522bfd62ca7a043319a84ce480f512e0c4ee8d69d4be5a7c14adb72.json",
+   "bytes": 153478,
+   "sha256": "5276a4673522bfd62ca7a043319a84ce480f512e0c4ee8d69d4be5a7c14adb72",
    "width": 200,
    "height": 200,
    "textureCount": 9,
@@ -2301,9 +2301,9 @@
   {
    "map": "dic_dun01",
    "sourceMap": "dic_dun01",
-   "path": "/ro/client/ground/layouts/fda0460e37aaab52ab9b956b65522282f7ddcdce240b24e8515d276e53076767.json",
-   "bytes": 85686,
-   "sha256": "fda0460e37aaab52ab9b956b65522282f7ddcdce240b24e8515d276e53076767",
+   "path": "/ro/client/ground/layouts/69a46158e524da0d40081561612c96810a6d78e7188e3590ba7300e8469bafd1.json",
+   "bytes": 85699,
+   "sha256": "69a46158e524da0d40081561612c96810a6d78e7188e3590ba7300e8469bafd1",
    "width": 200,
    "height": 128,
    "textureCount": 10,
@@ -3402,9 +3402,9 @@
   {
    "map": "gon_dun02",
    "sourceMap": "gon_dun02",
-   "path": "/ro/client/ground/layouts/bf41958be38678d4285a2acba2d88fbcc5506c6210c1e026c55126ce5084f0bb.json",
-   "bytes": 69442,
-   "sha256": "bf41958be38678d4285a2acba2d88fbcc5506c6210c1e026c55126ce5084f0bb",
+   "path": "/ro/client/ground/layouts/e3f82dba25e43b4618049985ba4e1a28544e6706ce9a56411119f81350afdadb.json",
+   "bytes": 69455,
+   "sha256": "e3f82dba25e43b4618049985ba4e1a28544e6706ce9a56411119f81350afdadb",
    "width": 150,
    "height": 150,
    "textureCount": 4,
@@ -3842,9 +3842,9 @@
   {
    "map": "iz_dun04",
    "sourceMap": "iz_dun04",
-   "path": "/ro/client/ground/layouts/2bacfcd62988a710c3d7247dcc533c62a3ad2a1660415e2245b684102ad127c8.json",
-   "bytes": 88087,
-   "sha256": "2bacfcd62988a710c3d7247dcc533c62a3ad2a1660415e2245b684102ad127c8",
+   "path": "/ro/client/ground/layouts/a326560bd31c4fc8a1155225a7cadb4083bf88536a5eee6d55e77108e1afcc96.json",
+   "bytes": 88139,
+   "sha256": "a326560bd31c4fc8a1155225a7cadb4083bf88536a5eee6d55e77108e1afcc96",
    "width": 140,
    "height": 150,
    "textureCount": 11,
@@ -3862,9 +3862,9 @@
   {
    "map": "iz_dun05",
    "sourceMap": "iz_dun05",
-   "path": "/ro/client/ground/layouts/6f8cd0f231e9a2ff1b348dc31ce1b7f9ac6f1daaeee19a9aebd48e400c09922e.json",
-   "bytes": 78502,
-   "sha256": "6f8cd0f231e9a2ff1b348dc31ce1b7f9ac6f1daaeee19a9aebd48e400c09922e",
+   "path": "/ro/client/ground/layouts/f34a245a82221064207547569ebaf31ee4350bbd7dd1f22e68125c9af76392af.json",
+   "bytes": 78515,
+   "sha256": "f34a245a82221064207547569ebaf31ee4350bbd7dd1f22e68125c9af76392af",
    "width": 140,
    "height": 140,
    "textureCount": 9,
@@ -3962,9 +3962,9 @@
   {
    "map": "kh_dun02",
    "sourceMap": "kh_dun02",
-   "path": "/ro/client/ground/layouts/37ee4a95a2cb2c8b3f7dd78b3017f6adc96c2c05c274718bab4044009a493e34.json",
-   "bytes": 84986,
-   "sha256": "37ee4a95a2cb2c8b3f7dd78b3017f6adc96c2c05c274718bab4044009a493e34",
+   "path": "/ro/client/ground/layouts/f8ed20c07dd2bac2b374c93abe2be77beac721c9b990673a9877c39d0490e686.json",
+   "bytes": 85012,
+   "sha256": "f8ed20c07dd2bac2b374c93abe2be77beac721c9b990673a9877c39d0490e686",
    "width": 120,
    "height": 120,
    "textureCount": 23,
@@ -4022,9 +4022,9 @@
   {
    "map": "lhz_dun01",
    "sourceMap": "lhz_dun01",
-   "path": "/ro/client/ground/layouts/8e21184eef08dee0784f3cf863103492ca62c6408d37b9584ce35a44eed53b42.json",
-   "bytes": 111127,
-   "sha256": "8e21184eef08dee0784f3cf863103492ca62c6408d37b9584ce35a44eed53b42",
+   "path": "/ro/client/ground/layouts/ee482756bd138961de2c4666072b93578ef8802fc826e4bda3c9a3585c8d8d95.json",
+   "bytes": 111179,
+   "sha256": "ee482756bd138961de2c4666072b93578ef8802fc826e4bda3c9a3585c8d8d95",
    "width": 150,
    "height": 150,
    "textureCount": 27,
@@ -4042,9 +4042,9 @@
   {
    "map": "lhz_dun02",
    "sourceMap": "lhz_dun02",
-   "path": "/ro/client/ground/layouts/8f0328293382fa809e97f39b95815d7519aabd9b5f7bd6fdf322756277ae916b.json",
-   "bytes": 87996,
-   "sha256": "8f0328293382fa809e97f39b95815d7519aabd9b5f7bd6fdf322756277ae916b",
+   "path": "/ro/client/ground/layouts/658a2e08013bc2ea418c6c44a3b9a730aac64364a715ac0c71996a446bbd5654.json",
+   "bytes": 88048,
+   "sha256": "658a2e08013bc2ea418c6c44a3b9a730aac64364a715ac0c71996a446bbd5654",
    "width": 150,
    "height": 150,
    "textureCount": 17,
@@ -4202,9 +4202,9 @@
   {
    "map": "ma_dun01",
    "sourceMap": "ma_dun01",
-   "path": "/ro/client/ground/layouts/dd17b55fd76d79bebfd3a7a2bd3acd4c821dddbe85e1aca668cda8486fe00aca.json",
-   "bytes": 39375,
-   "sha256": "dd17b55fd76d79bebfd3a7a2bd3acd4c821dddbe85e1aca668cda8486fe00aca",
+   "path": "/ro/client/ground/layouts/048a3ccd1fce3cd2e08e49e28f0f5b158ada751f9fdab9e0bc752a62ed0d85e6.json",
+   "bytes": 39388,
+   "sha256": "048a3ccd1fce3cd2e08e49e28f0f5b158ada751f9fdab9e0bc752a62ed0d85e6",
    "width": 100,
    "height": 100,
    "textureCount": 7,
@@ -4762,9 +4762,9 @@
   {
    "map": "moc_fild16",
    "sourceMap": "moc_fild16",
-   "path": "/ro/client/ground/layouts/217d7648dd4534ad4444a4bf7e6290ecf5249706a7eab71215ad37f32d1eb25e.json",
-   "bytes": 197691,
-   "sha256": "217d7648dd4534ad4444a4bf7e6290ecf5249706a7eab71215ad37f32d1eb25e",
+   "path": "/ro/client/ground/layouts/efc98912fb4a4a75fdb38014d47dd881f8075b9d5444d0bb760017b8581af6e8.json",
+   "bytes": 197704,
+   "sha256": "efc98912fb4a4a75fdb38014d47dd881f8075b9d5444d0bb760017b8581af6e8",
    "width": 200,
    "height": 200,
    "textureCount": 35,
@@ -5362,9 +5362,9 @@
   {
    "map": "pay_fild03",
    "sourceMap": "pay_fild03",
-   "path": "/ro/client/ground/layouts/d1a954f82d1a8035b10f43ca895c5c8c4c96d5830e95a16173cb9bb8445cf6c5.json",
-   "bytes": 141814,
-   "sha256": "d1a954f82d1a8035b10f43ca895c5c8c4c96d5830e95a16173cb9bb8445cf6c5",
+   "path": "/ro/client/ground/layouts/6de8b1223983aeeb3dfb43708eb135392440a9f80fb54c580a54f93d0fde4763.json",
+   "bytes": 141827,
+   "sha256": "6de8b1223983aeeb3dfb43708eb135392440a9f80fb54c580a54f93d0fde4763",
    "width": 208,
    "height": 150,
    "textureCount": 17,
@@ -6102,9 +6102,9 @@
   {
    "map": "ra_san03",
    "sourceMap": "ra_san03",
-   "path": "/ro/client/ground/layouts/ed1ed1bcb46ef614abfd7b19a6ea1ce76a3d3c89ac99912c419dd73068306b33.json",
-   "bytes": 123328,
-   "sha256": "ed1ed1bcb46ef614abfd7b19a6ea1ce76a3d3c89ac99912c419dd73068306b33",
+   "path": "/ro/client/ground/layouts/2d9cf7f3a5ce7c312134a9bddedbb966c4ce44ef35c69156fa67117aca4bff6d.json",
+   "bytes": 123341,
+   "sha256": "2d9cf7f3a5ce7c312134a9bddedbb966c4ce44ef35c69156fa67117aca4bff6d",
    "width": 150,
    "height": 150,
    "textureCount": 19,
@@ -6122,9 +6122,9 @@
   {
    "map": "ra_san04",
    "sourceMap": "ra_san04",
-   "path": "/ro/client/ground/layouts/53599aa19b76c8e0fc09379a3864030295b869b259b926ca3636b2aa8e0a1678.json",
-   "bytes": 54794,
-   "sha256": "53599aa19b76c8e0fc09379a3864030295b869b259b926ca3636b2aa8e0a1678",
+   "path": "/ro/client/ground/layouts/35ab9789451967b52a91e230b041ae00ac5e6c7bf8d79fc9d3e421fbb0be2d6d.json",
+   "bytes": 54807,
+   "sha256": "35ab9789451967b52a91e230b041ae00ac5e6c7bf8d79fc9d3e421fbb0be2d6d",
    "width": 120,
    "height": 120,
    "textureCount": 12,
@@ -6182,9 +6182,9 @@
   {
    "map": "tha_t02",
    "sourceMap": "tha_t02",
-   "path": "/ro/client/ground/layouts/812f4a5b2102ee78e606cee1df5638472ca9b844b144f6948d86a73d5c59f9f4.json",
-   "bytes": 86158,
-   "sha256": "812f4a5b2102ee78e606cee1df5638472ca9b844b144f6948d86a73d5c59f9f4",
+   "path": "/ro/client/ground/layouts/bd7c411fc7887c85d09dd2520af9af69d56620d5b4980fee205bcbb99473798c.json",
+   "bytes": 86171,
+   "sha256": "bd7c411fc7887c85d09dd2520af9af69d56620d5b4980fee205bcbb99473798c",
    "width": 150,
    "height": 150,
    "textureCount": 13,
@@ -6202,9 +6202,9 @@
   {
    "map": "tha_t03",
    "sourceMap": "tha_t03",
-   "path": "/ro/client/ground/layouts/3582d65311158225622418c1844209f9ab82b9e04322122d774e634269b7ffdf.json",
-   "bytes": 74381,
-   "sha256": "3582d65311158225622418c1844209f9ab82b9e04322122d774e634269b7ffdf",
+   "path": "/ro/client/ground/layouts/998053a9c2093f6896b08b424d944daf17cd2f0cbc9cb42ceccb3ebe8a96b590.json",
+   "bytes": 74394,
+   "sha256": "998053a9c2093f6896b08b424d944daf17cd2f0cbc9cb42ceccb3ebe8a96b590",
    "width": 140,
    "height": 140,
    "textureCount": 7,
@@ -6822,9 +6822,9 @@
   {
    "map": "xmas_dun01",
    "sourceMap": "xmas_dun01",
-   "path": "/ro/client/ground/layouts/d02579346606e824bf807caaa0286b9cc9581fbe2c4ce912da912a415ade21c5.json",
-   "bytes": 89345,
-   "sha256": "d02579346606e824bf807caaa0286b9cc9581fbe2c4ce912da912a415ade21c5",
+   "path": "/ro/client/ground/layouts/2c60c353962a3eac131cb2301ebce8b5ab6e07f09a577953c1edbf5764111b94.json",
+   "bytes": 89358,
+   "sha256": "2c60c353962a3eac131cb2301ebce8b5ab6e07f09a577953c1edbf5764111b94",
    "width": 130,
    "height": 130,
    "textureCount": 11,
@@ -6842,9 +6842,9 @@
   {
    "map": "xmas_dun02",
    "sourceMap": "xmas_dun02",
-   "path": "/ro/client/ground/layouts/e05dbefb6ab0cdfa5f7f4517f5990dc349355134b0f7da2c20d40a91f6a8dd93.json",
-   "bytes": 91323,
-   "sha256": "e05dbefb6ab0cdfa5f7f4517f5990dc349355134b0f7da2c20d40a91f6a8dd93",
+   "path": "/ro/client/ground/layouts/ef7bbd168674cdad2fd2cf1c6a98c91dfaabbf8454359f1b1da0566645a5ff16.json",
+   "bytes": 91336,
+   "sha256": "ef7bbd168674cdad2fd2cf1c6a98c91dfaabbf8454359f1b1da0566645a5ff16",
    "width": 130,
    "height": 130,
    "textureCount": 10,
@@ -7062,9 +7062,9 @@
   {
    "map": "yuno_fild12",
    "sourceMap": "yuno_fild12",
-   "path": "/ro/client/ground/layouts/1c73c51e21d60c4c13eccb23f17451af331c93259e5be46b4bbb34f197d50ae8.json",
-   "bytes": 215267,
-   "sha256": "1c73c51e21d60c4c13eccb23f17451af331c93259e5be46b4bbb34f197d50ae8",
+   "path": "/ro/client/ground/layouts/8d873d28681df91ff67acdde51385b7f292a08d3ee7126cee3c7ec0af1c22ef7.json",
+   "bytes": 215280,
+   "sha256": "8d873d28681df91ff67acdde51385b7f292a08d3ee7126cee3c7ec0af1c22ef7",
    "width": 200,
    "height": 200,
    "textureCount": 24,
@@ -7090,6 +7090,11 @@
    "path": "public/ro/client/ground/layouts/02aa3ecd26e9df8663586e7dacb74ec75012bf714fba8d9ac55fdfcf0cbdcee0.json",
    "bytes": 136875,
    "sha256": "02aa3ecd26e9df8663586e7dacb74ec75012bf714fba8d9ac55fdfcf0cbdcee0"
+  },
+  {
+   "path": "public/ro/client/ground/layouts/048a3ccd1fce3cd2e08e49e28f0f5b158ada751f9fdab9e0bc752a62ed0d85e6.json",
+   "bytes": 39388,
+   "sha256": "048a3ccd1fce3cd2e08e49e28f0f5b158ada751f9fdab9e0bc752a62ed0d85e6"
   },
   {
    "path": "public/ro/client/ground/layouts/0502f43bbf7748a1e024cdf5c615435d9d2b7260374fdb21aec2b61c83b62423.json",
@@ -7132,11 +7137,6 @@
    "sha256": "0c0a4608450e794979aff8177bb5c344bed3f91d15d69a9c6b786a573ccce2cf"
   },
   {
-   "path": "public/ro/client/ground/layouts/0c23e53e19f1bab3d3ad63ddac4db2312ea8bd113d5543d14d0ea1ae5369c170.json",
-   "bytes": 204798,
-   "sha256": "0c23e53e19f1bab3d3ad63ddac4db2312ea8bd113d5543d14d0ea1ae5369c170"
-  },
-  {
    "path": "public/ro/client/ground/layouts/0c30a1518e1d51e764f659cdcd0947af6d99bc8330616be24bba531f3690a7ab.json",
    "bytes": 96071,
    "sha256": "0c30a1518e1d51e764f659cdcd0947af6d99bc8330616be24bba531f3690a7ab"
@@ -7172,11 +7172,6 @@
    "sha256": "1a8bf27175aeea143907a357a548c1dacf1bbcb473ba569f37aeff111b71a2d2"
   },
   {
-   "path": "public/ro/client/ground/layouts/1c73c51e21d60c4c13eccb23f17451af331c93259e5be46b4bbb34f197d50ae8.json",
-   "bytes": 215267,
-   "sha256": "1c73c51e21d60c4c13eccb23f17451af331c93259e5be46b4bbb34f197d50ae8"
-  },
-  {
    "path": "public/ro/client/ground/layouts/1cd3d28c840c94174f630a521ed62462175f3352a35ce1e48e89187606e9e5ed.json",
    "bytes": 204345,
    "sha256": "1cd3d28c840c94174f630a521ed62462175f3352a35ce1e48e89187606e9e5ed"
@@ -7205,11 +7200,6 @@
    "path": "public/ro/client/ground/layouts/209938ae5db27a2fa149eb66351a2bafd17f17fa64ccbab88433fc1c1921c667.json",
    "bytes": 190222,
    "sha256": "209938ae5db27a2fa149eb66351a2bafd17f17fa64ccbab88433fc1c1921c667"
-  },
-  {
-   "path": "public/ro/client/ground/layouts/217d7648dd4534ad4444a4bf7e6290ecf5249706a7eab71215ad37f32d1eb25e.json",
-   "bytes": 197691,
-   "sha256": "217d7648dd4534ad4444a4bf7e6290ecf5249706a7eab71215ad37f32d1eb25e"
   },
   {
    "path": "public/ro/client/ground/layouts/21a3ddf85a7ac6c581ce0acffc4326e3888cebd0deff4e7c8206cbcf8e970233.json",
@@ -7272,14 +7262,19 @@
    "sha256": "2ba30e9898b207069ff7b1659c99514236912a18c0ddb8b8975c9e2f7c0a796e"
   },
   {
-   "path": "public/ro/client/ground/layouts/2bacfcd62988a710c3d7247dcc533c62a3ad2a1660415e2245b684102ad127c8.json",
-   "bytes": 88087,
-   "sha256": "2bacfcd62988a710c3d7247dcc533c62a3ad2a1660415e2245b684102ad127c8"
+   "path": "public/ro/client/ground/layouts/2c60c353962a3eac131cb2301ebce8b5ab6e07f09a577953c1edbf5764111b94.json",
+   "bytes": 89358,
+   "sha256": "2c60c353962a3eac131cb2301ebce8b5ab6e07f09a577953c1edbf5764111b94"
   },
   {
    "path": "public/ro/client/ground/layouts/2c9a4fac5a2dbfa7a10ad120e627bee11dcfa90b13ea88bba8ef180916eef3b7.json",
    "bytes": 155425,
    "sha256": "2c9a4fac5a2dbfa7a10ad120e627bee11dcfa90b13ea88bba8ef180916eef3b7"
+  },
+  {
+   "path": "public/ro/client/ground/layouts/2d9cf7f3a5ce7c312134a9bddedbb966c4ce44ef35c69156fa67117aca4bff6d.json",
+   "bytes": 123341,
+   "sha256": "2d9cf7f3a5ce7c312134a9bddedbb966c4ce44ef35c69156fa67117aca4bff6d"
   },
   {
    "path": "public/ro/client/ground/layouts/2f411797471bb53977fe45c6bef833bea5289c926d5da41c4ee1cfdf1f69d2fc.json",
@@ -7322,19 +7317,14 @@
    "sha256": "34fdc5f9373f34ae903434247bbcfedc021a3dd525f4101994e018d533d657e7"
   },
   {
-   "path": "public/ro/client/ground/layouts/3582d65311158225622418c1844209f9ab82b9e04322122d774e634269b7ffdf.json",
-   "bytes": 74381,
-   "sha256": "3582d65311158225622418c1844209f9ab82b9e04322122d774e634269b7ffdf"
-  },
-  {
    "path": "public/ro/client/ground/layouts/35ab4a8c0d61b3b33be2c84081c7e1806488c8a181fe21c44f7c7fde30e575c2.json",
    "bytes": 40842,
    "sha256": "35ab4a8c0d61b3b33be2c84081c7e1806488c8a181fe21c44f7c7fde30e575c2"
   },
   {
-   "path": "public/ro/client/ground/layouts/37ee4a95a2cb2c8b3f7dd78b3017f6adc96c2c05c274718bab4044009a493e34.json",
-   "bytes": 84986,
-   "sha256": "37ee4a95a2cb2c8b3f7dd78b3017f6adc96c2c05c274718bab4044009a493e34"
+   "path": "public/ro/client/ground/layouts/35ab9789451967b52a91e230b041ae00ac5e6c7bf8d79fc9d3e421fbb0be2d6d.json",
+   "bytes": 54807,
+   "sha256": "35ab9789451967b52a91e230b041ae00ac5e6c7bf8d79fc9d3e421fbb0be2d6d"
   },
   {
    "path": "public/ro/client/ground/layouts/393aee80246c6026eb6c5f149bdd220ff7559fdb65cbebcbcbb0524f7a48ad86.json",
@@ -7502,14 +7492,14 @@
    "sha256": "51be89e71a38aded1981ba8703850c7b22c17a239c1be4872ed0c51c50bc7ca2"
   },
   {
+   "path": "public/ro/client/ground/layouts/5276a4673522bfd62ca7a043319a84ce480f512e0c4ee8d69d4be5a7c14adb72.json",
+   "bytes": 153478,
+   "sha256": "5276a4673522bfd62ca7a043319a84ce480f512e0c4ee8d69d4be5a7c14adb72"
+  },
+  {
    "path": "public/ro/client/ground/layouts/52c5c3df96dc1cab4b509627b02e46082c7d9aac9c127e297a43901407cd15ff.json",
    "bytes": 160304,
    "sha256": "52c5c3df96dc1cab4b509627b02e46082c7d9aac9c127e297a43901407cd15ff"
-  },
-  {
-   "path": "public/ro/client/ground/layouts/53599aa19b76c8e0fc09379a3864030295b869b259b926ca3636b2aa8e0a1678.json",
-   "bytes": 54794,
-   "sha256": "53599aa19b76c8e0fc09379a3864030295b869b259b926ca3636b2aa8e0a1678"
   },
   {
    "path": "public/ro/client/ground/layouts/5381d318cee727fbf0460fb3f227c8a7b5dcdc0ab4250a07ed5b858f5d266490.json",
@@ -7597,9 +7587,9 @@
    "sha256": "653cb5532bcb49a56ba0289d18be93a641c3e2b5ccb76dde85379ce4e188caa9"
   },
   {
-   "path": "public/ro/client/ground/layouts/661b0092d6c6cb7e2b089376921af2447d1e3920aa89e9053fba3759a4d3aa42.json",
-   "bytes": 165683,
-   "sha256": "661b0092d6c6cb7e2b089376921af2447d1e3920aa89e9053fba3759a4d3aa42"
+   "path": "public/ro/client/ground/layouts/658a2e08013bc2ea418c6c44a3b9a730aac64364a715ac0c71996a446bbd5654.json",
+   "bytes": 88048,
+   "sha256": "658a2e08013bc2ea418c6c44a3b9a730aac64364a715ac0c71996a446bbd5654"
   },
   {
    "path": "public/ro/client/ground/layouts/689ce3da67fa750a56ccfb23380f046b04f222c9ce39937611265b53d1fe95ca.json",
@@ -7612,9 +7602,9 @@
    "sha256": "68bb3e2ac963edf32c194ab283d809e5d04d1853a30acfa23cab8639db543d29"
   },
   {
-   "path": "public/ro/client/ground/layouts/6957dd97f47de98e96f6fb7e652619843a5963d105d2106ff520c4226925847a.json",
-   "bytes": 153465,
-   "sha256": "6957dd97f47de98e96f6fb7e652619843a5963d105d2106ff520c4226925847a"
+   "path": "public/ro/client/ground/layouts/69a46158e524da0d40081561612c96810a6d78e7188e3590ba7300e8469bafd1.json",
+   "bytes": 85699,
+   "sha256": "69a46158e524da0d40081561612c96810a6d78e7188e3590ba7300e8469bafd1"
   },
   {
    "path": "public/ro/client/ground/layouts/6c800b34a6807a662541c7eac76725556df7185710d4782804f803be6be8caef.json",
@@ -7625,6 +7615,11 @@
    "path": "public/ro/client/ground/layouts/6daaca059ece82117b8d194860caa446f6bde1077ea42937cd79eb444ce37253.json",
    "bytes": 105958,
    "sha256": "6daaca059ece82117b8d194860caa446f6bde1077ea42937cd79eb444ce37253"
+  },
+  {
+   "path": "public/ro/client/ground/layouts/6de8b1223983aeeb3dfb43708eb135392440a9f80fb54c580a54f93d0fde4763.json",
+   "bytes": 141827,
+   "sha256": "6de8b1223983aeeb3dfb43708eb135392440a9f80fb54c580a54f93d0fde4763"
   },
   {
    "path": "public/ro/client/ground/layouts/6ed47f106924e65971869b5ab3c2272778d38c38044e07287959c19702c68a5c.json",
@@ -7640,11 +7635,6 @@
    "path": "public/ro/client/ground/layouts/6f522e4281b656f98067c7036c58ba0120515882b1b6dd40a43feea18f30e18e.json",
    "bytes": 248721,
    "sha256": "6f522e4281b656f98067c7036c58ba0120515882b1b6dd40a43feea18f30e18e"
-  },
-  {
-   "path": "public/ro/client/ground/layouts/6f8cd0f231e9a2ff1b348dc31ce1b7f9ac6f1daaeee19a9aebd48e400c09922e.json",
-   "bytes": 78502,
-   "sha256": "6f8cd0f231e9a2ff1b348dc31ce1b7f9ac6f1daaeee19a9aebd48e400c09922e"
   },
   {
    "path": "public/ro/client/ground/layouts/6fd3ea1f5ee4726e417c025fc1b72621fe7482b4e68f5189b4d870d0af3f2881.json",
@@ -7757,11 +7747,6 @@
    "sha256": "80bca6410e2041ea0d9df94cc70e58dd193968a1c84c6a7c6750c69d6cac9625"
   },
   {
-   "path": "public/ro/client/ground/layouts/812f4a5b2102ee78e606cee1df5638472ca9b844b144f6948d86a73d5c59f9f4.json",
-   "bytes": 86158,
-   "sha256": "812f4a5b2102ee78e606cee1df5638472ca9b844b144f6948d86a73d5c59f9f4"
-  },
-  {
    "path": "public/ro/client/ground/layouts/829ec8ec045a86eead7fe51d87b96f8966f797b74041ced970123e284fc7e1ad.json",
    "bytes": 103769,
    "sha256": "829ec8ec045a86eead7fe51d87b96f8966f797b74041ced970123e284fc7e1ad"
@@ -7807,6 +7792,11 @@
    "sha256": "8a226b23ffbc04858db6cc8b1e3d210d14fe5aa6c3ab9a5f824629e9c54197ff"
   },
   {
+   "path": "public/ro/client/ground/layouts/8aa9a367ffc5c8b9cc5785d3a05d50179387b9cd3ea8dc26915321cc1df07db4.json",
+   "bytes": 204811,
+   "sha256": "8aa9a367ffc5c8b9cc5785d3a05d50179387b9cd3ea8dc26915321cc1df07db4"
+  },
+  {
    "path": "public/ro/client/ground/layouts/8ac770f945b7d5969879dcf6c81e9f824f1f7bf5627dcc987be4253b5fc12704.json",
    "bytes": 152038,
    "sha256": "8ac770f945b7d5969879dcf6c81e9f824f1f7bf5627dcc987be4253b5fc12704"
@@ -7817,19 +7807,14 @@
    "sha256": "8bb9e58eab345711355b145187304637402835de57c7e564e4c6a4f73eaa4b24"
   },
   {
-   "path": "public/ro/client/ground/layouts/8e21184eef08dee0784f3cf863103492ca62c6408d37b9584ce35a44eed53b42.json",
-   "bytes": 111127,
-   "sha256": "8e21184eef08dee0784f3cf863103492ca62c6408d37b9584ce35a44eed53b42"
+   "path": "public/ro/client/ground/layouts/8d873d28681df91ff67acdde51385b7f292a08d3ee7126cee3c7ec0af1c22ef7.json",
+   "bytes": 215280,
+   "sha256": "8d873d28681df91ff67acdde51385b7f292a08d3ee7126cee3c7ec0af1c22ef7"
   },
   {
    "path": "public/ro/client/ground/layouts/8e75e8bbc3b40ad0a0b41e363610ccf4fa14979eac83197cfb15d855780db93d.json",
    "bytes": 174492,
    "sha256": "8e75e8bbc3b40ad0a0b41e363610ccf4fa14979eac83197cfb15d855780db93d"
-  },
-  {
-   "path": "public/ro/client/ground/layouts/8f0328293382fa809e97f39b95815d7519aabd9b5f7bd6fdf322756277ae916b.json",
-   "bytes": 87996,
-   "sha256": "8f0328293382fa809e97f39b95815d7519aabd9b5f7bd6fdf322756277ae916b"
   },
   {
    "path": "public/ro/client/ground/layouts/8fc44a6bed44ac544d4acaff626b02d6c5b83cbb79ef05fa0c88d7e6c0a506c8.json",
@@ -7902,6 +7887,11 @@
    "sha256": "99071658e1c5867f9be97dece42044b26c60a63b524f8e422dbe8820e4342d73"
   },
   {
+   "path": "public/ro/client/ground/layouts/998053a9c2093f6896b08b424d944daf17cd2f0cbc9cb42ceccb3ebe8a96b590.json",
+   "bytes": 74394,
+   "sha256": "998053a9c2093f6896b08b424d944daf17cd2f0cbc9cb42ceccb3ebe8a96b590"
+  },
+  {
    "path": "public/ro/client/ground/layouts/99ac7861deaf6b71e851b977f2578e0e50db3de4eef09db4428549907a51407c.json",
    "bytes": 94623,
    "sha256": "99ac7861deaf6b71e851b977f2578e0e50db3de4eef09db4428549907a51407c"
@@ -7950,6 +7940,11 @@
    "path": "public/ro/client/ground/layouts/a29c76f84d6b7a97cc9f70a7152c29d9a768c0eee900da1a54bb0e91420aec5b.json",
    "bytes": 68881,
    "sha256": "a29c76f84d6b7a97cc9f70a7152c29d9a768c0eee900da1a54bb0e91420aec5b"
+  },
+  {
+   "path": "public/ro/client/ground/layouts/a326560bd31c4fc8a1155225a7cadb4083bf88536a5eee6d55e77108e1afcc96.json",
+   "bytes": 88139,
+   "sha256": "a326560bd31c4fc8a1155225a7cadb4083bf88536a5eee6d55e77108e1afcc96"
   },
   {
    "path": "public/ro/client/ground/layouts/a391fed71a6702a8e70f881e57738a97c01c11ee4a054c7177540a832156b729.json",
@@ -8067,14 +8062,14 @@
    "sha256": "bc9830ed035c20f79b8f70803a768e46501b187befa3969bace222e5f9d5ba64"
   },
   {
+   "path": "public/ro/client/ground/layouts/bd7c411fc7887c85d09dd2520af9af69d56620d5b4980fee205bcbb99473798c.json",
+   "bytes": 86171,
+   "sha256": "bd7c411fc7887c85d09dd2520af9af69d56620d5b4980fee205bcbb99473798c"
+  },
+  {
    "path": "public/ro/client/ground/layouts/bdb9c0917a740d924715e49ad267ab77db99fecb02d7bebe25d103d0a5a4f179.json",
    "bytes": 170687,
    "sha256": "bdb9c0917a740d924715e49ad267ab77db99fecb02d7bebe25d103d0a5a4f179"
-  },
-  {
-   "path": "public/ro/client/ground/layouts/bf41958be38678d4285a2acba2d88fbcc5506c6210c1e026c55126ce5084f0bb.json",
-   "bytes": 69442,
-   "sha256": "bf41958be38678d4285a2acba2d88fbcc5506c6210c1e026c55126ce5084f0bb"
   },
   {
    "path": "public/ro/client/ground/layouts/bf850ec75b2769f98a4cfca05a948c51251772fe466309b673729ba66561cbe8.json",
@@ -8172,19 +8167,9 @@
    "sha256": "cc077efc9b97024aa908c54686080980fea963609ed6687ac549e33b35073286"
   },
   {
-   "path": "public/ro/client/ground/layouts/d02579346606e824bf807caaa0286b9cc9581fbe2c4ce912da912a415ade21c5.json",
-   "bytes": 89345,
-   "sha256": "d02579346606e824bf807caaa0286b9cc9581fbe2c4ce912da912a415ade21c5"
-  },
-  {
    "path": "public/ro/client/ground/layouts/d186cb5309b81b4447bd220f96c7cac6eb2d0602f13d95b715fa562264308a5d.json",
    "bytes": 173395,
    "sha256": "d186cb5309b81b4447bd220f96c7cac6eb2d0602f13d95b715fa562264308a5d"
-  },
-  {
-   "path": "public/ro/client/ground/layouts/d1a954f82d1a8035b10f43ca895c5c8c4c96d5830e95a16173cb9bb8445cf6c5.json",
-   "bytes": 141814,
-   "sha256": "d1a954f82d1a8035b10f43ca895c5c8c4c96d5830e95a16173cb9bb8445cf6c5"
   },
   {
    "path": "public/ro/client/ground/layouts/d27d9bbb3d0c49e2f243dbb01c2ce9db2fdbc0b6492274f2b952d6db9c4c052a.json",
@@ -8262,9 +8247,9 @@
    "sha256": "dd00828ba2023b2672a76e38648c636405e66c8962fce2ec5da4b2a6b670563a"
   },
   {
-   "path": "public/ro/client/ground/layouts/dd17b55fd76d79bebfd3a7a2bd3acd4c821dddbe85e1aca668cda8486fe00aca.json",
-   "bytes": 39375,
-   "sha256": "dd17b55fd76d79bebfd3a7a2bd3acd4c821dddbe85e1aca668cda8486fe00aca"
+   "path": "public/ro/client/ground/layouts/df7ad72a2e5dea39fbbcae4a5d4b533202c13778c2a132cd44cb1f9f8924a2eb.json",
+   "bytes": 165696,
+   "sha256": "df7ad72a2e5dea39fbbcae4a5d4b533202c13778c2a132cd44cb1f9f8924a2eb"
   },
   {
    "path": "public/ro/client/ground/layouts/df85c236766304dc581faa4e225f5396cbd7dfb09e11c69fe11c391d7aea0d35.json",
@@ -8275,11 +8260,6 @@
    "path": "public/ro/client/ground/layouts/e014a4fc04908719cfdf61bc873ff429e0cafebeb950af8e0fc5c877aaf9dce9.json",
    "bytes": 208266,
    "sha256": "e014a4fc04908719cfdf61bc873ff429e0cafebeb950af8e0fc5c877aaf9dce9"
-  },
-  {
-   "path": "public/ro/client/ground/layouts/e05dbefb6ab0cdfa5f7f4517f5990dc349355134b0f7da2c20d40a91f6a8dd93.json",
-   "bytes": 91323,
-   "sha256": "e05dbefb6ab0cdfa5f7f4517f5990dc349355134b0f7da2c20d40a91f6a8dd93"
   },
   {
    "path": "public/ro/client/ground/layouts/e07ae9001c303cdc54c3d55ade8d6b7375be96f296a7a1b2fa8b92341c8e66a8.json",
@@ -8300,6 +8280,11 @@
    "path": "public/ro/client/ground/layouts/e37ebab4f1426545222cdce49e3f159e1c769f6568f1872a18aac83fdbb90384.json",
    "bytes": 31144,
    "sha256": "e37ebab4f1426545222cdce49e3f159e1c769f6568f1872a18aac83fdbb90384"
+  },
+  {
+   "path": "public/ro/client/ground/layouts/e3f82dba25e43b4618049985ba4e1a28544e6706ce9a56411119f81350afdadb.json",
+   "bytes": 69455,
+   "sha256": "e3f82dba25e43b4618049985ba4e1a28544e6706ce9a56411119f81350afdadb"
   },
   {
    "path": "public/ro/client/ground/layouts/e5f330c03d2218d4cd30a18798154899c1b6ccf328abc08f6fe446439cb70d20.json",
@@ -8377,14 +8362,19 @@
    "sha256": "ec17352021a3a1d12fd4ab643dbc60e7a3ddeec5b72ca76255ccf2d66e93c394"
   },
   {
-   "path": "public/ro/client/ground/layouts/ed1ed1bcb46ef614abfd7b19a6ea1ce76a3d3c89ac99912c419dd73068306b33.json",
-   "bytes": 123328,
-   "sha256": "ed1ed1bcb46ef614abfd7b19a6ea1ce76a3d3c89ac99912c419dd73068306b33"
+   "path": "public/ro/client/ground/layouts/ee482756bd138961de2c4666072b93578ef8802fc826e4bda3c9a3585c8d8d95.json",
+   "bytes": 111179,
+   "sha256": "ee482756bd138961de2c4666072b93578ef8802fc826e4bda3c9a3585c8d8d95"
   },
   {
    "path": "public/ro/client/ground/layouts/eeaef62e135fc6531b4b59995453f2e3e4402039f5ffda344c44a66025a0052e.json",
    "bytes": 246360,
    "sha256": "eeaef62e135fc6531b4b59995453f2e3e4402039f5ffda344c44a66025a0052e"
+  },
+  {
+   "path": "public/ro/client/ground/layouts/ef7bbd168674cdad2fd2cf1c6a98c91dfaabbf8454359f1b1da0566645a5ff16.json",
+   "bytes": 91336,
+   "sha256": "ef7bbd168674cdad2fd2cf1c6a98c91dfaabbf8454359f1b1da0566645a5ff16"
   },
   {
    "path": "public/ro/client/ground/layouts/efb3757854ed351921988f31b45785e4352868b0110e64d9d45f7cc96fa6d9d0.json",
@@ -8400,6 +8390,11 @@
    "path": "public/ro/client/ground/layouts/efbb4b8b9905f97920eb3ae68ca9afebdec365767e522ad076dacde1a2a32301.json",
    "bytes": 113438,
    "sha256": "efbb4b8b9905f97920eb3ae68ca9afebdec365767e522ad076dacde1a2a32301"
+  },
+  {
+   "path": "public/ro/client/ground/layouts/efc98912fb4a4a75fdb38014d47dd881f8075b9d5444d0bb760017b8581af6e8.json",
+   "bytes": 197704,
+   "sha256": "efc98912fb4a4a75fdb38014d47dd881f8075b9d5444d0bb760017b8581af6e8"
   },
   {
    "path": "public/ro/client/ground/layouts/eff6d727b76421efcfda42c2ab56f97815a7faa64d08886a27493b0de20c24af.json",
@@ -8420,6 +8415,11 @@
    "path": "public/ro/client/ground/layouts/f1c75d9624ced7b41ec7a868500b650c56bc3f7001f520ab4a82408026a2c871.json",
    "bytes": 164685,
    "sha256": "f1c75d9624ced7b41ec7a868500b650c56bc3f7001f520ab4a82408026a2c871"
+  },
+  {
+   "path": "public/ro/client/ground/layouts/f34a245a82221064207547569ebaf31ee4350bbd7dd1f22e68125c9af76392af.json",
+   "bytes": 78515,
+   "sha256": "f34a245a82221064207547569ebaf31ee4350bbd7dd1f22e68125c9af76392af"
   },
   {
    "path": "public/ro/client/ground/layouts/f356553a47197409ff8c86b74924bc42bc2425b61e7df0c8c52442ac0ef22015.json",
@@ -8447,6 +8447,11 @@
    "sha256": "f83b37eeec685b448c629be6e31b16a9ad5c8ada65b21aad5869f33746345b15"
   },
   {
+   "path": "public/ro/client/ground/layouts/f8ed20c07dd2bac2b374c93abe2be77beac721c9b990673a9877c39d0490e686.json",
+   "bytes": 85012,
+   "sha256": "f8ed20c07dd2bac2b374c93abe2be77beac721c9b990673a9877c39d0490e686"
+  },
+  {
    "path": "public/ro/client/ground/layouts/f95fc6d5c4b28ac5c770f51f25dfb446361759d3f73cd05e054235773ecae890.json",
    "bytes": 171025,
    "sha256": "f95fc6d5c4b28ac5c770f51f25dfb446361759d3f73cd05e054235773ecae890"
@@ -8465,11 +8470,6 @@
    "path": "public/ro/client/ground/layouts/fd4121ff43b02facf597ed771c4732c6d405cc84ea4f9d49981e4ad50e3ff59d.json",
    "bytes": 159212,
    "sha256": "fd4121ff43b02facf597ed771c4732c6d405cc84ea4f9d49981e4ad50e3ff59d"
-  },
-  {
-   "path": "public/ro/client/ground/layouts/fda0460e37aaab52ab9b956b65522282f7ddcdce240b24e8515d276e53076767.json",
-   "bytes": 85686,
-   "sha256": "fda0460e37aaab52ab9b956b65522282f7ddcdce240b24e8515d276e53076767"
   },
   {
    "path": "public/ro/client/ground/layouts/fea44161c07e4818833692bd47b59c6794975612ba8ba7db4d5454004b1cc270.json",
@@ -13732,6 +13732,16 @@
    "sha256": "0a79b3625efb25afe0e0ed1ea55615399390c6d1ff759c85bb2d366bbb29835f"
   },
   {
+   "path": "public/ro/client/ground/textures/0aa0b4fb27b6291f76bf145d6f827ee7820af3e9b82c2d61b25c46b619ff1ca7.webp",
+   "bytes": 16880,
+   "sha256": "0aa0b4fb27b6291f76bf145d6f827ee7820af3e9b82c2d61b25c46b619ff1ca7"
+  },
+  {
+   "path": "public/ro/client/ground/textures/0aa6020430245df860ccd93397282459ae9964c9d7a4d5f0a2dfdb7957c33601.webp",
+   "bytes": 15116,
+   "sha256": "0aa6020430245df860ccd93397282459ae9964c9d7a4d5f0a2dfdb7957c33601"
+  },
+  {
    "path": "public/ro/client/ground/textures/0ad757962109e093ce17ecf9aff087baa747f330e4daf60f1b427790ff50393a.webp",
    "bytes": 26618,
    "sha256": "0ad757962109e093ce17ecf9aff087baa747f330e4daf60f1b427790ff50393a"
@@ -13852,11 +13862,6 @@
    "sha256": "0f71d940a060421d38496bf0e47568517ecc8fa7386b7b645b0c1aa34344fcc0"
   },
   {
-   "path": "public/ro/client/ground/textures/0f7daf1d100a9b6f32ddd9ec5d082c58e9116667f3e8173703740c9b0309e3f4.webp",
-   "bytes": 14142,
-   "sha256": "0f7daf1d100a9b6f32ddd9ec5d082c58e9116667f3e8173703740c9b0309e3f4"
-  },
-  {
    "path": "public/ro/client/ground/textures/0fe5fb56645f46f437513a4b9792450f1cf9b219b8adbfeeb8a341fd2ba878fd.webp",
    "bytes": 4548,
    "sha256": "0fe5fb56645f46f437513a4b9792450f1cf9b219b8adbfeeb8a341fd2ba878fd"
@@ -13952,6 +13957,11 @@
    "sha256": "156701cfce4bccac2d468e307092302bb7a2c886fcd53caad760904ad7afb8d1"
   },
   {
+   "path": "public/ro/client/ground/textures/1571179e407e7541eff0609e3ba9eb3750340a97c010da571250b4dd31443241.webp",
+   "bytes": 14290,
+   "sha256": "1571179e407e7541eff0609e3ba9eb3750340a97c010da571250b4dd31443241"
+  },
+  {
    "path": "public/ro/client/ground/textures/15931e8e3836f4ce5692c762b27d6cdc46bf9b9e10b13805c45f32b7df674c52.webp",
    "bytes": 22940,
    "sha256": "15931e8e3836f4ce5692c762b27d6cdc46bf9b9e10b13805c45f32b7df674c52"
@@ -13975,16 +13985,6 @@
    "path": "public/ro/client/ground/textures/16328541f84b5eeda9c40a71608f11a2363c56b8f776c24a645a5fdf6a424ccb.webp",
    "bytes": 29946,
    "sha256": "16328541f84b5eeda9c40a71608f11a2363c56b8f776c24a645a5fdf6a424ccb"
-  },
-  {
-   "path": "public/ro/client/ground/textures/17151239e1cb8f8bc43c55ac6a78335bcb24a6bde32d321cc1e9e93ca36ee5c7.webp",
-   "bytes": 1950,
-   "sha256": "17151239e1cb8f8bc43c55ac6a78335bcb24a6bde32d321cc1e9e93ca36ee5c7"
-  },
-  {
-   "path": "public/ro/client/ground/textures/171515f1090847be2795af809c75c50a1f2bc3019b5fdcf17fbccd2c93f7e500.webp",
-   "bytes": 15826,
-   "sha256": "171515f1090847be2795af809c75c50a1f2bc3019b5fdcf17fbccd2c93f7e500"
   },
   {
    "path": "public/ro/client/ground/textures/171f818cc233a92f61264df5280993c5f1cd07d0bbf551294705903c14ba1f42.webp",
@@ -14085,11 +14085,6 @@
    "path": "public/ro/client/ground/textures/1ac22b6e54c0377ab319a6d0395568ff26bbc60488bb63d19a884d447946b59b.webp",
    "bytes": 29206,
    "sha256": "1ac22b6e54c0377ab319a6d0395568ff26bbc60488bb63d19a884d447946b59b"
-  },
-  {
-   "path": "public/ro/client/ground/textures/1b145a45016c1d6edbabd4503d70aee4bc3b30c337a91314bdf5dab1edcab7e8.webp",
-   "bytes": 15590,
-   "sha256": "1b145a45016c1d6edbabd4503d70aee4bc3b30c337a91314bdf5dab1edcab7e8"
   },
   {
    "path": "public/ro/client/ground/textures/1b15a13bdc7cefe32ad216c6896b7aec82a2ce082587cf8a4e6c4db1340404dd.webp",
@@ -14235,6 +14230,11 @@
    "path": "public/ro/client/ground/textures/2152ebc9a3bbd6cc7aea9c42867593eacf7397850ff96cd34aa6ba1384125880.webp",
    "bytes": 14652,
    "sha256": "2152ebc9a3bbd6cc7aea9c42867593eacf7397850ff96cd34aa6ba1384125880"
+  },
+  {
+   "path": "public/ro/client/ground/textures/219d84e867bc60d491970826e534bc35b3415054620f8d60d1bb5c9938958a81.webp",
+   "bytes": 27988,
+   "sha256": "219d84e867bc60d491970826e534bc35b3415054620f8d60d1bb5c9938958a81"
   },
   {
    "path": "public/ro/client/ground/textures/21e14174f0b291e1e972ccebb344dfac1a1969a9549814fa4674f61cfc6f6bfa.webp",
@@ -14387,14 +14387,19 @@
    "sha256": "297c36fa0c7d2abd4775bb44dcda7647d41e11d3d325f774360ef7f81f3868e0"
   },
   {
+   "path": "public/ro/client/ground/textures/297e090b305568effd3cba68c58473313fb89f256015990067b7085e38ba58a8.webp",
+   "bytes": 1980,
+   "sha256": "297e090b305568effd3cba68c58473313fb89f256015990067b7085e38ba58a8"
+  },
+  {
    "path": "public/ro/client/ground/textures/299d4f54f3ce858b6a54b03cbad24a87954a730574d98fe58992373139645514.webp",
    "bytes": 31174,
    "sha256": "299d4f54f3ce858b6a54b03cbad24a87954a730574d98fe58992373139645514"
   },
   {
-   "path": "public/ro/client/ground/textures/29e43a700f9336847d9ed2cc452c7f8e6d907e778b54c4d7d065f534fbc1a064.webp",
-   "bytes": 17906,
-   "sha256": "29e43a700f9336847d9ed2cc452c7f8e6d907e778b54c4d7d065f534fbc1a064"
+   "path": "public/ro/client/ground/textures/29a4a5c87e4f742e5fc27ee0803884b8debe417f97ec0c97f34a66ad78e60217.webp",
+   "bytes": 18258,
+   "sha256": "29a4a5c87e4f742e5fc27ee0803884b8debe417f97ec0c97f34a66ad78e60217"
   },
   {
    "path": "public/ro/client/ground/textures/2a10e723176cad690af0cfd3d098e5174553997575cb338481503ab61c18ab28.webp",
@@ -14550,6 +14555,11 @@
    "path": "public/ro/client/ground/textures/30b81254fc84296b8636b33736d7e9b4523022a0e6dc94f0d0c3155594a1a774.webp",
    "bytes": 22112,
    "sha256": "30b81254fc84296b8636b33736d7e9b4523022a0e6dc94f0d0c3155594a1a774"
+  },
+  {
+   "path": "public/ro/client/ground/textures/30bcf6bd92c82bb1e85a4bcf050d8e94c92d36a65975e5691586b249e6e728a0.webp",
+   "bytes": 30296,
+   "sha256": "30bcf6bd92c82bb1e85a4bcf050d8e94c92d36a65975e5691586b249e6e728a0"
   },
   {
    "path": "public/ro/client/ground/textures/30cf5818c3a6559bca447e2695561e4e1ecb6e6899eded3527e60b4ee5c46c1a.webp",
@@ -14852,11 +14862,6 @@
    "sha256": "3d3719266937fad4962d166643aeae39d92ea2008e9d2080dfbfcf75ad9b13c7"
   },
   {
-   "path": "public/ro/client/ground/textures/3d46531056a70ccaca0ae9aaa5804b97101ad63bceac3b34d65426e18409cdea.webp",
-   "bytes": 23260,
-   "sha256": "3d46531056a70ccaca0ae9aaa5804b97101ad63bceac3b34d65426e18409cdea"
-  },
-  {
    "path": "public/ro/client/ground/textures/3d6fd8cf9a87048dc672f5a32035b6edf022ef371ba2e723a35d4433836d5193.webp",
    "bytes": 18004,
    "sha256": "3d6fd8cf9a87048dc672f5a32035b6edf022ef371ba2e723a35d4433836d5193"
@@ -14865,6 +14870,11 @@
    "path": "public/ro/client/ground/textures/3d95752e1310ce0589c4b28da3c4a43c832289ab9cce9ecaef85a6f47d7afc98.webp",
    "bytes": 32930,
    "sha256": "3d95752e1310ce0589c4b28da3c4a43c832289ab9cce9ecaef85a6f47d7afc98"
+  },
+  {
+   "path": "public/ro/client/ground/textures/3dac87da4e167503e9a8bf92e37169f19cb998a8477320faa22cc5cf4fdef72b.webp",
+   "bytes": 5568,
+   "sha256": "3dac87da4e167503e9a8bf92e37169f19cb998a8477320faa22cc5cf4fdef72b"
   },
   {
    "path": "public/ro/client/ground/textures/3dd7d1337f0511444e1925f2698ffaa2238de8c3eb32b21395b9a960698bd7ef.webp",
@@ -14935,6 +14945,11 @@
    "path": "public/ro/client/ground/textures/42c766bbeab9642f02a8411bdd757604f6c413beea06d1b41649efedd2db6a98.webp",
    "bytes": 26766,
    "sha256": "42c766bbeab9642f02a8411bdd757604f6c413beea06d1b41649efedd2db6a98"
+  },
+  {
+   "path": "public/ro/client/ground/textures/435a4471b12c4f09422428fec7686be8a854a72be47a273a30ca8a0e7108e6a5.webp",
+   "bytes": 20956,
+   "sha256": "435a4471b12c4f09422428fec7686be8a854a72be47a273a30ca8a0e7108e6a5"
   },
   {
    "path": "public/ro/client/ground/textures/43b8506db61e34c5eb9f14f04d8d405faed2b948b139aab91a5eb1c482018312.webp",
@@ -15107,11 +15122,6 @@
    "sha256": "4be46d7307ee42aeba08833a05543f0220acc3074952647cd6deda965f5e90bf"
   },
   {
-   "path": "public/ro/client/ground/textures/4c221c518089b3b63c56bcb431860eaaa7b7b3ded0f145bf2a4077a0c4786f7d.webp",
-   "bytes": 20404,
-   "sha256": "4c221c518089b3b63c56bcb431860eaaa7b7b3ded0f145bf2a4077a0c4786f7d"
-  },
-  {
    "path": "public/ro/client/ground/textures/4c282329bec0209366b0433f0c3dd47b1c126616a7c603f46bed2fd6cee8413a.webp",
    "bytes": 30640,
    "sha256": "4c282329bec0209366b0433f0c3dd47b1c126616a7c603f46bed2fd6cee8413a"
@@ -15130,6 +15140,11 @@
    "path": "public/ro/client/ground/textures/4cd613cc4c19565bae1f9f4fea8bed12f4b2c00caba24c36489a5f89e47d7b10.webp",
    "bytes": 20056,
    "sha256": "4cd613cc4c19565bae1f9f4fea8bed12f4b2c00caba24c36489a5f89e47d7b10"
+  },
+  {
+   "path": "public/ro/client/ground/textures/4cdb05ddfb53049fe1838910dc91356d868ba6136457d7667b290067aa7e7236.webp",
+   "bytes": 20806,
+   "sha256": "4cdb05ddfb53049fe1838910dc91356d868ba6136457d7667b290067aa7e7236"
   },
   {
    "path": "public/ro/client/ground/textures/4d2561bf53d366b51d6a0a0f62592f6660649f4d8ebcba2ae04c8941ebc292c4.webp",
@@ -15432,6 +15447,11 @@
    "sha256": "58c06bbc506016ca859c3bf25e0d0ae6fecd841b143bf952a974e43d93f0edda"
   },
   {
+   "path": "public/ro/client/ground/textures/59502c852a192048fe6c91dd581dcb89926507fcdd057b3bc20e2aa38e4ad853.webp",
+   "bytes": 15524,
+   "sha256": "59502c852a192048fe6c91dd581dcb89926507fcdd057b3bc20e2aa38e4ad853"
+  },
+  {
    "path": "public/ro/client/ground/textures/5957cee671a20f80909b193dfdd6b66b2f439eba3b4ff6a27761ebb164a6a605.webp",
    "bytes": 24588,
    "sha256": "5957cee671a20f80909b193dfdd6b66b2f439eba3b4ff6a27761ebb164a6a605"
@@ -15512,11 +15532,6 @@
    "sha256": "5d2b4477409de031332e18808c73b5509608ab47848baed09bdcfda3210d05c9"
   },
   {
-   "path": "public/ro/client/ground/textures/5d2b4f1a52fadfb6a17804c9764bdf13615884ddad3828d7dd1041d87ba33a58.webp",
-   "bytes": 15084,
-   "sha256": "5d2b4f1a52fadfb6a17804c9764bdf13615884ddad3828d7dd1041d87ba33a58"
-  },
-  {
    "path": "public/ro/client/ground/textures/5df7d164146e0d4033362978de91829024f423e2ad697990ae6ff6c1eb2e0a42.webp",
    "bytes": 33554,
    "sha256": "5df7d164146e0d4033362978de91829024f423e2ad697990ae6ff6c1eb2e0a42"
@@ -15577,11 +15592,6 @@
    "sha256": "6036096bd0e2fcfd710101f365388621f1bb0f4dfb2b7ba082b54594f2265c25"
   },
   {
-   "path": "public/ro/client/ground/textures/60846acb8eb2927d083997ab93294f50ed03ab985d1f44ce4fedacce8cf7a57d.webp",
-   "bytes": 17574,
-   "sha256": "60846acb8eb2927d083997ab93294f50ed03ab985d1f44ce4fedacce8cf7a57d"
-  },
-  {
    "path": "public/ro/client/ground/textures/60852ae50b4a796894a2412173d484c1d6c9f36af50365c9d64c2aa751daa5d6.webp",
    "bytes": 28890,
    "sha256": "60852ae50b4a796894a2412173d484c1d6c9f36af50365c9d64c2aa751daa5d6"
@@ -15620,11 +15630,6 @@
    "path": "public/ro/client/ground/textures/614b1bfcb49f0f0f59851da8431c9234e50e55baa21fbd080df8d3b5fc9fc074.webp",
    "bytes": 18000,
    "sha256": "614b1bfcb49f0f0f59851da8431c9234e50e55baa21fbd080df8d3b5fc9fc074"
-  },
-  {
-   "path": "public/ro/client/ground/textures/6170499ccee51716a2bb1e4183ca9ca3b92c69403e99b5e1cc3438296b1e2caa.webp",
-   "bytes": 17384,
-   "sha256": "6170499ccee51716a2bb1e4183ca9ca3b92c69403e99b5e1cc3438296b1e2caa"
   },
   {
    "path": "public/ro/client/ground/textures/6194fb03fb7f14855bb70f6c191dd02f85ee9cc865757da98c523dbf1bd91fd6.webp",
@@ -15675,11 +15680,6 @@
    "path": "public/ro/client/ground/textures/6350ad2d8831cf8696b09a83c401b70e5c3812531ef93c3898044c75cbfbd500.webp",
    "bytes": 32502,
    "sha256": "6350ad2d8831cf8696b09a83c401b70e5c3812531ef93c3898044c75cbfbd500"
-  },
-  {
-   "path": "public/ro/client/ground/textures/63559a11ca27802af6dd11fc356314d3589b9d925460dc52d196aba23ee93e4b.webp",
-   "bytes": 19106,
-   "sha256": "63559a11ca27802af6dd11fc356314d3589b9d925460dc52d196aba23ee93e4b"
   },
   {
    "path": "public/ro/client/ground/textures/636dbacc8fbcef012f5b6f0f31dff07934335e61ccb622469dffcf320084b310.webp",
@@ -15782,11 +15782,6 @@
    "sha256": "66dfc496c80f1e7ae693d149f7ea5d768e8f5da2ba24d5449c6cc5cba7f195b2"
   },
   {
-   "path": "public/ro/client/ground/textures/66e359c1f9c2c581be028c2cde9059b1834bb62efc54e6ca09b3e5721e4feb96.webp",
-   "bytes": 16000,
-   "sha256": "66e359c1f9c2c581be028c2cde9059b1834bb62efc54e6ca09b3e5721e4feb96"
-  },
-  {
    "path": "public/ro/client/ground/textures/676140afc01660ccd37295a722669050c823ae6bdce393608f27725182fc24c0.webp",
    "bytes": 23658,
    "sha256": "676140afc01660ccd37295a722669050c823ae6bdce393608f27725182fc24c0"
@@ -15820,6 +15815,11 @@
    "path": "public/ro/client/ground/textures/67e80730279db88eb18ad62b9d3a283fa1ed493906a9b0fbe3e2e23011cc6c51.webp",
    "bytes": 15046,
    "sha256": "67e80730279db88eb18ad62b9d3a283fa1ed493906a9b0fbe3e2e23011cc6c51"
+  },
+  {
+   "path": "public/ro/client/ground/textures/6870e26436d8608d28fb7d1ac2ea8fa8a6fa0431c0c31e22e9b27269fa01d502.webp",
+   "bytes": 1764,
+   "sha256": "6870e26436d8608d28fb7d1ac2ea8fa8a6fa0431c0c31e22e9b27269fa01d502"
   },
   {
    "path": "public/ro/client/ground/textures/68b4fdcc0b94a2baba1d8a0095aa0babb4b7608348ca7fe4589b8300cd9da198.webp",
@@ -15987,11 +15987,6 @@
    "sha256": "6e2593e623604bc04359db416a9883f1c7499c25fb8e837e56aa3853b1b71323"
   },
   {
-   "path": "public/ro/client/ground/textures/6e539c9281309e7b3cba0440e986385bf9be34037acb67e2d8a130f056911d1b.webp",
-   "bytes": 21340,
-   "sha256": "6e539c9281309e7b3cba0440e986385bf9be34037acb67e2d8a130f056911d1b"
-  },
-  {
    "path": "public/ro/client/ground/textures/6e6376d17ee074d4c8b46354425b8103dfcf7a73563ba137fe625219f50ca6c8.webp",
    "bytes": 32648,
    "sha256": "6e6376d17ee074d4c8b46354425b8103dfcf7a73563ba137fe625219f50ca6c8"
@@ -16010,11 +16005,6 @@
    "path": "public/ro/client/ground/textures/6e9a81e4f773c8d4c87238c17eaf7b6981d0095e48f004afe59444ebd50ae095.webp",
    "bytes": 27596,
    "sha256": "6e9a81e4f773c8d4c87238c17eaf7b6981d0095e48f004afe59444ebd50ae095"
-  },
-  {
-   "path": "public/ro/client/ground/textures/6ecde5c05bc2252322bb4ab7dab5667c25b05e6e41a88fb889f464fbbd80f7d0.webp",
-   "bytes": 5756,
-   "sha256": "6ecde5c05bc2252322bb4ab7dab5667c25b05e6e41a88fb889f464fbbd80f7d0"
   },
   {
    "path": "public/ro/client/ground/textures/6edef2bd3b546aa81115b778ea965b1abe09d7d0fd563a9f45536f5266b753bc.webp",
@@ -16402,19 +16392,9 @@
    "sha256": "7e15381c6b9c8683588056c3c9fd495eeb29efa01645d6bb2ae8374ea29ee131"
   },
   {
-   "path": "public/ro/client/ground/textures/7e3e4cf9090f2544e9e5112871fc45e0060349ecc768146a33dac607181fb0d4.webp",
-   "bytes": 20834,
-   "sha256": "7e3e4cf9090f2544e9e5112871fc45e0060349ecc768146a33dac607181fb0d4"
-  },
-  {
    "path": "public/ro/client/ground/textures/7e69a64de210290f4ffbe09c51ff31474c9d0b4c9ebb928d375be9d081ba8e40.webp",
    "bytes": 26610,
    "sha256": "7e69a64de210290f4ffbe09c51ff31474c9d0b4c9ebb928d375be9d081ba8e40"
-  },
-  {
-   "path": "public/ro/client/ground/textures/7f02e15b71744e134654358e4f88d01da6c01d3eeb3a10a0fe3b8d57925e7237.webp",
-   "bytes": 10756,
-   "sha256": "7f02e15b71744e134654358e4f88d01da6c01d3eeb3a10a0fe3b8d57925e7237"
   },
   {
    "path": "public/ro/client/ground/textures/7f33545125a180eb4d5170e49b0806d502e9926bdf278989cbd875f1f40bcb94.webp",
@@ -16485,6 +16465,11 @@
    "path": "public/ro/client/ground/textures/821404cb32b5ba220bf2def7929e3b148d4452a936e41fdd2ed7436b08e66628.webp",
    "bytes": 21708,
    "sha256": "821404cb32b5ba220bf2def7929e3b148d4452a936e41fdd2ed7436b08e66628"
+  },
+  {
+   "path": "public/ro/client/ground/textures/823ff6e65d8bb36704e105daf1d2e8e5fbfa61583b813514e88a4f6a31bf6011.webp",
+   "bytes": 12548,
+   "sha256": "823ff6e65d8bb36704e105daf1d2e8e5fbfa61583b813514e88a4f6a31bf6011"
   },
   {
    "path": "public/ro/client/ground/textures/8263913fc2b37eefb8998cae173db8769c6724c28fce7d753dfa9e5b88133510.webp",
@@ -16565,6 +16550,11 @@
    "path": "public/ro/client/ground/textures/85524d44963efb9e6f38537d5968d7c99c6f5ccef99ea140c709aabff8c52ca3.webp",
    "bytes": 15516,
    "sha256": "85524d44963efb9e6f38537d5968d7c99c6f5ccef99ea140c709aabff8c52ca3"
+  },
+  {
+   "path": "public/ro/client/ground/textures/855a7f9a8103ba8d0dc8a6792cb63d8ddb8bd5e27e1fb2c279eabbbd3c9b619a.webp",
+   "bytes": 23356,
+   "sha256": "855a7f9a8103ba8d0dc8a6792cb63d8ddb8bd5e27e1fb2c279eabbbd3c9b619a"
   },
   {
    "path": "public/ro/client/ground/textures/855ae9217591901ef61aec463cff0d4de11238d002f8a8ff889c4516dac3533c.webp",
@@ -16667,6 +16657,11 @@
    "sha256": "88c8b89399f02a31991298f2b92e36bccb62cf1714384694276f831cc7029ca6"
   },
   {
+   "path": "public/ro/client/ground/textures/88edc3e78e1db231566da6d2dd2cb519a8ef73f2d4860d651c070b0d9049212b.webp",
+   "bytes": 10202,
+   "sha256": "88edc3e78e1db231566da6d2dd2cb519a8ef73f2d4860d651c070b0d9049212b"
+  },
+  {
    "path": "public/ro/client/ground/textures/88f2e977058a3fea287a3dccf00a1a3e56c660114aedb72bc37d110f49397c93.webp",
    "bytes": 33094,
    "sha256": "88f2e977058a3fea287a3dccf00a1a3e56c660114aedb72bc37d110f49397c93"
@@ -16675,11 +16670,6 @@
    "path": "public/ro/client/ground/textures/890c233d0b03e21dba760d348182e14a41426cf62812e26f5abd07ab4e139485.webp",
    "bytes": 28524,
    "sha256": "890c233d0b03e21dba760d348182e14a41426cf62812e26f5abd07ab4e139485"
-  },
-  {
-   "path": "public/ro/client/ground/textures/89262ea2de96f2dd7cdf99a9d61ad8aab984ed39f91cab7ed03344fa5a993ad0.webp",
-   "bytes": 28830,
-   "sha256": "89262ea2de96f2dd7cdf99a9d61ad8aab984ed39f91cab7ed03344fa5a993ad0"
   },
   {
    "path": "public/ro/client/ground/textures/8abf044fc623a90ecd94ca80aeadc416511875f1b66bfdc6c8182f827e3a4c9c.webp",
@@ -16725,6 +16715,11 @@
    "path": "public/ro/client/ground/textures/8c54898baa379328a5d9191529d8b02e01af13312dbf6d4204d92f246ed0e4da.webp",
    "bytes": 22460,
    "sha256": "8c54898baa379328a5d9191529d8b02e01af13312dbf6d4204d92f246ed0e4da"
+  },
+  {
+   "path": "public/ro/client/ground/textures/8c72cbcd8d3f41a960c09749507b6dc1eb42164f3c211590c0aee49dbcbaf875.webp",
+   "bytes": 13870,
+   "sha256": "8c72cbcd8d3f41a960c09749507b6dc1eb42164f3c211590c0aee49dbcbaf875"
   },
   {
    "path": "public/ro/client/ground/textures/8ceff2da918b77252c19d56263d5093a4b16986e03fde09ca608fd3b261d1a7b.webp",
@@ -16880,6 +16875,11 @@
    "path": "public/ro/client/ground/textures/952147afb9be5a162f97ff77ecea51c5d098ce6811ba2d4abe3a42c9ffeae898.webp",
    "bytes": 29964,
    "sha256": "952147afb9be5a162f97ff77ecea51c5d098ce6811ba2d4abe3a42c9ffeae898"
+  },
+  {
+   "path": "public/ro/client/ground/textures/952d020df5a02d3dec8367b82642932d39ea58cfeeca6bc7285c51507903bdf9.webp",
+   "bytes": 21252,
+   "sha256": "952d020df5a02d3dec8367b82642932d39ea58cfeeca6bc7285c51507903bdf9"
   },
   {
    "path": "public/ro/client/ground/textures/954388b735802b6fe2fd83997dc7ca08d0e2eda8dcdffa363e18615d5d386e64.webp",
@@ -17052,6 +17052,11 @@
    "sha256": "9bfd480ed1102f5b7a4abd8bb8184dc8ac407d59d9c3c89433f74d05be650eea"
   },
   {
+   "path": "public/ro/client/ground/textures/9c6f421ca4c099ab404d5054bb8649d9d0ad53f88b05ce9a5bb59de3bb12c6c4.webp",
+   "bytes": 18074,
+   "sha256": "9c6f421ca4c099ab404d5054bb8649d9d0ad53f88b05ce9a5bb59de3bb12c6c4"
+  },
+  {
    "path": "public/ro/client/ground/textures/9c8b5388ef1107c3593ae51cd2de65e94bdbb2de3ea017ed1ed44436a0d24fce.webp",
    "bytes": 30020,
    "sha256": "9c8b5388ef1107c3593ae51cd2de65e94bdbb2de3ea017ed1ed44436a0d24fce"
@@ -17065,11 +17070,6 @@
    "path": "public/ro/client/ground/textures/9da59a7baf47f14ccbb26a91328c342db024aeb152fbf324391b9846178d2c23.webp",
    "bytes": 18940,
    "sha256": "9da59a7baf47f14ccbb26a91328c342db024aeb152fbf324391b9846178d2c23"
-  },
-  {
-   "path": "public/ro/client/ground/textures/9dacd4f60e022ae67846c293e5236a77b68d79f471e3a66029092b8048e16796.webp",
-   "bytes": 2172,
-   "sha256": "9dacd4f60e022ae67846c293e5236a77b68d79f471e3a66029092b8048e16796"
   },
   {
    "path": "public/ro/client/ground/textures/9db543f4007c41ba7e5997fdc2be5423fb8347778286613afd2ba25619820f09.webp",
@@ -17105,11 +17105,6 @@
    "path": "public/ro/client/ground/textures/9f06d4b623625712795ed4faf11ca2642e6fc4d2acdff64f5a508b03ac4c4739.webp",
    "bytes": 29510,
    "sha256": "9f06d4b623625712795ed4faf11ca2642e6fc4d2acdff64f5a508b03ac4c4739"
-  },
-  {
-   "path": "public/ro/client/ground/textures/9f214bad61adfe462eb3132e0295d6952fe3e8d07b51d056175eefc121489b02.webp",
-   "bytes": 18684,
-   "sha256": "9f214bad61adfe462eb3132e0295d6952fe3e8d07b51d056175eefc121489b02"
   },
   {
    "path": "public/ro/client/ground/textures/9f275b3c360e2f3a13c1c9e22845ecfe34823edf2290e31ca7a53e28cd20cb97.webp",
@@ -17185,11 +17180,6 @@
    "path": "public/ro/client/ground/textures/a13831dd87353b8e900538f3b2fd41d2be38f07c2ab6da23233352790960678d.webp",
    "bytes": 21476,
    "sha256": "a13831dd87353b8e900538f3b2fd41d2be38f07c2ab6da23233352790960678d"
-  },
-  {
-   "path": "public/ro/client/ground/textures/a1e37c5f74b394f1cf9ffd0f6fc0218ce869a944b92cb251ff2efb76097158fd.webp",
-   "bytes": 16934,
-   "sha256": "a1e37c5f74b394f1cf9ffd0f6fc0218ce869a944b92cb251ff2efb76097158fd"
   },
   {
    "path": "public/ro/client/ground/textures/a22cd1937e2cd6509f105914167a99b090c39858818a708fc05628d6e0a1be84.webp",
@@ -17412,6 +17402,11 @@
    "sha256": "a93543b400769096f8f8e8ed36956751c01fc5fbbb81726e5d2eccd1dd1bab7f"
   },
   {
+   "path": "public/ro/client/ground/textures/a9861322dc16dd75ec3c62b4661acbb5b1b9e3cb1d2fd27656a9d27ed206ee15.webp",
+   "bytes": 14806,
+   "sha256": "a9861322dc16dd75ec3c62b4661acbb5b1b9e3cb1d2fd27656a9d27ed206ee15"
+  },
+  {
    "path": "public/ro/client/ground/textures/a9886c59987014881ee1f252c3702c23bcdf2248c7badb471b4dab6d2ff148cb.webp",
    "bytes": 26076,
    "sha256": "a9886c59987014881ee1f252c3702c23bcdf2248c7badb471b4dab6d2ff148cb"
@@ -17430,11 +17425,6 @@
    "path": "public/ro/client/ground/textures/aa8816f5bef2f7abc82a85fa3ca425dbafc786c3c98e43f86bbf0c549e9a55b5.webp",
    "bytes": 28090,
    "sha256": "aa8816f5bef2f7abc82a85fa3ca425dbafc786c3c98e43f86bbf0c549e9a55b5"
-  },
-  {
-   "path": "public/ro/client/ground/textures/aaac6572efefa5034e2d553614cd245d31fc45d95210065aa8013634a130752e.webp",
-   "bytes": 17530,
-   "sha256": "aaac6572efefa5034e2d553614cd245d31fc45d95210065aa8013634a130752e"
   },
   {
    "path": "public/ro/client/ground/textures/aab569dcd5af12a7fbd316454c82be58a1424f4508023501172a828713533f3d.webp",
@@ -17512,19 +17502,9 @@
    "sha256": "add0c437d023217a5b44d2c579ae62155f2e5c2d0f588130ef9d08aea2fd8b26"
   },
   {
-   "path": "public/ro/client/ground/textures/addfbf3e7c4a767326d8c276163bec1aaa60e846326a8ba8f1fe76c72e36d5d3.webp",
-   "bytes": 30644,
-   "sha256": "addfbf3e7c4a767326d8c276163bec1aaa60e846326a8ba8f1fe76c72e36d5d3"
-  },
-  {
    "path": "public/ro/client/ground/textures/ade03857023c37db6fa166a1bc42b7713e350ab53f9e18d344d74e69068920cb.webp",
    "bytes": 16998,
    "sha256": "ade03857023c37db6fa166a1bc42b7713e350ab53f9e18d344d74e69068920cb"
-  },
-  {
-   "path": "public/ro/client/ground/textures/ae00e0acb30ee662b0ff1de518c8c3c47c6230b6818f10990aa3c6e6070d2754.webp",
-   "bytes": 19436,
-   "sha256": "ae00e0acb30ee662b0ff1de518c8c3c47c6230b6818f10990aa3c6e6070d2754"
   },
   {
    "path": "public/ro/client/ground/textures/ae04b586fbe941619b6af7456062082e8cbdc02ce2ef19a68226d13d7f74de78.webp",
@@ -18132,6 +18112,11 @@
    "sha256": "d03f72f96df40b9ba5430da66752d9b1e59a2be63c590ff33309af51c14c48b2"
   },
   {
+   "path": "public/ro/client/ground/textures/d052d749b42610ed8ef94da11c70bcaf7daba3fe32294183022e1a1ea66c59f3.webp",
+   "bytes": 15740,
+   "sha256": "d052d749b42610ed8ef94da11c70bcaf7daba3fe32294183022e1a1ea66c59f3"
+  },
+  {
    "path": "public/ro/client/ground/textures/d082c303c41b3c1385191a1ddba400df8341d4bd19cc9aa7d8e7b120798ff7ba.webp",
    "bytes": 30114,
    "sha256": "d082c303c41b3c1385191a1ddba400df8341d4bd19cc9aa7d8e7b120798ff7ba"
@@ -18227,6 +18212,11 @@
    "sha256": "d4d4030f73479e8b3e4766c7c3bf57b62aea7ca78be482e1881681976ba08a20"
   },
   {
+   "path": "public/ro/client/ground/textures/d4eeb9e13c85964fce6a499a3272138d08703822cf578d67a2d56ba9a4404af8.webp",
+   "bytes": 20352,
+   "sha256": "d4eeb9e13c85964fce6a499a3272138d08703822cf578d67a2d56ba9a4404af8"
+  },
+  {
    "path": "public/ro/client/ground/textures/d4f91a49afc25b7a76ddbcecddd2d5ee856b0fbdd0b0b02f4b08cb71c1088ef0.webp",
    "bytes": 25696,
    "sha256": "d4f91a49afc25b7a76ddbcecddd2d5ee856b0fbdd0b0b02f4b08cb71c1088ef0"
@@ -18262,6 +18252,11 @@
    "sha256": "d6d95cb88718a06c5614ff2a7e7e8dea00a7bb43a103e4c9da365deb6ae669f8"
   },
   {
+   "path": "public/ro/client/ground/textures/d6e2f41ef7f6c16ef7a0591510371b57c2e15e6a596edf5e8a07f1e08484f656.webp",
+   "bytes": 18154,
+   "sha256": "d6e2f41ef7f6c16ef7a0591510371b57c2e15e6a596edf5e8a07f1e08484f656"
+  },
+  {
    "path": "public/ro/client/ground/textures/d6eb0a36482556189d2172b396291d6e33a9a6cbf46184208b471357affcf2f9.webp",
    "bytes": 25410,
    "sha256": "d6eb0a36482556189d2172b396291d6e33a9a6cbf46184208b471357affcf2f9"
@@ -18290,6 +18285,11 @@
    "path": "public/ro/client/ground/textures/d7d1cc1ed60d051242636fd97ae8a0be622f324ebf64ca269f618f18ca6fc8d1.webp",
    "bytes": 26260,
    "sha256": "d7d1cc1ed60d051242636fd97ae8a0be622f324ebf64ca269f618f18ca6fc8d1"
+  },
+  {
+   "path": "public/ro/client/ground/textures/d80094cf011ff0ffb14679734643f5aba7cc5aa9aa5ce93fbaf88ee3fd17257f.webp",
+   "bytes": 16964,
+   "sha256": "d80094cf011ff0ffb14679734643f5aba7cc5aa9aa5ce93fbaf88ee3fd17257f"
   },
   {
    "path": "public/ro/client/ground/textures/d80315575cd24c0f10663d28c7312211613445aa1a77c523506344e419054c89.webp",
@@ -18837,6 +18837,11 @@
    "sha256": "f2585f0df4294d79ee1b7d3a7ee0a8cf2fb80780c3349d4bfd6afd231fd4a305"
   },
   {
+   "path": "public/ro/client/ground/textures/f25fb35fd22b3afa25f8b12c6c781957e6351c58618c2161887637f2fa531b7d.webp",
+   "bytes": 18518,
+   "sha256": "f25fb35fd22b3afa25f8b12c6c781957e6351c58618c2161887637f2fa531b7d"
+  },
+  {
    "path": "public/ro/client/ground/textures/f26a756d558c25cbf1de179dcbc416b155372449bbf73ee33063897b16850640.webp",
    "bytes": 32422,
    "sha256": "f26a756d558c25cbf1de179dcbc416b155372449bbf73ee33063897b16850640"
@@ -18890,11 +18895,6 @@
    "path": "public/ro/client/ground/textures/f49f8b4a53c0f008f3174d59b45f4f00dc31330686e4028779a5c0611ffafbc5.webp",
    "bytes": 27880,
    "sha256": "f49f8b4a53c0f008f3174d59b45f4f00dc31330686e4028779a5c0611ffafbc5"
-  },
-  {
-   "path": "public/ro/client/ground/textures/f4b1f5760cfcbe7f94ca5dc987a0ba37de7563709e53d8eb76891ca8232a72f7.webp",
-   "bytes": 14542,
-   "sha256": "f4b1f5760cfcbe7f94ca5dc987a0ba37de7563709e53d8eb76891ca8232a72f7"
   },
   {
    "path": "public/ro/client/ground/textures/f4b6784b2ba534a2805622bab1b604173a2fd18408c3ebee91311a7a1ea9141a.webp",
@@ -19027,9 +19027,9 @@
    "sha256": "fb942a3228b5408c7160748ae5b0e2303d16120ad0d72886810b11e6cc12e7aa"
   },
   {
-   "path": "public/ro/client/ground/textures/fba54627a72797dc4b9bb27cab22e9424229cd7fa6416402400c128a648685fd.webp",
-   "bytes": 12508,
-   "sha256": "fba54627a72797dc4b9bb27cab22e9424229cd7fa6416402400c128a648685fd"
+   "path": "public/ro/client/ground/textures/fbc3f9af5ddd28721e6ccc98236c3c94817ef6deaa01f05f2ef5a875672c0348.webp",
+   "bytes": 17946,
+   "sha256": "fbc3f9af5ddd28721e6ccc98236c3c94817ef6deaa01f05f2ef5a875672c0348"
   },
   {
    "path": "public/ro/client/ground/textures/fc0fb1c96fcf0d7fa645752ee2026f7939bc34214415e498de356a596f20bb80.webp",
@@ -19145,9 +19145,10 @@
   {
    "logical": "data\\texture\\bifrost\\bif_p27.bmp",
    "sourceSha256": "2354d004b2635b059b1f85337d8e72176f810dd489f98ff5674fb6a886ad2e40",
-   "path": "/ro/client/ground/textures/171515f1090847be2795af809c75c50a1f2bc3019b5fdcf17fbccd2c93f7e500.webp",
+   "path": "/ro/client/ground/textures/0aa6020430245df860ccd93397282459ae9964c9d7a4d5f0a2dfdb7957c33601.webp",
    "width": 256,
-   "height": 256
+   "height": 256,
+   "alpha": true
   },
   {
    "logical": "data\\texture\\black.bmp",
@@ -19271,9 +19272,10 @@
   {
    "logical": "data\\texture\\dicastes\\dic_dgpl02.bmp",
    "sourceSha256": "e13ae20247628f0165a6c83a6f73286cacb046ee581964163e16ef2ef9afeeb2",
-   "path": "/ro/client/ground/textures/6170499ccee51716a2bb1e4183ca9ca3b92c69403e99b5e1cc3438296b1e2caa.webp",
+   "path": "/ro/client/ground/textures/0aa0b4fb27b6291f76bf145d6f827ee7820af3e9b82c2d61b25c46b619ff1ca7.webp",
    "width": 256,
-   "height": 256
+   "height": 256,
+   "alpha": true
   },
   {
    "logical": "data\\texture\\dicastes\\dic_dgwl01.bmp",
@@ -19817,9 +19819,10 @@
   {
    "logical": "data\\texture\\malaya\\ma_curtain.bmp",
    "sourceSha256": "5d51c002967e10a54a3ccd1d9202ca8c87a1a7430130ce3cbaf083a924203b32",
-   "path": "/ro/client/ground/textures/ae00e0acb30ee662b0ff1de518c8c3c47c6230b6818f10990aa3c6e6070d2754.webp",
+   "path": "/ro/client/ground/textures/d4eeb9e13c85964fce6a499a3272138d08703822cf578d67a2d56ba9a4404af8.webp",
    "width": 256,
-   "height": 256
+   "height": 256,
+   "alpha": true
   },
   {
    "logical": "data\\texture\\malaya\\ma_dun01.bmp",
@@ -20104,9 +20107,10 @@
   {
    "logical": "data\\texture\\trea-mchain1.bmp",
    "sourceSha256": "c72149b4739b3fd274786162cbeaa9a948a2db9d42ff0c85ec6640bde7fb15bd",
-   "path": "/ro/client/ground/textures/9dacd4f60e022ae67846c293e5236a77b68d79f471e3a66029092b8048e16796.webp",
+   "path": "/ro/client/ground/textures/6870e26436d8608d28fb7d1ac2ea8fa8a6fa0431c0c31e22e9b27269fa01d502.webp",
    "width": 128,
-   "height": 128
+   "height": 128,
+   "alpha": true
   },
   {
    "logical": "data\\texture\\verus\\ver_bottom_01.bmp",
@@ -20258,9 +20262,10 @@
   {
    "logical": "data\\texture\\기타마을\\alb-a-w5.bmp",
    "sourceSha256": "b6856428e990bc229bf0c1774be046a5b0f67fc8c9d1d3ebef9c5c8689edcc60",
-   "path": "/ro/client/ground/textures/f4b1f5760cfcbe7f94ca5dc987a0ba37de7563709e53d8eb76891ca8232a72f7.webp",
+   "path": "/ro/client/ground/textures/1571179e407e7541eff0609e3ba9eb3750340a97c010da571250b4dd31443241.webp",
    "width": 256,
-   "height": 256
+   "height": 256,
+   "alpha": true
   },
   {
    "logical": "data\\texture\\기타마을\\alde-brg1.bmp",
@@ -20384,9 +20389,10 @@
   {
    "logical": "data\\texture\\기타마을\\curse_rel07.bmp",
    "sourceSha256": "fca464675d20496154400ce73acdf1d69b8cf38fdd7602e9e8a58962b5e18451",
-   "path": "/ro/client/ground/textures/6e539c9281309e7b3cba0440e986385bf9be34037acb67e2d8a130f056911d1b.webp",
+   "path": "/ro/client/ground/textures/952d020df5a02d3dec8367b82642932d39ea58cfeeca6bc7285c51507903bdf9.webp",
    "width": 256,
-   "height": 256
+   "height": 256,
+   "alpha": true
   },
   {
    "logical": "data\\texture\\기타마을\\curse_rel11.bmp",
@@ -20419,9 +20425,10 @@
   {
    "logical": "data\\texture\\기타마을\\lt_m005.bmp",
    "sourceSha256": "b824ceee25052d2139d804966d25e3290947adc5f0b0c737cc2e8cc230031b73",
-   "path": "/ro/client/ground/textures/9f214bad61adfe462eb3132e0295d6952fe3e8d07b51d056175eefc121489b02.webp",
+   "path": "/ro/client/ground/textures/29a4a5c87e4f742e5fc27ee0803884b8debe417f97ec0c97f34a66ad78e60217.webp",
    "width": 256,
-   "height": 256
+   "height": 256,
+   "alpha": true
   },
   {
    "logical": "data\\texture\\기타마을\\prihouse13.bmp",
@@ -20447,9 +20454,10 @@
   {
    "logical": "data\\texture\\기타마을\\rc_wall001.bmp",
    "sourceSha256": "63c2521bc4a6ee097e6ecbcce5aa17cb0c05e1431029695a778d84a63e58bd6a",
-   "path": "/ro/client/ground/textures/89262ea2de96f2dd7cdf99a9d61ad8aab984ed39f91cab7ed03344fa5a993ad0.webp",
+   "path": "/ro/client/ground/textures/219d84e867bc60d491970826e534bc35b3415054620f8d60d1bb5c9938958a81.webp",
    "width": 256,
-   "height": 256
+   "height": 256,
+   "alpha": true
   },
   {
    "logical": "data\\texture\\기타마을\\rc_wall002.bmp",
@@ -20496,16 +20504,18 @@
   {
    "logical": "data\\texture\\기타마을\\st_comgu01.bmp",
    "sourceSha256": "9c04af535fb51684bced0d35a78d9afd56fb9a8c1681fe4b0cba7504a33119e4",
-   "path": "/ro/client/ground/textures/63559a11ca27802af6dd11fc356314d3589b9d925460dc52d196aba23ee93e4b.webp",
+   "path": "/ro/client/ground/textures/f25fb35fd22b3afa25f8b12c6c781957e6351c58618c2161887637f2fa531b7d.webp",
    "width": 256,
-   "height": 256
+   "height": 256,
+   "alpha": true
   },
   {
    "logical": "data\\texture\\기타마을\\st_comsi02.bmp",
    "sourceSha256": "cad79ba2981cdf366c7d9712a24c15ab5b77efa20201bdd6cd67f1a211786faa",
-   "path": "/ro/client/ground/textures/66e359c1f9c2c581be028c2cde9059b1834bb62efc54e6ca09b3e5721e4feb96.webp",
+   "path": "/ro/client/ground/textures/d052d749b42610ed8ef94da11c70bcaf7daba3fe32294183022e1a1ea66c59f3.webp",
    "width": 256,
-   "height": 256
+   "height": 256,
+   "alpha": true
   },
   {
    "logical": "data\\texture\\기타마을\\st_comsi03.bmp",
@@ -20545,9 +20555,10 @@
   {
    "logical": "data\\texture\\기타마을\\st_ino014.bmp",
    "sourceSha256": "350c155d26b6893588be9699840b39304a5d20af7a24093ea4ba413b4ad0bde2",
-   "path": "/ro/client/ground/textures/6ecde5c05bc2252322bb4ab7dab5667c25b05e6e41a88fb889f464fbbd80f7d0.webp",
+   "path": "/ro/client/ground/textures/3dac87da4e167503e9a8bf92e37169f19cb998a8477320faa22cc5cf4fdef72b.webp",
    "width": 128,
-   "height": 128
+   "height": 128,
+   "alpha": true
   },
   {
    "logical": "data\\texture\\기타마을\\st_min2_07.bmp",
@@ -20629,9 +20640,10 @@
   {
    "logical": "data\\texture\\기타마을\\xmas_box.bmp",
    "sourceSha256": "46417db417be687df9e58c2909ba8eb5c7dad5e819ce06327bec8bf2c6d97362",
-   "path": "/ro/client/ground/textures/60846acb8eb2927d083997ab93294f50ed03ab985d1f44ce4fedacce8cf7a57d.webp",
+   "path": "/ro/client/ground/textures/fbc3f9af5ddd28721e6ccc98236c3c94817ef6deaa01f05f2ef5a875672c0348.webp",
    "width": 256,
-   "height": 256
+   "height": 256,
+   "alpha": true
   },
   {
    "logical": "data\\texture\\기타마을\\xmas_box02.bmp",
@@ -20643,9 +20655,10 @@
   {
    "logical": "data\\texture\\기타마을\\xmas_box03.bmp",
    "sourceSha256": "8e193914c3556988481b21250420f09b3e06c53b6dacf85f5141be4771a40c7a",
-   "path": "/ro/client/ground/textures/29e43a700f9336847d9ed2cc452c7f8e6d907e778b54c4d7d065f534fbc1a064.webp",
+   "path": "/ro/client/ground/textures/d6e2f41ef7f6c16ef7a0591510371b57c2e15e6a596edf5e8a07f1e08484f656.webp",
    "width": 256,
-   "height": 256
+   "height": 256,
+   "alpha": true
   },
   {
    "logical": "data\\texture\\기타마을\\알_바닥.bmp",
@@ -21070,9 +21083,10 @@
   {
    "logical": "data\\texture\\기타마을내부\\rachel_chandelier.bmp",
    "sourceSha256": "5aeaa1858ad11bf34db6aec008b72000b7ccc6cf094d4b4acc64e8192f9e4d21",
-   "path": "/ro/client/ground/textures/aaac6572efefa5034e2d553614cd245d31fc45d95210065aa8013634a130752e.webp",
+   "path": "/ro/client/ground/textures/9c6f421ca4c099ab404d5054bb8649d9d0ad53f88b05ce9a5bb59de3bb12c6c4.webp",
    "width": 256,
-   "height": 256
+   "height": 256,
+   "alpha": true
   },
   {
    "logical": "data\\texture\\기타마을내부\\rc_desk02.bmp",
@@ -21098,16 +21112,18 @@
   {
    "logical": "data\\texture\\기타마을내부\\st_ino06.bmp",
    "sourceSha256": "49a3594c051576ebe6b93d8ac62dd1fb61cba7e5ab32f78041f24ea39b2e997d",
-   "path": "/ro/client/ground/textures/0f7daf1d100a9b6f32ddd9ec5d082c58e9116667f3e8173703740c9b0309e3f4.webp",
+   "path": "/ro/client/ground/textures/8c72cbcd8d3f41a960c09749507b6dc1eb42164f3c211590c0aee49dbcbaf875.webp",
    "width": 256,
-   "height": 256
+   "height": 256,
+   "alpha": true
   },
   {
    "logical": "data\\texture\\기타마을내부\\st_ne01.bmp",
    "sourceSha256": "d9dde94efbe08639ddfbd4aa4f2f5e660236af6e17151b5d66feb17e42c2d5cf",
-   "path": "/ro/client/ground/textures/a1e37c5f74b394f1cf9ffd0f6fc0218ce869a944b92cb251ff2efb76097158fd.webp",
+   "path": "/ro/client/ground/textures/d80094cf011ff0ffb14679734643f5aba7cc5aa9aa5ce93fbaf88ee3fd17257f.webp",
    "width": 256,
-   "height": 256
+   "height": 256,
+   "alpha": true
   },
   {
    "logical": "data\\texture\\기타마을내부\\st_tile001.bmp",
@@ -21168,9 +21184,10 @@
   {
    "logical": "data\\texture\\기타마을내부\\t_inob2.bmp",
    "sourceSha256": "d012c67867c5263e58122295b380cd962928422738487b861cbbefbf7cc636f3",
-   "path": "/ro/client/ground/textures/7f02e15b71744e134654358e4f88d01da6c01d3eeb3a10a0fe3b8d57925e7237.webp",
+   "path": "/ro/client/ground/textures/88edc3e78e1db231566da6d2dd2cb519a8ef73f2d4860d651c070b0d9049212b.webp",
    "width": 256,
-   "height": 256
+   "height": 256,
+   "alpha": true
   },
   {
    "logical": "data\\texture\\기타마을내부\\tn_in003.bmp",
@@ -21406,9 +21423,10 @@
   {
    "logical": "data\\texture\\내부소품\\alde-inarch.bmp",
    "sourceSha256": "ff5183199992785f8f966b6957036f896c415ca802551d7c24f637406108040d",
-   "path": "/ro/client/ground/textures/5d2b4f1a52fadfb6a17804c9764bdf13615884ddad3828d7dd1041d87ba33a58.webp",
+   "path": "/ro/client/ground/textures/a9861322dc16dd75ec3c62b4661acbb5b1b9e3cb1d2fd27656a9d27ed206ee15.webp",
    "width": 256,
-   "height": 256
+   "height": 256,
+   "alpha": true
   },
   {
    "logical": "data\\texture\\내부소품\\alde-inirn01.bmp",
@@ -21455,9 +21473,10 @@
   {
    "logical": "data\\texture\\내부소품\\tn_ino004.bmp",
    "sourceSha256": "d496146e253fb7f4d4cb10651ce7b4bc526629583707759ff70e6aabf38752fd",
-   "path": "/ro/client/ground/textures/addfbf3e7c4a767326d8c276163bec1aaa60e846326a8ba8f1fe76c72e36d5d3.webp",
+   "path": "/ro/client/ground/textures/30bcf6bd92c82bb1e85a4bcf050d8e94c92d36a65975e5691586b249e6e728a0.webp",
    "width": 256,
-   "height": 256
+   "height": 256,
+   "alpha": true
   },
   {
    "logical": "data\\texture\\내부소품\\tn_ino006.bmp",
@@ -21490,9 +21509,10 @@
   {
    "logical": "data\\texture\\모로코\\mo-castle-w5.bmp",
    "sourceSha256": "6ef13cd635af04e1881ffb2a7dfcac90127b9732201ce1a942763b7fd3f5c507",
-   "path": "/ro/client/ground/textures/3d46531056a70ccaca0ae9aaa5804b97101ad63bceac3b34d65426e18409cdea.webp",
+   "path": "/ro/client/ground/textures/855a7f9a8103ba8d0dc8a6792cb63d8ddb8bd5e27e1fb2c279eabbbd3c9b619a.webp",
    "width": 256,
-   "height": 256
+   "height": 256,
+   "alpha": true
   },
   {
    "logical": "data\\texture\\모로코\\moc_ruins02.bmp",
@@ -21609,9 +21629,10 @@
   {
    "logical": "data\\texture\\외부소품\\pron-mon4.bmp",
    "sourceSha256": "b1e7a3deced2fec5f5837d01230c790bbee9233c172871ed0b40c6e674ed2f9c",
-   "path": "/ro/client/ground/textures/7e3e4cf9090f2544e9e5112871fc45e0060349ecc768146a33dac607181fb0d4.webp",
+   "path": "/ro/client/ground/textures/4cdb05ddfb53049fe1838910dc91356d868ba6136457d7667b290067aa7e7236.webp",
    "width": 256,
-   "height": 256
+   "height": 256,
+   "alpha": true
   },
   {
    "logical": "data\\texture\\외부소품\\xmas_form04.bmp",
@@ -21637,9 +21658,10 @@
   {
    "logical": "data\\texture\\프론테라\\pron-castle3.bmp",
    "sourceSha256": "645a764eb2055e1f078348fe4f0be74a02c75bea2b2543e9fcc94d893559da04",
-   "path": "/ro/client/ground/textures/4c221c518089b3b63c56bcb431860eaaa7b7b3ded0f145bf2a4077a0c4786f7d.webp",
+   "path": "/ro/client/ground/textures/435a4471b12c4f09422428fec7686be8a854a72be47a273a30ca8a0e7108e6a5.webp",
    "width": 256,
-   "height": 256
+   "height": 256,
+   "alpha": true
   },
   {
    "logical": "data\\texture\\프론테라\\pron-newcastle.bmp",
@@ -21658,23 +21680,26 @@
   {
    "logical": "data\\texture\\프론테라\\prt_f_b_07.bmp",
    "sourceSha256": "848d43ec1beca8a7de783ee20df1640c9f51cd01b377bf24736341b28f7db097",
-   "path": "/ro/client/ground/textures/17151239e1cb8f8bc43c55ac6a78335bcb24a6bde32d321cc1e9e93ca36ee5c7.webp",
+   "path": "/ro/client/ground/textures/297e090b305568effd3cba68c58473313fb89f256015990067b7085e38ba58a8.webp",
    "width": 128,
-   "height": 128
+   "height": 128,
+   "alpha": true
   },
   {
    "logical": "data\\texture\\프론테라\\prt_f_b04_06.bmp",
    "sourceSha256": "3935c250906b64f82ec9b240e962416651fc9c768a9bcbd8ae9d1dd2fda050e0",
-   "path": "/ro/client/ground/textures/1b145a45016c1d6edbabd4503d70aee4bc3b30c337a91314bdf5dab1edcab7e8.webp",
+   "path": "/ro/client/ground/textures/59502c852a192048fe6c91dd581dcb89926507fcdd057b3bc20e2aa38e4ad853.webp",
    "width": 256,
-   "height": 256
+   "height": 256,
+   "alpha": true
   },
   {
    "logical": "data\\texture\\프론테라\\prt_f_b04_07.bmp",
    "sourceSha256": "45cd65e3cb0f1cb3fcbb268286c9d77daa0a8219dd04d308e3037d98078ae616",
-   "path": "/ro/client/ground/textures/fba54627a72797dc4b9bb27cab22e9424229cd7fa6416402400c128a648685fd.webp",
+   "path": "/ro/client/ground/textures/823ff6e65d8bb36704e105daf1d2e8e5fbfa61583b813514e88a4f6a31bf6011.webp",
    "width": 256,
-   "height": 256
+   "height": 256,
+   "alpha": true
   },
   {
    "logical": "data\\texture\\프론테라내부\\wa-line.bmp",

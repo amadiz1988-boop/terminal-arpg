@@ -11,7 +11,7 @@ import { buildWorldMapTeleportCatalog, parseTownMapFlags, parseBlockedWorldMapFl
 import { buildPlayerWorldMapProjection } from '../ops/ro-stack/persistent-agent/player-world-map-projection.mjs';
 import { loadWarpGraph } from '../ops/ro-stack/persistent-agent/map-route.mjs';
 import { parseMapCache } from '../ops/ro-stack/persistent-agent/south-gate-spawn.mjs';
-import { RUNTIME_ROOT, aliasMap, assetKey, bakeGroundLight, bakeGroundWeight, compactGround, jsonBytes, lightImages, parseGround, parseManifest, parseWorldLight, readAsset, resolveGroundSource, selectAsset, sha256, verifyAltitude, weightImage } from './lib/odin-ground-pack.mjs';
+import { RUNTIME_ROOT, aliasMap, assetKey, bakeGroundLight, bakeGroundWeight, compactGround, jsonBytes, legacyRemovesMagenta, lightImages, parseGround, parseManifest, parseWorldLight, readAsset, resolveGroundSource, selectAsset, sha256, verifyAltitude, weightImage } from './lib/odin-ground-pack.mjs';
 
 const repo = resolve(import.meta.dirname, '..');
 const readJson = (file) => JSON.parse(readFileSync(file, 'utf8').replace(/^﻿/, ''));
@@ -95,13 +95,19 @@ export function packGround(options, selection, run = spawnSync) {
   for (const [key, map] of textureUse) {
     const row = selectAsset(byKey, key);
     if (!row) throw Error(`Missing texture in ${map}`);
-    const { file } = checked(row); textureSources.set(key, { row, file });
+    const { file } = checked(row); textureSources.set(key, { row, file, magenta: legacyRemovesMagenta(key) });
   }
-  const unique = [...new Map([...textureSources.values()].map((v) => [v.row.sha256, v])).values()]
-    .sort((a, b) => a.row.sha256.localeCompare(b.row.sha256, 'en'));
+  // One conversion per file: the same bytes under two names must be loaded alike (both blobs or both Targa), or the one file would be two textures.
+  const bySha = new Map();
+  for (const source of textureSources.values()) {
+    const seen = bySha.get(source.row.sha256);
+    if (seen && seen.magenta !== source.magenta) throw Error(`Texture loaded both with and without Legacy's magenta removal: ${source.row.logical}`);
+    bySha.set(source.row.sha256, source);
+  }
+  const unique = [...bySha.values()].sort((a, b) => a.row.sha256.localeCompare(b.row.sha256, 'en'));
   const outputs = new Map(), convertedHashes = new Map(); let pillow = null;
   for (let i = 0; i < unique.length; i += 64) {
-    const jobs = unique.slice(i, i + 64).map(({ row, file }) => ({ file, sha256: row.sha256 }));
+    const jobs = unique.slice(i, i + 64).map(({ row, file, magenta }) => ({ file, sha256: row.sha256, magenta }));
     const result = run(options['--python'], ['-I', join(import.meta.dirname, 'convert-odin-ground-textures.py')],
       { input: JSON.stringify(jobs), encoding: 'utf8', maxBuffer: 64 * 2 ** 20, timeout: 120000, windowsHide: true });
     if (result.status !== 0) throw Error(`Pillow conversion failed: ${result.error?.message ?? result.stderr}`);
@@ -109,7 +115,7 @@ export function packGround(options, selection, run = spawnSync) {
       const image = JSON.parse(line), bytes = Buffer.from(image.data, 'base64'), hash = sha256(bytes);
       const path = `${RUNTIME_ROOT}/textures/${hash}.webp`;
       outputs.set(path, bytes); pillow = image.pillow;
-      // alpha: the texture has holes (the glue refuses partial alpha); the page then keeps the light off them (Ground.fs:37-38 discard).
+      // alpha: the texture has holes, its own or its magenta taken out (the glue refuses partial alpha); the page keeps the light off them (Ground.fs:37-38 discard).
       convertedHashes.set(image.sourceSha256, { path: path.replace(/^public/, ''), width: image.width, height: image.height, ...(image.alpha ? { alpha: true } : {}) });
     }
     console.error(`textures ${Math.min(i + 64, unique.length)}/${unique.length}`);
