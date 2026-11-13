@@ -256,6 +256,15 @@ test('trackDamage places what projectDamage places for self, monster, player and
   const q = page({ observed: () => false }); q.eye.open(true); q.step(240);
   for (const target of [10, 20, 30]) assert.deepEqual(answer(q.eye.trackDamage(target)), answer(q.eye.projectDamage(target, [0, 0, 0])), `unobserved ${target}`);
   assert.equal(q.eye.trackDamage(20), null); assert.ok(q.eye.trackDamage(10));
+  // Ids that are no entity's (0, negative, fractional, past the safe integers) place nothing, even when the live list holds a row with that very id or the player has it.
+  const odd = page({ selfId: () => 0 });
+  odd.live.monsters.push({ id: 0, x: 101, y: 101 }, { id: -1, x: 102, y: 101 }, { id: 2 ** 53, x: 103, y: 101 }, { id: 1.5, x: 104, y: 101 }, { id: 7, x: 105, y: 101 });
+  odd.eye.open(false); odd.step();
+  for (const id of [0, -1, 2 ** 53, 1.5, '0', '-1', '1.5']) {
+    assert.equal(odd.eye.projectDamage(id, [0, 0, 0]), null, `project ${id}`); assert.equal(odd.eye.trackDamage(id), null, `track ${id}`);
+  }
+  assert.ok(odd.eye.projectDamage(7, [0, 0, 0]) && odd.eye.trackDamage(7), 'an ordinary id in the same list is placed');
+  odd.eye.destroy();
   // A closed eye and a hidden tab answer nothing.
   p.document.visibilityState = 'hidden'; p.listeners.get('visibilitychange')();
   for (const target of [10, held]) assert.equal(eye.trackDamage(target), null, 'hidden');
@@ -278,6 +287,25 @@ if (process.env.G211_DAMAGE_EYE_PROBE !== '1') {
     ['wrong-monster-id-map', "key = actorKey('monster', id);", "key = actorKey('player', id);"],
     ['drop-shard-clip', 'st.damage.style.clipPath =', 'st.damage.style.unusedClip ='],
     ['ignore-close', 'if (!st.opened || !visible() || !st.field) return null;', 'if (!visible() || !st.field) return null;'],
+    // R3 MAJOR-2: trackDamage, the number frame's zero-allocation lookup: each of its decisions, deleted and changed.
+    // Not here: dropping `st.field` from its guard is equivalent (st.opened implies st.field: finishClose runs before destroy nulls it); proof in REPORT (tools/equiv-track-field.mjs).
+    ['track-ignores-close', 'if (!(st.opened && visible() && st.field)) return null;', 'if (!(visible() && st.field)) return null;'],
+    ['track-ignores-hidden', 'if (!(st.opened && visible() && st.field)) return null;', 'if (!(st.opened && st.field)) return null;'],
+    ['track-answers-when-any-holds', 'if (!(st.opened && visible() && st.field)) return null;', 'if (!(st.opened || visible() || st.field)) return null;'],
+    ['track-guard-deleted', 'if (!(st.opened && visible() && st.field)) return null;', ''],
+    ['track-hold-always-checked', 'if (!damageHolds.has(target)) {\n        if (!finite(target))', 'if (true) {\n        if (!finite(target))'],
+    ['track-hold-never-skips-checks', 'if (!damageHolds.has(target)) {\n        if (!finite(target))', 'if (false) {\n        if (!finite(target))'],
+    ['track-hold-skips-checks-inverted', 'if (!damageHolds.has(target)) {\n        if (!finite(target))', 'if (damageHolds.has(target)) {\n        if (!finite(target))'],
+    ['track-non-number-passes', 'if (!finite(target)) return null;\n        const id = Number(target);', 'const id = Number(target);'],
+    ['track-number-rejected', 'if (!finite(target)) return null;\n        const id = Number(target);', 'if (finite(target)) return null;\n        const id = Number(target);'],
+    ['track-id-unchecked', 'if (id <= 0 || !Number.isSafeInteger(id)) return null;', ''],
+    ['track-zero-id-passes', 'if (id <= 0 || !Number.isSafeInteger(id)) return null;', 'if (id < 0 || !Number.isSafeInteger(id)) return null;'],
+    ['track-negative-id-passes', 'if (id <= 0 || !Number.isSafeInteger(id)) return null;', 'if (id === 0 || !Number.isSafeInteger(id)) return null;'],
+    ['track-unsafe-id-passes', 'if (id <= 0 || !Number.isSafeInteger(id)) return null;', 'if (id <= 0) return null;'],
+    ['track-every-id-rejected', 'if (id <= 0 || !Number.isSafeInteger(id)) return null;', 'if (id <= 0 || Number.isSafeInteger(id)) return null;'],
+    ['track-id-rule-and', 'if (id <= 0 || !Number.isSafeInteger(id)) return null;', 'if (id <= 0 && !Number.isSafeInteger(id)) return null;'],
+    ['track-answer-zoomed-as-cells', 'return track(target, 1);', 'return track(target, ZM);'],
+    ['track-answer-no-scale', 'return track(target, 1);', 'return track(target, 0);'],
   ];
   for (const [name, from, to] of mutants) test(`eye bridge mutant ${name} is killed`, { timeout: 30000 }, () => {
     const hook = `import { registerHooks } from 'node:module';

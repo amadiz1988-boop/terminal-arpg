@@ -154,6 +154,7 @@ export const MUTANTS = [
   ['project: zero id passes', DAMAGE, ' || id <= 0', ''],
   ['project: negative id passes', DAMAGE, 'id <= 0', 'id < 0'],
   ['delete sight query', DAMAGE, 'syncSight();\n      if (held?.sight)', 'if (held?.sight)'],
+  ['track: delete sight query', DAMAGE, 'syncSight();\n      return track(target, 1);', 'return track(target, 1);'],
   ['delete sight lookup answer', DAMAGE, ANSWER, ''],
   ['project: sight hold not special', DAMAGE, 'if (held?.sight) {', 'if (false) {'],
   ['project: sight hold throws on a plain id', DAMAGE, 'if (held?.sight) {', 'if (held.sight) {'],

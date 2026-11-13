@@ -745,3 +745,12 @@ test('trackDamage places what projectDamage places, under sight and on the old p
   for (const target of [20, 10, held]) assert.equal(eye.trackDamage(target), null, 'a closed eye');
   eye.destroy();
 });
+test('trackDamage reads sight itself when no query has yet: a lane that becomes ready after the eye opened places the number at once', () => {
+  let view = null; // the lane has no map yet
+  const p = page({ sight: () => view }), { eye } = p;
+  assert.equal(eye.trackDamage(20), null);
+  view = sightView(); p.step(); // the frame does not read before a query has seen a map (odin-eye-damage.js syncSight)
+  near(eye.trackDamage(20), p.win.x + 3 * 35, p.win.y + 36 - 2 * CY, 'sight places it');
+  assert.deepEqual(AT(eye, 20), PROJECT(eye, 20));
+  eye.destroy();
+});

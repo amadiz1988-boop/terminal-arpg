@@ -183,7 +183,7 @@
       if (!damageHolds.has(target)) {
         if (!finite(target)) return null;
         const id = Number(target);
-        if (!Number.isSafeInteger(id) || id <= 0) return null;
+        if (id <= 0 || !Number.isSafeInteger(id)) return null;
       }
       syncSight();
       return track(target, 1);

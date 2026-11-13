@@ -161,7 +161,9 @@ for (const throttle of THROTTLES) {
 
       await page.evaluate(() => f.eye.open(false));
       await page.waitForFunction(() => f.eye.isOpen() && f.view.eyeStats().prepared && f.view.eyeStats().gl.textures === 3, null, WAIT);
-      assert.equal(requested.length, 13, 'the reopened eye asks again; Chromium answers the second time from its memory cache, so the network saw each file once');
+      // R3 MINOR-3: no assertion on Chromium's memory cache. The first open asked for the 13 files; whether the reopened eye's second ask reaches the network is the browser's business.
+      assert.ok(requested.length >= 13, `the files were requested (${requested.length})`);
+      assert.equal(await page.evaluate(() => f.view.eyeStats().gl.textures), 3, 'the reopened eye holds the three msg frames and nothing else');
       await page.evaluate(() => { f.clock += 5000; f.cue({ damage: 0, entity: 10 }); }); // a MISS by the player: msg.spr #0, red, at half size
       const again = await picture(page);
       assert.deepEqual(again.rgba, [255, 0, 0, 255]);

@@ -198,7 +198,10 @@ test('unmutated numeric suites pass before mutation verdicts', { timeout: 150000
     console.log('CONTROL_GREEN ' + suite);
   }
 });
-for (const [name, file, suite, from, to] of cases) {
+// R3 MINOR-9: G211_DAMAGE_MUTANTS_PART=k/n runs every n-th row from k, so the table can be run in parts (every row is in exactly one part).
+const [part, parts] = (process.env.G211_DAMAGE_MUTANTS_PART ?? '0/1').split('/').map(Number);
+assert.ok(Number.isInteger(part) && Number.isInteger(parts) && parts >= 1 && part >= 0 && part < parts, 'G211_DAMAGE_MUTANTS_PART is k/n with 0 <= k < n');
+for (const [name, file, suite, from, to] of cases.filter((_, index) => index % parts === part)) {
   test(name + ' is killed by ' + suite, { timeout: 60000 }, () => {
     const target = new URL('../' + D + file, import.meta.url);
     const hook = `import {registerHooks,syncBuiltinESMExports} from 'node:module';
