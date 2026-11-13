@@ -31,7 +31,7 @@ function clientRoot(dir, files) {
   for (const [logical, bytes] of Object.entries(files)) {
     const target = join(dir, 'extract/raw/data', ...logical.split('\\'));
     mkdirSync(resolve(target, '..'), { recursive: true }); writeFileSync(target, bytes);
-    rows.push([Buffer.from(logical).toString('base64'), logical, logical, 'data.grf', bytes.length, sha256(bytes), 'bin', 1, 0, 0].join(','));
+    rows.push([Buffer.from(logical, 'latin1').toString('base64'), logical, logical, 'data.grf', bytes.length, sha256(bytes), 'bin', 1, 0, 0].join(','));
   }
   writeFileSync(join(dir, 'MANIFEST.csv'), `${rows.join('\n')}\n`);
 }
@@ -276,6 +276,20 @@ test('generator wiring: each texture job says whether Legacy takes its magenta o
   // ...and as an image under one name and a Targa under another: Legacy would show two textures, one file cannot be both.
   for (const names of [['a.bmp', 'b.tga'], ['b.tga', 'a.bmp']])
     assert.throws(() => packOne(threeTextures(names), LIGHTS.noon, identityCodec(), { [names[0]]: same, [names[1]]: same }), /both with and without Legacy's magenta removal/, names.join());
+});
+
+// R3 (review R1-MAJOR-1): the name is read one byte per character, as Legacy reads it (latin1), through packGround. A GND name of a.bmp then the bytes
+// EF BB BF twice is two valid CP949 characters; read as utf8 they become U+FEFF, which trim() takes off, and a name Legacy loads as a Targa would lose its magenta.
+test('the texture name is read byte for byte as Legacy reads it: a trailing EF BB BF EF BB BF keeps an extension that is not an image', () => {
+  for (const name of ['a.bmp\xef\xbb\xbf\xef\xbb\xbf', 'a.png\xef\xbb\xbf\xef\xbb\xbf', 'a.tga\xef\xbb\xbf\xef\xbb\xbf', 'a.bmp']) {
+    const raw = Buffer.from(`data\\texture\\${name}`, 'latin1');
+    const { jobs, codec } = jobsOf();
+    packOne(threeTextures([name]), LIGHTS.noon, codec, { [name]: Buffer.from('tex ' + name) });
+    const legacy = legacyLoadsAsImage(raw.toString('latin1'));
+    assert.equal(legacyRemovesMagenta(assetKey(raw)), legacy, name);
+    assert.deepEqual(jobs.map((job) => job.magenta), [legacy], `packGround job: ${JSON.stringify(name)}`);
+  }
+  assert.equal(legacyRemovesMagenta(assetKey(Buffer.from('data\\texture\\a.bmp\xef\xbb\xbf\xef\xbb\xbf', 'latin1'))), false);
 });
 
 // Pixels of a 10x1 client bmp: magenta, the thresholds of Texture.js:172 (r > 230, g < 20, b > 230) each just in and just out, and colours that are not magenta.
