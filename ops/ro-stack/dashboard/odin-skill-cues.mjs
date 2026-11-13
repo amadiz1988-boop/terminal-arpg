@@ -253,3 +253,29 @@ export function skillCues(event, context) {
     default: return [];
   }
 }
+
+// One combat-timeline hit (the timeline already split div into one cue per hit) -> spamSkillHit's rows only.
+// EffectManager.js:1313-1376 plays hitEffectId on the target and hitEffectIdOnCaster on the caster; hitEffectOnce
+// plays those rows on the first hit only. Motion stays out (spamSkillMotion is port P3).
+export function combatSkillHitCues(facts, damage, segment = 0) {
+  if (!facts || !(facts.skl > 0) || !(damage > 0)) return [];
+  const tables = globalThis.roOdinSkillTables;
+  if (!tables) return null;
+  const skillId = facts.skl;
+  const entry = Object.hasOwn(tables.effects, skillId) ? tables.effects[skillId] : null;
+  if (segment > 0 && entry && entry.hitEffectOnce) return [];
+  const body = { kd: 'pc', action: 'idle' };
+  const cues = skillCues({
+    e: 'skl', s: facts.s, t: facts.t, sk: skillId, lv: facts.lv, amo: facts.amo, dmo: facts.dmo,
+    dmg: damage, div: 1, ty: facts.ty,
+  }, { tables, entity: () => body });
+  const rows = [];
+  for (let i = 0; i < cues.length; i++) {
+    const cue = cues[i];
+    if (!cue.draw) continue;
+    if (cue.slot !== 'hitEffectId' && cue.slot !== 'hitEffectIdOnCaster' && cue.slot !== 'firstHitEffectId') continue;
+    if (cue.slot === 'firstHitEffectId' && segment > 0) continue;
+    rows.push({ effectId: cue.effectId, on: cue.on, count: cue.count > 0 ? cue.count : 1 });
+  }
+  return rows;
+}

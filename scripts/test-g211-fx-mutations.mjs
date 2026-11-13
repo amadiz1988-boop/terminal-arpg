@@ -429,7 +429,7 @@ const mutations = [
     edits: [["report('frame-error', error?.message); halted = true; clear();", "report('frame-error', error?.message); clear(); halted = true;"]] },
   { name: 'frame-fault-does-not-clear', file: engine, test: 'FX a reporter that throws cannot stop the eye on a frame fault',
     edits: [["report('frame-error', error?.message); halted = true; clear();", "report('frame-error', error?.message); halted = true;"]] },
-  { name: 'cue-fault-turns-fx-off', file: eye, test: 'FX one cue that throws loses only that cue: its batch and the next hit play and FX stays on', edits: [['fxFault(fx.cueFailed, error);', 'fxFault(fx.fail, error);']] },
+  { name: 'cue-fault-turns-fx-off', file: eye, test: 'FX one cue that throws loses only that cue: its batch and the next hit play and FX stays on', edits: [['catch (error) { fxFault(fx.cueFailed, error); } },', 'catch (error) { fxFault(fx.fail, error); } },']] },
   { name: 'cue-fault-leaves-no-trace', file: engine, test: 'FX one cue that throws loses only that cue: its batch and the next hit play and FX stays on',
     edits: [["function cueFailed(error) { report('frame-error', error?.message); }", 'function cueFailed() {}']] },
   { name: 'broken-cue-keeps-instance', file: engine, test: 'FX one cue that throws loses only that cue: its batch and the next hit play and FX stays on',

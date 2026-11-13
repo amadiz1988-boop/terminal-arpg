@@ -23,7 +23,7 @@ function temporary(test: (dir: string) => void) {
   try { test(dir); } finally { rmSync(dir, {recursive: true, force: true}); }
 }
 
-it('checks the tracked record from repository metadata, with exact historical hashes and no deployment approval', () => {
+it('checks the tracked record from repository metadata, with exact historical hashes and the recorded deployment authorization', () => {
   const sourceBytes = readFileSync(sourceFile), source = JSON.parse(sourceBytes.toString());
   const recordBytes = readFileSync(recordFile), record = JSON.parse(recordBytes.toString());
   const result = run('--check');
@@ -39,8 +39,8 @@ it('checks the tracked record from repository metadata, with exact historical ha
   assert.equal(record.root.bytes, 7028);
   assert.equal(record.fileCount, 62975);
   assert.equal(record.totalBytes, 362005455);
-  assert.equal(record.notDeployed, true);
-  assert.equal(record.deployable, false);
+  assert.equal(record.notDeployed, false);
+  assert.equal(record.deployable, true);
   assert.ok(!Object.hasOwn(source.dep2, 'files'));
   assert.ok(!/outputRoot|[A-Z]:[\\/]|\/extract\//.test(sourceBytes.toString()));
   assert.deepEqual(readFileSync(recordFile), recordBytes, '--check never writes');

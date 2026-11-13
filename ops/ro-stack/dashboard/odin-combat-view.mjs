@@ -1,5 +1,6 @@
 import { emptyOdinScene, reduceOdinScene, sampleOdinScene, monsterFrame, ODIN_STAGE } from './odin-combat-scene.mjs';
 import { createOdinSightView, odinSpriteScale } from './odin-sight-view.mjs';
+import { combatSkillHitCues } from './odin-skill-cues.mjs';
 
 const MONSTERS='/ro/client/monster-actions/';
 const fetchMonsters=async () => {const response=await fetch(`${MONSTERS}manifest.json`);if(!response.ok)throw new Error('Monster atlas unavailable');return response.json();};
@@ -113,7 +114,12 @@ export function createOdinCombatView({timeline,identity,now=() => performance.no
     // Numbers have one outlet: damage-fx-view -> roOdinEyeDamage, on the shared timeline.
     // This view owns actor motion only; never paint another copy on the scene canvas.
   }
-  return {setActive,draw,updateAppearance:refreshHero,acceptDamageCue(cue) {
+  function presentSkillSight(view, eye, t) {
+    world.armSkillEye(eye);
+    if (active) syncIdentity();
+    return world.presentSkillSight(view, eye, t);
+  }
+  return {setActive,draw,presentSkillSight,skillHitCues:combatSkillHitCues,updateAppearance:refreshHero,acceptDamageCue(cue) {
     return active && syncIdentity() && Date.parse(cue.occurredAt)+(timeline.offset() ?? 0)>=activeSince;
   },destroy(){setActive(false);hero?.destroy();images.clear();}};
 }

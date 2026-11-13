@@ -186,7 +186,7 @@ withPage('S17 skill wav: ef_hit2 with a cell falls with distance', async page =>
   assert.ok(far.report < near.report);
 });
 
-// RBL SoundManager.js:190-193 computes the volume once, when playPosition is called, and decodes with it (:134-142).
+// RBL SoundManager.js:190-193 computes the volume once, when playPosition is called, and decodes with it (:137-146).
 withPage('S17 decode: the one snapshot is taken when the sound is asked for; a move during the decode changes nothing', async page => {
   await openEye(page);
   await page.evaluate(() => { f.hold = new Promise(resolve => { f.release = resolve; }); f.cells[20] = [100, 125]; f.mobSound(); });
