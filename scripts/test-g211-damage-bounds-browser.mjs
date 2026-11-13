@@ -295,9 +295,12 @@ test('real page: a new number forces no layout and only appears on its frame; a 
       layer.style.cssText = 'position:absolute;left:0;top:0;width:300px;height:300px';
       document.body.append(layer);
       let live = true; const seen = [];
-      odinDamageView = { isOpen: () => true, damageLayer: () => layer, projectDamage(entity) {
+      const where = entity => {
         seen.push(entity);
-        return entity === 20 ? (live ? { x: 150, y: 150, held: 'kept' } : null) : entity === 'kept' ? { x: 90, y: 90 } : null; } };
+        return entity === 20 ? (live ? { x: 150, y: 150, held: 'kept' } : null) : entity === 'kept' ? { x: 90, y: 90 } : null;
+      };
+      // R3: a frame asks trackDamage, spawn asks projectDamage; the stub answers both the same way.
+      odinDamageView = { isOpen: () => true, damageLayer: () => layer, projectDamage: where, trackDamage: where };
       const t = performance.now();
       presentCombatCue({ kind: 'hit', t, entity: 20, damage: 246, eventId: 'kept', segment: 0, facts: { s: 1, t: 20, sk: 'pc', tk: 'mob', ty: 0, skl: 0 } });
       const node = layer.lastElementChild;
