@@ -207,7 +207,7 @@ export function readSuiteRegistry(directory = DEFAULT_REGISTRY_DIR) {
     if (`${basename(body.file, '.mjs')}.json` !== entry.name) { problems.push(`${entry.name}: entry name must be the test file name`); continue; }
     files.push(body.file);
   }
-  return {files: files.sort(byText), problems};
+  return {files: files.sort(byText), problems: problems.sort(byText)};
 }
 
 export function declarationProblems(declaration, registry, rootDir = null) {
@@ -251,6 +251,9 @@ export function loadNotifySuite(paths = {}) {
   const problems = declarationProblems(declaration, registry);
   if (problems.length) throw new Error(`notify suite declaration invalid: ${problems.join('; ')}`);
   let durations = null;
-  try { durations = readJson(paths.durationsPath ?? DEFAULT_DURATIONS_PATH); } catch { durations = null; }
+  try { durations = readJson(paths.durationsPath ?? DEFAULT_DURATIONS_PATH); } catch (error) {
+    durations = null;
+    console.warn(`notify suite: durations unreadable (${error.message}); running one parallel stage`);
+  }
   return {declaration, registry, durations, ...planNotifySuite({declaration, registryFiles: registry.files, durations})};
 }

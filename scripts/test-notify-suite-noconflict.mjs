@@ -26,16 +26,18 @@ const entry = file => JSON.stringify({file, stage: 'parallel'}) + '\n';
 const nameOf = file => file.slice('scripts/'.length, -'.mjs'.length);
 
 // A temp repo with the real declaration, registry and durations; every registered test is an empty placeholder file.
-function tempRepo() {
+function tempRepo({withGit = true} = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'notify-noconflict-'));
   mkdirSync(join(dir, 'scripts'));
   cpSync(join(root, 'scripts/notify-suite.json'), join(dir, 'scripts/notify-suite.json'));
   cpSync(join(root, 'scripts/notify-suite.d'), join(dir, 'scripts/notify-suite.d'), {recursive: true});
   cpSync(join(root, 'scripts/notify-stage-durations.json'), join(dir, 'scripts/notify-stage-durations.json'));
   for (const file of readSuiteRegistry(join(dir, 'scripts/notify-suite.d')).files) writeFileSync(join(dir, file), '');
-  must(dir, 'init', '-q', '-b', 'main');
-  must(dir, 'add', '-A');
-  must(dir, 'commit', '-q', '-m', 'base');
+  if (withGit) {
+    must(dir, 'init', '-q', '-b', 'main');
+    must(dir, 'add', '-A');
+    must(dir, 'commit', '-q', '-m', 'base');
+  }
   return dir;
 }
 function addTest(dir, branch, file) {
@@ -188,5 +190,41 @@ test('registry and declaration mistakes are named, one table row per rule', () =
     mkdirSync(mixed);
     for (const file of ['scripts/test-a.mjs', 'scripts/test-Z.mjs']) writeFileSync(join(mixed, `${nameOf(file)}.json`), entry(file));
     assert.deepEqual(readSuiteRegistry(mixed).files, ['scripts/test-Z.mjs', 'scripts/test-a.mjs']);
+  } finally {rmSync(dir, {recursive: true, force: true});}
+});
+
+test('check fails when a registered test file is missing on disk (rootDir wiring of checkNotifySuiteAt)', () => {
+  const dir = tempRepo({withGit: false});
+  try {
+    assert.doesNotThrow(() => checkNotifySuiteAt(dir));
+    const victim = readSuiteRegistry(join(dir, 'scripts/notify-suite.d')).files[0];
+    rmSync(join(dir, victim));
+    assert.throws(() => checkNotifySuiteAt(dir), error => error.message.includes(`${victim}: registered but missing on disk`));
+  } finally {rmSync(dir, {recursive: true, force: true});}
+});
+
+test('a durations file with a BOM is read; an unreadable one warns and falls back; registry problems come out sorted', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'notify-loader-bom-'));
+  try {
+    const suitePath = join(dir, 'suite.json');
+    writeFileSync(suitePath, JSON.stringify([['node', 'scripts/check-x.mjs'], ['node', '--test', '--test-concurrency=2']]));
+    const registryDir = join(dir, 'reg');
+    mkdirSync(registryDir);
+    for (const file of ['scripts/test-a.mjs', 'scripts/test-b.mjs']) writeFileSync(join(registryDir, `${nameOf(file)}.json`), entry(file));
+    const bom = join(dir, 'bom.json');
+    writeFileSync(bom, `﻿${readFileSync(join(root, 'scripts/notify-stage-durations.json'), 'utf8')}`);
+    assert.equal(loadNotifySuite({suitePath, registryDir, durationsPath: bom}).split, true);
+    const warnings = [];
+    const original = console.warn;
+    console.warn = message => warnings.push(message);
+    try { assert.equal(loadNotifySuite({suitePath, registryDir, durationsPath: join(dir, 'nope.json')}).split, false); } finally { console.warn = original; }
+    assert.equal(warnings.length, 1);
+    assert.match(warnings[0], /durations unreadable/);
+    const messy = join(dir, 'messy');
+    mkdirSync(messy);
+    for (const name of ['zz.json', 'aa.json', 'mm.json']) writeFileSync(join(messy, name), '{}');
+    const {problems} = readSuiteRegistry(messy);
+    assert.equal(problems.length, 3);
+    assert.deepEqual(problems, [...problems].sort((x, y) => (x < y ? -1 : x > y ? 1 : 0)));
   } finally {rmSync(dir, {recursive: true, force: true});}
 });
