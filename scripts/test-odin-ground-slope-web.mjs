@@ -177,7 +177,9 @@ test('M71 sloped ground equals Legacy after walking: tiles lit a few per frame u
 });
 
 // User ruling 11/12 for Q1b: a flat map must light exactly as Q1 did. Q1's light was the pack without weights (one cos(latitude) for the map).
-test('a flat floor with its weights draws exactly as the pack without them, byte for byte, under seven lights (Q1 unchanged)', { timeout: 300000 }, async () => {
+// 28 pages (seven lights, two places, with and without weights). Unthrottled about 100 s; under CPU 4x it measured 78-239 s (R1) and passed 300 s
+// with all 14 comparisons done (R2 load run 1), so the budget is 600 s. Nothing in it waits on time: each step waits on the page's own promise.
+test('a flat floor with its weights draws exactly as the pack without them, byte for byte, under seven lights (Q1 unchanged)', { timeout: 600000 }, async () => {
   const lights = { DUNGEON, DAYLIGHT, DIM, BELOW, OVERDRIVEN, horizon: { longitude: 10, latitude: 90, diffuse: [0.9, 0.9, 0.9], ambient: [0.2, 0.2, 0.2], opacity: 1 },
     'env under zero': { longitude: 0, latitude: 0, diffuse: [0, 0.5, 3], ambient: [-1, 0.2, 0.1], opacity: 1 } };
   for (const [name, light] of Object.entries(lights)) for (const position of [[10, 10], [20, 20]]) {
