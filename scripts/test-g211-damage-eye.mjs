@@ -303,6 +303,22 @@ test('R4 a host without track (asked through project every frame) also keeps the
   assert.ok(Math.abs(parseFloat(p.node.style.left) - walked) < 1e-4, `stays at ${walked}, got ${p.node.style.left}`);
   eye.destroy();
 });
+test('R4 a number that was placed at spawn builds no hold on any frame (the frame answers carry none)', () => {
+  const built = [];
+  const p = retained({}), { eye } = p;
+  const real = eye.trackDamage;
+  eye.trackDamage = (entity, keep) => { const a = real.call(eye, entity, keep); if (a) built.push(a.held); return a; };
+  // retained's view was made with the unwrapped track: remake one through the wrapper
+  const gl = scene(p);
+  const view = createDamageFxView({ document: gl.document, now: () => 5000, requestFrame: () => {}, eyeLayer: eye.damageLayer,
+    project: (entity, position) => eye.projectDamage(entity, position), track: (entity, keep) => eye.trackDamage(entity, keep), layers: () => ({ log: false, eye: true }) });
+  view.onCue({ kind: 'hit', entity: 20, damage: 7, t: 5000, facts: { s: 10, t: 20, tk: 'mob' } });
+  gl.host.settle();
+  for (let n = 0; n < 5; n++) view.render(5000);
+  assert.ok(built.length >= 5, `frames asked (${built.length})`);
+  assert.ok(built.every(held => held === undefined), 'no frame built a hold');
+  eye.destroy();
+});
 test('R4 the kept place carries the map it was last seen on: a number kept from the new map is hidden once that map is left', () => {
   const p = retained(), { eye } = p;
   p.at(5000);
