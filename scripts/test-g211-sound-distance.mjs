@@ -528,10 +528,10 @@ test('spawn: without WebGL there is no effect and no sound', { timeout: 15000 },
 test('spawn: a row not drawn or already over still sounds, and its sound follows the entity', { timeout: 15000 }, t => {
   const { h, seen } = effectBench(t, { data: customData({ 903: [sprite({ type: '2D', wav: 'effect/ef_hit2' })], 904: [sprite({ wav: 'effect/ef_hit2', delayStart: 6000 })], 905: [sprite({ wav: 'effect/ef_hit2', duration: 100 })] }) });
   h.options.soundCell = entity => entity === MOB ? [3, 4] : null;
-  for (const [call, why] of [[() => h.eye.effect(903, MOB), '2D is drawn for effect 1 only'], [() => h.eye.effect(904, MOB), 'starts past the five second cap'],
+  for (const [call, why, drawn = 0] of [[() => h.eye.effect(903, MOB), 'K6a: a 2D row draws on any effect, and still sounds', 1], [() => h.eye.effect(904, MOB), 'starts past the five second cap'],
     [() => h.eye.effect(905, MOB, h.now() - 200), 'its 100 ms ended before it was asked']]) {
     const before = seen.length;
-    assert.equal(call(), 0, why);
+    assert.equal(call(), drawn, why);
     assert.equal(seen.length, before + 1, why);
     assert.deepEqual(seen.at(-1).cell(), [3, 4], why);
   }

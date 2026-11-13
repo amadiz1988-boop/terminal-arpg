@@ -327,6 +327,7 @@
     "odin-fx-data.generated.js",
     "odin-fx-engine.mjs",
     "odin-fx-gl.mjs",
+    "odin-fx-sprite.mjs",
     "odin-sight-link.mjs",
     "odin-sight-states.mjs",
     "odin-sight-view.mjs",

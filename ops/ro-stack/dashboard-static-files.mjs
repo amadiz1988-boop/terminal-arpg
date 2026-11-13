@@ -307,6 +307,7 @@ const browserFiles = [
   "odin-fx-data.generated.js",
   "odin-fx-engine.mjs",
   "odin-fx-gl.mjs",
+  "odin-fx-sprite.mjs",
   "odin-ground.js",
   "odin-map-cells.mjs",
   "odin-rbl-adapter.mjs",

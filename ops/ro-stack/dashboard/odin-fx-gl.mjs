@@ -45,6 +45,26 @@
       if (uColor.a == 0.0 || texel.a == 0.0 || all(lessThan(texel.rgb, vec3(0.01)))) discard;
       outColor = texel * uColor;
     }`;
+  // SPR layers (odin-fx-sprite.mjs): one atlas per file, per-corner colour, so a whole ACT frame is one draw (RBL Renderer/SpriteBatch.vs/.fs batch its sprite layers).
+  const BATCH_VERTEX = `#version 300 es
+    in vec2 aPosition;
+    in vec2 aUv;
+    in vec4 aColor;
+    uniform vec2 uViewport;
+    out vec2 vUv;
+    out vec4 vColor;
+    void main() {
+      gl_Position = vec4(aPosition / uViewport * vec2(2.0, -2.0) + vec2(-1.0, 1.0), 0.0, 1.0);
+      vUv = aUv;
+      vColor = aColor;
+    }`;
+  const BATCH_FRAGMENT = `#version 300 es
+    precision mediump float;
+    uniform sampler2D uTexture;
+    in vec2 vUv;
+    in vec4 vColor;
+    out vec4 outColor;
+    void main() { outColor = texture(uTexture, vUv) * vColor; }`;
   // RBL Effects/Cylinder.js:44-81 without its trailing out-of-range step (it only adds a degenerate triangle). Two triangles per side of x, y, top(0/1), u, v.
   function cylinderMesh(total, sides, repeat) {
     const mesh = new Float32Array(sides * 30), corner = (at, i, top) => {
@@ -65,6 +85,8 @@
     let usedBytes = 0, bound = null, dirty = false, sceneWidth = 0, sceneHeight = 0;
     // RBL Effects/Cylinder.js:393 builds its program when the first cylinder needs it; a session that never draws one holds none.
     let cylinder = null, onCylinder = false, boundMesh = null, cylinderWidth = 0, cylinderHeight = 0, meshFailures = 0;
+    // The SPR batch: built when the first SPR row is placed, like the cylinder program; one program and one buffer for the whole context.
+    let batcher = null, onBatch = false, batchFailures = 0;
     const meshes = new Map(), textures = new Map(), vertices = new Float32Array(16), lastColor = new Float32Array(4);
     // RBL Renderer/SpriteRenderer.js:41-79,85-94,107-110 (uniform/blend/texture caches; :101-104 still sends colour/size/offset): state that did not change between quads is not sent again.
     let srcBlend = -1, dstBlend = -1, stateSent = false;
@@ -105,6 +127,7 @@
       lost = true; dirty = false; bound = null; usedBytes = 0;
       textures.clear(); meshes.clear();
       buffer = vao = program = cylinder = null; forgetSent();
+      batcher = null; onBatch = false; batchFailures = 0;
       onLost();
     }
     function contextRestored() { lost = false; onRestored(); }
@@ -113,6 +136,8 @@
       for (const mesh of meshes.values()) { gl.deleteBuffer(mesh.buffer); gl.deleteVertexArray(mesh.vao); counts.buffersDeleted++; }
       meshes.clear();
       if (cylinder) { gl.deleteProgram(cylinder.program); cylinder = null; counts.programsDeleted++; }
+      if (batcher) { gl.deleteBuffer(batcher.buffer); gl.deleteVertexArray(batcher.vao); gl.deleteProgram(batcher.program); batcher = null; counts.buffersDeleted++; counts.programsDeleted++; }
+      batchFailures = 0;
       if (buffer) { gl.deleteBuffer(buffer); buffer = null; counts.buffersDeleted++; }
       if (vao) { gl.deleteVertexArray(vao); vao = null; }
       if (program) { gl.deleteProgram(program); program = null; counts.programsDeleted++; }
@@ -178,7 +203,7 @@
       } finally { if (vs) gl.deleteShader(vs); if (fs) gl.deleteShader(fs); }
     }
     // Leaves the sprite program and its geometry current: every caller is outside a frame's draw pass.
-    function restoreSprite() { gl.useProgram(program); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, buffer); onCylinder = false; boundMesh = null; }
+    function restoreSprite() { gl.useProgram(program); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, buffer); onCylinder = onBatch = false; boundMesh = null; }
     // One program, and one static buffer per shape (RBL Effects/Cylinder.js:188-195 makes one per effect). Never called from a frame.
     function mesh(total, sides, repeat) {
       if (!(total > 0) || !(sides > 0)) return null;
@@ -212,6 +237,31 @@
         return null;
       } finally { restoreSprite(); }
     }
+    // Called where a SPR row is placed, never from a frame. floats: the vertex floats one draw may send (odin-fx-sprite.mjs BATCH).
+    function batch(floats) {
+      if (batcher) return true;
+      if (!program || batchFailures >= MESH_TRIES) return false; // no program: not enabled, lost, cleared or destroyed (each nulls it)
+      let linked = null, array = null, store = null;
+      try {
+        linked = link(BATCH_VERTEX, BATCH_FRAGMENT); array = gl.createVertexArray(); store = gl.createBuffer();
+        if (store) counts.buffersCreated++;
+        if (!array || !store) throw new Error('FX batch allocation');
+        const where = name => gl.getAttribLocation(linked, name), position = where('aPosition'), uv = where('aUv'), tint = where('aColor');
+        if (Math.min(position, uv, tint) < 0) throw new Error('FX batch attributes');
+        gl.bindVertexArray(array); gl.bindBuffer(gl.ARRAY_BUFFER, store);
+        gl.bufferData(gl.ARRAY_BUFFER, floats * 4, gl.DYNAMIC_DRAW);
+        [[position, 2, 0], [uv, 2, 8], [tint, 4, 16]].forEach(([at, size, offset]) => { gl.enableVertexAttribArray(at); gl.vertexAttribPointer(at, size, gl.FLOAT, false, 32, offset); });
+        gl.useProgram(linked); gl.uniform1i(gl.getUniformLocation(linked, 'uTexture'), 0);
+        batcher = { program: linked, vao: array, buffer: store, viewport: gl.getUniformLocation(linked, 'uViewport') };
+      } catch (error) {
+        if (store) { gl.deleteBuffer(store); counts.buffersDeleted++; }
+        if (array) gl.deleteVertexArray(array);
+        if (linked) { gl.deleteProgram(linked); counts.programsDeleted++; }
+        if (!gl.isContextLost()) { batchFailures++; diagnose('webgl2', error.message); }
+      }
+      restoreSprite();
+      return !!batcher;
+    }
     function drop(key, entry) {
       gl.deleteTexture(entry.texture); counts.texturesDeleted++; textures.delete(key); usedBytes -= entry.bytes;
       if (bound === entry.texture) bound = null;
@@ -239,7 +289,9 @@
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
+        // A decoded SPR atlas is bytes (RBL Core/Client.js:316-341 uploads its frames the same way); the CPU copy is not kept.
+        if (image?.rgba) { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, image.width, image.height, 0, gl.RGBA, gl.UNSIGNED_BYTE, image.rgba); image.rgba = null; }
+        else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
         const entry = { texture, refs: 0, bytes, lastUsed: tick };
         textures.set(key, entry); usedBytes += bytes;
         return entry;
@@ -267,6 +319,7 @@
     // The eye sizes the backing store with its other layers; vertices stay in scene units.
     function begin(width, height) {
       if (!program || !enabled || destroyed || lost) return false;
+      if (onBatch) restoreSprite();
       if (onCylinder) restoreSprite();
       gl.viewport(0, 0, canvas.width, canvas.height); gl.clear(gl.COLOR_BUFFER_BIT); dirty = true;
       if (width !== sceneWidth || height !== sceneHeight) { sceneWidth = width; sceneHeight = height; gl.uniform2f(viewport, width, height); }
@@ -281,8 +334,10 @@
     function draw(cmd) {
       const { texture, quad, uv, color: rgba, src, dst } = cmd;
       if (!enabled || !program || !texture || destroyed) return false;
+      if (cmd.count) return drawBatch(cmd);
       if (cmd.mesh) return drawCylinder(cmd);
       if (onCylinder) restoreSprite();
+      if (onBatch) restoreSprite();
       let moved = false;
       for (let i = 0; i < 4; i++) {
         const n = i * 4, x = quad[i * 2], y = quad[i * 2 + 1], u = uv[i * 2], v = uv[i * 2 + 1];
@@ -311,6 +366,7 @@
     }
     // One draw per instance, like RBL Effects/Cylinder.js:374-376. The wrap mode follows :221-223 and stays on the shared texture.
     function drawCylinder(cmd) {
+      onBatch = false;
       if (!onCylinder) { gl.useProgram(cylinder.program); onCylinder = true; }
       if (cylinderWidth !== sceneWidth || cylinderHeight !== sceneHeight) { cylinderWidth = sceneWidth; cylinderHeight = sceneHeight; gl.uniform2f(cylinder.viewport, sceneWidth, sceneHeight); }
       if (boundMesh !== cmd.mesh) { gl.bindVertexArray(cmd.mesh.vao); boundMesh = cmd.mesh; }
@@ -321,19 +377,33 @@
       gl.drawArrays(gl.TRIANGLES, 0, cmd.mesh.count); counts.draws++;
       return true;
     }
+    // One draw per SPR instance: every layer of its ACT frame from its one atlas texture (RBL Renderer/SpriteBatch.js:379-476 draws a run at once).
+    function drawBatch(cmd) {
+      const { batch: corners, count, src, dst, texture } = cmd;
+      if (!batcher) return false;
+      if (!onBatch) {
+        gl.useProgram(batcher.program); gl.bindVertexArray(batcher.vao); gl.uniform2f(batcher.viewport, sceneWidth, sceneHeight);
+        onBatch = true; onCylinder = false; boundMesh = null;
+      }
+      gl.bindBuffer(gl.ARRAY_BUFFER, batcher.buffer);
+      gl.bufferSubData(gl.ARRAY_BUFFER, 0, corners, 0, count * 48);
+      paint(src, dst, texture);
+      gl.drawArrays(gl.TRIANGLES, 0, count * 6); counts.draws++;
+      return true;
+    }
     function clear() {
       if (!gl) return;
       bound = null; // Every texture went with its cache entry (engine removeAsset) before this runs.
       wipe(); releaseProgram();
     }
     return { get enabled() { return enabled && !destroyed && !lost; }, get canvas() { ensureContext(); return enabled && !destroyed ? canvas : null; },
-      prepare, mesh, begin, draw, wipe, retain, warm, release, clear, drop: dropTexture,
+      prepare, mesh, batch, begin, draw, wipe, retain, warm, release, clear, drop: dropTexture,
       // A closed eye keeps no drawing buffer; the eye sizes the layer again when it opens.
       shrink() { if (enabled && canvas) canvas.width = canvas.height = 1; },
       destroy() { clear(); destroyed = true; canvas?.removeEventListener?.('webglcontextlost', contextLost); canvas?.removeEventListener?.('webglcontextrestored', contextRestored); },
       stats() { return { enabled: enabled && !destroyed && !lost, textures: textures.size, textureBytes: usedBytes,
         references: [...textures.values()].reduce((sum, entry) => sum + entry.refs, 0),
-        programs: (program ? 1 : 0) + (cylinder ? 1 : 0), buffers: (buffer ? 1 : 0) + meshes.size, ...counts }; } };
+        programs: (program ? 1 : 0) + (cylinder ? 1 : 0) + (batcher ? 1 : 0), buffers: (buffer ? 1 : 0) + meshes.size + (batcher ? 1 : 0), ...counts }; } };
   }
   globalThis.roOdinFxGl = Object.freeze({ create });
 })();

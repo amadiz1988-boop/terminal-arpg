@@ -157,22 +157,23 @@ export function registerHookLegacyCases(behavior) {
       assert.equal(c.draws.length, 1, 'spamEffect only needs the owner when there is no position (:683-688)');
     });
   }
-  // MAJOR-6. EffectManager.js:725-742 plays the sound before the type switch at :791.
+  // MAJOR-6. EffectManager.js:725-742 sounds before the type switch at :791. K6a: 309's 2D row draws now; SPR rows need odin-fx-sprite.mjs (not loaded here).
   for (const [id, wav] of [[39, 'effect/ef_aqua'], [53, 'effect/ef_poisonattack'], [309, '_heal_effect'], [403, 'effect/swordman_provoke'], [604, 'effect/ef_hit6']]) {
     behavior(`FX hook real effect ${id}: a row we do not draw still plays ${String(wav)}`, async mount => {
       const { h, c } = host(mount);
       const start = h.now();
-      assert.equal(h.eye.effect(id, 20), 0, 'not drawn');
+      const drawn = id === 309 ? 1 : 0;
+      assert.equal(h.eye.effect(id, 20), drawn, 'drawn only for the 2D row');
       assert.deepEqual(h.sounds.map(sound => [sound.wav, sound.when]), [[wav, start]]);
-      assert.equal(h.stats().active, 0);
+      assert.equal(h.stats().active, drawn);
       h.step(1);
-      assert.equal(c.draws.length, 0);
+      if (!drawn) assert.equal(c.draws.length, 0); // 309's texture and fade-in are other cases' business; here only its placement counts
     });
   }
   for (const row of [{ type: 'SPR', file: 'x' }, { type: 'FUNC' }, { type: 'QuadHorn' }, { type: '2D', file: 'unit.tga' }]) {
     behavior(`FX hook a ${row.type} row plays its sound with its gap, delay and roll`, async mount => {
       const h = mount({ data: customData({ 800: [{ ...row, wav: 'hit%d', rand: [3, 4], duplicate: 2, timeBetweenDupli: 100, delayWav: 10 }] }) }), start = h.now();
-      assert.equal(h.eye.effect(800, 20), 0);
+      assert.equal(h.eye.effect(800, 20), row.type === '2D' ? 2 : 0, 'K6a: a 2D row draws (each duplicate), the others do not');
       assert.deepEqual(h.sounds.map(sound => [sound.wav, sound.when]), [['hit4', start + 10], ['hit4', start + 110]]);
     });
   }
@@ -668,7 +669,8 @@ export function registerHookLegacyCases(behavior) {
     const h = mount({ data: customData({ 800: [{ type: 'SPR', file: 'x', fromSrc: true, wav: 'effect/a' }] }) });
     assert.equal(h.eye.effect(800, 20), 0);
     assert.equal(h.sounds.length, 1);
-    assert.deepEqual(h.diagnoses, []);
+    // K6a: spamSprite never reads a second position (only ThreeDEffect.js:285,304 does); the row has no file in this record, so only that is said.
+    assert.deepEqual(h.diagnoses.filter(([code]) => code === 'secondary-position-required'), []);
   });
   behavior('FX hook a typed row with no gap of its own uses 200 ms for its sound too (RBL :657)', async mount => {
     const { h } = host(mount, { data: rows(ring({ duration: 1000, wav: 'effect/a', duplicate: 2 })) });

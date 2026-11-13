@@ -45,7 +45,7 @@
     const active = [], free = [], kinds = new Map(), cache = new Map(), failures = new Map(), events = new Map(), hits = new Map(), diagnostics = new Set(), anchorKeys = [], anchorPoints = [], anchorSpots = [];
     const gl = globalThis.roOdinFxGl?.create({ makeCanvas: options.makeCanvas, diagnose: report, maxBytes: LIMIT.textureBytes,
       pinned: key => cache.get(key)?.refs > 0, onEvict: key => { const entry = cache.get(key); if (entry) removeAsset(entry); },
-      onLost: () => { reset(); if (wanted) report('context-lost', 'webgl2'); }, onRestored: () => { if (wanted) preload(); } });
+      onLost: () => { reset(); if (wanted) report('context-lost', 'webgl2'); }, onRestored: () => { if (wanted) preload(); } }), sprites = globalThis.roOdinFxSprite?.attach({ data, report, command, textureEntry, gl, active, now, cell, loadBinary: options.loadBinary });
     // F11/F12 are the only effects S14a triggers. Their files are named by the descriptors, not hand-listed here.
     const warmIds = options.preheat ?? [0, 1];
     // iOS Safari has no requestIdleCallback; a task of its own still keeps the cleanup out of the rAF callback.
@@ -169,7 +169,7 @@
       closeValue(entry.value); entry.value = null;
       Promise.resolve().then(() => {
         if (!current()) throw new Error('FX cancelled');
-        if (kind === 'image') return options.loadImage ? options.loadImage(url) : imageLoad(url, entry);
+        if (kind === 'image') return sprites?.owns(url) ? sprites.load(url) : options.loadImage ? options.loadImage(url) : imageLoad(url, entry);
         if (options.loadJson) return options.loadJson(url);
         entry.controller = new AbortController();
         return globalThis.fetch(url, { signal: entry.controller.signal }).then(response => {
@@ -240,7 +240,7 @@
         ready: false, dead: true, failed: false, uploaded: false, str: null, json: null, materials: null, texturePath: '', choice: null, candidate: 0,
         images: [], imageCount: 0, retained: 0, files: [], fileCount: 0, commands: [], commandCount: 0,
         sprite: { posx: new Float64Array(2), posy: new Float64Array(2), posz: new Float64Array(2), offsetx: new Float64Array(2), offsety: new Float64Array(2),
-          sizeX: new Float64Array(2), sizeY: new Float64Array(2), angle: 0, alpha: 1, spark: 1, rotateLate: 0, retreatX: 0, retreatY: 0 } };
+          sizeX: new Float64Array(2), sizeY: new Float64Array(2), angle: 0, alpha: 1, spark: 1, rotateLate: 0, retreatX: 0, retreatY: 0, pulse: 0 } };
       command(instance, 0);
       return instance;
     }
@@ -309,7 +309,7 @@
       if (d.sizeRandX) sx = ex = roll((d.sizeRandXMiddle || 100) - d.sizeRandX, (d.sizeRandXMiddle || 100) + d.sizeRandX, is2D);
       if (d.sizeRandY) sy = ey = roll((d.sizeRandYMiddle || 100) - d.sizeRandY, (d.sizeRandYMiddle || 100) + d.sizeRandY, is2D);
       let angle = num(d.angle) + (is2D ? num(d.angleDelta) * duplicate : 0);
-      if (d.angleRand) angle = range(d.angleRand, is2D);
+      if (is2D && d.rotateToTarget) angle += 90 - Math.atan2(s.posy[1] - s.posy[0], s.posx[1] - s.posx[0]) * 180 / Math.PI; if (d.angleRand) angle = range(d.angleRand, is2D); // TwoDEffect.js:405-414
       if (is2D && d.circlePattern) {
         const r = range(d.circleOuterSizeRand, true), rad = angle * Math.PI / 180;
         s.posx[0] = Math.sin(rad) * d.circleInnerSize; s.posx[1] = Math.sin(rad) * r;
@@ -322,7 +322,7 @@
       s.sizeX[0] = sx; s.sizeX[1] = ex; s.sizeY[0] = sy; s.sizeY[1] = ey; s.angle = angle;
       s.alpha = clamp(clamp(num(d.alphaMax, 1)) + (is2D ? 0 : num(d.alphaMaxDelta) * duplicate));
       s.spark = d.sparkNumber > 0 ? d.sparkNumber : d.sparkNumberRand ? range(d.sparkNumberRand) : 1;
-      s.rotateLate = num(d.rotateLate) + num(d.rotateLateDelta) * duplicate;
+      s.rotateLate = num(d.rotateLate) + num(d.rotateLateDelta) * duplicate; s.pulse = is2D && d.sizePulse ? roll(0, 359, true) : 0; // TwoDEffect.js:437-438
       s.retreatX = s.retreatY = 0;
       if (d.retreat) {
         const dx = s.posx[1] - s.posx[0], dy = s.posy[1] - s.posy[0], squared = dx * dx + dy * dy;
@@ -386,10 +386,10 @@
       let created = 0;
       for (let k = 0; k < definitions.length; k++) {
         const d = definitions[k];
-        const typed = d.type === 'STR' || d.type === '3D' || d.type === 'CYLINDER' || (String(effectId) === '1' && d.type === '2D');
+        const typed = d.type === 'STR' || d.type === '3D' || d.type === 'CYLINDER' || d.type === '2D' || d.type === 'SPR';
         if (!typed && !d.wav) continue;
         // This API has one known actor position, not an invented secondary target (RBL's +/-5 fallback, Renderer/EffectManager.js:695-696).
-        const secondary = !!(d.fromSrc || d.toSrc);
+        const secondary = !!(d.fromSrc || d.toSrc) && d.type !== '2D' && d.type !== 'SPR'; // Only ThreeDEffect.js:285,304 reads them: TwoDEffect and spamSprite draw at the owner.
         if (secondary && (typed || d.type === undefined)) report('secondary-position-required', effectId);
         const drawn = typed && !secondary;
         const count = Math.min(999, d.duplicate === -1 ? 999 : Math.max(1, num(d.duplicate, 1)));
@@ -413,7 +413,7 @@
           instance.token = token; instance.cycle = loops ? duration : 0; instance.duplicate = n; instance.attached = !!d.attachedEntity && entity !== null;
           try {
             if (d.wav) sound(d, startTick + num(d.timeBetweenDupli, 200) * n + num(d.delayWav), choice, cellOf);
-            if (d.type === 'STR') selectStr(instance, choice); else if (d.type === 'CYLINDER') prepareCylinder(instance, choice); else prepareSprite(instance, n, choice);
+            if (d.type === 'STR') selectStr(instance, choice); else if (d.type === 'CYLINDER') prepareCylinder(instance, choice); else if (d.type === 'SPR') { if (!sprites?.prepare(instance)) instance.failed = true; } else prepareSprite(instance, n, choice);
           } catch (error) { retire(instance); throw error; } // The pool and its references survive a broken cue.
           if (instance.failed) { retire(instance); continue; }
           active.push(instance); created++;
@@ -537,8 +537,8 @@
     // Preallocated per pooled instance (RBL Renderer/Effects/StrEffect.js:34-44, Renderer/SpriteRenderer.js:474-484 keep their scratch arrays).
     function command(owner, index) {
       const cmd = owner.commands[index] ??= { owner, quad: new Float32Array(8), color: new Float32Array(4), strUv: new Float32Array(8), uv: UV, src: 5, dst: 6, texture: null, visible: false,
-        mesh: null, x: 0, y: 0, shape: null, turn: null, repeat: false };
-      cmd.uv = UV; cmd.src = 5; cmd.dst = 6; cmd.texture = null; cmd.visible = false; cmd.mesh = null;
+        mesh: null, x: 0, y: 0, shape: null, turn: null, repeat: false, batch: null, count: 0, begin: -1, done: false };
+      cmd.uv = UV; cmd.src = 5; cmd.dst = 6; cmd.texture = null; cmd.visible = false; cmd.mesh = null; cmd.count = 0;
       return cmd;
     }
     // Frames only take a reference on what the load callback already uploaded; no GL resource is created here.
@@ -580,11 +580,12 @@
       if (d.fadeIn && p < 0.25) alpha *= p * 4;
       else if (d.fadeOut && p > 0.75) alpha *= (1 - p) * 4;
       else if (d.sparkling) alpha *= (Math.cos(p * 1100 * s.spark * Math.PI / 180) + 1) / 2;
+      const twoD = d.type === '2D' ? globalThis.roOdinFxSprite : null, fade = twoD?.fade(d, t - instance.start, instance.end - instance.start) ?? -1, pulse = twoD?.pulse(d, s.pulse, t - instance.start) ?? 1; if (fade >= 0) alpha = s.alpha * fade; // TwoDEffect.js:22-36,42-48 (odin-fx-sprite.mjs): millisecond fades come before quarter fades; a size may pulse.
       const cmd = instance.commands[0];
       const angle = d.rotate ? mix(s.angle, num(d.toAngle), p, false) : s.angle;
       // Renderer/SpriteRenderer.js:96-99 with xSize/ySize 5 (:646,:651): default => size/35 world units. Negative size is intentional.
       quad(cmd.quad, posX + mix(s.offsetx[0], s.offsetx[1], p, d.offsetxSmooth) / 35 * cell, posY + mix(s.offsety[0], s.offsety[1], p, d.offsetySmooth) / 35 * cell,
-        mix(s.sizeX[0], s.sizeX[1], p, d.sizeSmooth) / 35 * cell, mix(s.sizeY[0], s.sizeY[1], p, d.sizeSmooth) / 35 * cell, angle);
+        mix(s.sizeX[0], s.sizeX[1], p, d.sizeSmooth) / 35 * cell * pulse, mix(s.sizeY[0], s.sizeY[1], p, d.sizeSmooth) / 35 * cell * pulse, angle);
       cmd.color[0] = d.red || 1; cmd.color[1] = d.green || 1; cmd.color[2] = d.blue || 1; cmd.color[3] = clamp(alpha);
       cmd.dst = SPRITE_BLEND[d.blendMode] ?? 6;
       const file = instance.files[Math.floor((t - instance.start) / Math.max(1, num(d.frameDelay, 10))) % instance.fileCount];
@@ -732,7 +733,7 @@
         for (let c = 0; c < i.commandCount; c++) i.commands[c].visible = false;
         if (t >= i.start && (i.d.type !== 'STR' || i.str) && attach(i)) {
           i.ready = true;
-          if (i.str) strFrame(i, t); else if (i.d.type === 'CYLINDER') cylinderFrame(i, t); else spriteFrame(i, t);
+          if (i.str) strFrame(i, t); else if (i.d.type === 'CYLINDER') cylinderFrame(i, t); else if (i.d.type === 'SPR') { const o = anchorOf(i); if (sprites.frame(i, t, o && inView(o) ? o : null)) i.failed = true; } else spriteFrame(i, t);
           for (let c = 0; c < i.commandCount; c++) {
             if (!i.commands[c].visible) continue;
             if (i.d.renderBeforeEntities) before[beforeCount++] = i.commands[c]; else after[afterCount++] = i.commands[c];
