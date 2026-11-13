@@ -99,7 +99,9 @@ const run = async (fixture, position, fn) => { const page = await prepare(fixtur
 // edge(x): the columns of a tile next to a texture hole's edge, where Legacy's linear filter and our nearest texel see half a texel differently.
 async function compare(page, fixture, w, edge = () => false) {
   const result = await page.evaluate(({ legacy, w, side, source, edgeSource }) => {
+    // oxlint-disable-next-line no-implied-eval -- the Legacy renderer and the edge test are sent into the page as source
     const ours = lit.window(w), width = (w.x1 - w.x0) * side, isEdge = new Function(`return (${edgeSource})`)();
+    // oxlint-disable-next-line no-implied-eval -- as above
     const theirs = new Function(`return (${source})`)()({ ...legacy, view: { x0: w.x0, y0: w.y0, columns: w.x1 - w.x0, rows: w.y1 - w.y0, side } });
     let steps = 0, worst = 0, edges = 0, black = 0; const wrong = [], reds = new Set();
     for (let i = 0; i < ours.length; i += 4) {
@@ -186,8 +188,8 @@ test('a flat floor with its weights draws exactly as the pack without them, byte
     assert.equal(bytes, 12 * 8 * 12 * 8 * 4 + 12 * 12 * 4 + 13 * 13 * 8, 'the weights were read: 13x13 corners, a number each');
     const plain = await flatTwin(scene, light, position);
     let diff = 0; for (let i = 0; i < plain.length; i++) if (plain[i] !== weighted[i]) diff++;
-    console.log(`FLAT-DIFF ${name} ${position} ${diff}/${plain.length}`);
-    assert.equal(diff, 0, `${name} at ${position}: a flat map with weights is the flat map without them`);
+    console.log(`FLAT-DIFF ${name} ${position.join(',')} ${diff}/${plain.length}`);
+    assert.equal(diff, 0, `${name} at ${position.join(',')}: a flat map with weights is the flat map without them`);
   }
 });
 

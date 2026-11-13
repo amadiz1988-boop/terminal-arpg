@@ -114,7 +114,7 @@ test('weights follow Legacy at holes and edges: a hole adds no normal, the west 
   const make = (middle) => ({ width: 3, height: 3, lights: [{ shadow: Array(64).fill(255), glow: Array(192).fill(0) }], tiles: [{ light: 0, color: [255, 255, 255, 255] }],
     surfaces: Array.from({ length: 9 }, (_, i) => i === 4 ? middle : { up: 0, heights: [0, 0, 0, 0] }) });
   const light = LIGHTS.low, flat = flatOf(light);
-  for (const [label, middle] of [['tilted', { up: 0, heights: [0, 20, 0, 20] }], ['hole', { up: -1, heights: [0, 20, 0, 20] }], ['east edge tilt', null]]) {
+  for (const [label, middle] of /** @type {[string, any][]} */ ([['tilted', { up: 0, heights: [0, 20, 0, 20] }], ['hole', { up: -1, heights: [0, 20, 0, 20] }], ['east edge tilt', null]])) {
     const scene = middle ? make(middle) : make({ up: 0, heights: [0, 0, 0, 0] });
     if (!middle) scene.surfaces[5] = { up: 0, heights: [0, 0, 30, 30] };
     const bytes = makeLitGround(scene), rsw = makeWorld({ light }), ground = parseGround(bytes), baked = bakeGroundWeight(bytes, ground, { ...light, ...legacyWorldLight(rsw) });
