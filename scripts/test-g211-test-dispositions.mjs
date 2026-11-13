@@ -4,7 +4,7 @@ import {readFileSync, readdirSync} from 'node:fs';
 
 const read = name => readFileSync(new URL('../' + name, import.meta.url), 'utf8');
 const scripts = JSON.parse(read('package.json')).scripts;
-const stages = JSON.parse(read('scripts/notify-suite.json'));
+import {stages} from './run-notify-suite.mjs';
 const discovered = readdirSync(new URL('./', import.meta.url))
   .filter(name => /^test-.*\.mjs$/.test(name)).map(name => 'scripts/' + name).sort();
 const references = command => command.match(/\bscripts\/test-[\w.-]+\.mjs\b/g) ?? [];

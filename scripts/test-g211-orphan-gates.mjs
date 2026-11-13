@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 
 const expected = JSON.parse(readFileSync(new URL('./fixtures/g211-orphan-gates.json', import.meta.url)));
-const manifest = JSON.parse(readFileSync(new URL('./notify-suite.json', import.meta.url)));
+import {stages as manifest} from './run-notify-suite.mjs';
 function validate(stages) {
   const files = stages.flat();
   for (const file of [...expected.ordinary, ...expected.mutations])
