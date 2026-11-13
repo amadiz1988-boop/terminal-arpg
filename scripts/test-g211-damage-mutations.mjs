@@ -87,10 +87,10 @@ const cases = [
   ['r3-no-feature-detect', 'damage-fx-view.mjs', 'view', "if (typeof Observer !== 'function') return null;", ''],
   // R4 M02: the view side of retention, back to hiding once the entity left the live list.
   // Q3: the eye's anchor moved with its numbers to damage-fx-gl.mjs (same three statements).
-  ['m02-view-drops-hold', 'damage-fx-gl.mjs', 'eye', ' ?? (item.held ? project(item.held, ZERO) : null)', ''],
+  ['m02-view-drops-hold', 'damage-fx-gl.mjs', 'eye', ' ?? (item.held ? follow(item.held) : null)', ''],
   ['m02-view-never-records', 'damage-fx-gl.mjs', 'eye', 'if (anchor?.held) item.held = anchor.held;', ''],
   ['m02-no-record-at-cue', 'damage-fx-gl.mjs', 'eye', "    anchorOf(item); // records the entity's place now, before any frame", ''],
-  ['m02-real-page-wrapper', 'damage-fx-gl.mjs', 'browser', ' ?? (item.held ? project(item.held, ZERO) : null)', ''],
+  ['m02-real-page-wrapper', 'damage-fx-gl.mjs', 'browser', ' ?? (item.held ? follow(item.held) : null)', ''],
   // R4 M03: back to the ENEMY class replacing the motion, then each branch of the else-if chain the bit selects.
   ['m03-enemy-replaces-motion', 'damage-fx.mjs', 'fx', "const title = type === 'combo' || type === 'blueCombo';", "const title = !enemy && (type === 'combo' || type === 'blueCombo');"],
   ['m03-enemy-replaces-motion-from-cue', 'damage-fx.mjs', 'view', "cue.blue ? 'blueCombo' : 'damage'", "cue.blue && !enemy ? 'blueCombo' : 'damage'"],

@@ -161,7 +161,7 @@ export function createDamageFxGl({ document, project, track = null, glFactory, o
   // Spawn asks project once, for the position to keep (`held`); a frame asks track, which answers from scratch and builds nothing
   // (Damage.js render only rewrites the position it keeps). A host without track is asked through project every time.
   function anchorOf(item) {
-    const anchor = project(item.effect.entity, ZERO) ?? (item.held ? project(item.held, ZERO) : null);
+    const anchor = project(item.effect.entity, ZERO);
     if (anchor?.held) item.held = anchor.held;
     return anchor;
   }

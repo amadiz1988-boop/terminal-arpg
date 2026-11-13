@@ -121,8 +121,7 @@ const cases = [
   ['gl-unwatch-needs-a-watch', GL, 'gl', 'function unwatch() { stopResize?.(); stopResize', 'function unwatch() { stopResize(); stopResize'],
   ['gl-unwatch-stops-twice', GL, 'gl', 'function unwatch() { stopResize?.(); stopResize = null; }', 'function unwatch() { stopResize?.(); }'],
   // ---- anchorOf (its three statements are also in test-g211-damage-mutations.mjs m02-*) / titles / discard / removeAt / add ----
-  // Not rows (equivalent, REPORT): anchorOf now runs at spawn only, where item.held is null, so asking the kept position first, and item.held = null vs undefined, change nothing; the frame's order is gl-frame-anchor-hold-first.
-  ['gl-anchor-needs-no-hold', GL, 'gl', '(item.held ? project(item.held, ZERO) : null)', 'project(item.held, ZERO)'],
+  // anchorOf runs at spawn only and asks project for the entity (the kept position is recorded there, read by frameAnchorOf: rows gl-frame-anchor-*). item.held = null vs undefined is equivalent (REPORT).
   ['gl-title-yellow-only', GL, 'gl', "effect.type === 'combo' || effect.type === 'blueCombo';", "effect.type === 'combo';"],
   ['gl-title-blue-only', GL, 'gl', "effect.type === 'combo' || effect.type === 'blueCombo';", "effect.type === 'blueCombo';"],
   ['gl-discard-keeps-texture', GL, 'gl', 'function discard(item) { gl.drop(item.own); }', 'function discard() {}'],
