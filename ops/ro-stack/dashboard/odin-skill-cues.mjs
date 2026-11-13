@@ -237,6 +237,19 @@ function unitCues(event, tables, scope) {
   return all.length > 0 ? all : [{ ...base, effectId: null, draw: false, reason: 'unit-kind-unknown' }];
 }
 
+// The generated tables are deep-frozen (odin-skill-tables.generated.js freeze): a frozen list cannot change, so its Set is built once
+// and every packet or hit reads that one (#634 review MINOR-1). A list that can still change (a caller's own scope) is read again each call.
+const frozenScopes = new WeakMap();
+function scopeOf(list) {
+  if (typeof list !== 'object' || !Object.isFrozen(list)) return new Set(Array.from(list, String));
+  let set = frozenScopes.get(list);
+  if (set === undefined) {
+    set = new Set(Array.from(list, String));
+    frozenScopes.set(list, set);
+  }
+  return set;
+}
+
 /**
  * @param {object} event sight event (cast/cancel/use/skl/gnd/unit/unitdel/fx), fields as in PLAN §1.
  * @param {{entity:(id:number)=>?{kd:string,action?:string,cls?:number}, jobKind?:(cls:number)=>?string,
@@ -245,7 +258,7 @@ function unitCues(event, tables, scope) {
  */
 export function skillCues(event, context) {
   const tables = tablesOf(context);
-  const scope = new Set(Array.from(context.scope ?? tables.fxScope, String));
+  const scope = scopeOf(context.scope ?? tables.fxScope);
   switch (event.e) {
     case 'cast': return castCues(event, context, tables, scope);
     case 'cancel': return cancelCues(event, context, tables);
@@ -267,7 +280,7 @@ export function skillCues(event, context) {
 const C_MULTIHIT_DELAY = 200;
 // The rows Legacy spams once per ZC_NOTIFY_SKILL outside spamSkillHit, by slot, and when (ms after the packet's Renderer.tick):
 //   Entity.js:1714 spamSkillBeforeHit  tick + C_MULTIHIT_DELAY * i for i < pkt.count, inside the damaging, non-self branch (:1671-1673)
-//   Entity.js:1728 spamSkillDamage     tick, once, hitCount = pkt.count
+//   Entity.js:1728 spamSkillDamage     tick, once (its hitCount is read only by FUNC effects: DB/Effects/EffectTable.js:1469,1585 BoltRain, SoulStrikeEffect.js:98; none is drawn here)
 //   Entity.js:1733 spamSkillRelease    tick                (srcEntity && dstEntity && action != SPLASH, :1731)
 //   Entity.js:1734 spamSkill           tick + pkt.attackMT (same condition; attackMT capped to 1..9999 at :1569-1570)
 const PACKET_TIMING = Object.freeze({
@@ -294,10 +307,8 @@ export function combatSkillPacketCues(facts, present, random = Math.random) {
     if (cue.draw !== true) continue;
     const timing = PACKET_TIMING[cue.slot];
     if (timing === undefined) continue;
-    const row = { effectId: cue.effectId, actor: cue.actor, on: cue.on, slot: cue.slot, at: timing === 'skill' ? attackMT : 0,
-      step: timing === 'beforeHit' ? C_MULTIHIT_DELAY : 0, count: cue.count > 0 ? cue.count : 1 };
-    if (timing === 'damage') row.hitCount = facts.div;
-    out.push(row);
+    out.push({ effectId: cue.effectId, actor: cue.actor, on: cue.on, slot: cue.slot, at: timing === 'skill' ? attackMT : 0,
+      step: timing === 'beforeHit' ? C_MULTIHIT_DELAY : 0, count: cue.count > 0 ? cue.count : 1 });
   }
   return out;
 }

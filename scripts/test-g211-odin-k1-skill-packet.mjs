@@ -4,8 +4,9 @@
 // The effect descriptors are fixture sprites (one instance per spawn, start = the spawn tick), so each instance's start is the tick Legacy hands spam().
 import assert from 'node:assert/strict';
 import test, { describe } from 'node:test';
-import { assertBalanced, customData, mountFx, settled, sprite } from './lib/odin-fx-fixture.mjs';
+import { assertBalanced, customData, image, mountFx, settled, sprite, typedGl } from './lib/odin-fx-fixture.mjs';
 import { attachOdinApp } from './lib/odin-fx-app-fixture.mjs';
+import { lane } from './lib/odin-state-lane.mjs';
 import '../ops/ro-stack/dashboard/odin-skill-tables.generated.js';
 import '../ops/ro-stack/dashboard/odin-ground.js';
 import { createOdinCombatView } from '../ops/ro-stack/dashboard/odin-combat-view.mjs';
@@ -246,7 +247,7 @@ describe('K1 combatSkillPacketCues inputs', { concurrency: false }, () => {
     try { return run(); } finally { globalThis.roOdinSkillTables = pinned; }
   };
 
-  test('K1 rows, timing and hitCount per slot (SkillEffect.js rows 84, 86, 13, 137, 56)', () => {
+  test('K1 rows and timing per slot (SkillEffect.js rows 84, 86, 13, 137, 56)', () => {
     assert.deepEqual(combatSkillPacketCues({ ...base, skl: 84 }, both), [
       { effectId: 94, actor: MOB, on: 'target', slot: 'beforeHitEffectId', at: 0, step: 200, count: 2 },
       { effectId: 93, actor: MOB, on: 'target', slot: 'effectId', at: AMO, step: 0, count: 1 },
@@ -254,7 +255,7 @@ describe('K1 combatSkillPacketCues inputs', { concurrency: false }, () => {
     assert.deepEqual(combatSkillPacketCues({ ...base, skl: 86 }, both),
       [{ effectId: 116, actor: SELF, on: 'caster', slot: 'beforeHitEffectIdOnCaster', at: 0, step: 200, count: 2 }]);
     assert.deepEqual(combatSkillPacketCues({ ...base, skl: 13, div: 3 }, both),
-      [{ effectId: 15, actor: SELF, on: 'caster', slot: 'damageEffectIdOnCaster', at: 0, step: 0, count: 1, hitCount: 3 }]);
+      [{ effectId: 15, actor: SELF, on: 'caster', slot: 'damageEffectIdOnCaster', at: 0, step: 0, count: 1 }], 'no hitCount: only FUNC effects read it (#634 MINOR-3)');
     assert.deepEqual(combatSkillPacketCues({ ...base, skl: 137 }, both),
       [{ effectId: 123, actor: MOB, on: 'target', slot: 'releaseEffectId', at: 0, step: 0, count: 1 }]);
     assert.deepEqual(combatSkillPacketCues({ ...base, skl: 56 }, both),
@@ -264,7 +265,7 @@ describe('K1 combatSkillPacketCues inputs', { concurrency: false }, () => {
     const scoped = ids => pinned => ({ ...pinned, fxScope: [...Array.from(pinned.fxScope, String).filter(id => id !== '26'), ...ids] });
     assert.deepEqual(withTables(scoped([]), () => combatSkillPacketCues({ ...base, skl: 14 }, both)), [], 'damageEffectIdOnTarget 26 outside the FX scope is not drawn');
     assert.deepEqual(withTables(scoped(['26']), () => combatSkillPacketCues({ ...base, skl: 14 }, both)),
-      [{ effectId: 26, actor: MOB, on: 'target', slot: 'damageEffectIdOnTarget', at: 0, step: 0, count: 1, hitCount: 2 }], 'inside it (G3 #633 scope) it is');
+      [{ effectId: 26, actor: MOB, on: 'target', slot: 'damageEffectIdOnTarget', at: 0, step: 0, count: 1 }], 'inside it (G3 #633 scope) it is');
   });
 
   test('K1 attackMT is capped to 1..9999 as Entity.js:1569-1570', () => {
@@ -312,5 +313,200 @@ describe('K1 combatSkillPacketCues inputs', { concurrency: false }, () => {
     assert.ok([15, 16].includes(picks[0]));
     const plain = combatSkillPacketCues({ ...base, skl: 13, div: 1 }, both, () => { throw new Error('a row without a list draws nothing'); });
     assert.deepEqual(plain.map(item => item.effectId), [15]);
+  });
+});
+
+// ---------- R1 (#634 review) ----------
+// MAJOR-1: Legacy onEntityVanish (Engine/MapEngine/Entity.js:328-353) falls from EXIT / TELEPORT into OUTOFSIGHT, whose
+// EffectManager.remove(null, GID) (Renderer/EffectManager.js:1712-1716) ends every effect the entity owns, the ones spamEffect already listed with
+// a startTick still ahead (beforeHit :1714, spamSkill :1734) among them. DEAD (why 1) and TRICKDEAD (4, no case) end none of them.
+// Public route: the real sight lane (rift-core timeline + odin-sight-states, as odin-sight-link tick drives it) presents to the real mounted eye.
+describe('K1 R1 an entity that leaves sight takes its packet rows with it', { concurrency: false }, () => {
+  const JUPITEL_ROWS = [[93, MOB, AMO], [94, MOB, 0], [94, MOB, 200], [94, MOB, 400]];
+  async function leaving(t, why) {
+    const { h } = await mount(t);
+    const sight = lane({ eye: h.eye });
+    sight.base(); sight.ev(sight.unit(MOB, 'mob'));
+    sight.tick();
+    const jupitel = packet(h, { skl: 84, div: 3 });
+    assert.deepEqual(added(h, jupitel), JUPITEL_ROWS, 'rows placed ahead of their tick');
+    if (why !== null) { sight.ev({ e: 'out', id: MOB, why }); sight.tick(); } // before tick + 200: two before-hits and the spamSkill are still ahead
+    await settled();
+    const draws = h.gpu.draws.length;
+    for (let n = 0; n < 8; n++) { h.step(100); await settled(); }
+    return { left: added(h, jupitel), drawn: h.gpu.draws.length - draws, h };
+  }
+  for (const why of [0, 2, 3]) test(`K1 R1 out why ${why} (${['OUTOFSIGHT', '', 'EXIT', 'TELEPORT'][why]}) before attackMT: 93 / 94 are not drawn`, async t => {
+    const { left, drawn, h } = await leaving(t, why);
+    assert.deepEqual(left, [], 'every row of the target ended, the ones still ahead of their tick too');
+    assert.equal(drawn, 0, 'nothing of it is drawn after the out');
+    assert.deepEqual(h.diagnoses.filter(row => row[0] === 'frame-error'), []);
+    assert.deepEqual([h.stats().active, h.stats().assetReferences], [0, 0], 'no instance left, every texture reference given back');
+  });
+  for (const why of [null, 1, 4]) test(`K1 R1 ${why === null ? 'no out' : `out why ${why} (${why === 1 ? 'DEAD' : 'TRICKDEAD'})`}: the rows play as before`, async t => {
+    const { left, drawn } = await leaving(t, why);
+    assert.deepEqual(left, JUPITEL_ROWS, 'Legacy keeps them');
+    assert.ok(drawn > 0, `they are drawn (${drawn} draws)`);
+  });
+  test('K1 R1 another entity leaving ends nothing of the caster; the caster\'s own rows end with it', async t => {
+    const { h } = await mount(t);
+    const sight = lane({ eye: h.eye });
+    sight.base(); sight.ev(sight.unit(MOB, 'mob'), sight.unit(30, 'pc'));
+    sight.tick();
+    const pierce = packet(h, { skl: 56, div: 1 });
+    const ball = packet(h, { skl: 86, div: 2 });
+    sight.ev({ e: 'out', id: 30, why: 0 }); sight.tick();
+    h.step(1);
+    assert.deepEqual(placed(h, 148, pierce), [[SELF, AMO]], 'player 30 leaving ends nothing of the caster');
+    assert.deepEqual(placed(h, 116, ball), [[SELF, 0], [SELF, 200]]);
+    h.eye.forget(SELF);
+    h.step(1);
+    assert.deepEqual([...placed(h, 148, pierce), ...placed(h, 116, ball)], [], 'the caster\'s own rows end');
+    assert.deepEqual(placed(h, 94, packet(h, { skl: 84, div: 1 })), [[MOB, 0]], 'a later packet places again');
+  });
+});
+
+// The engine's own entry (roOdinFxEngine.create), as the review's M70 probe drives it (g211-pr634-review/probe/engine-survivor-probe.mjs).
+async function engine({ random = () => .5, project } = {}) {
+  const gpu = typedGl();
+  const fx = globalThis.roOdinFxEngine.create({ data: customData(Object.fromEntries([15, 16, 29, 93, 94, 123, 148].map(id => [id, [sprite({ duration: 5000 })]]))),
+    now: () => 1000, random, requestIdle: () => {}, selfId: () => SELF, cell: 16,
+    makeCanvas: () => ({ width: 100, height: 100, getContext: kind => kind === 'webgl2' ? gpu.gl : null }), loadImage: url => image(url),
+    project: project ?? ((entity, offset, held, frame) => frame && held ? { x: 50, y: 50 } : [SELF, MOB].includes(entity) ? { x: 50, y: 50, held: { entity } } : null) });
+  fx.preload(); await settled();
+  return { fx, effects: () => fx.stats().effects.map(e => [e.effectId, e.entity, e.start]) };
+}
+const motionCue = (eventId, facts, t = 1000) => ({ kind: 'motion', t, eventId, facts: { s: SELF, t: MOB, skl: 84, lv: 1, amo: 300, dmo: 1, dmg: 50, div: 1, ty: 8, ...facts } });
+const ODD = [undefined, null, 0, '', false, 'toString', '__proto__', 'constructor'];
+
+describe('K1 R1 engine entry (review survivors R-E10 / R-E13 / R-E18 / R-E19, forget)', { concurrency: false }, () => {
+  test('R-E10 a row function that answers undefined or null: no fault, the packet is not remembered, it plays once rows exist', async t => {
+    const e = await engine();
+    t.after(() => e.fx.destroy());
+    e.fx.setSkillPacket(() => undefined);
+    e.fx.onCue(motionCue('e10', {}));
+    assert.deepEqual(e.effects(), []);
+    e.fx.setSkillPacket(() => null);
+    e.fx.onCue(motionCue('e10', {}));
+    assert.deepEqual(e.effects(), []);
+    e.fx.setSkillPacket(combatSkillPacketCues);
+    e.fx.onCue(motionCue('e10', {}));
+    assert.deepEqual(e.effects(), [[94, MOB, 1000], [93, MOB, 1300]]);
+    e.fx.onCue(motionCue('e10', {}));
+    assert.equal(e.effects().length, 2, 'then it is remembered');
+  });
+  test('R-E13 a cue.t that is not a finite number starts at the engine clock', async () => {
+    const cases = { NaN: [NaN, 1000], "''": ['', 1000], null: [null, 1000], undefined: [undefined, 1000], Infinity: [Infinity, 1000], '-Infinity': [-Infinity, 1000],
+      "'1000'": ['1000', 1000], "'500'": ['500', 1000], false: [false, 1000], true: [true, 1000], '{}': [{}, 1000], 0: [0, 0], 900: [900, 900] };
+    for (const [label, [at, want]] of Object.entries(cases)) {
+      const e = await engine();
+      e.fx.setSkillPacket(combatSkillPacketCues);
+      e.fx.onCue(motionCue('e13', {}, at));
+      assert.deepEqual(e.effects(), [[94, MOB, want], [93, MOB, want + 300]], `cue.t=${label}`);
+      e.fx.destroy();
+    }
+  });
+  test('R-E18 a host answer that is not a point is an actor out of sight (spamSkill needs both ends)', async () => {
+    const answers = { '{}': {}, '{x:NaN,y:1}': { x: NaN, y: 1 }, '{x:1}': { x: 1 }, '{y:1}': { y: 1 }, "{x:'1',y:'1'}": { x: '1', y: '1' },
+      0: 0, "''": '', false: false, null: null, undefined: undefined };
+    for (const [label, bad] of Object.entries(answers)) {
+      const e = await engine({ project: (entity, offset, held, frame) => frame && held ? { x: 50, y: 50 } : entity === MOB ? { x: 50, y: 50, held: { entity } } : entity === SELF ? bad : null });
+      e.fx.setSkillPacket(combatSkillPacketCues);
+      e.fx.onCue(motionCue('e18', {}));
+      assert.deepEqual(e.effects(), [[94, MOB, 1000]], `caster answered ${label}: before-hit only`);
+      e.fx.destroy();
+    }
+  });
+  test('R-E19 the engine\'s injected random draws the damage pick', async t => {
+    const pinned = globalThis.roOdinSkillTables, SK = 90003, savedRandom = Math.random;
+    globalThis.roOdinSkillTables = { ...pinned, fxScope: [...pinned.fxScope, '15', '16', '93', '94'],
+      effects: { ...pinned.effects, [SK]: { damageEffectIdOnCaster: [[15, 16]], damageEffectIdOnTarget: [[93, 94]] } } };
+    Math.random = () => 0;
+    t.after(() => { Math.random = savedRandom; globalThis.roOdinSkillTables = pinned; });
+    for (const [r, want] of [[0, [[15, SELF, 1000], [93, MOB, 1000]]], [0.99, [[16, SELF, 1000], [94, MOB, 1000]]]]) {
+      const e = await engine({ random: () => r });
+      e.fx.setSkillPacket(combatSkillPacketCues);
+      e.fx.onCue(motionCue('e19', { skl: SK }));
+      assert.deepEqual(e.effects(), want, `engine random ${String(r)}`);
+      e.fx.destroy();
+    }
+  });
+  test('forget: only the named owner, never an unowned (ground) effect; every odd input ends nothing; the next update retires', async t => {
+    const e = await engine();
+    t.after(() => e.fx.destroy());
+    e.fx.spawn(93, SELF, 1000); e.fx.spawn(94, MOB, 1000);
+    e.fx.spawn(15, null, 1000, false, { x: 50, y: 50, held: { cell: 1 } });
+    e.fx.spawn(16, undefined, 1000, false, { x: 50, y: 50, held: { cell: 2 } });
+    const all = [[93, SELF, 1000], [94, MOB, 1000], [15, null, 1000], [16, undefined, 1000]];
+    assert.deepEqual(e.effects(), all);
+    let tick = 1000;
+    for (const odd of [...ODD, 99, '20', [MOB]]) { e.fx.forget(odd); e.fx.update(++tick, 100, 100); }
+    e.fx.forget();
+    e.fx.update(++tick, 100, 100);
+    assert.deepEqual(e.effects(), all, 'missing / null / undefined / 0 / \'\' / false / prototype keys / an unknown id / a string id end nothing');
+    e.fx.forget(MOB);
+    assert.equal(e.fx.stats().active, 4, 'marked, retired by the next update');
+    e.fx.update(++tick, 100, 100);
+    assert.deepEqual(e.effects(), [[93, SELF, 1000], [15, null, 1000], [16, undefined, 1000]], 'the named owner\'s effect ended');
+  });
+});
+
+// R-P05 / R-D01 (review M70 inputs): a one-entry list inside the row, and every odd context.random.
+describe('K1 R1 damage list inputs (review survivors R-P05 / R-D01)', { concurrency: false }, () => {
+  const base = { s: SELF, t: MOB, amo: AMO, dmo: 1, dmg: 120, div: 2, ty: 8, lv: 1 };
+  const withRow = (row, run) => {
+    const pinned = globalThis.roOdinSkillTables;
+    globalThis.roOdinSkillTables = { ...pinned, effects: { ...pinned.effects, 90002: row } };
+    try { return run(); } finally { globalThis.roOdinSkillTables = pinned; }
+  };
+  const slots = cues => cues.filter(cue => String(cue.slot).startsWith('damageEffectId')).map(cue => [cue.slot, cue.effectId, cue.draw]);
+  test('R-P05 a list of one effect plays that effect (Legacy entry.at(0))', () => {
+    const one = { damageEffectIdOnCaster: [[15]], damageEffectIdOnTarget: [[29]] };
+    assert.deepEqual(withRow(one, () => combatSkillPacketCues({ ...base, skl: 90002 }, () => true).map(r => [r.slot, r.effectId, r.actor])),
+      [['damageEffectIdOnCaster', 15, SELF], ['damageEffectIdOnTarget', 29, MOB]]);
+    assert.deepEqual(withRow({ damageEffectIdOnCaster: [[15], 16, [29, 93]] }, () => combatSkillPacketCues({ ...base, skl: 90002 }, () => true, () => 0)
+      .map(r => r.effectId)), [15, 16, 29]);
+  });
+  test('R-D01 a context.random that is not a function falls back to Math.random', () => {
+    const savedRandom = Math.random, body = () => ({ kd: 'pc', action: 'idle' });
+    const event = { e: 'skl', s: SELF, t: MOB, sk: 90002, lv: 1, amo: AMO, dmo: 1, dmg: 0, div: 1, ty: 8 };
+    try {
+      for (const [fallback, want] of [[0, 15], [0.99, 16]]) {
+        Math.random = () => fallback;
+        for (const random of [...ODD, {}, 1, () => 0.5]) {
+          const context = random === undefined ? { entity: body } : { entity: body, random };
+          const got = withRow({ damageEffectIdOnCaster: [[15, 16]], damageEffectIdOnTarget: [[29]] }, () => slots(skillCues(event, context)));
+          const pick = typeof random === 'function' ? 16 : want;
+          assert.deepEqual(got, [['damageEffectIdOnCaster', pick, true], ['damageEffectIdOnTarget', 29, true]],
+            `random ${typeof random === 'function' ? 'fn' : JSON.stringify(random) ?? 'undefined'}, Math.random ${fallback}`);
+        }
+      }
+    } finally { Math.random = savedRandom; }
+  });
+});
+
+// MINOR-1: a frozen scope (the generated tables') becomes a Set once; any other list is read every call, so a change to it is seen.
+describe('K1 R1 FX scope Set (review MINOR-1)', { concurrency: false }, () => {
+  const event = { e: 'skl', s: SELF, t: MOB, sk: 84, lv: 1, amo: AMO, dmo: 1, dmg: 50, div: 1, ty: 8 };
+  const context = scope => ({ entity: () => ({ kd: 'pc', action: 'idle' }), scope });
+  const drawn = cues => cues.filter(cue => cue.draw && typeof cue.effectId === 'number').map(cue => cue.effectId).sort((a, b) => a - b);
+  test('a frozen scope is read once; a mutable list, a string or a Set is read on every call', () => {
+    let reads = 0;
+    const frozen = Object.freeze({ *[Symbol.iterator]() { reads++; yield 93; yield '94'; } });
+    assert.deepEqual(drawn(skillCues(event, context(frozen))), [93, 94]);
+    assert.deepEqual(drawn(skillCues(event, context(frozen))), [93, 94]);
+    assert.equal(reads, 1, 'one Set for a frozen list');
+    const open = [93];
+    assert.deepEqual(drawn(skillCues(event, context(open))), [93]);
+    open.push(94);
+    assert.deepEqual(drawn(skillCues(event, context(open))), [93, 94], 'a list that can change is read again');
+    assert.deepEqual(drawn(skillCues(event, context('93'))), [], 'a string is its characters, as Array.from reads it');
+    assert.deepEqual(drawn(skillCues(event, context('9'))), [], 'and is never kept');
+    assert.deepEqual(drawn(skillCues(event, context(new Set([94])))), [94]);
+  });
+  test('the generated tables\' scope is frozen, so the page path builds its Set once', () => {
+    assert.equal(Object.isFrozen(globalThis.roOdinSkillTables.fxScope), true);
+    const rows = combatSkillPacketCues({ s: SELF, t: MOB, skl: 84, lv: 1, amo: AMO, dmo: 1, dmg: 50, div: 1, ty: 8 }, () => true);
+    assert.deepEqual(rows.map(row => row.effectId), [94, 93]);
   });
 });

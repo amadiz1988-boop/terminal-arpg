@@ -2,7 +2,8 @@
 // roBrowserLegacy 00018f7 Engine/MapEngine/Entity.js and Renderer/EffectManager.js, real DB modules; only EffectManager.spam() and browser objects
 // are stubbed) run for a grid of ZC_NOTIFY_SKILL packets. The product side is the page's own scheduling: combat-timeline attackActCues (motion
 // cue = the packet's Renderer.tick, one hit cue per hit) -> combatSkillPacketCues at the motion cue and combatSkillHitCues at each hit cue,
-// placed the way odin-fx-engine.mjs places them (tick = cue.t + at + step * n). Effect id, owner, start tick, count and hitCount must agree.
+// placed the way odin-fx-engine.mjs places them (tick = cue.t + at + step * n). Effect id, owner, start tick and count must agree.
+// hitCount is not compared: Legacy hands it only to FUNC effects (EffectTable.js:1469,1585, SoulStrikeEffect.js:98), which the engine does not draw (#634 MINOR-3).
 // Compared: numeric ids inside the approved FX scope, owners in sight (Legacy spam() draws nothing on an unknown owner without a position).
 // Needs the read-only Legacy snapshot (ODIN_LEGACY_ROOT): skipped, with the reason printed, when absent. ODIN_K1_LOG=<file> writes the per-skill table.
 // Declared, not compared: sk 271 (function row) / 425 (hard-coded branch), as test-g211-odin-skill-legacy-diff.mjs; 8217 throws in Legacy itself;
@@ -105,7 +106,7 @@ test('K1 Legacy tick differential: before-hit / damage / release / spamSkill / h
     // The Legacy function text runs as is (M71 asks for the real functions); its free names resolve through the scope proxy.
     // oxlint-disable-next-line no-implied-eval
     const built = new Function('scope', 'record', body)(new Proxy(scope, proxy),
-      p => records.push({ phase: phases.at(-1) ?? '', effectId: p.effectId, owner: p.ownerAID, tick: p.startTick, hitCount: p.hitCount }));
+      p => records.push({ phase: phases.at(-1) ?? '', effectId: p.effectId, owner: p.ownerAID, tick: p.startTick }));
     scope.EffectManager = built.EffectManager;
     for (const name of methodNames) {
       const original = built.EffectManager[name];
@@ -121,7 +122,7 @@ test('K1 Legacy tick differential: before-hit / damage / release / spamSkill / h
 
     const scopeIds = new Set(Array.from(pinned.fxScope, String));
     const comparable = id => typeof id === 'number' && scopeIds.has(String(id));
-    const row = item => `${item.owner}|${item.effectId}|${item.tick}|${item.hitCount ?? '-'}`;
+    const row = item => `${item.owner}|${item.effectId}|${item.tick}`;
     const legacyRows = () => records.filter(item => item.phase !== 'spamSkillMotion' && comparable(item.effectId) && world.has(item.owner))
       .map(row).sort().join(',');
     const productRows = facts => {
@@ -133,7 +134,7 @@ test('K1 Legacy tick differential: before-hit / damage / release / spamSkill / h
       for (const cue of built.cues) {
         if (cue.kind === 'motion') {
           for (const r of combatSkillPacketCues(facts, id => world.has(id), seeded)) {
-            for (let n = 0; n < r.count; n++) out.push({ owner: r.actor, effectId: r.effectId, tick: cue.t + r.at + r.step * n, hitCount: r.hitCount });
+            for (let n = 0; n < r.count; n++) out.push({ owner: r.actor, effectId: r.effectId, tick: cue.t + r.at + r.step * n });
           }
         } else if (cue.kind === 'hit') {
           for (const r of combatSkillHitCues(facts, cue.damage, cue.segment)) {
