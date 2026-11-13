@@ -11,7 +11,7 @@ import { buildWorldMapTeleportCatalog, parseTownMapFlags, parseBlockedWorldMapFl
 import { buildPlayerWorldMapProjection } from '../ops/ro-stack/persistent-agent/player-world-map-projection.mjs';
 import { loadWarpGraph } from '../ops/ro-stack/persistent-agent/map-route.mjs';
 import { parseMapCache } from '../ops/ro-stack/persistent-agent/south-gate-spawn.mjs';
-import { RUNTIME_ROOT, aliasMap, assetKey, compactGround, jsonBytes, parseGround, parseManifest, readAsset, resolveGroundSource, selectAsset, sha256, verifyAltitude } from './lib/odin-ground-pack.mjs';
+import { RUNTIME_ROOT, aliasMap, assetKey, bakeGroundLight, compactGround, jsonBytes, lightImages, parseGround, parseManifest, parseWorldLight, readAsset, resolveGroundSource, selectAsset, sha256, verifyAltitude } from './lib/odin-ground-pack.mjs';
 
 const repo = resolve(import.meta.dirname, '..');
 const readJson = (file) => JSON.parse(readFileSync(file, 'utf8').replace(/^﻿/, ''));
@@ -63,39 +63,46 @@ export function putImmutable(root, name, bytes, check = false) {
 }
 
 export async function generateGroundPack(options) {
-  const selection = await loadGroundMapSelection(options['--native-root']);
+  return packGround(options, await loadGroundMapSelection(options['--native-root']));
+}
+
+// The pack of one map selection. run is the codec process (Pillow, by its glue script); a test gives its own selection and codec.
+export function packGround(options, selection, run = spawnSync) {
   const manifestBytes = readFileSync(join(options['--client-root'], 'MANIFEST.csv'));
   const { byKey, rowCount } = parseManifest(manifestBytes);
-  const groundRows = [], missing = [], textureSources = new Map(), provenance = new Map();
+  const groundRows = [], missing = [], textureUse = new Map(), textureSources = new Map(), provenance = new Map();
   const lookup = (logical) => selectAsset(byKey, assetKey(Buffer.from(logical)));
   const checked = (row) => { provenance.set(row.key, row); return readAsset(options['--client-root'], row); };
   for (const map of selection.maps) {
     if (!/^[a-z0-9_]{1,31}$/.test(map)) throw Error('Unsafe projection map id');
     const sourceMap = resolveGroundSource(map, (id) => Boolean(lookup(`data\\${id}.gnd`)), selection.dimensions);
     if (!sourceMap) throw Error(`Missing GND without authorized alias: ${map}`);
-    const gnd = lookup(`data\\${sourceMap}.gnd`), gat = lookup(`data\\${sourceMap}.gat`);
+    const gnd = lookup(`data\\${sourceMap}.gnd`), gat = lookup(`data\\${sourceMap}.gat`), rsw = lookup(`data\\${sourceMap}.rsw`);
     if (sourceMap !== map) missing.push({ map, reason: 'GND_NOT_IN_CLIENT_MANIFEST',
       fallback: 'borrowed-ground', sourceMap, note: `借用：${map}←${sourceMap}（使用者 11/04 指示）` });
     if (!gat) throw Error(`Missing GAT for ${sourceMap}`);
+    if (!rsw) throw Error(`Missing RSW for ${sourceMap}`);
     const ground = parseGround(checked(gnd).bytes);
     verifyAltitude(checked(gat).bytes, ground);
-    groundRows.push({ map, sourceMap, gnd, gat });
+    groundRows.push({ map, sourceMap, gnd, gat, rsw });
     for (const up of new Set(ground.surfaces)) {
       if (up < 0) continue;
       const key = ground.textureKeys[ground.tiles[up][0]];
-      if (!textureSources.has(key)) {
-        const row = selectAsset(byKey, key);
-        if (!row) throw Error(`Missing texture in ${map}`);
-        const { file } = checked(row); textureSources.set(key, { row, file });
-      }
+      // Each texture once, under the first map that uses it: that map names it if the client has no such file.
+      textureUse.set(key, textureUse.get(key) ?? map);
     }
+  }
+  for (const [key, map] of textureUse) {
+    const row = selectAsset(byKey, key);
+    if (!row) throw Error(`Missing texture in ${map}`);
+    const { file } = checked(row); textureSources.set(key, { row, file });
   }
   const unique = [...new Map([...textureSources.values()].map((v) => [v.row.sha256, v])).values()]
     .sort((a, b) => a.row.sha256.localeCompare(b.row.sha256, 'en'));
   const outputs = new Map(), convertedHashes = new Map(); let pillow = null;
   for (let i = 0; i < unique.length; i += 64) {
     const jobs = unique.slice(i, i + 64).map(({ row, file }) => ({ file, sha256: row.sha256 }));
-    const result = spawnSync(options['--python'], ['-I', join(import.meta.dirname, 'convert-odin-ground-textures.py')],
+    const result = run(options['--python'], ['-I', join(import.meta.dirname, 'convert-odin-ground-textures.py')],
       { input: JSON.stringify(jobs), encoding: 'utf8', maxBuffer: 64 * 2 ** 20, timeout: 120000, windowsHide: true });
     if (result.status !== 0) throw Error(`Pillow conversion failed: ${result.error?.message ?? result.stderr}`);
     for (const line of result.stdout.trim().split(/\r?\n/)) {
@@ -107,9 +114,36 @@ export async function generateGroundPack(options) {
     console.error(`textures ${Math.min(i + 64, unique.length)}/${unique.length}`);
   }
   const converted = new Map([...textureSources].map(([key, { row }]) => [key, convertedHashes.get(row.sha256)]));
-  const maps = []; let maxLayoutBytes = 0;
-  for (const { map, sourceMap, gnd } of groundRows) {
-    const layout = compactGround(parseGround(checked(gnd).bytes), converted);
+  const maps = [], lightHashes = new Map(); let maxLayoutBytes = 0, maxLightBytes = 0;
+  // A picture is its pixels and its shape: the same bytes in another shape (two maps without coloured light, one 100x200 and one 200x100) are another picture.
+  const lightKey = (width, height, hash) => `${width}x${height}:${hash}`;
+  // Lossless, and proven so by the codec glue: the page reads these bytes back as numbers, not as a picture.
+  function encodeLight(images) {
+    const todo = new Map();
+    for (const { rgba, width, height } of Object.values(images)) {
+      const hash = sha256(rgba), key = lightKey(width, height, hash);
+      if (!lightHashes.has(key)) todo.set(key, { rgba: rgba.toString('base64'), sha256: hash, width, height });
+    }
+    if (todo.size) {
+      const result = run(options['--python'], ['-I', join(import.meta.dirname, 'convert-odin-ground-light.py')],
+        { input: JSON.stringify([...todo.values()]), encoding: 'utf8', maxBuffer: 256 * 2 ** 20, timeout: 600000, windowsHide: true });
+      if (result.status !== 0) throw Error(`Pillow light conversion failed: ${result.error?.message ?? result.stderr}`);
+      for (const line of result.stdout.trim().split(/\r?\n/)) {
+        const image = JSON.parse(line), bytes = Buffer.from(image.data, 'base64'), path = `${RUNTIME_ROOT}/light/${sha256(bytes)}.webp`;
+        outputs.set(path, bytes); pillow = image.pillow;
+        lightHashes.set(lightKey(image.width, image.height, image.sourceSha256), { path: path.replace(/^public/, ''), width: image.width, height: image.height });
+      }
+    }
+    return Object.fromEntries(Object.entries(images).map(([name, { rgba, width, height }]) => [name, lightHashes.get(lightKey(width, height, sha256(rgba)))]));
+  }
+  for (const { map, sourceMap, gnd, rsw } of groundRows) {
+    const groundBytes = checked(gnd).bytes, ground = parseGround(groundBytes);
+    const layout = compactGround(ground, converted);
+    // A borrowed map is its source's GND and RSW again: the same pictures by hash, so the same files and no second encode.
+    layout.light = { ...encodeLight(lightImages(bakeGroundLight(groundBytes, ground), ground.width, ground.height)), rsw: parseWorldLight(checked(rsw).bytes) };
+    console.error(`light ${maps.length + 1}/${groundRows.length}`);
+    const lightBytes = layout.light.glow.width * layout.light.glow.height * 4;
+    maxLightBytes = Math.max(maxLightBytes, lightBytes);
     const bytes = jsonBytes(layout), hash = sha256(bytes), path = `${RUNTIME_ROOT}/layouts/${hash}.json`;
     if (bytes.length > 8 * 2 ** 20) throw Error(`Layout exceeds 8MiB: ${map}`);
     outputs.set(path, bytes); maxLayoutBytes = Math.max(maxLayoutBytes, bytes.length);
@@ -117,18 +151,21 @@ export async function generateGroundPack(options) {
       path: path.replace(/^public/, ''), bytes: bytes.length, sha256: hash,
       width: layout.width, height: layout.height, textureCount: layout.textures.length,
       textureRgbaBytes: layout.textures.reduce((n, t) => n + t.width * t.height * 4, 0),
-      gndSha256: gnd.sha256 });
+      gndSha256: gnd.sha256, rswSha256: rsw.sha256, lightBytes,
+      light: [layout.light.glow.path, layout.light.shadow.path, layout.light.color.path] });
   }
   const files = [...outputs].sort(([a], [b]) => a.localeCompare(b, 'en'))
     .map(([path, bytes]) => ({ path, bytes: bytes.length, sha256: sha256(bytes) }));
   const record = { schema: 'odin-ground-private-assets/1', format: 1,
-    source: 'Licensed client GND top surfaces and original textures; payloads excluded from Git. No models, heights, lightmaps or tile colors.',
+    source: 'Licensed client GND top surfaces, their lightmaps and tile colors, RSW light and original textures; payloads excluded from Git. No models or heights.',
     selection, aliasMap, client: { manifestSha256: sha256(manifestBytes), manifestRows: rowCount },
     codec: { library: 'Pillow', version: pillow, format: 'WebP', quality: 82, method: 4, exact: true },
+    lightCodec: { library: 'Pillow', version: pillow, format: 'WebP', lossless: true, quality: 75, method: 4, exact: true, verified: 'decoded bytes equal the input' },
     requestedCount: selection.maps.length, mapCount: maps.length, missing,
     fileCount: files.length, totalBytes: files.reduce((n, f) => n + f.bytes, 0),
-    textureFileCount: files.filter((f) => f.path.endsWith('.webp')).length,
-    maxLayoutBytes, maps, files,
+    textureFileCount: files.filter((f) => f.path.includes('/textures/')).length,
+    lightFileCount: files.filter((f) => f.path.includes('/light/')).length,
+    maxLayoutBytes, maxLightBytes, maps, files,
     textureSources: [...textureSources.values()].map(({ row }) => ({ logical: row.logical,
       sourceSha256: row.sha256, ...convertedHashes.get(row.sha256) })).sort((a, b) => a.logical.localeCompare(b.logical, 'en')),
     inputs: [...provenance.values()].sort((a, b) => a.key.localeCompare(b.key, 'en'))

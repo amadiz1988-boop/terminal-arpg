@@ -62,8 +62,9 @@ test('element ring table el 0..9 (Entity.js:1891-1921 + EffectConst.js:24,66-71,
   assert.equal(of(cues(cast({ el: 10 })), 'ring')[0].effectId, 12, 'other values keep the :1885 default');
 });
 
-test('ring ids outside odin-fx-scope are not drawn and say why (scripts/fixtures/odin-fx-scope.json has 12, not 54)', () => {
-  const real = { scope: undefined };
+// G3 put the element rings 54-59 / 454 into scripts/fixtures/odin-fx-scope.json, so the gate is shown on the shipped scope with 54 taken out.
+test('ring ids outside odin-fx-scope are not drawn and say why (the shipped scope has 12; 54 taken out of it)', () => {
+  const real = { scope: tables.fxScope.filter(id => id !== '54') };
   assert.equal(of(cues(cast({ el: 0 }), real), 'ring')[0].draw, true);
   const [water] = of(cues(cast({ el: 1 }), real), 'ring');
   assert.deepEqual([water.effectId, water.draw, water.reason], [54, false, 'not-in-scope']);

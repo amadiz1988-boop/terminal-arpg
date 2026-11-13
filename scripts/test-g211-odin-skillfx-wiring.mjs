@@ -74,12 +74,12 @@ test('skillfx bash hit plays hitEffectId on the target once', async t => {
   await settled();
   h.attack({ skl: 5, lv: 1 });
   h.step(1); await settled(); h.step(1);
-  assert.deepEqual(counts(h), [0, 8], 'SM_BASH hitEffectId [0,1]: 0 is outside fx scope, 1 is eight 2D layers on the target');
+  assert.deepEqual(counts(h), [4, 8], 'SM_BASH hitEffectId [0,1]: 0 is four 2D layers (approved list, Legacy 00018f7 SkillEffect.js:100), 1 is eight 2D layers on the target');
   assert.ok(ofId(h, 1).every(effect => effect.entity === 20));
   assert.equal(ofId(h, 16).length, 0, 'spamSkillMotion is not this package');
   const again = h.cues.find(cue => cue.kind === 'hit');
   h.eye.onCombatCue(again);
-  assert.deepEqual(counts(h), [0, 8], 'one event id plays once');
+  assert.deepEqual(counts(h), [4, 8], 'one event id plays once');
 });
 
 test('skillfx a basic hit and an incoming pc hit stay on the old path', async t => {
@@ -104,15 +104,22 @@ test('skillfx without the combat scene a skill hit still does not become F11', a
   assert.equal(h.diagnoses.filter(row => row[0] === 'frame-error').length, 0, 'no installed skill rows is not a cue fault');
 });
 
+test('skillfx a hit effect id outside the fx scope is not instanced', async t => {
+  const h = mountWired(t);
+  await settled();
+  const rows = combatSkillHitCues({ s: 10, t: 20, skl: 370, lv: 1, amo: 1, dmo: 1, ty: 0 }, 120, 0);
+  assert.deepEqual(rows, [], 'skill 370 hitEffectId 376 is not in the approved list, so no hit row is returned for it');
+});
+
 test('skillfx hitEffectOnce, first hit, caster hit, unknown id and a missing event id', async t => {
   const h = mountWired(t);
   await settled();
   h.eye.onCombatCue(hitCue(h, { eventId: 'bash-0', segment: 0 }));
-  assert.equal(h.stats().active, 8);
+  assert.equal(h.stats().active, 12);
   h.eye.onCombatCue(hitCue(h, { eventId: 'bash-0', segment: 1 }));
-  assert.equal(h.stats().active, 16, 'Bash is not hitEffectOnce: the second segment plays');
+  assert.equal(h.stats().active, 24, 'Bash is not hitEffectOnce: the second segment plays');
   h.eye.onCombatCue(hitCue(h, { eventId: 'bash-0', segment: 1 }));
-  assert.equal(h.stats().active, 16, 'the same segment does not play again');
+  assert.equal(h.stats().active, 24, 'the same segment does not play again');
   const mark = h.stats().active;
   h.eye.onCombatCue(hitCue(h, { eventId: 'fire-0', segment: 0 }, { skl: 17, lv: 5, ty: 8, dmg: 40, div: 3 }));
   const once = h.stats().active - mark;
@@ -121,9 +128,9 @@ test('skillfx hitEffectOnce, first hit, caster hit, unknown id and a missing eve
   assert.equal(h.stats().active - mark, once, 'hitEffectOnce plays on segment 0 only');
   const beforeFirst = h.stats().active;
   h.eye.onCombatCue(hitCue(h, { eventId: 'first-0', segment: 0 }, { skl: 13 }));
-  assert.equal(h.stats().active - beforeFirst, 8, 'skill 13 firstHitEffectId 1; hitEffectId 0 is not drawn');
+  assert.equal(h.stats().active - beforeFirst, 12, 'skill 13 firstHitEffectId 1 (8 layers) plus hitEffectId 0 (4 layers)');
   h.eye.onCombatCue(hitCue(h, { eventId: 'first-0', segment: 1 }, { skl: 13 }));
-  assert.equal(h.stats().active - beforeFirst, 8, 'firstHitEffectId does not play after segment 0');
+  assert.equal(h.stats().active - beforeFirst, 16, 'firstHitEffectId does not play after segment 0');
   const beforeCaster = h.stats().active;
   h.eye.onCombatCue(hitCue(h, { eventId: 'cast-hit', entity: 20 }, { skl: 86, s: 10, t: 20 }));
   assert.equal(h.stats().active, beforeCaster, 'skill 86 hitEffectIdOnCaster 117 is fromSrc, so this engine does not instance it');
@@ -149,7 +156,7 @@ test('skillfx hitEffectOnce, first hit, caster hit, unknown id and a missing eve
     globalThis.roOdinSkillTables = saved;
   }
   h.eye.onCombatCue(hitCue(h, { eventId: 'late' }));
-  assert.equal(h.stats().active - at, 8, 'the hit was not remembered before the table loaded');
+  assert.equal(h.stats().active - at, 12, 'the hit was not remembered before the table loaded');
   assert.deepEqual(combatSkillHitCues(null, 120), []);
   assert.deepEqual(combatSkillHitCues({ skl: 5, s: 10, t: 20, ty: 0, lv: 1 }, 0), []);
   const heard = h.sounds.length;

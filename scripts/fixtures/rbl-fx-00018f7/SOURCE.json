@@ -1,0 +1,21 @@
+{
+  "sha": "00018f7458da",
+  "blobs": {
+    "DB/Effects/EffectTable.js": "09dda00611645ea9f4dd0f4e6aed6dd8cd1f93b1",
+    "DB/Effects/EffectConst.js": "8924339a79ca7df73570930d026ca7626a92d423",
+    "DB/Skills/SkillEffect.js": "3edbdeac00c8ed5d5c5d1643033e6fac3869877b",
+    "DB/Skills/SkillConst.js": "b9d685224c86f82838664cb930f0820028b404a0",
+    "DB/Jobs/JobConst.js": "2d1a885f6345ab428dbc763cdd48fecdd2d1887b",
+    "Renderer/Effects/Songs.js": "6addc3f0f3ee3f8228caf94831adfed20d12cd21",
+    "Renderer/Effects/LPEffect.js": "501cbf7b0cd8af0ad2514e29f7acb1368678c108",
+    "Renderer/Effects/SpiderWeb.js": "e76602276466a3503f7b91f2efe0dc28f925aed7",
+    "Renderer/Effects/PropertyGround.js": "a58460dae632c9c8489377162efa2e99eccd0f75",
+    "Renderer/Effects/MagicRing.js": "3e37676b2577c6ad60e07b52417fb4ec4ebbcb6a",
+    "DB/Effects/EndureEffect.js": "88bdc13ecb695010f5a64ea743c825292ce4f748",
+    "DB/Effects/SoulStrikeEffect.js": "12b5cd4fc7ea9bbaf89d7bc45af85096d8a86794",
+    "DB/Effects/ArrowShowerEffects.js": "0ab5cc355b7d670e920b880ae8b63cdc97923927",
+    "Renderer/Effects/EffectPrimSim.js": "8fc593b95d2152e6ff4ef91b64bc888bcfd45a01",
+    "Renderer/Effects/EndureSim.js": "845d78b5af306ef035383acbef09d5e328f5922b",
+    "Renderer/Effects/SoulStrikeSim.js": "40f46c825433a64bf76e57a60f006d87cee00ebf"
+  }
+}

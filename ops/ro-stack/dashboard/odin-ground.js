@@ -4,11 +4,23 @@
   'use strict';
   const LIMITS = Object.freeze({ dataBytes:8*1024*1024, textureBytes:32*1024*1024,
     indexBytes:128*1024, textureCount:512, surfaces:1024*1024, tiles:131072,
-    radius:7, windowTiles:8, rasterTiles:10, tilesPerFrame:4, slowRingTilesPerFrame:3, releasesPerFrame:2, cacheSide:700, cacheBytes:700*700*4 });
+    radius:7, windowTiles:8, rasterTiles:10, tilesPerFrame:4, slowRingTilesPerFrame:3, releasesPerFrame:2, cacheSide:700, cacheBytes:700*700*4,
+    lightBytes:16*1024*1024 });
   const Y_SCALE = 0.766044443, TIE_NUDGE = -1/1024;
   const project = (dx, dy, pxPerCell = 35) => ({x:dx*pxPerCell,y:-dy*pxPerCell*Y_SCALE || 0});
   const layoutPath = path => typeof path === 'string' && /^\/ro\/client\/ground\/layouts\/[a-z\d-]+\.json$/.test(path);
   const texturePath = path => typeof path === 'string' && /^\/ro\/client\/ground\/textures\/[a-z\d-]+\.(png|webp)$/.test(path);
+  // The light of a map: lossless pictures read back as numbers, 8x8 lightmap texels per GND surface (glow, shadow) and one colour per surface.
+  const lightPath = path => typeof path === 'string' && /^\/ro\/client\/ground\/light\/[a-z\d-]+\.webp$/.test(path);
+  const lightImage = (image, width, height) => lightPath(image?.path) && image.width === width && image.height === height;
+  const unit = value => value < 0 ? 0 : value > 1 ? 1 : value;
+  // Legacy's light on a floor drawn flat (user ruling 11/04: no heights). Ground.vs:28-29 weighs the diffuse by normal . direction; a flat tile's
+  // normal is (0,-1,0) (Loaders/Ground.js:357-370) and the direction's y is -cos(latitude) (MapRenderer.js:491-503), so the weight is cos(latitude).
+  // Ground.fs:44-46 then multiplies clamp(weight x diffuse + ambient) by clamp(env), env = 1-(1-diffuse)(1-ambient) (MapRenderer.js:483-487).
+  function ambientOf(rsw) {
+    const facing = Math.max(Math.cos(rsw.latitude * Math.PI / 180), 0);
+    return rsw.diffuse.map((diffuse, i) => unit(facing * diffuse + rsw.ambient[i]) * unit(1 - (1 - diffuse) * (1 - rsw.ambient[i])));
+  }
   // Inspect the encoded dimensions before any bitmap allocation. Packs currently use lossless WebP.
   function dimensions(raw) {
     if(raw.length<24) throw Error('GROUND_IMAGE_HEADER');
@@ -36,6 +48,7 @@
     let lastX = 0, lastY = 0, lastScale = 0;
     let dataBytes = 0, textureBytes = 0, cacheTiles = 0, builds = 0, draws = 0;
     let previousX = NaN, previousY = NaN, ringBudget = LIMITS.tilesPerFrame;
+    let shade = null, shadeCtx = null, shadeData = null, shadeSide = 0;
     const retired = []; let retirement = null, finishRetirement = null;
     function drainRetired(budget=LIMITS.releasesPerFrame) {
       while (retired.length && budget-->0) retired.pop().close?.();
@@ -58,6 +71,7 @@
     function close() {
       controller?.abort(); controller=null; pending=null;
       release(); map=null; status='closed';
+      if (shade) { shade.width=shade.height=1; shade=null; shadeCtx=null; shadeData=null; shadeSide=0; }
     }
     // Bound actual response bytes, not just a possibly absent Content-Length.
     async function bytes(url, signal, limit) {
@@ -102,6 +116,43 @@
       for (const id of value.surfaces) if (!Number.isInteger(id) || id < -1 || id>=value.tiles.length) throw Error('GROUND_SURFACE');
       return rgba;
     }
+    // A pack made before the light has no light and draws as it did; a light that is present must be whole.
+    function validateLight(value) {
+      if (value.light===undefined) return;
+      // Anything that is not a list throws on its own here, and a throw is a failed ground like any other (select's catch).
+      const rsw=value.light?.rsw, triple=color=>color.length===3 && color.every(Number.isFinite);
+      if (!Number.isFinite(rsw?.latitude) || !triple(rsw.diffuse) || !triple(rsw.ambient)) throw Error('GROUND_LIGHT');
+      if (value.width*value.height*256>LIMITS.lightBytes) throw Error('GROUND_LIGHT_LIMIT');
+      if (!lightImage(value.light.glow,value.width*8,value.height*8) || !lightImage(value.light.shadow,value.width*8,value.height*8) ||
+          !lightImage(value.light.color,value.width,value.height*2)) throw Error('GROUND_LIGHT_IMAGE');
+    }
+    // Once per map, at load, as Legacy uploads its lightmap and tile colours once (Renderer/Map/Ground.js:347-351): one picture's pixels as numbers.
+    // A superseded load throws like a failed one; select's catch tells them apart, so nothing here returns half a light.
+    async function pixels(image, signal, current) {
+      const raw=await bytes(image.path,signal,LIMITS.lightBytes);
+      const [encodedWidth,encodedHeight]=dimensions(raw);
+      if (encodedWidth!==image.width || encodedHeight!==image.height) throw Error('GROUND_LIGHT_DIMENSIONS');
+      const decoded=await decode(new Blob([raw],{type:'image/webp'}));
+      try {
+        if (!current()) throw Error('GROUND_LIGHT_STALE');
+        if (decoded.width!==image.width || decoded.height!==image.height) throw Error('GROUND_LIGHT_DIMENSIONS');
+        const canvas=makeCanvas(image.width,image.height), reader=canvas.getContext('2d',{willReadFrequently:true});
+        reader.drawImage(decoded.image,0,0);
+        const out=reader.getImageData(0,0,image.width,image.height).data;
+        canvas.width=canvas.height=1;
+        return out;
+      } finally { decoded.close?.(); }
+    }
+    // Legacy's own lightmap texel (Loaders/Ground.js:246-250): colour in RGB, intensity in A. Tile colours get their alpha back the same way.
+    async function loadLight(value, signal, current) {
+      if (value.light===undefined) return null;
+      const texels=await pixels(value.light.glow,signal,current), shadow=await pixels(value.light.shadow,signal,current);
+      const tint=await pixels(value.light.color,signal,current);
+      const cells=value.width*value.height, colors=tint.slice(0,cells*4);
+      for (let at=3;at<texels.length;at+=4) texels[at]=shadow[at-3];
+      for (let cell=0;cell<cells;cell++) colors[cell*4+3]=tint[(cells+cell)*4];
+      return {texels,colors,ambient:ambientOf(value.light.rsw)};
+    }
     function select(nextMap) {
       if (nextMap===map && status!=='closed') return;
       controller?.abort(); release(true); map=nextMap; status='loading';
@@ -125,6 +176,7 @@
           const raw=await bytes(path,token.signal,LIMITS.dataBytes);
           if (!current()) return;
           const value=JSON.parse(new TextDecoder().decode(raw)), rgba=validate(value);
+          validateLight(value);
           for (const texture of value.textures) {
             const rawTexture=await bytes(texture.path,token.signal,LIMITS.textureBytes);
             if (!current()) return;
@@ -135,6 +187,8 @@
             if (!current()) return;
             if (decoded.width!==texture.width || decoded.height!==texture.height) throw Error('GROUND_TEXTURE_DIMENSIONS');
           }
+          // The light belongs to its layout: it is dropped with it, whichever way the layout goes.
+          value.lit=await loadLight(value,token.signal,current);
           if (!current()) return;
           data=value; textures=loaded.splice(0); dataBytes=raw.byteLength; textureBytes=rgba;
           status='ready';
@@ -156,6 +210,53 @@
       g.setTransform(xx,yx,xy,yy,left-xx*nx-xy*ny,ay-yx*nx-yy*ny);
       g.drawImage(textures[tile[0]].image,sx,sy,sw,sh,sx,sy,sw,sh);
     }
+    // One scratch per session and scale, three tiles wide: what multiplies the tile, what is added to it, and what a tile colour's alpha takes away.
+    function scratch(side) {
+      if (shade) { shade.width=side*3; shade.height=side; }
+      else { shade=makeCanvas(side*3,side); shadeCtx=shade.getContext('2d'); }
+      // Without a 2D context this throws, and the ground fails whole rather than drawing without its light.
+      shadeData=shadeCtx.createImageData(side*3,side);
+      // Opaque once and for all; only the third tile's alpha is ever written again (destination-out reads nothing else of it).
+      shadeData.data.fill(255);
+      shadeSide=side;
+    }
+    // Ground.fs:36-57 for every pixel of one tile: texture x tile colour x ambient x lightmap intensity, plus the posterized lightmap colour
+    // (uLightMapUse and uPosterize are both on by default, Preferences/Map.js:31,:38). Varyings as Loaders/Ground.js:451-454,:471-544 gives them:
+    // the lightmap runs texel 1 to 7 of the tile's 8 (north is the last row), the tile colour runs from this surface's to its east and north neighbours'.
+    function shadeTile(gx,gy,left,top,side) {
+      if (shadeSide!==side) scratch(side);
+      const out=shadeData.data, texels=data.lit.texels, colors=data.lit.colors, ambient=data.lit.ambient, width=data.width, row=width*32;
+      // The tile colour texture wraps: Renderer/Map/Ground.js:247-256 sets no wrap mode, so it is WebGL's REPEAT.
+      const east=(gx+1)%width, north=(gy+1)%data.height;
+      const c00=(gx+gy*width)*4, c10=(east+gy*width)*4, c01=(gx+north*width)*4, c11=(east+north*width)*4;
+      const solid=(colors[c00+3]&colors[c10+3]&colors[c01+3]&colors[c11+3])===255;
+      for (let j=0;j<side;j++) {
+        const t=1-(j+.5)/side, v=.5+6*t, v0=Math.floor(v), fv=v-v0, south=(gy*8+v0)*row+gx*32;
+        for (let i=0;i<side;i++) {
+          const s=(i+.5)/side, u=.5+6*s, u0=Math.floor(u), fu=u-u0, a=south+u0*4, b=a+row, at=(i+j*side*3)*4;
+          const lower=texels[a+3]+(texels[a+7]-texels[a+3])*fu, upper=texels[b+3]+(texels[b+7]-texels[b+3])*fu;
+          const intensity=(lower+(upper-lower)*fv)/255;
+          for (let c=0;c<3;c++) {
+            const near=colors[c00+c]+(colors[c10+c]-colors[c00+c])*s, far=colors[c01+c]+(colors[c11+c]-colors[c01+c])*s;
+            out[at+c]=(near+(far-near)*t)*ambient[c]*intensity;
+            const low=texels[a+c]+(texels[a+4+c]-texels[a+c])*fu, high=texels[b+c]+(texels[b+4+c]-texels[b+c])*fu;
+            // posterize(), Ground.fs:28-33: floor(c x 255 / 16) x 16 of the filtered sample.
+            out[at+side*4+c]=Math.floor((low+(high-low)*fv)/16)*16;
+          }
+          if (!solid) {
+            const near=colors[c00+3]+(colors[c10+3]-colors[c00+3])*s, far=colors[c01+3]+(colors[c11+3]-colors[c01+3])*s;
+            out[at+side*8+3]=255-(near+(far-near)*t);
+          }
+        }
+      }
+      shadeCtx.putImageData(shadeData,0,0,0,0,solid?side*2:side*3,side);
+      cacheCtx.resetTransform();
+      cacheCtx.globalCompositeOperation='multiply';cacheCtx.drawImage(shade,0,0,side,side,left,top,side,side);
+      cacheCtx.globalCompositeOperation='lighter';cacheCtx.drawImage(shade,side,0,side,side,left,top,side,side);
+      // Ground.fs:41 multiplies the alpha too and the ground is blended (Renderer.js:182-183): what the tile colour's alpha removes shows what is under it.
+      if (!solid) { cacheCtx.globalCompositeOperation='destination-out';cacheCtx.drawImage(shade,side*2,0,side,side,left,top,side,side); }
+      cacheCtx.globalCompositeOperation='source-over';
+    }
     // Paint unpainted cells of one GND range up to the budget; returns what is left of it.
     function paintRange(x0,y0,x1,y1,budget) {
       const side=cacheScale*2, n=LIMITS.rasterTiles;
@@ -164,6 +265,7 @@
         if (painted[slot] || id<0) continue;
         if (budget<=0) return 0;
         paint(cacheCtx,data.tiles[id],(gx-cx)*side,(cy+n-1-gy)*side,side);
+        if (data.lit) shadeTile(gx,gy,(gx-cx)*side,(cy+n-1-gy)*side,side);
         painted[slot]=1;budget--;
         if (gx>=wx0 && gx<wx1 && gy>=wy0 && gy<wy1) missing--; else ahead--;
       }
@@ -240,7 +342,7 @@
         return true;
       } catch { release();status='failed';return false; }
     }
-    return Object.freeze({draw,close,settled:()=>pending??Promise.resolve(),state:()=>({map,status,dataBytes,textureBytes,
+    return Object.freeze({draw,close,settled:()=>pending??Promise.resolve(),state:()=>({map,status,dataBytes,textureBytes,lightBytes:data?.lit?data.lit.texels.length+data.lit.colors.length:0,
       cacheTiles,cacheBytes:cache?cache.width*cache.height*4:0,builds,draws})});
   }
   root.roOdinGround=Object.freeze({create,project,Y_SCALE,LIMITS});
