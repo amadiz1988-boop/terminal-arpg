@@ -129,14 +129,22 @@ describe('K1 skill packet rows', { concurrency: false }, () => {
     assert.deepEqual(added(h, awayRelease), [], 'no release without the caster');
   });
 
-  test('K1 dedupe: one packet plays each row once; Bash and Soul Strike hit rows are not doubled by the basic-hit path', async t => {
+  // Run under two FX scopes: without effect 0 (main at 07e9c806b) and with it (G3 #633 adds 0, 26, 31), so this stays true when G3 merges.
+  // READY "#621 後續": a skill hit never also takes the basic F11 (0) / F12 (1) path; with 0 in scope it plays once per hit, as Legacy spamSkillHit.
+  for (const withZero of [false, true]) test(`K1 dedupe: one packet plays each row once; Bash and Soul Strike are not doubled by the basic-hit path (effect 0 ${withZero ? 'in' : 'out of'} scope)`, async t => {
+    const pinned = globalThis.roOdinSkillTables;
+    const scope = Array.from(pinned.fxScope, String).filter(id => id !== '0');
+    globalThis.roOdinSkillTables = { ...pinned, fxScope: withZero ? [...scope, '0'] : scope };
+    t.after(() => { globalThis.roOdinSkillTables = pinned; });
     const { h } = await mount(t);
+    const zero = at => (withZero ? [[0, MOB, at]] : []);
     const bash = packet(h, { skl: 5, ty: 10, div: 1 });
     for (let n = 0; n < 4; n++) h.step(100);
-    assert.deepEqual(added(h, bash), [[1, MOB, AMO]], 'SM_BASH: hitEffectId 1 once; 0 is outside the FX scope; the basic F11/F12 path adds nothing');
+    assert.deepEqual(added(h, bash), [...zero(AMO), [1, MOB, AMO]], 'SM_BASH hitEffectId [0, 1]: each once; the critical F11/F12 path adds nothing');
     const soul = packet(h, { skl: 13, div: 3 });
     for (let n = 0; n < 8; n++) h.step(100);
-    assert.deepEqual(added(h, soul), [[1, MOB, AMO], [15, SELF, 0]], 'MG_SOULSTRIKE: damage row once, firstHitEffectId 1 on the first hit only, no F11');
+    assert.deepEqual(added(h, soul), [...zero(AMO), ...zero(AMO + 200), ...zero(AMO + 400), [1, MOB, AMO], [15, SELF, 0]],
+      'MG_SOULSTRIKE: hitEffectId 0 once per hit, firstHitEffectId 1 on the first hit, damage row once');
   });
 
   test('K1 dedupe at the eye entry: the same motion cue twice, a missing event id, a table not loaded yet', async t => {
@@ -253,7 +261,10 @@ describe('K1 combatSkillPacketCues inputs', { concurrency: false }, () => {
       [{ effectId: 148, actor: SELF, on: 'caster', slot: 'effectIdOnCaster', at: AMO, step: 0, count: 1 }]);
     assert.deepEqual(combatSkillPacketCues({ ...base, skl: 5 }, both), [], 'SM_BASH has hit rows only');
     assert.deepEqual(combatSkillPacketCues({ ...base, skl: 47 }, both), [], 'string ids are not drawn');
-    assert.deepEqual(combatSkillPacketCues({ ...base, skl: 14 }, both), [], 'damageEffectIdOnTarget 26 is outside the FX scope');
+    const scoped = ids => pinned => ({ ...pinned, fxScope: [...Array.from(pinned.fxScope, String).filter(id => id !== '26'), ...ids] });
+    assert.deepEqual(withTables(scoped([]), () => combatSkillPacketCues({ ...base, skl: 14 }, both)), [], 'damageEffectIdOnTarget 26 outside the FX scope is not drawn');
+    assert.deepEqual(withTables(scoped(['26']), () => combatSkillPacketCues({ ...base, skl: 14 }, both)),
+      [{ effectId: 26, actor: MOB, on: 'target', slot: 'damageEffectIdOnTarget', at: 0, step: 0, count: 1, hitCount: 2 }], 'inside it (G3 #633 scope) it is');
   });
 
   test('K1 attackMT is capped to 1..9999 as Entity.js:1569-1570', () => {

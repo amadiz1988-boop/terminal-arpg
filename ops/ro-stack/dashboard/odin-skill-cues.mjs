@@ -162,10 +162,10 @@ function motionCues(event, tables, entry, caster, targetFound, scope) {
 }
 
 // EffectManager.js:1253-1257 (spamSkillDamage play): entry.at(Math.floor(random() * entry.length)) for each list inside the row, in row order.
-// A row without such a list is returned as is: no random draw, no copy.
+// A single id is returned as is; a list draws only for the lists inside it.
 function pickOne(entry, slot, random) {
   const raw = entry[slot];
-  if (!Array.isArray(raw) || !raw.some(Array.isArray)) return entry;
+  if (!Array.isArray(raw)) return entry;
   return { [slot]: raw.map(item => Array.isArray(item) ? item.at(Math.floor(random() * item.length)) : item) };
 }
 
