@@ -295,12 +295,15 @@ test('real page: a new number forces no layout and only appears on its frame; a 
       layer.style.cssText = 'position:absolute;left:0;top:0;width:300px;height:300px';
       document.body.append(layer);
       let live = true; const seen = [];
-      const where = entity => {
+      // R5: the number keeps one hold from its spawn and the app hands it to trackDamage every frame; the stub eye writes the entity into
+      // it while the entity is listed and answers the hold's place after, as the real eye does. 'kept' marks a hold handed back already placed.
+      const where = (entity, hold) => {
         seen.push(entity);
-        return entity === 20 ? (live ? { x: 150, y: 150, held: 'kept' } : null) : entity === 'kept' ? { x: 90, y: 90 } : null;
+        if (hold?.known) seen.push('kept');
+        if (entity === 20 && live) Object.assign(hold, { x: 150, y: 150, known: true });
+        return hold?.known ? { x: hold.x, y: hold.y } : null;
       };
-      // R3: a frame asks trackDamage, spawn asks projectDamage; the stub answers both the same way.
-      odinDamageView = { isOpen: () => true, damageLayer: () => layer, projectDamage: where, trackDamage: where };
+      odinDamageView = { isOpen: () => true, damageLayer: () => layer, projectDamage: () => null, trackDamage: where };
       const t = performance.now();
       presentCombatCue({ kind: 'hit', t, entity: 20, damage: 246, eventId: 'kept', segment: 0, facts: { s: 1, t: 20, sk: 'pc', tk: 'mob', ty: 0, skl: 0 } });
       const node = layer.lastElementChild;
