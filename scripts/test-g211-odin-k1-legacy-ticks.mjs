@@ -102,6 +102,8 @@ test('K1 Legacy tick differential: before-hit / damage / release / spamSkill / h
       return { EffectManager, onEntityUseSkillToAttack };
     }`;
     const phases = [];
+    // The Legacy function text runs as is (M71 asks for the real functions); its free names resolve through the scope proxy.
+    // oxlint-disable-next-line no-implied-eval
     const built = new Function('scope', 'record', body)(new Proxy(scope, proxy),
       p => records.push({ phase: phases.at(-1) ?? '', effectId: p.effectId, owner: p.ownerAID, tick: p.startTick, hitCount: p.hitCount }));
     scope.EffectManager = built.EffectManager;

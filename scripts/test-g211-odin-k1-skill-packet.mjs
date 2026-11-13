@@ -222,8 +222,8 @@ describe('K1 skill packet rows', { concurrency: false }, () => {
     for (const [label, wrap] of [['no scene', null], ['scene without rows', scene => ({ ...scene, skillPacketCues: undefined })], ['rows not a function', scene => ({ ...scene, skillPacketCues: 5 })]]) {
       const { h: bare } = await mount(t, { app: false, scene: wrap });
       const p = packet(bare, { skl: 84, div: 1 });
-      assert.deepEqual(added(bare, p), [], `${label}: no packet rows`);
-      assert.deepEqual(bare.diagnoses.filter(row => row[0] === 'frame-error'), [], `${label}: no fault`);
+      assert.deepEqual(added(bare, p), [], String(label) + ": no packet rows");
+      assert.deepEqual(bare.diagnoses.filter(row => row[0] === 'frame-error'), [], String(label) + ": no fault");
     }
   });
 });
