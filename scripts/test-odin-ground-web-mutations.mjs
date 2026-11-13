@@ -16,7 +16,7 @@ const mutants=[
     'if (missing>0 || (ahead>0 && !crossed)) fill(budget);','if (missing>0) fill(budget);'],
   ['wrong dic_dun03 alias','odin-ground-index.json','runtime index','',''],
   ['delete ground paint call',eye,'public mount',
-    'st.opened && ground?.draw(ctx, { map: live?.map, x: self?.x, y: self?.y, pxPerCell: 35 / ZM })','false'],
+    'st.opened && ground?.draw(ctx, { map: live?.map, x: self?.x - camera.lagX, y: self?.y - camera.lagY, pxPerCell: 35 / ZM })','false'],
   ['delete existing minimap fallback',eye,'failed layout',
     'if (sw > 0 && sh > 0) ctx.drawImage(img, sx, sy, sw, sh, (sx - px) * kx, (sy - py) * ky, sw * kx, sh * ky);',''],
   ['omit close cleanup',eye,'public mount','      ground?.close();\n      st.wanted = false;','      st.wanted = false;'],

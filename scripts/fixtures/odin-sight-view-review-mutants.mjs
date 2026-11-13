@@ -102,7 +102,7 @@ export const REVIEW_BROWSER_MUTANTS = [
   ['pixels: no shadow colour', '/odin-sight-view.mjs', `g.fillStyle = SHADOW.fill;`, ``, 'texture:'],
   ['pixels: mark never stroked', '/odin-sight-view.mjs', `g.fill(); g.stroke(); }`, `g.fill(); }`, 'texture:'],
   ['pixels: mark line width', '/odin-sight-view.mjs', `g.lineWidth = MARK.width;`, ``, 'texture:'],
-  ['eye: a new stage each frame', '/odin-eye.js', `scene?.draw(ctx, t, hero, SCENE_STAGE); return; }`, `scene?.draw(ctx, t, hero, {...SCENE_STAGE}); return; }`, 'stage:'],
+  ['eye: a new stage each frame', '/odin-eye.js', `scene?.draw(ctx, t, hero, SCENE_STAGE); ctx.restore(); return; }`, `scene?.draw(ctx, t, hero, {...SCENE_STAGE}); ctx.restore(); return; }`, 'stage:'],
   ['table: asked each frame on the page', '/odin-sight-view.mjs', `  if (skillTablesAsked) return;\n`, ``, 'table: a 404'],
   ['table: never asked again on the page', '/odin-sight-view.mjs', `if (skillTablesFailed) { skillTablesAsked = false; skillTablesFailed = false; }`, ``, 'table: a 404'],
   ['q02 walk ends action: compared with local t (page)', '/odin-sight-view.mjs', `entity.identity.walkFrom >= motion.from`, `entity.identity.walkFrom >= motion.t`, 'interaction: Poring walks one cell'],

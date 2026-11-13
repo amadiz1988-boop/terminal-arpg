@@ -1,0 +1,431 @@
+// G8L-211 K8: the eye's camera follows the hero (ops/ro-stack/dashboard/odin-eye-camera.js), as roBrowserLegacy Renderer/Camera.js:490-512.
+// Oracle: Legacy's own Camera.js, run from the pinned verbatim fixture (scripts/lib/rbl-camera-legacy.mjs), frame by frame on the same ticks.
+// The eye is driven through its public entries only (mount, open, close, projectDamage, trackDamage, effect) on the manual-clock fixture.
+// Geometry (the eye's own constants, odin-eye.js:18): CELL 6, ZM 2, FEET 18; the scene's cell is odin-ground.js project(1, 1, 35 / ZM).
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
+import ts from 'typescript';
+import { legacyCamera, legacyPreferenceDefaults } from './lib/rbl-camera-legacy.mjs';
+import { scanFrameAllocations } from './lib/odin-eye-alloc-lint.mjs';
+
+const fixtureModule = { exports: {} };
+vm.runInNewContext(ts.transpileModule(readFileSync(new URL('../tests/ops/odin-eye-fixture.ts', import.meta.url), 'utf8'), {
+  compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
+}).outputText, { exports: fixtureModule.exports, module: fixtureModule });
+const { fixture } = fixtureModule.exports;
+await import('../ops/ro-stack/dashboard/odin-ground.js');
+await import('../ops/ro-stack/dashboard/odin-eye-camera.js');
+await import('../ops/ro-stack/dashboard/odin-eye-post.js');
+await import('../ops/ro-stack/dashboard/odin-eye-damage.js');
+await import('../ops/ro-stack/dashboard/odin-eye-text.js');
+await import('../ops/ro-stack/dashboard/odin-eye.js');
+const CAMERA = globalThis.roOdinEyeCamera;
+const CELL = 6, ZM = 2, FEET = 18, SCENE = globalThis.roOdinGround.project(1, 1, 35 / ZM);
+const SIGHT_X = SCENE.x / CELL, SIGHT_Y = -SCENE.y / CELL;
+const settled = () => new Promise(resolve => setImmediate(resolve));
+const near = (actual, expected, message, tolerance = 1e-6) => assert.ok(Math.abs(actual - expected) <= tolerance, `${message}: ${actual} != ${expected}`);
+
+// ---------- a hero walking (Legacy EntityWalk moves an entity cell to cell at its speed, in a straight line between cells) ----------
+const ROUTE = [[150, 180], [151, 180], [152, 180], [153, 180], [154, 181], [155, 182], [156, 183], [156, 184], [156, 185]];
+function walkAt(elapsed, msPerCell) {
+  const steps = elapsed / msPerCell, i = Math.min(Math.floor(steps), ROUTE.length - 1);
+  if (i >= ROUTE.length - 1) return ROUTE.at(-1);
+  const k = steps - i, [ax, ay] = ROUTE[i], [bx, by] = ROUTE[i + 1];
+  return [ax + (bx - ax) * k, ay + (by - ay) * k];
+}
+// Frame ticks: every `interval` ms until the walk has ended and the hero stood still for a second and a half.
+function ticks(interval, msPerCell, start = 5000) {
+  const out = [], end = msPerCell * (ROUTE.length - 1) + 1500;
+  for (let t = 0; t <= end; t += interval) out.push(start + t);
+  return out;
+}
+
+test('Legacy parity: three walking speeds x ticks of 16, 33 and 100 ms, every frame within 1e-6 of Camera.update', () => {
+  const report = [];
+  for (const msPerCell of [100, 150, 300]) for (const interval of [16, 33, 100]) {
+    const ours = CAMERA.create(), legacy = legacyCamera(), frames = ticks(interval, msPerCell);
+    let worst = 0, moved = 0;
+    frames.forEach((tick, n) => {
+      const [x, y] = walkAt(tick - frames[0], msPerCell);
+      if (n === 0) legacy.init(x, y, tick); else legacy.update(x, y, tick);
+      CAMERA.follow(ours, 'prt_fild08', x, y, tick);
+      worst = Math.max(worst, Math.abs(ours.x - legacy.x), Math.abs(ours.y - legacy.y));
+      assert.ok(Math.abs(ours.x - legacy.x) <= 1e-6 && Math.abs(ours.y - legacy.y) <= 1e-6, `${msPerCell}ms/cell ${interval}ms frame ${n}: ours ${ours.x},${ours.y} legacy ${legacy.x},${legacy.y}`);
+      near(ours.lagX, x - legacy.x, 'lag x is the hero less the camera'); near(ours.lagY, y - legacy.y, 'lag y');
+      if (Math.abs(ours.lagX) > 0.05) moved++;
+    });
+    assert.ok(moved > 0, `${msPerCell}ms/cell ${interval}ms: the camera really trails a walking hero`);
+    report.push(`${msPerCell}ms/cell @${interval}ms: ${frames.length} frames, worst |ours - legacy| = ${worst}`);
+  }
+  console.log(report.join('\n'));
+});
+
+test('Legacy parity: uneven ticks, a long frame (lerp capped at 1.0) and smooth off', () => {
+  const uneven = [0, 16, 32, 65, 165, 166, 500, 516, 532, 900, 916];
+  for (const smooth of [true, false]) {
+    const ours = CAMERA.create(), legacy = legacyCamera();
+    uneven.forEach((offset, n) => {
+      const tick = 7000 + offset, [x, y] = walkAt(offset * 1.7, 150);
+      if (n === 0) legacy.init(x, y, tick, smooth); else legacy.update(x, y, tick);
+      CAMERA.follow(ours, 'prt_fild08', x, y, tick, smooth);
+      near(ours.x, legacy.x, `smooth=${smooth} frame ${n} x`); near(ours.y, legacy.y, `smooth=${smooth} frame ${n} y`);
+    });
+  }
+  // A frame longer than 1 / 0.006 ms puts the camera on the hero (Camera.js:491 min(..., 1.0)), never past it.
+  const cam = CAMERA.create();
+  CAMERA.follow(cam, 'm', 100, 100, 0); CAMERA.follow(cam, 'm', 101, 100, 16); CAMERA.follow(cam, 'm', 102, 100, 516);
+  assert.equal(cam.x, 102); assert.equal(cam.lagX, 0);
+});
+
+test('Legacy default: Preferences.smooth is true (Preferences/Camera.js:19), the eye follows smoothly', () => {
+  assert.deepEqual(legacyPreferenceDefaults(), { smooth: true });
+  assert.equal(CAMERA.SMOOTH, legacyPreferenceDefaults().smooth);
+  assert.equal(CAMERA.RATE, 0.006);
+});
+
+test('camera rules: a first frame, a new map and a warp stand on the hero (Camera.init); a short step follows', () => {
+  const cam = CAMERA.create();
+  assert.equal(cam.ready, false);
+  CAMERA.follow(cam, 'a', 100, 100, 0);
+  assert.deepEqual([cam.x, cam.y, cam.lagX, cam.lagY, cam.ready], [100, 100, 0, 0, true], 'first frame: on the hero');
+  CAMERA.follow(cam, 'a', 101, 100, 16);
+  assert.ok(cam.lagX > 0.8, 'a step: the camera trails');
+  CAMERA.follow(cam, 'b', 101, 100, 32);
+  assert.deepEqual([cam.x, cam.lagX], [101, 0], 'a new map: on the hero');
+  // Exactly 6 cells is still a walk; past 6 (on the diagonal too) is a warp, as app.js updateMinimapTrack draws it.
+  CAMERA.follow(cam, 'b', 107, 100, 48);
+  assert.ok(cam.lagX > 5, 'six cells: followed');
+  CAMERA.follow(cam, 'b', 107, 100, 1000);
+  CAMERA.follow(cam, 'b', 111.3, 104.3, 1016);
+  assert.deepEqual([cam.x, cam.y, cam.lagX, cam.lagY], [Math.fround(111.3), Math.fround(104.3), 111.3 - Math.fround(111.3), 104.3 - Math.fround(104.3)], 'hypot 6.08: a warp');
+  CAMERA.follow(cam, 'b', 112, 105, 1032);
+  assert.ok(cam.lagX > 0.5 && cam.lagY > 0.5, 'then it follows again');
+  CAMERA.release(cam);
+  assert.deepEqual([cam.ready, cam.lagX, cam.lagY], [false, 0, 0]);
+  CAMERA.follow(cam, 'b', 113, 105, 1048);
+  assert.deepEqual([cam.x, cam.lagX], [113, 0], 'released: the next frame stands on the hero');
+  assert.equal(cam.updates, 8);
+  // snap and update on their own (the eye only calls follow): the smooth branch and its absence.
+  const raw = CAMERA.create();
+  CAMERA.snap(raw, 10, 20, 0);
+  CAMERA.update(raw, 11, 20, 100, false);
+  assert.deepEqual([raw.x, raw.lagX, raw.lastTick], [11, 0, 100], 'smooth off: on the hero');
+  CAMERA.update(raw, 12, 20, 200, true);
+  near(raw.x, Math.fround(11 + 0.6), 'smooth: 0.6 of the way at 100 ms');
+});
+
+// ---------- the eye ----------
+const rng = seed => { let s = seed >>> 0; return () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; }; };
+// One eye on the manual clock. camera:false mounts it without the camera module (the camera stands on the hero, as before K8).
+// minimap: the ground fails and the minimap picture is cut instead; tracked: false gives no position track (the live cell only); reads counts position('self').
+function eye({ camera = true, scene = null, sight = null, count = null, minimap = null, tracked = true, reads = null } = {}) {
+  const p = fixture();
+  Object.assign(globalThis, p.globals);
+  const hero = { x: 100, y: 100 }, live = { map: 'prt_fild08', playerX: 100, playerY: 100,
+    monsters: [{ id: 20, x: 103, y: 101 }], players: [{ id: 30, x: 98, y: 102, name: 'b' }] };
+  const grounds = [], world = { live };
+  const ground = { draw(ctx, view) { grounds.push({ x: view.x, y: view.y, map: view.map }); return !minimap; }, close() {} };
+  const saved = globalThis.roOdinEyeCamera;
+  if (!camera) delete globalThis.roOdinEyeCamera;
+  else if (count) globalThis.roOdinEyeCamera = Object.freeze({ ...CAMERA, follow: (...args) => { count.n++; return CAMERA.follow(...args); } });
+  try {
+    const api = globalThis.roOdinEye.mount({ ...p.options, ground, live: () => world.live, selfId: () => 10,
+      // tracked: true (the track), false (null), 'missing' (undefined) or 'throws'.
+      position: key => { if (key !== 'self' || !tracked) return null; if (tracked === 'missing') return undefined; if (tracked === 'throws') throw Error('track'); if (reads) reads.n++; return hero; }, map: () => minimap,
+      ...(scene ? { scene } : {}), ...(sight ? { sight: sight.view, sightActive: () => true } : {}) });
+    return { ...p, eye: api, hero, live, world, grounds };
+  } finally { globalThis.roOdinEyeCamera = saved; }
+}
+const DRAWS = new Set(['fill', 'stroke', 'fillRect', 'strokeRect', 'drawImage', 'fillText', 'strokeText', 'clearRect', 'putImageData']);
+const TRANSFORM = new Set(['save', 'restore', 'translate']);
+// One canvas call as text; pixel buffers by their size and a checksum (the fixture's ImageData carries the whole field).
+const callText = ([name, args]) => `${name}(${args.map(arg => ArrayBuffer.isView(arg?.data) ? `ImageData#${arg.data.length}:${arg.data.reduce((s, v, i) => (s + v * (i % 251 + 1)) % 1000003, 0)}`
+  : typeof arg === 'object' && arg !== null ? (arg.tagName ?? arg.constructor?.name ?? 'object') : String(arg)).join(',')})`;
+
+test('eye: a hero standing still is drawn exactly as before K8 (same draw calls, same arguments, same projections)', async () => {
+  const real = Math.random, runs = [];
+  try {
+    for (const camera of [false, true]) {
+      Math.random = rng(611);
+      const h = eye({ camera });
+      h.eye.open(false);
+      for (let n = 0; n < 40; n++) h.step(16);
+      const f = h.eye.field();
+      runs.push({ calls: h.calls.filter(([name, args]) => !(TRANSFORM.has(name) && (name !== 'translate' || (args[0] === 0 && args[1] === 0)))).map(callText), grounds: h.grounds,
+        monster: h.eye.projectDamage(20, [0, 0, 0]), player: h.eye.projectDamage(30, [0.5, 0, 1]), self: h.eye.projectDamage(10, [0, 0, 0]), win: { x: f.win.x, y: f.win.y } });
+      h.eye.destroy();
+    }
+  } finally { Math.random = real; }
+  const [before, after] = runs;
+  assert.ok(before.calls.filter(text => DRAWS.has(text.slice(0, text.indexOf('(')))).length > 100, 'the frames really drew');
+  const first = after.calls.findIndex((call, n) => call !== before.calls[n]);
+  assert.deepEqual([first, after.calls.length], [-1, before.calls.length], `every canvas call and argument, a zero translate aside (first difference: ${after.calls[first]} vs ${before.calls[first]})`);
+  assert.deepEqual(after.grounds, before.grounds, 'the ground is cut around the same cell');
+  assert.deepEqual(after.grounds.at(-1), { x: 100, y: 100, map: 'prt_fild08' });
+  for (const key of ['monster', 'player', 'self']) assert.deepEqual({ x: after[key].x, y: after[key].y }, { x: before[key].x, y: before[key].y }, key);
+  assert.deepEqual({ x: after.monster.x, y: after.monster.y }, { x: after.win.x + 3 * CELL * ZM, y: after.win.y + (FEET - 1 * CELL) * ZM }, 'hero = camera = origin');
+});
+
+// Walk the eye's hero and Legacy's camera on the same ticks; after every frame, hand the frame's camera to `check`.
+function walkEye(h, msPerCell, interval, check) {
+  const legacy = legacyCamera(), start = h.options.now();
+  h.eye.open(false); // one frame later the eye's first frame stands on the hero
+  let n = 0;
+  for (let elapsed = 0; elapsed <= msPerCell * (ROUTE.length - 1) + 600; elapsed += interval) {
+    const tick = start + interval + elapsed, [x, y] = walkAt(elapsed, msPerCell);
+    h.hero.x = x; h.hero.y = y;
+    h.step(interval);
+    assert.equal(h.options.now(), tick);
+    if (n++ === 0) legacy.init(x, y, tick); else legacy.update(x, y, tick);
+    check({ x, y, camX: legacy.x, camY: legacy.y, lagX: x - legacy.x, lagY: y - legacy.y, n });
+  }
+  return n;
+}
+
+test('eye: walking, the ground is cut around the camera and markers, hero and numbers move by its lag (live path)', () => {
+  for (const [msPerCell, interval] of [[100, 16], [150, 33], [300, 100]]) {
+    const h = eye(), f = () => h.eye.field();
+    let trailed = 0;
+    walkEye(h, msPerCell, interval, ({ x, y, camX, camY, lagX, lagY }) => {
+      const g = h.grounds.at(-1);
+      near(g.x, camX, 'ground centre x is the camera'); near(g.y, camY, 'ground centre y is the camera');
+      // The markers and the hero sit in one translate by the lag, on the markers' scale.
+      const moves = h.calls.filter(([name]) => name === 'translate');
+      const [tx, ty] = moves.at(-1)[1];
+      near(tx, lagX * CELL, 'markers x'); near(ty, -lagY * CELL, 'markers y');
+      const monster = h.eye.projectDamage(20, [0, 0, 0]);
+      near(monster.x, f().win.x + (103 - camX) * CELL * ZM, 'monster number x'); near(monster.y, f().win.y + (FEET - (101 - camY) * CELL) * ZM, 'monster number y');
+      const self = h.eye.projectDamage(10, [0, 0, 0]);
+      near(self.x, f().win.x + (x - camX) * CELL * ZM, 'hero number x'); near(self.y, f().win.y + (FEET - (y - camY) * CELL) * ZM, 'hero number y');
+      const hold = {};
+      const tracked = h.eye.trackDamage(20, hold);
+      near(tracked.x, f().win.x + (103 - camX) * CELL * ZM, 'tracked number x'); near(tracked.y, f().win.y + (FEET - (101 - camY) * CELL) * ZM, 'tracked number y');
+      if (Math.abs(lagX) > 0.1) trailed++;
+    });
+    assert.ok(trailed > 2, `${msPerCell}/${interval}: the camera trailed`);
+    h.eye.destroy();
+  }
+});
+
+test('eye: walking with sight, the scene and sight numbers move by the lag on the ground scale; a warp stands the camera on the hero', async () => {
+  const draws = [];
+  const scene = { setActive() {}, draw(ctx) { draws.push(ctx); }, presentSkillSight() { return 0; } };
+  let identity = { base: 1 };
+  const sightEntities = () => [{ id: 10, x: h.hero.x, y: h.hero.y, identity }, { id: 20, x: 103, y: 101, identity: { base: 20 } }];
+  const sight = { view: () => ({ map: 'prt_fild08', selfId: 10, entities: sightEntities() }) };
+  const h = eye({ scene, sight });
+  await settled();
+  let checked = 0;
+  walkEye(h, 150, 16, ({ camX, camY, lagX, lagY, n }) => {
+    if (n === 0) return;
+    const moves = h.calls.filter(([name]) => name === 'translate'), [tx, ty] = moves.at(-1)[1];
+    near(tx, lagX * SCENE.x, 'scene x'); near(ty, lagY * SCENE.y, 'scene y');
+    const monster = h.eye.projectDamage(20, [0, 0, 0]);
+    near(monster.x, h.eye.field().win.x + (103 - camX) * SIGHT_X * CELL * ZM, 'sight number x');
+    near(monster.y, h.eye.field().win.y + (FEET - (101 - camY) * SIGHT_Y * CELL) * ZM, 'sight number y');
+    checked++;
+  });
+  assert.ok(checked > 10 && draws.length > 10, 'the scene drew through the translate');
+  // A warp within the map (a new self, Damage.free / EffectManager.free / Camera.init): the next frame stands on the hero.
+  h.hero.x += 1; h.step(16);
+  assert.ok(Math.abs(h.calls.filter(([name]) => name === 'translate').at(-1)[1][0]) > 1, 'walking: trailing');
+  identity = { base: 2 }; h.hero.x += 1; h.step(16); h.step(16);
+  assert.deepEqual(Array.from(h.calls.filter(([name]) => name === 'translate').at(-1)[1], Math.abs), [0, 0], 'after a warp: on the hero (the fixture records in its own realm)');
+  const monster = h.eye.projectDamage(20, [0, 0, 0]);
+  near(monster.x, h.eye.field().win.x + (103 - h.hero.x) * SIGHT_X * CELL * ZM, 'after a warp: numbers on the hero');
+  h.eye.destroy();
+});
+
+test('eye: a new live map stands the camera on the hero that same frame', () => {
+  const h = eye();
+  h.eye.open(false); h.step(16);
+  for (let n = 1; n <= 5; n++) { h.hero.x = 100 + n * 0.3; h.step(16); }
+  assert.ok(Math.abs(h.grounds.at(-1).x - h.hero.x) > 0.1, 'trailing');
+  h.live.map = 'pay_fild01'; h.hero.x = 50; h.hero.y = 60; h.step(16);
+  assert.deepEqual(h.grounds.at(-1), { x: 50, y: 60, map: 'pay_fild01' });
+  h.eye.destroy();
+});
+
+test('eye: effects follow the camera as the numbers do (FX anchor = the numbers formula / ZM)', async () => {
+  const { mountFx, customData, sprite } = await import('./lib/odin-fx-fixture.mjs');
+  const runs = [];
+  for (const camera of [false, true]) {
+    const saved = globalThis.roOdinEyeCamera;
+    if (!camera) delete globalThis.roOdinEyeCamera;
+    let h;
+    try {
+      h = mountFx({ data: customData({ 900: [sprite({ attachedEntity: true, duration: 5000 })] }), preheat: [], open: false, numbers: false });
+    } finally { globalThis.roOdinEyeCamera = saved; }
+    let playerX = 100, playerY = 100;
+    h.sink.live = live => ({ ...live, playerX, playerY });
+    h.eye.open(false); h.step(1);
+    assert.equal(h.eye.effect(900, 20), 1);
+    await settled(); h.step(16); await settled();
+    const xs = [];
+    for (let n = 1; n <= 12; n++) { playerX = 100 + n * 0.25; playerY = 100 + n * 0.15; h.step(16); xs.push(h.gpu.draws.at(-1).vertices.slice(0, 2)); }
+    runs.push(xs);
+    h.cleanup();
+  }
+  const [pinned, followed] = runs, legacy = legacyCamera();
+  // The FX fixture's frames: open at +1, the effect's two frames at +17 and +33, then a walk of 0.25 cells per 16 ms.
+  legacy.init(100, 100, 1001); legacy.update(100, 100, 1017); legacy.update(100, 100, 1033);
+  let moved = 0;
+  pinned.forEach(([x, y], n) => {
+    const heroX = 100 + (n + 1) * 0.25, heroY = 100 + (n + 1) * 0.15;
+    legacy.update(heroX, heroY, 1033 + 16 * (n + 1));
+    near(followed[n][0] - x, (heroX - legacy.x) * CELL, `frame ${n}: the effect moves by the lag, x`, 1e-4);
+    near(followed[n][1] - y, -(heroY - legacy.y) * CELL, `frame ${n}: the effect moves by the lag, y`, 1e-4);
+    if (Math.abs(followed[n][0] - x) > 0.5 && Math.abs(followed[n][1] - y) > 0.3) moved++;
+  });
+  assert.ok(moved > 5, 'the effect really moved with the camera');
+});
+
+test('performance: the camera adds no draw call and builds nothing per frame; a closed eye (closing included) updates it 0 times', () => {
+  // Same frames, with and without the camera: the canvas draws one-for-one (the camera adds save / translate / restore only).
+  const real = Math.random, counts = [];
+  try {
+    for (const camera of [false, true]) {
+      Math.random = rng(77);
+      const reads = { n: 0 }, h = eye({ camera, reads });
+      h.eye.open(false);
+      reads.n = 0;
+      for (let n = 0; n < 30; n++) { h.hero.x = 100 + n * 0.2; h.step(16); }
+      counts.push({ draws: h.calls.filter(([name]) => DRAWS.has(name)).map(([name]) => name), reads: reads.n,
+        saves: h.calls.filter(([name]) => name === 'save').length, restores: h.calls.filter(([name]) => name === 'restore').length });
+      h.eye.destroy();
+    }
+  } finally { Math.random = real; }
+  assert.deepEqual(counts[1].draws, counts[0].draws, 'one draw for one draw');
+  for (const run of counts) assert.equal(run.saves, run.restores, 'every save has its restore');
+  assert.equal(counts[1].reads, 30, 'the hero is read once a frame, for the camera and the world together');
+  assert.equal(counts[0].reads, 30, 'as it was without the camera');
+  // Nothing built in the camera's frame path (the eye's own allocation lint, scripts/lib/odin-eye-alloc-lint.mjs).
+  const dash = name => readFileSync(new URL(`../ops/ro-stack/dashboard/${name}`, import.meta.url), 'utf8');
+  const { findings, missing } = scanFrameAllocations({ files: { 'odin-eye-camera.js': dash('odin-eye-camera.js'), 'odin-eye.js': dash('odin-eye.js') },
+    roots: [{ file: 'odin-eye-camera.js', names: ['follow', 'update', 'snap', 'release'] }, { file: 'odin-eye.js', names: ['readHero', 'followHero'] }] });
+  assert.deepEqual(missing, []);
+  assert.deepEqual(findings.map(f => f.key), [], 'no literal, closure, template or allocating call');
+  // Open: one update a frame. Closed (and its 0.9 s closing): none.
+  const count = { n: 0 }, h = eye({ count });
+  h.eye.open(false);
+  for (let n = 0; n < 10; n++) { h.hero.x = 100 + n * 0.2; h.step(16); }
+  assert.equal(count.n, 10, 'one update per frame of an open eye');
+  h.eye.close();
+  for (let n = 0; n < 70; n++) { h.hero.x += 0.2; h.step(16); }
+  assert.equal(h.eye.state().phase, 'closed');
+  assert.equal(h.frames.size, 0, 'no frame scheduled');
+  assert.equal(count.n, 10, 'closing and closed: 0 updates');
+  // Opening again stands on the hero where it now is (Camera.init), not a slide from where it was.
+  h.hero.x = 140; h.eye.open(false); h.step(16);
+  assert.equal(count.n, 11);
+  assert.deepEqual(h.grounds.at(-1), { x: 140, y: 100, map: 'prt_fild08' });
+  h.eye.destroy();
+});
+
+test('eye: when the ground fails, the minimap picture is cut around the camera', () => {
+  const img = { width: 400, height: 400, naturalWidth: 400, naturalHeight: 400 };
+  const h = eye({ minimap: { width: 200, height: 200, background: { mode: 'RO_ORIGINAL', image: img } } });
+  let checked = 0;
+  walkEye(h, 150, 33, ({ camX, camY }) => {
+    const [, sx, sy, , , dx, dy] = h.calls.filter(([name, args]) => name === 'drawImage' && args[0] === img).at(-1)[1];
+    // kx = ky = CELL / (400 / 200) = 3; dx = (sx - px) * kx, px = camX / 200 * 400, py = (200 - camY) / 200 * 400 (odin-eye.js battleView).
+    near((sx - dx / 3) / 2, camX, 'minimap centre x is the camera', 1e-6);
+    near(200 - (sy - dy / 3) / 2, camY, 'minimap centre y is the camera', 1e-6);
+    checked++;
+  });
+  assert.ok(checked > 20);
+  h.eye.destroy();
+});
+
+for (const tracked of [false, 'missing', 'throws']) test(`eye: with no position track (${tracked}) the live cell is the hero; no live world releases the camera, its return stands on the hero`, () => {
+  const h = eye({ tracked }), legacy = legacyCamera();
+  h.eye.open(false);
+  for (let n = 0; n <= 12; n++) {
+    h.live.playerX = 100 + n * 0.25; h.step(16);
+    if (n === 0) legacy.init(h.live.playerX, 100, h.options.now()); else legacy.update(h.live.playerX, 100, h.options.now());
+    near(h.grounds.at(-1).x, legacy.x, `frame ${n}: ground on the camera`);
+  }
+  assert.ok(Math.abs(h.grounds.at(-1).x - h.live.playerX) > 0.3, 'trailing');
+  h.world.live = null; h.step(16); h.step(16);
+  assert.equal(h.grounds.at(-1).map, undefined, 'no world: no map for the ground');
+  h.world.live = h.live; h.live.playerX += 2; h.step(16);
+  assert.equal(h.grounds.at(-1).x, h.live.playerX, 'back: on the hero, not a slide');
+  h.eye.destroy();
+});
+
+for (const axis of ['x', 'y']) test(`eye: a hero cell that is no number (${axis}) releases the camera; the next good one stands on the hero`, () => {
+  const h = eye();
+  h.eye.open(false); h.step(16);
+  for (let n = 1; n <= 6; n++) { h.hero.x = 100 + n * 0.3; h.hero.y = 100 + n * 0.2; h.step(16); }
+  assert.ok(Math.abs(h.grounds.at(-1).x - h.hero.x) > 0.3, 'trailing');
+  const good = h.hero[axis];
+  h.hero[axis] = 'far'; h.step(16);
+  h.hero[axis] = good + 1; h.step(16);
+  assert.deepEqual([h.grounds.at(-1).x, h.grounds.at(-1).y], [Math.fround(h.hero.x), Math.fround(h.hero.y)], 'on the hero, not a slide');
+  h.eye.destroy();
+});
+
+test('eye: without the ground module the scene moves by the lag on the markers scale; the scene keeps every save with its restore', async () => {
+  const scene = { setActive() {}, draw() {}, presentSkillSight() { return 0; } };
+  const ground = globalThis.roOdinGround;
+  delete globalThis.roOdinGround;
+  let h;
+  try { h = eye({ scene }); } finally { globalThis.roOdinGround = ground; }
+  await settled();
+  let checked = 0;
+  walkEye(h, 150, 16, ({ lagX, lagY, n }) => {
+    if (n === 0) return;
+    const [tx, ty] = h.calls.filter(([name]) => name === 'translate').at(-1)[1];
+    near(tx, lagX * CELL, 'scene x'); near(ty, -lagY * CELL, 'scene y');
+    if (Math.abs(lagX) > 0.1 && Math.abs(lagY) > 0.1) checked++;
+  });
+  assert.ok(checked > 5);
+  assert.equal(h.calls.filter(([name]) => name === 'save').length, h.calls.filter(([name]) => name === 'restore').length, 'every save has its restore');
+  h.eye.destroy();
+});
+
+test('eye: closed while closing, hidden and opened again at once: the camera stands on the hero, not a slide from before', () => {
+  const h = eye();
+  h.eye.open(false); h.step(16);
+  for (let n = 1; n <= 8; n++) { h.hero.x = 100 + n * 0.3; h.step(16); }
+  assert.ok(Math.abs(h.grounds.at(-1).x - h.hero.x) > 0.3, 'trailing');
+  h.eye.close(); h.step(16);
+  assert.equal(h.eye.state().phase, 'closing');
+  h.document.visibilityState = 'hidden'; h.listeners.get('visibilitychange')();
+  assert.equal(h.eye.state().phase, 'closed', 'hidden while closing finishes the close');
+  h.document.visibilityState = 'visible';
+  h.hero.x += 0.5;
+  h.eye.open(false); h.step(16);
+  assert.equal(h.grounds.at(-1).x, Math.fround(h.hero.x), 'opened: on the hero (Camera.position is float32)');
+  h.eye.destroy();
+});
+
+test('eye: sight read for the first time mid-walk is no map change; without the camera module a warp on sight still answers', async () => {
+  const view = { closed: false };
+  const sightOf = hero => ({ view: () => view.closed ? { map: null, entities: [] } : ({ map: 'prt_fild08', selfId: 10, entities: [{ id: 10, x: hero.x, y: hero.y, identity: hero.identity }, { id: 20, x: 103, y: 101, identity: { base: 20 } }] }) });
+  const scene = { setActive() {}, draw() {}, presentSkillSight() { return 0; } };
+  const hero = { x: 100, y: 100, identity: { base: 1 } }, h = eye({ scene, sight: sightOf(hero) });
+  await settled();
+  h.eye.open(false); h.step(16);
+  for (let n = 1; n <= 8; n++) { hero.x = h.hero.x = 100 + n * 0.3; h.step(16); }
+  assert.ok(h.eye.projectDamage(20, [0, 0, 0]), 'the first sight query');
+  hero.x = h.hero.x += 0.3; h.step(16);
+  assert.ok(h.grounds.at(-1).x < h.hero.x - 0.3, 'still trailing: a first read of sight is not Camera.init');
+  // Sight closing (its map gone) and coming back is no move either.
+  view.closed = true; h.eye.projectDamage(20, [0, 0, 0]);
+  hero.x = h.hero.x += 0.3; h.step(16);
+  view.closed = false; h.eye.projectDamage(20, [0, 0, 0]);
+  hero.x = h.hero.x += 0.3; h.step(16);
+  assert.ok(h.grounds.at(-1).x < h.hero.x - 0.3, 'still trailing: sight closing and opening is not Camera.init');
+  h.eye.destroy();
+  const bare = { x: 100, y: 100, identity: { base: 1 } }, b = eye({ camera: false, scene, sight: sightOf(bare) });
+  await settled();
+  b.eye.open(false); b.step(16);
+  assert.ok(b.eye.projectDamage(20, [0, 0, 0]));
+  bare.identity = { base: 2 }; bare.x = b.hero.x = 101; b.step(16);
+  const after = b.eye.projectDamage(20, [0, 0, 0]);
+  near(after.x, b.eye.field().win.x + (103 - 101) * SIGHT_X * CELL * ZM, 'pinned on the hero after a warp');
+  b.eye.destroy();
+});

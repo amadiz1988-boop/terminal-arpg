@@ -1,7 +1,10 @@
 // Odin Eye's damage anchors and reveal mask share the eye's field and lifecycle.
 (function attachOdinEyeDamage(root) {
   'use strict';
-  function create({ doc, log, st, CELL, ZM, FEET, GROUND_CELL, safe, source, visible }) {
+  // camera (K8, odin-eye-camera.js): lagX / lagY = hero - camera in world cells, written by the eye once a frame (a frozen zero without the
+  // camera module). Every answer here is relative to the camera, not the hero: the hero's cell minus that lag (Legacy projects through
+  // Camera.position, Camera.js:543-546).
+  function create({ doc, log, st, CELL, ZM, FEET, GROUND_CELL, safe, source, visible, camera }) {
     function prepareDamage(m, key) {
       if (!st.damage) {
         st.damage = doc.createElement('div');
@@ -25,8 +28,8 @@
     const point = (p) => p && finite(p.x) && finite(p.y) ? { x: Number(p.x), y: Number(p.y) } : null;
     function projectPoint(p, self, position) {
       const [x, y, z] = position, f = st.field;
-      return { x: f.win.x + (p.x - self.x + Number(x)) * CELL * ZM,
-        y: f.win.y + (FEET - (p.y - self.y + Number(y) + Number(z)) * CELL) * ZM };
+      return { x: f.win.x + (p.x - (self.x - camera.lagX) + Number(x)) * CELL * ZM,
+        y: f.win.y + (FEET - (p.y - (self.y - camera.lagY) + Number(y) + Number(z)) * CELL) * ZM };
     }
     // While the eye is open sight is where an entity is: the table the scene paints from (rift-core view), read once per eye frame, at that frame's t.
     // Sight stands on the ground's projection, both axes (odin-ground.js project; Legacy has one camera matrix, Camera.js:242, and a cell of 35 px, SpriteRenderer.js:96-99); the minimap's markers stay at CELL.
@@ -55,10 +58,14 @@
       const self = sightEntity(view?.selfId ?? NaN), identity = self?.identity ?? null;
       // Damage.free and EffectManager.free (MapRenderer.js:194,238-240): a new map, or a warp within one, since every base makes a new self (odin-entities.js base). A new object per visit: what they dropped does not revive on the way back.
       const changed = name !== sightMapName || (identity && sightIdentity && identity !== sightIdentity);
+      // MapEngine.js:625,697-698: NPCACK_MAPMOVE (a new map, or a warp within one) puts the camera on the hero (Camera.init). Sight opening
+      // or closing (a name from or to null) is no move: the camera goes on following. (A self is only read from a named map, so no map, no identity.)
+      if (changed && name !== null && sightMapName !== null && !Object.isFrozen(camera)) root.roOdinEyeCamera?.release(camera); // a still camera (no camera module) has nothing to put back
       if (changed) {
         sightMapName = name; sightMap = { name }; sightSelf = false; sightIdentity = null;
       }
-      if (self) { sightX = self.x; sightY = self.y; sightSelf = true; sightIdentity = identity; }
+      // sightX / sightY: this frame's camera on sight, the hero's cell less the camera's lag.
+      if (self) { sightX = self.x - camera.lagX; sightY = self.y - camera.lagY; sightSelf = true; sightIdentity = identity; }
       return changed;
     }
     function answerSight(dx, dy, position, held) {
@@ -171,7 +178,7 @@
           else if ((record = recordOf(live.players, id))) cell = actorInto('player', record, id);
         }
       }
-      return cell ? fxSpot(cell.x - selfCell.x, cell.y - selfCell.y) : null;
+      return cell ? fxSpot(cell.x - (selfCell.x - camera.lagX), cell.y - (selfCell.y - camera.lagY)) : null;
     }
     // Damage.js:346,583-650: a number keeps its one entity object and reads entity.position every frame, so a number whose entity left
     // stays where it was last seen. `hold` is that object here: the number's own, made once when it spawns ({ x, y, map, known }).
@@ -206,7 +213,7 @@
       }
       if (hold.known !== true) return null;
       if (sightSelf) return hold.map === sightMapName ? answerSight((hold.x - sightX) * SIGHT_X, (hold.y - sightY) * SIGHT_Y, GROUND, undefined) : null;
-      return liveSelf && hold.map === live.map ? answerSight(hold.x - selfCell.x, hold.y - selfCell.y, GROUND, undefined) : null;
+      return liveSelf && hold.map === live.map ? answerSight(hold.x - (selfCell.x - camera.lagX), hold.y - (selfCell.y - camera.lagY), GROUND, undefined) : null;
     }
     // A ground effect has a cell and no actor: it is held exactly as a hit's position is, so the camera still moves under it. Under sight that is the ground's axes and sight's map.
     function holdGround(position) {

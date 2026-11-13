@@ -305,6 +305,9 @@ scripts/fixtures/rbl-ground-00018f7/**/*.js -text whitespace=cr-at-eol
 scripts/fixtures/rbl-ground-00018f7/**/*.vs -text whitespace=cr-at-eol
 scripts/fixtures/rbl-ground-00018f7/**/*.fs -text whitespace=cr-at-eol
 scripts/fixtures/rbl-ground-00018f7/SOURCE.json text eol=lf
+# G8L-211 K8: pinned roBrowserLegacy 00018f7 camera and its preferences (SOURCE.json pins both blobs; Camera.js is CRLF upstream).
+scripts/fixtures/rbl-camera-00018f7/**/*.js -text whitespace=cr-at-eol
+scripts/fixtures/rbl-camera-00018f7/SOURCE.json text eol=lf
 
 # S9 generator checks and provenance hashes require exact LF bytes.
 docs/project-control/odin-fx-v1-private-assets.json text eol=lf

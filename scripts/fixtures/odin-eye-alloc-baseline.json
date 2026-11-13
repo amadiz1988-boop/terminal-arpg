@@ -670,9 +670,9 @@
         "odin-eye.js#battleView#Call:String": 1,
         "odin-eye.js#battleView#Call:createLinearGradient": 1,
         "odin-eye.js#battleView#Call:createRadialGradient": 1,
-        "odin-eye.js#battleView#Closure": 4,
+        "odin-eye.js#battleView#Closure": 3,
         "odin-eye.js#battleView#ForOf": 2,
-        "odin-eye.js#battleView#ObjectLiteral": 3,
+        "odin-eye.js#battleView#ObjectLiteral": 2,
         "odin-eye.js#battleView#Template": 3,
         "odin-eye.js#captureText#Call:filter": 1,
         "odin-eye.js#captureText#Closure": 1,
@@ -736,7 +736,7 @@
         "odin-sight-view.mjs#watchUnit#ArrayLiteral": 1,
         "odin-sight-view.mjs#watchUnit#ObjectLiteral": 1
       },
-      "bytes": 13312
+      "bytes": 13216
     },
     "S-S.frame": {
       "counts": {

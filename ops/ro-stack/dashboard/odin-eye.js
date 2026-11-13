@@ -125,6 +125,11 @@
     const reduceMotion = () => { try { return Boolean(root.matchMedia?.('(prefers-reduced-motion: reduce)').matches); } catch { return false; } };
     const st = { opened: false, wanted: false, destroyed: false, sightAt: null, t0: -1e9, closeAt: null, field: null, tex: null, frame: null, under: null, over: null, fx: null, damage: null, damageSize: '', post: null, observer: null, resize: null, taken: [], flyers: [], dust: [], debris: [], runes: [], lastR: 0, lastKill: -1e9, heroAt: -1e9, hero: null, heroLoading: null, size: '', dpr: 1, frames: 0, mask: '', layout: { w: 0, h: 0, left: 0, top: 0 } };
     const ground = options.ground ?? root.roOdinGround?.create({ makeCanvas });
+    // K8: the camera follows the hero (odin-eye-camera.js, Legacy Camera.js:490-512). Without that module the camera stands on the hero, as before it.
+    // lagX/lagY = hero - camera in world cells: every layer drawn around the hero is moved by it on its own scale, so a hero standing still is drawn as before.
+    const CAMERA = root.roOdinEyeCamera, camera = CAMERA ? CAMERA.create() : Object.freeze({ lagX: 0, lagY: 0 });
+    // The scene's world stands on the ground's projection (odin-sight-view.mjs draw); one cell of it, read once.
+    const sceneCell = root.roOdinGround?.project(1, 1, 35 / ZM) ?? { x: CELL, y: -CELL };
     let scene = null, timeline = null, damageActive = false, damageSince = Infinity, damageIdentity = '';
     if (options.timeline) void Promise.resolve(safe(options.timeline)).then(value => { timeline = value; }).catch(() => {});
     function resetDamageWindow() { damageActive = false; damageSince = Infinity; safe(options.clearDamage); }
@@ -218,7 +223,7 @@
       return true;
     }
     const { prepareDamage, projectDamage, trackDamage, syncSight, placeEffect, syncFxMap, fxProject, hideDamage, damageMask } = root.roOdinEyeDamage.create({
-      doc, log, st, CELL, ZM, FEET, GROUND_CELL: 35 / ZM, safe, source, visible,
+      doc, log, st, CELL, ZM, FEET, GROUND_CELL: 35 / ZM, safe, source, visible, camera,
     });
     const fx = root.roOdinFxEngine?.create({ ...options.fx, now, makeCanvas, selfId: source.selfId, cell: CELL, project: fxProject,
       playEffect: (wav, tick, valid, cell) => options.playEffect?.(wav, tick, () => st.opened && visible() && valid(), cell),
@@ -257,22 +262,42 @@
       });
     }
 
-    // 主角視角：主角＝世界原點，放大 2 倍放在谷底平台重心；地面＝原版小地圖以主角為中心裁切（同 roBrowser MiniMap 縮放模式）。
+    // The hero's cell, read once a frame: the camera follows it (frame) and the world is drawn around it (battleView). Nothing is built here.
+    const heroCell = { x: 0, y: 0 };
+    let heroRead = false, heroLive = null, heroSelf = null; // heroRead: this frame already read it (frame clears it first)
+    function readHero() {
+      if (heroRead) return;
+      heroRead = true; heroLive = safe(source.live); heroSelf = null;
+      if (!heroLive) return;
+      let own = null;
+      try { own = source.position('self'); } catch { own = null; }
+      if (own === null || own === undefined) { heroCell.x = heroLive.playerX; heroCell.y = heroLive.playerY; heroSelf = heroCell; } else heroSelf = own;
+    }
+    // Camera.update once a frame of an open eye (MapRenderer.js:326); a closed or closing eye moves no camera. No hero: the next one is stood on (Camera.init).
+    function followHero(t) {
+      if (!CAMERA) return;
+      readHero();
+      const x = Number(heroSelf?.x), y = Number(heroSelf?.y);
+      if (!heroSelf || !Number.isFinite(x) || !Number.isFinite(y)) { CAMERA.release(camera); return; }
+      CAMERA.follow(camera, heroLive.map, x, y, t, CAMERA.SMOOTH);
+    }
+    // 主角視角：鏡頭位置＝世界原點（K8：鏡頭照 Legacy lerp 跟上主角，站定時與主角重合），放大 2 倍放在谷底平台重心；地面＝原版小地圖以鏡頭位置為中心裁切（同 roBrowser MiniMap 縮放模式）。
     function battleView(ctx, t, th) {
-      const live = safe(source.live), observed = safe(source.observed) !== false;
+      const observed = safe(source.observed) !== false;
       const f = st.field, halfW = (f.win.maxX - f.win.minX) / ZM / 2 + 40, halfH = (f.win.maxY - f.win.minY) / ZM / 2 + 60;
       const ext = Math.max(halfW, halfH) + Math.hypot(f.win.x - (f.win.minX + f.win.maxX) / 2, f.win.y - (f.win.minY + f.win.maxY) / 2) / ZM;
-      const map = live ? safe(source.map) : null, self = live ? (safe(() => source.position('self')) ?? { x: live.playerX, y: live.playerY }) : null;
+      readHero();
+      const live = heroLive, map = live ? safe(source.map) : null, self = heroSelf;
       const bg = map?.background, img = bg?.mode === 'RO_ORIGINAL' ? bg.image : null;
       ctx.fillStyle = '#1d2a1e';
       ctx.fillRect(-ext, -ext, ext * 2, ext * 2);
       ctx.save(); ctx.translate(0, FEET); // 主角腳下那一格＝地面中心；身體中心落在谷底平台重心
-      const groundDrawn = st.opened && ground?.draw(ctx, { map: live?.map, x: self?.x, y: self?.y, pxPerCell: 35 / ZM });
+      const groundDrawn = st.opened && ground?.draw(ctx, { map: live?.map, x: self?.x - camera.lagX, y: self?.y - camera.lagY, pxPerCell: 35 / ZM });
       if (groundDrawn) { /* 原廠地面已畫；失敗或在途仍沿用下方既有小地圖。 */ }
       else if (img && map?.width && map?.height && Number.isFinite(Number(self?.x))) {
         const iw = Number(img.naturalWidth || img.width), ih = Number(img.naturalHeight || img.height);
         const kx = CELL / (iw / map.width), ky = CELL / (ih / map.height);
-        const px = (Number(self.x) / map.width) * iw, py = ((map.height - Number(self.y)) / map.height) * ih;
+        const px = ((Number(self.x) - camera.lagX) / map.width) * iw, py = ((map.height - (Number(self.y) - camera.lagY)) / map.height) * ih;
         const sx = cl(px - ext / kx, 0, iw), sy = cl(py - ext / ky, 0, ih), sw = Math.min(iw - sx, (ext * 2) / kx), sh = Math.min(ih - sy, (ext * 2) / ky);
         ctx.imageSmoothingEnabled = true;
         if (sw > 0 && sh > 0) ctx.drawImage(img, sx, sy, sw, sh, (sx - px) * kx, (sy - py) * ky, sw * kx, sh * ky);
@@ -290,8 +315,9 @@
       const rg = ctx.createRadialGradient(10, -6, 3, 10, -6, 80);
       rg.addColorStop(0, `rgba(${th.halo},${0.1 + 0.08 * th.breath})`); rg.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = rg; ctx.fillRect(-ext, -ext, ext * 2, ext * 2);
-      if (options.scene) { scene?.draw(ctx, t, hero, SCENE_STAGE); return; }
+      if (options.scene) { ctx.save(); ctx.translate(camera.lagX * sceneCell.x, camera.lagY * sceneCell.y); scene?.draw(ctx, t, hero, SCENE_STAGE); ctx.restore(); return; }
       if (!live || !self) return;
+      ctx.save(); ctx.translate(camera.lagX * CELL, -camera.lagY * CELL); // the markers' scale (rel)
       const rel = (key, e) => { const p = safe(() => source.position(key)) ?? e; return { x: (Number(p?.x) - Number(self.x)) * CELL, y: FEET - (Number(p?.y) - Number(self.y)) * CELL }; };
       const inView = (p) => Number.isFinite(p.x) && Number.isFinite(p.y) && Math.abs(p.x) <= ext && Math.abs(p.y) <= ext;
       if (observed) {
@@ -309,6 +335,7 @@
         }
       }
       hero(ctx, t);
+      ctx.restore();
     }
     function marker(ctx, x, y, col) {
       ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(x, y + 2, 6, 2, 0, 0, TAU); ctx.fill();
@@ -530,10 +557,12 @@
     function frame() {
       st.frame = null;
       const t = now();
+      heroRead = false;
       if (!st.field) return;
       if (st.closeAt !== null && t - st.closeAt > 900) { finishClose(); return; }
       if (!visible()) { pause(); return; } // 分頁／文件隱藏：暫態效果立即收掉，尺寸／可見事件接續
       syncDamageWindow();
+      if (st.opened) followHero(t);
       st.sightAt = st.opened && (!options.sightActive || safe(options.sightActive) === true) ? t : null; // A lane that is not open has nothing to read: frames stay idle while its packets are held.
       if (options.sightFrame) { try { options.sightFrame(t); } catch { /* The lane never stops the eye's own frame. */ } }
       if (syncSight(true) && st.opened) freeSight();
@@ -647,6 +676,7 @@
       safe(options.releaseDamage);
       stopFrame();
       st.opened = false; st.closeAt = null;
+      if (CAMERA) CAMERA.release(camera);
       syncScene();
       postEnd(); restoreTaken(); watch(false);
       st.flyers.length = st.dust.length = st.debris.length = st.runes.length = 0;

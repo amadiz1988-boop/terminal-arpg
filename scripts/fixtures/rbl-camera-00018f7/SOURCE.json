@@ -1,0 +1,11 @@
+{
+  "repository": "https://github.com/MrAntares/roBrowserLegacy",
+  "sha": "00018f7458da9a43a2cfddd47c85891bcf3537c3",
+  "root": "src",
+  "license": "GPL-3.0",
+  "note": "Verbatim bytes of the tree blobs at sha, used only as the test oracle of the Odin Eye camera (scripts/lib/rbl-camera-legacy.mjs). Utils/gl-matrix.js and Vendors/gl-matrix.js are read from scripts/fixtures/rbl-ground-00018f7 (same sha, pinned there). Blob ids are git object ids.",
+  "blobs": {
+    "Renderer/Camera.js": "ade86428c3eb29783c8266ae5ef8d61766aea683",
+    "Preferences/Camera.js": "901715abf866d5af704ac172320754995ca3b386"
+  }
+}

@@ -39,7 +39,7 @@ const NEWMAP = `if (changed) {
 const CLOCK = 'st.sightAt = st.opened && (!options.sightActive || safe(options.sightActive) === true) ? t : null;';
 const TABLE = 'sightEntities = name !== null ? view.entities : null;';
 const SELFID = 'const self = sightEntity(view?.selfId ?? NaN), identity = self?.identity ?? null;';
-const SELFSET = 'if (self) { sightX = self.x; sightY = self.y; sightSelf = true; sightIdentity = identity; }';
+const SELFSET = 'if (self) { sightX = self.x - camera.lagX; sightY = self.y - camera.lagY; sightSelf = true; sightIdentity = identity; }';
 const HOLDSET = 'hold.x = entity.x * SIGHT_X; hold.y = entity.y * SIGHT_Y; hold.map = sightMap;';
 const OPEN = 'if (!st.opened || !visible() || !st.field) return null;';
 const POS = 'if (!Array.isArray(position) || position.length !== 3 || !position.every(Number.isFinite)) return null;';
@@ -102,8 +102,8 @@ export const MUTANTS = [
   ['sync: identity not read', DAMAGE, 'identity = self?.identity ?? null', 'identity = null'],
   ['sync: no self throws', DAMAGE, 'identity = self?.identity ?? null', 'identity = self.identity ?? null'],
   ['sync: delete self copy', DAMAGE, SELFSET, ''],
-  ['sync: self x not copied', DAMAGE, 'sightX = self.x; ', ''],
-  ['sync: self y not copied', DAMAGE, 'sightY = self.y; ', ''],
+  ['sync: self x not copied', DAMAGE, 'sightX = self.x - camera.lagX; ', ''],
+  ['sync: self y not copied', DAMAGE, 'sightY = self.y - camera.lagY; ', ''],
   ['sync: self never seen', DAMAGE, ' sightSelf = true;', ''],
   ['sync: identity not recorded', DAMAGE, ' sightIdentity = identity; }', ' }'],
   ['sync: never reports', DAMAGE, 'return changed;', 'return false;'],
