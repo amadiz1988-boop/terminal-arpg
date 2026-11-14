@@ -310,7 +310,7 @@ export function registerHookCases(behavior = hookCase) {
     const { h } = host(mount, { data: customData({ 1: [{ type: 'SPR', file: 'unit.tga' }, sprite({ type: '2D' })], 800: [sprite({ type: '2D' })], 801: [{ type: 'QuadHorn', wav: 'effect/skip' }],
       802: [ring({ fromSrc: true })], 803: [ring({ toSrc: true })], 804: [{ wav: 'effect/skip', fromSrc: true }] }, assets) });
     assert.equal(h.eye.effect(1, 20), 1, 'effect 1 keeps its 2D row and only that row');
-    assert.equal(h.eye.effect(800, 20), 0, 'a 2D row elsewhere stays out');
+    assert.equal(h.eye.effect(800, 20), 1, 'K6a: a 2D row on any effect draws (RBL EffectManager.js:820-822 new TwoDEffect)');
     assert.equal(h.eye.effect(801, 20), 0);
     assert.deepEqual(h.sounds.map(sound => sound.wav), ['effect/skip'], 'not drawn, still heard (RBL EffectManager.js:725-742 before :791)');
     h.sounds.length = 0;

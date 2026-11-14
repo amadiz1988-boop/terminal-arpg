@@ -480,10 +480,10 @@
     "S-C.cue": {
       "counts": {
         "Map.set": 2,
-        "String()": 11,
+        "String()": 3,
         "x.project": 2
       },
-      "bytes": 928
+      "bytes": 544
     },
     "S-D": {
       "counts": {
@@ -554,14 +554,14 @@
         "JSON.stringify": 1,
         "Map.set": 4,
         "Number.toFixed": 1,
-        "String()": 13,
+        "String()": 5,
         "WeakSet.add": 2,
         "ctx.createLinearGradient": 22,
         "ctx.createRadialGradient": 8,
         "style.setProperty": 3,
         "x.playEffectClosure": 1
       },
-      "bytes": 6096
+      "bytes": 5712
     },
     "S-H.first": {
       "counts": {
@@ -769,13 +769,13 @@
         "JSON.stringify": 1,
         "Map.set": 3,
         "Number.toFixed": 1,
-        "String()": 12,
+        "String()": 4,
         "WeakSet.add": 1,
         "ctx.createLinearGradient": 22,
         "ctx.createRadialGradient": 8,
         "style.setProperty": 3
       },
-      "bytes": 5456
+      "bytes": 5072
     }
   },
   "ceiling": {

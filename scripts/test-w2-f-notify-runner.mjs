@@ -167,6 +167,14 @@ test('G3 FX scope test has both scheduling and explicit registration', () => {
   }
 });
 
+test('K6a FX SPR/2D tests have both scheduling and explicit registrations', () => {
+  const registry = readNotifyRegistry();
+  for (const file of ['scripts/test-g211-odin-fx-k6a.mjs', 'scripts/test-g211-odin-fx-k6a-edges.mjs', 'scripts/test-g211-odin-fx-k6a-mutations.mjs', 'scripts/test-g211-odin-fx-k6a-browser.mjs']) {
+    assert.equal(stages.flat().filter(arg => arg === file).length, 1);
+    assert.equal(registry.added.filter(arg => arg === file).length, 1);
+  }
+});
+
 test('S17 distance volume tests have both scheduling and explicit registrations', () => {
   const registry = readNotifyRegistry();
   for (const file of ['scripts/test-g211-sound-distance.mjs', 'scripts/test-g211-sound-distance-browser.mjs', 'scripts/test-g211-sound-distance-mutations.mjs']) {
