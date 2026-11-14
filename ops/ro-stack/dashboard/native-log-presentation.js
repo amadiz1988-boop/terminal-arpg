@@ -130,7 +130,6 @@
         state.nativeLogOccurredAt = Math.max(state.nativeLogOccurredAt, Number.isFinite(occurredAt) ? occurredAt : 0);
         appended = true;
         if (!historical) {
-          deps.playInterfaceEventSound(event.line);
           // A timed row's numbers are drawn by its own hit cues, when their sounds play.
           if (!entry.timed) deps.requestAnimationFrame(() => deps.presentCombatEvent(row, event.line));
         }

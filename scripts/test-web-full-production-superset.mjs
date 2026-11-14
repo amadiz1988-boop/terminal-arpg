@@ -72,7 +72,6 @@ check(server.includes("const base = isPublic ? publicRoot : webRoot"),
 
 const originalSounds = {
   uiOriginalButton: ['ui_button_original.wav', '9750cba0bccc3785731f721ffb05e86cc95f420758152c9caac0fd495b86ad38'],
-  uiOriginalCancel: ['ui_cancel_original.wav', '3c26b38001616deec19d998874bf8a998fed255e9e31608403a7fdda5f749330'],
 };
 for (const [key, [filename, expectedHash]] of Object.entries(originalSounds)) {
   check(app.includes(`${key}: \`\${officialCombatSoundRoot}/${filename}\``),
@@ -81,9 +80,7 @@ for (const [key, [filename, expectedHash]] of Object.entries(originalSounds)) {
     `original sound hash changed ${filename}`);
   check(app.includes(`playCombatSound('${key}'`), `original sound hook missing ${key}`);
 }
-check(app.includes("'uiOriginalButton', 'uiOriginalCancel'"),
-  'original sounds share the central UI audio preload');
-check(app.includes("detail.key === 'uiOriginalButton' || detail.key === 'uiOriginalCancel'"),
+check(app.includes("detail.key === 'uiOriginalButton'"),
   'original sound playback accounting retained');
 check(app.includes("$('#quickAudio').onclick = () => setAudio({ muted: !audioPrefs.muted })"),
   'mute control still updates shared audio preferences');

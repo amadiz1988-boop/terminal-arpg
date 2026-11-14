@@ -117,6 +117,7 @@ test('Chinese combat and historical filters preserve the log history presentatio
 });
 
 
+// Legacy reads no LOG text for a sound (Q4b): the page never asks for an interface sound from a row, fresh or historical.
 test('fresh effects only, historical map/epoch boundaries and foreign character rejection',()=>{
  const {context}=renderer(),drawn=[],effects=[];
  const log={append:r=>drawn.push(r),children:drawn,insertBefore:(row,before)=>drawn.splice(drawn.indexOf(before),0,row),childElementCount:0,scrollHeight:0};
@@ -125,16 +126,16 @@ test('fresh effects only, historical map/epoch boundaries and foreign character 
  context.renderNativeCombatDelta([fresh],true);
  assert.equal(effects.length,0);assert.match(drawn[0].line,/歷史紀錄.*prt_fild05/);
  const next={...project(hit(11)),occurredAt:new Date().toISOString()};
- context.renderNativeCombatDelta([next],false);assert.equal(effects.length,1);
+ context.renderNativeCombatDelta([next],false);assert.equal(effects.length,0);
  assert.match(drawn[2].line,/戰鬥紀錄/);
  context.updateNativeLogMap('g8l_hub');assert.match(drawn.at(-1).line,/位置切換：g8l_hub/);
  context.renderNativeCombatDelta([{...project(hit(12)),occurredAt:new Date().toISOString()}],false);
- assert.equal(effects.length,1);assert.match(drawn.at(-2).line,/歷史紀錄.*prt_fild05/);
+ assert.equal(effects.length,0);assert.match(drawn.at(-2).line,/歷史紀錄.*prt_fild05/);
  const before=drawn.length;
  context.renderNativeCombatDelta([{...project(hit(13)),charId:999}],false);assert.equal(drawn.length,before);
  context.nativeLogMap='prt_fild05';
  context.renderNativeCombatDelta([{...project(hit(14)),executionEpoch:'2',occurredAt:new Date().toISOString()}],false);
- assert.match(drawn.at(-2).line,/戰鬥紀錄/);assert.equal(effects.length,2);
+ assert.match(drawn.at(-2).line,/戰鬥紀錄/);assert.equal(effects.length,0);
 });
 test('UTC crosses into Taipei next day; command local time remains local',()=>{
  const nodes=[];const context={document:{createElement:()=>({append(...children){this.children=children;}})},eventClass:()=>'',localize:l=>l};

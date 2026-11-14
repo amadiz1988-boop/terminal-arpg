@@ -327,7 +327,6 @@ const combatSounds = {
   uiConfirm: `${officialCombatSoundRoot}/ui_confirm.wav`,
   uiCancel: `${officialCombatSoundRoot}/ui_cancel.wav`,
   uiOriginalButton: `${officialCombatSoundRoot}/ui_button_original.wav`,
-  uiOriginalCancel: `${officialCombatSoundRoot}/ui_cancel_original.wav`,
   uiTab: `${officialCombatSoundRoot}/ui_tab.wav`,
   uiOpen: `${officialCombatSoundRoot}/ui_open.wav`,
   uiClose: `${officialCombatSoundRoot}/ui_close.wav`,
@@ -335,9 +334,7 @@ const combatSounds = {
   warp: `${officialCombatSoundRoot}/warp.wav`,
   readyPortal: `${officialCombatSoundRoot}/ready_portal.wav`,
   portal: `${officialCombatSoundRoot}/portal.wav`,
-  heal: `${officialCombatSoundRoot}/heal.wav`,
   levelUp: `${officialCombatSoundRoot}/level_up.wav`,
-  jobLevelUp: `${officialCombatSoundRoot}/job_level_up.wav`,
   success: `${officialCombatSoundRoot}/success.wav`,
   failure: `${officialCombatSoundRoot}/failure.wav`,
 };
@@ -3415,7 +3412,7 @@ function setMusicContext(context) {
   unlockAudio();
 }
 function reportCombatSound(detail) {
-  if (detail.key === 'uiOriginalButton' || detail.key === 'uiOriginalCancel') {
+  if (detail.key === 'uiOriginalButton') {
     const counter = `${detail.key}${detail.started ? 'Started' : 'Failed'}`;
     const value = String(Number(document.documentElement.dataset[counter] ?? 0) + 1);
     document.documentElement.dataset[counter] = value;
@@ -3423,7 +3420,7 @@ function reportCombatSound(detail) {
   }
   document.dispatchEvent(new CustomEvent('ro-combat-sound', { detail }));
 }
-for (const counter of ['uiOriginalButtonStarted', 'uiOriginalButtonFailed', 'uiOriginalCancelStarted', 'uiOriginalCancelFailed']) {
+for (const counter of ['uiOriginalButtonStarted', 'uiOriginalButtonFailed']) {
   try {
     document.documentElement.dataset[counter] = sessionStorage.getItem(counter) ?? '0';
   } catch {
@@ -3871,7 +3868,6 @@ const { formatLogTime, eventNode, resetNativeLog, updateNativeLogMap,
   $: (...args) => $(...args), eventClass, localize, mapDisplayName,
   eventNode: (...args) => eventNode(...args), shouldRenderPlayerLog,
   renderEventDelta: (...args) => renderEventDelta(...args),
-  playInterfaceEventSound: (...args) => playInterfaceEventSound(...args),
   requestAnimationFrame: (...args) => requestAnimationFrame(...args),
   presentCombatEvent: (...args) => presentCombatEvent(...args)
 });
@@ -3946,23 +3942,6 @@ function playerCombatVoice(event) {
       }[Number(lastState?.character?.classId)] ?? 'Novice',
     prefix = event === 'death' ? 'playerDie' : 'playerDamage';
   return `${prefix}${job}Female`;
-}
-function playInterfaceEventSound(line) {
-  if (/^(?:蒼蠅翅膀傳送完成|Fly Wing relocated)$/.test(line)) {
-    if (worldMapTravelPresentation?.isTransitionActive()) return;
-    playCombatSound('flyWing', 0, '', 0, 0.72);
-    return;
-  }
-  if (/Job (?:Level|Lv).*?(?:up|提升)|職業等級/i.test(line)) {
-    playCombatSound('jobLevelUp', 0, '', 0, 0.65);
-    return;
-  }
-  if (/Base (?:Level|Lv).*?(?:up|提升)|等級提升|level up/i.test(line)) {
-    playCombatSound('levelUp', 0, '', 0, 0.65);
-    return;
-  }
-  if (/heal|healed|恢復|治癒/i.test(line))
-    playCombatSound('heal', 0, '', 0, 0.52);
 }
 function monsterNameFromLine(line, suffix) {
   const native = line.match(/^擊倒 (.+?)(?:\s+\(\d+\))?$/);
@@ -4101,8 +4080,6 @@ function renderEventDelta(lines, reset = false) {
   for (const line of playerLogLines) {
     const row = eventNode(line);
     log.append(row);
-    if (!reset || !/^(?:蒼蠅翅膀傳送完成|Fly Wing relocated)$/.test(line))
-      playInterfaceEventSound(line);
     if (!reset) requestAnimationFrame(() => presentCombatEvent(row, line));
   }
   while (log.childElementCount > 220) {
@@ -9240,10 +9217,6 @@ document.addEventListener('click', (event) => {
   flushWebExperienceTelemetry();
   const button = event.target.closest('button');
   if (!button || button.disabled || button.matches('[data-tab]')) return;
-  if (button.matches('#selectLogout, #cardMergeCancel')) {
-    playCombatSound('uiOriginalCancel', 0, '', 0, 0.38);
-    return;
-  }
   // RBL plays the button sound when the login is sent and when a character is chosen (LoginEngine.js:234, CharEngine.js:785),
   // through Sound.play without a volume: the sound preference alone (SoundManager.js:123-125).
   if (button.matches('#loginForm button, #characterSelectForm button')) playCombatSound('uiOriginalButton');

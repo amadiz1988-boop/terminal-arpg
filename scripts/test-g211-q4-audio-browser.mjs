@@ -6,7 +6,7 @@
 //   map music  DBManager.js:560-566 / MapRenderer.js:607 / BGM.js:93-119 over the client's mp3nametable.txt
 //   distance   SoundManager.js:191-192: 5 cells -> 0.825, and a closed eye reads the state push's cells
 //   button     LoginEngine.js:234 / CharEngine.js:785: Sound.play at the sound preference; no other button makes it
-//   item, coin, potion and equip sounds: RBL has no such Sound.play, so the LOG text plays none
+//   item, coin, potion, equip, fly wing, level up and heal sounds, and the logout / card-merge cancel: RBL has no such Sound.play, so the LOG text and those buttons play none
 // Every wait is a condition with an upper bound; ODIN_SIGHT_CPU slows the page's CPU for the load reruns.
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
@@ -213,44 +213,40 @@ page('Q4 map music: every map of the client table, and names that are not maps, 
   assert.equal((await bgm(s)).src, '/ro/client/bgm/01-title.mp3', 'the title screens play 01.mp3 (LoginEngine.js:941)');
 });
 
-// ---- sounds the LOG text no longer makes, and the ones it still does ------------------------------------------------------
-page('Q4 LOG text: picking up, dropping, Zeny, potions make no sound; fly wing, level up and heal still do', {}, async s => {
+// ---- sounds the LOG text does not make: Legacy reads no LOG text for a sound --------------------------------------------------
+page('Q4b LOG text: no LOG row makes a sound (picking up, dropping, Zeny, potions, fly wing, level up, job level up, heal)', {}, async s => {
   await s.until('audio context running', () => s.evaluate(() => combatAudioContext?.state === 'running'));
   const log = async lines => {
     const before = await s.evaluate(() => globalThis.__q4.sounds.length);
     await s.evaluate(rows => renderEventDelta(rows, false), lines);
     return before;
   };
-  const kept = [['Fly Wing relocated', 'flyWing'], ['Base Level up to 11', 'levelUp'], ['Job Level up to 5', 'jobLevelUp'], ['You healed 30 HP', 'heal']];
-  for (const [line, key] of kept) {
-    const before = await log([line]);
-    await s.until(`${key} started`, () => s.evaluate(([n, k]) => globalThis.__q4.sounds.slice(n).some(r => r.key === k && r.started), [before, key]));
-  }
-  const gone = ['Item Jellopy picked up', 'picked up Apple x 2', '取得道具 蘋果', '獲得物品 傑勒比結晶', 'You drop Jellopy', '丟棄 蘋果', '丟下 紅色藥水', 'You gained 10 Zeny', '獲得 10 zeny', '金幣 +10',
+  // A sound asked for directly closes the window: once it has started, everything the rows before it would have played has been asked for.
+  const close = async (before, label) => {
+    await s.evaluate(() => playCombatSound('success', 0, '', 0, 0.65));
+    await s.until(label, () => s.evaluate(n => globalThis.__q4.sounds.slice(n).some(r => r.key === 'success' && r.started), before));
+    await s.settled();
+    return s.evaluate(n => globalThis.__q4.sounds.slice(n).map(r => r.key).filter(key => key !== 'success'), before);
+  };
+  const lines = ['Fly Wing relocated', '蒼蠅翅膀傳送完成', 'Base Level up to 11', 'Base Lv up', '等級提升', 'level up', 'Job Level up to 5', 'Job Lv up', '職業等級 5', 'You healed 30 HP', 'heal', '恢復 30', '治癒',
+    'Item Jellopy picked up', 'picked up Apple x 2', '取得道具 蘋果', '獲得物品 傑勒比結晶', 'You drop Jellopy', '丟棄 蘋果', '丟下 紅色藥水', 'You gained 10 Zeny', '獲得 10 zeny', '金幣 +10',
     'You use Red Potion', 'You use potion', '使用紅色藥水', '使用 紅水', '使用藍水'];
   const rows = await s.evaluate(() => document.querySelector('#log').childElementCount);
-  const before = await log(gone);
-  assert.equal(await s.evaluate(() => document.querySelector('#log').childElementCount), rows + gone.length, 'every row reached the LOG');
-  // The same pass plays a kept sound after them: once it has started, everything the rows before it would have played has been asked for.
-  const marker = await log(['Base Level up to 12']);
-  await s.until('the level-up after the rows started', () => s.evaluate(n => globalThis.__q4.sounds.slice(n).some(r => r.key === 'levelUp' && r.started), marker));
-  await s.settled();
-  const heard = await s.evaluate(n => globalThis.__q4.sounds.slice(n).map(r => r.key), before);
-  assert.deepEqual(heard.filter(key => key !== 'levelUp'), [], 'no sound for the item, coin and potion rows');
+  const before = await log(lines);
+  assert.equal(await s.evaluate(() => document.querySelector('#log').childElementCount), rows + lines.length, 'every row reached the LOG');
+  assert.deepEqual(await close(before, 'the marker after the rows started'), [], 'no sound for any LOG row');
+  // The same through the historical (reset) path.
+  const reset = await s.evaluate(() => globalThis.__q4.sounds.length);
+  await s.evaluate(rows => renderEventDelta(rows, true), lines);
+  assert.deepEqual(await close(reset, 'the marker after the reset rows started'), [], 'no sound for a reset LOG');
+  // The sounds the LOG text used to ask for are not in the sound table either: nothing can ask for them.
+  assert.deepEqual(await s.evaluate(() => ['uiOriginalCancel', 'jobLevelUp', 'heal'].filter(key => key in combatSounds)), [], 'their files are not preloaded');
   // The equip sound had no LOG row; it and the others have no file to play any more, whoever asks.
   const removed = ['itemPickup', 'itemDrop', 'getCoin', 'itemDrinkPotion', 'equipItem01', 'equipItem02', 'equipItem03', 'equipItem04', 'equipItem05', 'equipItem06', 'equipItem07'];
   const asked = await log([]);
   await s.evaluate(keys => { for (const key of keys) playCombatSound(key, 0, '', 0, 0.56); }, removed);
-  const closing = await log(['Base Level up to 13']);
-  await s.until('the level-up after the direct asks started', () => s.evaluate(n => globalThis.__q4.sounds.slice(n).some(r => r.key === 'levelUp' && r.started), closing));
-  assert.deepEqual(await s.evaluate(n => globalThis.__q4.sounds.slice(n).map(r => r.key).filter(key => key !== 'levelUp'), asked), []);
+  assert.deepEqual(await close(asked, 'the marker after the direct asks started'), []);
   assert.deepEqual(await s.evaluate(keys => keys.filter(key => key in combatSounds), removed), [], 'their files are not preloaded either');
-  // The fly wing sound waits for a travel film, as before Q4.
-  await s.evaluate(() => { globalThis.__q4.film = worldMapTravelPresentation; worldMapTravelPresentation = { isTransitionActive: () => true }; });
-  const film = await log(['Fly Wing relocated', 'Base Level up to 14']);
-  await s.until('the level-up during the film started', () => s.evaluate(n => globalThis.__q4.sounds.slice(n).some(r => r.key === 'levelUp' && r.started), film));
-  assert.deepEqual(await s.evaluate(n => globalThis.__q4.sounds.slice(n).map(r => r.key).filter(key => key !== 'levelUp'), film), [], 'no fly wing sound over the film');
-  await s.evaluate(() => { worldMapTravelPresentation = globalThis.__q4.film; });
 });
 
 // ---- the button sound -------------------------------------------------------------------------------------------------
@@ -266,20 +262,31 @@ page('Q4 button sound: choosing a character plays it at the sound preference; ta
   await s.page.locator('#quickAudio').click(); // and unmutes
   await s.page.locator('#game .tabs > button[data-tab="hunt"]').click();
   // A sound that still plays closes the window: every click before it has been handled.
-  await s.evaluate(() => renderEventDelta(['Base Level up to 11'], false));
-  await s.until('the level-up after the clicks started', () => s.evaluate(n => globalThis.__q4.sounds.slice(n).some(r => r.key === 'levelUp' && r.started), before));
-  assert.deepEqual(await s.evaluate(n => globalThis.__q4.sounds.slice(n).map(r => r.key).filter(key => key !== 'levelUp'), before), []);
+  await s.evaluate(() => playCombatSound('success', 0, '', 0, 0.65));
+  await s.until('the marker after the clicks started', () => s.evaluate(n => globalThis.__q4.sounds.slice(n).some(r => r.key === 'success' && r.started), before));
+  assert.deepEqual(await s.evaluate(n => globalThis.__q4.sounds.slice(n).map(r => r.key).filter(key => key !== 'success'), before), []);
   assert.equal(await s.evaluate(() => document.documentElement.dataset.uiOriginalButtonStarted === '1' || document.documentElement.dataset.uiOriginalButtonFailed === '1'), true, 'one button sound in all');
-  // The preserved cancel branch is still distinct from the login/character-select button sound.
+  // The report counts the button sound alone, in the page and in the session (the counters survive a reload).
+  const counted = await s.evaluate(() => ({ started: document.documentElement.dataset.uiOriginalButtonStarted, failed: document.documentElement.dataset.uiOriginalButtonFailed,
+    savedStarted: sessionStorage.getItem('uiOriginalButtonStarted'), savedFailed: sessionStorage.getItem('uiOriginalButtonFailed') }));
+  assert.equal(counted.savedStarted === null ? '0' : counted.savedStarted, counted.started, 'the started count is kept in the session');
+  assert.equal(counted.savedFailed === null ? '0' : counted.savedFailed, counted.failed, 'the failed count is kept in the session');
+  assert.equal(Number(counted.started) + Number(counted.failed), 1, 'one count, one button sound');
+  assert.equal(counted.started, entered[0].started ? '1' : '0', 'the count follows what the sound did');
+  // Legacy has no cancel sound on the card-merge cancel or the character-select logout button: the click makes none.
   const cancel = await s.evaluate(() => globalThis.__q4.sounds.length);
   await s.evaluate(() => {
-    const button = document.body.appendChild(document.createElement('button'));
-    button.id = 'cardMergeCancel';
-    button.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-    button.remove();
+    for (const id of ['cardMergeCancel', 'selectLogout']) {
+      const button = document.body.appendChild(document.createElement('button'));
+      button.id = id;
+      button.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      button.remove();
+    }
+    playCombatSound('success', 0, '', 0, 0.65);
   });
-  const cancelled = await s.until('the cancel sound started', () => s.evaluate(n => globalThis.__q4.sounds.slice(n).find(r => r.key === 'uiOriginalCancel' && r.started) ?? null, cancel));
-  near(cancelled.volume, .19, 'preserved cancel gain .38 at preference .5');
+  await s.until('the marker after the cancel clicks started', () => s.evaluate(n => globalThis.__q4.sounds.slice(n).some(r => r.key === 'success' && r.started), cancel));
+  await s.settled();
+  assert.deepEqual(await s.evaluate(n => globalThis.__q4.sounds.slice(n).map(r => r.key).filter(key => key !== 'success'), cancel), [], '#cardMergeCancel and #selectLogout: no cancel sound, no button sound');
   // The login button (LoginEngine.js:234). The form's own submit is held back: only the click is under test.
   const login = await s.evaluate(() => globalThis.__q4.sounds.length);
   await s.evaluate(() => {
@@ -355,7 +362,7 @@ page('Q4 map music: a track change starts playback (BGM.js:142-149 loads and pla
   await s.evaluate(() => setMusicContext('geffen'));
   await s.until('play asked with music on', () => plays().then(n => n === on + 1));
 });
-page('Q4 button sound: #logout makes no sound (RBL has none there); the preserved cancel buttons still do', {}, async s => {
+page('Q4 button sound: #logout, #selectLogout and #cardMergeCancel make no sound (RBL has none there)', {}, async s => {
   await s.until('audio context running', () => s.evaluate(() => combatAudioContext?.state === 'running'));
   const before = await s.evaluate(() => globalThis.__q4.sounds.length);
   // The real #logout is bound to the page's logout; a stand-in with the same id takes the click, and goes away.
@@ -365,13 +372,29 @@ page('Q4 button sound: #logout makes no sound (RBL has none there); the preserve
     stand.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
     stand.remove(); real.id = 'logout';
   });
-  await s.evaluate(() => renderEventDelta(['Base Level up to 11'], false));
-  await s.until('the level-up after the click started', () => s.evaluate(n => globalThis.__q4.sounds.slice(n).some(r => r.key === 'levelUp' && r.started), before));
+  await s.evaluate(() => playCombatSound('success', 0, '', 0, 0.65));
+  await s.until('the marker after the click started', () => s.evaluate(n => globalThis.__q4.sounds.slice(n).some(r => r.key === 'success' && r.started), before));
   await s.settled();
-  assert.deepEqual(await s.evaluate(n => globalThis.__q4.sounds.slice(n).map(r => r.key).filter(key => key !== 'levelUp'), before), [], '#logout: no button sound, no cancel sound');
-  const cancel = await s.evaluate(() => globalThis.__q4.sounds.length);
-  await s.evaluate(() => { const b = document.body.appendChild(document.createElement('button')); b.id = 'selectLogout'; b.dispatchEvent(new MouseEvent('click', { bubbles: true })); b.remove(); });
-  await s.until('#selectLogout still plays the cancel', () => s.evaluate(n => globalThis.__q4.sounds.slice(n).some(r => r.key === 'uiOriginalCancel' && r.started), cancel));
+  assert.deepEqual(await s.evaluate(n => globalThis.__q4.sounds.slice(n).map(r => r.key).filter(key => key !== 'success'), before), [], '#logout: no button sound, no cancel sound');
+  assert.deepEqual(await s.evaluate(() => Object.keys(document.documentElement.dataset).filter(key => /(?:Started|Failed)$/.test(key)).sort()), ['uiOriginalButtonFailed', 'uiOriginalButtonStarted'], 'only the button sound is counted; no cancel counter');
+  // reportCombatSound called from the page: the button sound is counted as started or failed (by `started` alone); no other key is counted.
+  const probe = detail => s.evaluate(d => {
+    const data = document.documentElement.dataset, read = () => [data.uiOriginalButtonStarted ?? '0', data.uiOriginalButtonFailed ?? '0'];
+    const before = read();
+    reportCombatSound(d);
+    return { before, after: read(), keys: Object.keys(data).filter(key => /(?:Started|Failed)$/.test(key)).sort() };
+  }, detail);
+  const counters = ['uiOriginalButtonFailed', 'uiOriginalButtonStarted'];
+  let seen = await probe({ key: 'uiOriginalButton', started: true });
+  assert.deepEqual([Number(seen.after[0]) - Number(seen.before[0]), Number(seen.after[1]) - Number(seen.before[1])], [1, 0], 'started: counted as started');
+  for (const started of [false, undefined, null, 0, '']) {
+    seen = await probe({ key: 'uiOriginalButton', started });
+    assert.deepEqual([Number(seen.after[0]) - Number(seen.before[0]), Number(seen.after[1]) - Number(seen.before[1])], [0, 1], `started ${JSON.stringify(started)}: counted as failed`);
+  }
+  for (const key of ['uiOriginalCancel', 'success', 'levelUp', '', undefined, null, 0, 'toString', '__proto__', 'constructor']) for (const started of [true, false]) {
+    seen = await probe({ key, started });
+    assert.deepEqual([seen.after, seen.keys], [seen.before, counters], `key ${String(key)}: not counted`);
+  }
 });
 page('Q4 distance: a sound source is found by id whatever type the id arrives in; null, undefined and prototype keys find nothing', {}, async s => {
   const cell = (entity, entities) => s.evaluate(([e, list]) => combatCueSinks.soundCell(e, { entities: list }), [entity, entities]);

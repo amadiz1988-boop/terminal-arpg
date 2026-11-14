@@ -502,6 +502,8 @@ try {
       '[100/100] You gained 10 Zeny',
       '[100/100] Base Level up'
     ],false);
+    // Legacy reads no LOG text for a sound: the rows above make none. A sound asked for directly closes the window.
+    playCombatSound('success',0,'',0,0.5);
   })()`);
   const interfaceAudio = await waitFor(
     () =>
@@ -510,8 +512,7 @@ try {
       }))`),
     (entries) =>
       entries.some((entry) => entry.key === 'uiTab' && entry.started) &&
-      entries.some((entry) => entry.key === 'flyWing' && entry.started) &&
-      entries.some((entry) => entry.key === 'levelUp' && entry.started),
+      entries.some((entry) => entry.key === 'success' && entry.started),
   );
   // A natural critical is rare. Exercise that rendering branch only after a
   // real combat hit and its paired sound have both been observed.
@@ -699,8 +700,7 @@ try {
       (entry) => entry.key === 'poring_die.wav' && entry.started,
     ) &&
     interfaceAudio.some((entry) => entry.key === 'uiTab' && entry.started) &&
-    interfaceAudio.some((entry) => entry.key === 'flyWing' && entry.started) &&
-    interfaceAudio.some((entry) => entry.key === 'levelUp' && entry.started) &&
+    !interfaceAudio.some((entry) => entry.key === 'flyWing' || entry.key === 'levelUp' || entry.key === 'heal') &&
     layer.pointerEvents === 'none' &&
     layer.fontSizeVariable === '280px' &&
     layer.opacityVariable === '0.65' &&
