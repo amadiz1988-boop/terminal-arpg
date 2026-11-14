@@ -112,13 +112,17 @@ test('camera rules: a first frame, a new map and a warp stand on the hero (Camer
   assert.equal(cam.updates, 8);
   // snap and update on their own (the eye only calls follow): the smooth branch and its absence.
   const raw = CAMERA.create();
-  CAMERA.snap(raw, 10, 20, 0);
-  CAMERA.update(raw, 11, 20, 100, false);
-  assert.deepEqual([raw.x, raw.lagX, raw.lastTick], [11, 0, 100], 'smooth off: on the hero');
-  CAMERA.update(raw, 12, 21, 200, true);
+  // Camera.init keeps its tick (:273): the first update after it lerps from then. (Through follow that frame's target is where the snap
+  // stood, so only snap and update on their own show it.)
+  CAMERA.snap(raw, 10, 20, 500);
+  CAMERA.update(raw, 11, 20, 600, true);
+  near(raw.x, Math.fround(10 + 0.6), 'after a snap: 0.6 of the way at 100 ms from its tick');
+  CAMERA.update(raw, 11, 20, 700, false);
+  assert.deepEqual([raw.x, raw.lagX, raw.lastTick], [11, 0, 700], 'smooth off: on the target');
+  CAMERA.update(raw, 12, 25, 800, true);
   near(raw.x, Math.fround(11 + 0.6), 'smooth: 0.6 of the way at 100 ms');
-  near(raw.y, Math.fround(20 + 0.6), 'smooth y: 0.6 of the way at 100 ms');
-  assert.deepEqual([raw.lagX, raw.lagY], [12 - raw.x, 21 - raw.y], 'update alone: the lag is its target less the camera');
+  near(raw.y, Math.fround(20 + 5 * 0.6), 'smooth y: 0.6 of the way at 100 ms');
+  assert.deepEqual([raw.lagX, raw.lagY], [12 - raw.x, 25 - raw.y], 'update alone: the lag is its target less the camera');
 });
 
 // ---------- the eye ----------
