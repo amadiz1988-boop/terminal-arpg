@@ -14,12 +14,14 @@
   const lightPath = path => typeof path === 'string' && /^\/ro\/client\/ground\/light\/[a-z\d-]+\.webp$/.test(path);
   const lightImage = (image, width, height) => lightPath(image?.path) && image.width === width && image.height === height;
   const unit = value => value < 0 ? 0 : value > 1 ? 1 : value;
-  // Legacy's light on a floor drawn flat (user ruling 11/04: no heights). Ground.vs:28-29 weighs the diffuse by normal . direction; a flat tile's
-  // normal is (0,-1,0) (Loaders/Ground.js:357-370) and the direction's y is -cos(latitude) (MapRenderer.js:491-503), so the weight is cos(latitude).
-  // Ground.fs:44-46 then multiplies clamp(weight x diffuse + ambient) by clamp(env), env = 1-(1-diffuse)(1-ambient) (MapRenderer.js:483-487).
-  function ambientOf(rsw) {
-    const facing = Math.max(Math.cos(rsw.latitude * Math.PI / 180), 0);
-    return rsw.diffuse.map((diffuse, i) => unit(facing * diffuse + rsw.ambient[i]) * unit(1 - (1 - diffuse) * (1 - rsw.ambient[i])));
+  // Legacy's light, Ground.fs:44-46: clamp(weight x diffuse + ambient) x clamp(env), env = 1-(1-diffuse)(1-ambient) (MapRenderer.js:483-487).
+  // The weight is Ground.vs:28-29's max(normal . direction, 0) of each vertex. The floor is drawn flat (user ruling 11/04) but lit as its heights
+  // are: the pack bakes the weight per GND corner (scripts/lib/odin-ground-pack.mjs bakeGroundWeight) as its difference from a flat floor's,
+  // max(cos(latitude), 0) (normal (0,-1,0), Loaders/Ground.js:357-370; direction y -cos(latitude), MapRenderer.js:491-503), in 1/32767 steps around
+  // 32768. A pack made before the weights is a flat floor.
+  function lightOf(rsw) {
+    return { flat: Math.max(Math.cos(rsw.latitude * Math.PI / 180), 0), diffuse: rsw.diffuse, ambient: rsw.ambient,
+      env: rsw.diffuse.map((diffuse, i) => unit(1 - (1 - diffuse) * (1 - rsw.ambient[i]))) };
   }
   // Inspect the encoded dimensions before any bitmap allocation. Packs currently use lossless WebP.
   function dimensions(raw) {
@@ -125,6 +127,10 @@
       if (value.width*value.height*256>LIMITS.lightBytes) throw Error('GROUND_LIGHT_LIMIT');
       if (!lightImage(value.light.glow,value.width*8,value.height*8) || !lightImage(value.light.shadow,value.width*8,value.height*8) ||
           !lightImage(value.light.color,value.width,value.height*2)) throw Error('GROUND_LIGHT_IMAGE');
+      // One weight per GND corner. Absent in a pack made before the weights (a flat floor).
+      if (value.light.weight!==undefined && !lightImage(value.light.weight,value.width+1,value.height+1)) throw Error('GROUND_LIGHT_IMAGE');
+      // alpha: true marks a texture with holes, where the light is taken back off (paintRange); the pack refuses partial alpha. Nothing else may be said.
+      if (!value.textures.every(t=>t.alpha===undefined || t.alpha===true)) throw Error('GROUND_LIGHT_TEXTURE');
     }
     // Once per map, at load, as Legacy uploads its lightmap and tile colours once (Renderer/Map/Ground.js:347-351): one picture's pixels as numbers.
     // A superseded load throws like a failed one; select's catch tells them apart, so nothing here returns half a light.
@@ -148,10 +154,17 @@
       if (value.light===undefined) return null;
       const texels=await pixels(value.light.glow,signal,current), shadow=await pixels(value.light.shadow,signal,current);
       const tint=await pixels(value.light.color,signal,current);
-      const cells=value.width*value.height, colors=tint.slice(0,cells*4);
+      const steps=value.light.weight===undefined?null:await pixels(value.light.weight,signal,current);
+      const cells=value.width*value.height, colors=tint.slice(0,cells*4), light=lightOf(value.light.rsw);
       for (let at=3;at<texels.length;at+=4) texels[at]=shadow[at-3];
       for (let cell=0;cell<cells;cell++) colors[cell*4+3]=tint[(cells+cell)*4];
-      return {texels,colors,ambient:ambientOf(value.light.rsw)};
+      // Corner weights as numbers, once per map: high byte in red, low byte in green. A flat corner (32768) is the flat weight itself.
+      let weights=null;
+      if (steps) {
+        weights=new Float64Array((value.width+1)*(value.height+1));
+        for (let i=0;i<weights.length;i++) weights[i]=light.flat+(steps[i*4]*256+steps[i*4+1]-32768)/32767;
+      }
+      return {texels,colors,weights,light};
     }
     function select(nextMap) {
       if (nextMap===map && status!=='closed') return;
@@ -225,7 +238,10 @@
     // the lightmap runs texel 1 to 7 of the tile's 8 (north is the last row), the tile colour runs from this surface's to its east and north neighbours'.
     function shadeTile(gx,gy,left,top,side) {
       if (shadeSide!==side) scratch(side);
-      const out=shadeData.data, texels=data.lit.texels, colors=data.lit.colors, ambient=data.lit.ambient, width=data.width, row=width*32;
+      const out=shadeData.data, texels=data.lit.texels, colors=data.lit.colors, {flat,diffuse,ambient,env}=data.lit.light, width=data.width, row=width*32;
+      // The weights of this surface's four corners: south-west, south-east, north-west, north-east.
+      const weights=data.lit.weights; let w00=flat, w10=flat, w01=flat, w11=flat;
+      if (weights) { const sw=gx+gy*(width+1); w00=weights[sw]; w10=weights[sw+1]; w01=weights[sw+width+1]; w11=weights[sw+width+2]; }
       // The tile colour texture wraps: Renderer/Map/Ground.js:247-256 sets no wrap mode, so it is WebGL's REPEAT.
       const east=(gx+1)%width, north=(gy+1)%data.height;
       const c00=(gx+gy*width)*4, c10=(east+gy*width)*4, c01=(gx+north*width)*4, c11=(east+north*width)*4;
@@ -236,9 +252,11 @@
           const s=(i+.5)/side, u=.5+6*s, u0=Math.floor(u), fu=u-u0, a=south+u0*4, b=a+row, at=(i+j*side*3)*4;
           const lower=texels[a+3]+(texels[a+7]-texels[a+3])*fu, upper=texels[b+3]+(texels[b+7]-texels[b+3])*fu;
           const intensity=(lower+(upper-lower)*fv)/255;
+          // A vertex varying: linear on each of the quad's two triangles, (x,y)(x+1,y)(x+1,y+1) and (x+1,y+1)(x,y+1)(x,y) (Loaders/Ground.js:471-544).
+          const weight=s>=t ? w00+(w10-w00)*s+(w11-w10)*t : w00+(w11-w01)*s+(w01-w00)*t;
           for (let c=0;c<3;c++) {
             const near=colors[c00+c]+(colors[c10+c]-colors[c00+c])*s, far=colors[c01+c]+(colors[c11+c]-colors[c01+c])*s;
-            out[at+c]=(near+(far-near)*t)*ambient[c]*intensity;
+            out[at+c]=(near+(far-near)*t)*(unit(weight*diffuse[c]+ambient[c])*env[c])*intensity;
             const low=texels[a+c]+(texels[a+4+c]-texels[a+c])*fu, high=texels[b+c]+(texels[b+4+c]-texels[b+c])*fu;
             // posterize(), Ground.fs:28-33: floor(c x 255 / 16) x 16 of the filtered sample.
             out[at+side*4+c]=Math.floor((low+(high-low)*fv)/16)*16;
@@ -264,8 +282,16 @@
         const slot=gx-cx+(gy-cy)*n, id=data.surfaces[gy*data.width+gx];
         if (painted[slot] || id<0) continue;
         if (budget<=0) return 0;
-        paint(cacheCtx,data.tiles[id],(gx-cx)*side,(cy+n-1-gy)*side,side);
-        if (data.lit) shadeTile(gx,gy,(gx-cx)*side,(cy+n-1-gy)*side,side);
+        const tile=data.tiles[id];
+        paint(cacheCtx,tile,(gx-cx)*side,(cy+n-1-gy)*side,side);
+        if (data.lit) {
+          shadeTile(gx,gy,(gx-cx)*side,(cy+n-1-gy)*side,side);
+          // Ground.fs:37-38 discards a texel under 0.1 alpha, light and all: a texture with holes takes the light back off them, in this tile only.
+          if (data.textures[tile[0]].alpha) {
+            cacheCtx.save();cacheCtx.beginPath();cacheCtx.rect((gx-cx)*side,(cy+n-1-gy)*side,side,side);cacheCtx.clip();
+            cacheCtx.globalCompositeOperation='destination-in';paint(cacheCtx,tile,(gx-cx)*side,(cy+n-1-gy)*side,side);cacheCtx.restore();
+          }
+        }
         painted[slot]=1;budget--;
         if (gx>=wx0 && gx<wx1 && gy>=wy0 && gy<wy1) missing--; else ahead--;
       }
@@ -342,7 +368,7 @@
         return true;
       } catch { release();status='failed';return false; }
     }
-    return Object.freeze({draw,close,settled:()=>pending??Promise.resolve(),state:()=>({map,status,dataBytes,textureBytes,lightBytes:data?.lit?data.lit.texels.length+data.lit.colors.length:0,
+    return Object.freeze({draw,close,settled:()=>pending??Promise.resolve(),state:()=>({map,status,dataBytes,textureBytes,lightBytes:data?.lit?data.lit.texels.length+data.lit.colors.length+(data.lit.weights?.byteLength??0):0,
       cacheTiles,cacheBytes:cache?cache.width*cache.height*4:0,builds,draws})});
   }
   root.roOdinGround=Object.freeze({create,project,Y_SCALE,LIMITS});

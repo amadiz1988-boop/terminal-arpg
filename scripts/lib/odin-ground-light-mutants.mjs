@@ -10,10 +10,13 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const GROUND = 'odin-ground.js', LIB = 'scripts/lib/odin-ground-pack.mjs', GEN = 'scripts/generate-odin-ground-pack.mjs', GLUE = 'scripts/convert-odin-ground-light.py';
-// Test files: the light's own, and the ground's earlier one for the decisions select and paintRange already had.
+const TGLUE = 'scripts/convert-odin-ground-textures.py';
+// Each codec glue and the variable a test reads to run a mutated copy of it.
+const GLUES = { [GLUE]: 'ODIN_GROUND_LIGHT_GLUE', [TGLUE]: 'ODIN_GROUND_TEXTURE_GLUE' };
+// Test files: the light's own, and the ground's earlier one for the decisions select and paintRange already had; Q1b's slope (generator and page).
 export const SUITES = { light: 'scripts/test-odin-ground-light-web.mjs', web: 'scripts/test-odin-ground-web.mjs', pack: 'scripts/test-odin-ground-light.mjs',
-  select: 'scripts/test-odin-ground-light-select.mjs' };
-const L = 'light', W = 'web', S = 'select';
+  select: 'scripts/test-odin-ground-light-select.mjs', slope: 'scripts/test-odin-ground-slope.mjs', slopeWeb: 'scripts/test-odin-ground-slope-web.mjs' };
+const L = 'light', W = 'web', S = 'select', SW = 'slopeWeb';
 
 // select from the retirement wait to the layout path, as one anchor: the two checks at its ends cover for each other (see WEB_EQUIVALENT).
 const STALE = '          if (!current()) return;\n', RETIRED = '          if (retirement) await retirement;\n', PATH = '          const path=';
@@ -37,11 +40,12 @@ export const WEB_MUTANTS = [
   ['lightImage.height', 'lightImage', 'image.height === height', L, 'glow too tall', 'image.width === width && image.height === height;', 'image.width === width;'],
   ['unit.under', 'unit', 'value < 0', L, 'lights that clamp', 'const unit = value => value < 0 ? 0 : value > 1 ? 1 : value;', 'const unit = value => value > 1 ? 1 : value;'],
   ['unit.over', 'unit', 'value > 1', L, 'lights that clamp', 'const unit = value => value < 0 ? 0 : value > 1 ? 1 : value;', 'const unit = value => value < 0 ? 0 : value;'],
-  ['ambientOf.horizon', 'ambientOf', 'Math.max(cos, 0)', L, 'lights that clamp', 'const facing = Math.max(Math.cos(rsw.latitude * Math.PI / 180), 0);', 'const facing = Math.cos(rsw.latitude * Math.PI / 180);'],
-  ['ambientOf.axis', 'ambientOf', 'cos(latitude)', L, 'dungeon light', 'Math.max(Math.cos(rsw.latitude * Math.PI / 180), 0)', 'Math.max(Math.sin(rsw.latitude * Math.PI / 180), 0)'],
-  ['ambientOf.env', 'ambientOf', 'x clamp(env)', L, 'dungeon light', ' * unit(1 - (1 - diffuse) * (1 - rsw.ambient[i])));', ');'],
-  ['ambientOf.ambient', 'ambientOf', '+ ambient', L, 'dungeon light', 'unit(facing * diffuse + rsw.ambient[i])', 'unit(facing * diffuse)'],
-  ['ambientOf.diffuse', 'ambientOf', 'facing x diffuse', L, 'dungeon light', 'unit(facing * diffuse + rsw.ambient[i])', 'unit(rsw.ambient[i])'],
+  // Q1b: ambientOf became lightOf (the flat weight and env per map) and its product moved into shadeTile, per pixel with the corner weights.
+  ['ambientOf.horizon', 'lightOf', 'Math.max(cos, 0)', L, 'lights that clamp', 'flat: Math.max(Math.cos(rsw.latitude * Math.PI / 180), 0),', 'flat: Math.cos(rsw.latitude * Math.PI / 180),'],
+  ['ambientOf.axis', 'lightOf', 'cos(latitude)', L, 'dungeon light', 'Math.max(Math.cos(rsw.latitude * Math.PI / 180), 0)', 'Math.max(Math.sin(rsw.latitude * Math.PI / 180), 0)'],
+  ['ambientOf.env', 'shadeTile', 'x clamp(env)', L, 'dungeon light', '(unit(weight*diffuse[c]+ambient[c])*env[c])', '(unit(weight*diffuse[c]+ambient[c]))'],
+  ['ambientOf.ambient', 'shadeTile', '+ ambient', L, 'dungeon light', 'unit(weight*diffuse[c]+ambient[c])', 'unit(weight*diffuse[c])'],
+  ['ambientOf.diffuse', 'shadeTile', 'weight x diffuse', L, 'dungeon light', 'unit(weight*diffuse[c]+ambient[c])', 'unit(ambient[c])'],
   ['validateLight.absent', 'validateLight', 'value.light===undefined', L, 'map change drops', "      if (value.light===undefined) return;\n      // Anything that is not a list", '      // Anything that is not a list'],
   ['validateLight.latitude', 'validateLight', '!Number.isFinite(rsw?.latitude)', L, 'latitude is text', 'if (!Number.isFinite(rsw?.latitude) || !triple(rsw.diffuse)', 'if (!triple(rsw.diffuse)'],
   ['validateLight.diffuse', 'validateLight', '!triple(rsw.diffuse)', L, 'diffuse has two channels', '|| !triple(rsw.diffuse) || !triple(rsw.ambient)', '|| !triple(rsw.ambient)'],
@@ -69,7 +73,7 @@ export const WEB_MUTANTS = [
   ['loadLight.intensity', 'loadLight', 'at<texels.length (intensity into alpha)', L, 'dungeon light', '      for (let at=3;at<texels.length;at+=4) texels[at]=shadow[at-3];\n', ''],
   ['loadLight.alpha', 'loadLight', 'cell<cells (tile colour alpha)', L, 'dungeon light', '      for (let cell=0;cell<cells;cell++) colors[cell*4+3]=tint[(cells+cell)*4];\n', ''],
   ['loadLight.order', 'loadLight', 'glow, shadow, color in order (statement)', L, 'light is read once', 'const texels=await pixels(value.light.glow,signal,current), shadow=await pixels(value.light.shadow,signal,current);', 'const shadow=await pixels(value.light.shadow,signal,current), texels=await pixels(value.light.glow,signal,current);'],
-  ['loadLight.slice', 'loadLight', 'colours cut to the map (alpha rows not kept twice)', L, 'light is read once', 'colors=tint.slice(0,cells*4);', 'colors=tint;'],
+  ['loadLight.slice', 'loadLight', 'colours cut to the map (alpha rows not kept twice)', L, 'light is read once', 'colors=tint.slice(0,cells*4),', 'colors=tint,'],
   ['scratch.reuse', 'scratch', 'if (shade)', L, 'new scale', '      if (shade) { shade.width=side*3; shade.height=side; }\n      else { shade=makeCanvas', '      if (false) { shade.width=side*3; shade.height=side; }\n      else { shade=makeCanvas'],
   ['scratch.opaque', 'scratch', 'opaque fill (statement)', L, 'dungeon light', '      shadeData.data.fill(255);\n', ''],
   ['shadeTile.scratch.never', 'shadeTile', 'shadeSide!==side', L, 'dungeon light', 'if (shadeSide!==side) scratch(side);', 'if (false) scratch(side);'],
@@ -92,9 +96,9 @@ export const WEB_MUTANTS = [
   ['shadeTile.north', 'shadeTile', 'row j is north first', L, 'dungeon light', 'const t=1-(j+.5)/side,', 'const t=(j+.5)/side,'],
   ['shadeTile.span.v', 'shadeTile', 'lightmap texel 1 to 7 (v)', L, 'dungeon light', 'v=.5+6*t,', 'v=8*t-.5,'],
   ['shadeTile.span.u', 'shadeTile', 'lightmap texel 1 to 7 (u)', L, 'dungeon light', 'u=.5+6*s,', 'u=8*s-.5,'],
-  ['shadeTile.intensity', 'shadeTile', 'x lightmap intensity', L, 'dungeon light', '*ambient[c]*intensity;', '*ambient[c];'],
-  ['shadeTile.ambient', 'shadeTile', 'x ambient', L, 'dungeon light', '*ambient[c]*intensity;', '*intensity;'],
-  ['shadeTile.tint', 'shadeTile', 'x tile colour', L, 'dungeon light', 'out[at+c]=(near+(far-near)*t)*ambient[c]*intensity;', 'out[at+c]=255*ambient[c]*intensity;'],
+  ['shadeTile.intensity', 'shadeTile', 'x lightmap intensity', L, 'dungeon light', '*env[c])*intensity;', '*env[c]);'],
+  ['shadeTile.ambient', 'shadeTile', 'x ambient', L, 'dungeon light', '*(unit(weight*diffuse[c]+ambient[c])*env[c])*intensity;', '*intensity;'],
+  ['shadeTile.tint', 'shadeTile', 'x tile colour', L, 'dungeon light', 'out[at+c]=(near+(far-near)*t)*(unit(', 'out[at+c]=255*(unit('],
   ['shadeTile.posterize.round', 'shadeTile', 'floor(.. / 16) x 16', L, 'dungeon light', 'Math.floor((low+(high-low)*fv)/16)*16;', 'Math.round((low+(high-low)*fv)/16)*16;'],
   ['shadeTile.posterize.off', 'shadeTile', 'posterize on', L, 'dungeon light', 'Math.floor((low+(high-low)*fv)/16)*16;', '(low+(high-low)*fv);'],
   ['shadeTile.multiply', 'shadeTile', 'multiply pass', L, 'dungeon light', "cacheCtx.globalCompositeOperation='multiply';", "cacheCtx.globalCompositeOperation='source-over';"],
@@ -106,11 +110,11 @@ export const WEB_MUTANTS = [
   ['close.scratch.size', 'close', 'scratch canvas given back as 1x1 (statement)', L, 'light is read once', 'if (shade) { shade.width=shade.height=1; shade=null;', 'if (shade) { shade=null;'],
   ['close.scratch.side', 'close', 'scratch side forgotten (statement)', L, 'light is read once', 'shadeData=null; shadeSide=0; }', 'shadeData=null; }'],
   ['close.at.once', 'close', 'a closing eye does no ground work (statement: the light and raster are dropped at close)', L, 'closing the eye ends', "      release(); map=null; status='closed';\n      if (shade)", "      map=null; status='closed';\n      if (shade)"],
-  ['state.lightBytes', 'state', 'data?.lit ? bytes : 0', L, 'light is read once', 'lightBytes:data?.lit?data.lit.texels.length+data.lit.colors.length:0,', 'lightBytes:0,'],
-  ['state.lightBytes.colors', 'state', 'texels + colours', L, 'light is read once', 'lightBytes:data?.lit?data.lit.texels.length+data.lit.colors.length:0,', 'lightBytes:data?.lit?data.lit.texels.length:0,'],
+  ['state.lightBytes', 'state', 'data?.lit ? bytes : 0', L, 'light is read once', 'lightBytes:data?.lit?data.lit.texels.length+data.lit.colors.length+(data.lit.weights?.byteLength??0):0,', 'lightBytes:0,'],
+  ['state.lightBytes.colors', 'state', 'texels + colours', L, 'light is read once', 'lightBytes:data?.lit?data.lit.texels.length+data.lit.colors.length+(data.lit.weights?.byteLength??0):0,', 'lightBytes:data?.lit?data.lit.texels.length+(data.lit.weights?.byteLength??0):0,'],
   // paintRange: one line of it is new; every decision it already had is here too.
-  ['paintRange.lit', 'paintRange', 'if (data.lit)', L, 'dungeon light', '        if (data.lit) shadeTile(gx,gy,(gx-cx)*side,(cy+n-1-gy)*side,side);\n', ''],
-  ['paintRange.lit.always', 'paintRange', 'if (data.lit) (unlit pack)', L, 'map change drops', 'if (data.lit) shadeTile(gx,gy,', 'shadeTile(gx,gy,'],
+  ['paintRange.lit', 'paintRange', 'if (data.lit)', L, 'dungeon light', '          shadeTile(gx,gy,(gx-cx)*side,(cy+n-1-gy)*side,side);\n', ''],
+  ['paintRange.lit.always', 'paintRange', 'if (data.lit) (unlit pack)', L, 'map change drops', '        if (data.lit) {\n          shadeTile(', '        if (true) {\n          shadeTile('],
   ['paintRange.south', 'paintRange', 'gy=Math.max(0,y0)', W, 'crossing a window', 'for (let gy=Math.max(0,y0);gy<', 'for (let gy=y0;gy<'],
   ['paintRange.north', 'paintRange', 'gy<Math.min(data.height,y1)', W, 'crossing a window', 'gy<Math.min(data.height,y1);gy++) for (let gx=Math.max(0,x0);', 'gy<y1;gy++) for (let gx=Math.max(0,x0);'],
   ['paintRange.west', 'paintRange', 'gx=Math.max(0,x0)', W, 'crossing a window', 'for (let gx=Math.max(0,x0);gx<Math.min(data.width,x1);gx++) {\n        const slot=gx-cx+(gy-cy)*n, id=data.surfaces', 'for (let gx=x0;gx<Math.min(data.width,x1);gx++) {\n        const slot=gx-cx+(gy-cy)*n, id=data.surfaces'],
@@ -230,12 +234,12 @@ export const PACK_MUTANTS = [
   ['pack.light.none', 'packGround', 'if (todo.size)', GEN, 'encoded once', '    if (todo.size) {', '    {'],
   ['pack.light.codec', 'packGround', 'result.status !== 0 (light)', GEN, 'no RSW', "      if (result.status !== 0) throw Error(`Pillow light conversion failed: ${result.error?.message ?? result.stderr}`);\n", ''],
   ['pack.light.glue', 'packGround', 'light pictures go to the light glue (statement)', GEN, 'starts the light glue', "'convert-odin-ground-light.py')],", "'convert-odin-ground-textures.py')],"],
-  ['pack.light.rsw', 'packGround', 'the map\'s own RSW (statement)', GEN, 'M71 packed RSW', 'rsw: parseWorldLight(checked(rsw).bytes) };', 'rsw: parseWorldLight(checked(groundRows[0].rsw).bytes) };'],
+  ['pack.light.rsw', 'packGround', 'the map\'s own RSW (statement)', GEN, 'M71 packed RSW', 'const rswLight = parseWorldLight(checked(rsw).bytes);', 'const rswLight = parseWorldLight(checked(groundRows[0].rsw).bytes);'],
   ['pack.layout.limit', 'packGround', 'bytes.length > 8 MiB', GEN, 'past 8 MiB', "    if (bytes.length > 8 * 2 ** 20) throw Error(`Layout exceeds 8MiB: ${map}`);\n", ''],
   ['pack.note', 'packGround', 'sourceMap !== map ? note', GEN, 'keeps its map rules', "...(sourceMap !== map ? { note:", '...(sourceMap === map ? { note:'],
   ['pack.count.textures', 'packGround', "path.includes('/textures/')", GEN, 'one bake and one set', "textureFileCount: files.filter((f) => f.path.includes('/textures/')).length,", "textureFileCount: files.filter((f) => f.path.endsWith('.webp')).length,"],
   ['pack.count.light', 'packGround', "path.includes('/light/')", GEN, 'one bake and one set', "lightFileCount: files.filter((f) => f.path.includes('/light/')).length,", 'lightFileCount: files.length,'],
-  ['pack.max.light', 'packGround', 'Math.max(maxLightBytes, lightBytes)', GEN, 'one bake and one set', 'maxLightBytes = Math.max(maxLightBytes, lightBytes);', 'maxLightBytes = Math.min(maxLightBytes, lightBytes);'],
+  ['pack.max.light', 'packGround', 'Math.max(maxGlowRgbaBytes, glowRgbaBytes)', GEN, 'one bake and one set', 'maxGlowRgbaBytes = Math.max(maxGlowRgbaBytes, glowRgbaBytes);', 'maxGlowRgbaBytes = Math.min(maxGlowRgbaBytes, glowRgbaBytes);'],
   ['pack.files.sorted', 'packGround', 'files sorted by path', GEN, 'one bake and one set', "const files = [...outputs].sort(([a], [b]) => a.localeCompare(b, 'en'))", 'const files = [...outputs].reverse()'],
   ['pack.inputs.sorted', 'packGround', 'inputs sorted by key', GEN, 'keeps its map rules', "inputs: [...provenance.values()].sort((a, b) => a.key.localeCompare(b.key, 'en'))", 'inputs: [...provenance.values()].reverse()'],
   ['pack.sources.sorted', 'packGround', 'texture sources sorted by name', GEN, 'batches of 64', "sourceSha256: row.sha256, ...convertedHashes.get(row.sha256) })).sort((a, b) => a.logical.localeCompare(b.logical, 'en')),", 'sourceSha256: row.sha256, ...convertedHashes.get(row.sha256) })).reverse(),'],
@@ -246,6 +250,152 @@ export const PACK_MUTANTS = [
   ['glue.length', 'encode', 'len(raw) != width * height * 4', GLUE, 'refuses bytes', 'or height < 1 or len(raw) != width * height * 4:', 'or height < 1:'],
   ['glue.lossless', 'encode', 'decoded bytes != raw', GLUE, 'did not keep bit for bit', '        if decoded.convert("RGBA").tobytes() != raw:\n            raise ValueError("Light picture is not lossless")\n', '        pass\n'],
   ['glue.flag', 'encode', 'lossless=True (statement)', GLUE, 'one lossless WebP', 'lossless=True, quality=75', 'lossless=False, quality=75'],
+];
+
+// G8L-211 Q1b (slope light, texture holes): every decision of what this change wrote, one deleted line and one changed condition each, plus the
+// statements the slope could silently lose. The decisions Q1 already had in the functions it touched are Q1's rows above (anchors moved with them).
+// odin-ground.js, in the page. [id, function, decision, suite, test name pattern, from, to]
+export const SLOPE_WEB_MUTANTS = [
+  ['lightOf.env.clamp', 'lightOf', 'clamp(env)', L, 'lights that clamp', 'env: rsw.diffuse.map((diffuse, i) => unit(1 - (1 - diffuse) * (1 - rsw.ambient[i]))) };', 'env: rsw.diffuse.map((diffuse, i) => 1 - (1 - diffuse) * (1 - rsw.ambient[i])) };'],
+  ['lightOf.env.formula', 'lightOf', 'env = 1-(1-diffuse)(1-ambient) (statement)', L, 'dungeon light', 'unit(1 - (1 - diffuse) * (1 - rsw.ambient[i]))', 'unit(1 - (1 - diffuse) * rsw.ambient[i])'],
+  ['validateLight.weight.optional', 'validateLight', 'value.light.weight!==undefined', L, 'dungeon light', 'if (value.light.weight!==undefined && !lightImage(', 'if (!lightImage('],
+  ['validateLight.weight.deleted', 'validateLight', '!lightImage(weight, width+1, height+1) (line)', SW, 'broken weight picture', "      if (value.light.weight!==undefined && !lightImage(value.light.weight,value.width+1,value.height+1)) throw Error('GROUND_LIGHT_IMAGE');\n", ''],
+  ['validateLight.weight.width', 'validateLight', 'weight width = width+1', SW, 'broken weight picture', 'lightImage(value.light.weight,value.width+1,value.height+1)', 'lightImage(value.light.weight,value.width,value.height+1)'],
+  ['validateLight.weight.height', 'validateLight', 'weight height = height+1', SW, 'broken weight picture', 'lightImage(value.light.weight,value.width+1,value.height+1)', 'lightImage(value.light.weight,value.width+1,value.height)'],
+  ['validateLight.alpha.deleted', 'validateLight', 'every texture alpha is absent or true (line)', SW, 'broken weight picture', "      if (!value.textures.every(t=>t.alpha===undefined || t.alpha===true)) throw Error('GROUND_LIGHT_TEXTURE');\n", ''],
+  ['validateLight.alpha.undefined', 'validateLight', 't.alpha===undefined', L, 'dungeon light', 't=>t.alpha===undefined || t.alpha===true', 't=>t.alpha===true'],
+  ['validateLight.alpha.true', 'validateLight', 't.alpha===true', SW, 'texture with holes', 't=>t.alpha===undefined || t.alpha===true', 't=>t.alpha===undefined'],
+  ['loadLight.weight.optional', 'loadLight', 'value.light.weight===undefined', L, 'dungeon light', 'const steps=value.light.weight===undefined?null:await pixels(', 'const steps=await pixels('],
+  ['loadLight.weight.ignored', 'loadLight', 'the weight picture is read (statement)', SW, 'M71 sloped ground equals Legacy Ground', 'const steps=value.light.weight===undefined?null:await pixels(value.light.weight,signal,current);', 'const steps=null;'],
+  ['loadLight.steps', 'loadLight', 'if (steps) (weightless pack)', L, 'dungeon light', '      if (steps) {\n', '      if (true) {\n'],
+  ['loadLight.steps.never', 'loadLight', 'if (steps) (weights)', SW, 'M71 sloped ground equals Legacy Ground', '      if (steps) {\n', '      if (false) {\n'],
+  ['loadLight.decode.loop', 'loadLight', 'i<weights.length', SW, 'map edge', 'for (let i=0;i<weights.length;i++) weights[i]=', 'for (let i=0;i<weights.length-1;i++) weights[i]='],
+  ['loadLight.decode.bytes', 'loadLight', 'high byte red, low byte green (statement)', SW, 'a flat floor with its weights', 'steps[i*4]*256+steps[i*4+1]-32768', 'steps[i*4+1]*256+steps[i*4]-32768'],
+  ['loadLight.decode.zero', 'loadLight', '- 32768 (statement)', SW, 'a flat floor with its weights', '+steps[i*4+1]-32768)/32767;', '+steps[i*4+1]-32767)/32767;'],
+  ['loadLight.decode.step', 'loadLight', '/ 32767 (statement)', SW, 'M71 sloped ground equals Legacy Ground', '-32768)/32767;', '-32768)/3276.7;'],
+  ['loadLight.decode.flat', 'loadLight', 'flat + (statement)', SW, 'a flat floor with its weights', 'weights[i]=light.flat+(', 'weights[i]=('],
+  ['shadeTile.weights', 'shadeTile', 'if (weights)', SW, 'M71 sloped ground equals Legacy Ground', '      if (weights) { const sw=', '      if (false) { const sw='],
+  ['shadeTile.corner.row', 'shadeTile', 'corner rows are width+1 long', SW, 'M71 sloped ground equals Legacy Ground', 'const sw=gx+gy*(width+1);', 'const sw=gx+gy*width;'],
+  ['shadeTile.corner.east', 'shadeTile', 'w10 = sw+1', SW, 'M71 sloped ground equals Legacy Ground', 'w10=weights[sw+1];', 'w10=weights[sw];'],
+  ['shadeTile.corner.north', 'shadeTile', 'w01 = sw+width+1', SW, 'M71 sloped ground equals Legacy Ground', 'w01=weights[sw+width+1];', 'w01=weights[sw+width];'],
+  ['shadeTile.corner.northeast', 'shadeTile', 'w11 = sw+width+2', SW, 'M71 sloped ground equals Legacy Ground', 'w11=weights[sw+width+2];', 'w11=weights[sw+width+1];'],
+  ['shadeTile.triangle', 'shadeTile', 's>=t (which triangle)', SW, 'M71 sloped ground equals Legacy Ground', 'const weight=s>=t ? ', 'const weight=s<=t ? '],
+  ['shadeTile.triangle.south', 'shadeTile', '(w10-w00) x s', SW, 'M71 sloped ground equals Legacy Ground', 'w00+(w10-w00)*s+(w11-w10)*t', 'w00+(w11-w00)*s+(w11-w10)*t'],
+  ['shadeTile.triangle.east', 'shadeTile', '(w11-w10) x t', SW, 'M71 sloped ground equals Legacy Ground', 'w00+(w10-w00)*s+(w11-w10)*t', 'w00+(w10-w00)*s+(w11-w00)*t'],
+  ['shadeTile.triangle.north', 'shadeTile', '(w11-w01) x s', SW, 'M71 sloped ground equals Legacy Ground', 'w00+(w11-w01)*s+(w01-w00)*t', 'w00+(w11-w00)*s+(w01-w00)*t'],
+  ['shadeTile.triangle.west', 'shadeTile', '(w01-w00) x t', SW, 'M71 sloped ground equals Legacy Ground', 'w00+(w11-w01)*s+(w01-w00)*t', 'w00+(w11-w01)*s+(w11-w00)*t'],
+  ['shadeTile.weight.used', 'shadeTile', 'weight x diffuse (statement)', SW, 'M71 sloped ground equals Legacy Ground', 'unit(weight*diffuse[c]+ambient[c])', 'unit(flat*diffuse[c]+ambient[c])'],
+  ['paintRange.alpha', 'paintRange', 'textures[tile].alpha (holed texture)', SW, 'texture with holes', '          if (data.textures[tile[0]].alpha) {\n', '          if (false) {\n'],
+  ['paintRange.alpha.always', 'paintRange', 'textures[tile].alpha (opaque texture)', L, 'per-frame cost', '          if (data.textures[tile[0]].alpha) {\n', '          if (true) {\n'],
+  ['paintRange.alpha.clip', 'paintRange', 'clip to the tile (statement)', SW, 'texture with holes', 'cacheCtx.save();cacheCtx.beginPath();cacheCtx.rect((gx-cx)*side,(cy+n-1-gy)*side,side,side);cacheCtx.clip();', 'cacheCtx.save();'],
+  ['paintRange.alpha.mask', 'paintRange', 'destination-in (statement)', SW, 'texture with holes', "cacheCtx.globalCompositeOperation='destination-in';paint(", 'paint('],
+  ['paintRange.alpha.restore', 'paintRange', 'restore (statement)', SW, 'texture with holes', 'paint(cacheCtx,tile,(gx-cx)*side,(cy+n-1-gy)*side,side);cacheCtx.restore();', 'paint(cacheCtx,tile,(gx-cx)*side,(cy+n-1-gy)*side,side);'],
+  ['state.lightBytes.weights', 'state', '+ the weights (statement)', SW, 'a flat floor with its weights', '+(data.lit.weights?.byteLength??0):0,', '+0:0,'],
+  ['state.lightBytes.weights.bytes', 'state', 'weights in bytes', SW, 'a flat floor with its weights', 'data.lit.weights?.byteLength??0', 'data.lit.weights?.length??0'],
+  ['state.lightBytes.weights.chain', 'state', 'weights?. (weightless pack)', SW, 'per-frame cost', 'data.lit.weights?.byteLength??0', 'data.lit.weights.byteLength??0'],
+  ['state.lightBytes.weights.none', 'state', '?? 0 (weightless pack)', L, 'light is read once', 'data.lit.weights?.byteLength??0', 'data.lit.weights?.byteLength??1'],
+  // R2 (review MAJOR-3, RW.weight.truthy): a falsy weight that is there must be refused with the layout, before anything is fetched.
+  ['validateLight.weight.truthy', 'validateLight', 'value.light.weight!==undefined (a falsy weight)', SW, 'broken weight picture', 'if (value.light.weight!==undefined && !lightImage(value.light.weight', 'if (value.light.weight && !lightImage(value.light.weight'],
+];
+// The generator, its library and the texture glue. [id, function, decision, target, test name pattern, from, to, suite]
+const TG = 'slope';
+export const SLOPE_PACK_MUTANTS = [
+  ['dir.sign', 'lightDirection', 'negated (statement)', LIB, 'M71 light direction', 'return [-f(f(Math.sin(y)) * Math.sin(x)), -f(Math.cos(x)),', 'return [f(f(Math.sin(y)) * Math.sin(x)), -f(Math.cos(x)),', TG],
+  ['dir.y.float32', 'lightDirection', 'y kept as Float32 (statement)', LIB, 'M71 light direction', ' -f(Math.cos(x)), ', ' -Math.cos(x), ', TG],
+  ['dir.axes', 'lightDirection', 'x from sin(longitude) (statement)', LIB, 'M71 light direction', 'f(f(Math.sin(y)) * Math.sin(x))', 'f(f(Math.cos(y)) * Math.sin(x))', TG],
+  ['dir.x.float32', 'lightDirection', 'sin(longitude) kept as Float32 (statement)', LIB, 'M71 light direction', '-f(f(Math.sin(y)) * Math.sin(x))', '-f(Math.sin(y) * Math.sin(x))', TG],
+  ['normal.second', 'calcNormal', 'second triangle c d a (statement)', LIB, 'M71 packed weights', 'for (const [p, q, r] of [[c, b, a], [a, d, c]]) {', 'for (const [p, q, r] of [[c, b, a]]) {', TG],
+  ['normal.order', 'calcNormal', 'triangle a b c winding (statement)', LIB, 'M71 packed weights', 'for (const [p, q, r] of [[c, b, a], [a, d, c]]) {', 'for (const [p, q, r] of [[a, b, c], [a, d, c]]) {', TG],
+  ['weight.hole', 'bakeGroundWeight', 'surface < 0 (line)', LIB, 'holes and edges', '    if (surfaces[x + y * width] < 0) continue;\n', '', TG],
+  ['weight.hole.edge', 'bakeGroundWeight', 'surface < 0 (tile 0)', LIB, 'M71 packed weights', 'if (surfaces[x + y * width] < 0) continue;', 'if (surfaces[x + y * width] <= 0) continue;', TG],
+  ['weight.rows', 'bakeGroundWeight', 'y < height (normals)', LIB, 'M71 packed weights', 'for (let y = 0; y < height; y += 1) for (let x = 0; x < width; x += 1) {\n    if (surfaces', 'for (let y = 0; y < height - 1; y += 1) for (let x = 0; x < width; x += 1) {\n    if (surfaces', TG],
+  ['weight.columns', 'bakeGroundWeight', 'x < width (normals)', LIB, 'M71 packed weights', 'x < width; x += 1) {\n    if (surfaces', 'x < width - 1; x += 1) {\n    if (surfaces', TG],
+  ['weight.finite.deleted', 'bakeGroundWeight', 'heights finite (line)', LIB, 'refuses a top surface whose height', "    requireValid(h.every(Number.isFinite), 'GND top heights must be finite');\n", '', TG],
+  ['weight.finite.every', 'bakeGroundWeight', 'every height finite', LIB, 'refuses a top surface whose height', 'requireValid(h.every(Number.isFinite),', 'requireValid(h.some(Number.isFinite),', TG],
+  ['weight.scale', 'bakeGroundWeight', 'height / 5 (statement)', LIB, 'M71 packed weights', 'f(bytes.readFloatLE(at + k * 4) / 5)', 'f(bytes.readFloatLE(at + k * 4) / 4)', TG],
+  ['weight.corner.order', 'bakeGroundWeight', 'file corners [2] north-west, [3] north-east (statement)', LIB, 'M71 packed weights', '[(x + 1) * 2, h[3], (y + 1) * 2], [x * 2, h[2], (y + 1) * 2]', '[(x + 1) * 2, h[2], (y + 1) * 2], [x * 2, h[3], (y + 1) * 2]', TG],
+  ['weight.cy', 'bakeGroundWeight', 'cy <= height', LIB, 'M71 packed weights', 'for (let cy = 0; cy <= height; cy += 1)', 'for (let cy = 0; cy < height; cy += 1)', TG],
+  ['weight.cx', 'bakeGroundWeight', 'cx <= width', LIB, 'M71 packed weights', 'for (let cx = 0; cx <= width; cx += 1)', 'for (let cx = 0; cx < width; cx += 1)', TG],
+  ['weight.index.low', 'bakeGroundWeight', 'i < 0', LIB, 'M71 packed weights', 'if (i < 0 || i >= count) continue;', 'if (i >= count) continue;', TG],
+  ['weight.index.low.edge', 'bakeGroundWeight', 'i < 0 (index 0)', LIB, 'M71 packed weights', 'if (i < 0 || i >= count) continue;', 'if (i <= 0 || i >= count) continue;', TG],
+  ['weight.index.high', 'bakeGroundWeight', 'i >= count', LIB, 'M71 packed weights', 'if (i < 0 || i >= count) continue;', 'if (i < 0) continue;', TG],
+  ['weight.index.high.edge', 'bakeGroundWeight', 'i >= count (index count)', LIB, 'M71 packed weights', 'if (i < 0 || i >= count) continue;', 'if (i < 0 || i > count) continue;', TG],
+  ['weight.index.line', 'bakeGroundWeight', 'index on the grid (line)', LIB, 'M71 packed weights', '      if (i < 0 || i >= count) continue;\n', '', TG],
+  ['weight.normalize', 'bakeGroundWeight', 'dist > 0 (corner)', LIB, 'no top surface touches', 'if (dist > 0) { const len = 1 / Math.sqrt(dist); x *= len;', 'if (dist >= 0) { const len = 1 / Math.sqrt(dist); x *= len;', TG],
+  ['weight.normalize.deleted', 'bakeGroundWeight', 'dist > 0 (corner, guard removed)', LIB, 'no top surface touches', 'if (dist > 0) { const len = 1 / Math.sqrt(dist); x *= len; y *= len; z *= len; }', '{ const len = 1 / Math.sqrt(dist); x *= len; y *= len; z *= len; }', TG],
+  ['weight.clamp', 'bakeGroundWeight', 'max(dot, 0)', LIB, 'M71 packed weights', 'const weight = Math.max(f(x) * direction[0] + f(y) * direction[1] + f(z) * direction[2], 0);', 'const weight = f(x) * direction[0] + f(y) * direction[1] + f(z) * direction[2];', TG],
+  ['weight.flat.clamp', 'bakeGroundWeight', 'flat max(cos, 0)', LIB, 'M71 packed weights', 'flat = Math.max(Math.cos(rsw.latitude * Math.PI / 180), 0);', 'flat = Math.cos(rsw.latitude * Math.PI / 180);', TG],
+  ['weight.round', 'bakeGroundWeight', 'round to the nearest step (statement)', LIB, 'M71 packed weights', 'WEIGHT_ZERO + Math.round((weight - flat) * WEIGHT_STEP)', 'WEIGHT_ZERO + Math.floor((weight - flat) * WEIGHT_STEP)', TG],
+  ['image.high', 'weightImage', 'high byte >> 8 (statement)', LIB, 'weight picture: corners', 'rgba[i * 4] = codes[i] >> 8;', 'rgba[i * 4] = codes[i] >> 7;', TG],
+  ['image.low', 'weightImage', 'low byte & 255 (statement)', LIB, 'weight picture: corners', 'rgba[i * 4 + 1] = codes[i] & 255;', 'rgba[i * 4 + 1] = codes[i] & 127;', TG],
+  ['image.blue', 'weightImage', 'blue 0 (statement)', LIB, 'weight picture: corners', ' rgba[i * 4 + 2] = 0; }', ' }', TG],
+  ['image.opaque', 'weightImage', 'opaque (statement)', LIB, 'weight picture: corners', 'const rgba = Buffer.alloc(width * height * 4, 255);', 'const rgba = Buffer.alloc(width * height * 4, 254);', TG],
+  ['image.loop', 'weightImage', 'i < codes.length', LIB, 'weight picture: corners', 'for (let i = 0; i < codes.length; i += 1) { rgba[i * 4]', 'for (let i = 0; i < codes.length - 1; i += 1) { rgba[i * 4]', TG],
+  ['pack.alpha', 'packGround', 'image.alpha ? { alpha: true }', GEN, 'texture with holes is marked', '...(image.alpha ? { alpha: true } : {})', '...({})', TG],
+  ['pack.alpha.always', 'packGround', 'image.alpha ? (opaque carries no mark)', GEN, 'texture with holes is marked', '...(image.alpha ? { alpha: true } : {})', '...({ alpha: image.alpha })', TG],
+  ['pack.weight', 'packGround', 'the weight picture packed (statement)', GEN, 'fourth light picture', ', weight: weightImage(bakeGroundWeight(groundBytes, ground, rswLight)) };', ' };', TG],
+  ['pack.weight.light', 'packGround', "the map's own light for its weights (statement)", GEN, 'fourth light picture', 'bakeGroundWeight(groundBytes, ground, rswLight)', 'bakeGroundWeight(groundBytes, ground, { longitude: 45, latitude: 45 })', TG],
+  ['pack.weight.record', 'packGround', 'the weight path in the record (statement)', GEN, 'fourth light picture', ', layout.light.color.path, layout.light.weight.path] });', ', layout.light.color.path] });', TG],
+  ['pack.glow.bytes', 'packGround', 'glowRgbaBytes = glow RGBA (statement)', GEN, 'fourth light picture', 'const glowRgbaBytes = layout.light.glow.width * layout.light.glow.height * 4;', 'const glowRgbaBytes = layout.light.glow.width * layout.light.glow.height * 3;', TG],
+  ['tglue.partial.deleted', 'main', 'partial alpha refused (line)', TGLUE, 'texture glue reports', '            if any(alpha[1:255]):\n                raise ValueError("Texture has partial alpha")\n', '', TG],
+  ['tglue.partial.low', 'main', 'alpha[1:255] (alpha 1)', TGLUE, 'texture glue reports', 'if any(alpha[1:255]):', 'if any(alpha[2:255]):', TG],
+  ['tglue.partial.high', 'main', 'alpha[1:255] (alpha 254)', TGLUE, 'texture glue reports', 'if any(alpha[1:255]):', 'if any(alpha[1:254]):', TG],
+  ['tglue.flag', 'main', 'alpha[0] > 0', TGLUE, 'texture glue reports', '"alpha": alpha[0] > 0,', '"alpha": alpha[0] >= 0,', TG],
+  ['tglue.flag.deleted', 'main', 'alpha reported (statement)', TGLUE, 'texture glue reports', ' "alpha": alpha[0] > 0,', '', TG],
+  ['tglue.hash', 'main', 'sha256(raw) != job sha256 (line)', TGLUE, 'texture glue keeps its checks', '        if hashlib.sha256(raw).hexdigest() != job["sha256"]:\n            raise ValueError("Texture changed after MANIFEST verification")\n', '', TG],
+  ['tglue.width.max', 'main', 'width > 1024', TGLUE, 'texture glue keeps its checks', 'or original.width > 1024 or', 'or original.width > 1025 or', TG],
+  ['tglue.height.max', 'main', 'height > 1024', TGLUE, 'texture glue keeps its checks', 'or original.height > 1024:', 'or original.height > 1025:', TG],
+  ['tglue.width.edge', 'main', 'width > 1024 (1024 itself)', TGLUE, 'texture glue keeps its checks', 'or original.width > 1024 or', 'or original.width >= 1024 or', TG],
+  ['tglue.height.edge', 'main', 'height > 1024 (1024 itself)', TGLUE, 'texture glue keeps its checks', 'or original.height > 1024:', 'or original.height >= 1024:', TG],
+  ['tglue.size.deleted', 'main', 'size budget (line)', TGLUE, 'texture glue keeps its checks', '            if original.width < 1 or original.height < 1 or original.width > 1024 or original.height > 1024:\n                raise ValueError("Texture exceeds 1024x1024 decode budget")\n', '', TG],
+  // R2 (review MAJOR-2, R.glue.flag.gt1): one transparent pixel is a hole.
+  ['tglue.flag.gt1', 'main', 'alpha[0] > 0 (one pixel)', TGLUE, 'texture glue reports a texture with one hole', '"alpha": alpha[0] > 0,', '"alpha": alpha[0] > 1,', TG],
+  // R2 (review MAJOR-1): Legacy's magenta removal, Utils/Texture.js:156-176, when the generator says the name loads as an image.
+  ['tglue.magenta.rule.deleted', 'main', 'the job says a magenta rule (line)', TGLUE, 'texture glue takes the magenta out', '            if not isinstance(magenta, bool):\n                raise ValueError("Texture job without its magenta rule")\n', '', TG],
+  ['tglue.magenta.rule.bool', 'main', 'isinstance(magenta, bool)', TGLUE, 'texture glue takes the magenta out', 'if not isinstance(magenta, bool):', 'if not isinstance(magenta, int):', TG],
+  ['tglue.magenta.never', 'main', 'if magenta (removed)', TGLUE, 'texture glue takes the magenta out', '            if magenta:\n', '            if False:\n', TG],
+  ['tglue.magenta.always', 'main', 'if magenta (kept)', TGLUE, 'texture glue takes the magenta out', '            if magenta:\n', '            if True:\n', TG],
+  ['tglue.magenta.red.edge', 'main', 'r > 230 (230 itself)', TGLUE, 'texture glue takes the magenta out', 'red.point(lambda v: 255 if v > 230 else 0)', 'red.point(lambda v: 255 if v >= 230 else 0)', TG],
+  ['tglue.magenta.red.over', 'main', 'r > 230 (231)', TGLUE, 'texture glue takes the magenta out', 'red.point(lambda v: 255 if v > 230 else 0)', 'red.point(lambda v: 255 if v > 231 else 0)', TG],
+  ['tglue.magenta.green.edge', 'main', 'g < 20 (20 itself)', TGLUE, 'texture glue takes the magenta out', 'green.point(lambda v: 255 if v < 20 else 0)', 'green.point(lambda v: 255 if v <= 20 else 0)', TG],
+  ['tglue.magenta.green.under', 'main', 'g < 20 (19)', TGLUE, 'texture glue takes the magenta out', 'green.point(lambda v: 255 if v < 20 else 0)', 'green.point(lambda v: 255 if v < 19 else 0)', TG],
+  ['tglue.magenta.blue.edge', 'main', 'b > 230 (230 itself)', TGLUE, 'texture glue takes the magenta out', 'blue.point(lambda v: 255 if v > 230 else 0)', 'blue.point(lambda v: 255 if v >= 230 else 0)', TG],
+  ['tglue.magenta.blue.over', 'main', 'b > 230 (231)', TGLUE, 'texture glue takes the magenta out', 'blue.point(lambda v: 255 if v > 230 else 0)', 'blue.point(lambda v: 255 if v > 231 else 0)', TG],
+  ['tglue.magenta.and.outer', 'main', '(r and g) and b', TGLUE, 'texture glue takes the magenta out', 'mask = ImageChops.multiply(ImageChops.multiply(', 'mask = ImageChops.add(ImageChops.multiply(', TG],
+  ['tglue.magenta.and.inner', 'main', 'r and g', TGLUE, 'texture glue takes the magenta out', 'ImageChops.multiply(ImageChops.multiply(red', 'ImageChops.multiply(ImageChops.add(red', TG],
+  ['tglue.magenta.paste.deleted', 'main', 'magenta becomes a hole (line)', TGLUE, 'texture glue takes the magenta out', '                image.paste((0, 0, 0, 0), mask=mask)\n', '', TG],
+  ['tglue.magenta.paste.alpha', 'main', 'to 0, 0, 0, 0 (alpha 0)', TGLUE, 'texture glue takes the magenta out', 'image.paste((0, 0, 0, 0), mask=mask)', 'image.paste((0, 0, 0, 255), mask=mask)', TG],
+  ['magenta.ext.jpg', 'legacyRemovesMagenta', "'jpg' is an image", LIB, 'which ground textures lose their magenta', "new Set(['jpg', 'jpeg', 'bmp', 'gif', 'png'])", "new Set(['jpeg', 'bmp', 'gif', 'png'])", TG],
+  ['magenta.ext.jpeg', 'legacyRemovesMagenta', "'jpeg' is an image", LIB, 'which ground textures lose their magenta', "new Set(['jpg', 'jpeg', 'bmp', 'gif', 'png'])", "new Set(['jpg', 'bmp', 'gif', 'png'])", TG],
+  ['magenta.ext.bmp', 'legacyRemovesMagenta', "'bmp' is an image", LIB, 'which ground textures lose their magenta', "new Set(['jpg', 'jpeg', 'bmp', 'gif', 'png'])", "new Set(['jpg', 'jpeg', 'gif', 'png'])", TG],
+  ['magenta.ext.gif', 'legacyRemovesMagenta', "'gif' is an image", LIB, 'which ground textures lose their magenta', "new Set(['jpg', 'jpeg', 'bmp', 'gif', 'png'])", "new Set(['jpg', 'jpeg', 'bmp', 'png'])", TG],
+  ['magenta.ext.png', 'legacyRemovesMagenta', "'png' is an image", LIB, 'which ground textures lose their magenta', "new Set(['jpg', 'jpeg', 'bmp', 'gif', 'png'])", "new Set(['jpg', 'jpeg', 'bmp', 'gif'])", TG],
+  ['magenta.ext.tga', 'legacyRemovesMagenta', "'tga' is not", LIB, 'which ground textures lose their magenta', "new Set(['jpg', 'jpeg', 'bmp', 'gif', 'png'])", "new Set(['jpg', 'jpeg', 'bmp', 'gif', 'png', 'tga'])", TG],
+  ['magenta.latin1', 'legacyRemovesMagenta', 'name read byte for byte (latin1, not utf8)', LIB, 'texture name is read byte for byte', ".toString('latin1').trim();", ".toString('utf8').trim();", TG],
+  ['magenta.trim','legacyRemovesMagenta', 'name trimmed (FileManager.js:388)', LIB, 'which ground textures lose their magenta', ".toString('latin1').trim();", ".toString('latin1');", TG],
+  ['magenta.slice', 'legacyRemovesMagenta', "the match's first character dropped", LIB, 'which ground textures lose their magenta', '.match(/.[^.]+$/)[0].slice(1)', '.match(/.[^.]+$/)[0].slice(0)', TG],
+  ['magenta.regex', 'legacyRemovesMagenta', 'regex: any character then no dot to the end', LIB, 'which ground textures lose their magenta', '.match(/.[^.]+$/)', '.match(/\\.[^.]+$/)', TG],
+  ['pack.magenta.name', 'packGround', "each texture's own rule (statement)", GEN, 'each texture job says', 'magenta: legacyRemovesMagenta(key) }', 'magenta: true }', TG],
+  ['pack.magenta.job', 'packGround', 'the rule goes to the glue (statement)', GEN, 'each texture job says', '({ file, sha256: row.sha256, magenta })', '({ file, sha256: row.sha256 })', TG],
+  ['pack.magenta.conflict.deleted', 'packGround', 'one file loaded two ways refused (line)', GEN, 'each texture job says', "    if (seen && seen.magenta !== source.magenta) throw Error(`Texture loaded both with and without Legacy's magenta removal: ${source.row.logical}`);\n", '', TG],
+  ['pack.magenta.conflict.same', 'packGround', 'seen.magenta !== source.magenta', GEN, 'each texture job says', 'if (seen && seen.magenta !== source.magenta)', 'if (seen && seen.magenta === source.magenta)', TG],
+  ['pack.magenta.conflict.seen', 'packGround', 'seen (first name of a file)', GEN, 'each texture job says', 'if (seen && seen.magenta !== source.magenta)', 'if (seen.magenta !== source.magenta)', TG],
+  ['pack.magenta.unique', 'packGround', 'each file once (statement)', GEN, 'each texture job says', '    bySha.set(source.row.sha256, source);\n', '', TG],
+  // R2 (review MINOR-1): the surfaces start past the texture table, its count times its name length.
+  ['weight.header.length', 'bakeGroundWeight', 'texture table: x name length', LIB, 'several textures and a name length', 'bytes.readUInt32LE(18) * bytes.readUInt32LE(22), lightmaps = ', 'bytes.readUInt32LE(18) * 80, lightmaps = ', TG],
+  ['weight.header.count', 'bakeGroundWeight', 'texture table: count x', LIB, 'several textures and a name length', '26 + bytes.readUInt32LE(18) * bytes.readUInt32LE(22), lightmaps = ', '26 + bytes.readUInt32LE(22), lightmaps = ', TG],
+  ['light.header.length', 'bakeGroundLight', 'texture table: x name length', LIB, 'several textures and a name length', 'bytes.readUInt32LE(18) * bytes.readUInt32LE(22), count = ', 'bytes.readUInt32LE(18) * 80, count = ', TG],
+  ['light.header.count', 'bakeGroundLight', 'texture table: count x', LIB, 'several textures and a name length', '26 + bytes.readUInt32LE(18) * bytes.readUInt32LE(22), count = ', '26 + bytes.readUInt32LE(22), count = ', TG],
+];
+// Decisions no input can tell from their mutant (lesson M70); each is run against its whole test file (evidence log), with the reason.
+// Fields: id, function, decision, target, suite key, from, to, why.
+export const SLOPE_EQUIVALENT = [
+  ['normal.triangle.guard', 'calcNormal', 'dist > 0 (each triangle)', LIB, 'slope', 'if (dist > 0) { const len = 1 / Math.sqrt(dist); x += x3 * len;', 'if (dist >= 0) { const len = 1 / Math.sqrt(dist); x += x3 * len;', "A top surface's corners sit 2 apart on x and z (Loaders/Ground.js:357-368): each triangle's cross product has y = -4 whatever the heights, so dist >= 16; heights that are not finite are refused before (bakeGroundWeight)."],
+  ['normal.triangle.guard.deleted', 'calcNormal', 'dist > 0 (each triangle, guard removed)', LIB, 'slope', 'if (dist > 0) { const len = 1 / Math.sqrt(dist); x += x3 * len; y += y3 * len; z += z3 * len; }', '{ const len = 1 / Math.sqrt(dist); x += x3 * len; y += y3 * len; z += z3 * len; }', 'As normal.triangle.guard: dist is never 0 for a surface on the grid with finite heights.'],
+  ['normal.sum.guard', 'calcNormal', 'dist > 0 (the sum)', LIB, 'slope', 'if (dist > 0) { const len = 1 / Math.sqrt(dist); out[at] = x * len;', 'if (dist >= 0) { const len = 1 / Math.sqrt(dist); out[at] = x * len;', 'Both unit triangle normals have y = -4 / length < 0, so their sum has y < 0 and dist > 0.'],
+  ['normal.sum.guard.deleted', 'calcNormal', 'dist > 0 (the sum, guard removed)', LIB, 'slope', 'if (dist > 0) { const len = 1 / Math.sqrt(dist); out[at] = x * len; out[at + 1] = y * len; out[at + 2] = z * len; }', '{ const len = 1 / Math.sqrt(dist); out[at] = x * len; out[at + 1] = y * len; out[at + 2] = z * len; }', 'As normal.sum.guard: the sum of two unit normals with y < 0 is never the zero vector, so the guard never skips (probe: 3300 inputs, no difference).'],
+  ['tglue.width.min', 'main', 'width < 1', TGLUE, 'slope', 'if original.width < 1 or original.height < 1 or', 'if original.height < 1 or', "Pillow opens no image of width 0: its decoders refuse a zero size before the glue reads one (the evidence log feeds PNG, BMP and TGA headers with width 0)."],
+  ['tglue.height.min', 'main', 'height < 1', TGLUE, 'slope', 'if original.width < 1 or original.height < 1 or', 'if original.width < 1 or', 'As tglue.width.min, for height 0: Pillow refuses a PNG, BMP or TGA header of height 0 before the glue reads its size (probe: 42 inputs, no difference).'],
 ];
 
 const watchdog = `setInterval(() => { if (process.memoryUsage().rss > 2 * 2 ** 30) { process.stderr.write('MEMHOG\\n'); process.exit(97); } }, 500).unref();`;
@@ -261,22 +411,24 @@ function preload(mutant) {
       return {...result, source: source.replace(from, () => ${JSON.stringify(mutant.to)})};
     }});`;
 }
-export const rowOf = ([id, fn, decision, target, pattern, from, to], web) => ({ id, fn, decision, pattern, from, to,
-  target: web ? GROUND : target, suite: web ? SUITES[target] : SUITES.pack });
+// A generator row may name its test file as an eighth field (SLOPE_PACK_MUTANTS: 'slope'); the Q1 rows are all aimed at test-odin-ground-light.mjs.
+export const rowOf = ([id, fn, decision, target, pattern, from, to, suite], web) => ({ id, fn, decision, pattern, from, to,
+  target: web ? GROUND : target, suite: web ? SUITES[target] : SUITES[suite ?? 'pack'] });
 
 // One mutant (or a control: null, or a row with control: true and no change) against the one test that should notice it. Resolves { id, verdict, code, ms, output }:
 // CONTROL-GREEN / CONTROL-RED / KILLED / SURVIVED / TIMEOUT / MEMHOG / INVALID (anchor drift, load error, a crash that is not an assertion).
 export function runMutant(mutant, { suite = mutant?.suite, pattern = mutant?.pattern, timeoutMs = 150000 } = {}) {
   const env = { ...process.env, NODE_OPTIONS: '--max-old-space-size=1024' };
-  delete env.NODE_TEST_CONTEXT; delete env.ODIN_GROUND_MUTANT; delete env.ODIN_GROUND_LIGHT_GLUE;
+  delete env.NODE_TEST_CONTEXT; delete env.ODIN_GROUND_MUTANT;
+  for (const name of Object.values(GLUES)) delete env[name];
   let temporary = null;
   if (mutant?.target === GROUND) env.ODIN_GROUND_MUTANT = JSON.stringify({ name: mutant.id, file: GROUND, from: mutant.from, to: mutant.to });
-  if (mutant?.target === GLUE) {
-    const source = readFileSync(join(ROOT, GLUE), 'utf8').replaceAll('\r\n', '\n');
+  if (GLUES[mutant?.target]) {
+    const source = readFileSync(join(ROOT, mutant.target), 'utf8').replaceAll('\r\n', '\n');
     if (source.split(mutant.from).length !== 2) return Promise.resolve({ id: mutant.id, verdict: 'INVALID', code: null, ms: 0, output: `MUTANT_ANCHOR ${mutant.id}` });
     temporary = mkdtempSync(join(tmpdir(), 'odin-ground-glue-'));
-    env.ODIN_GROUND_LIGHT_GLUE = join(temporary, 'convert-odin-ground-light.py');
-    writeFileSync(env.ODIN_GROUND_LIGHT_GLUE, source.replace(mutant.from, () => mutant.to));
+    env[GLUES[mutant.target]] = join(temporary, mutant.target.split('/').pop());
+    writeFileSync(env[GLUES[mutant.target]], source.replace(mutant.from, () => mutant.to));
   }
   const started = Date.now();
   return new Promise((resolve) => {

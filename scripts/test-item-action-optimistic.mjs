@@ -63,7 +63,7 @@ function createHarness(app, { seed = 7 } = {}) {
     var $ = () => ({ textContent: '' });
     var listeners = {};
     var document = { addEventListener: (type, fn) => { listeners[type] = fn; } };
-    var closeCardArtPreview = () => {}, playCombatSound = () => {}, equipSoundKey = () => '';
+    var closeCardArtPreview = () => {}, playCombatSound = () => {};
     var openCardMergeDialog = () => {}, setEquipment = () => {};
     var selectedCardIdentity = () => ({ itemKey: '', binId: null, inventoryIndex: null });
     var authoritativePositionOf = () => null, authoritativePositionChanged = () => false;

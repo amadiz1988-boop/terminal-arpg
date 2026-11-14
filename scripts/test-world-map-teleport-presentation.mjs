@@ -91,7 +91,8 @@ test('browser wiring retains authoritative and nonconsumable gates', async () =>
   assert.match(source, /session\.gain\.gain\.value = audible\(\) \? volume\(\) : 0/);
   assert.match(source, /session\.audio\.muted = !audible\(\)/);
   assert.match(source, /if \(!worldMapTravelPresentation\?\.isTransitionActive\(\) &&[\s\S]*?audioPrefs\.musicEnabled/);
-  assert.match(source, /if \(worldMapTravelPresentation\?\.isTransitionActive\(\)\) return;\s*const bgm/);
+  assert.match(source, /function setMusicContext\(context\) \{\s*if \(worldMapTravelPresentation\?\.isTransitionActive\(\)\) return;[^]*?const bgm = \$\('#bgm'\)/,
+    'R4: a transition returns before the BGM element is touched or switched');
   assert.doesNotMatch(source, /playCombatSound\('warp'/);
 });
 

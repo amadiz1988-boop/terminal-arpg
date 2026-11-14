@@ -275,8 +275,8 @@ export const MUTANTS = [
   // odin-eye.js / odin-fx-engine.mjs
   ['eye: sound while closed', EYE, 'if (st.opened && visible() && !st.destroyed) options.playEffect?.(file, tick', 'options.playEffect?.(file, tick'],
   ['eye: sound never withdrawn', EYE, 'options.playEffect?.(file, tick, () => st.opened && visible(), view', 'options.playEffect?.(file, tick, () => true, view'],
-  ['eye: state sound heard from nowhere', EYE, 'view => options.soundCell?.(entity, view) || null)', 'view => null)'],
-  ['eye: state sound cell left undefined', EYE, 'view => options.soundCell?.(entity, view) || null)', 'view => options.soundCell?.(entity, view))'],
+  ['eye: state sound heard from nowhere', EYE, 'view => options.soundCell?.(entity, view) || null, true)', 'view => null, true)'],
+  ['eye: state sound cell left undefined', EYE, 'view => options.soundCell?.(entity, view) || null, true)', 'view => options.soundCell?.(entity, view), true)'],
   ['eye: era fixed', EYE, 'fxEra: () => fx?.era() ?? 0,', 'fxEra: () => 0,'],
   ['engine: era fixed', FX, 'era: () => generation,', 'era: () => 0,'],
 ];

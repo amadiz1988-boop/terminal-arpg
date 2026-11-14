@@ -283,6 +283,7 @@ const browserFiles = [
   "mail-panel.css",
   "mail-panel.mjs",
   "manual-travel-settled.mjs",
+  "map-bgm.generated.js",
   "map-zoom.js",
   "merchant-category-map.json",
   "merchant-contract.mjs",

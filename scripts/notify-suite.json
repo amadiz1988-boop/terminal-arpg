@@ -760,12 +760,42 @@
   [
     "node",
     "--max-old-space-size=2048",
+    "scripts/test-odin-ground-slope.mjs"
+  ],
+  [
+    "node",
+    "--max-old-space-size=2048",
+    "scripts/test-odin-ground-slope-web.mjs"
+  ],
+  [
+    "node",
+    "--max-old-space-size=2048",
+    "scripts/test-odin-ground-slope-mutations.mjs"
+  ],
+  [
+    "node",
+    "--max-old-space-size=2048",
     "scripts/test-g211-odin-g4-ui-browser.mjs"
   ],
   [
     "node",
     "--max-old-space-size=2048",
     "scripts/test-g211-odin-g4-ui-mutants.mjs"
+  ],
+  [
+    "node",
+    "--max-old-space-size=2048",
+    "scripts/test-g211-q4-audio.mjs"
+  ],
+  [
+    "node",
+    "--max-old-space-size=2048",
+    "scripts/test-g211-q4-audio-browser.mjs"
+  ],
+  [
+    "node",
+    "--max-old-space-size=2048",
+    "scripts/test-g211-q4-audio-mutations.mjs"
   ],
   [
     "node",

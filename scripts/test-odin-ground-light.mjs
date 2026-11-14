@@ -201,18 +201,19 @@ test('generator wiring: one bake and one set of content-named light files per so
   const log = [], { record, outputs, layouts } = pack({ codec: identityCodec(log) });
   const lightJobs = log.flat().filter((job) => job.rgba), paths = [...outputs.keys()];
   const lightFiles = paths.filter((path) => path.startsWith('public/ro/client/ground/light/'));
-  // dic_dun02 and syn_a: three pictures each; dic_dun03 borrows and adds none.
-  assert.equal(lightJobs.length, 6); assert.equal(lightFiles.length, 6);
-  assert.equal(record.lightFileCount, 6); assert.equal(record.textureFileCount, 1);
-  assert.equal(record.fileCount, 6 + 1 + 2, 'six light pictures, one texture, two layouts (the borrowed map shares one)');
-  assert.equal(record.maxLightBytes, 12 * 8 * 12 * 8 * 4);
+  // dic_dun02 and syn_a: four pictures each, of which the weights are one file (both floors are flat: every corner is the flat weight);
+  // dic_dun03 borrows and adds none.
+  assert.equal(lightJobs.length, 7); assert.equal(lightFiles.length, 7);
+  assert.equal(record.lightFileCount, 7); assert.equal(record.textureFileCount, 1);
+  assert.equal(record.fileCount, 7 + 1 + 2, 'seven light pictures, one texture, two layouts (the borrowed map shares one)');
+  assert.equal(record.maxGlowRgbaBytes, 12 * 8 * 12 * 8 * 4);
   assert.match(record.source, /lightmaps and tile colors, RSW light/); assert.equal(record.lightCodec.lossless, true);
   for (const path of lightFiles) assert.equal(path, `public/ro/client/ground/light/${sha256(outputs.get(path))}.webp`);
   for (const row of record.maps) {
     const light = layouts[row.map].light;
-    assert.deepEqual(row.light, [light.glow.path, light.shadow.path, light.color.path]);
+    assert.deepEqual(row.light, [light.glow.path, light.shadow.path, light.color.path, light.weight.path]);
     for (const path of row.light) { assert.match(path, /^\/ro\/client\/ground\/light\/[a-f\d]{64}\.webp$/); assert.ok(outputs.has(`public${path}`)); }
-    assert.equal(row.lightBytes, 12 * 8 * 12 * 8 * 4); assert.match(row.rswSha256, /^[a-f\d]{64}$/);
+    assert.equal(row.glowRgbaBytes, 12 * 8 * 12 * 8 * 4); assert.match(row.rswSha256, /^[a-f\d]{64}$/);
     // The transport the page already reads is unchanged: light is one added key.
     assert.deepEqual(Object.keys(layouts[row.map]), ['version', 'width', 'height', 'gatRatio', 'textures', 'tiles', 'surfaces', 'light']);
     assert.equal(layouts[row.map].version, 1);
@@ -226,7 +227,7 @@ test('generator wiring: one bake and one set of content-named light files per so
 test('generator wiring: equal pictures are encoded once, and a different ground gets its own', () => {
   // Same ground bytes under two names: every picture is shared, so the second map sends the codec nothing.
   const log = [], same = pack({ scenes: [litScene(4), litScene(4)], lights: [LIGHT, LIGHT], codec: identityCodec(log) });
-  assert.equal(log.flat().filter((job) => job.rgba).length, 3); assert.equal(same.record.lightFileCount, 3);
+  assert.equal(log.flat().filter((job) => job.rgba).length, 4); assert.equal(same.record.lightFileCount, 4);
   assert.deepEqual(same.layouts.syn_a.light, same.layouts.dic_dun02.light);
   const differ = pack({ scenes: [litScene(4), litScene(5)] });
   assert.notEqual(differ.layouts.syn_a.light.shadow.path, differ.layouts.dic_dun02.light.shadow.path);
@@ -243,7 +244,7 @@ test('generator wiring: the same pixels in another shape are another picture, ea
     assert.notEqual(layouts.syn_a.light[name].path, layouts.dic_dun02.light[name].path, `${name}: two files`);
     assert.deepEqual(picture(layouts.syn_a.light[name]), picture(layouts.dic_dun02.light[name]), `${name}: the same pixels`);
   }
-  assert.equal(log.flat().filter((job) => job.rgba).length, 6); assert.equal(record.lightFileCount, 6);
+  assert.equal(log.flat().filter((job) => job.rgba).length, 8); assert.equal(record.lightFileCount, 8);
 });
 
 test('generator refuses a map with no RSW and a codec that fails, rather than packing a ground without its light', () => {
