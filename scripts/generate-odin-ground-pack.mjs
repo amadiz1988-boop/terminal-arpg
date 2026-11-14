@@ -11,7 +11,7 @@ import { buildWorldMapTeleportCatalog, parseTownMapFlags, parseBlockedWorldMapFl
 import { buildPlayerWorldMapProjection } from '../ops/ro-stack/persistent-agent/player-world-map-projection.mjs';
 import { loadWarpGraph } from '../ops/ro-stack/persistent-agent/map-route.mjs';
 import { parseMapCache } from '../ops/ro-stack/persistent-agent/south-gate-spawn.mjs';
-import { RUNTIME_ROOT, aliasMap, assetKey, bakeGroundLight, compactGround, jsonBytes, lightImages, parseGround, parseManifest, parseWorldLight, readAsset, resolveGroundSource, selectAsset, sha256, verifyAltitude } from './lib/odin-ground-pack.mjs';
+import { RUNTIME_ROOT, aliasMap, assetKey, bakeGroundLight, bakeGroundWeight, compactGround, jsonBytes, legacyRemovesMagenta, lightImages, parseGround, parseManifest, parseWorldLight, readAsset, resolveGroundSource, selectAsset, sha256, verifyAltitude, weightImage } from './lib/odin-ground-pack.mjs';
 
 const repo = resolve(import.meta.dirname, '..');
 const readJson = (file) => JSON.parse(readFileSync(file, 'utf8').replace(/^﻿/, ''));
@@ -95,13 +95,19 @@ export function packGround(options, selection, run = spawnSync) {
   for (const [key, map] of textureUse) {
     const row = selectAsset(byKey, key);
     if (!row) throw Error(`Missing texture in ${map}`);
-    const { file } = checked(row); textureSources.set(key, { row, file });
+    const { file } = checked(row); textureSources.set(key, { row, file, magenta: legacyRemovesMagenta(key) });
   }
-  const unique = [...new Map([...textureSources.values()].map((v) => [v.row.sha256, v])).values()]
-    .sort((a, b) => a.row.sha256.localeCompare(b.row.sha256, 'en'));
+  // One conversion per file: the same bytes under two names must be loaded alike (both blobs or both Targa), or the one file would be two textures.
+  const bySha = new Map();
+  for (const source of textureSources.values()) {
+    const seen = bySha.get(source.row.sha256);
+    if (seen && seen.magenta !== source.magenta) throw Error(`Texture loaded both with and without Legacy's magenta removal: ${source.row.logical}`);
+    bySha.set(source.row.sha256, source);
+  }
+  const unique = [...bySha.values()].sort((a, b) => a.row.sha256.localeCompare(b.row.sha256, 'en'));
   const outputs = new Map(), convertedHashes = new Map(); let pillow = null;
   for (let i = 0; i < unique.length; i += 64) {
-    const jobs = unique.slice(i, i + 64).map(({ row, file }) => ({ file, sha256: row.sha256 }));
+    const jobs = unique.slice(i, i + 64).map(({ row, file, magenta }) => ({ file, sha256: row.sha256, magenta }));
     const result = run(options['--python'], ['-I', join(import.meta.dirname, 'convert-odin-ground-textures.py')],
       { input: JSON.stringify(jobs), encoding: 'utf8', maxBuffer: 64 * 2 ** 20, timeout: 120000, windowsHide: true });
     if (result.status !== 0) throw Error(`Pillow conversion failed: ${result.error?.message ?? result.stderr}`);
@@ -109,12 +115,13 @@ export function packGround(options, selection, run = spawnSync) {
       const image = JSON.parse(line), bytes = Buffer.from(image.data, 'base64'), hash = sha256(bytes);
       const path = `${RUNTIME_ROOT}/textures/${hash}.webp`;
       outputs.set(path, bytes); pillow = image.pillow;
-      convertedHashes.set(image.sourceSha256, { path: path.replace(/^public/, ''), width: image.width, height: image.height });
+      // alpha: the texture has holes, its own or its magenta taken out (the glue refuses partial alpha); the page keeps the light off them (Ground.fs:37-38 discard).
+      convertedHashes.set(image.sourceSha256, { path: path.replace(/^public/, ''), width: image.width, height: image.height, ...(image.alpha ? { alpha: true } : {}) });
     }
     console.error(`textures ${Math.min(i + 64, unique.length)}/${unique.length}`);
   }
   const converted = new Map([...textureSources].map(([key, { row }]) => [key, convertedHashes.get(row.sha256)]));
-  const maps = [], lightHashes = new Map(); let maxLayoutBytes = 0, maxLightBytes = 0;
+  const maps = [], lightHashes = new Map(); let maxLayoutBytes = 0, maxGlowRgbaBytes = 0;
   // A picture is its pixels and its shape: the same bytes in another shape (two maps without coloured light, one 100x200 and one 200x100) are another picture.
   const lightKey = (width, height, hash) => `${width}x${height}:${hash}`;
   // Lossless, and proven so by the codec glue: the page reads these bytes back as numbers, not as a picture.
@@ -140,10 +147,14 @@ export function packGround(options, selection, run = spawnSync) {
     const groundBytes = checked(gnd).bytes, ground = parseGround(groundBytes);
     const layout = compactGround(ground, converted);
     // A borrowed map is its source's GND and RSW again: the same pictures by hash, so the same files and no second encode.
-    layout.light = { ...encodeLight(lightImages(bakeGroundLight(groundBytes, ground), ground.width, ground.height)), rsw: parseWorldLight(checked(rsw).bytes) };
+    const rswLight = parseWorldLight(checked(rsw).bytes);
+    // The slope's light weight per GND corner, from the heights and this map's light direction (the floor is still drawn flat).
+    const images = { ...lightImages(bakeGroundLight(groundBytes, ground), ground.width, ground.height), weight: weightImage(bakeGroundWeight(groundBytes, ground, rswLight)) };
+    layout.light = { ...encodeLight(images), rsw: rswLight };
     console.error(`light ${maps.length + 1}/${groundRows.length}`);
-    const lightBytes = layout.light.glow.width * layout.light.glow.height * 4;
-    maxLightBytes = Math.max(maxLightBytes, lightBytes);
+    // The glow picture's RGBA, the largest light picture (not the page's state().lightBytes, which counts what it keeps as numbers).
+    const glowRgbaBytes = layout.light.glow.width * layout.light.glow.height * 4;
+    maxGlowRgbaBytes = Math.max(maxGlowRgbaBytes, glowRgbaBytes);
     const bytes = jsonBytes(layout), hash = sha256(bytes), path = `${RUNTIME_ROOT}/layouts/${hash}.json`;
     if (bytes.length > 8 * 2 ** 20) throw Error(`Layout exceeds 8MiB: ${map}`);
     outputs.set(path, bytes); maxLayoutBytes = Math.max(maxLayoutBytes, bytes.length);
@@ -151,13 +162,13 @@ export function packGround(options, selection, run = spawnSync) {
       path: path.replace(/^public/, ''), bytes: bytes.length, sha256: hash,
       width: layout.width, height: layout.height, textureCount: layout.textures.length,
       textureRgbaBytes: layout.textures.reduce((n, t) => n + t.width * t.height * 4, 0),
-      gndSha256: gnd.sha256, rswSha256: rsw.sha256, lightBytes,
-      light: [layout.light.glow.path, layout.light.shadow.path, layout.light.color.path] });
+      gndSha256: gnd.sha256, rswSha256: rsw.sha256, glowRgbaBytes,
+      light: [layout.light.glow.path, layout.light.shadow.path, layout.light.color.path, layout.light.weight.path] });
   }
   const files = [...outputs].sort(([a], [b]) => a.localeCompare(b, 'en'))
     .map(([path, bytes]) => ({ path, bytes: bytes.length, sha256: sha256(bytes) }));
   const record = { schema: 'odin-ground-private-assets/1', format: 1,
-    source: 'Licensed client GND top surfaces, their lightmaps and tile colors, RSW light and original textures; payloads excluded from Git. No models or heights.',
+    source: 'Licensed client GND top surfaces, their lightmaps and tile colors, RSW light and original textures, and the GND heights only as light weights baked per corner; payloads excluded from Git. No models; the floor is drawn flat.',
     selection, aliasMap, client: { manifestSha256: sha256(manifestBytes), manifestRows: rowCount },
     codec: { library: 'Pillow', version: pillow, format: 'WebP', quality: 82, method: 4, exact: true },
     lightCodec: { library: 'Pillow', version: pillow, format: 'WebP', lossless: true, quality: 75, method: 4, exact: true, verified: 'decoded bytes equal the input' },
@@ -165,7 +176,7 @@ export function packGround(options, selection, run = spawnSync) {
     fileCount: files.length, totalBytes: files.reduce((n, f) => n + f.bytes, 0),
     textureFileCount: files.filter((f) => f.path.includes('/textures/')).length,
     lightFileCount: files.filter((f) => f.path.includes('/light/')).length,
-    maxLayoutBytes, maxLightBytes, maps, files,
+    maxLayoutBytes, maxGlowRgbaBytes, maps, files,
     textureSources: [...textureSources.values()].map(({ row }) => ({ logical: row.logical,
       sourceSha256: row.sha256, ...convertedHashes.get(row.sha256) })).sort((a, b) => a.logical.localeCompare(b.logical, 'en')),
     inputs: [...provenance.values()].sort((a, b) => a.key.localeCompare(b.key, 'en'))
