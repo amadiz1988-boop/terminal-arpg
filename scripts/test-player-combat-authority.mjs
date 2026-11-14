@@ -95,7 +95,7 @@ function renderer(){
     $:id=>id==='#log'?log:{textContent:''},performance:{now:()=>1},eventNode:(line,at)=>({line,at,dataset:{}}),
     shouldRenderPlayerLog:()=>true,renderEventDelta:()=>{rows.length=0;},playInterfaceEventSound:()=>{},
     requestAnimationFrame:f=>f(),presentCombatEvent:()=>{}};
-  vm.createContext(context);const presentation=nativeLogPresentation(context);for(const name of ['renderNativeCombatDelta','updateNativeLogMap','renderNativeLogFreshness','resetNativeLog'])context[name]=presentation[name];return {rows,context};
+  vm.createContext(context);const presentation=nativeLogPresentation(context);for(const name of ['renderNativeCombatBatch','renderNativeCombatDelta','updateNativeLogMap','renderNativeLogFreshness','resetNativeLog'])context[name]=presentation[name];return {rows,context};
 }
 test('renderer reconnect dedupes opaque IDs; equal-time/equal-damage distinct events remain',()=>{
   const {rows,context}=renderer(),a=project(hit('9007199254740993')),b=project(hit('9007199254740994'));
@@ -117,25 +117,28 @@ test('Chinese combat and historical filters preserve the log history presentatio
 });
 
 
-// Legacy reads no LOG text for a sound (Q4b): the page never asks for an interface sound from a row, fresh or historical.
+// Legacy reads no LOG text for a sound (Q4b); the native log presents (raf) only fresh, untimed rows: fresh=1, historical=0, timed=0.
 test('fresh effects only, historical map/epoch boundaries and foreign character rejection',()=>{
- const {context}=renderer(),drawn=[],effects=[];
+ const {context}=renderer(),drawn=[],presented=[],sounds=[];
  const log={append:r=>drawn.push(r),children:drawn,insertBefore:(row,before)=>drawn.splice(drawn.indexOf(before),0,row),childElementCount:0,scrollHeight:0};
- context.$=()=>log;context.playInterfaceEventSound=l=>effects.push(l);
+ context.$=()=>log;context.presentCombatEvent=(row,line)=>presented.push(line);context.playInterfaceEventSound=l=>sounds.push(l);
  const fresh={...project(hit(10)),occurredAt:new Date().toISOString()};
  context.renderNativeCombatDelta([fresh],true);
- assert.equal(effects.length,0);assert.match(drawn[0].line,/歷史紀錄.*prt_fild05/);
+ assert.equal(presented.length,0);assert.match(drawn[0].line,/歷史紀錄.*prt_fild05/);
  const next={...project(hit(11)),occurredAt:new Date().toISOString()};
- context.renderNativeCombatDelta([next],false);assert.equal(effects.length,0);
+ context.renderNativeCombatDelta([next],false);assert.equal(presented.length,1);assert.equal(presented[0],next.line);
  assert.match(drawn[2].line,/戰鬥紀錄/);
  context.updateNativeLogMap('g8l_hub');assert.match(drawn.at(-1).line,/位置切換：g8l_hub/);
  context.renderNativeCombatDelta([{...project(hit(12)),occurredAt:new Date().toISOString()}],false);
- assert.equal(effects.length,0);assert.match(drawn.at(-2).line,/歷史紀錄.*prt_fild05/);
+ assert.equal(presented.length,1);assert.match(drawn.at(-2).line,/歷史紀錄.*prt_fild05/);
  const before=drawn.length;
  context.renderNativeCombatDelta([{...project(hit(13)),charId:999}],false);assert.equal(drawn.length,before);
  context.nativeLogMap='prt_fild05';
  context.renderNativeCombatDelta([{...project(hit(14)),executionEpoch:'2',occurredAt:new Date().toISOString()}],false);
- assert.match(drawn.at(-2).line,/戰鬥紀錄/);assert.equal(effects.length,0);
+ assert.match(drawn.at(-2).line,/戰鬥紀錄/);assert.equal(presented.length,2);
+ // a timed row is presented by its own hit cues, never by its log row (timed = 0)
+ context.renderNativeCombatBatch([{kind:"event",row:{...project(hit(15)),executionEpoch:"2",occurredAt:new Date().toISOString()},timed:true,historical:false,segments:1}],false);
+ assert.equal(presented.length,2);assert.equal(drawn.at(-1).dataset.combatSegments,"1");assert.equal(sounds.length,0);
 });
 test('UTC crosses into Taipei next day; command local time remains local',()=>{
  const nodes=[];const context={document:{createElement:()=>({append(...children){this.children=children;}})},eventClass:()=>'',localize:l=>l};
