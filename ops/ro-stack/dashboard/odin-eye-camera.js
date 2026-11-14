@@ -31,7 +31,7 @@
   }
   // One frame of the eye, (x, y) this frame's hero. A first frame, a new map or a warp (past 6 cells from the frame before, and past any walk since) is Camera.init on
   // this frame's hero (MapEngine.js:697-698 init takes the entity where it stands at onLoad); anything else is Camera.update.
-  // Legacy's frame order: MapRenderer.js:326 Camera.update runs before :394 EntityManager.render, whose EntityRender.js:120 walkProcess moves
+  // Legacy's frame order: MapRenderer.js:326 Camera.update runs before :393 EntityManager.render, whose EntityRender.js:120 walkProcess moves
   // the entity, so frame N's camera goes toward frame N-1's hero, and frame N's hero is drawn at its lag from that camera.
   function follow(cam, map, x, y, tick, smooth = true) {
     cam.updates++;
