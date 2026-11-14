@@ -67,6 +67,9 @@ export function legacyCamera() {
       Camera.setTarget(target); Camera.init(); Camera.lastTick = tick;
     },
     update(x, y, tick) { target.position[0] = x; target.position[1] = y; Camera.update(tick); },
+    // One whole Legacy frame: MapRenderer.js:326 Camera.update(tick) toward the target as it stands, then :394 EntityManager.render,
+    // whose EntityRender.js:120 walkProcess moves the entity to this frame's (x, y). The camera of frame N follows frame N-1's position.
+    frame(x, y, tick) { Camera.update(tick); target.position[0] = x; target.position[1] = y; },
     get x() { return -Camera.position[0]; },
     get y() { return -Camera.position[1]; },
   };

@@ -273,7 +273,7 @@
       try { own = source.position('self'); } catch { own = null; }
       if (own === null || own === undefined) { heroCell.x = heroLive.playerX; heroCell.y = heroLive.playerY; heroSelf = heroCell; } else heroSelf = own;
     }
-    // Camera.update once a frame of an open eye (MapRenderer.js:326); a closed or closing eye moves no camera. No hero: the next one is stood on (Camera.init).
+    // Camera.update once a frame of an open eye (MapRenderer.js:326), toward the frame before's hero (camera.follow); a closed or closing eye moves no camera. No hero: the next one is stood on (Camera.init).
     function followHero(t) {
       if (!CAMERA) return;
       readHero();
@@ -647,6 +647,7 @@
       writeStored(storage, true); safe(() => options.onIntent?.(true));
       if (st.closeAt !== null) {
         reverseShatter(now(), true);
+        CAMERA?.release(camera); // reopened while closing is a fresh open: its first frame is Camera.init (MapEngine.js:697-698), not a slide
         st.opened = true; st.closeAt = null; win.dataset.odinEye = 'open'; prepare(); syncScene(); schedule();
       } else start(animate);
       paintButton(null);

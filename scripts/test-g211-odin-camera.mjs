@@ -42,14 +42,14 @@ function ticks(interval, msPerCell, start = 5000) {
   return out;
 }
 
-test('Legacy parity: three walking speeds x ticks of 16, 33 and 100 ms, every frame within 1e-6 of Camera.update', () => {
+test('Legacy parity: three walking speeds x ticks of 16, 33 and 100 ms, every frame within 1e-6 of a whole Legacy frame (Camera.update toward the frame before, then walkProcess)', () => {
   const report = [];
   for (const msPerCell of [100, 150, 300]) for (const interval of [16, 33, 100]) {
     const ours = CAMERA.create(), legacy = legacyCamera(), frames = ticks(interval, msPerCell);
     let worst = 0, moved = 0;
     frames.forEach((tick, n) => {
       const [x, y] = walkAt(tick - frames[0], msPerCell);
-      if (n === 0) legacy.init(x, y, tick); else legacy.update(x, y, tick);
+      if (n === 0) legacy.init(x, y, tick); else legacy.frame(x, y, tick);
       CAMERA.follow(ours, 'prt_fild08', x, y, tick);
       worst = Math.max(worst, Math.abs(ours.x - legacy.x), Math.abs(ours.y - legacy.y));
       assert.ok(Math.abs(ours.x - legacy.x) <= 1e-6 && Math.abs(ours.y - legacy.y) <= 1e-6, `${msPerCell}ms/cell ${interval}ms frame ${n}: ours ${ours.x},${ours.y} legacy ${legacy.x},${legacy.y}`);
@@ -68,14 +68,17 @@ test('Legacy parity: uneven ticks, a long frame (lerp capped at 1.0) and smooth 
     const ours = CAMERA.create(), legacy = legacyCamera();
     uneven.forEach((offset, n) => {
       const tick = 7000 + offset, [x, y] = walkAt(offset * 1.7, 150);
-      if (n === 0) legacy.init(x, y, tick, smooth); else legacy.update(x, y, tick);
+      if (n === 0) legacy.init(x, y, tick, smooth); else legacy.frame(x, y, tick);
       CAMERA.follow(ours, 'prt_fild08', x, y, tick, smooth);
       near(ours.x, legacy.x, `smooth=${smooth} frame ${n} x`); near(ours.y, legacy.y, `smooth=${smooth} frame ${n} y`);
     });
   }
   // A frame longer than 1 / 0.006 ms puts the camera on the hero (Camera.js:491 min(..., 1.0)), never past it.
   const cam = CAMERA.create();
+  // Its target is the frame before's hero (101): on it, the hero one cell on.
   CAMERA.follow(cam, 'm', 100, 100, 0); CAMERA.follow(cam, 'm', 101, 100, 16); CAMERA.follow(cam, 'm', 102, 100, 516);
+  assert.equal(cam.x, 101); assert.equal(cam.lagX, 1);
+  CAMERA.follow(cam, 'm', 102, 100, 1016);
   assert.equal(cam.x, 102); assert.equal(cam.lagX, 0);
 });
 
@@ -112,8 +115,10 @@ test('camera rules: a first frame, a new map and a warp stand on the hero (Camer
   CAMERA.snap(raw, 10, 20, 0);
   CAMERA.update(raw, 11, 20, 100, false);
   assert.deepEqual([raw.x, raw.lagX, raw.lastTick], [11, 0, 100], 'smooth off: on the hero');
-  CAMERA.update(raw, 12, 20, 200, true);
+  CAMERA.update(raw, 12, 21, 200, true);
   near(raw.x, Math.fround(11 + 0.6), 'smooth: 0.6 of the way at 100 ms');
+  near(raw.y, Math.fround(20 + 0.6), 'smooth y: 0.6 of the way at 100 ms');
+  assert.deepEqual([raw.lagX, raw.lagY], [12 - raw.x, 21 - raw.y], 'update alone: the lag is its target less the camera');
 });
 
 // ---------- the eye ----------
@@ -178,7 +183,7 @@ function walkEye(h, msPerCell, interval, check) {
     h.hero.x = x; h.hero.y = y;
     h.step(interval);
     assert.equal(h.options.now(), tick);
-    if (n++ === 0) legacy.init(x, y, tick); else legacy.update(x, y, tick);
+    if (n++ === 0) legacy.init(x, y, tick); else legacy.frame(x, y, tick);
     check({ x, y, camX: legacy.x, camY: legacy.y, lagX: x - legacy.x, lagY: y - legacy.y, n });
   }
   return n;
@@ -248,6 +253,110 @@ test('eye: a new live map stands the camera on the hero that same frame', () => 
   h.eye.destroy();
 });
 
+// R1 (PR #639 review F1): Legacy's frame order end to end, the reviewer's four walks (scenarios.mjs S6): 60 cells, a step up every 3,
+// ground scale 35 px a cell, every frame within 0.5 px (and within 1e-6 cells) of Legacy's camera.
+test('Legacy frame order: the camera follows the frame before\'s hero (reviewer S6, 4 paces x frame gaps, <= 0.5 px)', () => {
+  const route = Array.from({ length: 61 }, (_, i) => [150 + i, 180 + Math.floor(i / 3)]);
+  const walk = (elapsed, ms) => {
+    const s = Math.max(0, elapsed) / ms, i = Math.min(Math.floor(s), route.length - 1);
+    if (i >= route.length - 1) return route.at(-1);
+    const k = s - i, [ax, ay] = route[i], [bx, by] = route[i + 1];
+    return [ax + (bx - ax) * k, ay + (by - ay) * k];
+  };
+  for (const [ms, dt] of [[150, 16], [100, 16], [150, 33], [150, 100]]) {
+    const ours = CAMERA.create(), legacy = legacyCamera();
+    let worst = 0, trailed = 0;
+    for (let n = 0, t = 60000; n < Math.ceil((ms * 12 + 1500) / dt); n++, t += dt) {
+      const [x, y] = walk(n * dt, ms);
+      if (n === 0) legacy.init(x, y, t); else legacy.frame(x, y, t);
+      CAMERA.follow(ours, 'm', x, y, t);
+      const px = Math.max(Math.abs(ours.x - legacy.x), Math.abs(ours.y - legacy.y)) * 35;
+      worst = Math.max(worst, px);
+      near(ours.lagX, x - legacy.x, `${ms}/${dt} frame ${n}: lag x is this frame's hero less Legacy's camera`);
+      if (x - legacy.x > 1) trailed++;
+    }
+    assert.ok(worst <= 0.5 && worst <= 35e-6, `${ms}ms/cell @${dt}ms: worst ${worst} px`);
+    assert.ok(trailed > 3, `${ms}/${dt}: Legacy's camera really trails by more than a cell`);
+  }
+});
+
+// R1 F2: a warp is a jump of the hero itself, past 6 cells from the frame before; neither the camera nor an older target is measured.
+test('eye: a warp is measured from the frame before\'s hero, not from the camera or an older target', () => {
+  for (const [name, jump, warp] of [['forward 5.9: 7+ from the camera and from two frames back, a walk', 5.9, false], ['back 6.5: under 6 from the camera, a warp', -6.5, true]]) {
+    const h = eye(), legacy = legacyCamera();
+    h.eye.open(false); h.step(16); legacy.init(100, 100, h.options.now());
+    for (let n = 1; n <= 40; n++) { h.hero.x = 100 + n * 0.16; h.step(16); legacy.frame(h.hero.x, 100, h.options.now()); }
+    const before = h.grounds.at(-1).x;
+    near(before, legacy.x, `${name}: walking with Legacy`);
+    assert.ok(h.hero.x - before > 1.5, `${name}: trailing by more than a cell and a half`);
+    h.hero.x += jump; h.step(16);
+    const camera = h.grounds.at(-1).x;
+    if (warp) {
+      assert.ok(Math.abs(h.hero.x - before) <= 6, `${name}: the camera was within 6 cells`);
+      near(camera, Math.fround(h.hero.x), `${name}: on the hero`, 1e-9);
+    } else {
+      assert.ok(h.hero.x - before > 6 && h.hero.x - (h.hero.x - jump - 0.16) > 6, `${name}: the camera and the hero two frames back were past 6 cells`);
+      legacy.frame(h.hero.x, 100, h.options.now());
+      near(camera, legacy.x, `${name}: Legacy's lerp goes on`);
+      assert.ok(h.hero.x - camera > 6, `${name}: no snap`);
+    }
+    h.eye.destroy();
+  }
+});
+
+// R1 F3: a new live map is Camera.init however near its cell is (MapEngine.js:697-698), not only past the warp distance.
+test('eye: a new live map with the hero 0 or 2 cells from where it was stands the camera on it that frame', () => {
+  for (const step of [0, 2]) {
+    const h = eye();
+    h.eye.open(false); h.step(16);
+    for (let n = 1; n <= 8; n++) { h.hero.x = 100 + n * 0.3; h.step(16); }
+    assert.ok(h.hero.x - h.grounds.at(-1).x > 0.3, 'trailing');
+    h.live.map = 'prt_in'; h.hero.x += step; h.step(16);
+    const g = h.grounds.at(-1);
+    assert.equal(g.map, 'prt_in');
+    near(g.x, Math.fround(h.hero.x), `+${step}: on the hero`, 1e-9); near(g.y, 100, `+${step}: y`, 1e-9);
+    h.hero.x += 0.3; h.step(16);
+    assert.ok(h.hero.x - h.grounds.at(-1).x > 0.29, `+${step}: then it follows again`);
+    h.eye.destroy();
+  }
+});
+
+// R1 F4: sight on a new map (the live map and the hero's identity not yet changed) frees what it showed and puts the camera on the hero.
+test('eye: sight moving to a new map, live map and identity unchanged, stands the camera on the hero the next frame', async () => {
+  let sightMap = 'prt_fild08';
+  const identity = { base: 1 }, other = { base: 20 }, scene = { setActive() {}, draw() {}, presentSkillSight() { return 0; } };
+  const box = {};
+  const sight = { view: () => ({ map: sightMap, selfId: 10, entities: [{ id: 10, x: box.h.hero.x, y: box.h.hero.y, identity }, { id: 20, x: 103, y: 101, identity: other }] }) };
+  const h = box.h = eye({ scene, sight });
+  await settled();
+  h.eye.open(false); h.step(16);
+  assert.ok(h.eye.projectDamage(20, [0, 0, 0]), 'sight read');
+  for (let n = 1; n <= 8; n++) { h.hero.x = 100 + n * 0.3; h.step(16); }
+  assert.ok(h.hero.x - h.grounds.at(-1).x > 0.3, 'trailing');
+  sightMap = 'prt_fild09'; h.hero.x += 0.3; h.step(16);
+  near(h.grounds.at(-1).x, h.hero.x, 'the frame sight moves: released before the world is drawn, no lag', 1e-9);
+  assert.equal(h.live.map, 'prt_fild08', 'the live map has not changed');
+  h.eye.projectDamage(20, [0, 0, 0]); h.hero.x += 0.3; h.step(16);
+  near(h.grounds.at(-1).x, Math.fround(h.hero.x), 'the next frame: on the hero', 1e-9);
+  h.eye.destroy();
+});
+
+// R1 MINOR-3: opened again while closing (any gap, under 1 / 0.006 ms too) is a fresh open: Camera.init, not a slide.
+test('eye: reopened 16 or 48 ms into its closing, the camera stands on the hero', () => {
+  for (const gap of [1, 3]) {
+    const h = eye();
+    h.eye.open(false); h.step(16);
+    for (let n = 1; n <= 8; n++) { h.hero.x = 100 + n * 0.3; h.step(16); }
+    assert.ok(h.hero.x - h.grounds.at(-1).x > 0.3, 'trailing');
+    h.eye.close();
+    for (let n = 0; n < gap; n++) { h.hero.x += 0.3; h.step(16); }
+    assert.equal(h.eye.state().phase, 'closing');
+    h.hero.x += 0.3; h.eye.open(false); h.step(16);
+    near(h.grounds.at(-1).x, Math.fround(h.hero.x), `${gap * 16} ms: on the hero`, 1e-9);
+    h.eye.destroy();
+  }
+});
+
 test('eye: effects follow the camera as the numbers do (FX anchor = the numbers formula / ZM)', async () => {
   const { mountFx, customData, sprite } = await import('./lib/odin-fx-fixture.mjs');
   const runs = [];
@@ -270,11 +379,11 @@ test('eye: effects follow the camera as the numbers do (FX anchor = the numbers 
   }
   const [pinned, followed] = runs, legacy = legacyCamera();
   // The FX fixture's frames: open at +1, the effect's two frames at +17 and +33, then a walk of 0.25 cells per 16 ms.
-  legacy.init(100, 100, 1001); legacy.update(100, 100, 1017); legacy.update(100, 100, 1033);
+  legacy.init(100, 100, 1001); legacy.frame(100, 100, 1017); legacy.frame(100, 100, 1033);
   let moved = 0;
   pinned.forEach(([x, y], n) => {
     const heroX = 100 + (n + 1) * 0.25, heroY = 100 + (n + 1) * 0.15;
-    legacy.update(heroX, heroY, 1033 + 16 * (n + 1));
+    legacy.frame(heroX, heroY, 1033 + 16 * (n + 1));
     near(followed[n][0] - x, (heroX - legacy.x) * CELL, `frame ${n}: the effect moves by the lag, x`, 1e-4);
     near(followed[n][1] - y, -(heroY - legacy.y) * CELL, `frame ${n}: the effect moves by the lag, y`, 1e-4);
     if (Math.abs(followed[n][0] - x) > 0.5 && Math.abs(followed[n][1] - y) > 0.3) moved++;
@@ -344,7 +453,7 @@ for (const tracked of [false, 'missing', 'throws']) test(`eye: with no position 
   h.eye.open(false);
   for (let n = 0; n <= 12; n++) {
     h.live.playerX = 100 + n * 0.25; h.step(16);
-    if (n === 0) legacy.init(h.live.playerX, 100, h.options.now()); else legacy.update(h.live.playerX, 100, h.options.now());
+    if (n === 0) legacy.init(h.live.playerX, 100, h.options.now()); else legacy.frame(h.live.playerX, 100, h.options.now());
     near(h.grounds.at(-1).x, legacy.x, `frame ${n}: ground on the camera`);
   }
   assert.ok(Math.abs(h.grounds.at(-1).x - h.live.playerX) > 0.3, 'trailing');
