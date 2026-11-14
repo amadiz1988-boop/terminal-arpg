@@ -21,7 +21,7 @@ export const INPUTS = ['package-lock.json', SUITE, 'scripts/test-g211-odin-camer
 const C = 'odin-eye-camera.js', E = 'odin-eye.js', D = 'odin-eye-damage.js';
 const UPDATE_TAIL = '    cam.lagX = x - cam.x; cam.lagY = y - cam.y;\n  }\n  // One frame';
 const SMOOTH = 'if (smooth) { cam.x = Math.fround(cam.x + (x - cam.x) * lerp); cam.y = Math.fround(cam.y + (y - cam.y) * lerp); } else { cam.x = Math.fround(x); cam.y = Math.fround(y); }';
-const FOLLOW = 'if (!cam.ready || map !== cam.map || Math.hypot(x - cam.prevX, y - cam.prevY) > WARP) { cam.map = map; snap(cam, x, y, tick); return; }';
+const FOLLOW = 'if (!cam.ready || map !== cam.map || Math.hypot(x - cam.prevX, y - cam.prevY) > Math.max(WARP, (tick - cam.lastTick) / STRIDE)) { cam.map = map; snap(cam, x, y, tick); return; }';
 // R1 (review F1): the frame before's hero is the target; this frame's hero is kept for the next and is what the lag is measured from.
 const STEP = '    update(cam, cam.prevX, cam.prevY, tick, smooth);\n    cam.prevX = x; cam.prevY = y; cam.lagX = x - cam.x; cam.lagY = y - cam.y;\n  }';
 const FOLLOWED = 'CAMERA.follow(camera, heroLive.map, x, y, t, CAMERA.SMOOTH);';
@@ -56,8 +56,8 @@ export const MUTANTS = [
   ['follow: ready inverted', C, FOLLOW, FOLLOW.replace('!cam.ready', 'cam.ready')],
   ['follow: a new map follows', C, FOLLOW, FOLLOW.replace(' map !== cam.map ||', '')],
   ['follow: map compared equal', C, FOLLOW, FOLLOW.replace('map !== cam.map', 'map === cam.map')],
-  ['follow: a warp follows', C, FOLLOW, FOLLOW.replace(' || Math.hypot(x - cam.prevX, y - cam.prevY) > WARP', '')],
-  ['follow: six cells is a warp', C, FOLLOW, FOLLOW.replace('> WARP', '>= WARP')],
+  ['follow: a warp follows', C, FOLLOW, FOLLOW.replace(' || Math.hypot(x - cam.prevX, y - cam.prevY) > Math.max(WARP, (tick - cam.lastTick) / STRIDE)', '')],
+  ['follow: six cells is a warp', C, FOLLOW, FOLLOW.replace('> Math.max(WARP', '>= Math.max(WARP')],
   ['follow: warp per axis', C, FOLLOW, FOLLOW.replace('Math.hypot(x - cam.prevX, y - cam.prevY)', 'Math.max(Math.abs(x - cam.prevX), Math.abs(y - cam.prevY))')],
   // Review R09 (F2): the warp measured from the camera instead of the frame before's hero.
   ['R09 follow: warp measured from the camera', C, FOLLOW, FOLLOW.replace('Math.hypot(x - cam.prevX, y - cam.prevY)', 'Math.hypot(x - cam.x, y - cam.y)')],
@@ -70,7 +70,13 @@ export const MUTANTS = [
   ['follow: hero y not kept', C, STEP, STEP.replace('cam.prevY = y; ', '')],
   ['follow: lag from the target', C, STEP, STEP.replace(' cam.lagX = x - cam.x; cam.lagY = y - cam.y;', '')],
   ['follow: lag y from x', C, STEP, STEP.replace('cam.lagY = y - cam.y;', 'cam.lagY = x - cam.x;')],
-  ['follow: warp at 7', C, 'const WARP = 6;', 'const WARP = 7;'],
+  ['follow: warp at 7', C, 'const WARP = 6, STRIDE = 20;', 'const WARP = 7, STRIDE = 20;'],
+  // R1: a long frame is a walk up to a cell per MIN_WALK_SPEED ms (rAthena mmo.hpp:95).
+  ['follow: no allowance for a long frame', C, FOLLOW, FOLLOW.replace('Math.max(WARP, (tick - cam.lastTick) / STRIDE)', 'WARP')],
+  ['follow: allowance is a cap', C, FOLLOW, FOLLOW.replace('Math.max(WARP,', 'Math.min(WARP,')],
+  ['follow: allowance from a reversed gap', C, FOLLOW, FOLLOW.replace('(tick - cam.lastTick) / STRIDE', '(cam.lastTick - tick) / STRIDE')],
+  ['follow: a faster stride', C, 'const WARP = 6, STRIDE = 20;', 'const WARP = 6, STRIDE = 19;'],
+  ['follow: a slower stride', C, 'const WARP = 6, STRIDE = 20;', 'const WARP = 6, STRIDE = 21;'],
   ['follow: map not kept', C, '{ cam.map = map; snap(', '{ snap('],
   ['follow: not counted', C, '    cam.updates++;\n', ''],
   // ---- odin-eye.js: one hero read a frame, one camera update a frame of an open eye ----

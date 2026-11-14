@@ -284,6 +284,39 @@ test('Legacy frame order: the camera follows the frame before\'s hero (reviewer 
   }
 });
 
+// R1: a long frame of a walking hero (the reviewer's S1: gaps of 120 ms to 2 s, up to 20 cells in one frame) is no warp: Legacy's lerp
+// goes on. A jump past what any walk covers in that time (rAthena MIN_WALK_SPEED, a cell per 20 ms) still is one.
+test('Legacy frame order: long frames of a walking hero stay with Legacy; a jump no walk could make in the gap stands on the hero', () => {
+  const route = Array.from({ length: 61 }, (_, i) => [150 + i, 180 + Math.floor(i / 3)]);
+  const walk = (elapsed, ms) => {
+    const s = Math.max(0, elapsed) / ms, i = Math.min(Math.floor(s), route.length - 1);
+    if (i >= route.length - 1) return route.at(-1);
+    const k = s - i, [ax, ay] = route[i], [bx, by] = route[i + 1];
+    return [ax + (bx - ax) * k, ay + (by - ay) * k];
+  };
+  const gaps = new Map([[20, 120], [40, 250], [60, 700], [80, 2000], [100, 166], [110, 167], [120, 168]]);
+  for (const ms of [100, 150]) {
+    const ours = CAMERA.create(), legacy = legacyCamera();
+    let worst = 0, far = 0;
+    for (let n = 0, t = 10000; n < 160; n++, t += gaps.get(n) ?? 16) {
+      const [x, y] = walk(t - 10000, ms);
+      if (n === 0) legacy.init(x, y, t); else legacy.frame(x, y, t);
+      CAMERA.follow(ours, 'm', x, y, t);
+      worst = Math.max(worst, Math.abs(ours.x - legacy.x), Math.abs(ours.y - legacy.y));
+      if (x - legacy.x > 6) far++;
+    }
+    assert.ok(worst * 35 <= 0.5 && worst <= 1e-6, `${ms}ms/cell: worst ${worst * 35} px`);
+    assert.ok(far > 0, `${ms}ms/cell: a long frame really left the hero past 6 cells from Legacy's camera`);
+  }
+  const cam = CAMERA.create();
+  CAMERA.follow(cam, 'm', 100, 100, 0); CAMERA.follow(cam, 'm', 100.2, 100, 16);
+  CAMERA.follow(cam, 'm', 125.1, 100, 516);
+  assert.deepEqual([cam.x, cam.lagX], [100.19999694824219, 125.1 - 100.19999694824219], '24.9 cells in 500 ms: a walk (25 at a cell per 20 ms), Legacy lerps to the frame before');
+  CAMERA.follow(cam, 'm', 125.1, 100, 532);
+  CAMERA.follow(cam, 'm', 150.6, 100, 1032);
+  assert.deepEqual([cam.x, cam.lagX], [Math.fround(150.6), 150.6 - Math.fround(150.6)], '25.5 cells in 500 ms: faster than any walk (25), a warp');
+});
+
 // R1 F2: a warp is a jump of the hero itself, past 6 cells from the frame before; neither the camera nor an older target is measured.
 test('eye: a warp is measured from the frame before\'s hero, not from the camera or an older target', () => {
   for (const [name, jump, warp] of [['forward 5.9: 7+ from the camera and from two frames back, a walk', 5.9, false], ['back 6.5: under 6 from the camera, a warp', -6.5, true]]) {

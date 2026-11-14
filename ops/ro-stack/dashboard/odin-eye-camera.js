@@ -11,7 +11,9 @@
   const RATE = 0.006; // Camera.js:491
   // The minimap's own track jumps instead of walking past 6 cells (app.js updateMinimapTrack, distance > 6): that is a warp, the only one a live
   // position shows (it has no NPCACK_MAPMOVE), so the camera takes it as Camera.init does. Project rule, not Legacy's.
-  const WARP = 6;
+  // A long frame is no warp: no walk is faster than a cell per MIN_WALK_SPEED ms (rAthena src/common/mmo.hpp:95, 20), so a jump a walk could
+  // have made since the last frame stays Camera.update, as in Legacy (a 2 s frame of a walking hero: the camera lerps, it does not jump).
+  const WARP = 6, STRIDE = 20;
   // x, y: where the camera stands; prevX, prevY: the hero of the frame before (follow's next target);
   // lagX, lagY: the hero less the camera (update and snap alone: the target less the camera), all in world cells.
   // A camera that is not ready has no place: it stands on the next target it is given.
@@ -27,13 +29,13 @@
     if (smooth) { cam.x = Math.fround(cam.x + (x - cam.x) * lerp); cam.y = Math.fround(cam.y + (y - cam.y) * lerp); } else { cam.x = Math.fround(x); cam.y = Math.fround(y); }
     cam.lagX = x - cam.x; cam.lagY = y - cam.y;
   }
-  // One frame of the eye, (x, y) this frame's hero. A first frame, a new map or a warp (past 6 cells from the frame before) is Camera.init on
+  // One frame of the eye, (x, y) this frame's hero. A first frame, a new map or a warp (past 6 cells from the frame before, and past any walk since) is Camera.init on
   // this frame's hero (MapEngine.js:697-698 init takes the entity where it stands at onLoad); anything else is Camera.update.
   // Legacy's frame order: MapRenderer.js:326 Camera.update runs before :394 EntityManager.render, whose EntityRender.js:120 walkProcess moves
   // the entity, so frame N's camera goes toward frame N-1's hero, and frame N's hero is drawn at its lag from that camera.
   function follow(cam, map, x, y, tick, smooth = true) {
     cam.updates++;
-    if (!cam.ready || map !== cam.map || Math.hypot(x - cam.prevX, y - cam.prevY) > WARP) { cam.map = map; snap(cam, x, y, tick); return; }
+    if (!cam.ready || map !== cam.map || Math.hypot(x - cam.prevX, y - cam.prevY) > Math.max(WARP, (tick - cam.lastTick) / STRIDE)) { cam.map = map; snap(cam, x, y, tick); return; }
     update(cam, cam.prevX, cam.prevY, tick, smooth);
     cam.prevX = x; cam.prevY = y; cam.lagX = x - cam.x; cam.lagY = y - cam.y;
   }
