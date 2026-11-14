@@ -385,7 +385,15 @@ page('Q4 button sound: #logout, #selectLogout and #cardMergeCancel make no sound
     return { before, after: read(), keys: Object.keys(data).filter(key => /(?:Started|Failed)$/.test(key)).sort() };
   }, detail);
   const counters = ['uiOriginalButtonFailed', 'uiOriginalButtonStarted'];
-  let seen = await probe({ key: 'uiOriginalButton', started: true });
+  let seen;
+  // A counter the page has not set yet starts from 0, whatever the attribute held.
+  await s.evaluate(() => { delete document.documentElement.dataset.uiOriginalButtonStarted; delete document.documentElement.dataset.uiOriginalButtonFailed; });
+  seen = await probe({ key: 'uiOriginalButton', started: true });
+  assert.deepEqual(seen.after, ['1', '0'], 'no attribute yet: the first count is 1');
+  await s.evaluate(() => { delete document.documentElement.dataset.uiOriginalButtonStarted; delete document.documentElement.dataset.uiOriginalButtonFailed; });
+  seen = await probe({ key: 'uiOriginalButton', started: false });
+  assert.deepEqual(seen.after, ['0', '1'], 'no attribute yet: the first failed count is 1');
+  seen = await probe({ key: 'uiOriginalButton', started: true });
   assert.deepEqual([Number(seen.after[0]) - Number(seen.before[0]), Number(seen.after[1]) - Number(seen.before[1])], [1, 0], 'started: counted as started');
   for (const started of [false, undefined, null, 0, '']) {
     seen = await probe({ key: 'uiOriginalButton', started });
