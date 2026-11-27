@@ -85,6 +85,13 @@ def build():
     small = full.resize((320, 320), Image.LANCZOS)
     return full, small, bbox
 
+# R0/R1: home-screen icons (same names/sizes/RGB as the old G8LAND icons), downscaled from idle-icon-512
+ICONS = {'icon-512.png': 512, 'icon-192.png': 192, 'apple-touch-icon.png': 180}
+
+def build_icons(full):
+    rgb = full.convert('RGB')
+    return {n: (rgb if sz == 512 else rgb.resize((sz, sz), Image.LANCZOS)) for n, sz in ICONS.items()}
+
 if __name__ == '__main__':
     full, small, bbox = build()
     l, t, r, b = bbox
@@ -92,7 +99,12 @@ if __name__ == '__main__':
     print('IDLE bbox(512px):', bbox, ' sp-hub clip-path: inset(%(top)s%% 0 %(bottom)s%% %(left)s%%)' % clip)
     if '--check' in sys.argv:
         old = Image.open(OUT / 'idle-icon-512.png').convert('RGBA')
-        sys.exit(0 if list(old.getdata()) == list(full.getdata()) else 1)
+        ok = list(old.getdata()) == list(full.getdata())
+        for n, im in build_icons(full).items():
+            ok = ok and list(Image.open(OUT / n).convert('RGB').getdata()) == list(im.getdata())
+        sys.exit(0 if ok else 1)
     OUT.mkdir(parents=True, exist_ok=True)
     full.save(OUT / 'idle-icon-512.png', optimize=True)
     small.save(OUT / 'idle-splash.webp', quality=90, method=6)
+    for n, im in build_icons(full).items():
+        im.save(OUT / n, optimize=True)
