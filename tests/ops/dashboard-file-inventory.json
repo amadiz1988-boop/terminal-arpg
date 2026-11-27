@@ -60,6 +60,14 @@
     "kind": "前端需要"
   },
   {
+    "path": "app-icon/idle-icon-512.png",
+    "kind": "前端需要"
+  },
+  {
+    "path": "app-icon/idle-splash.webp",
+    "kind": "前端需要"
+  },
+  {
     "path": "app-icon/manifest.json",
     "kind": "前端需要"
   },
@@ -88,6 +96,10 @@
   {
     "path": "appearance-static.mjs",
     "kind": "伺服器專用"
+  },
+  {
+    "path": "assets/idle-splash/splash.mp3",
+    "kind": "前端需要"
   },
   {
     "path": "assets/pets/angeling/manifest.json",
@@ -395,6 +407,10 @@
   },
   {
     "path": "hunt-settings.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "idle-splash.js",
     "kind": "前端需要"
   },
   {
