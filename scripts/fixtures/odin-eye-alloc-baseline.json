@@ -534,21 +534,18 @@
     },
     "S-G.entity": {
       "counts": {
-        "Array.iterator": 1000,
         "WeakSet.add": 1000
       },
-      "bytes": 248000
+      "bytes": 200000
     },
     "S-G.held": {
-      "counts": {
-        "Array.iterator": 1000
-      },
-      "bytes": 48000
+      "counts": {},
+      "bytes": 0
     },
     "S-H.dispatch": {
       "counts": {
         "Array.filter": 2,
-        "Array.iterator": 41,
+        "Array.iterator": 39,
         "Array.join": 4,
         "Array.map": 4,
         "JSON.stringify": 1,
@@ -561,7 +558,7 @@
         "style.setProperty": 3,
         "x.playEffectClosure": 1
       },
-      "bytes": 5712
+      "bytes": 5616
     },
     "S-H.first": {
       "counts": {
@@ -588,7 +585,6 @@
         "app.js#identity#Closure": 1,
         "app.js#identity#ObjectLiteral": 1,
         "app.js#layers#Closure": 1,
-        "app.js#layers#ObjectLiteral": 1,
         "app.js#live#Closure": 1,
         "app.js#map#Closure": 1,
         "app.js#map#ObjectLiteral": 1,
@@ -596,23 +592,10 @@
         "app.js#position#Closure": 1,
         "app.js#project#Closure": 1,
         "app.js#sampleMinimapTrack#ObjectLiteral": 2,
-        "damage-fx-view.mjs#render#ArrayLiteral": 1,
-        "damage-fx-view.mjs#render#Call:String": 2,
-        "damage-fx-view.mjs#render#Call:join": 1,
-        "damage-fx-view.mjs#render#Call:slice": 1,
-        "damage-fx-view.mjs#render#ForOf": 3,
-        "damage-fx-view.mjs#render#ObjectLiteral": 2,
-        "damage-fx-view.mjs#render#Spread": 1,
-        "damage-fx-view.mjs#render#Template": 3,
-        "damage-fx-view.mjs#schedule#Closure": 1,
+        "damage-fx-view.mjs#render#Template": 1,
         "damage-fx-view.mjs#sizeBox#ArrayLiteral": 1,
         "damage-fx-view.mjs#sizeBox#ForOf": 1,
         "damage-fx-view.mjs#sizeBox#ObjectLiteral": 1,
-        "damage-fx.mjs#damageFx#ArrayLiteral": 7,
-        "damage-fx.mjs#damageFx#ObjectLiteral": 2,
-        "damage-fx.mjs#damageFx#Spread": 7,
-        "damage-fx.mjs#damageFxScreenOffset#ArrayLiteral": 1,
-        "damage-fx.mjs#damageFxScreenOffset#Destructure": 1,
         "odin-a0-combat.mjs#draw#Closure": 2,
         "odin-a0-combat.mjs#draw#ObjectLiteral": 4,
         "odin-a0-combat.mjs#draw#Spread": 1,
@@ -639,10 +622,7 @@
         "odin-eye-damage.js#keepDamage#Spread": 1,
         "odin-eye-damage.js#point#Closure": 1,
         "odin-eye-damage.js#point#ObjectLiteral": 1,
-        "odin-eye-damage.js#projectDamage#Closure": 4,
-        "odin-eye-damage.js#projectDamage#ObjectLiteral": 2,
-        "odin-eye-damage.js#projectPoint#Destructure": 1,
-        "odin-eye-damage.js#projectPoint#ObjectLiteral": 1,
+        "odin-eye-damage.js#projectAt#ObjectLiteral": 2,
         "odin-eye-damage.js#syncSight#ObjectLiteral": 1,
         "odin-eye-post.js#postFrame#Call:createImageData": 1,
         "odin-eye-post.js#postFrame#Call:createRadialGradient": 1,
@@ -736,7 +716,7 @@
         "odin-sight-view.mjs#watchUnit#ArrayLiteral": 1,
         "odin-sight-view.mjs#watchUnit#ObjectLiteral": 1
       },
-      "bytes": 13312
+      "bytes": 11216
     },
     "S-S.frame": {
       "counts": {
@@ -763,7 +743,7 @@
     "S-S.dispatch": {
       "counts": {
         "Array.filter": 2,
-        "Array.iterator": 38,
+        "Array.iterator": 37,
         "Array.join": 4,
         "Array.map": 4,
         "JSON.stringify": 1,
@@ -775,7 +755,7 @@
         "ctx.createRadialGradient": 8,
         "style.setProperty": 3
       },
-      "bytes": 5072
+      "bytes": 5024
     }
   },
   "ceiling": {
@@ -1178,7 +1158,8 @@
         "odin-entities.js#rowOf#ObjectLiteral": 1,
         "odin-entities.js#values#ArrayLiteral": 1,
         "odin-sight-view.mjs#watchUnit#ArrayLiteral": 1,
-        "odin-sight-view.mjs#watchUnit#ObjectLiteral": 1
+        "odin-sight-view.mjs#watchUnit#ObjectLiteral": 1,
+        "odin-eye-damage.js#projectAt#ObjectLiteral": 2
       },
       "bytes": 13984
     },
@@ -1660,6 +1641,13 @@
       "to": 1,
       "reason": "Skill-unit token list is allocated when a unit object enters view, not on a steady frame, PR #621",
       "date": "2026-11-12"
+    },
+    {
+      "key": "S-L:odin-eye-damage.js#projectAt#ObjectLiteral",
+      "from": 0,
+      "to": 2,
+      "reason": "B2 splits projectDamage into projectDamageInto/projectAt plus the old entry: the old path's answer object and the number's one hold move into projectAt (new key), while projectDamage's closures, literals and Array.iterator fall to zero, PR #646",
+      "date": "2026-11-27"
     }
   ]
 }

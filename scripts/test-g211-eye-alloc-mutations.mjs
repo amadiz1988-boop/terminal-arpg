@@ -45,9 +45,7 @@ const PLAN = [
   { name: 'project-closure', file: damage, via: 'both', tests: [S.L], edits: [['const live = safe(source.live);\n      if (!live) return null;', 'const live = safe(source.live); void safe(() => 0);\n      if (!live) return null;']] },
   { name: 'project-holds-every-frame', file: damage, via: 'both', tests: [S.G], edits: [['if (hold && !hold.sight && damageHolds.has(hold)) {', 'if (false) {']] },
   // B2 (PLAN 5.5 number-* / project-* / R8) on the LOG number view, which the Q3 rows above no longer reach (the eye-open frame never runs it).
-  { name: 'log-number-slice-in-render', file: damageView, via: 'both', tests: [S.LOG, S.B2, S.L], edits: [['    const prefs = settings();
-    // Every pose is the number', '    const prefs = settings(); void active.slice();
-    // Every pose is the number']] },
+  { name: 'log-number-slice-in-render', file: damageView, via: 'both', tests: [S.LOG, S.B2, S.L], edits: [['    const prefs = settings();\n    // Every pose is the number', '    const prefs = settings(); void active.slice();\n    // Every pose is the number']] },
   { name: 'log-number-fresh-pose', file: damageView, via: 'both', tests: [S.B2, S.L], edits: [['      damageFxInto(item.frame, item.effect, t - item.t);', '      damageFxInto(item.frame, item.effect, t - item.t); void [item.frame];']] },
   { name: 'log-number-string-opacity', file: damageView, via: 'both', tests: [S.LOG], edits: [['style.opacity = pose.opacity;', 'style.opacity = String(pose.opacity);']] },
   { name: 'log-number-dataset-per-frame', file: damageView, via: 'both', tests: [S.LOG], edits: [['style.opacity = pose.opacity; wrote = true; }', 'style.opacity = pose.opacity; item.node.dataset.damageScale = pose.scale; wrote = true; }']] },

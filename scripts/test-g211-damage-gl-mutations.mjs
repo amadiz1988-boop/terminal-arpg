@@ -226,7 +226,7 @@ const cases = [
   ['eyed-live-player-ignored', EYED, 'eye', "return player ? actorInto('player', player, id) : null;", 'return null;'],
   ['eyed-live-player-always', EYED, 'eye', "return player ? actorInto('player', player, id) : null;", "return actorInto('player', player, id);"],
   ['eyed-live-player-as-monster', EYED, 'eye', "return player ? actorInto('player', player, id) : null;", "return player ? actorInto('monster', player, id) : null;"],
-  ['eye-track-not-exported', EYE, 'gl', '      projectDamage, trackDamage,\n', '      projectDamage,\n'],
+  ['eye-track-not-exported', EYE, 'gl', '      projectDamage, projectDamageInto, trackDamage,\n', '      projectDamage, projectDamageInto,\n'],
   ['gl-add-never-prepares', GL, 'gl', '    prepare(); // a host that', '    // a host that'],
   ['gl-add-titles-pile-up', GL, 'gl', line('    if (isTitle(effect)) for (let n = list.length - 1; n >= 0; n--) if (list[n].effect.entity === effect.entity && isTitle(list[n].effect)) removeAt(n);'), ''],
   ['gl-add-title-clears-every-entity', GL, 'gl', 'if (list[n].effect.entity === effect.entity && isTitle(list[n].effect)) removeAt(n);', 'if (isTitle(list[n].effect)) removeAt(n);'],
