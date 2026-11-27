@@ -333,6 +333,7 @@ test('M01 zero layout reads over 30 frames while the numbers live, including aft
   assert.equal(count(f.events, 'write'), 0, 'B2: a frame in which nothing moved writes nothing');
   f.events.length = 0;
   const digit = f.log.children[0].children[0].children[0];
+  f.time(clock += 16); // B2: the clock moved since the last frame, so a load that drew at once would now write a new pose (writes are on change only)
   digit.naturalWidth = 10; digit.naturalHeight = 13; digit.onload();
   assert.deepEqual(f.events, [], 'a loaded digit neither draws synchronously nor reads layout');
   f.prefs({ damageFloatWeight: 300 });

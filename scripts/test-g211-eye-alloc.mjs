@@ -261,7 +261,7 @@ const hitCue = (patch = {}) => ({ kind: 'hit', t: 1000, entity: 2, damage: 123, 
 behavior('damage view frame with 36 numbers', async meter => {
   class Observer { observe() {} disconnect() {} takeRecords() { return []; } }
   const log = new Node(), eye = new Node(), queue = [];
-  let time = 1000;
+  let time = 1000, settingsReads = 0;
   // Q3: the eye's numbers are GL quads (damage-fx-gl.mjs), so the view's canvases and <img>s are the counting GL double's.
   const scene = numberHost({ autoLoad: true });
   meter.exempt(scene.gpu.gl);
@@ -270,12 +270,13 @@ behavior('damage view frame with 36 numbers', async meter => {
   meter.watchCall(Observer.prototype, 'takeRecords', 'MutationObserver.takeRecords', 'array');
   for (const node of [log, eye, doc.documentElement, doc.body]) meter.watchElement(node);
   const view = createDamageFxView({ document: doc, now: () => time, requestFrame: callback => queue.push(callback), logLayer: () => log, eyeLayer: () => eye,
-    layers: () => ({ log: false, eye: true }), observeResize: () => () => {}, project: () => ({ x: 100, y: 200 }) });
+    layers: () => ({ log: false, eye: true }), observeResize: () => () => {}, project: () => ({ x: 100, y: 200 }),
+    settings: () => { settingsReads++; return {}; } });
   for (let n = 0; n < CAPS.numbers; n++) view.onCue(hitCue({ eventId: 'n:' + n }));
   assert.equal(view.size(), CAPS.numbers);
   const at = ms => { time = ms; for (const callback of queue.splice(0)) meter.guard(() => callback(ms)); };
   for (let n = 0; n < 3; n++) at(1000 + n * 16);
-  const peak = { counts: {}, bytes: 0 }, drawn = scene.gpu.draws.length, uploads = scene.gpu.uploads();
+  const peak = { counts: {}, bytes: 0 }, drawn = scene.gpu.draws.length, uploads = scene.gpu.uploads(), readsBefore = settingsReads;
   for (let n = 0; n < 10; n++) {
     meter.reset(); at(1100 + n * 16);
     const counts = meter.snapshot();
@@ -286,6 +287,8 @@ behavior('damage view frame with 36 numbers', async meter => {
   assert.equal(scene.gpu.draws.length - drawn, 10 * CAPS.numbers, 'the frame really drew every number');
   assert.equal(scene.gpu.uploads() - uploads, 0, 'and uploaded nothing');
   assert.equal(peak.counts['style.write'] ?? 0, 0);
+  // B2: with only the eye's numbers alive the LOG half of the frame reads no settings and builds nothing (the early return).
+  assert.equal(settingsReads - readsBefore, 0, 'a frame with no LOG numbers does not read the settings');
   if (TARGET && !WRITE) {
     assert.ok(peak.counts['style.write'] <= CAPS.numbers, 'at most one style write per number');
     assert.equal(peak.counts['dataset.write'] ?? 0, 0);
