@@ -22,8 +22,8 @@ const linkHref = (rel) => {
   return { tag: tags[0], href: /href="([^"]+)"/.exec(tags[0])[1] };
 };
 const sourceOf = (href) => {
-  assert.match(href, /^\/app-icon\/[a-z0-9-]+\.(?:png|json)$/, `${href} is an app-icon URL`);
-  const relative = 'ops/ro-stack/dashboard' + href;
+  assert.match(href, /^\/app-icon\/[a-z0-9-]+\.(?:png|json)(?:\?v=[a-z0-9]+)?$/, `${href} is an app-icon URL`);
+  const relative = 'ops/ro-stack/dashboard' + href.split('?')[0];
   assert.ok(tracked.has(relative), `${relative} is tracked in Git`);
   return join(root, relative);
 };
