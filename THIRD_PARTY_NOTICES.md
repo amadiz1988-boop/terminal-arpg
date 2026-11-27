@@ -36,7 +36,7 @@ Parts of roBrowserLegacy are copied under GPL-3.0 (compatible with this reposito
   Entity/Skill packet handlers, the asset worker; 232 JS files plus 71 shader/text modules). Because this code runs inside the eye,
   everything the eye ships that links to it is distributed under GPL-3.0, and the corresponding source is available to any player
   who asks (this repository, scripts/fixtures/rbl-entity-00018f7/ holds the unmodified upstream files, SOURCE.json pins every git
-  blob). Files keep their upstream headers and are not minified. The only changes are import strings (vite alias to relative path,
+  blob). Files keep their upstream headers and are not minified. The only changes are line endings (unified to LF) and import strings (vite alias to relative path,
   `?raw` to a `.raw.js` module, environment-boundary modules to shells under __stubs__/); function bodies are verbatim.
   Regenerate with scripts/gen-rbl-vendor.mjs; the hand-written shells are in ops/ro-stack/dashboard/odin-rbl-env/.
   Private client assets (sprites, maps, sound) are not part of this code and are not covered by it.

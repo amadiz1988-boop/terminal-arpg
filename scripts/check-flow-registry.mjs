@@ -37,6 +37,8 @@ export const FIXED_GAPS = Object.freeze([]);
 // Owned here, not by the registry (a registry `exclude` fails). A file that production code imports is scanned anyway.
 export const DEFAULT_EXCLUDE = Object.freeze([
   '(^|/)test-[^/]*$', '\\.test\\.mjs$', '(^|/)tests/', '(^|/)krm-[^/]*$', '(^|/)deploy[^/]*(/|$)', '(^|/)dev-console/', '/poc/[^/]+/preview-server\\.mjs$',
+  // G8L-211 B1: roBrowserLegacy verbatim (GPL-3, browser side, not wired into any page yet); B3 wiring gets its own flow review.
+  '(^|/)dashboard/vendor/rbl/',
 ]);
 // The name lists both layers use live in the registry `rules` (one copy of the data). Each must be there; the unit test lets
 // a list only grow compared with origin/main. DOM_EVENTS below stays here: adding a name to it would hide an SSE listen.
