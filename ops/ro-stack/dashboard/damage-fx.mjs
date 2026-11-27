@@ -18,8 +18,13 @@ const CAMERA_UP_Z = -Math.cos(230 * Math.PI / 180), CAMERA_UP_Y = -Math.sin(230 
 const PX_PER_CELL = 35;
 
 // World offset -> screen px (y down). Camera zoom stays at the 1 cell = 35 px reference (Camera.js:538, Preferences zoom 125).
+// damageFxScreenOffsetInto writes the two numbers into the caller's `out` (SpriteRenderer.js:583 writes its shared position the same way): a frame builds nothing.
+export function damageFxScreenOffsetInto(out, x, y, z) {
+  out[0] = x * PX_PER_CELL; out[1] = -(z * CAMERA_UP_Z + y * CAMERA_UP_Y) * PX_PER_CELL;
+  return out;
+}
 export function damageFxScreenOffset([x, y, z]) {
-  return [x * PX_PER_CELL, -(z * CAMERA_UP_Z + y * CAMERA_UP_Y) * PX_PER_CELL];
+  return damageFxScreenOffsetInto([0, 0], x, y, z);
 }
 
 // The per-frame half of damageFx, written into `out` ({ position: [x, y, z], scale, opacity, duration, visible }): a frame that
@@ -53,17 +58,29 @@ export function damageFxMotion(effect, elapsedMs, out) {
   return out;
 }
 
-export function damageFx(effect, elapsedMs) {
+// One number's own pose, made when the number is built and rewritten by damageFxInto every frame (Damage.js:660-672 sets color on the same fields).
+// background and sprite point at the shared constants: read them, never write them.
+export function createDamageFxPose() {
+  return { position: [0, 0, 0], scale: 0, opacity: 0, duration: 0, visible: false, color: [0, 0, 0], background: null, sprite: null };
+}
+// damageFx without the copies: the same values written into `out` (createDamageFxPose). Nothing is built, so a frame can call it per number.
+export function damageFxInto(out, effect, elapsedMs) {
   const { type, enemy = false } = effect;
-  const bg = enemy ? null : type === 'critical' ? CRIT_BG : type === 'blueCombo' ? BLUE_BG : null; // Damage.js:358-413 else-if chain
-  return damageFxMotion(effect, elapsedMs, {
-    position: [0, 0, 0], scale: 0, opacity: 0, duration: 0, visible: false,
-    color: type === 'heal' ? [...GREEN] : enemy ? [...RED] : type === 'critical' || type === 'combo' ? [...YELLOW] : [...WHITE],
-    background: bg ? { ...bg, offset: [...bg.offset], color: [...bg.color] } : null,
-    // Damage.js:424-430: a number that is 0 keeps its type and takes msg.spr #0 for its texture. LUCKY is an attachment (msg.act,
-    // Engine/MapEngine/Entity.js:834-843): still text until it is extracted.
-    sprite: type === 'miss' || effect.miss === true ? MISS_SPRITE : null,
-  });
+  const color = type === 'heal' ? GREEN : enemy ? RED : type === 'critical' || type === 'combo' ? YELLOW : WHITE, to = out.color;
+  damageFxMotion(effect, elapsedMs, out);
+  to[0] = color[0]; to[1] = color[1]; to[2] = color[2];
+  out.background = enemy ? null : type === 'critical' ? CRIT_BG : type === 'blueCombo' ? BLUE_BG : null; // Damage.js:358-413 else-if chain
+  // Damage.js:424-430: a number that is 0 keeps its type and takes msg.spr #0 for its texture. LUCKY is an attachment (msg.act,
+  // Engine/MapEngine/Entity.js:834-843): still text until it is extracted.
+  out.sprite = type === 'miss' || effect.miss === true ? MISS_SPRITE : null;
+  return out;
+}
+
+// The copying form (mount, preview, tests): its own pose, colour and backdrop, safe to keep and to change.
+export function damageFx(effect, elapsedMs) {
+  const out = damageFxInto(createDamageFxPose(), effect, elapsedMs), bg = out.background;
+  out.background = bg ? { ...bg, offset: [...bg.offset], color: [...bg.color] } : null;
+  return out;
 }
 
 export function damageFxForCue(cue) {

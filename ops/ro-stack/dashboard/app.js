@@ -4036,6 +4036,7 @@ function combatSoundBuffer(file) {
 }
 function connectCombatCues(timeline, { createCombatAudio, createSoundOutput, createWeaponTypeOf, createEffectSound, stateSoundView }, { createCombatActProfile }, { createDamageFxView, damageFx, damageFxPanelPose, mountDamageFxGlyphs, damageFxPreviewFrames }, soundView = () => null) {
   const diagnose = (metric, count, context) => globalThis.playerWebObservability?.record('BROWSER_RENDER_HEALTH', metric, count, 'count', context);
+  const damageLayerFlags = { log: true, eye: false };
   const lookAsset = (kind, value, options) => { try { return window.roAssetResolver.lookAsset(kind, value, options); } catch { return { valid: false }; } };
   // ATTACK_ACT names a player by its block id, the account id; only the own look is known (state look, decision q5).
   const lookOf = id => id > 0 && id === Number(gameEntryBootstrap?.character?.accountId) ? lastState?.character?.look ?? null : null;
@@ -4063,7 +4064,7 @@ function connectCombatCues(timeline, { createCombatAudio, createSoundOutput, cre
     damage: createDamageFxView({ document, now: () => performance.now(), requestFrame: cb => requestAnimationFrame(cb),
       logLayer: () => $('#damageFloatLayer'), settings: () => audioPrefs,
       // R2b/Q2: one cue has one destination; the mounted eye owns its actual scene projection.
-      layers: () => { const eye = odinDamageView?.isOpen() === true; return { log: !eye, eye }; },
+      layers: () => { const eye = odinDamageView?.isOpen() === true; damageLayerFlags.log = !eye; damageLayerFlags.eye = eye; return damageLayerFlags; }, // one flags object, rewritten: a frame asks for it
       eyeLayer: () => odinDamageView?.damageLayer() ?? null,
       project: (entity, position) => odinDamageView?.projectDamage(entity, position) ?? null,
       track: (entity, hold) => odinDamageView?.trackDamage?.(entity, hold) ?? null }) };

@@ -583,14 +583,14 @@ test('R5 the number is asked where its entity is only through the hold app.js ha
 if (process.env.G211_DAMAGE_EYE_PROBE !== '1') {
   const target = new URL('../ops/ro-stack/dashboard/odin-eye-damage.js', import.meta.url).href;
   const mutants = [
-    ['delete-projection-call', 'const anchor = projectPoint(p, self, position);', 'return null;'],
+    ['delete-projection-call', 'projectPointInto(out, p, selfCell, position);', 'return null;'],
     // R4 M02: retention, each half restored to the old "hide once it left the live list".
-    ['m02-eye-issues-no-hold', 'if (!held) damageHolds.add(anchor.held = { x: p.x, y: p.y, map: live.map });', ''],
+    ['m02-eye-issues-no-hold', 'else damageHolds.add(hold = { x: p.x, y: p.y, map: live.map });', 'else hold = { x: p.x, y: p.y, map: live.map };'],
     ['m02-eye-any-object-is-a-hold', 'const held = damageHolds.has(entity) ? entity : null;', "const held = entity && typeof entity === 'object' && 'x' in entity ? entity : null;"],
     ['m02-hold-survives-map-change', 'held.map === live.map ? held : null', 'true ? held : null'],
     ['m02-hold-stopped-by-observation', 'held.map === live.map ? held : null', 'safe(source.observed) !== false && held.map === live.map ? held : null'],
     ['wrong-self-id', 'const selfId = safe(source.selfId);', 'const selfId = live.playerId;'],
-    ['wrong-monster-id-map', "key = actorKey('monster', id);", "key = actorKey('player', id);"],
+    ['wrong-monster-id-map', "if (record) p = actorInto('monster', record, id);", "if (record) p = actorInto('player', record, id);"],
     ['drop-shard-clip', 'st.damage.style.clipPath =', 'st.damage.style.unusedClip ='],
     ['ignore-close', 'if (!st.opened || !visible() || !st.field) return null;', 'if (!visible() || !st.field) return null;'],
     // R3 MAJOR-2: trackDamage, the number frame's zero-allocation lookup: each of its decisions, deleted and changed.

@@ -20,6 +20,7 @@ import { reasonProblem, compare, ledgerProblems, planWrite, keyOf, REASON_MIN } 
 import { createAllocMeter, categoryOf, BYTES } from './lib/odin-eye-alloc-meter.mjs';
 import { scanFrameAllocations, groupFindings, bytesOfKind, ALLOCATING_CALLS, KIND_CATEGORY } from './lib/odin-eye-alloc-lint.mjs';
 import { measureSight } from './lib/odin-eye-alloc-sight.mjs';
+import { logNumbers, projection, scopeContract } from './lib/odin-eye-alloc-b2.mjs';
 import { numberHost } from './lib/damage-gl-double.mjs';
 import { createDamageFxView } from '../ops/ro-stack/dashboard/damage-fx-view.mjs';
 import { createOdinCombatView } from '../ops/ro-stack/dashboard/odin-combat-view.mjs';
@@ -292,6 +293,8 @@ behavior('damage view frame with 36 numbers', async meter => {
   }
   ratchet('S-E', peak, { zero: false });
 });
+// B2 (PLAN V1-V4): the LOG panel's own numbers, the DOM half of the view the eye-open case above never runs (scripts/lib/odin-eye-alloc-b2.mjs).
+behavior('damage view LOG frame with 36 numbers', meter => logNumbers(meter));
 // ---------- S-F ----------
 // The identity callbacks are cut out of the product app.js text (read through fs, so memory mutants can alter them).
 const appText = readFileSync(new URL(DASH + 'app.js', import.meta.url), 'utf8');
@@ -333,6 +336,7 @@ behavior('projection per call', async (meter, t) => {
   const batch = (entity, n) => { meter.reset(); meter.guard(() => { for (let i = 0; i < n; i++) h.eye.projectDamage(entity, position); }); const counts = meter.snapshot(); return { counts, bytes: meter.bytesOf(counts) }; };
   ratchet('S-G.entity', batch(20, 1000), { zero: false });
   ratchet('S-G.held', batch(held, 1000), { zero: false });
+  projection(meter, h, position, held); // B2 (PLAN P1/P2): the scratch form builds nothing and answers like the old entry
 });
 // ---------- S-H ----------
 behavior('cue frame bound', async (meter, t) => {
@@ -552,7 +556,7 @@ behavior('sight entities: steady frame, projection, cue', async (meter, t) => { 
 // ---------- S-L: the frame path as it is on main ----------
 const ROOTS = [
   { file: 'odin-eye.js', names: ['frame', 'theme', 'paintButton', 'applyMask', 'setMask', 'syncDamageWindow', 'drawUnder', 'shardPath', 'battleView', 'marker', 'blob', 'hero', 'unavailable', 'drawOver', 'drawFlyers', 'captureText', 'beamIntensity', 'revealRadius', 'progress', 'shardTime', 'image', 'presentSkills'] },
-  { file: 'odin-eye-damage.js', names: ['projectDamage', 'projectPoint', 'point', 'damageMask', 'syncSight', 'sightEntity', 'answerSight', 'holdOf', 'keepDamage', 'trackDamage', 'keepAt', 'liveCellOf', 'recordOf', 'actorInto', 'readCell', 'positionOf'] },
+  { file: 'odin-eye-damage.js', names: ['projectDamage', 'projectDamageInto', 'projectAt', 'projectPointInto', 'point', 'damageMask', 'syncSight', 'sightEntity', 'answerSight', 'holdOf', 'keepDamage', 'trackDamage', 'keepAt', 'liveCellOf', 'recordOf', 'actorInto', 'readCell', 'positionOf'] },
   { file: 'odin-eye-text.js', names: ['grab'] },
   { file: 'odin-eye-post.js', names: ['postFrame'] },
   { file: 'odin-combat-view.mjs', names: ['draw', 'paintHero', 'syncIdentity', 'imageFor'] },
@@ -560,9 +564,9 @@ const ROOTS = [
   { file: 'odin-combat-scene.mjs', names: ['sampleOdinScene', 'monsterFrame'] },
   { file: 'odin-ground.js', names: ['draw', 'build', 'project', 'paintRange', 'fill'] },
   { file: 'odin-a0-combat.mjs', names: ['draw'] }, { file: 'odin-entities.js', names: ['values', 'rowOf', 'expire', 'step', 'frameAll', 'frame', 'actionName'] }, // PR #618: + the store's frame
-  { file: 'damage-fx-view.mjs', names: ['render', 'measureDirty', 'schedule', 'sizeBox'] },
+  { file: 'damage-fx-view.mjs', names: ['render', 'measureDirty', 'schedule', 'tick', 'removeAt', 'noteFont', 'sizeBox', 'damageFxPanelPoseInto', 'fitDamageFxPanelInto'] }, // B2: the LOG number's frame, in place
   { file: 'damage-fx-gl.mjs', names: ['render', 'place', 'projected', 'discard', 'unwatch'] }, // Q3: the eye's numbers (the view's anchorOf is now the number's hold: projected, or the eye's trackDamage)
-  { file: 'damage-fx.mjs', names: ['damageFx', 'damageFxMotion', 'damageFxScreenOffset'] },
+  { file: 'damage-fx.mjs', names: ['damageFxMotion', 'damageFxInto', 'damageFxScreenOffsetInto'] }, // B2: damageFx / damageFxScreenOffset stay as the copying forms (mount, preview, tests); a frame calls the Into forms
   { file: 'odin-fx-engine.mjs', names: ['update', 'draw', 'anchorOf', 'projectAt', 'inView', 'attach', 'strFrame', 'command', 'retire', 'release', 'resetInstance', 'evict', 'quad', 'mix', 'clamp', 'num'] },
   { file: 'odin-fx-engine.mjs', names: ['spriteFrame'], helperCalls: ['mix', 'clamp', 'num', 'quad'] }, // PLAN R4: numeric helper calls stand in for double boxing
   { file: 'odin-fx-gl.mjs', names: ['begin', 'draw', 'wipe'] },
@@ -578,6 +582,8 @@ void test('lint contract: the frame path allocates nothing outside the allowance
   const bytes = findings.filter(f => !ALLOW.has(f.key)).reduce((sum, f) => sum + f.bytes, 0);
   ratchet('S-L', { counts: groups, bytes });
 });
+void test('lint contract B2: the number view, its motion and the projection build nothing on a frame but the allowed three', () => scopeContract(new URL(DASH, import.meta.url)));
+
 // ---------- increase ledger (R2): a justified rise needs a recorded reason ----------
 const REASON = 'cast bar and shout text are new per-frame drawing, PR #4242';
 const clone = value => JSON.parse(JSON.stringify(value));
