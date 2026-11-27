@@ -80,7 +80,7 @@ jobs:
         with:
           fetch-depth: 0   # 測試要比對 origin/main
 
-      - name: 變更分類（只有 docs-only 的 PR 才縮減；push main 一律全跑）
+      - name: 變更分類（docs／assets／web-ui 的 PR 才縮減；push main 一律全跑）
         id: skip
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
@@ -95,6 +95,10 @@ jobs:
             echo "原因：\`$reason\`"
             if [ "$mode" = docs ]; then
               echo "只改 docs/**/*.md（非 control／project-control、未被任何程式引用）：靜態檢查照跑，**跳過** tooling／gacha／krm／notify／Native-wait／npm test。"
+            elif [ "$mode" = assets ]; then
+              echo "只改素材／資料（圖音字型、docs/**、app-icon manifest）：fast 全部檢查＋npm test 照跑，**跳過** notify／Native-wait guard。"
+            elif [ "$mode" = web-ui ]; then
+              echo "只改瀏覽器端 dashboard 檔（＋素材與登記檔）：fast＋notify＋npm test 照跑，**跳過** Native-wait guard。notify 沒有可乾淨切出「瀏覽器頁面測試」的標記，所以不切。"
             fi
           } >> "$GITHUB_STEP_SUMMARY"
 
@@ -187,15 +191,15 @@ jobs:
 
       # 以下短測試群組（合計約 2.5 分鐘）docs-only 縮減時跳過。
       - name: tooling（player-tooling vitest）
-        if: ${{ !cancelled() && steps.skip.outputs.mode == 'full' }}
+        if: ${{ !cancelled() && steps.skip.outputs.mode != 'docs' }}
         run: node node_modules/vitest/vitest.mjs run --config ops/ro-stack/tests/player-tooling/vitest.config.mjs
 
       - name: gacha
-        if: ${{ !cancelled() && steps.skip.outputs.mode == 'full' }}
+        if: ${{ !cancelled() && steps.skip.outputs.mode != 'docs' }}
         run: node --test --test-timeout=120000 --import ./scripts/lib/resource-deadline.mjs scripts/test-gacha-transaction.mjs scripts/test-gacha-exchange-ui.mjs scripts/test-gacha-adapter.mjs scripts/test-gacha-preview.mjs
 
       - name: krm
-        if: ${{ !cancelled() && steps.skip.outputs.mode == 'full' }}
+        if: ${{ !cancelled() && steps.skip.outputs.mode != 'docs' }}
         run: node --test --test-timeout=120000 --import ./scripts/lib/resource-deadline.mjs --test-skip-pattern="isolated PowerShell checks" --test-skip-pattern="executable token port preserves" --test-skip-pattern="real isolated Chrome" --test-skip-pattern="PowerShell stderr isolation" ops/ro-stack/tests/test-krm*.mjs
 
       - name: 移除 Native 快照
@@ -229,7 +233,7 @@ jobs:
     if: >-
       ${{ !cancelled()
       && (github.event_name != 'pull_request' || (github.event.pull_request.draft == false && contains(github.event.pull_request.labels.*.name, 'ci')))
-      && (github.event_name == 'push' || (needs.fast.result == 'success' && needs.fast.outputs.mode == 'full')) }}
+      && (github.event_name == 'push' || (needs.fast.result == 'success' && (needs.fast.outputs.mode == 'full' || needs.fast.outputs.mode == 'assets' || needs.fast.outputs.mode == 'web-ui'))) }}
     runs-on: [self-hosted, g211-web]
     # 11/06 lane a 撞上舊的 55 分上限後，上限改 80。11/12 起 notify 依耗時連續切，
     # 並把 --test-concurrency=2 依每檔耗時拆成兩段（scripts/notify-stage-durations.json）。
@@ -260,6 +264,9 @@ jobs:
       NATIVE_SOURCE_REPO: C:/Users/Administrator/source/ghost-island-rathena
       NATIVE_SNAPSHOT_TAG: ${{ matrix.lane }}
       G211_CI_JOB_LABEL: test-${{ matrix.lane }}
+      # assets 模式（只改素材／資料）：notify 整套不跑（scripts/run-notify-suite.mjs 讀到 1 就印原因並 rc 0）。
+      # 不能改 notify step 的 if：tests/ops/ci-native-snapshot.test.ts 用只有 steps／success／cancelled 的環境逐字求值那個 if。
+      G211_CI_SKIP_NOTIFY: ${{ needs.fast.outputs.mode == 'assets' && '1' || '' }}
     steps:
       - *job-isolation-bootstrap
 
@@ -358,7 +365,7 @@ jobs:
         run: ./scripts/summarize-test-tcp.ps1
 
       - name: Handler Native-wait guard（allowlist 只能比 base 縮小）
-        if: ${{ !cancelled() && (success() || github.event_name == 'push') && matrix.lane == 'a' }}
+        if: ${{ !cancelled() && (success() || github.event_name == 'push') && matrix.lane == 'a' && needs.fast.outputs.mode == 'full' }}
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |

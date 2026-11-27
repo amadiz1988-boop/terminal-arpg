@@ -211,6 +211,11 @@ export function shardStages(all, index, count, options = {}) {
 }
 if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
   const shard = parseShard(process.argv.slice(2));
+  // ci.yml sets this only when scripts/ci-skip-decision.mjs classified the PR as assets-only (no code changed).
+  if (process.env.G211_CI_SKIP_NOTIFY === '1') {
+    console.log('notify skipped: CI change mode=assets (only assets/data changed; npm test still runs)');
+    process.exit(0);
+  }
   if (shard) console.log(`notify shard ${shard.index}/${shard.count}: ${shardStages(stages, shard.index, shard.count).length} of ${stages.length} stages`);
   process.exitCode = runNotifySuite(shard ? shardStages(stages, shard.index, shard.count) : stages);
 }

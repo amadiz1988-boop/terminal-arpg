@@ -6,6 +6,7 @@ import {dirname, join} from 'node:path';
 import {createRequire} from 'node:module';
 import {parseShard, shardStages, stages} from '../../scripts/run-notify-suite.mjs';
 import {decideSkip} from '../../scripts/ci-skip-decision.mjs';
+import {classify, MAX_TRUSTED_FILES} from '../../scripts/ci-change-classifier.mjs';
 
 const {load} = createRequire(import.meta.url)('js-yaml') as {load: (input: string) => unknown};
 type Step = {name?: string; run?: string; if?: string; 'continue-on-error'?: boolean};
@@ -197,5 +198,64 @@ describe('ci.yml fast lane then parallel lanes: nothing that ran before is dropp
     expect(new Set(labels.values()).size, 'fast and the matrix lanes must not share a job root name').toBe(labels.size);
     const lanes = workflow.jobs.test.strategy!.matrix.include.map(entry => entry.lane);
     expect(new Set(lanes).size, 'matrix lanes feed the label, so they must differ').toBe(lanes.length);
+  });
+});
+
+describe('G8L-211 affected-only modes (assets / web-ui) stay conservative', () => {
+  const never = () => false;
+  // #642 browser-side files (opening animation js, icons png/webp, mp3, index.html, registry files).
+  const pr642Browser = [
+    'ops/ro-stack/dashboard/app-icon/apple-touch-icon.png', 'ops/ro-stack/dashboard/app-icon/icon-192.png',
+    'ops/ro-stack/dashboard/app-icon/icon-512.png', 'ops/ro-stack/dashboard/app-icon/idle-icon-512.png',
+    'ops/ro-stack/dashboard/app-icon/idle-splash.webp', 'ops/ro-stack/dashboard/app-icon/manifest.json',
+    'ops/ro-stack/dashboard/assets/idle-splash/splash.mp3', 'ops/ro-stack/dashboard/idle-splash.js',
+    'ops/ro-stack/dashboard/index.html', 'scripts/dashboard-static-files.json', 'tests/ops/dashboard-file-inventory.json',
+  ];
+  it('#642 browser-side file list is web-ui; #643 (asset manifest json) is assets', () => {
+    expect(decideSkip(pr642Browser, never).mode).toBe('web-ui');
+    expect(decideSkip(['docs/assets/G8L-158_LOCAL_ASSET_MANIFEST.json'], never).mode).toBe('assets');
+  });
+  it('the full #642 diff also touches scripts/** and ops/ro-stack/*.mjs, so it stays full', () => {
+    const all = [...pr642Browser, 'ops/ro-stack/dashboard-static-files.mjs', 'scripts/check-no-state-polling.mjs', 'scripts/test-dashboard-app-icon.mjs'];
+    expect(decideSkip(all, never).mode).toBe('full');
+  });
+  it('dashboard.mjs, any scripts/*.mjs, service/Native modules, package and workflow files are full', () => {
+    for (const file of ['ops/ro-stack/dashboard.mjs', 'scripts/x.mjs', 'ops/ro-stack/dashboard/service-entry.mjs',
+      'ops/ro-stack/dashboard/native-log-presentation.js', 'ops/ro-stack/dashboard/helper.mjs', 'ops/ro-stack/other.mjs',
+      'package.json', 'package-lock.json', '.github/workflows/ci.yml'])
+      expect(decideSkip(['ops/ro-stack/dashboard/idle-splash.js', 'a.png', file], never).mode, file).toBe('full');
+  });
+  it('empty, unavailable and over-limit diffs are full', () => {
+    expect(decideSkip([], never).mode).toBe('full');
+    expect(decideSkip(null, never).mode).toBe('full');
+    expect(decideSkip(Array.from({length: MAX_TRUSTED_FILES}, (_, i) => `docs/a${i}.png`), never).mode).toBe('full');
+  });
+  it('a markdown doc that code reads keeps an assets diff full; other assets are not text-pinned', () => {
+    const referenced = (file: string) => file === 'docs/notes/pinned.md';
+    expect(decideSkip(['a.png', 'docs/notes/pinned.md'], referenced).mode).toBe('full');
+    expect(decideSkip(['a.png', 'docs/notes/free.md'], referenced).mode).toBe('assets');
+  });
+  it('a docs data file that runtime code reads is full; one only tests read stays assets; docs/g211 json is never plain data', () => {
+    const runtimeRead = (file: string, scope?: string) => file === 'docs/x/pinned.json' && scope === 'runtime';
+    expect(decideSkip(['docs/x/pinned.json'], runtimeRead).mode).toBe('full');
+    expect(decideSkip(['docs/x/free.json'], runtimeRead).mode).toBe('assets');
+    expect(classify(['docs/g211/flow-registry.json']).mode).toBe('full');
+  });
+  it('root-level and policy files never count as assets', () => {
+    for (const file of ['README.md', 'docs/project-control/a.png.json', 'docs/control/x.json', 'docs/AGENTS.md', 'docs/../scripts/a.png', '/a.png'])
+      expect(classify(['x.png', file]).mode, file).toBe('full');
+  });
+  it('ci.yml: assets/web-ui reach the test job; only assets skips notify; only full runs the Native-wait guard', () => {
+    const lanes = workflow.jobs.test;
+    for (const mode of ['full', 'assets', 'web-ui']) expect(lanes.if).toContain(`needs.fast.outputs.mode == '${mode}'`);
+    expect(lanes.if).not.toContain("outputs.mode == 'docs'");
+    expect(lanes.env?.G211_CI_SKIP_NOTIFY).toContain("needs.fast.outputs.mode == 'assets'");
+    const guard = lanes.steps.find(step => step.name?.startsWith('Handler Native-wait guard'))!;
+    expect(guard.if).toContain("needs.fast.outputs.mode == 'full'");
+    const npmTest = lanes.steps.find(step => step.name === 'npmtest（npm test）')!;
+    expect(npmTest.if).not.toContain('mode');
+    const fast = workflow.jobs.fast.steps.filter(step => ['tooling（player-tooling vitest）', 'gacha', 'krm'].includes(step.name ?? ''));
+    expect(fast).toHaveLength(3);
+    for (const step of fast) expect(step.if).toContain("steps.skip.outputs.mode != 'docs'");
   });
 });

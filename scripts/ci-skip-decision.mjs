@@ -3,7 +3,7 @@
 // a docs-only diff still runs everything when any non-markdown tracked file names a changed doc (path or file name),
 // because a test may pin that document's text (docs/g211/*.md, docs/CURRENT_STATUS.md, ...).
 // Usage: node scripts/ci-skip-decision.mjs --event <pull_request|push|...> --base <sha> [--head <ref>]
-// Prints mode=docs|full and reason=...; only a pull_request can be docs.
+// Prints mode=docs|assets|web-ui|full and reason=...; only a pull_request can be narrower than full.
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -11,17 +11,26 @@ import { classify, diffFiles } from './ci-change-classifier.mjs';
 
 export function decideSkip(files, isReferenced) {
   const base = classify(files);
-  if (base.mode !== 'docs') return base;
-  const hit = files.find((file) => isReferenced(file));
+  if (base.mode === 'full') return base;
+  // docs: every file is markdown. assets / web-ui: a changed markdown doc is checked like docs mode; a non-markdown docs/** file is
+  // checked against runtime code only (scripts/ops/tools/.github, not tests/: vitest pins run in npm test, which assets/web-ui keep).
+  // Binary media elsewhere is pinned by hash tests that npm test runs.
+  const hit = files.find((file) => {
+    const p = file.replaceAll('\\', '/');
+    if (p.toLowerCase().endsWith('.md')) return isReferenced(file);
+    return p.startsWith('docs/') && isReferenced(file, 'runtime');
+  });
   return hit === undefined ? base : { mode: 'full', reason: `referenced-by-code:${hit}` };
 }
 
 // True when a tracked non-markdown file contains the doc's path or its file name.
-export function referencedByCode(file, cwd = process.cwd()) {
+// scope 'runtime' also ignores tests/** and .gitattributes (vitest runs in every non-docs mode).
+export function referencedByCode(file, scope = 'all', cwd = process.cwd()) {
   const names = [file.replaceAll('\\', '/'), path.posix.basename(file.replaceAll('\\', '/'))];
+  const excludes = scope === 'runtime' ? [':(exclude)tests', ':(exclude).gitattributes'] : [];
   for (const name of names) {
     try {
-      execFileSync('git', ['grep', '-q', '-F', '-e', name, '--', '.', ':(exclude)*.md'], { cwd, stdio: 'ignore' });
+      execFileSync('git', ['grep', '-q', '-F', '-e', name, '--', '.', ':(exclude)*.md', ...excludes], { cwd, stdio: 'ignore' });
       return true; // exit 0 = at least one match
     } catch (error) {
       if (error.status !== 1) return true; // exit 1 = no match; anything else (git failed) is unknown -> treat as referenced
@@ -42,8 +51,9 @@ function main(argv) {
   else if (!base) result = { mode: 'full', reason: 'no-base' };
   else {
     const files = diffFiles(base, arg('--head') || 'HEAD');
-    result = decideSkip(files, (file) => referencedByCode(file));
+    result = decideSkip(files, (file, scope) => referencedByCode(file, scope));
     if (result.mode === 'docs') result.reason = `docs-only:${files.join(',')}`;
+    else if (result.mode !== 'full') result.reason = `${result.reason}:${files.length} files`;
   }
   process.stdout.write(`mode=${result.mode}\nreason=${result.reason}\n`);
 }
