@@ -114,11 +114,11 @@ test('CLI reports metadata-only without bytes and exits nonzero for an empty byt
   }
 });
 
-test('the public inventory keeps six services and no private-cache rows', () => {
+test('the public inventory keeps seven services and no private-cache rows', () => {
   const manifest = JSON.parse(readFileSync(join(root, SERVICE_MEDIA_MANIFEST), 'utf8'));
   assert.deepEqual([...new Set(manifest.assets.map(row => row.service))].sort(),
-    ['card-alchemist', 'forge', 'heimdall', 'kafra', 'merchant', 'valkyrie']);
-  assert.equal(manifest.assets.length, 58);
+    ['card-alchemist', 'forge', 'heimdall', 'idle-splash', 'kafra', 'merchant', 'valkyrie']);
+  assert.equal(manifest.assets.length, 59);
   assert.equal(manifest.assets.filter(row => row.service === 'valkyrie').length, 11);
   assert.ok(manifest.assets.every(row => row.cache === 'public-immutable'));
   const publication = JSON.parse(readFileSync(new URL('./dashboard-static-files.json', import.meta.url), 'utf8'));
