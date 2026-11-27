@@ -31,6 +31,18 @@ Parts of roBrowserLegacy are copied under GPL-3.0 (compatible with this reposito
   src/Utils/PathFinding.js, and excerpts of Renderer/Entity/Entity.js, EntityRender.js,
   Engine/MapEngine/Entity.js, Engine/MapEngine/Main.js). Function bodies are verbatim; each file
   lists its source path, git blob and changes. Regenerate with scripts/gen-rbl-entity-vendor.mjs.
+- ops/ro-stack/dashboard/vendor/rbl/ — G8L-211 plan B (DECISIONS 11/27): the whole screen pipeline of the Odin eye, the import
+  closure of roBrowserLegacy 00018f7 (MapRenderer, EntityManager, EffectManager, Damage, SoundManager, Entity, the MapEngine
+  Entity/Skill packet handlers, the asset worker; 232 JS files plus 71 shader/text modules). Because this code runs inside the eye,
+  everything the eye ships that links to it is distributed under GPL-3.0, and the corresponding source is available to any player
+  who asks (this repository, scripts/fixtures/rbl-entity-00018f7/ holds the unmodified upstream files, SOURCE.json pins every git
+  blob). Files keep their upstream headers and are not minified. The only changes are line endings (unified to LF) and import strings (vite alias to relative path,
+  `?raw` to a `.raw.js` module, environment-boundary modules to shells under __stubs__/); function bodies are verbatim.
+  Regenerate with scripts/gen-rbl-vendor.mjs; the hand-written shells are in ops/ro-stack/dashboard/odin-rbl-env/.
+  Private client assets (sprites, maps, sound) are not part of this code and are not covered by it.
+  The Vendors/ folder carries third-party libraries bundled by roBrowserLegacy, each under its own terms: gl-matrix 2.2.0
+  (BSD 2-Clause, Copyright (c) 2013 Brandon Jones, Colin MacKenzie IV), iconv-lite (MIT), libgif / SuperGif (as stated in its header),
+  xmlparse (from Stefan Goessner's jsonxml, credit kept in its header) and a modified wasmoon Lua 5.1 build (MIT upstream; see its header).
 - scripts/fixtures/rbl-*/ — unmodified upstream files used as test oracles (SOURCE.json pins blobs).
 Other modules cite roBrowserLegacy as a behavior reference ("RBL <path>:<line>").
 

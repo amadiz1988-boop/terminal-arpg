@@ -1,0 +1,1 @@
+export default "#version 300 es\nprecision highp float;\nin vec2 vTextureCoord;\nout vec4 fragColor;\nuniform sampler2D uTexture;\nvoid main() {\n\tfragColor = texture(uTexture, vec2(vTextureCoord.x, 1.0 - vTextureCoord.y));\n}";

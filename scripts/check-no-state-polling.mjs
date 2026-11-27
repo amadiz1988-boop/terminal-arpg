@@ -23,11 +23,20 @@ export const ALLOWLIST = Object.freeze([
   'ops/ro-stack/dashboard/poc/auction-v1/app.js::clearTimeout(liveTimer); liveTimer = setTimeout(() => liveWork(null, () => LIVE.client.refresh(liveFilter())), 300);',
 ]);
 
+// G8L-211 B1: roBrowserLegacy code is vendored verbatim under dashboard/vendor/rbl/ (GPL-3, browser side, not a state poll).
+// The whole directory is out of scope; wiring it into the page (B3) gets its own review. Only this one path is excluded.
+export const EXCLUDED_DIRS = Object.freeze(['ops/ro-stack/dashboard/vendor/rbl']);
+const isExcluded = (path) => {
+  const norm = path.replace(/\\/g, '/');
+  return EXCLUDED_DIRS.some((dir) => norm === dir || norm.endsWith(`/${dir}`));
+};
+
 function* walk(dir) {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     const path = join(dir, entry.name);
-    if (entry.isDirectory()) yield* walk(path);
-    else if (/\.(?:js|mjs)$/.test(entry.name)) yield path;
+    if (entry.isDirectory()) {
+      if (!isExcluded(path)) yield* walk(path);
+    } else if (/\.(?:js|mjs)$/.test(entry.name)) yield path;
   }
 }
 

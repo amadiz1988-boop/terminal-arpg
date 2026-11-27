@@ -80,3 +80,22 @@ test('the removed paths stay removed: an old TRANSITIONAL cold reload line or a 
   // The old 5 s client poll, in its original shape, is reported.
   assert.equal(findStatePolls('streamWatchdog = setInterval(() => { if (!full) return; void refresh({ full }); }, interval);', 'ops/ro-stack/dashboard/app.js').length, 1);
 });
+
+test('vendor/rbl is excluded from the scan, but a state poll anywhere else under dashboard is still caught', async () => {
+  const { mkdtempSync, mkdirSync, writeFileSync, rmSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const tmp = mkdtempSync(join(tmpdir(), 'poll-excl-'));
+  try {
+    const dash = 'ops/ro-stack/dashboard';
+    const poll = 'setInterval(() => { refresh(); }, 500);';
+    for (const rel of ['vendor/rbl/Core/A.js', 'vendor/rbl-other/B.js', 'vendor/robrowser-legacy/C.js', 'panel/D.js']) {
+      mkdirSync(join(tmp, dash, rel, '..'), { recursive: true });
+      writeFileSync(join(tmp, dash, rel), poll);
+    }
+    const files = scan(tmp).map((entry) => entry.split('::')[0]).sort();
+    assert.deepEqual(files, [dash + '/panel/D.js', dash + '/vendor/rbl-other/B.js', dash + '/vendor/robrowser-legacy/C.js']);
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+});

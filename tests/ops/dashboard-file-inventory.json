@@ -646,6 +646,22 @@
     "kind": "前端需要"
   },
   {
+    "path": "odin-rbl-env/Background.js",
+    "kind": "伺服器專用"
+  },
+  {
+    "path": "odin-rbl-env/NetworkManager.js",
+    "kind": "伺服器專用"
+  },
+  {
+    "path": "odin-rbl-env/PacketVerManager.js",
+    "kind": "伺服器專用"
+  },
+  {
+    "path": "odin-rbl-env/_stub.js",
+    "kind": "伺服器專用"
+  },
+  {
     "path": "odin-sight-link.mjs",
     "kind": "前端需要"
   },
@@ -1099,6 +1115,1390 @@
   },
   {
     "path": "vendor/robrowser-legacy/excerpts.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Audio/BGM.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Audio/SoundManager.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Core/AIDriver.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Core/Client.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Core/Configs.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Core/Events.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Core/FileManager.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Core/FileSystem.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Core/LuaModuleLoader.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Core/MemoryItem.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Core/MemoryManager.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Core/PerfProbe.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Core/Preferences.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Core/Thread.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Core/ThreadEventHandler.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/DB/DBManager.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/DB/Effects/ArrowShowerEffects.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/DB/Effects/EffectConst.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/DB/Effects/EffectTable.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/DB/Effects/EndureEffect.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/DB/Effects/SoulStrikeEffect.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/DB/Effects/WeatherEffect.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/DB/Emotions.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/DB/EmotionsConst.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/DB/Items/EquipmentLocation.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/DB/Items/HatTable.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/DB/Items/ItemEffect.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/DB/Items/ItemRandomOptionTable.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/DB/Items/ItemTable.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/DB/Items/ItemType.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/DB/Items/RobeTable.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/DB/Items/ShieldTable.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/DB/Items/WeaponHitSoundTable.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/DB/Items/WeaponSoundTable.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/DB/Items/WeaponTable.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/DB/Items/WeaponTrailTable.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/DB/Items/WeaponType.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/DB/Items/WeaponTypeExpansion.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/DB/Jobs/AllMountTable.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/DB/Jobs/BabyTable.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/DB/Jobs/HairIndexTable.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/DB/Jobs/JobConst.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/DB/Jobs/JobHitSoundTable.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/DB/Jobs/JobNameTable.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/DB/Jobs/MountTable.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/DB/Jobs/PalNameTable.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/DB/Jobs/WeaponAction.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/DB/Jobs/WeaponJobTable.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/DB/Map/MapTable.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/DB/Map/PrivateAirship.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/DB/Map/WorldMap.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/DB/Monsters/AttackEffectTable.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/DB/Monsters/MonsterNameTable.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/DB/Monsters/MonsterTable.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/DB/Monsters/ShadowTable.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/DB/Pets/PetAction.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/DB/Pets/PetEmotionTable.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/DB/Pets/PetFriendlyState.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/DB/Pets/PetHungryState.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/DB/Pets/PetIllustration.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/DB/Pets/PetMessageConst.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/DB/Skills/CastAuraRule.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/DB/Skills/SkillAction.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/DB/Skills/SkillConst.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/DB/Skills/SkillEffect.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/DB/Skills/SkillInfo.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/DB/Skills/SkillMotionEffect.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/DB/Skills/SkillTreeMerge.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/DB/Skills/SkillTreeView.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/DB/Skills/SkillUnit.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/DB/Skills/SkillUnitConst.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/DB/Status/StatusConst.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/DB/Status/StatusEffectTable.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/DB/Status/StatusInfo.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/DB/Status/StatusState.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/DB/TownInfo.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Engine/MapEngine/Entity.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Engine/MapEngine/OffhandWeapon.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Engine/MapEngine/Skill.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Engine/MapEngine/StatusEffects.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Engine/SessionStorage.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Loaders/Action.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Loaders/Altitude.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Loaders/GR2Loader.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Loaders/GameFile.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Loaders/GameFileDecrypt.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Loaders/Ground.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Loaders/MapLoader.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Loaders/Model.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Loaders/Sprite.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Loaders/Str.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Loaders/Targa.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Loaders/World.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Loaders/wasm/gameFileDecrypt.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Loaders/wasm/paletteConvert.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Loaders/wasm/spriteCompile.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Loaders/wasm/targa.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Preferences/Audio.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Preferences/Camera.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Preferences/Graphics.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Preferences/Map.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Camera.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/EffectManager.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Effects/AreaSpawner.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Effects/ArrowFlight.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Effects/BezierArcThrow.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Effects/BezierArcThrowSim.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Effects/BoltRain.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Effects/BoltRainSim.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Effects/CastCircle.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Effects/CastCircleSim.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Effects/CastCone.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Effects/CastConeSim.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Effects/CastFunnel.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Effects/CastFunnelSim.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Effects/CastRing.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Effects/CastRingSim.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Effects/CasterMarks.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Effects/CasterStrobe.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Effects/CloudWeatherEffect.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Effects/Cylinder.fs.raw.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Effects/Cylinder.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Effects/Cylinder.vs.raw.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Effects/Damage.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Effects/EffectPrim.fs.raw.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Effects/EffectPrim.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Effects/EffectPrim.vs.raw.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Effects/EffectPrimSim.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Effects/EndureSim.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Effects/FlatColorTile.fs.raw.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Effects/FlatColorTile.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Effects/FlatColorTile.vs.raw.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Effects/GroundAura.fs.raw.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Effects/GroundAura.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Effects/GroundAura.vs.raw.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Effects/GroundScatter.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Effects/IceSpikes.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Effects/IceSpikesSim.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Effects/LPEffect.fs.raw.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Effects/LPEffect.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Effects/LPEffect.vs.raw.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Effects/Level99Bubble.fs.raw.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Effects/Level99Bubble.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Effects/Level99Bubble.vs.raw.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Effects/LockOnTarget.fs.raw.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Effects/LockOnTarget.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Effects/LockOnTarget.vs.raw.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Effects/MagicRing.fs.raw.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Effects/MagicRing.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Effects/MagicRing.vs.raw.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Effects/MagicTarget.fs.raw.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Effects/MagicTarget.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Effects/MagicTarget.vs.raw.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Effects/MagicTargetSim.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Effects/PoisonEffect.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Effects/PokJukWeatherEffect.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Effects/PostProcess.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Effects/PropertyGround.fs.raw.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Effects/PropertyGround.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Effects/PropertyGround.vs.raw.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Effects/QuadHorn.fs.raw.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Effects/QuadHorn.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Effects/QuadHorn.vs.raw.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Effects/RainWeather.fs.raw.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Effects/RainWeather.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Effects/RainWeather.vs.raw.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Effects/RotateLine.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Effects/RotateLineSim.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Effects/RsmEffect.fs.raw.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Effects/RsmEffect.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Effects/RsmEffect.vs.raw.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Effects/SakuraWeatherEffect.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Effects/ScreenDirection.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Effects/Shaders/Blind.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Effects/Shaders/Bloom.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Effects/Shaders/CAS.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Effects/Shaders/Cartoon.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Effects/Shaders/FXAA.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Effects/Shaders/GLSL/Blind.fs.raw.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Effects/Shaders/GLSL/Bloom.fs.raw.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Effects/Shaders/GLSL/BloomUpsampling.fs.raw.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Effects/Shaders/GLSL/CAS.fs.raw.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Effects/Shaders/GLSL/Cartoon.fs.raw.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Effects/Shaders/GLSL/Common.vs.raw.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Effects/Shaders/GLSL/CommonUpsampling.fs.raw.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Effects/Shaders/GLSL/FXAA.fs.raw.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Effects/Shaders/GLSL/GaussianBlur.fs.raw.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Effects/Shaders/GLSL/Models.fs.raw.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Effects/Shaders/GLSL/Models.vs.raw.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Effects/Shaders/GLSL/OccluderFade.glsl.raw.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Effects/Shaders/GLSL/VerticalFlip.fs.raw.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Effects/Shaders/GLSL/VerticalFlip.vs.raw.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Effects/Shaders/GLSL/Vibrance.fs.raw.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Effects/Shaders/GaussianBlur.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Effects/Shaders/Upsampling.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Effects/Shaders/VerticalFlip.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Effects/Shaders/Vibrance.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Effects/ShuffledGrid.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Effects/Sky.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Effects/SnowWeather.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Effects/Songs.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Effects/SoulStrikeSim.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Effects/SpiderWeb.fs.raw.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Effects/SpiderWeb.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Effects/SpiderWeb.vs.raw.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Effects/SpinSets.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Effects/SpiritSphere.fs.raw.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Effects/SpiritSphere.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Effects/SpiritSphere.vs.raw.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Effects/StrEffect.fs.raw.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Effects/StrEffect.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Effects/StrEffect.vs.raw.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Effects/SwirlingAura.fs.raw.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Effects/SwirlingAura.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Effects/SwirlingAura.vs.raw.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Effects/ThreeDEffect.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Effects/Tiles.fs.raw.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Effects/Tiles.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Effects/Tiles.vs.raw.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Effects/Trail.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Effects/TwoDEffect.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Effects/WarlockSphere.fs.raw.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Effects/WarlockSphere.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Effects/WarlockSphere.vs.raw.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Effects/WaterfallEffect.fs.raw.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Effects/WaterfallEffect.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Effects/WaterfallEffect.vs.raw.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Effects/WaterfallParticle.fs.raw.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Effects/WaterfallParticle.vs.raw.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Entity/Entity.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Entity/EntityAction.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Entity/EntityAnimations.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Entity/EntityAttachments.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Entity/EntityAura.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Entity/EntityCast.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Entity/EntityComposer.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Entity/EntityDialog.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Entity/EntityDisplay.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Entity/EntityDropEffect.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Entity/EntityEmblem.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Entity/EntityLife.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Entity/EntityOverlay.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Entity/EntityRender.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Entity/EntityRoom.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Entity/EntitySound.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Entity/EntityState.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Entity/EntityView.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Entity/EntityWalk.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Entity/Player.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/EntityManager.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/FramePacer.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/GR2/GR2Model.fs.raw.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/GR2/GR2Model.vs.raw.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/GR2/GR2ModelRenderer.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/GR2/actorAction.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/GR2/gr2Banks.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/GR2/gr2Math.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/GR2/gr2Pack.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/GR2/gr2World.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Map/Altitude.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Map/AnimatedModels.fs.raw.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Map/AnimatedModels.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Map/AnimatedModels.vs.raw.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Map/Effects.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Map/GridSelector.fs.raw.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Map/GridSelector.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Map/GridSelector.vs.raw.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Map/Ground.fs.raw.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Map/Ground.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Map/Ground.vs.raw.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Map/Models.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Map/OccluderFade.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Map/Sounds.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Map/Water.fs.raw.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Map/Water.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Map/Water.vs.raw.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/MapRenderer.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/Renderer.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/ScreenEffectManager.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/SignboardManager.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/SpriteAtlas.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/SpriteBatch.fs.raw.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/SpriteBatch.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/SpriteBatch.vs.raw.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/SpriteRenderer.fs.raw.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/SpriteRenderer.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Renderer/SpriteRenderer.vs.raw.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Utils/Base62.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Utils/BinaryReader.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Utils/CodepageManager.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Utils/Executable.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Utils/Inflate.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Utils/PathFinding.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Utils/Struct.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Utils/Texture.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Utils/WebGL.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Utils/gl-matrix.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Utils/wasmLoader.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Vendors/gl-matrix.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Vendors/iconv-lite.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Vendors/libgif.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Vendors/wasmoon-lua5.1.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/Vendors/xmlparse.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/__stubs__/Controls/EntityControl.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/__stubs__/Controls/KeyEventHandler.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/__stubs__/Controls/MouseEventHandler.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/__stubs__/Controls/ProcessCommand.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/__stubs__/Engine/MapEngine/Guild.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/__stubs__/Network/NetworkManager.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/__stubs__/Network/PacketStructure.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/__stubs__/Network/PacketVerManager.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/__stubs__/UI/Background.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/__stubs__/UI/Components/Announce/Announce.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/__stubs__/UI/Components/BasicInfo/BasicInfo.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/__stubs__/UI/Components/CartDecoration/CartDecoration.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/__stubs__/UI/Components/CartItems/CartItems.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/__stubs__/UI/Components/ChatBox/ChatBox.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/__stubs__/UI/Components/ChatRoom/ChatRoom.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/__stubs__/UI/Components/EntityRoom/EntityRoom.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/__stubs__/UI/Components/EntitySignboard/EntitySignboard.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/__stubs__/UI/Components/Equipment/Equipment.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/__stubs__/UI/Components/Escape/Escape.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/__stubs__/UI/Components/Guild/Guild.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/__stubs__/UI/Components/HomunInformations/HomunInformations.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/__stubs__/UI/Components/Inventory/Inventory.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/__stubs__/UI/Components/ItemSelection/ItemSelection.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/__stubs__/UI/Components/JoystickUI/JoystickUI.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/__stubs__/UI/Components/MakeArrowSelection/MakeArrowSelection.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/__stubs__/UI/Components/MercenaryInformations/MercenaryInformations.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/__stubs__/UI/Components/MiniMap/MiniMap.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/__stubs__/UI/Components/NpcMenu/NpcMenu.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/__stubs__/UI/Components/PartyFriends/PartyFriends.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/__stubs__/UI/Components/RefineWeaponSelection/RefineWeaponSelection.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/__stubs__/UI/Components/Sense/Sense.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/__stubs__/UI/Components/ShortCut/ShortCut.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/__stubs__/UI/Components/SkillList/SkillList.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/__stubs__/UI/Components/SkillListMH/SkillListMH.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/__stubs__/UI/Components/SkillTargetSelection/SkillTargetSelection.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/__stubs__/UI/Components/StatusIcons/StatusIcons.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/__stubs__/UI/CursorManager.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/__stubs__/UI/UIManager.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/__stubs__/Vendors/liblua5.1.wasm.url.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/__stubs__/_stub.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/__stubs__/npm/bson.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/__stubs__/npm/granny-ro-js/wasm.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "vendor/rbl/__stubs__/npm/lodash.js",
     "kind": "前端需要"
   },
   {
