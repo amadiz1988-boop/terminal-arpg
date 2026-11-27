@@ -159,6 +159,14 @@ test('P1 entity port tests have both scheduling and explicit registrations', () 
   }
 });
 
+test('B1 vendored screen pipeline test has both scheduling and explicit registration', () => {
+  const registry = readNotifyRegistry();
+  for (const file of ['scripts/test-g211-rbl-vendor.mjs']) {
+    assert.equal(stages.flat().filter(arg => arg === file).length, 1);
+    assert.equal(registry.added.filter(arg => arg === file).length, 1);
+  }
+});
+
 test('G3 FX scope test has both scheduling and explicit registration', () => {
   const registry = readNotifyRegistry();
   for (const file of ['scripts/test-g211-odin-fx-g3.mjs']) {

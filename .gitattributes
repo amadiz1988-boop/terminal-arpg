@@ -297,8 +297,8 @@ docs/g211/native-contract/* -text
 
 # Pinned RBL source fixtures are data: preserve original CP949 bytes and CRLF.
 scripts/fixtures/rbl-fx-00018f7/*.js -text whitespace=cr-at-eol
-# G8L-211 P1: pinned roBrowserLegacy 00018f7 entity sources (SOURCE.json pins every blob, three are CRLF upstream).
-scripts/fixtures/rbl-entity-00018f7/**/*.js -text whitespace=cr-at-eol
+# G8L-211 P1/B1: pinned roBrowserLegacy 00018f7 entity and screen-pipeline sources (SOURCE.json pins every blob; some are CRLF upstream; B1 adds shader/text ?raw files).
+scripts/fixtures/rbl-entity-00018f7/** -text whitespace=cr-at-eol
 scripts/fixtures/rbl-entity-00018f7/SOURCE.json text eol=lf
 # G8L-211 Q1: pinned roBrowserLegacy 00018f7 ground / world loaders and ground shaders (the shaders are CRLF upstream).
 scripts/fixtures/rbl-ground-00018f7/**/*.js -text whitespace=cr-at-eol

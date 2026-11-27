@@ -1,0 +1,1 @@
+export default "#version 300 es\nprecision highp float;\n\nin vec2 vTextureCoord;\nout vec4 fragColor;\n\nuniform sampler2D uDiffuse;\nuniform vec4 uColor;\n\nvoid main(void) {\n\tvec4 texColor = texture(uDiffuse, vTextureCoord);\n\n\tif (texColor.a < 0.01) {\n\t\tdiscard;\n\t}\n\n\tfragColor = texColor * uColor;\n}";

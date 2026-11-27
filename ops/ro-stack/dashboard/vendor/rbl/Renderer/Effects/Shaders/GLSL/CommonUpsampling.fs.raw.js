@@ -1,0 +1,1 @@
+export default "#version 300 es\nprecision mediump float;\nuniform sampler2D uSceneTexture;\n\nin vec2 vUv;\nout vec4 fragColor;\n\nvoid main() {\n\tvec3 original = texture(uSceneTexture, vUv).rgb; \n\tfragColor = vec4(original, 1.0);\n}";

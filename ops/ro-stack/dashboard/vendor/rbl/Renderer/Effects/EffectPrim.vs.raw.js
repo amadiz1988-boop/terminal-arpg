@@ -1,0 +1,1 @@
+export default "#version 300 es\nprecision highp float;\n\nin vec3 aPosition;\nin vec2 aTextureCoord;\n\nout vec2 vTextureCoord;\n\nuniform mat4 uModelViewMat;\nuniform mat4 uProjectionMat;\n\nvoid main(void) {\n    gl_Position   = uProjectionMat * uModelViewMat * vec4(aPosition, 1.0);\n    vTextureCoord = aTextureCoord;\n}\n";
