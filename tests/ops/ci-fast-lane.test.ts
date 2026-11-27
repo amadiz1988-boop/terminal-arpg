@@ -208,7 +208,7 @@ describe('G8L-211 affected-only modes (assets / web-ui) stay conservative', () =
     'ops/ro-stack/dashboard/app-icon/apple-touch-icon.png', 'ops/ro-stack/dashboard/app-icon/icon-192.png',
     'ops/ro-stack/dashboard/app-icon/icon-512.png', 'ops/ro-stack/dashboard/app-icon/idle-icon-512.png',
     'ops/ro-stack/dashboard/app-icon/idle-splash.webp', 'ops/ro-stack/dashboard/app-icon/manifest.json',
-    'ops/ro-stack/dashboard/assets/idle-splash/splash.mp3', 'ops/ro-stack/dashboard/idle-splash.js',
+    'ops/ro-stack/dashboard/assets/idle-splash/splash.ec5c19095b01ce15.mp3', 'ops/ro-stack/dashboard/idle-splash.js',
     'ops/ro-stack/dashboard/index.html', 'scripts/dashboard-static-files.json', 'tests/ops/dashboard-file-inventory.json',
   ];
   it('#642 browser-side file list is web-ui; #643 (asset manifest json) is assets', () => {

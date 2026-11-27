@@ -16,7 +16,7 @@ T=function(ms,c){setTimeout(function(){el.classList.add(c)},ms)};
 var au=null,sfxAt=-1;
 try{var ap=JSON.parse(localStorage.getItem("ro-audio")||"{}")||{},num=function(x,dflt){return Number.isFinite(x)?Math.min(100,Math.max(0,x)):dflt},
 sv=num(ap.soundVolume,50),mv=num(ap.masterVolume,100),gv=Math.min(100,15*(sv/50)*(mv/100));
-if(!calm&&!ap.muted&&ap.soundEnabled!==false&&gv>0){au=new Audio("/assets/idle-splash/splash.mp3");au.preload="auto";au.volume=Math.min(1,Math.pow(gv/100,1.6)*.9*6);
+if(!calm&&!ap.muted&&ap.soundEnabled!==false&&gv>0){au=new Audio("/assets/idle-splash/splash.ec5c19095b01ce15.mp3");au.preload="auto";au.volume=Math.min(1,Math.pow(gv/100,1.6)*.9*6);
 au.addEventListener("playing",function(){sfxAt=performance.now()-t0;var lag=sfxAt/1000-au.currentTime;if(lag>.08&&!done&&sfxAt<2500)try{au.currentTime=sfxAt/1000}catch{}},{once:true});
 var pr=au.play();if(pr&&pr.catch)pr.catch(function(){au=null})}}catch{au=null}
 function hush(){var a=au;if(!a)return;au=null;var v=a.volume,n=0,f=setInterval(function(){n++;try{a.volume=Math.max(0,v*(1-n/6))}catch{}if(n>=6){clearInterval(f);try{a.pause()}catch{}}},40)}
