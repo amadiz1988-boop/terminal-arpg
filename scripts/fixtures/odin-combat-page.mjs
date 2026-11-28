@@ -85,7 +85,7 @@ export function page() {
     async compose(importModule) {
       const source=ts.createSourceFile('app.js',fs.readFileSync(new URL('app.js',dashboard),'utf8'),ts.ScriptTarget.Latest,true);
       for(const node of source.statements) {
-        if(ts.isFunctionDeclaration(node) && ['rankingLayerAsset','showcaseLayersFor','showcaseAsset','layerAnchorOffset'].includes(node.name?.text))
+        if(ts.isFunctionDeclaration(node) && ['rankingLayerAsset','showcaseLayersFor','showcaseAsset','layerAnchorOffset','layerAnchorOffsetInto'].includes(node.name?.text))
           vm.runInContext(node.getText(source),ctx);
         if(!ts.isExpressionStatement(node))continue;
         const expression=node.expression;

@@ -482,6 +482,7 @@ let authenticated = false,
   minimapTerrain = null,
   minimapTerrainKey = '',
   minimapOriginalManager = null,
+  minimapStateVersion = 0,
   minimapTracks = new Map(),
   minimapMotionLastMap = '',
   minimapMotionLastAuthoritativeAt = null,
@@ -2347,6 +2348,21 @@ function layerAnchorOffset(
   return own && target
     ? { x: target.offsetX - own.offsetX, y: target.offsetY - own.offsetY }
     : { x: 0, y: 0 };
+}
+
+// The same answer written into the caller's own object: the eye's per-frame layers take this one (nothing built per layer).
+function layerAnchorOffsetInto(out, asset, reference, direction, layerFrame, referenceFrame = layerFrame) {
+  const ownFrames = asset?.anchors?.[direction];
+  const referenceFrames = reference?.anchors?.[direction];
+  const own = ownFrames?.length
+    ? ownFrames[layerFrame % ownFrames.length]
+    : null;
+  const target = referenceFrames?.length
+    ? referenceFrames[referenceFrame % referenceFrames.length]
+    : null;
+  if (own && target) { out.x = target.offsetX - own.offsetX; out.y = target.offsetY - own.offsetY; }
+  else { out.x = 0; out.y = 0; }
+  return out;
 }
 
 function paintShowcaseLayer(element, asset, pose, source = asset?.src) {
@@ -4263,6 +4279,7 @@ function ensureOriginalMinimapManager() {
   if (!minimapOriginalManager) {
     minimapOriginalManager = api.createManager({
       onChange: () => {
+        minimapStateVersion++;
         minimapTerrain = null;
         minimapTerrainKey = '';
         if (minimapLive && !minimapFrame)
@@ -4320,18 +4337,24 @@ async function ensureMap(name) {
     mapFieldName = '';
   }
 }
-function sampleMinimapTrack(track, now) {
-  if (!track || now >= track.until)
-    return { x: track?.toX ?? 0, y: track?.toY ?? 0 };
+const trackAt = { x: 0, y: 0 }; // the minimap paint's one scratch: read at once (projected), never kept
+function sampleMinimapTrackInto(out, track, now) {
+  if (!track || now >= track.until) {
+    out.x = track?.toX ?? 0;
+    out.y = track?.toY ?? 0;
+    return out;
+  }
   const progress = Math.max(
     0,
     Math.min(1, (now - track.since) / (track.until - track.since)),
   );
   const eased = progress * progress * (3 - 2 * progress);
-  return {
-    x: track.fromX + (track.toX - track.fromX) * eased,
-    y: track.fromY + (track.toY - track.fromY) * eased,
-  };
+  out.x = track.fromX + (track.toX - track.fromX) * eased;
+  out.y = track.fromY + (track.toY - track.fromY) * eased;
+  return out;
+}
+function sampleMinimapTrack(track, now) {
+  return sampleMinimapTrackInto({ x: 0, y: 0 }, track, now);
 }
 function updateMinimapTrack(key, x, y, now) {
   const previous = minimapTracks.get(key);
@@ -4657,7 +4680,8 @@ function paintMinimap(now) {
       point(npc.x ?? npc.pos?.x, npc.y ?? npc.pos?.y, 5, '#c873ff');
     if (minimapCombatObserved) {
       for (const monster of live.monsters ?? []) {
-        const position = sampleMinimapTrack(
+        const position = sampleMinimapTrackInto(
+          trackAt,
           minimapTracks.get(`monster:${monster.id}`),
           now,
         );
@@ -4684,7 +4708,8 @@ function paintMinimap(now) {
         fontSize = compact ? 10 : 11,
         labelCandidates = [];
       for (const player of live.players) {
-        const position = sampleMinimapTrack(
+        const position = sampleMinimapTrackInto(
+          trackAt,
           minimapTracks.get(`player:${player.id}`),
           now,
         );
@@ -4794,6 +4819,8 @@ globalThis.roOdinSight = Object.freeze({
   diagnostics: () => odinSightLink?.diagnostics() ?? null,
   states: () => odinSightLink?.stateDiagnostics() ?? null, // S16-B: what the state layer applied, placed and skipped (odin-sight-states diagnostics)
 });
+let eyeMapManager = null, eyeMapName = null, eyeMapVersion = -1;
+const eyeMapAnswer = { width: 0, height: 0, background: undefined };
 globalThis.roOdinEye?.mount({
   scene: globalThis.roOdinScene,
   onIntent: on => odinSightIntent(on),
@@ -4814,8 +4841,21 @@ globalThis.roOdinEye?.mount({
   live: () => minimapLive,
   observed: () => minimapCombatObserved && !minimapPlayerStale,
   position: (key) => (minimapTracks.has(key) ? sampleMinimapTrack(minimapTracks.get(key), performance.now()) : null),
-  map: () => mapField && { width: mapField.width, height: mapField.height, background: ensureOriginalMinimapManager()?.state(mapFieldName) },
-  hero: (action = 'stand') => characterShowcase.character && characterShowcase.manifest ? { manifest: characterShowcase.manifest, anchor: layerAnchorOffset,
+  // The eye asks every frame: the answer is written into its own object (true = the key has a track).
+  positionInto: (key, out) => { const track = minimapTracks.get(key); if (!track) return false; sampleMinimapTrackInto(out, track, performance.now()); return true; },
+  // One answer object kept and rewritten per ask (the eye reads it within its frame and keeps nothing), not a new one every frame.
+  map: () => {
+    if (!mapField) return mapField;
+    const manager = ensureOriginalMinimapManager();
+    // The manager's state() answers a new object each call; it only changes through its onChange (record settled, mode, zoom) or a new map name, so ask again then.
+    if (eyeMapManager !== manager || eyeMapName !== mapFieldName || eyeMapVersion !== minimapStateVersion) {
+      eyeMapManager = manager; eyeMapName = mapFieldName; eyeMapVersion = minimapStateVersion;
+      eyeMapAnswer.background = manager?.state(mapFieldName);
+    }
+    eyeMapAnswer.width = mapField.width; eyeMapAnswer.height = mapField.height;
+    return eyeMapAnswer;
+  },
+  hero: (action = 'stand') => characterShowcase.character && characterShowcase.manifest ? { manifest: characterShowcase.manifest, anchor: layerAnchorOffset, anchorInto: layerAnchorOffsetInto,
     layers: rankingLayerAsset({ classId: characterShowcase.character.classId, appearance: characterShowcase.character, equipment: characterShowcase.equipment }, action) } : null,
 });
 function renderMinimap(live, options = {}) {

@@ -18,7 +18,7 @@ function game(read: () => Promise<unknown>) {
   const characterShowcase = { manifest: null, loading: null, character: { classId: 3, sex: 'M', hair: 1 }, equipment: [] };
   const ctx = vm.createContext({ ...p.globals, characterShowcase, readClassicAsset: read, preloadCharacterShowcase: () => Promise.resolve(),
     minimapLive: p.options.live(), minimapCombatObserved: true, minimapPlayerStale: false, minimapTracks: new Map(), mapField: null,
-    performance: { now: () => 1000 }, layerAnchorOffset: () => ({ x: 0, y: 0 }),
+    performance: { now: () => 1000 }, layerAnchorOffset: () => ({ x: 0, y: 0 }), layerAnchorOffsetInto: (out: { x: number; y: number }) => { out.x = 0; out.y = 0; return out; },
     document: p.document, requestAnimationFrame: p.options.requestAnimationFrame, cancelAnimationFrame: p.options.cancelAnimationFrame });
   vm.runInContext('globalThis.window = globalThis', ctx);
   vm.runInContext(readFileSync(new URL('ro-asset-resolver.js', dashboard), 'utf8'), ctx);

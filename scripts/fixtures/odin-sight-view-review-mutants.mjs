@@ -79,7 +79,7 @@ export const REVIEW_NODE_MUTANTS = [
   ['table: a failure stays noted', V, `if (skillTablesFailed) { skillTablesAsked = false; skillTablesFailed = false; }`, `if (skillTablesFailed) { skillTablesAsked = false; }`],
   ['table: a failure asks at once', V, `.catch(() => { skillTablesFailed = true; })`, `.catch(() => { skillTablesAsked = false; })`],
   ['position: a new object each frame', C, `hero?.draw(ctx,t,position,entity)`, `hero?.draw(ctx,t,{...position},entity)`],
-  ['position: fallback handed the object itself', C, `else drawHero?.(ctx,t,{action:motion.action==='attack'?'attack':'stand',start:motion.t,speed:motion.speed,duration:motion.until-motion.t,...position});`, `else drawHero?.(ctx,t,position);`],
+  ['position: fallback handed the object itself', C, `drawHero?.(ctx,t,heroArgs);`, `drawHero?.(ctx,t,position);`],
   ['paint: another frame\'s motion', C, `motion=frame.heroMotion;`, `motion??=frame.heroMotion;`],
   ['paint: another frame\'s time', C, `t=frameT;`, `t||=frameT;`],
   ['paint: another frame\'s fallback', C, `drawHero=frameHero;`, `drawHero??=frameHero;`],
@@ -111,6 +111,5 @@ export const REVIEW_BROWSER_MUTANTS = [
 export const REVIEW_EQUIVALENT = [
   ['r10 ordered: no break', V, `if (slot === undefined) { dirty = true; break; }`, `if (slot === undefined) { dirty = true; continue; }`, 'only more turns of the loop: dirty is already set'],
   ['r20 die by <', V, `motion.t <= t - (at - entity.deathAt)`, `motion.t < t - (at - entity.deathAt)`, 'on the equal case both branches return the same clock'],
-  ['r57 images has to get', C, `if(!images.has(url)) {`, `if(!images.get(url)) {`, 'a record is always an object'],
   ['r68 frame: frames empty', S, `if (!frames) return null;`, `if (!frames?.length) return null;`, 'an empty row gives null either way'],
 ];

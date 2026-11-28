@@ -89,11 +89,11 @@ const NODE_MUTANTS = [
   ["manifest: asked every open","odin-combat-view.mjs","(manifestTask??=Promise","(manifestTask=Promise"],
   ["close: atlases kept","odin-combat-view.mjs","activeSince=Infinity;images.clear();world.close();","activeSince=Infinity;world.close();"],
   ["close: world kept","odin-combat-view.mjs","activeSince=Infinity;images.clear();world.close();","activeSince=Infinity;images.clear();"],
-  ['atlas: any path', COMBAT, `if(!monster?.file || !/^[a-z0-9_-]+\\.png$/i.test(monster.file))return null;`, `if(!monster?.file)return null;`],
-  ['atlas: eviction back', COMBAT, `const record={image:null};images.set(url,record);\n`, `const record={image:null};images.set(url,record);if(images.size>8)images.delete(images.keys().next().value);\n`],
+  ['atlas: any path', COMBAT, `if(!file || !MONSTER_FILE.test(file))return null;`, `if(!file)return null;`],
+  ['atlas: eviction back', COMBAT, `record={image:null};images.set(file,record);\n`, `record={image:null};images.set(file,record);if(images.size>8)images.delete(images.keys().next().value);\n`],
   // shared code touched
   ["a0: ready before its snapshot","odin-a0-combat.mjs","ready:() => snapshot!==null","ready:() => true"],
-  ['a0: scale fixed', A0, `{scale:.5,action:ready.cadence[action+dir]?action:0,dir,frame,...position}`, `{action:ready.cadence[action+dir]?action:0,dir,frame,...position,scale:.5}`],
+  ['a0: scale fixed', A0, `drawArgs.scale='scale' in position?position.scale:.5;`, `drawArgs.scale=.5;`],
   // R1: the review's survivors, by its id
   ['v06 baby: last id', VIEW, `4242,4244]`, `4242]`],
   ['v07 baby: row start', VIEW, `4096,4097,`, `4097,`],

@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { numberHost } from './damage-gl-double.mjs';
 import { scanFrameAllocations } from './odin-eye-alloc-lint.mjs';
 import { createDamageFxView } from '../../ops/ro-stack/dashboard/damage-fx-view.mjs';
+export { registerB3 } from './odin-eye-alloc-b3.mjs'; // B3's cases ride the same entry
 
 const NUMBERS = 36; // the LOG panel's own budget (damage-fx-view.mjs MAX_NUMBERS)
 const byText = (a, b) => a.localeCompare(b);
