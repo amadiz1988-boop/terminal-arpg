@@ -36,6 +36,7 @@
     "test:realtime": "node scripts/test-dashboard-realtime.mjs",
     "audit:gacha-predeploy": "node scripts/audit-gacha-wearable.mjs --require-store",
     "test:g211-notify": "node scripts/run-notify-suite.mjs",
+    "g211:affected": "node scripts/g211-affected-check.mjs",
     "test:g211-result-watermark-mutations": "node --max-old-space-size=1024 scripts/test-command-seq-response-mutations.mjs && node --max-old-space-size=1024 scripts/test-w-result-a-closed-through-mutations.mjs",
     "test:g211-tt-consumer-mutations": "node --max-old-space-size=512 scripts/test-g211-tt-consumer-mutations.mjs",
     "test:handler-native-wait": "node --max-old-space-size=2048 --test --test-timeout=120000 --import ./scripts/lib/resource-deadline.mjs --test-concurrency=1 scripts/test-check-no-handler-native-wait.mjs scripts/test-check-no-handler-native-wait-dated.mjs scripts/test-handler-native-wait-review.mjs scripts/test-handler-native-wait-runtime.mjs scripts/test-handler-native-wait-release.mjs scripts/test-handler-native-wait-wiring.mjs",
