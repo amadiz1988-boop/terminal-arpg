@@ -1,0 +1,195 @@
+// G8L-211 07: one-shot sight events reach the picture one by one (no "latest per entity" snapshot in between), and the plan B packet feed hands
+// each event to the handler Legacy registered (odin-rbl-env/NetworkManager.js hooks). Expected values are Legacy's: a packet is handled when it
+// arrives (Engine/MapEngine/Entity.js:2983-3065, onEntityUseSkill :1511, onEntityCastSkill :1846), so two in a frame are two plays and a cast
+// cancelled in the same frame has started; the effect ids are the SkillEffect rows the existing wiring test pins (use 57 -> 70 + 144, cast 271 -> 12;
+// a cast with a cast time also draws its ring, 12 on the caster, odin-skill-cues castRing / EffectManager.js:1469-1508).
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { join } from 'node:path';
+import test from 'node:test';
+import { chromium } from 'playwright';
+import '../ops/ro-stack/dashboard/odin-skill-tables.generated.js';
+import '../ops/ro-stack/dashboard/odin-ground.js';
+import { createOdinCombatView } from '../ops/ro-stack/dashboard/odin-combat-view.mjs';
+import { createOdinSightLink } from '../ops/ro-stack/dashboard/odin-sight-link.mjs';
+import { createRblFeed, PENDING, ROUTES } from '../ops/ro-stack/dashboard/odin-rbl-feed.mjs';
+import { createTimeline } from '../ops/ro-stack/dashboard/rift-viewer/rift-core.js';
+
+const repo = join(import.meta.dirname, '..');
+const SERVER = 1_700_000_000_000;
+const sceneOf = () => createOdinCombatView({
+  timeline: { offset: () => 0, subscribe() { return () => {}; } },
+  identity: () => ({ charId: 150160, heroId: 10, session: 'realpage' }),
+  now: () => 0,
+  hero: { draw() { return false; }, reset() {}, destroy() {} },
+  loadMonsters: async () => ({ monsters: {} }),
+  loadImage: async () => ({}),
+});
+function recorder() {
+  const calls = [];
+  return { calls, eye: { effect(id, actor) { calls.push([id, actor]); return 1; }, stop() { return 1; } } };
+}
+const entity = (id, kd, x, y, at = SERVER) => ({ e: 'in', at, id, kd, cls: kd === 'mob' ? 1002 : 0, x, y, dir: 2, st: 0, spd: 150, opt: 0, lv: 7, src: 'sight' });
+const use = (at = SERVER) => ({ e: 'use', at, s: 10, t: 20, sk: 57, val: 1, ok: 1 });
+const cast = (at = SERVER) => ({ e: 'cast', at, s: 10, t: 20, x: 102, y: 101, sk: 271, ms: 500, el: 0 });
+const cancel = (at = SERVER) => ({ e: 'cancel', at, id: 10 });
+const act = (ty, dmg, at = SERVER) => ({ e: 'act', at, s: 10, t: 20, amo: 400, dmo: 300, dmg, dmg2: 0, div: 1, ty });
+const frame = (k, ss, rest) => ({ v: 1, t: 'sight', cid: 99, epoch: 'realpage', k, ss, ts: SERVER, ...rest });
+const base = () => frame('base', 0, { map: 'prt_fild08', self: entity(10, 'pc', 100, 100) });
+
+test('the timeline lists every one-shot of a frame in lane order; the entity keeps only the latest (a state)', () => {
+  const timeline = createTimeline({ delayMs: 0 });
+  assert.equal(timeline.ingest(base(), SERVER), true);
+  const events = [entity(20, 'mob', 102, 101), use(), use(), cast(), cancel()];
+  assert.equal(timeline.ingest(frame('ev', 1, { ev: events }), SERVER), true);
+  timeline.due(SERVER + 50);
+  const view = timeline.view(SERVER + 50);
+  assert.deepEqual(view.events, [events[1], events[2], events[3]], 'two uses and the cancelled cast, the very objects Native sent');
+  assert.equal(timeline.store.get(10).cast, null, 'the state is the latest: the cast was cancelled');
+  timeline.due(SERVER + 66);
+  assert.deepEqual(timeline.view(SERVER + 66).events, [], 'a list is played once: the next due takes the next frame\'s');
+  timeline.reset();
+  assert.deepEqual(timeline.view(SERVER + 70).events, []);
+});
+
+test('the picture plays each listed one-shot: two uses in a frame are two plays, a cast cancelled in its frame still starts', () => {
+  const timeline = createTimeline({ delayMs: 0 });
+  timeline.ingest(base(), SERVER);
+  timeline.ingest(frame('ev', 1, { ev: [entity(20, 'mob', 102, 101), use(), use(), cast(), cancel()] }), SERVER);
+  timeline.due(SERVER + 50);
+  const view = timeline.view(SERVER + 50);
+  const scene = sceneOf(), rec = recorder();
+  assert.equal(scene.presentSkillSight({ entities: [], units: [] }, rec.eye, 0), 0); // the open frame (holds what the store had)
+  assert.equal(scene.presentSkillSight(view, rec.eye, 1), 6);
+  assert.deepEqual(rec.calls, [[70, 20], [144, 10], [70, 20], [144, 10], [12, 10], [12, 10]]);
+  assert.equal(scene.presentSkillSight(view, rec.eye, 2), 0, 'the same view asked again plays nothing');
+  // A one-shot whose entity the store does not hold plays nothing (the store keeps a use on its recipient t, a cast on its source s).
+  const lone = sceneOf(), loneRec = recorder();
+  lone.presentSkillSight({ entities: [], units: [] }, loneRec.eye, 0);
+  assert.equal(lone.presentSkillSight({ entities: [{ id: 10, kd: 'pc', action: 'idle', cls: 0 }], units: [], events: [{ ...use(), t: 99 }] }, loneRec.eye, 1), 0);
+});
+
+// The real lane (odin-sight-link.mjs) as app.js wires it: its tick hands eye.presentSkills the view it applied; rbl is the packet feed.
+function lane(t, feed) {
+  const scene = sceneOf(), rec = recorder(), presented = [];
+  // The mounted eye as the state book reads it (odin-eye.js fxEra / effect / stop / sound); its skill present goes to the real scene.
+  const eye = { fxEra: () => 0, effect: () => 1, stop: () => 1, sound() {}, presentSkills(view, tick) { presented.push(view); return scene.presentSkillSight(view, rec.eye, tick); } };
+  const link = createOdinSightLink({ charId: () => 0, viewerToken: () => '', ready: () => false, closeView() {}, changed() {}, notify() {}, trace() {},
+    commands: undefined, eye: () => eye, rbl: () => feed, mapCellsFetch: () => Promise.resolve(new Response(new Uint8Array(4), { status: 404 })) });
+  t.after(() => link.destroy());
+  link.setWanted(true);
+  link.state({ eye: { on: true } });
+  link.frame(base(), 0, '');
+  return { link, rec, presented, ev: (ss, ev) => link.frame(frame('ev', ss, { ev }), 0, '') };
+}
+
+test('the real lane: a tick presents its own one-shots once, and a closed eye presents and feeds nothing', t => {
+  const hooks = new Map(), PACKET = { ZC: { NOTIFY_STANDENTRY11: {}, NOTIFY_MOVEENTRY11: {}, NOTIFY_VANISH: {}, NOTIFY_ACT3: {} } };
+  const got = [];
+  for (const [name, key] of Object.entries(PACKET.ZC)) hooks.set(key, pkt => got.push([name, pkt]));
+  const feed = createRblFeed({ hooks, PACKET });
+  const { link, rec, ev } = lane(t, feed);
+  link.tick(400);
+  ev(1, [entity(20, 'mob', 102, 101), use(), use(), cast(), cancel(), act(0, 30), act(10, 90)]);
+  link.tick(500);
+  assert.deepEqual(rec.calls, [[70, 20], [144, 10], [70, 20], [144, 10], [12, 10], [12, 10]]);
+  link.tick(516);
+  assert.equal(rec.calls.length, 6, 'the next tick has no list of its own');
+  assert.deepEqual(got.map(([name, pkt]) => [name, pkt.GID]), [['NOTIFY_STANDENTRY11', 20], ['NOTIFY_ACT3', 10], ['NOTIFY_ACT3', 10]]);
+  assert.deepEqual(got.slice(1).map(([, pkt]) => [pkt.action, pkt.damage]), [[0, 30], [10, 90]], 'two attacks of a frame are two calls, the critical as 10');
+  assert.equal(feed.diagnostics().unrouted, 4, 'use, use, cast, cancel are rows still to fill, counted (the base is the stage\'s)');
+  link.state({ eye: { on: false } });
+  ev(2, [act(0, 40)]);
+  link.tick(600);
+  assert.equal(rec.calls.length, 6);
+  assert.equal(got.length, 3);
+  link.streamClosed();
+  assert.equal(feed.diagnostics().closed, true, 'the session going closes the feed');
+  assert.equal(feed.feed(act(0, 1)), false);
+});
+
+test('feed rows: Legacy\'s parsed packet fields (PacketStructure 00018f7), and every other sight event is a named row still to fill', () => {
+  assert.deepEqual(ROUTES.in(entity(20, 'mob', 102, 101)), ['NOTIFY_STANDENTRY11',
+    { objecttype: 5, GID: 20, AID: 20, speed: 150, effectState: 0, job: 1002, clevel: 7, PosDir: [102, 101, 2], state: 0 }]);
+  assert.deepEqual(ROUTES.in({ ...entity(10, 'pc', 1, 2), hp: 5, mhp: 9, nm: 'a', w: { tx: 4, ty: 5, t0: 77 } }), ['NOTIFY_MOVEENTRY11',
+    { objecttype: 0, GID: 10, AID: 10, speed: 150, effectState: 0, job: 0, clevel: 7, hp: 5, maxhp: 9, name: 'a', moveStartTime: 77, MoveData: [1, 2, 4, 5] }]);
+  assert.deepEqual(ROUTES.out({ e: 'out', id: 20, why: 1 }), ['NOTIFY_VANISH', { GID: 20, type: 1 }]);
+  assert.deepEqual(ROUTES.act({ ...act(10, 90), dmg2: 7, div: 2 }), ['NOTIFY_ACT3',
+    { GID: 10, targetGID: 20, startTime: SERVER, attackMT: 400, attackedMT: 300, damage: 90, count: 2, action: 10, leftDamage: 7 }]);
+  // Every sight event of the contract is either routed or pending (odin-entities fields), none both.
+  const fields = readFileSync(join(repo, 'ops/ro-stack/dashboard/odin-entities.js'), 'utf8').match(/const fields = \{([\s\S]*?)\};/)[1];
+  const names = [...fields.matchAll(/(\w+): \[/g)].map(m => m[1]).sort((a, b) => a.localeCompare(b));
+  assert.deepEqual([...Object.keys(ROUTES), ...PENDING].sort((a, b) => a.localeCompare(b)), names);
+  const feed = createRblFeed({ hooks: new Map(), PACKET: { ZC: {} } });
+  assert.equal(feed.feed(act(0, 1)), false);
+  assert.equal(feed.diagnostics().unhooked, 1, 'a route whose handler nobody registered is counted, not thrown');
+  assert.throws(() => createRblFeed({ hooks: null, PACKET: { ZC: {} } }), TypeError);
+});
+
+// Legacy's own handlers (vendor/rbl, registered by EntityEngine) take the fed packets: hero and monster become Legacy entities, a normal and a
+// critical attack reach Damage.add (type null / Damage.TYPE.CRIT, Entity.js:735-741) and the monster's EF_HIT1 (:719-731). CI has no client
+// assets (no damage skin, no sprites), so Damage.add's own drawing and its hit sound (Damage.js:616-621, played when the number is drawn) are
+// not reached here: the call and its arguments are the contract.
+const DASH = join(repo, 'ops/ro-stack/dashboard');
+const PAGE = `<!doctype html><meta charset="utf-8"><body><script type="module">
+try {
+  const R = '/rbl';
+  // One after another, the engine first (as the B1 smoke does): Legacy's modules import each other in cycles (EntityManager <-> Entity), and
+  // parallel dynamic imports would let one evaluate before its cycle partner exists.
+  const load = async urls => { const out = []; for (const url of urls) out.push(await import(url)); return out; };
+  const [{ default: EntityEngine }, { hooks }, { default: PACKET }, { default: EntityManager }, { default: Damage }, { default: EffectManager },
+    { default: Session }, { default: Entity }, { createRblFeed }, { default: Thread }] = await load([R + '/Engine/MapEngine/Entity.js', R + '/__stubs__/Network/NetworkManager.js',
+    R + '/__stubs__/Network/PacketStructure.js', R + '/Renderer/EntityManager.js', R + '/Renderer/Effects/Damage.js', R + '/Renderer/EffectManager.js',
+    R + '/Engine/SessionStorage.js', R + '/Renderer/Entity/Entity.js', '/odin-rbl-feed.mjs', R + '/Core/Thread.js']);
+  Thread.init(); // Engine/GameEngine.js:137: the asset worker Entity.set asks (no assets here: every file is a 404)
+  const damage = [], spam = [];
+  const add = Damage.add, spamFn = EffectManager.spam;
+  Damage.add = function (n, target, tick, weapon, type) { damage.push([n, target?.GID ?? null, type ?? null]); return add.apply(this, arguments); };
+  EffectManager.spam = function (par) { spam.push([par?.effectId, par?.ownerAID]); return spamFn.apply(this, arguments); };
+  EntityEngine();
+  // The stage's part (Engine/MapEngine.js:626-700 onLoad): the hero is Session.Entity, in EntityManager.
+  Session.AID = Session.GID = 10;
+  Session.Entity = new Entity();
+  Session.Entity.set({ objecttype: Entity.TYPE_PC, GID: 10, job: 0, sex: 1, PosDir: [100, 100, 2], speed: 150, clevel: 7 });
+  EntityManager.add(Session.Entity);
+  const feed = createRblFeed({ hooks, PACKET });
+  const ev = (e, rest) => feed.feed({ e, at: 1, ...rest });
+  ev('in', { id: 20, kd: 'mob', cls: 1002, x: 102, y: 101, dir: 2, st: 0, spd: 150, opt: 0, lv: 7, src: 'sight' });
+  ev('act', { s: 10, t: 20, amo: 400, dmo: 300, dmg: 30, dmg2: 0, div: 1, ty: 0 });
+  ev('act', { s: 10, t: 20, amo: 400, dmo: 300, dmg: 90, dmg2: 0, div: 1, ty: 10 });
+  const open = { hero: EntityManager.get(10)?.objecttype, mob: EntityManager.get(20)?.objecttype, damage: damage.slice(), hit1: spam.filter(s => s[1] === 20).length };
+  feed.close();
+  ev('act', { s: 10, t: 20, amo: 400, dmo: 300, dmg: 50, dmg2: 0, div: 1, ty: 0 });
+  window.__out = { open, after: damage.length, crit: Damage.TYPE.CRIT, diagnostics: feed.diagnostics() };
+} catch (error) { window.__out = { error: String(error?.stack ?? error) }; }
+</script>`;
+
+test('browser: Legacy\'s own handlers take the fed packets (hero, monster, normal and critical numbers), a closed feed reaches nothing', { timeout: 120000 }, async () => {
+  const server = createServer((req, res) => {
+    const url = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+    if (url === '/') { res.writeHead(200, { 'content-type': 'text/html' }); res.end(PAGE); return; }
+    const file = url === '/odin-rbl-feed.mjs' ? join(DASH, 'odin-rbl-feed.mjs') : url.startsWith('/rbl/') ? join(DASH, 'vendor', url) : null;
+    if (!file || !/\.m?js$/.test(file) || !file.startsWith(join(DASH, url === '/odin-rbl-feed.mjs' ? '' : 'vendor/rbl'))) { res.writeHead(404); res.end(); return; }
+    try { const body = readFileSync(file); res.writeHead(200, { 'content-type': 'text/javascript' }); res.end(body); } catch { res.writeHead(404); res.end(); }
+  });
+  await new Promise((resolve, reject) => { server.once('error', reject); server.listen(0, '127.0.0.1', resolve); });
+  const browser = await chromium.launch({ headless: true });
+  try {
+    const page = await browser.newPage();
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    await page.goto(`http://127.0.0.1:${server.address().port}/`);
+    const out = await (await page.waitForFunction(() => window.__out, null, { timeout: 60000 })).jsonValue();
+    assert.equal(out.error, undefined, out.error);
+    assert.deepEqual(errors, []);
+    assert.deepEqual([out.open.hero, out.open.mob], [0, 5], 'hero and monster are Legacy entities');
+    assert.deepEqual(out.open.damage, [[30, 20, null], [90, 20, out.crit]], 'a normal number, then a critical one, on the monster');
+    assert.equal(out.open.hit1, 2, 'each hit on a monster spams EF_HIT1 on it');
+    assert.equal(out.after, 2, 'a closed feed reaches no handler');
+    assert.deepEqual(out.diagnostics, { closed: true, fed: 3, unrouted: 0, unhooked: 0, ignored: 1 });
+  } finally {
+    await browser.close();
+    await new Promise(resolve => server.close(resolve));
+  }
+});
