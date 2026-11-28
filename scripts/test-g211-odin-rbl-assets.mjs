@@ -5,6 +5,7 @@
 // without them; the drawing itself is checked locally with the client (scripts/trace-odin-rbl-assets.mjs, REPORT).
 import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync, mkdirSync, utimesSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { extname, join, resolve } from 'node:path';
@@ -14,6 +15,7 @@ import ts from 'typescript';
 import { chromium } from 'playwright';
 import { createRblClientStatic, rblKey, rblKeyOfPath } from '../ops/ro-stack/dashboard/rbl-client-static.mjs';
 import { RECORD_PATH, SCOPE, SELECTION_PATH, buildRecord, payloadOf, readClientManifest, sha256, treeDigest, verifyRecord } from './lib/odin-rbl-assets.mjs';
+import { runtimeFiles } from './lib/web-manifest-runtime.mjs';
 
 const repo = join(import.meta.dirname, '..');
 const DASH = join(repo, 'ops/ro-stack/dashboard');
@@ -77,6 +79,15 @@ void test('verifyRecord refuses a record with a model, a missing map file, a bad
   assert.match(variant(r => { r.files[0].key = r.files[0].key.toUpperCase(); resort(r); }), /not a Legacy key/);
   assert.match(variant(r => { r.treeSha256 = '0'.repeat(64); }), /treeSha256/);
   assert.match(variant(r => { r.missing = ['data/x.spr']; }), /not in the client/);
+});
+
+// The deploy manifest's runtime graph reaches Legacy through app.js -> odin-rbl-stage.mjs; a web address in a vendored file
+// ("see https://emscripten.org/docs/...") is not a docs read (scripts/lib/web-manifest-runtime.mjs docLiteral). Raw docs paths are still
+// refused (scripts/test-web-manifest-runtime.mjs).
+void test('the deploy manifest\'s runtime graph takes the stage and the vendored Legacy it imports', () => {
+  const paths = execFileSync('git', ['-C', repo, 'ls-files', '-z'], { encoding: 'utf8' }).split('\0').filter(Boolean);
+  const { files } = runtimeFiles(paths, path => readFileSync(join(repo, path)));
+  for (const path of ['ops/ro-stack/dashboard/odin-rbl-stage.mjs', 'ops/ro-stack/dashboard/vendor/rbl/Vendors/wasmoon-lua5.1.js']) assert.ok(files.has(path), path);
 });
 
 // The route: one table of the ways a request can come.

@@ -421,7 +421,6 @@
     }
     function hideLegacy() {
       if (st.rbl) st.rbl.hidden = true;
-      if (st.rblShown && st.fx && st.opened) st.fx.hidden = false;
       st.rblShown = false;
     }
     function drawOver(t, th) {
