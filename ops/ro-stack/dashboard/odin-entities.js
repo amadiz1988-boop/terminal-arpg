@@ -33,9 +33,22 @@ export class OdinEntity extends EntityStatics {
   // right hand's animSpeed (combat-timeline expandAttackAct); the left hand turns at attackMT + delayTime, which the cue has as one sum.
   odinAttack(target, cue) {
     setLocalClock(cue.t);
+    // Legacy gets 0x88 STOPMOVE before 0x8a ACT, so lookTo sees the snapped cell. Sight's stop may reach us after this cue: keep the
+    // facing from before the turn to redo it then (odinRelook).
+    this.odinLook = { t: cue.t, target, direction: this.direction, headDir: this.headDir };
     attackLook(this, target);
     const left = cue.hand === 'left';
     attackAction(this, { leftDamage: left ? 1 : 0, attackMT: Number(cue.until) || 0 }, Number(cue.speed) || 0, 0);
+  }
+  // A stop that happened at or before the last attack's time came late (sight and combat are two pushes): Legacy turned from its cell, so
+  // turn again from the old facing now that the entity stands on it. Only the same entity's last attack, and not once it has moved on.
+  odinRelook(stopAt) {
+    const look = this.odinLook;
+    this.odinLook = null;
+    if (!look || stopAt > look.t || !look.target || this.action === this.ACTION.WALK) return;
+    this.direction = look.direction;
+    this.headDir = look.headDir;
+    attackLook(this, look.target);
   }
   // What DB.getWeaponAction / getAttackSlice answer for this entity (odin-rbl-adapter DB): its look's row of the generated WeaponAction /
   // AttackSlice tables, { attack: 0 | 1 | 2, slice: { frame, length } | null, skill: ACTION }. Legacy keeps the weapon view id there.
@@ -243,6 +256,7 @@ export function createEntityStore({ cells = null } = {}) {
         playAt(event.at);
         entity.walkFrom = null;
         legacy(onEntityStopMove, { AID: entity.id, xPos: event.x, yPos: event.y });
+        entity.odinRelook(at2local(event.at));
         break;
       case 'hp': entity.hp = event.hp; entity.mhp = event.mhp; break;
       case 'look': entity.look = [...event.look]; break;

@@ -165,6 +165,7 @@ export function legacyHero({self,mobs=[],at=1000,weapon=null}){
       L.setClock(e.at,e.at);
       if(e.e==='in')spam(e,e.at);
       else if(e.e==='mv' && e.id===self.id)L.handlers.onPlayerMove({MoveData:[e.fx,e.fy,e.tx,e.ty],moveStartTime:e.t0});
+      else if(e.e==='stop')L.handlers.onEntityStopMove({AID:e.id,xPos:e.x,yPos:e.y});
       else if(e.e==='mv'){const u=L.EntityManager.get(e.id);L.handlers.onEntitySpam({objecttype:u.objecttype,GID:e.id,job:u._job,moveStartTime:e.t0,MoveData:[e.fx,e.fy,e.tx,e.ty]});}
     },
     // One cue of combat-timeline, at its own time: the motion of the hero (onEntityAction :695-700 lookTo, :848-885 setAction; a skill is
