@@ -597,7 +597,6 @@ const fresh = () => {
 const measured = (counts, bytes = 100) => ({ 'S-X': { counts, bytes } });
 const write = (stored, results, ...reason) => planWrite(stored, results, { reason: reason.length ? reason[0] : REASON, date: '2026-11-07' }); // an explicit undefined means no reason
 const triples = next => next.increases.map(({ key, from, to }) => [key, from, to]);
-
 void test('increase ledger: a reason needs text, a length and a PR number', () => {
   for (const missing of [undefined, null, 42, {}]) assert.equal(reasonProblem(missing), 'missing');
   for (const empty of ['', '   ', '\t\n']) assert.equal(reasonProblem(empty), 'empty');
@@ -610,7 +609,6 @@ void test('increase ledger: a reason needs text, a length and a PR number', () =
   for (const ok of [REASON, 'cast bar and shout text, PR 77', 'cast bar and shout text, pr77', '  cast bar and shout text, PR #5  ']) assert.equal(reasonProblem(ok), null, ok);
   assert.equal(keyOf('S-B.N1', 'Array.map'), 'S-B.N1:Array.map');
 });
-
 void test('increase ledger: a rise without a reason is refused, with a reason it is recorded and the next run is green', () => {
   const stored = fresh(), before = clone(stored);
   const rose = measured({ 'Array.map': 3, 'ctx.createLinearGradient': 1 });
@@ -627,7 +625,6 @@ void test('increase ledger: a rise without a reason is refused, with a reason it
   assert.equal(write(next, rose, undefined).increases.length, 1, 'writing the same values again needs and adds nothing');
   assert.equal(write(stored, rose, '  ' + REASON + '  ').increases[0].reason, REASON, 'the reason is stored trimmed');
 });
-
 void test('increase ledger: bytes, a new counter and a new case are rises from zero and need a reason too', () => {
   const stored = fresh();
   assert.throws(() => write(stored, measured({ 'Array.map': 2, 'ctx.createLinearGradient': 1 }, 150), 'no'), /S-X:bytes rose 100 -> 150/);
