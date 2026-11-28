@@ -224,6 +224,19 @@ void test('while Legacy\'s screen is active it is the one scene: the eye\'s own 
   assert.equal(canvas.parentNode, null, 'a destroyed eye keeps no Legacy canvas');
 });
 
+void test('an eye destroyed while Legacy\'s screen shows says Legacy is no longer active (the page\'s hit sounds come back)', async () => {
+  const p = fixtureModule.exports.fixture();
+  Object.assign(globalThis, p.globals);
+  const canvas = p.element('canvas');
+  const stage = { canvas, active: () => true, size() {}, syncVolume() {} };
+  const eye = globalThis.roOdinEye.mount({ ...p.options, legacyScene: () => stage });
+  eye.open(false); p.step(); p.step();
+  assert.equal(eye.legacyActive(), true);
+  eye.destroy();
+  assert.equal(eye.legacyActive(), false);
+  assert.equal(canvas.parentNode, null);
+});
+
 // The stage in a browser: no client files (CI), the real route over a tree that holds one name.
 const TYPES = { '.js': 'text/javascript', '.mjs': 'text/javascript' };
 const PAGE = `<!doctype html><meta charset="utf-8"><body><div id="slot"></div><script type="module">
@@ -256,6 +269,14 @@ try {
   let feed = stage.open();
   feed.feed(undefined, base('prontera'));
   out.uncovered = { active: stage.active(), booted: stage.diagnostics().booted };
+  // Map load answers Legacy's main thread has handled (the stage wraps Thread.send at boot, around this one: counted after its check).
+  const { default: Thread } = await import(V + 'Core/Thread.js');
+  let answered = 0, inits = 0;
+  const init = Renderer.init;
+  Renderer.init = function (...a) { inits++; return init.apply(this, a); }; // Legacy boots once per page, however many maps the stage enters
+  const send = Thread.send;
+  Thread.send = (type, data, cb) => send(type, data, type === 'LOAD_MAP' && cb ? (...a) => { try { return cb(...a); } finally { answered++; } } : cb);
+  const handled = async n => { const end = performance.now() + 30000; while (answered < n && performance.now() < end) await new Promise(r => setTimeout(r, 20)); };
   const asked = async n => { await fetch('/__asked?n=' + n); }; // answered once the route has seen n requests for the map
   feed.feed(undefined, base());
   await asked(1);
@@ -286,7 +307,8 @@ try {
   out.again = stage.active();
   await asked(2);
   await fetch('/__release?n=1');
-  out.staleIgnored = stage.active();
+  await handled(1);
+  out.staleIgnored = { active: stage.active(), answered };
   await fetch('/__release?n=1');
   const end = performance.now() + 30000;
   while (stage.active() && performance.now() < end) await new Promise(r => setTimeout(r, 50));
@@ -303,6 +325,8 @@ try {
   const old = feed;
   feed = stage.open();
   out.replaced = { oldFeeds: old.feed({ e: 'out', at: 1, id: 20, why: 0 }), active: stage.active() };
+  old.feed(undefined, base()); // the old session's base enters nothing
+  out.replaced.oldBase = stage.active();
   feed.feed(undefined, base());
   old.close();
   out.oldClosed = stage.active();
@@ -313,6 +337,7 @@ try {
   lookNow = look;
   out.failed = { active: stage.active(), failed: stage.diagnostics().feed.failed !== null, later: feed.feed(undefined, base()), after: stage.active() };
   feed.close();
+  out.inits = inits;
 } catch (error) { out.error = String(error?.stack ?? error); }
 out.done = true;
 </script>`;
@@ -375,15 +400,16 @@ void test('browser: the stage enters a covered base only, asks the route for the
       assert.deepEqual(out.closed, { active: false, rendering: false, loading: false, currentMap: '', mob: null, sounds: true, after: false },
         'closing stops the loop, frees the map and its entities, stops sounds, forgets the map and feeds nothing more');
       assert.equal(out.again, true, 'a new session loads the map again (currentMap was cleared)');
-      assert.equal(out.staleIgnored, true, 'the closed session\'s failed load does not end the new one');
+      assert.deepEqual(out.staleIgnored, { active: true, answered: 1 }, 'the closed session\'s failed load does not end the new one');
       assert.equal(out.loadFailed.active, false, 'a map Legacy cannot load leaves the stage: the eye draws its own picture');
       assert.equal(typeof out.loadFailed.failure, 'string');
       assert.equal(out.loadFailed.loading, false);
       assert.deepEqual([out.reentered, out.uncoveredLeaves], [true, { active: false, fed: false, mob: null }], 'an uncovered base leaves Legacy\'s map');
-      assert.deepEqual(out.replaced, { oldFeeds: false, active: false });
+      assert.deepEqual(out.replaced, { oldFeeds: false, active: false, oldBase: false });
       assert.equal(out.oldClosed, true, 'a replaced feed closing does not end the new session\'s map');
       assert.equal(out.threw, false);
       assert.deepEqual(out.failed, { active: false, failed: true, later: false, after: false });
+      assert.equal(out.inits, 1, 'Legacy is booted once');
       assert.deepEqual(errors, []);
       assert.deepEqual(answers.slice(0, 2), [true, true], 'each map request reached the route and got the recorded bytes');
       // The hero Legacy draws is the state push's look: a man (sex 1, rAthena SEX_MALE) Novice with hair 2, which Legacy names 1

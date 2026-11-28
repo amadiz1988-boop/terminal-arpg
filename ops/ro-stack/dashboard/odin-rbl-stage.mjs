@@ -2,7 +2,7 @@
 // EntityManager, Damage, EffectManager, SoundManager — mounted as the eye's one visible scene where the private raw tree covers it.
 // Boot, map entry and leave follow Legacy's engine: Thread.init / Renderer.init (Engine/GameEngine.js:137,145), the handlers register themselves
 // (EntityEngine / SkillEngine), MapRenderer.onLoad adds the hero and aims the camera (Engine/MapEngine.js:626-700), MapRenderer.setMap; leaving
-// is Renderer.stop + MapRenderer.free + SoundManager.stop (Engine/MapEngine.js:864-866) and a cleared currentMap so the next entry loads the
+// is Renderer.stop + MapRenderer.free (which stops SoundManager; Engine/MapEngine.js:864-866) and a cleared currentMap so the next entry loads the
 // map again (:169). Packets come one by one from the sight lane (odin-rbl-feed.mjs); this module only gives them a stage.
 // Browser only: the vendor tree has import-time side effects (test-g211-rbl-vendor).
 import Thread from './vendor/rbl/Core/Thread.js';
@@ -38,13 +38,12 @@ export function covers(scope, frame, look) {
 
 let booted = false, loadFailed = null;
 // A map the worker could not load (ThreadEventHandler.js:145-150 onload(false, error)): Legacy shows its error box and stays on the loading
-// screen (MapRenderer.js:600-603); the eye has neither, so the stage leaves Legacy's map and the eye draws its own picture. Legacy's own
-// step still runs first; only the box, a UI shell here, may fail. A load replaced since (setMap / cancelLoad bump _loadId) says nothing about
-// the current one: Legacy's own rule for its load steps (MapRenderer.js:442-448 loadStep).
+// screen (MapRenderer.js:600-603); the eye has neither (UIManager is a shell, __stubs__/UI/UIManager.js), so the failure step is not run:
+// the stage leaves Legacy's map and the eye draws its own picture. A load replaced since (setMap / cancelLoad bump _loadId) says nothing
+// about the current one: Legacy's own rule for its load steps (MapRenderer.js:442-448 loadStep).
 function watchMapLoad(callback, loadId) {
   return (success, ...rest) => {
     if (success) return callback(success, ...rest);
-    try { callback(success, ...rest); } catch { /* UIManager.showErrorBox is a shell (__stubs__/UI/UIManager.js) */ }
     if (loadId === MapRenderer._loadId) loadFailed?.(rest[0]);
   };
 }
@@ -97,8 +96,7 @@ export function createRblStage({ scope, volume = () => 1, selfLook = () => null 
     map = null;
     if (MapRenderer.loading) MapRenderer.cancelLoad();
     Renderer.stop();
-    MapRenderer.free();
-    SoundManager.stop();
+    MapRenderer.free(); // its last step is SoundManager.stop (Renderer/MapRenderer.js:290)
     MapRenderer.currentMap = '';
   }
   // A base: the hero and the map (Engine/MapEngine.js:626-700 onLoad, Renderer/MapRenderer.js:149 setMap). A base the tree does not cover
