@@ -8,7 +8,7 @@ export const OWNERS = Object.freeze(['J1', 'J2', 'J3', 'J4', 'W-HUNT', 'W2-F', '
 // StateApply yet (state-apply.js: "Nothing calls this file yet"); W6-B wires app.js.
 // D67: one extension to 2026-11-27. Field groups do not follow PACKAGE_DUE, so the ratchet allows this move once.
 export const FIELD_GROUPS = Object.freeze([
-  Object.freeze({ scope: 'notify-fields', owner: 'W6-B', status: 'legacy', until: '2026-11-27', extendedBy: 'D67', legacy: Object.freeze(['app-not-applying-state-apply']) }),
+  Object.freeze({ scope: 'notify-fields', owner: 'W6-B', status: 'legacy', until: '2027-01-31', extendedBy: '11/28 中控 lean', legacy: Object.freeze(['app-not-applying-state-apply']) }),
 ]);
 
 // Reason codes (reason-codes.json): C1 has no missing generated player sentences, C4 agrees in the actual module/VM

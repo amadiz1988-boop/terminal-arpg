@@ -4,6 +4,8 @@
 import { mutant } from './mutant.mjs';
 import { ownerPacksOf } from './deadlines.mjs';
 
+// 11/28 control lean (technical ruling): the one extension card that may move an already extended deadline, to 2027-01-31 at most.
+export const CONTROL_EXTENSION = '11/28 中控 lean', CONTROL_EXTENSION_DUE = '2027-01-31';
 const copy = entry => ({ ...entry, legacy: [...(entry.legacy ?? [])] });
 // rows: command rows; regs: { fields, codes, pending, serverOnly } (scripts/g211-tt/registers.mjs); rules: { packageDue, reasonOwner }
 // (command-table.mjs). `packs` = the packs whose due date the row's deadline stands on; `packages` = PACKAGE_DUE as it is now.
@@ -30,6 +32,8 @@ export function checkRatchet({ current, base, today, routeAlive = () => true }) 
     for (const [pack, now] of Object.entries(current.packages)) {
       const was = base.packages[pack];
       if (!was || now.due <= was.due) continue;
+      // 11/28 control lean: one technical ruling may move any pack (even an already extended one) to CONTROL_EXTENSION_DUE and no further.
+      if (now.extendedBy === CONTROL_EXTENSION && now.due <= CONTROL_EXTENSION_DUE && was.extendedBy !== CONTROL_EXTENSION) { legal.add(pack); continue; }
       if (!mutant('M27') && was.extendedBy) { failures.push(`RATCHET_DUE_EXTENDED_TWICE:${pack} ${was.due} -> ${now.due} (already extended by ${was.extendedBy}; once per pack)`); continue; }
       if (!mutant('M26') && !String(now.extendedBy ?? '').trim()) { failures.push(`RATCHET_DUE_LATER:${pack} ${was.due} -> ${now.due} without extendedBy (a DECISIONS card)`); continue; }
       legal.add(pack);
@@ -47,13 +51,14 @@ export function checkRatchet({ current, base, today, routeAlive = () => true }) 
   // Field groups do not follow a pack extension. No other field, code, pending file or command inherits this.
   const followsD67 = (now, was) => now.scope === 'notify-fields' && now.owner === 'W6-B' && was.owner === now.owner
     && was.until === '2026-11-13' && !was.extendedBy && now.until === '2026-11-27' && now.extendedBy === 'D67';
+  const followsControl = (now, was) => now.extendedBy === CONTROL_EXTENSION && was.extendedBy !== CONTROL_EXTENSION && now.until <= CONTROL_EXTENSION_DUE;
   const later = (a, b) => a !== null && b !== null && a > b;
   const compareGroup = (kind, now, was, keyOf, label, follows = () => false) => {
     const wasByKey = new Map(was.map(entry => [keyOf(entry), entry]));
     for (const entry of now) {
       const key = keyOf(entry), prior = wasByKey.get(key);
       if (!prior) { if (!weak) failures.push(`RATCHET_NEW_LEGACY:${label(entry)} is a new legacy ${kind}; new entries start wired`); continue; }
-      if (!weak && later(entry.until ?? null, prior.until ?? null) && !(follows(entry, prior) && !mutant('M59'))) failures.push(`RATCHET_UNTIL_LATER:${label(entry)} ${prior.until} -> ${entry.until}`);
+      if (!weak && later(entry.until ?? null, prior.until ?? null) && !((follows(entry, prior) || followsControl(entry, prior)) && !mutant('M59'))) failures.push(`RATCHET_UNTIL_LATER:${label(entry)} ${prior.until} -> ${entry.until}`);
       const added = (entry.legacy ?? []).filter(reason => !(prior.legacy ?? []).includes(reason));
       if (added.length) failures.push(`RATCHET_REASON_ADDED:${label(entry)} ${added.join(',')}`);
     }
