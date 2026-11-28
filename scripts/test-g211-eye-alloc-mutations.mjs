@@ -21,7 +21,7 @@ const JOBS = Math.max(1, Math.min(2, Number(process.env.ODIN_ALLOC_MUTANT_JOBS ?
 
 const S = { B3: '^scene sampled into one answer', A: '^eye alloc idle open steady frame$', B: '^eye alloc at caps$', C: '^engine frame at the instance cap$', Ccue: '^engine cue frame$', D: '^beam text capture is bounded$',
   E: '^damage view frame with 36 numbers$', F: '^eye and scene identity per frame$', G: '^projection per call$', H: '^cue frame bound$', I: '^closed eye does no frame work$',
-  LOG: '^damage view LOG frame with 36 numbers$', B2: '^lint contract B2', J: '^meter self-test', K: '^lint self-test', L: '^lint contract', M: '^increase ledger: (?!the write flow)' }; // the write flow cases spawn their own children, which a load hook does not reach
+  B5D: '^B5 dedupe', B5S: '^B5 sound validity', B5X: '^engine frame lookups go to projectInto', LOG: '^damage view LOG frame with 36 numbers$', B2: '^lint contract B2', J: '^meter self-test', K: '^lint self-test', L: '^lint contract', M: '^increase ledger: (?!the write flow)' }; // the write flow cases spawn their own children, which a load hook does not reach
 
 // PLAN 5.5 on main. The plan was written for the fixed code; where main already has the allocation, the mutant ADDS one more of the same kind.
 // via: 'both' mutates the module the cases import AND the text the scanner reads through fs.
@@ -68,8 +68,17 @@ const PLAN = [
   { name: 'anchor-fresh-per-layer', file: app, via: 'read', tests: [S.L], edits: [['  else { out.x = 0; out.y = 0; }\n  return out;\n}\n\nfunction paintShowcaseLayer', '  else { out.x = 0; out.y = 0; }\n  void { ...out };\n  return out;\n}\n\nfunction paintShowcaseLayer']] },
   { name: 'engine-anchor-per-instance', file: engine, via: 'both', tests: [S.C, S.Ccue], edits: [['if (held && heldToken && held.map === heldToken.map) {', 'if (false) {']] },
   { name: 'engine-update-filter', file: engine, via: 'both', tests: [S.C, S.L], edits: [['      let kept = 0;\n      const gen = generation, listed = active.length;', '      let kept = 0; void active.filter((i) => i);\n      const gen = generation, listed = active.length;']] },
-  { name: 'engine-boxed-helper', file: engine, via: 'both', tests: [S.L], edits: [['const d = instance.d, s = instance.sprite, p = clamp((t - instance.start) / (instance.end - instance.start));', 'const d = instance.d, s = instance.sprite, p = clamp((t - instance.start) / (instance.end - instance.start)); void mix(0, 1, p, false);']] },
-  { name: 'engine-playeffect-closure-per-instance', file: engine, via: 'both', tests: [S.H], edits: [['playEffect(name, when, () => enabled() && era === closes, cellOf);', 'playEffect(name, when, () => enabled() && era === closes, cellOf); playEffect(name, when, () => true, cellOf);']] },
+  { name: 'engine-boxed-helper', file: engine, via: 'both', tests: [S.L], edits: [['      mixInto(w, 0, s.posx, d.posxSmooth);', '      void num(0); mixInto(w, 0, s.posx, d.posxSmooth);']] },
+  { name: 'engine-playeffect-closure-per-instance', file: engine, via: 'both', tests: [S.H], edits: [['playEffect(name, when, validity(), cellOf);', 'playEffect(name, when, validity(), cellOf); playEffect(name, when, () => true, cellOf);']] },
+  // B5 (PLAN X1/X2/X4): the dedupe key is numbers, the sound's validity one function per era, the frame lookup the engine's own anchor.
+  { name: 'dedupe-ignores-segment', file: engine, via: 'both', tests: [S.B5D], edits: [['remember(hits, cue.eventId, 3, cue.segment, cue.hand, start)', 'remember(hits, cue.eventId, 3, 0, cue.hand, start)']] },
+  { name: 'dedupe-ignores-hand', file: engine, via: 'both', tests: [S.B5D], edits: [['remember(hits, cue.eventId, 3, cue.segment, cue.hand, start)', 'remember(hits, cue.eventId, 3, cue.segment, 0, start)']] },
+  { name: 'dedupe-ignores-start', file: engine, via: 'both', tests: [S.B5D], edits: [['remember(hits, cue.eventId, 3, cue.segment, cue.hand, start)', 'remember(hits, cue.eventId, 3, cue.segment, cue.hand, 0)']] },
+  { name: 'sound-validity-closure-per-sound', file: engine, via: 'both', tests: [S.B5S], edits: [['if (validEra !== closes) {', 'if (true) {']] },
+  { name: 'sound-validity-never-renewed', file: engine, via: 'both', tests: [S.B5S], edits: [['if (validEra !== closes) {', 'if (validEra === -1) {']] },
+  { name: 'engine-frame-lookup-ignores-projectinto', file: engine, via: 'both', tests: [S.B5X], edits: [['return projectInto(out, instance.entity, offset, instance.attached ? undefined : instance.held);', 'return project(instance.entity, offset, instance.attached ? undefined : instance.held, true);']] },
+  { name: 'anchor-spot-fresh-per-frame', file: engine, via: 'both', tests: [S.B5X], edits: [['let anchor = anchorSpots[anchorCount] ??= { x: 0, y: 0, held: undefined };', 'let anchor = anchorSpots[anchorCount] = { x: 0, y: 0, held: undefined };']] },
+  { name: 'missing-by-effect-string-key', file: engine, via: 'both', tests: [S.Ccue], edits: [['missingByEffect.get(Number(effectId))', 'missingByEffect.get(String(effectId))']] },
   { name: 'meter-disabled', file: METER, via: 'load', tests: [S.J, S.A], edits: [['depth++;\n    try { return fn(); }', 'try { return fn(); }']] },
 ];
 
@@ -214,7 +223,7 @@ void test('alloc gate: PLAN 5.5 product mutants die from their intended case', {
   for (const [key, control] of controls) assert.ok(control.status === 0 && !control.timedOut, `the unmutated cases must pass: ${key}\n${control.output}`);
   const bad = rows.filter(row => !row.verdict.startsWith('KILLED')).map(row => `${row.verdict} ${row.mutation.name}`);
   assert.deepEqual(bad, [], 'every PLAN mutant is killed');
-  assert.equal(rows.length, 40);
+  assert.equal(rows.length, 48);
 });
 
 for (const [label, file, tests] of [['meter', METER, [S.J, S.A, S.Ccue]], ['lint', LINT, [S.K, S.L]], ['ratchet', RATCHET, [S.M]]]) {

@@ -468,10 +468,10 @@
     "S-C.cue": {
       "counts": {
         "Map.set": 2,
-        "String()": 3,
+        "String()": 1,
         "x.project": 2
       },
-      "bytes": 544
+      "bytes": 448
     },
     "S-D": {
       "counts": {
@@ -533,14 +533,14 @@
         "JSON.stringify": 1,
         "Map.set": 4,
         "Number.toFixed": 1,
-        "String()": 5,
+        "String()": 3,
         "WeakSet.add": 2,
         "ctx.createLinearGradient": 22,
         "ctx.createRadialGradient": 8,
         "style.setProperty": 3,
         "x.playEffectClosure": 1
       },
-      "bytes": 5488
+      "bytes": 5392
     },
     "S-H.first": {
       "counts": {
@@ -655,12 +655,7 @@
         "odin-fx-engine.mjs#clamp#Closure": 1,
         "odin-fx-engine.mjs#command#New": 3,
         "odin-fx-engine.mjs#command#ObjectLiteral": 1,
-        "odin-fx-engine.mjs#mix#Closure": 1,
         "odin-fx-engine.mjs#num#Closure": 1,
-        "odin-fx-engine.mjs#spriteFrame#Helper:clamp": 2,
-        "odin-fx-engine.mjs#spriteFrame#Helper:mix": 10,
-        "odin-fx-engine.mjs#spriteFrame#Helper:num": 4,
-        "odin-fx-engine.mjs#spriteFrame#Helper:quad": 1,
         "odin-ground.js#build#ObjectLiteral": 1,
         "odin-ground.js#project#Closure": 1,
         "odin-ground.js#project#ObjectLiteral": 1,
@@ -678,7 +673,7 @@
         "odin-sight-view.mjs#watchUnit#ArrayLiteral": 1,
         "odin-sight-view.mjs#watchUnit#ObjectLiteral": 1
       },
-      "bytes": 9040
+      "bytes": 8720
     },
     "S-S.frame": {
       "counts": {
@@ -709,13 +704,13 @@
         "JSON.stringify": 1,
         "Map.set": 3,
         "Number.toFixed": 1,
-        "String()": 4,
+        "String()": 2,
         "WeakSet.add": 1,
         "ctx.createLinearGradient": 22,
         "ctx.createRadialGradient": 8,
         "style.setProperty": 3
       },
-      "bytes": 4896
+      "bytes": 4800
     }
   },
   "ceiling": {

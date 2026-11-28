@@ -22,6 +22,7 @@ import { scanFrameAllocations, groupFindings, bytesOfKind, ALLOCATING_CALLS, KIN
 import { measureSight } from './lib/odin-eye-alloc-sight.mjs';
 import { beamCapture } from './lib/odin-eye-alloc-b4.mjs';
 import { logNumbers, projection, scopeContract, registerB3 } from './lib/odin-eye-alloc-b2.mjs';
+import { registerB5 } from './lib/odin-eye-alloc-b5.mjs';
 import { numberHost } from './lib/damage-gl-double.mjs';
 import { createDamageFxView } from '../ops/ro-stack/dashboard/damage-fx-view.mjs';
 import { createOdinCombatView } from '../ops/ro-stack/dashboard/odin-combat-view.mjs';
@@ -182,13 +183,13 @@ void test('eye alloc counts do not depend on the number of live damage numbers',
   assert.equal(perN[1].bytes, perN[36].bytes); assert.equal(perN[18].bytes, perN[36].bytes);
 });
 // ---------- S-C ----------
-async function engine(meter) {
+async function engine(meter, extra = {}) {
   let clock = 1000, loads = 0, projections = 0;
   const gpu = typedGl();
   meter.exempt(gpu.gl);
   const fx = globalThis.roOdinFxEngine.create({ data: realData, now: () => clock, random: () => .5, requestIdle: () => {}, selfId: () => 10, cell: 16,
     makeCanvas: () => ({ width: 1, height: 1, getContext: kind => kind === 'webgl2' ? gpu.gl : null }), loadImage: url => { loads++; return image(url); },
-    project: entity => { projections++; return { x: 50, y: 50, held: { entity } }; } });
+    project: entity => { projections++; return { x: 50, y: 50, held: { entity } }; }, ...extra });
   fx.preload(); await settled();
   const frame = () => { clock += 16; fx.update(clock, 400, 400); fx.draw(true); fx.draw(false); };
   const cue = n => ({ kind: 'hit', eventId: 'e' + n, entity: 20, damage: 120, t: clock, segment: 0, hand: 0, facts: { ty: 10, tk: 'mob', s: 10, t: 20, skl: 0 } });
@@ -556,8 +557,8 @@ const ROOTS = [
   { file: 'damage-fx-view.mjs', names: ['render', 'measureDirty', 'schedule', 'tick', 'removeAt', 'noteFont', 'sizeBox', 'damageFxPanelPoseInto', 'fitDamageFxPanelInto'] }, // B2: the LOG number's frame, in place
   { file: 'damage-fx-gl.mjs', names: ['render', 'place', 'projected', 'discard', 'unwatch'] }, // Q3: the eye's numbers (the view's anchorOf is now the number's hold: projected, or the eye's trackDamage)
   { file: 'damage-fx.mjs', names: ['damageFxMotion', 'damageFxInto', 'damageFxScreenOffsetInto'] }, // B2: damageFx / damageFxScreenOffset stay as the copying forms (mount, preview, tests); a frame calls the Into forms
-  { file: 'odin-fx-engine.mjs', names: ['update', 'draw', 'anchorOf', 'projectAt', 'inView', 'attach', 'strFrame', 'command', 'retire', 'release', 'resetInstance', 'evict', 'quad', 'mix', 'clamp', 'num'] },
-  { file: 'odin-fx-engine.mjs', names: ['spriteFrame'], helperCalls: ['mix', 'clamp', 'num', 'quad'] }, // PLAN R4: numeric helper calls stand in for double boxing
+  { file: 'odin-fx-engine.mjs', names: ['update', 'draw', 'anchorOf', 'projectAt', 'inView', 'attach', 'strFrame', 'command', 'retire', 'release', 'resetInstance', 'evict', 'quad', 'mixInto', 'clamp', 'num'] },
+  { file: 'odin-fx-engine.mjs', names: ['spriteFrame'], helperCalls: ['mix', 'clamp', 'num'] }, // PLAN R4: numeric helper calls stand in for double boxing; B5 X1: none is left (mixInto/quad write the instance's work array)
   { file: 'odin-fx-gl.mjs', names: ['begin', 'draw', 'wipe'] },
   { file: 'app.js', names: ['sampleMinimapTrack', 'combatIdentity', 'live', 'observed', 'position', 'map', 'hero', 'identity', 'layers', 'eyeLayer', 'project'] },
 ];
@@ -571,7 +572,7 @@ void test('lint contract: the frame path allocates nothing outside the allowance
   const bytes = findings.filter(f => !ALLOW.has(f.key)).reduce((sum, f) => sum + f.bytes, 0);
   ratchet('S-L', { counts: groups, bytes });
 });
-void test('lint contract B2: the number view, its motion and the projection build nothing on a frame but the allowed three', () => scopeContract(new URL(DASH, import.meta.url))); registerB3(test, behavior, new URL(DASH, import.meta.url));
+void test('lint contract B2: the number view, its motion and the projection build nothing on a frame but the allowed three', () => scopeContract(new URL(DASH, import.meta.url))); registerB3(test, behavior, new URL(DASH, import.meta.url)); registerB5(test, behavior, new URL(DASH, import.meta.url), engine);
 
 // ---------- increase ledger (R2): a justified rise needs a recorded reason ----------
 const REASON = 'cast bar and shout text are new per-frame drawing, PR #4242';
