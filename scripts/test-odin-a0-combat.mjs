@@ -38,7 +38,7 @@ async function actorCase(look=fullLook,{target=[1,0],mobs=null,intervalMs=100}={
     return ours;
   }
   frame(now); // the first frame puts sight's entities on screen (EntityManager.get, MapEngine/Entity.js:591-596)
-  return {hero,paint,sight,legacy,send(facts={}){
+  return {hero,paint,sight,legacy,timeline,send(facts={}){
     skill||=facts.skl>0;
     const event=item(++sequence,{eventType:'ATTACK_ACT',atMs,source:facts.skl>0?'rathena.clif.skill_damage':'rathena.clif.damage',facts:{s:1,t:2,sk:'pc',tk:'mob',sc:0,tc:1002,amo:432,dmo:300,dmg:100,dmg2:0,div:1,ty:0,skl:0,lv:0,...facts}});
     timeline.ingest({frameTs:atMs,receivedAt:1000,events:[{event}]});
@@ -409,3 +409,28 @@ test('G8L-211 N15 a skill with a huge amo returns to IDLE after 9999 ms, not aft
   assert.equal(p.draw(1300+9999).action,96,'a saved next is taken once its delay is past (EntityRender.js:350-352 delay < Date.now())');
   assert.equal(p.draw(1300+10000).action,0,'amo is clamped to 9999');p.hero.destroy();
 });
+
+// G8L-211 attack facing: ATTACK_ACT arrives while the hero still walks its last step, and sight's STOPMOVE for the same instant reaches us after
+// the cue (two pushes). Legacy gets 0x88 before 0x8a (raw sight log: stop and act share one `at`, stop first), so lookTo turns from the snapped
+// cell (MapEngine/Entity.js:436-454, :700). The oracle takes the stop in packet order; ours takes it late and must still face the target.
+// A stop that happened AFTER the attack snaps the cell only (Legacy never turns again).
+for(const [name,stopAt,applyAt,dir,head] of [['same instant, delivered after the cue',1300,0,3,2],['after the attack',1450,1449,4,2]])
+  test(`F40 ATTACK_ACT while walking: stop ${name} faces the target from the stop cell`,async () => {
+    const p=await actorCase(fullLook,{target:[-1,10]}),stop={e:'stop',at:stopAt,id:1,x:10,y:20};
+    const walk={e:'mv',at:1000,id:1,fx:10,fy:10,tx:10,ty:20,t0:1000};
+    p.sight.event(walk);p.legacy.event(walk);
+    // Sight's push lands after the combat push: ours takes the stop right after the cue (the view subscribed first), not before it.
+    if(stopAt<=1300){let once=true;p.timeline.subscribe(cue => {if(once && cue.kind==='motion'){once=false;p.sight.event(stop);}});}
+    let last=null;
+    for(let t=1001;t<=2400;t++){
+      if(t===1299)p.send();
+      if(t===applyAt && stopAt>1300){p.sight.event(stop);p.legacy.event(stop);}
+      if(t===1299)last=p.draw(t);
+      if(t===1299 && stopAt<=1300)p.legacy.event(stop); // Legacy: packet order, the stop before the act
+      if(t!==1299)last=p.draw(t);
+      if(t===1300)assert.equal(last.action,40,'control: the attack swings while the walk is still on');
+      if(t===1450)assert.deepEqual([last.dir,p.legacy.hero.headDir],[dir,head],'Legacy facing after the stop');
+    }
+    assert.equal(last.dir,dir,'the end of the walk does not turn the hero back');
+    assert.deepEqual([...p.sight.entity().position.slice(0,2)],[10,20],'control: stopped on the server cell');p.hero.destroy();
+  });
