@@ -319,6 +319,7 @@ const browserFiles = [
   "odin-map-cells.mjs",
   "odin-rbl-adapter.mjs",
   "odin-rbl-feed.mjs",
+  "odin-rbl-recovery.mjs",
   "odin-sight-link.mjs",
   "odin-sight-states.mjs",
   "odin-sight-view.mjs",

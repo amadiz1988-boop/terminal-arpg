@@ -5,7 +5,8 @@
 // The registry and the packet names are given (hooks, PACKET): this module never imports the browser-only vendor tree (test-g211-rbl-vendor).
 // Field names: Legacy 00018f7 Network/PacketStructure.js (PACKETVER 20211103, LESSONS 11/11 #614): MOVEENTRY11 :12749, STANDENTRY11 :12836,
 // NOTIFY_VANISH :4817, NOTIFY_ACT3 :10924. Values: docs/g211/sight-contract.md §6.2.
-// Routed now: in / out / act (07's first path: hero, monster, normal attack numbers, critical, hit sound). Every other sight event is an
+// Routed now: in / out / act (07's first path: hero, monster, normal attack numbers, critical, hit sound), use (0x11a ZC_USE_SKILL: skill heal),
+// rec (0x13d ZC_RECOVERY: HP / SP of the hero; its handler is odin-rbl-recovery.mjs). Every other sight event is an
 // interface row still to fill (PENDING): it is counted, never dropped silently and never turned into a snapshot.
 
 // Legacy Renderer/Entity/Entity.js:110,115.
@@ -32,10 +33,15 @@ export const ROUTES = Object.freeze({
   // 0x8c8 NOTIFY_ACT3 (onEntityAction): action is rAthena's e_damage_type (sight ty; 10 = critical), count the hits (div).
   act: event => ['NOTIFY_ACT3', { GID: event.s, targetGID: event.t, startTime: event.at, attackMT: event.amo, attackedMT: event.dmo,
     damage: event.dmg, count: event.div, action: event.ty, leftDamage: event.dmg2 }],
+  // ZC_USE_SKILL (onEntityUseSkill, Entity.js:1427-1507): SKID, srcAID, targetAID, and `level`, which for a heal skill is the healed value
+  // (Entity.js:1478-1481; sight-contract §6.2 use.val). result 1 is a success (:1503).
+  use: event => ['USE_SKILL', { SKID: event.sk, srcAID: event.s, targetAID: event.t, level: event.val, result: event.ok }],
+  // ZC_RECOVERY (Main.js:689-717 onRecovery): varID is rAthena's type (HP 5, SP 7, StatusProperty.js:17,19), amount the recovered value.
+  rec: event => ['RECOVERY', { varID: event.kind, amount: event.amt }],
 });
 // The sight events (rift-core / odin-entities fields) whose row is still to be written, each with its Legacy handler (port-eval §2.4).
-export const PENDING = Object.freeze(['mv', 'stop', 'skl', 'cast', 'cancel', 'use', 'gnd', 'unit', 'unitdel', 'opt', 'sc', 'fx', 'emo', 'hp',
-  'look', 'rec']);
+export const PENDING = Object.freeze(['mv', 'stop', 'skl', 'cast', 'cancel', 'gnd', 'unit', 'unitdel', 'opt', 'sc', 'fx', 'emo', 'hp',
+  'look']);
 
 export function createRblFeed({ hooks, PACKET }) {
   if (!hooks || typeof hooks.get !== 'function' || !PACKET?.ZC) throw new TypeError('createRblFeed needs Legacy\'s hook registry and PACKET');
