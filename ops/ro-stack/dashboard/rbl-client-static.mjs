@@ -1,0 +1,58 @@
+// G8L-211 plan B (B2): the raw client tree Legacy reads, served as Legacy's remote client serves it — Legacy asks for
+// remoteClient + "data/..." (vendor/rbl/Core/FileManager.js:248-262, each path segment encodeURIComponent'd) and gets the client file's bytes.
+// The tree is content addressed (public/ro/client/rbl/obj/<sha256>.bin, deploy-211 admits .bin since #622) with one index from Legacy's name to
+// the file (scripts/generate-odin-rbl-assets.mjs): Legacy's names are cp949 bytes read as latin1 characters (the GRF's own bytes), which neither
+// Git, the deploy plan nor the Windows file system can hold as file names.
+// null = not this namespace; false = ours but absent (a 404, never another file); true = answered. Server only (dashboard.mjs).
+import { readFile, stat } from 'node:fs/promises';
+import { join } from 'node:path';
+
+export const RBL_DATA_PREFIX = '/ro/client/rbl/data/';
+export const RBL_INDEX_PATH = 'ro/client/rbl/index.json';
+const namespace = /^\/ro\/client\/rbl\/data\//;
+const SHA = /^[0-9a-f]{64}$/;
+
+// Legacy's file name as the index keys it: '/' separators, ASCII lower case (GRF names are case blind; the cp949 bytes stay as they are).
+export const rblKey = name => String(name).replaceAll('\\', '/').replace(/[A-Z]/g, c => c.toLowerCase());
+
+// The request path back to Legacy's name (null: not this namespace, or not decodable). The name only looks up the index: no request path ever
+// becomes a file path; the file is the index's sha.
+export function rblKeyOfPath(pathname) {
+  if (!namespace.test(pathname)) return null;
+  try { return rblKey(pathname.slice('/ro/client/rbl/'.length).split('/').map(decodeURIComponent).join('/')); } catch { return null; }
+}
+
+const TYPES = { '.wav': 'audio/wav', '.bmp': 'image/bmp', '.jpg': 'image/jpeg', '.tga': 'application/octet-stream' };
+
+export function createRblClientStatic({ publicRoot }) {
+  let cached = null; // { mtimeMs, files: Map<key, sha> }
+  async function index() {
+    const file = join(publicRoot, RBL_INDEX_PATH);
+    let info;
+    try { info = await stat(file); } catch { return null; }
+    if (cached?.mtimeMs === info.mtimeMs) return cached.files;
+    const parsed = JSON.parse(await readFile(file, 'utf8'));
+    const files = new Map();
+    for (const [key, sha] of Object.entries(parsed.files ?? {})) if (SHA.test(sha)) files.set(rblKey(key), sha);
+    cached = { mtimeMs: info.mtimeMs, files };
+    return files;
+  }
+  return async function serveRblClient(pathname, response, request, securityHeaders) {
+    if (!namespace.test(pathname)) return null;
+    if (!['GET', 'HEAD'].includes(request.method)) return false;
+    const key = rblKeyOfPath(pathname); // null (undecodable) is in no index
+    let content, sha;
+    try {
+      sha = (await index())?.get(key);
+      if (!sha) return false;
+      content = await readFile(join(publicRoot, 'ro/client/rbl/obj', `${sha}.bin`));
+    } catch { return false; }
+    const etag = `"${sha}"`;
+    const headers = { ...securityHeaders, 'content-type': TYPES[key.slice(key.lastIndexOf('.'))] ?? 'application/octet-stream',
+      'cache-control': 'public, max-age=86400', etag };
+    if (request.headers?.['if-none-match'] === etag) { response.writeHead(304, headers); response.end(); return true; }
+    response.writeHead(200, { ...headers, 'content-length': content.length });
+    response.end(request.method === 'HEAD' ? undefined : content);
+    return true;
+  };
+}

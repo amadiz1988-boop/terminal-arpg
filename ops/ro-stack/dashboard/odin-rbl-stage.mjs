@@ -1,0 +1,180 @@
+// G8L-211 plan B (B3, first map): Legacy's own screen — Renderer, MapRenderer (ground and altitude; no model is in the asset tree, 11/04),
+// EntityManager, Damage, EffectManager, SoundManager — mounted as the eye's one visible scene where the private raw tree covers it.
+// Boot, map entry and leave follow Legacy's engine: Thread.init / Renderer.init (Engine/GameEngine.js:137,145), the handlers register themselves
+// (EntityEngine / SkillEngine), MapRenderer.onLoad adds the hero and aims the camera (Engine/MapEngine.js:626-700), MapRenderer.setMap; leaving
+// is Renderer.stop + MapRenderer.free (which stops SoundManager; Engine/MapEngine.js:864-866) and a cleared currentMap so the next entry loads the
+// map again (:169). Packets come one by one from the sight lane (odin-rbl-feed.mjs); this module only gives them a stage.
+// Browser only: the vendor tree has import-time side effects (test-g211-rbl-vendor).
+import Thread from './vendor/rbl/Core/Thread.js';
+import MapRenderer from './vendor/rbl/Renderer/MapRenderer.js';
+import Renderer from './vendor/rbl/Renderer/Renderer.js';
+import Session from './vendor/rbl/Engine/SessionStorage.js';
+import Entity from './vendor/rbl/Renderer/Entity/Entity.js';
+import EntityManager from './vendor/rbl/Renderer/EntityManager.js';
+import Camera from './vendor/rbl/Renderer/Camera.js';
+import EntityEngine from './vendor/rbl/Engine/MapEngine/Entity.js';
+import SkillEngine from './vendor/rbl/Engine/MapEngine/Skill.js';
+import SoundManager from './vendor/rbl/Audio/SoundManager.js';
+import PostProcess from './vendor/rbl/Renderer/Effects/PostProcess.js';
+import glMatrix from './vendor/rbl/Utils/gl-matrix.js';
+import { getContext } from './vendor/rbl/Utils/WebGL.js';
+import { hooks } from './vendor/rbl/__stubs__/Network/NetworkManager.js';
+import PACKET from './vendor/rbl/__stubs__/Network/PacketStructure.js';
+import Damage from './vendor/rbl/Renderer/Effects/Damage.js';
+import EffectManager from './vendor/rbl/Renderer/EffectManager.js';
+import EffectConst from './vendor/rbl/DB/Effects/EffectConst.js';
+import { createRblFeed } from './odin-rbl-feed.mjs';
+import { installRecovery } from './odin-rbl-recovery.mjs';
+
+// The raw client tree (scripts/generate-odin-rbl-assets.mjs) and its scope: Legacy asks for data/... under the root (FileManager.getHTTP
+// remoteClient + path); the dashboard resolves each path through the tree's index (rbl-client-static.mjs).
+export const ASSET_ROOT = '/ro/client/rbl/';
+export const INDEX_URL = `${ASSET_ROOT}index.json`;
+
+// Whether the tree draws this base: its map, and a hero whose body and hair are in it. The own look is the state push's (sight sends no own
+// look, sight-contract.md §6.2 look row); Legacy needs its sex and hair to name the sprites (DB.getBodyPath / getHeadPath). Anything else keeps
+// the eye's current picture: the scene is one or the other, never both.
+export function covers(scope, frame, look) {
+  const self = frame?.self;
+  return Boolean(scope && frame?.k === 'base' && scope.maps?.includes(frame.map) && self?.kd === 'pc' && scope.jobs?.includes(self.cls)
+    && scope.sexes?.includes(look?.sex) && scope.hairs?.includes(look?.hair));
+}
+
+let booted = false, loadFailed = null;
+// A map the worker could not load (ThreadEventHandler.js:145-150 onload(false, error)): Legacy shows its error box and stays on the loading
+// screen (MapRenderer.js:600-603); the eye has neither (UIManager is a shell, __stubs__/UI/UIManager.js), so the failure step is not run:
+// the stage leaves Legacy's map and the eye draws its own picture. A load replaced since (setMap / cancelLoad bump _loadId) says nothing
+// about the current one: Legacy's own rule for its load steps (MapRenderer.js:442-448 loadStep).
+function watchMapLoad(callback, loadId) {
+  return (success, ...rest) => {
+    if (success) return callback(success, ...rest);
+    if (loadId === MapRenderer._loadId) loadFailed?.(rest[0]);
+  };
+}
+// Engine/GameEngine.js:137,145. The context is made here, before Renderer.init: Legacy's first init would also hook window resize and
+// contextmenu for a full-window client; the eye is a panel of the page, so the stage sizes the canvas (size below) and the page keeps its menu.
+function boot() {
+  if (booted) return;
+  Thread.init();
+  const send = Thread.send;
+  Thread.send = (type, data, callback) => send(type, data, type === 'LOAD_MAP' && callback ? watchMapLoad(callback, MapRenderer._loadId) : callback);
+  Thread.send('SET_HOST', ASSET_ROOT); // Core/Client.js:54-55
+  Renderer.gl = getContext(Renderer.canvas);
+  if (!Renderer.gl) throw new Error('WebGL is not available');
+  Renderer.init();
+  EntityEngine();
+  SkillEngine();
+  // ZC_RECOVERY: Legacy registers it in MapEngine/Main.js (not vendored), so its handler is registered here beside the engines (#658).
+  installRecovery({ hooks, PACKET, Damage, EffectManager, EffectConst, Session, Renderer });
+  booted = true;
+}
+
+export function createRblStage({ scope, volume = () => 1, selfLook = () => null }) {
+  let feed = null, map = null, self = null, failure = null;
+  // Legacy's singletons make one stage per page: the latest one hears the worker's load failures (watchMapLoad).
+  loadFailed = error => {
+    failure = String(error ?? 'map load failed');
+    leave();
+  };
+  const canvas = Renderer.canvas, panel = { width: 0, height: 0, dpr: 1, cx: 0, cy: 0 }, fitted = { ...panel };
+  // Renderer.resize (Renderer/Renderer.js:291-334) with the eye's panel in place of the window. Legacy's camera looks at the hero from the
+  // middle of the screen; the eye's hole is off centre (its field's win point), so the projection is shifted, not the canvas: the canvas keeps
+  // the LOG's box and with it the reveal clip the other layers use.
+  function fit() {
+    const { width, height, dpr, cx, cy } = panel;
+    if (!Renderer.gl || !(width > 0 && height > 0)) return;
+    if (Object.keys(panel).every(key => fitted[key] === panel[key])) return;
+    Object.assign(fitted, panel);
+    Renderer.width = width;
+    Renderer.height = height;
+    canvas.width = Math.round(width * dpr);
+    canvas.height = Math.round(height * dpr);
+    Renderer.gl.viewport(0, 0, canvas.width, canvas.height);
+    const projection = glMatrix.mat4.perspective(Renderer.vFov, width / height, 1, 1000, Camera.projection);
+    // Clip x' = x + dx * w with w = -z: the view's centre lands at (cx, cy) of the panel.
+    projection[8] -= 2 * cx / width - 1;
+    projection[9] -= 1 - 2 * cy / height;
+    PostProcess.recreateFbo(Renderer.gl, canvas.width, canvas.height);
+  }
+  // Leave the map as Legacy leaves it (Engine/MapEngine.js:864-866, :169); the canvas stays where the eye put it.
+  function leave() {
+    if (map === null) return;
+    map = null;
+    if (MapRenderer.loading) MapRenderer.cancelLoad();
+    Renderer.stop();
+    MapRenderer.free(); // its last step is SoundManager.stop (Renderer/MapRenderer.js:290)
+    MapRenderer.currentMap = '';
+  }
+  // A base: the hero and the map (Engine/MapEngine.js:626-700 onLoad, Renderer/MapRenderer.js:149 setMap). A base the tree does not cover
+  // leaves Legacy's map: the eye draws its own picture for it.
+  function enter(frame) {
+    const look = selfLook();
+    if (!covers(scope, frame, look)) { leave(); return; }
+    boot();
+    fit();
+    const at = frame.self;
+    self = at;
+    Session.AID = Session.GID = at.id;
+    Session.Entity = new Entity();
+    Session.Entity.set({ objecttype: Entity.TYPE_PC, GID: at.id, job: at.cls, sex: look.sex, head: look.hair, PosDir: [at.x, at.y, at.dir],
+      speed: at.spd, clevel: at.lv });
+    MapRenderer.onLoad = () => {
+      Session.Entity.set({ PosDir: [self.x, self.y, self.dir], GID: Session.AID });
+      EntityManager.add(Session.Entity);
+      Camera.setTarget(Session.Entity);
+      Camera.init();
+    };
+    // A new base of the map already entered is Legacy's own same-map teleport (MapRenderer.setMap: EntityManager.free, then onLoad).
+    map = frame.map;
+    // setMap's loading step takes the canvas off document.body (Renderer.remove); the eye's layer is not body, so it steps aside meanwhile.
+    const parent = canvas.parentNode, next = canvas.nextSibling;
+    canvas.remove();
+    try { MapRenderer.setMap(`${frame.map}.gat`); } finally { parent?.insertBefore(canvas, next); }
+  }
+  return {
+    canvas,
+    // The packet feed of one sight session (odin-sight-link rbl): a base enters its map, every other event is a packet (odin-rbl-feed).
+    // Closing it is the eye closing: Legacy stops and frees everything the session drew.
+    open() {
+      feed?.close();
+      const packets = createRblFeed({ hooks, PACKET });
+      let failed = null;
+      const own = {
+        // Runs inside the lane's apply step (rift-core listen): a failure here leaves Legacy's map for the session (the eye draws its own
+        // picture again) and never reaches the lane.
+        feed(event, frame) {
+          if (own !== feed || failed) return false;
+          try {
+            if (event === undefined) { enter(frame); return false; }
+            return map !== null && packets.feed(event);
+          } catch (error) {
+            failed = error;
+            globalThis.console?.warn?.('Odin Legacy stage failed', error);
+            try { leave(); } catch { map = null; }
+            return false;
+          }
+        },
+        close() {
+          packets.close();
+          if (own !== feed) return;
+          feed = null;
+          leave();
+        },
+        diagnostics: () => ({ map, failed: failed ? String(failed) : null, ...packets.diagnostics() }),
+      };
+      feed = own;
+      return own;
+    },
+    // True while Legacy's map is the eye's scene (entered or loading).
+    active: () => map !== null,
+    // The eye's panel (CSS px), its device pixel ratio and where in it the hero stands (cx, cy; the middle by default). Kept until Legacy has
+    // its context (the first covered base), then applied; an unchanged panel costs a comparison.
+    size(width, height, dpr, cx = width / 2, cy = height / 2) {
+      panel.width = width; panel.height = height; panel.dpr = dpr > 0 ? dpr : 1; panel.cx = cx; panel.cy = cy;
+      fit();
+    },
+    // The page's sound setting (SoundManager.play scales by its volume, Audio/SoundManager.js:121-127); not saved to Legacy's preferences.
+    syncVolume() { SoundManager.volume = Math.max(0, Math.min(1, Number(volume()) || 0)); },
+    diagnostics: () => ({ map, booted, failure, feed: feed?.diagnostics() ?? null }),
+  };
+}

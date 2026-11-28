@@ -1,0 +1,430 @@
+// G8L-211 plan B (B2 + the first B3 map): the raw client tree Legacy reads and Legacy's screen as the eye's one scene.
+// Rule: Legacy asks for client files by its own names under /ro/client/rbl/ and gets exactly the recorded bytes, nothing else; where the tree
+// covers the base Legacy's screen is the only picture (the eye's own ground, scene, FX, numbers and sounds stand aside), and closing the eye
+// stops and frees it (Engine/MapEngine.js:864-866, :169). CI has no client files: the record is checked offline, the stage in a browser
+// without them; the drawing itself is checked locally with the client (scripts/trace-odin-rbl-assets.mjs, REPORT).
+import assert from 'node:assert/strict';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync, mkdirSync, utimesSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { createServer } from 'node:http';
+import { tmpdir } from 'node:os';
+import { extname, join, resolve } from 'node:path';
+import test from 'node:test';
+import vm from 'node:vm';
+import ts from 'typescript';
+import { chromium } from 'playwright';
+import { createRblClientStatic, rblKey, rblKeyOfPath } from '../ops/ro-stack/dashboard/rbl-client-static.mjs';
+import { RECORD_PATH, SCOPE, SELECTION_PATH, buildRecord, payloadOf, readClientManifest, sha256, treeDigest, verifyRecord } from './lib/odin-rbl-assets.mjs';
+import { runtimeFiles } from './lib/web-manifest-runtime.mjs';
+
+const repo = join(import.meta.dirname, '..');
+const DASH = join(repo, 'ops/ro-stack/dashboard');
+const readJson = path => JSON.parse(readFileSync(join(repo, path), 'utf8'));
+// Legacy's own URL for a name (vendor/rbl/Core/FileManager.js:248-256): each segment encodeURIComponent'd under remoteClient.
+const legacyUrl = name => `/ro/client/rbl/${name.replace(/\\/g, '/').replace(/[^/]+/g, encodeURIComponent)}`;
+const BODY = 'data/sprite/\xc0\xce\xb0\xa3\xc1\xb7/\xb8\xf6\xc5\xeb/\xb3\xb2/\xc3\xca\xba\xb8\xc0\xda_\xb3\xb2.spr'; // 인간족/몸통/남/초보자_남.spr
+const put = (root, rel, bytes) => { mkdirSync(join(root, rel, '..'), { recursive: true }); writeFileSync(join(root, rel), bytes); };
+
+void test('the committed record is what the committed selection names, whole, with no model and its own tree digest', () => {
+  const record = readJson(RECORD_PATH), selection = readJson(SELECTION_PATH);
+  assert.deepEqual(verifyRecord(record), []);
+  assert.deepEqual(selection.scope, JSON.parse(JSON.stringify(SCOPE)), 'the selection was traced for the scope the code declares');
+  assert.deepEqual(record.scope, selection.scope);
+  assert.equal(record.selectionSha256, sha256(Buffer.from(JSON.stringify(selection))));
+  assert.deepEqual(record.files.map(file => file.key), [...new Set(selection.requested)].sort(), 'every name Legacy asked for, once');
+  assert.equal(record.fileCount, record.files.length);
+  // What the slice needs is in it: the map, the Novice of either sex, a spawn's sprite, the damage skin, a hit sound.
+  const keys = new Set(record.files.map(file => file.key));
+  for (const key of ['data/prt_fild08.rsw', 'data/prt_fild08.gnd', 'data/prt_fild08.gat', rblKey(BODY), 'data/sprite/\xb8\xf3\xbd\xba\xc5\xcd/poring.spr',
+    'data/sprite/\xc0\xcc\xc6\xd1\xc6\xae/\xbc\xfd\xc0\xda.spr', 'data/wav/_hit_fist1.wav']) assert.ok(keys.has(key), key);
+});
+
+void test('the record is built from the client manifest: winners, Legacy keys, sorted unique names, shared bytes counted once, misses listed', () => {
+  const root = mkdtempSync(join(tmpdir(), 'g211-rbl-manifest-'));
+  try {
+    const b64 = name => Buffer.from(name, 'latin1').toString('base64');
+    const row = (name, source, size, sha, winner) => `${b64(name)},${name},${name},${source},${size},${sha},x,1,0,${winner}`;
+    const A = 'a'.repeat(64), B = 'b'.repeat(64), C = 'c'.repeat(64);
+    put(root, 'MANIFEST.csv', ['cp949_b64,utf8_path,safe_path,source,size,sha256,type,priority,variant,assumed_winner',
+      row('data\\Prt_Fild08.RSW', 'data.grf', 10, A, 0), row('data\\prt_fild08.rsw', 'data0.grf', 11, B, 1), row('data\\prt_fild08.gnd', 'data.grf', 7, C, 0),
+      row('data\\prt_fild08.gat', 'data.grf', 7, C, 1), row('data\\wav\\x.wav', 'data.grf', 3, A, 0), ''].join('\r\n'));
+    const manifest = readClientManifest(root);
+    assert.equal(manifest.count, 5);
+    assert.equal(manifest.rows.get('data/prt_fild08.rsw').source, 'data0.grf', 'the assumed winner of a name several GRFs hold');
+    assert.equal(manifest.sha256, sha256(readFileSync(join(root, 'MANIFEST.csv'))));
+    const selection = { scope: SCOPE, requested: ['data/prt_fild08.gat', 'data/prt_fild08.rsw', 'data/prt_fild08.gnd', 'data/prt_fild08.gat', 'data/none.spr'] };
+    const record = buildRecord({ selection, manifest });
+    assert.deepEqual(record.files.map(f => [f.key, f.sha256, f.bytes]), [['data/prt_fild08.gat', C, 7], ['data/prt_fild08.gnd', C, 7], ['data/prt_fild08.rsw', B, 11]]);
+    assert.deepEqual(record.missing, ['data/none.spr']);
+    assert.deepEqual([record.fileCount, record.objectCount, record.totalBytes], [3, 2, 18]);
+    assert.deepEqual(record.client, { manifestSha256: manifest.sha256, manifestRows: 5 });
+    assert.equal(record.treeSha256, treeDigest(record.files));
+    assert.match(verifyRecord(record).join(), /not in the client: data\/none\.spr/);
+    const { index, objects } = payloadOf(record);
+    assert.deepEqual(JSON.parse(index), { schema: 'odin-rbl-index/1', scope: JSON.parse(JSON.stringify(SCOPE)), treeSha256: record.treeSha256,
+      files: { 'data/prt_fild08.gat': C, 'data/prt_fild08.gnd': C, 'data/prt_fild08.rsw': B } });
+    assert.deepEqual(objects.map(o => o.sha256), [C, B]);
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+void test('verifyRecord refuses a record with a model, a missing map file, a bad order, a bad sha or a stale digest', () => {
+  const record = readJson(RECORD_PATH);
+  const variant = change => { const copy = structuredClone(record); change(copy); return verifyRecord(copy).join('\n'); };
+  const resort = r => { r.files.sort((a, b) => (a.key < b.key ? -1 : 1)); r.treeSha256 = treeDigest(r.files); };
+  assert.match(variant(r => { r.files.push({ ...r.files[0], key: 'data/model/a.rsm' }); resort(r); }), /model/);
+  assert.match(variant(r => { r.files = r.files.filter(f => f.key !== 'data/prt_fild08.gat'); resort(r); }), /prt_fild08\.gat missing/);
+  assert.match(variant(r => { r.files.reverse(); r.treeSha256 = treeDigest(r.files); }), /sorted/);
+  assert.match(variant(r => { r.files.push({ ...r.files[0] }); resort(r); }), /sorted and unique/);
+  assert.match(variant(r => { r.files[0].sha256 = 'x'; r.treeSha256 = treeDigest(r.files); }), /bad sha/);
+  assert.match(variant(r => { r.files[0].key = r.files[0].key.toUpperCase(); resort(r); }), /not a Legacy key/);
+  assert.match(variant(r => { r.treeSha256 = '0'.repeat(64); }), /treeSha256/);
+  assert.match(variant(r => { r.missing = ['data/x.spr']; }), /not in the client/);
+});
+
+// The deploy manifest's runtime graph reaches Legacy through app.js -> odin-rbl-stage.mjs; a web address in a vendored file
+// ("see https://emscripten.org/docs/...") is not a docs read (scripts/lib/web-manifest-runtime.mjs docLiteral). Raw docs paths are still
+// refused (scripts/test-web-manifest-runtime.mjs).
+void test('the deploy manifest\'s runtime graph takes the stage and the vendored Legacy it imports', () => {
+  const paths = execFileSync('git', ['-C', repo, 'ls-files', '-z'], { encoding: 'utf8' }).split('\0').filter(Boolean);
+  const { files } = runtimeFiles(paths, path => readFileSync(join(repo, path)));
+  for (const path of ['ops/ro-stack/dashboard/odin-rbl-stage.mjs', 'ops/ro-stack/dashboard/vendor/rbl/Vendors/wasmoon-lua5.1.js']) assert.ok(files.has(path), path);
+});
+
+// The route: one table of the ways a request can come.
+void test('the dashboard route answers Legacy\'s names with the recorded bytes and nothing else', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'g211-rbl-route-'));
+  try {
+    const spr = Buffer.from('SP-body'), wav = Buffer.from('RIFF-hit');
+    const index = files => {
+      put(root, 'ro/client/rbl/index.json', JSON.stringify({ scope: SCOPE, files }));
+      utimesSync(join(root, 'ro/client/rbl/index.json'), new Date(), new Date(Date.now() + Math.random() * 1e7)); // a new mtime each time
+    };
+    const files = { [rblKey(BODY)]: sha256(spr), 'data/wav/_hit_fist1.wav': sha256(wav), 'data/evil.spr': '../../../secret' };
+    index(files);
+    put(root, `ro/client/rbl/obj/${sha256(spr)}.bin`, spr);
+    put(root, `ro/client/rbl/obj/${sha256(wav)}.bin`, wav);
+    put(root, 'ro/secret.bin', 'SECRET'); // what an index value that is not a sha would name
+    const serve = createRblClientStatic({ publicRoot: root });
+    const ask = async (pathname, { method = 'GET', headers = {} } = {}) => {
+      const out = { status: null, headers: null, body: undefined };
+      const response = { writeHead(status, h) { out.status = status; out.headers = h; }, end(body) { out.body = body; } };
+      out.result = await serve(pathname, response, { method, headers }, { 'x-frame-options': 'DENY' });
+      return out;
+    };
+    const rows = [
+      // [request path, method, result, status, body]
+      [legacyUrl(BODY), 'GET', true, 200, spr],
+      [legacyUrl(`data/${BODY.slice(5).replace(/[a-z]/g, c => c.toUpperCase())}`), 'GET', true, 200, spr], // ASCII case does not matter (GRF names); cp949 bytes stay
+      [legacyUrl('data\\wav\\_hit_fist1.wav'), 'GET', true, 200, wav],
+      [legacyUrl('data/wav/_hit_fist1.wav'), 'HEAD', true, 200, undefined],
+      [legacyUrl('data/wav/_hit_fist1.wav'), 'POST', false, null, undefined],
+      [legacyUrl('data/wav/none.wav'), 'GET', false, null, undefined],
+      [legacyUrl('data/evil.spr'), 'GET', false, null, undefined], // an index value that is not a sha never names a file
+      ['/ro/client/rbl/data/%2e%2e/%2e%2e/secret.bin', 'GET', false, null, undefined],
+      ['/ro/client/rbl/data/../index.json', 'GET', false, null, undefined],
+      ['/ro/client/rbl/data/%zz.spr', 'GET', false, null, undefined],
+      ['/ro/client/rbl/index.json', 'GET', null, null, undefined], // not the data namespace: the plain static file
+      ['/ro/client/ground/x.json', 'GET', null, null, undefined],
+    ];
+    for (const [path, method, result, status, body] of rows) {
+      const out = await ask(path, { method });
+      assert.equal(out.result, result, `${method} ${path}`);
+      assert.equal(out.status, status, `${method} ${path}`);
+      if (body) assert.deepEqual(out.body, body, path);
+      else assert.equal(out.body, undefined, path);
+    }
+    const hit = await ask(legacyUrl('data/wav/_hit_fist1.wav'));
+    assert.equal(hit.headers['content-type'], 'audio/wav');
+    assert.equal(hit.headers['content-length'], wav.length);
+    assert.equal(hit.headers['x-frame-options'], 'DENY', 'the dashboard\'s security headers go with it');
+    assert.equal((await ask(legacyUrl(BODY))).headers['content-type'], 'application/octet-stream');
+    const fresh = await ask(legacyUrl(BODY), { headers: { 'if-none-match': `"${sha256(spr)}"` } });
+    assert.deepEqual([fresh.status, fresh.body], [304, undefined]);
+    // A new index (a new tree placed) is read again, and so is an index that went away.
+    index({});
+    assert.equal((await ask(legacyUrl(BODY))).result, false);
+    index(files);
+    assert.equal((await ask(legacyUrl(BODY))).result, true);
+    rmSync(join(root, 'ro/client/rbl/index.json'));
+    assert.equal((await ask(legacyUrl(BODY))).result, false);
+    assert.equal(rblKeyOfPath(legacyUrl(BODY)), rblKey(BODY));
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+// The eye with a Legacy stage (the public controller, the eye fixture's DOM and manual clock, an FX engine that counts).
+const fixtureModule = { exports: {} };
+vm.runInNewContext(ts.transpileModule(readFileSync(join(repo, 'tests/ops/odin-eye-fixture.ts'), 'utf8'), {
+  compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
+}).outputText, { exports: fixtureModule.exports, module: fixtureModule });
+await import('../ops/ro-stack/dashboard/odin-eye-post.js');
+await import('../ops/ro-stack/dashboard/odin-eye-damage.js');
+await import('../ops/ro-stack/dashboard/odin-eye-text.js');
+await import('../ops/ro-stack/dashboard/odin-eye.js');
+
+void test('while Legacy\'s screen is active it is the one scene: the eye\'s own scene, FX, numbers and sounds stand aside, and come back after', async () => {
+  const p = fixtureModule.exports.fixture();
+  Object.assign(globalThis, p.globals);
+  const fxCalls = { update: 0, onCue: 0 }, fxCanvas = p.element('canvas');
+  globalThis.roOdinFxEngine = { create: () => new Proxy({}, { get: (_, k) => (k === 'canvas' ? fxCanvas : k === 'stats' ? () => ({ enabled: false, active: 0, dropped: 0 })
+    : (...a) => { fxCalls[k] = (fxCalls[k] ?? 0) + 1; return k === 'era' ? 0 : undefined; }) }) };
+  let active = false, drawn = 0, sounds = 0, skills = 0, volumes = 0;
+  const sized = [], canvas = p.element('canvas');
+  const stage = { canvas, active: () => active, size: (...a) => sized.push(a), syncVolume() { volumes++; } };
+  const scene = { draw() { drawn++; }, setActive() {}, presentSkillSight() { skills++; }, destroy() {} };
+  const eye = globalThis.roOdinEye.mount({ ...p.options, scene: Promise.resolve(scene), legacyScene: () => stage, playEffect: () => { sounds++; } });
+  await Promise.resolve(); await Promise.resolve(); // the scene option is a promise (app.js roOdinScene)
+  try {
+    eye.open(false); p.step(); p.step();
+    const own = drawn, updates = fxCalls.update;
+    assert.ok(own > 0 && updates > 0, 'no Legacy map: the eye draws its own scene and runs its FX');
+    assert.equal(canvas.parentNode, null, 'and Legacy\'s canvas is nowhere');
+    eye.presentSkills({ entities: [] }, p.options.now());
+    assert.equal(skills, 1);
+    active = true; p.step(); p.step(); p.step();
+    assert.equal(eye.legacyActive(), true);
+    assert.equal(canvas.parentNode, p.log.parentNode, 'Legacy\'s canvas joins the eye\'s layers');
+    assert.equal(canvas.parentNode.children.filter(c => c === canvas).length, 1, 'once');
+    assert.equal(canvas.hidden, false);
+    assert.equal(canvas.style.clipPath, eye.damageLayer().style.clipPath, 'the reveal clip of the other layers');
+    assert.deepEqual([canvas.style.left, canvas.style.width, canvas.style.height], ['0px', '390px', '410px'], 'the LOG box');
+    const field = eye.field();
+    assert.deepEqual(sized.at(-1), [390, 410, 1, field.win.x, field.win.y], 'the LOG box, and the hero at the hole');
+    assert.ok(volumes >= 3, 'the page\'s sound setting every frame');
+    const before = drawn, fxBefore = fxCalls.update;
+    p.step(); p.step();
+    assert.equal(drawn, before, 'the eye\'s own scene is not drawn under Legacy\'s');
+    assert.equal(fxCalls.update, fxBefore, 'nor its FX run');
+    assert.equal(fxCanvas.hidden, true, 'the FX layer is hidden');
+    assert.equal(eye.acceptDamageCue({ occurredAt: new Date().toISOString() }), false, 'numbers are Legacy\'s (Damage)');
+    assert.equal(eye.effect(1, 20), 0, 'effects are Legacy\'s');
+    eye.onCombatCue({ kind: 'hit' });
+    assert.equal(fxCalls.onCue ?? 0, 0);
+    eye.sound('x.wav', 20);
+    assert.equal(sounds, 0, 'state sounds are Legacy\'s');
+    eye.presentSkills({ entities: [] }, p.options.now());
+    assert.equal(skills, 1, 'skills are Legacy\'s');
+    active = false; p.step();
+    assert.equal(eye.legacyActive(), false);
+    assert.equal(canvas.hidden, true, 'Legacy left its map: its canvas hides');
+    assert.equal(fxCanvas.hidden, false, 'and the FX layer is back');
+    p.step();
+    assert.ok(drawn > before && fxCalls.update > fxBefore, 'and the eye draws its own scene again');
+    active = true; p.step();
+    p.document.visibilityState = 'hidden'; p.step();
+    assert.equal(canvas.hidden, true, 'a hidden page hides it with the other layers');
+    assert.equal(eye.legacyActive(), false);
+    p.document.visibilityState = 'visible'; p.listeners.get('visibilitychange')?.(); p.step();
+    assert.equal(canvas.hidden, false);
+    eye.close();
+    assert.equal(canvas.hidden, true, 'closing hides it at once');
+    assert.equal(eye.legacyActive(), false);
+    p.step();
+    assert.equal(canvas.hidden, true, 'and the closing frames do not show it again');
+  } finally { eye.destroy(); delete globalThis.roOdinFxEngine; }
+  assert.equal(canvas.parentNode, null, 'a destroyed eye keeps no Legacy canvas');
+});
+
+void test('an eye destroyed while Legacy\'s screen shows says Legacy is no longer active (the page\'s hit sounds come back)', async () => {
+  const p = fixtureModule.exports.fixture();
+  Object.assign(globalThis, p.globals);
+  const canvas = p.element('canvas');
+  const stage = { canvas, active: () => true, size() {}, syncVolume() {} };
+  const eye = globalThis.roOdinEye.mount({ ...p.options, legacyScene: () => stage });
+  eye.open(false); p.step(); p.step();
+  assert.equal(eye.legacyActive(), true);
+  eye.destroy();
+  assert.equal(eye.legacyActive(), false);
+  assert.equal(canvas.parentNode, null);
+});
+
+// The stage in a browser: no client files (CI), the real route over a tree that holds one name.
+const TYPES = { '.js': 'text/javascript', '.mjs': 'text/javascript' };
+const PAGE = `<!doctype html><meta charset="utf-8"><body><div id="slot"></div><script type="module">
+const out = window.__out = { done: false };
+try {
+  const { createRblStage, covers } = await import('/odin-rbl-stage.mjs');
+  const V = '/vendor/rbl/'; // Legacy's vendored modules (browser)
+  const { default: Renderer } = await import(V + 'Renderer/Renderer.js');
+  const { default: MapRenderer } = await import(V + 'Renderer/MapRenderer.js');
+  const { default: EntityManager } = await import(V + 'Renderer/EntityManager.js');
+  const { default: SoundManager } = await import(V + 'Audio/SoundManager.js');
+  const { default: Camera } = await import(V + 'Renderer/Camera.js');
+  const { default: PostProcess } = await import(V + 'Renderer/Effects/PostProcess.js');
+  const { default: Session } = await import(V + 'Engine/SessionStorage.js');
+  const scope = { maps: ['prt_fild08'], jobs: [0], sexes: [0, 1], hairs: [0, 1, 2] };
+  const self = (over = {}) => ({ id: 10, kd: 'pc', cls: 0, x: 170, y: 370, dir: 0, st: 0, spd: 150, opt: 0, lv: 9, ...over });
+  const base = (map = 'prt_fild08', over) => ({ k: 'base', map, self: self(over) });
+  const look = { sex: 1, hair: 2 };
+  // Who the tree covers: one row per way a base can miss.
+  out.covers = [covers(scope, base(), look), covers(scope, base('prontera'), look), covers(scope, base(undefined, { cls: 4001 }), look),
+    covers(scope, base(undefined, { kd: 'mob' }), look), covers(scope, base(), { sex: 1, hair: 30 }), covers(scope, base(), { hair: 2 }),
+    covers(scope, base(), null), covers(scope, { ...base(), k: 'ev' }, look), covers(null, base(), look)];
+  let lookNow = look;
+  const stage = createRblStage({ scope, volume: () => 0.25, selfLook: () => (lookNow === 'throw' ? (() => { throw new Error('look'); })() : lookNow) });
+  const slot = document.getElementById('slot');
+  slot.append(stage.canvas);
+  stage.size(320, 240, 1, 80, 60);
+  stage.syncVolume();
+  out.volume = SoundManager.volume;
+  let feed = stage.open();
+  feed.feed(undefined, base('prontera'));
+  out.uncovered = { active: stage.active(), booted: stage.diagnostics().booted };
+  // Map load answers Legacy's main thread has handled (the stage wraps Thread.send at boot, around this one: counted after its check).
+  const { default: Thread } = await import(V + 'Core/Thread.js');
+  let answered = 0, inits = 0;
+  const init = Renderer.init;
+  Renderer.init = function (...a) { inits++; return init.apply(this, a); }; // Legacy boots once per page, however many maps the stage enters
+  const send = Thread.send;
+  Thread.send = (type, data, cb) => send(type, data, type === 'LOAD_MAP' && cb ? (...a) => { try { return cb(...a); } finally { answered++; } } : cb);
+  const handled = async n => { const end = performance.now() + 30000; while (answered < n && performance.now() < end) await new Promise(r => setTimeout(r, 20)); };
+  const asked = async n => { await fetch('/__asked?n=' + n); }; // answered once the route has seen n requests for the map
+  feed.feed(undefined, base());
+  await asked(1);
+  out.entered = { active: stage.active(), loading: MapRenderer.loading, currentMap: MapRenderer.currentMap,
+    parent: stage.canvas.parentNode === slot, width: stage.canvas.width, height: stage.canvas.height,
+    shift: [Math.round(Camera.projection[8] * 100), Math.round(Camera.projection[9] * 100)], aid: Session.AID };
+  // The eye sizes the stage every frame: Legacy's buffers are made again only when the panel changed.
+  let fbos = 0;
+  const recreate = PostProcess.recreateFbo;
+  PostProcess.recreateFbo = function (...a) { fbos++; return recreate.apply(this, a); };
+  stage.size(320, 240, 1, 80, 60);
+  out.resized = [fbos];
+  stage.size(320, 240, 2, 80, 60);
+  out.resized.push(fbos, stage.canvas.width);
+  out.fed = feed.feed({ e: 'in', at: Date.now(), id: 20, kd: 'mob', cls: 1002, x: 172, y: 371, dir: 4, st: 0, spd: 200, opt: 0, lv: 3, src: 'sight' });
+  out.mob = EntityManager.get(20)?.objecttype ?? null;
+  // ZC_RECOVERY is registered at boot (#658 installRecovery): an HP recovery of the hero is Legacy's green number on the hero.
+  const { default: Damage } = await import(V + 'Renderer/Effects/Damage.js');
+  const heal = [], add = Damage.add;
+  Damage.add = function (n, target, tick, weapon, type) { heal.push([n, target?.GID ?? null, type === Damage.TYPE.HEAL]); return add.apply(this, arguments); };
+  out.recovery = [feed.feed({ e: 'rec', at: Date.now(), kind: 5, amt: 40 }), heal];
+  Damage.add = add;
+  Renderer.render(() => {}); // Legacy's loop as onMapComplete starts it (MapRenderer.js:647)
+  let stops = 0;
+  const stop = SoundManager.stop;
+  SoundManager.stop = function (...a) { stops++; return stop.apply(this, a); };
+  feed.close();
+  out.closed = { active: stage.active(), rendering: Renderer.rendering, loading: MapRenderer.loading, currentMap: MapRenderer.currentMap,
+    mob: EntityManager.get(20)?.objecttype ?? null, sounds: stops > 0, after: feed.feed({ e: 'out', at: Date.now(), id: 20, why: 0 }) };
+  // A new session enters again while the first map request (the closed session's) is still held; when that one is answered (not a map: the
+  // load fails) it says nothing about the new load. The new one's answer fails too: the stage leaves Legacy's map (no error box, no black hole).
+  feed = stage.open();
+  feed.feed(undefined, base());
+  out.again = stage.active();
+  await asked(2);
+  await fetch('/__release?n=1');
+  await handled(1);
+  out.staleIgnored = { active: stage.active(), answered };
+  await fetch('/__release?n=1');
+  const end = performance.now() + 30000;
+  while (stage.active() && performance.now() < end) await new Promise(r => setTimeout(r, 50));
+  out.loadFailed = { active: stage.active(), failure: stage.diagnostics().failure, loading: MapRenderer.loading };
+  await fetch('/__release?all=1'); // from here map requests are answered at once (and fail later; every check below is synchronous)
+  // An uncovered base after a covered one leaves Legacy's map, and its packets go nowhere.
+  feed.feed(undefined, base());
+  out.reentered = stage.active();
+  feed.feed(undefined, base('prontera'));
+  out.uncoveredLeaves = { active: stage.active(), fed: feed.feed({ e: 'in', at: Date.now(), id: 21, kd: 'mob', cls: 1002, x: 1, y: 1, dir: 0, st: 0, spd: 200,
+    opt: 0, lv: 3, src: 'sight' }), mob: EntityManager.get(21)?.objecttype ?? null };
+  // A new session's feed ends the old one and its map; the old feed closing later does not end the new one's.
+  feed.feed(undefined, base());
+  const old = feed;
+  feed = stage.open();
+  out.replaced = { oldFeeds: old.feed({ e: 'out', at: 1, id: 20, why: 0 }), active: stage.active() };
+  old.feed(undefined, base()); // the old session's base enters nothing
+  out.replaced.oldBase = stage.active();
+  feed.feed(undefined, base());
+  old.close();
+  out.oldClosed = stage.active();
+  // A failure of the stage itself (here the look) leaves Legacy's map and never throws into the lane; the session stays off Legacy.
+  lookNow = 'throw';
+  out.threw = false;
+  try { feed.feed(undefined, base()); } catch { out.threw = true; }
+  lookNow = look;
+  out.failed = { active: stage.active(), failed: stage.diagnostics().feed.failed !== null, later: feed.feed(undefined, base()), after: stage.active() };
+  feed.close();
+  out.inits = inits;
+} catch (error) { out.error = String(error?.stack ?? error); }
+out.done = true;
+</script>`;
+
+void test('browser: the stage enters a covered base only, asks the route for the map by Legacy\'s name, and leaves and frees on close', { timeout: 120000 }, async () => {
+  const root = mkdtempSync(join(tmpdir(), 'g211-rbl-stage-'));
+  // Map requests are held until the page releases them one by one; /__asked?n= is answered once n of them came. Conditions, not waits.
+  const held = [], waiters = [], names = new Set();
+  let holding = true;
+  let seen = 0;
+  const release = () => { for (const w of waiters.splice(0)) { if (seen >= w.n) w.res.end('ok'); else waiters.push(w); } };
+  try {
+    const rsw = Buffer.from('not a real rsw');
+    put(root, 'ro/client/rbl/index.json', JSON.stringify({ scope: SCOPE, files: { 'data/prt_fild08.rsw': sha256(rsw) } }));
+    put(root, `ro/client/rbl/obj/${sha256(rsw)}.bin`, rsw);
+    const serveRbl = createRblClientStatic({ publicRoot: root });
+    const answers = [];
+    const server = createServer(async (req, res) => {
+      const url = new URL(req.url, 'http://x');
+      if (url.pathname === '/') { res.writeHead(200, { 'content-type': 'text/html' }); res.end(PAGE); return; }
+      if (url.pathname === '/__asked') { waiters.push({ n: Number(url.searchParams.get('n')), res }); release(); return; }
+      if (url.pathname === '/__release') {
+        if (url.searchParams.has('all')) { holding = false; for (const answer of held.splice(0)) await answer(); } else await held.shift()?.();
+        res.end('ok');
+        return;
+      }
+      names.add(rblKeyOfPath(url.pathname));
+      if (holding && rblKeyOfPath(url.pathname) === 'data/prt_fild08.rsw') {
+        seen++; release();
+        held.push(async () => { answers.push(await serveRbl(url.pathname, res, req, {})); });
+        return;
+      }
+      const ours = await serveRbl(url.pathname, res, req, {}); // as dashboard.mjs: false is a 404, never another file
+      if (ours === false) { res.writeHead(404); res.end(); return; }
+      if (ours) return;
+      const file = resolve(DASH, `.${decodeURIComponent(url.pathname)}`);
+      if (!file.startsWith(DASH) || !TYPES[extname(file)]) { res.writeHead(404); res.end(); return; }
+      try { const body = readFileSync(file); res.writeHead(200, { 'content-type': TYPES[extname(file)] }); res.end(body); } catch { res.writeHead(404); res.end(); }
+    });
+    await new Promise((ok, fail) => { server.once('error', fail); server.listen(0, '127.0.0.1', ok); });
+    const browser = await chromium.launch({ headless: true });
+    try {
+      const page = await browser.newPage();
+      const errors = [];
+      page.on('pageerror', error => errors.push(error.message));
+      await page.goto(`http://127.0.0.1:${server.address().port}/`);
+      let out;
+      try { out = await (await page.waitForFunction(() => window.__out?.done && window.__out, null, { timeout: 90000 })).jsonValue(); } catch (error) {
+        throw new Error(`page stuck after ${JSON.stringify(await page.evaluate(() => window.__out))}, map requests seen ${seen}`, { cause: error });
+      }
+      assert.equal(out.error, undefined, out.error);
+      assert.deepEqual(out.covers, [true, false, false, false, false, false, false, false, false]);
+      assert.equal(out.volume, 0.25, 'Legacy\'s sounds take the page\'s volume');
+      assert.deepEqual(out.uncovered, { active: false, booted: false }, 'an uncovered base boots nothing');
+      assert.deepEqual(out.entered, { active: true, loading: true, currentMap: 'prt_fild08.gat', parent: true, width: 320, height: 240, shift: [50, -50], aid: 10 },
+        'loading the covered map by Legacy\'s name; the canvas stays where the eye put it, panel-sized, the view centre at (80, 60)');
+      assert.deepEqual(out.resized, [0, 1, 640], 'an unchanged panel costs nothing; a new pixel ratio makes the buffers again');
+      assert.equal(out.fed, true);
+      assert.equal(out.mob, 5, 'the monster is Legacy\'s entity');
+      assert.deepEqual(out.recovery, [true, [[40, 10, true]]], 'the stage registered Legacy\'s ZC_RECOVERY handler: a green number on the hero');
+      assert.deepEqual(out.closed, { active: false, rendering: false, loading: false, currentMap: '', mob: null, sounds: true, after: false },
+        'closing stops the loop, frees the map and its entities, stops sounds, forgets the map and feeds nothing more');
+      assert.equal(out.again, true, 'a new session loads the map again (currentMap was cleared)');
+      assert.deepEqual(out.staleIgnored, { active: true, answered: 1 }, 'the closed session\'s failed load does not end the new one');
+      assert.equal(out.loadFailed.active, false, 'a map Legacy cannot load leaves the stage: the eye draws its own picture');
+      assert.equal(typeof out.loadFailed.failure, 'string');
+      assert.equal(out.loadFailed.loading, false);
+      assert.deepEqual([out.reentered, out.uncoveredLeaves], [true, { active: false, fed: false, mob: null }], 'an uncovered base leaves Legacy\'s map');
+      assert.deepEqual(out.replaced, { oldFeeds: false, active: false, oldBase: false });
+      assert.equal(out.oldClosed, true, 'a replaced feed closing does not end the new session\'s map');
+      assert.equal(out.threw, false);
+      assert.deepEqual(out.failed, { active: false, failed: true, later: false, after: false });
+      assert.equal(out.inits, 1, 'Legacy is booted once');
+      assert.deepEqual(errors, []);
+      assert.deepEqual(answers.slice(0, 2), [true, true], 'each map request reached the route and got the recorded bytes');
+      // The hero Legacy draws is the state push's look: a man (sex 1, rAthena SEX_MALE) Novice with hair 2, which Legacy names 1
+      // (DB.getBodyPath; getHeadPath HairIndexTable).
+      for (const name of [BODY, 'data/sprite/\xc0\xce\xb0\xa3\xc1\xb7/\xb8\xd3\xb8\xae\xc5\xeb/\xb3\xb2/1_\xb3\xb2.spr']) assert.ok(names.has(name), name);
+    } finally {
+      await browser.close();
+      await new Promise(ok => server.close(ok));
+    }
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});

@@ -6,7 +6,8 @@ const REGISTRY = 'ops/ro-stack/gacha-media.mjs';
 const ROOT = 'ops/ro-stack/dashboard.mjs';
 const codeFile = p => /\.(?:mjs|cjs|js)$/.test(p);
 const relative = (from, spec) => path.posix.normalize(path.posix.join(path.posix.dirname(from), spec));
-const docLiteral = value => /(?:^|\/)docs(?:\/|$)/.test(value.replaceAll('\\', '/'));
+// A web address (G8L-211: emscripten's "see https://emscripten.org/docs/..." message in Legacy's vendored wasmoon) names no repo file.
+const docLiteral = value => !value.includes('://') && /(?:^|\/)docs(?:\/|$)/.test(value.replaceAll('\\', '/'));
 const literal = node => node && ts.isStringLiteralLike(node) ? node.text : null;
 // An object-literal key is provenance metadata (e.g. a source-hash map); it names no file to read.
 const isPropertyKey = node => ts.isPropertyAssignment(node.parent) && node.parent.name === node;

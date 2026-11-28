@@ -343,6 +343,7 @@
     "odin-rbl-adapter.mjs",
     "odin-rbl-feed.mjs",
     "odin-rbl-recovery.mjs",
+    "odin-rbl-stage.mjs",
     "odin-skill-cues.mjs",
     "odin-skill-tables.generated.js",
     "odin-state-cues.mjs",

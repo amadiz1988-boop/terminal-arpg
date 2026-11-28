@@ -130,7 +130,7 @@
     const makeCanvas = options.makeCanvas ?? ((w, h) => { const c = doc.createElement('canvas'); c.width = Math.max(1, Math.ceil(w)); c.height = Math.max(1, Math.ceil(h)); return c; });
     const source = { live: options.live ?? (() => null), selfId: options.selfId ?? (() => null), observed: options.observed ?? (() => true), position: options.position ?? (() => null), sight: options.sight ?? (() => null), map: options.map ?? (() => null), hero: options.hero ?? (() => null) };
     const reduceMotion = () => { try { return Boolean(root.matchMedia?.('(prefers-reduced-motion: reduce)').matches); } catch { return false; } };
-    const st = { opened: false, wanted: false, destroyed: false, sightAt: null, t0: -1e9, closeAt: null, field: null, tex: null, frame: null, under: null, over: null, fx: null, damage: null, damageSize: '', post: null, observer: null, resize: null, taken: [], flyers: [], dust: newDustPool(), dustLive: 0, dustAt: 0, debris: [], runes: [], lastR: 0, lastKill: -1e9, heroAt: -1e9, hero: null, heroLoading: null, size: '', dpr: 1, frames: 0, mask: '', layout: { w: 0, h: 0, left: 0, top: 0 } };
+    const st = { opened: false, wanted: false, destroyed: false, sightAt: null, t0: -1e9, closeAt: null, field: null, tex: null, frame: null, under: null, over: null, fx: null, rbl: null, rblShown: false, rblSize: '', damage: null, damageSize: '', post: null, observer: null, resize: null, taken: [], flyers: [], dust: newDustPool(), dustLive: 0, dustAt: 0, debris: [], runes: [], lastR: 0, lastKill: -1e9, heroAt: -1e9, hero: null, heroLoading: null, size: '', dpr: 1, frames: 0, mask: '', layout: { w: 0, h: 0, left: 0, top: 0 } };
     const ground = options.ground ?? root.roOdinGround?.create({ makeCanvas });
     let scene = null, timeline = null, damageActive = false, damageSince = Infinity, damageIdentity = '';
     if (options.timeline) void Promise.resolve(safe(options.timeline)).then(value => { timeline = value; }).catch(() => {});
@@ -400,8 +400,28 @@
       if (st.tex?.seam) ctx.drawImage(st.tex.seam, 0, 0);
       shardPath(ctx, f.revShards); ctx.clip();
       ctx.translate(f.win.x, f.win.y); ctx.scale(ZM, ZM);
-      battleView(ctx, t, th);
+      if (!st.rblShown) battleView(ctx, t, th);
       ctx.restore();
+    }
+    // G8L-211 plan B: where the raw tree covers the base, Legacy's own screen (odin-rbl-stage.mjs) is the scene and the eye's ground, scene,
+    // FX and numbers stand aside (one picture, never two). Its canvas sits where the FX layer sits, with the same box and reveal clip.
+    function legacy() { const stage = st.opened ? safe(options.legacyScene) : null; return stage?.active?.() === true ? stage : null; }
+    function showLegacy(stage) {
+      const c = stage.canvas, m = st.layout;
+      if (st.rbl !== c) { st.rbl = c; c.className = 'odin-eye-layer odin-eye-rbl'; c.setAttribute('aria-hidden', 'true'); c.style.pointerEvents = 'none'; }
+      if (c.parentNode !== st.under.parentNode) st.under.after?.(c); // first show, or Legacy put it on body (Renderer.show)
+      if (st.rblSize !== st.size) { // the LOG box changed (prepare): same box and clip as the FX layer
+        Object.assign(c.style, { left: `${m.left}px`, top: `${m.top}px`, width: `${m.w}px`, height: `${m.h}px`, clipPath: st.damage.style.clipPath });
+        st.rblSize = st.size;
+      }
+      stage.size(m.w, m.h, st.dpr, st.field.win.x, st.field.win.y);
+      stage.syncVolume?.();
+      c.hidden = false; st.rblShown = true;
+      if (st.fx) st.fx.hidden = true;
+    }
+    function hideLegacy() {
+      if (st.rbl) st.rbl.hidden = true;
+      st.rblShown = false;
     }
     function drawOver(t, th) {
       const c = st.over, ctx = c?.getContext?.('2d'), f = st.field, fx = fxLevel(t), tex = st.tex;
@@ -551,7 +571,8 @@
         settleShards();
         for (const d of st.debris) d.born = breakT(d.s);
       }
-      for (const c of [st.under, st.over, st.fx]) if (c) c.hidden = true;
+      for (const c of [st.under, st.over, st.fx, st.rbl]) if (c) c.hidden = true;
+      st.rblShown = false;
       hideDamage();
       setMask('');
       stopFrame();
@@ -566,6 +587,7 @@
     // :1524-1525 onSkillAppear -> EffectManager.js:902). The lane's tick hands over the view it applied this frame (odin-sight-link.mjs tick),
     // so the eye reads no sight for skills and needs no damage number first.
     function presentSkills(view, t) {
+      if (st.rblShown) return; // Legacy's scene plays its own skills (its packets, odin-rbl-feed)
       if (!scene || !st.opened) return;
       try { scene.presentSkillSight(view, skillSink, t); }
       catch (error) { if (fx) fxFault(fx.cueFailed, error); }
@@ -584,7 +606,9 @@
       const th = theme(t);
       paintButton(th);
       applyMask(t);
-      if (st.opened) {
+      const rbl = legacy();
+      if (rbl) showLegacy(rbl); else hideLegacy();
+      if (st.opened && !rbl) {
         try { syncFxMap(fx); fx?.update(t, st.layout.w / ZM, st.layout.h / ZM); fx?.draw(true); fx?.draw(false); } catch (error) { fxFault(fx.fail, error); }
       }
       drawUnder(t, th);
@@ -685,6 +709,7 @@
       st.opened = false; st.closeAt = now(); st.flyers.length = 0;
       hideDamage();
       if (st.fx) st.fx.hidden = true;
+      hideLegacy();
       win.dataset.odinEye = 'closing';
       postEnd();
       paintButton(null);
@@ -701,6 +726,7 @@
       if (st.field) for (const s of st.field.shards) s.broken = false;
       for (const c of [st.under, st.over]) if (c) { c.hidden = true; c.getContext?.('2d')?.clearRect(0, 0, c.width, c.height); }
       if (st.fx) st.fx.hidden = true;
+      hideLegacy();
       hideDamage();
       setMask('');
       win.classList.remove('odin-eye-open');
@@ -717,6 +743,7 @@
       button.removeEventListener?.('click', toggle);
       for (const node of [st.under, st.over, st.fx, st.damage]) node?.remove?.();
       st.under = st.over = st.fx = st.damage = st.field = st.tex = null;
+      st.rbl?.remove?.(); st.rbl = null;
       st.hero = null;
       for (const rec of images.values()) rec.img.onload = rec.img.onerror = null;
       images.clear();
@@ -731,15 +758,16 @@
       isOpen: () => st.opened,
       damageLayer: () => st.opened && visible() ? st.damage : null,
       acceptDamageCue: cue => syncDamageWindow()
-        && (!options.timeline || Date.parse(cue.occurredAt) + (timeline?.offset() ?? 0) >= damageSince),
+        && (!options.timeline || Date.parse(cue.occurredAt) + (timeline?.offset() ?? 0) >= damageSince) && !st.rblShown,
       projectDamage, projectDamageInto, trackDamage,
       presentSkills, // S15: the sight lane's tick (odin-sight-link.mjs) hands over the view it applied this frame
-      onCombatCue: cue => { try { if (st.opened && visible() && !st.destroyed) fx?.onCue(cue); } catch (error) { fxFault(fx.cueFailed, error); } },
-      effect: (id, entity, tick = now(), related = false, last) => placeEffect(fx, id, entity, tick, related, last),
+      legacyActive: () => st.rblShown, // G8L-211 plan B: Legacy's screen is the scene; its Damage and SoundManager own numbers and hit sounds
+      onCombatCue: cue => { if (st.rblShown) return; try { if (st.opened && visible() && !st.destroyed) fx?.onCue(cue); } catch (error) { fxFault(fx.cueFailed, error); } },
+      effect: (id, entity, tick = now(), related = false, last) => st.rblShown ? 0 : placeEffect(fx, id, entity, tick, related, last),
       stop: token => fx?.stop(token) ?? 0,
       forget: entity => { fx?.forget(entity); }, // K1: an entity's vanish (odin-sight-states vanish) ends the effects it owns, a packet row still ahead of its tick too.
       // S16-B: a state sound (EntityState.js Sound.playPosition) takes the FX sound outlet; fxEra changes whenever every held effect has ended (clear / free).
-      sound: (file, entity, tick = now()) => { if (st.opened && visible() && !st.destroyed) options.playEffect?.(file, tick, () => st.opened && visible(), view => options.soundCell?.(entity, view) || null, true); }, fxEra: () => fx?.era() ?? 0,
+      sound: (file, entity, tick = now()) => { if (st.rblShown) return; if (st.opened && visible() && !st.destroyed) options.playEffect?.(file, tick, () => st.opened && visible(), view => options.soundCell?.(entity, view) || null, true); }, fxEra: () => fx?.era() ?? 0,
       fxStats: () => fx?.stats() ?? { enabled: false, active: 0, dropped: 0 },
       state: () => ({ open: st.opened || st.wanted, phase: st.closeAt !== null ? 'closing' : st.opened ? 'open' : 'closed', running: st.frame !== null, observing: st.observer !== null, revealRatio: st.field?.revealRatio ?? 0, taken: st.taken.length, dust: st.dustLive, frames: st.frames }),
       field: () => st.field,
