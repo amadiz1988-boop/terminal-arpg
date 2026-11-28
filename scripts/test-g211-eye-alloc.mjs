@@ -23,6 +23,7 @@ import { measureSight } from './lib/odin-eye-alloc-sight.mjs';
 import { beamCapture } from './lib/odin-eye-alloc-b4.mjs';
 import { logNumbers, projection, scopeContract, registerB3 } from './lib/odin-eye-alloc-b2.mjs';
 import { registerB5 } from './lib/odin-eye-alloc-b5.mjs';
+import { scopeContract as scopeB6 } from './lib/odin-eye-alloc-b6.mjs';
 import { numberHost } from './lib/damage-gl-double.mjs';
 import { createDamageFxView } from '../ops/ro-stack/dashboard/damage-fx-view.mjs';
 import { createOdinCombatView } from '../ops/ro-stack/dashboard/odin-combat-view.mjs';
@@ -573,6 +574,8 @@ void test('lint contract: the frame path allocates nothing outside the allowance
   ratchet('S-L', { counts: groups, bytes });
 });
 void test('lint contract B2: the number view, its motion and the projection build nothing on a frame but the allowed three', () => scopeContract(new URL(DASH, import.meta.url))); registerB3(test, behavior, new URL(DASH, import.meta.url)); registerB5(test, behavior, new URL(DASH, import.meta.url), engine);
+
+void test('B6: glyph mounting, attack facts and enqueue avoid transient copies', () => scopeB6(new URL(DASH, import.meta.url)));
 
 // ---------- increase ledger (R2): a justified rise needs a recorded reason ----------
 const REASON = 'cast bar and shout text are new per-frame drawing, PR #4242';

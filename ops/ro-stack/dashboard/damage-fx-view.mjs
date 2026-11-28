@@ -77,16 +77,25 @@ export function mountDamageFxGlyphs(document, node, effect, changed, track = nul
   node.textContent = '';
   node.style.fontSize = `${DIGIT_HEIGHT}px`;
   node.style.display = 'inline-flex'; node.style.alignItems = 'center';
-  const glyphs = sprite ? [sprite] : [...effect.text]; // the one msg frame, or one frame per digit
+  const text = effect.text, count = sprite ? 1 : text.length; // one msg frame, or one frame per ASCII digit
   const gap = sprite ? 0 : DIGIT_PADDING; // Damage.js:427 takes the msg frame as it is; :438 pads after every digit
-  if (track) { track.digits = Array(glyphs.length).fill(null); track.gap = gap; track.text = null; }
-  for (const [index, glyph] of glyphs.entries()) {
+  if (track) { track.digits = Array(count).fill(null); track.gap = gap; track.text = null; }
+  function glyphLoaded() {
+    if (track?.digits) track.digits[this.dataset.index] = [this.naturalWidth, this.naturalHeight];
+    changed();
+  }
+  function glyphFailed() {
+    const file = sprite ?? `number-${text[this.dataset.index]}.png`;
+    fallback(effect.text, missingFrame(file), sprite ? SCALED_TEXT_HEIGHT : DIGIT_HEIGHT);
+  }
+  for (let index = 0; index < count; index++) {
     const mask = document.createElement('span'), image = document.createElement('img');
-    const file = sprite ?? `number-${glyph}.png`, src = `${DAMAGE_ROOT}/${file}`;
+    const file = sprite ?? `number-${text[index]}.png`, src = `${DAMAGE_ROOT}/${file}`;
     mask.style.cssText = `display:inline-block;flex:none;margin-right:${gap}px;font-size:0;background:currentColor;mask:url("${src}") center/100% 100% no-repeat`;
     image.src = src; image.alt = ''; image.style.cssText = 'display:block;mix-blend-mode:multiply'; // Damage.js:348-367 tints by multiplying, keeping dark pixels
-    image.onload = () => { if (track?.digits) track.digits[index] = [image.naturalWidth, image.naturalHeight]; changed(); };
-    image.onerror = () => fallback(effect.text, missingFrame(file), sprite ? SCALED_TEXT_HEIGHT : DIGIT_HEIGHT);
+    image.dataset.index = index;
+    image.onload = glyphLoaded;
+    image.onerror = glyphFailed;
     mask.append(image); node.append(mask);
   }
   if (!frame.background) return null;

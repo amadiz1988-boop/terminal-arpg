@@ -165,9 +165,9 @@ test('view: original digit masks and critical backdrop, explicit missing-frame f
   // SpriteRenderer.js:86-87 does not scale the offset: -6 screen px whatever the number's own scale is.
   const local = Number(bg.style.transform.match(/translate\(0px,(-[\d.]+)px\)/)[1]), shown = Number(number.style.transform.match(/scale\(([^)]+)\)/)[1]);
   near(local * shown, -6);
-  const digitError = number.children[0].children[0].onerror;
+  const digit = number.children[0].children[0];
   bg.onerror(); assert.equal(number.dataset.damageFallback, 'msg:3'); assert.equal(number.textContent, '123');
-  digitError();
+  digit.onerror();
   assert.equal(number.textContent, '123'); assert.equal(number.dataset.damageFallback, 'number:1');
   // MISS and the blue title draw their original frames (G1 cases below); only LUCKY, whose frames are not wired, is text from the start.
   for (const [cue, missing, text] of [[hit({ damage: 0 }), undefined, 'MISS'],
@@ -566,6 +566,21 @@ test('G1 glyph box: the tallest digit decides the height, an undecoded digit cou
   const float = f.log.children.at(-1);
   assert.deepEqual([float.textContent, float.children.length, float.style.fontSize], ['1.5', 0, '26px']);
 });
+test('B6 digit images share callbacks without sharing their index or another number’s state', () => {
+  const document = { createElement: () => new Node() };
+  const first = new Node(), second = new Node(), track = {}, otherTrack = {};
+  let changes = 0, otherChanges = 0;
+  mountDamageFxGlyphs(document, first, { type: 'damage', text: '31' }, () => { changes++; }, track);
+  mountDamageFxGlyphs(document, second, { type: 'damage', text: '80' }, () => { otherChanges++; }, otherTrack);
+  const [three, one] = first.children.map(mask => mask.children[0]);
+  assert.equal(three.onload, one.onload);
+  assert.equal(three.onerror, one.onerror);
+  one.naturalWidth = 6; one.naturalHeight = 11; one.onload();
+  assert.deepEqual([track.digits, otherTrack.digits, changes, otherChanges], [[null, [6, 11]], [null, null], 1, 0]);
+  three.onerror();
+  assert.deepEqual([first.dataset.damageFallback, second.dataset.damageFallback, otherChanges], ['number:3', undefined, 0]);
+});
+
 test('G1 missing frames: each image reports its own frame, a digit keeps the digit height, and a late decode after the fallback changes nothing', () => {
   const f = fixture(); f.flags({ log: true, eye: false });
   f.view.onCue(hit({ damage: 31 }));
