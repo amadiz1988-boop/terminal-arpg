@@ -365,7 +365,7 @@ const mutations = [
     edits: [['reset(keepSounds); gl?.shrink(); }', 'reset(keepSounds); }']] },
   { name: 'reverse-close-keeps-small-buffer', file: eye,
     test: "FX close shrinks the layer's drawing buffer and reopening sizes it again",
-    edits: [["win.dataset.odinEye = 'open'; prepare(); syncScene(); schedule();", "win.dataset.odinEye = 'open'; syncScene(); schedule();"]] },
+    edits: [["win.dataset.odinEye = 'open'; rowsMoved(); prepare(); syncScene(); schedule();", "win.dataset.odinEye = 'open'; rowsMoved(); syncScene(); schedule();"]] },
   { name: 'context-loss-shrinks-layer', file: engine,
     test: 'FX context loss keeps the layer size for the restored frames',
     edits: [['      gl?.clear();\n    }', '      gl?.clear(); gl?.shrink();\n    }']] },

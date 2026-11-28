@@ -18,7 +18,7 @@ export const mutants = [
   { name: 'resize hides without cleanup', file: odin, test: 'cleans opening post effects on resize', edits: [['st.resize = new root.ResizeObserver(() => {\n            if (!laidOut()) { pause(); return; }', 'st.resize = new root.ResizeObserver(() => {\n            if (!laidOut()) return;']] },
   { name: 'frame hides without cleanup', file: odin, test: 'cleans opening post effects on frame', edits: [['if (!visible()) { pause(); return; } // 分頁／文件隱藏', 'if (!visible()) return; // 分頁／文件隱藏']] },
   { name: 'taken retains removed rows', file: odin, test: 'releases captured DOM spans', edits: [
-    ['function captureText(t) {\n      st.taken = st.taken.filter((span) => log.contains(span));', 'function captureText(t) {'],
+    ['      st.taken.length = kept;\n      grab(t);', '      grab(t);'],
     ['function onRows(records) {\n      st.taken = st.taken.filter((span) => log.contains(span));', 'function onRows(records) {'],
   ] },
   { name: 'hidden kills still produce effects', file: odin, test: 'does not accumulate kills while LOG is hidden', edits: [['if (!laidOut()) { pause(); return; } // Rare', '// Rare']] },

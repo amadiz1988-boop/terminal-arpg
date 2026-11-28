@@ -20,6 +20,7 @@ import { reasonProblem, compare, ledgerProblems, planWrite, keyOf, REASON_MIN } 
 import { createAllocMeter, categoryOf, BYTES } from './lib/odin-eye-alloc-meter.mjs';
 import { scanFrameAllocations, groupFindings, bytesOfKind, ALLOCATING_CALLS, KIND_CATEGORY } from './lib/odin-eye-alloc-lint.mjs';
 import { measureSight } from './lib/odin-eye-alloc-sight.mjs';
+import { beamCapture } from './lib/odin-eye-alloc-b4.mjs';
 import { logNumbers, projection, scopeContract, registerB3 } from './lib/odin-eye-alloc-b2.mjs';
 import { numberHost } from './lib/damage-gl-double.mjs';
 import { createDamageFxView } from '../ops/ro-stack/dashboard/damage-fx-view.mjs';
@@ -229,24 +230,9 @@ behavior('beam text capture is bounded', async (meter, t) => {
   const h = mount(t, { preheat: 'product' });
   instrument(meter, h, { capture: true });
   for (let n = 0; n < 40; n++) logRow(h, `${n}`.padStart(2, '0') + ' ' + '戰'.repeat(78));
+  h.resize(); // the row observer's callback: rows' rects are read here once, not in a frame
   await warm(h);
-  let mark = 0, takenMax = 0, arcsMax = 0, lit = 0;
-  const run = measureFrames(meter, h, 120, {
-    before: n => { mark = h.calls.length; if (n % 30 === 0) for (const beam of h.eye.field().beams) beam.kick = h.now(); },
-    probe: () => {
-      takenMax = Math.max(takenMax, h.eye.state().taken); arcsMax = Math.max(arcsMax, calls(h, 'arc', mark));
-      lit = Math.max(lit, h.eye.field().beams.filter(b => b.I > .12).length);
-      meter.count('x.taken', 'state', takenMax); meter.count('x.arc', 'state', arcsMax);
-    },
-  });
-  assert.ok(lit >= 4, `beams were lit: ${lit}`);
-  assert.ok(run.counts['dom.getBoundingClientRect'] > 0, 'the capture really read rects');
-  if (TARGET && !WRITE) {
-    assert.ok(run.counts['dom.getBoundingClientRect'] <= 40, 'at most 40 rect reads in a frame');
-    assert.ok((run.counts['dom.createRange'] ?? 0) <= 1 && (run.counts['dom.createTreeWalker'] ?? 0) <= 1);
-    assert.ok(takenMax <= 16);
-  }
-  ratchet('S-D', run, { zero: false, bytes: Infinity });
+  ratchet('S-D', beamCapture(meter, h, { measureFrames }), { zero: false, bytes: Infinity });
 });
 // ---------- S-E ----------
 class Node {
@@ -558,9 +544,9 @@ void test('lint self-test: keys count per function and kind, lines are 1-based, 
 behavior('sight entities: steady frame, projection, cue', async (meter, t) => { for (const [name, measured] of Object.entries(await measureSight(meter, mount, t, { instrument, warm, frameOf }))) ratchet(`S-S.${name}`, measured, { zero: false, bytes: name === 'dispatch' ? CUE_BYTES : STEADY_BYTES }); });
 // ---------- S-L: the frame path as it is on main ----------
 const ROOTS = [
-  { file: 'odin-eye.js', names: ['frame', 'theme', 'paintButton', 'applyMask', 'setMask', 'syncDamageWindow', 'drawUnder', 'shardPath', 'battleView', 'marker', 'blob', 'hero', 'unavailable', 'drawOver', 'drawFlyers', 'captureText', 'beamIntensity', 'revealRadius', 'progress', 'shardTime', 'image', 'presentSkills'] },
+  { file: 'odin-eye.js', names: ['frame', 'theme', 'paintButton', 'applyMask', 'setMask', 'syncDamageWindow', 'drawUnder', 'shardPath', 'battleView', 'marker', 'blob', 'hero', 'unavailable', 'drawOver', 'drawFlyers', 'spawnDust', 'captureText', 'beamIntensity', 'revealRadius', 'progress', 'shardTime', 'image', 'presentSkills'] },
   { file: 'odin-eye-damage.js', names: ['projectDamage', 'projectDamageInto', 'projectAt', 'projectPointInto', 'point', 'damageMask', 'syncSight', 'sightEntity', 'answerSight', 'holdOf', 'keepDamage', 'trackDamage', 'keepAt', 'liveCellOf', 'recordOf', 'actorInto', 'readCell', 'positionOf'] },
-  { file: 'odin-eye-text.js', names: ['grab'] },
+  { file: 'odin-eye-text.js', names: ['grab', 'near'] },
   { file: 'odin-eye-post.js', names: ['postFrame'] },
   { file: 'odin-combat-view.mjs', names: ['draw', 'paintHero', 'syncIdentity', 'imageFor'] },
   { file: 'odin-sight-view.mjs', names: ['draw', 'ordered', 'sortSlots', 'motionEnd', 'played', 'pose', 'drawBody', 'drawShadow', 'drawMark', 'shadowTexture', 'markTexture', 'askSkillTables', 'skillStep', 'odinSpriteScale', 'odinShadowVisible', 'presentSkillSight', 'watch', 'watchUnit', 'endUnits', 'collectDead', 'note'] },
@@ -724,8 +710,8 @@ void test('increase ledger: the write flow through the public entry (env vars, t
       { env: { ...env, ...extra }, encoding: 'utf8', windowsHide: true, timeout: 120000 });
     return { status: result.status, output: result.stdout + result.stderr };
   };
-  const lowered = clone(stored);
-  for (const part of [lowered.main, lowered.ceiling, lowered.baseline]) part['S-A'].counts['Array.iterator'] -= 1; // the measured 44 is now a rise over 43
+  const lowered = clone(stored), N = stored.baseline['S-A'].counts['Array.iterator']; // the measured value, whatever the batch before lowered it to
+  for (const part of [lowered.main, lowered.ceiling, lowered.baseline]) part['S-A'].counts['Array.iterator'] = N - 1; // the measured N is now a rise over N - 1
   const put = value => writeFileSync(file, JSON.stringify(value, null, 2) + '\n');
   const text = () => readFileSync(file, 'utf8');
   put(lowered);
@@ -733,7 +719,7 @@ void test('increase ledger: the write flow through the public entry (env vars, t
 
   const red = child({});
   assert.equal(red.status, 1, red.output);
-  assert.match(red.output, /Array\.iterator: 44 > baseline 43/);
+  assert.match(red.output, new RegExp(`Array\\.iterator: ${N} > baseline ${N - 1}`));
   assert.match(red.output, /ODIN_ALLOC_INCREASE_REASON/);
   const noWrite = child({ ODIN_ALLOC_INCREASE_REASON: REASON });
   assert.equal(noWrite.status, 1, 'a reason without ODIN_ALLOC_WRITE=1 writes nothing and stays red');
@@ -748,10 +734,10 @@ void test('increase ledger: the write flow through the public entry (env vars, t
   const written = child({ ODIN_ALLOC_WRITE: '1', ODIN_ALLOC_INCREASE_REASON: REASON, ODIN_ALLOC_DATE: '2026-11-07' });
   assert.equal(written.status, 0, written.output);
   const after = JSON.parse(text());
-  assert.deepEqual(after.increases.slice(stored.increases.length), [{ key: 'S-A:Array.iterator', from: 43, to: 44, reason: REASON, date: '2026-11-07' }], 'the rise is appended after the entries the real baseline already holds');
-  assert.equal(after.baseline['S-A'].counts['Array.iterator'], 44);
-  assert.equal(after.ceiling['S-A'].counts['Array.iterator'], 44);
-  assert.equal(after.main['S-A'].counts['Array.iterator'], 43);
+  assert.deepEqual(after.increases.slice(stored.increases.length), [{ key: 'S-A:Array.iterator', from: N - 1, to: N, reason: REASON, date: '2026-11-07' }], 'the rise is appended after the entries the real baseline already holds');
+  assert.equal(after.baseline['S-A'].counts['Array.iterator'], N);
+  assert.equal(after.ceiling['S-A'].counts['Array.iterator'], N);
+  assert.equal(after.main['S-A'].counts['Array.iterator'], N - 1);
   const green = child({});
   assert.equal(green.status, 0, green.output);
   const again = child({ ODIN_ALLOC_WRITE: '1', ODIN_ALLOC_INCREASE_REASON: REASON + ' second', ODIN_ALLOC_DATE: '2026-11-08' });
@@ -768,7 +754,7 @@ void test('increase ledger: the write flow through the public entry (env vars, t
   put(lost);
   const noEntry = child({});
   assert.equal(noEntry.status, 1, 'the whole entry was deleted');
-  assert.match(noEntry.output, /ceiling 44 but the main measurement 43/);
+  assert.match(noEntry.output, new RegExp(`ceiling ${N} but the main measurement ${N - 1}`));
 });
 
 void test('increase ledger: compare names every counter that rose or fell, bytes included', () => {

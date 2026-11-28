@@ -107,6 +107,13 @@
     const sp = along ? 40 + Math.random() * 30 : 10 + Math.random() * 12;
     return { x, y, vx: along ? D.x * sp : (Math.random() - 0.3) * 8, vy: along ? D.y * sp : -(14 + Math.random() * 16), sway: Math.random() * 6.28, born: t, life: 2000 + Math.random() * 1500, size: 12 + Math.random() * 6, peak: 0.6 + Math.random() * 0.3, g: pick(RUNES) };
   }
+  // 吸字散出的粒子：固定大小物件池（使用者 11/28：上限 256）；池滿時新粒子直接不生（RBL SpriteBatch 同樣預配、只長不縮）。
+  const DUST_MAX = 256;
+  function newDustPool() {
+    const pool = [];
+    for (let i = 0; i < DUST_MAX; i++) pool.push({ alive: false, x: 0, y: 0, vx: 0, vy: 0, born: 0, life: 1, r: 0, c: '' });
+    return pool;
+  }
   function readStored(storage) { try { return storage?.getItem(STORAGE_KEY) === '1'; } catch { return false; } }
   function writeStored(storage, on) { try { storage?.setItem(STORAGE_KEY, on ? '1' : '0'); } catch { /* 無痕或停用儲存：只影響下次開頁是否記得 */ } }
 
@@ -123,7 +130,7 @@
     const makeCanvas = options.makeCanvas ?? ((w, h) => { const c = doc.createElement('canvas'); c.width = Math.max(1, Math.ceil(w)); c.height = Math.max(1, Math.ceil(h)); return c; });
     const source = { live: options.live ?? (() => null), selfId: options.selfId ?? (() => null), observed: options.observed ?? (() => true), position: options.position ?? (() => null), sight: options.sight ?? (() => null), map: options.map ?? (() => null), hero: options.hero ?? (() => null) };
     const reduceMotion = () => { try { return Boolean(root.matchMedia?.('(prefers-reduced-motion: reduce)').matches); } catch { return false; } };
-    const st = { opened: false, wanted: false, destroyed: false, sightAt: null, t0: -1e9, closeAt: null, field: null, tex: null, frame: null, under: null, over: null, fx: null, damage: null, damageSize: '', post: null, observer: null, resize: null, taken: [], flyers: [], dust: [], debris: [], runes: [], lastR: 0, lastKill: -1e9, heroAt: -1e9, hero: null, heroLoading: null, size: '', dpr: 1, frames: 0, mask: '', layout: { w: 0, h: 0, left: 0, top: 0 } };
+    const st = { opened: false, wanted: false, destroyed: false, sightAt: null, t0: -1e9, closeAt: null, field: null, tex: null, frame: null, under: null, over: null, fx: null, damage: null, damageSize: '', post: null, observer: null, resize: null, taken: [], flyers: [], dust: newDustPool(), dustLive: 0, dustAt: 0, debris: [], runes: [], lastR: 0, lastKill: -1e9, heroAt: -1e9, hero: null, heroLoading: null, size: '', dpr: 1, frames: 0, mask: '', layout: { w: 0, h: 0, left: 0, top: 0 } };
     const ground = options.ground ?? root.roOdinGround?.create({ makeCanvas });
     let scene = null, timeline = null, damageActive = false, damageSince = Infinity, damageIdentity = '';
     if (options.timeline) void Promise.resolve(safe(options.timeline)).then(value => { timeline = value; }).catch(() => {});
@@ -470,7 +477,17 @@
       ctx.restore();
     }
     // 被吸走的字：先被拉向光束軸並往上加速拉長，接著從字形散成細粒子消逝（原型參數）
+    function spawnDust(x, y, vx, vy, t, life, r, c) {
+      if (st.dustLive >= DUST_MAX) return;
+      let i = st.dustAt;
+      while (st.dust[i].alive) i = (i + 1) % DUST_MAX; // a free slot exists: dustLive < DUST_MAX
+      const p = st.dust[i];
+      p.alive = true; p.x = x; p.y = y; p.vx = vx; p.vy = vy; p.born = t; p.life = life; p.r = r; p.c = c;
+      st.dustLive++; st.dustAt = (i + 1) % DUST_MAX;
+    }
+    function clearDust() { for (let i = 0; i < DUST_MAX; i++) st.dust[i].alive = false; st.dustLive = 0; }
     function drawFlyers(ctx, t, th) {
+      const runeCss = st.flyers.length ? `rgb(${th.rune})` : ''; // one string for every flyer and its dust this frame
       ctx.save(); ctx.textBaseline = 'middle';
       for (let i = st.flyers.length - 1; i >= 0; i--) {
         const f = st.flyers[i], a = (t - f.born) / 1100;
@@ -478,23 +495,27 @@
         const pull = sm(a / 0.45), dist = f.along + 40 * a + 460 * a * a, pp = f.perp * (1 - pull);
         const x = f.b.x + Math.sin(t * 0.0015 + f.b.sw) * 3 + NV.x * pp, y = f.b.y + D.y * dist;
         const sz = 1 + pull * 1.4 + a * 1.5, sq = Math.max(0.2, 1 - pull * 0.55), al = a < 0.42 ? 1 : Math.max(0, 1 - (a - 0.42) / 0.25);
-        if (a > 0.36 && a < 0.72) for (let k = 0; k < (a < 0.5 ? 3 : 1); k++) st.dust.push({ x: x + (Math.random() - 0.5) * f.w * sq, y: y + (Math.random() - 0.5) * 10 * sz, vx: (Math.random() - 0.5) * 26, vy: -(50 + Math.random() * 120), born: t, life: 450 + Math.random() * 500, r: 0.6 + Math.random() * 1.1, c: Math.random() < 0.5 ? f.c : `rgb(${th.rune})` });
+        if (a > 0.36 && a < 0.72) for (let k = 0; k < (a < 0.5 ? 3 : 1); k++) spawnDust(x + (Math.random() - 0.5) * f.w * sq, y + (Math.random() - 0.5) * 10 * sz, (Math.random() - 0.5) * 26, -(50 + Math.random() * 120), t, 450 + Math.random() * 500, 0.6 + Math.random() * 1.1, Math.random() < 0.5 ? f.c : runeCss);
         if (al <= 0) continue;
         ctx.save(); ctx.translate(x, y); ctx.scale(sq, sz); ctx.globalAlpha = al; ctx.font = f.font; ctx.fillStyle = f.c; ctx.fillText(f.ch, -f.w / 2, 0);
-        ctx.shadowColor = `rgb(${th.rune})`; ctx.shadowBlur = 8; ctx.fillStyle = `rgba(${th.rune},${Math.min(1, 0.2 + pull * 0.8)})`; ctx.fillText(f.ch, -f.w / 2, 0); ctx.restore();
+        ctx.shadowColor = runeCss; ctx.shadowBlur = 8; ctx.fillStyle = `rgba(${th.rune},${Math.min(1, 0.2 + pull * 0.8)})`; ctx.fillText(f.ch, -f.w / 2, 0); ctx.restore();
       }
-      for (let i = st.dust.length - 1; i >= 0; i--) {
-        const p = st.dust[i], a = (t - p.born) / p.life;
-        if (a > 1) { st.dust.splice(i, 1); continue; }
+      if (st.dustLive) for (let i = 0; i < DUST_MAX; i++) {
+        const p = st.dust[i];
+        if (!p.alive) continue;
+        const a = (t - p.born) / p.life;
+        if (a > 1) { p.alive = false; st.dustLive--; continue; }
         const s2 = (t - p.born) / 1000;
         ctx.globalAlpha = (1 - a) * 0.9; ctx.fillStyle = p.c; ctx.beginPath(); ctx.arc(p.x + p.vx * s2, p.y + p.vy * s2 - 90 * s2 * s2, p.r * (1 - a * 0.5), 0, TAU); ctx.fill();
       }
       ctx.globalAlpha = 1; ctx.restore();
     }
     // 光束脈衝抓字的本體在 odin-eye-text.js；這裡只留 span 簿記，每幀仍由同一個 rAF 呼叫。
-    const { grab } = root.roOdinEyeText.create({ doc, log, st, dir: D, normal: NV, sm });
+    const { grab, measureRows: rowsMoved } = root.roOdinEyeText.create({ doc, log, st, dir: D, normal: NV, sm });
     function captureText(t) {
-      st.taken = st.taken.filter((span) => log.contains(span));
+      let kept = 0; // 離開 LOG 的 span 就地剔除（幀內不 filter）
+      for (let i = 0; i < st.taken.length; i++) if (log.contains(st.taken[i])) st.taken[kept++] = st.taken[i];
+      st.taken.length = kept;
       grab(t);
     }
     function restoreTaken() {
@@ -524,7 +545,7 @@
       fx?.clear();
       safe(options.releaseDamage);
       postEnd(); restoreTaken();
-      st.flyers.length = st.dust.length = st.runes.length = 0;
+      st.flyers.length = st.runes.length = 0; clearDust();
       if (st.field) {
         settleShards();
         for (const d of st.debris) d.born = breakT(d.s);
@@ -576,6 +597,7 @@
     function onRows(records) {
       st.taken = st.taken.filter((span) => log.contains(span));
       if (!visible() || !st.opened) return;
+      rowsMoved(); // 各列矩形只在列變動時讀一次，抓字的幀內不讀
       const t = now();
       for (const rec of records)
         for (const node of rec.addedNodes ?? []) {
@@ -588,9 +610,11 @@
           if (st.field.beams.length) pick(st.field.beams).kick = t;
         }
     }
+    function onScroll() { if (st.opened) rowsMoved(); } // 捲動會改各列相對 LOG 的位置
     function watch(on) {
       if (on) {
         doc.addEventListener?.('visibilitychange', onVisibility);
+        log.addEventListener?.('scroll', onScroll, { passive: true });
         if (!st.observer && root.MutationObserver) { st.observer = new root.MutationObserver(onRows); st.observer.observe(log, { childList: true }); }
         if (!st.resize && root.ResizeObserver) {
           st.resize = new root.ResizeObserver(() => {
@@ -598,6 +622,7 @@
             if (st.wanted && !st.opened) { start(false); return; }
             if (!st.opened && st.closeAt === null) return;
             const m = measure();
+            if (st.opened) rowsMoved();
             if (m.w > 40 && m.h > 40 && `${m.w}x${m.h}` !== st.size) { // 尺寸變了：先收完當前過場，不混用新網格與舊碎片
               if (st.closeAt !== null) { finishClose(); return; }
               restoreTaken(); postEnd(); prepare(); st.mask = null;
@@ -609,13 +634,14 @@
         }
       } else {
         doc.removeEventListener?.('visibilitychange', onVisibility);
+        log.removeEventListener?.('scroll', onScroll);
         st.observer?.disconnect(); st.observer = null;
         st.resize?.disconnect(); st.resize = null;
       }
     }
     function start(animate) {
       if (!laidOut() || !prepare()) { watch(true); return false; } // LOG 還沒排版（例如在別的分頁）：等尺寸出現再開
-      st.opened = true; st.closeAt = null;
+      st.opened = true; st.closeAt = null; rowsMoved();
       syncScene();
       st.heroAt = -1e9;
       const prepared = Promise.resolve(safe(options.prepareHero)).then(() => { st.heroAt = -1e9; }).catch(() => {});
@@ -639,7 +665,7 @@
       writeStored(storage, true); safe(() => options.onIntent?.(true));
       if (st.closeAt !== null) {
         reverseShatter(now(), true);
-        st.opened = true; st.closeAt = null; win.dataset.odinEye = 'open'; prepare(); syncScene(); schedule();
+        st.opened = true; st.closeAt = null; win.dataset.odinEye = 'open'; rowsMoved(); prepare(); syncScene(); schedule();
       } else start(animate);
       paintButton(null);
     }
@@ -670,7 +696,7 @@
       st.opened = false; st.closeAt = null;
       syncScene();
       postEnd(); restoreTaken(); watch(false);
-      st.flyers.length = st.dust.length = st.debris.length = st.runes.length = 0;
+      st.flyers.length = st.debris.length = st.runes.length = 0; clearDust();
       if (st.field) for (const s of st.field.shards) s.broken = false;
       for (const c of [st.under, st.over]) if (c) { c.hidden = true; c.getContext?.('2d')?.clearRect(0, 0, c.width, c.height); }
       if (st.fx) st.fx.hidden = true;
@@ -714,7 +740,7 @@
       // S16-B: a state sound (EntityState.js Sound.playPosition) takes the FX sound outlet; fxEra changes whenever every held effect has ended (clear / free).
       sound: (file, entity, tick = now()) => { if (st.opened && visible() && !st.destroyed) options.playEffect?.(file, tick, () => st.opened && visible(), view => options.soundCell?.(entity, view) || null, true); }, fxEra: () => fx?.era() ?? 0,
       fxStats: () => fx?.stats() ?? { enabled: false, active: 0, dropped: 0 },
-      state: () => ({ open: st.opened || st.wanted, phase: st.closeAt !== null ? 'closing' : st.opened ? 'open' : 'closed', running: st.frame !== null, observing: st.observer !== null, revealRatio: st.field?.revealRatio ?? 0, taken: st.taken.length, frames: st.frames }),
+      state: () => ({ open: st.opened || st.wanted, phase: st.closeAt !== null ? 'closing' : st.opened ? 'open' : 'closed', running: st.frame !== null, observing: st.observer !== null, revealRatio: st.field?.revealRatio ?? 0, taken: st.taken.length, dust: st.dustLive, frames: st.frames }),
       field: () => st.field,
     };
     safe(() => options.onMount?.(api)); // Optional composition hook; both entry styles receive the same controller.

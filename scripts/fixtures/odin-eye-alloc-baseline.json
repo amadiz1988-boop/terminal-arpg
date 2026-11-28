@@ -383,8 +383,7 @@
   "baseline": {
     "S-A": {
       "counts": {
-        "Array.filter": 2,
-        "Array.iterator": 44,
+        "Array.iterator": 34,
         "Array.join": 4,
         "Array.map": 4,
         "JSON.stringify": 1,
@@ -392,17 +391,13 @@
         "String()": 1,
         "ctx.createLinearGradient": 22,
         "ctx.createRadialGradient": 8,
-        "dom.createRange": 1,
-        "dom.createTreeWalker": 9,
-        "dom.getBoundingClientRect": 10,
         "style.setProperty": 3
       },
-      "bytes": 5536
+      "bytes": 3808
     },
     "S-B": {
       "counts": {
-        "Array.filter": 2,
-        "Array.iterator": 58,
+        "Array.iterator": 34,
         "Array.join": 4,
         "Array.map": 4,
         "JSON.stringify": 1,
@@ -411,16 +406,14 @@
         "ctx.createLinearGradient": 22,
         "ctx.createRadialGradient": 8,
         "dom.createRange": 1,
-        "dom.createTreeWalker": 23,
-        "dom.getBoundingClientRect": 24,
+        "dom.createTreeWalker": 1,
         "style.setProperty": 3
       },
-      "bytes": 7776
+      "bytes": 3904
     },
     "S-B.N1": {
       "counts": {
-        "Array.filter": 2,
-        "Array.iterator": 58,
+        "Array.iterator": 34,
         "Array.join": 4,
         "Array.map": 4,
         "JSON.stringify": 1,
@@ -429,16 +422,14 @@
         "ctx.createLinearGradient": 22,
         "ctx.createRadialGradient": 8,
         "dom.createRange": 1,
-        "dom.createTreeWalker": 23,
-        "dom.getBoundingClientRect": 24,
+        "dom.createTreeWalker": 1,
         "style.setProperty": 3
       },
-      "bytes": 7776
+      "bytes": 3904
     },
     "S-B.N18": {
       "counts": {
-        "Array.filter": 2,
-        "Array.iterator": 58,
+        "Array.iterator": 34,
         "Array.join": 4,
         "Array.map": 4,
         "JSON.stringify": 1,
@@ -447,16 +438,14 @@
         "ctx.createLinearGradient": 22,
         "ctx.createRadialGradient": 8,
         "dom.createRange": 1,
-        "dom.createTreeWalker": 23,
-        "dom.getBoundingClientRect": 24,
+        "dom.createTreeWalker": 1,
         "style.setProperty": 3
       },
-      "bytes": 7776
+      "bytes": 3904
     },
     "S-B.N36": {
       "counts": {
-        "Array.filter": 2,
-        "Array.iterator": 58,
+        "Array.iterator": 34,
         "Array.join": 4,
         "Array.map": 4,
         "JSON.stringify": 1,
@@ -465,11 +454,10 @@
         "ctx.createLinearGradient": 22,
         "ctx.createRadialGradient": 8,
         "dom.createRange": 1,
-        "dom.createTreeWalker": 23,
-        "dom.getBoundingClientRect": 24,
+        "dom.createTreeWalker": 1,
         "style.setProperty": 3
       },
-      "bytes": 7776
+      "bytes": 3904
     },
     "S-C.steady": {
       "counts": {
@@ -487,25 +475,23 @@
     },
     "S-D": {
       "counts": {
-        "Array.filter": 3,
-        "Array.iterator": 91,
+        "Array.filter": 1,
+        "Array.iterator": 44,
         "Array.join": 4,
         "Array.map": 4,
-        "Array.splice": 111,
+        "Array.splice": 5,
         "JSON.stringify": 1,
         "Number.toFixed": 1,
         "String()": 1,
         "ctx.createLinearGradient": 22,
         "ctx.createRadialGradient": 8,
-        "dom.createElement": 18,
+        "dom.createElement": 5,
         "dom.createRange": 1,
-        "dom.createTreeWalker": 17,
-        "dom.getBoundingClientRect": 618,
-        "style.setProperty": 3,
-        "x.arc": 3152,
-        "x.taken": 128
+        "dom.createTreeWalker": 1,
+        "dom.getBoundingClientRect": 40,
+        "style.setProperty": 3
       },
-      "bytes": 51440
+      "bytes": 7104
     },
     "S-E": {
       "counts": {},
@@ -513,8 +499,7 @@
     },
     "S-F": {
       "counts": {
-        "Array.filter": 2,
-        "Array.iterator": 35,
+        "Array.iterator": 34,
         "Array.join": 4,
         "Array.map": 4,
         "JSON.stringify": 2,
@@ -522,15 +507,13 @@
         "String()": 1,
         "ctx.createLinearGradient": 22,
         "ctx.createRadialGradient": 8,
-        "dom.createRange": 1,
-        "dom.getBoundingClientRect": 1,
         "style.setProperty": 3,
         "x.eyeIdentityFresh": 1,
         "x.sceneFrameFresh": 1,
         "x.sceneHitsFresh": 1,
         "x.sceneIdentityFresh": 1
       },
-      "bytes": 4336
+      "bytes": 4048
     },
     "S-G.entity": {
       "counts": {
@@ -544,7 +527,6 @@
     },
     "S-H.dispatch": {
       "counts": {
-        "Array.filter": 2,
         "Array.iterator": 39,
         "Array.join": 4,
         "Array.map": 4,
@@ -558,11 +540,10 @@
         "style.setProperty": 3,
         "x.playEffectClosure": 1
       },
-      "bytes": 5616
+      "bytes": 5488
     },
     "S-H.first": {
       "counts": {
-        "Array.filter": 2,
         "Array.iterator": 34,
         "Array.join": 4,
         "Array.map": 4,
@@ -573,7 +554,7 @@
         "ctx.createRadialGradient": 8,
         "style.setProperty": 3
       },
-      "bytes": 3936
+      "bytes": 3808
     },
     "S-L": {
       "counts": {
@@ -622,15 +603,11 @@
         "odin-eye-post.js#postFrame#Closure": 1,
         "odin-eye-post.js#postFrame#ObjectLiteral": 1,
         "odin-eye-post.js#postFrame#Template": 6,
-        "odin-eye-text.js#grab#ArrayLiteral": 1,
         "odin-eye-text.js#grab#Call:createElement": 1,
         "odin-eye-text.js#grab#Call:createRange": 1,
         "odin-eye-text.js#grab#Call:createTreeWalker": 1,
-        "odin-eye-text.js#grab#Call:filter": 1,
-        "odin-eye-text.js#grab#Call:getBoundingClientRect": 3,
+        "odin-eye-text.js#grab#Call:getBoundingClientRect": 1,
         "odin-eye-text.js#grab#Call:getComputedStyle": 1,
-        "odin-eye-text.js#grab#Closure": 1,
-        "odin-eye-text.js#grab#ForOf": 3,
         "odin-eye-text.js#grab#ObjectLiteral": 1,
         "odin-eye-text.js#grab#Template": 1,
         "odin-eye.js#applyMask#ArrayLiteral": 1,
@@ -645,11 +622,8 @@
         "odin-eye.js#battleView#ForOf": 2,
         "odin-eye.js#battleView#ObjectLiteral": 1,
         "odin-eye.js#battleView#Template": 3,
-        "odin-eye.js#captureText#Call:filter": 1,
-        "odin-eye.js#captureText#Closure": 1,
-        "odin-eye.js#drawFlyers#Call:splice": 2,
-        "odin-eye.js#drawFlyers#ObjectLiteral": 1,
-        "odin-eye.js#drawFlyers#Template": 3,
+        "odin-eye.js#drawFlyers#Call:splice": 1,
+        "odin-eye.js#drawFlyers#Template": 2,
         "odin-eye.js#drawOver#ArrayLiteral": 5,
         "odin-eye.js#drawOver#Call:createLinearGradient": 1,
         "odin-eye.js#drawOver#Call:createRadialGradient": 1,
@@ -704,11 +678,10 @@
         "odin-sight-view.mjs#watchUnit#ArrayLiteral": 1,
         "odin-sight-view.mjs#watchUnit#ObjectLiteral": 1
       },
-      "bytes": 9760
+      "bytes": 9040
     },
     "S-S.frame": {
       "counts": {
-        "Array.filter": 2,
         "Array.iterator": 32,
         "Array.join": 4,
         "Array.map": 4,
@@ -718,7 +691,7 @@
         "ctx.createRadialGradient": 8,
         "style.setProperty": 3
       },
-      "bytes": 3792
+      "bytes": 3664
     },
     "S-S.entity": {
       "counts": {},
@@ -730,7 +703,6 @@
     },
     "S-S.dispatch": {
       "counts": {
-        "Array.filter": 2,
         "Array.iterator": 37,
         "Array.join": 4,
         "Array.map": 4,
@@ -743,7 +715,7 @@
         "ctx.createRadialGradient": 8,
         "style.setProperty": 3
       },
-      "bytes": 5024
+      "bytes": 4896
     }
   },
   "ceiling": {

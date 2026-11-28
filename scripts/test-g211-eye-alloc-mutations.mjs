@@ -15,7 +15,7 @@ import ts from 'typescript';
 const root = fileURLToPath(new URL('../', import.meta.url));
 const dash = '/ops/ro-stack/dashboard/';
 const eye = dash + 'odin-eye.js', engine = dash + 'odin-fx-engine.mjs', app = dash + 'app.js', damageView = dash + 'damage-fx-view.mjs';
-const scene = dash + 'odin-combat-scene.mjs', damage = dash + 'odin-eye-damage.js', damageGl = dash + 'damage-fx-gl.mjs';
+const text = dash + 'odin-eye-text.js', scene = dash + 'odin-combat-scene.mjs', damage = dash + 'odin-eye-damage.js', damageGl = dash + 'damage-fx-gl.mjs';
 const METER = '/scripts/lib/odin-eye-alloc-meter.mjs', LINT = '/scripts/lib/odin-eye-alloc-lint.mjs', RATCHET = '/scripts/lib/odin-eye-alloc-ratchet.mjs';
 const JOBS = Math.max(1, Math.min(2, Number(process.env.ODIN_ALLOC_MUTANT_JOBS ?? 2))), LIMIT_MS = Number(process.env.ODIN_ALLOC_MUTANT_TIMEOUT_MS ?? 90000);
 
@@ -33,9 +33,12 @@ const PLAN = [
   { name: 'identity-stringify-again', file: eye, via: 'both', tests: [S.A, S.F], edits: [['const key = JSON.stringify([identity?.charId, identity?.session, identity?.heroId]);', 'const key = JSON.stringify([identity?.charId, identity?.session, identity?.heroId]); void JSON.stringify(key);']] },
   { name: 'identity-fresh-object', file: app, via: 'read', tests: [S.F], edits: [['combatIdentity: () => ({ charId: lastState?.character?.charId, heroId: gameEntryBootstrap?.character?.accountId, session: globalThis.stateWriter?.token() })', 'combatIdentity: () => ({ charId: lastState?.character?.charId, heroId: gameEntryBootstrap?.character?.accountId, session: String(globalThis.stateWriter?.token()) })']] },
   { name: 'mask-template-per-frame', file: eye, via: 'both', tests: [S.L], edits: [["const base = st.tex?.maskUrl ?", "void `url(${st.tex?.maskUrl})`; const base = st.tex?.maskUrl ?"]] },
-  { name: 'filter-in-frame', file: eye, via: 'both', tests: [S.A, S.L], edits: [['      st.taken = st.taken.filter((span) => log.contains(span));\n      grab(t);', '      st.taken = st.taken.filter((span) => log.contains(span));\n      st.taken = st.taken.filter((span) => log.contains(span));\n      grab(t);']] },
-  { name: 'grab-every-frame', file: eye, via: 'both', tests: [S.A, S.D], edits: [['      grab(t);\n', '      grab(t); grab(t);\n']] },
-  { name: 'dust-unbounded', file: eye, via: 'both', tests: [S.D], edits: [['k < (a < 0.5 ? 3 : 1)', 'k < (a < 0.5 ? 9 : 3)']] },
+  { name: 'filter-in-frame', file: eye, via: 'both', tests: [S.A, S.L], edits: [['      st.taken.length = kept;\n      grab(t);', '      st.taken.length = kept;\n      st.taken = st.taken.filter((span) => log.contains(span));\n      grab(t);']] },
+  // B4 (PLAN T6/D5): the capture pass is throttled, reads the row rects only on events, takes 16 spans at most; dust lives in a pool of 256.
+  { name: 'grab-every-frame', file: text, via: 'both', tests: [S.D], edits: [[' || t - passAt < EVERY_MS', '']] },
+  { name: 'grab-reads-rows-in-frame', file: text, via: 'both', tests: [S.D], edits: [['      passAt = t;\n', '      passAt = t; measureRows();\n']] },
+  { name: 'taken-cap-removed', file: text, via: 'both', tests: [S.D], edits: [['MAX_TAKEN = 16', 'MAX_TAKEN = 64']] },
+  { name: 'dust-unbounded', file: eye, via: 'both', tests: [S.D], edits: [['const DUST_MAX = 256;', 'const DUST_MAX = 4096;']] },
   // Q3: with the eye open a number is a GL quad (damage-fx-gl.mjs render); the four rows below are the same four leaks in that frame loop.
   // They edited the DOM number path of damage-fx-view.mjs, which an open eye's frame no longer runs (its render returns before it).
   { name: 'number-fresh-pose', file: damageGl, via: 'both', tests: [S.E, S.L], edits: [['      item.shown = place(item.number, item.x, item.y, scale, opacity);', '      item.shown = place(item.number, item.x, item.y, scale, opacity); void Object.assign({}, item);']] },
@@ -211,7 +214,7 @@ void test('alloc gate: PLAN 5.5 product mutants die from their intended case', {
   for (const [key, control] of controls) assert.ok(control.status === 0 && !control.timedOut, `the unmutated cases must pass: ${key}\n${control.output}`);
   const bad = rows.filter(row => !row.verdict.startsWith('KILLED')).map(row => `${row.verdict} ${row.mutation.name}`);
   assert.deepEqual(bad, [], 'every PLAN mutant is killed');
-  assert.equal(rows.length, 38);
+  assert.equal(rows.length, 40);
 });
 
 for (const [label, file, tests] of [['meter', METER, [S.J, S.A, S.Ccue]], ['lint', LINT, [S.K, S.L]], ['ratchet', RATCHET, [S.M]]]) {
