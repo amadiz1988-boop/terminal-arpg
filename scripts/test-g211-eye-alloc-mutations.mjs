@@ -26,6 +26,9 @@ const S = { B3: '^scene sampled into one answer', A: '^eye alloc idle open stead
 // PLAN 5.5 on main. The plan was written for the fixed code; where main already has the allocation, the mutant ADDS one more of the same kind.
 // via: 'both' mutates the module the cases import AND the text the scanner reads through fs.
 const PLAN = [
+  { name: 'b6-glyph-array-copy', file: damageView, via: 'read', tests: ['^B6:'], edits: [['count = sprite ? 1 : text.length', 'count = sprite ? 1 : [...text].length']] },
+  { name: 'b6-facts-entry-pairs', file: dash + 'player-combat-event.mjs', via: 'read', tests: ['^B6:'], edits: [['return {s:f.s,t:f.t,sk:f.sk,tk:f.tk,sc:f.sc,tc:f.tc,amo:f.amo,dmo:f.dmo,\n    dmg:f.dmg,dmg2:f.dmg2,div:f.div,ty:f.ty,skl:f.skl,lv:f.lv};', 'return Object.fromEntries(["s","t","sk","tk","sc","tc","amo","dmo","dmg","dmg2","div","ty","skl","lv"].map(k => [k, f[k]]));']] },
+  { name: 'b6-queue-cue-copy', file: dash + 'combat-timeline.mjs', via: 'read', tests: ['^B6:'], edits: [['pending.push(cue);', 'pending.push({ ...cue });']] },
   { name: 'theme-allocs-again', file: eye, via: 'both', tests: [S.A, S.L], edits: [["}).join(',');", "}).map((x) => x).join(',');"]] },
   { name: 'beam-literal-again', file: eye, via: 'both', tests: [S.L], edits: [['for (const [k, al] of [[3.4, 0.05], [1.9, 0.08], [0.8, 0.13]]) {', 'void [[3.4, 0.05], [1.9, 0.08], [0.8, 0.13]];\n          for (const [k, al] of [[3.4, 0.05], [1.9, 0.08], [0.8, 0.13]]) {']] },
   { name: 'beam-gradient-per-frame', file: eye, via: 'both', tests: [S.A, S.B], edits: [['const bg = ctx.createRadialGradient(', 'ctx.createLinearGradient(0, 0, 0, 1);\n          const bg = ctx.createRadialGradient(']] },
@@ -223,7 +226,7 @@ void test('alloc gate: PLAN 5.5 product mutants die from their intended case', {
   for (const [key, control] of controls) assert.ok(control.status === 0 && !control.timedOut, `the unmutated cases must pass: ${key}\n${control.output}`);
   const bad = rows.filter(row => !row.verdict.startsWith('KILLED')).map(row => `${row.verdict} ${row.mutation.name}`);
   assert.deepEqual(bad, [], 'every PLAN mutant is killed');
-  assert.equal(rows.length, 48);
+  assert.equal(rows.length, 51);
 });
 
 for (const [label, file, tests] of [['meter', METER, [S.J, S.A, S.Ccue]], ['lint', LINT, [S.K, S.L]], ['ratchet', RATCHET, [S.M]]]) {

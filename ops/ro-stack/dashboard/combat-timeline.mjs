@@ -240,10 +240,17 @@ export function createCombatTimeline({ clock = defaultClock(), delayMs = COMBAT_
   const actions = new Map(); // entity -> local times of its setAction cues (motion / hurt / die)
   let pending = [], sequence = 0, framePending = false;
   const emit = cue => { for (const fn of subscribers) fn(cue); };
-  const queue = (eventId, cues) => {
+  const queue = (eventId, cues, row) => {
     const order = sequence++;
-    cues.forEach((cue, cueIndex) => pending.push({ ...cue, eventId, cueIndex, order }));
-    for (const cue of cues) if (SET_ACTION.has(cue.kind)) {
+    // Both callers hand off freshly built cues; finish their fields before enqueueing.
+    for (let cueIndex = 0; cueIndex < cues.length; cueIndex++) {
+      const cue = cues[cueIndex];
+      if (cue.kind === 'logRow') cue.row = row;
+      cue.eventId = eventId;
+      cue.cueIndex = cueIndex;
+      cue.order = order;
+      pending.push(cue);
+      if (!SET_ACTION.has(cue.kind)) continue;
       const times = actions.get(cue.entity) ?? [];
       times.push(cue.t);
       if (times.length > 64) times.shift();
@@ -296,7 +303,7 @@ export function createCombatTimeline({ clock = defaultClock(), delayMs = COMBAT_
         attackSpeed.set(facts.s, built.plan.attackMT);
         if (built.plan.lastHitDelay !== null)
           deathSync.set(facts.t, Math.max(deathSync.get(facts.t) ?? 0, T0 + built.plan.lastHitDelay));
-        queue(event.eventId, built.cues.map(cue => cue.kind === 'logRow' ? { ...cue, row } : cue));
+        queue(event.eventId, built.cues, row);
         if (row) waiting.add(event.eventId);
       } else {
         const cues = [];
@@ -312,7 +319,7 @@ export function createCombatTimeline({ clock = defaultClock(), delayMs = COMBAT_
           rowAt = t; // W4: the kill row shows when the monster dies, not before the killing number
         }
         if (row) { cues.push({ kind: 'logRow', t: rowAt, row, segments: 0 }); waiting.add(event.eventId); }
-        if (cues.length) queue(event.eventId, cues.sort(byTime));
+        if (cues.length) queue(event.eventId, cues.sort(byTime), row);
       }
     }
     wake();
