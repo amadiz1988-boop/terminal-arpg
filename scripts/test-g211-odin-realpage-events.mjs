@@ -14,6 +14,7 @@ import '../ops/ro-stack/dashboard/odin-ground.js';
 import { createOdinCombatView } from '../ops/ro-stack/dashboard/odin-combat-view.mjs';
 import { createOdinSightLink } from '../ops/ro-stack/dashboard/odin-sight-link.mjs';
 import { createRblFeed, PENDING, ROUTES } from '../ops/ro-stack/dashboard/odin-rbl-feed.mjs';
+import { createRecoveryHandler, installRecovery } from '../ops/ro-stack/dashboard/odin-rbl-recovery.mjs';
 import { createTimeline } from '../ops/ro-stack/dashboard/rift-viewer/rift-core.js';
 
 const repo = join(import.meta.dirname, '..');
@@ -104,7 +105,7 @@ function lane(t, feed) {
 }
 
 test('the real lane: a tick presents its own one-shots once, and a closed eye presents and feeds nothing', t => {
-  const hooks = new Map(), PACKET = { ZC: { NOTIFY_STANDENTRY11: {}, NOTIFY_MOVEENTRY11: {}, NOTIFY_VANISH: {}, NOTIFY_ACT3: {} } };
+  const hooks = new Map(), PACKET = { ZC: { NOTIFY_STANDENTRY11: {}, NOTIFY_MOVEENTRY11: {}, NOTIFY_VANISH: {}, NOTIFY_ACT3: {}, USE_SKILL: {} } };
   const got = [];
   for (const [name, key] of Object.entries(PACKET.ZC)) hooks.set(key, pkt => got.push([name, pkt]));
   const feed = createRblFeed({ hooks, PACKET });
@@ -115,18 +116,35 @@ test('the real lane: a tick presents its own one-shots once, and a closed eye pr
   assert.deepEqual(rec.calls, [[70, 20], [144, 10], [70, 20], [144, 10], [12, 10], [12, 10]]);
   link.tick(516);
   assert.equal(rec.calls.length, 6, 'the next tick has no list of its own');
-  assert.deepEqual(got.map(([name, pkt]) => [name, pkt.GID]), [['NOTIFY_STANDENTRY11', 20], ['NOTIFY_ACT3', 10], ['NOTIFY_ACT3', 10]]);
-  assert.deepEqual(got.slice(1).map(([, pkt]) => [pkt.action, pkt.damage]), [[0, 30], [10, 90]], 'two attacks of a frame are two calls, the critical as 10');
-  assert.equal(feed.diagnostics().fed, 3);
-  assert.equal(feed.diagnostics().unrouted, 4,'use, use, cast, cancel are rows still to fill, counted (the base is the stage\'s)');
+  assert.deepEqual(got.map(([name, pkt]) => [name, pkt.GID]), [['NOTIFY_STANDENTRY11', 20], ['USE_SKILL', undefined], ['USE_SKILL', undefined], ['NOTIFY_ACT3', 10], ['NOTIFY_ACT3', 10]]);
+  assert.deepEqual(got.slice(3).map(([, pkt]) => [pkt.action, pkt.damage]), [[0, 30], [10, 90]], 'two attacks of a frame are two calls, the critical as 10');
+  assert.equal(feed.diagnostics().fed, 5);
+  assert.equal(feed.diagnostics().unrouted, 2,'cast, cancel are rows still to fill, counted (the base is the stage\'s)');
   link.state({ eye: { on: false } });
   ev(2, [act(0, 40)]);
   link.tick(600);
   assert.equal(rec.calls.length, 6);
-  assert.equal(got.length, 3);
+  assert.equal(got.length, 5);
   link.streamClosed();
   assert.equal(feed.diagnostics().closed, true, 'the session going closes the feed');
   assert.equal(feed.feed(act(0, 1)), false);
+});
+
+test('recovery: HP is a green number and EF_HPTIME, SP a blue number and EF_SPTIME, both on the hero (Main.js:689-717)', () => {
+  const calls = [], hero = { GID: 10 };
+  const deps = { Damage: { TYPE: { HEAL: 1, SP: 2 }, add: (...a) => calls.push(['num', a[0], a[1].GID, a[2], a[3], a[4]]) },
+    EffectManager: { spam: par => calls.push(['fx', par.effectId, par.ownerAID]) }, EffectConst: { EF_HPTIME: 331, EF_SPTIME: 332 },
+    Session: { Entity: hero }, Renderer: { tick: 99 } };
+  const hooks = new Map(), PACKET = { ZC: { RECOVERY: {} } };
+  installRecovery({ hooks, PACKET, ...deps });
+  const feed = createRblFeed({ hooks, PACKET });
+  assert.equal(feed.feed({ e: 'rec', at: 1, kind: 5, amt: 40 }), true);
+  assert.equal(feed.feed({ e: 'rec', at: 1, kind: 7, amt: 9 }), true);
+  assert.equal(feed.feed({ e: 'rec', at: 1, kind: 6, amt: 9 }), true, 'a kind Legacy does not draw is its handler no-op');
+  assert.deepEqual(calls, [['num', 40, 10, 99, null, 1], ['fx', 331, 10], ['num', 9, 10, 99, null, 3], ['fx', 332, 10]]);
+  deps.Session.Entity = null;
+  createRecoveryHandler(deps)({ varID: 5, amount: 1 });
+  assert.equal(calls.length, 4, 'no hero yet, nothing to attach to');
 });
 
 test('feed rows: Legacy\'s parsed packet fields (PacketStructure 00018f7), and every other sight event is a named row still to fill', () => {
@@ -137,6 +155,8 @@ test('feed rows: Legacy\'s parsed packet fields (PacketStructure 00018f7), and e
   assert.deepEqual(ROUTES.out({ e: 'out', id: 20, why: 1 }), ['NOTIFY_VANISH', { GID: 20, type: 1 }]);
   assert.deepEqual(ROUTES.act({ ...act(10, 90), dmg2: 7, div: 2 }), ['NOTIFY_ACT3',
     { GID: 10, targetGID: 20, startTime: SERVER, attackMT: 400, attackedMT: 300, damage: 90, count: 2, action: 10, leftDamage: 7 }]);
+  assert.deepEqual(ROUTES.use(use()), ['USE_SKILL', { SKID: 57, srcAID: 10, targetAID: 20, level: 1, result: 1 }]);
+  assert.deepEqual(ROUTES.rec({ e: 'rec', at: 1, kind: 5, amt: 40 }), ['RECOVERY', { varID: 5, amount: 40 }]);
   // Every sight event of the contract is either routed or pending (odin-entities fields), none both.
   const fields = readFileSync(join(repo, 'ops/ro-stack/dashboard/odin-entities.js'), 'utf8').match(/const fields = \{([\s\S]*?)\};/)[1];
   const names = [...fields.matchAll(/(\w+): \[/g)].map(m => m[1]).sort((a, b) => a.localeCompare(b));
@@ -162,15 +182,20 @@ try {
   // parallel dynamic imports would let one evaluate before its cycle partner exists.
   const load = async urls => { const out = []; for (const url of urls) out.push(await import(url)); return out; };
   const [{ default: EntityEngine }, { hooks }, { default: PACKET }, { default: EntityManager }, { default: Damage }, { default: EffectManager },
-    { default: Session }, { default: Entity }, { createRblFeed }, { default: Thread }] = await load([R + '/Engine/MapEngine/Entity.js', R + '/__stubs__/Network/NetworkManager.js',
+    { default: Session }, { default: Entity }, { createRblFeed }, { default: Thread }, { default: Sound }, { default: EffectConst }, { default: Renderer },
+    { installRecovery }] = await load([R + '/Engine/MapEngine/Entity.js', R + '/__stubs__/Network/NetworkManager.js',
     R + '/__stubs__/Network/PacketStructure.js', R + '/Renderer/EntityManager.js', R + '/Renderer/Effects/Damage.js', R + '/Renderer/EffectManager.js',
-    R + '/Engine/SessionStorage.js', R + '/Renderer/Entity/Entity.js', '/odin-rbl-feed.mjs', R + '/Core/Thread.js']);
+    R + '/Engine/SessionStorage.js', R + '/Renderer/Entity/Entity.js', '/odin-rbl-feed.mjs', R + '/Core/Thread.js', R + '/Audio/SoundManager.js', R + '/DB/Effects/EffectConst.js', R + '/Renderer/Renderer.js',
+    '/odin-rbl-recovery.mjs']);
   Thread.init(); // Engine/GameEngine.js:137: the asset worker Entity.set asks (no assets here: every file is a 404)
   const damage = [], spam = [];
   const add = Damage.add, spamFn = EffectManager.spam;
   Damage.add = function (n, target, tick, weapon, type) { damage.push([n, target?.GID ?? null, type ?? null]); return add.apply(this, arguments); };
   EffectManager.spam = function (par) { spam.push([par?.effectId, par?.ownerAID]); return spamFn.apply(this, arguments); };
+  const sounds = [], playPosition = Sound.playPosition;
+  Sound.playPosition = function (file) { sounds.push(file); return playPosition.apply(this, arguments); };
   EntityEngine();
+  installRecovery({ hooks, PACKET, Damage, EffectManager, EffectConst, Session, Renderer });
   // The stage's part (Engine/MapEngine.js:626-700 onLoad): the hero is Session.Entity, in EntityManager.
   Session.AID = Session.GID = 10;
   Session.Entity = new Entity();
@@ -182,6 +207,12 @@ try {
   ev('act', { s: 10, t: 20, amo: 400, dmo: 300, dmg: 30, dmg2: 0, div: 1, ty: 0 });
   ev('act', { s: 10, t: 20, amo: 400, dmo: 300, dmg: 90, dmg2: 0, div: 1, ty: 10 });
   const open = { hero: EntityManager.get(10)?.objecttype, mob: EntityManager.get(20)?.objecttype, damage: damage.slice(), hit1: spam.filter(s => s[1] === 20).length };
+  const before = damage.length;
+  ev('use', { s: 10, t: 10, sk: 28, val: 120, ok: 1 }); // AL_HEAL: val is the healed value
+  ev('rec', { kind: 5, amt: 40 });
+  ev('rec', { kind: 7, amt: 9 });
+  open.heal = { damage: damage.slice(before), sounds: sounds.slice(), fx: spam.filter(s => s[0] === EffectConst.EF_HPTIME || s[0] === EffectConst.EF_SPTIME),
+    types: [Damage.TYPE.HEAL, Damage.TYPE.SP], hero: Session.Entity.GID };
   feed.close();
   ev('act', { s: 10, t: 20, amo: 400, dmo: 300, dmg: 50, dmg2: 0, div: 1, ty: 0 });
   window.__out = { open, after: damage.length, crit: Damage.TYPE.CRIT, diagnostics: feed.diagnostics() };
@@ -192,8 +223,9 @@ test('browser: Legacy\'s own handlers take the fed packets (hero, monster, norma
   const server = createServer((req, res) => {
     const url = decodeURIComponent(new URL(req.url, 'http://x').pathname);
     if (url === '/') { res.writeHead(200, { 'content-type': 'text/html' }); res.end(PAGE); return; }
-    const file = url === '/odin-rbl-feed.mjs' ? join(DASH, 'odin-rbl-feed.mjs') : url.startsWith('/rbl/') ? join(DASH, 'vendor', url) : null;
-    if (!file || !/\.m?js$/.test(file) || !file.startsWith(join(DASH, url === '/odin-rbl-feed.mjs' ? '' : 'vendor/rbl'))) { res.writeHead(404); res.end(); return; }
+    const own = url === '/odin-rbl-feed.mjs' || url === '/odin-rbl-recovery.mjs';
+    const file = own ? join(DASH, url) : url.startsWith('/rbl/') ? join(DASH, 'vendor', url) : null;
+    if (!file || !/\.m?js$/.test(file) || !file.startsWith(join(DASH, own ? '' : 'vendor/rbl'))) { res.writeHead(404); res.end(); return; }
     try { const body = readFileSync(file); res.writeHead(200, { 'content-type': 'text/javascript' }); res.end(body); } catch { res.writeHead(404); res.end(); }
   });
   await new Promise((resolve, reject) => { server.once('error', reject); server.listen(0, '127.0.0.1', resolve); });
@@ -209,8 +241,12 @@ test('browser: Legacy\'s own handlers take the fed packets (hero, monster, norma
     assert.deepEqual([out.open.hero, out.open.mob], [0, 5], 'hero and monster are Legacy entities');
     assert.deepEqual(out.open.damage, [[30, 20, null], [90, 20, out.crit]], 'a normal number, then a critical one, on the monster');
     assert.equal(out.open.hit1, 2, 'each hit on a monster spams EF_HIT1 on it');
-    assert.equal(out.after, 2, 'a closed feed reaches no handler');
-    assert.deepEqual(out.diagnostics, { closed: true, fed: 3, unrouted: 0, unhooked: 0, ignored: 1 });
+    assert.deepEqual(out.open.heal.damage, [[120, 10, out.open.heal.types[0]], [40, 10, out.open.heal.types[0]], [9, 10, out.open.heal.types[0] | out.open.heal.types[1]]],
+      'skill heal, HP and SP numbers on the hero');
+    assert.ok(out.open.heal.sounds.includes('_heal_effect.wav'), 'the skill heal plays the original _heal_effect.wav');
+    assert.deepEqual(out.open.heal.fx.map(f => f[1]), [10, 10], 'natural HP and SP effects on the hero');
+    assert.equal(out.after, 5, 'a closed feed reaches no handler');
+    assert.deepEqual(out.diagnostics, { closed: true, fed: 6, unrouted: 0, unhooked: 0, ignored: 1 });
   } finally {
     await browser.close();
     await new Promise(resolve => server.close(resolve));
