@@ -28,7 +28,7 @@ export const MUTANTS = [
   ['basic-hit mob gate inverted', ENGINE, `if (f.tk !== 'mob') return;`, `if (f.tk === 'mob') return;`],
   ['zero damage still enters onCue', ENGINE, `if (!enabled() || cue.kind !== 'hit' || !f || !(cue.damage > 0)) return;`, `if (!enabled() || cue.kind !== 'hit' || !f) return;`],
   ['skill hit plays with no event id', ENGINE, `      if (rows == null) return;\n      if (cue.eventId === undefined || cue.eventId === null) return;\n`, `      if (rows == null) return;\n`],
-  ['skill hit remembers nothing', ENGINE, `      if (!remember(events, cue.eventId + '|' + (cue.segment ?? 0) + '|sk')) return;\n`, ``],
+  ['skill hit remembers nothing', ENGINE, `      if (!remember(events, cue.eventId, 2, cue.segment ?? 0, 0, 0)) return;\n`, ``],
   ['unloaded table is remembered', ENGINE, `      if (rows == null) return;\n`, ``],
   ['ground position dropped', SIGHT, `      if (positioned) last.position = { x: cue.x, y: cue.y };\n`, ``],
   ['ground position inverted', SIGHT, `if (positioned) last.position = { x: cue.x, y: cue.y };`, `if (!positioned) last.position = { x: cue.x, y: cue.y };`],

@@ -31,7 +31,7 @@ const mutations = [
     edits: [['fx?.draw(false);', '/* mutation: omit after-entity FX pass */']] },
   { name: 'F11-dedupe-disconnected', file: engine,
     test: 'FX multihit event dedupes F11 once but F12 once for each real timeline hit',
-    edits: [['if (remember(events, cue.eventId)) spawn(0, cue.entity, start, related, origin = project(cue.entity, ZERO));', 'spawn(0, cue.entity, start, related, origin = project(cue.entity, ZERO));']] },
+    edits: [['if (remember(events, cue.eventId, 0, 0, 0, 0)) spawn(0, cue.entity, start, related, origin = project(cue.entity, ZERO));', 'spawn(0, cue.entity, start, related, origin = project(cue.entity, ZERO));']] },
   { name: 'expired-instance-retained', file: engine,
     test: 'FX lifecycle expiry drops the instance and keeps its textures for reuse',
     edits: [['if (i.failed || over(i, t, i.end))', 'if (i.failed)']] },
@@ -105,7 +105,7 @@ const mutations = [
   // R6: one lookup per anchor, fixed axes.
   { name: 'anchor-projected-four-times', file: engine,
     test: 'FX looks up one anchor once per frame for F11 and F12 of a hit',
-    edits: [['const seen = projectAt(instance, ZERO);', 'for (let n = 0; n < 3; n++) projectAt(instance, ZERO); const seen = projectAt(instance, ZERO);']] },
+    edits: [['if (!projectAt(anchor, instance, ZERO)) anchor = null;', 'for (let n = 0; n < 3; n++) projectAt(anchor, instance, ZERO); if (!projectAt(anchor, instance, ZERO)) anchor = null;']] },
   { name: 'hit-effects-not-sharing-anchor', file: engine,
     test: 'FX a critical cue looks up its position once for F11 and F12',
     edits: [['spawn(1, cue.entity, start, related, origin === undefined ? project(cue.entity, ZERO) : origin);', 'spawn(1, cue.entity, start, related);']] },
@@ -352,7 +352,7 @@ const mutations = [
   // MINOR-2: the sound is not tied to the effect.
   { name: 'sound-tied-to-effect', file: engine,
     test: 'FX audio decode outlives an expired or evicted effect and a failed texture',
-    edits: [['() => enabled() && era === closes, cellOf);', '() => enabled() && era === closes && !instance.dead && now() < instance.end, cellOf);']] },
+    edits: [['validNow = () => alive() && enabled() && era === closes;', 'validNow = () => alive() && enabled() && era === closes && !instance.dead && now() < instance.end;']] },
   // MINOR-3: a closed eye holds no drawing buffer, a never-opened page no context.
   { name: 'context-made-at-mount', file: glFile,
     test: 'FX a page that never opens the eye holds no WebGL2 context',

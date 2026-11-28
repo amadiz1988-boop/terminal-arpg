@@ -91,7 +91,7 @@ const cases = [
   // place (main's #609 body; S17 adds the sound source): the source, then the judgements of place that S17's tests reach.
   // The rest of place's judgements are #609's own table (scripts/lib/odin-fx-hook-mutants.mjs), see COVERED below.
   { name: 'engine-soundcell-default-removed', file: ENGINE, pattern: 'made without a soundCell', edits: [['soundCell = () => null, diagnose', 'soundCell, diagnose']] },
-  { name: 'sound-cell-dropped', file: ENGINE, edits: [['() => enabled() && era === closes, cellOf);', '() => enabled() && era === closes);']] },
+  { name: 'sound-cell-dropped', file: ENGINE, edits: [['playEffect(name, when, validity(), cellOf);', 'playEffect(name, when, validity());']] },
   { name: 'place-ignores-ground-cell', file: ENGINE, edits: [['const cellOf = groundCell ?? (view => soundCell(entity, view));', 'const cellOf = view => soundCell(entity, view);']] },
   { name: 'place-never-follows', file: ENGINE, edits: [['const cellOf = groundCell ?? (view => soundCell(entity, view));', 'const cellOf = groundCell;']] },
   { name: 'place-cell-read-at-spawn', file: ENGINE, pattern: '^spawn: a followed', edits: [['const cellOf = groundCell ?? (view => soundCell(entity, view));', 'const cellOf = groundCell ?? soundCell(entity, null);']] },
@@ -113,9 +113,9 @@ const cases = [
   { name: 'place-cap-gone', file: ENGINE, test: FX, pattern: 'FX cap96', edits: [['if (active.length >= LIMIT.instances) evict();', '']] },
   { name: 'place-failed-kept', file: ENGINE, test: FX, edits: [['if (instance.failed) { retire(instance); continue; }', '']] },
   // the eye: its playEffect gate and soundCell lines
-  { name: 'eye-cell-dropped', file: EYE, edits: [['() => st.opened && visible() && valid(), cell),', '() => st.opened && visible() && valid()),']] },
-  { name: 'eye-gate-not-visible', file: EYE, pattern: '^eye: a page turned', edits: [['() => st.opened && visible() && valid(), cell)', '() => st.opened && valid(), cell)']] },
-  { name: 'eye-gate-no-owner', file: EYE, test: FX, pattern: 'FX audio async decode', edits: [['() => st.opened && visible() && valid(), cell)', '() => st.opened && visible(), cell)']] },
+  { name: 'eye-cell-dropped', file: EYE, edits: [['options.playEffect?.(wav, tick, valid, cell),', 'options.playEffect?.(wav, tick, valid),']] },
+  { name: 'eye-gate-not-visible', file: EYE, pattern: '^eye: a page turned', edits: [['alive: () => st.opened && visible(),', 'alive: () => st.opened,']] },
+  { name: 'eye-gate-no-owner', file: EYE, test: FX, pattern: 'FX audio async decode', edits: [['options.playEffect?.(wav, tick, valid, cell),', 'options.playEffect?.(wav, tick, () => st.opened && visible(), cell),']] },
   { name: 'eye-sound-cell-gone', file: EYE, edits: [['      soundCell: (entity, view) => options.soundCell?.(entity, view) ?? null,\n', '']] },
   { name: 'eye-view-not-passed', file: EYE, edits: [['options.soundCell?.(entity, view) ?? null', 'options.soundCell?.(entity) ?? null']] },
   { name: 'eye-soundcell-optional-call', file: EYE, edits: [['options.soundCell?.(entity, view) ?? null', 'options.soundCell(entity, view) ?? null']] },

@@ -162,18 +162,19 @@
       return readCell(actorCell, p.x, p.y) ? actorCell : null;
     }
     // The numbers' own formula (answerSight), so a hit's number and its effect cannot part: one Y for both, whatever the ground's axes.
-    function fxSpot(dx, dy) {
+    function fxSpot(dx, dy, out) {
       const p = answerSight(dx, dy, GROUND, undefined);
-      frameSpot.x = p.x / ZM; frameSpot.y = p.y / ZM;
-      return frameSpot;
+      out.x = p.x / ZM; out.y = p.y / ZM;
+      return out;
     }
     // Only a frame of an open, visible eye asks, about an entity or a hold that already projected when it was placed. The same rules as projectDamage, in its order: sight first, the old path only for what sight does not hold.
-    function trackFx(target) {
+    // The answer is written into `out` (the engine's own anchor via fxProjectInto, else the one shared frameSpot).
+    function trackFx(target, out = frameSpot) {
       const held = damageHolds.has(target);
-      if (held && target.sight) return target.map === sightMap ? fxSpot(target.x - sightX * SIGHT_X, target.y - sightY * SIGHT_Y) : null;
+      if (held && target.sight) return target.map === sightMap ? fxSpot(target.x - sightX * SIGHT_X, target.y - sightY * SIGHT_Y, out) : null;
       const id = held ? NaN : Number(target), seen = sightSelf ? sightEntity(id) : null;
       // The entity's own hold follows it here as in projectDamage. Sight's rows carry a stable identity (odin-entities.js:171), so this builds nothing.
-      if (seen) { holdOf(seen); return fxSpot((seen.x - sightX) * SIGHT_X, (seen.y - sightY) * SIGHT_Y); }
+      if (seen) { holdOf(seen); return fxSpot((seen.x - sightX) * SIGHT_X, (seen.y - sightY) * SIGHT_Y, out); }
       const live = safe(source.live), own = positionOf('self'), fromLive = own === null || own === undefined;
       if (!live || !readCell(selfCell, fromLive ? live.playerX : own.x, fromLive ? live.playerY : own.y)) return null;
       const observed = safe(source.observed) !== false;
@@ -188,7 +189,7 @@
           else if ((record = recordOf(live.players, id))) cell = actorInto('player', record, id);
         }
       }
-      return cell ? fxSpot(cell.x - selfCell.x, cell.y - selfCell.y) : null;
+      return cell ? fxSpot(cell.x - selfCell.x, cell.y - selfCell.y, out) : null;
     }
     // Damage.js:346,583-650: a number keeps its one entity object and reads entity.position every frame, so a number whose entity left
     // stays where it was last seen. `hold` is that object here: the number's own, made once when it spawns ({ x, y, map, known }).
@@ -276,6 +277,8 @@
       const kept = p.held; let copy; // Read only at spawn, with no hold yet; an attached effect asks every frame and never takes a copy. Every instance of one hit reads the same copy: one anchor (engine onCue).
       return { x: p.x / ZM, y: p.y / ZM, get held() { return copy ??= keepDamage(kept); } };
     }
+    // The engine's frame lookup (projectInto): same answer as fxProject(…, true), written into the engine's anchor { x, y }; null when nowhere.
+    function fxProjectInto(out, entity, offset, held) { return trackFx(held ?? entity, out); }
     function hideDamage() {
       if (!st.damage) return;
       st.damage.hidden = true;
@@ -290,7 +293,7 @@
       st.damage.style.maskSize = st.damage.style.webkitMaskSize = '100% 100%';
       st.damage.style.maskRepeat = st.damage.style.webkitMaskRepeat = 'no-repeat';
     }
-    return { prepareDamage, projectDamage, projectDamageInto, trackDamage, keepDamage, syncSight, trackFx, placeEffect, syncFxMap, fxProject, hideDamage, damageMask };
+    return { prepareDamage, projectDamage, projectDamageInto, trackDamage, keepDamage, syncSight, trackFx, placeEffect, syncFxMap, fxProject, fxProjectInto, hideDamage, damageMask };
   }
   root.roOdinEyeDamage = Object.freeze({ create });
 })(typeof globalThis === 'object' ? globalThis : this);

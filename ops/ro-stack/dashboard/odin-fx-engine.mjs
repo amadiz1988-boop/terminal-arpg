@@ -1,15 +1,11 @@
 // Classic defer entry: data -> gl -> engine -> eye. Data pinned to RBL b6ee6af55cf9; code comments cite line numbers checked in the local roBrowserLegacy checkout 00018f7.
 (() => {
   'use strict';
-  // Eight single critical attacks occupy 96 instances. STR's measured maximum is 50 layers/38 textures.
-  // textureBytes: RGBA bytes on the GPU. The whole S9 closure decodes to 27.1 MiB (415 PNG); the worst single STR is
-  // 38 textures x 256 KiB = 9.5 MiB. 16 MiB holds that STR plus F11/F12 (50 KiB) and still forces eviction before a
-  // long session can hold the whole closure on a phone; upstream has no such cap, it is added here for phone memory.
+  // Eight single critical attacks occupy 96 instances. STR's measured maximum is 50 layers/38 textures. textureBytes: RGBA bytes on the GPU. The whole S9 closure decodes to 27.1 MiB (415 PNG); the worst single STR is
+  // 38 textures x 256 KiB = 9.5 MiB. 16 MiB holds that STR plus F11/F12 (50 KiB) and still forces eviction before a long session can hold the whole closure on a phone; upstream has no such cap, it is added here for phone memory.
   // idle/sweep/reclaim: RBL Core/MemoryManager.js:27,37,144 (30 s unused, checked every 10 s, at most 5 per idle period).
-  // loadAttempts (agents-connection rule 10; not in RBL, which keeps a failure until cleaned): requests per URL per eye session. A re-request happens when a hit asks for the file after
-  // its back-off (30 s, then 60 s) or after an idle sweep dropped the failed entry. Exhausted: stays failed (asset-load-exhausted) until close, context loss or destroy.
-  // loadDeadline (LESSONS #568; RBL Core/MemoryItem.js:80-87 waits forever): a load still unanswered after 60 s counts as a failed attempt (asset-load-timeout). Checked on the 10 s
-  // sweep, so at most 70 s. Longer than the page's boundedAsset 12 s because nothing waits on it (frames skip the effect) and up to 38 STR textures share the browser's connections.
+  // loadAttempts (agents-connection rule 10; not in RBL, which keeps a failure until cleaned): requests per URL per eye session. A re-request happens when a hit asks for the file after its back-off (30 s, then 60 s) or after an idle sweep dropped the failed entry. Exhausted: stays failed (asset-load-exhausted) until close, context loss or destroy.
+  // loadDeadline (LESSONS #568; RBL Core/MemoryItem.js:80-87 waits forever): a load still unanswered after 60 s counts as a failed attempt (asset-load-timeout). Checked on the 10 s sweep, so at most 70 s. Longer than the page's boundedAsset 12 s because nothing waits on it (frames skip the effect) and up to 38 STR textures share the browser's connections.
   // cullCells (RBL Renderer/EffectManager.js:534-560 skips effects beyond a view distance; they still expire): how far past the scene edge an anchor stops drawing. The largest STR quad spans about 18 cells.
   const LIMIT = Object.freeze({ instances: 96, textures: 64, layers: 64, lifetime: 5000, cache: 128, dedupe: 128,
     textureBytes: 16 * 1024 * 1024, cullCells: 20, idle: 30000, sweep: 10000, reclaim: 5, loadAttempts: 3, loadDeadline: 60000 });
@@ -27,7 +23,8 @@
   const num = (value, fallback = 0) => Number.isFinite(value) ? value : fallback;
   const norm = value => String(value || '').replaceAll('\\', '/').toLowerCase();
   const pickName = (name, choice) => { const text = String(name); return text.includes('%d') ? text.replaceAll('%d', String(choice)) : text; };
-  const mix = (a, b, p, smooth) => a + (b - a) * (smooth ? Math.log10(1 + 9 * p) : p);
+  // A sprite frame's numbers live in the instance's own Float64Array `work` (0-2 position, 3-4 offset, 5-6 size, 15 progress): nothing is passed or returned as a double between calls (PLAN X1; a static rule, V8 boxing is not measured).
+  function mixInto(w, k, pair, smooth) { w[k] = pair[0] + (pair[1] - pair[0]) * (smooth ? Math.log10(1 + 9 * w[15]) : w[15]); }
   const point = p => p && Number.isFinite(p.x) && Number.isFinite(p.y);
   // gl-matrix mat4.rotateX/Y/Z on the upper 3x3 (RBL Effects/Cylinder.js:315-349): columns a and b of three vec4 columns, in place, no allocation.
   function turn(m, a, b, degrees) {
@@ -39,8 +36,10 @@
   }
 
   function create(options = {}) {
-    const { project = () => null, cell = 1, selfId = () => null, playEffect = () => {}, soundCell = () => null, diagnose = () => {},
+    // projectInto(out, entity, offset, held): a frame's lookup written into the caller's { x, y } (null: nowhere); alive(): the host's own part of "may this sound still play".
+    const { project = () => null, cell = 1, selfId = () => null, playEffect = () => {}, soundCell = () => null, diagnose = () => {}, alive = () => true,
       random = Math.random, now = () => globalThis.performance?.now?.() ?? Date.now() } = options;
+    const projectInto = options.projectInto ?? ((out, entity, offset, held) => { const p = project(entity, offset, held, true); if (!p) return null; out.x = p.x; out.y = p.y; return out; });
     const data = options.data ?? globalThis.roOdinFxData ?? { effects: {}, assets: {} };
     const active = [], free = [], kinds = new Map(), cache = new Map(), failures = new Map(), events = new Map(), hits = new Map(), diagnostics = new Set(), anchorKeys = [], anchorPoints = [], anchorSpots = [];
     const gl = globalThis.roOdinFxGl?.create({ makeCanvas: options.makeCanvas, diagnose: report, maxBytes: LIMIT.textureBytes,
@@ -53,7 +52,7 @@
       (run => setTimeout(() => run({ timeRemaining: () => 1 }), 0));
     const missingByEffect = new Map(), missingFiles = new Set();
     for (const item of data.missing ?? []) for (const ref of item.refs) {
-      const id = ref.split('/')[0];
+      const id = Number(ref.split('/')[0]); // a number key: a cue looks it up with no String(effectId)
       if (!missingByEffect.has(id)) missingByEffect.set(id, new Set());
       missingByEffect.get(id).add(item.path);
       missingFiles.add(item.path);
@@ -82,37 +81,34 @@
       // A broken reporter must not take a frame or a cue down with it.
       try { diagnose(code, detail); } catch (error) { globalThis.console?.warn?.('Odin FX diagnose failed', code, error); }
     }
-    function remember(map, key) {
-      if (map.has(key)) return false;
-      if (map.size === LIMIT.dedupe) map.delete(map.keys().next().value);
-      map.set(key, true); return true;
+    // Dedupe without a key string: one list per event id, four numbers per play (kind 0 F11, 1 packet, 2 skill row, 3 F12; segment, hand, start). The map keeps the newest LIMIT.dedupe ids. Returns true: new (and now kept); false: seen before. peek: only ask, keep nothing.
+    function remember(map, id, kind, segment, hand, start, peek = false) {
+      let list = map.get(id);
+      if (list) for (let n = 0; n < list.length; n += 4) if (list[n] === kind && list[n + 1] === segment && list[n + 2] === hand && list[n + 3] === start) return false;
+      if (peek) return true;
+      if (!list) { if (map.size === LIMIT.dedupe) map.delete(map.keys().next().value); map.set(id, list = []); }
+      list.push(kind, segment, hand, start); return true;
     }
     const roll = (lo, hi, integer = false) => {
       const r = clamp(random());
       return integer ? Math.min(hi, Math.floor(lo + r * (hi - lo + 1))) : Math.round((lo + r * (hi - lo)) * 1000) / 1000;
     };
     const range = (values, integer = false) => roll(values[0], values[1], integer);
-    function projectAt(instance, offset) {
+    function projectAt(out, instance, offset) {
       // A held token denotes the initial world position, NOT cached screen coordinates. The host projects it
-      // again as the camera moves. Attached effects intentionally omit it and follow the current entity. true: a frame's lookup, answered from the host's scratch with nothing built (RBL Effects/Cylinder.js:116 reads the position it keeps).
-      return project(instance.entity, offset, instance.attached ? undefined : instance.held, true);
+      // again as the camera moves. Attached effects intentionally omit it and follow the current entity. A frame's lookup is written into the anchor's own { x, y }, nothing built (RBL Effects/Cylinder.js:116 reads the position it keeps).
+      return projectInto(out, instance.entity, offset, instance.attached ? undefined : instance.held);
     }
-    // One lookup per anchor per update, no per-point CPU projection (RBL sends the world position as a uniform: Renderer/SpriteRenderer.js:57;
-    // EffectManager.js:517-523 only reads it per effect for the distance cull). The top-down view has fixed axes: +x = cell right, +y and +z = cell up.
-    // Every hit holds its own world position and only the camera moves, so one lookup per frame places them all; each hit would otherwise cost a lookup per frame for its whole life.
+    // One lookup per anchor per update, no per-point CPU projection (RBL sends the world position as a uniform: Renderer/SpriteRenderer.js:57; EffectManager.js:517-523 only reads it per effect for the distance cull). The top-down view has fixed axes: +x = cell right, +y and +z = cell up. Every hit holds its own world position and only the camera moves, so one lookup per frame places them all; each hit would otherwise cost a lookup per frame for its whole life.
     function anchorOf(instance) {
       const held = instance.attached ? null : instance.held, key = held ?? instance.entity;
       for (let n = 0; n < anchorCount; n++) if (anchorKeys[n] === key) return anchorPoints[n];
-      let anchor = anchorSpots[anchorCount] ??= { x: 0, y: 0 };
+      let anchor = anchorSpots[anchorCount] ??= { x: 0, y: 0, held: undefined };
       if (held && heldToken && held.map === heldToken.map) {
         anchor.x = heldBase.x + (held.x - heldToken.x) * cell; anchor.y = heldBase.y - (held.y - heldToken.y) * cell;
       } else {
-        const seen = projectAt(instance, ZERO);
-        if (!seen) anchor = null;
-        else {
-          anchor.x = seen.x; anchor.y = seen.y;
-          if (held) { heldBase = anchor; heldToken = held; }
-        }
+        if (!projectAt(anchor, instance, ZERO)) anchor = null;
+        else if (held) { heldBase = anchor; heldToken = held; }
       }
       anchorKeys[anchorCount] = key; anchorPoints[anchorCount++] = anchor;
       return anchor;
@@ -240,7 +236,7 @@
         ready: false, dead: true, failed: false, uploaded: false, str: null, json: null, materials: null, texturePath: '', choice: null, candidate: 0,
         images: [], imageCount: 0, retained: 0, files: [], fileCount: 0, commands: [], commandCount: 0,
         sprite: { posx: new Float64Array(2), posy: new Float64Array(2), posz: new Float64Array(2), offsetx: new Float64Array(2), offsety: new Float64Array(2),
-          sizeX: new Float64Array(2), sizeY: new Float64Array(2), angle: 0, alpha: 1, spark: 1, rotateLate: 0, retreatX: 0, retreatY: 0, pulse: 0 } };
+          sizeX: new Float64Array(2), sizeY: new Float64Array(2), angle: 0, alpha: 1, spark: 1, rotateLate: 0, retreatX: 0, retreatY: 0, pulse: 0 }, work: new Float64Array(16) };
       command(instance, 0);
       return instance;
     }
@@ -362,14 +358,16 @@
       instance.failed = true; report('missing-str', instance.effectId);
     }
     const mapOf = held => held?.map?.name ?? held?.map; // A sight hold keeps one object per visit, the old path a name.
-    // RBL Renderer/EffectManager.js:725-741: the sound is scheduled with the effect and knows nothing of its textures or lifetime.
-    // cellOf is the sound's source cell (S17) or a function of the sound's sight snapshot, read once by the output.
+    // RBL Renderer/EffectManager.js:725-741: the sound is scheduled with the effect and knows nothing of its textures or lifetime. cellOf is the sound's source cell (S17) or a function of the sound's sight snapshot, read once by the output.
+    // The validity function is made once per era (closes) and shared by every sound of it: a sound builds no closure of its own. The host's alive() says whether the eye is open and visible.
+    let validEra = -1, validNow = null;
+    function validity() { if (validEra !== closes) { const era = validEra = closes; validNow = () => alive() && enabled() && era === closes; } return validNow; }
     function sound(d, when, choice, cellOf) {
-      const era = closes, name = pickName(d.wav, choice);
+      const name = pickName(d.wav, choice);
       // RBL EffectManager.js:738 hands the name to Sound.play, which fails alone: the effect still draws.
       if (missingWavs.has(name)) return;
       // RBL EffectManager.js:735 keeps no uid and its free (:451-470) leaves Events alone, so a sound still waiting plays across a new map. Closing is this eye's own rule (ROBROWSER-MAP 4): closed means silent.
-      playEffect(name, when, () => enabled() && era === closes, cellOf);
+      playEffect(name, when, validity(), cellOf);
     }
     // until/persistent are RBL's Inst.endTick/persistent (EffectManager.js:266-267,286-298,716-721): a row's own duration still wins (:750-755), the instance's life fills the rest.
     // groundCell: a ground effect's [x, y]; without it the sound follows the entity.
@@ -377,7 +375,7 @@
       const bounded = Number.isFinite(until), expiry = bounded ? until : persistent ? Infinity : startTick + LIMIT.lifetime;
       if (!enabled() || !Number.isFinite(startTick) || expiry <= now()) return 0;
       const cellOf = groundCell ?? (view => soundCell(entity, view));
-      const missing = missingByEffect.get(String(effectId));
+      const missing = missingByEffect.get(Number(effectId));
       if (missing) for (const path of missing) report('missing-asset', path);
       const definitions = data.effects?.[effectId];
       if (!Array.isArray(definitions)) { report('undefined-effect', effectId); return 0; }
@@ -477,7 +475,7 @@
       const rows = skillHits(f, cue.damage, cue.segment ?? 0);
       if (rows == null) return;
       if (cue.eventId === undefined || cue.eventId === null) return;
-      if (!remember(events, cue.eventId + '|' + (cue.segment ?? 0) + '|sk')) return;
+      if (!remember(events, cue.eventId, 2, cue.segment ?? 0, 0, 0)) return;
       const start = Number.isFinite(cue.t) ? cue.t : now(), related = f.s === selfId() || f.t === selfId();
       for (let i = 0; i < rows.length; i++) {
         const row = rows[i];
@@ -489,10 +487,10 @@
     const inSight = id => point(project(id, ZERO));
     function setSkillPacket(fn) { skillPacket = typeof fn === 'function' ? fn : null; }
     function playSkillPacket(cue) {
-      const packet = cue.facts, id = cue.eventId, key = id + '|pk';
-      if (!enabled() || !packet || !(packet.skl > 0) || skillPacket === null || id == null || events.has(key)) return;
+      const packet = cue.facts, id = cue.eventId;
+      if (!enabled() || !packet || !(packet.skl > 0) || skillPacket === null || id == null || !remember(events, id, 1, 0, 0, 0, true)) return;
       const list = skillPacket(packet, inSight, random);
-      if (list == null || !remember(events, key)) return; // null: the table is not loaded yet, and the packet stays unremembered.
+      if (list == null || !remember(events, id, 1, 0, 0, 0)) return; // null: the table is not loaded yet, and the packet stays unremembered.
       const at = Number.isFinite(cue.t) ? cue.t : now(), mine = packet.s === selfId() || packet.t === selfId();
       for (const item of list) for (let k = 0; k < item.count; k++) spawn(item.effectId, item.actor, at + item.at + item.step * k, mine);
     }
@@ -507,8 +505,8 @@
       if (cue.eventId === undefined || cue.eventId === null) return;
       // F11 and F12 of one hit share one world position, so they are one anchor.
       let origin;
-      if (remember(events, cue.eventId)) spawn(0, cue.entity, start, related, origin = project(cue.entity, ZERO));
-      if ((f.ty === 10 || f.ty === 13) && remember(hits, `${cue.eventId}|${cue.segment}|${cue.hand}|${start}`)) {
+      if (remember(events, cue.eventId, 0, 0, 0, 0)) spawn(0, cue.entity, start, related, origin = project(cue.entity, ZERO));
+      if ((f.ty === 10 || f.ty === 13) && remember(hits, cue.eventId, 3, cue.segment, cue.hand, start)) {
         spawn(1, cue.entity, start, related, origin === undefined ? project(cue.entity, ZERO) : origin);
       }
     }
@@ -555,24 +553,26 @@
       instance.uploaded = !instance.failed;
       return instance.uploaded;
     }
-    function quad(out, x, y, w, h, angle) {
-      const rad = angle * Math.PI / 180, c = Math.cos(rad), s = Math.sin(rad);
+    function quad(out, v) { // v: x, y, width, height, angle in work[0..4]
+      const rad = v[4] * Math.PI / 180, c = Math.cos(rad), s = Math.sin(rad);
       for (let i = 0; i < 4; i++) {
-        const dx = (i % 2 ? 0.5 : -0.5) * w, dy = (i > 1 ? 0.5 : -0.5) * h;
-        out[i * 2] = x + dx * c - dy * s; out[i * 2 + 1] = y + dx * s + dy * c;
+        const dx = (i % 2 ? 0.5 : -0.5) * v[2], dy = (i > 1 ? 0.5 : -0.5) * v[3];
+        out[i * 2] = v[0] + dx * c - dy * s; out[i * 2 + 1] = v[1] + dx * s + dy * c;
       }
     }
     function spriteFrame(instance, t) {
-      const d = instance.d, s = instance.sprite, p = clamp((t - instance.start) / (instance.end - instance.start));
-      let x = mix(s.posx[0], s.posx[1], p, d.posxSmooth), y = mix(s.posy[0], s.posy[1], p, d.posySmooth), z = mix(s.posz[0], s.posz[1], p, d.poszSmooth);
-      const phase = (p * 350 * num(d.nbOfRotation, 1) / 180 - s.rotateLate / 2) * Math.PI;
+      const d = instance.d, s = instance.sprite, w = instance.work, p = w[15] = Math.max(0, Math.min(1, (t - instance.start) / (instance.end - instance.start)));
+      mixInto(w, 0, s.posx, d.posxSmooth); mixInto(w, 1, s.posy, d.posySmooth); mixInto(w, 2, s.posz, d.poszSmooth);
+      let x = w[0], y = w[1], z = w[2];
+      const phase = (p * 350 * (Number.isFinite(d.nbOfRotation) ? d.nbOfRotation : 1) / 180 - s.rotateLate / 2) * Math.PI;
       if (d.rotatePosX > 0) x = d.rotatePosX * Math.cos(phase) * (d.rotationClockwise ? -1 : 1);
       if (d.rotatePosY > 0) y = d.rotatePosY * Math.sin(phase);
       if (d.retreat) {
         const back = Math.sin(p * Math.PI);
-        x = mix(s.posx[0], s.posx[1], p, false) - s.retreatX * back; y = mix(s.posy[0], s.posy[1], p, false) - s.retreatY * back;
+        mixInto(w, 0, s.posx, false); mixInto(w, 1, s.posy, false);
+        x = w[0] - s.retreatX * back; y = w[1] - s.retreatY * back;
       }
-      z += num(d.arc) * Math.sin(p * Math.PI);
+      z += (Number.isFinite(d.arc) ? d.arc : 0) * Math.sin(p * Math.PI);
       const origin = anchorOf(instance);
       if (!origin || !inView(origin)) return;
       const posX = origin.x + cell * x, posY = origin.y - cell * (y + z);
@@ -582,13 +582,14 @@
       else if (d.sparkling) alpha *= (Math.cos(p * 1100 * s.spark * Math.PI / 180) + 1) / 2;
       const twoD = d.type === '2D' ? globalThis.roOdinFxSprite : null, fade = twoD?.fade(d, t - instance.start, instance.end - instance.start) ?? -1, pulse = twoD?.pulse(d, s.pulse, t - instance.start) ?? 1; if (fade >= 0) alpha = s.alpha * fade; // TwoDEffect.js:22-36,42-48 (odin-fx-sprite.mjs): millisecond fades come before quarter fades; a size may pulse.
       const cmd = instance.commands[0];
-      const angle = d.rotate ? mix(s.angle, num(d.toAngle), p, false) : s.angle;
+      const angle = d.rotate ? s.angle + ((Number.isFinite(d.toAngle) ? d.toAngle : 0) - s.angle) * p : s.angle;
       // Renderer/SpriteRenderer.js:96-99 with xSize/ySize 5 (:646,:651): default => size/35 world units. Negative size is intentional.
-      quad(cmd.quad, posX + mix(s.offsetx[0], s.offsetx[1], p, d.offsetxSmooth) / 35 * cell, posY + mix(s.offsety[0], s.offsety[1], p, d.offsetySmooth) / 35 * cell,
-        mix(s.sizeX[0], s.sizeX[1], p, d.sizeSmooth) / 35 * cell * pulse, mix(s.sizeY[0], s.sizeY[1], p, d.sizeSmooth) / 35 * cell * pulse, angle);
-      cmd.color[0] = d.red || 1; cmd.color[1] = d.green || 1; cmd.color[2] = d.blue || 1; cmd.color[3] = clamp(alpha);
+      mixInto(w, 3, s.offsetx, d.offsetxSmooth); mixInto(w, 4, s.offsety, d.offsetySmooth); mixInto(w, 5, s.sizeX, d.sizeSmooth); mixInto(w, 6, s.sizeY, d.sizeSmooth);
+      w[0] = posX + w[3] / 35 * cell; w[1] = posY + w[4] / 35 * cell; w[2] = w[5] / 35 * cell * pulse; w[3] = w[6] / 35 * cell * pulse; w[4] = angle;
+      quad(cmd.quad, w);
+      cmd.color[0] = d.red || 1; cmd.color[1] = d.green || 1; cmd.color[2] = d.blue || 1; cmd.color[3] = Math.max(0, Math.min(1, alpha));
       cmd.dst = SPRITE_BLEND[d.blendMode] ?? 6;
-      const file = instance.files[Math.floor((t - instance.start) / Math.max(1, num(d.frameDelay, 10))) % instance.fileCount];
+      const file = instance.files[Math.floor((t - instance.start) / Math.max(1, Number.isFinite(d.frameDelay) ? d.frameDelay : 10)) % instance.fileCount];
       cmd.texture = file ? file.texture : null; cmd.visible = !!cmd.texture;
     }
     // RBL Effects/Cylinder.js:210-306 size, fade and blend, :310-349 rotation and position; duration is this instance's own life. zIndex is not followed: the layer has no depth buffer.
@@ -759,9 +760,7 @@
     }
     // free is RBL EffectManager.free (MapRenderer.js:238-240) for a new sight base: the same release, but a sound already waiting is RBL's Events (:735) and still plays. Closing is clear: closed means silent.
     function clear(keepSounds = false) { wanted = false; reset(keepSounds); gl?.shrink(); }
-    // RBL Renderer/MapRenderer.js:240,288 -> EffectManager.js:451-470: a new map ends every effect, persistent or not. Files and GL programs stay (Core/MemoryManager.js keeps files across maps).
-    // RBL frees before any packet of the new map; the eye sees the change a frame late, so an effect already placed on the new map stays.
-    // Files are not the map's: RBL's idle clean (Core/MemoryManager.js:111-160) has no map hook, so a sweep in progress goes on.
+    // RBL Renderer/MapRenderer.js:240,288 -> EffectManager.js:451-470: a new map ends every effect, persistent or not. Files and GL programs stay (Core/MemoryManager.js keeps files across maps). RBL frees before any packet of the new map; the eye sees the change a frame late, so an effect already placed on the new map stays. Files are not the map's: RBL's idle clean (Core/MemoryManager.js:111-160) has no map hook, so a sweep in progress goes on.
     function leaveMap(map) {
       let kept = 0;
       for (let n = 0; n < active.length; n++) {

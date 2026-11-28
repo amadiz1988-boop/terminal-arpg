@@ -224,11 +224,12 @@
       if (st.fx) st.fx.style.clipPath = st.damage.style.clipPath;
       return true;
     }
-    const { prepareDamage, projectDamage, projectDamageInto, trackDamage, syncSight, placeEffect, syncFxMap, fxProject, hideDamage, damageMask } = root.roOdinEyeDamage.create({
+    const { prepareDamage, projectDamage, projectDamageInto, trackDamage, syncSight, placeEffect, syncFxMap, fxProject, fxProjectInto, hideDamage, damageMask } = root.roOdinEyeDamage.create({
       doc, log, st, CELL, ZM, FEET, GROUND_CELL: 35 / ZM, safe, source, visible,
     });
-    const fx = root.roOdinFxEngine?.create({ ...options.fx, now, makeCanvas, selfId: source.selfId, cell: CELL, project: fxProject,
-      playEffect: (wav, tick, valid, cell) => options.playEffect?.(wav, tick, () => st.opened && visible() && valid(), cell),
+    const fx = root.roOdinFxEngine?.create({ ...options.fx, now, makeCanvas, selfId: source.selfId, cell: CELL, project: fxProject, projectInto: fxProjectInto,
+      alive: () => st.opened && visible(), // the engine adds this to the sound's validity: one function per era, no closure per sound
+      playEffect: (wav, tick, valid, cell) => options.playEffect?.(wav, tick, valid, cell),
       soundCell: (entity, view) => options.soundCell?.(entity, view) ?? null,
     });
     // #log 遮罩：靜態碎片遮罩 ∪ 震波前沿外圈；崩解中前沿往外推、復原時往內收。
