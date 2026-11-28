@@ -58,6 +58,8 @@ next-env.d.ts
 /public/ro/client/**/*.grf
 # GND-derived layouts are licensed too; only the private hash record is tracked.
 /public/ro/client/ground/
+# G8L-211 plan B raw client files (scripts/generate-odin-rbl-assets.mjs); only the record and the selection are tracked.
+/public/ro/client/rbl/
 /ops/ro-stack/dashboard/assets/pets/**/*.png
 /ops/ro-stack/dashboard/assets/pets/**/*.jpg
 /ops/ro-stack/dashboard/assets/pets/**/*.webp

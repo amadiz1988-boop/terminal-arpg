@@ -71,14 +71,19 @@ void test('every import in the vendor tree resolves to a vendored file (no vite 
   assert.deepEqual(bad.slice(0, 10), []);
 });
 
+// D31 (control 11/29): the dashboard's browser modules (ops/ro-stack/dashboard/) may import the vendor tree; node modules still may not,
+// including the server-only modules that live in that folder (tests/ops/dashboard-file-inventory.json kind 伺服器專用).
 void test('the vendor tree is browser-only: no node module imports it (import-time side effects, LESSONS 11/03 #529)', () => {
   const skip = new Set(['scripts/gen-rbl-vendor.mjs', 'scripts/test-g211-rbl-vendor.mjs']);
+  const serverOnly = new Set(JSON.parse(readFileSync(join(repo, 'tests/ops/dashboard-file-inventory.json'), 'utf8'))
+    .filter(entry => entry.kind === '伺服器專用').map(entry => `ops/ro-stack/dashboard/${entry.path}`));
+  const browser = path => path.startsWith('ops/ro-stack/dashboard/') && !serverOnly.has(path);
   const roots = [join(repo, 'scripts'), join(repo, 'ops/ro-stack')];
   const hits = [];
   for (const root of roots) {
     for (const rel of walk(root)) {
       const path = `${relative(repo, join(root, rel)).replaceAll('\\', '/')}`;
-      if (!/\.m?js$/.test(path) || skip.has(path) || path.startsWith('scripts/fixtures/') || path.startsWith('ops/ro-stack/dashboard/vendor/') || path.includes('node_modules/')) continue;
+      if (!/\.m?js$/.test(path) || skip.has(path) || path.startsWith('scripts/fixtures/') || browser(path) || path.includes('node_modules/')) continue;
       if (/\bimport\b[^;\n]*['"][^'"\n]*vendor\/rbl\//.test(readFileSync(join(root, rel), 'utf8'))) hits.push(path);
     }
   }

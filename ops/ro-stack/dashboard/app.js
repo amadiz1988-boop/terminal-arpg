@@ -4073,6 +4073,8 @@ function connectCombatCues(timeline, { createCombatAudio, createSoundOutput, cre
     diagnose, onStart: ({ file, whenMs, gain, tag }) => record(tag, { key: file, whenMs, backend: 'web-audio', volume: gain, started: true }) });
   let cue = null; // the cue being handed to combat-audio; its playAt calls are synchronous
   const audio = createCombatAudio({ lookOf, lookAsset, diagnose, positionOf: soundCell, output: { playAt(file, whenMs, position) {
+    // G8L-211 plan B: while Legacy's screen is the eye's scene, its SoundManager plays the hit sounds (Damage.js:616-621); one sound per hit.
+    if (odinDamageView?.legacyActive?.() === true) return;
     record(cue, { key: file, whenMs, requested: true });
     output.playAt(file, whenMs, position, cue);
   } } });
@@ -4784,12 +4786,21 @@ globalThis.roOdinScene = Promise.all([combatLogReady, import('./odin-combat-view
       appearanceOptions: { lookApi: async () => { await loadRoAssetResolver(); return window.roAssetResolver.appearanceLookAssets(); } } } });
 }).catch(error => { console.warn('Odin combat scene unavailable', error); return null; });
 // G8L-211 S11-A: Native's sight lane (odin-sight-link.mjs). Nothing is loaded or allocated until the player's first open intent.
-let odinSightLink = null, odinSightLoad = null, odinSightWanted = false;
+let odinSightLink = null, odinSightLoad = null, odinSightWanted = false, odinRblStage = null;
+// G8L-211 plan B: Legacy's screen (odin-rbl-stage.mjs) for the bases the raw client tree covers. Its index says what it covers; no index (the
+// tree is not deployed) or a failed load leaves the eye's own picture, and the Legacy modules are not even fetched. Asked once, with the lane.
+function loadOdinRblStage() {
+  return Promise.resolve().then(() => fetch('/ro/client/rbl/index.json')).then(response => (response.ok ? response.json() : null)).then(index => !index?.scope ? null
+    : import('./odin-rbl-stage.mjs').then(({ createRblStage }) => (odinRblStage = createRblStage({ scope: index.scope,
+      volume: () => (audioPrefs.soundEnabled && !audioPrefs.muted ? audioPrefs.soundVolume / 100 * masterGain() : 0), selfLook: () => lastState?.character?.look }))))
+    .catch(error => { console.warn('Odin Legacy stage unavailable', error); return null; });
+}
 function odinSightIntent(on) {
   odinSightWanted = on;
   if (odinSightLink) { odinSightLink.setWanted(on); return; }
   if (!on) return;
-  odinSightLoad ??= import('./odin-sight-link.mjs').then(({ createOdinSightLink }) => {
+  odinSightLoad ??= import('./odin-sight-link.mjs').then(async ({ createOdinSightLink }) => {
+    await loadOdinRblStage(); // before the lane: its first session already has the stage (null when the tree is absent)
     odinSightLink = createOdinSightLink({
       charId: () => Number(lastState?.character?.charId ?? nativeLogCharacterId),
       viewerToken: () => globalThis.stateWriter?.token() ?? '',
@@ -4800,6 +4811,7 @@ function odinSightIntent(on) {
       trace: (metric, value, context) => globalThis.playerWebObservability?.record('ODIN_SIGHT', metric, value, 'count', context),
       commands: globalThis.StateDelta?.commands,
       eye: () => odinDamageView, selfLv: () => lastState?.character?.baseLevel, // S16-B: state cues go to the mounted eye; the own level is the state push's (PLAN 1.12)
+      rbl: () => odinRblStage?.open() ?? null, // plan B: each session's packet feed; its close leaves and frees Legacy's map
     });
     odinSightLink.setWanted(odinSightWanted);
   }).catch(error => {
@@ -4833,6 +4845,7 @@ globalThis.roOdinEye?.mount({
   prepareDamage: () => combatCueSinks?.damage.prepareEye(),
   releaseDamage: () => combatCueSinks?.damage.releaseEye(),
   onMount: view => { odinDamageView = view; },
+  legacyScene: () => odinRblStage, // plan B: Legacy's screen, the scene while it is active (odin-eye.js legacy)
   fx: { diagnose: (code, detail) => globalThis.playerWebObservability?.record('BROWSER_RENDER_HEALTH', `odin_fx_${code.replaceAll('-', '_')}`, 1, 'count', { detail }) },
   playEffect: (wav, tick, valid, cell, state) => state ? combatCueSinks?.effectSound.playState(wav, tick, valid, cell) : combatCueSinks?.effectSound.play(wav, tick, valid, cell),
   soundCell: (entity, view) => combatCueSinks?.soundCell(entity, view) ?? null,

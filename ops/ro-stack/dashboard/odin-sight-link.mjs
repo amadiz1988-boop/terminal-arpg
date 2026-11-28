@@ -25,7 +25,7 @@ const encoder = new TextEncoder();
 // eye / selfLv (S16-B): the mounted eye controller (effect, stop, sound, fxEra) and the own base level of the state push.
 // mapCellsFetch (G8L-211 P1): the fetch the map-cells loader uses (odin-map-cells.mjs; the page's own fetch by default).
 // rbl (G8L-211 07): the plan B packet feed of the session being built (odin-rbl-feed.mjs createRblFeed), or null; it is told of every event
-// the timeline applies, one call each, and closed with the session. The stage that arms it (Legacy's Renderer) is not mounted yet (B2/B3).
+// the timeline applies, one call each (a base as (undefined, frame)), and closed with the session (odin-rbl-stage.mjs open: Legacy's map is left and freed).
 export function createOdinSightLink({ charId, viewerToken, ready, closeView, changed, notify, trace, commands, eye = () => null, selfLv = () => null,
   mapCellsFetch, rbl = () => null }) {
   let wanted = false, session = null, nativeEye = null, lossy = false, states = null, cells = null, feed = null;
@@ -81,7 +81,7 @@ export function createOdinSightLink({ charId, viewerToken, ready, closeView, cha
       changed();
     } });
     feed = rbl() ?? null;
-    if (feed) session.timeline.listen(event => feed.feed(event));
+    if (feed) session.timeline.listen((event, frame) => feed.feed(event, frame)); // a base comes as (undefined, frame): the stage enters its map
   }
   function flush() {
     const frames = held, incomplete = lossy;

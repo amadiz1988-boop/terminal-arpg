@@ -1,0 +1,94 @@
+// G8L-211 plan B (B2): the private raw client subset Legacy reads on the eye's first map. Shared by the trace (which files Legacy asks for),
+// the generator (record + content-addressed payload) and their offline test.
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { rblKey } from '../../ops/ro-stack/dashboard/rbl-client-static.mjs';
+
+export const RECORD_PATH = 'docs/project-control/odin-rbl-v1-private-assets.json';
+export const SELECTION_PATH = 'docs/project-control/odin-rbl-v1-selection.json';
+export const RUNTIME_DIR = 'public/ro/client/rbl';
+export const INDEX_FILE = 'index.json';
+
+// What the tree covers (11/29 work order: one map first). Monsters are the map's spawns that rAthena loads
+// (npc/re/scripts_monsters.conf:6,104 -> npc/re/mobs/fields/prontera.txt:94-114, npc/re/mobs/championmobs.txt:252-256); the hero's job is
+// the Novice the eye's test character plays (LESSONS 11/11 #609), either sex, every hair style the server allows (conf/battle/client.conf:17-18
+// min/max_hair_style 0..42). Hair colour palettes are the look item's (09). Anything else keeps the eye's current picture (odin-rbl-stage covers).
+export const SCOPE = Object.freeze({
+  maps: Object.freeze(['prt_fild08']),
+  jobs: Object.freeze([0]),
+  sexes: Object.freeze([0, 1]),
+  hairs: Object.freeze(Array.from({ length: 43 }, (_, i) => i)),
+  mobs: Object.freeze([1002, 1007, 1008, 1063, 2398, 2696, 2697, 2698, 2699, 2770]),
+});
+
+export const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
+
+// MANIFEST.csv of ro-client-full: cp949_b64,utf8_path,safe_path,source,size,sha256,type,priority,variant,assumed_winner.
+// Keyed by Legacy's name (cp949 bytes as latin1, rblKey); the assumed winner of a name that several GRFs hold wins.
+export function readClientManifest(clientRoot) {
+  const bytes = readFileSync(join(clientRoot, 'MANIFEST.csv'));
+  const rows = new Map();
+  let count = 0;
+  for (const line of bytes.toString('utf8').split(/\r?\n/).slice(1)) {
+    const c = line.split(',');
+    if (c.length < 10) continue;
+    count++;
+    const key = rblKey(Buffer.from(c[0], 'base64').toString('latin1'));
+    const row = { path: c[1], safe: c[2], source: c[3], size: Number(c[4]), sha256: c[5], winner: c[9].trim() === '1' };
+    if (!rows.has(key) || row.winner) rows.set(key, row);
+  }
+  return { sha256: sha256(bytes), count, rows };
+}
+
+export const clientFile = (clientRoot, row) => join(clientRoot, 'extract', 'raw', row.source.replace(/\.grf$/i, ''), ...row.safe.split('\\'));
+
+// The record: every selected name with its client row, and the tree's own digest (sorted key<TAB>sha lines), so a deploy can check the tree.
+export function buildRecord({ selection, manifest }) {
+  const files = [], missing = [];
+  for (const key of [...new Set(selection.requested)].sort()) {
+    const row = manifest.rows.get(key);
+    if (!row) { missing.push(key); continue; }
+    files.push({ key, path: row.path, source: row.source, bytes: row.size, sha256: row.sha256 });
+  }
+  const objects = new Map(files.map(file => [file.sha256, file.bytes]));
+  return {
+    schema: 'odin-rbl-private-assets/1',
+    source: 'Licensed client files Legacy (roBrowserLegacy 00018f7) reads for the scope below, byte for byte; payloads excluded from Git.',
+    scope: selection.scope,
+    client: { manifestSha256: manifest.sha256, manifestRows: manifest.count },
+    selectionSha256: sha256(Buffer.from(JSON.stringify(selection))),
+    runtimeDir: RUNTIME_DIR,
+    treeSha256: treeDigest(files),
+    fileCount: files.length,
+    objectCount: objects.size,
+    totalBytes: [...objects.values()].reduce((a, b) => a + b, 0),
+    missing,
+    files,
+  };
+}
+export const treeDigest = files => sha256(Buffer.from(files.map(file => `${file.key}\t${file.sha256}\n`).join(''), 'latin1'));
+
+// The payload: one object per content (obj/<sha256>.bin) and the index the dashboard and the stage read.
+export function payloadOf(record) {
+  const index = { schema: 'odin-rbl-index/1', scope: record.scope, treeSha256: record.treeSha256, files: {} };
+  for (const file of record.files) index.files[file.key] = file.sha256;
+  const objects = [...new Map(record.files.map(file => [file.sha256, file])).values()];
+  return { index: `${JSON.stringify(index)}\n`, objects };
+}
+
+// Problems a record must not have (the generator refuses to write one, the offline test reads the committed one).
+export function verifyRecord(record) {
+  const problems = [];
+  if (record.missing.length) problems.push(`not in the client: ${record.missing.join(', ')}`);
+  const keys = record.files.map(file => file.key);
+  if (keys.some((key, i) => i && keys[i - 1] >= key)) problems.push('files are not sorted and unique');
+  for (const file of record.files) {
+    if (file.key !== rblKey(file.key)) problems.push(`not a Legacy key: ${file.key}`);
+    if (!/^[0-9a-f]{64}$/.test(file.sha256)) problems.push(`bad sha: ${file.key}`);
+    if (/^data\/model\//.test(file.key)) problems.push(`a model is in the tree (11/04: no models): ${file.key}`);
+  }
+  if (record.treeSha256 !== treeDigest(record.files)) problems.push('treeSha256 does not match the files');
+  for (const map of record.scope.maps) for (const ext of ['rsw', 'gnd', 'gat']) if (!keys.includes(`data/${map}.${ext}`)) problems.push(`${map}.${ext} missing`);
+  return problems;
+}

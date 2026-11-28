@@ -694,6 +694,10 @@
     "kind": "前端需要"
   },
   {
+    "path": "odin-rbl-stage.mjs",
+    "kind": "前端需要"
+  },
+  {
     "path": "odin-skill-cues.mjs",
     "kind": "前端需要"
   },
@@ -892,6 +896,10 @@
   {
     "path": "rainbow-item-search.js",
     "kind": "前端需要"
+  },
+  {
+    "path": "rbl-client-static.mjs",
+    "kind": "伺服器專用"
   },
   {
     "path": "reason-text.generated.mjs",
