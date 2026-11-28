@@ -53,8 +53,8 @@ const cases = [
     ['  combatCueSinks?.damage.onCue(cue);',
       '  requestAnimationFrame(() => combatCueSinks?.damage.onCue(cue));']] },
   { name: 'number-eye-duplicates-log', file: D + 'app.js', pattern: '^S13 public combat entry: opening and closing eye', edits: [
-    ['layers: () => { const eye = odinDamageView?.isOpen() === true; return { log: !eye, eye }; },',
-      'layers: () => { const eye = odinDamageView?.isOpen() === true; return { log: true, eye }; },']] },
+    ['damageLayerFlags.log = !eye; damageLayerFlags.eye = eye;',
+      'damageLayerFlags.log = true; damageLayerFlags.eye = eye;']] },
   // r2 (D31): the G8L-285 LOG rules on the timeline path, killed by the migrated test-g285-combat-push.mjs
   // A repeated eventId reaches the LOG twice only if all three of its dedups fail: frame, timeline and LOG node set.
   { name: 'duplicate-event-two-rows', test: G285, pattern: '^missing combat cursor|^each 8-event frame|^older marker', mutations: [

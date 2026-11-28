@@ -42,17 +42,17 @@ const SELFID = 'const self = sightEntity(view?.selfId ?? NaN), identity = self?.
 const SELFSET = 'if (self) { sightX = self.x; sightY = self.y; sightSelf = true; sightIdentity = identity; }';
 const HOLDSET = 'hold.x = entity.x * SIGHT_X; hold.y = entity.y * SIGHT_Y; hold.map = sightMap;';
 const OPEN = 'if (!st.opened || !visible() || !st.field) return null;';
-const POS = 'if (!Array.isArray(position) || position.length !== 3 || !position.every(Number.isFinite)) return null;';
+const POS = 'if (!Array.isArray(position) || position.length !== 3 || !position.every(Number.isFinite)) return null; // every(fn) with a builtin: no closure, no array';
 const ID = 'if (!held && (!Number.isSafeInteger(id) || id <= 0)) return null;';
 const SIGHTHOLD = 'if (held.map !== sightMap) return null;';
 const SEEN = 'const seen = sightSelf ? sightEntity(id) : null;';
-const ANSWER = 'if (seen) return answerSight((seen.x - sightX) * SIGHT_X, (seen.y - sightY) * SIGHT_Y, position, holdOf(seen));';
+const ANSWER = 'if (seen) return answerSight((seen.x - sightX) * SIGHT_X, (seen.y - sightY) * SIGHT_Y, position, holdOf(seen), out);'; // B2: the answer lands in the caller's out
 const FRAMEFREE = 'if (syncSight(true) && st.opened) freeSight();';
 const FREEFX = 'try { if (fx?.stats().enabled) { fx.free(); fx.preload(); } } catch (error) { fxFault(fx.fail, error); }';
 const MOUNTLINE = '  sightFrame: t => globalThis.roOdinSight?.tick(t),\n  sight: t => globalThis.roOdinSight?.view(t),\n';
-const KEEPSELF = 'else if (finite(selfId) && id === Number(selfId)) p = self;';
-const MONSTER = "if ((record = live.monsters?.find?.((e) => Number(e.id) === id))) key = actorKey('monster', id);";
-const PLAYER = "else if ((record = live.players?.find?.((e) => Number(e.id) === id))) key = actorKey('player', id);";
+const KEEPSELF = 'else if (finite(selfId) && id === Number(selfId)) p = selfCell;'; // B2: the scratch cell stands in for the self point
+const MONSTER = "if (record) p = actorInto('monster', record, id);"; // B2: a counted scan (recordOf) and the scratch cell replace find() and point()
+const PLAYER = "else if ((record = recordOf(live.players, id))) p = actorInto('player', record, id);";
 const WRAP = 'if (!p) return p;';
 
 export const MUTANTS = [
@@ -111,8 +111,8 @@ export const MUTANTS = [
   ['answer: offset x dropped', DAMAGE, '(dx + position[0])', '(dx)'],
   ['answer: offset y dropped', DAMAGE, '(dy + position[1] + position[2])', '(dy + position[2])'],
   ['answer: offset z dropped', DAMAGE, '(dy + position[1] + position[2])', '(dy + position[1])'],
-  ['answer: y axis flipped', DAMAGE, 'sightAnswer.y = f.win.y + (FEET - (dy', 'sightAnswer.y = f.win.y + (FEET + (dy'],
-  ['answer: held not cleared', DAMAGE, 'sightAnswer.held = held;', 'sightAnswer.held = held ?? sightAnswer.held;'],
+  ['answer: y axis flipped', DAMAGE, 'out.y = f.win.y + (FEET - (dy', 'out.y = f.win.y + (FEET + (dy'],
+  ['answer: held not cleared', DAMAGE, 'out.held = held;', 'out.held = held ?? out.held;'],
   // holdOf and keepDamage
   ['hold: keyed by the frame record', DAMAGE, 'const key = entity.identity ?? entity;', 'const key = entity;'],
   ['hold: identity required', DAMAGE, 'const key = entity.identity ?? entity;', 'const key = entity.identity;'],
@@ -169,7 +169,7 @@ export const MUTANTS = [
   ['project: y not relative', DAMAGE, '(seen.y - sightY) * SIGHT_Y, position', '(seen.y) * SIGHT_Y, position'],
   // The old path: judgements of the same function, behaviour unchanged.
   ['old: delete no-live guard', DAMAGE, 'if (!live) return null;', ''],
-  ['old: delete no-self guard', DAMAGE, 'if (!self) return null;', ''],
+  ['old: delete no-self guard', DAMAGE, 'if (!readCell(selfCell, fromLive ? live.playerX : own.x, fromLive ? live.playerY : own.y)) return null;', ''],
   ['old: hold survives a new map', DAMAGE, 'held.map === live.map ? held : null', 'held'],
   ['old: hold stopped by observed', DAMAGE, 'held.map === live.map ? held : null', 'safe(source.observed) !== false && held.map === live.map ? held : null'],
   ['old: delete self id', DAMAGE, KEEPSELF, ''],
@@ -177,9 +177,9 @@ export const MUTANTS = [
   ['old: observed ignored', DAMAGE, 'else if (safe(source.observed) !== false) {', 'else {'],
   ['old: delete monster row', DAMAGE, MONSTER, 'if (0) {}'],
   ['old: delete player row', DAMAGE, PLAYER, 'if (0) {}'],
-  ['old: track ignored', DAMAGE, 'if (key) p = point(safe(() => source.position(key)) ?? record);', 'if (key) p = point(record);'],
+  ['old: track ignored', DAMAGE, 'const p = positionOf(actorKey(kind, id)) ?? record;', 'const p = record;'],
   ['old: no key, no place', DAMAGE, 'if (!p) return null; // No S4', 'if (false) return null; // No S4'],
-  ['old: no hold issued', DAMAGE, 'if (!held) damageHolds.add(anchor.held = { x: p.x, y: p.y, map: live.map });', ''],
+  ['old: no hold issued', DAMAGE, 'else damageHolds.add(hold = { x: p.x, y: p.y, map: live.map });', 'else hold = { x: p.x, y: p.y, map: live.map };'],
   // odin-eye.js and app.js: call sites
   ['delete eye source', EYE, 'sight: options.sight ?? (() => null), ', ''],
   ['eye: ground scale wrong', EYE, 'GROUND_CELL: 35 / ZM', 'GROUND_CELL: CELL'],

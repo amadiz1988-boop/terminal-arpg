@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { createDamageFxView, mountDamageFxGlyphs } from '../ops/ro-stack/dashboard/damage-fx-view.mjs';
+import { createDamageFxView, mountDamageFxGlyphs, damageFx } from '../ops/ro-stack/dashboard/damage-fx-view.mjs';
+import { damageFxForCue } from '../ops/ro-stack/dashboard/damage-fx.mjs';
 import { attackActCues } from '../ops/ro-stack/dashboard/combat-timeline.mjs';
 import { item } from './fixtures/g285-combat-frame.mjs';
 import { LegacyEntity, legacyDamageMissing, legacyPaint, legacyTypeOf, loadLegacyDamage, sprFrameSize } from './lib/damage-legacy-oracle.mjs';
@@ -45,6 +46,11 @@ const hit = (patch = {}) => ({ kind: 'hit', t: 1000, entity: 2, damage: 123, eve
   facts: { s: 1, t: 2, sk: 'pc', tk: 'mob', ty: 0, skl: 0 }, ...patch });
 const close = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} != ${b}`);
 const near = (a, b) => assert.ok(Math.abs(a - b) < .01, `${a} != ${b}`);
+// B2 (PLAN 4 V1): a LOG number's pose is ONE transform, written only when it changes: left/top stay 0 and the place is
+// translate(Lpx,Tpx) translate(-50%,-50%) scale(S). Was: style.left / style.top / the scale of style.transform, read one by one.
+const POSE = /^translate\(([-\d.e]+)px,([-\d.e]+)px\) translate\(-50%,-50%\) scale\(([-\d.e]+)\)$/;
+const poseOf = node => { const [, left, top, scale] = node.style.transform.match(POSE).map(Number); return { left, top, scale }; };
+const placeOf = node => { const { left, top } = poseOf(node); return [`${left}px`, `${top}px`]; };
 
 test('view: LOG and eye share three independent RBL arc samples, eye ignores LOG preferences', () => {
   const f = fixture();
@@ -58,14 +64,14 @@ test('view: LOG and eye share three independent RBL arc samples, eye ignores LOG
   for (const [t, dx, dy, logDy, scale, opacity] of [[1000, 0, -44.9951, 0, 4, 1], [1500, 46.6667, -121.734, -76.739, 8 / 3, 2 / 3], [2000, 93.3333, 26.4985, 71.4936, 4 / 3, 1 / 3]]) {
     f.at(t);
     [eye] = f.eyeNumbers();
-    near(parseFloat(log.style.left), 200 + dx / 2);
-    near(parseFloat(log.style.top), 150 + logDy / 2);
+    near(poseOf(log).left, 200 + dx / 2);
+    near(poseOf(log).top, 150 + logDy / 2);
     near(parseFloat(eye.style.left), 100 + dx);
     near(parseFloat(eye.style.top), 200 + dy);
     close(Number(log.style.opacity), opacity / 2);
     close(Number(eye.style.opacity), opacity);
-    close(Number(log.dataset.damageScale), scale);
-    close(Number(log.style.transform.match(/scale\(([^)]+)\)/)[1]), scale * 200 / 500);
+    close(damageFx(damageFxForCue(hit()), t - 1000).scale, scale); // was close(Number(log.dataset.damageScale), scale), a dataset written on every frame
+    close(poseOf(log).scale, scale * 200 / 500);
     near(Number(eye.style.transform.match(/scale\(([^)]+)\)/)[1]), scale); // a GL vertex is float32
   }
   // Q3: the eye's number is the digit frames in one texture (Damage.js:436-469); it has no font to take from the preferences.
@@ -86,11 +92,11 @@ test('view: LOG keeps configured scale but fits large native digits inside the p
   for (const time of [1000, 1500, 2000]) {
     f.at(time);
     const scale = Number(log.style.transform.match(/scale\(([^)]+)\)/)[1]);
-    const x = parseFloat(log.style.left), y = parseFloat(log.style.top);
+    const { left: x, top: y } = poseOf(log);
     assert.ok(x - 30 * scale / 2 >= 5 && x + 30 * scale / 2 <= 395);
     assert.ok(y - 13 * scale / 2 >= 5 && y + 13 * scale / 2 <= 295);
     const [eye] = f.eyeNumbers();
-    near(Number(eye.style.transform.match(/scale\(([^)]+)\)/)[1]), Number(log.dataset.damageScale)); // this frame's RBL size, whatever the LOG preference is
+    near(Number(eye.style.transform.match(/scale\(([^)]+)\)/)[1]), damageFx(damageFxForCue(hit()), time - 1000).scale); // this frame's RBL size (was log.dataset.damageScale), whatever the LOG preference is
   }
 });
 
@@ -123,12 +129,12 @@ test('view: decoded digit and background sizes are fitted on the next frame with
   loadDigits(number, 8, 13);
   f.at(1000);
   let scale = Number(number.style.transform.match(/scale\(([^)]+)\)/)[1]);
-  assert.ok(parseFloat(number.style.left) + 30 * scale / 2 <= 395, 'digit load re-sizes the box');
+  assert.ok(poseOf(number).left + 30 * scale / 2 <= 395, 'digit load re-sizes the box');
   bg.naturalWidth = 70; bg.naturalHeight = 60; bg.onload();
   assert.equal(f.frames.length, 1, 'asset completion does not allocate another RAF');
   f.at(1000);
   scale = Number(number.style.transform.match(/scale\(([^)]+)\)/)[1]);
-  const x = parseFloat(number.style.left), y = parseFloat(number.style.top);
+  const { left: x, top: y } = poseOf(number);
   assert.ok(x - 42 * scale / 2 >= 5 && x + 42 * scale / 2 <= 395);
   assert.ok(y - 36 * scale / 2 - 6 >= 5 && y + 36 * scale / 2 + 6 <= 295, 'the unscaled background offset stays inside too');
 });
@@ -200,9 +206,9 @@ for (const [name, cue, color] of [
     // Damage.js:636-640: 800 ms, half size, z = 3.5 + 7p. At the right edge the 49 px frame at .5 keeps 12.25 px inside the 5 px inset.
     for (const [t, z, opacity] of [[1000, 3.5, 1], [1400, 7, .5], [1800, 10.5, 0]]) {
       f.at(t);
-      assert.deepEqual(node.dataset.damagePosition.split(',').map(Number), [0, 0, z]);
+      assert.deepEqual(damageFx(damageFxForCue(cue), t - 1000).position, [0, 0, z]); // was node.dataset.damagePosition, written on every frame
       close(scaleOf(node), .5); close(Number(node.style.opacity), opacity);
-      close(parseFloat(node.style.left), 395 - 49 * .5 / 2);
+      close(poseOf(node).left, 395 - 49 * .5 / 2);
     }
     f.at(1801); assert.equal(f.view.size(), 0, 'gone after 800 ms');
   });
@@ -275,7 +281,7 @@ test('view: flags, missing projections, historical/late cues, bounded cleanup an
 // A layout-aware node: geometry reads and positional style writes land in one ordered log.
 function layoutFixture() {
   const events = [], frames = [];
-  let prefs = {};
+  let prefs = {}, time = 1000;
   class LayoutNode extends Node {
     constructor() {
       super();
@@ -291,9 +297,9 @@ function layoutFixture() {
     get offsetHeight() { events.push('glyph'); return 13; }
   }
   const log = new LayoutNode();
-  const view = createDamageFxView({ document: { createElement: () => new LayoutNode() }, now: () => 1000,
+  const view = createDamageFxView({ document: { createElement: () => new LayoutNode() }, now: () => time,
     requestFrame: callback => frames.push(callback), logLayer: () => log, settings: () => prefs, layers: () => ({ log: true, eye: false }) });
-  return { view, log, events, frames, prefs: value => { prefs = value; }, frame() { events.length = 0; for (const callback of frames.splice(0)) callback(); } };
+  return { view, log, events, frames, prefs: value => { prefs = value; }, time: value => { time = value; }, frame() { events.length = 0; for (const callback of frames.splice(0)) callback(); } };
 }
 const count = (events, kind) => events.filter(e => e === kind).length;
 
@@ -308,7 +314,7 @@ test('M01 onCue only queues the number; one frame draws them all and reads no la
   f.frame();
   assert.deepEqual(f.log.children.map(n => n.style.visibility), ['', '', '']);
   assert.equal(count(f.events, 'glyph') + count(f.events, 'container'), 0, 'the frame reads no geometry');
-  assert.ok(count(f.events, 'write') >= 12);
+  assert.equal(count(f.events, 'write'), 3 * 2, 'B2: each number writes its one transform and its opacity (was left, top, transform and opacity: >= 12)');
 });
 
 test('M01 zero layout reads over 30 frames while the numbers live, including after an asset load or a font preference change (D1 hot path)', () => {
@@ -316,14 +322,18 @@ test('M01 zero layout reads over 30 frames while the numbers live, including aft
   f.view.onCue(hit({ eventId: 'a' })); f.view.onCue(hit({ eventId: 'b' }));
   f.events.length = 0;
   const total = { reads: 0, writes: 0 };
-  const run = () => { for (let i = 0; i < 30; i++) { f.frame(); total.reads += count(f.events, 'glyph') + count(f.events, 'container');
+  let clock = 1000;
+  const run = () => { for (let i = 0; i < 30; i++) { f.time(clock += 16); f.frame(); total.reads += count(f.events, 'glyph') + count(f.events, 'container');
     total.writes += count(f.events, 'write'); } };
   run();
   assert.equal(f.frames.length, 1, 'still animating');
   assert.equal(total.reads, 0, 'steady frames read no glyph and no layer size');
-  assert.equal(total.writes, 30 * 4 * 2, 'and every live number is still written every frame');
+  assert.equal(total.writes, 30 * 2 * 2, 'and every live number that moves is still written every frame: its transform and its opacity (was 4 properties)');
+  f.events.length = 0; f.frame();
+  assert.equal(count(f.events, 'write'), 0, 'B2: a frame in which nothing moved writes nothing');
   f.events.length = 0;
   const digit = f.log.children[0].children[0].children[0];
+  f.time(clock += 16); // B2: the clock moved since the last frame, so a load that drew at once would now write a new pose (writes are on change only)
   digit.naturalWidth = 10; digit.naturalHeight = 13; digit.onload();
   assert.deepEqual(f.events, [], 'a loaded digit neither draws synchronously nor reads layout');
   f.prefs({ damageFloatWeight: 300 });
@@ -338,10 +348,10 @@ test('M01 a layer that is not laid out yet is sized again when its resize arrive
   loadDigits(f.log.children[0], 8, 13);
   f.at(1000);
   const log = f.log.children[0];
-  const hiddenLeft = parseFloat(log.style.left);
+  const hiddenLeft = poseOf(log).left;
   f.resize(f.log, 200);
   f.at(1000);
-  assert.ok(parseFloat(log.style.left) < hiddenLeft, 'the size delivered after the tab opened moves the number inside');
+  assert.ok(poseOf(log).left < hiddenLeft, 'the size delivered after the tab opened moves the number inside');
 });
 
 test('M01 the layer observer is released with its last number, and the eye layer when the eye closes', () => {
@@ -381,7 +391,7 @@ test('font cache invalidation: preferences and loadingdone re-measure text boxes
   const node = log.children[0], draw = () => { reads = 0; for (const callback of frames.splice(0)) callback(); };
   const bounded = () => {
     const scale = Number(node.style.transform.match(/scale\(([^)]+)\)/)[1]);
-    assert.ok(parseFloat(node.style.left) + width * scale / 2 <= 395, 'the new font box stays inside');
+    assert.ok(poseOf(node).left + width * scale / 2 <= 395, 'the new font box stays inside');
   };
   draw(); bounded(); draw(); assert.equal(reads, 0);
   width = 60; prefs = { ...prefs, damageFloatFont: 'rounded' };
@@ -420,10 +430,13 @@ for (const [name, cue, duration, motion, color, backdrop] of [
     const node = f.log.children[0];
     assert.equal(node.style.color, `rgb(${color.map(v => v * 255).join(',')})`);
     f.at(1000 + duration * .05);
-    const [x, y, z] = node.dataset.damagePosition.split(',').map(Number), p = .05;
-    if (motion === 'title') { assert.deepEqual([x, y, z], [0, 0, 7.05]); close(Number(node.dataset.damageScale), 3.5); }
-    if (motion === 'arc') { close(x, p * 4); close(y, -p * 4); close(Number(node.dataset.damageScale), (1 - p) * 4); }
-    if (motion === 'miss') { assert.deepEqual([x, y], [0, 0]); close(z, 3.5 + p * 7); close(Number(node.dataset.damageScale), .5); }
+    // B2: the frame's RBL position and size were read back from node.dataset (written every frame); they are now the pure motion the view draws,
+    // and the node must show exactly that frame (scale of its one transform, the 500/500 default size preference).
+    const frame = damageFx(damageFxForCue({ ...c, t: 1000, final: true }), duration * .05), [x, y, z] = frame.position, p = .05;
+    if (motion === 'title') { assert.deepEqual([x, y, z], [0, 0, 7.05]); close(frame.scale, 3.5); }
+    if (motion === 'arc') { close(x, p * 4); close(y, -p * 4); close(frame.scale, (1 - p) * 4); }
+    if (motion === 'miss') { assert.deepEqual([x, y], [0, 0]); close(z, 3.5 + p * 7); close(frame.scale, .5); }
+    close(poseOf(node).scale, frame.scale);
     assert.equal(node.children.some(n => /(msg-3|bluemsg-3)\.png$/.test(n.src ?? '')), backdrop, 'backdrop');
     f.at(1000 + duration); assert.equal(f.view.size(), 1, 'still alive at its last moment');
     f.at(1001 + duration); assert.equal(f.view.size(), 0, `gone after ${String(duration)} ms`);
@@ -542,12 +555,12 @@ test('G1 glyph box: the tallest digit decides the height, an undecoded digit cou
   f.view.onCue(hit({ damage: 31 }));
   const node = f.log.children[0], [three, one] = node.children.map(mask => mask.children[0]);
   f.at(1000);
-  assert.deepEqual([node.style.left, node.style.top], ['387px', '295px'], 'nothing decoded yet: only the two paddings (2 x 2 px at size 4) hold it off the edge');
+  assert.deepEqual(placeOf(node), ['387px', '295px'], 'nothing decoded yet: only the two paddings (2 x 2 px at size 4) hold it off the edge');
   three.naturalWidth = 10; three.naturalHeight = 13; three.onload();
   one.naturalWidth = 6; one.naturalHeight = 11; one.onload();
   f.at(1000);
   // (10 + 2 + 6 + 2) x 13 at size 4: centre 40 px and 26 px inside the 5 px inset of the 400 x 300 layer.
-  assert.deepEqual([node.style.left, node.style.top], ['355px', '269px']);
+  assert.deepEqual(placeOf(node), ['355px', '269px']);
   // Damage.js:306 floors the damage before it picks digit frames; a text that is not all digits is never split into number-<char>.png.
   f.view.onCue(hit({ damage: 1.5, eventId: 'float' }));
   const float = f.log.children.at(-1);
@@ -561,11 +574,11 @@ test('G1 missing frames: each image reports its own frame, a digit keeps the dig
   one.onerror();
   assert.deepEqual([node.textContent, node.dataset.damageFallback, node.style.fontSize], ['31', 'number:1', '13px']);
   f.at(1000);
-  const placed = [node.style.left, node.style.top];
+  const placed = placeOf(node);
   three.naturalWidth = 10; three.naturalHeight = 13;
   assert.doesNotThrow(() => three.onload(), 'the other digit finishing after the number became text');
   f.at(1000);
-  assert.deepEqual([node.style.left, node.style.top], placed);
+  assert.deepEqual(placeOf(node), placed);
   for (const cue of [hit({ damage: 0, eventId: 'miss' }), hit({ eventId: 'crit', facts: { s: 1, t: 2, sk: 'pc', tk: 'mob', ty: 10, skl: 0 } })]) {
     f.view.onCue(cue);
     for (const image of f.log.children.at(-1).children.flatMap(child => child.src ? [child] : child.children)) assert.equal(typeof image.onerror, 'function', image.src);
@@ -608,7 +621,7 @@ test('G1 every mount outcome leaves a decided, finite box', () => {
       f.at(1075);
     }, `${cue.kind} ${cue.damage ?? ''} ${name}`);
     for (const node of [f.log.children[0]]) {
-      assert.ok(Number.isFinite(parseFloat(node.style.left)) && Number.isFinite(parseFloat(node.style.top)), `${cue.kind} ${cue.damage ?? ''} ${name}: ${node.style.left},${node.style.top}`);
+      assert.ok(Number.isFinite(poseOf(node).left) && Number.isFinite(poseOf(node).top), `${cue.kind} ${cue.damage ?? ''} ${name}: ${node.style.transform}`);
     }
   }
 });
@@ -717,7 +730,7 @@ test('G1 Legacy differential: every number paints the same frames, digit layout,
         if (!theirs.length) continue;
         assert.deepEqual(mine.map(flatPaint), theirs.map(legacyPaint).map(flatPaint), `${name} at ${elapsed} ms`);
         const at = theirs.at(-1).position;
-        assert.deepEqual(ours.node.dataset.damagePosition.split(',').map(Number).map(micro), [at[0] - 150, at[1] - 160, at[2] - 3].map(micro), `${name} at ${elapsed} ms: world offset from the entity`);
+        assert.deepEqual(damageFx(damageFxForCue({ ...cue, t: T0 }), elapsed).position.map(micro), [at[0] - 150, at[1] - 160, at[2] - 3].map(micro), `${name} at ${elapsed} ms: world offset from the entity`);
         for (const draw of theirs) assert.deepEqual(draw.position, at, `${name}: the backdrop travels with its number`);
         compared += theirs.length;
         for (const paint of mine.map(flatPaint)) seen.add(/^(?:blue)?msg/.test(paint.frames) ? paint.frames : 'digits');

@@ -166,7 +166,7 @@ test('Q3 a number at the window edge is not clamped: it stays on its entity at t
     const closed = scene({ flags: { log: true, eye: false } });
     closed.log.clientWidth = 400; closed.log.clientHeight = 300;
     closed.view.onCue(hit()); closed.at(1000);
-    const node = closed.log.children[0], left = parseFloat(node.style.left), top = parseFloat(node.style.top);
+    const node = closed.log.children[0], [, left, top] = node.style.transform.match(/^translate\(([-\d.e]+)px,([-\d.e]+)px\)/).map(Number); // B2: left/top are one transform
     assert.ok(left >= 5 && left <= 395 && top >= 5 && top <= 295, `${name}: the LOG number stays in the panel (${left},${top})`);
   }
 });

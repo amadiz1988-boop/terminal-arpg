@@ -1,4 +1,4 @@
-import { damageFx, damageFxForCue, damageFxScreenOffset } from './damage-fx.mjs';
+import { damageFx, damageFxInto, createDamageFxPose, damageFxForCue, damageFxScreenOffset, damageFxScreenOffsetInto } from './damage-fx.mjs';
 import { createDamageFxGl } from './damage-fx-gl.mjs';
 export { damageFx } from './damage-fx.mjs';
 
@@ -13,21 +13,33 @@ const PANEL_ORIGIN = damageFxScreenOffset([0, 0, 2]); // Damage.js:615 damage st
 // Panel guard shared by the LOG and its settings preview; the eye takes only its position, never a smaller size.
 // Preserve the existing app.js panel inset; fitting glyphs does not change the RBL effect or user preferences.
 // pad is an unscaled screen offset around the box: Damage.js:652-653 scales sizes, SpriteRenderer.js:86-87 not offsets.
-export function fitDamageFxPanel(left, top, scale, width, height, w, h, pad = 0) {
+// fitDamageFxPanelInto / damageFxPanelPoseInto write into the caller's own { left, top, scale[, originX, originY, opacity] }: a frame builds nothing
+// (SpriteRenderer.js:583-598 writes one shared position/size/offset the same way). The copying forms below are for mount, preview and tests.
+export function fitDamageFxPanelInto(out, left, top, scale, width, height, w, h, pad = 0) {
   const inset = 5, roomX = Math.max(0, width - inset * 2), roomY = Math.max(0, height - inset * 2 - pad * 2);
   scale = Math.min(scale, w ? roomX / w : scale, h ? roomY / h : scale);
-  left = Math.max(inset + w * scale / 2, Math.min(width - inset - w * scale / 2, left));
-  top = Math.max(inset + pad + h * scale / 2, Math.min(height - inset - pad - h * scale / 2, top));
-  return { left, top, scale };
+  out.left = Math.max(inset + w * scale / 2, Math.min(width - inset - w * scale / 2, left));
+  out.top = Math.max(inset + pad + h * scale / 2, Math.min(height - inset - pad - h * scale / 2, top));
+  out.scale = scale;
+  return out;
+}
+export function fitDamageFxPanel(left, top, scale, width, height, w, h, pad = 0) {
+  return fitDamageFxPanelInto({ left: 0, top: 0, scale: 0 }, left, top, scale, width, height, w, h, pad);
 }
 
 // One LOG/preview pose: RBL frame -> user position, arc, size and opacity -> panel guard.
-export function damageFxPanelPose(frame, { width, height, w = 0, h = 0, pad = 0, prefs = {} }) {
+const POSE_OFFSET = [0, 0];
+export function damageFxPanelPoseInto(out, frame, width, height, w, h, pad, prefs) {
   const originX = width * (prefs.damageFloatPositionX ?? 50) / 100, originY = height * (prefs.damageFloatPositionY ?? 50) / 100;
-  const arc = (prefs.damageFloatArc ?? 100) / 100, [x, y] = damageFxScreenOffset(frame.position);
+  const arc = (prefs.damageFloatArc ?? 100) / 100, position = frame.position, offset = POSE_OFFSET;
+  damageFxScreenOffsetInto(offset, position[0], position[1], position[2]);
   const scale = frame.scale * (prefs.damageFloatScale ?? PANEL_DEFAULT_SCALE) / PANEL_DEFAULT_SCALE;
-  return { ...fitDamageFxPanel(originX + x * arc, originY + (y - PANEL_ORIGIN[1]) * arc, scale, width, height, w, h, pad),
-    originX, originY, opacity: frame.opacity * (prefs.damageFloatOpacity ?? 100) / 100 };
+  fitDamageFxPanelInto(out, originX + offset[0] * arc, originY + (offset[1] - PANEL_ORIGIN[1]) * arc, scale, width, height, w, h, pad);
+  out.originX = originX; out.originY = originY; out.opacity = frame.opacity * (prefs.damageFloatOpacity ?? 100) / 100;
+  return out;
+}
+export function damageFxPanelPose(frame, { width, height, w = 0, h = 0, pad = 0, prefs = {} }) {
+  return damageFxPanelPoseInto({ left: 0, top: 0, scale: 0, originX: 0, originY: 0, opacity: 0 }, frame, width, height, w, h, pad, prefs);
 }
 
 // The background offset is screen px (SpriteRenderer.js:86-87), so it is undone from the number's own scale.
@@ -124,7 +136,6 @@ export function damageFxPreviewFrames(node, effect, { width, height, prefs, star
 // getBoundingClientRect or getComputedStyle on a frame.
 const DEFAULT_FAMILY = 'Tahoma, Arial, sans-serif';
 const LOG_FAMILY = 'var(--damage-float-family, Tahoma, Arial, sans-serif)';
-const fontKeyOf = prefs => `${prefs.damageFloatFont}/${prefs.damageFloatWeight}`;
 const MAX_NUMBERS = 36; // the LOG panel's own budget (two 18-number layers, kept from #567); the eye's scene has none, as Legacy
 const DIRTY_PER_FRAME = 8; // numbers re-measured per frame after an outside style change; the rest wait for the next frame
 const LAYER_MUTATIONS = { attributes: true, attributeFilter: ['style', 'class'], subtree: true };
@@ -162,18 +173,28 @@ export function createDamageFxView({ document, now, requestFrame, logLayer, eyeL
   measureText = canvasTextMeter(document), glFactory = globalThis.roOdinFxGl } = {}) {
   const active = [], containers = new Map(); // container -> { w, h, family, stop, mut }: the only per-layer cache
   const byNode = new Map(), dirtyQueue = [], rootWatch = []; // preallocated: a frame creates none of these
-  let scheduled = false, font = null, dirtyHead = 0;
+  let scheduled = false, fontKnown = false, fontFace, fontWeight, dirtyHead = 0; // fontFace/fontWeight: the preferences the boxes were last measured for
+  function noteFont(prefs) { fontFace = prefs.damageFloatFont; fontWeight = prefs.damageFloatWeight; fontKnown = true; }
   const scene = createDamageFxGl({ document, project, track, observeResize, glFactory }); // the eye's numbers
-  const remove = item => {
-    item.node.remove(); active.splice(active.indexOf(item), 1);
+  // removeAt closes the gap in place (Damage.js:557 splice(i, 1) without the array splice hands back); remove finds the index by a counted scan.
+  function removeAt(index) {
+    const item = active[index];
+    item.node.remove();
+    for (let n = index + 1; n < active.length; n++) active[n - 1] = active[n];
+    active.length--;
     item.gone = true; byNode.delete(item.node);
-    if (!active.some(other => other.container === item.container)) releaseContainer(item.container);
-    if (!active.length) { document.fonts?.removeEventListener('loadingdone', invalidateFontBoxes); font = null; unwatchRoot(); }
-  };
+    let shared = false;
+    for (let n = 0; n < active.length; n++) if (active[n].container === item.container) { shared = true; break; }
+    if (!shared) releaseContainer(item.container);
+    if (!active.length) { document.fonts?.removeEventListener('loadingdone', invalidateFontBoxes); fontKnown = false; unwatchRoot(); }
+  }
+  const remove = item => { for (let n = 0; n < active.length; n++) if (active[n] === item) { removeAt(n); return; } };
+  // One function for every frame (Renderer.js:347-348 binds its render once): requesting a frame builds no closure.
+  function tick() { scheduled = false; render(now()); schedule(); }
   function schedule() {
     if (scheduled || !(active.length || scene.size())) return;
     scheduled = true;
-    requestFrame(() => { scheduled = false; render(now()); schedule(); });
+    requestFrame(tick);
   }
   // Outside style changes mark the affected text numbers dirty; the next frame re-measures at most DIRTY_PER_FRAME of them.
   function markDirty(item) {
@@ -283,33 +304,37 @@ export function createDamageFxView({ document, now, requestFrame, logLayer, eyeL
     // Eye closed: its numbers have no scene to live in; they and every texture go now, so no frame work or cache outlives the eye.
     if (!flags.eye) scene.clear(); else scene.render(t);
     if (!active.length) return; // only the eye's numbers are alive: the LOG panel below has nothing to pose, so the frame builds nothing
-    const prefs = settings(), live = [];
-    for (const item of active.slice()) {
-      const frame = damageFx(item.effect, t - item.t);
-      if (!frame.visible && t >= item.t) remove(item);
-      else live.push({ item, frame });
+    const prefs = settings();
+    // Every pose is the number's own (item.frame, item.pose), overwritten in place; the list shrinks from its end (Damage.js:557).
+    for (let n = active.length - 1; n >= 0; n--) {
+      const item = active[n];
+      damageFxInto(item.frame, item.effect, t - item.t);
+      if (!item.frame.visible && t >= item.t) removeAt(n);
     }
-    const fontNow = fontKeyOf(prefs);
-    if (fontNow !== font) { font = fontNow; invalidateFontBoxes(); }
+    if (!fontKnown || prefs.damageFloatFont !== fontFace || prefs.damageFloatWeight !== fontWeight) { noteFont(prefs); invalidateFontBoxes(); }
     if (dirtyQueue.length) measureDirty();
-    for (const entry of live) {
-      const { item, frame } = entry;
-      if (!(flags.log && prefs.damageFloatsEnabled !== false) || !frame.visible) continue;
-      const { w: width, h: height } = containers.get(item.container), box = item.box;
-      entry.pose = damageFxPanelPose(frame, { width: width || 390, height: height || 320, ...box, prefs });
+    const show = flags.log && prefs.damageFloatsEnabled !== false;
+    let wrote = false;
+    // Only a value that changed is written: left/top/scale are one transform, opacity its own property, visibility and the backdrop on change.
+    for (let n = 0; n < active.length; n++) {
+      const item = active[n], frame = item.frame, pose = item.pose, style = item.node.style;
+      if (!(show && frame.visible)) {
+        if (item.hidden !== true) { style.visibility = 'hidden'; item.hidden = true; wrote = true; }
+        continue;
+      }
+      const entry = containers.get(item.container), box = item.box;
+      damageFxPanelPoseInto(pose, frame, entry.w || 390, entry.h || 320, box?.w ?? 0, box?.h ?? 0, box?.pad ?? 0, prefs);
+      if (item.hidden !== false) { style.visibility = ''; item.hidden = false; wrote = true; }
+      if (pose.left !== item.left || pose.top !== item.top || pose.scale !== item.scale) {
+        item.left = pose.left; item.top = pose.top; item.scale = pose.scale;
+        style.transform = `translate(${pose.left}px,${pose.top}px) translate(-50%,-50%) scale(${pose.scale})`; wrote = true;
+      }
+      if (pose.opacity !== item.opacity) { item.opacity = pose.opacity; style.opacity = pose.opacity; wrote = true; }
+      if (item.background && pose.scale !== item.backdropScale) {
+        item.backdropScale = pose.scale; item.background.image.style.transform = backgroundTransform(item.background, pose.scale); wrote = true;
+      }
     }
-    for (const { item, frame, pose } of live) {
-      item.node.style.visibility = pose ? '' : 'hidden';
-      if (!pose) continue;
-      item.node.style.left = `${pose.left}px`;
-      item.node.style.top = `${pose.top}px`;
-      item.node.style.transform = `translate(-50%,-50%) scale(${pose.scale})`;
-      item.node.style.opacity = String(pose.opacity);
-      if (item.background) item.background.image.style.transform = backgroundTransform(item.background, pose.scale);
-      item.node.dataset.damagePosition = frame.position.join(',');
-      item.node.dataset.damageScale = String(frame.scale);
-    }
-    if (live.length) containers.forEach(dropOwnWrites);
+    if (wrote) containers.forEach(dropOwnWrites); // the view's own writes are the only ones to drop: no write, nothing recorded
   }
   function onCue(cue) {
     const effect = damageFxForCue(cue);
@@ -332,11 +357,16 @@ export function createDamageFxView({ document, now, requestFrame, logLayer, eyeL
       node.textContent = effect.text;
       Object.assign(node.dataset, { damageText: effect.text, damageKind: kind, damageType: type, damageEntity: String(effect.entity),
         combatEventId: cue.eventId ?? '', hitIndex: String(cue.segment ?? 0), damageLayer: layer });
-      node.style.cssText = 'position:absolute;visibility:hidden;pointer-events:none;white-space:nowrap;text-shadow:0 1px 1px #000';
+      node.style.cssText = 'position:absolute;left:0;top:0;visibility:hidden;pointer-events:none;white-space:nowrap;text-shadow:0 1px 1px #000'; // left/top stay 0: the pose is one transform
       node.setAttribute('aria-label', effect.text);
-      if (!active.length) { font = fontKeyOf(settings()); document.fonts?.addEventListener('loadingdone', invalidateFontBoxes); watchRoot(); }
+      if (!active.length) { noteFont(settings()); document.fonts?.addEventListener('loadingdone', invalidateFontBoxes); watchRoot(); }
       trackContainer(container);
-      const item = { node, container, effect, t: cue.t, layer, background: null, box: null, track: { digits: null, text: null, bg: null }, weight: '800', dirty: false, gone: false };
+      const item = { node, container, effect, t: cue.t, layer, background: null, box: null, track: { digits: null, text: null, bg: null }, weight: '800', dirty: false, gone: false,
+        frame: createDamageFxPose(), pose: { left: 0, top: 0, scale: 0, originX: 0, originY: 0, opacity: 0 },
+        hidden: null, left: NaN, top: NaN, scale: NaN, opacity: NaN, backdropScale: NaN }; // the last values written: NaN/null = nothing written yet
+      // The RBL start pose, written once with the number; the frames' own values live in item.frame and the transform, never in a per-frame dataset write.
+      damageFxInto(item.frame, effect, 0);
+      node.dataset.damagePosition = item.frame.position.join(','); node.dataset.damageScale = String(item.frame.scale);
       applyFont(item, settings());
       item.background = mountDamageFxGlyphs(document, node, effect, () => { sizeBox(item); schedule(); }, item.track);
       active.push(item); byNode.set(node, item);

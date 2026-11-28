@@ -270,7 +270,7 @@ test('real page: a new number forces no layout and only appears on its frame; a 
       reads = 0;
       for (let i = 0; i < 5; i++) createDamageFloat('246', 'segment', 0, 0, `queued-${i}`, 0);
       const afterAdd = reads, node = layer.lastElementChild;
-      const before = { visibility: getComputedStyle(node).visibility, left: node.style.left };
+      const before = { visibility: getComputedStyle(node).visibility, transform: node.style.transform }; // B2: the pose is one transform (left/top stay 0)
       await new Promise(requestAnimationFrame);
       await new Promise(requestAnimationFrame);
       // The two awaits above only step past the layer observer's first report. Every frame after it is counted one by one.
@@ -278,7 +278,7 @@ test('real page: a new number forces no layout and only appears on its frame; a 
       for (let i = 0; i < 12; i++) { const mark = reads; await new Promise(requestAnimationFrame); perFrame.push(reads - mark); }
       for (const restore of spies) restore();
       const box = node.getBoundingClientRect(), frame = layer.getBoundingClientRect();
-      const after = { visibility: getComputedStyle(node).visibility, left: node.style.left, inside: box.left >= frame.left && box.right <= frame.right };
+      const after = { visibility: getComputedStyle(node).visibility, transform: node.style.transform, inside: box.left >= frame.left && box.right <= frame.right };
       combatCueSinks.damage.clear();
       return { firstAdd, afterAdd, framesRead: reads - afterAdd, perFrame, before, after };
     });
@@ -286,9 +286,9 @@ test('real page: a new number forces no layout and only appears on its frame; a 
     assert.equal(queued.afterAdd, 0, 'createDamageFloat reads no geometry');
     assert.equal(queued.framesRead, 0, 'a frame draws from the sizes decided at creation: zero layout reads');
     assert.deepEqual(queued.perFrame, Array(12).fill(0), 'every frame after the observer first report reads zero');
-    assert.deepEqual(queued.before, { visibility: 'hidden', left: '' });
+    assert.deepEqual(queued.before, { visibility: 'hidden', transform: '' });
     assert.equal(queued.after.visibility, 'visible');
-    assert.notEqual(queued.after.left, '');
+    assert.notEqual(queued.after.transform, '');
     assert.equal(queued.after.inside, true);
     const kept = await page.evaluate(async () => {
       const layer = document.createElement('div');

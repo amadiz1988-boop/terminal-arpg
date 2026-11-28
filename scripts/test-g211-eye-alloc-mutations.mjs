@@ -21,7 +21,7 @@ const JOBS = Math.max(1, Math.min(2, Number(process.env.ODIN_ALLOC_MUTANT_JOBS ?
 
 const S = { A: '^eye alloc idle open steady frame$', B: '^eye alloc at caps$', C: '^engine frame at the instance cap$', Ccue: '^engine cue frame$', D: '^beam text capture is bounded$',
   E: '^damage view frame with 36 numbers$', F: '^eye and scene identity per frame$', G: '^projection per call$', H: '^cue frame bound$', I: '^closed eye does no frame work$',
-  J: '^meter self-test', K: '^lint self-test', L: '^lint contract', M: '^increase ledger: (?!the write flow)' }; // the write flow cases spawn their own children, which a load hook does not reach
+  LOG: '^damage view LOG frame with 36 numbers$', B2: '^lint contract B2', J: '^meter self-test', K: '^lint self-test', L: '^lint contract', M: '^increase ledger: (?!the write flow)' }; // the write flow cases spawn their own children, which a load hook does not reach
 
 // PLAN 5.5 on main. The plan was written for the fixed code; where main already has the allocation, the mutant ADDS one more of the same kind.
 // via: 'both' mutates the module the cases import AND the text the scanner reads through fs.
@@ -43,7 +43,16 @@ const PLAN = [
   { name: 'number-rebuilt-per-frame', file: damageGl, via: 'both', tests: [S.E], edits: [['      const anchor = visible && item.number ? follow(item.effect.entity, item.hold) : null;', '      item.number = null; build(item);\n      const anchor = visible && item.number ? follow(item.effect.entity, item.hold) : null;']] },
   { name: 'number-drawn-twice-per-frame', file: damageGl, via: 'both', tests: [S.E], edits: [['      item.shown = place(item.number, item.x, item.y, scale, opacity);', '      place(item.number, item.x, item.y, scale, opacity);\n      item.shown = place(item.number, item.x, item.y, scale, opacity);']] },
   { name: 'project-closure', file: damage, via: 'both', tests: [S.L], edits: [['const live = safe(source.live);\n      if (!live) return null;', 'const live = safe(source.live); void safe(() => 0);\n      if (!live) return null;']] },
-  { name: 'project-holds-every-frame', file: damage, via: 'both', tests: [S.G], edits: [['if (!held) damageHolds.add(anchor.held = { x: p.x, y: p.y, map: live.map });', 'damageHolds.add(anchor.held = held ?? { x: p.x, y: p.y, map: live.map });']] },
+  { name: 'project-holds-every-frame', file: damage, via: 'both', tests: [S.G], edits: [['if (hold && !hold.sight && damageHolds.has(hold)) {', 'if (false) {']] },
+  // B2 (PLAN 5.5 number-* / project-* / R8) on the LOG number view, which the Q3 rows above no longer reach (the eye-open frame never runs it).
+  { name: 'log-number-slice-in-render', file: damageView, via: 'both', tests: [S.LOG, S.B2, S.L], edits: [['    const prefs = settings();\n    // Every pose is the number', '    const prefs = settings(); void active.slice();\n    // Every pose is the number']] },
+  { name: 'log-number-fresh-pose', file: damageView, via: 'both', tests: [S.B2, S.L], edits: [['      damageFxInto(item.frame, item.effect, t - item.t);', '      damageFxInto(item.frame, item.effect, t - item.t); void [item.frame];']] },
+  { name: 'log-number-string-opacity', file: damageView, via: 'both', tests: [S.LOG], edits: [['style.opacity = pose.opacity;', 'style.opacity = String(pose.opacity);']] },
+  { name: 'log-number-dataset-per-frame', file: damageView, via: 'both', tests: [S.LOG], edits: [['style.opacity = pose.opacity; wrote = true; }', 'style.opacity = pose.opacity; item.node.dataset.damageScale = pose.scale; wrote = true; }']] },
+  { name: 'log-write-unchanged', file: damageView, via: 'both', tests: [S.LOG], edits: [['      if (pose.left !== item.left || pose.top !== item.top || pose.scale !== item.scale) {', '      if (true) {']] },
+  { name: 'log-takerecords-every-frame', file: damageView, via: 'both', tests: [S.LOG], edits: [['    if (wrote) containers.forEach(dropOwnWrites);', '    containers.forEach(dropOwnWrites);']] },
+  { name: 'log-raf-closure', file: damageView, via: 'both', tests: [S.B2, S.L], edits: [['    requestFrame(tick);', '    requestFrame(() => tick());']] },
+  { name: 'layers-fresh-object', file: app, via: 'read', tests: [S.L], edits: [['damageLayerFlags.log = !eye; damageLayerFlags.eye = eye; return damageLayerFlags;', 'return { log: !eye, eye };']] },
   { name: 'scene-fresh-object', file: scene, via: 'both', tests: [S.F, S.L], edits: [['alpha:1-(t-h.t)/ODIN_STAGE.numberLife}))};', 'alpha:1-(t-h.t)/ODIN_STAGE.numberLife})).slice()};']] },
   { name: 'engine-anchor-per-instance', file: engine, via: 'both', tests: [S.C, S.Ccue], edits: [['if (held && heldToken && held.map === heldToken.map) {', 'if (false) {']] },
   { name: 'engine-update-filter', file: engine, via: 'both', tests: [S.C, S.L], edits: [['      let kept = 0;\n      const gen = generation, listed = active.length;', '      let kept = 0; void active.filter((i) => i);\n      const gen = generation, listed = active.length;']] },
@@ -193,7 +202,7 @@ void test('alloc gate: PLAN 5.5 product mutants die from their intended case', {
   for (const [key, control] of controls) assert.ok(control.status === 0 && !control.timedOut, `the unmutated cases must pass: ${key}\n${control.output}`);
   const bad = rows.filter(row => !row.verdict.startsWith('KILLED')).map(row => `${row.verdict} ${row.mutation.name}`);
   assert.deepEqual(bad, [], 'every PLAN mutant is killed');
-  assert.equal(rows.length, 22);
+  assert.equal(rows.length, 30);
 });
 
 for (const [label, file, tests] of [['meter', METER, [S.J, S.A, S.Ccue]], ['lint', LINT, [S.K, S.L]], ['ratchet', RATCHET, [S.M]]]) {
