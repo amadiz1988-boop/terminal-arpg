@@ -1179,6 +1179,11 @@
   [
     "node",
     "--max-old-space-size=2048",
+    "scripts/test-idle-splash-csp-browser.mjs"
+  ],
+  [
+    "node",
+    "--max-old-space-size=2048",
     "scripts/test-world-tree-return-single-module.mjs"
   ],
   [

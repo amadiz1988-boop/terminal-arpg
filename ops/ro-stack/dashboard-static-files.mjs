@@ -259,6 +259,7 @@ const browserFiles = [
   "hunt-settings-model.mjs",
   "hunt-settings.css",
   "hunt-settings.js",
+  "idle-splash.css",
   "idle-splash.js",
   "index.html",
   "item-optimistic.js",

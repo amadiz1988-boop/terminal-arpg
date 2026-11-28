@@ -410,6 +410,10 @@
     "kind": "前端需要"
   },
   {
+    "path": "idle-splash.css",
+    "kind": "前端需要"
+  },
+  {
     "path": "idle-splash.js",
     "kind": "前端需要"
   },
