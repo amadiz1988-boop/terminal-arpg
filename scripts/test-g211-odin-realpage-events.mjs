@@ -49,8 +49,22 @@ test('the timeline lists every one-shot of a frame in lane order; the entity kee
   assert.equal(timeline.store.get(10).cast, null, 'the state is the latest: the cast was cancelled');
   timeline.due(SERVER + 66);
   assert.deepEqual(timeline.view(SERVER + 66).events, [], 'a list is played once: the next due takes the next frame\'s');
+  // A reset (the eye closing) drops a list not yet played.
+  timeline.ingest(frame('ev', 2, { ev: [use(SERVER + 60)] }), SERVER);
+  timeline.due(SERVER + 70);
+  assert.equal(timeline.view(SERVER + 70).events.length, 1);
   timeline.reset();
   assert.deepEqual(timeline.view(SERVER + 70).events, []);
+});
+
+test('a new base drops the one-shots of the scene it replaces, applied but not yet taken', () => {
+  const timeline = createTimeline({ delayMs: 0 });
+  timeline.ingest(base(), SERVER);
+  timeline.ingest(frame('ev', 1, { ev: [entity(20, 'mob', 102, 101), use()] }), SERVER);
+  timeline.view(SERVER + 10); // a draw applies the use before the lane's tick takes it
+  timeline.ingest(frame('base', 0, { epoch: 'realpage-2', ts: SERVER + 20, map: 'prt_fild08', self: entity(10, 'pc', 100, 100, SERVER + 20) }), SERVER + 20);
+  timeline.due(SERVER + 30);
+  assert.deepEqual(timeline.view(SERVER + 30).events, []);
 });
 
 test('the picture plays each listed one-shot: two uses in a frame are two plays, a cast cancelled in its frame still starts', () => {
@@ -64,10 +78,15 @@ test('the picture plays each listed one-shot: two uses in a frame are two plays,
   assert.equal(scene.presentSkillSight(view, rec.eye, 1), 6);
   assert.deepEqual(rec.calls, [[70, 20], [144, 10], [70, 20], [144, 10], [12, 10], [12, 10]]);
   assert.equal(scene.presentSkillSight(view, rec.eye, 2), 0, 'the same view asked again plays nothing');
-  // A one-shot whose entity the store does not hold plays nothing (the store keeps a use on its recipient t, a cast on its source s).
+  // A one-shot places nothing on an entity the view does not hold (odin-skill-cues: no context, no drawn effect).
   const lone = sceneOf(), loneRec = recorder();
   lone.presentSkillSight({ entities: [], units: [] }, loneRec.eye, 0);
   assert.equal(lone.presentSkillSight({ entities: [{ id: 10, kd: 'pc', action: 'idle', cls: 0 }], units: [], events: [{ ...use(), t: 99 }] }, loneRec.eye, 1), 0);
+  const mob = { id: 20, kd: 'mob', action: 'idle', cls: 1002 };
+  assert.equal(lone.presentSkillSight({ entities: [mob], units: [], events: [{ ...cast(), s: 99 }] }, loneRec.eye, 2), 0, 'a cast from no one held');
+  // A use is its recipient's: one from a source out of view still plays on the recipient (70 on 20; the caster's 144 has no one to sit on).
+  assert.equal(lone.presentSkillSight({ entities: [mob], units: [], events: [{ ...use(), s: 99 }] }, loneRec.eye, 3), 1);
+  assert.deepEqual(loneRec.calls, [[70, 20]]);
 });
 
 // The real lane (odin-sight-link.mjs) as app.js wires it: its tick hands eye.presentSkills the view it applied; rbl is the packet feed.
@@ -98,7 +117,8 @@ test('the real lane: a tick presents its own one-shots once, and a closed eye pr
   assert.equal(rec.calls.length, 6, 'the next tick has no list of its own');
   assert.deepEqual(got.map(([name, pkt]) => [name, pkt.GID]), [['NOTIFY_STANDENTRY11', 20], ['NOTIFY_ACT3', 10], ['NOTIFY_ACT3', 10]]);
   assert.deepEqual(got.slice(1).map(([, pkt]) => [pkt.action, pkt.damage]), [[0, 30], [10, 90]], 'two attacks of a frame are two calls, the critical as 10');
-  assert.equal(feed.diagnostics().unrouted, 4, 'use, use, cast, cancel are rows still to fill, counted (the base is the stage\'s)');
+  assert.equal(feed.diagnostics().fed, 3);
+  assert.equal(feed.diagnostics().unrouted, 4,'use, use, cast, cancel are rows still to fill, counted (the base is the stage\'s)');
   link.state({ eye: { on: false } });
   ev(2, [act(0, 40)]);
   link.tick(600);
@@ -124,6 +144,9 @@ test('feed rows: Legacy\'s parsed packet fields (PacketStructure 00018f7), and e
   const feed = createRblFeed({ hooks: new Map(), PACKET: { ZC: {} } });
   assert.equal(feed.feed(act(0, 1)), false);
   assert.equal(feed.diagnostics().unhooked, 1, 'a route whose handler nobody registered is counted, not thrown');
+  assert.equal(feed.feed({ e: 'toString', at: 1 }), false, 'only the table rows of its own route');
+  assert.equal(feed.feed(undefined), false);
+  assert.deepEqual(feed.diagnostics(), { closed: false, fed: 0, unrouted: 1, unhooked: 1, ignored: 0 }, 'a base (no event) is not a row');
   assert.throws(() => createRblFeed({ hooks: null, PACKET: { ZC: {} } }), TypeError);
 });
 

@@ -59,12 +59,12 @@ export function createOdinSightLink({ charId, viewerToken, ready, closeView, cha
     clearHold();
     lossy = false;
     const closing = session;
+    feed?.close(); // G8L-211 07: a closed eye feeds Legacy nothing more
+    feed = null;
     states?.release(eye()); // S16-B: what this lane placed ends with it
     states = null;
     cells?.close(); // G8L-211 P1: a closed eye holds no map cells (ROBROWSER-MAP rule 4)
     cells = null;
-    feed?.close(); // G8L-211 07: a closed eye feeds Legacy nothing more
-    feed = null;
     session = null;
     closing?.destroy();
   }

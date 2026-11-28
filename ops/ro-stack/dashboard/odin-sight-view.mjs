@@ -87,7 +87,7 @@ export function createOdinSightView({monsterOf, imageOf, makeCanvas = defaultCan
     unitSeen.forEach(stopForgotten);
     motions.clear(); born.clear(); slotOf.clear(); posed.clear(); stills.clear();
     castSeen.clear(); useSeen.clear(); gndSeen.clear(); unitSeen.clear(); deadIds.length = 0;
-    holdSkills = true; listedSeen = null;
+    holdSkills = true;
     slots.length = 0; present = null;
   }
   function entityContext(view, id) {
@@ -139,16 +139,13 @@ export function createOdinSightView({monsterOf, imageOf, makeCanvas = defaultCan
     return playEvent(next, view, eye, t, null);
   }
   // G8L-211 07: each listed cast / use / gnd plays once, in lane order, as Legacy plays each packet (onEntityCastSkill :1846, onEntityUseSkill
-  // :1511, Skill.js onSkillToGround): two of a frame both play and a cast cancelled in the same frame still starts. Only an event whose entity
-  // the store holds plays (the store keeps a use on its recipient t, a cast / gnd on its source s). The rows' latest then count as seen.
+  // :1511, Skill.js onSkillToGround): two of a frame both play and a cast cancelled in the same frame still starts. skillCues places nothing on an
+  // entity the view does not hold. The rows' latest then count as seen.
   function playListed(listed, view, eye, t) {
     if (listed === listedSeen) return 0;
     listedSeen = listed;
     let calls = 0;
-    for (let i = 0; i < listed.length; i++) {
-      const event = listed[i];
-      if (entityContext(view, event.e === 'use' ? event.t : event.s) !== null) calls += playEvent(event, view, eye, t, null);
-    }
+    for (let i = 0; i < listed.length; i++) calls += playEvent(listed[i], view, eye, t, null);
     const entities = view.entities;
     if (entities) for (let i = 0; i < entities.length; i++) {
       const row = entities[i];
