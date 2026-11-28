@@ -62,6 +62,7 @@
     "node scripts/test-check-no-handler-native-wait.mjs (+5 files)": 433.399,
     "node scripts/test-check-structure-budget.mjs": 1.213,
     "node scripts/test-ci-change-classifier.mjs": 0.108,
+    "node scripts/test-g211-affected-check.mjs": 4,
     "node scripts/test-command-bridge-readiness.mjs": 0.122,
     "node scripts/test-cr-supply-config-test.mjs": 0.241,
     "node scripts/test-dashboard-db-callers.mjs": 0.318,

@@ -321,6 +321,11 @@
   [
     "node",
     "--max-old-space-size=2048",
+    "scripts/test-g211-affected-check.mjs"
+  ],
+  [
+    "node",
+    "--max-old-space-size=2048",
     "scripts/test-command-bridge-readiness.mjs"
   ],
   [
