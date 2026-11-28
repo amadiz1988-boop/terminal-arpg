@@ -77,6 +77,8 @@ export function createOdinSightView({monsterOf, imageOf, makeCanvas = defaultCan
   const castSeen = new Map(), useSeen = new Map(), gndSeen = new Map(), unitSeen = new Map();
   const deadIds = [];
   let unitGen = 0, holdSkills = true, skillEye = null;
+  // G8L-211 07: the lane's list of one-shots (view.events, rift-core) played last; a view asked for twice does not play its list twice.
+  let listedSeen = null;
 
   function stopForgotten(rec) { if (skillEye) stopHeld(skillEye, rec); }
   function forget() {
@@ -135,6 +137,23 @@ export function createOdinSightView({monsterOf, imageOf, makeCanvas = defaultCan
     map.set(id, next);
     if (!next) return 0;
     return playEvent(next, view, eye, t, null);
+  }
+  // G8L-211 07: each listed cast / use / gnd plays once, in lane order, as Legacy plays each packet (onEntityCastSkill :1846, onEntityUseSkill
+  // :1511, Skill.js onSkillToGround): two of a frame both play and a cast cancelled in the same frame still starts. skillCues places nothing on an
+  // entity the view does not hold. The rows' latest then count as seen.
+  function playListed(listed, view, eye, t) {
+    if (listed === listedSeen) return 0;
+    listedSeen = listed;
+    let calls = 0;
+    for (let i = 0; i < listed.length; i++) calls += playEvent(listed[i], view, eye, t, null);
+    const entities = view.entities;
+    if (entities) for (let i = 0; i < entities.length; i++) {
+      const row = entities[i];
+      note(castSeen, row.id, row.cast);
+      note(useSeen, row.id, row.use);
+      note(gndSeen, row.id, row.gnd);
+    }
+    return calls;
   }
   function watchUnit(event, view, eye, t) {
     const rec = unitSeen.get(event.id);
@@ -410,6 +429,7 @@ export function createOdinSightView({monsterOf, imageOf, makeCanvas = defaultCan
       let calls = 0;
       const holding = holdSkills;
       if (holding) holdSkills = false;
+      if (Array.isArray(view.events)) calls += playListed(view.events, view, eye, t);
       const entities = view.entities;
       if (entities) for (let i = 0; i < entities.length; i++) {
         const row = entities[i];

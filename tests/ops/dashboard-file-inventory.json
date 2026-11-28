@@ -690,6 +690,10 @@
     "kind": "前端需要"
   },
   {
+    "path": "odin-rbl-feed.mjs",
+    "kind": "前端需要"
+  },
+  {
     "path": "odin-skill-cues.mjs",
     "kind": "前端需要"
   },

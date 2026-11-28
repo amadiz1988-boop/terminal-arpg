@@ -13,28 +13,37 @@ export function applySightEvent(store, event) {
 // the timestamps, lane order and entity identities here are shared by picture and LOG.
 // states (S16-B, odin-sight-states.mjs): told of every event the store applied, in the same advance; absent, nothing changes.
 // cells (G8L-211 P1): the open eye's map-cells loader (odin-map-cells.mjs) for the ported Legacy PathFinding; absent, every cell walks.
+// G8L-211 07: one-shot events are dispatched one by one, as Legacy handles each packet when it arrives (MapEngine/Entity.js:2983-3065 hooks,
+// onEntityCastSkill / onEntityUseSkill / Skill.js onSkillToGround). The store keeps only the latest of each on its entity (a state); a
+// frame's view also carries `events`: every cast / use / gnd applied since the last due(), in Native's lane order, two of a frame both there.
+export const ONE_SHOT = Object.freeze(new Set(['cast', 'use', 'gnd']));
+const NO_EVENTS = Object.freeze([]);
 export function createTimeline({ delayMs = 300, maxQueued = 4096, serverClock = createServerClock(), states = null, cells = null } = {}) {
   maxQueued = Number.isSafeInteger(maxQueued) && maxQueued > 0 ? Math.min(maxQueued, 4096) : 4096;
   const store = createEntityStore({ cells });
   let epoch = null, cid = null, ss = -1, blocked = true;
   let pending = [], cues = [], ready = [], renderedAt = -Infinity, lost = 0;
+  // applied: one-shots since the last due() (at most maxQueued, past that counted lost); events: the list the last due() took.
+  // sink (listen): every applied event, one call each, in lane order (the plan B packet feed, odin-rbl-feed.mjs).
+  let applied = [], events = NO_EVENTS, sink = null;
+  function clearEvents() { applied = []; events = NO_EVENTS; }
   function overBudget() {
     const size = pending.length + cues.length + ready.length;
     if (size <= maxQueued) return false;
     lost += size;
-    store.reset(); pending = []; cues = []; ready = []; blocked = true;
+    store.reset(); pending = []; cues = []; ready = []; blocked = true; clearEvents();
     return true; // Await Native's next base; never invent a fetch/replay path.
   }
   function reject(reason, count = 1) {
     store.reject(reason);
     lost += count + pending.length + cues.length + ready.length;
-    store.reset(); pending = []; cues = []; ready = []; blocked = true;
+    store.reset(); pending = []; cues = []; ready = []; blocked = true; clearEvents();
     return false;
   }
   function reset() {
     store.reset(); serverClock.reset();
     epoch = null; cid = null; ss = -1; blocked = true;
-    pending = []; cues = []; ready = []; renderedAt = -Infinity; lost = 0;
+    pending = []; cues = []; ready = []; renderedAt = -Infinity; lost = 0; clearEvents();
   }
   function ingest(frame, receivedAt = frame?.ts) {
     if (frame?.v !== 1 || frame.t !== 'sight' || !Number.isFinite(frame.ts)) return false;
@@ -66,7 +75,7 @@ export function createTimeline({ delayMs = 300, maxQueued = 4096, serverClock = 
       }
       ss = frame.ss;
       if (frame.k === 'end') {
-        store.reset(); pending = []; cues = []; ready = []; blocked = true;
+        store.reset(); pending = []; cues = []; ready = []; blocked = true; clearEvents();
       } else {
         for (const event of frame.ev) pending.push({ at: event.at, event });
       }
@@ -83,7 +92,7 @@ export function createTimeline({ delayMs = 300, maxQueued = 4096, serverClock = 
     store.setTime(localTime, at);
     while (pending.length && pending[0].at <= at) {
       const item = pending.shift();
-      if (item.frame) { store.base(item.frame); cues = []; ready = []; }
+      if (item.frame) { store.base(item.frame); cues = []; ready = []; applied = []; }
       else {
         const required = store.cueBudget(item.event);
         if (required > maxQueued - pending.length - cues.length - ready.length) {
@@ -91,8 +100,10 @@ export function createTimeline({ delayMs = 300, maxQueued = 4096, serverClock = 
           break;
         }
         cues.push(...applySightEvent(store, item.event));
+        if (ONE_SHOT.has(item.event.e)) { if (applied.length < maxQueued) applied.push(item.event); else lost++; }
       }
       states?.apply(item.event, store, item.frame);
+      sink?.(item.event, item.frame); // a base comes as (undefined, frame)
       if (overBudget()) break;
     }
     cues.sort((a, b) => a.t - b.t);
@@ -107,15 +118,18 @@ export function createTimeline({ delayMs = 300, maxQueued = 4096, serverClock = 
     advance(localTime);
     const result = ready;
     ready = [];
+    if (applied.length) { events = applied; applied = []; } else events = NO_EVENTS;
     return result;
   }
   function view(localTime) {
     const at = advance(localTime);
     return { map: store.map, selfId: store.selfId, at, entities: store.values(at),
-      units: [...store.units.values()], recovery: store.recovery, blocked, lost,
+      units: [...store.units.values()], recovery: store.recovery, blocked, lost, events,
       diagnostics: { ...store.diagnostics } };
   }
-  return { ingest, advance, due, view, reset, store, offset: () => serverClock.offset() };
+  // listen(fn): the one per-event sink (null to stop); a closed eye resets the timeline and its owner drops the sink.
+  const listen = fn => { sink = typeof fn === 'function' ? fn : null; };
+  return { ingest, advance, due, view, reset, listen, store, offset: () => serverClock.offset() };
 }
 
 // M51: the picture's eye is open only while Native's pushed state says eye.on === true (notify `eye`,
