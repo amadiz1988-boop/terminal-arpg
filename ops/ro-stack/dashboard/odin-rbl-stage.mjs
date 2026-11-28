@@ -20,7 +20,11 @@ import glMatrix from './vendor/rbl/Utils/gl-matrix.js';
 import { getContext } from './vendor/rbl/Utils/WebGL.js';
 import { hooks } from './vendor/rbl/__stubs__/Network/NetworkManager.js';
 import PACKET from './vendor/rbl/__stubs__/Network/PacketStructure.js';
+import Damage from './vendor/rbl/Renderer/Effects/Damage.js';
+import EffectManager from './vendor/rbl/Renderer/EffectManager.js';
+import EffectConst from './vendor/rbl/DB/Effects/EffectConst.js';
 import { createRblFeed } from './odin-rbl-feed.mjs';
+import { installRecovery } from './odin-rbl-recovery.mjs';
 
 // The raw client tree (scripts/generate-odin-rbl-assets.mjs) and its scope: Legacy asks for data/... under the root (FileManager.getHTTP
 // remoteClient + path); the dashboard resolves each path through the tree's index (rbl-client-static.mjs).
@@ -60,6 +64,8 @@ function boot() {
   Renderer.init();
   EntityEngine();
   SkillEngine();
+  // ZC_RECOVERY: Legacy registers it in MapEngine/Main.js (not vendored), so its handler is registered here beside the engines (#658).
+  installRecovery({ hooks, PACKET, Damage, EffectManager, EffectConst, Session, Renderer });
   booted = true;
 }
 

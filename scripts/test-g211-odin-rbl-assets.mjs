@@ -293,6 +293,12 @@ try {
   out.resized.push(fbos, stage.canvas.width);
   out.fed = feed.feed({ e: 'in', at: Date.now(), id: 20, kd: 'mob', cls: 1002, x: 172, y: 371, dir: 4, st: 0, spd: 200, opt: 0, lv: 3, src: 'sight' });
   out.mob = EntityManager.get(20)?.objecttype ?? null;
+  // ZC_RECOVERY is registered at boot (#658 installRecovery): an HP recovery of the hero is Legacy's green number on the hero.
+  const { default: Damage } = await import(V + 'Renderer/Effects/Damage.js');
+  const heal = [], add = Damage.add;
+  Damage.add = function (n, target, tick, weapon, type) { heal.push([n, target?.GID ?? null, type === Damage.TYPE.HEAL]); return add.apply(this, arguments); };
+  out.recovery = [feed.feed({ e: 'rec', at: Date.now(), kind: 5, amt: 40 }), heal];
+  Damage.add = add;
   Renderer.render(() => {}); // Legacy's loop as onMapComplete starts it (MapRenderer.js:647)
   let stops = 0;
   const stop = SoundManager.stop;
@@ -397,6 +403,7 @@ void test('browser: the stage enters a covered base only, asks the route for the
       assert.deepEqual(out.resized, [0, 1, 640], 'an unchanged panel costs nothing; a new pixel ratio makes the buffers again');
       assert.equal(out.fed, true);
       assert.equal(out.mob, 5, 'the monster is Legacy\'s entity');
+      assert.deepEqual(out.recovery, [true, [[40, 10, true]]], 'the stage registered Legacy\'s ZC_RECOVERY handler: a green number on the hero');
       assert.deepEqual(out.closed, { active: false, rendering: false, loading: false, currentMap: '', mob: null, sounds: true, after: false },
         'closing stops the loop, frees the map and its entities, stops sounds, forgets the map and feeds nothing more');
       assert.equal(out.again, true, 'a new session loads the map again (currentMap was cleared)');
