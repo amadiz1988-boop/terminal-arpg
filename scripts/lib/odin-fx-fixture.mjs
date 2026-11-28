@@ -64,7 +64,7 @@ export function typedGl({ onDraw, quiet = () => false } = {}) {
 
 // Default: the engine's own preheat list, as the product runs. preheat: [] is an explicit opt-out for a case whose load timing or resource counts start from nothing.
 export function mountFx({ data, loadImage = url => image(url), loadJson, webgl = true, missingApi,
-  onDraw, onLive, open = true, numbers = true, preheat = 'product', attackSound = false } = {}) {
+  onDraw, onLive, open = true, numbers = true, preheat = 'product', attackSound = false, random = () => .5 } = {}) {
   const idleQueue = [];
   const p = fixtureModule.exports.fixture(), gpu = typedGl({ onDraw }), sounds = [], diagnoses = [], cues = [], timelineFrames = [], sink = { diagnose: null };
   const originals = new Map(Object.keys(p.globals).map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
@@ -91,7 +91,7 @@ export function mountFx({ data, loadImage = url => image(url), loadJson, webgl =
   p.options.selfId = () => 10;
   p.options.live = () => { onLive?.(); const live = { map: 'prt_fild08', playerX: 100, playerY: 100,
     monsters: [{ id: 20, x: 101, y: 101 }], players: [{ id: 30, x: 99, y: 100 }] }; return sink.live?.(live) ?? live; };
-  p.options.fx = { ...(data ? { data } : {}), loadImage, loadJson, random: () => .5, diagnose: (...args) => { diagnoses.push(args); sink.diagnose?.(...args); }, requestIdle: run => idleQueue.push(run), ...(preheat === 'product' ? {} : { preheat }) };
+  p.options.fx = { ...(data ? { data } : {}), loadImage, loadJson, random, diagnose: (...args) => { diagnoses.push(args); sink.diagnose?.(...args); }, requestIdle: run => idleQueue.push(run), ...(preheat === 'product' ? {} : { preheat }) };
   p.options.playEffect = (wav, when, valid) => sounds.push({ wav, when, valid });
   // Q3: the eye's numbers are quads in their own GL canvas (damage-fx-gl.mjs). They get a WebGL2 double of their own, so gpu.* stays
   // the FX engine's alone; their files answer at once, like a warm cache. The hooks are app.js's (clearDamage / prepareDamage / releaseDamage).

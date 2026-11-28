@@ -22,11 +22,13 @@ export const MUTANTS = [
   ['undrawable hit rows kept', CUES, `    if (!cue.draw) continue;\n`, ``],
   ['hit actor is always the caster', ENGINE, `const actor = row.on === 'target' ? cue.entity : f.s;`, `const actor = f.s;`],
   ['hit actor is always the target', ENGINE, `const actor = row.on === 'target' ? cue.entity : f.s;`, `const actor = cue.entity;`],
-  ['skill hit call removed', ENGINE, `      if (f.skl > 0) { playSkillHit(cue, f); return; }\n`, ``],
-  ['skill hit gate inverted', ENGINE, `if (f.skl > 0) { playSkillHit(cue, f); return; }`, `if (!(f.skl > 0)) { playSkillHit(cue, f); return; }`],
-  ['basic-hit mob gate removed', ENGINE, `      if (f.tk !== 'mob') return;\n`, ``],
-  ['basic-hit mob gate inverted', ENGINE, `if (f.tk !== 'mob') return;`, `if (f.tk === 'mob') return;`],
-  ['zero damage still enters onCue', ENGINE, `if (!enabled() || cue.kind !== 'hit' || !f || !(cue.damage > 0)) return;`, `if (!enabled() || cue.kind !== 'hit' || !f) return;`],
+  ['skill hit call removed', ENGINE, `      if (f.skl > 0) { if (cue.damage > 0) playSkillHit(cue, f); return; }
+`, ``],
+  ['skill hit gate inverted', ENGINE, `if (f.skl > 0) { if (cue.damage > 0) playSkillHit(cue, f); return; }`, `if (!(f.skl > 0)) { if (cue.damage > 0) playSkillHit(cue, f); return; }`],
+  ['basic-hit mob gate removed', ENGINE, `      if ((cue.damage > 0 ? f.tk : cue.entity === f.s ? f.sk : f.tk) !== 'mob') return;
+`, ``],
+  ['basic-hit mob gate inverted', ENGINE, `if ((cue.damage > 0 ? f.tk : cue.entity === f.s ? f.sk : f.tk) !== 'mob') return;`, `if ((cue.damage > 0 ? f.tk : cue.entity === f.s ? f.sk : f.tk) === 'mob') return;`],
+  ['zero damage still enters onCue', ENGINE, `if (cue.damage > 0 && remember(events, cue.eventId, 0,`, `if (remember(events, cue.eventId, 0,`],
   ['skill hit plays with no event id', ENGINE, `      if (rows == null) return;\n      if (cue.eventId === undefined || cue.eventId === null) return;\n`, `      if (rows == null) return;\n`],
   ['skill hit remembers nothing', ENGINE, `      if (!remember(events, cue.eventId, 2, cue.segment ?? 0, 0, 0)) return;\n`, ``],
   ['unloaded table is remembered', ENGINE, `      if (rows == null) return;\n`, ``],

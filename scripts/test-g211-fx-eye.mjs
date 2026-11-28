@@ -91,7 +91,7 @@ for (const ty of [10, 13]) behavior(`FX critical ty${ty} has 12 instances and ef
   assert.equal(h.sounds[0].valid(), true);
   assert.equal(h.stats().gl.textures, 3);
   assert.equal(h.stats().gl.references, 12);
-  assert.deepEqual(h.stats().effects.map(effect => effect.end - effect.start), [300, 300, 300, 300, 250, 250, 250, 250, 250, 250, 250, 250]);
+  assert.deepEqual(h.stats().effects.map(effect => effect.end - effect.start), [300, 300, 300, 300, 275, 275, 275, 275, 275, 275, 275, 275]); // ef_hit2 rows roll durationRand 200..350 (TwoDEffect.js:440-441); random .5 -> 275
   assert.equal(h.eyeNumbers()[0].dataset.damageKind, 'critical');
   assert.deepEqual(h.stats().effects.map(effect => effect.start), Array(12).fill(hit(h).t));
 });
@@ -115,11 +115,27 @@ behavior('FX multihit event dedupes F11 once but F12 once for each real timeline
   assert.equal(h.sounds.length, 2, 're-ingesting one Native event must not retrigger');
 });
 
-behavior('FX MISS leaves only the existing MISS numeric path', async mount => {
+behavior('FX ef_hit2 life is rolled per row inside durationRand 200..350', async mount => {
+  for (const [random, life] of [[() => 0, 200], [() => 0.999999, 350]]) {
+    const h = mount({ random });
+    await visibleAttack(h, { ty: 10 });
+    assert.deepEqual(h.stats().effects.filter(effect => effect.effectId === 1).map(effect => effect.end - effect.start), Array(8).fill(life));
+  }
+});
+
+behavior('FX zero-damage critical keeps MISS and plays ef_hit2 but not ef_hit1 on a monster anchor', async mount => {
   const h = mount();
-  await visibleAttack(h, { dmg: 0, ty: 10 });
-  assert.equal(h.stats().active, 0); assert.equal(h.sounds.length, 0); assert.equal(h.gpu.draws.length, 0);
-  assert.equal(h.eyeNumbers()[0].dataset.damageText, 'MISS');
+  await visibleAttack(h, { s: 20, t: 10, sk: 'mob', tk: 'pc', sc: 1002, tc: 0, dmg: 0, ty: 10 });
+  assert.deepEqual(counts(h), [0, 8]); // Damage.js:369-398 spams ef_hit2 before its zero-damage return (:421); the miss sits on the attacker (Entity.js:705)
+  assert.deepEqual(h.sounds.map(sound => sound.wav), ['effect/ef_hit2']); assert.equal(h.eyeNumbers()[0].dataset.damageText, 'MISS');
+});
+
+behavior('FX zero-damage non-critical hit and zero-damage player-anchored critical leave only the MISS numeric path', async mount => {
+  for (const facts of [{ dmg: 0, ty: 0 }, { dmg: 0, ty: 10 }]) {
+    const h = mount();
+    await visibleAttack(h, facts);
+    assert.equal(h.stats().active + h.sounds.length + h.gpu.draws.length, 0); assert.equal(h.eyeNumbers()[0].dataset.damageText, 'MISS');
+  }
 });
 for (const mode of ['closed', 'hidden', 'destroyed']) behavior(`FX ${mode} eye rejects ATTACK_ACT and explicit public effects`, async mount => {
   const h = mount({ open: mode !== 'closed' });
