@@ -7,7 +7,8 @@
     radius:7, windowTiles:8, rasterTiles:10, tilesPerFrame:4, slowRingTilesPerFrame:3, releasesPerFrame:2, cacheSide:700, cacheBytes:700*700*4,
     lightBytes:16*1024*1024 });
   const Y_SCALE = 0.766044443, TIE_NUDGE = -1/1024;
-  const project = (dx, dy, pxPerCell = 35) => ({x:dx*pxPerCell,y:-dy*pxPerCell*Y_SCALE || 0});
+  const projectInto = (out, dx, dy, pxPerCell = 35) => { out.x = dx*pxPerCell; out.y = -dy*pxPerCell*Y_SCALE || 0; return out; };
+  const project = (dx, dy, pxPerCell = 35) => projectInto({x:0,y:0}, dx, dy, pxPerCell);
   const layoutPath = path => typeof path === 'string' && /^\/ro\/client\/ground\/layouts\/[a-z\d-]+\.json$/.test(path);
   const texturePath = path => typeof path === 'string' && /^\/ro\/client\/ground\/textures\/[a-z\d-]+\.(png|webp)$/.test(path);
   // The light of a map: lossless pictures read back as numbers, 8x8 lightmap texels per GND surface (glow, shadow) and one colour per surface.
@@ -48,6 +49,7 @@
     let cx = 0, cy = 0, wx0 = 0, wy0 = 0, wx1 = 0, wy1 = 0, missing = 0, ahead = 0;
     let painted = new Uint8Array(LIMITS.rasterTiles**2), scrolled = new Uint8Array(LIMITS.rasterTiles**2);
     let lastX = 0, lastY = 0, lastScale = 0;
+    const shift = {x:0,y:0}; // draw's one projected corner, rewritten each frame
     let dataBytes = 0, textureBytes = 0, cacheTiles = 0, builds = 0, draws = 0;
     let previousX = NaN, previousY = NaN, ringBudget = LIMITS.tilesPerFrame;
     let shade = null, shadeCtx = null, shadeData = null, shadeSide = 0;
@@ -361,7 +363,7 @@
       if (status!=='ready') return false;
       try {
         if (!build(x,y,scale)) return false;
-        const at=project(origin.x-x,origin.y-y,scale);
+        const at=projectInto(shift,origin.x-x,origin.y-y,scale);
         ctx.save();ctx.translate(at.x,at.y);ctx.scale(1,Y_SCALE);
         const side=scale*2, w=(wx1-wx0)*side, h=(wy1-wy0)*side;
         ctx.drawImage(cache,(wx0-cx)*side,(cy+LIMITS.rasterTiles-wy1)*side,w,h,0,0,w,h);ctx.restore();draws++;
@@ -371,5 +373,5 @@
     return Object.freeze({draw,close,settled:()=>pending??Promise.resolve(),state:()=>({map,status,dataBytes,textureBytes,lightBytes:data?.lit?data.lit.texels.length+data.lit.colors.length+(data.lit.weights?.byteLength??0):0,
       cacheTiles,cacheBytes:cache?cache.width*cache.height*4:0,builds,draws})});
   }
-  root.roOdinGround=Object.freeze({create,project,Y_SCALE,LIMITS});
+  root.roOdinGround=Object.freeze({create,project,projectInto,Y_SCALE,LIMITS});
 })(typeof globalThis==='object'?globalThis:this);

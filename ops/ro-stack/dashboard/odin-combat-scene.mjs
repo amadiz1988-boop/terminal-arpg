@@ -22,13 +22,35 @@ export function reduceOdinScene(state,cue,heroId) {
   const motion={action:cue.action,speed:cue.speed,t:cue.t,until:cue.t+(cue.until ?? cue.next ?? f.amo ?? 500)};
   return {...state,[cue.entity===heroId?'heroMotion':'mobMotion']:motion};
 }
+// The one answer a frame is written into (Legacy keeps one _matrix/_vector, EntityRender.js:147-151): nothing is built per frame.
+// hits only grows (entries are reused, count says how many are live); the two stand poses are the answer's own, rewritten in place.
+export function createOdinSceneOut() {
+  return {mob:null,heroMotion:null,mobMotion:null,hits:[],count:0,heroStand:{action:'stand',t:0},mobStand:{action:'stand',t:0}};
+}
+function standInto(stand,m) { stand.t=m?.until ?? 0; return stand; }
+export function sampleOdinSceneInto(out,state,t,heroId) {
+  const hm=state.heroMotion,mm=state.mobMotion;
+  const dead=mm?.action==='die';
+  out.mob=dead && t>=mm.until ? null : state.mob;
+  out.heroMotion=hm && t>=hm.t && t<hm.until ? hm : standInto(out.heroStand,hm);
+  out.mobMotion=mm && t>=mm.t && t<mm.until ? mm : standInto(out.mobStand,mm);
+  const hits=state.hits,list=out.hits;let n=0;
+  for(let i=0;i<hits.length;i++) {
+    const h=hits[i];
+    if(!(t>=h.t && t-h.t<ODIN_STAGE.numberLife))continue;
+    const o=list[n] ??= {t:0,entity:0,text:'',segment:0,x:0,y:0,alpha:0};
+    o.t=h.t;o.entity=h.entity;o.text=h.text;o.segment=h.segment;
+    o.x=h.entity===heroId?ODIN_STAGE.hero.x:ODIN_STAGE.mob.x;o.y=-18-(t-h.t)*0.025;o.alpha=1-(t-h.t)/ODIN_STAGE.numberLife;
+    n++;
+  }
+  out.count=n;
+  return out;
+}
+// The copying entry (kept for callers that keep what they are handed): a fresh answer, hits cut to the live ones.
 export function sampleOdinScene(state,t,heroId) {
-  const motion=(m) => m && t>=m.t && t<m.until ? m : {action:'stand',t:m?.until ?? 0};
-  const dead=state.mobMotion?.action==='die';
-  const mob=dead && t>=state.mobMotion.until ? null : state.mob;
-  return {mob,heroMotion:motion(state.heroMotion),mobMotion:motion(state.mobMotion),
-    hits:state.hits.filter(h => t>=h.t && t-h.t<ODIN_STAGE.numberLife).map(h => ({...h,
-      x:h.entity===heroId?ODIN_STAGE.hero.x:ODIN_STAGE.mob.x,y:-18-(t-h.t)*0.025,alpha:1-(t-h.t)/ODIN_STAGE.numberLife}))};
+  const out=sampleOdinSceneInto(createOdinSceneOut(),state,t,heroId);
+  out.hits.length=out.count;
+  return {mob:out.mob,heroMotion:out.heroMotion,mobMotion:out.mobMotion,hits:out.hits};
 }
 // EntityRender.js:49 WALK_STEP_SIZE*.37*4*25: cells walked to the frames of a walk.
 const WALK_DIST_TO_MOTION=4.6*0.37*4*25;

@@ -258,16 +258,28 @@
     }
 
     // 主角視角：主角＝世界原點，放大 2 倍放在谷底平台重心；地面＝原版小地圖以主角為中心裁切（同 roBrowser MiniMap 縮放模式）。
+    // One object each for what a frame hands on (Legacy's _matrix/_vector, EntityRender.js:147-151): ground's view, the player's cell, a layer's anchor.
+    const groundView = { map: undefined, x: undefined, y: undefined, pxPerCell: 0 }, selfAt = { x: 0, y: 0 }, anchorAt = { x: 0, y: 0 };
+    function positionInto(key, out) { // a source with positionInto writes the caller's object; one with only position still answers (old shape, a new object)
+      try {
+        if (typeof source.positionInto === 'function') return source.positionInto(key, out) === true;
+        const p = source.position(key);
+        if (p == null) return false;
+        out.x = p.x; out.y = p.y; return true;
+      } catch { return false; }
+    }
+    function drawGround(ctx, live, self) { groundView.map = live?.map; groundView.x = self?.x; groundView.y = self?.y; groundView.pxPerCell = 35 / ZM; return ground.draw(ctx, groundView); }
     function battleView(ctx, t, th) {
       const live = safe(source.live), observed = safe(source.observed) !== false;
       const f = st.field, halfW = (f.win.maxX - f.win.minX) / ZM / 2 + 40, halfH = (f.win.maxY - f.win.minY) / ZM / 2 + 60;
       const ext = Math.max(halfW, halfH) + Math.hypot(f.win.x - (f.win.minX + f.win.maxX) / 2, f.win.y - (f.win.minY + f.win.maxY) / 2) / ZM;
-      const map = live ? safe(source.map) : null, self = live ? (safe(() => source.position('self')) ?? { x: live.playerX, y: live.playerY }) : null;
+      const map = live ? safe(source.map) : null, self = live ? selfAt : null;
+      if (live && !positionInto('self', selfAt)) { selfAt.x = live.playerX; selfAt.y = live.playerY; }
       const bg = map?.background, img = bg?.mode === 'RO_ORIGINAL' ? bg.image : null;
       ctx.fillStyle = '#1d2a1e';
       ctx.fillRect(-ext, -ext, ext * 2, ext * 2);
       ctx.save(); ctx.translate(0, FEET); // 主角腳下那一格＝地面中心；身體中心落在谷底平台重心
-      const groundDrawn = st.opened && ground?.draw(ctx, { map: live?.map, x: self?.x, y: self?.y, pxPerCell: 35 / ZM });
+      const groundDrawn = st.opened && ground && drawGround(ctx, live, self);
       if (groundDrawn) { /* 原廠地面已畫；失敗或在途仍沿用下方既有小地圖。 */ }
       else if (img && map?.width && map?.height && Number.isFinite(Number(self?.x))) {
         const iw = Number(img.naturalWidth || img.width), ih = Number(img.naturalHeight || img.height);
@@ -322,15 +334,16 @@
       ctx.fillStyle = '#3a1a24'; ctx.fillRect(x - 5, y - 12 + b, 2, 3); ctx.fillRect(x + 3, y - 12 + b, 2, 3);
     }
     // 主角紙娃娃：沿用排行榜／選角圖層與錨點。G8L-211 P1：有視野實體（odin-entities OdinEntity）時方向列＝entity.direction、格＝它自己的 calcAnimation（EntityRender.js:796-800）；沒有實體：cue 控制攻擊進度，站姿第 0 格、朝南。
-    const HERO_ORDER = [['headTop', 'backSrc'], ['headMid', 'backSrc'], ['headLow', 'backSrc'], ['weapon', 'backSrc'], ['hair', 'backSrc'], ['body', 'src'], ['weapon', 'frontSrc'], ['hair', 'frontSrc'], ['headLow', 'frontSrc'], ['headMid', 'frontSrc'], ['headTop', 'frontSrc']];
+    const HERO_NAMES = ['headTop', 'headMid', 'headLow', 'weapon', 'hair', 'body', 'weapon', 'hair', 'headLow', 'headMid', 'headTop']; // back to front; HERO_KEYS is each layer's sheet (parallel arrays: an index loop builds no pair, no iterator)
+    const HERO_KEYS = ['backSrc', 'backSrc', 'backSrc', 'backSrc', 'backSrc', 'src', 'frontSrc', 'frontSrc', 'frontSrc', 'frontSrc', 'frontSrc'];
     const HEAD_LAYERS = new Set(['headTop', 'headMid', 'headLow', 'hair']); // calcAnimation 'head'（EntityRender.js:960-970 doridori）
     function hero(ctx, t, { action = 'stand', entity = null, start = t, speed = 0, duration = Infinity, x = 0, y = FEET } = {}) {
       if (st.heroAction !== action || t - st.heroAt > 2000) { st.heroAction = action; st.heroAt = t; st.hero = safe(() => source.hero(action)); }
       const h = st.hero, layers = h?.layers, body = layers?.body, bodyImg = image(body?.src);
       if (!h && st.heroLoading) return; // manifest 在途尚不能判定缺圖（同 roBrowser 等 sprite ready）。
       const hair = layers?.hair, hairSrc = hair?.frontSrc ?? hair?.src ?? hair?.backSrc, hairImg = image(hairSrc);
-      const required = [images.get(body?.src), images.get(hairSrc)];
-      if (required.every((rec) => rec && (rec.ok || rec.pending)) && required.some((rec) => rec.pending)) return;
+      const bodyRec = images.get(body?.src), hairRec = images.get(hairSrc);
+      if (bodyRec && (bodyRec.ok || bodyRec.pending) && hairRec && (hairRec.ok || hairRec.pending) && (bodyRec.pending || hairRec.pending)) return;
       // 與排行榜同規則（ranking-appearance-unavailable）：身體或頭髮缺圖就不畫，不用替代外觀頂替（10/15 定案）。
       if (!bodyImg || !hairImg) { unavailable(ctx); return; }
       const fw = Number(h.manifest?.frameWidth) || 96, fh = Number(h.manifest?.frameHeight) || 160, ox = Number(h.manifest?.originX) || 48, oy = Number(h.manifest?.originY) || 108;
@@ -340,12 +353,20 @@
       ctx.save(); ctx.translate(x, y); ctx.scale(0.5, 0.5); // 放大 2 倍後＝原圖 1:1
       ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(0, 0, 20, 6, 0, 0, TAU); ctx.fill();
       ctx.imageSmoothingEnabled = false;
-      for (const [name, key] of HERO_ORDER) {
+      for (let i = 0; i < HERO_NAMES.length; i++) {
+        const name = HERO_NAMES[i], key = HERO_KEYS[i];
         const asset = layers[name], im = image(key === 'frontSrc' ? asset?.frontSrc ?? asset?.src : asset?.[key]);
         if (!asset || !im) continue;
         const layerFrame = !entity ? Math.min(frame, Math.max(1, Number(asset.frameCounts?.[0]) || 1) - 1) : entityFrame(entity, asset, dir, HEAD_LAYERS.has(name) ? 'head' : name, t);
-        const a = typeof h.anchor === 'function' && name !== 'body' ? safe(() => h.anchor(asset, body, dir, layerFrame, frame)) ?? { x: 0, y: 0 } : { x: 0, y: 0 };
-        ctx.drawImage(im, layerFrame * fw, dir * fh, fw, fh, -ox + a.x, -oy + a.y, fw, fh);
+        // A layer whose anchor throws sits at 0,0 and the rest still draw (the try is per layer, not around the loop: ctx.save above must reach its restore). No closure: the old safe(() => ...) built one per layer.
+        let ax = 0, ay = 0;
+        if (name !== 'body') {
+          try {
+            if (typeof h.anchorInto === 'function') { h.anchorInto(anchorAt, asset, body, dir, layerFrame, frame); ax = anchorAt.x; ay = anchorAt.y; }
+            else if (typeof h.anchor === 'function') { const a = h.anchor(asset, body, dir, layerFrame, frame); if (a != null) { ax = a.x; ay = a.y; } }
+          } catch { ax = 0; ay = 0; }
+        }
+        ctx.drawImage(im, layerFrame * fw, dir * fh, fw, fh, -ox + ax, -oy + ay, fw, fh);
       }
       ctx.restore();
     }

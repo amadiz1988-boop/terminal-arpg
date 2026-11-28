@@ -21,6 +21,8 @@ function swingOf(ready){
  * G8L-211 P1: action, facing and frame are the entity's (odin-entities OdinEntity: Legacy setAction / lookTo / walkTo / calcAnimation);
  * this module keeps none of them. */
 export function createOdinA0Hero({lookOf,appearanceOptions,prepare=(look,options) => prepareOdinA0Appearance(look,{...appearanceOptions,...options}),createActor=createRawAppearanceActor,now=() => performance.now()}={}) {
+  // actor.draw's one argument, rewritten per call (it reads it and keeps nothing): the position's own x, y and scale ride on it as the spread gave them.
+  const drawArgs={scale:.5,action:0,dir:0,frame:0,x:0,y:0};
   let generation=0,destroyed=false,signature='',snapshot=null,pending=null,actor=null,context=null,request=null,retryAt=0,retryDelay=0;
   function discard(){actor?.destroy();actor=null;snapshot?.dispose?.();snapshot=null;}
   function refresh(){
@@ -60,7 +62,9 @@ export function createOdinA0Hero({lookOf,appearanceOptions,prepare=(look,options
     const dir=entity.direction,action=entity.action*8; // Legacy keeps direction in 0..7, and setAction turns -1 into IDLE (EntityAction.js:121)
     const cadence=ready.cadence[action+dir] ?? ready.cadence[dir];
     const frame=entity.odinFrame(cadence.count,cadence.intervalMs,'body',t);
-    return actor.draw({scale:.5,action:ready.cadence[action+dir]?action:0,dir,frame,...position})===true;
+    drawArgs.action=ready.cadence[action+dir]?action:0;drawArgs.dir=dir;drawArgs.frame=frame;
+    drawArgs.x=position.x;drawArgs.y=position.y;drawArgs.scale='scale' in position?position.scale:.5;
+    return actor.draw(drawArgs)===true;
   }
   return {refresh,draw,ready:() => snapshot!==null,reset(){generation++;request?.abort();request=null;signature='';pending=null;retryAt=retryDelay=0;discard();},destroy(){if(destroyed)return;destroyed=true;generation++;request?.abort();request=null;discard();}};
 }

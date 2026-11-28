@@ -1,8 +1,8 @@
-import { emptyOdinScene, reduceOdinScene, sampleOdinScene, monsterFrame, ODIN_STAGE } from './odin-combat-scene.mjs';
+import { emptyOdinScene, reduceOdinScene, createOdinSceneOut, sampleOdinSceneInto, monsterFrame, ODIN_STAGE } from './odin-combat-scene.mjs';
 import { createOdinSightView, odinSpriteScale } from './odin-sight-view.mjs';
 import { combatSkillHitCues, combatSkillPacketCues } from './odin-skill-cues.mjs';
 
-const MONSTERS='/ro/client/monster-actions/';
+const MONSTERS='/ro/client/monster-actions/',MONSTER_FILE=/^[a-z0-9_-]+\.png$/i;
 const fetchMonsters=async () => {const response=await fetch(`${MONSTERS}manifest.json`);if(!response.ok)throw new Error('Monster atlas unavailable');return response.json();};
 const importA0=() => import('./odin-a0-combat.mjs');
 // Decoded off the frame, once per kind: the first drawImage of an atlas must not pay for it.
@@ -30,6 +30,9 @@ export function createOdinCombatView({timeline,identity,now=() => performance.no
   // One frame's values, and one object each for what they are handed on in: nothing per frame (Legacy's _matrix, _vector, EntityRender.js:147-151).
   // Neither is kept: a0 draw and drawHero take position's values (...position); world.draw reads sightStage's and goes.
   const position={x:0,y:0,scale:1},sightStage={pxPerCell:0,feet:0,paintHero,heroShadow:false};
+  // drawHero's one argument (it destructures it and keeps nothing): every field is written on each use, so no earlier pose shows through.
+  const heroArgs={action:'stand',entity:null,start:undefined,speed:undefined,duration:undefined,x:0,y:0,scale:1};
+  const frame=createOdinSceneOut();
   let ctx=null,t=0,drawHero=null,motion=null;
   // entity: the hero's own Legacy entity in sight (odin-entities OdinEntity); its action, facing and frame clock are what both drawers show.
   // No sight (the schematic composition below): no entity, the scene's motion as before.
@@ -40,9 +43,14 @@ export function createOdinCombatView({timeline,identity,now=() => performance.no
     if(painted)return;
     if(entity){
       // The fallback keeps what it is handed (review-r2 position): a pose of its own, as the schematic one below.
-      drawHero?.(ctx,t,{action:showcaseAction(entity),entity,...position});
+      heroArgs.action=showcaseAction(entity);heroArgs.entity=entity;heroArgs.start=heroArgs.speed=heroArgs.duration=undefined;
     }
-    else drawHero?.(ctx,t,{action:motion.action==='attack'?'attack':'stand',start:motion.t,speed:motion.speed,duration:motion.until-motion.t,...position});
+    else {
+      heroArgs.action=motion.action==='attack'?'attack':'stand';heroArgs.entity=null;
+      heroArgs.start=motion.t;heroArgs.speed=motion.speed;heroArgs.duration=motion.until-motion.t;
+    }
+    heroArgs.x=position.x;heroArgs.y=position.y;heroArgs.scale=position.scale;
+    drawHero?.(ctx,t,heroArgs);
   }
   const world=createOdinSightView({monsterOf:id => manifest?.monsters?.[id],imageOf:imageFor,makeCanvas});
   function reset() {scene=emptyOdinScene();hero?.reset();world.reset();clearDamage();}
@@ -82,19 +90,22 @@ export function createOdinCombatView({timeline,identity,now=() => performance.no
     (manifestTask??=Promise.resolve().then(loadMonsters)).then(value => {manifest=value;},() => {manifestTask=null;});
   }
   function imageFor(monster) {
-    if(!monster?.file || !/^[a-z0-9_-]+\.png$/i.test(monster.file))return null;
-    const url=MONSTERS+monster.file;
-    if(!images.has(url)) {
-      const record={image:null};images.set(url,record);
+    const file=monster?.file;
+    if(!file || !MONSTER_FILE.test(file))return null;
+    // Keyed by the file name: the url is built once, when the atlas is first asked for, not on every frame that looks at it.
+    let record=images.get(file);
+    if(!record) {
+      record={image:null};images.set(file,record);
+      const url=MONSTERS+file;
       void Promise.resolve().then(() => loadImage(url)).then(image => {record.image=image;}).catch(() => {});
     }
-    return images.get(url).image;
+    return record.image;
   }
   // stage is the shell's one scale source: pxPerCell (35/ZM) and the player's feet on its canvas.
   function draw(frameCtx,frameT,frameHero,stage=DEFAULT_STAGE) {
     if(!active || !syncIdentity())return;
     ctx=frameCtx;t=frameT;drawHero=frameHero;
-    const frame=sampleOdinScene(scene,t,Number(actor.heroId));
+    sampleOdinSceneInto(frame,scene,t,Number(actor.heroId));
     motion=frame.heroMotion;
     position.y=stage.feet;
     const view=sight?.(t);
@@ -108,7 +119,7 @@ export function createOdinCombatView({timeline,identity,now=() => performance.no
     paintHero(scale);
     const monster=manifest?.monsters?.[frame.mob?.id],rect=monsterFrame(monster,frame.mobMotion,t),image=imageFor(monster);
     if(rect && image) {
-      const [sx,sy,w,height,ox,oy]=rect;ctx.save();ctx.imageSmoothingEnabled=false;
+      const sx=rect[0],sy=rect[1],w=rect[2],height=rect[3],ox=rect[4],oy=rect[5];ctx.save();ctx.imageSmoothingEnabled=false;
       ctx.drawImage(image,sx,sy,w,height,stage.pxPerCell-ox*scale,stage.feet-oy*scale,w*scale,height*scale);ctx.restore();
     }
     // Numbers have one outlet: damage-fx-view -> roOdinEyeDamage, on the shared timeline.

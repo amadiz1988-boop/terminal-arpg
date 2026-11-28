@@ -381,14 +381,14 @@ const sightHero = () => {
   return store.get(1);
 };
 assert.ok(sightHero() instanceof OdinEntity);
-test('position: the fallback gets values of its own: what it keeps of one frame the next does not change', () => {
-  const kept = [];
+test('position: the fallback gets one reused args object, every field rewritten: the values are each frames own', () => {
+  const kept = [], refs = [];
   const hero = sightHero();
   const c = quietView({sight: () => ({selfId:1, at:1, entities:[E(1, 0, 0, {kd:'pc', cls:0, identity:hero})]})});
   c.setActive(true);
-  c.draw(silent, 1, (_c, _t, p) => kept.push(p), {pxPerCell:35, feet:18});
-  c.draw(silent, 2, (_c, _t, p) => kept.push(p), {pxPerCell:35, feet:40});
-  assert.notEqual(kept[0], kept[1]);
+  c.draw(silent, 1, (_c, _t, p) => { refs.push(p); kept.push({...p}); }, {pxPerCell:35, feet:18});
+  c.draw(silent, 2, (_c, _t, p) => { refs.push(p); kept.push({...p}); }, {pxPerCell:35, feet:40});
+  assert.equal(refs[0], refs[1]); // B3 (Legacy's one _matrix, EntityRender.js:147-151): one args object, every field rewritten per frame, so no pose of an earlier frame shows
   assert.deepEqual(kept.map(p => [p.x, p.y, p.scale, p.action]), [[0, 18, 1, 'stand'], [0, 40, 1, 'stand']]);
 });
 test('paint: the player is painted with this frame\'s canvas, time and fallback, and the fallback shows this frame\'s motion', () => {
@@ -409,13 +409,13 @@ test('paint: the player is painted with this frame\'s canvas, time and fallback,
 // D31 survivors 'position: fallback handed the object itself' and "paint: another frame's motion": the schematic branch (no sight lane) keeps the
 // same promises as the sight branch above: each frame hands the fallback values of its own, and the pose is this frame's scene motion.
 const heroCue = extra => ({kind:'motion', action:'attack', entity:1, t:15, until:900, speed:100, occurredAt:new Date(1000).toISOString(), facts:{sk:'pc', s:1, tk:'mob', t:2, tc:1002, sc:0}, ...extra});
-test('position: with no sight lane too, the fallback gets values of its own: what it keeps of one frame the next does not change', () => {
-  const kept = [];
+test('position: with no sight lane too, the fallback gets one reused args object, every field rewritten: the values are each frames own', () => {
+  const kept = [], refs = [];
   const c = quietView({});
   c.setActive(true);
-  c.draw(silent, 1, (_c, _t, p) => kept.push(p), {pxPerCell:35, feet:18});
-  c.draw(silent, 2, (_c, _t, p) => kept.push(p), {pxPerCell:17.5, feet:40});
-  assert.notEqual(kept[0], kept[1]);
+  c.draw(silent, 1, (_c, _t, p) => { refs.push(p); kept.push({...p}); }, {pxPerCell:35, feet:18});
+  c.draw(silent, 2, (_c, _t, p) => { refs.push(p); kept.push({...p}); }, {pxPerCell:17.5, feet:40});
+  assert.equal(refs[0], refs[1]); // B3 (Legacy's one _matrix, EntityRender.js:147-151): one args object, every field rewritten per frame, so no pose of an earlier frame shows
   assert.deepEqual(kept.map(p => [p.x, p.y, p.scale, p.action]), [[0, 18, 1, 'stand'], [0, 40, .5, 'stand']]);
 });
 test('paint: with no sight lane, the fallback shows this frame\'s motion: a stand, then the swing that came after it', () => {

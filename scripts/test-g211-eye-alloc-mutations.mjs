@@ -19,7 +19,7 @@ const scene = dash + 'odin-combat-scene.mjs', damage = dash + 'odin-eye-damage.j
 const METER = '/scripts/lib/odin-eye-alloc-meter.mjs', LINT = '/scripts/lib/odin-eye-alloc-lint.mjs', RATCHET = '/scripts/lib/odin-eye-alloc-ratchet.mjs';
 const JOBS = Math.max(1, Math.min(2, Number(process.env.ODIN_ALLOC_MUTANT_JOBS ?? 2))), LIMIT_MS = Number(process.env.ODIN_ALLOC_MUTANT_TIMEOUT_MS ?? 90000);
 
-const S = { A: '^eye alloc idle open steady frame$', B: '^eye alloc at caps$', C: '^engine frame at the instance cap$', Ccue: '^engine cue frame$', D: '^beam text capture is bounded$',
+const S = { B3: '^scene sampled into one answer', A: '^eye alloc idle open steady frame$', B: '^eye alloc at caps$', C: '^engine frame at the instance cap$', Ccue: '^engine cue frame$', D: '^beam text capture is bounded$',
   E: '^damage view frame with 36 numbers$', F: '^eye and scene identity per frame$', G: '^projection per call$', H: '^cue frame bound$', I: '^closed eye does no frame work$',
   LOG: '^damage view LOG frame with 36 numbers$', B2: '^lint contract B2', J: '^meter self-test', K: '^lint self-test', L: '^lint contract', M: '^increase ledger: (?!the write flow)' }; // the write flow cases spawn their own children, which a load hook does not reach
 
@@ -53,7 +53,16 @@ const PLAN = [
   { name: 'log-takerecords-every-frame', file: damageView, via: 'both', tests: [S.LOG], edits: [['    if (wrote) containers.forEach(dropOwnWrites);', '    containers.forEach(dropOwnWrites);']] },
   { name: 'log-raf-closure', file: damageView, via: 'both', tests: [S.B2, S.L], edits: [['    requestFrame(tick);', '    requestFrame(() => tick());']] },
   { name: 'layers-fresh-object', file: app, via: 'read', tests: [S.L], edits: [['damageLayerFlags.log = !eye; damageLayerFlags.eye = eye; return damageLayerFlags;', 'return { log: !eye, eye };']] },
-  { name: 'scene-fresh-object', file: scene, via: 'both', tests: [S.F, S.L], edits: [['alpha:1-(t-h.t)/ODIN_STAGE.numberLife}))};', 'alpha:1-(t-h.t)/ODIN_STAGE.numberLife})).slice()};']] },
+  { name: 'scene-fresh-object', file: scene, via: 'both', tests: [S.B3, S.L], edits: [['o.alpha=1-(t-h.t)/ODIN_STAGE.numberLife;', 'o.alpha=1-(t-h.t)/ODIN_STAGE.numberLife;void {...o};']] },
+  // B3 (PLAN T8-T10): the scene, the hero's args and layers, the ground's view.
+  { name: 'scene-into-filter', file: scene, via: 'both', tests: [S.B3, S.L], edits: [['const hits=state.hits,list=out.hits;let n=0;', 'const hits=state.hits.filter(h => h),list=out.hits;let n=0;']] },
+  { name: 'scene-into-stand-fresh', file: scene, via: 'both', tests: [S.B3], edits: [['function standInto(stand,m) { stand.t=m?.until ?? 0; return stand; }', 'function standInto(stand,m) { return {action:\'stand\',t:m?.until ?? 0}; }']] },
+  { name: 'hero-args-fresh', file: dash + 'odin-combat-view.mjs', via: 'both', tests: [S.B3], edits: [['drawHero?.(ctx,t,heroArgs);', 'drawHero?.(ctx,t,{...heroArgs});']] },
+  { name: 'atlas-record-per-frame', file: dash + 'odin-combat-view.mjs', via: 'both', tests: [S.B3], edits: [['let record=images.get(file);', 'let record=null;']] },
+  { name: 'hero-layer-closure', file: eye, via: 'both', tests: [S.L], edits: [['for (let i = 0; i < HERO_NAMES.length; i++) {', 'for (let i = 0; i < HERO_NAMES.length; i++) { void safe(() => 0);']] },
+  { name: 'hero-layer-pairs', file: eye, via: 'both', tests: [S.L], edits: [['const name = HERO_NAMES[i], key = HERO_KEYS[i];', 'const [name, key] = [HERO_NAMES[i], HERO_KEYS[i]];']] },
+  { name: 'ground-view-fresh', file: eye, via: 'both', tests: [S.L], edits: [['return ground.draw(ctx, groundView); }', 'return ground.draw(ctx, { ...groundView }); }']] },
+  { name: 'anchor-fresh-per-layer', file: app, via: 'read', tests: [S.L], edits: [['  else { out.x = 0; out.y = 0; }\n  return out;\n}\n\nfunction paintShowcaseLayer', '  else { out.x = 0; out.y = 0; }\n  void { ...out };\n  return out;\n}\n\nfunction paintShowcaseLayer']] },
   { name: 'engine-anchor-per-instance', file: engine, via: 'both', tests: [S.C, S.Ccue], edits: [['if (held && heldToken && held.map === heldToken.map) {', 'if (false) {']] },
   { name: 'engine-update-filter', file: engine, via: 'both', tests: [S.C, S.L], edits: [['      let kept = 0;\n      const gen = generation, listed = active.length;', '      let kept = 0; void active.filter((i) => i);\n      const gen = generation, listed = active.length;']] },
   { name: 'engine-boxed-helper', file: engine, via: 'both', tests: [S.L], edits: [['const d = instance.d, s = instance.sprite, p = clamp((t - instance.start) / (instance.end - instance.start));', 'const d = instance.d, s = instance.sprite, p = clamp((t - instance.start) / (instance.end - instance.start)); void mix(0, 1, p, false);']] },
@@ -202,7 +211,7 @@ void test('alloc gate: PLAN 5.5 product mutants die from their intended case', {
   for (const [key, control] of controls) assert.ok(control.status === 0 && !control.timedOut, `the unmutated cases must pass: ${key}\n${control.output}`);
   const bad = rows.filter(row => !row.verdict.startsWith('KILLED')).map(row => `${row.verdict} ${row.mutation.name}`);
   assert.deepEqual(bad, [], 'every PLAN mutant is killed');
-  assert.equal(rows.length, 30);
+  assert.equal(rows.length, 38);
 });
 
 for (const [label, file, tests] of [['meter', METER, [S.J, S.A, S.Ccue]], ['lint', LINT, [S.K, S.L]], ['ratchet', RATCHET, [S.M]]]) {
