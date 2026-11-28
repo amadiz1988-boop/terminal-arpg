@@ -3,15 +3,6 @@
   "cache": "public-immutable",
   "assets": [
     {
-      "file": "assets/idle-splash/splash.ec5c19095b01ce15.mp3",
-      "service": "idle-splash",
-      "sha256": "ec5c19095b01ce159c6ce8e74c2346e64af49a9119bf9e6c574375eabce50779",
-      "bytes": 52287,
-      "type": "audio/mpeg",
-      "cache": "public-immutable",
-      "hashed": true
-    },
-    {
       "file": "assets/ui-themes/card-alchemist/wuteng-bgm.de88b1122115df44.mp3",
       "service": "card-alchemist",
       "sha256": "de88b1122115df445bed91a5f7fbef8c3e9ff8ad4ccf34cc5c8c31e1aa41d172",
@@ -71,6 +62,15 @@
       "sha256": "038c953dcdd69bfc4b7ac68b81264e8cdd1a03a284c18cb464013f4090e56718",
       "bytes": 262434,
       "type": "image/jpeg",
+      "cache": "public-immutable",
+      "hashed": true
+    },
+    {
+      "file": "assets/ui-themes/idle-splash/splash.ec5c19095b01ce15.mp3",
+      "service": "idle-splash",
+      "sha256": "ec5c19095b01ce159c6ce8e74c2346e64af49a9119bf9e6c574375eabce50779",
+      "bytes": 52287,
+      "type": "audio/mpeg",
       "cache": "public-immutable",
       "hashed": true
     },
