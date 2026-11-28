@@ -397,7 +397,7 @@
           const choice = d.rand ? Math.round(range(d.rand)) : null;
           const start = startTick + num(d.timeBetweenDupli, 200) * n + num(d.delayStart);
           const hardEnd = bounded ? until : loops ? Infinity : startTick + LIMIT.lifetime;
-          const duration = d.type !== 'STR' && d.duration > 0 ? d.duration : bounded ? until - start : LIMIT.lifetime;
+          const duration = d.type !== 'STR' && d.duration > 0 ? (d.durationRand ? range(d.durationRand, true) : d.duration) : bounded ? until - start : LIMIT.lifetime;
           const end = Math.min(hardEnd, start + duration);
           // RBL EffectManager.js:725-742 plays the sound before the type switch at :791: a row this API cannot draw, or whose life is already over, still sounds.
           if (!drawn || start >= end || now() > (loops ? hardEnd : end)) {
@@ -497,15 +497,16 @@
     function onCue(cue) {
       const f = cue?.facts;
       if (cue?.kind === 'motion') playSkillPacket(cue);
-      if (!enabled() || cue.kind !== 'hit' || !f || !(cue.damage > 0)) return;
-      if (f.skl > 0) { playSkillHit(cue, f); return; }
-      if (f.tk !== 'mob') return;
+      if (!enabled() || cue.kind !== 'hit' || !f) return;
+      if (f.skl > 0) { if (cue.damage > 0) playSkillHit(cue, f); return; }
+      // Damage.js:339-398 anchors a miss on the attacker (Entity.js:705); HIT2 is spammed before its zero-damage return (Damage.js:421), HIT1 only for damage > 0 (Entity.js:719-731).
+      if ((cue.damage > 0 ? f.tk : cue.entity === f.s ? f.sk : f.tk) !== 'mob') return;
       const start = Number.isFinite(cue.t) ? cue.t : now(), related = f.s === selfId() || f.t === selfId();
       // Event ids come from combat-timeline; no wall-clock or packet-arrival approximation.
       if (cue.eventId === undefined || cue.eventId === null) return;
       // F11 and F12 of one hit share one world position, so they are one anchor.
       let origin;
-      if (remember(events, cue.eventId, 0, 0, 0, 0)) spawn(0, cue.entity, start, related, origin = project(cue.entity, ZERO));
+      if (cue.damage > 0 && remember(events, cue.eventId, 0, 0, 0, 0)) spawn(0, cue.entity, start, related, origin = project(cue.entity, ZERO));
       if ((f.ty === 10 || f.ty === 13) && remember(hits, cue.eventId, 3, cue.segment, cue.hand, start)) {
         spawn(1, cue.entity, start, related, origin === undefined ? project(cue.entity, ZERO) : origin);
       }
