@@ -87,7 +87,7 @@ export function expandAttackAct(facts, { lastAttackSpeed = 0, profile = null } =
     animSpeed = base / attackMotion; // Entity.js:642
     if (profile?.bow) { // Entity.js:645-647 arrow flight
       delayTime = (attackMotion + 8 / motionSpeed) * motionSpeed * 24.0;
-      attackMT += delayTime;
+      attackMT = delayTime; // Entity.js:658-671 bowAttackTiming: the release + 8-frame flight REPLACES attackMT (ArrowFlight.js:63-65)
     }
   }
   const count = f.div > 0 ? f.div : 1;

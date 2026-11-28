@@ -47,8 +47,8 @@ function rblSegments(f, last, profile) {
   }
   const speed = Math.min(f.amo > 0 ? f.amo : last || RBL.AVG_ATTACK, RBL.MAX_ATTACK); // Entity.js:609-613
   const motion = profile?.attackMotion ?? RBL.MOTION;
-  // Entity.js:645-647: a bow adds the arrow flight to every impact.
-  const mt = profile?.bow ? speed + (motion + 8 / (speed / RBL.AVG_ATTACK)) * (speed / RBL.AVG_ATTACK) * 24 : speed;
+  // Entity.js:658-671 bowAttackTiming: a bow's impact is release + 8 flight frames, replacing attackMT.
+  const mt = profile?.bow ? (motion + 8 / (speed / RBL.AVG_ATTACK)) * (speed / RBL.AVG_ATTACK) * 24 : speed;
   const on = f.dmg ? f.t : f.s; // Entity.js:705
   const L = f.dmg2;
   let shape = []; // [ms after mt, damage, hand]
@@ -217,10 +217,10 @@ test('C1 thief dagger, body + head + weapon layers: each ACT frame sound at T0 +
     [480, 'hit', 77], [560, 'sound', 'body_7.wav'], [580, 'sound', 'poring_damage.wav'], [680, 'sound', 'poring_damage2.wav']]);
 });
 
-test('C1b bow adds the arrow flight to the impact (RBL Entity.js:645-647)', () => {
+test('C1b bow impact is release + 8 frames, replacing attackMT (RBL Entity.js:658-671)', () => {
   const at = A + 1000;
   const { got } = check([opening(), send(at + 60, [act(at, { amo: 600, dmg: 40 })])], { profile: () => ({ bow: true }) });
-  assert.equal(got.sound[0][0] - got.picture[0][0], 992);
+  assert.equal(got.sound[0][0] - got.picture[0][0], 392); // 6*(600/432)*24 + 8*24; was 600 + 392 (flight added on the speed)
 });
 
 test('C2 double attack: two numbers 50 and 50 at T0+amo and +200, one LOG row 50*2', () => {
