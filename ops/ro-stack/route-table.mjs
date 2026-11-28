@@ -1,6 +1,6 @@
 // Runtime non-command register and the legacy static-scan projection. Sources are pinned to G0 base 39efee1e9.
 const route = (key, why, extra = {}) => Object.freeze({ key, why, ...extra });
-const DEBT = { queues: true, owner: 'W-GATE', until: '2026-11-17' }; // D64: follows W-GATE by followsExtension (the row appears when the gate does)
+const DEBT = { queues: true, owner: 'W-GATE', until: '2027-01-31' }; // D64: follows W-GATE by followsExtension (the row appears when the gate does)
 export const NOT_COMMAND_ROUTES = Object.freeze([
   route('POST /api/admin/local-player-sessions', 'local admin login: opens a loopback-only player session; changes no game state'),
   route('POST /api/admin/support-sessions', 'admin surface: opens a support session; changes no game state'),

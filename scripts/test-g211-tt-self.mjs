@@ -197,7 +197,7 @@ test('C4: UNCERTAIN / PROGRESS sets agree across Native copy and the two Web cop
 // ---------- table: completeness, legacy evidence, ratchet, pins ----------
 const rules = { packageDue: PACKAGE_DUE, reasonOwner: REASON_OWNER };
 const ctx = { cells: new Set(['inv', 'weight', 'skills']), owners: new Set(['J1', 'RETIRE']), today: '2026-10-20', rules };
-const LEGACY = { ...ROW, id: 'sample.legacy', status: 'legacy', until: '2026-11-17', legacy: ['not-gated', 'no-native-result'] };
+const LEGACY = { ...ROW, id: 'sample.legacy', status: 'legacy', until: '2027-01-31', legacy: ['not-gated', 'no-native-result'] };
 const { status: _s, ...wiredRest } = ROW;
 test('ROW_INCOMPLETE: a missing field, a missing example, an unknown owner or cell, a wired row with a legacy list', () => {
   assert.deepEqual(checkRowComplete(ROW, EXAMPLES, ctx), []);
@@ -245,15 +245,15 @@ test('RATCHET_WIRED_IN_ALLOWLIST: a wired row cannot still wait for Native', () 
 const registers = (over = {}) => ({ fields: [{ scope: 'notify-fields', status: 'legacy', until: '2026-11-13', legacy: ['app-not-applying'] }],
   codes: [{ scope: 'c1-text', status: 'legacy', until: '2026-11-10', legacy: ['no-reason-text'] }], pending: [{ file: 'notify-fields.json', until: '2026-10-30' }],
   serverOnly: ['claim_agent'], queued: [], ...over });
-const BASE = snapshotOf([LEGACY, { ...LEGACY, id: 'sample.two', until: '2026-11-17' }, ROW], registers());
+const BASE = snapshotOf([LEGACY, { ...LEGACY, id: 'sample.two', until: '2027-01-31' }, ROW], registers());
 const keepWith = (rows, regs = registers()) => snapshotOf(rows, regs);
 test('RATCHET: legacy count only goes down, deadlines only earlier, reasons only fewer, never wired->legacy, new rows wired', () => {
   const today = '2026-10-20';
   assert.deepEqual(checkRatchet({ current: BASE, base: BASE, today }), []);
   const prefix = (current, text) => assert.ok(checkRatchet({ current, base: BASE, today }).some(line => line.startsWith(text)), text);
   prefix(keepWith([LEGACY, { ...LEGACY, id: 'sample.two' }, ROW, { ...LEGACY, id: 'sample.three' }]), 'RATCHET_NEW_LEGACY:');
-  prefix(keepWith([{ ...ROW, status: 'legacy', until: '2026-11-17', legacy: ['not-gated'] }, LEGACY, { ...LEGACY, id: 'sample.two' }].filter(Boolean)), 'RATCHET_DOWNGRADE:');
-  prefix(keepWith([{ ...LEGACY, until: '2026-11-18' }, { ...LEGACY, id: 'sample.two' }, ROW]), 'RATCHET_UNTIL_LATER:');
+  prefix(keepWith([{ ...ROW, status: 'legacy', until: '2027-01-31', legacy: ['not-gated'] }, LEGACY, { ...LEGACY, id: 'sample.two' }].filter(Boolean)), 'RATCHET_DOWNGRADE:');
+  prefix(keepWith([{ ...LEGACY, until: '2027-02-01' }, { ...LEGACY, id: 'sample.two' }, ROW]), 'RATCHET_UNTIL_LATER:');
   prefix(keepWith([{ ...LEGACY, legacy: ['not-gated', 'no-native-result', 'reads-world'] }, { ...LEGACY, id: 'sample.two' }, ROW]), 'RATCHET_REASON_ADDED:');
   prefix(keepWith([LEGACY, ROW]), 'ROW_DELETED_LIVE:');
   prefix(keepWith([LEGACY, { ...LEGACY, id: 'sample.two' }, ROW], registers({ fields: [{ scope: 'notify-fields', status: 'legacy', until: '2026-11-14', legacy: ['app-not-applying'] }] })), 'RATCHET_UNTIL_LATER:');
@@ -458,9 +458,9 @@ test('ROW_FILMFOLLOW: filmFollow is phase or null; only a native travel-film row
 
 // ---------- ratchet: package due dates ----------
 const DUE = date => ({ due: date });
-const PACKS = { J1: DUE('2026-11-17'), 'W-GATE': DUE('2026-11-06'), 'N-RESULT': DUE('2026-11-02'), RETIRE: DUE('2026-11-03') };
+const PACKS = { J1: DUE('2027-01-31'), 'W-GATE': DUE('2026-11-06'), 'N-RESULT': DUE('2026-11-02'), RETIRE: DUE('2026-11-03') };
 const withPacks = (rows, packs = PACKS) => snapshotOf(rows, registers(), { packageDue: packs, reasonOwner: REASON_OWNER });
-const PROW = { ...LEGACY, id: 'sample.p1', owner: 'J1', legacy: ['not-gated'], until: '2026-11-17' };
+const PROW = { ...LEGACY, id: 'sample.p1', owner: 'J1', legacy: ['not-gated'], until: '2027-01-31' };
 const WROW = { ...LEGACY, id: 'sample.p2', owner: 'W-GATE', legacy: ['not-gated'], until: '2026-11-06' };
 test('RATCHET_DUE_LATER: a package date only moves earlier; one extension per package, with a decision card; rows follow only a legal extension', () => {
   const today = '2026-10-20';
@@ -476,13 +476,21 @@ test('RATCHET_DUE_LATER: a package date only moves earlier; one extension per pa
   assert.deepEqual(checkRatchet({ current: withPacks([PROW, { ...WROW, until: '2026-11-09' }], extended), base, today }), []);
   const tooFar = checkRatchet({ current: withPacks([PROW, { ...WROW, until: '2026-11-12' }], extended), base, today });
   assert.ok(tooFar.some(line => line.startsWith('RATCHET_UNTIL_LATER:sample.p2')), tooFar.join('|'));
-  const stranger = checkRatchet({ current: withPacks([{ ...PROW, until: '2026-11-18' }, { ...WROW, until: '2026-11-09' }], extended), base, today });
+  const stranger = checkRatchet({ current: withPacks([{ ...PROW, until: '2027-02-01' }, { ...WROW, until: '2026-11-09' }], extended), base, today });
   assert.ok(stranger.some(line => line.startsWith('RATCHET_UNTIL_LATER:sample.p1')), 'a row whose packs did not move cannot move');
   // the second extension of the same pack
   const base2 = withPacks([PROW, { ...WROW, until: '2026-11-09' }], extended);
   const twice = checkRatchet({ current: withPacks([PROW, { ...WROW, until: '2026-11-12' }], { ...PACKS, 'W-GATE': { due: '2026-11-12', extendedBy: 'D-18' } }), base: base2, today });
   assert.ok(twice.some(line => line.startsWith('RATCHET_DUE_EXTENDED_TWICE:W-GATE')), twice.join('|'));
   assert.deepEqual(checkRatchet({ current: base2, base: base2, today }), [], 'the extended state itself is stable');
+  // 11/28 control lean: the one card that may move an already extended pack, to 2027-01-31 at most; the rows that wait for it follow
+  const CARD = '11/28 中控 lean';
+  const ctlPacks = { ...PACKS, 'W-GATE': { due: '2027-01-31', extendedBy: CARD } };
+  assert.deepEqual(checkRatchet({ current: withPacks([PROW, { ...WROW, until: '2027-01-31' }], ctlPacks), base: base2, today }), [], 'control extension of an already extended pack is legal');
+  const ctlLate = checkRatchet({ current: withPacks([PROW, { ...WROW, until: '2027-02-01' }], { ...PACKS, 'W-GATE': { due: '2027-02-01', extendedBy: CARD } }), base: base2, today });
+  assert.ok(ctlLate.some(line => line.startsWith('RATCHET_DUE_EXTENDED_TWICE:W-GATE')), 'past 2027-01-31 the control card does not apply');
+  const ctlTwice = checkRatchet({ current: withPacks([PROW, { ...WROW, until: '2027-01-31' }], ctlPacks), base: withPacks([PROW, { ...WROW, until: '2027-01-31' }], ctlPacks), today });
+  assert.deepEqual(ctlTwice, [], 'the extended state itself is stable');
   // a base without package data (the initial pin) is not a comparison
   assert.deepEqual(checkRatchet({ current: base, base: { ...base, packages: undefined }, today }), []);
 });

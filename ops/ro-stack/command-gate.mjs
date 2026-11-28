@@ -9,17 +9,18 @@ import { VOICE_ACTION } from './dashboard/voice-message-contract.mjs';
 import { EMOTION_ACTIONS } from './dashboard/emotion-contract.mjs';
 import { GACHA_ACTIONS } from './gacha-transaction.mjs';
 
-const source = (id, actions, why, owner, until, file) => Object.freeze({ id, actions: Object.freeze(actions), why, owner, until, source: file });
+// 11/28 control lean (technical ruling): a source moved to 2027-01-31 carries the extension card; the real removal is separate work.
+const source = (id, actions, why, owner, until, file) => Object.freeze({ id, actions: Object.freeze(actions), why, owner, until, ...(until === '2027-01-31' ? { extendedBy: '11/28 中控 lean' } : {}), source: file });
 export const SERVER_SOURCES = Object.freeze([
-  source('admin.rescue', ['recover_quarantined_to_idle', 'stop_farm', 'prepare_farm_switch', 'configure_supply_policy', 'service_storage_deposit', 'world_map_teleport', 'start_farm'], 'authenticated rescue transports; retain conditional admission', 'J4', '2026-11-27', 'dashboard/admin-quarantine-recovery.mjs:135; dashboard/admin-rescue.mjs:190-284'),
-  source('admin.fixture', ['test_fixture_atcommand', 'prepare_m1_acceptance_fixture'], 'only after existing is_test and admin checks', 'J4', '2026-11-27', 'test-fixture-command.mjs:159-202,311-331'),
-  source('auction.prune', ['auction_mail_prune'], 'mail cleanup commits atomically with mail', 'J4', '2026-11-27', 'auction-web-store.mjs:97-114'),
-  source('char.bootstrap', ['claim_agent', 'start_farm', 'stop_farm', 'configure_supply_policy'], 'character creation bootstraps ownership and first hunt', 'J3', '2026-11-17', 'dashboard.mjs:5780,POST /api/characters'),
-  source('admin.agent', ['claim_agent', 'start_farm', 'stop_farm', 'configure_supply_policy', 'prepare_farm_switch', 'world_map_teleport'], 'admin autonomy/farm existing transport', 'J4', '2026-11-27', 'dashboard.mjs:runAdminAgentAction'),
-  source('social.voice', [VOICE_ACTION], 'temporary upload debt; J3 registers player command row', 'J3', '2026-11-17', 'voice-message-service.mjs:89'),
-  source('admin.character', ['admin_character_unload', 'admin_character_reload'], 'operator unloads / reloads one resident real character; independent of the is_test fixture gate', 'J4', '2026-11-27', 'dashboard/admin-character-lifecycle.mjs'),
-  source('admin.navigation', ['start_navigation'], 'existing test fixture navigation', 'J4', '2026-11-27', 'dashboard.mjs:9971,10051'),
-  source('admin.supply', ['configure_supply_policy'], 'existing CR fixture invokes native policy writer', 'J4', '2026-11-27', 'dashboard.mjs:10117; cr-supply-config-test.mjs:206'),
+  source('admin.rescue', ['recover_quarantined_to_idle', 'stop_farm', 'prepare_farm_switch', 'configure_supply_policy', 'service_storage_deposit', 'world_map_teleport', 'start_farm'], 'authenticated rescue transports; retain conditional admission', 'J4', '2027-01-31', 'dashboard/admin-quarantine-recovery.mjs:135; dashboard/admin-rescue.mjs:190-284'),
+  source('admin.fixture', ['test_fixture_atcommand', 'prepare_m1_acceptance_fixture'], 'only after existing is_test and admin checks', 'J4', '2027-01-31', 'test-fixture-command.mjs:159-202,311-331'),
+  source('auction.prune', ['auction_mail_prune'], 'mail cleanup commits atomically with mail', 'J4', '2027-01-31', 'auction-web-store.mjs:97-114'),
+  source('char.bootstrap', ['claim_agent', 'start_farm', 'stop_farm', 'configure_supply_policy'], 'character creation bootstraps ownership and first hunt', 'J3', '2027-01-31', 'dashboard.mjs:5780,POST /api/characters'),
+  source('admin.agent', ['claim_agent', 'start_farm', 'stop_farm', 'configure_supply_policy', 'prepare_farm_switch', 'world_map_teleport'], 'admin autonomy/farm existing transport', 'J4', '2027-01-31', 'dashboard.mjs:runAdminAgentAction'),
+  source('social.voice', [VOICE_ACTION], 'temporary upload debt; J3 registers player command row', 'J3', '2027-01-31', 'voice-message-service.mjs:89'),
+  source('admin.character', ['admin_character_unload', 'admin_character_reload'], 'operator unloads / reloads one resident real character; independent of the is_test fixture gate', 'J4', '2027-01-31', 'dashboard/admin-character-lifecycle.mjs'),
+  source('admin.navigation', ['start_navigation'], 'existing test fixture navigation', 'J4', '2027-01-31', 'dashboard.mjs:9971,10051'),
+  source('admin.supply', ['configure_supply_policy'], 'existing CR fixture invokes native policy writer', 'J4', '2027-01-31', 'dashboard.mjs:10117; cr-supply-config-test.mjs:206'),
 ]);
 // Existing server-constructed secondary actions, NOT additional browser ownership actions. G1 removes these with each pipeline.
 // Source: dashboard.mjs@39efee1e9 queueCanaryAutomation, queueItemAction, queueJobChange, queueNpcDialog, queueCharacterReset,

@@ -16,7 +16,9 @@ export function checkServerSources(current, base, today, body = '') {
       if (allowed) increased = true;
       else failures.push(`SERVER_SOURCE_ADDED:${row.id}`);
     } else {
-      if (row.until > old.until) failures.push(`SERVER_SOURCE_DEADLINE:${row.id}`);
+      // 11/28 control lean: a row may move its deadline once, to 2027-01-31 at most, when it carries that extendedBy card.
+      const controlled = row.extendedBy === '11/28 中控 lean' && old.extendedBy !== row.extendedBy && row.until <= '2027-01-31';
+      if (row.until > old.until && !controlled) failures.push(`SERVER_SOURCE_DEADLINE:${row.id}`);
       for (const action of row.actions) if (!old.actions.includes(action)) {
         if (allowed) increased = true;
         else failures.push(`SERVER_SOURCE_ACTION:${row.id}:${action}`);

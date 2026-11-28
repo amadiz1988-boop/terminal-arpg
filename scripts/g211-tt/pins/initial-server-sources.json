@@ -12,7 +12,7 @@
     ],
     "why": "authenticated rescue transports; retain conditional admission",
     "owner": "J4",
-    "until": "2026-11-27",
+    "until": "2027-01-31",
     "source": "dashboard/admin-quarantine-recovery.mjs:135; dashboard/admin-rescue.mjs:190-284"
   },
   {
@@ -23,7 +23,7 @@
     ],
     "why": "only after existing is_test and admin checks",
     "owner": "J4",
-    "until": "2026-11-27",
+    "until": "2027-01-31",
     "source": "test-fixture-command.mjs:159-202,311-331"
   },
   {
@@ -33,7 +33,7 @@
     ],
     "why": "mail cleanup commits atomically with mail",
     "owner": "J4",
-    "until": "2026-11-27",
+    "until": "2027-01-31",
     "source": "auction-web-store.mjs:97-114"
   },
   {
@@ -46,7 +46,7 @@
     ],
     "why": "character creation bootstraps ownership and first hunt",
     "owner": "J3",
-    "until": "2026-11-17",
+    "until": "2027-01-31",
     "source": "dashboard.mjs:5780,POST /api/characters"
   },
   {
@@ -61,7 +61,7 @@
     ],
     "why": "admin autonomy/farm existing transport",
     "owner": "J4",
-    "until": "2026-11-27",
+    "until": "2027-01-31",
     "source": "dashboard.mjs:runAdminAgentAction"
   },
   {
@@ -71,7 +71,7 @@
     ],
     "why": "temporary upload debt; J3 registers player command row",
     "owner": "J3",
-    "until": "2026-11-17",
+    "until": "2027-01-31",
     "source": "voice-message-service.mjs:89"
   },
   {
@@ -81,7 +81,7 @@
     ],
     "why": "existing test fixture navigation",
     "owner": "J4",
-    "until": "2026-11-27",
+    "until": "2027-01-31",
     "source": "dashboard.mjs:9971,10051"
   },
   {
@@ -91,7 +91,7 @@
     ],
     "why": "existing CR fixture invokes native policy writer",
     "owner": "J4",
-    "until": "2026-11-27",
+    "until": "2027-01-31",
     "source": "dashboard.mjs:10117; cr-supply-config-test.mjs:206"
   }
 ]
