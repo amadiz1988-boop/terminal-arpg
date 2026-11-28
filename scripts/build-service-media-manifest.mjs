@@ -19,7 +19,7 @@ const TYPES = {mp4: 'video/mp4', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'i
 
 // Product path, service, and where the private bytes live. source is relative to --root.
 const SOURCES = [
-  ['assets/idle-splash/splash.ec5c19095b01ce15.mp3', 'idle-splash', 'idle-splash/splash.mp3'],
+  ['assets/ui-themes/idle-splash/splash.ec5c19095b01ce15.mp3', 'idle-splash', 'idle-splash/splash.mp3'],
   ['assets/ui-themes/rainbow-bridge/heim-musk-dall-idle.49fd488c8954.webp', 'heimdall', 'ELON/heim-musk-dall-idle.49fd488c8954.webp'],
   ['assets/ui-themes/rainbow-bridge/heim-musk-dall-transfer-backdrop.08417e985387.webp', 'heimdall', 'ELON/heim-musk-dall-transfer-backdrop.08417e985387.webp'],
   ['assets/ui-themes/rainbow-bridge/heim-musk-dall-transfer-backdrop-closeup.6eca6b994400.webp', 'heimdall', 'ELON/heim-musk-dall-transfer-backdrop-closeup.6eca6b994400.webp'],
