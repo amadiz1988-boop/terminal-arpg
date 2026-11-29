@@ -11,6 +11,7 @@ import { rblKey } from '../../ops/ro-stack/dashboard/rbl-client-static.mjs';
 import MonsterTable from '../../ops/ro-stack/dashboard/vendor/rbl/DB/Monsters/MonsterTable.js';
 import ClassTable from '../../ops/ro-stack/dashboard/vendor/rbl/DB/Jobs/JobNameTable.js';
 import JobHitSoundTable from '../../ops/ro-stack/dashboard/vendor/rbl/DB/Jobs/JobHitSoundTable.js';
+import WeaponHitSoundTable from '../../ops/ro-stack/dashboard/vendor/rbl/DB/Items/WeaponHitSoundTable.js';
 
 // Where the scope comes from (11/29 work order: every map a player can go to, not a hand list). The maps are the world-map projection's rows
 // (farm rows + towns, buildPlayerWorldMapProjection; the map-cell pack records them, scripts/gen-odin-map-cells.mjs selectMaps); the monsters
@@ -94,7 +95,10 @@ export function bodyPath(id, sex) {
 // DB.getJobHitSound (DBManager.js:2666-2671): the wavs a job's body sounds when hit.
 export const jobHitSounds = job => JobHitSoundTable[job] || JobHitSoundTable[0];
 
-// The monsters' and jobs' sprites (.spr + .act, Legacy's Entity.set loads both) and each job's hit sounds: { found, absent } against the client.
+// DB.getWeaponHitSound (DBManager.js:2648-2658): the wav a weapon type sounds when it lands; every type's, any job can hold any weapon.
+export const weaponHitSounds = () => [...new Set(Object.values(WeaponHitSoundTable).flat())];
+
+// The monsters' and jobs' sprites (.spr + .act, Legacy's Entity.set loads both), each job's hit sounds and the weapons' hit sounds: { found, absent } against the client.
 export function actorNames({ mobs, jobs, manifest }) {
   const names = new Set();
   const sprite = path => { names.add(rblKey(`${path}.spr`)); names.add(rblKey(`${path}.act`)); };
@@ -103,6 +107,7 @@ export function actorNames({ mobs, jobs, manifest }) {
     for (const sex of [0, 1]) sprite(bodyPath(job, sex));
     for (const wav of jobHitSounds(job)) names.add(rblKey(`data/wav/${wav}`));
   }
+  for (const wav of weaponHitSounds()) names.add(rblKey(`data/wav/${wav}`));
   const found = [...names].filter(key => manifest.rows.has(key)).sort(order);
   return { found, absent: [...names].filter(key => !manifest.rows.has(key)).sort(order) };
 }
