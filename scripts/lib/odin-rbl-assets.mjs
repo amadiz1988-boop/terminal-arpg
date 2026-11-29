@@ -45,10 +45,11 @@ export const clientFile = (clientRoot, row) => join(clientRoot, 'extract', 'raw'
 
 // The record: every selected name with its client row, and the tree's own digest (sorted key<TAB>sha lines), so a deploy can check the tree.
 // sounds (scripts/lib/odin-rbl-sounds.mjs): the wavs the selected ACTs and RSWs refer to; the ones the client holds join the tree, the rest are listed.
-export function buildRecord({ selection, manifest, sounds = { found: [], absent: [] } }) {
+// towns (scripts/lib/odin-rbl-closure.mjs): the maps' ground, models and textures their own RSW/GND/RSM name; the ones the client holds join the tree.
+export function buildRecord({ selection, manifest, sounds = { found: [], absent: [] }, towns = { maps: [], found: [], absent: [] } }) {
   const files = [], missing = [];
   const requested = new Set(selection.requested);
-  for (const key of [...new Set([...requested, ...sounds.found])].sort()) {
+  for (const key of [...new Set([...requested, ...towns.found, ...sounds.found])].sort()) {
     const row = manifest.rows.get(key);
     if (!row) { missing.push(key); continue; }
     files.push({ key, path: row.path, source: row.source, bytes: row.size, sha256: row.sha256 });
@@ -60,7 +61,8 @@ export function buildRecord({ selection, manifest, sounds = { found: [], absent:
     scope: selection.scope,
     client: { manifestSha256: manifest.sha256, manifestRows: manifest.count },
     selectionSha256: sha256(Buffer.from(JSON.stringify(selection))),
-    sounds: { fromTables: sounds.found.filter(key => !requested.has(key)), absent: sounds.absent },
+    towns: { maps: towns.maps, fromClosure: towns.found.filter(key => !requested.has(key)), absent: towns.absent },
+    sounds: { fromTables: sounds.found.filter(key => !requested.has(key) && !towns.found.includes(key)), absent: sounds.absent },
     runtimeDir: RUNTIME_DIR,
     treeSha256: treeDigest(files),
     fileCount: files.length,
@@ -89,9 +91,10 @@ export function verifyRecord(record) {
   for (const file of record.files) {
     if (file.key !== rblKey(file.key)) problems.push(`not a Legacy key: ${file.key}`);
     if (!/^[0-9a-f]{64}$/.test(file.sha256)) problems.push(`bad sha: ${file.key}`);
-    if (/^data\/model\//.test(file.key)) problems.push(`a model is in the tree (11/04: no models): ${file.key}`);
+    // 11/04 had no models (the eye drew none); the towns' buildings are models, so a model is allowed only as a town map's own reference.
+    if (/^data\/model\//.test(file.key) && !record.towns?.fromClosure.includes(file.key)) problems.push(`a model that no town map refers to is in the tree: ${file.key}`);
   }
   if (record.treeSha256 !== treeDigest(record.files)) problems.push('treeSha256 does not match the files');
-  for (const map of record.scope.maps) for (const ext of ['rsw', 'gnd', 'gat']) if (!keys.includes(`data/${map}.${ext}`)) problems.push(`${map}.${ext} missing`);
+  for (const map of [...record.scope.maps, ...(record.towns?.maps ?? [])]) for (const ext of ['rsw', 'gnd', 'gat']) if (!keys.includes(`data/${map}.${ext}`)) problems.push(`${map}.${ext} missing`);
   return problems;
 }

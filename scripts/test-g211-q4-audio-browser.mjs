@@ -146,7 +146,8 @@ page('Q4 map music: each map plays its track of the client table, the same file 
   const steps = [
     ['prontera', '/ro/client/bgm/08-prontera.mp3', 1, '08.mp3'],
     ['prt_in', '/ro/client/bgm/08-prontera.mp3', 0, 'the same file: no reload (BGM.js:99)'],
-    ['alberta', '/ro/client/bgm/01-title.mp3', 1, '15.mp3 has no file in the asset record: 01'],
+    ['alberta', '/ro/client/bgm/15.mp3', 1, '15.mp3 is in the town-music record (odin-audio-bgm-v1)'],
+    ['1@xm_d', '/ro/client/bgm/01-title.mp3', 1, '997.mp3 has no file in any asset record: 01'],
     ['geffen', '/ro/client/bgm/13.mp3', 1, '13.mp3'],
     ['g8l_hub', '/ro/client/bgm/01-title.mp3', 1, 'no row in the client table: 01 (MapRenderer.js:607)'],
     ['payon', '/ro/client/bgm/14.mp3', 1, '14.mp3'],
@@ -159,7 +160,7 @@ page('Q4 map music: each map plays its track of the client table, the same file 
     assert.deepEqual([now.src, now.loads - loads, now.loop], [src, reload, true], `${map}: ${why}`);
     loads = now.loads;
   }
-  assert.equal(product.tracks['alberta.rsw'], '15.mp3'); assert.ok(product.missing.includes('15.mp3'));
+  assert.equal(product.tracks['1@xm_d.rsw'], '997.mp3'); assert.ok(product.missing.includes('997.mp3')); assert.equal(product.files['15.mp3'], '15.mp3');
   assert.equal(await s.evaluate(() => document.querySelector('#bgm').onended), null, 'no playlist advances the track');
 });
 page('Q4 map music: the same map again leaves a playing track alone and resumes a paused one; a travel film holds the music', {}, async s => {

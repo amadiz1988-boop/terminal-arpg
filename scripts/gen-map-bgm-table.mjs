@@ -6,7 +6,7 @@
 //                                                                              file list and missing list are verified
 //   node scripts/gen-map-bgm-table.mjs --write --source <mp3nametable.txt>     regenerate
 // The source is the authorized client's file (data.grf, not in Git); its bytes are pinned below. Which BGM files exist comes
-// from the private asset record in Git; a track the record does not have is listed in `missing`, never looked for elsewhere.
+// from the private asset records in Git (the first release's and the town-music one); a track the record does not have is listed in `missing`, never looked for elsewhere.
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -76,6 +76,17 @@ export function recordedBgmFiles(record) {
   return Object.fromEntries(Object.entries(files).sort(([a], [b]) => parseInt(a, 10) - parseInt(b, 10)));
 }
 
+// The tracks the town-music record adds (scripts/generate-odin-audio-bgm.mjs): `NN.mp3` under the same /ro/client/bgm/. A track both records hold stops the run.
+export const ADDED_RECORD_PATH = 'docs/project-control/odin-audio-bgm-v1-private-assets.json';
+export function withAddedBgm(files, added) {
+  const merged = { ...files };
+  for (const file of added.files) {
+    if (!/^\d+\.mp3$/.test(file.path) || Object.hasOwn(merged, file.path)) throw new Error(`BGM record: bad or doubled track ${file.path}`);
+    merged[file.path] = file.path;
+  }
+  return Object.fromEntries(Object.entries(merged).sort(([a], [b]) => parseInt(a, 10) - parseInt(b, 10)));
+}
+
 export function missingTracks(tracks, files) {
   const named = new Set(Object.values(tracks).filter(Boolean));
   return [...named].filter(track => !Object.hasOwn(files, track)).sort((a, b) => parseInt(a, 10) - parseInt(b, 10) || (a < b ? -1 : 1));
@@ -125,7 +136,7 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 export function generate({ mode = '--check', repository = repo, source = null, pin = SOURCE.sha256 } = {}) {
   if (!['--write', '--check'].includes(mode)) throw new Error('Expected --write or --check');
   const record = JSON.parse(readFileSync(join(repository, RECORD_PATH), 'utf8'));
-  const files = recordedBgmFiles(record), output = join(repository, OUTPUT_PATH);
+  const files = withAddedBgm(recordedBgmFiles(record), JSON.parse(readFileSync(join(repository, ADDED_RECORD_PATH), 'utf8'))), output = join(repository, OUTPUT_PATH);
   const stale = why => new Error(`map-bgm.generated.js ${why}; run node scripts/gen-map-bgm-table.mjs --write --source <mp3nametable.txt>`);
   if (!source) {
     if (mode === '--write') throw new Error('--write needs --source <the client data/mp3nametable.txt>');

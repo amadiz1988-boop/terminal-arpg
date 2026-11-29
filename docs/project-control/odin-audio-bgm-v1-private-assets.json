@@ -1,0 +1,1111 @@
+{
+ "schema": "odin-audio-bgm-private-assets/1",
+ "source": "台版客戶端散檔 BGM/NN.mp3（授權素材，不進 Git，.gitignore 擋 public/ro/client/**/*.mp3）；本檔只記 bytes／sha256。",
+ "client": {
+  "manifestSha256": "dfcbb9a05970b2591035491c1e6bb07a3cef5b9ff070e7dbe98ef5ef35a78538",
+  "manifestRows": 241604
+ },
+ "table": {
+  "path": "data/mp3nametable.txt",
+  "sha256": "b2e6ba793c1dc48627a8b47d80e0e33875375491c9e16800e93a8f2621b52f28"
+ },
+ "runtimeDir": "public/ro/client/bgm",
+ "firstRelease": "docs/project-control/web-runtime-assets-manifest-v1.2.0.json",
+ "requestedCount": 198,
+ "reusedFromFirstRelease": [
+  "01.mp3",
+  "03.mp3",
+  "05.mp3",
+  "08.mp3",
+  "10.mp3",
+  "11.mp3",
+  "12.mp3",
+  "13.mp3",
+  "14.mp3",
+  "20.mp3",
+  "22.mp3",
+  "24.mp3",
+  "25.mp3",
+  "26.mp3",
+  "30.mp3",
+  "31.mp3",
+  "37.mp3",
+  "52.mp3",
+  "66.mp3"
+ ],
+ "absentInClient": [
+  "997.mp3"
+ ],
+ "fileCount": 178,
+ "totalBytes": 339668996,
+ "files": [
+  {
+   "path": "02.mp3",
+   "bytes": 1830912,
+   "sha256": "834997f44b782567363b9757f918dbcdce4a11dda610bb791c04925cba3ae7f3",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "04.mp3",
+   "bytes": 1669120,
+   "sha256": "e7726ba98fb7a1d2e35190e70bc7517e9d26aa29f3f0dad0f3abc27cad8e69c5",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "06.mp3",
+   "bytes": 1695744,
+   "sha256": "15191b9625e69bfc68b1718b65316455d0774863815a16912135800e8af9cbe3",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "07.mp3",
+   "bytes": 1050624,
+   "sha256": "9be5c0b237115f9b53a212c1768f750d1c48d3ae05fac66a9cf25917fae7db16",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "09.mp3",
+   "bytes": 796672,
+   "sha256": "b22c6d65f4edac9ab8175f615dc78e0eb4f16a1ff62d8aee4bef9ba179e817e1",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "15.mp3",
+   "bytes": 2002944,
+   "sha256": "aea43491b84dd71b3b4f69833a8d5ca00a9887f67ca04911b8122dd9738b8726",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "16.mp3",
+   "bytes": 1384448,
+   "sha256": "65b26d66bffd086fffac89ce04718f9044b02e4f2d84002d4201aaf3cab707f7",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "17.mp3",
+   "bytes": 1880064,
+   "sha256": "33324cb3043dc25f12b001c82cec99e050af761f2b6fd0315de65604f37c20b9",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "18.mp3",
+   "bytes": 2695168,
+   "sha256": "15607c2be3d086e91c9c580289983d64fe6787eccf8b1fa0caab4dda80f61a2c",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "19.mp3",
+   "bytes": 2430976,
+   "sha256": "ab73bfd8c631de17bb861a431e00ffaa0c5e533b2cbaff47ab8704678a21993b",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "21.mp3",
+   "bytes": 1214464,
+   "sha256": "afa8e70e6c43de9be838a34861093fb24b792ea1cebc3edce04f113b6a72e8cb",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "23.mp3",
+   "bytes": 2445312,
+   "sha256": "720a8986bc78cae7cb3602ba2b44ed8bf3a3770bce2835b6d28663ac36ef21ab",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "27.mp3",
+   "bytes": 2404352,
+   "sha256": "c6ca623686c7194021110accac1649a0d8781a96ee921302ce88be5432994c07",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "28.mp3",
+   "bytes": 1761280,
+   "sha256": "3e7695a6918398bf8d968742b5d295ce3b3f8b9e75fbccc807be990b9a2dfe99",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "29.mp3",
+   "bytes": 1755136,
+   "sha256": "97f3e23452ad1202f0e8d424490c893a5017391080045029be7b13c08759fd4b",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "33.mp3",
+   "bytes": 1722496,
+   "sha256": "6e0c3f263c03a32ad7769506949b9c7fd7558c762086629c944fb8a1d6e8043e",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "34.mp3",
+   "bytes": 1865856,
+   "sha256": "7f23df2f7c89d4e839b186804687bbc9e25207e5a3cdca45c8fc7460f39d776f",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "35.mp3",
+   "bytes": 2257024,
+   "sha256": "b35b1319e5b3349551db8b3b59101c96896fcc62473aa067c7a8bd2e4507662c",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "36.mp3",
+   "bytes": 1382528,
+   "sha256": "15a072fe6980f67b2f11eced5773e28eb4a08b078f8a8d44db5dcf4266a88e9a",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "38.mp3",
+   "bytes": 1749120,
+   "sha256": "56c0d44a3d98740fdba10738538149610358450948e163d0913907129b9d079d",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "39.mp3",
+   "bytes": 2707456,
+   "sha256": "fd3de64e90ee61b89f04ba4364f09b7705e68d5aa50e8ac2dae25a73c4d442ff",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "40.mp3",
+   "bytes": 1808384,
+   "sha256": "1c4c450a5bd8bd5cb2b3c4c113badcbe50e876befcad896255c25176a8bae3a0",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "41.mp3",
+   "bytes": 1867776,
+   "sha256": "2abf8a378abb080dc7095c4ea58351cfd46156a4b0f5550d75018038049ac971",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "42.mp3",
+   "bytes": 2203648,
+   "sha256": "0b0aa6870a5de569f0640a8b6c59709c805c8cfb61e4eeb9156950107a64566e",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "43.mp3",
+   "bytes": 1685504,
+   "sha256": "cf31869576f86a92a9032d17318cf4a43e304b0aee75a440ef22a6bd8e236b14",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "44.mp3",
+   "bytes": 1570816,
+   "sha256": "5579434ea723676482853529610a92e7802362f332d7fdd5aae2c714a530f34c",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "45.mp3",
+   "bytes": 1706112,
+   "sha256": "fb476f94855b7eb5d9b64c3b8797823d2017ac2a566ec100ce3e4c00b6e603b3",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "46.mp3",
+   "bytes": 1572992,
+   "sha256": "ad8025511d98aab29594f5ab3e5144bed2011bcb4c2ac15829941782405240c7",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "47.mp3",
+   "bytes": 1689728,
+   "sha256": "07b6ac1fff1e0dcc58c3390c564eef4d33e4879598e71de9c1b6cc8e0f8f89b9",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "48.mp3",
+   "bytes": 1908864,
+   "sha256": "a612e1011ee0f9827c3f135459a1eb9cf9065e8ed819e0fa1d9b9d0f15bed6f6",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "49.mp3",
+   "bytes": 1802368,
+   "sha256": "15f4a1d4073374ea80e42856dfc234533985b116fc162d3eb503fa9e9e0d8b0f",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "50.mp3",
+   "bytes": 1663104,
+   "sha256": "7f4372cf5ffafd6f2e8929a7c393b9dec8537cf97d550334eb14f0eef8910162",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "51.mp3",
+   "bytes": 1595392,
+   "sha256": "3d7ee8a3b2126768752f4f5aba5593dde29b3c4bea6da7e0c6569af08d57a81b",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "55.mp3",
+   "bytes": 1448064,
+   "sha256": "e2447d5b1169aecddc3b38f6e8250b01c76d7541f4c0069d9cf7bf30cf57c212",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "56.mp3",
+   "bytes": 1464448,
+   "sha256": "7fd685622e9ca4518d1f4d0aaf5cc74fac7cc1c069ce053d2c32016e0acab491",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "58.mp3",
+   "bytes": 1517568,
+   "sha256": "7de8d67efc765584a68c72bdc0f113166ababe97a5e743cd0658a18346fee034",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "59.mp3",
+   "bytes": 2746368,
+   "sha256": "f14304349e05e95ad85608efc22d3b655dcab9644cea44691bbc6cf6ab9eb407",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "60.mp3",
+   "bytes": 1411072,
+   "sha256": "f49b72aebfd5a12a3da926d0662ed5b25003efb744142508f0cc4941a476985f",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "61.mp3",
+   "bytes": 1667072,
+   "sha256": "4917c9d48d7e63383241dad85c1dccd76e332a6e7ba26f8944cc908d4cdcbfae",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "62.mp3",
+   "bytes": 1746944,
+   "sha256": "2d11052fef1367d1fe7832a2c656f924ce0b7c9a34ee519292a1bdc02dedba0f",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "63.mp3",
+   "bytes": 2066432,
+   "sha256": "710b5d6b35d92e6c1a11facbf86453bee7cf7be41cc286e1b1c961a08504670a",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "64.mp3",
+   "bytes": 1765376,
+   "sha256": "e6b826e7752099e3c81a4e05a4cd010d58c647f1acd826136066c672e76a6938",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "65.mp3",
+   "bytes": 2152448,
+   "sha256": "f80e4a9b8561764e4b635121174e4d55134d54506effcbc268ba1ac8542d33dd",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "68.mp3",
+   "bytes": 1363968,
+   "sha256": "fa22ce253ee975b1d2422ebfd904bdb76e100ab73730f4cd7ca6b6effa158488",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "69.mp3",
+   "bytes": 1978368,
+   "sha256": "6e5a7d581f6f13881c3ec679b562108f14b4db4ed70b93527ea3c8e76f3b4a3e",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "70.mp3",
+   "bytes": 1644544,
+   "sha256": "dfd1642e4d4f73283d696b1cbf1f04fe11d77b630e20fcbe1801054dbaec1b59",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "71.mp3",
+   "bytes": 1497088,
+   "sha256": "e249bc824382ddc610ff09422092ffb9d7f52dfd3d63f623b0d42c3246c73101",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "72.mp3",
+   "bytes": 1679978,
+   "sha256": "98c8db322b8993e5703fb17ffb6ea8a0d1425aac396c6e59fab555cddfe26350",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "73.mp3",
+   "bytes": 1486848,
+   "sha256": "4352225351ac142d97ffcc961cc7bf5885f7e0001f0728e9aebf9c48efd6d5d8",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "74.mp3",
+   "bytes": 1603712,
+   "sha256": "beacd7e9333869b6434368d662b2b56e02c007a5136028133ef0619bf54249a2",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "75.mp3",
+   "bytes": 1886208,
+   "sha256": "08f741072587ebbda73b53d3b8899bcba743e4f852aa28d4d011468e4a368346",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "76.mp3",
+   "bytes": 1894400,
+   "sha256": "21902e17bacc9eeda27a8b3885870746de408e2be4723987376eb21ecfb06fe3",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "77.mp3",
+   "bytes": 1759232,
+   "sha256": "7e3d0c7bab00b856c2370bfab20b2ebdf8c1835539d13e3890d8f1c2b2d5dc6f",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "78.mp3",
+   "bytes": 1530799,
+   "sha256": "0743e1990492d5f976c2bea45a00d9552a4e7277c5a70b52d65f153203ca84c4",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "79.mp3",
+   "bytes": 1787530,
+   "sha256": "95ec2a2b15460aad56b5bd49843803558221c21f52b50e5146519c7c218a20bd",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "80.mp3",
+   "bytes": 1451805,
+   "sha256": "71f2e8f392e4e1569bf0b0c1d9105a5d3bdae331e7fc1e1320d97b32cb7e5157",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "81.mp3",
+   "bytes": 1941504,
+   "sha256": "146465635a0f2b89640dbbda622bd1e9ac5159bd1aa75983a25e1eea4b6077b5",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "82.mp3",
+   "bytes": 1644544,
+   "sha256": "753545bbca8bf1de8412553f29a10f6df1631e9be13b331b0353655b880dff66",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "83.mp3",
+   "bytes": 1534644,
+   "sha256": "7b85d2a3a28b898b4dc6115c39aa4552c39a615a2ee4f5d3cd563f05b56158e8",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "84.mp3",
+   "bytes": 1636522,
+   "sha256": "6b68514944129e587351509f2483941c96bf06f20d80b8839ce82657a6f84ad9",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "85.mp3",
+   "bytes": 2218634,
+   "sha256": "88dc891d8ea2994368febe2929dc93ef06f8f05ab4cc3d49b6cf5c90c9a0f32f",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "86.mp3",
+   "bytes": 2431794,
+   "sha256": "ce89662ad510490e599be786e1f1d2902237c67370ec839967b0284df5fff62e",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "87.mp3",
+   "bytes": 2187288,
+   "sha256": "e252b0fa9b42cfabeb11c34acffb1e9a27012475bec3825ec781af66f5dd6a34",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "88.mp3",
+   "bytes": 2395745,
+   "sha256": "e366bccda3280da8304c1fd9a22a949230960da1053599ca224d650909952f25",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "89.mp3",
+   "bytes": 1830544,
+   "sha256": "f8c6319d706fff2612ac9424df62411bb7c6c5d33de61006d7a3a83fcacb3295",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "90.mp3",
+   "bytes": 1720425,
+   "sha256": "291b2b92f62509183250939cf66252d2ae54b5ada6e520952b2b4379a6b3a504",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "91.mp3",
+   "bytes": 2036398,
+   "sha256": "8a7e76340c0d4471195264a06423ee722f8bdf67c132fc07edb1c2ee6783150a",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "92.mp3",
+   "bytes": 1805684,
+   "sha256": "99f78572fae83542152890723edd8a3c849997219749ee88a81fba9d07b53846",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "93.mp3",
+   "bytes": 1607667,
+   "sha256": "26df8b556ef07334b574a0d6791b1c36d25a10838a21e4a79e26f2c72dc7a933",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "94.mp3",
+   "bytes": 1682815,
+   "sha256": "92cbc79a0eb734ab25c7cb7de17ee9cfdfacef295904990dc8ac113e978f7684",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "95.mp3",
+   "bytes": 1298560,
+   "sha256": "ffe8a84003c63b7eabc362657fde856d55ec2833a91334e179e114002bdc81ac",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "96.mp3",
+   "bytes": 1859296,
+   "sha256": "2aa89952c276a3c53a030083c49c4176306673016e1186b3b0335455f4f306f1",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "97.mp3",
+   "bytes": 1636481,
+   "sha256": "6d415fa843fb91a02a680497013444538af52e4c3b27c37b30f02f12d57efaa5",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "98.mp3",
+   "bytes": 1270932,
+   "sha256": "c03f24e399e1d9ec400bde6771ec640af90baef27bdfce1a57ebca37fd9abfbc",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "99.mp3",
+   "bytes": 1453769,
+   "sha256": "986ed5800870aa0a71ec8bfbf5a2014083e21195659f1865314b1c06a8b03c4f",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "100.mp3",
+   "bytes": 1825857,
+   "sha256": "4179db2dfa95262ce3eaf57748ac8ef7f5c3d4f39301c1a5a0104fc1c6c12c0b",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "101.mp3",
+   "bytes": 1526494,
+   "sha256": "e7bd8c8650534ab6ec261144f316597f95d9d1fe40a101f83ec160bc67107ecd",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "102.mp3",
+   "bytes": 2250922,
+   "sha256": "5c3dfc18ca5242622973c9c9e30ca11fe68698ed91db8b737237848b6078b78d",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "103.mp3",
+   "bytes": 1976636,
+   "sha256": "bde4c157e350502ea719fff39baf15e58a2930968df9891f0d3be0d6a841eb90",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "104.mp3",
+   "bytes": 1855323,
+   "sha256": "2e1fd6370d8a834af5506fee025ad58a5a53c556f2d28af687e801958f09050b",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "105.mp3",
+   "bytes": 1585740,
+   "sha256": "afaeb443abd759c3ead428b856f199830b1f642d9e3618369c08c9b290ef394e",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "106.mp3",
+   "bytes": 1777896,
+   "sha256": "00dcb46219fb21c8dc5ec8d600ab59abe79cab2efa13bd7421c192bff77d39ab",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "107.mp3",
+   "bytes": 1836515,
+   "sha256": "4ab6e942a114361e74e4c2661ade90414163d25704c51e0b14f93d976b7d9f2f",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "108.mp3",
+   "bytes": 2088858,
+   "sha256": "d32ec6a96e8b9e5fe97b954ab9b25759a2993a4faa7b4affbb77b630c6027616",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "109.mp3",
+   "bytes": 1897642,
+   "sha256": "3402e48e1e8f18b30395bae91edd715d345afbecd89791eaf24ce9e2f6e33cdc",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "110.mp3",
+   "bytes": 1899523,
+   "sha256": "8dbca622b850beeb06089dff3f03f63e6dd10e5bdb5b7cd8c07a0d9d28a4901a",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "111.mp3",
+   "bytes": 3002368,
+   "sha256": "43b432f6f59714d15526851f900381654132b4e01f5e28001c73e3d2ecd79be8",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "112.mp3",
+   "bytes": 2279424,
+   "sha256": "ec4b59f466689b0bcb4f693303c953255f8ade9e8674a72198d079b795b2e9c4",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "113.mp3",
+   "bytes": 3037184,
+   "sha256": "c8693ade272d19b8ad05c6eceb655bce417e4ac7122e49ee1323fe359ad1bc53",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "114.mp3",
+   "bytes": 1460224,
+   "sha256": "3e7ce05c52cd476036e7767822fc930f29b6dda50c1040cfc41cc9d512e412eb",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "115.mp3",
+   "bytes": 1685504,
+   "sha256": "562d89e5a49e527ed5670ba41f8ecefe4c1a7900d479eb905bdda967e7b0897f",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "116.mp3",
+   "bytes": 1470464,
+   "sha256": "ffd4037fd70690ed9062accf7d2d9531355956ad3daca7e823458e8d65e45a85",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "117.mp3",
+   "bytes": 1576960,
+   "sha256": "bcb522ed1fef8c090ae6bca634c16b943d902c273895e04aa5156aa7427b9b7d",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "118.mp3",
+   "bytes": 1818624,
+   "sha256": "a55bb04fb6f4b90c133e7eb380ce828c4730d4b31d66595758c22334ece5ca80",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "119.mp3",
+   "bytes": 1828864,
+   "sha256": "e42afcc39e639d4c45e3272a603a6c9aa0865ff695fd23e2598a25056cf9d521",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "120.mp3",
+   "bytes": 1880064,
+   "sha256": "a68065d040e4c6a95160262ec0431d23b92ffa1a09eaa0ad4234a598b0720ceb",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "121.mp3",
+   "bytes": 4153344,
+   "sha256": "d66ea48e26d49c4da253aa26acbb4963ff20664859d0da781d1fb4fd3ab61796",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "122.mp3",
+   "bytes": 2310144,
+   "sha256": "fc124f03b7fcf8c5d7de7ea722742ed563e5beeb85f74ac48b02a5178ec50ffe",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "123.mp3",
+   "bytes": 2029568,
+   "sha256": "203d3fa467f9d1e93e8d2e2d431cea4f93ba8401496d38611524f981ab28f74d",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "124.mp3",
+   "bytes": 4242393,
+   "sha256": "399faebc6a852d41c3385fe21708d807f5a5e8cf324eb3e1a9b6bc8daf91f5ed",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "125.mp3",
+   "bytes": 2330624,
+   "sha256": "7599ea1244e8adf5018ff555ca0bfb76a15aa4eec5ad0c0747398b832261f27b",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "126.mp3",
+   "bytes": 1767424,
+   "sha256": "a9ca045873aea8c8b8528cd984f1746b0f5cb96432b5c4021f0b13780343f7f1",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "127.mp3",
+   "bytes": 1556587,
+   "sha256": "e16869df38cf8061c82bff9c6432a8feabebea83c1ee2781ee39d18b2ab65618",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "128.mp3",
+   "bytes": 1849681,
+   "sha256": "0df345d5adac8ca5efe9e262f667d1173cdd00b9729efbd8c4bc95445c91f7ea",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "129.mp3",
+   "bytes": 1584712,
+   "sha256": "16d351fdf8e34a9024768c79007d39eecf339f9b5842665a21edb251b0c5e15c",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "130.mp3",
+   "bytes": 1820126,
+   "sha256": "1e88a77a8a92a65724e1e30ca33ab141d2f85b0f6d93dbda10a3fbf964927b98",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "131.mp3",
+   "bytes": 1914569,
+   "sha256": "1eace9e188e34aa390cbdd32010d2da9030e51b1341cac902daea2f571872908",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "132.mp3",
+   "bytes": 1858145,
+   "sha256": "c6b79133244bb155b6aae3a142b77252bcda0bb11781288090ec83e757a2e067",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "133.mp3",
+   "bytes": 2249124,
+   "sha256": "c3867bef05518ab4421020d73bb0d52c362594408223bdabed8c9d3650b18d1b",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "134.mp3",
+   "bytes": 2308056,
+   "sha256": "aef1d16d4f287db4a46a47c6f6278b6cac1d46daf1ceb9f8ac027db9c675092c",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "135.mp3",
+   "bytes": 3076056,
+   "sha256": "904a9fc556fb0a765ea0b6d06205254ac47c347d631e964cd6826690c56c6be1",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "136.mp3",
+   "bytes": 3907584,
+   "sha256": "02c90c46d49d4721b436e73ac1225a8bff72ff2862dd451d772f982ff1e86235",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "137.mp3",
+   "bytes": 2185216,
+   "sha256": "12c626f888e5ba8ec6a9cbdadd378ccd27eb814736d00794e4954d7fabcf5eec",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "138.mp3",
+   "bytes": 2447360,
+   "sha256": "a004c7e8cca75a71567ac09ab8c20579cf61876d11582301573d54ea7667fc25",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "139.mp3",
+   "bytes": 2232320,
+   "sha256": "8c1d620bbf4d7360d5dd5765ddd717b8682865ff452171647fbfb76b2715a899",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "140.mp3",
+   "bytes": 2174976,
+   "sha256": "177f47b0d73d379314b2db8f2903d3c398771ff8f3af61b65338eb38606a3f1e",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "141.mp3",
+   "bytes": 1912832,
+   "sha256": "83fe383c0388397a9d67f8360800a09569448ca71df7317a671942897064a631",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "142.mp3",
+   "bytes": 1941528,
+   "sha256": "7b4955114f317a95fe0ec5ff5efe4c560264e569d83b4cb2d7cb81a91166c1b3",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "143.mp3",
+   "bytes": 2102024,
+   "sha256": "61b685c901a46a1571416c4de914e8522ca4ad98757a2c9a8d276166b3594009",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "144.mp3",
+   "bytes": 1853756,
+   "sha256": "74c8636336917024eb0fea6ae6bf42dd8c3d7afb9de826b009c42d92fcd5b924",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "145.mp3",
+   "bytes": 1474458,
+   "sha256": "a2265a91c1a6a63065c52c7031b09b6ce75a11a09c1a8c4cb5fee5e35aa577a0",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "146.mp3",
+   "bytes": 1545616,
+   "sha256": "1c36277931f3791734f59839ec5ad49de331369944ab0e9bea9522373a1436f3",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "147.mp3",
+   "bytes": 1484489,
+   "sha256": "d96122edfe6326c54fd02e62b007bdc260876b9877e1c882e2ced579a8648e78",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "148.mp3",
+   "bytes": 1530883,
+   "sha256": "35df1d0e6c4c685d7e5b21579cb5f13bbe2239c2457b7de17623fe7dfa3e7f0e",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "149.mp3",
+   "bytes": 1499536,
+   "sha256": "d6d94f9bc5670f6987a7e8fcbb1c22a968607329ee6ada92378b6d7b6a703ac9",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "150.mp3",
+   "bytes": 1731190,
+   "sha256": "dbe39dc4223b1ae268df0f710084082f76614595123899ccfff82ed6ec016f85",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "151.mp3",
+   "bytes": 1731190,
+   "sha256": "dc6b2a14edacda0478e99f6a5a671e7ec6f38b7d2b9ce0dd26d7beab800aa7f7",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "152.mp3",
+   "bytes": 1218040,
+   "sha256": "20e76b3889c41199f4b0089643e3e7fbe139fe35b2851e681cb8373aee5f59de",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "153.mp3",
+   "bytes": 1701096,
+   "sha256": "325a2e60fd5d9388a353ed72f3080055d272f5991013a2d97b036c491dc829ed",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "154.mp3",
+   "bytes": 2012999,
+   "sha256": "fef5f6a3f9075a501bd6bd96c31902baad2718658f38fd7376efa65e737efaf3",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "155.mp3",
+   "bytes": 1722412,
+   "sha256": "76b2ae2d2a2aa0c683880194472c2a0870bedb2626c6170439ec2ec6a4c796c5",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "156.mp3",
+   "bytes": 1736519,
+   "sha256": "ef691653a0139c6a1def611b11ccc51a3c68725b703dcfa030730e4ecf460d41",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "157.mp3",
+   "bytes": 1465054,
+   "sha256": "52a0dd5e08f7ce0b4feb798f1dc5e06311672474907ee0697f3434000a596f97",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "158.mp3",
+   "bytes": 1578216,
+   "sha256": "083398c949d5d23bd00c070b78cacc3be0662391c4e7f26455df54325bd50a95",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "159.mp3",
+   "bytes": 1467248,
+   "sha256": "ef5fb4e81c17f35e80b7258bd6de1c69fc48b16d31d599c6f51a405d34f76c15",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "160.mp3",
+   "bytes": 1730563,
+   "sha256": "c76638a7dcc23b6a32ca18cef5c2277e5a1ccf9ba91e5b149a505920419ae745",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "161.mp3",
+   "bytes": 1828864,
+   "sha256": "6f2885b998977a7e5b36d6a23f621bbff53989ed239c67ea87f7b89f2c87d74a",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "162.mp3",
+   "bytes": 2338816,
+   "sha256": "19db701e74a793562b5598778d01d88866937681786462a6cde8fba6ad7359a0",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "163.mp3",
+   "bytes": 1902592,
+   "sha256": "76773bb12d1dfc6062f9d348b0b5f3e001cb3d4b5c8922e0b6ac806f7f2a0235",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "164.mp3",
+   "bytes": 1652736,
+   "sha256": "15ee2db5b84a12f19b2d9f8fe7ad976fcdb799f6a01228146c454d578b0efbdb",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "165.mp3",
+   "bytes": 2751739,
+   "sha256": "95aeb4aed51852014740275accfd55f308f6fd206147f06407b9d28596034091",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "166.mp3",
+   "bytes": 2043687,
+   "sha256": "22ebfe05ec8f6226283725d0d9b8faffcca2f02508187ef4b1805e0090a7228f",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "167.mp3",
+   "bytes": 1851461,
+   "sha256": "e3eb6105ed428802679880f2ca178443b576943eb2c36faf8502b4881dd155d6",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "168.mp3",
+   "bytes": 2151808,
+   "sha256": "57aa550e5fc71d15856fff2fb0ba38f5cc594f516bef50937e8fd5956f9f4d38",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "169.mp3",
+   "bytes": 1105072,
+   "sha256": "da06515e93ea2b355dbffddb08dee899316b4beb2016e0288c7178b832078e4d",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "170.mp3",
+   "bytes": 1180240,
+   "sha256": "82734449d1cc1e5a3c6c9050e1bfd9d6ff9df08af89c870c943e9fd211cf25b9",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "171.mp3",
+   "bytes": 1631984,
+   "sha256": "97480a8e080aa2114e003faf4d512e3ad84faee63897c5e10e3d7ec0b0d1773b",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "172.mp3",
+   "bytes": 1654248,
+   "sha256": "0264e1e7605335d043cba7249c81698fee2161a6f1424f6df27f9a0d7a7201cc",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "174.mp3",
+   "bytes": 1393036,
+   "sha256": "b08fedabfb930b93e330fc646a9d306041fac22539546801c0523b9490bd1f3f",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "175.mp3",
+   "bytes": 1286476,
+   "sha256": "5c5ebcb8e5d3f7eeabf8bc250606d9d2e12a8efe1955876b96e69c75fa6420dc",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "176.mp3",
+   "bytes": 1463884,
+   "sha256": "42ebac4939b5ebb1cc708b982809263f15eb2cd554ea404c56c9c530da05970c",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "177.mp3",
+   "bytes": 1153863,
+   "sha256": "089594b554f3e9f3470ffd5e58ee6e68158689a618ad602605a7344626fa5f1a",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "178.mp3",
+   "bytes": 1689268,
+   "sha256": "fea35b9cc82b3bd2cd02cf4e41e334318a0ce6bb535563645f4b984ac9bd1e4f",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "179.mp3",
+   "bytes": 1509650,
+   "sha256": "684a3325406583b6f299f8d1f66434ce8874e60fef6bc33731b43f13ebcc16f7",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "180.mp3",
+   "bytes": 1109977,
+   "sha256": "342358b2a4d5780c3e2a732ad6ec95a4cc2c2d798fed6caa2df24d9072244b77",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "181.mp3",
+   "bytes": 1036625,
+   "sha256": "a74c703c2624d172097b7b60ec609487d7fa4b14d4604ccbe2cb6bf9c46b56d6",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "182.mp3",
+   "bytes": 3267930,
+   "sha256": "9996a4b72b0f71f4dd72fae96115b331927c128cda418e9e9e81404fbe473291",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "183.mp3",
+   "bytes": 2691608,
+   "sha256": "a79beb850130fede6bbc1f0875304d0704745f381022206d3aeb6cbcce94dd10",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "184.mp3",
+   "bytes": 2365444,
+   "sha256": "b81dee08c744427b6c7db0d0a7bb9d3e8e82e363f9754e7738011c3ad00c0297",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "185.mp3",
+   "bytes": 2241916,
+   "sha256": "390c8a7a638d5328695f22b306a95c3bc5ab56a54356ef77716c5ca6a02c6783",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "186.mp3",
+   "bytes": 2219006,
+   "sha256": "f9ce7955f245bcecae332dccf0eec295b5d96915f188565af0d207b11230ffde",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "187.mp3",
+   "bytes": 2403484,
+   "sha256": "d104be0611b7c140acc0a9a57bee5eb99ebf88038da2bccfa29a0a650f60726a",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "188.mp3",
+   "bytes": 2512338,
+   "sha256": "07d24fa7deec216161122cff051948abc13d16f96ae983f1a4e39f388170e2d3",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "189.mp3",
+   "bytes": 2377988,
+   "sha256": "415f1b5c2c70dfcf1617ef2bee30e78f3e92751ac8d2e79deb82b0f8bfa3b441",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "190.mp3",
+   "bytes": 1937340,
+   "sha256": "714db12e2f7ed382c11b679efab26f639052ef323bf2c366dca215c17d4c8895",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "191.mp3",
+   "bytes": 5075557,
+   "sha256": "122178d158f0d6d55d1f197bfc17cb09e0a9605773db46e1c778fcefa710b22d",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "192.mp3",
+   "bytes": 2109502,
+   "sha256": "84de9d25cb59a60938f4226791e3aa8ea0aae4f4271849b403e1be9626a20a33",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "193.mp3",
+   "bytes": 2453810,
+   "sha256": "c6adf354f3bf570bab05bc2b0b34f233fe1483ad40f7c067c8e1b945ad143c14",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "194.mp3",
+   "bytes": 2225600,
+   "sha256": "0f9846a03e382a490bde9ee5bf66e1780e98e211e019ca52fb98c59fbde95f77",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "195.mp3",
+   "bytes": 1716262,
+   "sha256": "df409a2323a411c8f7faa1e3343f5977fff062cd47a15c3bec53db20155450b4",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "196.mp3",
+   "bytes": 2067326,
+   "sha256": "4bee6a5aba282d13c9f6352f7a40474c89bbae3fee0321436a8f663788c2865c",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "197.mp3",
+   "bytes": 1907324,
+   "sha256": "0975dfb8c603d6a707c233338c023195e1b3186439a32a83d35802316d35497f",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "198.mp3",
+   "bytes": 2250449,
+   "sha256": "e2530b89fb48f1bf5411a36003a8d6b94d4f7e7ceb4ef16d2d8142b2f9c0364f",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "199.mp3",
+   "bytes": 2126225,
+   "sha256": "43239c2121177026baa233562b9f7f5409c4e209a870d9168281ddd6061158be",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "200.mp3",
+   "bytes": 1962348,
+   "sha256": "b3aaec60f420fa747e830e452c41599404839d0a0a760fb474f5a452629ea982",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "201.mp3",
+   "bytes": 1917656,
+   "sha256": "b6985ceadb6930f6acff8fc34806412c82fbbc7cea1ef7477e8e94dffb50b208",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "202.mp3",
+   "bytes": 1954802,
+   "sha256": "23cf3fd26572847d7661147939a92a45d2391c38ebc958003b232336d13ac6d8",
+   "source": "loose:BGM"
+  },
+  {
+   "path": "203.mp3",
+   "bytes": 1630409,
+   "sha256": "186b2569cc616e0346adbb5f3dac89435c0cb840cc52873a3063b305d92c3359",
+   "source": "loose:BGM"
+  }
+ ]
+}
