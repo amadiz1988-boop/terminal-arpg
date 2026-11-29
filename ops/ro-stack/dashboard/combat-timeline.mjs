@@ -230,7 +230,7 @@ export function attackActCues(event, T0, { lastAttackSpeed = 0, look = () => nul
 // is the page's performance clock and animation frame, the same per-frame check RBL's renderer does for numbers and sounds (Damage.js:550-622); a frame is only asked for
 // while a cue is pending.
 export function createCombatTimeline({ clock = defaultClock(), delayMs = COMBAT_TIMELINE.playbackDelayMs,
-  historyMs = COMBAT_TIMELINE.historyMs, profile = () => null, diagnose = () => {} } = {}) {
+  historyMs = COMBAT_TIMELINE.historyMs, profile = () => null, diagnose = () => {}, legacySound = () => false } = {}) {
   const serverClock = createServerClock();
   const subscribers = new Set();
   const passEnds = new Set(); // called once after each dispatch pass, so a subscriber can draw that pass in one batch
@@ -259,7 +259,8 @@ export function createCombatTimeline({ clock = defaultClock(), delayMs = COMBAT_
     }
   };
   // A later setAction on the same entity replaces the animation and frees its sounds (EntityAction.js:130-145).
-  const cut = cue => cue.kind === 'sound' && (actions.get(cue.entity) ?? []).some(t => t > cue.motionAt && t <= cue.t);
+  // While Legacy's screen is the scene, its EntityRender/EntitySound own every ACT frame sound: a sound cue is dropped when due (project rule, REPORT 原廠對照).
+  const cut = cue => cue.kind === 'sound' && (legacySound() || (actions.get(cue.entity) ?? []).some(t => t > cue.motionAt && t <= cue.t));
   function wake() {
     if (framePending || !pending.length) return;
     framePending = true;

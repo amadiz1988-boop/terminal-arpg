@@ -3900,6 +3900,8 @@ const combatLogReady = import('/combat-log-push.mjs?v=g285-v1').then(({ createCo
   }),
   // G8L-211 W4: the page's one combat-timeline; LOG rows land on its logRow cues, sound and numbers on the others.
   timing: { profile: (entity, facts) => combatActorProfile(entity, facts),
+    // G8L-211 18/21: while Legacy's screen is the eye's scene its EntityRender/EntitySound play the ACT frame sounds; the timeline builds none then.
+    legacySound: () => odinDamageView?.legacyActive?.() === true,
     clock: { now: () => performance.now(), requestFrame: callback => requestAnimationFrame(callback) } },
 }));
 function shouldRenderPlayerLog(line) {
@@ -4073,8 +4075,6 @@ function connectCombatCues(timeline, { createOwnSkillSound, createCombatAudio, c
     diagnose, onStart: ({ file, whenMs, gain, tag }) => record(tag, { key: file, whenMs, backend: 'web-audio', volume: gain, started: true }) });
   let cue = null; // the cue being handed to combat-audio; its playAt calls are synchronous
   const audio = createCombatAudio({ lookOf, lookAsset, diagnose, positionOf: soundCell, output: { playAt(file, whenMs, position) {
-    // G8L-211 plan B: while Legacy's screen is the eye's scene, its SoundManager plays the hit sounds (Damage.js:616-621); one sound per hit.
-    if (odinDamageView?.legacyActive?.() === true) return;
     record(cue, { key: file, whenMs, requested: true });
     output.playAt(file, whenMs, position, cue);
   } } });
@@ -4091,7 +4091,8 @@ function connectCombatCues(timeline, { createOwnSkillSound, createCombatAudio, c
     now: () => performance.now(), play: (wav, whenMs, valid) => combatCueSinks.effectSound.play(wav, whenMs, valid), diagnose });
   timeline.subscribe(next => {
     cue = next;
-    try { audio.onCue(next); } finally { cue = null; }
+    // G8L-211 plan B: while Legacy's screen is the eye's scene, its Damage and EntitySound/SoundManager play the hit and ACT sounds (Damage.js:616-621); one sound per hit.
+    try { if (odinDamageView?.legacyActive?.() !== true) audio.onCue(next); } finally { cue = null; }
     presentCombatCue(next);
     ownSkillSound?.onCue(next);
   });
