@@ -107,7 +107,7 @@ function lane(t, feed) {
 }
 
 test('the real lane: a tick presents its own one-shots once, and a closed eye presents and feeds nothing', t => {
-  const hooks = new Map(), PACKET = { ZC: { NOTIFY_STANDENTRY11: {}, NOTIFY_MOVEENTRY11: {}, NOTIFY_VANISH: {}, NOTIFY_ACT3: {}, USE_SKILL: {}, USESKILL_ACK3: {}, DISPEL: {} } };
+  const hooks = new Map(), PACKET = { ZC: { NOTIFY_STANDENTRY11: {}, NOTIFY_MOVEENTRY11: {}, NOTIFY_VANISH: {}, NOTIFY_ACT3: {}, USE_SKILL2: {}, USESKILL_ACK3: {}, DISPEL: {} } };
   const got = [];
   for (const [name, key] of Object.entries(PACKET.ZC)) hooks.set(key, pkt => got.push([name, pkt]));
   const feed = createRblFeed({ hooks, PACKET, hasEntity: id => id === 10 || id === 20 }); // G8L-211 08: an attack is fed when both its ends are drawn
@@ -118,7 +118,7 @@ test('the real lane: a tick presents its own one-shots once, and a closed eye pr
   assert.deepEqual(rec.calls, [[70, 20], [144, 10], [70, 20], [144, 10], [12, 10], [12, 10]]);
   link.tick(516);
   assert.equal(rec.calls.length, 6, 'the next tick has no list of its own');
-  assert.deepEqual(got.map(([name, pkt]) => [name, pkt.GID]), [['NOTIFY_STANDENTRY11', 20], ['USE_SKILL', undefined], ['USE_SKILL', undefined], ['USESKILL_ACK3', undefined],
+  assert.deepEqual(got.map(([name, pkt]) => [name, pkt.GID]), [['NOTIFY_STANDENTRY11', 20], ['USE_SKILL2', undefined], ['USE_SKILL2', undefined], ['USESKILL_ACK3', undefined],
     ['DISPEL', undefined], ['NOTIFY_ACT3', 10], ['NOTIFY_ACT3', 10]], 'cast and cancel reach Legacy in the lane order, between the uses and the attacks');
   assert.deepEqual(got[3], ['USESKILL_ACK3', { AID: 10, targetID: 20, xPos: 102, yPos: 101, SKID: 271, property: 0, delayTime: 500 }]);
   assert.deepEqual(got[4], ['DISPEL', { AID: 10 }]);
@@ -160,7 +160,7 @@ test('feed rows: Legacy\'s parsed packet fields (PacketStructure 00018f7), and e
   assert.deepEqual(ROUTES.out({ e: 'out', id: 20, why: 1 }), ['NOTIFY_VANISH', { GID: 20, type: 1 }]);
   assert.deepEqual(ROUTES.act({ ...act(10, 90), dmg2: 7, div: 2 }), ['NOTIFY_ACT3',
     { GID: 10, targetGID: 20, startTime: SERVER, attackMT: 400, attackedMT: 300, damage: 90, count: 2, action: 10, leftDamage: 7 }]);
-  assert.deepEqual(ROUTES.use(use()), ['USE_SKILL', { SKID: 57, srcAID: 10, targetAID: 20, level: 1, result: 1 }]);
+  assert.deepEqual(ROUTES.use(use()), ['USE_SKILL2', { SKID: 57, srcAID: 10, targetAID: 20, level: 1, result: 1 }]);
   assert.deepEqual(ROUTES.rec({ e: 'rec', at: 1, kind: 5, amt: 40 }), ['RECOVERY', { varID: 5, amount: 40 }]);
   // Every sight event of the contract is either routed or pending (odin-entities fields), none both.
   const fields = readFileSync(join(repo, 'ops/ro-stack/dashboard/odin-entities.js'), 'utf8').match(/const fields = \{([\s\S]*?)\};/)[1];
@@ -203,6 +203,7 @@ try {
   const sounds = [], playPosition = Sound.playPosition;
   Sound.playPosition = function (file) { sounds.push(file); return playPosition.apply(this, arguments); };
   EntityEngine();
+  (await import(R + '/Engine/MapEngine/Skill.js')).default();
   installRecovery({ hooks, PACKET, Damage, EffectManager, EffectConst, Session, Renderer });
   // The stage's part (Engine/MapEngine.js:626-700 onLoad): the hero is Session.Entity, in EntityManager.
   Session.AID = Session.GID = 10;
@@ -267,9 +268,21 @@ try {
   look.fed.push(ev('look', { id: 30, look: [0, 3, 1201, 0, 0, 2208, 0, 0, 0, 7, 1, 0] }));
   look.changed = { head: dressed.head, weapon: dressed.weapon, accessory2: dressed.accessory2, robe: dressed.robe };
   look.lone = ev('look', { id: 20, look: tuple });
+  const skillStart = spamLog.length;
+  const skill = (sk, div) => ev('skl', { s: 10, t: 20, sk, lv: 4, amo: 400, dmo: 300, dmg: 120, div, ty: 8 });
+  skill(19, 4); // SkillEffect.js:132, effects 31 (BoltRain) and 49 (hits)
+  skill(84, 3); // SkillEffect.js:217, effects 93 (toSrc) and 94 (rotateToTarget)
+  skill(46, 2); // SkillEffect.js:162-167, arrow projectile
+  ev('gnd', { s: 10, sk: 21, lv: 5, x: 102, y: 101 }); // SkillEffect.js:138, ground effect selected by level
+  ev('in', { id: 50, kd: 'mob', cls: 1781, x: 105, y: 101, dir: 2, st: 0, spd: 150, opt: 0, lv: 70 }); // Drosera
+  hit(50, 10, 5, 0);
+  const ids = [31, 49, 93, 94, 'ef_arrow_projectile', 'ef_drosera_attack', 30];
+  const skills = spamLog.slice(skillStart).filter(p => ids.includes(p.effectId))
+    .map(p => [p.effectId, p.ownerAID, p.otherAID, p.hitCount ?? null, p.skillLevel ?? null, p.position ?? null]);
+  const damageAtClose = damage.length;
   feed.close();
   ev('act', { s: 10, t: 20, amo: 400, dmo: 300, dmg: 50, dmg2: 0, div: 1, ty: 0 });
-  window.__out = { others, cast, sc, look, bubbles, open, after: damage.length, crit: Damage.TYPE.CRIT, diagnostics: feed.diagnostics() };
+  window.__out = { others, cast, sc, look, bubbles, open, skills, damageAtClose, after: damage.length, crit: Damage.TYPE.CRIT, diagnostics: feed.diagnostics() };
 } catch (error) { window.__out = { error: String(error?.stack ?? error) }; }
 </script>`;
 
@@ -288,6 +301,14 @@ test('browser: Legacy\'s own handlers take the fed packets (hero, monster, norma
     const page = await browser.newPage();
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
+    // Mutate just the Fire Bolt packet in the test page; reuse the same production assertion.
+    if (process.env.ODIN_TEST_DROP_FIRE_BOLT === '1') {
+      const source = readFileSync(join(DASH, 'odin-rbl-feed.mjs'), 'utf8');
+      const anchor = 'skl: event => [';
+      assert.equal(source.split(anchor).length, 2, 'Fire Bolt mutation anchor');
+      await page.route('**/odin-rbl-feed.mjs', route => route.fulfill({ contentType: 'text/javascript',
+        body: source.replace(anchor, 'skl: event => event.sk === 19 ? null : [') }));
+    }
     await page.goto(`http://127.0.0.1:${server.address().port}/`);
     const out = await (await page.waitForFunction(() => window.__out, null, { timeout: 60000 })).jsonValue();
     assert.equal(out.error, undefined, out.error);
@@ -314,7 +335,15 @@ test('browser: Legacy\'s own handlers take the fed packets (hero, monster, norma
     assert.equal(out.look.lone, false, 'a look for an entity whose entry had none is not sent');
     assert.deepEqual(out.look.spawn, { head: 3, weapon: 1, accessory2: 2208, robe: 0 });
     assert.deepEqual(out.look.changed, { head: 3, weapon: 1, accessory2: 2208, robe: 7 });
-    assert.equal(out.after, 8, 'a closed feed reaches no handler');
+    const calls = id => out.skills.filter(row => row[0] === id);
+    assert.deepEqual(calls(31), [[31, 20, 10, 4, null, null]], 'fire bolt: one BoltRain with the packet hit count');
+    assert.deepEqual(calls(49), Array(4).fill([49, 20, 10, null, null, null]), 'one fire hit for each hit of the packet');
+    assert.deepEqual(calls(93), [[93, 20, 10, null, null, null]], 'Jupitel Thunder can fly between both ends');
+    assert.deepEqual(calls(94), Array(3).fill([94, 20, 10, null, null, null]), 'each Jupitel hit still has both ends');
+    assert.deepEqual(calls('ef_arrow_projectile'), [['ef_arrow_projectile', 20, 10, 2, null, null]], 'Double Strafe uses the native arrow');
+    assert.deepEqual(calls(30), [[30, 10, 10, null, 5, [102, 101, 0]]], 'Thunderstorm uses the ground position and level');
+    assert.deepEqual(calls('ef_drosera_attack'), [['ef_drosera_attack', 10, 50, null, null, null]], 'Drosera uses the native special attack');
+    assert.equal(out.after, out.damageAtClose, 'a closed feed reaches no handler');
     assert.deepEqual(out.diagnostics.closed, true);
     assert.equal(out.diagnostics.ignored, 1);
     assert.equal(out.diagnostics.unseen, 2, 'the two attacks with an unseen end');

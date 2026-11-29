@@ -587,7 +587,7 @@
     // :1524-1525 onSkillAppear -> EffectManager.js:902). The lane's tick hands over the view it applied this frame (odin-sight-link.mjs tick),
     // so the eye reads no sight for skills and needs no damage number first.
     function presentSkills(view, t) {
-      if (st.rblShown) return; // Legacy's scene plays its own skills (its packets, odin-rbl-feed)
+      if (legacy()) return; // Sight applies packets before this frame updates the canvas visibility.
       if (!scene || !st.opened) return;
       try { scene.presentSkillSight(view, skillSink, t); }
       catch (error) { if (fx) fxFault(fx.cueFailed, error); }
@@ -762,8 +762,8 @@
       projectDamage, projectDamageInto, trackDamage,
       presentSkills, // S15: the sight lane's tick (odin-sight-link.mjs) hands over the view it applied this frame
       legacyActive: () => st.rblShown, // G8L-211 plan B: Legacy's screen is the scene; its Damage and SoundManager own numbers and hit sounds
-      onCombatCue: cue => { if (st.rblShown) return; try { if (st.opened && visible() && !st.destroyed) fx?.onCue(cue); } catch (error) { fxFault(fx.cueFailed, error); } },
-      effect: (id, entity, tick = now(), related = false, last) => st.rblShown ? 0 : placeEffect(fx, id, entity, tick, related, last),
+      onCombatCue: cue => { if (legacy()) return; try { if (st.opened && visible() && !st.destroyed) fx?.onCue(cue); } catch (error) { fxFault(fx.cueFailed, error); } },
+      effect: (id, entity, tick = now(), related = false, last) => legacy() ? 0 : placeEffect(fx, id, entity, tick, related, last),
       stop: token => fx?.stop(token) ?? 0,
       forget: entity => { fx?.forget(entity); }, // K1: an entity's vanish (odin-sight-states vanish) ends the effects it owns, a packet row still ahead of its tick too.
       // S16-B: a state sound (EntityState.js Sound.playPosition) takes the FX sound outlet; fxEra changes whenever every held effect has ended (clear / free).
