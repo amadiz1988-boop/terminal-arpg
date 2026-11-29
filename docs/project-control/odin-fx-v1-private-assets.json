@@ -5552,7 +5552,10 @@
   {
    "path": "texture/effect/lens1.tga.png",
    "bytes": 8011,
-   "sha256": "7a2e19c7819d7e167fa83b5c6542155a97e6772efa9738330fa4b458bc286ae3",
+   "sharedFrom": {
+    "record": "odin-damage-v1",
+    "path": "lens1.png"
+   },
    "grf": "data0.grf",
    "sourceGrfPath": "data/texture/effect/lens1.tga",
    "sourceBytes": 16428,
@@ -5571,7 +5574,10 @@
   {
    "path": "texture/effect/lens2.tga.png",
    "bytes": 8316,
-   "sha256": "fbae4a1629c61fec1dd0e1ad2c8bfd3a5a114606650d170c308d219036690748",
+   "sharedFrom": {
+    "record": "odin-damage-v1",
+    "path": "lens2.png"
+   },
    "grf": "data0.grf",
    "sourceGrfPath": "data/texture/effect/lens2.tga",
    "sourceBytes": 16428,
@@ -10575,7 +10581,10 @@
   {
    "path": "wav/_hit_fist1.wav",
    "bytes": 11216,
-   "sha256": "9a188d3b22777d91b3e6e1460430fbe55e9f9bbe805d40944f18441e4bbff1a7",
+   "sharedFrom": {
+    "record": "odin-audio-sfxpack-v1",
+    "path": "_hit_fist1.wav"
+   },
    "grf": "data0.grf",
    "sourceGrfPath": "data/wav/_hit_fist1.wav",
    "sourceBytes": 11216,
@@ -10587,7 +10596,10 @@
   {
    "path": "wav/_hit_fist2.wav",
    "bytes": 10608,
-   "sha256": "81b20afd4ffd0c6437e703ace45eb66403fae5702494978159c813617900f5c5",
+   "sharedFrom": {
+    "record": "odin-audio-sfxpack-v1",
+    "path": "_hit_fist2.wav"
+   },
    "grf": "data0.grf",
    "sourceGrfPath": "data/wav/_hit_fist2.wav",
    "sourceBytes": 10608,
@@ -10599,7 +10611,10 @@
   {
    "path": "wav/_hit_fist3.wav",
    "bytes": 10400,
-   "sha256": "cd10e1fa4cb185280015c95db6d86df71fdb18104445693b758695302b0c3bbc",
+   "sharedFrom": {
+    "record": "odin-audio-sfxpack-v1",
+    "path": "_hit_fist3.wav"
+   },
    "grf": "data0.grf",
    "sourceGrfPath": "data/wav/_hit_fist3.wav",
    "sourceBytes": 10400,
@@ -10612,7 +10627,10 @@
   {
    "path": "wav/_hit_fist4.wav",
    "bytes": 9200,
-   "sha256": "4cbe3ac2a13fa9e11e1faa5192e269ac18518b52edce8f128935c132ab32acec",
+   "sharedFrom": {
+    "record": "odin-audio-sfxpack-v1",
+    "path": "_hit_fist4.wav"
+   },
    "grf": "data0.grf",
    "sourceGrfPath": "data/wav/_hit_fist4.wav",
    "sourceBytes": 9200,
@@ -10624,7 +10642,10 @@
   {
    "path": "wav/_hit_spear.wav",
    "bytes": 8816,
-   "sha256": "51cf3557e5fe5ff700b8d884f9e44af4175f8b1ebc3a8185d8069f399ffd382a",
+   "sharedFrom": {
+    "record": "odin-audio-sfxpack-v1",
+    "path": "_hit_spear.wav"
+   },
    "grf": "data0.grf",
    "sourceGrfPath": "data/wav/_hit_spear.wav",
    "sourceBytes": 8816,
@@ -10697,7 +10718,10 @@
   {
    "path": "wav/amon_ra_die01.wav",
    "bytes": 69412,
-   "sha256": "8a3b9a9fde9308cdf21d1c3972d354d836924b9f608ec1abb8164e54ea43ee60",
+   "sharedFrom": {
+    "record": "odin-audio-sfxpack-v1",
+    "path": "amon_ra_die01.wav"
+   },
    "grf": "data0.grf",
    "sourceGrfPath": "data/wav/amon_ra_die01.wav",
    "sourceBytes": 69412,
@@ -10709,7 +10733,10 @@
   {
    "path": "wav/apocalips_attack.wav",
    "bytes": 50820,
-   "sha256": "72b357458b86634d081923fd59db4dc1c36e15998b354d0dd6da92c5c8ac29bb",
+   "sharedFrom": {
+    "record": "odin-audio-sfxpack-v1",
+    "path": "apocalips_attack.wav"
+   },
    "grf": "data0.grf",
    "sourceGrfPath": "data/wav/apocalips_attack.wav",
    "sourceBytes": 50820,
@@ -11188,7 +11215,10 @@
   {
    "path": "wav/effect/ef_hit2.wav",
    "bytes": 14570,
-   "sha256": "7049b49b7a39fd612b5927259ea1e2a1f8443a84cc543a19e9c75e02aa00a688",
+   "sharedFrom": {
+    "record": "odin-damage-v1",
+    "path": "ef_hit2.wav"
+   },
    "grf": "data0.grf",
    "sourceGrfPath": "data/wav/effect/ef_hit2.wav",
    "sourceBytes": 14570,
@@ -12657,7 +12687,10 @@
   {
    "path": "wav/permeter_attack.wav",
    "bytes": 28644,
-   "sha256": "97545c972f4afea9b91abcebf7ea2be8d5021c25092f150c5b761e8a1e9e8fd4",
+   "sharedFrom": {
+    "record": "odin-audio-sfxpack-v1",
+    "path": "permeter_attack.wav"
+   },
    "grf": "data0.grf",
    "sourceGrfPath": "data/wav/permeter_attack.wav",
    "sourceBytes": 28644,

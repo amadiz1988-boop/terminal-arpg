@@ -25,17 +25,22 @@ export function rblKeyOfPath(pathname) {
 const TYPES = { '.wav': 'audio/wav', '.bmp': 'image/bmp', '.jpg': 'image/jpeg', '.tga': 'application/octet-stream' };
 
 export function createRblClientStatic({ publicRoot }) {
-  let cached = null; // { mtimeMs, files: Map<key, sha> }
+  let cached = null; // { mtimeMs, files: Map<key, sha>, shared: Map<sha, url under /ro/client/> }
   async function index() {
     const file = join(publicRoot, RBL_INDEX_PATH);
     let info;
     try { info = await stat(file); } catch { return null; }
-    if (cached?.mtimeMs === info.mtimeMs) return cached.files;
+    if (cached?.mtimeMs === info.mtimeMs) return cached;
     const parsed = JSON.parse(await readFile(file, 'utf8'));
     const files = new Map();
     for (const [key, sha] of Object.entries(parsed.files ?? {})) if (SHA.test(sha)) files.set(rblKey(key), sha);
-    cached = { mtimeMs: info.mtimeMs, files };
-    return files;
+    // 素材共用：index.shared 記 sha -> 擁有者那份的網址（sfx／damage／fx）；只收 /ro/client/ 底下、沒有 . 或 .. 段的路徑，其餘當沒有。
+    const shared = new Map();
+    for (const [sha, url] of Object.entries(parsed.shared ?? {})) {
+      if (SHA.test(sha) && typeof url === 'string' && url.startsWith('/ro/client/') && !url.split('/').some(part => part === '..' || part === '.')) shared.set(sha, url);
+    }
+    cached = { mtimeMs: info.mtimeMs, files, shared };
+    return cached;
   }
   return async function serveRblClient(pathname, response, request, securityHeaders) {
     if (!namespace.test(pathname)) return null;
@@ -43,9 +48,11 @@ export function createRblClientStatic({ publicRoot }) {
     const key = rblKeyOfPath(pathname); // null (undecodable) is in no index
     let content, sha;
     try {
-      sha = (await index())?.get(key);
+      const tree = await index();
+      sha = tree?.files.get(key);
       if (!sha) return false;
-      content = await readFile(join(publicRoot, 'ro/client/rbl/obj', `${sha}.bin`));
+      const url = tree.shared.get(sha);
+      content = await readFile(url ? join(publicRoot, url.slice(1)) : join(publicRoot, 'ro/client/rbl/obj', `${sha}.bin`));
     } catch { return false; }
     const etag = `"${sha}"`;
     const headers = { ...securityHeaders, 'content-type': TYPES[key.slice(key.lastIndexOf('.'))] ?? 'application/octet-stream',

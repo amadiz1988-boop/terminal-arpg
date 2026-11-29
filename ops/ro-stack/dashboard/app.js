@@ -4046,7 +4046,7 @@ function combatActorProfile(entity, facts) { return combatCueSinks?.profile(enti
 function combatSoundBuffer(file) {
   const context = combatAudioContext;
   if (!context) return null; // no user gesture yet: nothing is kept, the next cue asks again
-  const url = file.startsWith('/ro/client/fx/wav/') ? file : `${officialCombatSoundRoot}/${encodeURIComponent(file.toLowerCase())}`;
+  const url = file.startsWith('/ro/client/') ? file : `${officialCombatSoundRoot}/${encodeURIComponent(file.toLowerCase())}`;
   return readClassicAsset(url, { cache: 'default', decode: 'blob' })
     .then(blob => blob.arrayBuffer()).then(bytes => context.decodeAudioData(bytes));
 }
