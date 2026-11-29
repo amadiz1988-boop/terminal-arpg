@@ -92,6 +92,9 @@ function selectorEffects(selector, skill, field) {
   return effects;
 }
 
+// Every effect id of the pinned EffectTable (the keys Legacy's EffectManager can be asked for).
+export const allEffectIds = source => Object.keys(run(source.text, 'DB/Effects/EffectTable.js').default);
+
 export function buildEffectTables(source, projectIds, mobIds, approvedIds = null) {
   const { text, meta } = source;
   const skillEffects = run(text, 'DB/Skills/SkillEffect.js').default;

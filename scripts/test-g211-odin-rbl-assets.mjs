@@ -443,9 +443,11 @@ try {
   stage.size(320, 240, 2, 80, 60);
   out.resized.push(fbos, stage.canvas.width);
   out.fed = feed.feed({ e: 'in', at: Date.now(), id: 20, kd: 'mob', cls: 1002, x: 172, y: 371, dir: 4, st: 0, spd: 200, opt: 0, lv: 3, src: 'sight' });
-  out.mob = EntityManager.get(20)?.objecttype ?? null;
+  out.queued = EntityManager.get(20)?.objecttype ?? null; // the map is still loading: the unit waits
   feed.feed({ e: 'in', at: Date.now(), id: 21, kd: 'pc', cls: 1, x: 172, y: 370, dir: 4, st: 0, spd: 150, opt: 0, lv: 9,
     src: 'sight', look: [1, 3, 1, 1, 0, 940, 0, 2, 2, 42, 1, 0] });
+  MapRenderer.onLoad(); // the map's load is stood in for here (its request is held, and fails below): the waiting units take their place
+  out.mob = EntityManager.get(20)?.objecttype ?? null;
   const dressed = EntityManager.get(21);
   out.peerLook = readLook(dressed);
   const { default: Memory } = await import(V + 'Core/MemoryManager.js');
@@ -617,6 +619,7 @@ void test('browser: the stage enters a covered base only, asks the route for the
         'loading the covered map by Legacy\'s name; the canvas stays where the eye put it, panel-sized, the view centre at (80, 60)');
       assert.deepEqual(out.resized, [0, 1, 640], 'an unchanged panel costs nothing; a new pixel ratio makes the buffers again');
       assert.equal(out.fed, true);
+      assert.equal(out.queued, null, 'a unit that comes while the map loads waits for onLoad');
       assert.equal(out.mob, 5, 'the monster is Legacy\'s entity');
       assert.deepEqual(out.heroLook, [0, 1, 2, 1, 1, 0, 940, 0, 2, 0, 42], 'the hero wears the Native base appearance');
       assert.deepEqual(out.heroChanged, [0, 1, 2, 1, 1, 0, 940, 0, 3, 0, 42], 'the hero follows the existing appearance push');
