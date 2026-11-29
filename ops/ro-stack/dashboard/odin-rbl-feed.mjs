@@ -68,8 +68,15 @@ export const ROUTES = Object.freeze({
   // 0x80 NOTIFY_VANISH: type is rAthena's clr_type (0 out of sight, 1 dead, ...), sight's why (clif.cpp:955-985).
   out(event, ctx) { ctx?.looks?.delete(event.id); return ['NOTIFY_VANISH', { GID: event.id, type: event.why }]; },
   // 0x8c8 NOTIFY_ACT3 (onEntityAction): action is rAthena's e_damage_type (sight ty; 10 = critical), count the hits (div).
-  act: event => ['NOTIFY_ACT3', { GID: event.s, targetGID: event.t, startTime: event.at, attackMT: event.amo, attackedMT: event.dmo,
-    damage: event.dmg, count: event.div, action: event.ty, leftDamage: event.dmg2 }],
+  // G8L-211 08 (combat of others): Legacy's session only gets an attack whose both ends it has drawn, and onEntityAction trusts that: it returns for an
+  // unseen source but reads dstEntity unguarded for a bow (Entity.js:654), a damaging hit's chat line (:955-969). clif_sight.inc sends act when EITHER end
+  // is a character of the world, so an end outside this view is normal here and would throw inside the lane's apply step, which leaves Legacy's map
+  // for the whole session (odin-rbl-stage feed). Such an act stays unseen (diagnostics.unseen), as it would never have reached Legacy's client.
+  act(event, ctx) {
+    if (ctx && !(ctx.hasEntity(event.s) && ctx.hasEntity(event.t))) { ctx.counts.unseen++; return null; }
+    return ['NOTIFY_ACT3', { GID: event.s, targetGID: event.t, startTime: event.at, attackMT: event.amo, attackedMT: event.dmo,
+      damage: event.dmg, count: event.div, action: event.ty, leftDamage: event.dmg2 }];
+  },
   skl: event => ['NOTIFY_SKILL2', { AID: event.s, targetID: event.t, SKID: event.sk, level: event.lv, startTime: event.at,
     attackMT: event.amo, attackedMT: event.dmo, damage: event.dmg, count: event.div, action: event.ty }],
   gnd: event => ['NOTIFY_GROUNDSKILL', { AID: event.s, SKID: event.sk, level: event.lv, xPos: event.x, yPos: event.y, startTime: event.at }],
@@ -107,8 +114,8 @@ export const PENDING = Object.freeze([]);
 export function createRblFeed({ hooks, PACKET, selfId = () => null, hasEntity = () => false }) {
   if (!hooks || typeof hooks.get !== 'function' || !PACKET?.ZC) throw new TypeError('createRblFeed needs Legacy\'s hook registry and PACKET');
   let closed = false;
-  const counts = { fed: 0, unrouted: 0, unhooked: 0, ignored: 0 };
-  const context = { selfId, hasEntity, looks: new Map() }; // looks: the last tuple given per entity (ROUTES.look)
+  const counts = { fed: 0, unrouted: 0, unhooked: 0, ignored: 0, unseen: 0 };
+  const context = { selfId, hasEntity, looks: new Map(), counts }; // looks: the last tuple given per entity (ROUTES.look)
   return {
     // event: a sight event the timeline applied; a base frame comes as (undefined, frame) and is the stage's to apply (map, self).
     feed(event) {
