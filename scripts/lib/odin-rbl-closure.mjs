@@ -1,13 +1,36 @@
-// G8L-211 (town ground): the client files a map's RSW and GND refer to, read from those files' own tables (the way Legacy's MapLoader asks for
-// them, Loaders/MapLoader.js:311-317 model + ground textures, :394-406 water + ground textures, :499-514 model textures), never listed by hand.
-// Legacy 00018f7's own loaders run: GND/RSW from the pinned fixture (rbl-ground-legacy.mjs), the RSM loader from vendor/rbl itself.
+// G8L-211 (all maps): the client files a map's RSW and GND refer to, read from those files' own tables (the way Legacy's MapLoader asks for
+// them, Loaders/MapLoader.js:311-317 model + ground textures, :394-406 water + ground textures, :499-514 model textures), never listed by hand;
+// and the sprites of the monsters those maps spawn and of the jobs a player can be, named by Legacy's own tables (DB/DBManager.js:1446-1550
+// getBodyPath; DB/Monsters/MonsterTable.js, DB/Jobs/JobNameTable.js) with each job's hit sound (DB/DBManager.js:2666-2671 getJobHitSound).
+// Legacy 00018f7's own loaders run: GND/RSW from the pinned fixture (rbl-ground-legacy.mjs), the RSM loader and the DB tables from vendor/rbl itself.
 import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { legacyMap } from './rbl-ground-legacy.mjs';
 import { clientFile } from './odin-rbl-assets.mjs';
 import { rblKey } from '../../ops/ro-stack/dashboard/rbl-client-static.mjs';
+import MonsterTable from '../../ops/ro-stack/dashboard/vendor/rbl/DB/Monsters/MonsterTable.js';
+import ClassTable from '../../ops/ro-stack/dashboard/vendor/rbl/DB/Jobs/JobNameTable.js';
+import JobHitSoundTable from '../../ops/ro-stack/dashboard/vendor/rbl/DB/Jobs/JobHitSoundTable.js';
 
-// The towns of the work order (prontera, geffen, payon, morocc, izlude are in the client; g8l_hub is a map of ours that has no client file).
-export const TOWN_MAPS = Object.freeze(['prontera', 'geffen', 'payon', 'morocc', 'izlude']);
+// Where the scope comes from (11/29 work order: every map a player can go to, not a hand list). The maps are the world-map projection's rows
+// (farm rows + towns, buildPlayerWorldMapProjection; the map-cell pack records them, scripts/gen-odin-map-cells.mjs selectMaps); the monsters
+// are each map's rAthena spawns (scripts/build-world-map-teleport-source.mjs); the jobs are the ones the game has skill trees for
+// (scripts/build-ro-skill-trees.mjs).
+export const WORLD_MAPS_PATH = 'public/ro/data/odin-map-cells/index.json';
+export const SPAWNS_PATH = 'ops/ro-stack/persistent-agent/world-map-teleport-source.json';
+export const JOBS_PATH = 'public/ro/data/skill-trees.json';
+
+const order = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+const numeric = (a, b) => a - b;
+
+// { maps: [ids], spawns: Map<map, [monster ids]>, jobs: [job ids] } from the repo's own data.
+export function worldScope(repo) {
+  const read = path => JSON.parse(readFileSync(join(repo, path), 'utf8').replace(/^﻿/, ''));
+  const maps = [...new Set(read(WORLD_MAPS_PATH).selection.maps)].sort(order);
+  const spawns = new Map(read(SPAWNS_PATH).maps.map(row => [row.map, [...new Set((row.monsters ?? []).map(monster => Number(monster.id)))].sort(numeric)]));
+  const jobs = Object.keys(read(JOBS_PATH).jobs).map(Number).sort(numeric);
+  return { maps, spawns, jobs };
+}
 
 // Loaders/Model.js reads SEEK_CUR from self like Ground.js does (Utils/BinaryReader.js:24-27).
 const hadSelf = 'self' in globalThis;
@@ -36,13 +59,50 @@ export function mapReferences(map, read) {
   return { names: [...names].sort(), models };
 }
 
-// The towns' closure against the client: { found: keys the client holds, absent: keys it does not (a 404 in the original client too) }.
-export function townNames({ maps = TOWN_MAPS, manifest, clientRoot }) {
+// The maps' closure against the client: { found: keys the client holds, absent: keys it does not, covered: maps whose every name the client
+// holds, uncovered: { map: why } }. A map the client cannot give whole is left out (its files do not join the tree): Legacy cannot draw it,
+// so the eye keeps its own picture there (odin-rbl-stage covers).
+export function mapNames({ maps, manifest, clientRoot, refs = mapReferences }) {
   const read = key => { const row = manifest.rows.get(key); return row ? readFileSync(clientFile(clientRoot, row)) : null; };
-  const found = new Set(), absent = new Set();
+  const found = new Set(), absent = new Set(), covered = [], uncovered = {};
   for (const map of maps) {
-    for (const key of mapReferences(map, read).names) (manifest.rows.has(key) ? found : absent).add(key);
+    const base = ['rsw', 'gnd', 'gat'].filter(ext => !manifest.rows.has(`data/${map}.${ext}`));
+    if (base.length) { uncovered[map] = `not in the client: ${base.map(ext => `${map}.${ext}`).join(', ')}`; continue; }
+    const { names } = refs(map, read);
+    const lacking = names.filter(key => !manifest.rows.has(key));
+    if (lacking.length) { uncovered[map] = `not in the client: ${lacking.join(', ')}`; lacking.forEach(key => absent.add(key)); continue; }
+    names.forEach(key => found.add(key));
+    covered.push(map);
   }
-  const order = (a, b) => (a < b ? -1 : 1);
-  return { found: [...found].sort(order), absent: [...absent].sort(order) };
+  return { found: [...found].sort(order), absent: [...absent].sort(order), covered, uncovered };
+}
+
+// DB.getBodyPath (DB/DBManager.js:1446-1550) for the two kinds the scope has: a player job (human body, no costume: Legacy's alternative is
+// -1 for the eye's entities) and a monster. SexTable is DBManager.js:303 (0 = female, 1 = male).
+const SEX = ['\xbf\xa9', '\xb3\xb2'];
+const isPlayer = id => (id >= 0 && id < 45) || (id >= 4001 && id <= 4361); // DBManager.js:1189-1191
+const isDoram = id => (id >= 4217 && id <= 4220) || id === 4308 || id === 4315; // DBManager.js:1193-1195
+export function bodyPath(id, sex) {
+  if (isPlayer(id)) {
+    if (isDoram(id)) throw new Error(`job ${id} is a Doram: its heads are not the human ones the tree holds`);
+    return `data/sprite/\xc0\xce\xb0\xa3\xc1\xb7/\xb8\xf6\xc5\xeb/${SEX[sex]}/${ClassTable[id] || ClassTable[0]}_${SEX[sex]}`;
+  }
+  if (id >= 1001) return `data/sprite/\xb8\xf3\xbd\xba\xc5\xcd/${(MonsterTable[id] || MonsterTable[1001]).toLowerCase()}`;
+  throw new Error(`id ${id} is neither a player job nor a monster`);
+}
+
+// DB.getJobHitSound (DBManager.js:2666-2671): the wavs a job's body sounds when hit.
+export const jobHitSounds = job => JobHitSoundTable[job] || JobHitSoundTable[0];
+
+// The monsters' and jobs' sprites (.spr + .act, Legacy's Entity.set loads both) and each job's hit sounds: { found, absent } against the client.
+export function actorNames({ mobs, jobs, manifest }) {
+  const names = new Set();
+  const sprite = path => { names.add(rblKey(`${path}.spr`)); names.add(rblKey(`${path}.act`)); };
+  for (const mob of mobs) sprite(bodyPath(mob, 0));
+  for (const job of jobs) {
+    for (const sex of [0, 1]) sprite(bodyPath(job, sex));
+    for (const wav of jobHitSounds(job)) names.add(rblKey(`data/wav/${wav}`));
+  }
+  const found = [...names].filter(key => manifest.rows.has(key)).sort(order);
+  return { found, absent: [...names].filter(key => !manifest.rows.has(key)).sort(order) };
 }
