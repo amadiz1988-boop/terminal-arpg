@@ -16,7 +16,7 @@ import { chromium } from 'playwright';
 import { createRblClientStatic, rblKey, rblKeyOfPath } from '../ops/ro-stack/dashboard/rbl-client-static.mjs';
 import { collectSounds } from './lib/odin-rbl-sounds.mjs';
 import { actBytes as sampleAct, sampleSprite } from './lib/odin-fx-k6a-files.mjs';
-import { SPAWNS_PATH, bodyPath, jobHitSounds, mapNames, worldScope } from './lib/odin-rbl-closure.mjs';
+import { SPAWNS_PATH, bodyPath, jobHitSounds, mapNames, weaponHitSounds, worldScope } from './lib/odin-rbl-closure.mjs';
 import { RECORD_PATH, SCOPE, SELECTION_PATH, buildRecord, payloadOf, readClientManifest, sha256, shaOf, treeDigest, verifyRecord } from './lib/odin-rbl-assets.mjs';
 import { loadOwners } from './lib/private-asset-owners.mjs';
 import { runtimeFiles } from './lib/web-manifest-runtime.mjs';
@@ -95,6 +95,7 @@ void test('the committed record is what the selection and the world scope name, 
     rblKey(`${bodyPath(1, 0)}.spr`), rblKey(`${bodyPath(1, 1)}.act`), 'data/wav/player_metal.wav',
     'data/sprite/\xc0\xcc\xc6\xd1\xc6\xae/\xbc\xfd\xc0\xda.spr', 'data/wav/_hit_fist1.wav',
     'data/wav/se_prtbird_05.wav', 'data/wav/poring_move.wav']) assert.ok(keys.has(key), key);
+  for (const wav of weaponHitSounds()) assert.ok(keys.has(rblKey(`data/wav/${wav}`)), wav); // Legacy WeaponHitSoundTable (G8L-211 _hit_sword.wav 404)
 });
 
 // Our bodyPath is Legacy's DB.getBodyPath and our hit sounds its getJobHitSound, for every job and monster of the scope (LESSONS 11/07: a rule
@@ -745,9 +746,9 @@ void test('shared bytes: a row that names its owner has no sha256, the owner row
     assert.equal(owner[1].bytes, file.bytes, `${file.key} same size as its owner`);
     assert.equal(shaOf(file), owner[0]);
   }
-  const newSkills = new Set([...record.skills.fromTables, ...record.paperdoll.fromTables]);
+  const newSkills = new Set([...record.skills.fromTables, ...record.paperdoll.fromTables, ...record.actors.fromTables.filter(key => key.startsWith('data/wav/_hit_'))]); // G8L-211 weapon hit wavs: 10 added, _hit_spear left skills
   assert.equal(treeDigest(record.files.filter(file => !newSkills.has(file.key))), '29fe215289e68214e299df6bb0dccc9379f687cdda1d34989e84031acd3ddf3f',
-    'adding skill and player paperdoll assets changes no byte in the previous all-maps tree');
+    'adding skill, player paperdoll and weapon hit assets changes no byte in the previous all-maps tree');
   // 11/29 plants and bosses: this digest was 9364c432... before the tree took every spawn id (not only the farm list). That change only added files (record diff: +200
   // spawn sprites/acts/wavs, 0 removed, 0 changed; the unchanged part is the same bytes), so the digest moves to the tree with them.
   const { index, objects } = payloadOf(record), parsed = JSON.parse(index);

@@ -13334,6 +13334,17 @@
    "data/sprite/ÀÎ°£Á·/¸öÅë/¿©/ÇÁ¸®½ºÆ®_¿©.spr",
    "data/sprite/ÀÎ°£Á·/¸öÅë/¿©/ÇåÅÍ_¿©.act",
    "data/sprite/ÀÎ°£Á·/¸öÅë/¿©/ÇåÅÍ_¿©.spr",
+   "data/wav/_hit_arrow.wav",
+   "data/wav/_hit_axe.wav",
+   "data/wav/_hit_mace.wav",
+   "data/wav/_hit_rod.wav",
+   "data/wav/_hit_spear.wav",
+   "data/wav/_hit_sword.wav",
+   "data/wav/_hit_°³Æ²¸µÇÑ¹ß.wav",
+   "data/wav/_hit_±ÇÃÑ.wav",
+   "data/wav/_hit_±×·¹³×ÀÌµå·±ÃÄ.wav",
+   "data/wav/_hit_¶óÀÌÇÃ.wav",
+   "data/wav/_hit_¼¦°Ç.wav",
    "data/wav/player_metal.wav",
    "data/wav/player_wooden_male.wav"
   ],
@@ -14066,7 +14077,6 @@
    "data/wav/_enemy_hit_wind1.wav",
    "data/wav/_frozen_explosion.wav",
    "data/wav/_heal_effect.wav",
-   "data/wav/_hit_spear.wav",
    "data/wav/_poison.wav",
    "data/wav/_silence.wav",
    "data/wav/_snore.wav",
@@ -33794,8 +33804,8 @@
   "absent": []
  },
  "runtimeDir": "public/ro/client/rbl",
- "treeSha256": "90896e32ebe48e616af3a9f82de76b0d5d00ee433e7e63722381467c6001c357",
- "fileCount": 31091,
+ "treeSha256": "c075ac25db4eb485cc5b19efff85fa4a442d297445385239033f087480224c34",
+ "fileCount": 31101,
  "objectCount": 26743,
  "totalBytes": 3680459217,
  "missing": [],
@@ -239760,6 +239770,26 @@
    }
   },
   {
+   "key": "data/wav/_hit_arrow.wav",
+   "path": "data\\wav\\_hit_arrow.wav",
+   "source": "data0.grf",
+   "bytes": 13360,
+   "sharedFrom": {
+    "record": "odin-audio-sfxpack-v1",
+    "path": "_hit_arrow.wav"
+   }
+  },
+  {
+   "key": "data/wav/_hit_axe.wav",
+   "path": "data\\wav\\_hit_axe.wav",
+   "source": "data0.grf",
+   "bytes": 16114,
+   "sharedFrom": {
+    "record": "odin-audio-sfxpack-v1",
+    "path": "_hit_axe.wav"
+   }
+  },
+  {
    "key": "data/wav/_hit_fist1.wav",
    "path": "data\\wav\\_hit_fist1.wav",
    "source": "data0.grf",
@@ -239800,6 +239830,26 @@
    }
   },
   {
+   "key": "data/wav/_hit_mace.wav",
+   "path": "data\\wav\\_hit_mace.wav",
+   "source": "data0.grf",
+   "bytes": 16114,
+   "sharedFrom": {
+    "record": "odin-audio-sfxpack-v1",
+    "path": "_hit_mace.wav"
+   }
+  },
+  {
+   "key": "data/wav/_hit_rod.wav",
+   "path": "data\\wav\\_hit_rod.wav",
+   "source": "data0.grf",
+   "bytes": 12576,
+   "sharedFrom": {
+    "record": "odin-audio-sfxpack-v1",
+    "path": "_hit_rod.wav"
+   }
+  },
+  {
    "key": "data/wav/_hit_spear.wav",
    "path": "data\\wav\\_hit_spear.wav",
    "source": "data0.grf",
@@ -239807,6 +239857,66 @@
    "sharedFrom": {
     "record": "odin-audio-sfxpack-v1",
     "path": "_hit_spear.wav"
+   }
+  },
+  {
+   "key": "data/wav/_hit_sword.wav",
+   "path": "data\\wav\\_hit_sword.wav",
+   "source": "data0.grf",
+   "bytes": 24866,
+   "sharedFrom": {
+    "record": "odin-audio-sfxpack-v1",
+    "path": "_hit_sword.wav"
+   }
+  },
+  {
+   "key": "data/wav/_hit_°³Æ²¸µÇÑ¹ß.wav",
+   "path": "data\\wav\\_hit_개틀링한발.wav",
+   "source": "data0.grf",
+   "bytes": 8768,
+   "sharedFrom": {
+    "record": "odin-audio-sfxpack-v1",
+    "path": "_hit_개틀링한발.wav"
+   }
+  },
+  {
+   "key": "data/wav/_hit_±ÇÃÑ.wav",
+   "path": "data\\wav\\_hit_권총.wav",
+   "source": "data0.grf",
+   "bytes": 14012,
+   "sharedFrom": {
+    "record": "odin-audio-sfxpack-v1",
+    "path": "_hit_권총.wav"
+   }
+  },
+  {
+   "key": "data/wav/_hit_±×·¹³×ÀÌµå·±ÃÄ.wav",
+   "path": "data\\wav\\_hit_그레네이드런쳐.wav",
+   "source": "data0.grf",
+   "bytes": 38844,
+   "sharedFrom": {
+    "record": "odin-audio-sfxpack-v1",
+    "path": "_hit_그레네이드런쳐.wav"
+   }
+  },
+  {
+   "key": "data/wav/_hit_¶óÀÌÇÃ.wav",
+   "path": "data\\wav\\_hit_라이플.wav",
+   "source": "data0.grf",
+   "bytes": 21948,
+   "sharedFrom": {
+    "record": "odin-audio-sfxpack-v1",
+    "path": "_hit_라이플.wav"
+   }
+  },
+  {
+   "key": "data/wav/_hit_¼¦°Ç.wav",
+   "path": "data\\wav\\_hit_샷건.wav",
+   "source": "data0.grf",
+   "bytes": 50502,
+   "sharedFrom": {
+    "record": "odin-audio-sfxpack-v1",
+    "path": "_hit_샷건.wav"
    }
   },
   {
