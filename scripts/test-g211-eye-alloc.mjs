@@ -236,6 +236,16 @@ behavior('beam text capture is bounded', async (meter, t) => {
   await warm(h);
   ratchet('S-D', beamCapture(meter, h, { measureFrames }), { zero: false, bytes: Infinity });
 });
+behavior('log scroll re-measures the rows (onScroll path), closed eye does not', async (meter, t) => {
+  const h = mount(t, { preheat: 'product' }), listeners = new Map(); let logRects = 0;
+  const rect = h.log.getBoundingClientRect?.bind(h.log); h.log.addEventListener = (type, fn) => listeners.set(type, fn); h.log.removeEventListener = type => listeners.delete(type);
+  h.log.getBoundingClientRect = () => { logRects++; return rect ? rect() : { left: 0, top: 0, right: 0, bottom: 0 }; };
+  for (let n = 0; n < 5; n++) logRow(h, `r${n}`);
+  h.eye.close(); await warm(h, 70); h.eye.open(false); await warm(h, 5); // reopening hooks the listeners again
+  assert.equal(typeof listeners.get('scroll'), 'function', 'the open eye listens to the LOG scroll');
+  logRects = 0; listeners.get('scroll')(); assert.equal(logRects, 1, 'a scroll re-measures the rows (one LOG rect plus the rows)');
+  h.eye.close(); await warm(h, 70); assert.equal(listeners.has('scroll'), false, 'closed: the scroll listener is removed');
+});
 // ---------- S-E ----------
 class Node {
   children = []; dataset = {}; style = {}; clientWidth = 400; clientHeight = 300;
@@ -548,7 +558,7 @@ behavior('sight entities: steady frame, projection, cue', async (meter, t) => { 
 const ROOTS = [
   { file: 'odin-eye.js', names: ['frame', 'theme', 'paintButton', 'applyMask', 'setMask', 'syncDamageWindow', 'drawUnder', 'shardPath', 'battleView', 'marker', 'blob', 'hero', 'unavailable', 'drawOver', 'drawFlyers', 'spawnDust', 'captureText', 'beamIntensity', 'revealRadius', 'progress', 'shardTime', 'image', 'presentSkills'] },
   { file: 'odin-eye-damage.js', names: ['projectDamage', 'projectDamageInto', 'projectAt', 'projectPointInto', 'point', 'damageMask', 'syncSight', 'sightEntity', 'answerSight', 'holdOf', 'keepDamage', 'trackDamage', 'keepAt', 'liveCellOf', 'recordOf', 'actorInto', 'readCell', 'positionOf'] },
-  { file: 'odin-eye-text.js', names: ['grab', 'near'] },
+  { file: 'odin-eye-text.js', names: ['grab', 'startPass', 'near'] },
   { file: 'odin-eye-post.js', names: ['postFrame'] },
   { file: 'odin-combat-view.mjs', names: ['draw', 'paintHero', 'syncIdentity', 'imageFor'] },
   { file: 'odin-sight-view.mjs', names: ['draw', 'ordered', 'sortSlots', 'motionEnd', 'played', 'pose', 'drawBody', 'drawShadow', 'drawMark', 'shadowTexture', 'markTexture', 'askSkillTables', 'skillStep', 'odinSpriteScale', 'odinShadowVisible', 'presentSkillSight', 'watch', 'watchUnit', 'endUnits', 'collectDead', 'note'] },

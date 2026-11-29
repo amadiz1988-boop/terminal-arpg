@@ -38,8 +38,9 @@ const PLAN = [
   { name: 'mask-template-per-frame', file: eye, via: 'both', tests: [S.L], edits: [["const base = st.tex?.maskUrl ?", "void `url(${st.tex?.maskUrl})`; const base = st.tex?.maskUrl ?"]] },
   { name: 'filter-in-frame', file: eye, via: 'both', tests: [S.A, S.L], edits: [['      st.taken.length = kept;\n      grab(t);', '      st.taken.length = kept;\n      st.taken = st.taken.filter((span) => log.contains(span));\n      grab(t);']] },
   // B4 (PLAN T6/D5): the capture pass is throttled, reads the row rects only on events, takes 16 spans at most; dust lives in a pool of 256.
-  { name: 'grab-every-frame', file: text, via: 'both', tests: [S.D], edits: [[' || t - passAt < EVERY_MS', '']] },
+  { name: 'grab-every-frame', file: text, via: 'both', tests: [S.D], edits: [['if (t - passAt < EVERY_MS) return; startPass', 'startPass']] },
   { name: 'grab-reads-rows-in-frame', file: text, via: 'both', tests: [S.D], edits: [['      passAt = t;\n', '      passAt = t; measureRows();\n']] },
+  { name: 'scroll-no-remeasure', file: eye, via: 'both', tests: ['^log scroll re-measures'], edits: [['function onScroll() { if (st.opened) rowsMoved(); }', 'function onScroll() { }']] },
   { name: 'taken-cap-removed', file: text, via: 'both', tests: [S.D], edits: [['MAX_TAKEN = 16', 'MAX_TAKEN = 64']] },
   { name: 'dust-unbounded', file: eye, via: 'both', tests: [S.D], edits: [['const DUST_MAX = 256;', 'const DUST_MAX = 4096;']] },
   // Q3: with the eye open a number is a GL quad (damage-fx-gl.mjs render); the four rows below are the same four leaks in that frame loop.
@@ -226,7 +227,7 @@ void test('alloc gate: PLAN 5.5 product mutants die from their intended case', {
   for (const [key, control] of controls) assert.ok(control.status === 0 && !control.timedOut, `the unmutated cases must pass: ${key}\n${control.output}`);
   const bad = rows.filter(row => !row.verdict.startsWith('KILLED')).map(row => `${row.verdict} ${row.mutation.name}`);
   assert.deepEqual(bad, [], 'every PLAN mutant is killed');
-  assert.equal(rows.length, 51);
+  assert.equal(rows.length, 52);
 });
 
 for (const [label, file, tests] of [['meter', METER, [S.J, S.A, S.Ccue]], ['lint', LINT, [S.K, S.L]], ['ratchet', RATCHET, [S.M]]]) {

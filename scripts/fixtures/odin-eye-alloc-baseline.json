@@ -405,11 +405,10 @@
         "String()": 1,
         "ctx.createLinearGradient": 22,
         "ctx.createRadialGradient": 8,
-        "dom.createRange": 1,
         "dom.createTreeWalker": 1,
         "style.setProperty": 3
       },
-      "bytes": 3904
+      "bytes": 3856
     },
     "S-B.N1": {
       "counts": {
@@ -421,11 +420,10 @@
         "String()": 1,
         "ctx.createLinearGradient": 22,
         "ctx.createRadialGradient": 8,
-        "dom.createRange": 1,
         "dom.createTreeWalker": 1,
         "style.setProperty": 3
       },
-      "bytes": 3904
+      "bytes": 3856
     },
     "S-B.N18": {
       "counts": {
@@ -437,11 +435,10 @@
         "String()": 1,
         "ctx.createLinearGradient": 22,
         "ctx.createRadialGradient": 8,
-        "dom.createRange": 1,
         "dom.createTreeWalker": 1,
         "style.setProperty": 3
       },
-      "bytes": 3904
+      "bytes": 3856
     },
     "S-B.N36": {
       "counts": {
@@ -453,11 +450,10 @@
         "String()": 1,
         "ctx.createLinearGradient": 22,
         "ctx.createRadialGradient": 8,
-        "dom.createRange": 1,
         "dom.createTreeWalker": 1,
         "style.setProperty": 3
       },
-      "bytes": 3904
+      "bytes": 3856
     },
     "S-C.steady": {
       "counts": {
@@ -476,22 +472,21 @@
     "S-D": {
       "counts": {
         "Array.filter": 1,
-        "Array.iterator": 44,
+        "Array.iterator": 46,
         "Array.join": 4,
         "Array.map": 4,
-        "Array.splice": 5,
+        "Array.splice": 7,
         "JSON.stringify": 1,
         "Number.toFixed": 1,
         "String()": 1,
         "ctx.createLinearGradient": 22,
         "ctx.createRadialGradient": 8,
-        "dom.createElement": 5,
-        "dom.createRange": 1,
+        "dom.createElement": 6,
         "dom.createTreeWalker": 1,
         "dom.getBoundingClientRect": 40,
         "style.setProperty": 3
       },
-      "bytes": 7104
+      "bytes": 6960
     },
     "S-E": {
       "counts": {},
@@ -604,12 +599,12 @@
         "odin-eye-post.js#postFrame#ObjectLiteral": 1,
         "odin-eye-post.js#postFrame#Template": 6,
         "odin-eye-text.js#grab#Call:createElement": 1,
-        "odin-eye-text.js#grab#Call:createRange": 1,
-        "odin-eye-text.js#grab#Call:createTreeWalker": 1,
         "odin-eye-text.js#grab#Call:getBoundingClientRect": 1,
         "odin-eye-text.js#grab#Call:getComputedStyle": 1,
         "odin-eye-text.js#grab#ObjectLiteral": 1,
         "odin-eye-text.js#grab#Template": 1,
+        "odin-eye-text.js#startPass#Call:createRange": 1,
+        "odin-eye-text.js#startPass#Call:createTreeWalker": 1,
         "odin-eye.js#applyMask#ArrayLiteral": 1,
         "odin-eye.js#applyMask#Call:toFixed": 2,
         "odin-eye.js#applyMask#ForOf": 1,
@@ -1114,7 +1109,9 @@
         "odin-entities.js#values#ArrayLiteral": 1,
         "odin-sight-view.mjs#watchUnit#ArrayLiteral": 1,
         "odin-sight-view.mjs#watchUnit#ObjectLiteral": 1,
-        "odin-eye-damage.js#projectAt#ObjectLiteral": 2
+        "odin-eye-damage.js#projectAt#ObjectLiteral": 2,
+        "odin-eye-text.js#startPass#Call:createRange": 1,
+        "odin-eye-text.js#startPass#Call:createTreeWalker": 1
       },
       "bytes": 13984
     },
@@ -1603,6 +1600,41 @@
       "to": 2,
       "reason": "B2 splits projectDamage into projectDamageInto/projectAt plus the old entry: the old path's answer object and the number's one hold move into projectAt (new key), while projectDamage's closures, literals and Array.iterator fall to zero, PR #646",
       "date": "2026-11-27"
+    },
+    {
+      "key": "S-D:Array.iterator",
+      "from": 44,
+      "to": 46,
+      "reason": "B4 120: pass continues over frames so the worst frame can take two glyphs; reads per frame still <= 40, PR #683",
+      "date": "2026-11-29"
+    },
+    {
+      "key": "S-D:Array.splice",
+      "from": 5,
+      "to": 7,
+      "reason": "B4 120: pass continues over frames so the worst frame can take two glyphs; reads per frame still <= 40, PR #683",
+      "date": "2026-11-29"
+    },
+    {
+      "key": "S-D:dom.createElement",
+      "from": 5,
+      "to": 6,
+      "reason": "B4 120: pass continues over frames so the worst frame can take two glyphs; reads per frame still <= 40, PR #683",
+      "date": "2026-11-29"
+    },
+    {
+      "key": "S-L:odin-eye-text.js#startPass#Call:createRange",
+      "from": 0,
+      "to": 1,
+      "reason": "B4 120: grab's createRange/createTreeWalker moved into startPass (same one call per pass, once per 100 ms, not per frame), PR #683",
+      "date": "2026-11-29"
+    },
+    {
+      "key": "S-L:odin-eye-text.js#startPass#Call:createTreeWalker",
+      "from": 0,
+      "to": 1,
+      "reason": "B4 120: grab's createRange/createTreeWalker moved into startPass (same one call per pass, once per 100 ms, not per frame), PR #683",
+      "date": "2026-11-29"
     }
   ]
 }
