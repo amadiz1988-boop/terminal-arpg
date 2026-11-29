@@ -90,6 +90,9 @@ for (const row of inventory.records) {
       .map((t) => [`${t.x},${t.y}`, { x: t.x, y: t.y, source: t.source }])).values()]
       .sort((a, b) => a.x - b.x || a.y - b.y || a.source.localeCompare(b.source)),
     monsters: [...byMob.values()].sort((a, b) => a.level - b.level || a.id - b.id),
+    // Every mob id the map's static spawns declare, unfiltered (monsters above is the farm list: no boss / plant / level 0). The Odin eye draws
+    // whatever spawns, and Legacy asks MonsterTable[id] for each (scripts/lib/odin-rbl-closure.mjs worldScope).
+    spawnIds: [...new Set(normalSpawns.map((spawn) => Number(spawn.mobId)).filter((id) => mobDb.has(id)))].sort((a, b) => a - b),
   });
 }
 maps.sort((a, b) => a.map.localeCompare(b.map));

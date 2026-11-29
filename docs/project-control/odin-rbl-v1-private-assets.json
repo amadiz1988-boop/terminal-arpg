@@ -448,9 +448,23 @@
    1074,
    1076,
    1077,
+   1078,
+   1079,
+   1080,
+   1081,
+   1082,
+   1083,
+   1084,
+   1085,
    1088,
+   1089,
+   1090,
+   1091,
+   1092,
+   1093,
    1094,
    1095,
+   1096,
    1097,
    1098,
    1099,
@@ -472,6 +486,7 @@
    1117,
    1118,
    1119,
+   1120,
    1121,
    1122,
    1123,
@@ -538,6 +553,9 @@
    1200,
    1201,
    1202,
+   1203,
+   1204,
+   1205,
    1206,
    1207,
    1208,
@@ -560,8 +578,10 @@
    1256,
    1257,
    1258,
+   1259,
    1260,
    1261,
+   1262,
    1263,
    1264,
    1265,
@@ -581,14 +601,18 @@
    1280,
    1281,
    1282,
+   1283,
    1290,
    1292,
    1294,
+   1295,
    1296,
    1297,
    1299,
    1301,
+   1302,
    1306,
+   1307,
    1308,
    1310,
    1313,
@@ -598,6 +622,7 @@
    1317,
    1318,
    1319,
+   1320,
    1321,
    1322,
    1323,
@@ -623,6 +648,7 @@
    1385,
    1386,
    1387,
+   1388,
    1390,
    1391,
    1392,
@@ -662,6 +688,7 @@
    1515,
    1516,
    1517,
+   1582,
    1584,
    1586,
    1587,
@@ -697,6 +724,7 @@
    1678,
    1679,
    1680,
+   1681,
    1682,
    1686,
    1687,
@@ -708,12 +736,25 @@
    1697,
    1698,
    1699,
+   1700,
+   1701,
+   1702,
+   1703,
+   1704,
+   1705,
+   1706,
+   1707,
+   1709,
+   1710,
+   1711,
+   1712,
    1713,
    1714,
    1715,
    1716,
    1717,
    1718,
+   1720,
    1721,
    1735,
    1736,
@@ -722,8 +763,11 @@
    1745,
    1752,
    1753,
+   1754,
+   1755,
    1761,
    1762,
+   1765,
    1769,
    1770,
    1771,
@@ -737,21 +781,32 @@
    1780,
    1781,
    1782,
+   1783,
    1784,
    1789,
+   1829,
+   1830,
+   1831,
+   1833,
    1836,
    1837,
    1838,
+   1839,
    1864,
    1865,
    1866,
    1867,
    1869,
+   1870,
    1880,
    1881,
    1882,
    1883,
    1884,
+   1918,
+   1919,
+   1920,
+   1921,
    1986,
    1987,
    1992,
@@ -787,10 +842,12 @@
    2154,
    2155,
    2197,
+   2198,
    2199,
    2201,
    2203,
    2204,
+   2208,
    2309,
    2310,
    2311,
@@ -813,12 +870,16 @@
    3021,
    3022,
    3023,
+   3026,
    3027,
+   3028,
+   3061,
    3153,
    3154,
    3155,
    3156,
    3158,
+   3159,
    3495,
    3496,
    3497,
@@ -11745,9 +11806,23 @@
    1074,
    1076,
    1077,
+   1078,
+   1079,
+   1080,
+   1081,
+   1082,
+   1083,
+   1084,
+   1085,
    1088,
+   1089,
+   1090,
+   1091,
+   1092,
+   1093,
    1094,
    1095,
+   1096,
    1097,
    1098,
    1099,
@@ -11769,6 +11844,7 @@
    1117,
    1118,
    1119,
+   1120,
    1121,
    1122,
    1123,
@@ -11835,6 +11911,9 @@
    1200,
    1201,
    1202,
+   1203,
+   1204,
+   1205,
    1206,
    1207,
    1208,
@@ -11857,8 +11936,10 @@
    1256,
    1257,
    1258,
+   1259,
    1260,
    1261,
+   1262,
    1263,
    1264,
    1265,
@@ -11878,14 +11959,18 @@
    1280,
    1281,
    1282,
+   1283,
    1290,
    1292,
    1294,
+   1295,
    1296,
    1297,
    1299,
    1301,
+   1302,
    1306,
+   1307,
    1308,
    1310,
    1313,
@@ -11895,6 +11980,7 @@
    1317,
    1318,
    1319,
+   1320,
    1321,
    1322,
    1323,
@@ -11920,6 +12006,7 @@
    1385,
    1386,
    1387,
+   1388,
    1390,
    1391,
    1392,
@@ -11959,6 +12046,7 @@
    1515,
    1516,
    1517,
+   1582,
    1584,
    1586,
    1587,
@@ -11994,6 +12082,7 @@
    1678,
    1679,
    1680,
+   1681,
    1682,
    1686,
    1687,
@@ -12005,12 +12094,25 @@
    1697,
    1698,
    1699,
+   1700,
+   1701,
+   1702,
+   1703,
+   1704,
+   1705,
+   1706,
+   1707,
+   1709,
+   1710,
+   1711,
+   1712,
    1713,
    1714,
    1715,
    1716,
    1717,
    1718,
+   1720,
    1721,
    1735,
    1736,
@@ -12019,8 +12121,11 @@
    1745,
    1752,
    1753,
+   1754,
+   1755,
    1761,
    1762,
+   1765,
    1769,
    1770,
    1771,
@@ -12034,21 +12139,32 @@
    1780,
    1781,
    1782,
+   1783,
    1784,
    1789,
+   1829,
+   1830,
+   1831,
+   1833,
    1836,
    1837,
    1838,
+   1839,
    1864,
    1865,
    1866,
    1867,
    1869,
+   1870,
    1880,
    1881,
    1882,
    1883,
    1884,
+   1918,
+   1919,
+   1920,
+   1921,
    1986,
    1987,
    1992,
@@ -12084,10 +12200,12 @@
    2154,
    2155,
    2197,
+   2198,
    2199,
    2201,
    2203,
    2204,
+   2208,
    2309,
    2310,
    2311,
@@ -12110,12 +12228,16 @@
    3021,
    3022,
    3023,
+   3026,
    3027,
+   3028,
+   3061,
    3153,
    3154,
    3155,
    3156,
    3158,
+   3159,
    3495,
    3496,
    3497,
@@ -12192,6 +12314,8 @@
    "data/sprite/¸ó½ºÅÍ/ancient_mummy.spr",
    "data/sprite/¸ó½ºÅÍ/andre.act",
    "data/sprite/¸ó½ºÅÍ/andre.spr",
+   "data/sprite/¸ó½ºÅÍ/angeling.act",
+   "data/sprite/¸ó½ºÅÍ/angeling.spr",
    "data/sprite/¸ó½ºÅÍ/angra_mantis.act",
    "data/sprite/¸ó½ºÅÍ/angra_mantis.spr",
    "data/sprite/¸ó½ºÅÍ/anolian.act",
@@ -12212,6 +12336,8 @@
    "data/sprite/¸ó½ºÅÍ/anubis.spr",
    "data/sprite/¸ó½ºÅÍ/apocalips.act",
    "data/sprite/¸ó½ºÅÍ/apocalips.spr",
+   "data/sprite/¸ó½ºÅÍ/archangeling.act",
+   "data/sprite/¸ó½ºÅÍ/archangeling.spr",
    "data/sprite/¸ó½ºÅÍ/archdam.act",
    "data/sprite/¸ó½ºÅÍ/archdam.spr",
    "data/sprite/¸ó½ºÅÍ/arclouse.act",
@@ -12240,6 +12366,8 @@
    "data/sprite/¸ó½ºÅÍ/beholder.spr",
    "data/sprite/¸ó½ºÅÍ/bigfoot.act",
    "data/sprite/¸ó½ºÅÍ/bigfoot.spr",
+   "data/sprite/¸ó½ºÅÍ/black_mushroom.act",
+   "data/sprite/¸ó½ºÅÍ/black_mushroom.spr",
    "data/sprite/¸ó½ºÅÍ/blazzer.act",
    "data/sprite/¸ó½ºÅÍ/blazzer.spr",
    "data/sprite/¸ó½ºÅÍ/blood_butterfly.act",
@@ -12248,6 +12376,8 @@
    "data/sprite/¸ó½ºÅÍ/bloody_knight.spr",
    "data/sprite/¸ó½ºÅÍ/bloody_murderer.act",
    "data/sprite/¸ó½ºÅÍ/bloody_murderer.spr",
+   "data/sprite/¸ó½ºÅÍ/blue_plant.act",
+   "data/sprite/¸ó½ºÅÍ/blue_plant.spr",
    "data/sprite/¸ó½ºÅÍ/bon_gun.act",
    "data/sprite/¸ó½ºÅÍ/bon_gun.spr",
    "data/sprite/¸ó½ºÅÍ/bradium_golem.act",
@@ -12260,12 +12390,16 @@
    "data/sprite/¸ó½ºÅÍ/bungisngis.spr",
    "data/sprite/¸ó½ºÅÍ/butoijo.act",
    "data/sprite/¸ó½ºÅÍ/butoijo.spr",
+   "data/sprite/¸ó½ºÅÍ/byorgue.act",
+   "data/sprite/¸ó½ºÅÍ/byorgue.spr",
    "data/sprite/¸ó½ºÅÍ/c_tower_manager.act",
    "data/sprite/¸ó½ºÅÍ/c_tower_manager.spr",
    "data/sprite/¸ó½ºÅÍ/caramel.act",
    "data/sprite/¸ó½ºÅÍ/caramel.spr",
    "data/sprite/¸ó½ºÅÍ/carat.act",
    "data/sprite/¸ó½ºÅÍ/carat.spr",
+   "data/sprite/¸ó½ºÅÍ/cat_o_nine_tail.act",
+   "data/sprite/¸ó½ºÅÍ/cat_o_nine_tail.spr",
    "data/sprite/¸ó½ºÅÍ/cendrawasih.act",
    "data/sprite/¸ó½ºÅÍ/cendrawasih.spr",
    "data/sprite/¸ó½ºÅÍ/cenere.act",
@@ -12276,6 +12410,8 @@
    "data/sprite/¸ó½ºÅÍ/centipede_larva.spr",
    "data/sprite/¸ó½ºÅÍ/chepet.act",
    "data/sprite/¸ó½ºÅÍ/chepet.spr",
+   "data/sprite/¸ó½ºÅÍ/chimera.act",
+   "data/sprite/¸ó½ºÅÍ/chimera.spr",
    "data/sprite/¸ó½ºÅÍ/chocho.act",
    "data/sprite/¸ó½ºÅÍ/chocho.spr",
    "data/sprite/¸ó½ºÅÍ/choco.act",
@@ -12316,6 +12452,8 @@
    "data/sprite/¸ó½ºÅÍ/dancing_dragon.spr",
    "data/sprite/¸ó½ºÅÍ/dark_frame.act",
    "data/sprite/¸ó½ºÅÍ/dark_frame.spr",
+   "data/sprite/¸ó½ºÅÍ/dark_illusion.act",
+   "data/sprite/¸ó½ºÅÍ/dark_illusion.spr",
    "data/sprite/¸ó½ºÅÍ/dark_priest.act",
    "data/sprite/¸ó½ºÅÍ/dark_priest.spr",
    "data/sprite/¸ó½ºÅÍ/deathword.act",
@@ -12334,6 +12472,8 @@
    "data/sprite/¸ó½ºÅÍ/desert_wolf_b.spr",
    "data/sprite/¸ó½ºÅÍ/deviace.act",
    "data/sprite/¸ó½ºÅÍ/deviace.spr",
+   "data/sprite/¸ó½ºÅÍ/deviling.act",
+   "data/sprite/¸ó½ºÅÍ/deviling.spr",
    "data/sprite/¸ó½ºÅÍ/deviruchi.act",
    "data/sprite/¸ó½ºÅÍ/deviruchi.spr",
    "data/sprite/¸ó½ºÅÍ/diabolic.act",
@@ -12368,6 +12508,8 @@
    "data/sprite/¸ó½ºÅÍ/dr_roda_frog.spr",
    "data/sprite/¸ó½ºÅÍ/dragon_egg.act",
    "data/sprite/¸ó½ºÅÍ/dragon_egg.spr",
+   "data/sprite/¸ó½ºÅÍ/dragon_fly.act",
+   "data/sprite/¸ó½ºÅÍ/dragon_fly.spr",
    "data/sprite/¸ó½ºÅÍ/dragon_tail.act",
    "data/sprite/¸ó½ºÅÍ/dragon_tail.spr",
    "data/sprite/¸ó½ºÅÍ/drainliar.act",
@@ -12384,8 +12526,12 @@
    "data/sprite/¸ó½ºÅÍ/dullahan.spr",
    "data/sprite/¸ó½ºÅÍ/dustiness.act",
    "data/sprite/¸ó½ºÅÍ/dustiness.spr",
+   "data/sprite/¸ó½ºÅÍ/e_angry_mimic.act",
+   "data/sprite/¸ó½ºÅÍ/e_angry_mimic.spr",
    "data/sprite/¸ó½ºÅÍ/echio.act",
    "data/sprite/¸ó½ºÅÍ/echio.spr",
+   "data/sprite/¸ó½ºÅÍ/eclipse.act",
+   "data/sprite/¸ó½ºÅÍ/eclipse.spr",
    "data/sprite/¸ó½ºÅÍ/eggyra.act",
    "data/sprite/¸ó½ºÅÍ/eggyra.spr",
    "data/sprite/¸ó½ºÅÍ/elder.act",
@@ -12404,6 +12550,8 @@
    "data/sprite/¸ó½ºÅÍ/evil_druid.spr",
    "data/sprite/¸ó½ºÅÍ/excavator_robot.act",
    "data/sprite/¸ó½ºÅÍ/excavator_robot.spr",
+   "data/sprite/¸ó½ºÅÍ/executioner.act",
+   "data/sprite/¸ó½ºÅÍ/executioner.spr",
    "data/sprite/¸ó½ºÅÍ/exploration_rover.act",
    "data/sprite/¸ó½ºÅÍ/exploration_rover.spr",
    "data/sprite/¸ó½ºÅÍ/explosion.act",
@@ -12426,6 +12574,8 @@
    "data/sprite/¸ó½ºÅÍ/fire_golem.spr",
    "data/sprite/¸ó½ºÅÍ/fire_sand_man.act",
    "data/sprite/¸ó½ºÅÍ/fire_sand_man.spr",
+   "data/sprite/¸ó½ºÅÍ/firepit.act",
+   "data/sprite/¸ó½ºÅÍ/firepit.spr",
    "data/sprite/¸ó½ºÅÍ/flame_skull.act",
    "data/sprite/¸ó½ºÅÍ/flame_skull.spr",
    "data/sprite/¸ó½ºÅÍ/flora.act",
@@ -12440,16 +12590,24 @@
    "data/sprite/¸ó½ºÅÍ/fulbuk.spr",
    "data/sprite/¸ó½ºÅÍ/fur_seal.act",
    "data/sprite/¸ó½ºÅÍ/fur_seal.spr",
+   "data/sprite/¸ó½ºÅÍ/g_randgris.act",
+   "data/sprite/¸ó½ºÅÍ/g_randgris.spr",
    "data/sprite/¸ó½ºÅÍ/galapago.act",
    "data/sprite/¸ó½ºÅÍ/galapago.spr",
+   "data/sprite/¸ó½ºÅÍ/galion.act",
+   "data/sprite/¸ó½ºÅÍ/galion.spr",
    "data/sprite/¸ó½ºÅÍ/gargoyle.act",
    "data/sprite/¸ó½ºÅÍ/gargoyle.spr",
    "data/sprite/¸ó½ºÅÍ/garm_baby.act",
    "data/sprite/¸ó½ºÅÍ/garm_baby.spr",
    "data/sprite/¸ó½ºÅÍ/gazeti.act",
    "data/sprite/¸ó½ºÅÍ/gazeti.spr",
+   "data/sprite/¸ó½ºÅÍ/gemini.act",
+   "data/sprite/¸ó½ºÅÍ/gemini.spr",
    "data/sprite/¸ó½ºÅÍ/geographer.act",
    "data/sprite/¸ó½ºÅÍ/geographer.spr",
+   "data/sprite/¸ó½ºÅÍ/ghostring.act",
+   "data/sprite/¸ó½ºÅÍ/ghostring.spr",
    "data/sprite/¸ó½ºÅÍ/ghoul.act",
    "data/sprite/¸ó½ºÅÍ/ghoul.spr",
    "data/sprite/¸ó½ºÅÍ/gibbet.act",
@@ -12482,10 +12640,14 @@
    "data/sprite/¸ó½ºÅÍ/greatest_general.spr",
    "data/sprite/¸ó½ºÅÍ/green_iguana.act",
    "data/sprite/¸ó½ºÅÍ/green_iguana.spr",
+   "data/sprite/¸ó½ºÅÍ/green_plant.act",
+   "data/sprite/¸ó½ºÅÍ/green_plant.spr",
    "data/sprite/¸ó½ºÅÍ/gremlin.act",
    "data/sprite/¸ó½ºÅÍ/gremlin.spr",
    "data/sprite/¸ó½ºÅÍ/grizzly.act",
    "data/sprite/¸ó½ºÅÍ/grizzly.spr",
+   "data/sprite/¸ó½ºÅÍ/gryphon.act",
+   "data/sprite/¸ó½ºÅÍ/gryphon.spr",
    "data/sprite/¸ó½ºÅÍ/harpy.act",
    "data/sprite/¸ó½ºÅÍ/harpy.spr",
    "data/sprite/¸ó½ºÅÍ/headless_mule.act",
@@ -12520,6 +12682,8 @@
    "data/sprite/¸ó½ºÅÍ/hunter_fly.spr",
    "data/sprite/¸ó½ºÅÍ/hydra.act",
    "data/sprite/¸ó½ºÅÍ/hydra.spr",
+   "data/sprite/¸ó½ºÅÍ/hydro.act",
+   "data/sprite/¸ó½ºÅÍ/hydro.spr",
    "data/sprite/¸ó½ºÅÍ/hyegun.act",
    "data/sprite/¸ó½ºÅÍ/hyegun.spr",
    "data/sprite/¸ó½ºÅÍ/hylozoist.act",
@@ -12556,6 +12720,8 @@
    "data/sprite/¸ó½ºÅÍ/kapha.spr",
    "data/sprite/¸ó½ºÅÍ/karakasa.act",
    "data/sprite/¸ó½ºÅÍ/karakasa.spr",
+   "data/sprite/¸ó½ºÅÍ/kasa.act",
+   "data/sprite/¸ó½ºÅÍ/kasa.spr",
    "data/sprite/¸ó½ºÅÍ/kavac.act",
    "data/sprite/¸ó½ºÅÍ/kavac.spr",
    "data/sprite/¸ó½ºÅÍ/khalitzburg.act",
@@ -12564,6 +12730,8 @@
    "data/sprite/¸ó½ºÅÍ/killer_mantis.spr",
    "data/sprite/¸ó½ºÅÍ/kind_of_beetle.act",
    "data/sprite/¸ó½ºÅÍ/kind_of_beetle.spr",
+   "data/sprite/¸ó½ºÅÍ/king_dramoh.act",
+   "data/sprite/¸ó½ºÅÍ/king_dramoh.spr",
    "data/sprite/¸ó½ºÅÍ/knight_of_abyss.act",
    "data/sprite/¸ó½ºÅÍ/knight_of_abyss.spr",
    "data/sprite/¸ó½ºÅÍ/knocker.act",
@@ -12640,6 +12808,8 @@
    "data/sprite/¸ó½ºÅÍ/marse.spr",
    "data/sprite/¸ó½ºÅÍ/martin.act",
    "data/sprite/¸ó½ºÅÍ/martin.spr",
+   "data/sprite/¸ó½ºÅÍ/mastering.act",
+   "data/sprite/¸ó½ºÅÍ/mastering.spr",
    "data/sprite/¸ó½ºÅÍ/matyr.act",
    "data/sprite/¸ó½ºÅÍ/matyr.spr",
    "data/sprite/¸ó½ºÅÍ/mavka.act",
@@ -12674,6 +12844,14 @@
    "data/sprite/¸ó½ºÅÍ/mobster.spr",
    "data/sprite/¸ó½ºÅÍ/mole.act",
    "data/sprite/¸ó½ºÅÍ/mole.spr",
+   "data/sprite/¸ó½ºÅÍ/morocc_1.act",
+   "data/sprite/¸ó½ºÅÍ/morocc_1.spr",
+   "data/sprite/¸ó½ºÅÍ/morocc_2.act",
+   "data/sprite/¸ó½ºÅÍ/morocc_2.spr",
+   "data/sprite/¸ó½ºÅÍ/morocc_3.act",
+   "data/sprite/¸ó½ºÅÍ/morocc_3.spr",
+   "data/sprite/¸ó½ºÅÍ/morocc_4.act",
+   "data/sprite/¸ó½ºÅÍ/morocc_4.spr",
    "data/sprite/¸ó½ºÅÍ/muka.act",
    "data/sprite/¸ó½ºÅÍ/muka.spr",
    "data/sprite/¸ó½ºÅÍ/mummy.act",
@@ -12682,10 +12860,16 @@
    "data/sprite/¸ó½ºÅÍ/munak.spr",
    "data/sprite/¸ó½ºÅÍ/muscipular.act",
    "data/sprite/¸ó½ºÅÍ/muscipular.spr",
+   "data/sprite/¸ó½ºÅÍ/mutant_dragon.act",
+   "data/sprite/¸ó½ºÅÍ/mutant_dragon.spr",
    "data/sprite/¸ó½ºÅÍ/myst.act",
    "data/sprite/¸ó½ºÅÍ/myst.spr",
    "data/sprite/¸ó½ºÅÍ/mystcase.act",
    "data/sprite/¸ó½ºÅÍ/mystcase.spr",
+   "data/sprite/¸ó½ºÅÍ/mysteltainn.act",
+   "data/sprite/¸ó½ºÅÍ/mysteltainn.spr",
+   "data/sprite/¸ó½ºÅÍ/necromancer.act",
+   "data/sprite/¸ó½ºÅÍ/necromancer.spr",
    "data/sprite/¸ó½ºÅÍ/neraid.act",
    "data/sprite/¸ó½ºÅÍ/neraid.spr",
    "data/sprite/¸ó½ºÅÍ/nightmare.act",
@@ -12702,6 +12886,8 @@
    "data/sprite/¸ó½ºÅÍ/noxious.spr",
    "data/sprite/¸ó½ºÅÍ/obeaune.act",
    "data/sprite/¸ó½ºÅÍ/obeaune.spr",
+   "data/sprite/¸ó½ºÅÍ/observation.act",
+   "data/sprite/¸ó½ºÅÍ/observation.spr",
    "data/sprite/¸ó½ºÅÍ/obsidian.act",
    "data/sprite/¸ó½ºÅÍ/obsidian.spr",
    "data/sprite/¸ó½ºÅÍ/orc_archer.act",
@@ -12716,6 +12902,10 @@
    "data/sprite/¸ó½ºÅÍ/orc_zombie.spr",
    "data/sprite/¸ó½ºÅÍ/ork_warrior.act",
    "data/sprite/¸ó½ºÅÍ/ork_warrior.spr",
+   "data/sprite/¸ó½ºÅÍ/owl_baron.act",
+   "data/sprite/¸ó½ºÅÍ/owl_baron.spr",
+   "data/sprite/¸ó½ºÅÍ/owl_duke.act",
+   "data/sprite/¸ó½ºÅÍ/owl_duke.spr",
    "data/sprite/¸ó½ºÅÍ/panzer_goblin.act",
    "data/sprite/¸ó½ºÅÍ/panzer_goblin.spr",
    "data/sprite/¸ó½ºÅÍ/parasite.act",
@@ -12802,12 +12992,18 @@
    "data/sprite/¸ó½ºÅÍ/recon_robot.spr",
    "data/sprite/¸ó½ºÅÍ/red_eruma.act",
    "data/sprite/¸ó½ºÅÍ/red_eruma.spr",
+   "data/sprite/¸ó½ºÅÍ/red_mushroom.act",
+   "data/sprite/¸ó½ºÅÍ/red_mushroom.spr",
+   "data/sprite/¸ó½ºÅÍ/red_plant.act",
+   "data/sprite/¸ó½ºÅÍ/red_plant.spr",
    "data/sprite/¸ó½ºÅÍ/removal.act",
    "data/sprite/¸ó½ºÅÍ/removal.spr",
    "data/sprite/¸ó½ºÅÍ/repair_robot.act",
    "data/sprite/¸ó½ºÅÍ/repair_robot.spr",
    "data/sprite/¸ó½ºÅÍ/requiem.act",
    "data/sprite/¸ó½ºÅÍ/requiem.spr",
+   "data/sprite/¸ó½ºÅÍ/retribution.act",
+   "data/sprite/¸ó½ºÅÍ/retribution.spr",
    "data/sprite/¸ó½ºÅÍ/rice_cake_boy.act",
    "data/sprite/¸ó½ºÅÍ/rice_cake_boy.spr",
    "data/sprite/¸ó½ºÅÍ/rideword.act",
@@ -12824,6 +13020,8 @@
    "data/sprite/¸ó½ºÅÍ/rybio.spr",
    "data/sprite/¸ó½ºÅÍ/sageworm.act",
    "data/sprite/¸ó½ºÅÍ/sageworm.spr",
+   "data/sprite/¸ó½ºÅÍ/salamander.act",
+   "data/sprite/¸ó½ºÅÍ/salamander.spr",
    "data/sprite/¸ó½ºÅÍ/sand_man.act",
    "data/sprite/¸ó½ºÅÍ/sand_man.spr",
    "data/sprite/¸ó½ºÅÍ/sasquatch.act",
@@ -12842,6 +13040,10 @@
    "data/sprite/¸ó½ºÅÍ/seeker.spr",
    "data/sprite/¸ó½ºÅÍ/shellfish.act",
    "data/sprite/¸ó½ºÅÍ/shellfish.spr",
+   "data/sprite/¸ó½ºÅÍ/shelter.act",
+   "data/sprite/¸ó½ºÅÍ/shelter.spr",
+   "data/sprite/¸ó½ºÅÍ/shining_plant.act",
+   "data/sprite/¸ó½ºÅÍ/shining_plant.spr",
    "data/sprite/¸ó½ºÅÍ/shinobi.act",
    "data/sprite/¸ó½ºÅÍ/shinobi.spr",
    "data/sprite/¸ó½ºÅÍ/side_winder.act",
@@ -12850,6 +13052,10 @@
    "data/sprite/¸ó½ºÅÍ/siorava.spr",
    "data/sprite/¸ó½ºÅÍ/siroma.act",
    "data/sprite/¸ó½ºÅÍ/siroma.spr",
+   "data/sprite/¸ó½ºÅÍ/skeggiold.act",
+   "data/sprite/¸ó½ºÅÍ/skeggiold.spr",
+   "data/sprite/¸ó½ºÅÍ/skeggiold_.act",
+   "data/sprite/¸ó½ºÅÍ/skeggiold_.spr",
    "data/sprite/¸ó½ºÅÍ/skel_archer.act",
    "data/sprite/¸ó½ºÅÍ/skel_archer.spr",
    "data/sprite/¸ó½ºÅÍ/skel_prisoner.act",
@@ -12874,8 +13080,12 @@
    "data/sprite/¸ó½ºÅÍ/snowier.spr",
    "data/sprite/¸ó½ºÅÍ/sohee.act",
    "data/sprite/¸ó½ºÅÍ/sohee.spr",
+   "data/sprite/¸ó½ºÅÍ/solace.act",
+   "data/sprite/¸ó½ºÅÍ/solace.spr",
    "data/sprite/¸ó½ºÅÍ/solider.act",
    "data/sprite/¸ó½ºÅÍ/solider.spr",
+   "data/sprite/¸ó½ºÅÍ/sonia.act",
+   "data/sprite/¸ó½ºÅÍ/sonia.spr",
    "data/sprite/¸ó½ºÅÍ/spore.act",
    "data/sprite/¸ó½ºÅÍ/spore.spr",
    "data/sprite/¸ó½ºÅÍ/spring_rabbit.act",
@@ -12914,6 +13124,14 @@
    "data/sprite/¸ó½ºÅÍ/teddy_bear.spr",
    "data/sprite/¸ó½ºÅÍ/tengu.act",
    "data/sprite/¸ó½ºÅÍ/tengu.spr",
+   "data/sprite/¸ó½ºÅÍ/tha_despero.act",
+   "data/sprite/¸ó½ºÅÍ/tha_despero.spr",
+   "data/sprite/¸ó½ºÅÍ/tha_dolor.act",
+   "data/sprite/¸ó½ºÅÍ/tha_dolor.spr",
+   "data/sprite/¸ó½ºÅÍ/tha_maero.act",
+   "data/sprite/¸ó½ºÅÍ/tha_maero.spr",
+   "data/sprite/¸ó½ºÅÍ/tha_odium.act",
+   "data/sprite/¸ó½ºÅÍ/tha_odium.spr",
    "data/sprite/¸ó½ºÅÍ/thara_frog.act",
    "data/sprite/¸ó½ºÅÍ/thara_frog.spr",
    "data/sprite/¸ó½ºÅÍ/the_paper.act",
@@ -12928,8 +13146,12 @@
    "data/sprite/¸ó½ºÅÍ/thief_bug_male.spr",
    "data/sprite/¸ó½ºÅÍ/tikbalang.act",
    "data/sprite/¸ó½ºÅÍ/tikbalang.spr",
+   "data/sprite/¸ó½ºÅÍ/tirfing.act",
+   "data/sprite/¸ó½ºÅÍ/tirfing.spr",
    "data/sprite/¸ó½ºÅÍ/tiyanak.act",
    "data/sprite/¸ó½ºÅÍ/tiyanak.spr",
+   "data/sprite/¸ó½ºÅÍ/toad.act",
+   "data/sprite/¸ó½ºÅÍ/toad.spr",
    "data/sprite/¸ó½ºÅÍ/toucan.act",
    "data/sprite/¸ó½ºÅÍ/toucan.spr",
    "data/sprite/¸ó½ºÅÍ/tri_joint.act",
@@ -12940,6 +13162,8 @@
    "data/sprite/¸ó½ºÅÍ/uzhas.spr",
    "data/sprite/¸ó½ºÅÍ/vadon.act",
    "data/sprite/¸ó½ºÅÍ/vadon.spr",
+   "data/sprite/¸ó½ºÅÍ/vagabond_wolf.act",
+   "data/sprite/¸ó½ºÅÍ/vagabond_wolf.spr",
    "data/sprite/¸ó½ºÅÍ/vanberk.act",
    "data/sprite/¸ó½ºÅÍ/vanberk.spr",
    "data/sprite/¸ó½ºÅÍ/vavayaga.act",
@@ -12974,10 +13198,14 @@
    "data/sprite/¸ó½ºÅÍ/whisper.spr",
    "data/sprite/¸ó½ºÅÍ/whisper_boss.act",
    "data/sprite/¸ó½ºÅÍ/whisper_boss.spr",
+   "data/sprite/¸ó½ºÅÍ/white_plant.act",
+   "data/sprite/¸ó½ºÅÍ/white_plant.spr",
    "data/sprite/¸ó½ºÅÍ/wicked_nymph.act",
    "data/sprite/¸ó½ºÅÍ/wicked_nymph.spr",
    "data/sprite/¸ó½ºÅÍ/wild_ginseng.act",
    "data/sprite/¸ó½ºÅÍ/wild_ginseng.spr",
+   "data/sprite/¸ó½ºÅÍ/wild_rider.act",
+   "data/sprite/¸ó½ºÅÍ/wild_rider.spr",
    "data/sprite/¸ó½ºÅÍ/wild_rose.act",
    "data/sprite/¸ó½ºÅÍ/wild_rose.spr",
    "data/sprite/¸ó½ºÅÍ/wilow.act",
@@ -12998,6 +13226,8 @@
    "data/sprite/¸ó½ºÅÍ/worm_tail.spr",
    "data/sprite/¸ó½ºÅÍ/wraith.act",
    "data/sprite/¸ó½ºÅÍ/wraith.spr",
+   "data/sprite/¸ó½ºÅÍ/yellow_plant.act",
+   "data/sprite/¸ó½ºÅÍ/yellow_plant.spr",
    "data/sprite/¸ó½ºÅÍ/ygnizem.act",
    "data/sprite/¸ó½ºÅÍ/ygnizem.spr",
    "data/sprite/¸ó½ºÅÍ/yoyo.act",
@@ -13108,6 +13338,10 @@
    "data/wav/player_wooden_male.wav"
   ],
   "absent": [
+   "data/sprite/¸ó½ºÅÍ/aguardian90_8.gr2.act",
+   "data/sprite/¸ó½ºÅÍ/aguardian90_8.gr2.spr",
+   "data/sprite/¸ó½ºÅÍ/kguardian90_7.gr2.act",
+   "data/sprite/¸ó½ºÅÍ/kguardian90_7.gr2.spr",
    "data/sprite/ÀÎ°£Á·/¸öÅë/³²/¹«Èñ_³².act",
    "data/sprite/ÀÎ°£Á·/¸öÅë/³²/¹«Èñ_³².spr",
    "data/sprite/ÀÎ°£Á·/¸öÅë/¿©/¹Ùµå_¿©.act",
@@ -32261,6 +32495,9 @@
    "data/wav/butoijo_attack.wav",
    "data/wav/butoijo_damage.wav",
    "data/wav/butoijo_stand.wav",
+   "data/wav/byorgue_attack.wav",
+   "data/wav/byorgue_damage.wav",
+   "data/wav/byorgue_move.wav",
    "data/wav/c_tower_manager_attack.wav",
    "data/wav/c_tower_manager_die.wav",
    "data/wav/c_tower_manager_die2.wav",
@@ -32277,6 +32514,9 @@
    "data/wav/chepet_die.wav",
    "data/wav/chepet_move1.wav",
    "data/wav/chepet_move2.wav",
+   "data/wav/chimera_attack.wav",
+   "data/wav/chimera_damage.wav",
+   "data/wav/chimera_die.wav",
    "data/wav/chocho_attack.wav",
    "data/wav/chocho_damage.wav",
    "data/wav/chocho_die.wav",
@@ -32388,6 +32628,9 @@
    "data/wav/evil_druid_damage.wav",
    "data/wav/evil_druid_die.wav",
    "data/wav/evil_druid_die2.wav",
+   "data/wav/executioner_attack.wav",
+   "data/wav/executioner_die.wav",
+   "data/wav/executioner_stand.wav",
    "data/wav/explosion_attack.wav",
    "data/wav/explosion_die.wav",
    "data/wav/fake_angel_attack.wav",
@@ -32430,6 +32673,12 @@
    "data/wav/gazeti_attack.wav",
    "data/wav/gazeti_damage.wav",
    "data/wav/gazeti_die.wav",
+   "data/wav/gemini_attack.wav",
+   "data/wav/gemini_damage.wav",
+   "data/wav/gemini_die.wav",
+   "data/wav/gemini_move.wav",
+   "data/wav/gemini_move2.wav",
+   "data/wav/gemini_stand.wav",
    "data/wav/ghoul_attack3.wav",
    "data/wav/ghoul_attack4.wav",
    "data/wav/ghoul_damage.wav",
@@ -32467,6 +32716,8 @@
    "data/wav/gremlin_damage.wav",
    "data/wav/gremlin_die.wav",
    "data/wav/gremlin_stand.wav",
+   "data/wav/gryphon_die.wav",
+   "data/wav/gryphon_die2.wav",
    "data/wav/harpy_attack.wav",
    "data/wav/harpy_die.wav",
    "data/wav/harpy_stand.wav",
@@ -32507,6 +32758,11 @@
    "data/wav/hydra_die2.wav",
    "data/wav/hydra_die3.wav",
    "data/wav/hydra_stand.wav",
+   "data/wav/hydro_attack.wav",
+   "data/wav/hydro_damage.wav",
+   "data/wav/hydro_die.wav",
+   "data/wav/hydro_move.wav",
+   "data/wav/hydro_stand.wav",
    "data/wav/hylozoist_attack.wav",
    "data/wav/hylozoist_die.wav",
    "data/wav/ice_titan_attack.wav",
@@ -32548,9 +32804,14 @@
    "data/wav/karakasa_attack.wav",
    "data/wav/karakasa_die.wav",
    "data/wav/karakasa_move.wav",
+   "data/wav/kasa_attack.wav",
+   "data/wav/kasa_die.wav",
    "data/wav/khalitzburg_attack.wav",
    "data/wav/khalitzburg_die.wav",
    "data/wav/khalitzburg_move.wav",
+   "data/wav/king_dramoh_attack.wav",
+   "data/wav/king_dramoh_damage.wav",
+   "data/wav/king_dramoh_move.wav",
    "data/wav/knight_of_abyss_attack1.wav",
    "data/wav/knight_of_abyss_attack2.wav",
    "data/wav/knight_of_abyss_die.wav",
@@ -32679,6 +32940,19 @@
    "data/wav/monster_wood.wav",
    "data/wav/monster_woodenmail.wav",
    "data/wav/monster_zombie.wav",
+   "data/wav/moonlight_attack.wav",
+   "data/wav/moonlight_die.wav",
+   "data/wav/moonlight_move.wav",
+   "data/wav/morocc_2_damage.wav",
+   "data/wav/morocc_2_die.wav",
+   "data/wav/morocc_2_stand.wav",
+   "data/wav/morocc_3_attack.wav",
+   "data/wav/morocc_3_damage.wav",
+   "data/wav/morocc_3_die.wav",
+   "data/wav/morocc_3_stand.wav",
+   "data/wav/morocc_4_attack.wav",
+   "data/wav/morocc_4_die.wav",
+   "data/wav/morocc_4_stand.wav",
    "data/wav/muka_attack.wav",
    "data/wav/muka_die.wav",
    "data/wav/muka_move.wav",
@@ -32696,10 +32970,15 @@
    "data/wav/muscipular_damage.wav",
    "data/wav/muscipular_die.wav",
    "data/wav/muscipular_stand.wav",
+   "data/wav/mutant_dragon_damage.wav",
+   "data/wav/mutant_dragon_stand.wav",
    "data/wav/myst_attack.wav",
    "data/wav/mystcase_attack.wav",
    "data/wav/mystcase_die.wav",
    "data/wav/mystcase_move.wav",
+   "data/wav/mysteltainn_attack.wav",
+   "data/wav/necromancer_attack.wav",
+   "data/wav/necromancer_die.wav",
    "data/wav/neraid_attack.wav",
    "data/wav/neraid_die.wav",
    "data/wav/nightmare_attack1.wav",
@@ -32731,6 +33010,9 @@
    "data/wav/obeaune_die.wav",
    "data/wav/obeaune_move1.wav",
    "data/wav/obeaune_move2.wav",
+   "data/wav/observation_attack.wav",
+   "data/wav/observation_damage.wav",
+   "data/wav/observation_die.wav",
    "data/wav/orc_archer_attack.wav",
    "data/wav/orc_baby_attack.wav",
    "data/wav/orc_baby_damage.wav",
@@ -32747,6 +33029,8 @@
    "data/wav/ork_warrior_die2.wav",
    "data/wav/ork_warrior_step1.wav",
    "data/wav/ork_warrior_step2.wav",
+   "data/wav/owl_duke_die1.wav",
+   "data/wav/owl_duke_die2.wav",
    "data/wav/parasite_attack.wav",
    "data/wav/parasite_die.wav",
    "data/wav/pasana_attack.wav",
@@ -32805,6 +33089,11 @@
    "data/wav/raggler_attack.wav",
    "data/wav/raggler_die.wav",
    "data/wav/raggler_move.wav",
+   "data/wav/randgris_attack.wav",
+   "data/wav/randgris_damage.wav",
+   "data/wav/randgris_die.wav",
+   "data/wav/randgris_move.wav",
+   "data/wav/randgris_stand.wav",
    "data/wav/raydric_attack.wav",
    "data/wav/raydric_damage.wav",
    "data/wav/raydric_die.wav",
@@ -32821,6 +33110,8 @@
    "data/wav/removal_stand.wav",
    "data/wav/requiem_die.wav",
    "data/wav/requiem_move.wav",
+   "data/wav/retribution_attack.wav",
+   "data/wav/retribution_die.wav",
    "data/wav/rice_cake_boy_attack.wav",
    "data/wav/rice_cake_boy_damage.wav",
    "data/wav/rice_cake_boy_stand.wav",
@@ -32837,6 +33128,9 @@
    "data/wav/roween_die.wav",
    "data/wav/sageworm_attack.wav",
    "data/wav/sageworm_stand.wav",
+   "data/wav/salamander_attack.wav",
+   "data/wav/salamander_damage.wav",
+   "data/wav/salamander_stand.wav",
    "data/wav/savage_attack.wav",
    "data/wav/savage_babe_attack.wav",
    "data/wav/savage_babe_move.wav",
@@ -32967,6 +33261,12 @@
    "data/wav/shellfish_attack.wav",
    "data/wav/shellfish_die.wav",
    "data/wav/shellfish_move.wav",
+   "data/wav/shelter_attack.wav",
+   "data/wav/shelter_damage.wav",
+   "data/wav/shelter_die.wav",
+   "data/wav/shelter_die2.wav",
+   "data/wav/shelter_move.wav",
+   "data/wav/shelter_stand.wav",
    "data/wav/siorava_attack.wav",
    "data/wav/siorava_die.wav",
    "data/wav/siorava_move.wav",
@@ -32974,6 +33274,11 @@
    "data/wav/siroma_damage.wav",
    "data/wav/siroma_die.wav",
    "data/wav/siroma_move.wav",
+   "data/wav/skeggiold_attack.wav",
+   "data/wav/skeggiold_damage.wav",
+   "data/wav/skeggiold_die.wav",
+   "data/wav/skeggiold_move.wav",
+   "data/wav/skeggiold_stand.wav",
    "data/wav/skel_archer_attack.wav",
    "data/wav/skel_archer_die.wav",
    "data/wav/skel_damage.wav",
@@ -32998,6 +33303,11 @@
    "data/wav/snowier_stand.wav",
    "data/wav/sohee_attack.wav",
    "data/wav/sohee_stand.wav",
+   "data/wav/solace_attack.wav",
+   "data/wav/solace_damage.wav",
+   "data/wav/solace_die.wav",
+   "data/wav/solace_move.wav",
+   "data/wav/solace_stand.wav",
    "data/wav/spore_attack.wav",
    "data/wav/spore_damage.wav",
    "data/wav/spore_die.wav",
@@ -33049,10 +33359,26 @@
    "data/wav/tengu_move.wav",
    "data/wav/tengu_stand1.wav",
    "data/wav/tengu_stand2.wav",
+   "data/wav/tha_despero_attack.wav",
+   "data/wav/tha_despero_damage.wav",
+   "data/wav/tha_despero_die.wav",
+   "data/wav/tha_dolor_attack.wav",
+   "data/wav/tha_dolor_damage.wav",
+   "data/wav/tha_dolor_die.wav",
+   "data/wav/tha_maero_attack.wav",
+   "data/wav/tha_maero_die.wav",
+   "data/wav/tha_maero_stand.wav",
+   "data/wav/tha_odium_attack.wav",
+   "data/wav/tha_odium_damage.wav",
+   "data/wav/tha_odium_die.wav",
+   "data/wav/tha_odium_move.wav",
+   "data/wav/tha_odium_stand.wav",
    "data/wav/the_paper_attack.wav",
    "data/wav/the_paper_die.wav",
    "data/wav/thief_bug_damage.wav",
    "data/wav/tirfing_attack.wav",
+   "data/wav/tirfing_die.wav",
+   "data/wav/tirfing_move.wav",
    "data/wav/toucan_attack.wav",
    "data/wav/toucan_die.wav",
    "data/wav/toucan_stand.wav",
@@ -33160,10 +33486,10 @@
   "absent": []
  },
  "runtimeDir": "public/ro/client/rbl",
- "treeSha256": "81c5d314794018bada2f90446a9d9c29725db526a86afa6bbee428e499b41dd3",
- "fileCount": 30839,
- "objectCount": 26575,
- "totalBytes": 3646758534,
+ "treeSha256": "9a42fdc9962aac210d371441a8b2a1f08e36fa25d25f553b6a7dd649df88ea75",
+ "fileCount": 31039,
+ "objectCount": 26692,
+ "totalBytes": 3677894325,
  "missing": [],
  "files": [
   {
@@ -123367,6 +123693,20 @@
    "sha256": "eb62992e0946dc97739a833c44ac68911326f63b11f4a680090f1319a4ca8381"
   },
   {
+   "key": "data/sprite/¸ó½ºÅÍ/angeling.act",
+   "path": "data\\sprite\\몬스터\\angeling.act",
+   "source": "data0.grf",
+   "bytes": 187316,
+   "sha256": "125fb7058b6d3b52e88f83a0a993fee45017c0b491e100034d46d674087bc08b"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/angeling.spr",
+   "path": "data\\sprite\\몬스터\\angeling.spr",
+   "source": "data0.grf",
+   "bytes": 41740,
+   "sha256": "211d965497366fdc12a7bcaf48c5f4d9b6ae9b5d04660d7e50fa3d07710eb174"
+  },
+  {
    "key": "data/sprite/¸ó½ºÅÍ/angra_mantis.act",
    "path": "data\\sprite\\몬스터\\angra_mantis.act",
    "source": "data0.grf",
@@ -123505,6 +123845,20 @@
    "source": "data0.grf",
    "bytes": 310614,
    "sha256": "4b46ada240f2fdd30298cb217f21fbd85aa7f29cc3d9bd8c27837ec350f007e3"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/archangeling.act",
+   "path": "data\\sprite\\몬스터\\archangeling.act",
+   "source": "data0.grf",
+   "bytes": 150316,
+   "sha256": "dc4108c698272c0fe9b07d9cbd8194dd9487d21e4677564817554e38c197bb69"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/archangeling.spr",
+   "path": "data\\sprite\\몬스터\\archangeling.spr",
+   "source": "data0.grf",
+   "bytes": 41739,
+   "sha256": "3901019cc63c45241d23c94c7f74dea3eb9b4f84c4c7df56beda965ac83426c8"
   },
   {
    "key": "data/sprite/¸ó½ºÅÍ/archdam.act",
@@ -123703,6 +124057,20 @@
    "sha256": "2eb950fdda5978d28d0f73cba4bfd0bcd3250ffbf202567325ff988698a3f979"
   },
   {
+   "key": "data/sprite/¸ó½ºÅÍ/black_mushroom.act",
+   "path": "data\\sprite\\몬스터\\black_mushroom.act",
+   "source": "data0.grf",
+   "bytes": 17020,
+   "sha256": "fdddb79d753e975fda4fc6ab2efefd7d0905f9973ae0220b8cb9f820db835513"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/black_mushroom.spr",
+   "path": "data\\sprite\\몬스터\\black_mushroom.spr",
+   "source": "data0.grf",
+   "bytes": 1562,
+   "sha256": "a231244ab83bb4c9588850bf7f60d4f6750b6b21fac7dda57312e320e4300685"
+  },
+  {
    "key": "data/sprite/¸ó½ºÅÍ/blazzer.act",
    "path": "data\\sprite\\몬스터\\blazzer.act",
    "source": "data0.grf",
@@ -123757,6 +124125,20 @@
    "source": "data0.grf",
    "bytes": 450913,
    "sha256": "4c66b01db7a7a3439239a34828ece38618a79c7d8e0647dff2caa7ff20166baa"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/blue_plant.act",
+   "path": "data\\sprite\\몬스터\\blue_plant.act",
+   "source": "data0.grf",
+   "bytes": 42876,
+   "sha256": "7709d4970e81b8ad088f482ca7e52cc2013a5f410dd5f69b7e581524bb4c038a"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/blue_plant.spr",
+   "path": "data\\sprite\\몬스터\\blue_plant.spr",
+   "source": "data0.grf",
+   "bytes": 4763,
+   "sha256": "19d48e8356738ca4f77224c1db82615c487dd45d2a4464c4de2b94ea9a7af4c8"
   },
   {
    "key": "data/sprite/¸ó½ºÅÍ/bon_gun.act",
@@ -123843,6 +124225,20 @@
    "sha256": "b4a1f5dd6555a0cbf67bc871d37c04d9a65a190fa1c51e502b827e02199d873b"
   },
   {
+   "key": "data/sprite/¸ó½ºÅÍ/byorgue.act",
+   "path": "data\\sprite\\몬스터\\byorgue.act",
+   "source": "data0.grf",
+   "bytes": 43620,
+   "sha256": "6678c7cb09aaef27b5a9768cd2898ad37e964a767e5ce7cb2581fd6e11f81fab"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/byorgue.spr",
+   "path": "data\\sprite\\몬스터\\byorgue.spr",
+   "source": "data0.grf",
+   "bytes": 130773,
+   "sha256": "3231f7d7bf8634d1a4c4675e547a881f367ba0dba7ce9cd6cab0014a508db5ca"
+  },
+  {
    "key": "data/sprite/¸ó½ºÅÍ/c_tower_manager.act",
    "path": "data\\sprite\\몬스터\\c_tower_manager.act",
    "source": "data0.grf",
@@ -123883,6 +124279,20 @@
    "source": "data0.grf",
    "bytes": 144586,
    "sha256": "1795ae9b30e6b314de675c326f6b49a0647f9a5833dfb373c5a80be9715ed82c"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/cat_o_nine_tail.act",
+   "path": "data\\sprite\\몬스터\\cat_o_nine_tail.act",
+   "source": "data0.grf",
+   "bytes": 54004,
+   "sha256": "80580c2a64e44b5c5174daa9f0c31de9051f88d269871417495ec3c3e989628a"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/cat_o_nine_tail.spr",
+   "path": "data\\sprite\\몬스터\\cat_o_nine_tail.spr",
+   "source": "data0.grf",
+   "bytes": 89901,
+   "sha256": "8ebf06f77b9c5d49c41b14a473834173d9b25ae925c4fb57faedfba58964907f"
   },
   {
    "key": "data/sprite/¸ó½ºÅÍ/cendrawasih.act",
@@ -123953,6 +124363,20 @@
    "source": "data0.grf",
    "bytes": 127182,
    "sha256": "dbca8c3062d0a27e5b97baed88a915d201089a74408fe1e5a666f80b93066f89"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/chimera.act",
+   "path": "data\\sprite\\몬스터\\chimera.act",
+   "source": "data0.grf",
+   "bytes": 43348,
+   "sha256": "c5da4bec6b2e1e90e3eadfeec49d42dc526776c9f4f9dd8ad8d57f6e3ea7aede"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/chimera.spr",
+   "path": "data\\sprite\\몬스터\\chimera.spr",
+   "source": "data0.grf",
+   "bytes": 580656,
+   "sha256": "444fbc9ecc45b90d066411ca4c61ea48c0026f5740ac0b472db5054ba143860a"
   },
   {
    "key": "data/sprite/¸ó½ºÅÍ/chocho.act",
@@ -124235,6 +124659,20 @@
    "sha256": "72997bb650229a696571ffbf8eb79566fce07579d8555767db5ad3214bfb216d"
   },
   {
+   "key": "data/sprite/¸ó½ºÅÍ/dark_illusion.act",
+   "path": "data\\sprite\\몬스터\\dark_illusion.act",
+   "source": "data0.grf",
+   "bytes": 109108,
+   "sha256": "b22fe34a98104225ccc0d24671604885a2513dfc9f6ecbca4b9cfca9aa45665c"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/dark_illusion.spr",
+   "path": "data\\sprite\\몬스터\\dark_illusion.spr",
+   "source": "data0.grf",
+   "bytes": 832935,
+   "sha256": "5454d1ce6b413f612c2ae8b525442a7778775ed9bad99c60387521c41fe0c7fe"
+  },
+  {
    "key": "data/sprite/¸ó½ºÅÍ/dark_priest.act",
    "path": "data\\sprite\\몬스터\\dark_priest.act",
    "source": "data0.grf",
@@ -124359,6 +124797,20 @@
    "source": "data0.grf",
    "bytes": 33612,
    "sha256": "d6e68bee3ce19ee0fad8b399ab32500abead3af979a48a471ea8e56ecfc920cb"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/deviling.act",
+   "path": "data\\sprite\\몬스터\\deviling.act",
+   "source": "data0.grf",
+   "bytes": 82708,
+   "sha256": "416ea1793c960070a5d87f27f7cc045b6d896246904ff97f1493c1259c222ae3"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/deviling.spr",
+   "path": "data\\sprite\\몬스터\\deviling.spr",
+   "source": "data0.grf",
+   "bytes": 40685,
+   "sha256": "13483e30fc700cffb773d0b0c8eff30a09cb0b4987bc4adbd10b7232d4079cc1"
   },
   {
    "key": "data/sprite/¸ó½ºÅÍ/deviruchi.act",
@@ -124599,6 +125051,20 @@
    "sha256": "622d1bb9c561d099b06f775eaf5eca9ab8db51f38ebc71a8c15207fc9fba17a0"
   },
   {
+   "key": "data/sprite/¸ó½ºÅÍ/dragon_fly.act",
+   "path": "data\\sprite\\몬스터\\dragon_fly.act",
+   "source": "data0.grf",
+   "bytes": 67636,
+   "sha256": "8eaef0bd00bacb222ecf0d1fe48e4a68e76ba64df60114394dc97fa04e6e05f2"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/dragon_fly.spr",
+   "path": "data\\sprite\\몬스터\\dragon_fly.spr",
+   "source": "data0.grf",
+   "bytes": 10764,
+   "sha256": "82e78389ee169e08558172990c2a4e02bc04f6e2eb1f52b1f3143adb435f215c"
+  },
+  {
    "key": "data/sprite/¸ó½ºÅÍ/dragon_tail.act",
    "path": "data\\sprite\\몬스터\\dragon_tail.act",
    "source": "data0.grf",
@@ -124711,6 +125177,20 @@
    "sha256": "41dd7d05f7bcdbf5524c63401701462277d069412ce21c3a1dabe5f199d37494"
   },
   {
+   "key": "data/sprite/¸ó½ºÅÍ/e_angry_mimic.act",
+   "path": "data\\sprite\\몬스터\\e_angry_mimic.act",
+   "source": "data0.grf",
+   "bytes": 42452,
+   "sha256": "9eb641b7f2b663e32630440b67151f4446d75cd6b006374c1e42956883b3bce4"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/e_angry_mimic.spr",
+   "path": "data\\sprite\\몬스터\\e_angry_mimic.spr",
+   "source": "data0.grf",
+   "bytes": 171720,
+   "sha256": "0cc168671d481e3e99267c46d7f2bb91db4b7eb4add3891e97acc6de6484563e"
+  },
+  {
    "key": "data/sprite/¸ó½ºÅÍ/echio.act",
    "path": "data\\sprite\\몬스터\\echio.act",
    "source": "data0.grf",
@@ -124723,6 +125203,20 @@
    "source": "data0.grf",
    "bytes": 101556,
    "sha256": "f0a343e9c088bef48da3e47958a500491d7ddb5a758c89de1753aca354d5dcfe"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/eclipse.act",
+   "path": "data\\sprite\\몬스터\\eclipse.act",
+   "source": "data0.grf",
+   "bytes": 61908,
+   "sha256": "92cae01fd889bd5d0e92cc4e6d93c46aa945fb3145e8678887ba1cc90c56806c"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/eclipse.spr",
+   "path": "data\\sprite\\몬스터\\eclipse.spr",
+   "source": "data0.grf",
+   "bytes": 22674,
+   "sha256": "18d1cd1b2e8f076a0b2e03a3592ded78958f6d291fa6186c135bb36b6d2a4a4f"
   },
   {
    "key": "data/sprite/¸ó½ºÅÍ/eggyra.act",
@@ -124849,6 +125343,20 @@
    "source": "data0.grf",
    "bytes": 395733,
    "sha256": "7b612eb4608cc20b24b328e99ceb9ba3794c38aacd38e3b6c87b228a70707b07"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/executioner.act",
+   "path": "data\\sprite\\몬스터\\executioner.act",
+   "source": "data0.grf",
+   "bytes": 46236,
+   "sha256": "b1b0f83cdb5224a8e0c132f2910238927d702f1d497347f01d2d02ed4bced4ce"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/executioner.spr",
+   "path": "data\\sprite\\몬스터\\executioner.spr",
+   "source": "data0.grf",
+   "bytes": 80419,
+   "sha256": "773ae0cdd246fa9ba3d6f5e5d2c6a9b17382ed5863e798f041fa9884d1e731bb"
   },
   {
    "key": "data/sprite/¸ó½ºÅÍ/exploration_rover.act",
@@ -125019,6 +125527,20 @@
    "sha256": "b66a8c343fe1d30f147937ed025fb3e6c30e8826516beacd5d7406dd39f26c47"
   },
   {
+   "key": "data/sprite/¸ó½ºÅÍ/firepit.act",
+   "path": "data\\sprite\\몬스터\\firepit.act",
+   "source": "data0.grf",
+   "bytes": 272084,
+   "sha256": "f5e6834049fe2c51ad39978acacdfb10661de77c1be4c32589ef03611cae82b1"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/firepit.spr",
+   "path": "data\\sprite\\몬스터\\firepit.spr",
+   "source": "data0.grf",
+   "bytes": 19470212,
+   "sha256": "6e97d645f7ee4dd9a91dd9713a960042504d97e45c08fb44822744aa47cc1b3e"
+  },
+  {
    "key": "data/sprite/¸ó½ºÅÍ/flame_skull.act",
    "path": "data\\sprite\\몬스터\\flame_skull.act",
    "source": "data0.grf",
@@ -125117,6 +125639,20 @@
    "sha256": "69fe5748d1eb5b72871461dc8f3dc407682d95051f11682b7a1fc1bb17d48b9a"
   },
   {
+   "key": "data/sprite/¸ó½ºÅÍ/g_randgris.act",
+   "path": "data\\sprite\\몬스터\\g_randgris.act",
+   "source": "data0.grf",
+   "bytes": 31204,
+   "sha256": "bde8dc81c764625dc2a767ba15833c8dafdb872dec962786223dea5d0368993e"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/g_randgris.spr",
+   "path": "data\\sprite\\몬스터\\g_randgris.spr",
+   "source": "data0.grf",
+   "bytes": 308892,
+   "sha256": "b1ccb99c949cc483132c66ce05d797a720ff0935f71abfc978022c8e936ba5f6"
+  },
+  {
    "key": "data/sprite/¸ó½ºÅÍ/galapago.act",
    "path": "data\\sprite\\몬스터\\galapago.act",
    "source": "data0.grf",
@@ -125129,6 +125665,20 @@
    "source": "data0.grf",
    "bytes": 76916,
    "sha256": "73900592452d16a492ee1eaa855608c2649bd93ac5c499095d5e94b77c55adcf"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/galion.act",
+   "path": "data\\sprite\\몬스터\\galion.act",
+   "source": "data0.grf",
+   "bytes": 34684,
+   "sha256": "b585cf3a196cb951296f41a1bb8c101c92540fe49dc5541739edbe8c2b19f1a7"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/galion.spr",
+   "path": "data\\sprite\\몬스터\\galion.spr",
+   "source": "data0.grf",
+   "bytes": 78496,
+   "sha256": "51b35321df2b2bac0dd62ea665371049098d57b95ffba77d36f9e3578c69b843"
   },
   {
    "key": "data/sprite/¸ó½ºÅÍ/gargoyle.act",
@@ -125173,6 +125723,20 @@
    "sha256": "f38fbcd82913c6a64026fda2f59e80f00e8dedf1bcb16af4b2fcedc95ed0c4c9"
   },
   {
+   "key": "data/sprite/¸ó½ºÅÍ/gemini.act",
+   "path": "data\\sprite\\몬스터\\gemini.act",
+   "source": "data0.grf",
+   "bytes": 53420,
+   "sha256": "8329427d5e7b5f22d7f41471f4530273d7fcbdcb5cfd09c9b10acea1f2e88ecf"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/gemini.spr",
+   "path": "data\\sprite\\몬스터\\gemini.spr",
+   "source": "data0.grf",
+   "bytes": 159180,
+   "sha256": "7b33f9b5b053e748b85d9246a858ebd4182ca6cbdfd062b2d6ba08ca49e26277"
+  },
+  {
    "key": "data/sprite/¸ó½ºÅÍ/geographer.act",
    "path": "data\\sprite\\몬스터\\geographer.act",
    "source": "data0.grf",
@@ -125185,6 +125749,20 @@
    "source": "data0.grf",
    "bytes": 79371,
    "sha256": "5eed1ccc9e69be620a9cfca91f0647308bc14f2272d9735c57b6bb0e71de780c"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/ghostring.act",
+   "path": "data\\sprite\\몬스터\\ghostring.act",
+   "source": "data0.grf",
+   "bytes": 57164,
+   "sha256": "62200b45ef6822fa953e2d015f75f5c0594c318ae08c3d766858b1b6280dddbc"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/ghostring.spr",
+   "path": "data\\sprite\\몬스터\\ghostring.spr",
+   "source": "data0.grf",
+   "bytes": 24248,
+   "sha256": "b1c3d784fef72d01e4b1a0f565373725df4e5d70be727f59da4735944fd65c1b"
   },
   {
    "key": "data/sprite/¸ó½ºÅÍ/ghoul.act",
@@ -125411,6 +125989,20 @@
    "sha256": "8859550c68006072f45e9447acc6cad3573bc72f706a6261c6d776c1a943c593"
   },
   {
+   "key": "data/sprite/¸ó½ºÅÍ/green_plant.act",
+   "path": "data\\sprite\\몬스터\\green_plant.act",
+   "source": "data0.grf",
+   "bytes": 42876,
+   "sha256": "98b743dccdf21c50299f75f6bf9d4c19400ed66a296cef23f898a8f805e97db0"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/green_plant.spr",
+   "path": "data\\sprite\\몬스터\\green_plant.spr",
+   "source": "data0.grf",
+   "bytes": 4763,
+   "sha256": "19d48e8356738ca4f77224c1db82615c487dd45d2a4464c4de2b94ea9a7af4c8"
+  },
+  {
    "key": "data/sprite/¸ó½ºÅÍ/gremlin.act",
    "path": "data\\sprite\\몬스터\\gremlin.act",
    "source": "data0.grf",
@@ -125437,6 +126029,20 @@
    "source": "data0.grf",
    "bytes": 335537,
    "sha256": "326db7c9a72b31ab1ef8f9b674d3604def32ad0e1d21f5da91d0aaa565904346"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/gryphon.act",
+   "path": "data\\sprite\\몬스터\\gryphon.act",
+   "source": "data0.grf",
+   "bytes": 128628,
+   "sha256": "d04e90755aba2b9e93d330ad3d066b2a4651900398ebd90e9b2c90be3c70762c"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/gryphon.spr",
+   "path": "data\\sprite\\몬스터\\gryphon.spr",
+   "source": "data0.grf",
+   "bytes": 350078,
+   "sha256": "fa0b954fe34408264768478ea1c4b29a17a4b244621cd6a177d7ec31a2b7f186"
   },
   {
    "key": "data/sprite/¸ó½ºÅÍ/harpy.act",
@@ -125675,6 +126281,20 @@
    "source": "data0.grf",
    "bytes": 30229,
    "sha256": "2a93f29c1bba1d3319398df2a98e16da59cf7dbbe48ae0b98a4d615b4b8d3dce"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/hydro.act",
+   "path": "data\\sprite\\몬스터\\hydro.act",
+   "source": "data0.grf",
+   "bytes": 50212,
+   "sha256": "94413d8d2e810d9abc81288a0108cddd8d64bc25bc0df2e1fbe6f105a514b4a9"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/hydro.spr",
+   "path": "data\\sprite\\몬스터\\hydro.spr",
+   "source": "data0.grf",
+   "bytes": 314718,
+   "sha256": "d9e8075f89a37e618de79860e91ff0e15740006b9dc272696c04f3b3205807f7"
   },
   {
    "key": "data/sprite/¸ó½ºÅÍ/hyegun.act",
@@ -125929,6 +126549,20 @@
    "sha256": "58bccd75021f20c4521655f5553c506b2c838fff3bda6260c0d2c61f62a34af2"
   },
   {
+   "key": "data/sprite/¸ó½ºÅÍ/kasa.act",
+   "path": "data\\sprite\\몬스터\\kasa.act",
+   "source": "data0.grf",
+   "bytes": 44636,
+   "sha256": "d0882fbe919c6a6e67eb51a011ebeea5a2acdf9de11e97510ededdff6db62176"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/kasa.spr",
+   "path": "data\\sprite\\몬스터\\kasa.spr",
+   "source": "data0.grf",
+   "bytes": 204589,
+   "sha256": "bd59c068b3bd110739ad7f25c41bd777960dc8922aa1338069e8101af16ab3fd"
+  },
+  {
    "key": "data/sprite/¸ó½ºÅÍ/kavac.act",
    "path": "data\\sprite\\몬스터\\kavac.act",
    "source": "data0.grf",
@@ -125983,6 +126617,20 @@
    "source": "data0.grf",
    "bytes": 62405,
    "sha256": "830a1384ae47fc3153acf7ff7b1e850c702259e41f9a635c0cfb290bac7267f7"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/king_dramoh.act",
+   "path": "data\\sprite\\몬스터\\king_dramoh.act",
+   "source": "data0.grf",
+   "bytes": 54004,
+   "sha256": "d4945ce4bb0cc8386ce24c587f7a7c6f5187e34dfe833cbf665d303b0f1801cf"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/king_dramoh.spr",
+   "path": "data\\sprite\\몬스터\\king_dramoh.spr",
+   "source": "data0.grf",
+   "bytes": 267370,
+   "sha256": "6a0e86a5fc97ae1cf6e2c934a2b74e2c460470b67faa72f46b35839c28197880"
   },
   {
    "key": "data/sprite/¸ó½ºÅÍ/knight_of_abyss.act",
@@ -126545,6 +127193,20 @@
    "sha256": "2b9a6abd1f34088adcf4b00b2b074197e4426eecb370170b866ecb5524deaa43"
   },
   {
+   "key": "data/sprite/¸ó½ºÅÍ/mastering.act",
+   "path": "data\\sprite\\몬스터\\mastering.act",
+   "source": "data0.grf",
+   "bytes": 80420,
+   "sha256": "b2b00bcbcb8552e1067c9aca92562a37d420c6ffc1876cd59b85297394665dd7"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/mastering.spr",
+   "path": "data\\sprite\\몬스터\\mastering.spr",
+   "source": "data0.grf",
+   "bytes": 39828,
+   "sha256": "c8ee8e805a31bcf01fe279549472b5ada35270f1b91d8afdf94c75106f2d9113"
+  },
+  {
    "key": "data/sprite/¸ó½ºÅÍ/matyr.act",
    "path": "data\\sprite\\몬스터\\matyr.act",
    "source": "data0.grf",
@@ -126783,6 +127445,62 @@
    "sha256": "aa666dbab83d2392a80e86a0fa3b9fe734c47f720961e9446ee57084861b8727"
   },
   {
+   "key": "data/sprite/¸ó½ºÅÍ/morocc_1.act",
+   "path": "data\\sprite\\몬스터\\morocc_1.act",
+   "source": "data0.grf",
+   "bytes": 25748,
+   "sha256": "e63646091844ea1cf0d0b9aa67f5a2b3cf81b7716e006bf646a13d1e54197c25"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/morocc_1.spr",
+   "path": "data\\sprite\\몬스터\\morocc_1.spr",
+   "source": "data0.grf",
+   "bytes": 376679,
+   "sha256": "1c8bc31ca5ca54f1babeb9ac06dd2d6068940778c2b9d6c3bde1d7a4922a093a"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/morocc_2.act",
+   "path": "data\\sprite\\몬스터\\morocc_2.act",
+   "source": "data0.grf",
+   "bytes": 36444,
+   "sha256": "d7cd1268104af3ef3c2194c9d26e4696149f1d596c708108c34a929c5e352d49"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/morocc_2.spr",
+   "path": "data\\sprite\\몬스터\\morocc_2.spr",
+   "source": "data0.grf",
+   "bytes": 135596,
+   "sha256": "324e6ce9d0c65f06e26e74d16c386fde59d535413f18312205b57272a1a9d364"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/morocc_3.act",
+   "path": "data\\sprite\\몬스터\\morocc_3.act",
+   "source": "data0.grf",
+   "bytes": 38908,
+   "sha256": "b3c66fb03cb42e2680589fdcafe3962607c435cab784891418cde0f00460042e"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/morocc_3.spr",
+   "path": "data\\sprite\\몬스터\\morocc_3.spr",
+   "source": "data0.grf",
+   "bytes": 94134,
+   "sha256": "d06db94e69ac4e81f93290c3e6844dcd55e8d74ccbf5405304a69b2f3ce815fc"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/morocc_4.act",
+   "path": "data\\sprite\\몬스터\\morocc_4.act",
+   "source": "data0.grf",
+   "bytes": 28308,
+   "sha256": "048b2c963b951fafd05e22d3ce57b1d820d7fd3ccb3e38f31a2d94b2acbd74d3"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/morocc_4.spr",
+   "path": "data\\sprite\\몬스터\\morocc_4.spr",
+   "source": "data0.grf",
+   "bytes": 133980,
+   "sha256": "d4607fb03cd0487c05f7e24d6bccd95c25968b3df14012f3fa5abdc92d24be2d"
+  },
+  {
    "key": "data/sprite/¸ó½ºÅÍ/muka.act",
    "path": "data\\sprite\\몬스터\\muka.act",
    "source": "data0.grf",
@@ -126839,6 +127557,20 @@
    "sha256": "dea7137aaff0fb73f30eb4e8d5256cfdc91309e5b80f553c897440c2d06e3fd8"
   },
   {
+   "key": "data/sprite/¸ó½ºÅÍ/mutant_dragon.act",
+   "path": "data\\sprite\\몬스터\\mutant_dragon.act",
+   "source": "data0.grf",
+   "bytes": 161012,
+   "sha256": "55b1ea25a3e37af87d13c3b29539b1db1c19b0aebcfe70077c0b04428213b016"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/mutant_dragon.spr",
+   "path": "data\\sprite\\몬스터\\mutant_dragon.spr",
+   "source": "data0.grf",
+   "bytes": 390915,
+   "sha256": "30cb6bba733bb2c5cd9197e44d8ccba583e1e0594d08c696c168b7cf5f96638a"
+  },
+  {
    "key": "data/sprite/¸ó½ºÅÍ/myst.act",
    "path": "data\\sprite\\몬스터\\myst.act",
    "source": "data0.grf",
@@ -126865,6 +127597,34 @@
    "source": "data0.grf",
    "bytes": 142803,
    "sha256": "9fe3df7aa0a6a28a249bc4f21183edfcba3f54b5722e259151b8a1d1bb5937bc"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/mysteltainn.act",
+   "path": "data\\sprite\\몬스터\\mysteltainn.act",
+   "source": "data0.grf",
+   "bytes": 60716,
+   "sha256": "9f99f504c14614637618747d959c6a9bb381edc82493e4725b9035ffb1015571"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/mysteltainn.spr",
+   "path": "data\\sprite\\몬스터\\mysteltainn.spr",
+   "source": "data0.grf",
+   "bytes": 130337,
+   "sha256": "eaec916efed2a1be284563eadaf0d1a6e248af49fe7aad0295cd965b820e8fd2"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/necromancer.act",
+   "path": "data\\sprite\\몬스터\\necromancer.act",
+   "source": "data0.grf",
+   "bytes": 134572,
+   "sha256": "70222fe032e547c8b3821e048fbada7caa54700699b8dfb1a3cc4666928326bc"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/necromancer.spr",
+   "path": "data\\sprite\\몬스터\\necromancer.spr",
+   "source": "data0.grf",
+   "bytes": 572168,
+   "sha256": "65cd8ec28aa0133f1ff13c5e6d3e7cbf827135f0c020b42e99ecacc50240e455"
   },
   {
    "key": "data/sprite/¸ó½ºÅÍ/neraid.act",
@@ -126979,6 +127739,20 @@
    "sha256": "1a119fb232a3c251d90b107c44a3c655a27521c7117c6790fe82adc92f94021b"
   },
   {
+   "key": "data/sprite/¸ó½ºÅÍ/observation.act",
+   "path": "data\\sprite\\몬스터\\observation.act",
+   "source": "data0.grf",
+   "bytes": 40668,
+   "sha256": "4993aa85bffb7d1609d5d38bc27afc44dac7f646d3bb1cc0b3906002e16266a3"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/observation.spr",
+   "path": "data\\sprite\\몬스터\\observation.spr",
+   "source": "data0.grf",
+   "bytes": 114616,
+   "sha256": "043c40e82dd45a82ca1ed5864a39a8856983d99753e1388f3793f950edb4b0c8"
+  },
+  {
    "key": "data/sprite/¸ó½ºÅÍ/obsidian.act",
    "path": "data\\sprite\\몬스터\\obsidian.act",
    "source": "data0.grf",
@@ -127075,6 +127849,34 @@
    "source": "data0.grf",
    "bytes": 372373,
    "sha256": "46323f1943705995f4c9839609b5ed05a73543ba2a85f884c36a74a7e2944ca4"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/owl_baron.act",
+   "path": "data\\sprite\\몬스터\\owl_baron.act",
+   "source": "data0.grf",
+   "bytes": 122132,
+   "sha256": "163706931b0bf0c4967a5ca4b9ed516a8b3d84cce9c05caa29154415d5a2bb8c"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/owl_baron.spr",
+   "path": "data\\sprite\\몬스터\\owl_baron.spr",
+   "source": "data0.grf",
+   "bytes": 265586,
+   "sha256": "52daf8152fa41cf68cd082580b6f1910b5a3bedac2223adecf85acb24e01f864"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/owl_duke.act",
+   "path": "data\\sprite\\몬스터\\owl_duke.act",
+   "source": "data0.grf",
+   "bytes": 122332,
+   "sha256": "cf5e6ff0c67a843f29429787cf8e0c09ebbadd90b90a7496a3cdb36733ca4cc6"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/owl_duke.spr",
+   "path": "data\\sprite\\몬스터\\owl_duke.spr",
+   "source": "data0.grf",
+   "bytes": 250775,
+   "sha256": "b14e5eef6a7154daacc17d0ca75000a8eab14acf58ce6240e4b8ede422942fff"
   },
   {
    "key": "data/sprite/¸ó½ºÅÍ/panzer_goblin.act",
@@ -127707,6 +128509,34 @@
    "sha256": "4680e29fad2218edc1c6093c0baf3c5e5520daf7d78da756c20c226dcbdcfee5"
   },
   {
+   "key": "data/sprite/¸ó½ºÅÍ/red_mushroom.act",
+   "path": "data\\sprite\\몬스터\\red_mushroom.act",
+   "source": "data0.grf",
+   "bytes": 17020,
+   "sha256": "fdddb79d753e975fda4fc6ab2efefd7d0905f9973ae0220b8cb9f820db835513"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/red_mushroom.spr",
+   "path": "data\\sprite\\몬스터\\red_mushroom.spr",
+   "source": "data0.grf",
+   "bytes": 1561,
+   "sha256": "87f584c7c3a06a1669d074b17bbd22a11b65bba732f741a8aca9a52c4fcdcb2e"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/red_plant.act",
+   "path": "data\\sprite\\몬스터\\red_plant.act",
+   "source": "data0.grf",
+   "bytes": 42876,
+   "sha256": "a38637e8723b31661dc7aa53b25b06dd4c1212298f5fb0f1fcf964853eb9b55b"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/red_plant.spr",
+   "path": "data\\sprite\\몬스터\\red_plant.spr",
+   "source": "data0.grf",
+   "bytes": 4763,
+   "sha256": "19d48e8356738ca4f77224c1db82615c487dd45d2a4464c4de2b94ea9a7af4c8"
+  },
+  {
    "key": "data/sprite/¸ó½ºÅÍ/removal.act",
    "path": "data\\sprite\\몬스터\\removal.act",
    "source": "data0.grf",
@@ -127747,6 +128577,20 @@
    "source": "data0.grf",
    "bytes": 74111,
    "sha256": "0b533eadc73186ebbf1084d9239bfcbd22cdd727b6fc8b1f876a6354d61d92c4"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/retribution.act",
+   "path": "data\\sprite\\몬스터\\retribution.act",
+   "source": "data0.grf",
+   "bytes": 35308,
+   "sha256": "6885f08264c4012cb7feb8c13825eb2ba936c3a76766951f03ccf5c593ce65de"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/retribution.spr",
+   "path": "data\\sprite\\몬스터\\retribution.spr",
+   "source": "data0.grf",
+   "bytes": 296210,
+   "sha256": "794c4a145cf4d67c253bc0258404f9b91ecc7ce38a16794984e0b98df87b04af"
   },
   {
    "key": "data/sprite/¸ó½ºÅÍ/rice_cake_boy.act",
@@ -127859,6 +128703,20 @@
    "source": "data0.grf",
    "bytes": 61380,
    "sha256": "88ea8a9dce8004ae921be389b03561ef70747500f1960aeb6cd06cd85a8ba5a4"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/salamander.act",
+   "path": "data\\sprite\\몬스터\\salamander.act",
+   "source": "data0.grf",
+   "bytes": 38868,
+   "sha256": "bd967997742411461b3b4eb09fed8c34918a105dce1a5a1dc9f552bf5a42c3d7"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/salamander.spr",
+   "path": "data\\sprite\\몬스터\\salamander.spr",
+   "source": "data0.grf",
+   "bytes": 270048,
+   "sha256": "2c1a1414af8de868acc3b167217296f387526f08b44b3d24856ede0e07478ba0"
   },
   {
    "key": "data/sprite/¸ó½ºÅÍ/sand_man.act",
@@ -127987,6 +128845,34 @@
    "sha256": "eab772ba723bc65921f1486689e4887b9c7acbbfb1400663b97e329bfe50df87"
   },
   {
+   "key": "data/sprite/¸ó½ºÅÍ/shelter.act",
+   "path": "data\\sprite\\몬스터\\shelter.act",
+   "source": "data0.grf",
+   "bytes": 88972,
+   "sha256": "6f40030cea9206e9fa12cb91d43f2d87564f4d866ddaf3cacad366b8e07c50f6"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/shelter.spr",
+   "path": "data\\sprite\\몬스터\\shelter.spr",
+   "source": "data0.grf",
+   "bytes": 319410,
+   "sha256": "2ae51d5f0e1c29ad6b56e2ef3226c352bf5ad60fef6aadc3f27c9380758516e4"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/shining_plant.act",
+   "path": "data\\sprite\\몬스터\\shining_plant.act",
+   "source": "data0.grf",
+   "bytes": 71036,
+   "sha256": "387f22982cfcc01cf4442ed8b006dca59a37babafff1ba57712598d33d799667"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/shining_plant.spr",
+   "path": "data\\sprite\\몬스터\\shining_plant.spr",
+   "source": "data0.grf",
+   "bytes": 4763,
+   "sha256": "f4bd16a9bcc7573fbf4652694fef5c3eff8f1ba59f5f3edd5053d87672966f24"
+  },
+  {
    "key": "data/sprite/¸ó½ºÅÍ/shinobi.act",
    "path": "data\\sprite\\몬스터\\shinobi.act",
    "source": "data0.grf",
@@ -128041,6 +128927,34 @@
    "source": "data0.grf",
    "bytes": 90270,
    "sha256": "eeec95196acb5ca6f02f12ee8bfa8b92e1ef6cd969c4fe8d613c4fff835a4d9c"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/skeggiold.act",
+   "path": "data\\sprite\\몬스터\\skeggiold.act",
+   "source": "data0.grf",
+   "bytes": 39652,
+   "sha256": "e5fb4bdc1b599a4fabd1997c78836bd861d8c38b39ac150c6315570ceb268d64"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/skeggiold.spr",
+   "path": "data\\sprite\\몬스터\\skeggiold.spr",
+   "source": "data0.grf",
+   "bytes": 21500,
+   "sha256": "d834924b94328ebeca60d07280ac1e8ff6e7b673e561773854f9c6db89fdd935"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/skeggiold_.act",
+   "path": "data\\sprite\\몬스터\\skeggiold_.act",
+   "source": "data0.grf",
+   "bytes": 39652,
+   "sha256": "e5fb4bdc1b599a4fabd1997c78836bd861d8c38b39ac150c6315570ceb268d64"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/skeggiold_.spr",
+   "path": "data\\sprite\\몬스터\\skeggiold_.spr",
+   "source": "data0.grf",
+   "bytes": 21500,
+   "sha256": "ef0ff7e1867084a27d23307c8e6a50a389968d45062069a9c6b7d6eaf516ad47"
   },
   {
    "key": "data/sprite/¸ó½ºÅÍ/skel_archer.act",
@@ -128211,6 +129125,20 @@
    "sha256": "21f126b7715aa5a373134444b04c7b6f7694ae5df9f7e3b3ad0951d133e757ee"
   },
   {
+   "key": "data/sprite/¸ó½ºÅÍ/solace.act",
+   "path": "data\\sprite\\몬스터\\solace.act",
+   "source": "data0.grf",
+   "bytes": 40708,
+   "sha256": "757aff4aeb7bdf857fd4103e98922b980f7e591f68faafc8d3ab64e048d1a8e7"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/solace.spr",
+   "path": "data\\sprite\\몬스터\\solace.spr",
+   "source": "data0.grf",
+   "bytes": 163576,
+   "sha256": "5a2f2c39c3f6336d820e524dd3ac72e512cdb3e623e7d740f0d94126fea57a79"
+  },
+  {
    "key": "data/sprite/¸ó½ºÅÍ/solider.act",
    "path": "data\\sprite\\몬스터\\solider.act",
    "source": "data0.grf",
@@ -128223,6 +129151,20 @@
    "source": "data0.grf",
    "bytes": 100209,
    "sha256": "f4707df392db72bd3722e7943876edfbc2a6dc8baf9546d1f2f08d93be4b6a2d"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/sonia.act",
+   "path": "data\\sprite\\몬스터\\sonia.act",
+   "source": "data0.grf",
+   "bytes": 788,
+   "sha256": "8cb2b990842d8e21e0e22780507f9f957afc25716953a1a98e4990e748b99d76"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/sonia.spr",
+   "path": "data\\sprite\\몬스터\\sonia.spr",
+   "source": "data0.grf",
+   "bytes": 3279,
+   "sha256": "22b05db3fa861e1b5cdd4c3f11346c71b00e027f7d6984931be33c5fddf902e6"
   },
   {
    "key": "data/sprite/¸ó½ºÅÍ/spore.act",
@@ -128491,6 +129433,62 @@
    "sha256": "97d7d8a1390852b1d3291ed02cba58ac4be654359b9dd33259b34a1de1b8f902"
   },
   {
+   "key": "data/sprite/¸ó½ºÅÍ/tha_despero.act",
+   "path": "data\\sprite\\몬스터\\tha_despero.act",
+   "source": "data0.grf",
+   "bytes": 42740,
+   "sha256": "146f12eee9778f66ea85cf5770f5b7d03b21b194b7fce73f79ccaa645907d0ef"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/tha_despero.spr",
+   "path": "data\\sprite\\몬스터\\tha_despero.spr",
+   "source": "data0.grf",
+   "bytes": 135765,
+   "sha256": "5bd686bfd8ffeee40029b3b1dcee1b95167febcaeda117611e0b9419bf786195"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/tha_dolor.act",
+   "path": "data\\sprite\\몬스터\\tha_dolor.act",
+   "source": "data0.grf",
+   "bytes": 37460,
+   "sha256": "89f47e511236bf7d8d5cc63e85a4e8f93b69bdd1150c0288e6363ac5594c73d8"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/tha_dolor.spr",
+   "path": "data\\sprite\\몬스터\\tha_dolor.spr",
+   "source": "data0.grf",
+   "bytes": 41184,
+   "sha256": "c2227487e85d129482dc1b319dc83bfab2b33196901435a38613337c1d429fac"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/tha_maero.act",
+   "path": "data\\sprite\\몬스터\\tha_maero.act",
+   "source": "data0.grf",
+   "bytes": 37148,
+   "sha256": "45a7f0c83931c0f4f085aaec77ea3dd6c26e9d52051823521afcafc4ad1d5893"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/tha_maero.spr",
+   "path": "data\\sprite\\몬스터\\tha_maero.spr",
+   "source": "data0.grf",
+   "bytes": 103760,
+   "sha256": "0b307166a21d11188bbc8b7fc600df99bc89fb518dcef06656e2e70fde2c3a9f"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/tha_odium.act",
+   "path": "data\\sprite\\몬스터\\tha_odium.act",
+   "source": "data0.grf",
+   "bytes": 29796,
+   "sha256": "c28a9d029ad70e2655a05c863f9a3084028b3fb5112093ad7df6a31cc45fca26"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/tha_odium.spr",
+   "path": "data\\sprite\\몬스터\\tha_odium.spr",
+   "source": "data0.grf",
+   "bytes": 276328,
+   "sha256": "374b7a0c60d63a397db352db76659a7b96ff415198bf5f69146307683fbf42d7"
+  },
+  {
    "key": "data/sprite/¸ó½ºÅÍ/thara_frog.act",
    "path": "data\\sprite\\몬스터\\thara_frog.act",
    "source": "data0.grf",
@@ -128589,6 +129587,20 @@
    "sha256": "5b0a64a4162b0dd907f25d5b45f657ce885cba2d4e26d4a12e9c468e40a808f8"
   },
   {
+   "key": "data/sprite/¸ó½ºÅÍ/tirfing.act",
+   "path": "data\\sprite\\몬스터\\tirfing.act",
+   "source": "data0.grf",
+   "bytes": 54396,
+   "sha256": "8eecbfffb17be3ff837d370dddc2476cf4ff40148d8e6136ec89d1d9787c9f7c"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/tirfing.spr",
+   "path": "data\\sprite\\몬스터\\tirfing.spr",
+   "source": "data0.grf",
+   "bytes": 73041,
+   "sha256": "48c9f73374d03b7ef1362099d9447741194b2ea7586260e369dbb5b1f7bb684c"
+  },
+  {
    "key": "data/sprite/¸ó½ºÅÍ/tiyanak.act",
    "path": "data\\sprite\\몬스터\\tiyanak.act",
    "source": "data0.grf",
@@ -128601,6 +129613,20 @@
    "source": "data0.grf",
    "bytes": 115305,
    "sha256": "a42c364ffdc4c112a7309a995454b20e555196318d90e694e1f26bcde5e40c14"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/toad.act",
+   "path": "data\\sprite\\몬스터\\toad.act",
+   "source": "data0.grf",
+   "bytes": 43420,
+   "sha256": "80a174387d6fec0b9cc15f33859850dcd336db3692586f9fb5b53f4262a7a2de"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/toad.spr",
+   "path": "data\\sprite\\몬스터\\toad.spr",
+   "source": "data0.grf",
+   "bytes": 52420,
+   "sha256": "284cf66bd3361ea14449e63b2ad75004d7b807938b510d394fa210a845783e25"
   },
   {
    "key": "data/sprite/¸ó½ºÅÍ/toucan.act",
@@ -128671,6 +129697,20 @@
    "source": "data0.grf",
    "bytes": 45210,
    "sha256": "09d4496bbcfcc12059e914c3f92599297c404a08b15b916c2b69073ef13c79e2"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/vagabond_wolf.act",
+   "path": "data\\sprite\\몬스터\\vagabond_wolf.act",
+   "source": "data0.grf",
+   "bytes": 48660,
+   "sha256": "d5e00edd3a9c383de0c918462f8f37b0b1236537770bb6ffd2ea6b1eae3098f5"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/vagabond_wolf.spr",
+   "path": "data\\sprite\\몬스터\\vagabond_wolf.spr",
+   "source": "data0.grf",
+   "bytes": 104662,
+   "sha256": "7f9a0f9ce8563cdead942f04ffe3904806376f9a1c917d3aa98c6737d8545399"
   },
   {
    "key": "data/sprite/¸ó½ºÅÍ/vanberk.act",
@@ -128911,6 +129951,20 @@
    "sha256": "c4b1694a9d588b15c433999d9672d2f9e7d2ce5b54b8e968c7c4abd44263e020"
   },
   {
+   "key": "data/sprite/¸ó½ºÅÍ/white_plant.act",
+   "path": "data\\sprite\\몬스터\\white_plant.act",
+   "source": "data0.grf",
+   "bytes": 42876,
+   "sha256": "98b743dccdf21c50299f75f6bf9d4c19400ed66a296cef23f898a8f805e97db0"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/white_plant.spr",
+   "path": "data\\sprite\\몬스터\\white_plant.spr",
+   "source": "data0.grf",
+   "bytes": 4763,
+   "sha256": "f4bd16a9bcc7573fbf4652694fef5c3eff8f1ba59f5f3edd5053d87672966f24"
+  },
+  {
    "key": "data/sprite/¸ó½ºÅÍ/wicked_nymph.act",
    "path": "data\\sprite\\몬스터\\wicked_nymph.act",
    "source": "data0.grf",
@@ -128937,6 +129991,20 @@
    "source": "data0.grf",
    "bytes": 90456,
    "sha256": "e1512e2142b71dcd028233857ae9685762f49b036c8427a45cd9bfa8c67f8b9d"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/wild_rider.act",
+   "path": "data\\sprite\\몬스터\\wild_rider.act",
+   "source": "data0.grf",
+   "bytes": 38004,
+   "sha256": "ca47196db975d7c3a061beb647974d0079f9b98c2837b5425de1c0c0c93f9cfa"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/wild_rider.spr",
+   "path": "data\\sprite\\몬스터\\wild_rider.spr",
+   "source": "data0.grf",
+   "bytes": 131913,
+   "sha256": "1957e63bfbec9571491edff62ff5296d83f9cb5ed9619866a011954658a80309"
   },
   {
    "key": "data/sprite/¸ó½ºÅÍ/wild_rose.act",
@@ -129077,6 +130145,20 @@
    "source": "data0.grf",
    "bytes": 199028,
    "sha256": "438a0a13809bb8a48b65eacad0392df56a9840ec8862309e37c0700ce054fa71"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/yellow_plant.act",
+   "path": "data\\sprite\\몬스터\\yellow_plant.act",
+   "source": "data0.grf",
+   "bytes": 42876,
+   "sha256": "98b743dccdf21c50299f75f6bf9d4c19400ed66a296cef23f898a8f805e97db0"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/yellow_plant.spr",
+   "path": "data\\sprite\\몬스터\\yellow_plant.spr",
+   "source": "data0.grf",
+   "bytes": 4763,
+   "sha256": "69ba9ba817152d3d567b327059de25cf91bcbc2e9b9336c8dfbd20680a925a2e"
   },
   {
    "key": "data/sprite/¸ó½ºÅÍ/ygnizem.act",
@@ -239339,6 +240421,33 @@
    "sha256": "626a71cd1a7fb69cdb364ba78ce00181cc994e48dc970c861f81d862c8ca2395"
   },
   {
+   "key": "data/wav/byorgue_attack.wav",
+   "path": "data\\wav\\byorgue_attack.wav",
+   "source": "data0.grf",
+   "bytes": 6460,
+   "sharedFrom": {
+    "record": "odin-audio-sfxpack-v1",
+    "path": "byorgue_attack.wav"
+   }
+  },
+  {
+   "key": "data/wav/byorgue_damage.wav",
+   "path": "data\\wav\\byorgue_damage.wav",
+   "source": "data0.grf",
+   "bytes": 20306,
+   "sharedFrom": {
+    "record": "odin-audio-sfxpack-v1",
+    "path": "byorgue_damage.wav"
+   }
+  },
+  {
+   "key": "data/wav/byorgue_move.wav",
+   "path": "data\\wav\\byorgue_move.wav",
+   "source": "data0.grf",
+   "bytes": 7130,
+   "sha256": "d4be6820708a03f8b9904c2117919148afa4e9ef87053a703542cda1ce130656"
+  },
+  {
    "key": "data/wav/c_tower_manager_attack.wav",
    "path": "data\\wav\\c_tower_manager_attack.wav",
    "source": "data0.grf",
@@ -239486,6 +240595,36 @@
    "source": "data0.grf",
    "bytes": 12898,
    "sha256": "a2d29d6fb264501c8465213befe6787c41fbdb6f1a791c85dcb1c1e5d24614b3"
+  },
+  {
+   "key": "data/wav/chimera_attack.wav",
+   "path": "data\\wav\\chimera_attack.wav",
+   "source": "data0.grf",
+   "bytes": 47494,
+   "sharedFrom": {
+    "record": "odin-audio-sfxpack-v1",
+    "path": "chimera_attack.wav"
+   }
+  },
+  {
+   "key": "data/wav/chimera_damage.wav",
+   "path": "data\\wav\\chimera_damage.wav",
+   "source": "data0.grf",
+   "bytes": 28102,
+   "sharedFrom": {
+    "record": "odin-audio-sfxpack-v1",
+    "path": "chimera_damage.wav"
+   }
+  },
+  {
+   "key": "data/wav/chimera_die.wav",
+   "path": "data\\wav\\chimera_die.wav",
+   "source": "data0.grf",
+   "bytes": 62984,
+   "sharedFrom": {
+    "record": "odin-audio-sfxpack-v1",
+    "path": "chimera_die.wav"
+   }
   },
   {
    "key": "data/wav/chocho_attack.wav",
@@ -244534,6 +245673,36 @@
    }
   },
   {
+   "key": "data/wav/executioner_attack.wav",
+   "path": "data\\wav\\executioner_attack.wav",
+   "source": "data0.grf",
+   "bytes": 27312,
+   "sharedFrom": {
+    "record": "odin-audio-sfxpack-v1",
+    "path": "executioner_attack.wav"
+   }
+  },
+  {
+   "key": "data/wav/executioner_die.wav",
+   "path": "data\\wav\\executioner_die.wav",
+   "source": "data0.grf",
+   "bytes": 49324,
+   "sharedFrom": {
+    "record": "odin-audio-sfxpack-v1",
+    "path": "executioner_die.wav"
+   }
+  },
+  {
+   "key": "data/wav/executioner_stand.wav",
+   "path": "data\\wav\\executioner_stand.wav",
+   "source": "data0.grf",
+   "bytes": 15936,
+   "sharedFrom": {
+    "record": "odin-audio-sfxpack-v1",
+    "path": "executioner_stand.wav"
+   }
+  },
+  {
    "key": "data/wav/explosion_attack.wav",
    "path": "data\\wav\\explosion_attack.wav",
    "source": "data0.grf",
@@ -244939,6 +246108,57 @@
    }
   },
   {
+   "key": "data/wav/gemini_attack.wav",
+   "path": "data\\wav\\gemini_attack.wav",
+   "source": "data0.grf",
+   "bytes": 56090,
+   "sharedFrom": {
+    "record": "odin-audio-sfxpack-v1",
+    "path": "gemini_attack.wav"
+   }
+  },
+  {
+   "key": "data/wav/gemini_damage.wav",
+   "path": "data\\wav\\gemini_damage.wav",
+   "source": "data0.grf",
+   "bytes": 9802,
+   "sharedFrom": {
+    "record": "odin-audio-sfxpack-v1",
+    "path": "gemini_damage.wav"
+   }
+  },
+  {
+   "key": "data/wav/gemini_die.wav",
+   "path": "data\\wav\\gemini_die.wav",
+   "source": "data0.grf",
+   "bytes": 82582,
+   "sharedFrom": {
+    "record": "odin-audio-sfxpack-v1",
+    "path": "gemini_die.wav"
+   }
+  },
+  {
+   "key": "data/wav/gemini_move.wav",
+   "path": "data\\wav\\gemini_move.wav",
+   "source": "data0.grf",
+   "bytes": 4026,
+   "sha256": "33997304e38ea605d2b839cb935989879012e3032e09ceccd6f33e4855325232"
+  },
+  {
+   "key": "data/wav/gemini_move2.wav",
+   "path": "data\\wav\\gemini_move2.wav",
+   "source": "data0.grf",
+   "bytes": 5388,
+   "sha256": "8f313f6e6a591c61bba8f86f87999ad692ce4d9df8bddd3f0c6c0d9e2d9dadd7"
+  },
+  {
+   "key": "data/wav/gemini_stand.wav",
+   "path": "data\\wav\\gemini_stand.wav",
+   "source": "data0.grf",
+   "bytes": 58876,
+   "sha256": "3ef5de88e0c8a8a4948b6dbfb4da1554a864c97eec3bca2555d587122e73cb45"
+  },
+  {
    "key": "data/wav/ghoul_attack3.wav",
    "path": "data\\wav\\ghoul_attack3.wav",
    "source": "data0.grf",
@@ -245279,6 +246499,26 @@
    "sharedFrom": {
     "record": "odin-audio-sfxpack-v1",
     "path": "gremlin_stand.wav"
+   }
+  },
+  {
+   "key": "data/wav/gryphon_die.wav",
+   "path": "data\\wav\\gryphon_die.wav",
+   "source": "data0.grf",
+   "bytes": 82584,
+   "sharedFrom": {
+    "record": "odin-audio-sfxpack-v1",
+    "path": "gryphon_die.wav"
+   }
+  },
+  {
+   "key": "data/wav/gryphon_die2.wav",
+   "path": "data\\wav\\gryphon_die2.wav",
+   "source": "data0.grf",
+   "bytes": 23944,
+   "sharedFrom": {
+    "record": "odin-audio-sfxpack-v1",
+    "path": "gryphon_die2.wav"
    }
   },
   {
@@ -245635,6 +246875,50 @@
    "source": "data0.grf",
    "bytes": 22620,
    "sha256": "d9a133076630de80949ff227c9b482f0f3c46d9d70e9f5e36e44b3371878042b"
+  },
+  {
+   "key": "data/wav/hydro_attack.wav",
+   "path": "data\\wav\\hydro_attack.wav",
+   "source": "data0.grf",
+   "bytes": 27862,
+   "sharedFrom": {
+    "record": "odin-audio-sfxpack-v1",
+    "path": "hydro_attack.wav"
+   }
+  },
+  {
+   "key": "data/wav/hydro_damage.wav",
+   "path": "data\\wav\\hydro_damage.wav",
+   "source": "data0.grf",
+   "bytes": 21404,
+   "sharedFrom": {
+    "record": "odin-audio-sfxpack-v1",
+    "path": "hydro_damage.wav"
+   }
+  },
+  {
+   "key": "data/wav/hydro_die.wav",
+   "path": "data\\wav\\hydro_die.wav",
+   "source": "data0.grf",
+   "bytes": 75930,
+   "sharedFrom": {
+    "record": "odin-audio-sfxpack-v1",
+    "path": "hydro_die.wav"
+   }
+  },
+  {
+   "key": "data/wav/hydro_move.wav",
+   "path": "data\\wav\\hydro_move.wav",
+   "source": "data0.grf",
+   "bytes": 10998,
+   "sha256": "9fc2e719195e0878c93e4ced5a5316533bc7719a1df388a17c363c4f985c8ced"
+  },
+  {
+   "key": "data/wav/hydro_stand.wav",
+   "path": "data\\wav\\hydro_stand.wav",
+   "source": "data0.grf",
+   "bytes": 26958,
+   "sha256": "4c8023e5431cad96c49c0a2ba2ce19c7dfc5dc72ef7564b9eb5f701e3ecdc5dc"
   },
   {
    "key": "data/wav/hylozoist_attack.wav",
@@ -246020,6 +247304,26 @@
    "sha256": "4cbce4552bb4e739d66cd2d48ed54a6cc62c8ed2e1ae041304f3e8743c8650d7"
   },
   {
+   "key": "data/wav/kasa_attack.wav",
+   "path": "data\\wav\\kasa_attack.wav",
+   "source": "data0.grf",
+   "bytes": 80710,
+   "sharedFrom": {
+    "record": "odin-audio-sfxpack-v1",
+    "path": "kasa_attack.wav"
+   }
+  },
+  {
+   "key": "data/wav/kasa_die.wav",
+   "path": "data\\wav\\kasa_die.wav",
+   "source": "data0.grf",
+   "bytes": 106328,
+   "sharedFrom": {
+    "record": "odin-audio-sfxpack-v1",
+    "path": "kasa_die.wav"
+   }
+  },
+  {
    "key": "data/wav/khalitzburg_attack.wav",
    "path": "data\\wav\\khalitzburg_attack.wav",
    "source": "data0.grf",
@@ -246045,6 +247349,33 @@
    "source": "data0.grf",
    "bytes": 46956,
    "sha256": "d9b2930ac18def8c06991614a74fad68cffc578dd7649e9c6b6face27a04c343"
+  },
+  {
+   "key": "data/wav/king_dramoh_attack.wav",
+   "path": "data\\wav\\king_dramoh_attack.wav",
+   "source": "data0.grf",
+   "bytes": 67634,
+   "sharedFrom": {
+    "record": "odin-audio-sfxpack-v1",
+    "path": "king_dramoh_attack.wav"
+   }
+  },
+  {
+   "key": "data/wav/king_dramoh_damage.wav",
+   "path": "data\\wav\\king_dramoh_damage.wav",
+   "source": "data0.grf",
+   "bytes": 27076,
+   "sharedFrom": {
+    "record": "odin-audio-sfxpack-v1",
+    "path": "king_dramoh_damage.wav"
+   }
+  },
+  {
+   "key": "data/wav/king_dramoh_move.wav",
+   "path": "data\\wav\\king_dramoh_move.wav",
+   "source": "data0.grf",
+   "bytes": 19844,
+   "sha256": "092f04d9dbcb36a852e9696e2cbcc304aca7bbf01c42a1fff390f114cd503d0e"
   },
   {
    "key": "data/wav/knight_of_abyss_attack1.wav",
@@ -247294,6 +248625,127 @@
    }
   },
   {
+   "key": "data/wav/moonlight_attack.wav",
+   "path": "data\\wav\\moonlight_attack.wav",
+   "source": "data0.grf",
+   "bytes": 17358,
+   "sharedFrom": {
+    "record": "odin-audio-sfxpack-v1",
+    "path": "moonlight_attack.wav"
+   }
+  },
+  {
+   "key": "data/wav/moonlight_die.wav",
+   "path": "data\\wav\\moonlight_die.wav",
+   "source": "data0.grf",
+   "bytes": 41132,
+   "sharedFrom": {
+    "record": "odin-audio-sfxpack-v1",
+    "path": "moonlight_die.wav"
+   }
+  },
+  {
+   "key": "data/wav/moonlight_move.wav",
+   "path": "data\\wav\\moonlight_move.wav",
+   "source": "data0.grf",
+   "bytes": 33580,
+   "sha256": "a9f0f0afde61b0e3322a6f91d0af7af3e42e906b9fbcdae981002cfd77d27f5f"
+  },
+  {
+   "key": "data/wav/morocc_2_damage.wav",
+   "path": "data\\wav\\morocc_2_damage.wav",
+   "source": "data0.grf",
+   "bytes": 26346,
+   "sharedFrom": {
+    "record": "odin-audio-sfxpack-v1",
+    "path": "morocc_2_damage.wav"
+   }
+  },
+  {
+   "key": "data/wav/morocc_2_die.wav",
+   "path": "data\\wav\\morocc_2_die.wav",
+   "source": "data0.grf",
+   "bytes": 129258,
+   "sharedFrom": {
+    "record": "odin-audio-sfxpack-v1",
+    "path": "morocc_2_die.wav"
+   }
+  },
+  {
+   "key": "data/wav/morocc_2_stand.wav",
+   "path": "data\\wav\\morocc_2_stand.wav",
+   "source": "data0.grf",
+   "bytes": 32618,
+   "sha256": "a697b449ede6e7c3ec42210370f5a2acbe09d5efe94612d90b7948411ee81f2a"
+  },
+  {
+   "key": "data/wav/morocc_3_attack.wav",
+   "path": "data\\wav\\morocc_3_attack.wav",
+   "source": "data0.grf",
+   "bytes": 37956,
+   "sharedFrom": {
+    "record": "odin-audio-sfxpack-v1",
+    "path": "morocc_3_attack.wav"
+   }
+  },
+  {
+   "key": "data/wav/morocc_3_damage.wav",
+   "path": "data\\wav\\morocc_3_damage.wav",
+   "source": "data0.grf",
+   "bytes": 87190,
+   "sharedFrom": {
+    "record": "odin-audio-sfxpack-v1",
+    "path": "morocc_3_damage.wav"
+   }
+  },
+  {
+   "key": "data/wav/morocc_3_die.wav",
+   "path": "data\\wav\\morocc_3_die.wav",
+   "source": "data0.grf",
+   "bytes": 158166,
+   "sharedFrom": {
+    "record": "odin-audio-sfxpack-v1",
+    "path": "morocc_3_die.wav"
+   }
+  },
+  {
+   "key": "data/wav/morocc_3_stand.wav",
+   "path": "data\\wav\\morocc_3_stand.wav",
+   "source": "data0.grf",
+   "bytes": 44292,
+   "sha256": "962e8d2b96875a5b4e858f71344e82b7db6ba2eb59e99ad9e40c998d17680274"
+  },
+  {
+   "key": "data/wav/morocc_4_attack.wav",
+   "path": "data\\wav\\morocc_4_attack.wav",
+   "source": "data0.grf",
+   "bytes": 59524,
+   "sharedFrom": {
+    "record": "odin-audio-sfxpack-v1",
+    "path": "morocc_4_attack.wav"
+   }
+  },
+  {
+   "key": "data/wav/morocc_4_die.wav",
+   "path": "data\\wav\\morocc_4_die.wav",
+   "source": "data0.grf",
+   "bytes": 46054,
+   "sharedFrom": {
+    "record": "odin-audio-sfxpack-v1",
+    "path": "morocc_4_die.wav"
+   }
+  },
+  {
+   "key": "data/wav/morocc_4_stand.wav",
+   "path": "data\\wav\\morocc_4_stand.wav",
+   "source": "data0.grf",
+   "bytes": 78724,
+   "sharedFrom": {
+    "record": "odin-audio-sfxpack-v1",
+    "path": "morocc_4_stand.wav"
+   }
+  },
+  {
    "key": "data/wav/muka_attack.wav",
    "path": "data\\wav\\muka_attack.wav",
    "source": "data0.grf",
@@ -247446,6 +248898,23 @@
    "sha256": "e1b3d8ee3d7c7aff019888893d4190284a729c2478d8896b650835e9f4417fc6"
   },
   {
+   "key": "data/wav/mutant_dragon_damage.wav",
+   "path": "data\\wav\\mutant_dragon_damage.wav",
+   "source": "data0.grf",
+   "bytes": 27014,
+   "sharedFrom": {
+    "record": "odin-audio-sfxpack-v1",
+    "path": "mutant_dragon_damage.wav"
+   }
+  },
+  {
+   "key": "data/wav/mutant_dragon_stand.wav",
+   "path": "data\\wav\\mutant_dragon_stand.wav",
+   "source": "data0.grf",
+   "bytes": 29510,
+   "sha256": "1c36c170b0a74f2c387f2a173bf59a1b978ac51b478f77516b85424f04f3024f"
+  },
+  {
    "key": "data/wav/myst_attack.wav",
    "path": "data\\wav\\myst_attack.wav",
    "source": "data0.grf",
@@ -247481,6 +248950,36 @@
    "source": "data0.grf",
    "bytes": 14642,
    "sha256": "8105475ff2a4379ea3663bafe2f19b7e24c795c8a562bc9b1a5bbb19efd90b21"
+  },
+  {
+   "key": "data/wav/mysteltainn_attack.wav",
+   "path": "data\\wav\\mysteltainn_attack.wav",
+   "source": "data0.grf",
+   "bytes": 14882,
+   "sharedFrom": {
+    "record": "odin-audio-sfxpack-v1",
+    "path": "mysteltainn_attack.wav"
+   }
+  },
+  {
+   "key": "data/wav/necromancer_attack.wav",
+   "path": "data\\wav\\necromancer_attack.wav",
+   "source": "data0.grf",
+   "bytes": 44164,
+   "sharedFrom": {
+    "record": "odin-audio-sfxpack-v1",
+    "path": "necromancer_attack.wav"
+   }
+  },
+  {
+   "key": "data/wav/necromancer_die.wav",
+   "path": "data\\wav\\necromancer_die.wav",
+   "source": "data0.grf",
+   "bytes": 26328,
+   "sharedFrom": {
+    "record": "odin-audio-sfxpack-v1",
+    "path": "necromancer_die.wav"
+   }
   },
   {
    "key": "data/wav/neraid_attack.wav",
@@ -247757,6 +249256,36 @@
    "sha256": "dda79191a216ef4a83f9ac9187cdc5ca7262c6cc24981022e8d232be794f031c"
   },
   {
+   "key": "data/wav/observation_attack.wav",
+   "path": "data\\wav\\observation_attack.wav",
+   "source": "data0.grf",
+   "bytes": 32090,
+   "sharedFrom": {
+    "record": "odin-audio-sfxpack-v1",
+    "path": "observation_attack.wav"
+   }
+  },
+  {
+   "key": "data/wav/observation_damage.wav",
+   "path": "data\\wav\\observation_damage.wav",
+   "source": "data0.grf",
+   "bytes": 58574,
+   "sharedFrom": {
+    "record": "odin-audio-sfxpack-v1",
+    "path": "observation_damage.wav"
+   }
+  },
+  {
+   "key": "data/wav/observation_die.wav",
+   "path": "data\\wav\\observation_die.wav",
+   "source": "data0.grf",
+   "bytes": 51080,
+   "sharedFrom": {
+    "record": "odin-audio-sfxpack-v1",
+    "path": "observation_die.wav"
+   }
+  },
+  {
    "key": "data/wav/orc_archer_attack.wav",
    "path": "data\\wav\\orc_archer_attack.wav",
    "source": "data0.grf",
@@ -247897,6 +249426,26 @@
    "source": "data0.grf",
    "bytes": 13392,
    "sha256": "13dc2ef7f8c55f9d07476f9d0e9599649d0f36162e99374aaa6877951552735b"
+  },
+  {
+   "key": "data/wav/owl_duke_die1.wav",
+   "path": "data\\wav\\owl_duke_die1.wav",
+   "source": "data0.grf",
+   "bytes": 48648,
+   "sharedFrom": {
+    "record": "odin-audio-sfxpack-v1",
+    "path": "owl_duke_die1.wav"
+   }
+  },
+  {
+   "key": "data/wav/owl_duke_die2.wav",
+   "path": "data\\wav\\owl_duke_die2.wav",
+   "source": "data0.grf",
+   "bytes": 36996,
+   "sharedFrom": {
+    "record": "odin-audio-sfxpack-v1",
+    "path": "owl_duke_die2.wav"
+   }
   },
   {
    "key": "data/wav/parasite_attack.wav",
@@ -248524,6 +250073,50 @@
    "sha256": "9c75cd63d93f64d517703407e2c975d2c403b38465e320515f551d7046f8ea74"
   },
   {
+   "key": "data/wav/randgris_attack.wav",
+   "path": "data\\wav\\randgris_attack.wav",
+   "source": "data0.grf",
+   "bytes": 20338,
+   "sharedFrom": {
+    "record": "odin-audio-sfxpack-v1",
+    "path": "randgris_attack.wav"
+   }
+  },
+  {
+   "key": "data/wav/randgris_damage.wav",
+   "path": "data\\wav\\randgris_damage.wav",
+   "source": "data0.grf",
+   "bytes": 9484,
+   "sharedFrom": {
+    "record": "odin-audio-sfxpack-v1",
+    "path": "randgris_damage.wav"
+   }
+  },
+  {
+   "key": "data/wav/randgris_die.wav",
+   "path": "data\\wav\\randgris_die.wav",
+   "source": "data0.grf",
+   "bytes": 83606,
+   "sharedFrom": {
+    "record": "odin-audio-sfxpack-v1",
+    "path": "randgris_die.wav"
+   }
+  },
+  {
+   "key": "data/wav/randgris_move.wav",
+   "path": "data\\wav\\randgris_move.wav",
+   "source": "data0.grf",
+   "bytes": 16854,
+   "sha256": "0d114c68f99f04bddc75cabb5faf409f8274251e62942192a6eee9b5e5160c8e"
+  },
+  {
+   "key": "data/wav/randgris_stand.wav",
+   "path": "data\\wav\\randgris_stand.wav",
+   "source": "data0.grf",
+   "bytes": 16854,
+   "sha256": "0d114c68f99f04bddc75cabb5faf409f8274251e62942192a6eee9b5e5160c8e"
+  },
+  {
    "key": "data/wav/raydric_attack.wav",
    "path": "data\\wav\\raydric_attack.wav",
    "source": "data0.grf",
@@ -248669,6 +250262,26 @@
    "sha256": "7a1693d9a7ea41219c7014192a70348acd308fbb91bce46473e6109b572ff019"
   },
   {
+   "key": "data/wav/retribution_attack.wav",
+   "path": "data\\wav\\retribution_attack.wav",
+   "source": "data0.grf",
+   "bytes": 42712,
+   "sharedFrom": {
+    "record": "odin-audio-sfxpack-v1",
+    "path": "retribution_attack.wav"
+   }
+  },
+  {
+   "key": "data/wav/retribution_die.wav",
+   "path": "data\\wav\\retribution_die.wav",
+   "source": "data0.grf",
+   "bytes": 92094,
+   "sharedFrom": {
+    "record": "odin-audio-sfxpack-v1",
+    "path": "retribution_die.wav"
+   }
+  },
+  {
    "key": "data/wav/rice_cake_boy_attack.wav",
    "path": "data\\wav\\rice_cake_boy_attack.wav",
    "source": "data0.grf",
@@ -248812,6 +250425,33 @@
    "source": "data0.grf",
    "bytes": 48766,
    "sha256": "53491609ed436c7e92442090a350d1e1cc9d3ee4aa1e5f6e1f8d7e2eb54c638a"
+  },
+  {
+   "key": "data/wav/salamander_attack.wav",
+   "path": "data\\wav\\salamander_attack.wav",
+   "source": "data0.grf",
+   "bytes": 50948,
+   "sharedFrom": {
+    "record": "odin-audio-sfxpack-v1",
+    "path": "salamander_attack.wav"
+   }
+  },
+  {
+   "key": "data/wav/salamander_damage.wav",
+   "path": "data\\wav\\salamander_damage.wav",
+   "source": "data0.grf",
+   "bytes": 24614,
+   "sharedFrom": {
+    "record": "odin-audio-sfxpack-v1",
+    "path": "salamander_damage.wav"
+   }
+  },
+  {
+   "key": "data/wav/salamander_stand.wav",
+   "path": "data\\wav\\salamander_stand.wav",
+   "source": "data0.grf",
+   "bytes": 78056,
+   "sha256": "3bc908563aa10bd7dac0715feb18cc3802ebbe965040a2b63b4b5f5d6fc8bd7f"
   },
   {
    "key": "data/wav/savage_attack.wav",
@@ -249779,6 +251419,60 @@
    "sha256": "618605724f9f85955fd1a501a1089ef82ef2bd89d454e7168657ddea5a337315"
   },
   {
+   "key": "data/wav/shelter_attack.wav",
+   "path": "data\\wav\\shelter_attack.wav",
+   "source": "data0.grf",
+   "bytes": 21004,
+   "sharedFrom": {
+    "record": "odin-audio-sfxpack-v1",
+    "path": "shelter_attack.wav"
+   }
+  },
+  {
+   "key": "data/wav/shelter_damage.wav",
+   "path": "data\\wav\\shelter_damage.wav",
+   "source": "data0.grf",
+   "bytes": 19820,
+   "sharedFrom": {
+    "record": "odin-audio-sfxpack-v1",
+    "path": "shelter_damage.wav"
+   }
+  },
+  {
+   "key": "data/wav/shelter_die.wav",
+   "path": "data\\wav\\shelter_die.wav",
+   "source": "data0.grf",
+   "bytes": 134700,
+   "sharedFrom": {
+    "record": "odin-audio-sfxpack-v1",
+    "path": "shelter_die.wav"
+   }
+  },
+  {
+   "key": "data/wav/shelter_die2.wav",
+   "path": "data\\wav\\shelter_die2.wav",
+   "source": "data0.grf",
+   "bytes": 34198,
+   "sharedFrom": {
+    "record": "odin-audio-sfxpack-v1",
+    "path": "shelter_die2.wav"
+   }
+  },
+  {
+   "key": "data/wav/shelter_move.wav",
+   "path": "data\\wav\\shelter_move.wav",
+   "source": "data0.grf",
+   "bytes": 38060,
+   "sha256": "4c0403de0c527e2ca96805deb8e7b1df98a1301bc1d5e6a989274916a14b8bea"
+  },
+  {
+   "key": "data/wav/shelter_stand.wav",
+   "path": "data\\wav\\shelter_stand.wav",
+   "source": "data0.grf",
+   "bytes": 38060,
+   "sha256": "4c0403de0c527e2ca96805deb8e7b1df98a1301bc1d5e6a989274916a14b8bea"
+  },
+  {
    "key": "data/wav/siorava_attack.wav",
    "path": "data\\wav\\siorava_attack.wav",
    "source": "data0.grf",
@@ -249841,6 +251535,50 @@
    "source": "data0.grf",
    "bytes": 3416,
    "sha256": "16c7bd2a3de0df0b4721f7cd262a3d96c723a8c263e4be82aa29bff7151d013a"
+  },
+  {
+   "key": "data/wav/skeggiold_attack.wav",
+   "path": "data\\wav\\skeggiold_attack.wav",
+   "source": "data0.grf",
+   "bytes": 15814,
+   "sharedFrom": {
+    "record": "odin-audio-sfxpack-v1",
+    "path": "skeggiold_attack.wav"
+   }
+  },
+  {
+   "key": "data/wav/skeggiold_damage.wav",
+   "path": "data\\wav\\skeggiold_damage.wav",
+   "source": "data0.grf",
+   "bytes": 19632,
+   "sharedFrom": {
+    "record": "odin-audio-sfxpack-v1",
+    "path": "skeggiold_damage.wav"
+   }
+  },
+  {
+   "key": "data/wav/skeggiold_die.wav",
+   "path": "data\\wav\\skeggiold_die.wav",
+   "source": "data0.grf",
+   "bytes": 52618,
+   "sharedFrom": {
+    "record": "odin-audio-sfxpack-v1",
+    "path": "skeggiold_die.wav"
+   }
+  },
+  {
+   "key": "data/wav/skeggiold_move.wav",
+   "path": "data\\wav\\skeggiold_move.wav",
+   "source": "data0.grf",
+   "bytes": 14988,
+   "sha256": "338939574d830ce24088ebd6e4f9bb9a84f2fa894d7261762c7c4f2c7187516e"
+  },
+  {
+   "key": "data/wav/skeggiold_stand.wav",
+   "path": "data\\wav\\skeggiold_stand.wav",
+   "source": "data0.grf",
+   "bytes": 14988,
+   "sha256": "338939574d830ce24088ebd6e4f9bb9a84f2fa894d7261762c7c4f2c7187516e"
   },
   {
    "key": "data/wav/skel_archer_attack.wav",
@@ -250057,6 +251795,50 @@
    "source": "data0.grf",
    "bytes": 62582,
    "sha256": "417461044487d7269b7d2f09ed19be729abd93798460a1b26bf00468ab9d8828"
+  },
+  {
+   "key": "data/wav/solace_attack.wav",
+   "path": "data\\wav\\solace_attack.wav",
+   "source": "data0.grf",
+   "bytes": 27958,
+   "sharedFrom": {
+    "record": "odin-audio-sfxpack-v1",
+    "path": "solace_attack.wav"
+   }
+  },
+  {
+   "key": "data/wav/solace_damage.wav",
+   "path": "data\\wav\\solace_damage.wav",
+   "source": "data0.grf",
+   "bytes": 20470,
+   "sharedFrom": {
+    "record": "odin-audio-sfxpack-v1",
+    "path": "solace_damage.wav"
+   }
+  },
+  {
+   "key": "data/wav/solace_die.wav",
+   "path": "data\\wav\\solace_die.wav",
+   "source": "data0.grf",
+   "bytes": 59498,
+   "sharedFrom": {
+    "record": "odin-audio-sfxpack-v1",
+    "path": "solace_die.wav"
+   }
+  },
+  {
+   "key": "data/wav/solace_move.wav",
+   "path": "data\\wav\\solace_move.wav",
+   "source": "data0.grf",
+   "bytes": 5428,
+   "sha256": "80923aed6453115c8bcc3ee369d075a49b1757fbfe59cebc28e9e806724ec387"
+  },
+  {
+   "key": "data/wav/solace_stand.wav",
+   "path": "data\\wav\\solace_stand.wav",
+   "source": "data0.grf",
+   "bytes": 12790,
+   "sha256": "60c71096c4174226b3e329fa108482b68c176b62e6c012c3f3411476ae5d89cd"
   },
   {
    "key": "data/wav/spore_attack.wav",
@@ -250512,6 +252294,137 @@
    "sha256": "9d33546c6b07544703a260bb51392eff3b3327d8b72387ab19d2fc0874f12704"
   },
   {
+   "key": "data/wav/tha_despero_attack.wav",
+   "path": "data\\wav\\tha_despero_attack.wav",
+   "source": "data0.grf",
+   "bytes": 109712,
+   "sharedFrom": {
+    "record": "odin-audio-sfxpack-v1",
+    "path": "tha_despero_attack.wav"
+   }
+  },
+  {
+   "key": "data/wav/tha_despero_damage.wav",
+   "path": "data\\wav\\tha_despero_damage.wav",
+   "source": "data0.grf",
+   "bytes": 46210,
+   "sharedFrom": {
+    "record": "odin-audio-sfxpack-v1",
+    "path": "tha_despero_damage.wav"
+   }
+  },
+  {
+   "key": "data/wav/tha_despero_die.wav",
+   "path": "data\\wav\\tha_despero_die.wav",
+   "source": "data0.grf",
+   "bytes": 48558,
+   "sharedFrom": {
+    "record": "odin-audio-sfxpack-v1",
+    "path": "tha_despero_die.wav"
+   }
+  },
+  {
+   "key": "data/wav/tha_dolor_attack.wav",
+   "path": "data\\wav\\tha_dolor_attack.wav",
+   "source": "data0.grf",
+   "bytes": 17398,
+   "sharedFrom": {
+    "record": "odin-audio-sfxpack-v1",
+    "path": "tha_dolor_attack.wav"
+   }
+  },
+  {
+   "key": "data/wav/tha_dolor_damage.wav",
+   "path": "data\\wav\\tha_dolor_damage.wav",
+   "source": "data0.grf",
+   "bytes": 11190,
+   "sharedFrom": {
+    "record": "odin-audio-sfxpack-v1",
+    "path": "tha_dolor_damage.wav"
+   }
+  },
+  {
+   "key": "data/wav/tha_dolor_die.wav",
+   "path": "data\\wav\\tha_dolor_die.wav",
+   "source": "data0.grf",
+   "bytes": 35884,
+   "sharedFrom": {
+    "record": "odin-audio-sfxpack-v1",
+    "path": "tha_dolor_die.wav"
+   }
+  },
+  {
+   "key": "data/wav/tha_maero_attack.wav",
+   "path": "data\\wav\\tha_maero_attack.wav",
+   "source": "data0.grf",
+   "bytes": 101148,
+   "sharedFrom": {
+    "record": "odin-audio-sfxpack-v1",
+    "path": "tha_maero_attack.wav"
+   }
+  },
+  {
+   "key": "data/wav/tha_maero_die.wav",
+   "path": "data\\wav\\tha_maero_die.wav",
+   "source": "data0.grf",
+   "bytes": 64920,
+   "sharedFrom": {
+    "record": "odin-audio-sfxpack-v1",
+    "path": "tha_maero_die.wav"
+   }
+  },
+  {
+   "key": "data/wav/tha_maero_stand.wav",
+   "path": "data\\wav\\tha_maero_stand.wav",
+   "source": "data0.grf",
+   "bytes": 39438,
+   "sha256": "55d33bc10f007f4c6970b75e6a930d3d0533b58236718ef397b75e14c110a86a"
+  },
+  {
+   "key": "data/wav/tha_odium_attack.wav",
+   "path": "data\\wav\\tha_odium_attack.wav",
+   "source": "data0.grf",
+   "bytes": 20362,
+   "sharedFrom": {
+    "record": "odin-audio-sfxpack-v1",
+    "path": "tha_odium_attack.wav"
+   }
+  },
+  {
+   "key": "data/wav/tha_odium_damage.wav",
+   "path": "data\\wav\\tha_odium_damage.wav",
+   "source": "data0.grf",
+   "bytes": 13930,
+   "sharedFrom": {
+    "record": "odin-audio-sfxpack-v1",
+    "path": "tha_odium_damage.wav"
+   }
+  },
+  {
+   "key": "data/wav/tha_odium_die.wav",
+   "path": "data\\wav\\tha_odium_die.wav",
+   "source": "data0.grf",
+   "bytes": 52374,
+   "sharedFrom": {
+    "record": "odin-audio-sfxpack-v1",
+    "path": "tha_odium_die.wav"
+   }
+  },
+  {
+   "key": "data/wav/tha_odium_move.wav",
+   "path": "data\\wav\\tha_odium_move.wav",
+   "source": "data0.grf",
+   "bytes": 14444,
+   "sha256": "dea886c8b3d1e0979700c4e5a64b10c3a8c7ffc237a4d6d0d91216a7aad3b209"
+  },
+  {
+   "key": "data/wav/tha_odium_stand.wav",
+   "path": "data\\wav\\tha_odium_stand.wav",
+   "source": "data0.grf",
+   "bytes": 24108,
+   "sha256": "0d764d914a0fb55a142e8342dcce75abd022e4e040cb4da5b5ed9112510ca0ed"
+  },
+  {
    "key": "data/wav/the_paper_attack.wav",
    "path": "data\\wav\\the_paper_attack.wav",
    "source": "data0.grf",
@@ -250550,6 +252463,23 @@
     "record": "odin-audio-sfxpack-v1",
     "path": "tirfing_attack.wav"
    }
+  },
+  {
+   "key": "data/wav/tirfing_die.wav",
+   "path": "data\\wav\\tirfing_die.wav",
+   "source": "data0.grf",
+   "bytes": 27410,
+   "sharedFrom": {
+    "record": "odin-audio-sfxpack-v1",
+    "path": "tirfing_die.wav"
+   }
+  },
+  {
+   "key": "data/wav/tirfing_move.wav",
+   "path": "data\\wav\\tirfing_move.wav",
+   "source": "data0.grf",
+   "bytes": 12524,
+   "sha256": "50b52bc6de02ef89e225865a81c1214f6e45ba3c3ad507fe0e5f08359d7ff97f"
   },
   {
    "key": "data/wav/toucan_attack.wav",

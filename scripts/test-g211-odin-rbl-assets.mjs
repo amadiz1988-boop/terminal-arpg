@@ -16,7 +16,7 @@ import { chromium } from 'playwright';
 import { createRblClientStatic, rblKey, rblKeyOfPath } from '../ops/ro-stack/dashboard/rbl-client-static.mjs';
 import { collectSounds } from './lib/odin-rbl-sounds.mjs';
 import { actBytes as sampleAct, sampleSprite } from './lib/odin-fx-k6a-files.mjs';
-import { bodyPath, jobHitSounds, mapNames, worldScope } from './lib/odin-rbl-closure.mjs';
+import { SPAWNS_PATH, bodyPath, jobHitSounds, mapNames, worldScope } from './lib/odin-rbl-closure.mjs';
 import { RECORD_PATH, SCOPE, SELECTION_PATH, buildRecord, payloadOf, readClientManifest, sha256, shaOf, treeDigest, verifyRecord } from './lib/odin-rbl-assets.mjs';
 import { loadOwners } from './lib/private-asset-owners.mjs';
 import { runtimeFiles } from './lib/web-manifest-runtime.mjs';
@@ -45,6 +45,25 @@ void test('the committed record is what the selection and the world scope name, 
   const mobs = [...new Set(record.world.covered.flatMap(map => world.spawns.get(map) ?? []))].sort((a, b) => a - b);
   assert.deepEqual(record.scope, { ...selection.scope, maps: record.world.covered, jobs: world.jobs, mobs });
   assert.deepEqual([record.actors.jobs, record.actors.mobs], [world.jobs, mobs]);
+  // 11/29 plants and bosses: Legacy asks MonsterTable[id] for every mob a map spawns (Entity.set -> DB.getBodyPath), so each spawn id of each covered map
+  // (read raw from the rAthena spawn index, not through worldScope; the farm list `monsters` leaves plants, bosses and level 0 out) has its sprite and ACT
+  // in the tree, or the record lists it as absent from the client.
+  const inTree = new Set(record.files.map(file => file.key)), clientLacks = new Set(record.actors.absent);
+  const spawnRows = new Map(readJson(SPAWNS_PATH).maps.map(row => [row.map, row]));
+  let checked = 0;
+  for (const map of record.world.covered) {
+    const row = spawnRows.get(map);
+    if (!row) continue;
+    for (const monster of row.monsters) assert.ok(row.spawnIds.includes(monster.id), `${map}: farm monster ${monster.id} is a spawn id`);
+    for (const id of row.spawnIds) for (const ext of ['spr', 'act']) {
+      const key = rblKey(`${bodyPath(id, 0)}.${ext}`);
+      assert.ok(inTree.has(key) || clientLacks.has(key), `${map}: spawn ${id} ${key} is in the tree or listed absent from the client`);
+      checked++;
+    }
+  }
+  assert.ok(checked > 1000, 'every covered map spawn was checked');
+  for (const [map, id] of [['prt_fild06', 1080], ['prt_maze01', 1078], ['prt_maze01', 1079], ['prt_maze01', 1081], ['gef_fild07', 1083]]) assert.ok(spawnRows.get(map).spawnIds.includes(id), `${map} spawns ${id} (plant)`);
+  for (const plant of ['green_plant', 'red_plant', 'yellow_plant', 'blue_plant']) for (const ext of ['spr', 'act']) assert.ok(inTree.has(`data/sprite/¸ó½ºÅÍ/${plant}.${ext}`), `${plant}.${ext}`);
   assert.deepEqual(record.files.map(file => file.key), [...new Set([...selection.requested, ...record.world.fromClosure, ...record.actors.fromTables, ...record.skills.fromTables, ...record.paperdoll.fromTables, ...record.sounds.fromTables])].sort((a, b) => (a < b ? -1 : 1)),
     'each traced name, map dependency, actor and skill asset, and actor/map sound, once');
   const skillKeys = new Set(record.skills.fromTables);
@@ -63,8 +82,11 @@ void test('the committed record is what the selection and the world scope name, 
   assert.ok(record.world.fromClosure.every(key => /^data\/[a-z0-9_@-]+\.(rsw|gnd|gat)$|^data\/(model|texture)\//.test(key)));
   assert.ok(record.actors.fromTables.every(key => /^data\/sprite\/.+\.(spr|act)$|^data\/wav\/[^/]+\.wav$/.test(key)));
   assert.ok(record.paperdoll.fromTables.length && record.paperdoll.fromTables.every(key => /^data\/(sprite|palette)\/.+\.(spr|act|pal)$/.test(key)), 'player paperdoll files: sprites and palettes');
-  // The only bodies the client lacks are the sexes a job does not have (rAthena: Bard is male only, Dancer female only).
-  assert.deepEqual(record.actors.absent, [`${bodyPath(19, 0)}.act`, `${bodyPath(19, 0)}.spr`, `${bodyPath(20, 1)}.act`, `${bodyPath(20, 1)}.spr`].map(rblKey).sort((a, b) => (a < b ? -1 : 1)));
+  // The bodies the client lacks are the sexes a job does not have (rAthena: Bard is male only, Dancer female only)
+  // Plus the two 3D Emperium guardians (1285/1829/1899/1949 Aguardian90_8.gr2, 1286/1830/1900/1950 Kguardian90_7.gr2): the client holds them only as
+  // data/model/3dmob/*.gr2 models, no .spr/.act (MANIFEST.csv), so Legacy's 2D sprite path has nothing to draw.
+  const threeD = ['aguardian90_8.gr2', 'kguardian90_7.gr2'].flatMap(name => ['act', 'spr'].map(ext => rblKey(`data/sprite/¸ó½ºÅÍ/${name}.${ext}`)));
+  assert.deepEqual(record.actors.absent, [...threeD, `${bodyPath(19, 0)}.act`, `${bodyPath(19, 0)}.spr`, `${bodyPath(20, 1)}.act`, `${bodyPath(20, 1)}.spr`].map(rblKey).sort((a, b) => (a < b ? -1 : 1)));
   assert.deepEqual(record.sounds.absent, [], 'every wav the tables name is in the client');
   assert.equal(record.fileCount, record.files.length);
   // What the scope needs is in it: the maps, the Novice and a Swordman of either sex, a spawn's sprite, the damage skin, a hit sound.
@@ -724,8 +746,10 @@ void test('shared bytes: a row that names its owner has no sha256, the owner row
     assert.equal(shaOf(file), owner[0]);
   }
   const newSkills = new Set([...record.skills.fromTables, ...record.paperdoll.fromTables]);
-  assert.equal(treeDigest(record.files.filter(file => !newSkills.has(file.key))), '9364c4322031f80ed07e22297e5ec95f0baefe1339fdef2919a7327ffe61e886',
+  assert.equal(treeDigest(record.files.filter(file => !newSkills.has(file.key))), '29fe215289e68214e299df6bb0dccc9379f687cdda1d34989e84031acd3ddf3f',
     'adding skill and player paperdoll assets changes no byte in the previous all-maps tree');
+  // 11/29 plants and bosses: this digest was 9364c432... before the tree took every spawn id (not only the farm list). That change only added files (record diff: +200
+  // spawn sprites/acts/wavs, 0 removed, 0 changed; the unchanged part is the same bytes), so the digest moves to the tree with them.
   const { index, objects } = payloadOf(record), parsed = JSON.parse(index);
   assert.equal(objects.length, record.objectCount, 'obj/ holds only what no other record owns');
   assert.ok(objects.every(file => file.sha256 && !file.sharedFrom));
