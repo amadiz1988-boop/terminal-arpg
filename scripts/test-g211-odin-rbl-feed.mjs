@@ -73,3 +73,35 @@ test('look: only the fields that differ go out, the weapon with its shield; an e
   feed.feed({ e: 'out', at, id: 20, why: 0 });
   assert.equal(feed.feed({ e: 'look', at, id: 20, look }), false, 'gone from sight: no baseline left');
 });
+
+// Legacy MapEngine/Entity.js:909-943 (cases 1-3) act on the source; rAthena clif_sitting / clif_takeitem send a target of 0 or an item.
+for (const [ty, label] of [[1, 'pickup'], [2, 'sit'], [3, 'stand']]) test(`act ${label} (ty ${ty}) with no target entity still reaches Legacy`, () => {
+  const received = [];
+  const hooks = new Map([['NOTIFY_ACT3', pkt => received.push(pkt)]]);
+  const feed = createRblFeed({ hooks, PACKET: { ZC: { NOTIFY_ACT3: 'NOTIFY_ACT3' } }, selfId: () => 10, hasEntity: id => id === 20 });
+  assert.equal(feed.feed({ e: 'act', at, s: 20, t: 0, amo: 0, dmo: 0, dmg: 0, dmg2: 0, div: 0, ty }), true);
+  assert.equal(received[0].GID, 20);
+  assert.equal(received[0].action, ty);
+  assert.equal(feed.diagnostics().unseen, 0);
+});
+
+test('act hit (ty 0) still needs both ends; a sit of an unseen source is dropped', () => {
+  const hooks = new Map([['NOTIFY_ACT3', () => assert.fail('must stay unseen')]]);
+  const feed = createRblFeed({ hooks, PACKET: { ZC: { NOTIFY_ACT3: 'NOTIFY_ACT3' } }, selfId: () => 10, hasEntity: id => id === 20 });
+  assert.equal(feed.feed({ e: 'act', at, s: 20, t: 99, amo: 400, dmo: 300, dmg: 5, dmg2: 0, div: 1, ty: 0 }), false);
+  assert.equal(feed.feed({ e: 'act', at, s: 99, t: 0, amo: 0, dmo: 0, dmg: 0, dmg2: 0, div: 0, ty: 2 }), false);
+  assert.equal(feed.diagnostics().unseen, 2);
+});
+
+// Native clif_sight.inc:287-304: ZC_RESURRECTION is published as the PC's entry again with its live state. Legacy's set() (Entity.js:315-321)
+// turns state 0 into IDLE, so a corpse that stayed in the scene (remove(DEAD) of a PC, Entity.js:503-509) stands up with no packet of its own.
+test('a revived PC is its entry again: state 0 after the corpse out(1)', () => {
+  const got = [];
+  const hooks = new Map([['NOTIFY_VANISH', pkt => got.push(['out', pkt.type])], ['NOTIFY_STANDENTRY11', pkt => got.push(['entry', pkt.state])]]);
+  const feed = createRblFeed({ hooks, PACKET: { ZC: { NOTIFY_VANISH: 'NOTIFY_VANISH', NOTIFY_STANDENTRY11: 'NOTIFY_STANDENTRY11' } } });
+  const entry = state => ({ e: 'in', at, id: 20, kd: 'pc', cls: 0, x: 1, y: 2, dir: 2, st: state, spd: 150, opt: 0, lv: 7 });
+  feed.feed(entry(0));
+  feed.feed({ e: 'out', at, id: 20, why: 1 });
+  feed.feed(entry(0));
+  assert.deepEqual(got, [['entry', 0], ['out', 1], ['entry', 0]]);
+});
