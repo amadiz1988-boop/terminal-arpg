@@ -320,6 +320,7 @@ const browserFiles = [
   "odin-rbl-adapter.mjs",
   "odin-rbl-feed.mjs",
   "odin-rbl-recovery.mjs",
+  "odin-rbl-sound-guard.mjs",
   "odin-rbl-stage.mjs",
   "odin-sight-link.mjs",
   "odin-sight-states.mjs",

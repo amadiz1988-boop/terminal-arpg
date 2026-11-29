@@ -14,6 +14,7 @@ import vm from 'node:vm';
 import ts from 'typescript';
 import { chromium } from 'playwright';
 import { createRblClientStatic, rblKey, rblKeyOfPath } from '../ops/ro-stack/dashboard/rbl-client-static.mjs';
+import { collectSounds } from './lib/odin-rbl-sounds.mjs';
 import { RECORD_PATH, SCOPE, SELECTION_PATH, buildRecord, payloadOf, readClientManifest, sha256, treeDigest, verifyRecord } from './lib/odin-rbl-assets.mjs';
 import { runtimeFiles } from './lib/web-manifest-runtime.mjs';
 
@@ -31,12 +32,16 @@ void test('the committed record is what the committed selection names, whole, wi
   assert.deepEqual(selection.scope, JSON.parse(JSON.stringify(SCOPE)), 'the selection was traced for the scope the code declares');
   assert.deepEqual(record.scope, selection.scope);
   assert.equal(record.selectionSha256, sha256(Buffer.from(JSON.stringify(selection))));
-  assert.deepEqual(record.files.map(file => file.key), [...new Set(selection.requested)].sort(), 'every name Legacy asked for, once');
+  assert.deepEqual(record.files.map(file => file.key), [...new Set([...selection.requested, ...record.sounds.fromTables])].sort((a, b) => (a < b ? -1 : 1)),
+    'every name Legacy asked for, and the wavs the selected ACTs and RSWs refer to, once');
+  assert.ok(record.sounds.fromTables.every(key => /^data\/wav\/[^/]+\.wav$/.test(key) && !selection.requested.includes(key)), 'table sounds are wavs the trace did not already have');
+  assert.deepEqual(record.sounds.absent, [], 'every wav the tables name is in the client');
   assert.equal(record.fileCount, record.files.length);
   // What the slice needs is in it: the map, the Novice of either sex, a spawn's sprite, the damage skin, a hit sound.
   const keys = new Set(record.files.map(file => file.key));
   for (const key of ['data/prt_fild08.rsw', 'data/prt_fild08.gnd', 'data/prt_fild08.gat', rblKey(BODY), 'data/sprite/\xb8\xf3\xbd\xba\xc5\xcd/poring.spr',
-    'data/sprite/\xc0\xcc\xc6\xd1\xc6\xae/\xbc\xfd\xc0\xda.spr', 'data/wav/_hit_fist1.wav']) assert.ok(keys.has(key), key);
+    'data/sprite/\xc0\xcc\xc6\xd1\xc6\xae/\xbc\xfd\xc0\xda.spr', 'data/wav/_hit_fist1.wav',
+    'data/wav/se_prtbird_05.wav', 'data/wav/poring_move.wav']) assert.ok(keys.has(key), key);
 });
 
 void test('the record is built from the client manifest: winners, Legacy keys, sorted unique names, shared bytes counted once, misses listed', () => {
@@ -64,6 +69,36 @@ void test('the record is built from the client manifest: winners, Legacy keys, s
     assert.deepEqual(JSON.parse(index), { schema: 'odin-rbl-index/1', scope: JSON.parse(JSON.stringify(SCOPE)), treeSha256: record.treeSha256,
       files: { 'data/prt_fild08.gat': C, 'data/prt_fild08.gnd': C, 'data/prt_fild08.rsw': B } });
     assert.deepEqual(objects.map(o => o.sha256), [C, B]);
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+// The sounds come from the files' own tables: an ACT's sound table through the frames' indexes ('atk' is the weapon's swing, not a file), an RSW's sound objects.
+const actBytes = (names, frameSounds) => {
+  const head = Buffer.alloc(16); head.write('AC', 0); head[2] = 1; head[3] = 2; head.writeUInt16LE(1, 4); // version 2.1, one action
+  const frames = frameSounds.map(sound => { const f = Buffer.alloc(40); f.writeInt32LE(0, 32); f.writeInt32LE(sound, 36); return f; });
+  const count = Buffer.alloc(8); count.writeInt32LE(frameSounds.length, 0); count.writeInt32LE(names.length, 4);
+  return Buffer.concat([head, count.subarray(0, 4), ...frames, count.subarray(4), ...names.map(name => { const b = Buffer.alloc(40); b.write(name, 'latin1'); return b; })]);
+};
+const rswBytes = files => {
+  const fixed = Buffer.alloc(6 + 120 + 4); fixed.write('GRSW', 0); fixed[4] = 1; fixed[5] = 2; fixed.writeInt32LE(files.length, 126); // version 1.2
+  const sound = file => { const b = Buffer.alloc(4 + 160 + 12 + 4 + 8 + 4); b.writeInt32LE(3, 0); b.write('amb', 4); b.write(file, 84, 'latin1'); return b; };
+  return Buffer.concat([fixed, ...files.map(sound)]);
+};
+void test('collectSounds reads the wavs from ACT frames and RSW sound objects: lower-cased keys, atk skipped, unused entries skipped, absent ones listed', () => {
+  const root = mkdtempSync(join(tmpdir(), 'g211-rbl-sounds-'));
+  try {
+    const rows = new Map(), add = (key, bytes) => { rows.set(key, { source: 'data.grf', safe: key.replaceAll('/', '\\') }); put(root, join('extract/raw/data', ...key.split('/')), bytes); };
+    add('data/a.act', actBytes(['hit.wav', 'atk', 'unused.wav', 'Gone.wav'], [0, -1, 1, 3, 0]));
+    add('data/m.rsw', rswBytes(['Bird_01.WAV', 'hit.wav']));
+    add('data/x.spr', Buffer.from('not parsed'));
+    for (const key of ['data/wav/hit.wav', 'data/wav/bird_01.wav']) rows.set(key, { source: 'data.grf', safe: 'w' });
+    const { found, absent } = collectSounds({ names: ['data/a.act', 'data/m.rsw', 'data/x.spr', 'data/wav/hit.wav'], manifest: { rows }, clientRoot: root });
+    assert.deepEqual(found, ['data/wav/bird_01.wav', 'data/wav/hit.wav']);
+    assert.deepEqual(absent, ['data/wav/gone.wav']);
+    const manifest = { sha256: 'x', count: 0, rows: new Map([...rows].map(([k, v]) => [k, { ...v, path: k, size: 1, sha256: 'a'.repeat(64) }])) };
+    const record = buildRecord({ selection: { scope: SCOPE, requested: ['data/wav/hit.wav'] }, manifest, sounds: { found, absent } });
+    assert.deepEqual(record.sounds, { fromTables: ['data/wav/bird_01.wav'], absent: ['data/wav/gone.wav'] });
+    assert.deepEqual(record.files.map(f => f.key), ['data/wav/bird_01.wav', 'data/wav/hit.wav']);
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
 
@@ -428,3 +463,61 @@ void test('browser: the stage enters a covered base only, asks the route for the
     }
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
+
+// Legacy's SoundManager (vendored, as it is) with the stage's guard: a wav the tree lacks is asked for once, and a wav that will not decode is no page error.
+const SOUND_PAGE = guard => `<!doctype html><meta charset="utf-8"><script type="module">
+const out = window.__out = { done: false };
+try {
+  const { default: Thread } = await import('/vendor/rbl/Core/Thread.js');
+  const { default: SoundManager } = await import('/vendor/rbl/Audio/SoundManager.js');
+  ${guard ? "const { installSoundGuard } = await import('/odin-rbl-sound-guard.mjs'); installSoundGuard({ prefix: '/ro/client/rbl/data/wav/' });" : ''}
+  Thread.init();
+  Thread.send('SET_HOST', '/ro/client/rbl/');
+  for (let round = 0; round < 3; round++) {
+    for (const name of ['missing.wav', 'garbled.wav']) SoundManager.play(name);
+    await new Promise(r => setTimeout(r, 500));
+  }
+} catch (error) { out.error = String(error?.stack ?? error); }
+out.done = true;
+</script>`;
+
+for (const guard of [true, false]) {
+  const title = guard ? 'with the stage\'s guard: asked once, no page error' : 'without it (the mutant): page errors, asked every time';
+  void test(`browser: a wav the tree lacks or cannot decode, ${title}`, { timeout: 90000 }, async () => {
+    const asked = { 'data/wav/missing.wav': 0, 'data/wav/garbled.wav': 0 };
+    const server = createServer((req, res) => {
+      const url = new URL(req.url, 'http://x');
+      if (url.pathname === '/') { res.writeHead(200, { 'content-type': 'text/html' }); res.end(SOUND_PAGE(guard)); return; }
+      const key = rblKeyOfPath(url.pathname);
+      if (key !== null) {
+        if (key in asked) asked[key]++;
+        if (key === 'data/wav/garbled.wav') { res.writeHead(200, { 'content-type': 'audio/wav' }); res.end(Buffer.from('this is not audio')); return; }
+        res.writeHead(404); res.end(); return;
+      }
+      const file = resolve(DASH, `.${decodeURIComponent(url.pathname)}`);
+      try { const body = readFileSync(file); res.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream' }); res.end(body); } catch { res.writeHead(404); res.end(); }
+    });
+    await new Promise((ok, fail) => { server.once('error', fail); server.listen(0, '127.0.0.1', ok); });
+    const browser = await chromium.launch({ headless: true, args: ['--autoplay-policy=no-user-gesture-required'] });
+    try {
+      const page = await browser.newPage();
+      const errors = [], warns = [];
+      page.on('pageerror', error => errors.push(error.message));
+      page.on('console', message => { if (message.type() === 'warning') warns.push(message.text()); });
+      await page.goto(`http://127.0.0.1:${server.address().port}/`);
+      const out = await (await page.waitForFunction(() => window.__out?.done && window.__out, null, { timeout: 60000 })).jsonValue();
+      assert.equal(out.error, undefined, out.error);
+      if (guard) {
+        assert.deepEqual(errors, []);
+        assert.equal(asked['data/wav/missing.wav'], 1, 'a missing sound is asked for once, however often it is played');
+        assert.equal(warns.filter(text => text.includes('not in the tree')).length, 1, 'and said once');
+      } else {
+        assert.ok(errors.some(text => /EncodingError|Unable to decode/.test(text)), `the unguarded page errors: ${errors.join()}`);
+        assert.equal(asked['data/wav/missing.wav'], 3, 'and asks every time');
+      }
+    } finally {
+      await browser.close();
+      await new Promise(ok => server.close(ok));
+    }
+  });
+}

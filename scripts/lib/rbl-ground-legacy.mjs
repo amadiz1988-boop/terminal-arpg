@@ -52,6 +52,8 @@ export function legacyGround(bytes) {
 }
 // MapLoader.js:373: world.compile().light.
 export const legacyWorldLight = (bytes) => new RSW(exact(bytes)).compile().light;
+// The sound objects of the same compile (Loaders/World.js:217-227): { name, file, pos, vol, width, height, range, cycle }.
+export const legacyWorldSounds = (bytes) => new RSW(exact(bytes)).compile().sound;
 // MapRenderer.js:475-504 onWorldComplete, run as written on a bare receiver: env and direction as Ground.render gets them.
 export function legacyLight(light) {
   const receiver = {};

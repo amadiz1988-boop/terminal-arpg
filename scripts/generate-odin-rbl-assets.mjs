@@ -1,6 +1,7 @@
 // G8L-211 plan B (B2): the private raw client subset Legacy reads on the eye's first map.
 // Usage: RO_CLIENT_FULL=<ro-client-full (MANIFEST.csv + extract/raw)> node scripts/generate-odin-rbl-assets.mjs --write [--stage <dir>] | --check
-// Input: the selection (SELECTION_PATH, the names Legacy asked for, made by scripts/trace-odin-rbl-assets.mjs --write) and the client.
+// Input: the selection (SELECTION_PATH, the names Legacy asked for, made by scripts/trace-odin-rbl-assets.mjs --write) and the client; the wavs the
+//   selected ACTs and RSWs refer to are read from those files' own tables (scripts/lib/odin-rbl-sounds.mjs), never listed by hand.
 // --write: the record (RECORD_PATH, tracked) and the payload under public/ro/client/rbl/ (.gitignore'd): obj/<sha256>.bin, the client file's
 //   bytes as they are, and index.json (Legacy's name -> sha, the scope). Only what differs is written: a second run writes 0 files.
 //   --stage <dir>: the same payload also under <dir>/public/ro/client/rbl/ for the private asset release (deploy, see the record's runtimeDir).
@@ -9,6 +10,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { collectSounds } from './lib/odin-rbl-sounds.mjs';
 import { INDEX_FILE, RECORD_PATH, RUNTIME_DIR, SELECTION_PATH, buildRecord, clientFile, payloadOf, readClientManifest, sha256, verifyRecord } from './lib/odin-rbl-assets.mjs';
 
 const repo = join(import.meta.dirname, '..');
@@ -26,7 +28,8 @@ export function run(mode, { clientRoot, stage = null, log = console.log } = {}) 
   if (!clientRoot) throw new Error('RO_CLIENT_FULL is required (the unpacked client with MANIFEST.csv)');
   const selection = JSON.parse(readFileSync(join(repo, SELECTION_PATH), 'utf8'));
   const manifest = readClientManifest(clientRoot);
-  const record = buildRecord({ selection, manifest });
+  const sounds = collectSounds({ names: selection.requested, manifest, clientRoot });
+  const record = buildRecord({ selection, manifest, sounds });
   const problems = verifyRecord(record);
   if (problems.length) throw new Error(`record refused:\n${problems.join('\n')}`);
   const text = Buffer.from(`${JSON.stringify(record, null, 1)}\n`);
