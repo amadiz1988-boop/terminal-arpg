@@ -9,6 +9,7 @@
 
 // Legacy Renderer/Entity/Entity.js:110,115.
 const TYPE = Object.freeze({ pc: 0, mob: 5 });
+const NEW_ENTRY = 'NOTIFY_NEWENTRY11';
 
 // sight-contract §6.2 look[12] -> the ZC_SPRITE_CHANGE2 type (rAthena look_type, Legacy onEntityViewChange Entity.js:1270-1409); weapon (2) and
 // shield (3) travel together as type 2, value + value2. Sex (10) is the entry's (Legacy has no view change for it).
@@ -43,7 +44,9 @@ export const ROUTES = Object.freeze({
     }
     pkt.PosDir = [event.x, event.y, event.dir];
     pkt.state = event.st;
-    return withLook(['NOTIFY_STANDENTRY11', pkt]);
+    // A spawn (clif_spawn, 0x9fe NEWENTRY11: Native's `src: 'spawn'`) is the packet Legacy answers with the entry effect (onEntitySpam, Entity.js:225-236,
+    // `instanceof NOTIFY_NEWENTRY*`); an entity that was already there (0x9ff STANDENTRY11) gets none.
+    return withLook([event.src === 'spawn' ? NEW_ENTRY : 'NOTIFY_STANDENTRY11', pkt]);
     // An entry that carries its look (spawn) dresses the entity as Legacy's entry packets do (Entity.set reads sex, head, weapon, shield, accessories,
     // palettes, robe); the body, which set() has no key for, follows as a view change.
     function withLook(entry) {
@@ -93,6 +96,11 @@ export const ROUTES = Object.freeze({
   opt: event => ['STATE_CHANGE3', { AID: event.id, bodyState: event.body, healthState: event.health, effectState: event.effect }],
   fx: event => ['NOTIFY_EFFECT2', { AID: event.id, effectID: event.ef }],
   emo: event => ['EMOTION', { GID: event.id, type: event.emo }],
+  // 0x19b ZC_NOTIFY_EFFECT (onSpecialEffect, Skill.js:63-86): clif_misceffect's type, not an effect id; Legacy's own table turns it into the effect
+  // (0 base level up, 1 job level up, 2 refine fail, 3 refine ok, 5 / 6 pharmacy ok / fail, 7-9 super novice / taekwon level up).
+  misc: event => ['NOTIFY_EFFECT', { AID: event.id, effectID: event.ty }],
+  // 0x10c ZC_MVP (onEntityMvpReward, Entity.js:2782-2788): the MVP reward effect on the character that got it (clif_mvp_effect).
+  mvp: event => ['MVP', { AID: event.id }],
   // 0x09cb USE_SKILL2 (PACKETVER 20211103) carries the 32-bit `level`, also used for the healed amount (Entity.js:1478-1481).
   use: event => ['USE_SKILL2', { SKID: event.sk, srcAID: event.s, targetAID: event.t, level: event.val, result: event.ok }],
   // ZC_RECOVERY (Main.js:689-717 onRecovery): varID is rAthena's type (HP 5, SP 7, StatusProperty.js:17,19), amount the recovered value.
@@ -125,6 +133,11 @@ export function createRblFeed({ hooks, PACKET, selfId = () => null, hasEntity = 
   let closed = false;
   const counts = { fed: 0, unrouted: 0, unhooked: 0, ignored: 0, unseen: 0 };
   const context = { selfId, hasEntity, looks: new Map(), counts }; // looks: the last tuple given per entity (ROUTES.look)
+  // Legacy tells a spawn entry from a sight entry by `pkt instanceof PACKET.ZC.NOTIFY_NEWENTRY*` (Entity.js:225-236). PACKET is the environment shell here
+  // (no class behind the name), so the name answers instanceof for the packets this feed made as spawns, and for no others.
+  const spawned = new WeakSet();
+  const entryKind = PACKET.ZC[NEW_ENTRY];
+  if (typeof entryKind === 'function') entryKind[Symbol.hasInstance] = pkt => spawned.has(pkt);
   return {
     // event: a sight event the timeline applied; a base frame comes as (undefined, frame) and is the stage's to apply (map, self).
     feed(event) {
@@ -138,6 +151,7 @@ export function createRblFeed({ hooks, PACKET, selfId = () => null, hasEntity = 
       for (const [name, pkt] of Array.isArray(packet[0]) ? packet : [packet]) {
         const handler = hooks.get(PACKET.ZC[name]);
         if (typeof handler !== 'function') { counts.unhooked++; continue; }
+        if (name === NEW_ENTRY) spawned.add(pkt);
         handler(pkt);
         counts.fed++;
         fed = true;

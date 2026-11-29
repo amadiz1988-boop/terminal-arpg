@@ -91,6 +91,7 @@ const fields = {
   cancel: ['id'], use: ['s', 't', 'sk', 'val', 'ok'], gnd: ['s', 'sk', 'lv', 'x', 'y'],
   unit: ['id', 'x', 'y', 'kind', 'src'], unitdel: ['id'], opt: ['id', 'body', 'health', 'effect'],
   sc: ['id', 'type', 'on'], fx: ['id', 'ef'], emo: ['id', 'emo'], rec: ['kind', 'amt'],
+  misc: ['id', 'ty'], mvp: ['id'],
 };
 const tuple = value => Array.isArray(value) && value.length === 12 && value.every(Number.isSafeInteger);
 function validate(event) {

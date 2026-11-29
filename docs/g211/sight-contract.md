@@ -57,6 +57,8 @@ Flow checker另有已查明的版本差異：337321ad snapshot缺既有registry�
 | emo | id,emo | 9420–9427 `ZC_EMOTION` 的 GID、最終轉型 type；AREA。 |
 | rec | kind,amt | 6848–6855 `ZC_RECOVERY` 的 type（HP=5、SP=7）、經封包型別上限裁切的 amount；SELF，只屬本觀看角色，不附假目標id、不廣播他人回復。 |
 | slide | id,x,y | clif.cpp:10124–10142 `clif_slide`／ZC_HIGHJUMP 0x01ff 的 srcId、x、y（`clif_blown` 擊退＝slide 後接 STOPMOVE，見 stop 列；backslide 也走它）。AREA／disguise SELF。封包沒有方向欄，不補造；Legacy `onEntityJump`（Entity.js:455–468）只重設路線並把實體放到該格。clif_snap／ZC_FASTMOVE 0x08d2 不是擊退，本列不涵蓋。 |
+| misc | id,ty | clif.cpp:4387–4396 `clif_misceffect`／0x019b `ZC_NOTIFY_EFFECT` 的 bl.id、type（0 升級、1 職業升級、2／3 精煉失敗／成功、5／6 製藥成功／失敗、7～9 超級初學者／跆拳升級；pc.cpp:8362,8417、clif.cpp:22848,22879 呼叫）。AREA。ty 是 misceffect 型別，不是效果 ID（效果 ID 是 `fx`）；Legacy `onSpecialEffect`（Skill.js:63–86）自己對表。**Native 尚未擷取**（clif_sight.inc:240–253 白名單沒有 0x019b）：Web 只備路由，見 REPORT「Native 工作單」。 |
+| mvp | id | clif.cpp:8598–8606 `clif_mvp_effect`／0x010c `ZC_MVP` 的 AID（得到 MVP 的角色）。AREA。Legacy `onEntityMvpReward`（Entity.js:2782–2788）畫 EF_MVP。**Native 尚未擷取**（白名單沒有 0x010c），同上。 |
 | in.lv | lv（in及base.self內） | 1092／1164 idle、1311 spawn、1419 walking 的 clevel；取 `clif_setlevel` 的客戶端可見值（1028起受client_limit_unit_lv限制），不繞過限制讀未裁切真實等級。 |
 
 unit 的技能單位 ID 與 PC/MOB 角色實體分開管理；unitdel只刪對應技能單位。base重新建立時兩者及短期cast/sc等舊狀態須重置，避免跨owner／map殘留；如何從原廠可見枚舉補齊當前技能／狀態仍須Native producer測試證明，不能把這份規格當已完成的全量producer。上述事件沿用S1/S2/S3可達的原廠發送路徑；direct-fd-only路徑不以「多列轉譯」冒充已捕捉。

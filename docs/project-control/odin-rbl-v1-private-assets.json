@@ -13528,6 +13528,10 @@
    "data/texture/effect/bowling.str",
    "data/texture/effect/brandish.str",
    "data/texture/effect/brandish2.str",
+   "data/texture/effect/broken_back.bmp",
+   "data/texture/effect/broken_front.bmp",
+   "data/texture/effect/bs_refinefailed.str",
+   "data/texture/effect/bs_refinesuccess.str",
    "data/texture/effect/bubble1_1.str",
    "data/texture/effect/bubble2_1.str",
    "data/texture/effect/bubble3_1.str",
@@ -13594,6 +13598,7 @@
    "data/texture/effect/energycoat.str",
    "data/texture/effect/explosive_1_128.bmp",
    "data/texture/effect/f.bmp",
+   "data/texture/effect/failed.bmp",
    "data/texture/effect/ff.bmp",
    "data/texture/effect/fff.bmp",
    "data/texture/effect/fire dragon.str",
@@ -13839,6 +13844,10 @@
    "data/texture/effect/new_counter_slash/new_counter_slash_bottom/cou_bottom_02.bmp",
    "data/texture/effect/new_counter_slash/new_counter_slash_bottom/cou_bottom_glow_01.bmp",
    "data/texture/effect/new_counter_slash/new_counter_slash_bottom/new_counter_slash_bottom.str",
+   "data/texture/effect/p_failed.str",
+   "data/texture/effect/p_success.str",
+   "data/texture/effect/pharmacy_f.bmp",
+   "data/texture/effect/pharmacy_s.bmp",
    "data/texture/effect/pierce.str",
    "data/texture/effect/piero.bmp",
    "data/texture/effect/pika01.bmp",
@@ -13966,6 +13975,7 @@
    "data/texture/effect/strip_weapon.str",
    "data/texture/effect/stun.bmp",
    "data/texture/effect/stun.str",
+   "data/texture/effect/success.bmp",
    "data/texture/effect/suffragium.str",
    "data/texture/effect/suffragium_min.str",
    "data/texture/effect/sui_explosion.str",
@@ -33486,10 +33496,10 @@
   "absent": []
  },
  "runtimeDir": "public/ro/client/rbl",
- "treeSha256": "9a42fdc9962aac210d371441a8b2a1f08e36fa25d25f553b6a7dd649df88ea75",
- "fileCount": 31039,
- "objectCount": 26692,
- "totalBytes": 3677894325,
+ "treeSha256": "d62c8cdca36229adeed2a77d3a247e2f1947da7f85345ebcfb92ef151c6986ae",
+ "fileCount": 31049,
+ "objectCount": 26702,
+ "totalBytes": 3678109741,
  "missing": [],
  "files": [
   {
@@ -194746,6 +194756,34 @@
    "sha256": "3942f8d478eac7080e143e9f1dd573ed5f5c493628ecc78f137775cfd158379e"
   },
   {
+   "key": "data/texture/effect/broken_back.bmp",
+   "path": "data\\texture\\effect\\broken_back.bmp",
+   "source": "data0.grf",
+   "bytes": 24632,
+   "sha256": "cc76be6da47584d770a0b454a0ad2703aee356507467384f9eeebfc33e371164"
+  },
+  {
+   "key": "data/texture/effect/broken_front.bmp",
+   "path": "data\\texture\\effect\\broken_front.bmp",
+   "source": "data0.grf",
+   "bytes": 24632,
+   "sha256": "d13b3f496eb55e6b27194108106592b34048cbf2f23e26e5c1e3e92c2a6031e3"
+  },
+  {
+   "key": "data/texture/effect/bs_refinefailed.str",
+   "path": "data\\texture\\effect\\bs_refinefailed.str",
+   "source": "data0.grf",
+   "bytes": 27368,
+   "sha256": "45c7b2d4554c95c71b1e26b9ef9ba63a99d31d643c7f46854a653ed3d6466993"
+  },
+  {
+   "key": "data/texture/effect/bs_refinesuccess.str",
+   "path": "data\\texture\\effect\\bs_refinesuccess.str",
+   "source": "data0.grf",
+   "bytes": 24416,
+   "sha256": "e80ee28545ed91f8192a22a778202cacda8114bfc841da1bb09faae55327bc93"
+  },
+  {
    "key": "data/texture/effect/bubble1_1.str",
    "path": "data\\texture\\effect\\bubble1_1.str",
    "source": "data0.grf",
@@ -195206,6 +195244,13 @@
    "source": "data0.grf",
    "bytes": 12344,
    "sha256": "e953ccebfd7456862a60f2894679fad77ac6cb486bd0cf365a8700e7e6410a0e"
+  },
+  {
+   "key": "data/texture/effect/failed.bmp",
+   "path": "data\\texture\\effect\\failed.bmp",
+   "source": "data0.grf",
+   "bytes": 3172,
+   "sha256": "6d661208f1b32143f2d6ecfff0b1b3c74338f6e0a25200ef71fc1338bae38ac4"
   },
   {
    "key": "data/texture/effect/ff.bmp",
@@ -196937,6 +196982,34 @@
    "sha256": "6085fde0f338ed9394d6ad90df5f736e2e7df2642ba1557a0672410637721691"
   },
   {
+   "key": "data/texture/effect/p_failed.str",
+   "path": "data\\texture\\effect\\p_failed.str",
+   "source": "data0.grf",
+   "bytes": 22068,
+   "sha256": "cd3d52854689e486b3790c46d8afccb25ff72ef6a1b0aeace0b90fe65f1f2194"
+  },
+  {
+   "key": "data/texture/effect/p_success.str",
+   "path": "data\\texture\\effect\\p_success.str",
+   "source": "data0.grf",
+   "bytes": 11680,
+   "sha256": "bc37ecb0fe28d44dd70f43435752de1ad02bce59a2df5679f9451600f698e55b"
+  },
+  {
+   "key": "data/texture/effect/pharmacy_f.bmp",
+   "path": "data\\texture\\effect\\pharmacy_f.bmp",
+   "source": "data0.grf",
+   "bytes": 41240,
+   "sha256": "22fb88e6955fa9dcfea14350c125fc0b7ba82bcdc4760328b5bd806c5541ca57"
+  },
+  {
+   "key": "data/texture/effect/pharmacy_s.bmp",
+   "path": "data\\texture\\effect\\pharmacy_s.bmp",
+   "source": "data0.grf",
+   "bytes": 33976,
+   "sha256": "5c6e6659d0ac09af1678f5bc8036474305122683d80104614b0b3b77d7bd195a"
+  },
+  {
    "key": "data/texture/effect/pierce.str",
    "path": "data\\texture\\effect\\pierce.str",
    "source": "data0.grf",
@@ -197831,6 +197904,13 @@
    "source": "data0.grf",
    "bytes": 17700,
    "sha256": "59b2fd6d7a38aa924f2aae4a5e9e5aa83db3a01db7aa374a1ad7654eb17f12b3"
+  },
+  {
+   "key": "data/texture/effect/success.bmp",
+   "path": "data\\texture\\effect\\success.bmp",
+   "source": "data0.grf",
+   "bytes": 2232,
+   "sha256": "d287ccca581a5308a025df8a473a8992125613a9e35bcd07dad05e5c8467c9f2"
   },
   {
    "key": "data/texture/effect/suffragium.str",
