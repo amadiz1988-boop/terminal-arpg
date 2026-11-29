@@ -1474,6 +1474,8 @@ function finiteNumber(value) {
     : Number.isFinite(Number(value));
 }
 function reportInvalidCharacterStatPayload(character, derived, source) {
+  // A pending body ({partial, character:{charId}, pushPending}) carries no stat field yet: not delivered, not invalid.
+  if (![...characterBaseStatKeys, 'statusPoint'].some((key) => (derived?.[key] ?? character?.[key]) !== undefined)) return true;
   const invalid = [
     ...characterBaseStatKeys.filter((key) => {
       const value = derived?.[key] ?? character?.[key];
