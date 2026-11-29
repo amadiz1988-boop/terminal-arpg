@@ -166,6 +166,7 @@ jobs:
           node scripts/check-no-state-polling.mjs
           node scripts/gen-reason-text.mjs --check
           node scripts/check-flow-registry.mjs
+          node scripts/check-private-assets-shared.mjs
           node --max-old-space-size=2048 scripts/test-g211-test-dispositions.mjs
 
       - name: exp
