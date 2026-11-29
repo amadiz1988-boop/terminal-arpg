@@ -13,6 +13,14 @@ test('同一個檔出現在兩份素材紀錄＝重複；只在一份裡出現�
   assert.deepEqual(dups, [{ sha: A, records: ['x-private-assets.json', 'y-private-assets.json'] }]);
 });
 
+test('來源檔紀錄（inputs／textureSources）不算正式機上的檔，不算重複', () => {
+  const dups = collect([
+    ['g-private-assets.json', { inputs: [{ sha256: A }], textureSources: [{ sha256: B }] }],
+    ['r-private-assets.json', { files: [{ path: 'x', sha256: A }, { path: 'y', sha256: B }] }],
+  ]);
+  assert.deepEqual(dups, []);
+});
+
 test('新增的重複不在基準裡就失敗；基準裡的舊重複放行', () => {
   const dups = [{ sha: A, records: ['x', 'y'] }, { sha: C, records: ['x', 'z'] }];
   assert.deepEqual(compare(dups, [A]).map((d) => d.sha), [C]);
