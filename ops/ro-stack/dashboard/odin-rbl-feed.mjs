@@ -10,9 +10,23 @@
 // Legacy Renderer/Entity/Entity.js:110,115.
 const TYPE = Object.freeze({ pc: 0, mob: 5 });
 
+// sight-contract §6.2 look[12] -> the ZC_SPRITE_CHANGE2 type (rAthena look_type, Legacy onEntityViewChange Entity.js:1270-1409); weapon (2) and
+// shield (3) travel together as type 2, value + value2. Sex (10) is the entry's (Legacy has no view change for it).
+const LOOK_TYPE = Object.freeze({ 0: 0, 1: 1, 4: 3, 5: 4, 6: 5, 7: 6, 8: 7, 9: 12, 11: 13 });
+// clif_sight.inc hands the whole tuple each time (not which field changed); Legacy's handler takes one field per packet, so only a field that
+// differs from what this feed last gave that entity is sent (a weapon change also refreshes its aura / followers, Entity.js:1355-1363).
+function lookPackets(id, tuple, looks) {
+  const old = looks.get(id);
+  looks.set(id, [...tuple]);
+  const out = [];
+  for (const [i, type] of Object.entries(LOOK_TYPE)) if (tuple[i] !== old[i]) out.push(['SPRITE_CHANGE2', { GID: id, type, value: tuple[i] }]);
+  if (tuple[2] !== old[2] || tuple[3] !== old[3]) out.push(['SPRITE_CHANGE2', { GID: id, type: 2, value: tuple[2], value2: tuple[3] }]);
+  return out;
+}
+
 export const ROUTES = Object.freeze({
   // 0x9fd MOVEENTRY11 when the entity is walking (in.w), 0x9ff STANDENTRY11 otherwise (onEntitySpam -> Entity.set).
-  in(event) {
+  in(event, ctx) {
     const pkt = { objecttype: TYPE[event.kd], GID: event.id, AID: event.id, speed: event.spd, effectState: event.opt, job: event.cls, clevel: event.lv };
     if (event.hp !== undefined) pkt.hp = event.hp;
     if (event.mhp !== undefined) pkt.maxhp = event.mhp;
@@ -20,11 +34,21 @@ export const ROUTES = Object.freeze({
     if (event.w) {
       pkt.moveStartTime = event.w.t0;
       pkt.MoveData = [event.x, event.y, event.w.tx, event.w.ty];
-      return ['NOTIFY_MOVEENTRY11', pkt];
+      return withLook(['NOTIFY_MOVEENTRY11', pkt]);
     }
     pkt.PosDir = [event.x, event.y, event.dir];
     pkt.state = event.st;
-    return ['NOTIFY_STANDENTRY11', pkt];
+    return withLook(['NOTIFY_STANDENTRY11', pkt]);
+    // An entry that carries its look (spawn) dresses the entity as Legacy's entry packets do (Entity.set reads sex, head, weapon, shield, accessories,
+    // palettes, robe); the body, which set() has no key for, follows as a view change.
+    function withLook(entry) {
+      const look = event.look;
+      if (!look || !ctx?.looks) return entry;
+      const [, head, weapon, shield, accessory, accessory2, accessory3, headpalette, bodypalette, robe, sex] = look;
+      Object.assign(entry[1], { sex, head, weapon, shield, accessory, accessory2, accessory3, headpalette, bodypalette, robe });
+      ctx.looks.set(event.id, [...look.slice(0, 11), 0]);
+      return [entry, ...lookPackets(event.id, look, ctx.looks)];
+    }
   },
   // clif_sight.inc emits mv for an already visible entity, or the viewer's own walk ACK.
   mv(event, { selfId, hasEntity }) {
@@ -42,7 +66,7 @@ export const ROUTES = Object.freeze({
     range: event.range, level: event.lv }],
   unitdel: event => ['SKILL_DISAPPEAR', { AID: event.id }],
   // 0x80 NOTIFY_VANISH: type is rAthena's clr_type (0 out of sight, 1 dead, ...), sight's why (clif.cpp:955-985).
-  out: event => ['NOTIFY_VANISH', { GID: event.id, type: event.why }],
+  out(event, ctx) { ctx?.looks?.delete(event.id); return ['NOTIFY_VANISH', { GID: event.id, type: event.why }]; },
   // 0x8c8 NOTIFY_ACT3 (onEntityAction): action is rAthena's e_damage_type (sight ty; 10 = critical), count the hits (div).
   act: event => ['NOTIFY_ACT3', { GID: event.s, targetGID: event.t, startTime: event.at, attackMT: event.amo, attackedMT: event.dmo,
     damage: event.dmg, count: event.div, action: event.ty, leftDamage: event.dmg2 }],
@@ -57,15 +81,34 @@ export const ROUTES = Object.freeze({
   use: event => ['USE_SKILL', { SKID: event.sk, srcAID: event.s, targetAID: event.t, level: event.val, result: event.ok }],
   // ZC_RECOVERY (Main.js:689-717 onRecovery): varID is rAthena's type (HP 5, SP 7, StatusProperty.js:17,19), amount the recovered value.
   rec: event => ['RECOVERY', { varID: event.kind, amount: event.amt }],
+  // 0xb41 ZC_USESKILL_ACK3 (onEntityCastSkill, Entity.js:1758-1955: cast bar, cast aura, skill-name bubble, lock-on): srcId, dstId (0 = none), target
+  // cell, skill, delay, element (clif.cpp:5956-6005; clif_sight.inc:362-374). Native keeps no isDisposable: left out, not made up.
+  cast: event => ['USESKILL_ACK3', { AID: event.s, targetID: event.t, xPos: event.x, yPos: event.y, SKID: event.sk, property: event.el, delayTime: event.ms }],
+  // 0x1c8 ZC_DISPEL (onEntityCastCancel, Entity.js:1941-1955): empties the cast bar and removes the cast loops.
+  cancel: event => ['DISPEL', { AID: event.id }],
+  // 0x196 MSG_STATE_CHANGE without a duration, 0x43f MSG_STATE_CHANGE2 with one (onEntityStatusChange, Entity.js:1976-2380; clif.cpp:6487-6587).
+  // index is the EFST id; the body poses (stone, freeze) are `opt`'s. val is read by a few statuses; 0 when the server has none.
+  sc(event) {
+    const pkt = { index: event.type, AID: event.id, state: event.on };
+    if (event.ms === undefined) return ['MSG_STATE_CHANGE', pkt];
+    return ['MSG_STATE_CHANGE2', { ...pkt, RemainMS: event.ms, val: [event.v1 ?? 0, event.v2 ?? 0, event.v3 ?? 0] }];
+  },
+  // The 12-tuple as per-field ZC_SPRITE_CHANGE2 packets; nothing changed is no packet. An entity whose entry came without a look has no sex
+  // for Legacy to name its hair sprite (DB.getHeadPath), so its changes are not sent (no entry look, no baseline).
+  look(event, ctx) {
+    if (!ctx.looks.has(event.id)) return null;
+    const list = lookPackets(event.id, event.look, ctx.looks);
+    return list.length ? list : null;
+  },
 });
-// The sight events (rift-core / odin-entities fields) whose row is still to be written, each with its Legacy handler (port-eval §2.4).
-export const PENDING = Object.freeze(['cast', 'cancel', 'sc', 'look']);
+// Every sight event has a row; the list of rows still to write is empty (the contract test keeps ROUTES + PENDING = the store's fields).
+export const PENDING = Object.freeze([]);
 
 export function createRblFeed({ hooks, PACKET, selfId = () => null, hasEntity = () => false }) {
   if (!hooks || typeof hooks.get !== 'function' || !PACKET?.ZC) throw new TypeError('createRblFeed needs Legacy\'s hook registry and PACKET');
   let closed = false;
   const counts = { fed: 0, unrouted: 0, unhooked: 0, ignored: 0 };
-  const context = { selfId, hasEntity };
+  const context = { selfId, hasEntity, looks: new Map() }; // looks: the last tuple given per entity (ROUTES.look)
   return {
     // event: a sight event the timeline applied; a base frame comes as (undefined, frame) and is the stage's to apply (map, self).
     feed(event) {
@@ -74,12 +117,16 @@ export function createRblFeed({ hooks, PACKET, selfId = () => null, hasEntity = 
       if (!route) { if (event) counts.unrouted++; return false; }
       const packet = route(event, context);
       if (!packet) return false;
-      const [name, pkt] = packet;
-      const handler = hooks.get(PACKET.ZC[name]);
-      if (typeof handler !== 'function') { counts.unhooked++; return false; }
-      handler(pkt);
-      counts.fed++;
-      return true;
+      // One event is one packet, or a list of them (an entry with its look, a look of several fields), handed over in order.
+      let fed = false;
+      for (const [name, pkt] of Array.isArray(packet[0]) ? packet : [packet]) {
+        const handler = hooks.get(PACKET.ZC[name]);
+        if (typeof handler !== 'function') { counts.unhooked++; continue; }
+        handler(pkt);
+        counts.fed++;
+        fed = true;
+      }
+      return fed;
     },
     // The eye closed: nothing more reaches Legacy (its stop / free is the stage's).
     close() { closed = true; },

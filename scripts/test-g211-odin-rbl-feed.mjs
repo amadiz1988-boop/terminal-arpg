@@ -26,6 +26,11 @@ const rows = [
     { AID: 20, bodyState: 1, healthState: 2, effectState: 65536 }],
   [{ e: 'fx', id: 20, ef: 0 }, 'NOTIFY_EFFECT2', { AID: 20, effectID: 0 }],
   [{ e: 'emo', id: 20, emo: 2 }, 'EMOTION', { GID: 20, type: 2 }],
+  [{ e: 'cast', s: 10, t: 0, x: 172, y: 371, sk: 19, ms: 1500, el: 3 }, 'USESKILL_ACK3',
+    { AID: 10, targetID: 0, xPos: 172, yPos: 371, SKID: 19, property: 3, delayTime: 1500 }],
+  [{ e: 'cancel', id: 10 }, 'DISPEL', { AID: 10 }],
+  [{ e: 'sc', id: 20, type: 10, on: 1 }, 'MSG_STATE_CHANGE', { index: 10, AID: 20, state: 1 }],
+  [{ e: 'sc', id: 20, type: 10, on: 0, ms: 9999 }, 'MSG_STATE_CHANGE2', { index: 10, AID: 20, state: 0, RemainMS: 9999, val: [0, 0, 0] }],
 ];
 
 for (const [event, packet, expected] of rows) test(`${event.e} (${event.id ?? event.sk ?? ''}) dispatches ${packet}`, () => {
@@ -41,4 +46,30 @@ test('move-only rows cannot spawn an entity missing its entry', () => {
   const feed = createRblFeed({ hooks, PACKET: { ZC: { NOTIFY_MOVE: 'NOTIFY_MOVE' } }, selfId: () => 10, hasEntity: () => false });
   assert.equal(feed.feed({ ...walk, id: 21 }), false);
   assert.equal(feed.diagnostics().unrouted, 0, 'this is a known route with no current entity');
+});
+
+test('look: only the fields that differ go out, the weapon with its shield; an entity entered without a look gets nothing', () => {
+  const got = [];
+  const hooks = new Map([['SPRITE_CHANGE2', pkt => got.push(pkt)], ['NOTIFY_STANDENTRY11', pkt => got.push(['entry', pkt])]]);
+  const feed = createRblFeed({ hooks, PACKET: { ZC: { SPRITE_CHANGE2: 'SPRITE_CHANGE2', NOTIFY_STANDENTRY11: 'NOTIFY_STANDENTRY11' } } });
+  const look = [0, 3, 1201, 2101, 0, 2208, 0, 0, 0, 0, 1, 4];
+  const entry = { e: 'in', at, id: 20, kd: 'pc', cls: 0, x: 1, y: 2, dir: 2, st: 0, spd: 150, opt: 0, lv: 7, look };
+  const noLook = { ...entry, id: 21, look: undefined };
+  assert.equal(feed.feed(noLook), true);
+  assert.equal(feed.feed({ e: 'look', at, id: 21, look }), false);
+  got.length = 0;
+  assert.equal(feed.feed(entry), true);
+  assert.equal(got.length, 2, 'the spawn: the entry, then the body (set() has no key for it) as a view change');
+  assert.equal(got[0][0], 'entry');
+  assert.deepEqual(got[0][1], { ...got[0][1], sex: 1, head: 3, weapon: 1201, shield: 2101, accessory2: 2208, robe: 0 });
+  assert.deepEqual(got[1], { GID: 20, type: 13, value: 4 });
+  got.length = 0;
+  assert.equal(feed.feed({ e: 'look', at, id: 20, look }), false, 'the same tuple again');
+  assert.equal(feed.feed({ e: 'look', at, id: 20, look: [0, 3, 1201, 2101, 0, 2208, 0, 0, 0, 7, 1, 4] }), true);
+  assert.deepEqual(got, [{ GID: 20, type: 12, value: 7 }]);
+  got.length = 0;
+  assert.equal(feed.feed({ e: 'look', at, id: 20, look: [0, 3, 1202, 2101, 0, 2208, 0, 0, 0, 7, 1, 4] }), true);
+  assert.deepEqual(got, [{ GID: 20, type: 2, value: 1202, value2: 2101 }]);
+  feed.feed({ e: 'out', at, id: 20, why: 0 });
+  assert.equal(feed.feed({ e: 'look', at, id: 20, look }), false, 'gone from sight: no baseline left');
 });

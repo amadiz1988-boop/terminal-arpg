@@ -105,7 +105,7 @@ function lane(t, feed) {
 }
 
 test('the real lane: a tick presents its own one-shots once, and a closed eye presents and feeds nothing', t => {
-  const hooks = new Map(), PACKET = { ZC: { NOTIFY_STANDENTRY11: {}, NOTIFY_MOVEENTRY11: {}, NOTIFY_VANISH: {}, NOTIFY_ACT3: {}, USE_SKILL: {} } };
+  const hooks = new Map(), PACKET = { ZC: { NOTIFY_STANDENTRY11: {}, NOTIFY_MOVEENTRY11: {}, NOTIFY_VANISH: {}, NOTIFY_ACT3: {}, USE_SKILL: {}, USESKILL_ACK3: {}, DISPEL: {} } };
   const got = [];
   for (const [name, key] of Object.entries(PACKET.ZC)) hooks.set(key, pkt => got.push([name, pkt]));
   const feed = createRblFeed({ hooks, PACKET });
@@ -116,15 +116,18 @@ test('the real lane: a tick presents its own one-shots once, and a closed eye pr
   assert.deepEqual(rec.calls, [[70, 20], [144, 10], [70, 20], [144, 10], [12, 10], [12, 10]]);
   link.tick(516);
   assert.equal(rec.calls.length, 6, 'the next tick has no list of its own');
-  assert.deepEqual(got.map(([name, pkt]) => [name, pkt.GID]), [['NOTIFY_STANDENTRY11', 20], ['USE_SKILL', undefined], ['USE_SKILL', undefined], ['NOTIFY_ACT3', 10], ['NOTIFY_ACT3', 10]]);
-  assert.deepEqual(got.slice(3).map(([, pkt]) => [pkt.action, pkt.damage]), [[0, 30], [10, 90]], 'two attacks of a frame are two calls, the critical as 10');
-  assert.equal(feed.diagnostics().fed, 5);
-  assert.equal(feed.diagnostics().unrouted, 2,'cast, cancel are rows still to fill, counted (the base is the stage\'s)');
+  assert.deepEqual(got.map(([name, pkt]) => [name, pkt.GID]), [['NOTIFY_STANDENTRY11', 20], ['USE_SKILL', undefined], ['USE_SKILL', undefined], ['USESKILL_ACK3', undefined],
+    ['DISPEL', undefined], ['NOTIFY_ACT3', 10], ['NOTIFY_ACT3', 10]], 'cast and cancel reach Legacy in the lane order, between the uses and the attacks');
+  assert.deepEqual(got[3], ['USESKILL_ACK3', { AID: 10, targetID: 20, xPos: 102, yPos: 101, SKID: 271, property: 0, delayTime: 500 }]);
+  assert.deepEqual(got[4], ['DISPEL', { AID: 10 }]);
+  assert.deepEqual(got.slice(5).map(([, pkt]) => [pkt.action, pkt.damage]), [[0, 30], [10, 90]], 'two attacks of a frame are two calls, the critical as 10');
+  assert.equal(feed.diagnostics().fed, 7);
+  assert.equal(feed.diagnostics().unrouted, 0, 'every event of the frame has a row (the base is for the stage)');
   link.state({ eye: { on: false } });
   ev(2, [act(0, 40)]);
   link.tick(600);
   assert.equal(rec.calls.length, 6);
-  assert.equal(got.length, 5);
+  assert.equal(got.length, 7);
   link.streamClosed();
   assert.equal(feed.diagnostics().closed, true, 'the session going closes the feed');
   assert.equal(feed.feed(act(0, 1)), false);
@@ -187,11 +190,14 @@ try {
     R + '/__stubs__/Network/PacketStructure.js', R + '/Renderer/EntityManager.js', R + '/Renderer/Effects/Damage.js', R + '/Renderer/EffectManager.js',
     R + '/Engine/SessionStorage.js', R + '/Renderer/Entity/Entity.js', '/odin-rbl-feed.mjs', R + '/Core/Thread.js', R + '/Audio/SoundManager.js', R + '/DB/Effects/EffectConst.js', R + '/Renderer/Renderer.js',
     '/odin-rbl-recovery.mjs']);
+  // The page's own guard (the stage installs it): a cast's sounds are not in this tree, and a wav that cannot be decoded costs only its sound.
+  (await import('/odin-rbl-sound-guard.mjs')).installSoundGuard({ prefix: '/nowhere/' });
   Thread.init(); // Engine/GameEngine.js:137: the asset worker Entity.set asks (no assets here: every file is a 404)
   const damage = [], spam = [];
   const add = Damage.add, spamFn = EffectManager.spam;
   Damage.add = function (n, target, tick, weapon, type) { damage.push([n, target?.GID ?? null, type ?? null]); return add.apply(this, arguments); };
-  EffectManager.spam = function (par) { spam.push([par?.effectId, par?.ownerAID]); return spamFn.apply(this, arguments); };
+  EffectManager.spam = function (par) { spamLog.push(par); spam.push([par?.effectId, par?.ownerAID]); return spamFn.apply(this, arguments); };
+  const spamLog = [];
   const sounds = [], playPosition = Sound.playPosition;
   Sound.playPosition = function (file) { sounds.push(file); return playPosition.apply(this, arguments); };
   EntityEngine();
@@ -213,9 +219,44 @@ try {
   ev('rec', { kind: 7, amt: 9 });
   open.heal = { damage: damage.slice(before), sounds: sounds.slice(), fx: spam.filter(s => s[0] === EffectConst.EF_HPTIME || s[0] === EffectConst.EF_SPTIME),
     types: [Damage.TYPE.HEAL, Damage.TYPE.SP], hero: Session.Entity.GID };
+  // Cast life cycle: the bar, the name bubble and the lock-on start with the cast, DISPEL empties them, and a bar past its time removes itself
+  // (EntityCast.render, which Legacy's render loop calls: here once, with a matrix the test gives).
+  const hero = Session.Entity, bubbles = [], spamBefore = spam.length;
+  const dialogSet = hero.dialog.set;
+  hero.dialog.set = function (text) { bubbles.push(text); return dialogSet.apply(this, arguments); };
+  const cast = { fed: [] };
+  cast.fed.push(ev('cast', { s: 10, t: 20, x: 102, y: 101, sk: 19, ms: 2000, el: 3 })); // MG_FIREBOLT, fire
+  cast.started = { display: hero.cast.display, delay: hero.cast.delay, bubbles: bubbles.slice(),
+    lockon: spam.slice(spamBefore).filter(s => s[0] === EffectConst.EF_LOCKON).map(s => s[1]), fire: spam.slice(spamBefore).some(s => s[0] === EffectConst.EF_BEGINSPELL3) };
+  cast.fed.push(ev('cancel', { id: 10 }));
+  cast.cancelled = { display: hero.cast.display };
+  cast.fed.push(ev('cast', { s: 10, t: 20, x: 102, y: 101, sk: 19, ms: 60, el: 0 }));
+  cast.again = hero.cast.display;
+  await new Promise(resolve => setTimeout(resolve, 150));
+  hero.cast.render(new Float32Array(16));
+  cast.ended = { display: hero.cast.display };
+  // A status: Vigor (EFST 6xx row of StatusEffectTable) starts its loop effect on the actor and removes it when it ends.
+  const VIGOR = (await import(R + '/DB/Status/StatusConst.js')).default.VIGOR;
+  const removed = [], remove = EffectManager.remove;
+  EffectManager.remove = function (a, aid, id) { removed.push([aid, id]); return remove.apply(this, arguments); };
+  const spamAt = spam.length;
+  const sc = { fed: [ev('sc', { id: 20, type: VIGOR, on: 1, ms: 30000 })] };
+  sc.started = spam.slice(spamAt).map(s => s[1]);
+  sc.looped = spamLog.filter(p => p.effectId === 'vigor_buff').map(p => [p.ownerAID, p.persistent]);
+  ev('sc', { id: 20, type: VIGOR, on: 0 });
+  sc.removed = removed.filter(r => r[1] === 'vigor_buff');
+  // The look: a spawn with its tuple dresses the entity, a later tuple changes only the field that differs.
+  const tuple = [0, 3, 1201, 0, 0, 2208, 0, 0, 0, 0, 1, 0];
+  const look = { fed: [ev('in', { id: 30, kd: 'pc', cls: 0, x: 103, y: 100, dir: 2, st: 0, spd: 150, opt: 0, lv: 7, look: tuple })] };
+  const dressed = EntityManager.get(30);
+  look.spawn = { head: dressed.head, weapon: dressed.weapon, accessory2: dressed.accessory2, robe: dressed.robe };
+  look.fed.push(ev('look', { id: 30, look: tuple }));
+  look.fed.push(ev('look', { id: 30, look: [0, 3, 1201, 0, 0, 2208, 0, 0, 0, 7, 1, 0] }));
+  look.changed = { head: dressed.head, weapon: dressed.weapon, accessory2: dressed.accessory2, robe: dressed.robe };
+  look.lone = ev('look', { id: 20, look: tuple });
   feed.close();
   ev('act', { s: 10, t: 20, amo: 400, dmo: 300, dmg: 50, dmg2: 0, div: 1, ty: 0 });
-  window.__out = { open, after: damage.length, crit: Damage.TYPE.CRIT, diagnostics: feed.diagnostics() };
+  window.__out = { cast, sc, look, bubbles, open, after: damage.length, crit: Damage.TYPE.CRIT, diagnostics: feed.diagnostics() };
 } catch (error) { window.__out = { error: String(error?.stack ?? error) }; }
 </script>`;
 
@@ -223,7 +264,7 @@ test('browser: Legacy\'s own handlers take the fed packets (hero, monster, norma
   const server = createServer((req, res) => {
     const url = decodeURIComponent(new URL(req.url, 'http://x').pathname);
     if (url === '/') { res.writeHead(200, { 'content-type': 'text/html' }); res.end(PAGE); return; }
-    const own = url === '/odin-rbl-feed.mjs' || url === '/odin-rbl-recovery.mjs';
+    const own = url === '/odin-rbl-feed.mjs' || url === '/odin-rbl-recovery.mjs' || url === '/odin-rbl-sound-guard.mjs';
     const file = own ? join(DASH, url) : url.startsWith('/rbl/') ? join(DASH, 'vendor', url) : null;
     if (!file || !/\.m?js$/.test(file) || !file.startsWith(join(DASH, own ? '' : 'vendor/rbl'))) { res.writeHead(404); res.end(); return; }
     try { const body = readFileSync(file); res.writeHead(200, { 'content-type': 'text/javascript' }); res.end(body); } catch { res.writeHead(404); res.end(); }
@@ -245,8 +286,23 @@ test('browser: Legacy\'s own handlers take the fed packets (hero, monster, norma
       'skill heal, HP and SP numbers on the hero');
     assert.ok(out.open.heal.sounds.includes('_heal_effect.wav'), 'the skill heal plays the original _heal_effect.wav');
     assert.deepEqual(out.open.heal.fx.map(f => f[1]), [10, 10], 'natural HP and SP effects on the hero');
+    assert.deepEqual(out.cast.fed, [true, true, true]);
+    assert.deepEqual(out.cast.started, { display: true, delay: 2000, bubbles: [out.bubbles[0]], lockon: [20], fire: true }, 'bar, bubble, lock-on on the target and the fire aura');
+    assert.match(out.bubbles[0], / !!$/, 'the skill name bubble');
+    assert.deepEqual(out.cast.cancelled, { display: false }, 'a cancel empties the bar');
+    assert.equal(out.cast.again, true);
+    assert.deepEqual(out.cast.ended, { display: false }, 'a bar past its time is gone');
+    assert.deepEqual(out.sc.fed, [true]);
+    assert.deepEqual(out.sc.looped, [[20, true]], 'Vigor (with its duration) starts its loop on the monster');
+    assert.deepEqual(out.sc.removed, [[20, 'vigor_buff']], 'its end removes the loop');
+    assert.deepEqual(out.look.fed, [true, false, true], 'the spawn dresses, the same tuple again sends nothing, a new robe is one packet');
+    assert.equal(out.look.lone, false, 'a look for an entity whose entry had none is not sent');
+    assert.deepEqual(out.look.spawn, { head: 3, weapon: 1, accessory2: 2208, robe: 0 });
+    assert.deepEqual(out.look.changed, { head: 3, weapon: 1, accessory2: 2208, robe: 7 });
     assert.equal(out.after, 5, 'a closed feed reaches no handler');
-    assert.deepEqual(out.diagnostics, { closed: true, fed: 6, unrouted: 0, unhooked: 0, ignored: 1 });
+    assert.deepEqual(out.diagnostics.closed, true);
+    assert.equal(out.diagnostics.ignored, 1);
+    assert.equal(out.diagnostics.unrouted + out.diagnostics.unhooked, 0);
   } finally {
     await browser.close();
     await new Promise(resolve => server.close(resolve));
