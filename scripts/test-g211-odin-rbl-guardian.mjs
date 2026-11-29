@@ -46,10 +46,11 @@ void test('the guardian palette is the roster\'s custom_pal: the clothes groups 
 void test('every lobby guardian the roster has a paperdoll for is in the deployed tree whole, by Legacy\'s own path rules; the others are named and not drawn', () => {
   const layout = readJson('ops/ro-stack/dashboard/lobby-showcase-layout.json');
   const members = [...layout.lobbyGroupsBatch2, ...layout.lobbyGroups].flatMap(group => group.members);
-  assert.deepEqual([...Object.keys(specs.versions), ...specs.noSpec].filter(id => members.includes(id)).length, members.length, 'every lobby character is drawn or listed as not drawn');
-  for (const id of specs.noSpec) assert.equal(specs.versions[id], undefined, id);
+  // G8L-211 11/30: no lobby version is left without a paperdoll spec.
+  assert.deepEqual(members.filter(id => !specs.versions[id]), [], 'every lobby version has a paperdoll spec');
+  assert.deepEqual(specs.noSpec, [], 'no lobby version is listed as not drawn');
   for (const [id, key] of Object.entries(specs.versions)) assert.ok(specs.specs[key], `${id} -> ${key}`);
-  assert.equal(Object.keys(specs.specs).length, 50, 'the roster: 32 guardians and 18 heroes');
+  assert.equal(Object.keys(specs.specs).length, 66, 'the roster: 32 guardians, 18 heroes and the 16 lobby versions added 11/30');
   const guardians = record.guardians;
   assert.deepEqual(guardians.versions, specs.versions);
   const have = new Set(record.files.map(file => file.key));
@@ -116,7 +117,7 @@ try {
   let feed = enter(null);
   out.noChoice = state();
   feed.close();
-  feed = enter('draconia:v2');
+  feed = enter('nobody:v0'); // a version the lobby does not know (every lobby version has a spec since 11/30)
   out.noSpec = state();
   feed.close();
 
@@ -185,7 +186,7 @@ function checkScenario(out, errors) {
   assert.equal(out.error, undefined, out.error);
   assert.deepEqual(errors, []);
   assert.deepEqual(out.noChoice, { follower: null, entity: false }, 'no guardian chosen: nothing is added');
-  assert.deepEqual(out.noSpec, { follower: null, entity: false }, 'a lobby character the roster has no paperdoll for: nothing is drawn');
+  assert.deepEqual(out.noSpec, { follower: null, entity: false }, 'a version with no spec: nothing is drawn');
   const look = record.guardians.looks.pride.look;
   assert.deepEqual(out.entered.look, [look.job, 0, look.head, 0, 0, look.accessory, look.accessory2, look.accessory3, look.headpalette, look.bodypalette, look.robe],
     'the roster\'s appearance');
