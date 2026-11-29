@@ -34,10 +34,15 @@ function put(file, bytes) {
   return true;
 }
 
+// The one-shot effects Legacy's own handlers play that the approved FX pack has no row for (gap 15; Skill.js onSpecialEffect's table and Entity.js
+// onEntitySpam / onEntityVanish): refine ok / fail 154 / 155, pharmacy ok / fail 305 / 306, super novice and taekwon level up 338 / 582, the character
+// entry 344 and the teleport 304. Level up 371 / 158, MVP 68, the hero's 372, teleport 34 and entry 6 are already in the pack.
+export const ONE_SHOT_EFFECTS = Object.freeze([154, 155, 305, 306, 338, 582, 344, 304]);
+
 // Use the approved FX pack's original GRF names (not its converted PNG/JSON), plus the native-only effects.
 function skillNames(manifest, clientRoot) {
   const { files } = JSON.parse(readFileSync(join(repo, FX_RECORD_PATH), 'utf8'));
-  const ids = [...new Set([200, 201, 202, ...Object.values(AttackEffectTable.PROJECTILE), ...Object.values(AttackEffectTable.SPAWN)])].map(String);
+  const ids = [...new Set([200, 201, 202, ...ONE_SHOT_EFFECTS, ...Object.values(AttackEffectTable.PROJECTILE), ...Object.values(AttackEffectTable.SPAWN)])].map(String);
   const table = buildEffectTables(loadEffectSource(), [], [], ids);
   for (const rows of Object.values(table.effects)) for (const row of rows) {
     // Legacy's sprite loader resolves this relative to data/sprite/이팩트/.
