@@ -19,6 +19,7 @@ import { collectRequests, normalize, RECORD_PATH as FX_RECORD_PATH } from './lib
 import { buildEffectTables, loadEffectSource } from './lib/rbl-effect-tables.mjs';
 import { collectSounds } from './lib/odin-rbl-sounds.mjs';
 import { actorNames, mapNames, worldScope } from './lib/odin-rbl-closure.mjs';
+import { paperdollNames } from './lib/odin-rbl-paperdoll.mjs';
 import { loadOwners } from './lib/private-asset-owners.mjs';
 import { INDEX_FILE, RECORD_PATH, RUNTIME_DIR, SELECTION_PATH, buildRecord, clientFile, payloadOf, readClientManifest, sha256, verifyRecord } from './lib/odin-rbl-assets.mjs';
 
@@ -85,11 +86,13 @@ export function run(mode, { clientRoot, stage = null, log = console.log } = {}) 
   const world = { maps, ...mapNames({ maps, manifest, clientRoot }) };
   const mobs = [...new Set(world.covered.flatMap(map => spawns.get(map) ?? []))].sort((a, b) => a - b);
   const actors = { mobs, jobs, ...actorNames({ mobs, jobs, manifest }) };
+  const { sexes, hairs } = selection.scope;
+  const paperdoll = { found: paperdollNames({ repo, jobs, sexes, hairs, manifest }) };
   const skills = skillNames(manifest, clientRoot);
   // Effect sprites don't play ACT sound indices; their sounds come from the effect rows.
-  const sounds = collectSounds({ names: [...new Set([...selection.requested, ...world.found, ...actors.found])], manifest, clientRoot });
+  const sounds = collectSounds({ names: [...new Set([...selection.requested, ...world.found, ...actors.found, ...paperdoll.found])], manifest, clientRoot });
   const scope = { ...selection.scope, maps: world.covered, jobs, mobs };
-  const record = buildRecord({ selection, manifest, sounds, world, actors, skills, scope, owners: loadOwners(repo) });
+  const record = buildRecord({ selection, manifest, sounds, world, actors, skills, paperdoll, scope, owners: loadOwners(repo) });
   const problems = verifyRecord(record);
   if (problems.length) throw new Error(`record refused:\n${problems.join('\n')}`);
   const text = Buffer.from(`${JSON.stringify(record, null, 1)}\n`);

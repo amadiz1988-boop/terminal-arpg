@@ -24,6 +24,11 @@ function lookPackets(id, tuple, looks) {
   return out;
 }
 
+// The appearance fields of a parsed STANDENTRY11 / MOVEENTRY11, also used when the stage builds Session.Entity.
+export function entryLook([job, head, weapon, shield, accessory, accessory2, accessory3, headpalette, bodypalette, robe, sex]) {
+  return { job, sex, head, weapon, shield, accessory, accessory2, accessory3, headpalette, bodypalette, robe };
+}
+
 export const ROUTES = Object.freeze({
   // 0x9fd MOVEENTRY11 when the entity is walking (in.w), 0x9ff STANDENTRY11 otherwise (onEntitySpam -> Entity.set).
   in(event, ctx) {
@@ -44,8 +49,7 @@ export const ROUTES = Object.freeze({
     function withLook(entry) {
       const look = event.look;
       if (!look || !ctx?.looks) return entry;
-      const [, head, weapon, shield, accessory, accessory2, accessory3, headpalette, bodypalette, robe, sex] = look;
-      Object.assign(entry[1], { sex, head, weapon, shield, accessory, accessory2, accessory3, headpalette, bodypalette, robe });
+      Object.assign(entry[1], entryLook(look));
       ctx.looks.set(event.id, [...look.slice(0, 11), 0]);
       return [entry, ...lookPackets(event.id, look, ctx.looks)];
     }
