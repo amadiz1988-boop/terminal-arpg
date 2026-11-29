@@ -15018,6 +15018,27 @@
    "data/palette/¸Ó¸®/¸Ó¸®9_¿©_6.pal",
    "data/palette/¸Ó¸®/¸Ó¸®9_¿©_7.pal",
    "data/palette/¸Ó¸®/¸Ó¸®9_¿©_8.pal",
+   "data/palette/¸ö/abyss_chaser_¿©_101.pal",
+   "data/palette/¸ö/arch_mage_¿©_111.pal",
+   "data/palette/¸ö/arch_mage_¿©_130.pal",
+   "data/palette/¸ö/cardinal_¿©_121.pal",
+   "data/palette/¸ö/cardinal_¿©_131.pal",
+   "data/palette/¸ö/dragon_knight_¿©_118.pal",
+   "data/palette/¸ö/dragon_knight_¿©_122.pal",
+   "data/palette/¸ö/imperial_guard_¿©_135.pal",
+   "data/palette/¸ö/kagerou_¿©_112.pal",
+   "data/palette/¸ö/meister_¿©_117.pal",
+   "data/palette/¸ö/night_watch_¿©_119.pal",
+   "data/palette/¸ö/night_watch_¿©_128.pal",
+   "data/palette/¸ö/shadow_cross_¿©_102.pal",
+   "data/palette/¸ö/shadow_cross_¿©_115.pal",
+   "data/palette/¸ö/shiranui_¿©_100.pal",
+   "data/palette/¸ö/sky_emperor_¿©_109.pal",
+   "data/palette/¸ö/soul_ascetic_¿©_104.pal",
+   "data/palette/¸ö/soul_ascetic_¿©_114.pal",
+   "data/palette/¸ö/soul_ascetic_¿©_136.pal",
+   "data/palette/¸ö/soul_ascetic_¿©_137.pal",
+   "data/palette/¸ö/windhawk_¿©_133.pal",
    "data/palette/¸ö/°Ç³Ê_³²_1.pal",
    "data/palette/¸ö/°Ç³Ê_³²_2.pal",
    "data/palette/¸ö/°Ç³Ê_³²_3.pal",
@@ -15040,6 +15061,7 @@
    "data/palette/¸ö/°Ë»ç_¿©_2.pal",
    "data/palette/¸ö/°Ë»ç_¿©_3.pal",
    "data/palette/¸ö/°Ë»ç_¿©_4.pal",
+   "data/palette/¸ö/°áÈ¥_¿©_123.pal",
    "data/palette/¸ö/±Ã¼ö_³²_1.pal",
    "data/palette/¸ö/±Ã¼ö_³²_2.pal",
    "data/palette/¸ö/±Ã¼ö_³²_3.pal",
@@ -15071,6 +15093,8 @@
    "data/palette/¸ö/´ÑÀÚ_¿©_6.pal",
    "data/palette/¸ö/´ÑÀÚ_¿©_7.pal",
    "data/palette/¸ö/´í¼­_¿©_1.pal",
+   "data/palette/¸ö/´í¼­_¿©_106.pal",
+   "data/palette/¸ö/´í¼­_¿©_132.pal",
    "data/palette/¸ö/´í¼­_¿©_2.pal",
    "data/palette/¸ö/´í¼­_¿©_3.pal",
    "data/palette/¸ö/µµµÏ_³²_1.pal",
@@ -15130,6 +15154,11 @@
    "data/palette/¸ö/¼¼ÀÌÁö_¿©_1.pal",
    "data/palette/¸ö/¼¼ÀÌÁö_¿©_2.pal",
    "data/palette/¸ö/¼¼ÀÌÁö_¿©_3.pal",
+   "data/palette/¸ö/¼Ò¼­·¯_¿©_105.pal",
+   "data/palette/¸ö/¼Ò¼­·¯_¿©_113.pal",
+   "data/palette/¸ö/¼Ò¼­·¯_¿©_124.pal",
+   "data/palette/¸ö/¼Ò¼­·¯_¿©_127.pal",
+   "data/palette/¸ö/½´¶ó_¿©_107.pal",
    "data/palette/¸ö/½´ÆÛ³ëºñ½º_³²_1.pal",
    "data/palette/¸ö/½´ÆÛ³ëºñ½º_³²_2.pal",
    "data/palette/¸ö/½´ÆÛ³ëºñ½º_³²_3.pal",
@@ -15144,6 +15173,10 @@
    "data/palette/¸ö/½´ÆÛ³ëºñ½º_¿©_5.pal",
    "data/palette/¸ö/½´ÆÛ³ëºñ½º_¿©_6.pal",
    "data/palette/¸ö/½´ÆÛ³ëºñ½º_¿©_7.pal",
+   "data/palette/¸ö/¾ÆÅ©ºñ¼ó_¿©_116.pal",
+   "data/palette/¸ö/¾ÆÅ©ºñ¼ó_¿©_126.pal",
+   "data/palette/¸ö/¾ÆÅ©ºñ¼ó_¿©_129.pal",
+   "data/palette/¸ö/¾ÆÅ©ºñ¼ó_¿©_134.pal",
    "data/palette/¸ö/¾î¼¼½Å_³²_1.pal",
    "data/palette/¸ö/¾î¼¼½Å_³²_2.pal",
    "data/palette/¸ö/¾î¼¼½Å_³²_3.pal",
@@ -15159,6 +15192,9 @@
    "data/palette/¸ö/¿¬±Ý¼ú»ç_¿©_2.pal",
    "data/palette/¸ö/¿¬±Ý¼ú»ç_¿©_3.pal",
    "data/palette/¸ö/¿¬±Ý¼ú»ç_¿©_4.pal",
+   "data/palette/¸ö/¿ÁÅä¹öÆÐ½ºÆ®_¿©_108.pal",
+   "data/palette/¸ö/¿ø´õ·¯_¿©_103.pal",
+   "data/palette/¸ö/¿ø´õ·¯_¿©_120.pal",
    "data/palette/¸ö/À§Àúµå_³²_1.pal",
    "data/palette/¸ö/À§Àúµå_³²_2.pal",
    "data/palette/¸ö/À§Àúµå_³²_3.pal",
@@ -15175,6 +15211,8 @@
    "data/palette/¸ö/Á¦Ã¶°ø_¿©_2.pal",
    "data/palette/¸ö/Á¦Ã¶°ø_¿©_3.pal",
    "data/palette/¸ö/Á¦Ã¶°ø_¿©_4.pal",
+   "data/palette/¸ö/Áý½Ã_¿©_110.pal",
+   "data/palette/¸ö/Áý½Ã_¿©_125.pal",
    "data/palette/¸ö/Å©·ç_³²_1.pal",
    "data/palette/¸ö/Å©·ç_³²_2.pal",
    "data/palette/¸ö/Å©·ç_³²_3.pal",
@@ -15728,6 +15766,10 @@
    "data/sprite/·Îºê/bow_on_the_back/¿©/ÅÂ±Ç¼Ò³â_¿©.act",
    "data/sprite/·Îºê/bow_on_the_back/¿©/ÇÁ¸®½ºÆ®_¿©.act",
    "data/sprite/·Îºê/bow_on_the_back/¿©/ÇåÅÍ_¿©.act",
+   "data/sprite/·Îºê/c_2018_rtc_cape_tw/¿©/night_watch_¿©.act",
+   "data/sprite/·Îºê/c_2018_rtc_cape_tw/¿©/night_watch_¿©.spr",
+   "data/sprite/·Îºê/c_2018_rtc_cape_tw/¿©/¹«Èñ_¿©.act",
+   "data/sprite/·Îºê/c_2018_rtc_cape_tw/¿©/¹«Èñ_¿©.spr",
    "data/sprite/·Îºê/c_20th_anniversary_wing/c_20th_anniversary_wing.spr",
    "data/sprite/·Îºê/c_20th_anniversary_wing/³²/°Ç³Ê_³².act",
    "data/sprite/·Îºê/c_20th_anniversary_wing/³²/°Ë»ç_³².act",
@@ -16504,6 +16546,8 @@
    "data/sprite/·Îºê/c_bloody_wing/³²/ÅÂ±Ç¼Ò³â_³².act",
    "data/sprite/·Îºê/c_bloody_wing/³²/ÇÁ¸®½ºÆ®_³².act",
    "data/sprite/·Îºê/c_bloody_wing/³²/ÇåÅÍ_³².act",
+   "data/sprite/·Îºê/c_bloody_wing/¿©/imperial_guard_¿©.act",
+   "data/sprite/·Îºê/c_bloody_wing/¿©/shadow_cross_¿©.act",
    "data/sprite/·Îºê/c_bloody_wing/¿©/°Ç³Ê_¿©.act",
    "data/sprite/·Îºê/c_bloody_wing/¿©/°Ë»ç_¿©.act",
    "data/sprite/·Îºê/c_bloody_wing/¿©/±Ã¼ö_¿©.act",
@@ -16810,6 +16854,8 @@
    "data/sprite/·Îºê/c_clutch_bouquet/¿©/ÅÂ±Ç¼Ò³â_¿©.act",
    "data/sprite/·Îºê/c_clutch_bouquet/¿©/ÇÁ¸®½ºÆ®_¿©.act",
    "data/sprite/·Îºê/c_clutch_bouquet/¿©/ÇåÅÍ_¿©.act",
+   "data/sprite/·Îºê/c_cursed_serpent/¿©/¼Ò¼­·¯_¿©.act",
+   "data/sprite/·Îºê/c_cursed_serpent/¿©/¼Ò¼­·¯_¿©.spr",
    "data/sprite/·Îºê/c_dark_lord_manteau/c_dark_lord_manteau.spr",
    "data/sprite/·Îºê/c_dark_lord_manteau/³²/°Ç³Ê_³².act",
    "data/sprite/·Îºê/c_dark_lord_manteau/³²/°Ë»ç_³².act",
@@ -16975,6 +17021,7 @@
    "data/sprite/·Îºê/c_divine_phoenix/³²/ÅÂ±Ç¼Ò³â_³².act",
    "data/sprite/·Îºê/c_divine_phoenix/³²/ÇÁ¸®½ºÆ®_³².act",
    "data/sprite/·Îºê/c_divine_phoenix/³²/ÇåÅÍ_³².act",
+   "data/sprite/·Îºê/c_divine_phoenix/¿©/cardinal_¿©.act",
    "data/sprite/·Îºê/c_divine_phoenix/¿©/°Ç³Ê_¿©.act",
    "data/sprite/·Îºê/c_divine_phoenix/¿©/°Ë»ç_¿©.act",
    "data/sprite/·Îºê/c_divine_phoenix/¿©/±Ã¼ö_¿©.act",
@@ -18010,6 +18057,7 @@
    "data/sprite/·Îºê/c_ice_wing/³²/ÅÂ±Ç¼Ò³â_³².act",
    "data/sprite/·Îºê/c_ice_wing/³²/ÇÁ¸®½ºÆ®_³².act",
    "data/sprite/·Îºê/c_ice_wing/³²/ÇåÅÍ_³².act",
+   "data/sprite/·Îºê/c_ice_wing/¿©/windhawk_¿©.act",
    "data/sprite/·Îºê/c_ice_wing/¿©/°Ç³Ê_¿©.act",
    "data/sprite/·Îºê/c_ice_wing/¿©/°Ë»ç_¿©.act",
    "data/sprite/·Îºê/c_ice_wing/¿©/±Ã¼ö_¿©.act",
@@ -19044,6 +19092,7 @@
    "data/sprite/·Îºê/c_ninetail_tail/³²/ÅÂ±Ç¼Ò³â_³².act",
    "data/sprite/·Îºê/c_ninetail_tail/³²/ÇÁ¸®½ºÆ®_³².act",
    "data/sprite/·Îºê/c_ninetail_tail/³²/ÇåÅÍ_³².act",
+   "data/sprite/·Îºê/c_ninetail_tail/¿©/sky_emperor_¿©.act",
    "data/sprite/·Îºê/c_ninetail_tail/¿©/°Ç³Ê_¿©.act",
    "data/sprite/·Îºê/c_ninetail_tail/¿©/°Ë»ç_¿©.act",
    "data/sprite/·Îºê/c_ninetail_tail/¿©/±Ã¼ö_¿©.act",
@@ -19298,6 +19347,7 @@
    "data/sprite/·Îºê/c_pinkbutterfly_wing/¿©/¿¬±Ý¼ú»ç_¿©.act",
    "data/sprite/·Îºê/c_pinkbutterfly_wing/¿©/À§Àúµå_¿©.act",
    "data/sprite/·Îºê/c_pinkbutterfly_wing/¿©/Á¦Ã¶°ø_¿©.act",
+   "data/sprite/·Îºê/c_pinkbutterfly_wing/¿©/Áý½Ã_¿©.act",
    "data/sprite/·Îºê/c_pinkbutterfly_wing/¿©/ÃÊº¸ÀÚ_¿©.act",
    "data/sprite/·Îºê/c_pinkbutterfly_wing/¿©/Å©·ç¼¼ÀÌ´õ_¿©.act",
    "data/sprite/·Îºê/c_pinkbutterfly_wing/¿©/ÅÂ±Ç¼Ò³â_¿©.act",
@@ -21975,6 +22025,7 @@
    "data/sprite/·Îºê/wings_of_lucifer/¿©/»óÀÎ_¿©.act",
    "data/sprite/·Îºê/wings_of_lucifer/¿©/¼ºÁ÷ÀÚ_¿©.act",
    "data/sprite/·Îºê/wings_of_lucifer/¿©/¼¼ÀÌÁö_¿©.act",
+   "data/sprite/·Îºê/wings_of_lucifer/¿©/¼Ò¼­·¯_¿©.act",
    "data/sprite/·Îºê/wings_of_lucifer/¿©/½´ÆÛ³ëºñ½º_¿©.act",
    "data/sprite/·Îºê/wings_of_lucifer/¿©/¾î¼¼½Å_¿©.act",
    "data/sprite/·Îºê/wings_of_lucifer/¿©/¿¬±Ý¼ú»ç_¿©.act",
@@ -22011,6 +22062,7 @@
    "data/sprite/·Îºê/wings_of_michael/³²/ÇåÅÍ_³².act",
    "data/sprite/·Îºê/wings_of_michael/¿©/°Ç³Ê_¿©.act",
    "data/sprite/·Îºê/wings_of_michael/¿©/°Ë»ç_¿©.act",
+   "data/sprite/·Îºê/wings_of_michael/¿©/°áÈ¥_¿©.act",
    "data/sprite/·Îºê/wings_of_michael/¿©/±Ã¼ö_¿©.act",
    "data/sprite/·Îºê/wings_of_michael/¿©/±â»ç_¿©.act",
    "data/sprite/·Îºê/wings_of_michael/¿©/´ÑÀÚ_¿©.act",
@@ -27465,6 +27517,10 @@
    "data/sprite/¾Ç¼¼»ç¸®/¿©/¿©_c_heart_angel_tw.spr",
    "data/sprite/¾Ç¼¼»ç¸®/¿©/¿©_c_helm_of_ra.act",
    "data/sprite/¾Ç¼¼»ç¸®/¿©/¿©_c_helm_of_ra.spr",
+   "data/sprite/¾Ç¼¼»ç¸®/¿©/¿©_c_hn_hair_bg.act",
+   "data/sprite/¾Ç¼¼»ç¸®/¿©/¿©_c_hn_hair_bg.spr",
+   "data/sprite/¾Ç¼¼»ç¸®/¿©/¿©_c_hn_hair_jbl.act",
+   "data/sprite/¾Ç¼¼»ç¸®/¿©/¿©_c_hn_hair_jbl.spr",
    "data/sprite/¾Ç¼¼»ç¸®/¿©/¿©_c_hoplite_helmet_black.act",
    "data/sprite/¾Ç¼¼»ç¸®/¿©/¿©_c_hoplite_helmet_black.spr",
    "data/sprite/¾Ç¼¼»ç¸®/¿©/¿©_c_hoplite_helmet_silver.act",
@@ -27649,6 +27705,20 @@
    "data/sprite/¾Ç¼¼»ç¸®/¿©/¿©_c_pu_earwitchhat.spr",
    "data/sprite/¾Ç¼¼»ç¸®/¿©/¿©_c_pure_love_muffler.act",
    "data/sprite/¾Ç¼¼»ç¸®/¿©/¿©_c_pure_love_muffler.spr",
+   "data/sprite/¾Ç¼¼»ç¸®/¿©/¿©_c_qixi_hairband.act",
+   "data/sprite/¾Ç¼¼»ç¸®/¿©/¿©_c_qixi_hairband.spr",
+   "data/sprite/¾Ç¼¼»ç¸®/¿©/¿©_c_ra_hair_cb.act",
+   "data/sprite/¾Ç¼¼»ç¸®/¿©/¿©_c_ra_hair_cb.spr",
+   "data/sprite/¾Ç¼¼»ç¸®/¿©/¿©_c_ra_hair_jbl.act",
+   "data/sprite/¾Ç¼¼»ç¸®/¿©/¿©_c_ra_hair_jbl.spr",
+   "data/sprite/¾Ç¼¼»ç¸®/¿©/¿©_c_ra_hair_lpp.act",
+   "data/sprite/¾Ç¼¼»ç¸®/¿©/¿©_c_ra_hair_lpp.spr",
+   "data/sprite/¾Ç¼¼»ç¸®/¿©/¿©_c_ra_hair_om.act",
+   "data/sprite/¾Ç¼¼»ç¸®/¿©/¿©_c_ra_hair_om.spr",
+   "data/sprite/¾Ç¼¼»ç¸®/¿©/¿©_c_ra_hair_wh.act",
+   "data/sprite/¾Ç¼¼»ç¸®/¿©/¿©_c_ra_hair_wh.spr",
+   "data/sprite/¾Ç¼¼»ç¸®/¿©/¿©_c_ra_hair_yl.act",
+   "data/sprite/¾Ç¼¼»ç¸®/¿©/¿©_c_ra_hair_yl.spr",
    "data/sprite/¾Ç¼¼»ç¸®/¿©/¿©_c_rabbit_egg.act",
    "data/sprite/¾Ç¼¼»ç¸®/¿©/¿©_c_rabbit_egg.spr",
    "data/sprite/¾Ç¼¼»ç¸®/¿©/¿©_c_rabbit_hopping_bl.act",
@@ -28321,6 +28391,8 @@
    "data/sprite/¾Ç¼¼»ç¸®/¿©/¿©_tipsy.spr",
    "data/sprite/¾Ç¼¼»ç¸®/¿©/¿©_ufoÆ÷¸µ¸ðÀÚ.act",
    "data/sprite/¾Ç¼¼»ç¸®/¿©/¿©_ufoÆ÷¸µ¸ðÀÚ.spr",
+   "data/sprite/¾Ç¼¼»ç¸®/¿©/¿©_variant_devils_horn.act",
+   "data/sprite/¾Ç¼¼»ç¸®/¿©/¿©_variant_devils_horn.spr",
    "data/sprite/¾Ç¼¼»ç¸®/¿©/¿©_vassalage_necklace.act",
    "data/sprite/¾Ç¼¼»ç¸®/¿©/¿©_vassalage_necklace.spr",
    "data/sprite/¾Ç¼¼»ç¸®/¿©/¿©_vesperheadgear.act",
@@ -28599,6 +28671,8 @@
    "data/sprite/¾Ç¼¼»ç¸®/¿©/¿©_±äÇú¹Ù´Ú.spr",
    "data/sprite/¾Ç¼¼»ç¸®/¿©/¿©_±æµå¿ø¸ðÁý¸ðÀÚ.act",
    "data/sprite/¾Ç¼¼»ç¸®/¿©/¿©_±æµå¿ø¸ðÁý¸ðÀÚ.spr",
+   "data/sprite/¾Ç¼¼»ç¸®/¿©/¿©_±êÅÐ±ÝÀå½Ä¶ì_¿©.act",
+   "data/sprite/¾Ç¼¼»ç¸®/¿©/¿©_±êÅÐ±ÝÀå½Ä¶ì_¿©.spr",
    "data/sprite/¾Ç¼¼»ç¸®/¿©/¿©_±êÅÐ¸ðÀÚ.act",
    "data/sprite/¾Ç¼¼»ç¸®/¿©/¿©_±êÅÐ¸ðÀÚ.spr",
    "data/sprite/¾Ç¼¼»ç¸®/¿©/¿©_±êÅÐº£·¹¸ð.act",
@@ -29529,6 +29603,8 @@
    "data/sprite/¾Ç¼¼»ç¸®/¿©/¿©_»çÀÌÅ¬·Ó½º¾ÆÀÌ.spr",
    "data/sprite/¾Ç¼¼»ç¸®/¿©/¿©_»çÀÚ±Ãº¸°ü.act",
    "data/sprite/¾Ç¼¼»ç¸®/¿©/¿©_»çÀÚ±Ãº¸°ü.spr",
+   "data/sprite/¾Ç¼¼»ç¸®/¿©/¿©_»çÀÚ±Ã¿Õ°ü.act",
+   "data/sprite/¾Ç¼¼»ç¸®/¿©/¿©_»çÀÚ±Ã¿Õ°ü.spr",
    "data/sprite/¾Ç¼¼»ç¸®/¿©/¿©_»çÀÚÅ».act",
    "data/sprite/¾Ç¼¼»ç¸®/¿©/¿©_»çÀÚÅ».spr",
    "data/sprite/¾Ç¼¼»ç¸®/¿©/¿©_»çÄí¶ó¸Ó¸®¶ì.act",
@@ -29955,6 +30031,8 @@
    "data/sprite/¾Ç¼¼»ç¸®/¿©/¿©_¿©Æ÷¸µ±ÍÀå½Ä.spr",
    "data/sprite/¾Ç¼¼»ç¸®/¿©/¿©_¿©Æ÷¸µÇ³¼±.act",
    "data/sprite/¾Ç¼¼»ç¸®/¿©/¿©_¿©Æ÷¸µÇ³¼±.spr",
+   "data/sprite/¾Ç¼¼»ç¸®/¿©/¿©_¿©Æ÷ÀÇÅõ±¸.act",
+   "data/sprite/¾Ç¼¼»ç¸®/¿©/¿©_¿©Æ÷ÀÇÅõ±¸.spr",
    "data/sprite/¾Ç¼¼»ç¸®/¿©/¿©_¿¬±Ø¼Òµµ±¸.act",
    "data/sprite/¾Ç¼¼»ç¸®/¿©/¿©_¿¬±Ø¼Òµµ±¸.spr",
    "data/sprite/¾Ç¼¼»ç¸®/¿©/¿©_¿¬±Ø¿ëÅÂ¿±Å°.act",
@@ -31037,6 +31115,46 @@
    "data/sprite/ÀÎ°£Á·/¸¶¹ý»ç/¸¶¹ý»ç_¿©_´Ü°Ë_°Ë±¤.spr",
    "data/sprite/ÀÎ°£Á·/¸¶¹ý»ç/¸¶¹ý»ç_¿©_·Ôµå.act",
    "data/sprite/ÀÎ°£Á·/¸¶¹ý»ç/¸¶¹ý»ç_¿©_·Ôµå.spr",
+   "data/sprite/ÀÎ°£Á·/¸öÅë/¿©/abyss_chaser_¿©.act",
+   "data/sprite/ÀÎ°£Á·/¸öÅë/¿©/abyss_chaser_¿©.spr",
+   "data/sprite/ÀÎ°£Á·/¸öÅë/¿©/arch_mage_¿©.act",
+   "data/sprite/ÀÎ°£Á·/¸öÅë/¿©/arch_mage_¿©.spr",
+   "data/sprite/ÀÎ°£Á·/¸öÅë/¿©/cardinal_¿©.act",
+   "data/sprite/ÀÎ°£Á·/¸öÅë/¿©/cardinal_¿©.spr",
+   "data/sprite/ÀÎ°£Á·/¸öÅë/¿©/dragon_knight_¿©.act",
+   "data/sprite/ÀÎ°£Á·/¸öÅë/¿©/dragon_knight_¿©.spr",
+   "data/sprite/ÀÎ°£Á·/¸öÅë/¿©/imperial_guard_¿©.act",
+   "data/sprite/ÀÎ°£Á·/¸öÅë/¿©/imperial_guard_¿©.spr",
+   "data/sprite/ÀÎ°£Á·/¸öÅë/¿©/kagerou_¿©.act",
+   "data/sprite/ÀÎ°£Á·/¸öÅë/¿©/kagerou_¿©.spr",
+   "data/sprite/ÀÎ°£Á·/¸öÅë/¿©/meister_¿©.act",
+   "data/sprite/ÀÎ°£Á·/¸öÅë/¿©/meister_¿©.spr",
+   "data/sprite/ÀÎ°£Á·/¸öÅë/¿©/night_watch_¿©.act",
+   "data/sprite/ÀÎ°£Á·/¸öÅë/¿©/night_watch_¿©.spr",
+   "data/sprite/ÀÎ°£Á·/¸öÅë/¿©/shadow_cross_¿©.act",
+   "data/sprite/ÀÎ°£Á·/¸öÅë/¿©/shadow_cross_¿©.spr",
+   "data/sprite/ÀÎ°£Á·/¸öÅë/¿©/shiranui_¿©.act",
+   "data/sprite/ÀÎ°£Á·/¸öÅë/¿©/shiranui_¿©.spr",
+   "data/sprite/ÀÎ°£Á·/¸öÅë/¿©/sky_emperor_¿©.act",
+   "data/sprite/ÀÎ°£Á·/¸öÅë/¿©/sky_emperor_¿©.spr",
+   "data/sprite/ÀÎ°£Á·/¸öÅë/¿©/soul_ascetic_¿©.act",
+   "data/sprite/ÀÎ°£Á·/¸öÅë/¿©/soul_ascetic_¿©.spr",
+   "data/sprite/ÀÎ°£Á·/¸öÅë/¿©/windhawk_¿©.act",
+   "data/sprite/ÀÎ°£Á·/¸öÅë/¿©/windhawk_¿©.spr",
+   "data/sprite/ÀÎ°£Á·/¸öÅë/¿©/°áÈ¥_¿©.act",
+   "data/sprite/ÀÎ°£Á·/¸öÅë/¿©/°áÈ¥_¿©.spr",
+   "data/sprite/ÀÎ°£Á·/¸öÅë/¿©/¼Ò¼­·¯_¿©.act",
+   "data/sprite/ÀÎ°£Á·/¸öÅë/¿©/¼Ò¼­·¯_¿©.spr",
+   "data/sprite/ÀÎ°£Á·/¸öÅë/¿©/½´¶ó_¿©.act",
+   "data/sprite/ÀÎ°£Á·/¸öÅë/¿©/½´¶ó_¿©.spr",
+   "data/sprite/ÀÎ°£Á·/¸öÅë/¿©/¾ÆÅ©ºñ¼ó_¿©.act",
+   "data/sprite/ÀÎ°£Á·/¸öÅë/¿©/¾ÆÅ©ºñ¼ó_¿©.spr",
+   "data/sprite/ÀÎ°£Á·/¸öÅë/¿©/¿ÁÅä¹öÆÐ½ºÆ®_¿©.act",
+   "data/sprite/ÀÎ°£Á·/¸öÅë/¿©/¿ÁÅä¹öÆÐ½ºÆ®_¿©.spr",
+   "data/sprite/ÀÎ°£Á·/¸öÅë/¿©/¿ø´õ·¯_¿©.act",
+   "data/sprite/ÀÎ°£Á·/¸öÅë/¿©/¿ø´õ·¯_¿©.spr",
+   "data/sprite/ÀÎ°£Á·/¸öÅë/¿©/Áý½Ã_¿©.act",
+   "data/sprite/ÀÎ°£Á·/¸öÅë/¿©/Áý½Ã_¿©.spr",
    "data/sprite/ÀÎ°£Á·/¸ùÅ©/¸ùÅ©_³²_³ÊÅ¬.act",
    "data/sprite/ÀÎ°£Á·/¸ùÅ©/¸ùÅ©_³²_³ÊÅ¬.spr",
    "data/sprite/ÀÎ°£Á·/¸ùÅ©/¸ùÅ©_³²_³ÊÅ¬_°Ë±¤.act",
@@ -31379,6 +31497,627 @@
    "data/sprite/ÀÎ°£Á·/ÇåÅÍ/ÇåÅÍ_¿©_´Ü°Ë_°Ë±¤.spr",
    "data/sprite/ÀÎ°£Á·/ÇåÅÍ/ÇåÅÍ_¿©_È°.act",
    "data/sprite/ÀÎ°£Á·/ÇåÅÍ/ÇåÅÍ_¿©_È°.spr"
+  ]
+ },
+ "guardians": {
+  "versions": {
+   "pride:v1": "pride",
+   "wrath:v1": "wrath",
+   "envy:v1": "envy",
+   "greed:v1": "greed",
+   "lust:v1": "lust",
+   "gluttony:v1": "gluttony",
+   "sloth:v1": "sloth",
+   "freyja:v1": "freyja",
+   "skadi:v1": "skadi",
+   "idunn:v1": "idunn",
+   "hel:v1": "hel",
+   "amaterasu:v1": "amaterasu",
+   "otohime:v1": "benzaiten",
+   "change:v1": "change",
+   "zhinu:v1": "zhinu",
+   "isis:v1": "isis",
+   "bastet:v1": "bastet",
+   "sekhmet:v1": "sekhmet",
+   "hathor:v1": "hathor",
+   "maat:v1": "maat",
+   "nephthys:v1": "nephthys",
+   "anubis:v1": "anubis",
+   "horus:v1": "horus",
+   "lubu:v1": "lubu",
+   "zhuge:v1": "zhuge",
+   "nobunaga:v1": "nobunaga",
+   "honda:v1": "honda",
+   "gilgamesh:v1": "gilgamesh",
+   "pandora:v1": "pandora",
+   "pandora_dark:v1": "pandora_dark",
+   "lucifer_angel:v1": "lucifer_angel",
+   "lucifer_demon:v1": "lucifer_demon",
+   "hero_odin:v1": "hero_odin",
+   "hero_qinshihuang:v1": "hero_qinshihuang",
+   "hero_tesla:v1": "hero_tesla",
+   "hero_kojiro:v1": "hero_kojiro",
+   "hero_satan:v1": "hero_satan",
+   "hero_shakya:v1": "hero_shakya"
+  },
+  "looks": {
+   "amaterasu": {
+    "zh": "天照",
+    "look": {
+     "job": 4305,
+     "head": 15,
+     "accessory3": 900007,
+     "accessory2": 654,
+     "accessory": 0,
+     "headpalette": 0,
+     "bodypalette": 100,
+     "robe": 0
+    }
+   },
+   "anubis": {
+    "zh": "阿努比斯",
+    "look": {
+     "job": 4260,
+     "head": 15,
+     "accessory3": 900012,
+     "accessory2": 485,
+     "accessory": 0,
+     "headpalette": 0,
+     "bodypalette": 101,
+     "robe": 0
+    }
+   },
+   "bastet": {
+    "zh": "芭絲特",
+    "look": {
+     "job": 4254,
+     "head": 15,
+     "accessory3": 900012,
+     "accessory2": 141,
+     "accessory": 0,
+     "headpalette": 0,
+     "bodypalette": 102,
+     "robe": 0
+    }
+   },
+   "benzaiten": {
+    "zh": "辯才天",
+    "look": {
+     "job": 4069,
+     "head": 15,
+     "accessory3": 900004,
+     "accessory2": 900019,
+     "accessory": 0,
+     "headpalette": 0,
+     "bodypalette": 103,
+     "robe": 0
+    }
+   },
+   "change": {
+    "zh": "嫦娥",
+    "look": {
+     "job": 4303,
+     "head": 15,
+     "accessory3": 900005,
+     "accessory2": 132,
+     "accessory": 0,
+     "headpalette": 0,
+     "bodypalette": 104,
+     "robe": 0
+    }
+   },
+   "envy": {
+    "zh": "嫉妒",
+    "look": {
+     "job": 4067,
+     "head": 15,
+     "accessory3": 900005,
+     "accessory2": 1258,
+     "accessory": 0,
+     "headpalette": 0,
+     "bodypalette": 105,
+     "robe": 900002
+    }
+   },
+   "freyja": {
+    "zh": "芙蕾雅",
+    "look": {
+     "job": 20,
+     "head": 15,
+     "accessory3": 900016,
+     "accessory2": 328,
+     "accessory": 0,
+     "headpalette": 0,
+     "bodypalette": 106,
+     "robe": 900007
+    }
+   },
+   "gilgamesh": {
+    "zh": "吉爾伽美什",
+    "look": {
+     "job": 4070,
+     "head": 15,
+     "accessory3": 900014,
+     "accessory2": 565,
+     "accessory": 0,
+     "headpalette": 0,
+     "bodypalette": 107,
+     "robe": 0
+    }
+   },
+   "gluttony": {
+    "zh": "暴食",
+    "look": {
+     "job": 4349,
+     "head": 15,
+     "accessory3": 900014,
+     "accessory2": 900009,
+     "accessory": 0,
+     "headpalette": 0,
+     "bodypalette": 108,
+     "robe": 0
+    }
+   },
+   "greed": {
+    "zh": "貪婪",
+    "look": {
+     "job": 4302,
+     "head": 20,
+     "accessory3": 900020,
+     "accessory2": 0,
+     "accessory": 0,
+     "headpalette": 0,
+     "bodypalette": 109,
+     "robe": 900005
+    }
+   },
+   "hathor": {
+    "zh": "哈托爾",
+    "look": {
+     "job": 4021,
+     "head": 15,
+     "accessory3": 900014,
+     "accessory2": 654,
+     "accessory": 0,
+     "headpalette": 0,
+     "bodypalette": 110,
+     "robe": 0
+    }
+   },
+   "hel": {
+    "zh": "海拉",
+    "look": {
+     "job": 4255,
+     "head": 15,
+     "accessory3": 900005,
+     "accessory2": 900001,
+     "accessory": 0,
+     "headpalette": 0,
+     "bodypalette": 111,
+     "robe": 0
+    }
+   },
+   "hero_kojiro": {
+    "zh": "小次郎",
+    "look": {
+     "job": 4211,
+     "head": 15,
+     "accessory3": 900012,
+     "accessory2": 602,
+     "accessory": 0,
+     "headpalette": 0,
+     "bodypalette": 112,
+     "robe": 0
+    }
+   },
+   "hero_odin": {
+    "zh": "奧丁",
+    "look": {
+     "job": 4067,
+     "head": 15,
+     "accessory3": 900015,
+     "accessory2": 13,
+     "accessory": 1035,
+     "headpalette": 0,
+     "bodypalette": 113,
+     "robe": 0
+    }
+   },
+   "hero_qinshihuang": {
+    "zh": "秦始皇",
+    "look": {
+     "job": 4303,
+     "head": 15,
+     "accessory3": 900005,
+     "accessory2": 1245,
+     "accessory": 0,
+     "headpalette": 0,
+     "bodypalette": 114,
+     "robe": 0
+    }
+   },
+   "hero_satan": {
+    "zh": "撒旦",
+    "look": {
+     "job": 4254,
+     "head": 15,
+     "accessory3": 900005,
+     "accessory2": 150,
+     "accessory": 0,
+     "headpalette": 0,
+     "bodypalette": 115,
+     "robe": 900001
+    }
+   },
+   "hero_shakya": {
+    "zh": "釋迦",
+    "look": {
+     "job": 4057,
+     "head": 15,
+     "accessory3": 900005,
+     "accessory2": 324,
+     "accessory": 0,
+     "headpalette": 0,
+     "bodypalette": 116,
+     "robe": 0
+    }
+   },
+   "hero_tesla": {
+    "zh": "特斯拉",
+    "look": {
+     "job": 4253,
+     "head": 15,
+     "accessory3": 900012,
+     "accessory2": 1,
+     "accessory": 0,
+     "headpalette": 0,
+     "bodypalette": 117,
+     "robe": 0
+    }
+   },
+   "honda": {
+    "zh": "本多忠勝",
+    "look": {
+     "job": 4252,
+     "head": 5,
+     "accessory3": 71,
+     "accessory2": 0,
+     "accessory": 0,
+     "headpalette": 0,
+     "bodypalette": 118,
+     "robe": 0
+    }
+   },
+   "horus": {
+    "zh": "荷魯斯",
+    "look": {
+     "job": 4306,
+     "head": 5,
+     "accessory3": 900003,
+     "accessory2": 0,
+     "accessory": 0,
+     "headpalette": 0,
+     "bodypalette": 119,
+     "robe": 900000
+    }
+   },
+   "idunn": {
+    "zh": "伊登",
+    "look": {
+     "job": 4069,
+     "head": 15,
+     "accessory3": 900016,
+     "accessory2": 325,
+     "accessory": 0,
+     "headpalette": 0,
+     "bodypalette": 120,
+     "robe": 0
+    }
+   },
+   "isis": {
+    "zh": "伊西斯",
+    "look": {
+     "job": 4256,
+     "head": 15,
+     "accessory3": 900007,
+     "accessory2": 1231,
+     "accessory": 0,
+     "headpalette": 0,
+     "bodypalette": 121,
+     "robe": 0
+    }
+   },
+   "lubu": {
+    "zh": "呂布",
+    "look": {
+     "job": 4252,
+     "head": 15,
+     "accessory3": 900012,
+     "accessory2": 1190,
+     "accessory": 0,
+     "headpalette": 0,
+     "bodypalette": 122,
+     "robe": 0
+    }
+   },
+   "lucifer_angel": {
+    "zh": "天使路西法",
+    "look": {
+     "job": 22,
+     "head": 15,
+     "accessory3": 900016,
+     "accessory2": 38,
+     "accessory": 0,
+     "headpalette": 0,
+     "bodypalette": 123,
+     "robe": 900009
+    }
+   },
+   "lucifer_demon": {
+    "zh": "惡魔路西法",
+    "look": {
+     "job": 4067,
+     "head": 15,
+     "accessory3": 900012,
+     "accessory2": 39,
+     "accessory": 0,
+     "headpalette": 0,
+     "bodypalette": 124,
+     "robe": 900008
+    }
+   },
+   "lust": {
+    "zh": "色慾",
+    "look": {
+     "job": 4021,
+     "head": 15,
+     "accessory3": 900011,
+     "accessory2": 534,
+     "accessory": 0,
+     "headpalette": 0,
+     "bodypalette": 125,
+     "robe": 900006
+    }
+   },
+   "maat": {
+    "zh": "瑪亞特",
+    "look": {
+     "job": 4057,
+     "head": 15,
+     "accessory3": 900007,
+     "accessory2": 900000,
+     "accessory": 0,
+     "headpalette": 0,
+     "bodypalette": 126,
+     "robe": 0
+    }
+   },
+   "nephthys": {
+    "zh": "奈芙蒂斯",
+    "look": {
+     "job": 4067,
+     "head": 15,
+     "accessory3": 900007,
+     "accessory2": 232,
+     "accessory": 0,
+     "headpalette": 0,
+     "bodypalette": 127,
+     "robe": 0
+    }
+   },
+   "nobunaga": {
+    "zh": "織田信長",
+    "look": {
+     "job": 4306,
+     "head": 15,
+     "accessory3": 900012,
+     "accessory2": 900008,
+     "accessory": 0,
+     "headpalette": 0,
+     "bodypalette": 128,
+     "robe": 900000
+    }
+   },
+   "pandora": {
+    "zh": "潘朵拉",
+    "look": {
+     "job": 4057,
+     "head": 15,
+     "accessory3": 900014,
+     "accessory2": 261,
+     "accessory": 0,
+     "headpalette": 0,
+     "bodypalette": 129,
+     "robe": 0
+    }
+   },
+   "pandora_dark": {
+    "zh": "暗黑潘朵拉",
+    "look": {
+     "job": 4255,
+     "head": 15,
+     "accessory3": 900014,
+     "accessory2": 261,
+     "accessory": 0,
+     "headpalette": 0,
+     "bodypalette": 130,
+     "robe": 0
+    }
+   },
+   "pride": {
+    "zh": "傲慢",
+    "look": {
+     "job": 4256,
+     "head": 15,
+     "accessory3": 900015,
+     "accessory2": 514,
+     "accessory": 900002,
+     "headpalette": 0,
+     "bodypalette": 131,
+     "robe": 900003
+    }
+   },
+   "sekhmet": {
+    "zh": "賽赫邁特",
+    "look": {
+     "job": 20,
+     "head": 18,
+     "accessory3": 900006,
+     "accessory2": 0,
+     "accessory": 0,
+     "headpalette": 8,
+     "bodypalette": 132,
+     "robe": 900000
+    }
+   },
+   "skadi": {
+    "zh": "斯卡蒂",
+    "look": {
+     "job": 4257,
+     "head": 15,
+     "accessory3": 900018,
+     "accessory2": 900022,
+     "accessory": 0,
+     "headpalette": 0,
+     "bodypalette": 133,
+     "robe": 900004
+    }
+   },
+   "sloth": {
+    "zh": "懶惰",
+    "look": {
+     "job": 4057,
+     "head": 15,
+     "accessory3": 900013,
+     "accessory2": 900021,
+     "accessory": 0,
+     "headpalette": 0,
+     "bodypalette": 134,
+     "robe": 0
+    }
+   },
+   "wrath": {
+    "zh": "憤怒",
+    "look": {
+     "job": 4258,
+     "head": 18,
+     "accessory3": 900023,
+     "accessory2": 0,
+     "accessory": 0,
+     "headpalette": 8,
+     "bodypalette": 135,
+     "robe": 900001
+    }
+   },
+   "zhinu": {
+    "zh": "織女",
+    "look": {
+     "job": 4303,
+     "head": 15,
+     "accessory3": 900017,
+     "accessory2": 900010,
+     "accessory": 0,
+     "headpalette": 0,
+     "bodypalette": 136,
+     "robe": 0
+    }
+   },
+   "zhuge": {
+    "zh": "孔明",
+    "look": {
+     "job": 4303,
+     "head": 15,
+     "accessory3": 900007,
+     "accessory2": 1051,
+     "accessory": 0,
+     "headpalette": 0,
+     "bodypalette": 137,
+     "robe": 0
+    }
+   }
+  },
+  "names": {
+   "hat": {
+    "900000": "_±êÅÐ±ÝÀå½Ä¶ì_¿©",
+    "900001": "_c_demon_crown",
+    "900002": "_c_garnet_tiara",
+    "900003": "_c_helm_of_ra",
+    "900004": "_c_hn_hair_bg",
+    "900005": "_c_hn_hair_jbl",
+    "900006": "_c_lion_crown",
+    "900007": "_c_miyabi_long_hair",
+    "900008": "_c_onihime_camellia",
+    "900009": "_c_pig_girl_tw",
+    "900010": "_c_qixi_hairband",
+    "900011": "_c_ra_hair_cb",
+    "900012": "_c_ra_hair_jbl",
+    "900013": "_c_ra_hair_lpp",
+    "900014": "_c_ra_hair_om",
+    "900015": "_c_ra_hair_wh",
+    "900016": "_c_ra_hair_yl",
+    "900017": "_c_starry_long_wave",
+    "900018": "_c_valkyrie_hair",
+    "900019": "_c¾ÞÈ­³­¸¸ÀÇºñ³àÆÄ¶û",
+    "900020": "_fluffy_lovely_fox",
+    "900021": "_sleep_sheep",
+    "900022": "_snowflake_tiara",
+    "900023": "_variant_devils_horn"
+   },
+   "robe": {
+    "900000": "c_2018_rtc_cape_tw",
+    "900001": "c_bloody_wing",
+    "900002": "c_cursed_serpent",
+    "900003": "c_divine_phoenix",
+    "900004": "c_ice_wing",
+    "900005": "c_ninetail_tail",
+    "900006": "c_pinkbutterfly_wing",
+    "900007": "c_valkyrie_wing",
+    "900008": "wings_of_lucifer",
+    "900009": "wings_of_michael"
+   },
+   "job": {
+    "4349": "¿ÁÅä¹öÆÐ½ºÆ®"
+   }
+  },
+  "generated": [
+   "data/palette/¸ö/shiranui_¿©_100.pal",
+   "data/palette/¸ö/abyss_chaser_¿©_101.pal",
+   "data/palette/¸ö/shadow_cross_¿©_102.pal",
+   "data/palette/¸ö/¿ø´õ·¯_¿©_103.pal",
+   "data/palette/¸ö/soul_ascetic_¿©_104.pal",
+   "data/palette/¸ö/¼Ò¼­·¯_¿©_105.pal",
+   "data/palette/¸ö/´í¼­_¿©_106.pal",
+   "data/palette/¸ö/½´¶ó_¿©_107.pal",
+   "data/palette/¸ö/¿ÁÅä¹öÆÐ½ºÆ®_¿©_108.pal",
+   "data/palette/¸ö/sky_emperor_¿©_109.pal",
+   "data/palette/¸ö/Áý½Ã_¿©_110.pal",
+   "data/palette/¸ö/arch_mage_¿©_111.pal",
+   "data/palette/¸ö/kagerou_¿©_112.pal",
+   "data/palette/¸ö/¼Ò¼­·¯_¿©_113.pal",
+   "data/palette/¸ö/soul_ascetic_¿©_114.pal",
+   "data/palette/¸ö/shadow_cross_¿©_115.pal",
+   "data/palette/¸ö/¾ÆÅ©ºñ¼ó_¿©_116.pal",
+   "data/palette/¸ö/meister_¿©_117.pal",
+   "data/palette/¸ö/dragon_knight_¿©_118.pal",
+   "data/palette/¸ö/night_watch_¿©_119.pal",
+   "data/palette/¸ö/¿ø´õ·¯_¿©_120.pal",
+   "data/palette/¸ö/cardinal_¿©_121.pal",
+   "data/palette/¸ö/dragon_knight_¿©_122.pal",
+   "data/palette/¸ö/°áÈ¥_¿©_123.pal",
+   "data/palette/¸ö/¼Ò¼­·¯_¿©_124.pal",
+   "data/palette/¸ö/Áý½Ã_¿©_125.pal",
+   "data/palette/¸ö/¾ÆÅ©ºñ¼ó_¿©_126.pal",
+   "data/palette/¸ö/¼Ò¼­·¯_¿©_127.pal",
+   "data/palette/¸ö/night_watch_¿©_128.pal",
+   "data/palette/¸ö/¾ÆÅ©ºñ¼ó_¿©_129.pal",
+   "data/palette/¸ö/arch_mage_¿©_130.pal",
+   "data/palette/¸ö/cardinal_¿©_131.pal",
+   "data/palette/¸ö/´í¼­_¿©_132.pal",
+   "data/palette/¸ö/windhawk_¿©_133.pal",
+   "data/palette/¸ö/¾ÆÅ©ºñ¼ó_¿©_134.pal",
+   "data/palette/¸ö/imperial_guard_¿©_135.pal",
+   "data/palette/¸ö/soul_ascetic_¿©_136.pal",
+   "data/palette/¸ö/soul_ascetic_¿©_137.pal"
   ]
  },
  "sounds": {
@@ -32421,10 +33160,10 @@
   "absent": []
  },
  "runtimeDir": "public/ro/client/rbl",
- "treeSha256": "f9cf3074df8935745eb534b39cc3b63d8bc1f1e942179fddc53ea6b3eb353271",
- "fileCount": 30721,
- "objectCount": 26467,
- "totalBytes": 3640004392,
+ "treeSha256": "81c5d314794018bada2f90446a9d9c29725db526a86afa6bbee428e499b41dd3",
+ "fileCount": 30839,
+ "objectCount": 26575,
+ "totalBytes": 3646758534,
  "missing": [],
  "files": [
   {
@@ -64376,6 +65115,153 @@
    "sha256": "d29636a3a6968a628675dc52d88f365a78f041205df1ebb4f46e685e594d5cde"
   },
   {
+   "key": "data/palette/¸ö/abyss_chaser_¿©_101.pal",
+   "path": "generated\\guardian\\abyss_chaser_¿©_101.pal",
+   "source": "generated",
+   "bytes": 1024,
+   "sha256": "efee114a7b9bd3fd22a7e04eeadd9ecd74a62d988661ab913fa7b72d26521355"
+  },
+  {
+   "key": "data/palette/¸ö/arch_mage_¿©_111.pal",
+   "path": "generated\\guardian\\arch_mage_¿©_111.pal",
+   "source": "generated",
+   "bytes": 1024,
+   "sha256": "f19221b8157c8b3d0bec4f132498f46d652db42821bec6ce542d0ba0992acdc4"
+  },
+  {
+   "key": "data/palette/¸ö/arch_mage_¿©_130.pal",
+   "path": "generated\\guardian\\arch_mage_¿©_130.pal",
+   "source": "generated",
+   "bytes": 1024,
+   "sha256": "782dd39d749f2b7d46075657f5b6b6da4875679901e8f323eb4d3d65f1e9a714"
+  },
+  {
+   "key": "data/palette/¸ö/cardinal_¿©_121.pal",
+   "path": "generated\\guardian\\cardinal_¿©_121.pal",
+   "source": "generated",
+   "bytes": 1024,
+   "sha256": "2486e062eb7fbc46e2297c3f644aa55c5fd2276a09c46b3123048ac64c7b2ed7"
+  },
+  {
+   "key": "data/palette/¸ö/cardinal_¿©_131.pal",
+   "path": "generated\\guardian\\cardinal_¿©_131.pal",
+   "source": "generated",
+   "bytes": 1024,
+   "sha256": "0ce68d0e34c403b2c8294b80e56071972dadee725bef11ca63499b2a1be2da8f"
+  },
+  {
+   "key": "data/palette/¸ö/dragon_knight_¿©_118.pal",
+   "path": "generated\\guardian\\dragon_knight_¿©_118.pal",
+   "source": "generated",
+   "bytes": 1024,
+   "sha256": "fe09e2dba9b59fc34a89d3410e6d486ac4147f2cd63653cc1ac9eaf8f53cecc1"
+  },
+  {
+   "key": "data/palette/¸ö/dragon_knight_¿©_122.pal",
+   "path": "generated\\guardian\\dragon_knight_¿©_122.pal",
+   "source": "generated",
+   "bytes": 1024,
+   "sha256": "7fdb177f94fd14bfd4d71396c3c50bace61cc57dd72e58b818799e6199b742ce"
+  },
+  {
+   "key": "data/palette/¸ö/imperial_guard_¿©_135.pal",
+   "path": "generated\\guardian\\imperial_guard_¿©_135.pal",
+   "source": "generated",
+   "bytes": 1024,
+   "sha256": "92f36fcc023fe9357e10c9e71e3f0185f517b4aad9b51f9537dab0cd9f2f1772"
+  },
+  {
+   "key": "data/palette/¸ö/kagerou_¿©_112.pal",
+   "path": "generated\\guardian\\kagerou_¿©_112.pal",
+   "source": "generated",
+   "bytes": 1024,
+   "sha256": "eaaab0bed71f001874183fa8857663010339a0e741e61b02bee4a7a6048f63d8"
+  },
+  {
+   "key": "data/palette/¸ö/meister_¿©_117.pal",
+   "path": "generated\\guardian\\meister_¿©_117.pal",
+   "source": "generated",
+   "bytes": 1024,
+   "sha256": "89c85db131bb28aec57719840d12871f1b4f862af2d2bab2ddfd8169307d8391"
+  },
+  {
+   "key": "data/palette/¸ö/night_watch_¿©_119.pal",
+   "path": "generated\\guardian\\night_watch_¿©_119.pal",
+   "source": "generated",
+   "bytes": 1024,
+   "sha256": "d4a7659008e37d014d4ceac1583b44afcc61b0ad62ec940ca7402b0da432598f"
+  },
+  {
+   "key": "data/palette/¸ö/night_watch_¿©_128.pal",
+   "path": "generated\\guardian\\night_watch_¿©_128.pal",
+   "source": "generated",
+   "bytes": 1024,
+   "sha256": "6e4f6f3869b55b866ded6a76804a221e845e4b5411ddc688801058946c4e518d"
+  },
+  {
+   "key": "data/palette/¸ö/shadow_cross_¿©_102.pal",
+   "path": "generated\\guardian\\shadow_cross_¿©_102.pal",
+   "source": "generated",
+   "bytes": 1024,
+   "sha256": "c3b90b876b491fcf221b3e2a9f3d8896f287891d356638fe2bf2d8618bd08eb1"
+  },
+  {
+   "key": "data/palette/¸ö/shadow_cross_¿©_115.pal",
+   "path": "generated\\guardian\\shadow_cross_¿©_115.pal",
+   "source": "generated",
+   "bytes": 1024,
+   "sha256": "63c6f13c0d76bfb6cc9100d4baa56528768f16e588c682c6f77a6147e3c4f104"
+  },
+  {
+   "key": "data/palette/¸ö/shiranui_¿©_100.pal",
+   "path": "generated\\guardian\\shiranui_¿©_100.pal",
+   "source": "generated",
+   "bytes": 1024,
+   "sha256": "0091805723882581f14d34546e6e6539376f67b55946d62a4cc38546fe91d2e4"
+  },
+  {
+   "key": "data/palette/¸ö/sky_emperor_¿©_109.pal",
+   "path": "generated\\guardian\\sky_emperor_¿©_109.pal",
+   "source": "generated",
+   "bytes": 1024,
+   "sha256": "d343c2909a96876b47091949b55b966005adcec3727205c602ccb1fd02bdbb07"
+  },
+  {
+   "key": "data/palette/¸ö/soul_ascetic_¿©_104.pal",
+   "path": "generated\\guardian\\soul_ascetic_¿©_104.pal",
+   "source": "generated",
+   "bytes": 1024,
+   "sha256": "64dbe7356e3ed74818fb60eb1a2435a705d77f82eb037e53318de2dad1ce932e"
+  },
+  {
+   "key": "data/palette/¸ö/soul_ascetic_¿©_114.pal",
+   "path": "generated\\guardian\\soul_ascetic_¿©_114.pal",
+   "source": "generated",
+   "bytes": 1024,
+   "sha256": "2320a1d48d2ba8f1a2b54d95f6e39ec60fe919fdd0a973ed9fa490644ab94a6d"
+  },
+  {
+   "key": "data/palette/¸ö/soul_ascetic_¿©_136.pal",
+   "path": "generated\\guardian\\soul_ascetic_¿©_136.pal",
+   "source": "generated",
+   "bytes": 1024,
+   "sha256": "d1805d6da2c6066420fe45db48dceee41f8b57521a0b2787ba9dcc7464611ea2"
+  },
+  {
+   "key": "data/palette/¸ö/soul_ascetic_¿©_137.pal",
+   "path": "generated\\guardian\\soul_ascetic_¿©_137.pal",
+   "source": "generated",
+   "bytes": 1024,
+   "sha256": "7c73bceb16d0e4650bf0b69251969c05315586555f0b417ca2e85683f1ac5275"
+  },
+  {
+   "key": "data/palette/¸ö/windhawk_¿©_133.pal",
+   "path": "generated\\guardian\\windhawk_¿©_133.pal",
+   "source": "generated",
+   "bytes": 1024,
+   "sha256": "eca083f4e32c27444b3c67e21fcf322716505da4c11e153e9ea2898acf6e837c"
+  },
+  {
    "key": "data/palette/¸ö/°Ç³Ê_³²_1.pal",
    "path": "data\\palette\\몸\\건너_남_1.pal",
    "source": "data.grf",
@@ -64528,6 +65414,13 @@
    "source": "data.grf",
    "bytes": 1024,
    "sha256": "55238b320339b4e2d9e26c24c19553389a5fd62625e403b570db0963615ddbbf"
+  },
+  {
+   "key": "data/palette/¸ö/°áÈ¥_¿©_123.pal",
+   "path": "generated\\guardian\\°áÈ¥_¿©_123.pal",
+   "source": "generated",
+   "bytes": 1024,
+   "sha256": "f4a547b8b5afb71b7055fdcc9dfabbc3ab37aa58fa93981e109adfd2741c09d1"
   },
   {
    "key": "data/palette/¸ö/±Ã¼ö_³²_1.pal",
@@ -64745,6 +65638,20 @@
    "source": "data.grf",
    "bytes": 1024,
    "sha256": "e3ea887d049c84015cc9ebe5b50f54dbcbf5d40889823a5a1265d140c4e784cb"
+  },
+  {
+   "key": "data/palette/¸ö/´í¼­_¿©_106.pal",
+   "path": "generated\\guardian\\´í¼­_¿©_106.pal",
+   "source": "generated",
+   "bytes": 1024,
+   "sha256": "99cee5c93dd5e5429ee2108c3a7fb1123fe0a986963e4754f6d7f4ff344833bc"
+  },
+  {
+   "key": "data/palette/¸ö/´í¼­_¿©_132.pal",
+   "path": "generated\\guardian\\´í¼­_¿©_132.pal",
+   "source": "generated",
+   "bytes": 1024,
+   "sha256": "f9a91239972a5f089ed0c278f443e7e9b5656203d89d6650923ff4e1c0df7290"
   },
   {
    "key": "data/palette/¸ö/´í¼­_¿©_2.pal",
@@ -65160,6 +66067,41 @@
    "sha256": "3359d925504992574e7ca8c8587a7bda2a31581a24553b0909232f3f6be1e4ce"
   },
   {
+   "key": "data/palette/¸ö/¼Ò¼­·¯_¿©_105.pal",
+   "path": "generated\\guardian\\¼Ò¼­·¯_¿©_105.pal",
+   "source": "generated",
+   "bytes": 1024,
+   "sha256": "19c1c960aede6cde4a27917de6642c97a6eae38a2c9011f3d66bec594c47c354"
+  },
+  {
+   "key": "data/palette/¸ö/¼Ò¼­·¯_¿©_113.pal",
+   "path": "generated\\guardian\\¼Ò¼­·¯_¿©_113.pal",
+   "source": "generated",
+   "bytes": 1024,
+   "sha256": "38f30330e58491a8c902947e53b64006c924f3946764cd7f360c8d7d52ce39f0"
+  },
+  {
+   "key": "data/palette/¸ö/¼Ò¼­·¯_¿©_124.pal",
+   "path": "generated\\guardian\\¼Ò¼­·¯_¿©_124.pal",
+   "source": "generated",
+   "bytes": 1024,
+   "sha256": "3b334f3746a20d192dbd8587d5c076f639bcbc934c47bb5f1daa32d16067113f"
+  },
+  {
+   "key": "data/palette/¸ö/¼Ò¼­·¯_¿©_127.pal",
+   "path": "generated\\guardian\\¼Ò¼­·¯_¿©_127.pal",
+   "source": "generated",
+   "bytes": 1024,
+   "sha256": "eaf8f4d8f6dffa8d2ec3a24fabdda3da5ab45ee07b94cf312ec7f78c192c7d29"
+  },
+  {
+   "key": "data/palette/¸ö/½´¶ó_¿©_107.pal",
+   "path": "generated\\guardian\\½´¶ó_¿©_107.pal",
+   "source": "generated",
+   "bytes": 1024,
+   "sha256": "4ccbcc07ac839f1eab9d043e03f4022cb57290b69912a670b3de2586f5c47e23"
+  },
+  {
    "key": "data/palette/¸ö/½´ÆÛ³ëºñ½º_³²_1.pal",
    "path": "data\\palette\\몸\\슈퍼노비스_남_1.pal",
    "source": "data.grf",
@@ -65256,6 +66198,34 @@
    "source": "data.grf",
    "bytes": 1024,
    "sha256": "b64d4590daf4607c7441abe3ae9d3ff896271c6c480439fc52f11f8be292a566"
+  },
+  {
+   "key": "data/palette/¸ö/¾ÆÅ©ºñ¼ó_¿©_116.pal",
+   "path": "generated\\guardian\\¾ÆÅ©ºñ¼ó_¿©_116.pal",
+   "source": "generated",
+   "bytes": 1024,
+   "sha256": "eedf628dc8fdd6f0f5f97c5a7739297ffdb038cd03b926faa640e62d8911605a"
+  },
+  {
+   "key": "data/palette/¸ö/¾ÆÅ©ºñ¼ó_¿©_126.pal",
+   "path": "generated\\guardian\\¾ÆÅ©ºñ¼ó_¿©_126.pal",
+   "source": "generated",
+   "bytes": 1024,
+   "sha256": "2d3877d89ab636be3474d681de3cb51acf033afbaa3647038e84bc35208d1bd1"
+  },
+  {
+   "key": "data/palette/¸ö/¾ÆÅ©ºñ¼ó_¿©_129.pal",
+   "path": "generated\\guardian\\¾ÆÅ©ºñ¼ó_¿©_129.pal",
+   "source": "generated",
+   "bytes": 1024,
+   "sha256": "bc7d104f98e08aaadc87e1b446863c1e805962d20b50acf383d23eba4e99401c"
+  },
+  {
+   "key": "data/palette/¸ö/¾ÆÅ©ºñ¼ó_¿©_134.pal",
+   "path": "generated\\guardian\\¾ÆÅ©ºñ¼ó_¿©_134.pal",
+   "source": "generated",
+   "bytes": 1024,
+   "sha256": "e9171cce02cd0e55ddb4581f6b361a23b43ef2da520c78b8423734a7b3989f8e"
   },
   {
    "key": "data/palette/¸ö/¾î¼¼½Å_³²_1.pal",
@@ -65361,6 +66331,27 @@
    "source": "data.grf",
    "bytes": 1024,
    "sha256": "8fba72c1bbc861ba7c6691db0e8cc37c0e90a5216f92197a031e26c30a7f6a21"
+  },
+  {
+   "key": "data/palette/¸ö/¿ÁÅä¹öÆÐ½ºÆ®_¿©_108.pal",
+   "path": "generated\\guardian\\¿ÁÅä¹öÆÐ½ºÆ®_¿©_108.pal",
+   "source": "generated",
+   "bytes": 1024,
+   "sha256": "7e32b1d79588e150151b3e5c62bddcb48554f19c0bdd64bcb7eb9fea34f3d5d5"
+  },
+  {
+   "key": "data/palette/¸ö/¿ø´õ·¯_¿©_103.pal",
+   "path": "generated\\guardian\\¿ø´õ·¯_¿©_103.pal",
+   "source": "generated",
+   "bytes": 1024,
+   "sha256": "56a6b31c5a5d83b8cf75e092d1c05c97ee3d7750d0ecb517aa6ee761a0570a1f"
+  },
+  {
+   "key": "data/palette/¸ö/¿ø´õ·¯_¿©_120.pal",
+   "path": "generated\\guardian\\¿ø´õ·¯_¿©_120.pal",
+   "source": "generated",
+   "bytes": 1024,
+   "sha256": "ceba8e112e20e84fd7e5d3ed4f9d55cac733db1a9a81d694716c160d660d6947"
   },
   {
    "key": "data/palette/¸ö/À§Àúµå_³²_1.pal",
@@ -65473,6 +66464,20 @@
    "source": "data.grf",
    "bytes": 1024,
    "sha256": "4fdb88ce6b6bae8bc4eabf82b55431a2465a0b7e65ec72484b5b1b5cf79c1cf8"
+  },
+  {
+   "key": "data/palette/¸ö/Áý½Ã_¿©_110.pal",
+   "path": "generated\\guardian\\Áý½Ã_¿©_110.pal",
+   "source": "generated",
+   "bytes": 1024,
+   "sha256": "aac9168cd6728353708ff452ef8fc6c7a2426deb951a777a0c17ef984587be12"
+  },
+  {
+   "key": "data/palette/¸ö/Áý½Ã_¿©_125.pal",
+   "path": "generated\\guardian\\Áý½Ã_¿©_125.pal",
+   "source": "generated",
+   "bytes": 1024,
+   "sha256": "1e77c2e78fb9833a6f0834bd4ad70019a6b2d22560ca5288042f5095812d2141"
   },
   {
    "key": "data/palette/¸ö/Å©·ç_³²_1.pal",
@@ -70651,6 +71656,34 @@
    "source": "data.grf",
    "bytes": 48396,
    "sha256": "cc8c922f552d5ba80fe10b2f70439687c1712bb9ec9fdec7497c15732f925a7f"
+  },
+  {
+   "key": "data/sprite/·Îºê/c_2018_rtc_cape_tw/¿©/night_watch_¿©.act",
+   "path": "data\\sprite\\로브\\c_2018_rtc_cape_tw\\여\\night_watch_여.act",
+   "source": "data.grf",
+   "bytes": 48276,
+   "sha256": "49ec387efbbab0a1d82d781ee0e64f1dc9127e3fe73f2c56ab64e3595239c0f8"
+  },
+  {
+   "key": "data/sprite/·Îºê/c_2018_rtc_cape_tw/¿©/night_watch_¿©.spr",
+   "path": "data\\sprite\\로브\\c_2018_rtc_cape_tw\\여\\night_watch_여.spr",
+   "source": "data.grf",
+   "bytes": 9086,
+   "sha256": "091103facc366773c929ec146d9d4db7d4e665282eae1aab0facebc42975071c"
+  },
+  {
+   "key": "data/sprite/·Îºê/c_2018_rtc_cape_tw/¿©/¹«Èñ_¿©.act",
+   "path": "data\\sprite\\로브\\c_2018_rtc_cape_tw\\여\\무희_여.act",
+   "source": "data.grf",
+   "bytes": 44628,
+   "sha256": "c6ec4e8ee467d4fae1e1f98518bdde9c544a19d0296293cfac403de35f4360eb"
+  },
+  {
+   "key": "data/sprite/·Îºê/c_2018_rtc_cape_tw/¿©/¹«Èñ_¿©.spr",
+   "path": "data\\sprite\\로브\\c_2018_rtc_cape_tw\\여\\무희_여.spr",
+   "source": "data.grf",
+   "bytes": 9086,
+   "sha256": "091103facc366773c929ec146d9d4db7d4e665282eae1aab0facebc42975071c"
   },
   {
    "key": "data/sprite/·Îºê/c_20th_anniversary_wing/c_20th_anniversary_wing.spr",
@@ -76085,6 +77118,20 @@
    "sha256": "a0a50749eb7fddf3792cb466b70eb4c3e224789cd6dd6d197f75ecb0ebf72fc8"
   },
   {
+   "key": "data/sprite/·Îºê/c_bloody_wing/¿©/imperial_guard_¿©.act",
+   "path": "data\\sprite\\로브\\c_bloody_wing\\여\\imperial_guard_여.act",
+   "source": "data.grf",
+   "bytes": 48276,
+   "sha256": "9d4462622e4d46704edf82683717d05e647dce39342cdec63e26739a2812fb10"
+  },
+  {
+   "key": "data/sprite/·Îºê/c_bloody_wing/¿©/shadow_cross_¿©.act",
+   "path": "data\\sprite\\로브\\c_bloody_wing\\여\\shadow_cross_여.act",
+   "source": "data.grf",
+   "bytes": 48276,
+   "sha256": "abeb5a69bfcfc85a0be23b32b1f1e1660f952f01af723f36241b70d8a96a55ca"
+  },
+  {
    "key": "data/sprite/·Îºê/c_bloody_wing/¿©/°Ç³Ê_¿©.act",
    "path": "data\\sprite\\로브\\c_bloody_wing\\여\\건너_여.act",
    "source": "data.grf",
@@ -78227,6 +79274,20 @@
    "sha256": "8ddfdd4bf56047b5df7d94b834dddf1e080473e2ff5c8712622b75efe37b1e5b"
   },
   {
+   "key": "data/sprite/·Îºê/c_cursed_serpent/¿©/¼Ò¼­·¯_¿©.act",
+   "path": "data\\sprite\\로브\\c_cursed_serpent\\여\\소서러_여.act",
+   "source": "data.grf",
+   "bytes": 48276,
+   "sha256": "6692d6e53b5edc310443df4e8c0a2a4626099358dc6ce000c0b21320578d5719"
+  },
+  {
+   "key": "data/sprite/·Îºê/c_cursed_serpent/¿©/¼Ò¼­·¯_¿©.spr",
+   "path": "data\\sprite\\로브\\c_cursed_serpent\\여\\소서러_여.spr",
+   "source": "data.grf",
+   "bytes": 46826,
+   "sha256": "a425a95ef37a48be1087b3f505b4a23860c823827759aed43d41362f532dda8e"
+  },
+  {
    "key": "data/sprite/·Îºê/c_dark_lord_manteau/c_dark_lord_manteau.spr",
    "path": "data\\sprite\\로브\\c_dark_lord_manteau\\c_dark_lord_manteau.spr",
    "source": "data.grf",
@@ -79380,6 +80441,13 @@
    "source": "data.grf",
    "bytes": 48396,
    "sha256": "83ec61fcd2c159e85ff7a366127aca3acd9f9a4460344f2a39ba0aeb79a348b1"
+  },
+  {
+   "key": "data/sprite/·Îºê/c_divine_phoenix/¿©/cardinal_¿©.act",
+   "path": "data\\sprite\\로브\\c_divine_phoenix\\여\\cardinal_여.act",
+   "source": "data.grf",
+   "bytes": 48276,
+   "sha256": "fde05024ccf9b4fbcb1b0e0a580756fb0be8251fc0dcc38cfe1aed8d7a75a5f6"
   },
   {
    "key": "data/sprite/·Îºê/c_divine_phoenix/¿©/°Ç³Ê_¿©.act",
@@ -86627,6 +87695,13 @@
    "sha256": "1a2e3667239d7269849148094fd5325663b0cded0237638b00000a6459a63116"
   },
   {
+   "key": "data/sprite/·Îºê/c_ice_wing/¿©/windhawk_¿©.act",
+   "path": "data\\sprite\\로브\\c_ice_wing\\여\\windhawk_여.act",
+   "source": "data.grf",
+   "bytes": 48276,
+   "sha256": "45a78284188443ce0163633a471ba493fd0b179ba0efca6e9f5de8fedd615b1c"
+  },
+  {
    "key": "data/sprite/·Îºê/c_ice_wing/¿©/°Ç³Ê_¿©.act",
    "path": "data\\sprite\\로브\\c_ice_wing\\여\\건너_여.act",
    "source": "data.grf",
@@ -93865,6 +94940,13 @@
    "sha256": "5df2514052722f2b984e18545b0c9696a06718b84e8c2449a3153e6d98464ba6"
   },
   {
+   "key": "data/sprite/·Îºê/c_ninetail_tail/¿©/sky_emperor_¿©.act",
+   "path": "data\\sprite\\로브\\c_ninetail_tail\\여\\sky_emperor_여.act",
+   "source": "data.grf",
+   "bytes": 48276,
+   "sha256": "a7a934b97ad34d8c4f7bfa5b91bbca6c1587dce53889447e998a969cb4834f46"
+  },
+  {
    "key": "data/sprite/·Îºê/c_ninetail_tail/¿©/°Ç³Ê_¿©.act",
    "path": "data\\sprite\\로브\\c_ninetail_tail\\여\\건너_여.act",
    "source": "data.grf",
@@ -95641,6 +96723,13 @@
    "source": "data.grf",
    "bytes": 48396,
    "sha256": "92a4fe2d8608c52eb2e6990f0efb97b7850611d61e282c29c0bddfec3e450e5e"
+  },
+  {
+   "key": "data/sprite/·Îºê/c_pinkbutterfly_wing/¿©/Áý½Ã_¿©.act",
+   "path": "data\\sprite\\로브\\c_pinkbutterfly_wing\\여\\집시_여.act",
+   "source": "data.grf",
+   "bytes": 48276,
+   "sha256": "d1ad0e3c123bd259b6dae45e1cdc32f743df8495b6ba20839a76799f8e0e5ee5"
   },
   {
    "key": "data/sprite/·Îºê/c_pinkbutterfly_wing/¿©/ÃÊº¸ÀÚ_¿©.act",
@@ -114382,6 +115471,13 @@
    "sha256": "a2e6ddb49bb951e1735c8d254724f62eedcda6ba74a9d5cd008a8df269d7573b"
   },
   {
+   "key": "data/sprite/·Îºê/wings_of_lucifer/¿©/¼Ò¼­·¯_¿©.act",
+   "path": "data\\sprite\\로브\\wings_of_lucifer\\여\\소서러_여.act",
+   "source": "data.grf",
+   "bytes": 48276,
+   "sha256": "bf0b7acd6af18d5fa75b67f7ddee5434c34b77414384c8489ac4fdc243278e4d"
+  },
+  {
    "key": "data/sprite/·Îºê/wings_of_lucifer/¿©/½´ÆÛ³ëºñ½º_¿©.act",
    "path": "data\\sprite\\로브\\wings_of_lucifer\\여\\슈퍼노비스_여.act",
    "source": "data.grf",
@@ -114632,6 +115728,13 @@
    "source": "data.grf",
    "bytes": 48396,
    "sha256": "a28f8ad854a3a79e669cb6f439fa9418889340079546223fe63ce15bd1a84d4b"
+  },
+  {
+   "key": "data/sprite/·Îºê/wings_of_michael/¿©/°áÈ¥_¿©.act",
+   "path": "data\\sprite\\로브\\wings_of_michael\\여\\결혼_여.act",
+   "source": "data.grf",
+   "bytes": 48276,
+   "sha256": "baa6c5227fbbfed473dad9f0b5ad46cce684a733ec572c53bfa90d5d44aa291e"
   },
   {
    "key": "data/sprite/·Îºê/wings_of_michael/¿©/±Ã¼ö_¿©.act",
@@ -158874,6 +159977,34 @@
    "sha256": "f2b74bb86976eaa59858f5239ed73e2bb7e65447028d9b4ed957a3a17a9b4f46"
   },
   {
+   "key": "data/sprite/¾Ç¼¼»ç¸®/¿©/¿©_c_hn_hair_bg.act",
+   "path": "data\\sprite\\악세사리\\여\\여_c_hn_hair_bg.act",
+   "source": "data.grf",
+   "bytes": 48276,
+   "sha256": "44e7fab7adad63c144a6948a796df9cd4fb4ba276257c68d0c27f527cda4b1b7"
+  },
+  {
+   "key": "data/sprite/¾Ç¼¼»ç¸®/¿©/¿©_c_hn_hair_bg.spr",
+   "path": "data\\sprite\\악세사리\\여\\여_c_hn_hair_bg.spr",
+   "source": "data.grf",
+   "bytes": 35156,
+   "sha256": "a9a5c8bd675f85def301de087ea4f942f16e29a6a9cb5e6c92fe1b35866a85ac"
+  },
+  {
+   "key": "data/sprite/¾Ç¼¼»ç¸®/¿©/¿©_c_hn_hair_jbl.act",
+   "path": "data\\sprite\\악세사리\\여\\여_c_hn_hair_jbl.act",
+   "source": "data.grf",
+   "bytes": 48276,
+   "sha256": "44e7fab7adad63c144a6948a796df9cd4fb4ba276257c68d0c27f527cda4b1b7"
+  },
+  {
+   "key": "data/sprite/¾Ç¼¼»ç¸®/¿©/¿©_c_hn_hair_jbl.spr",
+   "path": "data\\sprite\\악세사리\\여\\여_c_hn_hair_jbl.spr",
+   "source": "data.grf",
+   "bytes": 35156,
+   "sha256": "899b6c6d62c567125e0fe90e002e17191ae47008470c696e8154b538cf67b030"
+  },
+  {
    "key": "data/sprite/¾Ç¼¼»ç¸®/¿©/¿©_c_hoplite_helmet_black.act",
    "path": "data\\sprite\\악세사리\\여\\여_c_hoplite_helmet_black.act",
    "source": "data0.grf",
@@ -160160,6 +161291,104 @@
    "source": "data0.grf",
    "bytes": 4809,
    "sha256": "9487afb8501430e2acfb2c3293efaa1434c6e7bcf7555ff10d641591bd57302f"
+  },
+  {
+   "key": "data/sprite/¾Ç¼¼»ç¸®/¿©/¿©_c_qixi_hairband.act",
+   "path": "data\\sprite\\악세사리\\여\\여_c_qixi_hairband.act",
+   "source": "data0.grf",
+   "bytes": 48276,
+   "sha256": "2b72878df0912e9c735cfc5e8397f090bbaf37c2ec78db49cea66652b18da67e"
+  },
+  {
+   "key": "data/sprite/¾Ç¼¼»ç¸®/¿©/¿©_c_qixi_hairband.spr",
+   "path": "data\\sprite\\악세사리\\여\\여_c_qixi_hairband.spr",
+   "source": "data0.grf",
+   "bytes": 3876,
+   "sha256": "32ce21b4658f32b09cf9a3a50b038378fba31467f24621d3f3c1e258fb036b3c"
+  },
+  {
+   "key": "data/sprite/¾Ç¼¼»ç¸®/¿©/¿©_c_ra_hair_cb.act",
+   "path": "data\\sprite\\악세사리\\여\\여_c_ra_hair_cb.act",
+   "source": "data.grf",
+   "bytes": 48276,
+   "sha256": "dcb4c8204b7023edc8422d314471008d25593cd730e78fad38f040909930113f"
+  },
+  {
+   "key": "data/sprite/¾Ç¼¼»ç¸®/¿©/¿©_c_ra_hair_cb.spr",
+   "path": "data\\sprite\\악세사리\\여\\여_c_ra_hair_cb.spr",
+   "source": "data.grf",
+   "bytes": 50922,
+   "sha256": "7cf0f57128b9a4b80ef09f70dad6755d4bffdb410abde93ade39225ca554f206"
+  },
+  {
+   "key": "data/sprite/¾Ç¼¼»ç¸®/¿©/¿©_c_ra_hair_jbl.act",
+   "path": "data\\sprite\\악세사리\\여\\여_c_ra_hair_jbl.act",
+   "source": "data.grf",
+   "bytes": 48276,
+   "sha256": "dcb4c8204b7023edc8422d314471008d25593cd730e78fad38f040909930113f"
+  },
+  {
+   "key": "data/sprite/¾Ç¼¼»ç¸®/¿©/¿©_c_ra_hair_jbl.spr",
+   "path": "data\\sprite\\악세사리\\여\\여_c_ra_hair_jbl.spr",
+   "source": "data.grf",
+   "bytes": 50922,
+   "sha256": "6168e94a404ca74a470b1620321fa6ce7a66d6d03ab83e2a884ccf152dc0f377"
+  },
+  {
+   "key": "data/sprite/¾Ç¼¼»ç¸®/¿©/¿©_c_ra_hair_lpp.act",
+   "path": "data\\sprite\\악세사리\\여\\여_c_ra_hair_lpp.act",
+   "source": "data.grf",
+   "bytes": 48276,
+   "sha256": "dcb4c8204b7023edc8422d314471008d25593cd730e78fad38f040909930113f"
+  },
+  {
+   "key": "data/sprite/¾Ç¼¼»ç¸®/¿©/¿©_c_ra_hair_lpp.spr",
+   "path": "data\\sprite\\악세사리\\여\\여_c_ra_hair_lpp.spr",
+   "source": "data.grf",
+   "bytes": 50922,
+   "sha256": "515dd836a76266769b969376761d25b62a6f4afdb6bca32fba990dec6d109bcd"
+  },
+  {
+   "key": "data/sprite/¾Ç¼¼»ç¸®/¿©/¿©_c_ra_hair_om.act",
+   "path": "data\\sprite\\악세사리\\여\\여_c_ra_hair_om.act",
+   "source": "data.grf",
+   "bytes": 48276,
+   "sha256": "dcb4c8204b7023edc8422d314471008d25593cd730e78fad38f040909930113f"
+  },
+  {
+   "key": "data/sprite/¾Ç¼¼»ç¸®/¿©/¿©_c_ra_hair_om.spr",
+   "path": "data\\sprite\\악세사리\\여\\여_c_ra_hair_om.spr",
+   "source": "data.grf",
+   "bytes": 50922,
+   "sha256": "d52c6f39e5295ef4be140ca29416f1d4f58cebb9e71172812af238d64d0059ae"
+  },
+  {
+   "key": "data/sprite/¾Ç¼¼»ç¸®/¿©/¿©_c_ra_hair_wh.act",
+   "path": "data\\sprite\\악세사리\\여\\여_c_ra_hair_wh.act",
+   "source": "data.grf",
+   "bytes": 48276,
+   "sha256": "dcb4c8204b7023edc8422d314471008d25593cd730e78fad38f040909930113f"
+  },
+  {
+   "key": "data/sprite/¾Ç¼¼»ç¸®/¿©/¿©_c_ra_hair_wh.spr",
+   "path": "data\\sprite\\악세사리\\여\\여_c_ra_hair_wh.spr",
+   "source": "data.grf",
+   "bytes": 50922,
+   "sha256": "e1339c627b90ff82a9afb44c9f63405238aeaf25a65a514941758a53aa5f9858"
+  },
+  {
+   "key": "data/sprite/¾Ç¼¼»ç¸®/¿©/¿©_c_ra_hair_yl.act",
+   "path": "data\\sprite\\악세사리\\여\\여_c_ra_hair_yl.act",
+   "source": "data.grf",
+   "bytes": 48276,
+   "sha256": "dcb4c8204b7023edc8422d314471008d25593cd730e78fad38f040909930113f"
+  },
+  {
+   "key": "data/sprite/¾Ç¼¼»ç¸®/¿©/¿©_c_ra_hair_yl.spr",
+   "path": "data\\sprite\\악세사리\\여\\여_c_ra_hair_yl.spr",
+   "source": "data.grf",
+   "bytes": 50922,
+   "sha256": "4815ec7284abf574d14281a77feda31c32d25865f930eacc408f1063037f39cb"
   },
   {
    "key": "data/sprite/¾Ç¼¼»ç¸®/¿©/¿©_c_rabbit_egg.act",
@@ -164866,6 +166095,20 @@
    "sha256": "c1906bf1356e2daa8dcbd5fc646ca8b08eb9b7f5508ae42d07bea470a6e5e6ff"
   },
   {
+   "key": "data/sprite/¾Ç¼¼»ç¸®/¿©/¿©_variant_devils_horn.act",
+   "path": "data\\sprite\\악세사리\\여\\여_variant_devils_horn.act",
+   "source": "data.grf",
+   "bytes": 48276,
+   "sha256": "85b6dc3cd9069cd0594056fd23db91ba06a2542d816fc99912837a3ee8a01fb1"
+  },
+  {
+   "key": "data/sprite/¾Ç¼¼»ç¸®/¿©/¿©_variant_devils_horn.spr",
+   "path": "data\\sprite\\악세사리\\여\\여_variant_devils_horn.spr",
+   "source": "data.grf",
+   "bytes": 4543,
+   "sha256": "31c7816202ceea5e6d11104225a7a7a4591519775051edca897669d702abb59f"
+  },
+  {
    "key": "data/sprite/¾Ç¼¼»ç¸®/¿©/¿©_vassalage_necklace.act",
    "path": "data\\sprite\\악세사리\\여\\여_vassalage_necklace.act",
    "source": "data0.grf",
@@ -166810,6 +168053,20 @@
    "source": "data0.grf",
    "bytes": 4572,
    "sha256": "990d8741e11211d61a54f5f4c37f4c115967257779b47f3b06ed989ea21fd778"
+  },
+  {
+   "key": "data/sprite/¾Ç¼¼»ç¸®/¿©/¿©_±êÅÐ±ÝÀå½Ä¶ì_¿©.act",
+   "path": "data\\sprite\\악세사리\\여\\깃털금장식띠_여.act",
+   "source": "data0.grf",
+   "bytes": 44628,
+   "sha256": "97e7db1aa5a81e31bd3a2b58538b7dd697e27e0bbb625fc991325fad0af8cfc9"
+  },
+  {
+   "key": "data/sprite/¾Ç¼¼»ç¸®/¿©/¿©_±êÅÐ±ÝÀå½Ä¶ì_¿©.spr",
+   "path": "data\\sprite\\악세사리\\여\\깃털금장식띠_여.spr",
+   "source": "data0.grf",
+   "bytes": 4232,
+   "sha256": "c638d5e2643f1aae5cac604973d38a421ffe0dfe83d7bbdbfaaef92e2d2c3506"
   },
   {
    "key": "data/sprite/¾Ç¼¼»ç¸®/¿©/¿©_±êÅÐ¸ðÀÚ.act",
@@ -173322,6 +174579,20 @@
    "sha256": "4c275b1dcdbde103821d7a6fa9d20cb8e9ca074942d6d74fe86348403ce29f45"
   },
   {
+   "key": "data/sprite/¾Ç¼¼»ç¸®/¿©/¿©_»çÀÚ±Ã¿Õ°ü.act",
+   "path": "data\\sprite\\악세사리\\여\\여_사자궁왕관.act",
+   "source": "data0.grf",
+   "bytes": 44628,
+   "sha256": "7ff58cfd3dc6a49f58c4ac4a7fdf99fdd55c8ff3b88b387a5ae55e8b747bb2e4"
+  },
+  {
+   "key": "data/sprite/¾Ç¼¼»ç¸®/¿©/¿©_»çÀÚ±Ã¿Õ°ü.spr",
+   "path": "data\\sprite\\악세사리\\여\\여_사자궁왕관.spr",
+   "source": "data0.grf",
+   "bytes": 3682,
+   "sha256": "b6a700660c4ab6c4438229bcfade52c4a9da866349b0bd5184fe556099c469fd"
+  },
+  {
    "key": "data/sprite/¾Ç¼¼»ç¸®/¿©/¿©_»çÀÚÅ».act",
    "path": "data\\sprite\\악세사리\\여\\여_사자탈.act",
    "source": "data0.grf",
@@ -176302,6 +177573,20 @@
    "source": "data0.grf",
    "bytes": 51052,
    "sha256": "7379f0a85cd0e75aceca42917ba8e126b4dc6e279ac8f67d0378da3b12fd80a2"
+  },
+  {
+   "key": "data/sprite/¾Ç¼¼»ç¸®/¿©/¿©_¿©Æ÷ÀÇÅõ±¸.act",
+   "path": "data\\sprite\\악세사리\\여\\여_여포의투구.act",
+   "source": "data0.grf",
+   "bytes": 48276,
+   "sha256": "29b1392002a47add0bd57174ca131cd5bd732af867acb020b84e50921c63deda"
+  },
+  {
+   "key": "data/sprite/¾Ç¼¼»ç¸®/¿©/¿©_¿©Æ÷ÀÇÅõ±¸.spr",
+   "path": "data\\sprite\\악세사리\\여\\여_여포의투구.spr",
+   "source": "data0.grf",
+   "bytes": 7719,
+   "sha256": "5bd613d710fc6231cae282e251e6617f2aaab586c80d5eb42b361dfa84487d7f"
   },
   {
    "key": "data/sprite/¾Ç¼¼»ç¸®/¿©/¿©_¿¬±Ø¼Òµµ±¸.act",
@@ -186058,6 +187343,188 @@
    "sha256": "785b2c108027a64e13bacb82e738ac7ab12dc6f1abe4750c179a06b124e85f97"
   },
   {
+   "key": "data/sprite/ÀÎ°£Á·/¸öÅë/¿©/abyss_chaser_¿©.act",
+   "path": "data\\sprite\\인간족\\몸통\\여\\abyss_chaser_여.act",
+   "source": "data0.grf",
+   "bytes": 47444,
+   "sha256": "0dc68822aef1c1c3a47e89698fb6c752db0a0593c7e4a0e66a2a79c1487ee958"
+  },
+  {
+   "key": "data/sprite/ÀÎ°£Á·/¸öÅë/¿©/abyss_chaser_¿©.spr",
+   "path": "data\\sprite\\인간족\\몸통\\여\\abyss_chaser_여.spr",
+   "source": "data0.grf",
+   "bytes": 201422,
+   "sha256": "eaeffe4af51b866ee631ae09edf1231aa81d21fecb89f84ff8dc4aa308434218"
+  },
+  {
+   "key": "data/sprite/ÀÎ°£Á·/¸öÅë/¿©/arch_mage_¿©.act",
+   "path": "data\\sprite\\인간족\\몸통\\여\\arch_mage_여.act",
+   "source": "data0.grf",
+   "bytes": 48276,
+   "sha256": "ef59b3fff43bd5a05ef1ee1320fedd949cb9f8ad934a29e2875f5ecd41387567"
+  },
+  {
+   "key": "data/sprite/ÀÎ°£Á·/¸öÅë/¿©/arch_mage_¿©.spr",
+   "path": "data\\sprite\\인간족\\몸통\\여\\arch_mage_여.spr",
+   "source": "data0.grf",
+   "bytes": 219381,
+   "sha256": "4e5fbba073b33030491c1ef8c21eecc954a94b2fb0b9a15f94f155bf8fc515e2"
+  },
+  {
+   "key": "data/sprite/ÀÎ°£Á·/¸öÅë/¿©/cardinal_¿©.act",
+   "path": "data\\sprite\\인간족\\몸통\\여\\cardinal_여.act",
+   "source": "data.grf",
+   "bytes": 48276,
+   "sha256": "a334defc84433b748d0c08b5ba0788e4d9d8af78c7b28dfb03edfceb444ce0b6"
+  },
+  {
+   "key": "data/sprite/ÀÎ°£Á·/¸öÅë/¿©/cardinal_¿©.spr",
+   "path": "data\\sprite\\인간족\\몸통\\여\\cardinal_여.spr",
+   "source": "data0.grf",
+   "bytes": 215768,
+   "sha256": "541f1bde6ea420b69bc6800e65dbc818c495a43d15f21d481530e5fd7a3ba0eb"
+  },
+  {
+   "key": "data/sprite/ÀÎ°£Á·/¸öÅë/¿©/dragon_knight_¿©.act",
+   "path": "data\\sprite\\인간족\\몸통\\여\\dragon_knight_여.act",
+   "source": "data.grf",
+   "bytes": 48276,
+   "sha256": "83de9db719821c451165b94922451d7b9954f1d4f454e0eff6ed7a492e521dc8"
+  },
+  {
+   "key": "data/sprite/ÀÎ°£Á·/¸öÅë/¿©/dragon_knight_¿©.spr",
+   "path": "data\\sprite\\인간족\\몸통\\여\\dragon_knight_여.spr",
+   "source": "data0.grf",
+   "bytes": 245048,
+   "sha256": "c2ef6854f1a430726006cccb112040026551538484d0faba446220dc68d5e5db"
+  },
+  {
+   "key": "data/sprite/ÀÎ°£Á·/¸öÅë/¿©/imperial_guard_¿©.act",
+   "path": "data\\sprite\\인간족\\몸통\\여\\imperial_guard_여.act",
+   "source": "data.grf",
+   "bytes": 48276,
+   "sha256": "c9b546eff1f2b4c2f40eac1405da4372aabe75af38a9c7fbf63d3c6e28a45049"
+  },
+  {
+   "key": "data/sprite/ÀÎ°£Á·/¸öÅë/¿©/imperial_guard_¿©.spr",
+   "path": "data\\sprite\\인간족\\몸통\\여\\imperial_guard_여.spr",
+   "source": "data.grf",
+   "bytes": 267391,
+   "sha256": "a3b8643a75aee43e249018e3eb9d2489d893638f70c64ceb443eef081af6a4d2"
+  },
+  {
+   "key": "data/sprite/ÀÎ°£Á·/¸öÅë/¿©/kagerou_¿©.act",
+   "path": "data\\sprite\\인간족\\몸통\\여\\kagerou_여.act",
+   "source": "data0.grf",
+   "bytes": 48276,
+   "sha256": "47e5e07d24f42424fc9d649bd48157891c863fc84fdb642171c811b9365af232"
+  },
+  {
+   "key": "data/sprite/ÀÎ°£Á·/¸öÅë/¿©/kagerou_¿©.spr",
+   "path": "data\\sprite\\인간족\\몸통\\여\\kagerou_여.spr",
+   "source": "data0.grf",
+   "bytes": 238816,
+   "sha256": "4dd2c27a9b2c056ff45159852293b25ab02e2805e36d767d7e9a72700861adab"
+  },
+  {
+   "key": "data/sprite/ÀÎ°£Á·/¸öÅë/¿©/meister_¿©.act",
+   "path": "data\\sprite\\인간족\\몸통\\여\\meister_여.act",
+   "source": "data.grf",
+   "bytes": 48276,
+   "sha256": "e0927206bab6a430720b3fa9868ca40dfb3b09b755de8c38d6e5951fa9f0568d"
+  },
+  {
+   "key": "data/sprite/ÀÎ°£Á·/¸öÅë/¿©/meister_¿©.spr",
+   "path": "data\\sprite\\인간족\\몸통\\여\\meister_여.spr",
+   "source": "data0.grf",
+   "bytes": 232382,
+   "sha256": "17f312c03e9a931965806a7d61a5a3d4fcd8ee808cc0eabed9fb451957797619"
+  },
+  {
+   "key": "data/sprite/ÀÎ°£Á·/¸öÅë/¿©/night_watch_¿©.act",
+   "path": "data\\sprite\\인간족\\몸통\\여\\night_watch_여.act",
+   "source": "data0.grf",
+   "bytes": 48276,
+   "sha256": "bfabd859e68b0e6085563a273c1904b7e2f87471e7f07495992e8833d68a11f3"
+  },
+  {
+   "key": "data/sprite/ÀÎ°£Á·/¸öÅë/¿©/night_watch_¿©.spr",
+   "path": "data\\sprite\\인간족\\몸통\\여\\night_watch_여.spr",
+   "source": "data0.grf",
+   "bytes": 268598,
+   "sha256": "021010c8692457d2f48d2bd5afe6e237a17cea0d2a9e8c3420c98824b47a3f97"
+  },
+  {
+   "key": "data/sprite/ÀÎ°£Á·/¸öÅë/¿©/shadow_cross_¿©.act",
+   "path": "data\\sprite\\인간족\\몸통\\여\\shadow_cross_여.act",
+   "source": "data.grf",
+   "bytes": 48276,
+   "sha256": "a0abdf22508686c9d5c9a8023762e68036b0bf3a13c207c7abf6f2f9be1d9edf"
+  },
+  {
+   "key": "data/sprite/ÀÎ°£Á·/¸öÅë/¿©/shadow_cross_¿©.spr",
+   "path": "data\\sprite\\인간족\\몸통\\여\\shadow_cross_여.spr",
+   "source": "data.grf",
+   "bytes": 239478,
+   "sha256": "f8187b0f6c994f5e619680960d5097af0c68828883530bd5c2e3abc7bd3a387a"
+  },
+  {
+   "key": "data/sprite/ÀÎ°£Á·/¸öÅë/¿©/shiranui_¿©.act",
+   "path": "data\\sprite\\인간족\\몸통\\여\\shiranui_여.act",
+   "source": "data0.grf",
+   "bytes": 48276,
+   "sha256": "f786746caf6e3a6968c3391a90603ee32dabae3411c15ee9a7c470b82f60312b"
+  },
+  {
+   "key": "data/sprite/ÀÎ°£Á·/¸öÅë/¿©/shiranui_¿©.spr",
+   "path": "data\\sprite\\인간족\\몸통\\여\\shiranui_여.spr",
+   "source": "data0.grf",
+   "bytes": 224446,
+   "sha256": "fbafde798e9d1c9866adefad0f6d7b723fe19787d99b4fd915319267e723e4a6"
+  },
+  {
+   "key": "data/sprite/ÀÎ°£Á·/¸öÅë/¿©/sky_emperor_¿©.act",
+   "path": "data\\sprite\\인간족\\몸통\\여\\sky_emperor_여.act",
+   "source": "data0.grf",
+   "bytes": 48276,
+   "sha256": "f6f2c1c1720a92497566d58f0f41385ea3dc6d8c1390a3d5d1c4a0d5cf6e00c8"
+  },
+  {
+   "key": "data/sprite/ÀÎ°£Á·/¸öÅë/¿©/sky_emperor_¿©.spr",
+   "path": "data\\sprite\\인간족\\몸통\\여\\sky_emperor_여.spr",
+   "source": "data0.grf",
+   "bytes": 210747,
+   "sha256": "d9377f6ac4dcb8d5520ee563e52e4ad387525526b6e688f48bc88ea71f25d96e"
+  },
+  {
+   "key": "data/sprite/ÀÎ°£Á·/¸öÅë/¿©/soul_ascetic_¿©.act",
+   "path": "data\\sprite\\인간족\\몸통\\여\\soul_ascetic_여.act",
+   "source": "data0.grf",
+   "bytes": 48276,
+   "sha256": "9714b0ee79b9a10a634b96d2cdb4ec300d63c761a08764536d9c69b38c678849"
+  },
+  {
+   "key": "data/sprite/ÀÎ°£Á·/¸öÅë/¿©/soul_ascetic_¿©.spr",
+   "path": "data\\sprite\\인간족\\몸통\\여\\soul_ascetic_여.spr",
+   "source": "data0.grf",
+   "bytes": 256730,
+   "sha256": "96618819613c73f2ba443341c3c981283552277c0c49ae5d3d73ec5e2b4d785f"
+  },
+  {
+   "key": "data/sprite/ÀÎ°£Á·/¸öÅë/¿©/windhawk_¿©.act",
+   "path": "data\\sprite\\인간족\\몸통\\여\\windhawk_여.act",
+   "source": "data.grf",
+   "bytes": 48276,
+   "sha256": "c31f796f906458de9e7f9ad38f49cfc3facd36b2e4fecdc8bf21d35fc548b719"
+  },
+  {
+   "key": "data/sprite/ÀÎ°£Á·/¸öÅë/¿©/windhawk_¿©.spr",
+   "path": "data\\sprite\\인간족\\몸통\\여\\windhawk_여.spr",
+   "source": "data0.grf",
+   "bytes": 204801,
+   "sha256": "ac0f9048a7e7fa752d4386d2c3265151cf74dfc57b3f6c0a2cfb5bb29e7e19b4"
+  },
+  {
    "key": "data/sprite/ÀÎ°£Á·/¸öÅë/¿©/°Ç³Ê_¿©.act",
    "path": "data\\sprite\\인간족\\몸통\\여\\건너_여.act",
    "source": "data0.grf",
@@ -186084,6 +187551,20 @@
    "source": "data0.grf",
    "bytes": 202584,
    "sha256": "9419c81538b8aeb68ea69075868146ec8c08ccd47777918a48a7eed9d0c921b1"
+  },
+  {
+   "key": "data/sprite/ÀÎ°£Á·/¸öÅë/¿©/°áÈ¥_¿©.act",
+   "path": "data\\sprite\\인간족\\몸통\\여\\결혼_여.act",
+   "source": "data0.grf",
+   "bytes": 48276,
+   "sha256": "4004bbb5426d5e9cee33fcfd881a3cbcd2b3fe7d7e75fd1b208ec669c76fe89d"
+  },
+  {
+   "key": "data/sprite/ÀÎ°£Á·/¸öÅë/¿©/°áÈ¥_¿©.spr",
+   "path": "data\\sprite\\인간족\\몸통\\여\\결혼_여.spr",
+   "source": "data0.grf",
+   "bytes": 180474,
+   "sha256": "3b3fd91911ab020657b61ce9aa160f9f2c1cfa88165ea65d861db5f3c4e88993"
   },
   {
    "key": "data/sprite/ÀÎ°£Á·/¸öÅë/¿©/±Ã¼ö_¿©.act",
@@ -186240,6 +187721,34 @@
    "sha256": "00a916e9f23a938b6d16621d43b5a6ad10016a5f254626a442ae822364f1d80d"
   },
   {
+   "key": "data/sprite/ÀÎ°£Á·/¸öÅë/¿©/¼Ò¼­·¯_¿©.act",
+   "path": "data\\sprite\\인간족\\몸통\\여\\소서러_여.act",
+   "source": "data0.grf",
+   "bytes": 48276,
+   "sha256": "687cf1b09cae6f67c7b5a072682c41b0a7b14d3f61e5fd907023c50d26879c49"
+  },
+  {
+   "key": "data/sprite/ÀÎ°£Á·/¸öÅë/¿©/¼Ò¼­·¯_¿©.spr",
+   "path": "data\\sprite\\인간족\\몸통\\여\\소서러_여.spr",
+   "source": "data0.grf",
+   "bytes": 283481,
+   "sha256": "613341ee67804dad89f7340eaee8a08e4be03cf2d534e2568f4f2440ad6564ab"
+  },
+  {
+   "key": "data/sprite/ÀÎ°£Á·/¸öÅë/¿©/½´¶ó_¿©.act",
+   "path": "data\\sprite\\인간족\\몸통\\여\\슈라_여.act",
+   "source": "data0.grf",
+   "bytes": 48276,
+   "sha256": "95935661da332c6ccfb1c2d91a3589fafcaf424420fba01ae30ac42ea3749b76"
+  },
+  {
+   "key": "data/sprite/ÀÎ°£Á·/¸öÅë/¿©/½´¶ó_¿©.spr",
+   "path": "data\\sprite\\인간족\\몸통\\여\\슈라_여.spr",
+   "source": "data0.grf",
+   "bytes": 220846,
+   "sha256": "149a2ef1af1101f7bb910a2393a7f19a7c55f2a56217c0a5eb9c983fa200141b"
+  },
+  {
    "key": "data/sprite/ÀÎ°£Á·/¸öÅë/¿©/½´ÆÛ³ëºñ½º_¿©.act",
    "path": "data\\sprite\\인간족\\몸통\\여\\슈퍼노비스_여.act",
    "source": "data0.grf",
@@ -186252,6 +187761,20 @@
    "source": "data0.grf",
    "bytes": 160365,
    "sha256": "565e33765d1c0db80efc1fab298ef6645a7a34bbbbc9de51589b3c7bbdf03038"
+  },
+  {
+   "key": "data/sprite/ÀÎ°£Á·/¸öÅë/¿©/¾ÆÅ©ºñ¼ó_¿©.act",
+   "path": "data\\sprite\\인간족\\몸통\\여\\아크비숍_여.act",
+   "source": "data.grf",
+   "bytes": 48276,
+   "sha256": "261a7a6eb4f99ec8cdf251aa1600f1ba06c1c9806c39261749ef831a5979ad9a"
+  },
+  {
+   "key": "data/sprite/ÀÎ°£Á·/¸öÅë/¿©/¾ÆÅ©ºñ¼ó_¿©.spr",
+   "path": "data\\sprite\\인간족\\몸통\\여\\아크비숍_여.spr",
+   "source": "data.grf",
+   "bytes": 201561,
+   "sha256": "0678a086cbae34c97ecbb6eae6e814bd652aa3d8948cee04d184b0889ff5f6b3"
   },
   {
    "key": "data/sprite/ÀÎ°£Á·/¸öÅë/¿©/¾î¼¼½Å_¿©.act",
@@ -186282,6 +187805,34 @@
    "sha256": "39a59cafc1ece1399be78243ad0fc5419a407649a6d786e3e0de9ec46e74cd85"
   },
   {
+   "key": "data/sprite/ÀÎ°£Á·/¸öÅë/¿©/¿ÁÅä¹öÆÐ½ºÆ®_¿©.act",
+   "path": "data\\sprite\\인간족\\몸통\\여\\옥토버패스트_여.act",
+   "source": "data0.grf",
+   "bytes": 48276,
+   "sha256": "1862a2b74ff0dcab5cb69cbfd33bfc0f2f0f8282467287b0064db8dfb92bdfe2"
+  },
+  {
+   "key": "data/sprite/ÀÎ°£Á·/¸öÅë/¿©/¿ÁÅä¹öÆÐ½ºÆ®_¿©.spr",
+   "path": "data\\sprite\\인간족\\몸통\\여\\옥토버패스트_여.spr",
+   "source": "data0.grf",
+   "bytes": 118411,
+   "sha256": "e159f6f5413293af9ee410885a87349e979f35078b3affbb4b524d651de83835"
+  },
+  {
+   "key": "data/sprite/ÀÎ°£Á·/¸öÅë/¿©/¿ø´õ·¯_¿©.act",
+   "path": "data\\sprite\\인간족\\몸통\\여\\원더러_여.act",
+   "source": "data0.grf",
+   "bytes": 48276,
+   "sha256": "f0ce4aa9701db58675b9f4bac2f9d05d5a56144fefbd1a6cbebc16a79eb44516"
+  },
+  {
+   "key": "data/sprite/ÀÎ°£Á·/¸öÅë/¿©/¿ø´õ·¯_¿©.spr",
+   "path": "data\\sprite\\인간족\\몸통\\여\\원더러_여.spr",
+   "source": "data0.grf",
+   "bytes": 237558,
+   "sha256": "b37457767a498ad4e7de31ae4344aff933ba811587b8d22c2a45d46d54aecee3"
+  },
+  {
    "key": "data/sprite/ÀÎ°£Á·/¸öÅë/¿©/À§Àúµå_¿©.act",
    "path": "data\\sprite\\인간족\\몸통\\여\\위저드_여.act",
    "source": "data0.grf",
@@ -186308,6 +187859,20 @@
    "source": "data0.grf",
    "bytes": 204616,
    "sha256": "6ac4c98058cdc91b2fed685a18fd0c2a3d0f431279d39085e96285aa9d512d61"
+  },
+  {
+   "key": "data/sprite/ÀÎ°£Á·/¸öÅë/¿©/Áý½Ã_¿©.act",
+   "path": "data\\sprite\\인간족\\몸통\\여\\집시_여.act",
+   "source": "data0.grf",
+   "bytes": 48276,
+   "sha256": "4c06fac172314472ddcdde5f072324c8cb90d9f2ef02dd1019af1048aabbc542"
+  },
+  {
+   "key": "data/sprite/ÀÎ°£Á·/¸öÅë/¿©/Áý½Ã_¿©.spr",
+   "path": "data\\sprite\\인간족\\몸통\\여\\집시_여.spr",
+   "source": "data0.grf",
+   "bytes": 224109,
+   "sha256": "5203a551e7c2c7490609b2aaf8aea7ef004ffb5fbc968a4a3c16951462fcaa82"
   },
   {
    "key": "data/sprite/ÀÎ°£Á·/¸öÅë/¿©/ÃÊº¸ÀÚ_¿©.act",
