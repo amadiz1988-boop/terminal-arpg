@@ -75,11 +75,25 @@
   "manifestRows": 241604
  },
  "selectionSha256": "6bdf604011fb4b4f9f5b0e151b8ce6c3c981c25b477a473c19c019a54f97c9d6",
+ "sounds": {
+  "fromTables": [
+   "data/wav/attack_short_sword.wav",
+   "data/wav/attack_sword.wav",
+   "data/wav/bigfoot_step2.wav",
+   "data/wav/kocot_foot1.wav",
+   "data/wav/poring_move.wav",
+   "data/wav/pupa_split.wav",
+   "data/wav/se_moc_wind_little.wav",
+   "data/wav/se_prtbird_05.wav",
+   "data/wav/se_prtthewaterofabrook.wav"
+  ],
+  "absent": []
+ },
  "runtimeDir": "public/ro/client/rbl",
- "treeSha256": "c16b5a9a105b4aacd729d706c35b45946a233913bac4f15337d2fc957baa04ea",
- "fileCount": 269,
- "objectCount": 269,
- "totalBytes": 18717564,
+ "treeSha256": "a062c4b14ba434f561e81fd317be496a8e6dda09fde79bbc6b0a373d9ade1c98",
+ "fileCount": 278,
+ "objectCount": 278,
+ "totalBytes": 19193998,
  "missing": [],
  "files": [
   {
@@ -1847,11 +1861,32 @@
    "sha256": "4cbe3ac2a13fa9e11e1faa5192e269ac18518b52edce8f128935c132ab32acec"
   },
   {
+   "key": "data/wav/attack_short_sword.wav",
+   "path": "data\\wav\\attack_short_sword.wav",
+   "source": "data0.grf",
+   "bytes": 10086,
+   "sha256": "eb3291c5052114b5dd48695f40a1706f7c61bf1af087573387837e545ddff7a9"
+  },
+  {
+   "key": "data/wav/attack_sword.wav",
+   "path": "data\\wav\\attack_sword.wav",
+   "source": "data0.grf",
+   "bytes": 10768,
+   "sha256": "ab012146c9af9e5727550a2a4521cad25fdc5e7759c6f074a01a36391adda654"
+  },
+  {
    "key": "data/wav/bigfoot_step1.wav",
    "path": "data\\wav\\bigfoot_step1.wav",
    "source": "data0.grf",
    "bytes": 16694,
    "sha256": "c36fc28a498ff2f57aeee87b5fa7b25b5f0877fe6e59e481fb2ef03b8c8c85c8"
+  },
+  {
+   "key": "data/wav/bigfoot_step2.wav",
+   "path": "data\\wav\\bigfoot_step2.wav",
+   "source": "data0.grf",
+   "bytes": 14992,
+   "sha256": "187de70029221568d2cb60158d29a53bf4ef4b3ef7b90f244c103ebf9d1cd364"
   },
   {
    "key": "data/wav/effect/ef_hit2.wav",
@@ -1880,6 +1915,13 @@
    "source": "data0.grf",
    "bytes": 17316,
    "sha256": "d77f6de2af77771ded312038aa0af4ff1ea724240ebe1db9890fdc2c599897c5"
+  },
+  {
+   "key": "data/wav/kocot_foot1.wav",
+   "path": "data\\wav\\kocot_foot1.wav",
+   "source": "data0.grf",
+   "bytes": 4854,
+   "sha256": "dadf839bd0bc1fbee36cf06664fa2771b632db183a364f340a8aa1fe5c32e9c7"
   },
   {
    "key": "data/wav/kocot_foot2.wav",
@@ -1952,6 +1994,13 @@
    "sha256": "a6885bf27a9a34655587a496ebebc95404e48f2bb6101dc6bd65c267b1235d6d"
   },
   {
+   "key": "data/wav/poring_move.wav",
+   "path": "data\\wav\\poring_move.wav",
+   "source": "data0.grf",
+   "bytes": 4734,
+   "sha256": "946521ba8603516a9cb63051ff718d6d97a9b1a94bee4233c99852a44d57f749"
+  },
+  {
    "key": "data/wav/pupa_die.wav",
    "path": "data\\wav\\pupa_die.wav",
    "source": "data0.grf",
@@ -1959,11 +2008,39 @@
    "sha256": "ee4bb991d7cf75b53f5a01c234547d4a066b34be90d3f23b40d563babadb9927"
   },
   {
+   "key": "data/wav/pupa_split.wav",
+   "path": "data\\wav\\pupa_split.wav",
+   "source": "data0.grf",
+   "bytes": 16144,
+   "sha256": "5dfccaf2f49b4e81c55af369a71d6fff4ae57327c19e7c699e600e820c36f2e0"
+  },
+  {
+   "key": "data/wav/se_moc_wind_little.wav",
+   "path": "data\\wav\\se_moc_wind_little.wav",
+   "source": "data0.grf",
+   "bytes": 87216,
+   "sha256": "6a7b5b1d87d542fd0cec9bb5a4fecee30b996331a2d703924b4a7dfd4facafe8"
+  },
+  {
    "key": "data/wav/se_prtbird_02.wav",
    "path": "data\\wav\\se_prtbird_02.wav",
    "source": "data0.grf",
    "bytes": 106408,
    "sha256": "d2f0c8f375a546b6d624e4a45e7fe5a2e68c14dee92f677cff5767e7b8b2f253"
+  },
+  {
+   "key": "data/wav/se_prtbird_05.wav",
+   "path": "data\\wav\\se_prtbird_05.wav",
+   "source": "data0.grf",
+   "bytes": 95272,
+   "sha256": "fa9c5faf82f187301b32ff561252293c73807ae64149d1828959dab6b2385d53"
+  },
+  {
+   "key": "data/wav/se_prtthewaterofabrook.wav",
+   "path": "data\\wav\\se_prtthewaterofabrook.wav",
+   "source": "data0.grf",
+   "bytes": 232368,
+   "sha256": "9371e9461f2389805c5ceadfb68457fffa10bd643355b23c122a705caf2a6094"
   }
  ]
 }

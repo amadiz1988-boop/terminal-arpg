@@ -25,6 +25,7 @@ import EffectManager from './vendor/rbl/Renderer/EffectManager.js';
 import EffectConst from './vendor/rbl/DB/Effects/EffectConst.js';
 import { createRblFeed } from './odin-rbl-feed.mjs';
 import { installRecovery } from './odin-rbl-recovery.mjs';
+import { installSoundGuard } from './odin-rbl-sound-guard.mjs';
 
 // The raw client tree (scripts/generate-odin-rbl-assets.mjs) and its scope: Legacy asks for data/... under the root (FileManager.getHTTP
 // remoteClient + path); the dashboard resolves each path through the tree's index (rbl-client-static.mjs).
@@ -55,6 +56,7 @@ function watchMapLoad(callback, loadId) {
 // contextmenu for a full-window client; the eye is a panel of the page, so the stage sizes the canvas (size below) and the page keeps its menu.
 function boot() {
   if (booted) return;
+  installSoundGuard({ prefix: `${ASSET_ROOT}data/wav/` }); // a wav the tree lacks or a browser cannot decode: asked once, no page error
   Thread.init();
   const send = Thread.send;
   Thread.send = (type, data, callback) => send(type, data, type === 'LOAD_MAP' && callback ? watchMapLoad(callback, MapRenderer._loadId) : callback);

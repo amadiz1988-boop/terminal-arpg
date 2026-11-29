@@ -44,9 +44,11 @@ export function readClientManifest(clientRoot) {
 export const clientFile = (clientRoot, row) => join(clientRoot, 'extract', 'raw', row.source.replace(/\.grf$/i, ''), ...row.safe.split('\\'));
 
 // The record: every selected name with its client row, and the tree's own digest (sorted key<TAB>sha lines), so a deploy can check the tree.
-export function buildRecord({ selection, manifest }) {
+// sounds (scripts/lib/odin-rbl-sounds.mjs): the wavs the selected ACTs and RSWs refer to; the ones the client holds join the tree, the rest are listed.
+export function buildRecord({ selection, manifest, sounds = { found: [], absent: [] } }) {
   const files = [], missing = [];
-  for (const key of [...new Set(selection.requested)].sort()) {
+  const requested = new Set(selection.requested);
+  for (const key of [...new Set([...requested, ...sounds.found])].sort()) {
     const row = manifest.rows.get(key);
     if (!row) { missing.push(key); continue; }
     files.push({ key, path: row.path, source: row.source, bytes: row.size, sha256: row.sha256 });
@@ -58,6 +60,7 @@ export function buildRecord({ selection, manifest }) {
     scope: selection.scope,
     client: { manifestSha256: manifest.sha256, manifestRows: manifest.count },
     selectionSha256: sha256(Buffer.from(JSON.stringify(selection))),
+    sounds: { fromTables: sounds.found.filter(key => !requested.has(key)), absent: sounds.absent },
     runtimeDir: RUNTIME_DIR,
     treeSha256: treeDigest(files),
     fileCount: files.length,
