@@ -28,6 +28,83 @@ import DB from './vendor/rbl/DB/DBManager.js';
 import WeaponType from './vendor/rbl/DB/Items/WeaponType.js';
 import { installRecovery } from './odin-rbl-recovery.mjs';
 import { installSoundGuard } from './odin-rbl-sound-guard.mjs';
+import HatTable from './vendor/rbl/DB/Items/HatTable.js';
+import RobeTable from './vendor/rbl/DB/Items/RobeTable.js';
+import ClassTable from './vendor/rbl/DB/Jobs/JobNameTable.js';
+import PaletteTable from './vendor/rbl/DB/Jobs/PalNameTable.js';
+
+// G8L-211 gap 20 (user 11/04 Q4, DECISIONS 11/04 18:09): the guardian follows the hero as a paperdoll at half the player's size, with walking and
+// directions, on by default (no switch in this version). In Legacy's screen it is a picture only: one more Legacy Entity that nothing sends
+// packets to, that the hero's own walk step drags after it, and that no click or hover can pick.
+//   Legacy does this for its companions in the hero's walk step: Renderer/Entity/EntityWalk.js:849 entitiesWalkProcess (called each frame from
+//   EntityRender.js:121) walks the falcon and wug entities after their owner (:918-1000, every second at most, A* walkTo first and a straight
+//   walkToNonWalkableGround when the path fails). Those two are tied to their own entity types and sprites, so the guardian, a player-sprite
+//   entity, gets the same step from here: the hero's entitiesWalkProcess is wrapped once, the follow is the wug branch's.
+//   Half size is Legacy's own Mini size: Entity xSize/ySize 5 -> 2.5 (DB/Effects/EffectTable.js:9458-9478).
+
+export const GUARDIAN_SIZE = 2.5; // half of Legacy's 5
+const RANGE = 3; // the wug follows at 4, the falcon at 2: a step behind, never on top of the hero
+const REPEAT_MS = 1000; // EntityWalk.js:918 lastWalkTick + 1000
+const SNAP = 12; // farther than this (a teleport, a slow load) it is put beside the hero at once
+
+// The client files the roster names that Legacy's tables have no row for (scripts/lib/odin-rbl-guardians.mjs): each gets a reserved id and a
+// row of the same form as its table's other rows, so the usual path rules (DB.getHatPath, getRobePath, getBodyPath, getBodyPalPath) build its path.
+export function installGuardianNames({ hat = {}, robe = {}, job = {} } = {}) {
+  for (const [id, name] of Object.entries(hat)) HatTable[id] = name;
+  for (const [id, name] of Object.entries(robe)) RobeTable[id] = name;
+  for (const [id, name] of Object.entries(job)) ClassTable[id] = PaletteTable[id] = name;
+}
+
+// The Entity fields of the lobby's guardian (index.guardians: lobby version id -> spec key -> look), or null: no choice, or a version the
+// roster has no paperdoll for (the lobby's other characters, draconia and the like): nothing is drawn for those.
+export function guardianLook(guardians, versionId) {
+  const row = guardians?.looks?.[guardians.versions?.[versionId]];
+  return row ? { sex: 0, weapon: 0, shield: 0, ...row.look } : null;
+}
+
+// No path in the eye picks it: EntityManager.intersect (the only pick, Renderer/MapRenderer.js:419) tests the mouse against boundingRect, and
+// a rectangle that is never there (NaN) holds no point; the renderer's own writes to it are dropped.
+function unpickable(entity) {
+  for (const side of ['x1', 'y1', 'x2', 'y2']) Object.defineProperty(entity.boundingRect, side, { get: () => NaN, set() {}, configurable: true });
+}
+
+// The follow step: the wug branch of EntityWalk.js:946-993.
+function follow(owner, guardian, state) {
+  const [x, y] = [Math.round(owner.position[0]), Math.round(owner.position[1])];
+  if (guardian.xSize !== GUARDIAN_SIZE) guardian.xSize = guardian.ySize = GUARDIAN_SIZE;
+  guardian.walk.speed = Math.max(owner.walk.speed - 50, 1);
+  const dist = Math.floor(owner.distance(owner, guardian));
+  if (dist > SNAP) {
+    guardian.position[0] = x; guardian.position[1] = y;
+    guardian.position[2] = owner.position[2];
+    guardian.resetRoute?.(false);
+    return;
+  }
+  if (dist < RANGE || (state.tick && state.tick + REPEAT_MS > Date.now())) return;
+  state.tick = Date.now();
+  // A path search that cannot run (the cells are not there) must not stop the frame: the same straight line as no route.
+  try { guardian.walkTo(guardian.position[0], guardian.position[1], x, y, RANGE - 1, Date.now()); } catch { guardian.walk.total = 0; }
+  // No walkable route (the hero stands where the guardian cannot reach): a straight line, so it is not stranded.
+  if (!guardian.walk.total) guardian.walkToNonWalkableGround(guardian.position[0], guardian.position[1], x, y, RANGE - 1, false, false, Date.now());
+}
+
+// Put the guardian beside `owner` (a Legacy Entity already in the map) and make the owner's walk step bring it along. Returns the guardian entity.
+export function spawnGuardian(owner, look) {
+  const guardian = new Entity();
+  guardian.set({ objecttype: Entity.TYPE_PC, GID: `${owner.GID}_GUARDIAN`, ...look, PosDir: [owner.position[0], owner.position[1], 4], // dir 4 faces the camera, as the roster previews do
+    speed: Math.max(owner.walk.speed - 50, 1), name: '', hp: -1, maxhp: -1, hideShadow: false });
+  guardian.xSize = guardian.ySize = GUARDIAN_SIZE;
+  unpickable(guardian);
+  EntityManager.add(guardian);
+  const state = { tick: 0 };
+  const step = owner.entitiesWalkProcess;
+  owner.entitiesWalkProcess = function () {
+    step.call(this);
+    follow(this, guardian, state);
+  };
+  return guardian;
+}
+
 
 // The raw client tree (scripts/generate-odin-rbl-assets.mjs) and its scope: Legacy asks for data/... under the root (FileManager.getHTTP
 // remoteClient + path); the dashboard resolves each path through the tree's index (rbl-client-static.mjs).
@@ -94,8 +171,9 @@ function boot() {
   booted = true;
 }
 
-export function createRblStage({ scope, volume = () => 1, selfLook = () => null }) {
-  let feed = null, map = null, self = null, appearance = null, failure = null;
+// guardians: index.guardians (the roster's looks and the name rows Legacy lacks); guardian(): the lobby's current guardian version id, or null.
+export function createRblStage({ scope, volume = () => 1, selfLook = () => null, guardians = null, guardian = () => null }) {
+  let feed = null, map = null, self = null, appearance = null, failure = null, follower = null;
   // Events that arrive while the map loads. The real client's server sends the units only after the map has loaded (the client's
   // NOTIFY_ACTORINIT, sent from MapRenderer.onLoad's side, Engine/MapEngine.js:626-700), so the GAT PathFinding reads is not there before it.
   let queue = null, drain = () => {};
@@ -128,6 +206,7 @@ export function createRblStage({ scope, volume = () => 1, selfLook = () => null 
   function leave() {
     if (map === null) return;
     map = null;
+    follower = null;
     queue = null;
     if (MapRenderer.loading) MapRenderer.cancelLoad();
     Renderer.stop();
@@ -138,9 +217,11 @@ export function createRblStage({ scope, volume = () => 1, selfLook = () => null 
   // leaves Legacy's map: the eye draws its own picture for it.
   function enter(frame) {
     const look = frame.self?.look ? null : selfLook();
+    const followerLook = guardianLook(guardians, guardian());
     if (!covers(scope, frame, look)) { leave(); return; }
     appearance = entryLook(frame.self.look ?? stateLook(look, frame.self.cls));
     boot();
+    if (followerLook) installGuardianNames(guardians.names);
     fit();
     const at = frame.self;
     self = at;
@@ -150,6 +231,7 @@ export function createRblStage({ scope, volume = () => 1, selfLook = () => null 
     MapRenderer.onLoad = () => {
       Session.Entity.set({ PosDir: [self.x, self.y, self.dir], GID: Session.AID });
       EntityManager.add(Session.Entity);
+      follower = followerLook ? spawnGuardian(Session.Entity, followerLook) : null;
       Camera.setTarget(Session.Entity);
       Camera.init();
       drain(); // the map is there: now the units that came while it loaded, in order
@@ -228,6 +310,6 @@ export function createRblStage({ scope, volume = () => 1, selfLook = () => null 
     },
     // The page's sound setting (SoundManager.play scales by its volume, Audio/SoundManager.js:121-127); not saved to Legacy's preferences.
     syncVolume() { SoundManager.volume = Math.max(0, Math.min(1, Number(volume()) || 0)); },
-    diagnostics: () => ({ map, booted, failure, feed: feed?.diagnostics() ?? null }),
+    diagnostics: () => ({ map, booted, failure, follower: follower?.GID ?? null, feed: feed?.diagnostics() ?? null }),
   };
 }

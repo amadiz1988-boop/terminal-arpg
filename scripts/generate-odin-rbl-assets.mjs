@@ -20,6 +20,7 @@ import { allEffectIds, buildEffectTables, loadEffectSource } from './lib/rbl-eff
 import { collectSounds } from './lib/odin-rbl-sounds.mjs';
 import { actorNames, mapNames, worldScope } from './lib/odin-rbl-closure.mjs';
 import { paperdollNames } from './lib/odin-rbl-paperdoll.mjs';
+import { generatedRow, guardianAssets } from './lib/odin-rbl-guardians.mjs';
 import { loadOwners } from './lib/private-asset-owners.mjs';
 import { INDEX_FILE, RECORD_PATH, RUNTIME_DIR, SELECTION_PATH, buildRecord, clientFile, payloadOf, readClientManifest, sha256, verifyRecord } from './lib/odin-rbl-assets.mjs';
 
@@ -98,12 +99,15 @@ export function run(mode, { clientRoot, stage = null, log = console.log } = {}) 
   const mobs = [...new Set(world.covered.flatMap(map => spawns.get(map) ?? []))].sort((a, b) => a - b);
   const actors = { mobs, jobs, ...actorNames({ mobs, jobs, manifest }) };
   const { sexes, hairs } = selection.scope;
-  const paperdoll = { found: paperdollNames({ repo, jobs, sexes, hairs, manifest }) };
+  // The follower guardians (gap 20): their client files, and their own body palettes made here (generated rows carry their bytes).
+  const guardians = guardianAssets({ repo, manifest, clientRoot });
+  for (const file of guardians.generated) manifest.rows.set(file.key, generatedRow(file));
+  const paperdoll = { found: [...new Set([...paperdollNames({ repo, jobs, sexes, hairs, manifest }), ...guardians.found, ...guardians.generated.map(file => file.key)])] };
   const skills = skillNames(manifest, clientRoot);
   // Effect sprites don't play ACT sound indices; their sounds come from the effect rows.
   const sounds = collectSounds({ names: [...new Set([...selection.requested, ...world.found, ...actors.found, ...paperdoll.found])], manifest, clientRoot });
   const scope = { ...selection.scope, maps: world.covered, jobs, mobs };
-  const record = buildRecord({ selection, manifest, sounds, world, actors, skills, paperdoll, scope, owners: loadOwners(repo) });
+  const record = buildRecord({ selection, manifest, sounds, world, actors, skills, paperdoll, guardians: { versions: guardians.versions, looks: guardians.looks, names: guardians.names, generated: guardians.generated.map(file => file.key) }, scope, owners: loadOwners(repo) });
   const problems = verifyRecord(record);
   if (problems.length) throw new Error(`record refused:\n${problems.join('\n')}`);
   const text = Buffer.from(`${JSON.stringify(record, null, 1)}\n`);
@@ -117,7 +121,8 @@ export function run(mode, { clientRoot, stage = null, log = console.log } = {}) 
       for (const file of objects) {
         const target = join(root, 'obj', `${file.sha256}.bin`);
         if (existsSync(target) && sha256(readFileSync(target)) === file.sha256) continue;
-        const bytes = readFileSync(clientFile(clientRoot, manifest.rows.get(file.key)));
+        const row = manifest.rows.get(file.key);
+        const bytes = row.bytes ?? readFileSync(clientFile(clientRoot, row));
         if (sha256(bytes) !== file.sha256) throw new Error(`client file differs from its manifest row: ${file.path}`);
         if (put(target, bytes)) wrote++;
       }
