@@ -66,6 +66,15 @@ function boot() {
   Renderer.init();
   EntityEngine();
   SkillEngine();
+  // A partial mv cannot use MOVEENTRY11: onEntitySpam also reapplies PC equipment and body.
+  const move = hooks.get(PACKET.ZC.NOTIFY_MOVE);
+  hooks.set(PACKET.ZC.NOTIFY_MOVE, pkt => {
+    if (pkt.speed !== undefined) EntityManager.get(pkt.GID)?.set({ speed: pkt.speed });
+    move(pkt);
+  });
+  // Legacy Main.js:44-54,1005. The eye does not load Main's input/UI engine.
+  hooks.set(PACKET.ZC.NOTIFY_PLAYERMOVE, pkt => Session.Entity.walkTo(
+    pkt.MoveData[0], pkt.MoveData[1], pkt.MoveData[2], pkt.MoveData[3], undefined, pkt.moveStartTime, pkt.moveEndTime || pkt.moveServerEndTime));
   // ZC_RECOVERY: Legacy registers it in MapEngine/Main.js (not vendored), so its handler is registered here beside the engines (#658).
   installRecovery({ hooks, PACKET, Damage, EffectManager, EffectConst, Session, Renderer });
   booted = true;
@@ -139,7 +148,7 @@ export function createRblStage({ scope, volume = () => 1, selfLook = () => null 
     // Closing it is the eye closing: Legacy stops and frees everything the session drew.
     open() {
       feed?.close();
-      const packets = createRblFeed({ hooks, PACKET });
+      const packets = createRblFeed({ hooks, PACKET, selfId: () => Session.AID, hasEntity: id => Boolean(EntityManager.get(id)) });
       let failed = null;
       const own = {
         // Runs inside the lane's apply step (rift-core listen): a failure here leaves Legacy's map for the session (the eye draws its own
@@ -148,7 +157,9 @@ export function createRblStage({ scope, volume = () => 1, selfLook = () => null 
           if (own !== feed || failed) return false;
           try {
             if (event === undefined) { enter(frame); return false; }
-            return map !== null && packets.feed(event);
+            if (map === null) return false;
+            Session.serverTick = event.at;
+            return packets.feed(event);
           } catch (error) {
             failed = error;
             globalThis.console?.warn?.('Odin Legacy stage failed', error);
