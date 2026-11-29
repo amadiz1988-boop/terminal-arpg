@@ -32,6 +32,7 @@ export function legacyApply(L, event, selfId) {
       L.handlers.onEntitySpam(pkt);
     }
   } else if (event.e === 'stop') L.handlers.onEntityStopMove({ AID: event.id, xPos: event.x, yPos: event.y });
+  else if (event.e === 'slide') L.handlers.onEntityJump({ AID: event.id, xPos: event.x, yPos: event.y });
 }
 export const ACT_VIEW = [8, 75]; // a walk-like action of 8 frames at 75 ms (showcase novice walk)
 export function snapshot(entity, now, calc) {

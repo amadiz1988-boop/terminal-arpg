@@ -161,6 +161,7 @@ test('feed rows: Legacy\'s parsed packet fields (PacketStructure 00018f7), and e
   assert.deepEqual(ROUTES.act({ ...act(10, 90), dmg2: 7, div: 2 }), ['NOTIFY_ACT3',
     { GID: 10, targetGID: 20, startTime: SERVER, attackMT: 400, attackedMT: 300, damage: 90, count: 2, action: 10, leftDamage: 7 }]);
   assert.deepEqual(ROUTES.use(use()), ['USE_SKILL2', { SKID: 57, srcAID: 10, targetAID: 20, level: 1, result: 1 }]);
+  assert.deepEqual(ROUTES.slide({ e: 'slide', at: 1, id: 20, x: 99, y: 103 }), ['HIGHJUMP', { AID: 20, xPos: 99, yPos: 103 }]);
   assert.deepEqual(ROUTES.rec({ e: 'rec', at: 1, kind: 5, amt: 40 }), ['RECOVERY', { varID: 5, amount: 40 }]);
   // Every sight event of the contract is either routed or pending (odin-entities fields), none both.
   const fields = readFileSync(join(repo, 'ops/ro-stack/dashboard/odin-entities.js'), 'utf8').match(/const fields = \{([\s\S]*?)\};/)[1];
@@ -233,6 +234,15 @@ try {
   const hit = (s, t, dmg, ty) => ev('act', { s, t, amo: 400, dmo: 300, dmg, dmg2: 0, div: 1, ty });
   others.fed.push(hit(41, 40, 77, 0), hit(40, 41, 88, 10), hit(40, 999, 50, 0), hit(998, 41, 60, 0), hit(41, 40, 5, 0));
   others.damage = damage.slice(mark);
+  // G8L-211 knockback: clif_blown's ZC_HIGHJUMP (0x1ff) reaches Legacy's own onEntityJump (Entity.js:455-468), which puts the entity on the cell. The
+  // registered handler is wrapped to see the call and its name, then run as it is.
+  const jumpKey = PACKET.ZC.HIGHJUMP, jumpHandler = hooks.get(jumpKey), jumped = [];
+  hooks.set(jumpKey, function (pkt) { jumped.push([jumpHandler.name, pkt.AID, pkt.xPos, pkt.yPos]); return jumpHandler(pkt); });
+  const slide = { from: Array.from(EntityManager.get(20).position.slice(0, 2)) };
+  slide.fed = [ev('slide', { id: 20, x: 99, y: 103 })];
+  slide.to = Array.from(EntityManager.get(20).position.slice(0, 2));
+  slide.jumped = jumped.slice();
+  hooks.set(jumpKey, jumpHandler);
   // Cast life cycle: the bar, the name bubble and the lock-on start with the cast, DISPEL empties them, and a bar past its time removes itself
   // (EntityCast.render, which Legacy's render loop calls: here once, with a matrix the test gives).
   const hero = Session.Entity, bubbles = [], spamBefore = spam.length;
@@ -282,7 +292,7 @@ try {
   const damageAtClose = damage.length;
   feed.close();
   ev('act', { s: 10, t: 20, amo: 400, dmo: 300, dmg: 50, dmg2: 0, div: 1, ty: 0 });
-  window.__out = { others, cast, sc, look, bubbles, open, skills, damageAtClose, after: damage.length, crit: Damage.TYPE.CRIT, diagnostics: feed.diagnostics() };
+  window.__out = { others, slide, cast, sc, look, bubbles, open, skills, damageAtClose, after: damage.length, crit: Damage.TYPE.CRIT, diagnostics: feed.diagnostics() };
 } catch (error) { window.__out = { error: String(error?.stack ?? error) }; }
 </script>`;
 
@@ -309,6 +319,13 @@ test('browser: Legacy\'s own handlers take the fed packets (hero, monster, norma
       await page.route('**/odin-rbl-feed.mjs', route => route.fulfill({ contentType: 'text/javascript',
         body: source.replace(anchor, 'skl: event => event.sk === 19 ? null : [') }));
     }
+    // Mutate just the slide route (the knockback never reaches Legacy): the same production assertion must go red.
+    if (process.env.ODIN_TEST_DROP_SLIDE === '1') {
+      const source = readFileSync(join(DASH, 'odin-rbl-feed.mjs'), 'utf8');
+      const anchor = 'slide: event => [';
+      assert.equal(source.split(anchor).length, 2, 'slide mutation anchor');
+      await page.route('**/odin-rbl-feed.mjs', route => route.fulfill({ contentType: 'text/javascript', body: source.replace(anchor, 'slide: event => null && [') }));
+    }
     await page.goto(`http://127.0.0.1:${server.address().port}/`);
     const out = await (await page.waitForFunction(() => window.__out, null, { timeout: 60000 })).jsonValue();
     assert.equal(out.error, undefined, out.error);
@@ -322,6 +339,8 @@ test('browser: Legacy\'s own handlers take the fed packets (hero, monster, norma
       'skill heal, HP and SP numbers on the hero');
     assert.ok(out.open.heal.sounds.includes('_heal_effect.wav'), 'the skill heal plays the original _heal_effect.wav');
     assert.deepEqual(out.open.heal.fx.map(f => f[1]), [10, 10], 'natural HP and SP effects on the hero');
+    assert.deepEqual(out.slide, { from: [102, 101], fed: [true], to: [99, 103], jumped: [['onEntityJump', 20, 99, 103]] },
+      'a knockback slide goes through Legacy own onEntityJump and the monster stands on the target cell');
     assert.deepEqual(out.cast.fed, [true, true, true]);
     assert.deepEqual(out.cast.started, { display: true, delay: 2000, bubbles: [out.bubbles[0]], lockon: [20], fire: true }, 'bar, bubble, lock-on on the target and the fire aura');
     assert.match(out.bubbles[0], / !!$/, 'the skill name bubble');

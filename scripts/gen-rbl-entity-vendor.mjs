@@ -44,6 +44,7 @@ export const EXCERPTS = Object.freeze([
   { src: 'Engine/MapEngine/Entity.js', lines: [[116, 123], [138, 138]], first: 'function onEntitySpam(pkt) {', flat: true, close: '\t}\n}',
     why: 'onEntitySpam: get / new Entity / set / EntityManager.add only (the warp effect, falcon and life cache are not ported)', shell: 'V3' },
   { src: 'Engine/MapEngine/Entity.js', lines: [[436, 453]], first: 'function onEntityStopMove(pkt) {' },
+  { src: 'Engine/MapEngine/Entity.js', lines: [[460, 468]], first: 'function onEntityJump(pkt) {' },
   { src: 'Engine/MapEngine/Entity.js', lines: [[695, 695], [700, 700]], flat: true, first: '\t\t\tif (dstEntity) {',
     open: 'export function attackLook(srcEntity, dstEntity) {', close: '\t\t\t}\n}', why: 'onEntityAction:695,700 (lookTo when the target is on screen)', shell: 'V3' },
   { src: 'Engine/MapEngine/Entity.js', lines: [[848, 885]], first: '\t\t\tif (pkt.leftDamage) {',
@@ -51,7 +52,7 @@ export const EXCERPTS = Object.freeze([
   { src: 'Engine/MapEngine/Entity.js', lines: [[2817, 2834]], first: '\t\tfunction impendingAttack() {',
     open: 'export function hurtAction(dstEntity, pkt) {', close: '\t\timpendingAttack();\n}', why: 'onEntityWillBeHitSub:2817-2834 (impendingAttack, run at the hurt cue)', shell: 'V3' },
 ]);
-export const EXCERPT_EXPORTS = 'export { WALK_DIST_TO_MOTION, getAnimationDelay, calcAnimation, onPlayerMove, onEntitySpam, onEntityStopMove };';
+export const EXCERPT_EXPORTS = 'export { WALK_DIST_TO_MOTION, getAnimationDelay, calcAnimation, onPlayerMove, onEntitySpam, onEntityStopMove, onEntityJump };';
 export const EXCERPT_IMPORTS = ['Altitude', 'Client', 'Date', 'Entity', 'EntityManager', 'JobId', 'Renderer', 'Session', 'entityAction'];
 
 const IMPORT = /^import (\w+) from '[^']+';$/;

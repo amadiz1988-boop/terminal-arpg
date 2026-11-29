@@ -11,6 +11,7 @@ const rows = [
   [{ ...walk, id: 20, spd: 180 }, 'NOTIFY_MOVE', { GID: 20, speed: 180, ...motion }],
   [{ ...walk, id: 20 }, 'NOTIFY_MOVE', { GID: 20, ...motion }],
   [{ e: 'stop', id: 20, x: 172, y: 371 }, 'STOPMOVE', { AID: 20, xPos: 172, yPos: 371 }],
+  [{ e: 'slide', id: 20, x: 175, y: 372 }, 'HIGHJUMP', { AID: 20, xPos: 175, yPos: 372 }],
   [{ e: 'hp', id: 20, hp: 0, mhp: 60 }, 'NOTIFY_MONSTER_HP', { AID: 20, hp: 0, maxhp: 60 }],
   [{ e: 'unit', id: 30, src: 10, x: 172, y: 371, kind: 126, range: 0, lv: 2 }, 'SKILL_ENTRY5',
     { AID: 30, creatorAID: 10, xPos: 172, yPos: 371, job: 126, range: 0, level: 2 }],

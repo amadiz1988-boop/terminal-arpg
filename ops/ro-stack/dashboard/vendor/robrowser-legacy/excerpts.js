@@ -631,6 +631,17 @@ function onEntityStopMove(pkt) {
 	}
 }
 
+// Engine/MapEngine/Entity.js:460-468 blob c7759eb55cde6ce7348a562a94dd7ddef5004d68
+function onEntityJump(pkt) {
+	const entity = EntityManager.get(pkt.AID);
+	if (entity) {
+		entity.resetRoute();
+		entity.position[0] = pkt.xPos;
+		entity.position[1] = pkt.yPos;
+		entity.position[2] = Altitude.getCellHeight(pkt.xPos, pkt.yPos);
+	}
+}
+
 // Engine/MapEngine/Entity.js:695,700 blob c7759eb55cde6ce7348a562a94dd7ddef5004d68 — onEntityAction:695,700 (lookTo when the target is on screen)
 export function attackLook(srcEntity, dstEntity) { // V3
 			if (dstEntity) {
@@ -703,4 +714,4 @@ export function hurtAction(dstEntity, pkt) { // V3
 		impendingAttack(); // V3
 } // V3
 
-export { WALK_DIST_TO_MOTION, getAnimationDelay, calcAnimation, onPlayerMove, onEntitySpam, onEntityStopMove }; // V2
+export { WALK_DIST_TO_MOTION, getAnimationDelay, calcAnimation, onPlayerMove, onEntitySpam, onEntityStopMove, onEntityJump }; // V2

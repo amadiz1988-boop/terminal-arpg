@@ -64,6 +64,9 @@ export const ROUTES = Object.freeze({
     return ['NOTIFY_MOVE', { ...pkt, ...motion }];
   },
   stop: event => ['STOPMOVE', { AID: event.id, xPos: event.x, yPos: event.y }],
+  // 0x1ff ZC_HIGHJUMP (onEntityJump, Entity.js:455-468): clif_slide, the instant relocation of a knockback / backslide (clif_blown sends it, then the
+  // 0x88 STOPMOVE above). Legacy resets the route and sets the cell; the packet has no direction, so none is made up (sight-contract: no invented field).
+  slide: event => ['HIGHJUMP', { AID: event.id, xPos: event.x, yPos: event.y }],
   hp: event => ['NOTIFY_MONSTER_HP', { AID: event.id, hp: event.hp, maxhp: event.mhp }],
   // Skill units are not actors. 0x09ca uses the server's visible unit kind, not a skill ID.
   unit: event => ['SKILL_ENTRY5', { AID: event.id, creatorAID: event.src, xPos: event.x, yPos: event.y, job: event.kind,

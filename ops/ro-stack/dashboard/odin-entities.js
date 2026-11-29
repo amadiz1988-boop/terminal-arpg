@@ -6,7 +6,7 @@ import { expandAttackAct } from './combat-timeline.mjs';
 import initWalk from './vendor/robrowser-legacy/Renderer/Entity/EntityWalk.js';
 import initAction from './vendor/robrowser-legacy/Renderer/Entity/EntityAction.js';
 import initAnimations from './vendor/robrowser-legacy/Renderer/Entity/EntityAnimations.js';
-import { EntityStatics, set, lookTo, declareFields, calcAnimation, onPlayerMove, onEntitySpam, onEntityStopMove,
+import { EntityStatics, set, lookTo, declareFields, calcAnimation, onPlayerMove, onEntitySpam, onEntityStopMove, onEntityJump,
   attackLook, attackAction, hurtAction } from './vendor/robrowser-legacy/excerpts.js';
 import { bindEntity, withStore, withServerStart, setClock, setLocalClock, clockNow, Renderer, setActView, pathStats,
   NO_SOUND, NO_FILES } from './odin-rbl-adapter.mjs';
@@ -84,7 +84,7 @@ bindEntity(OdinEntity, initAction);
 // Required final-packet fields: sight-contract §6.2. The relay remains opaque.
 const fields = {
   in: ['id', 'cls', 'x', 'y', 'dir', 'st', 'spd', 'opt', 'lv'],
-  out: ['id', 'why'], mv: ['id', 'fx', 'fy', 'tx', 'ty', 't0'], stop: ['id', 'x', 'y'],
+  out: ['id', 'why'], mv: ['id', 'fx', 'fy', 'tx', 'ty', 't0'], stop: ['id', 'x', 'y'], slide: ['id', 'x', 'y'],
   act: ['s', 't', 'amo', 'dmo', 'dmg', 'dmg2', 'div', 'ty'],
   skl: ['s', 't', 'sk', 'lv', 'amo', 'dmo', 'dmg', 'div', 'ty'],
   hp: ['id', 'hp', 'mhp'], look: ['id'], cast: ['s', 't', 'x', 'y', 'sk', 'ms', 'el'],
@@ -251,6 +251,12 @@ export function createEntityStore({ cells = null } = {}) {
     switch (event.e) {
       case 'out': vanish(entity, event); break;
       case 'mv': move(entity, event); break;
+      // 0x1ff HIGHJUMP -> MapEngine/Entity.js:455-468 onEntityJump (a knockback's slide): route reset and the cell, the action is left as it is.
+      case 'slide':
+        playAt(event.at);
+        entity.walkFrom = null;
+        legacy(onEntityJump, { AID: entity.id, xPos: event.x, yPos: event.y });
+        break;
       // 0x88 STOPMOVE -> MapEngine/Entity.js:436-454 onEntityStopMove.
       case 'stop':
         playAt(event.at);
