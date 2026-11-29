@@ -25,6 +25,42 @@
       "forbiddenUse": ["GM fixture setup", "admin bypass", "real-player economy", "public ranking", "life-social simulation"],
       "credentialKey": "fresh-e2e-credentials",
       "status": "PROVISIONED_PENDING_SERVER_COMMAND_DENIAL_AND_GAMEPLAY_ACCEPTANCE"
+    },
+    {
+      "logicalRole": "TEST_ACCEPTANCE_150123",
+      "accountId": 2000185,
+      "characterId": 150123,
+      "permissionClass": "rathena-player-group-0",
+      "testFlag": true,
+      "purpose": "production acceptance (drive-prod): is_test single-character account",
+      "allowedUse": ["正式機驗收：GM 準備等級／技能／道具"],
+      "forbiddenUse": ["real-player mutation", "real-player economy", "public ranking", "life-social simulation"],
+      "credentialKey": "acceptance-script-account",
+      "status": "NATIVE_GM_ALLOWLIST_G8L_211"
+    },
+    {
+      "logicalRole": "TEST_ACCEPTANCE_150124",
+      "accountId": 2000186,
+      "characterId": 150124,
+      "permissionClass": "rathena-player-group-0",
+      "testFlag": true,
+      "purpose": "production acceptance (drive-prod): is_test single-character account",
+      "allowedUse": ["正式機驗收：GM 準備等級／技能／道具"],
+      "forbiddenUse": ["real-player mutation", "real-player economy", "public ranking", "life-social simulation"],
+      "credentialKey": "acceptance-script-account",
+      "status": "NATIVE_GM_ALLOWLIST_G8L_211"
+    },
+    {
+      "logicalRole": "TEST_ACCEPTANCE_150160",
+      "accountId": 2000222,
+      "characterId": 150160,
+      "permissionClass": "rathena-player-group-0",
+      "testFlag": true,
+      "purpose": "production acceptance (drive-prod): is_test single-character account",
+      "allowedUse": ["正式機驗收：GM 準備等級／技能／道具"],
+      "forbiddenUse": ["real-player mutation", "real-player economy", "public ranking", "life-social simulation"],
+      "credentialKey": "acceptance-script-account",
+      "status": "NATIVE_GM_ALLOWLIST_G8L_211"
     }
   ],
   "acceptance": {
