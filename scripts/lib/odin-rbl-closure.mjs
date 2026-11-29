@@ -14,7 +14,7 @@ import JobHitSoundTable from '../../ops/ro-stack/dashboard/vendor/rbl/DB/Jobs/Jo
 
 // Where the scope comes from (11/29 work order: every map a player can go to, not a hand list). The maps are the world-map projection's rows
 // (farm rows + towns, buildPlayerWorldMapProjection; the map-cell pack records them, scripts/gen-odin-map-cells.mjs selectMaps); the monsters
-// are each map's rAthena spawns (scripts/build-world-map-teleport-source.mjs); the jobs are the ones the game has skill trees for
+// are each map's rAthena spawn ids, all of them (spawnIds; the farm list `monsters` leaves out plants, bosses and level 0, which the eye still draws; scripts/build-world-map-teleport-source.mjs); the jobs are the ones the game has skill trees for
 // (scripts/build-ro-skill-trees.mjs).
 export const WORLD_MAPS_PATH = 'public/ro/data/odin-map-cells/index.json';
 export const SPAWNS_PATH = 'ops/ro-stack/persistent-agent/world-map-teleport-source.json';
@@ -27,7 +27,7 @@ const numeric = (a, b) => a - b;
 export function worldScope(repo) {
   const read = path => JSON.parse(readFileSync(join(repo, path), 'utf8').replace(/^﻿/, ''));
   const maps = [...new Set(read(WORLD_MAPS_PATH).selection.maps)].sort(order);
-  const spawns = new Map(read(SPAWNS_PATH).maps.map(row => [row.map, [...new Set((row.monsters ?? []).map(monster => Number(monster.id)))].sort(numeric)]));
+  const spawns = new Map(read(SPAWNS_PATH).maps.map(row => [row.map, [...new Set((row.spawnIds ?? []).map(Number))].sort(numeric)]));
   const jobs = Object.keys(read(JOBS_PATH).jobs).map(Number).sort(numeric);
   return { maps, spawns, jobs };
 }
