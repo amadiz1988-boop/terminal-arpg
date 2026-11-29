@@ -535,6 +535,7 @@
     "scripts/test-g211-damage-gl-r3.mjs",
     "scripts/test-g211-deadline-checking.mjs",
     "scripts/test-g211-eye-alloc.mjs",
+    "scripts/test-g211-odin-eye-text.mjs",
     "scripts/test-g211-f098-retirement.mjs",
     "scripts/test-g211-f156-aux-position-retire-mutations.mjs",
     "scripts/test-g211-f156-aux-position-retire.mjs",
