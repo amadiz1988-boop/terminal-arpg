@@ -59,12 +59,16 @@ export const clientFile = (clientRoot, row) => join(clientRoot, 'extract', 'raw'
 // world (scripts/lib/odin-rbl-closure.mjs mapNames): the maps' ground, models and textures their own RSW/GND/RSM name; the covered maps' join the tree.
 // actors (actorNames): the spawns' and jobs' sprites and the jobs' hit sounds. scope: what the stage draws (index.scope, odin-rbl-stage covers).
 export function buildRecord({ selection, manifest, sounds = { found: [], absent: [] }, world = { maps: [], found: [], absent: [], covered: [], uncovered: {} },
-  actors = { mobs: [], jobs: [], found: [], absent: [] }, scope = selection.scope, owners = new Map() }) {
+  actors = { mobs: [], jobs: [], found: [], absent: [] }, skills = { found: [], absent: [] }, scope = selection.scope, owners = new Map() }) {
   const files = [], missing = [];
   const requested = new Set(selection.requested);
   const fromWorld = world.found.filter(key => !requested.has(key));
   const fromActors = actors.found.filter(key => !requested.has(key) && !world.found.includes(key));
-  for (const key of [...new Set([...requested, ...world.found, ...actors.found, ...sounds.found])].sort()) {
+  const base = new Set([...requested, ...world.found, ...actors.found]);
+  const fromSounds = sounds.found.filter(key => !base.has(key));
+  for (const key of fromSounds) base.add(key);
+  const fromSkills = skills.found.filter(key => !base.has(key)).sort();
+  for (const key of [...base, ...fromSkills].sort()) {
     const row = manifest.rows.get(key);
     if (!row) { missing.push(key); continue; }
     const shared = owners.get(row.sha256);
@@ -79,7 +83,8 @@ export function buildRecord({ selection, manifest, sounds = { found: [], absent:
     selectionSha256: sha256(Buffer.from(JSON.stringify(selection))),
     world: { maps: world.maps, covered: world.covered, uncovered: world.uncovered, fromClosure: fromWorld, absent: world.absent },
     actors: { mobs: actors.mobs, jobs: actors.jobs, fromTables: fromActors, absent: actors.absent },
-    sounds: { fromTables: sounds.found.filter(key => !requested.has(key) && !world.found.includes(key) && !actors.found.includes(key)), absent: sounds.absent },
+    skills: { fromTables: fromSkills, absent: skills.absent },
+    sounds: { fromTables: fromSounds, absent: sounds.absent },
     runtimeDir: RUNTIME_DIR,
     treeSha256: treeDigest(files),
     fileCount: files.length,
@@ -106,6 +111,7 @@ export function payloadOf(record) {
 export function verifyRecord(record) {
   const problems = [];
   if (record.missing.length) problems.push(`not in the client: ${record.missing.join(', ')}`);
+  if (record.skills?.absent.length) problems.push(`skill assets not in the client: ${record.skills.absent.join(', ')}`);
   const keys = record.files.map(file => file.key);
   if (keys.some((key, i) => i && keys[i - 1] >= key)) problems.push('files are not sorted and unique');
   const worldKeys = new Set(record.world?.fromClosure ?? []);

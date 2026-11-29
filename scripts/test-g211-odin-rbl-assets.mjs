@@ -44,8 +44,18 @@ void test('the committed record is what the selection and the world scope name, 
   const mobs = [...new Set(record.world.covered.flatMap(map => world.spawns.get(map) ?? []))].sort((a, b) => a - b);
   assert.deepEqual(record.scope, { ...selection.scope, maps: record.world.covered, jobs: world.jobs, mobs });
   assert.deepEqual([record.actors.jobs, record.actors.mobs], [world.jobs, mobs]);
-  assert.deepEqual(record.files.map(file => file.key), [...new Set([...selection.requested, ...record.world.fromClosure, ...record.actors.fromTables, ...record.sounds.fromTables])].sort((a, b) => (a < b ? -1 : 1)),
-    'every name Legacy asked for, the maps ground, model and texture names, the actors sprites and hit sounds, and the wavs the ACTs and RSWs refer to, once');
+  assert.deepEqual(record.files.map(file => file.key), [...new Set([...selection.requested, ...record.world.fromClosure, ...record.actors.fromTables, ...record.skills.fromTables, ...record.sounds.fromTables])].sort((a, b) => (a < b ? -1 : 1)),
+    'each traced name, map dependency, actor and skill asset, and actor/map sound, once');
+  const skillKeys = new Set(record.skills.fromTables);
+  for (const path of ['data/texture/effect/thunderstorm.str', 'data/texture/effect/thunder_center.bmp',
+    'data/sprite/npc/skel_archer_arrow.act', 'data/sprite/npc/skel_archer_arrow.spr', 'data/sprite/npc/drosera_bullet.spr',
+    'data/texture/effect/ring_yellow.tga', 'data/texture/effect/lockon128.tga', 'data/texture/effect/magic_target.tga']) {
+    assert.ok(skillKeys.has(path), path);
+  }
+  for (let frame = 1; frame <= 6; frame++) assert.ok(skillKeys.has(`data/texture/effect/\xba\xd2\xc8\xad\xbb\xec${frame}.tga`), `Fire Bolt frame ${frame}`);
+  assert.deepEqual(record.skills.absent, [], 'all native effect references found in the client');
+  assert.equal(record.files.find(file => file.key === 'data/sprite/npc/drosera_bullet.spr')?.path,
+    'data\\sprite\\몬스터\\drosera_bullet.spr', 'the Legacy projectile name resolves to the original monster sprite');
   assert.ok(record.sounds.fromTables.every(key => /^data\/wav\/[^/]+\.wav$/.test(key) && !selection.requested.includes(key)), 'table sounds are wavs the trace did not already have');
   assert.deepEqual(record.world.absent, [], 'every texture, model and water frame the covered maps name is in the client');
   assert.ok(record.world.fromClosure.some(key => key.startsWith('data/model/')) && record.world.fromClosure.some(key => key.startsWith('data/texture/')));
@@ -194,6 +204,7 @@ void test('verifyRecord refuses a record with a model no covered map refers to, 
   assert.match(variant(r => { r.files[0].key = r.files[0].key.toUpperCase(); resort(r); }), /not a Legacy key/);
   assert.match(variant(r => { r.treeSha256 = '0'.repeat(64); }), /treeSha256/);
   assert.match(variant(r => { r.missing = ['data/x.spr']; }), /not in the client/);
+  assert.match(variant(r => { r.skills.absent = ['data/sprite/npc/drosera_bullet.spr']; }), /skill assets not in the client: data\/sprite\/npc\/drosera_bullet\.spr/);
 });
 
 // The deploy manifest's runtime graph reaches Legacy through app.js -> odin-rbl-stage.mjs; a web address in a vendored file
@@ -295,7 +306,13 @@ void test('while Legacy\'s screen is active it is the one scene: the eye\'s own 
     assert.equal(canvas.parentNode, null, 'and Legacy\'s canvas is nowhere');
     eye.presentSkills({ entities: [] }, p.options.now());
     assert.equal(skills, 1);
-    active = true; p.step(); p.step(); p.step();
+    active = true;
+    eye.presentSkills({ entities: [] }, p.options.now());
+    eye.onCombatCue({ kind: 'hit' });
+    assert.equal(skills, 1, 'a skill in the first applied Legacy frame must not also enter the old FX engine');
+    assert.equal(fxCalls.onCue ?? 0, 0, 'the combat cue in that frame is also Legacy-only');
+    assert.equal(eye.effect(1, 20), 0, 'direct effects are Legacy-only before the canvas switches');
+    p.step(); p.step(); p.step();
     assert.equal(eye.legacyActive(), true);
     assert.equal(canvas.parentNode, p.log.parentNode, 'Legacy\'s canvas joins the eye\'s layers');
     assert.equal(canvas.parentNode.children.filter(c => c === canvas).length, 1, 'once');
@@ -318,7 +335,12 @@ void test('while Legacy\'s screen is active it is the one scene: the eye\'s own 
     assert.equal(sounds, 0, 'state sounds are Legacy\'s');
     eye.presentSkills({ entities: [] }, p.options.now());
     assert.equal(skills, 1, 'skills are Legacy\'s');
-    active = false; p.step();
+    active = false;
+    eye.presentSkills({ entities: [] }, p.options.now());
+    eye.onCombatCue({ kind: 'hit' });
+    assert.equal(skills, 2, 'the first fallback skill is not lost under the previous frame\'s visible Legacy canvas');
+    assert.equal(fxCalls.onCue, 1, 'the first fallback combat cue is not lost either');
+    p.step();
     assert.equal(eye.legacyActive(), false);
     assert.equal(canvas.hidden, true, 'Legacy left its map: its canvas hides');
     assert.equal(fxCanvas.hidden, false, 'and the FX layer is back');
@@ -614,7 +636,9 @@ void test('shared bytes: a row that names its owner has no sha256, the owner row
     assert.equal(owner[1].bytes, file.bytes, `${file.key} same size as its owner`);
     assert.equal(shaOf(file), owner[0]);
   }
-  assert.equal(record.treeSha256, '9364c4322031f80ed07e22297e5ec95f0baefe1339fdef2919a7327ffe61e886', 'sharing changed no byte the tree names (11/29 all maps: the tree of the whole scope)');
+  const newSkills = new Set(record.skills.fromTables);
+  assert.equal(treeDigest(record.files.filter(file => !newSkills.has(file.key))), '9364c4322031f80ed07e22297e5ec95f0baefe1339fdef2919a7327ffe61e886',
+    'adding skill assets changes no byte in the previous all-maps tree');
   const { index, objects } = payloadOf(record), parsed = JSON.parse(index);
   assert.equal(objects.length, record.objectCount, 'obj/ holds only what no other record owns');
   assert.ok(objects.every(file => file.sha256 && !file.sharedFrom));

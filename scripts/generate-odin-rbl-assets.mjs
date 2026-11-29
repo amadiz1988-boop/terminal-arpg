@@ -1,4 +1,4 @@
-// G8L-211 plan B (B2): the private raw client subset Legacy reads on the eye's first map.
+// G8L-211 plan B (B2): the private raw client subset Legacy reads for the eye's maps, actors and effects.
 // Usage: RO_CLIENT_FULL=<ro-client-full (MANIFEST.csv + extract/raw)> node scripts/generate-odin-rbl-assets.mjs --write [--stage <dir>] | --check
 // Input: every map a player can go to, its spawns and the game's jobs (worldScope: the map-cell pack's projection rows, the spawn index, the skill
 //   trees; their textures, models and sprites read from the RSW/GND/RSM and Legacy DB tables, scripts/lib/odin-rbl-closure.mjs) and the selection
@@ -12,6 +12,11 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { decodeStr } from './lib/odin-fx-codecs.mjs';
+import AttackEffectTable from '../ops/ro-stack/dashboard/vendor/rbl/DB/Monsters/AttackEffectTable.js';
+import { BOLT_KINDS } from '../ops/ro-stack/dashboard/vendor/rbl/Renderer/Effects/BoltRainSim.js';
+import { collectRequests, normalize, RECORD_PATH as FX_RECORD_PATH } from './lib/odin-fx-pack.mjs';
+import { buildEffectTables, loadEffectSource } from './lib/rbl-effect-tables.mjs';
 import { collectSounds } from './lib/odin-rbl-sounds.mjs';
 import { actorNames, mapNames, worldScope } from './lib/odin-rbl-closure.mjs';
 import { loadOwners } from './lib/private-asset-owners.mjs';
@@ -27,6 +32,50 @@ function put(file, bytes) {
   return true;
 }
 
+// Use the approved FX pack's original GRF names (not its converted PNG/JSON), plus the native-only effects.
+function skillNames(manifest, clientRoot) {
+  const { files } = JSON.parse(readFileSync(join(repo, FX_RECORD_PATH), 'utf8'));
+  const ids = [...new Set([200, 201, 202, ...Object.values(AttackEffectTable.PROJECTILE), ...Object.values(AttackEffectTable.SPAWN)])].map(String);
+  const table = buildEffectTables(loadEffectSource(), [], [], ids);
+  for (const rows of Object.values(table.effects)) for (const row of rows) {
+    // Legacy's sprite loader resolves this relative to data/sprite/이팩트/.
+    const field = row.type === 'SPR' && row.file?.startsWith('../npc/') ? 'file' : 'spriteName';
+    if (!row[field]?.startsWith('../npc/')) continue;
+    row.absoluteSpriteName = `data/sprite/${row[field].slice(3)}`;
+    delete row[field];
+  }
+  const { requests } = collectRequests(table);
+  const requested = new Set([...files.map(file => file.sourceGrfPath), ...requests.keys(),
+    ...Object.values(BOLT_KINDS).flatMap(({ frames, ring }) => [...frames, ring]).map(name => normalize(`data/texture/effect/${name}`)),
+    'data/texture/effect/ice.tga', 'data/texture/effect/lockon128.tga', 'data/texture/effect/magic_target.tga',
+    'data/sprite/이팩트/particle4.act', 'data/sprite/이팩트/particle4.spr']);
+  for (const row of manifest.rows.values()) {
+    const request = requests.get(normalize(row.path));
+    if (!request?.texturePaths.size) continue;
+    const bytes = readFileSync(clientFile(clientRoot, row));
+    for (const folder of request.texturePaths) for (const layer of decodeStr(bytes, folder).layers) {
+      for (const name of layer.texname) requested.add(normalize(name));
+    }
+  }
+  const found = [];
+  const monsterSprites = new Map();
+  for (const [key, row] of manifest.rows) {
+    const path = normalize(row.path);
+    if (requested.delete(path)) found.push(key);
+    if (path.startsWith('data/sprite/몬스터/')) monsterSprites.set(path.slice('data/sprite/몬스터/'.length), row);
+  }
+  // Legacy's table still asks for npc/; this client moved the original monster projectiles to 몬스터/.
+  for (const path of requested) {
+    if (!path.startsWith('data/sprite/npc/') || !requests.has(path)) continue;
+    const row = monsterSprites.get(path.slice('data/sprite/npc/'.length));
+    if (!row) continue;
+    manifest.rows.set(path, row);
+    found.push(path);
+    requested.delete(path);
+  }
+  return { found, absent: [...requested].sort() };
+}
+
 export function run(mode, { clientRoot, stage = null, log = console.log } = {}) {
   if (!['--write', '--check'].includes(mode)) throw new Error('usage: --write [--stage <dir>] | --check');
   if (!clientRoot) throw new Error('RO_CLIENT_FULL is required (the unpacked client with MANIFEST.csv)');
@@ -36,9 +85,11 @@ export function run(mode, { clientRoot, stage = null, log = console.log } = {}) 
   const world = { maps, ...mapNames({ maps, manifest, clientRoot }) };
   const mobs = [...new Set(world.covered.flatMap(map => spawns.get(map) ?? []))].sort((a, b) => a - b);
   const actors = { mobs, jobs, ...actorNames({ mobs, jobs, manifest }) };
+  const skills = skillNames(manifest, clientRoot);
+  // Effect sprites don't play ACT sound indices; their sounds come from the effect rows.
   const sounds = collectSounds({ names: [...new Set([...selection.requested, ...world.found, ...actors.found])], manifest, clientRoot });
   const scope = { ...selection.scope, maps: world.covered, jobs, mobs };
-  const record = buildRecord({ selection, manifest, sounds, world, actors, scope, owners: loadOwners(repo) });
+  const record = buildRecord({ selection, manifest, sounds, world, actors, skills, scope, owners: loadOwners(repo) });
   const problems = verifyRecord(record);
   if (problems.length) throw new Error(`record refused:\n${problems.join('\n')}`);
   const text = Buffer.from(`${JSON.stringify(record, null, 1)}\n`);

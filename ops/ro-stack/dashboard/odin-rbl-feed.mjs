@@ -86,9 +86,8 @@ export const ROUTES = Object.freeze({
   opt: event => ['STATE_CHANGE3', { AID: event.id, bodyState: event.body, healthState: event.health, effectState: event.effect }],
   fx: event => ['NOTIFY_EFFECT2', { AID: event.id, effectID: event.ef }],
   emo: event => ['EMOTION', { GID: event.id, type: event.emo }],
-  // ZC_USE_SKILL (onEntityUseSkill, Entity.js:1427-1507): SKID, srcAID, targetAID, and `level`, which for a heal skill is the healed value
-  // (Entity.js:1478-1481; sight-contract §6.2 use.val). result 1 is a success (:1503).
-  use: event => ['USE_SKILL', { SKID: event.sk, srcAID: event.s, targetAID: event.t, level: event.val, result: event.ok }],
+  // 0x09cb USE_SKILL2 (PACKETVER 20211103) carries the 32-bit `level`, also used for the healed amount (Entity.js:1478-1481).
+  use: event => ['USE_SKILL2', { SKID: event.sk, srcAID: event.s, targetAID: event.t, level: event.val, result: event.ok }],
   // ZC_RECOVERY (Main.js:689-717 onRecovery): varID is rAthena's type (HP 5, SP 7, StatusProperty.js:17,19), amount the recovered value.
   rec: event => ['RECOVERY', { varID: event.kind, amount: event.amt }],
   // 0xb41 ZC_USESKILL_ACK3 (onEntityCastSkill, Entity.js:1758-1955: cast bar, cast aura, skill-name bubble, lock-on): srcId, dstId (0 = none), target

@@ -22,6 +22,8 @@ const rows = [
     { AID: 10, targetID: 20, SKID: 5, level: 2, startTime: at, attackMT: 400, attackedMT: 300, damage: 30, count: 1, action: 6 }],
   [{ e: 'gnd', s: 10, sk: 89, lv: 2, x: 172, y: 371 }, 'NOTIFY_GROUNDSKILL',
     { AID: 10, SKID: 89, level: 2, xPos: 172, yPos: 371, startTime: at }],
+  [{ e: 'use', s: 10, t: 20, sk: 28, val: 70000, ok: 1 }, 'USE_SKILL2',
+    { SKID: 28, srcAID: 10, targetAID: 20, level: 70000, result: 1 }],
   [{ e: 'opt', id: 20, body: 1, health: 2, effect: 65536 }, 'STATE_CHANGE3',
     { AID: 20, bodyState: 1, healthState: 2, effectState: 65536 }],
   [{ e: 'fx', id: 20, ef: 0 }, 'NOTIFY_EFFECT2', { AID: 20, effectID: 0 }],
