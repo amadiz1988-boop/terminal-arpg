@@ -13825,12 +13825,47 @@
    "data/wav/_hit_spear.wav",
    "data/wav/_poison.wav",
    "data/wav/_silence.wav",
+   "data/wav/_snore.wav",
    "data/wav/_stone_explosion.wav",
    "data/wav/_stonecurse.wav",
    "data/wav/_stun.wav",
    "data/wav/amon_ra_die01.wav",
+   "data/wav/caramel_die.wav",
+   "data/wav/dragon_breath.wav",
+   "data/wav/dragon_h.wav",
+   "data/wav/effect/_stun.wav",
+   "data/wav/effect/ab_adoramus.wav",
+   "data/wav/effect/ab_ancilla.wav",
+   "data/wav/effect/ab_duplelight.wav",
+   "data/wav/effect/ab_judex.wav",
+   "data/wav/effect/ab_offertorium.wav",
+   "data/wav/effect/abc_abyss_dagger.wav",
+   "data/wav/effect/abc_abyss_flame.wav",
+   "data/wav/effect/abc_abyss_slayer.wav",
+   "data/wav/effect/abc_abyss_square.wav",
+   "data/wav/effect/abc_abyss_strike.wav",
+   "data/wav/effect/abc_chain_reaction_shot.wav",
+   "data/wav/effect/abc_chasing_break.wav",
+   "data/wav/effect/abc_chasing_shot.wav",
+   "data/wav/effect/abc_frenzy_shot.wav",
+   "data/wav/effect/abc_from_the_abyss.wav",
+   "data/wav/effect/abc_unlucky_rush.wav",
    "data/wav/effect/ac_concentration.wav",
    "data/wav/effect/acolyte_cure.wav",
+   "data/wav/effect/ag_all_bloom.wav",
+   "data/wav/effect/ag_climax.wav",
+   "data/wav/effect/ag_crystal_impact.wav",
+   "data/wav/effect/ag_deadly_projection.wav",
+   "data/wav/effect/ag_destructive_hurricane.wav",
+   "data/wav/effect/ag_energy_conversion.wav",
+   "data/wav/effect/ag_frozen_slash.wav",
+   "data/wav/effect/ag_mystery_illusion.wav",
+   "data/wav/effect/ag_rain_of_crystal.wav",
+   "data/wav/effect/ag_rock_down.wav",
+   "data/wav/effect/ag_storm_cannon.wav",
+   "data/wav/effect/ag_tornado_storm.wav",
+   "data/wav/effect/ag_violent_quake.wav",
+   "data/wav/effect/all_full_throttle.wav",
    "data/wav/effect/assasin_cloaking.wav",
    "data/wav/effect/assasin_poisonreact.wav",
    "data/wav/effect/assasin_venomsplasher.wav",
@@ -13843,10 +13878,58 @@
    "data/wav/effect/black_overthrust.wav",
    "data/wav/effect/black_weapon_perfection.wav",
    "data/wav/effect/black_weapon_repair_a.wav",
+   "data/wav/effect/bloodylust.wav",
+   "data/wav/effect/bo_acidified_zone_fire.wav",
+   "data/wav/effect/bo_acidified_zone_ground.wav",
+   "data/wav/effect/bo_acidified_zone_water.wav",
+   "data/wav/effect/bo_acidified_zone_wind.wav",
+   "data/wav/effect/bo_advance_protection.wav",
+   "data/wav/effect/bo_explosive_powder.wav",
+   "data/wav/effect/bo_mayhemic_thorns.wav",
+   "data/wav/effect/bo_mystery_powder.wav",
+   "data/wav/effect/bo_researchreport.wav",
+   "data/wav/effect/bo_wooden_attack.wav",
+   "data/wav/effect/bodypaint.wav",
+   "data/wav/effect/bs_refinefailed.wav",
+   "data/wav/effect/bs_refinesuccess.wav",
+   "data/wav/effect/cd_arbitrium.wav",
+   "data/wav/effect/cd_argutus_vita.wav",
+   "data/wav/effect/cd_benedictum.wav",
+   "data/wav/effect/cd_competentia.wav",
+   "data/wav/effect/cd_dilectio_heal.wav",
+   "data/wav/effect/cd_divinus_flos.wav",
+   "data/wav/effect/cd_effligo.wav",
+   "data/wav/effect/cd_framen.wav",
+   "data/wav/effect/cd_mediale_votum.wav",
+   "data/wav/effect/cd_petitio.wav",
+   "data/wav/effect/cd_pneumaticus_procella.wav",
+   "data/wav/effect/cd_presens_acies.wav",
+   "data/wav/effect/cd_religio.wav",
+   "data/wav/effect/chaospanic.wav",
    "data/wav/effect/cru_grand cross.wav",
    "data/wav/effect/cru_holy cross.wav",
    "data/wav/effect/cru_shield boomerang.wav",
+   "data/wav/effect/dimension.wav",
+   "data/wav/effect/dk_chargingpierce1.wav",
+   "data/wav/effect/dk_chargingpierce2.wav",
+   "data/wav/effect/dk_dragonic_aura1.wav",
+   "data/wav/effect/dk_dragonic_breath.wav",
+   "data/wav/effect/dk_dragonic_pierce.wav",
+   "data/wav/effect/dk_hackandslasher.wav",
+   "data/wav/effect/dk_madness_crusher.wav",
+   "data/wav/effect/dk_servant_w_demol.wav",
+   "data/wav/effect/dk_servant_w_phantom.wav",
+   "data/wav/effect/dk_servant_w_sign.wav",
+   "data/wav/effect/dk_servantweapon.wav",
+   "data/wav/effect/dk_stormslash1.wav",
+   "data/wav/effect/dk_vigor.wav",
    "data/wav/effect/dragonfear.wav",
+   "data/wav/effect/drop_blue.wav",
+   "data/wav/effect/drop_green.wav",
+   "data/wav/effect/drop_pink.wav",
+   "data/wav/effect/drop_purple.wav",
+   "data/wav/effect/drop_red.wav",
+   "data/wav/effect/drop_yellow.wav",
    "data/wav/effect/earth_quake.wav",
    "data/wav/effect/ef_angelus.wav",
    "data/wav/effect/ef_aqua.wav",
@@ -13866,15 +13949,21 @@
    "data/wav/effect/ef_firewall.wav",
    "data/wav/effect/ef_frostdiver.wav",
    "data/wav/effect/ef_frostdiver2.wav",
+   "data/wav/effect/ef_glasswall.wav",
+   "data/wav/effect/ef_hit3.wav",
    "data/wav/effect/ef_hit4.wav",
+   "data/wav/effect/ef_hit5.wav",
    "data/wav/effect/ef_hit6.wav",
    "data/wav/effect/ef_icearrow1.wav",
    "data/wav/effect/ef_icearrow2.wav",
    "data/wav/effect/ef_icearrow3.wav",
+   "data/wav/effect/ef_incagidex.wav",
    "data/wav/effect/ef_incagility.wav",
    "data/wav/effect/ef_magnumbreak.wav",
+   "data/wav/effect/ef_napalmbeat.wav",
    "data/wav/effect/ef_poisonattack.wav",
    "data/wav/effect/ef_portal.wav",
+   "data/wav/effect/ef_readyportal.wav",
    "data/wav/effect/ef_ruwach.wav",
    "data/wav/effect/ef_sight.wav",
    "data/wav/effect/ef_signum.wav",
@@ -13883,6 +13972,22 @@
    "data/wav/effect/ef_stonecurse.wav",
    "data/wav/effect/ef_teleportation.wav",
    "data/wav/effect/ef_thunderstorm.wav",
+   "data/wav/effect/em_activity_burn.wav",
+   "data/wav/effect/em_conflagration.wav",
+   "data/wav/effect/em_diamond_storm.wav",
+   "data/wav/effect/em_increasing_activity.wav",
+   "data/wav/effect/em_lightning_land.wav",
+   "data/wav/effect/em_psychic_stream.wav",
+   "data/wav/effect/em_spell_enchanting.wav",
+   "data/wav/effect/em_terra_drive.wav",
+   "data/wav/effect/em_venom_swamp.wav",
+   "data/wav/effect/fast.wav",
+   "data/wav/effect/gn_illusiondoping.wav",
+   "data/wav/effect/h_moonlight_1.wav",
+   "data/wav/effect/h_moonlight_2.wav",
+   "data/wav/effect/h_moonlight_3.wav",
+   "data/wav/effect/hallucinationwalk.wav",
+   "data/wav/effect/hun_anklesnare.wav",
    "data/wav/effect/hunter_blastmine.wav",
    "data/wav/effect/hunter_blitzbeat.wav",
    "data/wav/effect/hunter_claymoretrap.wav",
@@ -13894,18 +13999,102 @@
    "data/wav/effect/hunter_shockwavetrap.wav",
    "data/wav/effect/hunter_skidtrap.wav",
    "data/wav/effect/hunter_springtrap.wav",
+   "data/wav/effect/hyper_novice/hn_breakinglimit.wav",
+   "data/wav/effect/hyper_novice/hn_double_bowlingbash.wav",
+   "data/wav/effect/hyper_novice/hn_ground_gravitation.wav",
+   "data/wav/effect/hyper_novice/hn_jack_frost_nova.wav",
+   "data/wav/effect/hyper_novice/hn_mega_sonic_blow.wav",
+   "data/wav/effect/hyper_novice/hn_meteor_storm_buster.wav",
+   "data/wav/effect/hyper_novice/hn_napalm_vulcan_strike.wav",
+   "data/wav/effect/hyper_novice/hn_overcoming_crisis.wav",
+   "data/wav/effect/hyper_novice/hn_rulebreak.wav",
+   "data/wav/effect/hyper_novice/hn_shield_chain_rush.wav",
+   "data/wav/effect/hyper_novice/hn_spiral_pierce_max.wav",
+   "data/wav/effect/ig_grand_judgement.wav",
+   "data/wav/effect/ig_guard_stance.wav",
+   "data/wav/effect/ig_guardian_shield.wav",
+   "data/wav/effect/ig_imperial_cross.wav",
+   "data/wav/effect/ig_imperial_pressure.wav",
+   "data/wav/effect/ig_judgement_cross.wav",
+   "data/wav/effect/ig_overslash.wav",
+   "data/wav/effect/ig_rebound_shield.wav",
+   "data/wav/effect/ig_shield_shooting.wav",
+   "data/wav/effect/ig_ultimate_sacrifice.wav",
+   "data/wav/effect/iq_blazing_flame_blast.wav",
+   "data/wav/effect/iq_exposion_blaster.wav",
+   "data/wav/effect/iq_first_brand.wav",
+   "data/wav/effect/iq_first_faith_power.wav",
+   "data/wav/effect/iq_judge.wav",
+   "data/wav/effect/iq_massive_f_blaster.wav",
+   "data/wav/effect/iq_oleum_sanctum.wav",
+   "data/wav/effect/iq_second_faith.wav",
+   "data/wav/effect/iq_second_flame.wav",
+   "data/wav/effect/iq_second_judgement.wav",
+   "data/wav/effect/iq_third_consecration.wav",
+   "data/wav/effect/iq_third_exor_flame.wav",
+   "data/wav/effect/iq_third_flame_bomb.wav",
+   "data/wav/effect/iq_third_punish.wav",
+   "data/wav/effect/itempokjuk.wav",
    "data/wav/effect/knight_autocounter.wav",
    "data/wav/effect/knight_brandish_spear.wav",
    "data/wav/effect/knight_spear_boomerang.wav",
    "data/wav/effect/knight_twohandquicken.wav",
    "data/wav/effect/kyrie_guard.wav",
+   "data/wav/effect/laziness.wav",
+   "data/wav/effect/lg_banding.wav",
+   "data/wav/effect/lg_banishingpoint.wav",
+   "data/wav/effect/lg_cannonspear.wav",
+   "data/wav/effect/lg_earthdrive.wav",
+   "data/wav/effect/lg_hesperuslit.wav",
+   "data/wav/effect/lg_inspiration.wav",
+   "data/wav/effect/lg_kings_grace.wav",
+   "data/wav/effect/lg_moonslasher.wav",
+   "data/wav/effect/lg_overbrand.wav",
+   "data/wav/effect/lg_piety.wav",
+   "data/wav/effect/lg_pinpointattack.wav",
+   "data/wav/effect/lg_prestige.wav",
+   "data/wav/effect/lg_rageburst.wav",
+   "data/wav/effect/lg_rayofgenesis.wav",
+   "data/wav/effect/lg_reflectdamage.wav",
+   "data/wav/effect/lg_shieldpress.wav",
+   "data/wav/effect/lg_shieldspell.wav",
+   "data/wav/effect/lg_trample.wav",
+   "data/wav/effect/maelstrom.wav",
    "data/wav/effect/magician_thunderstorm.wav",
+   "data/wav/effect/manhole.wav",
+   "data/wav/effect/mapae.wav",
+   "data/wav/effect/metalic.wav",
    "data/wav/effect/mon_±Ý°­ºÒ±«.wav",
    "data/wav/effect/mon_¾Æ¼ö¶ó ÆÐÈ²±Ç.wav",
    "data/wav/effect/mon_¿¬È¯.wav",
    "data/wav/effect/mon_Ä§Åõ°æ.wav",
    "data/wav/effect/mon_ÅºÁö½ÅÅë.wav",
    "data/wav/effect/mon_Æø±â.wav",
+   "data/wav/effect/mt_a_machine.wav",
+   "data/wav/effect/mt_axe_stomp.wav",
+   "data/wav/effect/mt_d_machine.wav",
+   "data/wav/effect/mt_energy_cannonade.wav",
+   "data/wav/effect/mt_mighty_smash.wav",
+   "data/wav/effect/mt_powerful_swing.wav",
+   "data/wav/effect/mt_rush_quake.wav",
+   "data/wav/effect/mt_rush_strike.wav",
+   "data/wav/effect/mt_spark_blaster.wav",
+   "data/wav/effect/mt_summon_abr_battle_warior.wav",
+   "data/wav/effect/mt_summon_abr_dual_cannon.wav",
+   "data/wav/effect/mt_summon_abr_infinity.wav",
+   "data/wav/effect/mt_triple_laser.wav",
+   "data/wav/effect/nc_magma_eruption.wav",
+   "data/wav/effect/night_watch/nw_auto_firing_launcher.wav",
+   "data/wav/effect/night_watch/nw_basic_grenade.wav",
+   "data/wav/effect/night_watch/nw_hidden_card.wav",
+   "data/wav/effect/night_watch/nw_intensive_aim.wav",
+   "data/wav/effect/night_watch/nw_magazine_for_one.wav",
+   "data/wav/effect/night_watch/nw_midnight_fallen.wav",
+   "data/wav/effect/night_watch/nw_only_one_bullet.wav",
+   "data/wav/effect/night_watch/nw_spiral_shooting.wav",
+   "data/wav/effect/night_watch/nw_wild_fire.wav",
+   "data/wav/effect/p_failed.wav",
+   "data/wav/effect/p_success.wav",
    "data/wav/effect/priest_aspersio.wav",
    "data/wav/effect/priest_benedictio.wav",
    "data/wav/effect/priest_gloria.wav",
@@ -13920,17 +14109,144 @@
    "data/wav/effect/priest_sanctuary.wav",
    "data/wav/effect/priest_slowpoison.wav",
    "data/wav/effect/priest_suffragium.wav",
+   "data/wav/effect/rainstorm.wav",
+   "data/wav/effect/reproduce.wav",
+   "data/wav/effect/reverberation.wav",
+   "data/wav/effect/rl_c_marker.wav",
+   "data/wav/effect/rl_d_tail.wav",
+   "data/wav/effect/rl_fire_rain.wav",
+   "data/wav/effect/rl_h_mine.wav",
+   "data/wav/effect/rl_hammer_of_god.wav",
+   "data/wav/effect/rl_s_storm.wav",
+   "data/wav/effect/rl_slugshot.wav",
    "data/wav/effect/rog_back stap.wav",
    "data/wav/effect/rog_intimidate.wav",
    "data/wav/effect/rog_steal coin.wav",
    "data/wav/effect/sage_magic rod.wav",
    "data/wav/effect/sage_spell breake.wav",
+   "data/wav/effect/shc_cross_slash.wav",
+   "data/wav/effect/shc_dancing_knife.wav",
+   "data/wav/effect/shc_eternal_slash.wav",
+   "data/wav/effect/shc_fatal_shadow_crow.wav",
+   "data/wav/effect/shc_impact_crater.wav",
+   "data/wav/effect/shc_potent_venom.wav",
+   "data/wav/effect/shc_savage_impact.wav",
+   "data/wav/effect/shc_shadow_exceed.wav",
+   "data/wav/effect/shc_shadow_stab.wav",
+   "data/wav/effect/shinkiro_shiranui/ss_akumukesu.wav",
+   "data/wav/effect/shinkiro_shiranui/ss_ankokuryuuakumu.wav",
+   "data/wav/effect/shinkiro_shiranui/ss_antenpou.wav",
+   "data/wav/effect/shinkiro_shiranui/ss_four_charm.wav",
+   "data/wav/effect/shinkiro_shiranui/ss_fuumakouchiku.wav",
+   "data/wav/effect/shinkiro_shiranui/ss_fuumashouaku.wav",
+   "data/wav/effect/shinkiro_shiranui/ss_hitouakumu.wav",
+   "data/wav/effect/shinkiro_shiranui/ss_kagegari.wav",
+   "data/wav/effect/shinkiro_shiranui/ss_kagegissen.wav",
+   "data/wav/effect/shinkiro_shiranui/ss_kinryuuhou.wav",
+   "data/wav/effect/shinkiro_shiranui/ss_kunaikussetsu.wav",
+   "data/wav/effect/shinkiro_shiranui/ss_kunaiwaikyoku.wav",
+   "data/wav/effect/shinkiro_shiranui/ss_raidenpou.wav",
+   "data/wav/effect/shinkiro_shiranui/ss_reiketsuhou.wav",
+   "data/wav/effect/shinkiro_shiranui/ss_sekienhou.wav",
+   "data/wav/effect/shinkiro_shiranui/ss_shimiru.wav",
+   "data/wav/effect/shinkiro_shiranui/ss_tokedasu.wav",
+   "data/wav/effect/sky_emperor/ske_all_in_the_sky.wav",
+   "data/wav/effect/sky_emperor/ske_dawn_break.wav",
+   "data/wav/effect/sky_emperor/ske_enchanting_sky.wav",
+   "data/wav/effect/sky_emperor/ske_midnight_kick.wav",
+   "data/wav/effect/sky_emperor/ske_noon_blast.wav",
+   "data/wav/effect/sky_emperor/ske_sky_moon.wav",
+   "data/wav/effect/sky_emperor/ske_sky_sun.wav",
+   "data/wav/effect/sky_emperor/ske_star_burst.wav",
+   "data/wav/effect/sky_emperor/ske_star_cannon.wav",
+   "data/wav/effect/sky_emperor/ske_star_light_kick.wav",
+   "data/wav/effect/sky_emperor/ske_sunset_blast.wav",
+   "data/wav/effect/so_elemental_shield.wav",
+   "data/wav/effect/soul_ascetic/soa_soul_gathering.wav",
+   "data/wav/effect/soul_ascetic/soa_soul_of_heaven_and_earth.wav",
+   "data/wav/effect/soul_ascetic/soa_talisman_of_black_tortoise.wav",
+   "data/wav/effect/soul_ascetic/soa_talisman_of_blue_dragon.wav",
+   "data/wav/effect/soul_ascetic/soa_talisman_of_four_bearing_god.wav",
+   "data/wav/effect/soul_ascetic/soa_talisman_of_protection.wav",
+   "data/wav/effect/soul_ascetic/soa_talisman_of_red_phoenix.wav",
+   "data/wav/effect/soul_ascetic/soa_talisman_of_soul_stealing.wav",
+   "data/wav/effect/soul_ascetic/soa_talisman_of_warrior.wav",
+   "data/wav/effect/soul_ascetic/soa_talisman_of_white_tiger.wav",
+   "data/wav/effect/spirit_handler/sh_blessing_of_mystical_creatures.wav",
+   "data/wav/effect/spirit_handler/sh_chul_ho_battering.wav",
+   "data/wav/effect/spirit_handler/sh_chul_ho_sonic_claw.wav",
+   "data/wav/effect/spirit_handler/sh_colors_of_hyun_rok.wav",
+   "data/wav/effect/spirit_handler/sh_hogogong_strike.wav",
+   "data/wav/effect/spirit_handler/sh_howling_of_chul_ho.wav",
+   "data/wav/effect/spirit_handler/sh_hyun_rok_cannon.wav",
+   "data/wav/effect/spirit_handler/sh_hyun_rok_spirit_power.wav",
+   "data/wav/effect/spirit_handler/sh_hyun_roks_breeze.wav",
+   "data/wav/effect/spirit_handler/sh_ki_sul_rampage.wav",
+   "data/wav/effect/spirit_handler/sh_ki_sul_water_spraying.wav",
+   "data/wav/effect/spirit_handler/sh_marine_festival_of_ki_sul.wav",
+   "data/wav/effect/spirit_handler/sh_sandy_festival_of_ki_sul.wav",
+   "data/wav/effect/spirit_handler/sh_temporary_communion.wav",
+   "data/wav/effect/sr_crescentelbow.wav",
+   "data/wav/effect/sr_cursedcircle.wav",
+   "data/wav/effect/sr_dragoncombo.wav",
+   "data/wav/effect/sr_earthshaker.wav",
+   "data/wav/effect/sr_fallenempire.wav",
+   "data/wav/effect/sr_flashcombo.wav",
+   "data/wav/effect/sr_gateofhell.wav",
+   "data/wav/effect/sr_howlingoflion.wav",
+   "data/wav/effect/sr_knucklearrow.wav",
+   "data/wav/effect/sr_lightningwalk.wav",
+   "data/wav/effect/sr_powervelocity.wav",
+   "data/wav/effect/sr_raisingdragon.wav",
+   "data/wav/effect/sr_rampageblaster.wav",
+   "data/wav/effect/sr_rideinlightning.wav",
+   "data/wav/effect/sr_skynetblow.wav",
+   "data/wav/effect/sr_tigercannon.wav",
+   "data/wav/effect/sr_windmill.wav",
    "data/wav/effect/st_mvp.wav",
+   "data/wav/effect/su_chattering.wav",
+   "data/wav/effect/su_grooming.wav",
+   "data/wav/effect/su_hiss.wav",
+   "data/wav/effect/su_nyanggrass.wav",
+   "data/wav/effect/su_pickypeck.wav",
+   "data/wav/effect/su_powerofflock.wav",
+   "data/wav/effect/su_scaroftarou.wav",
+   "data/wav/effect/su_scratch.wav",
+   "data/wav/effect/su_svg_spirit.wav",
+   "data/wav/effect/su_tunabelly.wav",
    "data/wav/effect/swordman_provoke.wav",
+   "data/wav/effect/s»çÀÌÅ±¿þÀÌºê.wav",
+   "data/wav/effect/s¿ö¸Ó.wav",
    "data/wav/effect/t_³¯¶óÂ÷±â.wav",
+   "data/wav/effect/t_¹Ù¶÷¹æÃâ.wav",
    "data/wav/effect/t_º®Æ¨±è.wav",
+   "data/wav/effect/t_º¸Á¶¸¶¹ý.wav",
+   "data/wav/effect/t_¿¡³ÊÁö¹æÃâ.wav",
+   "data/wav/effect/t_¿µÈ¥.wav",
    "data/wav/effect/t_È¸ÇÇ2.wav",
    "data/wav/effect/t_È¿°úÀ½1.wav",
+   "data/wav/effect/thief_invenom.wav",
+   "data/wav/effect/tr_ain_rhapsody.wav",
+   "data/wav/effect/tr_gef_nocturn.wav",
+   "data/wav/effect/tr_jawaii_serenade.wav",
+   "data/wav/effect/tr_kvasir_sonata.wav",
+   "data/wav/effect/tr_metalic_fury.wav",
+   "data/wav/effect/tr_musical_interlude.wav",
+   "data/wav/effect/tr_mystic_symphony.wav",
+   "data/wav/effect/tr_nipelheim_requiem.wav",
+   "data/wav/effect/tr_pron_march.wav",
+   "data/wav/effect/tr_rhythmshooting.wav",
+   "data/wav/effect/tr_roki_capriccio.wav",
+   "data/wav/effect/vallentine.wav",
+   "data/wav/effect/wedding.wav",
+   "data/wav/effect/wewish.wav",
+   "data/wav/effect/wh_calamitygale.wav",
+   "data/wav/effect/wh_crescive_bolt.wav",
+   "data/wav/effect/wh_galestorm.wav",
+   "data/wav/effect/wh_hawkboomerang.wav",
+   "data/wav/effect/wh_hawkrush.wav",
+   "data/wav/effect/wh_wild_walk.wav",
+   "data/wav/effect/wh_wind_sign.wav",
    "data/wav/effect/wideb.wav",
    "data/wav/effect/wizard_earthspike.wav",
    "data/wav/effect/wizard_fire_ivy.wav",
@@ -13943,11 +14259,20 @@
    "data/wav/effect/wizard_stormgust.wav",
    "data/wav/effect/wizard_waterball_chulung.wav",
    "data/wav/effect/wl_jackfrost.wav",
+   "data/wav/effect/wl_recognizedspell.wav",
+   "data/wav/effect/wl_siennaexecrate.wav",
+   "data/wav/effect/wl_stasis.wav",
+   "data/wav/effect/wl_telekinesis_intense.wav",
    "data/wav/effect/wl_tetravortex.wav",
+   "data/wav/effect/wl_whiteimprison.wav",
+   "data/wav/effect/wm_frigg_song.wav",
+   "data/wav/effect/°¡½ºÆç.wav",
    "data/wav/effect/°í¼º¹æ°¡.wav",
+   "data/wav/effect/±×·¹ÀÌÆ®¿¡ÄÚ.wav",
    "data/wav/effect/±×¸²ÀÚº£±â.wav",
    "data/wav/effect/±â°øÆ÷.wav",
    "data/wav/effect/±è¼­¹æµ·.wav",
+   "data/wav/effect/³ª¶ôÀÇ³ë·¡.wav",
    "data/wav/effect/³ª¸¦ÀØÁö¸»¾Æ¿ä.wav",
    "data/wav/effect/´Ïº§·î°ÕÀÇ ¹ÝÁö.wav",
    "data/wav/effect/´ÑÀÚ_´øÁö±â.wav",
@@ -13957,20 +14282,44 @@
    "data/wav/effect/µ¥½ºÆä¶óµµ.wav",
    "data/wav/effect/µð½º¾Ï.wav",
    "data/wav/effect/·¡ÇÇµå»þ¿ö.wav",
+   "data/wav/effect/·¹¶óµåÀÇÀÌ½½.wav",
    "data/wav/effect/·ÎÅ°.wav",
+   "data/wav/effect/¸¶³ªÀÇ³ë·¡.wav",
+   "data/wav/effect/¸¶¹ý·Â ÁõÆø.wav",
    "data/wav/effect/¸ÅÁöÄÃºí¸´.wav",
+   "data/wav/effect/¸ÅÁ÷ Å©·¡½¬.wav",
+   "data/wav/effect/¸ÍÈ£°æÆÄ»ê.wav",
+   "data/wav/effect/¸Þ¾Æ¸®ÀÇ³ë·¡.wav",
    "data/wav/effect/¸ÞÅ×¿À ¾î½äÆ®.wav",
+   "data/wav/effect/¸á·Îµð¿Àºê½ÌÅ©.wav",
+   "data/wav/effect/¹ö¼­Å©.wav",
    "data/wav/effect/º¹È£°Ý.wav",
    "data/wav/effect/ºÒ»ç½Å.wav",
    "data/wav/effect/ºê¶ó±âÀÇ ½Ã.wav",
+   "data/wav/effect/ºñ¿æµå¿Àºê¿öÅ©¶óÀÌ.wav",
+   "data/wav/effect/ºñÆ® Á¶ÀÎÆ®.wav",
    "data/wav/effect/ºùÁ¤¶ô.wav",
+   "data/wav/effect/»ç¸ÁÀÇ°ñÂ¥±â¿¡¼­.wav",
+   "data/wav/effect/»ç¿îµå¿Àºêµð½ºÆ®·°¼Ç.wav",
+   "data/wav/effect/»õÅÍµ¥ÀÌ³ªÀÌÆ®ÇÇ¹ö.wav",
    "data/wav/effect/»þÇÁ½´ÆÃ.wav",
    "data/wav/effect/¼®¾çÀÇ ¾î½Ø½Å.wav",
+   "data/wav/effect/¼¼ÀÌ·»ÀÇ¸ñ¼Ò¸®.wav",
+   "data/wav/effect/¼Ò¿ï Ã¼ÀÎÁö.wav",
+   "data/wav/effect/¼öÁÝÀºÇÏ·çÀÇ¿ì¿ï.wav",
+   "data/wav/effect/¼øÈ¯ÇÏ´ÂÀÚ¿¬ÀÇ¼Ò¸®.wav",
+   "data/wav/effect/½ºÀ®´í½º.wav",
    "data/wav/effect/½É¿¬¼ÓÀ¸·Î.wav",
    "data/wav/effect/¾Æ¼ûÇÁÆ¼¿À.wav",
    "data/wav/effect/¾È°³º£±â.wav",
+   "data/wav/effect/¾È½ÄÀÇÀÚÀå°¡.wav",
    "data/wav/effect/¾Ö·Î¿ì ¹ßÄ­.wav",
+   "data/wav/effect/¾ð¸®¹ÌÆ¼µåÇã¹Öº¸ÀÌ½º.wav",
+   "data/wav/effect/¿¬ÀÎµéÀ»À§ÇÑ½ÉÆ÷´Ï.wav",
    "data/wav/effect/¿µ¿øÀÇ È¥µ·.wav",
+   "data/wav/effect/¿À¶ó ºí·¹ÀÌµå.wav",
+   "data/wav/effect/¿ö±×¿ÍÇÔ²²ÃãÀ».wav",
+   "data/wav/effect/À©µå¿öÅ©.wav",
    "data/wav/effect/ÀÌµÐÀÇ »ç°ú.wav",
    "data/wav/effect/ÀÏ¼¶.wav",
    "data/wav/effect/ÀÚÀå°¡.wav",
@@ -13978,13 +14327,20 @@
    "data/wav/effect/Æ®¸®ÇÃ¾×¼Ç.wav",
    "data/wav/effect/Æø¿°·æ.wav",
    "data/wav/effect/Ç³ÀÎ.wav",
+   "data/wav/effect/Ç³Â÷¸¦ÇâÇØµ¹°Ý.wav",
    "data/wav/effect/ÇÁ·¹¼Å.wav",
    "data/wav/effect/ÇÃ¸³.wav",
+   "data/wav/effect/ÇÏ¸ð³ªÀÌÁî.wav",
    "data/wav/effect/Çà¿îÀÇ.wav",
+   "data/wav/effect/Çìµå Å©·¯½¬.wav",
+   "data/wav/effect/Çì¸£¸ðµåÀÇ ÁöÆÎÀÌ.wav",
    "data/wav/effect/È­¿°Áø.wav",
    "data/wav/effect/Èí±â.wav",
    "data/wav/effect/Èï¾ó°Å¸².wav",
-   "data/wav/levelup.wav"
+   "data/wav/levelup.wav",
+   "data/wav/ra_unlimit.wav",
+   "data/wav/wug_bite.wav",
+   "data/wav/wug_strike.wav"
   ],
   "absent": []
  },
@@ -32804,10 +33160,10 @@
   "absent": []
  },
  "runtimeDir": "public/ro/client/rbl",
- "treeSha256": "f6856b01118fa27d0e5613ac80f15be01b3a0cb766b24dbfe0abf1f5f00ad3ca",
- "fileCount": 30483,
- "objectCount": 26224,
- "totalBytes": 3603350752,
+ "treeSha256": "81c5d314794018bada2f90446a9d9c29725db526a86afa6bbee428e499b41dd3",
+ "fileCount": 30839,
+ "objectCount": 26575,
+ "totalBytes": 3646758534,
  "missing": [],
  "files": [
   {
@@ -237720,6 +238076,13 @@
    }
   },
   {
+   "key": "data/wav/_snore.wav",
+   "path": "data\\wav\\_snore.wav",
+   "source": "data0.grf",
+   "bytes": 103278,
+   "sha256": "3854cc4f4d3d2448dbb7473a2eb266f6c1839e3011317d8548825f40fc4cf2ad"
+  },
+  {
    "key": "data/wav/_stone_explosion.wav",
    "path": "data\\wav\\_stone_explosion.wav",
    "source": "data0.grf",
@@ -239023,6 +239386,13 @@
    }
   },
   {
+   "key": "data/wav/caramel_die.wav",
+   "path": "data\\wav\\caramel_die.wav",
+   "source": "data0.grf",
+   "bytes": 24226,
+   "sha256": "ecf8b27e7b74384e572ad8a44c8a1f49680850b572e5f8cea19e17950fd5f762"
+  },
+  {
    "key": "data/wav/caramel_move.wav",
    "path": "data\\wav\\caramel_move.wav",
    "source": "data0.grf",
@@ -239849,6 +240219,13 @@
    }
   },
   {
+   "key": "data/wav/dragon_breath.wav",
+   "path": "data\\wav\\dragon_breath.wav",
+   "source": "data0.grf",
+   "bytes": 76684,
+   "sha256": "9db6afdf06884adffc3dba127a5730ee789c2e6476b61eee3ec00ab800a11730"
+  },
+  {
    "key": "data/wav/dragon_egg_die.wav",
    "path": "data\\wav\\dragon_egg_die.wav",
    "source": "data0.grf",
@@ -239857,6 +240234,13 @@
     "record": "odin-audio-sfxpack-v1",
     "path": "dragon_egg_die.wav"
    }
+  },
+  {
+   "key": "data/wav/dragon_h.wav",
+   "path": "data\\wav\\dragon_h.wav",
+   "source": "data0.grf",
+   "bytes": 51456,
+   "sha256": "b8a5e434273701fc600b9f6006d9913373a35f22c0bfa0845e21d00ea2fa96b5"
   },
   {
    "key": "data/wav/dragon_tail_attack1.wav",
@@ -239994,6 +240378,128 @@
    "sha256": "df6100251b9b7bdceef790483bbcebb2942fc6feab392ac528d47def28128392"
   },
   {
+   "key": "data/wav/effect/_stun.wav",
+   "path": "data\\wav\\effect\\_stun.wav",
+   "source": "data0.grf",
+   "bytes": 40528,
+   "sharedFrom": {
+    "record": "odin-fx-v1",
+    "path": "wav/_stun.wav"
+   }
+  },
+  {
+   "key": "data/wav/effect/ab_adoramus.wav",
+   "path": "data\\wav\\effect\\ab_adoramus.wav",
+   "source": "data0.grf",
+   "bytes": 85636,
+   "sha256": "7c238855f074b2d38903ff4e7bd2f7b3b72baa5460fdcfa5cf8f99322db488fe"
+  },
+  {
+   "key": "data/wav/effect/ab_ancilla.wav",
+   "path": "data\\wav\\effect\\ab_ancilla.wav",
+   "source": "data0.grf",
+   "bytes": 31812,
+   "sha256": "4f73d6fded4538c6c379eaa52b75004ade496de7e9ff38665eba0b51d8028f24"
+  },
+  {
+   "key": "data/wav/effect/ab_duplelight.wav",
+   "path": "data\\wav\\effect\\ab_duplelight.wav",
+   "source": "data0.grf",
+   "bytes": 51840,
+   "sha256": "e1df25315347bb16c1f726dbad351d68b0e6f0238702a0a6cc765e12b22bf57d"
+  },
+  {
+   "key": "data/wav/effect/ab_judex.wav",
+   "path": "data\\wav\\effect\\ab_judex.wav",
+   "source": "data0.grf",
+   "bytes": 61444,
+   "sha256": "dfd2b055c1d1968ae1e3ea842a44056580ad35f9273da2e4aa6b42bc153990f7"
+  },
+  {
+   "key": "data/wav/effect/ab_offertorium.wav",
+   "path": "data\\wav\\effect\\ab_offertorium.wav",
+   "source": "data0.grf",
+   "bytes": 125798,
+   "sha256": "ede7869c1263a97bac3a9557003010c95623c1a37f57c45d466db030181008b4"
+  },
+  {
+   "key": "data/wav/effect/abc_abyss_dagger.wav",
+   "path": "data\\wav\\effect\\abc_abyss_dagger.wav",
+   "source": "data0.grf",
+   "bytes": 26888,
+   "sha256": "3e6e5cf7ac2bd4b9997420514470785e1e9785bf5f185d49809b600a0ce031e4"
+  },
+  {
+   "key": "data/wav/effect/abc_abyss_flame.wav",
+   "path": "data\\wav\\effect\\abc_abyss_flame.wav",
+   "source": "data.grf",
+   "bytes": 45694,
+   "sha256": "6211a453537d31580f96d5ab8d1e0c0051d794b17c88fd4da5e380cfd6001f7d"
+  },
+  {
+   "key": "data/wav/effect/abc_abyss_slayer.wav",
+   "path": "data\\wav\\effect\\abc_abyss_slayer.wav",
+   "source": "data0.grf",
+   "bytes": 60878,
+   "sha256": "1a20e0f68ce07382a7c051149b2d8a6e8056ece058d967f1f79985d6314ec562"
+  },
+  {
+   "key": "data/wav/effect/abc_abyss_square.wav",
+   "path": "data\\wav\\effect\\abc_abyss_square.wav",
+   "source": "data0.grf",
+   "bytes": 17178,
+   "sha256": "d5d1f88b9cba4357276166f7abda234f44eb46841f8751d9b9bf6c84ba8ed44f"
+  },
+  {
+   "key": "data/wav/effect/abc_abyss_strike.wav",
+   "path": "data\\wav\\effect\\abc_abyss_strike.wav",
+   "source": "data0.grf",
+   "bytes": 70122,
+   "sha256": "ddc07a64776b21a393b693da19f248a8fdca9a668386b6b74097ece521bcb692"
+  },
+  {
+   "key": "data/wav/effect/abc_chain_reaction_shot.wav",
+   "path": "data\\wav\\effect\\abc_chain_reaction_shot.wav",
+   "source": "data0.grf",
+   "bytes": 55484,
+   "sha256": "dc865239070e8df96f280c22d21cc8556747ae58589a425b7b4af122a147cda5"
+  },
+  {
+   "key": "data/wav/effect/abc_chasing_break.wav",
+   "path": "data\\wav\\effect\\abc_chasing_break.wav",
+   "source": "data.grf",
+   "bytes": 25730,
+   "sha256": "750566a1025e483e5559807c24f494e32409fb40fa97ddf7b6e0510bd80f3d7a"
+  },
+  {
+   "key": "data/wav/effect/abc_chasing_shot.wav",
+   "path": "data\\wav\\effect\\abc_chasing_shot.wav",
+   "source": "data.grf",
+   "bytes": 26198,
+   "sha256": "672085243ae200f51dd0e2be42cd915c023093ef69b1bc033672d68da942391c"
+  },
+  {
+   "key": "data/wav/effect/abc_frenzy_shot.wav",
+   "path": "data\\wav\\effect\\abc_frenzy_shot.wav",
+   "source": "data0.grf",
+   "bytes": 35670,
+   "sha256": "2862551ea9ac9605ff591c6109fa9a96aa7dccd4ec42338e50a9f6082c4c1ad2"
+  },
+  {
+   "key": "data/wav/effect/abc_from_the_abyss.wav",
+   "path": "data\\wav\\effect\\abc_from_the_abyss.wav",
+   "source": "data0.grf",
+   "bytes": 119672,
+   "sha256": "4cc4086247e1fb5fbf345b30a7904fe6f32a3e69931b4e21e7c9386c3b7b8fe1"
+  },
+  {
+   "key": "data/wav/effect/abc_unlucky_rush.wav",
+   "path": "data\\wav\\effect\\abc_unlucky_rush.wav",
+   "source": "data0.grf",
+   "bytes": 18346,
+   "sha256": "a40d07b6b714990930afc60300cd0e3e6d0abedb676bae305335d98aeea51a0a"
+  },
+  {
    "key": "data/wav/effect/ac_concentration.wav",
    "path": "data\\wav\\effect\\ac_concentration.wav",
    "source": "data0.grf",
@@ -240012,6 +240518,104 @@
     "record": "odin-fx-v1",
     "path": "wav/effect/acolyte_cure.wav"
    }
+  },
+  {
+   "key": "data/wav/effect/ag_all_bloom.wav",
+   "path": "data\\wav\\effect\\ag_all_bloom.wav",
+   "source": "data0.grf",
+   "bytes": 59128,
+   "sha256": "7e72103a4582b8802ae9f88008d9cb694f9ab4c4583776f8689240171568002d"
+  },
+  {
+   "key": "data/wav/effect/ag_climax.wav",
+   "path": "data\\wav\\effect\\ag_climax.wav",
+   "source": "data0.grf",
+   "bytes": 39998,
+   "sha256": "5e5a269c6df4fa92b361cd6db0a078522be7b78e62302cc744f417241d2c57d6"
+  },
+  {
+   "key": "data/wav/effect/ag_crystal_impact.wav",
+   "path": "data\\wav\\effect\\ag_crystal_impact.wav",
+   "source": "data0.grf",
+   "bytes": 57726,
+   "sha256": "0a0b7646f7aeb5452a3d8f7b5b59a5e38ccc0fa8d4c7ac9b5f8da77efc9ae8f4"
+  },
+  {
+   "key": "data/wav/effect/ag_deadly_projection.wav",
+   "path": "data\\wav\\effect\\ag_deadly_projection.wav",
+   "source": "data0.grf",
+   "bytes": 66502,
+   "sha256": "1275ddaa8a140ea068eb4677d82fe7b4ac7acbc197d78e685e63274edb334637"
+  },
+  {
+   "key": "data/wav/effect/ag_destructive_hurricane.wav",
+   "path": "data\\wav\\effect\\ag_destructive_hurricane.wav",
+   "source": "data0.grf",
+   "bytes": 177484,
+   "sha256": "960e24f1942264df72ad2c369c532a8764f0869489e11127a1214f0ec4a249bc"
+  },
+  {
+   "key": "data/wav/effect/ag_energy_conversion.wav",
+   "path": "data\\wav\\effect\\ag_energy_conversion.wav",
+   "source": "data.grf",
+   "bytes": 57402,
+   "sha256": "1563aaea1a1865877033e165ee0a16e89322a89340f8dcfa2d4aa48f029f2f3b"
+  },
+  {
+   "key": "data/wav/effect/ag_frozen_slash.wav",
+   "path": "data\\wav\\effect\\ag_frozen_slash.wav",
+   "source": "data0.grf",
+   "bytes": 58722,
+   "sha256": "8fb899d16231ef97d0d90820135508696f422dea255b3c2aaeca398e7e9d78d5"
+  },
+  {
+   "key": "data/wav/effect/ag_mystery_illusion.wav",
+   "path": "data\\wav\\effect\\ag_mystery_illusion.wav",
+   "source": "data0.grf",
+   "bytes": 103698,
+   "sha256": "56e58d8d6ead5150b5438d906889426e54e19c6c6ea7c3a108a7666c8333e4be"
+  },
+  {
+   "key": "data/wav/effect/ag_rain_of_crystal.wav",
+   "path": "data\\wav\\effect\\ag_rain_of_crystal.wav",
+   "source": "data0.grf",
+   "bytes": 51990,
+   "sha256": "a804426badcb67c73ef4f19e434a811c922af272eafd5186889f1d1b56bae632"
+  },
+  {
+   "key": "data/wav/effect/ag_rock_down.wav",
+   "path": "data\\wav\\effect\\ag_rock_down.wav",
+   "source": "data0.grf",
+   "bytes": 70790,
+   "sha256": "087b984cc9dadfd22d1f1c02b26f75a8338d47ade380f3781e9107578522139b"
+  },
+  {
+   "key": "data/wav/effect/ag_storm_cannon.wav",
+   "path": "data\\wav\\effect\\ag_storm_cannon.wav",
+   "source": "data0.grf",
+   "bytes": 100918,
+   "sha256": "9e9cd9490cccfaf337095db58fc352a1d77c6ad35a978e4e224bd57a878876d9"
+  },
+  {
+   "key": "data/wav/effect/ag_tornado_storm.wav",
+   "path": "data\\wav\\effect\\ag_tornado_storm.wav",
+   "source": "data0.grf",
+   "bytes": 142810,
+   "sha256": "3cbed00b102fc8a738a203a32dcfafce7d18db14140f9422083251a5c21421c5"
+  },
+  {
+   "key": "data/wav/effect/ag_violent_quake.wav",
+   "path": "data\\wav\\effect\\ag_violent_quake.wav",
+   "source": "data0.grf",
+   "bytes": 22290,
+   "sha256": "eada7bfa4a5be4cd791b565b652ca38e3d7b7a9fc85a951e3a5c845e9baa0429"
+  },
+  {
+   "key": "data/wav/effect/all_full_throttle.wav",
+   "path": "data\\wav\\effect\\all_full_throttle.wav",
+   "source": "data0.grf",
+   "bytes": 66272,
+   "sha256": "f61ed997d5309232d6b7afd8a3b8bfb26b31560b1664b802762cf68caed7992a"
   },
   {
    "key": "data/wav/effect/assasin_cloaking.wav",
@@ -240134,6 +240738,202 @@
    }
   },
   {
+   "key": "data/wav/effect/bloodylust.wav",
+   "path": "data\\wav\\effect\\bloodylust.wav",
+   "source": "data0.grf",
+   "bytes": 145284,
+   "sha256": "443ddac551f5b37b38b8b0829ea3a942766002856170d510324a36540f26f2d3"
+  },
+  {
+   "key": "data/wav/effect/bo_acidified_zone_fire.wav",
+   "path": "data\\wav\\effect\\bo_acidified_zone_fire.wav",
+   "source": "data0.grf",
+   "bytes": 88872,
+   "sha256": "6f53a598eb30702226f6d057aeb8a7e7fc7ebbdd86d6ad052b335eea437ffed0"
+  },
+  {
+   "key": "data/wav/effect/bo_acidified_zone_ground.wav",
+   "path": "data\\wav\\effect\\bo_acidified_zone_ground.wav",
+   "source": "data0.grf",
+   "bytes": 69422,
+   "sha256": "f4a3a7a3002d983f09a5c204f5e8550e246ef675997109fd2c54e7c0453e95c7"
+  },
+  {
+   "key": "data/wav/effect/bo_acidified_zone_water.wav",
+   "path": "data\\wav\\effect\\bo_acidified_zone_water.wav",
+   "source": "data0.grf",
+   "bytes": 58594,
+   "sha256": "79d28ad685e93c605b7958cde95e90ce9e52927dd5c98fbf65c6b3d7cb038d78"
+  },
+  {
+   "key": "data/wav/effect/bo_acidified_zone_wind.wav",
+   "path": "data\\wav\\effect\\bo_acidified_zone_wind.wav",
+   "source": "data0.grf",
+   "bytes": 81958,
+   "sha256": "bf44dfbf5a02cfbce53c247480a42bcde440e9a54599fe06ef0a88a746df8924"
+  },
+  {
+   "key": "data/wav/effect/bo_advance_protection.wav",
+   "path": "data\\wav\\effect\\bo_advance_protection.wav",
+   "source": "data0.grf",
+   "bytes": 69430,
+   "sha256": "98cb900c31523769511941f4781bbabcd9c3006a916fed7a86db0c69295eaaf0"
+  },
+  {
+   "key": "data/wav/effect/bo_explosive_powder.wav",
+   "path": "data\\wav\\effect\\bo_explosive_powder.wav",
+   "source": "data0.grf",
+   "bytes": 31966,
+   "sha256": "98f1fe4f16f9fcc0fa8fa260bd15ea3d0f9e0094b40230d486ad2371b68b6696"
+  },
+  {
+   "key": "data/wav/effect/bo_mayhemic_thorns.wav",
+   "path": "data\\wav\\effect\\bo_mayhemic_thorns.wav",
+   "source": "data0.grf",
+   "bytes": 23914,
+   "sha256": "e6460a8463bbcad5d628ba58bcbc558bbe9c16a5ba449c3dcac4eb62d57babaa"
+  },
+  {
+   "key": "data/wav/effect/bo_mystery_powder.wav",
+   "path": "data\\wav\\effect\\bo_mystery_powder.wav",
+   "source": "data.grf",
+   "bytes": 23634,
+   "sha256": "17ee450ca2931c0dcc82e83cbd32a1b2dc1f15ced03fe4f403118844114494cb"
+  },
+  {
+   "key": "data/wav/effect/bo_researchreport.wav",
+   "path": "data\\wav\\effect\\bo_researchreport.wav",
+   "source": "data0.grf",
+   "bytes": 73778,
+   "sha256": "51b36650729ec129918ef4592eb2c95b2bc22028b8a63df2c8a345f1fa110c1d"
+  },
+  {
+   "key": "data/wav/effect/bo_wooden_attack.wav",
+   "path": "data\\wav\\effect\\bo_wooden_attack.wav",
+   "source": "data0.grf",
+   "bytes": 32650,
+   "sha256": "42c01f9bcce6d2f1d752160928de330f7999fda27596ec7062b4a461480ddc29"
+  },
+  {
+   "key": "data/wav/effect/bodypaint.wav",
+   "path": "data\\wav\\effect\\bodypaint.wav",
+   "source": "data0.grf",
+   "bytes": 54788,
+   "sha256": "48feaa45cfd7cb357a0c4f91683d9182cdba92c4984485a47b601790c026d8f2"
+  },
+  {
+   "key": "data/wav/effect/bs_refinefailed.wav",
+   "path": "data\\wav\\effect\\bs_refinefailed.wav",
+   "source": "data0.grf",
+   "bytes": 58348,
+   "sha256": "a6708153569027185943e2be37c699243449c51087388a4ae11d964390847edb"
+  },
+  {
+   "key": "data/wav/effect/bs_refinesuccess.wav",
+   "path": "data\\wav\\effect\\bs_refinesuccess.wav",
+   "source": "data0.grf",
+   "bytes": 108980,
+   "sha256": "86d37b152092f52a32bb0f2dd37811dedf004ddfe00e833e9825f21a98208990"
+  },
+  {
+   "key": "data/wav/effect/cd_arbitrium.wav",
+   "path": "data\\wav\\effect\\cd_arbitrium.wav",
+   "source": "data0.grf",
+   "bytes": 46026,
+   "sha256": "19b133969b93c94319e6d0fad7e77f1930528ae1c4357d74b794c451fdcdb2be"
+  },
+  {
+   "key": "data/wav/effect/cd_argutus_vita.wav",
+   "path": "data\\wav\\effect\\cd_argutus_vita.wav",
+   "source": "data0.grf",
+   "bytes": 50506,
+   "sha256": "8ae5a5b6640ae9f6713d48d6b4c0381de87885493e90d7e297f58fc6ff03ba4a"
+  },
+  {
+   "key": "data/wav/effect/cd_benedictum.wav",
+   "path": "data\\wav\\effect\\cd_benedictum.wav",
+   "source": "data0.grf",
+   "bytes": 54464,
+   "sha256": "3144ac5a0af85af8ad66ffc3a309f37026f3dde280190dfcdbd206ab944d415a"
+  },
+  {
+   "key": "data/wav/effect/cd_competentia.wav",
+   "path": "data\\wav\\effect\\cd_competentia.wav",
+   "source": "data0.grf",
+   "bytes": 162890,
+   "sha256": "e3d1df79c0ef55d6ca68ff3363d0f55f5262388cf62bd45493f6a65ecdec64da"
+  },
+  {
+   "key": "data/wav/effect/cd_dilectio_heal.wav",
+   "path": "data\\wav\\effect\\cd_dilectio_heal.wav",
+   "source": "data0.grf",
+   "bytes": 66314,
+   "sha256": "e8655428079c02ce8381d0c60231abbdeac1d99b2a725d2ba9faf547b3e6cff1"
+  },
+  {
+   "key": "data/wav/effect/cd_divinus_flos.wav",
+   "path": "data\\wav\\effect\\cd_divinus_flos.wav",
+   "source": "data.grf",
+   "bytes": 76416,
+   "sha256": "de7464687f1f035e3de5f0176446e63ec6f3a54bfc1853f5235a65e8f850bfc4"
+  },
+  {
+   "key": "data/wav/effect/cd_effligo.wav",
+   "path": "data\\wav\\effect\\cd_effligo.wav",
+   "source": "data0.grf",
+   "bytes": 45274,
+   "sha256": "86e013b90c365f1de18a2957ae6eeb0e1018535834716b4132ef83f27cd1f67c"
+  },
+  {
+   "key": "data/wav/effect/cd_framen.wav",
+   "path": "data\\wav\\effect\\cd_framen.wav",
+   "source": "data0.grf",
+   "bytes": 70634,
+   "sha256": "71f0cd8b0b7d7d6316acbe5c24b7d83ed1516264a507f7816c335972c984f7a6"
+  },
+  {
+   "key": "data/wav/effect/cd_mediale_votum.wav",
+   "path": "data\\wav\\effect\\cd_mediale_votum.wav",
+   "source": "data0.grf",
+   "bytes": 48250,
+   "sha256": "00030491b25917782056487ce7aff77c9a39c333b1f1eabd795058b6487ad4b2"
+  },
+  {
+   "key": "data/wav/effect/cd_petitio.wav",
+   "path": "data\\wav\\effect\\cd_petitio.wav",
+   "source": "data0.grf",
+   "bytes": 60808,
+   "sha256": "fb5c27255d9ff85e8aad5e08effdf5aa8a428e97946a96062be7fd1015a87f32"
+  },
+  {
+   "key": "data/wav/effect/cd_pneumaticus_procella.wav",
+   "path": "data\\wav\\effect\\cd_pneumaticus_procella.wav",
+   "source": "data.grf",
+   "bytes": 497526,
+   "sha256": "72219d44ceaf8b3cba92c7d4ec806183baaa742c05c7afd3ee76b505ce6fa1e5"
+  },
+  {
+   "key": "data/wav/effect/cd_presens_acies.wav",
+   "path": "data\\wav\\effect\\cd_presens_acies.wav",
+   "source": "data0.grf",
+   "bytes": 75194,
+   "sha256": "db21d48c1d79941dc975d4704a20e4ecca7b8bc61e4eb2e7944eb42447ae4064"
+  },
+  {
+   "key": "data/wav/effect/cd_religio.wav",
+   "path": "data\\wav\\effect\\cd_religio.wav",
+   "source": "data0.grf",
+   "bytes": 80442,
+   "sha256": "971d71d3bf92591043305306f8b2044b42c0b0b939df71238553757ea85972bf"
+  },
+  {
+   "key": "data/wav/effect/chaospanic.wav",
+   "path": "data\\wav\\effect\\chaospanic.wav",
+   "source": "data0.grf",
+   "bytes": 151658,
+   "sha256": "9a56e276e6ac9dc1fa4838cf731d94de4b7ea66d9c0e2530e9d5320559137682"
+  },
+  {
    "key": "data/wav/effect/cru_grand cross.wav",
    "path": "data\\wav\\effect\\cru_grand cross.wav",
    "source": "data0.grf",
@@ -240164,6 +240964,104 @@
    }
   },
   {
+   "key": "data/wav/effect/dimension.wav",
+   "path": "data\\wav\\effect\\dimension.wav",
+   "source": "data0.grf",
+   "bytes": 18588,
+   "sha256": "7d743e0d2ebc0719eed31d8ea360dafb8fad19de42db2a371301342ad981bf13"
+  },
+  {
+   "key": "data/wav/effect/dk_chargingpierce1.wav",
+   "path": "data\\wav\\effect\\dk_chargingpierce1.wav",
+   "source": "data0.grf",
+   "bytes": 41870,
+   "sha256": "18b14919d8ae842d250269ac44cd6275658286a8117c2064bb4febd71f7ebcd1"
+  },
+  {
+   "key": "data/wav/effect/dk_chargingpierce2.wav",
+   "path": "data\\wav\\effect\\dk_chargingpierce2.wav",
+   "source": "data0.grf",
+   "bytes": 35510,
+   "sha256": "75f87f2e98ed93996c716e736107ab5dc76de9d2caeffc14593954a3f18d89cc"
+  },
+  {
+   "key": "data/wav/effect/dk_dragonic_aura1.wav",
+   "path": "data\\wav\\effect\\dk_dragonic_aura1.wav",
+   "source": "data0.grf",
+   "bytes": 64062,
+   "sha256": "ca8f7fc9b87d5037a6b815734e6d2ae5a09db90afad450deb783b0d804e31938"
+  },
+  {
+   "key": "data/wav/effect/dk_dragonic_breath.wav",
+   "path": "data\\wav\\effect\\dk_dragonic_breath.wav",
+   "source": "data0.grf",
+   "bytes": 42614,
+   "sha256": "fcc032925d9814483d74a769055aaa6348cc3d50259a4306807a417a5454d742"
+  },
+  {
+   "key": "data/wav/effect/dk_dragonic_pierce.wav",
+   "path": "data\\wav\\effect\\dk_dragonic_pierce.wav",
+   "source": "data.grf",
+   "bytes": 32208,
+   "sha256": "1530f948943f9fc524db513ecb7f73f6c45fd576a1e97ca68173f85e7980c609"
+  },
+  {
+   "key": "data/wav/effect/dk_hackandslasher.wav",
+   "path": "data\\wav\\effect\\dk_hackandslasher.wav",
+   "source": "data0.grf",
+   "bytes": 58314,
+   "sha256": "8f7035212d95a8fa7686197382ee3fc7d91bf8ef4ee3664503e3406398ec27ff"
+  },
+  {
+   "key": "data/wav/effect/dk_madness_crusher.wav",
+   "path": "data\\wav\\effect\\dk_madness_crusher.wav",
+   "source": "data0.grf",
+   "bytes": 33272,
+   "sha256": "305ceebf86ac999b82a78fb86dd7a232b9f0b57e12ccea190d83c8496f017a11"
+  },
+  {
+   "key": "data/wav/effect/dk_servant_w_demol.wav",
+   "path": "data\\wav\\effect\\dk_servant_w_demol.wav",
+   "source": "data0.grf",
+   "bytes": 27096,
+   "sha256": "f3c7f2e33eb5386d5f6f61ec6cfe26730cc9378a2931a64f15f8198eff3230a7"
+  },
+  {
+   "key": "data/wav/effect/dk_servant_w_phantom.wav",
+   "path": "data\\wav\\effect\\dk_servant_w_phantom.wav",
+   "source": "data0.grf",
+   "bytes": 52826,
+   "sha256": "16d64bba88c815fa5736b688d4d8095a8cc8d96d72257736c14fe419e854c993"
+  },
+  {
+   "key": "data/wav/effect/dk_servant_w_sign.wav",
+   "path": "data\\wav\\effect\\dk_servant_w_sign.wav",
+   "source": "data0.grf",
+   "bytes": 30936,
+   "sha256": "e6e46392c7480782d54b1da2cb48fb19fd5c571e9e9ebdc0593d6b59e26a152c"
+  },
+  {
+   "key": "data/wav/effect/dk_servantweapon.wav",
+   "path": "data\\wav\\effect\\dk_servantweapon.wav",
+   "source": "data0.grf",
+   "bytes": 36444,
+   "sha256": "fbb9e656456b9087739c21c65821be67d8ee92df8a823880b87c6a680cca24af"
+  },
+  {
+   "key": "data/wav/effect/dk_stormslash1.wav",
+   "path": "data\\wav\\effect\\dk_stormslash1.wav",
+   "source": "data0.grf",
+   "bytes": 20496,
+   "sha256": "12b04617b84a07507fe492f67f89eaae571828540963aa2ee6f136cf15becb32"
+  },
+  {
+   "key": "data/wav/effect/dk_vigor.wav",
+   "path": "data\\wav\\effect\\dk_vigor.wav",
+   "source": "data0.grf",
+   "bytes": 35460,
+   "sha256": "c43c26f17e26efad666bf1d070c5ab99258702cfaed592dba84c60ae1b1e19d9"
+  },
+  {
    "key": "data/wav/effect/dragonfear.wav",
    "path": "data\\wav\\effect\\dragonfear.wav",
    "source": "data0.grf",
@@ -240172,6 +241070,48 @@
     "record": "odin-fx-v1",
     "path": "wav/effect/dragonfear.wav"
    }
+  },
+  {
+   "key": "data/wav/effect/drop_blue.wav",
+   "path": "data\\wav\\effect\\drop_blue.wav",
+   "source": "data0.grf",
+   "bytes": 120880,
+   "sha256": "da6795c12dd9e4060b305da152f77b8b3378580bd24fac8185f4467090188522"
+  },
+  {
+   "key": "data/wav/effect/drop_green.wav",
+   "path": "data\\wav\\effect\\drop_green.wav",
+   "source": "data0.grf",
+   "bytes": 143700,
+   "sha256": "80d753a9fdbc1264369402bbad8a782eafafbb587003805ee8124df592ba55b0"
+  },
+  {
+   "key": "data/wav/effect/drop_pink.wav",
+   "path": "data\\wav\\effect\\drop_pink.wav",
+   "source": "data0.grf",
+   "bytes": 161264,
+   "sha256": "5bb849c76bad22638fb6dcbfc357ce95ca334edec94b1a417837a2ba5e384f94"
+  },
+  {
+   "key": "data/wav/effect/drop_purple.wav",
+   "path": "data\\wav\\effect\\drop_purple.wav",
+   "source": "data0.grf",
+   "bytes": 135650,
+   "sha256": "045cc78225b1f99aa3c0a4b7f6f6e672e2977a36d02d6d69710e80d9fca7061f"
+  },
+  {
+   "key": "data/wav/effect/drop_red.wav",
+   "path": "data\\wav\\effect\\drop_red.wav",
+   "source": "data0.grf",
+   "bytes": 152228,
+   "sha256": "ef62ab4ab5d25b241ffa53d0bee22e3d92038b163ea89c68fd51a6ce560619af"
+  },
+  {
+   "key": "data/wav/effect/drop_yellow.wav",
+   "path": "data\\wav\\effect\\drop_yellow.wav",
+   "source": "data0.grf",
+   "bytes": 128050,
+   "sha256": "8e361ad31581173a66adf6d7d6e203e2f3071e4b76a4ec5281784151c81d88fd"
   },
   {
    "key": "data/wav/effect/earth_quake.wav",
@@ -240364,6 +241304,13 @@
    }
   },
   {
+   "key": "data/wav/effect/ef_glasswall.wav",
+   "path": "data\\wav\\effect\\ef_glasswall.wav",
+   "source": "data0.grf",
+   "bytes": 20024,
+   "sha256": "3adb3204d379aab6978691c55699522ca8c1452c4d811fd658a475eab798c584"
+  },
+  {
    "key": "data/wav/effect/ef_hit2.wav",
    "path": "data\\wav\\effect\\ef_hit2.wav",
    "source": "data0.grf",
@@ -240374,6 +241321,13 @@
    }
   },
   {
+   "key": "data/wav/effect/ef_hit3.wav",
+   "path": "data\\wav\\effect\\ef_hit3.wav",
+   "source": "data0.grf",
+   "bytes": 9092,
+   "sha256": "d43c42e41451b37d80acc605a2bbcee90e5a0fd387d00bba1e53320787caa89f"
+  },
+  {
    "key": "data/wav/effect/ef_hit4.wav",
    "path": "data\\wav\\effect\\ef_hit4.wav",
    "source": "data0.grf",
@@ -240382,6 +241336,13 @@
     "record": "odin-fx-v1",
     "path": "wav/effect/ef_hit4.wav"
    }
+  },
+  {
+   "key": "data/wav/effect/ef_hit5.wav",
+   "path": "data\\wav\\effect\\ef_hit5.wav",
+   "source": "data0.grf",
+   "bytes": 14384,
+   "sha256": "cdd0b132dfc3ebb3740ed570c5740c8416357a0f9822215f642135d5fab2ee0d"
   },
   {
    "key": "data/wav/effect/ef_hit6.wav",
@@ -240424,6 +241385,16 @@
    }
   },
   {
+   "key": "data/wav/effect/ef_incagidex.wav",
+   "path": "data\\wav\\effect\\ef_incagidex.wav",
+   "source": "data0.grf",
+   "bytes": 24856,
+   "sharedFrom": {
+    "record": "odin-fx-v1",
+    "path": "wav/effect/ef_incagility.wav"
+   }
+  },
+  {
    "key": "data/wav/effect/ef_incagility.wav",
    "path": "data\\wav\\effect\\ef_incagility.wav",
    "source": "data0.grf",
@@ -240444,6 +241415,13 @@
    }
   },
   {
+   "key": "data/wav/effect/ef_napalmbeat.wav",
+   "path": "data\\wav\\effect\\ef_napalmbeat.wav",
+   "source": "data0.grf",
+   "bytes": 33370,
+   "sha256": "6f33659c768b1602b5ea66d3bb2d7894cd91ba6ccf26c5b2e32d72e56f350a06"
+  },
+  {
    "key": "data/wav/effect/ef_poisonattack.wav",
    "path": "data\\wav\\effect\\ef_poisonattack.wav",
    "source": "data0.grf",
@@ -240462,6 +241440,13 @@
     "record": "odin-fx-v1",
     "path": "wav/effect/ef_portal.wav"
    }
+  },
+  {
+   "key": "data/wav/effect/ef_readyportal.wav",
+   "path": "data\\wav\\effect\\ef_readyportal.wav",
+   "source": "data0.grf",
+   "bytes": 18676,
+   "sha256": "d011b5576002352515f68a0d1b4a138389cc90a68e9df8fee2363644fb63771a"
   },
   {
    "key": "data/wav/effect/ef_ruwach.wav",
@@ -240542,6 +241527,118 @@
     "record": "odin-fx-v1",
     "path": "wav/effect/ef_thunderstorm.wav"
    }
+  },
+  {
+   "key": "data/wav/effect/em_activity_burn.wav",
+   "path": "data\\wav\\effect\\em_activity_burn.wav",
+   "source": "data0.grf",
+   "bytes": 136282,
+   "sha256": "95a4f58173f76cfdcac0a5f07bdc4529623eab6a25a6b35a1ec8c305396b38d5"
+  },
+  {
+   "key": "data/wav/effect/em_conflagration.wav",
+   "path": "data\\wav\\effect\\em_conflagration.wav",
+   "source": "data0.grf",
+   "bytes": 89700,
+   "sha256": "a2f5e91ef30f75ec1cab636ea6b0ef422d614ad11256f7222506eb3ab18105c7"
+  },
+  {
+   "key": "data/wav/effect/em_diamond_storm.wav",
+   "path": "data\\wav\\effect\\em_diamond_storm.wav",
+   "source": "data0.grf",
+   "bytes": 150116,
+   "sha256": "e3bbf2f97b4373506cc7324483044b48c4ddb8836eb4e9948efc13c5e63fb8ab"
+  },
+  {
+   "key": "data/wav/effect/em_increasing_activity.wav",
+   "path": "data\\wav\\effect\\em_increasing_activity.wav",
+   "source": "data0.grf",
+   "bytes": 69604,
+   "sha256": "b5dbdff95752803a9e29cd82b8cc5fcfb5b177e0d6feb7c3c0eb9b8c504e6006"
+  },
+  {
+   "key": "data/wav/effect/em_lightning_land.wav",
+   "path": "data\\wav\\effect\\em_lightning_land.wav",
+   "source": "data0.grf",
+   "bytes": 180100,
+   "sha256": "d3d49d9285959c14eaf3872cc2d25a48720ab51e92d0acf3ca0a871cfdb2fe7d"
+  },
+  {
+   "key": "data/wav/effect/em_psychic_stream.wav",
+   "path": "data\\wav\\effect\\em_psychic_stream.wav",
+   "source": "data.grf",
+   "bytes": 79820,
+   "sha256": "8d40bbe5b33cde498fdd2081874b8fbc9a931d7742334d5eb52eb0bfdce1ba81"
+  },
+  {
+   "key": "data/wav/effect/em_spell_enchanting.wav",
+   "path": "data\\wav\\effect\\em_spell_enchanting.wav",
+   "source": "data0.grf",
+   "bytes": 27676,
+   "sha256": "3141e806cd8e7b5770cf0a1be0323ef7709d91c9ac0d699681affc1141d333d4"
+  },
+  {
+   "key": "data/wav/effect/em_terra_drive.wav",
+   "path": "data\\wav\\effect\\em_terra_drive.wav",
+   "source": "data0.grf",
+   "bytes": 105660,
+   "sha256": "bcea0f2e00b649d3baf5141a57537bd3eff6d8f1229c8550bd35ec7c3f3ce142"
+  },
+  {
+   "key": "data/wav/effect/em_venom_swamp.wav",
+   "path": "data\\wav\\effect\\em_venom_swamp.wav",
+   "source": "data0.grf",
+   "bytes": 92284,
+   "sha256": "2dac925ae991068cbe43c52c6472e3576e505bcaf96a772b52662d836d28849b"
+  },
+  {
+   "key": "data/wav/effect/fast.wav",
+   "path": "data\\wav\\effect\\fast.wav",
+   "source": "data0.grf",
+   "bytes": 97156,
+   "sha256": "c615a2d057a88fb2a62798e16d454865dc2a79144c37ecaeb98f471c8a77d80f"
+  },
+  {
+   "key": "data/wav/effect/gn_illusiondoping.wav",
+   "path": "data\\wav\\effect\\gn_illusiondoping.wav",
+   "source": "data0.grf",
+   "bytes": 61444,
+   "sha256": "eced7c2f8e76757d4c233baa5b1d3811bd9b5c8e48d5bea165657a523327fccc"
+  },
+  {
+   "key": "data/wav/effect/h_moonlight_1.wav",
+   "path": "data\\wav\\effect\\h_moonlight_1.wav",
+   "source": "data0.grf",
+   "bytes": 11816,
+   "sha256": "0790a1c8167deaf30dea2e96abc7fe27ddc466d604767e4b55f4c6997ec9a7b2"
+  },
+  {
+   "key": "data/wav/effect/h_moonlight_2.wav",
+   "path": "data\\wav\\effect\\h_moonlight_2.wav",
+   "source": "data0.grf",
+   "bytes": 16160,
+   "sha256": "e111a8ee9d1f9d4614317b9ca51bf48ebfd81ecabe9e8d990e3efd990f299566"
+  },
+  {
+   "key": "data/wav/effect/h_moonlight_3.wav",
+   "path": "data\\wav\\effect\\h_moonlight_3.wav",
+   "source": "data0.grf",
+   "bytes": 20788,
+   "sha256": "50a98a0eb8528ae876489ae1b82494e0a1957c34288118163f919f0eb403e02c"
+  },
+  {
+   "key": "data/wav/effect/hallucinationwalk.wav",
+   "path": "data\\wav\\effect\\hallucinationwalk.wav",
+   "source": "data0.grf",
+   "bytes": 44292,
+   "sha256": "9ffadc6397f392c974efdf37efb738a897273857f3b797412fd50556d166c4dd"
+  },
+  {
+   "key": "data/wav/effect/hun_anklesnare.wav",
+   "path": "data\\wav\\effect\\hun_anklesnare.wav",
+   "source": "data0.grf",
+   "bytes": 25392,
+   "sha256": "8320f68a8f2f29dfbe33558b385b5689ca82ecd79e8b7004463a1d05a2047167"
   },
   {
    "key": "data/wav/effect/hunter_blastmine.wav",
@@ -240654,6 +241751,258 @@
    }
   },
   {
+   "key": "data/wav/effect/hyper_novice/hn_breakinglimit.wav",
+   "path": "data\\wav\\effect\\hyper_novice\\hn_breakinglimit.wav",
+   "source": "data0.grf",
+   "bytes": 78276,
+   "sha256": "617ddd09af5a25bcab956aa9fac28c53a8169a480805b1a7a9bea8f8e0c5de62"
+  },
+  {
+   "key": "data/wav/effect/hyper_novice/hn_double_bowlingbash.wav",
+   "path": "data\\wav\\effect\\hyper_novice\\hn_double_bowlingbash.wav",
+   "source": "data0.grf",
+   "bytes": 12848,
+   "sha256": "620bb4bce3bcccf82330a376c82388f30c7aff3c385d6e05e54e11676066f539"
+  },
+  {
+   "key": "data/wav/effect/hyper_novice/hn_ground_gravitation.wav",
+   "path": "data\\wav\\effect\\hyper_novice\\hn_ground_gravitation.wav",
+   "source": "data0.grf",
+   "bytes": 68780,
+   "sha256": "35c5f715773f4892eb7c72bed8129b86a3ca7a6d243a4f1130636b3f09915a74"
+  },
+  {
+   "key": "data/wav/effect/hyper_novice/hn_jack_frost_nova.wav",
+   "path": "data\\wav\\effect\\hyper_novice\\hn_jack_frost_nova.wav",
+   "source": "data0.grf",
+   "bytes": 25088,
+   "sha256": "2176e0fc496b8a0baf686f3852c878aa6ba11ae2cde2f2a8d65639ef7c470258"
+  },
+  {
+   "key": "data/wav/effect/hyper_novice/hn_mega_sonic_blow.wav",
+   "path": "data\\wav\\effect\\hyper_novice\\hn_mega_sonic_blow.wav",
+   "source": "data0.grf",
+   "bytes": 21996,
+   "sha256": "ee887ac4be5619c3742f7ad6eae0cb670a699e917af997b4797e155b17f3f5f3"
+  },
+  {
+   "key": "data/wav/effect/hyper_novice/hn_meteor_storm_buster.wav",
+   "path": "data\\wav\\effect\\hyper_novice\\hn_meteor_storm_buster.wav",
+   "source": "data0.grf",
+   "bytes": 77714,
+   "sha256": "48b9e3391392dde8a24264ad0903f9e9cd4297c51496eca8fd80b0d3adb0aaa7"
+  },
+  {
+   "key": "data/wav/effect/hyper_novice/hn_napalm_vulcan_strike.wav",
+   "path": "data\\wav\\effect\\hyper_novice\\hn_napalm_vulcan_strike.wav",
+   "source": "data0.grf",
+   "bytes": 48492,
+   "sha256": "50deb68a00c9c014964b48fd6fcbd0352defc5ebb9605e3474ad9f26140c6748"
+  },
+  {
+   "key": "data/wav/effect/hyper_novice/hn_overcoming_crisis.wav",
+   "path": "data\\wav\\effect\\hyper_novice\\hn_overcoming_crisis.wav",
+   "source": "data.grf",
+   "bytes": 70090,
+   "sha256": "ab201d1a5903762ee3f8add17ae8d5dba0c00a3d9f2087aa0a32604f416d9dfb"
+  },
+  {
+   "key": "data/wav/effect/hyper_novice/hn_rulebreak.wav",
+   "path": "data\\wav\\effect\\hyper_novice\\hn_rulebreak.wav",
+   "source": "data0.grf",
+   "bytes": 93062,
+   "sha256": "dd694361b5128c16bd6d685f2ff072e3c098318d0e6ba19c4f2107ae8fa05cc2"
+  },
+  {
+   "key": "data/wav/effect/hyper_novice/hn_shield_chain_rush.wav",
+   "path": "data\\wav\\effect\\hyper_novice\\hn_shield_chain_rush.wav",
+   "source": "data0.grf",
+   "bytes": 60878,
+   "sha256": "b405f7544b004b5bff99a8546a788629261d8cc52b09f899b0c67a96c7cabb3b"
+  },
+  {
+   "key": "data/wav/effect/hyper_novice/hn_spiral_pierce_max.wav",
+   "path": "data\\wav\\effect\\hyper_novice\\hn_spiral_pierce_max.wav",
+   "source": "data0.grf",
+   "bytes": 29072,
+   "sha256": "7d1b447f19197c0c4cecc7ba18f7b71d1f4d411a41f918496644b092987718be"
+  },
+  {
+   "key": "data/wav/effect/ig_grand_judgement.wav",
+   "path": "data\\wav\\effect\\ig_grand_judgement.wav",
+   "source": "data0.grf",
+   "bytes": 40762,
+   "sha256": "07c1d9c177610903cf9374f1b950ffca0c666ef3d4096b197365d80716b4ae4e"
+  },
+  {
+   "key": "data/wav/effect/ig_guard_stance.wav",
+   "path": "data\\wav\\effect\\ig_guard_stance.wav",
+   "source": "data0.grf",
+   "bytes": 21578,
+   "sha256": "0fab2d3d8518c07a827e613ec831937777937e51f693bb7e37c36259e0b12df0"
+  },
+  {
+   "key": "data/wav/effect/ig_guardian_shield.wav",
+   "path": "data\\wav\\effect\\ig_guardian_shield.wav",
+   "source": "data0.grf",
+   "bytes": 50570,
+   "sha256": "969248e8a608b16a16ec60537c5999e710bc6f05bd53124d687f6e2246105a21"
+  },
+  {
+   "key": "data/wav/effect/ig_imperial_cross.wav",
+   "path": "data\\wav\\effect\\ig_imperial_cross.wav",
+   "source": "data.grf",
+   "bytes": 23618,
+   "sha256": "574102a03172fa6ef91d9b9d73f613d26108583007c831da6781202309495225"
+  },
+  {
+   "key": "data/wav/effect/ig_imperial_pressure.wav",
+   "path": "data\\wav\\effect\\ig_imperial_pressure.wav",
+   "source": "data.grf",
+   "bytes": 31044,
+   "sha256": "4a14a4bd2352600a014f3e97b5be372b28bbe1f3cf56d3622487fc1f6fcf9c03"
+  },
+  {
+   "key": "data/wav/effect/ig_judgement_cross.wav",
+   "path": "data\\wav\\effect\\ig_judgement_cross.wav",
+   "source": "data0.grf",
+   "bytes": 34192,
+   "sha256": "ed8ef04988bcdfaa18be1adf5bddda477e9f3ca80e38122b3456cd897ade2343"
+  },
+  {
+   "key": "data/wav/effect/ig_overslash.wav",
+   "path": "data\\wav\\effect\\ig_overslash.wav",
+   "source": "data0.grf",
+   "bytes": 46502,
+   "sha256": "4fbd0d48860e99b7baa722dd3904def61533d093e304bed92a4f2ba8c0961fd4"
+  },
+  {
+   "key": "data/wav/effect/ig_rebound_shield.wav",
+   "path": "data\\wav\\effect\\ig_rebound_shield.wav",
+   "source": "data0.grf",
+   "bytes": 23722,
+   "sha256": "dd568768976984dd55f0cf23cafe790536b127a11e9970144ba4a52fa0f70f83"
+  },
+  {
+   "key": "data/wav/effect/ig_shield_shooting.wav",
+   "path": "data\\wav\\effect\\ig_shield_shooting.wav",
+   "source": "data0.grf",
+   "bytes": 40674,
+   "sha256": "05e5e1a946a2c30742f50ab2a97907abf36e2b7edcebffdf1ae19e0e8c929687"
+  },
+  {
+   "key": "data/wav/effect/ig_ultimate_sacrifice.wav",
+   "path": "data\\wav\\effect\\ig_ultimate_sacrifice.wav",
+   "source": "data0.grf",
+   "bytes": 224436,
+   "sha256": "33f6b1671cc0a58fa7921f036c123b8cca9b77235213d7ca169cf04d047bf03e"
+  },
+  {
+   "key": "data/wav/effect/iq_blazing_flame_blast.wav",
+   "path": "data\\wav\\effect\\iq_blazing_flame_blast.wav",
+   "source": "data.grf",
+   "bytes": 57740,
+   "sha256": "4e132a4155402c0a44657352ec97318076242beafb22e106ad561b11e6f68b33"
+  },
+  {
+   "key": "data/wav/effect/iq_exposion_blaster.wav",
+   "path": "data\\wav\\effect\\iq_exposion_blaster.wav",
+   "source": "data0.grf",
+   "bytes": 50074,
+   "sha256": "7bfb637274a3657525f8e77576a870960300769b5362ebf7683d8e9287aafe6d"
+  },
+  {
+   "key": "data/wav/effect/iq_first_brand.wav",
+   "path": "data\\wav\\effect\\iq_first_brand.wav",
+   "source": "data0.grf",
+   "bytes": 29610,
+   "sha256": "9cb19cfe6afbd04aee875489b3615bcd48c0c35defd4ef7969d2b2b6aa0eba96"
+  },
+  {
+   "key": "data/wav/effect/iq_first_faith_power.wav",
+   "path": "data\\wav\\effect\\iq_first_faith_power.wav",
+   "source": "data0.grf",
+   "bytes": 49252,
+   "sha256": "78d174788292f13ad061890c6e428ad6204efff20e48348249e13a961760c35f"
+  },
+  {
+   "key": "data/wav/effect/iq_judge.wav",
+   "path": "data\\wav\\effect\\iq_judge.wav",
+   "source": "data0.grf",
+   "bytes": 49252,
+   "sha256": "a43a05e1c27f7a774c2ad5ea480e8a578d1918ee3f39094a6d01f80e14976607"
+  },
+  {
+   "key": "data/wav/effect/iq_massive_f_blaster.wav",
+   "path": "data\\wav\\effect\\iq_massive_f_blaster.wav",
+   "source": "data0.grf",
+   "bytes": 80400,
+   "sha256": "7234b24537de923634adc7d0c814ea4eeeaebfdd9fadafdc184bbb9a9350f514"
+  },
+  {
+   "key": "data/wav/effect/iq_oleum_sanctum.wav",
+   "path": "data\\wav\\effect\\iq_oleum_sanctum.wav",
+   "source": "data0.grf",
+   "bytes": 40088,
+   "sha256": "f30d684e4090e6daf6b52cf8158f3a17b9748c9ed74925f54d9d6651382e213a"
+  },
+  {
+   "key": "data/wav/effect/iq_second_faith.wav",
+   "path": "data\\wav\\effect\\iq_second_faith.wav",
+   "source": "data0.grf",
+   "bytes": 29610,
+   "sha256": "2f64d98ace46c75a6eaa36fdee7cb838e0ba094ed4be2961a64aa678dabd15f7"
+  },
+  {
+   "key": "data/wav/effect/iq_second_flame.wav",
+   "path": "data\\wav\\effect\\iq_second_flame.wav",
+   "source": "data0.grf",
+   "bytes": 64182,
+   "sha256": "2c6fac24cd0bc9b091c0f39449c859cfbd44fc9a3042a068ccea2871e08a2eae"
+  },
+  {
+   "key": "data/wav/effect/iq_second_judgement.wav",
+   "path": "data\\wav\\effect\\iq_second_judgement.wav",
+   "source": "data0.grf",
+   "bytes": 32134,
+   "sha256": "60d51e017d297e76bd91d68cf917574fcf31af391f7baa099302a070a9b8d541"
+  },
+  {
+   "key": "data/wav/effect/iq_third_consecration.wav",
+   "path": "data\\wav\\effect\\iq_third_consecration.wav",
+   "source": "data0.grf",
+   "bytes": 73980,
+   "sha256": "4c1d0a9632095545267010d4cb0b7ef910a537f98bc2a7124bfd01de4fd345b9"
+  },
+  {
+   "key": "data/wav/effect/iq_third_exor_flame.wav",
+   "path": "data\\wav\\effect\\iq_third_exor_flame.wav",
+   "source": "data0.grf",
+   "bytes": 51082,
+   "sha256": "1deb2fbb4e7d2347ab8807ee473a524648e6805e76bc0a7fa2fe234efcd03b17"
+  },
+  {
+   "key": "data/wav/effect/iq_third_flame_bomb.wav",
+   "path": "data\\wav\\effect\\iq_third_flame_bomb.wav",
+   "source": "data0.grf",
+   "bytes": 56082,
+   "sha256": "af262a1260d22ad058a2627ed31d6d2c1b317cd69445b00c0edcc295dbacb850"
+  },
+  {
+   "key": "data/wav/effect/iq_third_punish.wav",
+   "path": "data\\wav\\effect\\iq_third_punish.wav",
+   "source": "data0.grf",
+   "bytes": 54914,
+   "sha256": "28941022e7ea919cba7880984845fdf86aaab6b949ad05b541141dab4be3d5a8"
+  },
+  {
+   "key": "data/wav/effect/itempokjuk.wav",
+   "path": "data\\wav\\effect\\itempokjuk.wav",
+   "source": "data0.grf",
+   "bytes": 29540,
+   "sha256": "0cc966ca19897bd12eea3f0a2d35b5fcc27264d3323b4977971e7538eaa99a02"
+  },
+  {
    "key": "data/wav/effect/knight_autocounter.wav",
    "path": "data\\wav\\effect\\knight_autocounter.wav",
    "source": "data0.grf",
@@ -240704,6 +242053,149 @@
    }
   },
   {
+   "key": "data/wav/effect/laziness.wav",
+   "path": "data\\wav\\effect\\laziness.wav",
+   "source": "data0.grf",
+   "bytes": 117152,
+   "sha256": "b04bb21c2c435d896f209233a0481f4c9d1a79885a2c4d3323513d8a969623ca"
+  },
+  {
+   "key": "data/wav/effect/lg_banding.wav",
+   "path": "data\\wav\\effect\\lg_banding.wav",
+   "source": "data0.grf",
+   "bytes": 38020,
+   "sha256": "4bb2e1a5d8e0062b236dbe5eb0b3210dce2a2eb4ae80309331de2963bbce1f27"
+  },
+  {
+   "key": "data/wav/effect/lg_banishingpoint.wav",
+   "path": "data\\wav\\effect\\lg_banishingpoint.wav",
+   "source": "data0.grf",
+   "bytes": 37332,
+   "sha256": "81a87231c874e7eaa9ace2d4530636d3ca96aeec5a45d41bcc3ed50431b3069a"
+  },
+  {
+   "key": "data/wav/effect/lg_cannonspear.wav",
+   "path": "data\\wav\\effect\\lg_cannonspear.wav",
+   "source": "data0.grf",
+   "bytes": 25646,
+   "sha256": "fadb948a0d08e4147828fadbf8d40f96b2ea7d75975b69b6687f838952f23751"
+  },
+  {
+   "key": "data/wav/effect/lg_earthdrive.wav",
+   "path": "data\\wav\\effect\\lg_earthdrive.wav",
+   "source": "data0.grf",
+   "bytes": 102586,
+   "sha256": "1ace39d3e1ce840195d1fb9287ebb3ead1f5c3edbf21b99babbb88c0b3539acc"
+  },
+  {
+   "key": "data/wav/effect/lg_hesperuslit.wav",
+   "path": "data\\wav\\effect\\lg_hesperuslit.wav",
+   "source": "data0.grf",
+   "bytes": 58456,
+   "sha256": "7a605beff7cb8b49eedd441fd8a3f465106493fcea036b3635ad801d9215078c"
+  },
+  {
+   "key": "data/wav/effect/lg_inspiration.wav",
+   "path": "data\\wav\\effect\\lg_inspiration.wav",
+   "source": "data0.grf",
+   "bytes": 43024,
+   "sha256": "56c9cddc474759ef7e5af471f97bb8d6fdcc1d40bf30d250b5c7d18acc783ff0"
+  },
+  {
+   "key": "data/wav/effect/lg_kings_grace.wav",
+   "path": "data\\wav\\effect\\lg_kings_grace.wav",
+   "source": "data0.grf",
+   "bytes": 75652,
+   "sha256": "a7fcd154201dfc125ee1762a7319793c35a789b75102834b1b5dbc4c278f3e5e"
+  },
+  {
+   "key": "data/wav/effect/lg_moonslasher.wav",
+   "path": "data\\wav\\effect\\lg_moonslasher.wav",
+   "source": "data0.grf",
+   "bytes": 34036,
+   "sha256": "598f9271a195c3ab0345c3e241b1d9e9fb8aab930e7e6ecdf1e0f6bae3d91a05"
+  },
+  {
+   "key": "data/wav/effect/lg_overbrand.wav",
+   "path": "data\\wav\\effect\\lg_overbrand.wav",
+   "source": "data0.grf",
+   "bytes": 44420,
+   "sha256": "aecf4fb42fe69e4e38372a4f0e5e71d3573fd462638d048bb759cd3eda44c1e5"
+  },
+  {
+   "key": "data/wav/effect/lg_piety.wav",
+   "path": "data\\wav\\effect\\lg_piety.wav",
+   "source": "data0.grf",
+   "bytes": 114860,
+   "sharedFrom": {
+    "record": "odin-fx-v1",
+    "path": "wav/effect/priest_benedictio.wav"
+   }
+  },
+  {
+   "key": "data/wav/effect/lg_pinpointattack.wav",
+   "path": "data\\wav\\effect\\lg_pinpointattack.wav",
+   "source": "data0.grf",
+   "bytes": 73604,
+   "sha256": "941ea1a69f42cd01b20c48aa6ea119ef89dd217ef6fe6ceb99b7ca2afefa513b"
+  },
+  {
+   "key": "data/wav/effect/lg_prestige.wav",
+   "path": "data\\wav\\effect\\lg_prestige.wav",
+   "source": "data0.grf",
+   "bytes": 60070,
+   "sha256": "9aa35be804f5c879fa947135c0435c5d4183d32542616cdc725fb843d460f885"
+  },
+  {
+   "key": "data/wav/effect/lg_rageburst.wav",
+   "path": "data\\wav\\effect\\lg_rageburst.wav",
+   "source": "data0.grf",
+   "bytes": 33892,
+   "sha256": "77377aa15ab552251100869c259079ca111f42c7858723b98eb8d3cb69ca3e2b"
+  },
+  {
+   "key": "data/wav/effect/lg_rayofgenesis.wav",
+   "path": "data\\wav\\effect\\lg_rayofgenesis.wav",
+   "source": "data0.grf",
+   "bytes": 90500,
+   "sha256": "2fb0606fbdfd0ecf6553a4811d92b4451c507f2e4e141e85bae3233451cc2381"
+  },
+  {
+   "key": "data/wav/effect/lg_reflectdamage.wav",
+   "path": "data\\wav\\effect\\lg_reflectdamage.wav",
+   "source": "data0.grf",
+   "bytes": 29632,
+   "sha256": "fe5c32281bf85854a15db06ca211c0d08d563df31db61ca37380db8a9b5fe6b5"
+  },
+  {
+   "key": "data/wav/effect/lg_shieldpress.wav",
+   "path": "data\\wav\\effect\\lg_shieldpress.wav",
+   "source": "data0.grf",
+   "bytes": 27320,
+   "sha256": "cabebaf76bcbaf673ad74761dc14b6b25ff29d69ede2e8c1d1ad533c62137004"
+  },
+  {
+   "key": "data/wav/effect/lg_shieldspell.wav",
+   "path": "data\\wav\\effect\\lg_shieldspell.wav",
+   "source": "data0.grf",
+   "bytes": 17252,
+   "sha256": "3d95d34d90386a2b63d28c54519a8f35d5dd4c59892dbebc36e31de355344ea4"
+  },
+  {
+   "key": "data/wav/effect/lg_trample.wav",
+   "path": "data\\wav\\effect\\lg_trample.wav",
+   "source": "data0.grf",
+   "bytes": 43012,
+   "sha256": "3b2e6d61f951e4c144c29c4f751cf054a103ae48ec212a64f6d4b7dc78426766"
+  },
+  {
+   "key": "data/wav/effect/maelstrom.wav",
+   "path": "data\\wav\\effect\\maelstrom.wav",
+   "source": "data0.grf",
+   "bytes": 104412,
+   "sha256": "34eb76b86da4184ab55461a005ee119f324c2942d9782ccce29af3aa3110bbad"
+  },
+  {
    "key": "data/wav/effect/magician_thunderstorm.wav",
    "path": "data\\wav\\effect\\magician_thunderstorm.wav",
    "source": "data0.grf",
@@ -240712,6 +242204,27 @@
     "record": "odin-fx-v1",
     "path": "wav/effect/magician_thunderstorm.wav"
    }
+  },
+  {
+   "key": "data/wav/effect/manhole.wav",
+   "path": "data\\wav\\effect\\manhole.wav",
+   "source": "data0.grf",
+   "bytes": 117124,
+   "sha256": "215e2f0b14bcccd00e148bb3709eef822b9d9625008c97fca13f1b42e161f35d"
+  },
+  {
+   "key": "data/wav/effect/mapae.wav",
+   "path": "data\\wav\\effect\\mapae.wav",
+   "source": "data0.grf",
+   "bytes": 107396,
+   "sha256": "79bb8c703a92b9eec2a43310ece9274c136f08ba04cd2fb59617d9c5fba4eeaa"
+  },
+  {
+   "key": "data/wav/effect/metalic.wav",
+   "path": "data\\wav\\effect\\metalic.wav",
+   "source": "data0.grf",
+   "bytes": 64260,
+   "sha256": "2a6d4fe6abffdc99cfac9b4b32e070ad9c9c5596035016cc2852c30134c6195b"
   },
   {
    "key": "data/wav/effect/mon_±Ý°­ºÒ±«.wav",
@@ -240772,6 +242285,181 @@
     "record": "odin-fx-v1",
     "path": "wav/effect/mon_%ed%8f%ad%ea%b8%b0.wav"
    }
+  },
+  {
+   "key": "data/wav/effect/mt_a_machine.wav",
+   "path": "data\\wav\\effect\\mt_a_machine.wav",
+   "source": "data0.grf",
+   "bytes": 43552,
+   "sha256": "b1f96666132254368bcf407bf6a6aeb00edf6bfac9625c8da9dd8254079adfc3"
+  },
+  {
+   "key": "data/wav/effect/mt_axe_stomp.wav",
+   "path": "data\\wav\\effect\\mt_axe_stomp.wav",
+   "source": "data0.grf",
+   "bytes": 71816,
+   "sha256": "b5dbc90c60723532dc4a075f0626347a20ef1e56d3a1f532d7c2aee73db038e4"
+  },
+  {
+   "key": "data/wav/effect/mt_d_machine.wav",
+   "path": "data\\wav\\effect\\mt_d_machine.wav",
+   "source": "data0.grf",
+   "bytes": 60574,
+   "sha256": "4fc674c6801ee8dbd00aaac14e2fb815ee7713705d5ec782f167100b97611b6d"
+  },
+  {
+   "key": "data/wav/effect/mt_energy_cannonade.wav",
+   "path": "data\\wav\\effect\\mt_energy_cannonade.wav",
+   "source": "data.grf",
+   "bytes": 21676,
+   "sha256": "44e95d19f263fd67154f40e0d3d2fd93def2af489dfa0c254827639bcc6408e3"
+  },
+  {
+   "key": "data/wav/effect/mt_mighty_smash.wav",
+   "path": "data\\wav\\effect\\mt_mighty_smash.wav",
+   "source": "data0.grf",
+   "bytes": 20386,
+   "sha256": "4065e7acb4eb6ac4d8ded1b16f6e802dc7c2fdc9e11d88b169ce24c0b9f3beaf"
+  },
+  {
+   "key": "data/wav/effect/mt_powerful_swing.wav",
+   "path": "data\\wav\\effect\\mt_powerful_swing.wav",
+   "source": "data.grf",
+   "bytes": 34522,
+   "sha256": "6bc55c4c676d560606aaf798de8398a98fde4632074378e24c84ab2a351335b5"
+  },
+  {
+   "key": "data/wav/effect/mt_rush_quake.wav",
+   "path": "data\\wav\\effect\\mt_rush_quake.wav",
+   "source": "data0.grf",
+   "bytes": 124262,
+   "sha256": "5053e4a7579b0d333d4c413aaaa5de66252037598a0f44ac3b5450fea9e84a7c"
+  },
+  {
+   "key": "data/wav/effect/mt_rush_strike.wav",
+   "path": "data\\wav\\effect\\mt_rush_strike.wav",
+   "source": "data.grf",
+   "bytes": 36894,
+   "sha256": "98211b70e694f8e5af624f7d8210dbc3045c72a436152178f547108bc91d056f"
+  },
+  {
+   "key": "data/wav/effect/mt_spark_blaster.wav",
+   "path": "data\\wav\\effect\\mt_spark_blaster.wav",
+   "source": "data0.grf",
+   "bytes": 41142,
+   "sha256": "7ba190bd14dee328f2135a470eced8033ef0745eb143b0edf6e0e0b37ab0afb1"
+  },
+  {
+   "key": "data/wav/effect/mt_summon_abr_battle_warior.wav",
+   "path": "data\\wav\\effect\\mt_summon_abr_battle_warior.wav",
+   "source": "data0.grf",
+   "bytes": 30144,
+   "sha256": "d46d04481cbf7524cb05e08447b19f36e2d106b38c39e0d1327744d95befeeaf"
+  },
+  {
+   "key": "data/wav/effect/mt_summon_abr_dual_cannon.wav",
+   "path": "data\\wav\\effect\\mt_summon_abr_dual_cannon.wav",
+   "source": "data0.grf",
+   "bytes": 24122,
+   "sha256": "b4a9a3a399e61670c233075b22227f8fffa86deb376273d2ceeea0a47e8e2155"
+  },
+  {
+   "key": "data/wav/effect/mt_summon_abr_infinity.wav",
+   "path": "data\\wav\\effect\\mt_summon_abr_infinity.wav",
+   "source": "data0.grf",
+   "bytes": 33984,
+   "sha256": "02a588e073ab734ee7919b76b08f309470d682073b3799cf6e67a8856a7ca6ab"
+  },
+  {
+   "key": "data/wav/effect/mt_triple_laser.wav",
+   "path": "data\\wav\\effect\\mt_triple_laser.wav",
+   "source": "data0.grf",
+   "bytes": 31564,
+   "sha256": "d86088dc9df9c62b1808b1db8c49eb5231393d10f576c08e51a9e099578a4acc"
+  },
+  {
+   "key": "data/wav/effect/nc_magma_eruption.wav",
+   "path": "data\\wav\\effect\\nc_magma_eruption.wav",
+   "source": "data0.grf",
+   "bytes": 128900,
+   "sha256": "d7075b5100652f43eedcd02d3dcdc791cbb7aa4681e5e6295b31ba4d30bbf44a"
+  },
+  {
+   "key": "data/wav/effect/night_watch/nw_auto_firing_launcher.wav",
+   "path": "data\\wav\\effect\\night_watch\\nw_auto_firing_launcher.wav",
+   "source": "data0.grf",
+   "bytes": 36796,
+   "sha256": "c7f396cd9603230c80d967a1479c1fee7236fe99e72e8bd667b9e84571bae0eb"
+  },
+  {
+   "key": "data/wav/effect/night_watch/nw_basic_grenade.wav",
+   "path": "data\\wav\\effect\\night_watch\\nw_basic_grenade.wav",
+   "source": "data0.grf",
+   "bytes": 41758,
+   "sha256": "8da972314abd0369ed47d27fbcd418a13e2110c49e4bc4a649efcadca40f2bcc"
+  },
+  {
+   "key": "data/wav/effect/night_watch/nw_hidden_card.wav",
+   "path": "data\\wav\\effect\\night_watch\\nw_hidden_card.wav",
+   "source": "data0.grf",
+   "bytes": 65026,
+   "sha256": "1ab6108c1e0f03132a0569aa122739a47802531f6a845b7667c7bef0b8ab3db9"
+  },
+  {
+   "key": "data/wav/effect/night_watch/nw_intensive_aim.wav",
+   "path": "data\\wav\\effect\\night_watch\\nw_intensive_aim.wav",
+   "source": "data0.grf",
+   "bytes": 21116,
+   "sha256": "a92efd65f9245af3aade17e90e3b1731e273a04dd7d56943fb6d898025794fe0"
+  },
+  {
+   "key": "data/wav/effect/night_watch/nw_magazine_for_one.wav",
+   "path": "data\\wav\\effect\\night_watch\\nw_magazine_for_one.wav",
+   "source": "data0.grf",
+   "bytes": 46794,
+   "sha256": "1c1f1aa51d78ce3f524cbfc4353086126c93681e989be843a7532d7ac5224b75"
+  },
+  {
+   "key": "data/wav/effect/night_watch/nw_midnight_fallen.wav",
+   "path": "data\\wav\\effect\\night_watch\\nw_midnight_fallen.wav",
+   "source": "data.grf",
+   "bytes": 40402,
+   "sha256": "fa238176a933f3690763a8df00f58b364097a9d20fba7313a88cf9f265e4b46c"
+  },
+  {
+   "key": "data/wav/effect/night_watch/nw_only_one_bullet.wav",
+   "path": "data\\wav\\effect\\night_watch\\nw_only_one_bullet.wav",
+   "source": "data0.grf",
+   "bytes": 15910,
+   "sha256": "34e79cf710781b4c9b138afe122d7ac0803e29dd190b6e94ac9f3a67e79e575d"
+  },
+  {
+   "key": "data/wav/effect/night_watch/nw_spiral_shooting.wav",
+   "path": "data\\wav\\effect\\night_watch\\nw_spiral_shooting.wav",
+   "source": "data0.grf",
+   "bytes": 33644,
+   "sha256": "4baa2750cd71066a12c6b27d3ac50ef38f20b82570efce7312935212639f14e2"
+  },
+  {
+   "key": "data/wav/effect/night_watch/nw_wild_fire.wav",
+   "path": "data\\wav\\effect\\night_watch\\nw_wild_fire.wav",
+   "source": "data0.grf",
+   "bytes": 46310,
+   "sha256": "ae1f417bfd53876c4a6d4e6b1c8ec4647e050b6c956b468315dabca02600b1ce"
+  },
+  {
+   "key": "data/wav/effect/p_failed.wav",
+   "path": "data\\wav\\effect\\p_failed.wav",
+   "source": "data0.grf",
+   "bytes": 78852,
+   "sha256": "4f4e1798cdb09b5dd303e602acaa026ab725f7a41effe9370f88e6fe60fa0821"
+  },
+  {
+   "key": "data/wav/effect/p_success.wav",
+   "path": "data\\wav\\effect\\p_success.wav",
+   "source": "data0.grf",
+   "bytes": 82884,
+   "sha256": "9a549b56cd8da8c13ed985615c9013f067e45956bc64aaadbc4a0684eb9966f1"
   },
   {
    "key": "data/wav/effect/priest_aspersio.wav",
@@ -240914,6 +242602,76 @@
    }
   },
   {
+   "key": "data/wav/effect/rainstorm.wav",
+   "path": "data\\wav\\effect\\rainstorm.wav",
+   "source": "data0.grf",
+   "bytes": 33060,
+   "sha256": "6281f4f12ecd1397285539b34b90c621cb7a8d2031fd032f47ef80006d8fac7f"
+  },
+  {
+   "key": "data/wav/effect/reproduce.wav",
+   "path": "data\\wav\\effect\\reproduce.wav",
+   "source": "data0.grf",
+   "bytes": 11274,
+   "sha256": "2c50c029b2f8f28f9284ac1c4932af83a5af01f309550e9aaac94ee9374fad09"
+  },
+  {
+   "key": "data/wav/effect/reverberation.wav",
+   "path": "data\\wav\\effect\\reverberation.wav",
+   "source": "data0.grf",
+   "bytes": 60932,
+   "sha256": "41b71b3676d0baace80568eff7d18942faf93304cfa8b26beb3ab7d6402793a7"
+  },
+  {
+   "key": "data/wav/effect/rl_c_marker.wav",
+   "path": "data\\wav\\effect\\rl_c_marker.wav",
+   "source": "data0.grf",
+   "bytes": 67200,
+   "sha256": "2ac10bda348c4f24f3e60201cefbfae728c9274cb943ee380748a4692668de45"
+  },
+  {
+   "key": "data/wav/effect/rl_d_tail.wav",
+   "path": "data\\wav\\effect\\rl_d_tail.wav",
+   "source": "data0.grf",
+   "bytes": 58884,
+   "sha256": "2c643e95b3f5eba8316a0ac5afb1544f293279c22a24375762adfc9f2d092228"
+  },
+  {
+   "key": "data/wav/effect/rl_fire_rain.wav",
+   "path": "data\\wav\\effect\\rl_fire_rain.wav",
+   "source": "data0.grf",
+   "bytes": 117760,
+   "sha256": "515e9041bfb922bc6bf90ba75e76c130d3d0ab871b40948fcbdfcedab3781ac2"
+  },
+  {
+   "key": "data/wav/effect/rl_h_mine.wav",
+   "path": "data\\wav\\effect\\rl_h_mine.wav",
+   "source": "data0.grf",
+   "bytes": 90496,
+   "sha256": "a94c444150763b15a259769b5e232e0d12ca1ed3fd1627991324c6a1da64c5f3"
+  },
+  {
+   "key": "data/wav/effect/rl_hammer_of_god.wav",
+   "path": "data\\wav\\effect\\rl_hammer_of_god.wav",
+   "source": "data0.grf",
+   "bytes": 55168,
+   "sha256": "326b9a3d5ca640066978b7c3649eb03517cd403df11a5eac009021e2e19a3bc3"
+  },
+  {
+   "key": "data/wav/effect/rl_s_storm.wav",
+   "path": "data\\wav\\effect\\rl_s_storm.wav",
+   "source": "data0.grf",
+   "bytes": 205440,
+   "sha256": "5f6bd000ab0940be591b5114725162d946282ed59e8904cb8419f6ac77bbd6e2"
+  },
+  {
+   "key": "data/wav/effect/rl_slugshot.wav",
+   "path": "data\\wav\\effect\\rl_slugshot.wav",
+   "source": "data0.grf",
+   "bytes": 89728,
+   "sha256": "ff9a955f4ea66db2c6543b44d7eeddcf310edba31700f4a5fdbbe1891be82e88"
+  },
+  {
    "key": "data/wav/effect/rog_back stap.wav",
    "path": "data\\wav\\effect\\rog_back stap.wav",
    "source": "data0.grf",
@@ -240964,6 +242722,559 @@
    }
   },
   {
+   "key": "data/wav/effect/shc_cross_slash.wav",
+   "path": "data\\wav\\effect\\shc_cross_slash.wav",
+   "source": "data.grf",
+   "bytes": 29166,
+   "sha256": "a74fbba21b0f2204594efe9c57fdd96403cb832d25daf8670c454862353573a6"
+  },
+  {
+   "key": "data/wav/effect/shc_dancing_knife.wav",
+   "path": "data\\wav\\effect\\shc_dancing_knife.wav",
+   "source": "data0.grf",
+   "bytes": 31370,
+   "sha256": "122a4212f9bccd6182f126e77e70f30886e17ec37382fdd012f829158957fa32"
+  },
+  {
+   "key": "data/wav/effect/shc_eternal_slash.wav",
+   "path": "data\\wav\\effect\\shc_eternal_slash.wav",
+   "source": "data0.grf",
+   "bytes": 20894,
+   "sha256": "8e5ffb2fd00447ad86d1975169fcaba5be225e5f0b1e22fae1cea87acdb913d1"
+  },
+  {
+   "key": "data/wav/effect/shc_fatal_shadow_crow.wav",
+   "path": "data\\wav\\effect\\shc_fatal_shadow_crow.wav",
+   "source": "data0.grf",
+   "bytes": 25946,
+   "sha256": "3f630ddefeffab8d097971af9dad2239a892de24296c41876858ef55dd19bf80"
+  },
+  {
+   "key": "data/wav/effect/shc_impact_crater.wav",
+   "path": "data\\wav\\effect\\shc_impact_crater.wav",
+   "source": "data0.grf",
+   "bytes": 14258,
+   "sha256": "8352ce55610b83d2185ae8004acc4173654292706412109c78a3ba1cda5b89f9"
+  },
+  {
+   "key": "data/wav/effect/shc_potent_venom.wav",
+   "path": "data\\wav\\effect\\shc_potent_venom.wav",
+   "source": "data0.grf",
+   "bytes": 33514,
+   "sha256": "7e607107adeb14ac918002bdb541204dd12560dc0dfe5de6dd70fc9ceef0e1ea"
+  },
+  {
+   "key": "data/wav/effect/shc_savage_impact.wav",
+   "path": "data\\wav\\effect\\shc_savage_impact.wav",
+   "source": "data0.grf",
+   "bytes": 34972,
+   "sha256": "03b3125cbf52581b306b57a1b1937fb77a2e7619c28d19fcd0ce77f32c2a24d5"
+  },
+  {
+   "key": "data/wav/effect/shc_shadow_exceed.wav",
+   "path": "data\\wav\\effect\\shc_shadow_exceed.wav",
+   "source": "data0.grf",
+   "bytes": 28720,
+   "sha256": "056eef2eb6dab4ba1d3c05c06ab0abc44ec67a59724a1f82ee5d18414fa440a4"
+  },
+  {
+   "key": "data/wav/effect/shc_shadow_stab.wav",
+   "path": "data\\wav\\effect\\shc_shadow_stab.wav",
+   "source": "data0.grf",
+   "bytes": 29108,
+   "sha256": "3589e50732f20671afcf582cbcae7738a24cd296c42a5c51d92a6fa7771f12ef"
+  },
+  {
+   "key": "data/wav/effect/shinkiro_shiranui/ss_akumukesu.wav",
+   "path": "data\\wav\\effect\\shinkiro_shiranui\\ss_akumukesu.wav",
+   "source": "data0.grf",
+   "bytes": 25926,
+   "sha256": "1652687015bec25c189a3e3624b39443a69cbd6bed70a2181f7c78016cc4c87c"
+  },
+  {
+   "key": "data/wav/effect/shinkiro_shiranui/ss_ankokuryuuakumu.wav",
+   "path": "data\\wav\\effect\\shinkiro_shiranui\\ss_ankokuryuuakumu.wav",
+   "source": "data0.grf",
+   "bytes": 87124,
+   "sha256": "8dab6419da7df7ea0e467344eda5b6d2c24c3127ed8a2cb2b13d772f099f468f"
+  },
+  {
+   "key": "data/wav/effect/shinkiro_shiranui/ss_antenpou.wav",
+   "path": "data\\wav\\effect\\shinkiro_shiranui\\ss_antenpou.wav",
+   "source": "data0.grf",
+   "bytes": 108314,
+   "sha256": "4c56a4d6ecd6665a2265035513017755e871f178e0c6ba4d73bbbc91283506c5"
+  },
+  {
+   "key": "data/wav/effect/shinkiro_shiranui/ss_four_charm.wav",
+   "path": "data\\wav\\effect\\shinkiro_shiranui\\ss_four_charm.wav",
+   "source": "data.grf",
+   "bytes": 35182,
+   "sha256": "86f6e75da934a18d0d15cb5018b79e8507f51b87e06765055c48393c8f9cd788"
+  },
+  {
+   "key": "data/wav/effect/shinkiro_shiranui/ss_fuumakouchiku.wav",
+   "path": "data\\wav\\effect\\shinkiro_shiranui\\ss_fuumakouchiku.wav",
+   "source": "data0.grf",
+   "bytes": 38166,
+   "sha256": "e7c63159389fe3c438491de759890b20ade3b96ceac31d644137aa68857b70a0"
+  },
+  {
+   "key": "data/wav/effect/shinkiro_shiranui/ss_fuumashouaku.wav",
+   "path": "data\\wav\\effect\\shinkiro_shiranui\\ss_fuumashouaku.wav",
+   "source": "data.grf",
+   "bytes": 35242,
+   "sha256": "387552108e54176e47b608830cf7ecb6c29ca96fa5c11596461f615f95f94aca"
+  },
+  {
+   "key": "data/wav/effect/shinkiro_shiranui/ss_hitouakumu.wav",
+   "path": "data\\wav\\effect\\shinkiro_shiranui\\ss_hitouakumu.wav",
+   "source": "data0.grf",
+   "bytes": 37252,
+   "sha256": "cfe6bd85edf8c1bfa385131200f6e7a980bb8c9611a952ede4122075c06da74c"
+  },
+  {
+   "key": "data/wav/effect/shinkiro_shiranui/ss_kagegari.wav",
+   "path": "data\\wav\\effect\\shinkiro_shiranui\\ss_kagegari.wav",
+   "source": "data0.grf",
+   "bytes": 30690,
+   "sha256": "b0d30edb090ea04d030edb04f68aa0dc57004749f24d6d0cc608ab91efaf0380"
+  },
+  {
+   "key": "data/wav/effect/shinkiro_shiranui/ss_kagegissen.wav",
+   "path": "data\\wav\\effect\\shinkiro_shiranui\\ss_kagegissen.wav",
+   "source": "data0.grf",
+   "bytes": 32568,
+   "sha256": "0973567d039adc405bb5616b15beec91edd668725900263980e3e8e780f3029d"
+  },
+  {
+   "key": "data/wav/effect/shinkiro_shiranui/ss_kinryuuhou.wav",
+   "path": "data\\wav\\effect\\shinkiro_shiranui\\ss_kinryuuhou.wav",
+   "source": "data0.grf",
+   "bytes": 49376,
+   "sha256": "cb11395c9039b993457d2f5ae1eb0afd86a61a371062a7837e76b84c94da04be"
+  },
+  {
+   "key": "data/wav/effect/shinkiro_shiranui/ss_kunaikussetsu.wav",
+   "path": "data\\wav\\effect\\shinkiro_shiranui\\ss_kunaikussetsu.wav",
+   "source": "data0.grf",
+   "bytes": 39646,
+   "sha256": "7260f1f51948f31392092d9a4430f3f2efff94227fcbb69384ecdbc34b6c5bd1"
+  },
+  {
+   "key": "data/wav/effect/shinkiro_shiranui/ss_kunaiwaikyoku.wav",
+   "path": "data\\wav\\effect\\shinkiro_shiranui\\ss_kunaiwaikyoku.wav",
+   "source": "data0.grf",
+   "bytes": 11576,
+   "sha256": "987c4e2c91aebbcfba2797cb7f6f61b3d3be3666ee3f81b6d46d018459c2db10"
+  },
+  {
+   "key": "data/wav/effect/shinkiro_shiranui/ss_raidenpou.wav",
+   "path": "data\\wav\\effect\\shinkiro_shiranui\\ss_raidenpou.wav",
+   "source": "data0.grf",
+   "bytes": 82616,
+   "sha256": "4299765b3a94f451ba7c056e99bf9953dd32c3ad5a4e0080cb1bd0b8804cf425"
+  },
+  {
+   "key": "data/wav/effect/shinkiro_shiranui/ss_reiketsuhou.wav",
+   "path": "data\\wav\\effect\\shinkiro_shiranui\\ss_reiketsuhou.wav",
+   "source": "data0.grf",
+   "bytes": 27924,
+   "sha256": "9dcdf9c4f8a1113bfa650b3b02b2bea3c355f8cba79e70786f031f2b94c1976e"
+  },
+  {
+   "key": "data/wav/effect/shinkiro_shiranui/ss_sekienhou.wav",
+   "path": "data\\wav\\effect\\shinkiro_shiranui\\ss_sekienhou.wav",
+   "source": "data0.grf",
+   "bytes": 67848,
+   "sha256": "4761d1efe1de0bed5b43fd525116a22c6edd5782a317e454fe1e5bf4946c827f"
+  },
+  {
+   "key": "data/wav/effect/shinkiro_shiranui/ss_shimiru.wav",
+   "path": "data\\wav\\effect\\shinkiro_shiranui\\ss_shimiru.wav",
+   "source": "data0.grf",
+   "bytes": 39904,
+   "sha256": "f4e3ebe1a0276d6865fd932c5a70406cd4627ffcbaf0fcaeca9e387546755ef1"
+  },
+  {
+   "key": "data/wav/effect/shinkiro_shiranui/ss_tokedasu.wav",
+   "path": "data\\wav\\effect\\shinkiro_shiranui\\ss_tokedasu.wav",
+   "source": "data0.grf",
+   "bytes": 19262,
+   "sha256": "08ba80f2ed6f1131d26b6dc999f7b377d420b7f01bd30f1445ba848a84a2f520"
+  },
+  {
+   "key": "data/wav/effect/sky_emperor/ske_all_in_the_sky.wav",
+   "path": "data\\wav\\effect\\sky_emperor\\ske_all_in_the_sky.wav",
+   "source": "data0.grf",
+   "bytes": 101388,
+   "sha256": "6f5e2bd6445c277b24c27e23fe9d0425b3bbbfa7cd2328c260f5c47fce209e7e"
+  },
+  {
+   "key": "data/wav/effect/sky_emperor/ske_dawn_break.wav",
+   "path": "data\\wav\\effect\\sky_emperor\\ske_dawn_break.wav",
+   "source": "data0.grf",
+   "bytes": 35180,
+   "sha256": "0e61d6c1c6cdfa2d5b1777d831e99bd49e6e737c1f400380fa64b9acfd7fb45a"
+  },
+  {
+   "key": "data/wav/effect/sky_emperor/ske_enchanting_sky.wav",
+   "path": "data\\wav\\effect\\sky_emperor\\ske_enchanting_sky.wav",
+   "source": "data0.grf",
+   "bytes": 53966,
+   "sha256": "396dbdac33c71ab6bd11d42ca48f11743ef6fb3d195833de7ec3f0ad5b0fb0af"
+  },
+  {
+   "key": "data/wav/effect/sky_emperor/ske_midnight_kick.wav",
+   "path": "data\\wav\\effect\\sky_emperor\\ske_midnight_kick.wav",
+   "source": "data0.grf",
+   "bytes": 27880,
+   "sha256": "f6c73a416ad30399800e780af7061cafe95b7d1c337eb637df93526125f6c5a3"
+  },
+  {
+   "key": "data/wav/effect/sky_emperor/ske_noon_blast.wav",
+   "path": "data\\wav\\effect\\sky_emperor\\ske_noon_blast.wav",
+   "source": "data0.grf",
+   "bytes": 53016,
+   "sha256": "3cec6dc72114ae13859f2047529398ec6ec812b19b7414801df3db2b1cb71b78"
+  },
+  {
+   "key": "data/wav/effect/sky_emperor/ske_sky_moon.wav",
+   "path": "data\\wav\\effect\\sky_emperor\\ske_sky_moon.wav",
+   "source": "data.grf",
+   "bytes": 33592,
+   "sha256": "66ae499510c7c6e36c97d3c58e034bea1b5187be3155654f584bed9a98992026"
+  },
+  {
+   "key": "data/wav/effect/sky_emperor/ske_sky_sun.wav",
+   "path": "data\\wav\\effect\\sky_emperor\\ske_sky_sun.wav",
+   "source": "data.grf",
+   "bytes": 50506,
+   "sha256": "fd87ed3a90c6328945f22fb36d803b3eebf0d8231a69740346c10a8a1aadf316"
+  },
+  {
+   "key": "data/wav/effect/sky_emperor/ske_star_burst.wav",
+   "path": "data\\wav\\effect\\sky_emperor\\ske_star_burst.wav",
+   "source": "data0.grf",
+   "bytes": 26544,
+   "sha256": "1457d8f228e2c84984803a76c4c5952f8270ab89a4be7a1de864b129a07c0d58"
+  },
+  {
+   "key": "data/wav/effect/sky_emperor/ske_star_cannon.wav",
+   "path": "data\\wav\\effect\\sky_emperor\\ske_star_cannon.wav",
+   "source": "data0.grf",
+   "bytes": 26544,
+   "sha256": "1457d8f228e2c84984803a76c4c5952f8270ab89a4be7a1de864b129a07c0d58"
+  },
+  {
+   "key": "data/wav/effect/sky_emperor/ske_star_light_kick.wav",
+   "path": "data\\wav\\effect\\sky_emperor\\ske_star_light_kick.wav",
+   "source": "data.grf",
+   "bytes": 59056,
+   "sha256": "b586959bd0cd3ca686fbae87aa989f9becadf231eec0e413f54739224d4cdfe5"
+  },
+  {
+   "key": "data/wav/effect/sky_emperor/ske_sunset_blast.wav",
+   "path": "data\\wav\\effect\\sky_emperor\\ske_sunset_blast.wav",
+   "source": "data0.grf",
+   "bytes": 51604,
+   "sha256": "20d38f91defdc8e90184f6b6e5d0f3c637c831a94bc4c999dc90d66e8836b360"
+  },
+  {
+   "key": "data/wav/effect/so_elemental_shield.wav",
+   "path": "data\\wav\\effect\\so_elemental_shield.wav",
+   "source": "data0.grf",
+   "bytes": 93192,
+   "sha256": "86157b0a49707eb4be842b44cba1d63a7f1c4f84f5b7231cc41d569388cb258c"
+  },
+  {
+   "key": "data/wav/effect/soul_ascetic/soa_soul_gathering.wav",
+   "path": "data\\wav\\effect\\soul_ascetic\\soa_soul_gathering.wav",
+   "source": "data0.grf",
+   "bytes": 33428,
+   "sha256": "e0050f2de6e1f92c4bd419b06671e8db1fbec0d4ba82a3b73aadfd59ebd81c9e"
+  },
+  {
+   "key": "data/wav/effect/soul_ascetic/soa_soul_of_heaven_and_earth.wav",
+   "path": "data\\wav\\effect\\soul_ascetic\\soa_soul_of_heaven_and_earth.wav",
+   "source": "data0.grf",
+   "bytes": 76086,
+   "sha256": "98c5f827f53d143979fe436ca7fd7787ce7247df65e244129a123c64e64ed26a"
+  },
+  {
+   "key": "data/wav/effect/soul_ascetic/soa_talisman_of_black_tortoise.wav",
+   "path": "data\\wav\\effect\\soul_ascetic\\soa_talisman_of_black_tortoise.wav",
+   "source": "data0.grf",
+   "bytes": 79432,
+   "sha256": "cf286f6a06e55679d8f74b041c8eebe550594c2f35c4ff0c2842d2ea015c4c0e"
+  },
+  {
+   "key": "data/wav/effect/soul_ascetic/soa_talisman_of_blue_dragon.wav",
+   "path": "data\\wav\\effect\\soul_ascetic\\soa_talisman_of_blue_dragon.wav",
+   "source": "data0.grf",
+   "bytes": 61636,
+   "sha256": "ae39db37d90b8a0dac5cc9a8afc76a5535014bdc3a1a4dc4ea2011d9afd1d026"
+  },
+  {
+   "key": "data/wav/effect/soul_ascetic/soa_talisman_of_four_bearing_god.wav",
+   "path": "data\\wav\\effect\\soul_ascetic\\soa_talisman_of_four_bearing_god.wav",
+   "source": "data0.grf",
+   "bytes": 47284,
+   "sha256": "df9a7595329a5792eae72174d4eeadbd24fce9a225a0f4efda0fb4c3f4549b19"
+  },
+  {
+   "key": "data/wav/effect/soul_ascetic/soa_talisman_of_protection.wav",
+   "path": "data\\wav\\effect\\soul_ascetic\\soa_talisman_of_protection.wav",
+   "source": "data0.grf",
+   "bytes": 96224,
+   "sha256": "c9a62e668e64c141dadd7b26984eabc5e97f6ce67974f050142effa43b21609d"
+  },
+  {
+   "key": "data/wav/effect/soul_ascetic/soa_talisman_of_red_phoenix.wav",
+   "path": "data\\wav\\effect\\soul_ascetic\\soa_talisman_of_red_phoenix.wav",
+   "source": "data0.grf",
+   "bytes": 69568,
+   "sha256": "b95a310f97fadedad515e30e3e7acf39e005e0d65414e645a2b4d16e114982d5"
+  },
+  {
+   "key": "data/wav/effect/soul_ascetic/soa_talisman_of_soul_stealing.wav",
+   "path": "data\\wav\\effect\\soul_ascetic\\soa_talisman_of_soul_stealing.wav",
+   "source": "data0.grf",
+   "bytes": 86310,
+   "sha256": "814b68e4db82bd5ab3ed2d8d7ac9825eb4eb17c22c7a5f67b2357b26dc63089e"
+  },
+  {
+   "key": "data/wav/effect/soul_ascetic/soa_talisman_of_warrior.wav",
+   "path": "data\\wav\\effect\\soul_ascetic\\soa_talisman_of_warrior.wav",
+   "source": "data0.grf",
+   "bytes": 69064,
+   "sha256": "d36ff41c504587abcf60d3f554cf5885bd6087eeda2ed926a1c0a79a9a67d577"
+  },
+  {
+   "key": "data/wav/effect/soul_ascetic/soa_talisman_of_white_tiger.wav",
+   "path": "data\\wav\\effect\\soul_ascetic\\soa_talisman_of_white_tiger.wav",
+   "source": "data0.grf",
+   "bytes": 51492,
+   "sha256": "ff37b95ad5b696295804e40f6751f85229bcbe2f4367fd228b1c963b8606bd13"
+  },
+  {
+   "key": "data/wav/effect/spirit_handler/sh_blessing_of_mystical_creatures.wav",
+   "path": "data\\wav\\effect\\spirit_handler\\sh_blessing_of_mystical_creatures.wav",
+   "source": "data0.grf",
+   "bytes": 52708,
+   "sha256": "3cecc757e0d80c8cf034a71413c31dd6cb6688160b68c988edfebf6fc2bc4ba5"
+  },
+  {
+   "key": "data/wav/effect/spirit_handler/sh_chul_ho_battering.wav",
+   "path": "data\\wav\\effect\\spirit_handler\\sh_chul_ho_battering.wav",
+   "source": "data.grf",
+   "bytes": 26900,
+   "sha256": "ce460b6de187c798e983f2fe7cfce61cefd7f77a710a26524a9ac963066fc7b4"
+  },
+  {
+   "key": "data/wav/effect/spirit_handler/sh_chul_ho_sonic_claw.wav",
+   "path": "data\\wav\\effect\\spirit_handler\\sh_chul_ho_sonic_claw.wav",
+   "source": "data0.grf",
+   "bytes": 31002,
+   "sha256": "a8ffffdbe0384c7d272d48e3f5adb6bedcd6a30937cc4b93942e7045c7c77274"
+  },
+  {
+   "key": "data/wav/effect/spirit_handler/sh_colors_of_hyun_rok.wav",
+   "path": "data\\wav\\effect\\spirit_handler\\sh_colors_of_hyun_rok.wav",
+   "source": "data0.grf",
+   "bytes": 6856,
+   "sha256": "5938dd67c2d82251864440ba8aef144950e4e8e93e2e977c526503aeb3e61a6c"
+  },
+  {
+   "key": "data/wav/effect/spirit_handler/sh_hogogong_strike.wav",
+   "path": "data\\wav\\effect\\spirit_handler\\sh_hogogong_strike.wav",
+   "source": "data0.grf",
+   "bytes": 30828,
+   "sha256": "707ca8599b2de98394bc701ba55f15684ea736f87d069eddf56840bc4e6ec7d6"
+  },
+  {
+   "key": "data/wav/effect/spirit_handler/sh_howling_of_chul_ho.wav",
+   "path": "data\\wav\\effect\\spirit_handler\\sh_howling_of_chul_ho.wav",
+   "source": "data0.grf",
+   "bytes": 42956,
+   "sha256": "34b5a5c2d8a031ba9b19d40227e1f0a4d49bb0f81c93d1848513575c2a8645cb"
+  },
+  {
+   "key": "data/wav/effect/spirit_handler/sh_hyun_rok_cannon.wav",
+   "path": "data\\wav\\effect\\spirit_handler\\sh_hyun_rok_cannon.wav",
+   "source": "data0.grf",
+   "bytes": 34914,
+   "sha256": "e27ef29c70df9e21d3cc199eefe80aa8b52804bd06061a1e02f62771ff2168c6"
+  },
+  {
+   "key": "data/wav/effect/spirit_handler/sh_hyun_rok_spirit_power.wav",
+   "path": "data\\wav\\effect\\spirit_handler\\sh_hyun_rok_spirit_power.wav",
+   "source": "data.grf",
+   "bytes": 66842,
+   "sha256": "6a9122a608aba8a4278c031eabf7643d12da8bfdf4b9030d87c77ce192c79107"
+  },
+  {
+   "key": "data/wav/effect/spirit_handler/sh_hyun_roks_breeze.wav",
+   "path": "data\\wav\\effect\\spirit_handler\\sh_hyun_roks_breeze.wav",
+   "source": "data0.grf",
+   "bytes": 42932,
+   "sha256": "998b1ea6ebf42ef4293686157cfa185eda01d8a468a29f200997d9d0d453727e"
+  },
+  {
+   "key": "data/wav/effect/spirit_handler/sh_ki_sul_rampage.wav",
+   "path": "data\\wav\\effect\\spirit_handler\\sh_ki_sul_rampage.wav",
+   "source": "data0.grf",
+   "bytes": 61160,
+   "sha256": "cd9bc967812ec635d1a075cf61adc39e0717b00cb6aa20a33c05bf7461d27561"
+  },
+  {
+   "key": "data/wav/effect/spirit_handler/sh_ki_sul_water_spraying.wav",
+   "path": "data\\wav\\effect\\spirit_handler\\sh_ki_sul_water_spraying.wav",
+   "source": "data0.grf",
+   "bytes": 86314,
+   "sha256": "4e47353241ce0f9da45c010f94977f47775c4fd182248a9c572f3a060e2f1227"
+  },
+  {
+   "key": "data/wav/effect/spirit_handler/sh_marine_festival_of_ki_sul.wav",
+   "path": "data\\wav\\effect\\spirit_handler\\sh_marine_festival_of_ki_sul.wav",
+   "source": "data0.grf",
+   "bytes": 76122,
+   "sha256": "9ecf8a1341e120227658a14573fb23969d53bfb5bacb0450af34b9ddcd6ae102"
+  },
+  {
+   "key": "data/wav/effect/spirit_handler/sh_sandy_festival_of_ki_sul.wav",
+   "path": "data\\wav\\effect\\spirit_handler\\sh_sandy_festival_of_ki_sul.wav",
+   "source": "data0.grf",
+   "bytes": 58458,
+   "sha256": "7609b7522fa38e1418f0df2688c2140a7965de4cbe5b9eec888b30d19bb7fd7c"
+  },
+  {
+   "key": "data/wav/effect/spirit_handler/sh_temporary_communion.wav",
+   "path": "data\\wav\\effect\\spirit_handler\\sh_temporary_communion.wav",
+   "source": "data0.grf",
+   "bytes": 62660,
+   "sha256": "d5c6e6e794b63153e2b51f70dbdd7f4dbdcdb1a89c36e637b8ab80ec24135ea3"
+  },
+  {
+   "key": "data/wav/effect/sr_crescentelbow.wav",
+   "path": "data\\wav\\effect\\sr_crescentelbow.wav",
+   "source": "data0.grf",
+   "bytes": 28814,
+   "sha256": "a6aa91c34094c1e1c873f4b09d61cb32699d4d1390aedc793fc6fde6253b79fd"
+  },
+  {
+   "key": "data/wav/effect/sr_cursedcircle.wav",
+   "path": "data\\wav\\effect\\sr_cursedcircle.wav",
+   "source": "data0.grf",
+   "bytes": 41226,
+   "sha256": "bd37f343aeb954460e7de6cfa27f8c154f9230954ef86828bfb32d1ba80b9147"
+  },
+  {
+   "key": "data/wav/effect/sr_dragoncombo.wav",
+   "path": "data\\wav\\effect\\sr_dragoncombo.wav",
+   "source": "data0.grf",
+   "bytes": 23776,
+   "sha256": "2c7654cc6c14d9875b67c9dcf6fd71afaa76d6a5e45e9e893cc85fd5f45fb2a6"
+  },
+  {
+   "key": "data/wav/effect/sr_earthshaker.wav",
+   "path": "data\\wav\\effect\\sr_earthshaker.wav",
+   "source": "data0.grf",
+   "bytes": 54722,
+   "sha256": "3b7daf42b91d1655bcad87cac5678cdc8673da284c17d746ee43b80b07975b2d"
+  },
+  {
+   "key": "data/wav/effect/sr_fallenempire.wav",
+   "path": "data\\wav\\effect\\sr_fallenempire.wav",
+   "source": "data0.grf",
+   "bytes": 26204,
+   "sha256": "caec676a779e529b9ec7ae739e7aaa65cebec3d0e0380d5c68e0142f563e35e0"
+  },
+  {
+   "key": "data/wav/effect/sr_flashcombo.wav",
+   "path": "data\\wav\\effect\\sr_flashcombo.wav",
+   "source": "data0.grf",
+   "bytes": 148178,
+   "sha256": "0c3e65f97aaad7905f1ef62ea8d73f44f3abe033b22c6283feccfa9944032394"
+  },
+  {
+   "key": "data/wav/effect/sr_gateofhell.wav",
+   "path": "data\\wav\\effect\\sr_gateofhell.wav",
+   "source": "data0.grf",
+   "bytes": 71490,
+   "sha256": "4031e9d863bb7292e79ab07ed7bf259dab4b88dca0e5ec3e488ab74ab77242d2"
+  },
+  {
+   "key": "data/wav/effect/sr_howlingoflion.wav",
+   "path": "data\\wav\\effect\\sr_howlingoflion.wav",
+   "source": "data0.grf",
+   "bytes": 161386,
+   "sha256": "fde518654f9ee453677f47e1749057845fc6cd66ea40e1a85caea8703513599e"
+  },
+  {
+   "key": "data/wav/effect/sr_knucklearrow.wav",
+   "path": "data\\wav\\effect\\sr_knucklearrow.wav",
+   "source": "data0.grf",
+   "bytes": 46086,
+   "sha256": "660f26a79a1d797241d672065e268b016cb873efb285d831b86a7a6f3ee79abc"
+  },
+  {
+   "key": "data/wav/effect/sr_lightningwalk.wav",
+   "path": "data\\wav\\effect\\sr_lightningwalk.wav",
+   "source": "data0.grf",
+   "bytes": 75524,
+   "sha256": "58c6dd136d601b7fb39182383c019b042f02394b2aaa92b92f3a28a4c9c515b5"
+  },
+  {
+   "key": "data/wav/effect/sr_powervelocity.wav",
+   "path": "data\\wav\\effect\\sr_powervelocity.wav",
+   "source": "data0.grf",
+   "bytes": 86404,
+   "sha256": "ed791b4d0d4be5fa228d6cb93885699864b71ee574032f78c7847560b26664ed"
+  },
+  {
+   "key": "data/wav/effect/sr_raisingdragon.wav",
+   "path": "data\\wav\\effect\\sr_raisingdragon.wav",
+   "source": "data0.grf",
+   "bytes": 44210,
+   "sha256": "e324b7066081493131bab8c86fd0456e863ad42d983607ed8db73123ccef34fe"
+  },
+  {
+   "key": "data/wav/effect/sr_rampageblaster.wav",
+   "path": "data\\wav\\effect\\sr_rampageblaster.wav",
+   "source": "data0.grf",
+   "bytes": 19904,
+   "sha256": "1fcc5d35e2366a2890da7294ea9677db0f37439f2fdf6fa4253067af73441970"
+  },
+  {
+   "key": "data/wav/effect/sr_rideinlightning.wav",
+   "path": "data\\wav\\effect\\sr_rideinlightning.wav",
+   "source": "data0.grf",
+   "bytes": 18318,
+   "sha256": "7f0344cd98a6e3089cf1835a79037f914eaacca82c19b7c87c911894c1b68b35"
+  },
+  {
+   "key": "data/wav/effect/sr_skynetblow.wav",
+   "path": "data\\wav\\effect\\sr_skynetblow.wav",
+   "source": "data0.grf",
+   "bytes": 55372,
+   "sha256": "89cea8f0087e835d80ada9f685fab5b9024abbcea11a068bc7a1d31c52566440"
+  },
+  {
+   "key": "data/wav/effect/sr_tigercannon.wav",
+   "path": "data\\wav\\effect\\sr_tigercannon.wav",
+   "source": "data0.grf",
+   "bytes": 42570,
+   "sha256": "6b9c77b667906cb73dd510a60f04b8efb4fb65459dcbf9cbf8df0ec3bf029e13"
+  },
+  {
+   "key": "data/wav/effect/sr_windmill.wav",
+   "path": "data\\wav\\effect\\sr_windmill.wav",
+   "source": "data0.grf",
+   "bytes": 20492,
+   "sha256": "952ebd4679add02809973af9521127e49e88fa48225e7bc4358ea720168d4a07"
+  },
+  {
    "key": "data/wav/effect/st_mvp.wav",
    "path": "data\\wav\\effect\\st_mvp.wav",
    "source": "data0.grf",
@@ -240972,6 +243283,79 @@
     "record": "odin-fx-v1",
     "path": "wav/effect/st_mvp.wav"
    }
+  },
+  {
+   "key": "data/wav/effect/su_chattering.wav",
+   "path": "data\\wav\\effect\\su_chattering.wav",
+   "source": "data0.grf",
+   "bytes": 29808,
+   "sha256": "662a254126a9a52e09a0ab78241039ef96787119b817a5fcaa41747d82f476de"
+  },
+  {
+   "key": "data/wav/effect/su_grooming.wav",
+   "path": "data\\wav\\effect\\su_grooming.wav",
+   "source": "data0.grf",
+   "bytes": 68000,
+   "sha256": "7db893875f7dbf64ccd49084be94c56505ce1392ac6a18f020ba4dd2d9b823e1"
+  },
+  {
+   "key": "data/wav/effect/su_hiss.wav",
+   "path": "data\\wav\\effect\\su_hiss.wav",
+   "source": "data0.grf",
+   "bytes": 54144,
+   "sha256": "550a858de6cbe7e7d30786f2de89b45f74ab8fa389d5312ec0188026ecdf1658"
+  },
+  {
+   "key": "data/wav/effect/su_nyanggrass.wav",
+   "path": "data\\wav\\effect\\su_nyanggrass.wav",
+   "source": "data0.grf",
+   "bytes": 49318,
+   "sha256": "513d5fc9516977559b16b9327ba313e2c34cbea1e38e216cd6a969c6c1c0a513"
+  },
+  {
+   "key": "data/wav/effect/su_pickypeck.wav",
+   "path": "data\\wav\\effect\\su_pickypeck.wav",
+   "source": "data0.grf",
+   "bytes": 11794,
+   "sha256": "b274809340cff63b8e961e2344c980b30796e9f6f33f5c451a57bd9b510f19ea"
+  },
+  {
+   "key": "data/wav/effect/su_powerofflock.wav",
+   "path": "data\\wav\\effect\\su_powerofflock.wav",
+   "source": "data0.grf",
+   "bytes": 49134,
+   "sha256": "818390f93c776b27525626adeec4d3108675029d53dbe98f82c30d67937eaf6e"
+  },
+  {
+   "key": "data/wav/effect/su_scaroftarou.wav",
+   "path": "data\\wav\\effect\\su_scaroftarou.wav",
+   "source": "data0.grf",
+   "bytes": 20618,
+   "sha256": "7d7923fd5703b6d933717a6b409ecef831a3213da01ed20e4775575e84c5956d"
+  },
+  {
+   "key": "data/wav/effect/su_scratch.wav",
+   "path": "data\\wav\\effect\\su_scratch.wav",
+   "source": "data0.grf",
+   "bytes": 24562,
+   "sha256": "3628b4bc7511ab3f2a6eeff195cc273ccb091c9a7a858ed7b774cdf125bbb6d9"
+  },
+  {
+   "key": "data/wav/effect/su_svg_spirit.wav",
+   "path": "data\\wav\\effect\\su_svg_spirit.wav",
+   "source": "data0.grf",
+   "bytes": 29296,
+   "sharedFrom": {
+    "record": "odin-audio-sfxpack-v1",
+    "path": "savage_die.wav"
+   }
+  },
+  {
+   "key": "data/wav/effect/su_tunabelly.wav",
+   "path": "data\\wav\\effect\\su_tunabelly.wav",
+   "source": "data0.grf",
+   "bytes": 35308,
+   "sha256": "2a549883c5fb2f00be44fa6e3ba0ffdae038e5625b6ad524023addfb5f4b0661"
   },
   {
    "key": "data/wav/effect/swordman_provoke.wav",
@@ -240984,6 +243368,20 @@
    }
   },
   {
+   "key": "data/wav/effect/s»çÀÌÅ±¿þÀÌºê.wav",
+   "path": "data\\wav\\effect\\s사이킥웨이브.wav",
+   "source": "data0.grf",
+   "bytes": 85524,
+   "sha256": "b7691b3c2cb921e067a90909be12186622e884319a1ba3c1af47f0cde1f68f7e"
+  },
+  {
+   "key": "data/wav/effect/s¿ö¸Ó.wav",
+   "path": "data\\wav\\effect\\s워머.wav",
+   "source": "data0.grf",
+   "bytes": 74310,
+   "sha256": "5e7bff1bb46a38db9d23cc6ada7b33a20ee081583d48acafb50e6ee0d23822c4"
+  },
+  {
    "key": "data/wav/effect/t_³¯¶óÂ÷±â.wav",
    "path": "data\\wav\\effect\\t_날라차기.wav",
    "source": "data0.grf",
@@ -240994,6 +243392,13 @@
    }
   },
   {
+   "key": "data/wav/effect/t_¹Ù¶÷¹æÃâ.wav",
+   "path": "data\\wav\\effect\\t_바람방출.wav",
+   "source": "data0.grf",
+   "bytes": 54666,
+   "sha256": "2a7a90fac37ea83272aa6a4930009d346957982e61ad5a414db31ff26ef5d037"
+  },
+  {
    "key": "data/wav/effect/t_º®Æ¨±è.wav",
    "path": "data\\wav\\effect\\t_벽튕김.wav",
    "source": "data0.grf",
@@ -241002,6 +243407,27 @@
     "record": "odin-fx-v1",
     "path": "wav/effect/t_%eb%b2%bd%ed%8a%95%ea%b9%80.wav"
    }
+  },
+  {
+   "key": "data/wav/effect/t_º¸Á¶¸¶¹ý.wav",
+   "path": "data\\wav\\effect\\t_보조마법.wav",
+   "source": "data0.grf",
+   "bytes": 45768,
+   "sha256": "b8e41621d0bcd92e2fb73637c62b6f234921224243ba662fb8ab7d46de552fe7"
+  },
+  {
+   "key": "data/wav/effect/t_¿¡³ÊÁö¹æÃâ.wav",
+   "path": "data\\wav\\effect\\t_에너지방출.wav",
+   "source": "data0.grf",
+   "bytes": 78460,
+   "sha256": "5c70c9e513ca6bd64655ccadcb660bffc124285018d4262ded3e4c97bea4d8bd"
+  },
+  {
+   "key": "data/wav/effect/t_¿µÈ¥.wav",
+   "path": "data\\wav\\effect\\t_영혼.wav",
+   "source": "data0.grf",
+   "bytes": 77226,
+   "sha256": "362595bff27e09a5b33ad4d90523099abc1a1381178b0e3811c918e2f6ee7ebf"
   },
   {
    "key": "data/wav/effect/t_È¸ÇÇ2.wav",
@@ -241022,6 +243448,160 @@
     "record": "odin-fx-v1",
     "path": "wav/effect/t_%ed%9a%a8%ea%b3%bc%ec%9d%8c1.wav"
    }
+  },
+  {
+   "key": "data/wav/effect/thief_invenom.wav",
+   "path": "data\\wav\\effect\\thief_invenom.wav",
+   "source": "data0.grf",
+   "bytes": 21324,
+   "sha256": "bc876e041ab7a5ed829fce8f90bef475605b725dc69055cc0a8b46014481d24b"
+  },
+  {
+   "key": "data/wav/effect/tr_ain_rhapsody.wav",
+   "path": "data\\wav\\effect\\tr_ain_rhapsody.wav",
+   "source": "data0.grf",
+   "bytes": 568466,
+   "sha256": "45faadaeddbfaf1898f0a678e7180719d3107d0e54cf3195594dbe89bf5cf3ca"
+  },
+  {
+   "key": "data/wav/effect/tr_gef_nocturn.wav",
+   "path": "data\\wav\\effect\\tr_gef_nocturn.wav",
+   "source": "data0.grf",
+   "bytes": 675944,
+   "sha256": "c4212230d2f7ed54a2807b31e5ffdd4a11fec9a298a91fdbfc32c12a846a1c4e"
+  },
+  {
+   "key": "data/wav/effect/tr_jawaii_serenade.wav",
+   "path": "data\\wav\\effect\\tr_jawaii_serenade.wav",
+   "source": "data0.grf",
+   "bytes": 673296,
+   "sha256": "9fa70315f01ee8a931272d3e338733ea6a7728afea7ef54492d5bf080e8dac45"
+  },
+  {
+   "key": "data/wav/effect/tr_kvasir_sonata.wav",
+   "path": "data\\wav\\effect\\tr_kvasir_sonata.wav",
+   "source": "data0.grf",
+   "bytes": 65106,
+   "sha256": "c5de7be5fce7e7936d964719a820bd571cad638813f32da5e307f0bbb4fcc7d7"
+  },
+  {
+   "key": "data/wav/effect/tr_metalic_fury.wav",
+   "path": "data\\wav\\effect\\tr_metalic_fury.wav",
+   "source": "data.grf",
+   "bytes": 27558,
+   "sha256": "d4f2291e2fd4122705c19943b0e4fa0c985fb00ff3e1ca382dc85b37683b01de"
+  },
+  {
+   "key": "data/wav/effect/tr_musical_interlude.wav",
+   "path": "data\\wav\\effect\\tr_musical_interlude.wav",
+   "source": "data0.grf",
+   "bytes": 537200,
+   "sha256": "9ccfe1714f9d8f5f87e15e0590a45c01f7946a4646c5affc13795fbc4ce74940"
+  },
+  {
+   "key": "data/wav/effect/tr_mystic_symphony.wav",
+   "path": "data\\wav\\effect\\tr_mystic_symphony.wav",
+   "source": "data0.grf",
+   "bytes": 266824,
+   "sha256": "78322130709a8f46a7fde1b7deca6af8125432d062fdb5c6c23116bc6b977334"
+  },
+  {
+   "key": "data/wav/effect/tr_nipelheim_requiem.wav",
+   "path": "data\\wav\\effect\\tr_nipelheim_requiem.wav",
+   "source": "data0.grf",
+   "bytes": 712730,
+   "sha256": "a9981a4dd7418bf6cc6b418f6c9cb4a2038ffd31cb7bbcd000eb9596a6b1b7fc"
+  },
+  {
+   "key": "data/wav/effect/tr_pron_march.wav",
+   "path": "data\\wav\\effect\\tr_pron_march.wav",
+   "source": "data0.grf",
+   "bytes": 669298,
+   "sha256": "676db0c62ff29d6440ce68b9b88f346aee7b2578ba199e5bb87646bb141face3"
+  },
+  {
+   "key": "data/wav/effect/tr_rhythmshooting.wav",
+   "path": "data\\wav\\effect\\tr_rhythmshooting.wav",
+   "source": "data0.grf",
+   "bytes": 32010,
+   "sha256": "e4ca26297d05f0b36b18e75275019dfc87b1a438e91d1ab5f9ac04608ba46ff4"
+  },
+  {
+   "key": "data/wav/effect/tr_roki_capriccio.wav",
+   "path": "data\\wav\\effect\\tr_roki_capriccio.wav",
+   "source": "data0.grf",
+   "bytes": 635890,
+   "sha256": "7248dad6b1d6ad95daf16dd3b65cb5d38009b65a12d5bf512ddd6487ead4fc72"
+  },
+  {
+   "key": "data/wav/effect/vallentine.wav",
+   "path": "data\\wav\\effect\\vallentine.wav",
+   "source": "data0.grf",
+   "bytes": 24876,
+   "sha256": "025958b9a22404266cba485cafc6a6ef81264efe8aeec69a6ae414abb26a434a"
+  },
+  {
+   "key": "data/wav/effect/wedding.wav",
+   "path": "data\\wav\\effect\\wedding.wav",
+   "source": "data0.grf",
+   "bytes": 1302538,
+   "sha256": "7f52b057317a1847244111a0fec8dcd70e653fd0cd6dea1eb99cda2c0cf2776e"
+  },
+  {
+   "key": "data/wav/effect/wewish.wav",
+   "path": "data\\wav\\effect\\wewish.wav",
+   "source": "data0.grf",
+   "bytes": 1618284,
+   "sha256": "1b35ebc05f0eac580727b0439b5f86a5f8692cf696e0975ed64f1f2b25720707"
+  },
+  {
+   "key": "data/wav/effect/wh_calamitygale.wav",
+   "path": "data\\wav\\effect\\wh_calamitygale.wav",
+   "source": "data0.grf",
+   "bytes": 108654,
+   "sha256": "5a66947afe8515bf1c508eb5f84326851bd299b8d3d7489c0dc7c840d1e7d346"
+  },
+  {
+   "key": "data/wav/effect/wh_crescive_bolt.wav",
+   "path": "data\\wav\\effect\\wh_crescive_bolt.wav",
+   "source": "data.grf",
+   "bytes": 26702,
+   "sha256": "1057cbf6ed5127c390489c70531ac4777ca9e80883503bf487705fcbfc2e9d5f"
+  },
+  {
+   "key": "data/wav/effect/wh_galestorm.wav",
+   "path": "data\\wav\\effect\\wh_galestorm.wav",
+   "source": "data0.grf",
+   "bytes": 111376,
+   "sha256": "32ca4e54d478d5b43cb7c91fe7ac7a5ed7e6b6e409b0cf0d00046b964195ccaf"
+  },
+  {
+   "key": "data/wav/effect/wh_hawkboomerang.wav",
+   "path": "data\\wav\\effect\\wh_hawkboomerang.wav",
+   "source": "data0.grf",
+   "bytes": 55296,
+   "sha256": "86834076c7c3299a66459b95c59774844168af354c863cde1264f4f0b7c0051f"
+  },
+  {
+   "key": "data/wav/effect/wh_hawkrush.wav",
+   "path": "data\\wav\\effect\\wh_hawkrush.wav",
+   "source": "data0.grf",
+   "bytes": 30874,
+   "sha256": "cd8eae616331e53053c4e613c3750696eb3790a998626b6be85878c1b94a82f9"
+  },
+  {
+   "key": "data/wav/effect/wh_wild_walk.wav",
+   "path": "data\\wav\\effect\\wh_wild_walk.wav",
+   "source": "data.grf",
+   "bytes": 77370,
+   "sha256": "0c7ee0cccb5a94a9d9673e50b5ee254089cd77f4e856c9c4448c5e6978165069"
+  },
+  {
+   "key": "data/wav/effect/wh_wind_sign.wav",
+   "path": "data\\wav\\effect\\wh_wind_sign.wav",
+   "source": "data0.grf",
+   "bytes": 39066,
+   "sha256": "daf3f6ea4c1958bc99e298ce150707bb3d797d60ec76c1e78693ca3aee5ce314"
   },
   {
    "key": "data/wav/effect/wideb.wav",
@@ -241144,6 +243724,34 @@
    }
   },
   {
+   "key": "data/wav/effect/wl_recognizedspell.wav",
+   "path": "data\\wav\\effect\\wl_recognizedspell.wav",
+   "source": "data0.grf",
+   "bytes": 80518,
+   "sha256": "7f6ba881ba71ffb055cf16e1c1525f7bfe5cdb5f5f98bb4e3428d7766b283bcc"
+  },
+  {
+   "key": "data/wav/effect/wl_siennaexecrate.wav",
+   "path": "data\\wav\\effect\\wl_siennaexecrate.wav",
+   "source": "data0.grf",
+   "bytes": 58736,
+   "sha256": "560a7a658e46d5024303da1979e496655aa240fcc97ee9bf1afa96d0c7c9f896"
+  },
+  {
+   "key": "data/wav/effect/wl_stasis.wav",
+   "path": "data\\wav\\effect\\wl_stasis.wav",
+   "source": "data0.grf",
+   "bytes": 39228,
+   "sha256": "8dab9905227a54dad1eb482b29386b0661988c19045e332fd8552aadb4c90f7f"
+  },
+  {
+   "key": "data/wav/effect/wl_telekinesis_intense.wav",
+   "path": "data\\wav\\effect\\wl_telekinesis_intense.wav",
+   "source": "data0.grf",
+   "bytes": 54272,
+   "sha256": "97e157d4dd42bb56fd1d364d3809609fb984d56cfdf5964b2d4090c85cad3ebe"
+  },
+  {
    "key": "data/wav/effect/wl_tetravortex.wav",
    "path": "data\\wav\\effect\\wl_tetravortex.wav",
    "source": "data0.grf",
@@ -241154,6 +243762,27 @@
    }
   },
   {
+   "key": "data/wav/effect/wl_whiteimprison.wav",
+   "path": "data\\wav\\effect\\wl_whiteimprison.wav",
+   "source": "data0.grf",
+   "bytes": 90134,
+   "sha256": "df9f40a3927b1598342eb7ef5a18dfb2c2676f95e8d7e9ff218f02aa13a3fe74"
+  },
+  {
+   "key": "data/wav/effect/wm_frigg_song.wav",
+   "path": "data\\wav\\effect\\wm_frigg_song.wav",
+   "source": "data0.grf",
+   "bytes": 206116,
+   "sha256": "13747c79f6331e4d55f85febae351acc482c229f5f035abed98fdcf30d98ee48"
+  },
+  {
+   "key": "data/wav/effect/°¡½ºÆç.wav",
+   "path": "data\\wav\\effect\\가스펠.wav",
+   "source": "data0.grf",
+   "bytes": 1770372,
+   "sha256": "d418002488f553c06cd63d53fde1b97b60be31792f1f97922a7b51716e2d48d1"
+  },
+  {
    "key": "data/wav/effect/°í¼º¹æ°¡.wav",
    "path": "data\\wav\\effect\\고성방가.wav",
    "source": "data0.grf",
@@ -241162,6 +243791,13 @@
     "record": "odin-fx-v1",
     "path": "wav/effect/%ea%b3%a0%ec%84%b1%eb%b0%a9%ea%b0%80.wav"
    }
+  },
+  {
+   "key": "data/wav/effect/±×·¹ÀÌÆ®¿¡ÄÚ.wav",
+   "path": "data\\wav\\effect\\그레이트에코.wav",
+   "source": "data0.grf",
+   "bytes": 695850,
+   "sha256": "d006cd761c8bd5c4cd669f8bea5345aac10cbf82b228267d7345d0c94961ea10"
   },
   {
    "key": "data/wav/effect/±×¸²ÀÚº£±â.wav",
@@ -241192,6 +243828,13 @@
     "record": "odin-fx-v1",
     "path": "wav/effect/%ea%b9%80%ec%84%9c%eb%b0%a9%eb%8f%88.wav"
    }
+  },
+  {
+   "key": "data/wav/effect/³ª¶ôÀÇ³ë·¡.wav",
+   "path": "data\\wav\\effect\\나락의노래.wav",
+   "source": "data0.grf",
+   "bytes": 716830,
+   "sha256": "cc4a83ed5c46a9a503875f3317b0844e59c9eaa78151353bc27f95e2c8900042"
   },
   {
    "key": "data/wav/effect/³ª¸¦ÀØÁö¸»¾Æ¿ä.wav",
@@ -241284,6 +243927,13 @@
    }
   },
   {
+   "key": "data/wav/effect/·¹¶óµåÀÇÀÌ½½.wav",
+   "path": "data\\wav\\effect\\레라드의이슬.wav",
+   "source": "data0.grf",
+   "bytes": 703794,
+   "sha256": "45629a853b251b7d5886f14520449ef41ef73a8ae43b8e34b359cb8502ef4302"
+  },
+  {
    "key": "data/wav/effect/·ÎÅ°.wav",
    "path": "data\\wav\\effect\\로키.wav",
    "source": "data0.grf",
@@ -241292,6 +243942,20 @@
     "record": "odin-fx-v1",
     "path": "wav/effect/%eb%a1%9c%ed%82%a4.wav"
    }
+  },
+  {
+   "key": "data/wav/effect/¸¶³ªÀÇ³ë·¡.wav",
+   "path": "data\\wav\\effect\\마나의노래.wav",
+   "source": "data0.grf",
+   "bytes": 720004,
+   "sha256": "143fe59fab5d52c153133682a8ea47e774a72cb7e45a0a80ce8a144d2d7987bf"
+  },
+  {
+   "key": "data/wav/effect/¸¶¹ý·Â ÁõÆø.wav",
+   "path": "data\\wav\\effect\\마법력 증폭.wav",
+   "source": "data0.grf",
+   "bytes": 122104,
+   "sha256": "313de79f9cfd8a8ef75d401be7d41134300fbd3b2f771a9068f61343e538b367"
   },
   {
    "key": "data/wav/effect/¸ÅÁöÄÃºí¸´.wav",
@@ -241304,6 +243968,27 @@
    }
   },
   {
+   "key": "data/wav/effect/¸ÅÁ÷ Å©·¡½¬.wav",
+   "path": "data\\wav\\effect\\매직 크래쉬.wav",
+   "source": "data0.grf",
+   "bytes": 75556,
+   "sha256": "5adb5c4c998446dd4a617f11e71cd0c5c5562128007f49df283d2b197297a635"
+  },
+  {
+   "key": "data/wav/effect/¸ÍÈ£°æÆÄ»ê.wav",
+   "path": "data\\wav\\effect\\맹호경파산.wav",
+   "source": "data0.grf",
+   "bytes": 119172,
+   "sha256": "b17a232aeba14e004fc59964d4229e7a4d4db192bccfa51bbdaf4866d895c457"
+  },
+  {
+   "key": "data/wav/effect/¸Þ¾Æ¸®ÀÇ³ë·¡.wav",
+   "path": "data\\wav\\effect\\메아리의노래.wav",
+   "source": "data0.grf",
+   "bytes": 714816,
+   "sha256": "09107cc1e719b7aaada2f05805dc970f02c9df703eff7038a67b335ff734856c"
+  },
+  {
    "key": "data/wav/effect/¸ÞÅ×¿À ¾î½äÆ®.wav",
    "path": "data\\wav\\effect\\메테오 어썰트.wav",
    "source": "data0.grf",
@@ -241312,6 +243997,20 @@
     "record": "odin-fx-v1",
     "path": "wav/effect/%eb%a9%94%ed%85%8c%ec%98%a4%20%ec%96%b4%ec%8d%b0%ed%8a%b8.wav"
    }
+  },
+  {
+   "key": "data/wav/effect/¸á·Îµð¿Àºê½ÌÅ©.wav",
+   "path": "data\\wav\\effect\\멜로디오브싱크.wav",
+   "source": "data0.grf",
+   "bytes": 644228,
+   "sha256": "8f9a5702e2de03fa25e5cef0d820a2ba0d664813cfef0d5f1a4c9c5a64d43f17"
+  },
+  {
+   "key": "data/wav/effect/¹ö¼­Å©.wav",
+   "path": "data\\wav\\effect\\버서크.wav",
+   "source": "data0.grf",
+   "bytes": 75140,
+   "sha256": "73ec9822d11f870f3b601869f54fd05dd261111c67a55ecc6ecdfaf47ace83d5"
   },
   {
    "key": "data/wav/effect/º¹È£°Ý.wav",
@@ -241344,6 +244043,20 @@
    }
   },
   {
+   "key": "data/wav/effect/ºñ¿æµå¿Àºê¿öÅ©¶óÀÌ.wav",
+   "path": "data\\wav\\effect\\비욘드오브워크라이.wav",
+   "source": "data0.grf",
+   "bytes": 729220,
+   "sha256": "2e9348e340a517590cdf80270824163e15f7d8fba98d64d159544fb35479a735"
+  },
+  {
+   "key": "data/wav/effect/ºñÆ® Á¶ÀÎÆ®.wav",
+   "path": "data\\wav\\effect\\비트 조인트.wav",
+   "source": "data0.grf",
+   "bytes": 39800,
+   "sha256": "a0e9d625ee5d6500aac7bdc9c64a8c8802c840308a1ee70c19d295499e8b1ad7"
+  },
+  {
    "key": "data/wav/effect/ºùÁ¤¶ô.wav",
    "path": "data\\wav\\effect\\빙정락.wav",
    "source": "data0.grf",
@@ -241352,6 +244065,27 @@
     "record": "odin-fx-v1",
     "path": "wav/effect/%eb%b9%99%ec%a0%95%eb%9d%bd.wav"
    }
+  },
+  {
+   "key": "data/wav/effect/»ç¸ÁÀÇ°ñÂ¥±â¿¡¼­.wav",
+   "path": "data\\wav\\effect\\사망의골짜기에서.wav",
+   "source": "data0.grf",
+   "bytes": 701572,
+   "sha256": "864cfd02b657fd59aa145cced55e00f0eb8dbc4cfc070423e8a3a319204da32c"
+  },
+  {
+   "key": "data/wav/effect/»ç¿îµå¿Àºêµð½ºÆ®·°¼Ç.wav",
+   "path": "data\\wav\\effect\\사운드오브디스트럭션.wav",
+   "source": "data0.grf",
+   "bytes": 766772,
+   "sha256": "c9eedb0d54fe866bb1b835835967a74e82dbd3aed70cc70e9a7c38af090c0677"
+  },
+  {
+   "key": "data/wav/effect/»õÅÍµ¥ÀÌ³ªÀÌÆ®ÇÇ¹ö.wav",
+   "path": "data\\wav\\effect\\새터데이나이트피버.wav",
+   "source": "data0.grf",
+   "bytes": 618338,
+   "sha256": "48de71def40ab0cf9f1b22b754e7f55bb700c216e5deb9e9c2f5b4961a9feb7c"
   },
   {
    "key": "data/wav/effect/»þÇÁ½´ÆÃ.wav",
@@ -241372,6 +244106,41 @@
     "record": "odin-fx-v1",
     "path": "wav/effect/%ec%84%9d%ec%96%91%ec%9d%98%20%ec%96%b4%ec%8c%94%ec%8b%a0.wav"
    }
+  },
+  {
+   "key": "data/wav/effect/¼¼ÀÌ·»ÀÇ¸ñ¼Ò¸®.wav",
+   "path": "data\\wav\\effect\\세이렌의목소리.wav",
+   "source": "data0.grf",
+   "bytes": 623748,
+   "sha256": "7e78cea185d5bbb8bd2f53115dc6ef85d934df2c4ad50445f4c856b942c4d3ec"
+  },
+  {
+   "key": "data/wav/effect/¼Ò¿ï Ã¼ÀÎÁö.wav",
+   "path": "data\\wav\\effect\\소울 체인지.wav",
+   "source": "data0.grf",
+   "bytes": 174700,
+   "sha256": "5d125648eecff2e2a6ff36047f8f0c8de194ab64833363783346aacf41317864"
+  },
+  {
+   "key": "data/wav/effect/¼öÁÝÀºÇÏ·çÀÇ¿ì¿ï.wav",
+   "path": "data\\wav\\effect\\수줍은하루의우울.wav",
+   "source": "data0.grf",
+   "bytes": 602308,
+   "sha256": "15350d562a2d8c2d8be00fbb097d78b5db908608ae6dd6cfba0725691ae7fa18"
+  },
+  {
+   "key": "data/wav/effect/¼øÈ¯ÇÏ´ÂÀÚ¿¬ÀÇ¼Ò¸®.wav",
+   "path": "data\\wav\\effect\\순환하는자연의소리.wav",
+   "source": "data0.grf",
+   "bytes": 624772,
+   "sha256": "0b353d49f32d0d58c07c64a15490c565a88fa1b0a823103d4318cfec0a62c9e2"
+  },
+  {
+   "key": "data/wav/effect/½ºÀ®´í½º.wav",
+   "path": "data\\wav\\effect\\스윙댄스.wav",
+   "source": "data0.grf",
+   "bytes": 504964,
+   "sha256": "078f0a7c72ba966ca0ba50d5888b050859656462473f4a7acd19b41a42daebc6"
   },
   {
    "key": "data/wav/effect/½É¿¬¼ÓÀ¸·Î.wav",
@@ -241404,6 +244173,13 @@
    }
   },
   {
+   "key": "data/wav/effect/¾È½ÄÀÇÀÚÀå°¡.wav",
+   "path": "data\\wav\\effect\\안식의자장가.wav",
+   "source": "data0.grf",
+   "bytes": 608388,
+   "sha256": "913f09bef3fa5e3eb06269ac094f8144ced3d1f2bc3616983299fd4c252f9ee6"
+  },
+  {
    "key": "data/wav/effect/¾Ö·Î¿ì ¹ßÄ­.wav",
    "path": "data\\wav\\effect\\애로우 발칸.wav",
    "source": "data0.grf",
@@ -241414,6 +244190,20 @@
    }
   },
   {
+   "key": "data/wav/effect/¾ð¸®¹ÌÆ¼µåÇã¹Öº¸ÀÌ½º.wav",
+   "path": "data\\wav\\effect\\언리미티드허밍보이스.wav",
+   "source": "data0.grf",
+   "bytes": 671876,
+   "sha256": "d60a7bcdfe14dfc391344b30ab77afba7fe51ced1271e071b1e3408495102277"
+  },
+  {
+   "key": "data/wav/effect/¿¬ÀÎµéÀ»À§ÇÑ½ÉÆ÷´Ï.wav",
+   "path": "data\\wav\\effect\\연인들을위한심포니.wav",
+   "source": "data0.grf",
+   "bytes": 651034,
+   "sha256": "c61dd3a928620e25253e29f1e34652cd605d9f921ff98f81f1939effcee32f9b"
+  },
+  {
    "key": "data/wav/effect/¿µ¿øÀÇ È¥µ·.wav",
    "path": "data\\wav\\effect\\영원의 혼돈.wav",
    "source": "data0.grf",
@@ -241422,6 +244212,27 @@
     "record": "odin-fx-v1",
     "path": "wav/effect/%ec%98%81%ec%9b%90%ec%9d%98%20%ed%98%bc%eb%8f%88.wav"
    }
+  },
+  {
+   "key": "data/wav/effect/¿À¶ó ºí·¹ÀÌµå.wav",
+   "path": "data\\wav\\effect\\오라 블레이드.wav",
+   "source": "data0.grf",
+   "bytes": 73110,
+   "sha256": "306928b15db5cdfa36337f52c8bdd4d5fb383c0ac31b93b4643baa1bafe6e042"
+  },
+  {
+   "key": "data/wav/effect/¿ö±×¿ÍÇÔ²²ÃãÀ».wav",
+   "path": "data\\wav\\effect\\워그와함께춤을.wav",
+   "source": "data0.grf",
+   "bytes": 782468,
+   "sha256": "7cf99425e64ede47ab98b85e188712b9c2deed6c0d784cf225e31302c4386fc8"
+  },
+  {
+   "key": "data/wav/effect/À©µå¿öÅ©.wav",
+   "path": "data\\wav\\effect\\윈드워크.wav",
+   "source": "data0.grf",
+   "bytes": 90862,
+   "sha256": "80553e8ac2d4ce410ed89c61a7baa68ff8fad1e1f6534dda1df9b0240c6c0307"
   },
   {
    "key": "data/wav/effect/ÀÌµÐÀÇ »ç°ú.wav",
@@ -241494,6 +244305,13 @@
    }
   },
   {
+   "key": "data/wav/effect/Ç³Â÷¸¦ÇâÇØµ¹°Ý.wav",
+   "path": "data\\wav\\effect\\풍차를향해돌격.wav",
+   "source": "data0.grf",
+   "bytes": 652420,
+   "sha256": "02bd6a3a34b0c21cf8b5ac63585b894c4f2d5d611ce947ea50b180af0ff5730b"
+  },
+  {
    "key": "data/wav/effect/ÇÁ·¹¼Å.wav",
    "path": "data\\wav\\effect\\프레셔.wav",
    "source": "data0.grf",
@@ -241514,6 +244332,13 @@
    }
   },
   {
+   "key": "data/wav/effect/ÇÏ¸ð³ªÀÌÁî.wav",
+   "path": "data\\wav\\effect\\하모나이즈.wav",
+   "source": "data0.grf",
+   "bytes": 656516,
+   "sha256": "463ac6cb8cace0ca1ee28b5260520fa6a3b62ab89d558967c1798b307239b809"
+  },
+  {
    "key": "data/wav/effect/Çà¿îÀÇ.wav",
    "path": "data\\wav\\effect\\행운의.wav",
    "source": "data0.grf",
@@ -241522,6 +244347,20 @@
     "record": "odin-fx-v1",
     "path": "wav/effect/%ed%96%89%ec%9a%b4%ec%9d%98.wav"
    }
+  },
+  {
+   "key": "data/wav/effect/Çìµå Å©·¯½¬.wav",
+   "path": "data\\wav\\effect\\헤드 크러쉬.wav",
+   "source": "data0.grf",
+   "bytes": 50948,
+   "sha256": "dc30c229ee8940e13c243e18a6cccb8e1b7db4cc7ea35257e087d16c8d9c7026"
+  },
+  {
+   "key": "data/wav/effect/Çì¸£¸ðµåÀÇ ÁöÆÎÀÌ.wav",
+   "path": "data\\wav\\effect\\헤르모드의 지팡이.wav",
+   "source": "data0.grf",
+   "bytes": 1319044,
+   "sha256": "315a14f54afee6c38b0446948da29c114c39b5687b3e60b944cfce82cb008153"
   },
   {
    "key": "data/wav/effect/È­¿°Áø.wav",
@@ -245587,6 +248426,13 @@
    }
   },
   {
+   "key": "data/wav/ra_unlimit.wav",
+   "path": "data\\wav\\ra_unlimit.wav",
+   "source": "data0.grf",
+   "bytes": 45306,
+   "sha256": "98543a9c232d099d4d3e553ed1fbe844dfacab351238ddf9710b35a64b74b98a"
+  },
+  {
    "key": "data/wav/rafflesia_attack.wav",
    "path": "data\\wav\\rafflesia_attack.wav",
    "source": "data0.grf",
@@ -248446,6 +251292,20 @@
     "record": "odin-audio-sfxpack-v1",
     "path": "wraith_die.wav"
    }
+  },
+  {
+   "key": "data/wav/wug_bite.wav",
+   "path": "data\\wav\\wug_bite.wav",
+   "source": "data0.grf",
+   "bytes": 60678,
+   "sha256": "1c655fcb5c37ae6dfe885f2cea313ba713721f2e79677f39a07882499d5d0745"
+  },
+  {
+   "key": "data/wav/wug_strike.wav",
+   "path": "data\\wav\\wug_strike.wav",
+   "source": "data0.grf",
+   "bytes": 22214,
+   "sha256": "bb665a23aa96c0afdc85e53ff950fb87034fce0b84e3759ee1a7a018cf799a00"
   },
   {
    "key": "data/wav/yoyo_attack.wav",

@@ -15,8 +15,8 @@ import { pathToFileURL } from 'node:url';
 import { decodeStr } from './lib/odin-fx-codecs.mjs';
 import AttackEffectTable from '../ops/ro-stack/dashboard/vendor/rbl/DB/Monsters/AttackEffectTable.js';
 import { BOLT_KINDS } from '../ops/ro-stack/dashboard/vendor/rbl/Renderer/Effects/BoltRainSim.js';
-import { collectRequests, normalize, RECORD_PATH as FX_RECORD_PATH } from './lib/odin-fx-pack.mjs';
-import { buildEffectTables, loadEffectSource } from './lib/rbl-effect-tables.mjs';
+import { collectRequests, expandName, normalize, RECORD_PATH as FX_RECORD_PATH } from './lib/odin-fx-pack.mjs';
+import { allEffectIds, buildEffectTables, loadEffectSource } from './lib/rbl-effect-tables.mjs';
 import { collectSounds } from './lib/odin-rbl-sounds.mjs';
 import { actorNames, mapNames, worldScope } from './lib/odin-rbl-closure.mjs';
 import { paperdollNames } from './lib/odin-rbl-paperdoll.mjs';
@@ -47,10 +47,21 @@ function skillNames(manifest, clientRoot) {
     delete row[field];
   }
   const { requests } = collectRequests(table);
+  // EffectManager plays a row's wav when the effect starts (ef_*.wav): every wav of the whole EffectTable, not only the approved ids' (no sprite or texture added).
+  const source = loadEffectSource(), wavs = new Set();
+  const wavsOf = node => {
+    if (!node || typeof node !== 'object') return;
+    if (node.wav) for (const name of expandName(node.wav, node.rand)) wavs.add(normalize(`data/wav/${name}.wav`)); // collectRequests' own rule
+    for (const value of Object.values(node)) wavsOf(value);
+  };
+  wavsOf(buildEffectTables(source, [], [], allEffectIds(source)).effects);
+  // A wav the client lacks stays a 404 as in the original client (installSoundGuard takes it); only what it holds is shipped.
+  const held = new Set([...manifest.rows.values()].map(row => normalize(row.path)));
+  for (const path of wavs) if (!held.has(path)) wavs.delete(path);
   const requested = new Set([...files.map(file => file.sourceGrfPath), ...requests.keys(),
     ...Object.values(BOLT_KINDS).flatMap(({ frames, ring }) => [...frames, ring]).map(name => normalize(`data/texture/effect/${name}`)),
     'data/texture/effect/ice.tga', 'data/texture/effect/lockon128.tga', 'data/texture/effect/magic_target.tga',
-    'data/sprite/이팩트/particle4.act', 'data/sprite/이팩트/particle4.spr']);
+    'data/sprite/이팩트/particle4.act', 'data/sprite/이팩트/particle4.spr', ...wavs]);
   for (const row of manifest.rows.values()) {
     const request = requests.get(normalize(row.path));
     if (!request?.texturePaths.size) continue;
