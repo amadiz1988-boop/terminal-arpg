@@ -637,6 +637,7 @@
     "scripts/test-odin-ground-web.mjs",
     "scripts/test-odin-map-cells.mjs",
     "scripts/test-odin-monster-private-assets.mjs",
+    "scripts/test-odin-close-frames.mjs",
     "scripts/test-odin-seam-gap-mutations.mjs",
     "scripts/test-odin-seam-gap.mjs",
     "scripts/test-odin-sight-view-interaction.mjs",

@@ -400,7 +400,7 @@
       if (st.tex?.seam) ctx.drawImage(st.tex.seam, 0, 0);
       shardPath(ctx, f.revShards); ctx.clip();
       ctx.translate(f.win.x, f.win.y); ctx.scale(ZM, ZM);
-      if (!st.rblShown) battleView(ctx, t, th);
+      if (st.opened && !st.rblShown) battleView(ctx, t, th); // 關眼過場（closeAt）不再讀世界：Renderer.stop 之後 Legacy 不重畫（Engine/MapEngine.js:864-866），過場只播碎片回復
       ctx.restore();
     }
     // G8L-211 plan B: where the raw tree covers the base, Legacy's own screen (odin-rbl-stage.mjs) is the scene and the eye's ground, scene,
