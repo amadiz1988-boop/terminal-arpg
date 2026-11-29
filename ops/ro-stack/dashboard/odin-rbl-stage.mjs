@@ -96,6 +96,9 @@ function boot() {
 
 export function createRblStage({ scope, volume = () => 1, selfLook = () => null }) {
   let feed = null, map = null, self = null, appearance = null, failure = null;
+  // Events that arrive while the map loads. The real client's server sends the units only after the map has loaded (the client's
+  // NOTIFY_ACTORINIT, sent from MapRenderer.onLoad's side, Engine/MapEngine.js:626-700), so the GAT PathFinding reads is not there before it.
+  let queue = null, drain = () => {};
   // Legacy's singletons make one stage per page: the latest one hears the worker's load failures (watchMapLoad).
   loadFailed = error => {
     failure = String(error ?? 'map load failed');
@@ -125,6 +128,7 @@ export function createRblStage({ scope, volume = () => 1, selfLook = () => null 
   function leave() {
     if (map === null) return;
     map = null;
+    queue = null;
     if (MapRenderer.loading) MapRenderer.cancelLoad();
     Renderer.stop();
     MapRenderer.free(); // its last step is SoundManager.stop (Renderer/MapRenderer.js:290)
@@ -148,9 +152,11 @@ export function createRblStage({ scope, volume = () => 1, selfLook = () => null 
       EntityManager.add(Session.Entity);
       Camera.setTarget(Session.Entity);
       Camera.init();
+      drain(); // the map is there: now the units that came while it loaded, in order
     };
     // A new base of the map already entered is Legacy's own same-map teleport (MapRenderer.setMap: EntityManager.free, then onLoad).
     map = frame.map;
+    queue = [];
     // setMap's loading step takes the canvas off document.body (Renderer.remove); the eye's layer is not body, so it steps aside meanwhile.
     const parent = canvas.parentNode, next = canvas.nextSibling;
     canvas.remove();
@@ -164,6 +170,12 @@ export function createRblStage({ scope, volume = () => 1, selfLook = () => null 
       feed?.close();
       const packets = createRblFeed({ hooks, PACKET, selfId: () => Session.AID, hasEntity: id => Boolean(EntityManager.get(id)) });
       let failed = null;
+      const fail = error => {
+        failed = error;
+        globalThis.console?.warn?.('Odin Legacy stage failed', error);
+        try { leave(); } catch { map = null; }
+      };
+      const apply = event => { Session.serverTick = event.at; return packets.feed(event); };
       const own = {
         // Runs inside the lane's apply step (rift-core listen): a failure here leaves Legacy's map for the session (the eye draws its own
         // picture again) and never reaches the lane.
@@ -172,12 +184,10 @@ export function createRblStage({ scope, volume = () => 1, selfLook = () => null 
           try {
             if (event === undefined) { enter(frame); return false; }
             if (map === null) return false;
-            Session.serverTick = event.at;
-            return packets.feed(event);
+            if (queue) { queue.push(event); return true; }
+            return apply(event);
           } catch (error) {
-            failed = error;
-            globalThis.console?.warn?.('Odin Legacy stage failed', error);
-            try { leave(); } catch { map = null; }
+            fail(error);
             return false;
           }
         },
@@ -185,9 +195,17 @@ export function createRblStage({ scope, volume = () => 1, selfLook = () => null 
           packets.close();
           if (own !== feed) return;
           feed = null;
+          drain = () => {};
           leave();
         },
         diagnostics: () => ({ map, failed: failed ? String(failed) : null, ...packets.diagnostics() }),
+      };
+      // Runs at the end of MapRenderer.onLoad, outside the lane's apply step: its failure leaves the map the same way.
+      drain = () => {
+        const events = queue;
+        queue = null;
+        if (own !== feed || failed || !events) return;
+        try { for (const event of events) apply(event); } catch (error) { fail(error); }
       };
       feed = own;
       return own;
