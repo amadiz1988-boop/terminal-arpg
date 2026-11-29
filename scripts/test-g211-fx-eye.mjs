@@ -730,14 +730,14 @@ behavior('FX real app cue wiring normal ATTACK_ACT hands the cue to the eye and 
   assert.equal(appHits(app), 1, 'app presentCombatCue must hand the hit to the eye');
   assert.deepEqual(counts(h), [4, 0]);
   assert.equal(app.fxStarts().length, 0);
-  assert.ok(!app.urls.some(url => url.startsWith('/ro/client/fx/wav/')));
+  assert.ok(!app.urls.some(url => url.startsWith('/ro/client/fx/wav/') || url.endsWith('/ef_hit2.wav')));
 });
 for (const ty of [10, 13]) behavior(`FX real app cue wiring critical ty${ty} reaches ef_hit2 once through shared volume and mute`, async mount => {
   const h = mount({ numbers: false }), app = attachOdinApp(h);
   await visibleAttack(h, { ty }); await settled();
   assert.equal(appHits(app), 1, 'app presentCombatCue must hand the hit to the eye');
   assert.deepEqual(counts(h), [4, 8]);
-  assert.match(app.fxUrl, /^\/ro\/client\/fx\/wav\//);
+  assert.equal(app.fxUrl, '/ro/client/damage/ef_hit2.wav', 'ef_hit2 is read from the damage tree that owns the bytes (shared, 11/29)');
   assert.equal(app.urls.filter(url => url === app.fxUrl).length, 1, 'combatSoundBuffer keeps the FX wav URL unchanged');
   assert.equal(app.fxStarts().length, 1, 'ef_hit2 starts once through the app output');
   const started = app.fxStarts()[0];
@@ -757,7 +757,7 @@ behavior('FX real app cue wiring closed eye receives the cue but neither draws n
   assert.equal(appHits(app), 1);
   assert.equal(h.stats().active, 0); assert.equal(h.gpu.draws.length, 0);
   assert.equal(app.fxStarts().length, 0);
-  assert.ok(!app.urls.some(url => url.startsWith('/ro/client/fx/wav/')));
+  assert.ok(!app.urls.some(url => url.startsWith('/ro/client/fx/wav/') || url.endsWith('/ef_hit2.wav')));
 });
 
 behavior('FX even a long injected STR is forcibly expired at five seconds', async mount => {
@@ -786,7 +786,7 @@ behavior('FX generated browser data matches S9 table and private closure without
   assert.deepEqual(realData.effects, ODIN_EFFECT_TABLE.effects);
   assert.deepEqual(realData.undefinedEffects, ODIN_EFFECT_TABLE.undefinedEffects);
   assert.deepEqual(realData.missing, record.missing);
-  for (const file of record.files) assert.equal(realData.assets[file.sourceGrfPath.replaceAll('\\', '/').toLowerCase()], '/ro/client/fx/' + file.path);
+  for (const file of record.files) assert.equal(realData.assets[file.sourceGrfPath.replaceAll('\\', '/').toLowerCase()], file.sharedFrom ? (await import('./lib/private-asset-owners.mjs')).ownerUrl(file.sharedFrom) : '/ro/client/fx/' + file.path); // shared bytes (11/29): the url is the owner's
   for (const missing of record.missing) assert.equal(realData.assets[missing.path], undefined, 'missing assets never gain a fallback URL');
   const before = JSON.stringify(ODIN_EFFECT_TABLE), recordBefore = JSON.stringify(record);
   const output = renderOdinFxData(ODIN_EFFECT_TABLE, record), sandbox = {};

@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { buildEffectTables, loadEffectSource, renderEffectModule } from './lib/rbl-effect-tables.mjs';
+import { ownersBefore } from './lib/private-asset-owners.mjs';
 import { buildPack, openClient, sha256, RUNTIME_DIR, RECORD_PATH, TABLE_PATH } from './lib/odin-fx-pack.mjs';
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -20,7 +21,7 @@ export async function generate({ mode, clientRoot, stage, repository = repo }) {
   if (!['--write', '--check'].includes(mode) || !clientRoot || !stage)
     throw new Error('Usage: RO_CLIENT_FULL=<dir> node scripts/generate-odin-fx-pack.mjs --write|--check --stage <private-dir>');
   const table = loadSelectedTable();
-  const { outputs, record } = await buildPack(table, await openClient(clientRoot), loadScopeSounds());
+  const { outputs, record } = await buildPack(table, await openClient(clientRoot), loadScopeSounds(), ownersBefore(repository, 'odin-fx-v1'));
   const metadata = new Map([
     [RECORD_PATH, Buffer.from(`${JSON.stringify(record, null, 1)}\n`)],
     [TABLE_PATH, Buffer.from(renderEffectModule(table))],

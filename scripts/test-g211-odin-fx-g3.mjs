@@ -275,6 +275,22 @@ void test('G3 generator: buildPack writes a present sound byte for byte and list
   assert.deepEqual([bare.record.requestedCount, bare.outputs.size], [0, 0], 'no sounds asked: nothing added');
 });
 
+void test('shared bytes: buildPack with an owner of the same bytes records sharedFrom (no sha256) and stages no file for it', async () => {
+  const client = wavClient(['data/wav/_stun.wav', 'data/wav/_curse.wav']), bytes = Buffer.from('RIFFdata/wav/_stun.wav');
+  const owners = new Map([[sha256(bytes), { record: 'odin-audio-sfxpack-v1', path: '_stun.wav', bytes: bytes.length }]]);
+  const pack = await buildPack({ effects: {} }, client, ['_stun.wav', '_curse.wav'], owners);
+  assert.deepEqual([...pack.outputs.keys()], ['wav/_curse.wav'], 'only the file nobody else owns is staged');
+  const stun = pack.record.files.find(file => file.path === 'wav/_stun.wav'), curse = pack.record.files.find(file => file.path === 'wav/_curse.wav');
+  assert.deepEqual(stun.sharedFrom, { record: 'odin-audio-sfxpack-v1', path: '_stun.wav' });
+  assert.equal(stun.sha256, undefined);
+  assert.equal(realData.assets['data/wav/effect/ef_hit2.wav'], '/ro/client/damage/ef_hit2.wav', 'the shipped data reads shared bytes from their owner');
+  assert.equal(realData.assets['data/wav/_hit_fist1.wav'], '/ro/client/sfx/official/_hit_fist1.wav');
+  assert.equal(realData.assets['data/texture/effect/lens1.tga'], '/ro/client/damage/lens1.png');
+  assert.equal(stun.sourceSha256, sha256(bytes), 'the source hash stays');
+  assert.equal(curse.sha256, sha256(Buffer.from('RIFFdata/wav/_curse.wav')));
+  assert.equal(pack.record.fileCount, 2);
+});
+
 void test('G3 generator: the public generator stages the scope file\'s sounds from the client it is given', { timeout: 60000 }, async () => {
   const root = mkdtempSync(join(tmpdir(), 'odin-fx-g3-'));
   try {
@@ -523,8 +539,8 @@ const GENERATOR_MUTATIONS = [
   ['collectRequests ignores its argument', lib, 'export function collectRequests(table, sounds = []) {', 'export function collectRequests(table, _sounds, sounds = []) {'],
   ['buildPack drops the sounds', lib, 'collectRequests(table, sounds);', 'collectRequests(table);'],
   ['buildPack passes an empty list', lib, 'collectRequests(table, sounds);', 'collectRequests(table, []);'],
-  ['generator drops the scope sounds', gen, 'await openClient(clientRoot), loadScopeSounds());', 'await openClient(clientRoot));'],
-  ['generator passes no list', gen, 'await openClient(clientRoot), loadScopeSounds());', 'await openClient(clientRoot), []);'],
+  ['generator drops the scope sounds', gen, 'await openClient(clientRoot), loadScopeSounds(), ownersBefore(', 'await openClient(clientRoot), undefined, ownersBefore('],
+  ['generator passes no list', gen, 'await openClient(clientRoot), loadScopeSounds(), ownersBefore(', 'await openClient(clientRoot), [], ownersBefore('],
   ['scope sounds read from a wrong key', gen, 'export const loadScopeSounds = () => scope().sounds;', 'export const loadScopeSounds = () => scope().sound;'],
   ['scope sounds emptied', gen, 'export const loadScopeSounds = () => scope().sounds;', 'export const loadScopeSounds = () => [];'],
   ['scope sounds cut short', gen, 'export const loadScopeSounds = () => scope().sounds;', 'export const loadScopeSounds = () => scope().sounds.slice(1);'],
@@ -534,7 +550,7 @@ const GENERATOR_MUTATIONS = [
   ['only the sounds after the first are requested', lib, 'for (const name of sounds) add(', 'for (const name of sounds.slice(1)) add('],
   ['only the first sound is requested', lib, 'for (const name of sounds) add(', 'for (const name of sounds.slice(0, 1)) add('],
   ['scope read from the mob skill fixture', gen, "const scope = () => json('scripts/fixtures/odin-fx-scope.json');", "const scope = () => json('scripts/fixtures/odin-fx-mob-skills.json');"],
-  ['buildPack gets the effect ids as sounds', gen, 'await openClient(clientRoot), loadScopeSounds());', 'await openClient(clientRoot), scope().effectIds);'],
+  ['buildPack gets the effect ids as sounds', gen, 'await openClient(clientRoot), loadScopeSounds(), ownersBefore(', 'await openClient(clientRoot), scope().effectIds, ownersBefore('],
   // the PRIM texture rule of the asset collector (R2, review M1)
   ['delete the PRIM texture line', lib, `    ${PRIM_LINE}\n`, ''],
   ['PRIM test inverted', lib, "if (node.type === 'PRIM' && node.texture) add(", "if (node.type !== 'PRIM' && node.texture) add("],
