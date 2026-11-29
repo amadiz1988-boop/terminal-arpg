@@ -1,4 +1,4 @@
-// G8L-211 gap 20: the roster's 50 specs against the client, found / missing, and the ids Legacy names them by. Usage: RO_CLIENT_FULL=<client> node scripts/report-odin-rbl-guardians.mjs
+// G8L-211 gap 20: the roster's 66 specs against the client, found / missing, and the ids Legacy names them by. Usage: RO_CLIENT_FULL=<client> node scripts/report-odin-rbl-guardians.mjs
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { readClientManifest } from './lib/odin-rbl-assets.mjs';
