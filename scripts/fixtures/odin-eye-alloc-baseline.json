@@ -1605,35 +1605,35 @@
       "key": "S-D:Array.iterator",
       "from": 44,
       "to": 46,
-      "reason": "B4 120: pass continues over frames so the worst frame can take two glyphs; reads per frame still <= 40, PR #681",
+      "reason": "B4 120: pass continues over frames so the worst frame can take two glyphs; reads per frame still <= 40, PR #683",
       "date": "2026-11-29"
     },
     {
       "key": "S-D:Array.splice",
       "from": 5,
       "to": 7,
-      "reason": "B4 120: pass continues over frames so the worst frame can take two glyphs; reads per frame still <= 40, PR #681",
+      "reason": "B4 120: pass continues over frames so the worst frame can take two glyphs; reads per frame still <= 40, PR #683",
       "date": "2026-11-29"
     },
     {
       "key": "S-D:dom.createElement",
       "from": 5,
       "to": 6,
-      "reason": "B4 120: pass continues over frames so the worst frame can take two glyphs; reads per frame still <= 40, PR #681",
+      "reason": "B4 120: pass continues over frames so the worst frame can take two glyphs; reads per frame still <= 40, PR #683",
       "date": "2026-11-29"
     },
     {
       "key": "S-L:odin-eye-text.js#startPass#Call:createRange",
       "from": 0,
       "to": 1,
-      "reason": "B4 120: grab's createRange/createTreeWalker moved into startPass (same one call per pass, once per 100 ms, not per frame), PR #681",
+      "reason": "B4 120: grab's createRange/createTreeWalker moved into startPass (same one call per pass, once per 100 ms, not per frame), PR #683",
       "date": "2026-11-29"
     },
     {
       "key": "S-L:odin-eye-text.js#startPass#Call:createTreeWalker",
       "from": 0,
       "to": 1,
-      "reason": "B4 120: grab's createRange/createTreeWalker moved into startPass (same one call per pass, once per 100 ms, not per frame), PR #681",
+      "reason": "B4 120: grab's createRange/createTreeWalker moved into startPass (same one call per pass, once per 100 ms, not per frame), PR #683",
       "date": "2026-11-29"
     }
   ]
