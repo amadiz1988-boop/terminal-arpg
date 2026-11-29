@@ -15,7 +15,8 @@ import ts from 'typescript';
 import { chromium } from 'playwright';
 import { createRblClientStatic, rblKey, rblKeyOfPath } from '../ops/ro-stack/dashboard/rbl-client-static.mjs';
 import { collectSounds } from './lib/odin-rbl-sounds.mjs';
-import { RECORD_PATH, SCOPE, SELECTION_PATH, buildRecord, payloadOf, readClientManifest, sha256, treeDigest, verifyRecord } from './lib/odin-rbl-assets.mjs';
+import { RECORD_PATH, SCOPE, SELECTION_PATH, buildRecord, payloadOf, readClientManifest, sha256, shaOf, treeDigest, verifyRecord } from './lib/odin-rbl-assets.mjs';
+import { loadOwners } from './lib/private-asset-owners.mjs';
 import { runtimeFiles } from './lib/web-manifest-runtime.mjs';
 
 const repo = join(import.meta.dirname, '..');
@@ -528,3 +529,64 @@ for (const guard of [true, false]) {
     }
   });
 }
+
+// 素材共用（11/29）：同一份位元組只放一份。擁有者＝sfxpack > damage > fx；rbl（內容定址樹）與 fx 只記 sharedFrom，伺服器與網址去擁有者那裡讀。
+void test('shared bytes: a row that names its owner has no sha256, the owner row has the same bytes, the tree digest is what it was, the index tells the route where to read', () => {
+  const record = readJson(RECORD_PATH), owners = loadOwners(repo);
+  const shared = record.files.filter(file => file.sharedFrom);
+  assert.ok(shared.length >= 26, 'the wavs, shadow sprite and ef_hit2 that other records already own');
+  for (const file of shared) {
+    assert.equal(file.sha256, undefined, `${file.key} keeps no second sha256`);
+    const owner = [...owners].find(([, o]) => o.record === file.sharedFrom.record && o.path === file.sharedFrom.path);
+    assert.ok(owner, `${file.key} names an owner row that exists`);
+    assert.equal(owner[1].bytes, file.bytes, `${file.key} same size as its owner`);
+    assert.equal(shaOf(file), owner[0]);
+  }
+  assert.equal(record.treeSha256, 'ea6fa3197010008f55b8aa584202a9c84c7378303a102184dc2c03ab3d8f6762', 'sharing changed no byte the tree names');
+  const { index, objects } = payloadOf(record), parsed = JSON.parse(index);
+  assert.equal(objects.length, record.objectCount, 'obj/ holds only what no other record owns');
+  assert.ok(objects.every(file => file.sha256 && !file.sharedFrom));
+  assert.equal(Object.keys(parsed.shared).length, new Set(shared.map(shaOf)).size);
+  assert.equal(parsed.shared[parsed.files['data/wav/_hit_fist1.wav']], '/ro/client/sfx/official/_hit_fist1.wav');
+  assert.equal(parsed.shared[parsed.files['data/wav/effect/ef_hit2.wav']], '/ro/client/damage/ef_hit2.wav');
+  assert.equal(parsed.shared[parsed.files['data/sprite/shadow.spr']], '/ro/client/fx/sprite/shadow.spr');
+  const both = { ...record, files: record.files.map(file => (file === shared[0] ? { ...file, sha256: shaOf(file) } : file)) };
+  assert.equal(verifyRecord(both).filter(problem => /both sha256 and sharedFrom/.test(problem)).length, 1, 'sha256 and sharedFrom together is refused');
+});
+
+void test('shared bytes: buildRecord with owners records sharedFrom for owned content only, and the digest is the same as without owners', () => {
+  const A = 'a'.repeat(64), B = 'b'.repeat(64);
+  const rows = new Map([['data/wav/x.wav', { path: 'x', source: 'data0.grf', size: 5, sha256: A }], ['data/y.gat', { path: 'y', source: 'data.grf', size: 7, sha256: B }]]);
+  const manifest = { sha256: 'm', count: 2, rows };
+  const selection = { scope: SCOPE, requested: ['data/wav/x.wav', 'data/y.gat'] };
+  const owners = new Map([[A, { record: 'odin-audio-sfxpack-v1', path: 'x.wav', bytes: 5 }]]);
+  const plain = buildRecord({ selection, manifest }), shared = buildRecord({ selection, manifest, owners });
+  assert.deepEqual(shared.files[0], { key: 'data/wav/x.wav', path: 'x', source: 'data0.grf', bytes: 5, sharedFrom: { record: 'odin-audio-sfxpack-v1', path: 'x.wav' } });
+  assert.equal(shared.files[1].sha256, B);
+  assert.deepEqual([shared.fileCount, shared.objectCount, shared.totalBytes], [2, 1, 7], 'the shared file is not an object of this tree');
+  assert.deepEqual([plain.fileCount, plain.objectCount, plain.totalBytes], [2, 2, 12]);
+});
+
+void test('shared bytes: the route reads a shared sha from the owner\'s url under /ro/client/, never from outside it', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'g211-rbl-shared-'));
+  try {
+    const wav = Buffer.from('RIFF-shared'), own = Buffer.from('RIFF-own');
+    put(root, 'ro/client/sfx/official/a.wav', wav);
+    put(root, 'ro/secret.wav', 'SECRET');
+    put(root, `ro/client/rbl/obj/${sha256(own)}.bin`, own);
+    const shaA = sha256(wav), shaB = 'b'.repeat(64), shaC = 'c'.repeat(64);
+    put(root, 'ro/client/rbl/index.json', JSON.stringify({ scope: SCOPE, files: { 'data/wav/a.wav': shaA, 'data/wav/own.wav': sha256(own), 'data/wav/b.wav': shaB, 'data/wav/c.wav': shaC },
+      shared: { [shaA]: '/ro/client/sfx/official/a.wav', [shaB]: '/ro/client/../secret.wav', [shaC]: '/ro/secret.wav' } }));
+    const serve = createRblClientStatic({ publicRoot: root });
+    const ask = async pathname => {
+      const out = { status: null, body: undefined };
+      out.result = await serve(pathname, { writeHead(status) { out.status = status; }, end(body) { out.body = body; } }, { method: 'GET', headers: {} }, {});
+      return out;
+    };
+    const a = await ask(legacyUrl('data/wav/a.wav'));
+    assert.deepEqual([a.result, a.status, a.body], [true, 200, wav]);
+    const mine = await ask(legacyUrl('data/wav/own.wav'));
+    assert.deepEqual([mine.result, mine.status, mine.body], [true, 200, own], 'an unshared sha still comes from obj/');
+    for (const name of ['b', 'c']) assert.equal((await ask(legacyUrl(`data/wav/${name}.wav`))).result, false, `${name}: a shared url outside /ro/client/ or with .. names no file`);
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});

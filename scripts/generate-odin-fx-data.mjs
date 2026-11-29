@@ -4,6 +4,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadSelectedTable } from './generate-odin-fx-pack.mjs';
+import { ownerUrl } from './lib/private-asset-owners.mjs';
 import { normalize, RECORD_PATH } from './lib/odin-fx-pack.mjs';
 
 const repo = fileURLToPath(new URL('../', import.meta.url));
@@ -13,7 +14,7 @@ export function renderOdinFxData(table, record) {
   const assets = {};
   for (const file of record.files) {
     const key = normalize(file.sourceGrfPath);
-    const url = '/ro/client/fx/' + file.path;
+    const url = file.sharedFrom ? ownerUrl(file.sharedFrom) : '/ro/client/fx/' + file.path;
     if (Object.hasOwn(assets, key) && assets[key] !== url) throw new Error(`Conflicting FX asset: ${key}`);
     assets[key] = url;
   }

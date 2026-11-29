@@ -1378,8 +1378,8 @@
  "runtimeDir": "public/ro/client/rbl",
  "treeSha256": "ea6fa3197010008f55b8aa584202a9c84c7378303a102184dc2c03ab3d8f6762",
  "fileCount": 1552,
- "objectCount": 1552,
- "totalBytes": 99247118,
+ "objectCount": 1526,
+ "totalBytes": 98954833,
  "missing": [],
  "files": [
   {
@@ -3767,14 +3767,20 @@
    "path": "data\\sprite\\shadow.act",
    "source": "data0.grf",
    "bytes": 96,
-   "sha256": "87ec393360e9aba9b1b07ed416e305586675c8feec055446923b322826ce1062"
+   "sharedFrom": {
+    "record": "odin-fx-v1",
+    "path": "sprite/shadow.act"
+   }
   },
   {
    "key": "data/sprite/shadow.spr",
    "path": "data\\sprite\\shadow.spr",
    "source": "data0.grf",
    "bytes": 1537,
-   "sha256": "0dbb900969eda93bc64989fff90094513759b00eb75f5325dcbe1f8854c76acf"
+   "sharedFrom": {
+    "record": "odin-fx-v1",
+    "path": "sprite/shadow.spr"
+   }
   },
   {
    "key": "data/sprite/¸ó½ºÅÍ/fabre.act",
@@ -11915,161 +11921,230 @@
    "path": "data\\wav\\_hit_fist1.wav",
    "source": "data0.grf",
    "bytes": 11216,
-   "sha256": "9a188d3b22777d91b3e6e1460430fbe55e9f9bbe805d40944f18441e4bbff1a7"
+   "sharedFrom": {
+    "record": "odin-audio-sfxpack-v1",
+    "path": "_hit_fist1.wav"
+   }
   },
   {
    "key": "data/wav/_hit_fist2.wav",
    "path": "data\\wav\\_hit_fist2.wav",
    "source": "data0.grf",
    "bytes": 10608,
-   "sha256": "81b20afd4ffd0c6437e703ace45eb66403fae5702494978159c813617900f5c5"
+   "sharedFrom": {
+    "record": "odin-audio-sfxpack-v1",
+    "path": "_hit_fist2.wav"
+   }
   },
   {
    "key": "data/wav/_hit_fist3.wav",
    "path": "data\\wav\\_hit_fist3.wav",
    "source": "data0.grf",
    "bytes": 10400,
-   "sha256": "cd10e1fa4cb185280015c95db6d86df71fdb18104445693b758695302b0c3bbc"
+   "sharedFrom": {
+    "record": "odin-audio-sfxpack-v1",
+    "path": "_hit_fist3.wav"
+   }
   },
   {
    "key": "data/wav/_hit_fist4.wav",
    "path": "data\\wav\\_hit_fist4.wav",
    "source": "data0.grf",
    "bytes": 9200,
-   "sha256": "4cbe3ac2a13fa9e11e1faa5192e269ac18518b52edce8f128935c132ab32acec"
+   "sharedFrom": {
+    "record": "odin-audio-sfxpack-v1",
+    "path": "_hit_fist4.wav"
+   }
   },
   {
    "key": "data/wav/attack_short_sword.wav",
    "path": "data\\wav\\attack_short_sword.wav",
    "source": "data0.grf",
    "bytes": 10086,
-   "sha256": "eb3291c5052114b5dd48695f40a1706f7c61bf1af087573387837e545ddff7a9"
+   "sharedFrom": {
+    "record": "odin-audio-sfxpack-v1",
+    "path": "attack_short_sword.wav"
+   }
   },
   {
    "key": "data/wav/attack_sword.wav",
    "path": "data\\wav\\attack_sword.wav",
    "source": "data0.grf",
    "bytes": 10768,
-   "sha256": "ab012146c9af9e5727550a2a4521cad25fdc5e7759c6f074a01a36391adda654"
+   "sharedFrom": {
+    "record": "odin-audio-sfxpack-v1",
+    "path": "attack_sword.wav"
+   }
   },
   {
    "key": "data/wav/bigfoot_step1.wav",
    "path": "data\\wav\\bigfoot_step1.wav",
    "source": "data0.grf",
    "bytes": 16694,
-   "sha256": "c36fc28a498ff2f57aeee87b5fa7b25b5f0877fe6e59e481fb2ef03b8c8c85c8"
+   "sharedFrom": {
+    "record": "odin-audio-sfxpack-v1",
+    "path": "bigfoot_step1.wav"
+   }
   },
   {
    "key": "data/wav/bigfoot_step2.wav",
    "path": "data\\wav\\bigfoot_step2.wav",
    "source": "data0.grf",
    "bytes": 14992,
-   "sha256": "187de70029221568d2cb60158d29a53bf4ef4b3ef7b90f244c103ebf9d1cd364"
+   "sharedFrom": {
+    "record": "odin-audio-sfxpack-v1",
+    "path": "bigfoot_step2.wav"
+   }
   },
   {
    "key": "data/wav/effect/ef_hit2.wav",
    "path": "data\\wav\\effect\\ef_hit2.wav",
    "source": "data0.grf",
    "bytes": 14570,
-   "sha256": "7049b49b7a39fd612b5927259ea1e2a1f8443a84cc543a19e9c75e02aa00a688"
+   "sharedFrom": {
+    "record": "odin-damage-v1",
+    "path": "ef_hit2.wav"
+   }
   },
   {
    "key": "data/wav/fabre_attack.wav",
    "path": "data\\wav\\fabre_attack.wav",
    "source": "data0.grf",
    "bytes": 9810,
-   "sha256": "0d624630141e6be92509b75e6689c178d153f916a629126d1d4f9b76af7cc560"
+   "sharedFrom": {
+    "record": "odin-audio-sfxpack-v1",
+    "path": "fabre_attack.wav"
+   }
   },
   {
    "key": "data/wav/fabre_damage.wav",
    "path": "data\\wav\\fabre_damage.wav",
    "source": "data0.grf",
    "bytes": 7518,
-   "sha256": "2e34917bbbef8f2c8af2de2c50caa2d957b59dc4cb09273e1dfefbd08df92d86"
+   "sharedFrom": {
+    "record": "odin-audio-sfxpack-v1",
+    "path": "fabre_damage.wav"
+   }
   },
   {
    "key": "data/wav/fabre_die.wav",
    "path": "data\\wav\\fabre_die.wav",
    "source": "data0.grf",
    "bytes": 17316,
-   "sha256": "d77f6de2af77771ded312038aa0af4ff1ea724240ebe1db9890fdc2c599897c5"
+   "sharedFrom": {
+    "record": "odin-audio-sfxpack-v1",
+    "path": "fabre_die.wav"
+   }
   },
   {
    "key": "data/wav/kocot_foot1.wav",
    "path": "data\\wav\\kocot_foot1.wav",
    "source": "data0.grf",
    "bytes": 4854,
-   "sha256": "dadf839bd0bc1fbee36cf06664fa2771b632db183a364f340a8aa1fe5c32e9c7"
+   "sharedFrom": {
+    "record": "odin-audio-sfxpack-v1",
+    "path": "kocot_foot1.wav"
+   }
   },
   {
    "key": "data/wav/kocot_foot2.wav",
    "path": "data\\wav\\kocot_foot2.wav",
    "source": "data0.grf",
    "bytes": 5072,
-   "sha256": "8c9526aceb34b734caad0eeb1a16558304f98539e808b7036d366dbc55a61665"
+   "sharedFrom": {
+    "record": "odin-audio-sfxpack-v1",
+    "path": "kocot_foot2.wav"
+   }
   },
   {
    "key": "data/wav/lunatic_attack.wav",
    "path": "data\\wav\\lunatic_attack.wav",
    "source": "data0.grf",
    "bytes": 3790,
-   "sha256": "1e055bce42266118dff5ff55f3d51643b02875a3cf7eac6c403bdc2c6afdc1c9"
+   "sharedFrom": {
+    "record": "odin-audio-sfxpack-v1",
+    "path": "lunatic_attack.wav"
+   }
   },
   {
    "key": "data/wav/lunatic_die.wav",
    "path": "data\\wav\\lunatic_die.wav",
    "source": "data0.grf",
    "bytes": 8120,
-   "sha256": "f40381b96a61e07295100fda911d4ae712391013405b10f647b08540e2d29ab3"
+   "sharedFrom": {
+    "record": "odin-audio-sfxpack-v1",
+    "path": "lunatic_die.wav"
+   }
   },
   {
    "key": "data/wav/monster_insect.wav",
    "path": "data\\wav\\monster_insect.wav",
    "source": "data0.grf",
    "bytes": 10988,
-   "sha256": "930e7b8ff71c04e8df990b3495df0e43dda8298dd4269efbb53f12ac3bdbfadf"
+   "sharedFrom": {
+    "record": "odin-audio-sfxpack-v1",
+    "path": "monster_insect.wav"
+   }
   },
   {
    "key": "data/wav/monster_shell.wav",
    "path": "data\\wav\\monster_shell.wav",
    "source": "data0.grf",
    "bytes": 11846,
-   "sha256": "0406a84fd0e39a5caf4a704e080895084249c8a2e527bcaf413629ff00e7317a"
+   "sharedFrom": {
+    "record": "odin-audio-sfxpack-v1",
+    "path": "monster_shell.wav"
+   }
   },
   {
    "key": "data/wav/peco_egg_heartbeat.wav",
    "path": "data\\wav\\peco_egg_heartbeat.wav",
    "source": "data0.grf",
    "bytes": 21044,
-   "sha256": "9a802ed317e8ee8974f1b5300470cac3823de2fb4d48ab3f5f9a63e19a412db4"
+   "sharedFrom": {
+    "record": "odin-audio-sfxpack-v1",
+    "path": "peco_egg_heartbeat.wav"
+   }
   },
   {
    "key": "data/wav/player_clothes.wav",
    "path": "data\\wav\\player_clothes.wav",
    "source": "data0.grf",
    "bytes": 8540,
-   "sha256": "7a0bb1ee75e5431f2486c08c46a0da130ee67acf2d9b470bfb9c8b4b34679635"
+   "sharedFrom": {
+    "record": "odin-audio-sfxpack-v1",
+    "path": "player_clothes.wav"
+   }
   },
   {
    "key": "data/wav/poring_attack.wav",
    "path": "data\\wav\\poring_attack.wav",
    "source": "data0.grf",
    "bytes": 9438,
-   "sha256": "8ce344cd0ca8f2cab2c3ff5b2275fb2e5e1ee8dd7a33b0f83e0b399897635907"
+   "sharedFrom": {
+    "record": "odin-audio-sfxpack-v1",
+    "path": "poring_attack.wav"
+   }
   },
   {
    "key": "data/wav/poring_damage.wav",
    "path": "data\\wav\\poring_damage.wav",
    "source": "data0.grf",
    "bytes": 11708,
-   "sha256": "0ef1ecc8602c650a7b0c9f185ecac7019c624ce046a7c11215d27f6c9e5451f8"
+   "sharedFrom": {
+    "record": "odin-audio-sfxpack-v1",
+    "path": "poring_damage.wav"
+   }
   },
   {
    "key": "data/wav/poring_die.wav",
    "path": "data\\wav\\poring_die.wav",
    "source": "data0.grf",
    "bytes": 31366,
-   "sha256": "a6885bf27a9a34655587a496ebebc95404e48f2bb6101dc6bd65c267b1235d6d"
+   "sharedFrom": {
+    "record": "odin-audio-sfxpack-v1",
+    "path": "poring_die.wav"
+   }
   },
   {
    "key": "data/wav/poring_move.wav",
@@ -12083,7 +12158,10 @@
    "path": "data\\wav\\pupa_die.wav",
    "source": "data0.grf",
    "bytes": 20708,
-   "sha256": "ee4bb991d7cf75b53f5a01c234547d4a066b34be90d3f23b40d563babadb9927"
+   "sharedFrom": {
+    "record": "odin-audio-sfxpack-v1",
+    "path": "pupa_die.wav"
+   }
   },
   {
    "key": "data/wav/pupa_split.wav",

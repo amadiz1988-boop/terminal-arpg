@@ -70,3 +70,7 @@ node --test --test-timeout=240000 scripts/test-ro-damage-import.mjs
 ```
 
 兩份新測試已登記 notify suite 與 registry marker。包含實際原廠五效果抽樣、獨立二進位 fixture、真 CLI、碰撞拒絕、重產／缺檔穩定與 registerHooks 記憶體變異（含刪除呼叫行）；不修改產品檔來製造變異。本機只跑受影響選檔，完整 notify/localci 交合併閘。
+
+## 素材共用（11/29）
+
+同一份位元組只放一份：擁有者優先序 sfxpack（`/ro/client/sfx/official`）> damage（`/ro/client/damage`）> fx。fx 紀錄裡與前兩者同位元組的 11 列只記 `sharedFrom:{record,path}`（不帶 `sha256`、不放檔），`generate-odin-fx-data.mjs` 把它們的網址指到擁有者那份；rbl 紀錄同理（26 列），`index.json` 的 `shared` 告訴 `rbl-client-static.mjs` 去擁有者網址讀。解析規則在 `scripts/lib/private-asset-owners.mjs`，守門在 `scripts/check-private-assets-shared.mjs`（基準 0）。

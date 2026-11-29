@@ -12,6 +12,7 @@ import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { collectSounds } from './lib/odin-rbl-sounds.mjs';
 import { TOWN_MAPS, townNames } from './lib/odin-rbl-closure.mjs';
+import { loadOwners } from './lib/private-asset-owners.mjs';
 import { INDEX_FILE, RECORD_PATH, RUNTIME_DIR, SELECTION_PATH, buildRecord, clientFile, payloadOf, readClientManifest, sha256, verifyRecord } from './lib/odin-rbl-assets.mjs';
 
 const repo = join(import.meta.dirname, '..');
@@ -31,7 +32,7 @@ export function run(mode, { clientRoot, stage = null, log = console.log } = {}) 
   const manifest = readClientManifest(clientRoot);
   const towns = { maps: [...TOWN_MAPS], ...townNames({ maps: TOWN_MAPS, manifest, clientRoot }) };
   const sounds = collectSounds({ names: [...new Set([...selection.requested, ...towns.found])], manifest, clientRoot });
-  const record = buildRecord({ selection, manifest, sounds, towns });
+  const record = buildRecord({ selection, manifest, sounds, towns, owners: loadOwners(repo) });
   const problems = verifyRecord(record);
   if (problems.length) throw new Error(`record refused:\n${problems.join('\n')}`);
   const text = Buffer.from(`${JSON.stringify(record, null, 1)}\n`);

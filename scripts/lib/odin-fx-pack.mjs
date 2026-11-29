@@ -169,7 +169,8 @@ export async function openClient(root) {
   };
 }
 
-export async function buildPack(table, client, sounds) {
+// owners: sha -> owner already holding the same bytes (scripts/lib/private-asset-owners.mjs ownersBefore); this record then keeps sharedFrom only and writes no file.
+export async function buildPack(table, client, sounds, owners = new Map()) {
   const { requests, functions, add } = collectRequests(table, sounds);
   const files = [], missing = [], outputs = new Map();
   const loaded = new Map();
@@ -201,8 +202,9 @@ export async function buildPack(table, client, sounds) {
     }
     const target = outputPath(path);
     if (outputs.has(target)) throw new Error(`FX output collision: ${target}`);
-    outputs.set(target, data);
-    files.push({ path: target, bytes: data.length, sha256: sha256(data), grf: source.grf,
+    const sha = sha256(data), shared = owners.get(sha);
+    if (!shared) outputs.set(target, data);
+    files.push({ path: target, bytes: data.length, ...(shared ? { sharedFrom: { record: shared.record, path: shared.path } } : { sha256: sha }), grf: source.grf,
       sourceGrfPath: path, sourceBytes: source.data.length, sourceSha256: sha256(source.data),
       refs: [...req.refs].sort(compare), ...dimensions });
   }
