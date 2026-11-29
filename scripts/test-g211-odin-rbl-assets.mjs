@@ -15,6 +15,7 @@ import ts from 'typescript';
 import { chromium } from 'playwright';
 import { createRblClientStatic, rblKey, rblKeyOfPath } from '../ops/ro-stack/dashboard/rbl-client-static.mjs';
 import { collectSounds } from './lib/odin-rbl-sounds.mjs';
+import { bodyPath, jobHitSounds, mapNames, worldScope } from './lib/odin-rbl-closure.mjs';
 import { RECORD_PATH, SCOPE, SELECTION_PATH, buildRecord, payloadOf, readClientManifest, sha256, shaOf, treeDigest, verifyRecord } from './lib/odin-rbl-assets.mjs';
 import { loadOwners } from './lib/private-asset-owners.mjs';
 import { runtimeFiles } from './lib/web-manifest-runtime.mjs';
@@ -27,27 +28,80 @@ const legacyUrl = name => `/ro/client/rbl/${name.replace(/\\/g, '/').replace(/[^
 const BODY = 'data/sprite/\xc0\xce\xb0\xa3\xc1\xb7/\xb8\xf6\xc5\xeb/\xb3\xb2/\xc3\xca\xba\xb8\xc0\xda_\xb3\xb2.spr'; // 인간족/몸통/남/초보자_남.spr
 const put = (root, rel, bytes) => { mkdirSync(join(root, rel, '..'), { recursive: true }); writeFileSync(join(root, rel), bytes); };
 
-void test('the committed record is what the committed selection names, whole, models only as the towns own, and its own tree digest', () => {
+void test('the committed record is what the selection and the world scope name, whole, models only as the covered maps own, and its own tree digest', () => {
   const record = readJson(RECORD_PATH), selection = readJson(SELECTION_PATH);
   assert.deepEqual(verifyRecord(record), []);
   assert.deepEqual(selection.scope, JSON.parse(JSON.stringify(SCOPE)), 'the selection was traced for the scope the code declares');
-  assert.deepEqual(record.scope, selection.scope);
   assert.equal(record.selectionSha256, sha256(Buffer.from(JSON.stringify(selection))));
-  assert.deepEqual(record.files.map(file => file.key), [...new Set([...selection.requested, ...record.towns.fromClosure, ...record.sounds.fromTables])].sort((a, b) => (a < b ? -1 : 1)),
-    'every name Legacy asked for, the towns ground, model and texture names, and the wavs the selected ACTs and RSWs refer to, once');
+  // 11/29 all maps (work order G8L-211 odin-rbl-allmaps): the tree's scope is every map a player can go to, its spawns and every job, from the
+  // repo's own data (not a hand list); what the stage draws (index.scope) is the maps the client gives whole.
+  const world = worldScope(repo);
+  assert.deepEqual(record.world.maps, world.maps);
+  assert.deepEqual([...record.world.covered, ...Object.keys(record.world.uncovered)].sort((a, b) => (a < b ? -1 : 1)), world.maps, 'every map is covered or says why not');
+  for (const map of ['prt_fild08', 'prontera', 'geffen', 'payon', 'morocc', 'izlude', 'pay_fild01', 'gef_dun00']) assert.ok(record.world.covered.includes(map), map);
+  // The client has no files for these two (g8l_hub is our own server map; dic_dun03's ground is an alias in the ground pack): the eye keeps its own picture there.
+  assert.deepEqual(Object.keys(record.world.uncovered).sort(), ['dic_dun03', 'g8l_hub']);
+  const mobs = [...new Set(record.world.covered.flatMap(map => world.spawns.get(map) ?? []))].sort((a, b) => a - b);
+  assert.deepEqual(record.scope, { ...selection.scope, maps: record.world.covered, jobs: world.jobs, mobs });
+  assert.deepEqual([record.actors.jobs, record.actors.mobs], [world.jobs, mobs]);
+  assert.deepEqual(record.files.map(file => file.key), [...new Set([...selection.requested, ...record.world.fromClosure, ...record.actors.fromTables, ...record.sounds.fromTables])].sort((a, b) => (a < b ? -1 : 1)),
+    'every name Legacy asked for, the maps ground, model and texture names, the actors sprites and hit sounds, and the wavs the ACTs and RSWs refer to, once');
   assert.ok(record.sounds.fromTables.every(key => /^data\/wav\/[^/]+\.wav$/.test(key) && !selection.requested.includes(key)), 'table sounds are wavs the trace did not already have');
-  // 11/29 towns (work order G8L-211 odin-town-bgm): each town's RSW, GND and GAT, and the models and textures those name, are in the tree (g8l_hub has no client file).
-  assert.deepEqual(record.towns.maps, ['prontera', 'geffen', 'payon', 'morocc', 'izlude']);
-  assert.deepEqual(record.towns.absent, [], 'every texture, model and water frame the towns name is in the client');
-  assert.ok(record.towns.fromClosure.some(key => key.startsWith('data/model/')) && record.towns.fromClosure.some(key => key.startsWith('data/texture/')));
-  assert.ok(record.towns.fromClosure.every(key => /^data\/(prontera|geffen|payon|morocc|izlude)\.(rsw|gnd|gat)$|^data\/(model|texture)\//.test(key)));
+  assert.deepEqual(record.world.absent, [], 'every texture, model and water frame the covered maps name is in the client');
+  assert.ok(record.world.fromClosure.some(key => key.startsWith('data/model/')) && record.world.fromClosure.some(key => key.startsWith('data/texture/')));
+  assert.ok(record.world.fromClosure.every(key => /^data\/[a-z0-9_@-]+\.(rsw|gnd|gat)$|^data\/(model|texture)\//.test(key)));
+  assert.ok(record.actors.fromTables.every(key => /^data\/sprite\/.+\.(spr|act)$|^data\/wav\/[^/]+\.wav$/.test(key)));
+  // The only bodies the client lacks are the sexes a job does not have (rAthena: Bard is male only, Dancer female only).
+  assert.deepEqual(record.actors.absent, [`${bodyPath(19, 0)}.act`, `${bodyPath(19, 0)}.spr`, `${bodyPath(20, 1)}.act`, `${bodyPath(20, 1)}.spr`].map(rblKey).sort((a, b) => (a < b ? -1 : 1)));
   assert.deepEqual(record.sounds.absent, [], 'every wav the tables name is in the client');
   assert.equal(record.fileCount, record.files.length);
-  // What the slice needs is in it: the map, the Novice of either sex, a spawn's sprite, the damage skin, a hit sound.
+  // What the scope needs is in it: the maps, the Novice and a Swordman of either sex, a spawn's sprite, the damage skin, a hit sound.
   const keys = new Set(record.files.map(file => file.key));
-  for (const key of ['data/prt_fild08.rsw', 'data/prt_fild08.gnd', 'data/prt_fild08.gat', rblKey(BODY), 'data/sprite/\xb8\xf3\xbd\xba\xc5\xcd/poring.spr',
+  for (const key of ['data/prt_fild08.rsw', 'data/prt_fild08.gnd', 'data/prt_fild08.gat', 'data/pay_fild01.gnd', rblKey(BODY), 'data/sprite/\xb8\xf3\xbd\xba\xc5\xcd/poring.spr',
+    rblKey(`${bodyPath(1, 0)}.spr`), rblKey(`${bodyPath(1, 1)}.act`), 'data/wav/player_metal.wav',
     'data/sprite/\xc0\xcc\xc6\xd1\xc6\xae/\xbc\xfd\xc0\xda.spr', 'data/wav/_hit_fist1.wav',
     'data/wav/se_prtbird_05.wav', 'data/wav/poring_move.wav']) assert.ok(keys.has(key), key);
+});
+
+// Our bodyPath is Legacy's DB.getBodyPath and our hit sounds its getJobHitSound, for every job and monster of the scope (LESSONS 11/07: a rule
+// taken from Legacy is checked against Legacy's own function). DBManager has import-time DOM work, so it runs in the browser.
+void test('browser: the scope\'s sprite and hit sound names are Legacy\'s own DB.getBodyPath and getJobHitSound', { timeout: 90000 }, async () => {
+  const record = readJson(RECORD_PATH);
+  const ours = { bodies: [], hits: [] };
+  for (const mob of record.actors.mobs) ours.bodies.push([mob, 0, bodyPath(mob, 0)]);
+  for (const job of record.actors.jobs) for (const sex of [0, 1]) ours.bodies.push([job, sex, bodyPath(job, sex)]);
+  for (const job of record.actors.jobs) ours.hits.push([job, jobHitSounds(job)]);
+  const PAGE = `<!doctype html><meta charset="utf-8"><script type="module">
+const out = window.__out = { done: false };
+try {
+  const { default: DB } = await import('/vendor/rbl/DB/DBManager.js');
+  const want = ${JSON.stringify(ours)};
+  out.bodies = want.bodies.map(([id, sex]) => [id, sex, DB.getBodyPath(id, sex)]);
+  out.hits = want.hits.map(([job]) => [job, [].concat(DB.getJobHitSound(job))]);
+} catch (error) { out.error = String(error?.stack ?? error); }
+out.done = true;
+</script>`;
+  const server = createServer((req, res) => {
+    const url = new URL(req.url, 'http://x');
+    if (url.pathname === '/') { res.writeHead(200, { 'content-type': 'text/html' }); res.end(PAGE); return; }
+    const file = resolve(DASH, `.${decodeURIComponent(url.pathname)}`);
+    if (!file.startsWith(DASH)) { res.writeHead(404); res.end(); return; }
+    try { const body = readFileSync(file); res.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream' }); res.end(body); } catch { res.writeHead(404); res.end(); }
+  });
+  await new Promise((ok, fail) => { server.once('error', fail); server.listen(0, '127.0.0.1', ok); });
+  const browser = await chromium.launch({ headless: true });
+  try {
+    const page = await browser.newPage();
+    await page.goto(`http://127.0.0.1:${server.address().port}/`);
+    const out = await (await page.waitForFunction(() => window.__out?.done && window.__out, null, { timeout: 60000 })).jsonValue();
+    assert.equal(out.error, undefined, out.error);
+    assert.ok(ours.bodies.length > 400, 'every spawn and job is compared');
+    assert.deepEqual(ours.bodies, out.bodies);
+    assert.deepEqual(ours.hits, out.hits);
+  } finally {
+    await browser.close();
+    await new Promise(ok => server.close(ok));
+  }
 });
 
 void test('the record is built from the client manifest: winners, Legacy keys, sorted unique names, shared bytes counted once, misses listed', () => {
@@ -108,12 +162,30 @@ void test('collectSounds reads the wavs from ACT frames and RSW sound objects: l
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
 
-void test('verifyRecord refuses a record with a model no town refers to, a missing map file, a bad order, a bad sha or a stale digest', () => {
+// A map the client cannot give whole is uncovered and its files stay out of the tree (the stage keeps the eye's own picture there).
+void test('mapNames: a map whose base files or any referred name the client lacks is uncovered, with why, and adds no file', () => {
+  const rows = new Map(['data/a.rsw', 'data/a.gnd', 'data/a.gat', 'data/b.rsw', 'data/b.gnd', 'data/b.gat', 'data/c.rsw', 'data/c.gnd', 'data/texture/t.bmp']
+    .map(key => [key, { source: 'data.grf', safe: 'x' }]));
+  const asked = [];
+  const refs = map => { asked.push(map); return { names: [`data/${map}.gat`, `data/${map}.gnd`, `data/${map}.rsw`, 'data/texture/t.bmp', ...(map === 'b' ? ['data/model/gone.rsm'] : [])].sort() }; };
+  const out = mapNames({ maps: ['a', 'b', 'c'], manifest: { rows }, clientRoot: 'unused', refs });
+  assert.deepEqual(out.covered, ['a']);
+  assert.deepEqual(out.uncovered, { b: 'not in the client: data/model/gone.rsm', c: 'not in the client: c.gat' });
+  assert.deepEqual(out.found, ['data/a.gat', 'data/a.gnd', 'data/a.rsw', 'data/texture/t.bmp'], 'b\'s own files do not join');
+  assert.deepEqual(out.absent, ['data/model/gone.rsm']);
+  assert.deepEqual(asked, ['a', 'b'], 'a map without its base files is not parsed');
+});
+
+void test('verifyRecord refuses a record with a model no covered map refers to, a missing map file, a scope off the covered maps, a bad order, a bad sha or a stale digest', () => {
   const record = readJson(RECORD_PATH);
   const variant = change => { const copy = structuredClone(record); change(copy); return verifyRecord(copy).join('\n'); };
   const resort = r => { r.files.sort((a, b) => (a.key < b.key ? -1 : 1)); r.treeSha256 = treeDigest(r.files); };
-  assert.match(variant(r => { r.files.push({ ...r.files[0], key: 'data/model/a.rsm' }); resort(r); }), /model that no town map refers to/);
-  assert.equal(variant(r => { r.files.push({ ...r.files[0], key: 'data/model/a.rsm' }); r.towns.fromClosure.push('data/model/a.rsm'); resort(r); }), '', 'a town own model is allowed');
+  assert.match(variant(r => { r.files.push({ ...r.files[0], key: 'data/model/a.rsm' }); resort(r); }), /model that no covered map refers to/);
+  assert.equal(variant(r => { r.files.push({ ...r.files[0], key: 'data/model/a.rsm' }); r.world.fromClosure.push('data/model/a.rsm'); resort(r); }), '', 'a covered map own model is allowed');
+  assert.match(variant(r => { r.files = r.files.filter(f => f.key !== 'data/pay_fild01.gnd'); resort(r); }), /pay_fild01\.gnd missing/);
+  assert.match(variant(r => { r.scope.maps = [...r.scope.maps, 'g8l_hub']; }), /scope\.maps is not the covered maps/, 'an uncovered map is never drawn by Legacy');
+  assert.match(variant(r => { r.scope.maps = r.scope.maps.filter(m => m !== 'payon'); }), /scope\.maps is not the covered maps/, 'a covered map is drawn by Legacy');
+  assert.match(variant(r => { r.world.covered.push('g8l_hub'); r.scope.maps.push('g8l_hub'); }), /g8l_hub is both covered and uncovered/);
   assert.match(variant(r => { r.files = r.files.filter(f => f.key !== 'data/prontera.gnd'); resort(r); }), /prontera\.gnd missing/);
   assert.match(variant(r => { r.files = r.files.filter(f => f.key !== 'data/prt_fild08.gat'); resort(r); }), /prt_fild08\.gat missing/);
   assert.match(variant(r => { r.files.reverse(); r.treeSha256 = treeDigest(r.files); }), /sorted/);
@@ -542,7 +614,7 @@ void test('shared bytes: a row that names its owner has no sha256, the owner row
     assert.equal(owner[1].bytes, file.bytes, `${file.key} same size as its owner`);
     assert.equal(shaOf(file), owner[0]);
   }
-  assert.equal(record.treeSha256, 'ea6fa3197010008f55b8aa584202a9c84c7378303a102184dc2c03ab3d8f6762', 'sharing changed no byte the tree names');
+  assert.equal(record.treeSha256, '9364c4322031f80ed07e22297e5ec95f0baefe1339fdef2919a7327ffe61e886', 'sharing changed no byte the tree names (11/29 all maps: the tree of the whole scope)');
   const { index, objects } = payloadOf(record), parsed = JSON.parse(index);
   assert.equal(objects.length, record.objectCount, 'obj/ holds only what no other record owns');
   assert.ok(objects.every(file => file.sha256 && !file.sharedFrom));

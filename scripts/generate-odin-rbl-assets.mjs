@@ -1,6 +1,8 @@
 // G8L-211 plan B (B2): the private raw client subset Legacy reads on the eye's first map.
 // Usage: RO_CLIENT_FULL=<ro-client-full (MANIFEST.csv + extract/raw)> node scripts/generate-odin-rbl-assets.mjs --write [--stage <dir>] | --check
-// Input: the towns' maps (TOWN_MAPS: their textures and models read from the RSW/GND/RSM tables, scripts/lib/odin-rbl-closure.mjs) and the selection (SELECTION_PATH, the names Legacy asked for, made by scripts/trace-odin-rbl-assets.mjs --write) and the client; the wavs the
+// Input: every map a player can go to, its spawns and the game's jobs (worldScope: the map-cell pack's projection rows, the spawn index, the skill
+//   trees; their textures, models and sprites read from the RSW/GND/RSM and Legacy DB tables, scripts/lib/odin-rbl-closure.mjs) and the selection
+//   (SELECTION_PATH, the names Legacy asked for, made by scripts/trace-odin-rbl-assets.mjs --write) and the client; the wavs the
 //   selected ACTs and RSWs refer to are read from those files' own tables (scripts/lib/odin-rbl-sounds.mjs), never listed by hand.
 // --write: the record (RECORD_PATH, tracked) and the payload under public/ro/client/rbl/ (.gitignore'd): obj/<sha256>.bin, the client file's
 //   bytes as they are, and index.json (Legacy's name -> sha, the scope). Only what differs is written: a second run writes 0 files.
@@ -11,7 +13,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { collectSounds } from './lib/odin-rbl-sounds.mjs';
-import { TOWN_MAPS, townNames } from './lib/odin-rbl-closure.mjs';
+import { actorNames, mapNames, worldScope } from './lib/odin-rbl-closure.mjs';
 import { loadOwners } from './lib/private-asset-owners.mjs';
 import { INDEX_FILE, RECORD_PATH, RUNTIME_DIR, SELECTION_PATH, buildRecord, clientFile, payloadOf, readClientManifest, sha256, verifyRecord } from './lib/odin-rbl-assets.mjs';
 
@@ -30,9 +32,13 @@ export function run(mode, { clientRoot, stage = null, log = console.log } = {}) 
   if (!clientRoot) throw new Error('RO_CLIENT_FULL is required (the unpacked client with MANIFEST.csv)');
   const selection = JSON.parse(readFileSync(join(repo, SELECTION_PATH), 'utf8'));
   const manifest = readClientManifest(clientRoot);
-  const towns = { maps: [...TOWN_MAPS], ...townNames({ maps: TOWN_MAPS, manifest, clientRoot }) };
-  const sounds = collectSounds({ names: [...new Set([...selection.requested, ...towns.found])], manifest, clientRoot });
-  const record = buildRecord({ selection, manifest, sounds, towns, owners: loadOwners(repo) });
+  const { maps, spawns, jobs } = worldScope(repo);
+  const world = { maps, ...mapNames({ maps, manifest, clientRoot }) };
+  const mobs = [...new Set(world.covered.flatMap(map => spawns.get(map) ?? []))].sort((a, b) => a - b);
+  const actors = { mobs, jobs, ...actorNames({ mobs, jobs, manifest }) };
+  const sounds = collectSounds({ names: [...new Set([...selection.requested, ...world.found, ...actors.found])], manifest, clientRoot });
+  const scope = { ...selection.scope, maps: world.covered, jobs, mobs };
+  const record = buildRecord({ selection, manifest, sounds, world, actors, scope, owners: loadOwners(repo) });
   const problems = verifyRecord(record);
   if (problems.length) throw new Error(`record refused:\n${problems.join('\n')}`);
   const text = Buffer.from(`${JSON.stringify(record, null, 1)}\n`);
