@@ -26,15 +26,20 @@ const legacyUrl = name => `/ro/client/rbl/${name.replace(/\\/g, '/').replace(/[^
 const BODY = 'data/sprite/\xc0\xce\xb0\xa3\xc1\xb7/\xb8\xf6\xc5\xeb/\xb3\xb2/\xc3\xca\xba\xb8\xc0\xda_\xb3\xb2.spr'; // 인간족/몸통/남/초보자_남.spr
 const put = (root, rel, bytes) => { mkdirSync(join(root, rel, '..'), { recursive: true }); writeFileSync(join(root, rel), bytes); };
 
-void test('the committed record is what the committed selection names, whole, with no model and its own tree digest', () => {
+void test('the committed record is what the committed selection names, whole, models only as the towns own, and its own tree digest', () => {
   const record = readJson(RECORD_PATH), selection = readJson(SELECTION_PATH);
   assert.deepEqual(verifyRecord(record), []);
   assert.deepEqual(selection.scope, JSON.parse(JSON.stringify(SCOPE)), 'the selection was traced for the scope the code declares');
   assert.deepEqual(record.scope, selection.scope);
   assert.equal(record.selectionSha256, sha256(Buffer.from(JSON.stringify(selection))));
-  assert.deepEqual(record.files.map(file => file.key), [...new Set([...selection.requested, ...record.sounds.fromTables])].sort((a, b) => (a < b ? -1 : 1)),
-    'every name Legacy asked for, and the wavs the selected ACTs and RSWs refer to, once');
+  assert.deepEqual(record.files.map(file => file.key), [...new Set([...selection.requested, ...record.towns.fromClosure, ...record.sounds.fromTables])].sort((a, b) => (a < b ? -1 : 1)),
+    'every name Legacy asked for, the towns ground, model and texture names, and the wavs the selected ACTs and RSWs refer to, once');
   assert.ok(record.sounds.fromTables.every(key => /^data\/wav\/[^/]+\.wav$/.test(key) && !selection.requested.includes(key)), 'table sounds are wavs the trace did not already have');
+  // 11/29 towns (work order G8L-211 odin-town-bgm): each town's RSW, GND and GAT, and the models and textures those name, are in the tree (g8l_hub has no client file).
+  assert.deepEqual(record.towns.maps, ['prontera', 'geffen', 'payon', 'morocc', 'izlude']);
+  assert.deepEqual(record.towns.absent, [], 'every texture, model and water frame the towns name is in the client');
+  assert.ok(record.towns.fromClosure.some(key => key.startsWith('data/model/')) && record.towns.fromClosure.some(key => key.startsWith('data/texture/')));
+  assert.ok(record.towns.fromClosure.every(key => /^data\/(prontera|geffen|payon|morocc|izlude)\.(rsw|gnd|gat)$|^data\/(model|texture)\//.test(key)));
   assert.deepEqual(record.sounds.absent, [], 'every wav the tables name is in the client');
   assert.equal(record.fileCount, record.files.length);
   // What the slice needs is in it: the map, the Novice of either sex, a spawn's sprite, the damage skin, a hit sound.
@@ -102,11 +107,13 @@ void test('collectSounds reads the wavs from ACT frames and RSW sound objects: l
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
 
-void test('verifyRecord refuses a record with a model, a missing map file, a bad order, a bad sha or a stale digest', () => {
+void test('verifyRecord refuses a record with a model no town refers to, a missing map file, a bad order, a bad sha or a stale digest', () => {
   const record = readJson(RECORD_PATH);
   const variant = change => { const copy = structuredClone(record); change(copy); return verifyRecord(copy).join('\n'); };
   const resort = r => { r.files.sort((a, b) => (a.key < b.key ? -1 : 1)); r.treeSha256 = treeDigest(r.files); };
-  assert.match(variant(r => { r.files.push({ ...r.files[0], key: 'data/model/a.rsm' }); resort(r); }), /model/);
+  assert.match(variant(r => { r.files.push({ ...r.files[0], key: 'data/model/a.rsm' }); resort(r); }), /model that no town map refers to/);
+  assert.equal(variant(r => { r.files.push({ ...r.files[0], key: 'data/model/a.rsm' }); r.towns.fromClosure.push('data/model/a.rsm'); resort(r); }), '', 'a town own model is allowed');
+  assert.match(variant(r => { r.files = r.files.filter(f => f.key !== 'data/prontera.gnd'); resort(r); }), /prontera\.gnd missing/);
   assert.match(variant(r => { r.files = r.files.filter(f => f.key !== 'data/prt_fild08.gat'); resort(r); }), /prt_fild08\.gat missing/);
   assert.match(variant(r => { r.files.reverse(); r.treeSha256 = treeDigest(r.files); }), /sorted/);
   assert.match(variant(r => { r.files.push({ ...r.files[0] }); resort(r); }), /sorted and unique/);

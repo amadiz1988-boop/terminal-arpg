@@ -18,7 +18,7 @@ import vm from 'node:vm';
 import { createEffectSound, createSoundOutput, stateSoundView } from '../ops/ro-stack/dashboard/combat-audio.mjs';
 import { audioPrefs } from '../ops/ro-stack/dashboard/audio-prefs.mjs';
 import { OUTPUT_PATH, RECORD_PATH, SOURCE, bgmFileOf, generate, mapTracks, missingTracks, parseNameTable, readOutput, recordedBgmFiles,
-  renderMapBgm, tableDigest } from './gen-map-bgm-table.mjs';
+  renderMapBgm, tableDigest, ADDED_RECORD_PATH, withAddedBgm } from './gen-map-bgm-table.mjs';
 import { customData, mountFx, realData, settled, sprite } from './lib/odin-fx-fixture.mjs';
 import { attachOdinApp } from './lib/odin-fx-app-fixture.mjs';
 import { legacyAudioMissing, loadLegacyAudio } from './lib/q4-audio-legacy.mjs';
@@ -399,6 +399,21 @@ test('generator: the files are the client BGM the asset record requires, keyed b
   assert.throws(() => recordedBgmFiles(record([['public/ro/client/bgm/01-title.mp3'], ['public/ro/client/bgm/01.mp3']])), /two files for BGM 01\.mp3/);
   assert.throws(() => recordedBgmFiles(record([['public/ro/client/bgm/03.mp3']])), /01\.mp3 \(the fallback\) is missing/);
 });
+test('generator: the town-music record adds NN.mp3 tracks to the first release, once each, sorted by number', () => {
+  assert.deepEqual(withAddedBgm({ '01.mp3': '01-title.mp3', '12.mp3': '12-streamside.mp3' }, { files: [{ path: '26.mp3' }, { path: '101.mp3' }, { path: '02.mp3' }] }),
+    { '01.mp3': '01-title.mp3', '02.mp3': '02.mp3', '12.mp3': '12-streamside.mp3', '26.mp3': '26.mp3', '101.mp3': '101.mp3' });
+  assert.throws(() => withAddedBgm({ '12.mp3': 'x' }, { files: [{ path: '12.mp3' }] }), /doubled/);
+  assert.throws(() => withAddedBgm({}, { files: [{ path: '../12.mp3' }] }), /bad/);
+  const added = JSON.parse(readFileSync(join(repo, ADDED_RECORD_PATH), 'utf8')), first = recordedBgmFiles(JSON.parse(readFileSync(join(repo, RECORD_PATH), 'utf8')));
+  assert.equal(added.fileCount, added.files.length);
+  assert.equal(added.totalBytes, added.files.reduce((sum, file) => sum + file.bytes, 0));
+  assert.ok(added.files.every(file => /^\d+\.mp3$/.test(file.path) && /^[0-9a-f]{64}$/.test(file.sha256) && !Object.hasOwn(first, file.path)), 'nothing the first release holds is recorded again');
+  const product = readOutput(readFileSync(join(repo, OUTPUT_PATH), 'utf8'));
+  for (const town of ['prontera', 'geffen', 'payon', 'morocc', 'izlude']) {
+    const track = product.tracks[`${town}.rsw`];
+    assert.ok(Object.hasOwn(product.files, track), `${town} plays ${track} from a recorded file, not the 01.mp3 fallback`);
+  }
+});
 test('generator: missing lists each named track without a file once, by number; a null row names nothing', () => {
   const tracks = { 'a.rsw': '08.mp3', 'b.rsw': '101.mp3', 'c.rsw': '09.MP3', 'd.rsw': null, 'e.rsw': '02.mp3', 'f.rsw': '101.mp3', 'g.rsw': '01.mp3' };
   assert.deepEqual(missingTracks(tracks, { '01.mp3': '01-title.mp3', '08.mp3': '08-prontera.mp3' }), ['02.mp3', '09.MP3', '101.mp3']);
@@ -447,6 +462,7 @@ function sandbox(t, { withOutput = true } = {}) {
   const root = mkdtempSync(join(tmpdir(), 'q4-map-bgm-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   mkdirSync(dirname(join(root, RECORD_PATH)), { recursive: true }); cpSync(join(repo, RECORD_PATH), join(root, RECORD_PATH));
+  writeFileSync(join(root, ADDED_RECORD_PATH), '{"files":[]}\n'); // the town-music record has its own test below; here only the first release files count
   mkdirSync(dirname(join(root, OUTPUT_PATH)), { recursive: true });
   const source = join(root, 'mp3nametable.txt'), output = join(root, OUTPUT_PATH);
   writeFileSync(source, SYNTHETIC);

@@ -50,6 +50,13 @@ export function legacyGround(bytes) {
   const gnd = new GND(exact(bytes));
   return { gnd, compiled: gnd.compile(0, 0) };
 }
+// MapLoader.js:311-357 as the closure needs it: the world's models and water, then the ground compiled with the water Legacy gives it (:354-357).
+export function legacyMap(rswBytes, gndBytes) {
+  const world = new RSW(exact(rswBytes));
+  world.compile();
+  const gnd = new GND(exact(gndBytes)), water = gnd.version >= 1.8 ? gnd.water : world.water;
+  return { models: world.models, gnd, water, compiled: gnd.compile(water.level, water.waveHeight) };
+}
 // MapLoader.js:373: world.compile().light.
 export const legacyWorldLight = (bytes) => new RSW(exact(bytes)).compile().light;
 // The sound objects of the same compile (Loaders/World.js:217-227): { name, file, pos, vol, width, height, range, cycle }.
