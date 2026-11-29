@@ -21,7 +21,7 @@ const cases = [
       "if (timeline) batch.push(row?.eventType === 'COMBAT_HIT' ? { kind: 'event', row: { ...row, replay } } : { kind: 'timed', item: timed.at(-1) });"]] },
   // the same three one layer further: the page script
   { name: 'page-replay-plays', file: D + 'app.js', pattern: '^C7 reconnect', edits: [
-    ['    try { audio.onCue(next); } finally { cue = null; }', '    try { audio.onCue(next.historical ? { ...next, kind: \'hit\', damage: 1, facts: { s: 2000001, t: 1, sk: \'pc\', tk: \'mob\' } } : next); } finally { cue = null; }']] },
+    ['audio.onCue(next); } finally { cue = null; }', 'audio.onCue(next.historical ? { ...next, kind: \'hit\', damage: 1, facts: { s: 2000001, t: 1, sk: \'pc\', tk: \'mob\' } } : next); } finally { cue = null; }']] },
   { name: 'log-row-judged-on-page-clock', file: D + 'native-log-presentation.js', pattern: '^C7 reconnect|^C1 thief', edits: [
     ["const late = entry.timed ? entry.historical === true : !Number.isFinite(occurredAt) || Date.now() - occurredAt > 5000;",
       'const late = !Number.isFinite(occurredAt) || Date.now() - occurredAt > 5000 || entry.historical === true;']] },

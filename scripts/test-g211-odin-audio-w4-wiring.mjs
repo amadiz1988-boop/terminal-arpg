@@ -416,3 +416,11 @@ test('generated combat ACT data is current with the W3 products', async () => {
   const { buildCombatActData, renderCombatActData, OUTPUT } = await import('./generate-combat-act-data.mjs');
   assert.equal(read(OUTPUT).replace(/\r\n/g, '\n'), renderCombatActData(buildCombatActData(read)));
 });
+
+// G8L-211 18/21: the page tells the one timeline when Legacy's screen is the scene (its EntitySound owns the ACT frame sounds) and keeps the
+// own sound exit out of that era; the old output-side drop is gone, so there is one gate, not two.
+test('Legacy era: timeline gets legacySound, the sound exit is not fed, no second drop in the output', () => {
+  assert.match(app, /legacySound: \(\) => odinDamageView\?\.legacyActive\?\.\(\) === true/);
+  assert.match(app, /if \(odinDamageView\?\.legacyActive\?\.\(\) !== true\) audio\.onCue\(next\)/);
+  assert.doesNotMatch(app, /legacyActive\?\.\(\) === true\) return;/);
+});

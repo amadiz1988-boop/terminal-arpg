@@ -144,9 +144,9 @@ function expectRows(arrivals, profile = () => null) {
 }
 
 // ---- product run on a virtual page clock: animation frames every 16 ms, none while hidden ----
-function runProduct(arrivals, { profile = () => null, hidden = [], subscriptions = null, end = 10000 } = {}) {
+function runProduct(arrivals, { profile = () => null, hidden = [], subscriptions = null, end = 10000, legacySound } = {}) {
   const clock = { t: arrivals[0].local - 1, frames: [], now() { return this.t; }, requestFrame(cb) { this.frames.push(cb); } };
-  const timeline = createCombatTimeline({ clock, profile });
+  const timeline = createCombatTimeline({ clock, profile, legacySound });
   const got = { log: [], sound: [], picture: [], cues: [], eye: [] };
   timeline.subscribe(cue => {
     got.cues.push(cue);
@@ -342,4 +342,31 @@ test('q1 COMBAT_HIT draws no LOG row and gives the timeline no cue (hits come fr
   const { got, legacy } = runProduct([opening(), send(at + 40, [item(++cs, { atMs: at })])]);
   assert.deepEqual(got.cues, []);
   assert.deepEqual(legacy.filter(e => e.kind === 'event'), []);
+});
+
+// G8L-211 18/21: while Legacy's screen is the scene, its EntitySound plays the ACT frames; the timeline keeps its own picture / number / LOG cues
+// but builds no sound cue (no second schedule). Same event as C1, whose sound row is [atk, dagger, body, hurt x2] without it.
+test('C1c Legacy owns the ACT frame sounds: no sound cue, number / motion / LOG rows unchanged', () => {
+  const at = A + 1000, arrivals = [opening(), send(at + 50, [act(at, { amo: 480, dmg: 77 })])];
+  const plain = runProduct(arrivals, { profile: looks });
+  const owned = runProduct(arrivals, { profile: looks, legacySound: () => true });
+  assert.ok(plain.got.cues.some(cue => cue.kind === 'sound'), 'control: without Legacy the same event has sound cues');
+  assert.deepEqual(owned.got.cues.filter(cue => cue.kind === 'sound'), []);
+  const rest = run => run.got.cues.filter(cue => cue.kind !== 'sound').map(cue => [cue.t, cue.kind, cue.entity ?? null]);
+  assert.deepEqual(rest(owned), rest(plain));
+});
+
+test('C1d Legacy takes the scene while a sound cue waits: the late switch drops it too', () => {
+  const at = A + 1000, arrivals = [opening(), send(at + 50, [act(at, { amo: 480, dmg: 77 })])];
+  let legacy = false; // raised after ingest (sounds are built) and before the cues are due
+  const clock = { t: arrivals[0].local - 1, frames: [], now() { return this.t; }, requestFrame(cb) { this.frames.push(cb); } };
+  const timeline = createCombatTimeline({ clock, profile: looks, legacySound: () => legacy });
+  const kinds = [];
+  timeline.subscribe(cue => kinds.push(cue.kind));
+  const log = createCombatLog({ renderBatch: () => {}, lineForEvent: e => combatLine(e), timeline });
+  for (const { local, frame } of arrivals) { clock.t = local; log.handle(frame, { taken: false, characterId: CID, generation: 1 }); }
+  legacy = true;
+  while (clock.t < arrivals.at(-1).local + 10000) { clock.t += 16; for (const cb of clock.frames.splice(0)) cb(clock.t); }
+  assert.ok(kinds.includes('hit') && kinds.includes('motion'));
+  assert.ok(!kinds.includes('sound'));
 });
