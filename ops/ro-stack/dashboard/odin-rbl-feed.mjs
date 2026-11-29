@@ -73,7 +73,10 @@ export const ROUTES = Object.freeze({
   // is a character of the world, so an end outside this view is normal here and would throw inside the lane's apply step, which leaves Legacy's map
   // for the whole session (odin-rbl-stage feed). Such an act stays unseen (diagnostics.unseen), as it would never have reached Legacy's client.
   act(event, ctx) {
-    if (ctx && !(ctx.hasEntity(event.s) && ctx.hasEntity(event.t))) { ctx.counts.unseen++; return null; }
+    // Pickup / sit / stand (e_damage_type 1-3, clif_sitting / clif_takeitem) act on the source alone: the target is an item or 0, and Legacy's
+    // cases 1-3 (:909-943) read dstEntity only when it exists. Every other type is a hit: both ends, as above.
+    const own = event.ty >= 1 && event.ty <= 3;
+    if (ctx && !(ctx.hasEntity(event.s) && (own || ctx.hasEntity(event.t)))) { ctx.counts.unseen++; return null; }
     return ['NOTIFY_ACT3', { GID: event.s, targetGID: event.t, startTime: event.at, attackMT: event.amo, attackedMT: event.dmo,
       damage: event.dmg, count: event.div, action: event.ty, leftDamage: event.dmg2 }];
   },
