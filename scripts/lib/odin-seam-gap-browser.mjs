@@ -46,7 +46,7 @@ function fixtureHtml(rows) {
     <main id="game" class="desktop"><section id="hunt" class="panel active" style="display:block">${combat}${lines}</div></section></section></main></body></html>`;
 }
 
-export async function seamPage(browser, viewport, { code = productSource(), seam = seamSource(), scripts = eyeScripts(), rows = 28, stored = false } = {}) {
+export async function seamPage(browser, viewport, { code = productSource(), seam = seamSource(), scripts = eyeScripts(), rows = 28, stored = false, init = null } = {}) {
   const context = await browser.newContext({ viewport: { width: viewport.width, height: viewport.height }, deviceScaleFactor: viewport.scale, isMobile: viewport.mobile, hasTouch: viewport.mobile });
   const page = await context.newPage();
   const cdp = await context.newCDPSession(page);
@@ -88,6 +88,7 @@ export async function seamPage(browser, viewport, { code = productSource(), seam
   }, stored);
   for (const file of scripts) await page.addScriptTag({ content: file === 'odin-eye-seam.js' ? seam : read(file) });
   await page.addScriptTag({ content: code });
+  if (init) await page.evaluate(init); // 掛載前改 fixture.options（例如計數世界讀取）
   await page.evaluate(() => { window.eye = window.roOdinEye.mount(window.fixture.options); });
   page.toggle = () => page.evaluate(() => document.getElementById('odinEyeToggle').click());
   page.step = ms => page.evaluate(value => window.fixture.step(value), ms);
