@@ -64,6 +64,17 @@ test('(p3) stop: a walking entity stands, one that is not walking keeps its acti
   for (const cue of hurts) w.hurt(cue);
 });
 
+test('(p3) slide (a knockback, ZC_HIGHJUMP, Entity.js:455-468): a walking entity is put on the cell at once, its route gone', () => {
+  const w = world();
+  w.base(unit(SELF, 'pc', 10, 10));
+  w.event({ e: 'in', at: 1000, ...unit(2, 'mob', 14, 10, { spd: 200 }) });
+  w.event({ e: 'mv', at: 1100, id: 2, fx: 14, fy: 10, tx: 20, ty: 10, t0: 1100 });
+  frames(w, 1100, 1200);
+  w.event({ e: 'slide', at: 1210, id: 2, x: 17, y: 12 });
+  frames(w, 1210, 1260);
+  assert.deepEqual([w.log.at(-1).ours.x, w.log.at(-1).ours.y], [17, 12], 'on the slide cell, and it does not go on to the old route end');
+});
+
 test('(p4) another PC walking into sight (0x9fd): set() faces 4 and stands first, then walks from the server start (Entity.js:233-239,371-395)', () => {
   const w = world();
   w.base(unit(SELF, 'pc', 10, 10));

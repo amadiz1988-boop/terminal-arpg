@@ -56,6 +56,7 @@ Flow checker另有已查明的版本差異：337321ad snapshot缺既有registry�
 | fx | id,ef | 9713–9729 `clif_specialeffect`／0x1f3 `ZC_NOTIFY_EFFECT2` 的 bl.id、type；沿用實際 target 與 disguise SELF，不擴散 SELF 特效。9733–9739 direct-fd single 與9749起帶值 EFFECT3不是本列已覆蓋的證據，另行實作／驗收前不宣稱支援。 |
 | emo | id,emo | 9420–9427 `ZC_EMOTION` 的 GID、最終轉型 type；AREA。 |
 | rec | kind,amt | 6848–6855 `ZC_RECOVERY` 的 type（HP=5、SP=7）、經封包型別上限裁切的 amount；SELF，只屬本觀看角色，不附假目標id、不廣播他人回復。 |
+| slide | id,x,y | clif.cpp:10124–10142 `clif_slide`／ZC_HIGHJUMP 0x01ff 的 srcId、x、y（`clif_blown` 擊退＝slide 後接 STOPMOVE，見 stop 列；backslide 也走它）。AREA／disguise SELF。封包沒有方向欄，不補造；Legacy `onEntityJump`（Entity.js:455–468）只重設路線並把實體放到該格。clif_snap／ZC_FASTMOVE 0x08d2 不是擊退，本列不涵蓋。 |
 | in.lv | lv（in及base.self內） | 1092／1164 idle、1311 spawn、1419 walking 的 clevel；取 `clif_setlevel` 的客戶端可見值（1028起受client_limit_unit_lv限制），不繞過限制讀未裁切真實等級。 |
 
 unit 的技能單位 ID 與 PC/MOB 角色實體分開管理；unitdel只刪對應技能單位。base重新建立時兩者及短期cast/sc等舊狀態須重置，避免跨owner／map殘留；如何從原廠可見枚舉補齊當前技能／狀態仍須Native producer測試證明，不能把這份規格當已完成的全量producer。上述事件沿用S1/S2/S3可達的原廠發送路徑；direct-fd-only路徑不以「多列轉譯」冒充已捕捉。

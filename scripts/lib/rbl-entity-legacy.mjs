@@ -100,7 +100,7 @@ export function createLegacyWorld({ gat = null } = {}) {
   LegacyEntity.prototype.lookTo = bind(`function (to_x, to_y) ${methodText(entityText, 'lookTo(to_x, to_y)')}`);
   for (const name of ['getAnimationDelay', 'calcAnimation']) scopeVars[name] = bind(fnText(render, name));
   for (const name of ['bowAttackTiming', 'onEntityWillBeHitSub']) if (engine.includes(`\nfunction ${name}(`)) scopeVars[name] = bind(fnText(engine, name));
-  const handlers = Object.fromEntries(['onEntitySpam', 'onEntityStopMove', 'onEntityAction', 'onEntityUseSkill', 'onEntityUseSkillToAttack'].map(name => [name, bind(fnText(engine, name))]));
+  const handlers = Object.fromEntries(['onEntitySpam', 'onEntityStopMove', 'onEntityJump', 'onEntityAction', 'onEntityUseSkill', 'onEntityUseSkillToAttack'].map(name => [name, bind(fnText(engine, name))]));
   handlers.onPlayerMove = bind(fnText(text['Engine/MapEngine/Main.js'], 'onPlayerMove'));
 
   return {
