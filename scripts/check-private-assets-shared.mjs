@@ -10,6 +10,7 @@ const root = process.cwd();
 const dir = join(root, 'docs/project-control');
 const baselinePath = join(root, 'scripts/fixtures/private-assets-shared-baseline.json');
 const HEX = /^[0-9a-f]{64}$/;
+const SOURCE_KEYS = new Set(['inputs', 'textureSources', 'sources']);
 
 export function collect(records) {
   const owners = new Map(); // sha -> Set(record)
@@ -21,7 +22,8 @@ export function collect(records) {
         if (!owners.has(v.sha256)) owners.set(v.sha256, new Set());
         owners.get(v.sha256).add(name);
       }
-      for (const k of Object.keys(v)) walk(v[k]);
+      // 來源檔紀錄（轉檔前的原始檔雜湊）不是正式機上的檔，不算重複。
+      for (const k of Object.keys(v)) if (!SOURCE_KEYS.has(k)) walk(v[k]);
     };
     walk(json);
   }
