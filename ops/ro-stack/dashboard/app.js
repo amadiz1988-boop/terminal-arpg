@@ -7740,6 +7740,7 @@ function applyStateBody(incoming) {
     resetAppCommandScope();
     window.dispatchEvent(new Event('merchant-scope-reset'));
   }
+  if (incoming.character?.look && lastState?.character?.charId === state.character?.charId) odinRblStage?.updateSelfLook(state.character.look);
   lastState = state;
   void globalThis.roOdinScene?.then?.(view => view?.updateAppearance?.());
   if (Array.isArray(incoming.inventory))

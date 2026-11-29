@@ -23,7 +23,9 @@ import PACKET from './vendor/rbl/__stubs__/Network/PacketStructure.js';
 import Damage from './vendor/rbl/Renderer/Effects/Damage.js';
 import EffectManager from './vendor/rbl/Renderer/EffectManager.js';
 import EffectConst from './vendor/rbl/DB/Effects/EffectConst.js';
-import { createRblFeed } from './odin-rbl-feed.mjs';
+import { createRblFeed, entryLook } from './odin-rbl-feed.mjs';
+import DB from './vendor/rbl/DB/DBManager.js';
+import WeaponType from './vendor/rbl/DB/Items/WeaponType.js';
 import { installRecovery } from './odin-rbl-recovery.mjs';
 import { installSoundGuard } from './odin-rbl-sound-guard.mjs';
 
@@ -32,13 +34,25 @@ import { installSoundGuard } from './odin-rbl-sound-guard.mjs';
 export const ASSET_ROOT = '/ro/client/rbl/';
 export const INDEX_URL = `${ASSET_ROOT}index.json`;
 
-// Whether the tree draws this base: its map, and a hero whose body and hair are in it. The own look is the state push's (sight sends no own
-// look, sight-contract.md §6.2 look row); Legacy needs its sex and hair to name the sprites (DB.getBodyPath / getHeadPath). Anything else keeps
-// the eye's current picture: the scene is one or the other, never both.
+// The state push owns the hero's later look changes (sight-contract §6.2); an older base may also lack its entry tuple.
+function stateLook(look, job) {
+  return look && [look.job ?? job, look.hair, look.weapon ?? 0, look.shield ?? 0, look.headBottom ?? 0, look.headTop ?? 0,
+    look.headMid ?? 0, look.hairColor ?? 0, look.clothesColor ?? 0, look.robe ?? 0, look.sex, look.body ?? 0];
+}
+
 export function covers(scope, frame, look) {
   const self = frame?.self;
-  return Boolean(scope && frame?.k === 'base' && scope.maps?.includes(frame.map) && self?.kd === 'pc' && scope.jobs?.includes(self.cls)
-    && scope.sexes?.includes(look?.sex) && scope.hairs?.includes(look?.hair));
+  const tuple = self?.look ?? stateLook(look, self?.cls);
+  if (!scope || frame?.k !== 'base' || self?.kd !== 'pc' || !tuple) return false;
+  return Boolean(scope.maps?.includes(frame.map) && coversLook(scope, tuple));
+}
+
+function coversLook(scope, [job, hair, weapon, shield, bottom, top, mid, , , , sex, body]) {
+  // Keep the existing A0 scene for its special body, offhand weapon and the two custom hats; never draw both scenes.
+  return scope.jobs?.includes(job) && scope.sexes?.includes(sex) && scope.hairs?.includes(hair)
+    && !body && !(shield > 0 && !DB.isShield(shield, job))
+    && !(weapon >= WeaponType.SHORTSWORD_SHORTSWORD && weapon <= WeaponType.SWORD_AXE)
+    && ![bottom, top, mid].some(id => id === 2308 || id === 2309);
 }
 
 let booted = false, loadFailed = null;
@@ -81,7 +95,7 @@ function boot() {
 }
 
 export function createRblStage({ scope, volume = () => 1, selfLook = () => null }) {
-  let feed = null, map = null, self = null, failure = null;
+  let feed = null, map = null, self = null, appearance = null, failure = null;
   // Legacy's singletons make one stage per page: the latest one hears the worker's load failures (watchMapLoad).
   loadFailed = error => {
     failure = String(error ?? 'map load failed');
@@ -119,16 +133,16 @@ export function createRblStage({ scope, volume = () => 1, selfLook = () => null 
   // A base: the hero and the map (Engine/MapEngine.js:626-700 onLoad, Renderer/MapRenderer.js:149 setMap). A base the tree does not cover
   // leaves Legacy's map: the eye draws its own picture for it.
   function enter(frame) {
-    const look = selfLook();
+    const look = frame.self?.look ? null : selfLook();
     if (!covers(scope, frame, look)) { leave(); return; }
+    appearance = entryLook(frame.self.look ?? stateLook(look, frame.self.cls));
     boot();
     fit();
     const at = frame.self;
     self = at;
     Session.AID = Session.GID = at.id;
     Session.Entity = new Entity();
-    Session.Entity.set({ objecttype: Entity.TYPE_PC, GID: at.id, job: at.cls, sex: look.sex, head: look.hair, PosDir: [at.x, at.y, at.dir],
-      speed: at.spd, clevel: at.lv });
+    Session.Entity.set({ objecttype: Entity.TYPE_PC, GID: at.id, ...appearance, PosDir: [at.x, at.y, at.dir], speed: at.spd, clevel: at.lv, state: at.st });
     MapRenderer.onLoad = () => {
       Session.Entity.set({ PosDir: [self.x, self.y, self.dir], GID: Session.AID });
       EntityManager.add(Session.Entity);
@@ -180,6 +194,14 @@ export function createRblStage({ scope, volume = () => 1, selfLook = () => null 
     },
     // True while Legacy's map is the eye's scene (entered or loading).
     active: () => map !== null,
+    updateSelfLook(look) {
+      if (map === null) return;
+      const tuple = stateLook(look, self.cls);
+      if (!tuple || !coversLook(scope, tuple)) { leave(); return; }
+      const next = entryLook(tuple);
+      for (const key of Object.keys(next)) if (next[key] !== appearance[key]) Session.Entity[key] = next[key];
+      appearance = next;
+    },
     // The eye's panel (CSS px), its device pixel ratio and where in it the hero stands (cx, cy; the middle by default). Kept until Legacy has
     // its context (the first covered base), then applied; an unchanged panel costs a comparison.
     size(width, height, dpr, cx = width / 2, cy = height / 2) {

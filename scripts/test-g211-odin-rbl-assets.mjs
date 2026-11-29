@@ -15,6 +15,7 @@ import ts from 'typescript';
 import { chromium } from 'playwright';
 import { createRblClientStatic, rblKey, rblKeyOfPath } from '../ops/ro-stack/dashboard/rbl-client-static.mjs';
 import { collectSounds } from './lib/odin-rbl-sounds.mjs';
+import { actBytes as sampleAct, sampleSprite } from './lib/odin-fx-k6a-files.mjs';
 import { bodyPath, jobHitSounds, mapNames, worldScope } from './lib/odin-rbl-closure.mjs';
 import { RECORD_PATH, SCOPE, SELECTION_PATH, buildRecord, payloadOf, readClientManifest, sha256, shaOf, treeDigest, verifyRecord } from './lib/odin-rbl-assets.mjs';
 import { loadOwners } from './lib/private-asset-owners.mjs';
@@ -44,7 +45,7 @@ void test('the committed record is what the selection and the world scope name, 
   const mobs = [...new Set(record.world.covered.flatMap(map => world.spawns.get(map) ?? []))].sort((a, b) => a - b);
   assert.deepEqual(record.scope, { ...selection.scope, maps: record.world.covered, jobs: world.jobs, mobs });
   assert.deepEqual([record.actors.jobs, record.actors.mobs], [world.jobs, mobs]);
-  assert.deepEqual(record.files.map(file => file.key), [...new Set([...selection.requested, ...record.world.fromClosure, ...record.actors.fromTables, ...record.skills.fromTables, ...record.sounds.fromTables])].sort((a, b) => (a < b ? -1 : 1)),
+  assert.deepEqual(record.files.map(file => file.key), [...new Set([...selection.requested, ...record.world.fromClosure, ...record.actors.fromTables, ...record.skills.fromTables, ...record.paperdoll.fromTables, ...record.sounds.fromTables])].sort((a, b) => (a < b ? -1 : 1)),
     'each traced name, map dependency, actor and skill asset, and actor/map sound, once');
   const skillKeys = new Set(record.skills.fromTables);
   for (const path of ['data/texture/effect/thunderstorm.str', 'data/texture/effect/thunder_center.bmp',
@@ -61,6 +62,7 @@ void test('the committed record is what the selection and the world scope name, 
   assert.ok(record.world.fromClosure.some(key => key.startsWith('data/model/')) && record.world.fromClosure.some(key => key.startsWith('data/texture/')));
   assert.ok(record.world.fromClosure.every(key => /^data\/[a-z0-9_@-]+\.(rsw|gnd|gat)$|^data\/(model|texture)\//.test(key)));
   assert.ok(record.actors.fromTables.every(key => /^data\/sprite\/.+\.(spr|act)$|^data\/wav\/[^/]+\.wav$/.test(key)));
+  assert.ok(record.paperdoll.fromTables.length && record.paperdoll.fromTables.every(key => /^data\/(sprite|palette)\/.+\.(spr|act|pal)$/.test(key)), 'player paperdoll files: sprites and palettes');
   // The only bodies the client lacks are the sexes a job does not have (rAthena: Bard is male only, Dancer female only).
   assert.deepEqual(record.actors.absent, [`${bodyPath(19, 0)}.act`, `${bodyPath(19, 0)}.spr`, `${bodyPath(20, 1)}.act`, `${bodyPath(20, 1)}.spr`].map(rblKey).sort((a, b) => (a < b ? -1 : 1)));
   assert.deepEqual(record.sounds.absent, [], 'every wav the tables name is in the client');
@@ -376,6 +378,13 @@ void test('an eye destroyed while Legacy\'s screen shows says Legacy is no longe
 
 // The stage in a browser: no client files (CI), the real route over a tree that holds one name.
 const TYPES = { '.js': 'text/javascript', '.mjs': 'text/javascript' };
+// Native tuple: Swordman / male / hair 3, dagger + guard, Valkyrie Circlet, Angel Ribbon Wing, colours 2/2.
+const PAPERDOLL = [
+  'data/palette/머리/머리7_남_2.pal', 'data/palette/몸/검사_남_2.pal',
+  ...['data/sprite/인간족/머리통/남/7_남', 'data/sprite/인간족/몸통/남/검사_남', 'data/sprite/인간족/검사/검사_남_단검',
+    'data/sprite/방패/검사/검사_남_가드', 'data/sprite/악세사리/남/남_발키리의서클릿'].flatMap(path => [`${path}.spr`, `${path}.act`]),
+  'data/sprite/로브/angelribbonwing/angelribbonwing.spr', 'data/sprite/로브/angelribbonwing/남/검사_남.act',
+];
 const PAGE = `<!doctype html><meta charset="utf-8"><body><div id="slot"></div><script type="module">
 const out = window.__out = { done: false };
 try {
@@ -415,7 +424,12 @@ try {
   Thread.send = (type, data, cb) => send(type, data, type === 'LOAD_MAP' && cb ? (...a) => { try { return cb(...a); } finally { answered++; } } : cb);
   const handled = async n => { const end = performance.now() + 30000; while (answered < n && performance.now() < end) await new Promise(r => setTimeout(r, 20)); };
   const asked = async n => { await fetch('/__asked?n=' + n); }; // answered once the route has seen n requests for the map
-  feed.feed(undefined, base());
+  const fields = ['job', 'sex', 'head', 'weapon', 'shield', 'accessory', 'accessory2', 'accessory3', 'headpalette', 'bodypalette', 'robe'];
+  const readLook = entity => fields.map(key => entity[key]);
+  feed.feed(undefined, base(undefined, { look: [0, 2, 1, 1, 0, 940, 0, 2, 0, 42, 1, 0] }));
+  out.heroLook = readLook(Session.Entity);
+  stage.updateSelfLook({ job: 0, sex: 1, hair: 2, weapon: 1, shield: 1, headTop: 940, hairColor: 3, robe: 42 });
+  out.heroChanged = readLook(Session.Entity);
   await asked(1);
   out.entered = { active: stage.active(), loading: MapRenderer.loading, currentMap: MapRenderer.currentMap,
     parent: stage.canvas.parentNode === slot, width: stage.canvas.width, height: stage.canvas.height,
@@ -430,6 +444,45 @@ try {
   out.resized.push(fbos, stage.canvas.width);
   out.fed = feed.feed({ e: 'in', at: Date.now(), id: 20, kd: 'mob', cls: 1002, x: 172, y: 371, dir: 4, st: 0, spd: 200, opt: 0, lv: 3, src: 'sight' });
   out.mob = EntityManager.get(20)?.objecttype ?? null;
+  feed.feed({ e: 'in', at: Date.now(), id: 21, kd: 'pc', cls: 1, x: 172, y: 370, dir: 4, st: 0, spd: 150, opt: 0, lv: 9,
+    src: 'sight', look: [1, 3, 1, 1, 0, 940, 0, 2, 2, 42, 1, 0] });
+  const dressed = EntityManager.get(21);
+  out.peerLook = readLook(dressed);
+  const { default: Memory } = await import(V + 'Core/MemoryManager.js');
+  const layers = new Set(), dyed = new Set(), draw = dressed.renderLayer;
+  dressed.renderLayer = function (layer, spr, pal, size, pos, type, ...rest) {
+    draw.call(this, layer, spr, pal, size, pos, type, ...rest);
+    if (layer.index < 0) return;
+    const hat = this.files.accessory2.spr;
+    layers.add(type === 'head' && hat && Memory.get(hat) === spr ? 'accessory2' : type);
+    if (pal !== spr) dyed.add(type);
+  };
+  // The real renderer, not an asset preload, must draw every equipment layer.
+  if (dressed.robe === 42) {
+    const required = ['body', 'head', 'weapon', 'shield', 'accessory2', 'robe'];
+    const until = performance.now() + 15000;
+    // The map load is held below; set up the same sprite context as the map's entity pass.
+    const { default: SpriteRenderer } = await import(V + 'Renderer/SpriteRenderer.js');
+    const { default: EntityComposer } = await import(V + 'Renderer/Entity/EntityComposer.js');
+    const { mat4 } = (await import(V + 'Utils/gl-matrix.js')).default;
+    const gl = Renderer.getContext(), view = mat4.create();
+    mat4.translate(view, view, [-dressed.position[0], -dressed.position[1], -20]);
+    SpriteRenderer.init(gl);
+    // The client dagger and Guard have no visible idle frames; both have READYFIGHT frames.
+    dressed.setAction({ action: dressed.ACTION.READYFIGHT, repeat: true });
+    do {
+      await new Promise(requestAnimationFrame);
+      SpriteRenderer.bind3DContext(gl, view, Camera.projection, { use: false, near: 0, far: 1, color: [0, 0, 0] });
+      SpriteRenderer.beginBatch(gl);
+      try { dressed.renderEntity(); } finally {
+        SpriteRenderer.endBatch();
+        EntityComposer.endFrame(gl);
+        SpriteRenderer.unbind(gl);
+      }
+    } while (!(required.every(type => layers.has(type)) && dyed.has('body') && dyed.has('head')) && performance.now() < until);
+  }
+  out.peerLayers = [...layers].sort();
+  out.peerDyed = [...dyed].sort();
   // ZC_RECOVERY is registered at boot (#658 installRecovery): an HP recovery of the hero is Legacy's green number on the hero.
   const { default: Damage } = await import(V + 'Renderer/Effects/Damage.js');
   const heal = [], add = Damage.add;
@@ -494,7 +547,25 @@ void test('browser: the stage enters a covered base only, asks the route for the
   const release = () => { for (const w of waiters.splice(0)) { if (seen >= w.n) w.res.end('ok'); else waiters.push(w); } };
   try {
     const rsw = Buffer.from('not a real rsw');
-    put(root, 'ro/client/rbl/index.json', JSON.stringify({ scope: SCOPE, files: { 'data/prt_fild08.rsw': sha256(rsw) } }));
+    const files = { 'data/prt_fild08.rsw': sha256(rsw) };
+    const { spr } = sampleSprite();
+    const act = sampleAct({ actions: [{ animations: [[{ x: 0, y: 0, index: 0 }]] }], sounds: 0 });
+    const record = readJson(RECORD_PATH);
+    const wanted = new Set(PAPERDOLL);
+    const served = new Set();
+    for (const row of record.files) {
+      const path = row.path.replaceAll('\\', '/').toLowerCase();
+      if (!wanted.delete(path)) continue;
+      const ext = extname(path);
+      const bytes = process.env.ODIN_TEST_REAL_PAPERDOLL === '1'
+        ? readFileSync(join(repo, `public/ro/client/rbl/obj/${shaOf(row)}.bin`))
+        : ext === '.spr' ? spr : ext === '.act' ? act : Buffer.alloc(1024, 128);
+      files[row.key] = sha256(bytes);
+      put(root, `ro/client/rbl/obj/${files[row.key]}.bin`, bytes);
+      served.add(row.key);
+    }
+    assert.deepEqual([...wanted], [], 'Legacy paperdoll files are in the generated record');
+    put(root, 'ro/client/rbl/index.json', JSON.stringify({ scope: SCOPE, files }));
     put(root, `ro/client/rbl/obj/${sha256(rsw)}.bin`, rsw);
     const serveRbl = createRblClientStatic({ publicRoot: root });
     const answers = [];
@@ -526,12 +597,19 @@ void test('browser: the stage enters a covered base only, asks the route for the
       const page = await browser.newPage();
       const errors = [];
       page.on('pageerror', error => errors.push(error.message));
+      if (process.env.ODIN_TEST_DROP_APPEARANCE === '1') {
+        const source = readFileSync(join(DASH, 'odin-rbl-feed.mjs'), 'utf8');
+        const anchor = 'const look = event.look;';
+        assert.equal(source.split(anchor).length, 2, 'entry appearance mutation anchor');
+        await page.route('**/odin-rbl-feed.mjs', route => route.fulfill({ contentType: 'text/javascript', body: source.replace(anchor, 'const look = undefined;') }));
+      }
       await page.goto(`http://127.0.0.1:${server.address().port}/`);
       let out;
       try { out = await (await page.waitForFunction(() => window.__out?.done && window.__out, null, { timeout: 90000 })).jsonValue(); } catch (error) {
         throw new Error(`page stuck after ${JSON.stringify(await page.evaluate(() => window.__out))}, map requests seen ${seen}`, { cause: error });
       }
       assert.equal(out.error, undefined, out.error);
+      assert.deepEqual(errors, []);
       assert.deepEqual(out.covers, [true, false, false, false, false, false, false, false, false]);
       assert.equal(out.volume, 0.25, 'Legacy\'s sounds take the page\'s volume');
       assert.deepEqual(out.uncovered, { active: false, booted: false }, 'an uncovered base boots nothing');
@@ -540,6 +618,12 @@ void test('browser: the stage enters a covered base only, asks the route for the
       assert.deepEqual(out.resized, [0, 1, 640], 'an unchanged panel costs nothing; a new pixel ratio makes the buffers again');
       assert.equal(out.fed, true);
       assert.equal(out.mob, 5, 'the monster is Legacy\'s entity');
+      assert.deepEqual(out.heroLook, [0, 1, 2, 1, 1, 0, 940, 0, 2, 0, 42], 'the hero wears the Native base appearance');
+      assert.deepEqual(out.heroChanged, [0, 1, 2, 1, 1, 0, 940, 0, 3, 0, 42], 'the hero follows the existing appearance push');
+      assert.deepEqual(out.peerLook, [1, 1, 3, 1, 1, 0, 940, 0, 2, 2, 42], 'the other PC wears the Native entry appearance');
+      assert.deepEqual([...served].filter(key => !names.has(key)), [], 'Legacy requested every expected file');
+      for (const layer of ['body', 'head', 'weapon', 'shield', 'accessory2', 'robe']) assert.ok(out.peerLayers.includes(layer), `${layer}: ${out.peerLayers}`);
+      assert.deepEqual(out.peerDyed, ['body', 'head']);
       assert.deepEqual(out.recovery, [true, [[40, 10, true]]], 'the stage registered Legacy\'s ZC_RECOVERY handler: a green number on the hero');
       assert.deepEqual(out.closed, { active: false, rendering: false, loading: false, currentMap: '', mob: null, sounds: true, after: false },
         'closing stops the loop, frees the map and its entities, stops sounds, forgets the map and feeds nothing more');
@@ -636,9 +720,9 @@ void test('shared bytes: a row that names its owner has no sha256, the owner row
     assert.equal(owner[1].bytes, file.bytes, `${file.key} same size as its owner`);
     assert.equal(shaOf(file), owner[0]);
   }
-  const newSkills = new Set(record.skills.fromTables);
+  const newSkills = new Set([...record.skills.fromTables, ...record.paperdoll.fromTables]);
   assert.equal(treeDigest(record.files.filter(file => !newSkills.has(file.key))), '9364c4322031f80ed07e22297e5ec95f0baefe1339fdef2919a7327ffe61e886',
-    'adding skill assets changes no byte in the previous all-maps tree');
+    'adding skill and player paperdoll assets changes no byte in the previous all-maps tree');
   const { index, objects } = payloadOf(record), parsed = JSON.parse(index);
   assert.equal(objects.length, record.objectCount, 'obj/ holds only what no other record owns');
   assert.ok(objects.every(file => file.sha256 && !file.sharedFrom));
