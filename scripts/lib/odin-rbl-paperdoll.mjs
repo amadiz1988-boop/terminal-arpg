@@ -7,7 +7,7 @@ import { extractStaticMethod } from './ro-rbl-source.mjs';
 // Run Legacy's path methods without booting its browser database, renderer or loaders.
 const dbUrl = new URL('../../ops/ro-stack/dashboard/vendor/rbl/DB/DBManager.js', import.meta.url);
 const source = readFileSync(dbUrl, 'utf8');
-const tables = Object.fromEntries(await Promise.all([
+export const tables = Object.fromEntries(await Promise.all([
   'JobId', 'ClassTable', 'PaletteTable', 'WeaponJobTable', 'HairIndexTable', 'ItemTable', 'HatTable', 'ShieldTable',
   'WeaponTable', 'WeaponType', 'WeaponTypeExpansion', 'RobeTable', 'WeaponTrailTable',
 ].map(async name => {
@@ -18,7 +18,7 @@ const constants = source.match(/^const (?:SexTable|PRIEST_KNUCKLE_INCOMPATIBLE_J
 const methods = ['isDoram', 'isShieldItem', 'isShield', 'hasJobShieldSprite', 'getShieldViewID', 'getWeaponType', 'getWeaponViewID',
   'getHeadPalPath', 'getBodyPalPath', 'getHatPath', 'getRobePath', 'getRobePathNoSex', 'getWeaponPath', 'getShieldPath',
   'getWeaponTrail', 'getWeaponEffectPath'];
-const DB = runInNewContext(`${constants.join('\n')}\n(class DB { ${methods.map(name => extractStaticMethod(source, name)).join('\n')} })`, tables);
+export const DB = runInNewContext(`${constants.join('\n')}\n(class DB { ${methods.map(name => extractStaticMethod(source, name)).join('\n')} })`, tables);
 
 export function paperdollNames({ repo, jobs, sexes, hairs, manifest }) {
   const equipment = JSON.parse(readFileSync(join(repo, 'docs/ro-asset-index/equipment.json'), 'utf8')).entries;

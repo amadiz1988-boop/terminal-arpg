@@ -4796,7 +4796,7 @@ let odinSightLink = null, odinSightLoad = null, odinSightWanted = false, odinRbl
 // tree is not deployed) or a failed load leaves the eye's own picture, and the Legacy modules are not even fetched. Asked once, with the lane.
 function loadOdinRblStage() {
   return Promise.resolve().then(() => fetch('/ro/client/rbl/index.json')).then(response => (response.ok ? response.json() : null)).then(index => !index?.scope ? null
-    : import('./odin-rbl-stage.mjs').then(({ createRblStage }) => (odinRblStage = createRblStage({ scope: index.scope,
+    : Promise.all([import('./odin-rbl-stage.mjs'), index.guardians ? import('./lobby-stage.mjs') : null]).then(([{ createRblStage }, lobby]) => (odinRblStage = createRblStage({ scope: index.scope, guardians: index.guardians, guardian: () => lobby?.currentGuardian() ?? null,
       volume: () => (audioPrefs.soundEnabled && !audioPrefs.muted ? audioPrefs.soundVolume / 100 * masterGain() : 0), selfLook: () => lastState?.character?.look }))))
     .catch(error => { console.warn('Odin Legacy stage unavailable', error); return null; });
 }
