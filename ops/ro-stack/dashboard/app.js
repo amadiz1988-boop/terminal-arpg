@@ -4040,7 +4040,7 @@ function presentCombatEvent(row, line) {
 }
 // G8L-211 odin-audio W4: the sound exit (combat-audio.mjs) and the looks the timeline asks for (combat-act-profile.mjs)
 // subscribe to the timeline combatLogReady made. Files are /ro/client/sfx/official/<lower-case name> (sfxpack).
-let combatCueSinks = null, combatCuesStarted = null;
+let combatCueSinks = null, combatCuesStarted = null, ownSkillSound = null;
 let odinDamageView = null;
 function combatActorProfile(entity, facts) { return combatCueSinks?.profile(entity, facts) ?? null; }
 function combatSoundBuffer(file) {
@@ -4050,7 +4050,7 @@ function combatSoundBuffer(file) {
   return readClassicAsset(url, { cache: 'default', decode: 'blob' })
     .then(blob => blob.arrayBuffer()).then(bytes => context.decodeAudioData(bytes));
 }
-function connectCombatCues(timeline, { createCombatAudio, createSoundOutput, createWeaponTypeOf, createEffectSound, stateSoundView }, { createCombatActProfile }, { createDamageFxView, damageFx, damageFxPanelPose, mountDamageFxGlyphs, damageFxPreviewFrames }, soundView = () => null) {
+function connectCombatCues(timeline, { createOwnSkillSound, createCombatAudio, createSoundOutput, createWeaponTypeOf, createEffectSound, stateSoundView }, { createCombatActProfile }, { createDamageFxView, damageFx, damageFxPanelPose, mountDamageFxGlyphs, damageFxPreviewFrames }, soundView = () => null) {
   const diagnose = (metric, count, context) => globalThis.playerWebObservability?.record('BROWSER_RENDER_HEALTH', metric, count, 'count', context);
   const damageLayerFlags = { log: true, eye: false };
   const lookAsset = (kind, value, options) => { try { return window.roAssetResolver.lookAsset(kind, value, options); } catch { return { valid: false }; } };
@@ -4086,14 +4086,18 @@ function connectCombatCues(timeline, { createCombatAudio, createSoundOutput, cre
       eyeLayer: () => odinDamageView?.damageLayer() ?? null,
       project: (entity, position) => odinDamageView?.projectDamage(entity, position) ?? null,
       track: (entity, hold) => odinDamageView?.trackDamage?.(entity, hold) ?? null }) };
+  // G8L-211 17: the own skill's sound with the eye closed (an open eye's scene plays its own); the timeline is the lane already running, no loop of its own.
+  ownSkillSound = createOwnSkillSound?.({ selfId: () => Number(gameEntryBootstrap?.character?.accountId), closed: () => odinDamageView?.isOpen() !== true,
+    now: () => performance.now(), play: (wav, whenMs, valid) => combatCueSinks.effectSound.play(wav, whenMs, valid), diagnose });
   timeline.subscribe(next => {
     cue = next;
     try { audio.onCue(next); } finally { cue = null; }
     presentCombatCue(next);
+    ownSkillSound?.onCue(next);
   });
 }
 function startCombatCues() {
-  return combatCuesStarted = Promise.all([combatLogReady, import('/combat-audio.mjs?v=g211-odin-audio-w4'), import('/combat-act-profile.mjs?v=g211-odin-audio-w4'), import('/damage-fx-view.mjs')])
+  return combatCuesStarted = Promise.all([combatLogReady, import('/combat-audio.mjs?v=g211-odin-own-skill-w5'), import('/combat-act-profile.mjs?v=g211-odin-audio-w4'), import('/damage-fx-view.mjs')])
     .then(([log, audio, profile, damage]) => connectCombatCues(log.timeline, audio, profile, damage, t => globalThis.roOdinSight?.view(t) ?? null))
     .catch(error => console.error('combat cue wiring failed', error));
 }
@@ -5221,6 +5225,16 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
     if (!data || typeof data !== 'object' || Array.isArray(data) || !(nativeLogCharacterId > 0) || Number(data.cid) !== Number(nativeLogCharacterId)) return;
     heard();
     globalThis.roOdinSight.frame(data, performance.now(), event.data);
+  });
+  // G8L-211 17: with the eye closed Native sends only the viewer's own use / cast rows (DECISIONS 11/04 18:09): a sound and nothing else.
+  stream.addEventListener('sight', (event) => {
+    if (stateStream !== stream || stateStreamSession.isTaken() || globalThis.roOdinSight?.accepting?.() === true || !ownSkillSound) return;
+    if (typeof event.data !== 'string' || !(event.data.includes('"e":"use"') || event.data.includes('"e":"cast"'))) return;
+    let data;
+    try {data = JSON.parse(event.data);} catch {return;}
+    if (!data || typeof data !== 'object' || Array.isArray(data) || !(nativeLogCharacterId > 0) || Number(data.cid) !== Number(nativeLogCharacterId)) return;
+    heard();
+    ownSkillSound.frame(data);
   });
   stream.addEventListener('combat', (event) => {
     if (stateStream !== stream || stateStreamSession.isTaken()) return;

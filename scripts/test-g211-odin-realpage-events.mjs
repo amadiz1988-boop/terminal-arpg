@@ -16,6 +16,8 @@ import { createOdinSightLink } from '../ops/ro-stack/dashboard/odin-sight-link.m
 import { createRblFeed, PENDING, ROUTES } from '../ops/ro-stack/dashboard/odin-rbl-feed.mjs';
 import { createRecoveryHandler, installRecovery } from '../ops/ro-stack/dashboard/odin-rbl-recovery.mjs';
 import { createTimeline } from '../ops/ro-stack/dashboard/rift-viewer/rift-core.js';
+import '../ops/ro-stack/dashboard/odin-fx-data.generated.js';
+import { createOwnSkillSound } from '../ops/ro-stack/dashboard/combat-audio.mjs';
 
 const repo = join(import.meta.dirname, '..');
 const SERVER = 1_700_000_000_000;
@@ -108,7 +110,7 @@ test('the real lane: a tick presents its own one-shots once, and a closed eye pr
   const hooks = new Map(), PACKET = { ZC: { NOTIFY_STANDENTRY11: {}, NOTIFY_MOVEENTRY11: {}, NOTIFY_VANISH: {}, NOTIFY_ACT3: {}, USE_SKILL: {}, USESKILL_ACK3: {}, DISPEL: {} } };
   const got = [];
   for (const [name, key] of Object.entries(PACKET.ZC)) hooks.set(key, pkt => got.push([name, pkt]));
-  const feed = createRblFeed({ hooks, PACKET });
+  const feed = createRblFeed({ hooks, PACKET, hasEntity: id => id === 10 || id === 20 }); // G8L-211 08: an attack is fed when both its ends are drawn
   const { link, rec, ev } = lane(t, feed);
   link.tick(400);
   ev(1, [entity(20, 'mob', 102, 101), use(), use(), cast(), cancel(), act(0, 30), act(10, 90)]);
@@ -164,12 +166,12 @@ test('feed rows: Legacy\'s parsed packet fields (PacketStructure 00018f7), and e
   const fields = readFileSync(join(repo, 'ops/ro-stack/dashboard/odin-entities.js'), 'utf8').match(/const fields = \{([\s\S]*?)\};/)[1];
   const names = [...fields.matchAll(/(\w+): \[/g)].map(m => m[1]).sort((a, b) => a.localeCompare(b));
   assert.deepEqual([...Object.keys(ROUTES), ...PENDING].sort((a, b) => a.localeCompare(b)), names);
-  const feed = createRblFeed({ hooks: new Map(), PACKET: { ZC: {} } });
+  const feed = createRblFeed({ hooks: new Map(), PACKET: { ZC: {} }, hasEntity: () => true });
   assert.equal(feed.feed(act(0, 1)), false);
   assert.equal(feed.diagnostics().unhooked, 1, 'a route whose handler nobody registered is counted, not thrown');
   assert.equal(feed.feed({ e: 'toString', at: 1 }), false, 'only the table rows of its own route');
   assert.equal(feed.feed(undefined), false);
-  assert.deepEqual(feed.diagnostics(), { closed: false, fed: 0, unrouted: 1, unhooked: 1, ignored: 0 }, 'a base (no event) is not a row');
+  assert.deepEqual(feed.diagnostics(), { closed: false, fed: 0, unrouted: 1, unhooked: 1, ignored: 0, unseen: 0 }, 'a base (no event) is not a row');
   assert.throws(() => createRblFeed({ hooks: null, PACKET: { ZC: {} } }), TypeError);
 });
 
@@ -207,7 +209,7 @@ try {
   Session.Entity = new Entity();
   Session.Entity.set({ objecttype: Entity.TYPE_PC, GID: 10, job: 0, sex: 1, PosDir: [100, 100, 2], speed: 150, clevel: 7 });
   EntityManager.add(Session.Entity);
-  const feed = createRblFeed({ hooks, PACKET });
+  const feed = createRblFeed({ hooks, PACKET, hasEntity: id => Boolean(EntityManager.get(id)) });
   const ev = (e, rest) => feed.feed({ e, at: 1, ...rest });
   ev('in', { id: 20, kd: 'mob', cls: 1002, x: 102, y: 101, dir: 2, st: 0, spd: 150, opt: 0, lv: 7, src: 'sight' });
   ev('act', { s: 10, t: 20, amo: 400, dmo: 300, dmg: 30, dmg2: 0, div: 1, ty: 0 });
@@ -219,6 +221,17 @@ try {
   ev('rec', { kind: 7, amt: 9 });
   open.heal = { damage: damage.slice(before), sounds: sounds.slice(), fx: spam.filter(s => s[0] === EffectConst.EF_HPTIME || s[0] === EffectConst.EF_SPTIME),
     types: [Damage.TYPE.HEAL, Damage.TYPE.SP], hero: Session.Entity.GID };
+  // G8L-211 08, combat of others: a monster hits another player and that player crits it (neither end is the hero), both numbers are Legacy's on the
+  // victim. An attack whose target (or source) Legacy has not drawn is not fed: Legacy's onEntityAction would throw on it (Entity.js:955-969) and the
+  // lane would leave the map; here it is counted and the next attack still lands.
+  const dress = [0, 3, 1201, 0, 0, 2208, 0, 0, 0, 0, 1, 0];
+  ev('in', { id: 40, kd: 'pc', cls: 0, x: 104, y: 100, dir: 2, st: 0, spd: 150, opt: 0, lv: 9, src: 'sight', look: dress });
+  ev('in', { id: 41, kd: 'mob', cls: 1002, x: 105, y: 101, dir: 2, st: 0, spd: 150, opt: 0, lv: 7, src: 'sight' });
+  const mark = damage.length;
+  const others = { fed: [] };
+  const hit = (s, t, dmg, ty) => ev('act', { s, t, amo: 400, dmo: 300, dmg, dmg2: 0, div: 1, ty });
+  others.fed.push(hit(41, 40, 77, 0), hit(40, 41, 88, 10), hit(40, 999, 50, 0), hit(998, 41, 60, 0), hit(41, 40, 5, 0));
+  others.damage = damage.slice(mark);
   // Cast life cycle: the bar, the name bubble and the lock-on start with the cast, DISPEL empties them, and a bar past its time removes itself
   // (EntityCast.render, which Legacy's render loop calls: here once, with a matrix the test gives).
   const hero = Session.Entity, bubbles = [], spamBefore = spam.length;
@@ -256,7 +269,7 @@ try {
   look.lone = ev('look', { id: 20, look: tuple });
   feed.close();
   ev('act', { s: 10, t: 20, amo: 400, dmo: 300, dmg: 50, dmg2: 0, div: 1, ty: 0 });
-  window.__out = { cast, sc, look, bubbles, open, after: damage.length, crit: Damage.TYPE.CRIT, diagnostics: feed.diagnostics() };
+  window.__out = { others, cast, sc, look, bubbles, open, after: damage.length, crit: Damage.TYPE.CRIT, diagnostics: feed.diagnostics() };
 } catch (error) { window.__out = { error: String(error?.stack ?? error) }; }
 </script>`;
 
@@ -281,6 +294,8 @@ test('browser: Legacy\'s own handlers take the fed packets (hero, monster, norma
     assert.deepEqual(errors, []);
     assert.deepEqual([out.open.hero, out.open.mob], [0, 5], 'hero and monster are Legacy entities');
     assert.deepEqual(out.open.damage, [[30, 20, null], [90, 20, out.crit]], 'a normal number, then a critical one, on the monster');
+    assert.deepEqual(out.others.fed, [true, true, false, false, true], 'attacks of others are fed; one with an unseen end is not');
+    assert.deepEqual(out.others.damage, [[77, 40, null], [88, 41, out.crit], [5, 40, null]], 'a monster hit on another player, that player critical on the monster');
     assert.equal(out.open.hit1, 2, 'each hit on a monster spams EF_HIT1 on it');
     assert.deepEqual(out.open.heal.damage, [[120, 10, out.open.heal.types[0]], [40, 10, out.open.heal.types[0]], [9, 10, out.open.heal.types[0] | out.open.heal.types[1]]],
       'skill heal, HP and SP numbers on the hero');
@@ -299,12 +314,99 @@ test('browser: Legacy\'s own handlers take the fed packets (hero, monster, norma
     assert.equal(out.look.lone, false, 'a look for an entity whose entry had none is not sent');
     assert.deepEqual(out.look.spawn, { head: 3, weapon: 1, accessory2: 2208, robe: 0 });
     assert.deepEqual(out.look.changed, { head: 3, weapon: 1, accessory2: 2208, robe: 7 });
-    assert.equal(out.after, 5, 'a closed feed reaches no handler');
+    assert.equal(out.after, 8, 'a closed feed reaches no handler');
     assert.deepEqual(out.diagnostics.closed, true);
     assert.equal(out.diagnostics.ignored, 1);
+    assert.equal(out.diagnostics.unseen, 2, 'the two attacks with an unseen end');
     assert.equal(out.diagnostics.unrouted + out.diagnostics.unhooked, 0);
   } finally {
     await browser.close();
     await new Promise(resolve => server.close(resolve));
   }
+});
+
+// G8L-211 17: the sound of the player's own skills with the eye closed. Expected files are the effect rows Legacy plays with each skill
+// (EffectTable.js wav of the ids odin-skill-cues names; the existing wiring test pins use 57 -> 70 + 144, cast 271 -> 12): no frame loop, no sight.
+function ownSounds({ open = false, tables = () => globalThis.roOdinSkillTables, loadTables = async () => {}, loadCues } = {}) {
+  const played = [], state = { open };
+  const sound = createOwnSkillSound({ selfId: () => 10, closed: () => !state.open, play: (wav, when, valid) => played.push([wav, when, valid()]), now: () => 1000,
+    random: () => 0, tables, loadTables, ...(loadCues && { loadCues }) });
+  return { sound, played, state, names: () => played.map(([wav]) => wav) };
+}
+// The skill rows module loads on first use (one import), then every call is synchronous: a test gives it one turn before it looks.
+const settle = () => new Promise(resolve => setImmediate(resolve));
+async function warmed({ open = false, ...options } = {}) {
+  const own = ownSounds(options);
+  own.sound.onCue(motion(5)); // a skill with no packet row: it only brings the module in
+  await settle();
+  assert.equal(own.sound.diagnostics().loaded, true);
+  own.played.length = 0;
+  own.state.open = open;
+  return own;
+}
+const motion = (sk, rest = {}) => ({ kind: 'motion', eventId: `e${sk}`, t: 5000, facts: { s: 10, t: 20, skl: sk, lv: 1, amo: 400, dmo: 300, dmg: 30, div: 1, ty: 6, ...rest } });
+const strike = (sk, rest = {}) => ({ ...motion(sk, rest), kind: 'hit', damage: 30, segment: 0, hand: 0 });
+
+test('own skill sound, damaging skills: a packet rows at its motion cue, each hit rows at the hit, once per event', async () => {
+  const { sound, played, names } = await warmed();
+  sound.onCue(motion(89)); // Storm Gust: effect 89 (wizard_stormgust) at the packet's attackMT
+  assert.deepEqual(played, [['effect/wizard_stormgust', 5400, true]]);
+  sound.onCue(motion(89));
+  assert.equal(played.length, 1, 'the same event again is not a second sound');
+  played.length = 0;
+  sound.onCue(strike(89)); // its hit row: effect 51 (_hit_fist3/4, the row's own random)
+  assert.deepEqual(played, [['_hit_fist3', 5000, true]]);
+  played.length = 0;
+  sound.onCue(motion(19, { ty: 6 })); // Fire Bolt: effect 31, the arrow-fire wav is the second row, 200 ms late
+  sound.onCue(strike(19));
+  assert.deepEqual(played, [['effect/ef_firearrow1', 5200, true], ['effect/ef_firehit', 5000, true]]);
+  assert.equal(names().length, 2);
+});
+
+test('own skill sound: only the own skill, only with the eye closed, only a skill (a plain hit has its own sounds)', async () => {
+  const open = await warmed({ open: true });
+  open.sound.onCue(motion(89)); open.sound.onCue(strike(89));
+  assert.deepEqual(open.played, [], 'an open eye plays its skills in its own scene');
+  const { sound, played } = await warmed();
+  sound.onCue(motion(89, { s: 20, t: 10 }));
+  sound.onCue(strike(89, { s: 20, t: 10 }));
+  sound.onCue(motion(0));
+  sound.onCue({ ...strike(89), damage: 0 });
+  sound.onCue({ kind: 'hurt', facts: { s: 10, skl: 89 }, eventId: 'x' });
+  assert.deepEqual(played, [], 'another player skill, a plain attack, a miss and a hurt cue make no skill sound');
+});
+
+test('own skill sound, skills without damage: the viewer own use / cast rows of a frame, nothing else of it', async () => {
+  const { sound, played } = await warmed();
+  const at = SERVER;
+  sound.frame({ k: 'ev', ev: [{ e: 'use', at, s: 10, t: 20, sk: 57, val: 1, ok: 1 }, { e: 'use', at, s: 20, t: 10, sk: 57, val: 1, ok: 1 },
+    { e: 'cast', at, s: 10, t: 20, x: 102, y: 101, sk: 271, ms: 500, el: 0 }, { e: 'skl', at, s: 10, t: 20, sk: 89, lv: 1, amo: 400, dmo: 300, dmg: 5, div: 1, ty: 6 },
+    { e: 'act', at, s: 10, t: 20, amo: 400, dmo: 300, dmg: 5, dmg2: 0, div: 1, ty: 0 }] });
+  assert.deepEqual(played.map(([wav, when]) => [wav, when]), [['effect/knight_brandish_spear', 1000], ['effect/knight_brandish_spear', 1000],
+    ['effect/ef_beginspell', 1000], ['effect/ef_beginspell', 1000]], 'own use 57 (effects 70 and 144) and own cast 271 (effect 12 twice: its row and its ring); no one else, no skl, no act');
+  played.length = 0;
+  sound.frame({ k: 'ev', ev: [{ e: 'use', at, s: 10, t: 20, sk: 57, val: 1, ok: 1 }] });
+  assert.deepEqual(played, [], 'a frame replayed says nothing new');
+  sound.frame({ k: 'base', self: {} });
+  sound.frame(undefined);
+  assert.deepEqual(played, []);
+  const open = await warmed({ open: true });
+  open.sound.frame({ k: 'ev', ev: [{ e: 'use', at: at + 1, s: 10, t: 20, sk: 57, val: 1, ok: 1 }] });
+  assert.deepEqual(open.played, [], 'an open eye belongs to the sight lane: no second sound');
+});
+
+test('own skill sound: the skill tables are loaded once, when the first own skill needs them, and that skill still sounds', async () => {
+  let table = null, loads = 0;
+  const saved = globalThis.roOdinSkillTables;
+  const { sound, played } = ownSounds({ tables: () => table, loadTables: async () => { loads++; table = saved; } });
+  sound.onCue(motion(89));
+  sound.frame({ k: 'ev', ev: [{ e: 'use', at: SERVER, s: 10, t: 20, sk: 57, val: 1, ok: 1 }] });
+  assert.equal(played.length, 0, 'not before the tables are there');
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(loads, 1);
+  assert.deepEqual(played.map(([wav]) => wav), ['effect/wizard_stormgust', 'effect/knight_brandish_spear', 'effect/knight_brandish_spear']);
+  const failing = ownSounds({ tables: () => null, loadTables: async () => { throw new Error('offline'); } });
+  failing.sound.onCue(motion(89));
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(failing.played, [], 'a table that cannot load costs only the sound');
 });

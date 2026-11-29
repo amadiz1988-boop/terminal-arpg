@@ -137,7 +137,7 @@ function page({ look = { job: THIEF, sex: 1, weapon: 1201, shield: 0 }, context 
     .replace("import('/combat-log-push.mjs?v=g285-v1')", 'Promise.resolve({ createCombatLog, combatEventLine })');
   const cueStart = app.indexOf('// G8L-211 odin-audio W4: the sound exit');
   const cueWiring = app.slice(cueStart, app.indexOf('\n}', app.indexOf('function presentCombatCue(', cueStart)) + 2)
-    .replace("import('/combat-audio.mjs?v=g211-odin-audio-w4')", 'Promise.resolve(__audio)')
+    .replace("import('/combat-audio.mjs?v=g211-odin-own-skill-w5')", 'Promise.resolve(__audio)')
     .replace("import('/combat-act-profile.mjs?v=g211-odin-audio-w4')", 'Promise.resolve(__profile)')
     .replace("import('/damage-fx-view.mjs')", 'Promise.resolve(__damageFx)')
     .replace('void startCombatCues();', 'this.started = startCombatCues();');

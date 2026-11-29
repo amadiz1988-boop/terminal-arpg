@@ -229,3 +229,76 @@ export function createCombatAudio({ output, lookOf, lookAsset, positionOf: cellO
     },
   };
 }
+
+// G8L-211 17: the sound of the player's OWN skills while Odin's Eye is closed. The exit above only knows the hit numbers of ATTACK_ACT; a skill's own
+// sound is its effect row's wav (EffectManager.js:725-741 plays it with the effect), so a closed eye heard the plain hit and nothing else. Two
+// entrances, neither of which keeps a frame loop or a sight subscription:
+//   onCue(cue)  a cue of the combat timeline (the lane that already runs for the LOG): the packet's rows at its motion cue, each hit's rows at the hit
+//               (the split odin-fx-engine onCue makes for an open eye: playSkillPacket / playSkillHit). Skills that deal damage.
+//   frame(f)    a sight-shaped frame carrying ONLY the viewer's own `use` / `cast` rows (DECISIONS 11/04 18:09: Native sends the own use / cast, SELF
+//               only, with the eye closed). Skills that deal none. `skl` rows are not taken here: the combat lane owns the damaging ones.
+// Which table row sounds is skillCues (odin-skill-cues.mjs), the one the eye draws from; this takes the wav of each effect row
+// (odin-fx-data.generated.js) and hands it to play (the effect sound). Project rule, not Legacy's (it has no closed eye): an open eye plays its own
+// skills (Legacy's SoundManager or the FX engine), closed() says which. The skill tables (110 KB) load once, when the first own skill needs them.
+const OWN_SKILL_REMEMBERED = 128;
+const OWN_SKILL_BODY = Object.freeze({ kd: 'pc', action: 'idle' }); // a closed eye has no sight to say who is drawn; a skill's rows are the same whoever stands there
+export function createOwnSkillSound({ selfId, closed, play, now = () => 0, random = Math.random, fxData = () => globalThis.roOdinFxData,
+  loadCues = () => import('./odin-skill-cues.mjs'), loadTables = () => import('./odin-skill-tables.generated.js'), tables = () => globalThis.roOdinSkillTables,
+  diagnose = () => {} }) {
+  const seen = new Set();
+  let cues = null, loading = null;
+  // One event, one sound set, however many entrances name it.
+  function fresh(key) {
+    if (seen.has(key)) return false;
+    seen.add(key);
+    if (seen.size > OWN_SKILL_REMEMBERED) seen.delete(seen.keys().next().value);
+    return true;
+  }
+  // EffectManager.js:728-732: a wav with %d takes the row's random value; the row's own delayWav moves it.
+  function sound(effectId, at) {
+    const rows = fxData()?.effects?.[effectId];
+    if (!Array.isArray(rows)) return;
+    for (const d of rows) {
+      if (!d?.wav) continue;
+      const choice = Array.isArray(d.rand) ? Math.round(d.rand[0] + random() * (d.rand[1] - d.rand[0])) : 0;
+      play(String(d.wav).replaceAll('%d', String(choice)), at + (Number.isFinite(d.delayWav) ? d.delayWav : 0), closed);
+    }
+  }
+  const loaded = () => cues !== null && Boolean(tables());
+  // Run now when the tables are there; otherwise after they are (a failed load is one diagnostic, the next own skill asks again).
+  function whenLoaded(run) {
+    if (loaded()) { run(); return; }
+    loading ??= Promise.all([loadCues(), loadTables()]).then(([module]) => { cues = module; }).catch(() => { loading = null; diagnose('own_skill_tables_failed', 1, {}); });
+    void loading.then(() => { if (loaded() && closed()) run(); });
+  }
+  function onCue(cue) {
+    const f = cue?.facts;
+    if (!f || !(f.skl > 0) || f.s !== selfId() || !closed()) return;
+    if (cue.kind !== 'motion' && !(cue.kind === 'hit' && cue.damage > 0)) return;
+    if (cue.eventId == null || !fresh(`${cue.kind}:${cue.eventId}:${cue.segment ?? 0}:${cue.hand ?? 0}`)) return;
+    const at = Number.isFinite(cue.t) ? cue.t : now();
+    whenLoaded(() => {
+      if (cue.kind === 'motion') {
+        for (const item of cues.combatSkillPacketCues(f, () => true, random) ?? []) for (let k = 0; k < item.count; k++) sound(item.effectId, at + item.at + item.step * k);
+      } else {
+        for (const row of cues.combatSkillHitCues(f, cue.damage, cue.segment ?? 0) ?? []) for (let n = 0; n < row.count; n++) sound(row.effectId, at);
+      }
+    });
+  }
+  // A frame is the sight lane's envelope ({ k: 'ev', ev: [...] }); anything but the viewer's own use / cast is left alone.
+  function frame(f) {
+    if (f?.k !== 'ev' || !Array.isArray(f.ev) || !closed()) return;
+    const self = selfId();
+    for (const event of f.ev) {
+      if ((event?.e !== 'use' && event?.e !== 'cast') || event.s !== self || !Number.isSafeInteger(event.sk)) continue;
+      if (!fresh(`${event.e}:${event.sk}:${event.t}:${event.at}`)) continue;
+      const at = now();
+      whenLoaded(() => {
+        for (const cue of cues.skillCues(event, { tables: tables(), entity: () => OWN_SKILL_BODY })) {
+          if (cue.draw === true && cue.effectId != null) sound(cue.effectId, at);
+        }
+      });
+    }
+  }
+  return { onCue, frame, diagnostics: () => ({ remembered: seen.size, loaded: loaded() }) };
+}
