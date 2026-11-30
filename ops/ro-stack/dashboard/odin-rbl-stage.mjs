@@ -11,6 +11,7 @@ import Renderer from './vendor/rbl/Renderer/Renderer.js';
 import Session from './vendor/rbl/Engine/SessionStorage.js';
 import Entity from './vendor/rbl/Renderer/Entity/Entity.js';
 import EntityManager from './vendor/rbl/Renderer/EntityManager.js';
+import EntityOverlay from './vendor/rbl/Renderer/Entity/EntityOverlay.js';
 import Camera from './vendor/rbl/Renderer/Camera.js';
 import EntityEngine from './vendor/rbl/Engine/MapEngine/Entity.js';
 import SkillEngine from './vendor/rbl/Engine/MapEngine/Skill.js';
@@ -143,6 +144,38 @@ function watchMapLoad(callback, loadId) {
     if (loadId === MapRenderer._loadId) loadFailed?.(rest[0]);
   };
 }
+// Legacy's DOM overlays (name, life bar, cast bar, emblem, chat bubble: Renderer/Entity/EntityCast.js:139-153, EntityDisplay.js:408-422,
+// EntityDialog.js:178-192, EntityLife.js:178-200, EntityEmblem.js:93-107, EntityRoom.js:153-167) take window.innerWidth/innerHeight as the
+// scene's size and go into EntityOverlay's layer, a position:fixed box over the whole window (Renderer/Entity/EntityOverlay.js:28-47): Legacy's
+// canvas is the window. The eye's canvas is the LOG's box, so while Legacy draws its entities (EntityManager.render, the one caller of those
+// renders: EntityRender.js:198-218) the window's size reads as the scene's own (Renderer.width/height, the size the projection is built for, fit
+// below), and the layer is a box laid on the canvas: same place, size and reveal clip, clipped like Legacy's. Outside that call nothing changes.
+const overlay = globalThis.document?.createElement('div');
+let drawing = false;
+function placeOverlay(canvas) {
+  if (!canvas.parentNode) { overlay.hidden = true; return; }
+  if (overlay.previousSibling !== canvas) canvas.after(overlay);
+  const box = { left: `${canvas.offsetLeft}px`, top: `${canvas.offsetTop}px`, width: `${canvas.offsetWidth}px`, height: `${canvas.offsetHeight}px`, clipPath: canvas.style.clipPath };
+  for (const [key, value] of Object.entries(box)) if (overlay.style[key] !== value) overlay.style[key] = value;
+  overlay.hidden = canvas.hidden;
+}
+function scopeOverlays() {
+  overlay.className = 'entity-overlay';
+  Object.assign(overlay.style, { position: 'absolute', overflow: 'hidden', pointerEvents: 'none', zIndex: '0' });
+  EntityOverlay.layer = overlay;
+  for (const [key, side] of [['innerWidth', 'width'], ['innerHeight', 'height']]) {
+    const own = Object.getOwnPropertyDescriptor(globalThis, key);
+    if (!own?.get || !own.configurable) continue; // a browser that keeps it elsewhere: the overlays stay as Legacy places them
+    Object.defineProperty(globalThis, key, { configurable: true, enumerable: own.enumerable,
+      get() { return drawing ? Renderer[side] : own.get.call(this); }, set(value) { own.set?.call(this, value); } });
+  }
+  const render = EntityManager.render;
+  EntityManager.render = function (...args) {
+    placeOverlay(Renderer.canvas);
+    drawing = true;
+    try { return render.apply(this, args); } finally { drawing = false; }
+  };
+}
 // Engine/GameEngine.js:137,145. The context is made here, before Renderer.init: Legacy's first init would also hook window resize and
 // contextmenu for a full-window client; the eye is a panel of the page, so the stage sizes the canvas (size below) and the page keeps its menu.
 function boot() {
@@ -155,6 +188,7 @@ function boot() {
   Renderer.gl = getContext(Renderer.canvas);
   if (!Renderer.gl) throw new Error('WebGL is not available');
   Renderer.init();
+  scopeOverlays();
   EntityEngine();
   SkillEngine();
   // A partial mv cannot use MOVEENTRY11: onEntitySpam also reapplies PC equipment and body.
