@@ -58,6 +58,14 @@
 #game .combat-window > canvas.odin-eye-over {
   z-index: 2;
 }
+/* Legacy 疊層（odin-rbl-stage.mjs 的 .entity-overlay）：跟原廠一樣沒有底色（EntityOverlay.js:29-42），不吃 LOG 煙燻玻璃；
+   只在 EntityManager.render 內才同步顯示，所以 Legacy 畫布藏起來（關眼、暫停）時跟著藏。 */
+#game .combat-window > .entity-overlay {
+  background: transparent !important;
+}
+#game .combat-window > canvas.odin-eye-rbl[hidden] + .entity-overlay {
+  display: none;
+}
 #log .odin-eye-taken {
   color: transparent;
   text-shadow: none;
