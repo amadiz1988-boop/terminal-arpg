@@ -39,7 +39,7 @@ const MUTANTS = [
   // lifecycle
   ['intent: delete from open', EYE, `      writeStored(storage, true); safe(() => options.onIntent?.(true));`, `      writeStored(storage, true);`, 'plan1 click sends'],
   ['intent: delete from close', EYE, `      writeStored(storage, false); safe(() => options.onIntent?.(false));`, `      writeStored(storage, false);`, PLAN3],
-  ['intent: app ignores it', APP, `onIntent: on => odinSightIntent(on),`, `onIntent: () => {},`, 'plan1 click sends'],
+  ['intent: app ignores it', APP, `onIntent: on => { if (on) primeOdinMusic(); odinSightIntent(on); },`, `onIntent: () => {},`, 'plan1 click sends'],
   ['close: keep the session', LINK, `      destroySession();\n      if (sentOn === true || nativeEye === true) requestSend(false);`, `      if (sentOn === true || nativeEye === true) requestSend(false);`, PLAN3],
   ['close: destroy leaves the hold', LINK, `    seen = null;\n    clearHold();\n`, `    seen = null;\n`, HELD_CUT],
   ['close: destroy keeps the old session open', LINK, `    session = null;\n    closing?.destroy();`, `    closing?.destroy();`, PLAN3],

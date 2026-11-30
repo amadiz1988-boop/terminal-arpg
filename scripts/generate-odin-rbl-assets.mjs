@@ -20,6 +20,7 @@ import { allEffectIds, buildEffectTables, loadEffectSource } from './lib/rbl-eff
 import { collectSounds } from './lib/odin-rbl-sounds.mjs';
 import { actorNames, mapNames, worldScope } from './lib/odin-rbl-closure.mjs';
 import { paperdollNames } from './lib/odin-rbl-paperdoll.mjs';
+import { musicNames } from './lib/odin-rbl-music.mjs';
 import { generatedRow, guardianAssets } from './lib/odin-rbl-guardians.mjs';
 import { loadOwners } from './lib/private-asset-owners.mjs';
 import { INDEX_FILE, RECORD_PATH, RUNTIME_DIR, SELECTION_PATH, buildRecord, clientFile, payloadOf, readClientManifest, sha256, verifyRecord } from './lib/odin-rbl-assets.mjs';
@@ -109,10 +110,11 @@ export function run(mode, { clientRoot, stage = null, log = console.log } = {}) 
   for (const file of guardians.generated) manifest.rows.set(file.key, generatedRow(file));
   const paperdoll = { found: [...new Set([...paperdollNames({ repo, jobs, sexes, hairs, manifest }), ...guardians.found, ...guardians.generated.map(file => file.key)])] };
   const skills = skillNames(manifest, clientRoot);
+  const music = musicNames({ maps: world.covered, manifest, clientRoot }); // the original BGM of the maps the eye draws (the eye's Legacy plays it, odin-rbl-stage)
   // Effect sprites don't play ACT sound indices; their sounds come from the effect rows.
   const sounds = collectSounds({ names: [...new Set([...selection.requested, ...world.found, ...actors.found, ...paperdoll.found])], manifest, clientRoot });
   const scope = { ...selection.scope, maps: world.covered, jobs, mobs };
-  const record = buildRecord({ selection, manifest, sounds, world, actors, skills, paperdoll, guardians: { versions: guardians.versions, looks: guardians.looks, names: guardians.names, generated: guardians.generated.map(file => file.key) }, scope, owners: loadOwners(repo) });
+  const record = buildRecord({ selection, manifest, sounds, world, actors, skills, paperdoll, music, guardians: { versions: guardians.versions, looks: guardians.looks, names: guardians.names, generated: guardians.generated.map(file => file.key) }, scope, owners: loadOwners(repo) });
   const problems = verifyRecord(record);
   if (problems.length) throw new Error(`record refused:\n${problems.join('\n')}`);
   const text = Buffer.from(`${JSON.stringify(record, null, 1)}\n`);

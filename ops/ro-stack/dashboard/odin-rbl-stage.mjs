@@ -16,6 +16,8 @@ import Camera from './vendor/rbl/Renderer/Camera.js';
 import EntityEngine from './vendor/rbl/Engine/MapEngine/Entity.js';
 import SkillEngine from './vendor/rbl/Engine/MapEngine/Skill.js';
 import SoundManager from './vendor/rbl/Audio/SoundManager.js';
+import BGM from './vendor/rbl/Audio/BGM.js';
+import AudioPreferences from './vendor/rbl/Preferences/Audio.js';
 import GraphicsSettings from './vendor/rbl/Preferences/Graphics.js';
 import PostProcess from './vendor/rbl/Renderer/Effects/PostProcess.js';
 import glMatrix from './vendor/rbl/Utils/gl-matrix.js';
@@ -207,7 +209,13 @@ function boot() {
 }
 
 // guardians: index.guardians (the roster's looks and the name rows Legacy lacks); guardian(): the lobby's current guardian version id, or null.
-export function createRblStage({ scope, volume = () => 1, selfLook = () => null, guardians = null, guardian = () => null }) {
+// music (G8L-211 11/30, the user: "開眼換原版"): while Legacy is the eye's scene, Legacy's own BGM plays the map's original track and the lobby's music rests.
+//   music.track(name): the map's track from the page's copy of the client's mp3nametable (name is the .rsw, as DBManager.js:3137 getMap is asked); music.volume(): 0..1
+//   from the page's music setting, 0 when it is off or muted; music.lobby(): the page's own music element; music.audio(): an element the page unlocked in the open click.
+// Legacy does the playing: MapRenderer.js:607 asks BGM.play(mapInfo.mp3) when a map has loaded, :183 and :291 BGM.stop when it is left; Audio/BGM.js loops (:46-49)
+// and loads `BGM/<file>` from the tree (rbl-client-static.mjs). The stage only gives it the map row (the table is not loaded: DB.init is not run), the page's
+// volume (BGM.volume only: setVolume would save Legacy's preferences) and Legacy's own switch, Preferences.BGM.play (BGM.js:109), on the live object (never saved).
+export function createRblStage({ scope, volume = () => 1, selfLook = () => null, guardians = null, guardian = () => null, music = null }) {
   let feed = null, map = null, self = null, appearance = null, failure = null, follower = null;
   // Events that arrive while the map loads. The real client's server sends the units only after the map has loaded (the client's
   // NOTIFY_ACTORINIT, sent from MapRenderer.onLoad's side, Engine/MapEngine.js:626-700), so the GAT PathFinding reads is not there before it.
@@ -220,6 +228,47 @@ export function createRblStage({ scope, volume = () => 1, selfLook = () => null,
     failure = String(error ?? 'map load failed');
     leave();
   };
+  // want: the eye shows Legacy's screen (odin-eye showLegacy); ready: the map has loaded (so BGM.filename is this map's); held: the lobby element this stage paused.
+  let want = false, ready = false, held = null, musicSet = false;
+  // The lobby's music rests while the original plays and comes back to the state it was in (playing or not) when that stops.
+  function holdLobby(on) {
+    if (on && !held) {
+      const element = music.lobby?.();
+      if (element) { held = { element, was: !element.paused }; element.pause(); }
+    } else if (!on && held) {
+      const { element, was } = held;
+      held = null;
+      if (was) element.play?.()?.catch?.(() => {}); // a browser that refuses it leaves it paused; the page's next gesture plays it (unlockAudio)
+    }
+  }
+  function setupMusic() {
+    if (musicSet || !music) return;
+    musicSet = true;
+    const element = music.audio?.();
+    if (element) BGM.audio = element;
+    BGM.init(); // BGM.js:46-49: the element loops
+    AudioPreferences.BGM.play = false;
+    BGM.audio.addEventListener('playing', () => { if (want) holdLobby(true); }); // rests only once the original really sounds: a refused or missing track leaves the lobby's
+    const getMap = DB.getMap;
+    DB.getMap = function (name) {
+      const info = getMap.call(this, name);
+      const mp3 = music.track?.(String(name).replace(/\.gat$/i, '.rsw'));
+      return mp3 ? { ...info, mp3 } : info;
+    };
+  }
+  function musicVolume() {
+    const level = Math.max(0, Math.min(1, Number(music.volume()) || 0));
+    if (BGM.volume !== level) BGM.volume = level; // BGM.js:132 takes it when it loads
+    if (BGM.audio.volume !== level) BGM.audio.volume = level;
+    if (BGM.audio.muted !== (level === 0)) BGM.audio.muted = level === 0; // 0 is silence, not a whisper
+  }
+  function musicPlayback() {
+    if (!musicSet) return;
+    musicVolume();
+    AudioPreferences.BGM.play = want;
+    if (!want) { BGM.stop(); holdLobby(false); return; }
+    if (ready && BGM.filename) BGM.play(BGM.filename); // already playing it: BGM.js:99 returns
+  }
   const canvas = Renderer.canvas, panel = { width: 0, height: 0, dpr: 1, cx: 0, cy: 0 }, fitted = { ...panel };
   // Renderer.resize (Renderer/Renderer.js:291-334) with the eye's panel in place of the window. Legacy's camera looks at the hero from the
   // middle of the screen; the eye's hole is off centre (its field's win point), so the projection is shifted, not the canvas: the canvas keeps
@@ -249,7 +298,9 @@ export function createRblStage({ scope, volume = () => 1, selfLook = () => null,
     queue = null;
     if (MapRenderer.loading) MapRenderer.cancelLoad();
     Renderer.stop();
-    MapRenderer.free(); // its last step is SoundManager.stop (Renderer/MapRenderer.js:290)
+    MapRenderer.free(); // its last step is SoundManager.stop (Renderer/MapRenderer.js:290), BGM.stop (:291)
+    ready = false;
+    holdLobby(false);
     MapRenderer.currentMap = '';
   }
   // A base: the hero and the map (Engine/MapEngine.js:626-700 onLoad, Renderer/MapRenderer.js:149 setMap). A base the tree does not cover
@@ -260,6 +311,8 @@ export function createRblStage({ scope, volume = () => 1, selfLook = () => null,
     if (!covers(scope, frame, look)) { leave(); return; }
     appearance = entryLook(frame.self.look ?? stateLook(look, frame.self.cls));
     boot();
+    setupMusic();
+    ready = false;
     if (occluderWas === null) occluderWas = GraphicsSettings.occluderFade;
     GraphicsSettings.occluderFade = 'dither';
     if (followerLook) installGuardianNames(guardians.names);
@@ -270,6 +323,8 @@ export function createRblStage({ scope, volume = () => 1, selfLook = () => null,
     Session.Entity = new Entity();
     Session.Entity.set({ objecttype: Entity.TYPE_PC, GID: at.id, ...appearance, PosDir: [at.x, at.y, at.dir], speed: at.spd, clevel: at.lv, state: at.st });
     MapRenderer.onLoad = () => {
+      ready = true; // MapRenderer.js:607 has just asked BGM.play for this map
+      musicPlayback();
       Session.Entity.set({ PosDir: [self.x, self.y, self.dir], GID: Session.AID });
       EntityManager.add(Session.Entity);
       follower = followerLook ? spawnGuardian(Session.Entity, followerLook) : null;
@@ -350,7 +405,20 @@ export function createRblStage({ scope, volume = () => 1, selfLook = () => null,
       fit();
     },
     // The page's sound setting (SoundManager.play scales by its volume, Audio/SoundManager.js:121-127); not saved to Legacy's preferences.
-    syncVolume() { SoundManager.volume = Math.max(0, Math.min(1, Number(volume()) || 0)); },
-    diagnostics: () => ({ map, booted, failure, follower: follower?.GID ?? null, feed: feed?.diagnostics() ?? null }),
+    syncVolume() {
+      SoundManager.volume = Math.max(0, Math.min(1, Number(volume()) || 0));
+      if (musicSet && want) musicVolume();
+    },
+    // The eye shows (true) or no longer shows (false: closed, paused, tab hidden) Legacy's screen: the original BGM and the lobby's music take turns.
+    music(on) {
+      if (Boolean(on) === want) return;
+      want = Boolean(on);
+      musicPlayback();
+    },
+    // A gesture after the browser refused the track: ask again (autoplay rules); the lobby's own unlock (app.js unlockAudio) skips while this holds it.
+    resumeMusic() { if (musicSet && want && ready && BGM.audio.paused) { musicVolume(); BGM.play(BGM.filename); } },
+    lobbyHeld: () => held !== null,
+    diagnostics: () => ({ map, booted, failure, follower: follower?.GID ?? null, feed: feed?.diagnostics() ?? null,
+      music: musicSet ? { want, ready, file: BGM.filename, playing: !BGM.audio.paused, lobbyHeld: held !== null } : null }),
   };
 }
