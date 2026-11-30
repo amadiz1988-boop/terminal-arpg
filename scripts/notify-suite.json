@@ -94,6 +94,7 @@
     "scripts/test-g211-odin-rbl-assets.mjs",
     "scripts/test-g211-odin-rbl-glass.mjs",
     "scripts/test-g211-odin-rbl-guardian.mjs",
+    "scripts/test-g211-odin-rbl-music.mjs",
     "scripts/test-g211-odin-rbl-occluder.mjs",
     "scripts/test-g211-odin-rbl-overlay.mjs",
     "scripts/test-g211-odin-sight-mutations.mjs",

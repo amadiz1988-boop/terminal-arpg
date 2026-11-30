@@ -511,6 +511,7 @@ let audioPrefs = (() => {
 })();
 let worldMapTravelPresentation = null;
 let serviceMusicActive = false;
+let odinRblStage = null; // G8L-211 plan B: Legacy's screen (odin-rbl-stage.mjs); its music holds the lobby's #bgm while it plays
 let worldMapTravelModulePromise = null;
 let worldMapOpenGeneration = 0;
 // Cooldowns arrive as a server snapshot; the countdown is local and never reads (the next press re-reads).
@@ -3404,13 +3405,33 @@ function mediaCombatAudio(key, asset, index) {
   if (audio.src !== asset.url) audio.src = asset.url;
   return audio;
 }
+// G8L-211 開眼換原版 BGM. iOS Safari lets code play an <audio> only after that very element has played inside a gesture, and Legacy's BGM element
+// (Audio/BGM.js:24) is made by a module the open click has not loaded yet. So the element is made here, in the click (or the first gesture after a stored
+// open), played once on a silent clip, and handed to the stage (music.audio); the stage never touches it before it has taken it.
+let odinMusicAudio = null, odinMusicSilence = null, odinMusicPrimed = false, odinMusicTaken = false;
+function primeOdinMusic() {
+  if (odinMusicPrimed || odinMusicTaken) return;
+  const audio = odinMusicAudio ??= new Audio();
+  if (!odinMusicSilence) {
+    const wav = new Uint8Array(44 + 800).fill(0x80), view = new DataView(wav.buffer); // 800 samples of 8 kHz mono 8-bit silence
+    const tag = (at, text) => { for (let i = 0; i < text.length; i++) wav[at + i] = text.charCodeAt(i); };
+    tag(0, 'RIFF'); view.setUint32(4, 36 + 800, true); tag(8, 'WAVEfmt '); view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true);
+    view.setUint32(24, 8000, true); view.setUint32(28, 8000, true); view.setUint16(32, 1, true); view.setUint16(34, 8, true); tag(36, 'data'); view.setUint32(40, 800, true);
+    odinMusicSilence = URL.createObjectURL(new Blob([wav], { type: 'audio/wav' })); // CSP media-src allows blob:, not data:
+  }
+  audio.src = odinMusicSilence;
+  audio.play().then(() => { odinMusicPrimed = true; if (audio.src === odinMusicSilence) audio.pause(); }, () => {}); // refused: the next gesture asks again
+}
 function unlockAudio(fromUserGesture = false) {
   if (!worldMapTravelPresentation?.isTransitionActive() &&
-      audioPrefs.musicEnabled && audioPrefs.musicVolume > 0)
+      audioPrefs.musicEnabled && audioPrefs.musicVolume > 0 &&
+      !odinRblStage?.lobbyHeld())
     $('#bgm')
       .play()
       .catch(() => {});
   if (!fromUserGesture) return;
+  primeOdinMusic();
+  odinRblStage?.resumeMusic();
   const AudioContextClass = window.AudioContext || window.webkitAudioContext;
   if (AudioContextClass) {
     combatAudioContext ||= new AudioContextClass();
@@ -4793,13 +4814,17 @@ globalThis.roOdinScene = Promise.all([combatLogReady, import('./odin-combat-view
       appearanceOptions: { lookApi: async () => { await loadRoAssetResolver(); return window.roAssetResolver.appearanceLookAssets(); } } } });
 }).catch(error => { console.warn('Odin combat scene unavailable', error); return null; });
 // G8L-211 S11-A: Native's sight lane (odin-sight-link.mjs). Nothing is loaded or allocated until the player's first open intent.
-let odinSightLink = null, odinSightLoad = null, odinSightWanted = false, odinRblStage = null;
+let odinSightLink = null, odinSightLoad = null, odinSightWanted = false;
 // G8L-211 plan B: Legacy's screen (odin-rbl-stage.mjs) for the bases the raw client tree covers. Its index says what it covers; no index (the
 // tree is not deployed) or a failed load leaves the eye's own picture, and the Legacy modules are not even fetched. Asked once, with the lane.
 function loadOdinRblStage() {
   return Promise.resolve().then(() => fetch('/ro/client/rbl/index.json')).then(response => (response.ok ? response.json() : null)).then(index => !index?.scope ? null
     : Promise.all([import('./odin-rbl-stage.mjs'), index.guardians ? import('./lobby-stage.mjs') : null]).then(([{ createRblStage }, lobby]) => (odinRblStage = createRblStage({ scope: index.scope, guardians: index.guardians, guardian: () => lobby?.currentGuardian() ?? null,
-      volume: () => (audioPrefs.soundEnabled && !audioPrefs.muted ? audioPrefs.soundVolume / 100 * masterGain() : 0), selfLook: () => lastState?.character?.look }))))
+      volume: () => (audioPrefs.soundEnabled && !audioPrefs.muted ? audioPrefs.soundVolume / 100 * masterGain() : 0), selfLook: () => lastState?.character?.look,
+      // The map's original track: the page's copy of mp3nametable (map-bgm.generated.js), the music setting and mute of the lobby's own music, and its element.
+      music: { audio: () => { odinMusicTaken = true; return odinMusicAudio; },
+        track: name => { const tracks = globalThis.roMapBgm?.tracks; return tracks && Object.hasOwn(tracks, name) ? tracks[name] : undefined; },
+        volume: () => (audioPrefs.musicEnabled && !audioPrefs.muted && !serviceMusicActive ? audioPrefs.musicVolume / 100 * masterGain() : 0), lobby: () => $('#bgm') } }))))
     .catch(error => { console.warn('Odin Legacy stage unavailable', error); return null; });
 }
 function odinSightIntent(on) {
@@ -4842,7 +4867,7 @@ let eyeMapManager = null, eyeMapName = null, eyeMapVersion = -1;
 const eyeMapAnswer = { width: 0, height: 0, background: undefined };
 globalThis.roOdinEye?.mount({
   scene: globalThis.roOdinScene,
-  onIntent: on => odinSightIntent(on),
+  onIntent: on => { if (on) primeOdinMusic(); odinSightIntent(on); },
   sightActive: () => globalThis.roOdinSight?.isOpen() ?? true,
   sightFrame: t => globalThis.roOdinSight?.tick(t),
   sight: t => globalThis.roOdinSight?.view(t),

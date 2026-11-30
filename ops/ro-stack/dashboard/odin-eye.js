@@ -416,12 +416,14 @@
       }
       stage.size(m.w, m.h, st.dpr, st.field.win.x, st.field.win.y);
       stage.syncVolume?.();
+      st.rblStage = stage; stage.music?.(true); // G8L-211: Legacy's own BGM while its screen shows, the lobby's music rests
       c.hidden = false; st.rblShown = true;
       if (st.fx) st.fx.hidden = true;
     }
     function hideLegacy() {
       if (st.rbl) st.rbl.hidden = true;
       st.rblShown = false;
+      safe(() => st.rblStage?.music?.(false)); // the original BGM stops, the lobby's music comes back
     }
     function drawOver(t, th) {
       const c = st.over, ctx = c?.getContext?.('2d'), f = st.field, fx = fxLevel(t), tex = st.tex;
@@ -572,7 +574,7 @@
         for (const d of st.debris) d.born = breakT(d.s);
       }
       for (const c of [st.under, st.over, st.fx, st.rbl]) if (c) c.hidden = true;
-      st.rblShown = false;
+      hideLegacy(); // st.rblShown = false, and the music
       hideDamage();
       setMask('');
       stopFrame();

@@ -9,7 +9,8 @@ import { join } from 'node:path';
 
 export const RBL_DATA_PREFIX = '/ro/client/rbl/data/';
 export const RBL_INDEX_PATH = 'ro/client/rbl/index.json';
-const namespace = /^\/ro\/client\/rbl\/data\//;
+// BGM/ is the one other folder Legacy asks (Audio/BGM.js: Client.loadFile(`BGM/${filename}`)); its mp3 are the tree's shared rows (index.shared).
+const namespace = /^\/ro\/client\/rbl\/(data|BGM)\//;
 const SHA = /^[0-9a-f]{64}$/;
 
 // Legacy's file name as the index keys it: '/' separators, ASCII lower case (GRF names are case blind; the cp949 bytes stay as they are).
@@ -22,7 +23,7 @@ export function rblKeyOfPath(pathname) {
   try { return rblKey(pathname.slice('/ro/client/rbl/'.length).split('/').map(decodeURIComponent).join('/')); } catch { return null; }
 }
 
-const TYPES = { '.wav': 'audio/wav', '.bmp': 'image/bmp', '.jpg': 'image/jpeg', '.tga': 'application/octet-stream' };
+const TYPES = { '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.bmp': 'image/bmp', '.jpg': 'image/jpeg', '.tga': 'application/octet-stream' };
 
 export function createRblClientStatic({ publicRoot }) {
   let cached = null; // { mtimeMs, files: Map<key, sha>, shared: Map<sha, url under /ro/client/> }
@@ -52,6 +53,8 @@ export function createRblClientStatic({ publicRoot }) {
       sha = tree?.files.get(key);
       if (!sha) return false;
       const url = tree.shared.get(sha);
+      // An <audio> element asks for an mp3 in byte ranges (iOS Safari needs them): the owner's route (dashboard.mjs serveMediaRange) answers those, so a shared mp3 is only pointed there.
+      if (url && key.endsWith('.mp3')) { response.writeHead(302, { ...securityHeaders, location: url, 'cache-control': 'public, max-age=86400' }); response.end(); return true; }
       content = await readFile(url ? join(publicRoot, url.slice(1)) : join(publicRoot, 'ro/client/rbl/obj', `${sha}.bin`));
     } catch { return false; }
     const etag = `"${sha}"`;

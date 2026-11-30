@@ -9,6 +9,10 @@ export const OWNERS = Object.freeze([
   { record: 'odin-audio-sfxpack-v1', root: '/ro/client/sfx/official/' },
   { record: 'odin-damage-v1', root: '/ro/client/damage/' },
   { record: 'odin-fx-v1', root: '/ro/client/fx/' },
+  // 原廠 BGM（11/30 開眼換原版）：已部署在 /ro/client/bgm/，奧丁眼的 BGM/NN.mp3 只引用它們。第一批 19 首在 web-runtime manifest（它的列叫 assets）。
+  { record: 'odin-audio-bgm-v1', root: '/ro/client/bgm/' },
+  { record: 'web-runtime-assets-manifest-v1.2.0', root: '/ro/client/bgm/', file: 'web-runtime-assets-manifest-v1.2.0.json',
+    rows: json => json.assets.filter((a) => a.relative_path.startsWith('public/ro/client/bgm/')).map((a) => ({ path: a.relative_path.slice('public/ro/client/bgm/'.length), bytes: a.size, sha256: a.sha256 })) },
 ]);
 const BY_RECORD = new Map(OWNERS.map((o) => [o.record, o]));
 
@@ -22,12 +26,12 @@ export const ownerUrl = ({ record, path }) => {
 // skip：產生器重產自己這份時略過自己（不能自己擁有自己）。
 export function loadOwners(repo, { skip = [] } = {}) {
   const owners = new Map();
-  for (const { record } of OWNERS) {
+  for (const { record, file: name, rows } of OWNERS) {
     if (skip.includes(record)) continue;
-    const recordFile = join(repo, DIR, `${record}-private-assets.json`);
+    const recordFile = join(repo, DIR, name ?? `${record}-private-assets.json`);
     if (!existsSync(recordFile)) continue; // 沒有這份紀錄的 repo（例如測試用暫存 repo）就沒有它的擁有者
     const json = JSON.parse(readFileSync(recordFile, 'utf8'));
-    for (const file of json.files) {
+    for (const file of rows ? rows(json) : json.files) {
       if (typeof file.sha256 === 'string' && !owners.has(file.sha256)) owners.set(file.sha256, { record, path: file.path, bytes: file.bytes });
     }
   }
