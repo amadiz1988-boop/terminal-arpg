@@ -13,6 +13,7 @@ import Entity from './vendor/rbl/Renderer/Entity/Entity.js';
 import EntityManager from './vendor/rbl/Renderer/EntityManager.js';
 import EntityOverlay from './vendor/rbl/Renderer/Entity/EntityOverlay.js';
 import Camera from './vendor/rbl/Renderer/Camera.js';
+import CameraPreferences from './vendor/rbl/Preferences/Camera.js';
 import EntityEngine from './vendor/rbl/Engine/MapEngine/Entity.js';
 import SkillEngine from './vendor/rbl/Engine/MapEngine/Skill.js';
 import SoundManager from './vendor/rbl/Audio/SoundManager.js';
@@ -176,6 +177,28 @@ function scopeOverlays() {
     try { return render.apply(this, args); } finally { drawing = false; }
   };
 }
+// G8L-211 R2 (11/30, MISS): the eye's hero stands near the LOG's top (~90px under it), so Legacy's MISS (Renderer/Effects/Damage.js:635-641,
+// z + 3.5 rising 7 more in 800ms) leaves the canvas within a third of a second at Legacy's default zoom 125 (Preferences/Camera.js:20). The eye
+// uses Legacy's own zoom-out instead: Camera.init takes zoomFinal from these preferences (Renderer/Camera.js:296-304), the camera backs off
+// (zoom - altitudeFrom) / 2 (:538), and the player's wheel reaches up to |altitudeRange| * MAX_ZOOM = 65 * 5 = 325 (:26-27, :117, :285, :427).
+// 265 is the least zoom with the whole 800ms rise in a 760x420 box with the hero 90px under its top (258 touches the edge; measured, REPORT R2);
+// sprites draw at 62.5/132.5 = 0.47 of their default size. Only while Legacy holds the eye: kept in memory (Legacy writes these preferences
+// back only from its mouse drag and wheel, Camera.js:413,432, which the eye does not load) and put back when Legacy leaves.
+export const EYE_ZOOM = 265;
+let zoomBefore = null;
+function zoomOut() {
+  zoomBefore ??= { zoom: CameraPreferences.zoom, indoorZoom: CameraPreferences.indoorZoom, camera: Camera.zoom };
+  CameraPreferences.zoom = CameraPreferences.indoorZoom = EYE_ZOOM;
+  Camera.zoom = Camera.zoomFinal = EYE_ZOOM; // no lerp in from the last zoom: Legacy's camera starts at its preference (Camera.js:68-73)
+}
+function zoomBack() {
+  if (!zoomBefore) return;
+  const { zoom, indoorZoom, camera } = zoomBefore;
+  zoomBefore = null;
+  CameraPreferences.zoom = zoom;
+  if (indoorZoom === undefined) delete CameraPreferences.indoorZoom; else CameraPreferences.indoorZoom = indoorZoom;
+  Camera.zoom = Camera.zoomFinal = camera;
+}
 // Engine/GameEngine.js:137,145. The context is made here, before Renderer.init: Legacy's first init would also hook window resize and
 // contextmenu for a full-window client; the eye is a panel of the page, so the stage sizes the canvas (size below) and the page keeps its menu.
 function boot() {
@@ -246,6 +269,7 @@ export function createRblStage({ scope, volume = () => 1, selfLook = () => null,
     Renderer.stop();
     MapRenderer.free(); // its last step is SoundManager.stop (Renderer/MapRenderer.js:290)
     MapRenderer.currentMap = '';
+    zoomBack();
   }
   // A base: the hero and the map (Engine/MapEngine.js:626-700 onLoad, Renderer/MapRenderer.js:149 setMap). A base the tree does not cover
   // leaves Legacy's map: the eye draws its own picture for it.
@@ -267,6 +291,7 @@ export function createRblStage({ scope, volume = () => 1, selfLook = () => null,
       EntityManager.add(Session.Entity);
       follower = followerLook ? spawnGuardian(Session.Entity, followerLook) : null;
       Camera.setTarget(Session.Entity);
+      zoomOut();
       Camera.init();
       drain(); // the map is there: now the units that came while it loaded, in order
     };

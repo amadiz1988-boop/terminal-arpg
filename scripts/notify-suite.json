@@ -92,6 +92,7 @@
     "scripts/test-g211-odin-k1-skill-packet.mjs",
     "scripts/test-g211-odin-rbl-assets.mjs",
     "scripts/test-g211-odin-rbl-guardian.mjs",
+    "scripts/test-g211-odin-rbl-miss-zoom.mjs",
     "scripts/test-g211-odin-rbl-overlay.mjs",
     "scripts/test-g211-odin-sight-mutations.mjs",
     "scripts/test-g211-odin-skill-cues.mjs",
