@@ -181,7 +181,7 @@ function scopeOverlays() {
 // z + 3.5 rising 7 more in 800ms) leaves the canvas within a third of a second at Legacy's default zoom 125 (Preferences/Camera.js:20). The eye
 // uses Legacy's own zoom-out instead: Camera.init takes zoomFinal from these preferences (Renderer/Camera.js:296-304), the camera backs off
 // (zoom - altitudeFrom) / 2 (:538), and the player's wheel reaches up to |altitudeRange| * MAX_ZOOM = 65 * 5 = 325 (:26-27, :117, :285, :427).
-// 265 is the least zoom with the whole 800ms rise in a 760x420 box with the hero 90px under its top (258 touches the edge; measured, REPORT R2);
+// The least zoom keeping the whole 800ms rise inside a 760x420 box with the hero 90px under its top is 258 (it touches row 1; measured, REPORT R2): 265 leaves a few pixels;
 // sprites draw at 62.5/132.5 = 0.47 of their default size. Only while Legacy holds the eye: kept in memory (Legacy writes these preferences
 // back only from its mouse drag and wheel, Camera.js:413,432, which the eye does not load) and put back when Legacy leaves.
 export const EYE_ZOOM = 265;
