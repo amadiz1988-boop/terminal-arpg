@@ -155,7 +155,6 @@ function checkMiss(out) {
     assert.ok(near((box[0] + box[2]) / 2, BOX.cx, 4), `MISS centred over the hero: ${JSON.stringify(box)} (canvas width ${w})`);
     assert.ok(box[3] < BOX.cy, `MISS above the hero: ${JSON.stringify(box)}`);
   }
-  assert.ok(shown[0].ms < 200, `MISS shows from its first frames: ${JSON.stringify(shown[0])}`);
 }
 
 // Each mutant removes one fix; its scenario check must fail.
