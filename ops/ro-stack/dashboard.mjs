@@ -1250,8 +1250,6 @@ const rolloutGatedActions = new Set([
   'service_job_change',
   'service_storage_deposit',
   'service_storage_withdraw',
-  'service_save_point',
-  'service_transport',
   'run_server_command',
 ]);
 // CI-824-TW World Tree generated services (ops/ro-stack/world-tree-services). Only OPEN
@@ -3329,10 +3327,8 @@ async function queueOwnershipCommand(
     } catch { throw new HttpError(409, 'CARD_SYNTHESIS_SELECTION_STALE', 0, '', 'refused'); }
   } else if (worldTree.ownsAction(action)) {
     payloadObject = await worldTree.payloadFor(account, body);
-  } else if (action.startsWith('service_') && action !== 'service_status_reset') {
+  } else if (action.startsWith('service_')) {
     // Generic service actions carry an explicit NPC identity from the browser.
-    // service_status_reset is the exception: the Web must NOT name the Reset
-    // Girl, so its identity is resolved server-side and its payload stays empty.
     const npcName = String(body.npcName ?? '');
     const targetMap = String(body.targetMap ?? '');
     const merchantAction = action === 'service_shop_buy' || action === 'service_shop_sell';
@@ -3383,18 +3379,6 @@ async function queueOwnershipCommand(
         payloadObject.inventoryIndex = inventoryIndex;
         payloadObject.inventoryGeneration = inventoryGeneration;
       }
-    }
-    if (action === 'service_save_point' || action === 'service_transport') {
-      const destinationMap = String(body.destinationMap ?? '');
-      const destinationX = Number(body.destinationX);
-      const destinationY = Number(body.destinationY);
-      if (!/^[a-z0-9_]{1,31}$/.test(destinationMap) ||
-          !Number.isSafeInteger(destinationX) || destinationX < 0 || destinationX > 32767 ||
-          !Number.isSafeInteger(destinationY) || destinationY < 0 || destinationY > 32767)
-        throw new HttpError(422, 'invalid_transition');
-      payloadObject.destinationMap = destinationMap;
-      payloadObject.destinationX = destinationX;
-      payloadObject.destinationY = destinationY;
     }
   }
   if (action === 'start_farm') {

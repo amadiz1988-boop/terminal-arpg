@@ -46,8 +46,6 @@ export const COMMAND_EXAMPLES = Object.freeze({
   'sight.eye': Object.freeze({...example({ action: 'odin_eye', on: true, viewerToken: 'page.a' }),
     push: Object.freeze({confirmed: Object.freeze({receipt: Object.freeze({eye: {on: true}, values: {eye: {on: true}}}), f: Object.freeze({eye: {on: true}})})})}),
   'svc.enter': example({ action: 'service_enter', expectedRevision: 20, serviceKind: 'MERCHANT' }),
-  'svc.savePoint': example({ action: 'service_save_point', ...SERVICE }),
-  'svc.transport': example({ action: 'service_transport', ...SERVICE }),
   'shop.buy': example({ action: 'service_shop_buy', ...SERVICE, itemId: 501, quantity: 1 }),
   'shop.sell': example({ action: 'service_shop_sell', ...SERVICE, itemId: 501, quantity: 1 }),
   'storage.deposit': example({ action: 'service_storage_deposit', itemId: 501, quantity: 1, inventoryIndex: 2, inventoryGeneration: 9 }),

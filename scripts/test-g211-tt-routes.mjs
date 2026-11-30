@@ -461,7 +461,7 @@ test('M1 actions (synthetic): a generic-route action the route does not accept, 
   const rowsOk = [row('g', 'POST', OWN, { match: { action: 'equip_item' } }), row('u', 'POST', '/api/item-action', { match: { action: 'use' } }), row('e', 'POST', '/api/item-action', { match: { action: 'equip' } })];
   assert.deepEqual(checkActions(rowsOk, { ownershipPath: OWN, ownershipActions: ownership, discriminators: disc }), []);
   const bad = (rows, over = {}) => checkActions(rows, { ownershipPath: OWN, ownershipActions: ownership, discriminators: disc, ...over });
-  assert.ok(has(bad([row('g', 'POST', OWN, { match: { action: 'service_teleport' } }), ...rowsOk.slice(1)]), 'ROW_ACTION_UNKNOWN:g'), 'the review sample E5: svc.transport -> service_teleport');
+  assert.ok(has(bad([row('g', 'POST', OWN, { match: { action: 'service_teleport' } }), ...rowsOk.slice(1)]), 'ROW_ACTION_UNKNOWN:g'), 'the review sample E5: shop.buy -> service_teleport');
   assert.ok(has(bad([rowsOk[0], rowsOk[1], row('e', 'POST', '/api/item-action', { match: { action: 'equp' } })]), 'ROW_ACTION_UNKNOWN:e'));
   assert.ok(has(bad(rowsOk.slice(0, 2)), 'ROW_ACTION_UNCOVERED:POST /api/item-action'), 'the route accepts `equip` and nobody has the row');
   assert.ok(has(bad([...rowsOk, row('x', 'POST', '/api/other', { match: { action: 'a' } }), row('y', 'POST', '/api/other', { match: { action: 'b' } })]), 'ROW_MATCH_UNCHECKED:POST /api/other'));
