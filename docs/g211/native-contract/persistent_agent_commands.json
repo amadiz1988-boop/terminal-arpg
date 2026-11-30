@@ -101,6 +101,38 @@
       "statePrecondition": "QUARANTINED, character offline, current revision, no ACCEPTED command"
     },
     {
+      "action": "admin_character_unload",
+      "category": "admin_lifecycle",
+      "dispatcher": "process_admin_character_lifecycle",
+      "enqueueAdmitted": true,
+      "strictUnknownFields": true,
+      "payload": {
+        "required": {
+          "adminSessionId": "string",
+          "accountId": "unsigned_integer"
+        },
+        "optional": {}
+      },
+      "ownerPrecondition": "active Admin session, accountId matches the character, control_owner=SERVER_AGENT, ownership_state=SERVER_AGENT, agent_enabled=1",
+      "statePrecondition": "runtime resident, fd=0, not releasing, current revision, no ACCEPTED command; the hunt intent stays in the row"
+    },
+    {
+      "action": "admin_character_reload",
+      "category": "admin_lifecycle",
+      "dispatcher": "process_admin_character_lifecycle",
+      "enqueueAdmitted": true,
+      "strictUnknownFields": true,
+      "payload": {
+        "required": {
+          "adminSessionId": "string",
+          "accountId": "unsigned_integer"
+        },
+        "optional": {}
+      },
+      "ownerPrecondition": "active Admin session, accountId matches the character, control_owner=SERVER_AGENT, ownership_state=SERVER_AGENT, agent_enabled=0",
+      "statePrecondition": "no runtime, character offline, no game client, current revision, no ACCEPTED command; loads and restores the row's hunt intent"
+    },
+    {
       "action": "start_farm",
       "category": "farm",
       "dispatcher": "process_start_farm",
@@ -900,55 +932,6 @@
         "optional": {}
       },
       "statePrecondition": "authenticated owner, resident fd=0, PERSISTENT_IDLE, on g8l_hub, no unsettled auction intent, own UNCLAIMED attachments at the given versions, all attachments fit at once (slots, weight, stack, Zeny)"
-    },
-    {
-      "action": "service_save_point",
-      "category": "service",
-      "dispatcher": "process_service",
-      "enqueueAdmitted": true,
-      "strictUnknownFields": false,
-      "payload": {
-        "required": {
-          "npcName": "string",
-          "targetMap": "string",
-          "destinationMap": "string",
-          "destinationX": "integer",
-          "destinationY": "integer"
-        },
-        "optional": {}
-      },
-      "statePrecondition": "runtime resident, fd=0, service not active, agent_mode=PERSISTENT_IDLE"
-    },
-    {
-      "action": "service_transport",
-      "category": "service",
-      "dispatcher": "process_service",
-      "enqueueAdmitted": true,
-      "strictUnknownFields": false,
-      "payload": {
-        "required": {
-          "npcName": "string",
-          "targetMap": "string",
-          "destinationMap": "string",
-          "destinationX": "integer",
-          "destinationY": "integer"
-        },
-        "optional": {}
-      },
-      "statePrecondition": "runtime resident, fd=0, service not active, agent_mode=PERSISTENT_IDLE"
-    },
-    {
-      "action": "service_status_reset",
-      "category": "service",
-      "dispatcher": "process_service_status_reset",
-      "enqueueAdmitted": true,
-      "strictUnknownFields": true,
-      "payload": {
-        "required": {},
-        "optional": {}
-      },
-      "ownerPrecondition": "control_owner=SERVER_AGENT, ownership_state=SERVER_AGENT, agent_enabled=1",
-      "statePrecondition": "runtime resident, fd=0, npc not active, agent_mode=PERSISTENT_IDLE; the configured native Reset Girl script applies free, independent character cooldowns and native reset primitives"
     },
     {
       "action": "run_server_command",

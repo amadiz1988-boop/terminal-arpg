@@ -442,14 +442,6 @@
      "rule": "R0",
      "why": "refine: clif_refineui_prepare is read-only and pc_payzeny refusing takes nothing (clif.cpp \"Every ordinary rejection above is read-only\"); any failure after the first mutation is RefineAttemptOutcome::UNKNOWN / REFINE_RESULT_UNKNOWN (UNCERTAIN)"
     },
-    "SAVE_POINT_CONFIRMATION_FAILED": {
-     "rule": "R1:MOVE",
-     "why": "contract §3.7 E4 / E5: the script ran; save point changes only the save point, transport's fee pays exactly that move (the position is pushed)"
-    },
-    "SAVE_POINT_SERVICE_REJECTED": {
-     "rule": "R0",
-     "why": "save point / transport: npc_click refused, the service script did not run"
-    },
     "SELL_ITEM_NOT_FOUND": {
      "rule": "R0",
      "why": "shop sell: identity / price / Zeny-cap checks, then npc_selllist validates before it deletes or pays (a failure after the mutation is SELL_CONFIRMATION_FAILED / MERCHANT_RESULT_UNKNOWN, UNCERTAIN)"
@@ -558,18 +550,6 @@
      "rule": "R1:PARTIAL_KNOWN",
      "why": "storage after \"Use Storage\" (npc/custom/g8l_service_hub.txt F_KafStor zero fee, no storage ticket consumed): no item moved and opening charges no resources; clean_reject writes the receipt with zenyBefore/zenyAfter and storageTicketsBefore/After (the same code before the claim is R0)"
     },
-    "TRANSPORT_ATTACH_FAILED": {
-     "rule": "R1:MOVE",
-     "why": "contract §3.7 E4 / E5: the script ran; save point changes only the save point, transport's fee pays exactly that move (the position is pushed)"
-    },
-    "TRANSPORT_DESTINATION_REJECTED": {
-     "rule": "R1:MOVE",
-     "why": "contract §3.7 E4 / E5: the script ran; save point changes only the save point, transport's fee pays exactly that move (the position is pushed)"
-    },
-    "TRANSPORT_SERVICE_REJECTED": {
-     "rule": "R0",
-     "why": "save point / transport: npc_click refused, the service script did not run"
-    },
     "WEIGHT_LIMIT": {
      "rule": "R0",
      "why": "card synthesis: this validation rejection occurs before the draw or any inventory mutation; deletion failure is separately PARTIAL_KNOWN, and reward/postcheck failures are CARD_SYNTHESIS_RESULT_UNKNOWN (UNCERTAIN)"
@@ -609,11 +589,6 @@
    "key": "src/map/persistent_agent_service.cpp::persistent_agent_service_tick::persistent_agent_state_cancel_service_command::SERVICE_EXECUTING_CAS_FAILED",
    "rule": "R0",
    "why": "N3a-Q Q2: the boundary write failed before execute_service"
-  },
-  {
-   "key": "src/map/persistent_agent_service.cpp::persistent_agent_service_tick::persistent_agent_state_cancel_service_command::SERVICE_COMPLETE_CAS_FAILED",
-   "rule": "R1:MOVE",
-   "why": "N3a-Q Q2: save point / transport only (transport fee pays that move)"
   },
   {
    "key": "src/map/persistent_agent_service_auction.cpp::auction_stop_clean::fail_service::reason",
