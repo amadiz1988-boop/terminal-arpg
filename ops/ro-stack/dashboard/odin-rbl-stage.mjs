@@ -16,6 +16,7 @@ import Camera from './vendor/rbl/Renderer/Camera.js';
 import EntityEngine from './vendor/rbl/Engine/MapEngine/Entity.js';
 import SkillEngine from './vendor/rbl/Engine/MapEngine/Skill.js';
 import SoundManager from './vendor/rbl/Audio/SoundManager.js';
+import GraphicsSettings from './vendor/rbl/Preferences/Graphics.js';
 import PostProcess from './vendor/rbl/Renderer/Effects/PostProcess.js';
 import glMatrix from './vendor/rbl/Utils/gl-matrix.js';
 import { getContext } from './vendor/rbl/Utils/WebGL.js';
@@ -211,6 +212,9 @@ export function createRblStage({ scope, volume = () => 1, selfLook = () => null,
   // Events that arrive while the map loads. The real client's server sends the units only after the map has loaded (the client's
   // NOTIFY_ACTORINIT, sent from MapRenderer.onLoad's side, Engine/MapEngine.js:626-700), so the GAT PathFinding reads is not there before it.
   let queue = null, drain = () => {};
+  // R3: while Legacy is the eye's scene, what hides the hero (trees, roofs) is dithered through (OccluderFade.js:98-107, Preferences/Graphics.js:83).
+  // Set on the live object only, never saved (Preferences.save is explicit), and given back in leave().
+  let occluderWas = null;
   // Legacy's singletons make one stage per page: the latest one hears the worker's load failures (watchMapLoad).
   loadFailed = error => {
     failure = String(error ?? 'map load failed');
@@ -240,6 +244,7 @@ export function createRblStage({ scope, volume = () => 1, selfLook = () => null,
   function leave() {
     if (map === null) return;
     map = null;
+    if (occluderWas !== null) { GraphicsSettings.occluderFade = occluderWas; occluderWas = null; } // give back the player's own setting
     follower = null;
     queue = null;
     if (MapRenderer.loading) MapRenderer.cancelLoad();
@@ -255,6 +260,8 @@ export function createRblStage({ scope, volume = () => 1, selfLook = () => null,
     if (!covers(scope, frame, look)) { leave(); return; }
     appearance = entryLook(frame.self.look ?? stateLook(look, frame.self.cls));
     boot();
+    if (occluderWas === null) occluderWas = GraphicsSettings.occluderFade;
+    GraphicsSettings.occluderFade = 'dither';
     if (followerLook) installGuardianNames(guardians.names);
     fit();
     const at = frame.self;
