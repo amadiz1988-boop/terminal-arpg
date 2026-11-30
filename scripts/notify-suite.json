@@ -84,6 +84,7 @@
     "scripts/test-g211-odin-audio-sfxpack.mjs",
     "scripts/test-g211-odin-audio-timeline-mutations.mjs",
     "scripts/test-g211-odin-audio-w4-wiring.mjs",
+    "scripts/test-g211-odin-damage-glass.mjs",
     "scripts/test-g211-odin-entity-port-perf.mjs",
     "scripts/test-g211-odin-entity-port.mjs",
     "scripts/test-g211-odin-fx-g3.mjs",
