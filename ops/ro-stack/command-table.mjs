@@ -120,8 +120,6 @@ export const COMMAND_TABLE = Object.freeze([
   // The generic ownership route (one URL, `action` in the body). Browser-built actions only; the server-built ones
   // (claim_agent, start_farm, chat...) belong to the row whose entry creates them (PLAN §3.1 note, W-GATE Q7).
   row('svc.enter', 'POST', OWNERSHIP, { action: 'service_enter' }, 'native', 'service_enter', 'F105', 'J2', '2027-01-31', [G], { routeSet: false, film: 'travel' }),
-  row('svc.savePoint', 'POST', OWNERSHIP, { action: 'service_save_point' }, 'native', 'service_save_point', 'F105', 'J2', '2027-01-31', [G], { routeSet: false }),
-  row('svc.transport', 'POST', OWNERSHIP, { action: 'service_transport' }, 'native', 'service_transport', 'F105', 'J2', '2027-01-31', [G], { routeSet: false }),
   row('shop.buy', 'POST', OWNERSHIP, { action: 'service_shop_buy' }, 'native', 'service_shop_buy', 'F081', 'J2', '2027-01-31', [G], { routeSet: false, cells: ['inv', 'zeny', 'weight'], registryFlow: 'F105' }),
   row('shop.sell', 'POST', OWNERSHIP, { action: 'service_shop_sell' }, 'native', 'service_shop_sell', 'F081', 'J2', '2027-01-31', [G], { routeSet: false, cells: ['inv', 'zeny', 'weight'], registryFlow: 'F105' }),
   row('storage.deposit', 'POST', OWNERSHIP, { action: 'service_storage_deposit' }, 'native', 'service_storage_deposit', 'F083', 'J2', '2027-01-31', [G], { routeSet: false, cells: ['inv', 'weight'], registryFlow: 'F105' }),
@@ -173,8 +171,7 @@ export function ownershipActionsFrom({ AUCTION_ACTIONS, CHAT_ACTIONS, VOICE_ACTI
     'resume_paid_farm_switch', 'world_map_teleport', 'equip_item', 'unequip_item', 'allocate_stat_point',
     'allocate_skill_point', 'reset_character_stat', 'reset_character_skill', 'use_item', 'card_insert', 'talk_to_npc',
     'dialog_next', 'dialog_select', 'dialog_input', 'dialog_close', 'service_enter', 'service_shop_buy', 'service_shop_sell',
-    'service_refine_item', 'service_card_synthesis', 'service_job_change', 'service_storage_deposit', 'service_storage_withdraw',
-    'service_save_point', 'service_transport', 'run_server_command', 'cancel_task',
+    'service_refine_item', 'service_card_synthesis', 'service_job_change', 'service_storage_deposit', 'service_storage_withdraw', 'run_server_command', 'cancel_task',
     'stop', 'stop_farm', 'odin_eye',
     // G8L-71 / G8L-239 / G8L-240 / G8L-241 / G8L-251: server-constructed only; see submitPublicChat.
     ...CHAT_ACTIONS,

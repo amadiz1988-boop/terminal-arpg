@@ -107,7 +107,7 @@ test('P4 W-a registrations: table rows, allowlist, support fanout are gone; non-
 test('P4 W-a mutations: a restored route, row or allowlist entry is killed in memory', {timeout: 240000}, () => {
   const routeAnchor = "    if (url.pathname === '/api/status-reset-info' && request.method === 'GET') {";
   const tableAnchor = "  row('gacha.draw',";
-  const allowAnchor = "'service_transport', 'run_server_command'";
+  const allowAnchor = "'service_storage_withdraw', 'run_server_command'";
   const cases = [
     ['route-resume', '../ops/ro-stack/dashboard.mjs', routeAnchor,
       `    if (url.pathname === '/api/onboarding/resume' && request.method === 'POST') return json(response, 202, {});\n${routeAnchor}`, '^P4 W-a closed route', 'closed quest URL is unknown'],
@@ -120,8 +120,8 @@ test('P4 W-a mutations: a restored route, row or allowlist entry is killed in me
     ['row-job-action', '../ops/ro-stack/command-table.mjs', tableAnchor,
       `  row('quest.jobAction', 'POST', '/api/quest-runtime/job-action', null, 'native', null, 'F096', 'RETIRE', '11-03', [G, N, C], { ...RETIRE, routeSet: false }),
 ${tableAnchor}`, '^P4 W-a registrations', 'quest.jobAction'],
-    ['allow-start-quest', '../ops/ro-stack/command-table.mjs', allowAnchor, "'service_transport', 'start_quest', 'run_server_command'", '^P4 W-a registrations', 'start_quest'],
-    ['allow-start-quest-sequence', '../ops/ro-stack/command-table.mjs', allowAnchor, "'service_transport', 'start_quest_sequence', 'run_server_command'", '^P4 W-a registrations', 'start_quest_sequence'],
+    ['allow-start-quest', '../ops/ro-stack/command-table.mjs', allowAnchor, "'service_storage_withdraw', 'start_quest', 'run_server_command'", '^P4 W-a registrations', 'start_quest'],
+    ['allow-start-quest-sequence', '../ops/ro-stack/command-table.mjs', allowAnchor, "'service_storage_withdraw', 'start_quest_sequence', 'run_server_command'", '^P4 W-a registrations', 'start_quest_sequence'],
   ];
   const env = {...process.env}; delete env.NODE_TEST_CONTEXT;
   for (const [name, relative, from, to, pattern, expected] of cases) {
