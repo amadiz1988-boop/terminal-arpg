@@ -215,10 +215,10 @@ test('a texture with holes keeps the light off them, as Legacy discards: lit gro
       console.log(`LEGACY-HOLE ${name} ` + JSON.stringify(result));
       // Nearly half the window is hole, black on Legacy's side; the page matched it pixel for pixel (compare), so it is black here too.
       assert.ok(result.black > result.pixels * 0.4, `${name}: the holes are there (${result.black})`);
-      // Only tiles of a holed texture take the extra pass, one each: two state saves would mean a clip left open.
+      // The holes are the computed tile's own alpha (12/01 iOS: one upload a tile): no extra pass, no clip, no mask draw.
       const [saves, clips, masks, painted] = await page.evaluate(() => { const masks = lit.calls.filter((c) => c.kind === 'texture' && c.blend === 'destination-in').length;
-        return [lit.count('save'), lit.count('clip'), masks, lit.count('texture') - masks]; });
-      assert.ok(painted > 50, 'the window was painted'); assert.deepEqual([saves, clips, masks], [painted, painted, painted]);
+        return [lit.count('save'), lit.count('clip'), masks, lit.count('put')]; });
+      assert.ok(painted > 50, 'the window was painted'); assert.deepEqual([saves, clips, masks], [0, 0, 0]);
     });
   }
 });

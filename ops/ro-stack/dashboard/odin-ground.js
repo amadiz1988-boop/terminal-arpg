@@ -52,7 +52,7 @@
     const shift = {x:0,y:0}; // draw's one projected corner, rewritten each frame
     let dataBytes = 0, textureBytes = 0, cacheTiles = 0, builds = 0, draws = 0;
     let previousX = NaN, previousY = NaN, ringBudget = LIMITS.tilesPerFrame;
-    let shade = null, shadeCtx = null, shadeData = null, shadeSide = 0;
+    let tileData = null, tileSide = 0;
     const retired = []; let retirement = null, finishRetirement = null;
     function drainRetired(budget=LIMITS.releasesPerFrame) {
       while (retired.length && budget-->0) retired.pop().close?.();
@@ -75,7 +75,7 @@
     function close() {
       controller?.abort(); controller=null; pending=null;
       release(); map=null; status='closed';
-      if (shade) { shade.width=shade.height=1; shade=null; shadeCtx=null; shadeData=null; shadeSide=0; }
+      tileData=null; tileSide=0;
     }
     // Bound actual response bytes, not just a possibly absent Content-Length.
     async function bytes(url, signal, limit) {
@@ -144,12 +144,15 @@
       try {
         if (!current()) throw Error('GROUND_LIGHT_STALE');
         if (decoded.width!==image.width || decoded.height!==image.height) throw Error('GROUND_LIGHT_DIMENSIONS');
-        const canvas=makeCanvas(image.width,image.height), reader=canvas.getContext('2d',{willReadFrequently:true});
-        reader.drawImage(decoded.image,0,0);
-        const out=reader.getImageData(0,0,image.width,image.height).data;
-        canvas.width=canvas.height=1;
-        return out;
+        return readBack(decoded.image,image.width,image.height);
       } finally { decoded.close?.(); }
+    }
+    function readBack(image, width, height) {
+      const canvas=makeCanvas(width,height), reader=canvas.getContext('2d',{willReadFrequently:true});
+      reader.drawImage(image,0,0);
+      const out=reader.getImageData(0,0,width,height).data;
+      canvas.width=canvas.height=1;
+      return out;
     }
     // Legacy's own lightmap texel (Loaders/Ground.js:246-250): colour in RGB, intensity in A. Tile colours get their alpha back the same way.
     async function loadLight(value, signal, current) {
@@ -167,6 +170,12 @@
         for (let i=0;i<weights.length;i++) weights[i]=light.flat+(steps[i*4]*256+steps[i*4+1]-32768)/32767;
       }
       return {texels,colors,weights,light};
+    }
+    // A lit map's textures as numbers too, once at load: each lit tile is then computed whole, as Ground.fs does per fragment, and written
+    // into the raster with one putImageData. No canvas that is rewritten per tile is ever a drawImage source: a GPU-backed 2D canvas
+    // (iOS Safari, user 12/01) may read such a source when it flushes, so every tile of one frame got the light of the frame's last tile.
+    function texturePixels(value, decoded) {
+      return value.textures.map((texture,i) => readBack(decoded[i].image,texture.width,texture.height));
     }
     function select(nextMap) {
       if (nextMap===map && status!=='closed') return;
@@ -205,6 +214,7 @@
           // The light belongs to its layout: it is dropped with it, whichever way the layout goes.
           value.lit=await loadLight(value,token.signal,current);
           if (!current()) return;
+          if (value.lit) value.lit.pictures=texturePixels(value,loaded);
           data=value; textures=loaded.splice(0); dataBytes=raw.byteLength; textureBytes=rgba;
           status='ready';
           // Like roBrowser's load-time mesh: the first window is ready before the first frame needs it.
@@ -225,22 +235,20 @@
       g.setTransform(xx,yx,xy,yy,left-xx*nx-xy*ny,ay-yx*nx-yy*ny);
       g.drawImage(textures[tile[0]].image,sx,sy,sw,sh,sx,sy,sw,sh);
     }
-    // One scratch per session and scale, three tiles wide: what multiplies the tile, what is added to it, and what a tile colour's alpha takes away.
-    function scratch(side) {
-      if (shade) { shade.width=side*3; shade.height=side; }
-      else { shade=makeCanvas(side*3,side); shadeCtx=shade.getContext('2d'); }
+    // One tile of pixels per session and scale, written whole into the raster (putImageData copies it at once: no later read of it).
+    function tilePixels(side) {
       // Without a 2D context this throws, and the ground fails whole rather than drawing without its light.
-      shadeData=shadeCtx.createImageData(side*3,side);
-      // Opaque once and for all; only the third tile's alpha is ever written again (destination-out reads nothing else of it).
-      shadeData.data.fill(255);
-      shadeSide=side;
+      tileData=cacheCtx.createImageData(side,side);tileSide=side;
     }
     // Ground.fs:36-57 for every pixel of one tile: texture x tile colour x ambient x lightmap intensity, plus the posterized lightmap colour
     // (uLightMapUse and uPosterize are both on by default, Preferences/Map.js:31,:38). Varyings as Loaders/Ground.js:451-454,:471-544 gives them:
     // the lightmap runs texel 1 to 7 of the tile's 8 (north is the last row), the tile colour runs from this surface's to its east and north neighbours'.
-    function shadeTile(gx,gy,left,top,side) {
-      if (shadeSide!==side) scratch(side);
-      const out=shadeData.data, texels=data.lit.texels, colors=data.lit.colors, {flat,diffuse,ambient,env}=data.lit.light, width=data.width, row=width*32;
+    // The texel is paint()'s: the same corner affine and tie nudge, nearest texel of the pixel centre.
+    function shadeTile(gx,gy,tile,left,top,side) {
+      if (tileSide!==side) tilePixels(side);
+      const out=tileData.data, texels=data.lit.texels, colors=data.lit.colors, {flat,diffuse,ambient,env}=data.lit.light, width=data.width, row=width*32;
+      const texture=data.textures[tile[0]], picture=data.lit.pictures[tile[0]], w=texture.width, h=texture.height, holes=texture.alpha===true;
+      const px=tile[1]*w+TIE_NUDGE, py=tile[5]*h+TIE_NUDGE, ux=tile[2]*w-tile[1]*w, uy=tile[6]*h-tile[5]*h, vx=tile[3]*w-tile[1]*w, vy=tile[7]*h-tile[5]*h;
       // The weights of this surface's four corners: south-west, south-east, north-west, north-east.
       const weights=data.lit.weights; let w00=flat, w10=flat, w01=flat, w11=flat;
       if (weights) { const sw=gx+gy*(width+1); w00=weights[sw]; w10=weights[sw+1]; w01=weights[sw+width+1]; w11=weights[sw+width+2]; }
@@ -251,33 +259,30 @@
       for (let j=0;j<side;j++) {
         const t=1-(j+.5)/side, v=.5+6*t, v0=Math.floor(v), fv=v-v0, south=(gy*8+v0)*row+gx*32;
         for (let i=0;i<side;i++) {
-          const s=(i+.5)/side, u=.5+6*s, u0=Math.floor(u), fu=u-u0, a=south+u0*4, b=a+row, at=(i+j*side*3)*4;
+          const s=(i+.5)/side, u=.5+6*s, u0=Math.floor(u), fu=u-u0, a=south+u0*4, b=a+row, at=(i+j*side)*4;
+          const tx=Math.min(w-1,Math.max(0,Math.floor(px+ux*s+vx*t))), ty=Math.min(h-1,Math.max(0,Math.floor(py+uy*s+vy*t))), tex=(tx+ty*w)*4, ta=picture[tex+3]/255;
           const lower=texels[a+3]+(texels[a+7]-texels[a+3])*fu, upper=texels[b+3]+(texels[b+7]-texels[b+3])*fu;
           const intensity=(lower+(upper-lower)*fv)/255;
           // A vertex varying: linear on each of the quad's two triangles, (x,y)(x+1,y)(x+1,y+1) and (x+1,y+1)(x,y+1)(x,y) (Loaders/Ground.js:471-544).
           const weight=s>=t ? w00+(w10-w00)*s+(w11-w10)*t : w00+(w11-w01)*s+(w01-w00)*t;
           for (let c=0;c<3;c++) {
             const near=colors[c00+c]+(colors[c10+c]-colors[c00+c])*s, far=colors[c01+c]+(colors[c11+c]-colors[c01+c])*s;
-            out[at+c]=(near+(far-near)*t)*(unit(weight*diffuse[c]+ambient[c])*env[c])*intensity;
+            const lit=(near+(far-near)*t)*(unit(weight*diffuse[c]+ambient[c])*env[c])*intensity;
             const low=texels[a+c]+(texels[a+4+c]-texels[a+c])*fu, high=texels[b+c]+(texels[b+4+c]-texels[b+c])*fu;
-            // posterize(), Ground.fs:28-33: floor(c x 255 / 16) x 16 of the filtered sample.
-            out[at+side*4+c]=Math.floor((low+(high-low)*fv)/16)*16;
+            // texture x light (a transparent texel is the light alone, as the light used to be multiplied onto nothing), plus posterize(),
+            // Ground.fs:28-33: floor(c x 255 / 16) x 16 of the filtered sample; the sum saturates as the blend did.
+            out[at+c]=lit*(1-ta+ta*picture[tex+c]/255)+Math.floor((low+(high-low)*fv)/16)*16;
           }
-          if (!solid) {
-            const near=colors[c00+3]+(colors[c10+3]-colors[c00+3])*s, far=colors[c01+3]+(colors[c11+3]-colors[c01+3])*s;
-            out[at+side*8+3]=255-(near+(far-near)*t);
-          }
+          // Ground.fs:41 multiplies the alpha too and the ground is blended (Renderer.js:182-183): what the tile colour's alpha removes shows what is under it.
+          let alpha=255;
+          if (!solid) { const near=colors[c00+3]+(colors[c10+3]-colors[c00+3])*s, far=colors[c01+3]+(colors[c11+3]-colors[c01+3])*s; alpha=near+(far-near)*t; }
+          // Ground.fs:37-38 discards a texel under 0.1 alpha, light and all: a texture with holes keeps them.
+          out[at+3]=holes?alpha*ta:alpha;
         }
       }
-      shadeCtx.putImageData(shadeData,0,0,0,0,solid?side*2:side*3,side);
-      cacheCtx.resetTransform();
-      cacheCtx.globalCompositeOperation='multiply';cacheCtx.drawImage(shade,0,0,side,side,left,top,side,side);
-      cacheCtx.globalCompositeOperation='lighter';cacheCtx.drawImage(shade,side,0,side,side,left,top,side,side);
-      // Ground.fs:41 multiplies the alpha too and the ground is blended (Renderer.js:182-183): what the tile colour's alpha removes shows what is under it.
-      if (!solid) { cacheCtx.globalCompositeOperation='destination-out';cacheCtx.drawImage(shade,side*2,0,side,side,left,top,side,side); }
-      cacheCtx.globalCompositeOperation='source-over';
+      cacheCtx.putImageData(tileData,left,top);
     }
-    // Paint unpainted cells of one GND range up to the budget; returns what is left of it.
+        // Paint unpainted cells of one GND range up to the budget; returns what is left of it.
     function paintRange(x0,y0,x1,y1,budget) {
       const side=cacheScale*2, n=LIMITS.rasterTiles;
       for (let gy=Math.max(0,y0);gy<Math.min(data.height,y1);gy++) for (let gx=Math.max(0,x0);gx<Math.min(data.width,x1);gx++) {
@@ -285,15 +290,9 @@
         if (painted[slot] || id<0) continue;
         if (budget<=0) return 0;
         const tile=data.tiles[id];
-        paint(cacheCtx,tile,(gx-cx)*side,(cy+n-1-gy)*side,side);
-        if (data.lit) {
-          shadeTile(gx,gy,(gx-cx)*side,(cy+n-1-gy)*side,side);
-          // Ground.fs:37-38 discards a texel under 0.1 alpha, light and all: a texture with holes takes the light back off them, in this tile only.
-          if (data.textures[tile[0]].alpha) {
-            cacheCtx.save();cacheCtx.beginPath();cacheCtx.rect((gx-cx)*side,(cy+n-1-gy)*side,side,side);cacheCtx.clip();
-            cacheCtx.globalCompositeOperation='destination-in';paint(cacheCtx,tile,(gx-cx)*side,(cy+n-1-gy)*side,side);cacheCtx.restore();
-          }
-        }
+        // A lit tile is computed whole (shadeTile); a pack made before the light draws its texture as it did.
+        if (data.lit) shadeTile(gx,gy,tile,(gx-cx)*side,(cy+n-1-gy)*side,side);
+        else paint(cacheCtx,tile,(gx-cx)*side,(cy+n-1-gy)*side,side);
         painted[slot]=1;budget--;
         if (gx>=wx0 && gx<wx1 && gy>=wy0 && gy<wy1) missing--; else ahead--;
       }
