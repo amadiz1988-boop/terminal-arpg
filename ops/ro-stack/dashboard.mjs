@@ -623,13 +623,17 @@ async function playerWorldMapAvailability(account) {
     return { maps: [], towns: [], worldMap: playerWorldMapProjection.worldMap,
       destinationList: playerWorldMapProjection.destinationList,
       player: null, cooldownSeconds: 60 };
-  const [character, live] = await Promise.all([
-    sql(`SELECT c.base_level,c.zeny,COALESCE(r.value,0),c.save_map,c.save_x,c.save_y FROM \`char\` c LEFT JOIN char_reg_num r ON r.char_id=c.char_id AND r.\`key\`='world_teleport_available_at' AND r.\`index\`=0 WHERE c.char_id=${charId} AND c.account_id=${Number(account.accountId)} LIMIT 1;`),
+  const [cooldown, live] = await Promise.all([
+    sql(`SELECT COALESCE(r.value,0) FROM \`char\` c LEFT JOIN char_reg_num r ON r.char_id=c.char_id AND r.\`key\`='world_teleport_available_at' AND r.\`index\`=0 WHERE c.char_id=${charId} AND c.account_id=${Number(account.accountId)} LIMIT 1;`),
     readPersistentAgentLiveStatusView(charId),
   ]);
-  const [levelText, zenyText, availableText, savedMap, savedX, savedY] = String(character ?? '').split('\t');
-  const baseLevel = Number(levelText);
-  const zeny = live?.fresh ? Number(live.zeny) : Number(zenyText);
+  // G8L-211 單一真相：等級、Zeny、儲存據點只讀 Native 推送（f.lv／f.zeny／authoritativeSavePoint），沒有就未知／未設定，不回退 DB。
+  // 缺口：冷卻（world_teleport_available_at）Native 沒推，上面的 SQL 只讀這一欄的 char_reg_num。
+  const pushed = pushReadModel.snapshot(account);
+  const nativeInt = value => Number.isSafeInteger(value) ? value : null;
+  const baseLevel = nativeInt(pushed?.baseLevel), zeny = nativeInt(pushed?.zeny);
+  const { map: savedMap, x: savedX, y: savedY } = pushReadModel.savePoint(charId) ?? {};
+  const availableText = String(cooldown ?? '').split('	')[0];
   const currentMap = live?.fresh ? String(live.map ?? '') : null;
   const availableAt = Number(availableText) || 0;
   const nowSeconds = Math.floor(Date.now() / 1000);
@@ -648,7 +652,7 @@ async function playerWorldMapAvailability(account) {
       minLevel: row.minLevel,
       ...(row.kind === 'town' ? { savedPoint: row.map === 'g8l_hub' ? { x: 19, y: 16 } : null,
         saveAvailable: row.map === 'g8l_hub' } : {}) };
-    if (!currentMap || !Number.isSafeInteger(baseLevel) || !Number.isSafeInteger(zeny))
+    if (!currentMap || baseLevel === null || zeny === null)
       return { ...playerRow, buttonState: 'PLAYER_STATE_UNAVAILABLE', cost: null };
     const decision = worldMapTeleportDecision({ kind: row.kind,
       currentMap, targetMap: row.map, baseLevel, minLevel: row.minLevel,
@@ -9492,8 +9496,8 @@ async function handleDashboardRequest(request, response) {
               hairColor: account.hairColor,
               ...(derived.look ? {look: derived.look} : {}),
               targetJob: account.targetJob,
-              baseLevel: Number(derived.baseLevel ?? session.projection.liveBase),
-              jobLevel: Number(derived.jobLevel ?? session.projection.liveJob),
+              baseLevel: optionalNumber(derived.baseLevel),
+              jobLevel: optionalNumber(derived.jobLevel),
               baseExp: Number(derived.baseExp ?? 0),
               jobExp: Number(derived.jobExp ?? 0),
               zeny: Number(derived.zeny ?? 0),
@@ -9522,7 +9526,7 @@ async function handleDashboardRequest(request, response) {
             partial: true,
             account: { username: account.username },
             running: nativeFarmRunning(nativeFarm, session.running),
-            startedAt: nativeFarmStartedAt(nativeFarm, session.startedAt),
+            startedAt: nativeFarmStartedAt(nativeFarm, null),
             endedAt: nativeFarmEndedAt(nativeFarm),
             character,
             ...(Array.isArray(rawDerived.inventory) ? {
@@ -9571,8 +9575,6 @@ async function handleDashboardRequest(request, response) {
         }),
         statState = statDomainState(account.characterId, derived),
         parsed = logProjectionSummary(session.projection),
-        liveBase = session.projection.liveBase,
-        liveJob = session.projection.liveJob,
         mergedInventory = mergeLiveInventory(
           [],
           derived,
@@ -9589,8 +9591,8 @@ async function handleDashboardRequest(request, response) {
               hairColor: account.hairColor,
               ...(derived.look ? {look: derived.look} : {}),
               targetJob: account.targetJob,
-              baseLevel: Number(derived.baseLevel ?? liveBase),
-              jobLevel: Number(derived.jobLevel ?? liveJob),
+              baseLevel: optionalNumber(derived.baseLevel),
+              jobLevel: optionalNumber(derived.jobLevel),
               baseExp: Number(derived.baseExp ?? 0),
               jobExp: Number(derived.jobExp ?? 0),
               zeny: Number(derived.zeny ?? 0),
@@ -9621,7 +9623,7 @@ async function handleDashboardRequest(request, response) {
       return json(response, 200, {
         account: { username: account.username },
         running: nativeFarmRunning(nativeFarm, session.running),
-        startedAt: nativeFarmStartedAt(nativeFarm, session.startedAt),
+        startedAt: nativeFarmStartedAt(nativeFarm, derived?.serverAgentReadModel === true ? null : session.startedAt),
         endedAt: nativeFarmEndedAt(nativeFarm),
         character,
         liveStatus: liveApplied.liveStatus,
