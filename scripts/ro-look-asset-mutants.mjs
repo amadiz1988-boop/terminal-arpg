@@ -65,6 +65,26 @@ export const mutants = [
   ['unknown kind accepted', '!LOOK_KINDS.includes(kind)', 'false'],
   ['equipment index first-wins -> last-wins', 'if (id !== null && !equipment.has(id)) equipment.set(id, entry);', 'if (id !== null) equipment.set(id, entry);'],
   ['missing diagnostic dropped', "found: false, diagnosticCode: 'MISSING_RO_ASSET' });", 'found: false, diagnosticCode: null });'],
+  // G8L-211 A3 client view index (headgear/robe views from the client's accname / spriterobename)
+  ['view index source ignored', 'for (const index of source.lookViews ?? []) {', 'for (const index of []) {'],
+  ['view index drops robe group', "for (const group of ['head', 'robe']) {", "for (const group of ['head']) {"],
+  ['view index drops head group', "for (const group of ['head', 'robe']) {", "for (const group of ['robe']) {"],
+  ['kr-only views ignored', "for (const v of index[group]?.krOnly ?? []) clientViews.set(`${group}:${v}`, 'kr');", "for (const v of []) clientViews.set(`${group}:${v}`, 'kr');"],
+  ['tw views ignored', "for (const v of index[group]?.tw ?? []) clientViews.set(`${group}:${v}`, 'tw');", "for (const v of []) clientViews.set(`${group}:${v}`, 'tw');"],
+  ['tw views labelled kr', "for (const v of index[group]?.tw ?? []) clientViews.set(`${group}:${v}`, 'tw');", "for (const v of index[group]?.tw ?? []) clientViews.set(`${group}:${v}`, 'kr');"],
+  ['kr-only views labelled tw', "for (const v of index[group]?.krOnly ?? []) clientViews.set(`${group}:${v}`, 'kr');", "for (const v of index[group]?.krOnly ?? []) clientViews.set(`${group}:${v}`, 'tw');"],
+  ['kr list written after tw (kr wins ties)', "for (const v of index[group]?.tw ?? []) clientViews.set(`${group}:${v}`, 'tw');", "for (const v of index[group]?.tw ?? []) clientViews.has(`${group}:${v}`) || clientViews.set(`${group}:${v}`, 'tw');"],
+  ['index group prefix lost (tw)', "for (const v of index[group]?.tw ?? []) clientViews.set(`${group}:${v}`, 'tw');", "for (const v of index[group]?.tw ?? []) clientViews.set(`x:${v}`, 'tw');"],
+  ['index group prefix lost (kr)', "for (const v of index[group]?.krOnly ?? []) clientViews.set(`${group}:${v}`, 'kr');", "for (const v of index[group]?.krOnly ?? []) clientViews.set(`x:${v}`, 'kr');"],
+  ['robe reads the head table', "robe: 'robe' });", "robe: 'head' });"],
+  ['headMid reads the robe table', "headMid: 'head', headBottom", "headMid: 'robe', headBottom"],
+  ['headBottom reads the robe table', "headBottom: 'head', robe", "headBottom: 'robe', robe"],
+  ['headTop reads the robe table', "headTop: 'head', headMid", "headTop: 'robe', headMid"],
+  ['client index fallback dropped', 'return clientView ? result(kind, value, { ...base, clientView }) : miss(result(kind, value, base));', 'return miss(result(kind, value, base));'],
+  ['client index always found', 'return clientView ? result(kind, value, { ...base, clientView }) : miss(result(kind, value, base));', 'return result(kind, value, { ...base, clientView });'],
+  ['client view origin dropped', 'result(kind, value, { ...base, clientView })', 'result(kind, value, { ...base })'],
+  ['client index before catalog', 'if (entry) return result(kind, value, base);', 'if (entry && !clientViews.has(`${CLIENT_VIEW_GROUP[kind]}:${value}`)) return result(kind, value, base);'],
+  ['catalog hit ignored when index exists', 'if (entry) return result(kind, value, base);', 'if (entry && !clientViews.size) return result(kind, value, base);'],
 ];
 
 function run([name, from, to]) {
