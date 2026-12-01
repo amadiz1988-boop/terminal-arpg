@@ -651,6 +651,7 @@
         "odin-fx-engine.mjs#command#New": 3,
         "odin-fx-engine.mjs#command#ObjectLiteral": 1,
         "odin-fx-engine.mjs#num#Closure": 1,
+        "odin-ground.js#build#New": 2,
         "odin-ground.js#build#ObjectLiteral": 1,
         "odin-ground.js#project#Closure": 1,
         "odin-ground.js#project#ObjectLiteral": 1,
@@ -668,7 +669,7 @@
         "odin-sight-view.mjs#watchUnit#ArrayLiteral": 1,
         "odin-sight-view.mjs#watchUnit#ObjectLiteral": 1
       },
-      "bytes": 8720
+      "bytes": 8816
     },
     "S-S.frame": {
       "counts": {
@@ -1111,7 +1112,8 @@
         "odin-sight-view.mjs#watchUnit#ObjectLiteral": 1,
         "odin-eye-damage.js#projectAt#ObjectLiteral": 2,
         "odin-eye-text.js#startPass#Call:createRange": 1,
-        "odin-eye-text.js#startPass#Call:createTreeWalker": 1
+        "odin-eye-text.js#startPass#Call:createTreeWalker": 1,
+        "odin-ground.js#build#New": 2
       },
       "bytes": 13984
     },
@@ -1635,6 +1637,20 @@
       "to": 1,
       "reason": "B4 120: grab's createRange/createTreeWalker moved into startPass (same one call per pass, once per 100 ms, not per frame), PR #683",
       "date": "2026-11-29"
+    },
+    {
+      "key": "S-L:bytes",
+      "from": 8720,
+      "to": 8816,
+      "reason": "odin-ground build reallocates its painted flags only when the raster size changes (half/full toggle), never per frame; #703 full-open LOG coverage",
+      "date": "2026-12-01"
+    },
+    {
+      "key": "S-L:odin-ground.js#build#New",
+      "from": 0,
+      "to": 2,
+      "reason": "odin-ground build reallocates its painted flags only when the raster size changes (half/full toggle), never per frame; #703 full-open LOG coverage",
+      "date": "2026-12-01"
     }
   ]
 }

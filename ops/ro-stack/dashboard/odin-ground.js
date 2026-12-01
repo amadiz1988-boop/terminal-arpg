@@ -47,8 +47,10 @@
     let index = null, map = null, status = 'closed', controller = null, pending = null;
     let data = null, textures = [], cache = null, cacheCtx = null, cacheScale = 0, origin = null;
     let cx = 0, cy = 0, wx0 = 0, wy0 = 0, wx1 = 0, wy1 = 0, missing = 0, ahead = 0;
-    let painted = new Uint8Array(LIMITS.rasterTiles**2), scrolled = new Uint8Array(LIMITS.rasterTiles**2);
-    let lastX = 0, lastY = 0, lastScale = 0;
+    // The window's GAT radius and the raster's side in GND (window plus the ring): LIMITS by default; a caller whose view is bigger asks for more (draw's view.reach).
+    let radius = LIMITS.radius, rasterN = LIMITS.rasterTiles;
+    let painted = new Uint8Array(rasterN**2), scrolled = new Uint8Array(rasterN**2);
+    let lastX = 0, lastY = 0, lastScale = 0, lastReach = 0;
     const shift = {x:0,y:0}; // draw's one projected corner, rewritten each frame
     let dataBytes = 0, textureBytes = 0, cacheTiles = 0, builds = 0, draws = 0;
     let previousX = NaN, previousY = NaN, ringBudget = LIMITS.tilesPerFrame;
@@ -218,7 +220,7 @@
           data=value; textures=loaded.splice(0); dataBytes=raw.byteLength; textureBytes=rgba;
           status='ready';
           // Like roBrowser's load-time mesh: the first window is ready before the first frame needs it.
-          build(lastX,lastY,lastScale,Infinity);
+          build(lastX,lastY,lastScale,lastReach,Infinity);
         } catch {
           if (current()) { release(); status='failed'; }
         } finally { for (const texture of loaded) texture.close?.(); }
@@ -284,7 +286,7 @@
     }
         // Paint unpainted cells of one GND range up to the budget; returns what is left of it.
     function paintRange(x0,y0,x1,y1,budget) {
-      const side=cacheScale*2, n=LIMITS.rasterTiles;
+      const side=cacheScale*2, n=rasterN;
       for (let gy=Math.max(0,y0);gy<Math.min(data.height,y1);gy++) for (let gx=Math.max(0,x0);gx<Math.min(data.width,x1);gx++) {
         const slot=gx-cx+(gy-cy)*n, id=data.surfaces[gy*data.width+gx];
         if (painted[slot] || id<0) continue;
@@ -301,12 +303,12 @@
     // Window cells first so a backlog ends soonest; the look-ahead ring takes only what a finite budget leaves.
     function fill(budget) {
       const left=missing>0?paintRange(wx0,wy0,wx1,wy1,budget):budget;
-      if (left>0 && left<Infinity) paintRange(cx,cy,cx+LIMITS.rasterTiles,cy+LIMITS.rasterTiles,Math.min(left,ringBudget));
+      if (left>0 && left<Infinity) paintRange(cx,cy,cx+rasterN,cy+rasterN,Math.min(left,ringBudget));
       cacheCtx.setTransform(1,0,0,1,0,0);
     }
     // Scroll the kept pixels and their painted flags onto the new raster; nothing here depends on the clamped window.
     function scroll(nx,ny,side) {
-      const g=cacheCtx, n=LIMITS.rasterTiles, ox0=Math.max(nx,cx), oy0=Math.max(ny,cy), ox1=Math.min(nx,cx)+n, oy1=Math.min(ny,cy)+n;
+      const g=cacheCtx, n=rasterN, ox0=Math.max(nx,cx), oy0=Math.max(ny,cy), ox1=Math.min(nx,cx)+n, oy1=Math.min(ny,cy)+n;
       scrolled.fill(0);
       if (ox1>ox0 && oy1>oy0) {
         g.globalCompositeOperation='copy';
@@ -319,16 +321,20 @@
     // One fixed canvas per session: the 8x8 window plus one ring painted ahead, so walking one GND finds the window done.
     // Every frame paints at most tilesPerFrame cells; the eye keeps the minimap until the whole window is done, never half a raster.
     // Only load, a pxPerCell change and a restored context paint the window at once (budget Infinity): nothing valid exists to show.
-    function build(x,y,scale,budget=LIMITS.tilesPerFrame) {
+    // reach: the GAT cells the caller shows around the player (0: the default window). Capped so the raster stays within cacheSide.
+    function build(x,y,scale,reach=0,budget=LIMITS.tilesPerFrame) {
       let crossed=false;
+      const r=Math.max(LIMITS.radius,Math.min(Math.ceil(reach)||0,Math.floor(LIMITS.cacheSide/(scale*2))-3)), n=r+3;
+      radius=r;
       const slow=Math.abs(x-previousX)<=.125 && Math.abs(y-previousY)<=.125;
       previousX=x;previousY=y;
-      const ux=Math.floor((x-LIMITS.radius)/2), uy=Math.floor((y-LIMITS.radius)/2), x0=Math.max(0,ux), y0=Math.max(0,uy);
-      const x1=Math.min(data.width,Math.floor((x+LIMITS.radius)/2)+1), y1=Math.min(data.height,Math.floor((y+LIMITS.radius)/2)+1);
+      const ux=Math.floor((x-radius)/2), uy=Math.floor((y-radius)/2), x0=Math.max(0,ux), y0=Math.max(0,uy);
+      const x1=Math.min(data.width,Math.floor((x+radius)/2)+1), y1=Math.min(data.height,Math.floor((y+radius)/2)+1);
       if (x1<=x0 || y1<=y0) return false;
-      if (ux-1!==cx || uy-1!==cy || scale!==cacheScale) {
-        const side=scale*2, full=LIMITS.rasterTiles*side;
-        if (scale!==cacheScale) {
+      if (ux-1!==cx || uy-1!==cy || scale!==cacheScale || n!==rasterN) {
+        const side=scale*2, full=n*side;
+        if (scale!==cacheScale || n!==rasterN) {
+          if (n!==rasterN) { rasterN=n;painted=new Uint8Array(n*n);scrolled=new Uint8Array(n*n); } // a new raster size: repainted whole below, like a new scale
           if (cache) cache.width=cache.height=full;
           else {
             cache=makeCanvas(full,full);
@@ -344,8 +350,8 @@
         scroll(ux-1,uy-1,side);
         cx=ux-1;cy=uy-1;wx0=x0;wy0=y0;wx1=x1;wy1=y1;origin={x:x0*2,y:y1*2};builds++;crossed=true;
         cacheTiles=missing=ahead=0;
-        for (let gy=Math.max(0,cy);gy<Math.min(data.height,cy+LIMITS.rasterTiles);gy++) for (let gx=Math.max(0,cx);gx<Math.min(data.width,cx+LIMITS.rasterTiles);gx++) if (data.surfaces[gy*data.width+gx]>=0) {
-          const todo=painted[gx-cx+(gy-cy)*LIMITS.rasterTiles]?0:1;
+        for (let gy=Math.max(0,cy);gy<Math.min(data.height,cy+rasterN);gy++) for (let gx=Math.max(0,cx);gx<Math.min(data.width,cx+rasterN);gx++) if (data.surfaces[gy*data.width+gx]>=0) {
+          const todo=painted[gx-cx+(gy-cy)*rasterN]?0:1;
           if (gx>=x0 && gx<x1 && gy>=y0 && gy<y1) { cacheTiles++;missing+=todo; } else ahead+=todo;
         }
       }
@@ -356,16 +362,16 @@
     function draw(ctx, view) {
       const x=Number(view.x),y=Number(view.y),scale=view.pxPerCell??35;
       if (!Number.isFinite(x) || !Number.isFinite(y) || !(scale>0 && scale<=35 && Number.isInteger(scale*2)) || !view.map) return false;
-      lastX=x;lastY=y;lastScale=scale;
+      lastX=x;lastY=y;lastScale=scale;lastReach=Number(view.reach)||0;
       select(view.map);
       if (retired.length) drainRetired();
       if (status!=='ready') return false;
       try {
-        if (!build(x,y,scale)) return false;
+        if (!build(x,y,scale,lastReach)) return false;
         const at=projectInto(shift,origin.x-x,origin.y-y,scale);
         ctx.save();ctx.translate(at.x,at.y);ctx.scale(1,Y_SCALE);
         const side=scale*2, w=(wx1-wx0)*side, h=(wy1-wy0)*side;
-        ctx.drawImage(cache,(wx0-cx)*side,(cy+LIMITS.rasterTiles-wy1)*side,w,h,0,0,w,h);ctx.restore();draws++;
+        ctx.drawImage(cache,(wx0-cx)*side,(cy+rasterN-wy1)*side,w,h,0,0,w,h);ctx.restore();draws++;
         return true;
       } catch { release();status='failed';return false; }
     }
