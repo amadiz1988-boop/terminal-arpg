@@ -47,11 +47,11 @@
       cancel() { waitingStream = null; },
     };
   }
-  // LOG title: — until a real position arrives; never "null (0, 0)".
+  // LOG title: — until a real position arrives; never "null (0, 0)". mapNames: a name table or the page's name lookup (app.js mapDisplayName); the code when it has none.
   function logPositionLabel(live, mapFieldError = '', mapNames = {}) {
     const map = live?.map;
     if (map === undefined || map === null || map === '') return '—';
-    const name = mapNames[map] ?? map;
+    const name = (typeof mapNames === 'function' ? mapNames(map) : mapNames[map]) ?? map;
     if (mapFieldError) return `${name} · ${mapFieldError}`;
     const known = (value) => value !== null && value !== undefined && value !== '' && Number.isFinite(Number(value));
     // A map without coordinates is no position yet: keep the dash until x/y arrive.

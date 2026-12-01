@@ -268,7 +268,7 @@
 
     // 主角視角：主角＝世界原點，放大 2 倍放在谷底平台重心；地面＝原版小地圖以主角為中心裁切（同 roBrowser MiniMap 縮放模式）。
     // One object each for what a frame hands on (Legacy's _matrix/_vector, EntityRender.js:147-151): ground's view, the player's cell, a layer's anchor.
-    const groundView = { map: undefined, x: undefined, y: undefined, pxPerCell: 0 }, selfAt = { x: 0, y: 0 }, anchorAt = { x: 0, y: 0 };
+    const groundView = { map: undefined, x: undefined, y: undefined, pxPerCell: 0, reach: 0 }, selfAt = { x: 0, y: 0 }, anchorAt = { x: 0, y: 0 };
     function positionInto(key, out) { // a source with positionInto writes the caller's object; one with only position still answers (old shape, a new object)
       try {
         if (typeof source.positionInto === 'function') return source.positionInto(key, out) === true;
@@ -277,7 +277,9 @@
         out.x = p.x; out.y = p.y; return true;
       } catch { return false; }
     }
-    function drawGround(ctx, live, self) { groundView.map = live?.map; groundView.x = self?.x; groundView.y = self?.y; groundView.pxPerCell = 35 / ZM; return ground.draw(ctx, groundView); }
+    // 全開時地面視窗要蓋到 LOG 邊（Legacy 每幀畫整張 GND，Renderer/Map/Ground.js 無裁切）：主角在中心、腳下格再往下 FEET，每格橫 35px、縱 35×Y_SCALE px；+2 格補格心、GND 對齊與真機 12/01 多出的約 1.4 格。
+    const fullReach = () => { const f = st.field, y = root.roOdinGround?.Y_SCALE ?? 0.766044443; return Math.max(f.W / 2 / 35, (f.H / 2 + FEET * ZM) / (35 * y)) + 2; };
+    function drawGround(ctx, live, self, reach) { groundView.map = live?.map; groundView.x = self?.x; groundView.y = self?.y; groundView.pxPerCell = 35 / ZM; groundView.reach = reach; return ground.draw(ctx, groundView); }
     function battleView(ctx, t, th) {
       const live = safe(source.live), observed = safe(source.observed) !== false;
       const v = st.view, halfW = (v.maxX - v.minX) / ZM / 2 + 40, halfH = (v.maxY - v.minY) / ZM / 2 + 60;
@@ -288,7 +290,7 @@
       ctx.fillStyle = '#1d2a1e';
       ctx.fillRect(-ext, -ext, ext * 2, ext * 2);
       ctx.save(); ctx.translate(0, FEET); // 主角腳下那一格＝地面中心；身體中心落在谷底平台重心
-      const groundDrawn = st.opened && ground && drawGround(ctx, live, self);
+      const groundDrawn = st.opened && ground && drawGround(ctx, live, self, fullK(t) > 0 ? fullReach() : 0);
       if (groundDrawn) { /* 原廠地面已畫；失敗或在途仍沿用下方既有小地圖。 */ }
       else if (img && map?.width && map?.height && Number.isFinite(Number(self?.x))) {
         const iw = Number(img.naturalWidth || img.width), ih = Number(img.naturalHeight || img.height);

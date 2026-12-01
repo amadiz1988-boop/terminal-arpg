@@ -98,7 +98,7 @@ test('legacy start/end and item-list rendering remain unchanged without Native c
   assert.equal($('#itemKinds').textContent, 2);
   assert.equal($('#lootTotal').textContent, '12 件');
   assert.equal($('#lootSummary').children[0].children[0].textContent, '蘋果');
-  assert.equal(context.duration(null, null), '00:00:00');
+  assert.equal(context.duration(null, null), '—'); // G8L-211 R2（12/01）：第一個 farm 幀之前顯示「—」，不是 00:00:00
 });
 
 test('farm fields independently update only their registered screen cells and share the read-model projection', () => {

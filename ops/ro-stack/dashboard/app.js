@@ -1574,7 +1574,7 @@ function stateDomainIsFresh(previousRevisions, incomingRevisions, domain) {
 // G8L-211 hotfix: the push merge guard and the LOG title label live in state-delta.js (tested there).
 function pushedValueOmitted(...args) { return globalThis.StateDelta?.pushedValueOmitted(...args) ?? false; }
 function withoutOmittedFields(previous, incoming) { return globalThis.StateDelta?.withoutOmittedFields(previous, incoming) ?? incoming; }
-function logPositionLabel(live, mapFieldError = '') { return globalThis.StateDelta?.logPositionLabel(live, mapFieldError, mapNames) ?? '—'; }
+function logPositionLabel(live, mapFieldError = '') { return globalThis.StateDelta?.logPositionLabel(live, mapFieldError, mapDisplayName) ?? '—'; } // 與「目標」同一套地圖名
 function mergeProjectedDerived(previous, incoming, source = 'delta') {
   if (!incoming) return previous ?? null;
   if (!previous) return incoming;
@@ -3298,9 +3298,9 @@ function setupRankings() {
   };
   requestAnimationFrame(animate);
 }
-// Native uptime is authoritative; only legacy sessions use start/end wall time.
+// Native uptime is authoritative; only legacy sessions use start/end wall time. Neither yet (no farm frame since entering): a dash, not 00:00:00.
 const duration = (s, end, upMs) => {
-  if (!s && !Number.isFinite(upMs)) return '00:00:00';
+  if (!s && !Number.isFinite(upMs)) return '—';
   const n = Math.max(0, Math.floor((Number.isFinite(upMs) ? upMs : (end || Date.now()) - s) / 1000));
   return [Math.floor(n / 3600), Math.floor((n % 3600) / 60), n % 60]
     .map((v) => String(v).padStart(2, '0'))
@@ -4738,10 +4738,10 @@ function updateMinimapTargets(live, options = {}) {
   $('#mapPosition').textContent = (live.map === undefined || live.map === null || live.map === '')
     ? '—'
     : mapFieldError
-    ? `${mapNames[live.map] ?? live.map} · ${mapFieldError}`
+    ? `${mapDisplayName(live.map)} · ${mapFieldError}`
     : compactMinimapViewport()
-      ? `${mapNames[live.map] ?? live.map} (${live.playerX}, ${live.playerY})`
-      : `${mapNames[live.map] ?? live.map} (${live.playerX}, ${live.playerY}) · 視野怪物 ${retainStale ? (minimapLive?.monsters?.length ?? monsters.length) : monsters.length}${retainStale ? ' · 狀態更新延遲' : ''}`;
+      ? `${mapDisplayName(live.map)} (${live.playerX}, ${live.playerY})`
+      : `${mapDisplayName(live.map)} (${live.playerX}, ${live.playerY}) · 視野怪物 ${retainStale ? (minimapLive?.monsters?.length ?? monsters.length) : monsters.length}${retainStale ? ' · 狀態更新延遲' : ''}`;
   $('#logMapPosition').textContent = logPositionLabel(live, mapFieldError);
   startMinimapFreshnessClock();
   renderMinimapFreshness();
@@ -5603,7 +5603,7 @@ function setCharacterHeader(c, derived) {
   $('#weight').textContent = finiteNumber(derived?.weight) && finiteNumber(derived?.maxWeight)
     ? `${Number(derived.weight)} / ${Number(derived.maxWeight)}` : '—';
   $('#zeny').textContent = zeny === null ? '—' : zeny.toLocaleString();
-  $('#location').textContent = `${mapNames[map] ?? map ?? '—'} (${x ?? '—'}, ${y ?? '—'})`;
+  $('#location').textContent = `${mapDisplayName(map) ?? '—'} (${x ?? '—'}, ${y ?? '—'})`;
   globalThis.TopBar?.render({ name: c.name, baseLevel, jobLevel, hp, maxHp, sp, maxSp, zeny, baseExp, baseExpMax, jobExp, jobExpMax, gachaTokens: derived?.gachaTokens, baseMaxed: derived?.baseLevelMaxed === true, jobMaxed: derived?.jobLevelMaxed === true });
 }
 function expProgressText(current, required, maxed = false) {
@@ -6238,7 +6238,7 @@ function renderJobChange(character, live) {
   if (route) {
     $('#jobRouteStatus').textContent = route.arrived
       ? `已抵達${routeJob?.destination ?? route.map}，可向學院結業導師完成${routeJob?.name ?? ''}一轉。`
-      : `前往${routeJob?.destination ?? route.map}：${routeJob?.transport ?? '步行'}，目前 ${mapNames[live.map] ?? live.map} (${live.playerX}, ${live.playerY})。`;
+      : `前往${routeJob?.destination ?? route.map}：${routeJob?.transport ?? '步行'}，目前 ${mapDisplayName(live.map)} (${live.playerX}, ${live.playerY})。`;
     $('#jobTalk').disabled = !route.arrived || Boolean(dialog?.active);
     $('#jobTalk').dataset.job = route.job;
   }
