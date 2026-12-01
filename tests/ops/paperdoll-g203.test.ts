@@ -45,7 +45,9 @@ describe('G8L-203 paper doll job body', () => {
 
   it('every manifest body is reachable from a job id', () => {
     const reachable = new Set<unknown>();
-    for (const classId of [0, ...Array.from({ length: 26 }, (_, i) => i), 4046])
+    // G8L-211 job-appearance-3rd: rAthena e_job rebirth 4001-4022, 4047/4049 and third 4054-4087 joined the body table.
+    for (const classId of [0, ...Array.from({ length: 26 }, (_, i) => i), ...Array.from({ length: 22 }, (_, i) => 4001 + i),
+      4046, 4047, 4049, ...Array.from({ length: 34 }, (_, i) => 4054 + i)])
       for (const sex of ['M', 'F']) reachable.add(bodyFor(classId, sex));
     for (const body of Object.values(manifest.body)) expect(reachable.has(body)).toBe(true);
   });

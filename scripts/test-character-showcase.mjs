@@ -34,11 +34,21 @@ const showcaseJobs = [
   'supernovice',
   'gunslinger',
   'ninja',
+  // G8L-211 job-appearance-3rd: every job-table key (roBrowser JobNameTable sprite), rebirth and third classes included.
+  'priest', 'wizard', 'blacksmith', 'hunter', 'assassin', 'crusader', 'monk', 'sage', 'rogue', 'alchemist',
+  'lordknight', 'highpriest', 'highwizard', 'whitesmith', 'sniper', 'assassincross', 'paladin', 'champion',
+  'professor', 'stalker', 'creator', 'stargladiator', 'soullinker', 'runeknight', 'warlock', 'ranger',
+  'archbishop', 'mechanic', 'guillotinecross', 'royalguard', 'sorcerer', 'sura', 'genetic', 'shadowchaser',
 ];
-assert.deepEqual(
-  Object.keys(manifest.body).sort(),
-  showcaseJobs.flatMap((job) => [`${job}-female`, `${job}-male`]).sort(),
-);
+// The RO client ships these bodies for one sex only.
+const maleOnlyJobs = ['bard', 'clown', 'minstrel'];
+const femaleOnlyJobs = ['dancer', 'gypsy', 'wanderer'];
+const showcaseBodyKeys = [
+  ...showcaseJobs.flatMap((job) => [`${job}-female`, `${job}-male`]),
+  ...maleOnlyJobs.map((job) => `${job}-male`),
+  ...femaleOnlyJobs.map((job) => `${job}-female`),
+];
+assert.deepEqual(Object.keys(manifest.body).sort(), [...showcaseBodyKeys].sort());
 assert.equal(Object.keys(manifest.hair).length, 84);
 
 async function assertActionSet(actions, names) {
@@ -82,9 +92,10 @@ for (const collection of [manifest.body, manifest.hair]) {
     ]);
   }
 }
-for (const job of showcaseJobs) {
-  for (const sex of ['male', 'female']) {
-    const source = manifest.body[`${job}-${sex}`].stand.src;
+for (const bodyKey of showcaseBodyKeys) {
+  {
+    const [job, sex] = bodyKey.split('-');
+    const source = manifest.body[bodyKey].stand.src;
     const stats = await sharp(
       join(repo, 'public', source.split('?', 1)[0].replace(/^\//, '')),
     )
