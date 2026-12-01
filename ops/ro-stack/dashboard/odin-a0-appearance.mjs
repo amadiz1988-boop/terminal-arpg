@@ -1,4 +1,4 @@
-import { appearanceRootUrl, normalizeAppearanceLook } from './appearance-paperdoll.mjs';
+import { appearanceRootUrl, normalizeAppearanceLook, resolveJobKey } from './appearance-paperdoll.mjs';
 import { validateAppearanceRoot, parseJson } from './appearance-pack.mjs';
 import { rawShardRelsFor, resolveRawReference, validateRawDescriptors, validateRawShard, rawPath, RAW_DECODED_LIMITS } from './appearance-raw-schema.mjs';
 import { inspectRawSpr, inspectRawAct } from './appearance-raw-binary.mjs';
@@ -11,7 +11,7 @@ const digest=async bytes => [...new Uint8Array(await crypto.subtle.digest('SHA-2
 
 /** Raw identities use the same upstream tables as combat-act-profile, not a second weapon map. */
 export function odinRawParts(look,root,api){
-  const sex=look.sex===1?'male':'female',job=root.jobMap[look.job],parts=[];
+  const sex=look.sex===1?'male':'female',job=resolveJobKey(root,look.job),parts=[];
   if(!job || look.body!==0 || look.job===32767)throw Error('Odin appearance body unavailable');
   const value=kind => {
     const result=api.lookAsset(kind,look[kind]);
