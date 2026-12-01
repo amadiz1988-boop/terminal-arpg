@@ -61,7 +61,7 @@ export async function jobBodySources({ clientRoot, robrowserRoot, jobs }) {
 // sprite and sex, shared by every job key Legacy draws with it. A key whose client has no such sprite is left out (no weapon there in Legacy either).
 export async function weaponViewSources({ clientRoot, robrowserRoot, jobs, view }) {
   const load = async (path) => (await import(pathToFileURL(join(robrowserRoot, 'src', 'DB', ...path)).href)).default;
-  const weaponJobs = await load(['Jobs', 'WeaponJobTable.js']), weapons = await load(['Items', 'WeaponTable.js']);
+  const weaponJobs = await load(['Jobs', 'WeaponJobTable.js']), weapons = await load(['Items', 'WeaponTable.js']), trails = await load(['Items', 'WeaponTrailTable.js']);
   const euckr = new TextDecoder('euc-kr'), name = (raw) => euckr.decode(Buffer.from(raw, 'latin1'));
   if (typeof weapons[view] !== 'string') throw new Error(`roBrowser WeaponTable 沒有 view ${view}`);
   const index = clientBodyIndex(clientRoot, ['data', 'sprite', '인간족'].join(BS)), byKey = new Map(), out = new Map();
@@ -75,8 +75,11 @@ export async function weaponViewSources({ clientRoot, robrowserRoot, jobs, view 
     const base = [...['data', 'sprite', '인간족', sprite], `${sprite}_${suffix}${name(weapons[view])}`].join(BS);
     const act = index.get(`${base}.act`), spr = index.get(`${base}.spr`);
     if (!act || !spr) continue;
+    // R2: its swing trail, as DB.getWeaponTrail names it (DBManager.js:2542-2560: same folder, <that>_<sex><WeaponTrailTable[type]>), when the client has it.
+    const trailBase = typeof trails[view] === 'string' && trails[view] ? [...['data', 'sprite', '인간족', sprite], `${sprite}_${suffix}${name(trails[view])}`].join(BS) : null;
+    const trail = trailBase && index.get(`${trailBase}.act`) && index.get(`${trailBase}.spr`) ? { act: index.get(`${trailBase}.act`), spr: index.get(`${trailBase}.spr`) } : null;
     const entry = out.get(sprite) ?? { sexes: {}, keys: {} };
-    entry.sexes[sex] = { act, spr }; (entry.keys[sex] ??= []).push(key);
+    entry.sexes[sex] = { act, spr, trail }; (entry.keys[sex] ??= []).push(key);
     out.set(sprite, entry);
   }
   return out;

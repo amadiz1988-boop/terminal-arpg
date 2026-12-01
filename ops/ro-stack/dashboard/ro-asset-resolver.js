@@ -376,6 +376,8 @@
       head: headLayer('headTop','headTop'), headTop: headLayer('headTop','headTop'),
       headMid: headLayer('headMid','headMid'), headLow: headLayer('headBottom','headLow'),
       weapon: weaponLayer(query('weapon')),
+      // G8L-211 R2: the weapon view's swing trail (Legacy files.weapon_trail, DBManager.js:2542-2560 getWeaponTrail), its own main layer.
+      weaponTrail: manifest.equipment?.weaponTrailByView?.[query('weapon').spriteId]?.[bodyKey] ?? null,
       shield: leftWeapon ? weaponLayer(shield) : shield.spriteId ? manifest.equipment?.shield?.[shieldKeys[shield.spriteId]]?.[bodyKey] ?? null : null,
       garment: null, costume: null,
     };

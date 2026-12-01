@@ -8,11 +8,38 @@ import { readFileSync } from 'node:fs';
 const SUITE = 'scripts/test-g211-odin-hero-katar.mjs';
 const MUTANTS = [
   { id: 'eye.weapon.last', file: 'ops/ro-stack/dashboard/odin-eye.js', why: 'weapon in front after hair and headgear (EntityRender.js:457)', pattern: 'draws the weapon in front last',
-    edits: [["'body', 'hair', 'headLow', 'headMid', 'headTop', 'weapon']", "'body', 'weapon', 'hair', 'headLow', 'headMid', 'headTop']"]] },
+    edits: [["'body', 'hair', 'headLow', 'headMid', 'headTop', 'weapon', 'weaponTrail']", "'body', 'weapon', 'hair', 'headLow', 'headMid', 'headTop', 'weaponTrail']"]] },
   { id: 'build.weapon.anchors', file: 'scripts/build-ro-character-showcase.mjs', why: 'a main layer has no anchor', pattern: 'built katar sheet',
     edits: [['sheets[actionName] = { ...sheet, anchors: sheet.anchors.map((frames) => frames.map(() => null)) };', 'sheets[actionName] = sheet;']] },
   { id: 'build.weapon.body', file: 'scripts/build-ro-character-showcase.mjs', why: 'only a job key with a body', pattern: 'built katar sheet',
-    edits: [['for (const key of keys[sex]) if (current.body[`${key}-${sex}`]) fresh', 'for (const key of keys[sex]) fresh']] },
+    edits: [['for (const key of keys[sex]) if (current.body[`${key}-${sex}`]) {', 'for (const key of keys[sex]) {']] },
+  // R2 (12/01): the hero's ACT groups, its katar's ATTACK3 and trail, and the swing it is armed with.
+  { id: 'combat.showcase.attack3', file: 'ops/ro-stack/dashboard/odin-combat-view.mjs', why: 'ATTACK3 is group 88 (EntityAction.js:94-97)', pattern: 'READYFIGHT group 32',
+    edits: [["action===ACTION.ATTACK3?'attack3':", '']] },
+  { id: 'combat.showcase.readyfight', file: 'ops/ro-stack/dashboard/odin-combat-view.mjs', why: 'READYFIGHT is group 32 (Entity.js:868-883)', pattern: 'READYFIGHT group 32',
+    edits: [["action===ACTION.ATTACK2 || action===ACTION.READYFIGHT?'attack'", "action===ACTION.ATTACK2?'attack'"]] },
+  { id: 'a0.lookSwing', file: 'ops/ro-stack/dashboard/odin-a0-combat.mjs', why: 'a look A0 does not draw is armed too (EntityView weapon setter)', pattern: 'A0 does not draw',
+    edits: [['const swing=ready?swingOf(ready):lookSwing();', 'const swing=ready?swingOf(ready):null;']] },
+  { id: 'profile.assassinDual', file: 'ops/ro-stack/dashboard/combat-act-profile.mjs', why: "an assassin's katar is 3.0 dual or not (DBManager.js:1862-1865)", pattern: 'A0 does not draw',
+    edits: [['rowOf(dual ? 1 : 0) ?? (dual && rowOf(0)?.[2] === 3 ? rowOf(0) : undefined)', 'rowOf(dual ? 1 : 0)']] },
+  { id: 'eye.trail', file: 'ops/ro-stack/dashboard/odin-eye.js', why: 'the trail is drawn, after the katar (EntityRender.js:457-463)', pattern: 'draws the trail after',
+    edits: [["'headTop', 'weapon', 'weaponTrail']", "'headTop', 'weapon', 'weapon']"]] },
+  { id: 'eye.cellWidth', file: 'ops/ro-stack/dashboard/odin-eye.js', why: 'a wider sheet is cut at its own cell', pattern: 'draws the trail after',
+    edits: [['lw = Number(asset?.frameWidth) || fw', 'lw = fw']] },
+  { id: 'eye.originX', file: 'ops/ro-stack/dashboard/odin-eye.js', why: 'a wider sheet keeps the body origin', pattern: 'draws the trail after',
+    edits: [['lox = Number(asset?.originX) || ox', 'lox = ox']] },
+  { id: 'resolver.trail', file: 'ops/ro-stack/dashboard/ro-asset-resolver.js', why: "the trail is the look weapon view's (DBManager.js:2542-2560)", pattern: "katar's trail from look.weapon",
+    edits: [["weaponTrail: manifest.equipment?.weaponTrailByView?.[query('weapon').spriteId]?.[bodyKey] ?? null,", 'weaponTrail: null,']] },
+  { id: 'app.attack3.swing', file: 'ops/ro-stack/dashboard/app.js', why: 'attack3 only when body and hands have it', pattern: 'attack3 is shown only',
+    edits: [["['body', 'weapon', 'shield'].every((name) => !layers[name] || layers[name].attack3)", 'true']] },
+  { id: 'app.attack3.head', file: 'ops/ro-stack/dashboard/app.js', why: 'a head layer without attack3 rides attack', pattern: 'attack3 is shown only',
+    edits: [["action === 'attack3' && !(swing && layer?.attack3) ? 'attack' : action", "action === 'attack3' && !swing ? 'attack' : action"]] },
+  { id: 'build.attack3.group', file: 'scripts/build-ro-character-showcase.mjs', why: 'attack3 is ACT group 88', pattern: 'built katar sheet',
+    edits: [['  attack3: 88,', '  attack3: 32,']] },
+  { id: 'build.fit', file: 'scripts/build-ro-character-showcase.mjs', why: 'a blade past the cell keeps its tip', pattern: 'built katar sheet',
+    edits: [['const cellWidth = Math.max(frameWidth, 2 * Math.ceil(half + 1));', 'const cellWidth = frameWidth;']] },
+  { id: 'build.trail.empty', file: 'scripts/build-ro-character-showcase.mjs', why: 'the trail only where its ACT draws', pattern: 'built katar sheet',
+    edits: [["if (part === 'trail' && (await sharp(bytes).stats()).channels[3].max === 0) { rmSync(join(outputRoot, 'equipment', file)); continue; }", '']] },
 ];
 const hook = ({ id, file, edits: [[from, to]] }) => `import {registerHooks} from 'node:module';
 registerHooks({load(url, context, next) {
@@ -26,6 +53,7 @@ function run(row, pattern) {
   const env = { ...process.env, NODE_OPTIONS: '--max-old-space-size=1024' };
   delete env.NODE_TEST_CONTEXT;
   if (row) env.NODE_OPTIONS += ` --import=data:text/javascript;base64,${Buffer.from(hook(row)).toString('base64')}`;
+  if (row) env.G211_HERO_KATAR_MUTANT = JSON.stringify({ id: row.id, file: row.file, from: row.edits[0][0], to: row.edits[0][1] }); // the suite's read() of a text file
   return new Promise((resolve) => {
     const child = spawn(process.execPath, ['--test', '--test-concurrency=1', '--test-name-pattern', pattern, SUITE], { env, windowsHide: true });
     let output = '';
