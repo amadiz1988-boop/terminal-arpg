@@ -23,7 +23,7 @@ This project uses OpenKore as the compatibility reference for field parsing and 
 
 ## roBrowser
 
-This project consults roBrowser as a behavior reference for how the Ragnarok Online client renders and sequences things (for example sprite/palette handling, damage effects, and waiting for map data).
+This project consults roBrowser as a behavior reference for how the Ragnarok Online client renders and sequences things (for example sprite/palette handling, damage effects, and waiting for map data). Apart from the vendored roBrowserLegacy code listed below and the hat-effect (STR) player section, no roBrowser source code is copied into this repository.
 
 Parts of roBrowserLegacy are copied under GPL-3.0 (compatible with this repository's LICENSE):
 - ops/ro-stack/dashboard/vendor/robrowser-legacy/ — entity walk, action, animation and path-finding code
@@ -49,6 +49,17 @@ Other modules cite roBrowserLegacy as a behavior reference ("RBL <path>:<line>")
 - Upstream: https://github.com/vthibault/roBrowser and https://github.com/MrAntares/roBrowserLegacy
 - Reference commit noted in `docs/RO_OFFICIAL_UI_ASSET_POLICY.md`: roBrowserLegacy `5787945be9ccc61b2f3d641a198ab3fd5d8e6583`; copied code: roBrowserLegacy `00018f7458da9a43a2cfddd47c85891bcf3537c3`
 - License: GNU General Public License version 3
+
+### Hat-effect (STR) player, ported from roBrowserLegacy
+
+`ops/ro-stack/dashboard/hat-effect-player.mjs` contains code ported from roBrowserLegacy at commit `43c73a2235919acb26cdc383827c372b024bee82` (by Vincent Thibault and the roBrowserLegacy contributors, GPL-3.0); only the camera projection is replaced by a 2D origin/scale and the blend is rewritten for a premultiplied layer:
+
+- `src/Renderer/Effects/StrEffect.js`: `calculateAnimation`, the persistent/attached branch of `render` (clock, `% maxKey`, blank-frame cache and reset), the attachment branch of `layout`, the corner order of `renderAnimation`, the `D3DBLEND` table.
+- `src/Renderer/Effects/StrEffect.vs` and `StrEffect.fs`: corner rotation and the alpha-0 / pure-black discard.
+- `src/Loaders/Str.js`: key fields and unit conversions (angle / (1024/360), color / 255).
+- `src/Utils/WebGL.js`: power-of-two texture upload (`toPowerOfTwo`, LINEAR, CLAMP_TO_EDGE).
+
+Test oracle copies (unmodified, used only by `tests/ops/hat-effect-player-*.test.ts`) are in `third_party/robrowserlegacy/` with the upstream `LICENSE`: `src/Renderer/Effects/StrEffect.js`, `StrEffect.vs`, `StrEffect.fs`, `src/Loaders/Str.js`, `src/Utils/BinaryReader.js`, `src/Utils/Struct.js`, `src/Utils/WebGL.js`, `src/Utils/Texture.js`. Their git blob ids at the pinned commit are checked by `tests/ops/hat-effect-player-structure.test.ts`.
 
 We thank the roBrowser authors and contributors for their work.
 

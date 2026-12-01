@@ -1,0 +1,3 @@
+# roBrowserLegacy test oracle
+
+Unmodified files from https://github.com/MrAntares/roBrowserLegacy at commit `43c73a2235919acb26cdc383827c372b024bee82` (GPL-3.0, `LICENSE` copied verbatim). They are not served or imported by the product; `tests/ops/hat-effect-player-structure.test.ts` and `tests/ops/hat-effect-player-pixels.test.ts` run them as the reference for `ops/ro-stack/dashboard/hat-effect-player.mjs`, and check their git blob ids against the pinned commit. `.gitattributes` keeps the bytes as committed upstream (`-text`). Do not edit them; to move the pin, replace all files from the new commit and update `THIRD_PARTY_NOTICES.md` and the blob ids in the structure test.

@@ -324,3 +324,4 @@ ops/ro-stack/dashboard/index.html text eol=lf
 ops/ro-stack/dashboard/**/*.mjs text eol=lf
 ops/ro-stack/dashboard/**/*.js text eol=lf
 ops/ro-stack/dashboard/**/*.html text eol=lf
+third_party/robrowserlegacy/** -text
