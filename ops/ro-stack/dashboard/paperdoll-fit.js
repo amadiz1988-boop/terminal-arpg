@@ -19,6 +19,8 @@
   // R2 (2026-12-01): the character-select portrait (96x172 frame, every viewport) asks for 'fine' so the doll fills
   // the frame like the original client's select window: the largest 0.05 step from MAX_SCALE down to 1 that fits.
   const FINE_SCALES = Object.freeze(Array.from({ length: (MAX_SCALE - MIN_SCALE) * 20 + 1 }, (_, i) => MAX_SCALE - i / 20));
+  // R3: the doll (incl. shadow) takes at most 90% of the frame height, the original select window's 80~90%.
+  const FINE_MAX_HEIGHT = 0.9;
   // Float noise guard for fractional products such as 108 * 1.7.
   const EPSILON = 1e-9;
 
@@ -105,9 +107,10 @@
 
   // First phone scale whose reserved bounds fit the frame at a whole-pixel
   // position on both axes (so placement never crops), or null.
-  function phoneScale(reserved, viewportWidth, viewportHeight, scales = PHONE_SCALES) {
+  function phoneScale(reserved, viewportWidth, viewportHeight, scales = PHONE_SCALES, maxHeightRatio = 1) {
     const fits = (low, high) => Math.ceil(low - EPSILON) <= Math.floor(high + EPSILON);
     return scales.find((scale) =>
+      (reserved.bottom - reserved.top) * scale <= viewportHeight * maxHeightRatio + EPSILON &&
       fits(-reserved.left * scale, viewportWidth - reserved.right * scale) &&
       fits(-reserved.top * scale, viewportHeight - reserved.bottom * scale)) ?? null;
   }
@@ -140,7 +143,7 @@
   function fitLayout(bounds, viewportWidth, viewportHeight, origin, shadow = SHADOW, phone = false) {
     const reserved = bounds ? shadowBounds(bounds, origin, shadow) : null;
     const integer = fitScale(reserved, viewportWidth, viewportHeight);
-    const fractional = phone && reserved ? phoneScale(reserved, viewportWidth, viewportHeight, phone === 'fine' ? FINE_SCALES : PHONE_SCALES) : null;
+    const fractional = phone && reserved ? phoneScale(reserved, viewportWidth, viewportHeight, phone === 'fine' ? FINE_SCALES : PHONE_SCALES, phone === 'fine' ? FINE_MAX_HEIGHT : 1) : null;
     const result = fractional
       ? { ...integer, scale: fractional, fits: true, mode: 'phone' }
       : { ...integer, mode: 'integer' };

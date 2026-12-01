@@ -372,6 +372,7 @@ describe('G8L-211 R2 character-select portrait fine scale', () => {
       expect(layout.fits).toBe(true);
       expect((h * layout.scale) / fh).toBeGreaterThanOrEqual(0.8);
       const reserved = fit.shadowBounds(bounds, origin);
+      expect(((reserved.bottom - reserved.top) * layout.scale) / fh).toBeLessThanOrEqual(0.9 + 1e-9);
       expect(layout.left + reserved.left * layout.scale).toBeGreaterThanOrEqual(0);
       expect(layout.left + reserved.right * layout.scale).toBeLessThanOrEqual(fw + 1e-9);
       expect(layout.top + reserved.top * layout.scale).toBeGreaterThanOrEqual(0);
@@ -384,7 +385,8 @@ describe('G8L-211 R2 character-select portrait fine scale', () => {
     const bounds = { left: -26, right: 26, top: -92, bottom: 0 };
     expect(fit.fitLayout(bounds, 126, 170, origin).scale).toBe(1);
     expect([1.7, 1.6, 1.5]).toContain(fit.fitLayout(bounds, 94, 170, origin, fit.SHADOW, true).scale);
-    expect(fit.fitLayout(bounds, 94, 170, origin, fit.SHADOW, 'fine').scale).toBeGreaterThan(1.7);
+    // R3: fine also caps the doll at 90% of the frame, so the 'finer than 1.7' check uses a shorter body.
+    expect(fit.fitLayout({ ...bounds, top: -70 }, 94, 170, origin, fit.SHADOW, 'fine').scale).toBeGreaterThan(1.7);
   });
 
   it('character-select mount asks for fine and the paperdoll forwards it to fitLayout', () => {
