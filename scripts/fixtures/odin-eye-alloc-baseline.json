@@ -383,9 +383,7 @@
   "baseline": {
     "S-A": {
       "counts": {
-        "Array.iterator": 34,
-        "Array.join": 4,
-        "Array.map": 4,
+        "Array.iterator": 33,
         "JSON.stringify": 1,
         "Number.toFixed": 1,
         "String()": 1,
@@ -393,13 +391,11 @@
         "ctx.createRadialGradient": 8,
         "style.setProperty": 3
       },
-      "bytes": 3808
+      "bytes": 3312
     },
     "S-B": {
       "counts": {
-        "Array.iterator": 34,
-        "Array.join": 4,
-        "Array.map": 4,
+        "Array.iterator": 33,
         "JSON.stringify": 1,
         "Number.toFixed": 1,
         "String()": 1,
@@ -408,13 +404,11 @@
         "dom.createTreeWalker": 1,
         "style.setProperty": 3
       },
-      "bytes": 3856
+      "bytes": 3312
     },
     "S-B.N1": {
       "counts": {
-        "Array.iterator": 34,
-        "Array.join": 4,
-        "Array.map": 4,
+        "Array.iterator": 33,
         "JSON.stringify": 1,
         "Number.toFixed": 1,
         "String()": 1,
@@ -423,13 +417,11 @@
         "dom.createTreeWalker": 1,
         "style.setProperty": 3
       },
-      "bytes": 3856
+      "bytes": 3312
     },
     "S-B.N18": {
       "counts": {
-        "Array.iterator": 34,
-        "Array.join": 4,
-        "Array.map": 4,
+        "Array.iterator": 33,
         "JSON.stringify": 1,
         "Number.toFixed": 1,
         "String()": 1,
@@ -438,13 +430,11 @@
         "dom.createTreeWalker": 1,
         "style.setProperty": 3
       },
-      "bytes": 3856
+      "bytes": 3312
     },
     "S-B.N36": {
       "counts": {
-        "Array.iterator": 34,
-        "Array.join": 4,
-        "Array.map": 4,
+        "Array.iterator": 33,
         "JSON.stringify": 1,
         "Number.toFixed": 1,
         "String()": 1,
@@ -453,7 +443,7 @@
         "dom.createTreeWalker": 1,
         "style.setProperty": 3
       },
-      "bytes": 3856
+      "bytes": 3312
     },
     "S-C.steady": {
       "counts": {
@@ -472,21 +462,19 @@
     "S-D": {
       "counts": {
         "Array.filter": 1,
-        "Array.iterator": 46,
-        "Array.join": 4,
-        "Array.map": 4,
-        "Array.splice": 7,
+        "Array.iterator": 49,
+        "Array.splice": 9,
         "JSON.stringify": 1,
         "Number.toFixed": 1,
         "String()": 1,
         "ctx.createLinearGradient": 22,
         "ctx.createRadialGradient": 8,
-        "dom.createElement": 6,
+        "dom.createElement": 8,
         "dom.createTreeWalker": 1,
         "dom.getBoundingClientRect": 40,
         "style.setProperty": 3
       },
-      "bytes": 6960
+      "bytes": 6944
     },
     "S-E": {
       "counts": {},
@@ -494,9 +482,7 @@
     },
     "S-F": {
       "counts": {
-        "Array.iterator": 34,
-        "Array.join": 4,
-        "Array.map": 4,
+        "Array.iterator": 33,
         "JSON.stringify": 2,
         "Number.toFixed": 1,
         "String()": 1,
@@ -508,7 +494,7 @@
         "x.sceneHitsFresh": 1,
         "x.sceneIdentityFresh": 1
       },
-      "bytes": 4048
+      "bytes": 3552
     },
     "S-G.entity": {
       "counts": {
@@ -522,34 +508,26 @@
     },
     "S-H.dispatch": {
       "counts": {
-        "Array.iterator": 39,
-        "Array.join": 4,
-        "Array.map": 4,
+        "Array.iterator": 38,
         "JSON.stringify": 1,
         "Map.set": 4,
-        "Number.toFixed": 1,
         "String()": 3,
         "WeakSet.add": 2,
         "ctx.createLinearGradient": 22,
         "ctx.createRadialGradient": 8,
-        "style.setProperty": 3,
         "x.playEffectClosure": 1
       },
-      "bytes": 5392
+      "bytes": 4704
     },
     "S-H.first": {
       "counts": {
-        "Array.iterator": 34,
-        "Array.join": 4,
-        "Array.map": 4,
+        "Array.iterator": 33,
         "JSON.stringify": 1,
-        "Number.toFixed": 1,
         "String()": 1,
         "ctx.createLinearGradient": 22,
-        "ctx.createRadialGradient": 8,
-        "style.setProperty": 3
+        "ctx.createRadialGradient": 8
       },
-      "bytes": 3808
+      "bytes": 3120
     },
     "S-L": {
       "counts": {
@@ -673,16 +651,12 @@
     },
     "S-S.frame": {
       "counts": {
-        "Array.iterator": 32,
-        "Array.join": 4,
-        "Array.map": 4,
+        "Array.iterator": 31,
         "JSON.stringify": 1,
-        "Number.toFixed": 1,
         "ctx.createLinearGradient": 22,
-        "ctx.createRadialGradient": 8,
-        "style.setProperty": 3
+        "ctx.createRadialGradient": 8
       },
-      "bytes": 3664
+      "bytes": 2976
     },
     "S-S.entity": {
       "counts": {},
@@ -694,19 +668,15 @@
     },
     "S-S.dispatch": {
       "counts": {
-        "Array.iterator": 37,
-        "Array.join": 4,
-        "Array.map": 4,
+        "Array.iterator": 36,
         "JSON.stringify": 1,
         "Map.set": 3,
-        "Number.toFixed": 1,
         "String()": 2,
         "WeakSet.add": 1,
         "ctx.createLinearGradient": 22,
-        "ctx.createRadialGradient": 8,
-        "style.setProperty": 3
+        "ctx.createRadialGradient": 8
       },
-      "bytes": 4800
+      "bytes": 4112
     }
   },
   "ceiling": {
@@ -1650,6 +1620,27 @@
       "from": 0,
       "to": 2,
       "reason": "odin-ground build reallocates its painted flags only when the raster size changes (half/full toggle), never per frame; #703 full-open LOG coverage",
+      "date": "2026-12-01"
+    },
+    {
+      "key": "S-D:Array.iterator",
+      "from": 46,
+      "to": 49,
+      "reason": "G8L-211 odin transition smooth, PR 711: hue steps precomputed",
+      "date": "2026-12-01"
+    },
+    {
+      "key": "S-D:Array.splice",
+      "from": 7,
+      "to": 9,
+      "reason": "G8L-211 odin transition smooth, PR 711: hue steps precomputed",
+      "date": "2026-12-01"
+    },
+    {
+      "key": "S-D:dom.createElement",
+      "from": 6,
+      "to": 8,
+      "reason": "G8L-211 odin transition smooth, PR 711: hue steps precomputed",
       "date": "2026-12-01"
     }
   ]
