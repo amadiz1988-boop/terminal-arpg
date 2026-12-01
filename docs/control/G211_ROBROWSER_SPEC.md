@@ -1,7 +1,7 @@
 # G8L-211 Web 推送重構：規格＋測試計畫（草案，roBrowser 連線方式）
 撰寫：2026-10-17 01:10（台北）｜狀態：草案，只寫文件，未改程式、未派工、未開 PR
 依據版本：terminal-arpg main @ 569d58a（https://github.com/amadiz1988-boop/terminal-arpg/blob/569d58a）；ghost-island-rathena main @ d6ec39b（https://github.com/amadiz1988-boop/ghost-island-rathena/blob/d6ec39b）；roBrowser 研究見 REPORT.md
-前提（使用者定案）：一帳號一角色、一角色一條網頁連線（新分頁接手）、角色無人看也常駐掛機（與網頁無關）、不輪詢、斷線鎖畫面 30 秒回登入、抓漏安全網永久只記錄、標題三態、1 秒內上畫面、只學設計自己重寫（GPL v3）。
+前提（使用者定案）：一帳號一角色、一角色一條網頁連線（新分頁接手）、角色無人看也常駐掛機（與網頁無關）、不輪詢、斷線鎖畫面 30 秒回登入、抓漏安全網永久只記錄、標題三態、1 秒內上畫面、只學設計自己重寫（GPL v3）；例外：奧丁之眼依使用者裁定移植 roBrowserLegacy：11/11 實體走路／動作／面向（DECISIONS 11/11 10:20），11/27 擴大到整條眼內畫面管線（方案 B，DECISIONS 11/27；使用者接受 GPL-3），保留出處與 THIRD_PARTY_NOTICES；眼以外的範圍仍只參考設計。
 
 ## 1. 現況（附行號）
 | 位置 | 現在做什麼 |

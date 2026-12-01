@@ -3,12 +3,15 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
+import {execFile} from 'node:child_process';
+import {promisify} from 'node:util';
 import {createGachaHub, createGachaClient} from '../ops/ro-stack/dashboard/poc/gacha-v1/gacha-client.mjs';
 import * as gachaClient from '../ops/ro-stack/dashboard/poc/gacha-v1/gacha-client.mjs';
 import {waitPastDeadline} from '../ops/ro-stack/dashboard/command-wait.mjs';
 import {readJson} from '../ops/ro-stack/dashboard/http-read.mjs';
 import {commandAdmissionRefused} from '../ops/ro-stack/dashboard/command-post.mjs';
 import {commandOutcome, isSettled, isTerminalOutcome, COMMAND_OUTCOME_TEXT} from '../ops/ro-stack/dashboard/command-outcome.mjs';
+import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
 const root = new URL('../ops/ro-stack/dashboard/', import.meta.url);
 const app = readFileSync(new URL('poc/gacha-v1/app.js', root), 'utf8');
 const flush = async () => {for (let i = 0; i < 8; i++) await new Promise(r => setImmediate(r));};
@@ -17,7 +20,7 @@ const part = (start, end) => app.slice(app.indexOf(start), app.indexOf(end, app.
 function rig({status = 'QUEUED', reasonCode = null} = {}) {
   const timers = new Map(); let timerId = 0;
   const c = {AbortController, setTimeout: (fn, ms) => {timers.set(++timerId, {fn, ms}); return timerId;}, clearTimeout: id => timers.delete(id)};
-  c.globalThis = c; runInNewContext(readFileSync(new URL('state-delta.js', root), 'utf8'), c);
+  c.globalThis = c; loadDashboardCore({files: ['state-delta'], autoRequires: false, context: c});
   const bus = c.StateDelta.createCommandBus({setTimer: c.setTimeout, clearTimer: c.clearTimeout});
   const listeners = new Map(), requests = [], reveals = [], renderings = [], buttons = [];
   let pending = {charId: 7, operation: 'draw', body: {commandId: 'gacha-6'}};
@@ -298,21 +301,35 @@ test('scope: page switches and close clean the scoped wait; waitPastDeadline rec
   assert.match(part("$('#closeBtn').onclick", '\nNONEXISTENT_END'), /abortLiveScope\(/);
 });
 
-test('RV67 takeover during POST cannot trigger the departed reveal or GET',async()=>{
- const {connectServicePush}=await import('../ops/ro-stack/dashboard/service-push.mjs');
- const h=rig(),streams=[],timers=new Map();
- class ES{constructor(){this.listeners=new Map();streams.push(this);}addEventListener(t,f){this.listeners.set(t,f);}close(){this.closed=true;}emit(t,d){this.listeners.get(t)?.({data:JSON.stringify(d)});}}
- const events=()=>({hidden:false,addEventListener(){},removeEventListener(){}});let connection;
- h.ctx.connectServicePush=options=>connection=connectServicePush({...options,EventSourceImpl:ES,documentImpl:events(),windowImpl:events(),newToken:()=> 'rv67',setTimer(fn,ms){const id={};timers.set(id,{fn,ms});return id;},clearTimer:id=>timers.delete(id)});
+// Like the wallet fixture, only the VM child needs the flag; keep the existing node:test/notify entry.
+async function inGachaPage(commandId, body) {
+ const fixture = new URL('./lib/gacha-wallet-fixture.mjs', import.meta.url).href;
+ const script = `import assert from 'node:assert/strict';
+   import {gachaPageFixture} from ${JSON.stringify(fixture)};
+   const flush = async () => {for (let i = 0; i < 8; i++) await new Promise(r => setImmediate(r));};
+   const h = await gachaPageFixture({observe:true, commandId:${JSON.stringify(commandId)}, entry:{accountId:8,charId:7,consistent:true,revision:10,map:'g8l_hub',onHub:true,available:true,
+     native:{revision:10,wallet:{balance:100},inventory:[],admission:{service_gacha_draw:true,service_gacha_redeem:true},machines:{refine:{available:true,prices:{'1':5}}}}}});
+   try {${body}} finally {h.stop();}`;
+ try {
+   const {stdout} = await promisify(execFile)(process.execPath, ['--max-old-space-size=512', '--experimental-vm-modules',
+     ...process.execArgv.filter(arg => arg.startsWith('--import=')), '--input-type=module', '-e', script],
+     {cwd: new URL('../', import.meta.url), timeout:30000, windowsHide:true, maxBuffer:1024*1024});
+   process.stdout.write(stdout);
+ } catch(error) {throw Error(error.stderr || error.message, {cause:error});}
+}
+
+test('RV67 takeover during POST cannot trigger the departed reveal or GET',async()=>inGachaPage('00000000-0000-4000-8000-000000000067',`
+ const {streams}=h;
  await h.ctx.refreshEntry();streams[0].emit('full',{cid:7,epoch:'rv67',seq:1,f:{map:'g8l_hub'}});h.requests.length=0;let finish;
- h.client.submit=()=>new Promise(r=>finish=r);
+ const fetch=h.context.fetch;
+ h.context.fetch=(url,options)=>options?.method==='POST'?new Promise(r=>finish=data=>r(new Response(JSON.stringify(data)))):fetch(url,options);
  const run=h.ctx.liveTransaction('draw',{});await flush();
  streams[0].emit('taken',{cid:7});assert.equal(streams[0].closed,true);
- const scopeEnded=runInNewContext('liveScope.signal.aborted',h.ctx);
- finish({command:{commandId:'gacha-6',charId:7,status:'CONFIRMED',receipt:{operation:'GACHA_DRAW',request:{machineId:'refine'},rewards:[],currencySpent:5}}});
+ const scopeEnded=h.ctx.liveScope.signal.aborted;
+ finish({command:{commandId:'00000000-0000-4000-8000-000000000067',charId:7,status:'CONFIRMED',receipt:{operation:'GACHA_DRAW',request:{machineId:'refine'},rewards:[],currencySpent:5}}});
  await run;console.log('RV67 takeover',JSON.stringify({reads:h.requests.length,reveals:h.reveals.length,pending:h.client.pending}));
- try{assert.equal(scopeEnded,true,'takeover must end the page scope, including reads outside command wait');assert.equal(h.requests.length,0,'takeover must invalidate the old intent, not merely inert the DOM');assert.equal(h.reveals.length,0);}finally{h.abort();connection.stop();}
-});
+ try{assert.equal(scopeEnded,true,'takeover must end the page scope, including reads outside command wait');assert.equal(h.requests.length,0,'takeover must invalidate the old intent, not merely inert the DOM');assert.equal(h.reveals.length,0);}finally{h.abort();}
+`));
 function acceptanceClock() {
  const timers = new Map(); let serial = 0;
  return {timers, setTimer(fn, ms) {timers.set(++serial, {fn, ms}); return serial;}, clearTimer: id => timers.delete(id),
@@ -377,15 +394,15 @@ for (const deadlineFirst of [false, true]) test(`fix9 actual gacha exhausted acc
  } finally {h.abort(); await run;}
 });
 
-test('RV67 original command push must settle while POST response is stalled',async()=>{
- const h=rig(),saved=new Map();let replyPost;
- h.ctx.liveEntry.native.admission.service_gacha_redeem=true;
- h.ctx.client=createGachaClient({storage:{getItem:k=>saved.get(k),setItem:(k,v)=>saved.set(k,v),removeItem:k=>saved.delete(k)},newId:()=> 'rv67-post',request:()=>new Promise(r=>replyPost=r)});
- const run=h.ctx.liveTransaction('redeem',redeemPayload);await flush();h.fire();await flush();
- h.bus.deliver({command:{commandId:'rv67-post',charId:7,status:'CANCELLED',reasonCode:'GACHA_RESULT_UNKNOWN'}});await flush();
+test('RV67 original command push must settle while POST response is stalled',async()=>inGachaPage('00000000-0000-4000-8000-000000000068',`
+ let replyPost;
+ const fetch=h.context.fetch;
+ h.context.fetch=(url,options)=>options?.method==='POST'?new Promise(r=>replyPost=r):fetch(url,options);
+ const run=h.ctx.liveTransaction('redeem',${JSON.stringify(redeemPayload)});await flush();h.fire();await flush();
+ h.streams[0].emit('command',{cid:7,command:{commandId:'00000000-0000-4000-8000-000000000068',charId:7,status:'CANCELLED',reasonCode:'GACHA_RESULT_UNKNOWN'}});await flush();
  console.log('RV67 stalled POST',JSON.stringify({busy:h.ctx.busy,watched:h.bus.pending(),timers:h.timers.size,pending:h.ctx.client.pending?.body.commandId ?? null}));
  try{assert.equal(h.ctx.busy,false,'a pushed terminal must not be held hostage by the POST response');
    assert.equal(h.ctx.client.pending,null,'UNKNOWN_CLOSED closes the original intent before POST returns');
    assert.equal(h.bus.pending().length,0,'the terminal observer is released');}
- finally{h.abort();replyPost({ok:true,json:async()=>({command:{commandId:'rv67-post',charId:7,status:'QUEUED'}})});await run;}
-});
+ finally{h.abort();replyPost({ok:true,json:async()=>({command:{commandId:'00000000-0000-4000-8000-000000000068',charId:7,status:'QUEUED'}})});await run;}
+`));

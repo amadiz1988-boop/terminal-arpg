@@ -23,7 +23,7 @@ const fixture=createFixture({realPage:{index,registry:fs.readFileSync(path.join(
 fixture.state.delayMs=100; fixture.state.job={classId:0,baseLevel:10,jobLevel:10,skillPoint:0};
 const serve=fixture.server.listeners('request')[0];fixture.server.removeAllListeners('request');
 const serverSource=fs.readFileSync(path.join(repo,'ops/ro-stack/dashboard.mjs'),'utf8');
-const mediaCode=serverSource.slice(serverSource.indexOf('async function serveMediaRange('),serverSource.indexOf('async function serveVoice('));
+const mediaCode=serverSource.slice(serverSource.indexOf('async function serveMediaRange('),serverSource.indexOf('\nfunction ',serverSource.indexOf('async function serveMediaRange(')));
 const mediaContext=vm.createContext({readFile:fs.promises.readFile,stat:fs.promises.stat,createReadStream:fs.createReadStream,pipeline,mime:{'.mp4':'video/mp4'},securityHeaders:{}});
 vm.runInContext(mediaCode+';this.serveMediaRange=serveMediaRange;',mediaContext);
 const types={'.mp4':'video/mp4','.mp3':'audio/mpeg','.wav':'audio/wav','.jpg':'image/jpeg','.png':'image/png','.json':'application/json'};
@@ -105,9 +105,9 @@ try{
       await page.evaluate(()=>window.roAudio.set({soundEnabled:true}));
     }else{
       await page.getByRole('slider',{name:'遊戲音量'}).fill('60');
-      await page.waitForFunction(()=>Math.abs(window.audioGains[0]?.gain.value-.21)<.01);
+      await page.waitForFunction(()=>Math.abs(window.audioGains[0]?.gain.value-.42)<.01);
       await page.getByRole('slider',{name:'遊戲音量'}).fill('30');
-      await page.waitForFunction(()=>Math.abs(window.audioGains[0]?.gain.value-.105)<.01);
+      await page.waitForFunction(()=>Math.abs(window.audioGains[0]?.gain.value-.21)<.01);
     }
     const frame=scene.locator('.town-service-window').first();await frame.getByRole('button',{name:'縮小',exact:true}).click();assert.match(await frame.getAttribute('class'),/town-service-minimized/);await frame.getByRole('button',{name:'展開',exact:true}).click();
     if(kind==='merchant'){
@@ -131,12 +131,12 @@ try{
  for(const viewport of [{width:1440,height:900},{width:390,height:844}]){
   const context=await browser.newContext({viewport,hasTouch:viewport.width===390});const page=await context.newPage();currentPage=page;page.setDefaultTimeout(20000);page.on('pageerror',e=>errors.push({width:viewport.width,message:e.message}));
   await page.goto('http://127.0.0.1:18976/');await page.locator('.card-alchemist-film').waitFor();await page.waitForFunction(()=>document.querySelector('.card-alchemist-film').videoWidth===1280);
-  await page.getByRole('button',{name:'以可用卡片與 Zeny 設定最多次數並放入',exact:true}).click();await page.locator('.card-synthesis-submit').click();await page.locator('.town-service-quantity button[type=submit]').click();
+  await page.getByRole('button',{name:'以可用卡片設定最多次數並放入',exact:true}).click();await page.locator('.card-synthesis-submit').click();await page.locator('.town-service-quantity button[type=submit]').click();
   await page.waitForFunction(()=>document.querySelector('.csr-stage')?.dataset.phase==='LOADING');assert.equal(await page.locator('.csr-lane').count(),0);
   await page.waitForFunction(()=>document.querySelectorAll('.csr-lane').length===8);
   await page.screenshot({path:path.join(output,`${viewport.width}-card-reels.png`)});
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
-  assert.ok(await page.locator('.card-alchemist-bgm').evaluate(a=>a.volume<.06));
+  assert.ok(await page.locator('.card-alchemist-bgm').evaluate(a=>a.volume<.12));
   if(viewport.width===390)await page.locator('.csr-title').click();await page.locator('.csr-showing').waitFor();
   step('card maximum batch, immediate loading, eight reels, ducking and confirmed-result skip',{width:viewport.width});
   await context.close();

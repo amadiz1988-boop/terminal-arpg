@@ -28,7 +28,7 @@ test('policy docs are full', () => {
 });
 test('unknown path is full', () => {
   assert.equal(mode(['README.md']), 'full');
-  assert.equal(mode(['docs/image.png']), 'full');
+  assert.equal(mode(['docs/image.png']), 'assets'); // G8L-211: 期望值變更（docs/** 任何檔＝素材），見 REPORT
   assert.equal(mode(['somewhere/else.txt']), 'full');
 });
 test('path traversal and absolute are full', () => {
@@ -43,4 +43,16 @@ test('fallback: unavailable diff or file limit is full', () => {
   assert.equal(classify(null).reason, 'diff-unavailable');
   const many = Array.from({ length: MAX_TRUSTED_FILES }, (_, i) => `docs/n${i}.md`);
   assert.equal(classify(many).reason, 'file-limit');
+});
+test('G8L-211 assets: media, docs/** data and the app-icon manifest are assets; code next to them is not', () => {
+  assert.equal(mode(['docs/assets/sample-asset-manifest.json']), 'assets');
+  assert.equal(mode(['ops/ro-stack/dashboard/app-icon/icon-192.png', 'ops/ro-stack/dashboard/app-icon/manifest.json']), 'assets');
+  assert.equal(mode(['a/b.MP3', 'x.woff2', 'y.spr']), 'assets');
+  assert.equal(mode(['scripts/x.mjs', 'a.png']), 'full');
+  assert.equal(mode(['docs/project-control/a.json']), 'full');
+});
+test('G8L-211 web-ui: browser dashboard files only; server, scripts, workflow and package files stay full', () => {
+  assert.equal(mode(['ops/ro-stack/dashboard/idle-splash.js', 'ops/ro-stack/dashboard/a.png', 'scripts/dashboard-static-files.json', 'tests/ops/dashboard-file-inventory.json']), 'web-ui');
+  for (const f of ['ops/ro-stack/dashboard.mjs', 'ops/ro-stack/dashboard/service-entry.mjs', 'ops/ro-stack/dashboard/a.mjs', 'ops/ro-stack/dashboard/native-log-presentation.js', 'ops/ro-stack/x.mjs', 'scripts/x.mjs', 'package.json', '.github/workflows/ci.yml'])
+    assert.equal(mode(['ops/ro-stack/dashboard/a.js', f]), 'full', f);
 });

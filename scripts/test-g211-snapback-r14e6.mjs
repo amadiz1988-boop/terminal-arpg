@@ -5,12 +5,14 @@ import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
 import {createWebAuthSession as currentAuth} from '../ops/ro-stack/web-auth-session.mjs';
+import {createSsePreauthAdmission} from '../ops/ro-stack/dashboard-query-monitor.mjs';
 import {StateSseBroker as currentBroker} from '../ops/ro-stack/state-sse.mjs';
 import {FakeTransport, full, nativeTestRelay} from './g211-notify-fixtures.mjs';
 import {PaNotifyRelay} from '../ops/ro-stack/pa-notify-relay.mjs';
 import {createHubReturn, hubReturnPendingKey} from '../ops/ro-stack/dashboard/world-tree-return.mjs';
 import {ServiceEntrySession as currentServiceSession} from '../ops/ro-stack/dashboard/service-entry-session.mjs';
 import {assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit} from '../ops/ro-stack/persistent-agent/handler-native-wait-context.mjs';
+import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
 const baseline = process.env.G211_R14E6_BASELINE === '1';
 const read = file => baseline ? execFileSync('git', ['show', `5700f8b13:${file}`], {encoding: 'utf8', windowsHide: true})
   : readFileSync(new URL('../' + file, import.meta.url), 'utf8');
@@ -61,6 +63,7 @@ test('r14e6 B04: Dashboard validates only entry/connect routes, once per request
     const calls = [], expected = {};
     const resolve = vm.runInNewContext(`(async () => {${source.slice(start,end)} return resolveRequestAccount;})()`, {
       url: new URL(path, 'http://fixture'), request: {method}, sessionAccount: async (_request, validate) => {calls.push(validate); return expected;},
+      ssePreauthAdmission: createSsePreauthAdmission(),
     });
     const account = await resolve;
     assert.equal(await account(), expected); assert.equal(await account(), expected);
@@ -166,7 +169,7 @@ for (const pending of [false, true]) test(`r14e6 B89: actual stop producer carri
 
 // G8L-211 W2-B (指令結果推送合約 v0.4 §6): readiness joins the receipt with the pushed live fields, then READY reads the service once.
 test('r14e6 B89: SERVICE_FAILED recovery consumes stop projection, no follow-up GET of the stop', async () => {
-  const previous = globalThis.StateDelta, ctx = {setTimeout, clearTimeout}; vm.runInNewContext(read('ops/ro-stack/dashboard/state-delta.js'), ctx);
+  const previous = globalThis.StateDelta, ctx = {setTimeout, clearTimeout}; loadDashboardCore({files: ['state-delta'], autoRequires: false, context: ctx});
   const bus = ctx.StateDelta.createCommandBus(); globalThis.StateDelta = {commands: bus};
   bus.observe(7, 'full', {map: 'g8l_hub', mode: 'PERSISTENT_IDLE', rev: 21, owner: 'SERVER_AGENT', own: 'SERVER_AGENT', resident: true});
   const calls = [], session = new ServiceEntrySession({storage: storage(), newId: () => id, request: async (path, options) => {
@@ -234,7 +237,7 @@ for (const outcome of ['confirmed','rejected','timeout','wrong-character','stale
 
 for (const outcome of ['success','failure','transport-timeout','push-timeout']) test(`r14e6 A67/B43: ${outcome} has one POST and zero follow-up GET/resend`, async () => {
   const previous = globalThis.StateDelta, calls = [], saved = storage();
-  const ctx = {setTimeout, clearTimeout}; vm.runInNewContext(read('ops/ro-stack/dashboard/state-delta.js'), ctx);
+  const ctx = {setTimeout, clearTimeout}; loadDashboardCore({files: ['state-delta'], autoRequires: false, context: ctx});
   const bus = ctx.StateDelta.createCommandBus(); globalThis.StateDelta = {commands: bus};
   try {
     const control = createHubReturn({storage: saved, newId: () => id, timeoutMs: 5, request: async (path, options) => {

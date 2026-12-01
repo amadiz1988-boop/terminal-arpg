@@ -82,10 +82,21 @@ test('F106 registrations: the savepoint.set row and the set_saved_town allowlist
   assert.equal(COMMAND_TABLE.some(row => row.path === '/api/saved-town'), false, 'no row names the route');
   const actions = ownershipActionsFrom({AUCTION_ACTIONS, CHAT_ACTIONS, VOICE_ACTION});
   for (const action of CLOSED_ACTIONS) assert.equal(actions.includes(action), false, action);
-  for (const action of ['world_map_teleport', 'service_save_point', 'talk_to_npc', 'run_server_command'])
+  for (const action of ['world_map_teleport', 'service_storage_withdraw', 'talk_to_npc', 'run_server_command'])
     assert.equal(actions.includes(action), true, action + ' stays');
   for (const id of ['travel.town', 'hunt.target', 'job.first', 'npc.dialog'])
     assert.ok(COMMAND_TABLE.find(row => row.id === id), id + ' stays');
+});
+
+// G8L-211 R2 (D25 U6): Native dropped the three buttonless legacy service commands; no row and no allowlist entry may name them.
+test('R2 registrations: svc.savePoint / svc.transport rows and the three retired service actions are gone', () => {
+  const retired = ['service_save_point', 'service_transport', 'service_status_reset'];
+  for (const id of ['svc.savePoint', 'svc.transport'])
+    assert.equal(COMMAND_TABLE.find(row => row.id === id), undefined, id);
+  assert.equal(COMMAND_TABLE.some(row => retired.includes(row.native) || retired.includes(row.match?.action)), false, 'no row names a retired action');
+  const actions = ownershipActionsFrom({AUCTION_ACTIONS, CHAT_ACTIONS, VOICE_ACTION});
+  for (const action of retired) assert.equal(actions.includes(action), false, action);
+  assert.equal(actions.includes('service_storage_withdraw'), true, 'the neighbour stays');
 });
 
 test('F106 mutations: a restored route, row or allowlist entry is killed in memory', {timeout: 240000}, () => {

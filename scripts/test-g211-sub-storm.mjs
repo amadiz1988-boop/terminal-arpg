@@ -65,7 +65,7 @@ class SlowResponse extends EventEmitter {
 
 function rig(characters, hwm = 900, options = {}) {
   const hub = new NativeHub(), relay = new PaNotifyRelay({ transport: hub });
-  const broker = new StateSseBroker({ relay, changeCheckMs: 600000, heartbeatMs: 600000, maximumViewers: 100000, maximumViewersPerAccount: 4, ...options,
+  const broker = new StateSseBroker({ relay, changeCheckMs: 600000, heartbeatMs: 600000, maximumViewers: 100000, ...options,
     loadState: async () => { throw Error('DB/API forbidden'); } });
   broker.applySettings({ delta: true });
   const responses = new Map();

@@ -16,8 +16,8 @@ const mutations = [
   // Retired http-downgrades-confirmed: processStatCommandQueue's earlier bus.isTerminal(latest(id)) guard makes its assignment unreachable after a terminal push; stat-http-terminal-downgrade mutates that guard.
   ['skill-full-refresh', '  } finally { if (scope.isCurrent()) { skillCommandProjections.delete(commandId); button.disabled = false; } }', '  } finally { refresh(); if (scope.isCurrent()) { skillCommandProjections.delete(commandId); button.disabled = false; } }'],
   ['skill-raw-code', "      $('#skillNotice').textContent = skillRefusalText(settled);", "      $('#skillNotice').textContent = settled.reasonCode;"],
-  ['skill-refusal-no-withdraw', 'skills: projection.skills ?', 'skills: false ?'],
-  ['skill-authoritative-fields-refunded', "    if (typeof observeSkillAllocationField === 'function') observeSkillAllocationField(field);", ''],
+  ['skill-refusal-withdraws-native', "      $('#skillNotice').textContent = skillRefusalText(settled);", "      lastState.derived.skills[0].level = 0; lastState.derived.skillPoint += 1; $('#skillNotice').textContent = skillRefusalText(settled);"],
+  ['skill-authoritative-fields-refunded', '    const outcome = bus.outcome(settled);', '    if (settled.receipt) { lastState.derived.skills[0].level = settled.receipt.level; lastState.derived.skillPoint = settled.receipt.points; } const outcome = bus.outcome(settled);'],
   ['http-after-terminal-downgrades', 'if (!scope.isCurrent() || bus.isTerminal(bus.latest(commandId))) return;', "if (!scope.isCurrent()) return; if (bus.isTerminal(bus.latest(commandId))) { $('#skillNotice').textContent = error.message; return; }"],
   ['unknown-closure-rolls-back', '      intent.closed = true; intent.resolve({ accepted: false, reason: command.reasonCode });', '      settleStatIntent(intent, { accepted: false, reason: command.reasonCode });'],
   ['worldmap-leaks-outer-waiter', "      else settle(reject, new Error('畫面已切換，停止等待傳送結果'));", ''],

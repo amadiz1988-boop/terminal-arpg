@@ -15,8 +15,8 @@ if (stage && /ghost-island-production/i.test(path.resolve(stage))) throw Error('
 const roots = { gods: path.join(source, 'gacha-lucky-gods'), exchange: path.join(source, 'hunt-exchange-zerofuku') };
 const pick = [];
 const add = (prefix, dir, rel) => pick.push({ path: prefix + '/' + rel.replaceAll('\\', '/'), file: path.join(dir, rel) });
-for (const f of ['manifest.json', 'pools.json']) add('gods', roots.gods, f);
-for (const f of fs.readdirSync(path.join(roots.gods, 'films'))) if (/^god-\d-[a-z]+(-poster\.jpg|\.mp4)$/.test(f)) add('gods', roots.gods, 'films/' + f);
+for (const f of ['manifest.json', 'manifest-r2.json', 'pools.json']) add('gods', roots.gods, f);
+for (const f of fs.readdirSync(path.join(roots.gods, 'films'))) if (/^god-\d-[a-z]+(-poster(-r2)?\.jpg|(-r2)?\.mp4)$/.test(f)) add('gods', roots.gods, 'films/' + f);
 for (const f of fs.readdirSync(path.join(roots.gods, 'item-icons'))) if (/\.png$/i.test(f)) add('gods', roots.gods, 'item-icons/' + f);
 add('exchange', roots.exchange, 'manifest.json');
 for (const f of fs.readdirSync(path.join(roots.exchange, 'films'))) if (/^exchange-.*(-poster\.jpg|\.mp4)$/.test(f)) add('exchange', roots.exchange, 'films/' + f);

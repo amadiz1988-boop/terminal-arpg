@@ -1,0 +1,14 @@
+{
+  "source": "2026-11-01-lobby-batch2/manifest-draft.json; user approved 2026-11-02-sins-chest-circle",
+  "npcs": [
+    {"id":"pride","region":[0.621,0.316,0.77,0.446],"startAt":0},
+    {"id":"wrath","region":[0.486,0.343,0.653,0.503],"startAt":0},
+    {"id":"envy","region":[0.447,0.425,0.52,0.617],"startAt":0},
+    {"id":"greed","region":[0.634,0.41,0.794,0.588],"startAt":0},
+    {"id":"lust","region":[0.624,0.404,0.789,0.565],"startAt":0},
+    {"id":"gluttony","region":[0.581,0.371,0.768,0.545],"startAt":0},
+    {"id":"sloth","region":[0.657,0.458,0.808,0.608],"startAt":0}
+  ],
+  "envyIdleV4Sha256":"b6bfa61471d467c81e5dab4f7a5424a81f7941793ee95c73996e56234a7d0f83",
+  "envyShockRetainedSha256":"ff55f049a8192119767326cc0be2974bedd838929d02e19fc92c18ff5e9ea877"
+}

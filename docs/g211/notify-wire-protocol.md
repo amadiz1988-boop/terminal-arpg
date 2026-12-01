@@ -26,6 +26,7 @@ server's own consumer copy of the pushed fields is `pa-live-projection.mjs` (`br
 | `SUB <cid> <token>` | Subscribe to character `cid` (decimal char_id) **and take it over**: `token` becomes the holder (see below). **The hub MUST answer with a `full` event for `cid` (reason `"sub"`) if the character is resident**, so first subscription self-syncs. Same token again = idempotent. |
 | `RESUME <cid> <token> <last-seq>` | Re-claim `cid` with a token the node already used (reconnect, phone screen back on, hub reconnect). If nobody holds `cid`, or `token` is the holder: same as `SUB` (holder = `token`, answered with a `full`). If another token holds it: the hub does **not** change the holder and answers the requester's connection with `TAKEN <cid> <token>`. |
 | `UNSUB <cid> <token>` | Release `cid` **only if `token` is still the holder** (a late UNSUB from a taken-over connection must not release the new holder). No reply. |
+| `CMD <cid>` | Disposable command pickup hint (decimal cid 1..4294967295), no token, command payload or reply. Sent only after a fresh INSERT on an already-connected transport; never opens a socket or queues/replays under backpressure. Old hubs ignore it. Web `PERSISTENT_AGENT_CMD_HINT=0` disables CMD only; the incumbent UDP wake remains during S3. DB rows and existing result pushes stay authoritative. |
 | `PING` | Heartbeat, sent every 5 s while the connection is up. Any upstream line counts as activity; the hub removes every ownership of a node after 15 s of upstream silence. Answered with `PONG`. |
 | `SNAP <cid>` | Request a `full` event for `cid` (reason `"snap"`). Web sends it on a gap or an epoch change (never from the safety net); rate limited to one per character per second. Hub should debounce (DESIGN: 200 ms per character). |
 
@@ -90,6 +91,36 @@ When the hub connection drops, every channel position becomes untrusted immediat
 retain their last data and lock) until the hub answers the re-sent `RESUME` with a `full`.
 A same-epoch gone with seq <= applied seq is dropped. An effective gone is terminal even across gaps/epochs: send SSE gone, display offline, clear the ring and await a newer full without SNAP, legacy fallback or reconnect. The only delta forwarded and applied after gone is the logout closing delta (`r=RELEASED` or `f.resident:false`, same epoch, seq+1; the character stays offline); any other delta, gap or epoch waits for the full. Gone is not a disconnect: the browser keeps the stream, shows 待機中 and does not lock; a reconnect while gone and the hub is up gets the relay's copy of that terminal gone again (same id), which lifts the lock (the transport is back and Native is reachable). While the hub is down the copy is not replayed: like a resident character the browser stays locked (30 s rule) until the re-sent SUB is answered with a gone or a full.
 HP coalescing (300 ms) is Native's job; Web applies every event it gets.
+
+## Sight lane (`t:"sight"`, E0 / W-SIGHT-1 / W-SIGHT-2)
+
+Web W-SIGHT-1 is transport-only; W-SIGHT-2 supplies the pure entity store and server-time playback core.
+Native producer / `odin_eye` command / `eye` provider landed with Native #264; the browser listener and lifecycle landed with S11-A (`dashboard/odin-sight-link.mjs`); drawing (S11-B/C) is not implemented. The proposed Native CTR §6, event-row source citations and actual
+four-table row specifications are mirrored in [sight-contract.md](sight-contract.md); generated Native contract
+copies under docs/g211/native-contract/ are synchronized at the fixed Native SHA in their manifest.
+
+Native envelope: `{v:1,t:"sight",cid,aid,epoch,k,ts,ss}`. `k:"base"` starts with `ss:0`, `why:OPEN|MAP|REBASE|OWNER`,
+`map,self`; following `k:"ev"` frames carry ordered `ev` arrays; `k:"end"` carries `why:CLOSE|OWNER|GONE`.
+The proposed event vocabulary is `in,mv,stop,out,act,skl,hp,look,cast,cancel,use,gnd,unit,unitdel,opt,sc,fx,emo,rec,slide,misc,mvp`,
+including `in.lv`, each with server wall-clock `at` milliseconds. CTR §6.2 defines the final-packet mappings and
+recipient filters; `unitdel` only supplies its unit ID and `sc.ms` is absent when the original packet has no duration.
+Sight `ss` belongs to its owner/base lifecycle, never to state `seq`; it has no state replay or SNAP recovery.
+Native must reset the eye flag on every owner change and require a fresh matching-owner command to open it.
+
+For a subscribed character, the relay forwards v1 sight before any state full, during state resync, and after gone,
+like the independent combat lane. It does not parse/validate `k`, `ss`, event rows or unknown payload extensions,
+mutate the input, cache/replay frames, request snapshots or advance state epoch/seq. The internal wrapper adds
+`type:"sight"` and uses the subscribed numeric `cid`, exactly like combat.
+
+The existing broker writes `event: sight` on the same `/api/state-stream`, to that character's delta-enabled viewers
+only. JSON data preserves the Native payload and adds `type:"sight",characterId:<cid>`; there is **no `id:` line**,
+so sight never changes EventSource's state Last-Event-ID. No new route, subscription topic, timer, read or command
+path is added. `send:sight` and relay `sight` are registered as live flows (F001, F002).
+
+All sight frames share the existing inclusive 512 KiB per-viewer cap below: exact fit writes even if `write()` returns
+false; subsequent fitting frames still write; drain does not resend sight. A frame one byte over closes only that
+viewer, records the existing over-limit metric/log and releases the subscription if it was the last viewer.
+These are Web transport guarantees; what Native produces is specified in [sight-contract.md](sight-contract.md).
 
 ## Web → browser (SSE `/api/state-stream`)
 

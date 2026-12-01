@@ -4,6 +4,8 @@ public/ro/data/map-names.json text eol=lf
 public/ro/data/monster-names-tw.json text eol=lf
 public/ro/data/rainbow-item-drops.json text eol=lf
 public/ro/data/rainbow-item-drops.json.gz binary
+public/ro/data/odin-map-cells/index.json text eol=lf
+public/ro/data/odin-map-cells/*.bin binary
 public/ro/client/world-map/positions.json text eol=lf
 public/ro/client/world-map/manifest.json text eol=lf
 .githooks/* text eol=lf
@@ -292,6 +294,27 @@ archive/G8L-236-production-payload/ops/ro-stack/dashboard/rainbow-item-search.js
 archive/G8L-236-production-payload/public/ro/data/rainbow-item-drops.json -text whitespace=cr-at-eol
 archive/G8L-236-production-payload/public/ro/data/rainbow-item-drops.json.gz -text whitespace=cr-at-eol
 docs/g211/native-contract/* -text
+
+# Pinned RBL source fixtures are data: preserve original CP949 bytes and CRLF.
+scripts/fixtures/rbl-fx-00018f7/*.js -text whitespace=cr-at-eol
+# G8L-211 P1/B1: pinned roBrowserLegacy 00018f7 entity and screen-pipeline sources (SOURCE.json pins every blob; some are CRLF upstream; B1 adds shader/text ?raw files).
+scripts/fixtures/rbl-entity-00018f7/** -text whitespace=cr-at-eol
+scripts/fixtures/rbl-entity-00018f7/SOURCE.json text eol=lf
+# G8L-211 Q1: pinned roBrowserLegacy 00018f7 ground / world loaders and ground shaders (the shaders are CRLF upstream).
+scripts/fixtures/rbl-ground-00018f7/**/*.js -text whitespace=cr-at-eol
+scripts/fixtures/rbl-ground-00018f7/**/*.vs -text whitespace=cr-at-eol
+scripts/fixtures/rbl-ground-00018f7/**/*.fs -text whitespace=cr-at-eol
+scripts/fixtures/rbl-ground-00018f7/SOURCE.json text eol=lf
+
+# S9 generator checks and provenance hashes require exact LF bytes.
+docs/project-control/odin-fx-v1-private-assets.json text eol=lf
+docs/project-control/odin-damage-v1-private-assets.json text eol=lf
+public/ro/client/damage/manifest.json text eol=lf
+public/ro/client/damage/provenance.json text eol=lf
+scripts/fixtures/odin-fx-mob-skills.json text eol=lf
+scripts/fixtures/odin-fx-scope.json text eol=lf
+scripts/fixtures/rbl-fx-00018f7/SOURCE.json text eol=lf
+ops/ro-stack/dashboard/effect-table.generated.mjs text eol=lf
 
 # Content-addressed classic script/CSS URLs must hash identical bytes on every checkout.
 ops/ro-stack/dashboard/*.js text eol=lf

@@ -46,20 +46,19 @@ test('card synthesis contract covers partial deletion rejection and removes the 
   assert.doesNotMatch(rejects, /all rejections before.*draw|ZENY_INSUFFICIENT/);
 });
 
-test('pinned reason-codes.json Native56a1 newshape: exact sections and measured counts, authoritative audience, admission included once', () => {
+test('pinned reason-codes.json: exact sections and Native artifact counts, authoritative audience, admission included once', () => {
   assert.deepEqual(Object.keys(file).sort(), ['_comment', 'admission', 'codes', 'pushOnly', 'sourceHashes']);
-  assert.equal(Object.keys(file.codes).length, 404);
-  assert.equal(Object.keys(file.admission).length, 309);
-  assert.equal(Object.keys(file.pushOnly).length, 15);
-  const pinned = JSON.parse(readRepo('docs/g211/native-contract/reason-codes.json'));
-  assert.equal(Object.keys(file.sourceHashes).length, Object.keys(pinned.sourceHashes).length);
+  // Equality with Native is the manifest SHA-256 check (verifyManifest / compareWithNative): this file is a byte copy, so a
+  // count compared with the same file proves nothing (DECISIONS 11/01 #508 review). Here: every section is present and non-empty.
+  for (const section of ['codes', 'admission', 'pushOnly', 'sourceHashes'])
+    assert.ok(Object.keys(file[section]).length > 0, `reason-codes.json ${section} is empty`);
   for (const added of ['src/map/persistent_agent_command_exit.inc', 'src/map/persistent_agent_command_result.hpp']) assert.ok(Object.hasOwn(file.sourceHashes, added), `sourceHashes missing ${added} (Native #102)`);
   for (const added of ['src/map/persistent_agent_types_execution.hpp', 'src/map/persistent_agent_types_farm_arrival.hpp', 'src/map/persistent_agent_types_farm_engagement_policy.hpp', 'src/map/persistent_agent_types_fly_rejection_policy.hpp', 'src/map/persistent_agent_types_gacha_hint.hpp', 'src/map/persistent_agent_types_hunt_safety.hpp', 'src/map/persistent_agent_types_live_export_policy.hpp']) assert.ok(Object.hasOwn(file.sourceHashes, added), `sourceHashes missing ${added} (Native #132 M1a-values-2: 00e0f7f3, c462e2fe)`);
   for (const section of ['codes', 'admission', 'pushOnly']) for (const [code, entry] of Object.entries(file[section])) {
     assert.ok(['player', 'test'].includes(entry.audience), `C1_TEXT:${section}.${code} has no Native audience`);
     assert.ok(['REJECT', 'UNCERTAIN', 'PROGRESS'].includes(entry.kind), `C4_KIND:${section}.${code}`);
   }
-  assert.equal(expectedCodes.size, 557);
+  assert.ok(expectedCodes.size > 0, 'reason-codes.json has no codes');
   assert.deepEqual(sortCodes(codes), sortCodes(expectedCodes.values()), 'C1_TEXT: allCodes must include admission and use Native audience, not code casing');
 });
 
@@ -127,7 +126,7 @@ test('C3: every U4 replaces[].nativeCode of the table is a player code of the pi
   assert.deepEqual(failures, [], failures.join('\n'));
 });
 
-test('legacy groups: synced admission and fixed C1/C4 are retired; C2 still awaits result-sites.json', () => {
+test('legacy groups: synced admission, fixed C1/C4 and C2 (result-sites.json) are retired', () => {
   assert.ok(Object.hasOwn(file, 'admission'));
-  assert.deepEqual(CODE_GROUPS.map(group => group.scope).sort(), ['c2-terminal-push']);
+  assert.deepEqual(CODE_GROUPS.map(group => group.scope).sort(), []);
 });

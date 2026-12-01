@@ -23,11 +23,20 @@ export const ALLOWLIST = Object.freeze([
   'ops/ro-stack/dashboard/poc/auction-v1/app.js::clearTimeout(liveTimer); liveTimer = setTimeout(() => liveWork(null, () => LIVE.client.refresh(liveFilter())), 300);',
 ]);
 
+// G8L-211 B1: roBrowserLegacy code is vendored verbatim under dashboard/vendor/rbl/ (GPL-3, browser side, not a state poll).
+// The whole directory is out of scope; wiring it into the page (B3) gets its own review. Only this one path is excluded.
+export const EXCLUDED_DIRS = Object.freeze(['ops/ro-stack/dashboard/vendor/rbl']);
+const isExcluded = (path) => {
+  const norm = path.replace(/\\/g, '/');
+  return EXCLUDED_DIRS.some((dir) => norm === dir || norm.endsWith(`/${dir}`));
+};
+
 function* walk(dir) {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     const path = join(dir, entry.name);
-    if (entry.isDirectory()) yield* walk(path);
-    else if (/\.(?:js|mjs)$/.test(entry.name)) yield path;
+    if (entry.isDirectory()) {
+      if (!isExcluded(path)) yield* walk(path);
+    } else if (/\.(?:js|mjs)$/.test(entry.name)) yield path;
   }
 }
 
@@ -92,6 +101,13 @@ export function findTimerPolls(text, file) {
   return found;
 }
 export const TIMER_ALLOWLIST = Object.freeze([
+  // 11/27 開場動畫（照 Hub public/splash.js）：本機音效淡出 6 步，與開場收尾檢查（最長 4.2 秒、收掉即 clearInterval）；不讀遊戲狀態、不發請求。
+  "interval::ops/ro-stack/dashboard/idle-splash.js::function hush(){var a=au;if(!a)return;au=null;var v=a.volume,n=0,f=setInterval(function(){n++;try{a.volume=Math.max(0,v*(1-n/6))}catch{}if(n>=6){clearInterval(f",
+  "interval::ops/ro-stack/dashboard/idle-splash.js::var MIN=calm?500:SE1+700,MAX=4200,iv=setInterval(function(){var t=performance.now()-t0;if(t>=MAX||(t>=MIN&&ready())){clearInterval(iv);out()}},60);",
+  // R7e（11/05）：本機 bitmap 回收、不讀狀態、不發請求；原廠 MapRenderer.js:375-376 每幀觸發 MemoryManager.js:111-155 的 10 秒節流掃表／idle 分批回收；保留 rAF 外計時器以守 M52 每幀工作量上限。
+  "interval::ops/ro-stack/dashboard/appearance-raw-loader.mjs::if(autoCollect){timer=setInterval(()=>scheduleCollect(),10000);timer.unref?.();}",
+  // O5(b)：hint 事件觸發去抖一次、非輪詢；DECISIONS.md:1922；原廠 intif.cpp:2663-2666。
+  "timeout-poll::ops/ro-stack/dashboard/mail-panel.mjs::hintTimer = setTimeout(() => {",
   "interval::ops/ro-stack/dashboard/app.js::worldMapCooldownTimer = setInterval(() => void tick(), 1000);",
   "timeout-poll::ops/ro-stack/dashboard/app.js::audioSaveTimer = setTimeout(() => {",
   "timeout-poll::ops/ro-stack/dashboard/app.js::petSettingsSaveTimer = setTimeout(() => {",
@@ -161,6 +177,8 @@ export const PANEL_FETCH_BASELINE = Object.freeze({
   "ops/ro-stack/dashboard/gacha-shell.mjs": 1,
   "ops/ro-stack/dashboard/job-change-session.mjs": 3,
   "ops/ro-stack/dashboard/kafra-ui.mjs": 3,
+  // +1 G8L-211 #537 眾神殿：貢獻鈕的代幣圖 img src（靜態素材，同 top-bar.css 那張），不是狀態讀取、沒有計時器。
+  "ops/ro-stack/dashboard/lobby-stage.mjs": 1,
   "ops/ro-stack/dashboard/login-register.mjs": 2,
   "ops/ro-stack/dashboard/merchant-ui.mjs": 5,
   "ops/ro-stack/dashboard/player-web-observability.js": 2,

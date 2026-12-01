@@ -16,8 +16,7 @@ G8L-211 PK-TT 的 Web 部分（TT-W）。設計出處：`g211-tt-plan/PLAN.md`�
 - `scripts/g211-tt/command-examples.mjs`：每列至少 1 合法、2 不合法範例（只給測試用，不進正式程式）。
 - `scripts/g211-tt/entries.mjs`：A 檢查怎麼走到每列的「真入口」。`wired` 列找不到入口＝`ENTRY_MISSING`（紅，不是跳過）。W-GATE 合併後在這裡補 adapter。
 - `docs/g211/native-contract/*.json`＋`manifest.json`：Native 產生檔的釘選副本（`sync-native-contract.mjs` 複製並寫 manifest，**不准手改**；目錄標 `-text`，位元組不被換行轉換）。
-- 同目錄的 Web 推導檔（`pins.mjs` `DERIVED_FILES`，記在 manifest `derived`）：Native 沒有這張表，由 Web 腳本從 Native 原始碼推出，同樣不准手改、雜湊受檢，sync 不刪它。`standby-reasons.json`＝`live_standby_reason` 會推的全部待機原因（`scripts/g211-tt/extract-standby-reasons.mjs --native <repo> --ref <sha> --write`；`--check` 對 Native 重推比對）。
-- standby 語意比對與 Native PR155 `normalize_contract_owners` 對齊：只移除 `src/...::` 的檔名路徑，各 code 的 sites 以排序多重集合比較，保留 namespace／函式／overload／標籤與重複數量。產生檔仍保留完整 owner 供追溯；Native 副本的位元組與 manifest hash 檢查不變。
+- `standby-reasons.json` 同樣是 Native `tools/pa-command-contract/` 的逐位元組副本，含 codes／sites／coverage；由同一同步器及 manifest.files 管理，不另重推導或正規化。舊 extractor CLI 已退休，既有 parser fixture helpers 僅供歷史測試相容，不再產生或驗證 Native pin（DECISIONS.md:1860）。
 - `scripts/lib/g211-tt/deadlines.mjs`（期限規則：每個理由的負責包、列的 `until` 取最晚、早於負責包＝紅）、`command-page.mjs`＋`scripts/g211-tt/run-command-page.mjs`（A4 的 page fixture 子程序）。
 - `scripts/lib/g211-tt/`：`route-scan`（從程式的請求處理函式讀出 POST／PUT 路由與「走到 Native 指令佇列」，與表雙向比對；不經過 `isPlayerCommandRoute`）、`runner`（A／B／C 檢查）、`table-model`（列完整性、legacy 證據、#260 路由登記對照、Native 動作名與動作值）、`ratchet`、`pins`、`base-ref`（取 origin/main）、`page`（真 state-delta／state-apply 在 node:vm）、`memory-db`、`dashboard-slice`、`reason-text`、`c1-measure`、`mutant`。
 - 測試：`scripts/test-g211-tt-{self,table,routes,commands,fields,reasons,ratchet,deadlines}.mjs`；`npm run test:g211-tt`（已掛在 `test:g211-notify` 後面，所以 CI 與 localci 都會跑）。
@@ -56,6 +55,9 @@ G8L-211 PK-TT 的 Web 部分（TT-W）。設計出處：`g211-tt-plan/PLAN.md`�
 | `NOT_COMMAND_DUP:` | `NOT_COMMAND_ROUTES` 同一個 key 列了兩次 |
 | `NOT_COMMAND_DEBT:` | 欠債（`queues:true`）缺 `until`，或沒有 `queues:true` 的項目卻帶了 `owner`／`until` |
 | `NOT_COMMAND_STALE:` | `NOT_COMMAND_ROUTES` 的項目對應的路由程式裡已經沒有 |
+| `NOT_COMMAND_SERVER_SOURCE:` | `serverSource`（W-GATE Q6：伺服器來源路由）寫錯：空字串、兩條路由共用同一個來源、同時寫 `queues:true` 或 `reviewedSinks` |
+| `NOT_COMMAND_SERVER_SOURCE_UNKNOWN:` | `serverSource` 寫的 id 不在 `SERVER_SOURCES`（`command-gate.mjs`）：不算已覆蓋（該路由照樣是 `NOT_COMMAND_QUEUES:`）；登記來源或拿掉 `serverSource`。閘門端同一檢查：`createCommandGate` 遇未登記 id 拋 `SERVER_SOURCE_UNKNOWN`，啟動即停 |
+| `NOT_COMMAND_SERVER_SOURCE_STALE:` | 項目寫了 `serverSource`，但路由已不再走到 Native 指令佇列：刪掉 `serverSource` |
 | `STALE_LEGACY:Q` | 項目寫了 `queues:true`，但程式已不再走到指令佇列：把 `queues:true` 刪掉 |
 | `ROW_NATIVE_UNKNOWN:` | 列的 `native` 動作名不在釘選的 Native 登記檔 `persistent_agent_commands.json`（或不是 `enqueueAdmitted`）；native 列沒寫動作名（只有 RETIRE 的死路由可以沒有）。家族列（`social.chat`＝聊天頻道）逐一檢查 |
 | `ROW_NATIVE_MISMATCH:` | 通用 ownership 路由的列：`match.action` 與 `native` 不是同一個字（這條路由原樣把 `action` 轉給 Native） |
@@ -143,6 +145,8 @@ A3e（過場，中控裁定 2，以及 DECISIONS「g211-plan-fix 待裁 11 件�
 | `B2_RELAY:` | 轉接站沒轉出該欄位的 delta |
 | `B2_EXTRA_CELL:` | 推一個欄位標髒了它以外的格子；`KNOWN_NOT_DRAWN` 的鍵標髒了任何格子 |
 | `B2_FETCH:` | 套用欄位時發了 fetch |
+| `B2_REQUIRED_CELL:` | 技能欄位（sk）推送後沒有標髒必須重畫的格子（skills／jobChange） |
+| `B2_SKILL_STATE:` | 技能欄位套用後 derived 狀態不對：缺 reducer 路徑或 skillsReady、基線就露出技能、移除後還留舊別名 |
 | `B3_BYTES:` | 最壞值超過單 frame 上限，或整份超過每觀看者上限，或沒量測（pending 的 notify-fields 由 legacy 群組容許未量測） |
 
 ### C：原因碼
@@ -169,7 +173,7 @@ W-GATE 通用閘門、`ReasonText` 單一白話函式（W-RESULT）、任何畫�
 - 日期模擬：`G211_TT_TODAY=2026-10-31 node --test scripts/test-g211-tt-table.mjs scripts/test-g211-tt-ratchet.mjs`；`test-g211-tt-deadlines.mjs` 把 10/31、11/04、11/15 各跑一次，並逐日（10/20–11/30）檢查「列轉紅時，它的所有負責包都已過期」。到期轉紅＝包延誤的訊號，不是規則本身造成的死結。
 
 ## `NOT_COMMAND_ROUTES`（不是指令的路由）與欠債
-程式的 POST／PUT 路由，每一條都要有人說清楚是什麼：是指令就要有表上的列；不是指令就列進 `scripts/g211-tt/registers.mjs` 的 `NOT_COMMAND_ROUTES`（`key`＝`route-scan.mjs` 的 `routeKey`，`why`＝理由）。`queues` 是**量出來**的：路由的程式走到 Native 指令佇列，項目就必須寫 `queues:true`（`NOT_COMMAND_QUEUES:`）；寫了卻沒走到＝`STALE_LEGACY:Q`。`queues:true` 是欠債（指令路由沒有列）：要有 `owner` 與 `until`（不得早於負責包），走棘輪（新增＝`RATCHET_NEW_LEGACY:queues:<路徑>`、期限只能提前、到期＝`LEGACY_EXPIRED:queues:<路徑>`）。現有四筆（`POST /api/characters`、`POST /api/social/voice` 是 fix2 量出來的；fix3 的盡力而為掃描又量出 `POST regex:…/agent/(autonomy|farm)`＝admin 的 claim／farm（runAdminAgentAction）與 `ANY /api/state`＝GET 狀態快照經 quest page runtime 走到佇列），TT-W 之前的 51 列沒有它們；負責包與期限是 INFERENCE，由中控確認或改派。欠債也跟著負責包的一次性展延（棘輪的 `followsExtension`）：包依決定卡延後時，欠債的 `until` 可以跟到同一天，不可更晚（快照記 `packs`）。
+程式的 POST／PUT 路由，每一條都要有人說清楚是什麼：是指令就要有表上的列；不是指令就列進 `scripts/g211-tt/registers.mjs` 的 `NOT_COMMAND_ROUTES`（`key`＝`route-scan.mjs` 的 `routeKey`，`why`＝理由）。`queues` 是**量出來**的：路由的程式走到 Native 指令佇列，項目就必須寫 `queues:true`（`NOT_COMMAND_QUEUES:`）；寫了卻沒走到＝`STALE_LEGACY:Q`。`queues:true` 是欠債（指令路由沒有列）：要有 `owner` 與 `until`（不得早於負責包），走棘輪（新增＝`RATCHET_NEW_LEGACY:queues:<路徑>`、期限只能提前、到期＝`LEGACY_EXPIRED:queues:<路徑>`）。欠債原本四筆（fix2 量出 `POST /api/characters`、`POST /api/social/voice`；fix3 量出 `POST regex:…/agent/(autonomy|farm)` 與 `ANY /api/state`）。`ANY /api/state` 已不是欠債（現行項目沒有 `queues:true`，掃描量不到佇列）；W-GATE Q6（DECISIONS 2026-10-21）裁定建角與管理是**伺服器來源**、不是玩家指令，所以這兩條改寫 `serverSource:<SERVER_SOURCES id>`：路由在閘門裡綁定那一個來源（`route-table.mjs` 的 `NON_COMMAND_ROUTES` 帶同一個 `serverSource`），請求內只能寫該來源的動作、其他一律 `COMMAND_WRITE_UNGRANTED`（這句只在 enforce 模式成立；預設 log 模式＝Q5 觀察窗既有行為，非本來源動作記 `wouldRefuse` 後照樣發授權）；它不是欠債，剩下的「伺服器自己組指令」債留在 `SERVER_SOURCES` 自己的負責包與期限（`test-g211-server-sources.mjs`）。`serverSource` 一個來源只准一條路由，不能和 `queues:true`／`reviewedSinks` 並用；行為證據 `scripts/test-g211-wgate-server-source-routes.mjs`。剩下的欠債只有 `POST /api/social/voice`（Q6：語音上傳＝J3 指令列）。欠債也跟著負責包的一次性展延（棘輪的 `followsExtension`）：包依決定卡延後時，欠債的 `until` 可以跟到同一天，不可更晚（快照記 `packs`）。
 
 ## Q1 與 origin/main
 Q1（`commandRoutes`／`ownershipActions` 與 `a91d7cba6` 逐字相同）證明「把清單搬進表」沒改行為，只在 origin/main 還沒有指令表時比；表進 main 之後，列數與集合由棘輪管（legacy 只減、新列必須 wired、活路由不准刪列），新增一列不需要改測試（審查 m1）。

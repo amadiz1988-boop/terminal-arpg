@@ -44,7 +44,7 @@ function fakeDom(specs) {
 }
 const kindTabs = SERVICE_KINDS.map((kind) => `[data-tab="${kind.toLowerCase()}"]`);
 const worldTreeDom = () => fakeDom([
-  {id: 'returnWorldTree'},
+  {id: 'hubReturnService', attrs: {'data-world-tree-service': 'hub'}},
   ...SERVICE_KINDS.map((kind) => ({attrs: {'data-tab': kind.toLowerCase(), 'data-world-tree-service': kind.toLowerCase()}})),
   ...SERVICE_KINDS.map((kind) => ({attrs: {'data-tab': kind.toLowerCase()}})), // G95 nav tabs
   {attrs: {'data-world-tree-service': 'gacha'}},
@@ -119,7 +119,7 @@ test('every World Tree entry in index.html is covered and every holder is wired'
   const portalButtons = portal.match(/<button[^>]*class="world-tree-service"[^>]*>/g) ?? [];
   assert.ok(portalButtons.length >= SERVICE_KINDS.length + 1, 'portal buttons found');
   for (const button of portalButtons) assert.match(button, /data-world-tree-service="/, `covered by ${TELEPORT_LOCK_ENTRIES.join(',')}`);
-  assert.match(html, /<button id="returnWorldTree"/);
+  assert.match(html, /<button type="button" id="hubReturnService"/);
   const view = dash('service-entry.mjs'), back = dash('world-tree-return.mjs'), app = dash('app.js');
   assert.match(view, /teleportLock\?\.addEntries\(\.\.\.Object\.keys\(titles\)/, 'service tabs registered');
   assert.match(view, /if\(locked\)serviceLock\?\?=teleportLock\.claim\('service-entry'\);else\{teleportLock\.release\(serviceLock\);serviceLock=null;\}/);

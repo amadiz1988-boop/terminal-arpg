@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
+import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
 
 const dash = new URL('../ops/ro-stack/dashboard/', import.meta.url);
 const read = (name) => readFileSync(new URL(name, dash), 'utf8');
@@ -23,7 +24,7 @@ function harness() {
     renderStatQueueProjection() {}, stopStatHold() {}, markExperienceResponse() {}, markExperienceAuthoritative() {},
     statCost: () => 1, setCharacter() {}, appCommandScopeStub: true };
   context.globalThis = context;
-  for (const file of ['state-delta.js', 'state-delta-view.js', 'command-tracking.js', 'state-delta-commands.js']) vm.runInNewContext(read(file), context);
+  loadDashboardCore({files: ['state-delta', 'state-delta-view', 'command-tracking', 'state-delta-commands'], autoRequires: false, context: context});
   vm.runInNewContext(`let lastState = { character: { charId: 7 }, derived: { str: 1, agi: 1, vit: 1, int: 1, dex: 1, luk: 1, statusPoint: 10 } };
     let appCommandController = null, appCommandCharId = null;
     const statCommandQueue = [], skillCommandProjections = new Map(), itemCommandObservers = new Map(), pendingItemCommands = new Set(), optimisticItemActions = new Map();

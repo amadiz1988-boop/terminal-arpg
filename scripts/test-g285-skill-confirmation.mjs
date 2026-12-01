@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { readFileSync } from 'node:fs';
 import { runClassicAppInContext } from './lib/classic-app-fixture.mjs';
+import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
 
 const dash = name => readFileSync(new URL(`../ops/ro-stack/dashboard/${name}`, import.meta.url), 'utf8');
 const app = dash('app.js');
@@ -38,14 +39,12 @@ function rig() {
       return { command: { commandId: body.commandId, charId: 150001, action: 'skill_point', status: 'QUEUED', reasonCode: null } };
     } });
   c.globalThis = c;
-  vm.runInContext(dash('state-delta.js'), c);
-  vm.runInContext(dash('state-delta-commands.js'), c);
+  loadDashboardCore({files: ['state-delta', 'state-delta-commands'], autoRequires: false, context: c});
   c.StateDelta.commands = c.StateDelta.createCommandBus({ setTimer: t.setTimer, clearTimer: t.clearTimer });
   runClassicAppInContext(`let lastState = { character: { charId: 150001 }, derived: {
     skillPoint: 3, skills: [{ id: 1, level: 1 }], skillAutomation: {} } };
     const pendingItemCommands = new Map(), optimisticItemActions = new Map();
     ${between('const statCommandQueue = [];', '\nfunction trackStatIntent(')}
-    ${fn('awaitPushed')}
     ${between("$('#skillList').onclick =", "$('#firstJobChoices').onclick")}
     this.state = () => lastState;
     this.projections = skillCommandProjections;

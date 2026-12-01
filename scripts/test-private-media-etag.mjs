@@ -6,7 +6,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
-import {mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import {mkdtempSync, mkdirSync, readFileSync, rmSync, utimesSync, writeFileSync} from 'node:fs';
+import {open} from 'node:fs/promises';
+import {registerHooks} from 'node:module';
 import {dirname, join, resolve} from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 import {etagMatches} from '../ops/ro-stack/dashboard/service-entry-media-http.mjs';
@@ -16,8 +18,7 @@ const sha = bytes => createHash('sha256').update(bytes).digest('hex');
 const PRIVATE = 'private, no-cache';
 const GACHA_COPY = process.env.GACHA_PRIVATE_ASSET_ROOT
   || 'E:/codex-task-data/g211-deploy-nowarp-p1/web-prod/ops/ro-stack/gacha-private-assets';
-const AUCTION_COPY = process.env.G8L_AUCTION_ASSET_ROOT
-  || 'C:/Users/Administrator/Pictures/ROIMG/auction-sins';
+const AUCTION_COPY = (await import('./lib/auction-asset-root.mjs')).resolveAuctionAssetRoot();
 
 let instance = 0;
 const fresh = module => import(pathToFileURL(join(repo, module)).href + '?case=' + ++instance);
@@ -54,7 +55,7 @@ function stage(t, recordPath, names, source) {
 // temp file and only the path is in the hook. The product has no test-only record setter.
 const RECORD_READ = {
   'ops/ro-stack/gacha-media.mjs': "readFile(GACHA_ASSET_RECORD, 'utf8')",
-  'ops/ro-stack/auction-media.mjs': "readFile(new URL('../../docs/project-control/world-tree-auction-v1-private-assets.json', import.meta.url), 'utf8')",
+  'ops/ro-stack/auction-media.mjs': "readFile(runtimeDocUrl('auctionRecord'), 'utf8')",
 };
 function serveWithRecord(route, relative, dir, text) {
   const recordFile = join(dir, 'swapped-record.json');
@@ -228,4 +229,122 @@ test('auction route checks the account before it can answer 304', async () => {
   );
   assert.notEqual(out.status, 304);
   assert.equal(out.headers?.ETag, undefined);
+});
+
+// Stat-keyed verification: a file whose size, mtime, ctime and inode are unchanged is hashed once;
+// later requests (Range, 304, HEAD) read only what they send. The io is the product's injectable
+// open; the spy counts bytes actually read through the handle.
+function countingIo(counter) {
+  return {
+    open: async (...args) => {
+      const handle = await open(...args);
+      return {
+        stat: () => handle.stat(),
+        close: () => handle.close(),
+        read: async (...readArgs) => {
+          const result = await handle.read(...readArgs);
+          counter.bytes += result.bytesRead; counter.reads += 1;
+          return result;
+        },
+      };
+    },
+  };
+}
+const FILM = 'films/sin-1-pride.mp4';
+async function serveCounted(mod, io, counter, dir, headers = {}, method = 'GET') {
+  const out = response(); counter.bytes = 0; counter.reads = 0;
+  await mod.serveAuctionMedia(request(headers, method), out, FILM, dir, io);
+  return out;
+}
+
+test('auction: the second request for an unchanged file does not read the whole file again', async t => {
+  const mod = await fresh('ops/ro-stack/auction-media.mjs');
+  const {dir, rows} = stage(t, 'docs/project-control/world-tree-auction-v1-private-assets.json', [FILM], AUCTION_COPY);
+  const counter = {bytes: 0, reads: 0}, io = countingIo(counter);
+  const first = await serveCounted(mod, io, counter, dir, {range: 'bytes=0-99'});
+  assert.equal(first.status, 206);
+  assert.ok(counter.bytes >= rows[0].bytes, 'first request verifies the whole file: ' + counter.bytes);
+  const second = await serveCounted(mod, io, counter, dir, {range: 'bytes=1000-1099'});
+  assert.equal(second.status, 206);
+  assert.equal(second.body.length, 100);
+  assert.deepEqual(second.body, readFileSync(join(dir, FILM)).subarray(1000, 1100));
+  assert.equal(counter.bytes, 100);
+  const conditional = await serveCounted(mod, io, counter, dir, {'if-none-match': `"${rows[0].sha256}"`});
+  assert.equal(conditional.status, 304);
+  assert.equal(counter.bytes, 0);
+  const head = await serveCounted(mod, io, counter, dir, {}, 'HEAD');
+  assert.equal(head.status, 200);
+  assert.equal(head.body, undefined);
+  assert.equal(counter.bytes, 0);
+});
+
+test('auction: a changed mtime verifies the file again, and matching bytes are still served', async t => {
+  const mod = await fresh('ops/ro-stack/auction-media.mjs');
+  const {dir, rows} = stage(t, 'docs/project-control/world-tree-auction-v1-private-assets.json', [FILM], AUCTION_COPY);
+  const counter = {bytes: 0, reads: 0}, io = countingIo(counter);
+  await serveCounted(mod, io, counter, dir, {range: 'bytes=0-9'});
+  utimesSync(join(dir, FILM), new Date(), new Date(Date.now() + 120_000));
+  const again = await serveCounted(mod, io, counter, dir, {range: 'bytes=0-9'});
+  assert.equal(again.status, 206);
+  assert.equal(again.headers.ETag, `"${rows[0].sha256}"`);
+  assert.ok(counter.bytes >= rows[0].bytes, 'stat changed, so the file is hashed again: ' + counter.bytes);
+  const settled = await serveCounted(mod, io, counter, dir, {range: 'bytes=0-9'});
+  assert.equal(settled.status, 206);
+  assert.equal(counter.bytes, 10);
+});
+
+for (const [name, change] of [
+  ['same-size substituted bytes with a new mtime', file => {
+    const bytes = readFileSync(file); bytes[bytes.length >> 1] ^= 0xff; writeFileSync(file, bytes);
+  }],
+  ['a different size', file => writeFileSync(file, Buffer.concat([readFileSync(file), Buffer.from('x')]))],
+]) {
+  test('auction: after a verified request, ' + name + ' is re-verified and refused with 503, no ETag, no 304', async t => {
+    const mod = await fresh('ops/ro-stack/auction-media.mjs');
+    const {dir, rows} = stage(t, 'docs/project-control/world-tree-auction-v1-private-assets.json', [FILM], AUCTION_COPY);
+    const counter = {bytes: 0, reads: 0}, io = countingIo(counter);
+    const ok = await serveCounted(mod, io, counter, dir, {range: 'bytes=0-9'});
+    assert.equal(ok.status, 206);
+    const file = join(dir, FILM);
+    change(file);
+    utimesSync(file, new Date(), new Date(Date.now() + 240_000));
+    const drifted = response();
+    await assert.rejects(
+      mod.serveAuctionMedia(request({'if-none-match': `"${rows[0].sha256}"`, range: 'bytes=0-9'}), drifted, FILM, dir, io),
+      error => error.status === 503 && error.message === 'AUCTION_PRIVATE_ASSET_DRIFT',
+    );
+    assert.equal(drifted.status, 0);
+    assert.equal(drifted.headers, null);
+    // The refusal is remembered nowhere: restoring the recorded bytes is accepted again.
+    writeFileSync(file, readFileSync(join(AUCTION_COPY, FILM)));
+    const restored = await serveCounted(mod, io, counter, dir, {range: 'bytes=0-9'});
+    assert.equal(restored.status, 206);
+  });
+}
+
+// The record read is pointed at a temp file by a load hook registered after (so run before) any
+// mutation hook; only this test's own import (query record-swap) is touched.
+test('auction: a verified file is verified again when the record names other bytes for it', async t => {
+  const {dir, rows, record} = stage(t, 'docs/project-control/world-tree-auction-v1-private-assets.json', [FILM], AUCTION_COPY);
+  const recordFile = join(dir, 'swapped-record.json');
+  writeFileSync(recordFile, JSON.stringify(record));
+  const from = RECORD_READ['ops/ro-stack/auction-media.mjs'];
+  const hooks = registerHooks({load(url, context, next) {
+    const loaded = next(url, context);
+    if (!url.includes('?record-swap=')) return loaded;
+    const source = String(loaded.source);
+    if (source.split(from).length !== 2) throw Error('record read anchor drift');
+    return {...loaded, source: source.replace(from, () => `readFile(${JSON.stringify(recordFile)}, 'utf8')`)};
+  }});
+  t.after(() => hooks.deregister());
+  const mod = await import(pathToFileURL(join(repo, 'ops/ro-stack/auction-media.mjs')).href + '?record-swap=' + ++instance);
+  const serve = async () => {
+    const out = response();
+    try { await mod.serveAuctionMedia(request({range: 'bytes=0-9'}), out, FILM, dir); } catch (error) { return error.status; }
+    return out.status;
+  };
+  assert.equal(await serve(), 206);
+  writeFileSync(recordFile, JSON.stringify({...record, files: record.files.map(file => file.path === FILM ? {...file, sha256: '0'.repeat(64)} : file)}));
+  assert.equal(await serve(), 503);
+  assert.equal(rows[0].path, FILM);
 });

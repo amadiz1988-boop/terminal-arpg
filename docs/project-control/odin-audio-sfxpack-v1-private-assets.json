@@ -1,0 +1,7799 @@
+{
+ "schema": "odin-audio-sfxpack-private-assets/1",
+ "source": "台版客戶端 GRF 拆包音檔（public/ro/client/sfx/official）。授權素材，不進 Git（.gitignore 擋 public/ro/client/**/*.wav）；本檔只記 bytes／sha256。",
+ "client": {
+  "manifestSha256": "dfcbb9a05970b2591035491c1e6bb07a3cef5b9ff070e7dbe98ef5ef35a78538",
+  "manifestRows": 241604,
+  "existingArchiveSha256": "913402ace1d3c67818b4f070650a07eb157a6d62df9e394d596d59b4c7e6678a"
+ },
+ "requestedCount": 858,
+ "fileCount": 858,
+ "totalBytes": 29045466,
+ "newFileCount": 832,
+ "newBytes": 28700148,
+ "grfMissingCount": 0,
+ "grfMissing": [],
+ "files": [
+  {
+   "path": "_attack_axe.wav",
+   "bytes": 13954,
+   "sha256": "84c135b71b7d255fffc402e1a1e4249d8fe5ae32e4118cba6a4fcb193247d001",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ],
+   "inCombatManifest": true
+  },
+  {
+   "path": "_attack_bow.wav",
+   "bytes": 18222,
+   "sha256": "3469e695dbef99bc2db7d676d70123888e057444c60fd5864a1ed02f1344c409",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ],
+   "inCombatManifest": true
+  },
+  {
+   "path": "_attack_dagger.wav",
+   "bytes": 4582,
+   "sha256": "9f75af63360c3e8a9724d7a4ef58aed89c9e6c86980efe0539a217f0b8e3301b",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ],
+   "inCombatManifest": true
+  },
+  {
+   "path": "_attack_katar.wav",
+   "bytes": 9446,
+   "sha256": "c1931a71dbfe023f3460a6a65f3a9dd93beb2aa02af922b2187cf697848afdbb",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "_attack_rod.wav",
+   "bytes": 7966,
+   "sha256": "9eafe5072b043790fd9f684df66fdb138bef91200b47a233ce0cb25760017480",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ],
+   "inCombatManifest": true
+  },
+  {
+   "path": "_attack_sword.wav",
+   "bytes": 12488,
+   "sha256": "bec57134cafdcf88e266b2b474f69e9a1256359002c024131ea2ca11d4f2640c",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ],
+   "inCombatManifest": true
+  },
+  {
+   "path": "_hit_arrow.wav",
+   "bytes": 13360,
+   "sha256": "d3d1df59ef78251d4f4327a628c3f1a482ed1b70b072a4602fc8c2f3d5cacbe2",
+   "grf": "data0.grf",
+   "refs": [
+    "table"
+   ],
+   "inCombatManifest": true
+  },
+  {
+   "path": "_hit_axe.wav",
+   "bytes": 16114,
+   "sha256": "0aa9becf023ffb18355314e071871d7bcf3fba479329f46868171791c83d1c1d",
+   "grf": "data0.grf",
+   "refs": [
+    "table"
+   ],
+   "inCombatManifest": true
+  },
+  {
+   "path": "_hit_fist1.wav",
+   "bytes": 11216,
+   "sha256": "9a188d3b22777d91b3e6e1460430fbe55e9f9bbe805d40944f18441e4bbff1a7",
+   "grf": "data0.grf",
+   "refs": [
+    "table"
+   ],
+   "inCombatManifest": true
+  },
+  {
+   "path": "_hit_fist2.wav",
+   "bytes": 10608,
+   "sha256": "81b20afd4ffd0c6437e703ace45eb66403fae5702494978159c813617900f5c5",
+   "grf": "data0.grf",
+   "refs": [
+    "table"
+   ],
+   "requestedAs": [
+    "_HIT_FIST2.wav"
+   ],
+   "inCombatManifest": true
+  },
+  {
+   "path": "_hit_fist3.wav",
+   "bytes": 10400,
+   "sha256": "cd10e1fa4cb185280015c95db6d86df71fdb18104445693b758695302b0c3bbc",
+   "grf": "data0.grf",
+   "refs": [
+    "table"
+   ],
+   "inCombatManifest": true
+  },
+  {
+   "path": "_hit_fist4.wav",
+   "bytes": 9200,
+   "sha256": "4cbe3ac2a13fa9e11e1faa5192e269ac18518b52edce8f128935c132ab32acec",
+   "grf": "data0.grf",
+   "refs": [
+    "table"
+   ],
+   "inCombatManifest": true
+  },
+  {
+   "path": "_hit_mace.wav",
+   "bytes": 16114,
+   "sha256": "54aef95af378a442c4b500f7b5535dfbe76c593ce6a614a48baa04637c47e72c",
+   "grf": "data0.grf",
+   "refs": [
+    "table"
+   ],
+   "inCombatManifest": true
+  },
+  {
+   "path": "_hit_rod.wav",
+   "bytes": 12576,
+   "sha256": "eae40a60273ca176bf22e0bcd253108c9ba6a01bc34a047be9d3d3a7b73db45d",
+   "grf": "data0.grf",
+   "refs": [
+    "table"
+   ],
+   "inCombatManifest": true
+  },
+  {
+   "path": "_hit_spear.wav",
+   "bytes": 8816,
+   "sha256": "51cf3557e5fe5ff700b8d884f9e44af4175f8b1ebc3a8185d8069f399ffd382a",
+   "grf": "data0.grf",
+   "refs": [
+    "table"
+   ]
+  },
+  {
+   "path": "_hit_sword.wav",
+   "bytes": 24866,
+   "sha256": "1dfbdbd2f441b4dfda85282cc84b49407ea138f834d8a182ba1b15c9bcd98caa",
+   "grf": "data0.grf",
+   "refs": [
+    "table"
+   ],
+   "inCombatManifest": true
+  },
+  {
+   "path": "_hit_개틀링한발.wav",
+   "bytes": 8768,
+   "sha256": "3d4a195fc5bfdb00ba7b15bc8ca77f99d28427a09667016c35e807edb59656a2",
+   "grf": "data0.grf",
+   "refs": [
+    "table"
+   ]
+  },
+  {
+   "path": "_hit_권총.wav",
+   "bytes": 14012,
+   "sha256": "d5ae937e810b3cda2bb5a2b2483ca819115e956aa14a0a1f08a5957ea3dc99b0",
+   "grf": "data0.grf",
+   "refs": [
+    "table"
+   ]
+  },
+  {
+   "path": "_hit_그레네이드런쳐.wav",
+   "bytes": 38844,
+   "sha256": "5f264ed5f4404381cd5e790f8e504ff1e7a5a42d25ff23b49913dcea4066a10a",
+   "grf": "data0.grf",
+   "refs": [
+    "table"
+   ]
+  },
+  {
+   "path": "_hit_라이플.wav",
+   "bytes": 21948,
+   "sha256": "1bd9f6350fb66873f593032a337ac13bf3399df7cc14ea45792807d01984f50f",
+   "grf": "data0.grf",
+   "refs": [
+    "table"
+   ]
+  },
+  {
+   "path": "_hit_샷건.wav",
+   "bytes": 50502,
+   "sha256": "9db561482b8442935f41f1fa510a99c4203c8ff17dcaff09e0842d727661d811",
+   "grf": "data0.grf",
+   "refs": [
+    "table"
+   ]
+  },
+  {
+   "path": "_swordman_attack.wav",
+   "bytes": 12488,
+   "sha256": "bec57134cafdcf88e266b2b474f69e9a1256359002c024131ea2ca11d4f2640c",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "acidus__attack.wav",
+   "bytes": 37250,
+   "sha256": "782f4aeabd71fefcda5b4d2edb624994d2436dbb9a6c5d3922b90b7add92b1e4",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "acidus_attack.wav",
+   "bytes": 36196,
+   "sha256": "f1a9198134b91e1786ef2697338497d73b2161fa275763e6433bacfd49c01abc",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "acidus_damage.wav",
+   "bytes": 30862,
+   "sha256": "808884e443804436033082254293dd64c33af3bbedbd68fab382c508d120d313",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "alarm_die.wav",
+   "bytes": 43820,
+   "sha256": "61b90403c6df9e49f4a4ec7ecd85291d9ab5ec55758aa17084ae908e480cfe3d",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "alice_damage.wav",
+   "bytes": 11394,
+   "sha256": "67f7e45bd7f593dd601588ddc0df9955dbd32579edc43119a4dd45b43ec459ad",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "alice_die1.wav",
+   "bytes": 16512,
+   "sha256": "591010497006c7b203d2ffa13fd50d2ada1d711e8951c5abb59d729f237b3af3",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "alicel_attack.wav",
+   "bytes": 35014,
+   "sha256": "c0b77feccaa02ee1f7a0e63f25c9683d4a25064ac65824d50d65ee7213a98cb6",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "alicel_die.wav",
+   "bytes": 93060,
+   "sha256": "45829dba5640fe4d935e6925cc468030fae6cf0083959dd87aaa5153f54952e5",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "aliot_attack.wav",
+   "bytes": 16684,
+   "sha256": "c9575780aaacdda1a60f50ee42b48369796955b53fcaf4a1b1d40ae6fccc72f2",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "aliot_die.wav",
+   "bytes": 40904,
+   "sha256": "db52c71af3a16526d5d987f72a4f6d30c917382743201ff7cabb801484f5cffe",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "alligator_attack.wav",
+   "bytes": 24948,
+   "sha256": "8dc5068ac639d1755e9aade0c5267518342e6ca9194d93eccbf679ae67fa0b4a",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "alligator_damage.wav",
+   "bytes": 34822,
+   "sha256": "219450736ffbcc84108dc9576209d83b7f378d6f9451ad706cad49117c504756",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "alligator_die.wav",
+   "bytes": 39942,
+   "sha256": "f8214e9910fd880a4a38e25edbf9a0dff58f34045320be572565240e30420923",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "alnoldi_attack.wav",
+   "bytes": 7392,
+   "sha256": "5c9d88e2f5d326919d109d6dfa8729dc94b15da690b6e5b1a342868a3a10da34",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "alnoldi_damage.wav",
+   "bytes": 13212,
+   "sha256": "8aafd4bddbe67961f847135c2dfa7a77180fa83607f9d32eba4e63519d5a85dc",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "ambernite_attack.wav",
+   "bytes": 16016,
+   "sha256": "f6151310485992e780b2559764838b623ac3f21f71f96509fc8feabaec5fc772",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "ambernite_die.wav",
+   "bytes": 29424,
+   "sha256": "5811ae3e064bf34cdb173f2200076f752fa3525213b493fb9a19a455663961ed",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "amon_ra_attack.wav",
+   "bytes": 50658,
+   "sha256": "083ab1c131be66044932a43fbbb55629964938fe7f9da8809f7855e33db0f8cc",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "amon_ra_die01.wav",
+   "bytes": 69412,
+   "sha256": "8a3b9a9fde9308cdf21d1c3972d354d836924b9f608ec1abb8164e54ea43ee60",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "amon_ra_die02.wav",
+   "bytes": 129668,
+   "sha256": "6ef7816afb24eba56cbedbe34e97f55b692c7a3817884ab2066fc3c07786e60c",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "anacondaq_attack.wav",
+   "bytes": 19216,
+   "sha256": "8695628422dca05454a3227c63e7df164fafc97a78ebe81fcf2aea853bd464ee",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "anacondaq_damage.wav",
+   "bytes": 19862,
+   "sha256": "e92b81f19c0aa0f41999cb9fc55e8b41ce35b4b55e540bc5fb36fa48ee4781e1",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "anacondaq_die.wav",
+   "bytes": 31280,
+   "sha256": "6c4436bec65efd24628dc75419196e49630e9ca35fe65f122488164415075b09",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "ancient_mimic_attack.wav",
+   "bytes": 18786,
+   "sha256": "b7311c4e89dc7a09639f35d3c76f725e43f1699b056b3869c9098d5a2d61a15c",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "ancient_mimic_damage.wav",
+   "bytes": 54412,
+   "sha256": "4c5def203a38a3a79175a1e4b8b2edfa0bd306236bf6bd3384c60e27d150b724",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "andre_attack.wav",
+   "bytes": 11404,
+   "sha256": "1c6e24b7681b7a345d9c6de2dfeab772e9aeaece1ec8b05949027b5e72cc6f30",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "andre_die.wav",
+   "bytes": 30480,
+   "sha256": "af6853ce545aa6cc410e857cf95cbf8fcd6ca67523a0086969e7d5d9f0b4ee34",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "angra_mantis_damage.wav",
+   "bytes": 46104,
+   "sha256": "88e9447022251c8896f006c99c283672727517f7c2dddd0fe6bd7c68a81d61eb",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "anolian_attack.wav",
+   "bytes": 15338,
+   "sha256": "c3ee28181b51eea01175f07ba339ceb25a34b2e50a6db08a02c1fc117e1c4f48",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "anolian_damage.wav",
+   "bytes": 21894,
+   "sha256": "e41509973911ea669c65edd9bd98455815679d0bd2fef438b4062b5728e72be5",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "anolian_die.wav",
+   "bytes": 43698,
+   "sha256": "63e299da3f76a5de022ca66ee97f40a4a94112468d57416dee6a0a957d7c7a45",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "ant_egg_die.wav",
+   "bytes": 7940,
+   "sha256": "a6241790ea394ada4376dc097d6ae3f82a347b99e7d19680436b7bd35c2df98f",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "antique_firelock_attack.wav",
+   "bytes": 24580,
+   "sha256": "d47618bb21a09426863cb0f406bc7919f4daee67385e272ef7ce5da1c8eb3882",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "antique_firelock_die.wav",
+   "bytes": 55172,
+   "sha256": "8a9a974b17c47cb62d9da732ae3e6b7fb55fa50b8a1660385d7b586685a466e8",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "anubis_attack2.wav",
+   "bytes": 23910,
+   "sha256": "7cbaab4c30cc609fc421f5dbb26eaac361e0a15de251c16f181eb2d41c5a4df4",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "anubis_attask1.wav",
+   "bytes": 21956,
+   "sha256": "97150ed67d562713a561bfc938215c1af272d545ab3e6d6866a1525568a4d6eb",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "anubis_damage.wav",
+   "bytes": 22404,
+   "sha256": "7feabe7bd7dc2c0b91b93ae5c7d871b9dfbf939075410d82e88a1c5c05de1a40",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "apocalips_attack.wav",
+   "bytes": 50820,
+   "sha256": "72b357458b86634d081923fd59db4dc1c36e15998b354d0dd6da92c5c8ac29bb",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "apocalips_damage.wav",
+   "bytes": 28174,
+   "sha256": "f6ec68a2813a3c3dadb51c672782f83d5af712e57948aed1e901da8c1b86b278",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "apocalips_die.wav",
+   "bytes": 102276,
+   "sha256": "99e887fe2d382fd39b0b0367c04ce0551b6493d64babe3cbcae0327df5ce412f",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "apocalips_h_attack.wav",
+   "bytes": 44744,
+   "sha256": "8833bdc79ae3136eb1472d2a814b9038a54f6f420c2bfa7e67fde1b833d6ba53",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "aqua_elemental_atk.wav",
+   "bytes": 53588,
+   "sha256": "c93877849b75bc70664ea05009968f6f9c5e1f72419251a3eb08b25128671304",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "aqua_elemental_die.wav",
+   "bytes": 78012,
+   "sha256": "507ad1164a262a5f63e6b0ece76a8932c6fda55e52aa176e6dceb6f011e37eb7",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "archdam_attack.wav",
+   "bytes": 20516,
+   "sha256": "be6451beca7d4190f6290b5d392814dadf9dda4a119f6c43c0c269803961d781",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "archdam_damage.wav",
+   "bytes": 11350,
+   "sha256": "dcfe48f21bb4a94e07df872ca7293a76a34f63b55d5f6bea947600569f22b55c",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "archdam_die.wav",
+   "bytes": 63894,
+   "sha256": "4b8eff02987e5183468f1646d352a83d5d42c679f466807241293a3b7b7c736c",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "arclouse_attack.wav",
+   "bytes": 34672,
+   "sha256": "93e82665f92563975e661ec77471f85a5e41e266cf4113ff83acfa1c267551fe",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "arclouse_die.wav",
+   "bytes": 29420,
+   "sha256": "7a9abac08d55124a122d220e623acc0ae8950cfdc48cd04bee646daab1cc2de0",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "argiope_attack.wav",
+   "bytes": 19888,
+   "sha256": "99b565fdf0e52faf1170b6dcf797e7693a8ed8be85c61a0937812fb581f4a07a",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "argiope_die.wav",
+   "bytes": 25884,
+   "sha256": "16127956c13d3c0c2eb0147ad369fd567d49a5359c3d06e767c6987f130b55ac",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "argos_attack.wav",
+   "bytes": 18326,
+   "sha256": "abb654c3be46c7758b42698324163d3cd8badb32acc128a38885ff1ebe8e9b4d",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "argos_damage.wav",
+   "bytes": 12010,
+   "sha256": "a1b87979761037f7a9c7c3a69c47135182fd137a6e3bdda1ae5f39809625bf5d",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "assulter_attack.wav",
+   "bytes": 23106,
+   "sha256": "fc677c4951680e255905d96c7fd81b35d0cb0c12ecb8c3cb59c4c4035b94d73c",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "assulter_die.wav",
+   "bytes": 28792,
+   "sha256": "83ad1596debd3171180c0be9e2ee572437adaed3cade8443a3d13804e45709a5",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "aster_attack.wav",
+   "bytes": 24212,
+   "sha256": "bb991c275264f8b736309c6f8d610bf2486de77a0364e599496535c37053ea8e",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "aster_die.wav",
+   "bytes": 4214,
+   "sha256": "c209dc1eaf13de46bf2b0afdaf883c6a345dbd26c721d0e5435e703aaed76816",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "atros_attack.wav",
+   "bytes": 49028,
+   "sha256": "37b4bef10f5a7c74be98b175b701ead24d1e4f1d98efd3f1b21cf5eacb1d327e",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "atros_damage.wav",
+   "bytes": 22782,
+   "sha256": "ea857b021bcbcaff52628a9da5e4da7e32f124c4e546997061e27ce1391f34fe",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "attack_axe.wav",
+   "bytes": 20990,
+   "sha256": "f020aea8f64c632a1149c4f790301510b1b0d4e037684ac87f92d405d05d28f2",
+   "grf": "data0.grf",
+   "refs": [
+    "body",
+    "layer",
+    "mob",
+    "table"
+   ]
+  },
+  {
+   "path": "attack_book.wav",
+   "bytes": 12684,
+   "sha256": "49f72ad968636599fbe994594e5d1da36da914f00f3cdb2c9d9d3a99eb644fbe",
+   "grf": "data0.grf",
+   "refs": [
+    "body",
+    "layer",
+    "table"
+   ]
+  },
+  {
+   "path": "attack_bow.wav",
+   "bytes": 27752,
+   "sha256": "0ad8f06a4e6a4d27daacc085ea70fdc345f676ee5a9d424d72623f8c15f24ea1",
+   "grf": "data0.grf",
+   "refs": [
+    "body",
+    "layer",
+    "mob"
+   ]
+  },
+  {
+   "path": "attack_bow1.wav",
+   "bytes": 14214,
+   "sha256": "d06ce701dd7ee7af60ae638aa509985e7fdd24748939307a7fa114245a8fbb83",
+   "grf": "data0.grf",
+   "refs": [
+    "mob",
+    "table"
+   ]
+  },
+  {
+   "path": "attack_bow2.wav",
+   "bytes": 12354,
+   "sha256": "1f0de320e5e6fd3eea94c1cb9083dfa905a24314eaa91791c21ee6365881424f",
+   "grf": "data0.grf",
+   "refs": [
+    "mob",
+    "table"
+   ]
+  },
+  {
+   "path": "attack_fist.wav",
+   "bytes": 14644,
+   "sha256": "3838bbc07c3906489e0fbed3647e594c25799bf12556309bbda5a2a774e6c096",
+   "grf": "data0.grf",
+   "refs": [
+    "table"
+   ]
+  },
+  {
+   "path": "attack_katar.wav",
+   "bytes": 10114,
+   "sha256": "902bb03044a9af22c267321d1c6461022436884c70ac8926ecee3534f8a51f9b",
+   "grf": "data0.grf",
+   "refs": [
+    "table"
+   ]
+  },
+  {
+   "path": "attack_mace.wav",
+   "bytes": 14274,
+   "sha256": "e61712264b9bfeba3a804ceeedf40b124665093c570b5d0fe4a27b3454b5aa66",
+   "grf": "data0.grf",
+   "refs": [
+    "body",
+    "layer",
+    "table"
+   ]
+  },
+  {
+   "path": "attack_rod.wav",
+   "bytes": 9556,
+   "sha256": "b63b90e96c622fc10c5b2a341644afc5012ab0473eeb1c35679ab29882e24f80",
+   "grf": "data0.grf",
+   "refs": [
+    "body",
+    "layer",
+    "mob",
+    "table"
+   ]
+  },
+  {
+   "path": "attack_short_sword.wav",
+   "bytes": 10086,
+   "sha256": "eb3291c5052114b5dd48695f40a1706f7c61bf1af087573387837e545ddff7a9",
+   "grf": "data0.grf",
+   "refs": [
+    "body",
+    "layer",
+    "table"
+   ]
+  },
+  {
+   "path": "attack_short_sword_.wav",
+   "bytes": 6972,
+   "sha256": "e409962404ed8c3145410e030ee9fd5f28191bcf17f6f171edd3d8ea0085cfc0",
+   "grf": "data0.grf",
+   "refs": [
+    "table"
+   ]
+  },
+  {
+   "path": "attack_spear.wav",
+   "bytes": 8588,
+   "sha256": "0741af6fdfe6b77c4ae8ab48da5bd5ee78c0efbd378d7123e19c1d25f36f07a8",
+   "grf": "data0.grf",
+   "refs": [
+    "body",
+    "layer",
+    "table"
+   ]
+  },
+  {
+   "path": "attack_sword.wav",
+   "bytes": 10768,
+   "sha256": "ab012146c9af9e5727550a2a4521cad25fdc5e7759c6f074a01a36391adda654",
+   "grf": "data0.grf",
+   "refs": [
+    "body",
+    "layer",
+    "table"
+   ]
+  },
+  {
+   "path": "attack_twohand_sword.wav",
+   "bytes": 17072,
+   "sha256": "d4c7893b8870027a94712c5b107a6a0e567f4722109f94adf2fc4cc5da04cf58",
+   "grf": "data0.grf",
+   "refs": [
+    "body",
+    "layer",
+    "mob",
+    "table"
+   ]
+  },
+  {
+   "path": "attack_whip.wav",
+   "bytes": 9392,
+   "sha256": "9ac4d2d1877ec2fb4a444444dee703f9d4a4db7554531a2ed08dfd7d1c79884e",
+   "grf": "data0.grf",
+   "refs": [
+    "table"
+   ]
+  },
+  {
+   "path": "baby_leopard_attack.wav",
+   "bytes": 15678,
+   "sha256": "23d34cb8f822783165f2d811385a25178848fdae64b61c93a866783c10d24fdb",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "baby_leopard_damage.wav",
+   "bytes": 18554,
+   "sha256": "3b16672615de2412ef087afb7d22470f504affafcf44a261e2203f27ad87c302",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "baby_leopard_die.wav",
+   "bytes": 20722,
+   "sha256": "b0e40ba13c7a03ce4198f14c8d8feb0fe479aecfdacc11e135e39af3524e2253",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "banaspaty_attack.wav",
+   "bytes": 42448,
+   "sha256": "7779ba0bde44761049107f7757329b85a586ef31c75c174b662a688745ba37c7",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "banaspaty_die.wav",
+   "bytes": 46596,
+   "sha256": "a535931d5c3dbb1a9eacc8caf9dbac0a3e67f4fa9783f993cc597345ceda407d",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "banshee_attack.wav",
+   "bytes": 17726,
+   "sha256": "35111b76ca2e38dd7e6046850abe82ce9ca5640b8074706674de28b0212b5e23",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "banshee_damage.wav",
+   "bytes": 20926,
+   "sha256": "0a301671f10d9a36148cd7d83c33e410b7fc76e39f57fea423dcd60f2f640d4b",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "banshee_die.wav",
+   "bytes": 86462,
+   "sha256": "66a1029b842301a367771e4ed9882243387ccb973ae290aaf6cffe5a04776232",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "baphomet__attack.wav",
+   "bytes": 13724,
+   "sha256": "52eb4218c085b854d4b1b9bb74a30681df0da584037bd4d2c443f393756afd5b",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "baphomet__damage.wav",
+   "bytes": 15096,
+   "sha256": "835d71630629007e01bc97556b06af9821c2d25d0e272ea69585897b41263cdd",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "baphomet__die.wav",
+   "bytes": 79780,
+   "sha256": "e2d41db7c57de4e864d40fca76acc194e99490ac5e17e7d70f2ef187767465e5",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "baphomet_attack.wav",
+   "bytes": 19354,
+   "sha256": "933ddd0e5d9b9705cd084d48ba244ae1fdf6291a042d9b40e8756610b1b9db60",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "baphomet_damage.wav",
+   "bytes": 21276,
+   "sha256": "ec56f3de50019d3a147066dc4fb6cbe1960740e86d4ece905c0e01ef04a3d7a1",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "baphomet_die.wav",
+   "bytes": 161760,
+   "sha256": "ed49e6646cfc17627b73169bc8c7cd3f5b622ddff8c9c3bf3456d3916183a839",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "bathory_attack.wav",
+   "bytes": 18796,
+   "sha256": "865d1269b9ca296b528f9a44a9011f95fa1b816553d3ad2b9cf99d27c8b293e0",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "bathory_damage.wav",
+   "bytes": 18130,
+   "sha256": "63e650c6e71cab76938e0d38de2139c6bec2f479675a30b638904211ec1d93c3",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "bathory_die.wav",
+   "bytes": 31680,
+   "sha256": "77e706d113b651686b41ae6668d92ee2f9072c594b9c1fed6faa020261044c53",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "beholder_damage.wav",
+   "bytes": 16048,
+   "sha256": "876ca8199201fdabfa2f7794dc785b3009eb7a76de0b4edb3a78a98ebc4c171c",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "bigfoot_attack.wav",
+   "bytes": 24886,
+   "sha256": "21e91b045d9604a8eecfd6fb4e0616f6e657c6e5fbe4a55cffcdfb5f228b3752",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "bigfoot_damage.wav",
+   "bytes": 22838,
+   "sha256": "0fd7e89aebe721a255f8e3268ca79547db7dc9401899565fcc85714f606db9a7",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "bigfoot_die.wav",
+   "bytes": 93360,
+   "sha256": "8dc04afce007f4b0fcd2d806f7d5a97dacfd999888167ef26fc3b61b21b52c90",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "bigfoot_die2.wav",
+   "bytes": 42928,
+   "sha256": "2c6b6a874d119026ccfe3559fd67d616af387f9d06930a48ad7ba15f851eae56",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "bigfoot_step1.wav",
+   "bytes": 16694,
+   "sha256": "c36fc28a498ff2f57aeee87b5fa7b25b5f0877fe6e59e481fb2ef03b8c8c85c8",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "bigfoot_step2.wav",
+   "bytes": 14992,
+   "sha256": "187de70029221568d2cb60158d29a53bf4ef4b3ef7b90f244c103ebf9d1cd364",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "blazzer_attack.wav",
+   "bytes": 79108,
+   "sha256": "0ddce92f03576dc2dbb74758acbb35d157e53920fdfe86366cdfdc823f6e1e61",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "blood_butterfly_attack.wav",
+   "bytes": 11312,
+   "sha256": "45e070ae37534d65e048145f507db390288a43f1cfbe6442831834622b0c6a0b",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "blood_butterfly_damage.wav",
+   "bytes": 28804,
+   "sha256": "7490e8f9fe2121b870a120b368749bc62880270f2c905cf2f0a48d4cf7ae1224",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "blood_butterfly_die.wav",
+   "bytes": 25698,
+   "sha256": "9b12a1296667c8e4ec1ce2fa0c8a36bb07b7d231ba14b5438e5db895972029c5",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "bloody_knight_die.wav",
+   "bytes": 40542,
+   "sha256": "16faac9e0c685795a29ff14f3086774faa24f118b05efd2531b9be071ed160d1",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "bloody_murderer_damage.wav",
+   "bytes": 14364,
+   "sha256": "19e25baf55a2ffa50cb6655a9be9116b34d0608dc33bff3eb124aa271c82f73b",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "bloody_murderer_die01.wav",
+   "bytes": 14298,
+   "sha256": "41cee96e7d2dd32a0dfa054e9ad3afc09024ace5c2bfeb313db94a395a2d4c85",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "bloody_murderer_die02.wav",
+   "bytes": 64498,
+   "sha256": "dba64be5c6529fec593aebaab1ef53c40a3d3b49fead7cce46c4f7b3da7204fd",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "bomb_die.wav",
+   "bytes": 181892,
+   "sha256": "cade680246ce0c9ac027fd24b80e1b993bc5ac2f54926172e780c6d8f6150537",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "bradium_golem_atk.wav",
+   "bytes": 24414,
+   "sha256": "e4610a93f73a567b9d8f6d7f160590912f489323e2ff6cf1c08408aabd182544",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "bradium_golem_damage.wav",
+   "bytes": 34564,
+   "sha256": "68debf24f3f354768456a9276423cd31aab2270d75622f3d678af20f68bd9fc7",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "breeze_attack.wav",
+   "bytes": 64858,
+   "sha256": "a30b430e7e822a9acc063c27f26f7c93c48f65cbca286d5f510d086080436dec",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "breeze_die.wav",
+   "bytes": 49462,
+   "sha256": "5ea245397f6639507684e0228f224b8f3db424a8dc08776566d1d4ddc501ae40",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "butoijo_attack.wav",
+   "bytes": 25476,
+   "sha256": "e86576ff2d7257db67c01881a8effabee0dccb20fb5d1dab321340c7cde03dfe",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "butoijo_damage.wav",
+   "bytes": 19504,
+   "sha256": "a2a8da22ca4671d536463a02ca2684c5f84e983e0b79ee2f044c818ecb1a9175",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "byorgue_attack.wav",
+   "bytes": 6460,
+   "sha256": "59d033975941ff01ce9689da11bccb0447e562b860bf5c2e9692afe9c2b569fe",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "byorgue_damage.wav",
+   "bytes": 20306,
+   "sha256": "e0d86742392e0de43f6899ce74fb5a2e342f20cde36a4f6c0b7a2636ef48e58f",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "c_tower_manager_attack.wav",
+   "bytes": 18854,
+   "sha256": "53de76c15040cba166fad1f8ac4a7edd509590f3276b7d3e52de481095f20d07",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "c_tower_manager_die.wav",
+   "bytes": 52992,
+   "sha256": "5d8f2e96f635a0f7c07defe335c878e039e131c37e1d3b08eef30c7ac7e960d7",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "c_tower_manager_die2.wav",
+   "bytes": 46854,
+   "sha256": "ea545fe1586530fa57838e16556db5a6948eed5f84b4d883f227200b66cd8cab",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "caramel_attack.wav",
+   "bytes": 8450,
+   "sha256": "a1bec7a97a965703f17ad73891b0381b6523b67f33d63bcd717d4bf5cd83e4b5",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "carat_attack.wav",
+   "bytes": 26996,
+   "sha256": "cbf6648859268eb2d0b0303ee4443ea1b3f86bf735d9be7f30320e7ddfd6e9ce",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "cendrawashi_attack.wav",
+   "bytes": 18728,
+   "sha256": "80eb34c90d5b90935fc9169c542f6b4fd905873259f65537915c75b5af6a7158",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "cendrawashi_damage.wav",
+   "bytes": 22562,
+   "sha256": "31d8582493984fc1328a4d344086413775917c7fb20b046487bbcdf68d559705",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "chepet_attack.wav",
+   "bytes": 38700,
+   "sha256": "b6ad97c73b14236051454e73dbc66e45dc7aed9b8432c011464312cafa32ef55",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "chepet_damage.wav",
+   "bytes": 20520,
+   "sha256": "b3cb6b45781f05e7008229decbc26b5573e31bfa535e46df03bab3b146992dca",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "chepet_die.wav",
+   "bytes": 19718,
+   "sha256": "cce7a154fecd0497ac90156798714e4b0ef3903290522c4dd1859e0913cae2fb",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "chimera_attack.wav",
+   "bytes": 47494,
+   "sha256": "9e8204f43f009e8a461232d248aee2b9c147a3c1d628c16f56078852fb02353e",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "chimera_damage.wav",
+   "bytes": 28102,
+   "sha256": "91f36e27740e20097e6cb07fd9a5be3955e9c0e5bdc5ed9a5d786702d8f67b55",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "chimera_die.wav",
+   "bytes": 62984,
+   "sha256": "29496279c8b9e7868923db3154fd874299e2717aca8bc6f68027fab5b1fbf045",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "chocho_attack.wav",
+   "bytes": 36886,
+   "sha256": "5167b457da09e5ce739152bab3394baf2a5505676faf7500f417233a13c359d7",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "chocho_damage.wav",
+   "bytes": 12216,
+   "sha256": "ff144210155a7fe041956a8e2a7360b356c8aeef4a427f9125b8bb237313b4c8",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "chocho_die.wav",
+   "bytes": 25886,
+   "sha256": "8c13af120ccd01d54add94191ea28e8883faa3f5d1482de7745d018bdbc6397c",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "chung_e_attack.wav",
+   "bytes": 13064,
+   "sha256": "eae8b4c9e88c0b567e4e5a5c8d59b8ffc5c0119dd6cbf17f39ef1625f5f9b34d",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "chung_e_damage.wav",
+   "bytes": 15328,
+   "sha256": "8e2e3982f4ce9411b029e355ad82f4fba42c7df3b60de5e67e39f72d4b851336",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "chung_e_die.wav",
+   "bytes": 16236,
+   "sha256": "bb7710b9074ee9ffb33efbb0ab218212ee2a2c7ed0808a125981e45bd16a4bbb",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "coco_attack.wav",
+   "bytes": 9132,
+   "sha256": "73395132afa94a9433d055a26ab99c5f4a9cfc118e1c3a3b91b62d6fe84bc949",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "coco_die.wav",
+   "bytes": 6158,
+   "sha256": "c4492424c50b3f3ab933a185fc4b0e38b115b57bbe2fc8c7cfa39be38b655f8e",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "coco_die2.wav",
+   "bytes": 22598,
+   "sha256": "d3ad0ddfc7984b39c4ff9aa4328d1eb585b332538139c4506f1eb27da3e498e4",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "comodo_attack.wav",
+   "bytes": 22872,
+   "sha256": "049d343edb24f4cf122c5b6b3e801830b35acecbda8ed1bd7cde2865d81c726d",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "comodo_damage.wav",
+   "bytes": 29018,
+   "sha256": "34f8afcf998ff81586bf2040d2b387d8e8455a078af7ba9c86c142d51dacf45b",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "comodo_die.wav",
+   "bytes": 11208,
+   "sha256": "be0c7f2e02c1277afdc8e3cfae303e4c21feed0e647917962006133f9058b7e0",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "condor_attack.wav",
+   "bytes": 12908,
+   "sha256": "7e3de513bb3be0ada19921648c0cdf855f95bfb003a0fbf15b15be561caa062a",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "condor_damage.wav",
+   "bytes": 5934,
+   "sha256": "2a6e79e0c86d4b499f92650ea7ecac7a09abb42b6522f8fc95485fc85c0021eb",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "condor_die.wav",
+   "bytes": 12822,
+   "sha256": "7486b8e6780bb384f63b98c2bd23bf68566432061ac3b3a8e687515ce2e9ae30",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "cookie_attack.wav",
+   "bytes": 46854,
+   "sha256": "ac2aa3cc873727b2bb0a5792af48755a422f2aeaefc77bc5f9cfdb8004000f56",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "cookie_damage.wav",
+   "bytes": 18458,
+   "sha256": "ba49445d7b64b2bde1285861ef331964f807e22403013382ad064f3a595f76c8",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "cookie_die.wav",
+   "bytes": 27296,
+   "sha256": "abac6e88f75c7028a528f626ddee308372920720ab1c566b02d9e5170f3903d3",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "cornus_attack.wav",
+   "bytes": 43896,
+   "sha256": "fe5c31e291d736140f2ea81902abef835ba92f9421986c3d27698855387e08af",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "cornus_damage.wav",
+   "bytes": 52348,
+   "sha256": "722feaa683f8430826523b818567cb77a989785eaf1824e5a6e2691ece984895",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "cornus_die.wav",
+   "bytes": 87418,
+   "sha256": "81426ace616ef7046cbf6b196003ee1699fea49fb1dd8c3a3f24cea2b1fb8fff",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "cornutus_attack.wav",
+   "bytes": 21894,
+   "sha256": "4dec838e286f4372a689efba4ba36209f781c9ec84019e8bf528fab6808cb38a",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "cornutus_damage.wav",
+   "bytes": 15552,
+   "sha256": "17ccb6e2674a7b7db2d67de6ea915458e93b5687f590076cb6d160cb33c64cd7",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "cornutus_die.wav",
+   "bytes": 24788,
+   "sha256": "26d35beeae51bc55bc43de592851dca45e1a1dc716dd09c03714a95ffee3a568",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "cornutus_die2.wav",
+   "bytes": 18740,
+   "sha256": "f0aff92dcf6a97dc85700889900f0a4b36a91891f0e8b30f3e4a965386c9dfb6",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "cowraider1_atk.wav",
+   "bytes": 52760,
+   "sha256": "cc84ac6bdfbb58af27145515c2190a3f9babc2b851657724fa63433a0df57f74",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "cowraider2_atk.wav",
+   "bytes": 18178,
+   "sha256": "10e2ebd0ea73d329be2519e812447881996dddd3f9a4cc4d3f6fbc673f8a4fba",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "crab_attack.wav",
+   "bytes": 28290,
+   "sha256": "77715e83e63fce4a84f5a11eeed59315221bcb0f4c759178bb9a3e39323474c9",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "crab_die.wav",
+   "bytes": 79938,
+   "sha256": "1b65a19ccc1d91c5f1a1145adab5db7bafd2b17046cc81ff9888a5591dcd69a2",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "creamy_attack.wav",
+   "bytes": 21930,
+   "sha256": "24fd2c171d1d46d254a52d6cc25c977b9adff1f7bade5c744ffeb8970b02c7f6",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "creamy_damage.wav",
+   "bytes": 15802,
+   "sha256": "a59160de9f3ce979793b82339e1402b7ed917d58344acc989d175217c832921c",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "creamy_die.wav",
+   "bytes": 31858,
+   "sha256": "639e272e051049dd446564b0abb17d75d2bd966aa966e6bf546de8a9d6397800",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "creamy_move.wav",
+   "bytes": 3740,
+   "sha256": "4f189a1a7aefa5bfd0964de0f9dac68d75fb0fedb87dbfe880f8fd31976b3ccc",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "cruiser_attack.wav",
+   "bytes": 13128,
+   "sha256": "381ff3b0b1c98cb8576a9505e05944c1a756f3fcda6b865231fa1884f81548df",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "cruiser_die1.wav",
+   "bytes": 16930,
+   "sha256": "8a880f9bd6ae479bdc3fad89377c1418b97e1c9c99a1a4015ac95d3610c171e4",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "cruiser_die2.wav",
+   "bytes": 10822,
+   "sha256": "2fff4a8393ff61f2da8f537a361b7c81c6499a7bd934c82fe37f8189883860d4",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "dancing_dragon_attack.wav",
+   "bytes": 50564,
+   "sha256": "f900c0c056965e7ed4fdf6959d955c0f04e32c174c2d62862348fd94ed81ab8e",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "dancing_dragon_die.wav",
+   "bytes": 55172,
+   "sha256": "f4d7466ccda969bc7790c880192b9eef52dc0f9a297c2be366f7889092522f00",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "dark_frame_attack.wav",
+   "bytes": 13190,
+   "sha256": "7874597d6a548013428481c92c2eb886f6b2bf604df5c7a12d91cc497a8c53b3",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "dark_frame_damage.wav",
+   "bytes": 22382,
+   "sha256": "7125a69d4773ac92e0d9126deee24fdabe620b01258963d3a1ac2b382d4b5d11",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "dark_frame_die.wav",
+   "bytes": 106118,
+   "sha256": "d53799628aaa7d6b5526e1a1eb4e2a506fdfb2b62976f47273c81976774a197a",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "dark_lord_attack.wav",
+   "bytes": 25798,
+   "sha256": "5d31f6a46121e84c96dd910db53841e7888911c08fc46457796f2b73ad2b75d7",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "dark_lord_damage.wav",
+   "bytes": 30660,
+   "sha256": "e68618d5c90e3fbd6dc8f237b3a02c4ce415d87ea2c4d3c58074879418dd2b75",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "dark_lord_die.wav",
+   "bytes": 106630,
+   "sha256": "8b05d61c09ecbabd7a66e7ade135bf538511ca1d1913feb370c22f3930236392",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "deathword_attack.wav",
+   "bytes": 28546,
+   "sha256": "eb20237433dbb876e7374fd2c09fbeb9fe87da886fc56b2eb545e158e63ba459",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "deathword_damage.wav",
+   "bytes": 23572,
+   "sha256": "d36c9dad0d9253761d1184b22b24853ebc905f75ac613df519f1ebadb6898053",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "desert_wolf_b_damage.wav",
+   "bytes": 18104,
+   "sha256": "3f14635c3fa683bc33c060dadc14d546dda6355a226ecac051bd0453aa839b6d",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "desert_wolf_b_die.wav",
+   "bytes": 17398,
+   "sha256": "34464313f689403de3af97cbbdf236170e6d60c4d1cba52b61002d01e1362b84",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "detale_attack.wav",
+   "bytes": 109686,
+   "sha256": "3ace6610a191cd28cf875832593307139abaa3810348db1f7b5fd39082d543c6",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "detale_attack1.wav",
+   "bytes": 109686,
+   "sha256": "3ace6610a191cd28cf875832593307139abaa3810348db1f7b5fd39082d543c6",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "detale_die1.wav",
+   "bytes": 398946,
+   "sha256": "426b4976d5031b4007689bdc5d86e438431fc4ed70a7a2c971fe92612677253e",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "detale_die2.wav",
+   "bytes": 193310,
+   "sha256": "569ae481e59d30e6de3cf05d78cb347b950959267d5f7fa1cce10f3501c2a1ca",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "deviace_attack.wav",
+   "bytes": 10196,
+   "sha256": "1889ffa55a96069339fee86d437b0f4c6de5dfbd0639a71b281e521201b8c26b",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "deviace_die.wav",
+   "bytes": 23788,
+   "sha256": "da7ad09035d5fb430f84f9ae0bbb960a779287070890199a5cb1e90775e6d9ff",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "deviruchi_attack.wav",
+   "bytes": 15404,
+   "sha256": "e10212e008b95718fed28f3e327ebb91d500349b133eed57c00931fb4a1d7845",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "dimik_attack.wav",
+   "bytes": 21466,
+   "sha256": "0653adee1f1df606bbeddb377254f07390a714301ad3bf1a81d6f352a176d499",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "dimik_damage.wav",
+   "bytes": 10294,
+   "sha256": "491f5f561b0effb39d816a8ec5c50910c92cd838f406a5364f17023d1a25f512",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "dimik_die.wav",
+   "bytes": 72602,
+   "sha256": "1a66522d92783d13a2c7fe6672b7cbe716f0b8c438c83f88a9916d00ed24e5ce",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "disguise_attack.wav",
+   "bytes": 46732,
+   "sha256": "5aca1b9db1e20a6a08632bd649cc41e9236a85293a85792da913146e6241e4a5",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "disguise_die.wav",
+   "bytes": 58136,
+   "sha256": "256091813f8b202226481552eea9e2197f7a6a5da2ee827f6e077161982f71c0",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "disguise_die01.wav",
+   "bytes": 27396,
+   "sha256": "16aa294114cc9da0f936ce6485fb2c7a3b95b2098f945e7551e5ecc5c5c7793f",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "dokebi_attack.wav",
+   "bytes": 20492,
+   "sha256": "fe74e26e5b20034bded4b89a5229c988949938f6214c7122170b547694ada10f",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "dolomedes_attack.wav",
+   "bytes": 53296,
+   "sha256": "fdd24719189fbf221f90a70ca70d544cad5b309b2d3b7a8ff241066c6a78023c",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "dolomedes_damage.wav",
+   "bytes": 45846,
+   "sha256": "11adb5f23fb2ca70b60673c786b3d2edc3910a53f050107c35dfbcce8a4df059",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "dolomedes_die.wav",
+   "bytes": 45956,
+   "sha256": "470fe8a961bf1ad03b4b3d4f33af643715319a44ee0f4b006035e3238ff57526",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "doppleganger_damage.wav",
+   "bytes": 31362,
+   "sha256": "726a60f39030663588e74cc149f5f105156191e9775542e92ef72e5c8b634f1e",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "doppleganger_die.wav",
+   "bytes": 41772,
+   "sha256": "854567e224fd95b4f2d15f9cb618e2ed0e52decafe07b078c9d9a29163ad384e",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "draco_atk.wav",
+   "bytes": 30546,
+   "sha256": "778bf11c471331bc1dd23e37602d275e3499a1b69e636c42055d99b1ec8940af",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "draco_damage.wav",
+   "bytes": 23288,
+   "sha256": "9af448b9e391f89b1eecd5948ddb204da6dd2d9bb57824f147d60217157d1a41",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "dracula_attack.wav",
+   "bytes": 52228,
+   "sha256": "15d0e7fa4297652e3826ffb400eae4138ed60e327d0257127cd5116a7fa3825e",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "dracula_die.wav",
+   "bytes": 82180,
+   "sha256": "70d42789d955ff5559d6739dec2edae93ef778bfd516577fc132b10899a25c4c",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "dragon_egg_die.wav",
+   "bytes": 38678,
+   "sha256": "16e3a1c53a7fb408cfa2ad947bd9cbf0a51312f94156c669b07aac7b91fc32fa",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "dragon_tail_attack1.wav",
+   "bytes": 6090,
+   "sha256": "fb54f053ffb8d71e1ac5801ebe8bda229fac5b119cb88cc99966c62bfeee3e9e",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "drake_attack.wav",
+   "bytes": 11474,
+   "sha256": "522f7ec081d5d935fd3442ee482cc02f01a475643b26283a40ebd17319493ced",
+   "grf": "data0.grf",
+   "refs": [
+    "body",
+    "layer",
+    "mob"
+   ]
+  },
+  {
+   "path": "drosera_attack.wav",
+   "bytes": 10302,
+   "sha256": "d6b157369f406b36e95f06fde8e812c8e877956c6f0b5a3857c495d4c32705cc",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "drosera_damage.wav",
+   "bytes": 20184,
+   "sha256": "a2de031f472b57cf1ba8c1c0fa45160f0b1e699d27bbc525d520704d65d995a2",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "drosera_die.wav",
+   "bytes": 24424,
+   "sha256": "3f0af9d5dbd0ef11f1e7292569f64e6dca46fd3d0bf2e15139dbd38269c44296",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "dryad_attack.wav",
+   "bytes": 17220,
+   "sha256": "e3e1d90e5d9e5f401cc8d0ba14b76d3316dd656768e8b155e0ba3eb519ce193b",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "dryad_die.wav",
+   "bytes": 35518,
+   "sha256": "063a2680c9bd463adec4ebfcef07aa124826c35f768c870048fc2acb2743357b",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "dryad_die2.wav",
+   "bytes": 90068,
+   "sha256": "0cad46fc3b5bda7281e8c93c86a74c52d70d5a158ae1ed9abf4b9714d557ea23",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "dullahan_damage.wav",
+   "bytes": 30726,
+   "sha256": "d699318277ebdbbee92540a9713075137496529574ab76d470d562e5f2572b8f",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "duneyrr_atk.wav",
+   "bytes": 23822,
+   "sha256": "f0a6c4d66a779cfc8efc851f3ef1b3998e6aeb6b78541dce3aea69dace7a2de8",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "duneyrr_damage.wav",
+   "bytes": 21490,
+   "sha256": "a9a4d1ac91b636a9d6f8ad6fdd9b8139a5ca783c33b32c8f46e98ca1ac13027b",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "duneyrr_die.wav",
+   "bytes": 55824,
+   "sha256": "5fd5d2d8c15c16ce1be4ae15971198096af471b6c9f39d49e9456a14332922bb",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "dustiness_attack.wav",
+   "bytes": 7884,
+   "sha256": "3751a548c553e21867c4998c96d4df35a98890dc5604796014790e7d1cfc455d",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "e_cowraider2_atk.wav",
+   "bytes": 34916,
+   "sha256": "9434c6e8ba9c54238b73ae0244966087954458de5ff48ed6e93b5e4c2aa5b86a",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "e_cowraider3_atk.wav",
+   "bytes": 17034,
+   "sha256": "5f70b22b48022ec50a9ab60bfd42dbcb4a875541e39fb644a8b247cb783b9e2c",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "eddga_attack.wav",
+   "bytes": 16690,
+   "sha256": "53c262ed9f656d739376fe7df03316a5d0bad024aa5785e4181c3161e1b52831",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "eddga_attack2.wav",
+   "bytes": 10316,
+   "sha256": "16439c26bfc13742eb6d5e262eb1752eea5ecd3bb85771dee97fb4b7d046b967",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "eddga_die.wav",
+   "bytes": 51778,
+   "sha256": "2e854021bae8f4c2c97b9baf5402ff99914c4c903c896df6e98b29663d5f1174",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "eggyra_die.wav",
+   "bytes": 64254,
+   "sha256": "a8076d04e9bb8e455f2792482311928c1231d25b1685eb92f82ab66ffa8e6f75",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "elder_attack.wav",
+   "bytes": 74628,
+   "sha256": "a4a410f6b69a02a1680dffeb98371c7a445b5c38152f7542e7db21c10cc28213",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "elder_wilow_attack.wav",
+   "bytes": 13322,
+   "sha256": "6b42d0113c592e4769eafe50711b820b20bc5c39fdb011bfd020bcf4525b8dee",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "elder_wilow_die.wav",
+   "bytes": 31408,
+   "sha256": "c1fc238f1ee6e1366d15da4f1ceb217749614e61731f8501129a2676f26c2f92",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "elder_wilow_die2.wav",
+   "bytes": 33484,
+   "sha256": "51dd970566f1e5a0143c0e3d8bcddf3a73f58964c3a9e1e9cf0c7cf3d9b33d20",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "evil_cloud_hermit_attack.wav",
+   "bytes": 34948,
+   "sha256": "5deda3be42a2d9397c441bfff62c07c14b05b3d1a6218d4d74a6ab05171786fd",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "evil_cloud_hermit_damage.wav",
+   "bytes": 21124,
+   "sha256": "e07c783febf88adf2833be73a894eb71d140a665939734c6e75f0ce3eef47238",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "evil_cloud_hermit_die.wav",
+   "bytes": 49156,
+   "sha256": "12bd429927d4b0c3a59e6471d5b7045c613b40363802e700958c4c606889c1e5",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "evil_druid_attack.wav",
+   "bytes": 13270,
+   "sha256": "6ad35d82cd439731941f5adc7ec061ac25b21a505696eb98a720a6ca19eed410",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "evil_druid_damage.wav",
+   "bytes": 14600,
+   "sha256": "20fda739fd9aba7d09210818d6804c02470cd868c48c41ec97a95b20399dd74c",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "evil_druid_die.wav",
+   "bytes": 26800,
+   "sha256": "78f0f45dd4870a292f4c4d11be7cbacc6ef499a6b9f3c836d9be6ee27be1eaf1",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "evil_druid_die2.wav",
+   "bytes": 61830,
+   "sha256": "094c74ef24f1a4d4eadaf80a3f396c37b126809e86196c1db648fcfdfb9ac562",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "executioner_attack.wav",
+   "bytes": 27312,
+   "sha256": "bb854f5f15e00d35940f8157e751c75d66c49a69837a14d51969880f0e05f5e2",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "executioner_die.wav",
+   "bytes": 49324,
+   "sha256": "9e7520384e111d81f020c21f7424a05f30eba27b16208e7671a827d87ea422af",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "executioner_stand.wav",
+   "bytes": 15936,
+   "sha256": "6ca88f779f3722b1f98e04ffe7760d3a82d5a653320c8e8073262b2e4b0a8c63",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "explosion_attack.wav",
+   "bytes": 25348,
+   "sha256": "3fa8ea5a5f52987dc1241a0c961965eda6eb838997071f708b33c5250ffc402b",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "explosion_die.wav",
+   "bytes": 91780,
+   "sha256": "e4e22e265b5865b1b6d6ae0966a231917af9099bd48cbff75ab533729a3ea125",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "fabre_attack.wav",
+   "bytes": 9810,
+   "sha256": "0d624630141e6be92509b75e6689c178d153f916a629126d1d4f9b76af7cc560",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ],
+   "inCombatManifest": true
+  },
+  {
+   "path": "fabre_damage.wav",
+   "bytes": 7518,
+   "sha256": "2e34917bbbef8f2c8af2de2c50caa2d957b59dc4cb09273e1dfefbd08df92d86",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ],
+   "inCombatManifest": true
+  },
+  {
+   "path": "fabre_die.wav",
+   "bytes": 17316,
+   "sha256": "d77f6de2af77771ded312038aa0af4ff1ea724240ebe1db9890fdc2c599897c5",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ],
+   "inCombatManifest": true
+  },
+  {
+   "path": "fake_angel_attack.wav",
+   "bytes": 20196,
+   "sha256": "4f13da6e6f01ba5853faa6fa8480e68164e208bca731e732cedc14eedc582b18",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "fallingbishop_attack.wav",
+   "bytes": 42576,
+   "sha256": "0277a0e2d8558675602801db19585d18c8ad42c3c52a2342991a107c25491587",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "fallingbishop_damage.wav",
+   "bytes": 26858,
+   "sha256": "f41490ea0e581a74643587d00255b4379dcbbefb4e3a98db546180fdd00aa386",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "fallingbishop_die.wav",
+   "bytes": 295530,
+   "sha256": "d2073e27afc92c8ca690e900afe155281486a2fa1e1943a2df255b960399bd51",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "farmiliar_attack.wav",
+   "bytes": 18822,
+   "sha256": "6f60905a225cc19d6640a20df8671ca6d59c337745ce31bd6ff8455b05e97cc7",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "farmiliar_damage.wav",
+   "bytes": 13190,
+   "sha256": "39f2fe5314208f80c009bd51266d2fadc303f7e7580fafa0377b0b0ebb82ff95",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "farmiliar_die.wav",
+   "bytes": 14342,
+   "sha256": "b8e8ff4b8b480363979b38dd16d6b183404cf1d80b2fbb36ee27a069756223a4",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "flame_skull_die.wav",
+   "bytes": 198400,
+   "sha256": "92c566fcab0fff8044d3d3e0b5f8240bc08f0f9e80837267232f0fa81d202d18",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "flora_damage.wav",
+   "bytes": 11440,
+   "sha256": "7ba1d10ef627631400f60e911e04b146321882fcdf39adb41db57c57fd47c561",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "flora_die.wav",
+   "bytes": 31622,
+   "sha256": "20d91ae047fdbb17aafb8d046d86f3aa646c9308d9c770df14140c33eda4857d",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "freezer_attack.wav",
+   "bytes": 30596,
+   "sha256": "6132cec8b3c066340120c324392f177bbcfa656c0dd41efc745effec7436ef4d",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "freezer_die2.wav",
+   "bytes": 53508,
+   "sha256": "148b9bebcd49e32fb154f5bcf4ec56e398ce46a77c8657c3cefa2d4cdd2c5080",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "frilldora_attack.wav",
+   "bytes": 19184,
+   "sha256": "b7047e05f1a50e5c2dbfd3cabafda22cde21f3ba9ed784b161460875a2de5aa2",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "frilldora_die.wav",
+   "bytes": 26224,
+   "sha256": "176e0a8df723e0d35f99612bb9cfb5250adcbe3649c47abe3b63255a30abc1e0",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "frus_attack.wav",
+   "bytes": 12884,
+   "sha256": "4958b338bc0c81ab713551ec12d8d9a0ff49e76b70b59127d263994b085668fe",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "frus_damage.wav",
+   "bytes": 11014,
+   "sha256": "204a8a166df7a83e55055e43e31251810c28cab57aa13bca29cc14112673ddb3",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "frus_die.wav",
+   "bytes": 136170,
+   "sha256": "bec79dee2a6da53ca0dd5cfee66a574a72d5e0d2230213cb8cbc73f550f578a4",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "fur_seal_attack.wav",
+   "bytes": 23384,
+   "sha256": "00b5b1352f4c5515c58a0246e3f2b5016afde76206949bd185229eaebc858d73",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "fur_seal_damage.wav",
+   "bytes": 16962,
+   "sha256": "bc85a4771efa1383798869f26dfa767257d532942f30d223bcdad9e1a7b02d66",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "galapago_attack.wav",
+   "bytes": 15626,
+   "sha256": "b204e819e7d03d042dcef4e1f5cc640d25d44312ab6d108956b03c044b37018e",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "galion_attack.wav",
+   "bytes": 22314,
+   "sha256": "b737d68229f029b2f295f1b4dd91f1f3284fd06aa5e07ff93e9a60101945cf08",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "galion_damage.wav",
+   "bytes": 12636,
+   "sha256": "eb5c72c6bf2f24bbbc21f3a344d71bea5d2b930de854075301052260ff22198d",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "galion_die.wav",
+   "bytes": 71912,
+   "sha256": "68f099e2ad1d0880e6b7604b649a895e925eaf0743d9bc3ab1181152a2ad4a5c",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "gargoyle_die.wav",
+   "bytes": 8962,
+   "sha256": "da90a95a46e91a8e7dfa32bd13a9fe40281659daec6026433bb39ebb1b88911a",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "garm_attack.wav",
+   "bytes": 21892,
+   "sha256": "33a59ec03ce63053945fc44811797d04f2e9e967409d54892668d08d4e042bae",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "garm_baby_damage.wav",
+   "bytes": 61374,
+   "sha256": "1dfc8b90d5a57a4cde3217101382a11e9054757255100f1590100e2a99fa9306",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "gazeti_attack.wav",
+   "bytes": 19248,
+   "sha256": "85b736e7dfbd4c88701526e4c2a061a90e7ee03164a6192254a504cf426b5e62",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "gazeti_damage.wav",
+   "bytes": 24952,
+   "sha256": "6fa516f8336d4dc6854fbd882c9ae1958343c253784f156b81fd5881944cbfb6",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "gazeti_die.wav",
+   "bytes": 49796,
+   "sha256": "f77feafb33973c36ec58ddf5a6ccfa99d7a9f64e1cb6f9285c4ad53f2714cbb4",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "gemini_attack.wav",
+   "bytes": 56090,
+   "sha256": "5c1a02ae936464bde13b998f7c9c3c57fe3528826467249cd61a7cb9109a599c",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "gemini_damage.wav",
+   "bytes": 9802,
+   "sha256": "c091b72420810d931a97fa7c775d5dc36455f2e8445b349297facf259fe1dfcc",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "gemini_die.wav",
+   "bytes": 82582,
+   "sha256": "d5a3fcc3f371b8748ece4a61e8064119dfed5f81d15653e8bd80a7a06b13d909",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "ghoul_attack3.wav",
+   "bytes": 27212,
+   "sha256": "afdc5b325394b8ff8cbadf306404b1d7d3ef3d2f8961d2622ed280772bcd5d80",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "ghoul_attack4.wav",
+   "bytes": 15144,
+   "sha256": "566226ca42fe585e1ba0bd3746537b83f31f90593b20b045739470822c10621f",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "ghoul_damage.wav",
+   "bytes": 24432,
+   "sha256": "60efb4494a237e3772ea7e099187262be48c455a8e5de917e829f345de965f46",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "ghoul_die1.wav",
+   "bytes": 40626,
+   "sha256": "656f7b0dbb01f2d99a5873a807e334f26f96a71c6652a06ea55881e6ba0ee0d0",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "ghoul_die2.wav",
+   "bytes": 11246,
+   "sha256": "4b428ef9f5005f2b35eb78553851acd95d9bc72c28ee0df48c303b7d4e16fe58",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "ghoul_die3.wav",
+   "bytes": 11552,
+   "sha256": "48b181a43c440f7b288b3fb7e433be5cbbfce985869defe249d30c5ebb19f653",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "gibbet_attack.wav",
+   "bytes": 17600,
+   "sha256": "3cd956a6ad456804692d11a947c8e76ed99aa02eec37dde0501c6c9cb759d9a8",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "gibbet_die02.wav",
+   "bytes": 103300,
+   "sha256": "f32cab357245eb338beaf01969f275998fb9304f2ed1f7a10c5f067e2d66fc9e",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "giearth_attack.wav",
+   "bytes": 11824,
+   "sha256": "3cc2ac78272b8b3db5df95dc9e0f4844cc17ff5bc379ab1b8862f04c48462917",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "giearth_die.wav",
+   "bytes": 12534,
+   "sha256": "86ff7dfa14dd1b77b2fd536f7fdd04fc3ee1ea8b065c7a8ca61940c06461c7bf",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "gloomundernight_attack.wav",
+   "bytes": 108950,
+   "sha256": "34c68ff20eb4a42423e8f2b9702d59f45d86ed7e9b73efa24ce5ad7a34b9159e",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "gloomundernight_damage.wav",
+   "bytes": 21846,
+   "sha256": "f4394726aba3f5e3902f614dcd18ff362977f6116b743b4300961676ee0ff29c",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "gloomundernight_die.wav",
+   "bytes": 132758,
+   "sha256": "2b2f98828045c5599321ff6de0090e54010b0f73477d47d07f9f5f3a8dd18049",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "gloomundernight_die2.wav",
+   "bytes": 52374,
+   "sha256": "b653f3874405166f4374a37a30a8447aca2a715a081ec1822160ec6a14fa664d",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "goat_damage.wav",
+   "bytes": 35472,
+   "sha256": "c20839d7015e08428d8a5c5e49075ef9e2d96ffa973dc795faeac36ea4787c77",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "goat_die.wav",
+   "bytes": 88944,
+   "sha256": "1dffc920d69a570e44c68ceb612a15853f98eb8b040948f7fe36956c55f51a89",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "goblin_attack.wav",
+   "bytes": 9688,
+   "sha256": "1fe8ab5e89f5933c55cb05f75fb95f4e89620be29c1c00caee48cbbe3ce25bcc",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "goblin_damage.wav",
+   "bytes": 9770,
+   "sha256": "8d3b139fa850f33120502daa34f6caad6d3653c6fac5fcce0ce403df2b28b09c",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "goblin_die.wav",
+   "bytes": 10560,
+   "sha256": "fcaed5aa61e49bddf9bd908b1491be2431b1bcdaf52edb8e18ef358c8a3db7bf",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "golem_attack1.wav",
+   "bytes": 20208,
+   "sha256": "c699a27074b24bed6f1ab5f0a9d175045fa53179649a7d2fccf7ff32eb290f56",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "golem_attack2.wav",
+   "bytes": 14968,
+   "sha256": "6b1714ba8907c74be29575fef8db93b8aaaeeeb012d8f12562ae48eb2f81b125",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "golem_die.wav",
+   "bytes": 50992,
+   "sha256": "ce7ee310f22c735f062b42463627521c5236b4394d8ace8200da9340bc1bc439",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "golem_step2.wav",
+   "bytes": 20150,
+   "sha256": "4fe3f7247b00ff7db99a3a62130541cc9ba813d59b5fbff4892d836543131586",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "gopinich_damage.wav",
+   "bytes": 47616,
+   "sha256": "c1ea966d1caf242ca31572655cce637844639e279230ae5f0b416e6435b81fc7",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "greatest_general_attack.wav",
+   "bytes": 22082,
+   "sha256": "473d29f44b0a5b97c79530b7bb2f62fb3422caad24c49fea647390f179070883",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "greatest_general_die.wav",
+   "bytes": 48816,
+   "sha256": "e7bc4cd51756414bce884e86fdc30974b0b2d08cb40af9e5da8957a455400568",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "green_iguana_attack.wav",
+   "bytes": 10168,
+   "sha256": "997de3d4cb45c0151a70329b675077f4f5732b84738aedf629eb31303e67333c",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "green_iguana_damage.wav",
+   "bytes": 15614,
+   "sha256": "f9156cbf97f5d82ce86a02d99e154925402e816592cbede0d23dc70ab7e7132d",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "green_iguana_die.wav",
+   "bytes": 40826,
+   "sha256": "381f80090fbed6679fd730f65c3f321350d1e514e5e8078cceb2eef808cd45f1",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "gremlin_attack.wav",
+   "bytes": 42832,
+   "sha256": "02dd1a59fd67cb88f854e0ab4369ac6e4b5f7182a3bfe5ca253667cdae81831d",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "gremlin_damage.wav",
+   "bytes": 23750,
+   "sha256": "021dd2ccbe79e4985fd868e22ba29f092db159eafb0360a185982f96718cb945",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "gremlin_die.wav",
+   "bytes": 44952,
+   "sha256": "6d0e1d6d9530747176d450e5461f8cde3a0f5dcce6b7688964121c66a83c0a26",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "gremlin_stand.wav",
+   "bytes": 52364,
+   "sha256": "33f87d2f2c3673f3205e51b7b3e0f9a89c332265e79ee305f428fd2abf78a708",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "gryphon_die.wav",
+   "bytes": 82584,
+   "sha256": "a1ddb57556062baade68abafd283d46208c9394d5911a74893cdf6392ab91233",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "gryphon_die2.wav",
+   "bytes": 23944,
+   "sha256": "f3e8281c4bcc7fc7be74e51c020415fa3611c72891f3c91ae2e2d1c9f55e561a",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "hardrock_mommoth_attack.wav",
+   "bytes": 37638,
+   "sha256": "f4e470529fae7ef2916827682299584bd799cde3c560d63551fff0c00672c6fb",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "hardrock_mommoth_die.wav",
+   "bytes": 99062,
+   "sha256": "7b7a6f99d8ba85f983765d3199b0f080180cb6978b4556ac4240c712b60e5146",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "harpy_attack.wav",
+   "bytes": 20716,
+   "sha256": "72f16ed4683774a7a855dd9e19c3f77717f9a2a6d8180cc85b141648617f6dc0",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "harpy_die.wav",
+   "bytes": 55980,
+   "sha256": "46ba3a1b1d2194d56f2dba8a6cf9fca9990dea1fa72c806530d3b278aafc7fe4",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "heater_attack.wav",
+   "bytes": 33296,
+   "sha256": "b124e0e7fed1da26796435e27b9e8b5d908bd6a6da8597596e628d5e769782cc",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "hell_poodle_attack.wav",
+   "bytes": 36624,
+   "sha256": "c92a9459cd073f295042b59ae0f2f8925496ff3ff335e1b8d49810bdf552357e",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "hell_poodle_damage.wav",
+   "bytes": 18480,
+   "sha256": "a2f817d4e1264717f3da72aa33b432365803411088449eabd52141cc11777810",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "hell_poodle_die.wav",
+   "bytes": 15536,
+   "sha256": "cad5b319c12e4e8a7db12806c208d9f0eb2eb7494de51fe548f2a266b069e394",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "hill_wind_1_attack.wav",
+   "bytes": 36822,
+   "sha256": "b95e5862b2e0b6ddb70e85f1c5ff17fdc8203a745a7eaddc5ccba5212af3ae21",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "hill_wind_1_damage.wav",
+   "bytes": 17046,
+   "sha256": "9dc0be189c75f61e3ccb4966c357e78f1de2010bd33a8f7484fcbf6adb3e36ad",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "hill_wind_1_die.wav",
+   "bytes": 51030,
+   "sha256": "48bb3edcadf0a4b9df36599b4a2d3ea9bf007a1b89d8931c648f396f6c15aeab",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "hillsrion_damage.wav",
+   "bytes": 17778,
+   "sha256": "6c813f8214c943dd95d3c59b3f849d38f56963cefcbde5ad30dea395acbcdeb9",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "hode_attack.wav",
+   "bytes": 10798,
+   "sha256": "859031a61ef4e1280599a98b4986cf48fb760be6758f2721027b271a43491fd1",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "horn_attack.wav",
+   "bytes": 14252,
+   "sha256": "d7d5d188eaec2353ecfc8646e7b2bf36fa4c133775e758371a2c6aad1b4cbeb8",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "horn_die.wav",
+   "bytes": 26674,
+   "sha256": "5bfd1b81d7513d4b0c550789bfe102573fbdd5824733133b1b4d1b163be746b2",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "horn_scaraba_damage.wav",
+   "bytes": 33270,
+   "sha256": "78df71fac47a889fe9ff242a78661af67066dd139277a58492ca2265b47b9500",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "hornet_attack1.wav",
+   "bytes": 29302,
+   "sha256": "91c4938ef0a3ba60243b081003766961377132317ce3ed43c77818f896c09fd6",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "hornet_attack2.wav",
+   "bytes": 1922,
+   "sha256": "8a0005e8c5950f64ead521fba975426cfb44ec2cf28028b6da374a7a095da9d6",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "hornet_damage.wav",
+   "bytes": 23828,
+   "sha256": "15248c59d1f39f3528f2f7a5d87492a4dff8bb2b5cfcb015fbb07bcb943bd3da",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "hornet_die.wav",
+   "bytes": 30320,
+   "sha256": "f88be5e8d38ec7af4baee9d6ef2b213ec1a8e33178afc54cc2c57f26da8b8766",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "horong_attack.wav",
+   "bytes": 11728,
+   "sha256": "2fe01b43a69c2e2b12f9e9c2aef4922ba4836b2ddf6cc995dca05d94ef109390",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "horong_damage.wav",
+   "bytes": 45356,
+   "sha256": "9ac6b5a059d4e0244ba2b2e205ed14bb27a9f7a74b307656d51bcf1b5b457772",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "horong_die.wav",
+   "bytes": 43390,
+   "sha256": "1dd4f0e26553f9f8ba3e63635ce2b05be2ecf33b4960631a334efea367f2110d",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "hydra_attack.wav",
+   "bytes": 17668,
+   "sha256": "7fbb0e156af9cca6f1fe4e9a0308b22d3b4fb365eb3889047d7209e9d9318382",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "hydra_damage.wav",
+   "bytes": 14462,
+   "sha256": "c442e9ef487ecce43978578d577e3fc17fc55293c65a57a20f49d8b5b633868d",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "hydra_die.wav",
+   "bytes": 10768,
+   "sha256": "6ec73ff7383ad200ad3311369f003d47a422d998943a5631b060aef044a59b6c",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "hydra_die2.wav",
+   "bytes": 11246,
+   "sha256": "fb238ed5b61e027df68945309a1782f2fac6f373be181b5ba1bfea90f6477781",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "hydra_die3.wav",
+   "bytes": 13276,
+   "sha256": "3e34527fc8d545b42a8a1f00ed996d5a4cf9822d8a788443ca5590c3dad9fca9",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "hydro_attack.wav",
+   "bytes": 27862,
+   "sha256": "c927725f6ba054cf039f83a3a832e4771cddb22dc2bbce6d97860ef0a62e0399",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "hydro_damage.wav",
+   "bytes": 21404,
+   "sha256": "bcdc853632a519312c4daa583e6b872864a595a40a85002524835e968fbbce88",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "hydro_die.wav",
+   "bytes": 75930,
+   "sha256": "4c69ebee35a8031a865e6c1d44482d120954d24459bf37b79149ca01b2baee83",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "hylozoist_attack.wav",
+   "bytes": 59386,
+   "sha256": "2540fbe2fe5005875fbd33cf49a9b36faeae6bbe60c42751fd45d1955d55184f",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "hylozoist_die.wav",
+   "bytes": 91780,
+   "sha256": "20ba2e4c0b2605cdcf369d73d196bb73ec662e6b296d6783358a0d50f30e15f8",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "ice_titan_attack.wav",
+   "bytes": 37654,
+   "sha256": "5cea439c6114144f063079b531013516cd0079ba4357600ddc32352b9e4c4b0c",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "ice_titan_damage.wav",
+   "bytes": 17308,
+   "sha256": "3c9a4dda568093dafe7f0c0993f026d08e5fb21f952bb44ce735cfdbf8f450c9",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "ice_titan_die.wav",
+   "bytes": 148118,
+   "sha256": "95ca9f96738b3b6a5a9e01371215abae3f3bb1d6de4e235e80f692ad96f93266",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "ifrit_attack.wav",
+   "bytes": 25066,
+   "sha256": "0f715bc9e24db2cdba15385b8071d48cc714d73f79845374af86f295e74aabe9",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "ifrit_damage.wav",
+   "bytes": 21846,
+   "sha256": "f4394726aba3f5e3902f614dcd18ff362977f6116b743b4300961676ee0ff29c",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "ifrit_die.wav",
+   "bytes": 138218,
+   "sha256": "b009fb3427e4d38650852fbb9f1daf70f80aa3e5367e24b026ace2fbfe442386",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "imp_attack.wav",
+   "bytes": 19338,
+   "sha256": "4f55ac3676d3b4e7e6853ee7a91e6873ee65554519d8d2a266f0ce628ffa4f46",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "imp_damage.wav",
+   "bytes": 8876,
+   "sha256": "adac38ab7ac67bcfd28f7a7cb1465516dc3d4809dc85a79f07a2f5a20f15c16f",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "imp_die.wav",
+   "bytes": 70250,
+   "sha256": "2c8d16e6a049c2944c8676e79a7c9f0867030a233d54d150388f666a7014c5f6",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "increase_soil_attack.wav",
+   "bytes": 34904,
+   "sha256": "7579ef2582b6bf85c1db231e35ed3f6c5b8edddba6cd1bff03345fb1e0eee706",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "increase_soil_damage.wav",
+   "bytes": 10916,
+   "sha256": "4a2353cabf7f293d8ebf458c446a14726d546b603bbb485e14f9110ef6f50f77",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "increase_soil_die.wav",
+   "bytes": 97924,
+   "sha256": "54966b8547cdff216c309174633ffcd7a399115a0d2fcc31e5db512195c88dac",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "incubus_attack.wav",
+   "bytes": 9268,
+   "sha256": "3677a8c61dbce24c2a354ebb707a592f87e43c1423ddce12694a8264b62e10e5",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "incubus_die.wav",
+   "bytes": 176380,
+   "sha256": "c67bbaa91bb1baa30a1f2be9385fb8e9b58802f45d862d7df93719fb1bb63810",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "injustice_attack.wav",
+   "bytes": 9446,
+   "sha256": "11fb7ff3f343e3f9170a55beb1227d9756eb41c7764a1b587a0a7d98d18be78b",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "injustice_die.wav",
+   "bytes": 19014,
+   "sha256": "b7c26645f7db364bf493e11b283e555ad094d24ab865236cdd0d50858bbf59bf",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "isilla_attack.wav",
+   "bytes": 12170,
+   "sha256": "b0133c36713df368e3a3ead370d877dd81efe66855458a149730fce59e1ecfd8",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "isilla_damage.wav",
+   "bytes": 13802,
+   "sha256": "5179112a38d974672674413edafb5f9f82a0ddd0c4fb3de2cc9d23ec0260f28d",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "isilla_die.wav",
+   "bytes": 168426,
+   "sha256": "a8f0be3c958de2963b76f6baf8d5a98d704626311a856da7a924a649cb1dab7f",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "isis_attack.wav",
+   "bytes": 15012,
+   "sha256": "23227c6b697e23171b4c06aef523a4528fef26755c17250aa1afe831b2dfc42e",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "isis_damage.wav",
+   "bytes": 18310,
+   "sha256": "fa02bd451e3941b50f0abc35cf140d245cd9b98246ca8df85801f00d8f2b1128",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "isis_die.wav",
+   "bytes": 38918,
+   "sha256": "1448037511151d0b331b31d040d424cf8f91d53e7d3d1e9644b6b92b8c3fdd90",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "jakk_attack.wav",
+   "bytes": 11224,
+   "sha256": "51264c7be28d9052830b3662ad6066f63b797443452e4b321795ad36d876279c",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "jakk_die.wav",
+   "bytes": 52400,
+   "sha256": "25c5eeaf6dee32a2dd228761f25a73f3dca1baf1fba5167338e7dda14129d5ba",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "joker_attack.wav",
+   "bytes": 14568,
+   "sha256": "b36012dc3ae5fd55ea0e9537772bad0a690c7896adbba56af871bc62021488c8",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "kaho_attack.wav",
+   "bytes": 27884,
+   "sha256": "3f5cee4a96312c861c652301b8fe017f601288e6ba963ab0ce2d87d0777e8cc6",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "kaho_die.wav",
+   "bytes": 45732,
+   "sha256": "3a6d2c503dae0ce6dd3ebaf213b93afa867fddc2690b5d17f37c592fdd9665d1",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "kapha_attack.wav",
+   "bytes": 20550,
+   "sha256": "72b794c856aa28edce8d3bedbf430ba240c83a458043a4e63af4c15b07a5a412",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "kapha_damage.wav",
+   "bytes": 34266,
+   "sha256": "b3e2a450fe8bb64950858a9a207a3df9f037cc4d0afd4e8989f1a9f87fd87560",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "kapha_die1.wav",
+   "bytes": 24448,
+   "sha256": "d56b51fa8902d8b883a9dd4169431bf06aa7b573f1ed2a3d7ae7e0f2b8c18c36",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "kapha_die2.wav",
+   "bytes": 94084,
+   "sha256": "ac8b5b16e82dbb2aeda6a8d924e7c24a9eb07d75fe0ad89acc8249800573d1a6",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "karakasa_attack.wav",
+   "bytes": 49412,
+   "sha256": "2fde6ef09a1d924d7c6dc587d0c7a29c9bdda364e67dd471f2627c8131d81e12",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "karakasa_die.wav",
+   "bytes": 39038,
+   "sha256": "cf50ab3057af02d9f0a504f15455a536bb829c5f482989140d8590aff6d70ccc",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "kasa_attack.wav",
+   "bytes": 80710,
+   "sha256": "fc5dc070c72d81ed5878b1397f3b9dc72fb9887f7408b3e8f4091c587dd580f6",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "kasa_die.wav",
+   "bytes": 106328,
+   "sha256": "d20cf8567a3b1cde019adfd053aeffabe79674a396e02a363e20d7a34a29a038",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "khalitzburg_attack.wav",
+   "bytes": 39854,
+   "sha256": "d08a94e3be9cf7bc64eda88c77f5848b83eb9aaa520dc2da467f59f3199f2e30",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "khalitzburg_die.wav",
+   "bytes": 64940,
+   "sha256": "0a2f6c53af0907b8e3c0b8e6bf1f36cda14444ff240e1dcca2ea7b49291a2d2f",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "kiel_attack.wav",
+   "bytes": 49532,
+   "sha256": "fb2e3a861edce352270429ce81cb6ee526adb2504a111d84365d8691e980003a",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "kiel_damage.wav",
+   "bytes": 59012,
+   "sha256": "191accf3e9982bc566d0673caf73c5f19ee05f4fc214b1eaee6d112667e1cb9d",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "kiel_die.wav",
+   "bytes": 58312,
+   "sha256": "aae49a071a5da6b476a6b141340f5c41d6aa9770d5717f32059feeab46cc7d48",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "king_dramoh_attack.wav",
+   "bytes": 67634,
+   "sha256": "046bed9c7610037a27d1d961cc194c57c37edb96ac27fefa54e592f009de8323",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "king_dramoh_damage.wav",
+   "bytes": 27076,
+   "sha256": "ab278512dfe0426c5d316fe9a539b33c7dcd1b4c9dbec49df7f911b1d5531aaa",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "knight_of_abyss_attack1.wav",
+   "bytes": 62128,
+   "sha256": "827e2945fadc6541c551eba631327824d4f4c24bbd3ad1d0cc1563f7caa80fdc",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "knight_of_abyss_attack2.wav",
+   "bytes": 25388,
+   "sha256": "41535bef232ea192e46cf001e07b14879c328cbe0ccd41c5fc254b57118e7ceb",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "knight_of_abyss_die.wav",
+   "bytes": 84908,
+   "sha256": "440515831fa801d2ec33547bade7ad64c332762acd7af8b42f7fb2869de515c0",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "knight_of_windstorm_attack.wav",
+   "bytes": 17550,
+   "sha256": "81ea6d29beb64824d9e23b9f7b817969b3f2d1bcc3d3e366366f155397612c70",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "knight_of_windstorm_damage.wav",
+   "bytes": 36486,
+   "sha256": "57fb022f2596c634295c2d606ebdf661b29360eb1f4e859d7aa183b6d474d202",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "knight_of_windstorm_die.wav",
+   "bytes": 22086,
+   "sha256": "3dd4a7c0b060a7916996f965257d2a8a7e90913319f9587146ab5ca90698b82e",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "knocker_attack.wav",
+   "bytes": 50758,
+   "sha256": "e5203f918bcc3db70f63f187196980447026c3d38aaf79f66460f61d16050520",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "knocker_die.wav",
+   "bytes": 55366,
+   "sha256": "86d05e16569138de0277c515196590e8b3f408f4ec963fbf60b7e19239e28a96",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "kobold_attack.wav",
+   "bytes": 7940,
+   "sha256": "1484ee7e5590397cb29e6dce3c951b10e6d98dc9c4587734999228942ccf4d03",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "kobold_damage.wav",
+   "bytes": 12144,
+   "sha256": "ce0ff9048ef472ff31d11ab54fc6d3d9a391438ea682b058118a336d5ec5158b",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "kobold_die.wav",
+   "bytes": 28506,
+   "sha256": "92ecb5acbd14299d17f86c643f8ac03dc6f4515c3f217d181ce9392cbac57df5",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "kocot_attack.wav",
+   "bytes": 15952,
+   "sha256": "49871f5cb901c717bbff6ac8786ab34ad5f1b73e11ea19e70e644e5d7f728082",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "kocot_damage.wav",
+   "bytes": 17714,
+   "sha256": "301334ca4f491b61447ea86cf12c35dd857028e66c53f82f20dc914c2879cc4d",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "kocot_die.wav",
+   "bytes": 26798,
+   "sha256": "2d37786215c34be7e1b1e1f837362abd1017734fd21b62b11da1532f9d21a07f",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "kocot_foot1.wav",
+   "bytes": 4854,
+   "sha256": "dadf839bd0bc1fbee36cf06664fa2771b632db183a364f340a8aa1fe5c32e9c7",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "kocot_foot2.wav",
+   "bytes": 5072,
+   "sha256": "8c9526aceb34b734caad0eeb1a16558304f98539e808b7036d366dbc55a61665",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "kraken_attack.wav",
+   "bytes": 29400,
+   "sha256": "1a267f85e94f35c0fdf77ef825e8fca9816f61568fd0ba023d4269878ecdd28c",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "kraken_damage.wav",
+   "bytes": 28548,
+   "sha256": "fe447fb365693e770648e11bcf3812db3b7def21421ce7745e2380440228e046",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "lady_tanee_attack.wav",
+   "bytes": 52408,
+   "sha256": "dd026c51172964be801cab0cb066acbf08f5db9b361661f022b9b837126317d0",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "lady_tanee_die.wav",
+   "bytes": 97436,
+   "sha256": "b7ae760220f188b665479580e95267144758e3f47b8ee30ae8cd52fdb9adf695",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "lava_golem_attack.wav",
+   "bytes": 91012,
+   "sha256": "a3680b0efe3256271c7124800824371165d4fcd66dc4c5d3bb6832ea499bcb93",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "les_attack.wav",
+   "bytes": 20454,
+   "sha256": "d184e6c3fd49f1ac376ea4707f499fa0cf2a21d01d13eada53c3ce54899289b3",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "les_damage.wav",
+   "bytes": 30276,
+   "sha256": "3b7bec4f0dad946b464618f504c2728c4f5af9b9146fc6430017d787bd27504d",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "li_me_mang_ryang_attack.wav",
+   "bytes": 12736,
+   "sha256": "e9bf46e5848ab1e1785a703abba3bcf9732655930aa6802657c5160e5698e722",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "li_me_mang_ryang_damage.wav",
+   "bytes": 5930,
+   "sha256": "6a79e73e52f03a603ed0dce0cf5a2affaf50481db1ec35d4ddc449bc45965112",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "libio_attack.wav",
+   "bytes": 11604,
+   "sha256": "3eb36cbe9b0c6550177ad12e8326c9cf711aa143209ac5344d7fcd25cfb4733e",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "little_fatum_attack.wav",
+   "bytes": 22052,
+   "sha256": "36e7571bcd2e0a3217cf6715f0a965af6a973ae83623d454daafb72b7126344a",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "little_fatum_die.wav",
+   "bytes": 32424,
+   "sha256": "d65ff1ee023ebb7cf106560f2564f65f1c54567b32e178e8def715ac17e16618",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "live_peach_tree_damage.wav",
+   "bytes": 32784,
+   "sha256": "1cb5b40879b7e0f48f847f578606ddbf242a221b41f553b8f9453e1f9785e41c",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "live_peach_tree_die.wav",
+   "bytes": 59312,
+   "sha256": "9af9eddd6b917de45ed8cb1f7b2c6e0caf6a8325a2b463fcceffdaad9e9825fe",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "live_peach_tree_die_2.wav",
+   "bytes": 30596,
+   "sha256": "3b83712ebd76db68dafb121257d87a5af00c7151885e3b5598b8219e976076ac",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "live_peach_tree_stand.wav",
+   "bytes": 14456,
+   "sha256": "c49266f140f7d07989d88a653fa8e70873fd324617b551ec2fd66e059b9b0910",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "luciola_vespa_attack.wav",
+   "bytes": 24946,
+   "sha256": "3eac403ecde50d76a7e5dc2768eb750e62e12e18740c6d906813757f7b483410",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "luciola_vespa_damage.wav",
+   "bytes": 18132,
+   "sha256": "85859f00e432c83f9a8f52512db195ac8569739fb2de6ececbeb1d806c3dfe79",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "luciola_vespa_die.wav",
+   "bytes": 26720,
+   "sha256": "70b89b3951145f0cb572e7d934bab0546e89718b78f8d261c4c77fad3c011541",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "lude_attack.wav",
+   "bytes": 31852,
+   "sha256": "18701901e267b43f6e6deaade8f6059a346b987d36a3242ea6ba4293ef23fb3c",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "lude_die.wav",
+   "bytes": 27140,
+   "sha256": "3b1bc91f7dc3a105decfc0cb5ef31ce0c9dce6fe0f63e60e05325dafc3447fc6",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "lunatic_attack.wav",
+   "bytes": 3790,
+   "sha256": "1e055bce42266118dff5ff55f3d51643b02875a3cf7eac6c403bdc2c6afdc1c9",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ],
+   "inCombatManifest": true
+  },
+  {
+   "path": "lunatic_die.wav",
+   "bytes": 8120,
+   "sha256": "f40381b96a61e07295100fda911d4ae712391013405b10f647b08540e2d29ab3",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ],
+   "inCombatManifest": true
+  },
+  {
+   "path": "magnolia_attack.wav",
+   "bytes": 16944,
+   "sha256": "857353433c7271026318befaf7b9b49d4ca3621113c37131f4f7ab7a7cb6f553",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "magnolia_die.wav",
+   "bytes": 25520,
+   "sha256": "abe7bd13b3a3b48e3852313b6d54599b774fb3950ecf2e2dfac5dd7f896a2b61",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "mandragora_attack.wav",
+   "bytes": 23060,
+   "sha256": "3285a733c4976c9dedfe0e31c477a5eebc0ae705afa901aab2fd3f2113802128",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "mandragora_damage.wav",
+   "bytes": 12458,
+   "sha256": "03ef27a8e61ccaf465c0cd45cd2606e1549849bf6b79393f29bd12de36d70d01",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "mandragora_die.wav",
+   "bytes": 23660,
+   "sha256": "ac9f964ad7e7238b27bffdb369b205cc7f67f6fa6b1a94466c8fd155d8b5f196",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "mantis_attack.wav",
+   "bytes": 11224,
+   "sha256": "72df184e978153f2b8545cf9ece05b52ac9e096c6a4fb3072775daf562552fa0",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "mantis_die.wav",
+   "bytes": 13788,
+   "sha256": "4ef017c0f24a3baa845852bc238b154f46292992d700c4e2cec1d545034b7b6f",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "marc_attack.wav",
+   "bytes": 18938,
+   "sha256": "bb13322c5cf6bbaee41cff35c51ddeac036d6ca1a12513a71882dff35079eba4",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "marc_damage.wav",
+   "bytes": 21844,
+   "sha256": "0d8b3e329ae7b9ddd20690b995e1b861e325ad75b8737701e79d84c2ff2e57c9",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "marc_die.wav",
+   "bytes": 18478,
+   "sha256": "4c3edb3145470580384fd3b89c7f85f767b29e216546f92ec8222a3581b8b119",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "marduk_attack.wav",
+   "bytes": 19566,
+   "sha256": "2d8ad2396b8efd59c2c2d75940937d0097713e985708137fb517deb71db71255",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "marduk_damage.wav",
+   "bytes": 18128,
+   "sha256": "7b1fba4c5a925305de15a9df14d7c3f05e39343daf68cde67f8f08b36a2c6541",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "marduk_die.wav",
+   "bytes": 56624,
+   "sha256": "3b468905d5a79f9ff76e72e370f102483163109474525660d55aae8332fd186c",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "marina_attack.wav",
+   "bytes": 8334,
+   "sha256": "397a7074b94aa9ace22dc73f673d645d67ea9c23e5689e2992681c42e4983e63",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "marine_sphere_damage.wav",
+   "bytes": 25132,
+   "sha256": "7db796765f3fe71377184c62e8acdc8e981d3ed8573e875c962e2c149102304f",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "marine_sphere_die1.wav",
+   "bytes": 16684,
+   "sha256": "1344d4dc13698cecf02c13fd0d07c43fc8ec70200eddfb9c11f5ec8630bcebeb",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "marine_sphere_die2.wav",
+   "bytes": 13164,
+   "sha256": "5f1bc3ce212b6ff910b03c385a515466b9033cf630c443339ee8d5dfceedad9d",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "marionette_attack.wav",
+   "bytes": 17584,
+   "sha256": "9a44f334e3bfa07d1d15257d1cff6164ff737dd9df7bbcc22696e637e9c37860",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "marionette_die.wav",
+   "bytes": 17434,
+   "sha256": "b32122f64b1d91b048cb791edb72e259e079b7af79e95be565c9e56bef7b2a0e",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "marse_attack.wav",
+   "bytes": 14024,
+   "sha256": "3e018ed44305ced683b7bc5f8de886df9aafddce1d394d4a8c8387b0e2f159bd",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "martin_attack.wav",
+   "bytes": 8684,
+   "sha256": "364427dc3ee122912bad4f46398076d230ca3f7cfc4a95c9c547f82b4a7e7b84",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "martin_die.wav",
+   "bytes": 28496,
+   "sha256": "fb687beb64e92cbdb9594b47180b95fe67682030962fc1babea59d5a65978efc",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "matyr_attack.wav",
+   "bytes": 10916,
+   "sha256": "c32b3677471feaf78078402af19c92c29c0e1894901f9d8b2ad357c0d747fd3d",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "matyr_damage.wav",
+   "bytes": 20882,
+   "sha256": "67e7506176db0b8fba8bce9ff6ff3b7cbb5f1650e94d0c9f29a95e83793817b8",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "matyr_die.wav",
+   "bytes": 7120,
+   "sha256": "00c6a42e782b01041d74dec8cba5bc340acccd3643a7e765f15c07b95f22003e",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "maya_attack1.wav",
+   "bytes": 8604,
+   "sha256": "7321e9b64353319e146b638aaca92b6eddf2d1f182dbb11437c70b78b7b925a2",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "maya_attack2.wav",
+   "bytes": 24188,
+   "sha256": "86966b1980b7d8d02b7b09085f93bab9dd2de2ab51a35e5140761c7e721a53c9",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "maya_die1.wav",
+   "bytes": 58364,
+   "sha256": "aa8f7e7d4b79715ee7990f83066a8251e07ed57da8014423f8b7f85134403ad8",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "maya_die2.wav",
+   "bytes": 30576,
+   "sha256": "f1d648304e7fbf794ab3c75cbc17a1ad4cc6a3168b7e0fbd8b90b440bacedb48",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "medusa_attack.wav",
+   "bytes": 25284,
+   "sha256": "7774dc8453701479d09a84aaba71345666349d37e180c7f8121cbcb1c2cb9105",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "megalith_attack.wav",
+   "bytes": 37126,
+   "sha256": "32b3defa13f7aad6380c62adcef4084e46e928c94469f7eb8b476d518908182e",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "megalith_die.wav",
+   "bytes": 57388,
+   "sha256": "71713055f3a8aad376fea6d6e35dad8de61da39f5f74b5c6ea9fca51f70ee2bf",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "megalodon_attack.wav",
+   "bytes": 20578,
+   "sha256": "05800f4a70932ec71cf314b66af1ea1f84f2c1312004064fb9b24f1a9e0a681a",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "megalodon_damage.wav",
+   "bytes": 20592,
+   "sha256": "b5ca9bbdaa60888952ffb51f07f202f4797153c85c7dfe2e701770274ce452b2",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "megalodon_die1.wav",
+   "bytes": 28208,
+   "sha256": "8daec4528500ea41411c220293e2212ae64cd07372c293ee3a2dca6318fb6676",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "megalodon_die2.wav",
+   "bytes": 18038,
+   "sha256": "fefc1b95c41c1b5101592234271dd539a7c1688d65b422688e1819e61a2e97fd",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "merman_attack.wav",
+   "bytes": 16172,
+   "sha256": "aa3418fdac5f5c4b0d005217fc85c3afbdac1fad2526233cfdcc1c6fc7a457da",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "metaller_attack.wav",
+   "bytes": 11926,
+   "sha256": "2aa4dab51eafeac96c6e8b2fbd09519d84d4179353f62a324654dae0874389cf",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "metaller_damage.wav",
+   "bytes": 11920,
+   "sha256": "72dc5180bc3b9d5768bc6d36310af96b843b0ca0c9177e052bcb45fd3c4950a6",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "metaller_die1.wav",
+   "bytes": 21038,
+   "sha256": "d5b5bbf803e2cdef96bee8a9c7956e7d3c58b97d02cff898ac118f7a530f11eb",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "metaller_die2.wav",
+   "bytes": 31854,
+   "sha256": "c0ceeb9344c0a8e9a4340ad3a9d6efb09ee7bb8309814e2b14f33c0579485604",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "mimic_attack.wav",
+   "bytes": 21232,
+   "sha256": "91fef7fa40245ef0edb444db55ea22d6d4433f318f02fbd7132bac0a8ca921aa",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "mimic_die1.wav",
+   "bytes": 21780,
+   "sha256": "1132f016bf30bfdbd85cf9affb2e7f93351eeef3496c20797d48479a5295718c",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "mimic_die2.wav",
+   "bytes": 61298,
+   "sha256": "f43bbd76df4c876771e0debe830c09857a2028e4a05c27b9c1ee9127c9e04593",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "miming_attack.wav",
+   "bytes": 10076,
+   "sha256": "e106d57354a679295b0a42ebe8fc32176b4c82b7b7e94f601da56ef928a4fe0c",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "miming_damage.wav",
+   "bytes": 14560,
+   "sha256": "3b271b486865d8ad583b4221ddc2b244972b365f3c63eb2df2105008ab4386a8",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "mineral_attack.wav",
+   "bytes": 33604,
+   "sha256": "3df6502d87b5d288142a9b5fd1b16572eaa14d298bc9bfff34aa223491148b0c",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "mineral_damage.wav",
+   "bytes": 44420,
+   "sha256": "0022488c2315cd4d9113f0b442f0a838e4b5397bd48e540c30310624136daeba",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "mineral_die.wav",
+   "bytes": 49994,
+   "sha256": "018e4c3ee1d83673efac4dbbc8a14eb65e8f9d0f6a2bde728bec0c5d516a9166",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "minorous_attack.wav",
+   "bytes": 24198,
+   "sha256": "987356c3f7540d20c635b27f2a265245d62762d295e47071aaffa1da25a6b8fe",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "minorous_damage.wav",
+   "bytes": 27270,
+   "sha256": "c62cbe391e322ec2f064d833965d92f254c342b827f73f7f2a56f71762d450c7",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "minorous_die.wav",
+   "bytes": 56582,
+   "sha256": "44c484eef4cd0e87310af3d8e17bfe92783f07f2b48b1dd9c43e1c645fc1c434",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "mistress_attack.wav",
+   "bytes": 9762,
+   "sha256": "758d2588ab3df6bc909d85f6ef4b2c4b574f6d0a947fcdbe45b07916a1e90fd5",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "mobster_damage.wav",
+   "bytes": 17980,
+   "sha256": "c626d45f3329047461b8ad0701c830d17faf107f97d76a3164237bc0125eb2af",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "mobster_die.wav",
+   "bytes": 19202,
+   "sha256": "51d4097b6341e52da60faac2118cda30ac58d2165ec273b006f410dfd3d37901",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "mole_attack.wav",
+   "bytes": 67716,
+   "sha256": "10de2b73ff77964830aab4847010266f304febbd38e814bcc6308c38eaadb60f",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "mole_damage.wav",
+   "bytes": 27654,
+   "sha256": "908f98c5c67eba388f604fe6f68fc3985ad8ba53151486d7d7173bacf95eaf95",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "mole_die.wav",
+   "bytes": 17798,
+   "sha256": "1c98625e955132b5cad6ccd546702db8fac036e0b4259deef96004fc2a88b093",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "monster_book.wav",
+   "bytes": 6962,
+   "sha256": "395aede26bb4ca92233ca9cf72fd73c19e42ed5069f2b33ebc8c5fb4d48f0049",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "monster_clothes.wav",
+   "bytes": 15690,
+   "sha256": "62756398fd42b8ddc5aa596815f4a7f10a1fcfd1579fc8a5ead802d899df6874",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "monster_feather.wav",
+   "bytes": 13786,
+   "sha256": "c5a1f3833245dfa45ab9ec11feba5cce836d2fda4dcbc3cd1a0e26a5f1f16ae3",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "monster_feather_s.wav",
+   "bytes": 9224,
+   "sha256": "702d02ad7918b40733ed184e25676070f0126881ef3cd17be53cb03f334808e3",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "monster_flesh.wav",
+   "bytes": 11532,
+   "sha256": "9d4ed8ae2af590ca8c12c74b17c57f23883b1040d25bf60e4c18a1d129960e27",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "monster_insect.wav",
+   "bytes": 10988,
+   "sha256": "930e7b8ff71c04e8df990b3495df0e43dda8298dd4269efbb53f12ac3bdbfadf",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ],
+   "inCombatManifest": true
+  },
+  {
+   "path": "monster_mechanic.wav",
+   "bytes": 13714,
+   "sha256": "989d4179eb93265326e80f84deeb6aa4548e374b422650f739f5c2cb9dd0cde0",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "monster_metal.wav",
+   "bytes": 16208,
+   "sha256": "0290a64adcd5546fbd0baec0abbbc34dfe6c3223e2d8df9a8f1358939112b74f",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "monster_plant.wav",
+   "bytes": 9392,
+   "sha256": "f79dd581ef603c369fdf032524cddd54eaf7c0a6e3bee0609424e91abd705bb0",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "monster_poring.wav",
+   "bytes": 16336,
+   "sha256": "bdc3e5bc1331ef233ccf8753bce0f5ac0120d6fd75ffea9e1d772ef4970a525f",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "monster_reptiles.wav",
+   "bytes": 10016,
+   "sha256": "a379a6ed889049e70d46ab0c652c90a015980693f7fd243955edef24c9c04621",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "monster_shell.wav",
+   "bytes": 11846,
+   "sha256": "0406a84fd0e39a5caf4a704e080895084249c8a2e527bcaf413629ff00e7317a",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ],
+   "inCombatManifest": true
+  },
+  {
+   "path": "monster_skelton.wav",
+   "bytes": 19222,
+   "sha256": "031e6112de775d77f926a80d8149898dbda6930a070a5db3a9763806309f376f",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "monster_stone.wav",
+   "bytes": 12830,
+   "sha256": "39dd64ee4e9fc850e8740b2dce37db81f1bc121db58d45ef8f1e5ff780d40413",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "monster_wood.wav",
+   "bytes": 17698,
+   "sha256": "a131c6a2ed85200d55faac1d1d97bba92075684c21ad2b232a2b24f41d422cca",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "monster_woodenmail.wav",
+   "bytes": 20714,
+   "sha256": "60e5db8466f14fc4b0e6dc652296eb83704b5ada1c4e10e4dec002aae14dc951",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "monster_zombie.wav",
+   "bytes": 7630,
+   "sha256": "f44c8772b467e0edbfe2be6366ec6ce9aba19e4cd6e99a6d73f1b6ae211108af",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "moonlight_attack.wav",
+   "bytes": 17358,
+   "sha256": "59913d88ac6f1da8227d9446db742288eb14c31de666e4d9e7e4db672aa15df7",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "moonlight_die.wav",
+   "bytes": 41132,
+   "sha256": "53e61754029a82800b7cc6b0c69a57f1a3a7339cbd45549262e88f56bcac5b78",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "morocc_2_damage.wav",
+   "bytes": 26346,
+   "sha256": "23e70045925d70a284fa09e026927f9e2b19cb6bc439c6d64bd6224d5eb93678",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "morocc_2_die.wav",
+   "bytes": 129258,
+   "sha256": "f287cf2188d8478960833f89d7c7d6d20454287b4e993fdb45b78bea2fcd84c4",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "morocc_3_attack.wav",
+   "bytes": 37956,
+   "sha256": "3754e920d88433fa707b4898c09d776220934771c8ca0be8f4cb66e25be215ae",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "morocc_3_damage.wav",
+   "bytes": 87190,
+   "sha256": "892260af2167134b716cf9b7cf139483833edc8e8128317493589a9ea869b2f6",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "morocc_3_die.wav",
+   "bytes": 158166,
+   "sha256": "7109d85f7dcbf90cd3e281e0f6b2de185886f07e2dda817a0a10552684b603df",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "morocc_4_attack.wav",
+   "bytes": 59524,
+   "sha256": "5a3c6892008d3834eb1d36faf3a4336386dd82424d50afc3d9490e3547c84ca6",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "morocc_4_die.wav",
+   "bytes": 46054,
+   "sha256": "ad6aec5a5c94d8157bf7e7c017c23c9ad9a05ae2caf01ba18bc9cffe235c40fd",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "morocc_4_stand.wav",
+   "bytes": 78724,
+   "sha256": "ba9f90a5ed8174e63346da8af59bc63ef61a1287a4a63c54ba10cf8b2147ea20",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "morocc_attack.wav",
+   "bytes": 39212,
+   "sha256": "cb38a1e6240aec47d39d437eb108a10a885394f85f6dddb333ffd70f2f94aeb9",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "morocc_damage.wav",
+   "bytes": 24492,
+   "sha256": "150bddc1803962be44bec3d9c8fa84f867d3ae68c3b4186cb047e1e4bed673e8",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "morocc_die.wav",
+   "bytes": 126764,
+   "sha256": "7da13002d8543cee8bbe200a28fe06309ba69ef7b205e5e55a263e5326139ac0",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "muka_attack.wav",
+   "bytes": 9862,
+   "sha256": "724816f05338aacf8ad4b7dbaf4baa66624beed7bb36550e3bce4d907d263edb",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "muka_die.wav",
+   "bytes": 29680,
+   "sha256": "8dc7dc7dc82c915102cf72c71e8636458eb55e538fe127ee97eca2a89ab7b81f",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "mummy_attack.wav",
+   "bytes": 25078,
+   "sha256": "3ab892d8f6a4aed6e4626a1448a19673fb872468821a8b5e216da506abcd723a",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "mummy_damage.wav",
+   "bytes": 22792,
+   "sha256": "43dd04ef1da99d8b8dd37a6fc3a0a7c7c7e3777ffc4fcb0bd862ce16683b89e9",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "mummy_die.wav",
+   "bytes": 48572,
+   "sha256": "5f60105edc9d6d48b2e8cd480800ceda51e50530cf20553f7b9d5f189a806737",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "munak_attack.wav",
+   "bytes": 28556,
+   "sha256": "6e47ea1d076c5d426c1b6bb887e3db7f0d12084e21f31ddd1d4d1c7803277e0e",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "munak_damage.wav",
+   "bytes": 7962,
+   "sha256": "5f6a2c1f4dda905081e357a99cbf92a2710dc752db5500dfde77ac3290c366a9",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "munak_die.wav",
+   "bytes": 12228,
+   "sha256": "e8c1a9fa0d27690c75c9336ea96093aa5a32dd5336f3c941869865c02f458bcc",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "muscipular_attack.wav",
+   "bytes": 36736,
+   "sha256": "4c761f8dfb2abfc0faaee44d6ea60006b96a4a8ca807567d6c7ce09e30a6302a",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "muscipular_damage.wav",
+   "bytes": 13182,
+   "sha256": "b0f402b8ee9d2ee2e9fcdb31d1e0e9246dfb933b382fe3b8f5f627b2b2ebcd62",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "muscipular_die.wav",
+   "bytes": 111480,
+   "sha256": "97aa0a36e1a533c33bd2b5e85a32fe9a76da6026ce041132352fcde5f5502d05",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "mutant_dragon_damage.wav",
+   "bytes": 27014,
+   "sha256": "44472ae52c7d9f2983f185336a279e143c095fc31a8853c270c1173763456ee8",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "myst_attack.wav",
+   "bytes": 15028,
+   "sha256": "78a1b1157fa8399b85d3f57c85666918e3337b029182ceabba48bdbc1131016c",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "mystcase_attack.wav",
+   "bytes": 37168,
+   "sha256": "a53666d312877698d73466520e99ccb87f9bc2537e7be6728f42e94b9421e7b4",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "mystcase_die.wav",
+   "bytes": 15336,
+   "sha256": "f048bb073fc8ebc5064bf05cb79001abd26b94b87ff0dcd84f2a59d43567d486",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "mysteltainn_attack.wav",
+   "bytes": 14882,
+   "sha256": "8041799a8fec0d5c82bcfe02baa63fb58c3d42340de95da07f7f807fe78c419e",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "naga_attack.wav",
+   "bytes": 41516,
+   "sha256": "195ab14da4947053a7e643d5a6ed4a95f60b7b45d2b2b7845ed9d7157dc355ac",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "naga_die.wav",
+   "bytes": 178838,
+   "sha256": "32626019b5ed94ce14b2389c7bd4cbebc47180c91659f6dfbb992b3466c957a1",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "necromancer_attack.wav",
+   "bytes": 44164,
+   "sha256": "0cd91a729d3563ba103cf32c3637b37db29fa3c5222d2f63c4ada5fe72ad3141",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "necromancer_die.wav",
+   "bytes": 26328,
+   "sha256": "d147490f4d4065cd84d3b755801ad0426695486677a14094f8cacbceafd970db",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "neraid_attack.wav",
+   "bytes": 21356,
+   "sha256": "a719620328e66c6c05f851f9cf8235c4d5773ec1ea447f22611a8b544d0feac5",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "neraid_die.wav",
+   "bytes": 50276,
+   "sha256": "5c4250f19b0fd2bec2f471c4439df99afcf6be72da2b16a94f3eee06016843b6",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "nightmare_attack1.wav",
+   "bytes": 36654,
+   "sha256": "8f154dae0c9007eff160b98277336d69a8c013eba16c2c9103ed4f9ba118cff3",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "nightmare_attack2.wav",
+   "bytes": 18414,
+   "sha256": "c1a5213333bd370f5a1faabaee8bf27dd186a0115325f10496785b34f0a33474",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "nightmare_damage1.wav",
+   "bytes": 30228,
+   "sha256": "2a9a93fadcc644d534e9c9aaaba872b2f0b0d58ab9caa932bf0b86dc636d0bc7",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "nightmare_damage2.wav",
+   "bytes": 26926,
+   "sha256": "58471579498f995fcd999bdc960a8748ce4bf8ef8881e7d2502b400920a69e35",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "nightmare_die.wav",
+   "bytes": 122800,
+   "sha256": "d2eda65318fcd4519569563e7fbb815d82a5c01dd3768be7621bac0c375b8822",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "nine_tail_attack.wav",
+   "bytes": 16588,
+   "sha256": "2b155cd08ac1ddb8c6e25ab294be3c32452a468b131c8b6448eddb777370487b",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "nine_tail_die.wav",
+   "bytes": 33084,
+   "sha256": "8a096c3e940cb4a85e6433ed87d94c08ea440ae27e4b8b7ea462e2f1f8014f29",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "novus__attack.wav",
+   "bytes": 13654,
+   "sha256": "31395666417ecbedd9ea0d9a6cb08ccc4a81669e9b74f7588b105a5a096c03e4",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "novus__damage.wav",
+   "bytes": 9862,
+   "sha256": "dbb9badf303c7677b8ceeee6999aa1f19adbac88d7b69eb4e6d0b45ed36b76f9",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "novus__die.wav",
+   "bytes": 10470,
+   "sha256": "63a7774e98590436c9a6e4e3d183f872bd8f8fed171f2394d80801bbb3626663",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "novus_attack.wav",
+   "bytes": 26040,
+   "sha256": "5e9a62f38ce67bde23e3e4a24605ea03f9464eaa279bb70849db3e2f3eeb1a98",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "novus_damage.wav",
+   "bytes": 39624,
+   "sha256": "0fa6d7131fe0a8b1230a504925f34b77b464c0303b9efb2369c0af56d3bb6251",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "noxious_attack.wav",
+   "bytes": 26588,
+   "sha256": "434b272667a49dff335507c6311ebbd7bc11a3c316f4b5c0c822a303ab2769f0",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "noxious_die.wav",
+   "bytes": 100996,
+   "sha256": "58f025d08f82bccf933aa2c0f9dbe72fa602c2bcc23f1e251adcb3a1cfd7850e",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "obeaune_attack.wav",
+   "bytes": 17112,
+   "sha256": "c015bda1c6d85b3a32df96bc5e5f580d52aee3b7178615e25779432a3018a9f6",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "obeaune_damage.wav",
+   "bytes": 18852,
+   "sha256": "66381f739b3663a3301333a4e78dba979e0102453dd5ca4075540d4d97db5218",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "obeaune_die.wav",
+   "bytes": 40524,
+   "sha256": "2512c93039d88f88e6818062a0ff71f710ed8286b7bb2f526442a418a6fc843e",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "observation_attack.wav",
+   "bytes": 32090,
+   "sha256": "8336f39a65b3a13c2217b1bbc8dc3574a4e841073ed844b714ece03300ad6f1d",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "observation_damage.wav",
+   "bytes": 58574,
+   "sha256": "a33467241b009cd0ae3390ed53c9460e10fc0770133bcff2969bc2cf6f4f3709",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "observation_die.wav",
+   "bytes": 51080,
+   "sha256": "f445514009756943f9c797a945c6b8dc36db222019113f0f299fc91906854211",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "orc_archer_attack.wav",
+   "bytes": 27752,
+   "sha256": "0ad8f06a4e6a4d27daacc085ea70fdc345f676ee5a9d424d72623f8c15f24ea1",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "orc_baby_attack.wav",
+   "bytes": 5660,
+   "sha256": "eaa77c597987a412d19fb0434b4fbd1e5a1ae7b0666b2bbcf7443d3e6bb17000",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "orc_baby_damage.wav",
+   "bytes": 21626,
+   "sha256": "055160f17ca3516ebfb797510cdeb178d38efd8a78babb2949ccd1c24a3195a0",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "orc_baby_die.wav",
+   "bytes": 18908,
+   "sha256": "4a3fd85b4bb8fa3345fcf6a47026235cb99e9d740d52be5f2a92a1a519e4f0cf",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "orc_lord_attack.wav",
+   "bytes": 19790,
+   "sha256": "ac7c0543740b40cdb01c9cd491eda227b29324044222b98ab1c5ca994146927f",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "orc_lord_die1.wav",
+   "bytes": 23148,
+   "sha256": "952e5863015eb7178565a92e178a2cb5003159d5b6f6df699e817d9105212b3f",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "orc_lord_die2.wav",
+   "bytes": 27398,
+   "sha256": "ae3b449f9f5f3edf8a1f06d939593af71e11f091b1600b3d909f98ab4fe8aae0",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "orc_skeleton_die.wav",
+   "bytes": 48816,
+   "sha256": "0dffa1c38a9edd4c4a20d4416b7e0d45eedc1a30a44adc39e798db23e6a4875b",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "ork_warrior_attack1.wav",
+   "bytes": 12056,
+   "sha256": "3870dc43552cbf862c2e840713dac9129b395e0a7ba2e2a0f11ada54be87f20c",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "ork_warrior_attack2.wav",
+   "bytes": 21878,
+   "sha256": "ab7b676b40e0ac88fa0589302fcfd0f52a41cb10437ed2314821d54feaade259",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "ork_warrior_damage.wav",
+   "bytes": 16054,
+   "sha256": "b52048196f82f8c5e6662b4e9b7532e140563a02af6799c3ed9d31791b870265",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "ork_warrior_die1.wav",
+   "bytes": 36848,
+   "sha256": "5039bcb6b7a3bbb180f91a54f7a6ca091259ab980228c61dbb5179b2fe0650dd",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "ork_warrior_die2.wav",
+   "bytes": 20544,
+   "sha256": "746189b177402fe7b4bf7ddd21c62759399d9d098b054453ec56cbb92440a6a8",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "osiris_attack1.wav",
+   "bytes": 18438,
+   "sha256": "9a755bae51c32431917a32f06fe217df518114a4b4cfc121f97d3ea440bf7793",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "osiris_attack2.wav",
+   "bytes": 12160,
+   "sha256": "40041ab26e0957a18e62ecf15a6e9c3177bfae938fb80c4259f8f77c45108781",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "osiris_damage.wav",
+   "bytes": 28760,
+   "sha256": "ad25ae9c0356cc22cccc6f63b8c9758951a4c3a3e14e0d6fcbae42d20662304e",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "osiris_die.wav",
+   "bytes": 36426,
+   "sha256": "4a73d835845ca5a2b8e783c81ff16db6a5176dbc2bfaf70a98d28d24c540ea4f",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "owl_duke_die1.wav",
+   "bytes": 48648,
+   "sha256": "3561483dc6ab821dfce326178c490f2290a71cc40f8ea7449f5e00ea16292490",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "owl_duke_die2.wav",
+   "bytes": 36996,
+   "sha256": "7a28db97fb0a33c7e2e6497a5c0371b4dbede3d77d275023f68f7d68368aad3d",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "parasite_attack.wav",
+   "bytes": 24304,
+   "sha256": "216b705b4c7398ca9905e6ba368a758a052348744054f73236b44ff5c6a6d77c",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "parasite_die.wav",
+   "bytes": 39376,
+   "sha256": "a1e73e9b52dbac08838848471652b5bd1e8dbec4af9d92fdb87aa378fb53670a",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "pasana_attack.wav",
+   "bytes": 12510,
+   "sha256": "66b93614360e761bb39d7fa06e524147a1f86d02dc6571f5dcf9b928884eba03",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "pasana_damage.wav",
+   "bytes": 17520,
+   "sha256": "1278d83ab5da0a048d2b2091806a4e312922e85d4574fb4d1ed44aad44e7a3bb",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "pasana_die.wav",
+   "bytes": 19396,
+   "sha256": "a9a56b84e9bd04376f806f4d2132cf1c9bcd3eae109735c8040543705a5e93a2",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "peco_egg_crash.wav",
+   "bytes": 8794,
+   "sha256": "b403dad9c4ae8b8d7c712735a58214c86c54a532a5b5f14beb34d4286fd7c550",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "peco_egg_heartbeat.wav",
+   "bytes": 21044,
+   "sha256": "9a802ed317e8ee8974f1b5300470cac3823de2fb4d48ab3f5f9a63e19a412db4",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ],
+   "inCombatManifest": true
+  },
+  {
+   "path": "permeter_attack.wav",
+   "bytes": 28644,
+   "sha256": "97545c972f4afea9b91abcebf7ea2be8d5021c25092f150c5b761e8a1e9e8fd4",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "permeter_die.wav",
+   "bytes": 53252,
+   "sha256": "b126168aa78d735d9455028490d852ff64135a6b78586f8816be8588a6065c72",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "pest_attack.wav",
+   "bytes": 21434,
+   "sha256": "ec1610b7f11706110f2c97ae4d789b2ccf26a8e0c965646a338109c713fd083c",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "pest_die.wav",
+   "bytes": 15014,
+   "sha256": "419bd8ae043923d94d1a7e39bd6f55d7d7af2c9db8908134a9ea0dc699a60e9a",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "petit_attack.wav",
+   "bytes": 10736,
+   "sha256": "50e283a0c80f67ccaae8e96215904de3e18bd15290e8fc29b9c5b6c41a3406cb",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "petit_die.wav",
+   "bytes": 18686,
+   "sha256": "b8385814d56baec8655439970297f7f199d6d66067c35210107f56b1b51f8c99",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "phantom_child_attack.wav",
+   "bytes": 54404,
+   "sha256": "eaaf958f6c5e6e6ece1f38c999663f0c893d51f63e6e973021549d53574d70ab",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "phantom_child_damage.wav",
+   "bytes": 35966,
+   "sha256": "5e6164766333ebb05e57163b41d9395a22b80a0ebb2aef1eb8bec948c0c55275",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "phantom_child_die1.wav",
+   "bytes": 23550,
+   "sha256": "97adbf6886f061213bc68e4b47298aaab5e67a2229125373d2c721532966c271",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "phantom_child_die2.wav",
+   "bytes": 43006,
+   "sha256": "e7bc0cbf06f854ccad1967c6ac2165a5db16a3b8b3563d5f1f746fbe1b84cbba",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "pharaoh_attack.wav",
+   "bytes": 22020,
+   "sha256": "a2b1c40130af9df71eea5ad47699d1f9c1f7fa5cea33e5a86f930a6c0a8738d8",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "pharaoh_die.wav",
+   "bytes": 23364,
+   "sha256": "c7432d4083107daebc0b171472123f8655efecfdfb6dc11b448b14c572f127b5",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "phen_attack.wav",
+   "bytes": 8304,
+   "sha256": "ad875a21d5d90a3e64958d033efa9fe3b13c12b046bb5f8d6b3cb8ded9994289",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "phreeoni_attack.wav",
+   "bytes": 18864,
+   "sha256": "f99144d62801e35a6c734a852308c3a7f964620dc4b44251e21632ad6014ecab",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "phreeoni_die.wav",
+   "bytes": 39984,
+   "sha256": "c498b1ee8b697926eed224edd317e448b53b8b0f3ae54a4d8e46d316dcfa1c35",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "picky_damage.wav",
+   "bytes": 9460,
+   "sha256": "c2cbc8a8762388627384f35437edff3fd080278253e2a7a26ec8442962bcabf7",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "picky_die.wav",
+   "bytes": 40398,
+   "sha256": "92651ec96bed3a134020825793deac2f69619bfa67c07681f0adf2b2743b2b81",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "picky_hop.wav",
+   "bytes": 3382,
+   "sha256": "ab26123e52057153dbe12986c18b2b78c096bcb94b2f3444bd2b6037ec6f36c9",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "pinguicula_attack.wav",
+   "bytes": 45238,
+   "sha256": "fa9915f6cfe20f1ad0be4fd47ba74911daa18e93c81cd14a2d80b24f9fa8ef0f",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "pinguicula_damage.wav",
+   "bytes": 24904,
+   "sha256": "cf79ea1344506da3e1ffe94b1e06be6b3b16938bb370e5b59207df917305c5f2",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "piranha_attack.wav",
+   "bytes": 18504,
+   "sha256": "ef876b76b2ccbb3e011f394c0940a746cc9d1c241452863770f3360e01b58c2e",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "piranha_damage.wav",
+   "bytes": 9948,
+   "sha256": "cc0670e9e0e4a522a250f8f61ac65aecbd33d8be3e97e279186b9c9d9dd56c4b",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "piranha_die.wav",
+   "bytes": 48260,
+   "sha256": "109724ebde5b6f46e7d1e934c25590d2e5cfb3092fc7e0539b7534766b5904df",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "pirate_skel_attack.wav",
+   "bytes": 25780,
+   "sha256": "2a0bdcb249790b6c150e03de245b37273da673d11998656098ea66fb50f8759e",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "pitman_attack.wav",
+   "bytes": 20254,
+   "sha256": "82d2c1c158c3fdf691fae9af19ea9fdd6a0c6ac1204bfbc66d5bbca41cabb22a",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "pitman_damage.wav",
+   "bytes": 36740,
+   "sha256": "d9d6664d9bbc5bdba54b2ba8e0b1af1735ef53057a7adf4d93d6ee490830c529",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "pitman_die.wav",
+   "bytes": 75524,
+   "sha256": "f846d11d17407e7d78bf0bbeee381544458f40387dba5ae9b26b355b138494bf",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "plasma_damage.wav",
+   "bytes": 26168,
+   "sha256": "b9a9f46bdb40eb81b2d7654db7b2b4d12e7a1ef26aff8b036d0fee9e205f4599",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "plasma_die.wav",
+   "bytes": 47192,
+   "sha256": "cecbcb878451883befeea16619a85d9d3c1a4a7581180c82f543fe66acc3ef1d",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "plasma_stand.wav",
+   "bytes": 37960,
+   "sha256": "635190eb809cfec88ff9b186155be08eea89b0a84bc4bda869dc10e92e32da14",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "player_clothes.wav",
+   "bytes": 8540,
+   "sha256": "7a0bb1ee75e5431f2486c08c46a0da130ee67acf2d9b470bfb9c8b4b34679635",
+   "grf": "data0.grf",
+   "refs": [
+    "layer",
+    "mob",
+    "table"
+   ]
+  },
+  {
+   "path": "player_metal.wav",
+   "bytes": 13612,
+   "sha256": "b07b3044f920aee324b477bfdce76d570e68d0039ddb6c570b95d3a526d17910",
+   "grf": "data0.grf",
+   "refs": [
+    "layer",
+    "mob",
+    "table"
+   ]
+  },
+  {
+   "path": "player_wooden_male.wav",
+   "bytes": 13420,
+   "sha256": "7b06ed7e9233cd0f6d474c7a85ce31487fbe14029df46efad188ae8823bb6cd9",
+   "grf": "data0.grf",
+   "refs": [
+    "layer",
+    "table"
+   ]
+  },
+  {
+   "path": "porcellio_attack.wav",
+   "bytes": 15534,
+   "sha256": "820b1614caa2e7374d7969f34b708562ae4e32ba73c85ebdb475451547c4d6c6",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "porcellio_damage.wav",
+   "bytes": 23128,
+   "sha256": "b21ad363b691418741858946fa2acb5b83899a1ef699f3c3b67a09a40aad480e",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "porcellio_die.wav",
+   "bytes": 22946,
+   "sha256": "f1f963d72cca8cc1d161fb0b32387653c60829261473ce423216d9c4f790493a",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "poring_attack.wav",
+   "bytes": 9438,
+   "sha256": "8ce344cd0ca8f2cab2c3ff5b2275fb2e5e1ee8dd7a33b0f83e0b399897635907",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ],
+   "inCombatManifest": true
+  },
+  {
+   "path": "poring_damage.wav",
+   "bytes": 11708,
+   "sha256": "0ef1ecc8602c650a7b0c9f185ecac7019c624ce046a7c11215d27f6c9e5451f8",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ],
+   "inCombatManifest": true
+  },
+  {
+   "path": "poring_die.wav",
+   "bytes": 31366,
+   "sha256": "a6885bf27a9a34655587a496ebebc95404e48f2bb6101dc6bd65c267b1235d6d",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ],
+   "inCombatManifest": true
+  },
+  {
+   "path": "punk_attack.wav",
+   "bytes": 30952,
+   "sha256": "86be8f1f325027cab64d8333399bf93a7b410b620ee8f504dd5ecfd96adfea3d",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "pupa_die.wav",
+   "bytes": 20708,
+   "sha256": "ee4bb991d7cf75b53f5a01c234547d4a066b34be90d3f23b40d563babadb9927",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ],
+   "inCombatManifest": true
+  },
+  {
+   "path": "queen_scaraba_attack.wav",
+   "bytes": 12166,
+   "sha256": "ad888b37e04336a56b961676e47dc1a7d0625b89a054316d65d207626ee5c77c",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "queen_scaraba_damage.wav",
+   "bytes": 5980,
+   "sha256": "3d9a457483852905a6a5e4d111b830fe399dec5e372577d54c8006f513907cd5",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "queen_scaraba_die.wav",
+   "bytes": 63876,
+   "sha256": "0bcd2add14f25c562c680ddca9d5ed861883492acdbba619b8db4433b5e91f2f",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "quve_attack.wav",
+   "bytes": 34942,
+   "sha256": "aa776794226d16de885d6d46b602e1b5f227674be5319e9525568cd4612e5245",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "quve_damage.wav",
+   "bytes": 35756,
+   "sha256": "d6547e46de5418a926dbfa12f449efc83a0b55ba47682a8941a64a39b79cdace",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "quve_die.wav",
+   "bytes": 20388,
+   "sha256": "14db769f2413f9cbd2a7d4ccf5327025364dd32c8553990810687146b52df52c",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "rafflesia_attack.wav",
+   "bytes": 30452,
+   "sha256": "39b1e88b9152ddda56c95a2d6e0e5db3842286f8b2cc5742c45048f6e2864929",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "rafflesia_damage.wav",
+   "bytes": 18520,
+   "sha256": "08724104e40caa66e0ee1c8d54a5d02e99cfa72488bb18a789b23b49f9fb7d2e",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "ragged_zombie_attack.wav",
+   "bytes": 20926,
+   "sha256": "87b2f92f31ef03b490fc464f69651499b24ba0a5e325f14097ac33e8d6cd579c",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "ragged_zombie_die.wav",
+   "bytes": 28184,
+   "sha256": "b192cf14baf9258e8702f9b47ea6afd61fb83a5a9a8a3ee2d20549b0cf9b5d77",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "ragged_zombie_hit.wav",
+   "bytes": 39610,
+   "sha256": "cd0d191704240f95345a2eefa231658b5e450c60fa276dc394f51da049335ef6",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "raggler_attack.wav",
+   "bytes": 13988,
+   "sha256": "b1fada840c4559ddf6fe1801909b5f9aa847329bc4420aad9b78fe998efbca93",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "raggler_die.wav",
+   "bytes": 15654,
+   "sha256": "d2c7cc5f3b201652d918072dc33a7fb37e580e72311162057a61d987a5cfd2a2",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "randgris_attack.wav",
+   "bytes": 20338,
+   "sha256": "d0e02d1e558eb62809ee3d43cb1a1dbdef58bce38daa27247209d39e5a83b7a0",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "randgris_damage.wav",
+   "bytes": 9484,
+   "sha256": "432d7cb2687f07a9acef982d36aafe196aa5022819c4abdd85d53432e6b7d07d",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "randgris_die.wav",
+   "bytes": 83606,
+   "sha256": "3a1178bc421b09e9c651c28423fab3dc61938d5542ace9aba73329e312796969",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "rata_atk.wav",
+   "bytes": 14430,
+   "sha256": "fe794c6fdaf2ff6a269c8251082f12bdd519582cc42e28747237ed81383454a7",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "rata_damage.wav",
+   "bytes": 7444,
+   "sha256": "fb9f455d7dcf70f22d9914a8f62298e6a0ce7674460d3062d0f538c3a99908b4",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "rata_die.wav",
+   "bytes": 42884,
+   "sha256": "e2f9e66303a80a49dea14ab733beb3a2075ab27225455bdfd560afbcf60b8601",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "raydric_attack.wav",
+   "bytes": 16944,
+   "sha256": "a11b0ad14f516f4f1d74e90a6d1c262cdc9586f927b46525ac6383faebe986c8",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "raydric_damage.wav",
+   "bytes": 11952,
+   "sha256": "687947a5245662f5daf9ea6817d222213a3fe4e6947b2e6d95968e7b5b003d6e",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "raydric_die.wav",
+   "bytes": 62256,
+   "sha256": "f5855cafb57e574aec6f370d6b06e7ce13f3d84f699f3d0c3d89fa6667d25696",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "red_eruma_attack.wav",
+   "bytes": 18206,
+   "sha256": "5957232a2967e7cfdcf18ebf4d8c040c057e067853713053de0a78d7f50de560",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "red_eruma_damage.wav",
+   "bytes": 2920,
+   "sha256": "0ef549f222ece5f8338b99b716177b9217965002676307220f5e1ee6001d2406",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "red_eruma_die.wav",
+   "bytes": 32484,
+   "sha256": "dac6fb9a5577b6f515832b3b9ee15b6595a6d573d9441fded86e8f85c830bfdd",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "removal_attack.wav",
+   "bytes": 8796,
+   "sha256": "cf27e37ab626e226b4bcba18bae510af5d1025ba90df3609fa2002f383902af0",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "removal_damage.wav",
+   "bytes": 22316,
+   "sha256": "b8becfa9b82b9b6db4e51a66264ada93d000691d561f95dea75eca89fdc790fa",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "removal_die.wav",
+   "bytes": 99372,
+   "sha256": "5643a6d5bfe9e5ababb28ab39b5da5d78ae46c26f00caa08706614d303acea3a",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "removal_die2.wav",
+   "bytes": 25430,
+   "sha256": "344ab012e9d18b6e9f2e633454f32bab14ac55278141d3e5a6d4606d1579bde4",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "requiem_die.wav",
+   "bytes": 39980,
+   "sha256": "f4d57a321635ba2e563c1cde0ae70cc3298a6fb2567a5669669ad8c2860ef12b",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "retribution_attack.wav",
+   "bytes": 42712,
+   "sha256": "e70b51b290f9370ac5a9869d20f615fbff1b1c1ef02187dbef699c0ed38d18b4",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "retribution_die.wav",
+   "bytes": 92094,
+   "sha256": "a2d9bf11630c4839a5c247dd64d3458f7e2aed048059cc0fbcc6a49a1747df30",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "rice_cake_boy_attack.wav",
+   "bytes": 38020,
+   "sha256": "f9423ca4b8fb9b3ec46013e6c64b57f7ca61ff5755a649a4ed1db5456201bace",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "rice_cake_boy_damage.wav",
+   "bytes": 25988,
+   "sha256": "e787c78cf8e9c4579befb15116a009f030f3e9712ab14524ab7d77f7a4324c33",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "roda_frog_attack1.wav",
+   "bytes": 13608,
+   "sha256": "515a109ab8b918f6eee3d058621d404e9dd4cdd8a34789b2530476cf584bd4aa",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "roda_frog_attack2.wav",
+   "bytes": 21358,
+   "sha256": "dfb66fdf1fff58f7eda2799fd55093cf09a9d8266341bab514844d654f2f8c95",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "roda_frog_damage.wav",
+   "bytes": 22388,
+   "sha256": "2c074869b2d6811c51c83435f50fd67bd316361474d08881acf64934f2e8b0ab",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "roda_frog_die.wav",
+   "bytes": 30510,
+   "sha256": "9ec3e25f227a21260f50b761af998e1fbf0526a79cf52f6657d99f6d4c57ca15",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "rotar_zairo_attack.wav",
+   "bytes": 36036,
+   "sha256": "69cc87759f2300d6361c76c6146c3fdbfc7064a8b718b633dc82e863651e8dc8",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "roween_attack.wav",
+   "bytes": 25494,
+   "sha256": "3a7dde957f452a940ff7d6113e5068f16de8f5c8fe275e8810f461f9225cb5ec",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "roween_damage.wav",
+   "bytes": 17870,
+   "sha256": "758d5b2b85dfbc907afa54bba63113a70d1cbd587db24a7ce10931bbb6adb6e8",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "roween_die.wav",
+   "bytes": 25610,
+   "sha256": "9dc6e756940820238a4df029f53a7ad7f424921dfaca9cb658c637bc252336a0",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "rsx_0806_attack.wav",
+   "bytes": 62340,
+   "sha256": "97aac6ec6141636adb8248186a40f0d962f585dd771a46590a91fb7aaa88168b",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "rsx_0806_die.wav",
+   "bytes": 87684,
+   "sha256": "85a8316b41e993eda12769a54e0b2b7174aa4d08945645af36d1e04f516dfa87",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "sageworm_attack.wav",
+   "bytes": 13414,
+   "sha256": "3b0063e7906f049b13fa21637162a800d59dbcc2d3eb7eb3616cf2d01e36619b",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "salamander_attack.wav",
+   "bytes": 50948,
+   "sha256": "2d770bcafad7ba3ef29bc0effe267c087493e0e7a2801d2abaac0dc3701d8ebe",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "salamander_damage.wav",
+   "bytes": 24614,
+   "sha256": "76e20a398fecb871ad658ef07ae17fc0d490795b628603e312d32a6387a6cf26",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "savage_attack.wav",
+   "bytes": 15408,
+   "sha256": "f9b902bdece3e78f036c126c85ad0eda9f2bbe874b9f7b1a82ae0f4af0171eec",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "savage_babe_attack.wav",
+   "bytes": 8262,
+   "sha256": "23ec8473bfb0ef40ce52d1e67e55fc371c4d4bc136d4fabc6fe6fb225a70d803",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "savage_die.wav",
+   "bytes": 29296,
+   "sha256": "e50f8a7474849a943fa5179c0534516944927a15514a5a5929fb4fdc61f4bb6e",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "scorpion_attack.wav",
+   "bytes": 11446,
+   "sha256": "b89c9724c6121d6a9ca52f22dd3f49702eecfe5084b4df63360f8e21baf267e7",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "scorpion_damage.wav",
+   "bytes": 5578,
+   "sha256": "25aebac46281184b628a238db3cb44447b9cba22e2c82fb6223fe2993470dc6f",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "scorpion_die.wav",
+   "bytes": 23816,
+   "sha256": "479dfd56d5bedd64b0571e2b51e27f5cebebb115edf0652a5891c7d4fa755e0d",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "sedora_attack.wav",
+   "bytes": 13284,
+   "sha256": "efb1db5c53248968ed960626569ae987502b9f65154da75e20cc570d92972661",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "sedora_die.wav",
+   "bytes": 19310,
+   "sha256": "4fc54e9e5a84551c926e5dc9fe2a7aa13bb48425a0e197a850d48f3d48008896",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "see_otter_attack.wav",
+   "bytes": 8748,
+   "sha256": "327e0dd9d47aa99ec15d97d9ddf93e6c2e87d861839950231a4daed10c599584",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "see_otter_die1.wav",
+   "bytes": 32900,
+   "sha256": "94042cc3d20463266daac257895dbafa0d787909f801186a73fa49458a856159",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "see_otter_die2.wav",
+   "bytes": 20160,
+   "sha256": "4ba10b05dcf876a1fcf5c387ee0dde1d81429cd53fb75536565522f9030aef5c",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "seeker_attack.wav",
+   "bytes": 9688,
+   "sha256": "698baf52492004493ffa9605f102c3cd6a555a5297dcb0a353574f17a8f5e4d8",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "seeker_damage.wav",
+   "bytes": 23318,
+   "sha256": "82bbbdef512e584915b09075bd1ce7e1d9512045882554a718a8e3e0af433f10",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "seeker_die.wav",
+   "bytes": 18050,
+   "sha256": "4567276eeb2e8f5ddae4b8e36f2552e514781fee5eabc5d17145aed4830bb5e7",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "shellfish_attack.wav",
+   "bytes": 5808,
+   "sha256": "1c3ed1c9ac69c318dbe09128f521d06837c53e080484ad1dc93e2ba18b86c06b",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "shellfish_die.wav",
+   "bytes": 23724,
+   "sha256": "0dcec1fa056dd81a32c28dd448717952339b061287f95dc0bff7dc5da9ca8b27",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "shelter_attack.wav",
+   "bytes": 21004,
+   "sha256": "780cac9f36087c4a137917b5b9fff943d8688da7ec729e5867cbbc6b628d16dd",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "shelter_damage.wav",
+   "bytes": 19820,
+   "sha256": "986c7374ded9a7635007ff5da9791e6e43541c0c0275c3f6cb357d0a8dc4f8db",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "shelter_die.wav",
+   "bytes": 134700,
+   "sha256": "86369dc28ea78b7103662143a06d37540cade9d2cf7b558c5bca1f2bf28019e1",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "shelter_die2.wav",
+   "bytes": 34198,
+   "sha256": "bfa1263eca5c21d2013f0c7f919361b023fa3da98fe651525c50db4493803f02",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "siorava_attack.wav",
+   "bytes": 13842,
+   "sha256": "1dd262abfc68375800c885b5bc077ef333e13c01b2ae69e7df0700b2c95503b8",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "siorava_die.wav",
+   "bytes": 37214,
+   "sha256": "4bc183275be20e1d37673f8ea3f586168025f4f328d90cf7bce4544b4c53b28d",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "siroma_attack.wav",
+   "bytes": 69376,
+   "sha256": "2bc81b51c4f2a2a69ac0cf5bc270f74b86574d49c71b9ebc6b4c9516269e4a82",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "siroma_damage.wav",
+   "bytes": 23914,
+   "sha256": "c751b3342ea66b61c8fcf8989c706c173a4689d316c6dfa826deeef79bc5ded2",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "siroma_die.wav",
+   "bytes": 46314,
+   "sha256": "883245e39c52e360f70bdfc14a8a12cf28706200b90df79da4a289e723e94dd6",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "skeggiold_attack.wav",
+   "bytes": 15814,
+   "sha256": "678f11d35e5717219d497d433c38ced376d63c4dc682da8ef888842f27a685f1",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "skeggiold_damage.wav",
+   "bytes": 19632,
+   "sha256": "0c645bcfd2331db55366e0f9b4289572068d13ca774b36cc0db4719d8dd7f4b1",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "skeggiold_die.wav",
+   "bytes": 52618,
+   "sha256": "16a59123fe829287a06dfbab257108b04360148d8e87cea9d3350e1822aac33c",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "skel_archer_attack.wav",
+   "bytes": 3924,
+   "sha256": "db485f6402bb0979cacfd29b897b7a7a2d3c047505bbe1e9cb16ccd49ea5da5e",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "skel_archer_die.wav",
+   "bytes": 49072,
+   "sha256": "28d7b3d223eb1647dd2fb07d7b73b923702366b0f131a8e7446525bb600c5b8b",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "skel_damage.wav",
+   "bytes": 13608,
+   "sha256": "1c312d9843207e2fef67cbe7394a40eb37ff15aed311dcc055ee7f6bcde4cc4c",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "skel_prisoner_die.wav",
+   "bytes": 21126,
+   "sha256": "3fe969746b0f99e68ca91ef54a22902cf9811eaaedc7fe560ac5012486198e7d",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "skel_soldier_attack.wav",
+   "bytes": 9636,
+   "sha256": "593adb5cc087381f5ae45b70d3db4f0e4535a56230da633805cd2c0ad020e238",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "skel_worker_attack.wav",
+   "bytes": 17516,
+   "sha256": "7b0e6fce81e54b7e7a02e64780b9d551c13f34cc5ac6eb268daaf15124796341",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "skel_worker_die.wav",
+   "bytes": 13136,
+   "sha256": "fc2e931a63d2f4492e5016c6de653a1c2fe36e6cad012d84e715424517074e30",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "skogul_attack.wav",
+   "bytes": 20668,
+   "sha256": "17408d76fd2ece604ff2cf4f46a472cd1c46e4b4d5e119f330722e9806259887",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "skogul_damage.wav",
+   "bytes": 22490,
+   "sha256": "2c9f7c96ce3f31dc9f190625a5f87dc98e387dc475b3dd68da60a05df229ab02",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "skogul_die.wav",
+   "bytes": 98764,
+   "sha256": "9dc62809888de7ca85c8f2de717a03a8070582979a396d289125164ffa469537",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "snowier_attack.wav",
+   "bytes": 38762,
+   "sha256": "97b8c84e51dc37bd2be7afbb9212a6a9d47ae28e5199151f60d3995fe67fcaf3",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "snowier_attack2.wav",
+   "bytes": 26710,
+   "sha256": "2c225949b752bdbea2ee059f0d95c89207104ef07ce0cb79e0874114543c3379",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "snowier_damage.wav",
+   "bytes": 20732,
+   "sha256": "36d4d104f3496d4474beee9a904254583d80c266a5f635976af340149bfb957c",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "snowier_die.wav",
+   "bytes": 144106,
+   "sha256": "745d0473e08bdd41c9332c450781a01afce9f7ce67563bd5efc5d13b25df91eb",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "snowier_die2.wav",
+   "bytes": 90774,
+   "sha256": "3df01f2bea3972502ae3b1c5f78e73c60dbd2da7fef76d528c737c536cd5fd12",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "sohee_attack.wav",
+   "bytes": 10932,
+   "sha256": "a374bb49aa194d613a9b0efd63125bfcc7d94b6011be30697c7e5095d053466d",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "solace_attack.wav",
+   "bytes": 27958,
+   "sha256": "7efd370003f6dfcdbfa3f7f9d9d97c8f961c7f1eb5d014c79f102613b273bc7f",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "solace_damage.wav",
+   "bytes": 20470,
+   "sha256": "e1065e4a4b0f0090c5119d33a14f5eef8cea07fd31ac0c3195a6dd8a66728c1b",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "solace_die.wav",
+   "bytes": 59498,
+   "sha256": "60e99ecb4ff5c08ac0b130b630fc41cf4296b4cd52c68c45a27c88586865a419",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "spore_attack.wav",
+   "bytes": 22286,
+   "sha256": "b74df4a31bad4e177ac67c274bf023c70c4a53f21fa6b5d131044526df6c8cb6",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "spore_damage.wav",
+   "bytes": 9046,
+   "sha256": "dcd464c3fc6a005200db822efb745d3f45392b30002154a27fb15d367f2572ed",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "spore_die.wav",
+   "bytes": 25134,
+   "sha256": "70d37cd9d20e73a404081406a3cb05918cf9d913417875dfe94cbabd5490fd09",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "sropho_attack.wav",
+   "bytes": 15504,
+   "sha256": "7a1f8f50d9c627bfc88cd34d2acc306d398e49e26c8dbbf250dd0c2def9f84a7",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "sropho_damage.wav",
+   "bytes": 21856,
+   "sha256": "bfca01a91304e2b479d6661cceef5f31c9964f6c25d594ce72bd99c94c36e73b",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "stainer_attack.wav",
+   "bytes": 8696,
+   "sha256": "f9c6086a8c86558af62715d144c6ee65ea8b158afbb668a7f59f82cab0d4fc45",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "stainer_die.wav",
+   "bytes": 22320,
+   "sha256": "a7ec5691bd213ce27e8ffdde132f810e30c60041f7d1d6f49fc90991dae8ad12",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "stalactic_golem_die.wav",
+   "bytes": 55318,
+   "sha256": "ce26a3a9577118cf2272b4e55a8c1b458de19a4f006dfc0c51abb0b01b1dd5d6",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "stapo_attack.wav",
+   "bytes": 21436,
+   "sha256": "4f1d7dd4a55c8a57d3e32bdbb4b546f964a3abbec804115e3a55d16528b15029",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "stapo_damage.wav",
+   "bytes": 21500,
+   "sha256": "10be3c54e623c6ecc5f890f805a698442b805db8053ff4fbd988dee1fb6de1f5",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "stapo_die.wav",
+   "bytes": 54294,
+   "sha256": "44a25d051521ea88f58da4d2735d28156a8b12661760ef036fdd95d82a2d3787",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "sting_attack.wav",
+   "bytes": 21232,
+   "sha256": "5fe66369a033ada6aa30bbcd5452166eb3227aea4a6ddcf7d4f5030f7d25f595",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "sting_die.wav",
+   "bytes": 28542,
+   "sha256": "18d0ea32d1dcea6983d93aa068ff7a0f43ed717e100e425ab8e84a5041b142fb",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "stone_shooter_attack.wav",
+   "bytes": 14926,
+   "sha256": "3fffbf2961d05d1f12a02c98a38887c6b9c6b13d895ab32dd1a44f376025c9a0",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "stone_shooter_die1.wav",
+   "bytes": 49020,
+   "sha256": "6c1b74290a7331ef05b17e96a77dbda31643c4251c8b7dc2defb5915bd7e37e0",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "stone_shooter_die2.wav",
+   "bytes": 49284,
+   "sha256": "900eafb0753a4759dc9204e685d5015a100fccbc999b6c7b9b9f7faa122fc306",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "strouf_attack.wav",
+   "bytes": 17904,
+   "sha256": "316c0e6b119cd242e6d99ccad4a623fefc9d3034292835aa02bfcff25ad0afb5",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "strouf_die.wav",
+   "bytes": 97994,
+   "sha256": "c9ad7eaa935c0c4a574fd43de7aea38695087702f616846e463a28387a7a8bd8",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "succubus_attack.wav",
+   "bytes": 9904,
+   "sha256": "99d1ba2e3e6e6df3e7240ab9401483ce4e82122362c80961e72440f5282c526e",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "sword_fish_attack.wav",
+   "bytes": 12240,
+   "sha256": "aa3730d4ffd6c26fcbfa4c390520188569f46f063c302ee35fcddc6b2a970875",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "tamruan_attack.wav",
+   "bytes": 43926,
+   "sha256": "41937d25073281bb8aed6ea844f5d712eb22dc0ad876fb8af07869d0542f20d4",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "tamruan_die1.wav",
+   "bytes": 56582,
+   "sha256": "44c484eef4cd0e87310af3d8e17bfe92783f07f2b48b1dd9c43e1c645fc1c434",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "tamruan_die2.wav",
+   "bytes": 38864,
+   "sha256": "d53b405c856617123660ea2e0e20adfc5de9e8aef398c0a51acf8bfee7c460ff",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "tao_gunka_attack.wav",
+   "bytes": 36914,
+   "sha256": "2d6bd911756dde78f7e68cdf50cdccb80d6bdea5c57a12f0b0d55afe28c9ff16",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "tao_gunka_damage.wav",
+   "bytes": 56326,
+   "sha256": "52c31a82f509700924217c2dce1975ef752f53d8178bfe36414cda1a982d28fb",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "tao_gunka_die1.wav",
+   "bytes": 82846,
+   "sha256": "37c8037eb88211f8f96b4f8f8780c2caebca25ce732d93ffe23a734deefd0ea6",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "tao_gunka_die2.wav",
+   "bytes": 116868,
+   "sha256": "56994da3f250344da5dc1e51760f81789e4e06c30685db567c0f24763777d681",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "tarou_die.wav",
+   "bytes": 19372,
+   "sha256": "b034ca0a73df2b5362a463b6b97d3a36631617b2b876384413bc7cc8f5df6c4c",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "tatacho_attack.wav",
+   "bytes": 39862,
+   "sha256": "fb9b917b69f2afb34e84ebda70194cd092d6440528ad6f42d776aa6639853880",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "tatacho_damage.wav",
+   "bytes": 44482,
+   "sha256": "27011f4a2c1780eaaa76e2813dafdf0bb0568db574034ac0cf3a955f686f1743",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "teddy_bear_attack.wav",
+   "bytes": 33220,
+   "sha256": "b37c4868ee295cc942c61d8c1f9cd5ee7392e75b6747953cc93cb6d650cbe8c2",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "teddy_bear_damage.wav",
+   "bytes": 12556,
+   "sha256": "053fbf4764f8a3b263d817f3006304dc29204b8018a25ec65a4bb060b7abdc17",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "teddy_bear_die.wav",
+   "bytes": 13312,
+   "sha256": "3a1658968cd5bafdd177212c7f3f20bf81f93d630b6eae4cbdb6755deba069e5",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "tendrilrion_attack.wav",
+   "bytes": 31852,
+   "sha256": "81647d12554696b4288ef3734c9fed612f87329eed818c48bb1952a5f63d3bb9",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "tendrilrion_damage.wav",
+   "bytes": 19852,
+   "sha256": "2e188f1d5c0fdb1af698dc488eeddf7ddae3d715d5f9a6743c68c5c32d59ab42",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "tendrilrion_die.wav",
+   "bytes": 246898,
+   "sha256": "ef34b6ba39c10ea2e0304d627425adcfca76bf80191844400e908d32ea40cf3e",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "tengu_attack.wav",
+   "bytes": 35750,
+   "sha256": "ce8b07b43d2cfa6b827d3c2bd4c16dd1817ed066c59317a4fffaf7381ffa8dd1",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "tengu_damage2.wav",
+   "bytes": 86550,
+   "sha256": "618c33b31c5d544fcd966cd95edc520470c3e57e32899e8f76dbac5cfac2d31c",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "tengu_die.wav",
+   "bytes": 72580,
+   "sha256": "46fa908f3de1d5d9189e8beeb89132db1d3874e9a3fa5e8a58212f57018e3aed",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "tha_despero_attack.wav",
+   "bytes": 109712,
+   "sha256": "944a5e110bdd1361a797b74aeee6a01639f786ab63938c902e8b1bdd05312cc2",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "tha_despero_damage.wav",
+   "bytes": 46210,
+   "sha256": "9400a489545ff71a0a2a079663eb21b77db04f87701167be4c25731f49343fbb",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "tha_despero_die.wav",
+   "bytes": 48558,
+   "sha256": "5afc1b602254ffd3162a164d580aaa10eb1543ca9bc928b547f1a4919f4709fb",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "tha_dolor_attack.wav",
+   "bytes": 17398,
+   "sha256": "77ee8f7a5159bb0d224df7d55b9fd7ca0bf9a4fd0462462131f34a73b1b05392",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "tha_dolor_damage.wav",
+   "bytes": 11190,
+   "sha256": "64ea3a1f991d3da5c2f96f3e7f05130eb29a33498707a2d0f5a4abf0d7347924",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "tha_dolor_die.wav",
+   "bytes": 35884,
+   "sha256": "b136371a079e5fa1b30946e1134b64ac9f6d19bac9377e244c156b9cc764edf7",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "tha_maero_attack.wav",
+   "bytes": 101148,
+   "sha256": "7a37322a3a46636397cc8884c637e551eda6ab7e60c9845df9242c190e228b46",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "tha_maero_die.wav",
+   "bytes": 64920,
+   "sha256": "28cba0e407ee08492ad5b08588f7d30224adacda4811166e6705cd000258e1eb",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "tha_odium_attack.wav",
+   "bytes": 20362,
+   "sha256": "7cebc4b4bd22cf0a85854d14d13c17f8c566a088e8d24fc0484c829374d38dee",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "tha_odium_damage.wav",
+   "bytes": 13930,
+   "sha256": "428f9291fafb4e3343c80486028063a4b4c665b509f0fd9803da6b292a99cf76",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "tha_odium_die.wav",
+   "bytes": 52374,
+   "sha256": "07efd31c8e6ffe8542e57073f33a99a9e5bea97d7b328c1c453fae17e0a0c3b9",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "the_paper_attack.wav",
+   "bytes": 17408,
+   "sha256": "3fe6ef937db7b9f75a7f4f7a2db7d09b00c01ad2bf2ff6c5302df7421f927a46",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "the_paper_die.wav",
+   "bytes": 41900,
+   "sha256": "33d9a50d268d117b2c301b61a3d8cfc3c573da701249b61fafbca65d34529dbe",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "thief_bug_damage.wav",
+   "bytes": 7962,
+   "sha256": "5f6a2c1f4dda905081e357a99cbf92a2710dc752db5500dfde77ac3290c366a9",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "tirfing_attack.wav",
+   "bytes": 8962,
+   "sha256": "2259e89f7f5b748d2cc0166809beb9e88f23800f99a704a13e4a1b1bc7bb2420",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "tirfing_die.wav",
+   "bytes": 27410,
+   "sha256": "96cd6e7115f7791ea3efc80fb68280bf9edba17dcf2e2e6b15b5a1e4a5d06c11",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "toucan_attack.wav",
+   "bytes": 37700,
+   "sha256": "22d0b34553033006cce6075df0edcca4be27963b5cfec4074c4576a24452b96b",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "toucan_die.wav",
+   "bytes": 17092,
+   "sha256": "5ddbca751eba6176b3c9377cf70a351e4cebbcb7efa73475b7b3731f92c54d94",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "turtle_general_attack.wav",
+   "bytes": 19108,
+   "sha256": "e4a2f45afeb32c7f1a215652f515abfed0d806f3a4976a8af82c50d788fdd2fe",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "turtle_general_damage.wav",
+   "bytes": 36676,
+   "sha256": "66429bcfb922cbf5d620a55327908069df1305d2ba86312c44e95803ad678e9f",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "turtle_general_die.wav",
+   "bytes": 47364,
+   "sha256": "5e94beec7814ae8faa1cbd04a836afafb8baae699d14f713327586d02449106e",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "ungoliant_attack.wav",
+   "bytes": 32512,
+   "sha256": "99ed5840b7fb9fb906ac5918f7a8d2a04a9e2d9b94519d33e60bbd2d65e67813",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "ungoliant_damage.wav",
+   "bytes": 19872,
+   "sha256": "8c56dca29137de18ceea52a0810e7b33939eb68b7abe16ab82bbe192de992b21",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "uzhas_attack.wav",
+   "bytes": 31206,
+   "sha256": "b56c144f4470eca65941d2d0f90cdc04437a5e17d28937f6b46f385460d5b72c",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "uzhas_stand.wav",
+   "bytes": 8208,
+   "sha256": "99b0503ca66ea6d0955849b5e77188f3263c12c2a2d8860e85591bc7d5a17634",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "vadon_attack.wav",
+   "bytes": 5488,
+   "sha256": "5f71f68bb0c19f7be2d1ce0fa699f557b118d1627d5705a360b0bfe9b28b9c14",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "vadon_die1.wav",
+   "bytes": 29042,
+   "sha256": "47ab24e19c797b5fa312911359a226fc7ededd37c9babd35659e8f3fec371945",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "vadon_die2.wav",
+   "bytes": 19632,
+   "sha256": "6b97bdb45ae63f3907b0f3bce8cc5c5b212dc0764ffa7b0348d59b10efba2e77",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "vadon_die3.wav",
+   "bytes": 13398,
+   "sha256": "3c7e7b54dc3c3f0fe20424bd5ea3207175ab27a4619c1a80a539bcf100f74ee0",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "vanberk_attack.wav",
+   "bytes": 26506,
+   "sha256": "30f5e26e62a980b6f9ae651245f67e423eb86d93749077f75944858333fd0430",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "vanberk_damage.wav",
+   "bytes": 16490,
+   "sha256": "a988589a04703b331ce925076e7a5dd3f1af9422c87dcfd812044abfec60b0a5",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "vanberk_die.wav",
+   "bytes": 26538,
+   "sha256": "4a4208b71bc4962843811a39bc00ee04b78cc04529f83004a303c1d147aafe54",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "vavayaga_attack.wav",
+   "bytes": 19204,
+   "sha256": "598b582b1e2a190975e02f10500639678b29f08d1eaf8ea1f51ffbad86c9de70",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "venatu_attack.wav",
+   "bytes": 55510,
+   "sha256": "cfcfb716baad5417e21b6750fcf204c0ccaf217232678a658d3c1bef158e94e2",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "venatu_damage.wav",
+   "bytes": 21786,
+   "sha256": "80a93e96679fef5e03c0865cfaacbb2886e7d979d88dca3cac3055d2ce137e16",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "venatu_die.wav",
+   "bytes": 25878,
+   "sha256": "0571d42da466a4367372e7b49e9164b621777b6fd3529957f9e38ad201c5e510",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "venatu_die2.wav",
+   "bytes": 63894,
+   "sha256": "4b8eff02987e5183468f1646d352a83d5d42c679f466807241293a3b7b7c736c",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "virot_attack.wav",
+   "bytes": 7086,
+   "sha256": "3c281f16930cb449a8da6966535fe88b0b64a7042788246ddfd24879a4d8189d",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "virot_damage.wav",
+   "bytes": 6300,
+   "sha256": "2318186607509e8e271e7fc6fbcd0772b2adab374ac7f56fc1ec5b7138ddc6ce",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "virot_die.wav",
+   "bytes": 31312,
+   "sha256": "526680a89cd8ced4e41712ef4de23dc9bfa58fd27416a6580b8dd7e51176c062",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "vitata_attack.wav",
+   "bytes": 18716,
+   "sha256": "72410e9a48376fdcb2ade342236ca97aae7320ae4a41289156ffc557fdbaf4cd",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "vitata_die.wav",
+   "bytes": 12044,
+   "sha256": "c9b4d3001f6dd7e938181d7f6adfef57fe530d9a3487016d238ef6584cec6beb",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "wander_man_attack.wav",
+   "bytes": 30324,
+   "sha256": "199916c5f75e16c5db4b0a0fe0fc0153172831e9f0714ec62b44fbb669109ed2",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "wander_man_die.wav",
+   "bytes": 79150,
+   "sha256": "9dba623b169844969937082f28fc16b404edf4d970ad10defaf30d6f8c29147f",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "waste_stove_attack.wav",
+   "bytes": 22944,
+   "sha256": "155bb0ad4c21f229fb57cfecef1b760ca038b33df99a193b278c0c783dd71b58",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "waste_stove_damage.wav",
+   "bytes": 31108,
+   "sha256": "aa3d4e0c6b1b679834b3c825998b419f3c4ea040514fa9a98fb6aa9c4cbabf86",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "waste_stove_die.wav",
+   "bytes": 86148,
+   "sha256": "1e75e91e40275aa8c955fff7f82333dbb9c2576aabff022baaa4a6841cf27305",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "were_wolf_attack.wav",
+   "bytes": 28480,
+   "sha256": "b98b9cb6a5fcedf57874decffa290ed374d3daa186253a512980d52e61188643",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "whisper_die.wav",
+   "bytes": 21934,
+   "sha256": "3862eb25b00f63dd7bb1ed060729e5586010d79af27ea1adf8033f6090b4ef93",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "wicked_nymph_attack.wav",
+   "bytes": 17044,
+   "sha256": "b457ce84ed41edea26256596fe47a951718a780f5df1f3cdd90243687bac6efb",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "wicked_nymph_damage.wav",
+   "bytes": 16728,
+   "sha256": "796917303d595aacbb4b3c96e4e6c0bf3677ded968813edbd9263b9dca4155cc",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "wicked_nymph_die.wav",
+   "bytes": 20244,
+   "sha256": "864e1db1c1daed318ed98381ef99bd9ed491a0246698f00fa9b8bdfbbc4ca6af",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "wicked_nymph_die_2.wav",
+   "bytes": 21394,
+   "sha256": "e74b4e4f9efb4f1b50ca773710a4030cc80c83e03da4957f2d43bf3902c9ec01",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "wild_ginseng_damage.wav",
+   "bytes": 37124,
+   "sha256": "58e26b7db2d6a7ebfbd3271c1f357e0351207c995e55cf9aa7074338f6b2f96b",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "wild_ginseng_die.wav",
+   "bytes": 46596,
+   "sha256": "c90d59fd99d37aa700523388df5003df62a64c39b5797bcae40485485dfa9ac9",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "wild_rose_attack.wav",
+   "bytes": 33286,
+   "sha256": "489a45b8f01ad19b7d7888b411e7084705a92872352215981e1946b78e47329a",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "wild_rose_die.wav",
+   "bytes": 39040,
+   "sha256": "dd03c31ddc9615a9df6303746c942282ff82819b67a6b6c43825277330327240",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "wind_ghost_attack.wav",
+   "bytes": 17670,
+   "sha256": "9657bac7243404b54c103d0266a0cf6b168eeca519e409e6eaf3f49857ce2610",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "wolf_attack.wav",
+   "bytes": 34240,
+   "sha256": "598f3a9fd7a6319e514384e7e49fd734f129280e6e4823ecbec5304d9c9bc0c8",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "wolf_damage.wav",
+   "bytes": 21234,
+   "sha256": "b089072f372e5a26c56b84d0b63cecf170349c4f4c0d2e61a134590f059f60be",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "wolf_die.wav",
+   "bytes": 114982,
+   "sha256": "29605aa363079454a625f6c99af4f53cfd5c257dcd17623d08ec4995f88b03a7",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "wood_goblin_attack.wav",
+   "bytes": 45764,
+   "sha256": "fcfafbf373fc9b42c5eeed4bf43f0324cd97f00aa87ec0d39dec0ec14a11d3d3",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "wood_goblin_damage.wav",
+   "bytes": 50444,
+   "sha256": "6abae62299575a681f24a0f39ff5c7b1be2305e9c5eac22cf60a7badf0ed3d3d",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "wood_goblin_die.wav",
+   "bytes": 28700,
+   "sha256": "816af46387acb7997ceb7a60f7e86d993d6ca48030977e05af243953148cf0d4",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "wooden_golem_attack.wav",
+   "bytes": 95096,
+   "sha256": "a50e7564e8441acb1b467f80312478e86d93d197454b1bb8bfb26ffd26e08040",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "wooden_golem_die.wav",
+   "bytes": 46596,
+   "sha256": "b688177bbb2ec0f1341e36e3c4366ffcb6bef654abc9749e3bf84ed2570c48af",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "wootan_damage.wav",
+   "bytes": 24382,
+   "sha256": "1929c1538bc9c0f8f1eae458394a7d8314d3326ccc1977d159a82106b1cc7bc5",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "wootan_die.wav",
+   "bytes": 37316,
+   "sha256": "db6a621836b4b17fb34b15548d90833555dfc4bc437edcf168ac2e97167d68ed",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "wootan_fighter_attack.wav",
+   "bytes": 18216,
+   "sha256": "8dfed6dc987634fb7e05260cf2f327d0ea8b8925db50c2aa3b4be55311b6be5c",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "wootan_shooter_attack.wav",
+   "bytes": 28962,
+   "sha256": "85b3f7ffb879ab58e7d5e905e1ccf37481926745bf4139b4f50964cc11e3f9f0",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "worm_tail_attack.wav",
+   "bytes": 11746,
+   "sha256": "302f5336c97c332b7a3fc801079693035a5948d897ba23f32319cc546ef2e481",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "worm_tail_damage.wav",
+   "bytes": 1410,
+   "sha256": "4214609e9f33b441ae1514a2a56779c85e4c31d355e5b6ee95ae6fb2855143dd",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "worm_tail_die.wav",
+   "bytes": 11898,
+   "sha256": "ef65d2f8cc4b1fafb1fb155a2c133a1d227013a86fbba18addc0af7b67121977",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "wraith_attack.wav",
+   "bytes": 48262,
+   "sha256": "ae6105bacad2dc12433ffd2cbf6b130c8bfe22a0e41bb56153ff5bc07e590dcb",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "wraith_die.wav",
+   "bytes": 117168,
+   "sha256": "a8bcea13d3e8427db00a919f10dc29d8af6068dc6e001729f16e1754f9331cf8",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "yoyo_attack.wav",
+   "bytes": 6764,
+   "sha256": "b144b4e10f170d817d54ae1897724bb78d03df628d1679d6656c7228f0fd882c",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "yoyo_damage.wav",
+   "bytes": 32784,
+   "sha256": "1cb5b40879b7e0f48f847f578606ddbf242a221b41f553b8f9453e1f9785e41c",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "yoyo_die.wav",
+   "bytes": 53040,
+   "sha256": "2d10cfc4e3d653de5ca9bb8a61bc1e8d777cb02ef78b3cf3922b799249ec9314",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "yoyo_hop1.wav",
+   "bytes": 14456,
+   "sha256": "c49266f140f7d07989d88a653fa8e70873fd324617b551ec2fd66e059b9b0910",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "zenorc_attack.wav",
+   "bytes": 13058,
+   "sha256": "1ea7c9b73b79f3ad178ed6ef573888023009716a5f162059f7702fd07c842b3c",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "zenorc_damage.wav",
+   "bytes": 15674,
+   "sha256": "aa7bcbc250f4c706168dbf5d5b57ee0a2584fac898c9b87ff076c40c9b555b94",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "zenorc_die.wav",
+   "bytes": 21982,
+   "sha256": "cf1aeb16e9f9f33d883b1fcfaff40a83227915a5e3fc6a49efa2e9168b5bec27",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "zerom_attack.wav",
+   "bytes": 13100,
+   "sha256": "29f9774c0e70246b370a71473c8756401b70abcfccff622c165a2c600aeb5aed",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "zerom_die.wav",
+   "bytes": 39980,
+   "sha256": "f4d57a321635ba2e563c1cde0ae70cc3298a6fb2567a5669669ad8c2860ef12b",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "zombie_prisoner_attack.wav",
+   "bytes": 32134,
+   "sha256": "1b19992e26dd88d243ed7fd8d5fe2d9ae6ce8d04a70ec933f033fd85a24f6f15",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "zombie_prisoner_die.wav",
+   "bytes": 22342,
+   "sha256": "29eaf09d2f5de0a90e94687f48ca059c896ae3896bbb4739d1661cdd1a29f93b",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "zombie_slaughter_attack.wav",
+   "bytes": 13428,
+   "sha256": "231283d8e5b50743ae0fa73054cdc221bcc1e391bba7735255f622e5d4d502c8",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  },
+  {
+   "path": "zombie_slaughter_hit.wav",
+   "bytes": 54244,
+   "sha256": "f739d4422473ee3df65827682266a9538d0bbc29ea5174d99e587ea7836f3066",
+   "grf": "data0.grf",
+   "refs": [
+    "mob"
+   ]
+  }
+ ]
+}

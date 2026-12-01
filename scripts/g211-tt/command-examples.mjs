@@ -17,7 +17,13 @@ const example = (body, { code = 'invalid_command_id' } = {}) => {
 };
 const SERVICE = { npcName: 'Tool Dealer', targetMap: 'g8l_hub' };
 const AUCTION = { listingId: 4, listingVersion: 2, expectedTotal: 20 };
+const webExample = (body, receipt) => Object.freeze({...example(body), push: Object.freeze({confirmed: Object.freeze({receipt: Object.freeze(receipt)})})});
 export const COMMAND_EXAMPLES = Object.freeze({
+  'mail.read': webExample({id: 9, action: 'read', value: true}, {mailId: 9, isRead: true, unread: 2}),
+  'mail.star': webExample({id: 9, action: 'star', value: true}, {mailId: 9, isStarred: true, unread: 2}),
+  'mail.delete': webExample({id: 9, action: 'delete'}, {mailId: 9, deleted: true, unread: 2, count: 2}),
+  'watch.add': webExample({kind: 'market', id: 4, enabled: true}, {kind: 'market', id: 4, enabled: true, count: 1}),
+  'watch.remove': webExample({kind: 'market', id: 4, enabled: false}, {kind: 'market', id: 4, enabled: false, count: 0}),
   'command.abandon': Object.freeze({...example({action: 'abandon'}), push: Object.freeze({confirmed: Object.freeze({})})}),
   'item.use': example({ action: 'use', inventoryIndex: 2, itemId: 501, inventoryGeneration: 9 }),
   'item.equip': example({ action: 'equip', inventoryIndex: 3, itemId: 1201, inventoryGeneration: 9 }),
@@ -35,11 +41,11 @@ export const COMMAND_EXAMPLES = Object.freeze({
   'char.reset': example({ type: 'stat' }),
   'farm.start': example({ action: 'start' }),
   'farm.stop': example({ action: 'stop' }),
-  'gacha.draw': example({ machineId: 'refine', drawCount: 1, poolVersion: 'g8l125-pools-v1', inventoryGeneration: 9 }),
+  'gacha.draw': example({ machineId: 'refine', drawCount: 1, poolVersion: 'g8l125-pools-v4', inventoryGeneration: 9 }),
   'gacha.redeem': example({ inventoryGeneration: 9 }),
+  'sight.eye': Object.freeze({...example({ action: 'odin_eye', on: true, viewerToken: 'page.a' }),
+    push: Object.freeze({confirmed: Object.freeze({receipt: Object.freeze({eye: {on: true}, values: {eye: {on: true}}}), f: Object.freeze({eye: {on: true}})})})}),
   'svc.enter': example({ action: 'service_enter', expectedRevision: 20, serviceKind: 'MERCHANT' }),
-  'svc.savePoint': example({ action: 'service_save_point', ...SERVICE }),
-  'svc.transport': example({ action: 'service_transport', ...SERVICE }),
   'shop.buy': example({ action: 'service_shop_buy', ...SERVICE, itemId: 501, quantity: 1 }),
   'shop.sell': example({ action: 'service_shop_sell', ...SERVICE, itemId: 501, quantity: 1 }),
   'storage.deposit': example({ action: 'service_storage_deposit', itemId: 501, quantity: 1, inventoryIndex: 2, inventoryGeneration: 9 }),

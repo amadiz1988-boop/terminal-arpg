@@ -3,11 +3,14 @@
 // A row is unread unless its channel is on screen when it arrives. A feed
 // reset (first load, re-login, character switch) is history, never unread.
 // Viewing a tab clears it; viewing 全部 clears every channel.
+// G8L-211 P1-E: window.GhostIslandChatUnread exposes these same counters (count, onChange) so the chat dock can
+// show a whisper dot without counting a second time.
 (() => {
   const feed = document.getElementById('chatFeed');
   const tabs = document.getElementById('chatChannels');
   if (!feed || !tabs) return;
   const counts = new Map();
+  const listeners = new Set();
   let feedOnScreen = !('IntersectionObserver' in window);
 
   const tabFor = (channel) => tabs.querySelector(`[data-chat-channel="${CSS.escape(channel)}"]`);
@@ -29,17 +32,31 @@
     badge.textContent = count > 99 ? '99+' : String(count);
     badge.setAttribute('aria-label', `${count} 則未讀`);
   }
-  function render() {
+  // A channel whose tab the player hid shows no badge and adds nothing to the total.
+  function count(channel = 'all') {
+    if (channel !== 'all') return tabFor(channel)?.hidden === false ? counts.get(channel) ?? 0 : 0;
     let total = 0;
     tabs.querySelectorAll('[data-chat-channel]').forEach((tab) => {
-      const channel = tab.dataset.chatChannel;
-      if (channel === 'all') return;
-      const count = counts.get(channel) ?? 0;
-      if (!tab.hidden) total += count;
-      setBadge(tab, count);
+      if (tab.dataset.chatChannel !== 'all' && !tab.hidden) total += counts.get(tab.dataset.chatChannel) ?? 0;
     });
-    setBadge(tabFor('all'), total);
+    return total;
   }
+  function render() {
+    tabs.querySelectorAll('[data-chat-channel]').forEach((tab) => {
+      const channel = tab.dataset.chatChannel;
+      if (channel !== 'all') setBadge(tab, counts.get(channel) ?? 0);
+    });
+    setBadge(tabFor('all'), count());
+    listeners.forEach((listener) => listener());
+  }
+  window.GhostIslandChatUnread = Object.freeze({
+    count,
+    // Called after every counter change; returns the unsubscribe function.
+    onChange(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+  });
   function clearViewed() {
     const channel = activeChannel();
     if (viewing() && channel === 'all') counts.clear();

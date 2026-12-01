@@ -4,7 +4,7 @@
    "id": "item.use",
    "route": "POST /api/item-action",
    "status": "legacy",
-   "until": "2026-11-17",
+   "until": "2027-01-31",
    "legacy": [
     "waits-native",
     "not-gated",
@@ -22,7 +22,7 @@
    "id": "item.equip",
    "route": "POST /api/item-action",
    "status": "legacy",
-   "until": "2026-11-17",
+   "until": "2027-01-31",
    "legacy": [
     "not-gated",
     "no-native-result"
@@ -37,7 +37,7 @@
    "id": "item.unequip",
    "route": "POST /api/item-action",
    "status": "legacy",
-   "until": "2026-11-17",
+   "until": "2027-01-31",
    "legacy": [
     "not-gated",
     "no-native-result"
@@ -52,7 +52,7 @@
    "id": "item.card",
    "route": "POST /api/item-action",
    "status": "legacy",
-   "until": "2026-11-17",
+   "until": "2027-01-31",
    "legacy": [
     "not-gated",
     "no-native-result"
@@ -67,7 +67,7 @@
    "id": "social.chat",
    "route": "POST /api/social",
    "status": "legacy",
-   "until": "2026-11-17",
+   "until": "2027-01-31",
    "legacy": [
     "not-gated",
     "no-native-result"
@@ -82,7 +82,7 @@
    "id": "social.emotion",
    "route": "POST /api/social",
    "status": "legacy",
-   "until": "2026-11-17",
+   "until": "2027-01-31",
    "legacy": [
     "not-gated",
     "no-native-result"
@@ -97,7 +97,7 @@
    "id": "stat.allocate",
    "route": "POST /api/status-point",
    "status": "legacy",
-   "until": "2026-11-17",
+   "until": "2027-01-31",
    "legacy": [
     "waits-native",
     "reads-world",
@@ -114,7 +114,7 @@
    "id": "skill.allocate",
    "route": "POST /api/skill-point",
    "status": "legacy",
-   "until": "2026-11-17",
+   "until": "2027-01-31",
    "legacy": [
     "reads-world",
     "not-gated",
@@ -130,7 +130,7 @@
    "id": "supply.cycle",
    "route": "POST /api/supply-cycle",
    "status": "legacy",
-   "until": "2026-11-17",
+   "until": "2027-01-31",
    "legacy": [
     "waits-native",
     "not-gated",
@@ -182,7 +182,7 @@
    "id": "job.first",
    "route": "POST /api/job-change",
    "status": "legacy",
-   "until": "2026-11-17",
+   "until": "2027-01-31",
    "legacy": [
     "not-gated",
     "no-native-result"
@@ -209,7 +209,7 @@
    "id": "npc.dialog",
    "route": "POST /api/npc-dialog",
    "status": "legacy",
-   "until": "2026-11-17",
+   "until": "2027-01-31",
    "legacy": [
     "reads-world",
     "not-gated",
@@ -225,7 +225,7 @@
    "id": "char.reset",
    "route": "POST /api/character-reset",
    "status": "legacy",
-   "until": "2026-11-17",
+   "until": "2027-01-31",
    "legacy": [
     "waits-native",
     "not-gated",
@@ -261,7 +261,7 @@
    "id": "farm.stop",
    "route": "POST /api/automation",
    "status": "legacy",
-   "until": "2026-11-17",
+   "until": "2027-01-31",
    "legacy": [
     "waits-native",
     "reads-world",
@@ -710,7 +710,7 @@
    "id": "config.save",
    "route": "PUT /api/config",
    "status": "legacy",
-   "until": "2026-11-17",
+   "until": "2027-01-31",
    "legacy": [
     "waits-native",
     "not-gated",
@@ -728,7 +728,7 @@
    "id": "char.release",
    "route": "POST /api/characters/release",
    "status": "legacy",
-   "until": "2026-11-17",
+   "until": "2027-01-31",
    "legacy": [
     "waits-native",
     "not-gated",
@@ -783,10 +783,10 @@
    "due": "2026-11-13"
   },
   "J1": {
-   "due": "2026-11-17"
+   "due": "2027-01-31"
   },
   "J3": {
-   "due": "2026-11-17"
+   "due": "2027-01-31"
   },
   "J4": {
    "due": "2026-11-27"

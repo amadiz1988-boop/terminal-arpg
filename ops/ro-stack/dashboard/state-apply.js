@@ -17,6 +17,7 @@
     vitals: {handler: 'renderVitals', nodes: ['#hpText', '#spText', '#hpBar', '#spBar']},
     weight: {handler: 'renderWeight', nodes: ['#weight']},
     zeny: {handler: 'renderZeny', nodes: ['#zeny']},
+    wallet: {handler: 'wallet', nodes: ['#wallet']}, // standalone gacha page consumes the same pushed model
     location: {handler: 'renderLocation', nodes: ['#location']},
     minimap: {handler: 'renderMinimap', nodes: ['#minimap', '#mapPlayerCount']},
     music: {handler: 'setMusicContext', nodes: []},
@@ -44,6 +45,8 @@
     loot: {handler: 'setLoot', nodes: ['#lootSummary', '#itemKinds', '#lootTotal']},
     supplyForm: {handler: 'renderSupplyForm', nodes: []},
     grind: {handler: 'syncGrindTargetSummary', nodes: []},
+    mailMeta: {handler: 'renderMailMeta', nodes: ['#mailPanel']},
+    watchMeta: {handler: 'renderWatchMeta', nodes: ['#market', '#orders']},
   });
 
   // Model path (what project()/an /api/state body writes; 'character.x' / 'derived.x' / top-level key) -> cells.
@@ -65,6 +68,7 @@
     'derived.weight': {cells: ['weight']}, 'derived.maxWeight': {cells: ['weight']},
     'derived.inventorySlots': {cells: []}, // F038: model only, no slot-count field on screen
     'character.zeny': {cells: ['zeny', 'skills']}, 'derived.zeny': {cells: ['zeny', 'skills']},
+    'derived.wallet': {cells: ['wallet']},
     'character.map': {cells: ['location', 'minimap', 'music', 'jobRoute']},
     'derived.map': {cells: ['location', 'minimap', 'music', 'jobRoute']},
     'character.x': {cells: ['location', 'minimap']}, 'character.y': {cells: ['location', 'minimap']},
@@ -81,7 +85,8 @@
     'character.classId': {cells: ['identity', 'skills', 'jobChange', 'paperdoll']},
     'derived.jobId': {cells: ['identity', 'skills', 'jobChange', 'paperdoll']},
     'character.skillPoint': {cells: ['skillPoints', 'skills']}, 'derived.skillPoint': {cells: ['skillPoints', 'skills']},
-    'derived.skills': {cells: ['skills']},
+    'derived.skills': {cells: ['skills']}, 'derived.skillsReady': {cells: ['skills']},
+    'derived.basicSkillLevel': {cells: ['skills', 'jobChange']}, 'derived.basicSkillUpgradable': {cells: ['skills']},
     ...statPaths,
     'character.statusPoint': {cells: allStatCells}, 'derived.statusPoint': {cells: allStatCells},
     ...derivedStatPaths,
@@ -105,7 +110,8 @@
     world: {compare: 'incoming', when: incoming => Object.hasOwn(incoming, 'world'), cells: ['services']},
     items: {compare: 'incoming', when: incoming => Array.isArray(incoming.items), cells: ['loot']},
     supplyCycle: {cells: ['supplyForm']},
-    grindTarget: {cells: ['grind']},
+    grindTarget: {cells: ['grind']}, // the body still carries the Web file; the cell repaints from derived.grindMap only
+    'derived.grindMap': {cells: ['grind']},
     // Service frame state rows (job change NPC, grind hub move; r14e7). renderJobChange draws the NPC dialog and route.
     'derived.npcDialog': {cells: ['jobChange']}, 'derived.jobRoute': {cells: ['jobChange', 'jobRoute']},
     grindHubTransition: {cells: ['grind']},
@@ -131,6 +137,7 @@
     hp: ['character.hp', 'character.maxHp', 'derived.hp', 'derived.maxHp'],
     sp: ['character.sp', 'character.maxSp', 'derived.sp', 'derived.maxSp'],
     zeny: ['character.zeny', 'derived.zeny'],
+    wallet: ['derived.wallet'],
     weight: ['derived.weight', 'derived.maxWeight'],
     slots: ['derived.inventorySlots'],
     supply: ['derived.supplyCycle', 'derived.supplyPhase', 'derived.supplyItemId', 'derived.supplyItemAmount', 'running'],
@@ -147,7 +154,8 @@
     name: ['character.name'],
     job: ['character.classId', 'derived.jobId'],
     skp: ['character.skillPoint', 'derived.skillPoint'],
-    sk: ['derived.skills'], // N-SKILL
+    sk: ['derived.skills', 'derived.skillsReady', 'derived.basicSkillLevel', 'derived.basicSkillUpgradable'], // Native committed skill table
+    grind: ['derived.grindMap'], // Native farm target (W-GT): the only source of 目標
     farm: ['kills', 'baseExpGained', 'jobExpGained', 'derived.farmUpMs', 'derived.pickups'],
     kills: ['kills'],
     near: ['derived.monsters', 'derived.players', 'derived.mapPlayerCount'], // F119
@@ -159,7 +167,6 @@
     buffs: 'F058: no buff row on screen; a new row is a new screen (user decision)',
     dead: 'phase carries the screen state',
     respawning: 'phase carries the screen state',
-    grind: 'W-GT',
     dest: 'N-NEXTDEST supply journey destination metadata; no independent screen cell (current location comes from map/x/y)',
     cstream: 'P-LOGVIEW combat pipeline (one event, one pipeline)',
     owner: 'command bus only (F111)',
@@ -168,6 +175,7 @@
     resident: 'command bus only (gone/RELEASED handling)',
     closedThrough: 'command_seq closure watermark for the command bus; no drawn cell',
     arv: 'last arrival outcome is history, not the current standby reason (N-ARRIVE-W2)',
+    eye: 'Odin eye lane switch: read by the stream listener (odin-sight-link.mjs); no drawn cell',
   });
 
   // 'cells' (painted through the table), 'known' (known, not painted) or 'unknown'.
@@ -294,6 +302,8 @@
   // (shop, refine, Kafra, ...) are painted by their own window, and their bag/zeny change arrives as f.inv/f.zeny.
   function commandCells(command, target = {}) {
     const action = String(command?.action ?? '');
+    if (['web_mail_read', 'web_mail_star', 'web_mail_delete'].includes(action)) return ['mailMeta'];
+    if (['web_watch_add', 'web_watch_remove'].includes(action)) return ['watchMeta'];
     if (action === 'allocate_stat_point')
       return STAT_KEYS.includes(target.stat) ? [`stat:${target.stat}`, 'statusPoint'] : [];
     if (action === 'reset_character_stat') return [...allStatCells];

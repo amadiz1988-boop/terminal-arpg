@@ -28,7 +28,7 @@ function partition(shard) {
   }
   return result;
 }
-function references(shard) {
+export function references(shard) {
   const expand = entry => entry.objects ? Object.values(entry.objects) : [entry];
   if (shard.kind === 'jobsex') return [...Object.values(shard.robe).flatMap(expand), ...Object.values(shard.body).flatMap(Object.values).flatMap(expand)];
   if (shard.kind === 'head') return Object.values(shard.entries).flatMap(Object.values).flatMap(expand);

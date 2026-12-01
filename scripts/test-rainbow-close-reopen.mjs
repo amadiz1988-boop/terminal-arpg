@@ -8,6 +8,7 @@ import test from 'node:test';
 import vm from 'node:vm';
 import { createWorldMapTeleportPresentation } from '../ops/ro-stack/dashboard/world-map-teleport-presentation.mjs';
 import { runClassicAppInContext } from './lib/classic-app-fixture.mjs';
+import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
 
 const app = readFileSync(new URL('../ops/ro-stack/dashboard/app.js', import.meta.url), 'utf8');
 const section = (start, end) => {
@@ -19,7 +20,6 @@ const turn = () => new Promise(resolve => setImmediate(resolve));
 // B2 (D31): the real account lifecycle (classic-app-fixture), state-delta bus, followResult / CommandTracking and app command
 // scope run in the same context; the travel waits for the pushed arrival (rAthena clif.cpp packet_db dispatch owns the result;
 // roBrowser NetworkManager hookPacket reacts to the push). Closing the card only ends the UI lifetime, never the Native command.
-const dashboardFile = name => readFileSync(new URL(`../ops/ro-stack/dashboard/${name}`, import.meta.url), 'utf8');
 const CHAR_ID = 7;
 const scopeSource = 'const pendingItemCommands = new Map(), optimisticItemActions = new Map();\n'
   + section('const statCommandQueue = [];', '\nfunction trackStatIntent(') + '\n'
@@ -61,9 +61,9 @@ async function fixture() {
     addEventListener: (type, fn) => { if (!listeners.has(type)) listeners.set(type, []); listeners.get(type).push(fn); } };
   vm.createContext(context);
   context.globalThis = context;
-  vm.runInContext(dashboardFile('state-delta.js'), context);
-  vm.runInContext(dashboardFile('state-delta-commands.js'), context);
-  runClassicAppInContext(scopeSource + section('async function ensureWorldMapTravelPresentation()', '// The retained media controller')
+  loadDashboardCore({files: ['state-delta', 'state-delta-commands'], autoRequires: false, context: context});
+  runClassicAppInContext(scopeSource + section('function musicMapContext()', 'function setMusicContext(') // G8L-211 雙來源：BGM 地圖走真函式
+    + section('async function ensureWorldMapTravelPresentation()', '// The retained media controller')
     .replace("import('/world-map-teleport-presentation.mjs')",
       'Promise.resolve({ createWorldMapTeleportPresentation: globalThis.createWorldMapTeleportPresentation })')
     + section('function showWorldMapTravelFilm(visible)', 'function showWorldMapNotice(')

@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
+import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
 
 const dash = new URL('../ops/ro-stack/dashboard/', import.meta.url);
 const read = (name) => readFileSync(new URL(name, dash), 'utf8');
@@ -18,7 +19,7 @@ function harness(type) {
   const context = { $: node, renderCharacterResetState() {}, console, setTimeout, clearTimeout, AbortController,
     lastState: { character: { charId: 7 } }, characterResetCharId: 7 };
   context.globalThis = context;
-  vm.runInNewContext(read('state-delta.js'), context);
+  loadDashboardCore({files: ['state-delta'], autoRequires: false, context: context});
   vm.runInNewContext(`let characterResetPending = ${JSON.stringify(type)}, characterResetPendingCommandId = ${JSON.stringify(id)};
     ${fn('settleResetCommand')}
     this.settle = settleResetCommand; this.pending = () => [characterResetPending, characterResetPendingCommandId];`, context);

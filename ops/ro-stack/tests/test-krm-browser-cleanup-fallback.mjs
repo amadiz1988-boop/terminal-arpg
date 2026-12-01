@@ -6,8 +6,14 @@ import childProcess from 'node:child_process';
 import {EventEmitter} from 'node:events';
 import {syncBuiltinESMExports} from 'node:module';
 import {launchChrome} from '../krm-test-player-browser.mjs';
+import {HANG_CEILING_MS} from '../../../scripts/lib/hang-ceiling.mjs';
+import {installAutoClock} from '../../../tests/ops/helpers/auto-clock.mjs';
+import {installControlledBoundaries} from '../../../tests/ops/helpers/krm-controlled-boundaries.mjs';
 
 function fixture(t,{termination='nonzero',alreadyExited=false,fallback=true}={}){
+  // Virtual time: this fixture starts no OS process, but the launcher's 5/10/15 s deadlines are wall-clock (load made them miss).
+  installAutoClock(t);
+  installControlledBoundaries(t);
   const events=[],child=new EventEmitter();let profile,alive=true;
   child.pid=2147483001;child.exitCode=null;child.signalCode=null;
   const exit=()=>{if(!alive)return;alive=false;child.exitCode=0;events.push('exit');child.emit('exit',0,null);};
@@ -48,13 +54,13 @@ function fixture(t,{termination='nonzero',alreadyExited=false,fallback=true}={})
 }
 const clean={browser:true,listener:true,profile_removed:true};
 
-test('taskkill nonzero is successful when the owned child has already exited',{timeout:16000},async t=>{
+test('taskkill nonzero is successful when the owned child has already exited',{timeout:HANG_CEILING_MS},async t=>{
   const f=fixture(t,{alreadyExited:true}),browser=await launchChrome(process.execPath);
   assert.deepEqual(await browser.cleanup(),clean);assert.equal(f.alive,false);
   assert.equal(f.events.includes('node-kill'),false);
 });
 for(const termination of ['nonzero','error','throw']){
-  test('taskkill '+termination+' falls back to Node kill and waits for exit',{timeout:16000},async t=>{
+  test('taskkill '+termination+' falls back to Node kill and waits for exit',{timeout:HANG_CEILING_MS},async t=>{
     const f=fixture(t,{termination}),browser=await launchChrome(process.execPath);
     assert.deepEqual(await browser.cleanup(),clean);assert.equal(f.alive,false);
     assert.equal(f.events.filter(x=>x==='node-kill').length,1);
@@ -64,7 +70,7 @@ for(const termination of ['nonzero','error','throw']){
   });
 }
 for(const fallback of [false,'throw']){
-  test('failed Node fallback '+fallback+' remains bounded and never reports success',{timeout:16000},async t=>{
+  test('failed Node fallback '+fallback+' remains bounded and never reports success',{timeout:HANG_CEILING_MS},async t=>{
     const f=fixture(t,{fallback}),browser=await launchChrome(process.execPath);
     const result=await browser.cleanup();assert.equal(result.browser,false);assert.equal(result.listener,false);
     assert.equal(result.profile_removed,false);assert.equal(fs.existsSync(result.retained_profile),true);

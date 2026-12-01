@@ -22,3 +22,16 @@ body.service-entry-film-active { overflow: hidden; overscroll-behavior: none; }
   #merchant, #refine, #kafra { padding-bottom: 84px; }
   .service-entry-transition { bottom: 84px; }
 }
+/* G8L-211 UI-3 phone 精煉: the page is exactly one screen, so nothing is cut and the page itself does not scroll.
+   #game ends at the top edge of the bottom keys (their 64px hit area plus the bar's own bottom padding, mobile-nav.css);
+   the host fills what is left under the top bar; inside the forge window only the 可精煉裝備 rows scroll, so the list
+   reaches the menu instead of stopping inside a fixed 520px host. On a screen too short for two rows the list keeps
+   a floor and the window scrolls, as it did before. Scoped to the 精煉 host: no other service page is touched. */
+@media (max-width: 520px) {
+  body.nav-float #game:has(> #refine.active) { height: 100dvh; padding-bottom: calc(var(--bottom-bar-h) + var(--bottom-edge) - 2px) !important; }
+  #refine.active > .service-entry-host[data-service-kind="REFINE"] { height: auto; border-bottom-width: 0; }
+  .service-entry-host[data-service-kind="REFINE"] .refine-scene .town-service-window.forge-window { height: calc(100% - 8px); max-height: none; }
+  .service-entry-host[data-service-kind="REFINE"] .forge-refine { display: flex; flex-direction: column; }
+  .service-entry-host[data-service-kind="REFINE"] .forge-list:not(.collapsed) { flex: 1 1 0; min-height: 132px; }
+  .service-entry-host[data-service-kind="REFINE"] .forge-list-rows { max-height: none; }
+}

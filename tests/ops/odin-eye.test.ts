@@ -2,6 +2,9 @@
 // 期望出處：SPEC g211-odin-eye-ui/SPEC.md 10/28 v8～v10 使用者定案與原型 shatter-v8.html（露出約四成、
 // 右上角崩解、關閉反向復原）；派工 prompt「開關只存前端、localStorage 失敗要容錯、沒開眼零成本、沒有資料不丟例外」。
 import { beforeEach, describe, expect, it } from 'vitest';
+import '../../ops/ro-stack/dashboard/odin-eye-post.js';
+import '../../ops/ro-stack/dashboard/odin-eye-damage.js';
+import '../../ops/ro-stack/dashboard/odin-eye-text.js';
 import '../../ops/ro-stack/dashboard/odin-eye.js';
 
 type Controller = {
@@ -146,7 +149,7 @@ describe('奧丁之眼開關', () => {
     const eye = odin.mount(p.options)!;
     p.button.click();
     expect(p.button.getAttribute('aria-pressed')).toBe('true');
-    expect(p.button.title).toBe('關閉奧丁之眼');
+    expect(p.button.title).toBe('全開奧丁之眼'); // 三段（12/01）：半開時下一按是全開
     expect(p.win.classList.contains('odin-eye-open')).toBe(true);
     expect(p.store.get(odin.STORAGE_KEY)).toBe('1');
     expect(eye.state()).toMatchObject({ open: true, phase: 'open', running: true });
@@ -192,7 +195,7 @@ describe('奧丁之眼開關', () => {
     const eye = odin.mount(p.options)!;
     p.button.click();
     p.step(16, 150);
-    p.button.click();
+    p.button.click(); p.button.click(); // 三段（12/01）：半開 → 全開 → 關，舊的「再按一次關」＝連按兩下
     expect(eye.state().phase).toBe('closing');
     expect(p.button.getAttribute('aria-pressed')).toBe('false');
     expect(p.store.get(odin.STORAGE_KEY)).toBe('0');
@@ -227,7 +230,7 @@ describe('奧丁之眼開關', () => {
     Object.assign(p.log, { offsetWidth: 390, offsetHeight: 410 });
     for (const o of FakeObserver.live.slice()) o.callback([]);
     expect(eye.state().phase).toBe('open');
-    p.button.click();
+    p.button.click(); p.button.click(); // 三段（12/01）：半開 → 全開 → 關，舊的「再按一次關」＝連按兩下
     p.step(16, 80);
     expect(eye.state()).toMatchObject({ open: false, phase: 'closed', running: false });
   });
@@ -239,7 +242,7 @@ describe('奧丁之眼開關', () => {
     expect(eye.state().open).toBe(false);
     p.button.click();
     expect(eye.state().phase).toBe('open');
-    p.button.click();
+    p.button.click(); p.button.click(); // 三段（12/01）：半開 → 全開 → 關，舊的「再按一次關」＝連按兩下
     p.step(16, 80);
     expect(eye.state().phase).toBe('closed');
   });
@@ -286,17 +289,31 @@ describe('缺圖不用替代外觀（10/15 定案，與排行榜同規則）', (
     const texts = drawCalls.filter(([k]) => k === 'fillText').map(([, a]) => a[0]);
     expect(texts).toContain('職業外觀製作中');
     expect(texts).toContain('流浪的騎士');
-    // 附近玩家名字之後到 battleView restore 之前就是主角區：只准既有提示底板與文字，禁止任何尺寸替身。
+    // 舊替代人形的身體是 14×22 的 fillRect（#449）；任何尺寸都不准再出現。
+    expect(drawCalls.some(([k, a]) => k === 'fillRect' && a[2] === 14 && a[3] === 22)).toBe(false);
+    // 附近玩家名字之後到 battleView restore 之前就是主角區：只准既有提示底板與文字，禁止任何人形繪製。
+    const heroDraw = /^(fillRect|strokeRect|fill|stroke|arc|ellipse|drawImage|roundRect|rect)$/;
     const assertUnavailableHero = () => {
       const regions = drawCalls.flatMap(([k, a], i) => k === 'fillText' && a[0] === '流浪的騎士' ? [i + 1] : []);
       expect(regions.length).toBeGreaterThan(0);
       for (const start of regions) {
         const end = drawCalls.findIndex(([k], i) => i >= start && k === 'restore');
         expect(end).toBeGreaterThan(start);
-        expect(drawCalls.slice(start, end)).toEqual([
+        const heroCalls = drawCalls.slice(start, end);
+        expect(heroCalls).toEqual([
           ['fillRect', [-26, 4, 52, 10]],
           ['fillText', ['職業外觀製作中', 0, 11]],
         ]);
+        const allowed = new Set(['0:fillRect:-26,4,52,10', '1:fillText:職業外觀製作中']);
+        const drawn = heroCalls.some(([k, a], index) => {
+          const args = k === 'fillText' ? String(a[0]) : a.map((value) => String(value)).join(',');
+          return heroDraw.test(k) && !allowed.has(`${String(index)}:${k}:${args}`);
+        });
+        expect(drawn).toBe(false);
+        // 同一影格在 battleView restore 之後、下一張畫布 clearRect 之前仍屬缺圖觀測：不准再補人形繪製。
+        const tailEnd = drawCalls.findIndex(([k], i) => i > end && k === 'clearRect');
+        expect(tailEnd).toBeGreaterThan(end);
+        expect(drawCalls.slice(end + 1, tailEnd).some(([k]) => heroDraw.test(k))).toBe(false);
       }
     };
     assertUnavailableHero();
@@ -316,6 +333,26 @@ describe('缺圖不用替代外觀（10/15 定案，與排行榜同規則）', (
       if (previousImage) Object.defineProperty(globalThis, 'Image', previousImage);
       else Reflect.deleteProperty(globalThis, 'Image');
     }
+  });
+});
+
+describe('可逆碎片時間軸', () => {
+  it('關眼前沿確實縮回，途中再開從同一進度向外', () => {
+    const p = page();
+    const eye = odin.mount(p.options)!;
+    const radius = () => Number(/transparent ([\d.]+)px/.exec(String(p.log.style.maskImage))?.[1]);
+    p.button.click(); p.step(600, 1);
+    const forward = radius();
+    p.button.click(); p.button.click(); p.step(0, 1); // 三段（12/01）：半開 → 全開 → 關，舊的「再按一次關」＝連按兩下
+    expect(radius()).toBe(forward);
+    p.step(180, 1);
+    const backward = radius();
+    expect(backward).toBeLessThan(forward);
+    p.button.click(); p.step(0, 1);
+    expect(radius()).toBe(backward);
+    expect(eye.state().open).toBe(true);
+    p.step(120, 1);
+    expect(radius()).toBeGreaterThan(backward);
   });
 });
 

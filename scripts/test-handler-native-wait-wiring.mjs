@@ -28,5 +28,5 @@ test('CI runs the runtime guard as well as the base-pinned static guard', () => 
   assert.ok(start >= 0);
   const step = ci.slice(start, ci.indexOf('- name:', start + 10));
   assert.match(step, /--base "\$BASE_SHA"/);
-  assert.match(step, /node --max-old-space-size=2048 --test --test-concurrency=1 scripts\/test-handler-native-wait-runtime\.mjs scripts\/test-handler-native-wait-release\.mjs/);
+  assert.match(step, /node --max-old-space-size=2048 --test --test-timeout=120000 --import \.\/scripts\/lib\/resource-deadline\.mjs --test-concurrency=1 scripts\/test-handler-native-wait-runtime\.mjs scripts\/test-handler-native-wait-release\.mjs/);
 });

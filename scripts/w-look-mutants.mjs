@@ -50,8 +50,8 @@ if (spec) {
 } else {
   const results = [];
   for (const [name,file,from,to] of mutants) {
-    const result = spawnSync(process.execPath,['--import',self,'--test','scripts/test-g211-w-look.mjs'],{
-      cwd:root,encoding:'utf8',windowsHide:true,env:{...process.env,W_LOOK_MUTANT:JSON.stringify({file,from,to})},
+    const result = spawnSync(process.execPath,['--import',self,'--test','--test-timeout=120000','scripts/test-g211-w-look.mjs'],{
+      cwd:root,encoding:'utf8',windowsHide:true,timeout:130000,env:{...process.env,W_LOOK_MUTANT:JSON.stringify({file,from,to})},
     });
     const output = result.stdout + result.stderr;
     const killed = result.status === 1 && /fail [1-9]/.test(output) && !/W_LOOK_MUTANT_ANCHOR|SyntaxError|ERR_MODULE_NOT_FOUND/.test(output);

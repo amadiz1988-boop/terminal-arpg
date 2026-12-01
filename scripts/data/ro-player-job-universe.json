@@ -1,0 +1,670 @@
+{
+  "schema": "ro-player-job-universe-v1",
+  "sources": {
+    "native": {
+      "commit": "71e78eb520aaacce16b394fdfb11d3c6b7f40c70",
+      "files": {
+        "src/common/mmo.hpp": "883ec2048b726d51f897218989ca66c476bcdbc969d683025fe09a0bf280fa6d",
+        "conf/world_tree_job_change.json": "2e097bcbb5c8803a3f8e32b98adc54308e4d47d051de18ddb9b89aa60f5aed06",
+        "src/map/world_tree_job_change_runtime.hpp": "82e35e90388a1f9188090f1fd512185e3d13bac7b025d954494f1cd8c9a27ea2",
+        "npc/custom/terminal_academy_job_change.txt": "9080f9340168126cd6fc6edf6c84f76d6be62f60b223fa1729c80407d58119cd",
+        "src/map/status.cpp": "e6c9f2dc68a459e260797975dadddcbefe5593ce276cc85c7549bb13d91790d2"
+      }
+    },
+    "web": {
+      "ops/ro-stack/dashboard/ro-asset-resolver.js": "63c84503defee8e47a605e2473a55f4aac6acc3bf3ac076fa252eb1c70ebd7db"
+    }
+  },
+  "rule": "open = World Tree rules (current/next, sex branch via pc_mapid2jobid); legacy = retired academy first-job targets; mount = rAthena status_set_viewdata riding body of a listed base job; key = Web body key",
+  "ignoredWebIds": [
+    {
+      "id": 13,
+      "key": "knight"
+    },
+    {
+      "id": 21,
+      "key": "crusader"
+    },
+    {
+      "id": 4001,
+      "key": "novice"
+    },
+    {
+      "id": 4002,
+      "key": "swordsman"
+    },
+    {
+      "id": 4003,
+      "key": "mage"
+    },
+    {
+      "id": 4004,
+      "key": "archer"
+    },
+    {
+      "id": 4005,
+      "key": "acolyte"
+    },
+    {
+      "id": 4006,
+      "key": "merchant"
+    },
+    {
+      "id": 4007,
+      "key": "thief"
+    },
+    {
+      "id": 4008,
+      "key": "lordknight"
+    },
+    {
+      "id": 4009,
+      "key": "highpriest"
+    },
+    {
+      "id": 4010,
+      "key": "highwizard"
+    },
+    {
+      "id": 4011,
+      "key": "whitesmith"
+    },
+    {
+      "id": 4012,
+      "key": "sniper"
+    },
+    {
+      "id": 4013,
+      "key": "assassincross"
+    },
+    {
+      "id": 4014,
+      "key": "lordknight"
+    },
+    {
+      "id": 4015,
+      "key": "paladin"
+    },
+    {
+      "id": 4016,
+      "key": "champion"
+    },
+    {
+      "id": 4017,
+      "key": "professor"
+    },
+    {
+      "id": 4018,
+      "key": "stalker"
+    },
+    {
+      "id": 4019,
+      "key": "creator"
+    },
+    {
+      "id": 4020,
+      "key": "clown"
+    },
+    {
+      "id": 4021,
+      "key": "gypsy"
+    },
+    {
+      "id": 4022,
+      "key": "paladin"
+    },
+    {
+      "id": 4047,
+      "key": "stargladiator"
+    },
+    {
+      "id": 4049,
+      "key": "soullinker"
+    },
+    {
+      "id": 4054,
+      "key": "runeknight"
+    },
+    {
+      "id": 4055,
+      "key": "warlock"
+    },
+    {
+      "id": 4056,
+      "key": "ranger"
+    },
+    {
+      "id": 4057,
+      "key": "archbishop"
+    },
+    {
+      "id": 4058,
+      "key": "mechanic"
+    },
+    {
+      "id": 4059,
+      "key": "guillotinecross"
+    },
+    {
+      "id": 4060,
+      "key": "runeknight"
+    },
+    {
+      "id": 4061,
+      "key": "warlock"
+    },
+    {
+      "id": 4062,
+      "key": "ranger"
+    },
+    {
+      "id": 4063,
+      "key": "archbishop"
+    },
+    {
+      "id": 4064,
+      "key": "mechanic"
+    },
+    {
+      "id": 4065,
+      "key": "guillotinecross"
+    },
+    {
+      "id": 4066,
+      "key": "royalguard"
+    },
+    {
+      "id": 4067,
+      "key": "sorcerer"
+    },
+    {
+      "id": 4068,
+      "key": "minstrel"
+    },
+    {
+      "id": 4069,
+      "key": "wanderer"
+    },
+    {
+      "id": 4070,
+      "key": "sura"
+    },
+    {
+      "id": 4071,
+      "key": "genetic"
+    },
+    {
+      "id": 4072,
+      "key": "shadowchaser"
+    },
+    {
+      "id": 4073,
+      "key": "royalguard"
+    },
+    {
+      "id": 4074,
+      "key": "sorcerer"
+    },
+    {
+      "id": 4075,
+      "key": "minstrel"
+    },
+    {
+      "id": 4076,
+      "key": "wanderer"
+    },
+    {
+      "id": 4077,
+      "key": "sura"
+    },
+    {
+      "id": 4078,
+      "key": "genetic"
+    },
+    {
+      "id": 4079,
+      "key": "shadowchaser"
+    },
+    {
+      "id": 4080,
+      "key": "runeknight"
+    },
+    {
+      "id": 4081,
+      "key": "runeknight"
+    },
+    {
+      "id": 4082,
+      "key": "royalguard"
+    },
+    {
+      "id": 4083,
+      "key": "royalguard"
+    },
+    {
+      "id": 4084,
+      "key": "ranger"
+    },
+    {
+      "id": 4085,
+      "key": "ranger"
+    },
+    {
+      "id": 4086,
+      "key": "mechanic"
+    },
+    {
+      "id": 4087,
+      "key": "mechanic"
+    }
+  ],
+  "jobs": [
+    {
+      "id": 0,
+      "const": "JOB_NOVICE",
+      "sexes": [
+        "male",
+        "female"
+      ],
+      "kind": "base",
+      "status": "open",
+      "evidence": [
+        "conf/world_tree_job_change.json:14",
+        "conf/world_tree_job_change.json:21",
+        "conf/world_tree_job_change.json:28",
+        "conf/world_tree_job_change.json:35",
+        "conf/world_tree_job_change.json:42",
+        "conf/world_tree_job_change.json:49",
+        "ops/ro-stack/dashboard/ro-asset-resolver.js:10"
+      ],
+      "key": "novice"
+    },
+    {
+      "id": 1,
+      "const": "JOB_SWORDMAN",
+      "sexes": [
+        "male",
+        "female"
+      ],
+      "kind": "base",
+      "status": "open",
+      "evidence": [
+        "conf/world_tree_job_change.json:14",
+        "conf/world_tree_job_change.json:56",
+        "conf/world_tree_job_change.json:63",
+        "ops/ro-stack/dashboard/ro-asset-resolver.js:10"
+      ],
+      "key": "swordsman"
+    },
+    {
+      "id": 2,
+      "const": "JOB_MAGE",
+      "sexes": [
+        "male",
+        "female"
+      ],
+      "kind": "base",
+      "status": "open",
+      "evidence": [
+        "conf/world_tree_job_change.json:21",
+        "conf/world_tree_job_change.json:70",
+        "conf/world_tree_job_change.json:77",
+        "ops/ro-stack/dashboard/ro-asset-resolver.js:10"
+      ],
+      "key": "mage"
+    },
+    {
+      "id": 3,
+      "const": "JOB_ARCHER",
+      "sexes": [
+        "male",
+        "female"
+      ],
+      "kind": "base",
+      "status": "open",
+      "evidence": [
+        "conf/world_tree_job_change.json:28",
+        "conf/world_tree_job_change.json:84",
+        "conf/world_tree_job_change.json:91",
+        "ops/ro-stack/dashboard/ro-asset-resolver.js:10"
+      ],
+      "key": "archer"
+    },
+    {
+      "id": 4,
+      "const": "JOB_ACOLYTE",
+      "sexes": [
+        "male",
+        "female"
+      ],
+      "kind": "base",
+      "status": "open",
+      "evidence": [
+        "conf/world_tree_job_change.json:105",
+        "conf/world_tree_job_change.json:35",
+        "conf/world_tree_job_change.json:98",
+        "ops/ro-stack/dashboard/ro-asset-resolver.js:10"
+      ],
+      "key": "acolyte"
+    },
+    {
+      "id": 5,
+      "const": "JOB_MERCHANT",
+      "sexes": [
+        "male",
+        "female"
+      ],
+      "kind": "base",
+      "status": "open",
+      "evidence": [
+        "conf/world_tree_job_change.json:112",
+        "conf/world_tree_job_change.json:119",
+        "conf/world_tree_job_change.json:42",
+        "ops/ro-stack/dashboard/ro-asset-resolver.js:10"
+      ],
+      "key": "merchant"
+    },
+    {
+      "id": 6,
+      "const": "JOB_THIEF",
+      "sexes": [
+        "male",
+        "female"
+      ],
+      "kind": "base",
+      "status": "open",
+      "evidence": [
+        "conf/world_tree_job_change.json:126",
+        "conf/world_tree_job_change.json:133",
+        "conf/world_tree_job_change.json:49",
+        "ops/ro-stack/dashboard/ro-asset-resolver.js:10"
+      ],
+      "key": "thief"
+    },
+    {
+      "id": 7,
+      "const": "JOB_KNIGHT",
+      "sexes": [
+        "male",
+        "female"
+      ],
+      "kind": "base",
+      "status": "open",
+      "evidence": [
+        "conf/world_tree_job_change.json:56",
+        "ops/ro-stack/dashboard/ro-asset-resolver.js:10"
+      ],
+      "key": "knight"
+    },
+    {
+      "id": 8,
+      "const": "JOB_PRIEST",
+      "sexes": [
+        "male",
+        "female"
+      ],
+      "kind": "base",
+      "status": "open",
+      "evidence": [
+        "conf/world_tree_job_change.json:98",
+        "ops/ro-stack/dashboard/ro-asset-resolver.js:10"
+      ],
+      "key": "priest"
+    },
+    {
+      "id": 9,
+      "const": "JOB_WIZARD",
+      "sexes": [
+        "male",
+        "female"
+      ],
+      "kind": "base",
+      "status": "open",
+      "evidence": [
+        "conf/world_tree_job_change.json:70",
+        "ops/ro-stack/dashboard/ro-asset-resolver.js:10"
+      ],
+      "key": "wizard"
+    },
+    {
+      "id": 10,
+      "const": "JOB_BLACKSMITH",
+      "sexes": [
+        "male",
+        "female"
+      ],
+      "kind": "base",
+      "status": "open",
+      "evidence": [
+        "conf/world_tree_job_change.json:112",
+        "ops/ro-stack/dashboard/ro-asset-resolver.js:10"
+      ],
+      "key": "blacksmith"
+    },
+    {
+      "id": 11,
+      "const": "JOB_HUNTER",
+      "sexes": [
+        "male",
+        "female"
+      ],
+      "kind": "base",
+      "status": "open",
+      "evidence": [
+        "conf/world_tree_job_change.json:84",
+        "ops/ro-stack/dashboard/ro-asset-resolver.js:10"
+      ],
+      "key": "hunter"
+    },
+    {
+      "id": 12,
+      "const": "JOB_ASSASSIN",
+      "sexes": [
+        "male",
+        "female"
+      ],
+      "kind": "base",
+      "status": "open",
+      "evidence": [
+        "conf/world_tree_job_change.json:126",
+        "ops/ro-stack/dashboard/ro-asset-resolver.js:10"
+      ],
+      "key": "assassin"
+    },
+    {
+      "id": 13,
+      "const": "JOB_KNIGHT2",
+      "sexes": [
+        "male",
+        "female"
+      ],
+      "kind": "normal-mount",
+      "status": "mount",
+      "baseId": 7,
+      "evidence": [
+        "src/map/status.cpp:9457",
+        "ops/ro-stack/dashboard/ro-asset-resolver.js:10"
+      ],
+      "key": "knight:normal-mount"
+    },
+    {
+      "id": 14,
+      "const": "JOB_CRUSADER",
+      "sexes": [
+        "male",
+        "female"
+      ],
+      "kind": "base",
+      "status": "open",
+      "evidence": [
+        "conf/world_tree_job_change.json:63",
+        "ops/ro-stack/dashboard/ro-asset-resolver.js:10"
+      ],
+      "key": "crusader"
+    },
+    {
+      "id": 15,
+      "const": "JOB_MONK",
+      "sexes": [
+        "male",
+        "female"
+      ],
+      "kind": "base",
+      "status": "open",
+      "evidence": [
+        "conf/world_tree_job_change.json:105",
+        "ops/ro-stack/dashboard/ro-asset-resolver.js:10"
+      ],
+      "key": "monk"
+    },
+    {
+      "id": 16,
+      "const": "JOB_SAGE",
+      "sexes": [
+        "male",
+        "female"
+      ],
+      "kind": "base",
+      "status": "open",
+      "evidence": [
+        "conf/world_tree_job_change.json:77",
+        "ops/ro-stack/dashboard/ro-asset-resolver.js:10"
+      ],
+      "key": "sage"
+    },
+    {
+      "id": 17,
+      "const": "JOB_ROGUE",
+      "sexes": [
+        "male",
+        "female"
+      ],
+      "kind": "base",
+      "status": "open",
+      "evidence": [
+        "conf/world_tree_job_change.json:133",
+        "ops/ro-stack/dashboard/ro-asset-resolver.js:10"
+      ],
+      "key": "rogue"
+    },
+    {
+      "id": 18,
+      "const": "JOB_ALCHEMIST",
+      "sexes": [
+        "male",
+        "female"
+      ],
+      "kind": "base",
+      "status": "open",
+      "evidence": [
+        "conf/world_tree_job_change.json:119",
+        "ops/ro-stack/dashboard/ro-asset-resolver.js:10"
+      ],
+      "key": "alchemist"
+    },
+    {
+      "id": 19,
+      "const": "JOB_BARD",
+      "sexes": [
+        "male"
+      ],
+      "kind": "base",
+      "status": "open",
+      "evidence": [
+        "conf/world_tree_job_change.json:91",
+        "ops/ro-stack/dashboard/ro-asset-resolver.js:10"
+      ],
+      "key": "bard"
+    },
+    {
+      "id": 20,
+      "const": "JOB_DANCER",
+      "sexes": [
+        "female"
+      ],
+      "kind": "base",
+      "status": "open",
+      "evidence": [
+        "src/map/world_tree_job_change_runtime.hpp:15",
+        "ops/ro-stack/dashboard/ro-asset-resolver.js:10"
+      ],
+      "key": "dancer"
+    },
+    {
+      "id": 21,
+      "const": "JOB_CRUSADER2",
+      "sexes": [
+        "male",
+        "female"
+      ],
+      "kind": "normal-mount",
+      "status": "mount",
+      "baseId": 14,
+      "evidence": [
+        "src/map/status.cpp:9460",
+        "ops/ro-stack/dashboard/ro-asset-resolver.js:10"
+      ],
+      "key": "crusader:normal-mount"
+    },
+    {
+      "id": 23,
+      "const": "JOB_SUPER_NOVICE",
+      "sexes": [
+        "male",
+        "female"
+      ],
+      "kind": "base",
+      "status": "legacy",
+      "evidence": [
+        "npc/custom/terminal_academy_job_change.txt:60",
+        "ops/ro-stack/dashboard/ro-asset-resolver.js:10"
+      ],
+      "key": "supernovice"
+    },
+    {
+      "id": 24,
+      "const": "JOB_GUNSLINGER",
+      "sexes": [
+        "male",
+        "female"
+      ],
+      "kind": "base",
+      "status": "legacy",
+      "evidence": [
+        "npc/custom/terminal_academy_job_change.txt:68",
+        "ops/ro-stack/dashboard/ro-asset-resolver.js:10"
+      ],
+      "key": "gunslinger"
+    },
+    {
+      "id": 25,
+      "const": "JOB_NINJA",
+      "sexes": [
+        "male",
+        "female"
+      ],
+      "kind": "base",
+      "status": "legacy",
+      "evidence": [
+        "npc/custom/terminal_academy_job_change.txt:72",
+        "ops/ro-stack/dashboard/ro-asset-resolver.js:10"
+      ],
+      "key": "ninja"
+    },
+    {
+      "id": 4046,
+      "const": "JOB_TAEKWON",
+      "sexes": [
+        "male",
+        "female"
+      ],
+      "kind": "base",
+      "status": "legacy",
+      "evidence": [
+        "npc/custom/terminal_academy_job_change.txt:64",
+        "ops/ro-stack/dashboard/ro-asset-resolver.js:10"
+      ],
+      "key": "taekwon"
+    }
+  ]
+}

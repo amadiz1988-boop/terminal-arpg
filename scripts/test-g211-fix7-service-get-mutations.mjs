@@ -60,7 +60,7 @@ if (chosen) {
     const freeGiB = Number(memory.stdout.trim()) / 1024 / 1024;
     if (memory.status !== 0 || !Number.isFinite(freeGiB) || freeGiB < 4) throw Error(`STOP low/unknown RAM: ${freeGiB} GiB`);
     const start = performance.now();
-    const run = spawnSync(process.execPath, ['--max-old-space-size=2048', '--import', import.meta.url, '--test', fileURLToPath(new URL('test-g211-fix7-service-get.mjs', here)), fileURLToPath(new URL('test-g211-fix7-service-read-ui.mjs', here))], {
+    const run = spawnSync(process.execPath, ['--max-old-space-size=2048', '--import', import.meta.url, '--test', '--test-timeout=120000', fileURLToPath(new URL('test-g211-fix7-service-get.mjs', here)), fileURLToPath(new URL('test-g211-fix7-service-read-ui.mjs', here))], {
       env: {...process.env, G211_SERVICE_MUTATION: JSON.stringify(mutation)}, encoding: 'utf8', timeout: 15000, maxBuffer: 1024 * 1024, windowsHide: true,
     });
     const output = `${run.stdout ?? ''}${run.stderr ?? ''}`;

@@ -35,7 +35,7 @@ test('the gacha runtime cannot ship without its record',()=>{
 });
 
 test('all exact record media paths fit delivery, while adjacent assets remain excluded',()=>{
-  assert.equal(record.fileCount,2145);
+  assert.equal(record.fileCount,2938);
   for(const row of record.files)assert.equal(webPath(prefix+row.path),prefix+row.path);
   for(const p of [prefix+'unlisted.mp4',prefix+'gods/films/unlisted.mp4',prefix+'../dashboard/app.js'])
     assert.throws(()=>webPath(p),/UNAUTHORIZED_WEB_PATH|PATH/);
@@ -59,12 +59,12 @@ function predecessor(files){
     releaseData:{sources:{native,assets},database:{schema_after:'4'.repeat(64)}},
     asset_identity:{asset_manifest_sha256:'5'.repeat(64),asset_package_sha256:'6'.repeat(64)},sql:[],config:[]};
 }
-test('WEB_ONLY derives the record plus all 2145 inherited private rows, or rejects an incomplete pin',()=>{
+test('WEB_ONLY derives the record plus all 2938 inherited private rows, or rejects an incomplete pin',()=>{
   const derive=files=>deriveWebRelease({predecessor:predecessor(files),source,
     webRef:'refs/heads/fixture',owner:'G8L171_GACHA_FIXTURE',transaction:'G171_GACHA_CANDIDATE',productVersion:'G171_GACHA_CANDIDATE',
     executor:{sha:'8'.repeat(40),fingerprint:'9'.repeat(64)}});
   const d=derive([...GACHA_PRIVATE_ASSET_ROWS]);
-  assert.equal(d.inventory.length,2148);assert.equal(d.private_assets.required_paths.length,2145);
+  assert.equal(d.inventory.length,2941);assert.equal(d.private_assets.required_paths.length,2938);
   assert.equal(d.changes.length,3);assert.equal(d.changes[0].path,recordPath);
   assert.equal(d.sources.assets.sha,'2'.repeat(40));
   assert.throws(()=>derive(GACHA_PRIVATE_ASSET_ROWS.slice(1)),/GACHA_PRIVATE_ASSET_REQUIRED/);
@@ -82,10 +82,10 @@ function sourceFixture(t){
 test('complete census includes all record paths; deployable inventory requires the pinned private manifest',t=>{
   const {temp,sha}=sourceFixture(t),rows=GACHA_PRIVATE_ASSET_ROWS.map(r=>({...r,relative_path:r.path}));
   const expected=expectedPayload(temp,sha,{assets:rows},{audit:true});
-  assert.equal(expected.paths.length,2148);assert.equal(expected.assets.size,2145);
+  assert.equal(expected.paths.length,2941);assert.equal(expected.assets.size,2938);
   assert.ok(GACHA_PRIVATE_ASSET_ROWS.every(r=>expected.paths.includes(r.path)));
   const missing=expectedPayload(temp,sha,{assets:[]},{audit:true});
-  assert.equal(missing.paths.length,2148);assert.ok(missing.closure.errors.some(e=>e.startsWith('GACHA_PRIVATE_ASSET_REQUIRED:')));
+  assert.equal(missing.paths.length,2941);assert.ok(missing.closure.errors.some(e=>e.startsWith('GACHA_PRIVATE_ASSET_REQUIRED:')));
   assert.throws(()=>expectedPayload(temp,sha,{assets:[]}),/GACHA_PRIVATE_ASSET_REQUIRED/);
 });
 
@@ -100,10 +100,10 @@ function additionFixture(){
   const args={predecessor:p,source,webRef:'refs/heads/fixture',owner:'G8L171_GACHA_FIXTURE',transaction:'G171_GACHA_CANDIDATE',productVersion:'G171_GACHA_CANDIDATE',executor:{sha:'8'.repeat(40),fingerprint:'9'.repeat(64)},privateAddition:pin};
   return {p,args,pin,...packageBytes,d:deriveWebRelease(args)};
 }
-test('WEB_PRIVATE_ADD admits exactly 2145 gacha additions and preserves the complete predecessor',()=>{
+test('WEB_PRIVATE_ADD admits exactly 2938 gacha additions and preserves the complete predecessor',()=>{
   const f=additionFixture(),d=validateReleaseData(f.d),m=validatePrivateAdditionPackage(d,f.manifestBytes,f.packageBytes);
-  assert.equal(d.kind,'WEB_PRIVATE_ADD');assert.equal(privateAdditionProfile(d).rows.length,2145);
-  assert.equal(d.changes.filter(r=>r.path.startsWith(prefix)).length,2145);assert.equal(m.asset_count,2146);
+  assert.equal(d.kind,'WEB_PRIVATE_ADD');assert.equal(privateAdditionProfile(d).rows.length,2938);
+  assert.equal(d.changes.filter(r=>r.path.startsWith(prefix)).length,2938);assert.equal(m.asset_count,2939);
   assert.deepEqual(d.inventory.find(r=>r.path===f.p.files[0].path),f.p.files[0]);
   assert.equal(d.sources.native.sha,f.p.product.native_sha);assert.deepEqual(d.cutover.mutation_scope,['WEB','ASSETS']);
   assert.equal(d.database.policy,'RETAIN');

@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { dashboardAssetUrl, dashboardModuleScriptUrl, readDashboardTestFile } from './lib/dashboard-asset-version-test.mjs';
+import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
 const root = new URL('../ops/ro-stack/dashboard/', import.meta.url);
 const read = f => readDashboardTestFile(new URL(f, root), 'utf8');
 // Import the production modules by file URL so new relative dependencies stay real.
@@ -113,7 +114,7 @@ function mailTabFixture({active = 'hunt', serviceContext = true} = {}) {
     refresh() { assert.fail('Mail must use its own loader, without a full Dashboard refresh'); },
   };
   vm.createContext(context);
-  vm.runInContext(read('command-tracking.js'), context);
+  loadDashboardCore({files: ['command-tracking'], context: context});
   vm.runInContext(tabHandler[0], context);
   vm.runInContext(panelSrc.replace(/^import [^\r\n]*\r?\n/gm, '').replace(/^export /gm, ''), context);
   return {tabs, panels, host, navigations, get loads() { return loads; }, get presence() { return presence; }, get polls() { return polls; },

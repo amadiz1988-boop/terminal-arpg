@@ -6,22 +6,19 @@ export const OWNERS = Object.freeze(['J1', 'J2', 'J3', 'J4', 'W-HUNT', 'W2-F', '
 
 // Native notify keys (37, pinned notify-fields.json). One group: the page does not apply pushed fields through
 // StateApply yet (state-apply.js: "Nothing calls this file yet"); W6-B wires app.js.
+// D67: one extension to 2026-11-27. Field groups do not follow PACKAGE_DUE, so the ratchet allows this move once.
 export const FIELD_GROUPS = Object.freeze([
-  Object.freeze({ scope: 'notify-fields', owner: 'W6-B', status: 'legacy', until: '2026-11-13', legacy: Object.freeze(['app-not-applying-state-apply']) }),
+  Object.freeze({ scope: 'notify-fields', owner: 'W6-B', status: 'legacy', until: '2027-01-31', extendedBy: '11/28 中控 lean', legacy: Object.freeze(['app-not-applying-state-apply']) }),
 ]);
 
 // Reason codes (reason-codes.json): C1 has no missing generated player sentences, C4 agrees in the actual module/VM
-// and admission is pinned. Only C2 still awaits Native's result-site evidence (N-RESULT).
-export const CODE_GROUPS = Object.freeze([
-  Object.freeze({ scope: 'c2-terminal-push', owner: 'N-RESULT', status: 'legacy', until: '2026-11-02', legacy: Object.freeze(['no-command-frame']) }),
-]);
+// and admission is pinned. C2: every Native terminal writer pushes a frame since N-RESULT (evidence: test-g211-tt-result-sites.mjs).
+export const CODE_GROUPS = Object.freeze([]);
 
 // Native generated files not pinned yet. Listed in manifest.json `pending` as well; the two lists must agree.
 // A pending file is a deadline, not a skip: at `until` the ratchet goes red.
-export const PENDING = Object.freeze([
-  // N-RESULT's generated list of result exits (M1 PLAN: gen-cmd-contract.py writes it in the N-RESULT pack, due 11-02, not in TT-N); the film column (`travel` rows need a stage:'travel' exit) is measured against it once pinned.
-  Object.freeze({ file: 'result-sites.json', owner: 'N-RESULT', until: '2026-11-02' }),
-]);
+// result-sites.json is pinned (Native 8c449be7); its film column and C2 evidence are measured by test-g211-tt-result-sites.mjs.
+export const PENDING = Object.freeze([]);
 
 // Native actions the browser can never trigger (server-built); filled when command-actions.json is pinned. Only shrinks.
 export const SERVER_ONLY = Object.freeze([]);
@@ -31,6 +28,7 @@ export const WEB_ONLY_UNCERTAIN = Object.freeze(['MANUAL_TRAVEL_RESULT_UNKNOWN']
 
 // Web admission refusals are not Native-generated result codes. Keep them separate from the pinned Native file.
 export const WEB_ADMISSION_REASONS = Object.freeze({
+  SSE_ADMISSION_BUSY: Object.freeze({ http: 503, outcome: 'REJECTED', text: '目前連線忙碌，請稍後再試' }),
   FARM_START_REQUIRES_STOP: Object.freeze({ http: 409, outcome: 'REJECTED', text: '掛機中，請先停止再換掛機圖' }),
 });
 

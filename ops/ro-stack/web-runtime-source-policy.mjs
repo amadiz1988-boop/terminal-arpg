@@ -23,6 +23,8 @@ export function assertGachaPrivateAssetInventory(paths,read,inventory){
 }
 // Fixed, versioned executor policy. Never loaded from a Production policy file.
 export const WEB_RUNTIME_POLICY_VERSION = 'web-runtime-source-policy-v1';
+const AUCTION_LAUNCHER = 'ops/ro-stack/dashboard-service.ps1';
+const AUCTION_CONFIG = 'ops/ro-stack/stack.config.psd1';
 export const WEB_RUNTIME_SOURCE_CLASSES = Object.freeze({
   DASHBOARD_WEB_SOURCE: Object.freeze({
     paths: Object.freeze([GACHA_ASSET_RECORD_PATH, 'ops/ro-stack/dashboard.mjs', 'docs/ro-asset-index/equipment.json',
@@ -33,11 +35,21 @@ export const WEB_RUNTIME_SOURCE_CLASSES = Object.freeze({
       'ops/ro-stack/dashboard/app-icon/icon-192.png',
       'ops/ro-stack/dashboard/app-icon/icon-512.png']),
     pattern: '^ops/ro-stack/dashboard/.+\\.(js|mjs|json|css|html)$',
+    pinned_docs: Object.freeze({auctionRecord: Object.freeze({reader:AUCTION_LAUNCHER, config:AUCTION_CONFIG})}),
   }),
   // Exact non-imported data read by dashboard.mjs at startup (Native-wait guard, first-job content).
   DASHBOARD_WEB_RUNTIME_ASSET: Object.freeze({
     paths: Object.freeze(['ops/ro-stack/persistent-agent/handler-native-wait-manifest.json',
       'ops/ro-stack/persistent-agent/first-job.json']),
+    // Exact fs-read registrations for Git inventory. KRM retains its existing
+    // predecessor inheritance / ADD-REPLACE boundary; this does not expand it.
+    inventory_paths: Object.freeze([
+      'ops/ro-stack/ro-stack.ps1',
+      'ops/ro-stack/persistent-agent/standard-farm-map-release-registry.json',
+      'ops/ro-stack/persistent-agent/world-map-teleport-source.json',
+      'ops/ro-stack/web-experience/action-registry.json',
+      'ops/ro-stack/world-tree-services/services/merchant.json',
+      'ops/ro-stack/config/voice-limits.json']),
   }),
   DASHBOARD_WEB_RUNTIME_SUPPORT: Object.freeze({
     paths: Object.freeze(['ops/ro-stack/dashboard-db.mjs']),
@@ -57,11 +69,11 @@ export const WEB_RUNTIME_SOURCE_CLASSES = Object.freeze({
 export const WEB_RUNTIME_IMPORT_CLASS = 'DASHBOARD_WEB_IMPORT';
 const IMPORT_MODULES = {
   '': 'account-admission account-is-test-login account-external-identity admin-access-auth admin-agent-control auction-media auction-read-model auction-service auction-web-store ' +
-    'combat-sse command-abandon command-admission command-admission-mark command-gate command-queue-writer command-replay command-request-intent command-result-push command-table route-table cr-supply-config-test dashboard-background dashboard-push-read-model dashboard-query-monitor dashboard-static-files dashboard-write-scheduler ' +
+    'combat-sse command-abandon command-admission command-admission-mark command-gate command-queue-writer command-replay command-request-intent command-result-push command-table route-table cr-supply-config-test dashboard-background dashboard-push-read-model dashboard-query-monitor dashboard-static-files dashboard-write-scheduler database-write-admission ' +
     'discord-account-auth discord-oauth gacha-media gacha-read-model gacha-transaction google-account-auth google-oauth grind-hub-routing guarded-column-alter ' +
     'http-compression http-error-status isolated-runtime item-action-admission job-name-resolver local-admin-player-session oauth-account-auth ops-control-plane pa-live-projection pa-notify-relay password-account-gate pet-feature production-item-drop-files ro-asset-resolver ' +
-    'service-entry-admission session-capability-cache state-load-context state-sse state-sse-helpers state-sse-rollout support-session test-fixture-command voice-message-service web-auth-session web-auth-throttle ' +
-    'web-latency-trace web-observation',
+    'service-entry-admission session-capability-cache static-file-content-cache state-load-context state-sse state-sse-helpers state-sse-rollout support-session test-fixture-command voice-message-service web-auth-session web-auth-throttle ' +
+    'web-latency-trace web-observation web-own-command-admission web-own-command-executor',
   'config/': 'voice-limits',
   'persistent-agent/': 'admin-fixture-navigation await-live-revision canonical-route-capability-filter ' +
     'canonical-route-execution-classification canonical-route-execution-metadata canonical-route-model ' +

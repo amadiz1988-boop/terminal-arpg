@@ -36,9 +36,12 @@
 | test-job-quest-skill-autogrant.mjs | 固定讀 `.local/ro-stack/rathena/db/re/skill_db.yml`（:7），無參數 | 備妥 `.local/ro-stack/rathena`（Native source 副本）後 `node scripts/test-job-quest-skill-autogrant.mjs` | 腳本無 root 參數；不得改測試加參數（D31） |
 | test-kafra-browser.mjs | Playwright（:5） | `PLAYWRIGHT_MODULE=$PW node scripts/test-kafra-browser.mjs` | `KAFRA_BROWSER_ORIGIN` 只接受 `127.0.0.1:8926` 隔離 fixture |
 | test-kafra-film-browser.mjs | Playwright（:10） | `PLAYWRIGHT_MODULE=$PW node scripts/test-kafra-film-browser.mjs` | 合成 storage transport |
+| test-lobby-npc-registry-browser.mjs | Playwright（:13）、`sharp`、Playwright 內建 ffmpeg；七大罪私有素材不在 Git，改用合成片 | `PLAYWRIGHT_MODULE=$PW LOBBY_OUT=$OUT node scripts/test-lobby-npc-registry-browser.mjs` | 約 20 秒；輸出手機直式 idle／shock 截圖（標出焦點） |
+| test-lobby-stage-browser.mjs | Playwright（:6 lib）、`sharp`、Playwright 內建 ffmpeg；七大罪私有素材不在 Git，改用合成片（scripts/lib/lobby-film-fixture.mjs） | `PLAYWRIGHT_MODULE=$PW LOBBY_OUT=$OUT node scripts/test-lobby-stage-browser.mjs` | 約 1 分鐘；真登入＋fixture；輸出三種尺寸 idle／震撼段／眼睛關閉截圖到 `$OUT/shots`（LOBBY_SHOTS 可改）。固定／輪替／壞值／分頁離開／眼睛／震撼段退後／manifest 壞掉 |
+| test-lobby-stage-mutations.mjs | 同上 | `PLAYWRIGHT_MODULE=$PW LOBBY_OUT=$OUT node --test scripts/test-lobby-stage-mutations.mjs` | 13 個記憶體變異（請求攔截，不寫產品目錄）各跑一次手機尺寸，約 6 分鐘 |
 | test-krm-frozen-browser.mjs | Playwright（:8）＋凍結 reference（:10-15） | `PLAYWRIGHT_MODULE=$PW KRM_FROZEN_REFERENCE_ROOT=<凍結參考根> node scripts/test-krm-frozen-browser.mjs` | reference 內 `town-service-ui.js` 有固定 SHA256 |
 | test-krm-release-browser.mjs | Playwright（:11） | `PLAYWRIGHT_MODULE=$PW node scripts/test-krm-release-browser.mjs` | 隔離埠 18930-18933 |
-| test-map-bgm.mjs | `public/ro/client/bgm/*.mp3` 私有、`.gitignore:53`（:72-78） | 只驗映射：`node scripts/test-map-bgm.mjs --playlist-only`；完整：`RO_CLIENT_DIR=<授權客戶端> RO_MP3NAMETABLE=<mp3nametable> node scripts/test-map-bgm.mjs` | 完整模式需私有客戶端 |
+| test-map-bgm.mjs | `public/ro/client/bgm/*.mp3` 私有、`.gitignore:53`（:72-78） | 映射（讀 `map-bgm.generated.js`，Q4 起沒有 `--playlist-only`）與素材：`RO_CLIENT_DIR=<授權客戶端> RO_MP3NAMETABLE=<mp3nametable> node scripts/test-map-bgm.mjs` | 完整模式需私有客戶端 |
 | test-merchant-category-browser.mjs | ESM `import()` 找不到 playwright（:9） | `PLAYWRIGHT_MODULE=$PW/index.mjs MERCHANT_BROWSER_EVIDENCE=$OUT node scripts/test-merchant-category-browser.mjs` | 未給 evidence 會寫 repo `.local/`；選填 `CHROME_PATH` |
 | test-openkore-mature-capability-census.mjs | `.local/ro-stack/openkore` checkout 不存在（:7-8） | 備妥 pinned `51de1ddf…` OpenKore checkout 後 `node scripts/test-openkore-mature-capability-census.mjs` | 選填 `--closure` |
 | test-original-minimap.mjs | minimap PNG 私有、`.gitignore:45`（:22） | 素材落地 `public/ro/client/minimaps` 後 `node scripts/test-original-minimap.mjs` | 期望 158 張與 manifest 一致 |

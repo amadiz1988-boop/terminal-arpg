@@ -1,6 +1,7 @@
 // G8L-94 regression mutations. Same Vite/VM in-memory form as odin-eye-mutants.mjs; no product writes.
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { HANG_CEILING_MS } from './lib/hang-ceiling.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const odin = '/ops/ro-stack/dashboard/odin-eye.js';
@@ -14,13 +15,13 @@ export const mutants = [
   { name: 'opening never prepares hero', file: odin, test: 'retries a failure only on the next opening', edits: [['Promise.resolve(safe(options.prepareHero)).then(() => { st.heroAt = -1e9; }).catch(() => {});', 'Promise.resolve().catch(() => {});']] },
   { name: 'pause leaves post distortion', file: odin, test: 'cleans opening post effects', edits: [['postEnd(); restoreTaken();\n      st.flyers.length', 'restoreTaken();\n      st.flyers.length']] },
   { name: 'document hides without cleanup', file: odin, test: 'cleans opening post effects on document', edits: [["doc.addEventListener?.('visibilitychange', onVisibility);", "doc.addEventListener?.('visibilitychange', () => {});"]] },
-  { name: 'resize hides without cleanup', file: odin, test: 'cleans opening post effects on resize', edits: [['st.resize = new root.ResizeObserver(() => {\n            if (!visible()) { pause(); return; }', 'st.resize = new root.ResizeObserver(() => {\n            if (!visible()) return;']] },
+  { name: 'resize hides without cleanup', file: odin, test: 'cleans opening post effects on resize', edits: [['st.resize = new root.ResizeObserver(() => {\n            if (!laidOut()) { pause(); return; }', 'st.resize = new root.ResizeObserver(() => {\n            if (!laidOut()) return;']] },
   { name: 'frame hides without cleanup', file: odin, test: 'cleans opening post effects on frame', edits: [['if (!visible()) { pause(); return; } // 分頁／文件隱藏', 'if (!visible()) return; // 分頁／文件隱藏']] },
   { name: 'taken retains removed rows', file: odin, test: 'releases captured DOM spans', edits: [
-    ['function captureText(t) {\n      st.taken = st.taken.filter((span) => log.contains(span));', 'function captureText(t) {'],
+    ['      st.taken.length = kept;\n      grab(t);', '      grab(t);'],
     ['function onRows(records) {\n      st.taken = st.taken.filter((span) => log.contains(span));', 'function onRows(records) {'],
   ] },
-  { name: 'hidden kills still produce effects', file: odin, test: 'does not accumulate kills while LOG is hidden', edits: [['if (!visible() || !st.opened) return;', 'if (!st.opened) return;']] },
+  { name: 'hidden kills still produce effects', file: odin, test: 'does not accumulate kills while LOG is hidden', edits: [['if (!laidOut()) { pause(); return; } // Rare', '// Rare']] },
   ...[
     ['arbitrary rectangle substitute', 'ctx.fillRect(-4, -9, 8, 18);'],
     ['image substitute', 'ctx.drawImage(st.under, 0, 0, 8, 18);'],
@@ -35,7 +36,7 @@ export const mutants = [
 
 function run(mutant) {
   const result = spawnSync(process.execPath, ['--max-old-space-size=2048', 'node_modules/vitest/vitest.mjs', 'run', '--config', 'scripts/odin-eye-fix-mutant.vitest.config.mjs', ...(mutant ? ['-t', mutant.test] : [])], {
-    cwd: root, encoding: 'utf8', timeout: 60000, maxBuffer: 4 * 1024 * 1024,
+    cwd: root, encoding: 'utf8', timeout: HANG_CEILING_MS, maxBuffer: 4 * 1024 * 1024,
     env: { ...process.env, NODE_OPTIONS: '--max-old-space-size=2048', ODIN_EYE_FIX_MUTANT: JSON.stringify(mutant) },
   });
   const out = result.stdout + result.stderr;

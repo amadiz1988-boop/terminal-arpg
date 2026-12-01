@@ -168,7 +168,10 @@ await assert.rejects(interrupted.run(), /farm_intent_cancelled/); assert.equal(i
 const availabilityBody = slice('async function playerWorldMapAvailability(', 'const webExperienceRegistry');
 for (const [saved, valid] of [['prontera\t150\t33', false], ['g8l_hub\t19\t16', true], ['g8l_hub\t1\t1', false]]) {
   const get = runInNewContext(availabilityBody + '\nplayerWorldMapAvailability', {
-    sql: async () => '10\t100\t0\t' + saved, readPersistentAgentLiveStatusView: async () => null,
+    // G8L-211 雙來源：等級／Zeny／儲存據點改讀 Native 推送，SQL 只剩冷卻。
+    sql: async () => '0', readPersistentAgentLiveStatusView: async () => null,
+    pushReadModel: { snapshot: () => ({ baseLevel: 10, zeny: 100 }),
+      savePoint: () => { const [map, x, y] = saved.split('\t'); return { map, x: Number(x), y: Number(y) }; } },
     worldMapTownFlagMaps: new Set(['prontera']), playerWorldMapProjection: { farmRows: new Map(),
       townRows: new Map([['prontera', { map: 'prontera', kind: 'town' }], ['g8l_hub', { map: 'g8l_hub', kind: 'town' }]]) },
   });

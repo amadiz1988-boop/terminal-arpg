@@ -4,6 +4,7 @@
 // real sources in memory only (a repo file is never touched).
 import vm from 'node:vm';
 import { readRepo, between } from './dashboard-slice.mjs';
+import {loadDashboardCore} from '../load-dashboard-core.mjs';
 
 export const STATE_DELTA_FILE = 'ops/ro-stack/dashboard/state-delta.js';
 export const STATE_APPLY_FILE = 'ops/ro-stack/dashboard/state-apply.js';
@@ -41,15 +42,20 @@ export function createRealPage({ mutateDelta = s => s, mutateApply = s => s, tex
     clearTimeout: id => { timers.delete(id); },
     fetch: (url, init = {}) => { fetchLog.push({ url: String(url), method: String(init.method ?? 'GET').toUpperCase() }); return Promise.resolve({ ok: true, json: async () => ({}) }); },
   });
+  vm.runInContext(readRepo('ops/ro-stack/dashboard/skill-family.js'), ctx);
   vm.runInContext(mutateDelta(readRepo(STATE_DELTA_FILE)), ctx);
-  vm.runInContext(readRepo('ops/ro-stack/dashboard/state-delta-view.js'), ctx);
+  loadDashboardCore({files: ['state-delta-view'], autoRequires: false, context: ctx});
   vm.runInContext(mutateApply(readRepo(STATE_APPLY_FILE)), ctx);
   const app = readRepo(APP_FILE);
   vm.runInContext(`const mapNames = {};\n${between(app, 'const characterBaseStatKeys', 'function characterCommandMeta(')}\nglobalThis.mergeDashboardState = mergeDashboardState;`, ctx);
   const { StateDelta, StateApply } = ctx;
   const bus = StateDelta.createCommandBus({ setTimer: ctx.setTimeout, clearTimer: ctx.clearTimeout, now: () => now });
-  let state = ctx.mergeDashboardState(null, startBody(), 'state');
-  state = ctx.mergeDashboardState(state, StateDelta.project(startFull(), CID, state, true, 'e1'), 'delta');
+  let state = ctx.mergeDashboardState(null, startBody(), 'state'), frameSeq = 1, applied;
+  const client = StateDelta.createDeltaClient({getState: () => state, reconnect() {}, fullState() {}, apply(incoming) {
+    applied = incoming; state = ctx.mergeDashboardState(state, incoming, 'delta');
+    StateDelta.removePaths(state, incoming.removed);
+  }});
+  client.handle('full', {cid: CID, epoch: 'e1', seq: frameSeq, f: startFull()});
   const counts = new Map();
   return {
     ctx, StateDelta, StateApply, fetchLog, bus,
@@ -68,13 +74,12 @@ export function createRealPage({ mutateDelta = s => s, mutateApply = s => s, tex
     notificationsFor: id => counts.get(id) ?? 0,
     outcome: command => bus.outcome(command),
     // One Native delta through the real project -> mergeDashboardState -> dirtyCells; the model moves forward.
-    applyDelta(f, { target = {}, command = null } = {}) {
-      const incoming = StateDelta.project(f, CID, state, false);
-      const next = ctx.mergeDashboardState(state, incoming, 'delta');
-      if (Array.isArray(incoming.removed)) StateDelta.removePaths(next, incoming.removed);
-      let dirty = StateApply.dirtyCells(incoming, state, next, {});
+    applyDelta(f, { target = {}, command = null, event = null } = {}) {
+      const before = state; applied = null;
+      client.handle(event?.type ?? 'delta', event ?? {cid: CID, epoch: 'e1', seq: ++frameSeq, f});
+      const incoming = applied ?? {partial: true};
+      let dirty = StateApply.dirtyCells(incoming, before, state, {});
       if (command) dirty = dirty === StateApply.ALL ? dirty : new Set([...dirty, ...StateApply.commandCells(command, target)]);
-      state = next;
       if (dirty !== StateApply.ALL && extraDirty.length) dirty = new Set([...dirty, ...extraDirty]);
       return { dirty, incoming };
     },

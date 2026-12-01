@@ -1,8 +1,9 @@
 // Global audio preferences shared by service music and game sound effects (no DOM dependencies).
 // window.roAudio is provided by app.js; isolated previews fall back to the same localStorage key.
 const KEY = 'ro-audio', EVENT = 'ro-audio-change';
-const DEFAULTS = Object.freeze({musicEnabled: true, soundEnabled: true, muted: false, musicVolume: 40, soundVolume: 70, masterVolume: 100});
-// Preserve the existing service music gain and sound calibration.
+// Volumes default to RBL Preferences/Audio.js:21 (BGM 0.5) and :26 (Sound 0.5); a stored preference keeps its own values.
+const DEFAULTS = Object.freeze({musicEnabled: true, soundEnabled: true, muted: false, musicVolume: 50, soundVolume: 50, masterVolume: 100});
+// Service-entry scaling: MUSIC_GAIN and SOUND_REFERENCE are unchanged tuning constants; with the Q4 default of 50 (was 70) a new player's service music and element sounds are both 0.71x of what they were (musicVolume/100*MUSIC_GAIN, soundVolume/SOUND_REFERENCE). Legacy has no service entry; this is outside Q4.
 const MUSIC_GAIN = 0.7, SOUND_REFERENCE = 35;
 
 export function audioPrefs() {

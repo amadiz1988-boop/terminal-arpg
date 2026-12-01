@@ -122,7 +122,7 @@ for (const token of [
   'eden_exit_step();',
   "return ['pay_dun00', 73, 78] if $level >= 26",
   'is_eden_eligible_job',
-  '21, 23, 24, 25, 4046',
+  '23, 24, 25, 4046',
 ])
   assert.ok(plugin.includes(token), `OpenKore Eden bridge missing: ${token}`);
 assert.doesNotMatch(

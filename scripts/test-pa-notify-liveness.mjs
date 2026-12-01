@@ -2,13 +2,12 @@ import {nativeTestRelay} from './g211-notify-fixtures.mjs';
 // G8L-211 review2 fixes: PING/PONG + 15 s downlink watchdog, `gone`, limit-before-takeover, client cid guard.
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
-import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import vm from 'node:vm';
 import { PaNotifyRelay, TcpHubTransport } from '../ops/ro-stack/pa-notify-relay.mjs';
 import { createLiveProjection } from '../ops/ro-stack/pa-live-projection.mjs';
 import { StateSseBroker } from '../ops/ro-stack/state-sse.mjs';
 import { FakeTransport, full, delta } from './g211-notify-fixtures.mjs';
+import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
 
 function liveHarness() {
   const sockets = [];
@@ -125,14 +124,14 @@ const fakeResponse = () => {
 
 test('a 429 does not take the character from the old window; a replacing window is not counted against the limit', () => {
   const broker = new StateSseBroker({
-    relay: nativeTestRelay(), heartbeatMs: 60_000, changeCheckMs: 60_000, refreshMs: 60_000, maximumViewersPerAccount: 1,
+    relay: nativeTestRelay(), heartbeatMs: 60_000, changeCheckMs: 60_000, refreshMs: 60_000, maximumViewers: 1,
     loadState: async () => ({ status: 200, body: {} }),
   });
   broker.applySettings({delta: true});
   const first = fakeResponse();
   assert.equal(broker.subscribe({ response: first, accountId: 1, characterId: 7, optIn: true, token: 'tok-1-aaaaaa' }), true);
   const other = fakeResponse();
-  assert.equal(broker.subscribe({ response: other, accountId: 1, characterId: 8, optIn: true, token: 'tok-2-aaaaaa' }), false);
+  assert.equal(broker.subscribe({ response: other, accountId: 2, characterId: 8, optIn: true, token: 'tok-2-aaaaaa' }), false);
   assert.equal(other.status, 429);
   assert.equal(first.writableEnded, undefined, 'old window untouched by the rejected request');
   assert.equal(broker.metrics.taken, 0);
@@ -177,7 +176,7 @@ test('heartbeat carries no seq while a full is pending for the viewer', async ()
 test('client ignores a delta whose cid differs from the stored one', () => {
   const context = { setTimeout, clearTimeout };
   context.globalThis = context;
-  vm.runInNewContext(readFileSync(new URL('../ops/ro-stack/dashboard/state-delta.js', import.meta.url), 'utf8'), context);
+  loadDashboardCore({files: ['state-delta'], autoRequires: false, context: context});
   const client = context.StateDelta.createDeltaClient({ getState: () => null, apply() {}, fullState() {}, reconnect() {}, flashSupply() {} });
   client.handle('full', { v: 1, t: 'full', cid: 7, epoch: 'e1', seq: 1, f: { phase: 'AUTO_FARM' } });
   assert.equal(client.handle('delta', { v: 1, t: 'delta', cid: 8, epoch: 'e1', seq: 2, f: { zeny: 1 } }), 'ignored');

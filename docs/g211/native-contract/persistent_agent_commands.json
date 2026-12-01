@@ -33,6 +33,16 @@
     "disjoint": true
   },
   "commands": [
+    {
+      "action": "odin_eye",
+      "category": "sight",
+      "dispatcher": "process_odin_eye",
+      "enqueueAdmitted": true,
+      "strictUnknownFields": true,
+      "payload": { "required": { "on": "boolean", "viewerToken": "string" }, "optional": {} },
+      "ownerPrecondition": "control_owner=SERVER_AGENT, ownership_state=SERVER_AGENT, agent_enabled=1; viewerToken is the current owner hub token",
+      "statePrecondition": "resident sd!=nullptr fd=0, not releasing; dead allowed; per-character 2/s admission; domain key admission leaves revision and active intent untouched; CONFIRMED result_json {eye:{on},values:{eye:{on}}} commits before changing eye or queuing sight base/end"
+    },
     {"action": "service_gacha_draw", "category": "service", "dispatcher": "process_gacha", "enqueueAdmitted": true, "strictUnknownFields": true, "payload": {"required": {"inventoryGeneration": "unsigned_integer", "machineId": "string", "drawCount": "integer", "poolVersion": "string"}, "optional": {}}, "statePrecondition": "Native resident SERVER_AGENT, actual g8l_hub and fresh live status; disabled until G8L-125 policy decisions"},
     {"action": "service_gacha_redeem", "category": "service", "dispatcher": "process_gacha", "enqueueAdmitted": true, "strictUnknownFields": true, "payload": {"required": {"inventoryGeneration": "unsigned_integer"}, "optional": {"source": "string", "itemId": "unsigned_integer", "amount": "integer", "inventoryIndex": "integer", "storageIndex": "integer", "storageGeneration": "unsigned_integer", "itemIdentity": "object"}}, "statePrecondition": "Native resident SERVER_AGENT, actual g8l_hub and fresh live status; single inventory/storage card source per docs/contracts/g8l125-gacha-native-storage-payout.md; disabled until G8L-125 policy decisions"},
     {
@@ -89,6 +99,38 @@
       },
       "ownerPrecondition": "active Admin session, control_owner=SERVER_AGENT, no competing session",
       "statePrecondition": "QUARANTINED, character offline, current revision, no ACCEPTED command"
+    },
+    {
+      "action": "admin_character_unload",
+      "category": "admin_lifecycle",
+      "dispatcher": "process_admin_character_lifecycle",
+      "enqueueAdmitted": true,
+      "strictUnknownFields": true,
+      "payload": {
+        "required": {
+          "adminSessionId": "string",
+          "accountId": "unsigned_integer"
+        },
+        "optional": {}
+      },
+      "ownerPrecondition": "active Admin session, accountId matches the character, control_owner=SERVER_AGENT, ownership_state=SERVER_AGENT, agent_enabled=1",
+      "statePrecondition": "runtime resident, fd=0, not releasing, current revision, no ACCEPTED command; the hunt intent stays in the row"
+    },
+    {
+      "action": "admin_character_reload",
+      "category": "admin_lifecycle",
+      "dispatcher": "process_admin_character_lifecycle",
+      "enqueueAdmitted": true,
+      "strictUnknownFields": true,
+      "payload": {
+        "required": {
+          "adminSessionId": "string",
+          "accountId": "unsigned_integer"
+        },
+        "optional": {}
+      },
+      "ownerPrecondition": "active Admin session, accountId matches the character, control_owner=SERVER_AGENT, ownership_state=SERVER_AGENT, agent_enabled=0",
+      "statePrecondition": "no runtime, character offline, no game client, current revision, no ACCEPTED command; loads and restores the row's hunt intent"
     },
     {
       "action": "start_farm",
@@ -890,113 +932,6 @@
         "optional": {}
       },
       "statePrecondition": "authenticated owner, resident fd=0, PERSISTENT_IDLE, on g8l_hub, no unsettled auction intent, own UNCLAIMED attachments at the given versions, all attachments fit at once (slots, weight, stack, Zeny)"
-    },
-    {
-      "action": "service_save_point",
-      "category": "service",
-      "dispatcher": "process_service",
-      "enqueueAdmitted": true,
-      "strictUnknownFields": false,
-      "payload": {
-        "required": {
-          "npcName": "string",
-          "targetMap": "string",
-          "destinationMap": "string",
-          "destinationX": "integer",
-          "destinationY": "integer"
-        },
-        "optional": {}
-      },
-      "statePrecondition": "runtime resident, fd=0, service not active, agent_mode=PERSISTENT_IDLE"
-    },
-    {
-      "action": "service_transport",
-      "category": "service",
-      "dispatcher": "process_service",
-      "enqueueAdmitted": true,
-      "strictUnknownFields": false,
-      "payload": {
-        "required": {
-          "npcName": "string",
-          "targetMap": "string",
-          "destinationMap": "string",
-          "destinationX": "integer",
-          "destinationY": "integer"
-        },
-        "optional": {}
-      },
-      "statePrecondition": "runtime resident, fd=0, service not active, agent_mode=PERSISTENT_IDLE"
-    },
-    {
-      "action": "service_status_reset",
-      "category": "service",
-      "dispatcher": "process_service_status_reset",
-      "enqueueAdmitted": true,
-      "strictUnknownFields": true,
-      "payload": {
-        "required": {},
-        "optional": {}
-      },
-      "ownerPrecondition": "control_owner=SERVER_AGENT, ownership_state=SERVER_AGENT, agent_enabled=1",
-      "statePrecondition": "runtime resident, fd=0, npc not active, agent_mode=PERSISTENT_IDLE; the configured native Reset Girl script applies free, independent character cooldowns and native reset primitives"
-    },
-    {
-      "action": "start_quest",
-      "category": "quest",
-      "dispatcher": "process_start_quest",
-      "enqueueAdmitted": true,
-      "strictUnknownFields": false,
-      "payload": {
-        "required": {
-          "taskId": "unsigned_integer",
-          "questId": "integer",
-          "npcName": "string",
-          "npcMap": "string",
-          "objectiveMap": "string",
-          "mobId": "integer",
-          "targetCount": "integer",
-          "rewardItemId": "unsigned_integer",
-          "rewardItemCount": "integer"
-        },
-        "optional": {
-          "requiredQuestId": "integer",
-          "objectiveX": "integer",
-          "objectiveY": "integer",
-          "collectItemId": "unsigned_integer",
-          "collectCount": "integer"
-        }
-      },
-      "statePrecondition": "runtime resident, fd=0, agent_mode=PERSISTENT_IDLE"
-    },
-    {
-      "action": "start_quest_sequence",
-      "category": "quest",
-      "dispatcher": "process_start_quest_sequence",
-      "enqueueAdmitted": true,
-      "strictUnknownFields": false,
-      "payload": {
-        "required": {
-          "taskId": "unsigned_integer",
-          "sequenceId": "string",
-          "steps": {
-            "type": "array",
-            "minItems": 1,
-            "maxItems": 128,
-            "items": {
-              "required": {
-                "type": "string"
-              },
-              "optional": {
-                "npcName": "string",
-                "map": "string",
-                "expectedDialogState": "string"
-              }
-            }
-          }
-        },
-        "optional": {}
-      },
-      "statePrecondition": "runtime resident, fd=0, agent_mode=PERSISTENT_IDLE"
     },
     {
       "action": "run_server_command",

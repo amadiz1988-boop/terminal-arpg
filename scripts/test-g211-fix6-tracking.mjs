@@ -2,17 +2,17 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {readFileSync} from 'node:fs';
-import {runInNewContext} from 'node:vm';
 import {waitPastDeadline, waitJoinPastDeadline} from '../ops/ro-stack/dashboard/command-wait.mjs';
 import {createAuctionClient} from '../ops/ro-stack/dashboard/auction-client.mjs';
 import {createMailPanel} from '../ops/ro-stack/dashboard/mail-panel.mjs';
 import {ServiceEntrySession} from '../ops/ro-stack/dashboard/service-entry-session.mjs';
+import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
 const read = n => readFileSync(new URL('../ops/ro-stack/dashboard/' + n, import.meta.url), 'utf8');
 const flush = async () => { for (let n=0;n<8;n++) await new Promise(setImmediate); };
 function harness() {
   const timers = new Map(); let serial=0;
   const ctx = {AbortController, console, setTimeout, clearTimeout}; ctx.globalThis=ctx;
-  runInNewContext(read('state-delta.js'),ctx);
+  loadDashboardCore({files: ['state-delta'], autoRequires: false, context: ctx});
   const bus=ctx.StateDelta.createCommandBus({setTimer:(fn,ms)=>{const id=++serial;timers.set(id,{fn,ms});return id;},clearTimer:id=>timers.delete(id)});
   const fire=ms=>{for(const [id,t] of [...timers]) if(t.ms===ms){timers.delete(id);t.fn();}};
   return {bus,timers,fire};
@@ -187,6 +187,34 @@ for (const terminalBeforeRead of [false,true]) test(`mail: same-character refres
    assert.notEqual(host.querySelector('.mail-status').textContent,'正在讀取信件…');assert.equal(client.pending,null);
  }finally{delete globalThis.document;}
 });
+test('mail: same-character refresh retains the original successful claim feedback',async()=>{
+ const h=harness();globalThis.StateDelta={commands:h.bus};globalThis.document={createElement:()=>new MailElement()};
+ const host=new MailElement(),calls=[];let snapshot=mailSnapshot(),resolvePost;
+ const client=createAuctionClient({storage:storage(),uuid:()=>id,fetcher:async(url,opts)=>{
+   calls.push([url,opts?.method??'GET']);
+   if(opts?.method==='POST')return new Promise(resolve=>{resolvePost=resolve;});
+   return response(url.includes('/ownership/commands/')?{command:{...row('QUEUED'),action:'service_mail_claim'}}:snapshot);
+ }});
+ try{
+   const panel=createMailPanel({host,client});await panel.load();host.querySelector('.mail-row').onclick();
+   host.querySelector('.mail-reader').querySelector('.primary').onclick();await flush();
+   snapshot={...mailSnapshot(),revision:11,inventoryGeneration:1,zeny:100,
+     attachments:[{...mailSnapshot().attachments[0],state:'CLAIMED'}]};
+   await panel.load();await flush();
+   const command={...row('CONFIRMED'),action:'service_mail_claim',resultingRevision:11,receipt:{
+     commandId:id,accountId:8,charId:7,action:'service_mail_claim',operation:'MAIL_CLAIM',
+     outcome:'CONFIRMED',status:'CONFIRMED',resultingRevision:11,inventoryGenerationBefore:0,inventoryGenerationAfter:1,
+     ops:[{intentId:id,kind:'MAIL_CLAIM',outcome:'CONFIRMED',params:{},itemId:0,
+       itemAmountBefore:0,itemAmountAfter:0,zenyBefore:0,zenyAfter:100,resultId:9}],
+   }};
+   h.bus.deliver({command});await flush();resolvePost(response({command}));await flush();
+   assert.equal(client.pending,null,'the original successful command must settle');
+   assert.equal(host.querySelector('.mail-status').textContent,'附件已領取','JD2_REFRESH_CLAIM_FEEDBACK: refresh cannot invalidate the original claim action');
+   assert.equal(calls.filter(([,method])=>method==='POST').length,1);
+   assert.equal(calls.filter(([url])=>url.includes('/ownership/commands/')).length,1,'only the explicit refresh reads the existing command');
+   assert.equal(calls.filter(([url])=>url.includes('/snapshot?')).length,2,'terminal push does not trigger another snapshot read');
+ }finally{client.detach();delete globalThis.document;}
+});
 test('mail: recovered auction command reports a neutral completion, not a claimed attachment',async()=>{
  const h=harness();globalThis.StateDelta={commands:h.bus};globalThis.document={createElement:()=>new MailElement()};
  const saved=storage(),host=new MailElement();
@@ -234,13 +262,13 @@ for(const leave of [false,true]) test(`mail recovery keeps one original observer
  try{
    const panel=createMailPanel({host,client});await panel.load();await flush();
    assert.deepEqual(Array.from(h.bus.pending()),[id]);await panel.load();await flush();
-   assert.equal(calls.filter(url=>url.includes('/ownership/commands/')).length,1,'refresh cannot replace an existing observer or reread the command');
+   assert.equal(calls.filter(url=>url.includes('/ownership/commands/')).length,2,'each explicit refresh reads the original command once without replacing its observer');
    h.bus.deliver({command:{...row('REJECTED','AUCTION_NOT_FOUND'),action:'service_mail_claim',charId:9}});await flush();
    assert.equal(client.pending.commandId,id,'another character cannot close the original ID');
    if(leave){globalThis.CommandTracking.cancelAll();await flush();assert.equal(client.pending.commandId,id);assert.equal(h.bus.pending().length,0);}
    else{h.bus.deliver({command:{...row('REJECTED','AUCTION_NOT_FOUND'),action:'service_mail_claim'}});await flush();assert.equal(client.pending,null);assert.equal(h.bus.pending().length,0);assert.notEqual(host.querySelector('.mail-status').textContent,'');}
    assert.equal(saved.getItem('auction-command:99:7'),intent);assert.equal(saved.getItem('auction-command:8:9'),intent);
-   assert.equal(calls.filter(url=>url.includes('/ownership/commands/')).length,1,'late terminal or departure triggers no reread');
+   assert.equal(calls.filter(url=>url.includes('/ownership/commands/')).length,2,'late terminal or departure adds no read after the two explicit refreshes');
  }finally{client.detach();delete globalThis.document;}
 });
 
@@ -253,4 +281,38 @@ test('RV67 mail reopening must recover the persisted original command',async()=>
  console.log('RV67 mail',JSON.stringify({calls,pending:client.pending,watched:h.bus.pending()}));
  assert.equal(client.pending,null,'opening/manual refresh must recover and close the original terminal ID');
  }finally{client.detach();delete globalThis.document;}
+});
+
+// r6: a request of an ended scope must not publish into the screen that replaced it. Every layer is redundant on
+// the cancelAll path, so each case ends the scope without aborting the transport (writer swap / identity change)
+// and lets the late response arrive: one case per guard, so removing any one guard turns exactly its case red.
+test('auction client: an error from a request whose writer ended publishes nothing and settles null',async()=>{
+ const h=harness();globalThis.StateDelta={commands:h.bus};const updates=[];let resolvePost;
+ const writer=token=>({token:()=>token,isCurrent:()=>true});
+ globalThis.stateWriter=writer('character-7');
+ const client=createAuctionClient({storage:storage(),uuid:()=>id,update:v=>updates.push(v),fetcher:async(url,opts)=>opts?.method==='POST'?new Promise(resolve=>{resolvePost=resolve;}):response(mailSnapshot())});
+ try{
+   await client.refresh();const sent=client.command('auction_order_cancel',{orderId:5});await flush();
+   globalThis.stateWriter=writer('character-8');
+   resolvePost({ok:false,status:500,json:async()=>({code:'INTERNAL'})});
+   assert.equal(await sent,null,'the ended scope settles null instead of an UNCERTAIN result');
+   assert.ok(!updates.some(v=>v.state==='UNCERTAIN'),'the old scope cannot publish its transport error');
+ }finally{delete globalThis.stateWriter;delete globalThis.document;}
+});
+for(const outcome of ['failure','success']) test(`mail: a text send of the previous character that ends in ${outcome} cannot touch the new character screen`,async()=>{
+ const h=harness();globalThis.StateDelta={commands:h.bus};globalThis.document={createElement:()=>new MailElement()};
+ const host=new MailElement();let snapshot=mailSnapshot(),resolvePost;
+ const client=createAuctionClient({storage:storage(),uuid:()=>id,fetcher:async(url,opts)=>opts?.method==='POST'?new Promise(resolve=>{resolvePost=resolve;}):response(snapshot)});
+ try{
+   const panel=createMailPanel({host,client});await panel.load();
+   host.querySelector('.mail-toolbar').querySelector('.primary').onclick();
+   host.querySelector('.mail-compose').onsubmit({preventDefault(){}});await flush();
+   snapshot=mailSnapshot(8);await panel.load();await flush();
+   // A new draft stays open after a failure; after a success the new character sits on its list, where a stray done() would show.
+   let draft=null;if(outcome==='failure'){host.querySelector('.mail-toolbar').querySelector('.primary').onclick();draft=host.querySelector('.mail-compose');draft.children[1].children[1].value='unsent-new-character-draft';}
+   resolvePost(outcome==='failure'?{ok:false,status:500,json:async()=>({code:'INTERNAL'})}:response({confirmed:true,requestId:id}));await flush();
+   assert.equal(host.querySelector('.mail-status').textContent,'','the previous character send cannot publish feedback');
+   if(draft){assert.equal(host.querySelector('.mail-compose'),draft,'the previous character send cannot rerender the new draft');assert.equal(draft.children[1].children[1].value,'unsent-new-character-draft');}
+   else assert.ok(host.querySelector('.mail-list'),'the new character list stays in place');
+ }finally{delete globalThis.document;}
 });

@@ -6,18 +6,18 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { runInNewContext } from 'node:vm';
 import * as commandWait from '../ops/ro-stack/dashboard/command-wait.mjs';
 import * as outcomeModule from '../ops/ro-stack/dashboard/command-outcome.mjs';
 import { KafraController } from '../ops/ro-stack/dashboard/kafra-ui.mjs';
 import { kafraCommandPayload } from '../ops/ro-stack/dashboard/kafra-contract.mjs';
 import { snapshot, commandId as kafraId, syntheticTransfer } from './kafra-test-data.mjs';
+import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
 
 const dash = new URL('../ops/ro-stack/dashboard/', import.meta.url);
 const read = (name) => readFileSync(new URL(name, dash), 'utf8');
 const ctx = { setTimeout, clearTimeout, AbortController };
 ctx.globalThis = ctx;
-for (const file of ['state-delta.js', 'state-delta-view.js', 'command-tracking.js', 'state-delta-commands.js']) runInNewContext(read(file), ctx);
+loadDashboardCore({files: ['state-delta', 'state-delta-view', 'command-tracking', 'state-delta-commands'], autoRequires: false, context: ctx});
 const D = ctx.StateDelta;
 const app = read('app.js');
 const CHECKING = '結果確認中';
@@ -32,71 +32,10 @@ function fakeTimers() {
     fire() { const all = [...timers]; timers.clear(); for (const [, { fn }] of all) fn(); return all.length; } };
 }
 const fakeBus = () => { const t = fakeTimers(); return { t, bus: D.createCommandBus({ setTimer: t.setTimer, clearTimer: t.clearTimer }) }; };
-// 道具狀態推送的等待：第一次帶期限（7 秒），期限到回 null；之後再等時不帶期限（只靠推送）。
-function pushedWait() {
-  const calls = []; let release = null;
-  const pushed = (signal, limitMs) => new Promise((resolve) => {
-    calls.push(limitMs); release = resolve;
-    signal?.addEventListener('abort', () => resolve(null), { once: true });
-  });
-  return { calls, pushed, deadline: () => release(null), hit: (value) => release(value) };
-}
 
 test('A0：「結果確認中」文字兩份一致（state-delta.js 與 command-outcome.mjs），不含英文代碼', () => {
   assert.equal(D.COMMAND_OUTCOME_TEXT.CHECKING, CHECKING);
   assert.equal(outcomeModule.COMMAND_OUTCOME_TEXT.CHECKING, CHECKING);
-});
-
-test('A1 道具：7 秒期限到、沒有結果 → 不結束等待、不判被拒，回報「確認中」；之後收到 CONFIRMED 才結束（confirmed）', async () => {
-  const { bus } = fakeBus(); const w = pushedWait(); const status = [];
-  let done = false;
-  const race = D.raceItemCommand({ commandId: id, charId: 7, bus, pushed: w.pushed, onStatus: (s) => status.push(s) });
-  void race.then(() => { done = true; });
-  await flush();
-  assert.equal(w.calls[0], 7000, '第一次等狀態推送帶 7 秒期限');
-  w.deadline(); await flush();
-  assert.equal(done, false, '期限到不結束（不回滾、不判失敗）');
-  assert.deepEqual(status, ['CHECKING']);
-  assert.equal(w.calls.length, 2, '期限到後繼續等狀態推送');
-  assert.equal(w.calls[1], null, '期限後的等待不帶計時器（只靠推送）');
-  bus.deliver({ command: row('CONFIRMED') });
-  const result = await within(race);
-  assert.equal(result.confirmed?.status, 'CONFIRMED');
-  assert.equal(result.rejected, undefined);
-  assert.equal(bus.pending().length, 0, '收尾：不留觀察者');
-});
-
-test('A2 道具：期限到之後才收到 REJECTED → 結束並帶回被拒的那筆（呼叫端才回滾、顯示原因）', async () => {
-  const { bus } = fakeBus(); const w = pushedWait();
-  const race = D.raceItemCommand({ commandId: id, charId: 7, bus, pushed: w.pushed, onStatus: () => {} });
-  await flush(); w.deadline(); await flush();
-  bus.deliver({ command: row('REJECTED', 'slot_conflict') });
-  const result = await within(race);
-  assert.equal(result.rejected?.reasonCode, 'slot_conflict');
-  assert.equal(bus.pending().length, 0);
-});
-
-test('A3 道具：期限到之後那格的狀態推送才到 → 結束（hit），不需要 CONFIRMED 列', async () => {
-  const { bus } = fakeBus(); const w = pushedWait();
-  const race = D.raceItemCommand({ commandId: id, charId: 7, bus, pushed: w.pushed, onStatus: () => {} });
-  await flush(); w.deadline(); await flush();
-  w.hit({ entry: { equipped: true } });
-  const result = await within(race);
-  assert.deepEqual(result.hit, { entry: { equipped: true } });
-  assert.equal(bus.pending().length, 0);
-});
-
-test('A4 道具：UNCERTAIN 先到 → 回報結果未定、不結束；之後期限到不改回「確認中」；UNKNOWN_CLOSED 結束', async () => {
-  const { bus } = fakeBus(); const w = pushedWait(); const status = [];
-  const race = D.raceItemCommand({ commandId: id, charId: 7, bus, pushed: w.pushed, onStatus: (s) => status.push(s) });
-  await flush();
-  bus.deliver({ command: row('ACCEPTED', 'AGENT_QUARANTINED_RESULT_UNKNOWN') }); await flush();
-  assert.deepEqual(status, ['UNCERTAIN']);
-  w.deadline(); await flush();
-  assert.deepEqual(status, ['UNCERTAIN'], '已是結果未定，期限到不再蓋成確認中');
-  bus.deliver({ command: row('CANCELLED', 'AGENT_QUARANTINED_RESULT_UNKNOWN') });
-  const result = await within(race);
-  assert.equal(D.commandOutcome(result.rejected), 'UNKNOWN_CLOSED');
 });
 
 test('A5 followResult：期限到 → onDeadline 一次，繼續等（不再排計時器），之後的終態照常回來', async () => {
@@ -138,21 +77,13 @@ test('A7 換角色／頁面被接手後期限才到：不再繼續等（不留�
   await flush(); assert.equal(bus.pending().length, 1); current = false; t.fire();
   assert.equal(await within(followed), null);
   assert.equal(deadlines, 0); assert.equal(bus.pending().length, 0);
-  const item = fakeBus(); const w = pushedWait(); const status = [];
-  current = true;
-  const race = D.raceItemCommand({ commandId: id, charId: 7, bus: item.bus, pushed: w.pushed, isCurrent: () => current, onStatus: (s) => status.push(s) });
-  await flush(); assert.equal(w.calls.length, 1); current = false; w.deadline();
-  assert.equal(JSON.stringify(await within(race)), '{}');
-  assert.deepEqual(status, []); assert.equal(item.bus.pending().length, 0);
 });
 
-test('A8 起初就已離開畫面：followResult立即null、道具立即空結果，不建立推送等待或副作用', async () => {
-  const { t, bus } = fakeBus(); const w = pushedWait(); const status = [];
+test('A8 起初就已離開畫面：followResult立即null，不建立推送等待或副作用', async () => {
+  const { t, bus } = fakeBus(); const status = [];
   const followed = D.followResult(id, { bus, charId: 7, isCurrent: () => false, onDeadline: () => status.push('deadline') });
   assert.equal(await within(followed), null);
-  const race = D.raceItemCommand({ commandId: id, charId: 7, bus, pushed: w.pushed, isCurrent: () => false, onStatus: s => status.push(s) });
-  assert.equal(JSON.stringify(await within(race)), '{}');
-  assert.equal(w.calls.length, 0); assert.equal(t.timers.size, 0); assert.equal(bus.pending().length, 0); assert.deepEqual(status, []);
+  assert.equal(t.timers.size, 0); assert.equal(bus.pending().length, 0); assert.deepEqual(status, []);
 });
 
 test('B1 followCommand：有 onDeadline 時期限到不回 timeout，繼續聽推送，之後的列照常交給 decide', async () => {

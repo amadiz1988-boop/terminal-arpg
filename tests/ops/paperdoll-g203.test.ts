@@ -45,7 +45,9 @@ describe('G8L-203 paper doll job body', () => {
 
   it('every manifest body is reachable from a job id', () => {
     const reachable = new Set<unknown>();
-    for (const classId of [0, ...Array.from({ length: 26 }, (_, i) => i), 4046])
+    // G8L-211 job-appearance-3rd: rAthena e_job rebirth 4001-4022, 4047/4049 and third 4054-4087 joined the body table.
+    for (const classId of [0, ...Array.from({ length: 26 }, (_, i) => i), ...Array.from({ length: 22 }, (_, i) => 4001 + i),
+      4046, 4047, 4049, ...Array.from({ length: 34 }, (_, i) => 4054 + i)])
       for (const sex of ['M', 'F']) reachable.add(bodyFor(classId, sex));
     for (const body of Object.values(manifest.body)) expect(reachable.has(body)).toBe(true);
   });
@@ -352,5 +354,36 @@ describe('G8L-203 pet display setting', () => {
     expect(source).toContain("settings?.changeEvent ?? 'petcompanion:settingschange'");
     expect(source).toContain('layer.hidden = !enabled;');
     expect(source).toMatch(/function follow\(fastScroll = false\) \{\s+if \(!enabled \|\|/);
+  });
+});
+
+describe('G8L-211 R5 character-select portrait follows the roBrowser select canvas', () => {
+  const fit = loadBrowserScript('paperdoll-fit.js', 'RoPaperdollFit');
+  const origin = { x: 0, y: 0 };
+  const bounds = { left: -26, right: 28, top: -96, bottom: 10 };
+  // roBrowser CharSelectV2: 126x132 canvas drawn 1x; here scale = frame height / 132, shadow kept whole inside the frame.
+  it.each([[94, 170], [126, 170], [252, 264], [126, 132]])('frame %ix%i: scale=h/132, feet=shadow centre, shadow inside frame', (fw, fh) => {
+    const layout = fit.fitLayout(bounds, fw, fh, origin, fit.SHADOW, 'fine');
+    const scale = fh / 132;
+    expect(layout.scale).toBeCloseTo(scale, 9);
+    expect(layout.left).toBeCloseTo(fw / 2, 9);
+    expect(layout.shadow.centerY).toBeCloseTo(fh - 7 * scale - 2, 9);
+    expect(layout.top + bounds.bottom * scale).toBeCloseTo(layout.shadow.centerY, 9); // soles on the shadow centre
+    expect(layout.shadow.centerX).toBeCloseTo(layout.left, 9);
+    expect(layout.shadow.width).toBeCloseTo(60 * scale, 9);
+    expect(layout.shadow.top + layout.shadow.height).toBeCloseTo(fh - 2, 9);
+    expect(layout.shadow.top).toBeGreaterThanOrEqual(0);
+    expect((bounds.right - bounds.left) * scale).toBeLessThanOrEqual(layout.shadow.width);
+  });
+
+  it('fine stays opt-in: plain/phone callers keep integer / 1.7-1.5 scales', () => {
+    const body = { left: -26, right: 26, top: -92, bottom: 0 };
+    expect(fit.fitLayout(body, 126, 170, origin).scale).toBe(1);
+    expect([1.7, 1.6, 1.5]).toContain(fit.fitLayout(body, 94, 170, origin, fit.SHADOW, true).scale);
+  });
+
+  it('character-select mount asks for fine and the paperdoll forwards it to fitLayout', () => {
+    expect(read('app.js')).toContain("canvasSelector: '#selectAppearance', unavailableMessage: '紙娃娃素材尚未就緒', fine: true");
+    expect(read('appearance-paperdoll.mjs')).toContain("fine ? 'fine' :");
   });
 });

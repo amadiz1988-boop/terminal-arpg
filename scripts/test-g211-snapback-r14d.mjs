@@ -14,6 +14,7 @@ import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 import { PaNotifyRelay } from '../ops/ro-stack/pa-notify-relay.mjs';
 import { FakeTransport, full } from './g211-notify-fixtures.mjs';
+import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
 
 const sse = await import(process.env.G211_STATE_SSE ?? '../ops/ro-stack/state-sse.mjs');
 const { StateSseBroker, StateSseRollout } = sse;
@@ -21,7 +22,7 @@ const deltaPath = new URL(process.env.G211_STATE_DELTA ?? '../ops/ro-stack/dashb
 const deltaContext = { setTimeout, clearTimeout };
 deltaContext.globalThis = deltaContext;
 vm.runInNewContext(readFileSync(deltaPath, 'utf8'), deltaContext);
-vm.runInNewContext(readFileSync(new URL('../ops/ro-stack/dashboard/state-delta-view.js', import.meta.url), 'utf8'), deltaContext);
+loadDashboardCore({files: ['state-delta-view'], autoRequires: false, context: deltaContext});
 const StateDelta = deltaContext.StateDelta;
 const appSource = readFileSync(new URL(process.env.G211_APP_JS ?? '../ops/ro-stack/dashboard/app.js', import.meta.url), 'utf8');
 const slice = (from, to) => {
@@ -51,7 +52,7 @@ async function rig(characters, { brokerOptions = {}, viewersPerCharacter = 1, se
   const checked = [];
   const logs = [];
   const broker = new StateSseBroker({
-    relay, clock, heartbeatMs: 600_000, changeCheckMs: 600_000, minimumLoadIntervalMs: 1000, wakeLoadIntervalMs: 200, maximumViewers: 5000, maximumViewersPerAccount: 5000, maximumConcurrentLoads: 8,
+    relay, clock, heartbeatMs: 600_000, changeCheckMs: 600_000, minimumLoadIntervalMs: 1000, wakeLoadIntervalMs: 200, maximumViewers: 5000, maximumConcurrentLoads: 8,
     loadState: async (viewer) => {
       const cid = viewer.characterId;
       reads.set(cid, (reads.get(cid) ?? 0) + 1);

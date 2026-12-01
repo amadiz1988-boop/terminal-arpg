@@ -5,6 +5,8 @@ import { readFileSync, existsSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { randomUUID } from 'node:crypto';
 import {runClassicAppInContext} from './lib/classic-app-fixture.mjs';
+import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
+export {harness, accept, flush};
 const dash = new URL('../ops/ro-stack/dashboard/', import.meta.url);
 const read = name => readFileSync(new URL(name, dash), 'utf8');
 const app = read('app.js');
@@ -35,6 +37,7 @@ function harness() {
     setCharacter: (character, derived) => { ui.push({ character: structuredClone(character), derived: structuredClone(derived) }); c.project(character, derived); },
     api: (path, options = {}) => new Promise((resolve, reject) => requests.push({ path, options, body: options.body ? JSON.parse(options.body) : null, resolve, reject })),
     stateStreamSession: { isTaken: () => taken, markTaken: () => { taken = true; }, takeOver: () => { taken = false; } },
+    stateDeltaClient: null, // Command-only fixture has no Native stream; real release is exercised by skill-family browser cases.
     stateStreamWaiting: { cancel() {} }, closeStateStream() {}, stateStreamResubscribe: null, connectionLock: null,
     closeCombatStream() {}, afkLabelHold: null, streamWatchdog: null, showStateStreamTaken() {},
     window: { dispatchEvent() {} }, Event: class {}, applyWebExperienceTelemetry() {}, flushWebExperienceTelemetry() {},
@@ -42,10 +45,9 @@ function harness() {
   };
   c.globalThis = c;
   runInNewContext(read('item-optimistic.js'), c);
-  runInNewContext(read('state-delta.js'), c);
-  runInNewContext(read('state-delta-view.js'), c);
-  if (existsSync(new URL('command-tracking.js', dash))) runInNewContext(read('command-tracking.js'), c);
-  runInNewContext(read('state-delta-commands.js'), c);
+  loadDashboardCore({files: ['state-delta', 'state-delta-view'], autoRequires: false, context: c});
+  if (existsSync(new URL('command-tracking.js', dash))) loadDashboardCore({files: ['command-tracking'], context: c});
+  loadDashboardCore({files: ['state-delta-commands'], autoRequires: false, context: c});
   runClassicAppInContext(`let lastState = { character: { charId: 7 }, derived: ${JSON.stringify(base())} };
     let authenticated = true;
     ${between(app, 'const characterBaseStatKeys', '\nfunction characterCommandMeta')}
@@ -177,11 +179,11 @@ test('M3 failures never retry POST automatically, including legacy 409 revision 
   }
 });
 
-test('M4 skill transport uncertainty retains optimistic value/observer until terminal, no retry or rollback', async () => {
+test('M4 skill transport uncertainty retains Native value/observer until terminal, no retry or rollback', async () => {
   const h = harness(), skill = h.skill(), id = h.requests[0].body.commandId;
   h.requests[0].reject(new Error('connection lost')); await flush();
   assert.deepEqual([...h.bus.pending()], [id], 'watch the submitted id even if HTTP response is lost');
-  assert.equal(h.c.state().derived.skills[0].level, 2); assert.equal(h.requests.length, 1);
+  assert.equal(h.c.state().derived.skills[0].level, 1); assert.equal(h.requests.length, 1);
   h.deliver(id, 'CONFIRMED'); await skill.done;
   assert.equal(h.node('#skillNotice').textContent, '伺服器已確認技能配點'); assert.equal(h.refreshes.length, 0);
 });
@@ -251,7 +253,7 @@ test('review UNKNOWN_CLOSED stat closes observation without reverting optimism, 
   assert.equal(h.c.pendingIntents(), 0); assert.equal(h.requests.length, 1);
 });
 
-test('review stale skill fields cannot erase a live optimistic projection or prevent its own rejection withdrawal', async () => {
+test('review stale skill fields cannot replace Native-owned values across the cold fence or rejection', async () => {
   const h = harness(), skill = h.skill(), id = accept(h); await flush();
   h.c.push({ domainRevisions: { inventory: 2, vitals: 2 } });
   h.c.push({ skills: [{ id: 1, level: 7 }], skillPoint: 99, domainRevisions: { inventory: 1, vitals: 1 } });
@@ -411,7 +413,7 @@ test('review stat HTTP 429 admission refusal closes the original observer instea
   assert.equal(h.requests.length, 1); assert.equal(h.refreshes.length, 0);
 });
 
-test('review skill HTTP 409 error-only admission refusal closes the observer and withdraws only its projection', async () => {
+test('review skill HTTP 409 error-only admission refusal closes pending without changing Native values', async () => {
   const h = harness(), skill = h.skill();
   h.requests[0].reject(Object.assign(new Error('目前無法完成操作'), { status: 409, payload: { error: '目前無法完成操作', admission: 'refused' } }));
   await flush(); assert.equal(h.bus.pending().length, 0); await skill.done;
@@ -424,7 +426,7 @@ test('review rebuilt skill button cannot submit a second projection for the same
   try {
     const rebuilt = h.skill();
     assert.equal(h.requests.length, 1, 'DOM replacement must not bypass the per-skill pending lock');
-    await rebuilt.done; assert.equal(h.c.state().derived.skills[0].level, 2); assert.equal(h.c.state().derived.skillPoint, 2);
+    await rebuilt.done; assert.equal(h.c.state().derived.skills[0].level, 1); assert.equal(h.c.state().derived.skillPoint, 3);
     h.deliver(firstId, 'REJECTED', { reasonCode: 'DENIED' }); await first.done;
     assert.equal(h.c.state().derived.skills[0].level, 1); assert.equal(h.c.state().derived.skillPoint, 3);
     const next = h.skill(); assert.equal(h.requests.length, 2, 'terminal result releases the skill key');
@@ -476,8 +478,8 @@ for (const afterDeadline of [false, true]) for (const status of ['CONFIRMED', 'R
     if (status === 'CONFIRMED') { h.replay.opened(); h.replay.full({ epoch: 'skill-bfcache' }); await flush(); assert.deepEqual(h.reads, [[7, id]]); }
     else h.deliver(id, status, { reasonCode: 'DENIED' });
     await skill.done;
-    assert.equal(h.c.state().derived.skills[0].level, status === 'CONFIRMED' ? 2 : 1);
-    assert.equal(h.c.state().derived.skillPoint, status === 'CONFIRMED' ? 2 : 3);
+    assert.equal(h.c.state().derived.skills[0].level, 1);
+    assert.equal(h.c.state().derived.skillPoint, 3);
     assert.equal(h.requests.length, 1); assert.equal(h.refreshes.length, 0); assert.equal(h.bus.pending().length, 0);
   } finally { h.c.change(8); await flush(); }
 });
@@ -497,4 +499,15 @@ test('scope hooks cover both state application paths and authentication loss, no
   }
   assert.match(fn('refreshOnce'), /resetAppCommandScope\(/, 'auth loss cancels observers');
   assert.doesNotMatch(fn('closeStateStream'), /resetAppCommandScope\(/, 'temporary disconnect must retain C8 ids');
+});
+
+test('skill receipt cannot overwrite Native level or points in either arrival order', {timeout: 10000}, async () => {
+  for (const fieldFirst of [false, true]) {
+    const h = harness(), skill = h.skill(), id = accept(h); await flush();
+    if (fieldFirst) h.c.push({skills: [{id: 1, level: 7, up: false}], skillPoint: 2});
+    h.deliver(id, 'CONFIRMED', {receipt: {skillId: 1, level: 99, points: 99}}); await skill.done;
+    assert.equal(h.c.state().derived.skills[0].level, fieldFirst ? 7 : 1);
+    assert.equal(h.c.state().derived.skillPoint, fieldFirst ? 2 : 3);
+    assert.equal(h.requests.length, 1); assert.equal(h.refreshes.length, 0);
+  }
 });

@@ -5,7 +5,7 @@
 // transfer. Sound runs on Web Audio only: a gapless 30 s market crowd loop taken
 // from a user-provided recording and a synthesized low thump on each shock
 // (see manifest provenance).
-import {create,forgeSoundAllowed,forgeVolume,forgeQuake} from './krm-frozen-shared.mjs';
+import {create,forgeSoundAllowed,forgeVolume,forgeQuake,nearShock} from './krm-frozen-shared.mjs';
 export const KAFRA_FILM_TIMING=Object.freeze({loopEnd:4.92,shockAt:5.0,hitAt:5.18,shockEnd:7.35});
 const AMBIENT_LEVEL=0.5,AMBIENT_DUCK=0.3,SHOCK_LEVEL=0.8;
 const phoneLayout=()=>window.matchMedia('(max-width: 520px)').matches;
@@ -39,7 +39,7 @@ class SoundSwitch extends EventTarget{
   play(){return Promise.resolve();}
 }
 
-export function kafraFilm(pick,shakeTarget){
+export function kafraFilm(pick,shakeTarget,{music=true,shockPolicy}={}){
   const video=create('video','kafra-film');
   Object.assign(video,{loop:false,playsInline:true,preload:'auto',poster:pick.posterUrl,muted:true});
   video.setAttribute('playsinline','');video.setAttribute('disablepictureinpicture','');video.setAttribute('muted','');
@@ -49,15 +49,16 @@ export function kafraFilm(pick,shakeTarget){
   let mode='shock',hitDone=false,frameId=0,disposed=false;
   // ---- Web Audio: ambience loop + shock hit ----
   const AudioContextClass=window.AudioContext||window.webkitAudioContext;
-  const audio=AudioContextClass?new AudioContextClass():null;
+  const audio=music&&AudioContextClass?new AudioContextClass():null;
   let master,ambientGain,ambientSource=null,shockBuffer=null,pendingShock=false;
   const level=()=>sound.muted||!forgeSoundAllowed()?0:Math.min(1,forgeVolume()/0.7);
   // Data saver keeps the short shock thump but skips the ambience download.
   const saveData=Boolean(navigator.connection?.saveData);
   const onVisibility=()=>{
     if(disposed)return;
+    video.syncPlayback();
     if(document.hidden){video.pause();void audio?.suspend().catch(()=>{});}
-    else{void video.play().catch(()=>{});void audio?.resume().catch(()=>{});}
+    else{start();void audio?.resume().catch(()=>{});}
   };
   document.addEventListener('visibilitychange',onVisibility);
   if(audio){
@@ -90,17 +91,28 @@ export function kafraFilm(pick,shakeTarget){
     ambientGain.gain.linearRampToValueAtTime(AMBIENT_DUCK,now+0.12);
     ambientGain.gain.setValueAtTime(AMBIENT_DUCK,now+1.6);ambientGain.gain.linearRampToValueAtTime(AMBIENT_LEVEL,now+3.2);
   }
-  const start=()=>void video.play().catch(()=>{});
+  const start=()=>{video.syncPlayback();void video.play().catch(()=>{});};
   let shockAudioStarted=false;
+  video.syncPlayback=()=>{
+    const allowed=shockPolicy?.(video.currentTime)??true;
+    if(!allowed&&(mode==='shock'||nearShock(video,KAFRA_FILM_TIMING.shockAt))){
+      mode='ambient';video.currentTime=0;pendingShock=false;
+      shakeTarget.classList.remove('forge-quake','forge-quake-strong');video.classList.remove('kafra-zoom');
+    }
+    return allowed;
+  };
+  if(shockPolicy)video.addEventListener('timeupdate',video.syncPlayback);
   video.kafraShock=()=>{
+    if(!video.syncPlayback())return;
     mode='shock';hitDone=false;shockAudioStarted=false;
     if(video.readyState>=1)video.currentTime=KAFRA_FILM_TIMING.shockAt;
     start();
   };
-  video.addEventListener('loadedmetadata',()=>{if(mode==='shock')video.currentTime=KAFRA_FILM_TIMING.shockAt;},{once:true});
+  video.addEventListener('loadedmetadata',()=>{if(video.syncPlayback()&&mode==='shock')video.currentTime=KAFRA_FILM_TIMING.shockAt;},{once:true});
   video.addEventListener('ended',()=>{mode='ambient';video.currentTime=0;start();});
   const tick=()=>{
     if(disposed)return;
+    video.syncPlayback();
     const now=video.currentTime;
     if(mode==='ambient'&&now>=KAFRA_FILM_TIMING.loopEnd)video.currentTime=0;
     if(mode==='shock'&&!shockAudioStarted&&!video.paused&&now>=KAFRA_FILM_TIMING.shockAt&&now<KAFRA_FILM_TIMING.hitAt+0.3){shockAudioStarted=true;playShockAudio();}

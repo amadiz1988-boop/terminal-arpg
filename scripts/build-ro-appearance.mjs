@@ -5,9 +5,17 @@ import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { buildAppearance, sha256, GROUPS } from './lib/ro-appearance-pack.mjs';
 import { readAppearance } from './lib/ro-appearance-consumer.mjs';
-import { inventoryMaps, selectColorAssets } from './lib/ro-appearance-inventory.mjs';
+import { inventoryMaps, selectColorAssets, jobKey } from './lib/ro-appearance-inventory.mjs';
+import { chooseVariant, variantFile, sourceRecord } from './lib/ro-appearance-source.mjs';
 
-const args = Object.fromEntries(Array.from({ length: (process.argv.length - 2) / 2 }, (_, i) => [process.argv[2 + i * 2].replace(/^--/, ''), process.argv[3 + i * 2]]));
+// --raw-v3 is a flag; every other option retains the legacy --key value spelling.
+const tokens = process.argv.slice(2), rawV3 = tokens.includes('--raw-v3');
+if (rawV3) tokens.splice(tokens.indexOf('--raw-v3'), 1);
+const args = Object.fromEntries(Array.from({ length: tokens.length / 2 }, (_, i) => [tokens[i * 2].replace(/^--/, ''), tokens[1 + i * 2]]));
+if (rawV3) {
+  const { runRawBuild } = await import('./lib/ro-appearance-raw-source.mjs');
+  await runRawBuild(args); process.exit(0);
+}
 if (args.shard || args.assemble) {
   const { runInventoryBuild } = await import('./lib/ro-appearance-inventory.mjs');
   await runInventoryBuild(args); process.exit(0);
@@ -19,10 +27,10 @@ const sourceHashes = new Map(), sourcePaths = [];
 function source(path, optional = false) {
   const row = inventory.files[path];
   if (!row) { if (optional) return null; throw new Error(`Inventory source missing: ${path}`); }
-  // G1 variants are listed in declared archive precedence order; never guess a filesystem fallback.
-  const variant = row.variants[0], file = join(args.raw, variant.source.replace(/\.grf$/, ''), ...variant.safePath.split(/[\\/]/));
+  // G1 variants are listed in declared archive precedence order; the second root (--raw-kr) only fills paths the primary root lacks.
+  const variant = chooseVariant(path, row), file = variantFile({ raw: args.raw, rawKr: args['raw-kr'] }, path, variant);
   const bytes = readFileSync(file); assert.equal(sha256(bytes), variant.sha256, `Source SHA256: ${path}`);
-  sourceHashes.set(path, variant.sha256); sourcePaths.push({ path, source: variant.source, safePath: variant.safePath, sha256: variant.sha256 });
+  sourceHashes.set(path, variant.sha256); sourcePaths.push(sourceRecord(path, variant));
   return bytes;
 }
 const assets = [];
@@ -36,7 +44,8 @@ for (const kind of ['body', 'hair', 'head', 'robe']) for (const record of invent
     for (const a of selected) assets.push({ ...a, ...a.load(), load: undefined });
     continue;
   }
-  const base = { kind, id: record.view ?? record.style, job: record.jobKey, sex: record.sex };
+  // Same normalization as the inventory shard entry (mount keys carry ':' / '-').
+  const base = { kind, id: record.view ?? record.style, job: record.jobKey === undefined ? undefined : jobKey(record.jobKey), sex: record.sex };
   const colors = spec.colors ?? [0];
   const keyFor = color => `${kind}:${record.jobKey ?? ''}:${record.view ?? record.style ?? ''}:${record.sex}:${color}`;
   if (!record.complete) { for (const color of colors) assets.push({ ...base, key: keyFor(color), color }); continue; }

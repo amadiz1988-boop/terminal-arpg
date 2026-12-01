@@ -18,6 +18,9 @@
 //   later than all of them (slack). A row may name another pack for a reason (`reasonOwner`, with a `why`): RETIRE rows (the route
 //   is deleted, every reason goes with it) and the three hunt rows (Native farm_go stops first, W-HUNT admits with 0 SQL).
 //   PACKAGE_DUE only moves earlier; a delay needs `extendedBy` (a DECISIONS card, once per pack) - the ratchet checks it.
+//   D62 extends W-HUNT and its three rows once to 2026-11-17. D64 extends W-GATE once to 2026-11-17; G/R rows and the voice queues debt follow that day.
+//   11/28 control lean (technical ruling, supersedes "no further delay" of D62/D64) moves W-HUNT, W-GATE, W6-B, J1, J3 and J4 to 2027-01-31 (extendedBy '11/28 control lean'); the real removals are separate work.
+//   D67 extends W6-B once to 2026-11-27. The notify-fields register follows that day (field groups do not inherit a pack extension).
 // film (control ruling 2, DECISIONS "g211-plan-fix 待裁 11 件" no. 1 and 2): ONE start signal for the travel film: the marker stage 'travel'. 'travel' = this
 //   command has a film. While the command is not terminal the marker rides in the pushed result frame (command.stage === 'travel', ACCEPTED or
 //   CONFIRMED, never the 202). service_enter that has to move is a travel too (entryMode is only window data). null = no film.
@@ -30,7 +33,8 @@
 // The Native action names of a row: [] for a web row (or a dead route with none), else the one name or the family list.
 export const nativeActionsOf = row => (Array.isArray(row.native) ? [...row.native] : row.native ? [row.native] : []);
 // I-54 closes delivery, not gameplay: its only write is an already-terminal tombstone, never a Native queue entry.
-export const writeActionsOf = row => row.protocol === 'abandon' ? ['abandon'] : nativeActionsOf(row);
+export const writeActionsOf = row => row.protocol === 'abandon' ? ['abandon']
+  : row.kind === 'web' && row.protocol === 'web-own' ? [...(row.webActions ?? [])] : nativeActionsOf(row);
 export const isAbandonIntent = (path, body) => body?.action === 'abandon' && /^\/api\/ro\/agents\/\d+\/ownership\/commands$/.test(path);
 
 export const LEGACY_REASONS = Object.freeze(['waits-native', 'reads-world', 'not-gated', 'no-native-result', 'stop-first-in-web',
@@ -44,10 +48,10 @@ const OWNERSHIP = '/api/ro/agents/:id/ownership/commands';
 // Pack due dates: MASTER-PLAN §5.2 (B) column, 2026 (D13=C makes them an order, CI needs a date). Only moves earlier; a delay is
 // `{ due, extendedBy: '<DECISIONS card>' }`, once per pack.
 export const PACKAGE_DUE = Object.freeze(Object.fromEntries(Object.entries({
-  'TT-N': '2026-10-29', 'W2-F': '2026-10-30', 'N-SKILLCFG': '2026-10-30', 'W-ADMIT': '2026-10-30', 'N-RESULT': '2026-11-02', 'W-HUNT': '2026-11-03', RETIRE: '2026-11-03',
-  'W-GATE': '2026-11-06', J2: '2026-11-10', 'W-RESULT': '2026-11-10', 'W-RESULT-a': '2026-11-10', 'N-PREFIX': '2026-11-12', 'W6-B': '2026-11-13',
-  J1: '2026-11-17', J3: '2026-11-17', J4: '2026-11-27',
-}).map(([pack, due]) => [pack, Object.freeze({ due })])));
+  'TT-N': '2026-10-29', 'W2-F': '2026-10-30', 'N-SKILLCFG': '2026-10-30', 'W-ADMIT': '2026-10-30', 'N-RESULT': '2026-11-02', 'W-HUNT': { due: '2027-01-31', extendedBy: '11/28 中控 lean' }, RETIRE: '2026-11-03',
+  'W-GATE': { due: '2027-01-31', extendedBy: '11/28 中控 lean' }, J2: '2026-11-10', 'W-RESULT': '2026-11-10', 'W-RESULT-a': '2026-11-10', 'N-PREFIX': '2026-11-12', 'W6-B': { due: '2027-01-31', extendedBy: '11/28 中控 lean' },
+  J1: { due: '2027-01-31', extendedBy: '11/28 中控 lean' }, J3: { due: '2027-01-31', extendedBy: '11/28 中控 lean' }, J4: { due: '2027-01-31', extendedBy: '11/28 中控 lean' },
+}).map(([pack, due]) => [pack, Object.freeze(typeof due === 'string' ? { due } : due)])));
 // Which pack removes a reason (waits-native: the pack that rewrites the handler = the row's own pack, so it is not listed).
 export const REASON_OWNER = Object.freeze({
   'reads-world': 'W-GATE', 'not-gated': 'W-GATE', 'no-native-result': 'N-RESULT', 'stop-first-in-web': 'N-PREFIX',
@@ -69,58 +73,86 @@ const row = (id, method, path, match, kind, native, flow, owner, until, legacy, 
   return Object.freeze({
     id, method, path, match, kind, native, entry: extra.entry ?? HANDLER, stopFarm: extra.stopFarm ?? false,
     cells: Object.freeze(extra.cells ?? []), reasons: kind === 'web' ? Object.freeze([]) : 'auto', replaces: Object.freeze([]),
-    routeSet: extra.routeSet ?? true, flow, owner, status: 'legacy', until: `2026-${until}`, legacy: Object.freeze(legacy),
+    routeSet: extra.routeSet ?? true, flow, owner, status: 'legacy', until: /^\d{4}-/.test(until) ? until : `2026-${until}`, legacy: Object.freeze(legacy),
     film: extra.film ?? null, filmFollow: extra.filmFollow ?? null, reasonOwner: Object.freeze(reasonOwner),
     ...(Object.keys(reasonOwner).length ? { why: extra.why ?? RETIRE_WHY } : {}),
     ...(extra.registryFlow ? { registryFlow: extra.registryFlow } : {}),
   });
 };
 
+// Web-owned commands share the admission writer and result channel, but never enter the Native contract.
+const webOwn = (id, path, match, action, flow, cell, reasons) => Object.freeze({
+  id, method: 'POST', path, match: Object.freeze(match), kind: 'web', native: null, protocol: 'web-own',
+  webActions: Object.freeze([action]), entry: Object.freeze({gate: true}), stopFarm: false,
+  cells: Object.freeze([cell]), reasons: Object.freeze([]),
+  webReasons: Object.freeze([...reasons, 'ownership_conflict', 'WEB_COMMAND_EXPIRED', 'WEB_COMMAND_FAILED']),
+  replaces: Object.freeze([]), routeSet: true, flow, owner: 'J2', status: 'wired', film: null, filmFollow: null,
+});
+
 export const COMMAND_TABLE = Object.freeze([
+  webOwn('mail.read', '/api/auction/mail/meta', {action: 'read'}, 'web_mail_read', 'F072', 'mailMeta', ['MAIL_PROTECTED_OR_MISSING']),
+  webOwn('mail.star', '/api/auction/mail/meta', {action: 'star'}, 'web_mail_star', 'F072', 'mailMeta', ['MAIL_PROTECTED_OR_MISSING']),
+  webOwn('mail.delete', '/api/auction/mail/meta', {action: 'delete'}, 'web_mail_delete', 'F072', 'mailMeta', ['MAIL_PROTECTED_OR_MISSING']),
+  webOwn('watch.add', '/api/auction/watch', {enabled: true}, 'web_watch_add', 'F078', 'watchMeta', ['WATCH_LIMIT', 'WATCH_TARGET_NOT_FOUND']),
+  webOwn('watch.remove', '/api/auction/watch', {enabled: false}, 'web_watch_remove', 'F078', 'watchMeta', []),
   Object.freeze({id: 'command.abandon', method: 'POST', path: OWNERSHIP, match: Object.freeze({action: 'abandon'}),
     kind: 'web', native: null, protocol: 'abandon', entry: Object.freeze({gate: true}), stopFarm: false,
     cells: Object.freeze([]), reasons: Object.freeze([]), replaces: Object.freeze([]), routeSet: false,
     flow: 'F179', registryFlow: 'F105', owner: 'W2-F', status: 'wired', film: null, filmFollow: null}),
-  row('item.use', 'POST', '/api/item-action', { action: 'use' }, 'native', 'use_item', 'F030', 'J1', '11-17', [W, G, N, S], { stopFarm: 'only-602', cells: ['inv', 'invTotal', 'weight'] }),
-  row('item.equip', 'POST', '/api/item-action', { action: 'equip' }, 'native', 'equip_item', 'F031', 'J1', '11-17', [G, N], { cells: ['inv', 'equip', 'derivedStats'], registryFlow: 'F030' }),
-  row('item.unequip', 'POST', '/api/item-action', { action: 'unequip' }, 'native', 'unequip_item', 'F032', 'J1', '11-17', [G, N], { cells: ['inv', 'equip', 'derivedStats'], registryFlow: 'F030' }),
-  row('item.card', 'POST', '/api/item-action', { action: 'card' }, 'native', 'card_insert', 'F033', 'J1', '11-17', [G, N], { cells: ['inv', 'equip'], registryFlow: 'F030' }),
-  row('social.chat', 'POST', '/api/social', { action: 'chat' }, 'native', CHAT, 'F061', 'J3', '11-17', [G, N]),
-  row('social.emotion', 'POST', '/api/social', { action: 'emotion' }, 'native', 'social_emotion', 'F063', 'J3', '11-17', [G, N], { registryFlow: 'F061' }),
-  row('stat.allocate', 'POST', '/api/status-point', null, 'native', 'allocate_stat_point', 'F040', 'J1', '11-17', [G, N], { cells: ['stat', 'statusPoint'] }),
-  row('skill.allocate', 'POST', '/api/skill-point', null, 'native', 'allocate_skill_point', 'F050', 'J1', '11-17', [G, N], { cells: ['skillPoints', 'skills'] }),
-  row('supply.cycle', 'POST', '/api/supply-cycle', null, 'native', 'configure_supply_policy', 'F108', 'J3', '11-17', [G, N], { cells: ['supplyRules', 'supplyForm'] }),
-  row('hunt.target', 'POST', '/api/grind-target', null, 'native', 'world_map_teleport', 'F102', 'W-HUNT', '11-06', [G, N], { ...HUNT, cells: ['grind'] }),
-  row('travel.town', 'POST', '/api/world-map-teleport', null, 'native', 'world_map_teleport', 'F101', 'W-HUNT', '11-06', [G, N], { ...HUNT, cells: ['location', 'minimap'] }),
-  row('job.first', 'POST', '/api/job-change', null, 'native', 'talk_to_npc', 'F090', 'J3', '11-17', [G, N], { cells: ['jobChange'] }),
-  row('npc.dialog', 'POST', '/api/npc-dialog', null, 'native', 'talk_to_npc', 'F099', 'J3', '11-17', [G, N]),
-  row('char.reset', 'POST', '/api/character-reset', null, 'native', 'reset_character_stat', 'F043', 'J1', '11-17', [W, G, N, S], { stopFarm: true, cells: ['stat', 'statusPoint', 'skills'] }),
-  row('farm.start', 'POST', '/api/automation', { action: 'start' }, 'native', 'hunt', 'F110', 'W-HUNT', '11-06', [W, R, G, N], { ...HUNT_READS, cells: ['automation', 'afk'] }),
-  row('farm.stop', 'POST', '/api/automation', { action: 'stop' }, 'native', 'stop_farm', 'F110', 'J3', '11-17', [W, R, G, N], { cells: ['automation', 'afk'] }),
-  row('gacha.draw', 'POST', '/api/gacha/draw', null, 'native', 'service_gacha_draw', 'F093', 'J2', '11-10', [G, N], { entry: GACHA_HANDLER, cells: ['inv'] }),
-  row('gacha.redeem', 'POST', '/api/gacha/redeem', null, 'native', 'service_gacha_redeem', 'F093', 'J2', '11-10', [G, N], { entry: GACHA_HANDLER, cells: ['inv'] }),
+  row('item.use', 'POST', '/api/item-action', { action: 'use' }, 'native', 'use_item', 'F030', 'J1', '2027-01-31', [W, G, N, S], { stopFarm: 'only-602', cells: ['inv', 'invTotal', 'weight'] }),
+  row('item.equip', 'POST', '/api/item-action', { action: 'equip' }, 'native', 'equip_item', 'F031', 'J1', '2027-01-31', [G, N], { cells: ['inv', 'equip', 'derivedStats'], registryFlow: 'F030' }),
+  row('item.unequip', 'POST', '/api/item-action', { action: 'unequip' }, 'native', 'unequip_item', 'F032', 'J1', '2027-01-31', [G, N], { cells: ['inv', 'equip', 'derivedStats'], registryFlow: 'F030' }),
+  row('item.card', 'POST', '/api/item-action', { action: 'card' }, 'native', 'card_insert', 'F033', 'J1', '2027-01-31', [G, N], { cells: ['inv', 'equip'], registryFlow: 'F030' }),
+  row('social.chat', 'POST', '/api/social', { action: 'chat' }, 'native', CHAT, 'F061', 'J3', '2027-01-31', [G]),
+  row('social.emotion', 'POST', '/api/social', { action: 'emotion' }, 'native', 'social_emotion', 'F063', 'J3', '2027-01-31', [G], { registryFlow: 'F061' }),
+  row('stat.allocate', 'POST', '/api/status-point', null, 'native', 'allocate_stat_point', 'F040', 'J1', '2027-01-31', [G, N], { cells: ['stat', 'statusPoint'] }),
+  row('skill.allocate', 'POST', '/api/skill-point', null, 'native', 'allocate_skill_point', 'F050', 'J1', '2027-01-31', [G, N], { cells: ['skillPoints', 'skills'] }),
+  row('supply.cycle', 'POST', '/api/supply-cycle', null, 'native', 'configure_supply_policy', 'F108', 'J3', '2027-01-31', [G, N], { cells: ['supplyRules', 'supplyForm'] }),
+  row('hunt.target', 'POST', '/api/grind-target', null, 'native', 'world_map_teleport', 'F102', 'W-HUNT', '2027-01-31', [G], { ...HUNT, cells: ['grind'] }),
+  row('travel.town', 'POST', '/api/world-map-teleport', null, 'native', 'world_map_teleport', 'F101', 'W-HUNT', '2027-01-31', [G], { ...HUNT, cells: ['location', 'minimap'] }),
+  row('job.first', 'POST', '/api/job-change', null, 'native', 'talk_to_npc', 'F090', 'J3', '2027-01-31', [G, N], { cells: ['jobChange'] }),
+  row('npc.dialog', 'POST', '/api/npc-dialog', null, 'native', 'talk_to_npc', 'F099', 'J3', '2027-01-31', [G, N]),
+  row('char.reset', 'POST', '/api/character-reset', null, 'native', 'reset_character_stat', 'F043', 'J1', '2027-01-31', [W, G, N, S], { stopFarm: true, cells: ['stat', 'statusPoint', 'skills'] }),
+  row('farm.start', 'POST', '/api/automation', { action: 'start' }, 'native', 'hunt', 'F110', 'W-HUNT', '2027-01-31', [W, R, G], { ...HUNT_READS, cells: ['automation', 'afk'] }),
+  row('farm.stop', 'POST', '/api/automation', { action: 'stop' }, 'native', 'stop_farm', 'F110', 'J3', '2027-01-31', [W, R, G, N], { cells: ['automation', 'afk'] }),
+  row('gacha.draw', 'POST', '/api/gacha/draw', null, 'native', 'service_gacha_draw', 'F093', 'J2', '2027-01-31', [G], { entry: GACHA_HANDLER, cells: ['inv'] }),
+  row('gacha.redeem', 'POST', '/api/gacha/redeem', null, 'native', 'service_gacha_redeem', 'F093', 'J2', '2027-01-31', [G], { entry: GACHA_HANDLER, cells: ['inv'] }),
   // The generic ownership route (one URL, `action` in the body). Browser-built actions only; the server-built ones
   // (claim_agent, start_farm, chat...) belong to the row whose entry creates them (PLAN §3.1 note, W-GATE Q7).
-  row('svc.enter', 'POST', OWNERSHIP, { action: 'service_enter' }, 'native', 'service_enter', 'F105', 'J2', '11-10', [G, N], { routeSet: false, film: 'travel' }),
-  row('svc.savePoint', 'POST', OWNERSHIP, { action: 'service_save_point' }, 'native', 'service_save_point', 'F105', 'J2', '11-10', [G, N], { routeSet: false }),
-  row('svc.transport', 'POST', OWNERSHIP, { action: 'service_transport' }, 'native', 'service_transport', 'F105', 'J2', '11-10', [G, N], { routeSet: false }),
-  row('shop.buy', 'POST', OWNERSHIP, { action: 'service_shop_buy' }, 'native', 'service_shop_buy', 'F081', 'J2', '11-10', [G, N], { routeSet: false, cells: ['inv', 'zeny', 'weight'], registryFlow: 'F105' }),
-  row('shop.sell', 'POST', OWNERSHIP, { action: 'service_shop_sell' }, 'native', 'service_shop_sell', 'F081', 'J2', '11-10', [G, N], { routeSet: false, cells: ['inv', 'zeny', 'weight'], registryFlow: 'F105' }),
-  row('storage.deposit', 'POST', OWNERSHIP, { action: 'service_storage_deposit' }, 'native', 'service_storage_deposit', 'F083', 'J2', '11-10', [G, N], { routeSet: false, cells: ['inv', 'weight'], registryFlow: 'F105' }),
-  row('storage.withdraw', 'POST', OWNERSHIP, { action: 'service_storage_withdraw' }, 'native', 'service_storage_withdraw', 'F083', 'J2', '11-10', [G, N], { routeSet: false, cells: ['inv', 'weight'], registryFlow: 'F105' }),
-  row('refine.item', 'POST', OWNERSHIP, { action: 'service_refine_item' }, 'native', 'service_refine_item', 'F085', 'J2', '11-10', [G, N], { routeSet: false, cells: ['inv', 'equip'], registryFlow: 'F105' }),
-  row('card.synth', 'POST', OWNERSHIP, { action: 'service_card_synthesis' }, 'native', 'service_card_synthesis', 'F087', 'J2', '11-10', [G, N], { routeSet: false, cells: ['inv'], registryFlow: 'F105' }),
-  row('job.second', 'POST', OWNERSHIP, { action: 'service_job_change' }, 'native', 'service_job_change', 'F089', 'J2', '11-10', [G, N], { routeSet: false, cells: ['identity', 'level', 'skillPoints'], registryFlow: 'F105' }),
-  row('auction.list', 'POST', OWNERSHIP, { action: 'service_auction_list' }, 'native', 'service_auction_list', 'F076', 'J2', '11-10', [G, N], { routeSet: false, registryFlow: 'F105' }),
-  row('auction.buy', 'POST', OWNERSHIP, { action: 'service_auction_buy' }, 'native', 'service_auction_buy', 'F076', 'J2', '11-10', [G, N], { routeSet: false, cells: ['zeny', 'inv'], registryFlow: 'F105' }),
-  row('auction.orderCreate', 'POST', OWNERSHIP, { action: 'service_auction_order_create' }, 'native', 'service_auction_order_create', 'F076', 'J2', '11-10', [G, N], { routeSet: false, registryFlow: 'F105' }),
-  row('auction.orderFill', 'POST', OWNERSHIP, { action: 'service_auction_order_fill' }, 'native', 'service_auction_order_fill', 'F076', 'J2', '11-10', [G, N], { routeSet: false, registryFlow: 'F105' }),
-  row('auction.cancel', 'POST', OWNERSHIP, { action: 'auction_cancel' }, 'native', 'auction_cancel', 'F076', 'J2', '11-10', [G, N], { routeSet: false, registryFlow: 'F105' }),
-  row('auction.orderCancel', 'POST', OWNERSHIP, { action: 'auction_order_cancel' }, 'native', 'auction_order_cancel', 'F076', 'J2', '11-10', [G, N], { routeSet: false, registryFlow: 'F105' }),
-  row('mail.claim', 'POST', OWNERSHIP, { action: 'service_mail_claim' }, 'native', 'service_mail_claim', 'F073', 'J2', '11-10', [G, N], { routeSet: false, cells: ['inv', 'zeny'], registryFlow: 'F105' }),
-  row('config.save', 'PUT', '/api/config', null, 'native', 'configure_supply_policy', 'F109', 'J3', '11-17', [W, G, N], { cells: ['supplyRules', 'supplyForm'] }),
-  row('char.release', 'POST', '/api/characters/release', null, 'native', 'release_agent', 'F023', 'J3', '11-17', [W, G, N, S, C], { stopFarm: true, routeSet: false }),
+  row('svc.enter', 'POST', OWNERSHIP, { action: 'service_enter' }, 'native', 'service_enter', 'F105', 'J2', '2027-01-31', [G], { routeSet: false, film: 'travel' }),
+  row('shop.buy', 'POST', OWNERSHIP, { action: 'service_shop_buy' }, 'native', 'service_shop_buy', 'F081', 'J2', '2027-01-31', [G], { routeSet: false, cells: ['inv', 'zeny', 'weight'], registryFlow: 'F105' }),
+  row('shop.sell', 'POST', OWNERSHIP, { action: 'service_shop_sell' }, 'native', 'service_shop_sell', 'F081', 'J2', '2027-01-31', [G], { routeSet: false, cells: ['inv', 'zeny', 'weight'], registryFlow: 'F105' }),
+  row('storage.deposit', 'POST', OWNERSHIP, { action: 'service_storage_deposit' }, 'native', 'service_storage_deposit', 'F083', 'J2', '2027-01-31', [G], { routeSet: false, cells: ['inv', 'weight'], registryFlow: 'F105' }),
+  row('storage.withdraw', 'POST', OWNERSHIP, { action: 'service_storage_withdraw' }, 'native', 'service_storage_withdraw', 'F083', 'J2', '2027-01-31', [G], { routeSet: false, cells: ['inv', 'weight'], registryFlow: 'F105' }),
+  row('refine.item', 'POST', OWNERSHIP, { action: 'service_refine_item' }, 'native', 'service_refine_item', 'F085', 'J2', '2027-01-31', [G], { routeSet: false, cells: ['inv', 'equip'], registryFlow: 'F105' }),
+  row('card.synth', 'POST', OWNERSHIP, { action: 'service_card_synthesis' }, 'native', 'service_card_synthesis', 'F087', 'J2', '2027-01-31', [G], { routeSet: false, cells: ['inv'], registryFlow: 'F105' }),
+  row('job.second', 'POST', OWNERSHIP, { action: 'service_job_change' }, 'native', 'service_job_change', 'F089', 'J2', '2027-01-31', [G], { routeSet: false, cells: ['identity', 'level', 'skillPoints'], registryFlow: 'F105' }),
+  row('auction.list', 'POST', OWNERSHIP, { action: 'service_auction_list' }, 'native', 'service_auction_list', 'F076', 'J2', '2027-01-31', [G], { routeSet: false, registryFlow: 'F105' }),
+  row('auction.buy', 'POST', OWNERSHIP, { action: 'service_auction_buy' }, 'native', 'service_auction_buy', 'F076', 'J2', '2027-01-31', [G], { routeSet: false, cells: ['zeny', 'inv'], registryFlow: 'F105' }),
+  row('auction.orderCreate', 'POST', OWNERSHIP, { action: 'service_auction_order_create' }, 'native', 'service_auction_order_create', 'F076', 'J2', '2027-01-31', [G], { routeSet: false, registryFlow: 'F105' }),
+  row('auction.orderFill', 'POST', OWNERSHIP, { action: 'service_auction_order_fill' }, 'native', 'service_auction_order_fill', 'F076', 'J2', '2027-01-31', [G], { routeSet: false, registryFlow: 'F105' }),
+  row('auction.cancel', 'POST', OWNERSHIP, { action: 'auction_cancel' }, 'native', 'auction_cancel', 'F076', 'J2', '2027-01-31', [G], { routeSet: false, registryFlow: 'F105' }),
+  row('auction.orderCancel', 'POST', OWNERSHIP, { action: 'auction_order_cancel' }, 'native', 'auction_order_cancel', 'F076', 'J2', '2027-01-31', [G], { routeSet: false, registryFlow: 'F105' }),
+  row('mail.claim', 'POST', OWNERSHIP, { action: 'service_mail_claim' }, 'native', 'service_mail_claim', 'F073', 'J2', '2027-01-31', [G], { routeSet: false, cells: ['inv', 'zeny'], registryFlow: 'F105' }),
+  // Sight view switch (Native process_odin_eye): 0 world read, one INSERT, the result and the eye value are pushed.
+  Object.freeze({id: 'sight.eye', method: 'POST', path: OWNERSHIP, match: Object.freeze({action: 'odin_eye'}), kind: 'native', native: 'odin_eye',
+    entry: Object.freeze({gate: true}), stopFarm: false, cells: Object.freeze([]), replaces: Object.freeze([]), routeSet: false,
+    reasons: Object.freeze(['invalid_payload', 'invalid_transition', 'not_found', 'ownership_conflict', 'storage_error']),
+    flow: 'F105', owner: 'W-RESULT', status: 'wired', film: null, filmFollow: null}),
+  row('config.save', 'PUT', '/api/config', null, 'native', 'configure_supply_policy', 'F109', 'J3', '2027-01-31', [W, G, N], { cells: ['supplyRules', 'supplyForm'] }),
+  row('char.release', 'POST', '/api/characters/release', null, 'native', 'release_agent', 'F023', 'J3', '2027-01-31', [W, G, N, S, C], { stopFarm: true, routeSet: false }),
 ]);
+
+// The item-action form and handler share this projection, not a second action registry.
+// Match BOTH method and route: synthesis and other ownership commands are not item actions.
+export function itemActionsFrom(rows = COMMAND_TABLE) {
+  return Object.freeze([...new Set(rows
+    .filter(row => row.method === 'POST' && row.path === '/api/item-action')
+    .map(row => row.match?.action).filter(action => typeof action === 'string' && action.length > 0))]);
+}
+export const ITEM_ACTIONS = itemActionsFrom();
+
+export const WEB_OWN_ACTIONS = Object.freeze(COMMAND_TABLE.filter(row => row.kind === 'web' && row.protocol === 'web-own').flatMap(writeActionsOf));
 
 // The literal paths of POST command routes (rows with routeSet) and the two regexes isPlayerCommandRoute() also accepts.
 export const commandRoutes = new Set(COMMAND_TABLE.filter(entry => entry.routeSet && entry.method === 'POST').map(entry => entry.path));
@@ -139,9 +171,8 @@ export function ownershipActionsFrom({ AUCTION_ACTIONS, CHAT_ACTIONS, VOICE_ACTI
     'resume_paid_farm_switch', 'world_map_teleport', 'equip_item', 'unequip_item', 'allocate_stat_point',
     'allocate_skill_point', 'reset_character_stat', 'reset_character_skill', 'use_item', 'card_insert', 'talk_to_npc',
     'dialog_next', 'dialog_select', 'dialog_input', 'dialog_close', 'service_enter', 'service_shop_buy', 'service_shop_sell',
-    'service_refine_item', 'service_card_synthesis', 'service_job_change', 'service_storage_deposit', 'service_storage_withdraw',
-    'service_save_point', 'service_transport', 'run_server_command', 'cancel_task',
-    'stop', 'stop_farm',
+    'service_refine_item', 'service_card_synthesis', 'service_job_change', 'service_storage_deposit', 'service_storage_withdraw', 'run_server_command', 'cancel_task',
+    'stop', 'stop_farm', 'odin_eye',
     // G8L-71 / G8L-239 / G8L-240 / G8L-241 / G8L-251: server-constructed only; see submitPublicChat.
     ...CHAT_ACTIONS,
     VOICE_ACTION, // G8L-244

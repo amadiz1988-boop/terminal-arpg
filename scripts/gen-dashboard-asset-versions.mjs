@@ -25,7 +25,7 @@ export function dashboardAssetVersions(source, readAsset, hashes = new Map(), do
     const ref = attribute(tag, name);
     if (!ref || /^(?:[a-z][a-z\d+.-]*:|\/\/)/i.test(ref)) return element;
     const url = new URL(ref.replaceAll('&amp;', '&'), documentBase);
-    if (!(script ? /\.js$/i : /\.css$/i).test(url.pathname)) return element;
+    if (!(script ? /\.m?js$/i : /\.css$/i).test(url.pathname)) return element;
     const path = decodeURIComponent(url.pathname).slice(1);
     if (!hashes.has(path)) hashes.set(path, createHash('sha256').update(readAsset(path)).digest('hex').slice(0, 16));
     const digest = hashes.get(path);
@@ -65,7 +65,9 @@ function moduleReferences(code, path) {
   return refs;
 }
 
-export function renderDashboardAssetVersions(dashboardDir = DASHBOARD, { repoRoot = REPO, overlayRoot, removedPaths = [] } = {}) {
+export function renderDashboardAssetVersions(dashboardDir = DASHBOARD, { repoRoot = REPO, overlayRoot, removedPaths = [], appearanceRootUrl } = {}) {
+  if (appearanceRootUrl !== undefined && !/^\/ro\/client\/appearance\/root\.[a-f0-9]{16}\.json$/.test(appearanceRootUrl))
+    throw new Error('Invalid appearance root URL: require a pinned same-origin content identity');
   const root = resolve(dashboardDir);
   const repo = resolve(repoRoot);
   const overlay = overlayRoot && resolve(overlayRoot);
@@ -131,6 +133,11 @@ export function renderDashboardAssetVersions(dashboardDir = DASHBOARD, { repoRoo
     if (removed.has(pathKey(resolve(root, document)))) continue;
     const source = read(document).toString('utf8');
     let html = source.replace(generatedMap, '');
+    if (document === 'index.html' && appearanceRootUrl !== undefined) {
+      html = html.replace(/<link\b[^>]*\bdata-appearance-root\b[^>]*>\n?/gi, '');
+      if (!/<\/head\s*>/i.test(html)) throw new Error('Appearance root preload requires a document head');
+      html = html.replace(/<\/head\s*>/i, `<link rel="preload" as="fetch" href="${appearanceRootUrl}" crossorigin="anonymous" data-appearance-root>\n</head>`);
+    }
     const base = `${origin}/${document}`;
     const imports = new Map(), visited = new Set();
     const alias = url => {
@@ -206,7 +213,7 @@ export function syncDashboardAssetVersions(dashboardDir = DASHBOARD, { write = f
 }
 
 export function dashboardAssetSource(source) {
-  return source.replace(generatedMap, '').replace(elements, element => {
+  return source.replace(generatedMap, '').replace(/<link\b[^>]*\bdata-appearance-root\b[^>]*>\n?/gi, '').replace(elements, element => {
     if (element.startsWith('<!--')) return element;
     const tag = element.slice(0, element.indexOf('>') + 1);
     const name = /^<script\b/i.test(tag) ? 'src' : 'href';
@@ -234,14 +241,14 @@ export function checkDashboardAssetSources(dashboardDir = DASHBOARD, options = {
   return { changed: false, assets: result.assets, pages: result.documents.length };
 }
 
-export function buildDashboardAssetVersions({ repoRoot = REPO, overlayRoot, outputDir, removedPaths = [] } = {}) {
+export function buildDashboardAssetVersions({ repoRoot = REPO, overlayRoot, outputDir, removedPaths = [], appearanceRootUrl } = {}) {
   if (!outputDir) throw new Error('Build requires --output-dir outside source');
   const repo = resolve(repoRoot), output = resolve(outputDir);
   const sourceDashboard = resolve(repo, 'ops/ro-stack/dashboard');
   const outputDashboard = resolve(output, 'ops/ro-stack/dashboard');
   if (output === repo || output.startsWith(repo + sep) || repo.startsWith(output + sep))
     throw new Error('Build output must not overlap source');
-  const result = renderDashboardAssetVersions(sourceDashboard, { repoRoot: repo, overlayRoot, removedPaths });
+  const result = renderDashboardAssetVersions(sourceDashboard, { repoRoot: repo, overlayRoot, removedPaths, appearanceRootUrl });
   // Plan all dependencies before emitting anything. The caller seals HTML + assets together.
   for (const { document, html, source } of result.documents) {
     const target = join(outputDashboard, document);
@@ -253,8 +260,41 @@ export function buildDashboardAssetVersions({ repoRoot = REPO, overlayRoot, outp
   return { assets: result.assets, pages: result.documents.length };
 }
 
-export function checkDashboardCandidateVersions(repoRoot, candidateRoot, removedPaths = []) {
-  return syncDashboardAssetVersions(join(repoRoot, 'ops/ro-stack/dashboard'), { repoRoot, overlayRoot: candidateRoot, removedPaths });
+// The link app.js:3 turns the raw paperdoll on from: link[rel="preload"][as="fetch"][href*="/ro/client/appearance/root."].
+// Comments and whole script elements are consumed first, so markup inside them never counts.
+export function appearanceRootPreload(html) {
+  for (const [element] of html.matchAll(elements)) {
+    if (!/^<link\b/i.test(element)) continue;
+    const href = attribute(element, 'href');
+    if (attribute(element, 'rel') === 'preload' && attribute(element, 'as') === 'fetch' && href?.includes('/ro/client/appearance/root.')) return href;
+  }
+  return null;
+}
+
+// A candidate that carries its own index.html replaces the installed page. If the installed page preloads the
+// appearance root and the replacement does not, the paperdoll falls back without any error, so refuse it here.
+function assertAppearanceRootKept(repoRoot, candidateRoot) {
+  const page = root => join(root, 'ops/ro-stack/dashboard/index.html');
+  if (!existsSync(page(repoRoot)) || !existsSync(page(candidateRoot))) return;
+  const kept = appearanceRootPreload(readFileSync(page(repoRoot), 'utf8'));
+  if (kept && !appearanceRootPreload(readFileSync(page(candidateRoot), 'utf8')))
+    throw new Error(`APPEARANCE_ROOT_PRELOAD_DROPPED: production index.html preloads ${kept} but the candidate index.html does not, so the paperdoll would silently fall back; rebuild the candidate with --appearance-root-url ${kept}`);
+}
+
+// The a0v3 record that ships with this generator. Once it is deployable, a build for a tree that can serve the
+// record's root (appearance-static.mjs sends public/<url>.br) preloads it without anyone remembering
+// --appearance-root-url. An unauthorized record, or a tree where the root is not installed, changes nothing.
+const APPEARANCE_RECORD = fileURLToPath(new URL('../docs/project-control/odin-a0v3-private-assets.json', import.meta.url));
+export function authorizedAppearanceRoot(repoRoot, recordFile = APPEARANCE_RECORD) {
+  const record = JSON.parse(readFileSync(recordFile, 'utf8'));
+  if (record.deployable !== true) return { reason: 'the a0v3 record is not deployable' };
+  const url = String(record.rootUrl), file = join(repoRoot, 'public', url.slice(1) + '.br');
+  return existsSync(file) ? { url } : { reason: `${file} is not installed` };
+}
+
+export function checkDashboardCandidateVersions(repoRoot, candidateRoot, removedPaths = [], { appearanceRootUrl } = {}) {
+  assertAppearanceRootKept(repoRoot, candidateRoot);
+  return syncDashboardAssetVersions(join(repoRoot, 'ops/ro-stack/dashboard'), { repoRoot, overlayRoot: candidateRoot, removedPaths, appearanceRootUrl });
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
@@ -263,14 +303,20 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       write: { type: 'boolean' }, check: { type: 'boolean' }, 'dashboard-dir': { type: 'string' },
       'repo-root': { type: 'string' }, 'overlay-root': { type: 'string' },
       'output-dir': { type: 'string' }, 'check-candidate': { type: 'string' }, 'removed-path': { type: 'string', multiple: true },
+      'appearance-root-url': { type: 'string' }, 'appearance-record': { type: 'string' },
     } });
     if (values.write && values.check) throw new Error('Use --write or --check, not both');
     const repoRoot = values['repo-root'] ?? REPO;
     const removedPaths = values['removed-path'] ?? [];
-    const options = { repoRoot, overlayRoot: values['overlay-root'], removedPaths };
+    const options = { repoRoot, overlayRoot: values['overlay-root'], removedPaths, appearanceRootUrl: values['appearance-root-url'] };
     let result;
-    if (values['output-dir']) result = buildDashboardAssetVersions({ ...options, outputDir: values['output-dir'] });
-    else if (values['check-candidate']) result = checkDashboardCandidateVersions(repoRoot, values['check-candidate'], removedPaths);
+    if (values['output-dir']) {
+      // Only the build takes the root from the record; the checks judge the bytes they are given.
+      const root = options.appearanceRootUrl === undefined ? authorizedAppearanceRoot(repoRoot, values['appearance-record']) : { url: options.appearanceRootUrl };
+      result = buildDashboardAssetVersions({ ...options, outputDir: values['output-dir'], appearanceRootUrl: root.url });
+      console.log(`appearance root preload: ${root.url ?? `not added by this build (${root.reason})`}`);
+    }
+    else if (values['check-candidate']) result = checkDashboardCandidateVersions(repoRoot, values['check-candidate'], removedPaths, options);
     else if (values['dashboard-dir'] || values.write)
       result = syncDashboardAssetVersions(values['dashboard-dir'], { ...options, write: values.write });
     else result = checkDashboardAssetSources(join(repoRoot, 'ops/ro-stack/dashboard'), options);

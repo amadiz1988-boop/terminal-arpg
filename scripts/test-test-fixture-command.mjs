@@ -58,6 +58,18 @@ assert.equal(normalizeTestFixtureCommand({ ...request, adminSessionId: randomUUI
 assert.equal(normalizeTestFixtureCommand({ ...request, arguments: 'prontera\n@kickall' }, registry, admin, randomUUID()).status, 422);
 assert.equal(normalizeTestFixtureCommand(request, { identities: [] }, admin, randomUUID()).status, 403);
 assert.equal(normalizeTestFixtureCommand({ fixtureRole: 'TEST_SUPERUSER', command: 'kickall' }, registry, admin, randomUUID()).ok, true);
+// G8L-211: production acceptance identities mirror Native test_fixture_gm_policy.hpp kTestFixtureGmCanonical.
+for (const [accountId, characterId] of [[2000185, 150123], [2000186, 150124], [2000222, 150160]]) {
+  const row = registry.identities.find((entry) => entry.characterId === characterId);
+  assert.equal(row?.logicalRole, `TEST_ACCEPTANCE_${characterId}`);
+  assert.equal(row.accountId, accountId);
+  assert.equal(row.testFlag, true);
+  assert.deepEqual(row.allowedUse, ['正式機驗收：GM 準備等級／技能／道具']);
+  const admittedAcceptance = normalizeTestFixtureCommand({ accountId, characterId, command: 'baselevelup', arguments: '10' }, registry, admin, randomUUID());
+  assert.equal(admittedAcceptance.ok, true);
+  assert.equal(admittedAcceptance.payload.actorCharId, characterId);
+}
+assert.equal(registry.identities.filter((entry) => /^TEST_ACCEPTANCE_/.test(entry.logicalRole)).length, 3);
 assert.equal(testFixtureCommandResult({ action: 'test_fixture_atcommand', status: 'REJECTED', reasonCode: 'test_fixture_command_scope_denied' }).state, 'COMMAND_NOT_ALLOWED');
 assert.equal(testFixtureCommandResult({ action: 'test_fixture_atcommand', status: 'REJECTED', reasonCode: 'atcommand_permission_denied' }).state, 'DENIED');
 assert.equal(testFixtureCommandResult({ action: 'test_fixture_atcommand', status: 'ACCEPTED' }).state, 'QUEUED');
@@ -89,7 +101,8 @@ function fakeTransport({ testFlag = 1, accountOverride = null, revision = 7,
       assert.ok(match, 'native queue schema and payload hash');
       queued = { requestId: match[1], charId: Number(match[2]), payload: JSON.parse(match[3]), hash: match[4] };
       wakeOrder.push('insert');
-      return '';
+      assert.ok(statement.endsWith('SELECT ROW_COUNT();'));
+      return '1';
     }
     if (statement.includes('FROM persistent_agent_command c')) {
       if (!queued) return '';

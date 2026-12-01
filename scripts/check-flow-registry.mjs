@@ -22,7 +22,7 @@ export const SERVER_ENTRY = 'ops/ro-stack/dashboard.mjs';
 export const CLIENT_ROOT = 'ops/ro-stack/dashboard';
 // Ceilings live here, not in the registry, so raising one shows up in review. Both may only go down: the CLI run also fails
 // when UNTRIAGED is below the ceiling (lower it), and the unit test pins the ceiling this guard shipped with.
-export const LIMITS = Object.freeze({ untriagedMax: 0, allowMax: 0, flowsWithoutEntriesMax: 40 });
+export const LIMITS = Object.freeze({ untriagedMax: 0, allowMax: 0, flowsWithoutEntriesMax: 39 });
 // What this guard does not see yet. Every run prints each as a WARN; one past `until` fails (KNOWN_GAP_EXPIRED). Each has an
 // owner. The unit test compares this list with origin/main's: an `until` may only move earlier, a gap may only leave by
 // moving to FIXED_GAPS with the test that proves it (docs/g211/flow-registry.md lists the same ids).
@@ -37,6 +37,8 @@ export const FIXED_GAPS = Object.freeze([]);
 // Owned here, not by the registry (a registry `exclude` fails). A file that production code imports is scanned anyway.
 export const DEFAULT_EXCLUDE = Object.freeze([
   '(^|/)test-[^/]*$', '\\.test\\.mjs$', '(^|/)tests/', '(^|/)krm-[^/]*$', '(^|/)deploy[^/]*(/|$)', '(^|/)dev-console/', '/poc/[^/]+/preview-server\\.mjs$',
+  // G8L-211 B1: roBrowserLegacy verbatim (GPL-3, browser side, not wired into any page yet); B3 wiring gets its own flow review.
+  '(^|/)dashboard/vendor/rbl/',
 ]);
 // The name lists both layers use live in the registry `rules` (one copy of the data). Each must be there; the unit test lets
 // a list only grow compared with origin/main. DOM_EVENTS below stays here: adding a name to it would hide an SSE listen.

@@ -1,7 +1,7 @@
 // G8L-211 TT-W: B1-B3 over the generated Native notify fields, synchronized from the Native branch HEAD.
 // What runs on real code:
 //   - B1 on the page's own maps: NATIVE_FIELDS and KNOWN_NOT_DRAWN do not overlap, every model path is in MODEL_CELLS;
-//   - B2 on every produced key the page knows (37): one value pushed through the REAL relay -> project -> merge -> dirty cells;
+//   - B2 on every pinned or drawn key the page knows: one value pushed through the REAL relay -> project -> merge -> dirty cells;
 //   - the legacy group `notify-fields` is true only while app.js does not apply pushed fields through StateApply.
 // Prefixes: B1_UNMAPPED: B1_BOTH: B2_EXTRA_CELL: B2_FETCH: B3_BYTES: STALE_LEGACY:
 import test from 'node:test';
@@ -25,12 +25,14 @@ test('B1 on the page maps: no key is both drawn and known-not-drawn; every model
 });
 
 test('B2 on every key the page knows: only that key\'s cells turn dirty; a known-not-drawn key marks nothing; 0 fetches', async () => {
-  // near / notice / sk are designed in state-apply.js but Native does not produce them yet (PLAN §3.2 deadline 11-09, TT-N N-VALUES).
-  const designed = new Set(['near', 'notice', 'sk']);
+  // near / notice remain designed. sk is replayed from pinned Native SkillFeed/Notifier through both consumers and browser UI.
+  const designed = new Set(['near', 'notice']);
   const keys = [...Object.keys(NATIVE_FIELDS), ...Object.keys(KNOWN_NOT_DRAWN)].filter(key => !designed.has(key));
-  // +1 standbyReason (DECISIONS 2026-10-20「目前待機原因」欄位 M3 一小片; W1 hotfix v2 draws it, arv is now known-not-drawn history)
-  // LOOK-CONTRACT §4.2 adds look to the 37 existing keys; keep the exact closed-table count.
-  assert.equal(keys.length, 38, 'Native56a1 + LOOK: exactly 38 keys, including standbyReason, closedThrough, dest and look');
+  // DECISIONS.md:1875: the closed table follows the pinned Native keys plus drawn extensions (LOOK-CONTRACT §4.2).
+  const { fields } = JSON.parse(readFileSync(copy, 'utf8'));
+  const expected = [...new Set([...fields.map(field => field.key), ...Object.keys(NATIVE_FIELDS)])].filter(key => !designed.has(key));
+  assert.equal(keys.length, expected.length, 'the page covers the pinned Native keys and its drawn extensions exactly');
+  assert.deepEqual([...keys].sort(), expected.sort());
   const failures = await checkB2(keys.map(key => ({ key, shape: null })), createRealEnv());
   assert.deepEqual(failures, [], failures.join('\n'));
 });

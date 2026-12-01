@@ -170,7 +170,7 @@ export async function launchChrome(executable,onEvent){
   async function settleBrowser(){
     const initial=await cleanup();
     if(initial.browser&&initial.listener&&initial.profile_removed)return initial;
-    const until=Date.now()+TERMINATION_TAIL_MS,remaining=()=>Math.max(0,until-Date.now());
+    let until=Date.now()+TERMINATION_TAIL_MS;const remaining=()=>Math.max(0,until-Date.now());
     let browser=false,listener=false;
     const retained=error=>({browser,listener,profile_removed:false,retained_profile:profile,cleanup_error:error});
     // Never remove a live root's profile, even when termination was already requested successfully.
@@ -180,6 +180,9 @@ export async function launchChrome(executable,onEvent){
     if(treeError)return retained(treeError);
     try{
       if(process.platform==='win32'&&child.pid)await reapBrowserTree(profile,captured,child.pid,until,{phase:'settlement',inventory:cleanupDiagnostics.inventory});
+      // The owner query is one opaque OS call that may legitimately run the whole bound on a saturated host; the listener probe and the
+      // profile removal that follow get their own bound instead of the remainder it consumed.
+      until=Date.now()+TERMINATION_TAIL_MS;
       browser=true;
       listener=await listenerClosed(port,until);
       if(!listener)return retained('BROWSER_CLEANUP_TIMEOUT:tree');

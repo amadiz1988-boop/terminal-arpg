@@ -18,7 +18,7 @@ $BaseManifest=$null;$StoragePlan=$null;$RestartDashboard=$false
 $SourceCommit='aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
 $RemovePaths=@($c.remove)
 $mode='DRY_RUN'
-$allowedExt='.mjs','.js','.css','.html','.json','.gz','.svg','.png','.webp','.jpg','.woff2','.txt'
+$allowedExt='.mjs','.js','.css','.html','.json','.gz','.svg','.png','.webp','.jpg','.woff2','.txt','.bin'
 $recordPath=Join-Path $run 'record.json'
 $file=Join-Path $here ($c.script+'-211.ps1')
 $tokens=$null;$errors=$null

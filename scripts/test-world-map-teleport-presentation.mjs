@@ -65,7 +65,7 @@ test('browser wiring retains authoritative and nonconsumable gates', async () =>
   const source = await readFile('ops/ro-stack/dashboard/app.js', 'utf8');
   assert.match(source, /worldMapTravelPresentation\.preflightAccepted/);
   assert.match(source, /worldMapTravelPresentation\.authoritativeArrival\(arrival\.player\.currentMap/);
-  assert.match(source, /nonConsumableTravelItem\s*\?\s*Boolean\(entry\) &&\s*Number\(entry\.amount\) === Number\(before\?\.amount\) &&\s*authoritativePositionChanged\(beforePosition, afterPosition\)/);
+  assert.doesNotMatch(source, /authoritativePositionChanged/, 'R3：道具指令只看本 commandId 的 Native 結果，不從背包或位置推定');
   assert.ok(/if \(confirmed\) \{[\s\S]*?action === 'use' && Number\(before\?\.itemId\) === 601/.test(source),
     'Fly sound follows confirmed item use');
   assert.match(source, /Number\(before\?\.itemId\) === 601/);
@@ -91,7 +91,8 @@ test('browser wiring retains authoritative and nonconsumable gates', async () =>
   assert.match(source, /session\.gain\.gain\.value = audible\(\) \? volume\(\) : 0/);
   assert.match(source, /session\.audio\.muted = !audible\(\)/);
   assert.match(source, /if \(!worldMapTravelPresentation\?\.isTransitionActive\(\) &&[\s\S]*?audioPrefs\.musicEnabled/);
-  assert.match(source, /if \(worldMapTravelPresentation\?\.isTransitionActive\(\)\) return;\s*const bgm/);
+  assert.match(source, /function setMusicContext\(context\) \{\s*if \(worldMapTravelPresentation\?\.isTransitionActive\(\)\) return;[^]*?const bgm = \$\('#bgm'\)/,
+    'R4: a transition returns before the BGM element is touched or switched');
   assert.doesNotMatch(source, /playCombatSound\('warp'/);
 });
 

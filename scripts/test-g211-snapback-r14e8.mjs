@@ -12,11 +12,12 @@ import {playerGameplayLiveStatus} from '../ops/ro-stack/player-gameplay-log.mjs'
 import {PaNotifyRelay} from '../ops/ro-stack/pa-notify-relay.mjs';
 import {createLiveProjection} from '../ops/ro-stack/pa-live-projection.mjs';
 import {FakeTransport, full} from './g211-notify-fixtures.mjs';
+import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
 const read = file => process.env.G211_R14E8_BASELINE === '1'
   ? execFileSync('git', ['show', `2c8dbe83:${file}`], {encoding: 'utf8', windowsHide: true})
   : readFileSync(new URL('../' + file, import.meta.url), 'utf8');
 const dashboard = read('ops/ro-stack/dashboard.mjs'), app = read('ops/ro-stack/dashboard/app.js');
-const D = vm.runInNewContext(read('ops/ro-stack/dashboard/state-delta.js') + '; StateDelta', {setTimeout, clearTimeout, AbortController, TextDecoder});
+const D = loadDashboardCore({files: ['state-delta'], autoRequires: false, context: {setTimeout, clearTimeout, AbortController, TextDecoder}}).StateDelta;
 const slice = (start, end) => {
   const a = dashboard.indexOf(start), b = dashboard.indexOf(end, a);
   assert.ok(a >= 0 && b > a, start);
@@ -274,11 +275,11 @@ test('B92 actual item action sends one POST on 409, no GET/refresh/resend, then 
   for (const [payload, expected] of [[{admission: 'refused', code: 'revision_conflict', error: 'stale'}, 'REJECTED'], [{code: 'revision_conflict', error: 'stale'}, undefined]]) {
     const real = vm.createContext({console, Map, Set, Promise, Object, Number, Boolean, String, JSON, Math, Array, Error, AbortController, setTimeout, clearTimeout, performance});
     real.globalThis = real;
-    for (const file of ['state-delta.js', 'state-delta-view.js', 'command-tracking.js', 'state-delta-commands.js']) vm.runInContext(read('ops/ro-stack/dashboard/' + file), real);
+    loadDashboardCore({files: ['state-delta', 'state-delta-view', 'command-tracking', 'state-delta-commands'], autoRequires: false, context: real});
     vm.runInContext(appFunction('deliverAppCommand') + appFunction('rejectAppCommand'), real);
     const calls = [], notices = [];
     const context = {action: 'use', trackedIdentity: {binId: 1, itemKey: 'slot', inventoryIndex: 4}, identity: {binId: 1, itemKey: 'slot', inventoryIndex: 4},
-      before: {inventoryGeneration: 9}, experience: null, itemCommand: {commandId: 'c1'}, charId: 7,
+      before: {inventoryGeneration: 9}, experience: null, cardIntent: null, itemCommand: {commandId: 'c1'}, charId: 7,
       scope: {signal: new AbortController().signal, isCurrent: () => true},
       item: {classList: {remove() {}}}, setItemActionNotice: text => notices.push(text),
       StateDelta: real.StateDelta, deliverAppCommand: real.deliverAppCommand, rejectAppCommand: real.rejectAppCommand,

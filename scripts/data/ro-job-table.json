@@ -1,0 +1,660 @@
+{
+  "schema": "ro-job-table-v1",
+  "sources": {
+    "ids": "rAthena src/common/mmo.hpp enum e_job (JOB_KNIGHT2=13, JOB_CRUSADER2=21, JOB_TAEKWON=4046)",
+    "openJobs": "Native conf/world_tree_job_change.json rules currentJob/nextJob and displayNameZh",
+    "legacyNames": "Web app.js jobNames live class names for first-job-only classes 23/24/25/4046 (no Native open rule)",
+    "kinds": "open = Native world-tree rule job; mount = rAthena mounted view of the base job (13 of 7, 21 of 14), not a separate class; legacy = retired first-job route classes that existing characters may still hold; trans = rebirth classes 4001-4021; third = 4054-4079 incl. _T; expanded = 4047/4049",
+    "transThirdNames": "twRO client msgstringtable.txt lines 1630-1688 (OpenKore tables/twRO, job name block); trans-third (_T) ids reuse the third-job name as the client does",
+    "bodyKeys": "roBrowser DB/Jobs/JobNameTable.js: ids sharing one body sprite share one key (4001-4007 = first-job sprites, _T = third-job sprite); mount ids (4014, 4022, 4080-4087) key to their base job like 13/21",
+    "base": "base = id of the job whose A0 body this class falls back to when root.jobMap has no entry: the same lineage second job (rAthena skill tree: RK/LK<-Knight, GX/AX<-Assassin ...), first job for 4001-4007, Taekwon for 4047/4049"
+  },
+  "jobs": [
+    {
+      "id": 0,
+      "enum": "JOB_NOVICE",
+      "key": "novice",
+      "zh": "初心者",
+      "kind": "open"
+    },
+    {
+      "id": 1,
+      "enum": "JOB_SWORDMAN",
+      "key": "swordsman",
+      "zh": "劍士",
+      "kind": "open"
+    },
+    {
+      "id": 2,
+      "enum": "JOB_MAGE",
+      "key": "mage",
+      "zh": "魔法師",
+      "kind": "open"
+    },
+    {
+      "id": 3,
+      "enum": "JOB_ARCHER",
+      "key": "archer",
+      "zh": "弓箭手",
+      "kind": "open"
+    },
+    {
+      "id": 4,
+      "enum": "JOB_ACOLYTE",
+      "key": "acolyte",
+      "zh": "服事",
+      "kind": "open"
+    },
+    {
+      "id": 5,
+      "enum": "JOB_MERCHANT",
+      "key": "merchant",
+      "zh": "商人",
+      "kind": "open"
+    },
+    {
+      "id": 6,
+      "enum": "JOB_THIEF",
+      "key": "thief",
+      "zh": "盜賊",
+      "kind": "open"
+    },
+    {
+      "id": 7,
+      "enum": "JOB_KNIGHT",
+      "key": "knight",
+      "zh": "騎士",
+      "kind": "open"
+    },
+    {
+      "id": 8,
+      "enum": "JOB_PRIEST",
+      "key": "priest",
+      "zh": "祭司",
+      "kind": "open"
+    },
+    {
+      "id": 9,
+      "enum": "JOB_WIZARD",
+      "key": "wizard",
+      "zh": "巫師",
+      "kind": "open"
+    },
+    {
+      "id": 10,
+      "enum": "JOB_BLACKSMITH",
+      "key": "blacksmith",
+      "zh": "鐵匠",
+      "kind": "open"
+    },
+    {
+      "id": 11,
+      "enum": "JOB_HUNTER",
+      "key": "hunter",
+      "zh": "獵人",
+      "kind": "open"
+    },
+    {
+      "id": 12,
+      "enum": "JOB_ASSASSIN",
+      "key": "assassin",
+      "zh": "刺客",
+      "kind": "open"
+    },
+    {
+      "id": 13,
+      "enum": "JOB_KNIGHT2",
+      "key": "knight",
+      "zh": "騎士",
+      "kind": "mount"
+    },
+    {
+      "id": 14,
+      "enum": "JOB_CRUSADER",
+      "key": "crusader",
+      "zh": "十字軍",
+      "kind": "open"
+    },
+    {
+      "id": 15,
+      "enum": "JOB_MONK",
+      "key": "monk",
+      "zh": "武道家",
+      "kind": "open"
+    },
+    {
+      "id": 16,
+      "enum": "JOB_SAGE",
+      "key": "sage",
+      "zh": "賢者",
+      "kind": "open"
+    },
+    {
+      "id": 17,
+      "enum": "JOB_ROGUE",
+      "key": "rogue",
+      "zh": "流氓",
+      "kind": "open"
+    },
+    {
+      "id": 18,
+      "enum": "JOB_ALCHEMIST",
+      "key": "alchemist",
+      "zh": "鍊金術師",
+      "kind": "open"
+    },
+    {
+      "id": 19,
+      "enum": "JOB_BARD",
+      "key": "bard",
+      "zh": "吟遊詩人",
+      "kind": "open"
+    },
+    {
+      "id": 20,
+      "enum": "JOB_DANCER",
+      "key": "dancer",
+      "zh": "舞孃",
+      "kind": "open"
+    },
+    {
+      "id": 21,
+      "enum": "JOB_CRUSADER2",
+      "key": "crusader",
+      "zh": "十字軍",
+      "kind": "mount"
+    },
+    {
+      "id": 23,
+      "enum": "JOB_SUPER_NOVICE",
+      "key": "supernovice",
+      "zh": "超級初心者",
+      "kind": "legacy"
+    },
+    {
+      "id": 24,
+      "enum": "JOB_GUNSLINGER",
+      "key": "gunslinger",
+      "zh": "神槍手",
+      "kind": "legacy"
+    },
+    {
+      "id": 25,
+      "enum": "JOB_NINJA",
+      "key": "ninja",
+      "zh": "忍者",
+      "kind": "legacy"
+    },
+    {
+      "id": 4001,
+      "enum": "JOB_NOVICE_HIGH",
+      "key": "novice",
+      "zh": "進階初學者",
+      "kind": "trans",
+      "base": 0
+    },
+    {
+      "id": 4002,
+      "enum": "JOB_SWORDMAN_HIGH",
+      "key": "swordsman",
+      "zh": "進階劍士",
+      "kind": "trans",
+      "base": 1
+    },
+    {
+      "id": 4003,
+      "enum": "JOB_MAGE_HIGH",
+      "key": "mage",
+      "zh": "進階魔法師",
+      "kind": "trans",
+      "base": 2
+    },
+    {
+      "id": 4004,
+      "enum": "JOB_ARCHER_HIGH",
+      "key": "archer",
+      "zh": "進階弓箭手",
+      "kind": "trans",
+      "base": 3
+    },
+    {
+      "id": 4005,
+      "enum": "JOB_ACOLYTE_HIGH",
+      "key": "acolyte",
+      "zh": "進階服事",
+      "kind": "trans",
+      "base": 4
+    },
+    {
+      "id": 4006,
+      "enum": "JOB_MERCHANT_HIGH",
+      "key": "merchant",
+      "zh": "進階商人",
+      "kind": "trans",
+      "base": 5
+    },
+    {
+      "id": 4007,
+      "enum": "JOB_THIEF_HIGH",
+      "key": "thief",
+      "zh": "進階盜賊",
+      "kind": "trans",
+      "base": 6
+    },
+    {
+      "id": 4008,
+      "enum": "JOB_LORD_KNIGHT",
+      "key": "lordknight",
+      "zh": "騎士領主",
+      "kind": "trans",
+      "base": 7
+    },
+    {
+      "id": 4009,
+      "enum": "JOB_HIGH_PRIEST",
+      "key": "highpriest",
+      "zh": "神官",
+      "kind": "trans",
+      "base": 8
+    },
+    {
+      "id": 4010,
+      "enum": "JOB_HIGH_WIZARD",
+      "key": "highwizard",
+      "zh": "超魔導師",
+      "kind": "trans",
+      "base": 9
+    },
+    {
+      "id": 4011,
+      "enum": "JOB_WHITESMITH",
+      "key": "whitesmith",
+      "zh": "神工匠",
+      "kind": "trans",
+      "base": 10
+    },
+    {
+      "id": 4012,
+      "enum": "JOB_SNIPER",
+      "key": "sniper",
+      "zh": "神射手",
+      "kind": "trans",
+      "base": 11
+    },
+    {
+      "id": 4013,
+      "enum": "JOB_ASSASSIN_CROSS",
+      "key": "assassincross",
+      "zh": "十字刺客",
+      "kind": "trans",
+      "base": 12
+    },
+    {
+      "id": 4014,
+      "enum": "JOB_LORD_KNIGHT2",
+      "key": "lordknight",
+      "zh": "騎士領主",
+      "kind": "mount",
+      "base": 7
+    },
+    {
+      "id": 4015,
+      "enum": "JOB_PALADIN",
+      "key": "paladin",
+      "zh": "聖殿十字軍",
+      "kind": "trans",
+      "base": 14
+    },
+    {
+      "id": 4016,
+      "enum": "JOB_CHAMPION",
+      "key": "champion",
+      "zh": "武術宗師",
+      "kind": "trans",
+      "base": 15
+    },
+    {
+      "id": 4017,
+      "enum": "JOB_PROFESSOR",
+      "key": "professor",
+      "zh": "智者",
+      "kind": "trans",
+      "base": 16
+    },
+    {
+      "id": 4018,
+      "enum": "JOB_STALKER",
+      "key": "stalker",
+      "zh": "神行太保",
+      "kind": "trans",
+      "base": 17
+    },
+    {
+      "id": 4019,
+      "enum": "JOB_CREATOR",
+      "key": "creator",
+      "zh": "創造者",
+      "kind": "trans",
+      "base": 18
+    },
+    {
+      "id": 4020,
+      "enum": "JOB_CLOWN",
+      "key": "clown",
+      "zh": "搞笑藝人",
+      "kind": "trans",
+      "base": 19
+    },
+    {
+      "id": 4021,
+      "enum": "JOB_GYPSY",
+      "key": "gypsy",
+      "zh": "冷豔舞姬",
+      "kind": "trans",
+      "base": 20
+    },
+    {
+      "id": 4022,
+      "enum": "JOB_PALADIN2",
+      "key": "paladin",
+      "zh": "聖殿十字軍",
+      "kind": "mount",
+      "base": 14
+    },
+    {
+      "id": 4046,
+      "enum": "JOB_TAEKWON",
+      "key": "taekwon",
+      "zh": "跆拳",
+      "kind": "legacy"
+    },
+    {
+      "id": 4047,
+      "enum": "JOB_STAR_GLADIATOR",
+      "key": "stargladiator",
+      "zh": "拳聖",
+      "kind": "expanded",
+      "base": 4046
+    },
+    {
+      "id": 4049,
+      "enum": "JOB_SOUL_LINKER",
+      "key": "soullinker",
+      "zh": "悟靈士",
+      "kind": "expanded",
+      "base": 4046
+    },
+    {
+      "id": 4054,
+      "enum": "JOB_RUNE_KNIGHT",
+      "key": "runeknight",
+      "zh": "盧恩騎士",
+      "kind": "third",
+      "base": 7
+    },
+    {
+      "id": 4055,
+      "enum": "JOB_WARLOCK",
+      "key": "warlock",
+      "zh": "咒術士",
+      "kind": "third",
+      "base": 9
+    },
+    {
+      "id": 4056,
+      "enum": "JOB_RANGER",
+      "key": "ranger",
+      "zh": "遊俠",
+      "kind": "third",
+      "base": 11
+    },
+    {
+      "id": 4057,
+      "enum": "JOB_ARCH_BISHOP",
+      "key": "archbishop",
+      "zh": "大主教",
+      "kind": "third",
+      "base": 8
+    },
+    {
+      "id": 4058,
+      "enum": "JOB_MECHANIC",
+      "key": "mechanic",
+      "zh": "機械工匠",
+      "kind": "third",
+      "base": 10
+    },
+    {
+      "id": 4059,
+      "enum": "JOB_GUILLOTINE_CROSS",
+      "key": "guillotinecross",
+      "zh": "十字斬首者",
+      "kind": "third",
+      "base": 12
+    },
+    {
+      "id": 4060,
+      "enum": "JOB_RUNE_KNIGHT_T",
+      "key": "runeknight",
+      "zh": "盧恩騎士",
+      "kind": "third",
+      "base": 7
+    },
+    {
+      "id": 4061,
+      "enum": "JOB_WARLOCK_T",
+      "key": "warlock",
+      "zh": "咒術士",
+      "kind": "third",
+      "base": 9
+    },
+    {
+      "id": 4062,
+      "enum": "JOB_RANGER_T",
+      "key": "ranger",
+      "zh": "遊俠",
+      "kind": "third",
+      "base": 11
+    },
+    {
+      "id": 4063,
+      "enum": "JOB_ARCH_BISHOP_T",
+      "key": "archbishop",
+      "zh": "大主教",
+      "kind": "third",
+      "base": 8
+    },
+    {
+      "id": 4064,
+      "enum": "JOB_MECHANIC_T",
+      "key": "mechanic",
+      "zh": "機械工匠",
+      "kind": "third",
+      "base": 10
+    },
+    {
+      "id": 4065,
+      "enum": "JOB_GUILLOTINE_CROSS_T",
+      "key": "guillotinecross",
+      "zh": "十字斬首者",
+      "kind": "third",
+      "base": 12
+    },
+    {
+      "id": 4066,
+      "enum": "JOB_ROYAL_GUARD",
+      "key": "royalguard",
+      "zh": "皇家禁衛隊",
+      "kind": "third",
+      "base": 14
+    },
+    {
+      "id": 4067,
+      "enum": "JOB_SORCERER",
+      "key": "sorcerer",
+      "zh": "妖術師",
+      "kind": "third",
+      "base": 16
+    },
+    {
+      "id": 4068,
+      "enum": "JOB_MINSTREL",
+      "key": "minstrel",
+      "zh": "宮廷樂師",
+      "kind": "third",
+      "base": 19
+    },
+    {
+      "id": 4069,
+      "enum": "JOB_WANDERER",
+      "key": "wanderer",
+      "zh": "浪姬舞者",
+      "kind": "third",
+      "base": 20
+    },
+    {
+      "id": 4070,
+      "enum": "JOB_SURA",
+      "key": "sura",
+      "zh": "修羅",
+      "kind": "third",
+      "base": 15
+    },
+    {
+      "id": 4071,
+      "enum": "JOB_GENETIC",
+      "key": "genetic",
+      "zh": "基因學者",
+      "kind": "third",
+      "base": 18
+    },
+    {
+      "id": 4072,
+      "enum": "JOB_SHADOW_CHASER",
+      "key": "shadowchaser",
+      "zh": "魅影追蹤者",
+      "kind": "third",
+      "base": 17
+    },
+    {
+      "id": 4073,
+      "enum": "JOB_ROYAL_GUARD_T",
+      "key": "royalguard",
+      "zh": "皇家禁衛隊",
+      "kind": "third",
+      "base": 14
+    },
+    {
+      "id": 4074,
+      "enum": "JOB_SORCERER_T",
+      "key": "sorcerer",
+      "zh": "妖術師",
+      "kind": "third",
+      "base": 16
+    },
+    {
+      "id": 4075,
+      "enum": "JOB_MINSTREL_T",
+      "key": "minstrel",
+      "zh": "宮廷樂師",
+      "kind": "third",
+      "base": 19
+    },
+    {
+      "id": 4076,
+      "enum": "JOB_WANDERER_T",
+      "key": "wanderer",
+      "zh": "浪姬舞者",
+      "kind": "third",
+      "base": 20
+    },
+    {
+      "id": 4077,
+      "enum": "JOB_SURA_T",
+      "key": "sura",
+      "zh": "修羅",
+      "kind": "third",
+      "base": 15
+    },
+    {
+      "id": 4078,
+      "enum": "JOB_GENETIC_T",
+      "key": "genetic",
+      "zh": "基因學者",
+      "kind": "third",
+      "base": 18
+    },
+    {
+      "id": 4079,
+      "enum": "JOB_SHADOW_CHASER_T",
+      "key": "shadowchaser",
+      "zh": "魅影追蹤者",
+      "kind": "third",
+      "base": 17
+    },
+    {
+      "id": 4080,
+      "enum": "JOB_RUNE_KNIGHT2",
+      "key": "runeknight",
+      "zh": "盧恩騎士",
+      "kind": "mount",
+      "base": 7
+    },
+    {
+      "id": 4081,
+      "enum": "JOB_RUNE_KNIGHT_T2",
+      "key": "runeknight",
+      "zh": "盧恩騎士",
+      "kind": "mount",
+      "base": 7
+    },
+    {
+      "id": 4082,
+      "enum": "JOB_ROYAL_GUARD2",
+      "key": "royalguard",
+      "zh": "皇家禁衛隊",
+      "kind": "mount",
+      "base": 14
+    },
+    {
+      "id": 4083,
+      "enum": "JOB_ROYAL_GUARD_T2",
+      "key": "royalguard",
+      "zh": "皇家禁衛隊",
+      "kind": "mount",
+      "base": 14
+    },
+    {
+      "id": 4084,
+      "enum": "JOB_RANGER2",
+      "key": "ranger",
+      "zh": "遊俠",
+      "kind": "mount",
+      "base": 11
+    },
+    {
+      "id": 4085,
+      "enum": "JOB_RANGER_T2",
+      "key": "ranger",
+      "zh": "遊俠",
+      "kind": "mount",
+      "base": 11
+    },
+    {
+      "id": 4086,
+      "enum": "JOB_MECHANIC2",
+      "key": "mechanic",
+      "zh": "機械工匠",
+      "kind": "mount",
+      "base": 10
+    },
+    {
+      "id": 4087,
+      "enum": "JOB_MECHANIC_T2",
+      "key": "mechanic",
+      "zh": "機械工匠",
+      "kind": "mount",
+      "base": 10
+    }
+  ]
+}

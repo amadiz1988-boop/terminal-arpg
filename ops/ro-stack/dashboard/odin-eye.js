@@ -2,7 +2,7 @@
 // 效果與參數直接移植使用者定案的原型 g211-odin-eye-ui/shatter-v8.html（SPEC 10/28 v8～v10）：
 // 右上角震波＋水波、LOG 黑底沿邊界崩解露出約四成、重力波隆起（只有柔光沒有亮線）、
 // 垂直光束（呼吸柔光柱＋呼吸盧恩）、三色呼吸主題、碰到光束的字被拉走並分解成粒子、關閉反向復原。
-// 邊界與高度場只在開啟（或 LOG 尺寸改變）時算一次；沒開眼時不跑 rAF、不掛觀察者。
+// 邊界與高度場只在開啟（或 LOG 尺寸改變）時算一次；沒開眼時不跑 rAF、不掛觀察者。按鈕三段（12/01）：關 → 半開 → 全開（odin-eye-post.js full）→ 反向復原後關眼。
 (function attachOdinEye(root) {
   'use strict';
   const TAU = Math.PI * 2;
@@ -15,13 +15,12 @@
   ];
   const RUNES = 'ᚠᚢᚦᚨᚱᚲᚷᚹᚺᚾᛁᛃᛇᛈᛉᛊᛏᛒᛖᛗᛚᛜᛞᛟ';
   const RF = '"Segoe UI Historic","Noto Sans Runic",serif';
-  const PROTO_TOP = 326; // 原型 LOG 內容頂端的畫布 y；保留同一相位，讓 390 寬時邊界與原型一致
-  const CS = 24, RW_L = 34, RW_G = 52, FLOOR = -0.75, ZM = 2, CELL = 6, FEET = 18, DUR = 1600;
+  const FLOOR = -0.75, ZM = 2, CELL = 6, FEET = 18, DUR = 1600;
+  const SCENE_STAGE = { pxPerCell: 35 / ZM, feet: FEET };
   const STORAGE_KEY = 'ghostIsland.odinEye.open';
   const KILL_LINE = /^\[擊倒\]/;
   const sm = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
   const cl = (x, a, b) => Math.max(a, Math.min(b, x));
-  const rnd = (s) => { s = Math.sin(s * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
   const pick = (a) => a[Math.floor(Math.random() * a.length)];
 
   // 三色呼吸主題：金鴉枝眼→符文石盤→星空符文，5 秒一輪（吸氣變亮、吐氣換色）。
@@ -38,122 +37,7 @@
 
   // 邊界、碎片、光束基點與高度場。座標＝#log 外框的 CSS px，原點左上、崩解中心在右上角。
   // 距離場用 q（≥2）px 一格計算（約 6 萬格內），之後盒模糊＋平滑放大，與原型逐 px 的結果肉眼相同；公式仍以 px 為單位。
-  function buildField(width, height) {
-    const W = Math.max(8, Math.round(width)), H = Math.max(8, Math.round(height));
-    const corner = { x: W, y: 0 };
-    const P1 = { x: W * 0.1, y: 0 }, P2 = { x: W, y: H * 0.9 };
-    const LX = P2.x - P1.x, LY = P2.y - P1.y, LL = Math.hypot(LX, LY);
-    const rawSd = (x, y) => (LX * (y - P1.y) - LY * (x - P1.x)) / LL;
-    const SGN = rawSd(corner.x, corner.y) < 0 ? 1 : -1;
-    const S = (x, y) => { const yy = y + PROTO_TOP; return SGN * rawSd(x, y) + 14 * Math.sin(x * 0.045 + 1.3) + 9 * Math.sin(yy * 0.07 + 0.4) + 6 * Math.sin((x + yy) * 0.13); };
-    // 碎片：抖動網格三角化
-    const cols = Math.ceil(W / CS), rows = Math.ceil(H / CS), V = [];
-    for (let j = 0; j <= rows; j++)
-      for (let i = 0; i <= cols; i++) {
-        let x = Math.min(W, i * CS), y = j * CS;
-        if (i > 0 && i < cols) x += (rnd(i * 7 + j * 13) - 0.5) * CS * 0.75;
-        if (j > 0 && j < rows) y += (rnd(i * 11 + j * 5 + 3) - 0.5) * CS * 0.75;
-        V.push([x, Math.min(y, H)]);
-      }
-    const vi = (i, j) => j * (cols + 1) + i, shards = [], edgeMap = new Map();
-    let areaRev = 0, areaAll = 0;
-    for (let j = 0; j < rows; j++)
-      for (let i = 0; i < cols; i++) {
-        const a = vi(i, j), b = vi(i + 1, j), c = vi(i + 1, j + 1), d = vi(i, j + 1);
-        const tris = rnd(i * 3 + j * 17) < 0.5 ? [[a, b, c], [a, c, d]] : [[a, b, d], [b, c, d]];
-        for (const tr of tris) {
-          const p = tr.map((k) => V[k]), cx = (p[0][0] + p[1][0] + p[2][0]) / 3, cy = (p[0][1] + p[1][1] + p[2][1]) / 3;
-          const ar = Math.abs((p[1][0] - p[0][0]) * (p[2][1] - p[0][1]) - (p[2][0] - p[0][0]) * (p[1][1] - p[0][1])) / 2;
-          const s = { p, cx, cy, rev: S(cx, cy) < 0, dist: Math.hypot(cx - corner.x, cy - corner.y), jit: rnd(cx * 0.31 + cy * 0.71) * 0.14, broken: false, idx: shards.length };
-          areaAll += ar; if (s.rev) areaRev += ar;
-          shards.push(s);
-          for (let e = 0; e < 3; e++) {
-            const u = tr[e], w = tr[(e + 1) % 3], key = Math.min(u, w) + '-' + Math.max(u, w);
-            if (!edgeMap.has(key)) edgeMap.set(key, { a: u, b: w, s: [] });
-            edgeMap.get(key).s.push(s.idx);
-          }
-        }
-      }
-    const bEdges = [];
-    for (const e of edgeMap.values())
-      if (e.s.length === 2) {
-        const [s1, s2] = e.s.map((i) => shards[i]);
-        if (s1.rev !== s2.rev) bEdges.push({ rev: s1.rev ? s1 : s2, mx: (V[e.a][0] + V[e.b][0]) / 2, my: (V[e.a][1] + V[e.b][1]) / 2 });
-      }
-    const revShards = shards.filter((s) => s.rev);
-    const maxDist = Math.max(1, ...revShards.map((s) => s.dist));
-    // 原型 390 寬時崩解約 1.4 秒；寬桌面面板加快前沿，讓時長維持同一感受（速度下限＝原型 300 px/s）。
-    const speed = Math.max(300, maxDist / 1.25), collapseMs = (maxDist / speed + 0.14) * 1000;
-    const beams = [];
-    for (let k = 0; k < 7 && bEdges.length; k++) {
-      const u = 0.1 + (0.8 * k) / 6;
-      let best = bEdges[0], bd = 1e9;
-      for (const e of bEdges) {
-        const uu = ((e.mx - P1.x) * LX + (e.my - P1.y) * LY) / (LL * LL), dd = Math.abs(uu - u);
-        if (dd < bd) { bd = dd; best = e; }
-      }
-      const per = 2600 + rnd(k * 9) * 1800;
-      beams.push({ x: best.mx, y: best.my, per, ph: rnd(k * 5 + 1) * per, len: 190 + rnd(k * 3) * 90, sw: rnd(k) * 6, I: 0, kick: -1e9 });
-    }
-    // 重力波隆起高度場：LOG 平 → 邊界整塊推高 → 往遊戲側下坡 → 谷底平台。真實距離＝到 S=0 輪廓點（格網加速）。
-    const q = Math.max(2, Math.ceil(Math.sqrt((W * H) / 60000))), gw = Math.ceil(W / q), gh = Math.ceil(H / q), N = gw * gh;
-    const SG = new Float32Array(N), HF = new Float32Array(N), DF = new Float32Array(N), SIDE = new Uint8Array(N);
-    for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) SG[y * gw + x] = S((x + 0.5) * q, (y + 0.5) * q);
-    const cp = [];
-    for (let y = 0; y < gh - 1; y++)
-      for (let x = 0; x < gw - 1; x++) {
-        const v = SG[y * gw + x], r = SG[y * gw + x + 1], dn = SG[(y + 1) * gw + x];
-        if (v < 0 !== r < 0) cp.push(x + 0.5 + v / (v - r), y + 0.5);
-        if (v < 0 !== dn < 0) cp.push(x + 0.5, y + 0.5 + v / (v - dn));
-      }
-    // 離邊界 150 px 以外隆起高度與柔光都已趨近 0（exp(-(150/52)²)≈2e-4），直接用 S 當距離，只在邊界帶做精確搜尋。
-    const FAR = 150, CG = 16, cgw = Math.ceil(gw / CG), cgh = Math.ceil(gh / CG), grid = Array.from({ length: cgw * cgh }, () => []);
-    for (let k = 0; k < cp.length; k += 2) grid[Math.min(cgh - 1, (cp[k + 1] / CG) | 0) * cgw + Math.min(cgw - 1, (cp[k] / CG) | 0)].push(cp[k], cp[k + 1]);
-    for (let y = 0; y < gh; y++)
-      for (let x = 0; x < gw; x++) {
-        const px = x + 0.5, py = y + 0.5, cx0 = (px / CG) | 0, cy0 = (py / CG) | 0, far = Math.abs(SG[y * gw + x]) > FAR;
-        let best = cp.length && !far ? 1e12 : (SG[y * gw + x] / q) ** 2;
-        for (let rr = 0; rr < Math.max(cgw, cgh) && cp.length && !far; rr++) {
-          if (best < ((rr - 1) * CG) ** 2) break;
-          for (let gy = cy0 - rr; gy <= cy0 + rr; gy++) {
-            if (gy < 0 || gy >= cgh) continue;
-            for (let gx = cx0 - rr; gx <= cx0 + rr; gx++) {
-              if (gx < 0 || gx >= cgw || (Math.abs(gx - cx0) !== rr && Math.abs(gy - cy0) !== rr)) continue;
-              const c = grid[gy * cgw + gx];
-              for (let k = 0; k < c.length; k += 2) { const dx = c[k] - px, dy = c[k + 1] - py, dd = dx * dx + dy * dy; if (dd < best) best = dd; }
-            }
-          }
-        }
-        const i = y * gw + x, d = (SG[i] < 0 ? -1 : 1) * Math.sqrt(best) * q;
-        DF[i] = d; SIDE[i] = d < 0 ? 1 : 0;
-        HF[i] = d < 0 ? FLOOR + (1 - FLOOR) * Math.exp(-((d / RW_G) ** 2)) : Math.exp(-((d / RW_L) ** 2));
-      }
-    const tmp = new Float32Array(N), R = Math.max(1, Math.round(5 / q)); // 水平＋垂直盒模糊兩次，磨掉折角
-    for (let pass = 0; pass < 2; pass++) {
-      for (let y = 0; y < gh; y++) {
-        let acc = 0;
-        for (let x = -R; x <= R; x++) acc += HF[y * gw + cl(x, 0, gw - 1)];
-        for (let x = 0; x < gw; x++) { tmp[y * gw + x] = acc / (2 * R + 1); acc += HF[y * gw + cl(x + R + 1, 0, gw - 1)] - HF[y * gw + cl(x - R, 0, gw - 1)]; }
-      }
-      for (let x = 0; x < gw; x++) {
-        let acc = 0;
-        for (let y = -R; y <= R; y++) acc += tmp[cl(y, 0, gh - 1) * gw + x];
-        for (let y = 0; y < gh; y++) { HF[y * gw + x] = acc / (2 * R + 1); acc += tmp[cl(y + R + 1, 0, gh - 1) * gw + x] - tmp[cl(y - R, 0, gh - 1) * gw + x]; }
-      }
-    }
-    // 看得到的谷底平台（扣掉下坡牆面）的重心＝主角的位置
-    let ax = 0, ay = 0, n = 0, minX = W, minY = H, maxX = 0, maxY = 0;
-    for (let y = 0; y < gh; y++)
-      for (let x = 0; x < gw; x++) {
-        const i = y * gw + x;
-        if (!SIDE[i] || (HF[i] - FLOOR) / (1 - FLOOR) >= 0.55) continue;
-        const px = (x + 0.5) * q, py = (y + 0.5) * q;
-        ax += px; ay += py; n++;
-        minX = Math.min(minX, px); minY = Math.min(minY, py); maxX = Math.max(maxX, px); maxY = Math.max(maxY, py);
-      }
-    const win = n ? { x: ax / n, y: ay / n, minX, minY, maxX, maxY } : { x: W * 0.75, y: H * 0.25, minX: W / 2, minY: 0, maxX: W, maxY: H / 2 };
-    return { W, H, q, gw, gh, S, corner, shards, revShards, bEdges, beams, maxDist, speed, collapseMs, revealRatio: areaAll ? areaRev / areaAll : 0, HF, DF, SIDE, win };
-  }
+  function buildField(width, height) { return root.roOdinEyePost.buildField(width, height); }
 
   // 四張固定貼圖（牆面材質、陰影、受光、柔光）與文字遮罩，開啟時算一次。
   function buildTextures(field, makeCanvas) {
@@ -169,7 +53,6 @@
         let a = Math.max(0, lam) * 0.45, b = Math.max(0, -lam) * 0.55;
         if (SIDE[i]) {
           const u = cl((HF[i] - FLOOR) / (1 - FLOOR), 0, 1); // 0＝谷底 1＝隆起頂
-          wa[i * 4] = 21; wa[i * 4 + 1] = 19; wa[i * 4 + 2] = 30; wa[i * 4 + 3] = 255 * Math.pow(u, 2.2); // 下坡牆面：LOG 黑色材質往下延伸，到谷底變透明
           if (u < 0.35) b = 0; // 谷底平台不加任何陰影
         }
         const g = 0.75 * Math.exp(-((d / 14) ** 2)) + 0.25 * Math.exp(-((d / 40) ** 2)); // 純光：沒有線，只是一團沿邊界的柔光
@@ -177,20 +60,42 @@
         hi[i * 4] = hi[i * 4 + 1] = hi[i * 4 + 2] = 255; hi[i * 4 + 3] = Math.min(255, a * 255);
         sh[i * 4 + 3] = Math.min(255, b * 255);
       }
+    // 下坡牆面：LOG 黑色材質往下延伸，到谷底變透明。含最外圈，否則面板邊緣留一條沒牆面的地圖。
+    for (let i = 0; i < gw * gh; i++) if (SIDE[i]) { wa[i * 4] = 21; wa[i * 4 + 1] = 19; wa[i * 4 + 2] = 30; wa[i * 4 + 3] = 255 * Math.pow(cl((HF[i] - FLOOR) / (1 - FLOOR), 0, 1), 2.2); }
     for (const name of ['hi', 'sh', 'wall', 'glow']) parts[name][0].putImageData(parts[name][1], 0, 0);
     out.tint = makeCanvas(gw, gh);
+    // 兩張獨立抗鋸齒遮罩不能當互補遮罩：原三角形向外搭接 2px 黑底，封住交界與頂點的次像素漏底。
+    out.seam = makeCanvas(field.W, field.H);
+    const seam = out.seam?.getContext?.('2d');
+    if (seam) {
+      seam.fillStyle = seam.strokeStyle = '#15131e'; seam.lineWidth = 4; seam.lineJoin = 'round';
+      for (const s of field.revShards) {
+        seam.beginPath(); seam.moveTo(s.p[0][0], s.p[0][1]); seam.lineTo(s.p[1][0], s.p[1][1]); seam.lineTo(s.p[2][0], s.p[2][1]); seam.closePath();
+        seam.fill(); seam.stroke();
+      }
+      // 搭接是實心背板，不是第二張半透明遮罩；建置時把光柵邊緣覆蓋率固定為不透明。
+      const pixels = seam.getImageData?.(0, 0, field.W, field.H);
+      if (pixels?.data) {
+        for (let i = 3; i < pixels.data.length; i += 4) if (pixels.data[i]) pixels.data[i] = 255;
+        seam.putImageData(pixels, 0, 0);
+      }
+    }
+    root.roOdinEyeSeam?.capWall(field, out, makeCanvas); // 牆面封邊在 odin-eye-seam.js
     // 文字遮罩：未崩的碎片＝看得到 LOG（黑底與文字），崩掉的碎片＝挖空露出遊戲畫面。
     const mask = makeCanvas(field.W, field.H), mg = mask?.getContext?.('2d');
     if (mg) {
-      mg.fillStyle = '#000';
-      mg.beginPath();
-      for (const s of field.shards) if (!s.rev) { mg.moveTo(s.p[0][0], s.p[0][1]); mg.lineTo(s.p[1][0], s.p[1][1]); mg.lineTo(s.p[2][0], s.p[2][1]); mg.closePath(); }
-      mg.fill();
+      mg.fillStyle = mg.strokeStyle = '#000'; mg.lineWidth = 2; mg.lineJoin = 'round';
+      shardPath(mg, field.shards.filter((s) => !s.rev));
+      mg.fill(); mg.stroke();
       try { out.maskUrl = mask.toDataURL('image/png'); } catch { out.maskUrl = ''; }
     }
     return out;
   }
 
+  function shardPath(ctx, list) {
+    ctx.beginPath();
+    for (const s of list) { ctx.moveTo(s.p[0][0], s.p[0][1]); ctx.lineTo(s.p[1][0], s.p[1][1]); ctx.lineTo(s.p[2][0], s.p[2][1]); ctx.closePath(); }
+  }
   function beamIntensity(b, t) {
     const p = ((t + b.ph) % b.per) / b.per;
     let I = p < 0.3 ? Math.pow(Math.sin((p / 0.3) * Math.PI), 2) : 0;
@@ -201,6 +106,13 @@
   function rune(x, y, t, along) {
     const sp = along ? 40 + Math.random() * 30 : 10 + Math.random() * 12;
     return { x, y, vx: along ? D.x * sp : (Math.random() - 0.3) * 8, vy: along ? D.y * sp : -(14 + Math.random() * 16), sway: Math.random() * 6.28, born: t, life: 2000 + Math.random() * 1500, size: 12 + Math.random() * 6, peak: 0.6 + Math.random() * 0.3, g: pick(RUNES) };
+  }
+  // 吸字散出的粒子：固定大小物件池（使用者 11/28：上限 256）；池滿時新粒子直接不生（RBL SpriteBatch 同樣預配、只長不縮）。
+  const DUST_MAX = 256;
+  function newDustPool() {
+    const pool = [];
+    for (let i = 0; i < DUST_MAX; i++) pool.push({ alive: false, x: 0, y: 0, vx: 0, vy: 0, born: 0, life: 1, r: 0, c: '' });
+    return pool;
   }
   function readStored(storage) { try { return storage?.getItem(STORAGE_KEY) === '1'; } catch { return false; } }
   function writeStored(storage, on) { try { storage?.setItem(STORAGE_KEY, on ? '1' : '0'); } catch { /* 無痕或停用儲存：只影響下次開頁是否記得 */ } }
@@ -216,9 +128,47 @@
     const raf = options.requestAnimationFrame ?? root.requestAnimationFrame?.bind(root);
     const storage = options.storage !== undefined ? options.storage : (() => { try { return root.localStorage; } catch { return null; } })();
     const makeCanvas = options.makeCanvas ?? ((w, h) => { const c = doc.createElement('canvas'); c.width = Math.max(1, Math.ceil(w)); c.height = Math.max(1, Math.ceil(h)); return c; });
-    const source = { live: options.live ?? (() => null), observed: options.observed ?? (() => true), position: options.position ?? (() => null), map: options.map ?? (() => null), hero: options.hero ?? (() => null) };
+    const source = { live: options.live ?? (() => null), selfId: options.selfId ?? (() => null), observed: options.observed ?? (() => true), position: options.position ?? (() => null), sight: options.sight ?? (() => null), map: options.map ?? (() => null), hero: options.hero ?? (() => null) };
     const reduceMotion = () => { try { return Boolean(root.matchMedia?.('(prefers-reduced-motion: reduce)').matches); } catch { return false; } };
-    const st = { opened: false, wanted: false, t0: -1e9, closeAt: null, field: null, tex: null, frame: null, under: null, over: null, post: null, observer: null, resize: null, taken: [], flyers: [], dust: [], debris: [], runes: [], lastR: 0, lastKill: -1e9, heroAt: -1e9, hero: null, heroLoading: null, size: '', dpr: 1, frames: 0, mask: '' };
+    const st = { opened: false, wanted: false, destroyed: false, sightAt: null, t0: -1e9, closeAt: null, field: null, tex: null, frame: null, under: null, over: null, fx: null, rbl: null, rblShown: false, rblSize: '', damage: null, damageSize: '', post: null, observer: null, resize: null, taken: [], flyers: [], dust: newDustPool(), dustLive: 0, dustAt: 0, debris: [], runes: [], lastR: 0, lastKill: -1e9, heroAt: -1e9, hero: null, heroLoading: null, size: '', dpr: 1, frames: 0, mask: '', maskOp: '', full: false, view: { x: 0, y: 0, minX: 0, minY: 0, maxX: 0, maxY: 0 }, clip: null, halfClip: '', cwRev: '', cwRevOf: null, battle: null, layout: { w: 0, h: 0, left: 0, top: 0 } };
+    const ground = options.ground ?? root.roOdinGround?.create({ makeCanvas });
+    let scene = null, timeline = null, damageActive = false, damageSince = Infinity, damageIdentity = '';
+    if (options.timeline) void Promise.resolve(safe(options.timeline)).then(value => { timeline = value; }).catch(() => {});
+    function resetDamageWindow() { damageActive = false; damageSince = Infinity; safe(options.clearDamage); }
+    function syncDamageWindow() {
+      const identity = safe(options.combatIdentity);
+      const key = JSON.stringify([identity?.charId, identity?.session, identity?.heroId]);
+      const active = !st.destroyed && st.opened && st.wanted && visible()
+        && (!options.combatIdentity || (Number(identity?.charId) > 0 && Number(identity?.heroId) > 0));
+      if (active !== damageActive || key !== damageIdentity) {
+        resetDamageWindow(); damageActive = active; damageIdentity = key;
+        if (active) damageSince = now();
+      }
+      return active;
+    }
+    // Numeric admission belongs to the shell, not the optional actor module.
+    const syncActor = () => scene?.setActive(!st.destroyed && st.opened && st.wanted && visible() && (!options.sightActive || safe(options.sightActive) === true));
+    // Runs on open/resume/resize, never inside a frame. The numbers' GL state is Legacy's Damage.init (Renderer/MapRenderer.js:624): made here, not on a cue.
+    const syncScene = () => {
+      syncDamageWindow(); syncActor();
+      if (st.opened) fx?.preload();
+      if (st.opened) safe(options.prepareDamage);
+    };
+    if (options.scene) void Promise.resolve(options.scene).then(value => {
+      if (st.destroyed) { value?.destroy?.(); return; }
+      if (typeof value?.skillHitCues === 'function') fx?.setSkillHits(value.skillHitCues);
+      fx?.setSkillPacket(value?.skillPacketCues); // The engine keeps only a function.
+      scene = value; syncActor();
+    }).catch(() => {});
+    let motionAt = 0, motionValue = 0, motionRate = 1;
+    const halfEnd = () => st.field.collapseMs + 1000, motionEnd = () => halfEnd() + (st.full ? st.field.fullMs + 1000 : 0); // 全開接在半開之後，同一條可逆時間軸
+    const progress = (t) => Math.max(0, Math.min(motionEnd(), motionValue + (t - motionAt) * motionRate));
+    const shardTime = (t) => st.t0 + progress(t);
+    const fullK = (t) => cl((progress(t) - halfEnd()) / st.field.fullMs, 0, 1), fullFront = (t) => st.field.fullR0 + ((progress(t) - halfEnd() - 80) / 1000) * st.field.speed; // 前沿與半開 #log 遮罩同樣慢 80 ms
+    function reverseShatter(t, opening) {
+      motionValue = progress(t); motionAt = t;
+      motionRate = opening ? 1 : -motionValue / 900;
+    }
     const images = new Map();
     const image = (src) => {
       if (!src || !root.Image) return null;
@@ -230,8 +180,8 @@
     function paintButton(th) {
       const on = st.opened || st.wanted;
       button.setAttribute('aria-pressed', on ? 'true' : 'false');
-      button.title = on ? '關閉奧丁之眼' : '打開奧丁之眼';
-      button.classList.toggle('is-on', on);
+      button.title = !on ? '打開奧丁之眼' : st.full || st.closeAt !== null ? '關閉奧丁之眼' : '全開奧丁之眼'; // 三段：下一按要做什麼
+      button.classList.toggle('is-on', on); if (!th) button.classList.toggle('is-full', on && st.full); // is-full 只在狀態改變時（不在每幀）
       if (th && win.style?.setProperty) {
         win.style.setProperty('--odin-eye-halo', `rgb(${th.halo})`);
         win.style.setProperty('--odin-eye-rune', `rgb(${th.rune})`);
@@ -247,7 +197,7 @@
     }
     function measure() {
       const w = log.offsetWidth || 0, h = log.offsetHeight || 0;
-      return { w, h, left: log.offsetLeft || 0, top: log.offsetTop || 0 };
+      return (st.layout = { w, h, left: log.offsetLeft || 0, top: log.offsetTop || 0 });
     }
     function prepare() {
       const m = measure();
@@ -261,52 +211,86 @@
       st.dpr = Math.min(2, Math.max(1, root.devicePixelRatio || 1));
       st.under ??= layer('odin-eye-under');
       st.over ??= layer('odin-eye-over');
-      for (const c of [st.under, st.over]) {
+      // Same stacking plane as the world canvas, under the numbers and the LOG; the browser composites it (RBL has no 2D copy step).
+      if (!st.fx && fx?.canvas) { st.fx = fx.canvas; st.fx.className = 'odin-eye-layer odin-eye-fx'; st.fx.setAttribute('aria-hidden', 'true'); st.fx.style.pointerEvents = 'none'; st.under.after?.(st.fx); }
+      for (const c of [st.under, st.over, st.fx]) {
+        if (!c) continue;
         Object.assign(c.style, { left: `${m.left}px`, top: `${m.top}px`, width: `${m.w}px`, height: `${m.h}px` });
         const cw = Math.round(m.w * st.dpr), ch = Math.round(m.h * st.dpr);
         if (c.width !== cw) c.width = cw;
         if (c.height !== ch) c.height = ch;
         c.hidden = false;
       }
+      const clipKey = st.damageSize; prepareDamage(m, key);
+      if (clipKey !== st.damageSize || st.clip === null) { st.halfClip = st.damage.style.clipPath; st.clip = null; }
+      if (st.fx) st.fx.style.clipPath = st.damage.style.clipPath;
+      syncView(now());
       return true;
     }
+    const { prepareDamage, projectDamage, projectDamageInto, trackDamage, syncSight, placeEffect, syncFxMap, fxProject, fxProjectInto, hideDamage, damageMask } = root.roOdinEyeDamage.create({
+      doc, log, st, CELL, ZM, FEET, GROUND_CELL: 35 / ZM, safe, source, visible,
+    });
+    const fx = root.roOdinFxEngine?.create({ ...options.fx, now, makeCanvas, selfId: source.selfId, cell: CELL, project: fxProject, projectInto: fxProjectInto,
+      alive: () => st.opened && visible(), // the engine adds this to the sound's validity: one function per era, no closure per sound
+      playEffect: (wav, tick, valid, cell) => options.playEffect?.(wav, tick, valid, cell),
+      soundCell: (entity, view) => options.soundCell?.(entity, view) ?? null,
+    });
     // #log 遮罩：靜態碎片遮罩 ∪ 震波前沿外圈；崩解中前沿往外推、復原時往內收。
     function applyMask(t) {
       const f = st.field;
       if (!f || (!st.opened && st.closeAt === null)) { setMask(''); return; }
-      let R = st.opened ? ((t - st.t0 - 80) / 1000) * f.speed : f.maxDist + 60;
-      if (st.closeAt !== null) R = Math.min(R, f.maxDist * (1 - (t - st.closeAt - 200) / 450));
+      const R = ((shardTime(t) - st.t0 - 80) / 1000) * f.speed;
       const base = st.tex?.maskUrl ? `url("${st.tex.maskUrl}")` : 'linear-gradient(#000,#000)';
-      const value = R >= f.maxDist + 40 ? base : `${base}, radial-gradient(circle at ${f.W}px 0px, transparent ${Math.max(0, R).toFixed(1)}px, #000 ${(Math.max(0, R) + 1).toFixed(1)}px)`;
-      setMask(value);
+      // 半開：LOG＝未崩碎片 ∪ 前沿圓外；全開（同一前沿從未崩碎片繼續）：LOG＝未崩碎片 ∩ 前沿圓外，走完整片挖空。
+      const full = progress(t) > halfEnd(), r = Math.max(0, full ? fullFront(t) : R);
+      const value = st.closeAt === null && r >= (full ? f.fullMax : f.maxDist) + 40 ? (full ? FULL_GONE : base) : `${base}, radial-gradient(circle at ${f.W}px 0px, transparent ${r.toFixed(1)}px, #000 ${(r + 1).toFixed(1)}px)`;
+      setMask(value, full ? 'intersect' : '');
+      damageMask(R); // Intersection of revealed triangles and the exact LOG reveal front; reused rAF, no new clock.
+      revealClip(full ? r : null);
+      if (st.fx && st.damage) {
+        st.fx.hidden = !st.opened; // FX is revealed exactly like the numbers.
+        if (st.fx.style.maskImage !== st.damage.style.maskImage) {
+          for (const key of ['maskImage', 'webkitMaskImage', 'maskSize', 'webkitMaskSize', 'maskRepeat', 'webkitMaskRepeat']) st.fx.style[key] = st.damage.style[key];
+        }
+      }
     }
-    function setMask(value) {
-      if (st.mask === value) return;
-      st.mask = value;
+    function setMask(value, op = '') {
+      if (st.mask === value && st.maskOp === op) return;
+      st.mask = value; st.maskOp = op; log.style.maskComposite = op; log.style.webkitMaskComposite = op ? 'source-in' : '';
       log.style.maskImage = log.style.webkitMaskImage = value;
       log.style.maskSize = log.style.webkitMaskSize = value ? '100% 100%' : '';
       log.style.maskRepeat = log.style.webkitMaskRepeat = value ? 'no-repeat' : '';
     }
-    function revealRadius(t) {
-      const f = st.field;
-      let R = st.opened ? ((t - st.t0) / 1000) * f.speed : 1e9;
-      if (st.closeAt !== null) R = Math.min(R, f.maxDist * (1 - (t - st.closeAt - 200) / 450));
-      return R;
-    }
-    const breakT = (s) => st.t0 + (s.dist / st.field.speed + s.jit) * 1000;
-    const fxLevel = (t) => (!st.opened && st.closeAt === null ? 0 : st.closeAt !== null ? 1 - sm((t - st.closeAt) / 350) : 1);
+    const revealRadius = (t) => ((shardTime(t) - st.t0) / 1000) * st.field.speed;
+    const breakT = (s) => st.t0 + (s.rev ? (s.dist / st.field.speed + s.jit) * 1000 : halfEnd() + s.fullAt);
+    const fxLevel = (t) => (!st.opened && st.closeAt === null ? 0 : 1 - fullK(t)); // 全開時隆起、光束、邊界盧恩隨前沿淡出（LOG 已不在）
+    function seedDebris() { st.debris = (st.full ? st.field.shards : st.field.revShards).map(debrisOf); } // 未崩碎片只在全開飛出（半開的亂數序列不變）
 
     // 主角視角：主角＝世界原點，放大 2 倍放在谷底平台重心；地面＝原版小地圖以主角為中心裁切（同 roBrowser MiniMap 縮放模式）。
+    // One object each for what a frame hands on (Legacy's _matrix/_vector, EntityRender.js:147-151): ground's view, the player's cell, a layer's anchor.
+    const groundView = { map: undefined, x: undefined, y: undefined, pxPerCell: 0 }, selfAt = { x: 0, y: 0 }, anchorAt = { x: 0, y: 0 };
+    function positionInto(key, out) { // a source with positionInto writes the caller's object; one with only position still answers (old shape, a new object)
+      try {
+        if (typeof source.positionInto === 'function') return source.positionInto(key, out) === true;
+        const p = source.position(key);
+        if (p == null) return false;
+        out.x = p.x; out.y = p.y; return true;
+      } catch { return false; }
+    }
+    function drawGround(ctx, live, self) { groundView.map = live?.map; groundView.x = self?.x; groundView.y = self?.y; groundView.pxPerCell = 35 / ZM; return ground.draw(ctx, groundView); }
     function battleView(ctx, t, th) {
       const live = safe(source.live), observed = safe(source.observed) !== false;
-      const f = st.field, halfW = (f.win.maxX - f.win.minX) / ZM / 2 + 40, halfH = (f.win.maxY - f.win.minY) / ZM / 2 + 60;
-      const ext = Math.max(halfW, halfH) + Math.hypot(f.win.x - (f.win.minX + f.win.maxX) / 2, f.win.y - (f.win.minY + f.win.maxY) / 2) / ZM;
-      const map = live ? safe(source.map) : null, self = live ? (safe(() => source.position('self')) ?? { x: live.playerX, y: live.playerY }) : null;
+      const v = st.view, halfW = (v.maxX - v.minX) / ZM / 2 + 40, halfH = (v.maxY - v.minY) / ZM / 2 + 60;
+      const ext = Math.max(halfW, halfH) + Math.hypot(v.x - (v.minX + v.maxX) / 2, v.y - (v.minY + v.maxY) / 2) / ZM;
+      const map = live ? safe(source.map) : null, self = live ? selfAt : null;
+      if (live && !positionInto('self', selfAt)) { selfAt.x = live.playerX; selfAt.y = live.playerY; }
       const bg = map?.background, img = bg?.mode === 'RO_ORIGINAL' ? bg.image : null;
       ctx.fillStyle = '#1d2a1e';
       ctx.fillRect(-ext, -ext, ext * 2, ext * 2);
       ctx.save(); ctx.translate(0, FEET); // 主角腳下那一格＝地面中心；身體中心落在谷底平台重心
-      if (img && map?.width && map?.height && Number.isFinite(Number(self?.x))) {
+      const groundDrawn = st.opened && ground && drawGround(ctx, live, self);
+      if (groundDrawn) { /* 原廠地面已畫；失敗或在途仍沿用下方既有小地圖。 */ }
+      else if (img && map?.width && map?.height && Number.isFinite(Number(self?.x))) {
         const iw = Number(img.naturalWidth || img.width), ih = Number(img.naturalHeight || img.height);
         const kx = CELL / (iw / map.width), ky = CELL / (ih / map.height);
         const px = (Number(self.x) / map.width) * iw, py = ((map.height - Number(self.y)) / map.height) * ih;
@@ -327,6 +311,7 @@
       const rg = ctx.createRadialGradient(10, -6, 3, 10, -6, 80);
       rg.addColorStop(0, `rgba(${th.halo},${0.1 + 0.08 * th.breath})`); rg.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = rg; ctx.fillRect(-ext, -ext, ext * 2, ext * 2);
+      if (options.scene) { scene?.draw(ctx, t, hero, SCENE_STAGE); return; }
       if (!live || !self) return;
       const rel = (key, e) => { const p = safe(() => source.position(key)) ?? e; return { x: (Number(p?.x) - Number(self.x)) * CELL, y: FEET - (Number(p?.y) - Number(self.y)) * CELL }; };
       const inView = (p) => Number.isFinite(p.x) && Number.isFinite(p.y) && Math.abs(p.x) <= ext && Math.abs(p.y) <= ext;
@@ -357,29 +342,44 @@
       ctx.fillStyle = c; ctx.beginPath(); ctx.ellipse(x, y - 9 + b, 14, 12, 0, 0, TAU); ctx.fill();
       ctx.fillStyle = '#3a1a24'; ctx.fillRect(x - 5, y - 12 + b, 2, 3); ctx.fillRect(x + 3, y - 12 + b, 2, 3);
     }
-    // 主角紙娃娃：與排行榜／選角同一套圖層（rankingLayerAsset）與錨點（layerAnchorOffset），站姿第 0 格、朝南。
-    const HERO_ORDER = [['headTop', 'backSrc'], ['headMid', 'backSrc'], ['headLow', 'backSrc'], ['weapon', 'backSrc'], ['hair', 'backSrc'], ['body', 'src'], ['weapon', 'frontSrc'], ['hair', 'frontSrc'], ['headLow', 'frontSrc'], ['headMid', 'frontSrc'], ['headTop', 'frontSrc']];
-    function hero(ctx, t) {
-      if (t - st.heroAt > 2000) { st.heroAt = t; st.hero = safe(source.hero); }
+    // 主角紙娃娃：沿用排行榜／選角圖層與錨點。G8L-211 P1：有視野實體（odin-entities OdinEntity）時方向列＝entity.direction、格＝它自己的 calcAnimation（EntityRender.js:796-800）；沒有實體：cue 控制攻擊進度，站姿第 0 格、朝南。
+    const HERO_NAMES = ['headTop', 'headMid', 'headLow', 'weapon', 'hair', 'body', 'weapon', 'hair', 'headLow', 'headMid', 'headTop']; // back to front; HERO_KEYS is each layer's sheet (parallel arrays: an index loop builds no pair, no iterator)
+    const HERO_KEYS = ['backSrc', 'backSrc', 'backSrc', 'backSrc', 'backSrc', 'src', 'frontSrc', 'frontSrc', 'frontSrc', 'frontSrc', 'frontSrc'];
+    const HEAD_LAYERS = new Set(['headTop', 'headMid', 'headLow', 'hair']); // calcAnimation 'head'（EntityRender.js:960-970 doridori）
+    function hero(ctx, t, { action = 'stand', entity = null, start = t, speed = 0, duration = Infinity, x = 0, y = FEET } = {}) {
+      if (st.heroAction !== action || t - st.heroAt > 2000) { st.heroAction = action; st.heroAt = t; st.hero = safe(() => source.hero(action)); }
       const h = st.hero, layers = h?.layers, body = layers?.body, bodyImg = image(body?.src);
       if (!h && st.heroLoading) return; // manifest 在途尚不能判定缺圖（同 roBrowser 等 sprite ready）。
       const hair = layers?.hair, hairSrc = hair?.frontSrc ?? hair?.src ?? hair?.backSrc, hairImg = image(hairSrc);
-      const required = [images.get(body?.src), images.get(hairSrc)];
-      if (required.every((rec) => rec && (rec.ok || rec.pending)) && required.some((rec) => rec.pending)) return;
+      const bodyRec = images.get(body?.src), hairRec = images.get(hairSrc);
+      if (bodyRec && (bodyRec.ok || bodyRec.pending) && hairRec && (hairRec.ok || hairRec.pending) && (bodyRec.pending || hairRec.pending)) return;
       // 與排行榜同規則（ranking-appearance-unavailable）：身體或頭髮缺圖就不畫，不用替代外觀頂替（10/15 定案）。
       if (!bodyImg || !hairImg) { unavailable(ctx); return; }
       const fw = Number(h.manifest?.frameWidth) || 96, fh = Number(h.manifest?.frameHeight) || 160, ox = Number(h.manifest?.originX) || 48, oy = Number(h.manifest?.originY) || 108;
-      ctx.save(); ctx.translate(0, FEET); ctx.scale(0.5, 0.5); // 放大 2 倍後＝原圖 1:1
+      const dir = entity ? entity.direction : 0, count = Math.max(1, Number(body?.frameCounts?.[0]) || 1);
+      const age = Math.min(Math.max(0, t - start), Math.max(0, duration - 1));
+      const frame = entity ? entityFrame(entity, body, dir, 'body', t) : action === 'attack' ? Math.min(count - 1, Math.floor(age / (speed || Math.max(25, Number(body.delay) || 100)))) : 0;
+      ctx.save(); ctx.translate(x, y); ctx.scale(0.5, 0.5); // 放大 2 倍後＝原圖 1:1
       ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(0, 0, 20, 6, 0, 0, TAU); ctx.fill();
       ctx.imageSmoothingEnabled = false;
-      for (const [name, key] of HERO_ORDER) {
+      for (let i = 0; i < HERO_NAMES.length; i++) {
+        const name = HERO_NAMES[i], key = HERO_KEYS[i];
         const asset = layers[name], im = image(key === 'frontSrc' ? asset?.frontSrc ?? asset?.src : asset?.[key]);
         if (!asset || !im) continue;
-        const a = typeof h.anchor === 'function' && name !== 'body' ? safe(() => h.anchor(asset, body, 0, 0, 0)) ?? { x: 0, y: 0 } : { x: 0, y: 0 };
-        ctx.drawImage(im, 0, 0, fw, fh, -ox + a.x, -oy + a.y, fw, fh);
+        const layerFrame = !entity ? Math.min(frame, Math.max(1, Number(asset.frameCounts?.[0]) || 1) - 1) : entityFrame(entity, asset, dir, HEAD_LAYERS.has(name) ? 'head' : name, t);
+        // A layer whose anchor throws sits at 0,0 and the rest still draw (the try is per layer, not around the loop: ctx.save above must reach its restore). No closure: the old safe(() => ...) built one per layer.
+        let ax = 0, ay = 0;
+        if (name !== 'body') {
+          try {
+            if (typeof h.anchorInto === 'function') { h.anchorInto(anchorAt, asset, body, dir, layerFrame, frame); ax = anchorAt.x; ay = anchorAt.y; }
+            else if (typeof h.anchor === 'function') { const a = h.anchor(asset, body, dir, layerFrame, frame); if (a != null) { ax = a.x; ay = a.y; } }
+          } catch { ax = 0; ay = 0; }
+        }
+        ctx.drawImage(im, layerFrame * fw, dir * fh, fw, fh, -ox + ax, -oy + ay, fw, fh);
       }
       ctx.restore();
     }
+    function entityFrame(entity, asset, dir, type, t) { try { return entity.odinFrame(Math.max(1, Number(asset.frameCounts?.[dir]) || 1), Number(asset.delay) || 0, type, t) ?? 0; } catch { return 0; } } // 該層該方向的格數與間隔；壞資料畫第 0 格
     function unavailable(ctx) {
       ctx.font = '6px "Noto Sans TC","Microsoft JhengHei",sans-serif'; ctx.textAlign = 'center';
       ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.fillRect(-26, FEET - 14, 52, 10);
@@ -388,10 +388,6 @@
     }
     function safe(fn) { try { return typeof fn === 'function' ? fn() : null; } catch { return null; } }
 
-    function shardPath(ctx, list) {
-      ctx.beginPath();
-      for (const s of list) { ctx.moveTo(s.p[0][0], s.p[0][1]); ctx.lineTo(s.p[1][0], s.p[1][1]); ctx.lineTo(s.p[2][0], s.p[2][1]); ctx.closePath(); }
-    }
     function drawUnder(t, th) {
       const c = st.under, ctx = c?.getContext?.('2d'), f = st.field;
       if (!ctx) return;
@@ -400,38 +396,55 @@
       const R = revealRadius(t);
       if (R <= 0) return;
       ctx.save();
-      shardPath(ctx, f.revShards); ctx.clip();
-      if (R < f.maxDist + 40) { ctx.beginPath(); ctx.arc(f.corner.x, f.corner.y, R, 0, TAU); ctx.clip(); }
-      ctx.translate(f.win.x, f.win.y); ctx.scale(ZM, ZM);
-      battleView(ctx, t, th);
+      const full = progress(t) > halfEnd();
+      const front = Math.max(0, R - 0.08 * f.speed + 2); // 與 #log 遮罩的挖空前沿同半徑（多 2px 蓋住弧線反鋸齒）：地圖不跑在 LOG 玻璃底下
+      if (!full && front < f.maxDist + 40) { ctx.beginPath(); ctx.arc(f.corner.x, f.corner.y, front, 0, TAU); ctx.clip(); }
+      if (st.tex?.seam) ctx.drawImage(st.tex.seam, 0, 0);
+      if (full) fullClip(ctx, Math.max(0, fullFront(t) + 2)); else { shardPath(ctx, f.revShards); ctx.clip(); } // 全開：揭露三角形 ∪ 全開前沿圓；走完不裁
+      ctx.translate(st.view.x, st.view.y); ctx.scale(ZM, ZM);
+      if (st.opened && !st.rblShown) battleView(ctx, t, th); // 關眼過場（closeAt）不再讀世界：Renderer.stop 之後 Legacy 不重畫（Engine/MapEngine.js:864-866），過場只播碎片回復
       ctx.restore();
+    }
+    // G8L-211 plan B: where the raw tree covers the base, Legacy's own screen (odin-rbl-stage.mjs) is the scene and the eye's ground, scene,
+    // FX and numbers stand aside (one picture, never two). Its canvas sits where the FX layer sits, with the same box and reveal clip.
+    function legacy() { const stage = st.opened ? safe(options.legacyScene) : null; return stage?.active?.() === true ? stage : null; }
+    function showLegacy(stage) {
+      const c = stage.canvas, m = st.layout;
+      if (st.rbl !== c) { st.rbl = c; c.className = 'odin-eye-layer odin-eye-rbl'; c.setAttribute('aria-hidden', 'true'); c.style.pointerEvents = 'none'; }
+      if (c.parentNode !== st.under.parentNode) st.under.after?.(c); // first show, or Legacy put it on body (Renderer.show)
+      if (st.rblSize !== st.size) { // the LOG box changed (prepare): same box and clip as the FX layer
+        Object.assign(c.style, { left: `${m.left}px`, top: `${m.top}px`, width: `${m.w}px`, height: `${m.h}px`, clipPath: st.damage.style.clipPath });
+        st.rblSize = st.size;
+      }
+      stage.size(m.w, m.h, st.dpr, st.view.x, st.view.y);
+      stage.syncVolume?.();
+      st.rblStage = stage; stage.music?.(true); // G8L-211: Legacy's own BGM while its screen shows, the lobby's music rests
+      c.hidden = false; st.rblShown = true;
+      if (st.fx) st.fx.hidden = true;
+    }
+    function hideLegacy() {
+      if (st.rbl) st.rbl.hidden = true;
+      st.rblShown = false;
+      safe(() => st.rblStage?.music?.(false)); // the original BGM stops, the lobby's music comes back
     }
     function drawOver(t, th) {
       const c = st.over, ctx = c?.getContext?.('2d'), f = st.field, fx = fxLevel(t), tex = st.tex;
       if (!ctx) return;
       ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, c.width, c.height);
       ctx.setTransform(st.dpr, 0, 0, st.dpr, 0, 0);
-      const beamOn = st.opened ? sm((t - st.t0 - f.collapseMs) / 600) * fx : 0;
+      const mt = shardTime(t), moving = progress(t) < motionEnd();
+      const beamOn = sm((mt - st.t0 - f.collapseMs) / 600) * fx;
       for (const b of f.beams) b.I = beamIntensity(b, t) * beamOn * (0.75 + 0.25 * th.breath);
-      // 碎片崩解：到時就掉落（往外拋＋重力），前沿前 320 ms 預裂光
-      if (st.opened)
-        for (const s of f.revShards) {
-          const bt = breakT(s);
-          if (!s.broken && t >= bt) {
-            s.broken = true;
-            const dx = s.cx - f.corner.x, dy = s.cy - f.corner.y, dl = Math.hypot(dx, dy) || 1, sp = 60 + Math.random() * 90;
-            st.debris.push({ s, x: s.cx, y: s.cy, vx: (dx / dl) * sp + (Math.random() - 0.5) * 40, vy: (dy / dl) * sp - 60 - Math.random() * 60, w: (Math.random() - 0.5) * 7, born: t });
-          }
-        }
-      if (st.opened) {
+      // 同一組速度／旋轉只建立一次；以可逆時間取樣原拋物線，不在關眼時重抽或刪掉碎片。
+      if (moving) {
         ctx.save(); ctx.lineWidth = 1; ctx.shadowColor = `rgb(${th.halo})`; ctx.shadowBlur = 8;
-        for (const s of f.revShards) { const dt = breakT(s) - t; if (dt < 0 || dt > 320) continue; ctx.strokeStyle = `rgba(${th.core},${(1 - dt / 320) * 0.9})`; shardPath(ctx, [s]); ctx.stroke(); }
+        for (const s of st.full ? f.shards : f.revShards) { const dt = breakT(s) - mt; if (dt < 0 || dt > 320) continue; ctx.strokeStyle = `rgba(${th.core},${(1 - dt / 320) * 0.9})`; shardPath(ctx, [s]); ctx.stroke(); }
         ctx.restore();
       }
       if (fx > 0 && tex) {
         // 隆起：牆面材質→陰影→受光→柔光（跟著震波前沿出現）
         ctx.save();
-        if (st.opened && t - st.t0 < f.collapseMs + 400) { ctx.beginPath(); ctx.arc(f.corner.x, f.corner.y, Math.max(0, ((t - st.t0) / 1000) * f.speed - 20), 0, TAU); ctx.clip(); }
+        if (mt - st.t0 < f.collapseMs + 400) { ctx.beginPath(); ctx.arc(f.corner.x, f.corner.y, Math.max(0, ((mt - st.t0) / 1000) * f.speed - 20), 0, TAU); ctx.clip(); }
         ctx.globalAlpha = fx; ctx.imageSmoothingEnabled = true;
         ctx.drawImage(tex.wallTex, 0, 0, f.W, f.H); ctx.drawImage(tex.ridgeSh, 0, 0, f.W, f.H);
         const tc = tex.tint?.getContext?.('2d');
@@ -463,9 +476,9 @@
       drawFlyers(ctx, t, th);
       // 崩落碎片
       ctx.save();
-      for (let i = st.debris.length - 1; i >= 0; i--) {
-        const d = st.debris[i], a = (t - d.born) / 1000;
-        if (a > 1) { st.debris.splice(i, 1); continue; }
+      for (let i = moving ? st.debris.length - 1 : -1; i >= 0; i--) {
+        const d = st.debris[i], a = (mt - d.born) / 1000;
+        if (a < 0 || a > 1) continue;
         ctx.save(); ctx.translate(d.x + d.vx * a, d.y + d.vy * a + 380 * a * a); ctx.rotate(d.w * a); ctx.scale(1 - a * 0.35, 1 - a * 0.35); ctx.globalAlpha = 1 - a;
         ctx.beginPath(); d.s.p.forEach((q, j) => (j ? ctx.lineTo(q[0] - d.s.cx, q[1] - d.s.cy) : ctx.moveTo(q[0] - d.s.cx, q[1] - d.s.cy))); ctx.closePath();
         ctx.fillStyle = '#1c1828'; ctx.fill(); ctx.strokeStyle = `rgba(${th.core},${0.9 * (1 - a)})`; ctx.lineWidth = 0.9; ctx.shadowColor = `rgb(${th.halo})`; ctx.shadowBlur = 8; ctx.stroke(); ctx.restore();
@@ -489,7 +502,17 @@
       ctx.restore();
     }
     // 被吸走的字：先被拉向光束軸並往上加速拉長，接著從字形散成細粒子消逝（原型參數）
+    function spawnDust(x, y, vx, vy, t, life, r, c) {
+      if (st.dustLive >= DUST_MAX) return;
+      let i = st.dustAt;
+      while (st.dust[i].alive) i = (i + 1) % DUST_MAX; // a free slot exists: dustLive < DUST_MAX
+      const p = st.dust[i];
+      p.alive = true; p.x = x; p.y = y; p.vx = vx; p.vy = vy; p.born = t; p.life = life; p.r = r; p.c = c;
+      st.dustLive++; st.dustAt = (i + 1) % DUST_MAX;
+    }
+    function clearDust() { for (let i = 0; i < DUST_MAX; i++) st.dust[i].alive = false; st.dustLive = 0; }
     function drawFlyers(ctx, t, th) {
+      const runeCss = st.flyers.length ? `rgb(${th.rune})` : ''; // one string for every flyer and its dust this frame
       ctx.save(); ctx.textBaseline = 'middle';
       for (let i = st.flyers.length - 1; i >= 0; i--) {
         const f = st.flyers[i], a = (t - f.born) / 1100;
@@ -497,61 +520,28 @@
         const pull = sm(a / 0.45), dist = f.along + 40 * a + 460 * a * a, pp = f.perp * (1 - pull);
         const x = f.b.x + Math.sin(t * 0.0015 + f.b.sw) * 3 + NV.x * pp, y = f.b.y + D.y * dist;
         const sz = 1 + pull * 1.4 + a * 1.5, sq = Math.max(0.2, 1 - pull * 0.55), al = a < 0.42 ? 1 : Math.max(0, 1 - (a - 0.42) / 0.25);
-        if (a > 0.36 && a < 0.72) for (let k = 0; k < (a < 0.5 ? 3 : 1); k++) st.dust.push({ x: x + (Math.random() - 0.5) * f.w * sq, y: y + (Math.random() - 0.5) * 10 * sz, vx: (Math.random() - 0.5) * 26, vy: -(50 + Math.random() * 120), born: t, life: 450 + Math.random() * 500, r: 0.6 + Math.random() * 1.1, c: Math.random() < 0.5 ? f.c : `rgb(${th.rune})` });
+        if (a > 0.36 && a < 0.72) for (let k = 0; k < (a < 0.5 ? 3 : 1); k++) spawnDust(x + (Math.random() - 0.5) * f.w * sq, y + (Math.random() - 0.5) * 10 * sz, (Math.random() - 0.5) * 26, -(50 + Math.random() * 120), t, 450 + Math.random() * 500, 0.6 + Math.random() * 1.1, Math.random() < 0.5 ? f.c : runeCss);
         if (al <= 0) continue;
         ctx.save(); ctx.translate(x, y); ctx.scale(sq, sz); ctx.globalAlpha = al; ctx.font = f.font; ctx.fillStyle = f.c; ctx.fillText(f.ch, -f.w / 2, 0);
-        ctx.shadowColor = `rgb(${th.rune})`; ctx.shadowBlur = 8; ctx.fillStyle = `rgba(${th.rune},${Math.min(1, 0.2 + pull * 0.8)})`; ctx.fillText(f.ch, -f.w / 2, 0); ctx.restore();
+        ctx.shadowColor = runeCss; ctx.shadowBlur = 8; ctx.fillStyle = `rgba(${th.rune},${Math.min(1, 0.2 + pull * 0.8)})`; ctx.fillText(f.ch, -f.w / 2, 0); ctx.restore();
       }
-      for (let i = st.dust.length - 1; i >= 0; i--) {
-        const p = st.dust[i], a = (t - p.born) / p.life;
-        if (a > 1) { st.dust.splice(i, 1); continue; }
+      if (st.dustLive) for (let i = 0; i < DUST_MAX; i++) {
+        const p = st.dust[i];
+        if (!p.alive) continue;
+        const a = (t - p.born) / p.life;
+        if (a > 1) { p.alive = false; st.dustLive--; continue; }
         const s2 = (t - p.born) / 1000;
         ctx.globalAlpha = (1 - a) * 0.9; ctx.fillStyle = p.c; ctx.beginPath(); ctx.arc(p.x + p.vx * s2, p.y + p.vy * s2 - 90 * s2 * s2, p.r * (1 - a * 0.5), 0, TAU); ctx.fill();
       }
       ctx.globalAlpha = 1; ctx.restore();
     }
-    // 光束脈衝抓字：只看脈衝中的光束附近那幾行；被抓的字在 DOM 裡包成隱形 span（文字內容不變），關閉後還原。
+    // 光束脈衝抓字的本體在 odin-eye-text.js；這裡只留 span 簿記，每幀仍由同一個 rAF 呼叫。
+    const { grab, measureRows: rowsMoved } = root.roOdinEyeText.create({ doc, log, st, dir: D, normal: NV, sm });
     function captureText(t) {
-      st.taken = st.taken.filter((span) => log.contains(span));
-      const f = st.field;
-      if (!st.opened || !log.getBoundingClientRect || !doc.createRange) return;
-      const active = f.beams.filter((b) => b.I > 0.12);
-      if (!active.length) return;
-      const lr = log.getBoundingClientRect(), range = doc.createRange();
-      let budget = 600, taken = 0;
-      for (const b of active) {
-        for (const row of log.children) {
-          if (budget <= 0 || taken >= 16) return;
-          const rr = row.getBoundingClientRect(), top = rr.top - lr.top, bottom = rr.bottom - lr.top;
-          if (bottom < b.y - 40 || top > b.y + 90 || rr.right - lr.left < b.x - 60 || rr.left - lr.left > b.x + 60) continue;
-          const walker = doc.createTreeWalker(row, 4);
-          const nodes = [];
-          for (let n = walker.nextNode(); n; n = walker.nextNode()) if (!n.parentElement?.classList?.contains('odin-eye-taken')) nodes.push(n);
-          for (const node of nodes) {
-            const text = node.nodeValue ?? '';
-            for (let i = 0; i < text.length && budget > 0; i++) {
-              if (!text[i].trim()) continue;
-              budget--;
-              range.setStart(node, i); range.setEnd(node, i + 1);
-              const cr = range.getBoundingClientRect(), cx = (cr.left + cr.right) / 2 - lr.left, cy = (cr.top + cr.bottom) / 2 - lr.top;
-              if (f.S(cx, cy) < 0) continue;
-              const along = (cx - b.x) * D.x + (cy - b.y) * D.y, perp = (cx - b.x) * NV.x + (cy - b.y) * NV.y;
-              if (along < -90 || along > 40) continue;
-              if (b.I * Math.exp(-((perp / 34) ** 2)) * sm((along + 90) / 90) <= 0.12) continue;
-              const cs = root.getComputedStyle?.(node.parentElement);
-              const span = doc.createElement('span');
-              span.className = 'odin-eye-taken';
-              const rest = node.splitText(i);
-              rest.splitText(1);
-              rest.replaceWith(span); span.append(rest);
-              st.taken.push(span);
-              st.flyers.push({ ch: text[i], c: cs?.color || '#e8eef6', font: cs ? `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}` : '14px sans-serif', b, along, perp, born: t, w: cr.width || 8 });
-              taken++;
-              break; // 這個文字節點已切開，下一輪再看剩下的字
-            }
-          }
-        }
-      }
+      let kept = 0; // 離開 LOG 的 span 就地剔除（幀內不 filter）
+      for (let i = 0; i < st.taken.length; i++) if (log.contains(st.taken[i])) st.taken[kept++] = st.taken[i];
+      st.taken.length = kept;
+      grab(t);
     }
     function restoreTaken() {
       for (const span of st.taken.splice(0)) {
@@ -562,92 +552,51 @@
       }
     }
 
-    // 震波：整個遊戲畫面水波扭曲（SVG 位移濾鏡只在開啟 1.6 秒內掛上）＋開頭震動＋中心閃光＋外擴光環。
-    function postStart() {
-      if (reduceMotion() || !doc.body) return;
-      const host = win.closest?.('.panel') ?? win;
-      const hostRect = host.getBoundingClientRect?.(), logRect = log.getBoundingClientRect?.();
-      if (!hostRect || !logRect) return;
-      const NS = 'http://www.w3.org/2000/svg', svg = doc.createElementNS?.(NS, 'svg');
-      let map = null, fe = null;
-      if (svg) {
-        svg.setAttribute('width', '0'); svg.setAttribute('height', '0'); svg.setAttribute('aria-hidden', 'true');
-        svg.style.position = 'absolute';
-        svg.innerHTML = '<filter id="odinEyeRipple" color-interpolation-filters="sRGB" x="0" y="0" width="100%" height="100%"><feFlood flood-color="rgb(128,128,128)" result="n"/><feImage result="i" preserveAspectRatio="none"/><feMerge result="m"><feMergeNode in="n"/><feMergeNode in="i"/></feMerge><feDisplacementMap in="SourceGraphic" in2="m" scale="48" xChannelSelector="R" yChannelSelector="G"/></filter>';
-        doc.body.append(svg);
-        fe = svg.querySelector('feImage');
-        fe?.setAttribute('width', String(hostRect.width)); fe?.setAttribute('height', String(hostRect.height));
-        map = makeCanvas(Math.ceil(hostRect.width / 4), Math.ceil(hostRect.height / 4));
-      }
-      const glow = doc.createElement('canvas');
-      glow.className = 'odin-eye-post'; glow.setAttribute('aria-hidden', 'true');
-      glow.width = Math.round((root.innerWidth || hostRect.width) * st.dpr); glow.height = Math.round((root.innerHeight || hostRect.height) * st.dpr);
-      doc.body.append(glow);
-      st.post = { host, svg, fe, map, glow, cx: logRect.right, cy: logRect.top, hx: logRect.right - hostRect.left, hy: logRect.top - hostRect.top, hw: hostRect.width, hh: hostRect.height };
-    }
-    function postFrame(t, th) {
-      const p = st.post;
-      if (!p) return;
-      const k = (t - st.t0) / DUR;
-      if (k >= 1 || !st.opened) { postEnd(); return; }
-      const a = k < 0.3 ? Math.pow(1 - k / 0.3, 2) * 8 : 0;
-      win.style.transform = a ? `translate(${((Math.random() - 0.5) * a).toFixed(1)}px,${((Math.random() - 0.5) * a).toFixed(1)}px)` : '';
-      const Rf = 950 * (1 - Math.pow(1 - k, 2.4)), w = 44 + 80 * k, lam = 28 + 30 * k, amp = 16 * Math.pow(1 - k, 1.3);
-      const wave = (r) => { const x = r - Rf, env = Math.exp(-((x / w) ** 2)); return { d: amp * Math.sin((x / lam) * Math.PI) * env, env, ph: (x / lam) * Math.PI }; };
-      const mg = p.map?.getContext?.('2d');
-      if (mg && p.fe) {
-        const mw = p.map.width, mh = p.map.height, data = mg.createImageData(mw, mh), px = data.data;
-        for (let y = 0; y < mh; y++)
-          for (let x = 0; x < mw; x++) {
-            const dx = x * 4 - p.hx, dy = y * 4 - p.hy, r = Math.hypot(dx, dy) || 1, { d } = wave(r), i = (y * mw + x) * 4;
-            px[i] = 128 - ((d * dx) / r / 48) * 255; px[i + 1] = 128 - ((d * dy) / r / 48) * 255; px[i + 2] = 128; px[i + 3] = 255;
-          }
-        mg.putImageData(data, 0, 0);
-        try { p.fe.setAttribute('href', p.map.toDataURL()); p.host.style.filter = 'url(#odinEyeRipple)'; } catch { /* 濾鏡失敗就只剩光環 */ }
-      }
-      const g = p.glow.getContext?.('2d');
-      if (!g) return;
-      g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, p.glow.width, p.glow.height); g.setTransform(st.dpr, 0, 0, st.dpr, 0, 0);
-      for (let r = Math.max(2, Rf - 2.4 * w); r < Rf + 1.1 * w; r += 6) {
-        const { env, ph } = wave(r + 3), shd = Math.cos(ph) * env * (1 - k);
-        g.beginPath(); g.arc(p.cx, p.cy, r + 6, 0, TAU); g.arc(p.cx, p.cy, r, 0, TAU, true);
-        g.fillStyle = shd > 0 ? `rgba(${th.core},${shd * 0.13})` : `rgba(0,0,0,${-shd * 0.22})`; g.fill();
-      }
-      g.beginPath(); g.arc(p.cx, p.cy, Rf, 0, TAU); g.strokeStyle = `rgba(${th.halo},${0.5 * (1 - k)})`; g.lineWidth = 2; g.shadowColor = `rgb(${th.halo})`; g.shadowBlur = 18; g.stroke(); g.shadowBlur = 0;
-      if (k < 0.2) {
-        g.globalCompositeOperation = 'lighter';
-        const fl = g.createRadialGradient(p.cx, p.cy, 0, p.cx, p.cy, 170);
-        fl.addColorStop(0, `rgba(${th.core},${0.6 * (1 - k / 0.2)})`); fl.addColorStop(1, 'rgba(0,0,0,0)');
-        g.fillStyle = fl; g.fillRect(0, 0, p.glow.width, p.glow.height); g.globalCompositeOperation = 'source-over';
-      }
-    }
-    function postEnd() {
-      const p = st.post;
-      if (!p) return;
-      st.post = null;
-      p.host.style.filter = '';
-      win.style.transform = '';
-      p.svg?.remove?.(); p.glow?.remove?.();
-    }
+    const { postStart, postFrame, postEnd } = root.roOdinEyePost.create({
+      root, doc, win, log, makeCanvas, reduceMotion, st, duration: DUR,
+    });
+    const { syncView, revealClip, fullClip, debrisOf, showBattle, battleRow, hideBattle, shownRatio, FULL_GONE } = root.roOdinEyePost.full({ doc, log, win, st, sm, // 全開的視角／裁切／碎片／戰鬥訊息窗；時間軸仍是這裡的 progress
+      statsOf: () => options.stats ?? doc.querySelector?.('.hunt-stats-window'), fullK: (t) => fullK(t), at: () => st.t0 + progress(now()), breakT: (s) => breakT(s) });
 
-    function visible() { return doc.visibilityState !== 'hidden' && log.offsetWidth > 0 && log.offsetHeight > 0; }
+    // The eye outlives anything FX does while reporting a fault.
+    function fxFault(report, error) { try { report(error); } catch (failure) { root.console?.warn?.('Odin FX fault', failure); } }
+    function visible() { return doc.visibilityState !== 'hidden' && st.layout.w > 0 && st.layout.h > 0; } // No layout read in frames or cues (RBL's render path reads no DOM).
+    function laidOut() { measure(); return visible(); } // Only opening, ResizeObserver, visibilitychange and a kill line read layout.
+    function settleShards() { for (const s of st.field.shards) s.broken = s.rev; st.t0 = now() - st.field.collapseMs - DUR; motionAt = now(); motionValue = motionEnd(); motionRate = 1; }
+    function freeSight() { safe(options.clearDamage); try { if (fx?.stats().enabled) { fx.free(); fx.preload(); } } catch (error) { fxFault(fx.fail, error); } } // MapRenderer.js:238-240 Damage.free, EffectManager.free (a sound already waiting still plays, :735). The eye stays open, so the engine gets ready again; one a fault halted stays off until the eye next opens or resumes.
     function pause() {
+      st.sightAt = null;
+      resetDamageWindow();
+      scene?.setActive(false);
       if (st.closeAt !== null) { finishClose(); return; }
+      fx?.clear();
+      safe(options.releaseDamage);
       postEnd(); restoreTaken();
-      st.flyers.length = st.dust.length = st.debris.length = st.runes.length = 0;
+      st.flyers.length = st.runes.length = 0; clearDust();
       if (st.field) {
-        for (const s of st.field.shards) s.broken = s.rev;
-        st.t0 = now() - st.field.collapseMs - DUR;
+        settleShards();
+        for (const d of st.debris) d.born = breakT(d.s);
       }
-      for (const c of [st.under, st.over]) if (c) c.hidden = true;
+      for (const c of [st.under, st.over, st.fx, st.rbl]) if (c) c.hidden = true;
+      hideLegacy(); // st.rblShown = false, and the music
+      hideDamage();
       setMask('');
-      if (st.frame !== null) (options.cancelAnimationFrame ?? root.cancelAnimationFrame?.bind(root))?.(st.frame);
-      st.frame = null;
+      stopFrame();
     }
     function onVisibility() {
-      if (!visible()) { pause(); return; }
+      if (!laidOut()) { pause(); return; }
       if (st.wanted && !st.opened) { start(false); return; }
-      if (st.opened || st.closeAt !== null) { prepare(); schedule(); }
+      if (st.opened || st.closeAt !== null) { prepare(); syncScene(); schedule(); }
+    }
+    const skillSink = { effect: (id, entity, tick, related, last) => placeEffect(fx, id, entity, tick ?? now(), related, last), stop: token => fx?.stop(token) ?? 0 };
+    // Legacy plays a skill when its packet is applied (Entity.js onEntityCastSkill / onEntityUseSkill -> EffectManager.js:968-1036 spamSkill,
+    // :1524-1525 onSkillAppear -> EffectManager.js:902). The lane's tick hands over the view it applied this frame (odin-sight-link.mjs tick),
+    // so the eye reads no sight for skills and needs no damage number first.
+    function presentSkills(view, t) {
+      if (legacy()) return; // Sight applies packets before this frame updates the canvas visibility.
+      if (!scene || !st.opened) return;
+      try { scene.presentSkillSight(view, skillSink, t); }
+      catch (error) { if (fx) fxFault(fx.cueFailed, error); }
     }
     function frame() {
       st.frame = null;
@@ -655,10 +604,20 @@
       if (!st.field) return;
       if (st.closeAt !== null && t - st.closeAt > 900) { finishClose(); return; }
       if (!visible()) { pause(); return; } // 分頁／文件隱藏：暫態效果立即收掉，尺寸／可見事件接續
+      syncView(t);
+      syncDamageWindow();
+      st.sightAt = st.opened && (!options.sightActive || safe(options.sightActive) === true) ? t : null; // A lane that is not open has nothing to read: frames stay idle while its packets are held.
+      if (options.sightFrame) { try { options.sightFrame(t); } catch { /* The lane never stops the eye's own frame. */ } }
+      if (syncSight(true) && st.opened) freeSight();
       st.frames += 1;
       const th = theme(t);
       paintButton(th);
       applyMask(t);
+      const rbl = legacy();
+      if (rbl) showLegacy(rbl); else hideLegacy();
+      if (st.opened && !rbl) {
+        try { syncFxMap(fx); fx?.update(t, st.layout.w / ZM, st.layout.h / ZM); fx?.draw(true); fx?.draw(false); } catch (error) { fxFault(fx.fail, error); }
+      }
       drawUnder(t, th);
       drawOver(t, th);
       captureText(t);
@@ -666,101 +625,173 @@
       schedule();
     }
     function schedule() { if (!st.frame && raf) st.frame = raf(frame); }
+    function stopFrame() { if (st.frame !== null) (options.cancelAnimationFrame ?? root.cancelAnimationFrame?.bind(root))?.(st.frame); st.frame = null; }
     function onRows(records) {
       st.taken = st.taken.filter((span) => log.contains(span));
+      if (st.battle) for (const rec of records) for (const node of rec.addedNodes ?? []) battleRow(node); // 全開：戰鬥列逐行進訊息窗
       if (!visible() || !st.opened) return;
+      rowsMoved(); // 各列矩形只在列變動時讀一次，抓字的幀內不讀
       const t = now();
       for (const rec of records)
         for (const node of rec.addedNodes ?? []) {
           if (!node.classList?.contains('event') || node.classList.contains('combat-replay')) continue;
           if (!KILL_LINE.test(node.querySelector?.('span')?.textContent ?? '')) continue;
           if (t - st.lastKill < 400 || !st.field) continue;
+          if (!laidOut()) { pause(); return; } // Rare and rate-limited: a kill must not start effects on a LOG that hid before the observer ran.
           st.lastKill = t; // 擊殺：邊界盧恩閃現＋隨機一道光束脈衝
           for (let k = 0; k < 6 && st.field.bEdges.length; k++) { const e = pick(st.field.bEdges); st.runes.push(rune(e.mx, e.my, t, true)); }
           if (st.field.beams.length) pick(st.field.beams).kick = t;
         }
     }
+    function onScroll() { if (st.opened) rowsMoved(); } // 捲動會改各列相對 LOG 的位置
     function watch(on) {
       if (on) {
         doc.addEventListener?.('visibilitychange', onVisibility);
+        log.addEventListener?.('scroll', onScroll, { passive: true });
         if (!st.observer && root.MutationObserver) { st.observer = new root.MutationObserver(onRows); st.observer.observe(log, { childList: true }); }
         if (!st.resize && root.ResizeObserver) {
           st.resize = new root.ResizeObserver(() => {
-            if (!visible()) { pause(); return; }
+            if (!laidOut()) { pause(); return; }
             if (st.wanted && !st.opened) { start(false); return; }
             if (!st.opened && st.closeAt === null) return;
             const m = measure();
-            if (st.opened && m.w > 40 && m.h > 40 && `${m.w}x${m.h}` !== st.size) { // 尺寸變了：重算一次邊界，直接回到開眼後的樣子
+            if (st.opened) rowsMoved();
+            if (m.w > 40 && m.h > 40 && `${m.w}x${m.h}` !== st.size) { // 尺寸變了：先收完當前過場，不混用新網格與舊碎片
+              if (st.closeAt !== null) { finishClose(); return; }
               restoreTaken(); postEnd(); prepare(); st.mask = null;
-              for (const s of st.field.shards) s.broken = s.rev;
-              st.t0 = now() - st.field.collapseMs - DUR;
+              settleShards(); seedDebris();
             }
-            prepare(); schedule();
+            prepare(); syncScene(); schedule();
           });
           st.resize.observe(log);
         }
       } else {
         doc.removeEventListener?.('visibilitychange', onVisibility);
+        log.removeEventListener?.('scroll', onScroll);
         st.observer?.disconnect(); st.observer = null;
         st.resize?.disconnect(); st.resize = null;
       }
     }
     function start(animate) {
-      if (!visible() || !prepare()) { watch(true); return false; } // LOG 還沒排版（例如在別的分頁）：等尺寸出現再開
-      st.opened = true; st.closeAt = null;
+      if (!laidOut() || !prepare()) { watch(true); return false; } // LOG 還沒排版（例如在別的分頁）：等尺寸出現再開
+      st.opened = true; st.closeAt = null; rowsMoved();
+      syncScene();
       st.heroAt = -1e9;
       const prepared = Promise.resolve(safe(options.prepareHero)).then(() => { st.heroAt = -1e9; }).catch(() => {});
       st.heroLoading = prepared;
       void prepared.then(() => { if (st.heroLoading === prepared) st.heroLoading = null; });
       st.t0 = animate ? now() : now() - st.field.collapseMs - DUR;
+      motionAt = now(); motionValue = animate ? 0 : motionEnd(); motionRate = 1;
+      seedDebris();
       for (const s of st.field.shards) s.broken = !animate && s.rev;
       win.classList.add('odin-eye-open');
       win.dataset.odinEye = 'open';
       watch(true);
       if (animate) postStart();
+      applyMask(now());
       schedule();
       return true;
     }
+    function full() {
+      if (st.destroyed || !st.opened || st.full || st.closeAt !== null) return;
+      const t = now(); motionValue = progress(t); motionAt = t; motionRate = 1; st.full = true; // 從半開目前位置接續、時間軸終點延長：同一個 rAF 把前沿推到整窗
+      for (const s of st.field.shards) if (!s.rev) st.debris.push(debrisOf(s));
+      win.classList.add('odin-eye-full'); showBattle(); schedule(); paintButton(null);
+    }
     function open(animate = true) {
-      if (st.opened || st.closeAt !== null) return;
+      if (st.destroyed || st.opened) return; // closing → reverse (#566); destroyed stays shut (#567)
       st.wanted = true; // 按鈕狀態立即反映；LOG 還沒排版時，畫面等尺寸出現才開始
-      writeStored(storage, true);
-      start(animate);
+      writeStored(storage, true); safe(() => options.onIntent?.(true));
+      if (st.closeAt !== null) {
+        reverseShatter(now(), true);
+        st.opened = true; st.closeAt = null; win.dataset.odinEye = 'open'; rowsMoved(); prepare(); syncScene(); schedule();
+        if (st.full) showBattle(); // 從全開關到一半又按：回到全開
+      } else start(animate);
       paintButton(null);
     }
     function close() {
+      fx?.clear();
+      st.sightAt = null;
+      resetDamageWindow();
+      safe(options.releaseDamage); // The numbers' GL state goes with the engine's, before the 0.9 s closing animation.
+      scene?.setActive(false);
+      for (const c of [st.under, st.over]) c?.getContext?.('2d')?.clearRect(0, 0, c.width, c.height);
+      ground?.close();
       st.wanted = false;
-      writeStored(storage, false);
+      writeStored(storage, false); safe(() => options.onIntent?.(false));
       if (!st.opened) { finishClose(); return; }
+      if (st.full && progress(now()) <= halfEnd()) { st.full = false; win.classList.remove('odin-eye-full'); } // 前沿還沒越過半開終點：照半開關眼
+      reverseShatter(now(), false);
       st.opened = false; st.closeAt = now(); st.flyers.length = 0;
+      hideBattle(); // 半開與關眼時沒有戰鬥訊息窗；st.full 留到 finishClose，反向過場沿同一條時間軸退回
+      hideDamage();
+      if (st.fx) st.fx.hidden = true;
+      hideLegacy();
       win.dataset.odinEye = 'closing';
       postEnd();
       paintButton(null);
       schedule();
     }
     function finishClose() {
-      if (st.frame !== null) (options.cancelAnimationFrame ?? root.cancelAnimationFrame?.bind(root))?.(st.frame);
-      st.frame = null;
-      st.opened = false; st.closeAt = null;
+      fx?.clear();
+      safe(options.releaseDamage);
+      stopFrame();
+      st.opened = false; st.closeAt = null; st.full = false; hideBattle(); win.classList.remove('odin-eye-full');
+      syncScene();
       postEnd(); restoreTaken(); watch(false);
-      st.flyers.length = st.dust.length = st.debris.length = st.runes.length = 0;
+      st.flyers.length = st.debris.length = st.runes.length = 0; clearDust();
       if (st.field) for (const s of st.field.shards) s.broken = false;
       for (const c of [st.under, st.over]) if (c) { c.hidden = true; c.getContext?.('2d')?.clearRect(0, 0, c.width, c.height); }
+      if (st.fx) st.fx.hidden = true;
+      hideLegacy();
+      hideDamage();
       setMask('');
       win.classList.remove('odin-eye-open');
       delete win.dataset.odinEye;
       win.style.removeProperty?.('--odin-eye-halo'); win.style.removeProperty?.('--odin-eye-rune'); win.style.removeProperty?.('--odin-eye-breath');
       paintButton(null);
     }
+    function destroy() {
+      if (st.destroyed) return;
+      st.destroyed = true; st.wanted = false; safe(() => options.onIntent?.(false));
+      ground?.close(); // destroy skips close(): abort in-flight ground loads and release ready textures here too
+      finishClose(); fx?.destroy();
+      scene?.destroy?.();
+      button.removeEventListener?.('click', cycle);
+      for (const node of [st.under, st.over, st.fx, st.damage]) node?.remove?.();
+      st.under = st.over = st.fx = st.damage = st.field = st.tex = null;
+      st.rbl?.remove?.(); st.rbl = null;
+      st.hero = null;
+      for (const rec of images.values()) rec.img.onload = rec.img.onerror = null;
+      images.clear();
+    }
     function toggle() { if (st.opened || st.wanted) close(); else open(true); }
-    button.addEventListener('click', toggle);
+    function cycle() { if (st.opened && !st.full && st.closeAt === null) full(); else toggle(); }
+    button.addEventListener('click', cycle);
     paintButton(null);
     if (readStored(storage)) open(false); // 上次開著：直接回到開眼後的樣子，不重播震波
-    return {
-      toggle, open, close,
-      state: () => ({ open: st.opened || st.wanted, phase: st.closeAt !== null ? 'closing' : st.opened ? 'open' : 'closed', running: st.frame !== null, observing: st.observer !== null, revealRatio: st.field?.revealRatio ?? 0, taken: st.taken.length, frames: st.frames }),
+    const api = {
+      toggle, cycle, full, open, close, destroy, sightChanged: () => syncActor(),
+      closeKeepingIntent: () => { close(); writeStored(storage, true); }, // Not the player's close: the stored choice stays.
+      isOpen: () => st.opened,
+      damageLayer: () => st.opened && visible() ? st.damage : null,
+      acceptDamageCue: cue => syncDamageWindow()
+        && (!options.timeline || Date.parse(cue.occurredAt) + (timeline?.offset() ?? 0) >= damageSince) && !st.rblShown,
+      projectDamage, projectDamageInto, trackDamage,
+      presentSkills, // S15: the sight lane's tick (odin-sight-link.mjs) hands over the view it applied this frame
+      legacyActive: () => st.rblShown, // G8L-211 plan B: Legacy's screen is the scene; its Damage and SoundManager own numbers and hit sounds
+      onCombatCue: cue => { if (legacy()) return; try { if (st.opened && visible() && !st.destroyed) fx?.onCue(cue); } catch (error) { fxFault(fx.cueFailed, error); } },
+      effect: (id, entity, tick = now(), related = false, last) => legacy() ? 0 : placeEffect(fx, id, entity, tick, related, last),
+      stop: token => fx?.stop(token) ?? 0,
+      forget: entity => { fx?.forget(entity); }, // K1: an entity's vanish (odin-sight-states vanish) ends the effects it owns, a packet row still ahead of its tick too.
+      // S16-B: a state sound (EntityState.js Sound.playPosition) takes the FX sound outlet; fxEra changes whenever every held effect has ended (clear / free).
+      sound: (file, entity, tick = now()) => { if (st.rblShown) return; if (st.opened && visible() && !st.destroyed) options.playEffect?.(file, tick, () => st.opened && visible(), view => options.soundCell?.(entity, view) || null, true); }, fxEra: () => fx?.era() ?? 0,
+      fxStats: () => fx?.stats() ?? { enabled: false, active: 0, dropped: 0 },
+      state: () => ({ open: st.opened || st.wanted, phase: st.closeAt !== null ? 'closing' : st.opened ? 'open' : 'closed', level: !st.opened && st.closeAt === null ? 'closed' : st.full ? 'full' : 'half', shown: shownRatio(), battle: st.battle !== null, running: st.frame !== null, observing: st.observer !== null, revealRatio: st.field?.revealRatio ?? 0, taken: st.taken.length, dust: st.dustLive, frames: st.frames }),
       field: () => st.field,
     };
+    safe(() => options.onMount?.(api)); // Optional composition hook; both entry styles receive the same controller.
+    return api;
   }
 
   root.roOdinEye = Object.freeze({ mount, buildField, theme, STORAGE_KEY });

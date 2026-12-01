@@ -1,6 +1,7 @@
 import { createAuctionClient, auctionProjection, auctionResultLines } from '../../auction-client.mjs';
 import { connectServicePush } from '../../service-push.mjs';
 import {stateFetch} from '../../state-write.mjs';
+import {ReasonText} from '../../reason-text.generated.mjs';
 import {readResponseJson, requestResponseJson} from '../../http-read.mjs';
 const client = createAuctionClient({update: showResult});
 const messages = {
@@ -16,7 +17,7 @@ const messages = {
   MAIL_PROTECTED_OR_MISSING: '信件尚有未領附件或已不存在。',
   AUCTION_SAVE_PENDING: '角色資料存檔中，結果稍後確認；請重新整理查詢，勿重送。',
 };
-const message = (code) => messages[code] || `操作未完成：${code}`;
+const message = (code) => messages[code] || ReasonText.display(code);
 // G8L-171: dashboard app.js reopens the World Tree page for ?return=world-tree (plain / showed character select).
 let opening = false, closed = false, retryButton = null, push = null, mounted = false, saveTimer;
 let lifetime = globalThis.CommandTracking.scope(), taken = false, resumeOnPageshow = false;
@@ -32,6 +33,10 @@ window.addEventListener('pageshow', event => {
 });
 function showResult(result) {
   if (!current()) return;
+  if (result.cells?.some(cell => cell === 'mailMeta' || cell === 'watchMeta')) {
+    window.AUCTION_LIVE?.applyMetadata?.(result);
+    return;
+  }
   const states = { CONFIRMED: '交易已確認', REJECTED: '交易已拒絕', UNCERTAIN: '交易結果未定，持續確認中，請勿重送', CHECKING: '結果確認中', PENDING: '交易仍待確認', AWAITING_READBACK: '交易收據已收到，等待角色資料同步', AWAITING_RECORD_READBACK: '等待原單與退款紀錄確認', CLOSED: '交易已結案' };
   const area = document.querySelector('#sheetBody'); area.replaceChildren();
   document.querySelector('#sheetTitle').textContent = states[result.state] || result.state;
@@ -50,10 +55,14 @@ async function open() {
   if (!owns()) return;
   push?.stop();
   push = connectServicePush({characterId: client.raw.charId, accountId: client.raw.accountId,
-    onMail: data => {if (owns() && data.snapshot && client.acceptPush(data.snapshot)) window.dispatchEvent(new Event('auction:native-update'));},
+    onMail: data => {if (owns() && client.acceptMailEvent(data)) window.dispatchEvent(new Event('auction:native-update'));},
     onService: data => {if (owns() && data.snapshot && client.acceptPush(data.snapshot)) window.dispatchEvent(new Event('auction:native-update'));},
+    onTimeout: () => {if (owns()) {suspend('disconnected'); location.assign('/?disconnected=1');}},
     onTaken: () => { taken = true; suspend('taken'); document.querySelector('#auction').inert = true; },
     onLock: ({locked}) => {if (owns()) document.querySelector('#auction').inert = locked;}});
+  // The service connection installs the writer after the opening read. Rebind
+  // the metadata observer to that writer before C8 can deliver a saved receipt.
+  client.detach(); client.acceptPush(client.raw);
   let saved = {};
   try { saved = JSON.parse(localStorage.getItem('ro-audio') || '{}'); } catch {}
   try {
@@ -96,11 +105,11 @@ async function open() {
   });
   if (!mounted) {
     const script = document.createElement('script'); script.src = './app.js';
-    script.onload = () => { if (owns() && client.pending) void client.reconcile().then(r => {if (r && owns()) showResult(r);}); };
+    script.onload = () => { if (owns() && client.pending) void client.reconcile().then(r => {if (r && owns() && !r.cells?.some(cell => cell === 'mailMeta' || cell === 'watchMeta')) showResult(r);}); };
     document.body.append(script); mounted = true;
   } else {
     window.dispatchEvent(new Event('auction:native-update'));
-    if (client.pending && !client.following) void client.reconcile().then(r => {if (r && owns()) showResult(r);});
+    if (client.pending && !client.following) void client.reconcile().then(r => {if (r && owns() && !r.cells?.some(cell => cell === 'mailMeta' || cell === 'watchMeta')) showResult(r);});
   }
   } catch (error) {
     if (!owns()) return;

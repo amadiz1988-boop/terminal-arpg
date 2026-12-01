@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
+import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 const catalog = (file) => JSON.parse(read(`../docs/ro-asset-index/${file}`)).entries;
@@ -20,7 +21,7 @@ async function load(source, data = payload) {
     window: {}, console: { debug() {} }, AbortController, setTimeout, clearTimeout,
     fetch: async () => ({ ok: true, status: 200, json: async () => structuredClone(current) }),
   });
-  vm.runInContext(read('../ops/ro-stack/dashboard/command-tracking.js'), context);
+  loadDashboardCore({files: ['command-tracking'], context: context});
   vm.runInContext(source, context);
   const stringProto = vm.runInContext('String.prototype', context); // the page's own realm
   const original = stringProto.toLocaleLowerCase;

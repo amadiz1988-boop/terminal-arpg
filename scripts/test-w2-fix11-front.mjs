@@ -3,8 +3,7 @@
 // Real modules, injected transport/timers only; no runtime.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { runInNewContext } from 'node:vm';
+import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
 
 const root = new URL('../ops/ro-stack/dashboard/', import.meta.url);
 await import(new URL('command-tracking.js', root));
@@ -78,7 +77,7 @@ test('M3: a complete first-attempt 503 carrying the field ends the wait; a proxy
 const storage = () => { const rows = new Map(); return { rows, getItem: k => rows.get(k) ?? null, setItem: (k, v) => rows.set(k, v), removeItem: k => rows.delete(k) }; };
 function bus() {
   const c = { AbortController, setTimeout, clearTimeout }; c.globalThis = c;
-  runInNewContext(readFileSync(new URL('state-delta.js', root), 'utf8'), c);
+  loadDashboardCore({files: ['state-delta'], autoRequires: false, context: c});
   return c.StateDelta.createCommandBus();
 }
 const owner = rev => ({ ownership: { charId: 7, owner: 'SERVER_AGENT', ownershipState: 'SERVER_AGENT', agentEnabled: true, revision: rev, agentMode: 'PERSISTENT_IDLE' } });

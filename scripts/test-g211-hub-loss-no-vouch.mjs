@@ -8,6 +8,7 @@ import { EventEmitter } from 'node:events';
 import { PaNotifyRelay } from '../ops/ro-stack/pa-notify-relay.mjs';
 import { StateSseBroker } from '../ops/ro-stack/state-sse.mjs';
 import { FakeTransport, full } from './g211-notify-fixtures.mjs';
+import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
 
 const root = new URL('../', import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), 'utf8');
@@ -52,9 +53,7 @@ function page(now) {
     clearInterval(id) { intervals.delete(id); },
     $: () => ({ textContent: '', classList: { contains: () => false, toggle() {}, add() {}, remove() {} }, focus() {}, setAttribute() {}, removeAttribute() {} }),
   });
-  vm.runInContext(read('ops/ro-stack/dashboard/state-delta.js'), c);
-  vm.runInContext(read('ops/ro-stack/dashboard/state-delta-view.js'), c);
-  vm.runInContext(read('ops/ro-stack/dashboard/command-tracking.js'), c);
+  loadDashboardCore({files: ['state-delta', 'state-delta-view', 'command-tracking'], autoRequires: false, context: c});
   c.StateDelta.StateEventSource = Source;
   const src = `
     let stateStream = null, stateStreamInterest = null, stateStreamSeenAt = 0, stateStreamSeenStream = null, streamWatchdog = null;

@@ -6,6 +6,95 @@
   let loading = null, lookFactory = null, lookQueries = null;
   let legacyItemIcons = new Set();
 
+  // rAthena job id -> showcase body key (generated from scripts/data/ro-job-table.json).
+  const jobBodyKeys = Object.freeze({
+    // job-table:begin keys
+    0: 'novice',
+    1: 'swordsman',
+    2: 'mage',
+    3: 'archer',
+    4: 'acolyte',
+    5: 'merchant',
+    6: 'thief',
+    7: 'knight',
+    8: 'priest',
+    9: 'wizard',
+    10: 'blacksmith',
+    11: 'hunter',
+    12: 'assassin',
+    13: 'knight',
+    14: 'crusader',
+    15: 'monk',
+    16: 'sage',
+    17: 'rogue',
+    18: 'alchemist',
+    19: 'bard',
+    20: 'dancer',
+    21: 'crusader',
+    23: 'supernovice',
+    24: 'gunslinger',
+    25: 'ninja',
+    4001: 'novice',
+    4002: 'swordsman',
+    4003: 'mage',
+    4004: 'archer',
+    4005: 'acolyte',
+    4006: 'merchant',
+    4007: 'thief',
+    4008: 'lordknight',
+    4009: 'highpriest',
+    4010: 'highwizard',
+    4011: 'whitesmith',
+    4012: 'sniper',
+    4013: 'assassincross',
+    4014: 'lordknight',
+    4015: 'paladin',
+    4016: 'champion',
+    4017: 'professor',
+    4018: 'stalker',
+    4019: 'creator',
+    4020: 'clown',
+    4021: 'gypsy',
+    4022: 'paladin',
+    4046: 'taekwon',
+    4047: 'stargladiator',
+    4049: 'soullinker',
+    4054: 'runeknight',
+    4055: 'warlock',
+    4056: 'ranger',
+    4057: 'archbishop',
+    4058: 'mechanic',
+    4059: 'guillotinecross',
+    4060: 'runeknight',
+    4061: 'warlock',
+    4062: 'ranger',
+    4063: 'archbishop',
+    4064: 'mechanic',
+    4065: 'guillotinecross',
+    4066: 'royalguard',
+    4067: 'sorcerer',
+    4068: 'minstrel',
+    4069: 'wanderer',
+    4070: 'sura',
+    4071: 'genetic',
+    4072: 'shadowchaser',
+    4073: 'royalguard',
+    4074: 'sorcerer',
+    4075: 'minstrel',
+    4076: 'wanderer',
+    4077: 'sura',
+    4078: 'genetic',
+    4079: 'shadowchaser',
+    4080: 'runeknight',
+    4081: 'runeknight',
+    4082: 'royalguard',
+    4083: 'royalguard',
+    4084: 'ranger',
+    4085: 'ranger',
+    4086: 'mechanic',
+    4087: 'mechanic',
+    // job-table:end keys
+  });
   const normalize = (value) => String(value ?? '').trim().toLocaleLowerCase('zh-Hant');
   const looseItemNameSeparators = /[\s_'’-]+/gu;
   const aliases = (entry) => [
@@ -206,12 +295,7 @@
     // G8L-203: rAthena job IDs -> showcase body keys for every 1st and 2nd job.
     // A key without a manifest body (see docs) resolves to no body layer, which
     // keeps the novice fallback instead of a wrong job.
-    const jobs = {
-      0: 'novice', 1: 'swordsman', 2: 'mage', 3: 'archer', 4: 'acolyte', 5: 'merchant', 6: 'thief',
-      7: 'knight', 8: 'priest', 9: 'wizard', 10: 'blacksmith', 11: 'hunter', 12: 'assassin',
-      14: 'crusader', 15: 'monk', 16: 'sage', 17: 'rogue', 18: 'alchemist', 19: 'bard', 20: 'dancer',
-      21: 'taekwon', 4046: 'taekwon', 23: 'supernovice', 24: 'gunslinger', 25: 'ninja',
-    };
+    const jobs = jobBodyKeys;
     const job = jobs[Number(character.classId)];
     const hair = Math.max(1, Math.min(42, Number(character.hair) || 1));
     const equipmentAt = (bit, slots, excluded = []) => equipment.find((item) =>
@@ -267,7 +351,7 @@
   function resolveLookPaperDoll(look, equipment, manifest) {
     const query = (kind, options) => lookQueries.lookAsset(kind, look[kind], options);
     const invisible = query('job').invisible, sex = query('sex').spriteId === 0 ? 'female' : 'male';
-    const jobs = {0:'novice',1:'swordsman',2:'mage',3:'archer',4:'acolyte',5:'merchant',6:'thief',7:'knight',8:'priest',9:'wizard',10:'blacksmith',11:'hunter',12:'assassin',14:'crusader',15:'monk',16:'sage',17:'rogue',18:'alchemist',19:'bard',20:'dancer',21:'taekwon',4046:'taekwon',23:'supernovice',24:'gunslinger',25:'ninja'};
+    const jobs = jobBodyKeys;
     const job = jobs[query('job').spriteId], bodyKey = `${job}-${sex}`;
     const weaponKeys = {1:'dagger',2:'sword',3:'twoHandSword',4:'spear',5:'twoHandSpear',6:'axe',7:'twoHandAxe',8:'club',10:'rod',11:'bow',17:'revolver'};
     const weaponLayer = result => {
@@ -300,10 +384,21 @@
       source:'/ro/client/showcase/manifest.json',verification:'A'};
   }
 
+  let appearanceSource, appearanceApi;
+  async function appearanceLookAssets() {
+    const { createLookAssets } = await import('./ro-look-assets.mjs');
+    if (appearanceSource !== state.indexes) {
+      appearanceSource = state.indexes;
+      appearanceApi = createLookAssets(appearanceSource);
+    }
+    return appearanceApi;
+  }
+
   window.roAssetResolver = Object.freeze({
     configureLookAssets(factory) { lookFactory = factory; lookQueries = factory(state.indexes); },
     lookAsset: (kind, value, options) => lookQueries.lookAsset(kind, value, options),
     load, reload: () => load(true), version: () => state.version,
+    appearanceLookAssets,
     registerItemManifest(keys) { legacyItemIcons = new Set(keys ?? []); },
     resolveItemAsset: resolveItem,
     resolveEquipmentAsset: (query) => resolve('equipment', query),

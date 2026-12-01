@@ -91,3 +91,22 @@ test('bounded: above max the oldest is dropped and counted', async () => {
   assert.equal(cache.read(account(1, 1)), null, 'the oldest went');
   assert.ok(cache.read(account(4, 4)));
 });
+
+// 12/01 char 150040: `released` only means this dashboard stopped receiving pushes (last viewer left / SUB taken or refused), so the
+// entry is no longer maintained. The next session connect must read the row again (like pc_authok after map_quit), not reuse the
+// emptied entry: before this, a session that connected without a state stream answered 409 SERVER_AGENT_REQUIRED forever.
+test('after released, the next connect reads the row again; without a release a connect still reuses the entry', async () => {
+  const db = counted();
+  const cache = createSessionCapabilityCache({ load: db.load });
+  await cache.connect(account());
+  cache.accept({ type: 'released', cid: 7 });
+  assert.equal(cache.read(account()).controller, null, 'unknown until reconnect');
+  await cache.connect(account());
+  assert.deepEqual(db.calls, [7, 7], 'the connect after released loads again');
+  assert.equal(cache.read(account()).controller, SERVER_AGENT, 'commandable again from the fresh row');
+  await cache.connect(account());
+  assert.deepEqual(db.calls, [7, 7], 'a maintained entry is reused');
+  cache.accept({ type: 'gone', cid: 7 });
+  await cache.connect(account());
+  assert.deepEqual(db.calls, [7, 7], 'gone keeps the channel (pushes still arrive), no reload');
+});

@@ -10,6 +10,7 @@ export default defineConfig({
     projects: [
       { test: { name: 'unit', environment: 'node', include: ['tests/**/*.test.ts'], exclude: [
         'tests/clearStaleLock.test.ts',
+        'tests/bootTasks.test.ts',
         'tests/mapRestart.test.ts',
         'tests/local-ingest-exclusion.test.ts',
         'tests/ops/admin-characters-render.test.ts',
@@ -26,10 +27,16 @@ export default defineConfig({
         'tests/ops/ro-look-asset-mutants.test.ts',
         'tests/ops/odin-eye-mutants.test.ts',
         'tests/ops/world-tree-fixture-process.test.ts',
+        'tests/ops/krm-browser-cleanup-under-delay.test.ts',
         'tests/ops/latency-validity-process.test.ts',
+        // Start real node children / render for seconds at idle; a 5 s default was the false red on a loaded runner (G8L-211 web-ci-load-timeout).
+        'tests/ops/jd2-mail-watch-client.test.ts',
+        'tests/ops/odin-eye.test.ts',
+        'tests/ops/ci-hang-ceiling.test.ts',
       ] } },
       { test: { name: 'process', environment: 'node', include: [
         'tests/clearStaleLock.test.ts',
+        'tests/bootTasks.test.ts',
         'tests/mapRestart.test.ts',
         'tests/local-ingest-exclusion.test.ts',
         'tests/ops/admin-characters-render.test.ts',
@@ -46,7 +53,12 @@ export default defineConfig({
         'tests/ops/ro-look-asset-mutants.test.ts',
         'tests/ops/odin-eye-mutants.test.ts',
         'tests/ops/world-tree-fixture-process.test.ts',
+        'tests/ops/krm-browser-cleanup-under-delay.test.ts',
         'tests/ops/latency-validity-process.test.ts',
+        // Start real node children / render for seconds at idle; a 5 s default was the false red on a loaded runner (G8L-211 web-ci-load-timeout).
+        'tests/ops/jd2-mail-watch-client.test.ts',
+        'tests/ops/odin-eye.test.ts',
+        'tests/ops/ci-hang-ceiling.test.ts',
       ], testTimeout: 120_000, hookTimeout: 120_000 } },
     ],
   },

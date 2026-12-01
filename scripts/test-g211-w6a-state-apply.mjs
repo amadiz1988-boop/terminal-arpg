@@ -10,6 +10,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
 import vm from 'node:vm';
+import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
 
 const root = new URL('../', import.meta.url);
 const read = path => readFileSync(new URL(path, root), 'utf8');
@@ -25,8 +26,7 @@ const slice = (from, to) => {
 function load() {
   const quiet = {log() {}, info() {}, warn() {}, error() {}};
   const ctx = vm.createContext({console: quiet, structuredClone, setTimeout: () => 0, clearTimeout() {}});
-  vm.runInContext(read('ops/ro-stack/dashboard/state-delta.js'), ctx);
-  vm.runInContext(read('ops/ro-stack/dashboard/state-delta-view.js'), ctx);
+  loadDashboardCore({files: ['skill-family', 'state-delta', 'state-delta-view'], context: ctx});
   vm.runInContext(applySource, ctx);
   // Real merge: characterBaseStatKeys .. mergeDashboardState (app.js); mapNames is only read by logPositionLabel.
   vm.runInContext(`const mapNames = {};\n${slice('const characterBaseStatKeys', 'function characterCommandMeta(')}\n` +
@@ -68,6 +68,10 @@ function model(state, incoming) {
 // One Native delta through project() -> mergeDashboardState -> dirtyCells.
 function push(state, f, {cid = 7, options = {}} = {}) {
   const incoming = StateDelta.project(f, cid, state, false);
+  if (Object.hasOwn(f, 'sk')) {
+    const skill = StateDelta.skillModel(StateDelta.createSkillReducer().accept(f.sk));
+    Object.assign(incoming.derived, skill.derived); incoming.removed = skill.removed;
+  }
   const next = model(state, incoming);
   return {incoming, next, dirty: StateApply.dirtyCells(incoming, state, next, options)};
 }
@@ -208,7 +212,7 @@ test('T9 known-not-drawn fields: 0 cells, no unknown log; an unknown path falls 
   const known = push(state, {buffs: [[12, 3000]], slots: [5, 100], cstream: {on: 1}, dead: false, arv: null}, {options: {onUnknown: paths => unknown.push(...paths)}});
   expectCells(known.dirty, [], 'buffs/slots/cstream/dead/arv');
   // The table part: each known-not-drawn field is classified as known (not painted, not unknown).
-  for (const name of ['buffs', 'cstream', 'dead', 'respawning', 'grind', 'owner', 'own', 'rstate', 'resident'])
+  for (const name of ['buffs', 'cstream', 'dead', 'respawning', 'owner', 'own', 'rstate', 'resident'])
     if (StateApply.classifyNativeField(name) !== 'known') assert.fail(`UNCOVERED_FIELD:${name} is ${StateApply.classifyNativeField(name)}, not known`);
   for (const name of Object.keys(StateApply.NATIVE_FIELDS))
     if (StateApply.classifyNativeField(name) !== 'cells') assert.fail(`UNCOVERED_FIELD:${name} is not painted`);
@@ -271,6 +275,8 @@ const NATIVE_CASES = [
   ['weight', {weight: [121, 2000]}, ['weight']],
   ['weight max', {weight: [120, 2400]}, ['weight']],
   ['zeny (skill tree checks zeny)', {zeny: 4999}, ['zeny', 'skills']],
+  ['wallet (gacha balance, not zeny)', {wallet: 1234}, ['wallet']],
+  ['wallet zero', {wallet: 0}, ['wallet']],
   ['map', {map: 'geffen'}, ['location', 'minimap', 'music', 'jobRoute']],
   ['x', {x: 151}, ['location', 'minimap']],
   ['y', {y: 181}, ['location', 'minimap']],
@@ -280,9 +286,11 @@ const NATIVE_CASES = [
   ['name', {name: 'Other'}, ['identity']],
   ['job', {job: 5}, ['identity', 'skills', 'jobChange', 'paperdoll']],
   ['skp', {skp: 4}, ['skillPoints', 'skills']],
+  ['sk committed Native baseline', {sk: {reset: true, rows: [[1, 0, true]], removed: [], more: false}}, ['skills', 'jobChange']],
   ['stats one key', {stats: {dex: 16}}, ['stat:dex']],
   ['stats every key, same points', {stats: {str: 11, agi: 21, vit: 6, int: 31, dex: 16, luk: 2, points: 12}}, STAT_ALL.slice(0, 6)],
   ['stats points', {stats: {points: 11}}, STAT_ALL],
+  ['grind (Native farm target)', {grind: {map: 'gef_dun01'}}, ['grind']],
   ['farm', {farm: {kills: 3, gainB: 10, gainJ: 5}}, ['counters']],
   ['farm base exp gain only', {farm: {gainB: 10}}, ['counters']],
   ['farm job exp gain only', {farm: {gainJ: 5}}, ['counters']],
@@ -313,6 +321,9 @@ const BODY_CASES = [
   ['near players (F119)', 'near', stamp({players: [{id: 9, x: 2, y: 3}]}), ['minimap']],
   ['near count (F119)', 'near', stamp({mapPlayerCount: 3}), ['minimap']],
   ['sk (N-SKILL)', 'sk', stamp({skills: [{id: 1, level: 9}]}), ['skills']],
+  ['sk ready path', 'sk', stamp({skillsReady: true}), ['skills']],
+  ['sk Basic level alias', 'sk', stamp({basicSkillLevel: 0}), ['skills', 'jobChange']],
+  ['sk Basic up alias', 'sk', stamp({basicSkillUpgradable: true}), ['skills']],
   ['stats.d (N-STATS2)', 'stats', stamp({attack: 60, attackBonus: 1, def: 11, defBonus: 1, matkMin: 1, matkMax: 2, mdef: 1, mdefBonus: 1,
     hit: 1, flee: 1, fleeBonus: 1, critical: 1, aspd: 150}), ['derivedStats']],
   ['stat bonus', null, stamp({strBonus: 1, agiBonus: 1, vitBonus: 1, intBonus: 1, dexBonus: 1, lukBonus: 1}), STAT_ALL.slice(0, 6)],
@@ -462,6 +473,16 @@ test('row coverage: every cell, Native field and model path has a hand-written c
   BODY_CASES.forEach(([, , , cells]) => addCells(cells));
   SERVICE_CASES.forEach(([, , cells]) => addCells(cells));
   COMMAND_CASES.forEach(([, , , cells]) => addCells(cells));
+  for (const [action, receipt, cells] of [
+    ['web_mail_read', {mailId: 11, isRead: true, unread: 0}, ['mailMeta']],
+    ['web_mail_star', {mailId: 11, isStarred: true, unread: 1}, ['mailMeta']],
+    ['web_mail_delete', {mailId: 11, deleted: true, unread: 0}, ['mailMeta']],
+    ['web_watch_add', {kind: 'market', id: 21, enabled: true, count: 1}, ['watchMeta']],
+    ['web_watch_remove', {kind: 'orders', id: 22, enabled: false, count: 0}, ['watchMeta']],
+  ]) {
+    expectCells(new Set(StateApply.commandCells({commandId: 'meta', charId: 7, status: 'CONFIRMED', action, receipt})), cells, action);
+    addCells(cells);
+  }
   for (const cell of Object.keys(StateApply.CELLS)) if (!named.has(cell)) assert.fail(`UNTESTED_ROW:cell ${cell}`);
   const fields = new Set([...NATIVE_CASES.map(([, f]) => Object.keys(f)).flat(), ...BODY_CASES.map(([, field]) => field).filter(Boolean)]);
   for (const field of Object.keys(StateApply.NATIVE_FIELDS)) if (!fields.has(field)) assert.fail(`UNTESTED_ROW:Native ${field}`);
@@ -505,7 +526,7 @@ function wireProtocolFields() {
   for (const extra of row.match(/plus `(\w+)` and `(\w+)`/)?.slice(1) ?? []) names.push(extra);
   return names;
 }
-// DESIGN v2.1 §1.5: persistent_agent_notify_glue.inc:54-193 (g211-n3aq) plus the designed near/notice/sk.
+// DESIGN v2.1 §1.5: persistent_agent_notify_glue.inc plus designed near/notice; sk is wired to the pinned Native skill feed.
 const designNativeFields = ['phase', 'mode', 'owner', 'own', 'rstate', 'rev', 'arv', 'standbyReason', 'resident', 'hp', 'sp', 'zeny', 'exp', 'lv',
   'nxt', 'name', 'job', 'skp', 'farm', 'kills', 'grind', 'cstream', 'inv', 'weight', 'slots', 'supply', 'map', 'x', 'y', 'dead',
   'respawning', 'cycles', 'stats', 'equip', 'buffs', 'near', 'notice', 'sk'];

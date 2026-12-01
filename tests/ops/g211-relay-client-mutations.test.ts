@@ -1,5 +1,6 @@
 import {describe, expect, it} from 'vitest';
-import {readFileSync, mkdirSync, writeFileSync} from 'node:fs';
+import {readFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
 import {progressChild} from '../../scripts/lib/progress-child.mjs';
 import {waitForFreeMemorySync} from '../../scripts/lib/resource-wait.mjs';
 import {fileURLToPath} from 'node:url';
@@ -12,7 +13,7 @@ const cases = [
     from: '        stateStreamSession.degrade?.(); stateStreamWaiting.start(stream);', to: '',
     suite: 'test-g211-stream-waiting.mjs', pattern: 'default broker heartbeat', expected: 'healthy baseline wait must cancel only the disconnect deadline'},
   {name: 'watchdog-no-open-grace', file: 'app.js',
-    from: '(stateStream.heard || Date.now() - stateStream.openedAt >= 2 * stateStreamHeartbeatMs) && ', to: '',
+    from: '(stateStream.heard || Date.now() - stateStream.openedAt >= globalThis.StateDelta.connectionHealth.silenceMs) && ', to: '',
     suite: 'test-g211-stream-waiting.mjs', pattern: 'watchdog open grace', expected: 'fresh open must survive the 5s watchdog'},
   {name: 'healthy-lock-masks-silence', file: 'app.js',
     from: '(connectionLock?.isLocked() && !stateStreamWaiting.waiting())', to: 'connectionLock?.isLocked()',
@@ -41,12 +42,12 @@ const cases = [
     to: '', // Filled below with the former public requestBase option.
     suite: 'test-g285-combat-push.mjs', pattern: 'explained gaps and unexplained jumps', expected: 'missing base'},
   {name: 'service-expired-open', file: 'service-push.mjs',
-    from: 'stopped || session.isTaken() || !visible() || stream || retry.waiting()',
-    to: 'stopped || session.isTaken() || lock.isExpired() || !visible() || stream || retry.waiting()',
-    suite: 'test-g211-reconnect-converge.mjs', pattern: 'T-F012-4', expected: 'drop 6: reopened by the backoff'},
+    from: 'onTimeout: () => {close(); retry.reset(); onTimeout();}',
+    to: 'onTimeout: () => {close(); onTimeout();}',
+    suite: 'test-g211-reconnect-converge.mjs', pattern: 'T-F012-4', expected: 'no reconnect at the recovery deadline'},
   {name: 'watchdog-ignore-heard', file: 'app.js',
-    from: '(stateStream.heard || Date.now() - stateStream.openedAt >= 2 * stateStreamHeartbeatMs)',
-    to: 'Date.now() - stateStream.openedAt >= 2 * stateStreamHeartbeatMs',
+    from: '(stateStream.heard || Date.now() - stateStream.openedAt >= globalThis.StateDelta.connectionHealth.silenceMs)',
+    to: 'Date.now() - stateStream.openedAt >= globalThis.StateDelta.connectionHealth.silenceMs',
     suite: 'test-g211-snapback-r14d.mjs', pattern: '2000 ticks', expected: 'the silent stream is the lock overlay'},
   {name: 'watchdog-never-heard', file: 'app.js',
     from: '    stream.heard = true;', to: '',
@@ -134,22 +135,25 @@ describe('G211 client reverse mutations (in memory only)', () => {
         return String(file)===target||String(file)===filename ? mutate(String(value)) : value;};
       syncBuiltinESMExports();
       registerHooks({load(url,context,next){const result=next(url,context);return url===target?{...result,source:mutate(String(result.source))}:result;}});`;
-    const temp = path.join(path.dirname(root), 'tmp-client-mutations', mutation.name);
-    mkdirSync(temp, {recursive: true});
-    const env: NodeJS.ProcessEnv = {...process.env, TEMP: temp, TMP: temp, TMPDIR: temp};
-    delete env.NODE_TEST_CONTEXT;
-    const started = Date.now();
-    const child = await progressChild(process.execPath, ['--max-old-space-size=1024',
-      '--import=data:text/javascript;base64,' + Buffer.from(hook).toString('base64'),
-      '--test', '--test-concurrency=1', '--test-timeout=120000', '--test-name-pattern=' + mutation.pattern,
-      path.join(root, 'scripts', mutation.suite)], {cwd: root, env, encoding: 'utf8', maxBuffer: 2 * 1024 * 1024, windowsHide: true});
-    const output = (child.stdout ?? '') + (child.stderr ?? '');
-    writeFileSync(path.join(path.dirname(root), 'client-mutant-' + mutation.name + '.log'), output);
-    expect(child.error).toBeUndefined();
-    expect(child.status, output).toBe(1);
-    expect(output).not.toMatch(/SyntaxError|ReferenceError|TypeError|ERR_TEST_TIMEOUT/);
-    expect(output).toMatch(/AssertionError/);
-    expect(output).toContain(mutation.expected);
-    console.log(`KILLED ${mutation.name} assertionFAIL=1 elapsedMs=${Date.now() - started}`);
+    const tempRoot = process.env.G211_TEST_TMP_ROOT || tmpdir();
+    mkdirSync(tempRoot, {recursive: true});
+    const temp = mkdtempSync(path.join(tempRoot, 'g211-client-' + mutation.name + '-'));
+    try {
+      const env: NodeJS.ProcessEnv = {...process.env, TEMP: temp, TMP: temp, TMPDIR: temp};
+      delete env.NODE_TEST_CONTEXT;
+      const started = Date.now();
+      const child = await progressChild(process.execPath, ['--max-old-space-size=1024',
+        '--import=data:text/javascript;base64,' + Buffer.from(hook).toString('base64'),
+        '--test', '--test-concurrency=1', '--test-timeout=120000', '--test-name-pattern=' + mutation.pattern,
+        path.join(root, 'scripts', mutation.suite)], {cwd: root, env, encoding: 'utf8', maxBuffer: 2 * 1024 * 1024, windowsHide: true});
+      const output = (child.stdout ?? '') + (child.stderr ?? '');
+      writeFileSync(path.join(temp, 'client-mutant-' + mutation.name + '.log'), output);
+      expect(child.error).toBeUndefined();
+      expect(child.status, output).toBe(1);
+      expect(output).not.toMatch(/SyntaxError|ReferenceError|TypeError|ERR_TEST_TIMEOUT/);
+      expect(output).toMatch(/AssertionError/);
+      expect(output).toContain(mutation.expected);
+      console.log(`KILLED ${mutation.name} assertionFAIL=1 elapsedMs=${Date.now() - started}`);
+    } finally {rmSync(temp, {recursive: true, force: true});}
   }, 0);
 });

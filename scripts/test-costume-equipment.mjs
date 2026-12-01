@@ -7,6 +7,7 @@ import vm from 'node:vm';
 import { test } from 'node:test';
 import { createHash } from 'node:crypto';
 import { allocationPayload } from '../ops/ro-stack/command-admission.mjs';
+import { ITEM_ACTIONS } from '../ops/ro-stack/command-table.mjs';
 import { SERVER_AGENT_OWNER } from '../ops/ro-stack/persistent-agent/web-canary.mjs';
 import { generate, generateEntries, appendMissing, readPool, costumeLocations } from './generate-gacha-costume-index.mjs';
 import { resolveItemAsset, resolveEquipmentAsset } from '../ops/ro-stack/ro-asset-resolver.mjs';
@@ -53,6 +54,7 @@ function dashboard({ mirror = { epoch: 'e1', f: { rev: 100 } } } = {}) {
   const context = vm.createContext({
     // Real guard API (no HTTP scope here, so legal): the extracted Dashboard source calls it at wait entries.
     assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit,
+    ITEM_ACTIONS,
     resolveItemAsset, localizedItemName: (_id, name) => name,
     createHash, randomUUID, HttpError, runtimeMode: 'production',
     instanceId: () => 'isolated-costume',
@@ -83,8 +85,8 @@ function dashboard({ mirror = { epoch: 'e1', f: { rev: 100 } } } = {}) {
   return context;
 }
 
-test('all 2118 pool IDs resolve as costume equipment with recorded private icons', () => {
-  assert.equal(pool.length, 2118);
+test('all 2776 pool IDs resolve as costume equipment with recorded private icons', () => {
+  assert.equal(pool.length, 2776);
   const icons = new Map(record.files.map((entry) => [entry.path, entry]));
   for (const [id, name] of pool) {
     const item = resolveItemAsset(id), equipment = resolveEquipmentAsset(id);

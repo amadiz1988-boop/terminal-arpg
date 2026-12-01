@@ -9,11 +9,11 @@ import test from 'node:test';
 import vm from 'node:vm';
 import { PaNotifyRelay } from '../ops/ro-stack/pa-notify-relay.mjs';
 import { FakeTransport, full } from './g211-notify-fixtures.mjs';
+import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
 
 const deltaContext = { setTimeout, clearTimeout };
 deltaContext.globalThis = deltaContext;
-vm.runInNewContext(readFileSync(new URL(process.env.G211_STATE_DELTA ?? '../ops/ro-stack/dashboard/state-delta.js', import.meta.url), 'utf8'), deltaContext);
-vm.runInNewContext(readFileSync(new URL('../ops/ro-stack/dashboard/state-delta-view.js', import.meta.url), 'utf8'), deltaContext);
+loadDashboardCore({files: ['state-delta', 'state-delta-view'], autoRequires: false, context: deltaContext, overrides: {'state-delta': process.env.G211_STATE_DELTA && new URL(process.env.G211_STATE_DELTA, import.meta.url)}});
 const sse = await import(process.env.G211_STATE_SSE ?? '../ops/ro-stack/state-sse.mjs');
 const { StateSseBroker } = sse;
 
@@ -286,6 +286,7 @@ function clientFixture() {
     EventSource: class { constructor() { this.readyState = 1; this.listeners = {}; streams.push(this); } addEventListener(type, fn) { this.listeners[type] = fn; } close() {} },
     crypto: { randomUUID: () => 'tok' }, URL, StateDelta: deltaContext.StateDelta, document: { visibilityState: 'visible', hidden: false }, encodeURIComponent,
     stateStream: null, stateStreamInterest: null, stateStreamSeenAt: 0, stateStreamRetryMs: 2000, stateStreamRetryTimer: null, stateStreamHeartbeatMs: 15_000,
+    lastState: {character: {charId: 7}},
     stateStreamSession: deltaContext.StateDelta.createStreamSession(() => 'tok'),
   });
   c.stateDeltaClient = deltaContext.StateDelta.createDeltaClient({ getState: () => null, apply() {}, fullState() {}, reconnect() {}, flashSupply() {} });

@@ -71,11 +71,15 @@ async function run(spec) {
   }
   return outcome;
 }
-test('admin CLI control passes and ten boundary mutations die by matching assertions or the exact cancellation timeout', {timeout: Infinity}, async t => {
+// Each mutation owns its timeout: max(60s, 3 x measured control run). The outer cap is only a runaway backstop, so one slow
+// mutation under host load fails alone instead of timing out the whole file (G8L-211). Infinity would inherit the 120s runner cap.
+test('admin CLI control passes and ten boundary mutations die by matching assertions or the exact cancellation timeout', {timeout: 3600000}, async t => {
+  const started = Date.now();
   const control = await run(); assert.equal(control.green, true, JSON.stringify(control));
-  for (const spec of specs) {
+  const mutantTimeout = Math.max(60000, 3 * (Date.now() - started));
+  for (const [index, spec] of specs.entries()) await t.test(`${index + 1}: ${spec.expect}`, {timeout: mutantTimeout}, async t => {
     assert.equal(readFileSync(new URL(spec.file, root), 'utf8').split(spec.from).length, 2);
     const result = await run(spec); t.diagnostic(JSON.stringify({anchor: spec.from, ...result}));
     assert.equal(result.killed, true, JSON.stringify(result));
-  }
+  });
 });

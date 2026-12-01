@@ -16,6 +16,13 @@
   // its shadow whole, else the integer fit below. Desktop stays integer-only.
   const PHONE_QUERY = '(max-width: 720px)';
   const PHONE_SCALES = Object.freeze([1.7, 1.6, 1.5]);
+  // R5 (2026-12-01): the character-select portrait ('fine') is roBrowser's CharSelect canvas (CharSelectV2: 126x132,
+  // renderEntity 1x) scaled by frameHeight / 132. Unlike roBrowser (feet 2px above the bottom, shadow clipped) the
+  // shadow centre is (frameWidth / 2, frameHeight - shadowHalfHeight * scale - footInset), so the ellipse stays whole
+  // inside the frame, and the soles (lowest authored sprite edge, bounds.bottom; RAP1 soles sit below the ACT origin)
+  // are put on that centre. All layers share this one translate, so head/body keep their ACT offsets.
+  // Shadow size is the CSS ellipse of the select card.
+  const SELECT_CANVAS = Object.freeze({ height: 132, footInset: 2, shadow: Object.freeze({ width: 60, height: 14 }) });
   // Float noise guard for fractional products such as 108 * 1.7.
   const EPSILON = 1e-9;
 
@@ -102,9 +109,10 @@
 
   // First phone scale whose reserved bounds fit the frame at a whole-pixel
   // position on both axes (so placement never crops), or null.
-  function phoneScale(reserved, viewportWidth, viewportHeight) {
+  function phoneScale(reserved, viewportWidth, viewportHeight, scales = PHONE_SCALES, maxHeightRatio = 1) {
     const fits = (low, high) => Math.ceil(low - EPSILON) <= Math.floor(high + EPSILON);
-    return PHONE_SCALES.find((scale) =>
+    return scales.find((scale) =>
+      (reserved.bottom - reserved.top) * scale <= viewportHeight * maxHeightRatio + EPSILON &&
       fits(-reserved.left * scale, viewportWidth - reserved.right * scale) &&
       fits(-reserved.top * scale, viewportHeight - reserved.bottom * scale)) ?? null;
   }
@@ -137,7 +145,19 @@
   function fitLayout(bounds, viewportWidth, viewportHeight, origin, shadow = SHADOW, phone = false) {
     const reserved = bounds ? shadowBounds(bounds, origin, shadow) : null;
     const integer = fitScale(reserved, viewportWidth, viewportHeight);
-    const fractional = phone && reserved ? phoneScale(reserved, viewportWidth, viewportHeight) : null;
+    if (phone === 'fine' && reserved) {
+      const scale = viewportHeight / SELECT_CANVAS.height;
+      const sh = SELECT_CANVAS.shadow;
+      const centerX = viewportWidth / 2;
+      const centerY = viewportHeight - sh.height / 2 * scale - SELECT_CANVAS.footInset;
+      return {
+        ...integer, scale, fits: true, mode: 'select', left: centerX - origin.x * scale, top: centerY - Math.max(bounds.bottom, origin.y) * scale,
+        width: bounds.right - bounds.left, height: bounds.bottom - bounds.top,
+        shadow: { centerX, centerY, width: sh.width * scale, height: sh.height * scale,
+          left: centerX - sh.width * scale / 2, top: centerY - sh.height * scale / 2 },
+      };
+    }
+    const fractional = phone && reserved ? phoneScale(reserved, viewportWidth, viewportHeight, PHONE_SCALES) : null;
     const result = fractional
       ? { ...integer, scale: fractional, fits: true, mode: 'phone' }
       : { ...integer, mode: 'integer' };
@@ -295,7 +315,7 @@
   }
 
   const api = Object.freeze({
-    MIN_SCALE, MAX_SCALE, SHADOW, PHONE_QUERY, PHONE_SCALES, cellBounds, unionBounds, fitScale, placement, phoneScale,
+    MIN_SCALE, MAX_SCALE, SHADOW, SELECT_CANVAS, PHONE_QUERY, PHONE_SCALES, cellBounds, unionBounds, fitScale, placement, phoneScale,
     phoneFloorY, shadowBounds, fitLayout, measureSheet,
     measureRig, applyFit, liveCharacter, jobChanged, rigLoaded, loadRig, setFallbackBody,
   });

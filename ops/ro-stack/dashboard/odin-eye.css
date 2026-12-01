@@ -58,6 +58,19 @@
 #game .combat-window > canvas.odin-eye-over {
   z-index: 2;
 }
+/* Legacy 疊層（odin-rbl-stage.mjs 的 .entity-overlay）：跟原廠一樣沒有底色（EntityOverlay.js:29-42），不吃 LOG 煙燻玻璃；
+   只在 EntityManager.render 內才同步顯示，所以 Legacy 畫布藏起來（關眼、暫停）時跟著藏。 */
+#game .combat-window > .entity-overlay {
+  background: transparent !important;
+}
+#game .combat-window > canvas.odin-eye-rbl[hidden] + .entity-overlay {
+  display: none;
+}
+/* 傷害層（odin-eye-damage.js 的 div，clip-path 只剩揭露三角形）也是 .combat-window 直屬子元素，一樣被 game-glass.css:180-183 蓋上 62% 煙燻玻璃，
+   整片揭露的場景被蓋灰（使用者 11/30 16:50 「畫面偏暗」；量測 揭露區亮度 52→99）。傷害層只放數字，不該有底色。 */
+#game .combat-window > .odin-eye-damage {
+  background: transparent !important;
+}
 #log .odin-eye-taken {
   color: transparent;
   text-shadow: none;
@@ -76,4 +89,17 @@
   #game .log-titlebar .odin-eye-toggle .odin-eye-label {
     display: none;
   }
+}
+
+/* 全開（第二段）：LOG 窗下方的戰鬥訊息窗（odin-eye.js showBattle，高度由 JS 設成本次掛機統計窗的高度）。
+   外觀沿用 .combat-window 的煙燻玻璃與列色；內容只留最新一頁，不出捲軸。 */
+#game .combat-window.odin-eye-battle {
+  display: flex;
+  flex-direction: column;
+}
+#game .odin-eye-battle > .console {
+  flex: 1 1 auto;
+  height: auto;
+  min-height: 0;
+  overflow: hidden;
 }

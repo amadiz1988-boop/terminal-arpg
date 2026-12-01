@@ -32,10 +32,10 @@ vm.runInContext(code + '\nthis.preferences={queryPreferences,savePreferences,def
 const {queryPreferences: read, savePreferences: save} = context.preferences;
 const checks = [];
 const check = async (name, run) => { await run(); checks.push({name, result:'PASS'}); };
-await check('new account defaults to master 100, music 40 and sound 70; cache retains them', async () => {
+await check('new account defaults to master 100, music 50 and sound 50 (RBL Preferences/Audio.js:21,:26); cache retains them', async () => {
   const first = await read(1); assert.equal(first.masterVolume, 100);
-  assert.equal(first.musicVolume, 40); assert.equal(first.soundVolume, 70);
-  assert.equal(audioPrefs().musicVolume, 40); assert.equal(audioPrefs().soundVolume, 70);
+  assert.equal(first.musicVolume, 50); assert.equal(first.soundVolume, 50);
+  assert.equal(audioPrefs().musicVolume, 50); assert.equal(audioPrefs().soundVolume, 50);
   assert.equal((await read(1)).masterVolume, 100);
 });
 await check('zero persists through write, cache invalidation and SQL readback', async () => {

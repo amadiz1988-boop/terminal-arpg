@@ -121,7 +121,8 @@ function chatErrorText(code) {
 // Single owner of the chat control state. Ready only while the session, the
 // character context, the inbound feed and the outbound capability for the
 // selected channel are all proven; everything else fails closed.
-function applyChatReadiness(ready, status = null) {
+function applyChatReadiness(ready, status = null, preserveFeedback = false) {
+  const wasReady = chatReady, previousStatus = $('#chatStatus').textContent;
   chatTransportReady = ready === true;
   if (!chatTransportReady) chatCapabilities = null;
   chatReady = chatTransportReady && chatPrerequisitesMet() && chatCapabilityReady();
@@ -139,6 +140,7 @@ function applyChatReadiness(ready, status = null) {
     $('#chatStatus').textContent = chatChannelUnwired(currentChatSendChannel)
       ? '此頻道尚未開放，請改用一般頻道'
       : chatErrorText(chatCapabilities?.[chatChannelDefs[currentChatSendChannel].capability]?.reason);
+  if (preserveFeedback && wasReady && chatReady) $('#chatStatus').textContent = previousStatus;
 }
 function selectChatSendChannel(channel) {
   const definition = chatChannelDefs[channel];

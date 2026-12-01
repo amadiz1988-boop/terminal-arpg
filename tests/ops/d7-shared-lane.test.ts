@@ -3,6 +3,8 @@ import vm from 'node:vm';
 import { readFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { runClassicAppInContext } from '../../scripts/lib/classic-app-fixture.mjs';
+import {loadDashboardCore} from '../../scripts/lib/load-dashboard-core.mjs';
+import { ITEM_ACTIONS } from '../../ops/ro-stack/command-table.mjs';
 
 const dash = (name: string) => readFileSync(new URL(`../../ops/ro-stack/dashboard/${name}`, import.meta.url), 'utf8');
 const app = dash('app.js');
@@ -19,7 +21,7 @@ function rig() {
     if (!nodes.has(key)) nodes.set(key, { textContent: '', addEventListener() {} });
     return nodes.get(key);
   };
-  const c = vm.createContext({ console, AbortController, performance, crypto: { randomUUID },
+  const c = vm.createContext({ GhostIslandItemActions: Object.freeze([...ITEM_ACTIONS]), console, AbortController, performance, crypto: { randomUUID },
     setTimeout: (fn: () => void, ms: number) => { timers.set(++serial, { fn, ms }); return serial; },
     clearTimeout: (id: number) => timers.delete(id), $: node,
     document: { addEventListener: (name: string, handler: (event: object) => unknown) => events.set(name, handler) },
@@ -37,7 +39,7 @@ function rig() {
     }),
   });
   c.globalThis = c;
-  for (const name of ['state-delta.js', 'state-delta-view.js', 'state-delta-commands.js']) vm.runInContext(dash(name), c);
+  loadDashboardCore({files: ['state-delta', 'state-delta-view', 'state-delta-commands'], autoRequires: false, context: c});
   runClassicAppInContext(`
     let lastState = { character: { charId: 7 }, derived: {
       str: 1, agi: 1, vit: 1, int: 1, dex: 1, luk: 1, statusPoint: 100,
@@ -259,14 +261,14 @@ describe('D7 shared UI lane / stat Native fields and receipt-only settlement', (
     expect(h.requests.map(r => r.path)).toEqual(['/api/status-point']);
   });
 
-  it('skill preserves main optimism and ordinary terminal settlement while Native only sends skp', async () => {
+  it('skill preserves Native values and ordinary terminal settlement while Native only sends skp', async () => {
     const h = rig(), skill = h.skill();
     expect(skill.button.disabled).toBe(true);
-    expect(h.c.state().derived.skills[0]).toMatchObject({ level: 2, lv: 2, up: true });
-    expect(h.c.state().derived.skillPoint).toBe(7);
+    expect(h.c.state().derived.skills[0]).toMatchObject({ level: 1, up: true });
+    expect(h.c.state().derived.skillPoint).toBe(8);
     h.c.nativeFrame({ skp: 6 });
     expect(h.c.state().derived.skillPoint).toBe(6);
-    expect(h.c.state().derived.skills[0].level).toBe(2);
+    expect(h.c.state().derived.skills[0].level).toBe(1);
     h.push(0, 'CONFIRMED');
     await skill.done;
     expect(skill.button.disabled).toBe(false);

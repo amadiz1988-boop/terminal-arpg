@@ -16,6 +16,9 @@ function tailsPage(extra: Record<string, unknown> = {}) {
   }
   const document = { ...p.document, removeEventListener: (name: string) => p.listeners.delete(name) };
   const ctx = vm.createContext({ ...p.globals, Image });
+  vm.runInContext(readFileSync(new URL('../../ops/ro-stack/dashboard/odin-eye-post.js', import.meta.url), 'utf8'), ctx);
+  vm.runInContext(readFileSync(new URL('../../ops/ro-stack/dashboard/odin-eye-damage.js', import.meta.url), 'utf8'), ctx);
+  vm.runInContext(readFileSync(new URL('../../ops/ro-stack/dashboard/odin-eye-text.js', import.meta.url), 'utf8'), ctx);
   const file = new URL('../../ops/ro-stack/dashboard/odin-eye.js', import.meta.url);
   vm.runInContext(mutateOdinSource(readFileSync(file, 'utf8'), file.pathname), ctx);
   const eye = ctx.roOdinEye.mount({ ...p.options, document, ...extra });
@@ -84,11 +87,12 @@ describe('G8L-94 tails hidden close', () => {
     p.button.click(); p.render();
     expect(p.panel.style.filter).toBe('url(#odinEyeRipple)');
     expect(p.body.children.some(c => c.className === 'odin-eye-post')).toBe(true);
-    p.button.click(); p.render();
+    p.button.click(); p.button.click(); p.render(); // 三段（12/01）：半開 → 全開 → 關，舊的「再按一次關」＝連按兩下
     expect(p.snapshot()).toMatchObject({ phase: 'closing', pressed: 'false', mode: 'closing', queued: 1 });
     expect(p.log.style.maskImage).not.toBe('');
     if (via === 'document') { p.document.visibilityState = 'hidden'; p.listeners.get('visibilitychange')!(); }
-    else { p.log.offsetWidth = 0; if (via === 'resize') p.resize(); else p.render(); }
+    else if (via === 'resize') { p.log.offsetWidth = 0; p.resize(); }
+    else { p.document.visibilityState = 'hidden'; p.render(); } // a frame reads no layout, only the document state
     const closed = p.snapshot();
     expect(closed).toMatchObject({ phase: 'closed', running: false, queued: 0, pressed: 'false', mode: null });
     expect(p.log.style.maskImage).toBe('');

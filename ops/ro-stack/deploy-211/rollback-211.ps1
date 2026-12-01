@@ -34,6 +34,7 @@ if($Worker -and -not $Execute){throw 'WORKER_REQUIRES_EXECUTE'}
 $mode=if($Execute){'EXECUTE'}else{'DRY_RUN'}
 $here=$PSScriptRoot
 . (Join-Path $here 'dependencies.ps1')
+. (Join-Path $here 'ops-lifecycle.ps1')
 if(-not $ProductionRoot){$ProductionRoot=$DefaultProductionRoot}
 $ProductionRoot=Normalize-DeployPath $ProductionRoot
 $RunRoot=Normalize-DeployPath $RunRoot
@@ -75,7 +76,7 @@ function Get-Plan{
     $bk=if($f.prev_sha256 -ne 'ABSENT'){Sha $backup}else{'ABSENT'}
     if($f.prev_sha256 -ne 'ABSENT' -and $bk -ne $f.prev_sha256){$blockers+="BACKUP_MISSING_OR_CHANGED($($f.rel) $bk)"}
     $act=if($now -eq $f.prev_sha256){$already++;'none(already previous)'}elseif($now -eq $f.new_sha256){if($f.prev_sha256 -eq 'ABSENT'){'delete'}else{'restore'}}else{$blockers+="PROD_IS_NEITHER_DEPLOYED_NOR_PREVIOUS($($f.rel) $now) - another change happened; stop and report";'?'}
-    $files+=[ordered]@{rel=$f.rel;target=$target;action=$act;prod_sha256=$now;deployed_sha256=$f.new_sha256;restore_sha256=$f.prev_sha256;backup=$backup;url=$f.url}
+    $files+=[ordered]@{rel=$f.rel;target=$target;scope=$f.scope;action=$act;prod_sha256=$now;deployed_sha256=$f.new_sha256;restore_sha256=$f.prev_sha256;backup=$backup;url=$f.url}
   }
   $dependencies=$null
   if($rec){
@@ -84,6 +85,10 @@ function Get-Plan{
   }
   if($rec -and $already -eq @($rec.files).Count -and (-not $dependencies -or $dependencies.tree -eq $dependencies.previous_tree)){$blockers+='PROD_ALREADY_PREVIOUS_VERSION_NOTHING_TO_ROLL_BACK'}
   elseif($already){$uncertain+="$already file(s) already at the previous bytes (partial earlier restore?); only the others are changed"}
+  # An ops_lifecycle record goes back under the same checks and lock as its deploy (RUNBOOK "ops 項").
+  if(@($files|Where-Object{$_.scope -eq 'ops_lifecycle'}).Count -and $mode -eq 'DRY_RUN'){
+    $probe=Get-OpsLifecycleDryRunFindings;$blockers+=$probe.blockers;$uncertain+=$probe.uncertain
+  }
   $restart=[bool]($rec -and $rec.restart_dashboard)
   if($restart -and -not $FixtureRoot){
     if(-not (Test-Path -LiteralPath $service)){$blockers+='DASHBOARD_SERVICE_PS1_MISSING'}
@@ -142,8 +147,11 @@ if(-not $Worker){
 # ------------------------------------------------------------------ worker (detached, -Execute)
 function Stop-DashboardViaService([string]$tag){
   $old=@(Get-NetTCPConnection -State Listen -LocalPort 8788 -ErrorAction SilentlyContinue)|Select-Object -First 1 -ExpandProperty OwningProcess
-  $info=[ordered]@{old_pid=$old;stop_at=Now8}
-  if($plan.dependencies.changed){$script:stopped=$info} # Preserve stop-attempt ownership even if confirmation throws.
+  $info=[ordered]@{old_pid=$old;stop_at=Now8;confirmed=$false}
+  $script:stopped=$info # Preserve stop-attempt ownership even if confirmation throws.
+  if(-not $old -and (Get-ScheduledTask -TaskName $taskName).State -eq 'Ready'){
+    $info.confirmed=$true;$info.stop_exit=0;return $info
+  }
   $code=Invoke-Child $service @('stop') (Join-Path $run "$tag-stop.out.txt") (Join-Path $run "$tag-stop.err.txt")
   $info.stop_exit=$code
   if($code -ne 0){throw "DASHBOARD_STOP_FAILED(exit $code)"}
@@ -152,6 +160,7 @@ function Stop-DashboardViaService([string]$tag){
   if(@(Get-NetTCPConnection -State Listen -LocalPort 8788 -ErrorAction SilentlyContinue).Count){throw 'DASHBOARD_PORT_NOT_RELEASED'}
   while((Get-ScheduledTask -TaskName $taskName).State -ne 'Ready' -and (Get-Date) -lt $deadline){Start-Sleep -Milliseconds 500}
   if((Get-ScheduledTask -TaskName $taskName).State -ne 'Ready'){throw 'DASHBOARD_TASK_NOT_READY(IgnoreNew would drop the start)'}
+  $info.confirmed=$true
   return $info
 }
 function Restart-DashboardViaService([string]$tag,$stopped=$null){
@@ -173,7 +182,7 @@ function Restart-DashboardViaService([string]$tag,$stopped=$null){
 
 $lock=[IO.File]::Open((Join-Path $run 'rollback-worker.lock'),'CreateNew','Write','None')
 $result=[ordered]@{deploy_id=$DeployId;item='ROLLBACK Web PR #211 dashboard';status='STARTED';uncertain=@();stages=[ordered]@{}}
-$stopped=$null;$restoreStarted=$false
+$stopped=$null;$restoreStarted=$false;$restoreComplete=$false;$restartAttempted=$false;$opsLock=$null
 try{
   $plan=Get-Plan
   $result.uncertain=$plan.uncertain
@@ -194,7 +203,8 @@ try{
   if(-not (Test-Path -LiteralPath $baseline)){$baseline=Join-Path $run 'rollback-verify-before.json'}
 
   }
-  if($plan.dependencies.changed -and -not $FixtureRoot){$stopped=Stop-DashboardViaService 'dependency-rollback-stop';$result.stages.dependency_stop=$stopped}
+  if($plan.restart_dashboard -and -not $FixtureRoot){$stopped=Stop-DashboardViaService 'runtime-rollback-stop';$result.stages.dependency_stop=$stopped}
+  if(@($plan.files|Where-Object{$_.scope -eq 'ops_lifecycle'}).Count){Enter-OpsLifecycleSwap $result;L 'lifecycle.lock held'}
   $restoreStarted=$true
   $out=@()
   foreach($f in $plan.files){
@@ -211,7 +221,9 @@ try{
   $result.stages.dependency_restore=Invoke-Dependencies 'restore'
   $result.stages.restore=$out
   L "restore: $($out -join ', ')"
-  if(@($out|Where-Object{$_ -like '*RESTORE_FAILED*'}).Count){$result.status='ROLLBACK_PARTIAL (backup kept; finish by hand per RUNBOOK.md)'}
+  if(@($out|Where-Object{$_ -like '*RESTORE_FAILED*'}).Count){throw 'FILE_RESTORE_INCOMPLETE'}
+  foreach($f in $plan.files){if((Sha $f.target) -ne $f.restore_sha256){throw 'FILE_GROUP_RESTORE_INCOMPLETE'}}
+  $restoreComplete=$true
 
   if($FixtureRoot){
     if($result.status -eq 'STARTED'){$result.status='ROLLED_BACK_FILESYSTEM_VERIFIED'}
@@ -219,6 +231,7 @@ try{
   }
   if($plan.restart_dashboard){
     L 'dashboard restart (dashboard-service.ps1 stop -> Start-ScheduledTask)'
+    $restartAttempted=$true
     $rs=$null;try{$rs=Restart-DashboardViaService 'rollback' $stopped;$stopped=$null}catch{$rs=[ordered]@{error=$_.Exception.Message}}
     $result.stages.restart=$rs
     L "restart: old=$($rs.old_pid) new=$($rs.new_pid) error=$($rs.error)"
@@ -227,7 +240,8 @@ try{
       $code=Invoke-Child $envCheck @('-TargetPid',$rs.new_pid) $o $e
       $envRes=$null;try{$envRes=Get-Content -LiteralPath $o -Raw|ConvertFrom-Json}catch{}
       $result.stages.environment=[ordered]@{exit=$code;status=if($envRes){$envRes.status}else{$null};missing=if($envRes){$envRes.missing}else{$null}}
-    }elseif($result.status -eq 'STARTED'){$result.status='ROLLBACK_DASHBOARD_NOT_UP'}
+      if($code -ne 0 -or -not $envRes -or $envRes.status -ne 'PASS'){throw 'ROLLBACK_REQUIRED_ENVIRONMENT_NOT_PASS'}
+    }else{throw 'ROLLBACK_DASHBOARD_NOT_UP'}
   }
   $served=[ordered]@{}
   foreach($f in $plan.files){
@@ -247,12 +261,19 @@ try{
   }while((Get-Date) -lt $deadline)
   $result.stages.verify_after=[ordered]@{result=$va.result;not_pass=$va.not_pass;baseline=$baseline}
   & $ps -NoProfile -ExecutionPolicy Bypass -File (Join-Path $here 'record-version.ps1') -Label "$DeployId-rollback-after" -OutFile (Join-Path $run 'rollback-version-after.json')|Out-Null
-  if($result.status -eq 'STARTED'){$result.status=if($va.result -eq 'PASS'){'ROLLED_BACK_VERIFIED'}else{'ROLLED_BACK_VERIFY_NOT_PASS'}}
+  if($va.result -ne 'PASS'){throw 'ROLLBACK_POST_VERIFY_NOT_PASS'}
+  $result.status='ROLLED_BACK_VERIFIED'
 }catch{
   $result.status=if($result.status -eq 'STARTED'){'STOPPED'}else{$result.status};$result.error=$_.Exception.Message;L "ERROR $($_.Exception.Message)"
+  if($restartAttempted -and -not $FixtureRoot){
+    try{$stopped=Stop-DashboardViaService 'rollback-verification-failed'}catch{$result.recovery_error=$_.Exception.Message}
+  }
 }finally{
   if($stopped){
-    if($restoreStarted){$result.status='ROLLBACK_PARTIAL_SERVICE_STOPPED';$result.recovery_error='Inspect verified backup and finish rollback before starting Dashboard.'}
+    if($restoreStarted){
+      $result.status=if(-not $stopped.confirmed){'ROLLBACK_STOP_UNCONFIRMED'}elseif($restoreComplete){'ROLLBACK_VERIFICATION_FAILED_SERVICE_STOPPED'}else{'ROLLBACK_PARTIAL_SERVICE_STOPPED'}
+      if(-not $result.recovery_error){$result.recovery_error='Inspect verified backup and finish rollback before starting Dashboard.'}
+    }
     else{
       try{
         if(@(Get-NetTCPConnection -State Listen -LocalPort 8788 -ErrorAction SilentlyContinue).Count -or (Get-ScheduledTask -TaskName $taskName).State -ne 'Ready'){throw 'STOP_FAILED_RESTART_NOT_SAFE'}
@@ -263,6 +284,7 @@ try{
   $result.finished=Now8
   Save 'rollback-result.json' $result
   L "RESULT $($result.status)"
+  if($opsLock){$opsLock.Dispose()}
   $lock.Dispose()
 }
 if($FixtureRoot -and $result.status -ne 'ROLLED_BACK_FILESYSTEM_VERIFIED'){exit 2}

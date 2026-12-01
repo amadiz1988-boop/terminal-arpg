@@ -29,7 +29,9 @@
     "build/**",
     "dist/**",
     "coverage/**",
-    "next-env.d.ts"
+    "next-env.d.ts",
+    "ops/ro-stack/dashboard/vendor/robrowser-legacy/**",
+    "ops/ro-stack/dashboard/vendor/rbl/**"
   ],
   "rules": {
     "no-array-constructor": "error",

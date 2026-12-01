@@ -66,6 +66,15 @@
       "hashed": true
     },
     {
+      "file": "assets/ui-themes/idle-splash/splash.ec5c19095b01ce15.mp3",
+      "service": "idle-splash",
+      "sha256": "ec5c19095b01ce159c6ce8e74c2346e64af49a9119bf9e6c574375eabce50779",
+      "bytes": 52287,
+      "type": "audio/mpeg",
+      "cache": "public-immutable",
+      "hashed": true
+    },
+    {
       "file": "assets/ui-themes/kafra/JENSEN/jensen-ambient.e4fa7a52b98bd3f7.wav",
       "service": "kafra",
       "sha256": "e4fa7a52b98bd3f7b314e6ba92230ad671f9e9ff0381b2e60681ff8346814486",

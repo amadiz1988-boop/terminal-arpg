@@ -98,7 +98,7 @@
       "evidence": [
         "ops/ro-stack/dashboard/app.js:251-283"
       ],
-      "reason": "Explicit legacy aliases retained by current bgmTrack mapping",
+      "reason": "Explicit legacy aliases retained by the generated client map table (map-bgm.generated.js)",
       "private_delivery_action": "ADD_NEW_VERSION"
     },
     {
@@ -113,7 +113,7 @@
       "evidence": [
         "ops/ro-stack/dashboard/app.js:251-283"
       ],
-      "reason": "Explicit legacy aliases retained by current bgmTrack mapping",
+      "reason": "Explicit legacy aliases retained by the generated client map table (map-bgm.generated.js)",
       "private_delivery_action": "ADD_NEW_VERSION"
     },
     {
@@ -126,7 +126,7 @@
       "classification": "SUPERSEDED",
       "runtime_required": false,
       "evidence": [],
-      "reason": "Current bgmTrack(8) resolves 08-prontera.mp3; no active consumer of prontera.mp3",
+      "reason": "The generated client map table (map-bgm.generated.js) names 08.mp3 for prontera, served as 08-prontera.mp3; no active consumer of prontera.mp3",
       "private_delivery_action": "OMIT_FROM_CURRENT_TREE_AND_PACKAGE"
     },
     {

@@ -1,11 +1,12 @@
 // Standalone service pages share the Dashboard's push protocol and recovery rules.
+import './skill-family.js';
 import './state-delta.js';
 import './command-tracking.js';
 import './state-delta-commands.js';
 import {readResponseJson} from './http-read.mjs';
 import {abandonCommand, commandPath} from './command-post.mjs';
 export function connectServicePush({characterId, accountId = null, onMail = () => {}, onService = () => {}, onReenter = () => {}, onLock = () => {}, onGone = () => {}, onPosition = () => {}, onTaken = () => {},
-  onTimeout = () => globalThis.location.assign('/'), EventSourceImpl = globalThis.StateDelta.StateEventSource,
+  onTimeout = () => globalThis.location.assign('/?disconnected=1'), EventSourceImpl = globalThis.StateDelta.StateEventSource,
   onState = () => {}, onCombat = () => {}, onOpen = () => {}, fetchImpl = globalThis.fetch,
   documentImpl = globalThis.document, windowImpl = globalThis.window, stateDelta = globalThis.StateDelta,
   newToken = () => crypto.randomUUID(), setTimer = setTimeout, clearTimer = clearTimeout, now = () => Date.now(),
@@ -30,13 +31,13 @@ export function connectServicePush({characterId, accountId = null, onMail = () =
   };
   const visible = () => !documentImpl.hidden;
   const session = stateDelta.createStreamSession(newToken);
-  const lock = stateDelta.createConnectionLock({setTimer, clearTimer, now, isVisible: visible, onChange: onLock, onTimeout, admissionPolicy: globalThis.CommandTracking.streamAdmission});
+  const lock = stateDelta.createConnectionLock({setTimer, clearTimer, now, isVisible: visible, onChange: onLock, onTimeout: () => {close(); retry.reset(); onTimeout();}, admissionPolicy: globalThis.CommandTracking.streamAdmission});
   const retry = stateDelta.createResubscriber({reopen: () => open(), isVisible: visible, now, setTimer, clearTimer});
   const close = (temporary = false) => {clearTimer(silence); silence = null; replay?.closed(temporary); stream?.close(); stream = null;};
   // G8L-211 P0 F012: once the lock has given up (30 s rule or too many drops) onTimeout leaves the page; no reconnect is scheduled.
   const drop = (retryMs, capacity = false) => {if (stopped || session.isTaken()) return; close(true); client.suspend(); if (capacity) lock.capacity(); else lock.lost(); if (!lock.isExpired()) retry.start(retryMs);};
   const lost = () => drop(0);
-  const seen = () => {clearTimer(silence); silence = setTimer(lost, 45_000);};
+  const seen = () => {clearTimer(silence); silence = setTimer(lost, stateDelta.connectionHealth.silenceMs);};
   const taken = () => {if (stopped || session.isTaken()) return; session.markTaken(); close(); retry.reset(); globalThis.CommandTracking?.cancelAll(); lock.lost(); onTaken();};
   // G8L-211: this page's writes carry its stream token (state-write.mjs); a 409 takeover locks like a pushed one,
   // but only once this page's stream was accepted (#216 r3): before its first full it never held the character.
@@ -80,8 +81,8 @@ export function connectServicePush({characterId, accountId = null, onMail = () =
     const listen = (type, consume) => current.addEventListener(type, event => {
       if (stream !== current || stopped) return;
       try {
-        const data = JSON.parse(event.data);
-        if (Number(data.cid ?? data.characterId) !== characterId && type !== 'heartbeat') return;
+        const data = stateDelta.connectionHealth.receive(type, event.data, characterId);
+        if (!data) return;
         seen();
         consume(data);
       } catch {lost();}

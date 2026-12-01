@@ -10,7 +10,6 @@ import { readdirSync } from 'node:fs';
 import { readDashboardTestFile as readFileSync } from './lib/dashboard-asset-version-test.mjs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import {runInNewContext} from 'node:vm';
 import { SERVICE_KINDS, SERVICE_HUB_MAP } from '../ops/ro-stack/dashboard/service-entry-contract.mjs';
 import { WORLD_TREE_ENTRY_KINDS } from '../ops/ro-stack/dashboard/world-tree/registry.generated.mjs';
 import { ServiceEntrySession } from '../ops/ro-stack/dashboard/service-entry-session.mjs';
@@ -18,6 +17,7 @@ import { serviceEntryMessage } from '../ops/ro-stack/dashboard/service-entry-mes
 import { createHubReturn, HUB_RETURN_MESSAGES, HUB_MAP } from '../ops/ro-stack/dashboard/world-tree-return.mjs';
 import { createLiveStatusView } from '../ops/ro-stack/persistent-agent/web-canary.mjs';
 import { dashboardModuleUrl, dashboardModuleScriptUrl } from './lib/dashboard-asset-version-test.mjs';
+import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const argIndex = process.argv.indexOf('--native-root');
@@ -93,9 +93,11 @@ assert.ok(/if \(entry\?\.onHub\) \{ location\.assign\('\/poc\/gacha-v1\/live\.ht
 assert.ok(/worldTreeReturn\.run\(currentCharId\(\)\)[\s\S]*entry = await readEntry\(\);\s*if \(entry\?\.onHub\)/.test(gacha),
   'GACHA_OPENS_ONLY_AFTER_SERVER_ONHUB');
 const hunt = html.slice(html.indexOf('<section id="hunt"'), html.indexOf('<section class="window combat-window"'));
-assert.match(hunt, /<button id="returnWorldTree" type="button" class="hunt-action">回世界樹<\/button>/);
+assert.match(hunt, /<button id="openMapInfo" type="button" class="hunt-action" data-tab="mapInfo">地圖情報<\/button>/);
+assert.ok(!/回世界樹/.test(hunt), 'the hunt toolbar no longer carries 回世界樹');
+assert.match(portal, /<button type="button" id="hubReturnService" class="world-tree-service" data-world-tree-service="hub">[\s\S]*?<b>回世界樹<\/b>/);
 assert.match(hunt, /<button id="stop" type="button" class="hunt-action">角色自主<\/button/);
-assert.match(read(dash, 'world-tree-return.mjs'), /querySelector\('#returnWorldTree'\)/);
+assert.match(read(dash, 'world-tree-return.mjs'), /querySelector\('#hubReturnService'\)/);
 ok('gacha and return button wiring');
 
 // 4. ServiceEntrySession presentation: at hub no film; away film first, UI after confirmation; failures bounded.
@@ -104,7 +106,7 @@ const CHAR = 150001;
 // the session joins the bus (command-wait.mjs) and only the delivered row decides.
 const busCtx = {setTimeout, clearTimeout, AbortController};
 busCtx.globalThis = busCtx;
-runInNewContext(readFileSync(new URL('../ops/ro-stack/dashboard/state-delta.js', import.meta.url), 'utf8'), busCtx);
+loadDashboardCore({files: ['state-delta'], autoRequires: false, context: busCtx});
 function harness({ origin, travelMode, entryMode, reject = null, neverConfirm = false }) {
   const events = []; let posted = false; let rev = 5; let posts = 0;
   const controller = () => ({ charId: CHAR, available: true, controller: 'SERVER_AGENT', ownershipState: 'SERVER_AGENT',

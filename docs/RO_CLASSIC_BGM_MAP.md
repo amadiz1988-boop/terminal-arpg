@@ -2,6 +2,8 @@
 
 ## 使用原則
 
+- **2026-11-13（G8L-211 Q4，使用者 11/12 裁定「地圖音樂照原版對照表」）起**：Dashboard 的地圖→曲目對照改由 `scripts/gen-map-bgm-table.mjs` 從客戶端 `data.grf` 的 `data/mp3nametable.txt`（sha256 `b2e6ba79…`）產生到 `ops/ro-stack/dashboard/map-bgm.generated.js`，讀法同 roBrowserLegacy（DBManager.js:560-566、MapRenderer.js:607、BGM.js:93-119）。表裡沒有的地圖、以及私有素材紀錄沒有檔案的曲目，一律播 `01.mp3`。下面各節是當初人工核對的紀錄，僅供對照，不再是對照表來源。
+
 - 音訊檔以使用者已授權的台版官方客戶端 `BGM/<編號>.mp3` 為素材權威。
 - 樂曲名稱與經典地圖用途以 RO Original Soundtrack 清單交叉核對。
 - 現行台版客戶端的地圖配樂表與經典版本可能不同。本專案的經典模式依本文件固定，不跟隨現行客戶端覆寫。

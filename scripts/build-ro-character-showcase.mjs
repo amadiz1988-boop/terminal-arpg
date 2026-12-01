@@ -6,6 +6,7 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { basename, join } from 'node:path';
 import { tmpdir } from 'node:os';
 import sharp from 'sharp';
@@ -247,6 +248,53 @@ async function importControlArrow(sourceName, targetName) {
     .png()
     .toFile(join(targetDir, targetName));
   return `/ro/client/showcase/ui/${targetName}`;
+}
+
+// G8L-211 job-appearance-3rd: RO_CLIENT_FULL_ROOT=<ro-client-full> RO_ROBROWSER_ROOT=<roBrowser snapshot>
+// adds every job-table body key the manifest lacks (all actions, each sex the client has), straight from the
+// client sprites. Existing manifest entries and files are untouched; only the new URLs are stamped. Re-runnable:
+// a second run finds nothing missing. New files are listed in the private-asset record for deployment.
+if (process.env.RO_CLIENT_FULL_ROOT) {
+  const { jobBodySources, readVerified } = await import('./lib/ro-showcase-job-bodies.mjs');
+  const { loadJobTable } = await import('./build-ro-job-table.mjs');
+  if (!process.env.RO_ROBROWSER_ROOT) throw new Error('RO_ROBROWSER_ROOT required');
+  const recordPath = join(repo, 'docs', 'project-control', 'showcase-job-bodies-v1-private-assets.json');
+  const sources = await jobBodySources({ clientRoot: process.env.RO_CLIENT_FULL_ROOT, robrowserRoot: process.env.RO_ROBROWSER_ROOT, jobs: loadJobTable() });
+  const current = JSON.parse(readFileSync(outputManifestPath, 'utf8'));
+  const record = existsSync(recordPath) ? JSON.parse(readFileSync(recordPath, 'utf8')) : {
+    schema: 'showcase-job-bodies-private-assets/1',
+    source: 'Authorized RO client body ACT/SPR (data\\sprite\\인간족\\몸통) rendered by scripts/build-ro-character-showcase.mjs; private bytes, not in Git.',
+    nameSource: 'roBrowser src/DB/Jobs/JobNameTable.js (snapshot b6ee6af5) via scripts/data/ro-job-table.json keys',
+    runtimeDir: 'public/ro/client/showcase/body', files: [] };
+  const fresh = { body: {} };
+  for (const [job, { sprite, sexes }] of sources) for (const [sex, { act, spr }] of Object.entries(sexes)) {
+    const key = `${job}-${sex}`;
+    if (current.body[key]) continue;
+    readVerified(act); readVerified(spr);
+    fresh.body[key] = {};
+    for (const [actionName, actionIndex] of Object.entries(groups)) {
+      fresh.body[key][actionName] = await buildSheet({ actPath: act.path, sprPath: spr.path }, join(outputRoot, 'body'), key, actionName, actionIndex);
+      const file = `${key}-${actionName}.png`, bytes = readFileSync(join(outputRoot, 'body', file));
+      record.files.push({ path: file, bytes: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex'), job, sex, action: actionName, sprite,
+        sources: [act, spr].map((row) => ({ clientPath: row.clientPath, grf: row.source, sha256: row.sha256 })) });
+    }
+  }
+  const added = Object.keys(fresh.body);
+  if (added.length) {
+    fresh.assetVersioning = current.assetVersioning;
+    const stamped = stampShowcaseAssetHashes(fresh, repo);
+    for (const key of Object.keys(fresh.body).sort()) current.body[key] = fresh.body[key];
+    current.assetVersioning = { ...current.assetVersioning, buildEpoch: stamped.buildEpoch,
+      uniqueAssets: current.assetVersioning.uniqueAssets + stamped.uniqueAssets, references: current.assetVersioning.references + stamped.references };
+    writeFileSync(outputManifestPath, `${JSON.stringify(current, null, 2)}\n`);
+    record.files.sort((a, b) => a.path.localeCompare(b.path, 'en'));
+    record.fileCount = record.files.length;
+    record.totalBytes = record.files.reduce((sum, row) => sum + row.bytes, 0);
+    const { files, ...head } = record;
+    writeFileSync(recordPath, `${JSON.stringify({ ...head, files }, null, 2)}\n`);
+  }
+  console.log(`角色展示台職業身體：新增 ${added.length} 組（${added.length * Object.keys(groups).length} 張）；共 ${Object.keys(current.body).length} 組。`);
+  process.exit(0);
 }
 
 if (!existsSync(bodyRoot)) throw new Error(`找不到身體素材：${bodyRoot}`);

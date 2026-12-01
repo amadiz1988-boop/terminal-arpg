@@ -13,6 +13,56 @@ import { loadBaseSnapshot, today } from './lib/g211-tt/base-ref.mjs';
 import { readNativeFiles, CONTRACT_FILES } from './g211-tt/sync-native-contract.mjs';
 import { readRepo, routeBlock } from './lib/g211-tt/dashboard-slice.mjs';
 
+test('D63: only the approved C2 registration gets one extension, keeps its owner and expires after 11/17', () => {
+  const debt = { scope: 'c2-terminal-push', owner: 'N-RESULT', status: 'legacy', until: '2026-11-02', legacy: ['no-command-frame'] };
+  const snapshot = codes => ({ commands: [], fields: [], codes, pending: [], serverOnly: [] });
+  const base = snapshot([debt]);
+  const extended = { ...debt, until: '2026-11-17', extendedBy: 'D63' };
+  const check = (entry, prior = base, today = '2026-11-04') => checkRatchet({ current: snapshot([entry]), base: prior, today });
+  assert.deepEqual(check(extended), [], 'D63_EXTENSION: the approved C2 extension must be accepted');
+  assert.deepEqual(check(extended, snapshot([extended]), '2026-11-17'), []);
+  assert.deepEqual(check(extended, snapshot([extended]), '2026-11-18'), ['LEGACY_EXPIRED:codes:c2-terminal-push until=2026-11-17 today=2026-11-18']);
+  for (const entry of [
+    { ...extended, extendedBy: undefined }, { ...extended, extendedBy: 'D64' },
+    { ...extended, until: '2026-11-18' }, { ...extended, owner: 'J1' },
+    { ...extended, scope: 'another-code-group' },
+  ]) assert.notDeepEqual(check(entry), [], `D63_EXTENSION: refuse ${JSON.stringify(entry)}`);
+  assert.notDeepEqual(check({ ...extended, until: '2026-11-18', extendedBy: 'D64' }, snapshot([extended])), [], 'D63_EXTENSION: never extend twice');
+  assert.notDeepEqual(check(extended, snapshot([{ ...debt, extendedBy: 'D62' }])), [], 'D63_EXTENSION: a prior extension cannot be replaced');
+  assert.notDeepEqual(check(extended, snapshot([{ ...debt, until: '2026-11-03' }])), [], 'D63_EXTENSION: only the 11/02 debt was approved');
+  assert.notDeepEqual(check({ ...extended, owner: 'J1' }, snapshot([{ ...debt, owner: 'J1' }])), [], 'D63_EXTENSION: another owner cannot inherit the approval');
+  assert.notDeepEqual(check(extended, snapshot([{ ...debt, owner: 'J1' }])), [], 'D63_EXTENSION: the original owner must be retained');
+  assert.notDeepEqual(check({ ...extended, scope: 'another-code-group' }, snapshot([{ ...debt, scope: 'another-code-group' }])), [], 'D63_EXTENSION: another code group cannot inherit the approval');
+  const fields = { ...base, codes: [], fields: [debt] };
+  assert.notDeepEqual(checkRatchet({ current: { ...fields, fields: [extended] }, base: fields, today: '2026-11-04' }), [], 'D63_EXTENSION: no field-group extension');
+  assert.ok(check({ ...extended, legacy: [...extended.legacy, 'another-gap'] }).some(line => line.startsWith('RATCHET_REASON_ADDED:')), 'D63_EXTENSION: no new reasons');
+});
+
+test('D67: only the approved notify-fields registration gets one extension, keeps its owner and expires after 11/27', () => {
+  const debt = { scope: 'notify-fields', owner: 'W6-B', status: 'legacy', until: '2026-11-13', legacy: ['app-not-applying-state-apply'] };
+  const snapshot = fields => ({ commands: [], fields, codes: [], pending: [], serverOnly: [] });
+  const base = snapshot([debt]);
+  const extended = { ...debt, until: '2026-11-27', extendedBy: 'D67' };
+  const check = (entry, prior = base, today = '2026-11-14') => checkRatchet({ current: snapshot([entry]), base: prior, today });
+  assert.deepEqual(check(extended), [], 'D67_EXTENSION: the approved notify-fields extension must be accepted');
+  assert.deepEqual(check(extended, snapshot([extended]), '2026-11-27'), []);
+  assert.deepEqual(check(extended, snapshot([extended]), '2026-11-28'), ['LEGACY_EXPIRED:fields:notify-fields until=2026-11-27 today=2026-11-28']);
+  for (const entry of [
+    { ...extended, extendedBy: undefined }, { ...extended, extendedBy: 'D64' },
+    { ...extended, until: '2026-11-28' }, { ...extended, owner: 'J1' },
+    { ...extended, scope: 'another-field-group' },
+  ]) assert.notDeepEqual(check(entry), [], `D67_EXTENSION: refuse ${JSON.stringify(entry)}`);
+  assert.notDeepEqual(check({ ...extended, until: '2026-11-28', extendedBy: 'D68' }, snapshot([extended])), [], 'D67_EXTENSION: never extend twice');
+  assert.notDeepEqual(check(extended, snapshot([{ ...debt, extendedBy: 'D64' }])), [], 'D67_EXTENSION: a prior extension cannot be replaced');
+  assert.notDeepEqual(check(extended, snapshot([{ ...debt, until: '2026-11-12' }])), [], 'D67_EXTENSION: only the 11/13 debt was approved');
+  assert.notDeepEqual(check({ ...extended, owner: 'J1' }, snapshot([{ ...debt, owner: 'J1' }])), [], 'D67_EXTENSION: another owner cannot inherit the approval');
+  assert.notDeepEqual(check(extended, snapshot([{ ...debt, owner: 'J1' }])), [], 'D67_EXTENSION: the original owner must be retained');
+  assert.notDeepEqual(check({ ...extended, scope: 'another-field-group' }, snapshot([{ ...debt, scope: 'another-field-group' }])), [], 'D67_EXTENSION: another field group cannot inherit the approval');
+  const codes = { ...base, fields: [], codes: [debt] };
+  assert.notDeepEqual(checkRatchet({ current: { ...codes, codes: [extended] }, base: codes, today: '2026-11-14' }), [], 'D67_EXTENSION: no code-group extension');
+  assert.ok(check({ ...extended, legacy: [...extended.legacy, 'another-gap'] }).some(line => line.startsWith('RATCHET_REASON_ADDED:')), 'D67_EXTENSION: no new reasons');
+});
+
 const root = new URL('../', import.meta.url);
 const current = snapshotOf(COMMAND_TABLE, { fields: FIELD_GROUPS, codes: CODE_GROUPS, pending: PENDING, serverOnly: SERVER_ONLY, queued: NOT_COMMAND_ROUTES.filter(entry => entry.queues === true) }, { packageDue: PACKAGE_DUE, reasonOwner: REASON_OWNER });
 const dashboard = readRepo('ops/ro-stack/dashboard.mjs'), gacha = readRepo('ops/ro-stack/gacha-transaction.mjs');
@@ -51,8 +101,8 @@ test('pins: every copy equals its manifest hash; the manifest says exactly which
 test('Native56a1: command-actions/notify-fields are pinned, only result-sites remains pending in both registers and manifest', () => {
   for (const name of ['command-actions.json', 'notify-fields.json'])
     assert.ok(copies().has(name), `PIN_MISSING:${name} must remain the synced Native copy`);
-  assert.deepEqual(manifest().pending, ['result-sites.json']);
-  assert.deepEqual(PENDING.map(entry => entry.file), ['result-sites.json'], 'STALE_LEGACY:remove pending entries that are now pinned, never alter Native manifest to match stale debt');
+  assert.deepEqual(manifest().pending, []);
+  assert.deepEqual(PENDING.map(entry => entry.file), [], 'STALE_LEGACY:remove pending entries that are now pinned, never alter Native manifest to match stale debt');
 });
 
 test('pins vs Native: with NATIVE_REPO the copies equal NATIVE_REF (default origin/main) byte for byte; without it only the hashes run (WARN)', { skip: process.env.NATIVE_REPO ? false : 'NATIVE_REPO not set: copies were not compared with Native (hashes only)' }, () => {

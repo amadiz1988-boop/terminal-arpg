@@ -8,14 +8,14 @@ import {readFileSync} from 'node:fs';
 import {createPushReadModel} from '../ops/ro-stack/dashboard-push-read-model.mjs';
 import {projectLiveSnapshot, projectGameEntryLeanSnapshot} from '../ops/ro-stack/web-observation.mjs';
 import {createLookAssets} from '../ops/ro-stack/ro-asset-resolver.mjs';
+import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
 const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
 const plain = value => value === undefined ? undefined : JSON.parse(JSON.stringify(value));
 const tuple = [4008,23,1201,1,0,5016,0,8,2,10,1,0];
 const named = {job:4008,hair:23,weapon:1201,shield:1,headBottom:0,headTop:5016,headMid:0,hairColor:8,clothesColor:2,robe:10,sex:1,body:0};
 function client() {
   const ctx = vm.createContext({console, setTimeout, clearTimeout, structuredClone});
-  vm.runInContext(read('ops/ro-stack/dashboard/state-delta.js'), ctx);
-  vm.runInContext(read('ops/ro-stack/dashboard/state-delta-view.js'), ctx);
+  loadDashboardCore({files: ['state-delta', 'state-delta-view'], autoRequires: false, context: ctx});
   const app = read('ops/ro-stack/dashboard/app.js');
   vm.runInContext('const mapNames = {};\n' + app.slice(app.indexOf('const characterBaseStatKeys'), app.indexOf('function characterCommandMeta(')) + '\nglobalThis.merge = mergeDashboardState;', ctx);
   return ctx;
@@ -233,7 +233,7 @@ test('Native hair zero is an intentionally absent layer, not a failed required s
   assert.equal(rig.ready,true);
 });
 test('W-LOOK-16 product diff does not implement forbidden appearance rules', () => {
-  const diff = execFileSync('git',['diff','0186df3524820f08fc73fddd9caa094434c48a46','--','ops/ro-stack'],{cwd:new URL('..',import.meta.url),encoding:'utf8'});
+  const diff = execFileSync('git',['diff','0186df3524820f08fc73fddd9caa094434c48a46','--','ops/ro-stack'],{cwd:new URL('..',import.meta.url),encoding:'utf8',maxBuffer:256*1024*1024});
   const added = diff.split('\n').filter(line => line.startsWith('+') && !line.startsWith('+++')).join('\n');
   assert.doesNotMatch(added,/EQP_COSTUME|nocostume|disable_showcostumes|viewId\s*\?\?\s*itemId/);
 });

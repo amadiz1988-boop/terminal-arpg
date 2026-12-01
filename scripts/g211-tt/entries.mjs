@@ -2,8 +2,10 @@
 import vm from 'node:vm';
 import {createCommandGate} from '../../ops/ro-stack/command-gate.mjs';
 import {createCommandAbandon} from '../../ops/ro-stack/command-abandon.mjs';
+import {createAuctionService} from '../../ops/ro-stack/auction-service.mjs';
 import {createCommandResultPush, buildCommandView, commandViewSql} from '../../ops/ro-stack/command-result-push.mjs';
 import {createCommandAdmission, allocationPayload} from '../../ops/ro-stack/command-admission.mjs';
+import {createSessionCapabilityCache} from '../../ops/ro-stack/session-capability-cache.mjs';
 import {createServerAgentStatQueue} from '../../ops/ro-stack/persistent-agent/stat-command-queue.mjs';
 import {COMMAND_TABLE} from '../../ops/ro-stack/command-table.mjs';
 import {commandWriteGrant} from '../../ops/ro-stack/command-gate.mjs';
@@ -71,10 +73,18 @@ function allocationEntry({db, native, boundary = {}}) {
   const register = push.register.bind(push);
   push.register = (...args) => { events.push('watch'); return register(...args); };
   const forbidden = () => { throw Error('allocation must not read world/policy or await Native'); };
+  // Explicit authenticated fixture bindings only; never derive ownership from a submitted account.
+  const bindings = [{accountId: 3, characterId: 7}, {accountId: 3, characterId: 8}];
+  const sessionCapabilities = createSessionCapabilityCache({load: account => {
+    if (!bindings.some(bound => bound.accountId === account.accountId && bound.characterId === account.characterId))
+      throw Error('unbound fixture session');
+    return {controlOwner: 'SERVER_AGENT', ownershipState: 'SERVER_AGENT', resident: true, rolloutAllowed: true};
+  }});
+  const ready = Promise.all(bindings.map(account => sessionCapabilities.connect(account)));
   const context = {
     HttpError, createHash, randomUUID, structuredClone, allocationPayload, createCommandAdmission, createServerAgentStatQueue,
     stateSseBroker: broker, commandResultPush: push, activeRequestIntent, buildCommandView, commandWriteGrant, enqueueCommand,
-    farmOperations: {assertCurrent() { boundary.assertCurrent?.(relay); }}, AUCTION_ACTIONS: {}, CHAT_ACTIONS: new Set(), EMOTION_ACTIONS: new Set(), VOICE_ACTION: 'social_voice',
+    farmOperations: {assertCurrent() { boundary.assertCurrent?.(relay, sessionCapabilities); }}, AUCTION_ACTIONS: {}, CHAT_ACTIONS: new Set(), EMOTION_ACTIONS: new Set(), VOICE_ACTION: 'social_voice',
     ownershipActions: new Set(['allocate_stat_point', 'allocate_skill_point']), rolloutGatedActions: new Set(), runtimeMode: 'production',
     commandIdPattern: /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
     baseStats: new Set(['str', 'agi', 'vit', 'int', 'dex', 'luk']),
@@ -82,7 +92,7 @@ function allocationEntry({db, native, boundary = {}}) {
     worldTree: {ownsAction: () => false}, escapeSql: text => String(text).replaceAll("'", "''"),
     recordRolloutEvent: forbidden, rolloutGate: {read: forbidden},
     notifyPersistentAgentCommand: () => events.push('wake'),
-    sessionCapabilities: {read: forbidden}, playerWorldMapProjection: {},
+    sessionCapabilities, playerWorldMapProjection: {},
     waitForCommandResult: native?.waitFor ?? forbidden,
     SERVER_AGENT_OWNER: 'SERVER_AGENT', COMMAND_TABLE,
   };
@@ -101,8 +111,9 @@ function allocationEntry({db, native, boundary = {}}) {
   const skillRoute = between(source, "    if (url.pathname === '/api/skill-point' && request.method === 'POST') {", "    if (url.pathname === '/api/supply-cycle'");
   const holder = between(source, '    if (account?.characterId && mutationMethods.has(', '    const dispatch = async () => {');
   const route = vm.runInContext(`(async (account, request, response, url, requestBody, json) => {${statRoute}\n${skillRoute}\nreturn json(response,404,{error:'not_found'});})`, vmContext);
-  return {gate, relay, events, push,
+  return {gate, relay, events, push, sessionCapabilities, ready,
     async submit({account, method, path, body, resend}) {
+      await ready;
       const request = {method, headers: {'x-command-resend': resend ? '1' : '0'}}, response = {};
       const json = (_response, status, data) => ({status, data});
       const run = async () => {
@@ -122,7 +133,75 @@ function allocationEntry({db, native, boundary = {}}) {
     },
   };
 }
+// The generic ownership route with the real queueOwnershipCommand; only the DB and the session are fixtures.
+function viewSwitchEntry({db, native}) {
+  const gate = createCommandGate({mode: 'enforce'}), admission = createItemActionAdmission({HttpError});
+  const sql = async text => {
+    const insert = /^INSERT IGNORE INTO persistent_agent_command \(command_id,char_id,action,payload,payload_hash,expected_revision,command_status,requested_at\) VALUES \('([0-9a-f-]{36})',(\d+),'([a-z_]+)','((?:[^']|'')*)','([0-9a-f]{64})',(\d+),/.exec(text);
+    if (insert) {
+      const result = await db.sql(text);
+      if (result === '1') Object.assign(db.rows.get(insert[1]), {hash: insert[5], revision: Number(insert[6]), seq: db.rows.size});
+      return `${result}\t${db.rows.size}`;
+    }
+    const id = /WHERE c\.command_id IN \('([0-9a-f-]{36})'\) LIMIT 1;$/.exec(text)?.[1];
+    if (!id || text !== commandViewSql({ids: [id], admission: true})) throw Error('unexpected view switch SQL');
+    await db.sql(text);
+    const row = db.rows.get(id);
+    return row ? [id, row.charId, row.action, row.revision, 'QUEUED', '', '', '', '', row.seq, '', row.hash, 3].join('\t') : '';
+  };
+  const push = createCommandResultPush({sql, broker: {publish() {}, clearWake() {}, expectWake() {}}, conflictError: () => new HttpError(409, 'idempotency_conflict')});
+  const forbidden = () => { throw Error('the view switch must not read world/policy or await Native'); };
+  const context = vm.createContext({
+    HttpError, createHash, randomUUID, structuredClone, stateSseBroker: {relay: {healthy: true}, live: {mirror: forbidden}, expectWake() {}},
+    commandResultPush: push, activeRequestIntent, buildCommandView, commandWriteGrant, enqueueCommand,
+    farmOperations: {assertCurrent() {}, recordActivation: forbidden}, AUCTION_ACTIONS: {}, CHAT_ACTIONS: new Set(), EMOTION_ACTIONS: new Set(), VOICE_ACTION: 'social_voice',
+    ownershipActions: new Set(['odin_eye']), rolloutGatedActions: new Set(), runtimeMode: 'production',
+    commandIdPattern: /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
+    isKafraAction: () => false, isGachaAction: () => false, sql, databaseQueueFull, worldTree: {ownsAction: () => false},
+    escapeSql: text => String(text).replaceAll("'", "''"), notifyPersistentAgentCommand() {}, sessionCapabilities: {read: forbidden},
+    waitForCommandResult: native?.waitFor ?? forbidden, SERVER_AGENT_OWNER: 'SERVER_AGENT', COMMAND_TABLE,
+  });
+  vm.runInContext(['queueOwnershipCommand', 'buildAgentCommandInsertSql', 'ownershipCommandReadback', 'commandControllerStatus'].map(name => functionSource(source, name)).join('\n') + '\n' +
+    between(source, "const STATE_REVISION = Symbol(", '\nasync function queueOwnershipCommand('), context);
+  const routeSource = between(source, '    const ownershipCommandsMatch = url.pathname.match(', '\n    const ownershipCommandMatch =');
+  return {
+    async submit({account, method, path, body, resend}) {
+      try {
+        const reply = await gate.dispatch({method, path, body}, () => admission(account, body, async (_account, input) => {
+          const route = vm.runInContext(`(async (url, request, response, account, requestBody, hasClientPath, json) => {${routeSource}})`, context);
+          return route({pathname: path}, {method}, {}, _account, async () => input, hasClientPath, (_response, status, data) => ({status, data}));
+        }, path, {resend}));
+        return {status: reply.status, data: reply.data?.command ?? reply.body};
+      } catch (error) {
+        return {status: error.statusCode, data: {code: error.publicCode || error.message}, mark: error.admission};
+      }
+    },
+  };
+}
+function webOwnEntry({db}) {
+  const gate = createCommandGate({mode: 'enforce'}), admission = createItemActionAdmission({HttpError});
+  const push = createCommandResultPush({sql: db.sql, broker: {publish() {}, clearWake() {}}});
+  // No business work is allowed on admission. The real service's injected executor remains idle until after HTTP 202.
+  const forbidden = () => {throw Error('Web-owned admission must not acquire a business connection');};
+  const service = createAuctionService({sql: db.sql, pool: {getConnection: forbidden}, push,
+    executor: {kick() {}, async recover() {}, async idle() {}}});
+  return {
+    async submit({account, method, path, body, resend}) {
+      try {
+        const reply = await gate.dispatch({method, path, body}, () => admission(account, body, async (_account, input) => {
+          const command = await (path === '/api/auction/mail/meta' ? service.mailMeta(_account, input) : service.watch(_account, input));
+          return {status: 202, data: {command}};
+        }, path, {resend}));
+        return {status: reply.status, data: reply.data?.command ?? reply.body};
+      } catch (error) {
+        return {status: error.statusCode ?? error.status, data: {code: error.publicCode || error.message}, mark: error.admission};
+      }
+    },
+  };
+}
 export function entryFactoryFor(row) {
+  if (row.kind === 'web' && row.protocol === 'web-own' && COMMAND_TABLE.some(registered => registered.id === row.id && registered.protocol === 'web-own')) return webOwnEntry;
   if (row.id === 'stat.allocate' || row.id === 'skill.allocate') return allocationEntry;
+  if (row.id === 'sight.eye') return viewSwitchEntry;
   return row.id === 'command.abandon' && row.protocol === 'abandon' && row.entry?.gate === true ? abandonEntry : null;
 }

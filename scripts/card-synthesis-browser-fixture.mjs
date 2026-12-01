@@ -123,6 +123,16 @@ const commit = (c) => {
     inventoryGenerationAfter: world.generation, resultingRevision: world.revision, status: 'CONFIRMED'};
   c.status = 'CONFIRMED'; c.resultingRevision = world.revision;
 };
+const viewers = new Set();
+const commandView = ({intent, ...command}) => command;
+const settle = c => {
+  if (hold || c.status !== 'ACCEPTED' || commands.get(c.commandId) !== c) return;
+  if (mode === 'SUCCESS' || mode === 'UPGRADE' || mode === 'ART' || mode === 'POOR') commit(c);
+  else if (mode === 'REJECT') { c.status = 'REJECTED'; c.reasonCode = 'INVENTORY_FULL'; }
+  else c.reasonCode = 'CARD_SYNTHESIS_RESULT_UNKNOWN';
+  const data = JSON.stringify({characterId: c.charId, command: commandView(c)});
+  for (const viewer of viewers) viewer.write(`event: command\ndata: ${data}\n\n`);
+};
 const json = (res, status, v) => { res.writeHead(status, {'Content-Type': 'application/json', 'Cache-Control': 'no-store'}); res.end(JSON.stringify(v)); };
 // Same stylesheet set, in the same order, as the production page.
 const styles = [...readFileSync(resolve(root, 'index.html'), 'utf8').matchAll(/<link rel="stylesheet" href="([^"]+)"/g)].map(m => `<link rel="stylesheet" href="${m[1]}">`).join('');
@@ -139,7 +149,19 @@ ${styles}
 import {cardSynthesisSurface} from '/card-synthesis-ui.mjs';
 import {CardSynthesisController} from '/card-synthesis-session.mjs';
 import {openSurface} from '/krm-frozen-shared.mjs';
-let scene;const c=new CardSynthesisController({update:(s,snap,d)=>{if(scene?.isConnected)scene.render(s,snap,d);}});
+import '/state-delta.js';
+// Subscribe before creating the controller, as on the real Dashboard.
+let scene,c;const stream=new EventSource('/api/state-stream');
+stream.addEventListener('command',event=>{
+  const data=JSON.parse(event.data);
+  if(Number(data.characterId)===c?.snapshot?.charId)globalThis.StateDelta.commands.deliver(data);
+});
+await new Promise((resolve,reject)=>{
+  stream.addEventListener('open',resolve,{once:true});
+  stream.addEventListener('error',reject,{once:true});
+});
+window.addEventListener('pagehide',()=>stream.close(),{once:true});
+c=new CardSynthesisController({update:(s,snap,d)=>{if(scene?.isConnected)scene.render(s,snap,d);}});
 if(new URLSearchParams(location.search).has('qa'))document.body.classList.add('qa');
 window.__controller=c;
 if(new URLSearchParams(location.search).has('preview')) {
@@ -234,6 +256,11 @@ const server = createServer(async (req, res) => { try {
     res.end(bytes); return;
   }
   if (path === '/') { res.writeHead(200, {'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': "img-src 'self' data:"}); res.end(page); return; }
+  if (path === '/api/state-stream') {
+    res.writeHead(200, {'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', 'Connection': 'keep-alive'});
+    res.write(': fixture\n\n'); viewers.add(res);
+    res.on('close', () => viewers.delete(res)); return;
+  }
   if (path === '/metrics') { json(res, 200, {postCount, commands: commands.size, mode, artRequests,
     distinctArtRequests: artRequestPaths.size, activeArtRequests, maxActiveArtRequests, artDelayMs, failArt,
     admittedImages: admittedArt.size, activeCharId, delayedArtScope: 'FIXED_ART_RESULTS', concurrencyDelayMs,
@@ -247,7 +274,8 @@ const server = createServer(async (req, res) => { try {
     if (flag === 'ART' && Object.keys(fixedArtResults).length === 3) { mode = flag; reset(); }
     if (flag === 'art-delay') { artDelayMs = artDelayMs ? 0 : 5000; failArt = false; }
     if (flag === 'art-fail') { failArt = !failArt; artDelayMs = 0; }
-    if (flag === 'hold') hold = true; if (flag === 'release') hold = false;
+    if (flag === 'hold') hold = true;
+    if (flag === 'release') { hold = false; for (const c of commands.values()) settle(c); }
     if (flag === 'switch-character') activeCharId = activeCharId === 7 ? 8 : 7;
     json(res, 200, {mode}); return;
   }
@@ -257,18 +285,15 @@ const server = createServer(async (req, res) => { try {
     let raw = ''; for await (const chunk of req) raw += chunk; const p = JSON.parse(raw);
     if (!commands.has(p.commandId)) {
       try { validateCardSynthesisIntent(snapshot(), p); } catch { json(res, 409, {error: 'CARD_SYNTHESIS_SELECTION_STALE'}); return; }
-      postCount++; commands.set(p.commandId, {commandId: p.commandId, action: p.action, status: 'ACCEPTED', polls: 0, intent: p, reasonCode: ''});
+      postCount++; const c = {commandId: p.commandId, charId: activeCharId, action: p.action, status: 'ACCEPTED', intent: p, reasonCode: ''};
+      commands.set(p.commandId, c); setImmediate(() => settle(c));
     }
-    json(res, 202, {command: {commandId: p.commandId, status: 'QUEUED'}}); return;
+    const c = commands.get(p.commandId);
+    json(res, 202, {command: {...commandView(c), status: c.status === 'ACCEPTED' ? 'QUEUED' : c.status}}); return;
   }
   if (/^\/api\/ro\/agents\/(7|8)\/ownership\/commands\//.test(path)) {
     const c = commands.get(path.split('/').pop()); if (!c) { json(res, 404, {error: 'command_not_found'}); return; }
-    if (!hold && ++c.polls >= 3 && c.status === 'ACCEPTED') {
-      if (mode === 'SUCCESS' || mode === 'UPGRADE' || mode === 'ART' || mode === 'POOR') commit(c);
-      else if (mode === 'REJECT') { c.status = 'REJECTED'; c.reasonCode = 'INVENTORY_FULL'; }
-      else c.reasonCode = 'CARD_SYNTHESIS_RESULT_UNKNOWN';
-    }
-    const {intent, polls, ...view} = c; json(res, 200, {command: view}); return;
+    json(res, 200, {command: commandView(c)}); return;
   }
   const file = normalize(resolve(root, '.' + decodeURIComponent(path)));
   const admitted = admittedArt.get(path);

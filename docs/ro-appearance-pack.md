@@ -1,5 +1,7 @@
 # A0 G2–G5 RAP1 離線工具
 
+> 下列既有章節描述 v1／v2 RAP1；新增的 v3 raw runtime 與 PAL fallback 見文末「R3 raw 原檔與 S10 API」。不以 v3 改寫舊 pack。
+
 依據 ASSET-CONTRACT v1.1 與 2026-10-29 r6（§r8）：內容身份是**未壓縮 bytes 的 SHA-256 前 16 hex**。store 只有 `.br`；不建立 identity／gzip 副本，不改 Dashboard 或遊戲渲染。
 
 ## 模組
@@ -34,6 +36,8 @@ G4 的 `--shard js:<normalized-job>-<male|female>` 產該職業性別的全部 r
 
 G5：`--shard js:<job>-<sex>` 同時產 body 全色／四組與 robe；`--shard hair:lo-hi` 產 style 範圍的兩性全色／四組。color0用SPR內盤，其他色只用G1列出的真PAL，缺色不退回。G1b精簡清單沒有hairMap時，`--metadata <原G1 inventory.json>` 提供對照；選材與assemble須傳相同metadata。root依性別表升為`ro-appearance-root-v2`，`hairMap={M:{lookId:style},F:{lookId:style}}`；`lookupHairStyle(root,sex,lookId)`先取性別、再查原lookId，0-based與高ID依G1，不平移。v1 reader仍只收平面數字key；只改schema、不改hairMap會拒絕。全量是否完成以任務報告／實測為準，不由小樣本PASS推定。
 
+職業身份全集：`scripts/data/ro-player-job-universe.json` 由 `node scripts/build-ro-job-universe.mjs --native <rAthena 根> --commit <sha>` 產生（`--check` 驗是否過期），不手寫。來源＝Native `conf/world_tree_job_change.json` 的開放職業（Bard／Dancer 依 `pc_mapid2jobid` 分性別）、已退休學院路由的舊一轉（`terminal_academy_job_change.txt`）、`status_set_viewdata` 的騎乘身體；鍵沿用 Web `ro-asset-resolver.js` 的 body 鍵，與 rAthena id 不符的 Web 鍵列入 `ignoredWebIds`。G1 inventory 產生器以 `--jobs` 讀同一檔決定職業與性別（坐騎照 roBrowser MountTable／AllMountTable 附加）；inventory CLI 傳 `--job-universe <該檔>` 時，任何身份性別缺 body 紀錄即 `JOB_UNIVERSE_UNCOVERED`，不產半套 jobMap。
+
 ## r3 超限組的方向拆包（ASSET-CONTRACT §r5）
 
 只有原 head／robe 合包 encoded >262,144 B 才改按原 group 拆；只有仍超限的 group 再按 dir 0–7 拆。未超組仍用 `group` key，同 entry 可有 `walk` 與 `stand|0`…`stand|7`，同 group 不可混用兩種 key，也不可漏方向。robe 的 `spr/pass/topLayer` 仍在 entry 外層。所有最終 group／direction pack 先一起預檢，再開始該原 pack 的任何落檔；單方向超限時錯誤列出該素材全部失敗的 `group|dir bytes`，不抬限、不記 missing。
@@ -65,3 +69,67 @@ node --max-old-space-size=512 scripts/build-ro-appearance.mjs \
 selection 的 body 用 `jobs, sexes, colors`，hair 用 `ids, sexes, colors`，head 用 `ids, sexes`，robe 用 `ids, jobs, sexes`，另可傳 `jobMap, hairMap`。腳本產生 `store-a/`、`store-b/`、`build-report.json`；輸出目錄應專屬該次輸入，避免把上一代未引用檔誤算為本代。
 
 CI 小 fixture 是原創二進位產生碼，不含 Client 素材。golden 直接讀原 ACT，實物驗收再指定獨立固定版本的 #281 decoder；變異透過 Node `registerHooks` 在子程序記憶體改碼，沒有 mutant 來源檔落入產品目錄。兩個 `.test.ts` 由既有 Vitest `tests/**/*.test.ts` 自動入口發現，不另建 test runner。
+
+## 第二來源根（kRO 補件）
+
+inventory 的 `files[path].variants[]` 可帶 `origin:'kr'`（沒有 `origin`＝主來源，即台服拆包）。選用規則在 `scripts/lib/ro-appearance-source.mjs`：主來源永遠優先，不論 inventory 內的排列順序；只有主來源沒有該路徑時才取第二來源；同一 origin 內仍照 G1 宣告的 archive 順序（variants[0]）。未知 origin 直接拒絕。這是原廠讀序（DATA.INI 序號小者先，先找到的檔案不被後面的來源取代），韓版同路徑檔只列在 inventory 的 `inputs.secondSource.shadowed`，不進 variants。
+
+`--raw-kr <韓版拆包根>`：第二來源檔位於 `<root>/<safePath>`（韓文 UTF-8 路徑，與 `ro-client-kr-feb2026/MANIFEST.csv` 的 `utf8_path` 相同）。選到 `origin:'kr'` 的檔卻沒給 `--raw-kr` 直接失敗；SHA-256 一樣以 inventory 為準。
+
+provenance：驗收 CLI 的 `build-report.json` 的 `sources[]` 每列有 `origin`；分片 checkpoint 有 `sourceOrigins:[[path, origin]]`，assemble 的 `generation.json` 有 `sourceOrigins:{primary:n, kr:m}`（不同路徑計數）。`client` 指紋含 inventory 雜湊，所以加入第二來源會換代。
+
+韓版補件的覆蓋範圍要跟著職業身份全集走：職業專屬披風 ACT（`로브/<披風名>/<性別>/<職業>_<性別>.act`）只有該職業鍵被列入需求時才會被拆出。身份全集擴充後，用同一支產生器（`--jobs <身份全集> --second-source <韓版根>`）重產 inventory，列出 `robe` 記錄 `complete:false` 且缺件路徑存在於韓版 GRF 目錄表者，以 GRF 讀序（`new.grf` 先於 `data.grf`）逐檔 zlib 解到 `<韓版根>/<utf8_path>` 並追加 `MANIFEST.csv`（sha256 重算）；GRF 沒有的不補、不畫替代圖，維持 `MISSING_SOURCE`。
+
+## R7 raw 原檔與換裝準備 API（尚未接 S10）
+
+此為新增實作介面，**不代表私有全量生成／真素材效能／實機驗收已完成**。root v3 保留 v2 的 legacy refs、profile、sex-specific hairMap，另加 `raw` shard descriptors。舊 root／shard／obj 不改 bytes；原廠 SPR／ACT／PAL 各存 `raw/<原始SHA256前16hex>.<spr|act|pal>.br`，不預烘新動作、不提供 identity 副本。一般 encoded ≤256 KiB；只容許 schema 內四個已核 SPR SHA 至512 KiB，超限四個 head SPR 延後、不寫 entry。完整新樹 ≤80,000檔／1 GiB，單 shard ≤8 KiB、root ≤16 KiB、首畫索引 ≤64 KiB、producer RSS ≤1.5 GiB；與舊 RAP1 預算分支分開驗證，不更改舊限制。
+
+`node scripts/build-ro-appearance.mjs --raw-v3 --store <舊store> --base-root <v2 root相對路徑> --out <repo外新store> --inventory <G1 inventory> --raw <主來源根> --raw-kr <補件根> --plan <核准plan.json> --capacity <raw容量JSON> --upstream <固定roBrowser快照>`。正式大量輸出前須另過 storage-budget-guard；該 CLI 本身不授權部署。來源按 G1 precedence／WeaponJobTable 完整目錄及 stem 選取，非 item ID／掃描覆寫。Node `readAppearance` 預設驗 v3 raw；`raw:false` 明確只讀 legacy，`rawShardRels` 與 legacy `shardRels` 各自選取。`readRawAppearance`／`resolveRawAsset` 提供原始 bytes 驗證介面。
+
+```js
+import { createRawAppearanceLoader, createRawAppearanceActor } from './appearance-raw-loader.mjs';
+// 所有角色共用一個 worker／96 MiB 帳；不要每角色建立 loader。
+const loader = createRawAppearanceLoader({ rootUrl });
+const actor = createRawAppearanceActor({ loader, ctx });
+// 只在換裝／進場、rAF 之外呼叫；此處不接戰鬥狀態或 S10。
+await actor.prepare({
+  appearanceHash: '0123456789abcdef',
+  parts: [{ role: 'body', need: { kind: 'body', job: 'novice', sex: 'male', color: 0 } }],
+});
+// 第一段部件圖集已可畫；選擇性等待頭部最佳化及相關 PAL 更新。
+await actor.settled();
+requestAnimationFrame(() => {
+  ctx.clearRect(0, 0, canvas.width, canvas.height); // 多角色也只清一次
+  actor.update({ action: 'ATTACK1', dir: 0, frame }); // 同步 boolean
+  actor.draw({ x, y }); // 同步 boolean；沒有可用外觀或隱藏時 false
+});
+// 換裝完成前保留舊外觀；不用時同步釋放 actor ownership。
+actor.destroy();
+loader.dispose();
+```
+
+快取單位是整個 SPR／PAL／tint variant 的分頁圖集，不是角色×動作×方向×格的合成圖。worker 在換裝時一次展開所有動作、方向、格與各部件 clamp，產生 typed-array 繪製程式；先交未合併部件頁，再對可無損合併的相鄰頭部層產生依方向分組的頁並原子切換。武器等非頭部層會中斷合併；半透明、任意角或非整數格點的頭部保留原層，避免 Canvas 量化差異。`update`／`draw` 不發 RPC、不排程、不使用 Map 或建立回傳物件，僅整數索引與 `drawImage`。已移除 scene／scenes、prefetch、lease 與 `createRawAppearanceScene`；換裝錯誤從 prepare／settled 的 Promise 回報，不在每幀重試。
+
+ACT 邊界照原廠 `Loaders/Action.js`：動作數不設上限，宣告數量 × 每筆最小 4 bytes 不得超過剩餘 bytes。圖層照 `Renderer/Entity/EntityRender.js:1066–1092`：index<0 或 SPR 沒有該格時跳過該層、其他層照畫；`-1` 以外的跳過數記在 `inspectRawAct().skippedLayers` 與 worker buildLook 的 skippedLayers。
+
+支援 roles `body,hair,headTop,headMid,headBottom,robe,weapon,shield,weapon_trail`，各最多一個、body 必填。head* 的 need.kind=`head`；hair 的 id 是先經 root.hairMap[sex] 轉出的 physical style；robe 使用 job/sex/id；weapon／shield／weapon_trail 使用 job/sex/**exact upstream suffix name**，不是裝備 item ID。API 不自動建立 RAF、不接戰鬥狀態、不改 S10。四角色同屏由呼叫端共用一張畫布、每幀先 clear 一次，再依序呼叫四個 actor.draw；actor 不自行清畫布。
+
+動作基底：`stand:0,walk:8,sit:16,PICKUP:24,attack:32,ATTACK1:40,HURT:48,FREEZE:56,DIE:64,FREEZE2:72,ATTACK2:80,ATTACK3:88,SKILL:96`。**attack:32 仍是 READYFIGHT，不是攻擊**。方向0–7，ACT action 依原廠 modulo，frame 依各層 authored count clamp。只有髮／頭飾做 main-anchor 校正；shield／robe 前後與 weapon_trail 照 EntityRender。
+
+worker 只在換裝準備時解 SPR／ACT、套盤與建立圖集。指定色的 PAL entry 缺少仍報 missing；PAL 未 ready／失敗時先用 SPR 內建盤（R3 規則，對照 ASSET-CONTRACT §3.3），完成後只重建受影響外觀，不擋其他外觀。每批像素綁定其實際 palette snapshot revision，不把 await 期間到達的新版冒標到舊像素。`await loader.readyPalettes(keys)` 可等指定依賴並回 revision/errors；一般呼叫端用 actor.settled() 等自身外觀。
+
+圖集普通頁為 512×512 RGBA（1 MiB），超尺寸單一 cell 可用獨占 exact-size 頁。R7c 正確性例外：0<ACT alpha<255 的 cell 也用 exact-size、來源原點為零的獨占頁；2px 透明 gutter 的公開合成探針仍有逐 byte 差異，獨占頁才一致。alpha 照舊在 main draw 套用，不增加每幀工作，這些頁同樣計入 96 MiB ledger；部件頁按 SPR hash／PAL／tint variant 共用並記 refcount，選擇性頭部合併頁每外觀最多 6 MiB。主緒在發 build RPC 前 reserve worker 上限（最多 48 MiB），回覆時 settle 成實際頁／程式 bytes；worker 下載、解碼、metadata、暫存面與圖集也在該 reservation 內，另有有界 PAL allowance。主緒總 ledger ≤96 MiB，snapshot 回報 totalBytes／peakBytes／workerPeakBytes／looks／pages。每 10 秒在 rAF 外回收無 ownership 且閒置滿 30 秒的資源，每批最多 5 筆；不足先回收無人使用資源，再丟選擇性頭部合併，仍不足則拒絕新建，畫面使用中的部件頁不可回收。dispose／晚到 stage／重複頁均關閉不再擁有的 bitmap；不是多個 loader 或 legacy loader 的全域共享帳。
+
+R7d：main 在接收 worker stage 的 rAF 外 message task 內，將每張新 ImageBitmap 縮畫至暫時的 1×1 OffscreenCanvas 一次，之後才原子公開該 stage；base、頭部最佳化及 PAL refresh 共用此接線，共用已採用頁不重畫。預熱計入 prepare／settled，臨時 4-byte 像素面先 reserve、完成即清零尺寸並移出 ledger；不在 actor.draw／update 增加工作。這是針對首次上傳成本推定的預熱，不宣稱已證明 Chromium 內部成因或效能已過關。
+
+原廠偏離：roBrowser 快取整檔 frame texture／palette；本實作以 worker 分頁圖集與 typed array 適配 Canvas2D、96 MiB 帳與自訂每幀關卡，另做有限且無損的相鄰頭部合併。這些不是原廠已有的實作。
+
+原廠固定快照 b6ee6af55cf9：`EntityAction.js:159–173`（13組）；`Sprite.js:49–168,357–415`（格式／像素／盤）；`Action.js:48–163`（格／層／錨點／間隔）；`Core/Client.js:357–372`（PAL）；`EntityRender.js:763–789,872–875`（fallback／方向／格／anchor）、`:327,379–515`（深度順序）。此處路徑分別位於 `src/Renderer/Entity/`、`src/Loaders/`、`src/Core/`。
+
+## 轉生／三轉職業延伸（append-only，G8L-211 a0-trans-jobs）
+- 選角頁、裝備頁的紙娃娃讀 root 的 `jobMap` 與 `shards.jobsex`（RAP1）。`jobMap` 沒有的職業 id 會「body 缺素材」，只剩浮空帽子。
+- 補法不重建 store：每個新身體鍵跑一次 `build-ro-appearance.mjs --shard js:<鍵>-<性別>`（和原 store 同一份程式），再用
+  `node scripts/build-ro-appearance-job-ext.mjs --store <部署中的 appearance 目錄> --base-root <部署中的 root> --legacy <上一步輸出> --out <新增檔目錄>`
+  合併：只讀 store，只寫「新增的 obj／shard 檔」與新 root；同名同 bytes 的檔重用，同名不同 bytes 直接拒絕。v2／v3 root 都能當底（v3 的 raw 描述原樣保留）。
+- 新 root 內含部署中的 base root，所以 root 檔不進私有素材紀錄，部署時對真 base root 重新產生。
+- 騎乘 id（4014、4022、4080–4087）不另建身體；`appearance-paperdoll.mjs` 的 `resolveJobKey` 依 `scripts/data/ro-job-table.json` 的 `base` 欄（產生器 `build-ro-job-table.mjs` 寫進標記區）退回同系的二轉身體，職業表以外的 id 仍沒有身體。

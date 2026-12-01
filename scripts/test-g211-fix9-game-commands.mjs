@@ -5,6 +5,8 @@ import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 import {ServiceEntrySession} from '../ops/ro-stack/dashboard/service-entry-session.mjs';
 import {createHubReturn} from '../ops/ro-stack/dashboard/world-tree-return.mjs';
+import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
+import { ITEM_ACTIONS } from '../ops/ro-stack/command-table.mjs';
 const dash = new URL('../ops/ro-stack/dashboard/', import.meta.url);
 const read = name => readFileSync(new URL(name, dash), 'utf8');
 const app = read('app.js');
@@ -16,7 +18,7 @@ function harness(){
  const nodes=new Map(),requests=[],notices=[],listeners={},refreshes=[];let callback,taken=false,next=0;
  const node=k=>{if(!nodes.has(k))nodes.set(k,{textContent:'',disabled:false,classList:{add(){},remove(){},contains(){return false;}},dataset:{}});return nodes.get(k);};
  const timers=new Map();
- const c={console,AbortController,Headers,URL,performance,crypto:{randomUUID:()=>id},setTimeout:(f,ms)=>{timers.set(++next,{f,ms});return next;},clearTimeout:k=>timers.delete(k),setInterval(){},clearInterval(){},
+ const c={GhostIslandItemActions:Object.freeze([...ITEM_ACTIONS]),console,AbortController,Headers,URL,performance,crypto:{randomUUID:()=>id},setTimeout:(f,ms)=>{timers.set(++next,{f,ms});return next;},clearTimeout:k=>timers.delete(k),setInterval(){},clearInterval(){},
   document:{addEventListener:(type,f)=>{if(type==='dblclick')callback=f;}},addEventListener:(type,f)=>(listeners[type]??=[]).push(f),
   $:node,window:{},location:{href:'http://fixture.invalid/'},stateStreamSession:{isTaken:()=>taken,generation:()=>1,connect:()=>({token:'owner'})},
   inventoryLoading:false,connectionLock:null,nonConsumableTravelItemIds:new Set(),pendingItemCommands:new Set(),optimisticItemActions:new Map(),
@@ -30,7 +32,7 @@ function harness(){
   resetRemainingSeconds:()=>0,confirmCharacterReset:async()=>true,renderCharacterResetState(){},applyCharacterResetInfo(){},
   refresh:()=>refreshes.push('full'),taskInProgress:()=>false,beginLatencyInteraction:()=>null,completeLatencyInteraction(){},setAfkStatus(){},afkStatusLabel:()=>'',applyAutomationController(){},syncAutomationControls(){},
  };
- c.globalThis=c;runInNewContext(read('item-optimistic.js'),c);runInNewContext(read('state-delta.js'),c);runInNewContext(read('state-delta-view.js'),c);runInNewContext(read('command-tracking.js'),c);runInNewContext(read('state-delta-commands.js'),c);
+ c.globalThis=c;runInNewContext(read('item-optimistic.js'),c);loadDashboardCore({files: ['state-delta', 'state-delta-view', 'command-tracking', 'state-delta-commands'], autoRequires: false, context: c});
  runInNewContext(`let lastState={character:{charId:7},inventory:[{binId:1,itemId:501,amount:3}],equipment:[],derived:{}};
  const stateDeltaClient=StateDelta.createDeltaClient({getState:()=>lastState,apply:p=>{lastState={...lastState,...p,character:{...lastState.character,...p.character},derived:{...lastState.derived,...p.derived}};},fullState(){},reconnect(){throw Error('unexpected reconnect');}});
  stateDeltaClient.handle('full',{v:1,t:'full',cid:7,epoch:'native.idle',seq:1,f:{phase:'IDLE'}});
@@ -42,7 +44,7 @@ function harness(){
  ${fn('deliverAppCommand')} ${fn('rejectAppCommand')} async ${fn('waitAppCommandAcrossPages')}
  ${between("globalThis.addEventListener?.('pagehide', () => { appCommandPageHidden = true; });",'\nconst statHoldTiming')}
  function characterCommandMeta(){return {commandId:crypto.randomUUID()};}
- ${fn('awaitPushed')} const pushedStateWaiters=new Set();
+ const pushedStateWaiters=new Set();
  async ${fn('act')} this.act=act;
  let characterResetBusy=false,characterResetPending=null,characterResetDialogResolve=null,characterResetPendingCommandId=null,characterResetCharId=7,characterResetReadSerial=0;
  ${fn('settleResetCommand')} ${fn('supplyTravelRefused')} async ${fn('submitCharacterReset')} this.reset=submitCharacterReset; // supplyTravelRefused: the real P-ASYNC-1 補給中 check (no guard script loaded here = not supplying)
@@ -119,7 +121,7 @@ for(const phase of ['deadline','body'])test(`travel child rejects silent writer 
  }finally{h.cancel();await work;}
 });
 const storage=()=>{const rows=new Map();return {rows,getItem:k=>rows.get(k)??null,setItem:(k,v)=>rows.set(k,v),removeItem:k=>rows.delete(k)};};
-function bus(){const c={AbortController,setTimeout,clearTimeout};c.globalThis=c;runInNewContext(read('state-delta.js'),c);return c.StateDelta.createCommandBus();}
+function bus(){const c={AbortController,setTimeout,clearTimeout};c.globalThis=c;loadDashboardCore({files: ['state-delta'], autoRequires: false, context: c});return c.StateDelta.createCommandBus();}
 test('service_enter registers join before POST and rejects from push without waiting for HTTP',async()=>{
  const results=bus(),store=storage(),requests=[];globalThis.StateDelta={commands:results};
  const session=new ServiceEntrySession({storage:store,newId:()=>id,request:(path,options)=>{requests.push([path,options]);if(path.endsWith('/ownership'))return Promise.resolve({ownership:{charId:7,owner:'SERVER_AGENT',ownershipState:'SERVER_AGENT',agentEnabled:true,revision:4,agentMode:'PERSISTENT_IDLE'}});return new Promise(()=>{});}});

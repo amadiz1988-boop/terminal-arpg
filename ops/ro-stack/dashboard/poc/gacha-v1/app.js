@@ -3,7 +3,7 @@
 // gacha admission is available every transaction control stays disabled (fail-closed). PREVIEW mode uses local
 // demo data in localStorage and is served only by preview-server.mjs on 127.0.0.1.
 const LIVE = /\/live\.html$/.test(location.pathname); // Dashboard CSP forbids inline scripts
-import { createGachaClient, createGachaHub, GACHA_POLICY, previewGachaCost, previewGachaWeek, gachaRedeemChoices, gachaRedeemPayload, gachaRedeemRate } from './gacha-client.mjs?v=g211-gacha-push';
+import { createGachaClient, createGachaHub, createWalletView, GACHA_POLICY, previewGachaCost, previewGachaWeek, gachaRedeemChoices, gachaRedeemPayload, gachaRedeemRate } from './gacha-client.mjs?v=g211-gacha-push';
 import { readJson } from '../../http-read.mjs';
 import { commandAdmissionRefused } from '../../command-post.mjs';
 import { connectServicePush } from '../../service-push.mjs';
@@ -262,13 +262,8 @@ class GachaReveal {
 const lanes = (r) => r.lanes?.length || 1;
 
 // ---------- pages ----------
-function wallet() {
-  const balance = LIVE ? liveEntry?.native?.wallet?.balance : state.coins;
-  const nodes = [el('span', '', Number.isSafeInteger(balance) ? balance.toLocaleString() : '待同步')];
-  const image = LIVE ? liveEntry?.native?.wallet?.icon || COIN : COIN;
-  if (typeof image === 'string') nodes.unshift(Object.assign(el('img'), {src: image, alt: ''}));
-  $('#wallet').replaceChildren(...nodes);
-}
+const walletView = createWalletView({live: LIVE, entry: () => liveEntry, coins: () => state.coins, coin: COIN, current: () => !liveScope.signal.aborted, documentImpl: document});
+const wallet = () => walletView.render();
 let liveScope = new AbortController();
 const captureLiveScope = () => ({signal: liveScope.signal, accountId: liveEntry?.accountId, charId: liveEntry?.charId, view: page});
 const currentLiveScope = scope => !scope.signal.aborted && scope.view === page &&
@@ -304,8 +299,10 @@ async function refreshEntry(scope = captureLiveScope(), {fresh = false} = {}) {
     gachaHub.adopt(liveEntry);
     if (!servicePush) servicePush = connectServicePush({characterId: liveEntry.charId, accountId: liveEntry.accountId,
       onLock: ({locked}) => {$('#win').inert = locked;},
+      onTimeout: () => {abortLiveScope(); servicePush?.stop(); location.assign('/?disconnected=1');},
       onTaken: () => abortLiveScope(),
       onPosition: ({map}) => gachaHub.pushed(map),
+      onState: pushed => walletView.apply(pushed),
       // Native hint (no snapshot) or a re-entered push (reconnect, new epoch, a hint dropped for this slow reader): one entry read.
       onReenter: () => gachaHub.hinted(),
       onService: data => {
@@ -739,7 +736,7 @@ function loadGachaPage() {
   if (!currentLiveScope(scope)) return Promise.resolve(false);
   if (bootstrapRead?.signal === scope.signal) return bootstrapRead.promise;
   const load = {signal: scope.signal}; bootstrapRead = load;
-  const read = Promise.all([SRC.gods + 'pools.json', SRC.gods + 'manifest.json', SRC.exchange + 'manifest.json']
+  const read = Promise.all([SRC.gods + 'pools.json', SRC.gods + 'manifest-r2.json', SRC.exchange + 'manifest.json']
     .map(u => readJson(fetch, u, {signal: scope.signal}))).then(async ([p, g, x]) => {
     if (!currentLiveScope(scope)) return false;
     pools = p; gods = g; exchange = x; timeline = g.timeline;

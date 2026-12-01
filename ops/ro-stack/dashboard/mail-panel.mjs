@@ -2,7 +2,7 @@
 // claim attachments and write a letter. It reuses the mail data and commands of the auction client
 // (snapshot mail rows, /api/auction/mail/meta, /api/auction/mail/text, service_mail_claim) but renders no
 // market, listing, order or auction-page element, and never navigates to /poc/auction-v1/.
-import {createAuctionClient, auctionProjection} from './auction-client.mjs';
+import {createAuctionClient, auctionProjection, mailHintSummary} from './auction-client.mjs';
 import {ReasonText} from './reason-text.generated.mjs';
 export const MAIL_MESSAGES = ReasonText.scope('mail'); // reason-text.json scope mail
 export const mailMessage = code => ReasonText.display(code, 'mail', ReasonText.GENERIC) || ReasonText.GENERIC;
@@ -32,7 +32,7 @@ export function mailListModel(state) {
       attachments:(m.attachments || []).map(a => ({id:a.id, label:attachmentLabel(a, state.items), claimed:a.state === 'CLAIMED', state:a.state})),
       pending, canDelete:pending.length === 0 && !m.protected};
   });
-  return {mails, unread:mails.filter(m => !m.read).length, total:mails.length};
+  return {mails, unread:state?.mailUnread ?? mails.filter(m => !m.read).length, total:state?.mailTotal ?? mails.length};
 }
 export function claimBlock(raw, pending) {
   if (!raw?.consistent) return 'AUCTION_READ_MODEL_STALE';
@@ -45,8 +45,22 @@ const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls)
 const btn = (text, cls = 'mail-btn') => { const b = el('button', cls, text); b.type = 'button'; return b; };
 export function createMailPanel({host, client = createAuctionClient()}) {
   let model = {mails:[], unread:0, total:0}, view = {name:'list'}, loading = false, status = '', generation = 0, identity = null;
-  let lifetime = globalThis.CommandTracking.scope(), lifetimeOwner = captureOwner();
-  function detach() { generation += 1; lifetime.abort(); client.detach?.(); loading = false; }
+  let lifetime = globalThis.CommandTracking.scope(), lifetimeOwner = captureOwner(), hintTimer = null, hintDirty = false, hintSeq = 0;
+  const isOpen = () => !!document.querySelector('#mail.active') && !document.hidden && !document.querySelector('#game')?.classList.contains('hidden');
+  function detach() { clearTimeout(hintTimer); hintTimer = null; hintDirty = false; generation += 1; lifetime.abort(); client.detach?.(); loading = false; }
+  function hint(detail) {
+    if (!mailHintSummary(detail)) return false;
+    hintSeq += 1;
+    if (!isOpen() || lifetime.signal.aborted || !lifetimeOwner()) return false;
+    const owner = lifetimeOwner, started = generation;
+    clearTimeout(hintTimer);
+    if (loading) { hintTimer = null; hintDirty = true; return true; }
+    hintTimer = setTimeout(() => {
+      hintTimer = null;
+      if (isOpen() && !lifetime.signal.aborted && owner() && started === generation) void load({mailOnly: true});
+    }, 100);
+    return true;
+  }
   const say = text => { status = text || ''; const s = host.querySelector('.mail-status'); if (s) s.textContent = status; };
   const canCompose = () => identity !== null && client.raw?.capabilities?.textMail === true;
   function projectSnapshot() {
@@ -57,31 +71,46 @@ export function createMailPanel({host, client = createAuctionClient()}) {
   }
   client.setUpdate?.(result => {
     if (lifetime.signal.aborted || !lifetimeOwner()) return;
-    if (result.state === 'CHECKING') say('結果確認中');
+    if (result.cells?.includes('mailMeta') && result.state === 'CONFIRMED') {
+      if (!client.pending || client.pending.commandId === result.commandId) say('');
+      projectSnapshot(); render();
+    }
+    if (result.state === 'PENDING') say('處理中');
+    else if (result.state === 'REJECTED') say(mailMessage(result.reason));
+    else if (result.state === 'CHECKING') say('結果確認中');
     else if (result.state === 'UNCERTAIN') say('結果未定，持續確認中，請勿重送。');
   });
-  async function load() {
-    if (lifetime.signal.aborted || !lifetimeOwner()) { generation += 1; loading = false; lifetime.abort(); client.detach?.(); lifetime = globalThis.CommandTracking.scope(); lifetimeOwner = captureOwner(); }
+  async function load({trailing = false, mailOnly = false} = {}) {
+    if (lifetime.signal.aborted || !lifetimeOwner()) { generation += 1; loading = false; hintDirty = false; lifetime.abort(); client.detach?.(); lifetime = globalThis.CommandTracking.scope(); lifetimeOwner = captureOwner(); }
     if (loading) return; loading = true; say(MAIL_MESSAGES.LOADING); render();
-    let started = generation; const owner = lifetimeOwner, scope = globalThis.CommandTracking.scope(lifetime.signal);
+    let started = generation; const startedHintSeq = hintSeq, owner = lifetimeOwner, scope = globalThis.CommandTracking.scope(lifetime.signal);
     const current = () => !scope.signal.aborted && owner() && started === generation;
     try {
-      await client.refresh(undefined, {signal: scope.signal});
+      await client.refresh(undefined, {signal: scope.signal, ...(mailOnly ? {sections: ['mail', 'attachments', 'mailSummary']} : {})});
       if (!current() || !client.raw) return;
       const changed = projectSnapshot();
       if (changed) started = generation;
+      if (hintSeq === startedHintSeq && typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('auction:mail-loaded', {detail: client.raw.mailSummary?.[0]}));
       if (changed || status === MAIL_MESSAGES.LOADING) say('');
       // Opening/manual refresh recovers this account+character's saved ID once.
       // Do not hold the snapshot/UI load hostage to an indefinite continuation.
-      if (client.pending && !client.following) void act(async current => {
-        const result = await client.reconcile();
-        if (!result || !current()) return null;
-        say(result.state === 'CONFIRMED' ? '原指令已完成' : result.reason ? mailMessage(result.reason) : '原指令結果待確認');
-        return result;
-      });
+      if (!mailOnly) {
+        if (client.pending) void act(async current => {
+          const result = await client.reconcile({followExisting: true});
+          if (!result || !current()) return null;
+          say(result.state === 'CONFIRMED' ? '原指令已完成' : result.reason ? mailMessage(result.reason) : '原指令結果待確認');
+          return result;
+        });
+      }
     }
     catch (error) { if (current()) say(mailMessage(error.message)); }
-    finally { if (current()) { loading = false; render(); } scope.abort(); }
+    finally {
+      const follow = current() && hintDirty && !trailing && isOpen();
+      if (current()) { loading = false; hintDirty = false; render(); }
+      scope.abort();
+      // Coalesce the in-flight edge once; the supplemental read cannot chain.
+      if (follow) await load({trailing: true, mailOnly: true});
+    }
   }
   async function act(fn, done) {
     const owner = lifetimeOwner, started = generation, origin = view, scope = globalThis.CommandTracking.scope(lifetime.signal);
@@ -91,7 +120,7 @@ export function createMailPanel({host, client = createAuctionClient()}) {
       const result = await fn(current);
       if (result === null || !current()) return;
       if (projectSnapshot()) { render(); return; }
-      if (done && canRender()) done();
+      if (done && canRender() && (!result?.state || result.state === 'CONFIRMED')) done();
       if (canRender()) render(); say(status);
     } catch (error) { if (current()) { say(mailMessage(error.message)); if (canRender()) render(); } return; }
     finally { scope.abort(); }
@@ -181,7 +210,7 @@ export function createMailPanel({host, client = createAuctionClient()}) {
     host.append(el('p', 'mail-status', status));
   }
   render();
-  return {load, render, detach, push(snapshot) {
+  return {load, render, detach, hint, push(snapshot) {
     if (lifetime.signal.aborted || !lifetimeOwner()) return false;
     if (!client.acceptPush(snapshot)) return false;
     projectSnapshot();
@@ -201,8 +230,9 @@ if (typeof document !== 'undefined') {
     });
     if (document.querySelector('#mail.active')) { loaded = true; void panel.load(); }
     window.addEventListener('native:mail', ({detail}) => {
-      if (Number(detail?.characterId) !== Number(window.getServiceEntryIdentity?.())) return;
+      if (Number(detail?.cid ?? detail?.characterId) !== Number(window.getServiceEntryIdentity?.())) return;
       if (detail.snapshot) panel.push(detail.snapshot);
+      else if (!detail.summary) panel.hint(detail);
     });
   }
 }

@@ -2,17 +2,16 @@ import {nativeTestRelay} from './g211-notify-fixtures.mjs';
 import { wakeForAction } from './g211-notify-fixtures.mjs';
 // G8L-211 snapback r4: Native send time vs relay receive time, client position watermark, wake received during a read.
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import vm from 'node:vm';
 import { PaNotifyRelay } from '../ops/ro-stack/pa-notify-relay.mjs';
 import { createLiveProjection } from '../ops/ro-stack/pa-live-projection.mjs';
 import { StateSseBroker, freshestPosition } from '../ops/ro-stack/state-sse.mjs';
 import { FakeTransport, full } from './g211-notify-fixtures.mjs';
+import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
 
 const context = { setTimeout, clearTimeout };
 context.globalThis = context;
-vm.runInNewContext(readFileSync(new URL('../ops/ro-stack/dashboard/state-delta.js', import.meta.url), 'utf8'), context);
+loadDashboardCore({files: ['state-delta'], autoRequires: false, context: context});
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 test('a delayed Native full remains authoritative over a newer API body timestamp', () => {

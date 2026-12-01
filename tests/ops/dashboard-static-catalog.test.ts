@@ -150,7 +150,7 @@ describe('dashboard publication covers actual browser resource references (F1)',
     // Check publication, not disk existence: private assets are deliberately not
     // installed in a clean checkout. /ro never goes through this Map.
     expect(missing, `Unpublished browser resources (${missing.length}):\n${JSON.stringify(missing, null, 2)}`).toEqual([]);
-  });
+  }, 30_000); // parses every reachable source with the TS AST; the vendored Legacy tree (app.js -> odin-rbl-stage.mjs) is ~350 of them
 
   it('discovers references from parsed resource syntax, not comments or policy entries', () => {
     const refs = referenceCollector();

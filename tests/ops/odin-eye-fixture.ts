@@ -72,5 +72,6 @@ export function fixture() {
   const kill = () => { const row = element('div'), msg = element('span'); row.className = 'event'; msg.textContent = '[擊倒] 波利'; row.append(msg); for (const o of observers.filter(o => o.active)) o.callback([{ addedNodes: [row] }]); };
   const resize = () => { for (const o of observers.filter(o => o.active)) o.callback([]); };
   const globals = { MutationObserver: Observer, ResizeObserver: Observer, Image: class { onload?: () => void; set src(_src: string) { this.onload?.(); } } };
-  return { calls, element, body, panel, win, log, button, document, options, step, kill, resize, globals, frames, listeners };
+  const observing = () => observers.filter(o => o.active).map(o => o.callback);
+  return { calls, element, body, panel, win, log, button, document, options, step, kill, resize, globals, frames, listeners, observers: observing };
 }

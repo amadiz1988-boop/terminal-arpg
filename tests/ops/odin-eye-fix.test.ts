@@ -18,10 +18,13 @@ function game(read: () => Promise<unknown>) {
   const characterShowcase = { manifest: null, loading: null, character: { classId: 3, sex: 'M', hair: 1 }, equipment: [] };
   const ctx = vm.createContext({ ...p.globals, characterShowcase, readClassicAsset: read, preloadCharacterShowcase: () => Promise.resolve(),
     minimapLive: p.options.live(), minimapCombatObserved: true, minimapPlayerStale: false, minimapTracks: new Map(), mapField: null,
-    performance: { now: () => 1000 }, layerAnchorOffset: () => ({ x: 0, y: 0 }),
+    performance: { now: () => 1000 }, layerAnchorOffset: () => ({ x: 0, y: 0 }), layerAnchorOffsetInto: (out: { x: number; y: number }) => { out.x = 0; out.y = 0; return out; },
     document: p.document, requestAnimationFrame: p.options.requestAnimationFrame, cancelAnimationFrame: p.options.cancelAnimationFrame });
   vm.runInContext('globalThis.window = globalThis', ctx);
   vm.runInContext(readFileSync(new URL('ro-asset-resolver.js', dashboard), 'utf8'), ctx);
+  vm.runInContext(readFileSync(new URL('odin-eye-post.js', dashboard), 'utf8'), ctx);
+  vm.runInContext(readFileSync(new URL('odin-eye-damage.js', dashboard), 'utf8'), ctx);
+  vm.runInContext(readFileSync(new URL('odin-eye-text.js', dashboard), 'utf8'), ctx);
   vm.runInContext(readFileSync(new URL('odin-eye.js', dashboard), 'utf8'), ctx);
   vm.runInContext(['loadCharacterShowcase', 'showcaseLayersFor', 'showcaseAsset', 'rankingLayerAsset'].map(appFunction).join('\n'), ctx);
   // Mount the actual app composition; only DOM/time are supplied by the fixture.
@@ -101,7 +104,8 @@ describe('LOG visibility and bounded effects', () => {
     expect(p.panel.style.filter).toBe('url(#odinEyeRipple)');
     expect(p.body.children.some(c => c.className === 'odin-eye-post')).toBe(true);
     if (via === 'document') { p.document.visibilityState = 'hidden'; p.listeners.get('visibilitychange')?.(); }
-    else { p.log.offsetWidth = 0; if (via === 'resize') p.resize(); else p.step(16); }
+    else if (via === 'resize') { p.log.offsetWidth = 0; p.resize(); }
+    else { p.document.visibilityState = 'hidden'; p.step(16); } // a frame reads no layout, only the document state
     expect(p.panel.style.filter).toBe('');
     expect(p.win.style.transform).toBe('');
     expect(p.body.children.some(c => c.className === 'odin-eye-post' || c.tagName === 'svg')).toBe(false);

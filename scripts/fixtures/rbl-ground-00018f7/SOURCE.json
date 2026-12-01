@@ -1,0 +1,21 @@
+{
+  "repository": "https://github.com/MrAntares/roBrowserLegacy",
+  "sha": "00018f7458da9a43a2cfddd47c85891bcf3537c3",
+  "root": "src",
+  "license": "GPL-3.0 (Vendors/gl-matrix.js: MIT, see its header)",
+  "note": "Verbatim bytes of the tree blobs at sha, used only as the test oracle of the ground light and its texture holes (scripts/lib/rbl-ground-legacy.mjs). Blob ids are git object ids.",
+  "blobs": {
+    "Loaders/Ground.js": "52d7b6d39e66fefde25d6487ecfff32864f10e24",
+    "Loaders/World.js": "42b09323af8f0187cc676222a38d86c4ed8b3ef6",
+    "Utils/BinaryReader.js": "b3cb4b1774e36966f7d65c14c0d5de526a872a08",
+    "Utils/gl-matrix.js": "75b0fa3cee31abf8b55a6de2f9c6ad010660631e",
+    "Vendors/gl-matrix.js": "e80100f660594636958ffe4e9eb09ce2d5b2fd2e",
+    "Renderer/Map/Ground.vs": "2b55e04bcb8f95b525317028dce7d7754d283bae",
+    "Renderer/Map/Ground.fs": "c60667c5d8a35640476724566e6a24e86118c15b",
+    "Renderer/Map/Ground.js": "f3bbb82e266b190812c176d4befde136b599526d",
+    "Renderer/MapRenderer.js": "6a2af6a6eb0993487e9fe2ead5494907112697d9",
+    "Preferences/Map.js": "7523f9d2439e29aae93dbbf9eeeb8fbefc9b630b",
+    "Utils/Texture.js": "e41054aa1a6696839ec8f097f0eeaf2ec6080cf1",
+    "Core/FileManager.js": "38da3f3b74e0b0b07557c6cb27e20bd4783def28"
+  }
+}

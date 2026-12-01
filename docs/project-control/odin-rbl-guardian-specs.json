@@ -1,0 +1,1217 @@
+{
+ "schema": "odin-rbl-guardian-specs/1",
+ "source": "ghost-island-research runs/2026-11-02-paperdoll/roster/specs.json + hero_specs.json, copied unchanged (the 11/02 roster; the previews are roster/dolls/*.png) + roster/specs_g211_extra.json (G8L-211 11/30, the 16 lobby versions the 11/02 roster lacked; previews roster/dolls/<key>.png, draconia_v2 final is draconia_v2_r2.png)",
+ "sourceSha256": {
+  "specs.json": "b987e8fffff7724e1376f6d423faf1a376a1f2416900d1ac002d9a6d3c6dee5e",
+  "hero_specs.json": "f3748d10c2bbb4e935bb0c1554055f95da1c5767bfb5cceb560c4cb0af1fd731",
+  "specs_g211_extra.json": "e75c58c49ce68d1faee7cc66e17e7006299c454952cedbf5e03ddbfc2f89066d"
+ },
+ "versions": {
+  "pride:v1": "pride",
+  "wrath:v1": "wrath",
+  "envy:v1": "envy",
+  "greed:v1": "greed",
+  "lust:v1": "lust",
+  "gluttony:v1": "gluttony",
+  "sloth:v1": "sloth",
+  "freyja:v1": "freyja",
+  "skadi:v1": "skadi",
+  "idunn:v1": "idunn",
+  "hel:v1": "hel",
+  "amaterasu:v1": "amaterasu",
+  "otohime:v1": "benzaiten",
+  "change:v1": "change",
+  "zhinu:v1": "zhinu",
+  "isis:v1": "isis",
+  "bastet:v1": "bastet",
+  "sekhmet:v1": "sekhmet",
+  "hathor:v1": "hathor",
+  "maat:v1": "maat",
+  "nephthys:v1": "nephthys",
+  "anubis:v1": "anubis",
+  "horus:v1": "horus",
+  "lubu:v1": "lubu",
+  "zhuge:v1": "zhuge",
+  "nobunaga:v1": "nobunaga",
+  "honda:v1": "honda",
+  "gilgamesh:v1": "gilgamesh",
+  "pandora:v1": "pandora",
+  "pandora_dark:v1": "pandora_dark",
+  "lucifer_angel:v1": "lucifer_angel",
+  "lucifer_demon:v1": "lucifer_demon",
+  "hero_odin:v1": "hero_odin",
+  "hero_qinshihuang:v1": "hero_qinshihuang",
+  "hero_tesla:v1": "hero_tesla",
+  "hero_kojiro:v1": "hero_kojiro",
+  "hero_satan:v1": "hero_satan",
+  "hero_shakya:v1": "hero_shakya",
+  "draconia:v2": "draconia_v2",
+  "draconia:v3": "draconia_v3",
+  "draconia:v4": "draconia_v4",
+  "dracolina:v1": "dracolina_v1",
+  "guifei:v1": "guifei",
+  "strawberry:v1": "strawberry",
+  "grape:v1": "grape",
+  "blueberry:v1": "blueberry",
+  "lg_benzaiten:v1": "lg_benzaiten",
+  "lg_bishamonten:v1": "lg_bishamonten",
+  "lg_daikokuten:v1": "lg_daikokuten",
+  "lg_ebisu:v1": "lg_ebisu",
+  "lg_fukurokuju:v1": "lg_fukurokuju",
+  "lg_hotei:v1": "lg_hotei",
+  "lg_jurojin:v1": "lg_jurojin",
+  "lg_zerofuku:v1": "lg_zerofuku"
+ },
+ "noSpec": [],
+ "specs": {
+  "pride": {
+   "zh": "傲慢",
+   "job": "cardinal",
+   "colors": [
+    "#6a3fa0",
+    "#f2eefa",
+    "#d8b35a"
+   ],
+   "hair": [
+    "c_ra_hair_wh"
+   ],
+   "acc": [
+    "공작새깃털",
+    "c_garnet_tiara"
+   ],
+   "robe": [
+    "c_divine_phoenix"
+   ]
+  },
+  "envy": {
+   "zh": "嫉妒",
+   "job": "소서러",
+   "colors": [
+    "#1f5a3a",
+    "#1c1c22",
+    "#7fc79a"
+   ],
+   "hair": [
+    "c_hn_hair_jbl"
+   ],
+   "acc": [
+    "똬리튼뱀모자1"
+   ],
+   "robe": [
+    "c_cursed_serpent"
+   ]
+  },
+  "wrath": {
+   "zh": "憤怒",
+   "job": "imperial_guard",
+   "colors": [
+    "#26201f",
+    "#a8141c",
+    "#c9a24a"
+   ],
+   "hair": [
+    18,
+    8
+   ],
+   "acc": [
+    "variant_devils_horn"
+   ],
+   "robe": [
+    "c_bloody_wing"
+   ]
+  },
+  "sloth": {
+   "zh": "懶惰",
+   "job": "아크비숍",
+   "colors": [
+    "#f3f0fb",
+    "#b7a6e0",
+    "#d8c27a"
+   ],
+   "hair": [
+    "c_ra_hair_lpp"
+   ],
+   "acc": [
+    "sleep_sheep"
+   ],
+   "robe": []
+  },
+  "gluttony": {
+   "zh": "暴食",
+   "job": "옥토버패스트",
+   "colors": [
+    "#f6e6c4",
+    "#e08a2a",
+    "#c9a24a"
+   ],
+   "hair": [
+    "c_ra_hair_om"
+   ],
+   "acc": [
+    "c_pig_girl_tw"
+   ],
+   "robe": []
+  },
+  "lust": {
+   "zh": "色慾",
+   "job": "집시",
+   "colors": [
+    "#9c1230",
+    "#1d1416",
+    "#e2789a"
+   ],
+   "hair": [
+    "c_ra_hair_cb"
+   ],
+   "acc": [
+    "진홍의장미"
+   ],
+   "robe": [
+    "c_pinkbutterfly_wing"
+   ]
+  },
+  "greed": {
+   "zh": "貪婪",
+   "job": "sky_emperor",
+   "colors": [
+    "#f5efe2",
+    "#d6a531",
+    "#b5262a"
+   ],
+   "hair": [
+    20,
+    0
+   ],
+   "acc": [
+    "fluffy_lovely_fox"
+   ],
+   "robe": [
+    "c_ninetail_tail"
+   ]
+  },
+  "lubu": {
+   "zh": "呂布",
+   "job": "dragon_knight",
+   "colors": [
+    "#2a2224",
+    "#a8141c",
+    "#c9a24a"
+   ],
+   "hair": [
+    "c_ra_hair_jbl"
+   ],
+   "acc": [
+    "여포의투구"
+   ],
+   "robe": []
+  },
+  "zhuge": {
+   "zh": "孔明",
+   "job": "soul_ascetic",
+   "colors": [
+    "#f2f4ef",
+    "#2f7a6a",
+    "#c9a24a"
+   ],
+   "hair": [
+    "c_miyabi_long_hair"
+   ],
+   "acc": [
+    "풍신의부채"
+   ],
+   "robe": []
+  },
+  "idunn": {
+   "zh": "伊登",
+   "job": "원더러",
+   "colors": [
+    "#f4ecd2",
+    "#7aa84a",
+    "#d8b35a"
+   ],
+   "hair": [
+    "c_ra_hair_yl"
+   ],
+   "acc": [
+    "화관"
+   ],
+   "robe": []
+  },
+  "skadi": {
+   "zh": "斯卡蒂",
+   "job": "windhawk",
+   "colors": [
+    "#f4f6fa",
+    "#9cc4e4",
+    "#c0c6d0"
+   ],
+   "hair": [
+    "c_valkyrie_hair"
+   ],
+   "acc": [
+    "snowflake_tiara"
+   ],
+   "robe": [
+    "c_ice_wing"
+   ]
+  },
+  "hel": {
+   "zh": "海拉",
+   "job": "arch_mage",
+   "colors": [
+    "#1c1c24",
+    "#2f8a8a",
+    "#9a9aa8"
+   ],
+   "hair": [
+    "c_hn_hair_jbl"
+   ],
+   "acc": [
+    "c_demon_crown"
+   ],
+   "robe": []
+  },
+  "freyja": {
+   "zh": "芙蕾雅",
+   "job": "무희",
+   "colors": [
+    "#b0202a",
+    "#f3e6c8",
+    "#d8a83a"
+   ],
+   "hair": [
+    "c_ra_hair_yl"
+   ],
+   "acc": [
+    "프레이야의크라운"
+   ],
+   "robe": [
+    "c_valkyrie_wing"
+   ]
+  },
+  "isis": {
+   "zh": "伊西斯",
+   "job": "cardinal",
+   "colors": [
+    "#f6f2e8",
+    "#d4a83a",
+    "#2a5aa8"
+   ],
+   "hair": [
+    "c_miyabi_long_hair"
+   ],
+   "acc": [
+    "여왕스카라바투구"
+   ],
+   "robe": []
+  },
+  "hathor": {
+   "zh": "哈托爾",
+   "job": "집시",
+   "colors": [
+    "#4cc0b0",
+    "#ef9ab4",
+    "#d4a83a"
+   ],
+   "hair": [
+    "c_ra_hair_om"
+   ],
+   "acc": [
+    "불타는태양"
+   ],
+   "robe": []
+  },
+  "nephthys": {
+   "zh": "奈芙蒂斯",
+   "job": "소서러",
+   "colors": [
+    "#1f2a5a",
+    "#c8d0e8",
+    "#c9a24a"
+   ],
+   "hair": [
+    "c_miyabi_long_hair"
+   ],
+   "acc": [
+    "골드티아라"
+   ],
+   "robe": []
+  },
+  "maat": {
+   "zh": "瑪亞特",
+   "job": "아크비숍",
+   "colors": [
+    "#f6f2e8",
+    "#d4a83a",
+    "#2a6ab0"
+   ],
+   "hair": [
+    "c_miyabi_long_hair"
+   ],
+   "acc": [
+    "=깃털금장식띠_여"
+   ],
+   "robe": []
+  },
+  "bastet": {
+   "zh": "芭絲特",
+   "job": "shadow_cross",
+   "colors": [
+    "#1c1a1c",
+    "#c9a24a",
+    "#1f8a5a"
+   ],
+   "hair": [
+    "c_ra_hair_jbl"
+   ],
+   "acc": [
+    "검은고양이귀"
+   ],
+   "robe": []
+  },
+  "horus": {
+   "zh": "荷魯斯",
+   "job": "night_watch",
+   "colors": [
+    "#f4f2ee",
+    "#b5262a",
+    "#2a4aa0"
+   ],
+   "hair": [
+    5,
+    0
+   ],
+   "acc": [
+    "c_helm_of_ra"
+   ],
+   "robe": [
+    "c_2018_rtc_cape_tw"
+   ]
+  },
+  "sekhmet": {
+   "zh": "賽赫邁特",
+   "job": "무희",
+   "colors": [
+    "#d4a03a",
+    "#a8141c",
+    "#3a2a20"
+   ],
+   "hair": [
+    18,
+    8
+   ],
+   "acc": [
+    "c_lion_crown"
+   ],
+   "robe": [
+    "c_2018_rtc_cape_tw"
+   ]
+  },
+  "anubis": {
+   "zh": "阿努比斯",
+   "job": "abyss_chaser",
+   "colors": [
+    "#1a1a1e",
+    "#c9a24a",
+    "#2f8a8a"
+   ],
+   "hair": [
+    "c_ra_hair_jbl"
+   ],
+   "acc": [
+    "아누비스투구"
+   ],
+   "robe": []
+  },
+  "lucifer_angel": {
+   "zh": "天使路西法",
+   "job": "결혼",
+   "colors": [
+    "#fbfaf4",
+    "#e6c66a",
+    "#f2e8c8"
+   ],
+   "hair": [
+    "c_ra_hair_yl"
+   ],
+   "acc": [
+    "천사의머리띠"
+   ],
+   "robe": [
+    "wings_of_michael"
+   ]
+  },
+  "lucifer_demon": {
+   "zh": "惡魔路西法",
+   "job": "소서러",
+   "colors": [
+    "#1a1618",
+    "#c9a24a",
+    "#7a1020"
+   ],
+   "hair": [
+    "c_ra_hair_jbl"
+   ],
+   "acc": [
+    "악마의머리띠"
+   ],
+   "robe": [
+    "wings_of_lucifer"
+   ]
+  },
+  "honda": {
+   "zh": "本多忠勝",
+   "job": "dragon_knight",
+   "colors": [
+    "#2e4a2a",
+    "#a8141c",
+    "#c9a24a"
+   ],
+   "hair": [
+    5,
+    0
+   ],
+   "acc": [
+    "사슴뿔"
+   ],
+   "robe": []
+  },
+  "nobunaga": {
+   "zh": "織田信長",
+   "job": "night_watch",
+   "colors": [
+    "#1e1a1c",
+    "#a8141c",
+    "#c9a24a"
+   ],
+   "hair": [
+    "c_ra_hair_jbl"
+   ],
+   "acc": [
+    "c_onihime_camellia"
+   ],
+   "robe": [
+    "c_2018_rtc_cape_tw"
+   ]
+  },
+  "amaterasu": {
+   "zh": "天照",
+   "job": "shiranui",
+   "colors": [
+    "#f8f4ee",
+    "#c41a24",
+    "#d8a83a"
+   ],
+   "hair": [
+    "c_miyabi_long_hair"
+   ],
+   "acc": [
+    "불타는태양"
+   ],
+   "robe": []
+  },
+  "change": {
+   "zh": "嫦娥",
+   "job": "soul_ascetic",
+   "colors": [
+    "#eef2fb",
+    "#f2b8cc",
+    "#6cc4a8"
+   ],
+   "hair": [
+    "c_hn_hair_jbl"
+   ],
+   "acc": [
+    "초승달머리핀"
+   ],
+   "robe": []
+  },
+  "zhinu": {
+   "zh": "織女",
+   "job": "soul_ascetic",
+   "colors": [
+    "#f0a8c4",
+    "#24305e",
+    "#d8b35a"
+   ],
+   "hair": [
+    "c_starry_long_wave"
+   ],
+   "acc": [
+    "c_qixi_hairband"
+   ],
+   "robe": []
+  },
+  "benzaiten": {
+   "zh": "辯才天",
+   "job": "원더러",
+   "colors": [
+    "#f6f6f2",
+    "#3ab0b0",
+    "#f0a8c0"
+   ],
+   "hair": [
+    "c_hn_hair_bg"
+   ],
+   "acc": [
+    "c앵화난만의비녀파랑"
+   ],
+   "robe": []
+  },
+  "gilgamesh": {
+   "zh": "吉爾伽美什",
+   "job": "슈라",
+   "colors": [
+    "#22306a",
+    "#d4a83a",
+    "#8a6a40"
+   ],
+   "hair": [
+    "c_ra_hair_om"
+   ],
+   "acc": [
+    "사자궁왕관"
+   ],
+   "robe": []
+  },
+  "pandora_dark": {
+   "zh": "暗黑潘朵拉",
+   "job": "arch_mage",
+   "colors": [
+    "#3a1e5a",
+    "#1c1620",
+    "#c9a24a"
+   ],
+   "hair": [
+    "c_ra_hair_om"
+   ],
+   "acc": [
+    "월계관"
+   ],
+   "robe": []
+  },
+  "pandora": {
+   "zh": "潘朵拉",
+   "job": "아크비숍",
+   "colors": [
+    "#fbf6f2",
+    "#f0b0c4",
+    "#d8b35a"
+   ],
+   "hair": [
+    "c_ra_hair_om"
+   ],
+   "acc": [
+    "월계관"
+   ],
+   "robe": []
+  },
+  "odin_a": {
+   "zh": "奧丁 A",
+   "art": "hero_odin_idle.png",
+   "job": "소서러",
+   "colors": [
+    "#6b7a3a",
+    "#1c1a1c",
+    "#c0c4c8"
+   ],
+   "hair": [
+    "c_ra_hair_wh"
+   ],
+   "acc": [
+    "안대",
+    "수다쟁이까마귀"
+   ],
+   "robe": [],
+   "note": "巫師身＋眼罩＋肩上烏鴉"
+  },
+  "odin_b": {
+   "zh": "奧丁 B",
+   "art": "hero_odin_idle.png",
+   "job": "아크비숍",
+   "colors": [
+    "#6b7a3a",
+    "#f0ecd8",
+    "#c9a24a"
+   ],
+   "hair": [
+    "c_ra_hair_wh"
+   ],
+   "acc": [
+    "달의안대",
+    "c수호자검은날개"
+   ],
+   "robe": [],
+   "note": "大主教身＋月眼罩＋黑羽翼"
+  },
+  "qin_a": {
+   "zh": "秦始皇 A",
+   "art": "hero_qinshihuang_idle.png",
+   "job": "sky_emperor",
+   "colors": [
+    "#1c1618",
+    "#c9a24a",
+    "#a8141c"
+   ],
+   "hair": [
+    "c_hn_hair_jbl"
+   ],
+   "acc": [
+    "봉황관"
+   ],
+   "robe": [],
+   "note": "天帝身＋鳳凰冠"
+  },
+  "qin_b": {
+   "zh": "秦始皇 B",
+   "art": "hero_qinshihuang_idle.png",
+   "job": "soul_ascetic",
+   "colors": [
+    "#1c1618",
+    "#c9a24a",
+    "#a8141c"
+   ],
+   "hair": [
+    "c_hn_hair_jbl"
+   ],
+   "acc": [
+    "여의주를품은용모자1"
+   ],
+   "robe": [],
+   "note": "靈魂苦行者身＋龍帽"
+  },
+  "tesla_a": {
+   "zh": "特斯拉 A",
+   "art": "hero_tesla_idle_v2.png",
+   "job": "meister",
+   "colors": [
+    "#efe6d4",
+    "#a8743a",
+    "#8a4ad0"
+   ],
+   "hair": [
+    "c_ra_hair_jbl"
+   ],
+   "acc": [
+    "고글"
+   ],
+   "robe": [],
+   "note": "機匠身＋護目鏡"
+  },
+  "tesla_b": {
+   "zh": "特斯拉 B",
+   "art": "hero_tesla_idle_v2.png",
+   "job": "제네릭",
+   "colors": [
+    "#efe6d4",
+    "#a8743a",
+    "#8a4ad0"
+   ],
+   "hair": [
+    "c_ra_hair_jbl"
+   ],
+   "acc": [
+    "스나이퍼고글"
+   ],
+   "robe": [],
+   "note": "基因學者身＋狙擊護目鏡"
+  },
+  "kojiro_a": {
+   "zh": "小次郎 A",
+   "art": "hero_kojiro_idle.png",
+   "job": "shiranui",
+   "colors": [
+    "#ece8ee",
+    "#5a5660",
+    "#e0782a"
+   ],
+   "hair": [
+    "c_miyabi_long_hair"
+   ],
+   "acc": [
+    "기원의벚꽃"
+   ],
+   "robe": [],
+   "note": "不知火身＋櫻花髮飾"
+  },
+  "kojiro_b": {
+   "zh": "小次郎 B",
+   "art": "hero_kojiro_idle.png",
+   "job": "kagerou",
+   "colors": [
+    "#ece8ee",
+    "#5a5660",
+    "#e0782a"
+   ],
+   "hair": [
+    "c_ra_hair_jbl"
+   ],
+   "acc": [
+    "고향의벚꽃"
+   ],
+   "robe": [],
+   "note": "影狼身＋故鄉櫻花"
+  },
+  "hero_odin": {
+   "zh": "奧丁",
+   "art": "hero_odin_idle.png",
+   "job": "소서러",
+   "colors": [
+    "#6b7a3a",
+    "#1c1a1c",
+    "#c0c4c8"
+   ],
+   "hair": [
+    "c_ra_hair_wh"
+   ],
+   "acc": [
+    "안대",
+    "수다쟁이까마귀"
+   ],
+   "robe": [],
+   "note": "巫師身＋眼罩＋肩上烏鴉",
+   "picked_from": "odin_a"
+  },
+  "hero_qinshihuang": {
+   "zh": "秦始皇",
+   "art": "hero_qinshihuang_idle.png",
+   "job": "soul_ascetic",
+   "colors": [
+    "#1c1618",
+    "#c9a24a",
+    "#a8141c"
+   ],
+   "hair": [
+    "c_hn_hair_jbl"
+   ],
+   "acc": [
+    "여의주를품은용모자1"
+   ],
+   "robe": [],
+   "note": "靈魂苦行者身＋龍帽",
+   "picked_from": "qin_b"
+  },
+  "hero_tesla": {
+   "zh": "特斯拉",
+   "art": "hero_tesla_idle_v2.png",
+   "job": "meister",
+   "colors": [
+    "#efe6d4",
+    "#a8743a",
+    "#8a4ad0"
+   ],
+   "hair": [
+    "c_ra_hair_jbl"
+   ],
+   "acc": [
+    "고글"
+   ],
+   "robe": [],
+   "note": "機匠身＋護目鏡",
+   "picked_from": "tesla_a"
+  },
+  "hero_kojiro": {
+   "zh": "小次郎",
+   "art": "hero_kojiro_idle.png",
+   "job": "kagerou",
+   "colors": [
+    "#ece8ee",
+    "#5a5660",
+    "#e0782a"
+   ],
+   "hair": [
+    "c_ra_hair_jbl"
+   ],
+   "acc": [
+    "고향의벚꽃"
+   ],
+   "robe": [],
+   "note": "影狼身＋故鄉櫻花",
+   "picked_from": "kojiro_b"
+  },
+  "satan_a": {
+   "zh": "撒旦 A",
+   "art": "../HERO/satan_idle_v3.png",
+   "job": "shadow_cross",
+   "colors": [
+    "#1a1218",
+    "#a8141c",
+    "#c9a24a"
+   ],
+   "hair": [
+    "c_hn_hair_jbl"
+   ],
+   "acc": [
+    "서큐버스뿔"
+   ],
+   "robe": [
+    "c_bloody_wing"
+   ],
+   "note": "十字斬影身＋魅魔角＋血翼"
+  },
+  "satan_b": {
+   "zh": "撒旦 B",
+   "art": "../HERO/satan_idle_v3.png",
+   "job": "소서러",
+   "colors": [
+    "#1a1218",
+    "#a8141c",
+    "#6a2a7a"
+   ],
+   "hair": [
+    "c_hn_hair_jbl"
+   ],
+   "acc": [
+    "악마의머리띠",
+    "악마날개귀"
+   ],
+   "robe": [
+    "wings_of_lucifer"
+   ],
+   "note": "術士身＋惡魔頭飾＋路西法翼"
+  },
+  "shakya_a": {
+   "zh": "釋迦 A",
+   "art": "../HERO/shakya_idle_v3.png",
+   "job": "아크비숍",
+   "colors": [
+    "#f6f0e2",
+    "#e0902a",
+    "#d4a83a"
+   ],
+   "hair": [
+    "c_hn_hair_jbl"
+   ],
+   "acc": [
+    "연꽃모자"
+   ],
+   "robe": [],
+   "note": "大主教身＋蓮花帽"
+  },
+  "shakya_b": {
+   "zh": "釋迦 B",
+   "art": "../HERO/shakya_idle_v3.png",
+   "job": "soul_ascetic",
+   "colors": [
+    "#f6f0e2",
+    "#e0902a",
+    "#d4a83a"
+   ],
+   "hair": [
+    "c_miyabi_long_hair"
+   ],
+   "acc": [
+    "골드티아라"
+   ],
+   "robe": [],
+   "note": "靈魂苦行者身＋金冠"
+  },
+  "hero_satan": {
+   "zh": "撒旦",
+   "art": "../HERO/satan_idle_v3.png",
+   "job": "shadow_cross",
+   "colors": [
+    "#1a1218",
+    "#a8141c",
+    "#c9a24a"
+   ],
+   "hair": [
+    "c_hn_hair_jbl"
+   ],
+   "acc": [
+    "서큐버스뿔"
+   ],
+   "robe": [
+    "c_bloody_wing"
+   ],
+   "note": "十字斬影身＋魅魔角＋血翼",
+   "picked_from": "satan_a"
+  },
+  "hero_shakya": {
+   "zh": "釋迦",
+   "art": "../HERO/shakya_idle_v3.png",
+   "job": "아크비숍",
+   "colors": [
+    "#f6f0e2",
+    "#e0902a",
+    "#d4a83a"
+   ],
+   "hair": [
+    "c_hn_hair_jbl"
+   ],
+   "acc": [
+    "연꽃모자"
+   ],
+   "robe": [],
+   "note": "大主教身＋蓮花帽",
+   "picked_from": "shakya_a"
+  },
+  "draconia_v2": {
+   "zh": "時裝管理員A",
+   "job": "쉐도우체이서",
+   "colors": [
+    "#16121a",
+    "#7a2a4a",
+    "#e8b4c8"
+   ],
+   "hair": [
+    "c_ra_hair_cb"
+   ],
+   "acc": [
+    "c_rose_wave_bdp"
+   ],
+   "robe": []
+  },
+  "draconia_v3": {
+   "zh": "時裝管理員B",
+   "job": "abyss_chaser",
+   "colors": [
+    "#15110f",
+    "#8a5a3a",
+    "#d9b27c"
+   ],
+   "hair": [
+    "c_ra_hair_om"
+   ],
+   "acc": [
+    "black_magenta_ribbon"
+   ],
+   "robe": []
+  },
+  "draconia_v4": {
+   "zh": "時裝管理員C",
+   "job": "길로틴크로스",
+   "colors": [
+    "#17120f",
+    "#b08050",
+    "#c9a24a"
+   ],
+   "hair": [
+    "c_hair_bun_wave"
+   ],
+   "acc": [
+    "리본_검정"
+   ],
+   "robe": []
+  },
+  "dracolina_v1": {
+   "zh": "德拉可莉娜",
+   "job": "스토커",
+   "colors": [
+    "#16120f",
+    "#d8b040",
+    "#a8141c"
+   ],
+   "hair": [
+    "c_ra_hair_yl"
+   ],
+   "acc": [
+    "war_princess_ribbon"
+   ],
+   "robe": []
+  },
+  "guifei": {
+   "zh": "楊貴妃",
+   "job": "한복",
+   "colors": [
+    "#c0243a",
+    "#f0a0b8",
+    "#d8b35a"
+   ],
+   "hair": [
+    "c_japanes_hair"
+   ],
+   "acc": [
+    "c_peony_hair_ornament"
+   ],
+   "robe": [
+    "c_blessed_veil"
+   ]
+  },
+  "strawberry": {
+   "zh": "草莓仙",
+   "job": "sky_emperor",
+   "colors": [
+    "#a8141c",
+    "#1c1618",
+    "#c9a24a"
+   ],
+   "hair": [
+    "c_miyabi_long_hair"
+   ],
+   "acc": [
+    "붉은풍차비녀"
+   ],
+   "robe": []
+  },
+  "grape": {
+   "zh": "葡萄仙",
+   "job": "soul_ascetic",
+   "colors": [
+    "#9b7ad0",
+    "#d8c8f0",
+    "#d8b35a"
+   ],
+   "hair": [
+    "c_ra_hair_jbl"
+   ],
+   "acc": [
+    "다이아뎀"
+   ],
+   "robe": [
+    "c_blessed_veil"
+   ]
+  },
+  "blueberry": {
+   "zh": "藍莓仙",
+   "job": "inquisitor",
+   "colors": [
+    "#f2f4f8",
+    "#2f55a8",
+    "#9ab8e0"
+   ],
+   "hair": [
+    "c_hn_hair_jbl"
+   ],
+   "acc": [
+    "c앵화난만의비녀파랑"
+   ],
+   "robe": []
+  },
+  "lg_benzaiten": {
+   "zh": "辯才天（七福神）",
+   "job": "trouvere",
+   "colors": [
+    "#f2f6fb",
+    "#8fd0e8",
+    "#f0a8c8"
+   ],
+   "hair": [
+    "c_ra_hair_lb"
+   ],
+   "acc": [
+    "나비머리핀"
+   ],
+   "robe": [
+    "fairy_of_eden"
+   ]
+  },
+  "lg_bishamonten": {
+   "zh": "毘沙門天",
+   "job": "dragon_knight",
+   "colors": [
+    "#b8231f",
+    "#1c1618",
+    "#d8a83a"
+   ],
+   "hair": [
+    "c_gcm_hair_jbl"
+   ],
+   "acc": [
+    "c_tiger"
+   ],
+   "robe": []
+  },
+  "lg_daikokuten": {
+   "zh": "大黑天",
+   "job": "night_watch",
+   "colors": [
+    "#1a1512",
+    "#c9a24a",
+    "#7a4a22"
+   ],
+   "hair": [
+    "c_ra_hair_om"
+   ],
+   "acc": [
+    "sorcerer_hood"
+   ],
+   "robe": []
+  },
+  "lg_ebisu": {
+   "zh": "惠比壽",
+   "job": "레인져",
+   "colors": [
+    "#f4f4f6",
+    "#c01f2a",
+    "#2a58a8"
+   ],
+   "hair": [
+    "c_hn_hair_bg"
+   ],
+   "acc": [
+    "goldfish_hat"
+   ],
+   "robe": []
+  },
+  "lg_fukurokuju": {
+   "zh": "福祿壽",
+   "job": "세이지",
+   "colors": [
+    "#f4f6f0",
+    "#3f8a5a",
+    "#c9b26a"
+   ],
+   "hair": [
+    "c_ra_hair_wh"
+   ],
+   "acc": [
+    "연꽃모자"
+   ],
+   "robe": [
+    "천사날개"
+   ]
+  },
+  "lg_hotei": {
+   "zh": "布袋",
+   "job": "shiranui",
+   "colors": [
+    "#e8641c",
+    "#f4c070",
+    "#a8141c"
+   ],
+   "hair": [
+    20,
+    0
+   ],
+   "acc": [
+    "c_gold_paeonia"
+   ],
+   "robe": []
+  },
+  "lg_jurojin": {
+   "zh": "壽老人",
+   "job": "cardinal",
+   "colors": [
+    "#7a58b8",
+    "#f0ecf8",
+    "#c9b26a"
+   ],
+   "hair": [
+    "c_ra_hair_lpp"
+   ],
+   "acc": [
+    "사슴뿔"
+   ],
+   "robe": []
+  },
+  "lg_zerofuku": {
+   "zh": "零福",
+   "job": "shadow_cross",
+   "colors": [
+    "#f4f0ea",
+    "#1c1618",
+    "#a8141c"
+   ],
+   "hair": [
+    "c_ra_hair_jbl"
+   ],
+   "acc": [
+    "악마의머리띠"
+   ],
+   "robe": [
+    "c_evil_scythe"
+   ]
+  }
+ }
+}

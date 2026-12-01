@@ -9,6 +9,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { randomUUID } from 'node:crypto';
 import { createCommandResultPush } from '../ops/ro-stack/command-result-push.mjs';
+import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
 
 const dash = new URL('../ops/ro-stack/dashboard/', import.meta.url);
 const read = name => readFileSync(new URL(name, dash), 'utf8');
@@ -69,9 +70,9 @@ function harness() {
     window: { dispatchEvent() {} }, Event: class {},
   };
   c.globalThis = c;
-  runInNewContext(read('state-delta.js'), c);
-  if (existsSync(new URL('command-tracking.js', dash))) runInNewContext(read('command-tracking.js'), c);
-  runInNewContext(read('state-delta-commands.js'), c);
+  loadDashboardCore({files: ['state-delta'], autoRequires: false, context: c});
+  if (existsSync(new URL('command-tracking.js', dash))) loadDashboardCore({files: ['command-tracking'], context: c});
+  loadDashboardCore({files: ['state-delta-commands'], autoRequires: false, context: c});
   runInNewContext(`let lastState = { character: { charId: 7 }, derived: ${JSON.stringify(base())} };
     const pendingItemCommands = new Map(), optimisticItemActions = new Map();
     ${between(app, 'let statHoldDelay =', '\nfunction stopStatHold()')}

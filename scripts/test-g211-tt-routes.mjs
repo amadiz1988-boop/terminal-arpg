@@ -292,7 +292,7 @@ test('盡力而為的提醒 reviewedSinks: a NOT_COMMAND entry whose measured si
   assert.ok(has(failures, 'NOT_COMMAND_QUEUES:ANY /api/n1') && failures.some(line => line.includes('queueThing')), lines(failures));
   assert.ok(has(checkSource(view, { notCommand: [...MINI_NOT, entry({ reviewedSinks: ['carrier', 'queueThing'] })] }), 'NOT_COMMAND_REVIEWED_STALE:ANY /api/n1 lists queueThing'));
   const rules = { packageDue: PACKAGE_DUE, today: '2026-10-20' };
-  assert.ok(has(checkNotCommandRegister([entry({ queues: true, owner: 'W-GATE', until: '2026-11-06', reviewedSinks: ['carrier'] })], rules), 'NOT_COMMAND_DEBT:ANY /api/n1'), 'a debt is not reviewed');
+  assert.ok(has(checkNotCommandRegister([entry({ queues: true, owner: 'W-GATE', until: '2027-01-31', reviewedSinks: ['carrier'] })], rules), 'NOT_COMMAND_DEBT:ANY /api/n1'), 'a debt is not reviewed');
 });
 
 // ---------- fix3: a new delegation to another handler module ----------
@@ -355,7 +355,7 @@ test('W-GATE E1-prefix-get-lookahead: sibling GET cannot hide POST', () => runti
 
 // ---------- the real handlers ----------
 const dashboardSource = readRepo('ops/ro-stack/dashboard.mjs'), gachaSource = readRepo('ops/ro-stack/gacha-transaction.mjs');
-const sources = { dashboard: dashboardSource, chatContract: readRepo('ops/ro-stack/dashboard/public-chat-contract.mjs') };
+const sources = { dashboard: dashboardSource, chatContract: readRepo('ops/ro-stack/dashboard/public-chat-contract.mjs'), auctionService: readRepo('ops/ro-stack/auction-service.mjs') };
 const scanned = () => {
   const dashboard = scanHandler(dashboardSource, 'handleDashboardRequest'), gacha = scanHandler(gachaSource, 'handleGachaRequest');
   return { routes: [...dashboard.routes, ...gacha.routes], unparsed: [...dashboard.unparsed, ...gacha.unparsed], delegations: [...dashboard.delegations, ...gacha.delegations] };
@@ -400,15 +400,15 @@ test('盡力而為的提醒 fix3 (real code): every pinned delegation has a reas
 
 test('NOT_COMMAND register (synthetic): a reason is required; a debt (queues:true) needs an owner pack and a deadline not before it and not past; a non-debt carries neither', () => {
   const rules = { packageDue: PACKAGE_DUE, today: '2026-10-20' };
-  const debt = { key: 'POST /api/x', why: 'a command route nobody gave a row yet', queues: true, owner: 'W-GATE', until: '2026-11-06' };
+  const debt = { key: 'POST /api/x', why: 'a command route nobody gave a row yet', queues: true, owner: 'W-GATE', until: '2027-01-31' };
   assert.deepEqual(checkNotCommandRegister([debt, { key: 'POST /api/y', why: 'display preferences only' }], rules), []);
   const bad = entries => checkNotCommandRegister(entries, rules);
   assert.ok(has(bad([{ ...debt, why: ' ' }]), 'NOT_COMMAND_WHY:POST /api/x'));
   assert.ok(has(bad([debt, debt]), 'NOT_COMMAND_DUP:POST /api/x'));
-  assert.ok(has(bad([{ ...debt, until: '2026-11-05' }]), 'ROW_UNTIL_BEFORE_OWNER:POST /api/x'), 'a deadline before the pack that can pay the debt is a deadlock');
+  assert.ok(has(bad([{ ...debt, until: '2026-11-16' }]), 'ROW_UNTIL_BEFORE_OWNER:POST /api/x'), 'a deadline before the pack that can pay the debt is a deadlock');
   assert.ok(has(bad([{ ...debt, owner: 'NOBODY' }]), 'ROW_OWNER_UNKNOWN:POST /api/x'));
   assert.ok(has(bad([{ ...debt, until: undefined }]), 'NOT_COMMAND_DEBT:POST /api/x'));
-  assert.ok(has(checkNotCommandRegister([debt], { ...rules, today: '2026-11-07' }), 'LEGACY_EXPIRED:queues:/api/x'));
+  assert.ok(has(checkNotCommandRegister([debt], { ...rules, today: '2027-02-01' }), 'LEGACY_EXPIRED:queues:/api/x'));
   assert.ok(has(bad([{ key: 'POST /api/y', why: 'display preferences only', until: '2026-11-06' }]), 'NOT_COMMAND_DEBT:POST /api/y'));
 });
 test('盡力而為的提醒 M1 (real code): the debts in NOT_COMMAND_ROUTES (queues:true) have an owner pack, a deadline not before that pack and are not expired; the rest need only a reason', () => {
@@ -461,16 +461,16 @@ test('M1 actions (synthetic): a generic-route action the route does not accept, 
   const rowsOk = [row('g', 'POST', OWN, { match: { action: 'equip_item' } }), row('u', 'POST', '/api/item-action', { match: { action: 'use' } }), row('e', 'POST', '/api/item-action', { match: { action: 'equip' } })];
   assert.deepEqual(checkActions(rowsOk, { ownershipPath: OWN, ownershipActions: ownership, discriminators: disc }), []);
   const bad = (rows, over = {}) => checkActions(rows, { ownershipPath: OWN, ownershipActions: ownership, discriminators: disc, ...over });
-  assert.ok(has(bad([row('g', 'POST', OWN, { match: { action: 'service_teleport' } }), ...rowsOk.slice(1)]), 'ROW_ACTION_UNKNOWN:g'), 'the review sample E5: svc.transport -> service_teleport');
+  assert.ok(has(bad([row('g', 'POST', OWN, { match: { action: 'service_teleport' } }), ...rowsOk.slice(1)]), 'ROW_ACTION_UNKNOWN:g'), 'the review sample E5: shop.buy -> service_teleport');
   assert.ok(has(bad([rowsOk[0], rowsOk[1], row('e', 'POST', '/api/item-action', { match: { action: 'equp' } })]), 'ROW_ACTION_UNKNOWN:e'));
   assert.ok(has(bad(rowsOk.slice(0, 2)), 'ROW_ACTION_UNCOVERED:POST /api/item-action'), 'the route accepts `equip` and nobody has the row');
   assert.ok(has(bad([...rowsOk, row('x', 'POST', '/api/other', { match: { action: 'a' } }), row('y', 'POST', '/api/other', { match: { action: 'b' } })]), 'ROW_MATCH_UNCHECKED:POST /api/other'));
   assert.deepEqual(bad([...rowsOk, row('solo', 'POST', '/api/solo')]), [], 'a single row without a match is the whole route');
 });
 
-test('M1 actions (real code): the discriminators the handlers accept are read from the code - item-action, automation, social', () => {
+test('M1 actions (real code): the discriminators the handlers accept are read from the code - item-action, automation, social, auction mail/meta', () => {
   const found = Object.fromEntries(Object.keys(DISCRIMINATOR_SOURCES).map(path => [path, [...discriminatorsOf(path, sources)].sort()]));
-  assert.deepEqual(found, { '/api/item-action': ['card', 'equip', 'unequip', 'use'], '/api/automation': ['start', 'stop'], '/api/social': ['chat', 'emotion'] });
+  assert.deepEqual(found, { '/api/item-action': ['card', 'equip', 'unequip', 'use'], '/api/automation': ['start', 'stop'], '/api/social': ['chat', 'emotion'], '/api/auction/mail/meta': ['delete', 'read', 'star'] });
 });
 
 test('M1 actions (real table): ownership rows carry accepted actions; every dispatched value of the multi-row routes has exactly one row', () => {

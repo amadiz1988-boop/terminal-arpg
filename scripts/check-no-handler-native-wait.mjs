@@ -28,6 +28,7 @@ export const POSITION_FORMAT = 'arguments-branch-rank-v1';
 export const REMOVAL_BATCHES = Object.freeze(['P-ASYNC-R', 'P-ASYNC-2', 'P-ASYNC-3', 'P-ASYNC-4', 'P-ASYNC-5', 'P-ASYNC-6',
   'P-STAT', 'P-RETIRE', 'W-HUNT-a']);
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const CONTROL_EXTENSION = '11/28 中控 lean', CONTROL_EXTENSION_LIMIT = '2027-01-31';
 // Taiwan calendar date (the project's clock), from the epoch, so the runner's time zone does not matter.
 export const taiwanToday = (now = Date.now()) => new Date(now + 8 * 3600_000).toISOString().slice(0, 10);
 
@@ -76,10 +77,17 @@ export function check(analysis, allowlist, { base = null, today = taiwanToday() 
   if (base) {
     const migrated = base.positionFormat === POSITION_FORMAT;
     const identity = row => JSON.stringify([row.site, row.removeIn, row.why, row.deadline ?? null, row.exceptionId ?? null, ...(migrated ? [row.at] : [])]);
+    // Control extension (2026-11-28 中控 lean): a dated exception row carrying extendedBy === CONTROL_EXTENSION may move its deadline (never past
+    // CONTROL_EXTENSION_LIMIT) and rewrite its `why`; it then matches the base row by site/batch/I number/position only. Nothing else loosens.
+    const extended = row => row.extendedBy === CONTROL_EXTENSION && DATE.test(row.deadline ?? '') && row.deadline <= CONTROL_EXTENSION_LIMIT;
+    const looseIdentity = row => JSON.stringify([row.site, row.removeIn, row.exceptionId ?? null, ...(migrated ? [row.at] : [])]);
     const baseLeft = counts((base.entries ?? []).map(identity));
+    const baseLoose = counts((base.entries ?? []).filter(row => row.exceptionId !== undefined && DATE.test(row.deadline ?? '')).map(looseIdentity));
     for (const row of rows) {
       const key = identity(row), n = baseLeft.get(key) ?? 0;
-      if (n > 0) baseLeft.set(key, n - 1); else loosened.push(row);
+      if (n > 0) { baseLeft.set(key, n - 1); continue; }
+      const loose = looseIdentity(row), m = baseLoose.get(loose) ?? 0;
+      if (extended(row) && m > 0) baseLoose.set(loose, m - 1); else loosened.push(row);
     }
   }
   return { unexpected, stale, invalid, loosened, expired, missingSeeds };

@@ -8,8 +8,9 @@ import {createServiceMedia} from '../ops/ro-stack/dashboard/service-entry-heimda
 import {serviceEntryMessage} from '../ops/ro-stack/dashboard/service-entry-messages.mjs';
 import {COMMAND_OUTCOME_TEXT} from '../ops/ro-stack/dashboard/command-outcome.mjs';
 import {WORLD_TREE_SERVICES, WORLD_TREE_ENTRY_KINDS} from '../ops/ro-stack/dashboard/world-tree/registry.generated.mjs';
+import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
 // G8L-211 push model: the command row Dashboard returns carries no snapshot/controller; the Native result arrives on StateDelta.commands.
-const stateDelta={setTimeout,clearTimeout};runInNewContext(readFileSync(new URL('../ops/ro-stack/dashboard/state-delta.js',import.meta.url),'utf8'),stateDelta);
+const stateDelta={setTimeout,clearTimeout};loadDashboardCore({files: ['state-delta'], autoRequires: false, context: stateDelta});
 // The teleport lock itself is covered by test-world-tree-teleport-lock.mjs.
 const teleportLock={held:false,claim:()=>({}),owns:()=>true,acquire(){},release(){},addEntries(){}};
 class Element extends EventTarget {

@@ -1,14 +1,27 @@
 const $ = (s) => document.querySelector(s) ?? window.ServiceEntryContext?.query(s);
 const petsEnabled = document.documentElement.dataset.petsEnabled === 'true';
+window.RoAppearanceEnabled = Boolean(document.querySelector('link[rel="preload"][as="fetch"][href*="/ro/client/appearance/root."]'));
+if (window.RoAppearanceEnabled) window.RoAppearanceReady = import('./appearance-paperdoll.mjs').then(async module => {
+  await loadRoAssetResolver();
+  window.RoAppearanceModule = module;
+  window.RoAppearanceLookApi = await window.roAssetResolver.appearanceLookAssets();
+  window.RoAppearancePaperdoll = module.mountAppearancePaperdoll({lookApi: window.RoAppearanceLookApi});
+  renderCharacterShowcase();
+}).catch(error => console.warn('Appearance paperdoll unavailable', error));
 window.getServiceEntryIdentity = () => lastState?.character?.charId;
 window.getServiceEntryAudio = () => ({muted: !audioPrefs.soundEnabled || audioPrefs.muted, volume: audioPrefs.soundVolume / 100 * masterGain()});
 function masterGain() { return Math.max(0, Math.min(1, (audioPrefs.masterVolume ?? 100) / 100)); }
 let configEditorCharacterId = null;
+// Catalog handles are presentation metadata; Native ids, levels and up remain untouched.
+function skillPresentationRows() {
+  const catalog = new Map(Object.values(skillTreeData?.jobs ?? {}).flatMap(job => job.skills ?? []).map(skill => [Number(skill.id), skill.handle]));
+  return (lastState?.derived?.skills ?? []).map(row => ({...row, handle: catalog.get(row.id)}));
+}
 // Hunt Settings V3 replaces the generic config form; same /api/config contract.
 const huntSettingsContext = () => ({
   characterId: Number(lastState?.character?.charId),
   classId: Number(lastState?.derived?.jobId ?? lastState?.character?.classId ?? 0),
-  skills: lastState?.derived?.skills ?? [],
+  skills: skillPresentationRows(),
   inventory: lastState?.inventory ?? [],
 });
 function mountCharacterConfigEditor(characterId) {
@@ -59,10 +72,14 @@ function persistRememberedAccount(username) {
   } catch {}
 }
 function loadDeferredScript(source) { return globalThis.CommandTracking.loadDeferredScript(source); }
-async function loadCharacterSelectionAssets() {
+// The classic resolver script is deferred-loaded (memoized); every consumer waits for it here.
+async function loadRoAssetResolver() {
   await loadDeferredScript('/ro-asset-resolver.js?v=r008-g211-look-l0');
   window.roAssetResolver?.configureLookAssets((await import('./ro-look-assets.mjs')).createLookAssets);
   await window.roAssetResolver?.load();
+}
+async function loadCharacterSelectionAssets() {
+  await loadRoAssetResolver();
   void prefetchMapInfo();
 }
 let gameplayModulesPromise = null;
@@ -70,7 +87,9 @@ function loadGameplayModules() {
   if (!gameplayModulesPromise) {
     gameplayModulesPromise = (async () => {
       await loadCharacterSelectionAssets();
-      void loadSkillTrees().catch(() => null);
+      if (typeof characterShowcase !== 'undefined') {
+        if (characterShowcase.character) await preloadCharacterShowcase();
+      }
       await Promise.all([
         ...(petsEnabled ? [loadDeferredScript('/pet-showcase.js?v=r001-g271'),
           loadDeferredScript('/pet-companion-settings.js?v=r003-size-aware-g271'),
@@ -159,6 +178,7 @@ function localizedItemDisplayName(item) {
   return resolved?.name ?? names[runtimeName] ?? runtimeName;
 }
 const jobNames = {
+    // job-table:begin names
     0: '初心者',
     1: '劍士',
     2: '魔法師',
@@ -166,13 +186,84 @@ const jobNames = {
     4: '服事',
     5: '商人',
     6: '盜賊',
+    7: '騎士',
+    8: '祭司',
+    9: '巫師',
+    10: '鐵匠',
+    11: '獵人',
     12: '刺客',
+    13: '騎士',
     14: '十字軍',
+    15: '武道家',
+    16: '賢者',
+    17: '流氓',
+    18: '鍊金術師',
+    19: '吟遊詩人',
+    20: '舞孃',
     21: '十字軍',
-    4046: '跆拳',
     23: '超級初心者',
     24: '神槍手',
     25: '忍者',
+    4001: '進階初學者',
+    4002: '進階劍士',
+    4003: '進階魔法師',
+    4004: '進階弓箭手',
+    4005: '進階服事',
+    4006: '進階商人',
+    4007: '進階盜賊',
+    4008: '騎士領主',
+    4009: '神官',
+    4010: '超魔導師',
+    4011: '神工匠',
+    4012: '神射手',
+    4013: '十字刺客',
+    4014: '騎士領主',
+    4015: '聖殿十字軍',
+    4016: '武術宗師',
+    4017: '智者',
+    4018: '神行太保',
+    4019: '創造者',
+    4020: '搞笑藝人',
+    4021: '冷豔舞姬',
+    4022: '聖殿十字軍',
+    4046: '跆拳',
+    4047: '拳聖',
+    4049: '悟靈士',
+    4054: '盧恩騎士',
+    4055: '咒術士',
+    4056: '遊俠',
+    4057: '大主教',
+    4058: '機械工匠',
+    4059: '十字斬首者',
+    4060: '盧恩騎士',
+    4061: '咒術士',
+    4062: '遊俠',
+    4063: '大主教',
+    4064: '機械工匠',
+    4065: '十字斬首者',
+    4066: '皇家禁衛隊',
+    4067: '妖術師',
+    4068: '宮廷樂師',
+    4069: '浪姬舞者',
+    4070: '修羅',
+    4071: '基因學者',
+    4072: '魅影追蹤者',
+    4073: '皇家禁衛隊',
+    4074: '妖術師',
+    4075: '宮廷樂師',
+    4076: '浪姬舞者',
+    4077: '修羅',
+    4078: '基因學者',
+    4079: '魅影追蹤者',
+    4080: '盧恩騎士',
+    4081: '盧恩騎士',
+    4082: '皇家禁衛隊',
+    4083: '皇家禁衛隊',
+    4084: '遊俠',
+    4085: '遊俠',
+    4086: '機械工匠',
+    4087: '機械工匠',
+    // job-table:end names
   },
   firstJobs = {
     swordman: {
@@ -231,8 +322,8 @@ const jobNames = {
     musicEnabled: true,
     soundEnabled: true,
     muted: false,
-    musicVolume: 40,
-    soundVolume: 70,
+    musicVolume: 50, // RBL Preferences/Audio.js:21 BGM.volume 0.5
+    soundVolume: 50, // RBL Preferences/Audio.js:26 Sound.volume 0.5
     masterVolume: 100,
     damageFloatsEnabled: true,
     damageFloatSize: 14,
@@ -264,108 +355,17 @@ const officialDamageSources = Object.freeze({
   criticalBackground: `${officialDamageRoot}/critical-bg.png`,
   rays: [`${officialDamageRoot}/lens1.png`, `${officialDamageRoot}/lens2.png`],
 });
-const bgmTrack = (number) => {
-  const id = String(number).padStart(2, '0');
-  return `/ro/client/bgm/${
-    id === '01'
-      ? '01-title'
-      : id === '08'
-        ? '08-prontera'
-        : id === '12'
-          ? '12-streamside'
-          : id
-  }.mp3`;
-};
-// Gravity client data/mp3nametable.txt is the source of truth for map music.
-const musicSources = Object.freeze({
-  title: bgmTrack(1),
-  iz_int: bgmTrack(26),
-  iz_int01: bgmTrack(26),
-  iz_int02: bgmTrack(26),
-  iz_int03: bgmTrack(26),
-  iz_int04: bgmTrack(26),
-  // int_land variants have no entry in the locked client's table. A transition
-  // from iz_int therefore keeps track 26; a direct login starts them silently.
-  int_land: null,
-  int_land01: null,
-  int_land02: null,
-  int_land03: null,
-  int_land04: null,
-  'new_1-3': bgmTrack(30),
-  prontera: bgmTrack(8),
-  prt_in: bgmTrack(8),
-  prt_fild08: bgmTrack(12),
-  izlude: bgmTrack(26),
-  izlude_a: bgmTrack(26),
-  izlude_b: bgmTrack(26),
-  izlude_c: bgmTrack(26),
-  izlude_d: bgmTrack(26),
-  izlude_in: bgmTrack(26),
-  iz_ac01: bgmTrack(26),
-  iz_ac01_a: bgmTrack(26),
-  iz_ac01_b: bgmTrack(26),
-  iz_ac01_c: bgmTrack(26),
-  iz_ac01_d: bgmTrack(26),
-  iz_ac02: bgmTrack(26),
-  iz_ac02_a: bgmTrack(26),
-  iz_ac02_b: bgmTrack(26),
-  iz_ac02_c: bgmTrack(26),
-  iz_ac02_d: bgmTrack(26),
-  prt_church: bgmTrack(10),
-  prt_fild05: bgmTrack(12),
-  mjolnir_09: bgmTrack(31),
-  prt_fild00: bgmTrack(5),
-  mjolnir_07: bgmTrack(31),
-  mjolnir_06: bgmTrack(31),
-  gef_fild00: bgmTrack(25),
-  geffen: bgmTrack(13),
-  geffen_in: bgmTrack(13),
-  moc_fild01: bgmTrack(24),
-  moc_fild11: bgmTrack(37),
-  pay_fild04: bgmTrack(3),
-  moc_fild02: bgmTrack(3),
-  pay_gld: bgmTrack(66),
-  payon: bgmTrack(14),
-  pay_arche: bgmTrack(14),
-  payon_in02: bgmTrack(14),
-  pay_dun00: bgmTrack(20),
-  morocc: bgmTrack(11),
-  moc_para01: bgmTrack(11),
-  moc_fild19: bgmTrack(37),
-  moc_ruins: bgmTrack(52),
-  moc_pryd01: bgmTrack(22),
-  moc_prydb1: bgmTrack(22),
-});
+// Map music is the client's data/mp3nametable.txt, generated into map-bgm.generated.js (scripts/gen-map-bgm-table.mjs).
+// RBL MapRenderer.js:607 BGM.play((mapInfo && mapInfo.mp3) || '01.mp3'); the title screens play 01.mp3 (LoginEngine.js:941).
+// A map without a row, and a track the private asset record has no file for (roMapBgm.missing), play 01.mp3. A null track is
+// BGM.js:96-97: play() returns. Keys end in .rsw and tracks in .mp3 (the generator refuses anything else), so no name of ours
+// (title, g8l_hub) and no prototype key can meet a row.
+function mapMusicSource(context) {
+  const { tracks, files, root } = globalThis.roMapBgm, track = tracks[`${context}.rsw`];
+  return track === null ? null : root + (files[track] ?? files['01.mp3']);
+}
 const officialCombatSoundRoot = '/ro/client/sfx/official';
 const combatSounds = {
-  daggerAttack: `${officialCombatSoundRoot}/_attack_dagger.wav`,
-  daggerHit: `${officialCombatSoundRoot}/_hit_dagger.wav`,
-  swordAttack: `${officialCombatSoundRoot}/_attack_sword.wav`,
-  swordHit: `${officialCombatSoundRoot}/_hit_sword.wav`,
-  maceAttack: `${officialCombatSoundRoot}/_attack_mace.wav`,
-  maceHit: `${officialCombatSoundRoot}/_hit_mace.wav`,
-  rodAttack: `${officialCombatSoundRoot}/_attack_rod.wav`,
-  rodHit: `${officialCombatSoundRoot}/_hit_rod.wav`,
-  bowAttack: `${officialCombatSoundRoot}/_attack_bow.wav`,
-  arrowHit: `${officialCombatSoundRoot}/_hit_arrow.wav`,
-  axeAttack: `${officialCombatSoundRoot}/_attack_axe.wav`,
-  axeHit: `${officialCombatSoundRoot}/_hit_axe.wav`,
-  fistHit1: `${officialCombatSoundRoot}/_hit_fist1.wav`,
-  fistHit2: `${officialCombatSoundRoot}/_hit_fist2.wav`,
-  fistHit3: `${officialCombatSoundRoot}/_hit_fist3.wav`,
-  fistHit4: `${officialCombatSoundRoot}/_hit_fist4.wav`,
-  poringAttack: `${officialCombatSoundRoot}/poring_attack.wav`,
-  poringDamage: `${officialCombatSoundRoot}/poring_damage.wav`,
-  poringDie: `${officialCombatSoundRoot}/poring_die.wav`,
-  lunaticAttack: `${officialCombatSoundRoot}/lunatic_attack.wav`,
-  lunaticDie: `${officialCombatSoundRoot}/lunatic_die.wav`,
-  fabreAttack: `${officialCombatSoundRoot}/fabre_attack.wav`,
-  fabreDamage: `${officialCombatSoundRoot}/fabre_damage.wav`,
-  fabreDie: `${officialCombatSoundRoot}/fabre_die.wav`,
-  monsterInsect: `${officialCombatSoundRoot}/monster_insect.wav`,
-  monsterShell: `${officialCombatSoundRoot}/monster_shell.wav`,
-  pecoEggHeartbeat: `${officialCombatSoundRoot}/peco_egg_heartbeat.wav`,
-  pupaDie: `${officialCombatSoundRoot}/pupa_die.wav`,
   playerDamageMale: `${officialCombatSoundRoot}/damage_male.wav`,
   playerDieMale: `${officialCombatSoundRoot}/die_male.wav`,
   playerDamageNoviceFemale: `${officialCombatSoundRoot}/damage_novice_female.wav`,
@@ -389,16 +389,6 @@ const combatSounds = {
   uiTab: `${officialCombatSoundRoot}/ui_tab.wav`,
   uiOpen: `${officialCombatSoundRoot}/ui_open.wav`,
   uiClose: `${officialCombatSoundRoot}/ui_close.wav`,
-  itemPickup: `${officialCombatSoundRoot}/item_pickup.wav`,
-  itemDrop: `${officialCombatSoundRoot}/item_drop.wav`,
-  equipItem01: `${officialCombatSoundRoot}/equip_item_01.wav`,
-  equipItem02: `${officialCombatSoundRoot}/equip_item_02.wav`,
-  equipItem03: `${officialCombatSoundRoot}/equip_item_03.wav`,
-  equipItem04: `${officialCombatSoundRoot}/equip_item_04.wav`,
-  equipItem05: `${officialCombatSoundRoot}/equip_item_05.wav`,
-  equipItem06: `${officialCombatSoundRoot}/equip_item_06.wav`,
-  equipItem07: `${officialCombatSoundRoot}/equip_item_07.wav`,
-  itemDrinkPotion: `${officialCombatSoundRoot}/item_drink_potion.wav`,
   flyWing: `${officialCombatSoundRoot}/fly_wing.wav`,
   warp: `${officialCombatSoundRoot}/warp.wav`,
   readyPortal: `${officialCombatSoundRoot}/ready_portal.wav`,
@@ -408,58 +398,7 @@ const combatSounds = {
   jobLevelUp: `${officialCombatSoundRoot}/job_level_up.wav`,
   success: `${officialCombatSoundRoot}/success.wav`,
   failure: `${officialCombatSoundRoot}/failure.wav`,
-  getCoin: `${officialCombatSoundRoot}/get_coin.wav`,
 };
-const weaponSoundProfiles = Object.freeze({
-  dagger: { attack: 'daggerAttack', hits: ['daggerHit'] },
-  sword: { attack: 'swordAttack', hits: ['swordHit'] },
-  mace: { attack: 'maceAttack', hits: ['maceHit'] },
-  rod: { attack: 'rodAttack', hits: ['rodHit'] },
-  bow: { attack: 'bowAttack', hits: ['arrowHit'] },
-  axe: { attack: 'axeAttack', hits: ['axeHit'] },
-  fist: {
-    attack: null,
-    hits: ['fistHit1', 'fistHit2', 'fistHit3', 'fistHit4'],
-  },
-});
-const monsterSoundProfiles = Object.freeze({
-  Poring: {
-    attack: [['poringAttack', 0]],
-    damage: [['poringDamage', 100]],
-    death: [['poringDie', 25]],
-  },
-  Lunatic: {
-    attack: [['lunaticAttack', 0]],
-    damage: [],
-    death: [['lunaticDie', 75]],
-  },
-  Fabre: {
-    attack: [['fabreAttack', 0]],
-    damage: [
-      ['monsterInsect', 0],
-      ['fabreDamage', 100],
-    ],
-    death: [['fabreDie', 100]],
-  },
-  Pupa: {
-    attack: [],
-    damage: [
-      ['monsterShell', 100],
-      ['pecoEggHeartbeat', 400],
-    ],
-    death: [['pupaDie', 0]],
-  },
-  Drops: {
-    attack: [['poringAttack', 0]],
-    damage: [['poringDamage', 100]],
-    death: [['poringDie', 25]],
-  },
-  'Little Poring': {
-    attack: [['poringAttack', 0]],
-    damage: [['poringDamage', 100]],
-    death: [],
-  },
-});
 const travelCueKeys = new Set(['readyPortal', 'portal', 'warp', 'flyWing']);
 const combatAudio = Object.fromEntries(Object.keys(combatSounds).map(key => [
   key, Array.from({ length: 4 }, () => {
@@ -587,6 +526,7 @@ let authenticated = false,
   mapInfoRequestId = 0,
   selectedWorldMapId = '',
   selectedWorldMapCategory = 'towns',
+  characterSheetOpen = false,
   skillTreeData = null,
   skillTreeLayouts = null,
   skillUiAssets = null,
@@ -600,6 +540,7 @@ let authenticated = false,
   minimapTerrain = null,
   minimapTerrainKey = '',
   minimapOriginalManager = null,
+  minimapStateVersion = 0,
   minimapTracks = new Map(),
   minimapMotionLastMap = '',
   minimapMotionLastAuthoritativeAt = null,
@@ -628,6 +569,7 @@ let audioPrefs = (() => {
 })();
 let worldMapTravelPresentation = null;
 let serviceMusicActive = false;
+let odinRblStage = null; // G8L-211 plan B: Legacy's screen (odin-rbl-stage.mjs); its music holds the lobby's #bgm while it plays
 let worldMapTravelModulePromise = null;
 let worldMapOpenGeneration = 0;
 // Cooldowns arrive as a server snapshot; the countdown is local and never reads (the next press re-reads).
@@ -741,8 +683,12 @@ function equipmentTooltip(resolved, fallback = {}, slot = null) {
 }
 const show = (el, on = true) => {
   el.classList.toggle('hidden', !on);
-  if (el.id === 'game' && on) void ensureHeimdallMedia().then(media =>
-    media.scheduleLogin(navigator.connection, () => !el.classList.contains('hidden')));
+  if (el.id === 'game' && !on) globalThis.TopBar?.closeSheets();
+  if (el.id === 'game' && on) {
+    syncMinimapCanvas($('#minimap'));
+    void ensureHeimdallMedia().then(media =>
+      media.scheduleLogin(navigator.connection, () => !el.classList.contains('hidden')));
+  }
 };
 async function readClassicAsset(url, options = {}) { return globalThis.CommandTracking.readClassicAsset(url, options); }
 async function loadItemIconManifest() {
@@ -845,7 +791,7 @@ async function loadOfficialDamageAssets() {
     officialDamageAssetsReady = true;
     document.documentElement.classList.add('official-damage-assets');
     document
-      .querySelectorAll('.damage-preview, .damage-preview-reference')
+      .querySelectorAll('.damage-preview-reference')
       .forEach(decorateOfficialDamage);
     if (status) status.textContent = '傷害數字與暴擊特效已啟用';
     requestAnimationFrame(layoutDamageFloatPreview);
@@ -854,7 +800,7 @@ async function loadOfficialDamageAssets() {
   }
 }
 function setupFoldableWindows() {
-  document.querySelectorAll('#game .window:not(.world-map-confirm-card) > .titlebar').forEach((titlebar) => {
+  document.querySelectorAll('#game .window:not(.world-map-confirm-card, .social-window) > .titlebar').forEach((titlebar) => {
     const windowElement = titlebar.parentElement;
     if (!windowElement || titlebar.querySelector('.window-fold-button')) return;
     const title = titlebar.querySelector('span')?.textContent?.trim() || '視窗';
@@ -1587,6 +1533,8 @@ function finiteNumber(value) {
     : Number.isFinite(Number(value));
 }
 function reportInvalidCharacterStatPayload(character, derived, source) {
+  // A pending body ({partial, character:{charId}, pushPending}) carries no stat field yet: not delivered, not invalid.
+  if (![...characterBaseStatKeys, 'statusPoint'].some((key) => (derived?.[key] ?? character?.[key]) !== undefined)) return true;
   const invalid = [
     ...characterBaseStatKeys.filter((key) => {
       const value = derived?.[key] ?? character?.[key];
@@ -1652,7 +1600,6 @@ function mergeProjectedDerived(previous, incoming, source = 'delta') {
     if (pushedValueOmitted(previous, incoming, field, value)) continue;
     merged[field] = value;
     if (typeof observeStatAllocationField === 'function') observeStatAllocationField(field, value);
-    if (typeof observeSkillAllocationField === 'function') observeSkillAllocationField(field);
   }
   merged.domainRevisions = mergeDomainRevisions(
     previousRevisions,
@@ -1759,6 +1706,7 @@ const paperdollAsset = (sex, hair = 1) => {
   return `/ro/client/paperdoll/novice-${sex === 'F' ? 'female' : 'male'}-hair-${style}.png`;
 };
 const showcaseJobKeys = Object.freeze({
+  // job-table:begin keys
   0: 'novice',
   1: 'swordsman',
   2: 'mage',
@@ -1766,11 +1714,84 @@ const showcaseJobKeys = Object.freeze({
   4: 'acolyte',
   5: 'merchant',
   6: 'thief',
-  21: 'taekwon',
-  4046: 'taekwon',
+  7: 'knight',
+  8: 'priest',
+  9: 'wizard',
+  10: 'blacksmith',
+  11: 'hunter',
+  12: 'assassin',
+  13: 'knight',
+  14: 'crusader',
+  15: 'monk',
+  16: 'sage',
+  17: 'rogue',
+  18: 'alchemist',
+  19: 'bard',
+  20: 'dancer',
+  21: 'crusader',
   23: 'supernovice',
   24: 'gunslinger',
   25: 'ninja',
+  4001: 'novice',
+  4002: 'swordsman',
+  4003: 'mage',
+  4004: 'archer',
+  4005: 'acolyte',
+  4006: 'merchant',
+  4007: 'thief',
+  4008: 'lordknight',
+  4009: 'highpriest',
+  4010: 'highwizard',
+  4011: 'whitesmith',
+  4012: 'sniper',
+  4013: 'assassincross',
+  4014: 'lordknight',
+  4015: 'paladin',
+  4016: 'champion',
+  4017: 'professor',
+  4018: 'stalker',
+  4019: 'creator',
+  4020: 'clown',
+  4021: 'gypsy',
+  4022: 'paladin',
+  4046: 'taekwon',
+  4047: 'stargladiator',
+  4049: 'soullinker',
+  4054: 'runeknight',
+  4055: 'warlock',
+  4056: 'ranger',
+  4057: 'archbishop',
+  4058: 'mechanic',
+  4059: 'guillotinecross',
+  4060: 'runeknight',
+  4061: 'warlock',
+  4062: 'ranger',
+  4063: 'archbishop',
+  4064: 'mechanic',
+  4065: 'guillotinecross',
+  4066: 'royalguard',
+  4067: 'sorcerer',
+  4068: 'minstrel',
+  4069: 'wanderer',
+  4070: 'sura',
+  4071: 'genetic',
+  4072: 'shadowchaser',
+  4073: 'royalguard',
+  4074: 'sorcerer',
+  4075: 'minstrel',
+  4076: 'wanderer',
+  4077: 'sura',
+  4078: 'genetic',
+  4079: 'shadowchaser',
+  4080: 'runeknight',
+  4081: 'runeknight',
+  4082: 'royalguard',
+  4083: 'royalguard',
+  4084: 'ranger',
+  4085: 'ranger',
+  4086: 'mechanic',
+  4087: 'mechanic',
+  // job-table:end keys
 });
 const showcaseActionLabels = Object.freeze({
   stand: '站立',
@@ -1807,7 +1828,11 @@ const characterShowcase = {
   preloadGeneration: 0,
   loadedSignature: '',
 };
-const rankingJobIds = Object.freeze([0, 1, 2, 3, 4, 5, 6, 21, 23, 24, 25, 4046]);
+const rankingJobIds = Object.freeze([
+  // job-table:begin ranking
+  0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 15, 16, 17, 18, 19, 20, 23, 24, 25, 4001, 4002, 4003, 4004, 4005, 4006, 4007, 4008, 4009, 4010, 4011, 4012, 4013, 4015, 4016, 4017, 4018, 4019, 4020, 4021, 4046, 4047, 4049, 4054, 4055, 4056, 4057, 4058, 4059, 4060, 4061, 4062, 4063, 4064, 4065, 4066, 4067, 4068, 4069, 4070, 4071, 4072, 4073, 4074, 4075, 4076, 4077, 4078, 4079,
+  // job-table:end ranking
+]);
 const rankingState = {
   classId: null,
   loading: false,
@@ -2151,6 +2176,10 @@ function hasInventoryIdentity(identity) {
 }
 function inventoryMatchesIdentity(entry, identity) {
   if (!entry || !identity) return false;
+  if (identity.itemId !== undefined) return Number(entry.itemId) === identity.itemId
+    && (entry.itemKey || '') === identity.itemKey
+    && (Number.isInteger(entry.binId) ? entry.binId : null) === identity.binId
+    && (Number.isInteger(entry.inventoryIndex) ? entry.inventoryIndex : null) === identity.inventoryIndex;
   if (identity.itemKey) return entry.itemKey === identity.itemKey;
   if (identity.inventoryIndex !== null && Number.isInteger(entry.inventoryIndex))
     return Number(entry.inventoryIndex) === identity.inventoryIndex;
@@ -2198,7 +2227,7 @@ function compatibleCardTargets(cardItem) {
   return inventoryItems.flatMap((item) => {
     if (
       item.category !== 'equipment' ||
-      !item.equippable ||
+      !item.equippable || item.equipped ||
       !hasInventoryIdentity(inventoryIdentityOf(item))
     ) return [];
     const equipment = window.roAssetResolver?.resolveEquipmentAsset(item);
@@ -2212,18 +2241,42 @@ function compatibleCardTargets(cardItem) {
   });
 }
 
+// G8L-211 R3 F1: what the picker showed is frozen when it opens. An authoritative push that changes any of it ends the picker (the
+// player chooses again from what is there now); no request is ever built from a slot the player did not see.
+function cardPickerFingerprint(entry) {
+  return JSON.stringify([Number(entry.itemId), entry.inventoryIndex ?? null, Number(entry.refine ?? 0),
+    (entry.cardIds ?? []).map(Number), entry.inventoryGeneration ?? null]);
+}
+function freezeCardPickerEntry(entry) {
+  return Object.freeze({identity: Object.freeze({...inventoryIdentityOf(entry), itemId: Number(entry.itemId)}), fingerprint: cardPickerFingerprint(entry)});
+}
+function cardPickerCurrent(frozen) {
+  const current = lastState?.inventory ?? [];
+  return frozen.every(({identity, fingerprint}) => {
+    const entry = current.find((candidate) => inventoryMatchesIdentity(candidate, identity));
+    return Boolean(entry) && cardPickerFingerprint(entry) === fingerprint;
+  });
+}
+function endCardPicker() {
+  const dialog = $('#cardMergeDialog');
+  if (dialog?.cardPicker) pushedStateWaiters.delete(dialog.cardPicker.watch);
+  if (dialog) dialog.cardPicker = null;
+}
 function closeCardMergeDialog({ restoreFocus = true, clearSelection = true } = {}) {
   const dialog = $('#cardMergeDialog');
-  if (!dialog || dialog.classList.contains('hidden')) return;
+  if (!dialog) return;
+  const wasVisible = !dialog.classList.contains('hidden');
   dialog.classList.add('hidden');
+  endCardPicker();
   if (clearSelection) {
+    dialog.cardIntent = null;
     selectedCardBinId = null;
     selectedCardItemKey = null;
     selectedCardInventoryIndex = null;
     document.querySelectorAll('.inventory-item.card-selected')
       .forEach((entry) => entry.classList.remove('card-selected'));
   }
-  if (restoreFocus && cardMergeReturnFocus instanceof HTMLElement)
+  if (wasVisible && restoreFocus && cardMergeReturnFocus instanceof HTMLElement)
     cardMergeReturnFocus.focus({ preventScroll: true });
   cardMergeReturnFocus = null;
 }
@@ -2238,6 +2291,7 @@ function openCardMergeDialog(cardNode) {
     setItemActionNotice('遊戲伺服器尚未同步此卡片');
     return;
   }
+  const source = freezeCardPickerEntry(cardItem);
   const resolvedCard = window.roAssetResolver?.resolveItemAsset(cardItem);
   selectedCardBinId = identity.binId;
   selectedCardItemKey = identity.itemKey;
@@ -2247,6 +2301,15 @@ function openCardMergeDialog(cardNode) {
   $('#cardMergeTitle').textContent = `插入 ${resolvedCard?.name ?? cardItem.name}`;
   $('#cardMergeDialog').dataset.cardBinId = String(binId);
   const candidates = compatibleCardTargets(cardItem);
+  const frozen = Object.freeze([source, ...candidates.map(({ item }) => freezeCardPickerEntry(item))]);
+  endCardPicker();
+  const picker = {frozen, watch: () => {
+    if (cardPickerCurrent(frozen)) return;
+    closeCardMergeDialog({restoreFocus: false});
+    setItemActionNotice('道具資料已更新，請重新選擇卡片');
+  }};
+  $('#cardMergeDialog').cardPicker = picker;
+  pushedStateWaiters.add(picker.watch);
   $('#cardMergeList').replaceChildren(
     ...(candidates.length ? candidates.map(({ item, equipment, availableSlots, slots }) => {
       const button = document.createElement('button');
@@ -2260,19 +2323,26 @@ function openCardMergeDialog(cardNode) {
       meta.textContent = `可用插槽 ${availableSlots}／${slots}`;
       copy.append(name, meta);
       button.append(copy);
+      const targetIdentity = Object.freeze({...inventoryIdentityOf(item), itemId: Number(item.itemId)});
+      const targetSeen = Object.freeze({refine: Number(item.refine ?? 0), cardIds: Object.freeze((item.cardIds ?? []).map(Number)),
+        inventoryGeneration: item.inventoryGeneration});
       button.addEventListener('click', () => {
-        closeCardMergeDialog({ restoreFocus: false, clearSelection: false });
-        const targetIdentity = inventoryIdentityOf(item);
+        if ($('#cardMergeDialog').cardPicker !== picker || !cardPickerCurrent(frozen)) {
+          closeCardMergeDialog({restoreFocus: false});
+          setItemActionNotice('道具資料已更新，請重新選擇卡片');
+          return;
+        }
         const target = [...document.querySelectorAll('.inventory-item[data-category="equipment"]')]
-          .find((node) => inventoryMatchesIdentity(nodeInventoryIdentity(node), targetIdentity));
+          .find((node) => inventoryMatchesIdentity(nodeInventoryIdentity(node), inventoryIdentityOf(item)));
         if (!target) {
-          selectedCardBinId = null;
-          selectedCardItemKey = null;
-          selectedCardInventoryIndex = null;
+          closeCardMergeDialog({restoreFocus: false});
           setItemActionNotice('裝備資料已更新，請重新選擇卡片');
           return;
         }
+        $('#cardMergeDialog').cardIntent = Object.freeze({source: source.identity, target: targetIdentity, targetSeen, frozen});
+        closeCardMergeDialog({ restoreFocus: false, clearSelection: false });
         target.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true }));
+        if (!pendingItemCommands.has(inventoryIdentityKey(source.identity))) closeCardMergeDialog({restoreFocus: false});
       });
       return button;
     }) : [Object.assign(document.createElement('p'), {
@@ -2338,6 +2408,8 @@ function preloadShowcaseSource(source) {
 }
 
 async function preloadCharacterShowcase() {
+  if (window.RoAppearanceEnabled) return;
+  if (!characterShowcase.manifest) await loadCharacterShowcase({ preload: false });
   const c = characterShowcase.character;
   if (!characterShowcase.manifest || !c) return;
   const signature = `${c.classId}|${c.sex}|${c.hair}|${JSON.stringify(c.look)}|${characterShowcase.equipment.map((item) => `${item.slot}:${item.itemId}`).join(',')}`;
@@ -2397,6 +2469,21 @@ function layerAnchorOffset(
     : { x: 0, y: 0 };
 }
 
+// The same answer written into the caller's own object: the eye's per-frame layers take this one (nothing built per layer).
+function layerAnchorOffsetInto(out, asset, reference, direction, layerFrame, referenceFrame = layerFrame) {
+  const ownFrames = asset?.anchors?.[direction];
+  const referenceFrames = reference?.anchors?.[direction];
+  const own = ownFrames?.length
+    ? ownFrames[layerFrame % ownFrames.length]
+    : null;
+  const target = referenceFrames?.length
+    ? referenceFrames[referenceFrame % referenceFrames.length]
+    : null;
+  if (own && target) { out.x = target.offsetX - own.offsetX; out.y = target.offsetY - own.offsetY; }
+  else { out.x = 0; out.y = 0; }
+  return out;
+}
+
 function paintShowcaseLayer(element, asset, pose, source = asset?.src) {
   if (!element) return false;
   if (!asset || !source) {
@@ -2450,6 +2537,10 @@ function showcasePose(now = performance.now()) {
 }
 
 function renderCharacterShowcase(now = performance.now()) {
+  if (globalThis.RoAppearanceEnabled) { // globalThis: this function is sliced into window-less VM contexts by W-LOOK tests
+    void globalThis.RoAppearancePaperdoll?.update({look: characterShowcase.character?.look, action: characterShowcase.action, dir: characterShowcase.direction, showEquipment: $('#paperdollEquipmentVisible')?.checked !== false});
+    return;
+  }
   const stage = $('#paperdollStage');
   const manifest = characterShowcase.manifest;
   const c = characterShowcase.character;
@@ -2628,37 +2719,24 @@ function setAuthLoading(visible, message = '登入中，請稍候……') {
 async function prepareCharacterSelectionCore(character, isCurrent = captureClassicAccountScope().isCurrent) {
   characterShowcase.character = character;
   characterShowcase.equipment = character.equipment ?? [];
-  let paperdollReady = false;
-  try {
-    await loadCharacterSelectionAssets();
+  if (window.RoAppearanceEnabled) {
+    await window.RoAppearanceReady;
     if (!isCurrent()) return;
-    await loadCharacterShowcase({ preload: false });
-    if (!isCurrent()) return;
-    paperdollReady = await preloadCharacterSelectionFrame(character);
-  } catch {
-    paperdollReady = false;
+    window.RoSelectionPaperdoll ??= window.RoAppearanceModule?.mountAppearancePaperdoll({
+      lookApi: window.RoAppearanceLookApi,
+      stageSelector: '#selectPaperdoll',
+      canvasSelector: '#selectAppearance', unavailableMessage: '紙娃娃素材尚未就緒', fine: true, shadow: true,
+    });
+    await window.RoSelectionPaperdoll?.update({look: character.look, action: 'stand', dir: Number($('#selectPaperdoll').dataset.direction ?? 0)});
+    if (window.RoSelectionPaperdoll?.active) return window.RoSelectionPaperdoll.status === 'ready';
   }
   if (!isCurrent()) return;
-  if (!paperdollReady) await preloadShowcaseSource(bodyAsset(character));
-  if (!isCurrent()) return;
   const selectPaperdoll = $('#selectPaperdoll');
-  selectPaperdoll.style.backgroundImage = paperdollReady
-    ? ''
-    : `url("${bodyAsset(character)}")`;
-  selectPaperdoll.style.backgroundPosition = 'center bottom';
-  selectPaperdoll.style.backgroundRepeat = 'no-repeat';
-  paintRankingCharacter(
-    selectPaperdoll,
-    {
-      classId: character.classId,
-      appearance: character,
-      // Equipment hydration may have finished first; never repaint stale gear.
-      equipment: characterShowcase.equipment ?? [],
-    },
-    'stand',
-    0,
-  );
-  return true;
+  selectPaperdoll.replaceChildren();
+  selectPaperdoll.style.backgroundImage = '';
+  selectPaperdoll.textContent = '紙娃娃素材尚未就緒';
+  selectPaperdoll.setAttribute('aria-label', '角色紙娃娃素材尚未就緒');
+  return false;
 }
 
 function renderCharacterSelectionSummary(character) {
@@ -2768,7 +2846,9 @@ function setupCharacterShowcase() {
       'ro-showcase-equipment-visible',
       equipmentVisible.checked ? '1' : '0',
     );
+    if (window.RoAppearanceEnabled) renderCharacterShowcase();
   });
+  if (window.RoAppearanceEnabled) return; // RAP controller owns the visible-only RAF.
   const cycle = ['stand', 'sit', 'stand', 'walk', 'attack'];
   let cycleIndex = 0;
   const animate = (now) => {
@@ -2826,8 +2906,49 @@ function paintRankingLayer(
   return true;
 }
 
+// Ranking cards draw Native look through the same A0 paperdoll as character select; the showcase layers below are
+// only the fallback when A0 has no body for the job (e.g. 轉生/三轉 not yet packed) or A0 is not deployed.
+function useRankingLegacyLayers(card) {
+  card.rankingPaperdoll?.destroy();
+  card.rankingPaperdoll = null;
+  card.dataset.rankingMode = 'legacy';
+  card.querySelector('.ranking-appearance-canvas')?.setAttribute('hidden', '');
+  card.querySelectorAll('.ranking-character-layer').forEach((layer) => { layer.style.display = ''; });
+}
+
+function attachRankingPaperdoll(card, entry) {
+  if (!window.RoAppearanceEnabled || !entry.appearance?.look) return;
+  card.dataset.rankingMode = 'appearance';
+  window.RoAppearanceReady.then(() => {
+    if (!card.isConnected) return;
+    const paperdoll = window.RoAppearanceModule?.mountAppearancePaperdoll({
+      lookApi: window.RoAppearanceLookApi,
+      stage: card.querySelector('.ranking-character-viewport'),
+      canvasSelector: '.ranking-appearance-canvas',
+      shadow: true,
+    });
+    if (!paperdoll) return useRankingLegacyLayers(card), paintRankingCharacter(card, entry, 'stand', performance.now());
+    card.rankingPaperdoll = paperdoll;
+    paintRankingCharacter(card, entry, card.dataset.action || 'stand', performance.now());
+  }, () => {});
+}
+
 function paintRankingCharacter(card, entry, action, now) {
   const direction = Number(card.dataset.direction ?? 0);
+  if (card.dataset.rankingMode === 'appearance') {
+    const paperdoll = card.rankingPaperdoll;
+    // status flips to unavailable while assets stream in (also on later visibility/resize reloads of an already
+    // drawn card); only the status after the first update() has loaded everything decides the body fallback.
+    const firstLoad = Boolean(paperdoll) && !card.rankingLoadChecked;
+    if (paperdoll) card.rankingLoadChecked = true;
+    paperdoll?.update({ look: entry.appearance.look, action, dir: direction }).then(() => {
+      if (!firstLoad || paperdoll.status !== 'unavailable' || card.rankingPaperdoll !== paperdoll) return;
+      useRankingLegacyLayers(card);
+      paintRankingCharacter(card, entry, card.dataset.action || 'stand', performance.now());
+    });
+    card.dataset.action = action;
+    return;
+  }
   const layers = rankingLayerAsset(entry, action);
   const frame = ['stand', 'sit'].includes(action)
     ? 0
@@ -3061,6 +3182,7 @@ function rankingCard(entry) {
   levels.textContent = `${jobNames[entry.classId] ?? `職業 ${entry.classId}`}　Base ${entry.baseLevel} / Job ${entry.jobLevel}`;
   card.append(medal, viewport, name, levels);
   setupRankingCardRotation(viewport, card, entry);
+  attachRankingPaperdoll(card, entry);
   paintRankingCharacter(card, entry, 'stand', 0);
   return card;
 }
@@ -3068,6 +3190,7 @@ function rankingCard(entry) {
 function renderRanking() {
   const podium = $('#rankingPodium');
   const rows = $('#rankingRows');
+  [...podium.children].forEach((card) => card.rankingPaperdoll?.destroy());
   podium.replaceChildren(...rankingState.entries.slice(0, 10).map(rankingCard));
   rows.replaceChildren();
   for (const entry of rankingState.entries.slice(10)) {
@@ -3239,8 +3362,8 @@ function syncAudioControls() {
   }
   requestAnimationFrame(layoutDamageFloatPreview);
   const bgm = $('#bgm');
-  // Preserve the displayed percentage while halving physical BGM output.
-  bgm.volume = Math.max(0, Math.min(0.5, audioPrefs.musicVolume / 200 * masterGain()));
+  // RBL BGM.js:142,180 sets audio.volume to the preference as it is (Preferences/Audio.js:21: 0.5); only our master slider scales it.
+  bgm.volume = Math.max(0, Math.min(1, audioPrefs.musicVolume / 100 * masterGain()));
   bgm.muted = !(audioPrefs.musicEnabled && !audioPrefs.muted) || serviceMusicActive;
   for (const session of travelCueSessions.values()) session.updateVolume?.();
   const audioToggle = $('#quickAudio');
@@ -3267,121 +3390,67 @@ function syncAudioControls() {
   }
 }
 
-function damageFloatMotion(container, node, lane = 0, sequence = 0) {
-  const width = container.clientWidth || 390,
-    height = container.clientHeight || 320,
-    requestedX = (width * audioPrefs.damageFloatPositionX) / 100,
-    requestedY = (height * audioPrefs.damageFloatPositionY) / 100,
-    nodeWidth = Math.max(1, node.offsetWidth) * 1.08,
-    nodeHeight = Math.max(1, node.offsetHeight) * 1.08,
-    halfWidth = nodeWidth / 2,
-    minimumX = halfWidth + 5,
-    maximumX = width - halfWidth - 5,
-    originX =
-      minimumX <= maximumX
-        ? Math.min(maximumX, Math.max(minimumX, requestedX))
-        : width / 2,
-    maximumY = Math.max(5, height - nodeHeight - 5),
-    originY = Math.min(maximumY, Math.max(5, requestedY - lane * 9)),
-    preferredDirection =
-      audioPrefs.damageFloatPositionX < 50
-        ? 1
-        : audioPrefs.damageFloatPositionX > 50
-          ? -1
-          : sequence % 2 === 0
-            ? 1
-            : -1,
-    availableRight = Math.max(0, width - 5 - (originX + halfWidth)),
-    availableLeft = Math.max(0, originX - halfWidth - 5),
-    direction =
-      preferredDirection > 0 &&
-      availableRight < 18 &&
-      availableLeft > availableRight
-        ? -1
-        : preferredDirection < 0 &&
-            availableLeft < 18 &&
-            availableRight > availableLeft
-          ? 1
-          : preferredDirection,
-    desiredDistance =
-      Math.min(112, Math.max(62, width * 0.22)) *
-      (audioPrefs.damageFloatArc / 100),
-    horizontalRoom = direction > 0 ? availableRight : availableLeft,
-    distance = Math.min(desiredDistance, horizontalRoom) * direction,
-    desiredLift = (50 + lane * 9) * (audioPrefs.damageFloatArc / 100),
-    lift = Math.min(desiredLift, Math.max(0, originY - 5)),
-    desiredEndLift = (10 + lane * 9) * (audioPrefs.damageFloatArc / 100),
-    endLift = Math.min(desiredEndLift, Math.max(0, originY - 5));
-  return {
-    originX,
-    originY,
-    midX: Math.round(distance * 0.62),
-    midY: -Math.round(lift),
-    endX: Math.round(distance),
-    endY: -Math.round(endLift),
-  };
-}
-
-function applyDamageFloatMotion(node, container, lane = 0, sequence = 0) {
-  const motion = damageFloatMotion(container, node, lane, sequence);
-  node.style.left = `${motion.originX}px`;
-  node.style.top = `${motion.originY}px`;
-  node.style.setProperty('--damage-mid-x', `${motion.midX}px`);
-  node.style.setProperty('--damage-mid-y', `${motion.midY}px`);
-  node.style.setProperty('--damage-end-x', `${motion.endX}px`);
-  node.style.setProperty('--damage-end-y', `${motion.endY}px`);
-  return motion;
-}
-
 function layoutDamageFloatPreview() {
   const preview = $('#damageFloatPreview');
   if (!preview) return;
-  const samples = [...preview.querySelectorAll('.damage-preview')];
-  let guideMotion;
-  samples.forEach((sample, index) => {
-    sample.classList.remove('preview-running');
-    const motion = applyDamageFloatMotion(sample, preview, index, index);
-    if (!guideMotion) guideMotion = motion;
-  });
-  if (guideMotion) {
-    const positions = {
-      start: [guideMotion.originX, guideMotion.originY],
-      apex: [
-        guideMotion.originX + guideMotion.midX,
-        guideMotion.originY + guideMotion.midY,
-      ],
-      end: [
-        guideMotion.originX + guideMotion.endX,
-        guideMotion.originY + guideMotion.endY,
-      ],
-    };
-    for (const [name, position] of Object.entries(positions)) {
-      const marker = preview.querySelector(`[data-preview-marker="${name}"]`);
-      marker.style.left = `${position[0]}px`;
-      marker.style.top = `${position[1]}px`;
-    }
-    const path = $('#damagePreviewPathLine'),
-      pathCanvas = path.closest('svg');
-    pathCanvas.setAttribute(
-      'viewBox',
-      `0 0 ${preview.clientWidth} ${preview.clientHeight}`,
-    );
-    path.setAttribute(
-      'points',
-      `${positions.start.join(',')} ${positions.apex.join(',')} ${positions.end.join(',')}`,
-    );
-    const reference = preview.querySelector('.damage-preview-reference');
-    reference.style.left = `${guideMotion.originX}px`;
-    reference.style.top = `${guideMotion.originY}px`;
-    const handle = $('#damagePreviewResizeHandle'),
-      previewRect = preview.getBoundingClientRect(),
-      referenceRect = reference.getBoundingClientRect();
-    handle.style.left = `${Math.min(preview.clientWidth - 16, referenceRect.right - previewRect.left + 9)}px`;
-    handle.style.top = `${Math.min(preview.clientHeight - 16, referenceRect.bottom - previewRect.top + 9)}px`;
+  // The numeric view module loads after the page; a settings tab opened before it re-lays out once it arrives.
+  if (!combatCueSinks?.preview) return void combatCuesStarted?.then(() => combatCueSinks?.preview && layoutDamageFloatPreview());
+  const { motion, pose, mount, frames } = combatCueSinks.preview,
+    width = preview.clientWidth,
+    height = preview.clientHeight,
+    guide = (time) => {
+      const { left, top } = pose(motion({ type: 'damage' }, time), { width, height, prefs: audioPrefs });
+      return [left, top];
+    },
+    positions = { start: guide(0), apex: guide(500), end: guide(1500) };
+  for (const [name, position] of Object.entries(positions)) {
+    const marker = preview.querySelector(`[data-preview-marker="${name}"]`);
+    marker.style.left = `${position[0]}px`;
+    marker.style.top = `${position[1]}px`;
   }
-  void preview.offsetWidth;
-  samples.forEach((sample) => sample.classList.add('preview-running'));
+  const path = $('#damagePreviewPathLine'),
+    pathCanvas = path.closest('svg');
+  pathCanvas.setAttribute('viewBox', `0 0 ${width} ${height}`);
+  path.setAttribute(
+    'points',
+    `${positions.start.join(',')} ${positions.apex.join(',')} ${positions.end.join(',')}`,
+  );
+  const reference = preview.querySelector('.damage-preview-reference');
+  // Grey reference = a 13 px digit at its starting RBL size 4 (Damage.js:588), relative to the 500% default, centered like the number.
+  reference.style.fontSize = `${(13 * 4 * audioPrefs.damageFloatScale) / 500}px`;
+  reference.style.transform = 'translate(-50%, -50%)';
+  reference.style.left = `${positions.start[0]}px`;
+  reference.style.top = `${positions.start[1]}px`;
+  const handle = $('#damagePreviewResizeHandle'),
+    previewRect = preview.getBoundingClientRect(),
+    referenceRect = reference.getBoundingClientRect();
+  handle.style.left = `${Math.min(width - 16, referenceRect.right - previewRect.left + 9)}px`;
+  handle.style.top = `${Math.min(height - 16, referenceRect.bottom - previewRect.top + 9)}px`;
+  // One number at a time, each drawn by the live view's own glyphs and pose.
+  const samples = [...preview.querySelectorAll('.damage-preview')].map((node) => {
+    const type = node.classList.contains('critical') ? 'critical' : node.classList.contains('total') ? 'combo' : 'damage';
+    return { node, effect: { type, final: true, text: node.dataset.damageText ?? (node.dataset.damageText = node.textContent.trim()) } };
+  });
+  const cycle = samples.reduce((sum, { effect }) => sum + motion(effect, 0).duration, 0);
+  let start = 0;
+  for (const { node, effect } of samples) {
+    node.classList.add('has-official-digits'); // retires the sample's CSS-drawn critical star
+    if (!damagePreviewBackgrounds.has(node))
+      damagePreviewBackgrounds.set(node, mount(document, node, effect, () => requestAnimationFrame(layoutDamageFloatPreview)));
+    const background = damagePreviewBackgrounds.get(node),
+      { numbers, backdrop } = frames(node, effect, { width, height, prefs: audioPrefs, start, cycle, background });
+    for (const animation of [node, background?.image].flatMap((target) => target?.getAnimations() ?? [])) animation.cancel();
+    node.style.animation = 'none';
+    node.style.left = `${width * audioPrefs.damageFloatPositionX / 100}px`;
+    node.style.top = `${height * audioPrefs.damageFloatPositionY / 100}px`;
+    node.animate(numbers, { duration: cycle, iterations: Infinity });
+    background?.image.animate(backdrop, { duration: cycle, iterations: Infinity });
+    start += motion(effect, 0).duration;
+  }
 }
+const damagePreviewBackgrounds = new Map();
+// The settings tab starts hidden with no layout to measure: it is laid out again the moment it gets a size.
+new ResizeObserver(() => layoutDamageFloatPreview()).observe($('#damageFloatPreview'));
 let damagePreviewGesture = null;
 function clampDamagePreviewValue(value, minimum, maximum) {
   return Math.min(maximum, Math.max(minimum, value));
@@ -3495,13 +3564,33 @@ function mediaCombatAudio(key, asset, index) {
   if (audio.src !== asset.url) audio.src = asset.url;
   return audio;
 }
+// G8L-211 開眼換原版 BGM. iOS Safari lets code play an <audio> only after that very element has played inside a gesture, and Legacy's BGM element
+// (Audio/BGM.js:24) is made by a module the open click has not loaded yet. So the element is made here, in the click (or the first gesture after a stored
+// open), played once on a silent clip, and handed to the stage (music.audio); the stage never touches it before it has taken it.
+let odinMusicAudio = null, odinMusicSilence = null, odinMusicPrimed = false, odinMusicTaken = false;
+function primeOdinMusic() {
+  if (odinMusicPrimed || odinMusicTaken) return;
+  const audio = odinMusicAudio ??= new Audio();
+  if (!odinMusicSilence) {
+    const wav = new Uint8Array(44 + 800).fill(0x80), view = new DataView(wav.buffer); // 800 samples of 8 kHz mono 8-bit silence
+    const tag = (at, text) => { for (let i = 0; i < text.length; i++) wav[at + i] = text.charCodeAt(i); };
+    tag(0, 'RIFF'); view.setUint32(4, 36 + 800, true); tag(8, 'WAVEfmt '); view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true);
+    view.setUint32(24, 8000, true); view.setUint32(28, 8000, true); view.setUint16(32, 1, true); view.setUint16(34, 8, true); tag(36, 'data'); view.setUint32(40, 800, true);
+    odinMusicSilence = URL.createObjectURL(new Blob([wav], { type: 'audio/wav' })); // CSP media-src allows blob:, not data:
+  }
+  audio.src = odinMusicSilence;
+  audio.play().then(() => { odinMusicPrimed = true; if (audio.src === odinMusicSilence) audio.pause(); }, () => {}); // refused: the next gesture asks again
+}
 function unlockAudio(fromUserGesture = false) {
   if (!worldMapTravelPresentation?.isTransitionActive() &&
-      audioPrefs.musicEnabled && audioPrefs.musicVolume > 0)
+      audioPrefs.musicEnabled && audioPrefs.musicVolume > 0 &&
+      !odinRblStage?.lobbyHeld())
     $('#bgm')
       .play()
       .catch(() => {});
   if (!fromUserGesture) return;
+  primeOdinMusic();
+  odinRblStage?.resumeMusic();
   const AudioContextClass = window.AudioContext || window.webkitAudioContext;
   if (AudioContextClass) {
     combatAudioContext ||= new AudioContextClass();
@@ -3509,47 +3598,16 @@ function unlockAudio(fromUserGesture = false) {
       void combatAudioContext.resume().catch(() => {});
   }
 }
-const userMapMusic = Object.freeze({
-  oneStepCloser: '/ro/client/bgm/g108-one-step-closer.mp3',
-  themeOfProntera: '/ro/client/bgm/g108-theme-of-prontera22.mp3',
-  letItOut: '/ro/client/bgm/g121-let-it-out.mp3',
-  hioriyitai: '/ro/client/bgm/g121-hioriyitai.mp3',
-  homura: '/ro/client/bgm/g121-homura.mp3',
-  aiWoKometeHanatabaWo: '/ro/client/bgm/g121-ai-wo-komete-hanataba-wo.mp3',
-  beautiful: '/ro/client/bgm/g121-beautiful.mp3',
-});
-const mapMusicPlaylists = Object.freeze({
-  prt_fild08: [userMapMusic.oneStepCloser, musicSources.prt_fild08],
-  g8l_hub: [userMapMusic.letItOut, userMapMusic.hioriyitai, userMapMusic.homura, userMapMusic.aiWoKometeHanatabaWo, userMapMusic.beautiful],
-});
-let musicPlaylistContext = null, musicPlaylistIndex = 0;
+// G8L-211: BGM follows the pushed map only (not the availability snapshot cached when the world map was opened).
+function musicMapContext() {
+  return lastState?.derived?.map;
+}
 function setMusicContext(context) {
   if (worldMapTravelPresentation?.isTransitionActive()) return;
-  const bgm = $('#bgm');
-  const characterId = lastState?.character?.charId ?? gameEntryBootstrap?.character?.charId ?? null;
-  const identity = context === 'title' ? 'title' : `${characterId}:${context}`;
-  const changed = identity !== musicPlaylistContext;
-  if (changed) { musicPlaylistContext = identity; musicPlaylistIndex = 0; }
-  const playlist = mapMusicPlaylists[context] ?? [musicSources[context]];
-  const source = playlist[musicPlaylistIndex];
-  bgm.loop = playlist.length === 1;
-  bgm.onended = playlist.length > 1 ? () => {
-    if (musicPlaylistContext !== identity) return;
-    musicPlaylistIndex = (musicPlaylistIndex + 1) % playlist.length;
-    setMusicContext(context);
-  } : null;
-  if (!source) {
-    // The original table has maps without an explicit track. Preserve a real
-    // map track across a transition, while preventing the login theme from
-    // leaking into a directly loaded gameplay map.
-    if (currentMusic !== musicSources.title) return;
-    currentMusic = null;
-    bgm.pause();
-    bgm.removeAttribute('src');
-    bgm.load();
-    return;
-  }
-  if (source === currentMusic && !changed) {
+  if (typeof context !== 'string' || !context) return; // no map is known yet
+  const bgm = $('#bgm'), source = mapMusicSource(context);
+  if (source === null) return;
+  if (source === currentMusic) { // BGM.js:99: the same file keeps playing; it loops by the element's own attribute (BGM.js:47)
     if (bgm.paused) unlockAudio();
     return;
   }
@@ -3974,7 +4032,7 @@ function passiveProcName(line) {
   const hits = Number(line.match(/(?:\(Dmg: |造成 )[^)]+\*(\d+)(?:\)| 傷害)/)?.[1] ?? 0);
   if (!hits) return '';
   const learned = new Set(
-    (lastState?.derived?.skills ?? [])
+    skillPresentationRows()
       .filter((skill) => Number(skill.level) > 0)
       .map((skill) => skill.handle),
   );
@@ -4026,6 +4084,11 @@ const combatLogReady = import('/combat-log-push.mjs?v=g285-v1').then(({ createCo
     monsterName: id => monsterDisplayName('', id),
     itemName: id => localizedItemDisplayName({ itemId: id }),
   }),
+  // G8L-211 W4: the page's one combat-timeline; LOG rows land on its logRow cues, sound and numbers on the others.
+  timing: { profile: (entity, facts) => combatActorProfile(entity, facts),
+    // G8L-211 18/21: while Legacy's screen is the eye's scene its EntityRender/EntitySound play the ACT frame sounds; the timeline builds none then.
+    legacySound: () => odinDamageView?.legacyActive?.() === true,
+    clock: { now: () => performance.now(), requestFrame: callback => requestAnimationFrame(callback) } },
 }));
 function shouldRenderPlayerLog(line) {
   const text = String(line ?? '');
@@ -4072,14 +4135,6 @@ function damageEvent(line) {
     miss: false,
   };
 }
-const resolveWeaponSfx = globalThis.GhostIslandAttackSfx.createWeaponSfxResolver(
-  (item) => window.roAssetResolver?.resolveEquipmentAsset(item),
-);
-function currentWeaponSoundProfile() {
-  return weaponSoundProfiles[
-    resolveWeaponSfx(lastState?.equipment, lastState?.character?.classId)
-  ];
-}
 function playerCombatVoice(event) {
   if (lastState?.character?.sex !== 'F')
     return event === 'death' ? 'playerDieMale' : 'playerDamageMale';
@@ -4096,37 +4151,10 @@ function playerCombatVoice(event) {
     prefix = event === 'death' ? 'playerDie' : 'playerDamage';
   return `${prefix}${job}Female`;
 }
-function playMonsterSoundSequence(
-  monsterName,
-  event,
-  baseDelay = 0,
-  combatEventId = '',
-  hitIndex = 0,
-) {
-  const sequence = monsterSoundProfiles[monsterName]?.[event] ?? [];
-  for (const [key, offset] of sequence)
-    playCombatSound(key, baseDelay + offset, combatEventId, hitIndex, 0.88);
-}
 function playInterfaceEventSound(line) {
   if (/^(?:蒼蠅翅膀傳送完成|Fly Wing relocated)$/.test(line)) {
     if (worldMapTravelPresentation?.isTransitionActive()) return;
     playCombatSound('flyWing', 0, '', 0, 0.72);
-    return;
-  }
-  if (/Item .+ picked up|picked up .+|取得道具|獲得物品/i.test(line)) {
-    playCombatSound('itemPickup', 0, '', 0, 0.55);
-    return;
-  }
-  if (/drop|丟棄|丟下/i.test(line)) {
-    playCombatSound('itemDrop', 0, '', 0, 0.5);
-    return;
-  }
-  if (/Zeny|zeny|金幣/i.test(line)) {
-    playCombatSound('getCoin', 0, '', 0, 0.5);
-    return;
-  }
-  if (/You use .*(?:Potion|potion)|使用.*(?:藥水|紅水|藍水)/i.test(line)) {
-    playCombatSound('itemDrinkPotion', 0, '', 0, 0.58);
     return;
   }
   if (/Job (?:Level|Lv).*?(?:up|提升)|職業等級/i.test(line)) {
@@ -4140,18 +4168,11 @@ function playInterfaceEventSound(line) {
   if (/heal|healed|恢復|治癒/i.test(line))
     playCombatSound('heal', 0, '', 0, 0.52);
 }
-function equipSoundKey(item) {
-  const itemId = Number(item?.itemId ?? item?.binId ?? 0);
-  return `equipItem${String((Math.abs(itemId) % 7) + 1).padStart(2, '0')}`;
-}
 function monsterNameFromLine(line, suffix) {
   const native = line.match(/^擊倒 (.+?)(?:\s+\(\d+\))?$/);
   if (native) return native[1];
   const match = line.match(new RegExp(`Monster (.+?)${suffix}`));
   return match?.[1]?.replace(/\s+\(\d+\)$/, '') ?? '';
-}
-function combatHitInterval(line) {
-  return passiveProcName(line) === '二刀連擊' ? 347 : 75;
 }
 function createDamageFloat(
   text,
@@ -4161,25 +4182,12 @@ function createDamageFloat(
   combatEventId = '',
   hitIndex = 0,
 ) {
-  const layer = $('#damageFloatLayer');
-  if (!layer || !audioPrefs.damageFloatsEnabled) return;
-  while (layer.childElementCount >= 18) layer.firstElementChild.remove();
-  const node = document.createElement('span');
-  node.className = `damage-float ${kind}`;
-  node.textContent = text;
-  node.dataset.damageText = text;
-  node.dataset.damageKind = kind;
-  node.dataset.combatEventId = combatEventId;
-  node.dataset.hitIndex = String(hitIndex);
-  const sequence = damageFloatSequence++;
-  node.style.setProperty('--damage-delay', `${delay}ms`);
-  node.style.visibility = 'hidden';
-  layer.append(node);
-  decorateOfficialDamage(node);
-  const motion = applyDamageFloatMotion(node, layer, lane, sequence);
-  if (kind === 'critical') createOfficialHitRays(layer, motion, delay);
-  node.style.visibility = '';
-  setTimeout(() => node.remove(), 1450 + delay);
+  // Legacy log rows carry no world entity. Reuse the numeric view without inventing an eye position.
+  damageFloatSequence++;
+  combatCueSinks?.damage.onCue({ kind: kind === 'total' ? 'combo' : 'hit',
+    damage: text === 'MISS' ? 0 : Number(text), entity: combatEventId, final: kind === 'total',
+    t: performance.now() + delay, eventId: combatEventId, segment: hitIndex,
+    facts: { ty: kind === 'critical' ? 10 : 0 } });
 }
 function spawnDamageFloats(row, event, combatEventId, hitInterval = 75) {
   if (!event || !audioPrefs.damageFloatsEnabled) return;
@@ -4213,46 +4221,79 @@ function spawnDamageFloats(row, event, combatEventId, hitInterval = 75) {
       event.parts.length,
     );
 }
+// Sound is not played here: combat-audio.mjs is the only exit and takes its cues from combat-timeline.mjs.
 function presentCombatEvent(row, line) {
   const damage = damageEvent(line);
-  if (damage) {
-    const combatEventId = `hit-${Date.now()}-${damageFloatSequence}`,
-      audibleHits = Math.max(1, damage.parts.length),
-      hitInterval = combatHitInterval(line),
-      weapon = currentWeaponSoundProfile(),
-      isSkill = /You use /.test(line);
-    spawnDamageFloats(row, damage, combatEventId, hitInterval);
-    if (!isSkill) playCombatSound(weapon.attack, 0, combatEventId, 0, 0.82);
-    if (!damage.miss)
-      for (let hitIndex = 0; hitIndex < audibleHits; hitIndex += 1) {
-        const delay = hitIndex * hitInterval;
-        if (!isSkill)
-          playCombatSound(
-            weapon.hits[hitIndex % weapon.hits.length],
-            delay,
-            combatEventId,
-            hitIndex,
-          );
-        playMonsterSoundSequence(
-          damage.targetName,
-          'damage',
-          delay,
-          combatEventId,
-          hitIndex,
-        );
-      }
-    return;
-  }
-  if (/Monster .+ attacks you/.test(line)) {
-    const combatEventId = `hurt-${Date.now()}-${damageFloatSequence}`,
-      monsterName = monsterNameFromLine(line, ' attacks you');
-    playMonsterSoundSequence(monsterName, 'attack', 0, combatEventId, 0);
-    playCombatSound(playerCombatVoice('damage'), 0, combatEventId, 0, 0.72);
-  } else if (/Target Monster .+ died|^擊倒 /.test(line)) {
-    const monsterName = monsterNameFromLine(line, ' died');
-    playMonsterSoundSequence(monsterName, 'death');
-  } else if (/You have died/.test(line))
-    playCombatSound(playerCombatVoice('death'));
+  if (damage) spawnDamageFloats(row, damage, `hit-${Date.now()}-${damageFloatSequence}`);
+}
+// G8L-211 odin-audio W4: the sound exit (combat-audio.mjs) and the looks the timeline asks for (combat-act-profile.mjs)
+// subscribe to the timeline combatLogReady made. Files are /ro/client/sfx/official/<lower-case name> (sfxpack).
+let combatCueSinks = null, combatCuesStarted = null, ownSkillSound = null;
+let odinDamageView = null;
+function combatActorProfile(entity, facts) { return combatCueSinks?.profile(entity, facts) ?? null; }
+function combatSoundBuffer(file) {
+  const context = combatAudioContext;
+  if (!context) return null; // no user gesture yet: nothing is kept, the next cue asks again
+  const url = file.startsWith('/ro/client/') ? file : `${officialCombatSoundRoot}/${encodeURIComponent(file.toLowerCase())}`;
+  return readClassicAsset(url, { cache: 'default', decode: 'blob' })
+    .then(blob => blob.arrayBuffer()).then(bytes => context.decodeAudioData(bytes));
+}
+function connectCombatCues(timeline, { createOwnSkillSound, createCombatAudio, createSoundOutput, createWeaponTypeOf, createEffectSound, stateSoundView }, { createCombatActProfile }, { createDamageFxView, damageFx, damageFxPanelPose, mountDamageFxGlyphs, damageFxPreviewFrames }, soundView = () => null) {
+  const diagnose = (metric, count, context) => globalThis.playerWebObservability?.record('BROWSER_RENDER_HEALTH', metric, count, 'count', context);
+  const damageLayerFlags = { log: true, eye: false };
+  const lookAsset = (kind, value, options) => { try { return window.roAssetResolver.lookAsset(kind, value, options); } catch { return { valid: false }; } };
+  // ATTACK_ACT names a player by its block id, the account id; only the own look is known (state look, decision q5).
+  const lookOf = id => id > 0 && id === Number(gameEntryBootstrap?.character?.accountId) ? lastState?.character?.look ?? null : null;
+  const record = (cue, detail) => reportCombatSound({ combatEventId: cue?.eventId ?? '', cueIndex: cue?.cueIndex, cueKind: cue?.kind,
+    hitIndex: cue?.segment ?? 0, ...detail });
+  // S17 distance volume: each sound takes one snapshot of the sight view (S11-A session.view(t)), of an open eye only, and reads
+  // its source and the listener from it. Q4: a closed eye reads the cells of the state push instead (RBL SoundManager.js:191 has
+  // no eye to ask, it always has Session.Entity.position); no view and no state is factor 1.
+  const soundCell = (entity, view) => {
+    const nobody = value => value == null || Number.isNaN(value); // a missing or unknown id (an account id that is not a number) names no one
+    const found = nobody(entity) ? null : view?.entities.find(({ id }) => !nobody(id) && String(id) === String(entity));
+    return found ? [found.x, found.y] : null;
+  };
+  const output = createSoundOutput({ context: () => combatAudioContext, loadBuffer: combatSoundBuffer, now: () => performance.now(),
+    volume: () => audioPrefs.soundEnabled && !audioPrefs.muted ? Math.max(0, Math.min(1, audioPrefs.soundVolume / 100 * masterGain())) : 0,
+    snapshot: () => odinDamageView?.isOpen() === true ? soundView(performance.now()) : null, listener: view => soundCell(view?.selfId, view),
+    stateView: () => odinDamageView?.isOpen() ? null : stateSoundView(minimapLive, Number(gameEntryBootstrap?.character?.accountId)),
+    diagnose, onStart: ({ file, whenMs, gain, tag }) => record(tag, { key: file, whenMs, backend: 'web-audio', volume: gain, started: true }) });
+  let cue = null; // the cue being handed to combat-audio; its playAt calls are synchronous
+  const audio = createCombatAudio({ lookOf, lookAsset, diagnose, positionOf: soundCell, output: { playAt(file, whenMs, position) {
+    record(cue, { key: file, whenMs, requested: true });
+    output.playAt(file, whenMs, position, cue);
+  } } });
+  combatCueSinks = { soundCell, effectSound: createEffectSound({ output, assets: globalThis.roOdinFxData?.assets }), profile: createCombatActProfile({ lookOf, weaponTypeOf: createWeaponTypeOf(lookAsset), diagnose }), preview: { motion: damageFx, pose: damageFxPanelPose, mount: mountDamageFxGlyphs, frames: damageFxPreviewFrames },
+    damage: createDamageFxView({ document, now: () => performance.now(), requestFrame: cb => requestAnimationFrame(cb),
+      logLayer: () => $('#damageFloatLayer'), settings: () => audioPrefs,
+      // R2b/Q2: one cue has one destination; the mounted eye owns its actual scene projection.
+      layers: () => { const eye = odinDamageView?.isOpen() === true; damageLayerFlags.log = !eye; damageLayerFlags.eye = eye; return damageLayerFlags; }, // one flags object, rewritten: a frame asks for it
+      eyeLayer: () => odinDamageView?.damageLayer() ?? null,
+      project: (entity, position) => odinDamageView?.projectDamage(entity, position) ?? null,
+      track: (entity, hold) => odinDamageView?.trackDamage?.(entity, hold) ?? null }) };
+  // G8L-211 17: the own skill's sound with the eye closed (an open eye's scene plays its own); the timeline is the lane already running, no loop of its own.
+  ownSkillSound = createOwnSkillSound?.({ selfId: () => Number(gameEntryBootstrap?.character?.accountId), closed: () => odinDamageView?.isOpen() !== true,
+    now: () => performance.now(), play: (wav, whenMs, valid) => combatCueSinks.effectSound.play(wav, whenMs, valid), diagnose });
+  timeline.subscribe(next => {
+    cue = next;
+    // G8L-211 plan B: while Legacy's screen is the eye's scene, its Damage and EntitySound/SoundManager play the hit and ACT sounds (Damage.js:616-621); one sound per hit.
+    try { if (odinDamageView?.legacyActive?.() !== true) audio.onCue(next); } finally { cue = null; }
+    presentCombatCue(next);
+    ownSkillSound?.onCue(next);
+  });
+}
+function startCombatCues() {
+  return combatCuesStarted = Promise.all([combatLogReady, import('/combat-audio.mjs?v=g211-odin-own-skill-w5'), import('/combat-act-profile.mjs?v=g211-odin-audio-w4'), import('/damage-fx-view.mjs')])
+    .then(([log, audio, profile, damage]) => connectCombatCues(log.timeline, audio, profile, damage, t => globalThis.roOdinSight?.view(t) ?? null))
+    .catch(error => console.error('combat cue wiring failed', error));
+}
+void startCombatCues();
+// Numeric effects use the timeline's original cues, including MISS, Lucky, incoming hits and combo titles.
+function presentCombatCue(cue) {
+  if (odinDamageView?.isOpen() && odinDamageView.acceptDamageCue?.(cue) === false) return;
+  combatCueSinks?.damage.onCue(cue);
+  odinDamageView?.onCombatCue?.(cue);
 }
 function renderEventDelta(lines, reset = false) {
   const log = $('#log');
@@ -4388,12 +4429,15 @@ async function loadSocialOnce() {
   const scope = captureClassicAccountScope();
   const current = () => socialLoadActive === scope && scope.isCurrent();
   socialLoadActive = scope;
+  const pushesAtStart = globalThis.socialCapabilityPushes;
   try {
     const query = socialCursor === null ? '' : `?cursor=${socialCursor}`,
       data = await api(`/api/social${query}`, {...scope, isCurrent: current});
     if (!current()) return;
     socialCursor = data.cursor;
     renderSocialDelta(data.events, data.reset);
+    // A push accepted during this request is newer than its HTTP capability snapshot.
+    if (globalThis.socialCapabilityPushes !== pushesAtStart) return;
     // Outbound capability can change while the inbound feed stays readable (for example, the character goes offline).
     const previousReady = chatReady, previousStatus = $('#chatStatus').textContent;
     chatCapabilities = data.capabilities ?? null;
@@ -4401,7 +4445,7 @@ async function loadSocialOnce() {
     // Keep send/receipt feedback while readiness is unchanged.
     if (previousReady && chatReady) $('#chatStatus').textContent = previousStatus;
   } catch (error) {
-    if (!current()) return;
+    if (!current() || globalThis.socialCapabilityPushes !== pushesAtStart) return;
     applyChatReadiness(
       false,
       /登入/.test(error.message) ? '請重新登入後使用對話' : '對話暫時無法讀取',
@@ -4428,6 +4472,7 @@ function ensureOriginalMinimapManager() {
   if (!minimapOriginalManager) {
     minimapOriginalManager = api.createManager({
       onChange: () => {
+        minimapStateVersion++;
         minimapTerrain = null;
         minimapTerrainKey = '';
         if (minimapLive && !minimapFrame)
@@ -4485,18 +4530,24 @@ async function ensureMap(name) {
     mapFieldName = '';
   }
 }
-function sampleMinimapTrack(track, now) {
-  if (!track || now >= track.until)
-    return { x: track?.toX ?? 0, y: track?.toY ?? 0 };
+const trackAt = { x: 0, y: 0 }; // the minimap paint's one scratch: read at once (projected), never kept
+function sampleMinimapTrackInto(out, track, now) {
+  if (!track || now >= track.until) {
+    out.x = track?.toX ?? 0;
+    out.y = track?.toY ?? 0;
+    return out;
+  }
   const progress = Math.max(
     0,
     Math.min(1, (now - track.since) / (track.until - track.since)),
   );
   const eased = progress * progress * (3 - 2 * progress);
-  return {
-    x: track.fromX + (track.toX - track.fromX) * eased,
-    y: track.fromY + (track.toY - track.fromY) * eased,
-  };
+  out.x = track.fromX + (track.toX - track.fromX) * eased;
+  out.y = track.fromY + (track.toY - track.fromY) * eased;
+  return out;
+}
+function sampleMinimapTrack(track, now) {
+  return sampleMinimapTrackInto({ x: 0, y: 0 }, track, now);
 }
 function updateMinimapTrack(key, x, y, now) {
   const previous = minimapTracks.get(key);
@@ -4822,7 +4873,8 @@ function paintMinimap(now) {
       point(npc.x ?? npc.pos?.x, npc.y ?? npc.pos?.y, 5, '#c873ff');
     if (minimapCombatObserved) {
       for (const monster of live.monsters ?? []) {
-        const position = sampleMinimapTrack(
+        const position = sampleMinimapTrackInto(
+          trackAt,
           minimapTracks.get(`monster:${monster.id}`),
           now,
         );
@@ -4849,7 +4901,8 @@ function paintMinimap(now) {
         fontSize = compact ? 10 : 11,
         labelCandidates = [];
       for (const player of live.players) {
-        const position = sampleMinimapTrack(
+        const position = sampleMinimapTrackInto(
+          trackAt,
           minimapTracks.get(`player:${player.id}`),
           now,
         );
@@ -4909,21 +4962,109 @@ function paintMinimap(now) {
   if (moving || now < damageFlashUntil)
     minimapFrame = requestAnimationFrame(paintMinimap);
 }
-window.addEventListener('resize', () => {
-  minimapTerrain = null;
-  minimapTerrainKey = '';
-  if (minimapLive && !minimapFrame)
-    minimapFrame = requestAnimationFrame(paintMinimap);
-});
+new ResizeObserver(() => {
+  cancelAnimationFrame(minimapFrame);
+  minimapFrame = requestAnimationFrame((now) => {
+    minimapLastPaint = 0;
+    if (!minimapLive) syncMinimapCanvas($('#minimap'));
+    paintMinimap(now);
+  });
+}).observe($('#minimap').closest('.minimap-wrap'));
 // G8L-211 奧丁之眼: live state stays push-only; static appearance uses the shared asset loader on demand.
+globalThis.roOdinScene = Promise.all([combatLogReady, import('./odin-combat-view.mjs')]).then(([log, module]) => {
+  return module.createOdinCombatView({ timeline: log.timeline, now: () => performance.now(), sight: t => globalThis.roOdinSight?.view(t), identity: () => ({ charId: lastState?.character?.charId, heroId: gameEntryBootstrap?.character?.accountId, session: globalThis.stateWriter?.token() }),
+    heroOptions: { lookOf: () => lastState?.character?.look,
+      appearanceOptions: { lookApi: async () => { await loadRoAssetResolver(); return window.roAssetResolver.appearanceLookAssets(); } } } });
+}).catch(error => { console.warn('Odin combat scene unavailable', error); return null; });
+// G8L-211 S11-A: Native's sight lane (odin-sight-link.mjs). Nothing is loaded or allocated until the player's first open intent.
+let odinSightLink = null, odinSightLoad = null, odinSightWanted = false;
+// G8L-211 plan B: Legacy's screen (odin-rbl-stage.mjs) for the bases the raw client tree covers. Its index says what it covers; no index (the
+// tree is not deployed) or a failed load leaves the eye's own picture, and the Legacy modules are not even fetched. Asked once, with the lane.
+function loadOdinRblStage() {
+  return Promise.resolve().then(() => fetch('/ro/client/rbl/index.json')).then(response => (response.ok ? response.json() : null)).then(index => !index?.scope ? null
+    : Promise.all([import('./odin-rbl-stage.mjs'), index.guardians ? import('./lobby-stage.mjs') : null]).then(([{ createRblStage }, lobby]) => (odinRblStage = createRblStage({ scope: index.scope, guardians: index.guardians, guardian: () => lobby?.currentGuardian() ?? null,
+      volume: () => (audioPrefs.soundEnabled && !audioPrefs.muted ? audioPrefs.soundVolume / 100 * masterGain() : 0), selfLook: () => lastState?.character?.look,
+      // The map's original track: the page's copy of mp3nametable (map-bgm.generated.js), the music setting and mute of the lobby's own music, and its element.
+      music: { audio: () => { odinMusicTaken = true; return odinMusicAudio; },
+        track: name => { const tracks = globalThis.roMapBgm?.tracks; return tracks && Object.hasOwn(tracks, name) ? tracks[name] : undefined; },
+        volume: () => (audioPrefs.musicEnabled && !audioPrefs.muted && !serviceMusicActive ? audioPrefs.musicVolume / 100 * masterGain() : 0), lobby: () => $('#bgm') } }))))
+    .catch(error => { console.warn('Odin Legacy stage unavailable', error); return null; });
+}
+function odinSightIntent(on) {
+  odinSightWanted = on;
+  if (odinSightLink) { odinSightLink.setWanted(on); return; }
+  if (!on) return;
+  odinSightLoad ??= import('./odin-sight-link.mjs').then(async ({ createOdinSightLink }) => {
+    await loadOdinRblStage(); // before the lane: its first session already has the stage (null when the tree is absent)
+    odinSightLink = createOdinSightLink({
+      charId: () => Number(lastState?.character?.charId ?? nativeLogCharacterId),
+      viewerToken: () => globalThis.stateWriter?.token() ?? '',
+      ready: () => stateStream?.fullSeen === true,
+      closeView: () => odinDamageView?.closeKeepingIntent(),
+      changed: () => odinDamageView?.sightChanged?.(),
+      notify: code => { $('#automationNotice').textContent = globalThis.StateDelta?.knownReasonText?.(code) ?? '這次操作沒有完成，請稍後再試'; },
+      trace: (metric, value, context) => globalThis.playerWebObservability?.record('ODIN_SIGHT', metric, value, 'count', context),
+      commands: globalThis.StateDelta?.commands,
+      eye: () => odinDamageView, selfLv: () => lastState?.character?.baseLevel, // S16-B: state cues go to the mounted eye; the own level is the state push's (PLAN 1.12)
+      rbl: () => odinRblStage?.open() ?? null, // plan B: each session's packet feed; its close leaves and frees Legacy's map
+    });
+    odinSightLink.setWanted(odinSightWanted);
+  }).catch(error => {
+    odinSightLoad = null; // The next open intent asks for the module again.
+    globalThis.playerWebObservability?.record('ODIN_SIGHT', 'link_load_failed', 1, 'count', {});
+    console.warn('Odin sight link unavailable', error);
+  });
+}
+globalThis.roOdinSight = Object.freeze({
+  view: t => odinSightLink?.view(t), // Undefined until the first open intent: rift-core's CLOSED_VIEW is not even loaded before that.
+  isOpen: () => odinSightLink?.isOpen() === true,
+  tick: t => odinSightLink?.tick(t),
+  accepting: () => odinSightLink?.accepting() === true,
+  state: fields => odinSightLink?.state(fields),
+  frame: (frame, at, raw) => odinSightLink?.frame(frame, at, raw),
+  streamClosed: () => odinSightLink?.streamClosed(),
+  diagnostics: () => odinSightLink?.diagnostics() ?? null,
+  states: () => odinSightLink?.stateDiagnostics() ?? null, // S16-B: what the state layer applied, placed and skipped (odin-sight-states diagnostics)
+});
+let eyeMapManager = null, eyeMapName = null, eyeMapVersion = -1;
+const eyeMapAnswer = { width: 0, height: 0, background: undefined };
 globalThis.roOdinEye?.mount({
+  scene: globalThis.roOdinScene,
+  onIntent: on => { if (on) primeOdinMusic(); odinSightIntent(on); },
+  sightActive: () => globalThis.roOdinSight?.isOpen() ?? true,
+  sightFrame: t => globalThis.roOdinSight?.tick(t),
+  sight: t => globalThis.roOdinSight?.view(t),
+  timeline: () => combatLogReady.then(log => log.timeline),
+  combatIdentity: () => ({ charId: lastState?.character?.charId, heroId: gameEntryBootstrap?.character?.accountId, session: globalThis.stateWriter?.token() }),
+  clearDamage: () => combatCueSinks?.damage.clear(),
+  prepareDamage: () => combatCueSinks?.damage.prepareEye(),
+  releaseDamage: () => combatCueSinks?.damage.releaseEye(),
+  onMount: view => { odinDamageView = view; },
+  legacyScene: () => odinRblStage, // plan B: Legacy's screen, the scene while it is active (odin-eye.js legacy)
+  fx: { diagnose: (code, detail) => globalThis.playerWebObservability?.record('BROWSER_RENDER_HEALTH', `odin_fx_${code.replaceAll('-', '_')}`, 1, 'count', { detail }) },
+  playEffect: (wav, tick, valid, cell, state) => state ? combatCueSinks?.effectSound.playState(wav, tick, valid, cell) : combatCueSinks?.effectSound.play(wav, tick, valid, cell),
+  soundCell: (entity, view) => combatCueSinks?.soundCell(entity, view) ?? null,
+  selfId: () => gameEntryBootstrap?.character?.accountId,
   prepareHero: () => loadCharacterShowcase({ preload: false }),
   live: () => minimapLive,
   observed: () => minimapCombatObserved && !minimapPlayerStale,
   position: (key) => (minimapTracks.has(key) ? sampleMinimapTrack(minimapTracks.get(key), performance.now()) : null),
-  map: () => mapField && { width: mapField.width, height: mapField.height, background: ensureOriginalMinimapManager()?.state(mapFieldName) },
-  hero: () => characterShowcase.character && characterShowcase.manifest ? { manifest: characterShowcase.manifest, anchor: layerAnchorOffset,
-    layers: rankingLayerAsset({ classId: characterShowcase.character.classId, appearance: characterShowcase.character, equipment: characterShowcase.equipment }, 'stand') } : null,
+  // The eye asks every frame: the answer is written into its own object (true = the key has a track).
+  positionInto: (key, out) => { const track = minimapTracks.get(key); if (!track) return false; sampleMinimapTrackInto(out, track, performance.now()); return true; },
+  // One answer object kept and rewritten per ask (the eye reads it within its frame and keeps nothing), not a new one every frame.
+  map: () => {
+    if (!mapField) return mapField;
+    const manager = ensureOriginalMinimapManager();
+    // The manager's state() answers a new object each call; it only changes through its onChange (record settled, mode, zoom) or a new map name, so ask again then.
+    if (eyeMapManager !== manager || eyeMapName !== mapFieldName || eyeMapVersion !== minimapStateVersion) {
+      eyeMapManager = manager; eyeMapName = mapFieldName; eyeMapVersion = minimapStateVersion;
+      eyeMapAnswer.background = manager?.state(mapFieldName);
+    }
+    eyeMapAnswer.width = mapField.width; eyeMapAnswer.height = mapField.height;
+    return eyeMapAnswer;
+  },
+  hero: (action = 'stand') => characterShowcase.character && characterShowcase.manifest ? { manifest: characterShowcase.manifest, anchor: layerAnchorOffset, anchorInto: layerAnchorOffsetInto,
+    layers: rankingLayerAsset({ classId: characterShowcase.character.classId, appearance: characterShowcase.character, equipment: characterShowcase.equipment }, action) } : null,
 });
 function renderMinimap(live, options = {}) {
   if (!live) return;
@@ -4947,6 +5088,7 @@ function applyObservationPolicy(policy) {
 function closeCombatStream() {}
 function restartCombatDelivery() {}
 
+// G8L-211 P1-F: while the 角色 overlay (top-bar.mjs, the old 能力 / 技能 pages) is open the page is watched as the inventory page.
 function currentWebInterest() {
   if (!authenticated || $('#game').classList.contains('hidden'))
     return ObservationInterest.NO_WEB;
@@ -4955,7 +5097,7 @@ function currentWebInterest() {
   if (activeTab === 'hunt' && $('#worldMapOverlay').classList.contains('hidden'))
     return ObservationInterest.COMBAT_PAGE;
   if (activeTab === 'quests') return ObservationInterest.QUEST_PAGE;
-  if (['character', 'skills', 'equipment', 'inventory'].includes(activeTab))
+  if (characterSheetOpen || ['equipment', 'inventory'].includes(activeTab))
     return ObservationInterest.INVENTORY_PAGE;
   if (activeTab) return ObservationInterest.OTHER_GAME_PAGE;
   return ObservationInterest.IDLE_PAGE;
@@ -5010,6 +5152,7 @@ function showStateStreamTaken(visible) {
 }
 function stateStreamTakenOver() {
   resetAppCommandScope();
+  if (typeof stateDeltaClient !== 'undefined') stateDeltaClient?.release?.();
   stateStreamSession.markTaken(); stateStreamWaiting.cancel();
   closeStateStream();
   stateStreamResubscribe?.reset();
@@ -5043,19 +5186,21 @@ for (const type of ['click', 'dblclick', 'pointerdown', 'submit', 'keydown', 'ke
     true,
   );
 function stateStreamHealthy() {
-  return Boolean(stateStream?.readyState === 1 && Date.now() - stateStreamSeenAt < 2 * stateStreamHeartbeatMs);
+  return Boolean(stateStream?.readyState === 1 && Date.now() - stateStreamSeenAt < globalThis.StateDelta.connectionHealth.silenceMs);
 }
 function closeStateStream() {
+  if (typeof stateDeltaClient !== 'undefined') stateDeltaClient?.release?.();
   if (typeof commandReplayClient === 'function') commandReplayClient.value?.closed?.(); stateStream?.close(); stateStream = null;
+  globalThis.roOdinSight?.streamClosed?.();
 }
 function closeStateStreamTemporarily() {
   if (typeof commandReplayClient === 'function') commandReplayClient.value?.closed?.(true); stateStream?.close(); stateStream = null;
+  globalThis.roOdinSight?.streamClosed?.();
 }
 const stateStreamWaiting = globalThis.StateDelta.createFullWait({
   onWaiting: () => { connectionLock?.waiting(); },
 });
 // A dropped push stream locks the screen and backs off; full unlocks, 30 s returns to login.
-const CONNECTION_LOCK_DEADLINE_MS = 30_000;
 function paintConnectionLock({ locked, attempts }) {
   const overlay = $('#connectionLock');
   if (!overlay) return;
@@ -5085,7 +5230,6 @@ function setConnectionLockInert(on) {
 connectionLock = globalThis.StateDelta?.createConnectionLock({
   setTimer: (fn, ms) => setTimeout(fn, ms),
   clearTimer: (id) => clearTimeout(id),
-  deadlineMs: CONNECTION_LOCK_DEADLINE_MS,
   isVisible: () => document.visibilityState !== 'hidden',
   onChange: paintConnectionLock,
   onTimeout: () => { closeStateStream(); stateStreamResubscribe?.reset(); location.assign('/?disconnected=1'); },
@@ -5194,16 +5338,22 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
   stream.openedAt = Date.now(); // watchdog grace only; never a receive/liveness watermark
   stateStreamInterest = interest;
   (typeof commandReplayClient === 'function' ? commandReplayClient() : null)?.opened();
-  const seen = () => {
+  const heard = () => {
     stateStreamSeenAt = Date.now();
     stateStreamSeenStream = stream;
     stream.heard = true;
   };
+  const seen = (type, event) => {
+    const data = globalThis.StateDelta.connectionHealth.receive(type, event.data, lastState?.character?.charId);
+    if (!data) return null;
+    heard();
+    return data;
+  };
   stream.addEventListener('heartbeat', (event) => {
     if (stateStream !== stream || stateStreamSession.isTaken()) return;
-    seen();
     try {
-      const data = JSON.parse(event.data);
+      const data = seen('heartbeat', event);
+      if (!data) return;
       stateDeltaClient?.handle('heartbeat', data);
       if (Number.isFinite(data.timestamp) && data.epoch === undefined && data.seq === undefined) {
         stateStreamSession.degrade?.(); stateStreamWaiting.start(stream);
@@ -5212,7 +5362,7 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
   });
   // A Native gone is not a disconnect: the stream is live and Native answered that the character is not on the map-server
   // (NOT_RESIDENT: not loaded yet / map-server restarting; FORGET: logged out). Like roBrowser waiting for its map data: no
-  // lock, no resubscribe, no timer and no read; Native sends the full by itself once the character is resident, and that
+  // lock, no resubscribe, no timer and no state read (only parked command UUIDs reconcile); Native sends the full once resident, and that
   // full ends the state. No deadline (only the character is waited on); the player can log the character in, pick another
   // or leave. Only the stream closing (onerror) or a takeover is a disconnect. The player sees no extra status text: the
   // character status keeps Native's last behavior; cold entry keeps the existing loading UI until Native sends behavior.
@@ -5220,14 +5370,17 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
   for (const type of ['full', 'delta', 'resync', 'gone'])
     stream.addEventListener(type, (event) => {
       if (stateStream !== stream || stateStreamSession.isTaken() || (type === 'full' && stateStreamWaiting.expireIfDue())) return;
-      seen();
       const receivedAt = Date.now();
       let result = null;
       let data = null;
       pushApplyFailed = false;
       try {
-        data = JSON.parse(event.data);
+        data = seen(type, event);
+        if (!data) return;
         result = stateDeltaClient?.handle(type, data);
+        if (result === 'full') stream.fullSeen = true;
+        // Only a frame the delta client accepted: a duplicate or a gap must not bring an old eye value back.
+        if (result === 'full' || result === 'applied') globalThis.roOdinSight?.state?.(data.f);
         if (!pushApplyFailed && type === 'full' && result === 'full' &&
             Array.isArray(data.f?.inv?.d))
           setInventoryLoading(false);
@@ -5243,24 +5396,48 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
       if (globalThis.STATE_LATENCY_TRACE) traceStatePush(type, event, receivedAt);
       if (validFull) { connectionLock?.restored(); if (finishedWaiting) restartStatePolling({ loadQuest: false }); }
       else if (type === 'gone' && (result === 'gone' || (result === 'dup' && stateDeltaClient?.goneReason())) && stateStream === stream) {
+        if (result === 'gone') (typeof commandReplayClient === 'function' ? commandReplayClient() : null)?.gone?.();
         stateStreamWaiting.cancel(); stateStreamResubscribe?.reset(); connectionLock?.restored();
         if (stateDeltaClient?.behavior(lastState?.character?.charId)?.running === false) setAfkStatus('待機中');
       }
     });
   stream.addEventListener('patch', (event) => {
     if (stateStream !== stream || stateStreamSession.isTaken()) return;
-    seen();
     try {
-      stateDeltaClient?.handle('patch', JSON.parse(event.data));
+      const data = seen('patch', event);
+      if (data) stateDeltaClient?.handle('patch', data);
     } catch {}
+  });
+  // Sight has its own envelope and no state seq (sight-contract.md §6.1). A closed eye drops the frame before parsing it.
+  stream.addEventListener('sight', (event) => {
+    if (stateStream !== stream || stateStreamSession.isTaken() || globalThis.roOdinSight?.accepting?.() !== true) return;
+    let data;
+    try {data = JSON.parse(event.data);} catch {return;}
+    if (!data || typeof data !== 'object' || Array.isArray(data) || !(nativeLogCharacterId > 0) || Number(data.cid) !== Number(nativeLogCharacterId)) return;
+    heard();
+    globalThis.roOdinSight.frame(data, performance.now(), event.data);
+  });
+  // G8L-211 17: with the eye closed Native sends only the viewer's own use / cast rows (DECISIONS 11/04 18:09): a sound and nothing else.
+  stream.addEventListener('sight', (event) => {
+    if (stateStream !== stream || stateStreamSession.isTaken() || globalThis.roOdinSight?.accepting?.() === true || !ownSkillSound) return;
+    if (typeof event.data !== 'string' || !(event.data.includes('"e":"use"') || event.data.includes('"e":"cast"'))) return;
+    let data;
+    try {data = JSON.parse(event.data);} catch {return;}
+    if (!data || typeof data !== 'object' || Array.isArray(data) || !(nativeLogCharacterId > 0) || Number(data.cid) !== Number(nativeLogCharacterId)) return;
+    heard();
+    ownSkillSound.frame(data);
   });
   stream.addEventListener('combat', (event) => {
     if (stateStream !== stream || stateStreamSession.isTaken()) return;
-    seen();
+    // Combat has its own character before state full. Receipt must not wait for module loading or rendering.
+    let data;
+    try {data = JSON.parse(event.data);} catch {return;}
+    if (!data || typeof data !== 'object' || Array.isArray(data) || !(nativeLogCharacterId > 0) || Number(data.cid) !== Number(nativeLogCharacterId)) return;
+    heard();
     const generation = nativeLogGeneration;
     void combatLogReady.then(log => {
       if (stateStream !== stream || stateStreamSession.isTaken() || generation !== nativeLogGeneration) return;
-      const result = log.handle(JSON.parse(event.data), {
+      const result = log.handle(data, {
         characterId: nativeLogCharacterId, generation, taken: stateStreamSession.isTaken(),
       });
       if (['base', 'ev', 'gap'].includes(result)) {
@@ -5272,18 +5449,17 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
   // Item facts of the bag slots (P-INVHYDRATE): remembered by item id, no seq and no render of their own unless a shown slot lacks them.
   stream.addEventListener('itemfacts', (event) => {
     if (stateStream !== stream || stateStreamSession.isTaken()) return;
-    seen();
     try {
-      stateDeltaClient?.handle('itemfacts', JSON.parse(event.data));
+      const data = seen('itemfacts', event);
+      if (data) stateDeltaClient?.handle('itemfacts', data);
     } catch {}
   });
   // Native #55 command rows go directly to the transaction waiters.
   stream.addEventListener('command', (event) => {
     if (stateStream !== stream || stateStreamSession.isTaken()) return;
-    seen();
     try {
-      const data = JSON.parse(event.data);
-      if (Number(data.characterId) !== Number(lastState?.character?.charId)) return;
+      const data = seen('command', event);
+      if (!data) return;
       globalThis.StateDelta?.commands?.deliver(data);
       if (Number(data.lost) > 0) (typeof commandReplayClient === 'function' ? commandReplayClient() : null)?.lost();
       void reconcilePendingStatCommands();
@@ -5292,17 +5468,20 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
   for (const type of ['social','gameplay','voice','service','mail','diary']) stream.addEventListener(type, event => {
     if (stateStream !== stream || stateStreamSession.isTaken()) return;
     try {
-      const data = JSON.parse(event.data);
-      if (Number(data.characterId) !== Number(lastState?.character?.charId)) return;
-      seen();
+      const data = seen(type, event);
+      if (!data) return;
       if (type === 'social') {
         socialCursor = data.cursor ?? socialCursor;
-        if (data.capabilities) { chatCapabilities = data.capabilities; applyChatReadiness(true); }
+        if (data.capabilities) {
+          // The in-flight HTTP read now carries an older capability snapshot; mark it by counting the push (globalThis keeps loadSocialOnce free of extra top-level names).
+          globalThis.socialCapabilityPushes = (globalThis.socialCapabilityPushes ?? 0) + 1;
+          chatCapabilities = data.capabilities; applyChatReadiness(true, null, true);
+        }
         renderSocialDelta(data.events ?? [], data.reset === true);
       }
       if (type === 'gameplay') renderEventDelta(data.lines ?? [], data.reset === true);
       if (type === 'service') {
-        if (data.state) applyPushed(data.state);
+        if (data.state) applyPushed(typeof stateDeltaClient === 'undefined' ? data.state : stateDeltaClient.authoritative(data.state, null, true));
         // C7: a service frame's command row is handled like a command frame.
         if (data.command) { globalThis.StateDelta?.commands?.deliver(data); if (typeof reconcilePendingStatCommands === 'function') void reconcilePendingStatCommands(); }
       }
@@ -5347,7 +5526,7 @@ function restartStatePolling({ loadQuest = true } = {}) {
   // G8L-211: nothing here reads /api/state on a timer; silence detection only.
   streamWatchdog = setInterval(() => {
     if (stateStreamSession.isTaken() || (connectionLock?.isLocked() && !stateStreamWaiting.waiting())) return;
-    if (stateStream?.readyState === 1 && (stateStream.heard || Date.now() - stateStream.openedAt >= 2 * stateStreamHeartbeatMs) && !stateStreamHealthy()) {
+    if (stateStream?.readyState === 1 && (stateStream.heard || Date.now() - stateStream.openedAt >= globalThis.StateDelta.connectionHealth.silenceMs) && !stateStreamHealthy()) {
       stateDeltaClient?.suspend();
       closeStateStreamTemporarily();
       connectionDropped();
@@ -5358,6 +5537,7 @@ function restartStatePolling({ loadQuest = true } = {}) {
     void refresh({ full: true });
 }
 function setCharacterHeader(c, derived) {
+  if (window.RoAppearanceEnabled) { characterShowcase.character = c; renderCharacterShowcase(); }
   if (window.RoPaperdollFit?.jobChanged(characterShowcase.character, c, derived)) setEquipment(c, characterShowcase.equipment, derived);
   if (Number(c.charId) > 0 && Number(c.charId) !== nativeLogCharacterId) resetNativeLog(c.charId);
   updateNativeLogMap(derived?.map);
@@ -5424,6 +5604,7 @@ function setCharacterHeader(c, derived) {
     ? `${Number(derived.weight)} / ${Number(derived.maxWeight)}` : '—';
   $('#zeny').textContent = zeny === null ? '—' : zeny.toLocaleString();
   $('#location').textContent = `${mapNames[map] ?? map ?? '—'} (${x ?? '—'}, ${y ?? '—'})`;
+  globalThis.TopBar?.render({ name: c.name, baseLevel, jobLevel, hp, maxHp, sp, maxSp, zeny, baseExp, baseExpMax, jobExp, jobExpMax, gachaTokens: derived?.gachaTokens, baseMaxed: derived?.baseLevelMaxed === true, jobMaxed: derived?.jobLevelMaxed === true });
 }
 function expProgressText(current, required, maxed = false) {
   if (!finiteNumber(current)) return '—';
@@ -5556,7 +5737,7 @@ function setCharacter(c, derived) {
     }),
   );
   $('#skillPoints').textContent =
-    `Skill Point ${derived?.skillPoint ?? c.skillPoint}`;
+    `Skill Point ${derived?.skillPoint ?? c.skillPoint ?? '—'}`;
   renderSkillTree(c, derived);
   renderJobChange(c, derived);
 }
@@ -5677,8 +5858,8 @@ function fillSkillDetail(target, skill, level, liveSkills, derived) {
     label.textContent = '前置技能';
     requirements.append(label);
     for (const required of skill.requires) {
-      const owned = Number(liveSkills.get(required.handle)?.level ??
-        (required.handle === 'NV_BASIC' ? derived?.basicSkillLevel : 0) ?? 0);
+      const metadata = Object.values(skillTreeData.jobs).flatMap(job => job.skills).find(row => row.handle === required.handle);
+      const owned = Number(liveSkills.get(Number(metadata?.id))?.level ?? 0);
       const line = document.createElement('span');
       line.className = owned >= required.level ? 'met' : 'unmet';
       line.textContent = `${required.name} Lv.${required.level}（目前 Lv.${owned}）`;
@@ -5694,36 +5875,34 @@ function fillSkillDetail(target, skill, level, liveSkills, derived) {
 }
 
 function canRequestSkillPoint(skill, live, level, availablePoints, derived) {
-  // Native exports learned rows only. Missing Basic at level zero is an unknown
-  // hint, so permit an explicit request; the existing Native route decides it.
-  const firstBasic = skill.handle === 'NV_BASIC' &&
-    Number(skill.id) === 1 && live === undefined && level === 0;
-  const upgradable = Number(live?.upgradable ??
-    (skill.handle === 'NV_BASIC' ? derived?.basicSkillUpgradable : 0) ?? 0);
-  return Boolean(skill.id && availablePoints >= 1 && level < skill.maxLevel &&
-    (firstBasic || upgradable === 1));
+  const cid = Number(lastState?.character?.charId);
+  return Boolean(Number.isInteger(cid) && cid > 0 && !stateStreamSession?.isTaken() &&
+    derived?.skillsReady === true && live?.id === Number(skill.id) && live.up === true &&
+    Number.isFinite(availablePoints) && availablePoints >= 1 && !appCommandLaneFull() &&
+    ![...skillCommandProjections.values()].some(p => p.charId === cid && p.skillId === Number(skill.id)));
 }
 
 function renderSkillTree(character, derived) {
+  if (!skillUiAssets) return; // Native rows may arrive before this lazy UI's assets.
   // The live character packet is authoritative after a job change. The SQL-backed
   // character snapshot can trail it briefly and must not render the old tree.
   const classId = Number(derived?.jobId ?? character?.classId ?? 0);
-  const job = skillTreeData?.jobs?.[String(classId)];
-  if (!job) return;
+  const catalogJob = skillTreeData?.jobs?.[String(classId)];
+  if (!catalogJob && !derived?.skills?.length) return;
+  const catalogRows = Object.values(skillTreeData?.jobs ?? {}).flatMap(job => job.skills);
+  const listed = new Set((catalogJob?.skills ?? []).map(skill => Number(skill.id)));
+  const job = {skills: [...(catalogJob?.skills ?? []), ...(derived?.skills ?? []).filter(row => !listed.has(row.id)).map(row =>
+    catalogRows.find(skill => Number(skill.id) === row.id) ?? {id: row.id, handle: `NATIVE_${row.id}`, name: `技能 #${row.id}`, maxLevel: '—', requires: []})]};
   const liveSkills = new Map(
-      (derived?.skills ?? []).map((skill) => [skill.handle, skill]),
+      (derived?.skills ?? []).map((skill) => [Number(skill.id), skill]),
     ),
-    availablePoints = Number(derived?.skillPoint ?? character?.skillPoint ?? 0);
+    availablePoints = Number(derived?.skillPoint ?? 0);
   const signature = JSON.stringify({
     classId,
     availablePoints,
     skills: job.skills.map((skill) => {
-      const live = liveSkills.get(skill.handle),
-        level = Number(
-          live?.level ??
-            (skill.handle === 'NV_BASIC' ? derived?.basicSkillLevel : 0) ??
-            0,
-        ),
+      const live = liveSkills.get(Number(skill.id)),
+        level = Number(live?.level ?? 0),
         resourceState = skillResourceState(skill, level, derived),
         slotKey =
           skill.automationMode === 'selfRecovery'
@@ -5749,12 +5928,8 @@ function renderSkillTree(character, derived) {
   const oldDialog = $('#skillDetailDialog');
   if (oldDialog?.open) oldDialog.close();
   const controlEntries = job.skills.map((skill) => {
-      const live = liveSkills.get(skill.handle),
-        level = Number(
-          live?.level ??
-            (skill.handle === 'NV_BASIC' ? derived?.basicSkillLevel : 0) ??
-            0,
-        ),
+      const live = liveSkills.get(Number(skill.id)),
+        level = Number(live?.level ?? 0),
         entry = document.createElement('div');
       entry.className = 'skill-entry';
       const information = document.createElement('div');
@@ -5891,9 +6066,8 @@ function renderSkillTree(character, derived) {
     tooltip.style.top = `${Math.max(8, Math.min(bounds.top, window.innerHeight - height - 8))}px`;
   }
   function createNode(skill) {
-    const live = liveSkills.get(skill.handle);
-    const level = Number(live?.level ??
-      (skill.handle === 'NV_BASIC' ? derived?.basicSkillLevel : 0) ?? 0);
+    const live = liveSkills.get(Number(skill.id));
+    const level = Number(live?.level ?? 0);
     const canAdd = canRequestSkillPoint(skill, live, level, availablePoints, derived);
     const resolved = window.roAssetResolver?.resolveSkillAsset({
       skillId: skill.id, internalName: skill.handle,
@@ -6129,10 +6303,11 @@ function setEquipment(c, items = [], derived = lastState?.derived) {
   c = window.RoPaperdollFit?.liveCharacter(c, derived) ?? c;
   if (c.look) c = {...c, hair:c.look.hair, hairColor:c.look.hairColor, sex:c.look.sex === 0 ? 'F' : 'M'};
   const job = jobNames[c.classId] ?? `職業 ${c.classId}`;
-  window.RoPaperdollFit?.setFallbackBody($('#paperdollBody'), c, noviceFallbackAllowed(c), paperdollAsset);
+  if (!window.RoAppearanceEnabled) window.RoPaperdollFit?.setFallbackBody($('#paperdollBody'), c, noviceFallbackAllowed(c), paperdollAsset);
   characterShowcase.character = c;
   characterShowcase.equipment = items;
-  void preloadCharacterShowcase();
+  if (window.RoAppearanceEnabled) renderCharacterShowcase();
+  else void preloadCharacterShowcase();
   $('#paperdollName').textContent = c.name;
   $('#appearanceMeta').textContent =
     `${job} · ${c.sex === 'F' ? '女性' : '男性'}`;
@@ -6305,6 +6480,7 @@ function writeAfkStatus(label) {
   if (document.title !== title) document.title = title;
   if (element) element.hidden = label === null;
   if (element && element.textContent !== text) element.textContent = text;
+  globalThis.TopBar?.setStatus(label);
 }
 const afkLabelHold = globalThis.StateDelta?.createLabelHold({ write: writeAfkStatus }); // 補給中 is shown at least 1.5 s so a short supply is never skipped (G8L-211, single helper).
 // G8L-211: supply is a fixed part of the farm loop (no player switch), so the summary cell always shows the
@@ -6619,26 +6795,20 @@ function isFarmableMapSummary(summary) {
     (summary.primaryMonsters?.length ?? 0) > 0
   );
 }
-function syncGrindTargetSummary(target = lastState?.grindTarget) {
-  const transition = lastState?.grindHubTransition ?? target?.hubTransition;
+// 目標 shows only Native's farm target (derived.grindMap, from the pushed grind.map). The Web-saved grindTarget is never shown, and
+// without a Native value the line says 尚未設定 instead of falling back to another map.
+function syncGrindTargetSummary(state = lastState) {
+  const transition = state?.grindHubTransition ?? state?.grindTarget?.hubTransition;
   if (transition?.active) {
     $('#grindTargetSummary').textContent =
       `掛機據點遷移中：前往${transition.hubName ?? transition.hubId}登記儲存點`;
     return;
   }
-  const summary = target?.mapId ? mapInfoData?.maps?.[target.mapId] : null;
-  $('#grindTargetSummary').textContent = target?.mapId
-    ? `目標：${summary?.name ?? target.name ?? target.mapId}`
+  const targetMap = String(state?.derived?.grindMap ?? '');
+  const valid = /^[a-z0-9_]{1,31}$/.test(targetMap);
+  $('#grindTargetSummary').textContent = valid
+    ? `目標：${mapInfoData?.maps?.[targetMap]?.name ?? targetMap}`
     : '目標：尚未設定';
-}
-// Render only the authoritative resolved farm target; never silently fall back to another map.
-function syncAuthoritativeFarmTarget(status) {
-  const targetMap = String(status?.farmTarget?.targetMap ?? '');
-  if (!/^[a-z0-9_]{1,31}$/.test(targetMap)) return;
-  const summary = mapInfoData?.maps?.[targetMap];
-  const name =
-    summary?.name ?? lastState?.grindTarget?.name ?? targetMap;
-  $('#grindTargetSummary').textContent = `目標：${name}`;
 }
 // A non-JSON reply to the farm-target press: one read of the state shows whether the server did take the target (no retry loop).
 async function reconcileFarmTargetAfterNonJsonResponse(mapId) {
@@ -6965,8 +7135,7 @@ async function ensureWorldMapTravelPresentation() {
     stopPresentation: () => media.stop(),
     showFallback: destination => { if (!worldMapTravelWaiting) media.showFallback(destination); },
     pauseBgm: () => $('#bgm').pause(),
-    resumeBgm: (mapId) => setMusicContext(mapId ||
-      farmMapAvailabilityData?.player?.currentMap || lastState?.derived?.map),
+    resumeBgm: (mapId) => setMusicContext(mapId || musicMapContext()),
     onStage: (stage) => {
       if (stage === 'PREFLIGHT_PENDING') {
         worldMapTravelWaiting = false;
@@ -7094,7 +7263,7 @@ async function openWorldMap() {
     presentation.dispose();
     worldMapTravelLifetime.abort();
     worldMapTravelLifetime = new AbortController();
-    setMusicContext(farmMapAvailabilityData?.player?.currentMap || lastState?.derived?.map);
+    setMusicContext(musicMapContext());
   }
   if (!presentation.open()) return;
   $('#worldMapNotice').classList.add('hidden');
@@ -7754,7 +7923,9 @@ function applyStateBody(incoming) {
     resetAppCommandScope();
     window.dispatchEvent(new Event('merchant-scope-reset'));
   }
+  if (incoming.character?.look && lastState?.character?.charId === state.character?.charId) odinRblStage?.updateSelfLook(state.character.look);
   lastState = state;
+  void globalThis.roOdinScene?.then?.(view => view?.updateAppearance?.());
   if (Array.isArray(incoming.inventory))
     window.dispatchEvent(new CustomEvent('inventory-state', {detail: state}));
   if (!incoming.partial && state.derived?.domainRevisions?.quest !== undefined)
@@ -7797,7 +7968,7 @@ function applyStateBody(incoming) {
   if (Array.isArray(state.items)) setLoot(state.items);
   if (Number.isFinite(state.derived?.pickups)) setLoot(state.derived.pickups);
   setSupplyCycle(state.derived);
-  syncGrindTargetSummary(state.grindTarget);
+  syncGrindTargetSummary(state);
 }
 // A pushed frame is applied synchronously; true only when it really reached the screen (a pushed full unlocks on this).
 function applyPushed(incoming) {
@@ -7855,12 +8026,15 @@ function applyAutomationController(controller, scope = lastState?.automationNati
 function applyGameEntryLeanState(incoming) {
   if (incoming?.contract !== 'GAME_ENTRY_LEAN_STATE' || !incoming.uiReady)
     throw new Error('最小遊戲狀態尚未就緒');
+  if (typeof stateDeltaClient !== 'undefined') incoming = stateDeltaClient.authoritative(incoming, null, true);
   const state = mergeDashboardState(lastState, incoming, 'game-entry');
+  StateDelta.removePaths(state, incoming.removed);
   if (lastState?.character?.charId !== state.character?.charId) {
     resetAppCommandScope();
     window.dispatchEvent(new Event('merchant-scope-reset'));
   }
   lastState = state;
+  void globalThis.roOdinScene?.then?.(view => view?.updateAppearance?.());
   sessionStartedAt = state.startedAt;
   sessionEndedAt = state.endedAt ?? null;
   currentRunning = Boolean(state.running);
@@ -7954,16 +8128,11 @@ async function hydrateCharacterSelectionEquipment(charId) {
     if (!intent.isCurrent() || Number(session.account?.characterId) !== Number(charId) ||
         Number(gameEntryBootstrap?.character?.charId) !== Number(charId)) return;
     characterShowcase.equipment = session.equipment ?? [];
-    paintRankingCharacter(
-      $('#selectPaperdoll'),
-      {
-        classId: Number(session.account?.classId ?? 0),
-        appearance: session.account,
-        equipment: characterShowcase.equipment,
-      },
-      'stand',
-      0,
-    );
+    const character = gameEntryBootstrap.character;
+    if (window.RoAppearanceEnabled) {
+      await window.RoSelectionPaperdoll?.update({look: character.look, action: 'stand', dir: Number($('#selectPaperdoll').dataset.direction ?? 0)});
+      return;
+    }
   } catch {
     // Equipment is deferred decoration; character selection remains usable.
   }
@@ -8021,6 +8190,7 @@ async function enter(latencyTrace = null, autoEnter = false, intent = beginClass
   paintLoginServerStatus(health.ok === true);
   applyObservationPolicy(session.observationPolicy);
   authenticated = Boolean(session.account);
+  globalThis.GhostIslandItemActions = Object.freeze(session.itemActions ?? []);
   applyWebExperienceTelemetry(session.webExperienceTelemetry);
   syncSupportDebugBanner(session.supportSession);
   let returnNotice = oauthReturnNotice();
@@ -8151,21 +8321,6 @@ const persistentLifeState = { charId: null, data: null, timelineOpen: false };
 // quantity decrement.
 const nonConsumableTravelItemIds = new Set([601, 602]);
 
-function authoritativePositionOf(live) {
-  return {
-    map: String(live?.map ?? ''),
-    x: Number(live?.x ?? live?.playerX),
-    y: Number(live?.y ?? live?.playerY),
-  };
-}
-
-function authoritativePositionChanged(before, after) {
-  return Boolean(after?.map) && (
-    before?.map !== after.map ||
-    (Number.isFinite(before?.x) && Number.isFinite(after?.x) && before.x !== after.x) ||
-    (Number.isFinite(before?.y) && Number.isFinite(after?.y) && before.y !== after.y)
-  );
-}
 
 function formatPersistentLifeDuration(session) {
   if (!session?.startedAt || !session?.endedAt) return null;
@@ -8309,6 +8464,8 @@ async function enterGame(latencyTrace = null, intent = captureClassicAccountScop
     throw error;
   }
 }
+// G8L-211: the entered character is the entry bootstrap's; a previous character's lastState never stands in.
+function entryCharacterId() { return Number(gameEntryBootstrap?.character?.charId ?? 0); }
 async function enterGameUnguarded(latencyTrace = null, intent = captureClassicAccountScope()) {
   if (!intent.isCurrent()) return;
   resetNativeLog(gameEntryBootstrap?.character?.charId);
@@ -8332,7 +8489,7 @@ async function enterGameUnguarded(latencyTrace = null, intent = captureClassicAc
   ]);
   if (!intent.isCurrent()) return;
   // RETIRE: persistent-life has no mounted player window; do not resurrect its automatic HTTP read.
-  characterResetCharId = Number(gameEntryBootstrap?.character?.charId ?? lastState?.character?.charId ?? 0);
+  characterResetCharId = entryCharacterId();
   void refreshCharacterResetInfo().catch(() => {});
   clearInterval(streamWatchdog);
   closeCombatStream();
@@ -9240,7 +9397,6 @@ document.querySelectorAll('[data-tab]').forEach((button) =>
           ? beginLatencyInteraction('inventory_open')
           : null;
     if(window.ServiceEntryContext?.navigate(button.dataset.tab)===false)return;
-    playCombatSound('uiOriginalButton', 0, '', 0, 0.38);
     document
       .querySelectorAll('[data-tab],.panel')
       .forEach((element) => element.classList.remove('active'));
@@ -9278,10 +9434,6 @@ document.querySelectorAll('[data-tab]').forEach((button) =>
       void loadMapInfo().catch((error) => {
         $('#mapInfoSource').textContent = error.message;
       });
-    if (button.dataset.tab === 'skills')
-      void loadSkillTrees().catch((error) => {
-        $('#skillNotice').textContent = error.message;
-      });
     if (button.dataset.tab === 'rankings' && !rankingState.loaded) {
       const currentClassId = Number(
         lastState?.derived?.jobId ?? lastState?.character?.classId ?? 0,
@@ -9292,6 +9444,20 @@ document.querySelectorAll('[data-tab]').forEach((button) =>
     }
   }),
 );
+// Opening / closing the overlay is what a 能力 / 技能 tab click used to be; the skill data waits for the first time 技能 is shown.
+window.addEventListener('top-bar:character', async ({ detail }) => {
+  const changed = detail.open !== characterSheetOpen;
+  characterSheetOpen = detail.open;
+  if (detail.open && detail.subtab === 'skills')
+    void loadSkillTrees().catch((error) => {
+      $('#skillNotice').textContent = error.message;
+    });
+  if (!changed) return;
+  void reportWebPresence();
+  restartCombatDelivery();
+  restartStatePolling();
+  if (detail.open) await refresh({ full: true });
+});
 document.addEventListener('visibilitychange', async () => {
   if (document.hidden) webLatencyTrace.hiddenAt = performance.now();
   const resumeTrace = !document.hidden
@@ -9333,18 +9499,12 @@ document.addEventListener('click', (event) => {
     playCombatSound('uiOriginalCancel', 0, '', 0, 0.38);
     return;
   }
-  if (button.matches('#loginForm button, #characterSelectForm button, #logout')) {
-    playCombatSound('uiOriginalButton', 0, '', 0, 0.38);
-    return;
-  }
-  if (button.matches('#cardArtPreviewAction') && button.dataset.itemAction !== 'card') return;
-  if (button.matches('.card-merge-candidate')) return;
-  if (button.matches('[data-inventory]')) return;
-  playCombatSound('uiOriginalButton', 0, '', 0, 0.38);
+  // RBL plays the button sound when the login is sent and when a character is chosen (LoginEngine.js:234, CharEngine.js:785),
+  // through Sound.play without a volume: the sound preference alone (SoundManager.js:123-125).
+  if (button.matches('#loginForm button, #characterSelectForm button')) playCombatSound('uiOriginalButton');
 }, true);
 document.querySelectorAll('[data-inventory]').forEach((button) =>
   button.addEventListener('click', () => {
-    playCombatSound('uiOriginalButton', 0, '', 0, 0.38);
     document
       .querySelectorAll('[data-inventory]')
       .forEach((element) => element.classList.remove('active'));
@@ -9394,10 +9554,6 @@ function observeStatAllocationField(field, value) {
     if (field === 'statusPoint') intent.statPointsFresh = true;
     retireClosedStatIntent(intent);
   }
-}
-function observeSkillAllocationField(field) {
-  if (['skills', 'skillPoint', 'basicSkillLevel'].includes(field))
-    for (const projection of skillCommandProjections.values()) projection[field] = false;
 }
 let appCommandController = null, appCommandCharId = null, appCommandPageHidden = false;
 function resetAppCommandScope() {
@@ -9510,27 +9666,6 @@ const statHoldTiming = Object.freeze({
   minimumIntervalMs: 65,
   accelerationPerMs: 0.04,
 });
-function awaitPushed(check, timeoutMs, signal = null) {
-  return new Promise((resolve) => {
-    let timer = null;
-    const waiter = () => {
-      const value = check();
-      if (value) done(value);
-    };
-    const done = (value) => {
-      clearTimeout(timer);
-      pushedStateWaiters.delete(waiter);
-      signal?.removeEventListener('abort', cancel);
-      resolve(value);
-    };
-    const cancel = () => done(null);
-    if (signal?.aborted) return resolve(null);
-    signal?.addEventListener('abort', cancel, { once: true });
-    pushedStateWaiters.add(waiter);
-    if (timeoutMs !== null) timer = setTimeout(() => done(null), timeoutMs);
-    waiter();
-  });
-}
 function currentStatDomainState() {
   const source = lastState?.derived ?? lastState?.character ?? {};
   const advertisedRevision =
@@ -9638,6 +9773,7 @@ async function sendStatIntent(intent, latencyTrace = null) {
   return api('/api/status-point', {
     method: 'POST', command: true, ...scope, headers: { 'content-type': 'application/json' }, latencyTrace,
     body: JSON.stringify({ commandId: intent.commandId, characterId: intent.characterId, stat: intent.stat,
+      ...(intent.amount === undefined ? {} : { amount: intent.amount }),
       ...(statAuthoritativeState.hasStatRevision ? { expectedRevision: statAuthoritativeState.statRevision } : {}) }),
   });
 }
@@ -9692,7 +9828,7 @@ async function processStatCommandQueue(intent) {
   }
   if (scope.isCurrent()) renderStatQueueProjection();
 }
-function addStatusPoint(stat) {
+function addStatusPoint(stat, amount) {
   if (!['str', 'agi', 'vit', 'int', 'dex', 'luk'].includes(stat))
     return Promise.resolve({ accepted: false, reason: 'invalid_stat' });
   const charId = Number(lastState?.character?.charId ?? lastState?.character?.characterId);
@@ -9718,7 +9854,7 @@ function addStatusPoint(stat) {
     }),
     intent = {
       commandId: crypto.randomUUID(),
-      stat,
+      stat, ...(amount === undefined ? {} : { amount }),
       characterId: statCharacterId,
       resolve: resolveIntent,
       experience: statExperience,
@@ -9738,6 +9874,21 @@ function addStatusPoint(stat) {
   void processStatCommandQueue(intent);
   return completion;
 }
+let statInputBatch = null, statInputTimer = null;
+function flushStatInput() {
+  clearTimeout(statInputTimer); statInputTimer = null;
+  const batch = statInputBatch; statInputBatch = null;
+  if (batch?.scope.isCurrent()) void addStatusPoint(batch.stat, batch.amount);
+}
+function collectStatPoint(stat) {
+  const charId = Number(lastState?.character?.charId ?? lastState?.character?.characterId);
+  if (!Number.isSafeInteger(charId)) return;
+  clearTimeout(statInputTimer); statInputTimer = null;
+  if (statInputBatch && (statInputBatch.stat !== stat || !statInputBatch.scope.isCurrent())) flushStatInput();
+  statInputBatch ??= { stat, amount: 0, scope: appCommandScope(charId) };
+  statInputBatch.amount = Math.min(100, statInputBatch.amount + 1);
+  $('#statNotice').textContent = `準備配點（${statInputBatch.amount}）`;
+}
 function stopStatHold() {
   statHoldToken += 1;
   clearTimeout(statHoldDelay);
@@ -9753,6 +9904,7 @@ function stopStatHold() {
   }
   statHoldPointerId = null;
   statHoldButton = null;
+  if (statInputBatch) { clearTimeout(statInputTimer); statInputTimer = setTimeout(flushStatInput, 250); }
 }
 function statHoldInterval(elapsedMs) {
   return Math.max(
@@ -9762,7 +9914,8 @@ function statHoldInterval(elapsedMs) {
 }
 async function continueStatHold(stat, token) {
   if (token !== statHoldToken) return;
-  void addStatusPoint(stat);
+  if (!statInputBatch?.scope.isCurrent()) { stopStatHold(); return; }
+  collectStatPoint(stat);
   if (token !== statHoldToken) return;
   statHoldTimer = setTimeout(
     () => continueStatHold(stat, token),
@@ -9783,7 +9936,7 @@ $('#stats').addEventListener('pointerdown', (event) => {
   try {
     button.setPointerCapture?.(event.pointerId);
   } catch {}
-  addStatusPoint(stat);
+  collectStatPoint(stat);
   statHoldDelay = setTimeout(() => {
     statHoldStartedAt = performance.now();
     continueStatHold(stat, token);
@@ -9981,16 +10134,8 @@ $('#skillList').onclick = async (event) => {
   const skillCharId = Number(lastState?.character?.charId),
     scope = appCommandScope(skillCharId), meta = characterCommandMeta('inventory'),
     commandId = meta.commandId ?? crypto.randomUUID(), bus = globalThis.StateDelta.commands,
-    projection = { skillId, charId: skillCharId, skills: true, skillPoint: true, basicSkillLevel: true },
-    before = Number(lastState?.derived?.skills?.find(skill => Number(skill.id) === skillId)?.level ??
-      (skillId === 1 ? lastState?.derived?.basicSkillLevel : 0) ?? 0);
+    projection = { skillId, charId: skillCharId };
   skillCommandProjections.set(commandId, projection);
-  if (lastState?.derived) {
-    lastState = { ...lastState, derived: { ...lastState.derived,
-      skills: (lastState.derived.skills ?? []).map(skill => Number(skill.id) === skillId ? { ...skill, level: before + 1, lv: before + 1 } : skill),
-      skillPoint: Math.max(0, Number(lastState.derived.skillPoint ?? 0) - 1), ...(skillId === 1 ? { basicSkillLevel: before + 1 } : {}) } };
-    setCharacter(lastState.character, lastState.derived);
-  }
   button.disabled = true;
   $('#skillNotice').textContent = '技能配點確認中';
   const waiting = globalThis.StateDelta.followResult(commandId, { ...scope, charId: skillCharId, deadlineMs: 15_000,
@@ -10018,10 +10163,6 @@ $('#skillList').onclick = async (event) => {
     if (outcome === 'CONFIRMED') $('#skillNotice').textContent = '伺服器已確認技能配點';
     else if (outcome === 'UNKNOWN_CLOSED') $('#skillNotice').textContent = globalThis.StateDelta.COMMAND_OUTCOME_TEXT.UNKNOWN_CLOSED;
     else {
-      if (lastState?.derived) lastState = { ...lastState, derived: { ...lastState.derived,
-        skills: projection.skills ? (lastState.derived.skills ?? []).map(skill => Number(skill.id) === skillId ? { ...skill, level: before, lv: before } : skill) : lastState.derived.skills,
-        skillPoint: Number(lastState.derived.skillPoint ?? 0) + (projection.skillPoint ? 1 : 0), ...(skillId === 1 && projection.basicSkillLevel ? { basicSkillLevel: before } : {}) } };
-      if (lastState?.character) setCharacter(lastState.character, lastState.derived);
       $('#skillNotice').textContent = skillRefusalText(settled);
     }
   } finally { if (scope.isCurrent()) { skillCommandProjections.delete(commandId); button.disabled = false; } }
@@ -10160,12 +10301,9 @@ function setItemActionNotice(message) {
   $('#equipmentItemNotice').textContent = message;
 }
 async function confirmItemAction(action, trackedIdentity, before, experienceTrace = null, optimisticKey = null, commandId = null) {
-  const beforePosition = authoritativePositionOf(lastState?.derived);
-  const nonConsumableTravelItem =
-    action === 'use' && nonConsumableTravelItemIds.has(Number(before?.itemId));
   const charId = Number(lastState?.character?.charId), scope = appCommandScope(charId);
-  // Native fields / command rows settle; the deadline changes feedback, not the outcome.
-  const settled = await globalThis.StateDelta.raceItemCommand({
+  // Only this commandId's Native result settles; the deadline changes feedback, not the outcome.
+  const settled = await globalThis.StateDelta.settleItemCommand({
     commandId,
     charId,
     isCurrent: scope.isCurrent, signal: scope.signal,
@@ -10173,81 +10311,34 @@ async function confirmItemAction(action, trackedIdentity, before, experienceTrac
       if (scope.isCurrent())
         setItemActionNotice(globalThis.StateDelta.COMMAND_OUTCOME_TEXT[status] ?? globalThis.StateDelta.COMMAND_OUTCOME_TEXT.CHECKING);
     },
-    pushed: (signal, limitMs) => awaitPushed(() => {
-    const live = lastState?.derived ?? null;
-    const entry = (lastState?.inventory ?? []).find((candidate) =>
-      inventoryMatchesIdentity(candidate, trackedIdentity)) ?? null;
-    const afterPosition = authoritativePositionOf(live);
-    const done =
-      action === 'card'
-        ? !entry || Number(entry.amount) < Number(before?.amount ?? 0)
-        : action === 'equip'
-          ? entry?.equipped === true
-          : action === 'unequip'
-            ? entry?.equipped === false
-          : nonConsumableTravelItem
-            ? Boolean(entry) &&
-              Number(entry.amount) === Number(before?.amount) &&
-              authoritativePositionChanged(beforePosition, afterPosition)
-            : !entry || Number(entry.amount) < Number(before?.amount ?? 0);
-    return done ? { entry, live } : null;
-  }, limitMs, signal),
   });
   // Scope cancellation is not a refusal; the caller only releases its locks.
   if (settled.cancelled || !scope.isCurrent()) return null;
-  const hit = settled.hit ?? null;
   const refusal = settled.rejected ?? null;
-  const confirmed = Boolean(hit) || Boolean(settled.confirmed);
-  const after = hit?.entry ?? null;
-  const latestLive = hit?.live ?? null;
+  const confirmed = Boolean(settled.confirmed);
   if (confirmed) {
     markExperienceAuthoritative(experienceTrace);
     if (action === 'use' && Number(before?.itemId) === 601)
       playCombatSound('flyWing', 0, '', 0, 0.72);
-    // Only this slot changes in the pushed base; other actions remain projections.
-    const generation = after?.inventoryGeneration ?? latestLive?.inventoryGeneration;
-    const inventory = globalThis.GhostIslandItemOptimistic.confirmSlot(lastState?.inventory ?? [],
-      (item) => inventoryMatchesIdentity(item, trackedIdentity), after, generation, optimisticItemActions.get(optimisticKey));
-    const equipment = inventory.filter((item) => item.category === 'equipment' && item.equipped).map(itemEquipmentEntry);
-    const domainRevisions = {
-      ...(lastState?.domainRevisions ?? {}),
-      ...(latestLive?.domainRevisions ?? {}),
-    };
-    lastState = {
-      ...lastState,
-      inventory,
-      equipment,
-      domainRevisions,
-      derived: lastState?.derived
-        ? {
-            ...lastState.derived,
-            domainRevisions: {
-              ...(lastState.derived.domainRevisions ?? {}),
-              ...(latestLive?.domainRevisions ?? {}),
-            },
-          }
-        : lastState?.derived,
-    };
-    setInventory(inventory);
-    setEquipment(lastState.character, optimisticItemActions.size ? equippedItemEntries() : equipment);
+    // G8L-211 R3: the projection ends with the result and the bag shows the latest push as it stands; nothing is written back.
+    optimisticItemActions.delete(optimisticKey);
+    setInventory(lastState?.inventory ?? []);
+    setEquipment(lastState?.character, optimisticItemActions.size ? equippedItemEntries() : lastState?.equipment ?? []);
   }
   setItemActionNotice(
     refusal
       ? globalThis.StateDelta.itemRefusalText(refusal)
-      : confirmed
-      ? action === 'card'
+      : action === 'card'
         ? '伺服器已確認卡片插入裝備'
         : action === 'use'
           ? '伺服器已確認使用道具'
           : action === 'equip'
             ? '伺服器已確認穿上裝備'
-            : '伺服器已確認卸下裝備'
-      : globalThis.StateDelta.COMMAND_OUTCOME_TEXT.CHECKING,
+            : '伺服器已確認卸下裝備',
   );
-  if (confirmed && action === 'card') {
-    selectedCardBinId = null;
-    selectedCardItemKey = null;
-    selectedCardInventoryIndex = null;
+  if (action === 'card'
+    && inventoryIdentityKey(selectedCardIdentity()) === inventoryIdentityKey(trackedIdentity)) {
+    closeCardMergeDialog({restoreFocus: false});
   }
   if (!confirmed && optimisticKey) optimisticItemActions.delete(optimisticKey);
   return confirmed;
@@ -10273,6 +10364,10 @@ document.addEventListener('dblclick', async (event) => {
   let action = item.dataset.action;
   if (action === 'card') {
     item.classList.remove('pending');
+    if (pendingItemCommands.has(inventoryIdentityKey(identity))) {
+      setItemActionNotice('此道具操作仍在伺服器確認中');
+      return;
+    }
     openCardMergeDialog(item);
     setItemActionNotice('請選擇要插入卡片的裝備');
     return;
@@ -10282,12 +10377,19 @@ document.addEventListener('dblclick', async (event) => {
     && hasInventoryIdentity(cardIdentity)
     && item.dataset.category === 'equipment')
     action = 'card';
-  if (!['use', 'equip', 'unequip'].includes(action)) {
+  if (!globalThis.GhostIslandItemActions?.includes(action)) {
     item.classList.remove('pending');
     setItemActionNotice('此道具目前沒有可用操作');
     return;
   }
-  const trackedIdentity = action === 'card' ? cardIdentity : identity;
+  const cardIntent = action === 'card' ? $('#cardMergeDialog')?.cardIntent : null;
+  const trackedIdentity = cardIntent?.source ?? (action === 'card' ? cardIdentity : identity);
+  if (action === 'card' && (!cardIntent || !cardPickerCurrent(cardIntent.frozen))) {
+    closeCardMergeDialog({restoreFocus: false});
+    item.classList.remove('pending');
+    setItemActionNotice('道具資料已更新，請重新選擇卡片');
+    return;
+  }
   const pendingKey = inventoryIdentityKey(trackedIdentity);
   appCommandScope(Number(lastState?.character?.charId));
   if (pendingItemCommands.has(pendingKey) || appCommandLaneFull()) {
@@ -10305,8 +10407,7 @@ document.addEventListener('dblclick', async (event) => {
       )
     : null;
   markExperienceRequest(experience);
-  const before = inventoryItems.find((entry) =>
-    inventoryMatchesIdentity(entry, trackedIdentity));
+  const before = inventoryItems.find((entry) => inventoryMatchesIdentity(entry, trackedIdentity));
   // W2 fix5 (審查 MAJOR-2): a refused or failed action withdraws only its own projection. Every slot shows the pushed state
   // (lastState.inventory, which may have moved on while it waited) with the other pending actions still projected on top; no
   // click-time snapshot is restored and nothing is read.
@@ -10315,19 +10416,6 @@ document.addEventListener('dblclick', async (event) => {
     setInventory(lastState?.inventory ?? []);
     setEquipment(lastState?.character, optimisticItemActions.size ? equippedItemEntries() : lastState?.equipment ?? []);
   };
-  if (action === 'equip' || action === 'unequip')
-    playCombatSound(equipSoundKey(before), 0, '', 0, 0.56);
-  else if (action === 'use')
-    playCombatSound(
-      /potion|藥水/i.test(item.dataset.name || item.textContent || '')
-        ? 'itemDrinkPotion'
-        : 'uiConfirm',
-      0,
-      '',
-      0,
-      0.5,
-    );
-  else if (action === 'card') playCombatSound('uiConfirm', 0, '', 0, 0.5);
   pendingItemCommands.add(pendingKey);
   if (action !== 'card') {
     // G8L-201: show the expected result now; withdraw() above drops it on a refusal or failure.
@@ -10340,6 +10428,15 @@ document.addEventListener('dblclick', async (event) => {
   const itemCommand = characterCommandMeta('inventory'), scope = appCommandScope(Number(lastState?.character?.charId));
   const charId = Number(lastState?.character?.charId);
   const observer = {charId, pendingKey, resume: null}; itemCommandObservers.set(itemCommand.commandId, observer);
+  let released = false;
+  const release = () => {
+    if (released) return;
+    released = true;
+    itemCommandObservers.delete(itemCommand.commandId);
+    optimisticItemActions.delete(pendingKey);
+    pendingItemCommands.delete(pendingKey);
+    item.classList.remove('pending');
+  };
   const waiting = confirmItemAction(action, trackedIdentity, before, experience, pendingKey, itemCommand.commandId);
   void api('/api/item-action', {
       method: 'POST', command: true, ...scope,
@@ -10347,17 +10444,22 @@ document.addEventListener('dblclick', async (event) => {
       latencyTrace: experience,
       body: JSON.stringify({
         action,
+        itemId: cardIntent?.source.itemId,
         binId: trackedIdentity.binId,
         itemKey: trackedIdentity.itemKey,
         inventoryIndex: trackedIdentity.inventoryIndex ?? undefined,
         inventoryGeneration: Number.isInteger(before?.inventoryGeneration)
           ? before.inventoryGeneration
           : undefined,
-        targetBinId: action === 'card' ? identity.binId : undefined,
-        targetItemKey: action === 'card' ? identity.itemKey : undefined,
+        targetItemId: cardIntent?.target.itemId,
+        targetBinId: cardIntent?.target.binId,
+        targetItemKey: cardIntent?.target.itemKey,
         targetInventoryIndex: action === 'card'
-          ? (identity.inventoryIndex ?? undefined)
+          ? (cardIntent?.target.inventoryIndex ?? undefined)
           : undefined,
+        targetRefine: cardIntent?.targetSeen.refine,
+        targetCardIds: cardIntent?.targetSeen.cardIds,
+        targetInventoryGeneration: cardIntent?.targetSeen.inventoryGeneration,
         ...itemCommand,
       }),
     }).then(posted => {
@@ -10384,6 +10486,8 @@ document.addEventListener('dblclick', async (event) => {
     item.classList.remove('pending');
     // Only a REJECTED / closed result rolls back (null: the character changed meanwhile, nothing to show).
     if (confirmed === false) withdraw();
+    // A result unlocks the source at once, not after the trace below; a null result is released by finally.
+    if (confirmed !== null) release();
     await settleExperienceTrace(experience, {
       success: confirmed === true,
       errorCode: confirmed === true ? null : 'VISIBLE_NOT_CONFIRMED',
@@ -10392,11 +10496,6 @@ document.addEventListener('dblclick', async (event) => {
     if (!scope.isCurrent()) return;
     setItemActionNotice('結果未定，繼續等候伺服器推送');
   } finally {
-    if (scope.isCurrent()) {
-      itemCommandObservers.delete(itemCommand.commandId);
-      optimisticItemActions.delete(pendingKey);
-      pendingItemCommands.delete(pendingKey);
-      item.classList.remove('pending');
-    }
+    if (scope.isCurrent()) release();
   }
 });
