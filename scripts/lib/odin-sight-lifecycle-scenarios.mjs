@@ -274,12 +274,10 @@ export const LIFECYCLE_SCENARIOS = [
     await s.waitPosts(1);
     s.eye(true);
     await s.waitOpen();
-    await s.until('scene active', async () => (await s.probe()).sceneActive);
     s.eye(false);
     await s.settled();
     assert.equal(await s.isOpen(), false);
-    assert.equal((await s.view()).open, false);
-    await s.until('scene inactive', async () => (await s.probe()).sceneActive === false);
+    assert.equal((await s.view()).open, false); // R3: no self-written scene to wait for (roOdinScene is archived)
     assert.equal((await s.diag()).wanted, true, 'the on is still on its way');
     assert.equal(await stored(s), '1');
     s.receipt(s.posts[0]);

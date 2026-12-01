@@ -11,8 +11,10 @@ import { fileURLToPath } from 'node:url';
 import { watchMemory } from './lib/odin-fx-hook-mutants.mjs';
 
 const D = 'ops/ro-stack/dashboard/';
-const AUDIO = D + 'combat-audio.mjs', ENGINE = D + 'archive/self-written/odin-fx-engine.mjs', EYE = D + 'odin-eye.js', DAMAGE = D + 'odin-eye-damage.js', APP = D + 'app.js';
-const NODE = './test-g211-sound-distance.mjs', FX = './test-g211-fx-eye.mjs', BROWSER = './test-g211-sound-distance-browser.mjs';
+const AUDIO = D + 'combat-audio.mjs', ENGINE = D + 'archive/self-written/odin-fx-engine.mjs', EYE = D + 'odin-eye.js', APP = D + 'app.js';
+const NODE = './test-g211-sound-distance.mjs', BROWSER = './test-g211-sound-distance-browser.mjs';
+// R3: with the FX engine archived the only page sound that asks the eye's soundCell is a sight state sound (odin-eye.js sound -> playEffect state).
+const Q4 = './test-g211-q4-audio.mjs', STATE_SOUND = '^app wiring: the eye plays the cloaking';
 
 const cases = [
   // createSoundOutput.cellIn: a cell is two finite numbers, from a value or a function of the snapshot
@@ -53,7 +55,6 @@ const cases = [
   { name: 'no-buffer-starts', file: AUDIO, edits: [['      if (!buffer) return;\n', '']] },
   { name: 'gate-not-checked-after-decode', file: AUDIO, edits: [['      if (!valid()) return; // Effect owner may have closed/expired while decoding its buffer.\n', '']] },
   // #595 review MINOR-3: the same line, killed by the app-wiring case alone (the eye closes while the three buffers decode)
-  { name: 'gate-not-checked-after-decode-eye-closes', file: AUDIO, pattern: '^app wiring: closing the eye during the decode', edits: [['      if (!valid()) return; // Effect owner may have closed/expired while decoding its buffer.\n', '']] },
   { name: 'context-state-ignored', file: AUDIO, edits: [["if (ctx.state !== 'running') {", 'if (false) {']] },
   { name: 'context-state-only-closed', file: AUDIO, edits: [["ctx.state !== 'running'", "ctx.state === 'closed'"]] },
   { name: 'gain-not-clamped', file: AUDIO, edits: [['const gain = Math.min(factor * volume(), 1);', 'const gain = factor * volume();']] },
@@ -90,42 +91,8 @@ const cases = [
   { name: 'combat-positionof-default-removed', file: AUDIO, edits: [['positionOf: cellOf = () => null,', 'positionOf: cellOf,']] },
   // place (main's #609 body; S17 adds the sound source): the source, then the judgements of place that S17's tests reach.
   // The rest of place's judgements are #609's own table (scripts/lib/odin-fx-hook-mutants.mjs), see COVERED below.
-  { name: 'engine-soundcell-default-removed', file: ENGINE, pattern: 'made without a soundCell', edits: [['soundCell = () => null, diagnose', 'soundCell, diagnose']] },
-  { name: 'sound-cell-dropped', file: ENGINE, edits: [['playEffect(name, when, validity(), cellOf);', 'playEffect(name, when, validity());']] },
-  { name: 'place-ignores-ground-cell', file: ENGINE, edits: [['const cellOf = groundCell ?? (view => soundCell(entity, view));', 'const cellOf = view => soundCell(entity, view);']] },
-  { name: 'place-never-follows', file: ENGINE, edits: [['const cellOf = groundCell ?? (view => soundCell(entity, view));', 'const cellOf = groundCell;']] },
-  { name: 'place-cell-read-at-spawn', file: ENGINE, pattern: '^spawn: a followed', edits: [['const cellOf = groundCell ?? (view => soundCell(entity, view));', 'const cellOf = groundCell ?? soundCell(entity, null);']] },
-  { name: 'place-view-not-passed', file: ENGINE, edits: [['const cellOf = groundCell ?? (view => soundCell(entity, view));', 'const cellOf = groundCell ?? (() => soundCell(entity));']] },
-  { name: 'place-follows-self', file: ENGINE, edits: [['const cellOf = groundCell ?? (view => soundCell(entity, view));', 'const cellOf = groundCell ?? (view => soundCell(selfId(), view));']] },
-  { name: 'place-cell-line-removed', file: ENGINE, pattern: '^spawn: ', edits: [['      const cellOf = groundCell ?? (view => soundCell(entity, view));\n', '']] },
-  { name: 'undrawn-sound-cell-dropped', file: ENGINE, pattern: '^spawn: a row not drawn', edits: [['num(d.delayWav), choice, cellOf);\n            continue;', 'num(d.delayWav), choice);\n            continue;']] },
-  { name: 'drawn-sound-cell-dropped', file: ENGINE, edits: [['* n + num(d.delayWav), choice, cellOf);', '* n + num(d.delayWav), choice);']] },
-  { name: 'instance-sound-not-kept', file: ENGINE, pattern: '^spawn: a looping', edits: [['instance.soundAt = cellOf; ', '']] },
-  { name: 'replay-sound-cell-dropped', file: ENGINE, pattern: '^spawn: a looping', edits: [['choice, instance.soundAt); } catch', 'choice); } catch']] },
-  { name: 'spawn-ground-cell-not-passed', file: ENGINE, edits: [['position, 0, undefined, false, groundCell);', 'position, 0, undefined, false);']] },
-  { name: 'hold-ground-cell-not-passed', file: ENGINE, pattern: '^spawn: a ', edits: [['token, until, persistent, groundCell); }', 'token, until, persistent); }']] },
-  { name: 'place-enabled-not-checked', file: ENGINE, pattern: '^spawn: without WebGL', edits: [['if (!enabled() || !Number.isFinite(startTick)', 'if (!Number.isFinite(startTick)']] },
-  { name: 'place-start-not-finite', file: ENGINE, pattern: '^spawn: effects that', edits: [['!Number.isFinite(startTick) || expiry', 'expiry']] },
-  { name: 'place-too-old-kept', file: ENGINE, pattern: '^spawn: effects that', edits: [[' || expiry <= now()) return 0;', ') return 0;']] },
-  { name: 'place-undefined-silent', file: ENGINE, test: FX, pattern: 'FX all 44', edits: [["if (!Array.isArray(definitions)) { report('undefined-effect', effectId); return 0; }", 'if (!Array.isArray(definitions)) return 0;']] },
-  { name: 'place-no-origin-invented', file: ENGINE, pattern: '^spawn: effects that', edits: [['if (!point(origin)) return 0; // Never invent', 'if (false) return 0; // Never invent']] },
-  { name: 'place-position-ignored', file: ENGINE, pattern: '^app wiring: a followed', edits: [['const origin = position === undefined ? project(entity, ZERO) : position;', 'const origin = project(entity, ZERO);']] },
-  { name: 'place-cap-gone', file: ENGINE, test: FX, pattern: 'FX cap96', edits: [['if (active.length >= LIMIT.instances) evict();', '']] },
-  { name: 'place-failed-kept', file: ENGINE, test: FX, edits: [['if (instance.failed) { retire(instance); continue; }', '']] },
   // the eye: its playEffect gate and soundCell lines
-  { name: 'eye-cell-dropped', file: EYE, edits: [['options.playEffect?.(wav, tick, valid, cell),', 'options.playEffect?.(wav, tick, valid),']] },
-  { name: 'eye-gate-not-visible', file: EYE, pattern: '^eye: a page turned', edits: [['alive: () => st.opened && visible(),', 'alive: () => st.opened,']] },
-  { name: 'eye-gate-no-owner', file: EYE, test: FX, pattern: 'FX audio async decode', edits: [['options.playEffect?.(wav, tick, valid, cell),', 'options.playEffect?.(wav, tick, () => st.opened && visible(), cell),']] },
-  { name: 'eye-sound-cell-gone', file: EYE, edits: [['      soundCell: (entity, view) => options.soundCell?.(entity, view) ?? null,\n', '']] },
-  { name: 'eye-view-not-passed', file: EYE, edits: [['options.soundCell?.(entity, view) ?? null', 'options.soundCell?.(entity) ?? null']] },
-  { name: 'eye-soundcell-optional-call', file: EYE, edits: [['options.soundCell?.(entity, view) ?? null', 'options.soundCell(entity, view) ?? null']] },
-  { name: 'eye-soundcell-nullish-dropped', file: EYE, edits: [['options.soundCell?.(entity, view) ?? null', 'options.soundCell?.(entity, view)']] },
   // placeEffect (odin-eye-damage.js): a given ground cell is the sound's cell
-  { name: 'effect-ground-cell-unused', file: DAMAGE, edits: [['const cell = given ? [position.x, position.y] : undefined;', 'const cell = undefined;']] },
-  { name: 'effect-ground-cell-inverted', file: DAMAGE, edits: [['const cell = given ? [position.x, position.y] : undefined;', 'const cell = !given ? [0, 0] : undefined;']] },
-  { name: 'effect-ground-cell-axes-swapped', file: DAMAGE, edits: [['[position.x, position.y]', '[position.y, position.x]']] },
-  { name: 'effect-held-cell-not-passed', file: DAMAGE, pattern: '^spawn: a held', edits: [['last.persistent, cell) :', 'last.persistent) :']] },
-  { name: 'effect-spawn-cell-not-passed', file: DAMAGE, edits: [['fx.spawn(id, owner, tick, related, origin, cell);', 'fx.spawn(id, owner, tick, related, origin);']] },
   // connectCombatCues and the eye mount lines of app.js
   { name: 'app-closed-eye-reads-view', file: APP, edits: [['snapshot: () => odinDamageView?.isOpen() === true ? soundView(performance.now()) : null,', 'snapshot: () => soundView(performance.now()),']] },
   { name: 'app-damageview-optional', file: APP, edits: [['odinDamageView?.isOpen() === true ?', 'odinDamageView.isOpen() === true ?']] },
@@ -136,15 +103,14 @@ const cases = [
   { name: 'app-listener-is-another', file: APP, edits: [['listener: view => soundCell(view?.selfId, view),', 'listener: view => soundCell(20, view),']] },
   { name: 'app-listener-absent', file: APP, edits: [[' listener: view => soundCell(view?.selfId, view),', '']] },
   { name: 'app-view-missing-crashes-cell', file: APP, edits: [['nobody(entity) ? null : view?.entities.find(', 'nobody(entity) ? null : view.entities.find(']] },
-  { name: 'app-entity-mismatch', file: APP, edits: [['String(id) === String(entity)', 'String(id) !== String(entity)']] },
+  { name: 'app-entity-mismatch', file: APP, test: Q4, pattern: STATE_SOUND, edits: [['String(id) === String(entity)', 'String(id) !== String(entity)']] },
   { name: 'app-out-of-sight-crashes', file: APP, edits: [['return found ? [found.x, found.y] : null;', 'return [found.x, found.y];']] },
-  { name: 'app-cell-axes-swapped', file: APP, edits: [['return found ? [found.x, found.y] : null;', 'return found ? [found.y, found.x] : null;']] },
+  { name: 'app-cell-axes-swapped', file: APP, test: Q4, pattern: STATE_SOUND, edits: [['return found ? [found.x, found.y] : null;', 'return found ? [found.y, found.x] : null;']] },
   { name: 'app-source-absent', file: APP, edits: [['diagnose, positionOf: soundCell, output:', 'diagnose, output:']] },
   { name: 'app-seam-not-null', file: APP, edits: [['soundView = () => null) {', 'soundView = () => ({ selfId: 10, entities: [{ id: 10, x: 0, y: 0 }, { id: 20, x: 3, y: 4 }] })) {']] },
-  { name: 'app-sink-without-cell', file: APP, edits: [['combatCueSinks = { soundCell, effectSound:', 'combatCueSinks = { soundCell: () => null, effectSound:']] },
-  { name: 'app-play-effect-drops-cell', file: APP, edits: [['combatCueSinks?.effectSound.play(wav, tick, valid, cell)', 'combatCueSinks?.effectSound.play(wav, tick, valid)']] },
-  { name: 'app-mount-cell-null', file: APP, edits: [['soundCell: (entity, view) => combatCueSinks?.soundCell(entity, view) ?? null,', 'soundCell: () => null,']] },
-  { name: 'app-mount-view-not-passed', file: APP, edits: [['combatCueSinks?.soundCell(entity, view) ?? null', 'combatCueSinks?.soundCell(entity) ?? null']] },
+  { name: 'app-sink-without-cell', file: APP, test: Q4, pattern: STATE_SOUND, edits: [['combatCueSinks = { soundCell, effectSound:', 'combatCueSinks = { soundCell: () => null, effectSound:']] },
+  { name: 'app-mount-cell-null', file: APP, test: Q4, pattern: STATE_SOUND, edits: [['soundCell: (entity, view) => combatCueSinks?.soundCell(entity, view) ?? null,', 'soundCell: () => null,']] },
+  { name: 'app-mount-view-not-passed', file: APP, test: Q4, pattern: STATE_SOUND, edits: [['combatCueSinks?.soundCell(entity, view) ?? null', 'combatCueSinks?.soundCell(entity) ?? null']] },
   { name: 'app-sound-switch-ignored', file: APP, edits: [['volume: () => audioPrefs.soundEnabled && !audioPrefs.muted ?', 'volume: () => !audioPrefs.muted ?']] },
   { name: 'app-mute-ignored', file: APP, edits: [['volume: () => audioPrefs.soundEnabled && !audioPrefs.muted ?', 'volume: () => audioPrefs.soundEnabled ?']] },
   { name: 'app-look-of-anyone', file: APP, edits: [['const lookOf = id => id > 0 && id === Number(gameEntryBootstrap?.character?.accountId) ? lastState?.character?.look ?? null : null;', 'const lookOf = () => lastState?.character?.look ?? null;']] },
@@ -181,6 +147,9 @@ for (const name of ['asked-line-removed', 'asked-not-kept', 'asked-only-for-fixe
 const covered = [['missing-asset', 'p6-missing-*'], ['secondary position', 'second-position-unreported-*'], ['row kinds and windows', 'typed-row-*, undrawn-row-*, over-row-silent, place-row-end-off-by-one'],
   ['the sound gate', 'sound-stays-valid, sound-ignores-enabled, sound-outlives-close'], ['expiry', 'place-expiry-off-by-one, expiry-ignores-until, expiry-ignores-persistent']];
 for (const [what, by] of covered) row(`COVERED\tplace: ${what}\t${ENGINE}\tscripts/lib/odin-fx-hook-mutants.mjs ${by}`);
+// R3 (G8L-211 A1): the eye's own FX engine is archived (archive/self-written/odin-fx-engine.mjs, with test-g211-fx-eye.mjs); its mutants, and those of the
+// eye's effect routing that only the engine reached (fx is null), left with it. The full R2 table is archive/self-written/test-g211-sound-distance-mutations.mjs.
+for (const name of ['app-play-effect-drops-cell', 'drawn-sound-cell-dropped', 'effect-ground-cell-axes-swapped', 'effect-ground-cell-inverted', 'effect-ground-cell-unused', 'effect-held-cell-not-passed', 'effect-spawn-cell-not-passed', 'engine-soundcell-default-removed', 'eye-cell-dropped', 'eye-gate-no-owner', 'eye-gate-not-visible', 'eye-sound-cell-gone', 'eye-soundcell-nullish-dropped', 'eye-soundcell-optional-call', 'eye-view-not-passed', 'gate-not-checked-after-decode-eye-closes', 'hold-ground-cell-not-passed', 'instance-sound-not-kept', 'place-cap-gone', 'place-cell-line-removed', 'place-cell-read-at-spawn', 'place-enabled-not-checked', 'place-failed-kept', 'place-follows-self', 'place-ignores-ground-cell', 'place-never-follows', 'place-no-origin-invented', 'place-position-ignored', 'place-start-not-finite', 'place-too-old-kept', 'place-undefined-silent', 'place-view-not-passed', 'replay-sound-cell-dropped', 'sound-cell-dropped', 'spawn-ground-cell-not-passed', 'undrawn-sound-cell-dropped']) row(`RETIRED	${name}	R3 archived the self-written FX engine path it mutated`);
 
 for (const item of cases) {
   // A slow machine stretches one mutant, not the file: 90 s is well above a healthy run (about 15 s for the longest FX target).

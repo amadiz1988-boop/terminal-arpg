@@ -31,55 +31,7 @@ function tailsPage(extra: Record<string, unknown> = {}) {
   const render = () => { p.calls.length = 0; p.step(); return snapshot(); };
   return { ...p, document, eye, Image, snapshot, render };
 }
-const tailsHero = { layers: { body: { src: '/body.png' }, hair: { frontSrc: '/hair.png' } } };
 
-describe('G8L-94 tails material readiness', () => {
-  it.each(['body', 'hair'])('waits for %s load without a missing-appearance frame, then draws ready layers', (last) => {
-    const p = tailsPage({ hero: () => tailsHero });
-    p.button.click();
-    const sequence = [p.render()];
-    const first = last === 'body' ? '/hair.png' : '/body.png';
-    p.Image.requested.get(first)!.onload!();
-    sequence.push(p.render());
-    p.Image.requested.get(`/${last}.png`)!.onload!();
-    sequence.push(p.render());
-    expect(sequence.map(s => [s.pressed, s.mode, s.missing, s.hero])).toEqual([
-      ['true', 'open', false, 0], ['true', 'open', false, 0], ['true', 'open', false, 2],
-    ]);
-  });
-
-  it.each(['body', 'hair'])('shows missing appearance only after %s errors, even if the other layer is pending', (failed) => {
-    const p = tailsPage({ hero: () => tailsHero });
-    p.button.click();
-    expect(p.render()).toMatchObject({ missing: false, hero: 0 });
-    p.Image.requested.get(`/${failed}.png`)!.onerror!();
-    expect(p.render()).toMatchObject({ missing: true, hero: 0 });
-    p.Image.requested.get(failed === 'body' ? '/hair.png' : '/body.png')!.onload!();
-    expect(p.render()).toMatchObject({ missing: true, hero: 0 });
-  });
-
-  it.each(['ready', 'missing', 'rejected'])('waits for manifest preparation before deciding %s appearance', async (outcome) => {
-    let resolve!: () => void, reject!: (error: Error) => void;
-    const prepared = new Promise<void>((yes, no) => { resolve = yes; reject = no; });
-    let hero: typeof tailsHero | null = null;
-    const p = tailsPage({ prepareHero: () => prepared, hero: () => hero });
-    p.button.click();
-    const pending = [p.render(), p.render()];
-    expect(pending.map(s => [s.mode, s.missing, s.hero])).toEqual([
-      ['open', false, 0], ['open', false, 0],
-    ]);
-    if (outcome === 'ready') hero = tailsHero;
-    if (outcome === 'rejected') reject(new Error('manifest unavailable')); else resolve();
-    await prepared.catch(() => {});
-    // Drain the finite preparation promise chain; no timer or wall-clock dependency.
-    for (let i = 0; i < 8; i++) await Promise.resolve();
-    expect(p.render()).toMatchObject({ missing: outcome !== 'ready', hero: 0 });
-    if (outcome === 'ready') {
-      for (const img of p.Image.requested.values()) img.onload!();
-      expect(p.render()).toMatchObject({ missing: false, hero: 2 });
-    }
-  });
-});
 
 describe('G8L-94 tails hidden close', () => {
   it.each(['document', 'resize', 'frame'])('finishes a %s-hidden close before visibility returns or a pending frame can revive it', (via) => {

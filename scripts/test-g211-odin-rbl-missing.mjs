@@ -27,11 +27,14 @@ const FILES = {
   hat: ['data/sprite/\xbe\xc7\xbc\xbc\xbb\xe7\xb8\xae/\xb3\xb2/\xb3\xb2_\xb9\xdf\xc5\xb0\xb8\xae\xc0\xc7\xbc\xad\xc5\xac\xb8\xb4'],
   monster: ['data/sprite/\xb8\xf3\xbd\xba\xc5\xcd/poring'],
 };
-const ROBE = ['data/sprite/\xb7\xce\xba\xea/angelribbonwing/angelribbonwing.spr', 'data/sprite/\xb7\xce\xba\xea/angelribbonwing/\xb3\xb2/\xb0\xcb\xbb\xe7_\xb3\xb2.act'];
+const ROBE = ['data/sprite/\xb7\xce\xba\xea/AngelRibbonWing/\xb3\xb2/\xb0\xcb\xbb\xe7_\xb3\xb2']; // 로브/AngelRibbonWing/남/검사_남 (DB.getRobePath)
 const PALETTES = ['data/palette/\xb8\xd3\xb8\xae/\xb8\xd3\xb8\xae7_\xb3\xb2_2.pal', 'data/palette/\xb8\xf6/\xb0\xcb\xbb\xe7_\xb3\xb2_2.pal'];
-const keysOf = kind => kind === 'robe' ? ROBE.map(K) : kind === 'palette' ? PALETTES.map(K) : (FILES[kind] ?? []).flatMap(path => [K(`${path}.spr`), K(`${path}.act`)]);
+const keysOf = kind => kind === 'palette' ? PALETTES.map(K) : (kind === 'robe' ? ROBE : FILES[kind] ?? []).flatMap(path => [K(`${path}.spr`), K(`${path}.act`)]);
 const KINDS = ['body', 'head', 'hat', 'weapon', 'shield', 'robe', 'palette', 'monster', 'map'];
-const ALL = new Set(KINDS.flatMap(keysOf));
+// What else Legacy asks for this hero, in every case: the shadow (EntityRender.js renderShadow) and the dagger's swing light (인간족/검사/검사_남_단검_검광,
+// EntityView.js:880 DB.getWeaponTrail); Entity.js:242 loads the shadow. Served, so only the kind a case takes away is missing.
+const ALWAYS = ['data/sprite/shadow', 'data/sprite/\xc0\xce\xb0\xa3\xc1\xb7/\xb0\xcb\xbb\xe7/\xb0\xcb\xbb\xe7_\xb3\xb2_\xb4\xdc\xb0\xcb_\xb0\xcb\xb1\xa4'].flatMap(path => [K(`${path}.spr`), K(`${path}.act`)]);
+const ALL = new Set([...KINDS.flatMap(keysOf), ...ALWAYS]);
 
 const PAGE = kind => `<!doctype html><meta charset="utf-8"><body><div id="slot"></div><script type="module">
 const out = window.__out = { done: false, diagnosed: [] };
@@ -47,8 +50,10 @@ try {
   const answered = new Set(), set = Memory.set; // every file Legacy asked has an answer here, loaded or failed (Core/Client.js -> Memory.set)
   Memory.set = (name, data, error) => { answered.add(name); return set(name, data, error); };
   // mobsAbsent: 1113 (Drops) has no sprite in this tree; the record says so, the stage draws the stand-in.
-  const scope = { maps: ['prt_fild08'], mobsAbsent: [1113] };
-  const stage = createRblStage({ scope, diagnose: (k, file) => { out.diagnosed.push(k); (out.files ??= []).push(k + ' ' + file); } });
+  // alias: a copy map (resnametable, scope.json mapAlias) whose files are the original's; the stage hands the rows to Legacy's thread at boot.
+  const MAP = ${JSON.stringify(kind)} === 'alias' ? 'prt_fild08x' : 'prt_fild08';
+  const scope = { maps: [MAP], mobsAbsent: [1113] }, mapAlias = { 'prt_fild08x.rsw': 'prt_fild08.rsw', 'prt_fild08x.gnd': 'prt_fild08.gnd', 'prt_fild08x.gat': 'prt_fild08.gat' };
+  const stage = createRblStage({ scope, mapAlias, diagnose: (k, file) => { out.diagnosed.push(k); (out.files ??= []).push(k + ' ' + file); } });
   document.getElementById('slot').append(stage.canvas);
   stage.size(320, 240, 1, 160, 120);
   const self = { id: 10, kd: 'pc', cls: 1, x: 170, y: 370, dir: 0, st: 0, spd: 150, opt: 0, lv: 9, look: ${JSON.stringify(HERO)} };
@@ -61,7 +66,7 @@ try {
     while (stage.active() && performance.now() < end) await new Promise(r => setTimeout(r, 50));
     out.failed = { active: stage.active(), failure: stage.diagnostics().failure !== null };
   } else {
-    feed.feed(undefined, { k: 'base', map: 'prt_fild08', self });
+    feed.feed(undefined, { k: 'base', map: MAP, self });
     MapRenderer.onLoad(); // the map's load is stood in for (its request is held by the route): the hero and the units take their place
     feed.feed({ e: 'in', at: Date.now(), id: 20, kd: 'mob', cls: 1002, x: 172, y: 371, dir: 4, st: 0, spd: 200, opt: 0, lv: 3, src: 'sight' });
     feed.feed({ e: 'in', at: Date.now(), id: 21, kd: 'mob', cls: 1113, x: 168, y: 371, dir: 4, st: 0, spd: 200, opt: 0, lv: 3, src: 'sight' });
@@ -99,8 +104,9 @@ const TYPES = { '.js': 'text/javascript', '.mjs': 'text/javascript' };
 async function run(kind) {
   const lacking = new Set(keysOf(kind));
   const { spr } = sampleSprite();
-  // 13 actions x 8 directions, as a player's ACT has (Legacy reads act.actions[action * 8 + direction]).
-  const act = actBytes({ actions: Array.from({ length: 104 }, () => ({ animations: [[{ x: 0, y: 0, index: 0 }]] })), sounds: 0 });
+  // 13 actions x 8 directions, as a player's ACT has (Legacy reads act.actions[action * 8 + direction]), each with 4 frames: a standing body's frame
+  // is its head turn (EntityRender.js:949-958), as in test-g211-odin-full-cover.mjs.
+  const act = actBytes({ actions: Array.from({ length: 104 }, () => ({ animations: Array.from({ length: 4 }, () => [{ x: 0, y: 0, index: 0 }]) })), sounds: 0 });
   const pal = Buffer.alloc(1024, 128);
   const asked = new Set();
   const server = createServer((req, res) => {
@@ -152,11 +158,13 @@ for (const kind of KINDS) {
     for (const key of lacking) assert.ok(asked.has(key), `Legacy asked for ${key}`);
     // The stand-in: 1113 is drawn as the Poring (its body file is the Poring's), counted as a missing monster; the Poring itself is 1002.
     assert.equal(out.standIn[0], out.standIn[1], 'the absent monster wears the stand-in\'s sprite');
-    // Each lacking file once, and always the stand-in note for 1113; without the monster files the Poring's own spr + act are missing too.
+    // Each lacking file once, and always the stand-in note for 1113; without the monster files the Poring's own spr + act are missing too; a robe
+    // whose job sprite fails is asked once more by its own name (EntityView.js:915 DB.getRobePathNoSex), which this tree lacks as well.
     const counted = Object.fromEntries(Object.entries(out.missing).filter(([, n]) => n > 0));
-    assert.deepEqual(counted, kind === 'palette' ? { palette: 2, monster: 1 } : kind === 'monster' ? { monster: 3 } : { [kind]: 2, monster: 1 },
-      `missing counts ${JSON.stringify(out.missing)}`);
-    assert.deepEqual([...out.diagnosed].sort(), Object.entries(counted).flatMap(([k, n]) => Array(n).fill(k)).sort(), 'each reported once');
+    assert.deepEqual(counted, kind === 'palette' ? { palette: 2, monster: 1 } : kind === 'monster' ? { monster: 3 } : kind === 'robe' ? { robe: 3, monster: 1 } : { [kind]: 2, monster: 1 },
+      `missing counts ${JSON.stringify(out.missing)} ${JSON.stringify(out.files)}`);
+    const byName = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+    assert.deepEqual([...out.diagnosed].sort(byName), Object.entries(counted).flatMap(([k, n]) => Array(n).fill(k)).sort(byName), 'each reported once');
   });
 }
 
@@ -165,4 +173,20 @@ void test('a tree with every file: nothing is counted missing but the record\'s 
   assert.equal(out.error, undefined, out.error);
   assert.deepEqual(errors, []);
   assert.deepEqual(out.missing, { monster: 1 });
+});
+
+// R3: a map the client keeps as a copy of another (data/resnametable.txt) reads the original's files, as Legacy does (GameEngine.js:98 ->
+// MapLoader.js:292-296): the stage hands scope.json's mapAlias to the thread at boot.
+void test('browser: an alias map asks Legacy for the files of its original, never the alias name', { timeout: 150000 }, async () => {
+  const { out, errors, asked } = await run('alias');
+  assert.equal(out.error, undefined, out.error);
+  assert.deepEqual(errors, []);
+  assert.ok(asked.has('data/prt_fild08.rsw'), `the original is asked: ${[...asked].filter(key => key.endsWith('.rsw')).join(', ')}`);
+  assert.equal(asked.has('data/prt_fild08x.rsw'), false, 'the alias name is never asked');
+});
+
+// The page (app.js loadOdinRblStage) hands the stage scope.json's top-level mapAlias, beside its scope (the generator writes it there).
+void test('app.js hands the stage scope.json\'s mapAlias', () => {
+  const load = readFileSync(join(DASH, 'app.js'), 'utf8').split('function loadOdinRblStage()')[1].split('\nfunction ')[0];
+  assert.match(load, /createRblStage\(\{ scope: index\.scope, mapAlias: index\.mapAlias,/);
 });

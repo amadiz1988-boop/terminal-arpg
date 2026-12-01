@@ -6,13 +6,11 @@ import { HANG_CEILING_MS } from './lib/hang-ceiling.mjs';
 const root = fileURLToPath(new URL('..', import.meta.url));
 const odin = '/ops/ro-stack/dashboard/odin-eye.js';
 const app = '/ops/ro-stack/dashboard/app.js';
-const missing = 'if (!bodyImg || !hairImg) { unavailable(ctx); return; }';
-const heroTest = '主角沒有身體／頭髮圖時只寫';
+// R3 (user 12/02, the self-written eye is archived): the hero showcase it drew (prepareHero, the body/hair check) went with it, and so did their
+// mutants: 'direct LOG omits shared loader', 'opening never prepares hero' and the five hero substitutes (tests/ops/archive/self-written/odin-eye-fix.test.ts).
 export const mutants = [
   { name: 'invalid resource escapes', file: '/ops/ro-stack/dashboard/player-web-observability.js', test: 'skips invalid names individually', edits: [['let resource; try { resource = new URL(entry.name).pathname; } catch { return; }', 'const resource = new URL(entry.name).pathname;']] },
   { name: 'failed loader stays latched', file: app, test: 'existing loader releases a failed request', edits: [['.finally(() => { characterShowcase.loading = null; })', '.finally(() => {})']] },
-  { name: 'direct LOG omits shared loader', file: app, test: 'loads the shared manifest on opening', edits: [['prepareHero: () => loadCharacterShowcase({ preload: false }),', 'prepareHero: () => null,']] },
-  { name: 'opening never prepares hero', file: odin, test: 'retries a failure only on the next opening', edits: [['Promise.resolve(safe(options.prepareHero)).then(() => { st.heroAt = -1e9; }).catch(() => {});', 'Promise.resolve().catch(() => {});']] },
   { name: 'pause leaves post distortion', file: odin, test: 'cleans opening post effects', edits: [['postEnd(); restoreTaken();\n      st.flyers.length', 'restoreTaken();\n      st.flyers.length']] },
   { name: 'document hides without cleanup', file: odin, test: 'cleans opening post effects on document', edits: [["doc.addEventListener?.('visibilitychange', onVisibility);", "doc.addEventListener?.('visibilitychange', () => {});"]] },
   { name: 'resize hides without cleanup', file: odin, test: 'cleans opening post effects on resize', edits: [['st.resize = new root.ResizeObserver(() => {\n            if (!laidOut()) { pause(); return; }', 'st.resize = new root.ResizeObserver(() => {\n            if (!laidOut()) return;']] },
@@ -22,16 +20,6 @@ export const mutants = [
     ['function onRows(records) {\n      st.taken = st.taken.filter((span) => log.contains(span));', 'function onRows(records) {'],
   ] },
   { name: 'hidden kills still produce effects', file: odin, test: 'does not accumulate kills while LOG is hidden', edits: [['if (!laidOut()) { pause(); return; } // Rare', '// Rare']] },
-  ...[
-    ['arbitrary rectangle substitute', 'ctx.fillRect(-4, -9, 8, 18);'],
-    ['image substitute', 'ctx.drawImage(st.under, 0, 0, 8, 18);'],
-    ['path substitute', 'ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(8, 18); ctx.fill();'],
-    ['hair-only accepted', ''],
-    ['body-only accepted', ''],
-  ].map(([name, drawing]) => ({ name, file: odin, test: heroTest, edits: [[missing,
-    drawing ? `if (!bodyImg || !hairImg) { ${drawing} unavailable(ctx); return; }` :
-      name === 'hair-only accepted' ? 'if (!hairImg) { unavailable(ctx); return; }' : 'if (!bodyImg) { unavailable(ctx); return; }',
-  ]] })),
 ];
 
 function run(mutant) {

@@ -13,9 +13,9 @@ const GROUND = 'archive/self-written/odin-ground.js', LIB = 'scripts/lib/odin-gr
 const TGLUE = 'scripts/convert-odin-ground-textures.py';
 // Each codec glue and the variable a test reads to run a mutated copy of it.
 const GLUES = { [GLUE]: 'ODIN_GROUND_LIGHT_GLUE', [TGLUE]: 'ODIN_GROUND_TEXTURE_GLUE' };
-// Test files: the light's own, and the ground's earlier one for the decisions select and paintRange already had; Q1b's slope (generator and page).
-export const SUITES = { light: 'scripts/test-odin-ground-light-web.mjs', web: 'scripts/test-odin-ground-web.mjs', pack: 'scripts/test-odin-ground-light.mjs',
-  select: 'scripts/test-odin-ground-light-select.mjs', slope: 'scripts/test-odin-ground-slope.mjs', slopeWeb: 'scripts/test-odin-ground-slope-web.mjs' };
+// Test files (R3: the page suites live in scripts/archive/self-written with the ground they test; only pack and slope run): the light's own, and the ground's earlier one for the decisions select and paintRange already had; Q1b's slope (generator and page).
+export const SUITES = { light: 'scripts/archive/self-written/test-odin-ground-light-web.mjs', web: 'scripts/archive/self-written/test-odin-ground-web.mjs', pack: 'scripts/test-odin-ground-light.mjs',
+  select: 'scripts/archive/self-written/test-odin-ground-light-select.mjs', slope: 'scripts/test-odin-ground-slope.mjs', slopeWeb: 'scripts/archive/self-written/test-odin-ground-slope-web.mjs' };
 const L = 'light', W = 'web', S = 'select', SW = 'slopeWeb';
 
 // select from the retirement wait to the layout path, as one anchor: the two checks at its ends cover for each other (see WEB_EQUIVALENT).

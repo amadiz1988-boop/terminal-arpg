@@ -253,13 +253,17 @@ function scopeOverlays() {
 }
 // Engine/GameEngine.js:137,145. The context is made here, before Renderer.init: Legacy's first init would also hook window resize and
 // contextmenu for a full-window client; the eye is a panel of the page, so the stage sizes the canvas (size below) and the page keeps its menu.
-function boot() {
+function boot(aliases) {
   if (booted) return;
   installSoundGuard({ prefix: `${ASSET_ROOT}data/wav/` }); // a wav the tree lacks or a browser cannot decode: asked once, no page error
   Thread.init();
   const send = Thread.send;
   Thread.send = (type, data, callback) => send(type, data, type === 'LOAD_MAP' && callback ? watchMapLoad(callback, MapRenderer._loadId) : callback);
   Thread.send('SET_HOST', ASSET_ROOT); // Core/Client.js:54-55
+  // R3: a map that is another map's copy (data/resnametable.txt; DBManager.js:591-597 loadTable -> DB.mapalias) reads that map's files: Legacy
+  // hands its alias table to the thread at start (GameEngine.js:98 Thread.send('CLIENT_FILES_ALIAS', DB.mapalias)) and MapLoader.js:292-296 asks
+  // data/<alias>. The stage runs no DB.init, so it hands the tree's scope.json rows (generator: mapAliases, the same parse) the same way.
+  Thread.send('CLIENT_FILES_ALIAS', aliases ?? {});
   Renderer.gl = getContext(Renderer.canvas);
   if (!Renderer.gl) throw new Error('WebGL is not available');
   Renderer.init();
@@ -288,7 +292,8 @@ function boot() {
 // and loads `BGM/<file>` from the tree (rbl-client-static.mjs). The stage only gives it the map row (the table is not loaded: DB.init is not run), the page's
 // volume (BGM.volume only: setVolume would save Legacy's preferences) and Legacy's own switch, Preferences.BGM.play (BGM.js:109), on the live object (never saved).
 // diagnose(kind, file): each missing piece once (countMissing), for the page's observability channel (app.js loadOdinRblStage).
-export function createRblStage({ scope, tables = null, volume = () => 1, selfLook = () => null, guardians = null, guardian = () => null, music = null, diagnose = null }) {
+// mapAlias: scope.json's copy-map rows (R3, boot: CLIENT_FILES_ALIAS).
+export function createRblStage({ scope, mapAlias = null, tables = null, volume = () => 1, selfLook = () => null, guardians = null, guardian = () => null, music = null, diagnose = null }) {
   missing.report = diagnose;
   let feed = null, map = null, self = null, appearance = null, failure = null, follower = null;
   // Events that arrive while the map loads. The real client's server sends the units only after the map has loaded (the client's
@@ -389,7 +394,7 @@ export function createRblStage({ scope, tables = null, volume = () => 1, selfLoo
     }
     const tuple = frame.self.look ?? stateLook(look, frame.self.cls);
     appearance = entryLook(tuple);
-    boot();
+    boot(mapAlias);
     watchMissing();
     standInMobs(scope.mobsAbsent);
     installLookTables(tables ?? {});
@@ -477,7 +482,7 @@ export function createRblStage({ scope, tables = null, volume = () => 1, selfLoo
     // GL state (boot) are made then, not in the open's transition. Renderer.init starts Legacy's empty frame loop (Renderer.js:186 render(null));
     // with no map it stops again, as Legacy stops it before each map (MapRenderer.js:172 Renderer.stop): nothing is drawn until a base enters.
     warm() {
-      boot();
+      boot(mapAlias);
       if (map === null) Renderer.stop();
     },
     // True once that map has loaded and Legacy has drawn it once: Legacy loads behind its loading image (MapRenderer.js:221-232) and draws the first

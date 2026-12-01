@@ -4,8 +4,8 @@
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { describe, expect, it } from 'vitest';
-import { fixture } from './odin-eye-fixture';
-import { createEntityStore } from '../../ops/ro-stack/dashboard/odin-entities.js';
+import { fixture } from '../../odin-eye-fixture';
+import { createEntityStore } from '../../../../ops/ro-stack/dashboard/odin-entities.js';
 
 type Entity = { direction: number; headDir: number; action: number; odinFrame(count: number, delay: number, type: string, t: number): number };
 const FW = 96, FH = 160;
@@ -127,11 +127,11 @@ describe('showcase hero for a sight entity', { timeout: 30000 }, () => {
 // 12/01 G8L-211 急件：阿修羅關東煮（class 4059 十字斬首者）在奧丁之眼顯示「職業外觀製作中」。主角圖層和排行榜同一條路：
 // app.js rankingLayerAsset -> showcaseLayersFor -> roAssetResolver.resolvePaperDoll(character, /ro/client/showcase/manifest.json)。
 describe('rebirth / third classes on the real showcase manifest', { timeout: 30000 }, () => {
-  const manifest = JSON.parse(readFileSync(new URL('../../public/ro/client/showcase/manifest.json', import.meta.url), 'utf8'));
+  const manifest = JSON.parse(readFileSync(new URL('../../../../public/ro/client/showcase/manifest.json', import.meta.url), 'utf8'));
   // oxlint-disable-next-line no-explicit-any
   type Any = any;
   const window: { roAssetResolver?: { resolvePaperDoll(c: object, m: object): { layers: Record<string, unknown> } } } = {};
-  vm.runInNewContext(readFileSync(new URL('../../ops/ro-stack/dashboard/ro-asset-resolver.js', import.meta.url), 'utf8'), { window });
+  vm.runInNewContext(readFileSync(new URL('../../../../ops/ro-stack/dashboard/ro-asset-resolver.js', import.meta.url), 'utf8'), { window });
   for (const [classId, sex] of [[4059, 'M'], [4059, 'F'], [4008, 'M'], [4069, 'F']] as const)
     it(`class ${classId} ${sex}: the hero draws body and hair, never 「職業外觀製作中」`, () => {
       const resolved = window.roAssetResolver!.resolvePaperDoll({ character: { classId, sex, hair: 1 }, equipment: [] }, manifest).layers;

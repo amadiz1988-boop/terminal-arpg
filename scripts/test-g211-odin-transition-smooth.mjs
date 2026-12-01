@@ -179,7 +179,7 @@ test('rule 6: the Legacy stage bundle is current, loaded first, warmed at idle',
   assert.match(APP, /import\('\.\/odin-rbl-bundle\/odin-rbl-stage\.js'\)\.catch\(\(\) => import\('\.\/odin-rbl-stage\.mjs'\)\)/, 'bundle first, loose modules as fallback');
   assert.match(APP, /scheduleOdinRblWarmup\(\); \/\/ G8L-211 12\/02 C/, 'warm-up is scheduled once the game screen is up');
   assert.match(APP, /requestIdleCallback\(warm[^;]*;\s*else setTimeout\(warm, 1500\)/, 'idle callback, setTimeout on iOS');
-  assert.match(readFileSync(join(DASH, STAGE_FILE), 'utf8'), /warm\(\) \{\s*boot\(\);\s*if \(map === null\) Renderer\.stop\(\);/, 'the stage warms the worker and GL context, then stops its empty frame loop');
+  assert.match(readFileSync(join(DASH, STAGE_FILE), 'utf8'), /warm\(\) \{\s*boot\(mapAlias\);\s*if \(map === null\) Renderer\.stop\(\);/, 'the stage warms the worker and GL context, then stops its empty frame loop');
 });
 
 // 規則 4：真 Legacy 舞台。畫布照眼睛的寫法擺好（style 盒 px），Legacy 每幀畫實體 → 畫布 offset* 讀取 0 次；疊層盒＝畫布實際盒。

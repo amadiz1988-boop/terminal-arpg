@@ -185,12 +185,12 @@ export const GUARD_SCENARIOS = [
     for (let trip = 0; trip < 2; trip += 1) await s.evaluate(() => fetch('/api/health').then(response => response.text())); // A POST the toggles issued has arrived by now.
     assert.equal(s.sentCount(false), 0, 'nor is there anything to take back');
   }},
-  {name: 'a disconnect destroys the session, so the scene stops', deps: 'disconnect scene', async run(s) {
+  // R3: the self-written scene (roOdinScene) is archived; what stops with the session is the session itself (Legacy's stage follows the eye).
+  {name: 'a disconnect destroys the session', deps: 'disconnect', async run(s) {
     await s.openEye();
-    await s.until('scene active', async () => (await s.probe()).sceneActive);
     s.setAutoFull(false);
     s.dropStream();
-    await s.until('scene inactive', async () => (await s.probe()).sceneActive === false);
+    await s.until('session destroyed', async () => (await s.diag()).session === false);
   }},
   // --- Page entries.
   {name: 'clicks while the module loads make one link and one request', deps: 'module:later', async run(s) {

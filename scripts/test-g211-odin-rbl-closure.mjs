@@ -99,7 +99,11 @@ void test('every hat, robe, weapon and shield value of the universe is in the tr
 void test('the page\'s first read is scope.json: the scope, the guardians and the lazyInit rows, never the path index, under 512 KiB', () => {
   const { index, scope } = payloadOf(record);
   const parsed = JSON.parse(scope);
-  assert.deepEqual(Object.keys(parsed).sort(), ['guardians', 'schema', 'scope', 'tables', 'treeSha256']);
+  assert.deepEqual(Object.keys(parsed).sort(), ['guardians', 'mapAlias', 'schema', 'scope', 'tables', 'treeSha256']);
+  // R3: the client's resnametable rows for the scope's maps (DBManager.js:591-597), handed to Legacy's thread at boot (odin-rbl-stage.mjs boot).
+  assert.deepEqual(parsed.mapAlias, record.world.aliases);
+  assert.equal(parsed.mapAlias['prt_fild08d.rsw'], 'prt_fild08.rsw', 'a copy map reads its original');
+  assert.ok(Object.keys(parsed.mapAlias).length > 1000 && Object.keys(parsed.mapAlias).every(key => /\.(rsw|gnd|gat)$/.test(key)));
   assert.deepEqual(parsed.scope, record.scope);
   assert.ok(Buffer.byteLength(scope) <= 512 * 1024, `scope.json ${Buffer.byteLength(scope)} bytes`);
   assert.ok(Buffer.byteLength(index) > 512 * 1024, 'the index is what the page must not load');

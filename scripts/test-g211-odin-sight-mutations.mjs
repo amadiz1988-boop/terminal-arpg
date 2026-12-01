@@ -18,7 +18,7 @@ const PLAN3 = 'plan3 closing', PLAN6 = 'plan6 closed', EYE_FIRST = 'plan2 eye:on
   OFF = 'M51 Native eye off', END = 'Native end frame closes', OLDER = 'an eye off older', MISSING = 'section6-1 full without', NULL = 'section6-1 full with eye:null',
   BEFORE_ON = 'click before the first full that', HELD_CUT = 'disconnect while frames', REQUEST_CUT = 'disconnect between',
   SEND_CUT = 'disconnect while a debounced', CLOSE_CUT = 'closed during', BROKEN = 'broken sight', MODULE_LATE = 'closed again', MODULE_FAIL = 'module load failure',
-  SCENE = 'the scene turns', TICK = 'eye frame advances', REASK = 'plan1 on-off-on', END_HOLD = 'end frame while',
+  TICK = 'eye frame advances', REASK = 'plan1 on-off-on', END_HOLD = 'end frame while',
   PERF_FRAME = 'sim perf each eye frame', PERF_PACKET = 'sim perf an open eye', PERF_HOLD = 'sim perf a held packet', PERF_CLOSING = 'sim perf closing', PERF_CLOSED = 'sim perf a page never opened';
 // [guard, file, anchor, replacement, scenario that must go red]
 const MUTANTS = [
@@ -107,12 +107,11 @@ const MUTANTS = [
   ['hold timer: no trace', LINK, `    mark('hold_expired');\n`, `    counts.hold_expired += 1;\n`, EXPIRE],
   ['hold timer: 1000 ms', LINK, `HOLD_WAIT_MS = 3000;`, `HOLD_WAIT_MS = 1000;`, EXPIRE],
   ['hold timer: clear leaves it running', LINK, `    if (holdTimer !== null) clearTimeout(holdTimer);\n    holdTimer = null;\n  }\n  function destroySession`, `  }\n  function destroySession`, BASE_FIRST],
-  // per-frame and scene
+  // per-frame and scene. R3 (G8L-211 A1): 'scene: not told about the change' (link changed()) and 'scene: app does not forward the change' (app.js
+  // changed -> sightChanged) only reached the self-written scene's redraw, archived with it (scripts/archive/self-written/); retired.
   ['frame: delete the eye call', EYE, `if (options.sightFrame) { try { options.sightFrame(t); } catch { /* The lane never stops the eye's own frame. */ } }`, ``, TICK],
   ['frame: app ignores it', APP, `tick: t => odinSightLink?.tick(t),`, `tick: () => {},`, 'eye frame advances queue'],
-  ['scene: not gated on the lane', EYE, ` && (!options.sightActive || safe(options.sightActive) === true));`, `);`, SCENE],
-  ['scene: not told about the change', LINK, `      changed();\n`, ``, SCENE],
-  ['scene: app does not forward the change', APP, `changed: () => odinDamageView?.sightChanged?.(),`, `changed: () => {},`, SCENE],
+  ['scene: not gated on the lane', EYE, ` && (!options.sightActive || safe(options.sightActive) === true) ? t : null;`, ` ? t : null;`, PERF_HOLD], // R3: the self-written scene is archived; held frames stay idle (no due, no view)
   ['view: half scene shown', LINK, `return view.blocked && view.entities.length ? { ...view, entities: [], units: [] } : view;`, `return view;`, GAP],
   // simulated per-frame and per-packet work (DECISIONS 11/06)
   ['perf frame: the eye ticks twice', EYE, `try { options.sightFrame(t); } catch`, `try { options.sightFrame(t); options.sightFrame(t); } catch`, PERF_FRAME],
