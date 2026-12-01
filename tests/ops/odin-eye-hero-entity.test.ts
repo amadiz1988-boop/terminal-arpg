@@ -123,3 +123,30 @@ describe('showcase hero for a sight entity', { timeout: 30000 }, () => {
     for (const [, a] of images(p)) expect(a.slice(1, 3)).toEqual([0, 0]);
   });
 });
+
+// 12/01 G8L-211 急件：阿修羅關東煮（class 4059 十字斬首者）在奧丁之眼顯示「職業外觀製作中」。主角圖層和排行榜同一條路：
+// app.js rankingLayerAsset -> showcaseLayersFor -> roAssetResolver.resolvePaperDoll(character, /ro/client/showcase/manifest.json)。
+describe('rebirth / third classes on the real showcase manifest', { timeout: 30000 }, () => {
+  const manifest = JSON.parse(readFileSync(new URL('../../public/ro/client/showcase/manifest.json', import.meta.url), 'utf8'));
+  // oxlint-disable-next-line no-explicit-any
+  type Any = any;
+  const window: { roAssetResolver?: { resolvePaperDoll(c: object, m: object): { layers: Record<string, unknown> } } } = {};
+  vm.runInNewContext(readFileSync(new URL('../../ops/ro-stack/dashboard/ro-asset-resolver.js', import.meta.url), 'utf8'), { window });
+  for (const [classId, sex] of [[4059, 'M'], [4059, 'F'], [4008, 'M'], [4069, 'F']] as const)
+    it(`class ${classId} ${sex}: the hero draws body and hair, never 「職業外觀製作中」`, () => {
+      const resolved = window.roAssetResolver!.resolvePaperDoll({ character: { classId, sex, hair: 1 }, equipment: [] }, manifest).layers;
+      // app.js rankingLayerAsset maps each layer through showcaseAsset(layer, action): the action entry, else stand, null without src.
+      const pick = (action: string) => Object.fromEntries(Object.entries(resolved).map(([name, layer]: [string, Any]) =>
+        [name, (layer?.[action] ?? layer?.stand)?.src ? layer?.[action] ?? layer?.stand : null]));
+      const p = fixture();
+      const ctx = vm.createContext({ ...p.globals });
+      for (const file of ['odin-eye-post.js', 'odin-eye-damage.js', 'odin-eye-text.js', 'odin-eye.js'])
+        vm.runInContext(readFileSync(new URL(`../../ops/ro-stack/dashboard/${file}`, import.meta.url), 'utf8'), ctx);
+      ctx.roOdinEye.mount({ ...p.options, hero: (action: string) => ({ manifest, layers: pick(action) }) });
+      p.button.click();
+      for (let i = 0; i < 20 && images(p).length < 2; i++) p.step(30);
+      const texts = p.calls.filter(([k]) => k === 'fillText').map(([, a]) => a[0]);
+      expect(texts).not.toContain('職業外觀製作中');
+      expect(images(p).length).toBeGreaterThanOrEqual(2); // body + hair
+    });
+});

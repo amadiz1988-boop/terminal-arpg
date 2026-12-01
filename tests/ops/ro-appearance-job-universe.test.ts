@@ -21,7 +21,12 @@ const identities = universe.jobs.flatMap((j: Job) => j.sexes.map(sex => ({ ...j,
 
 it('job universe covers every job the Web job change surface and body key table name', () => {
   const ids = new Set(universe.jobs.map((j: Job) => j.id));
-  const changeIds = [...web('ops/ro-stack/dashboard/job-change-ui.mjs').match(/JOB_NAMES = Object\.freeze\(\{([\s\S]*?)\}\)/)![1].matchAll(/(\d+): '/g)].map(m => Number(m[1]));
+  // JOB_NAMES also names rebirth/third classes (display only, job table kind trans/third/expanded and their mounts);
+  // the Native job change route (open/legacy and their riding bodies) is what the universe must cover.
+  const table: { id: number; key: string; kind: string }[] = JSON.parse(web('scripts/data/ro-job-table.json')).jobs;
+  const routeKeys = new Set(table.filter(j => j.kind === 'open' || j.kind === 'legacy').map(j => j.key));
+  const route = new Set(table.filter(j => j.kind === 'open' || j.kind === 'legacy' || (j.kind === 'mount' && routeKeys.has(j.key))).map(j => j.id));
+  const changeIds = [...web('ops/ro-stack/dashboard/job-change-ui.mjs').match(/JOB_NAMES = Object\.freeze\(\{([\s\S]*?)\}\)/)![1].matchAll(/(\d+): '/g)].map(m => Number(m[1])).filter(id => route.has(id));
   expect(changeIds.length).toBeGreaterThan(19);
   for (const id of changeIds) expect(ids.has(id), `job ${id}`).toBe(true);
   const keys = [...web('ops/ro-stack/dashboard/ro-asset-resolver.js').match(/const jobBodyKeys = Object\.freeze\(\{([\s\S]*?)\}\)/)![1].matchAll(/(\d+): '([a-z]+)'/g)].map(m => [Number(m[1]), m[2]] as [number, string]);

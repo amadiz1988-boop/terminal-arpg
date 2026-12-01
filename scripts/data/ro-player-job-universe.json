@@ -12,7 +12,7 @@
       }
     },
     "web": {
-      "ops/ro-stack/dashboard/ro-asset-resolver.js": "ddf60f05de1f6c2bcbe859523296502317feb4bb82c1a01657bc3e3315d8e365"
+      "ops/ro-stack/dashboard/ro-asset-resolver.js": "63c84503defee8e47a605e2473a55f4aac6acc3bf3ac076fa252eb1c70ebd7db"
     }
   },
   "rule": "open = World Tree rules (current/next, sex branch via pc_mapid2jobid); legacy = retired academy first-job targets; mount = rAthena status_set_viewdata riding body of a listed base job; key = Web body key",
@@ -24,6 +24,238 @@
     {
       "id": 21,
       "key": "crusader"
+    },
+    {
+      "id": 4001,
+      "key": "novice"
+    },
+    {
+      "id": 4002,
+      "key": "swordsman"
+    },
+    {
+      "id": 4003,
+      "key": "mage"
+    },
+    {
+      "id": 4004,
+      "key": "archer"
+    },
+    {
+      "id": 4005,
+      "key": "acolyte"
+    },
+    {
+      "id": 4006,
+      "key": "merchant"
+    },
+    {
+      "id": 4007,
+      "key": "thief"
+    },
+    {
+      "id": 4008,
+      "key": "lordknight"
+    },
+    {
+      "id": 4009,
+      "key": "highpriest"
+    },
+    {
+      "id": 4010,
+      "key": "highwizard"
+    },
+    {
+      "id": 4011,
+      "key": "whitesmith"
+    },
+    {
+      "id": 4012,
+      "key": "sniper"
+    },
+    {
+      "id": 4013,
+      "key": "assassincross"
+    },
+    {
+      "id": 4014,
+      "key": "lordknight"
+    },
+    {
+      "id": 4015,
+      "key": "paladin"
+    },
+    {
+      "id": 4016,
+      "key": "champion"
+    },
+    {
+      "id": 4017,
+      "key": "professor"
+    },
+    {
+      "id": 4018,
+      "key": "stalker"
+    },
+    {
+      "id": 4019,
+      "key": "creator"
+    },
+    {
+      "id": 4020,
+      "key": "clown"
+    },
+    {
+      "id": 4021,
+      "key": "gypsy"
+    },
+    {
+      "id": 4022,
+      "key": "paladin"
+    },
+    {
+      "id": 4047,
+      "key": "stargladiator"
+    },
+    {
+      "id": 4049,
+      "key": "soullinker"
+    },
+    {
+      "id": 4054,
+      "key": "runeknight"
+    },
+    {
+      "id": 4055,
+      "key": "warlock"
+    },
+    {
+      "id": 4056,
+      "key": "ranger"
+    },
+    {
+      "id": 4057,
+      "key": "archbishop"
+    },
+    {
+      "id": 4058,
+      "key": "mechanic"
+    },
+    {
+      "id": 4059,
+      "key": "guillotinecross"
+    },
+    {
+      "id": 4060,
+      "key": "runeknight"
+    },
+    {
+      "id": 4061,
+      "key": "warlock"
+    },
+    {
+      "id": 4062,
+      "key": "ranger"
+    },
+    {
+      "id": 4063,
+      "key": "archbishop"
+    },
+    {
+      "id": 4064,
+      "key": "mechanic"
+    },
+    {
+      "id": 4065,
+      "key": "guillotinecross"
+    },
+    {
+      "id": 4066,
+      "key": "royalguard"
+    },
+    {
+      "id": 4067,
+      "key": "sorcerer"
+    },
+    {
+      "id": 4068,
+      "key": "minstrel"
+    },
+    {
+      "id": 4069,
+      "key": "wanderer"
+    },
+    {
+      "id": 4070,
+      "key": "sura"
+    },
+    {
+      "id": 4071,
+      "key": "genetic"
+    },
+    {
+      "id": 4072,
+      "key": "shadowchaser"
+    },
+    {
+      "id": 4073,
+      "key": "royalguard"
+    },
+    {
+      "id": 4074,
+      "key": "sorcerer"
+    },
+    {
+      "id": 4075,
+      "key": "minstrel"
+    },
+    {
+      "id": 4076,
+      "key": "wanderer"
+    },
+    {
+      "id": 4077,
+      "key": "sura"
+    },
+    {
+      "id": 4078,
+      "key": "genetic"
+    },
+    {
+      "id": 4079,
+      "key": "shadowchaser"
+    },
+    {
+      "id": 4080,
+      "key": "runeknight"
+    },
+    {
+      "id": 4081,
+      "key": "runeknight"
+    },
+    {
+      "id": 4082,
+      "key": "royalguard"
+    },
+    {
+      "id": 4083,
+      "key": "royalguard"
+    },
+    {
+      "id": 4084,
+      "key": "ranger"
+    },
+    {
+      "id": 4085,
+      "key": "ranger"
+    },
+    {
+      "id": 4086,
+      "key": "mechanic"
+    },
+    {
+      "id": 4087,
+      "key": "mechanic"
     }
   ],
   "jobs": [
