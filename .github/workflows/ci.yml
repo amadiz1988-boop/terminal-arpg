@@ -167,6 +167,7 @@ jobs:
           node scripts/gen-reason-text.mjs --check
           node scripts/check-flow-registry.mjs
           node scripts/check-private-assets-shared.mjs
+          node scripts/build-look-universe.mjs --check
           node --max-old-space-size=2048 scripts/test-g211-test-dispositions.mjs
 
       - name: exp

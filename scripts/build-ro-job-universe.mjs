@@ -1,3 +1,5 @@
+// World Tree open subset of player job identities for the A0 appearance store (jobMap source). Not the completeness reference:
+// every Native-pushable look value (all e_job ids, weapon/shield views, ...) is scripts/data/look-universe.json (build-look-universe.mjs).
 // Player job identity universe for the A0 appearance store (jobMap source). Derived, never hand-listed:
 // Native World Tree rules (open jobs), the retired academy route (legacy first jobs still on old characters),
 // rAthena riding bodies (status_set_viewdata) and the Web consumer's body keys. --check verifies the committed file.
