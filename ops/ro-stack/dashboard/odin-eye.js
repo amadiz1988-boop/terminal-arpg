@@ -33,9 +33,11 @@
       }).join(',');
     return th;
   }
+  // 12/02 中控 B：每幀用的主題色分 32 階（每階 156 ms，三色一輪 96 階），每階的字串只組一次；隆起上色與發光小圖跟著階換（odin-eye-glow.js）。
+  const STEP_MS = 5000 / 32, STEPS = Array.from({ length: 96 }, (_, k) => Object.assign(theme(k * STEP_MS), { step: k })); // 96 階一次建好：每幀只查表，不配置
+  function themeStep(t) { return STEPS[((Math.floor(t / STEP_MS) % 96) + 96) % 96]; }
 
-  // 邊界、碎片、光束基點與高度場。座標＝#log 外框的 CSS px，原點左上、崩解中心在右上角。
-  // 距離場用 q（≥2）px 一格計算（約 6 萬格內），之後盒模糊＋平滑放大，與原型逐 px 的結果肉眼相同；公式仍以 px 為單位。
+  // 邊界、碎片、光束基點與高度場。座標＝#log 外框的 CSS px，原點左上、崩解中心在右上角。距離場用 q（≥2）px 一格計算（約 6 萬格內），之後盒模糊＋平滑放大，與原型逐 px 的結果肉眼相同；公式仍以 px 為單位。
   function buildField(width, height) { return root.roOdinEyePost.buildField(width, height); }
 
   // 四張固定貼圖（牆面材質、陰影、受光、柔光）與文字遮罩，開啟時算一次。
@@ -62,7 +64,7 @@
     // 下坡牆面：LOG 黑色材質往下延伸，到谷底變透明。含最外圈，否則面板邊緣留一條沒牆面的地圖。
     for (let i = 0; i < gw * gh; i++) if (SIDE[i]) { wa[i * 4] = 21; wa[i * 4 + 1] = 19; wa[i * 4 + 2] = 30; wa[i * 4 + 3] = 255 * Math.pow(cl((HF[i] - FLOOR) / (1 - FLOOR), 0, 1), 2.2); }
     for (const name of ['hi', 'sh', 'wall', 'glow']) parts[name][0].putImageData(parts[name][1], 0, 0);
-    out.tint = makeCanvas(gw, gh);
+    out.tint = makeCanvas(gw, gh); out.tint2 = makeCanvas(gw, gh); out.tintStep = -1; // 兩張上色結果，換階才重做
     // 兩張獨立抗鋸齒遮罩不能當互補遮罩：原三角形向外搭接 2px 黑底，封住交界與頂點的次像素漏底。
     out.seam = makeCanvas(field.W, field.H);
     const seam = out.seam?.getContext?.('2d');
@@ -127,6 +129,7 @@
     const raf = options.requestAnimationFrame ?? root.requestAnimationFrame?.bind(root);
     const storage = options.storage !== undefined ? options.storage : (() => { try { return root.localStorage; } catch { return null; } })();
     const makeCanvas = options.makeCanvas ?? ((w, h) => { const c = doc.createElement('canvas'); c.width = Math.max(1, Math.ceil(w)); c.height = Math.max(1, Math.ceil(h)); return c; });
+    const glow = root.roOdinEyeGlow?.create(makeCanvas, RF); // 盧恩／碎片發光小圖（odin-eye-glow.js）；沒載入就照原樣每幀畫陰影
     const source = { live: options.live ?? (() => null), selfId: options.selfId ?? (() => null), observed: options.observed ?? (() => true), position: options.position ?? (() => null), sight: options.sight ?? (() => null) };
     const reduceMotion = () => { try { return Boolean(root.matchMedia?.('(prefers-reduced-motion: reduce)').matches); } catch { return false; } };
     const st = { opened: false, wanted: false, destroyed: false, sightAt: null, t0: -1e9, closeAt: null, field: null, tex: null, frame: null, under: null, over: null, fx: null, rbl: null, rblShown: false, rblSize: '', damage: null, damageSize: '', post: null, observer: null, resize: null, taken: [], flyers: [], dust: newDustPool(), dustLive: 0, dustAt: 0, debris: [], runes: [], lastR: 0, lastKill: -1e9, size: '', dpr: 1, frames: 0, mask: '', maskOp: '', full: false, view: { x: 0, y: 0, minX: 0, minY: 0, maxX: 0, maxY: 0 }, clip: null, halfClip: '', cwRev: '', cwRevOf: null, battle: null, layout: { w: 0, h: 0, left: 0, top: 0 } };
@@ -163,7 +166,7 @@
       button.setAttribute('aria-pressed', on ? 'true' : 'false');
       button.title = !on ? '打開奧丁之眼' : st.full || st.closeAt !== null ? '關閉奧丁之眼' : '全開奧丁之眼'; // 三段：下一按要做什麼
       button.classList.toggle('is-on', on); if (!th) button.classList.toggle('is-full', on && st.full); // is-full 只在狀態改變時（不在每幀）
-      if (th && button.style?.setProperty) { // 變數只有按鈕用（odin-eye.css:34-44）：掛在按鈕，每幀不讓整個戰鬥窗（LOG 每列）重算樣式
+      if (th && th !== st.buttonTheme && button.style?.setProperty) { st.buttonTheme = th; // 換階才寫；變數只有按鈕用（odin-eye.css:34-44）：掛在按鈕，每幀不讓整個戰鬥窗（LOG 每列）重算樣式
         button.style.setProperty('--odin-eye-halo', `rgb(${th.halo})`);
         button.style.setProperty('--odin-eye-rune', `rgb(${th.rune})`);
         button.style.setProperty('--odin-eye-breath', th.breath.toFixed(3));
@@ -271,8 +274,10 @@
       ctx.restore();
     }
     // G8L-211 plan B (R3: always): Legacy's own screen (odin-rbl-stage.mjs) is the eye's one scene; its canvas sits where the FX layer sat, with the
-    // same box and reveal clip. While it has no map (preparing above) nothing else is drawn in its place.
-    function legacy() { const stage = st.opened ? safe(options.legacyScene) : null; return stage?.active?.() === true ? stage : null; }
+    // same box and reveal clip.
+    // 12/02 D: only once its map has loaded and been drawn (stage.ready): Legacy hides that behind its loading image (MapRenderer.js:221-232, :630-650);
+    // meanwhile the eye shows 地圖準備中 (preparing above; R3: its own picture is archived), not a black canvas.
+    function legacy() { const stage = st.opened ? safe(options.legacyScene) : null; return stage?.active?.() === true && stage.ready?.() !== false ? stage : null; }
     function showLegacy(stage) {
       const c = stage.canvas, m = st.layout;
       if (st.rbl !== c) { st.rbl = c; c.className = 'odin-eye-layer odin-eye-rbl'; c.setAttribute('aria-hidden', 'true'); c.style.pointerEvents = 'none'; }
@@ -296,7 +301,7 @@
       const c = st.over, ctx = c?.getContext?.('2d'), f = st.field, fx = fxLevel(t), tex = st.tex;
       if (!ctx) return;
       ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, c.width, c.height);
-      ctx.setTransform(st.dpr, 0, 0, st.dpr, 0, 0);
+      ctx.setTransform(st.dpr, 0, 0, st.dpr, 0, 0); glow?.frame(th, st.dpr);
       const mt = shardTime(t), moving = progress(t) < motionEnd();
       const beamOn = sm((mt - st.t0 - f.collapseMs) / 600) * fx;
       for (const b of f.beams) b.I = beamIntensity(b, t) * beamOn * (0.75 + 0.25 * th.breath);
@@ -311,13 +316,11 @@
         ctx.save();
         if (mt - st.t0 < f.collapseMs + 400) { ctx.beginPath(); ctx.arc(f.corner.x, f.corner.y, Math.max(0, ((mt - st.t0) / 1000) * f.speed - 20), 0, TAU); ctx.clip(); }
         ctx.globalAlpha = fx; ctx.imageSmoothingEnabled = true;
-        ctx.drawImage(tex.wallTex, 0, 0, f.W, f.H); ctx.drawImage(tex.ridgeSh, 0, 0, f.W, f.H);
-        const tc = tex.tint?.getContext?.('2d');
-        if (tc) {
-          const tint = (src, col) => { tc.globalCompositeOperation = 'copy'; tc.drawImage(src, 0, 0); tc.globalCompositeOperation = 'source-in'; tc.fillStyle = col; tc.fillRect(0, 0, f.gw, f.gh); ctx.drawImage(tex.tint, 0, 0, f.W, f.H); };
-          ctx.globalCompositeOperation = 'lighter';
-          tint(tex.ridgeHi, `rgba(${th.fringe},${0.5 + 0.2 * th.breath})`);
-          tint(tex.glowTex, `rgba(${th.halo},${0.18 + 0.22 * th.breath})`);
+        ctx.drawImage(tex.wallTex, 0, 0, f.W, f.H); ctx.drawImage(tex.ridgeSh, 0, 0, f.W, f.H); // 兩層分開畫：疊成一張會讓半透明（fx<1）的合成結果不同，像素測試（open-960）會紅
+        if (tex.tint?.getContext && tex.tint2?.getContext) {
+          const tint = (dst, src, col) => { const tc = dst.getContext('2d'); tc.globalCompositeOperation = 'copy'; tc.drawImage(src, 0, 0); tc.globalCompositeOperation = 'source-in'; tc.fillStyle = col; tc.fillRect(0, 0, f.gw, f.gh); };
+          if (tex.tintStep !== th.step) { tex.tintStep = th.step; tint(tex.tint, tex.ridgeHi, `rgba(${th.fringe},${0.5 + 0.2 * th.breath})`); tint(tex.tint2, tex.glowTex, `rgba(${th.halo},${0.18 + 0.22 * th.breath})`); const tc = tex.tint.getContext('2d'); tc.globalCompositeOperation = 'lighter'; tc.drawImage(tex.tint2, 0, 0); } // 兩層都是 lighter（相加可先合）：每幀一次
+          ctx.globalCompositeOperation = 'lighter'; ctx.drawImage(tex.tint, 0, 0, f.W, f.H);
         }
         ctx.restore();
         // 光束（垂直向上）：呼吸柔光柱＋沿光束升起的呼吸盧恩，沒有光粒子
@@ -361,8 +364,8 @@
         const k = age / r.life, s = age / 1000, al = r.peak * Math.min(1, k * 6) * Math.min(1, (1 - k) * 2.2) * fx * (0.5 + 0.5 * th.breath);
         if (al <= 0.01) continue;
         const px = r.x + r.vx * s + Math.sin(s * 1.6 + r.sway) * 2, py = r.y + r.vy * s;
-        ctx.font = `bold ${r.size}px ${RF}`; ctx.shadowColor = `rgb(${th.rune})`; ctx.shadowBlur = 10; ctx.fillStyle = `rgba(${th.rune},${Math.min(0.95, al)})`; ctx.fillText(r.g, px, py);
-        ctx.shadowBlur = 0; ctx.fillStyle = `rgba(255,255,255,${Math.min(0.7, al * 0.55)})`; ctx.fillText(r.g, px, py);
+        ctx.font = `bold ${r.size}px ${RF}`; if (!glow?.rune(ctx, r, px, py, th, Math.min(0.95, al))) { ctx.shadowColor = `rgb(${th.rune})`; ctx.shadowBlur = 10; ctx.fillStyle = `rgba(${th.rune},${Math.min(0.95, al)})`; ctx.fillText(r.g, px, py); }
+        ctx.shadowBlur = 0; ctx.globalAlpha = 1; ctx.fillStyle = `rgba(255,255,255,${Math.min(0.7, al * 0.55)})`; ctx.fillText(r.g, px, py);
       }
       ctx.restore();
     }
@@ -468,11 +471,11 @@
       if (options.sightFrame) { try { options.sightFrame(t); } catch { /* The lane never stops the eye's own frame. */ } }
       if (syncSight(true) && st.opened) freeSight();
       st.frames += 1;
-      const th = theme(t);
+      const th = themeStep(t);
       paintButton(th);
       applyMask(t);
       const rbl = legacy();
-      if (rbl) showLegacy(rbl); else hideLegacy();
+      if (rbl) showLegacy(rbl); else { hideLegacy(); const stage = st.opened ? safe(options.legacyScene) : null; if (stage?.active?.() === true) stage.size(st.layout.w, st.layout.h, st.dpr, st.view.x, st.view.y); } // D: a loading map gets the panel (projection) unseen
       drawUnder(t);
       drawOver(t, th);
       captureText(t);

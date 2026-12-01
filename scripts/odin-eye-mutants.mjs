@@ -36,7 +36,7 @@ export const mutants = [
   ['kill on any line', 'const KILL_LINE = /^\\[擊倒\\]/;', 'const KILL_LINE = /./;'],
   ['kill does not pulse a beam', 'if (st.field.beams.length) pick(st.field.beams).kick = t;', ''],
   ['missing data throws', "    function safe(fn) { try { return typeof fn === 'function' ? fn() : null; } catch { return null; } }", "    function safe(fn) { return typeof fn === 'function' ? fn() : null; }"],
-  ['no canvas context throws', "const c = st.under, ctx = c?.getContext?.('2d'), f = st.field;\n      if (!ctx) return;", "const c = st.under, ctx = c.getContext('2d'), f = st.field;\n      ctx.save();"],
+  ['no canvas context throws', "const c = st.under, ctx = c?.getContext?.('2d'), f = st.field;", "const c = st.under, ctx = c.getContext('2d'), f = st.field; ctx.save();"],
 ];
 
 function run([name, from, to, file]) {

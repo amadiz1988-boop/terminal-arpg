@@ -1848,7 +1848,8 @@ function showcaseAsset(layer, action, equipment = characterShowcase.equipment) {
   const hasBow = String(rightHand?.weaponType ?? resolvedWeapon?.weaponType ?? '')
     .toLocaleLowerCase('en') === 'bow';
   const actionKey = action === 'attack' && hasBow ? 'bowAttack' : action;
-  const entry = layer?.[actionKey] ?? layer?.[action] ?? layer?.stand;
+  // G8L-211 R4: a layer without ATTACK2's sheet (a shield the client has no swing for) holds the READYFIGHT one, not the stand pose.
+  const entry = layer?.[actionKey] ?? layer?.[action] ?? (action === 'bowAttack' ? layer?.attack : null) ?? layer?.stand;
   return entry?.src ? entry : null;
 }
 function createItemIcon(item, preResolved = null) {
@@ -4976,12 +4977,16 @@ new ResizeObserver(() => {
 // G8L-211 S11-A: Native's sight lane (odin-sight-link.mjs). Nothing is loaded or allocated until the player's first open intent.
 let odinSightLink = null, odinSightLoad = null, odinSightWanted = false;
 // G8L-211 plan B: Legacy's screen (odin-rbl-stage.mjs), the eye's only scene (R3: the self-written one is archived). No index (the tree is not
-// deployed) or a failed load leaves the eye's 地圖準備中, and the Legacy modules are not even fetched. Asked once, with the lane.
+// deployed) or a failed load leaves the eye's 地圖準備中, and the Legacy modules are not even fetched.
 // G8L-211 A1: the page reads the tree's scope.json (the scope, guardians and Legacy's lazyInit rows; tens of KiB), never the path index the server
 // answers paths from (plan B.5, first load <= 512 KiB); a tree deployed before it has only index.json, read as before.
+// 12/02 C: the stage is one file (odin-rbl-bundle/, scripts/gen-odin-rbl-bundle.mjs: roBrowserLegacy's own release build, builder-web.mjs:102-160) and
+// is asked once the game screen is up and the page is idle (scheduleOdinRblWarmup), with its worker and WebGL context; the unbundled modules stay
+// the fallback. One load for both callers; a load that gave no stage is asked again by the next open intent.
+let odinRblLoad = null;
 function loadOdinRblStage() {
-  return Promise.resolve().then(() => fetch('/ro/client/rbl/scope.json')).then(response => (response.ok ? response : fetch('/ro/client/rbl/index.json'))).then(response => (response.ok ? response.json() : null)).then(index => !index?.scope ? null
-    : Promise.all([import('./odin-rbl-stage.mjs'), index.guardians ? import('./lobby-stage.mjs') : null]).then(([{ createRblStage }, lobby]) => (odinRblStage = createRblStage({ scope: index.scope, tables: index.tables, guardians: index.guardians, guardian: () => lobby?.currentGuardian() ?? null,
+  return (odinRblLoad ??= Promise.resolve().then(() => fetch('/ro/client/rbl/scope.json')).then(response => (response.ok ? response : fetch('/ro/client/rbl/index.json'))).then(response => (response.ok ? response.json() : null)).then(index => !index?.scope ? null
+    : Promise.all([import('./odin-rbl-bundle/odin-rbl-stage.js').catch(() => import('./odin-rbl-stage.mjs')), index.guardians ? import('./lobby-stage.mjs') : null]).then(([{ createRblStage }, lobby]) => (odinRblStage = createRblStage({ scope: index.scope, tables: index.tables, guardians: index.guardians, guardian: () => lobby?.currentGuardian() ?? null,
       volume: () => (audioPrefs.soundEnabled && !audioPrefs.muted ? audioPrefs.soundVolume / 100 * masterGain() : 0), selfLook: () => lastState?.character?.look,
       // The map's original track: the page's copy of mp3nametable (map-bgm.generated.js), the music setting and mute of the lobby's own music, and its element.
       music: { audio: () => { odinMusicTaken = true; return odinMusicAudio; },
@@ -4989,7 +4994,14 @@ function loadOdinRblStage() {
         volume: () => (audioPrefs.musicEnabled && !audioPrefs.muted && !serviceMusicActive ? audioPrefs.musicVolume / 100 * masterGain() : 0), lobby: () => $('#bgm') },
       // R3: each piece the tree lacks (a layer Legacy skips, a map shown as 地圖準備中), once, on the page's render-health channel (as the eye's FX faults were).
       diagnose: (kind, file) => globalThis.playerWebObservability?.record('BROWSER_RENDER_HEALTH', `odin_rbl_missing_${kind}`, 1, 'count', { detail: String(file).slice(0, 160) }) }))))
-    .catch(error => { console.warn('Odin Legacy stage unavailable', error); return null; });
+    .catch(error => { console.warn('Odin Legacy stage unavailable', error); return null; })
+    .then(stage => { if (!stage) odinRblLoad = null; return stage; }));
+}
+function scheduleOdinRblWarmup() {
+  if (globalThis.navigator?.connection?.saveData) return; // the player asked for less data: the first open loads it, as before
+  const warm = () => void loadOdinRblStage().then(stage => { try { stage?.warm?.(); } catch (error) { console.warn('Odin Legacy warm-up failed', error); } });
+  if ('requestIdleCallback' in window) requestIdleCallback(warm, { timeout: 3000 });
+  else setTimeout(warm, 1500); // iOS Safari has no requestIdleCallback
 }
 function odinSightIntent(on) {
   odinSightWanted = on;
@@ -8483,6 +8495,7 @@ async function enterGameUnguarded(latencyTrace = null, intent = captureClassicAc
     restartCombatDelivery();
   });
   scheduleWorldMapWarmup();
+  scheduleOdinRblWarmup(); // G8L-211 12/02 C: Legacy's stage before the first open
 }
 async function act(action) {
   if (!stateDeltaClient?.behavior(lastState?.character?.charId)) { syncAutomationControls(lastState); return; }

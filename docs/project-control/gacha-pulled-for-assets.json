@@ -1,0 +1,309 @@
+{
+  "schema": "gacha-pulled-for-assets/1",
+  "decidedOn": "2026-12-02",
+  "decision": "使用者 12/02「先1」：畫不出來的時裝先從轉蛋池拿掉，找到素材再放回",
+  "source": "GACHA-MISSING-1202.md 的 b 類 8 件＋c 類 10 件（查檔對象：ro-client-full 台服 ∪ kr-feb2026）",
+  "poolVersionBefore": "g8l125-pools-v4",
+  "poolVersionAfter": "g8l125-pools-v5",
+  "note": "其中 16 件已在 v4（Native #185）出池，v5 補拿最後兩件（410485、20571）。只改池，不改任何玩家庫存；已抽到的玩家照舊持有。",
+  "putBack": "放回＝在 Native tools/gacha-fill/gacha_pool_exclusions.csv 刪該列，重產 conf 並升 poolVersion，Web 同版；G2 缺圖紅線以本檔 missingPaths 為找素材清單。",
+  "ownedByPlayers": "unchanged",
+  "items": [
+    {
+      "itemId": 20540,
+      "zhName": "(服飾)餅乾派對",
+      "enName": null,
+      "slot": "披風",
+      "machine": "garment",
+      "missingCategory": "b",
+      "removedInPoolVersion": "g8l125-pools-v4",
+      "missingPaths": [
+        "data/sprite/로브/SnackParty/남/건너_남.act",
+        "data/sprite/로브/SnackParty/남/검사_남.act",
+        "…共 50 條（全職業），見 gacha-coverage.csv"
+      ],
+      "missingReason": "披風全職業 50 格 .act 缺",
+      "otherHalfDrawable": "可畫（tw）",
+      "restoreCondition": "放回條件：50 個職業×性別格的披風 .act（及共用／專屬 .spr）全數找到，G2 缺圖紅線轉綠，再補回 conf 並升 poolVersion。"
+    },
+    {
+      "itemId": 20571,
+      "zhName": "(服飾)巴基利神話之翼",
+      "enName": null,
+      "slot": "披風",
+      "machine": "garment",
+      "missingCategory": "b",
+      "removedInPoolVersion": "g8l125-pools-v5",
+      "missingPaths": [
+        "HAT_EF_C_VALKYRIE_WING（hateffectinfo 無此序位）"
+      ],
+      "missingReason": "特效 STR 缺",
+      "otherHalfDrawable": "可畫（kr）",
+      "restoreCondition": "放回條件：hateffectinfo 補到該特效序位、對應 STR 與貼圖都在客戶端，G2 特效格轉綠，再補回 conf 並升 poolVersion。"
+    },
+    {
+      "itemId": 31089,
+      "zhName": "(服飾)緋紅爆裂波動",
+      "enName": null,
+      "slot": "頭中",
+      "machine": "head_mid",
+      "missingCategory": "b",
+      "removedInPoolVersion": "g8l125-pools-v4",
+      "missingPaths": [
+        "HAT_EF_BAKURETSU_HADOU（hateffectinfo 無此序位）"
+      ],
+      "missingReason": "特效 STR 缺",
+      "otherHalfDrawable": "可畫（tw）",
+      "restoreCondition": "放回條件：hateffectinfo 補到該特效序位、對應 STR 與貼圖都在客戶端，G2 特效格轉綠，再補回 conf 並升 poolVersion。"
+    },
+    {
+      "itemId": 31602,
+      "zhName": "(服飾)盧恩米德加茲榮耀",
+      "enName": null,
+      "slot": "頭上",
+      "machine": "head_top_a",
+      "missingCategory": "b",
+      "removedInPoolVersion": "g8l125-pools-v4",
+      "missingPaths": [
+        "data/sprite/악세사리/남/남_C_Midgarts_Glory.spr",
+        "data/sprite/악세사리/남/남_C_Midgarts_Glory.act",
+        "data/sprite/악세사리/여/여_C_Midgarts_Glory.spr",
+        "data/sprite/악세사리/여/여_C_Midgarts_Glory.act"
+      ],
+      "missingReason": "全職業 2 格 sprite 缺",
+      "otherHalfDrawable": "可畫（tw）",
+      "restoreCondition": "放回條件：台服或韓服客戶端找到該 view 的男女 .spr＋.act 成對（accname 名稱檔對得上），G2 缺圖紅線該件整格轉綠，再補回 conf 並升 poolVersion。"
+    },
+    {
+      "itemId": 410051,
+      "zhName": "(服飾)雪花紛飛",
+      "enName": null,
+      "slot": "頭中",
+      "machine": "head_mid",
+      "missingCategory": "b",
+      "removedInPoolVersion": "g8l125-pools-v4",
+      "missingPaths": [
+        "data/sprite/악세사리/남/남_C_Falling_Snow.spr",
+        "data/sprite/악세사리/남/남_C_Falling_Snow.act",
+        "data/sprite/악세사리/여/여_C_Falling_Snow.spr",
+        "data/sprite/악세사리/여/여_C_Falling_Snow.act"
+      ],
+      "missingReason": "全職業 2 格 sprite 缺",
+      "otherHalfDrawable": "可畫（tw）",
+      "restoreCondition": "放回條件：台服或韓服客戶端找到該 view 的男女 .spr＋.act 成對（accname 名稱檔對得上），G2 缺圖紅線該件整格轉綠，再補回 conf 並升 poolVersion。"
+    },
+    {
+      "itemId": 410485,
+      "zhName": "(服飾)你的舞台(麥克風)",
+      "enName": null,
+      "slot": "頭中",
+      "machine": "head_mid",
+      "missingCategory": "b",
+      "removedInPoolVersion": "g8l125-pools-v5",
+      "missingPaths": [
+        "data/texture/effect/C_Spot_Mike/Spotlight2.str（STR 不在 TW∪KR）"
+      ],
+      "missingReason": "特效 STR 缺",
+      "otherHalfDrawable": "可畫（tw）",
+      "restoreCondition": "放回條件：hateffectinfo 補到該特效序位、對應 STR 與貼圖都在客戶端，G2 特效格轉綠，再補回 conf 並升 poolVersion。"
+    },
+    {
+      "itemId": 410487,
+      "zhName": "(服飾)你的舞台(花)",
+      "enName": null,
+      "slot": "頭中",
+      "machine": "head_mid",
+      "missingCategory": "b",
+      "removedInPoolVersion": "g8l125-pools-v4",
+      "missingPaths": [
+        "data/texture/effect/C_Spot_Flower/Spotlight1.str（STR 不在 TW∪KR）"
+      ],
+      "missingReason": "特效 STR 缺",
+      "otherHalfDrawable": "可畫（tw）",
+      "restoreCondition": "放回條件：hateffectinfo 補到該特效序位、對應 STR 與貼圖都在客戶端，G2 特效格轉綠，再補回 conf 並升 poolVersion。"
+    },
+    {
+      "itemId": 420195,
+      "zhName": null,
+      "enName": "Costume GGH 1st Anniversary Balloons",
+      "slot": "頭下",
+      "machine": "head_low",
+      "missingCategory": "b",
+      "removedInPoolVersion": "g8l125-pools-v4",
+      "missingPaths": [
+        "data/sprite/악세사리/남/남_C_1st_Evt_Balloon_MSP.spr",
+        "data/sprite/악세사리/남/남_C_1st_Evt_Balloon_MSP.act",
+        "data/sprite/악세사리/여/여_C_1st_Evt_Balloon_MSP.spr",
+        "data/sprite/악세사리/여/여_C_1st_Evt_Balloon_MSP.act"
+      ],
+      "missingReason": "全職業 2 格 sprite 缺（無中文名，items 索引僅有英文）",
+      "otherHalfDrawable": "可畫（tw）",
+      "restoreCondition": "放回條件：台服或韓服客戶端找到該 view 的男女 .spr＋.act 成對（accname 名稱檔對得上），G2 缺圖紅線該件整格轉綠，再補回 conf 並升 poolVersion。"
+    },
+    {
+      "itemId": 18741,
+      "zhName": "(服飾)鬼火",
+      "enName": null,
+      "slot": "頭上",
+      "machine": "head_top_b",
+      "missingCategory": "c",
+      "removedInPoolVersion": "g8l125-pools-v4",
+      "missingPaths": [
+        "data/sprite/악세사리/남/남_1.spr",
+        "data/sprite/악세사리/남/남_1.act",
+        "data/sprite/악세사리/여/여_1.spr",
+        "data/sprite/악세사리/여/여_1.act"
+      ],
+      "missingReason": "外觀檔不在 TW∪KR",
+      "otherHalfDrawable": "無",
+      "restoreCondition": "放回條件：台服或韓服客戶端找到該 view 的男女 .spr＋.act 成對（accname 名稱檔對得上），G2 缺圖紅線該件整格轉綠，再補回 conf 並升 poolVersion。"
+    },
+    {
+      "itemId": 18742,
+      "zhName": "(服飾)月亮與星星的裝飾",
+      "enName": null,
+      "slot": "頭中",
+      "machine": "head_mid",
+      "missingCategory": "c",
+      "removedInPoolVersion": "g8l125-pools-v4",
+      "missingPaths": [
+        "data/sprite/악세사리/남/남.spr",
+        "data/sprite/악세사리/남/남.act",
+        "data/sprite/악세사리/여/여.spr",
+        "data/sprite/악세사리/여/여.act"
+      ],
+      "missingReason": "客戶端 accname 無此 view（881）；TW、KR 全客戶端以 aegis 名稱搜尋無外觀檔",
+      "otherHalfDrawable": "無",
+      "restoreCondition": "放回條件：台服或韓服客戶端找到該 view 的男女 .spr＋.act 成對（accname 名稱檔對得上），G2 缺圖紅線該件整格轉綠，再補回 conf 並升 poolVersion。"
+    },
+    {
+      "itemId": 18744,
+      "zhName": "(服飾)超級明星的裝飾",
+      "enName": null,
+      "slot": "頭中",
+      "machine": "head_mid",
+      "missingCategory": "c",
+      "removedInPoolVersion": "g8l125-pools-v4",
+      "missingPaths": [
+        "data/sprite/악세사리/남/남.spr",
+        "data/sprite/악세사리/남/남.act",
+        "data/sprite/악세사리/여/여.spr",
+        "data/sprite/악세사리/여/여.act"
+      ],
+      "missingReason": "客戶端 accname 無此 view（883）；TW、KR 全客戶端以 aegis 名稱搜尋無外觀檔",
+      "otherHalfDrawable": "無",
+      "restoreCondition": "放回條件：台服或韓服客戶端找到該 view 的男女 .spr＋.act 成對（accname 名稱檔對得上），G2 缺圖紅線該件整格轉綠，再補回 conf 並升 poolVersion。"
+    },
+    {
+      "itemId": 19871,
+      "zhName": "(服飾)音樂的裝飾",
+      "enName": null,
+      "slot": "頭中",
+      "machine": "head_mid",
+      "missingCategory": "c",
+      "removedInPoolVersion": "g8l125-pools-v4",
+      "missingPaths": [
+        "data/sprite/악세사리/남/남.spr",
+        "data/sprite/악세사리/남/남.act",
+        "data/sprite/악세사리/여/여.spr",
+        "data/sprite/악세사리/여/여.act"
+      ],
+      "missingReason": "客戶端 accname 無此 view（1074）；TW、KR 全客戶端以 aegis 名稱搜尋無外觀檔",
+      "otherHalfDrawable": "無",
+      "restoreCondition": "放回條件：台服或韓服客戶端找到該 view 的男女 .spr＋.act 成對（accname 名稱檔對得上），G2 缺圖紅線該件整格轉綠，再補回 conf 並升 poolVersion。"
+    },
+    {
+      "itemId": 20209,
+      "zhName": "(服飾)人魚姬的思念",
+      "enName": null,
+      "slot": "頭中",
+      "machine": "head_mid",
+      "missingCategory": "c",
+      "removedInPoolVersion": "g8l125-pools-v4",
+      "missingPaths": [
+        "data/sprite/악세사리/남/남_인어공주의그리움.spr",
+        "data/sprite/악세사리/남/남_인어공주의그리움.act",
+        "data/sprite/악세사리/여/여_인어공주의그리움.spr",
+        "data/sprite/악세사리/여/여_인어공주의그리움.act"
+      ],
+      "missingReason": "外觀檔不在 TW∪KR",
+      "otherHalfDrawable": "無",
+      "restoreCondition": "放回條件：台服或韓服客戶端找到該 view 的男女 .spr＋.act 成對（accname 名稱檔對得上），G2 缺圖紅線該件整格轉綠，再補回 conf 並升 poolVersion。"
+    },
+    {
+      "itemId": 20535,
+      "zhName": "(服飾)魔幻數位空間",
+      "enName": null,
+      "slot": "披風",
+      "machine": "garment",
+      "missingCategory": "c",
+      "removedInPoolVersion": "g8l125-pools-v4",
+      "missingPaths": [
+        "HAT_EF_DIGITAL_SPACE（hateffectinfo 無此序位）"
+      ],
+      "missingReason": "無 sprite，唯一外觀是帽子特效，但 hateffectinfo 無此序位",
+      "otherHalfDrawable": "無",
+      "restoreCondition": "放回條件：hateffectinfo 補到該特效序位、對應 STR 與貼圖都在客戶端，G2 特效格轉綠，再補回 conf 並升 poolVersion。"
+    },
+    {
+      "itemId": 31056,
+      "zhName": "(服飾)紅焰爆裂波動",
+      "enName": null,
+      "slot": "頭中",
+      "machine": "head_mid",
+      "missingCategory": "c",
+      "removedInPoolVersion": "g8l125-pools-v4",
+      "missingPaths": [
+        "HAT_EF_BAKURETSU_HADOU（hateffectinfo 無此序位）"
+      ],
+      "missingReason": "無 sprite，唯一外觀是帽子特效，但 hateffectinfo 無此序位",
+      "otherHalfDrawable": "無",
+      "restoreCondition": "放回條件：hateffectinfo 補到該特效序位、對應 STR 與貼圖都在客戶端，G2 特效格轉綠，再補回 conf 並升 poolVersion。"
+    },
+    {
+      "itemId": 31957,
+      "zhName": "(服飾)毒之支配者",
+      "enName": null,
+      "slot": "頭下",
+      "machine": "head_low",
+      "missingCategory": "c",
+      "removedInPoolVersion": "g8l125-pools-v4",
+      "missingPaths": [
+        "HAT_EF_POISON_MASTER（hateffectinfo 無此序位）"
+      ],
+      "missingReason": "無 sprite，唯一外觀是帽子特效，但 hateffectinfo 無此序位",
+      "otherHalfDrawable": "無",
+      "restoreCondition": "放回條件：hateffectinfo 補到該特效序位、對應 STR 與貼圖都在客戶端，G2 特效格轉綠，再補回 conf 並升 poolVersion。"
+    },
+    {
+      "itemId": 400149,
+      "zhName": "(服飾)黑炎雷",
+      "enName": null,
+      "slot": "頭中",
+      "machine": "head_mid",
+      "missingCategory": "c",
+      "removedInPoolVersion": "g8l125-pools-v4",
+      "missingPaths": [
+        "HAT_EF_BLACK_THUNDER（hateffectinfo 無此序位）"
+      ],
+      "missingReason": "無 sprite，唯一外觀是帽子特效，但 hateffectinfo 無此序位",
+      "otherHalfDrawable": "無",
+      "restoreCondition": "放回條件：hateffectinfo 補到該特效序位、對應 STR 與貼圖都在客戶端，G2 特效格轉綠，再補回 conf 並升 poolVersion。"
+    },
+    {
+      "itemId": 480286,
+      "zhName": null,
+      "enName": "Costume Serpentine Vision",
+      "slot": "披風",
+      "machine": "garment",
+      "missingCategory": "c",
+      "removedInPoolVersion": "g8l125-pools-v4",
+      "missingPaths": [
+        "HAT_EF_SERPENT_SHADOW（hateffectinfo 無此序位）"
+      ],
+      "missingReason": "無 sprite，唯一外觀是帽子特效，但 hateffectinfo 無此序位（無中文名，items 索引僅有英文）",
+      "otherHalfDrawable": "無",
+      "restoreCondition": "放回條件：hateffectinfo 補到該特效序位、對應 STR 與貼圖都在客戶端，G2 特效格轉綠，再補回 conf 並升 poolVersion。"
+    }
+  ]
+}

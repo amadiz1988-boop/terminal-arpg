@@ -190,11 +190,11 @@ async function combatView() {
   const ctx = { save() {}, restore() {}, drawImage() {}, globalAlpha: 1, imageSmoothingEnabled: false };
   return { cv, drawn, draw: (t) => cv.draw(ctx, t, (c, at, pose) => drawn.push({ ...pose }), { pxPerCell: 35, feet: 80 }), self: () => store.get(SELF) };
 }
-test('R2: the hero shows the sheet of the ACT group Legacy plays: READYFIGHT group 32, a katar\'s ATTACK3 group 88', async () => {
+test('R2/R4: the hero shows the sheet of the ACT group Legacy plays: READYFIGHT group 32, ATTACK2 group 80 (every sword, dagger, bow...), a katar\'s ATTACK3 group 88', async () => {
   const v = await combatView(), groups = groupsOfBuild();
   v.cv.setActive(true);
   const self = v.self();
-  for (const action of ['READYFIGHT', 'ATTACK3']) {
+  for (const action of ['READYFIGHT', 'ATTACK2', 'ATTACK3']) {
     self.action = self.ACTION[action];
     v.drawn.length = 0;
     v.draw(1100);

@@ -17,7 +17,10 @@ const MUTANTS = [
   { id: 'combat.showcase.attack3', file: 'ops/ro-stack/dashboard/archive/self-written/odin-combat-view.mjs', why: 'ATTACK3 is group 88 (EntityAction.js:94-97)', pattern: 'READYFIGHT group 32',
     edits: [["action===ACTION.ATTACK3?'attack3':", '']] },
   { id: 'combat.showcase.readyfight', file: 'ops/ro-stack/dashboard/archive/self-written/odin-combat-view.mjs', why: 'READYFIGHT is group 32 (Entity.js:868-883)', pattern: 'READYFIGHT group 32',
-    edits: [["action===ACTION.ATTACK2 || action===ACTION.READYFIGHT?'attack'", "action===ACTION.ATTACK2?'attack'"]] },
+    edits: [["action===ACTION.ATTACK1 || action===ACTION.READYFIGHT?'attack'", "action===ACTION.ATTACK1?'attack'"]] },
+  // R4: ATTACK2 (action 10, every non-katar swing) is group 80, not READYFIGHT's 32.
+  { id: 'combat.showcase.attack2', file: 'ops/ro-stack/dashboard/archive/self-written/odin-combat-view.mjs', why: 'ATTACK2 is group 80 (EntityAction.js:94-97, WeaponAction.js value 1)', pattern: 'READYFIGHT group 32',
+    edits: [["action===ACTION.ATTACK2?'bowAttack':", '']] },
   { id: 'a0.lookSwing', file: 'ops/ro-stack/dashboard/archive/self-written/odin-a0-combat.mjs', why: 'a look A0 does not draw is armed too (EntityView weapon setter)', pattern: 'A0 does not draw',
     edits: [['const swing=ready?swingOf(ready):lookSwing();', 'const swing=ready?swingOf(ready):null;']] },
   { id: 'profile.assassinDual', file: 'ops/ro-stack/dashboard/combat-act-profile.mjs', why: "an assassin's katar is 3.0 dual or not (DBManager.js:1862-1865)", pattern: 'A0 does not draw',

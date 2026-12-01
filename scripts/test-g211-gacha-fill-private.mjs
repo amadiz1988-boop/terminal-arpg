@@ -1,6 +1,6 @@
 // G8L-211 gacha-fill, needs the private gacha bytes (never in public Git):
 //   GACHA_PRIVATE_ASSET_ROOT=<dir containing gods/pools.json and gods/item-icons/> node --test scripts/test-g211-gacha-fill-private.mjs
-// Proves from the real pools.json that all 601 items sit in their machine/tier with the audited name, that
+// Proves from the real pools.json that all 600 items sit in their machine/tier with the audited name, that
 // every icon is a 24x24 PNG matching the Git record, and that the pools.json hash is the one Native pins.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -25,7 +25,7 @@ test('pools.json bytes are the recorded ones', () => {
   assert.equal(sha(poolsBytes), row.sha256);
 });
 
-test('all 601 items are in their machine/tier (D/E) or shared tier/weight with the audited name', () => {
+test('all 600 items are in their machine/tier (D/E) or shared tier/weight with the audited name', () => {
   const location = new Map();
   for (const [machine, data] of Object.entries(pools.machines).filter(([name]) => name !== 'refine'))
     for (const tier of ['D', 'E']) for (const entry of data[tier]) {
@@ -44,10 +44,10 @@ test('all 601 items are in their machine/tier (D/E) or shared tier/weight with t
     } else assert.deepEqual(location.get(id), { machine, tier, name });
   }
   const total = [...location.keys()].length;
-  assert.equal(total, 1993 + 557 + second.filter((r) => r[2] !== 'shared').length);
+  assert.equal(total, 1992 + 556 + second.filter((r) => r[2] !== 'shared').length);
 });
 
-test('601 icons: 24x24 PNG, bytes and sha256 equal the Git record', () => {
+test('600 icons: 24x24 PNG, bytes and sha256 equal the Git record', () => {
   for (const [id] of fill.items) {
     const bytes = fs.readFileSync(path.join(root, 'gods/item-icons', `${id}.png`));
     assert.equal(bytes.subarray(1, 4).toString(), 'PNG');
