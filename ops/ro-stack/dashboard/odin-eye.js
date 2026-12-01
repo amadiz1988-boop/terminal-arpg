@@ -392,10 +392,10 @@
 
     function drawUnder(t, th) {
       const c = st.under, ctx = c?.getContext?.('2d'), f = st.field;
-      const R = revealRadius(t), full = progress(t) > halfEnd(), front = Math.max(0, R - 0.08 * f.speed + 2); // 與 #log 遮罩的挖空前沿同半徑（多 2px 蓋住弧線反鋸齒）：地圖不跑在 LOG 玻璃底下
-      const still = !ctx || (st.opened && !st.rblShown) ? '' : `${c.width}x${c.height}|${R > 0}|${full ? Math.min(fullFront(t), f.fullMax + 40).toFixed(1) : Math.min(front, f.maxDist + 40).toFixed(1)}`; // 只剩封邊與裁切（不畫世界）時，畫面只由這些決定
-      if (!ctx || (still && still === st.underKey)) return;
-      st.underKey = still;
+      const R = revealRadius(t), full = progress(t) > halfEnd();
+      const front = Math.max(0, R - 0.08 * f.speed + 2); // 與 #log 遮罩的挖空前沿同半徑（多 2px 蓋住弧線反鋸齒）：地圖不跑在 LOG 玻璃底下
+      const edge = !ctx || (st.opened && !st.rblShown) ? NaN : (full ? -1 : 1) * (c.width * 8192 + c.height + (R > 0 ? 0 : 0.5) + Math.min(full ? fullFront(t) : front, (full ? f.fullMax : f.maxDist) + 40) / 1e4); // 只剩封邊與裁切（不畫世界）時，畫面只由尺寸、段落與前沿決定（NaN＝每幀畫）；數字不配置
+      if (!ctx || edge === st.underKey) return; st.underKey = edge;
       ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, c.width, c.height);
       ctx.setTransform(st.dpr, 0, 0, st.dpr, 0, 0);
       if (R <= 0) return;
@@ -718,7 +718,7 @@
       safe(options.releaseDamage); // The numbers' GL state goes with the engine's, before the 0.9 s closing animation.
       scene?.setActive(false);
       for (const c of [st.under, st.over]) c?.getContext?.('2d')?.clearRect(0, 0, c.width, c.height);
-      ground?.close(); st.underKey = ''; // 下層已清空：下一幀一定重畫
+      ground?.close(); st.underKey = NaN; // 下層已清空：下一幀一定重畫
       st.wanted = false;
       writeStored(storage, false); safe(() => options.onIntent?.(false));
       if (!st.opened) { finishClose(); return; }
@@ -743,7 +743,7 @@
       postEnd(); restoreTaken(); watch(false);
       st.flyers.length = st.debris.length = st.runes.length = 0; clearDust();
       if (st.field) for (const s of st.field.shards) s.broken = false;
-      for (const c of [st.under, st.over]) if (c) { c.hidden = true; c.getContext?.('2d')?.clearRect(0, 0, c.width, c.height); } st.underKey = '';
+      for (const c of [st.under, st.over]) if (c) { c.hidden = true; c.getContext?.('2d')?.clearRect(0, 0, c.width, c.height); } st.underKey = NaN;
       if (st.fx) st.fx.hidden = true;
       hideLegacy();
       hideDamage();

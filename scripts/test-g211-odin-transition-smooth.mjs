@@ -24,7 +24,7 @@ const PRODUCT = productSource();
 const EYE_MUTANTS = {
   syncBuild: ["    else (options.idle ?? root.requestIdleCallback?.bind(root) ?? ((fn) => root.setTimeout?.(fn, 1500)))?.(", '    else (() => {})?.('],
   varsOnWindow: ['      if (th && button.style?.setProperty) {', '      if (th && win.style?.setProperty) { const button = win;'],
-  underEveryFrame: ['      if (!ctx || (still && still === st.underKey)) return;', '      if (!ctx) return;'],
+  underEveryFrame: ['if (!ctx || edge === st.underKey) return;', 'if (!ctx) return;'],
 };
 
 // 掛載前：閒置回呼交給測試手動觸發；buildField 計數；Legacy 舞台替身（active＝是場景）；下層畫布 clearRect 計數。
