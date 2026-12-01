@@ -48,7 +48,8 @@ export async function shatterPage(browser, { width = 390, height = 844, safe = t
   await page.addScriptTag({ content: code });
   await page.evaluate(() => { window.eye = window.roOdinEye.mount(window.fixture.options); });
   // Click the real DOM button without auto-waiting for moving graphics.
-  page.toggle = () => page.evaluate(() => document.getElementById('odinEyeToggle').click());
+  // 三段（12/01）：半開時舊的「關」＝連按兩下（半開 → 全開 → 關）；關眼與過場中仍是按一下。
+  page.toggle = () => page.evaluate(() => { const b = document.getElementById('odinEyeToggle'), s = window.eye.state(); b.click(); if (s.phase === 'open' && s.level === 'half') b.click(); });
   page.step = ms => page.evaluate(ms => window.fixture.step(ms), ms);
   page.snapshot = () => page.evaluate(() => ({
     mask: document.getElementById('log').style.maskImage,

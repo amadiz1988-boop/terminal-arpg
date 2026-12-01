@@ -87,7 +87,7 @@ describe('G8L-94 tails hidden close', () => {
     p.button.click(); p.render();
     expect(p.panel.style.filter).toBe('url(#odinEyeRipple)');
     expect(p.body.children.some(c => c.className === 'odin-eye-post')).toBe(true);
-    p.button.click(); p.render();
+    p.button.click(); p.button.click(); p.render(); // 三段（12/01）：半開 → 全開 → 關，舊的「再按一次關」＝連按兩下
     expect(p.snapshot()).toMatchObject({ phase: 'closing', pressed: 'false', mode: 'closing', queued: 1 });
     expect(p.log.style.maskImage).not.toBe('');
     if (via === 'document') { p.document.visibilityState = 'hidden'; p.listeners.get('visibilitychange')!(); }

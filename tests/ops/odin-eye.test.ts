@@ -149,7 +149,7 @@ describe('奧丁之眼開關', () => {
     const eye = odin.mount(p.options)!;
     p.button.click();
     expect(p.button.getAttribute('aria-pressed')).toBe('true');
-    expect(p.button.title).toBe('關閉奧丁之眼');
+    expect(p.button.title).toBe('全開奧丁之眼'); // 三段（12/01）：半開時下一按是全開
     expect(p.win.classList.contains('odin-eye-open')).toBe(true);
     expect(p.store.get(odin.STORAGE_KEY)).toBe('1');
     expect(eye.state()).toMatchObject({ open: true, phase: 'open', running: true });
@@ -195,7 +195,7 @@ describe('奧丁之眼開關', () => {
     const eye = odin.mount(p.options)!;
     p.button.click();
     p.step(16, 150);
-    p.button.click();
+    p.button.click(); p.button.click(); // 三段（12/01）：半開 → 全開 → 關，舊的「再按一次關」＝連按兩下
     expect(eye.state().phase).toBe('closing');
     expect(p.button.getAttribute('aria-pressed')).toBe('false');
     expect(p.store.get(odin.STORAGE_KEY)).toBe('0');
@@ -230,7 +230,7 @@ describe('奧丁之眼開關', () => {
     Object.assign(p.log, { offsetWidth: 390, offsetHeight: 410 });
     for (const o of FakeObserver.live.slice()) o.callback([]);
     expect(eye.state().phase).toBe('open');
-    p.button.click();
+    p.button.click(); p.button.click(); // 三段（12/01）：半開 → 全開 → 關，舊的「再按一次關」＝連按兩下
     p.step(16, 80);
     expect(eye.state()).toMatchObject({ open: false, phase: 'closed', running: false });
   });
@@ -242,7 +242,7 @@ describe('奧丁之眼開關', () => {
     expect(eye.state().open).toBe(false);
     p.button.click();
     expect(eye.state().phase).toBe('open');
-    p.button.click();
+    p.button.click(); p.button.click(); // 三段（12/01）：半開 → 全開 → 關，舊的「再按一次關」＝連按兩下
     p.step(16, 80);
     expect(eye.state().phase).toBe('closed');
   });
@@ -343,7 +343,7 @@ describe('可逆碎片時間軸', () => {
     const radius = () => Number(/transparent ([\d.]+)px/.exec(String(p.log.style.maskImage))?.[1]);
     p.button.click(); p.step(600, 1);
     const forward = radius();
-    p.button.click(); p.step(0, 1);
+    p.button.click(); p.button.click(); p.step(0, 1); // 三段（12/01）：半開 → 全開 → 關，舊的「再按一次關」＝連按兩下
     expect(radius()).toBe(forward);
     p.step(180, 1);
     const backward = radius();

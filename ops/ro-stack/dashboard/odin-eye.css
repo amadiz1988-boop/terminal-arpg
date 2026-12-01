@@ -90,3 +90,16 @@
     display: none;
   }
 }
+
+/* 全開（第二段）：LOG 窗下方的戰鬥訊息窗（odin-eye.js showBattle，高度由 JS 設成本次掛機統計窗的高度）。
+   外觀沿用 .combat-window 的煙燻玻璃與列色；內容只留最新一頁，不出捲軸。 */
+#game .combat-window.odin-eye-battle {
+  display: flex;
+  flex-direction: column;
+}
+#game .odin-eye-battle > .console {
+  flex: 1 1 auto;
+  height: auto;
+  min-height: 0;
+  overflow: hidden;
+}

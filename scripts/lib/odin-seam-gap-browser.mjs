@@ -90,7 +90,8 @@ export async function seamPage(browser, viewport, { code = productSource(), seam
   await page.addScriptTag({ content: code });
   if (init) await page.evaluate(init); // 掛載前改 fixture.options（例如計數世界讀取）
   await page.evaluate(() => { window.eye = window.roOdinEye.mount(window.fixture.options); });
-  page.toggle = () => page.evaluate(() => document.getElementById('odinEyeToggle').click());
+  // 三段（12/01）：半開時舊的「關」＝連按兩下（半開 → 全開 → 關）；關眼與過場中仍是按一下。
+  page.toggle = () => page.evaluate(() => { const b = document.getElementById('odinEyeToggle'), s = window.eye.state(); b.click(); if (s.phase === 'open' && s.level === 'half') b.click(); });
   page.step = ms => page.evaluate(value => window.fixture.step(value), ms);
   return page;
 }

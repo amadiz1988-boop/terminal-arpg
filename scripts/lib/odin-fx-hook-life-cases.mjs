@@ -116,7 +116,7 @@ export function registerHookLifeCases(behavior = hookCase) {
   // Rule (S11 2.4, PLAN 2.3): closing ends everything; only an open eye does per-frame work.
   for (const [label, shut] of [
     ['close', h => { h.eye.close(); }],
-    ['the button', h => { h.button.click(); }],
+    ['the button', h => { h.button.click(); h.button.click(); }], // 三段（12/01）：半開 → 全開 → 關，舊的「再按一次關」＝連按兩下
     ['hidden', h => { h.document.visibilityState = 'hidden'; h.listeners.get('visibilitychange')?.(); }],
   ]) behavior(`FX hook ${String(label)} ends a persistent effect and frees everything, and reopening does not revive it`, async mount => {
     const { h, c } = host(mount);

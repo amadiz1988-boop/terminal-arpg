@@ -316,7 +316,7 @@ test('S17 shipped page: an open eye takes the hit target cell from the real sigh
     assert.equal(await s.evaluate(() => globalThis.__s17Faults.length), 0, 'a missing sight link is not a fault');
     await s.evaluate(() => { globalThis.roOdinSight = globalThis.__s17Sight; });
 
-    await s.click();
+    await s.click(); await s.click(); // 三段（12/01）：半開 → 全開 → 關，舊的「再按一次關」＝連按兩下
     await s.until('eye closed', () => s.evaluate(() => odinDamageView.isOpen() === false));
     near(await hit(), master, 'closed eye');
     assert.deepEqual(s.errors, []);
