@@ -77,7 +77,6 @@ export const WEB_MUTANTS = [
   // G8L-211 odin-tiles-weapon: the tile is computed whole and put once (no scratch canvas, no blend passes): its own decisions.
   ['shadeTile.pixels.never', 'shadeTile', 'tileSide!==side', L, 'dungeon light', 'if (tileSide!==side) tilePixels(side);', 'if (false) tilePixels(side);'],
   ['shadeTile.pixels.always', 'shadeTile', 'tileSide!==side (made once)', L, 'per-frame cost', 'if (tileSide!==side) tilePixels(side);', 'tilePixels(side);'],
-  ['shadeTile.solid.never', 'shadeTile', '(alpha & alpha & alpha & alpha)===255', L, 'per-frame cost', '&colors[c11+3])===255;', '&colors[c11+3])===256;'],
   ['shadeTile.solid.always', 'shadeTile', '(alpha...)===255 (translucent tiles)', L, 'dungeon light', '&colors[c11+3])===255;', '&colors[c11+3])!==256;'],
   // "solid" folds four comparisons into one: each corner's alpha is a decision of its own.
   ['shadeTile.solid.here', 'shadeTile', "solid: this surface's alpha", L, 'map edge', '(colors[c00+3]&colors[c10+3]&colors[c01+3]&colors[c11+3])===255', '(colors[c10+3]&colors[c01+3]&colors[c11+3])===255'],
@@ -89,7 +88,6 @@ export const WEB_MUTANTS = [
   ['shadeTile.channels', 'shadeTile', 'c<3', L, 'dungeon light', 'for (let c=0;c<3;c++) {', 'for (let c=0;c<2;c++) {'],
   ['shadeTile.alpha.pixels', 'shadeTile', 'if (!solid) (per pixel)', L, 'dungeon light', '          if (!solid) { const near', '          if (false) { const near'],
   ['shadeTile.holes', 'shadeTile', 'holes ? alpha x texel alpha', SW, 'texture with holes', 'out[at+3]=holes?alpha*ta:alpha;', 'out[at+3]=alpha;'],
-  ['shadeTile.holes.light', 'shadeTile', 'a transparent texel is the light alone (1-ta)', SW, 'texture with holes', 'lit*(1-ta+ta*picture[tex+c]/255)', 'lit*(ta*picture[tex+c]/255)'],
   ['shadeTile.wrap.east', 'shadeTile', '(gx+1)%width', L, 'map edge', 'const east=(gx+1)%width,', 'const east=Math.min(gx+1,width-1),'],
   ['shadeTile.wrap.north', 'shadeTile', '(gy+1)%height', L, 'map edge', 'north=(gy+1)%data.height;', 'north=Math.min(gy+1,data.height-1);'],
   ['shadeTile.north', 'shadeTile', 'row j is north first', L, 'dungeon light', 'const t=1-(j+.5)/side,', 'const t=(j+.5)/side,'],
@@ -100,15 +98,14 @@ export const WEB_MUTANTS = [
   ['shadeTile.tint', 'shadeTile', 'x tile colour', L, 'dungeon light', 'const lit=(near+(far-near)*t)*(unit(', 'const lit=255*(unit('],
   ['shadeTile.posterize.round', 'shadeTile', 'floor(.. / 16) x 16', L, 'dungeon light', 'Math.floor((low+(high-low)*fv)/16)*16;', 'Math.round((low+(high-low)*fv)/16)*16;'],
   ['shadeTile.posterize.off', 'shadeTile', 'posterize on', L, 'dungeon light', 'Math.floor((low+(high-low)*fv)/16)*16;', '(low+(high-low)*fv);'],
-  ['shadeTile.texture', 'shadeTile', 'x texture texel', L, 'texel paint() takes', 'lit*(1-ta+ta*picture[tex+c]/255)', 'lit'],
-  ['shadeTile.texel.x', 'shadeTile', 'floor of the texel x', L, 'texel paint() takes', 'Math.floor(px+ux*s+vx*t)', 'Math.round(px+ux*s+vx*t)'],
-  ['shadeTile.texel.y', 'shadeTile', 'floor of the texel y', L, 'texel paint() takes', 'Math.floor(py+uy*s+vy*t)', 'Math.round(py+uy*s+vy*t)'],
-  ['shadeTile.texel.axes', 'shadeTile', 'u along s, v along t', L, 'texel paint() takes', 'Math.floor(px+ux*s+vx*t)', 'Math.floor(px+ux*t+vx*s)'],
-  ['shadeTile.texel.row', 'shadeTile', 'texel row stride w', L, 'texel paint() takes', 'tex=(tx+ty*w)*4', 'tex=(ty+tx*w)*4'],
-  ['shadeTile.glow', 'shadeTile', '+ posterized glow', L, 'dungeon light', 'picture[tex+c]/255)+Math.floor((low+(high-low)*fv)/16)*16;', 'picture[tex+c]/255);'],
+  ['shadeTile.texture', 'shadeTile', 'x texture texel', L, 'takes the texel', 'lit*picture[tex+c]/255+', 'lit+'],
+  ['shadeTile.texel.x', 'shadeTile', 'floor of the texel x', L, 'takes the texel', 'Math.floor(px+ux*s+vx*t)', 'Math.round(px+ux*s+vx*t)'],
+  ['shadeTile.texel.y', 'shadeTile', 'floor of the texel y', L, 'takes the texel', 'Math.floor(py+uy*s+vy*t)', 'Math.round(py+uy*s+vy*t)'],
+  ['shadeTile.texel.axes', 'shadeTile', 'u along s, v along t', L, 'takes the texel', 'Math.floor(px+ux*s+vx*t)', 'Math.floor(px+ux*t+vx*s)'],
+  ['shadeTile.texel.row', 'shadeTile', 'texel row stride w', L, 'takes the texel', 'tex=(tx+ty*w)*4', 'tex=(ty+tx*w)*4'],
+  ['shadeTile.glow', 'shadeTile', '+ posterized glow', L, 'dungeon light', 'picture[tex+c]/255+Math.floor((low+(high-low)*fv)/16)*16;', 'picture[tex+c]/255;'],
   ['shadeTile.put', 'shadeTile', 'the tile put into the raster (statement)', L, 'dungeon light', '      cacheCtx.putImageData(tileData,left,top);\n', ''],
-  ['shadeTile.put.deferred', 'shadeTile', 'no canvas source per tile (iOS flush)', L, 'iOS canvas semantics', '      cacheCtx.putImageData(tileData,left,top);\n', '      const scratch=makeCanvas(side,side); scratch.getContext(\'2d\').putImageData(tileData,0,0); cacheCtx.drawImage(scratch,left,top);\n'],
-  ['close.tile', 'close', 'tile pixels dropped (statement)', L, 'light is read once', '      tileData=null; tileSide=0;\n', ''],
+  ['shadeTile.put.deferred', 'shadeTile', 'no shared canvas rewritten per tile as a drawImage source (iOS flush)', L, 'iOS canvas semantics', '      cacheCtx.putImageData(tileData,left,top);\n', '      const scratch=(root.odinGroundScratch??=makeCanvas(side,side)); scratch.getContext(\'2d\').putImageData(tileData,0,0); cacheCtx.drawImage(scratch,left,top);\n'],
   ['close.at.once', 'close', 'a closing eye does no ground work (statement: the light and raster are dropped at close)', L, 'closing the eye ends', "      release(); map=null; status='closed';\n      tileData=null;", "      map=null; status='closed';\n      tileData=null;"],
   ['state.lightBytes', 'state', 'data?.lit ? bytes : 0', L, 'light is read once', 'lightBytes:data?.lit?data.lit.texels.length+data.lit.colors.length+(data.lit.weights?.byteLength??0):0,', 'lightBytes:0,'],
   ['state.lightBytes.colors', 'state', 'texels + colours', L, 'light is read once', 'lightBytes:data?.lit?data.lit.texels.length+data.lit.colors.length+(data.lit.weights?.byteLength??0):0,', 'lightBytes:data?.lit?data.lit.texels.length+(data.lit.weights?.byteLength??0):0,'],
@@ -158,6 +155,8 @@ export const WEB_MUTANTS = [
 // Fields: id, function, decision, the file and tests that feed it, from, to, why. scripts/test-odin-ground-light-web-mutations.mjs keeps the
 // anchors alive; the whole-file runs are in the PR evidence.
 export const WEB_EQUIVALENT = [
+  ['close.tile', 'close', 'tile pixels dropped (statement)', L, 'light is read once', '      tileData=null; tileSide=0;\n', '', 'The tile buffer is an ImageData of side x side (4.9 KB at 35 px), not a canvas: putImageData copies it into whichever raster context the reopened eye has, and a new scale makes a new one. Keeping it past close changes no pixel and no canvas count; dropping it only gives those bytes back sooner.'],
+  ['shadeTile.solid.never', 'shadeTile', '(alpha & alpha & alpha & alpha)===255 (a shortcut only)', L, 'dungeon light', '&colors[c11+3])===255;', '&colors[c11+3])===256;', 'Since the tile is computed per pixel (G8L-211 odin-tiles-weapon), solid only skips the alpha interpolation: when all four corner alphas are 255 the interpolated alpha is 255 as well, so treating every tile as translucent writes the same bytes, only slower.'],
   ['select.stale.retired', 'select', '!current() after retirement', S, 'superseded while the old textures', "          if (retirement) await retirement;\n          if (!current()) return;\n", '          if (retirement) await retirement;\n', "With the index already downloaded (it always is once a map has been loaded, and only then is there a retirement to wait for) the next check, before the layout path, stops the same superseded load with no await in between. The two together are the row select.stale.waiting."],
   ['select.same.closed', 'select', "status!=='closed'", S, 'is no map|provider.draw without', "if (nextMap===map && status!=='closed') return;", 'if (nextMap===map) return;', "close() is the only way to 'closed' and it sets map to null, which draw() never passes (it needs a map): closed implies nextMap!==map."],
   ['select.current.token', 'select', 'controller===token', S, 'superseded while', 'const current = () => controller===token && !token.signal.aborted;', 'const current = () => !token.signal.aborted;', "Every place that replaces controller aborts the old one first (select, close): a token that is no longer the controller is always aborted."],

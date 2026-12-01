@@ -269,9 +269,9 @@
             const near=colors[c00+c]+(colors[c10+c]-colors[c00+c])*s, far=colors[c01+c]+(colors[c11+c]-colors[c01+c])*s;
             const lit=(near+(far-near)*t)*(unit(weight*diffuse[c]+ambient[c])*env[c])*intensity;
             const low=texels[a+c]+(texels[a+4+c]-texels[a+c])*fu, high=texels[b+c]+(texels[b+4+c]-texels[b+c])*fu;
-            // texture x light (a transparent texel is the light alone, as the light used to be multiplied onto nothing), plus posterize(),
+            // Ground.fs:44-56: texture rgb x light (straight alpha: the texel's alpha is not in its colour), plus posterize(),
             // Ground.fs:28-33: floor(c x 255 / 16) x 16 of the filtered sample; the sum saturates as the blend did.
-            out[at+c]=lit*(1-ta+ta*picture[tex+c]/255)+Math.floor((low+(high-low)*fv)/16)*16;
+            out[at+c]=lit*picture[tex+c]/255+Math.floor((low+(high-low)*fv)/16)*16;
           }
           // Ground.fs:41 multiplies the alpha too and the ground is blended (Renderer.js:182-183): what the tile colour's alpha removes shows what is under it.
           let alpha=255;
