@@ -111,7 +111,7 @@ export const MUTANTS = [
   ['answer: offset x dropped', DAMAGE, '(dx + position[0])', '(dx)'],
   ['answer: offset y dropped', DAMAGE, '(dy + position[1] + position[2])', '(dy + position[2])'],
   ['answer: offset z dropped', DAMAGE, '(dy + position[1] + position[2])', '(dy + position[1])'],
-  ['answer: y axis flipped', DAMAGE, 'out.y = f.win.y + (FEET - (dy', 'out.y = f.win.y + (FEET + (dy'],
+  ['answer: y axis flipped', DAMAGE, 'out.y = v.y + (FEET - (dy', 'out.y = v.y + (FEET + (dy'],
   ['answer: held not cleared', DAMAGE, 'out.held = held;', 'out.held = held ?? out.held;'],
   // holdOf and keepDamage
   ['hold: keyed by the frame record', DAMAGE, 'const key = entity.identity ?? entity;', 'const key = entity;'],

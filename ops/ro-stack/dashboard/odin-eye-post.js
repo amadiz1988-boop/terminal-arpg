@@ -122,6 +122,12 @@
     const maxDist = Math.max(1, ...revShards.map((s) => s.dist));
     // 原型 390 寬時崩解約 1.4 秒；寬桌面面板加快前沿，讓時長維持同一感受（速度下限＝原型 300 px/s）。
     const speed = Math.max(300, maxDist / 1.25), collapseMs = (maxDist / speed + 0.14) * 1000;
+    // 全開（第二段）：同一個以右上角為圓心的崩解前沿，從最靠近角落的未崩碎片繼續往左下推到最遠的角，同速、同抖動。
+    let fullR0 = maxDist, fullMax = maxDist;
+    for (const s of shards) if (!s.rev) { fullR0 = Math.min(fullR0, s.dist); fullMax = Math.max(fullMax, s.dist); }
+    fullMax = Math.max(fullMax, Math.hypot(W, H));
+    for (const s of shards) s.fullAt = s.rev ? 0 : ((s.dist - fullR0) / speed + s.jit) * 1000;
+    const fullMs = ((fullMax - fullR0) / speed + 0.14) * 1000;
     const beams = [];
     for (let k = 0; k < 7 && bEdges.length; k++) {
       const u = 0.1 + (0.8 * k) / 6;
@@ -190,8 +196,86 @@
         minX = Math.min(minX, px); minY = Math.min(minY, py); maxX = Math.max(maxX, px); maxY = Math.max(maxY, py);
       }
     const win = n ? { x: ax / n, y: ay / n, minX, minY, maxX, maxY } : { x: W * 0.75, y: H * 0.25, minX: W / 2, minY: 0, maxX: W, maxY: H / 2 };
-    return { W, H, q, gw, gh, S, corner, shards, revShards, bEdges, beams, maxDist, speed, collapseMs, revealRatio: areaAll ? areaRev / areaAll : 0, HF, DF, SIDE, win };
+    return { W, H, q, gw, gh, S, corner, shards, revShards, bEdges, beams, maxDist, speed, collapseMs, fullR0, fullMax, fullMs, revealRatio: areaAll ? areaRev / areaAll : 0, HF, DF, SIDE, win };
   }
 
-  root.roOdinEyePost = Object.freeze({ create, buildField });
+  // G8L-211 全開（12/01）：主角視角中心、數字／特效裁切、戰鬥訊息窗、覆蓋率。時間軸與幀都在 odin-eye.js。
+  const FULL_GONE = 'linear-gradient(transparent,transparent)'; // 全開穩態：LOG 整片挖空
+  const maxRows = 40; // 戰鬥訊息窗只留最新一頁（memory combat-log-latest-page），舊的丟掉
+  // 三角形一律順時針（螢幕座標）輸出，與順時針的前沿圓同向：nonzero 規則下才是聯集。
+  const cwK = (p) => ((p[1][0] - p[0][0]) * (p[2][1] - p[0][1]) - (p[2][0] - p[0][0]) * (p[1][1] - p[0][1]) >= 0 ? 1 : 2);
+  function full({ doc, log, win, st, statsOf, fullK, at, breakT, sm }) {
+    // 全開過場的地圖裁切：揭露三角形 ∪ 前沿圓；前沿走完不裁（整窗）。
+    function fullClip(ctx, front) {
+      const f = st.field;
+      if (front >= f.fullMax + 40) return;
+      ctx.beginPath(); ctx.arc(f.corner.x, f.corner.y, front, 0, Math.PI * 2);
+      for (let i = 0; i < f.revShards.length; i++) { const p = f.revShards[i].p, k = cwK(p); ctx.moveTo(p[0][0], p[0][1]); ctx.lineTo(p[k][0], p[k][1]); ctx.lineTo(p[3 - k][0], p[3 - k][1]); ctx.closePath(); }
+      ctx.clip();
+    }
+    // 崩落碎片的初速（原半開 seedDebris）：從右上角往外拋。
+    function debrisOf(s) {
+      const dx = s.cx - st.field.corner.x, dy = s.cy - st.field.corner.y, dl = Math.hypot(dx, dy) || 1, sp = 60 + Math.random() * 90;
+      return { s, x: s.cx, y: s.cy, vx: (dx / dl) * sp + (Math.random() - 0.5) * 40, vy: (dy / dl) * sp - 60 - Math.random() * 60, w: (Math.random() - 0.5) * 7, born: breakT(s) };
+    }
+    // 主角視角中心：半開＝谷底平台重心，全開＝LOG 窗中心；過場中依全開進度平滑移動。
+    function syncView(t) {
+      const f = st.field, w = f.win, v = st.view, k = sm(fullK(t));
+      v.x = w.x + (f.W / 2 - w.x) * k; v.y = w.y + (f.H / 2 - w.y) * k;
+      v.minX = w.minX * (1 - k); v.minY = w.minY * (1 - k); v.maxX = w.maxX + (f.W - w.maxX) * k; v.maxY = w.maxY + (f.H - w.maxY) * k;
+    }
+    // 數字／特效／Legacy 畫布的裁切：半開＝揭露三角形；全開過場＝揭露三角形 ∪ 前沿圓；走完＝不裁。
+    function revealClip(R) {
+      const f = st.field;
+      const value = R === null ? st.halfClip : R >= f.fullMax + 40 && st.closeAt === null ? 'none'
+        : `path("M${(f.W + R).toFixed(1)},0A${R.toFixed(1)},${R.toFixed(1)} 0 1 1 ${(f.W - R).toFixed(1)},0A${R.toFixed(1)},${R.toFixed(1)} 0 1 1 ${(f.W + R).toFixed(1)},0Z${cwRevPath()}")`;
+      if (st.clip === value) return;
+      st.clip = value;
+      if (st.damage) st.damage.style.clipPath = value; if (st.fx) st.fx.style.clipPath = value; if (st.rbl) st.rbl.style.clipPath = value; // 不建陣列：幀內可達
+    }
+    function cwRevPath() {
+      if (st.cwRevOf !== st.field) {
+        st.cwRevOf = st.field;
+        st.cwRev = st.field.revShards.map((s) => { const k = cwK(s.p), p = s.p; return `M${p[0].join(',')}L${p[k].join(',')}L${p[3 - k].join(',')}Z`; }).join('');
+      }
+      return st.cwRev;
+    }
+    // 戰鬥訊息窗：全開時長在 LOG 窗下方、高度＝本次掛機統計窗；內容是 LOG 已有的戰鬥列（複製），只留最新一頁、新列自動捲到底。
+    function showBattle() {
+      if (st.battle || !win.parentNode) return; // 沒掛在頁面上的窗沒有「下方」
+      const box = doc.createElement('section'), bar = doc.createElement('div'), body = doc.createElement('div');
+      box.className = 'window combat-window odin-eye-battle'; box.setAttribute('aria-label', '戰鬥訊息');
+      bar.className = 'titlebar'; bar.textContent = '戰鬥訊息';
+      body.className = 'console odin-eye-battle-log'; body.setAttribute('aria-live', 'off');
+      box.append(bar, body);
+      const h = statsOf()?.offsetHeight || 0;
+      if (h > 0) box.style.height = `${h}px`;
+      win.after(box);
+      st.battle = body;
+      const rows = log.querySelectorAll?.('.event') ?? [];
+      for (let i = Math.max(0, rows.length - maxRows); i < rows.length; i++) battleRow(rows[i]);
+    }
+    function battleRow(node) {
+      if (!st.battle || !node.classList?.contains('event') || node.classList.contains('combat-replay')) return; // 重播列＝舊歷史，不補
+      st.battle.append(node.cloneNode(true));
+      while (st.battle.children.length > maxRows) st.battle.children[0].remove();
+      st.battle.scrollTop = st.battle.scrollHeight;
+    }
+    function hideBattle() { st.battle?.parentNode?.remove?.(); st.battle = null; }
+    // 已崩碎片佔 LOG 的面積比（半開≈revealRatio，全開＝1）；只給 state() 讀，不在幀內算。
+    function shownRatio() {
+      const f = st.field;
+      if (!f || (!st.opened && st.closeAt === null)) return 0;
+      const t = at();
+      let all = 0, shown = 0;
+      for (let i = 0; i < f.shards.length; i++) { // state() 可能在幀內被讀：不建迭代器
+        const s = f.shards[i], p = s.p, a = Math.abs((p[1][0] - p[0][0]) * (p[2][1] - p[0][1]) - (p[2][0] - p[0][0]) * (p[1][1] - p[0][1])) / 2;
+        all += a; if (breakT(s) <= t) shown += a;
+      }
+      return all ? shown / all : 0;
+    }
+    return { syncView, revealClip, fullClip, debrisOf, showBattle, battleRow, hideBattle, shownRatio, FULL_GONE };
+  }
+
+  root.roOdinEyePost = Object.freeze({ create, buildField, full });
 })(typeof globalThis === 'object' ? globalThis : this);

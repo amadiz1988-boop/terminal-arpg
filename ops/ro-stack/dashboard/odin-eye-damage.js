@@ -24,9 +24,9 @@
     const damageHolds = new WeakSet();
     const point = (p) => p && finite(p.x) && finite(p.y) ? { x: Number(p.x), y: Number(p.y) } : null;
     function projectPointInto(out, p, self, position) {
-      const f = st.field, x = position[0], y = position[1], z = position[2];
-      out.x = f.win.x + (p.x - self.x + Number(x)) * CELL * ZM;
-      out.y = f.win.y + (FEET - (p.y - self.y + Number(y) + Number(z)) * CELL) * ZM;
+      const v = st.view, x = position[0], y = position[1], z = position[2]; // st.view：半開＝谷底重心，全開＝LOG 中心
+      out.x = v.x + (p.x - self.x + Number(x)) * CELL * ZM;
+      out.y = v.y + (FEET - (p.y - self.y + Number(y) + Number(z)) * CELL) * ZM;
       return out;
     }
     // While the eye is open sight is where an entity is: the table the scene paints from (rift-core view), read once per eye frame, at that frame's t.
@@ -64,9 +64,9 @@
     }
     // The answer lands in `out`: sight's one reused object for a frame's lookup, the caller's own for projectDamageInto.
     function answerSight(dx, dy, position, held, out = sightAnswer) {
-      const f = st.field;
-      out.x = f.win.x + (dx + position[0]) * CELL * ZM;
-      out.y = f.win.y + (FEET - (dy + position[1] + position[2]) * CELL) * ZM;
+      const v = st.view;
+      out.x = v.x + (dx + position[0]) * CELL * ZM;
+      out.y = v.y + (FEET - (dy + position[1] + position[2]) * CELL) * ZM;
       out.held = held;
       return out;
     }
