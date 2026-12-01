@@ -167,8 +167,12 @@ jobs:
           node scripts/gen-reason-text.mjs --check
           node scripts/check-flow-registry.mjs
           node scripts/check-private-assets-shared.mjs
-          node scripts/build-look-universe.mjs --check
           node --max-old-space-size=2048 scripts/test-g211-test-dispositions.mjs
+
+      # 獨立一步：Native 可推外觀值全集（scripts/data/look-universe.json）對鎖定的 Native 快照重產比對，過期就紅。
+      - name: look-universe（Native 外觀值全集 --check）
+        if: ${{ !cancelled() && steps.native-snapshot.outcome == 'success' }}
+        run: node scripts/build-look-universe.mjs --check
 
       - name: exp
         if: ${{ !cancelled() }}
