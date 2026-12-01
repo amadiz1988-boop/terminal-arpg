@@ -72,6 +72,7 @@ async function appPresentation() {
     ${between('const farmTargetRouteBlockerMessages =', '\nfunction farmTargetBlockedMessage(')}
     ${extract('teleportBlockedMessage')}
     ${extract('clearWorldMapTravelBlockTimer')}
+    ${extract('musicMapContext')}; // G8L-211 雙來源：BGM 地圖改走真函式 musicMapContext
     async ${extract('ensureWorldMapTravelPresentation')}; ensureWorldMapTravelPresentation()`, context);
   return {presentation, $, lock, service, notices};
 }

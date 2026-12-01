@@ -539,6 +539,7 @@
     "scripts/test-g211-damage-gl-browser.mjs",
     "scripts/test-g211-damage-gl-r3.mjs",
     "scripts/test-g211-deadline-checking.mjs",
+    "scripts/test-g211-dual-source-sweep.mjs",
     "scripts/test-g211-eye-alloc.mjs",
     "scripts/test-g211-odin-eye-text.mjs",
     "scripts/test-g211-f098-retirement.mjs",

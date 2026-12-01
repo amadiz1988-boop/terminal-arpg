@@ -3555,6 +3555,10 @@ function unlockAudio(fromUserGesture = false) {
       void combatAudioContext.resume().catch(() => {});
   }
 }
+// G8L-211: BGM follows the pushed map only (not the availability snapshot cached when the world map was opened).
+function musicMapContext() {
+  return lastState?.derived?.map;
+}
 function setMusicContext(context) {
   if (worldMapTravelPresentation?.isTransitionActive()) return;
   if (typeof context !== 'string' || !context) return; // no map is known yet
@@ -7088,8 +7092,7 @@ async function ensureWorldMapTravelPresentation() {
     stopPresentation: () => media.stop(),
     showFallback: destination => { if (!worldMapTravelWaiting) media.showFallback(destination); },
     pauseBgm: () => $('#bgm').pause(),
-    resumeBgm: (mapId) => setMusicContext(mapId ||
-      farmMapAvailabilityData?.player?.currentMap || lastState?.derived?.map),
+    resumeBgm: (mapId) => setMusicContext(mapId || musicMapContext()),
     onStage: (stage) => {
       if (stage === 'PREFLIGHT_PENDING') {
         worldMapTravelWaiting = false;
@@ -7217,7 +7220,7 @@ async function openWorldMap() {
     presentation.dispose();
     worldMapTravelLifetime.abort();
     worldMapTravelLifetime = new AbortController();
-    setMusicContext(farmMapAvailabilityData?.player?.currentMap || lastState?.derived?.map);
+    setMusicContext(musicMapContext());
   }
   if (!presentation.open()) return;
   $('#worldMapNotice').classList.add('hidden');
@@ -8418,6 +8421,8 @@ async function enterGame(latencyTrace = null, intent = captureClassicAccountScop
     throw error;
   }
 }
+// G8L-211: the entered character is the entry bootstrap's; a previous character's lastState never stands in.
+function entryCharacterId() { return Number(gameEntryBootstrap?.character?.charId ?? 0); }
 async function enterGameUnguarded(latencyTrace = null, intent = captureClassicAccountScope()) {
   if (!intent.isCurrent()) return;
   resetNativeLog(gameEntryBootstrap?.character?.charId);
@@ -8441,7 +8446,7 @@ async function enterGameUnguarded(latencyTrace = null, intent = captureClassicAc
   ]);
   if (!intent.isCurrent()) return;
   // RETIRE: persistent-life has no mounted player window; do not resurrect its automatic HTTP read.
-  characterResetCharId = Number(gameEntryBootstrap?.character?.charId ?? lastState?.character?.charId ?? 0);
+  characterResetCharId = entryCharacterId();
   void refreshCharacterResetInfo().catch(() => {});
   clearInterval(streamWatchdog);
   closeCombatStream();

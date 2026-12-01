@@ -64,7 +64,8 @@ function server({ relay = new FakeRelay(), exportDelayMs = 20, push = true, afte
     pendingRelocations: new Map(), deferredFarmResume: new Map(), relocationRequests: new Set(),
     SERVER_AGENT_OWNER: 'SERVER_AGENT', LIVE_STATUS_MAX_AGE_MS: 15000, nativeSupplyPolicyCommandEnabled: false,
     worldMapTownFlagMaps: new Set(['prontera']),
-    sql: async () => `99\t1000000\t0\tg8l_hub\t19\t16`,
+    sql: async () => '0', // G8L-211 雙來源：SQL 只剩冷卻；等級／Zeny／儲存據點來自 Native 推送
+    pushReadModel: { snapshot: () => ({ baseLevel: 99, zeny: 1_000_000 }), savePoint: () => ({ map: 'g8l_hub', x: 19, y: 16 }) },
     readPersistentAgentLiveStatusView: async () => ({ fresh: true, map: db.map, zeny: 1_000_000, agentMode: db.mode }),
     readCharacterControllerStatus: async () => { reads.controller++; return controller(); },
     // P-ASYNC-1 supply guard at the route entry: never supplying here (test-town-reset-supply-guard covers it).

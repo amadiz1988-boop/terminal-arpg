@@ -838,7 +838,12 @@ export function projectNativeFarmStats(parsed, nativeFarm, snapshot) {
   // or unavailable; counters and elapsed-session timestamps stay ledger-owned.
   if (snapshot?.serverAgentReadModel === true)
     base.running = nativeFarmRunning(nativeFarm, false, snapshot);
-  if (!nativeFarm?.available) return base;
+  if (!nativeFarm?.available) {
+    // G8L-211: a Native character with no ledger yet shows no counters; the leftover OpenKore log is not its history.
+    if (snapshot?.serverAgentReadModel === true)
+      for (const key of ['kills', 'deaths', 'items', 'baseExpGained', 'jobExpGained']) delete base[key];
+    return base;
+  }
   const active = nativeFarm.active === true;
   const currentBase =
     active || nativeFarm.endBaseExp == null
