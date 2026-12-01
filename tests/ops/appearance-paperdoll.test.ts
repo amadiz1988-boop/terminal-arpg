@@ -261,3 +261,58 @@ describe('ACT scene and controller', () => {
     controller.destroy();
   });
 });
+
+// G8L-211 ranking cards: one shared transform for body+hair+headgear (RBL Entity anchors) and an opt-in ground shadow at the feet.
+describe('shared drawing: head layers on one anchor, opt-in feet shadow', () => {
+  const withAnchor = (anchor: number[], l = [layer(0, 4, 5)]) => {
+    const value = ready(1, 4, anchor); value.objects[0].meta.groups.stand.d[0].f[0].l = l; return value;
+  };
+  it('hair and headgear both exist and sit at body anchor minus their own anchor (same head attach point)', async () => {
+    const { buildAppearanceScene } = await import(modulePath);
+    const plan = [{role: 'body', value: withAnchor([10, 20], [])}, {role: 'hair', value: withAnchor([1, 2])}, {role: 'headTop', value: withAnchor([2, 3])}];
+    const commands = buildAppearanceScene({plan, profile, action: 'stand', dir: 0}).commands;
+    expect(commands.map((c: {role: string}) => c.role)).toEqual(['hair', 'headTop']);
+    expect(commands).toMatchObject([{role: 'hair', x: 4 + 10 - 1, y: 5 + 20 - 2}, {role: 'headTop', x: 4 + 10 - 2, y: 5 + 20 - 3}]);
+  });
+  const run = async (options: {shadow?: boolean}) => {
+    const { createAppearancePaperdoll } = await import(modulePath);
+    const body = ready(3), calls: unknown[][] = [];
+    const loader = {snapshot:()=>({root}),request:vi.fn(async()=>{}),release:vi.fn(),peek:(key:{kind:string})=>key.kind==='body' ? body : {status:'missing'},subscribe:()=>()=>{}};
+    const gradient = {addColorStop: vi.fn()};
+    const ctx = {clearRect:vi.fn(),save:vi.fn(),restore:vi.fn(),translate:vi.fn((...a:unknown[])=>calls.push(['translate',...a])),rotate:vi.fn(),scale:vi.fn((...a:unknown[])=>calls.push(['scale',...a])),drawImage:vi.fn(),
+      createRadialGradient:vi.fn(()=>gradient),beginPath:vi.fn(),arc:vi.fn(),fill:vi.fn(),globalAlpha:1};
+    const canvas = {width:96,height:154,clientWidth:96,clientHeight:154,getContext:()=>ctx,dataset:{}};
+    const fit = {fitLayout:vi.fn(()=>({left:10,top:20,scale:2,shadow:{centerX:50,centerY:60,width:40,height:12}}))};
+    const controller = createAppearancePaperdoll({loader,lookApi,canvas,fit,ownRaf:false,...options});
+    await controller.update({look}); await controller.setVisible(true); controller.draw(100); controller.destroy();
+    return {ctx, calls};
+  };
+  it('update() resolves with the final status even when a visibility toggle supersedes it mid-load', async () => {
+    const { createAppearancePaperdoll } = await import(modulePath);
+    const gates: (() => void)[] = []; let calls = 0;
+    const body = ready(3);
+    const loader = {snapshot:()=>({root}),request:vi.fn(async(_c:string,needs:unknown[])=>{ if (needs.length) await new Promise<void>(resolve => { gates[calls++] = resolve; }); }),release:vi.fn(),peek:()=>body,subscribe:()=>()=>{}};
+    const canvas = {width:96,height:154,clientWidth:96,clientHeight:154,getContext:()=>({clearRect:vi.fn()}),dataset:{}};
+    const controller = createAppearancePaperdoll({loader,lookApi,canvas,fit:{fitLayout:()=>({scale:1,left:0,top:0})},ownRaf:false});
+    await controller.setVisible(true);
+    let done = false; const updated = controller.update({look}).then(() => { done = true; });
+    await Promise.resolve(); await Promise.resolve();
+    void controller.setVisible(false); const again = controller.setVisible(true);   // supersedes the pending refresh
+    await Promise.resolve(); await Promise.resolve();
+    gates[0](); await new Promise(r => setTimeout(r, 0));
+    expect(done).toBe(false);                 // the stale run finished, the newest has not
+    gates[1](); await Promise.all([updated,again]);
+    expect(controller.status).toBe('ready');
+    controller.destroy();
+  });
+  it('shadow:true paints an ellipse centred on the layout feet point before the sprite layers', async () => {
+    const {ctx, calls} = await run({shadow: true});
+    expect(ctx.fill).toHaveBeenCalledTimes(1);
+    expect(calls[0]).toEqual(['translate', 50, 60]);
+    expect(calls[1]).toEqual(['scale', 20, 6]);
+    expect(ctx.drawImage.mock.invocationCallOrder[0]).toBeGreaterThan(ctx.fill.mock.invocationCallOrder[0]);
+  });
+  it('shadow is opt-in: other pages (select, equipment) draw no canvas shadow', async () => {
+    expect((await run({})).ctx.fill).not.toHaveBeenCalled();
+  });
+});

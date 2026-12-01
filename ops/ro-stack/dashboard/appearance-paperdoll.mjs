@@ -11,6 +11,78 @@ export function normalizeAppearanceLook(input) {
   return Object.fromEntries(LOOK_FIELDS.map(k => [k,look[k]]));
 }
 
+// Job ids A0 may not carry a body for -> the job whose body they use (scripts/data/ro-job-table.json "base").
+const JOB_FALLBACK = {
+  // job-table:begin fallback
+  4001: 0,
+  4002: 1,
+  4003: 2,
+  4004: 3,
+  4005: 4,
+  4006: 5,
+  4007: 6,
+  4008: 7,
+  4009: 8,
+  4010: 9,
+  4011: 10,
+  4012: 11,
+  4013: 12,
+  4014: 7,
+  4015: 14,
+  4016: 15,
+  4017: 16,
+  4018: 17,
+  4019: 18,
+  4020: 19,
+  4021: 20,
+  4022: 14,
+  4047: 4046,
+  4049: 4046,
+  4054: 7,
+  4055: 9,
+  4056: 11,
+  4057: 8,
+  4058: 10,
+  4059: 12,
+  4060: 7,
+  4061: 9,
+  4062: 11,
+  4063: 8,
+  4064: 10,
+  4065: 12,
+  4066: 14,
+  4067: 16,
+  4068: 19,
+  4069: 20,
+  4070: 15,
+  4071: 18,
+  4072: 17,
+  4073: 14,
+  4074: 16,
+  4075: 19,
+  4076: 20,
+  4077: 15,
+  4078: 18,
+  4079: 17,
+  4080: 7,
+  4081: 7,
+  4082: 14,
+  4083: 14,
+  4084: 11,
+  4085: 11,
+  4086: 10,
+  4087: 10,
+  // job-table:end fallback
+};
+/** root.jobMap key for a job id. A job the root has no body for (mount views, jobs added after the pack was built)
+ * draws its lineage job (job-table `base`): never a floating hat. Ids outside the table still have no body. */
+export function resolveJobKey(root, jobId) {
+  const map = root?.jobMap;
+  if (!map || !Number.isSafeInteger(jobId)) return undefined;
+  for (const id of [jobId, JOB_FALLBACK[jobId]]) if (id !== undefined && Object.hasOwn(map, id)) return map[id];
+  return undefined;
+}
+
 /** Pure look→needs adapter; only the injected shared look API interprets value spaces. */
 export function resolveAppearance(input, root, lookApi, {action = 'stand', dir = 0, leftItemId} = {}) {
   const needs = [], plan = [], missing = [], shards = new Set();
@@ -20,7 +92,7 @@ export function resolveAppearance(input, root, lookApi, {action = 'stand', dir =
   if (values.job.invisible) return {needs, plan, missing, shards:[]};
   const sex = values.sex.valid !== false && values.sex.found ? (values.sex.spriteId === 1 ? 'male' : values.sex.spriteId === 0 ? 'female' : null) : null;
   if (!sex) return {needs, plan, missing:[{role:'sex',diagnosticCode:'INVALID_LOOK_VALUE'}], shards:[]};
-  const job = values.job.found ? root.jobMap[values.job.spriteId] : undefined;
+  const job = values.job.found ? resolveJobKey(root, values.job.spriteId) : undefined;
   function add(role, key, value = values[role]) {
     if (value?.valid === false || !value?.found || key.id === undefined || key.id === null) { missing.push({role,diagnosticCode:value?.diagnosticCode ?? 'MISSING_RO_ASSET'}); return; }
     const need = {...key,sex,group:action,dir};
@@ -148,9 +220,18 @@ export function paintCommand(ctx,c,getScratch) {
   ctx.restore(); if (scratch) { scratch.width = 0; scratch.height = 0; }
 }
 
+/** Same radial ellipse as the equipment window's .paperdoll-shadow (game-glass.css), centred on the feet anchor. */
+export function paintShadow(ctx,box) {
+  const {centerX,centerY,width,height} = box;
+  ctx.save(); ctx.translate(centerX,centerY); ctx.scale(width / 2,height / 2);
+  const gradient = ctx.createRadialGradient(0,0,0,0,0,1);
+  gradient.addColorStop(0,'rgba(20,30,45,0.45)'); gradient.addColorStop(1,'rgba(20,30,45,0)');
+  ctx.fillStyle = gradient; ctx.beginPath(); ctx.arc(0,0,1,0,Math.PI * 2); ctx.fill(); ctx.restore();
+}
+
 /** Only paperdoll owns this controller. Hidden starts with no pin, fetch, or RAF. */
 export function createAppearancePaperdoll({loader,lookApi,canvas,fit = globalThis.RoPaperdollFit,document:documentRef = globalThis.document,onStatusChange = () => {},
-  fine = false,requestFrame = cb => globalThis.requestAnimationFrame(cb),cancelFrame = id => globalThis.cancelAnimationFrame(id),ownRaf = true} = {}) {
+  fine = false,shadow = false,requestFrame = cb => globalThis.requestAnimationFrame(cb),cancelFrame = id => globalThis.cancelAnimationFrame(id),ownRaf = true} = {}) {
   let visible = false, destroyed = false, generation = 0, raf = null, state = {}, signature = '', plan = [], profile, bounds, startedAt = null;
   const ctx = canvas.getContext('2d');
   let status = 'hidden';
@@ -171,7 +252,12 @@ export function createAppearancePaperdoll({loader,lookApi,canvas,fit = globalThi
     if (event.consumer !== 'paperdoll' || event.generation !== generation || !visible || destroyed) return;
     materialize(); wake();
   },event => { if (event.consumer === 'paperdoll' && event.generation === generation && visible) { materialize(); wake(); } });
-  async function refresh() {
+  // A newer refresh (visibility, resize, look change) supersedes an older one, which then returns early; callers that need
+  // the final status wait for the newest run via settled().
+  let inflight = Promise.resolve();
+  const refresh = () => (inflight = refreshOnce());
+  const settled = async () => { let seen; do { seen = inflight; await seen; } while (seen !== inflight); };
+  async function refreshOnce() {
     const current = ++generation;
     plan = []; bounds = null; clear();
     if (raf !== null) { cancelFrame(raf); raf=null; }
@@ -194,10 +280,12 @@ export function createAppearancePaperdoll({loader,lookApi,canvas,fit = globalThi
     const width = canvas.clientWidth || canvas.width, height = canvas.clientHeight || canvas.height;
     if (canvas.width !== width || canvas.height !== height) {canvas.width=width;canvas.height=height;}
     const layout = fit.fitLayout(bounds,width,height,{x:0,y:0},fit.SHADOW,fine ? 'fine' : Boolean(globalThis.matchMedia?.('(max-width: 720px)').matches));
+    // Ground shadow under the feet origin (RBL Entity draws it at the same anchor); fitLayout already reserved its box.  The select
+    // portrait ('fine') shares this same painter (#700) instead of a CSS ellipse.
+    if (shadow) paintShadow(ctx,layout.shadow);
     ctx.save(); ctx.imageSmoothingEnabled = false; ctx.translate(layout.left,layout.top); ctx.scale(layout.scale,layout.scale);
     for (const c of scene.commands) paintCommand(ctx,c,getScratch);
     ctx.restore();
-    if (fine) canvas.closest('.ro-character-single-slot')?.style.setProperty('--doll-scale', String(layout.scale)); // CSS ground shadow follows the feet anchor
     canvas.dataset.appearanceFrames = JSON.stringify(scene.frames);
     return scene;
   }
@@ -205,7 +293,7 @@ export function createAppearancePaperdoll({loader,lookApi,canvas,fit = globalThi
     state = {action:'stand',dir:0,headDir:0,...state,...next};
     const key = JSON.stringify([normalizeAppearanceLook(state.look),state.action,state.dir,state.headDir,state.leftItemId]);
     if (key === signature) return; signature = key; startedAt = null;
-    await refresh();
+    await refresh(); await settled();
   },async setVisible(value) {
     value = Boolean(value); if (value === visible || destroyed) return;
     visible = value; startedAt = null;
@@ -224,12 +312,12 @@ export function createBrowserAppearancePaperdoll({lookApi,canvas,rootUrl = appea
 
 /** Visibility observers touch presentation and static pins only, never game state. */
 export function mountAppearancePaperdoll({lookApi,document:documentRef = globalThis.document,window:windowRef = globalThis.window,
-  stageSelector = '#paperdollStage',canvasSelector = '#paperdollAppearance',unavailableMessage,fine = false} = {}) {
-  const rootUrl = appearanceRootUrl(documentRef), stage = documentRef.querySelector(stageSelector);
+  stageSelector = '#paperdollStage',canvasSelector = '#paperdollAppearance',unavailableMessage,stage: stageElement,fine = false,shadow = false} = {}) {
+  const rootUrl = appearanceRootUrl(documentRef), stage = stageElement ?? documentRef.querySelector(stageSelector);
   if (!rootUrl || !stage) return null;
   let canvas = stage.querySelector(canvasSelector);
   if (!canvas) {
-    canvas = documentRef.createElement('canvas'); canvas.id = canvasSelector.slice(1); stage.append(canvas);
+    canvas = documentRef.createElement('canvas'); canvasSelector[0] === '#' ? canvas.id = canvasSelector.slice(1) : canvas.className = canvasSelector.slice(1); stage.append(canvas);
   }
   canvas.hidden = false;
   stage.classList.remove('showcase-fallback');
@@ -251,7 +339,7 @@ export function mountAppearancePaperdoll({lookApi,document:documentRef = globalT
     stage.setAttribute('aria-label',status === 'ready' ? '角色紙娃娃' : `角色${unavailableMessage}`);
   };
   onStatusChange('hidden');
-  const controller = createBrowserAppearancePaperdoll({rootUrl,lookApi,canvas,document:documentRef,fit:windowRef.RoPaperdollFit,onStatusChange,fine});
+  const controller = createBrowserAppearancePaperdoll({rootUrl,lookApi,canvas,document:documentRef,fit:windowRef.RoPaperdollFit,onStatusChange,fine,shadow});
   let intersecting = true;
   const syncVisibility = () => controller.setVisible(!documentRef.hidden && intersecting && stage.getClientRects().length > 0 && !stage.closest('.hidden,[hidden]'));
   const intersection = new windowRef.IntersectionObserver(entries => {

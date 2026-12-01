@@ -1,0 +1,75 @@
+{
+  "schema": "odin-a0-trans-jobs-private-assets/1",
+  "scope": "Metadata only (G8L-211 a0-trans-jobs): append-only extension of the A0 appearance store with rebirth / third / expanded job bodies and garments. No client bytes in Git.",
+  "notDeployed": true,
+  "runtimeRoot": "ro/client/appearance",
+  "rootRule": "The new root is NOT part of this record: it embeds the deployed base root. At deploy time run scripts/build-ro-appearance-job-ext.mjs --store <deployed appearance dir> --base-root <deployed root> --legacy <families> --out <dir>; the object and shard files below do not depend on the base root.",
+  "rootSizeOnV2Base": {
+    "encodedBytes": 4258,
+    "decodedBytes": 15901,
+    "limitEncodedBytes": 16384
+  },
+  "added": {
+    "fileCount": 13109,
+    "totalBytes": 92844871,
+    "objects": {
+      "fileCount": 13057,
+      "totalBytes": 92571042
+    },
+    "shards": {
+      "fileCount": 52,
+      "totalBytes": 273829
+    }
+  },
+  "addedSetSha256": "7988598aeb823b925cd5f86a3b51fbbc400a8367dd2afcc0c425d57eb9e2882b",
+  "jobMapAdded": 48,
+  "jobsexShards": 52,
+  "newBodyKeys": [
+    "lordknight",
+    "highpriest",
+    "highwizard",
+    "whitesmith",
+    "sniper",
+    "assassincross",
+    "paladin",
+    "champion",
+    "professor",
+    "stalker",
+    "creator",
+    "clown",
+    "gypsy",
+    "stargladiator",
+    "soullinker",
+    "runeknight",
+    "warlock",
+    "ranger",
+    "archbishop",
+    "mechanic",
+    "guillotinecross",
+    "royalguard",
+    "sorcerer",
+    "minstrel",
+    "wanderer",
+    "sura",
+    "genetic",
+    "shadowchaser"
+  ],
+  "mountIdsUsingLineageFallback": [
+    4014,
+    4022,
+    4080,
+    4081,
+    4082,
+    4083,
+    4084,
+    4085,
+    4086,
+    4087
+  ],
+  "generator": {
+    "producer": "scripts/build-ro-appearance-job-ext.mjs",
+    "families": "scripts/build-ro-appearance.mjs --shard js:<key>-<sex> (52 runs, same code as the deployed store)",
+    "jobTable": "scripts/data/ro-job-table.json"
+  },
+  "authorization": "User-authorized private RO Client originals; licensed bytes are not for public Git. Deployment is decided by the controller, not by this record."
+}

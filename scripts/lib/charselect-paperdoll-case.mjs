@@ -109,12 +109,13 @@ export async function runSessionProjection({effectiveLook}={}) {
   const visit=node=>{if(!node||typeof node!=='object')return;if(node.type==='IfStatement'&&server.slice(node.test.start,node.test.end)==="url.pathname === '/api/session'")route=node;for(const value of Object.values(node))if(Array.isArray(value))value.forEach(visit);else if(value&&typeof value==='object')visit(value);};visit(tree);
   assert(route);
   const query=tree.body.find(n=>n.type==='FunctionDeclaration'&&n.id.name==='queryCharacter');assert(query);
+  const lookHelper=tree.body.find(n=>n.type==='FunctionDeclaration'&&n.id.name==='charLookFromColumns');assert(lookHelper);
   const row=[7,'fixture',12,'F',16,8,63,11,0,0,0,1,1,1,1,1,1,40,40,10,10,0,0,'izlude',1,1,0,'thief',16,0,872,40,0,0,0,12];
   const context={ITEM_ACTIONS,request:{},url:new URL('http://fixture/api/session?view=entry'),account:{accountId:3,characterId:7,classId:0},response:{},supportRequestContext:null,
     sql:async()=>row.join('\t'),readCharacterMeta:async()=>({}),pushReadModel:{snapshot:()=>effectiveLook?{look:effectiveLook}:null},
     isAdminSurfaceHost:()=>false,discordAccountAuth:{view:async()=>({})},googleAccountAuth:{view:async()=>({})},accountCharacterReleaseUsed:async()=>false,accountHasPassword:async()=>false,characterAutonomyEligibility:()=>({}),publicObservationPolicy:()=>({}),webExperienceTelemetry:{publicConfig:()=>({})},json:(_res,status,body)=>({status,body})};
   vm.createContext(context);
-  const result=await vm.runInContext(server.slice(query.start,query.end)+'\n(async()=>{'+server.slice(route.start,route.end)+'})()',context);
+  const result=await vm.runInContext(server.slice(lookHelper.start,lookHelper.end)+'\n'+server.slice(query.start,query.end)+'\n(async()=>{'+server.slice(route.start,route.end)+'})()',context);
   assert.equal(result.status,200);
   assert.equal(result.body.character.classId,12);
   assert(result.body.character.look,'public entry API must include a complete appearance look');

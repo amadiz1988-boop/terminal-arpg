@@ -125,3 +125,11 @@ R7d：main 在接收 worker stage 的 rAF 外 message task 內，將每張新 Im
 原廠偏離：roBrowser 快取整檔 frame texture／palette；本實作以 worker 分頁圖集與 typed array 適配 Canvas2D、96 MiB 帳與自訂每幀關卡，另做有限且無損的相鄰頭部合併。這些不是原廠已有的實作。
 
 原廠固定快照 b6ee6af55cf9：`EntityAction.js:159–173`（13組）；`Sprite.js:49–168,357–415`（格式／像素／盤）；`Action.js:48–163`（格／層／錨點／間隔）；`Core/Client.js:357–372`（PAL）；`EntityRender.js:763–789,872–875`（fallback／方向／格／anchor）、`:327,379–515`（深度順序）。此處路徑分別位於 `src/Renderer/Entity/`、`src/Loaders/`、`src/Core/`。
+
+## 轉生／三轉職業延伸（append-only，G8L-211 a0-trans-jobs）
+- 選角頁、裝備頁的紙娃娃讀 root 的 `jobMap` 與 `shards.jobsex`（RAP1）。`jobMap` 沒有的職業 id 會「body 缺素材」，只剩浮空帽子。
+- 補法不重建 store：每個新身體鍵跑一次 `build-ro-appearance.mjs --shard js:<鍵>-<性別>`（和原 store 同一份程式），再用
+  `node scripts/build-ro-appearance-job-ext.mjs --store <部署中的 appearance 目錄> --base-root <部署中的 root> --legacy <上一步輸出> --out <新增檔目錄>`
+  合併：只讀 store，只寫「新增的 obj／shard 檔」與新 root；同名同 bytes 的檔重用，同名不同 bytes 直接拒絕。v2／v3 root 都能當底（v3 的 raw 描述原樣保留）。
+- 新 root 內含部署中的 base root，所以 root 檔不進私有素材紀錄，部署時對真 base root 重新產生。
+- 騎乘 id（4014、4022、4080–4087）不另建身體；`appearance-paperdoll.mjs` 的 `resolveJobKey` 依 `scripts/data/ro-job-table.json` 的 `base` 欄（產生器 `build-ro-job-table.mjs` 寫進標記區）退回同系的二轉身體，職業表以外的 id 仍沒有身體。

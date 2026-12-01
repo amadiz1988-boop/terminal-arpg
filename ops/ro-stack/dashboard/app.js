@@ -2725,7 +2725,7 @@ async function prepareCharacterSelectionCore(character, isCurrent = captureClass
     window.RoSelectionPaperdoll ??= window.RoAppearanceModule?.mountAppearancePaperdoll({
       lookApi: window.RoAppearanceLookApi,
       stageSelector: '#selectPaperdoll',
-      canvasSelector: '#selectAppearance', unavailableMessage: '紙娃娃素材尚未就緒', fine: true,
+      canvasSelector: '#selectAppearance', unavailableMessage: '紙娃娃素材尚未就緒', fine: true, shadow: true,
     });
     await window.RoSelectionPaperdoll?.update({look: character.look, action: 'stand', dir: Number($('#selectPaperdoll').dataset.direction ?? 0)});
     if (window.RoSelectionPaperdoll?.active) return window.RoSelectionPaperdoll.status === 'ready';
@@ -2906,8 +2906,49 @@ function paintRankingLayer(
   return true;
 }
 
+// Ranking cards draw Native look through the same A0 paperdoll as character select; the showcase layers below are
+// only the fallback when A0 has no body for the job (e.g. 轉生/三轉 not yet packed) or A0 is not deployed.
+function useRankingLegacyLayers(card) {
+  card.rankingPaperdoll?.destroy();
+  card.rankingPaperdoll = null;
+  card.dataset.rankingMode = 'legacy';
+  card.querySelector('.ranking-appearance-canvas')?.setAttribute('hidden', '');
+  card.querySelectorAll('.ranking-character-layer').forEach((layer) => { layer.style.display = ''; });
+}
+
+function attachRankingPaperdoll(card, entry) {
+  if (!window.RoAppearanceEnabled || !entry.appearance?.look) return;
+  card.dataset.rankingMode = 'appearance';
+  window.RoAppearanceReady.then(() => {
+    if (!card.isConnected) return;
+    const paperdoll = window.RoAppearanceModule?.mountAppearancePaperdoll({
+      lookApi: window.RoAppearanceLookApi,
+      stage: card.querySelector('.ranking-character-viewport'),
+      canvasSelector: '.ranking-appearance-canvas',
+      shadow: true,
+    });
+    if (!paperdoll) return useRankingLegacyLayers(card), paintRankingCharacter(card, entry, 'stand', performance.now());
+    card.rankingPaperdoll = paperdoll;
+    paintRankingCharacter(card, entry, card.dataset.action || 'stand', performance.now());
+  }, () => {});
+}
+
 function paintRankingCharacter(card, entry, action, now) {
   const direction = Number(card.dataset.direction ?? 0);
+  if (card.dataset.rankingMode === 'appearance') {
+    const paperdoll = card.rankingPaperdoll;
+    // status flips to unavailable while assets stream in (also on later visibility/resize reloads of an already
+    // drawn card); only the status after the first update() has loaded everything decides the body fallback.
+    const firstLoad = Boolean(paperdoll) && !card.rankingLoadChecked;
+    if (paperdoll) card.rankingLoadChecked = true;
+    paperdoll?.update({ look: entry.appearance.look, action, dir: direction }).then(() => {
+      if (!firstLoad || paperdoll.status !== 'unavailable' || card.rankingPaperdoll !== paperdoll) return;
+      useRankingLegacyLayers(card);
+      paintRankingCharacter(card, entry, card.dataset.action || 'stand', performance.now());
+    });
+    card.dataset.action = action;
+    return;
+  }
   const layers = rankingLayerAsset(entry, action);
   const frame = ['stand', 'sit'].includes(action)
     ? 0
@@ -3141,6 +3182,7 @@ function rankingCard(entry) {
   levels.textContent = `${jobNames[entry.classId] ?? `職業 ${entry.classId}`}　Base ${entry.baseLevel} / Job ${entry.jobLevel}`;
   card.append(medal, viewport, name, levels);
   setupRankingCardRotation(viewport, card, entry);
+  attachRankingPaperdoll(card, entry);
   paintRankingCharacter(card, entry, 'stand', 0);
   return card;
 }
@@ -3148,6 +3190,7 @@ function rankingCard(entry) {
 function renderRanking() {
   const podium = $('#rankingPodium');
   const rows = $('#rankingRows');
+  [...podium.children].forEach((card) => card.rankingPaperdoll?.destroy());
   podium.replaceChildren(...rankingState.entries.slice(0, 10).map(rankingCard));
   rows.replaceChildren();
   for (const entry of rankingState.entries.slice(10)) {

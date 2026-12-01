@@ -1486,12 +1486,9 @@
   pointer-events: none;
 }
 
-/* R5: RAP1 select portrait - the ground shadow (60x14 at --doll-scale) is centred on the feet anchor and sits whole
-   inside the frame, 2px above its bottom edge (RoPaperdollFit 'fine'). */
+/* RAP1 canvas path draws its own ground shadow (appearance-paperdoll paintShadow, #700), so the CSS ellipse is off. */
 .ro-character-select-card .ro-character-single-slot:has(> .select-character-paperdoll > canvas)::after {
-  width: calc(var(--doll-scale, 1) * 60px);
-  height: calc(var(--doll-scale, 1) * 14px);
-  bottom: 2px;
+  content: none;
 }
 
 /* RAP1 canvas path: RoPaperdollFit.fitLayout already fits the doll and its shadow to the canvas box,
