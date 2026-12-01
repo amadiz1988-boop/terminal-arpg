@@ -11,6 +11,78 @@ export function normalizeAppearanceLook(input) {
   return Object.fromEntries(LOOK_FIELDS.map(k => [k,look[k]]));
 }
 
+// Job ids A0 may not carry a body for -> the job whose body they use (scripts/data/ro-job-table.json "base").
+const JOB_FALLBACK = {
+  // job-table:begin fallback
+  4001: 0,
+  4002: 1,
+  4003: 2,
+  4004: 3,
+  4005: 4,
+  4006: 5,
+  4007: 6,
+  4008: 7,
+  4009: 8,
+  4010: 9,
+  4011: 10,
+  4012: 11,
+  4013: 12,
+  4014: 7,
+  4015: 14,
+  4016: 15,
+  4017: 16,
+  4018: 17,
+  4019: 18,
+  4020: 19,
+  4021: 20,
+  4022: 14,
+  4047: 4046,
+  4049: 4046,
+  4054: 7,
+  4055: 9,
+  4056: 11,
+  4057: 8,
+  4058: 10,
+  4059: 12,
+  4060: 7,
+  4061: 9,
+  4062: 11,
+  4063: 8,
+  4064: 10,
+  4065: 12,
+  4066: 14,
+  4067: 16,
+  4068: 19,
+  4069: 20,
+  4070: 15,
+  4071: 18,
+  4072: 17,
+  4073: 14,
+  4074: 16,
+  4075: 19,
+  4076: 20,
+  4077: 15,
+  4078: 18,
+  4079: 17,
+  4080: 7,
+  4081: 7,
+  4082: 14,
+  4083: 14,
+  4084: 11,
+  4085: 11,
+  4086: 10,
+  4087: 10,
+  // job-table:end fallback
+};
+/** root.jobMap key for a job id. A job the root has no body for (mount views, jobs added after the pack was built)
+ * draws its lineage job (job-table `base`): never a floating hat. Ids outside the table still have no body. */
+export function resolveJobKey(root, jobId) {
+  const map = root?.jobMap;
+  if (!map || !Number.isSafeInteger(jobId)) return undefined;
+  for (const id of [jobId, JOB_FALLBACK[jobId]]) if (id !== undefined && Object.hasOwn(map, id)) return map[id];
+  return undefined;
+}
+
 /** Pure look→needs adapter; only the injected shared look API interprets value spaces. */
 export function resolveAppearance(input, root, lookApi, {action = 'stand', dir = 0, leftItemId} = {}) {
   const needs = [], plan = [], missing = [], shards = new Set();
@@ -20,7 +92,7 @@ export function resolveAppearance(input, root, lookApi, {action = 'stand', dir =
   if (values.job.invisible) return {needs, plan, missing, shards:[]};
   const sex = values.sex.valid !== false && values.sex.found ? (values.sex.spriteId === 1 ? 'male' : values.sex.spriteId === 0 ? 'female' : null) : null;
   if (!sex) return {needs, plan, missing:[{role:'sex',diagnosticCode:'INVALID_LOOK_VALUE'}], shards:[]};
-  const job = values.job.found ? root.jobMap[values.job.spriteId] : undefined;
+  const job = values.job.found ? resolveJobKey(root, values.job.spriteId) : undefined;
   function add(role, key, value = values[role]) {
     if (value?.valid === false || !value?.found || key.id === undefined || key.id === null) { missing.push({role,diagnosticCode:value?.diagnosticCode ?? 'MISSING_RO_ASSET'}); return; }
     const need = {...key,sex,group:action,dir};
