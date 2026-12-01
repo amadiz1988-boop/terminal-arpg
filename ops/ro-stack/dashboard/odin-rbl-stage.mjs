@@ -158,7 +158,10 @@ let drawing = false;
 function placeOverlay(canvas) {
   if (!canvas.parentNode) { overlay.hidden = true; return; }
   if (overlay.previousSibling !== canvas) canvas.after(overlay);
-  const box = { left: `${canvas.offsetLeft}px`, top: `${canvas.offsetTop}px`, width: `${canvas.offsetWidth}px`, height: `${canvas.offsetHeight}px`, clipPath: canvas.style.clipPath };
+  // The eye gives the canvas its box in px (odin-eye.js showLegacy); reading that back costs no layout. offset* would force style and layout every
+  // Legacy frame, right after the eye's frame wrote its masks: only a canvas the eye has not placed yet is measured.
+  const s = canvas.style, box = s.left && s.top && s.width && s.height ? { left: s.left, top: s.top, width: s.width, height: s.height, clipPath: s.clipPath }
+    : { left: `${canvas.offsetLeft}px`, top: `${canvas.offsetTop}px`, width: `${canvas.offsetWidth}px`, height: `${canvas.offsetHeight}px`, clipPath: s.clipPath };
   for (const [key, value] of Object.entries(box)) if (overlay.style[key] !== value) overlay.style[key] = value;
   overlay.hidden = canvas.hidden;
 }

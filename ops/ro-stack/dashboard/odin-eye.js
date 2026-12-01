@@ -182,10 +182,10 @@
       button.setAttribute('aria-pressed', on ? 'true' : 'false');
       button.title = !on ? '打開奧丁之眼' : st.full || st.closeAt !== null ? '關閉奧丁之眼' : '全開奧丁之眼'; // 三段：下一按要做什麼
       button.classList.toggle('is-on', on); if (!th) button.classList.toggle('is-full', on && st.full); // is-full 只在狀態改變時（不在每幀）
-      if (th && win.style?.setProperty) {
-        win.style.setProperty('--odin-eye-halo', `rgb(${th.halo})`);
-        win.style.setProperty('--odin-eye-rune', `rgb(${th.rune})`);
-        win.style.setProperty('--odin-eye-breath', th.breath.toFixed(3));
+      if (th && button.style?.setProperty) { // 變數只有按鈕用（odin-eye.css:34-44）：掛在按鈕，每幀不讓整個戰鬥窗（LOG 每列）重算樣式
+        button.style.setProperty('--odin-eye-halo', `rgb(${th.halo})`);
+        button.style.setProperty('--odin-eye-rune', `rgb(${th.rune})`);
+        button.style.setProperty('--odin-eye-breath', th.breath.toFixed(3));
       }
     }
     function layer(cls) {
@@ -199,15 +199,14 @@
       const w = log.offsetWidth || 0, h = log.offsetHeight || 0;
       return (st.layout = { w, h, left: log.offsetLeft || 0, top: log.offsetTop || 0 });
     }
+    function warm(m) { // 同尺寸只算一次；mount 後閒置時先算（下方 idle），開眼那一下不再同步建網格
+      const key = `${m.w}x${m.h}`;
+      if (!st.field || st.size !== key) { st.field = buildField(m.w, m.h); st.tex = buildTextures(st.field, makeCanvas); st.size = key; }
+    }
     function prepare() {
       const m = measure();
       if (!(m.w > 40 && m.h > 40)) return false;
-      const key = `${m.w}x${m.h}`;
-      if (!st.field || st.size !== key) {
-        st.field = buildField(m.w, m.h);
-        st.tex = buildTextures(st.field, makeCanvas);
-        st.size = key;
-      }
+      warm(m);
       st.dpr = Math.min(2, Math.max(1, root.devicePixelRatio || 1));
       st.under ??= layer('odin-eye-under');
       st.over ??= layer('odin-eye-over');
@@ -221,7 +220,7 @@
         if (c.height !== ch) c.height = ch;
         c.hidden = false;
       }
-      const clipKey = st.damageSize; prepareDamage(m, key);
+      const clipKey = st.damageSize; prepareDamage(m, st.size);
       if (clipKey !== st.damageSize || st.clip === null) { st.halfClip = st.damage.style.clipPath; st.clip = null; }
       if (st.fx) st.fx.style.clipPath = st.damage.style.clipPath;
       syncView(now());
@@ -393,14 +392,14 @@
 
     function drawUnder(t, th) {
       const c = st.under, ctx = c?.getContext?.('2d'), f = st.field;
-      if (!ctx) return;
+      const R = revealRadius(t), full = progress(t) > halfEnd();
+      const front = Math.max(0, R - 0.08 * f.speed + 2); // 與 #log 遮罩的挖空前沿同半徑（多 2px 蓋住弧線反鋸齒）：地圖不跑在 LOG 玻璃底下
+      const edge = !ctx || (st.opened && !st.rblShown) ? NaN : (full ? -1 : 1) * (c.width * 8192 + c.height + (R > 0 ? 0 : 0.5) + Math.min(full ? fullFront(t) : front, (full ? f.fullMax : f.maxDist) + 40) / 1e4); // 只剩封邊與裁切（不畫世界）時，畫面只由尺寸、段落與前沿決定（NaN＝每幀畫）；數字不配置
+      if (!ctx || edge === st.underKey) return; st.underKey = edge;
       ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, c.width, c.height);
       ctx.setTransform(st.dpr, 0, 0, st.dpr, 0, 0);
-      const R = revealRadius(t);
       if (R <= 0) return;
       ctx.save();
-      const full = progress(t) > halfEnd();
-      const front = Math.max(0, R - 0.08 * f.speed + 2); // 與 #log 遮罩的挖空前沿同半徑（多 2px 蓋住弧線反鋸齒）：地圖不跑在 LOG 玻璃底下
       if (!full && front < f.maxDist + 40) { ctx.beginPath(); ctx.arc(f.corner.x, f.corner.y, front, 0, TAU); ctx.clip(); }
       if (st.tex?.seam) ctx.drawImage(st.tex.seam, 0, 0);
       if (full) fullClip(ctx, Math.max(0, fullFront(t) + 2)); else { shardPath(ctx, f.revShards); ctx.clip(); } // 全開：揭露三角形 ∪ 全開前沿圓；走完不裁
@@ -719,7 +718,7 @@
       safe(options.releaseDamage); // The numbers' GL state goes with the engine's, before the 0.9 s closing animation.
       scene?.setActive(false);
       for (const c of [st.under, st.over]) c?.getContext?.('2d')?.clearRect(0, 0, c.width, c.height);
-      ground?.close();
+      ground?.close(); st.underKey = NaN; // 下層已清空：下一幀一定重畫
       st.wanted = false;
       writeStored(storage, false); safe(() => options.onIntent?.(false));
       if (!st.opened) { finishClose(); return; }
@@ -744,14 +743,14 @@
       postEnd(); restoreTaken(); watch(false);
       st.flyers.length = st.debris.length = st.runes.length = 0; clearDust();
       if (st.field) for (const s of st.field.shards) s.broken = false;
-      for (const c of [st.under, st.over]) if (c) { c.hidden = true; c.getContext?.('2d')?.clearRect(0, 0, c.width, c.height); }
+      for (const c of [st.under, st.over]) if (c) { c.hidden = true; c.getContext?.('2d')?.clearRect(0, 0, c.width, c.height); } st.underKey = NaN;
       if (st.fx) st.fx.hidden = true;
       hideLegacy();
       hideDamage();
       setMask('');
       win.classList.remove('odin-eye-open');
       delete win.dataset.odinEye;
-      win.style.removeProperty?.('--odin-eye-halo'); win.style.removeProperty?.('--odin-eye-rune'); win.style.removeProperty?.('--odin-eye-breath');
+      for (const name of ['--odin-eye-halo', '--odin-eye-rune', '--odin-eye-breath']) button.style?.removeProperty?.(name);
       paintButton(null);
     }
     function destroy() {
@@ -773,6 +772,7 @@
     button.addEventListener('click', cycle);
     paintButton(null);
     if (readStored(storage)) open(false); // 上次開著：直接回到開眼後的樣子，不重播震波
+    else (options.idle ?? root.requestIdleCallback?.bind(root) ?? ((fn) => root.setTimeout?.(fn, 1500)))?.(() => { if (!st.destroyed && !st.opened && st.closeAt === null && laidOut() && st.layout.w > 40 && st.layout.h > 40) warm(st.layout); }); // 按下前先算網格；iOS Safari 沒有 requestIdleCallback
     const api = {
       toggle, cycle, full, open, close, destroy, sightChanged: () => syncActor(),
       closeKeepingIntent: () => { close(); writeStored(storage, true); }, // Not the player's close: the stored choice stays.
