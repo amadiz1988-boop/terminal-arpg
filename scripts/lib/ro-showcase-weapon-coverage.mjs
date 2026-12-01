@@ -47,7 +47,7 @@ export function checkWeaponCoverage({ manifest, coverage, record, weaponViews = 
       if (!Array.isArray(sheet?.frameCounts) || sheet.frameCounts.length !== 8 || sheet.frameCounts.some((n) => !Number.isInteger(n) || n < 1)) problems.push(`${label} ${action} frameCounts 不是八方向`);
       if (!Array.isArray(sheet?.anchors) || sheet.anchors.length !== 8) problems.push(`${label} ${action} anchors 不是八方向`);
       const row = files.get(name);
-      if (!row) { if (mustBeInRecord) problems.push(`${label} ${action} 的 ${name} 不在 private-assets 清單`); continue; }
+      if (!row) { if (mustBeInRecord(sheet, name)) problems.push(`${label} ${action} 的 ${name} 不在 private-assets 清單`); continue; }
       referenced.add(name);
       if (!query.startsWith(`v=${row.sha256.slice(0, 16)}`)) problems.push(`${label} ${action} 的 ?v= 與清單 sha256 不符`);
     }
@@ -58,7 +58,7 @@ export function checkWeaponCoverage({ manifest, coverage, record, weaponViews = 
       const label = `${kind} ${id} × ${key}`, sheets = sheetsOf(id, key), none = noneOf(id)?.[key];
       if (sheets && none !== undefined) problems.push(`${label}：有圖又列原廠無`);
       else if (!sheets && none === undefined) problems.push(`${label}：沒圖也沒列原廠無`);
-      else if (sheets) checkSheets(label, sheets, mustBeInRecord(sheets));
+      else if (sheets) checkSheets(label, sheets, mustBeInRecord);
       else if (typeof none !== 'string' || !none) problems.push(`${label}：原廠無沒寫缺的路徑／原因`);
     }
     for (const id of Object.keys(kind === 'weapon' ? coverage.weapon?.none ?? {} : coverage.shield?.none ?? {}))
@@ -69,11 +69,12 @@ export function checkWeaponCoverage({ manifest, coverage, record, weaponViews = 
   // G8L-211 R2: a weapon's swing trail (Legacy files.weapon_trail) is its own sheet set; it must belong to a drawn weapon and be in the record.
   for (const [view, rows] of Object.entries(manifest.equipment?.weaponTrailByView ?? {})) for (const [key, sheets] of Object.entries(rows)) {
     if (!Object.hasOwn(manifest.equipment?.weaponByView?.[view] ?? {}, key)) problems.push(`weapon ${view} × ${key}：有刀光沒有武器圖`);
-    else checkSheets(`weapon trail ${view} × ${key}`, sheets, true);
+    else checkSheets(`weapon trail ${view} × ${key}`, sheets, () => true);
   }
-  // Older shield sheets (front/back split) predate this record; only the ones this build made (shield-<name>-...) must be in it.
+  // Older shield sheets (front/back split) predate this record; only the sheets this build made (shield-<name>-...) must be in it, one by one:
+  // an older shield entry can also hold a newer sheet (R4: its attack3).
   checkKind('shield', shieldIds, (id, key) => manifest.equipment?.shield?.[shieldNames[id]]?.[key], (id) => coverage.shield?.none?.[id],
-    (sheets) => Object.values(sheets).some((sheet) => String(sheet?.src ?? '').split('?')[0].split('/').pop().startsWith('shield-')));
+    (sheet, name) => name.startsWith('shield-'));
   for (const name of files.keys()) if (!referenced.has(name)) problems.push(`private-assets 的 ${name} 沒有任何 manifest 引用`);
   return problems;
 }

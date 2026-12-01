@@ -1848,7 +1848,8 @@ function showcaseAsset(layer, action, equipment = characterShowcase.equipment) {
   const hasBow = String(rightHand?.weaponType ?? resolvedWeapon?.weaponType ?? '')
     .toLocaleLowerCase('en') === 'bow';
   const actionKey = action === 'attack' && hasBow ? 'bowAttack' : action;
-  const entry = layer?.[actionKey] ?? layer?.[action] ?? layer?.stand;
+  // G8L-211 R4: a layer without ATTACK2's sheet (a shield the client has no swing for) holds the READYFIGHT one, not the stand pose.
+  const entry = layer?.[actionKey] ?? layer?.[action] ?? (action === 'bowAttack' ? layer?.attack : null) ?? layer?.stand;
   return entry?.src ? entry : null;
 }
 function createItemIcon(item, preResolved = null) {

@@ -10,11 +10,13 @@ const browserImage=url => {const image=new Image();image.src=url;return image.de
 const DEFAULT_STAGE={pxPerCell:ODIN_STAGE.mob.x,feet:ODIN_STAGE.hero.y};
 // G8L-211 P1: the showcase sheet of the hero's Legacy action (PLAN §3.2; PC table EntityAction.js:159-172). A sheet is one ACT action group
 // (scripts/build-ro-character-showcase.mjs groups): 'attack' is action 4 READYFIGHT, which Legacy holds between attacks (MapEngine/Entity.js:868-883);
-// 'attack3' is action 11 ATTACK3, a katar's swing (EntityAction.js:94-97, WeaponAction.js:168). ATTACK1/ATTACK2 have no sheet of their own here
-// and keep 'attack' (the app turns a bow's into 'bowAttack'); every other action shows the stand sheet, as Legacy draws an action it cannot as IDLE (EntityRender.js:365).
+// 'attack3' is action 11 ATTACK3, a katar's swing (EntityAction.js:94-97, WeaponAction.js:168). G8L-211 R4: 'bowAttack' is action 10 ATTACK2, the swing
+// of every dagger / sword / axe / mace / rod / bow / instrument / whip / gun (DB/Jobs/WeaponAction.js value 1 -> [ATTACK1, ATTACK2, ATTACK3][1],
+// EntityAction.js:96-97); it was drawn as READYFIGHT's 'attack'. ATTACK1 (action 5, bare hands) has no sheet here and keeps 'attack';
+// every other action shows the stand sheet, as Legacy draws an action it cannot as IDLE (EntityRender.js:365).
 const showcaseAction=entity => {
   const {action,ACTION}=entity;
-  return action===ACTION.WALK?'walk':action===ACTION.SIT?'sit':action===ACTION.ATTACK3?'attack3':action===ACTION.ATTACK1 || action===ACTION.ATTACK2 || action===ACTION.READYFIGHT?'attack':'stand';
+  return action===ACTION.WALK?'walk':action===ACTION.SIT?'sit':action===ACTION.ATTACK3?'attack3':action===ACTION.ATTACK2?'bowAttack':action===ACTION.ATTACK1 || action===ACTION.READYFIGHT?'attack':'stand';
 };
 
 /** Presentation only: no RAF, timer, sight, game fetch, or classic side-effect import.

@@ -286,6 +286,15 @@
     };
     return missing('items', query);
   }
+  // G8L-211 R4: Legacy loads a head palette (data/palette/머리/머리<style>_<sex>_<n>.pal) for hair colour n > 0 and the sprite's own for 0
+  // (DBManager.js:1662 getHeadPalPath, EntityView.js:696 UpdateHeadPalette). The manifest carries each palette baked (manifest.hairColor); a colour
+  // it does not carry draws the sprite palette, as a palette Legacy cannot load does (EntityRender.js:793-794).
+  function hairSheets(manifest, sex, style, color) {
+    const base = manifest.hair?.[`${sex}-${style}`];
+    const baked = color > 0 ? manifest.hairColor?.[`${sex}-${style}`]?.[color] : null;
+    if (!base || !baked) return base ?? null;
+    return Object.fromEntries(Object.entries(base).map(([action, sheet]) => [action, baked[action] ? { ...sheet, ...baked[action] } : sheet]));
+  }
   function resolvePaperDoll(characterState, manifest) {
     const character = characterState?.character ?? characterState;
     const equipment = characterState?.equipment ?? [];
@@ -326,7 +335,7 @@
     };
     const layers = {
       body: manifest.body?.[`${job}-${sex}`] ?? null,
-      hair: manifest.hair?.[`${sex}-${hair}`] ?? null,
+      hair: hairSheets(manifest, sex, hair, Number(character.hairColor) || 0),
       head: headgearAsset(headTop, 'headTop'),
       headTop: headgearAsset(headTop, 'headTop'),
       headMid: headgearAsset(headMid, 'headMid'),
@@ -372,7 +381,7 @@
     const leftWeapon = lookQueries.itemView(left?.itemId).type === 'Weapon';
     const shieldKeys = {1:'guard',2:'buckler',3:'shield',4:'mirrorShield'};
     const layers = {
-      body: manifest.body?.[bodyKey] ?? null, hair: look.hair === 0 ? null : manifest.hair?.[`${sex}-${query('hair').spriteId}`] ?? null,
+      body: manifest.body?.[bodyKey] ?? null, hair: look.hair === 0 ? null : hairSheets(manifest, sex, query('hair').spriteId, query('hairColor').spriteId),
       head: headLayer('headTop','headTop'), headTop: headLayer('headTop','headTop'),
       headMid: headLayer('headMid','headMid'), headLow: headLayer('headBottom','headLow'),
       weapon: weaponLayer(query('weapon')),
