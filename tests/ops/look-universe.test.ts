@@ -4,7 +4,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import {
-  LOOK_UNIVERSE_PATH, LOOK_CLIENT_PATH, buildLookUniverse, deriveLookUniverse, formatJson, jobRows, legacyDb, readNative,
+  LOOK_UNIVERSE_PATH, LOOK_CLIENT_PATH, buildLookUniverse, deriveLookUniverse, formatJson, jobRows, legacyDb, monsterRows, readNative,
 } from '../../scripts/build-look-universe.mjs';
 
 type Job = { id: number; const: string; sexes: string[]; at: string[] };
@@ -61,6 +61,26 @@ describe('derivation from Native', () => {
     expect(jobRows(ENUM.replace('\tJOB_GUILLOTINE_CROSS = 4059,\n', ''), PC).map(r => r.id)).not.toContain(4059);
     expect(() => jobRows(ENUM, 'return JOB_BARD;')).toThrow(/sex branch/);
   });
+
+  it('monsterRows follows the npc load chain: import, delnpc, permanent spawns, literal script monsters', () => {
+    const files: Record<string, string> = {
+      'npc/re/scripts_main.conf': 'npc: npc/a.txt\nimport: npc/more.conf\nnpc: npc/gone.txt\ndelnpc: npc/gone.txt\n',
+      'npc/more.conf': 'npc: npc/b.txt\nnpc: npc/missing.txt\n',
+      'npc/a.txt': 'prontera,0,0\tmonster\tPoring\t1002,10,0,0\n//prt,0,0\tmonster\tX\t1003,1\n',
+      'npc/b.txt': '\tmonster "prontera",0,0,"--ja--",1004,1,"";\n\tmonster "prontera",0,0,"--ja--",9999,1,"";\n',
+      'npc/gone.txt': 'prontera,0,0\tboss_monster\tBaphomet\t1039,1\n',
+    };
+    const rows = monsterRows((p: string) => files[p] ?? null, new Set([1002, 1004, 1039]));
+    expect(rows).toEqual([{ id: 1002, kind: 'spawn', at: 'npc/a.txt:1' }, { id: 1004, kind: 'script', at: 'npc/b.txt:1' }]);
+  });
+
+  it('a weapon with AliasName is converted through the alias nameid (itemdb.cpp view_id)', async () => {
+    needNative();
+    const native = readNative(nativeRoot);
+    const alias = '  - Id: 990001\n    AegisName: Alias_Of_Jur\n    Name: Alias\n    Type: Weapon\n    AliasName: Jur\n';
+    const { universe: u } = await deriveLookUniverse({ ...native, itemFiles: [...native.itemFiles, ['db/import/item_db.yml', `Body:\n${alias}`]] }, client);
+    expect(u.weapon.find((r: Row) => r.view === 16)?.items).toContain(990001);
+  }, 120_000);
 
   it('real Native snapshot regenerates the committed file byte for byte', async () => {
     needNative();
