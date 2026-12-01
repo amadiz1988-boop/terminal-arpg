@@ -37,7 +37,8 @@ export function createSessionCapabilityCache({ load, max = SESSION_CAPABILITY_MA
       const cid = Number(account?.characterId), aid = Number(account?.accountId);
       if (!positive(cid) || !positive(aid)) return;
       const current = entries.get(cid);
-      if (current?.accountId === aid) return;
+      // A released entry is no longer kept by pushes (the relay stopped receiving them): read it again, like pc_authok after map_quit.
+      if (current?.accountId === aid && !current.released) return;
       let pending = loading.get(cid);
       if (!pending) {
         const pushed = {};
@@ -59,7 +60,7 @@ export function createSessionCapabilityCache({ load, max = SESSION_CAPABILITY_MA
       const entry = entries.get(cid), pending = loading.get(cid)?.pushed;
       if (!entry && !pending) return;
       const patch = {};
-      if (event.type === 'released') { patch.controlOwner = null; patch.ownershipState = null; patch.resident = false; }
+      if (event.type === 'released') { patch.controlOwner = null; patch.ownershipState = null; patch.resident = false; patch.released = true; }
       else if (event.type === 'gone') patch.resident = false;
       else if ((event.type === 'full' || event.type === 'delta') && event.f) {
         if (event.f.owner !== undefined) patch.controlOwner = text(event.f.owner);
