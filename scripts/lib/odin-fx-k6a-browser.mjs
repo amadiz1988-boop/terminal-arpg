@@ -5,7 +5,7 @@
 import { readFileSync } from 'node:fs';
 import { actBytes, sprBytes } from './odin-fx-k6a-files.mjs';
 
-export const SCRIPTS = ['odin-fx-data.generated.js', 'odin-fx-gl.mjs', 'odin-fx-sprite.mjs', 'odin-fx-engine.mjs'];
+export const SCRIPTS = ['odin-fx-data.generated.js', 'odin-fx-gl.mjs', 'archive/self-written/odin-fx-sprite.mjs', 'archive/self-written/odin-fx-engine.mjs'];
 export const SIZE = 200;
 // One 8x8 indexed frame (palette index 1 is red) and one 8x8 RGBA frame (green). Layer 0 is the red frame on the owner, layer 1 the green one 20 px right.
 const palette = Array.from({ length: 256 }, (_, i) => (i === 1 ? [255, 0, 0, 0] : [0, 0, 0, 0]));

@@ -769,7 +769,7 @@ behavior('FX even a long injected STR is forcibly expired at five seconds', asyn
 });
 
 behavior('FX classic mjs entries receive content versions just like classic js entries', () => {
-  const html = '<script src="/odin-fx-gl.mjs" defer></script><script src="/odin-fx-engine.mjs" defer></script>';
+  const html = '<script src="/odin-fx-gl.mjs" defer></script><script src="/archive/self-written/odin-fx-engine.mjs" defer></script>';
   const built = dashboardAssetVersions(html, name => Buffer.from(name));
   assert.equal(built.assets, 2);
   assert.match(built.html, /odin-fx-gl\.mjs\?v=[a-f0-9]{16}/);

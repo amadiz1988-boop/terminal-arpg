@@ -6,9 +6,9 @@ import {spawnSync} from 'node:child_process';
 import test from 'node:test';
 import {fileURLToPath} from 'node:url';
 import {MOB, createWorld, mob} from './fixtures/odin-sight-view-case.mjs';
-import {createOdinSightView} from '../ops/ro-stack/dashboard/odin-sight-view.mjs';
-import {createOdinCombatView} from '../ops/ro-stack/dashboard/odin-combat-view.mjs';
-import {liveOdinCue, monsterFrame} from '../ops/ro-stack/dashboard/odin-combat-scene.mjs';
+import {createOdinSightView} from '../ops/ro-stack/dashboard/archive/self-written/odin-sight-view.mjs';
+import {createOdinCombatView} from '../ops/ro-stack/dashboard/archive/self-written/odin-combat-view.mjs';
+import {liveOdinCue, monsterFrame} from '../ops/ro-stack/dashboard/archive/self-written/odin-combat-scene.mjs';
 import {OdinEntity, createEntityStore} from '../ops/ro-stack/dashboard/odin-entities.js';
 import {createLegacyWorld} from './lib/rbl-entity-legacy.mjs';
 

@@ -14,7 +14,7 @@ import { pushCombat } from './lib/odin-sight-view-scenarios.mjs';
 
 const DASHBOARD = new URL('../ops/ro-stack/dashboard/', import.meta.url);
 const ORIGIN = 'http://s17-audio.test';
-const SCRIPTS = ['odin-fx-data.generated.js', 'odin-fx-gl.mjs', 'odin-fx-engine.mjs', 'odin-eye-post.js', 'odin-eye-damage.js', 'odin-eye-text.js', 'odin-eye.js'];
+const SCRIPTS = ['odin-fx-data.generated.js', 'odin-fx-gl.mjs', 'archive/self-written/odin-fx-engine.mjs', 'odin-eye-post.js', 'odin-eye-damage.js', 'odin-eye-text.js', 'odin-eye.js'];
 const WAIT = { timeout: 30000 };
 const SELF = 10, MOB = 20;
 

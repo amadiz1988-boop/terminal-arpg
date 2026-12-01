@@ -312,31 +312,25 @@ await import('../ops/ro-stack/dashboard/odin-eye-damage.js');
 await import('../ops/ro-stack/dashboard/odin-eye-text.js');
 await import('../ops/ro-stack/dashboard/odin-eye.js');
 
-void test('while Legacy\'s screen is active it is the one scene: the eye\'s own scene, FX, numbers and sounds stand aside, and come back after', async () => {
+// R3 (user 12/02): the self-written scene is archived; Legacy is the eye's only scene. Until Legacy has its map (loading, a map the tree lacks,
+// a failed load) the hole says 地圖準備中 and nothing of the eye's own is drawn, run or played in its place.
+void test('Legacy is the eye\'s only scene: without its map the hole says 地圖準備中 and the eye has no scene, FX or numbers of its own', async () => {
   const p = fixtureModule.exports.fixture();
   Object.assign(globalThis, p.globals);
-  const fxCalls = { update: 0, onCue: 0 }, fxCanvas = p.element('canvas');
-  globalThis.roOdinFxEngine = { create: () => new Proxy({}, { get: (_, k) => (k === 'canvas' ? fxCanvas : k === 'stats' ? () => ({ enabled: false, active: 0, dropped: 0 })
-    : (...a) => { fxCalls[k] = (fxCalls[k] ?? 0) + 1; return k === 'era' ? 0 : undefined; }) }) };
-  let active = false, drawn = 0, sounds = 0, skills = 0, volumes = 0;
+  let active = false, sounds = 0, volumes = 0;
   const sized = [], canvas = p.element('canvas');
   const stage = { canvas, active: () => active, size: (...a) => sized.push(a), syncVolume() { volumes++; } };
-  const scene = { draw() { drawn++; }, setActive() {}, presentSkillSight() { skills++; }, destroy() {} };
-  const eye = globalThis.roOdinEye.mount({ ...p.options, scene: Promise.resolve(scene), legacyScene: () => stage, playEffect: () => { sounds++; } });
-  await Promise.resolve(); await Promise.resolve(); // the scene option is a promise (app.js roOdinScene)
+  const eye = globalThis.roOdinEye.mount({ ...p.options, legacyScene: () => stage, playEffect: () => { sounds++; } });
+  const preparing = () => p.calls.filter(([name, args]) => name === 'fillText' && args[0] === '地圖準備中').length;
   try {
     eye.open(false); p.step(); p.step();
-    const own = drawn, updates = fxCalls.update;
-    assert.ok(own > 0 && updates > 0, 'no Legacy map: the eye draws its own scene and runs its FX');
+    assert.ok(preparing() > 0, 'no Legacy map: the hole says 地圖準備中');
     assert.equal(canvas.parentNode, null, 'and Legacy\'s canvas is nowhere');
-    eye.presentSkills({ entities: [] }, p.options.now());
-    assert.equal(skills, 1);
-    active = true;
+    assert.equal(eye.acceptDamageCue({ occurredAt: new Date().toISOString() }), false, 'no numbers of the eye\'s own');
+    assert.equal(eye.effect(1, 20), 0, 'no effects of its own');
     eye.presentSkills({ entities: [] }, p.options.now());
     eye.onCombatCue({ kind: 'hit' });
-    assert.equal(skills, 1, 'a skill in the first applied Legacy frame must not also enter the old FX engine');
-    assert.equal(fxCalls.onCue ?? 0, 0, 'the combat cue in that frame is also Legacy-only');
-    assert.equal(eye.effect(1, 20), 0, 'direct effects are Legacy-only before the canvas switches');
+    active = true;
     p.step(); p.step(); p.step();
     assert.equal(eye.legacyActive(), true);
     assert.equal(canvas.parentNode, p.log.parentNode, 'Legacy\'s canvas joins the eye\'s layers');
@@ -347,30 +341,17 @@ void test('while Legacy\'s screen is active it is the one scene: the eye\'s own 
     const field = eye.field();
     assert.deepEqual(sized.at(-1), [390, 410, 1, field.win.x, field.win.y], 'the LOG box, and the hero at the hole');
     assert.ok(volumes >= 3, 'the page\'s sound setting every frame');
-    const before = drawn, fxBefore = fxCalls.update;
+    const said = preparing();
     p.step(); p.step();
-    assert.equal(drawn, before, 'the eye\'s own scene is not drawn under Legacy\'s');
-    assert.equal(fxCalls.update, fxBefore, 'nor its FX run');
-    assert.equal(fxCanvas.hidden, true, 'the FX layer is hidden');
-    assert.equal(eye.acceptDamageCue({ occurredAt: new Date().toISOString() }), false, 'numbers are Legacy\'s (Damage)');
-    assert.equal(eye.effect(1, 20), 0, 'effects are Legacy\'s');
-    eye.onCombatCue({ kind: 'hit' });
-    assert.equal(fxCalls.onCue ?? 0, 0);
+    assert.equal(preparing(), said, 'under Legacy\'s screen nothing else is drawn');
     eye.sound('x.wav', 20);
     assert.equal(sounds, 0, 'state sounds are Legacy\'s');
-    eye.presentSkills({ entities: [] }, p.options.now());
-    assert.equal(skills, 1, 'skills are Legacy\'s');
     active = false;
-    eye.presentSkills({ entities: [] }, p.options.now());
-    eye.onCombatCue({ kind: 'hit' });
-    assert.equal(skills, 2, 'the first fallback skill is not lost under the previous frame\'s visible Legacy canvas');
-    assert.equal(fxCalls.onCue, 1, 'the first fallback combat cue is not lost either');
     p.step();
     assert.equal(eye.legacyActive(), false);
     assert.equal(canvas.hidden, true, 'Legacy left its map: its canvas hides');
-    assert.equal(fxCanvas.hidden, false, 'and the FX layer is back');
     p.step();
-    assert.ok(drawn > before && fxCalls.update > fxBefore, 'and the eye draws its own scene again');
+    assert.ok(preparing() > said, 'and the hole says 地圖準備中 again');
     active = true; p.step();
     p.document.visibilityState = 'hidden'; p.step();
     assert.equal(canvas.hidden, true, 'a hidden page hides it with the other layers');
@@ -382,7 +363,7 @@ void test('while Legacy\'s screen is active it is the one scene: the eye\'s own 
     assert.equal(eye.legacyActive(), false);
     p.step();
     assert.equal(canvas.hidden, true, 'and the closing frames do not show it again');
-  } finally { eye.destroy(); delete globalThis.roOdinFxEngine; }
+  } finally { eye.destroy(); }
   assert.equal(canvas.parentNode, null, 'a destroyed eye keeps no Legacy canvas');
 });
 
@@ -635,7 +616,7 @@ void test('browser: the stage enters a covered base only, asks the route for the
       }
       assert.equal(out.error, undefined, out.error);
       assert.deepEqual(errors, []);
-      assert.deepEqual(out.covers, [true, false, false, false, false, false, false, false, false]);
+      assert.deepEqual(out.covers, [true, false, true, false, true, true, false, false, false], 'R3: plan B always; only the map, our own pc and a look decide (a job, sex or hair the tree lacks is a piece Legacy skips)');
       assert.equal(out.volume, 0.25, 'Legacy\'s sounds take the page\'s volume');
       assert.deepEqual(out.uncovered, { active: false, booted: false }, 'an uncovered base boots nothing');
       assert.deepEqual(out.entered, { active: true, loading: true, currentMap: 'prt_fild08.gat', parent: true, width: 320, height: 240, shift: [50, -50], aid: 10 },

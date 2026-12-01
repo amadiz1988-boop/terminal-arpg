@@ -3,7 +3,7 @@
 // 手機全開 LOG 高 422px、主角腳下格在中心下 36px，往上要約 9.2 格（每格縱 26.8px），視窗不夠，頂端露出 battleView 的底色 #1d2a1e。
 // 原廠 Legacy 每幀畫整張 GND（Renderer/Map/Ground.js render 沒有裁切），所以不會有這條帶子；修法：全開時視窗至少蓋到 LOG 邊。
 // 一併：Legacy 接管時畫布 rect ⊇ LOG（R1 已驗證正確，留作回歸）；手機捲到底時掛機統計窗在浮動導覽列上方。
-// 真 Chromium、index.html 真樣式與 LOG 框、真 mobile-nav.js、真 odin-eye*.js／odin-ground.js（地面素材換成一張亮灰貼圖）、真 Legacy 舞台（地圖不送達）；
+// 真 Chromium、index.html 真樣式與 LOG 框、真 mobile-nav.js、真 odin-eye*.js（R3：自用地面 odin-ground.js 已封存，只驗 Legacy 畫布）、真 Legacy 舞台（地圖不送達）；
 // 眼睛用手動時鐘（過場照播，不 sleep）。變異：ODIN_COVER_MUTANT=名稱。
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -64,7 +64,6 @@ try {
   const fog = { use: false, near: 0, far: 1, color: [0, 0, 0] };
   // One frame of MapRenderer.onRender (MapRenderer.js:380-406) with a light grey clear standing in for the map that never arrives.
   window.legacyFrame = () => {
-    if (window.OWN_GROUND) return;
     const gl = Renderer.getContext();
     Renderer.tick = Date.now();
     Camera.update(Renderer.tick);
@@ -73,26 +72,11 @@ try {
     EntityManager.render(gl, Camera.modelView, Camera.projection, fog, false);
     EntityManager.render(gl, Camera.modelView, Camera.projection, fog, true);
   };
-  // 眼睛自用地面（Legacy 沒接管：主角外觀不在原始素材範圍時，正式機 12/01 截圖就是這條路）：地面素材換成一張亮灰貼圖的合成 GND。
-  let own = {};
-  if (window.OWN_GROUND) {
-    const tex = document.createElement('canvas'); tex.width = tex.height = 32;
-    const tg = tex.getContext('2d'); tg.fillStyle = 'rgb(230,230,230)'; tg.fillRect(0, 0, 32, 32);
-    const blob = await new Promise(ok => tex.toBlob(ok, 'image/png'));
-    const layout = { version: 1, width: 200, height: 200, gatRatio: 2, textures: [{ path: '/ro/client/ground/textures/grey.png', width: 32, height: 32 }],
-      tiles: [[0, 0, 1, 0, 1, 0, 0, 1, 1]], surfaces: Array(200 * 200).fill(0) };
-    const fetcher = async url => /\.png$/.test(url) ? new Response(blob)
-      : new Response(JSON.stringify(url.endsWith('index.json') ? { version: 1, maps: { gef_dun01: '/ro/client/ground/layouts/gef.json' } } : layout));
-    const ground = window.roOdinGround.create({ fetch: fetcher });
-    const live = { map: 'gef_dun01', playerX: 179, playerY: 63, players: [], monsters: [] }; // y+半徑為奇數：GND 對齊不多送一格（最吃緊）
-    window.ownGround = ground;
-    own = { ground, live: () => live, map: () => ({ width: 400, height: 400, background: null }) };
-  }
   window.eye = window.roOdinEye.mount({
-    now: window.eyeClock.now, requestAnimationFrame: window.eyeClock.raf, cancelAnimationFrame: window.eyeClock.cancel, storage: null, ...own,
-    legacyScene: () => (window.OWN_GROUND ? null : stage),
+    now: window.eyeClock.now, requestAnimationFrame: window.eyeClock.raf, cancelAnimationFrame: window.eyeClock.cancel, storage: null,
+    legacyScene: () => stage,
     onIntent: on => {
-      if (on && !window.OWN_GROUND) {
+      if (on) {
         feed = stage.open();
         feed.feed(undefined, { k: 'base', map: 'prt_fild08', self: { id: 10, kd: 'pc', cls: 0, x: 170, y: 370, dir: 0, st: 0, spd: 150, opt: 0, lv: 9 } });
         MapRenderer.onLoad(); // the map is held back by the route: its arrival is Legacy's onLoad
@@ -126,11 +110,11 @@ async function look(page, label, shots) {
     const stats = document.querySelector('.hunt-stats-window'), nav = document.querySelector('nav.tabs');
     return { label, level: window.eye.state().level, log: r(log), canvas: cv && { ...r(cv), clipPath: cv.style.clipPath, hidden: cv.hidden, buf: [cv.width, cv.height] },
       bareRatio: Number((bare / (c.width * c.height)).toFixed(4)), firstCoveredRow: firstRow, scale: c.height / log.getBoundingClientRect().height,
-      stats: stats && r(stats), nav: nav && r(nav), groundCache: window.ownGround?.state().cacheBytes ?? null, scrollY: window.scrollY, doc: document.documentElement.scrollHeight, inner: [innerWidth, innerHeight] };
+      stats: stats && r(stats), nav: nav && r(nav), scrollY: window.scrollY, doc: document.documentElement.scrollHeight, inner: [innerWidth, innerHeight] };
   }, [png.toString('base64'), label]);
 }
 
-async function scenario(browser, server, viewport, css, shots, ownGround = false) {
+async function scenario(browser, server, viewport, css, shots) {
   const { name, ...view } = viewport;
   const context = await browser.newContext({ viewport: { width: view.width, height: view.height }, ...view });
   const page = await context.newPage();
@@ -138,7 +122,6 @@ async function scenario(browser, server, viewport, css, shots, ownGround = false
   page.on('pageerror', error => errors.push(error.message));
   try {
     server.css = css;
-    if (ownGround) await page.addInitScript(() => { window.OWN_GROUND = true; });
     await page.goto(`http://127.0.0.1:${server.address().port}/`);
     const boot = await (await page.waitForFunction(() => window.__out?.done && window.__out, null, { timeout: 120000 })).jsonValue();
     assert.equal(boot.error, undefined, boot.error);
@@ -146,34 +129,16 @@ async function scenario(browser, server, viewport, css, shots, ownGround = false
     const legacy = () => page.evaluate(() => window.legacyFrame());
     await page.click('#odinEyeToggle'); // 半開
     for (let t = 0; t < 5000; t += 250) { await step(250); await legacy(); }
-    if (ownGround) await page.waitForFunction(() => window.ownGround.state().status === 'ready', null, { timeout: 30000 });
     for (let t = 0; t < 1000; t += 250) { await step(250); await legacy(); }
     const half = await look(page, `${name}-half`, shots);
     await page.click('#odinEyeToggle'); // 全開
     for (let t = 0; t < 8000; t += 250) { await step(250); await legacy(); }
     const full = await look(page, `${name}-full`, shots);
-    let again = null, halfAgain = null;
-    if (ownGround) { // 反向收回：關眼過場中再按＝回到全開；整個關掉再開＝半開照舊
-      await page.click('#odinEyeToggle');
-      for (let t = 0; t < 300; t += 100) await step(100);
-      await page.click('#odinEyeToggle');
-      for (let t = 0; t < 8000; t += 250) await step(250);
-      again = await look(page, `${name}-full-again`, shots);
-      await page.click('#odinEyeToggle');
-      for (let t = 0; t < 3000; t += 250) await step(250);
-      await page.click('#odinEyeToggle');
-      for (let t = 0; t < 5000; t += 250) await step(250);
-      await page.waitForFunction(() => window.ownGround.state().status === 'ready', null, { timeout: 30000 });
-      for (let t = 0; t < 1000; t += 250) await step(250);
-      halfAgain = await look(page, `${name}-half-again`, shots);
-      await page.click('#odinEyeToggle');
-      for (let t = 0; t < 8000; t += 250) await step(250);
-    }
     if (shots) await page.screenshot({ path: join(shots, `${name}-full-page.png`) });
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight)); // 使用者捲到底
     const statsScrolled = await look(page, `${name}-full-stats`, shots);
     if (shots) await page.screenshot({ path: join(shots, `${name}-full-stats-page.png`) });
-    return { name, errors, half, full, again, halfAgain, statsScrolled };
+    return { name, errors, half, full, statsScrolled };
   } finally { await context.close(); }
 }
 
@@ -188,22 +153,6 @@ function checkFull(run) {
   assert.ok(full.bareRatio < 0.01, `${run.name}: no uncovered strip in the LOG box (bare ${full.bareRatio}, first covered row ${full.firstCoveredRow})`);
   assert.ok(half.canvas && half.level === 'half', 'half stays working');
 }
-// 規則：眼睛自用地面全開穩態，LOG 窗內沒有露出底色的像素（地面＝亮灰貼圖；露底＝battleView 的 #1d2a1e，亮度遠低於門檻）。
-function checkOwnGround(run) {
-  assert.deepEqual(run.errors, []);
-  assert.equal(run.full.level, 'full');
-  assert.equal(run.half.level, 'half');
-  for (const [what, look] of [['fully open', run.full], ['reopened from closing', run.again]]) {
-    assert.equal(look.level, 'full');
-    assert.ok(look.bareRatio < 0.001, `${run.name}: own ground covers the LOG box when ${what} (bare ${look.bareRatio}, first covered row ${look.firstCoveredRow})`);
-  }
-  // 半開不受影響：地面仍是預設視窗（±7 格＝10×10 GND 光柵，每 GND 35px），一輪全開後重開半開也一樣；全開才放大。
-  const DEFAULT_RASTER = (10 * 35) ** 2 * 4;
-  assert.equal(run.half.groundCache, DEFAULT_RASTER, `${run.name}: half-open keeps the default ground window`);
-  assert.equal(run.halfAgain.level, 'half');
-  assert.equal(run.halfAgain.groundCache, DEFAULT_RASTER, `${run.name}: half-open after a full round keeps the default ground window`);
-  assert.ok(run.full.groundCache > DEFAULT_RASTER, `nonvacuous: fully open widens the window (${run.full.groundCache})`);
-}
 function checkStats(run) {
   const s = run.statsScrolled;
   assert.ok(s.stats && s.nav, 'nonvacuous: stats window and nav are there');
@@ -215,7 +164,7 @@ function checkStats(run) {
 
 // 變異（ODIN_COVER_MUTANT=名稱）：改送出的檔案內容；錨點必須剛好命中一次。
 const MUTANTS = {
-  'reach-no-feet': { file: 'odin-eye.js', from: '(f.H / 2 + FEET * ZM) / (35 * y)) + 2', to: '(f.H / 2) / (35 * y))' },
+  // R3: 'reach-no-feet' guarded the eye's own ground window (fullReach), archived with odin-ground.js (archive/self-written/).
 };
 const mutant = process.env.ODIN_COVER_MUTANT ? MUTANTS[process.env.ODIN_COVER_MUTANT] : null;
 if (process.env.ODIN_COVER_MUTANT && !mutant) throw Error('unknown mutant ' + process.env.ODIN_COVER_MUTANT);
@@ -227,7 +176,7 @@ function mutate(file, text) {
   return text.replace(mutant.from, mutant.to);
 }
 
-void test('browser: fully open, the scene covers the whole LOG box (Legacy canvas and the eye own ground), half and reverse unchanged, stats clear of the phone nav', { timeout: 600000 }, async () => {
+void test('browser: fully open, the scene covers the whole LOG box (Legacy canvas; R3: the eye own ground is archived, Legacy is the only scene), half unchanged, stats clear of the phone nav', { timeout: 600000 }, async () => {
   const root = mkdtempSync(join(tmpdir(), 'g211-rbl-glass-'));
   const hung = [];
   try {
@@ -262,9 +211,6 @@ void test('browser: fully open, the scene covers the whole LOG box (Legacy canva
         if (shots) writeFileSync(join(shots, viewport.name + ".json"), JSON.stringify(run, null, 1));
         checkFull(run);
         checkStats(run);
-        const own = await scenario(browser, server, { ...viewport, name: `${viewport.name}-own-ground` }, css, shots, true);
-        if (shots) writeFileSync(join(shots, `${viewport.name}-own-ground.json`), JSON.stringify(own, null, 1));
-        checkOwnGround(own);
       }
       if (mutant) assert.ok(mutantHits > 0, 'mutant applied');
     } finally {

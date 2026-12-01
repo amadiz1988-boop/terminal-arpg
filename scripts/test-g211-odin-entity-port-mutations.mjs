@@ -17,7 +17,7 @@ const SUITES = {
   L: 'scripts/test-odin-sight-view-legacy-rules.mjs', M: 'scripts/test-odin-a0-combat.mjs', T: 'scripts/test-odin-sight-view-review-r2.mjs',
   R: 'scripts/test-g211-odin-state-draw-perf.mjs', Q: 'scripts/test-g211-odin-entity-port-r2.mjs',
 };
-const A = 'odin-rbl-adapter.mjs', E = 'odin-entities.js', V = 'odin-sight-view.mjs', CV = 'odin-combat-view.mjs', A0 = 'odin-a0-combat.mjs',
+const A = 'odin-rbl-adapter.mjs', E = 'odin-entities.js', V = 'archive/self-written/odin-sight-view.mjs', CV = 'archive/self-written/odin-combat-view.mjs', A0 = 'archive/self-written/odin-a0-combat.mjs',
   EYE = 'odin-eye.js', L = 'odin-sight-link.mjs', R = 'rift-viewer/rift-core.js';
 // [id, file, from, to, suites]
 export const MUTANTS = [

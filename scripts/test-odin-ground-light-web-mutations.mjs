@@ -13,7 +13,7 @@ test('page mutation table: unique ids, and a control that is green for every tes
   assert.equal(new Set(rows.map((row) => row.id)).size, rows.length);
   for (const row of rows) { assert.notEqual(row.from, row.to, row.id); assert.ok(Object.values(SUITES).includes(row.suite), row.id); }
   // The equivalent rows are not run here (each needs both whole files); their anchors must still be one place in the product, and each has its reason.
-  const product = readFileSync(new URL('../ops/ro-stack/dashboard/odin-ground.js', import.meta.url), 'utf8').replaceAll('\r\n', '\n');
+  const product = readFileSync(new URL('../ops/ro-stack/dashboard/archive/self-written/odin-ground.js', import.meta.url), 'utf8').replaceAll('\r\n', '\n');
   for (const [id, , , , , from, , why] of WEB_EQUIVALENT) { assert.equal(product.split(from).length, 2, `equivalent anchor ${id}`); assert.ok(why.length > 40, id); assert.ok(!rows.some((row) => row.id === id), id); }
   const pairs = [...new Map(rows.map((row) => [`${row.suite} ${row.pattern}`, { id: `control: ${row.suite} / ${row.pattern}`, pattern: row.pattern, suite: row.suite }])).values()];
   const controls = await runTable(pairs.map((pair) => ({ ...pair, control: true })), { concurrency: BROWSERS, onResult: (row, result) => console.log(`${result.verdict} ${row.id} ${result.ms}ms`) });

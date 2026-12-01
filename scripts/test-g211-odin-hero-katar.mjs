@@ -16,7 +16,7 @@ import { createLookAssets } from '../ops/ro-stack/ro-asset-resolver.mjs';
 import { actBytes, sprBytes } from './lib/odin-fx-k6a-files.mjs';
 import { createEntityStore } from '../ops/ro-stack/dashboard/odin-entities.js';
 import { SELF, unit } from './lib/odin-entity-port-world.mjs';
-import '../ops/ro-stack/dashboard/odin-ground.js';
+import '../ops/ro-stack/dashboard/archive/self-written/odin-ground.js';
 import './lib/odin-fx-fixture.mjs';
 
 // The mutation table's mutant of a file this suite reads as text (app.js, ro-asset-resolver.js): in memory, never on disk.
@@ -180,7 +180,7 @@ test('the built katar sheet puts each blade where its ACT layer is, mirrored one
 // A PC ACT holds 8 directions per action (EntityAction.js:161-173 action ids), so the sheet of an action is the one built from group id x 8.
 const groupsOfBuild = () => Object.fromEntries([...read('scripts/build-ro-character-showcase.mjs').match(/const groups = \{([^}]*)\}/)[1].matchAll(/(\w+): (\d+)/g)].map(([, name, group]) => [name, Number(group)]));
 async function combatView() {
-  const { createOdinCombatView } = await import('../ops/ro-stack/dashboard/odin-combat-view.mjs');
+  const { createOdinCombatView } = await import('../ops/ro-stack/dashboard/archive/self-written/odin-combat-view.mjs');
   const store = createEntityStore();
   store.base({ map: 'prontera', ts: 1000, self: unit(SELF, 'pc', 10, 10) });
   const drawn = [];
@@ -271,7 +271,7 @@ test('R2: W-LOOK gives the hero the katar\'s trail from look.weapon, nothing wit
 // animSpeed = attackMT / getPCAttackMotion (MapEngine/Entity.js:643-656; DBManager.js:1862-1865 an assassin's katar is 3.0), all 8 frames
 // (EntityRender.js:1035-1049: next only at the last frame), then READYFIGHT once attackMT is past (EntityAction.js:82-91).
 test('R2: a look A0 does not draw still swings its katar: ATTACK3, attackMT / 3 a frame, all 8 frames, then READYFIGHT', async () => {
-  const { createOdinA0Hero } = await import('../ops/ro-stack/dashboard/odin-a0-combat.mjs');
+  const { createOdinA0Hero } = await import('../ops/ro-stack/dashboard/archive/self-written/odin-a0-combat.mjs');
   const { createCombatActProfile } = await import('../ops/ro-stack/dashboard/combat-act-profile.mjs');
   const { expandAttackAct } = await import('../ops/ro-stack/dashboard/combat-timeline.mjs');
   const look = { job: 4059, sex: 1, body: 4059, weapon: 16 };

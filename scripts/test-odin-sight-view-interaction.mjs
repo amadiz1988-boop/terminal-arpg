@@ -281,7 +281,7 @@ test('interaction: a monster whose atlas lacks the action stays on its stand fra
   assert.equal(w2.mobs()[0].action, 'stand');
 });
 test('interaction: a long hurt delay holds; a hurt with no next ends at its last frame', async () => {
-  const {createOdinSightView} = await import('../ops/ro-stack/dashboard/odin-sight-view.mjs');
+  const {createOdinSightView} = await import('../ops/ro-stack/dashboard/archive/self-written/odin-sight-view.mjs');
   const drawn = [];
   const ctx = new Proxy({},{get:(_,k) => k === 'drawImage' ? (...a) => drawn.push(a[1]) : () => {},set:() => true});
   const view = createOdinSightView({monsterOf: () => ATLAS.monsters[1002], imageOf: () => ({}), makeCanvas: () => ({getContext: () => null})});
@@ -332,7 +332,7 @@ const bareView = (atlas = ATLAS.monsters[1002]) => {
 const sightRecord = (id, x, y, kd = 'mob', dir = 0) => ({id, kd, cls:kd === 'mob' ? 1002 : 0, x, y, opacity:1, action:'idle', identity:{dir}});
 const LIVE = {occurredAt:'2026-01-01T00:00:00Z'};
 test('6 one row: GID%100/1000 breaks the tie, the higher one first, whatever order sight lists them (EntityManager.js:307)', async () => {
-  const {createOdinSightView} = await import('../ops/ro-stack/dashboard/odin-sight-view.mjs');
+  const {createOdinSightView} = await import('../ops/ro-stack/dashboard/archive/self-written/odin-sight-view.mjs');
   const bare = bareView(), view = bare.make(createOdinSightView);
   const self = sightRecord(1, 0, 5, 'pc');
   bare.frame(view, 1, [self, sightRecord(101, 1, 0), sightRecord(150, 2, 0)]);
@@ -340,7 +340,7 @@ test('6 one row: GID%100/1000 breaks the tie, the higher one first, whatever ord
   assert.deepEqual(lefts(), [35, 17.5], 'id 150 at x 2 first, id 101 at x 1 over it');
 });
 test('6 one leaving as another arrives keeps the count: the new one is still sorted in', async () => {
-  const {createOdinSightView} = await import('../ops/ro-stack/dashboard/odin-sight-view.mjs');
+  const {createOdinSightView} = await import('../ops/ro-stack/dashboard/archive/self-written/odin-sight-view.mjs');
   const bare = bareView(), view = bare.make(createOdinSightView);
   const self = sightRecord(1, 0, 5, 'pc');
   bare.frame(view, 1, [self, sightRecord(101, 1, 0)]);
@@ -348,7 +348,7 @@ test('6 one leaving as another arrives keeps the count: the new one is still sor
   assert.deepEqual(bare.drawn.filter(a => a.length === 9).map(a => a[5] + 18 * .5), [52.5]);
 });
 test('sight without the player: the player alone, at the shell scale, and no world around nobody', async () => {
-  const {createOdinSightView} = await import('../ops/ro-stack/dashboard/odin-sight-view.mjs');
+  const {createOdinSightView} = await import('../ops/ro-stack/dashboard/archive/self-written/odin-sight-view.mjs');
   for (const entities of [[], [sightRecord(2, 3, 0)]]) {
     const bare = bareView(), view = bare.make(createOdinSightView);
     bare.frame(view, 1, entities);
@@ -357,7 +357,7 @@ test('sight without the player: the player alone, at the shell scale, and no wor
   }
 });
 test('interaction: a skill on itself does not turn the caster (Entity.js:1547)', async () => {
-  const {createOdinSightView} = await import('../ops/ro-stack/dashboard/odin-sight-view.mjs');
+  const {createOdinSightView} = await import('../ops/ro-stack/dashboard/archive/self-written/odin-sight-view.mjs');
   const bare = bareView(), view = bare.make(createOdinSightView);
   const entity = sightRecord(2, 3, 0, 'mob', 6);
   view.onCue({...LIVE, kind:'motion', entity:2, t:1, action:'skill', facts:{sk:'mob', s:2, t:2, amo:500}});
@@ -365,7 +365,7 @@ test('interaction: a skill on itself does not turn the caster (Entity.js:1547)',
   assert.equal(entity.identity.dir, 6);
 });
 test('interaction: a monster skill plays its attack frames to the last, past a shorter hold (the atlas has no skill action)', async () => {
-  const {createOdinSightView} = await import('../ops/ro-stack/dashboard/odin-sight-view.mjs');
+  const {createOdinSightView} = await import('../ops/ro-stack/dashboard/archive/self-written/odin-sight-view.mjs');
   const attack = ATLAS.monsters[1002].actions.attack;
   const bare = bareView({...ATLAS.monsters[1002], actions:{...ATLAS.monsters[1002].actions, attack:{...attack, delayMs:Array(8).fill(300)}}}), view = bare.make(createOdinSightView);
   const entity = sightRecord(2, 0, 0);
@@ -396,7 +396,7 @@ test('a new character keeps no monster\'s motion', async () => {
   assert.equal(w.mobs()[0].action, 'stand');
 });
 test('the A0 hero answers ready only with its snapshot, and takes the scale it is given', async () => {
-  const {createOdinA0Hero} = await import('../ops/ro-stack/dashboard/odin-a0-combat.mjs');
+  const {createOdinA0Hero} = await import('../ops/ro-stack/dashboard/archive/self-written/odin-a0-combat.mjs');
   const drawn = [];
   const hero = createOdinA0Hero({now: () => 1, lookOf: () => ({job:0,hair:1,weapon:0,shield:0,headBottom:0,headTop:0,headMid:0,hairColor:0,clothesColor:0,robe:0,sex:1,body:0}), prepare: async () => ({loader:{}, cadence:Array.from({length:104},() => ({count:1,intervalMs:100})), profile:{motions:{}}, dispose() {}}),
     createActor: () => ({prepare: async () => {}, draw: options => { drawn.push(options); return true; }, destroy() {}})});
@@ -594,7 +594,7 @@ test('unknown monster, or an atlas file that is no plain name: shadow without a 
 // D31 (b): the A0 hero keeps no facing and asks no positions (its lookTo is gone): it faces as the hero's own Legacy entity in sight does,
 // which turns on the act itself (MapEngine/Entity.js:700). What the world shows is that entity, handed to the A0 draw each frame.
 test('the player keeps facing what the world shows: the A0 hero is handed the hero\'s own sight entity, never the page\'s', async () => {
-  const {createOdinCombatView} = await import('../ops/ro-stack/dashboard/odin-combat-view.mjs');
+  const {createOdinCombatView} = await import('../ops/ro-stack/dashboard/archive/self-written/odin-combat-view.mjs');
   let options = null;
   const handed = [];
   const hero = {onCue() {}, refresh: async () => true, reset() {}, destroy() {}, draw: (ctx, t, position, entity) => { handed.push(entity); return true; }};

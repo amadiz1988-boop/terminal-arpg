@@ -1,11 +1,11 @@
-import { appearanceRootUrl, normalizeAppearanceLook, resolveJobKey } from './appearance-paperdoll.mjs';
-import { validateAppearanceRoot, parseJson } from './appearance-pack.mjs';
-import { rawShardRelsFor, resolveRawReference, validateRawDescriptors, validateRawShard, rawPath, RAW_DECODED_LIMITS } from './appearance-raw-schema.mjs';
-import { inspectRawSpr, inspectRawAct } from './appearance-raw-binary.mjs';
-import { createRawAppearanceLoader } from './appearance-raw-loader.mjs';
-import { COMBAT_ACT_DATA } from './combat-act-data.generated.mjs';
-import { createCombatActProfile } from './combat-act-profile.mjs';
-import { createWeaponTypeOf } from './combat-audio.mjs';
+import { appearanceRootUrl, normalizeAppearanceLook, resolveJobKey } from '../../appearance-paperdoll.mjs';
+import { validateAppearanceRoot, parseJson } from '../../appearance-pack.mjs';
+import { rawShardRelsFor, resolveRawReference, validateRawDescriptors, validateRawShard, rawPath, RAW_DECODED_LIMITS } from '../../appearance-raw-schema.mjs';
+import { inspectRawSpr, inspectRawAct } from '../../appearance-raw-binary.mjs';
+import { createRawAppearanceLoader } from '../../appearance-raw-loader.mjs';
+import { COMBAT_ACT_DATA } from '../../combat-act-data.generated.mjs';
+import { createCombatActProfile } from '../../combat-act-profile.mjs';
+import { createWeaponTypeOf } from '../../combat-audio.mjs';
 
 const digest=async bytes => [...new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))].map(n => n.toString(16).padStart(2,'0')).join('');
 

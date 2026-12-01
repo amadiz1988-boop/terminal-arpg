@@ -222,7 +222,7 @@ for (const [name, entity, expected] of [
   assert.equal(w.shadows().length, expected);
 });
 test('4 the shadow rule answers a strict boolean', async () => {
-  const {odinShadowVisible} = await import('../ops/ro-stack/dashboard/odin-sight-view.mjs');
+  const {odinShadowVisible} = await import('../ops/ro-stack/dashboard/archive/self-written/odin-sight-view.mjs');
   for (const [entity, expected] of [[{action:'idle',cls:1002},true],[{action:'die',cls:1002},false],[{action:'sit',cls:0},false],[{action:'idle',cls:45},false],[{action:'attack',cls:1002},true]])
     assert.strictEqual(odinShadowVisible(entity), expected);
 });
@@ -245,7 +245,7 @@ test('4 textures are made once however many frames, and a canvas with no context
   assert.equal(made, 2, 'one shadow, one mark');
   for (const t of [1016, 1032, 1048]) await w.tick(t);
   assert.equal(w.canvases.length, made);
-  const {createOdinSightView} = await import('../ops/ro-stack/dashboard/odin-sight-view.mjs');
+  const {createOdinSightView} = await import('../ops/ro-stack/dashboard/archive/self-written/odin-sight-view.mjs');
   const bare = createOdinSightView({monsterOf: () => null, imageOf: () => null, makeCanvas: () => ({getContext: () => null})});
   const entity = (id, kd) => ({id, kd, cls:0, x:0, y:0, opacity:1, action:'idle', identity:{}});
   const ctx = new Proxy({},{get:() => () => {},set:() => true});

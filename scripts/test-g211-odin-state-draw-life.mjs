@@ -3,7 +3,7 @@
 // rift-core createTimeline + odin-sight-states createSightStates (scripts/lib/odin-state-lane.mjs) and the mounted eye (roOdinEye.mount).
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import '../ops/ro-stack/dashboard/odin-ground.js';
+import '../ops/ro-stack/dashboard/archive/self-written/odin-ground.js';
 import { mountFx } from './lib/odin-fx-fixture.mjs';
 import { effects, fakeEye, lane } from './lib/odin-state-lane.mjs';
 

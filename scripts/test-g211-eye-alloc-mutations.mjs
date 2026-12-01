@@ -14,8 +14,8 @@ import ts from 'typescript';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const dash = '/ops/ro-stack/dashboard/';
-const eye = dash + 'odin-eye.js', engine = dash + 'odin-fx-engine.mjs', app = dash + 'app.js', damageView = dash + 'damage-fx-view.mjs';
-const text = dash + 'odin-eye-text.js', scene = dash + 'odin-combat-scene.mjs', damage = dash + 'odin-eye-damage.js', damageGl = dash + 'damage-fx-gl.mjs';
+const eye = dash + 'odin-eye.js', engine = dash + 'archive/self-written/odin-fx-engine.mjs', app = dash + 'app.js', damageView = dash + 'damage-fx-view.mjs';
+const text = dash + 'odin-eye-text.js', scene = dash + 'archive/self-written/odin-combat-scene.mjs', damage = dash + 'odin-eye-damage.js', damageGl = dash + 'damage-fx-gl.mjs';
 const METER = '/scripts/lib/odin-eye-alloc-meter.mjs', LINT = '/scripts/lib/odin-eye-alloc-lint.mjs', RATCHET = '/scripts/lib/odin-eye-alloc-ratchet.mjs';
 const JOBS = Math.max(1, Math.min(2, Number(process.env.ODIN_ALLOC_MUTANT_JOBS ?? 2))), LIMIT_MS = Number(process.env.ODIN_ALLOC_MUTANT_TIMEOUT_MS ?? 90000);
 
@@ -64,8 +64,8 @@ const PLAN = [
   // B3 (PLAN T8-T10): the scene, the hero's args and layers, the ground's view.
   { name: 'scene-into-filter', file: scene, via: 'both', tests: [S.B3, S.L], edits: [['const hits=state.hits,list=out.hits;let n=0;', 'const hits=state.hits.filter(h => h),list=out.hits;let n=0;']] },
   { name: 'scene-into-stand-fresh', file: scene, via: 'both', tests: [S.B3], edits: [['function standInto(stand,m) { stand.t=m?.until ?? 0; return stand; }', 'function standInto(stand,m) { return {action:\'stand\',t:m?.until ?? 0}; }']] },
-  { name: 'hero-args-fresh', file: dash + 'odin-combat-view.mjs', via: 'both', tests: [S.B3], edits: [['drawHero?.(ctx,t,heroArgs);', 'drawHero?.(ctx,t,{...heroArgs});']] },
-  { name: 'atlas-record-per-frame', file: dash + 'odin-combat-view.mjs', via: 'both', tests: [S.B3], edits: [['let record=images.get(file);', 'let record=null;']] },
+  { name: 'hero-args-fresh', file: dash + 'archive/self-written/odin-combat-view.mjs', via: 'both', tests: [S.B3], edits: [['drawHero?.(ctx,t,heroArgs);', 'drawHero?.(ctx,t,{...heroArgs});']] },
+  { name: 'atlas-record-per-frame', file: dash + 'archive/self-written/odin-combat-view.mjs', via: 'both', tests: [S.B3], edits: [['let record=images.get(file);', 'let record=null;']] },
   { name: 'hero-layer-closure', file: eye, via: 'both', tests: [S.L], edits: [['for (let i = 0; i < HERO_NAMES.length; i++) {', 'for (let i = 0; i < HERO_NAMES.length; i++) { void safe(() => 0);']] },
   { name: 'hero-layer-pairs', file: eye, via: 'both', tests: [S.L], edits: [['const name = HERO_NAMES[i], key = HERO_KEYS[i];', 'const [name, key] = [HERO_NAMES[i], HERO_KEYS[i]];']] },
   { name: 'ground-view-fresh', file: eye, via: 'both', tests: [S.L], edits: [['return ground.draw(ctx, groundView); }', 'return ground.draw(ctx, { ...groundView }); }']] },

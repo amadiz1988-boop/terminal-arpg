@@ -19,7 +19,7 @@ import { createEffectSound, createSoundOutput, stateSoundView } from '../ops/ro-
 import { audioPrefs } from '../ops/ro-stack/dashboard/audio-prefs.mjs';
 import { OUTPUT_PATH, RECORD_PATH, SOURCE, bgmFileOf, generate, mapTracks, missingTracks, parseNameTable, readOutput, recordedBgmFiles,
   renderMapBgm, tableDigest, ADDED_RECORD_PATH, withAddedBgm } from './gen-map-bgm-table.mjs';
-import { customData, mountFx, realData, settled, sprite } from './lib/odin-fx-fixture.mjs';
+import { mountFx, realData, settled } from './lib/odin-fx-fixture.mjs';
 import { attachOdinApp } from './lib/odin-fx-app-fixture.mjs';
 import { legacyAudioMissing, loadLegacyAudio } from './lib/q4-audio-legacy.mjs';
 import { readDashboardTestFile } from './lib/dashboard-asset-version-test.mjs';
@@ -277,20 +277,6 @@ test('app wiring: the eye plays the cloaking state sound at the master and anoth
   assert.equal(cloak.length, 1); assert.equal(other.length, 1);
   assert.equal(cloak[0].volume, MASTER, 'EntityState.js:460,476: Sound.play');
   near(other[0].volume, .825 * MASTER, 'EntityState.js playPosition: 5 cells');
-});
-test("app wiring: an effect's wav keeps its distance even when it is spelled like the state file (only the eye's state outlet is flat)", { timeout: 15000 }, async t => {
-  const view = countedView({ [SELF]: [100, 100], [MOB]: [103, 104] });
-  const data = customData({ 901: [sprite({ wav: CLOAK })], 902: [sprite({ wav: 'effect/assasin_cloaking' })] });
-  const { h, app } = scene(t, { soundView: view }, { data, preheat: [] });
-  const cloak = () => started(app, report => report.key === CLOAK_URL);
-  assert.equal(h.eye.effect(901, MOB, h.now()), 1); await settled(); await settled();
-  near(cloak()[0].volume, .825 * MASTER, 'EffectManager plays its wav with playPosition');
-  h.step(300);
-  assert.equal(h.eye.effect(902, MOB, h.now()), 1); await settled(); await settled();
-  near(cloak()[1].volume, .825 * MASTER, 'as the effect table spells it');
-  h.step(300);
-  h.eye.sound(CLOAK, MOB, h.now()); await settled(); await settled();
-  assert.equal(cloak()[2].volume, MASTER, 'the state outlet');
 });
 
 // ---- default volumes ------------------------------------------------------------------------------------------------------

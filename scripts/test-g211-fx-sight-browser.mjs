@@ -9,7 +9,7 @@ import { deflateSync } from 'node:zlib';
 import { chromium } from 'playwright';
 
 const ORIGIN = 'http://odin-fx.test';
-const CLASSIC = ['odin-ground.js', 'odin-fx-data.generated.js', 'odin-fx-gl.mjs', 'odin-fx-engine.mjs', 'odin-eye-post.js', 'odin-eye-damage.js', 'odin-eye-text.js', 'odin-eye.js'];
+const CLASSIC = ['archive/self-written/odin-ground.js', 'odin-fx-data.generated.js', 'odin-fx-gl.mjs', 'archive/self-written/odin-fx-engine.mjs', 'odin-eye-post.js', 'odin-eye-damage.js', 'odin-eye-text.js', 'odin-eye.js'];
 const WAIT = { timeout: 30000 };
 const HALF_CELL = 35 / 2; // css px: the scene is 35 px per cell after its zoom
 
@@ -49,7 +49,7 @@ async function openPage(browser, throttle) {
   if (throttle > 1) await (await page.context().newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: throttle });
   await page.evaluate(async () => {
     const { createDamageFxView } = await import('/d/damage-fx-view.mjs');
-    const { createOdinCombatView } = await import('/d/odin-combat-view.mjs');
+    const { createOdinCombatView } = await import('/d/archive/self-written/odin-combat-view.mjs');
     const { createTimeline } = await import('/d/rift-viewer/rift-core.js');
     const makeCanvas = (w, h) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.ceil(w)); c.height = Math.max(1, Math.ceil(h)); return c; };
     const loadImage = () => { const c = makeCanvas(16, 16), g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 16, 16); return c; };

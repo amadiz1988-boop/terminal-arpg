@@ -299,7 +299,6 @@ function fakeView(cells) {
   view.calls = view.inFrame = 0; view.times = []; view.cells = cells; view.clock = () => null; view.closed = undefined;
   return view;
 }
-function framed(h) { const step = h.step; h.step = ms => { framing = true; try { step(ms); } finally { framing = false; } }; }
 const started = (app, match) => app.reports.filter(report => report.started && match(report));
 const scene = (t, options = {}, appOptions = {}) => {
   const h = mountFx({ numbers: false, ...options });
@@ -309,21 +308,54 @@ const scene = (t, options = {}, appOptions = {}) => {
 };
 async function attack(h, facts) { h.attack(facts); h.step(1); await settled(); h.step(1); await settled(); }
 
+// R3: the eye's own FX engine is archived (archive/self-written/odin-fx-engine.mjs): no F12 effect wav reaches the page; hit and swing still do.
 test('app wiring: no sight view yet is the shipped seam, every sound stays at the master', { timeout: 15000 }, async t => {
-  const { h, app, fx, weapon } = scene(t);
+  const { h, app, weapon } = scene(t);
   await attack(h, { ty: 10 });
-  assert.equal(started(app, fx)[0].volume, .4);
   assert.equal(started(app, weapon)[0].volume, .4);
 });
-test('app wiring: an open eye turns the view into hit, F12 wav and swing gains', { timeout: 15000 }, async t => {
+test('app wiring: an open eye turns the view into hit and swing gains', { timeout: 15000 }, async t => {
   const view = fakeView({ [SELF]: [100, 100], [MOB]: [103, 104] });
-  const { h, app, fx } = scene(t, { attackSound: true }, { soundView: view });
+  const { h, app } = scene(t, { attackSound: true }, { soundView: view });
   view.clock = h.now;
   await attack(h, { ty: 10 });
-  near(started(app, fx)[0].volume, FACTOR[5] * .4, 'F12 ef_hit2 follows the target');
   near(started(app, r => r.key === '_hit_sword.wav')[0].volume, FACTOR[5] * .4, 'the hit sound follows the target');
   near(started(app, r => r.key === 'attack_short_sword.wav')[0].volume, FACTOR[0] * .4, 'the own swing is 0 cells');
   assert.ok(view.times.length > 0 && view.times.every(Boolean), 'the view is asked at the page clock');
+});
+test('app wiring: closing the eye during the decode: the hit and the swing keep the volume of the ask', { timeout: 15000 }, async t => {
+  const view = fakeView({ [SELF]: [100, 100], [MOB]: [103, 104] });
+  const { h, app } = scene(t, { attackSound: true }, { soundView: view });
+  const begun = () => started(app, () => true);
+  h.attack({ ty: 10 }); h.step(1);
+  await null; // the one microtask every sound takes its snapshot in; the three decodes are still pending
+  assert.deepEqual([view.calls, app.urls.length, begun().length], [2, 2, 0], 'two sounds asked and snapshotted, none decoded yet');
+  h.eye.close();
+  await settled(); h.step(1); await settled();
+  assert.equal(h.eye.isOpen(), false);
+  near(started(app, r => r.key === '_hit_sword.wav')[0].volume, FACTOR[5] * .4, 'the hit keeps the 5 cells of the ask');
+  near(started(app, r => r.key === 'attack_short_sword.wav')[0].volume, FACTOR[0] * .4, 'the own swing keeps the 0 cells of the ask');
+  assert.equal(begun().length, 2);
+  assert.equal(view.calls, 2, 'nothing is read again after the close');
+});
+for (const [name, patch] of [['throws', v => { v.fail = true; }], ['has no session (CLOSED_VIEW)', v => { v.closed = CLOSED_VIEW; }], ['answers null', v => { v.closed = null; }]]) {
+  test(`app wiring: a view that ${name} leaves the page alive at the master`, { timeout: 15000 }, async t => {
+    const view = fakeView({ [SELF]: [100, 100], [MOB]: [103, 104] });
+    const { h, app, weapon } = scene(t, {}, { soundView: view });
+    patch(view);
+    await attack(h, { ty: 10 });
+    assert.equal(started(app, weapon)[0].volume, .4);
+    assert.equal(h.eye.isOpen(), true);
+    assert.equal(app.records.filter(([, metric]) => metric === 'combat_audio_position_failed').length > 0, name === 'throws', 'only a throw is a fault');
+  });
+}
+test('app wiring: without the listener or without the source the factor stays 1', { timeout: 15000 }, async t => {
+  for (const cells of [{ [MOB]: [103, 104] }, { [SELF]: [100, 100] }]) {
+    const { h, app, weapon } = scene(t, {}, { soundView: fakeView(cells) });
+    await attack(h, { ty: 10 });
+    assert.equal(started(app, weapon)[0].volume, .4);
+    assert.deepEqual(app.records.filter(([, metric]) => metric === 'combat_audio_position_failed'), [], 'an entity out of sight is not a fault');
+  }
 });
 test('app wiring: closing the eye returns the same hit to the master even if the view still answers', { timeout: 15000 }, async t => {
   const view = fakeView({ [SELF]: [100, 100], [MOB]: [103, 104] });
@@ -335,45 +367,6 @@ test('app wiring: closing the eye returns the same hit to the master even if the
   assert.equal(started(app, weapon).at(-1).volume, .4);
   assert.equal(started(app, weapon).length, 2);
   assert.equal(view.calls, calls, 'a closed eye does not ask the view');
-});
-// #595 review MINOR-3: the eye closing while the three buffers decode. Only the effect wav carries the eye's owner gate; the hit and the swing
-// never followed the eye switch (the case above), so they start at the factor of the ask, as SoundManager.js:137-146 does not read again.
-test('app wiring: closing the eye during the decode silences the effect wav; the hit and the swing keep the volume of the ask', { timeout: 15000 }, async t => {
-  const view = fakeView({ [SELF]: [100, 100], [MOB]: [103, 104] });
-  const { h, app, fx } = scene(t, { attackSound: true }, { soundView: view });
-  const begun = () => started(app, () => true);
-  h.attack({ ty: 10 }); h.step(1);
-  await null; // the one microtask every sound takes its snapshot in; the three decodes are still pending
-  assert.deepEqual([view.calls, app.urls.length, begun().length], [3, 3, 0], 'three sounds asked and snapshotted, none decoded yet');
-  h.eye.close();
-  await settled(); h.step(1); await settled();
-  assert.equal(h.eye.isOpen(), false);
-  assert.deepEqual(started(app, fx), [], 'F12 ef_hit2 belongs to the eye: closed before its decode, it does not start');
-  near(started(app, r => r.key === '_hit_sword.wav')[0].volume, FACTOR[5] * .4, 'the hit keeps the 5 cells of the ask');
-  near(started(app, r => r.key === 'attack_short_sword.wav')[0].volume, FACTOR[0] * .4, 'the own swing keeps the 0 cells of the ask');
-  assert.equal(begun().length, 2);
-  assert.equal(view.calls, 3, 'nothing is read again after the close');
-});
-for (const [name, patch] of [['throws', v => { v.fail = true; }], ['has no session (CLOSED_VIEW)', v => { v.closed = CLOSED_VIEW; }], ['answers null', v => { v.closed = null; }]]) {
-  test(`app wiring: a view that ${name} leaves the page alive at the master`, { timeout: 15000 }, async t => {
-    const view = fakeView({ [SELF]: [100, 100], [MOB]: [103, 104] });
-    const { h, app, fx, weapon } = scene(t, {}, { soundView: view });
-    patch(view);
-    await attack(h, { ty: 10 });
-    assert.equal(started(app, fx)[0].volume, .4);
-    assert.equal(started(app, weapon)[0].volume, .4);
-    assert.equal(h.eye.isOpen(), true);
-    assert.equal(app.records.filter(([, metric]) => metric === 'combat_audio_position_failed').length > 0, name === 'throws', 'only a throw is a fault');
-  });
-}
-test('app wiring: without the listener or without the source the factor stays 1', { timeout: 15000 }, async t => {
-  for (const cells of [{ [MOB]: [103, 104] }, { [SELF]: [100, 100] }]) {
-    const { h, app, fx, weapon } = scene(t, {}, { soundView: fakeView(cells) });
-    await attack(h, { ty: 10 });
-    assert.equal(started(app, fx)[0].volume, .4);
-    assert.equal(started(app, weapon)[0].volume, .4);
-    assert.deepEqual(app.records.filter(([, metric]) => metric === 'combat_audio_position_failed'), [], 'an entity out of sight is not a fault');
-  }
 });
 test('app wiring: the sound switch and the mute both silence a sound that has cells', { timeout: 15000 }, async t => {
   for (const off of ['soundEnabled', 'muted']) {
@@ -396,31 +389,7 @@ test('app wiring: only the own look is known, another player has no weapon sound
   await attack(h, { s: 11 });
   assert.deepEqual(started(app, () => true), []);
 });
-test('app wiring: a followed entity and a fixed ground cell each take one snapshot, the ground cell never asks the entity', { timeout: 15000 }, async t => {
-  const data = customData({ 901: [sprite({ wav: 'effect/ef_hit2' })] });
-  const view = fakeView({ [SELF]: [0, 0] });
-  const { h, app } = scene(t, { data, preheat: [] }, { soundView: view });
-  const wavStarts = () => started(app, r => r.key === app.fxUrl);
-  assert.equal(h.eye.effect(901, null, h.now(), false, { x: 10, y: 0 }), 1); await settled();
-  near(wavStarts()[0].volume, FACTOR[10] * .4, 'ground effect uses its own cell');
-  assert.equal(view.calls, 1, 'one snapshot, for the listener');
-  h.step(200); view.cells[MOB] = [3, 4];
-  assert.equal(h.eye.effect(901, MOB, h.now()), 1); await settled();
-  near(wavStarts()[1].volume, FACTOR[5] * .4, 'an entity effect follows the entity');
-});
 
-// Review R2 MAJOR-2: a ground cell is [x, y] from the eye (odin-eye-damage placeEffect), the listener comes from the view.
-// Self (3, 9), ground (9, 3): hypot(6, 6) = 8.49, 8 cells -> 1 - (7 x 0.99 / 24 + 0.01) = 0.70125; read as (9, 3) it would be 0 cells.
-test('app wiring: a ground cell against a listener whose x and y differ takes the distance between them as they are', { timeout: 15000 }, async t => {
-  const data = customData({ 901: [sprite({ wav: 'effect/ef_hit2' })] }), view = fakeView({ [SELF]: [3, 9], [MOB]: [9, 3] });
-  const { h, app } = scene(t, { data, preheat: [] }, { soundView: view });
-  const wavStarts = () => started(app, r => r.key === app.fxUrl);
-  assert.equal(h.eye.effect(901, null, h.now(), false, { x: 9, y: 3 }), 1); await settled();
-  near(wavStarts()[0].volume, .70125 * .4, 'ground (9, 3) heard from (3, 9)');
-  h.step(200);
-  assert.equal(h.eye.effect(901, MOB, h.now()), 1); await settled();
-  near(wavStarts()[1].volume, .70125 * .4, 'the monster standing on (9, 3)');
-});
 // Review R2 MAJOR-2: odin-eye.js not loaded (roOdinEye missing, onMount never called) is a closed eye, not a fault.
 test('app wiring: a page without the eye plays every sound at the master, asks no view and reports no fault', { timeout: 15000 }, async t => {
   const view = fakeView({ [SELF]: [100, 100], [MOB]: [103, 104] });
@@ -440,16 +409,6 @@ test('app wiring: with no account id yet, no attacker id gets the own look', { t
   }
 });
 
-test('app wiring: a ground cell with no sight session stays at the master without a fault', { timeout: 15000 }, async t => {
-  // A ground cell needs only the listener, so the listener is the one read that sees these answers (CLOSED_VIEW, null, undefined).
-  for (const answer of [CLOSED_VIEW, null, undefined]) {
-    const data = customData({ 901: [sprite({ wav: 'effect/ef_hit2' })] });
-    const { h, app } = scene(t, { data, preheat: [] }, { soundView: () => answer });
-    assert.equal(h.eye.effect(901, null, h.now(), false, { x: 10, y: 0 }), 1); await settled();
-    assert.equal(started(app, r => r.key === app.fxUrl)[0].volume, .4, String(answer));
-    assert.deepEqual(app.records.filter(([, metric]) => metric === 'combat_audio_position_failed'), [], String(answer));
-  }
-});
 
 // ---- spawn and the eye's public effect entry: what a sound gets to know, and which spawns never reach the exit -----------
 const wavData = (extra = {}) => customData({ 901: [sprite({ wav: 'effect/ef_hit2', ...extra })] });
@@ -458,43 +417,6 @@ function effectBench(t, options = {}) {
   t.after(() => h.cleanup());
   h.options.playEffect = (wav, when, valid, cell) => seen.push({ wav, when, valid, cell });
   return { h, seen };
-}
-test('spawn: a followed entity hands over a function and asks for nothing until it is called', { timeout: 15000 }, t => {
-  const { h, seen } = effectBench(t), asked = [];
-  let cell = [1, 1];
-  h.options.soundCell = entity => { asked.push(entity); return cell; };
-  assert.equal(h.eye.effect(901, MOB), 1);
-  assert.deepEqual(asked, [], 'spawn reads no cell');
-  cell = [2, 2];
-  assert.deepEqual(seen[0].cell(), [2, 2]);
-  assert.deepEqual(asked, [MOB]);
-});
-test('spawn: a ground cell goes through as it is, and an eye mounted without a seam answers null', { timeout: 15000 }, t => {
-  const { h, seen } = effectBench(t);
-  h.eye.effect(901, MOB, h.now(), false, { x: 7, y: 8 });
-  assert.deepEqual(seen[0].cell, [7, 8]);
-  h.eye.effect(901, MOB);
-  assert.equal(seen[1].cell(), null);
-});
-test('spawn: a held effect (FX-HOOK { position, until }) sounds from its cell, one without a position follows the entity', { timeout: 15000 }, t => {
-  const { h, seen } = effectBench(t);
-  h.options.soundCell = entity => entity === MOB ? [3, 4] : null;
-  assert.equal(h.eye.effect(901, MOB, h.now(), false, { position: { x: 7, y: 8 }, until: h.now() + 500 }).count, 1);
-  assert.deepEqual(seen[0].cell, [7, 8]);
-  assert.equal(h.eye.effect(901, MOB, h.now(), false, { until: h.now() + 500 }).count, 1);
-  assert.deepEqual(seen[1].cell(), [3, 4]);
-});
-// #609 replays a looping row's wav every cycle (RBL EffectManager.js:286-298 re-spam); each replay sounds from the same source as the first.
-for (const [name, last, read, wanted] of [['an entity', { persistent: true }, cell => cell(), [3, 4]], ['a ground cell', { position: { x: 7, y: 8 }, persistent: true }, cell => cell, [7, 8]]]) {
-  test(`spawn: a looping held effect on ${name} replays its sound from the same source`, { timeout: 15000 }, t => {
-    const { h, seen } = effectBench(t, { data: customData({ 906: [sprite({ wav: 'effect/ef_hit2', duration: 100 })] }) });
-    h.options.soundCell = entity => entity === MOB ? [3, 4] : null;
-    assert.equal(h.eye.effect(906, MOB, h.now(), false, last).count, 1);
-    assert.equal(seen.length, 1);
-    for (let n = 0; n < 15 && seen.length < 2; n++) h.step(16);
-    assert.ok(seen.length >= 2, `replayed: ${seen.length}`);
-    for (const row of seen) assert.deepEqual(read(row.cell), wanted);
-  });
 }
 // odin-fx-engine.mjs create is a module entry of its own: a host that gives no soundCell gets sources that answer null, never a throw.
 test('spawn: an FX engine made without a soundCell hands over sources that answer null, and a ground cell as it is', { timeout: 15000 }, async () => {
@@ -523,85 +445,4 @@ test('spawn: without WebGL there is no effect and no sound', { timeout: 15000 },
   assert.equal(h.eye.effect(901, MOB), 0);
   assert.deepEqual(seen, []);
 });
-// #609 (RBL EffectManager.js:725-742 plays the wav before the type switch at :791): a row that is not drawn, or whose window is
-// already over, still sounds. S17 only adds that such a sound follows its entity like any other.
-test('spawn: a row not drawn or already over still sounds, and its sound follows the entity', { timeout: 15000 }, t => {
-  const { h, seen } = effectBench(t, { data: customData({ 903: [sprite({ type: '2D', wav: 'effect/ef_hit2' })], 904: [sprite({ wav: 'effect/ef_hit2', delayStart: 6000 })], 905: [sprite({ wav: 'effect/ef_hit2', duration: 100 })] }) });
-  h.options.soundCell = entity => entity === MOB ? [3, 4] : null;
-  for (const [call, why, drawn = 0] of [[() => h.eye.effect(903, MOB), 'K6a: a 2D row draws on any effect, and still sounds', 1], [() => h.eye.effect(904, MOB), 'starts past the five second cap'],
-    [() => h.eye.effect(905, MOB, h.now() - 200), 'its 100 ms ended before it was asked']]) {
-    const before = seen.length;
-    assert.equal(call(), drawn, why);
-    assert.equal(seen.length, before + 1, why);
-    assert.deepEqual(seen.at(-1).cell(), [3, 4], why);
-  }
-});
-test('eye: a page turned hidden before its event arrives already refuses effects and their sounds', { timeout: 15000 }, t => {
-  const { h, seen } = effectBench(t);
-  assert.equal(h.eye.effect(901, MOB), 1);
-  assert.equal(seen[0].valid(), true);
-  h.document.visibilityState = 'hidden';
-  assert.equal(seen[0].valid(), false, 'the wav asked for while visible does not start');
-  assert.equal(h.eye.effect(901, MOB), 0);
-  assert.equal(h.eye.effect(901, null, h.now(), false, { x: 1, y: 1 }), 0, 'a ground effect is not saved by its given position');
-  h.document.visibilityState = 'visible';
-  assert.equal(seen[0].valid(), true);
-});
 
-// ---- no new per-frame work (PLAN §4.1 has no perf gate because of this) --------------------------------------------------
-// Review R2 MAJOR-1: the rAF probe. A sound is asked for inside a frame callback (the timeline's dispatch, the FX engine's replay),
-// but its one snapshot is taken after that callback has returned.
-test('rAF probe: frames with no sound ask nothing; a hit dispatched in the timeline frame asks once per sound, outside the frame', { timeout: 15000 }, async t => {
-  const view = fakeView({ [SELF]: [100, 100], [MOB]: [103, 104] });
-  const { h, app } = scene(t, { attackSound: true }, { soundView: view });
-  framed(h); view.clock = h.now;
-  for (let n = 0; n < 300; n++) h.step(16);
-  assert.equal(view.calls, 0, 'open eye, no sound, no view() call');
-  await attack(h, { ty: 10 });
-  const sounds = app.reports.filter(report => report.started).length;
-  assert.equal(sounds, 3, 'F12 ef_hit2, the hit and the swing');
-  assert.equal(view.inFrame, 0, 'no view() inside a frame callback');
-  assert.equal(view.calls, sounds, 'one snapshot per sound');
-  for (let n = 0; n < 300; n++) h.step(16);
-  await settled();
-  assert.equal(app.reports.filter(report => report.started).length, sounds);
-  assert.equal(view.calls, sounds, 'frames after the sound add nothing');
-});
-test('rAF probe: a looping held effect replays its sound from the eye frame, each replay one snapshot outside the frame', { timeout: 15000 }, async t => {
-  const view = fakeView({ [SELF]: [100, 100], [MOB]: [103, 104] });
-  const { h, app } = scene(t, { data: customData({ 906: [sprite({ wav: 'effect/ef_hit2', duration: 100 })] }), preheat: [] }, { soundView: view });
-  framed(h);
-  let asked = 0; const play = h.options.playEffect;
-  h.options.playEffect = (...args) => { asked++; return play(...args); };
-  assert.equal(h.eye.effect(906, MOB, h.now(), false, { persistent: true }).count, 1);
-  for (let n = 0; n < 40; n++) { h.step(16); await settled(); }
-  assert.ok(asked >= 4, `replayed: ${asked}`);
-  assert.equal(view.inFrame, 0, 'no view() inside the eye frame');
-  assert.equal(view.calls, asked, 'one snapshot per sound asked for');
-  near(app.fxStarts().at(-1).volume, FACTOR[5] * .4, 'the replay still follows the monster');
-});
-// ROBROWSER-MAP rule 4: a closed eye does no work. close() clears the effects and drops st.opened at once (odin-eye.js:723-734),
-// the 0.9 s shatter tail keeps frames until finishClose; sounds asked for in that time take no snapshot.
-test('closed eye: from close through the 0.9 s tail and after, no view() call, no replayed sound and no frame left', { timeout: 15000 }, async t => {
-  const view = fakeView({ [SELF]: [100, 100], [MOB]: [103, 104] });
-  const { h, app, weapon } = scene(t, { data: customData({ 906: [sprite({ wav: 'effect/ef_hit2', duration: 100 })] }), preheat: [] }, { soundView: view });
-  app.prefs.damageFloatsEnabled = false; // the log's own damage floats animate in frames of their own; they are not the eye's
-  assert.equal(h.eye.effect(906, MOB, h.now(), false, { persistent: true }).count, 1);
-  for (let n = 0; n < 12; n++) { h.step(16); await settled(); }
-  assert.ok(view.calls > 0, 'the open eye replays and asks');
-  h.eye.close();
-  const calls = view.calls, replays = app.fxStarts().length, closedAt = h.now();
-  let tail = 0;
-  while (h.frames.size > 0 && tail < 200) { // the tail's own frames, bounded
-    h.step(16); tail++;
-    if (tail % 10 === 0) await attack(h, {}); else await settled();
-  }
-  assert.equal(h.frames.size, 0, 'finishClose left no frame');
-  assert.ok(h.now() - closedAt > 900 && tail > 40, `the 0.9 s tail ran its frames: ${tail}`);
-  assert.ok(started(app, weapon).length > 0 && started(app, weapon).every(row => row.volume === .4), 'hits during the tail are at the master');
-  for (let n = 0; n < 60; n++) h.step(16);
-  await attack(h, {});
-  assert.equal(h.frames.size, 0, 'no frame after it either');
-  assert.equal(view.calls, calls, 'no view() call after close');
-  assert.equal(app.fxStarts().length, replays, 'no replayed sound after close');
-});

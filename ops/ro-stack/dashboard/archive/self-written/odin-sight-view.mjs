@@ -7,7 +7,7 @@
 // G8L-211 P1: the facing and action of every entity are its own Legacy Entity's (odin-entities.js OdinEntity, vendor/robrowser-legacy): a cue
 // calls that entity's ported handler. This module imports none of it: it is part of the page's boot graph (odin-combat-view), the port is not.
 import { liveOdinCue, monsterFrame } from './odin-combat-scene.mjs';
-import { skillCues } from './odin-skill-cues.mjs';
+import { skillCues } from '../../odin-skill-cues.mjs';
 
 const SPRITE_PX_PER_CELL = 35; // SpriteRenderer.js:96 size/175*xSize, xSize=5
 const BABY_SCALE = 0.8; // EntityView.js:270 xSize 4 of 5
@@ -34,7 +34,7 @@ let skillTablesAsked = false, skillTablesFailed = false;
 function askSkillTables() {
   if (skillTablesAsked) return;
   skillTablesAsked = true;
-  import('./odin-skill-tables.generated.js').catch(() => { skillTablesFailed = true; });
+  import('../../odin-skill-tables.generated.js').catch(() => { skillTablesFailed = true; });
 }
 // TYPE_MOB has only IDLE, WALK, ATTACK, HURT and DIE (EntityAction.js:222-229). Every other action a skill names is -1, and setAction plays -1 as IDLE (:115-117).
 const mobAction = name => name === 'ATTACK' ? 'attack' : 'stand';

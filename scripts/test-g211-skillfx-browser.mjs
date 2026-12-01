@@ -10,7 +10,7 @@ import { deflateSync } from 'node:zlib';
 import { chromium } from 'playwright';
 
 const ORIGIN = 'http://localhost:4799'; // a secure context, as the HTTPS page is (crypto.randomUUID in odin-sight-link.mjs)
-const CLASSIC = ['odin-ground.js', 'odin-skill-tables.generated.js', 'odin-fx-data.generated.js', 'odin-fx-gl.mjs', 'odin-fx-engine.mjs', 'odin-eye-post.js', 'odin-eye-damage.js', 'odin-eye-text.js', 'odin-eye.js'];
+const CLASSIC = ['archive/self-written/odin-ground.js', 'odin-skill-tables.generated.js', 'odin-fx-data.generated.js', 'odin-fx-gl.mjs', 'archive/self-written/odin-fx-engine.mjs', 'odin-eye-post.js', 'odin-eye-damage.js', 'odin-eye-text.js', 'odin-eye.js'];
 const WAIT = { timeout: 30000 };
 
 function crc32(bytes) {
@@ -47,7 +47,7 @@ async function openPage(browser) {
   await page.goto(`${ORIGIN}/`);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.evaluate(async () => {
-    const { createOdinCombatView } = await import('/d/odin-combat-view.mjs');
+    const { createOdinCombatView } = await import('/d/archive/self-written/odin-combat-view.mjs');
     const { createOdinSightLink } = await import('/d/odin-sight-link.mjs');
     const makeCanvas = (w, h) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.ceil(w)); c.height = Math.max(1, Math.ceil(h)); return c; };
     const loadImage = () => { const c = makeCanvas(8, 8); return c; };

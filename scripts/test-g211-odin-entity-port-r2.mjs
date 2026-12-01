@@ -168,7 +168,7 @@ test('(r2-frame-type) a layer\'s frame is calcAnimation\'s for that layer: a sta
 });
 
 test('(r2-swing) a look whose attack is none of the three swings arms ATTACK1, as Legacy\'s "no action loaded yet" (EntityAction.js:102,110-112)', async () => {
-  const { createOdinA0Hero } = await import('../ops/ro-stack/dashboard/odin-a0-combat.mjs');
+  const { createOdinA0Hero } = await import('../ops/ro-stack/dashboard/archive/self-written/odin-a0-combat.mjs');
   for (const attackAction of [0, 96, 7, 200]) {
     const store = createEntityStore();
     store.base({ map: 'm', ts: 1000, self: unit(SELF, 'pc', 10, 10) });
@@ -185,7 +185,7 @@ test('(r2-swing) a look whose attack is none of the three swings arms ATTACK1, a
 });
 
 test('(r2-reopen) an appearance asked for before the eye closed is not this open\'s: its answer is false', async () => {
-  const { createOdinCombatView } = await import('../ops/ro-stack/dashboard/odin-combat-view.mjs');
+  const { createOdinCombatView } = await import('../ops/ro-stack/dashboard/archive/self-written/odin-combat-view.mjs');
   let release;
   const gate = new Promise(resolve => { release = resolve; });
   const a0 = { refresh: async () => true, draw: () => false, reset() {}, destroy() {} };
@@ -362,7 +362,7 @@ for (const [tierName, tier] of ALLOC_TIERS) test(`(r2-alloc) values at ${tierNam
 // MINOR-1: Legacy takes a layer's frame only for a body it draws (EntityRender.js:796-800). An actor with nothing prepared yet (its update
 // answers false) draws nothing and leaves the entity's calcAnimation alone: the attack ends where an undrawn twin's ends.
 test('(r2-a0-unready) an A0 actor not yet prepared draws nothing and takes no frame: the attack runs as on an entity A0 never drew; a ready one takes it', async () => {
-  const { createOdinA0Hero } = await import('../ops/ro-stack/dashboard/odin-a0-combat.mjs');
+  const { createOdinA0Hero } = await import('../ops/ro-stack/dashboard/archive/self-written/odin-a0-combat.mjs');
   const run = async ready => {
     const cadence = {};
     for (const action of [0, 1, 5, 6, 10, 11, 12]) for (let dir = 0; dir < 8; dir++) cadence[action * 8 + dir] = { count: 2, intervalMs: 40 };

@@ -435,7 +435,7 @@ function appTrack(eye) {
   return wired ? vm.runInNewContext(`(${wired})`, { odinDamageView: eye }) : null; // the page's own expression, with the page's name for the eye
 }
 async function lastSeen(lane) {
-  await import('../ops/ro-stack/dashboard/odin-ground.js');
+  await import('../ops/ro-stack/dashboard/archive/self-written/odin-ground.js');
   const sighted = 'CDEF'.includes(lane);
   const p = fixture(); Object.assign(globalThis, p.globals);
   p.document.removeEventListener = () => {}; p.button.removeEventListener = () => {};

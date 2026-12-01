@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 const root=fileURLToPath(new URL('..',import.meta.url));
-const ground='odin-ground.js', eye='odin-eye.js';
+const ground='archive/self-written/odin-ground.js', eye='odin-eye.js';
 const mutants=[
   ['release all retired bitmaps in one frame',ground,'map switch releases',
     'function drainRetired(budget=LIMITS.releasesPerFrame) {','function drainRetired(budget=Infinity) {'],

@@ -10,7 +10,7 @@ const pack = SLOPE_PACK_MUTANTS.map((row) => rowOf(row, false)), web = SLOPE_WEB
 // One browser at a time by default (lesson 11/06: the stage this file runs in already runs two test files at once). A local run may ask for two.
 const BROWSERS = process.env.ODIN_GROUND_MUTANT_BROWSERS === '2' ? 2 : 1;
 const source = (file) => readFileSync(new URL(`../${file}`, import.meta.url), 'utf8').replaceAll('\r\n', '\n');
-const fileOf = (target) => target === 'odin-ground.js' ? 'ops/ro-stack/dashboard/odin-ground.js' : target;
+const fileOf = (target) => target === 'archive/self-written/odin-ground.js' ? 'ops/ro-stack/dashboard/archive/self-written/odin-ground.js' : target;
 
 test('slope mutation tables: unique ids, every anchor once in its file, each equivalent row with its reason, controls green', { timeout: 900000 }, async () => {
   const rows = [...pack, ...web];

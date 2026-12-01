@@ -21,13 +21,12 @@ import test from 'node:test';
 import { createDamageFxView } from '../ops/ro-stack/dashboard/damage-fx-view.mjs';
 import { damageFx, damageFxForCue, damageFxMotion } from '../ops/ro-stack/dashboard/damage-fx.mjs';
 import { attackActCues } from '../ops/ro-stack/dashboard/combat-timeline.mjs';
-import { item, atMs as EPOCH } from './fixtures/g285-combat-frame.mjs';
-import { page as appPage, settle as appSettle } from './fixtures/odin-combat-page.mjs';
+import { item } from './fixtures/g285-combat-frame.mjs';
 import { mountFx, settled } from './lib/odin-fx-fixture.mjs';
 import { eyeNumberNodes, frameTagOf, numberHost } from './lib/damage-gl-double.mjs';
 import { LegacyEntity, legacyDamageMissing, legacyTypeOf, loadLegacyDamage } from './lib/damage-legacy-oracle.mjs';
 
-const WHITE = [1, 1, 1], RED = [1, 0, 0], YELLOW = [.9, .9, .15], GREY = [.66, .66, .66]; // Damage.js:343,358-373,378,416-420
+const WHITE = [1, 1, 1], RED = [1, 0, 0], YELLOW = [.9, .9, .15]; // Damage.js:343,358-373,378,416-420
 const near = (actual, expected, label = '', tolerance = 1e-3) => assert.ok(Math.abs(actual - expected) <= tolerance, `${label}: ${actual} != ${expected}`);
 const hit = (patch = {}) => ({ kind: 'hit', t: 1000, entity: 2, damage: 123, eventId: 'fixture:1', segment: 0,
   facts: { s: 1, t: 2, sk: 'pc', tk: 'mob', ty: 0, skl: 0 }, ...patch });
@@ -606,58 +605,6 @@ test('Q3 damageFxMotion writes one frame into the caller\'s scratch and agrees w
   }
 });
 
-// ---- the real page composition (app.js) ---------------------------------------------------------------------------------------------
-test('Q3 app.js wires the eye to the numbers: opening prepares, a hit is one GL number and no DOM number, closing releases; closed, the LOG gets it (C14)', async () => {
-  const p = appPage();
-  // The app's own mount statement and connectCombatCues run unchanged (fixtures/odin-combat-page.mjs compose); only the monster atlas is a stub.
-  await p.compose(async url => {
-    const real = await import(url);
-    return { createOdinCombatView: options => real.createOdinCombatView({ ...options, loadMonsters: async () => ({ monsters: {} }), loadImage: async source => ({ monster: source }) }) };
-  });
-  const eye = p.eye(), gl = p.numberGl, view = p.ctx.combatCueSinks.damage;
-  assert.equal(gl.resources.Program.created, 0, 'nothing before the eye opens');
-  eye.open(false); await appSettle();
-  assert.deepEqual([gl.resources.Program.created, gl.uploads()], [1, 3], 'prepareDamage reached the view when the eye opened');
-  p.send(); await p.step(800);
-  const [number] = p.damageNumbers();
-  assert.deepEqual([number.dataset.damageText, number.dataset.damageLayer, p.damageLog.children.length], ['100', 'eye', 0]);
-  assert.equal(gl.uploads(), 4);
-  // R3 MAJOR-2: the page hands the view the eye's track, so a frame asks it (and not project) for where the entity is.
-  const asked = { track: 0, project: 0 }, { trackDamage, projectDamage } = eye;
-  eye.trackDamage = (...args) => { asked.track++; return trackDamage.apply(eye, args); };
-  eye.projectDamage = (...args) => { asked.project++; return projectDamage.apply(eye, args); };
-  await p.step(100);
-  assert.ok(p.damageNumbers().length === 1 && asked.track > 0, `frames asked track (${asked.track})`);
-  assert.equal(asked.project, 0, 'and no frame asked project');
-  eye.trackDamage = trackDamage; eye.projectDamage = projectDamage;
-  eye.close();
-  assert.deepEqual([gl.live.size, view.eyeStats().prepared], [0, false], 'releaseDamage reached the view when the eye closed');
-  await p.step(1000);
-  p.send({}, EPOCH + 1900); await p.step(1000); // the page clock is 1800 ms on: a hit 100 ms from now, drawn 800 ms after that (play delay + amo)
-  const [logged] = p.damageNumbers();
-  assert.deepEqual([logged.dataset.damageText, logged.dataset.damageLayer, gl.live.size], ['100', 'log', 0], 'closed eye: the LOG panel\'s DOM number, the scene untouched');
-});
-test('Q3 R5 app.js hands the eye each number\'s own hold: a number follows its walking entity and stays where it was last seen once it left the live list (Damage.js:346,583-650)', async () => {
-  const p = appPage();
-  await p.compose(async url => {
-    const real = await import(url);
-    return { createOdinCombatView: options => real.createOdinCombatView({ ...options, loadMonsters: async () => ({ monsters: {} }), loadImage: async source => ({ monster: source }) }) };
-  });
-  const eye = p.eye(), live = p.ctx.minimapLive, [mob] = live.monsters;
-  eye.open(false); await appSettle();
-  p.send(); await p.step(800);
-  // step(0): the frames run on the same clock, so the number's own motion is the same and only its anchor can move.
-  const left = async () => { await p.step(0); const [n] = p.damageNumbers().filter(n => n.dataset.damageLayer === 'eye'); return n ? parseFloat(n.style.left) : null; };
-  const first = await left();
-  assert.ok(Number.isFinite(first), 'drawn on its entity');
-  mob.x += 3; // the monster walks 3 cells east
-  const walked = await left();
-  assert.ok(walked > first + 1, `it followed the walk (${first} -> ${walked})`);
-  live.monsters = live.monsters.filter(m => m !== mob); // it leaves the live list
-  const after = await left();
-  assert.ok(after !== null && Math.abs(after - walked) < 1e-3, `stays where it was last seen (${walked}), not back at the spawn (${first}): ${after}`);
-  eye.destroy?.();
-});
 
 // ---- M71: the public view against the REAL Legacy Damage.add + Damage.render, frame by frame ------------------------------------------------
 // Independent constants: 35 px per cell (SpriteRenderer.js:98 size / 175 * xSize 5; the eye's cell is 35 px) and the camera's up vector,

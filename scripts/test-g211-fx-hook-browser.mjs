@@ -10,7 +10,7 @@ import { chromium } from 'playwright';
 import { classify, ENVIRONMENT_CHILDREN, HOOK_INPUTS, HOOK_MUTANTS, runControl, runMutants } from './lib/odin-fx-hook-mutants.mjs';
 import { missingInputs, scopeDecision } from './lib/mutation-scope.mjs';
 
-const SCRIPTS = ['odin-ground.js', 'odin-fx-data.generated.js', 'odin-fx-gl.mjs', 'odin-fx-engine.mjs', 'odin-eye-post.js', 'odin-eye-damage.js', 'odin-eye-text.js', 'odin-eye.js'];
+const SCRIPTS = ['archive/self-written/odin-ground.js', 'odin-fx-data.generated.js', 'odin-fx-gl.mjs', 'archive/self-written/odin-fx-engine.mjs', 'odin-eye-post.js', 'odin-eye-damage.js', 'odin-eye-text.js', 'odin-eye.js'];
 const WAIT = { timeout: 30000 };
 const CELL = 6, ZOOM = 2;
 const THROTTLE = Number(process.env.G211_FX_HOOK_CPU_THROTTLE) || 1;
@@ -369,7 +369,7 @@ void test('FX hook every engine, GL and eye mutant dies from a public entry', { 
   assert.equal(control.status, 0, `the cases must be green before a failure can count as a kill\n${control.output.slice(-3000)}`);
   // A recorder that writes nothing leaves nothing to miss (review R3 MINOR-3): it must have seen a module through the loader and a classic script through readFileSync.
   const seen = control.loaded.map(item => String(item).replaceAll('\\', '/'));
-  assert.ok(seen.some(item => item.startsWith('file:') && item.endsWith('/ops/ro-stack/dashboard/odin-fx-engine.mjs')), 'the module loader was recorded');
+  assert.ok(seen.some(item => item.startsWith('file:') && item.endsWith('/ops/ro-stack/dashboard/archive/self-written/odin-fx-engine.mjs')), 'the module loader was recorded');
   assert.ok(seen.some(item => !item.startsWith('file:') && item.endsWith('/ops/ro-stack/dashboard/app.js')), 'readFileSync was recorded');
   assert.deepEqual(missingInputs({ loaded: control.loaded, inputs: HOOK_INPUTS, root: REPO }), [], 'HOOK_INPUTS must cover every file the cases load, or the skip above can be wrong');
   // R3 MINOR-9: G211_FX_HOOK_PART=k/n runs every n-th row from k, so a table that does not fit one time limit can be run in parts (every row is in exactly one part).

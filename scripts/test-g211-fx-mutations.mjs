@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const eye = '/ops/ro-stack/dashboard/odin-eye.js';
-const engine = '/ops/ro-stack/dashboard/odin-fx-engine.mjs';
+const engine = '/ops/ro-stack/dashboard/archive/self-written/odin-fx-engine.mjs';
 const glFile = '/ops/ro-stack/dashboard/odin-fx-gl.mjs';
 const app = '/ops/ro-stack/dashboard/app.js';
 const observatory = '/ops/ro-stack/web-experience/player-web-observatory.mjs';

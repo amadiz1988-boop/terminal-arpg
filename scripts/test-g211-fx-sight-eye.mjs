@@ -9,7 +9,7 @@ import ts from 'typescript';
 import { createDamageFxView } from '../ops/ro-stack/dashboard/damage-fx-view.mjs';
 import { numberDocument } from './lib/damage-gl-double.mjs';
 import { CLOSED_VIEW, createTimeline } from '../ops/ro-stack/dashboard/rift-viewer/rift-core.js';
-import '../ops/ro-stack/dashboard/odin-ground.js';
+import '../ops/ro-stack/dashboard/archive/self-written/odin-ground.js';
 import { customData, mountFx, settled, sprite } from './lib/odin-fx-fixture.mjs';
 
 const fixtureModule = { exports: {} };

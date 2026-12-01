@@ -9,12 +9,12 @@ const byText = (a, b) => a.localeCompare(b);
 // X1 (static rule only, V8 boxing is not measured): spriteFrame calls no helper that returns a double (mix/clamp/num are gone from it), its numbers live in instance.work.
 // X2: the anchor is the engine's own { x, y, held }, the host writes into it (projectInto); a frame lookup builds nothing.
 export const B5_SCOPE = [
-  { file: 'odin-fx-engine.mjs', names: ['spriteFrame'], helperCalls: ['mix', 'clamp', 'num'] },
-  { file: 'odin-fx-engine.mjs', names: ['mixInto', 'quad', 'projectAt', 'anchorOf'] },
+  { file: 'archive/self-written/odin-fx-engine.mjs', names: ['spriteFrame'], helperCalls: ['mix', 'clamp', 'num'] },
+  { file: 'archive/self-written/odin-fx-engine.mjs', names: ['mixInto', 'quad', 'projectAt', 'anchorOf'] },
   { file: 'odin-eye-damage.js', names: ['trackFx', 'fxSpot', 'fxProjectInto'] },
 ];
 export const B5_ALLOWED = new Map([
-  ['odin-fx-engine.mjs#anchorOf#ObjectLiteral#1', 'the anchor, made the first time the frame holds that many anchors and reused after (anchorSpots only grows)'],
+  ['archive/self-written/odin-fx-engine.mjs#anchorOf#ObjectLiteral#1', 'the anchor, made the first time the frame holds that many anchors and reused after (anchorSpots only grows)'],
 ]);
 export function scopeContract(base) { // base: the URL of the dashboard directory
   const files = Object.fromEntries(B5_SCOPE.map(r => [r.file, readFileSync(new URL(r.file, base), 'utf8')]));

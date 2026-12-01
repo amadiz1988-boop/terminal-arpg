@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createLegacyWorld } from './rbl-entity-legacy.mjs';
 import { createEntityStore } from '../../ops/ro-stack/dashboard/odin-entities.js';
-import { createOdinSightView } from '../../ops/ro-stack/dashboard/odin-sight-view.mjs';
+import { createOdinSightView } from '../../ops/ro-stack/dashboard/archive/self-written/odin-sight-view.mjs';
 import { expandAttackAct } from '../../ops/ro-stack/dashboard/combat-timeline.mjs';
 
 export const SELF = 1;

@@ -26,8 +26,8 @@ import { registerB5 } from './lib/odin-eye-alloc-b5.mjs';
 import { scopeContract as scopeB6 } from './lib/odin-eye-alloc-b6.mjs';
 import { numberHost } from './lib/damage-gl-double.mjs';
 import { createDamageFxView } from '../ops/ro-stack/dashboard/damage-fx-view.mjs';
-import { createOdinCombatView } from '../ops/ro-stack/dashboard/odin-combat-view.mjs';
-import { sampleOdinScene } from '../ops/ro-stack/dashboard/odin-combat-scene.mjs';
+import { createOdinCombatView } from '../ops/ro-stack/dashboard/archive/self-written/odin-combat-view.mjs';
+import { sampleOdinScene } from '../ops/ro-stack/dashboard/archive/self-written/odin-combat-scene.mjs';
 
 const BASELINE = process.env.ODIN_ALLOC_BASELINE ? pathToFileURL(process.env.ODIN_ALLOC_BASELINE) : new URL('./fixtures/odin-eye-alloc-baseline.json', import.meta.url);
 const DASH = '../ops/ro-stack/dashboard/';
@@ -560,16 +560,16 @@ const ROOTS = [
   { file: 'odin-eye-damage.js', names: ['projectDamage', 'projectDamageInto', 'projectAt', 'projectPointInto', 'point', 'damageMask', 'syncSight', 'sightEntity', 'answerSight', 'holdOf', 'keepDamage', 'trackDamage', 'keepAt', 'liveCellOf', 'recordOf', 'actorInto', 'readCell', 'positionOf'] },
   { file: 'odin-eye-text.js', names: ['grab', 'startPass', 'near'] },
   { file: 'odin-eye-post.js', names: ['postFrame'] },
-  { file: 'odin-combat-view.mjs', names: ['draw', 'paintHero', 'syncIdentity', 'imageFor'] },
-  { file: 'odin-sight-view.mjs', names: ['draw', 'ordered', 'sortSlots', 'motionEnd', 'played', 'pose', 'drawBody', 'drawShadow', 'drawMark', 'shadowTexture', 'markTexture', 'askSkillTables', 'skillStep', 'odinSpriteScale', 'odinShadowVisible', 'presentSkillSight', 'watch', 'watchUnit', 'endUnits', 'collectDead', 'note'] },
-  { file: 'odin-combat-scene.mjs', names: ['sampleOdinScene', 'monsterFrame'] },
-  { file: 'odin-ground.js', names: ['draw', 'build', 'project', 'paintRange', 'fill'] },
-  { file: 'odin-a0-combat.mjs', names: ['draw'] }, { file: 'odin-entities.js', names: ['values', 'rowOf', 'expire', 'step', 'frameAll', 'frame', 'actionName'] }, // PR #618: + the store's frame
+  { file: 'archive/self-written/odin-combat-view.mjs', names: ['draw', 'paintHero', 'syncIdentity', 'imageFor'] },
+  { file: 'archive/self-written/odin-sight-view.mjs', names: ['draw', 'ordered', 'sortSlots', 'motionEnd', 'played', 'pose', 'drawBody', 'drawShadow', 'drawMark', 'shadowTexture', 'markTexture', 'askSkillTables', 'skillStep', 'odinSpriteScale', 'odinShadowVisible', 'presentSkillSight', 'watch', 'watchUnit', 'endUnits', 'collectDead', 'note'] },
+  { file: 'archive/self-written/odin-combat-scene.mjs', names: ['sampleOdinScene', 'monsterFrame'] },
+  { file: 'archive/self-written/odin-ground.js', names: ['draw', 'build', 'project', 'paintRange', 'fill'] },
+  { file: 'archive/self-written/odin-a0-combat.mjs', names: ['draw'] }, { file: 'odin-entities.js', names: ['values', 'rowOf', 'expire', 'step', 'frameAll', 'frame', 'actionName'] }, // PR #618: + the store's frame
   { file: 'damage-fx-view.mjs', names: ['render', 'measureDirty', 'schedule', 'tick', 'removeAt', 'noteFont', 'sizeBox', 'damageFxPanelPoseInto', 'fitDamageFxPanelInto'] }, // B2: the LOG number's frame, in place
   { file: 'damage-fx-gl.mjs', names: ['render', 'place', 'projected', 'discard', 'unwatch'] }, // Q3: the eye's numbers (the view's anchorOf is now the number's hold: projected, or the eye's trackDamage)
   { file: 'damage-fx.mjs', names: ['damageFxMotion', 'damageFxInto', 'damageFxScreenOffsetInto'] }, // B2: damageFx / damageFxScreenOffset stay as the copying forms (mount, preview, tests); a frame calls the Into forms
-  { file: 'odin-fx-engine.mjs', names: ['update', 'draw', 'anchorOf', 'projectAt', 'inView', 'attach', 'strFrame', 'command', 'retire', 'release', 'resetInstance', 'evict', 'quad', 'mixInto', 'clamp', 'num'] },
-  { file: 'odin-fx-engine.mjs', names: ['spriteFrame'], helperCalls: ['mix', 'clamp', 'num'] }, // PLAN R4: numeric helper calls stand in for double boxing; B5 X1: none is left (mixInto/quad write the instance's work array)
+  { file: 'archive/self-written/odin-fx-engine.mjs', names: ['update', 'draw', 'anchorOf', 'projectAt', 'inView', 'attach', 'strFrame', 'command', 'retire', 'release', 'resetInstance', 'evict', 'quad', 'mixInto', 'clamp', 'num'] },
+  { file: 'archive/self-written/odin-fx-engine.mjs', names: ['spriteFrame'], helperCalls: ['mix', 'clamp', 'num'] }, // PLAN R4: numeric helper calls stand in for double boxing; B5 X1: none is left (mixInto/quad write the instance's work array)
   { file: 'odin-fx-gl.mjs', names: ['begin', 'draw', 'wipe'] },
   { file: 'app.js', names: ['sampleMinimapTrack', 'combatIdentity', 'live', 'observed', 'position', 'map', 'hero', 'identity', 'layers', 'eyeLayer', 'project'] },
 ];

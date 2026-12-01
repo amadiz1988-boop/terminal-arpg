@@ -8,8 +8,8 @@ import { assertBalanced, customData, image, mountFx, settled, sprite, typedGl } 
 import { attachOdinApp } from './lib/odin-fx-app-fixture.mjs';
 import { lane } from './lib/odin-state-lane.mjs';
 import '../ops/ro-stack/dashboard/odin-skill-tables.generated.js';
-import '../ops/ro-stack/dashboard/odin-ground.js';
-import { createOdinCombatView } from '../ops/ro-stack/dashboard/odin-combat-view.mjs';
+import '../ops/ro-stack/dashboard/archive/self-written/odin-ground.js';
+import { createOdinCombatView } from '../ops/ro-stack/dashboard/archive/self-written/odin-combat-view.mjs';
 import { combatSkillPacketCues, skillCues } from '../ops/ro-stack/dashboard/odin-skill-cues.mjs';
 
 // SkillEffect.js rows used below (skill id: row):

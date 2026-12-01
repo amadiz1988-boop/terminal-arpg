@@ -14,7 +14,7 @@ const dash = new URL('../ops/ro-stack/dashboard/', import.meta.url);
 const hook = new URL('./fixtures/odin-sight-view-mutation-hook.mjs', import.meta.url).href;
 const firstKill = new URL('./fixtures/odin-sight-view-first-kill.mjs', import.meta.url).href;
 const targets = ['./test-odin-sight-view.mjs', './test-odin-sight-view-interaction.mjs', './test-odin-sight-view-legacy-rules.mjs', './test-odin-sight-view-survivors.mjs', './test-odin-sight-view-review-r2.mjs'].map(file => fileURLToPath(new URL(file, import.meta.url)));
-const VIEW = 'odin-sight-view.mjs', STORE = 'odin-entities.js', COMBAT = 'odin-combat-view.mjs', SCENE = 'odin-combat-scene.mjs', A0 = 'odin-a0-combat.mjs';
+const VIEW = 'archive/self-written/odin-sight-view.mjs', STORE = 'odin-entities.js', COMBAT = 'archive/self-written/odin-combat-view.mjs', SCENE = 'archive/self-written/odin-combat-scene.mjs', A0 = 'archive/self-written/odin-a0-combat.mjs';
 // [what changes, file, anchor, replacement]
 // Not mutated, proved equivalent: lookTo's last `entity.headDir = 0` (Entity.js:691-692 as is; only reached with head already 0).
 const NODE_MUTANTS = [
@@ -69,7 +69,7 @@ const NODE_MUTANTS = [
   ['cue: any hurt', VIEW, `cue.kind === 'hurt' && facts.tk === 'mob'`, `cue.kind === 'hurt'`],
   ['cue: no hurt', VIEW, `cue.kind === 'hurt' && facts.tk === 'mob'`, `false`],
   // lifecycle of this view
-  ["close: forgets nothing","odin-sight-view.mjs","      forget();\n",""],
+  ["close: forgets nothing","archive/self-written/odin-sight-view.mjs","      forget();\n",""],
   ['close: shadow kept', VIEW, `shadow = null; mark = null;`, `mark = null;`],
   // store
   ['walking: always', STORE, `row.walking = entity.action === entity.ACTION.WALK;`, `row.walking = true;`],
@@ -85,14 +85,14 @@ const NODE_MUTANTS = [
   ['view: motions outlive a character', COMBAT, `hero?.reset();world.reset();clearDamage();`, `hero?.reset();clearDamage();`],
   ['view: sight positions unused', COMBAT, `hero?.draw(ctx,t,position,entity)`, `hero?.draw(ctx,t,position,null)`],
   ['view: page positions unused', COMBAT, `module.createOdinA0Hero({now,...heroOptions})`, `module.createOdinA0Hero({now})`],
-  ["manifest: failure remembered","odin-combat-view.mjs","() => {manifestTask=null;}","() => {}"],
-  ["manifest: asked every open","odin-combat-view.mjs","(manifestTask??=Promise","(manifestTask=Promise"],
-  ["close: atlases kept","odin-combat-view.mjs","activeSince=Infinity;images.clear();world.close();","activeSince=Infinity;world.close();"],
-  ["close: world kept","odin-combat-view.mjs","activeSince=Infinity;images.clear();world.close();","activeSince=Infinity;images.clear();"],
+  ["manifest: failure remembered","archive/self-written/odin-combat-view.mjs","() => {manifestTask=null;}","() => {}"],
+  ["manifest: asked every open","archive/self-written/odin-combat-view.mjs","(manifestTask??=Promise","(manifestTask=Promise"],
+  ["close: atlases kept","archive/self-written/odin-combat-view.mjs","activeSince=Infinity;images.clear();world.close();","activeSince=Infinity;world.close();"],
+  ["close: world kept","archive/self-written/odin-combat-view.mjs","activeSince=Infinity;images.clear();world.close();","activeSince=Infinity;images.clear();"],
   ['atlas: any path', COMBAT, `if(!file || !MONSTER_FILE.test(file))return null;`, `if(!file)return null;`],
   ['atlas: eviction back', COMBAT, `record={image:null};images.set(file,record);\n`, `record={image:null};images.set(file,record);if(images.size>8)images.delete(images.keys().next().value);\n`],
   // shared code touched
-  ["a0: ready before its snapshot","odin-a0-combat.mjs","ready:() => snapshot!==null","ready:() => true"],
+  ["a0: ready before its snapshot","archive/self-written/odin-a0-combat.mjs","ready:() => snapshot!==null","ready:() => true"],
   ['a0: scale fixed', A0, `drawArgs.scale='scale' in position?position.scale:.5;`, `drawArgs.scale=.5;`],
   // R1: the review's survivors, by its id
   ['v06 baby: last id', VIEW, `4242,4244]`, `4242]`],
@@ -136,12 +136,12 @@ const NODE_MUTANTS = [
   ['ground: no guard', VIEW, `if (!self || !cell) {`, `if (!self) {`],
   ['ground: no self guard', VIEW, `if (!self || !cell) {`, `if (!cell) {`],
   ['ground: without it nothing at all', VIEW, `if (!self || !cell) { paintHero(odinSpriteScale(pxPerCell, null), self?.identity ?? null); return; }`, `if (!cell) return;\n      if (!self) { paintHero(odinSpriteScale(pxPerCell, null), self?.identity ?? null); return; }`],
-  ['ground: brought by the view at boot', VIEW, `const SPRITE_PX_PER_CELL = 35;`, `import './odin-ground.js';\nconst SPRITE_PX_PER_CELL = 35;`],
+  ['ground: brought by the view at boot', VIEW, `const SPRITE_PX_PER_CELL = 35;`, `import './archive/self-written/odin-ground.js';\nconst SPRITE_PX_PER_CELL = 35;`],
   ['ground: only the body moves, the shadow keeps the old y', VIEW, `drawShadow(ctx, screenX(entity), screenY(entity),`, `drawShadow(ctx, screenX(entity), feet - (entity.y - self.y) * pxPerCell,`],
   ['ground: only the shadow moves, the body keeps the old y', VIEW, `drawBody(ctx, entity, screenX(entity), screenY(entity),`, `drawBody(ctx, entity, screenX(entity), feet - (entity.y - self.y) * pxPerCell,`],
   ['ground: the mark keeps the old y', VIEW, `else drawMark(ctx, screenX(entity), screenY(entity), scale);`, `else drawMark(ctx, screenX(entity), feet - (entity.y - self.y) * pxPerCell, scale);`],
   ['ground: the sprite squashed with it', VIEW, `y - oy * scale, w * scale, h * scale);`, `y - oy * scale, w * scale, h * scale * 0.766044443);`],
-  ['ground: the module\'s own tilt changed', 'odin-ground.js', `const Y_SCALE = 0.766044443`, `const Y_SCALE = 1`],
+  ['ground: the module\'s own tilt changed', 'archive/self-written/odin-ground.js', `const Y_SCALE = 0.766044443`, `const Y_SCALE = 1`],
   // MAJOR 2: the skill's action
   ['skill: every name is attack', VIEW, `name === 'ATTACK' ? 'attack' : 'stand'`, `'attack'`],
   ['skill: every name is stand', VIEW, `name === 'ATTACK' ? 'attack' : 'stand'`, `'stand'`],
@@ -304,10 +304,10 @@ const BROWSER_MUTANTS = [
   ['eye: feet lost', '/odin-eye.js', `{ pxPerCell: 35 / ZM, feet: FEET }`, `{ pxPerCell: 35 / ZM, feet: 0 }`, 'scale'],
   ['core: no time in the view', '/rift-viewer/rift-core.js', `selfId: store.selfId, at, entities`, `selfId: store.selfId, entities`, 'plan7 monster'],
   ['link: reused view outlives its session', '/odin-sight-link.mjs', `  function destroySession() {\n    seen = null;\n`, `  function destroySession() {\n`, 'plan8: the frame'],
-  ['table: fetched at boot', '/odin-sight-view.mjs', `const SPRITE_PX_PER_CELL = 35;`, `import './odin-skill-tables.generated.js';\nconst SPRITE_PX_PER_CELL = 35;`, 'rule 4: the skill table'],
-  ['ground: on the page, Y_SCALE gone', '/odin-sight-view.mjs', `screenY = entity => feet + (entity.y - self.y) * cell.y`, `screenY = entity => feet - (entity.y - self.y) * cell.x`, 'ground: on the page'],
-  ['table: never fetched', '/odin-sight-view.mjs', `function askSkillTables() {\n`, `function askSkillTables() { return;\n`, 'rule 4: the skill table'],
-  ['view: atlas drawn before it is ready', '/odin-combat-view.mjs', `const image=new Image();image.src=url;return image.decode().then(() => image);`, `const image=new Image();image.src=url;return image;`, 'async atlas later'],
+  ['table: fetched at boot', '/archive/self-written/odin-sight-view.mjs', `const SPRITE_PX_PER_CELL = 35;`, `import './odin-skill-tables.generated.js';\nconst SPRITE_PX_PER_CELL = 35;`, 'rule 4: the skill table'],
+  ['ground: on the page, Y_SCALE gone', '/archive/self-written/odin-sight-view.mjs', `screenY = entity => feet + (entity.y - self.y) * cell.y`, `screenY = entity => feet - (entity.y - self.y) * cell.x`, 'ground: on the page'],
+  ['table: never fetched', '/archive/self-written/odin-sight-view.mjs', `function askSkillTables() {\n`, `function askSkillTables() { return;\n`, 'rule 4: the skill table'],
+  ['view: atlas drawn before it is ready', '/archive/self-written/odin-combat-view.mjs', `const image=new Image();image.src=url;return image.decode().then(() => image);`, `const image=new Image();image.src=url;return image;`, 'async atlas later'],
   ...REVIEW_BROWSER_MUTANTS,
 ];
 

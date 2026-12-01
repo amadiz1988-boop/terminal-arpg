@@ -1,6 +1,6 @@
 import { emptyOdinScene, reduceOdinScene, createOdinSceneOut, sampleOdinSceneInto, monsterFrame, ODIN_STAGE } from './odin-combat-scene.mjs';
 import { createOdinSightView, odinSpriteScale } from './odin-sight-view.mjs';
-import { combatSkillHitCues, combatSkillPacketCues } from './odin-skill-cues.mjs';
+import { combatSkillHitCues, combatSkillPacketCues } from '../../odin-skill-cues.mjs';
 
 const MONSTERS='/ro/client/monster-actions/',MONSTER_FILE=/^[a-z0-9_-]+\.png$/i;
 const fetchMonsters=async () => {const response=await fetch(`${MONSTERS}manifest.json`);if(!response.ok)throw new Error('Monster atlas unavailable');return response.json();};

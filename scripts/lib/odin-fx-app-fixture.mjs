@@ -61,7 +61,8 @@ export function attachOdinApp(h, { soundVolume = 80, master = .5, soundView, loo
     CustomEvent: class { constructor(type, init) { this.type = type; this.detail = init.detail; } },
     roOdinFxData: realData, __bootstrap: bootstrap, __live: live, __context: context, __prefs: prefs, __look: look, __lookAsset: lookAsset,
     __read: async url => { urls.push(url); return { arrayBuffer: async () => new ArrayBuffer(4) }; } });
-  const mountLines = [/^\s*onMount: .*$/m, /^\s*fx: \{ diagnose.*$/m, /^\s*playEffect: .*$/m, /^\s*soundCell: .*$/m, /^\s*diagnose: \(metric, count, context\) => .*$/m].map(pattern => line(app, pattern)).join('\n');
+  // R3: the eye's own FX engine (and its mount line fx: { diagnose }) is archived (archive/self-written/odin-fx-engine.mjs).
+  const mountLines = [/^\s*onMount: .*$/m, /^\s*playEffect: .*$/m, /^\s*soundCell: .*$/m, /^\s*diagnose: \(metric, count, context\) => .*$/m].map(pattern => line(app, pattern)).join('\n');
   const exported = vm.runInContext(`
     const window = globalThis, officialCombatSoundRoot = '/ro/client/sfx/official';
     window.roAssetResolver = { lookAsset: __lookAsset };
@@ -87,7 +88,7 @@ export function attachOdinApp(h, { soundVolume = 80, master = .5, soundView, loo
   if (mounted) exported.mountOptions.onMount(view);
   h.options.playEffect = exported.mountOptions.playEffect; // eye reads options.playEffect lazily
   h.options.soundCell = exported.mountOptions.soundCell; // and options.soundCell
-  h.sink.diagnose = exported.mountOptions.fx.diagnose; // the engine's diagnostics reach the app's real mount option
+  h.sink.diagnose = exported.mountOptions.fx?.diagnose; // the engine's diagnostics reach the app's real mount option
   h.sink.timeline = exported.mountOptions.diagnose; // and the timeline's its createCombatLog option
   exported.connect(h.timeline, combatAudio, combatProfile, damageFx, soundView);
   const fxUrl = realData.assets['data/wav/effect/ef_hit2.wav'];

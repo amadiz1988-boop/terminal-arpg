@@ -1,7 +1,7 @@
 // G8L-211 S11-B R3: the second review's own 73 mutants of #607 (ids as in its REVIEW.md §6), and its page mutants p1-p6. A set the author did not choose (M36): they stay in the gate from here on.
 // Not rows: r08 (the count's "more than" half is gone: an identity is unique, so an arrival always shows as an unknown one) and r31 (the walk's `?? null` is gone with motion.walk).
 // Plus one row for each decision R3 changed, as r* rows are for the code they were written against.
-const V = 'odin-sight-view.mjs', C = 'odin-combat-view.mjs', S = 'odin-combat-scene.mjs', E = 'odin-entities.js';
+const V = 'archive/self-written/odin-sight-view.mjs', C = 'archive/self-written/odin-combat-view.mjs', S = 'archive/self-written/odin-combat-scene.mjs', E = 'odin-entities.js';
 export const REVIEW_NODE_MUTANTS = [
   ['r01 table: asked each frame', V, `  if (skillTablesAsked) return;\n`, ``],
   ['r02 table: flag never set', V, `  skillTablesAsked = true;\n`, ``],
@@ -92,20 +92,20 @@ export const REVIEW_NODE_MUTANTS = [
   ['q13 reset also clears the ask', V, `    reset: forget,`, `    reset() { forget(); skillTablesAsked = false; },`],
 ];
 export const REVIEW_BROWSER_MUTANTS = [
-  ['p1 stand clock not on view.at', '/odin-sight-view.mjs', `t - (at - entity.standAt)`, `entity.standAt`, 'clock:'],
-  ['p2 death clock not on view.at', '/odin-sight-view.mjs', `{action:'die', t:entity.deathAt === undefined ? -Infinity : t - (at - entity.deathAt)}`, `{action:'die', t:entity.deathAt === undefined ? -Infinity : entity.deathAt}`, 'clock:'],
-  ['p3 view.at replaced by t', '/odin-sight-view.mjs', `scale, t, view.at);`, `scale, t, t);`, 'clock:'],
-  ['p4 shadow never filled', '/odin-sight-view.mjs', `Math.PI * 2); g.fill(); }\n    return shadow;`, `Math.PI * 2); }\n    return shadow;`, 'texture:'],
-  ['p5 mark never filled', '/odin-sight-view.mjs', `g.fill(); g.stroke(); }`, `g.stroke(); }`, 'texture:'],
-  ['p6 ground script gone from the page', '/odin-sight-view.mjs', `const cell = globalThis.roOdinGround?.project(1, 1, pxPerCell);`, `const cell = undefined;`, 'scale'],
-  ['pixels: half a shadow', '/odin-sight-view.mjs', `SHADOW.ry, 0, 0, Math.PI * 2)`, `SHADOW.ry, 0, 0, Math.PI)`, 'texture:'],
-  ['pixels: no shadow colour', '/odin-sight-view.mjs', `g.fillStyle = SHADOW.fill;`, ``, 'texture:'],
-  ['pixels: mark never stroked', '/odin-sight-view.mjs', `g.fill(); g.stroke(); }`, `g.fill(); }`, 'texture:'],
-  ['pixels: mark line width', '/odin-sight-view.mjs', `g.lineWidth = MARK.width;`, ``, 'texture:'],
+  ['p1 stand clock not on view.at', '/archive/self-written/odin-sight-view.mjs', `t - (at - entity.standAt)`, `entity.standAt`, 'clock:'],
+  ['p2 death clock not on view.at', '/archive/self-written/odin-sight-view.mjs', `{action:'die', t:entity.deathAt === undefined ? -Infinity : t - (at - entity.deathAt)}`, `{action:'die', t:entity.deathAt === undefined ? -Infinity : entity.deathAt}`, 'clock:'],
+  ['p3 view.at replaced by t', '/archive/self-written/odin-sight-view.mjs', `scale, t, view.at);`, `scale, t, t);`, 'clock:'],
+  ['p4 shadow never filled', '/archive/self-written/odin-sight-view.mjs', `Math.PI * 2); g.fill(); }\n    return shadow;`, `Math.PI * 2); }\n    return shadow;`, 'texture:'],
+  ['p5 mark never filled', '/archive/self-written/odin-sight-view.mjs', `g.fill(); g.stroke(); }`, `g.stroke(); }`, 'texture:'],
+  ['p6 ground script gone from the page', '/archive/self-written/odin-sight-view.mjs', `const cell = globalThis.roOdinGround?.project(1, 1, pxPerCell);`, `const cell = undefined;`, 'scale'],
+  ['pixels: half a shadow', '/archive/self-written/odin-sight-view.mjs', `SHADOW.ry, 0, 0, Math.PI * 2)`, `SHADOW.ry, 0, 0, Math.PI)`, 'texture:'],
+  ['pixels: no shadow colour', '/archive/self-written/odin-sight-view.mjs', `g.fillStyle = SHADOW.fill;`, ``, 'texture:'],
+  ['pixels: mark never stroked', '/archive/self-written/odin-sight-view.mjs', `g.fill(); g.stroke(); }`, `g.fill(); }`, 'texture:'],
+  ['pixels: mark line width', '/archive/self-written/odin-sight-view.mjs', `g.lineWidth = MARK.width;`, ``, 'texture:'],
   ['eye: a new stage each frame', '/odin-eye.js', `scene?.draw(ctx, t, hero, SCENE_STAGE); return; }`, `scene?.draw(ctx, t, hero, {...SCENE_STAGE}); return; }`, 'stage:'],
-  ['table: asked each frame on the page', '/odin-sight-view.mjs', `  if (skillTablesAsked) return;\n`, ``, 'table: a 404'],
-  ['table: never asked again on the page', '/odin-sight-view.mjs', `if (skillTablesFailed) { skillTablesAsked = false; skillTablesFailed = false; }`, ``, 'table: a 404'],
-  ['q02 walk ends action: compared with local t (page)', '/odin-sight-view.mjs', `entity.identity.walkFrom >= motion.from`, `entity.identity.walkFrom >= motion.t`, 'interaction: Poring walks one cell'],
+  ['table: asked each frame on the page', '/archive/self-written/odin-sight-view.mjs', `  if (skillTablesAsked) return;\n`, ``, 'table: a 404'],
+  ['table: never asked again on the page', '/archive/self-written/odin-sight-view.mjs', `if (skillTablesFailed) { skillTablesAsked = false; skillTablesFailed = false; }`, ``, 'table: a 404'],
+  ['q02 walk ends action: compared with local t (page)', '/archive/self-written/odin-sight-view.mjs', `entity.identity.walkFrom >= motion.from`, `entity.identity.walkFrom >= motion.t`, 'interaction: Poring walks one cell'],
 ];
 // [id, file, anchor, replacement, the proof]. Same behaviour on every public entry (fuzz log of this head, REPORT R3, with identity.walk, prototype keys, table load failure and the ground module among its inputs).
 export const REVIEW_EQUIVALENT = [

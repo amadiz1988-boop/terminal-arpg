@@ -146,20 +146,20 @@ void test('the route answers a br client with obj/<sha>.bin.br (the same bytes) 
 });
 
 // covers() runs in the browser (the stage imports the vendored Legacy, which touches the DOM at import).
-void test('browser: covers() takes every look the scope holds: body styles, offhand weapons, any hat; not a job, sex or hair it lacks', { timeout: 90000 }, async () => {
+void test('browser: covers() takes every look on a covered map, also a job, sex, hair or body style the tree lacks (R3: plan B always, Legacy skips a missing piece)', { timeout: 90000 }, async () => {
   const scope = { maps: ['moc_pryd03'], jobs: [0, 12, 4059, 4218], sexes: [0, 1], hairs: [0, 16], hairsByJob: { 4218: [1, 2] }, bodyStyles: [4059] };
   // [look tuple [job,hair,weapon,shield,bottom,top,mid,hairColor,clothColor,robe,sex,body], covered]
   const rows = [
     [[4059, 16, 16, 0, 0, 872, 0, 8, 0, 0, 1, 0], true], // 150040
     [[4059, 16, 16, 0, 0, 872, 0, 8, 0, 0, 1, 1], true], // a body style the tree holds
-    [[0, 16, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1], false], // a body style it does not
+    [[0, 16, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1], true], // a body style it does not (R3: Legacy skips the missing body)
     [[12, 0, 1201, 1201, 0, 0, 0, 0, 0, 0, 1, 0], true], // an Assassin's two daggers (Legacy resolveEntityWeapons)
     [[0, 0, 0, 0, 2308, 2309, 2308, 0, 0, 0, 0, 0], true], // the hats #673 kept for A0
     [[4218, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], true], // a Doram hair from hairsByJob
-    [[4218, 16, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], false], // a human hair a Doram does not have
-    [[4008, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0], false], // a job not in scope
-    [[0, 30, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0], false], // a hair not in scope
-    [[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0], false], // a sex not in scope
+    [[4218, 16, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], true], // a human hair a Doram does not have (R3: skipped)
+    [[4008, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0], true], // a job not in scope (R3: skipped)
+    [[0, 30, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0], true], // a hair not in scope (R3: skipped)
+    [[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0], true], // a sex not in scope (R3: skipped)
   ];
   const PAGE = `<!doctype html><meta charset="utf-8"><script type="module">
 const out = window.__out = { done: false };

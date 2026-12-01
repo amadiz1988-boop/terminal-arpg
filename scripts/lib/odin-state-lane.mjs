@@ -1,6 +1,6 @@
 // G8L-211 S16-B test lane: the sight lane as odin-sight-link builds it (createTimeline({ states }), tick = due, view, present) and a fake eye
 // that records what the states hand it. Shared by test-g211-odin-state-draw.mjs and test-g211-odin-state-draw-life.mjs.
-import '../../ops/ro-stack/dashboard/odin-ground.js';
+import '../../ops/ro-stack/dashboard/archive/self-written/odin-ground.js';
 import { createTimeline } from '../../ops/ro-stack/dashboard/rift-viewer/rift-core.js';
 import { createSightStates } from '../../ops/ro-stack/dashboard/odin-sight-states.mjs';
 

@@ -1,5 +1,5 @@
-import { normalizeAppearanceLook } from './appearance-paperdoll.mjs';
-import { createRawAppearanceActor } from './appearance-raw-loader.mjs';
+import { normalizeAppearanceLook } from '../../appearance-paperdoll.mjs';
+import { createRawAppearanceActor } from '../../appearance-raw-loader.mjs';
 import { prepareOdinA0Appearance } from './odin-a0-appearance.mjs';
 
 const RETRY_MIN_MS=1000,RETRY_MAX_MS=60000;

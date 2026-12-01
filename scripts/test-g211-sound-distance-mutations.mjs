@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { watchMemory } from './lib/odin-fx-hook-mutants.mjs';
 
 const D = 'ops/ro-stack/dashboard/';
-const AUDIO = D + 'combat-audio.mjs', ENGINE = D + 'odin-fx-engine.mjs', EYE = D + 'odin-eye.js', DAMAGE = D + 'odin-eye-damage.js', APP = D + 'app.js';
+const AUDIO = D + 'combat-audio.mjs', ENGINE = D + 'archive/self-written/odin-fx-engine.mjs', EYE = D + 'odin-eye.js', DAMAGE = D + 'odin-eye-damage.js', APP = D + 'app.js';
 const NODE = './test-g211-sound-distance.mjs', FX = './test-g211-fx-eye.mjs', BROWSER = './test-g211-sound-distance-browser.mjs';
 
 const cases = [

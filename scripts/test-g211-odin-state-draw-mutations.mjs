@@ -20,7 +20,7 @@ const REPO = fileURLToPath(new URL('../', import.meta.url));
 const DRAW = 'scripts/test-g211-odin-state-draw.mjs', LIFE = 'scripts/test-g211-odin-state-draw-life.mjs', PERF = 'scripts/test-g211-odin-state-draw-perf.mjs', PAGE = 'scripts/test-g211-odin-state-draw-browser.mjs';
 const SUITES = [DRAW, LIFE, PERF, PAGE];
 const dash = name => new URL(`../ops/ro-stack/dashboard/${name}`, import.meta.url);
-const S = 'odin-sight-states.mjs', V = 'odin-sight-view.mjs', CORE = 'rift-viewer/rift-core.js', LINK = 'odin-sight-link.mjs', APP = 'app.js', EYE = 'odin-eye.js', FX = 'odin-fx-engine.mjs';
+const S = 'odin-sight-states.mjs', V = 'archive/self-written/odin-sight-view.mjs', CORE = 'rift-viewer/rift-core.js', LINK = 'odin-sight-link.mjs', APP = 'app.js', EYE = 'odin-eye.js', FX = 'archive/self-written/odin-fx-engine.mjs';
 // The suites that load each file: a suite that never loads it can neither kill nor clear a mutant.
 const RUN_BY = { [S]: [DRAW, LIFE, PERF, PAGE], [V]: [DRAW, PERF, PAGE], [CORE]: [DRAW, LIFE, PERF, PAGE], [LINK]: [PAGE], [APP]: [PAGE], [EYE]: [DRAW, LIFE, PAGE], [FX]: [DRAW, LIFE, PAGE] };
 // A row with a named killer runs only that suite and only its matching cases: R2 (review f748ac7be MAJOR-R1-1) wants the Legacy differential

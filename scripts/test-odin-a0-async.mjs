@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createOdinCombatView } from '../ops/ro-stack/dashboard/odin-combat-view.mjs';
+import { createOdinCombatView } from '../ops/ro-stack/dashboard/archive/self-written/odin-combat-view.mjs';
 import { createOdinSightLink } from '../ops/ro-stack/dashboard/odin-sight-link.mjs';
 import { createCombatTimeline } from '../ops/ro-stack/dashboard/combat-timeline.mjs';
 import { createCombatActProfile } from '../ops/ro-stack/dashboard/combat-act-profile.mjs';
 import { appearanceCase, composeA0, rawLoaderCase, deferred, heroSight, runAppStatePush, sightUnit, until } from './fixtures/odin-a0-case.mjs';
-import * as odinA0 from '../ops/ro-stack/dashboard/odin-a0-combat.mjs';
+import * as odinA0 from '../ops/ro-stack/dashboard/archive/self-written/odin-a0-combat.mjs';
 import { createHash } from 'node:crypto';
 import { registerHooks } from 'node:module';
 import { createLookAssets } from '../ops/ro-stack/dashboard/ro-look-assets.mjs';
@@ -167,7 +167,7 @@ test('M58 A0 import failure is this open\'s null: showcase, monster and numbers 
 // A real module graph failure, for the view module as the app imports it: any static edge to A0 would reject the view.
 const graph={requested:0};
 registerHooks({resolve(specifier,context,next){
-  if(specifier.endsWith('odin-a0-combat.mjs') && context.parentURL?.includes('a0-graph')){
+  if(specifier.endsWith('archive/self-written/odin-a0-combat.mjs') && context.parentURL?.includes('a0-graph')){
     graph.requested++;
     throw Error('controlled A0 module graph failure');
   }
@@ -251,7 +251,7 @@ for(const kind of ['http','sha','budget'])test(`M58 A0 store ${kind} failure kee
 });
 
 // G8L-211 survivors of #583 (REVIEW.md:94-100, :375-383): store, view lifecycle and import buffer.
-import { odinRawParts, prepareOdinA0Appearance } from '../ops/ro-stack/dashboard/odin-a0-appearance.mjs';
+import { odinRawParts, prepareOdinA0Appearance } from '../ops/ro-stack/dashboard/archive/self-written/odin-a0-appearance.mjs';
 const ready104=label => ({label,dispose(){},cadence:Array.from({length:104},() => ({count:6,intervalMs:100})),profile:{motions:{attack:{action:44},skill:{action:100}}},loader:{}});
 const stubActor=() => ({prepare:async () => {},draw:() => true,destroy(){}});
 function viewCase(options={}){

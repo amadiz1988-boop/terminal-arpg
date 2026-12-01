@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { page, settle, SELF, MOB } from './fixtures/odin-combat-page.mjs';
-import { createOdinA0Hero } from '../ops/ro-stack/dashboard/odin-a0-combat.mjs';
-import { createOdinCombatView } from '../ops/ro-stack/dashboard/odin-combat-view.mjs';
+import { createOdinA0Hero } from '../ops/ro-stack/dashboard/archive/self-written/odin-a0-combat.mjs';
+import { createOdinCombatView } from '../ops/ro-stack/dashboard/archive/self-written/odin-combat-view.mjs';
 import { createCombatTimeline } from '../ops/ro-stack/dashboard/combat-timeline.mjs';
 import { createCombatActProfile } from '../ops/ro-stack/dashboard/combat-act-profile.mjs';
 import { atMs, item } from './fixtures/g285-combat-frame.mjs';

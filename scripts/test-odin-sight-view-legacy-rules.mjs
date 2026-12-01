@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {ATLAS, MOB, SELF, STAGE, createWorld, mob, pc} from './fixtures/odin-sight-view-case.mjs';
-import {monsterFrame} from '../ops/ro-stack/dashboard/odin-combat-scene.mjs';
+import {monsterFrame} from '../ops/ro-stack/dashboard/archive/self-written/odin-combat-scene.mjs';
 import {createLegacyWorld} from './lib/rbl-entity-legacy.mjs';
 
 // G8L-211 P1 (D31 a, c): every sight entity is roBrowserLegacy's own Entity, so a walk and its frames are expected to be what Legacy 00018f7

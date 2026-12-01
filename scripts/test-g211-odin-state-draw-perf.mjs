@@ -5,10 +5,10 @@
 // Public entries only: rift-core createTimeline, createSightStates, createOdinSightView, the mounted eye with a fake rAF.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import '../ops/ro-stack/dashboard/odin-ground.js';
+import '../ops/ro-stack/dashboard/archive/self-written/odin-ground.js';
 import { createTimeline } from '../ops/ro-stack/dashboard/rift-viewer/rift-core.js';
 import { createSightStates } from '../ops/ro-stack/dashboard/odin-sight-states.mjs';
-import { createOdinSightView } from '../ops/ro-stack/dashboard/odin-sight-view.mjs';
+import { createOdinSightView } from '../ops/ro-stack/dashboard/archive/self-written/odin-sight-view.mjs';
 import { createAllocMeter } from './lib/odin-eye-alloc-meter.mjs';
 import { mountFx } from './lib/odin-fx-fixture.mjs';
 

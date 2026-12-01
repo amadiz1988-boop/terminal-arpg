@@ -14,7 +14,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { assertBalanced, image, mountFx, realData, settled, strFixture } from './lib/odin-fx-fixture.mjs';
+import { image, mountFx, realData, settled, strFixture } from './lib/odin-fx-fixture.mjs';
 import { attachOdinApp } from './lib/odin-fx-app-fixture.mjs';
 import { lane } from './lib/odin-state-lane.mjs';
 import { buildPack, collectRequests, sha256 } from './lib/odin-fx-pack.mjs';
@@ -407,21 +407,6 @@ void test('G3 loader: an export the pinned module does not have, and module synt
       'Error: Unsupported RBL module syntax: DB/Effects/Numbers.js');
 });
 
-// ---------- the open eye plays them (eye.effect / the sight lane -> eye.sound -> the app's sound outlet) ----------
-for (const row of G3) behavior(`G3 play: ${row.cls} ${row.id} loads its Legacy files and nothing else (EffectTable.js:${row.line})`, async mount => {
-  const { h, loaded, app } = host(mount);
-  const placed = h.eye.effect(row.id, 20);
-  await frames(h);
-  assert.ok(placed > 0, 'instances were placed');
-  const strs = row.loads.filter(path => path.endsWith('.str')), textures = row.loads.filter(path => path.endsWith('.tga'));
-  const inStr = strs.flatMap(path => { const all = strTextures(path); return [all[0], all.at(-1)]; });
-  assert.deepEqual(unique(loaded.jsons), strs.map(urlOf));
-  assert.deepEqual(unique(loaded.images).sort(), unique([...textures, ...inStr].map(urlOf)).sort());
-  assert.deepEqual(app.urls, row.loads.filter(path => path.endsWith('.wav')).map(urlOf));
-  for (const url of [...loaded.jsons, ...loaded.images, ...app.urls]) assert.ok(record.files.some(file => `/ro/client/fx/${file.path}` === url), `${url} is a file of the record`);
-  assert.deepEqual(h.diagnoses, []);
-  assert.ok(h.stats().active > 0, 'and they are alive on the frame after their files came');
-});
 
 behavior('G3 play: the eight state sounds of a monster in sight are fetched from the FX tree, each once, in Legacy order (EntityState.js:211-351)', async mount => {
   const { h, loaded, app } = host(mount);
@@ -431,35 +416,7 @@ behavior('G3 play: the eight state sounds of a monster in sight are fetched from
   assert.deepEqual([loaded.images, loaded.jsons, h.diagnoses], [[], [], []]);
 });
 
-// ---------- a file that is not there (tree not placed yet, or an older data file) ----------
-for (const row of G3) behavior(`G3 fallback: ${row.cls} ${row.id} with every file failing to load draws nothing, says which file, and the eye runs on`, async mount => {
-  const failed = () => Promise.reject(new Error('404'));
-  const h = mount({ preheat: [], loadImage: failed, loadJson: failed });
-  cylinderGl(h);
-  const sounds = attachOdinApp(h);
-  assert.doesNotThrow(() => h.eye.effect(row.id, 20));
-  await frames(h, 4);
-  assert.equal(h.gpu.draws.length, 0);
-  const said = h.diagnoses.filter(([kind]) => kind === 'asset-load').map(([, url]) => url).sort();
-  assert.deepEqual(said, row.loads.filter(path => !path.endsWith('.wav')).map(urlOf).sort(), 'one diagnostic per file that failed');
-  assert.deepEqual(sounds.urls, row.loads.filter(path => path.endsWith('.wav')).map(urlOf), 'the sound is its own request (EffectManager.js:725-741)');
-  assert.equal(h.eye.isOpen(), true);
-  assert.equal(h.eye.effect(0, 20) >= 0, true, 'the next effect is still taken');
-});
 
-behavior('G3 fallback: a data file without the new textures and STR places nothing and fetches nothing, with one diagnostic per file', async mount => {
-  const fresh = new Set(G3.flatMap(row => row.loads));
-  const assets = Object.fromEntries(Object.entries(realData.assets).filter(([path]) => !fresh.has(path)));
-  const { h, loaded, app } = host(mount, { data: { ...realData, assets } });
-  for (const row of G3) assert.equal(h.eye.effect(row.id, 20), 0, `${row.id} places nothing`);
-  await frames(h);
-  assert.deepEqual([loaded.images, loaded.jsons], [[], []], 'nothing is fetched under a guessed name');
-  assert.deepEqual(app.urls, unique(G3.flatMap(row => row.loads).filter(path => path.endsWith('.wav'))).map(urlOf), 'the wav of a row is its own request (EffectManager.js:725-741)');
-  const missing = h.diagnoses.filter(([kind]) => kind === 'missing-asset').map(([, path]) => path);
-  assert.deepEqual(missing.sort(), unique(G3.flatMap(row => row.loads).filter(path => path.endsWith('.tga'))).sort());
-  assert.deepEqual(h.diagnoses.filter(([kind]) => kind === 'missing-str').map(([, id]) => id).sort((a, b) => a - b), [68, 158, 371, 372]);
-  assert.equal(h.stats().active, 0);
-});
 
 behavior('G3 fallback: a state sound whose fetch fails is dropped and the next one is still asked for', async mount => {
   const h = mount({ preheat: [] }), app = attachOdinApp(h);
@@ -476,54 +433,9 @@ behavior('G3 fallback: a state sound whose fetch fails is dropped and the next o
 
 // ---------- Odin invariant (ROBROWSER-MAP rule 4): a closed eye loads, keeps and schedules nothing ----------
 // (stonecurse_sound/0 is the 00018f7 skill effect that plays the state sound _stonecurse.wav, EffectTable.js:1349.)
-const newFiles = record.files.filter(file => file.refs.every(ref => ref.startsWith('sound:') || ref === 'stonecurse_sound/0' || G3.some(row => ref.startsWith(`${row.id}/`)) || /:STR$/.test(ref)
-  && G3.some(row => row.loads.includes(ref.slice(0, -4))))).map(file => `/ro/client/fx/${file.path}`);
 
-behavior('G3 closed: an eye that was never opened takes no effect, plays no state sound, fetches no file and schedules no frame', async mount => {
-  const { h, loaded, app } = host(mount, { open: false, preheat: 'product' });
-  for (const row of G3) assert.equal(h.eye.effect(row.id, 20), 0, `${row.id} is not taken`);
-  playStateSounds(h);
-  h.eye.sound('_stun.wav', 20, h.now());
-  await settled();
-  assert.deepEqual([loaded.images, loaded.jsons, app.urls, h.sounds], [[], [], [], []]);
-  assert.equal(h.frames.size, 0, 'no rAF');
-  assert.equal(h.idleOnce(), 0, 'no idle work');
-  assert.deepEqual([h.stats().enabled, h.stats().active, h.stats().assets, h.stats().gl.textures], [false, 0, 0, 0]);
-});
 
-behavior('G3 closed: opening preloads none of the new files; they come with their first use only', async mount => {
-  const { h, loaded, app } = host(mount, { preheat: 'product' });
-  await frames(h, 4); h.drainIdle(); await settled();
-  assert.equal(newFiles.length, 54, 'the files this scope adds: every ref of theirs is a G3 id, a state sound or an STR of a G3 id');
-  assert.deepEqual([...loaded.images, ...loaded.jsons, ...app.urls].filter(url => newFiles.includes(url)), [], 'the preheat list holds no G3 file');
-  assert.ok(loaded.images.length > 0, 'the product preheat itself ran');
-});
 
-behavior('G3 closed: after closing, every new texture is released, waiting sounds are withdrawn and a hundred frames of time do no work', async mount => {
-  const { h, loaded, app } = host(mount);
-  for (const row of G3) assert.ok(h.eye.effect(row.id, 20) > 0);
-  playStateSounds(h);
-  await frames(h);
-  assert.ok(h.stats().gl.textures > 0 && h.stats().active > 0, 'they were alive');
-  const late = []; // a sound asked just before the close, its buffer still to come
-  h.options.playEffect = (wav, when, valid) => late.push(valid);
-  h.eye.sound('_poison.wav', 20, h.now() + 5000);
-  h.eye.close();
-  for (let n = 0; n < 200 && h.frames.size; n++) h.step(16); // the closing animation
-  await settled();
-  assert.equal(h.frames.size, 0, 'rAF stopped');
-  assert.deepEqual(late.map(valid => valid()), [false], 'a state sound still waiting is not valid any more');
-  assertBalanced(h);
-  assert.deepEqual([h.stats().active, h.stats().assets, h.stats().pending, h.stats().gl.textures, h.stats().gl.textureBytes], [0, 0, 0, 0, 0]);
-  const before = [loaded.images.length, loaded.jsons.length, app.urls.length, h.gpu.calls.length, h.gpu.draws.length, h.calls.length];
-  for (let n = 0; n < 100; n++) { h.step(16); assert.equal(h.frames.size, 0, `frame ${n}: nothing scheduled`); }
-  h.drainIdle(); await settled();
-  for (const row of G3) assert.equal(h.eye.effect(row.id, 20), 0, 'a closed eye takes none');
-  playStateSounds(h);
-  await settled();
-  assert.deepEqual([loaded.images.length, loaded.jsons.length, app.urls.length, h.gpu.calls.length, h.gpu.draws.length, h.calls.length], before, 'no load, no GL call, no draw, no DOM call');
-  assert.equal(h.frames.size, 0);
-});
 
 // ---------- mutations: every changed line of the generator dies through a public entry (registerHooks, in memory) ----------
 const lib = 'lib/odin-fx-pack.mjs', gen = 'generate-odin-fx-pack.mjs', ldr = 'lib/rbl-effect-tables.mjs';

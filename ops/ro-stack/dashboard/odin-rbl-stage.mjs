@@ -39,6 +39,7 @@ import ItemTable from './vendor/rbl/DB/Items/ItemTable.js';
 import { resolveEntityWeapons } from './vendor/rbl/Engine/MapEngine/OffhandWeapon.js';
 import Inventory from './vendor/rbl/__stubs__/UI/Components/Inventory/Inventory.js';
 import Equipment from './vendor/rbl/__stubs__/UI/Components/Equipment/Equipment.js';
+import MemoryManager from './vendor/rbl/Core/MemoryManager.js';
 
 // G8L-211 gap 20 (user 11/04 Q4, DECISIONS 11/04 18:09): the guardian follows the hero as a paperdoll at half the player's size, with walking and
 // directions, on by default (no switch in this version). In Legacy's screen it is a picture only: one more Legacy Entity that nothing sends
@@ -136,21 +137,63 @@ export function installLookTables({ hat = {}, robe = {}, classNum = {} } = {}) {
   for (const [id, ClassNum] of Object.entries(classNum)) ItemTable[id] = { ...(typeof ItemTable[id] === 'object' && ItemTable[id]), ClassNum };
 }
 
+// G8L-211 A1 R3 (user 12/02: the self-written eye is retired, Legacy is always the eye's scene): every look is Legacy's to draw. A layer the tree
+// lacks is a layer Legacy draws nothing for (Renderer/Entity/EntityRender.js:789 `if (!spr || !act) return`), the original client's own picture.
+// What stays is whether this base can be entered at all: the hero's own base, with a look, on a map the tree holds whole (scope.maps); a map it
+// does not hold is "地圖準備中" (odin-eye.js), never Legacy's error box (MapRenderer.js:600-603).
 export function covers(scope, frame, look) {
   const self = frame?.self;
-  const tuple = self?.look ?? stateLook(look, self?.cls);
-  if (!scope || frame?.k !== 'base' || self?.kd !== 'pc' || !tuple) return false;
-  return Boolean(scope.maps?.includes(frame.map) && coversLook(scope, tuple));
+  if (!scope || frame?.k !== 'base' || self?.kd !== 'pc' || !(self.look ?? stateLook(look, self.cls))) return false;
+  return Boolean(scope.maps?.includes(frame.map));
 }
 
-// G8L-211 A1: the tree holds every look Native can push (scripts/data/look-universe.json): a job whose body the client has for each sex Native gives
-// it, the hair styles whose heads it has (hairsByJob: a job whose set differs, the Doram heads) and the jobs whose body style (body > 0) Legacy can
-// draw (bodyStyles). Weapons, offhand weapons, shields, hats and robes are always Legacy's to draw: a layer the client lacks is a layer Legacy
-// draws nothing for (EntityView.js LoadView), the original client's own picture, and the hero is dressed as Legacy's entry dresses a player (dressHero).
-function coversLook(scope, [job, hair, , , , , , , , , sex, body]) {
-  const hairs = scope.hairsByJob?.[job] ?? scope.hairs;
-  return Boolean(scope.jobs?.includes(job) && scope.sexes?.includes(sex) && hairs?.includes(hair) && (!(body > 0) || scope.bodyStyles?.includes(job)));
+// Missing pieces (R3 work order 5): every load Legacy asks ends in MemoryManager.set(filename, data, error) (Core/MemoryManager.js:93-101: an
+// error or no data runs the item's onerror, the layer is skipped); a failure is counted by what it was, once per file, and handed to diagnose.
+// Legacy's names are cp949 bytes read as latin1 (DBManager.js paths); first match wins, so the body and head folders come before the weapons'.
+const KINDS = [
+  ['body', /^data\/sprite\/\xc0\xce\xb0\xa3\xc1\xb7\/\xb8\xf6\xc5\xeb\//i], // 인간족/몸통
+  ['head', /^data\/sprite\/\xc0\xce\xb0\xa3\xc1\xb7\/\xb8\xd3\xb8\xae\xc5\xeb\//i], // 인간족/머리통
+  ['shield', /^data\/sprite\/\xb9\xe6\xc6\xd0\//i], // 방패
+  ['weapon', /^data\/sprite\/\xc0\xce\xb0\xa3\xc1\xb7\//i], // 인간족/<job>/ (the weapon sprites)
+  ['hat', /^data\/sprite\/\xbe\xc7\xbc\xbc\xbb\xe7\xb8\xae\//i], // 악세사리
+  ['robe', /^data\/sprite\/\xb7\xce\xba\xea\//i], // 로브
+  ['monster', /^data\/sprite\/\xb8\xf3\xbd\xba\xc5\xcd\//i], // 몬스터
+  ['palette', /^data\/palette\//i],
+  ['map', /^data\/([^/]+\.(rsw|gnd|gat)$|texture\/|model\/)/i],
+];
+export const missingKind = file => KINDS.find(([, test]) => test.test(String(file).replaceAll('\\', '/')))?.[0] ?? 'other';
+const missing = { counts: {}, seen: new Set(), report: null };
+export function countMissing(kind, file) {
+  if (missing.seen.has(file)) return;
+  missing.seen.add(file);
+  missing.counts[kind] = (missing.counts[kind] ?? 0) + 1;
+  try { missing.report?.(kind, file); } catch { /* the count never stops a frame */ }
 }
+let memoryWatched = false;
+function watchMissing() {
+  if (memoryWatched) return;
+  memoryWatched = true;
+  const set = MemoryManager.set;
+  MemoryManager.set = (filename, data, error) => {
+    if (error || !data) countMissing(missingKind(filename), filename);
+    return set(filename, data, error);
+  };
+}
+
+// A monster whose sprite the tree lacks (scope.mobsAbsent) is drawn as Legacy's own stand-in for a mob model it cannot find, the Poring
+// (Renderer/Entity/EntityView.js:43-45 GR2_FALLBACK_JOB 1002), not as nothing: DB.getBodyPath (DBManager.js:1446) is asked with that job instead.
+let standInSet = false;
+function standInMobs(absent) {
+  if (standInSet || !absent?.length) return;
+  standInSet = true;
+  const ids = new Set(absent), getBodyPath = DB.getBodyPath.bind(DB);
+  DB.getBodyPath = (id, ...rest) => {
+    if (!ids.has(id)) return getBodyPath(id, ...rest);
+    countMissing('monster', `job ${id}`);
+    return getBodyPath(STAND_IN_JOB, ...rest);
+  };
+}
+export const STAND_IN_JOB = 1002;
 
 // Legacy's entry step for a player (Engine/MapEngine/Entity.js:212-221): the weapon pair through resolveEntityWeapons (an Assassin's two weapons
 // become one combined type, a shield item its view), then the body style, which set() has no key for.
@@ -165,7 +208,7 @@ function dressHero(entity, tuple) {
 let booted = false, loadFailed = null;
 // A map the worker could not load (ThreadEventHandler.js:145-150 onload(false, error)): Legacy shows its error box and stays on the loading
 // screen (MapRenderer.js:600-603); the eye has neither (UIManager is a shell, __stubs__/UI/UIManager.js), so the failure step is not run:
-// the stage leaves Legacy's map and the eye draws its own picture. A load replaced since (setMap / cancelLoad bump _loadId) says nothing
+// the stage leaves Legacy's map and the eye shows 地圖準備中 (R3: a necessary departure, it must not cover the page). A load replaced since (setMap / cancelLoad bump _loadId) says nothing
 // about the current one: Legacy's own rule for its load steps (MapRenderer.js:442-448 loadStep).
 function watchMapLoad(callback, loadId) {
   return (success, ...rest) => {
@@ -244,7 +287,9 @@ function boot() {
 // Legacy does the playing: MapRenderer.js:607 asks BGM.play(mapInfo.mp3) when a map has loaded, :183 and :291 BGM.stop when it is left; Audio/BGM.js loops (:46-49)
 // and loads `BGM/<file>` from the tree (rbl-client-static.mjs). The stage only gives it the map row (the table is not loaded: DB.init is not run), the page's
 // volume (BGM.volume only: setVolume would save Legacy's preferences) and Legacy's own switch, Preferences.BGM.play (BGM.js:109), on the live object (never saved).
-export function createRblStage({ scope, tables = null, volume = () => 1, selfLook = () => null, guardians = null, guardian = () => null, music = null }) {
+// diagnose(kind, file): each missing piece once (countMissing), for the page's observability channel (app.js loadOdinRblStage).
+export function createRblStage({ scope, tables = null, volume = () => 1, selfLook = () => null, guardians = null, guardian = () => null, music = null, diagnose = null }) {
+  missing.report = diagnose;
   let feed = null, map = null, self = null, appearance = null, failure = null, follower = null;
   // Events that arrive while the map loads. The real client's server sends the units only after the map has loaded (the client's
   // NOTIFY_ACTORINIT, sent from MapRenderer.onLoad's side, Engine/MapEngine.js:626-700), so the GAT PathFinding reads is not there before it.
@@ -255,6 +300,7 @@ export function createRblStage({ scope, tables = null, volume = () => 1, selfLoo
   // Legacy's singletons make one stage per page: the latest one hears the worker's load failures (watchMapLoad).
   loadFailed = error => {
     failure = String(error ?? 'map load failed');
+    countMissing('map', `${map}: ${failure}`); // the worker's map load (MapLoader.js:303-336): a file the tree lacks or cannot parse
     leave();
   };
   // want: the eye shows Legacy's screen (odin-eye showLegacy); ready: the map has loaded (so BGM.filename is this map's); held: the lobby element this stage paused.
@@ -333,14 +379,19 @@ export function createRblStage({ scope, tables = null, volume = () => 1, selfLoo
     MapRenderer.currentMap = '';
   }
   // A base: the hero and the map (Engine/MapEngine.js:626-700 onLoad, Renderer/MapRenderer.js:149 setMap). A base the tree does not cover
-  // leaves Legacy's map: the eye draws its own picture for it.
+  // leaves Legacy's map: the eye shows 地圖準備中 for it.
   function enter(frame) {
     const look = frame.self?.look ? null : selfLook();
     const followerLook = guardianLook(guardians, guardian());
-    if (!covers(scope, frame, look)) { leave(); return; }
+    if (!covers(scope, frame, look)) {
+      if (frame?.k === 'base' && frame.self?.kd === 'pc' && scope && !scope.maps?.includes(frame.map)) countMissing('map', `${frame.map}.rsw`);
+      leave(); return;
+    }
     const tuple = frame.self.look ?? stateLook(look, frame.self.cls);
     appearance = entryLook(tuple);
     boot();
+    watchMissing();
+    standInMobs(scope.mobsAbsent);
     installLookTables(tables ?? {});
     setupMusic();
     ready = false;
@@ -387,8 +438,8 @@ export function createRblStage({ scope, tables = null, volume = () => 1, selfLoo
       };
       const apply = event => { Session.serverTick = event.at; return packets.feed(event); };
       const own = {
-        // Runs inside the lane's apply step (rift-core listen): a failure here leaves Legacy's map for the session (the eye draws its own
-        // picture again) and never reaches the lane.
+        // Runs inside the lane's apply step (rift-core listen): a failure here leaves Legacy's map for the session (the eye shows 地圖準備中
+        // instead) and never reaches the lane.
         feed(event, frame) {
           if (own !== feed || failed) return false;
           try {
@@ -425,7 +476,7 @@ export function createRblStage({ scope, tables = null, volume = () => 1, selfLoo
     updateSelfLook(look) {
       if (map === null) return;
       const tuple = stateLook(look, self.cls);
-      if (!tuple || !coversLook(scope, tuple)) { leave(); return; }
+      if (!tuple) { leave(); return; }
       const next = entryLook(tuple);
       for (const key of Object.keys(next)) if (next[key] !== appearance[key]) Session.Entity[key] = next[key];
       if (next.weapon !== appearance.weapon || next.shield !== appearance.shield || (tuple[11] ?? 0) !== Session.Entity.body) dressHero(Session.Entity, tuple);
@@ -451,7 +502,7 @@ export function createRblStage({ scope, tables = null, volume = () => 1, selfLoo
     // A gesture after the browser refused the track: ask again (autoplay rules); the lobby's own unlock (app.js unlockAudio) skips while this holds it.
     resumeMusic() { if (musicSet && want && ready && BGM.audio.paused) { musicVolume(); BGM.play(BGM.filename); } },
     lobbyHeld: () => held !== null,
-    diagnostics: () => ({ map, booted, failure, follower: follower?.GID ?? null, feed: feed?.diagnostics() ?? null,
+    diagnostics: () => ({ map, booted, failure, missing: { ...missing.counts }, follower: follower?.GID ?? null, feed: feed?.diagnostics() ?? null,
       music: musicSet ? { want, ready, file: BGM.filename, playing: !BGM.audio.paused, lobbyHeld: held !== null } : null }),
   };
 }

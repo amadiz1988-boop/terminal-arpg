@@ -4,10 +4,10 @@ import {spawnSync} from 'node:child_process';
 import test from 'node:test';
 import {fileURLToPath} from 'node:url';
 import {ATLAS, MOB, SELF, STAGE, createWorld, mob, pc} from './fixtures/odin-sight-view-case.mjs';
-import {createOdinSightView, odinSpriteScale} from '../ops/ro-stack/dashboard/odin-sight-view.mjs';
+import {createOdinSightView, odinSpriteScale} from '../ops/ro-stack/dashboard/archive/self-written/odin-sight-view.mjs';
 import {OdinEntity} from '../ops/ro-stack/dashboard/odin-entities.js';
 import {createLegacyWorld} from './lib/rbl-entity-legacy.mjs';
-import {ODIN_STAGE, emptyOdinScene, monsterFrame, reduceOdinScene, sampleOdinScene} from '../ops/ro-stack/dashboard/odin-combat-scene.mjs';
+import {ODIN_STAGE, emptyOdinScene, monsterFrame, reduceOdinScene, sampleOdinScene} from '../ops/ro-stack/dashboard/archive/self-written/odin-combat-scene.mjs';
 
 const opened = async options => { const w = createWorld(options); w.view.setActive(true); await w.tick(); return w; };
 const west = async (options, dir = 2) => {

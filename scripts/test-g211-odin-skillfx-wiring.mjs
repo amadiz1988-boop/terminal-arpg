@@ -12,8 +12,8 @@ import { DELAY, laneOn } from './lib/odin-skillfx-lane.mjs';
 import { createOdinSightLink } from '../ops/ro-stack/dashboard/odin-sight-link.mjs';
 import { EQUIVALENT, MUTANTS, SIGHT } from './lib/odin-skillfx-mutants.mjs';
 import '../ops/ro-stack/dashboard/odin-skill-tables.generated.js';
-import '../ops/ro-stack/dashboard/odin-ground.js';
-import { createOdinCombatView } from '../ops/ro-stack/dashboard/odin-combat-view.mjs';
+import '../ops/ro-stack/dashboard/archive/self-written/odin-ground.js';
+import { createOdinCombatView } from '../ops/ro-stack/dashboard/archive/self-written/odin-combat-view.mjs';
 import { combatSkillHitCues, skillCues } from '../ops/ro-stack/dashboard/odin-skill-cues.mjs';
 
 const counts = h => [0, 1].map(id => h.stats().effects.filter(effect => effect.effectId === id).length);
@@ -496,7 +496,7 @@ test('skillfx a reset with an eye that cannot stop, and a present with no eye, k
 });
 
 test('skillfx present alone asks for the skill table', () => {
-  const url = new URL('../ops/ro-stack/dashboard/odin-combat-view.mjs', import.meta.url).href;
+  const url = new URL('../ops/ro-stack/dashboard/archive/self-written/odin-combat-view.mjs', import.meta.url).href;
   const body = `
     const { createOdinCombatView } = await import(${JSON.stringify(url)});
     const scene = createOdinCombatView({ timeline: { offset: () => 0, subscribe() { return () => {}; } }, identity: () => ({ charId: 1, heroId: 10, session: 's' }), now: () => 0,

@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
-const GROUND = 'odin-ground.js', LIB = 'scripts/lib/odin-ground-pack.mjs', GEN = 'scripts/generate-odin-ground-pack.mjs', GLUE = 'scripts/convert-odin-ground-light.py';
+const GROUND = 'archive/self-written/odin-ground.js', LIB = 'scripts/lib/odin-ground-pack.mjs', GEN = 'scripts/generate-odin-ground-pack.mjs', GLUE = 'scripts/convert-odin-ground-light.py';
 const TGLUE = 'scripts/convert-odin-ground-textures.py';
 // Each codec glue and the variable a test reads to run a mutated copy of it.
 const GLUES = { [GLUE]: 'ODIN_GROUND_LIGHT_GLUE', [TGLUE]: 'ODIN_GROUND_TEXTURE_GLUE' };
