@@ -8,11 +8,13 @@ const importA0=() => import('./odin-a0-combat.mjs');
 // Decoded off the frame, once per kind: the first drawImage of an atlas must not pay for it.
 const browserImage=url => {const image=new Image();image.src=url;return image.decode().then(() => image);};
 const DEFAULT_STAGE={pxPerCell:ODIN_STAGE.mob.x,feet:ODIN_STAGE.hero.y};
-// G8L-211 P1: the showcase sheet of the hero's Legacy action (PLAN §3.2; PC table EntityAction.js:159-172). The sheet has stand, walk, sit and
-// attack; every other action shows the stand sheet, as Legacy draws an action it cannot as IDLE (EntityRender.js:365), a gap of the sheet.
+// G8L-211 P1: the showcase sheet of the hero's Legacy action (PLAN §3.2; PC table EntityAction.js:159-172). A sheet is one ACT action group
+// (scripts/build-ro-character-showcase.mjs groups): 'attack' is action 4 READYFIGHT, which Legacy holds between attacks (MapEngine/Entity.js:868-883);
+// 'attack3' is action 11 ATTACK3, a katar's swing (EntityAction.js:94-97, WeaponAction.js:168). ATTACK1/ATTACK2 have no sheet of their own here
+// and keep 'attack' (the app turns a bow's into 'bowAttack'); every other action shows the stand sheet, as Legacy draws an action it cannot as IDLE (EntityRender.js:365).
 const showcaseAction=entity => {
   const {action,ACTION}=entity;
-  return action===ACTION.WALK?'walk':action===ACTION.SIT?'sit':action===ACTION.ATTACK1 || action===ACTION.ATTACK2 || action===ACTION.ATTACK3?'attack':'stand';
+  return action===ACTION.WALK?'walk':action===ACTION.SIT?'sit':action===ACTION.ATTACK3?'attack3':action===ACTION.ATTACK1 || action===ACTION.ATTACK2 || action===ACTION.READYFIGHT?'attack':'stand';
 };
 
 /** Presentation only: no RAF, timer, sight, game fetch, or classic side-effect import.

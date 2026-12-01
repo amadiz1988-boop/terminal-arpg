@@ -38485,6 +38485,359 @@
             }
           ]
         ]
+      },
+      "attack3": {
+        "src": "/ro/client/showcase/body/assassin-female-attack3.png?v=8b25216ef5a0af25&b=6",
+        "frameCounts": [
+          8,
+          8,
+          8,
+          8,
+          8,
+          8,
+          8,
+          8
+        ],
+        "columns": 8,
+        "delay": 100,
+        "anchors": [
+          [
+            {
+              "offsetX": -1,
+              "offsetY": -58,
+              "other": 0
+            },
+            {
+              "offsetX": 1,
+              "offsetY": -58,
+              "other": 0
+            },
+            {
+              "offsetX": -12,
+              "offsetY": -53,
+              "other": 0
+            },
+            {
+              "offsetX": -27,
+              "offsetY": -44,
+              "other": 0
+            },
+            {
+              "offsetX": -26,
+              "offsetY": -44,
+              "other": 0
+            },
+            {
+              "offsetX": -26,
+              "offsetY": -44,
+              "other": 0
+            },
+            {
+              "offsetX": -24,
+              "offsetY": -43,
+              "other": 0
+            },
+            {
+              "offsetX": -22,
+              "offsetY": -42,
+              "other": 0
+            }
+          ],
+          [
+            {
+              "offsetX": -1,
+              "offsetY": -58,
+              "other": 0
+            },
+            {
+              "offsetX": 1,
+              "offsetY": -58,
+              "other": 0
+            },
+            {
+              "offsetX": -12,
+              "offsetY": -53,
+              "other": 0
+            },
+            {
+              "offsetX": -27,
+              "offsetY": -44,
+              "other": 0
+            },
+            {
+              "offsetX": -26,
+              "offsetY": -44,
+              "other": 0
+            },
+            {
+              "offsetX": -26,
+              "offsetY": -44,
+              "other": 0
+            },
+            {
+              "offsetX": -24,
+              "offsetY": -43,
+              "other": 0
+            },
+            {
+              "offsetX": -22,
+              "offsetY": -42,
+              "other": 0
+            }
+          ],
+          [
+            {
+              "offsetX": 19,
+              "offsetY": -69,
+              "other": 0
+            },
+            {
+              "offsetX": 19,
+              "offsetY": -68,
+              "other": 0
+            },
+            {
+              "offsetX": 6,
+              "offsetY": -69,
+              "other": 0
+            },
+            {
+              "offsetX": -3,
+              "offsetY": -72,
+              "other": 0
+            },
+            {
+              "offsetX": -2,
+              "offsetY": -71,
+              "other": 0
+            },
+            {
+              "offsetX": -2,
+              "offsetY": -72,
+              "other": 0
+            },
+            {
+              "offsetX": -1,
+              "offsetY": -71,
+              "other": 0
+            },
+            {
+              "offsetX": 0,
+              "offsetY": -70,
+              "other": 0
+            }
+          ],
+          [
+            {
+              "offsetX": 19,
+              "offsetY": -69,
+              "other": 0
+            },
+            {
+              "offsetX": 19,
+              "offsetY": -68,
+              "other": 0
+            },
+            {
+              "offsetX": 6,
+              "offsetY": -69,
+              "other": 0
+            },
+            {
+              "offsetX": -3,
+              "offsetY": -72,
+              "other": 0
+            },
+            {
+              "offsetX": -2,
+              "offsetY": -71,
+              "other": 0
+            },
+            {
+              "offsetX": -2,
+              "offsetY": -72,
+              "other": 0
+            },
+            {
+              "offsetX": -1,
+              "offsetY": -71,
+              "other": 0
+            },
+            {
+              "offsetX": 0,
+              "offsetY": -70,
+              "other": 0
+            }
+          ],
+          [
+            {
+              "offsetX": -18,
+              "offsetY": -69,
+              "other": 0
+            },
+            {
+              "offsetX": -18,
+              "offsetY": -68,
+              "other": 0
+            },
+            {
+              "offsetX": -5,
+              "offsetY": -69,
+              "other": 0
+            },
+            {
+              "offsetX": 4,
+              "offsetY": -72,
+              "other": 0
+            },
+            {
+              "offsetX": 3,
+              "offsetY": -71,
+              "other": 0
+            },
+            {
+              "offsetX": 3,
+              "offsetY": -72,
+              "other": 0
+            },
+            {
+              "offsetX": 2,
+              "offsetY": -71,
+              "other": 0
+            },
+            {
+              "offsetX": 1,
+              "offsetY": -70,
+              "other": 0
+            }
+          ],
+          [
+            {
+              "offsetX": -18,
+              "offsetY": -69,
+              "other": 0
+            },
+            {
+              "offsetX": -18,
+              "offsetY": -68,
+              "other": 0
+            },
+            {
+              "offsetX": -5,
+              "offsetY": -69,
+              "other": 0
+            },
+            {
+              "offsetX": 4,
+              "offsetY": -72,
+              "other": 0
+            },
+            {
+              "offsetX": 3,
+              "offsetY": -71,
+              "other": 0
+            },
+            {
+              "offsetX": 3,
+              "offsetY": -72,
+              "other": 0
+            },
+            {
+              "offsetX": 2,
+              "offsetY": -71,
+              "other": 0
+            },
+            {
+              "offsetX": 1,
+              "offsetY": -70,
+              "other": 0
+            }
+          ],
+          [
+            {
+              "offsetX": 2,
+              "offsetY": -58,
+              "other": 0
+            },
+            {
+              "offsetX": 0,
+              "offsetY": -58,
+              "other": 0
+            },
+            {
+              "offsetX": 13,
+              "offsetY": -53,
+              "other": 0
+            },
+            {
+              "offsetX": 28,
+              "offsetY": -44,
+              "other": 0
+            },
+            {
+              "offsetX": 27,
+              "offsetY": -44,
+              "other": 0
+            },
+            {
+              "offsetX": 27,
+              "offsetY": -44,
+              "other": 0
+            },
+            {
+              "offsetX": 25,
+              "offsetY": -43,
+              "other": 0
+            },
+            {
+              "offsetX": 23,
+              "offsetY": -42,
+              "other": 0
+            }
+          ],
+          [
+            {
+              "offsetX": 2,
+              "offsetY": -58,
+              "other": 0
+            },
+            {
+              "offsetX": 0,
+              "offsetY": -58,
+              "other": 0
+            },
+            {
+              "offsetX": 13,
+              "offsetY": -53,
+              "other": 0
+            },
+            {
+              "offsetX": 28,
+              "offsetY": -44,
+              "other": 0
+            },
+            {
+              "offsetX": 27,
+              "offsetY": -44,
+              "other": 0
+            },
+            {
+              "offsetX": 27,
+              "offsetY": -44,
+              "other": 0
+            },
+            {
+              "offsetX": 25,
+              "offsetY": -43,
+              "other": 0
+            },
+            {
+              "offsetX": 23,
+              "offsetY": -42,
+              "other": 0
+            }
+          ]
+        ]
       }
     },
     "assassin-male": {
@@ -39808,6 +40161,359 @@
             {
               "offsetX": 21,
               "offsetY": -45,
+              "other": 0
+            }
+          ]
+        ]
+      },
+      "attack3": {
+        "src": "/ro/client/showcase/body/assassin-male-attack3.png?v=1ad7b25ca02a3070&b=6",
+        "frameCounts": [
+          8,
+          8,
+          8,
+          8,
+          8,
+          8,
+          8,
+          8
+        ],
+        "columns": 8,
+        "delay": 100,
+        "anchors": [
+          [
+            {
+              "offsetX": 2,
+              "offsetY": -62,
+              "other": 0
+            },
+            {
+              "offsetX": -7,
+              "offsetY": -56,
+              "other": 0
+            },
+            {
+              "offsetX": -8,
+              "offsetY": -57,
+              "other": 0
+            },
+            {
+              "offsetX": -21,
+              "offsetY": -53,
+              "other": 0
+            },
+            {
+              "offsetX": -20,
+              "offsetY": -52,
+              "other": 0
+            },
+            {
+              "offsetX": -18,
+              "offsetY": -52,
+              "other": 0
+            },
+            {
+              "offsetX": -25,
+              "offsetY": -49,
+              "other": 0
+            },
+            {
+              "offsetX": -23,
+              "offsetY": -49,
+              "other": 0
+            }
+          ],
+          [
+            {
+              "offsetX": 2,
+              "offsetY": -62,
+              "other": 0
+            },
+            {
+              "offsetX": -7,
+              "offsetY": -56,
+              "other": 0
+            },
+            {
+              "offsetX": -8,
+              "offsetY": -57,
+              "other": 0
+            },
+            {
+              "offsetX": -21,
+              "offsetY": -53,
+              "other": 0
+            },
+            {
+              "offsetX": -20,
+              "offsetY": -52,
+              "other": 0
+            },
+            {
+              "offsetX": -18,
+              "offsetY": -52,
+              "other": 0
+            },
+            {
+              "offsetX": -25,
+              "offsetY": -49,
+              "other": 0
+            },
+            {
+              "offsetX": -23,
+              "offsetY": -49,
+              "other": 0
+            }
+          ],
+          [
+            {
+              "offsetX": 10,
+              "offsetY": -72,
+              "other": 0
+            },
+            {
+              "offsetX": 4,
+              "offsetY": -71,
+              "other": 0
+            },
+            {
+              "offsetX": 3,
+              "offsetY": -72,
+              "other": 0
+            },
+            {
+              "offsetX": -3,
+              "offsetY": -74,
+              "other": 0
+            },
+            {
+              "offsetX": -4,
+              "offsetY": -74,
+              "other": 0
+            },
+            {
+              "offsetX": -5,
+              "offsetY": -74,
+              "other": 0
+            },
+            {
+              "offsetX": 6,
+              "offsetY": -74,
+              "other": 0
+            },
+            {
+              "offsetX": 7,
+              "offsetY": -75,
+              "other": 0
+            }
+          ],
+          [
+            {
+              "offsetX": 10,
+              "offsetY": -72,
+              "other": 0
+            },
+            {
+              "offsetX": 4,
+              "offsetY": -71,
+              "other": 0
+            },
+            {
+              "offsetX": 3,
+              "offsetY": -72,
+              "other": 0
+            },
+            {
+              "offsetX": -3,
+              "offsetY": -74,
+              "other": 0
+            },
+            {
+              "offsetX": -4,
+              "offsetY": -74,
+              "other": 0
+            },
+            {
+              "offsetX": -5,
+              "offsetY": -74,
+              "other": 0
+            },
+            {
+              "offsetX": 6,
+              "offsetY": -74,
+              "other": 0
+            },
+            {
+              "offsetX": 7,
+              "offsetY": -75,
+              "other": 0
+            }
+          ],
+          [
+            {
+              "offsetX": -9,
+              "offsetY": -72,
+              "other": 0
+            },
+            {
+              "offsetX": -3,
+              "offsetY": -71,
+              "other": 0
+            },
+            {
+              "offsetX": -2,
+              "offsetY": -72,
+              "other": 0
+            },
+            {
+              "offsetX": 4,
+              "offsetY": -74,
+              "other": 0
+            },
+            {
+              "offsetX": 5,
+              "offsetY": -74,
+              "other": 0
+            },
+            {
+              "offsetX": 6,
+              "offsetY": -74,
+              "other": 0
+            },
+            {
+              "offsetX": -5,
+              "offsetY": -74,
+              "other": 0
+            },
+            {
+              "offsetX": -6,
+              "offsetY": -75,
+              "other": 0
+            }
+          ],
+          [
+            {
+              "offsetX": -9,
+              "offsetY": -72,
+              "other": 0
+            },
+            {
+              "offsetX": -3,
+              "offsetY": -71,
+              "other": 0
+            },
+            {
+              "offsetX": -2,
+              "offsetY": -72,
+              "other": 0
+            },
+            {
+              "offsetX": 4,
+              "offsetY": -74,
+              "other": 0
+            },
+            {
+              "offsetX": 5,
+              "offsetY": -74,
+              "other": 0
+            },
+            {
+              "offsetX": 6,
+              "offsetY": -74,
+              "other": 0
+            },
+            {
+              "offsetX": -5,
+              "offsetY": -74,
+              "other": 0
+            },
+            {
+              "offsetX": -6,
+              "offsetY": -75,
+              "other": 0
+            }
+          ],
+          [
+            {
+              "offsetX": -1,
+              "offsetY": -62,
+              "other": 0
+            },
+            {
+              "offsetX": 8,
+              "offsetY": -56,
+              "other": 0
+            },
+            {
+              "offsetX": 9,
+              "offsetY": -57,
+              "other": 0
+            },
+            {
+              "offsetX": 22,
+              "offsetY": -53,
+              "other": 0
+            },
+            {
+              "offsetX": 21,
+              "offsetY": -52,
+              "other": 0
+            },
+            {
+              "offsetX": 19,
+              "offsetY": -52,
+              "other": 0
+            },
+            {
+              "offsetX": 26,
+              "offsetY": -49,
+              "other": 0
+            },
+            {
+              "offsetX": 24,
+              "offsetY": -49,
+              "other": 0
+            }
+          ],
+          [
+            {
+              "offsetX": -1,
+              "offsetY": -62,
+              "other": 0
+            },
+            {
+              "offsetX": 8,
+              "offsetY": -56,
+              "other": 0
+            },
+            {
+              "offsetX": 9,
+              "offsetY": -57,
+              "other": 0
+            },
+            {
+              "offsetX": 22,
+              "offsetY": -53,
+              "other": 0
+            },
+            {
+              "offsetX": 21,
+              "offsetY": -52,
+              "other": 0
+            },
+            {
+              "offsetX": 19,
+              "offsetY": -52,
+              "other": 0
+            },
+            {
+              "offsetX": 26,
+              "offsetY": -49,
+              "other": 0
+            },
+            {
+              "offsetX": 24,
+              "offsetY": -49,
               "other": 0
             }
           ]
@@ -41139,6 +41845,359 @@
             }
           ]
         ]
+      },
+      "attack3": {
+        "src": "/ro/client/showcase/body/assassincross-female-attack3.png?v=113c5b27d12a6d52&b=6",
+        "frameCounts": [
+          8,
+          8,
+          8,
+          8,
+          8,
+          8,
+          8,
+          8
+        ],
+        "columns": 8,
+        "delay": 100,
+        "anchors": [
+          [
+            {
+              "offsetX": -2,
+              "offsetY": -58,
+              "other": 0
+            },
+            {
+              "offsetX": 1,
+              "offsetY": -58,
+              "other": 0
+            },
+            {
+              "offsetX": -10,
+              "offsetY": -52,
+              "other": 0
+            },
+            {
+              "offsetX": -17,
+              "offsetY": -51,
+              "other": 0
+            },
+            {
+              "offsetX": -16,
+              "offsetY": -51,
+              "other": 0
+            },
+            {
+              "offsetX": -16,
+              "offsetY": -51,
+              "other": 0
+            },
+            {
+              "offsetX": -15,
+              "offsetY": -50,
+              "other": 0
+            },
+            {
+              "offsetX": -14,
+              "offsetY": -50,
+              "other": 0
+            }
+          ],
+          [
+            {
+              "offsetX": -2,
+              "offsetY": -58,
+              "other": 0
+            },
+            {
+              "offsetX": 1,
+              "offsetY": -58,
+              "other": 0
+            },
+            {
+              "offsetX": -10,
+              "offsetY": -52,
+              "other": 0
+            },
+            {
+              "offsetX": -17,
+              "offsetY": -51,
+              "other": 0
+            },
+            {
+              "offsetX": -16,
+              "offsetY": -51,
+              "other": 0
+            },
+            {
+              "offsetX": -16,
+              "offsetY": -51,
+              "other": 0
+            },
+            {
+              "offsetX": -15,
+              "offsetY": -50,
+              "other": 0
+            },
+            {
+              "offsetX": -14,
+              "offsetY": -50,
+              "other": 0
+            }
+          ],
+          [
+            {
+              "offsetX": 15,
+              "offsetY": -74,
+              "other": 0
+            },
+            {
+              "offsetX": 15,
+              "offsetY": -71,
+              "other": 0
+            },
+            {
+              "offsetX": 8,
+              "offsetY": -74,
+              "other": 0
+            },
+            {
+              "offsetX": -2,
+              "offsetY": -71,
+              "other": 0
+            },
+            {
+              "offsetX": -1,
+              "offsetY": -70,
+              "other": 0
+            },
+            {
+              "offsetX": -1,
+              "offsetY": -70,
+              "other": 0
+            },
+            {
+              "offsetX": -1,
+              "offsetY": -70,
+              "other": 0
+            },
+            {
+              "offsetX": 0,
+              "offsetY": -69,
+              "other": 0
+            }
+          ],
+          [
+            {
+              "offsetX": 15,
+              "offsetY": -74,
+              "other": 0
+            },
+            {
+              "offsetX": 15,
+              "offsetY": -71,
+              "other": 0
+            },
+            {
+              "offsetX": 8,
+              "offsetY": -74,
+              "other": 0
+            },
+            {
+              "offsetX": -2,
+              "offsetY": -71,
+              "other": 0
+            },
+            {
+              "offsetX": -1,
+              "offsetY": -70,
+              "other": 0
+            },
+            {
+              "offsetX": -1,
+              "offsetY": -70,
+              "other": 0
+            },
+            {
+              "offsetX": -1,
+              "offsetY": -70,
+              "other": 0
+            },
+            {
+              "offsetX": 0,
+              "offsetY": -69,
+              "other": 0
+            }
+          ],
+          [
+            {
+              "offsetX": -14,
+              "offsetY": -74,
+              "other": 0
+            },
+            {
+              "offsetX": -14,
+              "offsetY": -71,
+              "other": 0
+            },
+            {
+              "offsetX": -7,
+              "offsetY": -74,
+              "other": 0
+            },
+            {
+              "offsetX": 3,
+              "offsetY": -71,
+              "other": 0
+            },
+            {
+              "offsetX": 2,
+              "offsetY": -70,
+              "other": 0
+            },
+            {
+              "offsetX": 2,
+              "offsetY": -70,
+              "other": 0
+            },
+            {
+              "offsetX": 2,
+              "offsetY": -70,
+              "other": 0
+            },
+            {
+              "offsetX": 1,
+              "offsetY": -69,
+              "other": 0
+            }
+          ],
+          [
+            {
+              "offsetX": -14,
+              "offsetY": -74,
+              "other": 0
+            },
+            {
+              "offsetX": -14,
+              "offsetY": -71,
+              "other": 0
+            },
+            {
+              "offsetX": -7,
+              "offsetY": -74,
+              "other": 0
+            },
+            {
+              "offsetX": 3,
+              "offsetY": -71,
+              "other": 0
+            },
+            {
+              "offsetX": 2,
+              "offsetY": -70,
+              "other": 0
+            },
+            {
+              "offsetX": 2,
+              "offsetY": -70,
+              "other": 0
+            },
+            {
+              "offsetX": 2,
+              "offsetY": -70,
+              "other": 0
+            },
+            {
+              "offsetX": 1,
+              "offsetY": -69,
+              "other": 0
+            }
+          ],
+          [
+            {
+              "offsetX": 3,
+              "offsetY": -58,
+              "other": 0
+            },
+            {
+              "offsetX": 0,
+              "offsetY": -58,
+              "other": 0
+            },
+            {
+              "offsetX": 11,
+              "offsetY": -52,
+              "other": 0
+            },
+            {
+              "offsetX": 18,
+              "offsetY": -51,
+              "other": 0
+            },
+            {
+              "offsetX": 17,
+              "offsetY": -51,
+              "other": 0
+            },
+            {
+              "offsetX": 17,
+              "offsetY": -51,
+              "other": 0
+            },
+            {
+              "offsetX": 16,
+              "offsetY": -50,
+              "other": 0
+            },
+            {
+              "offsetX": 15,
+              "offsetY": -50,
+              "other": 0
+            }
+          ],
+          [
+            {
+              "offsetX": 3,
+              "offsetY": -58,
+              "other": 0
+            },
+            {
+              "offsetX": 0,
+              "offsetY": -58,
+              "other": 0
+            },
+            {
+              "offsetX": 11,
+              "offsetY": -52,
+              "other": 0
+            },
+            {
+              "offsetX": 18,
+              "offsetY": -51,
+              "other": 0
+            },
+            {
+              "offsetX": 17,
+              "offsetY": -51,
+              "other": 0
+            },
+            {
+              "offsetX": 17,
+              "offsetY": -51,
+              "other": 0
+            },
+            {
+              "offsetX": 16,
+              "offsetY": -50,
+              "other": 0
+            },
+            {
+              "offsetX": 15,
+              "offsetY": -50,
+              "other": 0
+            }
+          ]
+        ]
       }
     },
     "assassincross-male": {
@@ -42462,6 +43521,359 @@
             {
               "offsetX": 21,
               "offsetY": -45,
+              "other": 0
+            }
+          ]
+        ]
+      },
+      "attack3": {
+        "src": "/ro/client/showcase/body/assassincross-male-attack3.png?v=77875593bf88194f&b=6",
+        "frameCounts": [
+          8,
+          8,
+          8,
+          8,
+          8,
+          8,
+          8,
+          8
+        ],
+        "columns": 8,
+        "delay": 100,
+        "anchors": [
+          [
+            {
+              "offsetX": -4,
+              "offsetY": -62,
+              "other": 0
+            },
+            {
+              "offsetX": -7,
+              "offsetY": -55,
+              "other": 0
+            },
+            {
+              "offsetX": -8,
+              "offsetY": -56,
+              "other": 0
+            },
+            {
+              "offsetX": -25,
+              "offsetY": -47,
+              "other": 0
+            },
+            {
+              "offsetX": -23,
+              "offsetY": -46,
+              "other": 0
+            },
+            {
+              "offsetX": -22,
+              "offsetY": -46,
+              "other": 0
+            },
+            {
+              "offsetX": -22,
+              "offsetY": -49,
+              "other": 0
+            },
+            {
+              "offsetX": -21,
+              "offsetY": -49,
+              "other": 0
+            }
+          ],
+          [
+            {
+              "offsetX": -4,
+              "offsetY": -62,
+              "other": 0
+            },
+            {
+              "offsetX": -7,
+              "offsetY": -55,
+              "other": 0
+            },
+            {
+              "offsetX": -8,
+              "offsetY": -56,
+              "other": 0
+            },
+            {
+              "offsetX": -25,
+              "offsetY": -47,
+              "other": 0
+            },
+            {
+              "offsetX": -23,
+              "offsetY": -46,
+              "other": 0
+            },
+            {
+              "offsetX": -22,
+              "offsetY": -46,
+              "other": 0
+            },
+            {
+              "offsetX": -22,
+              "offsetY": -49,
+              "other": 0
+            },
+            {
+              "offsetX": -21,
+              "offsetY": -49,
+              "other": 0
+            }
+          ],
+          [
+            {
+              "offsetX": 11,
+              "offsetY": -80,
+              "other": 0
+            },
+            {
+              "offsetX": 4,
+              "offsetY": -71,
+              "other": 0
+            },
+            {
+              "offsetX": 3,
+              "offsetY": -72,
+              "other": 0
+            },
+            {
+              "offsetX": -3,
+              "offsetY": -74,
+              "other": 0
+            },
+            {
+              "offsetX": -4,
+              "offsetY": -74,
+              "other": 0
+            },
+            {
+              "offsetX": -5,
+              "offsetY": -74,
+              "other": 0
+            },
+            {
+              "offsetX": 6,
+              "offsetY": -74,
+              "other": 0
+            },
+            {
+              "offsetX": 7,
+              "offsetY": -75,
+              "other": 0
+            }
+          ],
+          [
+            {
+              "offsetX": 11,
+              "offsetY": -80,
+              "other": 0
+            },
+            {
+              "offsetX": 4,
+              "offsetY": -71,
+              "other": 0
+            },
+            {
+              "offsetX": 3,
+              "offsetY": -72,
+              "other": 0
+            },
+            {
+              "offsetX": -3,
+              "offsetY": -74,
+              "other": 0
+            },
+            {
+              "offsetX": -4,
+              "offsetY": -74,
+              "other": 0
+            },
+            {
+              "offsetX": -5,
+              "offsetY": -74,
+              "other": 0
+            },
+            {
+              "offsetX": 6,
+              "offsetY": -74,
+              "other": 0
+            },
+            {
+              "offsetX": 7,
+              "offsetY": -75,
+              "other": 0
+            }
+          ],
+          [
+            {
+              "offsetX": -10,
+              "offsetY": -80,
+              "other": 0
+            },
+            {
+              "offsetX": -3,
+              "offsetY": -71,
+              "other": 0
+            },
+            {
+              "offsetX": -2,
+              "offsetY": -72,
+              "other": 0
+            },
+            {
+              "offsetX": 4,
+              "offsetY": -74,
+              "other": 0
+            },
+            {
+              "offsetX": 5,
+              "offsetY": -74,
+              "other": 0
+            },
+            {
+              "offsetX": 6,
+              "offsetY": -74,
+              "other": 0
+            },
+            {
+              "offsetX": -5,
+              "offsetY": -74,
+              "other": 0
+            },
+            {
+              "offsetX": -6,
+              "offsetY": -75,
+              "other": 0
+            }
+          ],
+          [
+            {
+              "offsetX": -10,
+              "offsetY": -80,
+              "other": 0
+            },
+            {
+              "offsetX": -3,
+              "offsetY": -71,
+              "other": 0
+            },
+            {
+              "offsetX": -2,
+              "offsetY": -72,
+              "other": 0
+            },
+            {
+              "offsetX": 4,
+              "offsetY": -74,
+              "other": 0
+            },
+            {
+              "offsetX": 5,
+              "offsetY": -74,
+              "other": 0
+            },
+            {
+              "offsetX": 6,
+              "offsetY": -74,
+              "other": 0
+            },
+            {
+              "offsetX": -5,
+              "offsetY": -74,
+              "other": 0
+            },
+            {
+              "offsetX": -6,
+              "offsetY": -75,
+              "other": 0
+            }
+          ],
+          [
+            {
+              "offsetX": 5,
+              "offsetY": -62,
+              "other": 0
+            },
+            {
+              "offsetX": 8,
+              "offsetY": -55,
+              "other": 0
+            },
+            {
+              "offsetX": 9,
+              "offsetY": -56,
+              "other": 0
+            },
+            {
+              "offsetX": 26,
+              "offsetY": -47,
+              "other": 0
+            },
+            {
+              "offsetX": 24,
+              "offsetY": -46,
+              "other": 0
+            },
+            {
+              "offsetX": 23,
+              "offsetY": -46,
+              "other": 0
+            },
+            {
+              "offsetX": 23,
+              "offsetY": -49,
+              "other": 0
+            },
+            {
+              "offsetX": 22,
+              "offsetY": -49,
+              "other": 0
+            }
+          ],
+          [
+            {
+              "offsetX": 5,
+              "offsetY": -62,
+              "other": 0
+            },
+            {
+              "offsetX": 8,
+              "offsetY": -55,
+              "other": 0
+            },
+            {
+              "offsetX": 9,
+              "offsetY": -56,
+              "other": 0
+            },
+            {
+              "offsetX": 26,
+              "offsetY": -47,
+              "other": 0
+            },
+            {
+              "offsetX": 24,
+              "offsetY": -46,
+              "other": 0
+            },
+            {
+              "offsetX": 23,
+              "offsetY": -46,
+              "other": 0
+            },
+            {
+              "offsetX": 23,
+              "offsetY": -49,
+              "other": 0
+            },
+            {
+              "offsetX": 22,
+              "offsetY": -49,
               "other": 0
             }
           ]
@@ -61044,6 +62456,359 @@
             }
           ]
         ]
+      },
+      "attack3": {
+        "src": "/ro/client/showcase/body/guillotinecross-female-attack3.png?v=c6ff06d8c5c2bc22&b=6",
+        "frameCounts": [
+          8,
+          8,
+          8,
+          8,
+          8,
+          8,
+          8,
+          8
+        ],
+        "columns": 8,
+        "delay": 100,
+        "anchors": [
+          [
+            {
+              "offsetX": -1,
+              "offsetY": -58,
+              "other": 0
+            },
+            {
+              "offsetX": 1,
+              "offsetY": -58,
+              "other": 0
+            },
+            {
+              "offsetX": -14,
+              "offsetY": -53,
+              "other": 0
+            },
+            {
+              "offsetX": -27,
+              "offsetY": -44,
+              "other": 0
+            },
+            {
+              "offsetX": -26,
+              "offsetY": -44,
+              "other": 0
+            },
+            {
+              "offsetX": -26,
+              "offsetY": -44,
+              "other": 0
+            },
+            {
+              "offsetX": -25,
+              "offsetY": -43,
+              "other": 0
+            },
+            {
+              "offsetX": -24,
+              "offsetY": -43,
+              "other": 0
+            }
+          ],
+          [
+            {
+              "offsetX": -1,
+              "offsetY": -58,
+              "other": 0
+            },
+            {
+              "offsetX": 1,
+              "offsetY": -58,
+              "other": 0
+            },
+            {
+              "offsetX": -14,
+              "offsetY": -53,
+              "other": 0
+            },
+            {
+              "offsetX": -27,
+              "offsetY": -44,
+              "other": 0
+            },
+            {
+              "offsetX": -26,
+              "offsetY": -44,
+              "other": 0
+            },
+            {
+              "offsetX": -26,
+              "offsetY": -44,
+              "other": 0
+            },
+            {
+              "offsetX": -25,
+              "offsetY": -43,
+              "other": 0
+            },
+            {
+              "offsetX": -24,
+              "offsetY": -43,
+              "other": 0
+            }
+          ],
+          [
+            {
+              "offsetX": 17,
+              "offsetY": -72,
+              "other": 0
+            },
+            {
+              "offsetX": 17,
+              "offsetY": -71,
+              "other": 0
+            },
+            {
+              "offsetX": 8,
+              "offsetY": -73,
+              "other": 0
+            },
+            {
+              "offsetX": 0,
+              "offsetY": -76,
+              "other": 0
+            },
+            {
+              "offsetX": 1,
+              "offsetY": -75,
+              "other": 0
+            },
+            {
+              "offsetX": 1,
+              "offsetY": -75,
+              "other": 0
+            },
+            {
+              "offsetX": 2,
+              "offsetY": -74,
+              "other": 0
+            },
+            {
+              "offsetX": 3,
+              "offsetY": -73,
+              "other": 0
+            }
+          ],
+          [
+            {
+              "offsetX": 17,
+              "offsetY": -72,
+              "other": 0
+            },
+            {
+              "offsetX": 17,
+              "offsetY": -71,
+              "other": 0
+            },
+            {
+              "offsetX": 8,
+              "offsetY": -73,
+              "other": 0
+            },
+            {
+              "offsetX": 0,
+              "offsetY": -76,
+              "other": 0
+            },
+            {
+              "offsetX": 1,
+              "offsetY": -75,
+              "other": 0
+            },
+            {
+              "offsetX": 1,
+              "offsetY": -75,
+              "other": 0
+            },
+            {
+              "offsetX": 2,
+              "offsetY": -74,
+              "other": 0
+            },
+            {
+              "offsetX": 3,
+              "offsetY": -73,
+              "other": 0
+            }
+          ],
+          [
+            {
+              "offsetX": -16,
+              "offsetY": -72,
+              "other": 0
+            },
+            {
+              "offsetX": -16,
+              "offsetY": -71,
+              "other": 0
+            },
+            {
+              "offsetX": -7,
+              "offsetY": -73,
+              "other": 0
+            },
+            {
+              "offsetX": 1,
+              "offsetY": -76,
+              "other": 0
+            },
+            {
+              "offsetX": 0,
+              "offsetY": -75,
+              "other": 0
+            },
+            {
+              "offsetX": 0,
+              "offsetY": -75,
+              "other": 0
+            },
+            {
+              "offsetX": -1,
+              "offsetY": -74,
+              "other": 0
+            },
+            {
+              "offsetX": -2,
+              "offsetY": -73,
+              "other": 0
+            }
+          ],
+          [
+            {
+              "offsetX": -16,
+              "offsetY": -72,
+              "other": 0
+            },
+            {
+              "offsetX": -16,
+              "offsetY": -71,
+              "other": 0
+            },
+            {
+              "offsetX": -7,
+              "offsetY": -73,
+              "other": 0
+            },
+            {
+              "offsetX": 1,
+              "offsetY": -76,
+              "other": 0
+            },
+            {
+              "offsetX": 0,
+              "offsetY": -75,
+              "other": 0
+            },
+            {
+              "offsetX": 0,
+              "offsetY": -75,
+              "other": 0
+            },
+            {
+              "offsetX": -1,
+              "offsetY": -74,
+              "other": 0
+            },
+            {
+              "offsetX": -2,
+              "offsetY": -73,
+              "other": 0
+            }
+          ],
+          [
+            {
+              "offsetX": 2,
+              "offsetY": -58,
+              "other": 0
+            },
+            {
+              "offsetX": 0,
+              "offsetY": -58,
+              "other": 0
+            },
+            {
+              "offsetX": 15,
+              "offsetY": -53,
+              "other": 0
+            },
+            {
+              "offsetX": 28,
+              "offsetY": -44,
+              "other": 0
+            },
+            {
+              "offsetX": 27,
+              "offsetY": -44,
+              "other": 0
+            },
+            {
+              "offsetX": 27,
+              "offsetY": -44,
+              "other": 0
+            },
+            {
+              "offsetX": 26,
+              "offsetY": -43,
+              "other": 0
+            },
+            {
+              "offsetX": 25,
+              "offsetY": -43,
+              "other": 0
+            }
+          ],
+          [
+            {
+              "offsetX": 2,
+              "offsetY": -58,
+              "other": 0
+            },
+            {
+              "offsetX": 0,
+              "offsetY": -58,
+              "other": 0
+            },
+            {
+              "offsetX": 15,
+              "offsetY": -53,
+              "other": 0
+            },
+            {
+              "offsetX": 28,
+              "offsetY": -44,
+              "other": 0
+            },
+            {
+              "offsetX": 27,
+              "offsetY": -44,
+              "other": 0
+            },
+            {
+              "offsetX": 27,
+              "offsetY": -44,
+              "other": 0
+            },
+            {
+              "offsetX": 26,
+              "offsetY": -43,
+              "other": 0
+            },
+            {
+              "offsetX": 25,
+              "offsetY": -43,
+              "other": 0
+            }
+          ]
+        ]
       }
     },
     "guillotinecross-male": {
@@ -62367,6 +64132,359 @@
             {
               "offsetX": 18,
               "offsetY": -48,
+              "other": 0
+            }
+          ]
+        ]
+      },
+      "attack3": {
+        "src": "/ro/client/showcase/body/guillotinecross-male-attack3.png?v=3fb6a28b96e4ff9a&b=6",
+        "frameCounts": [
+          8,
+          8,
+          8,
+          8,
+          8,
+          8,
+          8,
+          8
+        ],
+        "columns": 8,
+        "delay": 100,
+        "anchors": [
+          [
+            {
+              "offsetX": -3,
+              "offsetY": -69,
+              "other": 0
+            },
+            {
+              "offsetX": -4,
+              "offsetY": -59,
+              "other": 0
+            },
+            {
+              "offsetX": -5,
+              "offsetY": -59,
+              "other": 0
+            },
+            {
+              "offsetX": -19,
+              "offsetY": -50,
+              "other": 0
+            },
+            {
+              "offsetX": -18,
+              "offsetY": -49,
+              "other": 0
+            },
+            {
+              "offsetX": -17,
+              "offsetY": -49,
+              "other": 0
+            },
+            {
+              "offsetX": -20,
+              "offsetY": -46,
+              "other": 0
+            },
+            {
+              "offsetX": -20,
+              "offsetY": -46,
+              "other": 0
+            }
+          ],
+          [
+            {
+              "offsetX": -3,
+              "offsetY": -69,
+              "other": 0
+            },
+            {
+              "offsetX": -4,
+              "offsetY": -59,
+              "other": 0
+            },
+            {
+              "offsetX": -5,
+              "offsetY": -59,
+              "other": 0
+            },
+            {
+              "offsetX": -19,
+              "offsetY": -50,
+              "other": 0
+            },
+            {
+              "offsetX": -18,
+              "offsetY": -49,
+              "other": 0
+            },
+            {
+              "offsetX": -17,
+              "offsetY": -49,
+              "other": 0
+            },
+            {
+              "offsetX": -20,
+              "offsetY": -46,
+              "other": 0
+            },
+            {
+              "offsetX": -20,
+              "offsetY": -46,
+              "other": 0
+            }
+          ],
+          [
+            {
+              "offsetX": 12,
+              "offsetY": -78,
+              "other": 0
+            },
+            {
+              "offsetX": 1,
+              "offsetY": -79,
+              "other": 0
+            },
+            {
+              "offsetX": 0,
+              "offsetY": -79,
+              "other": 0
+            },
+            {
+              "offsetX": -3,
+              "offsetY": -78,
+              "other": 0
+            },
+            {
+              "offsetX": -4,
+              "offsetY": -78,
+              "other": 0
+            },
+            {
+              "offsetX": -6,
+              "offsetY": -78,
+              "other": 0
+            },
+            {
+              "offsetX": 10,
+              "offsetY": -76,
+              "other": 0
+            },
+            {
+              "offsetX": 11,
+              "offsetY": -76,
+              "other": 0
+            }
+          ],
+          [
+            {
+              "offsetX": 12,
+              "offsetY": -78,
+              "other": 0
+            },
+            {
+              "offsetX": 1,
+              "offsetY": -79,
+              "other": 0
+            },
+            {
+              "offsetX": 0,
+              "offsetY": -79,
+              "other": 0
+            },
+            {
+              "offsetX": -3,
+              "offsetY": -78,
+              "other": 0
+            },
+            {
+              "offsetX": -4,
+              "offsetY": -78,
+              "other": 0
+            },
+            {
+              "offsetX": -6,
+              "offsetY": -78,
+              "other": 0
+            },
+            {
+              "offsetX": 10,
+              "offsetY": -76,
+              "other": 0
+            },
+            {
+              "offsetX": 11,
+              "offsetY": -76,
+              "other": 0
+            }
+          ],
+          [
+            {
+              "offsetX": -11,
+              "offsetY": -78,
+              "other": 0
+            },
+            {
+              "offsetX": 0,
+              "offsetY": -79,
+              "other": 0
+            },
+            {
+              "offsetX": 1,
+              "offsetY": -79,
+              "other": 0
+            },
+            {
+              "offsetX": 4,
+              "offsetY": -78,
+              "other": 0
+            },
+            {
+              "offsetX": 5,
+              "offsetY": -78,
+              "other": 0
+            },
+            {
+              "offsetX": 7,
+              "offsetY": -78,
+              "other": 0
+            },
+            {
+              "offsetX": -9,
+              "offsetY": -76,
+              "other": 0
+            },
+            {
+              "offsetX": -10,
+              "offsetY": -76,
+              "other": 0
+            }
+          ],
+          [
+            {
+              "offsetX": -11,
+              "offsetY": -78,
+              "other": 0
+            },
+            {
+              "offsetX": 0,
+              "offsetY": -79,
+              "other": 0
+            },
+            {
+              "offsetX": 1,
+              "offsetY": -79,
+              "other": 0
+            },
+            {
+              "offsetX": 4,
+              "offsetY": -78,
+              "other": 0
+            },
+            {
+              "offsetX": 5,
+              "offsetY": -78,
+              "other": 0
+            },
+            {
+              "offsetX": 7,
+              "offsetY": -78,
+              "other": 0
+            },
+            {
+              "offsetX": -9,
+              "offsetY": -76,
+              "other": 0
+            },
+            {
+              "offsetX": -10,
+              "offsetY": -76,
+              "other": 0
+            }
+          ],
+          [
+            {
+              "offsetX": 4,
+              "offsetY": -69,
+              "other": 0
+            },
+            {
+              "offsetX": 5,
+              "offsetY": -59,
+              "other": 0
+            },
+            {
+              "offsetX": 6,
+              "offsetY": -59,
+              "other": 0
+            },
+            {
+              "offsetX": 20,
+              "offsetY": -50,
+              "other": 0
+            },
+            {
+              "offsetX": 19,
+              "offsetY": -49,
+              "other": 0
+            },
+            {
+              "offsetX": 18,
+              "offsetY": -49,
+              "other": 0
+            },
+            {
+              "offsetX": 21,
+              "offsetY": -46,
+              "other": 0
+            },
+            {
+              "offsetX": 21,
+              "offsetY": -46,
+              "other": 0
+            }
+          ],
+          [
+            {
+              "offsetX": 4,
+              "offsetY": -69,
+              "other": 0
+            },
+            {
+              "offsetX": 5,
+              "offsetY": -59,
+              "other": 0
+            },
+            {
+              "offsetX": 6,
+              "offsetY": -59,
+              "other": 0
+            },
+            {
+              "offsetX": 20,
+              "offsetY": -50,
+              "other": 0
+            },
+            {
+              "offsetX": 19,
+              "offsetY": -49,
+              "other": 0
+            },
+            {
+              "offsetX": 18,
+              "offsetY": -49,
+              "other": 0
+            },
+            {
+              "offsetX": 21,
+              "offsetY": -46,
+              "other": 0
+            },
+            {
+              "offsetX": 21,
+              "offsetY": -46,
               "other": 0
             }
           ]
@@ -693937,7 +696055,7 @@
       "16": {
         "assassin-male": {
           "stand": {
-            "src": "/ro/client/showcase/equipment/view-16-weapon-assassin-male-stand.png?v=829fbe36cb205919&b=5",
+            "src": "/ro/client/showcase/equipment/view-16-weapon-assassin-male-stand.png?v=829fbe36cb205919&b=7",
             "frameCounts": [
               3,
               3,
@@ -693994,7 +696112,7 @@
             ]
           },
           "walk": {
-            "src": "/ro/client/showcase/equipment/view-16-weapon-assassin-male-walk.png?v=79147e5a941e3a1b&b=5",
+            "src": "/ro/client/showcase/equipment/view-16-weapon-assassin-male-walk.png?v=79147e5a941e3a1b&b=7",
             "frameCounts": [
               8,
               8,
@@ -694091,7 +696209,7 @@
             ]
           },
           "sit": {
-            "src": "/ro/client/showcase/equipment/view-16-weapon-assassin-male-sit.png?v=829fbe36cb205919&b=5",
+            "src": "/ro/client/showcase/equipment/view-16-weapon-assassin-male-sit.png?v=829fbe36cb205919&b=7",
             "frameCounts": [
               3,
               3,
@@ -694148,7 +696266,7 @@
             ]
           },
           "attack": {
-            "src": "/ro/client/showcase/equipment/view-16-weapon-assassin-male-attack.png?v=644e0fea79522733&b=5",
+            "src": "/ro/client/showcase/equipment/view-16-weapon-assassin-male-attack.png?v=644e0fea79522733&b=7",
             "frameCounts": [
               6,
               6,
@@ -694229,7 +696347,7 @@
             ]
           },
           "bowAttack": {
-            "src": "/ro/client/showcase/equipment/view-16-weapon-assassin-male-bowAttack.png?v=20bdbb40db0c7718&b=5",
+            "src": "/ro/client/showcase/equipment/view-16-weapon-assassin-male-bowAttack.png?v=20bdbb40db0c7718&b=7",
             "frameCounts": [
               9,
               9,
@@ -694332,11 +696450,110 @@
                 null
               ]
             ]
+          },
+          "attack3": {
+            "src": "/ro/client/showcase/equipment/view-16-weapon-assassin-male-attack3.png?v=0459cf2226abd6bb&b=7",
+            "frameCounts": [
+              8,
+              8,
+              8,
+              8,
+              8,
+              8,
+              8,
+              8
+            ],
+            "columns": 8,
+            "delay": 100,
+            "anchors": [
+              [
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              [
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              [
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              [
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              [
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              [
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              [
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              [
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ]
+            ],
+            "frameWidth": 106,
+            "originX": 53
           }
         },
         "assassincross-male": {
           "stand": {
-            "src": "/ro/client/showcase/equipment/view-16-weapon-assassin-male-stand.png?v=829fbe36cb205919&b=5",
+            "src": "/ro/client/showcase/equipment/view-16-weapon-assassin-male-stand.png?v=829fbe36cb205919&b=7",
             "frameCounts": [
               3,
               3,
@@ -694393,7 +696610,7 @@
             ]
           },
           "walk": {
-            "src": "/ro/client/showcase/equipment/view-16-weapon-assassin-male-walk.png?v=79147e5a941e3a1b&b=5",
+            "src": "/ro/client/showcase/equipment/view-16-weapon-assassin-male-walk.png?v=79147e5a941e3a1b&b=7",
             "frameCounts": [
               8,
               8,
@@ -694490,7 +696707,7 @@
             ]
           },
           "sit": {
-            "src": "/ro/client/showcase/equipment/view-16-weapon-assassin-male-sit.png?v=829fbe36cb205919&b=5",
+            "src": "/ro/client/showcase/equipment/view-16-weapon-assassin-male-sit.png?v=829fbe36cb205919&b=7",
             "frameCounts": [
               3,
               3,
@@ -694547,7 +696764,7 @@
             ]
           },
           "attack": {
-            "src": "/ro/client/showcase/equipment/view-16-weapon-assassin-male-attack.png?v=644e0fea79522733&b=5",
+            "src": "/ro/client/showcase/equipment/view-16-weapon-assassin-male-attack.png?v=644e0fea79522733&b=7",
             "frameCounts": [
               6,
               6,
@@ -694628,7 +696845,7 @@
             ]
           },
           "bowAttack": {
-            "src": "/ro/client/showcase/equipment/view-16-weapon-assassin-male-bowAttack.png?v=20bdbb40db0c7718&b=5",
+            "src": "/ro/client/showcase/equipment/view-16-weapon-assassin-male-bowAttack.png?v=20bdbb40db0c7718&b=7",
             "frameCounts": [
               9,
               9,
@@ -694731,11 +696948,110 @@
                 null
               ]
             ]
+          },
+          "attack3": {
+            "src": "/ro/client/showcase/equipment/view-16-weapon-assassin-male-attack3.png?v=0459cf2226abd6bb&b=7",
+            "frameCounts": [
+              8,
+              8,
+              8,
+              8,
+              8,
+              8,
+              8,
+              8
+            ],
+            "columns": 8,
+            "delay": 100,
+            "anchors": [
+              [
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              [
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              [
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              [
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              [
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              [
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              [
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              [
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ]
+            ],
+            "frameWidth": 106,
+            "originX": 53
           }
         },
         "guillotinecross-male": {
           "stand": {
-            "src": "/ro/client/showcase/equipment/view-16-weapon-assassin-male-stand.png?v=829fbe36cb205919&b=5",
+            "src": "/ro/client/showcase/equipment/view-16-weapon-assassin-male-stand.png?v=829fbe36cb205919&b=7",
             "frameCounts": [
               3,
               3,
@@ -694792,7 +697108,7 @@
             ]
           },
           "walk": {
-            "src": "/ro/client/showcase/equipment/view-16-weapon-assassin-male-walk.png?v=79147e5a941e3a1b&b=5",
+            "src": "/ro/client/showcase/equipment/view-16-weapon-assassin-male-walk.png?v=79147e5a941e3a1b&b=7",
             "frameCounts": [
               8,
               8,
@@ -694889,7 +697205,7 @@
             ]
           },
           "sit": {
-            "src": "/ro/client/showcase/equipment/view-16-weapon-assassin-male-sit.png?v=829fbe36cb205919&b=5",
+            "src": "/ro/client/showcase/equipment/view-16-weapon-assassin-male-sit.png?v=829fbe36cb205919&b=7",
             "frameCounts": [
               3,
               3,
@@ -694946,7 +697262,7 @@
             ]
           },
           "attack": {
-            "src": "/ro/client/showcase/equipment/view-16-weapon-assassin-male-attack.png?v=644e0fea79522733&b=5",
+            "src": "/ro/client/showcase/equipment/view-16-weapon-assassin-male-attack.png?v=644e0fea79522733&b=7",
             "frameCounts": [
               6,
               6,
@@ -695027,7 +697343,7 @@
             ]
           },
           "bowAttack": {
-            "src": "/ro/client/showcase/equipment/view-16-weapon-assassin-male-bowAttack.png?v=20bdbb40db0c7718&b=5",
+            "src": "/ro/client/showcase/equipment/view-16-weapon-assassin-male-bowAttack.png?v=20bdbb40db0c7718&b=7",
             "frameCounts": [
               9,
               9,
@@ -695130,11 +697446,110 @@
                 null
               ]
             ]
+          },
+          "attack3": {
+            "src": "/ro/client/showcase/equipment/view-16-weapon-assassin-male-attack3.png?v=0459cf2226abd6bb&b=7",
+            "frameCounts": [
+              8,
+              8,
+              8,
+              8,
+              8,
+              8,
+              8,
+              8
+            ],
+            "columns": 8,
+            "delay": 100,
+            "anchors": [
+              [
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              [
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              [
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              [
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              [
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              [
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              [
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              [
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ]
+            ],
+            "frameWidth": 106,
+            "originX": 53
           }
         },
         "assassin-female": {
           "stand": {
-            "src": "/ro/client/showcase/equipment/view-16-weapon-assassin-female-stand.png?v=829fbe36cb205919&b=5",
+            "src": "/ro/client/showcase/equipment/view-16-weapon-assassin-female-stand.png?v=829fbe36cb205919&b=7",
             "frameCounts": [
               3,
               3,
@@ -695191,7 +697606,7 @@
             ]
           },
           "walk": {
-            "src": "/ro/client/showcase/equipment/view-16-weapon-assassin-female-walk.png?v=79147e5a941e3a1b&b=5",
+            "src": "/ro/client/showcase/equipment/view-16-weapon-assassin-female-walk.png?v=79147e5a941e3a1b&b=7",
             "frameCounts": [
               8,
               8,
@@ -695288,7 +697703,7 @@
             ]
           },
           "sit": {
-            "src": "/ro/client/showcase/equipment/view-16-weapon-assassin-female-sit.png?v=829fbe36cb205919&b=5",
+            "src": "/ro/client/showcase/equipment/view-16-weapon-assassin-female-sit.png?v=829fbe36cb205919&b=7",
             "frameCounts": [
               3,
               3,
@@ -695345,7 +697760,7 @@
             ]
           },
           "attack": {
-            "src": "/ro/client/showcase/equipment/view-16-weapon-assassin-female-attack.png?v=0aa8d185ade28617&b=5",
+            "src": "/ro/client/showcase/equipment/view-16-weapon-assassin-female-attack.png?v=0aa8d185ade28617&b=7",
             "frameCounts": [
               6,
               6,
@@ -695426,7 +697841,7 @@
             ]
           },
           "bowAttack": {
-            "src": "/ro/client/showcase/equipment/view-16-weapon-assassin-female-bowAttack.png?v=20bdbb40db0c7718&b=5",
+            "src": "/ro/client/showcase/equipment/view-16-weapon-assassin-female-bowAttack.png?v=20bdbb40db0c7718&b=7",
             "frameCounts": [
               9,
               9,
@@ -695529,11 +697944,110 @@
                 null
               ]
             ]
+          },
+          "attack3": {
+            "src": "/ro/client/showcase/equipment/view-16-weapon-assassin-female-attack3.png?v=19c0703662c73fba&b=7",
+            "frameCounts": [
+              8,
+              8,
+              8,
+              8,
+              8,
+              8,
+              8,
+              8
+            ],
+            "columns": 8,
+            "delay": 100,
+            "anchors": [
+              [
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              [
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              [
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              [
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              [
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              [
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              [
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              [
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ]
+            ],
+            "frameWidth": 116,
+            "originX": 58
           }
         },
         "assassincross-female": {
           "stand": {
-            "src": "/ro/client/showcase/equipment/view-16-weapon-assassin-female-stand.png?v=829fbe36cb205919&b=5",
+            "src": "/ro/client/showcase/equipment/view-16-weapon-assassin-female-stand.png?v=829fbe36cb205919&b=7",
             "frameCounts": [
               3,
               3,
@@ -695590,7 +698104,7 @@
             ]
           },
           "walk": {
-            "src": "/ro/client/showcase/equipment/view-16-weapon-assassin-female-walk.png?v=79147e5a941e3a1b&b=5",
+            "src": "/ro/client/showcase/equipment/view-16-weapon-assassin-female-walk.png?v=79147e5a941e3a1b&b=7",
             "frameCounts": [
               8,
               8,
@@ -695687,7 +698201,7 @@
             ]
           },
           "sit": {
-            "src": "/ro/client/showcase/equipment/view-16-weapon-assassin-female-sit.png?v=829fbe36cb205919&b=5",
+            "src": "/ro/client/showcase/equipment/view-16-weapon-assassin-female-sit.png?v=829fbe36cb205919&b=7",
             "frameCounts": [
               3,
               3,
@@ -695744,7 +698258,7 @@
             ]
           },
           "attack": {
-            "src": "/ro/client/showcase/equipment/view-16-weapon-assassin-female-attack.png?v=0aa8d185ade28617&b=5",
+            "src": "/ro/client/showcase/equipment/view-16-weapon-assassin-female-attack.png?v=0aa8d185ade28617&b=7",
             "frameCounts": [
               6,
               6,
@@ -695825,7 +698339,7 @@
             ]
           },
           "bowAttack": {
-            "src": "/ro/client/showcase/equipment/view-16-weapon-assassin-female-bowAttack.png?v=20bdbb40db0c7718&b=5",
+            "src": "/ro/client/showcase/equipment/view-16-weapon-assassin-female-bowAttack.png?v=20bdbb40db0c7718&b=7",
             "frameCounts": [
               9,
               9,
@@ -695928,11 +698442,110 @@
                 null
               ]
             ]
+          },
+          "attack3": {
+            "src": "/ro/client/showcase/equipment/view-16-weapon-assassin-female-attack3.png?v=19c0703662c73fba&b=7",
+            "frameCounts": [
+              8,
+              8,
+              8,
+              8,
+              8,
+              8,
+              8,
+              8
+            ],
+            "columns": 8,
+            "delay": 100,
+            "anchors": [
+              [
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              [
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              [
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              [
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              [
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              [
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              [
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              [
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ]
+            ],
+            "frameWidth": 116,
+            "originX": 58
           }
         },
         "guillotinecross-female": {
           "stand": {
-            "src": "/ro/client/showcase/equipment/view-16-weapon-assassin-female-stand.png?v=829fbe36cb205919&b=5",
+            "src": "/ro/client/showcase/equipment/view-16-weapon-assassin-female-stand.png?v=829fbe36cb205919&b=7",
             "frameCounts": [
               3,
               3,
@@ -695989,7 +698602,7 @@
             ]
           },
           "walk": {
-            "src": "/ro/client/showcase/equipment/view-16-weapon-assassin-female-walk.png?v=79147e5a941e3a1b&b=5",
+            "src": "/ro/client/showcase/equipment/view-16-weapon-assassin-female-walk.png?v=79147e5a941e3a1b&b=7",
             "frameCounts": [
               8,
               8,
@@ -696086,7 +698699,7 @@
             ]
           },
           "sit": {
-            "src": "/ro/client/showcase/equipment/view-16-weapon-assassin-female-sit.png?v=829fbe36cb205919&b=5",
+            "src": "/ro/client/showcase/equipment/view-16-weapon-assassin-female-sit.png?v=829fbe36cb205919&b=7",
             "frameCounts": [
               3,
               3,
@@ -696143,7 +698756,7 @@
             ]
           },
           "attack": {
-            "src": "/ro/client/showcase/equipment/view-16-weapon-assassin-female-attack.png?v=0aa8d185ade28617&b=5",
+            "src": "/ro/client/showcase/equipment/view-16-weapon-assassin-female-attack.png?v=0aa8d185ade28617&b=7",
             "frameCounts": [
               6,
               6,
@@ -696224,7 +698837,7 @@
             ]
           },
           "bowAttack": {
-            "src": "/ro/client/showcase/equipment/view-16-weapon-assassin-female-bowAttack.png?v=20bdbb40db0c7718&b=5",
+            "src": "/ro/client/showcase/equipment/view-16-weapon-assassin-female-bowAttack.png?v=20bdbb40db0c7718&b=7",
             "frameCounts": [
               9,
               9,
@@ -696327,6 +698940,105 @@
                 null
               ]
             ]
+          },
+          "attack3": {
+            "src": "/ro/client/showcase/equipment/view-16-weapon-assassin-female-attack3.png?v=19c0703662c73fba&b=7",
+            "frameCounts": [
+              8,
+              8,
+              8,
+              8,
+              8,
+              8,
+              8,
+              8
+            ],
+            "columns": 8,
+            "delay": 100,
+            "anchors": [
+              [
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              [
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              [
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              [
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              [
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              [
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              [
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              [
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ]
+            ],
+            "frameWidth": 116,
+            "originX": 58
           }
         }
       },
@@ -733415,6 +736127,616 @@
           }
         }
       }
+    },
+    "weaponTrailByView": {
+      "16": {
+        "assassin-male": {
+          "attack3": {
+            "src": "/ro/client/showcase/equipment/view-16-weapon-assassin-male-trail-attack3.png?v=3dcda3e22d6cf302&b=7",
+            "frameCounts": [
+              8,
+              8,
+              8,
+              8,
+              8,
+              8,
+              8,
+              8
+            ],
+            "columns": 8,
+            "delay": 100,
+            "anchors": [
+              [
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              [
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              [
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              [
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              [
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              [
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              [
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              [
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ]
+            ],
+            "frameWidth": 148,
+            "originX": 74
+          }
+        },
+        "assassincross-male": {
+          "attack3": {
+            "src": "/ro/client/showcase/equipment/view-16-weapon-assassin-male-trail-attack3.png?v=3dcda3e22d6cf302&b=7",
+            "frameCounts": [
+              8,
+              8,
+              8,
+              8,
+              8,
+              8,
+              8,
+              8
+            ],
+            "columns": 8,
+            "delay": 100,
+            "anchors": [
+              [
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              [
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              [
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              [
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              [
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              [
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              [
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              [
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ]
+            ],
+            "frameWidth": 148,
+            "originX": 74
+          }
+        },
+        "guillotinecross-male": {
+          "attack3": {
+            "src": "/ro/client/showcase/equipment/view-16-weapon-assassin-male-trail-attack3.png?v=3dcda3e22d6cf302&b=7",
+            "frameCounts": [
+              8,
+              8,
+              8,
+              8,
+              8,
+              8,
+              8,
+              8
+            ],
+            "columns": 8,
+            "delay": 100,
+            "anchors": [
+              [
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              [
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              [
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              [
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              [
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              [
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              [
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              [
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ]
+            ],
+            "frameWidth": 148,
+            "originX": 74
+          }
+        },
+        "assassin-female": {
+          "attack3": {
+            "src": "/ro/client/showcase/equipment/view-16-weapon-assassin-female-trail-attack3.png?v=d12a02dd976f5f69&b=7",
+            "frameCounts": [
+              8,
+              8,
+              8,
+              8,
+              8,
+              8,
+              8,
+              8
+            ],
+            "columns": 8,
+            "delay": 100,
+            "anchors": [
+              [
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              [
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              [
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              [
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              [
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              [
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              [
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              [
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ]
+            ],
+            "frameWidth": 152,
+            "originX": 76
+          }
+        },
+        "assassincross-female": {
+          "attack3": {
+            "src": "/ro/client/showcase/equipment/view-16-weapon-assassin-female-trail-attack3.png?v=d12a02dd976f5f69&b=7",
+            "frameCounts": [
+              8,
+              8,
+              8,
+              8,
+              8,
+              8,
+              8,
+              8
+            ],
+            "columns": 8,
+            "delay": 100,
+            "anchors": [
+              [
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              [
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              [
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              [
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              [
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              [
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              [
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              [
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ]
+            ],
+            "frameWidth": 152,
+            "originX": 76
+          }
+        },
+        "guillotinecross-female": {
+          "attack3": {
+            "src": "/ro/client/showcase/equipment/view-16-weapon-assassin-female-trail-attack3.png?v=d12a02dd976f5f69&b=7",
+            "frameCounts": [
+              8,
+              8,
+              8,
+              8,
+              8,
+              8,
+              8,
+              8
+            ],
+            "columns": 8,
+            "delay": 100,
+            "anchors": [
+              [
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              [
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              [
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              [
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              [
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              [
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              [
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              [
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+              ]
+            ],
+            "frameWidth": 152,
+            "originX": 76
+          }
+        }
+      }
     }
   },
   "controls": {
@@ -733424,8 +736746,8 @@
   "assetVersioning": {
     "strategy": "per-file-sha256-query",
     "hashPrefixLength": 16,
-    "buildEpoch": 5,
-    "uniqueAssets": 4510,
-    "references": 8570
+    "buildEpoch": 7,
+    "uniqueAssets": 4520,
+    "references": 8588
   }
 }

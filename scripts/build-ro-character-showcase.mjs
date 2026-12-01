@@ -32,12 +32,15 @@ const frameWidth = 96;
 const frameHeight = 160;
 const originX = 48;
 const originY = 108;
+// Sheet name: first ACT action of the group (action x 8 directions; PC actions roBrowserLegacy EntityAction.js:161-173). 'attack' is
+// action 4, READYFIGHT; 'bowAttack' action 10, ATTACK2; 'attack3' action 11, ATTACK3 (a katar's attack: WeaponAction.js:168).
 const groups = {
   stand: 0,
   walk: 8,
   sit: 16,
   attack: 32,
   bowAttack: 80,
+  attack3: 88,
 };
 // Scoped incremental rebuild. Defaults reproduce the original full build.
 //   RO_SHOWCASE_SCOPE=body,hair,controls   (default: all three)
@@ -102,7 +105,7 @@ const findAct = (root, name) => {
   return match ? join(root, match.name) : null;
 };
 
-async function transformLayer(frame, layer) {
+async function transformLayer(frame, layer, cellOriginX = originX) {
   if (!frame || layer.spriteIndex < 0) return null;
   let image = sharp(frame.rgba, {
     raw: { width: frame.width, height: frame.height, channels: 4 },
@@ -117,14 +120,15 @@ async function transformLayer(frame, layer) {
       background: { r: 0, g: 0, b: 0, alpha: 0 },
     });
   const rendered = await image.png().toBuffer({ resolveWithObject: true });
-  const left = Math.round(originX + layer.offsetX - rendered.info.width / 2);
+  const left = Math.round(cellOriginX + layer.offsetX - rendered.info.width / 2);
   const top = Math.round(originY + layer.offsetY - rendered.info.height / 2);
-  if (rendered.info.width <= frameWidth && rendered.info.height <= frameHeight)
+  const cellWidth = cellOriginX * 2;
+  if (rendered.info.width <= cellWidth && rendered.info.height <= frameHeight)
     return { input: rendered.data, left, top };
-  // G8L-211 weapon-fill: a layer bigger than the 96x160 cell (e.g. a long polearm) makes sharp refuse to composite it;
+  // G8L-211 weapon-fill: a layer bigger than the cell (e.g. a long polearm) makes sharp refuse to composite it;
   // keep what falls inside the cell, which is all the cell can show.
   const x0 = Math.max(0, -left), y0 = Math.max(0, -top);
-  const x1 = Math.min(rendered.info.width, frameWidth - left), y1 = Math.min(rendered.info.height, frameHeight - top);
+  const x1 = Math.min(rendered.info.width, cellWidth - left), y1 = Math.min(rendered.info.height, frameHeight - top);
   if (x1 <= x0 || y1 <= y0) return null;
   const input = await sharp(rendered.data)
     .extract({ left: x0, top: y0, width: x1 - x0, height: y1 - y0 })
@@ -133,7 +137,7 @@ async function transformLayer(frame, layer) {
   return { input, left: left + x0, top: top + y0 };
 }
 
-async function renderFrame(spr, frame, part = 'full') {
+async function renderFrame(spr, frame, part = 'full', cellWidth = frameWidth) {
   const composites = [];
   const marker = frame.layers.findIndex((layer) => layer.spriteIndex < 0);
   const layers = frame.layers.filter((layer, index) => {
@@ -145,12 +149,12 @@ async function renderFrame(spr, frame, part = 'full') {
     const absoluteIndex = layer.spriteType
       ? spr.indexedCount + layer.spriteIndex
       : layer.spriteIndex;
-    const rendered = await transformLayer(spr.frames[absoluteIndex], layer);
+    const rendered = await transformLayer(spr.frames[absoluteIndex], layer, cellWidth / 2);
     if (rendered) composites.push(rendered);
   }
   return sharp({
     create: {
-      width: frameWidth,
+      width: cellWidth,
       height: frameHeight,
       channels: 4,
       background: { r: 0, g: 0, b: 0, alpha: 0 },
@@ -168,6 +172,7 @@ async function buildSheet(
   actionName,
   baseAction,
   part = 'full',
+  fit = false,
 ) {
   const act = decodeAct(readFileSync(pair.actPath));
   const spr = decodeSpr(readFileSync(pair.sprPath));
@@ -176,6 +181,20 @@ async function buildSheet(
     throw new Error(`${targetKey} 缺少 ${actionName} 八方向動作`);
   const frameCounts = directions.map((action) => action.frames.length);
   const columns = Math.max(...frameCounts);
+  // G8L-211 R2 fit: a sheet whose layers reach past the 96-wide cell (a katar's ATTACK3 blade, its trail) gets a cell wide enough, centred
+  // on the same origin (frameWidth / originX on the sheet), instead of losing the tips. Sheets that fit keep the shared 96 x 160 cell.
+  let half = 0;
+  if (fit)
+    for (const action of directions)
+      for (const frame of action.frames)
+        for (const layer of frame.layers) {
+          if (layer.spriteIndex < 0) continue;
+          const image = spr.frames[layer.spriteType ? spr.indexedCount + layer.spriteIndex : layer.spriteIndex];
+          if (!image) continue;
+          const w = image.width * Math.abs(layer.scaleX), h = image.height * Math.abs(layer.scaleY);
+          half = Math.max(half, Math.abs(layer.offsetX) + (layer.rotation ? Math.hypot(w, h) : w) / 2);
+        }
+  const cellWidth = Math.max(frameWidth, 2 * Math.ceil(half + 1));
   const tiles = [];
   for (let direction = 0; direction < 8; direction += 1) {
     for (let frame = 0; frame < frameCounts[direction]; frame += 1) {
@@ -184,8 +203,9 @@ async function buildSheet(
           spr,
           directions[direction].frames[frame],
           part,
+          cellWidth,
         ),
-        left: frame * frameWidth,
+        left: frame * cellWidth,
         top: direction * frameHeight,
       });
     }
@@ -194,7 +214,7 @@ async function buildSheet(
   const fileName = `${targetKey}${part === 'full' ? '' : `-${part}`}-${actionName}.png`;
   await sharp({
     create: {
-      width: columns * frameWidth,
+      width: columns * cellWidth,
       height: 8 * frameHeight,
       channels: 4,
       background: { r: 0, g: 0, b: 0, alpha: 0 },
@@ -211,6 +231,7 @@ async function buildSheet(
     anchors: directions.map((action) =>
       action.frames.map((frame) => frame.anchors?.[0] ?? null),
     ),
+    ...(cellWidth !== frameWidth ? { frameWidth: cellWidth, originX: cellWidth / 2 } : {}),
   };
 }
 
@@ -288,38 +309,48 @@ if (process.env.RO_SHOWCASE_WEAPON_VIEW || process.env.RO_SHOWCASE_SHIELDS) {
   const bodyKeys = Object.keys(current.body);
   const noneRows = (have, missing) => Object.fromEntries(bodyKeys.filter((bodyKey) => !have(bodyKey)).map((bodyKey) => [bodyKey, missing.get(bodyKey) ?? 'WeaponJobTable has no sprite for this job key']));
   // One sheet set per client sprite and sex, filed under every body key that sprite serves.
-  const buildSheets = async (sources, nameFor, tag, noAction, fresh, needed = () => true) => {
+  // G8L-211 R2 fit: weapon sheets get a cell wide enough for a layer that reaches past 96 px (a katar's ATTACK3 blade); trailFresh (weapons only) takes
+  // the swing trail Legacy draws right after the weapon (EntityRender.js:457-463) as its own sheet set, only the groups its ACT draws in.
+  const buildSheets = async (sources, nameFor, tag, noAction, fresh, needed = () => true, { fit = false, trailFresh = null } = {}) => {
     // a sprite no wanted body key uses (no manifest.body, or a shield entry already there) is not drawn: no orphan PNG
     const jobsToDo = [...sources].flatMap(([sprite, { sexes, keys }]) => Object.entries(sexes).filter(([sex]) => keys[sex].some((key) => current.body[`${key}-${sex}`] && needed(`${key}-${sex}`)))
-      .map(([sex, { act, spr }]) => ({ sprite, keys, sex, act, spr })));
+      .map(([sex, { act, spr, trail }]) => ({ sprite, keys, sex, act, spr, trail })));
     // Sprites are independent (each its own file names, record rows get sorted at the end): a small pool, since one sheet is ~all single-threaded JS.
     await Promise.all(Array.from({ length: Math.min(Number(process.env.RO_SHOWCASE_JOBS) || 8, jobsToDo.length) }, async () => {
       for (let job = jobsToDo.shift(); job; job = jobsToDo.shift()) await one(job);
     }));
-    async function one({ sprite, keys, sex, act, spr }) {
-      const actCount = decodeAct(readVerified(act)).actions.length; readVerified(spr);
-      const name = nameFor(keys[sex][0], sex), sheets = {};
-      for (const [actionName, actionIndex] of Object.entries(groups)) {
-        if (actCount < actionIndex + 8) { noAction.push({ ...tag, sprite, sex, action: actionName }); continue; }
-        const sheet = await buildSheet({ actPath: act.path, sprPath: spr.path }, join(outputRoot, 'equipment'), name, actionName, actionIndex);
-        sheets[actionName] = { ...sheet, anchors: sheet.anchors.map((frames) => frames.map(() => null)) };
-        const file = `${name}-${actionName}.png`, bytes = readFileSync(join(outputRoot, 'equipment', file));
-        record.files.push({ path: file, bytes: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex'), ...tag, sex, action: actionName, sprite,
-          sources: [act, spr].map((row) => ({ clientPath: row.clientPath, grf: row.source, sha256: row.sha256 })) });
+    async function one({ sprite, keys, sex, act, spr, trail }) {
+      const built = {};
+      for (const [part, pair, suffix] of [['weapon', { act, spr }, ''], ...(trail && trailFresh ? [['trail', trail, '-trail']] : [])]) {
+        const actCount = decodeAct(readVerified(pair.act)).actions.length; readVerified(pair.spr);
+        const name = `${nameFor(keys[sex][0], sex)}${suffix}`, sheets = {};
+        for (const [actionName, actionIndex] of Object.entries(groups)) {
+          if (actCount < actionIndex + 8) { if (part === 'weapon') noAction.push({ ...tag, sprite, sex, action: actionName }); continue; }
+          const sheet = await buildSheet({ actPath: pair.act.path, sprPath: pair.spr.path }, join(outputRoot, 'equipment'), name, actionName, actionIndex, 'full', fit);
+          const file = `${name}-${actionName}.png`, bytes = readFileSync(join(outputRoot, 'equipment', file));
+          if (part === 'trail' && (await sharp(bytes).stats()).channels[3].max === 0) { rmSync(join(outputRoot, 'equipment', file)); continue; }
+          sheets[actionName] = { ...sheet, anchors: sheet.anchors.map((frames) => frames.map(() => null)) };
+          record.files.push({ path: file, bytes: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex'), ...tag, sex, action: actionName, sprite,
+            ...(part === 'trail' ? { part } : {}), sources: [pair.act, pair.spr].map((row) => ({ clientPath: row.clientPath, grf: row.source, sha256: row.sha256 })) });
+        }
+        if (Object.keys(sheets).length || part === 'weapon') built[part] = sheets;
       }
-      for (const key of keys[sex]) if (current.body[`${key}-${sex}`]) fresh[`${key}-${sex}`] = sheets;
+      for (const key of keys[sex]) if (current.body[`${key}-${sex}`]) {
+        fresh[`${key}-${sex}`] = built.weapon;
+        if (built.trail) trailFresh[`${key}-${sex}`] = built.trail;
+      }
     }
   };
   const views = process.env.RO_SHOWCASE_WEAPON_VIEW === 'all' ? await weaponTableViews(robrowserRoot)
     : String(process.env.RO_SHOWCASE_WEAPON_VIEW ?? '').split(',').filter(Boolean).map(Number);
   // One stamping pass per run (one build epoch); the new sheets are stamped together after every view and shield is built.
-  const fresh = { weaponByView: {}, shield: {}, assetVersioning: current.assetVersioning };
+  const fresh = { weaponByView: {}, weaponTrailByView: {}, shield: {}, assetVersioning: current.assetVersioning };
   for (const view of views) {
     const missing = new Map(), noAction = [];
-    fresh.weaponByView[view] = {};
+    fresh.weaponByView[view] = {}; fresh.weaponTrailByView[view] = {};
     const sources = await weaponViewSources({ clientRoot, robrowserRoot, jobs, view, onMissing: (key, sex, path) => missing.set(`${key}-${sex}`, path) });
     record.files = record.files.filter((row) => row.view !== view);
-    await buildSheets(sources, (key, sex) => `view-${view}-weapon-${key}-${sex}`, { view }, noAction, fresh.weaponByView[view]);
+    await buildSheets(sources, (key, sex) => `view-${view}-weapon-${key}-${sex}`, { view }, noAction, fresh.weaponByView[view], undefined, { fit: true, trailFresh: fresh.weaponTrailByView[view] });
     coverage.weapon.noAction = [...coverage.weapon.noAction.filter((row) => row.view !== view), ...noAction];
     coverage.weapon.views = [...new Set([...coverage.weapon.views, view])].sort((a, b) => a - b);
     coverage.weapon.none[view] = noneRows((bodyKey) => fresh.weaponByView[view][bodyKey], missing);
@@ -344,6 +375,7 @@ if (process.env.RO_SHOWCASE_WEAPON_VIEW || process.env.RO_SHOWCASE_SHIELDS) {
   }
   const stamped = stampShowcaseAssetHashes(fresh, repo);
   current.equipment.weaponByView = { ...current.equipment.weaponByView, ...fresh.weaponByView };
+  for (const [view, rows] of Object.entries(fresh.weaponTrailByView)) if (Object.keys(rows).length) current.equipment.weaponTrailByView = { ...current.equipment.weaponTrailByView, [view]: rows };
   current.equipment.shield = Object.fromEntries([...new Set([...Object.keys(current.equipment.shield ?? {}), ...Object.keys(fresh.shield)])]
     .map((name) => [name, { ...current.equipment.shield?.[name], ...fresh.shield[name] }]));
   // stampShowcaseAssetHashes only counted the new sheets; the totals describe the whole manifest.
@@ -377,13 +409,17 @@ if (process.env.RO_CLIENT_FULL_ROOT) {
     source: 'Authorized RO client body ACT/SPR (data\\sprite\\인간족\\몸통) rendered by scripts/build-ro-character-showcase.mjs; private bytes, not in Git.',
     nameSource: 'roBrowser src/DB/Jobs/JobNameTable.js (snapshot b6ee6af5) via scripts/data/ro-job-table.json keys',
     runtimeDir: 'public/ro/client/showcase/body', files: [] };
+  // G8L-211 R2: RO_SHOWCASE_BODY_KEYS=<key,...> also gives those existing keys the action groups they lack (their other sheets untouched).
+  const fill = new Set(String(process.env.RO_SHOWCASE_BODY_KEYS ?? '').split(',').filter(Boolean));
   const fresh = { body: {} };
   for (const [job, { sprite, sexes }] of sources) for (const [sex, { act, spr }] of Object.entries(sexes)) {
     const key = `${job}-${sex}`;
-    if (current.body[key]) continue;
+    if (current.body[key] && !fill.has(key)) continue;
+    const missing = Object.entries(groups).filter(([actionName]) => !current.body[key]?.[actionName]);
+    if (!missing.length) continue;
     readVerified(act); readVerified(spr);
     fresh.body[key] = {};
-    for (const [actionName, actionIndex] of Object.entries(groups)) {
+    for (const [actionName, actionIndex] of missing) {
       fresh.body[key][actionName] = await buildSheet({ actPath: act.path, sprPath: spr.path }, join(outputRoot, 'body'), key, actionName, actionIndex);
       const file = `${key}-${actionName}.png`, bytes = readFileSync(join(outputRoot, 'body', file));
       record.files.push({ path: file, bytes: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex'), job, sex, action: actionName, sprite,
@@ -394,7 +430,7 @@ if (process.env.RO_CLIENT_FULL_ROOT) {
   if (added.length) {
     fresh.assetVersioning = current.assetVersioning;
     const stamped = stampShowcaseAssetHashes(fresh, repo);
-    for (const key of Object.keys(fresh.body).sort()) current.body[key] = fresh.body[key];
+    for (const key of Object.keys(fresh.body).sort()) current.body[key] = { ...current.body[key], ...fresh.body[key] };
     current.assetVersioning = { ...current.assetVersioning, buildEpoch: stamped.buildEpoch,
       uniqueAssets: current.assetVersioning.uniqueAssets + stamped.uniqueAssets, references: current.assetVersioning.references + stamped.references };
     writeFileSync(outputManifestPath, `${JSON.stringify(current, null, 2)}\n`);
@@ -404,7 +440,7 @@ if (process.env.RO_CLIENT_FULL_ROOT) {
     const { files, ...head } = record;
     writeFileSync(recordPath, `${JSON.stringify({ ...head, files }, null, 2)}\n`);
   }
-  console.log(`角色展示台職業身體：新增 ${added.length} 組（${added.length * Object.keys(groups).length} 張）；共 ${Object.keys(current.body).length} 組。`);
+  console.log(`角色展示台職業身體：新增或補齊 ${added.length} 組（${added.reduce((sum, key) => sum + Object.keys(fresh.body[key]).length, 0)} 張）；共 ${Object.keys(current.body).length} 組。`);
   process.exit(0);
 }
 

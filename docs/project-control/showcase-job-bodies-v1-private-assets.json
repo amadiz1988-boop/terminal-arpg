@@ -3,8 +3,8 @@
   "source": "Authorized RO client body ACT/SPR (data\\sprite\\인간족\\몸통) rendered by scripts/build-ro-character-showcase.mjs; private bytes, not in Git.",
   "nameSource": "roBrowser src/DB/Jobs/JobNameTable.js (snapshot b6ee6af5) via scripts/data/ro-job-table.json keys",
   "runtimeDir": "public/ro/client/showcase/body",
-  "fileCount": 370,
-  "totalBytes": 16980524,
+  "fileCount": 376,
+  "totalBytes": 17374022,
   "files": [
     {
       "path": "alchemist-female-attack.png",
@@ -448,6 +448,27 @@
       ]
     },
     {
+      "path": "assassin-female-attack3.png",
+      "bytes": 65559,
+      "sha256": "8b25216ef5a0af2591a29eec8fd1daaccf2ec604d21bd6ed48707eab7f23974f",
+      "job": "assassin",
+      "sex": "female",
+      "action": "attack3",
+      "sprite": "어세신",
+      "sources": [
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\여\\어세신_여.act",
+          "grf": "data0.grf",
+          "sha256": "f8acfb5d68d732320b69cdf5eb1c9240be1abb8d3e6f3d0f77923eea94f5c308"
+        },
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\여\\어세신_여.spr",
+          "grf": "data0.grf",
+          "sha256": "b33be62f00c0565154678201c4c80810a3916b358dd7c34ed29b7d93a6549437"
+        }
+      ]
+    },
+    {
       "path": "assassin-female-bowAttack.png",
       "bytes": 59322,
       "sha256": "524cc2612945267c197d581b9f639abd26fb3fddc6e641a36c3342f793917687",
@@ -538,6 +559,27 @@
       "job": "assassin",
       "sex": "male",
       "action": "attack",
+      "sprite": "어세신",
+      "sources": [
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\남\\어세신_남.act",
+          "grf": "data0.grf",
+          "sha256": "f6e80fec92020702be5d3a9002001e639bae4400e8505e63345fa32cd63525e6"
+        },
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\남\\어세신_남.spr",
+          "grf": "data0.grf",
+          "sha256": "20b6cce6870c2e9724482d40fe3c72c69dd9c002c2e72172ef8b231f31e42230"
+        }
+      ]
+    },
+    {
+      "path": "assassin-male-attack3.png",
+      "bytes": 59593,
+      "sha256": "1ad7b25ca02a307094601476fd5618ca5b2d9acbeed555d87510aa7d559e9e16",
+      "job": "assassin",
+      "sex": "male",
+      "action": "attack3",
       "sprite": "어세신",
       "sources": [
         {
@@ -658,6 +700,27 @@
       ]
     },
     {
+      "path": "assassincross-female-attack3.png",
+      "bytes": 68283,
+      "sha256": "113c5b27d12a6d52c573383eb2329c67f60ec88a8e69408a69f0a8dff6a8343f",
+      "job": "assassincross",
+      "sex": "female",
+      "action": "attack3",
+      "sprite": "어쌔신크로스",
+      "sources": [
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\여\\어쌔신크로스_여.act",
+          "grf": "data0.grf",
+          "sha256": "c9b80e3ed7ca5bac56073c4236ac94d7b0a8d68431f71caafdf9067a0575f726"
+        },
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\여\\어쌔신크로스_여.spr",
+          "grf": "data0.grf",
+          "sha256": "a09463e1f9da55e2eb5bd10107e6ba2bf1b6086ab855a0e3005df8b0e8753799"
+        }
+      ]
+    },
+    {
       "path": "assassincross-female-bowAttack.png",
       "bytes": 65278,
       "sha256": "5bbed8d1847af47de5ffb2c77a9d0ca0faa383c20c35f7fc367d5108aa6ae275",
@@ -748,6 +811,27 @@
       "job": "assassincross",
       "sex": "male",
       "action": "attack",
+      "sprite": "어쌔신크로스",
+      "sources": [
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\남\\어쌔신크로스_남.act",
+          "grf": "data0.grf",
+          "sha256": "41a562431b1c904b633a72eb844eeb29c4adc25a983e9c256391093dff102577"
+        },
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\남\\어쌔신크로스_남.spr",
+          "grf": "data0.grf",
+          "sha256": "0c50909e19f626d7447b378ca4c9e314f711a4273ee42f0a2679c60cac326419"
+        }
+      ]
+    },
+    {
+      "path": "assassincross-male-attack3.png",
+      "bytes": 70160,
+      "sha256": "77875593bf88194f7544604a60447449e8b0db6f4616d0ec526249c66e5f050a",
+      "job": "assassincross",
+      "sex": "male",
+      "action": "attack3",
       "sprite": "어쌔신크로스",
       "sources": [
         {
@@ -2233,6 +2317,27 @@
       ]
     },
     {
+      "path": "guillotinecross-female-attack3.png",
+      "bytes": 66185,
+      "sha256": "c6ff06d8c5c2bc22cee567af069c4c084a186c855b4d2920093c588de4cb47f1",
+      "job": "guillotinecross",
+      "sex": "female",
+      "action": "attack3",
+      "sprite": "길로틴크로스",
+      "sources": [
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\여\\길로틴크로스_여.act",
+          "grf": "data0.grf",
+          "sha256": "5f46519d57f7e58b34e378a6e71ed10cb0606c0c5c15613a21dc65c331bf974e"
+        },
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\여\\길로틴크로스_여.spr",
+          "grf": "data0.grf",
+          "sha256": "94e2894a686cf79d14e4dfe9f41a5648bd824922169465db241c15ca3114d3f0"
+        }
+      ]
+    },
+    {
       "path": "guillotinecross-female-bowAttack.png",
       "bytes": 64360,
       "sha256": "11e861dc07b50c1b9c0168d1676a6875963f8f0ec6478f7ac19d15ebe0b1eac2",
@@ -2323,6 +2428,27 @@
       "job": "guillotinecross",
       "sex": "male",
       "action": "attack",
+      "sprite": "길로틴크로스",
+      "sources": [
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\남\\길로틴크로스_남.act",
+          "grf": "data0.grf",
+          "sha256": "3cfdf0de5cd99afe91722676c699a194244d889f63735454d7b26d3738e41b49"
+        },
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\남\\길로틴크로스_남.spr",
+          "grf": "data0.grf",
+          "sha256": "5a99a634fbe3205f2397dab0e7532615f890c31f327774a013c8eb6d0258f476"
+        }
+      ]
+    },
+    {
+      "path": "guillotinecross-male-attack3.png",
+      "bytes": 63718,
+      "sha256": "3fb6a28b96e4ff9a4d312af7fe3da6ee4c9ff95b85f0e6b2e9ab3a818a595b8d",
+      "job": "guillotinecross",
+      "sex": "male",
+      "action": "attack3",
       "sprite": "길로틴크로스",
       "sources": [
         {

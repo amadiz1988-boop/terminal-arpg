@@ -345,9 +345,9 @@
       ctx.fillStyle = '#3a1a24'; ctx.fillRect(x - 5, y - 12 + b, 2, 3); ctx.fillRect(x + 3, y - 12 + b, 2, 3);
     }
     // 主角紙娃娃：沿用排行榜／選角圖層與錨點。G8L-211 P1：有視野實體（odin-entities OdinEntity）時方向列＝entity.direction、格＝它自己的 calcAnimation（EntityRender.js:796-800）；沒有實體：cue 控制攻擊進度，站姿第 0 格、朝南。
-    // The weapon in front is the last layer, over hair and headgear, as Legacy draws it (EntityRender.js:457-463, after head and hats).
-    const HERO_NAMES = ['headTop', 'headMid', 'headLow', 'weapon', 'hair', 'body', 'hair', 'headLow', 'headMid', 'headTop', 'weapon']; // back to front; HERO_KEYS is each layer's sheet (parallel arrays: an index loop builds no pair, no iterator)
-    const HERO_KEYS = ['backSrc', 'backSrc', 'backSrc', 'backSrc', 'backSrc', 'src', 'frontSrc', 'frontSrc', 'frontSrc', 'frontSrc', 'frontSrc'];
+    // The weapon in front, then its swing trail, are the last layers, over hair and headgear, as Legacy draws them (EntityRender.js:457-463, after head and hats).
+    const HERO_NAMES = ['headTop', 'headMid', 'headLow', 'weapon', 'hair', 'body', 'hair', 'headLow', 'headMid', 'headTop', 'weapon', 'weaponTrail']; // back to front; HERO_KEYS is each layer's sheet (parallel arrays: an index loop builds no pair, no iterator)
+    const HERO_KEYS = ['backSrc', 'backSrc', 'backSrc', 'backSrc', 'backSrc', 'src', 'frontSrc', 'frontSrc', 'frontSrc', 'frontSrc', 'frontSrc', 'frontSrc'];
     const HEAD_LAYERS = new Set(['headTop', 'headMid', 'headLow', 'hair']); // calcAnimation 'head'（EntityRender.js:960-970 doridori）
     function hero(ctx, t, { action = 'stand', entity = null, start = t, speed = 0, duration = Infinity, x = 0, y = FEET } = {}) {
       if (st.heroAction !== action || t - st.heroAt > 2000) { st.heroAction = action; st.heroAt = t; st.hero = safe(() => source.hero(action)); }
@@ -367,7 +367,7 @@
       ctx.imageSmoothingEnabled = false;
       for (let i = 0; i < HERO_NAMES.length; i++) {
         const name = HERO_NAMES[i], key = HERO_KEYS[i];
-        const asset = layers[name], im = image(key === 'frontSrc' ? asset?.frontSrc ?? asset?.src : asset?.[key]);
+        const asset = layers[name], im = image(key === 'frontSrc' ? asset?.frontSrc ?? asset?.src : asset?.[key]), lw = Number(asset?.frameWidth) || fw, lox = Number(asset?.originX) || ox; // a sheet wider than the cell (a katar's ATTACK3) has its own
         if (!asset || !im) continue;
         const layerFrame = !entity ? Math.min(frame, Math.max(1, Number(asset.frameCounts?.[0]) || 1) - 1) : entityFrame(entity, asset, dir, HEAD_LAYERS.has(name) ? 'head' : name, t);
         // A layer whose anchor throws sits at 0,0 and the rest still draw (the try is per layer, not around the loop: ctx.save above must reach its restore). No closure: the old safe(() => ...) built one per layer.
@@ -378,7 +378,7 @@
             else if (typeof h.anchor === 'function') { const a = h.anchor(asset, body, dir, layerFrame, frame); if (a != null) { ax = a.x; ay = a.y; } }
           } catch { ax = 0; ay = 0; }
         }
-        ctx.drawImage(im, layerFrame * fw, dir * fh, fw, fh, -ox + ax, -oy + ay, fw, fh);
+        ctx.drawImage(im, layerFrame * lw, dir * fh, lw, fh, -lox + ax, -oy + ay, lw, fh);
       }
       ctx.restore();
     }
