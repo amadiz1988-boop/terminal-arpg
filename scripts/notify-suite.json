@@ -570,6 +570,7 @@
     "scripts/test-g211-fx-webgl-browser.mjs",
     "scripts/test-g211-gacha-fill2-invisible.mjs",
     "scripts/test-g211-gacha-fill2.mjs",
+    "scripts/test-gacha-pulled-for-assets.mjs",
     "scripts/test-g211-gacha-onhub-page.mjs",
     "scripts/test-g211-gacha-snapshot-push.mjs",
     "scripts/test-g211-gone-not-disconnect.mjs",
