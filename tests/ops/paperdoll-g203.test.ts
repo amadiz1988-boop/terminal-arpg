@@ -356,3 +356,39 @@ describe('G8L-203 pet display setting', () => {
     expect(source).toMatch(/function follow\(fastScroll = false\) \{\s+if \(!enabled \|\|/);
   });
 });
+
+describe('G8L-211 R2 character-select portrait fine scale', () => {
+  const fit = loadBrowserScript('paperdoll-fit.js', 'RoPaperdollFit');
+  const origin = { x: 0, y: 0 };
+  const frames = [{ name: 'phone 94x170', width: 94, height: 170 }, { name: 'desktop 126x170', width: 126, height: 170 }];
+  // [bounds w, bounds h]: novice, gunslinger (weapon), reborn with headgear; character-only height
+  const bodies = [[33, 80], [52, 92], [54, 96]];
+
+  it.each(frames.flatMap((f) => bodies.map((b) => [f.name, f.width, f.height, b[0], b[1]] as const)))(
+    '%s, body %ix%i: character fills >=80%% of frame height, inside the frame, feet near the bottom',
+    (_name, fw, fh, w, h) => {
+      const bounds = { left: -w / 2, right: w / 2, top: -h, bottom: 0 };
+      const layout = fit.fitLayout(bounds, fw, fh, origin, fit.SHADOW, 'fine');
+      expect(layout.fits).toBe(true);
+      expect((h * layout.scale) / fh).toBeGreaterThanOrEqual(0.8);
+      const reserved = fit.shadowBounds(bounds, origin);
+      expect(layout.left + reserved.left * layout.scale).toBeGreaterThanOrEqual(0);
+      expect(layout.left + reserved.right * layout.scale).toBeLessThanOrEqual(fw + 1e-9);
+      expect(layout.top + reserved.top * layout.scale).toBeGreaterThanOrEqual(0);
+      expect(layout.top + reserved.bottom * layout.scale).toBeLessThanOrEqual(fh + 1e-9);
+      expect(fh - (layout.top + bounds.bottom * layout.scale)).toBeLessThanOrEqual(fit.SHADOW.height * layout.scale + 1);
+    },
+  );
+
+  it('fine stays opt-in: plain/phone callers keep integer / 1.7-1.5 scales', () => {
+    const bounds = { left: -26, right: 26, top: -92, bottom: 0 };
+    expect(fit.fitLayout(bounds, 126, 170, origin).scale).toBe(1);
+    expect([1.7, 1.6, 1.5]).toContain(fit.fitLayout(bounds, 94, 170, origin, fit.SHADOW, true).scale);
+    expect(fit.fitLayout(bounds, 94, 170, origin, fit.SHADOW, 'fine').scale).toBeGreaterThan(1.7);
+  });
+
+  it('character-select mount asks for fine and the paperdoll forwards it to fitLayout', () => {
+    expect(read('app.js')).toContain("canvasSelector: '#selectAppearance', unavailableMessage: '紙娃娃素材尚未就緒', fine: true");
+    expect(read('appearance-paperdoll.mjs')).toContain("fine ? 'fine' :");
+  });
+});

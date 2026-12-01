@@ -150,7 +150,7 @@ export function paintCommand(ctx,c,getScratch) {
 
 /** Only paperdoll owns this controller. Hidden starts with no pin, fetch, or RAF. */
 export function createAppearancePaperdoll({loader,lookApi,canvas,fit = globalThis.RoPaperdollFit,document:documentRef = globalThis.document,onStatusChange = () => {},
-  requestFrame = cb => globalThis.requestAnimationFrame(cb),cancelFrame = id => globalThis.cancelAnimationFrame(id),ownRaf = true} = {}) {
+  fine = false,requestFrame = cb => globalThis.requestAnimationFrame(cb),cancelFrame = id => globalThis.cancelAnimationFrame(id),ownRaf = true} = {}) {
   let visible = false, destroyed = false, generation = 0, raf = null, state = {}, signature = '', plan = [], profile, bounds, startedAt = null;
   const ctx = canvas.getContext('2d');
   let status = 'hidden';
@@ -193,7 +193,7 @@ export function createAppearancePaperdoll({loader,lookApi,canvas,fit = globalThi
     const scene = buildAppearanceScene({plan,profile,...state,tick:tick-startedAt});
     const width = canvas.clientWidth || canvas.width, height = canvas.clientHeight || canvas.height;
     if (canvas.width !== width || canvas.height !== height) {canvas.width=width;canvas.height=height;}
-    const layout = fit.fitLayout(bounds,width,height,{x:0,y:0},fit.SHADOW,Boolean(globalThis.matchMedia?.('(max-width: 720px)').matches));
+    const layout = fit.fitLayout(bounds,width,height,{x:0,y:0},fit.SHADOW,fine ? 'fine' : Boolean(globalThis.matchMedia?.('(max-width: 720px)').matches));
     ctx.save(); ctx.imageSmoothingEnabled = false; ctx.translate(layout.left,layout.top); ctx.scale(layout.scale,layout.scale);
     for (const c of scene.commands) paintCommand(ctx,c,getScratch);
     ctx.restore();
@@ -223,7 +223,7 @@ export function createBrowserAppearancePaperdoll({lookApi,canvas,rootUrl = appea
 
 /** Visibility observers touch presentation and static pins only, never game state. */
 export function mountAppearancePaperdoll({lookApi,document:documentRef = globalThis.document,window:windowRef = globalThis.window,
-  stageSelector = '#paperdollStage',canvasSelector = '#paperdollAppearance',unavailableMessage} = {}) {
+  stageSelector = '#paperdollStage',canvasSelector = '#paperdollAppearance',unavailableMessage,fine = false} = {}) {
   const rootUrl = appearanceRootUrl(documentRef), stage = documentRef.querySelector(stageSelector);
   if (!rootUrl || !stage) return null;
   let canvas = stage.querySelector(canvasSelector);
@@ -250,7 +250,7 @@ export function mountAppearancePaperdoll({lookApi,document:documentRef = globalT
     stage.setAttribute('aria-label',status === 'ready' ? '角色紙娃娃' : `角色${unavailableMessage}`);
   };
   onStatusChange('hidden');
-  const controller = createBrowserAppearancePaperdoll({rootUrl,lookApi,canvas,document:documentRef,fit:windowRef.RoPaperdollFit,onStatusChange});
+  const controller = createBrowserAppearancePaperdoll({rootUrl,lookApi,canvas,document:documentRef,fit:windowRef.RoPaperdollFit,onStatusChange,fine});
   let intersecting = true;
   const syncVisibility = () => controller.setVisible(!documentRef.hidden && intersecting && stage.getClientRects().length > 0 && !stage.closest('.hidden,[hidden]'));
   const intersection = new windowRef.IntersectionObserver(entries => {
