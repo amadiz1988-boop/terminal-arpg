@@ -1486,6 +1486,15 @@
   pointer-events: none;
 }
 
+/* RAP1 canvas path: RoPaperdollFit.fitLayout already fits the doll and its shadow to the canvas box,
+   so the box is the whole portrait frame and carries no extra scale (the legacy 1.42x above is for DOM layers). */
+.ro-character-select-card .ro-character-single-slot .select-character-paperdoll:has(> canvas) {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform: none;
+}
+
 /* Original-style stat rows: blue label cell + pale value cell. */
 .ro-character-select-card .ro-select-character-name,
 .ro-character-select-card .ro-select-character-meta,
