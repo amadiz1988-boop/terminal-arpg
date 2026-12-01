@@ -21,6 +21,14 @@ test('來源檔紀錄（inputs／textureSources）不算正式機上的檔，不
   assert.deepEqual(dups, []);
 });
 
+test('標 excluded:true 的列沒放上正式機，不算重複；同一份紀錄裡沒標的照算', () => {
+  const dups = collect([
+    ['a0-private-assets.json', { deferred: [{ sha256: A, excluded: true }], files: [{ sha256: B }] }],
+    ['r-private-assets.json', { files: [{ path: 'x', sha256: A }, { path: 'y', sha256: B }] }],
+  ]);
+  assert.deepEqual(dups, [{ sha: B, records: ['a0-private-assets.json', 'r-private-assets.json'] }]);
+});
+
 test('新增的重複不在基準裡就失敗；基準裡的舊重複放行', () => {
   const dups = [{ sha: A, records: ['x', 'y'] }, { sha: C, records: ['x', 'z'] }];
   assert.deepEqual(compare(dups, [A]).map((d) => d.sha), [C]);

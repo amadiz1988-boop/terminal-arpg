@@ -9,13 +9,14 @@ const dbUrl = new URL('../../ops/ro-stack/dashboard/vendor/rbl/DB/DBManager.js',
 const source = readFileSync(dbUrl, 'utf8');
 export const tables = Object.fromEntries(await Promise.all([
   'JobId', 'ClassTable', 'PaletteTable', 'WeaponJobTable', 'HairIndexTable', 'ItemTable', 'HatTable', 'ShieldTable',
-  'WeaponTable', 'WeaponType', 'WeaponTypeExpansion', 'RobeTable', 'WeaponTrailTable',
+  'WeaponTable', 'WeaponType', 'WeaponTypeExpansion', 'RobeTable', 'WeaponTrailTable', 'MonsterTable', 'PACKETVER',
 ].map(async name => {
   const [, path] = source.match(new RegExp(`^import ${name} from '([^']+)';`, 'm'));
   return [name, (await import(new URL(path, dbUrl))).default];
 })));
 const constants = source.match(/^const (?:SexTable|PRIEST_KNUCKLE_INCOMPATIBLE_JOBS|SHIELD_(?:VIEW_\w+_JOBS|ITEM_UNSUPPORTED_JOBS)) = [\s\S]*?;/gm);
-const methods = ['isDoram', 'isShieldItem', 'isShield', 'hasJobShieldSprite', 'getShieldViewID', 'getWeaponType', 'getWeaponViewID',
+// isPlayer..getHeadPath: the body and head paths of every job (G8L-211 A1 rbl-full-closure, scripts/lib/odin-rbl-universe.mjs).
+const methods = ['isPlayer', 'isNPC', 'isMercenary', 'isHomunculus', 'getBodyPath', 'getHeadPath', 'isDoram', 'isShieldItem', 'isShield', 'hasJobShieldSprite', 'getShieldViewID', 'getWeaponType', 'getWeaponViewID',
   'getHeadPalPath', 'getBodyPalPath', 'getHatPath', 'getRobePath', 'getRobePathNoSex', 'getWeaponPath', 'getShieldPath',
   'getWeaponTrail', 'getWeaponEffectPath'];
 export const DB = runInNewContext(`${constants.join('\n')}\n(class DB { ${methods.map(name => extractStaticMethod(source, name)).join('\n')} })`, tables);

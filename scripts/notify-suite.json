@@ -96,6 +96,7 @@
     "scripts/test-g211-odin-fx-k6a.mjs",
     "scripts/test-g211-odin-k1-skill-packet.mjs",
     "scripts/test-g211-odin-rbl-assets.mjs",
+    "scripts/test-g211-odin-rbl-closure.mjs",
     "scripts/test-g211-odin-rbl-glass.mjs",
     "scripts/test-g211-odin-rbl-guardian.mjs",
     "scripts/test-g211-odin-rbl-music.mjs",

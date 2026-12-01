@@ -29,13 +29,16 @@ import EffectManager from './vendor/rbl/Renderer/EffectManager.js';
 import EffectConst from './vendor/rbl/DB/Effects/EffectConst.js';
 import { createRblFeed, entryLook } from './odin-rbl-feed.mjs';
 import DB from './vendor/rbl/DB/DBManager.js';
-import WeaponType from './vendor/rbl/DB/Items/WeaponType.js';
 import { installRecovery } from './odin-rbl-recovery.mjs';
 import { installSoundGuard } from './odin-rbl-sound-guard.mjs';
 import HatTable from './vendor/rbl/DB/Items/HatTable.js';
 import RobeTable from './vendor/rbl/DB/Items/RobeTable.js';
 import ClassTable from './vendor/rbl/DB/Jobs/JobNameTable.js';
 import PaletteTable from './vendor/rbl/DB/Jobs/PalNameTable.js';
+import ItemTable from './vendor/rbl/DB/Items/ItemTable.js';
+import { resolveEntityWeapons } from './vendor/rbl/Engine/MapEngine/OffhandWeapon.js';
+import Inventory from './vendor/rbl/__stubs__/UI/Components/Inventory/Inventory.js';
+import Equipment from './vendor/rbl/__stubs__/UI/Components/Equipment/Equipment.js';
 
 // G8L-211 gap 20 (user 11/04 Q4, DECISIONS 11/04 18:09): the guardian follows the hero as a paperdoll at half the player's size, with walking and
 // directions, on by default (no switch in this version). In Legacy's screen it is a picture only: one more Legacy Entity that nothing sends
@@ -121,6 +124,18 @@ function stateLook(look, job) {
     look.headMid ?? 0, look.hairColor ?? 0, look.clothesColor ?? 0, look.robe ?? 0, look.sex, look.body ?? 0];
 }
 
+// The client's own name rows (scope.json tables, scripts/lib/odin-rbl-universe.mjs lookTables): what Legacy's lazyInit puts into its tables from
+// accname / spriterobename (DBManager.js:647-666 Object.assign(HatTable / RobeTable)) and iteminfo's ClassNum (:5921-5934), as JSON rows because
+// the eye does not run Lua (plan B.5). The tree holds the paths those rows name; once per page, before Legacy draws anyone.
+let tablesSet = false;
+export function installLookTables({ hat = {}, robe = {}, classNum = {} } = {}) {
+  if (tablesSet) return;
+  tablesSet = true;
+  Object.assign(HatTable, hat);
+  Object.assign(RobeTable, robe);
+  for (const [id, ClassNum] of Object.entries(classNum)) ItemTable[id] = { ...(typeof ItemTable[id] === 'object' && ItemTable[id]), ClassNum };
+}
+
 export function covers(scope, frame, look) {
   const self = frame?.self;
   const tuple = self?.look ?? stateLook(look, self?.cls);
@@ -128,12 +143,23 @@ export function covers(scope, frame, look) {
   return Boolean(scope.maps?.includes(frame.map) && coversLook(scope, tuple));
 }
 
-function coversLook(scope, [job, hair, weapon, shield, bottom, top, mid, , , , sex, body]) {
-  // Keep the existing A0 scene for its special body, offhand weapon and the two custom hats; never draw both scenes.
-  return scope.jobs?.includes(job) && scope.sexes?.includes(sex) && scope.hairs?.includes(hair)
-    && !body && !(shield > 0 && !DB.isShield(shield, job))
-    && !(weapon >= WeaponType.SHORTSWORD_SHORTSWORD && weapon <= WeaponType.SWORD_AXE)
-    && ![bottom, top, mid].some(id => id === 2308 || id === 2309);
+// G8L-211 A1: the tree holds every look Native can push (scripts/data/look-universe.json): a job whose body the client has for each sex Native gives
+// it, the hair styles whose heads it has (hairsByJob: a job whose set differs, the Doram heads) and the jobs whose body style (body > 0) Legacy can
+// draw (bodyStyles). Weapons, offhand weapons, shields, hats and robes are always Legacy's to draw: a layer the client lacks is a layer Legacy
+// draws nothing for (EntityView.js LoadView), the original client's own picture, and the hero is dressed as Legacy's entry dresses a player (dressHero).
+function coversLook(scope, [job, hair, , , , , , , , , sex, body]) {
+  const hairs = scope.hairsByJob?.[job] ?? scope.hairs;
+  return Boolean(scope.jobs?.includes(job) && scope.sexes?.includes(sex) && hairs?.includes(hair) && (!(body > 0) || scope.bodyStyles?.includes(job)));
+}
+
+// Legacy's entry step for a player (Engine/MapEngine/Entity.js:212-221): the weapon pair through resolveEntityWeapons (an Assassin's two weapons
+// become one combined type, a shield item its view), then the body style, which set() has no key for.
+function dressHero(entity, tuple) {
+  const resolved = resolveEntityWeapons(tuple[2], tuple[3], entity, Session.Entity, Inventory, Equipment);
+  entity.weapon = resolved.weapon;
+  entity.shield = resolved.shield;
+  const body = tuple[11] ?? 0;
+  if (entity.body !== body) entity.body = body;
 }
 
 let booted = false, loadFailed = null;
@@ -215,7 +241,7 @@ function boot() {
 // Legacy does the playing: MapRenderer.js:607 asks BGM.play(mapInfo.mp3) when a map has loaded, :183 and :291 BGM.stop when it is left; Audio/BGM.js loops (:46-49)
 // and loads `BGM/<file>` from the tree (rbl-client-static.mjs). The stage only gives it the map row (the table is not loaded: DB.init is not run), the page's
 // volume (BGM.volume only: setVolume would save Legacy's preferences) and Legacy's own switch, Preferences.BGM.play (BGM.js:109), on the live object (never saved).
-export function createRblStage({ scope, volume = () => 1, selfLook = () => null, guardians = null, guardian = () => null, music = null }) {
+export function createRblStage({ scope, tables = null, volume = () => 1, selfLook = () => null, guardians = null, guardian = () => null, music = null }) {
   let feed = null, map = null, self = null, appearance = null, failure = null, follower = null;
   // Events that arrive while the map loads. The real client's server sends the units only after the map has loaded (the client's
   // NOTIFY_ACTORINIT, sent from MapRenderer.onLoad's side, Engine/MapEngine.js:626-700), so the GAT PathFinding reads is not there before it.
@@ -309,8 +335,10 @@ export function createRblStage({ scope, volume = () => 1, selfLook = () => null,
     const look = frame.self?.look ? null : selfLook();
     const followerLook = guardianLook(guardians, guardian());
     if (!covers(scope, frame, look)) { leave(); return; }
-    appearance = entryLook(frame.self.look ?? stateLook(look, frame.self.cls));
+    const tuple = frame.self.look ?? stateLook(look, frame.self.cls);
+    appearance = entryLook(tuple);
     boot();
+    installLookTables(tables ?? {});
     setupMusic();
     ready = false;
     if (occluderWas === null) occluderWas = GraphicsSettings.occluderFade;
@@ -322,6 +350,7 @@ export function createRblStage({ scope, volume = () => 1, selfLook = () => null,
     Session.AID = Session.GID = at.id;
     Session.Entity = new Entity();
     Session.Entity.set({ objecttype: Entity.TYPE_PC, GID: at.id, ...appearance, PosDir: [at.x, at.y, at.dir], speed: at.spd, clevel: at.lv, state: at.st });
+    dressHero(Session.Entity, tuple);
     MapRenderer.onLoad = () => {
       ready = true; // MapRenderer.js:607 has just asked BGM.play for this map
       musicPlayback();
@@ -396,6 +425,7 @@ export function createRblStage({ scope, volume = () => 1, selfLook = () => null,
       if (!tuple || !coversLook(scope, tuple)) { leave(); return; }
       const next = entryLook(tuple);
       for (const key of Object.keys(next)) if (next[key] !== appearance[key]) Session.Entity[key] = next[key];
+      if (next.weapon !== appearance.weapon || next.shield !== appearance.shield || (tuple[11] ?? 0) !== Session.Entity.body) dressHero(Session.Entity, tuple);
       appearance = next;
     },
     // The eye's panel (CSS px), its device pixel ratio and where in it the hero stands (cx, cy; the middle by default). Kept until Legacy has

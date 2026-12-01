@@ -4980,9 +4980,11 @@ globalThis.roOdinScene = Promise.all([combatLogReady, import('./odin-combat-view
 let odinSightLink = null, odinSightLoad = null, odinSightWanted = false;
 // G8L-211 plan B: Legacy's screen (odin-rbl-stage.mjs) for the bases the raw client tree covers. Its index says what it covers; no index (the
 // tree is not deployed) or a failed load leaves the eye's own picture, and the Legacy modules are not even fetched. Asked once, with the lane.
+// G8L-211 A1: the page reads the tree's scope.json (the scope, guardians and Legacy's lazyInit rows; tens of KiB), never the path index the server
+// answers paths from (plan B.5, first load <= 512 KiB); a tree deployed before it has only index.json, read as before.
 function loadOdinRblStage() {
-  return Promise.resolve().then(() => fetch('/ro/client/rbl/index.json')).then(response => (response.ok ? response.json() : null)).then(index => !index?.scope ? null
-    : Promise.all([import('./odin-rbl-stage.mjs'), index.guardians ? import('./lobby-stage.mjs') : null]).then(([{ createRblStage }, lobby]) => (odinRblStage = createRblStage({ scope: index.scope, guardians: index.guardians, guardian: () => lobby?.currentGuardian() ?? null,
+  return Promise.resolve().then(() => fetch('/ro/client/rbl/scope.json')).then(response => (response.ok ? response : fetch('/ro/client/rbl/index.json'))).then(response => (response.ok ? response.json() : null)).then(index => !index?.scope ? null
+    : Promise.all([import('./odin-rbl-stage.mjs'), index.guardians ? import('./lobby-stage.mjs') : null]).then(([{ createRblStage }, lobby]) => (odinRblStage = createRblStage({ scope: index.scope, tables: index.tables, guardians: index.guardians, guardian: () => lobby?.currentGuardian() ?? null,
       volume: () => (audioPrefs.soundEnabled && !audioPrefs.muted ? audioPrefs.soundVolume / 100 * masterGain() : 0), selfLook: () => lastState?.character?.look,
       // The map's original track: the page's copy of mp3nametable (map-bgm.generated.js), the music setting and mute of the lobby's own music, and its element.
       music: { audio: () => { odinMusicTaken = true; return odinMusicAudio; },

@@ -1,0 +1,194 @@
+// G8L-211 A1 rbl-full-closure: the tree holds every player look Native can push (scripts/data/look-universe.json) as Legacy's own path rules
+// name it, and the stage hands Legacy exactly the looks the tree holds. Rule under test: a job is in scope iff the client has its body for every
+// sex Native gives it; a hair is in scope iff its head is in the tree; a hat / robe / weapon / shield file is in the tree or listed absent (原廠無).
+// Offline (CI has no client): the committed record is checked against Legacy's vendored path methods (scripts/lib/odin-rbl-paperdoll.mjs DB).
+import assert from 'node:assert/strict';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync, mkdirSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { tmpdir } from 'node:os';
+import { extname, join, resolve } from 'node:path';
+import { brotliCompressSync } from 'node:zlib';
+import test from 'node:test';
+import { chromium } from 'playwright';
+import { createRblClientStatic, rblKey } from '../ops/ro-stack/dashboard/rbl-client-static.mjs';
+import { RECORD_PATH, payloadOf, sha256 } from './lib/odin-rbl-assets.mjs';
+import { DB, tables } from './lib/odin-rbl-paperdoll.mjs';
+import { applyLookTables, readUniverse } from './lib/odin-rbl-universe.mjs';
+
+const repo = join(import.meta.dirname, '..');
+const DASH = join(repo, 'ops/ro-stack/dashboard');
+const record = JSON.parse(readFileSync(join(repo, RECORD_PATH), 'utf8'));
+const { universe } = readUniverse(repo);
+const SEX = { female: 0, male: 1 };
+const inTree = new Set(record.files.map(file => file.key));
+const sprite = path => inTree.has(rblKey(`${path}.spr`)) && inTree.has(rblKey(`${path}.act`));
+const absent = kind => new Set(record.paperdoll.absent?.[kind] ?? []);
+applyLookTables(tables, record.paperdoll.tables ?? {}); // what the stage installs (installLookTables) before Legacy draws
+
+void test('scope.jobs is every universe job whose body the tree holds for each sex Native gives it; the rest are listed absent', () => {
+  const scope = new Set(record.scope.jobs), bodies = absent('body');
+  assert.ok(universe.jobs.length > 150, 'the whole e_job universe, not the World Tree list');
+  for (const { id, sexes } of universe.jobs) {
+    const held = sexes.every(sex => sprite(DB.getBodyPath(id, SEX[sex])));
+    assert.equal(scope.has(id), held, `job ${id}`);
+    if (!held) assert.ok(sexes.some(sex => bodies.has(rblKey(DB.getBodyPath(id, SEX[sex])))), `job ${id}: its missing body is listed`);
+  }
+  // The production characters of the work order: Guillotine Cross 4059 (150040), a baby, a transcendent class, an Archer.
+  for (const job of [4059, 4024, 4008, 3, 0]) assert.ok(scope.has(job), `job ${job}`);
+  assert.deepEqual(record.scope.bodyStyles.filter(job => !scope.has(job)), [], 'a body style is only for a job in scope');
+});
+
+void test('scope hairs: every scope job and sex has the head of each hair in scope; a hair left out is listed absent', () => {
+  const heads = absent('head');
+  for (const job of record.scope.jobs) {
+    const hairs = record.scope.hairsByJob[job] ?? record.scope.hairs;
+    const sexes = universe.jobs.find(row => row.id === job).sexes.map(sex => SEX[sex]);
+    for (let hair = universe.hair.style.min; hair <= universe.hair.style.max; hair++) {
+      for (const sex of sexes) {
+        const path = DB.getHeadPath(hair, job, sex);
+        if (hairs.includes(hair)) assert.ok(sprite(path), `job ${job} sex ${sex} hair ${hair}`);
+        else if (!sprite(path)) assert.ok(heads.has(rblKey(path)), `job ${job} sex ${sex} hair ${hair} is listed absent`);
+      }
+    }
+  }
+});
+
+void test('every hat, robe, weapon and shield value of the universe is in the tree or listed absent, after the client\'s lazyInit rows', () => {
+  const hats = absent('hat');
+  const views = [...new Set(['top', 'mid', 'low'].flatMap(slot => universe.head[slot].map(row => row.view)))];
+  let checked = 0;
+  for (const view of views) for (const sex of [0, 1]) {
+    const path = DB.getHatPath(view, sex);
+    if (!path) continue;
+    assert.ok(sprite(path) || hats.has(rblKey(path)), `hat ${view} sex ${sex}`);
+    checked++;
+  }
+  assert.ok(checked > 3000, `hats checked: ${checked}`);
+  // The client's own rows (accname / spriterobename / iteminfo ClassNum, DBManager.js:647-666, :5921-5934) are what Legacy's tables hold, and the
+  // tree holds the hats they name: the closure asked for the client's names, not the vendored static ones.
+  const rows = record.paperdoll.tables;
+  for (const [view, name] of Object.entries(rows.hat)) assert.equal(tables.HatTable[view], name, `HatTable ${view}`);
+  for (const [view, name] of Object.entries(rows.robe)) assert.equal(tables.RobeTable[view], name, `RobeTable ${view}`);
+  for (const [id, cls] of Object.entries(rows.classNum)) assert.equal(tables.ItemTable[id].ClassNum, cls, `ItemTable ${id}`);
+  const named = Object.keys(rows.hat).filter(view => [0, 1].some(sex => sprite(DB.getHatPath(Number(view), sex))));
+  assert.ok(named.length > 100, `hats named by the client rows in the tree: ${named.length}`);
+  // The two hats the A0 scene kept for itself (#673) are client files Legacy draws.
+  for (const view of [2308, 2309]) assert.ok(sprite(DB.getHatPath(view, 1)), `hat ${view}`);
+  // 150040's katar (weapon 16) and an Archer's bow (11), as Legacy names them for the job (DBManager.js getWeaponPath :2494).
+  assert.ok(sprite(DB.getWeaponPath(16, 4059, 1)), 'Guillotine Cross katar');
+  assert.ok(sprite(DB.getWeaponPath(11, 3, 1)), 'Archer bow');
+  const weapons = absent('weapon'), robes = absent('robe'), shields = absent('shield');
+  for (const job of [0, 3, 4059, 4024, 4008]) for (const sex of [0, 1]) {
+    for (const row of universe.robe) {
+      const path = DB.getRobePath(row.view, job, sex);
+      if (path) assert.ok(sprite(path) || inTree.has(rblKey(`${path}.act`)) || robes.has(rblKey(path)), `robe ${row.view} job ${job} sex ${sex}`);
+    }
+    for (const row of universe.weapon) for (const id of [row.view, ...row.items].filter(v => v > 0)) {
+      const first = DB.getWeaponPath(id, job, sex);
+      const second = DB.getWeaponPath(DB.getWeaponViewID(id), job, sex);
+      const third = DB.getWeaponPath(DB.getWeaponType(id, true), job, sex);
+      assert.ok([first, second, third].some(path => path && sprite(path)) || weapons.has(rblKey(first ?? second)), `weapon ${id} job ${job} sex ${sex}`);
+    }
+    for (const row of universe.shield) for (const id of [row.view, ...row.items].filter(v => v > 0)) {
+      const first = DB.getShieldPath(id, job, sex), second = DB.getShieldPath(DB.getShieldViewID(id), job, sex);
+      assert.ok([first, second].some(path => path && sprite(path)) || !first || shields.has(rblKey(first)), `shield ${id} job ${job} sex ${sex}`);
+    }
+  }
+});
+
+void test('the page\'s first read is scope.json: the scope, the guardians and the lazyInit rows, never the path index, under 512 KiB', () => {
+  const { index, scope } = payloadOf(record);
+  const parsed = JSON.parse(scope);
+  assert.deepEqual(Object.keys(parsed).sort(), ['guardians', 'schema', 'scope', 'tables', 'treeSha256']);
+  assert.deepEqual(parsed.scope, record.scope);
+  assert.ok(Buffer.byteLength(scope) <= 512 * 1024, `scope.json ${Buffer.byteLength(scope)} bytes`);
+  assert.ok(Buffer.byteLength(index) > 512 * 1024, 'the index is what the page must not load');
+  assert.equal(parsed.files, undefined);
+  for (const kind of ['hat', 'robe', 'classNum']) assert.equal(typeof parsed.tables[kind], 'object', kind);
+});
+
+void test('the route answers a br client with obj/<sha>.bin.br (the same bytes) and any other with the .bin', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'g211-rbl-br-'));
+  try {
+    const put = (rel, bytes) => { mkdirSync(join(root, rel, '..'), { recursive: true }); writeFileSync(join(root, rel), bytes); };
+    const spr = Buffer.from('SP-body'.repeat(50)), jpg = Buffer.from('JFIF-pic');
+    const files = { 'data/a.spr': sha256(spr), 'data/b.jpg': sha256(jpg) };
+    put('ro/client/rbl/index.json', JSON.stringify({ files }));
+    put(`ro/client/rbl/obj/${sha256(spr)}.bin`, spr);
+    put(`ro/client/rbl/obj/${sha256(spr)}.bin.br`, brotliCompressSync(spr));
+    put(`ro/client/rbl/obj/${sha256(jpg)}.bin`, jpg);
+    const serve = createRblClientStatic({ publicRoot: root });
+    const ask = async (path, encoding) => {
+      const out = {};
+      out.result = await serve(path, { writeHead(status, h) { out.status = status; out.headers = h; }, end(body) { out.body = body; } },
+        { method: 'GET', headers: encoding === undefined ? {} : { 'accept-encoding': encoding } }, {});
+      return out;
+    };
+    // [path, accept-encoding, content-encoding, bytes]
+    const rows = [
+      ['/ro/client/rbl/data/a.spr', 'gzip, deflate, br', 'br', brotliCompressSync(spr)],
+      ['/ro/client/rbl/data/a.spr', 'br;q=0', undefined, spr],
+      ['/ro/client/rbl/data/a.spr', 'gzip', undefined, spr],
+      ['/ro/client/rbl/data/a.spr', undefined, undefined, spr],
+      ['/ro/client/rbl/data/b.jpg', 'br', undefined, jpg], // no .br for it: the .bin
+    ];
+    for (const [path, encoding, coded, bytes] of rows) {
+      const out = await ask(path, encoding), label = [path, encoding].join(' ');
+      assert.equal(out.result, true, label);
+      assert.equal(out.headers['content-encoding'], coded, label);
+      assert.equal(out.headers.vary, 'Accept-Encoding');
+      assert.deepEqual(out.body, bytes, label);
+    }
+    assert.notEqual((await ask('/ro/client/rbl/data/a.spr', 'br')).headers.etag, (await ask('/ro/client/rbl/data/a.spr')).headers.etag, 'each representation its own etag');
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+// covers() runs in the browser (the stage imports the vendored Legacy, which touches the DOM at import).
+void test('browser: covers() takes every look the scope holds: body styles, offhand weapons, any hat; not a job, sex or hair it lacks', { timeout: 90000 }, async () => {
+  const scope = { maps: ['moc_pryd03'], jobs: [0, 12, 4059, 4218], sexes: [0, 1], hairs: [0, 16], hairsByJob: { 4218: [1, 2] }, bodyStyles: [4059] };
+  // [look tuple [job,hair,weapon,shield,bottom,top,mid,hairColor,clothColor,robe,sex,body], covered]
+  const rows = [
+    [[4059, 16, 16, 0, 0, 872, 0, 8, 0, 0, 1, 0], true], // 150040
+    [[4059, 16, 16, 0, 0, 872, 0, 8, 0, 0, 1, 1], true], // a body style the tree holds
+    [[0, 16, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1], false], // a body style it does not
+    [[12, 0, 1201, 1201, 0, 0, 0, 0, 0, 0, 1, 0], true], // an Assassin's two daggers (Legacy resolveEntityWeapons)
+    [[0, 0, 0, 0, 2308, 2309, 2308, 0, 0, 0, 0, 0], true], // the hats #673 kept for A0
+    [[4218, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], true], // a Doram hair from hairsByJob
+    [[4218, 16, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], false], // a human hair a Doram does not have
+    [[4008, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0], false], // a job not in scope
+    [[0, 30, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0], false], // a hair not in scope
+    [[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0], false], // a sex not in scope
+  ];
+  const PAGE = `<!doctype html><meta charset="utf-8"><script type="module">
+const out = window.__out = { done: false };
+try {
+  const { covers } = await import('/odin-rbl-stage.mjs');
+  const scope = ${JSON.stringify(scope)}, rows = ${JSON.stringify(rows)};
+  out.got = rows.map(([look]) => covers(scope, { k: 'base', map: 'moc_pryd03', self: { kd: 'pc', look } }, null));
+  out.otherMap = covers(scope, { k: 'base', map: 'prontera', self: { kd: 'pc', look: rows[0][0] } }, null);
+} catch (error) { out.error = String(error?.stack ?? error); }
+out.done = true;
+</script>`;
+  const server = createServer((req, res) => {
+    const url = new URL(req.url, 'http://x');
+    if (url.pathname === '/') { res.writeHead(200, { 'content-type': 'text/html' }); res.end(PAGE); return; }
+    const file = resolve(DASH, `.${decodeURIComponent(url.pathname)}`);
+    if (!file.startsWith(DASH) || !['.js', '.mjs'].includes(extname(file))) { res.writeHead(404); res.end(); return; }
+    try { const body = readFileSync(file); res.writeHead(200, { 'content-type': 'text/javascript' }); res.end(body); } catch { res.writeHead(404); res.end(); }
+  });
+  await new Promise((ok, fail) => { server.once('error', fail); server.listen(0, '127.0.0.1', ok); });
+  const browser = await chromium.launch({ headless: true });
+  try {
+    const page = await browser.newPage();
+    await page.goto(`http://127.0.0.1:${server.address().port}/`);
+    const out = await (await page.waitForFunction(() => window.__out?.done && window.__out, null, { timeout: 60000 })).jsonValue();
+    assert.equal(out.error, undefined, out.error);
+    assert.deepEqual(out.got, rows.map(([, want]) => want));
+    assert.equal(out.otherMap, false, 'a map the tree does not cover');
+  } finally {
+    await browser.close();
+    await new Promise(ok => server.close(ok));
+  }
+});

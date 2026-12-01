@@ -43,7 +43,7 @@ void test('the committed record is what the selection and the world scope name, 
   // The client has no files for these two (g8l_hub is our own server map; dic_dun03's ground is an alias in the ground pack): the eye keeps its own picture there.
   assert.deepEqual(Object.keys(record.world.uncovered).sort(), ['dic_dun03', 'g8l_hub']);
   const mobs = [...new Set(record.world.covered.flatMap(map => world.spawns.get(map) ?? []))].sort((a, b) => a - b);
-  assert.deepEqual(record.scope, { ...selection.scope, maps: record.world.covered, jobs: world.jobs, mobs });
+  assert.deepEqual(record.scope, { ...selection.scope, maps: record.world.covered, ...Object.fromEntries(['jobs', 'hairs', 'hairsByJob', 'bodyStyles'].map(key => [key, record.scope[key]])), mobs }); // A1: the look scope is the universe closure (test-g211-odin-rbl-closure.mjs)
   assert.deepEqual([record.actors.jobs, record.actors.mobs], [world.jobs, mobs]);
   // 11/29 plants and bosses: Legacy asks MonsterTable[id] for every mob a map spawns (Entity.set -> DB.getBodyPath), so each spawn id of each covered map
   // (read raw from the rAthena spawn index, not through worldScope; the farm list `monsters` leaves plants, bosses and level 0 out) has its sprite and ACT

@@ -14,7 +14,7 @@ export function isAppearanceStaticPath(pathname) {
   return pathname.startsWith(prefix) && names.test(pathname.slice(prefix.length));
 }
 
-function representation(header) {
+export function representation(header) {
   const qualities = new Map();
   for (const part of String(header ?? '').toLowerCase().split(',')) {
     const [coding, ...parameters] = part.trim().split(';');
