@@ -324,7 +324,7 @@ if (process.env.RO_SHOWCASE_WEAPON_VIEW || process.env.RO_SHOWCASE_SHIELDS) {
       for (const [part, pair, suffix] of [['weapon', { act, spr }, ''], ...(trail && trailFresh ? [['trail', trail, '-trail']] : [])]) {
         const actCount = decodeAct(readVerified(pair.act)).actions.length; readVerified(pair.spr);
         const name = `${nameFor(keys[sex][0], sex)}${suffix}`, sheets = {};
-        for (const [actionName, actionIndex] of Object.entries(groups)) {
+        for (const [actionName, actionIndex] of Object.entries(buildActions)) { // RO_SHOWCASE_ACTIONS=<names> adds just those groups to the sets already there (merged below)
           if (actCount < actionIndex + 8) { if (part === 'weapon') noAction.push({ ...tag, sprite, sex, action: actionName }); continue; }
           const sheet = await buildSheet({ actPath: pair.act.path, sprPath: pair.spr.path }, join(outputRoot, 'equipment'), name, actionName, actionIndex, 'full', fit);
           const file = `${name}-${actionName}.png`, bytes = readFileSync(join(outputRoot, 'equipment', file));
@@ -349,11 +349,11 @@ if (process.env.RO_SHOWCASE_WEAPON_VIEW || process.env.RO_SHOWCASE_SHIELDS) {
     const missing = new Map(), noAction = [];
     fresh.weaponByView[view] = {}; fresh.weaponTrailByView[view] = {};
     const sources = await weaponViewSources({ clientRoot, robrowserRoot, jobs, view, onMissing: (key, sex, path) => missing.set(`${key}-${sex}`, path) });
-    record.files = record.files.filter((row) => row.view !== view);
+    record.files = record.files.filter((row) => row.view !== view || (showcaseActionFilter && !(row.action in buildActions)));
     await buildSheets(sources, (key, sex) => `view-${view}-weapon-${key}-${sex}`, { view }, noAction, fresh.weaponByView[view], undefined, { fit: true, trailFresh: fresh.weaponTrailByView[view] });
-    coverage.weapon.noAction = [...coverage.weapon.noAction.filter((row) => row.view !== view), ...noAction];
+    coverage.weapon.noAction = [...coverage.weapon.noAction.filter((row) => row.view !== view || (showcaseActionFilter && !(row.action in buildActions))), ...noAction];
     coverage.weapon.views = [...new Set([...coverage.weapon.views, view])].sort((a, b) => a - b);
-    coverage.weapon.none[view] = noneRows((bodyKey) => fresh.weaponByView[view][bodyKey], missing);
+    if (!showcaseActionFilter) coverage.weapon.none[view] = noneRows((bodyKey) => fresh.weaponByView[view][bodyKey], missing);
     console.log(`角色展示台武器 view ${view}：${Object.keys(fresh.weaponByView[view]).length} 個職業鍵、${record.files.filter((row) => row.view === view).length} 張、原廠無 ${Object.keys(coverage.weapon.none[view]).length}。`);
   }
   if (process.env.RO_SHOWCASE_SHIELDS) for (const id of await shieldTableIds(robrowserRoot)) {
@@ -363,21 +363,23 @@ if (process.env.RO_SHOWCASE_WEAPON_VIEW || process.env.RO_SHOWCASE_SHIELDS) {
     fresh.shield[shieldName] = {};
     const existing = current.equipment.shield?.[shieldName] ?? {};
     const sources = await shieldViewSources({ clientRoot, robrowserRoot, jobs, view: id, onMissing: (key, sex, path) => missing.set(`${key}-${sex}`, path) });
-    record.files = record.files.filter((row) => row.shield !== id);
+    record.files = record.files.filter((row) => row.shield !== id || (showcaseActionFilter && !(row.action in buildActions)));
     // Earlier front/back-split shield entries stay as they are; only the body keys without one are filled.
     const built = {};
-    await buildSheets(sources, (key, sex) => `shield-${shieldName}-${key}-${sex}`, { shield: id }, noAction, built, (bodyKey) => !existing[bodyKey]);
-    for (const [bodyKey, sheets] of Object.entries(built)) if (!existing[bodyKey]) fresh.shield[shieldName][bodyKey] = sheets;
-    coverage.shield.noAction = [...coverage.shield.noAction.filter((row) => row.shield !== id), ...noAction];
+    await buildSheets(sources, (key, sex) => `shield-${shieldName}-${key}-${sex}`, { shield: id }, noAction, built, (bodyKey) => showcaseActionFilter || !existing[bodyKey]);
+    for (const [bodyKey, sheets] of Object.entries(built)) if (showcaseActionFilter || !existing[bodyKey]) fresh.shield[shieldName][bodyKey] = sheets;
+    coverage.shield.noAction = [...coverage.shield.noAction.filter((row) => row.shield !== id || (showcaseActionFilter && !(row.action in buildActions))), ...noAction];
     coverage.shield.ids = [...new Set([...coverage.shield.ids, id])].sort((a, b) => a - b);
-    coverage.shield.none[id] = noneRows((bodyKey) => existing[bodyKey] || fresh.shield[shieldName][bodyKey], missing);
+    if (!showcaseActionFilter) coverage.shield.none[id] = noneRows((bodyKey) => existing[bodyKey] || fresh.shield[shieldName][bodyKey], missing);
     console.log(`角色展示台盾牌 ${shieldName}：新增 ${Object.keys(fresh.shield[shieldName]).length} 個職業鍵、原廠無 ${Object.keys(coverage.shield.none[id]).length}。`);
   }
   const stamped = stampShowcaseAssetHashes(fresh, repo);
-  current.equipment.weaponByView = { ...current.equipment.weaponByView, ...fresh.weaponByView };
-  for (const [view, rows] of Object.entries(fresh.weaponTrailByView)) if (Object.keys(rows).length) current.equipment.weaponTrailByView = { ...current.equipment.weaponTrailByView, [view]: rows };
+  // RO_SHOWCASE_ACTIONS: the new groups join each body key's sheets already in the manifest; without it a view's rows are replaced as before.
+  const joined = (old, rows) => showcaseActionFilter ? Object.fromEntries([...new Set([...Object.keys(old ?? {}), ...Object.keys(rows)])].map((key) => [key, { ...old?.[key], ...rows[key] }])) : rows;
+  current.equipment.weaponByView = { ...current.equipment.weaponByView, ...Object.fromEntries(Object.entries(fresh.weaponByView).map(([view, rows]) => [view, joined(current.equipment.weaponByView?.[view], rows)])) };
+  for (const [view, rows] of Object.entries(fresh.weaponTrailByView)) if (Object.keys(rows).length) current.equipment.weaponTrailByView = { ...current.equipment.weaponTrailByView, [view]: joined(current.equipment.weaponTrailByView?.[view], rows) };
   current.equipment.shield = Object.fromEntries([...new Set([...Object.keys(current.equipment.shield ?? {}), ...Object.keys(fresh.shield)])]
-    .map((name) => [name, { ...current.equipment.shield?.[name], ...fresh.shield[name] }]));
+    .map((name) => [name, { ...current.equipment.shield?.[name], ...(showcaseActionFilter ? joined(current.equipment.shield?.[name], fresh.shield[name] ?? {}) : fresh.shield[name]) }]));
   // stampShowcaseAssetHashes only counted the new sheets; the totals describe the whole manifest.
   const assets = new Set();
   let references = 0;
@@ -390,6 +392,74 @@ if (process.env.RO_SHOWCASE_WEAPON_VIEW || process.env.RO_SHOWCASE_SHIELDS) {
   const { files, ...head } = record;
   writeFileSync(recordPath, `${JSON.stringify({ ...head, files }, null, 2)}\n`);
   writeFileSync(coveragePath, `${JSON.stringify(coverage, null, 2)}\n`);
+  process.exit(0);
+}
+
+// G8L-211 R4 hair colour: RO_SHOWCASE_HAIR_COLORS=<1..8,...> (with RO_CLIENT_FULL_ROOT) bakes every hair style the manifest has under each
+// original hair palette into manifest.hairColor[<sex>-<style>][<colour>][<action>] = {src, backSrc, frontSrc}. Legacy loads
+// data\palette\머리\머리<style>_<sex>_<colour>.pal (DBManager.js:1662 getHeadPalPath) for colour > 0 and uses the sprite's own palette for 0
+// (EntityView.js:696 UpdateHeadPalette); the palette replaces the sprite's last 1024 bytes exactly as build-ro-hair-color-paperdolls.mjs does.
+// Same sheets, anchors and cells as the colour-0 hair: only the colours differ. Files are listed in showcase-hair-colors-v1-private-assets.json.
+if (process.env.RO_SHOWCASE_HAIR_COLORS) {
+  const { clientBodyIndex, readVerified } = await import('./lib/ro-showcase-job-bodies.mjs');
+  const { withPalette } = await import('./build-ro-hair-color-paperdolls.mjs');
+  if (!process.env.RO_CLIENT_FULL_ROOT) throw new Error('RO_CLIENT_FULL_ROOT required');
+  const colors = process.env.RO_SHOWCASE_HAIR_COLORS.split(',').map(Number);
+  if (!colors.length || colors.some((color) => !Number.isInteger(color) || color < 1 || color > 8)) throw new Error('RO_SHOWCASE_HAIR_COLORS: integers 1..8');
+  const BS = '\\', recordPath = join(repo, 'docs', 'project-control', 'showcase-hair-colors-v1-private-assets.json');
+  const hairDir = ['data', 'sprite', '인간족', '머리통'].join(BS), palDir = ['data', 'palette', '머리'].join(BS);
+  const hairIndex = clientBodyIndex(process.env.RO_CLIENT_FULL_ROOT, hairDir);
+  const palIndex = clientBodyIndex(process.env.RO_CLIENT_FULL_ROOT, palDir);
+  const current = JSON.parse(readFileSync(outputManifestPath, 'utf8'));
+  const record = existsSync(recordPath) ? JSON.parse(readFileSync(recordPath, 'utf8')) : {
+    schema: 'showcase-hair-colors-private-assets/1',
+    source: 'Authorized RO client hair ACT/SPR (data\\sprite\\인간족\\머리통) under data\\palette\\머리 palettes, rendered by scripts/build-ro-character-showcase.mjs; private bytes, not in Git.',
+    nameSource: 'roBrowser src/DB/DBManager.js getHeadPalPath (roBrowserLegacy 00018f7)', runtimeDir: 'public/ro/client/showcase/hair', files: [] };
+  const fresh = { hairColor: {}, assetVersioning: current.assetVersioning };
+  const tmp = join(tmpdir(), `rohaircolor-${process.pid}`);
+  mkdirSync(tmp, { recursive: true });
+  const jobs = [];
+  for (const [sex, suffix] of Object.entries({ male: '남', female: '여' })) for (let style = 1; style <= 42; style += 1) for (const color of colors) jobs.push({ sex, suffix, style, color });
+  record.files = record.files.filter((row) => !colors.includes(row.color));
+  await Promise.all(Array.from({ length: Math.min(Number(process.env.RO_SHOWCASE_JOBS) || 8, jobs.length) }, async () => {
+    for (let job = jobs.shift(); job; job = jobs.shift()) {
+      const { sex, suffix, style, color } = job, key = `${sex}-${style}`, base = `${hairDir}${BS}${suffix}${BS}${style}_${suffix}`;
+      const act = hairIndex.get(`${base}.act`), spr = hairIndex.get(`${base}.spr`), pal = palIndex.get(`${palDir}${BS}머리${style}_${suffix}_${color}.pal`);
+      if (!act || !spr || !pal) throw new Error(`客戶端缺 ${key} 色 ${color} 的髮型或調色盤`);
+      readVerified(act);
+      const sprPath = join(tmp, `${key}-c${color}.spr`);
+      writeFileSync(sprPath, withPalette(readVerified(spr), readVerified(pal)));
+      const sheets = {};
+      for (const [actionName, actionIndex] of Object.entries(buildActions)) {
+        if (!current.hair[key]?.[actionName]) continue; // the colour-0 hair has this action or not: the same here
+        const sheet = {};
+        for (const part of ['back', 'front']) {
+          const built = await buildSheet({ actPath: act.path, sprPath }, join(outputRoot, 'hair'), `${key}-c${color}`, actionName, actionIndex, part);
+          sheet[`${part}Src`] = built.src;
+          const file = `${key}-c${color}-${part}-${actionName}.png`, bytes = readFileSync(join(outputRoot, 'hair', file));
+          record.files.push({ path: file, bytes: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex'), sex, style, color, action: actionName, part,
+            sources: [act, spr, pal].map((row) => ({ clientPath: row.clientPath, grf: row.source, sha256: row.sha256 })) });
+        }
+        sheets[actionName] = { src: sheet.frontSrc, backSrc: sheet.backSrc, frontSrc: sheet.frontSrc };
+      }
+      (fresh.hairColor[key] ??= {})[color] = sheets;
+    }
+  }));
+  rmSync(tmp, { recursive: true, force: true });
+  const stamped = stampShowcaseAssetHashes(fresh, repo);
+  current.hairColor ??= {};
+  for (const [key, byColor] of Object.entries(fresh.hairColor)) current.hairColor[key] = { ...current.hairColor[key], ...byColor };
+  const assets = new Set();
+  let references = 0;
+  JSON.stringify(current, (key, value) => { if (['src', 'backSrc', 'frontSrc'].includes(key) && typeof value === 'string') { assets.add(value.split('?', 1)[0]); references += 1; } return value; });
+  current.assetVersioning = { ...current.assetVersioning, buildEpoch: stamped.buildEpoch, uniqueAssets: assets.size, references };
+  writeFileSync(outputManifestPath, `${JSON.stringify(current, null, 2)}\n`);
+  record.files.sort((a, b) => a.path.localeCompare(b.path, 'en'));
+  record.fileCount = record.files.length;
+  record.totalBytes = record.files.reduce((sum, row) => sum + row.bytes, 0);
+  const { files, ...head } = record;
+  writeFileSync(recordPath, `${JSON.stringify({ ...head, files }, null, 2)}\n`);
+  console.log(`角色展示台髮色：色 ${colors.join(',')}，${Object.keys(fresh.hairColor).length} 個髮型鍵；共 ${record.fileCount} 張。`);
   process.exit(0);
 }
 
