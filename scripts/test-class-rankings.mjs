@@ -248,6 +248,7 @@ try {
       'clothesColor',
       'hair',
       'hairColor',
+      'look',
       'sex',
     ]);
   assert.equal(

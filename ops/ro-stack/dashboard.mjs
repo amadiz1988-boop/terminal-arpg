@@ -5383,6 +5383,13 @@ function parseStackLifecycleState(output) {
   return null;
 }
 
+// Native look as stored in `char` (head_* / robe are already pc_set_costume_view results). Shared by character select and rankings.
+function charLookFromColumns(c) {
+  return {job:c.job,hair:c.hair,weapon:c.weapon,shield:c.shield,headTop:c.headTop,headMid:c.headMid,headBottom:c.headBottom,
+    hairColor:c.hairColor,clothesColor:c.clothesColor,robe:c.robe,sex:c.sex === 'F' ? 0 : 1,
+    body:c.body > 4331 && c.body < 4350 ? 1 : 0};
+}
+
 async function queryCharacter(accountId, charId = null) {
   const output = await sql(
     `SELECT c.char_id,c.name,c.class,c.sex,c.hair,c.hair_color,c.base_level,c.job_level,c.base_exp,c.job_exp,c.zeny,c.str,c.agi,c.vit,c.\`int\`,c.dex,c.luk,c.hp,c.max_hp,c.sp,c.max_sp,c.status_point,c.skill_point,c.last_map,c.last_x,c.last_y,c.online,j.value,c.weapon,c.shield,c.head_top,c.head_mid,c.head_bottom,c.clothes_color,c.robe,c.body FROM \`char\` c LEFT JOIN char_reg_str j ON j.char_id=c.char_id AND j.\`key\`='terminal_target_job$' AND j.\`index\`=0 WHERE c.account_id=${Number(accountId)} AND ${charId == null ? 'c.char_num=0' : `c.char_id=${Number(charId)}`} LIMIT 1;`,
@@ -5421,9 +5428,8 @@ async function queryCharacter(accountId, charId = null) {
     online: row[26] === '1',
     targetJob: row[27] && row[27] !== 'NULL' ? row[27] : null,
     // Character-select saved appearance (char.cpp mmo_char_tobuf), not account cache or target job.
-    look: {job:n(2),hair:n(4),weapon:n(28),shield:n(29),headTop:n(30),headMid:n(31),headBottom:n(32),
-      hairColor:n(5),clothesColor:n(33),robe:n(34),sex:row[3] === 'F' ? 0 : 1,
-      body:n(35) > 4331 && n(35) < 4350 ? 1 : 0},
+    look: charLookFromColumns({job:n(2),hair:n(4),weapon:n(28),shield:n(29),headTop:n(30),headMid:n(31),headBottom:n(32),
+      hairColor:n(5),clothesColor:n(33),robe:n(34),sex:row[3],body:n(35)}),
     characterOrigin: meta.characterOrigin,
     characterRole: meta.characterRole,
   };
@@ -5438,7 +5444,8 @@ async function queryClassRanking(classId) {
   if (cached && now - cached.generatedAt < rankingCacheDurationMs)
     return cached;
   const output = await sql(
-    `SELECT c.char_id,c.name,c.class,c.base_level,c.job_level,c.sex,c.hair,c.hair_color,c.clothes_color,c.body
+    `SELECT c.char_id,c.name,c.class,c.base_level,c.job_level,c.sex,c.hair,c.hair_color,c.clothes_color,c.body,
+      c.weapon,c.shield,c.head_top,c.head_mid,c.head_bottom,c.robe
     FROM \`char\` c
     JOIN login l ON l.account_id=c.account_id
     JOIN web_accounts w ON w.account_id=c.account_id
@@ -5471,6 +5478,10 @@ async function queryClassRanking(classId) {
             hairColor: Number(row[7] ?? 0),
             clothesColor: Number(row[8] ?? 0),
             body: Number(row[9] ?? 0),
+            look: charLookFromColumns({job: Number(row[2]), hair: Number(row[6] ?? 1), weapon: Number(row[10] ?? 0),
+              shield: Number(row[11] ?? 0), headTop: Number(row[12] ?? 0), headMid: Number(row[13] ?? 0),
+              headBottom: Number(row[14] ?? 0), hairColor: Number(row[7] ?? 0), clothesColor: Number(row[8] ?? 0),
+              robe: Number(row[15] ?? 0), sex: row[5], body: Number(row[9] ?? 0)}),
           },
           equipment: equipmentByCharacter.get(charId) ?? [],
         };

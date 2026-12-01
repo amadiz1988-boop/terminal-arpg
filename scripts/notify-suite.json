@@ -106,6 +106,7 @@
     "scripts/test-g211-p4-quest-web-close.mjs",
     "scripts/test-g211-qa-g1w.mjs",
     "scripts/test-g211-qa-q08.mjs",
+    "scripts/test-g211-ranking-costume-look.mjs",
     "scripts/test-g211-rbl-vendor.mjs",
     "scripts/test-g211-reconnect-flap.mjs",
     "scripts/test-g211-reconnect-immediate.mjs",

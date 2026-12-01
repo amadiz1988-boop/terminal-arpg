@@ -223,12 +223,12 @@ export function createBrowserAppearancePaperdoll({lookApi,canvas,rootUrl = appea
 
 /** Visibility observers touch presentation and static pins only, never game state. */
 export function mountAppearancePaperdoll({lookApi,document:documentRef = globalThis.document,window:windowRef = globalThis.window,
-  stageSelector = '#paperdollStage',canvasSelector = '#paperdollAppearance',unavailableMessage} = {}) {
-  const rootUrl = appearanceRootUrl(documentRef), stage = documentRef.querySelector(stageSelector);
+  stageSelector = '#paperdollStage',canvasSelector = '#paperdollAppearance',unavailableMessage,stage: stageElement,onStatus} = {}) {
+  const rootUrl = appearanceRootUrl(documentRef), stage = stageElement ?? documentRef.querySelector(stageSelector);
   if (!rootUrl || !stage) return null;
   let canvas = stage.querySelector(canvasSelector);
   if (!canvas) {
-    canvas = documentRef.createElement('canvas'); canvas.id = canvasSelector.slice(1); stage.append(canvas);
+    canvas = documentRef.createElement('canvas'); canvasSelector[0] === '#' ? canvas.id = canvasSelector.slice(1) : canvas.className = canvasSelector.slice(1); stage.append(canvas);
   }
   canvas.hidden = false;
   stage.classList.remove('showcase-fallback');
@@ -245,6 +245,7 @@ export function mountAppearancePaperdoll({lookApi,document:documentRef = globalT
     Object.assign(notice.style,{position:'absolute',top:'12px',left:'20%',width:'60%',fontSize:'10px',lineHeight:'1.5',whiteSpace:'normal',textAlign:'center'});
   }
   const onStatusChange = status => {
+    onStatus?.(status);
     if (!notice) return;
     notice.hidden = status === 'ready';
     stage.setAttribute('aria-label',status === 'ready' ? '角色紙娃娃' : `角色${unavailableMessage}`);
