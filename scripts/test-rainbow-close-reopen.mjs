@@ -62,7 +62,8 @@ async function fixture() {
   vm.createContext(context);
   context.globalThis = context;
   loadDashboardCore({files: ['state-delta', 'state-delta-commands'], autoRequires: false, context: context});
-  runClassicAppInContext(scopeSource + section('async function ensureWorldMapTravelPresentation()', '// The retained media controller')
+  runClassicAppInContext(scopeSource + section('function musicMapContext()', 'function setMusicContext(') // G8L-211 雙來源：BGM 地圖走真函式
+    + section('async function ensureWorldMapTravelPresentation()', '// The retained media controller')
     .replace("import('/world-map-teleport-presentation.mjs')",
       'Promise.resolve({ createWorldMapTeleportPresentation: globalThis.createWorldMapTeleportPresentation })')
     + section('function showWorldMapTravelFilm(visible)', 'function showWorldMapNotice(')
