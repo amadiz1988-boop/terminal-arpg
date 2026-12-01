@@ -148,9 +148,18 @@ export function paintCommand(ctx,c,getScratch) {
   ctx.restore(); if (scratch) { scratch.width = 0; scratch.height = 0; }
 }
 
+/** Same radial ellipse as the equipment window's .paperdoll-shadow (game-glass.css), centred on the feet anchor. */
+export function paintShadow(ctx,box) {
+  const {centerX,centerY,width,height} = box;
+  ctx.save(); ctx.translate(centerX,centerY); ctx.scale(width / 2,height / 2);
+  const gradient = ctx.createRadialGradient(0,0,0,0,0,1);
+  gradient.addColorStop(0,'rgba(20,30,45,0.45)'); gradient.addColorStop(1,'rgba(20,30,45,0)');
+  ctx.fillStyle = gradient; ctx.beginPath(); ctx.arc(0,0,1,0,Math.PI * 2); ctx.fill(); ctx.restore();
+}
+
 /** Only paperdoll owns this controller. Hidden starts with no pin, fetch, or RAF. */
 export function createAppearancePaperdoll({loader,lookApi,canvas,fit = globalThis.RoPaperdollFit,document:documentRef = globalThis.document,onStatusChange = () => {},
-  requestFrame = cb => globalThis.requestAnimationFrame(cb),cancelFrame = id => globalThis.cancelAnimationFrame(id),ownRaf = true} = {}) {
+  shadow = false,requestFrame = cb => globalThis.requestAnimationFrame(cb),cancelFrame = id => globalThis.cancelAnimationFrame(id),ownRaf = true} = {}) {
   let visible = false, destroyed = false, generation = 0, raf = null, state = {}, signature = '', plan = [], profile, bounds, startedAt = null;
   const ctx = canvas.getContext('2d');
   let status = 'hidden';
@@ -171,7 +180,12 @@ export function createAppearancePaperdoll({loader,lookApi,canvas,fit = globalThi
     if (event.consumer !== 'paperdoll' || event.generation !== generation || !visible || destroyed) return;
     materialize(); wake();
   },event => { if (event.consumer === 'paperdoll' && event.generation === generation && visible) { materialize(); wake(); } });
-  async function refresh() {
+  // A newer refresh (visibility, resize, look change) supersedes an older one, which then returns early; callers that need
+  // the final status wait for the newest run via settled().
+  let inflight = Promise.resolve();
+  const refresh = () => (inflight = refreshOnce());
+  const settled = async () => { let seen; do { seen = inflight; await seen; } while (seen !== inflight); };
+  async function refreshOnce() {
     const current = ++generation;
     plan = []; bounds = null; clear();
     if (raf !== null) { cancelFrame(raf); raf=null; }
@@ -194,6 +208,8 @@ export function createAppearancePaperdoll({loader,lookApi,canvas,fit = globalThi
     const width = canvas.clientWidth || canvas.width, height = canvas.clientHeight || canvas.height;
     if (canvas.width !== width || canvas.height !== height) {canvas.width=width;canvas.height=height;}
     const layout = fit.fitLayout(bounds,width,height,{x:0,y:0},fit.SHADOW,Boolean(globalThis.matchMedia?.('(max-width: 720px)').matches));
+    // Ground shadow under the feet origin (RBL Entity draws it at the same anchor); fitLayout already reserved its box.
+    if (shadow) paintShadow(ctx,layout.shadow);
     ctx.save(); ctx.imageSmoothingEnabled = false; ctx.translate(layout.left,layout.top); ctx.scale(layout.scale,layout.scale);
     for (const c of scene.commands) paintCommand(ctx,c,getScratch);
     ctx.restore();
@@ -204,7 +220,7 @@ export function createAppearancePaperdoll({loader,lookApi,canvas,fit = globalThi
     state = {action:'stand',dir:0,headDir:0,...state,...next};
     const key = JSON.stringify([normalizeAppearanceLook(state.look),state.action,state.dir,state.headDir,state.leftItemId]);
     if (key === signature) return; signature = key; startedAt = null;
-    await refresh();
+    await refresh(); await settled();
   },async setVisible(value) {
     value = Boolean(value); if (value === visible || destroyed) return;
     visible = value; startedAt = null;
@@ -223,7 +239,7 @@ export function createBrowserAppearancePaperdoll({lookApi,canvas,rootUrl = appea
 
 /** Visibility observers touch presentation and static pins only, never game state. */
 export function mountAppearancePaperdoll({lookApi,document:documentRef = globalThis.document,window:windowRef = globalThis.window,
-  stageSelector = '#paperdollStage',canvasSelector = '#paperdollAppearance',unavailableMessage,stage: stageElement} = {}) {
+  stageSelector = '#paperdollStage',canvasSelector = '#paperdollAppearance',unavailableMessage,stage: stageElement,shadow = false} = {}) {
   const rootUrl = appearanceRootUrl(documentRef), stage = stageElement ?? documentRef.querySelector(stageSelector);
   if (!rootUrl || !stage) return null;
   let canvas = stage.querySelector(canvasSelector);
@@ -250,7 +266,7 @@ export function mountAppearancePaperdoll({lookApi,document:documentRef = globalT
     stage.setAttribute('aria-label',status === 'ready' ? '角色紙娃娃' : `角色${unavailableMessage}`);
   };
   onStatusChange('hidden');
-  const controller = createBrowserAppearancePaperdoll({rootUrl,lookApi,canvas,document:documentRef,fit:windowRef.RoPaperdollFit,onStatusChange});
+  const controller = createBrowserAppearancePaperdoll({rootUrl,lookApi,canvas,document:documentRef,fit:windowRef.RoPaperdollFit,onStatusChange,shadow});
   let intersecting = true;
   const syncVisibility = () => controller.setVisible(!documentRef.hidden && intersecting && stage.getClientRects().length > 0 && !stage.closest('.hidden,[hidden]'));
   const intersection = new windowRef.IntersectionObserver(entries => {

@@ -123,6 +123,32 @@ for (const [name, options] of [['mount refused', {mount: null}], ['A0 not deploy
     assert.ok(f.calls.legacyAsset >= 1);
     assert.ok(f.calls.legacyPaint.includes('.ranking-body-layer'));
   });
+test('RC-11 an already drawn card never falls back when a later reload (visibility/resize) passes through unavailable', async () => {
+  const f = frontend({finalStatus: 'ready'});
+  f.ctx.api.attachRankingPaperdoll(f.card, f.entry); await flush();
+  assert.equal(f.card.dataset.rankingMode, 'appearance');
+  const paperdoll = f.card.rankingPaperdoll;
+  paperdoll.update = async () => {paperdoll.status = 'unavailable';};
+  f.ctx.api.paintRankingCharacter(f.card, f.entry, 'walk', 0); await flush();
+  assert.equal(f.calls.destroy, 0);
+  assert.equal(f.card.dataset.rankingMode, 'appearance');
+  assert.deepEqual(f.calls.legacyPaint, []);
+});
+test('RC-12 ranking mounts the shared paperdoll with the feet shadow on', async () => {
+  const f = frontend();
+  f.ctx.api.attachRankingPaperdoll(f.card, f.entry); await flush();
+  assert.equal(f.calls.mount[0].shadow, true);
+});
+
+test('RC-13 rankingCard paints once before the paperdoll is mounted; that must not consume the first-load fallback check', async () => {
+  const f = frontend({finalStatus: 'unavailable'});
+  f.card.dataset.rankingMode = 'appearance';
+  f.ctx.api.paintRankingCharacter(f.card, f.entry, 'stand', 0);   // rankingCard does this right after attach, before mount resolves
+  f.card.dataset.rankingMode = undefined; delete f.card.dataset.rankingMode;
+  f.ctx.api.attachRankingPaperdoll(f.card, f.entry); await flush();
+  assert.equal(f.calls.destroy, 1, 'A0 has no body: still falls back');
+  assert.equal(f.card.dataset.rankingMode, 'legacy');
+});
 test('RC-07 card detached before A0 is ready never mounts', async () => {
   const f = frontend();
   f.card.isConnected = false;
