@@ -197,6 +197,7 @@ export function createAppearancePaperdoll({loader,lookApi,canvas,fit = globalThi
     ctx.save(); ctx.imageSmoothingEnabled = false; ctx.translate(layout.left,layout.top); ctx.scale(layout.scale,layout.scale);
     for (const c of scene.commands) paintCommand(ctx,c,getScratch);
     ctx.restore();
+    if (fine) canvas.closest('.ro-character-single-slot')?.style.setProperty('--doll-scale', String(layout.scale)); // CSS ground shadow follows the feet anchor
     canvas.dataset.appearanceFrames = JSON.stringify(scene.frames);
     return scene;
   }

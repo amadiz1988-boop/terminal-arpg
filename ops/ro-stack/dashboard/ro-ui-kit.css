@@ -1486,6 +1486,12 @@
   pointer-events: none;
 }
 
+/* R4: RAP1 select portrait - the ground shadow is centred on the feet anchor (2px above the canvas bottom at --doll-scale),
+   not the fixed 16px offset used by the legacy DOM layers. */
+.ro-character-select-card .ro-character-single-slot:has(> .select-character-paperdoll > canvas)::after {
+  bottom: calc(var(--doll-scale, 1) * 2px - 10px);
+}
+
 /* RAP1 canvas path: RoPaperdollFit.fitLayout already fits the doll and its shadow to the canvas box,
    so the box is the whole portrait frame and carries no extra scale (the legacy 1.42x above is for DOM layers). */
 .ro-character-select-card .ro-character-single-slot .select-character-paperdoll:has(> canvas) {
