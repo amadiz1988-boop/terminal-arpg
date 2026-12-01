@@ -17,9 +17,11 @@
   const PHONE_QUERY = '(max-width: 720px)';
   const PHONE_SCALES = Object.freeze([1.7, 1.6, 1.5]);
   // R5 (2026-12-01): the character-select portrait ('fine') is roBrowser's CharSelect canvas (CharSelectV2: 126x132,
-  // renderEntity 1x) scaled by frameHeight / 132. Unlike roBrowser (feet 2px above the bottom, shadow clipped) the feet
-  // anchor is the centre of the whole ground shadow: (frameWidth / 2, frameHeight - shadowHalfHeight * scale - footInset),
-  // so the shadow ellipse stays fully inside the frame. Shadow size is the CSS ellipse of the select card.
+  // renderEntity 1x) scaled by frameHeight / 132. Unlike roBrowser (feet 2px above the bottom, shadow clipped) the
+  // shadow centre is (frameWidth / 2, frameHeight - shadowHalfHeight * scale - footInset), so the ellipse stays whole
+  // inside the frame, and the soles (lowest authored sprite edge, bounds.bottom; RAP1 soles sit below the ACT origin)
+  // are put on that centre. All layers share this one translate, so head/body keep their ACT offsets.
+  // Shadow size is the CSS ellipse of the select card.
   const SELECT_CANVAS = Object.freeze({ height: 132, footInset: 2, shadow: Object.freeze({ width: 60, height: 14 }) });
   // Float noise guard for fractional products such as 108 * 1.7.
   const EPSILON = 1e-9;
@@ -149,7 +151,7 @@
       const centerX = viewportWidth / 2;
       const centerY = viewportHeight - sh.height / 2 * scale - SELECT_CANVAS.footInset;
       return {
-        ...integer, scale, fits: true, mode: 'select', left: centerX - origin.x * scale, top: centerY - origin.y * scale,
+        ...integer, scale, fits: true, mode: 'select', left: centerX - origin.x * scale, top: centerY - Math.max(bounds.bottom, origin.y) * scale,
         width: bounds.right - bounds.left, height: bounds.bottom - bounds.top,
         shadow: { centerX, centerY, width: sh.width * scale, height: sh.height * scale,
           left: centerX - sh.width * scale / 2, top: centerY - sh.height * scale / 2 },

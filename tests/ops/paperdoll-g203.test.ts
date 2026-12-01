@@ -360,16 +360,16 @@ describe('G8L-203 pet display setting', () => {
 describe('G8L-211 R5 character-select portrait follows the roBrowser select canvas', () => {
   const fit = loadBrowserScript('paperdoll-fit.js', 'RoPaperdollFit');
   const origin = { x: 0, y: 0 };
-  const bounds = { left: -26, right: 28, top: -96, bottom: 0 };
+  const bounds = { left: -26, right: 28, top: -96, bottom: 10 };
   // roBrowser CharSelectV2: 126x132 canvas drawn 1x; here scale = frame height / 132, shadow kept whole inside the frame.
   it.each([[94, 170], [126, 170], [252, 264], [126, 132]])('frame %ix%i: scale=h/132, feet=shadow centre, shadow inside frame', (fw, fh) => {
     const layout = fit.fitLayout(bounds, fw, fh, origin, fit.SHADOW, 'fine');
     const scale = fh / 132;
     expect(layout.scale).toBeCloseTo(scale, 9);
     expect(layout.left).toBeCloseTo(fw / 2, 9);
-    expect(layout.top).toBeCloseTo(fh - 7 * scale - 2, 9);
+    expect(layout.shadow.centerY).toBeCloseTo(fh - 7 * scale - 2, 9);
+    expect(layout.top + bounds.bottom * scale).toBeCloseTo(layout.shadow.centerY, 9); // soles on the shadow centre
     expect(layout.shadow.centerX).toBeCloseTo(layout.left, 9);
-    expect(layout.shadow.centerY).toBeCloseTo(layout.top, 9);
     expect(layout.shadow.width).toBeCloseTo(60 * scale, 9);
     expect(layout.shadow.top + layout.shadow.height).toBeCloseTo(fh - 2, 9);
     expect(layout.shadow.top).toBeGreaterThanOrEqual(0);
