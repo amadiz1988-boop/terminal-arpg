@@ -212,7 +212,7 @@ test('T9 known-not-drawn fields: 0 cells, no unknown log; an unknown path falls 
   const known = push(state, {buffs: [[12, 3000]], slots: [5, 100], cstream: {on: 1}, dead: false, arv: null}, {options: {onUnknown: paths => unknown.push(...paths)}});
   expectCells(known.dirty, [], 'buffs/slots/cstream/dead/arv');
   // The table part: each known-not-drawn field is classified as known (not painted, not unknown).
-  for (const name of ['buffs', 'cstream', 'dead', 'respawning', 'grind', 'owner', 'own', 'rstate', 'resident'])
+  for (const name of ['buffs', 'cstream', 'dead', 'respawning', 'owner', 'own', 'rstate', 'resident'])
     if (StateApply.classifyNativeField(name) !== 'known') assert.fail(`UNCOVERED_FIELD:${name} is ${StateApply.classifyNativeField(name)}, not known`);
   for (const name of Object.keys(StateApply.NATIVE_FIELDS))
     if (StateApply.classifyNativeField(name) !== 'cells') assert.fail(`UNCOVERED_FIELD:${name} is not painted`);
@@ -290,6 +290,7 @@ const NATIVE_CASES = [
   ['stats one key', {stats: {dex: 16}}, ['stat:dex']],
   ['stats every key, same points', {stats: {str: 11, agi: 21, vit: 6, int: 31, dex: 16, luk: 2, points: 12}}, STAT_ALL.slice(0, 6)],
   ['stats points', {stats: {points: 11}}, STAT_ALL],
+  ['grind (Native farm target)', {grind: {map: 'gef_dun01'}}, ['grind']],
   ['farm', {farm: {kills: 3, gainB: 10, gainJ: 5}}, ['counters']],
   ['farm base exp gain only', {farm: {gainB: 10}}, ['counters']],
   ['farm job exp gain only', {farm: {gainJ: 5}}, ['counters']],

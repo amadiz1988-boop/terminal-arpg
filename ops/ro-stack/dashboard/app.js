@@ -6748,26 +6748,20 @@ function isFarmableMapSummary(summary) {
     (summary.primaryMonsters?.length ?? 0) > 0
   );
 }
-function syncGrindTargetSummary(target = lastState?.grindTarget) {
-  const transition = lastState?.grindHubTransition ?? target?.hubTransition;
+// 目標 shows only Native's farm target (derived.grindMap, from the pushed grind.map). The Web-saved grindTarget is never shown, and
+// without a Native value the line says 尚未設定 instead of falling back to another map.
+function syncGrindTargetSummary(state = lastState) {
+  const transition = state?.grindHubTransition ?? state?.grindTarget?.hubTransition;
   if (transition?.active) {
     $('#grindTargetSummary').textContent =
       `掛機據點遷移中：前往${transition.hubName ?? transition.hubId}登記儲存點`;
     return;
   }
-  const summary = target?.mapId ? mapInfoData?.maps?.[target.mapId] : null;
-  $('#grindTargetSummary').textContent = target?.mapId
-    ? `目標：${summary?.name ?? target.name ?? target.mapId}`
+  const targetMap = String(state?.derived?.grindMap ?? '');
+  const valid = /^[a-z0-9_]{1,31}$/.test(targetMap);
+  $('#grindTargetSummary').textContent = valid
+    ? `目標：${mapInfoData?.maps?.[targetMap]?.name ?? targetMap}`
     : '目標：尚未設定';
-}
-// Render only the authoritative resolved farm target; never silently fall back to another map.
-function syncAuthoritativeFarmTarget(status) {
-  const targetMap = String(status?.farmTarget?.targetMap ?? '');
-  if (!/^[a-z0-9_]{1,31}$/.test(targetMap)) return;
-  const summary = mapInfoData?.maps?.[targetMap];
-  const name =
-    summary?.name ?? lastState?.grindTarget?.name ?? targetMap;
-  $('#grindTargetSummary').textContent = `目標：${name}`;
 }
 // A non-JSON reply to the farm-target press: one read of the state shows whether the server did take the target (no retry loop).
 async function reconcileFarmTargetAfterNonJsonResponse(mapId) {
@@ -7928,7 +7922,7 @@ function applyStateBody(incoming) {
   if (Array.isArray(state.items)) setLoot(state.items);
   if (Number.isFinite(state.derived?.pickups)) setLoot(state.derived.pickups);
   setSupplyCycle(state.derived);
-  syncGrindTargetSummary(state.grindTarget);
+  syncGrindTargetSummary(state);
 }
 // A pushed frame is applied synchronously; true only when it really reached the screen (a pushed full unlocks on this).
 function applyPushed(incoming) {
