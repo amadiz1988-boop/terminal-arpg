@@ -4,7 +4,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import {
-  LOOK_UNIVERSE_PATH, LOOK_CLIENT_PATH, buildLookUniverse, deriveLookUniverse, formatJson, jobRows, legacyDb, monsterRows, readNative,
+  LOOK_UNIVERSE_PATH, LOOK_CLIENT_PATH, buildLookUniverse, deriveLookUniverse, formatJson, jobRows, legacyDb, monsterRows, parseItems, readNative,
 } from '../../scripts/build-look-universe.mjs';
 
 type Job = { id: number; const: string; sexes: string[]; at: string[] };
@@ -72,6 +72,30 @@ describe('derivation from Native', () => {
     };
     const rows = monsterRows((p: string) => files[p] ?? null, new Set([1002, 1004, 1039]));
     expect(rows).toEqual([{ id: 1002, kind: 'spawn', at: 'npc/a.txt:1' }, { id: 1004, kind: 'script', at: 'npc/b.txt:1' }]);
+  });
+
+  it('parseItems: locations, View, AliasName, file:line; only hateffect ...,true adds an effect', () => {
+    const yml = `Body:
+  - Id: 5001
+    AegisName: Hat_A
+    Type: Armor
+    Locations:
+      Head_Top: true
+      Head_Mid: false
+    View: 7
+    Script: |
+      hateffect HAT_EF_A,true;
+    UnEquipScript: |
+      hateffect(HAT_EF_A,false);
+  - Id: 5002
+    AegisName: Hat_B
+    Type: Armor
+    UnEquipScript: |
+      hateffect HAT_EF_B,false;
+`;
+    const [a, b] = parseItems([['db/x.yml', yml]]);
+    expect([a.id, a.view, [...a.locs], a.hat, a.at]).toEqual([5001, 7, ['Head_Top'], ['HAT_EF_A'], 'db/x.yml:2']);
+    expect([b.id, b.view, b.hat, b.at]).toEqual([5002, 0, [], 'db/x.yml:13']);
   });
 
   it('a weapon with AliasName is converted through the alias nameid (itemdb.cpp view_id)', async () => {
