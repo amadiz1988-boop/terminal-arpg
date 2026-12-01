@@ -48,16 +48,16 @@ for (const [body, expected] of [[4331, 0], [4332, 1], [4349, 1], [4350, 0], [0, 
   });
 
 // ---- frontend: card uses the shared paperdoll, falls back to showcase layers --------------------------------------
-function frontend({enabled = true, mount, earlyUnavailable = false, look = {job: 4059, headTop: 1016}} = {}) {
+function frontend({enabled = true, mount, finalStatus = 'ready', look = {job: 4059, headTop: 1016}} = {}) {
   const layers = ['body', 'weapon-back'].map(name => ({name, style: {display: 'none'}}));
   const viewport = {name: 'viewport'}, canvas = {attrs: {}, setAttribute(k, v) {this.attrs[k] = v;}};
   const card = {dataset: {direction: '2'}, isConnected: true, classList: {toggle() {}},
     querySelector: sel => sel === '.ranking-character-viewport' ? viewport : sel === '.ranking-appearance-canvas' ? canvas : ({name: sel}),
     querySelectorAll: () => layers};
   const calls = {mount: [], update: [], destroy: 0, legacyPaint: [], legacyAsset: 0};
-  const paperdoll = {update: next => calls.update.push(plain(next)), destroy: () => {calls.destroy++;}};
+  const paperdoll = {status: 'loading', update: async next => {calls.update.push(plain(next)); await Promise.resolve(); paperdoll.status = finalStatus;}, destroy: () => {calls.destroy++;}};
   const window = {RoAppearanceEnabled: enabled, RoAppearanceReady: Promise.resolve(), RoAppearanceLookApi: {api: 1},
-    RoAppearanceModule: {mountAppearancePaperdoll: options => {calls.mount.push(options); if (earlyUnavailable) options.onStatus('unavailable'); return mount === null ? null : paperdoll;}}};
+    RoAppearanceModule: {mountAppearancePaperdoll: options => {calls.mount.push(options); return mount === null ? null : paperdoll;}}};
   const ctx = vm.createContext({window, performance, Promise,
     rankingLayerAsset: () => {calls.legacyAsset++; return {body: {src: 'b'}};},
     paintRankingLayer: (element, asset) => {calls.legacyPaint.push(element?.name); return Boolean(asset?.src);}});
@@ -85,28 +85,34 @@ test('RC-04 ordinary headgear look takes the same path', async () => {
   f.ctx.api.attachRankingPaperdoll(f.card, f.entry); await flush();
   assert.equal(f.calls.update.at(-1).look.headTop, 18730);
 });
-test('RC-05b the unavailable that mount() reports before any look was fed does not trigger the fallback', async () => {
-  const f = frontend({earlyUnavailable: true});
+test('RC-05 A0 has no body for the job: final status unavailable falls back to showcase body layers and releases the paperdoll', async () => {
+  const f = frontend({finalStatus: 'unavailable'});
   f.ctx.api.attachRankingPaperdoll(f.card, f.entry); await flush();
-  assert.equal(f.card.dataset.rankingMode, 'appearance');
-  assert.equal(f.calls.destroy, 0);
-  f.ctx.api.paintRankingCharacter(f.card, f.entry, 'stand', 0);
-  assert.equal(f.calls.update.length >= 1, true);
-});
-test('RC-05 A0 has no body for the job: status unavailable falls back to showcase body layers and releases the paperdoll', async () => {
-  const f = frontend();
-  f.ctx.api.attachRankingPaperdoll(f.card, f.entry); await flush();
-  f.calls.mount[0].onStatus('loading');
-  assert.equal(f.calls.destroy, 0);
-  f.calls.mount[0].onStatus('unavailable');
   assert.equal(f.calls.destroy, 1);
   assert.equal(f.card.dataset.rankingMode, 'legacy');
   assert.ok(f.calls.legacyAsset >= 1);
   assert.ok(f.calls.legacyPaint.includes('.ranking-body-layer'));
   assert.deepEqual(f.layers.map(l => l.style.display), ['', '']);
   assert.equal(f.canvas.attrs.hidden, '');
-  f.calls.mount[0].onStatus('unavailable');
-  assert.equal(f.calls.destroy, 1, 'fallback runs once');
+  assert.equal(f.card.rankingPaperdoll, null);
+  f.ctx.api.paintRankingCharacter(f.card, f.entry, 'walk', 5);
+  assert.equal(f.calls.destroy, 1, 'legacy cards never touch the released paperdoll again');
+});
+test('RC-05c two in-flight updates fall back once', async () => {
+  const f = frontend({finalStatus: 'unavailable'});
+  f.ctx.api.attachRankingPaperdoll(f.card, f.entry); await Promise.resolve(); await Promise.resolve();
+  f.ctx.api.paintRankingCharacter(f.card, f.entry, 'walk', 0);
+  f.ctx.api.paintRankingCharacter(f.card, f.entry, 'stand', 0);
+  await flush(); await flush();
+  assert.equal(f.calls.destroy, 1);
+  assert.equal(f.calls.legacyAsset, 1, 'one fallback repaint, not one per resolved update');
+});
+test('RC-05b a paperdoll whose final status is ready (it reports unavailable only while assets stream in) is kept', async () => {
+  const f = frontend({finalStatus: 'ready'});
+  f.ctx.api.attachRankingPaperdoll(f.card, f.entry); await flush();
+  assert.equal(f.calls.destroy, 0);
+  assert.equal(f.card.dataset.rankingMode, 'appearance');
+  assert.deepEqual(f.calls.legacyPaint, []);
 });
 for (const [name, options] of [['mount refused', {mount: null}], ['A0 not deployed', {enabled: false}], ['entry without look', {look: null}]])
   test(`RC-06 ${name}: legacy showcase painting, no paperdoll`, async () => {
@@ -139,8 +145,7 @@ test('RC-10 rankingCard wires the paperdoll attach for each card', () => {
 });
 
 // ---- shared mount accepts a per-card stage -----------------------------------------------------------------------
-test('RC-09 mountAppearancePaperdoll mounts on an explicit stage element, reports status, keeps ids unique', () => {
-  const statuses = [];
+test('RC-09 mountAppearancePaperdoll mounts on an explicit stage element, keeps canvas ids unique', () => {
   const node = () => ({style: {}, children: [], dataset: {}, classList: {remove() {}, add() {}}, querySelectorAll: () => [], querySelector() {return null;},
     append(c) {this.children.push(c);}, getClientRects: () => [], closest: () => null, setAttribute() {}, parentElement: null});
   const document = {baseURI: 'https://x.invalid/', hidden: false, addEventListener() {}, removeEventListener() {}, querySelector() {throw new Error('global lookup');},
@@ -149,10 +154,9 @@ test('RC-09 mountAppearancePaperdoll mounts on an explicit stage element, report
   class Observer {observe() {} disconnect() {}}
   const window = {IntersectionObserver: Observer, MutationObserver: Observer, ResizeObserver: Observer, performance, RoPaperdollFit: {}};
   const stage = node();
-  const handle = mountAppearancePaperdoll({lookApi: {}, document, window, stage, canvasSelector: '.ranking-appearance-canvas', onStatus: s => statuses.push(s)});
+  const handle = mountAppearancePaperdoll({lookApi: {}, document, window, stage, canvasSelector: '.ranking-appearance-canvas'});
   assert.ok(handle);
   assert.equal(stage.children[0].className, 'ranking-appearance-canvas');
   assert.equal(stage.children[0].id, undefined);
-  assert.equal(statuses[0], 'hidden');
   handle.destroy();
 });

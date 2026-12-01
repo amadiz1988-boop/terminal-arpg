@@ -2925,17 +2925,9 @@ function attachRankingPaperdoll(card, entry) {
       lookApi: window.RoAppearanceLookApi,
       stage: card.querySelector('.ranking-character-viewport'),
       canvasSelector: '.ranking-appearance-canvas',
-      onStatus: (status) => {
-        // mount() reports 'unavailable' once before it has any look; only a status after our first update() counts.
-        if (status === 'unavailable' && card.rankingFed && card.dataset.rankingMode !== 'legacy') {
-          useRankingLegacyLayers(card);
-          paintRankingCharacter(card, entry, card.dataset.action || 'stand', performance.now());
-        }
-      },
     });
     if (!paperdoll) return useRankingLegacyLayers(card), paintRankingCharacter(card, entry, 'stand', performance.now());
     card.rankingPaperdoll = paperdoll;
-    card.rankingFed = true;
     paintRankingCharacter(card, entry, card.dataset.action || 'stand', performance.now());
   }, () => {});
 }
@@ -2943,7 +2935,13 @@ function attachRankingPaperdoll(card, entry) {
 function paintRankingCharacter(card, entry, action, now) {
   const direction = Number(card.dataset.direction ?? 0);
   if (card.dataset.rankingMode === 'appearance') {
-    card.rankingPaperdoll?.update({ look: entry.appearance.look, action, dir: direction });
+    const paperdoll = card.rankingPaperdoll;
+    // status flips to unavailable while assets stream in; only the status after update() has loaded everything counts.
+    paperdoll?.update({ look: entry.appearance.look, action, dir: direction }).then(() => {
+      if (paperdoll.status !== 'unavailable' || card.rankingPaperdoll !== paperdoll) return;
+      useRankingLegacyLayers(card);
+      paintRankingCharacter(card, entry, card.dataset.action || 'stand', performance.now());
+    });
     card.dataset.action = action;
     return;
   }
