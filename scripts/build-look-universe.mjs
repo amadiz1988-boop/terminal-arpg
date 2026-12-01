@@ -45,6 +45,7 @@ const at = (file, text, needle) => {
   if (i < 0) throw Error(`${file}: rule anchor not found: ${needle}`);
   return `${file}:${lineOf(text, i)}`;
 };
+const byText = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 const norm = text => text.replace(/^﻿/, '').replaceAll('\r\n', '\n');
 
 // ---------------------------------------------------------------- Native readers (pure: text in, rows out)
@@ -58,7 +59,7 @@ export function jobRows(enumText, pcText) {
   if (!single.size) throw Error('pc_mapid2jobid sex branch not found');
   const rows = [];
   for (const [name, id] of ids) {
-    if (/^JOB_MAX/.test(name) || /_(START|END)$/.test(name)) continue;
+    if (name.startsWith('JOB_MAX') || /_(START|END)$/.test(name)) continue;
     const decl = new RegExp(`^\\s*${name}\\b`, 'm').exec(enumText);
     const s = single.get(name);
     rows.push({ id, const: name, sexes: s?.sexes ?? ['male', 'female'], at: [`${NATIVE_FILES.enum}:${lineOf(enumText, decl.index)}`, ...(s ? [s.where] : [])] });
@@ -116,7 +117,7 @@ export function monsterRows(read, mobIds) {
     }
   })(NPC_ROOT);
   const rows = new Map();
-  for (const f of [...files].filter(f => !dropped.has(f)).sort()) {
+  for (const f of [...files].filter(f => !dropped.has(f)).sort(byText)) {
     const text = read(f); if (text === null) continue; // rAthena skips a missing npc file with a warning
     text.split('\n').forEach((line, i) => {
       if (/^\s*\/\//.test(line)) return;
@@ -169,7 +170,7 @@ export async function deriveLookUniverse(native, client) {
   const items = [...byId.values()], byAegis = new Map(items.map(it => [it.aegis, it]));
   const sent = it => (it.alias && byAegis.get(it.alias)?.id) || it.id; // itemdb.cpp view_id = AliasName's nameid
   const missing = items.filter(it => (it.type === 'Weapon' || isShield(it)) && !(String(sent(it)) in client.classNum)).map(sent);
-  if (missing.length) throw Error(`look-universe-client.json lacks iteminfo rows for ${missing.length} Native items (e.g. ${missing.slice(0, 5)}); rerun with --client`);
+  if (missing.length) throw Error(`look-universe-client.json lacks iteminfo rows for ${missing.length} Native items (e.g. ${missing.slice(0, 5).join(", ")}); rerun with --client`);
   const { DB, where } = await legacyDb(client.classNum);
   const hats = new Set(client.hat), robes = new Set(client.robe);
   const pc = native.pc, P = NATIVE_FILES.pc;
@@ -235,7 +236,7 @@ export function readNative(root) {
   const npcSeen = new Map();
   native.readNpc = p => { if (!npcSeen.has(p)) npcSeen.set(p, read(p)); return npcSeen.get(p); };
   native.digest = () => sha256([...Object.values(NATIVE_FILES), ...itemPaths, 'db/re/mob_db.yml', 'db/import/mob_db.yml', ...npcSeen.keys()]
-    .sort().map(p => `${p}\0${sha256(read(p) ?? '')}\n`).join(''));
+    .sort(byText).map(p => `${p}\0${sha256(read(p) ?? '')}\n`).join(''));
   return native;
 }
 
