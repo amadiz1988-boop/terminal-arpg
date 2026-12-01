@@ -7,14 +7,14 @@ import { readFileSync } from 'node:fs';
 
 const SUITE = 'scripts/test-g211-odin-hero-katar.mjs';
 const MUTANTS = [
-  ['eye.weapon.last', 'ops/ro-stack/dashboard/odin-eye.js', 'weapon in front after hair and headgear (EntityRender.js:457)', 'draws the weapon in front last',
-    "'body', 'hair', 'headLow', 'headMid', 'headTop', 'weapon']", "'body', 'weapon', 'hair', 'headLow', 'headMid', 'headTop']"],
-  ['build.weapon.anchors', 'scripts/build-ro-character-showcase.mjs', 'a main layer has no anchor', 'built katar sheet',
-    'sheets[actionName] = { ...sheet, anchors: sheet.anchors.map((frames) => frames.map(() => null)) };', 'sheets[actionName] = sheet;'],
-  ['build.weapon.body', 'scripts/build-ro-character-showcase.mjs', 'only a job key with a body', 'built katar sheet',
-    'for (const key of keys[sex]) if (current.body[`${key}-${sex}`]) fresh', 'for (const key of keys[sex]) fresh'],
+  { id: 'eye.weapon.last', file: 'ops/ro-stack/dashboard/odin-eye.js', why: 'weapon in front after hair and headgear (EntityRender.js:457)', pattern: 'draws the weapon in front last',
+    edits: [["'body', 'hair', 'headLow', 'headMid', 'headTop', 'weapon']", "'body', 'weapon', 'hair', 'headLow', 'headMid', 'headTop']"]] },
+  { id: 'build.weapon.anchors', file: 'scripts/build-ro-character-showcase.mjs', why: 'a main layer has no anchor', pattern: 'built katar sheet',
+    edits: [['sheets[actionName] = { ...sheet, anchors: sheet.anchors.map((frames) => frames.map(() => null)) };', 'sheets[actionName] = sheet;']] },
+  { id: 'build.weapon.body', file: 'scripts/build-ro-character-showcase.mjs', why: 'only a job key with a body', pattern: 'built katar sheet',
+    edits: [['for (const key of keys[sex]) if (current.body[`${key}-${sex}`]) fresh', 'for (const key of keys[sex]) fresh']] },
 ];
-const hook = ([id, file, , , from, to]) => `import {registerHooks} from 'node:module';
+const hook = ({ id, file, edits: [[from, to]] }) => `import {registerHooks} from 'node:module';
 registerHooks({load(url, context, next) {
   const result = next(url, context);
   if (!url.endsWith('/${file}')) return result;
@@ -34,20 +34,20 @@ function run(row, pattern) {
   });
 }
 test('hero weapon mutation table: every anchor once in its file, controls green, every mutant killed by an assertion', { timeout: 600000 }, async () => {
-  for (const [id, file, , , from, to] of MUTANTS) {
+  for (const { id, file, edits: [[from, to]] } of MUTANTS) {
     assert.notEqual(from, to, id);
     assert.equal(readFileSync(new URL(`../${file}`, import.meta.url), 'utf8').replaceAll('\r\n', '\n').split(from).length, 2, `anchor ${id}`);
   }
-  for (const pattern of new Set(MUTANTS.map((row) => row[3]))) {
+  for (const pattern of new Set(MUTANTS.map((row) => row.pattern))) {
     const control = await run(null, pattern);
     assert.ok(control.code === 0 && /\n. pass [1-9]/.test(control.output), `control ${pattern}: ${control.output.slice(-1500)}`);
   }
   const verdicts = [];
   for (const row of MUTANTS) {
-    const { code, output } = await run(row, row[3]);
+    const { code, output } = await run(row, row.pattern);
     const verdict = code === 0 ? 'SURVIVED' : /MUTANT_ANCHOR|SyntaxError|ReferenceError/.test(output) ? 'INVALID' : /ERR_ASSERTION|AssertionError/.test(output) ? 'KILLED' : 'INVALID';
-    console.log(`${verdict} ${row[0]} [${row[2]}]`);
-    verdicts.push(`${row[0]}:${verdict}`);
+    console.log(`${verdict} ${row.id} [${row.why}]`);
+    verdicts.push(`${row.id}:${verdict}`);
   }
   assert.deepEqual(verdicts.filter((verdict) => !verdict.endsWith(':KILLED')), []);
 });
