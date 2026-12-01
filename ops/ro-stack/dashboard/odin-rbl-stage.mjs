@@ -154,7 +154,7 @@ function watchMapLoad(callback, loadId) {
 // renders: EntityRender.js:198-218) the window's size reads as the scene's own (Renderer.width/height, the size the projection is built for, fit
 // below), and the layer is a box laid on the canvas: same place, size and reveal clip, clipped like Legacy's. Outside that call nothing changes.
 const overlay = globalThis.document?.createElement('div');
-let drawing = false;
+let drawing = false, drawn = 0; // drawn: Legacy frames since the current map's onLoad (createRblStage ready)
 function placeOverlay(canvas) {
   if (!canvas.parentNode) { overlay.hidden = true; return; }
   if (overlay.previousSibling !== canvas) canvas.after(overlay);
@@ -178,7 +178,7 @@ function scopeOverlays() {
   const render = EntityManager.render;
   EntityManager.render = function (...args) {
     placeOverlay(Renderer.canvas);
-    drawing = true;
+    drawing = true; drawn++;
     try { return render.apply(this, args); } finally { drawing = false; }
   };
 }
@@ -326,7 +326,7 @@ export function createRblStage({ scope, volume = () => 1, selfLook = () => null,
     Session.Entity = new Entity();
     Session.Entity.set({ objecttype: Entity.TYPE_PC, GID: at.id, ...appearance, PosDir: [at.x, at.y, at.dir], speed: at.spd, clevel: at.lv, state: at.st });
     MapRenderer.onLoad = () => {
-      ready = true; // MapRenderer.js:607 has just asked BGM.play for this map
+      ready = true; drawn = 0; // MapRenderer.js:607 has just asked BGM.play for this map
       musicPlayback();
       Session.Entity.set({ PosDir: [self.x, self.y, self.dir], GID: Session.AID });
       EntityManager.add(Session.Entity);
@@ -393,6 +393,16 @@ export function createRblStage({ scope, volume = () => 1, selfLook = () => null,
     },
     // True while Legacy's map is the eye's scene (entered or loading).
     active: () => map !== null,
+    // 12/02 C: the page warms the stage while idle, before the first open (app.js scheduleOdinRblWarmup): the worker, the WebGL context and Legacy's
+    // GL state (boot) are made then, not in the open's transition. Renderer.init starts Legacy's empty frame loop (Renderer.js:186 render(null));
+    // with no map it stops again, as Legacy stops it before each map (MapRenderer.js:172 Renderer.stop): nothing is drawn until a base enters.
+    warm() {
+      boot();
+      if (map === null) Renderer.stop();
+    },
+    // True once that map has loaded and Legacy has drawn it once: Legacy loads behind its loading image (MapRenderer.js:221-232) and draws the first
+    // frames, with their set-up costs, before the image goes (:630-650). The eye has no loading image: its own picture stays until then (odin-eye.js legacy).
+    ready: () => map !== null && ready && drawn > 0,
     updateSelfLook(look) {
       if (map === null) return;
       const tuple = stateLook(look, self.cls);
