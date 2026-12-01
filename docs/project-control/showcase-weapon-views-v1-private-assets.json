@@ -1,0 +1,220 @@
+{
+  "schema": "showcase-weapon-views-private-assets/1",
+  "source": "Authorized RO client weapon ACT/SPR (data\\sprite\\인간족\\<WeaponJobTable>) rendered by scripts/build-ro-character-showcase.mjs; private bytes, not in Git.",
+  "nameSource": "roBrowser src/DB/Jobs/WeaponJobTable.js + src/DB/Items/WeaponTable.js (roBrowserLegacy 00018f7)",
+  "runtimeDir": "public/ro/client/showcase/equipment",
+  "fileCount": 10,
+  "totalBytes": 40343,
+  "files": [
+    {
+      "path": "view-16-weapon-assassin-female-attack.png",
+      "bytes": 11159,
+      "sha256": "0aa8d185ade28617b3b4992452895cb7d9e08e38949ba57ab8c32b34d11f7db0",
+      "view": 16,
+      "sex": "female",
+      "action": "attack",
+      "sprite": "어세신",
+      "sources": [
+        {
+          "clientPath": "data\\sprite\\인간족\\어세신\\어세신_여_카타르_카타르.act",
+          "grf": "data0.grf",
+          "sha256": "c58cc1606b7138aadd19c9ad2a77f5c2a791e651ad1ff69a277f0a3393502c7c"
+        },
+        {
+          "clientPath": "data\\sprite\\인간족\\어세신\\어세신_여_카타르_카타르.spr",
+          "grf": "data0.grf",
+          "sha256": "f0a3ebc43d1f400aa8ad3cd36c5c56f393c99c85b17055b9da9de14d19c3226c"
+        }
+      ]
+    },
+    {
+      "path": "view-16-weapon-assassin-female-bowAttack.png",
+      "bytes": 4401,
+      "sha256": "20bdbb40db0c77181681e81bb55f67e7fa653d39631bd40b813b281834db2399",
+      "view": 16,
+      "sex": "female",
+      "action": "bowAttack",
+      "sprite": "어세신",
+      "sources": [
+        {
+          "clientPath": "data\\sprite\\인간족\\어세신\\어세신_여_카타르_카타르.act",
+          "grf": "data0.grf",
+          "sha256": "c58cc1606b7138aadd19c9ad2a77f5c2a791e651ad1ff69a277f0a3393502c7c"
+        },
+        {
+          "clientPath": "data\\sprite\\인간족\\어세신\\어세신_여_카타르_카타르.spr",
+          "grf": "data0.grf",
+          "sha256": "f0a3ebc43d1f400aa8ad3cd36c5c56f393c99c85b17055b9da9de14d19c3226c"
+        }
+      ]
+    },
+    {
+      "path": "view-16-weapon-assassin-female-sit.png",
+      "bytes": 1531,
+      "sha256": "829fbe36cb205919ceea3349aaab744b233e1a0e1e8ae666cac4c19258ae519c",
+      "view": 16,
+      "sex": "female",
+      "action": "sit",
+      "sprite": "어세신",
+      "sources": [
+        {
+          "clientPath": "data\\sprite\\인간족\\어세신\\어세신_여_카타르_카타르.act",
+          "grf": "data0.grf",
+          "sha256": "c58cc1606b7138aadd19c9ad2a77f5c2a791e651ad1ff69a277f0a3393502c7c"
+        },
+        {
+          "clientPath": "data\\sprite\\인간족\\어세신\\어세신_여_카타르_카타르.spr",
+          "grf": "data0.grf",
+          "sha256": "f0a3ebc43d1f400aa8ad3cd36c5c56f393c99c85b17055b9da9de14d19c3226c"
+        }
+      ]
+    },
+    {
+      "path": "view-16-weapon-assassin-female-stand.png",
+      "bytes": 1531,
+      "sha256": "829fbe36cb205919ceea3349aaab744b233e1a0e1e8ae666cac4c19258ae519c",
+      "view": 16,
+      "sex": "female",
+      "action": "stand",
+      "sprite": "어세신",
+      "sources": [
+        {
+          "clientPath": "data\\sprite\\인간족\\어세신\\어세신_여_카타르_카타르.act",
+          "grf": "data0.grf",
+          "sha256": "c58cc1606b7138aadd19c9ad2a77f5c2a791e651ad1ff69a277f0a3393502c7c"
+        },
+        {
+          "clientPath": "data\\sprite\\인간족\\어세신\\어세신_여_카타르_카타르.spr",
+          "grf": "data0.grf",
+          "sha256": "f0a3ebc43d1f400aa8ad3cd36c5c56f393c99c85b17055b9da9de14d19c3226c"
+        }
+      ]
+    },
+    {
+      "path": "view-16-weapon-assassin-female-walk.png",
+      "bytes": 3912,
+      "sha256": "79147e5a941e3a1b4715191701b8fdba1eff2cfb66183fc1fe5c4ab19e2c1c0e",
+      "view": 16,
+      "sex": "female",
+      "action": "walk",
+      "sprite": "어세신",
+      "sources": [
+        {
+          "clientPath": "data\\sprite\\인간족\\어세신\\어세신_여_카타르_카타르.act",
+          "grf": "data0.grf",
+          "sha256": "c58cc1606b7138aadd19c9ad2a77f5c2a791e651ad1ff69a277f0a3393502c7c"
+        },
+        {
+          "clientPath": "data\\sprite\\인간족\\어세신\\어세신_여_카타르_카타르.spr",
+          "grf": "data0.grf",
+          "sha256": "f0a3ebc43d1f400aa8ad3cd36c5c56f393c99c85b17055b9da9de14d19c3226c"
+        }
+      ]
+    },
+    {
+      "path": "view-16-weapon-assassin-male-attack.png",
+      "bytes": 6434,
+      "sha256": "644e0fea795227331b959aa47ee138aa8cb9491c59ae1b7047bbd91e341ca1b4",
+      "view": 16,
+      "sex": "male",
+      "action": "attack",
+      "sprite": "어세신",
+      "sources": [
+        {
+          "clientPath": "data\\sprite\\인간족\\어세신\\어세신_남_카타르_카타르.act",
+          "grf": "data0.grf",
+          "sha256": "a9717848de0147918af1a9db520476b4a2869c71f9f47caf3dd0c719b4e81231"
+        },
+        {
+          "clientPath": "data\\sprite\\인간족\\어세신\\어세신_남_카타르_카타르.spr",
+          "grf": "data0.grf",
+          "sha256": "de029afc45fb2dd587b9d928cb2df5d1e5c6a61ebd000941c0b2e03d47f7ed86"
+        }
+      ]
+    },
+    {
+      "path": "view-16-weapon-assassin-male-bowAttack.png",
+      "bytes": 4401,
+      "sha256": "20bdbb40db0c77181681e81bb55f67e7fa653d39631bd40b813b281834db2399",
+      "view": 16,
+      "sex": "male",
+      "action": "bowAttack",
+      "sprite": "어세신",
+      "sources": [
+        {
+          "clientPath": "data\\sprite\\인간족\\어세신\\어세신_남_카타르_카타르.act",
+          "grf": "data0.grf",
+          "sha256": "a9717848de0147918af1a9db520476b4a2869c71f9f47caf3dd0c719b4e81231"
+        },
+        {
+          "clientPath": "data\\sprite\\인간족\\어세신\\어세신_남_카타르_카타르.spr",
+          "grf": "data0.grf",
+          "sha256": "de029afc45fb2dd587b9d928cb2df5d1e5c6a61ebd000941c0b2e03d47f7ed86"
+        }
+      ]
+    },
+    {
+      "path": "view-16-weapon-assassin-male-sit.png",
+      "bytes": 1531,
+      "sha256": "829fbe36cb205919ceea3349aaab744b233e1a0e1e8ae666cac4c19258ae519c",
+      "view": 16,
+      "sex": "male",
+      "action": "sit",
+      "sprite": "어세신",
+      "sources": [
+        {
+          "clientPath": "data\\sprite\\인간족\\어세신\\어세신_남_카타르_카타르.act",
+          "grf": "data0.grf",
+          "sha256": "a9717848de0147918af1a9db520476b4a2869c71f9f47caf3dd0c719b4e81231"
+        },
+        {
+          "clientPath": "data\\sprite\\인간족\\어세신\\어세신_남_카타르_카타르.spr",
+          "grf": "data0.grf",
+          "sha256": "de029afc45fb2dd587b9d928cb2df5d1e5c6a61ebd000941c0b2e03d47f7ed86"
+        }
+      ]
+    },
+    {
+      "path": "view-16-weapon-assassin-male-stand.png",
+      "bytes": 1531,
+      "sha256": "829fbe36cb205919ceea3349aaab744b233e1a0e1e8ae666cac4c19258ae519c",
+      "view": 16,
+      "sex": "male",
+      "action": "stand",
+      "sprite": "어세신",
+      "sources": [
+        {
+          "clientPath": "data\\sprite\\인간족\\어세신\\어세신_남_카타르_카타르.act",
+          "grf": "data0.grf",
+          "sha256": "a9717848de0147918af1a9db520476b4a2869c71f9f47caf3dd0c719b4e81231"
+        },
+        {
+          "clientPath": "data\\sprite\\인간족\\어세신\\어세신_남_카타르_카타르.spr",
+          "grf": "data0.grf",
+          "sha256": "de029afc45fb2dd587b9d928cb2df5d1e5c6a61ebd000941c0b2e03d47f7ed86"
+        }
+      ]
+    },
+    {
+      "path": "view-16-weapon-assassin-male-walk.png",
+      "bytes": 3912,
+      "sha256": "79147e5a941e3a1b4715191701b8fdba1eff2cfb66183fc1fe5c4ab19e2c1c0e",
+      "view": 16,
+      "sex": "male",
+      "action": "walk",
+      "sprite": "어세신",
+      "sources": [
+        {
+          "clientPath": "data\\sprite\\인간족\\어세신\\어세신_남_카타르_카타르.act",
+          "grf": "data0.grf",
+          "sha256": "a9717848de0147918af1a9db520476b4a2869c71f9f47caf3dd0c719b4e81231"
+        },
+        {
+          "clientPath": "data\\sprite\\인간족\\어세신\\어세신_남_카타르_카타르.spr",
+          "grf": "data0.grf",
+          "sha256": "de029afc45fb2dd587b9d928cb2df5d1e5c6a61ebd000941c0b2e03d47f7ed86"
+        }
+      ]
+    }
+  ]
+}

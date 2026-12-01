@@ -141,7 +141,7 @@ test('M71 lit ground equals Legacy Ground.fs at the map edge: the tile colour wr
       await page.evaluate(() => f.open());
       console.log(`LEGACY-COMPARE ${name} ` + JSON.stringify(await compare(page, fixture, w)));
       // The raster reaches three surfaces past the east and north edges: only the 7x7 surfaces of the map under it are ever painted.
-      assert.deepEqual(await page.evaluate(() => { for (let i = 0; i < 30; i++) lit.step(); return [lit.count('put'), lit.count('texture')]; }), [49, 49]);
+      assert.deepEqual(await page.evaluate(() => { for (let i = 0; i < 30; i++) lit.step(); return [lit.count('put'), lit.count('texture')]; }), [49, 0]); // a lit tile is computed whole: one upload, no texture draw (12/01 iOS)
     });
   }
 });
@@ -157,19 +157,108 @@ test('M71 lit ground equals Legacy Ground.fs after walking: tiles painted a few 
   });
 });
 
+// G8L-211 12/01 (user iPhone, gef_dun01 / pay_dun04 "a map in squares"): a GPU-backed 2D canvas (iOS Safari) may read a canvas source of
+// drawImage only when the destination is used, not at the call. Emulated here: a draw whose source is another canvas runs when the raster is next
+// read or shown, with the source as it is then. Under that the window must still be Legacy's, and its GND surface edges no harder than inside.
+// A map lit as a real one is: one smooth field of shadow and glow cut into 8x8 lightmaps that share their border texels with the neighbour
+// (Legacy samples 0.125..0.875 of each, Loaders/Ground.js:450-455), white opaque tiles, no holes. Legacy draws it without a seam.
+function smoothScene({ glow = true } = {}) {
+  const width = 12, height = 12, lights = [], tiles = [], surfaces = [];
+  const field = (u, v) => [Math.round(140 + 100 * Math.sin(u / 9) * Math.cos(v / 11)), Math.round(40 + 14 * Math.sin((u + v) / 13))];
+  for (let y = 0; y < height; y += 1) for (let x = 0; x < width; x += 1) {
+    const shadow = [], lit = [];
+    for (let j = 0; j < 8; j += 1) for (let i = 0; i < 8; i += 1) { const [sh, gl] = field(x * 6 + i, y * 6 + j); shadow.push(sh); lit.push(...(glow ? [gl, gl, gl >> 1] : [0, 0, 0])); }
+    lights.push({ shadow, glow: lit });
+    surfaces.push({ up: tiles.length, front: tiles.length, right: tiles.length });
+    tiles.push({ light: lights.length - 1, color: [255, 255, 255, 255] });
+  }
+  return { width, height, lights, tiles, surfaces };
+}
+async function seams(page) {
+  return page.evaluate(() => {
+    const cache = lit.cache(), width = cache.width, side = width / 10, px = cache.getContext('2d').getImageData(0, 0, width, width).data;
+    const luma = (x, y) => { const i = (x + y * width) * 4; return px[i + 3] ? 0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2] : NaN; };
+    let edge = 0, edges = 0, inside = 0, insides = 0;
+    // Painted pixels only (a hole or an unpainted surface is no step of light); across x and across y alike.
+    for (let y = 0; y < width; y++) for (let x = 0; x + 1 < width; x++) for (const [p, q] of [[luma(x, y), luma(x + 1, y)], [luma(y, x), luma(y, x + 1)]]) {
+      if (Number.isNaN(p) || Number.isNaN(q)) continue;
+      if ((x + 1) % side === 0) { edge += Math.abs(p - q); edges++; } else { inside += Math.abs(p - q); insides++; }
+    }
+    return { edge: +(edge / edges).toFixed(2), inside: +(inside / insides).toFixed(2), ratio: +((edge / edges) / (inside / insides)).toFixed(3), edges };
+  });
+}
+test('iOS canvas semantics (a canvas source read at flush): the lit window still equals Legacy and its tile edges are no seams', { timeout: 180000 }, async () => {
+  const fixture = fixtureOf(smoothScene(), DUNGEON);
+  await run({}, fixture, [10, 10], async (page) => {
+    await page.evaluate(() => {
+      const proto = CanvasRenderingContext2D.prototype, draw = Reflect.get(proto, 'drawImage'), read = Reflect.get(proto, 'getImageData'), queue = [];
+      const flush = () => { for (const q of queue.splice(0)) { const { ctx } = q, op = ctx.globalCompositeOperation, tr = ctx.getTransform();
+        ctx.globalCompositeOperation = q.op; ctx.setTransform(q.tr); Reflect.apply(draw, ctx, [q.image, ...q.args]); ctx.globalCompositeOperation = op; ctx.setTransform(tr); } };
+      proto.drawImage = function(image, ...args) {
+        if (image instanceof HTMLCanvasElement && image !== this.canvas && f.groundCanvases.includes(this.canvas)) {
+          queue.push({ ctx: this, image, args, op: this.globalCompositeOperation, tr: this.getTransform() }); return undefined;
+        }
+        if (queue.length && image instanceof HTMLCanvasElement) flush(); // the raster is shown or read: what it was asked to draw happens now
+        return Reflect.apply(draw, this, [image, ...args]);
+      };
+      proto.getImageData = function(...args) { if (queue.length) flush(); return Reflect.apply(read, this, args); };
+    });
+    await page.evaluate(() => f.open());
+    // The first window at once (63 tiles in one frame), then a walk lit four tiles a frame.
+    const first = await seams(page); console.log('SEAMS-IOS first ' + JSON.stringify(first));
+    await compare(page, fixture, windowOf(fixture.layout, 10, 10));
+    await page.evaluate(() => { for (let i = 0; i < 16; i++) { f.live.playerX += .25; f.live.playerY += .25; lit.step(); } for (let i = 0; i < 40; i++) lit.step(); });
+    const walked = await seams(page); console.log('SEAMS-IOS walked ' + JSON.stringify(walked));
+    await compare(page, fixture, windowOf(fixture.layout, 14, 14));
+    for (const [name, seam] of [['first window', first], ['after walking', walked]])
+      assert.ok(seam.ratio < 1.3, `${name}: a luma step across a GND surface edge is ${seam.ratio.toFixed(2)}x one inside a surface`);
+  });
+});
+
+// The lit path reads its texel itself (shadeTile) where the unlit one lets drawImage pick it (paint). Both must pick the same one: with no glow,
+// the lit pixel of a patterned texture is the lit pixel of a white one times the texel the unlit ground shows there.
+async function windowWith(fixture, texture, light) {
+  const layout = light ? fixture.layout : Object.fromEntries(Object.entries(fixture.layout).filter(([key]) => key !== 'light'));
+  let out = null;
+  await run({}, { ...fixture, layout }, [10, 10], async (page) => {
+    await page.evaluate(async (kind) => {
+      const canvas = document.createElement('canvas'); canvas.width = canvas.height = 32; const g = canvas.getContext('2d');
+      for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) { g.fillStyle = kind === 'white' ? '#fff' : `rgb(${x * 8},${y * 8},${(x * 37 + y * 11) & 255})`; g.fillRect(x, y, 1, 1); }
+      f.files['/ro/client/ground/textures/fixture.png'] = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+      await f.open();
+    }, texture);
+    out = await page.evaluate((w) => lit.window(w), windowOf(fixture.layout, 10, 10));
+  });
+  return out;
+}
+test('a lit tile takes the texel paint() takes: lit(pattern) = lit(white) x unlit(pattern) / 255', { timeout: 180000 }, async () => {
+  const fixture = fixtureOf(smoothScene({ glow: false }), DUNGEON);
+  const [pattern, white, texels] = [await windowWith(fixture, 'pattern', true), await windowWith(fixture, 'white', true), await windowWith(fixture, 'pattern', false)];
+  assert.equal(pattern.length, texels.length);
+  let worst = 0, wrong = 0, spread = new Set();
+  for (let i = 0; i < pattern.length; i++) {
+    if (i % 4 === 3) continue;
+    const delta = Math.abs(pattern[i] - white[i] * texels[i] / 255);
+    worst = Math.max(worst, delta); if (delta > 3) wrong++; spread.add(texels[i]);
+  }
+  console.log('TEXEL-MATCH ' + JSON.stringify({ worst: +worst.toFixed(2), wrong, values: spread.size }));
+  assert.ok(spread.size > 100, 'the texture is a pattern, not a colour');
+  assert.equal(wrong, 0, `channels off the texel paint() picks (worst ${worst.toFixed(2)})`);
+});
+
 test('per-frame cost (simulation): a standing frame is one draw and no upload, read-back or allocation; a walking frame lights at most four tiles', { timeout: 120000 }, async () => {
   const fixture = fixtureOf(litScene(1), DUNGEON);
   await run({}, fixture, [10, 10], async (page) => {
     await page.evaluate(() => f.open());
-    // Load: three pictures read back once each, one scratch made, the 8x8 window lit at once (63 tiles: one is the hole), a pixel upload per tile.
+    // Load: three pictures and the one texture read back once each, one tile of pixels made, the 8x8 window lit at once (63 tiles: one is the hole), a pixel upload per tile.
     const loaded = await page.evaluate(() => ({ canvases: f.groundCanvases.length, requests: f.requests.length, read: lit.count('read'), made: lit.count('made'),
       reader: lit.count('reader') }));
-    assert.deepEqual(loaded, { canvases: 5, requests: 6, read: 3, made: 1, reader: 3 });
+    assert.deepEqual(loaded, { canvases: 5, requests: 6, read: 4, made: 1, reader: 4 });
     assert.ok(await page.evaluate(() => lit.count('put') >= 63 && lit.count('put') <= 67), 'the window, and at most one frame of the ring');
     // The ring around the window follows, a few tiles a frame, until the 10x10 raster is whole: 100 surfaces less the two holes.
     const ring = await page.evaluate(() => { const rows = []; for (let i = 0; i < 30; i++) { const from = lit.calls.length; lit.step(); rows.push(lit.count('put', from)); } return rows; });
     assert.ok(Math.max(...ring) <= 4 && Math.max(...ring) >= 3, `ring tiles per frame ${ring}`);
-    assert.deepEqual(await page.evaluate(() => [lit.count('put'), lit.count('texture')]), [98, 98]);
+    assert.deepEqual(await page.evaluate(() => [lit.count('put'), lit.count('texture')]), [98, 0]);
     const standing = await page.evaluate(() => {
       const from = lit.calls.length, frames = new Map();
       for (let i = 0; i < 120; i++) lit.step();
@@ -187,20 +276,22 @@ test('per-frame cost (simulation): a standing frame is one draw and no upload, r
         perFrame.push({ put: lit.count('put', from), texture: lit.count('texture', from), shade: lit.count('shade', from), screen: lit.count('screen', from),
           scroll: lit.count('scroll', from), load: lit.count('read', from) + lit.count('made', from) + lit.count('reader', from) });
       }
-      return { perFrame, blends: [...new Set(lit.calls.slice(start).filter((call) => call.kind === 'shade').map((call) => call.blend))].sort((a, b) => a.localeCompare(b)),
+      const raster = lit.cache().getContext('2d').getImageData(0, 0, lit.cache().width, lit.cache().height).data;
+      let translucent = false; for (let i = 3; i < raster.length && !translucent; i += 4) translucent = raster[i] > 0 && raster[i] < 255;
+      return { perFrame, translucent, blends: [...new Set(lit.calls.slice(start).filter((call) => call.kind === 'shade').map((call) => call.blend))].sort((a, b) => a.localeCompare(b)),
         canvases: f.groundCanvases.length, requests: f.requests.length, state: f.state() };
     });
     const total = (key) => walking.perFrame.reduce((n, row) => n + row[key], 0), most = (key) => Math.max(...walking.perFrame.map((row) => row[key]));
     assert.ok(total('put') >= 20, `the walk must paint new tiles (painted ${total('put')})`);
     assert.equal(most('put'), 4, 'tilesPerFrame bounds the lit tiles of one frame');
     for (const row of walking.perFrame) {
-      assert.equal(row.put, row.texture, 'one pixel upload per painted tile');
-      assert.ok(row.shade >= row.put * 2 && row.shade <= row.put * 3, 'two blends a tile, a third only where a tile colour is translucent');
+      assert.equal(row.texture, 0, 'one pixel upload per painted tile, no texture draw');
+      assert.equal(row.shade, 0, 'no blend: no canvas rewritten per tile is ever drawn from (12/01 iOS)');
       assert.equal(row.screen, 1); assert.ok(row.scroll <= 1); assert.equal(row.load, 0, 'no read-back, no new ImageData and no decode while walking');
     }
-    assert.ok(total('shade') > total('put') * 2, 'the walk crosses translucent tiles');
-    assert.ok(walking.perFrame.some((row) => row.put > 0 && row.shade === row.put * 2), 'and frames of solid tiles only, two blends each');
-    assert.deepEqual(walking.blends, ['destination-out', 'lighter', 'multiply']);
+    assert.ok(walking.translucent, 'the walk crosses translucent tiles');
+    assert.ok(walking.perFrame.some((row) => row.put > 0 && row.texture + row.shade === 0), 'and frames that light tiles with uploads alone');
+    assert.deepEqual(walking.blends, []);
     assert.equal(walking.canvases, 5, 'no canvas is made after load'); assert.equal(walking.requests, 6, 'nothing is fetched after load');
     assert.equal(walking.state.status, 'ready');
     console.log('FRAME-COST ' + JSON.stringify({ load: loaded, standingFrames: standing.frames, standingCallsPerFrame: standing.kinds, walkFrames: walking.perFrame.length,
@@ -217,7 +308,7 @@ test('light is read once per map: three pictures, their bytes accounted, release
     assert.equal(await page.evaluate(() => f.state().lightBytes), bytes);
     // The decoded pictures are closed as soon as they are read, and the read-back canvases given back.
     assert.deepEqual(await page.evaluate(() => f.bitmaps.map((b) => b.closed)), [false, true, true, true]);
-    assert.deepEqual(await page.evaluate(() => f.groundCanvases.map((c) => [c.width, c.height])), [[1, 1], [1, 1], [1, 1], [350, 350], [105, 35]]);
+    assert.deepEqual(await page.evaluate(() => f.groundCanvases.map((c) => [c.width, c.height])), [[1, 1], [1, 1], [1, 1], [1, 1], [350, 350]]);
     await page.evaluate(() => { f.eye.close(); f.step(1000); });
     assert.deepEqual(await page.evaluate(() => [f.state().status, f.state().lightBytes, f.state().cacheBytes]), ['closed', 0, 0]);
     assert.deepEqual(await page.evaluate(() => f.groundCanvases.map((c) => [c.width, c.height])), Array(5).fill([1, 1]));
@@ -502,13 +593,13 @@ test('a restored 2D context repaints the lit window with the same light', { time
       const again = lit.window(w);
       return { blank: blank.every((v, i) => i % 4 === 3 || v === 0), same: again.every((v, i) => v === first[i]), put: lit.count('put', from), made: lit.count('made', from) };
     }, w);
-    // The scratch outlives a context restore of the raster: nothing is made again.
+    // The tile pixels outlive a context restore of the raster: nothing is made again.
     assert.deepEqual(repainted, { blank: true, same: true, put: 63, made: 0 });
     assert.equal(await page.evaluate(() => f.groundCanvases.length), 5, 'on the same canvases');
   });
 });
 
-test('a new scale makes the scratch again, once, and a ground whose scratch has no 2D context fails whole', { timeout: 120000 }, async () => {
+test('a new scale makes the tile pixels again, once, and a ground whose texture read-back has no 2D context fails whole', { timeout: 120000 }, async () => {
   const fixture = whole();
   await run({}, fixture, [10, 10], async (page) => {
     await page.evaluate(() => f.open());
@@ -519,14 +610,14 @@ test('a new scale makes the scratch again, once, and a ground whose scratch has 
         put, shadeTargets: [...new Set(lit.calls.slice(from).filter((call) => call.kind === 'put').map((call) => call.target))] };
     });
     // The whole window is lit again at the new scale in the one draw that changes it, on the same two canvases.
-    assert.deepEqual(result, { drawn: true, again: true, made: 1, canvases: [[1, 1], [1, 1], [1, 1], [700, 700], [210, 70]], put: 63, shadeTargets: ['210x70'] });
+    assert.deepEqual(result, { drawn: true, again: true, made: 1, canvases: [[1, 1], [1, 1], [1, 1], [1, 1], [700, 700]], put: 63, shadeTargets: ['700x700'] });
   });
-  // No scratch context: the lit ground cannot be painted, so the ground fails and the minimap stays, rather than a ground without its light.
+  // No context to read the texture back: the lit ground cannot be painted, so the ground fails and the minimap stays, rather than a ground without its light.
   const page = await prepare({}, fixture, [10, 10]);
   try {
     await page.evaluate(() => {
       const original = Reflect.get(HTMLCanvasElement.prototype, 'getContext');
-      HTMLCanvasElement.prototype.getContext = function(...args) { return this.width === 105 && this.height === 35 ? null : original.apply(this, args); };
+      HTMLCanvasElement.prototype.getContext = function(...args) { return this.width === 32 && this.height === 32 ? null : original.apply(this, args); };
     });
     await page.evaluate(() => f.open());
     assert.deepEqual(await page.evaluate(() => [f.state().status, f.state().draws, f.state().lightBytes, lit.count('screen'), lit.count('put')]), ['failed', 0, 0, 0, 0], 'nothing of the ground is shown');

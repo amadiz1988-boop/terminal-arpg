@@ -183,6 +183,14 @@ test('K6a FX SPR/2D tests have both scheduling and explicit registrations', () =
   }
 });
 
+test('Odin hero katar (weapon view) tests have both scheduling and explicit registrations', () => {
+  const registry = readNotifyRegistry();
+  for (const file of ['scripts/test-g211-odin-hero-katar.mjs', 'scripts/test-g211-odin-hero-katar-mutations.mjs']) {
+    assert.equal(stages.flat().filter(arg => arg === file).length, 1);
+    assert.equal(registry.added.filter(arg => arg === file).length, 1);
+  }
+});
+
 test('S17 distance volume tests have both scheduling and explicit registrations', () => {
   const registry = readNotifyRegistry();
   for (const file of ['scripts/test-g211-sound-distance.mjs', 'scripts/test-g211-sound-distance-browser.mjs', 'scripts/test-g211-sound-distance-mutations.mjs']) {

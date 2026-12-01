@@ -250,6 +250,49 @@ async function importControlArrow(sourceName, targetName) {
   return `/ro/client/showcase/ui/${targetName}`;
 }
 
+// G8L-211 odin-tiles-weapon: RO_SHOWCASE_WEAPON_VIEW=16 (with the two roots below) adds manifest.equipment.weaponByView[view][<job>-<sex>]
+// for every job key roBrowser draws that weapon view on (lib weaponViewSources). The weapon is a main layer in Legacy (EntityRender.js:457,
+// renderElement is_main: no anchor, the body's origin), so its sheets carry no anchors. One sheet set per client sprite and sex, shared.
+if (process.env.RO_SHOWCASE_WEAPON_VIEW) {
+  const { weaponViewSources, readVerified } = await import('./lib/ro-showcase-job-bodies.mjs');
+  const { loadJobTable } = await import('./build-ro-job-table.mjs');
+  if (!process.env.RO_CLIENT_FULL_ROOT || !process.env.RO_ROBROWSER_ROOT) throw new Error('RO_CLIENT_FULL_ROOT and RO_ROBROWSER_ROOT required');
+  const view = Number(process.env.RO_SHOWCASE_WEAPON_VIEW);
+  const recordPath = join(repo, 'docs', 'project-control', 'showcase-weapon-views-v1-private-assets.json');
+  const sources = await weaponViewSources({ clientRoot: process.env.RO_CLIENT_FULL_ROOT, robrowserRoot: process.env.RO_ROBROWSER_ROOT, jobs: loadJobTable(), view });
+  const current = JSON.parse(readFileSync(outputManifestPath, 'utf8'));
+  const record = existsSync(recordPath) ? JSON.parse(readFileSync(recordPath, 'utf8')) : {
+    schema: 'showcase-weapon-views-private-assets/1',
+    source: 'Authorized RO client weapon ACT/SPR (data\\sprite\\인간족\\<WeaponJobTable>) rendered by scripts/build-ro-character-showcase.mjs; private bytes, not in Git.',
+    nameSource: 'roBrowser src/DB/Jobs/WeaponJobTable.js + src/DB/Items/WeaponTable.js (roBrowserLegacy 00018f7)',
+    runtimeDir: 'public/ro/client/showcase/equipment', files: [] };
+  record.files = record.files.filter((row) => row.view !== view);
+  const fresh = { weaponByView: { [view]: {} }, assetVersioning: current.assetVersioning };
+  for (const [sprite, { sexes, keys }] of sources) for (const [sex, { act, spr }] of Object.entries(sexes)) {
+    readVerified(act); readVerified(spr);
+    const name = `view-${view}-weapon-${keys[sex][0]}-${sex}`, sheets = {};
+    for (const [actionName, actionIndex] of Object.entries(groups)) {
+      const sheet = await buildSheet({ actPath: act.path, sprPath: spr.path }, join(outputRoot, 'equipment'), name, actionName, actionIndex);
+      sheets[actionName] = { ...sheet, anchors: sheet.anchors.map((frames) => frames.map(() => null)) };
+      const file = `${name}-${actionName}.png`, bytes = readFileSync(join(outputRoot, 'equipment', file));
+      record.files.push({ path: file, bytes: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex'), view, sex, action: actionName, sprite,
+        sources: [act, spr].map((row) => ({ clientPath: row.clientPath, grf: row.source, sha256: row.sha256 })) });
+    }
+    for (const key of keys[sex]) if (current.body[`${key}-${sex}`]) fresh.weaponByView[view][`${key}-${sex}`] = sheets;
+  }
+  const stamped = stampShowcaseAssetHashes(fresh, repo);
+  current.equipment.weaponByView = { ...current.equipment.weaponByView, [view]: fresh.weaponByView[view] };
+  current.assetVersioning = { ...current.assetVersioning, buildEpoch: stamped.buildEpoch };
+  writeFileSync(outputManifestPath, `${JSON.stringify(current, null, 2)}\n`);
+  record.files.sort((a, b) => a.path.localeCompare(b.path, 'en'));
+  record.fileCount = record.files.length;
+  record.totalBytes = record.files.reduce((sum, row) => sum + row.bytes, 0);
+  const { files, ...head } = record;
+  writeFileSync(recordPath, `${JSON.stringify({ ...head, files }, null, 2)}\n`);
+  console.log(`角色展示台武器 view ${view}：${Object.keys(fresh.weaponByView[view]).length} 個職業鍵、${record.files.filter((row) => row.view === view).length} 張。`);
+  process.exit(0);
+}
+
 // G8L-211 job-appearance-3rd: RO_CLIENT_FULL_ROOT=<ro-client-full> RO_ROBROWSER_ROOT=<roBrowser snapshot>
 // adds every job-table body key the manifest lacks (all actions, each sex the client has), straight from the
 // client sprites. Existing manifest entries and files are untouched; only the new URLs are stamped. Re-runnable:
