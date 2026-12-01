@@ -64,6 +64,7 @@ export function createPushReadModel({mirror, classify = () => undefined}) {
     if (f.skp !== undefined && f.skp !== null) result.skillPoint = f.skp;
     const look = nativeLook(f.look) ?? extra(id)?.look;
     if (look) result.look = look;
+    if (typeof f.grind?.map === 'string' && f.grind.map) result.grindMap = f.grind.map; // Native's farm target (the screen's 目標)
     Object.assign(result, project({farm: f.farm}, id).derived);
     Object.assign(result, levelMaxedFromNext(f.nxt)); // I-22: the same Native sentinels, no SQL query
     for (const [key, max, pair] of [['hp','maxHp',f.hp], ['sp','maxSp',f.sp], ['weight','maxWeight',f.weight]])

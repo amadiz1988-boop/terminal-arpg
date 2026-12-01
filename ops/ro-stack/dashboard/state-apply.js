@@ -110,7 +110,8 @@
     world: {compare: 'incoming', when: incoming => Object.hasOwn(incoming, 'world'), cells: ['services']},
     items: {compare: 'incoming', when: incoming => Array.isArray(incoming.items), cells: ['loot']},
     supplyCycle: {cells: ['supplyForm']},
-    grindTarget: {cells: ['grind']},
+    grindTarget: {cells: ['grind']}, // the body still carries the Web file; the cell repaints from derived.grindMap only
+    'derived.grindMap': {cells: ['grind']},
     // Service frame state rows (job change NPC, grind hub move; r14e7). renderJobChange draws the NPC dialog and route.
     'derived.npcDialog': {cells: ['jobChange']}, 'derived.jobRoute': {cells: ['jobChange', 'jobRoute']},
     grindHubTransition: {cells: ['grind']},
@@ -154,6 +155,7 @@
     job: ['character.classId', 'derived.jobId'],
     skp: ['character.skillPoint', 'derived.skillPoint'],
     sk: ['derived.skills', 'derived.skillsReady', 'derived.basicSkillLevel', 'derived.basicSkillUpgradable'], // Native committed skill table
+    grind: ['derived.grindMap'], // Native farm target (W-GT): the only source of 目標
     farm: ['kills', 'baseExpGained', 'jobExpGained', 'derived.farmUpMs', 'derived.pickups'],
     kills: ['kills'],
     near: ['derived.monsters', 'derived.players', 'derived.mapPlayerCount'], // F119
@@ -165,7 +167,6 @@
     buffs: 'F058: no buff row on screen; a new row is a new screen (user decision)',
     dead: 'phase carries the screen state',
     respawning: 'phase carries the screen state',
-    grind: 'W-GT',
     dest: 'N-NEXTDEST supply journey destination metadata; no independent screen cell (current location comes from map/x/y)',
     cstream: 'P-LOGVIEW combat pipeline (one event, one pipeline)',
     owner: 'command bus only (F111)',

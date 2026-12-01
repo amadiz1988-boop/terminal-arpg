@@ -123,6 +123,9 @@
       if (Number.isFinite(f.farm.upMs)) derived.farmUpMs = f.farm.upMs;
       if (Number.isFinite(f.farm.pickups)) derived.pickups = f.farm.pickups;
     }
+    // Native's farm target (grind.map, null while no farm session runs): the only source of the screen's 目標. A null never clears it,
+    // so a supply trip does not blank the target; the next non-null frame (a map change) replaces it.
+    if (typeof f.grind?.map === 'string' && f.grind.map) derived.grindMap = f.grind.map;
     if (f.cycles !== undefined) derived.cycles = {...previous?.derived?.cycles, ...f.cycles}; if (typeof f.supplyOwns === 'boolean') derived.supplyFlowOwns = f.supplyOwns; else if (full) derived.supplyFlowOwns = null; // P-ASYNC-1: Native's supply owner flag (supply-travel-guard.js); a full without it clears an older one
     // An authoritative full or farm/idle transition clears an older dashboard supply overlay.
     const overlay = supplyOverlay(f, full, previous?.derived?.supplyCycle);
