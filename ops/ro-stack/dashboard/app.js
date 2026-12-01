@@ -2868,10 +2868,13 @@ function rankingLayerAsset(entry, action) {
     { ...entry.appearance, classId: entry.classId },
     equipment,
   );
+  // G8L-211 R2: 'attack3' (ACT group 88, Legacy ATTACK3) is built only where a katar swings it. The body and what the hands hold move with
+  // it, so they must all have it or the hero keeps 'attack'; a head layer without it rides the body's anchors on 'attack' (same head).
+  const swing = action === 'attack3' && ['body', 'weapon', 'shield'].every((name) => !layers[name] || layers[name].attack3);
   return Object.fromEntries(
     Object.entries(layers).map(([name, layer]) => [
       name,
-      showcaseAsset(layer, action, equipment),
+      showcaseAsset(layer, action === 'attack3' && !(swing && layer?.attack3) ? 'attack' : action, equipment),
     ]),
   );
 }
@@ -4974,6 +4977,8 @@ new ResizeObserver(() => {
 globalThis.roOdinScene = Promise.all([combatLogReady, import('./odin-combat-view.mjs')]).then(([log, module]) => {
   return module.createOdinCombatView({ timeline: log.timeline, now: () => performance.now(), sight: t => globalThis.roOdinSight?.view(t), identity: () => ({ charId: lastState?.character?.charId, heroId: gameEntryBootstrap?.character?.accountId, session: globalThis.stateWriter?.token() }),
     heroOptions: { lookOf: () => lastState?.character?.look,
+      // G8L-211 R2: the hero's swing (ATTACK1/2/3) from the same profile as its cues, also when A0 has no body for the look.
+      profileOf: () => { const id = Number(gameEntryBootstrap?.character?.accountId); return combatActorProfile(id, { s: id, t: 0, sk: 'pc', tk: 'mob' }); },
       appearanceOptions: { lookApi: async () => { await loadRoAssetResolver(); return window.roAssetResolver.appearanceLookAssets(); } } } });
 }).catch(error => { console.warn('Odin combat scene unavailable', error); return null; });
 // G8L-211 S11-A: Native's sight lane (odin-sight-link.mjs). Nothing is loaded or allocated until the player's first open intent.

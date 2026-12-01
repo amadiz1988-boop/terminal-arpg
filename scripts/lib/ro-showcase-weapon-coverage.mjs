@@ -66,6 +66,11 @@ export function checkWeaponCoverage({ manifest, coverage, record, weaponViews = 
     for (const id of ids) for (const key of Object.keys(noneOf(id) ?? {})) if (!bodyKeys.includes(key)) problems.push(`${kind} ${id} 原廠無清單有非身體鍵 ${key}`);
   };
   checkKind('weapon', weaponViews, (view, key) => manifest.equipment?.weaponByView?.[view]?.[key], (view) => coverage.weapon?.none?.[view], () => true);
+  // G8L-211 R2: a weapon's swing trail (Legacy files.weapon_trail) is its own sheet set; it must belong to a drawn weapon and be in the record.
+  for (const [view, rows] of Object.entries(manifest.equipment?.weaponTrailByView ?? {})) for (const [key, sheets] of Object.entries(rows)) {
+    if (!Object.hasOwn(manifest.equipment?.weaponByView?.[view] ?? {}, key)) problems.push(`weapon ${view} × ${key}：有刀光沒有武器圖`);
+    else checkSheets(`weapon trail ${view} × ${key}`, sheets, true);
+  }
   // Older shield sheets (front/back split) predate this record; only the ones this build made (shield-<name>-...) must be in it.
   checkKind('shield', shieldIds, (id, key) => manifest.equipment?.shield?.[shieldNames[id]]?.[key], (id) => coverage.shield?.none?.[id],
     (sheets) => Object.values(sheets).some((sheet) => String(sheet?.src ?? '').split('?')[0].split('/').pop().startsWith('shield-')));

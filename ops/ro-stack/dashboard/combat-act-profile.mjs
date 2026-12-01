@@ -69,8 +69,11 @@ export function createCombatActProfile({ data = COMBAT_ACT_DATA, lookOf, weaponT
     const attack = [data.attackActions.ATTACK1, data.attackActions.ATTACK2, data.attackActions.ATTACK3][table?.[type] ?? 0];
     const slice = data.attackSlice[job]?.[type] ?? null;
     const dual = Boolean(data.dualWeapon[job]?.[sex]?.includes(type));
-    const row = data.pcAttackMotion.byJob[job]?.find(([s, d, , types]) => s === sex && d === (dual ? 1 : 0) &&
-      (types === 'all' || types.includes(type)));
+    const rowOf = d => data.pcAttackMotion.byJob[job]?.find(([s, rd, , types]) => s === sex && rd === d && (types === 'all' || types.includes(type)));
+    // G8L-211 R2: roBrowserLegacy 00018f7 DB/DBManager.js:1862-1865 answers an assassin's katar / two-blade type 3.0 before it looks at
+    // dual at all. The rows are b6ee6af5's, whose 3.0 is in the non-dual branch only though its isDualWeapon calls those types dual: a dual
+    // look with no row of its own takes the non-dual 3.0 row of its type (in b6ee6af5 only the assassin branch answers 3.0).
+    const row = rowOf(dual ? 1 : 0) ?? (dual && rowOf(0)?.[2] === 3 ? rowOf(0) : undefined);
     const swing = { action: index(attack), ...(slice ? { frame: slice.frame, length: slice.length } : {}) };
     const motions = {
       attack: swing,

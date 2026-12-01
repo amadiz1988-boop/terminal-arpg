@@ -20,10 +20,19 @@ function swingOf(ready){
 /** One prepared appearance, drawn as the hero's own Legacy entity stands. Optional preparation cannot suppress fallback.
  * G8L-211 P1: action, facing and frame are the entity's (odin-entities OdinEntity: Legacy setAction / lookTo / walkTo / calcAnimation);
  * this module keeps none of them. */
-export function createOdinA0Hero({lookOf,appearanceOptions,prepare=(look,options) => prepareOdinA0Appearance(look,{...appearanceOptions,...options}),createActor=createRawAppearanceActor,now=() => performance.now()}={}) {
+export function createOdinA0Hero({lookOf,profileOf=() => null,appearanceOptions,prepare=(look,options) => prepareOdinA0Appearance(look,{...appearanceOptions,...options}),createActor=createRawAppearanceActor,now=() => performance.now()}={}) {
   // actor.draw's one argument, rewritten per call (it reads it and keeps nothing): the position's own x, y and scale ride on it as the spread gave them.
   const drawArgs={scale:.5,action:0,dir:0,frame:0,x:0,y:0};
   let generation=0,destroyed=false,signature='',snapshot=null,pending=null,actor=null,context=null,request=null,retryAt=0,retryDelay=0;
+  // G8L-211 R2: a look A0 does not draw (or not yet) still swings as its weapon says. Legacy sets entity.weapon from the look whatever
+  // body is drawn (EntityView.js weapon setter) and setAction asks DB.getWeaponAction of it (EntityAction.js:94-97): a katar is ATTACK3.
+  // profileOf(): the shell's combat-act-profile of the hero (the one the timeline's cues already use); kept per look, asked again while null.
+  let lookKey='',lookReady=null;
+  function lookSwing(){
+    const key=JSON.stringify(lookOf?.() ?? null);
+    if(key!==lookKey || !lookReady){lookKey=key;let profile=null;try{profile=profileOf();}catch{}lookReady=profile?{profile}:null;} // optional: never stops the fallback
+    return lookReady && swingOf(lookReady);
+  }
   function discard(){actor?.destroy();actor=null;snapshot?.dispose?.();snapshot=null;}
   function refresh(){
     if(destroyed)return Promise.resolve(false);
@@ -50,9 +59,10 @@ export function createOdinA0Hero({lookOf,appearanceOptions,prepare=(look,options
   // the frame is calcAnimation's for that action's frame count and delay. No entity (no sight): nothing to draw, the showcase stands in.
   function draw(ctx,t,position={x:0,y:0},entity=null){
     const ready=snapshot;
-    if(destroyed || !ready || !entity)return false;
-    const swing=swingOf(ready);
+    if(destroyed || !entity)return false;
+    const swing=ready?swingOf(ready):lookSwing();
     if(swing && entity.weapon!==swing)entity.armSwing(swing);
+    if(!ready)return false;
     if(context!==ctx){actor?.destroy();context=ctx;actor=createActor({loader:ready.loader,ctx});void actor.prepare(ready).catch(() => {});}
     if(!actor){actor=createActor({loader:ready.loader,ctx});void actor.prepare(ready).catch(() => {});}
     // Legacy takes a layer's frame only for a body it draws (EntityRender.js:796-800 after the sprite and act are there): calcAnimation may
