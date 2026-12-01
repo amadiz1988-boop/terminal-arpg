@@ -2926,7 +2926,8 @@ function attachRankingPaperdoll(card, entry) {
       stage: card.querySelector('.ranking-character-viewport'),
       canvasSelector: '.ranking-appearance-canvas',
       onStatus: (status) => {
-        if (status === 'unavailable' && card.dataset.rankingMode !== 'legacy') {
+        // mount() reports 'unavailable' once before it has any look; only a status after our first update() counts.
+        if (status === 'unavailable' && card.rankingFed && card.dataset.rankingMode !== 'legacy') {
           useRankingLegacyLayers(card);
           paintRankingCharacter(card, entry, card.dataset.action || 'stand', performance.now());
         }
@@ -2934,6 +2935,7 @@ function attachRankingPaperdoll(card, entry) {
     });
     if (!paperdoll) return useRankingLegacyLayers(card), paintRankingCharacter(card, entry, 'stand', performance.now());
     card.rankingPaperdoll = paperdoll;
+    card.rankingFed = true;
     paintRankingCharacter(card, entry, card.dataset.action || 'stand', performance.now());
   }, () => {});
 }

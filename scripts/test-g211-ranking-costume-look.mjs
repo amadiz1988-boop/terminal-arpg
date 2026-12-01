@@ -48,7 +48,7 @@ for (const [body, expected] of [[4331, 0], [4332, 1], [4349, 1], [4350, 0], [0, 
   });
 
 // ---- frontend: card uses the shared paperdoll, falls back to showcase layers --------------------------------------
-function frontend({enabled = true, mount, look = {job: 4059, headTop: 1016}} = {}) {
+function frontend({enabled = true, mount, earlyUnavailable = false, look = {job: 4059, headTop: 1016}} = {}) {
   const layers = ['body', 'weapon-back'].map(name => ({name, style: {display: 'none'}}));
   const viewport = {name: 'viewport'}, canvas = {attrs: {}, setAttribute(k, v) {this.attrs[k] = v;}};
   const card = {dataset: {direction: '2'}, isConnected: true, classList: {toggle() {}},
@@ -57,7 +57,7 @@ function frontend({enabled = true, mount, look = {job: 4059, headTop: 1016}} = {
   const calls = {mount: [], update: [], destroy: 0, legacyPaint: [], legacyAsset: 0};
   const paperdoll = {update: next => calls.update.push(plain(next)), destroy: () => {calls.destroy++;}};
   const window = {RoAppearanceEnabled: enabled, RoAppearanceReady: Promise.resolve(), RoAppearanceLookApi: {api: 1},
-    RoAppearanceModule: {mountAppearancePaperdoll: options => {calls.mount.push(options); return mount === null ? null : paperdoll;}}};
+    RoAppearanceModule: {mountAppearancePaperdoll: options => {calls.mount.push(options); if (earlyUnavailable) options.onStatus('unavailable'); return mount === null ? null : paperdoll;}}};
   const ctx = vm.createContext({window, performance, Promise,
     rankingLayerAsset: () => {calls.legacyAsset++; return {body: {src: 'b'}};},
     paintRankingLayer: (element, asset) => {calls.legacyPaint.push(element?.name); return Boolean(asset?.src);}});
@@ -84,6 +84,14 @@ test('RC-04 ordinary headgear look takes the same path', async () => {
   const f = frontend({look: {job: 4059, headTop: 18730}});
   f.ctx.api.attachRankingPaperdoll(f.card, f.entry); await flush();
   assert.equal(f.calls.update.at(-1).look.headTop, 18730);
+});
+test('RC-05b the unavailable that mount() reports before any look was fed does not trigger the fallback', async () => {
+  const f = frontend({earlyUnavailable: true});
+  f.ctx.api.attachRankingPaperdoll(f.card, f.entry); await flush();
+  assert.equal(f.card.dataset.rankingMode, 'appearance');
+  assert.equal(f.calls.destroy, 0);
+  f.ctx.api.paintRankingCharacter(f.card, f.entry, 'stand', 0);
+  assert.equal(f.calls.update.length >= 1, true);
 });
 test('RC-05 A0 has no body for the job: status unavailable falls back to showcase body layers and releases the paperdoll', async () => {
   const f = frontend();
