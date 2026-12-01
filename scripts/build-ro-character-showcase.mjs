@@ -120,11 +120,21 @@ async function transformLayer(frame, layer, cellOriginX = originX) {
       background: { r: 0, g: 0, b: 0, alpha: 0 },
     });
   const rendered = await image.png().toBuffer({ resolveWithObject: true });
-  return {
-    input: rendered.data,
-    left: Math.round(cellOriginX + layer.offsetX - rendered.info.width / 2),
-    top: Math.round(originY + layer.offsetY - rendered.info.height / 2),
-  };
+  const left = Math.round(cellOriginX + layer.offsetX - rendered.info.width / 2);
+  const top = Math.round(originY + layer.offsetY - rendered.info.height / 2);
+  const cellWidth = cellOriginX * 2;
+  if (rendered.info.width <= cellWidth && rendered.info.height <= frameHeight)
+    return { input: rendered.data, left, top };
+  // G8L-211 weapon-fill: a layer bigger than the cell (e.g. a long polearm) makes sharp refuse to composite it;
+  // keep what falls inside the cell, which is all the cell can show.
+  const x0 = Math.max(0, -left), y0 = Math.max(0, -top);
+  const x1 = Math.min(rendered.info.width, cellWidth - left), y1 = Math.min(rendered.info.height, frameHeight - top);
+  if (x1 <= x0 || y1 <= y0) return null;
+  const input = await sharp(rendered.data)
+    .extract({ left: x0, top: y0, width: x1 - x0, height: y1 - y0 })
+    .png()
+    .toBuffer();
+  return { input, left: left + x0, top: top + y0 };
 }
 
 async function renderFrame(spr, frame, part = 'full', cellWidth = frameWidth) {
@@ -273,54 +283,113 @@ async function importControlArrow(sourceName, targetName) {
 // G8L-211 odin-tiles-weapon: RO_SHOWCASE_WEAPON_VIEW=16 (with the two roots below) adds manifest.equipment.weaponByView[view][<job>-<sex>]
 // for every job key roBrowser draws that weapon view on (lib weaponViewSources). The weapon is a main layer in Legacy (EntityRender.js:457,
 // renderElement is_main: no anchor, the body's origin), so its sheets carry no anchors. One sheet set per client sprite and sex, shared.
-if (process.env.RO_SHOWCASE_WEAPON_VIEW) {
-  const { weaponViewSources, readVerified } = await import('./lib/ro-showcase-job-bodies.mjs');
+// G8L-211 weapon-fill: RO_SHOWCASE_WEAPON_VIEW also takes a comma list or "all" (every view Legacy's WeaponTable names), and
+// RO_SHOWCASE_SHIELDS=1 does the same for ShieldTable into manifest.equipment.shield[<guard|buckler|shield|mirrorShield>][<body key>]
+// (Legacy draws the shield with the same main-layer renderElement: EntityRender.js:408/515). Every body key x view the client has no file
+// for lands in docs/project-control/showcase-weapon-views-v1-coverage.json ("原廠無"): nothing is borrowed from another job, as Legacy
+// draws nothing there either.
+if (process.env.RO_SHOWCASE_WEAPON_VIEW || process.env.RO_SHOWCASE_SHIELDS) {
+  const { weaponViewSources, weaponTableViews, shieldViewSources, shieldTableIds, readVerified } = await import('./lib/ro-showcase-job-bodies.mjs');
   const { loadJobTable } = await import('./build-ro-job-table.mjs');
   if (!process.env.RO_CLIENT_FULL_ROOT || !process.env.RO_ROBROWSER_ROOT) throw new Error('RO_CLIENT_FULL_ROOT and RO_ROBROWSER_ROOT required');
-  const view = Number(process.env.RO_SHOWCASE_WEAPON_VIEW);
+  const clientRoot = process.env.RO_CLIENT_FULL_ROOT, robrowserRoot = process.env.RO_ROBROWSER_ROOT, jobs = loadJobTable();
   const recordPath = join(repo, 'docs', 'project-control', 'showcase-weapon-views-v1-private-assets.json');
-  const sources = await weaponViewSources({ clientRoot: process.env.RO_CLIENT_FULL_ROOT, robrowserRoot: process.env.RO_ROBROWSER_ROOT, jobs: loadJobTable(), view });
+  const coveragePath = join(repo, 'docs', 'project-control', 'showcase-weapon-views-v1-coverage.json');
   const current = JSON.parse(readFileSync(outputManifestPath, 'utf8'));
   const record = existsSync(recordPath) ? JSON.parse(readFileSync(recordPath, 'utf8')) : {
     schema: 'showcase-weapon-views-private-assets/1',
     source: 'Authorized RO client weapon ACT/SPR (data\\sprite\\인간족\\<WeaponJobTable>) rendered by scripts/build-ro-character-showcase.mjs; private bytes, not in Git.',
     nameSource: 'roBrowser src/DB/Jobs/WeaponJobTable.js + src/DB/Items/WeaponTable.js (roBrowserLegacy 00018f7)',
     runtimeDir: 'public/ro/client/showcase/equipment', files: [] };
-  record.files = record.files.filter((row) => row.view !== view);
-  // R2: the weapon's swing trail (Legacy files.weapon_trail, drawn right after the weapon: EntityRender.js:457-463) is its own main layer,
-  // weaponTrailByView[view][key]; only the groups its ACT draws in are kept (a katar's: ATTACK3).
-  const fresh = { weaponByView: { [view]: {} }, weaponTrailByView: { [view]: {} }, assetVersioning: current.assetVersioning };
-  for (const [sprite, { sexes, keys }] of sources) for (const [sex, { act, spr, trail }] of Object.entries(sexes)) {
-    const built = {};
-    for (const [part, pair, suffix] of [['weapon', { act, spr }, ''], ...(trail ? [['trail', trail, '-trail']] : [])]) {
-      readVerified(pair.act); readVerified(pair.spr);
-      const name = `view-${view}-weapon-${keys[sex][0]}-${sex}${suffix}`, sheets = {};
-      for (const [actionName, actionIndex] of Object.entries(groups)) {
-        const sheet = await buildSheet({ actPath: pair.act.path, sprPath: pair.spr.path }, join(outputRoot, 'equipment'), name, actionName, actionIndex, 'full', true);
-        const file = `${name}-${actionName}.png`, bytes = readFileSync(join(outputRoot, 'equipment', file));
-        if (part === 'trail' && (await sharp(bytes).stats()).channels[3].max === 0) { rmSync(join(outputRoot, 'equipment', file)); continue; }
-        sheets[actionName] = { ...sheet, anchors: sheet.anchors.map((frames) => frames.map(() => null)) };
-        record.files.push({ path: file, bytes: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex'), view, sex, action: actionName, sprite,
-          ...(part === 'trail' ? { part } : {}), sources: [pair.act, pair.spr].map((row) => ({ clientPath: row.clientPath, grf: row.source, sha256: row.sha256 })) });
+  const coverage = existsSync(coveragePath) ? JSON.parse(readFileSync(coveragePath, 'utf8')) : {
+    schema: 'showcase-weapon-views-coverage/1',
+    source: 'Every WeaponTable view / ShieldTable id of roBrowser (src/DB/Items/WeaponTable.js, ShieldTable.js; DB/DBManager.js getWeaponPath 2118-2150, getShieldPath 2083-2113) x every manifest.body key. none = the RO client has no sprite file for that job there ("原廠無"); the value is the path it lacks. noAction = the client ACT has no such action group.',
+    weapon: { views: [], none: {}, noAction: [] }, shield: { ids: [], none: {}, noAction: [] } };
+  const shieldNames = { 1: 'guard', 2: 'buckler', 3: 'shield', 4: 'mirrorShield' }; // ro-asset-resolver.js shieldKeys; ShieldTable.js: 가드 버클러 쉴드 미러쉴드
+  const bodyKeys = Object.keys(current.body);
+  const noneRows = (have, missing) => Object.fromEntries(bodyKeys.filter((bodyKey) => !have(bodyKey)).map((bodyKey) => [bodyKey, missing.get(bodyKey) ?? 'WeaponJobTable has no sprite for this job key']));
+  // One sheet set per client sprite and sex, filed under every body key that sprite serves.
+  // G8L-211 R2 fit: weapon sheets get a cell wide enough for a layer that reaches past 96 px (a katar's ATTACK3 blade); trailFresh (weapons only) takes
+  // the swing trail Legacy draws right after the weapon (EntityRender.js:457-463) as its own sheet set, only the groups its ACT draws in.
+  const buildSheets = async (sources, nameFor, tag, noAction, fresh, needed = () => true, { fit = false, trailFresh = null } = {}) => {
+    // a sprite no wanted body key uses (no manifest.body, or a shield entry already there) is not drawn: no orphan PNG
+    const jobsToDo = [...sources].flatMap(([sprite, { sexes, keys }]) => Object.entries(sexes).filter(([sex]) => keys[sex].some((key) => current.body[`${key}-${sex}`] && needed(`${key}-${sex}`)))
+      .map(([sex, { act, spr, trail }]) => ({ sprite, keys, sex, act, spr, trail })));
+    // Sprites are independent (each its own file names, record rows get sorted at the end): a small pool, since one sheet is ~all single-threaded JS.
+    await Promise.all(Array.from({ length: Math.min(Number(process.env.RO_SHOWCASE_JOBS) || 8, jobsToDo.length) }, async () => {
+      for (let job = jobsToDo.shift(); job; job = jobsToDo.shift()) await one(job);
+    }));
+    async function one({ sprite, keys, sex, act, spr, trail }) {
+      const built = {};
+      for (const [part, pair, suffix] of [['weapon', { act, spr }, ''], ...(trail && trailFresh ? [['trail', trail, '-trail']] : [])]) {
+        const actCount = decodeAct(readVerified(pair.act)).actions.length; readVerified(pair.spr);
+        const name = `${nameFor(keys[sex][0], sex)}${suffix}`, sheets = {};
+        for (const [actionName, actionIndex] of Object.entries(groups)) {
+          if (actCount < actionIndex + 8) { if (part === 'weapon') noAction.push({ ...tag, sprite, sex, action: actionName }); continue; }
+          const sheet = await buildSheet({ actPath: pair.act.path, sprPath: pair.spr.path }, join(outputRoot, 'equipment'), name, actionName, actionIndex, 'full', fit);
+          const file = `${name}-${actionName}.png`, bytes = readFileSync(join(outputRoot, 'equipment', file));
+          if (part === 'trail' && (await sharp(bytes).stats()).channels[3].max === 0) { rmSync(join(outputRoot, 'equipment', file)); continue; }
+          sheets[actionName] = { ...sheet, anchors: sheet.anchors.map((frames) => frames.map(() => null)) };
+          record.files.push({ path: file, bytes: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex'), ...tag, sex, action: actionName, sprite,
+            ...(part === 'trail' ? { part } : {}), sources: [pair.act, pair.spr].map((row) => ({ clientPath: row.clientPath, grf: row.source, sha256: row.sha256 })) });
+        }
+        if (Object.keys(sheets).length || part === 'weapon') built[part] = sheets;
       }
-      if (Object.keys(sheets).length) built[part] = sheets;
+      for (const key of keys[sex]) if (current.body[`${key}-${sex}`]) {
+        fresh[`${key}-${sex}`] = built.weapon;
+        if (built.trail) trailFresh[`${key}-${sex}`] = built.trail;
+      }
     }
-    for (const key of keys[sex]) if (current.body[`${key}-${sex}`]) {
-      fresh.weaponByView[view][`${key}-${sex}`] = built.weapon;
-      if (built.trail) fresh.weaponTrailByView[view][`${key}-${sex}`] = built.trail;
-    }
+  };
+  const views = process.env.RO_SHOWCASE_WEAPON_VIEW === 'all' ? await weaponTableViews(robrowserRoot)
+    : String(process.env.RO_SHOWCASE_WEAPON_VIEW ?? '').split(',').filter(Boolean).map(Number);
+  // One stamping pass per run (one build epoch); the new sheets are stamped together after every view and shield is built.
+  const fresh = { weaponByView: {}, weaponTrailByView: {}, shield: {}, assetVersioning: current.assetVersioning };
+  for (const view of views) {
+    const missing = new Map(), noAction = [];
+    fresh.weaponByView[view] = {}; fresh.weaponTrailByView[view] = {};
+    const sources = await weaponViewSources({ clientRoot, robrowserRoot, jobs, view, onMissing: (key, sex, path) => missing.set(`${key}-${sex}`, path) });
+    record.files = record.files.filter((row) => row.view !== view);
+    await buildSheets(sources, (key, sex) => `view-${view}-weapon-${key}-${sex}`, { view }, noAction, fresh.weaponByView[view], undefined, { fit: true, trailFresh: fresh.weaponTrailByView[view] });
+    coverage.weapon.noAction = [...coverage.weapon.noAction.filter((row) => row.view !== view), ...noAction];
+    coverage.weapon.views = [...new Set([...coverage.weapon.views, view])].sort((a, b) => a - b);
+    coverage.weapon.none[view] = noneRows((bodyKey) => fresh.weaponByView[view][bodyKey], missing);
+    console.log(`角色展示台武器 view ${view}：${Object.keys(fresh.weaponByView[view]).length} 個職業鍵、${record.files.filter((row) => row.view === view).length} 張、原廠無 ${Object.keys(coverage.weapon.none[view]).length}。`);
+  }
+  if (process.env.RO_SHOWCASE_SHIELDS) for (const id of await shieldTableIds(robrowserRoot)) {
+    const shieldName = shieldNames[id];
+    if (!shieldName) throw new Error(`ShieldTable id ${id} 沒有 manifest 鍵名`);
+    const missing = new Map(), noAction = [];
+    fresh.shield[shieldName] = {};
+    const existing = current.equipment.shield?.[shieldName] ?? {};
+    const sources = await shieldViewSources({ clientRoot, robrowserRoot, jobs, view: id, onMissing: (key, sex, path) => missing.set(`${key}-${sex}`, path) });
+    record.files = record.files.filter((row) => row.shield !== id);
+    // Earlier front/back-split shield entries stay as they are; only the body keys without one are filled.
+    const built = {};
+    await buildSheets(sources, (key, sex) => `shield-${shieldName}-${key}-${sex}`, { shield: id }, noAction, built, (bodyKey) => !existing[bodyKey]);
+    for (const [bodyKey, sheets] of Object.entries(built)) if (!existing[bodyKey]) fresh.shield[shieldName][bodyKey] = sheets;
+    coverage.shield.noAction = [...coverage.shield.noAction.filter((row) => row.shield !== id), ...noAction];
+    coverage.shield.ids = [...new Set([...coverage.shield.ids, id])].sort((a, b) => a - b);
+    coverage.shield.none[id] = noneRows((bodyKey) => existing[bodyKey] || fresh.shield[shieldName][bodyKey], missing);
+    console.log(`角色展示台盾牌 ${shieldName}：新增 ${Object.keys(fresh.shield[shieldName]).length} 個職業鍵、原廠無 ${Object.keys(coverage.shield.none[id]).length}。`);
   }
   const stamped = stampShowcaseAssetHashes(fresh, repo);
-  current.equipment.weaponByView = { ...current.equipment.weaponByView, [view]: fresh.weaponByView[view] };
-  if (Object.keys(fresh.weaponTrailByView[view]).length) current.equipment.weaponTrailByView = { ...current.equipment.weaponTrailByView, [view]: fresh.weaponTrailByView[view] };
-  current.assetVersioning = { ...current.assetVersioning, buildEpoch: stamped.buildEpoch };
+  current.equipment.weaponByView = { ...current.equipment.weaponByView, ...fresh.weaponByView };
+  for (const [view, rows] of Object.entries(fresh.weaponTrailByView)) if (Object.keys(rows).length) current.equipment.weaponTrailByView = { ...current.equipment.weaponTrailByView, [view]: rows };
+  current.equipment.shield = Object.fromEntries([...new Set([...Object.keys(current.equipment.shield ?? {}), ...Object.keys(fresh.shield)])]
+    .map((name) => [name, { ...current.equipment.shield?.[name], ...fresh.shield[name] }]));
+  // stampShowcaseAssetHashes only counted the new sheets; the totals describe the whole manifest.
+  const assets = new Set();
+  let references = 0;
+  JSON.stringify(current, (key, value) => { if (['src', 'backSrc', 'frontSrc'].includes(key) && typeof value === 'string') { assets.add(value.split('?', 1)[0]); references += 1; } return value; });
+  current.assetVersioning = { ...current.assetVersioning, buildEpoch: stamped.buildEpoch, uniqueAssets: assets.size, references };
   writeFileSync(outputManifestPath, `${JSON.stringify(current, null, 2)}\n`);
   record.files.sort((a, b) => a.path.localeCompare(b.path, 'en'));
   record.fileCount = record.files.length;
   record.totalBytes = record.files.reduce((sum, row) => sum + row.bytes, 0);
   const { files, ...head } = record;
   writeFileSync(recordPath, `${JSON.stringify({ ...head, files }, null, 2)}\n`);
-  console.log(`角色展示台武器 view ${view}：${Object.keys(fresh.weaponByView[view]).length} 個職業鍵、${record.files.filter((row) => row.view === view).length} 張。`);
+  writeFileSync(coveragePath, `${JSON.stringify(coverage, null, 2)}\n`);
   process.exit(0);
 }
 
