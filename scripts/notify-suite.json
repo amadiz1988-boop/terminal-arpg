@@ -89,6 +89,7 @@
     "scripts/test-g211-odin-entity-port-perf.mjs",
     "scripts/test-g211-odin-entity-port.mjs",
     "scripts/test-g211-odin-full-cover.mjs",
+    "scripts/test-g211-odin-transition-smooth.mjs",
     "scripts/test-g211-odin-fx-g3.mjs",
     "scripts/test-g211-odin-hero-katar.mjs",
     "scripts/test-g211-weapon-fill-coverage.mjs",
