@@ -12,7 +12,7 @@ import { chromium } from 'playwright';
 import { sizeOfFile } from './lib/damage-gl-double.mjs';
 
 const ORIGIN = 'http://odin-damage-gl.test';
-const CLASSIC = ['odin-ground.js', 'odin-fx-data.generated.js', 'odin-fx-gl.mjs', 'odin-fx-engine.mjs', 'odin-eye-post.js', 'odin-eye-damage.js', 'odin-eye-text.js', 'odin-eye.js'];
+const CLASSIC = ['archive/self-written/odin-ground.js', 'odin-fx-data.generated.js', 'odin-fx-gl.mjs', 'archive/self-written/odin-fx-engine.mjs', 'odin-eye-post.js', 'odin-eye-damage.js', 'odin-eye-text.js', 'odin-eye.js'];
 const WAIT = { timeout: 30000 };
 const THROTTLES = (process.env.G211_DAMAGE_GL_THROTTLE ?? '1,4').split(',').map(Number);
 const UP_Z = 0.6427876096865394; // -cos(230 deg): Camera.js:122,275,539

@@ -10,6 +10,7 @@
 // --check: the record is what the selection and client make now, and every local payload file has its recorded bytes. CI has no client; CI runs
 //   scripts/test-g211-odin-rbl-assets.mjs (offline).
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { brotliCompressSync, brotliDecompressSync, constants as zlib } from 'node:zlib';
 import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { decodeStr } from './lib/odin-fx-codecs.mjs';
@@ -18,13 +19,16 @@ import { BOLT_KINDS } from '../ops/ro-stack/dashboard/vendor/rbl/Renderer/Effect
 import { collectRequests, expandName, normalize, RECORD_PATH as FX_RECORD_PATH } from './lib/odin-fx-pack.mjs';
 import { allEffectIds, buildEffectTables, loadEffectSource } from './lib/rbl-effect-tables.mjs';
 import { collectSounds } from './lib/odin-rbl-sounds.mjs';
-import { actorNames, mapNames, worldScope } from './lib/odin-rbl-closure.mjs';
-import { paperdollNames } from './lib/odin-rbl-paperdoll.mjs';
+import { actorNames, bodyPath, mapAliases, mapNames, worldScope } from './lib/odin-rbl-closure.mjs';
+import { rblKey } from '../ops/ro-stack/dashboard/rbl-client-static.mjs';
+import { addKoreanRows } from './lib/odin-rbl-kr.mjs';
+import { paperdollNames, tables as legacyTables } from './lib/odin-rbl-paperdoll.mjs';
+import { applyLookTables, clientNameTables, lookTables, readUniverse, universeNames } from './lib/odin-rbl-universe.mjs';
 import { musicNames } from './lib/odin-rbl-music.mjs';
 import { generatedRow, guardianAssets } from './lib/odin-rbl-guardians.mjs';
 import { loadOwners } from './lib/private-asset-owners.mjs';
 import { keysFile, rblKeys, writeKeys } from './lib/asset-coverage-keys.mjs';
-import { INDEX_FILE, RECORD_PATH, RUNTIME_DIR, SELECTION_PATH, buildRecord, clientFile, payloadOf, readClientManifest, sha256, verifyRecord } from './lib/odin-rbl-assets.mjs';
+import { INDEX_FILE, RECORD_PATH, RUNTIME_DIR, SCOPE_FILE, SELECTION_PATH, buildRecord, clientFile, hasBrotli, payloadOf, readClientManifest, sha256, verifyRecord } from './lib/odin-rbl-assets.mjs';
 
 const repo = join(import.meta.dirname, '..');
 
@@ -96,65 +100,102 @@ function skillNames(manifest, clientRoot) {
   return { found, absent: [...requested].sort() };
 }
 
-export function run(mode, { clientRoot, stage = null, log = console.log } = {}) {
+// The transfer variant (plan B.5): brotli quality 5, as the appearance packs (scripts/lib/ro-appearance-raw-build.mjs).
+const brotli = bytes => brotliCompressSync(bytes, { params: { [zlib.BROTLI_PARAM_QUALITY]: 5, [zlib.BROTLI_PARAM_SIZE_HINT]: bytes.length } });
+
+export async function run(mode, { clientRoot, stage = null, log = console.log } = {}) {
   if (!['--write', '--check'].includes(mode)) throw new Error('usage: --write [--stage <dir>] | --check');
   if (!clientRoot) throw new Error('RO_CLIENT_FULL is required (the unpacked client with MANIFEST.csv)');
+  const started = Date.now(), phase = label => log(`${label} ${Math.round((Date.now() - started) / 1000)}s`); // where a long run spends its time
   const selection = JSON.parse(readFileSync(join(repo, SELECTION_PATH), 'utf8'));
   const manifest = readClientManifest(clientRoot);
+  const korean = addKoreanRows(manifest, clientRoot); // R3: Taiwan first, then the Korean client (scripts/lib/odin-rbl-kr.mjs)
   const { maps, spawns, jobs } = worldScope(repo);
-  const world = { maps, ...mapNames({ maps, manifest, clientRoot }) };
-  const mobs = [...new Set(world.covered.flatMap(map => spawns.get(map) ?? []))].sort((a, b) => a - b);
+  const resnames = manifest.rows.get('data/resnametable.txt');
+  const aliases = resnames ? mapAliases(readFileSync(clientFile(clientRoot, resnames)).toString('latin1'), maps) : {};
+  const world = { maps, aliases, ...mapNames({ maps, manifest, clientRoot, aliases }) };
+  // R3: every monster Native can push (look-universe monster: spawns, summons, MVP slaves; scripts/data/look-universe.json) besides the covered
+  // maps' spawns, so the stand-in for a sprite the tree lacks (odin-rbl-stage) is only for what the client itself lacks.
+  const mobs = [...new Set([...world.covered.flatMap(map => spawns.get(map) ?? []), ...readUniverse(repo).universe.monster.map(row => row.id)])].sort((a, b) => a - b);
   const actors = { mobs, jobs, ...actorNames({ mobs, jobs, manifest }) };
   const { sexes, hairs } = selection.scope;
   // The follower guardians (gap 20): their client files, and their own body palettes made here (generated rows carry their bytes).
   const guardians = guardianAssets({ repo, manifest, clientRoot });
   for (const file of guardians.generated) manifest.rows.set(file.key, generatedRow(file));
-  const paperdoll = { found: [...new Set([...paperdollNames({ repo, jobs, sexes, hairs, manifest }), ...guardians.found, ...guardians.generated.map(file => file.key)])] };
+  // G8L-211 A1: every player look Native can push (scripts/data/look-universe.json) through Legacy's own path rules, after the client's
+  // lazyInit rows (accname / spriterobename / iteminfo ClassNum) are put into Legacy's tables as lazyInit puts them (scripts/lib/odin-rbl-universe.mjs).
+  const { universe, classNum } = readUniverse(repo);
+  const { sources, ...names } = await clientNameTables({ manifest, clientRoot });
+  const looks = lookTables({ universe, names, classNum });
+  applyLookTables(legacyTables, looks);
+  const everyLook = universeNames({ universe, manifest });
+  const paperdoll = { found: [...new Set([...paperdollNames({ repo, jobs, sexes, hairs, manifest }), ...everyLook.found, ...guardians.found, ...guardians.generated.map(file => file.key)])],
+    absent: everyLook.absent, tables: { ...looks, sources } };
   const skills = skillNames(manifest, clientRoot);
+  const owners = loadOwners(repo);
   const music = musicNames({ maps: world.covered, manifest, clientRoot }); // the original BGM of the maps the eye draws (the eye's Legacy plays it, odin-rbl-stage)
+  // R3: a track only the Korean client holds is not in the page's BGM library (/ro/client/bgm/, scripts/generate-odin-audio-bgm.mjs); the eye shares that
+  // library, never a second copy (11/29), so such a track stays out and is listed (outsideLibrary): Legacy's BGM finds no file and that map is silent.
+  music.outside = music.found.filter(key => !owners.has(manifest.rows.get(key).sha256));
+  music.found = music.found.filter(key => !music.outside.includes(key));
   // Effect sprites don't play ACT sound indices; their sounds come from the effect rows.
   const sounds = collectSounds({ names: [...new Set([...selection.requested, ...world.found, ...actors.found, ...paperdoll.found])], manifest, clientRoot });
-  const scope = { ...selection.scope, maps: world.covered, jobs, mobs };
-  const record = buildRecord({ selection, manifest, sounds, world, actors, skills, paperdoll, music, guardians: { versions: guardians.versions, looks: guardians.looks, names: guardians.names, generated: guardians.generated.map(file => file.key) }, scope, owners: loadOwners(repo) });
+  // What the stage hands Legacy (odin-rbl-stage covers): the jobs, hairs and body styles whose sprites the tree holds for every value Native gives.
+  const { jobs: lookJobs, hairs: lookHairs, hairsByJob, bodyStyles } = everyLook.scope;
+  // mobsAbsent: the monsters whose sprite the client lacks; the stage draws Legacy's stand-in for them (odin-rbl-stage standInMobs).
+  const lacks = new Set(actors.absent), mobsAbsent = mobs.filter(id => ['spr', 'act'].some(ext => lacks.has(rblKey(`${bodyPath(id, 0)}.${ext}`))));
+  const scope = { ...selection.scope, maps: world.covered, jobs: lookJobs, hairs: lookHairs, hairsByJob, bodyStyles, mobs, mobsAbsent };
+  const record = buildRecord({ selection, manifest, sounds, world, actors, skills, paperdoll, music, guardians: { versions: guardians.versions, looks: guardians.looks, names: guardians.names, generated: guardians.generated.map(file => file.key) }, scope, owners });
+  phase('record');
   const problems = verifyRecord(record);
   if (problems.length) throw new Error(`record refused:\n${problems.join('\n')}`);
   const text = Buffer.from(`${JSON.stringify(record, null, 1)}\n`);
-  const { index, objects } = payloadOf(record);
+  const { index, scope: scopeText, objects } = payloadOf(record);
   const roots = [join(repo, RUNTIME_DIR), ...(stage ? [join(stage, RUNTIME_DIR)] : [])];
   let wrote = 0, bad = 0;
   if (mode === '--write') {
     if (put(join(repo, RECORD_PATH), text)) wrote++;
-    if (writeKeys('rbl', rblKeys(JSON.parse(index)))) wrote++; // G2 素材完整性：鍵快照（scripts/data/asset-keys/rbl.json）
+    if (writeKeys('rbl', rblKeys(JSON.parse(index), record))) wrote++; // G2 素材完整性：鍵快照（scripts/data/asset-keys/rbl.json）
     for (const root of roots) {
       if (put(join(root, INDEX_FILE), Buffer.from(index))) wrote++;
-      for (const file of objects) {
+      if (put(join(root, SCOPE_FILE), Buffer.from(scopeText))) wrote++;
+      for (const [i, file] of objects.entries()) {
+        if (i % 10000 === 0) phase(`objects ${i}/${objects.length}`);
         const target = join(root, 'obj', `${file.sha256}.bin`);
-        if (existsSync(target) && sha256(readFileSync(target)) === file.sha256) continue;
+        const packed = hasBrotli(file.key) ? `${target}.br` : null;
+        if (existsSync(target) && (!packed || existsSync(packed)) && sha256(readFileSync(target)) === file.sha256) continue;
         const row = manifest.rows.get(file.key);
         const bytes = row.bytes ?? readFileSync(clientFile(clientRoot, row));
         if (sha256(bytes) !== file.sha256) throw new Error(`client file differs from its manifest row: ${file.path}`);
         if (put(target, bytes)) wrote++;
+        if (packed && put(packed, brotli(bytes))) wrote++;
       }
     }
   } else {
     const committed = existsSync(join(repo, RECORD_PATH)) ? readFileSync(join(repo, RECORD_PATH)) : null;
     if (!committed?.equals(text)) { log(`DRIFT ${RECORD_PATH}`); bad++; }
-    if (!existsSync(keysFile('rbl')) || readFileSync(keysFile('rbl'), 'utf8') !== `${JSON.stringify(rblKeys(JSON.parse(index)))}\n`) { log('DRIFT scripts/data/asset-keys/rbl.json'); bad++; }
+    if (!existsSync(keysFile('rbl')) || readFileSync(keysFile('rbl'), 'utf8') !== `${JSON.stringify(rblKeys(JSON.parse(index), record))}\n`) { log('DRIFT scripts/data/asset-keys/rbl.json'); bad++; }
     for (const root of roots) {
       const indexFile = join(root, INDEX_FILE);
       if (existsSync(indexFile) && readFileSync(indexFile, 'utf8') !== index) { log(`DRIFT ${indexFile}`); bad++; }
-      for (const file of objects) {
+      const scopeFile = join(root, SCOPE_FILE);
+      if (existsSync(scopeFile) && readFileSync(scopeFile, 'utf8') !== scopeText) { log(`DRIFT ${scopeFile}`); bad++; }
+      for (const [i, file] of objects.entries()) {
+        if (i % 10000 === 0) phase(`objects ${i}/${objects.length}`);
         const target = join(root, 'obj', `${file.sha256}.bin`);
         if (existsSync(target) && sha256(readFileSync(target)) !== file.sha256) { log(`DRIFT ${target}`); bad++; }
+        // The .br is the same bytes: it decodes to the object's sha.
+        if (existsSync(`${target}.br`) && sha256(brotliDecompressSync(readFileSync(`${target}.br`))) !== file.sha256) { log(`DRIFT ${target}.br`); bad++; }
       }
     }
   }
+  log(`korean rows added=${korean.added} unencodable=${korean.unencodable} maps=${maps.length} covered=${world.covered.length} aliases=${Object.keys(aliases).length}`);
   log(`${bad ? 'FAIL' : 'ok'} ${mode} files=${record.fileCount} objects=${record.objectCount} totalBytes=${record.totalBytes} tree=${record.treeSha256} wrote=${wrote}`);
   return { bad, wrote, record };
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   const at = process.argv.indexOf('--stage');
-  const { bad } = run(process.argv[2], { clientRoot: process.env.RO_CLIENT_FULL, stage: at > 0 ? process.argv[at + 1] : null });
+  const { bad } = await run(process.argv[2], { clientRoot: process.env.RO_CLIENT_FULL, stage: at > 0 ? process.argv[at + 1] : null });
   process.exitCode = bad ? 1 : 0;
 }

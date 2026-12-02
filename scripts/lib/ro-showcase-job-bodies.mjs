@@ -65,9 +65,10 @@ export async function jobBodySources({ clientRoot, robrowserRoot, jobs }) {
 // sprite and sex, shared by every job key Legacy draws with it. A key whose client has no such sprite is left out (no weapon there in Legacy either);
 // G8L-211 weapon-fill: onMissing(key, sex, actPath) is told about each such key so the build can list it as "原廠無".
 export async function weaponViewSources({ clientRoot, robrowserRoot, jobs, view, onMissing }) {
-  const weapons = await loadLegacy(robrowserRoot, ['Items', 'WeaponTable.js']);
+  const weapons = await loadLegacy(robrowserRoot, ['Items', 'WeaponTable.js']), trails = await loadLegacy(robrowserRoot, ['Items', 'WeaponTrailTable.js']);
   if (typeof weapons[view] !== 'string') throw new Error(`roBrowser WeaponTable 沒有 view ${view}`);
-  return spriteSources({ clientRoot, robrowserRoot, jobs, dir: ['data', 'sprite', '인간족'], file: (sprite, suffix, name) => `${sprite}_${suffix}${name(weapons[view])}`, onMissing });
+  return spriteSources({ clientRoot, robrowserRoot, jobs, dir: ['data', 'sprite', '인간족'], file: (sprite, suffix, name) => `${sprite}_${suffix}${name(weapons[view])}`,
+    trailFile: typeof trails[view] === 'string' && trails[view] ? (sprite, suffix, name) => `${sprite}_${suffix}${name(trails[view])}` : null, onMissing });
 }
 
 // G8L-211 weapon-fill: every view roBrowser WeaponTable names (src/DB/Items/WeaponTable.js), numeric ascending.
@@ -91,7 +92,7 @@ export async function shieldTableIds(robrowserRoot) {
 
 const loadLegacy = async (robrowserRoot, path) => (await import(pathToFileURL(join(robrowserRoot, 'src', 'DB', ...path)).href)).default;
 
-async function spriteSources({ clientRoot, robrowserRoot, jobs, dir, file, onMissing }) {
+async function spriteSources({ clientRoot, robrowserRoot, jobs, dir, file, trailFile = null, onMissing }) {
   const weaponJobs = await loadLegacy(robrowserRoot, ['Jobs', 'WeaponJobTable.js']);
   const euckr = new TextDecoder('euc-kr'), name = (raw) => euckr.decode(Buffer.from(raw, 'latin1'));
   const index = clientBodyIndex(clientRoot, dir.join(BS)), byKey = new Map(), out = new Map();
@@ -105,8 +106,11 @@ async function spriteSources({ clientRoot, robrowserRoot, jobs, dir, file, onMis
     const base = [...dir, sprite, file(sprite, suffix, name)].join(BS);
     const act = index.get(`${base}.act`), spr = index.get(`${base}.spr`);
     if (!act || !spr) { onMissing?.(key, sex, `${base}.act`); continue; }
+    // G8L-211 R2: its swing trail, as DB.getWeaponTrail names it (DBManager.js:2542-2560: same folder, <that>_<sex><WeaponTrailTable[type]>), when the client has it.
+    const trailBase = trailFile ? [...dir, sprite, trailFile(sprite, suffix, name)].join(BS) : null;
+    const trail = trailBase && index.get(`${trailBase}.act`) && index.get(`${trailBase}.spr`) ? { act: index.get(`${trailBase}.act`), spr: index.get(`${trailBase}.spr`) } : null;
     const entry = out.get(sprite) ?? { sexes: {}, keys: {} };
-    entry.sexes[sex] = { act, spr }; (entry.keys[sex] ??= []).push(key);
+    entry.sexes[sex] = { act, spr, trail }; (entry.keys[sex] ??= []).push(key);
     out.set(sprite, entry);
   }
   return out;

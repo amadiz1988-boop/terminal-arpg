@@ -31,7 +31,8 @@
     "coverage/**",
     "next-env.d.ts",
     "ops/ro-stack/dashboard/vendor/robrowser-legacy/**",
-    "ops/ro-stack/dashboard/vendor/rbl/**"
+    "ops/ro-stack/dashboard/vendor/rbl/**",
+    "ops/ro-stack/dashboard/archive/**"
   ],
   "rules": {
     "no-array-constructor": "error",

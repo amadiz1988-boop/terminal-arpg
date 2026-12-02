@@ -3,9 +3,51 @@
   "source": "Authorized RO client body ACT/SPR (data\\sprite\\인간족\\몸통) rendered by scripts/build-ro-character-showcase.mjs; private bytes, not in Git.",
   "nameSource": "roBrowser src/DB/Jobs/JobNameTable.js (snapshot b6ee6af5) via scripts/data/ro-job-table.json keys",
   "runtimeDir": "public/ro/client/showcase/body",
-  "fileCount": 370,
-  "totalBytes": 16980524,
+  "fileCount": 468,
+  "totalBytes": 23410096,
   "files": [
+    {
+      "path": "acolyte-female-attack3.png",
+      "bytes": 49954,
+      "sha256": "ba0fb58847deb5e46de57c7c3d224f85e53eae517307ea7ec8e0bcb3af541b2b",
+      "job": "acolyte",
+      "sex": "female",
+      "action": "attack3",
+      "sprite": "성직자",
+      "sources": [
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\여\\성직자_여.act",
+          "grf": "data0.grf",
+          "sha256": "c034315c43fb32b20c75f070e0123ec75361b880888fbf0136845e64fbec9acb"
+        },
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\여\\성직자_여.spr",
+          "grf": "data0.grf",
+          "sha256": "996c6485b45bd3459a0da42bba06d1c8ce6344ca5a2ff90665e881416df88ca5"
+        }
+      ]
+    },
+    {
+      "path": "acolyte-male-attack3.png",
+      "bytes": 61865,
+      "sha256": "eb579ce4a4afd74ad29b4a0d76d7be988ed25a12ea9abd4543ea8b85d97d4e47",
+      "job": "acolyte",
+      "sex": "male",
+      "action": "attack3",
+      "sprite": "성직자",
+      "sources": [
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\남\\성직자_남.act",
+          "grf": "data0.grf",
+          "sha256": "d6bb7ecada4137b9422d0411ee212f718ef13c2f9d8d70b6c7f83653c3035ac5"
+        },
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\남\\성직자_남.spr",
+          "grf": "data0.grf",
+          "sha256": "88bc14818cd797b7dfc871d271a3ee16933dbfb2fa685967bc35dadd5318b0bf"
+        }
+      ]
+    },
     {
       "path": "alchemist-female-attack.png",
       "bytes": 36690,
@@ -13,6 +55,27 @@
       "job": "alchemist",
       "sex": "female",
       "action": "attack",
+      "sprite": "연금술사",
+      "sources": [
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\여\\연금술사_여.act",
+          "grf": "data0.grf",
+          "sha256": "0598db933d0025d2ed0976ee7479c7de33ff2cc0dcf50ae9e31349c6921f0750"
+        },
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\여\\연금술사_여.spr",
+          "grf": "data0.grf",
+          "sha256": "39a59cafc1ece1399be78243ad0fc5419a407649a6d786e3e0de9ec46e74cd85"
+        }
+      ]
+    },
+    {
+      "path": "alchemist-female-attack3.png",
+      "bytes": 72652,
+      "sha256": "3d7fa2dcc98508bf9ab8050a6835543c55e73af1b2e3a13f094a13a06cec1668",
+      "job": "alchemist",
+      "sex": "female",
+      "action": "attack3",
       "sprite": "연금술사",
       "sources": [
         {
@@ -133,6 +196,27 @@
       ]
     },
     {
+      "path": "alchemist-male-attack3.png",
+      "bytes": 70416,
+      "sha256": "fb319f05f3d689e08a1bcee0b6d03f1b3f188891a06d0c3937b39fe6342729d2",
+      "job": "alchemist",
+      "sex": "male",
+      "action": "attack3",
+      "sprite": "연금술사",
+      "sources": [
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\남\\연금술사_남.act",
+          "grf": "data0.grf",
+          "sha256": "cab74e235ad0c5225ae6df41c5fd015f0d15cfd3b3a84f2b9cc16090f9be8821"
+        },
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\남\\연금술사_남.spr",
+          "grf": "data0.grf",
+          "sha256": "b76f6e3dff13c23f5917b664f2f8519e13f87c28ee7b1e2f436ad899fcc1bcda"
+        }
+      ]
+    },
+    {
       "path": "alchemist-male-bowAttack.png",
       "bytes": 74263,
       "sha256": "49c119163d82dd35361f4d563b38e93151ed5581aadccd0f881d75b790b32143",
@@ -223,6 +307,27 @@
       "job": "archbishop",
       "sex": "female",
       "action": "attack",
+      "sprite": "아크비숍",
+      "sources": [
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\여\\아크비숍_여.act",
+          "grf": "data.grf",
+          "sha256": "261a7a6eb4f99ec8cdf251aa1600f1ba06c1c9806c39261749ef831a5979ad9a"
+        },
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\여\\아크비숍_여.spr",
+          "grf": "data.grf",
+          "sha256": "0678a086cbae34c97ecbb6eae6e814bd652aa3d8948cee04d184b0889ff5f6b3"
+        }
+      ]
+    },
+    {
+      "path": "archbishop-female-attack3.png",
+      "bytes": 66302,
+      "sha256": "7db2846e088c2d67b03b8e7478e4afdfa38d216cbc517009181f822c64a056c1",
+      "job": "archbishop",
+      "sex": "female",
+      "action": "attack3",
       "sprite": "아크비숍",
       "sources": [
         {
@@ -343,6 +448,27 @@
       ]
     },
     {
+      "path": "archbishop-male-attack3.png",
+      "bytes": 71527,
+      "sha256": "e3b4eada43f115a128392bc94cf47653a642bee9ff79ffb6d4c559d2e6961087",
+      "job": "archbishop",
+      "sex": "male",
+      "action": "attack3",
+      "sprite": "아크비숍",
+      "sources": [
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\남\\아크비숍_남.act",
+          "grf": "data0.grf",
+          "sha256": "aae1d975234ee676b690a80267205f6191c7fce21cfb4222657e48df421b3dee"
+        },
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\남\\아크비숍_남.spr",
+          "grf": "data0.grf",
+          "sha256": "98c70fd769b4b4c53b093694619198f382949ecd435d405ae28e54840761d5a5"
+        }
+      ]
+    },
+    {
       "path": "archbishop-male-bowAttack.png",
       "bytes": 74952,
       "sha256": "1d4923c837b71f16aff8f08ee4f92ff1fb9faed837e1966c0ce484c976dd4833",
@@ -427,12 +553,75 @@
       ]
     },
     {
+      "path": "archer-female-attack3.png",
+      "bytes": 41708,
+      "sha256": "59131ffa478c87afeb963214154405789345a6cef1311b568309ca9b011b8e41",
+      "job": "archer",
+      "sex": "female",
+      "action": "attack3",
+      "sprite": "궁수",
+      "sources": [
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\여\\궁수_여.act",
+          "grf": "data0.grf",
+          "sha256": "31e0b57ebff1b2d0dbbfb9e628122db85c1b39db471ee88daadb4b9d5fb64ad1"
+        },
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\여\\궁수_여.spr",
+          "grf": "data0.grf",
+          "sha256": "fe3998ddee8515d1f12ad63e97bfa0503c53a57c08210aa47850db0955779268"
+        }
+      ]
+    },
+    {
+      "path": "archer-male-attack3.png",
+      "bytes": 42664,
+      "sha256": "cf2843d61083aa4f04f2b9c38acf71101a9fe08326a2dd601d0091ea3a28ff17",
+      "job": "archer",
+      "sex": "male",
+      "action": "attack3",
+      "sprite": "궁수",
+      "sources": [
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\남\\궁수_남.act",
+          "grf": "data0.grf",
+          "sha256": "b044ec42728c12e771a64c742bb671914190d7d8bd4c270cfbb29b91dfaca829"
+        },
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\남\\궁수_남.spr",
+          "grf": "data0.grf",
+          "sha256": "46ee62180837a1979c8a1ed3ec44a189aee1dbcc86b7621403aa3bc993c810f5"
+        }
+      ]
+    },
+    {
       "path": "assassin-female-attack.png",
       "bytes": 38299,
       "sha256": "bb8674b5fa52c6b1595b6970a14e06605d369dc1d8c3d1b837d3744221f40bc7",
       "job": "assassin",
       "sex": "female",
       "action": "attack",
+      "sprite": "어세신",
+      "sources": [
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\여\\어세신_여.act",
+          "grf": "data0.grf",
+          "sha256": "f8acfb5d68d732320b69cdf5eb1c9240be1abb8d3e6f3d0f77923eea94f5c308"
+        },
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\여\\어세신_여.spr",
+          "grf": "data0.grf",
+          "sha256": "b33be62f00c0565154678201c4c80810a3916b358dd7c34ed29b7d93a6549437"
+        }
+      ]
+    },
+    {
+      "path": "assassin-female-attack3.png",
+      "bytes": 65559,
+      "sha256": "8b25216ef5a0af2591a29eec8fd1daaccf2ec604d21bd6ed48707eab7f23974f",
+      "job": "assassin",
+      "sex": "female",
+      "action": "attack3",
       "sprite": "어세신",
       "sources": [
         {
@@ -553,6 +742,27 @@
       ]
     },
     {
+      "path": "assassin-male-attack3.png",
+      "bytes": 59593,
+      "sha256": "1ad7b25ca02a307094601476fd5618ca5b2d9acbeed555d87510aa7d559e9e16",
+      "job": "assassin",
+      "sex": "male",
+      "action": "attack3",
+      "sprite": "어세신",
+      "sources": [
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\남\\어세신_남.act",
+          "grf": "data0.grf",
+          "sha256": "f6e80fec92020702be5d3a9002001e639bae4400e8505e63345fa32cd63525e6"
+        },
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\남\\어세신_남.spr",
+          "grf": "data0.grf",
+          "sha256": "20b6cce6870c2e9724482d40fe3c72c69dd9c002c2e72172ef8b231f31e42230"
+        }
+      ]
+    },
+    {
       "path": "assassin-male-bowAttack.png",
       "bytes": 57365,
       "sha256": "32bbb28c252ae1140719729ff89984155a397af504fc7262088269315b8cd1f9",
@@ -643,6 +853,27 @@
       "job": "assassincross",
       "sex": "female",
       "action": "attack",
+      "sprite": "어쌔신크로스",
+      "sources": [
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\여\\어쌔신크로스_여.act",
+          "grf": "data0.grf",
+          "sha256": "c9b80e3ed7ca5bac56073c4236ac94d7b0a8d68431f71caafdf9067a0575f726"
+        },
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\여\\어쌔신크로스_여.spr",
+          "grf": "data0.grf",
+          "sha256": "a09463e1f9da55e2eb5bd10107e6ba2bf1b6086ab855a0e3005df8b0e8753799"
+        }
+      ]
+    },
+    {
+      "path": "assassincross-female-attack3.png",
+      "bytes": 68283,
+      "sha256": "113c5b27d12a6d52c573383eb2329c67f60ec88a8e69408a69f0a8dff6a8343f",
+      "job": "assassincross",
+      "sex": "female",
+      "action": "attack3",
       "sprite": "어쌔신크로스",
       "sources": [
         {
@@ -763,6 +994,27 @@
       ]
     },
     {
+      "path": "assassincross-male-attack3.png",
+      "bytes": 70160,
+      "sha256": "77875593bf88194f7544604a60447449e8b0db6f4616d0ec526249c66e5f050a",
+      "job": "assassincross",
+      "sex": "male",
+      "action": "attack3",
+      "sprite": "어쌔신크로스",
+      "sources": [
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\남\\어쌔신크로스_남.act",
+          "grf": "data0.grf",
+          "sha256": "41a562431b1c904b633a72eb844eeb29c4adc25a983e9c256391093dff102577"
+        },
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\남\\어쌔신크로스_남.spr",
+          "grf": "data0.grf",
+          "sha256": "0c50909e19f626d7447b378ca4c9e314f711a4273ee42f0a2679c60cac326419"
+        }
+      ]
+    },
+    {
       "path": "assassincross-male-bowAttack.png",
       "bytes": 70121,
       "sha256": "7119d1fccc21665afc5078cb67ff7176f1cb05e146eb21a19db9a6001bf0cbfb",
@@ -853,6 +1105,27 @@
       "job": "bard",
       "sex": "male",
       "action": "attack",
+      "sprite": "바드",
+      "sources": [
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\남\\바드_남.act",
+          "grf": "data0.grf",
+          "sha256": "edc94c8a9beae1fcab8d0664bac148cf7f8fe3628b400ab1eb6f11cb975809fd"
+        },
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\남\\바드_남.spr",
+          "grf": "data0.grf",
+          "sha256": "e112464543dc46fd2b8007994cb9a91e2bb9945b1b899109b319c964a7711fb9"
+        }
+      ]
+    },
+    {
+      "path": "bard-male-attack3.png",
+      "bytes": 58778,
+      "sha256": "183dbbcd376af335e2d87d8851b471bc2affdaa7aa3fbcc55393392458d6c70b",
+      "job": "bard",
+      "sex": "male",
+      "action": "attack3",
       "sprite": "바드",
       "sources": [
         {
@@ -973,6 +1246,27 @@
       ]
     },
     {
+      "path": "blacksmith-female-attack3.png",
+      "bytes": 56104,
+      "sha256": "4b6153d21e023534d5ddb159833ada87095b4387a8bfdfb6721e7a37812e1b2c",
+      "job": "blacksmith",
+      "sex": "female",
+      "action": "attack3",
+      "sprite": "제철공",
+      "sources": [
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\여\\제철공_여.act",
+          "grf": "data0.grf",
+          "sha256": "7418ec9ba983dd66e5a37df7ab2863c5db50e217bd03c6d8238a0f7b84fe9344"
+        },
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\여\\제철공_여.spr",
+          "grf": "data0.grf",
+          "sha256": "6ac4c98058cdc91b2fed685a18fd0c2a3d0f431279d39085e96285aa9d512d61"
+        }
+      ]
+    },
+    {
       "path": "blacksmith-female-bowAttack.png",
       "bytes": 49459,
       "sha256": "f46046137ed13a4695c96d9c49ee40ae3729f786ec61320840578fddd3f3d385",
@@ -1063,6 +1357,27 @@
       "job": "blacksmith",
       "sex": "male",
       "action": "attack",
+      "sprite": "제철공",
+      "sources": [
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\남\\제철공_남.act",
+          "grf": "data0.grf",
+          "sha256": "8939032a646eba71ec16dd607316eaa99f742f942c2be3b3272e430e2264f5d7"
+        },
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\남\\제철공_남.spr",
+          "grf": "data0.grf",
+          "sha256": "db6372fd7482e3e47e398fa93b1afc35b82b2ca0e069e80c4a9f8f5fef628c61"
+        }
+      ]
+    },
+    {
+      "path": "blacksmith-male-attack3.png",
+      "bytes": 52880,
+      "sha256": "b96902b003efab2d3661663c596af23105d7ca2320c96ae58a974a89ee53dc13",
+      "job": "blacksmith",
+      "sex": "male",
+      "action": "attack3",
       "sprite": "제철공",
       "sources": [
         {
@@ -1183,6 +1498,27 @@
       ]
     },
     {
+      "path": "champion-female-attack3.png",
+      "bytes": 60634,
+      "sha256": "914a383e032939aca86702d90e5cc6656ac7d507531b46626418d42e55f1f5df",
+      "job": "champion",
+      "sex": "female",
+      "action": "attack3",
+      "sprite": "챔피온",
+      "sources": [
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\여\\챔피온_여.act",
+          "grf": "data0.grf",
+          "sha256": "7db6db9a7db2b69002a997fcf575ae6238fb556b444e1853a5980ae8dfc51434"
+        },
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\여\\챔피온_여.spr",
+          "grf": "data0.grf",
+          "sha256": "a4458c985f9a2256d8819352c9ef5a4d7fc00f36f50cc9fdd9d595cce589106c"
+        }
+      ]
+    },
+    {
       "path": "champion-female-bowAttack.png",
       "bytes": 64873,
       "sha256": "b155d188c464e04b30d9a782313bc42082760416a57c5434c96ae5578c8b9d47",
@@ -1273,6 +1609,27 @@
       "job": "champion",
       "sex": "male",
       "action": "attack",
+      "sprite": "챔피온",
+      "sources": [
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\남\\챔피온_남.act",
+          "grf": "data0.grf",
+          "sha256": "6d8da0d811369368e1679de9955547596abdab8aa77e60b70e4c06a14780667a"
+        },
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\남\\챔피온_남.spr",
+          "grf": "data0.grf",
+          "sha256": "50d596dec0edc8aabb946c3346503ad4b804249265b499e325b5f454a1a7e638"
+        }
+      ]
+    },
+    {
+      "path": "champion-male-attack3.png",
+      "bytes": 66489,
+      "sha256": "0372e97c112ed0bcf755ec09ba2477c98c4be79fc23ab4f29055f9e92fcd8d0e",
+      "job": "champion",
+      "sex": "male",
+      "action": "attack3",
       "sprite": "챔피온",
       "sources": [
         {
@@ -1393,6 +1750,27 @@
       ]
     },
     {
+      "path": "clown-male-attack3.png",
+      "bytes": 61672,
+      "sha256": "3f363da49fedb87502d0d1134bb37068fd18a3c52d0dc91ebe679918639bf17f",
+      "job": "clown",
+      "sex": "male",
+      "action": "attack3",
+      "sprite": "클라운",
+      "sources": [
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\남\\클라운_남.act",
+          "grf": "data0.grf",
+          "sha256": "ad48202c43d1b8745a4e6120083f39994a647ce62ed8766efc87ee8ea7c07502"
+        },
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\남\\클라운_남.spr",
+          "grf": "data0.grf",
+          "sha256": "e3f942f851558a31fc179d81e28b7aab19d01f0389ceda384c9f561c1d89dda7"
+        }
+      ]
+    },
+    {
       "path": "clown-male-bowAttack.png",
       "bytes": 86124,
       "sha256": "0cfb1c7bae91a5fd8eb22f65ecaaaf8264740fab0ec218f29b7d2c0d9988f26d",
@@ -1483,6 +1861,27 @@
       "job": "creator",
       "sex": "female",
       "action": "attack",
+      "sprite": "크리에이터",
+      "sources": [
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\여\\크리에이터_여.act",
+          "grf": "data0.grf",
+          "sha256": "a6a72a2a8ca5b71b8fd0c05fe229179fa246ffa3434a7df244bef3263312fc2b"
+        },
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\여\\크리에이터_여.spr",
+          "grf": "data0.grf",
+          "sha256": "6315171b2de289460c9148100aebee98dfdc4e3804a681b77cb29a92b295fc9b"
+        }
+      ]
+    },
+    {
+      "path": "creator-female-attack3.png",
+      "bytes": 73944,
+      "sha256": "25943c0ec8c98988600fe3b54e3f5f920fbba1ea43b7e28df394a21e0cd1463c",
+      "job": "creator",
+      "sex": "female",
+      "action": "attack3",
       "sprite": "크리에이터",
       "sources": [
         {
@@ -1603,6 +2002,27 @@
       ]
     },
     {
+      "path": "creator-male-attack3.png",
+      "bytes": 71987,
+      "sha256": "f19b3ccbd985aadc0fcd72b1dff9c67d08d1489b28ab0b363dbde002ceafe96c",
+      "job": "creator",
+      "sex": "male",
+      "action": "attack3",
+      "sprite": "크리에이터",
+      "sources": [
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\남\\크리에이터_남.act",
+          "grf": "data0.grf",
+          "sha256": "bf78ee9cd1b1d75b3e9753541b3b77b69aa796514969d25623de55024fe0c191"
+        },
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\남\\크리에이터_남.spr",
+          "grf": "data0.grf",
+          "sha256": "9546e2a19b756578173720db274846dffae53ab15a320b485d0c4918b918492a"
+        }
+      ]
+    },
+    {
       "path": "creator-male-bowAttack.png",
       "bytes": 82041,
       "sha256": "7489eb81150fa60e2b4673bdcb9c30481e3d21266a0659eab2f77ffda4f86389",
@@ -1693,6 +2113,27 @@
       "job": "crusader",
       "sex": "female",
       "action": "attack",
+      "sprite": "크루세이더",
+      "sources": [
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\여\\크루세이더_여.act",
+          "grf": "data0.grf",
+          "sha256": "9f79e9621b1e8f9a0c19309a2dbd289619d932d3d6031ccf471ddfd721833f58"
+        },
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\여\\크루세이더_여.spr",
+          "grf": "data0.grf",
+          "sha256": "d0ebe90f5be39f6a86d9ac4862046e83094df856a0e4195057b2cb72c6466ba7"
+        }
+      ]
+    },
+    {
+      "path": "crusader-female-attack3.png",
+      "bytes": 77799,
+      "sha256": "c4050f3d6b953fdd644ec9524db4f4e7f0482dbe60bea78c4434e36146b86006",
+      "job": "crusader",
+      "sex": "female",
+      "action": "attack3",
       "sprite": "크루세이더",
       "sources": [
         {
@@ -1813,6 +2254,27 @@
       ]
     },
     {
+      "path": "crusader-male-attack3.png",
+      "bytes": 84613,
+      "sha256": "233e4396416a4e297c44ba5f652dadb924a0187dd00091896e6f4bee4bad48e2",
+      "job": "crusader",
+      "sex": "male",
+      "action": "attack3",
+      "sprite": "크루세이더",
+      "sources": [
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\남\\크루세이더_남.act",
+          "grf": "data0.grf",
+          "sha256": "02e7ff0a47ec8530f1a9eb2c0a72ec3d42ab60979920201fff4b12dbacc58283"
+        },
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\남\\크루세이더_남.spr",
+          "grf": "data0.grf",
+          "sha256": "7965a6b988cc2fc5e016a467d4e0e7d3df8304bf353f9c1e66957ceb4c615520"
+        }
+      ]
+    },
+    {
       "path": "crusader-male-bowAttack.png",
       "bytes": 82524,
       "sha256": "904b9c7ee02b8194701c859559773452f6577201a6d5afd9a8057113b609fa5e",
@@ -1903,6 +2365,27 @@
       "job": "dancer",
       "sex": "female",
       "action": "attack",
+      "sprite": "무희",
+      "sources": [
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\여\\무희_여.act",
+          "grf": "data0.grf",
+          "sha256": "bd1c7214dac5cd32c2ae51fec82ec2bd038681496348320bf5be5f9de42b967c"
+        },
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\여\\무희_여.spr",
+          "grf": "data0.grf",
+          "sha256": "f5ae2e806c0de4ac3d4103062ed40732aede79e07f8292c4b87b82da7e68e706"
+        }
+      ]
+    },
+    {
+      "path": "dancer-female-attack3.png",
+      "bytes": 55376,
+      "sha256": "9b2ba095807423a3d56dc14d4a64717535a2f6c247c657b36960d5961070c714",
+      "job": "dancer",
+      "sex": "female",
+      "action": "attack3",
       "sprite": "무희",
       "sources": [
         {
@@ -2023,6 +2506,27 @@
       ]
     },
     {
+      "path": "genetic-female-attack3.png",
+      "bytes": 86122,
+      "sha256": "fe1f26b9853dd608e7dc2708b7bfe199c7b06a88052aceb4657d2ecc4ebb74fd",
+      "job": "genetic",
+      "sex": "female",
+      "action": "attack3",
+      "sprite": "제네릭",
+      "sources": [
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\여\\제네릭_여.act",
+          "grf": "data0.grf",
+          "sha256": "437babddd7b62f74d5a4bcc74bdaa32535c847330f731a2d85be5f3b74484005"
+        },
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\여\\제네릭_여.spr",
+          "grf": "data0.grf",
+          "sha256": "d26eb9e3c2319a67adef949067eb021cad1263405e57568b6f1dc140900c75a7"
+        }
+      ]
+    },
+    {
       "path": "genetic-female-bowAttack.png",
       "bytes": 86812,
       "sha256": "a70534066e1cd4ab04e893b83fc55b27020b0e11d7562670456a01bdfb9e1ade",
@@ -2113,6 +2617,27 @@
       "job": "genetic",
       "sex": "male",
       "action": "attack",
+      "sprite": "제네릭",
+      "sources": [
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\남\\제네릭_남.act",
+          "grf": "data0.grf",
+          "sha256": "b4b9f48390b85dee900144825a6ee4656696c965502eb17241edfec3774f69fa"
+        },
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\남\\제네릭_남.spr",
+          "grf": "data0.grf",
+          "sha256": "a54fc20bbc26251e857e64a7a776ea01fdd0819bddb66ddbb77f739a479d5f7e"
+        }
+      ]
+    },
+    {
+      "path": "genetic-male-attack3.png",
+      "bytes": 100183,
+      "sha256": "4bfb8f5a7ccd79a932df84b2e0ce1d61a0a22f2e9e6a7fb2377841951bc8027b",
+      "job": "genetic",
+      "sex": "male",
+      "action": "attack3",
       "sprite": "제네릭",
       "sources": [
         {
@@ -2233,6 +2758,27 @@
       ]
     },
     {
+      "path": "guillotinecross-female-attack3.png",
+      "bytes": 66185,
+      "sha256": "c6ff06d8c5c2bc22cee567af069c4c084a186c855b4d2920093c588de4cb47f1",
+      "job": "guillotinecross",
+      "sex": "female",
+      "action": "attack3",
+      "sprite": "길로틴크로스",
+      "sources": [
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\여\\길로틴크로스_여.act",
+          "grf": "data0.grf",
+          "sha256": "5f46519d57f7e58b34e378a6e71ed10cb0606c0c5c15613a21dc65c331bf974e"
+        },
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\여\\길로틴크로스_여.spr",
+          "grf": "data0.grf",
+          "sha256": "94e2894a686cf79d14e4dfe9f41a5648bd824922169465db241c15ca3114d3f0"
+        }
+      ]
+    },
+    {
       "path": "guillotinecross-female-bowAttack.png",
       "bytes": 64360,
       "sha256": "11e861dc07b50c1b9c0168d1676a6875963f8f0ec6478f7ac19d15ebe0b1eac2",
@@ -2338,6 +2884,27 @@
       ]
     },
     {
+      "path": "guillotinecross-male-attack3.png",
+      "bytes": 63718,
+      "sha256": "3fb6a28b96e4ff9a4d312af7fe3da6ee4c9ff95b85f0e6b2e9ab3a818a595b8d",
+      "job": "guillotinecross",
+      "sex": "male",
+      "action": "attack3",
+      "sprite": "길로틴크로스",
+      "sources": [
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\남\\길로틴크로스_남.act",
+          "grf": "data0.grf",
+          "sha256": "3cfdf0de5cd99afe91722676c699a194244d889f63735454d7b26d3738e41b49"
+        },
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\남\\길로틴크로스_남.spr",
+          "grf": "data0.grf",
+          "sha256": "5a99a634fbe3205f2397dab0e7532615f890c31f327774a013c8eb6d0258f476"
+        }
+      ]
+    },
+    {
       "path": "guillotinecross-male-bowAttack.png",
       "bytes": 60823,
       "sha256": "d4dc9c5191cb617577fabfb9cf708ab57791265d04bd6429e70145783899dd68",
@@ -2422,12 +2989,75 @@
       ]
     },
     {
+      "path": "gunslinger-female-attack3.png",
+      "bytes": 45818,
+      "sha256": "0a94420fba7bd329eb6599e71b7eba4fc5eae274a9dd8920ecfeb86b56443fb6",
+      "job": "gunslinger",
+      "sex": "female",
+      "action": "attack3",
+      "sprite": "건너",
+      "sources": [
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\여\\건너_여.act",
+          "grf": "data0.grf",
+          "sha256": "e6a54026b5103c56999be8d704bff76a1dd13b2e9c761c3265cfbe27744facf2"
+        },
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\여\\건너_여.spr",
+          "grf": "data0.grf",
+          "sha256": "bb711027b74a41e934dfb1bde300d46933d38b3b626651ecf1d4229c8cf85aa4"
+        }
+      ]
+    },
+    {
+      "path": "gunslinger-male-attack3.png",
+      "bytes": 61744,
+      "sha256": "9c9eea71968d5dc763594cb7597bdb559a55f9373d5859b21e815c6875ee9a42",
+      "job": "gunslinger",
+      "sex": "male",
+      "action": "attack3",
+      "sprite": "건너",
+      "sources": [
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\남\\건너_남.act",
+          "grf": "data0.grf",
+          "sha256": "5f2fe18943b9ab14daa08d11317226e6c0a369ff9caffeb8b642304941f817ad"
+        },
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\남\\건너_남.spr",
+          "grf": "data0.grf",
+          "sha256": "a5976982f00056c0afb2dbe5b767c4fb056d40a52ce873bd5429ff83366c9a9f"
+        }
+      ]
+    },
+    {
       "path": "gypsy-female-attack.png",
       "bytes": 57421,
       "sha256": "d2e27d9af1fc07f5eef31794d128ac2b245fe5b0e35c001a3a9de06b38ee1422",
       "job": "gypsy",
       "sex": "female",
       "action": "attack",
+      "sprite": "집시",
+      "sources": [
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\여\\집시_여.act",
+          "grf": "data0.grf",
+          "sha256": "4c06fac172314472ddcdde5f072324c8cb90d9f2ef02dd1019af1048aabbc542"
+        },
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\여\\집시_여.spr",
+          "grf": "data0.grf",
+          "sha256": "5203a551e7c2c7490609b2aaf8aea7ef004ffb5fbc968a4a3c16951462fcaa82"
+        }
+      ]
+    },
+    {
+      "path": "gypsy-female-attack3.png",
+      "bytes": 65952,
+      "sha256": "52f4d61ebc3084ac41af7f93b2b2717545ed74f8f8bbec4bc701ef728cbc2240",
+      "job": "gypsy",
+      "sex": "female",
+      "action": "attack3",
       "sprite": "집시",
       "sources": [
         {
@@ -2548,6 +3178,27 @@
       ]
     },
     {
+      "path": "highpriest-female-attack3.png",
+      "bytes": 61315,
+      "sha256": "85c1f3daaec55b8f50f526ca29458a90c9bcdc7a08f9f268d352401dcb555220",
+      "job": "highpriest",
+      "sex": "female",
+      "action": "attack3",
+      "sprite": "하이프리",
+      "sources": [
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\여\\하이프리_여.act",
+          "grf": "data0.grf",
+          "sha256": "d7ea5985542f4ca0bc5c8a65a6a6ea2a070a74e577c44a5600d04d977d0b5377"
+        },
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\여\\하이프리_여.spr",
+          "grf": "data0.grf",
+          "sha256": "f9ae38ddd7d190a928833319ad5340427e212d3b57c744daf634b131ba028aef"
+        }
+      ]
+    },
+    {
       "path": "highpriest-female-bowAttack.png",
       "bytes": 63405,
       "sha256": "629b8e5de0a66ec5e86a57f7bbb638e20fa9d199a95ff0a82f63fb3c077efdab",
@@ -2638,6 +3289,27 @@
       "job": "highpriest",
       "sex": "male",
       "action": "attack",
+      "sprite": "하이프리",
+      "sources": [
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\남\\하이프리_남.act",
+          "grf": "data0.grf",
+          "sha256": "984690b5874afb2b26e8bc490fbc0388e6fbac4890821bbef79d7241302b7bf4"
+        },
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\남\\하이프리_남.spr",
+          "grf": "data0.grf",
+          "sha256": "65f57d26349a1fed12fb3f84a399711921908be83ff227f9348dcba7a9534216"
+        }
+      ]
+    },
+    {
+      "path": "highpriest-male-attack3.png",
+      "bytes": 70246,
+      "sha256": "497573635a0a587cf8c4962a8c2614f3dea543e5768ea5ad39a63c5a089d955c",
+      "job": "highpriest",
+      "sex": "male",
+      "action": "attack3",
       "sprite": "하이프리",
       "sources": [
         {
@@ -2758,6 +3430,27 @@
       ]
     },
     {
+      "path": "highwizard-female-attack3.png",
+      "bytes": 61725,
+      "sha256": "b458aa9dae8a43f6f1601cc09a86b9c81981126b8d63dc717c2c101d0e318227",
+      "job": "highwizard",
+      "sex": "female",
+      "action": "attack3",
+      "sprite": "하이위저드",
+      "sources": [
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\여\\하이위저드_여.act",
+          "grf": "data0.grf",
+          "sha256": "89960a6e3a12953e0bafb6988bcc1a58a0e30abafc76a80f4ea1babe5ca3be5b"
+        },
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\여\\하이위저드_여.spr",
+          "grf": "data0.grf",
+          "sha256": "1cd63b33ace6117fd7f576b7d3827aa19f5d59b6ba97caa8870687b46b1537a4"
+        }
+      ]
+    },
+    {
       "path": "highwizard-female-bowAttack.png",
       "bytes": 57492,
       "sha256": "dd17a0bb41a270120cb951fe60b87755314d45bdc1d2c533662136bf8825f52f",
@@ -2848,6 +3541,27 @@
       "job": "highwizard",
       "sex": "male",
       "action": "attack",
+      "sprite": "하이위저드",
+      "sources": [
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\남\\하이위저드_남.act",
+          "grf": "data0.grf",
+          "sha256": "ec8bcf24de374c3f77553c73f2845337a8533e08664ad00e8c7f3eb1552e1818"
+        },
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\남\\하이위저드_남.spr",
+          "grf": "data0.grf",
+          "sha256": "76300793f87eeaaa77a8a1fd0d75053f0fa983e218e554c1e94edf4b695223c9"
+        }
+      ]
+    },
+    {
+      "path": "highwizard-male-attack3.png",
+      "bytes": 62329,
+      "sha256": "e9a97fb7d0bdbc5326e78c46ffb1b78fdcc7ba8333a023bcfe2ade0486b923e5",
+      "job": "highwizard",
+      "sex": "male",
+      "action": "attack3",
       "sprite": "하이위저드",
       "sources": [
         {
@@ -2968,6 +3682,27 @@
       ]
     },
     {
+      "path": "hunter-female-attack3.png",
+      "bytes": 57934,
+      "sha256": "8db3b71df7762342d18ba4aec62863a308f507014926bb4c1b5a557be81e1c4d",
+      "job": "hunter",
+      "sex": "female",
+      "action": "attack3",
+      "sprite": "헌터",
+      "sources": [
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\여\\헌터_여.act",
+          "grf": "data0.grf",
+          "sha256": "336803a7580ea6433517c721f99e937381ed87d2593711cd1a0407e8a0f25647"
+        },
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\여\\헌터_여.spr",
+          "grf": "data0.grf",
+          "sha256": "b24dfeb3c20e5e3c41f7aab5ab6a3238d1eeab9a29e14398535bbdaabf2e11c3"
+        }
+      ]
+    },
+    {
       "path": "hunter-female-bowAttack.png",
       "bytes": 52554,
       "sha256": "1f69f2fcdc0566e374fd0e056aa2902085353fe153ad8a1e4fd1674bf88ff818",
@@ -3073,6 +3808,27 @@
       ]
     },
     {
+      "path": "hunter-male-attack3.png",
+      "bytes": 56359,
+      "sha256": "386a36004f376a56ea5df67b9ae19bd132d544fe44778ec0cc555bddab50d8ed",
+      "job": "hunter",
+      "sex": "male",
+      "action": "attack3",
+      "sprite": "헌터",
+      "sources": [
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\남\\헌터_남.act",
+          "grf": "data0.grf",
+          "sha256": "2699b7402ab8003516f6275583fa5d0b82ea30a7078048ad5f47e9490616b787"
+        },
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\남\\헌터_남.spr",
+          "grf": "data0.grf",
+          "sha256": "785b2c108027a64e13bacb82e738ac7ab12dc6f1abe4750c179a06b124e85f97"
+        }
+      ]
+    },
+    {
       "path": "hunter-male-bowAttack.png",
       "bytes": 54463,
       "sha256": "f08c342c1f38f871aeeebe43e6e3bc9932b86ab07ef1c8791d6200373dba9fec",
@@ -3157,12 +3913,75 @@
       ]
     },
     {
+      "path": "knight-female-attack3.png",
+      "bytes": 58454,
+      "sha256": "fd2eb461b0b29e77ff4cb6349103623087e816fe6ff4817e0e244e04618cdcab",
+      "job": "knight",
+      "sex": "female",
+      "action": "attack3",
+      "sprite": "기사",
+      "sources": [
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\여\\기사_여.act",
+          "grf": "data0.grf",
+          "sha256": "974ebead24834adc49c6587add816afb35fc4de389afd1ddd42fa840a4475ddd"
+        },
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\여\\기사_여.spr",
+          "grf": "data0.grf",
+          "sha256": "0bd3100f5a9026a0e90b3beea3751c67cb2620bf89f4009f3f023893f24793d3"
+        }
+      ]
+    },
+    {
+      "path": "knight-male-attack3.png",
+      "bytes": 70853,
+      "sha256": "02cdb5df68d61d33d8d4958cd509ec587cdfcf743e5a1a49c615cdba4a1e676c",
+      "job": "knight",
+      "sex": "male",
+      "action": "attack3",
+      "sprite": "기사",
+      "sources": [
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\남\\기사_남.act",
+          "grf": "data0.grf",
+          "sha256": "02e592e339317078a55be3f2328513a74c5cf2ff7b22b81ca2ab4b8fcd08873f"
+        },
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\남\\기사_남.spr",
+          "grf": "data0.grf",
+          "sha256": "d58cb961e41950f612795fd035f395eb2c8d94a4f370fad079df71ce4a179846"
+        }
+      ]
+    },
+    {
       "path": "lordknight-female-attack.png",
       "bytes": 46815,
       "sha256": "2df116b59650703d23ef6ffab598bf622002953840718f3502d0d2616de382d4",
       "job": "lordknight",
       "sex": "female",
       "action": "attack",
+      "sprite": "로드나이트",
+      "sources": [
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\여\\로드나이트_여.act",
+          "grf": "data0.grf",
+          "sha256": "194d7b204121a9f2ab3b1624ab1e5573b1480a8848339403e95f5ae6f05d3775"
+        },
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\여\\로드나이트_여.spr",
+          "grf": "data0.grf",
+          "sha256": "b99067022a1687def36fb4ff859d5efc8de6e1fe5c7a3bb01ed95c07fb0627d7"
+        }
+      ]
+    },
+    {
+      "path": "lordknight-female-attack3.png",
+      "bytes": 66493,
+      "sha256": "9c8e05f8c96bbde8d6ce0cf728028735be0eef579ba8a4d1f5d51bbd7d676715",
+      "job": "lordknight",
+      "sex": "female",
+      "action": "attack3",
       "sprite": "로드나이트",
       "sources": [
         {
@@ -3283,6 +4102,27 @@
       ]
     },
     {
+      "path": "lordknight-male-attack3.png",
+      "bytes": 86161,
+      "sha256": "ec9d537317462e41333de754a2f87571b256723892c06e6ff503cdd514260a61",
+      "job": "lordknight",
+      "sex": "male",
+      "action": "attack3",
+      "sprite": "로드나이트",
+      "sources": [
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\남\\로드나이트_남.act",
+          "grf": "data0.grf",
+          "sha256": "12b006d90fe00f89deadc62c6c1508ed5ffd318d8b574569e59e5a360b0cc385"
+        },
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\남\\로드나이트_남.spr",
+          "grf": "data0.grf",
+          "sha256": "86ed1dddb3d25649dce47bff939c48240369805c65f6bbcd6e9fec6c5f5009b8"
+        }
+      ]
+    },
+    {
       "path": "lordknight-male-bowAttack.png",
       "bytes": 75963,
       "sha256": "7f8feba72add1a099e79b3f5ebb88ab038e0ea064e4ae98d6a4a1b645ebbaaac",
@@ -3367,12 +4207,75 @@
       ]
     },
     {
+      "path": "mage-female-attack3.png",
+      "bytes": 44665,
+      "sha256": "294a0a25e1ba91eb1925f0ff7b9202fb6697c206ffbc5f6a9b69cd577635d6fd",
+      "job": "mage",
+      "sex": "female",
+      "action": "attack3",
+      "sprite": "마법사",
+      "sources": [
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\여\\마법사_여.act",
+          "grf": "data0.grf",
+          "sha256": "dd0974cb249b1a00086522d3b31134ac79c8f4c116fd62564f8145ce44748c05"
+        },
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\여\\마법사_여.spr",
+          "grf": "data0.grf",
+          "sha256": "09cecc28962dd7d3f31bbe5e63031c25749816be0ea92f9373f3dffc3b8b0acc"
+        }
+      ]
+    },
+    {
+      "path": "mage-male-attack3.png",
+      "bytes": 43736,
+      "sha256": "87e7c682431a25b7516e9f11e7339d453cd0e76b274eead12003be8c9a4b3c24",
+      "job": "mage",
+      "sex": "male",
+      "action": "attack3",
+      "sprite": "마법사",
+      "sources": [
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\남\\마법사_남.act",
+          "grf": "data0.grf",
+          "sha256": "364c92913494e8d9444a28292eeb2965f45b1288d2b694d54b02f44610eb5258"
+        },
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\남\\마법사_남.spr",
+          "grf": "data0.grf",
+          "sha256": "b4201b48bec2cc91f4665a98b64d914839f2fbe313489e341b778a76b6f98623"
+        }
+      ]
+    },
+    {
       "path": "mechanic-female-attack.png",
       "bytes": 40118,
       "sha256": "63e9aba8821d777a399daa0ad0adac638172e5846befde4f1cccaf94a278c83c",
       "job": "mechanic",
       "sex": "female",
       "action": "attack",
+      "sprite": "미케닉",
+      "sources": [
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\여\\미케닉_여.act",
+          "grf": "data0.grf",
+          "sha256": "9ca3310b07e5122b9b650acf50cb1355879ced6a76692517bf96dc26608a2dad"
+        },
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\여\\미케닉_여.spr",
+          "grf": "data0.grf",
+          "sha256": "6aee1b55e707c35a0d08e4ac21d977c4225845c0693ada89f212f4af939d6685"
+        }
+      ]
+    },
+    {
+      "path": "mechanic-female-attack3.png",
+      "bytes": 66981,
+      "sha256": "9d1cdbf5d165df1151ae8bb3bce78cf78b8a662cef7bb8d342f03ef296f372e2",
+      "job": "mechanic",
+      "sex": "female",
+      "action": "attack3",
       "sprite": "미케닉",
       "sources": [
         {
@@ -3493,6 +4396,27 @@
       ]
     },
     {
+      "path": "mechanic-male-attack3.png",
+      "bytes": 69206,
+      "sha256": "381801c28f6638a0b90ef09e22045539e62e2e3401c1c5f097cbd1351b9151a0",
+      "job": "mechanic",
+      "sex": "male",
+      "action": "attack3",
+      "sprite": "미케닉",
+      "sources": [
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\남\\미케닉_남.act",
+          "grf": "data0.grf",
+          "sha256": "7a829531794e478603bf3a3e5ab35e4147458e1a89c9e2685b918197e02c6bd4"
+        },
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\남\\미케닉_남.spr",
+          "grf": "data0.grf",
+          "sha256": "b198f71d8baa2f3ebb623bb512dbae768251feb13682e381c5162a1760dc7786"
+        }
+      ]
+    },
+    {
       "path": "mechanic-male-bowAttack.png",
       "bytes": 71979,
       "sha256": "1bdf3a2cad57be3a5663b684e6a15e1b749c18ce23100e2a7f7f79f698f957db",
@@ -3577,12 +4501,75 @@
       ]
     },
     {
+      "path": "merchant-female-attack3.png",
+      "bytes": 58731,
+      "sha256": "455ff867990ed8f14788f71d9a7a4fb322afee7cf23d4e3db7ee709fb5b18344",
+      "job": "merchant",
+      "sex": "female",
+      "action": "attack3",
+      "sprite": "상인",
+      "sources": [
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\여\\상인_여.act",
+          "grf": "data0.grf",
+          "sha256": "0baf5281cc402d079a5cf17ea76eef44432912059aa636e3f17cab2c831c5731"
+        },
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\여\\상인_여.spr",
+          "grf": "data0.grf",
+          "sha256": "37ccfde2f43110d9fbfb7c7c4930041a34e3868a47e23f01f515697d04ef493f"
+        }
+      ]
+    },
+    {
+      "path": "merchant-male-attack3.png",
+      "bytes": 52077,
+      "sha256": "9d00d69f0690cd8359675f259584ae2da075e4f50539afb884a269da43c3a1d8",
+      "job": "merchant",
+      "sex": "male",
+      "action": "attack3",
+      "sprite": "상인",
+      "sources": [
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\남\\상인_남.act",
+          "grf": "data0.grf",
+          "sha256": "91a781594a696a405d7f95420e9a68513efcf08208af97bfaa85400d150cd676"
+        },
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\남\\상인_남.spr",
+          "grf": "data0.grf",
+          "sha256": "84f401d84f3aea5e98a49bccf93c1378aeaaa86c7450ee0b34cd3cb8732e7952"
+        }
+      ]
+    },
+    {
       "path": "minstrel-male-attack.png",
       "bytes": 49330,
       "sha256": "ff04c514cbbf30f251d6f7345326fc96f0737b6a62cb32e78ac3d0dc8b26862f",
       "job": "minstrel",
       "sex": "male",
       "action": "attack",
+      "sprite": "민스트럴",
+      "sources": [
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\남\\민스트럴_남.act",
+          "grf": "data0.grf",
+          "sha256": "3ee733405d155ba11095e1cc4bc8477af04a971b133f97a73e4e9a6a304f52be"
+        },
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\남\\민스트럴_남.spr",
+          "grf": "data0.grf",
+          "sha256": "f76561ca93a7fd4c1c0493da58161d51f168aaec7ec043c0d0906b45f6b8a716"
+        }
+      ]
+    },
+    {
+      "path": "minstrel-male-attack3.png",
+      "bytes": 66895,
+      "sha256": "917738f3f6be6ba9905cafaf4a12c5247541e939007c60772887987f68c6a970",
+      "job": "minstrel",
+      "sex": "male",
+      "action": "attack3",
       "sprite": "민스트럴",
       "sources": [
         {
@@ -3703,6 +4690,27 @@
       ]
     },
     {
+      "path": "monk-female-attack3.png",
+      "bytes": 52828,
+      "sha256": "87fb45c8735194a9b62b97f3730124c69db33a9ecf07ebee08eeb4c3848380c9",
+      "job": "monk",
+      "sex": "female",
+      "action": "attack3",
+      "sprite": "몽크",
+      "sources": [
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\여\\몽크_여.act",
+          "grf": "data0.grf",
+          "sha256": "6aa4179899c7f48765e22d925df8d230958ea995c9079e0e636a7fe449d1f3f7"
+        },
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\여\\몽크_여.spr",
+          "grf": "data0.grf",
+          "sha256": "64ec71691d1a800259b49850ef6f0e4841d77c7e1ad59b29a76f81cfa57b5a92"
+        }
+      ]
+    },
+    {
       "path": "monk-female-bowAttack.png",
       "bytes": 56719,
       "sha256": "f93361731d20071a0385aee4bf5c59d0612202bf6525d437dc2b9806c6c21bbf",
@@ -3808,6 +4816,27 @@
       ]
     },
     {
+      "path": "monk-male-attack3.png",
+      "bytes": 67589,
+      "sha256": "3689f712b5d664ae8a1b55219dfed2108f9f33f66934d3e43650d23664a98aaa",
+      "job": "monk",
+      "sex": "male",
+      "action": "attack3",
+      "sprite": "몽크",
+      "sources": [
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\남\\몽크_남.act",
+          "grf": "data0.grf",
+          "sha256": "b152b56ecdc439892eeeec815e788935fd217d683e5aea0da18abe6dfbe5457f"
+        },
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\남\\몽크_남.spr",
+          "grf": "data0.grf",
+          "sha256": "73afb2c022110cb87ae110bf70c66d4b039848c6c72f3e5d0f541d923d4dad88"
+        }
+      ]
+    },
+    {
       "path": "monk-male-bowAttack.png",
       "bytes": 77564,
       "sha256": "e46eed0f40933c3caf764553c547abceb68e313b36b129e9dd0b717d4d650858",
@@ -3892,12 +4921,117 @@
       ]
     },
     {
+      "path": "ninja-female-attack3.png",
+      "bytes": 67888,
+      "sha256": "4232bb1ce9d0ef6fcadaa13f5e498c5cce7292dced9eeeaa9ef191130e29fd3e",
+      "job": "ninja",
+      "sex": "female",
+      "action": "attack3",
+      "sprite": "닌자",
+      "sources": [
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\여\\닌자_여.act",
+          "grf": "data0.grf",
+          "sha256": "065cd3be8b8a864ee30a543e6d7316d71bc441259f36e241ce9d101374c9f648"
+        },
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\여\\닌자_여.spr",
+          "grf": "data0.grf",
+          "sha256": "e83aae374ce5ee0b265229b66e39167af6163293ababa9d57800c19237b44183"
+        }
+      ]
+    },
+    {
+      "path": "ninja-male-attack3.png",
+      "bytes": 68605,
+      "sha256": "73888e331a9ebae5d25ea82a66a1662f193592d65c92d69cf0cf88238227059c",
+      "job": "ninja",
+      "sex": "male",
+      "action": "attack3",
+      "sprite": "닌자",
+      "sources": [
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\남\\닌자_남.act",
+          "grf": "data0.grf",
+          "sha256": "e0474948458439cad4c35a2997a132d97629e9f33f11e4de6b289f4a87cf08ec"
+        },
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\남\\닌자_남.spr",
+          "grf": "data0.grf",
+          "sha256": "c3e0df1efffb1c104a8e659a4aa6c4063b702a23d9e0eb5dcf03caf4c28f1bfc"
+        }
+      ]
+    },
+    {
+      "path": "novice-female-attack3.png",
+      "bytes": 51141,
+      "sha256": "5c4aeb57d3cadf031c7f29efc1781409bb929054cfafcb53096c367a0bec0c70",
+      "job": "novice",
+      "sex": "female",
+      "action": "attack3",
+      "sprite": "초보자",
+      "sources": [
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\여\\초보자_여.act",
+          "grf": "data0.grf",
+          "sha256": "881888a0b99be9bce198f0d59e077aa043aa5d095affb66fe353c5c37277863e"
+        },
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\여\\초보자_여.spr",
+          "grf": "data0.grf",
+          "sha256": "73f05e3df9ad99bfaaab2f1b8e6213aadbe00de4e3e51bf556a03d5ea72d8af6"
+        }
+      ]
+    },
+    {
+      "path": "novice-male-attack3.png",
+      "bytes": 52905,
+      "sha256": "50521847cd54d6625195a1410760b41b738cc85dd2692f92481fe0f7d7097174",
+      "job": "novice",
+      "sex": "male",
+      "action": "attack3",
+      "sprite": "초보자",
+      "sources": [
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\남\\초보자_남.act",
+          "grf": "data0.grf",
+          "sha256": "dec000e9c806c3b5ffef591e5dbca3743ebeb0854bb00394f85dfe6dce3f31d0"
+        },
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\남\\초보자_남.spr",
+          "grf": "data0.grf",
+          "sha256": "2cdd23402e495e4fa3a2f2772066957a39b06a7dc9385c97c92ef62abeb2f43d"
+        }
+      ]
+    },
+    {
       "path": "paladin-female-attack.png",
       "bytes": 51858,
       "sha256": "292b0041b33cf0d60032a187abe517cbd183dca2c3f40d3259bcaf2c917b4677",
       "job": "paladin",
       "sex": "female",
       "action": "attack",
+      "sprite": "팔라딘",
+      "sources": [
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\여\\팔라딘_여.act",
+          "grf": "data0.grf",
+          "sha256": "53e2235923847e6a2b1c58e6b925ccc9cb19baa2a17a9061097fb1f42983de29"
+        },
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\여\\팔라딘_여.spr",
+          "grf": "data0.grf",
+          "sha256": "3e6fc407a9032c6f01fd6121501f39e19a102fcb5e934c13b7064f7c18408626"
+        }
+      ]
+    },
+    {
+      "path": "paladin-female-attack3.png",
+      "bytes": 80109,
+      "sha256": "655ec6f5df966b6d1b446150f79afae163ce3d6faa07a35e2c41f81459caa297",
+      "job": "paladin",
+      "sex": "female",
+      "action": "attack3",
       "sprite": "팔라딘",
       "sources": [
         {
@@ -4018,6 +5152,27 @@
       ]
     },
     {
+      "path": "paladin-male-attack3.png",
+      "bytes": 90422,
+      "sha256": "7855043a5061f19386808260adbbe2716bf365088c5c3e63ea21ac426494c1ab",
+      "job": "paladin",
+      "sex": "male",
+      "action": "attack3",
+      "sprite": "팔라딘",
+      "sources": [
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\남\\팔라딘_남.act",
+          "grf": "data0.grf",
+          "sha256": "f15eb7cccc19af204e829da5e2fa852f5bd53a2e15c98a65157acdbd111081ba"
+        },
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\남\\팔라딘_남.spr",
+          "grf": "data0.grf",
+          "sha256": "ff702b30a17298b09a0a752a2544361a02367c621e76265be088f519225365d3"
+        }
+      ]
+    },
+    {
       "path": "paladin-male-bowAttack.png",
       "bytes": 93990,
       "sha256": "b5b75a0d9e34876d72fc35a8d13d13fb36dd607c6726e32954b5ab8b9a496ec7",
@@ -4108,6 +5263,27 @@
       "job": "priest",
       "sex": "female",
       "action": "attack",
+      "sprite": "프리스트",
+      "sources": [
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\여\\프리스트_여.act",
+          "grf": "data0.grf",
+          "sha256": "79bd4adb050567e289b9d85726843efbdc967bb9deca64a8ff77a2822589a7be"
+        },
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\여\\프리스트_여.spr",
+          "grf": "data0.grf",
+          "sha256": "b214429c9c813bcb7681e5e2b855d38c7b8e0a3ebf7dcff9da0321deb9256c95"
+        }
+      ]
+    },
+    {
+      "path": "priest-female-attack3.png",
+      "bytes": 53615,
+      "sha256": "906a255a5f180bbb997b9b4d2fbabd5130b965494581dcb4593a930887705530",
+      "job": "priest",
+      "sex": "female",
+      "action": "attack3",
       "sprite": "프리스트",
       "sources": [
         {
@@ -4228,6 +5404,27 @@
       ]
     },
     {
+      "path": "priest-male-attack3.png",
+      "bytes": 60422,
+      "sha256": "9003206ef038e780f6eb70596bb67ed0840c057947b55f7f1297f0e7999e9fc8",
+      "job": "priest",
+      "sex": "male",
+      "action": "attack3",
+      "sprite": "프리스트",
+      "sources": [
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\남\\프리스트_남.act",
+          "grf": "data0.grf",
+          "sha256": "ee3cabf745a136619214f8bdb8f2b305fb4a6108cf4ec15bf3265aa002a4f6c1"
+        },
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\남\\프리스트_남.spr",
+          "grf": "data0.grf",
+          "sha256": "8ca3310b8c73b48a8865dc358877233ac16cf6db60989fe95e20bf205ae56348"
+        }
+      ]
+    },
+    {
       "path": "priest-male-bowAttack.png",
       "bytes": 57441,
       "sha256": "ddb5d10f05fce45ee8d879de98066d7a9d414003671989596fa31a8d02d53be8",
@@ -4318,6 +5515,27 @@
       "job": "professor",
       "sex": "female",
       "action": "attack",
+      "sprite": "프로페서",
+      "sources": [
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\여\\프로페서_여.act",
+          "grf": "data0.grf",
+          "sha256": "2b984e1decdfd6364908165cf34ef94041e00cec567482707fbbbfb23a9e7b96"
+        },
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\여\\프로페서_여.spr",
+          "grf": "data0.grf",
+          "sha256": "068bf56cba80b167174d1278f3407079d35d24c3e484ab1c1db8bcde4bbc7d31"
+        }
+      ]
+    },
+    {
+      "path": "professor-female-attack3.png",
+      "bytes": 71109,
+      "sha256": "addabb6b495b526b67bfad8af091e473b4acf1b0d49c2b28bbae7ea5073d6d93",
+      "job": "professor",
+      "sex": "female",
+      "action": "attack3",
       "sprite": "프로페서",
       "sources": [
         {
@@ -4438,6 +5656,27 @@
       ]
     },
     {
+      "path": "professor-male-attack3.png",
+      "bytes": 73646,
+      "sha256": "52848399b312828bc549141d6103a21b812543010233d6da207dde6761542a2d",
+      "job": "professor",
+      "sex": "male",
+      "action": "attack3",
+      "sprite": "프로페서",
+      "sources": [
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\남\\프로페서_남.act",
+          "grf": "data0.grf",
+          "sha256": "a7ecff8e9ff2f33a35e0fd9534348611f215043b2e44ae2cd018a583453d7ed5"
+        },
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\남\\프로페서_남.spr",
+          "grf": "data0.grf",
+          "sha256": "9d7b79e2d4a36b3c672880af20fd32943ab33f439c641e9b80f8d5192eafaf07"
+        }
+      ]
+    },
+    {
       "path": "professor-male-bowAttack.png",
       "bytes": 86996,
       "sha256": "ee26d2754ac58a48e04cf18d8af3460ee022d909270a3036d5ec8adc29a53245",
@@ -4528,6 +5767,27 @@
       "job": "ranger",
       "sex": "female",
       "action": "attack",
+      "sprite": "레인져",
+      "sources": [
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\여\\레인져_여.act",
+          "grf": "data0.grf",
+          "sha256": "d95f8c973b56616364b68502c11bcfd366f94418a3c4c3dd62f298cc9a18099e"
+        },
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\여\\레인져_여.spr",
+          "grf": "data0.grf",
+          "sha256": "f2dac7abc2891839d4ab771a72d34f33606099c28ba95d905c351dc1e5610e00"
+        }
+      ]
+    },
+    {
+      "path": "ranger-female-attack3.png",
+      "bytes": 61368,
+      "sha256": "59151a618ef965700693e5783fbc0a142c2d872fc2ff18ba00437b6c46cafb54",
+      "job": "ranger",
+      "sex": "female",
+      "action": "attack3",
       "sprite": "레인져",
       "sources": [
         {
@@ -4648,6 +5908,27 @@
       ]
     },
     {
+      "path": "ranger-male-attack3.png",
+      "bytes": 69528,
+      "sha256": "6a720a228bb88ebd968d4194ecbc8c61f20be4cdf0888cba8b4278fc83cb8318",
+      "job": "ranger",
+      "sex": "male",
+      "action": "attack3",
+      "sprite": "레인져",
+      "sources": [
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\남\\레인져_남.act",
+          "grf": "data0.grf",
+          "sha256": "f0d0c1627e58e3639a671acfff0df8278bb8498d99ee47784ceaa0902ac4ee88"
+        },
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\남\\레인져_남.spr",
+          "grf": "data0.grf",
+          "sha256": "651f2c9dca887ac491bc1f83774c6e808110749467a47f065821e360e10e2460"
+        }
+      ]
+    },
+    {
       "path": "ranger-male-bowAttack.png",
       "bytes": 70181,
       "sha256": "65cffcec0bf3fa5e14eccd1ff208ff57e9b747d4007b30ba1f46d2a140c64833",
@@ -4738,6 +6019,27 @@
       "job": "rogue",
       "sex": "female",
       "action": "attack",
+      "sprite": "로그",
+      "sources": [
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\여\\로그_여.act",
+          "grf": "data0.grf",
+          "sha256": "abd4346a468dd8e6c6a20256e88deacbea12eecb59e3c0d2d84776527250d9f2"
+        },
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\여\\로그_여.spr",
+          "grf": "data0.grf",
+          "sha256": "0b2a79e575a484e818fd4c70be162a25a4a29f465d0e4d04ba99fcab41cb7fde"
+        }
+      ]
+    },
+    {
+      "path": "rogue-female-attack3.png",
+      "bytes": 57408,
+      "sha256": "969c55f60f6d6876a03c296a9dbe707d7392091658810030c2f720aa2bc17297",
+      "job": "rogue",
+      "sex": "female",
+      "action": "attack3",
       "sprite": "로그",
       "sources": [
         {
@@ -4858,6 +6160,27 @@
       ]
     },
     {
+      "path": "rogue-male-attack3.png",
+      "bytes": 57132,
+      "sha256": "9be6724acdf5dc776303451d5a7f2f5a9ce686150950d0d9614b0fb34e9f5696",
+      "job": "rogue",
+      "sex": "male",
+      "action": "attack3",
+      "sprite": "로그",
+      "sources": [
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\남\\로그_남.act",
+          "grf": "data0.grf",
+          "sha256": "9d2c4597a6aa2c09d876ae408a06331a938b17305c6966487e3471176ff065ec"
+        },
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\남\\로그_남.spr",
+          "grf": "data0.grf",
+          "sha256": "e624d4ea81d9fdf455657954e880da46ef4fd026625dc58768cc1197cc77e725"
+        }
+      ]
+    },
+    {
       "path": "rogue-male-bowAttack.png",
       "bytes": 63210,
       "sha256": "81291e1c7d893466564bcd2cc0cf8db7517f680582e2f270c0fcaccc60cc39bf",
@@ -4948,6 +6271,27 @@
       "job": "royalguard",
       "sex": "female",
       "action": "attack",
+      "sprite": "가드",
+      "sources": [
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\여\\가드_여.act",
+          "grf": "data0.grf",
+          "sha256": "05d25a2df100b45745eba2d1405e7bc9313ab809f95db9d46a6265bfbaa317c1"
+        },
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\여\\가드_여.spr",
+          "grf": "data0.grf",
+          "sha256": "41272f2a39b72ed0bd09cdb7b14dc108cbc4799de85af812c348c502b5816b5e"
+        }
+      ]
+    },
+    {
+      "path": "royalguard-female-attack3.png",
+      "bytes": 71891,
+      "sha256": "4b09f2b009b308c696162a42ceb4733d05ff3f650dfc831354e0e1c03b00ce1f",
+      "job": "royalguard",
+      "sex": "female",
+      "action": "attack3",
       "sprite": "가드",
       "sources": [
         {
@@ -5068,6 +6412,27 @@
       ]
     },
     {
+      "path": "royalguard-male-attack3.png",
+      "bytes": 91387,
+      "sha256": "2c71e596d41dacb8322fb968d7ff98e2f4bd0745c1cc94ec14c1a268bd21c6b9",
+      "job": "royalguard",
+      "sex": "male",
+      "action": "attack3",
+      "sprite": "가드",
+      "sources": [
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\남\\가드_남.act",
+          "grf": "data0.grf",
+          "sha256": "f8c1642025998ecf8d1ceffae5181eb97362e6e5e02b7ba2fa14509f6b6b5c3b"
+        },
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\남\\가드_남.spr",
+          "grf": "data0.grf",
+          "sha256": "7e46767d1cf67b72568999dbb59625d349efa08115102ecb77f388686d6e4864"
+        }
+      ]
+    },
+    {
       "path": "royalguard-male-bowAttack.png",
       "bytes": 90555,
       "sha256": "5a7b454227f52beeb7df2d8ea92253c59230022016cedb287f8e765b368ec86f",
@@ -5158,6 +6523,27 @@
       "job": "runeknight",
       "sex": "female",
       "action": "attack",
+      "sprite": "룬나이트",
+      "sources": [
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\여\\룬나이트_여.act",
+          "grf": "data0.grf",
+          "sha256": "0334aebd1c3901c3c0553c929cb4156f285c48bf382665768f5c1e6b9bd62edd"
+        },
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\여\\룬나이트_여.spr",
+          "grf": "data0.grf",
+          "sha256": "349232554f25a06c8994c292e7c3acb295db45fed944236ef77135ab044ddd26"
+        }
+      ]
+    },
+    {
+      "path": "runeknight-female-attack3.png",
+      "bytes": 75923,
+      "sha256": "bb071c5b6e509e7ac1e1a067a0b41866db0b39b771a13cd9ef70dffffc050057",
+      "job": "runeknight",
+      "sex": "female",
+      "action": "attack3",
       "sprite": "룬나이트",
       "sources": [
         {
@@ -5278,6 +6664,27 @@
       ]
     },
     {
+      "path": "runeknight-male-attack3.png",
+      "bytes": 89494,
+      "sha256": "887ebe32fca854c45ba8cbddea0c2f3b8252c1ebc899ff2e50a8168f6ea45884",
+      "job": "runeknight",
+      "sex": "male",
+      "action": "attack3",
+      "sprite": "룬나이트",
+      "sources": [
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\남\\룬나이트_남.act",
+          "grf": "data0.grf",
+          "sha256": "e30f5a33dfc01cd31a3f68a6ab15ca4d38cdf55a38b9367e10071e6fc5f5a05f"
+        },
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\남\\룬나이트_남.spr",
+          "grf": "data0.grf",
+          "sha256": "dcfe4c10bb2066ca6aa735d463d5a3a8ee474fa7963b03ae7defe0725f09aab4"
+        }
+      ]
+    },
+    {
       "path": "runeknight-male-bowAttack.png",
       "bytes": 91027,
       "sha256": "331dd6ec975b7b3a435b583143e7ef59dd43991a8a72048edf32d84512419a51",
@@ -5368,6 +6775,27 @@
       "job": "sage",
       "sex": "female",
       "action": "attack",
+      "sprite": "세이지",
+      "sources": [
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\여\\세이지_여.act",
+          "grf": "data0.grf",
+          "sha256": "af28c009da4d9872004c73e9cf003c210da1b037cfe4aa46fde2591cb8d9e156"
+        },
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\여\\세이지_여.spr",
+          "grf": "data0.grf",
+          "sha256": "00a916e9f23a938b6d16621d43b5a6ad10016a5f254626a442ae822364f1d80d"
+        }
+      ]
+    },
+    {
+      "path": "sage-female-attack3.png",
+      "bytes": 63541,
+      "sha256": "642e86f4d1d8764022de24bac9721c2164c41fd56c082ee9d7f109110389712d",
+      "job": "sage",
+      "sex": "female",
+      "action": "attack3",
       "sprite": "세이지",
       "sources": [
         {
@@ -5488,6 +6916,27 @@
       ]
     },
     {
+      "path": "sage-male-attack3.png",
+      "bytes": 63811,
+      "sha256": "d22e465f5982a53a9d58332c6784a22ae1044f253687a01b6825addaf6d915f5",
+      "job": "sage",
+      "sex": "male",
+      "action": "attack3",
+      "sprite": "세이지",
+      "sources": [
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\남\\세이지_남.act",
+          "grf": "data0.grf",
+          "sha256": "b426fd5027aaa29efd27d385526f711397f151bd2803eb680dabb07e9ecf9371"
+        },
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\남\\세이지_남.spr",
+          "grf": "data0.grf",
+          "sha256": "4bea61ede4e68191ad6c7d4d17fbf3dc74a630c8d5df22087e8eb432f659f261"
+        }
+      ]
+    },
+    {
       "path": "sage-male-bowAttack.png",
       "bytes": 69511,
       "sha256": "b6a7dddfc4cc67b9fb822dc0481d9807b085684e78105c7688e7decac2dad80b",
@@ -5578,6 +7027,27 @@
       "job": "shadowchaser",
       "sex": "female",
       "action": "attack",
+      "sprite": "쉐도우체이서",
+      "sources": [
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\여\\쉐도우체이서_여.act",
+          "grf": "data0.grf",
+          "sha256": "acaa98cf9f20e2e1114e6e211c8d4b42f60e4c3c321ce43125d1ecf78a16e6d8"
+        },
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\여\\쉐도우체이서_여.spr",
+          "grf": "data0.grf",
+          "sha256": "140f35b05a981796b5e9355cf5bcb73f62d8d18c4180f173dc74b4b09c63318f"
+        }
+      ]
+    },
+    {
+      "path": "shadowchaser-female-attack3.png",
+      "bytes": 63862,
+      "sha256": "771541971b8d45660422ea7661e64f2cb87dd49fab46e776304802dc7a2c60bd",
+      "job": "shadowchaser",
+      "sex": "female",
+      "action": "attack3",
       "sprite": "쉐도우체이서",
       "sources": [
         {
@@ -5698,6 +7168,27 @@
       ]
     },
     {
+      "path": "shadowchaser-male-attack3.png",
+      "bytes": 74073,
+      "sha256": "05299a3e75bff5aa5b331c1294bdbf78a2699fb366b6477fc4af056b7f46d694",
+      "job": "shadowchaser",
+      "sex": "male",
+      "action": "attack3",
+      "sprite": "쉐도우체이서",
+      "sources": [
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\남\\쉐도우체이서_남.act",
+          "grf": "data0.grf",
+          "sha256": "380ee202fb2014f7d76d2efbda71ae9f27222da6e2df51783f16f5c1652e8b7f"
+        },
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\남\\쉐도우체이서_남.spr",
+          "grf": "data0.grf",
+          "sha256": "02acfd2e2350d0fda6fa4c8c4a518f62c0ffdbe3a533d69127292e6d554639f5"
+        }
+      ]
+    },
+    {
       "path": "shadowchaser-male-bowAttack.png",
       "bytes": 88249,
       "sha256": "25b99a340095143cc7c8e68f3f2c3dd8a06d98213f36a0a6f2c1bf6057305b5d",
@@ -5788,6 +7279,27 @@
       "job": "sniper",
       "sex": "female",
       "action": "attack",
+      "sprite": "스나이퍼",
+      "sources": [
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\여\\스나이퍼_여.act",
+          "grf": "data0.grf",
+          "sha256": "6f33538d51364ce6d48508ef4006db930724b3e1f15d87fd29994208cfbc0201"
+        },
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\여\\스나이퍼_여.spr",
+          "grf": "data0.grf",
+          "sha256": "633e07592e4379ebb91ef97a7dddb70ca56ce6c7deb093f8dea91857c9e49e76"
+        }
+      ]
+    },
+    {
+      "path": "sniper-female-attack3.png",
+      "bytes": 64591,
+      "sha256": "35f2353a6115b103b088a3e1185978586b8d5ecd0f89ee5884d615a62da50f07",
+      "job": "sniper",
+      "sex": "female",
+      "action": "attack3",
       "sprite": "스나이퍼",
       "sources": [
         {
@@ -5908,6 +7420,27 @@
       ]
     },
     {
+      "path": "sniper-male-attack3.png",
+      "bytes": 67652,
+      "sha256": "a2c0ddff772270b018c74b52f6d4d7f5e3a1f750b6d8e1a97b428f5b039a508f",
+      "job": "sniper",
+      "sex": "male",
+      "action": "attack3",
+      "sprite": "스나이퍼",
+      "sources": [
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\남\\스나이퍼_남.act",
+          "grf": "data0.grf",
+          "sha256": "70d2893d11a0c6b67ea281c55d1b541def0a7351fac481dc7327a0d35c89f380"
+        },
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\남\\스나이퍼_남.spr",
+          "grf": "data0.grf",
+          "sha256": "bef306387a11cacba4aeea0b57fd7898d7250b535de86c6b45fecbf9ef46f2e8"
+        }
+      ]
+    },
+    {
       "path": "sniper-male-bowAttack.png",
       "bytes": 66877,
       "sha256": "c88d13b5174fa4cafb8d78104d8c991e8c35acb6ff07943f7bc6a4282a9d5a76",
@@ -5998,6 +7531,27 @@
       "job": "sorcerer",
       "sex": "female",
       "action": "attack",
+      "sprite": "소서러",
+      "sources": [
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\여\\소서러_여.act",
+          "grf": "data0.grf",
+          "sha256": "687cf1b09cae6f67c7b5a072682c41b0a7b14d3f61e5fd907023c50d26879c49"
+        },
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\여\\소서러_여.spr",
+          "grf": "data0.grf",
+          "sha256": "613341ee67804dad89f7340eaee8a08e4be03cf2d534e2568f4f2440ad6564ab"
+        }
+      ]
+    },
+    {
+      "path": "sorcerer-female-attack3.png",
+      "bytes": 100625,
+      "sha256": "12be9edb635a557f00129e5a29ae687966d24406637d1d134763118b64d89025",
+      "job": "sorcerer",
+      "sex": "female",
+      "action": "attack3",
       "sprite": "소서러",
       "sources": [
         {
@@ -6118,6 +7672,27 @@
       ]
     },
     {
+      "path": "sorcerer-male-attack3.png",
+      "bytes": 93862,
+      "sha256": "f300ed818bf1486046883c07d2c6cf31d389c74d42aef2222e6fc5e0119ad4a3",
+      "job": "sorcerer",
+      "sex": "male",
+      "action": "attack3",
+      "sprite": "소서러",
+      "sources": [
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\남\\소서러_남.act",
+          "grf": "data0.grf",
+          "sha256": "c854917b5beaab47abeaca248bf3e31ec3a7e019f5c4e56aadcac045e8452fe4"
+        },
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\남\\소서러_남.spr",
+          "grf": "data0.grf",
+          "sha256": "de4f19a61f01d66d2720b0177069551c76d28b63a63eac40486ddfa13d14dfe3"
+        }
+      ]
+    },
+    {
       "path": "sorcerer-male-bowAttack.png",
       "bytes": 104711,
       "sha256": "415477b48c4356a3414dff011c1f35b67bec6d37a25f5ad2435cf7c054c41538",
@@ -6208,6 +7783,27 @@
       "job": "soullinker",
       "sex": "female",
       "action": "attack",
+      "sprite": "소울링커",
+      "sources": [
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\여\\소울링커_여.act",
+          "grf": "data0.grf",
+          "sha256": "62e3fd6c545cbc4c79e697cc76102fba7d52fe2743e5d45e05959c4861381b89"
+        },
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\여\\소울링커_여.spr",
+          "grf": "data0.grf",
+          "sha256": "ea1f768b349bfdfb6e1b068852666e528a683685134c121482a5ac4e4ddcbb3a"
+        }
+      ]
+    },
+    {
+      "path": "soullinker-female-attack3.png",
+      "bytes": 48380,
+      "sha256": "3e9d9f4815906f177c9805fba3b38175a039f69621ba0cc8471eed1380134aa0",
+      "job": "soullinker",
+      "sex": "female",
+      "action": "attack3",
       "sprite": "소울링커",
       "sources": [
         {
@@ -6328,6 +7924,27 @@
       ]
     },
     {
+      "path": "soullinker-male-attack3.png",
+      "bytes": 66067,
+      "sha256": "94974bd3f66b8ce8329b57e02fc336799701a4421f2e4d16b7443c51a0041920",
+      "job": "soullinker",
+      "sex": "male",
+      "action": "attack3",
+      "sprite": "소울링커",
+      "sources": [
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\남\\소울링커_남.act",
+          "grf": "data0.grf",
+          "sha256": "afad6fb4dec483cf7bf243c5c1134b0f9bdc9949e07ac38da113e97711cbc9de"
+        },
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\남\\소울링커_남.spr",
+          "grf": "data0.grf",
+          "sha256": "bcbd982bdf536971079b3a20e5f44917c914493a360ce26b4ae3fe0435086a5f"
+        }
+      ]
+    },
+    {
       "path": "soullinker-male-bowAttack.png",
       "bytes": 64699,
       "sha256": "9be150434a2dda2e5743c837d70a60dcbb882cdf5de2bcb6546f171e1bf0b6ca",
@@ -6418,6 +8035,27 @@
       "job": "stalker",
       "sex": "female",
       "action": "attack",
+      "sprite": "스토커",
+      "sources": [
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\여\\스토커_여.act",
+          "grf": "data0.grf",
+          "sha256": "c2f9c9c150959dcc0a0641c693fa05d66161c90e7428619978dc8f8fd5080de6"
+        },
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\여\\스토커_여.spr",
+          "grf": "data0.grf",
+          "sha256": "6ddf53b7a597f066ad47d329e403a37aad4e688393f4d4c4f750966feaa4f8ec"
+        }
+      ]
+    },
+    {
+      "path": "stalker-female-attack3.png",
+      "bytes": 63381,
+      "sha256": "42160334886588911b5d8a9243b57c4283763881301517286ace59be2f0e2f14",
+      "job": "stalker",
+      "sex": "female",
+      "action": "attack3",
       "sprite": "스토커",
       "sources": [
         {
@@ -6538,6 +8176,27 @@
       ]
     },
     {
+      "path": "stalker-male-attack3.png",
+      "bytes": 62764,
+      "sha256": "a685f502b4d90c7c0dd404588322cfcd0a2f11a74787e397cd909ae063b579bb",
+      "job": "stalker",
+      "sex": "male",
+      "action": "attack3",
+      "sprite": "스토커",
+      "sources": [
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\남\\스토커_남.act",
+          "grf": "data0.grf",
+          "sha256": "897118565231ddf1123c1c853c2976134f9216ea9a8cc70b69b4892955a1ce50"
+        },
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\남\\스토커_남.spr",
+          "grf": "data0.grf",
+          "sha256": "00a36949f70239215b9ff2bc74a2d84d3e43835c8c803f08811b53cf15f9eab3"
+        }
+      ]
+    },
+    {
       "path": "stalker-male-bowAttack.png",
       "bytes": 71897,
       "sha256": "9d2dfc21ce4e158c0dedb8e411686b61e3a9d93a225e92fc677a726e9e49674b",
@@ -6628,6 +8287,27 @@
       "job": "stargladiator",
       "sex": "female",
       "action": "attack",
+      "sprite": "권성",
+      "sources": [
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\여\\권성_여.act",
+          "grf": "data0.grf",
+          "sha256": "2d6e6121b007266d9921b691f105bb0ee345e9fc30641cd477c0412adab619f1"
+        },
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\여\\권성_여.spr",
+          "grf": "data0.grf",
+          "sha256": "a028eb4104e6154a37bcb21a9cfff520d673859d5419ea50434435e532846929"
+        }
+      ]
+    },
+    {
+      "path": "stargladiator-female-attack3.png",
+      "bytes": 75218,
+      "sha256": "091e5df46c65d2f2c34f5b313a1cae8b8e88c4d1a0a23b9109f97b6ed60e3ede",
+      "job": "stargladiator",
+      "sex": "female",
+      "action": "attack3",
       "sprite": "권성",
       "sources": [
         {
@@ -6748,6 +8428,27 @@
       ]
     },
     {
+      "path": "stargladiator-male-attack3.png",
+      "bytes": 92397,
+      "sha256": "e59b75e992d6d4a2d1c701aa645c5db2255f010e05e1abe05b1d1b9c2af931a5",
+      "job": "stargladiator",
+      "sex": "male",
+      "action": "attack3",
+      "sprite": "권성",
+      "sources": [
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\남\\권성_남.act",
+          "grf": "data0.grf",
+          "sha256": "2de93d6779480e9474368598ff484db591975c357d27fe26cc1e5c1be5b864f8"
+        },
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\남\\권성_남.spr",
+          "grf": "data0.grf",
+          "sha256": "f1e33f2c4ea0b8e7b3d7d042a88e989e592a787b6611ab5a337068f0921a7ded"
+        }
+      ]
+    },
+    {
       "path": "stargladiator-male-bowAttack.png",
       "bytes": 91480,
       "sha256": "d1f0404c52e0029428130f6bb8af8aa99f2b787ee5129f633619cce52fb87ec0",
@@ -6832,12 +8533,75 @@
       ]
     },
     {
+      "path": "supernovice-female-attack3.png",
+      "bytes": 60028,
+      "sha256": "64299dbbed9666f34734a94485d368c6321060948e2b03a7232c7921c14fccbb",
+      "job": "supernovice",
+      "sex": "female",
+      "action": "attack3",
+      "sprite": "슈퍼노비스",
+      "sources": [
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\여\\슈퍼노비스_여.act",
+          "grf": "data0.grf",
+          "sha256": "f907569a02a9a21b23d5cc4c0a24f8d161273481160edfc845adca8b813cb8b0"
+        },
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\여\\슈퍼노비스_여.spr",
+          "grf": "data0.grf",
+          "sha256": "565e33765d1c0db80efc1fab298ef6645a7a34bbbbc9de51589b3c7bbdf03038"
+        }
+      ]
+    },
+    {
+      "path": "supernovice-male-attack3.png",
+      "bytes": 59945,
+      "sha256": "0b363c3003ee73b78701a594fea4853a40d4842ad202d4541e8afbf7f69b6370",
+      "job": "supernovice",
+      "sex": "male",
+      "action": "attack3",
+      "sprite": "슈퍼노비스",
+      "sources": [
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\남\\슈퍼노비스_남.act",
+          "grf": "data0.grf",
+          "sha256": "b9dcd591f0e0ac3a95421eb05769f734ce9737efd15c1cca031d5e27465bdb64"
+        },
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\남\\슈퍼노비스_남.spr",
+          "grf": "data0.grf",
+          "sha256": "892e46079a89053cbd9f49f20692a2b0b7af1c8e691ccd76a4a2c061ffca1169"
+        }
+      ]
+    },
+    {
       "path": "sura-female-attack.png",
       "bytes": 59639,
       "sha256": "98bc6a3ec8868f96fc026fe0660ed64755a8b690dfe6d4862ccf357a8f71d33d",
       "job": "sura",
       "sex": "female",
       "action": "attack",
+      "sprite": "슈라",
+      "sources": [
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\여\\슈라_여.act",
+          "grf": "data0.grf",
+          "sha256": "95935661da332c6ccfb1c2d91a3589fafcaf424420fba01ae30ac42ea3749b76"
+        },
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\여\\슈라_여.spr",
+          "grf": "data0.grf",
+          "sha256": "149a2ef1af1101f7bb910a2393a7f19a7c55f2a56217c0a5eb9c983fa200141b"
+        }
+      ]
+    },
+    {
+      "path": "sura-female-attack3.png",
+      "bytes": 83195,
+      "sha256": "1f5dfc5aa8ff432784bfe4adf2104e6117e539b23b3a215306d6c597940c2654",
+      "job": "sura",
+      "sex": "female",
+      "action": "attack3",
       "sprite": "슈라",
       "sources": [
         {
@@ -6958,6 +8722,27 @@
       ]
     },
     {
+      "path": "sura-male-attack3.png",
+      "bytes": 72921,
+      "sha256": "8f8fc4620e781a4d3748df3a9a0804d288a026deaeedd6a7a81eac25341a1d6b",
+      "job": "sura",
+      "sex": "male",
+      "action": "attack3",
+      "sprite": "슈라",
+      "sources": [
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\남\\슈라_남.act",
+          "grf": "data0.grf",
+          "sha256": "064479e7707e2d8eb9bba55eabeb9168d03feb01ce1c855ff3a1be2aa8f12cec"
+        },
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\남\\슈라_남.spr",
+          "grf": "data0.grf",
+          "sha256": "f9022da57629625ac07038da8d7bb963cd58bcb6269a4967650934847c0df0fe"
+        }
+      ]
+    },
+    {
       "path": "sura-male-bowAttack.png",
       "bytes": 88360,
       "sha256": "4eebb315cc995ca3d62e78372573a11a75b6675f229e93f3ab4ca981bbe5b532",
@@ -7042,12 +8827,159 @@
       ]
     },
     {
+      "path": "swordsman-female-attack3.png",
+      "bytes": 51303,
+      "sha256": "8d323dac9ea287988dac5184473eb822155d922694341d232e5937e36b379499",
+      "job": "swordsman",
+      "sex": "female",
+      "action": "attack3",
+      "sprite": "검사",
+      "sources": [
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\여\\검사_여.act",
+          "grf": "data0.grf",
+          "sha256": "b79d4ac413027335eb48000aca56e188af6dd8bca16bb2272f7c9caaa73a454c"
+        },
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\여\\검사_여.spr",
+          "grf": "data0.grf",
+          "sha256": "9419c81538b8aeb68ea69075868146ec8c08ccd47777918a48a7eed9d0c921b1"
+        }
+      ]
+    },
+    {
+      "path": "swordsman-male-attack3.png",
+      "bytes": 57701,
+      "sha256": "b4df18aaab673995d422c0fd5ede3ad5a36ac0b1492b8f8d928243176bd0f038",
+      "job": "swordsman",
+      "sex": "male",
+      "action": "attack3",
+      "sprite": "검사",
+      "sources": [
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\남\\검사_남.act",
+          "grf": "data0.grf",
+          "sha256": "02cedb5c2c8f3dbaeb692580ca5af56654f6fe36de9a7de30c345a91e17e2891"
+        },
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\남\\검사_남.spr",
+          "grf": "data0.grf",
+          "sha256": "bd3568f5ad37d75fe411066d2a4188bd6b4245f15ae5cf0d6299f362f29f0d08"
+        }
+      ]
+    },
+    {
+      "path": "taekwon-female-attack3.png",
+      "bytes": 74186,
+      "sha256": "edfb2e07b07726f44d96e94b8c0822f3367417d457b0a1e5205e70fa56ef8d9b",
+      "job": "taekwon",
+      "sex": "female",
+      "action": "attack3",
+      "sprite": "태권소년",
+      "sources": [
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\여\\태권소년_여.act",
+          "grf": "data0.grf",
+          "sha256": "73618898d54ad31547ab6abf91124fdf6bf7550b8031c180cae76e6b04864e83"
+        },
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\여\\태권소년_여.spr",
+          "grf": "data0.grf",
+          "sha256": "6bc41710a5050ec650e87214acd30cb555979eb8b8b7043d40927166791ebb5d"
+        }
+      ]
+    },
+    {
+      "path": "taekwon-male-attack3.png",
+      "bytes": 76624,
+      "sha256": "ecc14fde4d43a931c99458acd76e4a74d7bf77506b1397f54b2220d90fb038e9",
+      "job": "taekwon",
+      "sex": "male",
+      "action": "attack3",
+      "sprite": "태권소년",
+      "sources": [
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\남\\태권소년_남.act",
+          "grf": "data0.grf",
+          "sha256": "321d757626b913c7e85b1cb57f2413016f61ad512706dd0cceda055fe4b8dd42"
+        },
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\남\\태권소년_남.spr",
+          "grf": "data0.grf",
+          "sha256": "d121567f37720696e50f425dbf1730c1028db683c1f4cab9ffe1ade6793ebdae"
+        }
+      ]
+    },
+    {
+      "path": "thief-female-attack3.png",
+      "bytes": 58956,
+      "sha256": "a81948fb559ac693da6d2d812ba6aefc827849eab6ff8511bbc694b59529182a",
+      "job": "thief",
+      "sex": "female",
+      "action": "attack3",
+      "sprite": "도둑",
+      "sources": [
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\여\\도둑_여.act",
+          "grf": "data0.grf",
+          "sha256": "4c95f9eae6e7cee4942f07c496c241393319c989cb135e20275b714be11e3d75"
+        },
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\여\\도둑_여.spr",
+          "grf": "data0.grf",
+          "sha256": "16d25ed28d87643f211fa604ef59f1b4b8dca4e4a1b2a7849d65b0519772af4c"
+        }
+      ]
+    },
+    {
+      "path": "thief-male-attack3.png",
+      "bytes": 52335,
+      "sha256": "95e807aba4b32b14f7d486922fbdfe0222c5e085449dbd524f375397742b4876",
+      "job": "thief",
+      "sex": "male",
+      "action": "attack3",
+      "sprite": "도둑",
+      "sources": [
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\남\\도둑_남.act",
+          "grf": "data0.grf",
+          "sha256": "ab3eff7e93b3d0f59fdfef4a165d8af90d60d1cc7cc71524e59c6fe79bd59673"
+        },
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\남\\도둑_남.spr",
+          "grf": "data0.grf",
+          "sha256": "7a0a1387d1b32efa90174ffdfd386eab9acc78832eb65b5623f1f68be8f7c734"
+        }
+      ]
+    },
+    {
       "path": "wanderer-female-attack.png",
       "bytes": 64810,
       "sha256": "b926dc2774f62f7f5f950ad61daab71a70c7ed7a28d8780c306158bd09ac2163",
       "job": "wanderer",
       "sex": "female",
       "action": "attack",
+      "sprite": "원더러",
+      "sources": [
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\여\\원더러_여.act",
+          "grf": "data0.grf",
+          "sha256": "f0ce4aa9701db58675b9f4bac2f9d05d5a56144fefbd1a6cbebc16a79eb44516"
+        },
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\여\\원더러_여.spr",
+          "grf": "data0.grf",
+          "sha256": "b37457767a498ad4e7de31ae4344aff933ba811587b8d22c2a45d46d54aecee3"
+        }
+      ]
+    },
+    {
+      "path": "wanderer-female-attack3.png",
+      "bytes": 63294,
+      "sha256": "870befc395bae73ed9970ec4cefee9389924abd859fc2381e39dc33002f3a6e8",
+      "job": "wanderer",
+      "sex": "female",
+      "action": "attack3",
       "sprite": "원더러",
       "sources": [
         {
@@ -7168,6 +9100,27 @@
       ]
     },
     {
+      "path": "warlock-female-attack3.png",
+      "bytes": 56567,
+      "sha256": "c0137cc25938431435884943a0b3ef8481e914de66c9c48abf24e34bfa91c2e4",
+      "job": "warlock",
+      "sex": "female",
+      "action": "attack3",
+      "sprite": "워록",
+      "sources": [
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\여\\워록_여.act",
+          "grf": "data0.grf",
+          "sha256": "973d8cc43fa95d8ecda0573b2139855ac2a7f62afe8cf6553ea6fbe50aab26e0"
+        },
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\여\\워록_여.spr",
+          "grf": "data0.grf",
+          "sha256": "2004091d39d83aa1296bb967531613eb9b7a84970974e95a4056a25daff9da56"
+        }
+      ]
+    },
+    {
       "path": "warlock-female-bowAttack.png",
       "bytes": 68062,
       "sha256": "8ae0813755a465956513c06f6a064d478defe1a654c2fa5fb9b1839a473bae2d",
@@ -7258,6 +9211,27 @@
       "job": "warlock",
       "sex": "male",
       "action": "attack",
+      "sprite": "워록",
+      "sources": [
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\남\\워록_남.act",
+          "grf": "data0.grf",
+          "sha256": "36b312dd13f29b5d929a372914af241dad0135ad997e5255610d9d0e1bdc6bc2"
+        },
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\남\\워록_남.spr",
+          "grf": "data0.grf",
+          "sha256": "3203745e07edf38e2bba96536a0b95cce8f7f9dbb12dc65c624f8fdd3338b2b9"
+        }
+      ]
+    },
+    {
+      "path": "warlock-male-attack3.png",
+      "bytes": 76419,
+      "sha256": "c79eaeac5e6730d4cbd268311a0fbf9c4e8b5e74d682c34a1a3963c48b1af8b9",
+      "job": "warlock",
+      "sex": "male",
+      "action": "attack3",
       "sprite": "워록",
       "sources": [
         {
@@ -7378,6 +9352,27 @@
       ]
     },
     {
+      "path": "whitesmith-female-attack3.png",
+      "bytes": 61479,
+      "sha256": "8fa84eb0aa8570d7ebc56ee81cfd7eaa89d0a6e9645974bd906859d41f23dcd8",
+      "job": "whitesmith",
+      "sex": "female",
+      "action": "attack3",
+      "sprite": "화이트스미스",
+      "sources": [
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\여\\화이트스미스_여.act",
+          "grf": "data0.grf",
+          "sha256": "d53703cbbcae089d50f599e3bdaf458943f03b9308e4a145f81c9979df42e1f2"
+        },
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\여\\화이트스미스_여.spr",
+          "grf": "data0.grf",
+          "sha256": "9818c7d341cec57ca87a71a6c58f2415e9194ce519f3c7efd7d0232f6944d960"
+        }
+      ]
+    },
+    {
       "path": "whitesmith-female-bowAttack.png",
       "bytes": 57839,
       "sha256": "3a0fe031a2e660f3c8bc3b3fecd5c4fd91d86b28bfb5c960a8a7a9a7d3812152",
@@ -7468,6 +9463,27 @@
       "job": "whitesmith",
       "sex": "male",
       "action": "attack",
+      "sprite": "화이트스미스",
+      "sources": [
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\남\\화이트스미스_남.act",
+          "grf": "data0.grf",
+          "sha256": "add034eb1c913411c6e345b50e340186a9b67f73df537ca053b5857982d8ea76"
+        },
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\남\\화이트스미스_남.spr",
+          "grf": "data0.grf",
+          "sha256": "1342bb2825d630ed81f5c0fd90f1e9e51bffd0762219aecd0e93365e7c8ae93c"
+        }
+      ]
+    },
+    {
+      "path": "whitesmith-male-attack3.png",
+      "bytes": 57512,
+      "sha256": "1d3589b1bd087b199c0f259fbf944d934c7e14feb62667ac6da716c28df8a6d2",
+      "job": "whitesmith",
+      "sex": "male",
+      "action": "attack3",
       "sprite": "화이트스미스",
       "sources": [
         {
@@ -7588,6 +9604,27 @@
       ]
     },
     {
+      "path": "wizard-female-attack3.png",
+      "bytes": 44411,
+      "sha256": "002b0bb1e70f98f250e50f5ff3b5ee1dfc445bdaa38d4b5e5e7a525ed0c334b1",
+      "job": "wizard",
+      "sex": "female",
+      "action": "attack3",
+      "sprite": "위저드",
+      "sources": [
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\여\\위저드_여.act",
+          "grf": "data0.grf",
+          "sha256": "fba353b5ffe2d374aeb1b998b4332655ccd0d1a4ca1632dc6dd2452b93dea560"
+        },
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\여\\위저드_여.spr",
+          "grf": "data0.grf",
+          "sha256": "1cc64dc0727bdfc2fb8966ca7e2e50e604a352226468a95e59a253b0555c5ccc"
+        }
+      ]
+    },
+    {
       "path": "wizard-female-bowAttack.png",
       "bytes": 47242,
       "sha256": "fe59a2faccfb4bd4ceb001877cf160d2f526bc183ebf39f21ded8002890fdc1c",
@@ -7678,6 +9715,27 @@
       "job": "wizard",
       "sex": "male",
       "action": "attack",
+      "sprite": "위저드",
+      "sources": [
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\남\\위저드_남.act",
+          "grf": "data0.grf",
+          "sha256": "857d85ca28492e75ef17aa78e4f31e5610d48de357c4e866e96b36072abd0d34"
+        },
+        {
+          "clientPath": "data\\sprite\\인간족\\몸통\\남\\위저드_남.spr",
+          "grf": "data0.grf",
+          "sha256": "5db64ff104da0f070311ab5530efce1bd1f463bcf5e8a623d2fe7d5f0b657ae2"
+        }
+      ]
+    },
+    {
+      "path": "wizard-male-attack3.png",
+      "bytes": 53221,
+      "sha256": "c2228133ebeb01d14ecd9699bedd600ecf66daf6c1bf9c427b666e197d5566a2",
+      "job": "wizard",
+      "sex": "male",
+      "action": "attack3",
       "sprite": "위저드",
       "sources": [
         {

@@ -6,6 +6,7 @@
 // null = not this namespace; false = ours but absent (a 404, never another file); true = answered. Server only (dashboard.mjs).
 import { readFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
+import { representation } from './appearance-static.mjs';
 
 export const RBL_DATA_PREFIX = '/ro/client/rbl/data/';
 export const RBL_INDEX_PATH = 'ro/client/rbl/index.json';
@@ -47,7 +48,7 @@ export function createRblClientStatic({ publicRoot }) {
     if (!namespace.test(pathname)) return null;
     if (!['GET', 'HEAD'].includes(request.method)) return false;
     const key = rblKeyOfPath(pathname); // null (undecodable) is in no index
-    let content, sha;
+    let content, sha, encoded = false;
     try {
       const tree = await index();
       sha = tree?.files.get(key);
@@ -55,11 +56,17 @@ export function createRblClientStatic({ publicRoot }) {
       const url = tree.shared.get(sha);
       // An <audio> element asks for an mp3 in byte ranges (iOS Safari needs them): the owner's route (dashboard.mjs serveMediaRange) answers those, so a shared mp3 is only pointed there.
       if (url && key.endsWith('.mp3')) { response.writeHead(302, { ...securityHeaders, location: url, 'cache-control': 'public, max-age=86400' }); response.end(); return true; }
-      content = await readFile(url ? join(publicRoot, url.slice(1)) : join(publicRoot, 'ro/client/rbl/obj', `${sha}.bin`));
+      // G8L-211 A1 (plan B.5): obj/<sha>.bin.br is the same bytes brotli'd (scripts/generate-odin-rbl-assets.mjs); a client that takes br gets it,
+      // as the appearance packs are served (appearance-static.mjs). A format already compressed has none: the .bin itself.
+      if (!url && representation(request.headers?.['accept-encoding']) === 'br') {
+        content = await readFile(join(publicRoot, 'ro/client/rbl/obj', `${sha}.bin.br`)).catch(() => null);
+        encoded = content !== null;
+      }
+      content ??= await readFile(url ? join(publicRoot, url.slice(1)) : join(publicRoot, 'ro/client/rbl/obj', `${sha}.bin`));
     } catch { return false; }
-    const etag = `"${sha}"`;
+    const etag = `"${sha}${encoded ? '.br' : ''}"`; // a representation of its own (RFC 9110 8.8.3)
     const headers = { ...securityHeaders, 'content-type': TYPES[key.slice(key.lastIndexOf('.'))] ?? 'application/octet-stream',
-      'cache-control': 'public, max-age=86400', etag };
+      'cache-control': 'public, max-age=86400', etag, vary: 'Accept-Encoding', ...(encoded ? { 'content-encoding': 'br' } : {}) };
     if (request.headers?.['if-none-match'] === etag) { response.writeHead(304, headers); response.end(); return true; }
     response.writeHead(200, { ...headers, 'content-length': content.length });
     response.end(request.method === 'HEAD' ? undefined : content);

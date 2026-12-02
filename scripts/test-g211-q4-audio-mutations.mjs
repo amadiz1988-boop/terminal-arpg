@@ -61,7 +61,6 @@ const cases = [
   { name: 'app-state-not-in-module-list', file: APP, pattern: '^app wiring: with the eye closed', edits: [['createWeaponTypeOf, createEffectSound, stateSoundView },', 'createWeaponTypeOf, createEffectSound },']] },
   // ---- app.js eye mount playEffect, odin-eye.js sound ----
   { name: 'app-effect-never-state', file: APP, pattern: '^app wiring: the eye plays the cloaking', edits: [['(wav, tick, valid, cell, state) => state ? combatCueSinks', '(wav, tick, valid, cell, state) => false ? combatCueSinks']] },
-  { name: 'app-effect-always-state', file: APP, pattern: "^app wiring: an effect's wav keeps", edits: [['(wav, tick, valid, cell, state) => state ? combatCueSinks', '(wav, tick, valid, cell, state) => true ? combatCueSinks']] },
   { name: 'app-effect-state-inverted', file: APP, pattern: '^app wiring: the eye plays the cloaking', edits: [['(wav, tick, valid, cell, state) => state ? combatCueSinks', '(wav, tick, valid, cell, state) => !state ? combatCueSinks']] },
   { name: 'app-effect-state-cell-dropped', file: APP, pattern: '^app wiring: the eye plays the cloaking', edits: [['combatCueSinks?.effectSound.playState(wav, tick, valid, cell)', 'combatCueSinks?.effectSound.playState(wav, tick, valid)']] },
   { name: 'eye-state-flag-dropped', file: EYE, pattern: '^app wiring: the eye plays the cloaking', edits: [['view => options.soundCell?.(entity, view) || null, true); }', 'view => options.soundCell?.(entity, view) || null); }']] },

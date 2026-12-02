@@ -9,6 +9,7 @@ export default defineConfig({
     // into each one, so these two are self-contained: unit keeps the 5s default, process gets the ceiling.
     projects: [
       { test: { name: 'unit', environment: 'node', include: ['tests/**/*.test.ts'], exclude: [
+        'tests/ops/archive/**', // G8L-211 A1 R3: tests of the archived self-written Odin eye path (REPORT D31), kept for reading, never run
         'tests/clearStaleLock.test.ts',
         'tests/bootTasks.test.ts',
         'tests/mapRestart.test.ts',

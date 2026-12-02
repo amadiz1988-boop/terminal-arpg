@@ -18,6 +18,10 @@ import WeaponHitSoundTable from '../../ops/ro-stack/dashboard/vendor/rbl/DB/Item
 // are each map's rAthena spawn ids, all of them (spawnIds; the farm list `monsters` leaves out plants, bosses and level 0, which the eye still draws; scripts/build-world-map-teleport-source.mjs); the jobs are the ones the game has skill trees for
 // (scripts/build-ro-skill-trees.mjs).
 export const WORLD_MAPS_PATH = 'public/ro/data/odin-map-cells/index.json';
+// G8L-211 A1 R3 (12/02 work order: every map Native can go to): the map server loads the maps its map confs name (rAthena map.cpp
+// map_config_read: map / delmap / import lines); the committed world inventory records that per map as configuredForLoad
+// (ops/ro-stack/persistent-agent/audit-world-map-inventory.mjs:160-172, 1,265 maps), joined with the world-map rows above (our own g8l_hub).
+export const NATIVE_MAPS_PATH = 'docs/openkore-reference/world-map-inventory.json';
 export const SPAWNS_PATH = 'ops/ro-stack/persistent-agent/world-map-teleport-source.json';
 export const JOBS_PATH = 'public/ro/data/skill-trees.json';
 
@@ -27,7 +31,8 @@ const numeric = (a, b) => a - b;
 // { maps: [ids], spawns: Map<map, [monster ids]>, jobs: [job ids] } from the repo's own data.
 export function worldScope(repo) {
   const read = path => JSON.parse(readFileSync(join(repo, path), 'utf8').replace(/^﻿/, ''));
-  const maps = [...new Set(read(WORLD_MAPS_PATH).selection.maps)].sort(order);
+  const loaded = read(NATIVE_MAPS_PATH).records.filter(row => row.configuredForLoad === true).map(row => row.id);
+  const maps = [...new Set([...read(WORLD_MAPS_PATH).selection.maps, ...loaded])].sort(order);
   const spawns = new Map(read(SPAWNS_PATH).maps.map(row => [row.map, [...new Set((row.spawnIds ?? []).map(Number))].sort(numeric)]));
   const jobs = Object.keys(read(JOBS_PATH).jobs).map(Number).sort(numeric);
   return { maps, spawns, jobs };
@@ -42,11 +47,24 @@ if (!hadSelf) delete globalThis.self;
 const exact = bytes => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
 const WATER_DIR = 'data/texture/\xbf\xf6\xc5\xcd/water'; // data\texture\<워터 in cp949>/water<type><NN>.jpg (MapLoader.js:398)
 
+// The client's resnametable.txt (Legacy DBManager.js:591-597 loadTable '#' pairs into DB.mapalias; GameEngine.js:98 hands it to the worker as
+// CLIENT_FILES_ALIAS, which MapLoader.js:292-296,382 asks before each map file): a map that is a copy of another names the other's files.
+// Parsed as Legacy's loadTable parses it (DBManager.js:4719-4749: '//' lines dropped, '#' split, pairs trimmed); only the maps' own rows are kept.
+export function mapAliases(text, maps) {
+  const files = new Set(maps.flatMap(map => ['rsw', 'gnd', 'gat'].map(ext => `${map}.${ext}`)));
+  const elements = ('\n' + text).replace(/\n(\/\/[^\n]+)/g, '').split('#').map(value => value.replace(/^\s+|\s+$/g, ''));
+  const aliases = {};
+  for (let i = 0; i + 1 < elements.length; i += 2) if (files.has(elements[i])) aliases[elements[i]] = elements[i + 1];
+  return aliases;
+}
+const fileOf = (aliases, name) => aliases[name] ?? name; // MapLoader.js:292-296 getFilePath
+
 // { names: keys Legacy asks for (sorted), models: [keys] } of one map; read(key) answers the client bytes or null when the client has none.
-export function mapReferences(map, read) {
-  const names = new Set([`data/${map}.rsw`, `data/${map}.gnd`, `data/${map}.gat`]);
-  const { models: placed, gnd, water, compiled } = legacyMap(read(`data/${map}.rsw`), read(`data/${map}.gnd`));
-  for (const texture of gnd.textures) names.add(rblKey(`data/texture/${texture}`));
+export function mapReferences(map, read, aliases = {}) {
+  const [rsw, gnd, gat] = ['rsw', 'gnd', 'gat'].map(ext => rblKey(`data/${fileOf(aliases, `${map}.${ext}`)}`));
+  const names = new Set([rsw, gnd, gat]);
+  const { models: placed, gnd: ground, water, compiled } = legacyMap(read(rsw), read(gnd));
+  for (const texture of ground.textures) names.add(rblKey(`data/texture/${texture}`));
   if (compiled.waterVertCount) {
     for (let i = 0; i < 32; i++) names.add(rblKey(`${WATER_DIR}${water.type}${i < 10 ? '0' + i : i}.jpg`));
   }
@@ -63,13 +81,13 @@ export function mapReferences(map, read) {
 // The maps' closure against the client: { found: keys the client holds, absent: keys it does not, covered: maps whose every name the client
 // holds, uncovered: { map: why } }. A map the client cannot give whole is left out (its files do not join the tree): Legacy cannot draw it,
 // so the eye keeps its own picture there (odin-rbl-stage covers).
-export function mapNames({ maps, manifest, clientRoot, refs = mapReferences }) {
+export function mapNames({ maps, manifest, clientRoot, refs = mapReferences, aliases = {} }) {
   const read = key => { const row = manifest.rows.get(key); return row ? readFileSync(clientFile(clientRoot, row)) : null; };
   const found = new Set(), absent = new Set(), covered = [], uncovered = {};
   for (const map of maps) {
-    const base = ['rsw', 'gnd', 'gat'].filter(ext => !manifest.rows.has(`data/${map}.${ext}`));
-    if (base.length) { uncovered[map] = `not in the client: ${base.map(ext => `${map}.${ext}`).join(', ')}`; continue; }
-    const { names } = refs(map, read);
+    const base = ['rsw', 'gnd', 'gat'].map(ext => fileOf(aliases, `${map}.${ext}`)).filter(file => !manifest.rows.has(rblKey(`data/${file}`)));
+    if (base.length) { uncovered[map] = `not in the client: ${base.join(', ')}`; continue; }
+    const { names } = refs(map, read, aliases);
     const lacking = names.filter(key => !manifest.rows.has(key));
     if (lacking.length) { uncovered[map] = `not in the client: ${lacking.join(', ')}`; lacking.forEach(key => absent.add(key)); continue; }
     names.forEach(key => found.add(key));

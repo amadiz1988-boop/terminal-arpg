@@ -1,10 +1,10 @@
 import fs from 'node:fs';
 import { registerHooks, syncBuiltinESMExports } from 'node:module';
-const a0='odin-a0-combat.mjs',view='odin-combat-view.mjs',profile='combat-act-profile.mjs',appearance='odin-a0-appearance.mjs';
+const a0='archive/self-written/odin-a0-combat.mjs',view='archive/self-written/odin-combat-view.mjs',profile='combat-act-profile.mjs',appearance='archive/self-written/odin-a0-appearance.mjs';
 // G8L-211 P1 (D31 e): the hero's facing, action and frame clock moved out of A0 into its sight entity. A judgment that left A0 is
 // mutated where it now lives: the cue routing (odin-sight-view, odin-combat-view), the entity's handlers (odin-entities OdinEntity)
 // and the ported Legacy statements (vendor excerpts: lookTo, attackAction, calcAnimation). The tests compare with the pinned fixture.
-const entities='odin-entities.js',sight='odin-sight-view.mjs',legacy='vendor/robrowser-legacy/excerpts.js';
+const entities='odin-entities.js',sight='archive/self-written/odin-sight-view.mjs',legacy='vendor/robrowser-legacy/excerpts.js';
 const tabs=n => '\t'.repeat(n),lines=(...rows) => rows.join('\n');
 const push="  void globalThis.roOdinScene?.then?.(view => view?.updateAppearance?.());\n";
 const routed='world.onCue(cue); // the hero';
@@ -47,7 +47,7 @@ const mutations={
   'retry-cached':[a0,'if(!ready)pending=null;',''],
   'retry-storm':[a0,'(!look || pending || now()<retryAt)','(!look || pending)'],
   // REVIEW MAJOR-4
-  'static-import':[view,"import { emptyOdinScene","import './odin-a0-combat.mjs';\nimport { emptyOdinScene"],
+  'static-import':[view,"import { emptyOdinScene","import './archive/self-written/odin-a0-combat.mjs';\nimport { emptyOdinScene"],
   // REVIEW R2-MAJOR-1 self skill guard: onEntityUseSkill :1473-1476 (skill), onEntityAction :695-700 has none (plain attack)
   // G8L-211 P1: a skill cue turns no one (onEntityUseSkillToAttack:1547-1741); the mutant turns the caster toward another target.
   'self-skill-guard':[entities,lines('    setLocalClock(cue.t);','    const action = this.weapon?.skill;'),lines('    setLocalClock(cue.t);','    if (target && target !== this) this.lookTo(target.position[0], target.position[1]);','    const action = this.weapon?.skill;')],

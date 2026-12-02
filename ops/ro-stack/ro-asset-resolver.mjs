@@ -73,6 +73,8 @@ function loadIndexes(force = false) {
     }
     indexes[kind] = entries;
     lookups[kind] = lookup;
+    // G8L-211 A3: equipment.json's generated client view index is a top-level key (not an item row), served as its own one-element index.
+    if (kind === 'equipment') indexes.lookViews = payload.clientViewIndex ? [payload.clientViewIndex] : [];
   }
   cache = Object.freeze({
     sourceSignature,
@@ -235,7 +237,7 @@ function liveLookApi() {
   let api = lookApis.get(state);
   if (!api) {
     api = createLookAssets({
-      equipment: state.indexes.equipment, items: state.indexes.items, paperDoll: state.indexes.paperDoll,
+      equipment: state.indexes.equipment, items: state.indexes.items, paperDoll: state.indexes.paperDoll, lookViews: state.indexes.lookViews,
     });
     lookApis.set(state, api);
   }

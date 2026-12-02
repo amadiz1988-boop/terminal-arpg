@@ -2,11 +2,11 @@
 import assert from 'node:assert/strict';
 
 export async function measureSight(meter, mount, t, { instrument, warm, frameOf }) {
-  await import('../../ops/ro-stack/dashboard/odin-ground.js');
+  await import('../../ops/ro-stack/dashboard/archive/self-written/odin-ground.js');
   t.after(() => { delete globalThis.roOdinGround; }); // Every other scenario measures the eye with no ground module.
   const savedTables = globalThis.roOdinSkillTables;
   await import('../../ops/ro-stack/dashboard/odin-skill-tables.generated.js');
-  const { createOdinSightView } = await import('../../ops/ro-stack/dashboard/odin-sight-view.mjs');
+  const { createOdinSightView } = await import('../../ops/ro-stack/dashboard/archive/self-written/odin-sight-view.mjs');
   const { combatSkillHitCues } = await import('../../ops/ro-stack/dashboard/odin-skill-cues.mjs');
   const world = createOdinSightView({ monsterOf: () => null, imageOf: () => null });
   const scene = {

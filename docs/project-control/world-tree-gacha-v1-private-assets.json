@@ -2,7 +2,7 @@
  "schema": "world-tree-gacha-private-assets/1",
  "source": "User-approved private assets (AI-generated films/frames, RO Client icons). Not for public Git.",
  "fileCount": 2938,
- "totalBytes": 30454334,
+ "totalBytes": 30454225,
  "files": [
   {
    "path": "exchange/films/exchange-zerofuku-papiyas-poster.jpg",
@@ -14691,8 +14691,8 @@
   },
   {
    "path": "gods/pools.json",
-   "bytes": 142821,
-   "sha256": "f77a93f0407d208330c582333b22767743f06365fbdb3cf9a10c6de9d67a2e73"
+   "bytes": 142712,
+   "sha256": "e64234d06bf7b1df01537b8ce9eaf04c9ce48786b56edf63336029d0e946bdd0"
   }
  ]
 }

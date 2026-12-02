@@ -6,9 +6,8 @@ import { fileURLToPath } from 'node:url';
 
 export const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const E = 'odin-entities.js', S = 'odin-state-cues.mjs';
-// walk direction is drawn by the sight view: its own public tests (the targets of test-odin-sight-view-mutations.mjs:16) kill those mutants.
-const ENTITY_TESTS = ['scripts/test-g211-sight-entities.mjs', 'scripts/test-g211-odin-state-cues-legacy.mjs', 'scripts/test-odin-sight-view.mjs',
-  'scripts/test-odin-sight-view-interaction.mjs', 'scripts/test-odin-sight-view-legacy-rules.mjs', 'scripts/test-odin-sight-view-survivors.mjs', 'scripts/test-odin-sight-view-review-r2.mjs'];
+// R3: the self-written sight view tests are archived (scripts/archive/self-written); walk is Legacy's own (EntityWalk.js), so the live tests are these.
+const ENTITY_TESTS = ['scripts/test-g211-sight-entities.mjs', 'scripts/test-g211-odin-state-cues-legacy.mjs'];
 const STATE_TESTS = ['scripts/test-g211-odin-n45-virtue.mjs', 'scripts/test-g211-odin-state-cues.mjs', 'scripts/test-g211-odin-state-cues-legacy.mjs'];
 export const TESTS = { [E]: ENTITY_TESTS, [S]: STATE_TESTS };
 // What a verdict depends on (scripts/lib/mutation-scope.mjs): the mutated files, their imports, the tests, this table.

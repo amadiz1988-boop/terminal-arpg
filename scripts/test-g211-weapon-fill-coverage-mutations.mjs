@@ -51,6 +51,10 @@ const MUTANTS = [
   ['the record lists a path twice', /重複路徑/, (m) => { m.record.files.push({ ...m.record.files[0] }); m.record.fileCount += 1; m.record.totalBytes += m.record.files[0].bytes; }],
   ['the record lists a PNG no manifest sheet uses', /沒有任何 manifest 引用/, (m) => { m.record.files.push({ ...m.record.files[0], path: 'orphan.png' }); m.record.fileCount += 1; m.record.totalBytes += m.record.files[0].bytes; }],
   ['the record is empty', /不在 private-assets 清單/, (m) => { m.record.files = []; m.record.fileCount = 0; m.record.totalBytes = 0; }],
+  // G8L-211 R2: the katar's swing trail (weaponTrailByView) is held to the same record
+  ['a trail entry has no weapon drawn', /有刀光沒有武器圖/, (m) => { const trail = m.manifest.equipment.weaponTrailByView[16]; m.manifest.equipment.weaponTrailByView[16] = { ...trail, toString: Object.values(trail)[0] }; }],
+  ['a trail sheet is not in the private-asset record', /刀光|weapon trail 16 .* 不在 private-assets 清單/, (m) => { const sheet = Object.values(Object.values(m.manifest.equipment.weaponTrailByView[16])[0])[0]; m.record.files = m.record.files.filter((row) => !sheet.src.includes(row.path)); m.record.fileCount = m.record.files.length; m.record.totalBytes = m.record.files.reduce((sum, row) => sum + row.bytes, 0); }],
+  ['a trail sheet has a wrong ?v=', /weapon trail 16 .* 的 \?v= 與清單 sha256 不符/, (m) => { const sheet = Object.values(Object.values(m.manifest.equipment.weaponTrailByView[16])[0])[0]; sheet.src = sheet.src.replace(/v=[0-9a-f]{16}/, 'v=0000000000000000'); }],
 ];
 
 test('control: the real data is green', () => {

@@ -17,6 +17,8 @@ const LEFT_ATTACK_JOBS = new Set([4211, 4212, 4223, 4224]);
 // Default skill action, SkillAction.js:94-98 via MapEngine/Entity.js:1608-1612; DBManager.js:1193-1195 isDoram, :1269-1286 S_JOBS_MONK.
 const MONK_JOBS = new Set([15, 4016, 4070, 4077, 4342, 4262, 4038, 4106, 4125, 4139, 4127, 4166, 4179, 4275]);
 const skillAction = job => ((job >= 4217 && job <= 4220) || job === 4308 || job === 4315 ? PC.ATTACK2 : MONK_JOBS.has(job) ? PC.IDLE : PC.SKILL);
+const ASSASSIN_JOBS_00018F7 = new Set([4334, 4267]); // the two assassin-line jobs 00018f7's S_JOBS_ASSASSIN has and the generated rows lack (see player())
+const ASSASSIN_ROW_JOB = 12; // JobId.ASSASSIN: its row's weapon types are ASSASSIN_DUAL_WEAPON_TYPES (DBManager.js:62-70), already in the data
 const BOW = 11; // WeaponType.BOW; DB.isBow (DBManager.js:2355) takes getWeaponType(weapon, true), so expansions are BOW too
 
 // Which side of the event the entity is: ATTACK_ACT names both (s / t with sk / tk, sc / tc), MONSTER_KILL one monster.
@@ -69,8 +71,14 @@ export function createCombatActProfile({ data = COMBAT_ACT_DATA, lookOf, weaponT
     const attack = [data.attackActions.ATTACK1, data.attackActions.ATTACK2, data.attackActions.ATTACK3][table?.[type] ?? 0];
     const slice = data.attackSlice[job]?.[type] ?? null;
     const dual = Boolean(data.dualWeapon[job]?.[sex]?.includes(type));
-    const row = data.pcAttackMotion.byJob[job]?.find(([s, d, , types]) => s === sex && d === (dual ? 1 : 0) &&
-      (types === 'all' || types.includes(type)));
+    const rowOf = d => data.pcAttackMotion.byJob[job]?.find(([s, rd, , types]) => s === sex && rd === d && (types === 'all' || types.includes(type)));
+    // G8L-211 R2: roBrowserLegacy 00018f7 DB/DBManager.js:1862-1865 answers an assassin's katar / two-blade type 3.0 before it looks at
+    // dual at all. The rows are b6ee6af5's, whose 3.0 is in the non-dual branch only though its isDualWeapon calls those types dual: a dual
+    // look with no row of its own takes the non-dual 3.0 row of its type (in b6ee6af5 only the assassin branch answers 3.0).
+    const row = rowOf(dual ? 1 : 0) ?? (dual && rowOf(0)?.[2] === 3 ? rowOf(0) : undefined);
+    // G8L-211 R4: 00018f7 DBManager.js:1213-1230 S_JOBS_ASSASSIN also holds GUILLOTINE_CROSS_2ND (4334, :1218) and SHADOW_CROSS_RIDING (4267, :1229), which
+    // b6ee6af5's rows (the generated data) do not carry; getPCAttackMotion answers 3.0 for them and the katar / two-blade types before looking at dual (:1862-1865).
+    const assassinRow = ASSASSIN_JOBS_00018F7.has(job) && data.pcAttackMotion.byJob[ASSASSIN_ROW_JOB]?.[0]?.[3]?.includes(type) ? 3 : undefined;
     const swing = { action: index(attack), ...(slice ? { frame: slice.frame, length: slice.length } : {}) };
     const motions = {
       attack: swing,
@@ -83,7 +91,7 @@ export function createCombatActProfile({ data = COMBAT_ACT_DATA, lookOf, weaponT
       weapon_trail: layer(data.trails[`${job}|${sex}|${type}`], acts),
       shield: layer(look.shield > 0 ? data.shields[`${job}|${sex}|${look.shield}`] : null, acts),
     };
-    return { attackMotion: row ? row[2] : data.pcAttackMotion.default, bow: type === BOW, motions: { ...motions, skill: { action: index(skillAction(job)) } }, layers };
+    return { attackMotion: row ? row[2] : assassinRow ?? data.pcAttackMotion.default, bow: type === BOW, motions: { ...motions, skill: { action: index(skillAction(job)) } }, layers };
   }
 
   return function profile(entityId, facts) {

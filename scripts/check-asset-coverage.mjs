@@ -27,7 +27,8 @@ export function checkSnapshots({ keysDir = KEYS_DIR } = {}) {
   // showcase、rbl 的來源（manifest、record）已提交：用它們重算快照，不一致＝產生器改了素材卻沒更新快照。
   if (existsSync(PATHS.showcaseManifest) && !same(readKeys('showcase', keysDir), showcaseKeys(readJson(PATHS.showcaseManifest))))
     problems.push('showcase 鍵快照與 public/ro/client/showcase/manifest.json 不一致：重跑 build-ro-character-showcase.mjs 或 node scripts/check-asset-coverage.mjs --write-keys');
-  if (existsSync(PATHS.rblRecord) && !same(readKeys('rbl', keysDir), rblKeys(JSON.parse(payloadOf(readJson(PATHS.rblRecord)).index))))
+  const rec = existsSync(PATHS.rblRecord) ? readJson(PATHS.rblRecord) : null;
+  if (rec && !same(readKeys('rbl', keysDir), rblKeys(JSON.parse(payloadOf(rec).index), rec)))
     problems.push('rbl 鍵快照與 docs/project-control/odin-rbl-v1-private-assets.json 不一致：重跑 generate-odin-rbl-assets.mjs --write 或 --write-keys');
   return problems;
 }
@@ -67,7 +68,8 @@ export async function main(argv = process.argv.slice(2), { log = console.log, er
   if (has('--write-keys')) { // 由已提交的 manifest／record 重寫 showcase、rbl 快照（RAP1 由 build-ro-appearance.mjs 寫）
     const { writeKeys } = await import('./lib/asset-coverage-keys.mjs');
     writeKeys('showcase', showcaseKeys(readJson(PATHS.showcaseManifest)));
-    writeKeys('rbl', rblKeys(JSON.parse(payloadOf(readJson(PATHS.rblRecord)).index)));
+    const rec = readJson(PATHS.rblRecord);
+    writeKeys('rbl', rblKeys(JSON.parse(payloadOf(rec).index), rec));
     log('ASSET_COVERAGE keys written: showcase, rbl');
     return 0;
   }

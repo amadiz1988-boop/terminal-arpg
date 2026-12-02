@@ -63,7 +63,10 @@ export function showcaseKeys(manifest) {
 const RBL_FAMILIES = ['data/sprite/\xb7\xce\xba\xea/', 'data/sprite/\xbe\xc7\xbc\xbc\xbb\xe7\xb8\xae/', 'data/sprite/\xc0\xce\xb0\xa3\xc1\xb7/',
   'data/sprite/\xb9\xe6\xc6\xd0/', 'data/sprite/\xb8\xf3\xbd\xba\xc5\xcd/', 'data/palette/'];
 const RBL_EXT = { spr: 's', act: 'a', pal: 'p' }, RBL_EXT_BACK = { s: 'spr', a: 'act', p: 'pal' };
-export function rblKeys(index) {
+/** index：payloadOf(record).index（A1：scope.json 的內容在 index.scope）；record：紀錄檔（world.uncovered＝涵蓋不了的地圖；paperdoll.tables＝眼睛進場前套進 Legacy 的
+ *  accname／spriterobename／iteminfo ClassNum 列，DBManager.js lazyInit :647-666、:5921-5934，odin-rbl-stage installLookTables）。 */
+export function rblKeys(index, record = {}) {
+  const world = record.world ?? {}, tables = record.paperdoll?.tables ?? {};
   const scope = index.scope ?? {}, byDir = {};
   for (const key of Object.keys(index.files ?? {})) {
     if (!RBL_FAMILIES.some((p) => key.startsWith(p))) continue;
@@ -74,7 +77,9 @@ export function rblKeys(index) {
   return {
     schema: 'asset-keys-rbl-v1',
     treeSha256: index.treeSha256,
-    scope: { jobs: packInts(scope.jobs ?? []), sexes: [...(scope.sexes ?? [])], hairs: packInts(scope.hairs ?? []), mobs: packInts(scope.mobs ?? []) },
+    scope: { jobs: packInts(scope.jobs ?? []), sexes: [...(scope.sexes ?? [])], hairs: packInts(scope.hairs ?? []), mobs: packInts(scope.mobs ?? []), mobsAbsent: packInts(scope.mobsAbsent ?? []) },
+    maps: { covered: sorted(scope.maps ?? []), uncovered: sorted(Object.keys(world.uncovered ?? {})) },
+    tables: { hat: tables.hat ?? {}, robe: tables.robe ?? {}, classNum: tables.classNum ?? {} },
     files: Object.fromEntries(Object.keys(byDir).sort().map((dir) => [dir, Object.entries(byDir[dir]).map(([base, exts]) => `${base}.${exts.sort().join('')}`).sort()])),
   };
 }
@@ -100,17 +105,9 @@ export function readRap1Store(dirs, rootName) {
   for (const [rel] of root.shards.head ?? []) for (const [id, bySex] of Object.entries(read(rel).entries)) for (const sex of Object.keys(bySex)) legacy.head[sex].add(id);
   for (const [rel] of root.shards.hair ?? []) for (const [k, byColor] of Object.entries(read(rel).entries)) { const [id, sex] = k.split('-'); legacy.hair[sex][id] = packInts(Object.keys(byColor)); }
   for (const [key, rel] of Object.entries(root.shards.jobsex)) { const s = read(rel); legacy.jobsex[key] = { bodyColors: packInts(Object.keys(s.body ?? {})), robe: packInts(Object.keys(s.robe ?? {})) }; }
-  const raw = { head: { male: new Set(), female: new Set() }, hair: { male: {}, female: {} }, jobsex: {}, weapon: {}, shield: {}, trail: {} };
-  for (const f of [...new Set(list.flatMap((d) => (existsSync(join(d, 'shard')) ? readdirSync(join(d, 'shard')) : [])))].filter((f) => f.startsWith('r-'))) {
-    const s = brJson(found(`shard/${f}`)), keys = Object.keys(s.entries), fam = s.family;
-    if (fam === 'head') for (const k of keys) { const [id, sex] = k.split('-'); raw.head[sex].add(id); }
-    else if (fam === 'hair') for (const k of keys) { const [id, sex, p] = k.split('-'); (raw.hair[sex][id] ??= []); if (p) raw.hair[sex][id].push(p.slice(1)); }
-    else if (fam.startsWith('js-')) raw.jobsex[fam.slice(3)] = { body: keys.includes('body'), palettes: packInts(keys.filter((k) => /^p\d+$/.test(k)).map((k) => k.slice(1))), robe: packInts(keys.filter((k) => /^r\d+$/.test(k)).map((k) => k.slice(1))) };
-    else for (const kind of ['weapon', 'shield', 'trail']) if (fam.startsWith(`${kind}-`)) raw[kind][fam.slice(kind.length + 1)] = keys.sort();
-  }
-  return rap1Keys({ root, legacy, raw });
+  return rap1Keys({ root, legacy });
 }
-export function rap1Keys({ root, legacy, raw }) {
+export function rap1Keys({ root, legacy }) {
   const ints = (set) => packInts([...set]);
   return {
     schema: 'asset-keys-rap1-v1',
@@ -124,12 +121,6 @@ export function rap1Keys({ root, legacy, raw }) {
       jobsex: mapObj(legacy.jobsex, (v) => v),
       weapon: null, // refs 沒有武器盾分片（appearance-loader.mjs:100-102）；有了就改成 {<job>-<sex>: 清單}
       shield: null,
-    },
-    raw: {
-      head: { male: ints(raw.head.male), female: ints(raw.head.female) },
-      hair: { male: mapObj(raw.hair.male, (c) => packInts(c)), female: mapObj(raw.hair.female, (c) => packInts(c)) },
-      jobsex: mapObj(raw.jobsex, (v) => v),
-      weapon: mapObj(raw.weapon, (v) => v), shield: mapObj(raw.shield, (v) => v), trail: mapObj(raw.trail, (v) => v),
     },
   };
 }

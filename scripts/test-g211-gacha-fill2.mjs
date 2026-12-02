@@ -1,5 +1,5 @@
 // G8L-211 gacha-fill2: the 147 second-batch costumes are present in the tracked Web indexes with Chinese names and
-// recorded private icons, and the 2623 earlier pool IDs (v2 = first batch included) are untouched. Reads tracked
+// recorded private icons, and the 2621 earlier pool IDs (v2 = first batch included) are untouched. Reads tracked
 // files only (no private bytes). Machine/tier membership and the 24x24 icon bytes need the private pools/icons:
 // scripts/test-g211-gacha-fill2-private.mjs.
 import assert from 'node:assert/strict';
@@ -33,10 +33,10 @@ test('fixture is the audited 147: per-machine/tier and shared counts', () => {
   assert.deepEqual(fill.items.filter((r) => r[2] === 'shared'), [[400434, '(服飾)失落的墮天使', 'shared', 'C', 20]]);
 });
 
-test('the 2623 earlier pool IDs are all still listed, and the table is exactly old + new', () => {
-  assert.equal(fill.previousIds.length, 2623);
+test('the 2621 earlier pool IDs are all still listed, and the table is exactly old + new', () => {
+  assert.equal(fill.previousIds.length, 2621);
   for (const id of fill.previousIds) assert.ok(pool.has(id), `lost pool id ${id}`);
-  assert.equal(pool.size, 2770 + invisible.size);
+  assert.equal(pool.size, 2768 + invisible.size);
   assert.deepEqual([...pool.keys()].filter((id) => !invisible.has(id)).sort((a, b) => a - b),
     [...fill.previousIds, ...fill.items.map((r) => r[0])].sort((a, b) => a - b));
 });
