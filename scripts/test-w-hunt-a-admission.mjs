@@ -281,10 +281,10 @@ test('connect loads the cache and the relay pushes update it (dashboard wiring)'
     config.combat.attack.distance = 8;
     writeFileSync(path, JSON.stringify(config)); // The press must use prepared 7, not the now-different disk value.
     const profile = await deps.farmProfile(ACCOUNT);
-    assert.deepEqual({ lootEnabled: profile.lootEnabled, skillEnabled: profile.skillEnabled, skillId: profile.skillId,
+    assert.deepEqual({ skillEnabled: profile.skillEnabled, skillId: profile.skillId,
       survivalEnabled: profile.survivalEnabled, deathRecoveryEnabled: profile.deathRecoveryEnabled,
       attackDistance: profile.attackDistance, attackMaxDistance: profile.attackMaxDistance },
-    { lootEnabled: true, skillEnabled: false, skillId: 0, survivalEnabled: true, deathRecoveryEnabled: true,
+    { skillEnabled: false, skillId: 0, survivalEnabled: true, deathRecoveryEnabled: true,
       attackDistance: 7, attackMaxDistance: 9 });
     assert.equal(profile.targetMap, undefined, 'the prepared farm profile carries no map');
     nativeAccepts('hunt', { intentVersion: 2, farmProfile: profile });
@@ -293,7 +293,7 @@ test('connect loads the cache and the relay pushes update it (dashboard wiring)'
   } finally {
     rmSync(instancesRoot, { recursive: true, force: true });
   }
-  assert.deepEqual({ ...HUNT_FARM_BASE }, { lootEnabled: true, skillEnabled: undefined, skillId: 0, survivalEnabled: true, deathRecoveryEnabled: true });
+  assert.deepEqual({ ...HUNT_FARM_BASE }, { skillEnabled: undefined, skillId: 0, survivalEnabled: true, deathRecoveryEnabled: true });
 });
 
 test('fix1 town uses the current Native revision; hunt/farm never read it', async () => {

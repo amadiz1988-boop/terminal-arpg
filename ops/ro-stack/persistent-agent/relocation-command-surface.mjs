@@ -68,7 +68,7 @@ export function existingCommandsForStep(step, context = {}) {
     case 'START_FARM':
       return { commands: [{ action: EXISTING_ACTION.START_FARM, payload: {
         targetMap: step.targetMap, mobId: step.mobId,
-        lootEnabled: true, survivalEnabled: true, deathRecoveryEnabled: true } }] };
+        survivalEnabled: true, deathRecoveryEnabled: true } }] };
     case 'VERIFY_SAVEPOINT':
     case 'VERIFY_SERVICE_ARRIVAL':
       return { commands: [] }; // observation-only

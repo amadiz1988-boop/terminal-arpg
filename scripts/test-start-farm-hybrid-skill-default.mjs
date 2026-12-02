@@ -143,7 +143,7 @@ try {
   assert.equal(hybridPayload.deathSupplyServicePlan, null, 'preserves the server-resolved death service plan boundary');
   assert.deepEqual(JSON.parse(JSON.stringify(hybridPayload.hpPotionRules)),[501,502,503,504].map(itemId=>({itemId,belowPercent:50,timeoutMs:0})));
   assert.deepEqual(Object.keys(hybridPayload).sort(), [
-    'targetMap', 'lootEnabled', 'skillEnabled', 'skillId', 'survivalEnabled',
+    'targetMap', 'skillEnabled', 'skillId', 'survivalEnabled',
     'deathRecoveryEnabled', 'combatProfile', 'attackMode', 'attackUseWeapon',
     'huntRelocationEnabled', 'attackDistance', 'attackMaxDistance', 'attackSkillSlots', 'hpPotionRules',
     'shopNpcName', 'shopServiceRoute', 'supplyNpcName', 'supplyServiceRoute', 'deathSupplyServicePlan',
