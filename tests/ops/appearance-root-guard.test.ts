@@ -10,7 +10,7 @@ import * as versions from '../../scripts/gen-dashboard-asset-versions.mjs';
 
 const ROOT = '/ro/client/appearance/root.0123456789abcdef.json';
 const OTHER = '/ro/client/appearance/root.fedcba9876543210.json';
-const TRACKED = '/ro/client/appearance/root.41760ab451181635.json';
+const TRACKED = '/ro/client/appearance/root.72b5a141f45a8d91.json';
 const PAGE = 'ops/ro-stack/dashboard/index.html';
 const link = (url = ROOT) => `<link rel="preload" as="fetch" href="${url}" crossorigin="anonymous" data-appearance-root>`;
 const page = (title: string, preload: boolean) =>
