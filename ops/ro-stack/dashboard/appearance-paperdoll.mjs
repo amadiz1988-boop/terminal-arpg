@@ -160,7 +160,10 @@ export function buildAppearanceScene(options) {
   const {profile,action,dir,showEquipment = true} = options;
   const parts = resolvedParts(options), body = parts.find(p => p.role === 'body'), commands = [];
   const frames = Object.fromEntries(parts.map(p => [p.role,p.index]));
-  for (const pass of profile.order) for (const part of parts) {
+  // Legacy draws the shield first while the entity faces 1 < direction < 6 and last otherwise (vendor/rbl/Renderer/Entity/EntityRender.js:366,
+  // 408-411 `behind`, :456-458).
+  const order = dir > 1 && dir < 6 ? ['shield',...profile.order.filter(pass => pass !== 'shield')] : profile.order;
+  for (const pass of order) for (const part of parts) {
     if (!showEquipment && EQUIPMENT.has(part.role)) continue;
     let layers = part.frame.l;
     if (pass === 'headBack') { if (!part.role.startsWith('head')) continue; layers = layers.slice(0,part.frame.s ?? 0); }
@@ -204,20 +207,36 @@ export function measureAppearanceBounds(options) {
 export async function decodeAppearanceImage(frame) {
   return createImageBitmap(new ImageData(frame.rgba,frame.width,frame.height));
 }
-export function paintCommand(ctx,c,getScratch) {
-  if (!c.image) return;
-  ctx.save(); ctx.translate(c.x,c.y); ctx.rotate(c.rotation * Math.PI/180);
-  ctx.scale(c.scaleX * (c.mirror ? -1 : 1),c.scaleY); ctx.globalAlpha = c.color[3]/255;
-  let image = c.image, scratch;
-  if (c.color.slice(0,3).some(v => v !== 255)) {
-    // One bounded reusable render surface, never a second decoded-frame cache.
-    scratch = getScratch(); scratch.width = c.sprite.width; scratch.height = c.sprite.height;
-    const tint = scratch.getContext('2d'); tint.drawImage(image,0,0); tint.globalCompositeOperation = 'multiply';
-    tint.fillStyle = `rgb(${c.color.slice(0,3).join(',')})`; tint.fillRect(0,0,scratch.width,scratch.height);
-    tint.globalCompositeOperation = 'destination-in'; tint.drawImage(image,0,0); image = scratch;
+// One tinted canvas per (frame image, colour), built once and never resized or redrawn: Safari defers drawImage from a canvas source, so a
+// shared scratch that is rewritten between layers loses or mixes layers. Borrowed from vendor/rbl/Renderer/SpriteRenderer.js:300-335
+// (getFrameCanvas; MAX_COLORS_PER_PALETTE = 8 per frame, oldest dropped) and the :323-327 comment.
+const TINTED = new WeakMap(), MAX_TINTS_PER_IMAGE = 8;
+function tintedCanvas(c,createCanvas) {
+  let byColor = TINTED.get(c.image);
+  if (!byColor) TINTED.set(c.image,byColor = new Map());
+  const key = c.color.slice(0,3).join(',');
+  let canvas = byColor.get(key);
+  if (!canvas) {
+    if (byColor.size >= MAX_TINTS_PER_IMAGE) byColor.delete(byColor.keys().next().value);
+    canvas = createCanvas(); canvas.width = c.sprite.width; canvas.height = c.sprite.height;
+    const tint = canvas.getContext('2d'); tint.drawImage(c.image,0,0); tint.globalCompositeOperation = 'multiply';
+    tint.fillStyle = `rgb(${key})`; tint.fillRect(0,0,canvas.width,canvas.height);
+    tint.globalCompositeOperation = 'destination-in'; tint.drawImage(c.image,0,0);
+    byColor.set(key,canvas);
   }
-  ctx.drawImage(image,-c.sprite.width/2,-c.sprite.height/2);
-  ctx.restore(); if (scratch) { scratch.width = 0; scratch.height = 0; }
+  return canvas;
+}
+/** createCanvas returns a NEW blank canvas per call (document / OffscreenCanvas); it is kept in the tint cache above. */
+/** snap=false keeps the authored fractional origin and -w/2 (the raw atlas renderer's own geometry, appearance-raw-worker.mjs). */
+export function paintCommand(ctx,c,createCanvas,snap = true) {
+  if (!c.image) return;
+  // Legacy truncates the layer origin, then offsets by -size >> 1 (vendor/rbl/Renderer/SpriteRenderer.js:345-347,383-386), so an
+  // odd-sized frame sits at floor(-w/2), not -w/2.
+  ctx.save(); ctx.translate(snap ? c.x | 0 : c.x,snap ? c.y | 0 : c.y); ctx.rotate(c.rotation * Math.PI/180);
+  ctx.scale(c.scaleX * (c.mirror ? -1 : 1),c.scaleY); ctx.globalAlpha = c.color[3]/255;
+  const image = c.color.slice(0,3).some(v => v !== 255) ? tintedCanvas(c,createCanvas) : c.image;
+  ctx.drawImage(image,snap ? -c.sprite.width >> 1 : -c.sprite.width/2,snap ? -c.sprite.height >> 1 : -c.sprite.height/2);
+  ctx.restore();
 }
 
 /** Same radial ellipse as the equipment window's .paperdoll-shadow (game-glass.css), centred on the feet anchor. */
@@ -236,9 +255,7 @@ export function createAppearancePaperdoll({loader,lookApi,canvas,fit = globalThi
   const ctx = canvas.getContext('2d');
   let status = 'hidden';
   const setStatus = next => { status = next; onStatusChange(next); };
-  let tintSurface;
-  const getScratch = () => tintSurface ??= documentRef.createElement('canvas');
-  const releaseScratch = () => { if (tintSurface) { tintSurface.width=0;tintSurface.height=0; } };
+  const createCanvas = () => documentRef.createElement('canvas');
   const wake = () => { if (ownRaf && visible && !destroyed && bounds && raf === null) raf = requestFrame(tick => { raf = null; draw(tick); wake(); }); };
   function clear() { ctx.clearRect(0,0,canvas.width,canvas.height); }
   function materialize() {
@@ -284,7 +301,7 @@ export function createAppearancePaperdoll({loader,lookApi,canvas,fit = globalThi
     // portrait ('fine') shares this same painter (#700) instead of a CSS ellipse.
     if (shadow) paintShadow(ctx,layout.shadow);
     ctx.save(); ctx.imageSmoothingEnabled = false; ctx.translate(layout.left,layout.top); ctx.scale(layout.scale,layout.scale);
-    for (const c of scene.commands) paintCommand(ctx,c,getScratch);
+    for (const c of scene.commands) paintCommand(ctx,c,createCanvas);
     ctx.restore();
     canvas.dataset.appearanceFrames = JSON.stringify(scene.frames);
     return scene;
@@ -297,9 +314,9 @@ export function createAppearancePaperdoll({loader,lookApi,canvas,fit = globalThi
   },async setVisible(value) {
     value = Boolean(value); if (value === visible || destroyed) return;
     visible = value; startedAt = null;
-    if (!visible) { generation++; loader.release('paperdoll'); plan=[];bounds=null;clear();releaseScratch(); if (raf !== null) cancelFrame(raf);raf=null;setStatus('hidden'); }
+    if (!visible) { generation++; loader.release('paperdoll'); plan=[];bounds=null;clear(); if (raf !== null) cancelFrame(raf);raf=null;setStatus('hidden'); }
     else {await refresh();wake();}
-  },destroy() { visible=false;destroyed=true;generation++;if(raf !== null)cancelFrame(raf);raf=null;loader.release('paperdoll');unsubscribe();plan=[];bounds=null;clear();releaseScratch(); }};
+  },destroy() { visible=false;destroyed=true;generation++;if(raf !== null)cancelFrame(raf);raf=null;loader.release('paperdoll');unsubscribe();plan=[];bounds=null;clear(); }};
 }
 
 export function appearanceRootUrl(documentRef = globalThis.document) {

@@ -19,7 +19,9 @@ export const CAUSES = Object.freeze({
   shieldOrder: 'shield drawn after the body in every direction; Legacy draws it before the robe and body when 1 < direction < 6 '
     + '(vendor/rbl/Renderer/Entity/EntityRender.js:366-385 `behind`, :456-458)',
   attackGroup: "paperdoll 'attack' plays ACT group 32-39 (PROFILE.groups.attack, appearance-pack.mjs); Legacy setAction(ATTACK) plays "
-    + 'ATTACK1/2/3 by weapon (DB.getWeaponAction) and the attack slice frame (vendor/rbl/Renderer/Entity/EntityAction.js:94-112)',
+    + 'ATTACK1/2/3 by weapon (DB.getWeaponAction) and the attack slice frame (vendor/rbl/Renderer/Entity/EntityAction.js:94-112). Open on purpose: '
+    + 'the group map is the shipped pack contract (PROFILE.groups in appearance-pack.mjs / ro-appearance-consumer.mjs / ro-appearance-pack.mjs, built-pack goldens, '
+    + 'appearance-raw-* use attack=32 as READYFIGHT), so moving it to ATTACK1 (40) plus weapon-chosen ATTACK2/3 is a pack-format change outside U4',
   unexplained: 'left after the rules above; read the cell',
 });
 

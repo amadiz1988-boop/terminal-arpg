@@ -10,7 +10,7 @@ export async function buildRawAtlas(plan,ledger,options,deliver) {
   options.signal?.throwIfAborted();const known=new Set(options.knownPages??[]),base=packRawCells(plan.cells);
   let serial=0;
   function raster(packing,cells,original=plan.cells) {
-    const result=[];let output,source,scratch;
+    const result=[];let output,source;
     try {
       for(const page of packing.pages) {
         if(known.has(page.key))continue;
@@ -20,23 +20,23 @@ export async function buildRawAtlas(plan,ledger,options,deliver) {
         const max=Math.max(...page.cells.map(p=>{const c=cells[p.index];return c.commands?Math.max(...c.commands.map(r=>original[r.cell].width*original[r.cell].height*4)):c.width*c.height*4;}));
         const temp='surface:'+serial;ledger.reserve(temp,max*4);
         try {
-          source=new OffscreenCanvas(1,1);scratch=new OffscreenCanvas(1,1);
+          source=new OffscreenCanvas(1,1);
           const paint=(c,cell)=>{
             const sprite=convertRawFrame(cell.spr,cell.index,cell.palette);source.width=sprite.width;source.height=sprite.height;
             source.getContext('2d').putImageData(new ImageData(sprite.rgba,sprite.width,sprite.height),0,0);
-            paintCommand(ctx,{...c,sprite,image:source,color:[...cell.color.slice(0,3),255]},()=>scratch);
+            paintCommand(ctx,{...c,sprite,image:source,color:[...cell.color.slice(0,3),255]},()=>new OffscreenCanvas(1,1),false);
           };
           for(const p of page.cells) {
             const cell=cells[p.index];ctx.save();ctx.beginPath();ctx.rect(p.x,p.y,cell.width,cell.height);ctx.clip();
             if(cell.commands){ctx.translate(p.x-cell.left,p.y-cell.top);for(const c of cell.commands){const originalCell=original[c.cell];
               // Retain authored transforms rather than decompose a mirrored matrix.
               const sprite=convertRawFrame(originalCell.spr,originalCell.index,originalCell.palette);source.width=sprite.width;source.height=sprite.height;source.getContext('2d').putImageData(new ImageData(sprite.rgba,sprite.width,sprite.height),0,0);
-              ctx.save();ctx.transform(c.a,c.b,c.c,c.d,c.x,c.y);paintCommand(ctx,{x:0,y:0,rotation:0,scaleX:1,scaleY:1,mirror:false,color:originalCell.color,sprite,image:source},()=>scratch);ctx.restore();
+              ctx.save();ctx.transform(c.a,c.b,c.c,c.d,c.x,c.y);paintCommand(ctx,{x:0,y:0,rotation:0,scaleX:1,scaleY:1,mirror:false,color:originalCell.color,sprite,image:source},()=>new OffscreenCanvas(1,1),false);ctx.restore();
             }} else paint({x:p.x+cell.width/2,y:p.y+cell.height/2,rotation:0,scaleX:1,scaleY:1,mirror:false},cell);
             ctx.restore();
           }
           const image=output.transferToImageBitmap();result.push({key:page.key,image,width:page.width,height:page.height,bytes});
-        }finally{if(source)source.width=source.height=0;if(scratch)scratch.width=scratch.height=0;ledger.remove(temp);}
+        }finally{if(source)source.width=source.height=0;ledger.remove(temp);}
         output.width=output.height=0;output=null;
       }
       return result;

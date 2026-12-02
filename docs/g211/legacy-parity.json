@@ -1394,838 +1394,16 @@
  "causes": {
   "halfPixel": "odd-sized frame lands 1px right/down: paintCommand draws at (-w/2, -h/2) (appearance-paperdoll.mjs paintCommand), Legacy at (-size >> 1) after truncating the layer origin (vendor/rbl/Renderer/SpriteRenderer.js:345-347,383-386); gone when every frame is even-sized",
   "shieldOrder": "shield drawn after the body in every direction; Legacy draws it before the robe and body when 1 < direction < 6 (vendor/rbl/Renderer/Entity/EntityRender.js:366-385 `behind`, :456-458)",
-  "attackGroup": "paperdoll 'attack' plays ACT group 32-39 (PROFILE.groups.attack, appearance-pack.mjs); Legacy setAction(ATTACK) plays ATTACK1/2/3 by weapon (DB.getWeaponAction) and the attack slice frame (vendor/rbl/Renderer/Entity/EntityAction.js:94-112)",
+  "attackGroup": "paperdoll 'attack' plays ACT group 32-39 (PROFILE.groups.attack, appearance-pack.mjs); Legacy setAction(ATTACK) plays ATTACK1/2/3 by weapon (DB.getWeaponAction) and the attack slice frame (vendor/rbl/Renderer/Entity/EntityAction.js:94-112). Open on purpose: the group map is the shipped pack contract (PROFILE.groups in appearance-pack.mjs / ro-appearance-consumer.mjs / ro-appearance-pack.mjs, built-pack goldens, appearance-raw-* use attack=32 as READYFIGHT), so moving it to ATTACK1 (40) plus weapon-chosen ATTACK2/3 is a pack-format change outside U4",
   "unexplained": "left after the rules above; read the cell"
  },
  "knownDiffs": [
-  {
-   "cell": "body|stand|0",
-   "layer": "body",
-   "action": "stand",
-   "dir": 0,
-   "diffPixels": 896,
-   "maxDelta": 255,
-   "causes": [
-    "halfPixel"
-   ]
-  },
-  {
-   "cell": "body|stand|1",
-   "layer": "body",
-   "action": "stand",
-   "dir": 1,
-   "diffPixels": 896,
-   "maxDelta": 255,
-   "causes": [
-    "halfPixel"
-   ]
-  },
-  {
-   "cell": "body|stand|2",
-   "layer": "body",
-   "action": "stand",
-   "dir": 2,
-   "diffPixels": 896,
-   "maxDelta": 255,
-   "causes": [
-    "halfPixel"
-   ]
-  },
-  {
-   "cell": "body|stand|3",
-   "layer": "body",
-   "action": "stand",
-   "dir": 3,
-   "diffPixels": 896,
-   "maxDelta": 255,
-   "causes": [
-    "halfPixel"
-   ]
-  },
-  {
-   "cell": "body|stand|4",
-   "layer": "body",
-   "action": "stand",
-   "dir": 4,
-   "diffPixels": 896,
-   "maxDelta": 255,
-   "causes": [
-    "halfPixel"
-   ]
-  },
-  {
-   "cell": "body|stand|5",
-   "layer": "body",
-   "action": "stand",
-   "dir": 5,
-   "diffPixels": 872,
-   "maxDelta": 255,
-   "causes": [
-    "halfPixel"
-   ]
-  },
-  {
-   "cell": "body|stand|6",
-   "layer": "body",
-   "action": "stand",
-   "dir": 6,
-   "diffPixels": 872,
-   "maxDelta": 255,
-   "causes": [
-    "halfPixel"
-   ]
-  },
-  {
-   "cell": "body|stand|7",
-   "layer": "body",
-   "action": "stand",
-   "dir": 7,
-   "diffPixels": 872,
-   "maxDelta": 255,
-   "causes": [
-    "halfPixel"
-   ]
-  },
-  {
-   "cell": "body+hair|stand|0",
-   "layer": "hair",
-   "action": "stand",
-   "dir": 0,
-   "diffPixels": 1108,
-   "maxDelta": 255,
-   "causes": [
-    "halfPixel"
-   ]
-  },
-  {
-   "cell": "body+hair|stand|1",
-   "layer": "hair",
-   "action": "stand",
-   "dir": 1,
-   "diffPixels": 1108,
-   "maxDelta": 255,
-   "causes": [
-    "halfPixel"
-   ]
-  },
-  {
-   "cell": "body+hair|stand|2",
-   "layer": "hair",
-   "action": "stand",
-   "dir": 2,
-   "diffPixels": 1108,
-   "maxDelta": 255,
-   "causes": [
-    "halfPixel"
-   ]
-  },
-  {
-   "cell": "body+hair|stand|3",
-   "layer": "hair",
-   "action": "stand",
-   "dir": 3,
-   "diffPixels": 1108,
-   "maxDelta": 255,
-   "causes": [
-    "halfPixel"
-   ]
-  },
-  {
-   "cell": "body+hair|stand|4",
-   "layer": "hair",
-   "action": "stand",
-   "dir": 4,
-   "diffPixels": 1108,
-   "maxDelta": 255,
-   "causes": [
-    "halfPixel"
-   ]
-  },
-  {
-   "cell": "body+hair|stand|5",
-   "layer": "hair",
-   "action": "stand",
-   "dir": 5,
-   "diffPixels": 1076,
-   "maxDelta": 255,
-   "causes": [
-    "halfPixel"
-   ]
-  },
-  {
-   "cell": "body+hair|stand|6",
-   "layer": "hair",
-   "action": "stand",
-   "dir": 6,
-   "diffPixels": 1076,
-   "maxDelta": 255,
-   "causes": [
-    "halfPixel"
-   ]
-  },
-  {
-   "cell": "body+hair|stand|7",
-   "layer": "hair",
-   "action": "stand",
-   "dir": 7,
-   "diffPixels": 1076,
-   "maxDelta": 255,
-   "causes": [
-    "halfPixel"
-   ]
-  },
-  {
-   "cell": "body+headTop|stand|0",
-   "layer": "headTop",
-   "action": "stand",
-   "dir": 0,
-   "diffPixels": 1029,
-   "maxDelta": 255,
-   "causes": [
-    "halfPixel"
-   ]
-  },
-  {
-   "cell": "body+headTop|stand|1",
-   "layer": "headTop",
-   "action": "stand",
-   "dir": 1,
-   "diffPixels": 1029,
-   "maxDelta": 255,
-   "causes": [
-    "halfPixel"
-   ]
-  },
-  {
-   "cell": "body+headTop|stand|2",
-   "layer": "headTop",
-   "action": "stand",
-   "dir": 2,
-   "diffPixels": 1029,
-   "maxDelta": 255,
-   "causes": [
-    "halfPixel"
-   ]
-  },
-  {
-   "cell": "body+headTop|stand|3",
-   "layer": "headTop",
-   "action": "stand",
-   "dir": 3,
-   "diffPixels": 1029,
-   "maxDelta": 255,
-   "causes": [
-    "halfPixel"
-   ]
-  },
-  {
-   "cell": "body+headTop|stand|4",
-   "layer": "headTop",
-   "action": "stand",
-   "dir": 4,
-   "diffPixels": 1029,
-   "maxDelta": 255,
-   "causes": [
-    "halfPixel"
-   ]
-  },
-  {
-   "cell": "body+headTop|stand|5",
-   "layer": "headTop",
-   "action": "stand",
-   "dir": 5,
-   "diffPixels": 1001,
-   "maxDelta": 255,
-   "causes": [
-    "halfPixel"
-   ]
-  },
-  {
-   "cell": "body+headTop|stand|6",
-   "layer": "headTop",
-   "action": "stand",
-   "dir": 6,
-   "diffPixels": 1001,
-   "maxDelta": 255,
-   "causes": [
-    "halfPixel"
-   ]
-  },
-  {
-   "cell": "body+headTop|stand|7",
-   "layer": "headTop",
-   "action": "stand",
-   "dir": 7,
-   "diffPixels": 1001,
-   "maxDelta": 255,
-   "causes": [
-    "halfPixel"
-   ]
-  },
-  {
-   "cell": "body+headMid|stand|0",
-   "layer": "headMid",
-   "action": "stand",
-   "dir": 0,
-   "diffPixels": 949,
-   "maxDelta": 255,
-   "causes": [
-    "halfPixel"
-   ]
-  },
-  {
-   "cell": "body+headMid|stand|1",
-   "layer": "headMid",
-   "action": "stand",
-   "dir": 1,
-   "diffPixels": 949,
-   "maxDelta": 255,
-   "causes": [
-    "halfPixel"
-   ]
-  },
-  {
-   "cell": "body+headMid|stand|2",
-   "layer": "headMid",
-   "action": "stand",
-   "dir": 2,
-   "diffPixels": 949,
-   "maxDelta": 255,
-   "causes": [
-    "halfPixel"
-   ]
-  },
-  {
-   "cell": "body+headMid|stand|3",
-   "layer": "headMid",
-   "action": "stand",
-   "dir": 3,
-   "diffPixels": 949,
-   "maxDelta": 255,
-   "causes": [
-    "halfPixel"
-   ]
-  },
-  {
-   "cell": "body+headMid|stand|4",
-   "layer": "headMid",
-   "action": "stand",
-   "dir": 4,
-   "diffPixels": 949,
-   "maxDelta": 255,
-   "causes": [
-    "halfPixel"
-   ]
-  },
-  {
-   "cell": "body+headMid|stand|5",
-   "layer": "headMid",
-   "action": "stand",
-   "dir": 5,
-   "diffPixels": 922,
-   "maxDelta": 255,
-   "causes": [
-    "halfPixel"
-   ]
-  },
-  {
-   "cell": "body+headMid|stand|6",
-   "layer": "headMid",
-   "action": "stand",
-   "dir": 6,
-   "diffPixels": 922,
-   "maxDelta": 255,
-   "causes": [
-    "halfPixel"
-   ]
-  },
-  {
-   "cell": "body+headMid|stand|7",
-   "layer": "headMid",
-   "action": "stand",
-   "dir": 7,
-   "diffPixels": 922,
-   "maxDelta": 255,
-   "causes": [
-    "halfPixel"
-   ]
-  },
-  {
-   "cell": "body+headBottom|stand|0",
-   "layer": "headBottom",
-   "action": "stand",
-   "dir": 0,
-   "diffPixels": 917,
-   "maxDelta": 255,
-   "causes": [
-    "halfPixel"
-   ]
-  },
-  {
-   "cell": "body+headBottom|stand|1",
-   "layer": "headBottom",
-   "action": "stand",
-   "dir": 1,
-   "diffPixels": 917,
-   "maxDelta": 255,
-   "causes": [
-    "halfPixel"
-   ]
-  },
-  {
-   "cell": "body+headBottom|stand|2",
-   "layer": "headBottom",
-   "action": "stand",
-   "dir": 2,
-   "diffPixels": 917,
-   "maxDelta": 255,
-   "causes": [
-    "halfPixel"
-   ]
-  },
-  {
-   "cell": "body+headBottom|stand|3",
-   "layer": "headBottom",
-   "action": "stand",
-   "dir": 3,
-   "diffPixels": 918,
-   "maxDelta": 255,
-   "causes": [
-    "halfPixel"
-   ]
-  },
-  {
-   "cell": "body+headBottom|stand|4",
-   "layer": "headBottom",
-   "action": "stand",
-   "dir": 4,
-   "diffPixels": 917,
-   "maxDelta": 255,
-   "causes": [
-    "halfPixel"
-   ]
-  },
-  {
-   "cell": "body+headBottom|stand|5",
-   "layer": "headBottom",
-   "action": "stand",
-   "dir": 5,
-   "diffPixels": 893,
-   "maxDelta": 255,
-   "causes": [
-    "halfPixel"
-   ]
-  },
-  {
-   "cell": "body+headBottom|stand|6",
-   "layer": "headBottom",
-   "action": "stand",
-   "dir": 6,
-   "diffPixels": 893,
-   "maxDelta": 255,
-   "causes": [
-    "halfPixel"
-   ]
-  },
-  {
-   "cell": "body+headBottom|stand|7",
-   "layer": "headBottom",
-   "action": "stand",
-   "dir": 7,
-   "diffPixels": 893,
-   "maxDelta": 255,
-   "causes": [
-    "halfPixel"
-   ]
-  },
-  {
-   "cell": "body+robe|stand|0",
-   "layer": "robe",
-   "action": "stand",
-   "dir": 0,
-   "diffPixels": 1053,
-   "maxDelta": 255,
-   "causes": [
-    "halfPixel"
-   ]
-  },
-  {
-   "cell": "body+robe|stand|1",
-   "layer": "robe",
-   "action": "stand",
-   "dir": 1,
-   "diffPixels": 1053,
-   "maxDelta": 255,
-   "causes": [
-    "halfPixel"
-   ]
-  },
-  {
-   "cell": "body+robe|stand|2",
-   "layer": "robe",
-   "action": "stand",
-   "dir": 2,
-   "diffPixels": 1053,
-   "maxDelta": 255,
-   "causes": [
-    "halfPixel"
-   ]
-  },
-  {
-   "cell": "body+robe|stand|3",
-   "layer": "robe",
-   "action": "stand",
-   "dir": 3,
-   "diffPixels": 1053,
-   "maxDelta": 255,
-   "causes": [
-    "halfPixel"
-   ]
-  },
-  {
-   "cell": "body+robe|stand|4",
-   "layer": "robe",
-   "action": "stand",
-   "dir": 4,
-   "diffPixels": 1053,
-   "maxDelta": 255,
-   "causes": [
-    "halfPixel"
-   ]
-  },
-  {
-   "cell": "body+robe|stand|5",
-   "layer": "robe",
-   "action": "stand",
-   "dir": 5,
-   "diffPixels": 1030,
-   "maxDelta": 255,
-   "causes": [
-    "halfPixel"
-   ]
-  },
-  {
-   "cell": "body+robe|stand|6",
-   "layer": "robe",
-   "action": "stand",
-   "dir": 6,
-   "diffPixels": 1030,
-   "maxDelta": 255,
-   "causes": [
-    "halfPixel"
-   ]
-  },
-  {
-   "cell": "body+robe|stand|7",
-   "layer": "robe",
-   "action": "stand",
-   "dir": 7,
-   "diffPixels": 1030,
-   "maxDelta": 255,
-   "causes": [
-    "halfPixel"
-   ]
-  },
-  {
-   "cell": "body+weapon|stand|0",
-   "layer": "weapon",
-   "action": "stand",
-   "dir": 0,
-   "diffPixels": 983,
-   "maxDelta": 255,
-   "causes": [
-    "halfPixel"
-   ]
-  },
-  {
-   "cell": "body+weapon|stand|1",
-   "layer": "weapon",
-   "action": "stand",
-   "dir": 1,
-   "diffPixels": 983,
-   "maxDelta": 255,
-   "causes": [
-    "halfPixel"
-   ]
-  },
-  {
-   "cell": "body+weapon|stand|2",
-   "layer": "weapon",
-   "action": "stand",
-   "dir": 2,
-   "diffPixels": 983,
-   "maxDelta": 255,
-   "causes": [
-    "halfPixel"
-   ]
-  },
-  {
-   "cell": "body+weapon|stand|3",
-   "layer": "weapon",
-   "action": "stand",
-   "dir": 3,
-   "diffPixels": 983,
-   "maxDelta": 255,
-   "causes": [
-    "halfPixel"
-   ]
-  },
-  {
-   "cell": "body+weapon|stand|4",
-   "layer": "weapon",
-   "action": "stand",
-   "dir": 4,
-   "diffPixels": 983,
-   "maxDelta": 255,
-   "causes": [
-    "halfPixel"
-   ]
-  },
-  {
-   "cell": "body+weapon|stand|5",
-   "layer": "weapon",
-   "action": "stand",
-   "dir": 5,
-   "diffPixels": 961,
-   "maxDelta": 255,
-   "causes": [
-    "halfPixel"
-   ]
-  },
-  {
-   "cell": "body+weapon|stand|6",
-   "layer": "weapon",
-   "action": "stand",
-   "dir": 6,
-   "diffPixels": 961,
-   "maxDelta": 255,
-   "causes": [
-    "halfPixel"
-   ]
-  },
-  {
-   "cell": "body+weapon|stand|7",
-   "layer": "weapon",
-   "action": "stand",
-   "dir": 7,
-   "diffPixels": 961,
-   "maxDelta": 255,
-   "causes": [
-    "halfPixel"
-   ]
-  },
-  {
-   "cell": "body+shield|stand|0",
-   "layer": "shield",
-   "action": "stand",
-   "dir": 0,
-   "diffPixels": 1000,
-   "maxDelta": 255,
-   "causes": [
-    "halfPixel"
-   ]
-  },
-  {
-   "cell": "body+shield|stand|1",
-   "layer": "shield",
-   "action": "stand",
-   "dir": 1,
-   "diffPixels": 1000,
-   "maxDelta": 255,
-   "causes": [
-    "halfPixel"
-   ]
-  },
-  {
-   "cell": "body+shield|stand|2",
-   "layer": "shield",
-   "action": "stand",
-   "dir": 2,
-   "diffPixels": 1000,
-   "maxDelta": 255,
-   "causes": [
-    "halfPixel",
-    "shieldOrder"
-   ]
-  },
-  {
-   "cell": "body+shield|stand|3",
-   "layer": "shield",
-   "action": "stand",
-   "dir": 3,
-   "diffPixels": 1000,
-   "maxDelta": 255,
-   "causes": [
-    "halfPixel",
-    "shieldOrder"
-   ]
-  },
-  {
-   "cell": "body+shield|stand|4",
-   "layer": "shield",
-   "action": "stand",
-   "dir": 4,
-   "diffPixels": 1000,
-   "maxDelta": 255,
-   "causes": [
-    "halfPixel",
-    "shieldOrder"
-   ]
-  },
-  {
-   "cell": "body+shield|stand|5",
-   "layer": "shield",
-   "action": "stand",
-   "dir": 5,
-   "diffPixels": 978,
-   "maxDelta": 255,
-   "causes": [
-    "halfPixel",
-    "shieldOrder"
-   ]
-  },
-  {
-   "cell": "body+shield|stand|6",
-   "layer": "shield",
-   "action": "stand",
-   "dir": 6,
-   "diffPixels": 978,
-   "maxDelta": 255,
-   "causes": [
-    "halfPixel"
-   ]
-  },
-  {
-   "cell": "body+shield|stand|7",
-   "layer": "shield",
-   "action": "stand",
-   "dir": 7,
-   "diffPixels": 978,
-   "maxDelta": 255,
-   "causes": [
-    "halfPixel"
-   ]
-  },
-  {
-   "cell": "body+hair+headTop+headMid+headBottom+robe+weapon+shield|stand|0",
-   "layer": "all",
-   "action": "stand",
-   "dir": 0,
-   "diffPixels": 1435,
-   "maxDelta": 255,
-   "causes": [
-    "halfPixel"
-   ]
-  },
-  {
-   "cell": "body+hair+headTop+headMid+headBottom+robe+weapon+shield|stand|1",
-   "layer": "all",
-   "action": "stand",
-   "dir": 1,
-   "diffPixels": 1435,
-   "maxDelta": 255,
-   "causes": [
-    "halfPixel"
-   ]
-  },
-  {
-   "cell": "body+hair+headTop+headMid+headBottom+robe+weapon+shield|stand|2",
-   "layer": "all",
-   "action": "stand",
-   "dir": 2,
-   "diffPixels": 1435,
-   "maxDelta": 255,
-   "causes": [
-    "halfPixel",
-    "shieldOrder"
-   ]
-  },
-  {
-   "cell": "body+hair+headTop+headMid+headBottom+robe+weapon+shield|stand|3",
-   "layer": "all",
-   "action": "stand",
-   "dir": 3,
-   "diffPixels": 1436,
-   "maxDelta": 255,
-   "causes": [
-    "halfPixel",
-    "shieldOrder"
-   ]
-  },
-  {
-   "cell": "body+hair+headTop+headMid+headBottom+robe+weapon+shield|stand|4",
-   "layer": "all",
-   "action": "stand",
-   "dir": 4,
-   "diffPixels": 1435,
-   "maxDelta": 255,
-   "causes": [
-    "halfPixel",
-    "shieldOrder"
-   ]
-  },
-  {
-   "cell": "body+hair+headTop+headMid+headBottom+robe+weapon+shield|stand|5",
-   "layer": "all",
-   "action": "stand",
-   "dir": 5,
-   "diffPixels": 1406,
-   "maxDelta": 255,
-   "causes": [
-    "halfPixel",
-    "shieldOrder"
-   ]
-  },
-  {
-   "cell": "body+hair+headTop+headMid+headBottom+robe+weapon+shield|stand|6",
-   "layer": "all",
-   "action": "stand",
-   "dir": 6,
-   "diffPixels": 1406,
-   "maxDelta": 255,
-   "causes": [
-    "halfPixel"
-   ]
-  },
-  {
-   "cell": "body+hair+headTop+headMid+headBottom+robe+weapon+shield|stand|7",
-   "layer": "all",
-   "action": "stand",
-   "dir": 7,
-   "diffPixels": 1406,
-   "maxDelta": 255,
-   "causes": [
-    "halfPixel"
-   ]
-  },
-  {
-   "cell": "body+shield|walk|2",
-   "layer": "shield",
-   "action": "walk",
-   "dir": 2,
-   "diffPixels": 78,
-   "maxDelta": 170,
-   "causes": [
-    "shieldOrder"
-   ]
-  },
-  {
-   "cell": "body+shield|walk|4",
-   "layer": "shield",
-   "action": "walk",
-   "dir": 4,
-   "diffPixels": 78,
-   "maxDelta": 170,
-   "causes": [
-    "shieldOrder"
-   ]
-  },
   {
    "cell": "body|attack|0",
    "layer": "body",
    "action": "attack",
    "dir": 0,
-   "diffPixels": 888,
+   "diffPixels": 901,
    "maxDelta": 255,
    "causes": [
     "halfPixel",
@@ -2237,7 +1415,7 @@
    "layer": "body",
    "action": "attack",
    "dir": 2,
-   "diffPixels": 888,
+   "diffPixels": 901,
    "maxDelta": 255,
    "causes": [
     "halfPixel",
@@ -2249,7 +1427,7 @@
    "layer": "body",
    "action": "attack",
    "dir": 4,
-   "diffPixels": 888,
+   "diffPixels": 901,
    "maxDelta": 255,
    "causes": [
     "halfPixel",
@@ -2261,7 +1439,7 @@
    "layer": "body",
    "action": "attack",
    "dir": 6,
-   "diffPixels": 888,
+   "diffPixels": 901,
    "maxDelta": 255,
    "causes": [
     "halfPixel",
@@ -2273,7 +1451,7 @@
    "layer": "hair",
    "action": "attack",
    "dir": 0,
-   "diffPixels": 1089,
+   "diffPixels": 1111,
    "maxDelta": 255,
    "causes": [
     "halfPixel",
@@ -2285,7 +1463,7 @@
    "layer": "hair",
    "action": "attack",
    "dir": 2,
-   "diffPixels": 1089,
+   "diffPixels": 1111,
    "maxDelta": 255,
    "causes": [
     "halfPixel",
@@ -2297,7 +1475,7 @@
    "layer": "hair",
    "action": "attack",
    "dir": 4,
-   "diffPixels": 1089,
+   "diffPixels": 1111,
    "maxDelta": 255,
    "causes": [
     "halfPixel",
@@ -2309,7 +1487,7 @@
    "layer": "hair",
    "action": "attack",
    "dir": 6,
-   "diffPixels": 1088,
+   "diffPixels": 1111,
    "maxDelta": 255,
    "causes": [
     "halfPixel",
@@ -2321,7 +1499,7 @@
    "layer": "weapon",
    "action": "attack",
    "dir": 0,
-   "diffPixels": 1039,
+   "diffPixels": 1034,
    "maxDelta": 255,
    "causes": [
     "halfPixel",
@@ -2333,7 +1511,7 @@
    "layer": "weapon",
    "action": "attack",
    "dir": 2,
-   "diffPixels": 1039,
+   "diffPixels": 1034,
    "maxDelta": 255,
    "causes": [
     "halfPixel",
@@ -2345,7 +1523,7 @@
    "layer": "weapon",
    "action": "attack",
    "dir": 4,
-   "diffPixels": 1039,
+   "diffPixels": 1034,
    "maxDelta": 255,
    "causes": [
     "halfPixel",
@@ -2357,7 +1535,7 @@
    "layer": "weapon",
    "action": "attack",
    "dir": 6,
-   "diffPixels": 992,
+   "diffPixels": 1035,
    "maxDelta": 255,
    "causes": [
     "halfPixel",
@@ -2369,7 +1547,7 @@
    "layer": "shield",
    "action": "attack",
    "dir": 0,
-   "diffPixels": 987,
+   "diffPixels": 1004,
    "maxDelta": 255,
    "causes": [
     "halfPixel",
@@ -2381,7 +1559,7 @@
    "layer": "shield",
    "action": "attack",
    "dir": 2,
-   "diffPixels": 987,
+   "diffPixels": 1004,
    "maxDelta": 255,
    "causes": [
     "halfPixel",
@@ -2393,7 +1571,7 @@
    "layer": "shield",
    "action": "attack",
    "dir": 4,
-   "diffPixels": 987,
+   "diffPixels": 1004,
    "maxDelta": 255,
    "causes": [
     "halfPixel",
@@ -2405,7 +1583,7 @@
    "layer": "shield",
    "action": "attack",
    "dir": 6,
-   "diffPixels": 988,
+   "diffPixels": 1004,
    "maxDelta": 255,
    "causes": [
     "halfPixel",
@@ -2425,42 +1603,42 @@
    {
     "cell": "body+hair+headTop|stand|0",
     "legacyLost": 0,
-    "oursLost": 215
+    "oursLost": 0
    },
    {
     "cell": "body+hair+headTop|stand|1",
     "legacyLost": 0,
-    "oursLost": 215
+    "oursLost": 0
    },
    {
     "cell": "body+hair+headTop|stand|2",
     "legacyLost": 0,
-    "oursLost": 215
+    "oursLost": 0
    },
    {
     "cell": "body+hair+headTop|stand|3",
     "legacyLost": 0,
-    "oursLost": 215
+    "oursLost": 0
    },
    {
     "cell": "body+hair+headTop|stand|4",
     "legacyLost": 0,
-    "oursLost": 215
+    "oursLost": 0
    },
    {
     "cell": "body+hair+headTop|stand|5",
     "legacyLost": 0,
-    "oursLost": 213
+    "oursLost": 0
    },
    {
     "cell": "body+hair+headTop|stand|6",
     "legacyLost": 0,
-    "oursLost": 213
+    "oursLost": 0
    },
    {
     "cell": "body+hair+headTop|stand|7",
     "legacyLost": 0,
-    "oursLost": 213
+    "oursLost": 0
    },
    {
     "cell": "body|stand|0",
@@ -2469,12 +1647,6 @@
    }
   ],
   "staticViolations": [
-   {
-    "file": "ops/ro-stack/dashboard/appearance-paperdoll.mjs",
-    "fn": "paintCommand",
-    "canvas": "scratch",
-    "assessment": "confirmed: one shared scratch is rewritten for every tinted layer and resized to 0 right after the drawImage; under the flush model every tinted layer is lost (iosFlush.cells, 213-215 px each). Legacy caches one canvas per frame/palette/colour (SpriteRenderer.js:323-350). Handed to U4."
-   },
    {
     "file": "ops/ro-stack/dashboard/login-ambient.js",
     "fn": "drawGalaxy",
