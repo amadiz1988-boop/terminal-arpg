@@ -6,6 +6,11 @@ import { weaponSprites, shieldSprite } from './appearance-weapon-sprite.mjs';
 const LOOK_FIELDS = ['job','hair','weapon','shield','headBottom','headTop','headMid','hairColor','clothesColor','robe','sex','body'];
 const HEAD = new Set(['hair','headTop','headMid','headBottom']);
 const EQUIPMENT = new Set(['headTop','headMid','headBottom','robe','weapon','weaponTrail','shield']);
+// Legacy's entity bounding rect is body-only (EntityRender.js renderLayer `type === 'body'`): the weapon, its trail and the shield never
+// move the anchor or the fit, they may overflow or be cropped.
+// Deviation from Legacy (full alpha): the swing arc is a large opaque sprite, at full strength it whitens the torso it crosses.
+const TRAIL_ALPHA = 0.5;
+const OUTSIDE_BOUNDS = new Set(['weapon','weaponTrail','shield']);
 const ACTIONS = new Set(['stand','walk','sit','attack','attack2','attack3']);
 export function normalizeAppearanceLook(input) {
   const look = Array.isArray(input) && input.length === 12 ? Object.fromEntries(LOOK_FIELDS.map((k,i) => [k,input[i]])) : input;
@@ -218,6 +223,7 @@ export function measureAppearanceBounds(options) {
     {a:[Math.max(...anchors.map(a => a[0])),Math.max(...anchors.map(a => a[1]))]},
   ] : [null];
   for (const part of parts) for (let index = 0; index < part.direction.f.length; index++) {
+    if (OUTSIDE_BOUNDS.has(part.role)) break;
     const frame = part.direction.f[index];
     for (const body of bodies) for (const layer of frame.l) {
       if (part.role === 'robe' && !part.value.entry.pass?.[action]?.[dir]) continue;
@@ -257,7 +263,11 @@ export function paintCommand(ctx,c,createCanvas,snap = true) {
   // Legacy truncates the layer origin, then offsets by -size >> 1 (vendor/rbl/Renderer/SpriteRenderer.js:345-347,383-386), so an
   // odd-sized frame sits at floor(-w/2), not -w/2.
   ctx.save(); ctx.translate(snap ? c.x | 0 : c.x,snap ? c.y | 0 : c.y); ctx.rotate(c.rotation * Math.PI/180);
-  ctx.scale(c.scaleX * (c.mirror ? -1 : 1),c.scaleY); ctx.globalAlpha = c.color[3]/255;
+  // The trail is an opaque palette sprite; drawn over the body it would hide it, so it uses Legacy's additive blend (SpriteRenderer.js:48-49
+  // `isBlendModeOne`: SRC_ALPHA, ONE), which only brightens what is under it.
+  const trail = c.role === 'weaponTrail';
+  if (trail) ctx.globalCompositeOperation = 'lighter';
+  ctx.scale(c.scaleX * (c.mirror ? -1 : 1),c.scaleY); ctx.globalAlpha = c.color[3]/255 * (trail ? TRAIL_ALPHA : 1);
   const image = c.color.slice(0,3).some(v => v !== 255) ? tintedCanvas(c,createCanvas) : c.image;
   ctx.drawImage(image,snap ? -c.sprite.width >> 1 : -c.sprite.width/2,snap ? -c.sprite.height >> 1 : -c.sprite.height/2);
   ctx.restore();

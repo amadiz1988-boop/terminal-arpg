@@ -78,6 +78,8 @@ describe('roBrowser main versus head ACT anchors', () => {
       ]);
       // 4×6 sprite, 2×3 scale, 90° rotation: horizontal radius 9, vertical 4.
       const bounds = measureAppearanceBounds(options);
+      // G8L-211 U4d R3 (D31)：武器／盾不計入取景（Legacy 只量 body），只量位置不量外框。
+      if (role === 'weapon' || role === 'shield') { expect(bounds).toBeNull(); continue; }
       expect(bounds.left).toBeCloseTo(-5, 10); expect(bounds.right).toBeCloseTo(13, 10);
       expect(bounds.top).toBeCloseTo(1, 10); expect(bounds.bottom).toBeCloseTo(9, 10);
     }

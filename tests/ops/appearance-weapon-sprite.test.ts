@@ -18,7 +18,7 @@ import { assembleShards } from '../../scripts/lib/ro-appearance-shards.mjs';
 import * as consumerLib from '../../scripts/lib/ro-appearance-consumer.mjs';
 import { validateAppearanceRoot, validateAppearanceShard } from '../../ops/ro-stack/dashboard/appearance-pack.mjs';
 import { createAppearanceLoader, assetKey } from '../../ops/ro-stack/dashboard/appearance-loader.mjs';
-import { resolveAppearance, buildAppearanceScene } from '../../ops/ro-stack/dashboard/appearance-paperdoll.mjs';
+import { resolveAppearance, buildAppearanceScene, measureAppearanceBounds, paintCommand } from '../../ops/ro-stack/dashboard/appearance-paperdoll.mjs';
 import { composeSpriteRoot, readStoredJson, referencedPaths } from '../../scripts/lib/ro-appearance-sprite-compose.mjs';
 import { store } from './fixtures/appearance-browser-store.mjs';
 import { rawBrowserStore } from './fixtures/appearance-raw-browser-case.mjs';
@@ -458,5 +458,48 @@ describe('靜態路由（行程內）：sprite shard 的名稱規則與 32 KiB�
       for (const [name, valid] of [[`shard/weapon-h-abc.${h}.json`, false], [`shard/weapon-h-abc-male.${h}.json`, true], [`shard/trail-abc-male.${h}.json`, false]] as const)
         expect(isAppearanceStaticPath(`/ro/client/appearance/${name}`), name).toBe(valid);
     } finally { rmSync(root, { recursive: true, force: true }); }
+  });
+});
+
+// R3：取景只看身體（Legacy EntityRender renderLayer 只在 type==='body' 累計 boundingRect）；刀光用加亮混色；有武器的攻擊幀身體不可為空。
+describe('武器層取景與刀光混色', () => {
+  const profile = { id: 'rbl-compat-1', msPerTick: 25, order: ['body', 'hair', 'weapon', 'shield'] };
+  const part = (role: string, width: number, height: number, frames: number, layer: unknown[]) => ({ role, value: { status: 'ready', profile, entry: {},
+    objects: [{ meta: { v: 1, groups: { attack: { d: Array.from({ length: 8 }, () => ({ iv: 4, f: Array.from({ length: frames }, () => ({ l: [layer], a: [0, 0] })) })) } } },
+      sprite: { indexedCount: 1, frames: [{ width, height }] }, images: [{ id: role }] }] } });
+  const body = () => part('body', 10, 20, 8, [0, 0, 0, 0, 0, 1, 1, 0]);
+  const big = (role: string) => part(role, 400, 400, 8, [0, 0, 50, -300, 0, 1, 1, 0]);
+  const options = (plan: unknown[], tick = 0) => ({ plan, profile, action: 'attack', dir: 2, tick });
+
+  it('武器、刀光、盾再大也不改變取景：與只有身體時完全相同', () => {
+    const only = measureAppearanceBounds(options([body()]));
+    expect(only).toEqual({ left: -5, right: 5, top: -10, bottom: 10 });
+    for (const roles of [['weapon'], ['weaponTrail'], ['shield'], ['weapon', 'weaponTrail', 'shield']])
+      expect(measureAppearanceBounds(options([body(), ...roles.map(big)])), roles.join()).toEqual(only);
+  });
+
+  it('沒有身體時武器不會自己撐出取景（bounds 為 null，狀態走 unavailable 而非縮人）', () => {
+    expect(measureAppearanceBounds(options([big('weapon')]))).toBeNull();
+  });
+
+  it('有武器的攻擊每一幀都畫出身體（身體命令存在且帶圖），武器／刀光不取代身體', () => {
+    for (let tick = 0; tick < 8 * 4 * 25; tick += 25) {
+      const commands = buildAppearanceScene(options([body(), big('weapon'), big('weaponTrail')], tick)).commands;
+      expect(commands.filter(c => c.role === 'body' && c.image), `tick ${tick}`).toHaveLength(1);
+      expect(commands.findIndex(c => c.role === 'body')).toBeLessThan(commands.findIndex(c => c.role === 'weapon'));
+      expect(commands.findIndex(c => c.role === 'weapon')).toBeLessThan(commands.findIndex(c => c.role === 'weaponTrail'));
+    }
+  });
+
+  it('刀光以加亮混色半透明繪製，其他層維持一般混色', () => {
+    const drawn: Array<{ op: string; alpha: number }> = [];
+    const ctx: Loose = { globalCompositeOperation: 'source-over', globalAlpha: 1, save() {}, restore() {}, translate() {}, rotate() {}, scale() {},
+      drawImage() { drawn.push({ op: ctx.globalCompositeOperation, alpha: ctx.globalAlpha }); } };
+    // save/restore 不還原狀態的假 ctx：每次畫前重設，確認 paintCommand 自己決定混色
+    for (const role of ['body', 'weapon', 'weaponTrail', 'shield']) {
+      ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+      paintCommand(ctx, { role, image: {}, sprite: { width: 4, height: 4 }, x: 0, y: 0, mirror: false, scaleX: 1, scaleY: 1, rotation: 0, color: [255, 255, 255, 255] }, () => ({}));
+    }
+    expect(drawn).toEqual([{ op: 'source-over', alpha: 1 }, { op: 'source-over', alpha: 1 }, { op: 'lighter', alpha: 0.5 }, { op: 'source-over', alpha: 1 }]);
   });
 });
