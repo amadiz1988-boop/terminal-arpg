@@ -19,7 +19,7 @@ import { BOLT_KINDS } from '../ops/ro-stack/dashboard/vendor/rbl/Renderer/Effect
 import { collectRequests, expandName, normalize, RECORD_PATH as FX_RECORD_PATH } from './lib/odin-fx-pack.mjs';
 import { allEffectIds, buildEffectTables, loadEffectSource } from './lib/rbl-effect-tables.mjs';
 import { collectSounds } from './lib/odin-rbl-sounds.mjs';
-import { actorNames, bodyPath, mapAliases, mapNames, worldScope } from './lib/odin-rbl-closure.mjs';
+import { BORROWED_PACK_DIR, actorNames, bodyPath, borrowedAliases, borrowedShifts, mapAliases, mapNames, worldScope } from './lib/odin-rbl-closure.mjs';
 import { rblKey } from '../ops/ro-stack/dashboard/rbl-client-static.mjs';
 import { addKoreanRows } from './lib/odin-rbl-kr.mjs';
 import { paperdollNames, tables as legacyTables } from './lib/odin-rbl-paperdoll.mjs';
@@ -140,8 +140,11 @@ export async function run(mode, { clientRoot, stage = null, log = console.log } 
   const korean = addKoreanRows(manifest, clientRoot); // R3: Taiwan first, then the Korean client (scripts/lib/odin-rbl-kr.mjs)
   const { maps, spawns, jobs } = worldScope(repo);
   const resnames = manifest.rows.get('data/resnametable.txt');
-  const aliases = resnames ? mapAliases(readFileSync(clientFile(clientRoot, resnames)).toString('latin1'), maps) : {};
-  const world = { maps, aliases, ...mapNames({ maps, manifest, clientRoot, aliases }) };
+  // g8l_hub (our own 40x32 map) is shown on a window of yggdrasil01: its alias rows and its offset (odin-rbl-closure BORROWED_MAPS).
+  const aliases = { ...(resnames ? mapAliases(readFileSync(clientFile(clientRoot, resnames)).toString('latin1'), maps) : {}), ...borrowedAliases(maps) };
+  const shifts = borrowedShifts({ maps, readCells: map => new Uint8Array(readFileSync(join(repo, BORROWED_PACK_DIR, `${map}.bin`))),
+    readGat: name => readFileSync(clientFile(clientRoot, manifest.rows.get(rblKey(`data/${name}.gat`)))) });
+  const world = { maps, aliases, shifts, ...mapNames({ maps, manifest, clientRoot, aliases }) };
   // R3: every monster Native can push (look-universe monster: spawns, summons, MVP slaves; scripts/data/look-universe.json) besides the covered
   // maps' spawns, so the stand-in for a sprite the tree lacks (odin-rbl-stage) is only for what the client itself lacks.
   const mobs = [...new Set([...world.covered.flatMap(map => spawns.get(map) ?? []), ...readUniverse(repo).universe.monster.map(row => row.id)])].sort((a, b) => a - b);

@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { legacyMap } from './rbl-ground-legacy.mjs';
 import { clientFile } from './odin-rbl-assets.mjs';
 import { rblKey } from '../../ops/ro-stack/dashboard/rbl-client-static.mjs';
+import { CODE_TYPES, LIMITS, TYPE, cellCode, readBlock, readPack } from '../../ops/ro-stack/dashboard/odin-map-cells.mjs';
 import MonsterTable from '../../ops/ro-stack/dashboard/vendor/rbl/DB/Monsters/MonsterTable.js';
 import ClassTable from '../../ops/ro-stack/dashboard/vendor/rbl/DB/Jobs/JobNameTable.js';
 import JobHitSoundTable from '../../ops/ro-stack/dashboard/vendor/rbl/DB/Jobs/JobHitSoundTable.js';
@@ -58,6 +59,61 @@ export function mapAliases(text, maps) {
   return aliases;
 }
 const fileOf = (aliases, name) => aliases[name] ?? name; // MapLoader.js:292-296 getFilePath
+
+// G8L-211 hub-jawaii (user 12/02, R3: the world tree's own map): g8l_hub is our own 40x32 server map (Native
+// tools/shared-service-hub/hub.json geometry, a 1-cell wall around walkable cells); the eye shows it on yggdrasil01 (the original world tree map). Legacy reads a copy map's
+// files by the alias rows of resnametable.txt (above), the same rows are made here for g8l_hub. A resnametable copy has the original's size and
+// coordinates, so the original has no offset; ours is a window of a 300x300 map, hub (x, y) = yggdrasil01 (x + dx, y + dy), and the stage applies it
+// (odin-rbl-feed shiftEvent). (dx, dy) = (27, 193): the walkable cells 1..38 x 1..30 land on yggdrasil01 28..65 x 194..223, the grass clearing under the giant stalk;
+// yggdrasil01 is a maze of branches, no window is open (best 345..369 unwalkable cells of 1140); of the windows whose arrival, three service cells and their approaches are walkable it has the stalk in view (REPORT).
+export const BORROWED_MAPS = Object.freeze({ g8l_hub: Object.freeze({ as: 'yggdrasil01', dx: 27, dy: 193 }) });
+export const BORROWED_PACK_DIR = 'public/ro/data/odin-map-cells'; // the hub's own cells (Native's map_cache, scripts/gen-odin-map-cells.mjs)
+
+// The resnametable-shaped rows of the borrowed maps in scope: '<map>.<ext>' -> '<original>.<ext>'.
+export function borrowedAliases(maps) {
+  const aliases = {};
+  for (const map of maps) {
+    if (!Object.hasOwn(BORROWED_MAPS, map)) continue;
+    for (const ext of ['rsw', 'gnd', 'gat']) aliases[`${map}.${ext}`] = `${BORROWED_MAPS[map].as}.${ext}`;
+  }
+  return aliases;
+}
+
+// A map-cells pack (odin-map-cells readPack) as walkable(x, y) over its own width and height.
+export function packWalkable(bytes) {
+  const pack = readPack(bytes), cells = new Uint8Array(pack.width * pack.height);
+  for (let by = 0; by < pack.blocksY; by++) for (let bx = 0; bx < pack.blocksX; bx++) {
+    const block = readBlock(pack, bx, by);
+    for (let i = 0; i < block.types.length; i++) {
+      cells[(by * LIMITS.block + Math.floor(i / block.width)) * pack.width + bx * LIMITS.block + (i % block.width)] = block.types[i] & TYPE.WALKABLE ? 1 : 0;
+    }
+  }
+  return { width: pack.width, height: pack.height, walkable: (x, y) => cells[y * pack.width + x] === 1 };
+}
+// A client .gat (Legacy Loaders/Altitude.js: 'GRAT', u8 major, u8 minor, i32 width, i32 height, then 20 bytes a cell: 4 heights, u32 type) as the
+// same walkable(x, y): rAthena's own cell codes (map_gat2cell, odin-map-cells cellCode) decide.
+export function gatWalkable(bytes) {
+  if (bytes.length < 14 || bytes.toString('latin1', 0, 4) !== 'GRAT') throw new Error('not a GAT file');
+  const width = bytes.readInt32LE(6), height = bytes.readInt32LE(10);
+  if (!(width > 0 && height > 0) || bytes.length !== 14 + width * height * 20) throw new Error('GAT size does not match its header');
+  return { width, height, walkable: (x, y) => (CODE_TYPES[cellCode(bytes.readUInt32LE(14 + (y * width + x) * 20 + 16))] & TYPE.WALKABLE) !== 0 };
+}
+
+// { map: { as, dx, dy, blocked } } of the borrowed maps in scope: blocked is every hub cell Native lets a player stand on whose jawaii cell is not
+// walkable (Legacy walks around or onto it itself, EntityWalk.js walkToNonWalkableGround); the window must lie inside the original. The record keeps
+// the list, so the cells the eye shows on a rock are known, never hidden.
+export function borrowedShifts({ maps, readCells, readGat, table = BORROWED_MAPS }) {
+  const shifts = {};
+  for (const map of maps) {
+    if (!Object.hasOwn(table, map)) continue;
+    const { as, dx, dy } = table[map], hub = packWalkable(readCells(map)), gat = gatWalkable(readGat(as));
+    if (dx < 0 || dy < 0 || hub.width + dx > gat.width || hub.height + dy > gat.height) throw new Error(`${map} does not fit inside ${as} at (${dx}, ${dy})`);
+    const blocked = [];
+    for (let y = 0; y < hub.height; y++) for (let x = 0; x < hub.width; x++) if (hub.walkable(x, y) && !gat.walkable(x + dx, y + dy)) blocked.push([x, y]);
+    shifts[map] = { as, dx, dy, blocked };
+  }
+  return shifts;
+}
 
 // { names: keys Legacy asks for (sorted), models: [keys] } of one map; read(key) answers the client bytes or null when the client has none.
 export function mapReferences(map, read, aliases = {}) {

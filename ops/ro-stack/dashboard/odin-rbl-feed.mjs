@@ -128,7 +128,38 @@ export const ROUTES = Object.freeze({
 // Every sight event has a row; the list of rows still to write is empty (the contract test keeps ROUTES + PENDING = the store's fields).
 export const PENDING = Object.freeze([]);
 
-export function createRblFeed({ hooks, PACKET, selfId = () => null, hasEntity = () => false }) {
+// G8L-211 hub-jawaii (user 12/02): g8l_hub is our own 40x32 server map shown on a window of Legacy's yggdrasil01 (scope.json mapShift, odin-rbl-assets payloadOf).
+// Native's cells are hub cells; Legacy's map is yggdrasil01's: hub (x, y) is yggdrasil01 (x + dx, y + dy). Every coordinate that enters Legacy goes through
+// here, once: the sight events below (feed), the hero's entry (odin-rbl-stage enter). The original client has no such step (a copy map has the
+// original's size and coordinates, resnametable.txt -> MapLoader.js:292-296), see REPORT 原廠對照.
+export const shiftOf = (table, map) => {
+  const row = table?.[map]; // a prototype name (toString, __proto__) answers a function / object that has no integer dx
+  return Number.isInteger(row?.dx) && Number.isInteger(row?.dy) ? { dx: row.dx, dy: row.dy } : null;
+};
+export const toClient = (shift, x, y) => (shift ? [x + shift.dx, y + shift.dy] : [x, y]);
+export const toServer = (shift, x, y) => (shift ? [x - shift.dx, y - shift.dy] : [x, y]);
+// Where each sight event carries cells: [object key ('' = the event itself), x key, y key]. Every ROUTES key has a row (an event without a cell: []);
+// the contract test keeps that, so a new event with a cell cannot reach Legacy unshifted.
+export const COORDS = Object.freeze({
+  in: [['', 'x', 'y'], ['w', 'tx', 'ty']], mv: [['', 'fx', 'fy'], ['', 'tx', 'ty']], stop: [['', 'x', 'y']], slide: [['', 'x', 'y']],
+  unit: [['', 'x', 'y']], gnd: [['', 'x', 'y']], cast: [['', 'x', 'y']],
+  hp: [], unitdel: [], out: [], act: [], skl: [], opt: [], fx: [], emo: [], misc: [], mvp: [], use: [], rec: [], cancel: [], sc: [], look: [],
+});
+// The event with its cells moved into the client's map (a copy; the lane's own event is never touched), or the event itself when nothing moves.
+export function shiftEvent(event, shift) {
+  const rows = shift && event && Object.hasOwn(COORDS, event.e) ? COORDS[event.e] : [];
+  if (!rows.length) return event;
+  const out = { ...event };
+  for (const [key, xk, yk] of rows) {
+    const src = key ? event[key] : event;
+    if (!src || !Number.isFinite(src[xk]) || !Number.isFinite(src[yk])) continue;
+    const dst = key ? (out[key] = { ...src }) : out;
+    [dst[xk], dst[yk]] = toClient(shift, src[xk], src[yk]);
+  }
+  return out;
+}
+
+export function createRblFeed({ hooks, PACKET, selfId = () => null, hasEntity = () => false, shift = () => null }) {
   if (!hooks || typeof hooks.get !== 'function' || !PACKET?.ZC) throw new TypeError('createRblFeed needs Legacy\'s hook registry and PACKET');
   let closed = false;
   const counts = { fed: 0, unrouted: 0, unhooked: 0, ignored: 0, unseen: 0 };
@@ -140,8 +171,9 @@ export function createRblFeed({ hooks, PACKET, selfId = () => null, hasEntity = 
   if (typeof entryKind === 'function') entryKind[Symbol.hasInstance] = pkt => spawned.has(pkt);
   return {
     // event: a sight event the timeline applied; a base frame comes as (undefined, frame) and is the stage's to apply (map, self).
-    feed(event) {
+    feed(raw) {
       if (closed) { counts.ignored++; return false; }
+      const event = shiftEvent(raw, shift());
       const route = event && Object.hasOwn(ROUTES, event.e) ? ROUTES[event.e] : null;
       if (!route) { if (event) counts.unrouted++; return false; }
       const packet = route(event, context);

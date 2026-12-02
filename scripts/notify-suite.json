@@ -567,6 +567,8 @@
     "scripts/test-g211-legacy-parity-mutations.mjs",
     "scripts/test-g211-weapon-fill-coverage-mutations.mjs",
     "scripts/test-g211-odin-hair-attack-mutations.mjs",
+    "scripts/test-g211-odin-hub-jawaii-mutations.mjs",
+    "scripts/test-g211-odin-hub-jawaii.mjs",
     "scripts/test-g211-odin-k1-legacy-ticks.mjs",
     "scripts/test-g211-odin-n45-mutations.mjs",
     "scripts/test-g211-odin-n45-virtue.mjs",
