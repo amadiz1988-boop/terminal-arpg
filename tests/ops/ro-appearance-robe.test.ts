@@ -26,7 +26,7 @@ it('jobsex robe selection preserves job SPR, shared fallback, pass and original 
     expect(shard.robe['28'].obj).not.toBe(shard.robe['16'].obj);
     expect(shard.robe['28'].topLayer).toBe(1);
     expect(shard.robe['16'].topLayer).toBe(0);
-    expect(shard.robe['28'].pass).toEqual({ stand: 'BBBFFFBB', walk: 'BBBFFFBB', sit: 'BBBFFFBB', attack: 'BBBFFFBB', attack2: 'BBBFFFBB', attack3: 'BBBFFFBB' });
+    expect(shard.robe['28'].pass).toEqual({ stand: 'BBBFFFBB', walk: 'BBBFFFBB', sit: 'BBBFFFBB', attack: 'BBBFFFBB' });
     expect(shard.robe['999']).toBeUndefined();
     expect(built.missing).toEqual([{ key: 'robe:knight_normal_mount:999:male', code: 'MISSING_RO_ASSET' }]);
   } finally { rmSync(root, { recursive: true, force: true }); }

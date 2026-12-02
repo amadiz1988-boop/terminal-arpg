@@ -3,8 +3,8 @@ import { validateRawDescriptors } from './appearance-raw-schema.mjs';
 // Browser-neutral RAP1 validation. SPR cursor/RLE and RGBA layout follow RBL Sprite.js.
 // No decoded pixel allocation occurs until the entire metadata and SPR stream are valid.
 export const LIMITS = Object.freeze({ objEncMax: 262144, objDecMax: 8388608, framesMax: 2048, layersPerFrameMax: 64, dimMax: 1024 });
-export const GROUPS = Object.freeze({ stand: 'S', walk: 'W', sit: 'D', attack: 'A', attack2: 'B', attack3: 'C' });
-export const PROFILE = Object.freeze({ id: 'rbl-compat-1', groups: { stand: 0, walk: 8, sit: 16, attack: 40, attack2: 80, attack3: 88 }, directions: 8, msPerTick: 25,
+export const GROUPS = Object.freeze({ stand: 'S', walk: 'W', sit: 'D', attack: 'A' });
+export const PROFILE = Object.freeze({ id: 'rbl-compat-1', groups: { stand: 0, walk: 8, sit: 16, attack: 32 }, directions: 8, msPerTick: 25,
   robePass: 'dir3-5-front', order: ['headBack', 'robe:B', 'body', 'hair', 'headMid', 'headTop', 'headBottom', 'robe:F', 'weapon', 'shield'] });
 const own = (o, k) => Object.hasOwn(o, k);
 export function check(ok, message) { if (!ok) throw new Error(`Appearance: ${message}`); }
@@ -70,7 +70,7 @@ export function validateAppearanceShard(shard, descriptor, limits = LIMITS) {
     const split = own(record(entry), 'objects'); keys(entry, [...(split ? ['objects'] : ['obj', 'enc', 'dec']), ...extras]);
     let names = [action];
     if (extras.includes('groups')) {
-      check(typeof entry.groups === 'string' && /^S?W?D?A?B?C?$/.test(entry.groups) && entry.groups.length > 0, 'groups mismatch');
+      check(typeof entry.groups === 'string' && /^S?W?D?A?$/.test(entry.groups) && entry.groups.length > 0, 'groups mismatch');
       names = Object.keys(GROUPS).filter(g => entry.groups.includes(GROUPS[g]));
     }
     if (type === 'robe') {

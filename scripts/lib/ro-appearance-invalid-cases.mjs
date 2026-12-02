@@ -115,7 +115,7 @@ export async function invalidCases() {
       const m = structuredClone(meta); m.groups.stand.d[0].f[0].a[0] = i;
       const b = packed(m, spr), obj = `obj/${sha256(b).slice(0, 16)}.rap`, encoded = brotliCompressSync(b);
       writeFileSync(join(dir, `${obj}.br`), encoded);
-      realEntries[i + 1] = { male: { obj, enc: encoded.length, dec: parsePack(b).dec, groups: 'SWDABC' } };
+      realEntries[i + 1] = { male: { obj, enc: encoded.length, dec: parsePack(b).dec, groups: 'SWDA' } };
     }
     for (let n = 0; n < 20; n++) {
       const lo = n * 500 + 1, hi = lo + 499;

@@ -1397,7 +1397,200 @@
   "attackGroup": "paperdoll 'attack' plays ACT group 32-39 (PROFILE.groups.attack, appearance-pack.mjs); Legacy setAction(ATTACK) plays ATTACK1/2/3 by weapon (DB.getWeaponAction) and the attack slice frame (vendor/rbl/Renderer/Entity/EntityAction.js:94-112). Open on purpose: the group map is the shipped pack contract (PROFILE.groups in appearance-pack.mjs / ro-appearance-consumer.mjs / ro-appearance-pack.mjs, built-pack goldens, appearance-raw-* use attack=32 as READYFIGHT), so moving it to ATTACK1 (40) plus weapon-chosen ATTACK2/3 is a pack-format change outside U4",
   "unexplained": "left after the rules above; read the cell"
  },
- "knownDiffs": [],
+ "knownDiffs": [
+  {
+   "cell": "body|attack|0",
+   "layer": "body",
+   "action": "attack",
+   "dir": 0,
+   "diffPixels": 901,
+   "maxDelta": 255,
+   "causes": [
+    "halfPixel",
+    "attackGroup"
+   ]
+  },
+  {
+   "cell": "body|attack|2",
+   "layer": "body",
+   "action": "attack",
+   "dir": 2,
+   "diffPixels": 901,
+   "maxDelta": 255,
+   "causes": [
+    "halfPixel",
+    "attackGroup"
+   ]
+  },
+  {
+   "cell": "body|attack|4",
+   "layer": "body",
+   "action": "attack",
+   "dir": 4,
+   "diffPixels": 901,
+   "maxDelta": 255,
+   "causes": [
+    "halfPixel",
+    "attackGroup"
+   ]
+  },
+  {
+   "cell": "body|attack|6",
+   "layer": "body",
+   "action": "attack",
+   "dir": 6,
+   "diffPixels": 901,
+   "maxDelta": 255,
+   "causes": [
+    "halfPixel",
+    "attackGroup"
+   ]
+  },
+  {
+   "cell": "body+hair|attack|0",
+   "layer": "hair",
+   "action": "attack",
+   "dir": 0,
+   "diffPixels": 1111,
+   "maxDelta": 255,
+   "causes": [
+    "halfPixel",
+    "attackGroup"
+   ]
+  },
+  {
+   "cell": "body+hair|attack|2",
+   "layer": "hair",
+   "action": "attack",
+   "dir": 2,
+   "diffPixels": 1111,
+   "maxDelta": 255,
+   "causes": [
+    "halfPixel",
+    "attackGroup"
+   ]
+  },
+  {
+   "cell": "body+hair|attack|4",
+   "layer": "hair",
+   "action": "attack",
+   "dir": 4,
+   "diffPixels": 1111,
+   "maxDelta": 255,
+   "causes": [
+    "halfPixel",
+    "attackGroup"
+   ]
+  },
+  {
+   "cell": "body+hair|attack|6",
+   "layer": "hair",
+   "action": "attack",
+   "dir": 6,
+   "diffPixels": 1111,
+   "maxDelta": 255,
+   "causes": [
+    "halfPixel",
+    "attackGroup"
+   ]
+  },
+  {
+   "cell": "body+weapon|attack|0",
+   "layer": "weapon",
+   "action": "attack",
+   "dir": 0,
+   "diffPixels": 1034,
+   "maxDelta": 255,
+   "causes": [
+    "halfPixel",
+    "attackGroup"
+   ]
+  },
+  {
+   "cell": "body+weapon|attack|2",
+   "layer": "weapon",
+   "action": "attack",
+   "dir": 2,
+   "diffPixels": 1034,
+   "maxDelta": 255,
+   "causes": [
+    "halfPixel",
+    "attackGroup"
+   ]
+  },
+  {
+   "cell": "body+weapon|attack|4",
+   "layer": "weapon",
+   "action": "attack",
+   "dir": 4,
+   "diffPixels": 1034,
+   "maxDelta": 255,
+   "causes": [
+    "halfPixel",
+    "attackGroup"
+   ]
+  },
+  {
+   "cell": "body+weapon|attack|6",
+   "layer": "weapon",
+   "action": "attack",
+   "dir": 6,
+   "diffPixels": 1035,
+   "maxDelta": 255,
+   "causes": [
+    "halfPixel",
+    "attackGroup"
+   ]
+  },
+  {
+   "cell": "body+shield|attack|0",
+   "layer": "shield",
+   "action": "attack",
+   "dir": 0,
+   "diffPixels": 1004,
+   "maxDelta": 255,
+   "causes": [
+    "halfPixel",
+    "attackGroup"
+   ]
+  },
+  {
+   "cell": "body+shield|attack|2",
+   "layer": "shield",
+   "action": "attack",
+   "dir": 2,
+   "diffPixels": 1004,
+   "maxDelta": 255,
+   "causes": [
+    "halfPixel",
+    "attackGroup"
+   ]
+  },
+  {
+   "cell": "body+shield|attack|4",
+   "layer": "shield",
+   "action": "attack",
+   "dir": 4,
+   "diffPixels": 1004,
+   "maxDelta": 255,
+   "causes": [
+    "halfPixel",
+    "attackGroup"
+   ]
+  },
+  {
+   "cell": "body+shield|attack|6",
+   "layer": "shield",
+   "action": "attack",
+   "dir": 6,
+   "diffPixels": 1004,
+   "maxDelta": 255,
+   "causes": [
+    "halfPixel",
+    "attackGroup"
+   ]
+  }
+ ],
  "iosFlush": {
   "model": "scripts/lib/legacy-parity-page.mjs flush model: 2D commands queued per context, a drawImage source canvas read at flush (WebKit); vendor/rbl/Renderer/SpriteRenderer.js:345-350",
   "tint": [
