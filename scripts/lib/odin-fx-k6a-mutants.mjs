@@ -1,7 +1,7 @@
 // K6a mutants (M10/M70): for every judgement or comparison in a function K6a adds or changes, one mutant that deletes the line ("D") and one that changes
 // the condition ("C"). Edits are [from, to] on the file in memory; from must occur exactly once. equivalent: why no public input can tell the mutant apart;
 // the runner then compares the public entries (scripts/lib/odin-fx-k6a-m70.mjs) on missing/null/undefined/0/''/false/prototype-key inputs and logs it.
-export const S = '/ops/ro-stack/dashboard/odin-fx-sprite.mjs', E = '/ops/ro-stack/dashboard/odin-fx-engine.mjs', G = '/ops/ro-stack/dashboard/odin-fx-gl.mjs';
+export const S = '/ops/ro-stack/dashboard/archive/self-written/odin-fx-sprite.mjs', E = '/ops/ro-stack/dashboard/archive/self-written/odin-fx-engine.mjs', G = '/ops/ro-stack/dashboard/odin-fx-gl.mjs';
 const m = (name, file, from, to, extra = {}) => ({ name, file, kind: name.slice(-1), edits: [[from, to]], ...extra });
 
 export const MUTANTS = [

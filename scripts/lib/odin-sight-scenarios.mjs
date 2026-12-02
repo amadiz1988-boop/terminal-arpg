@@ -743,15 +743,7 @@ export const SCENARIOS = [
     assert.equal(await s.isOpen(), false);
     assert.equal(await kinds(), 'boolean');
   }},
-  {name: 'the scene turns active only on Native push', deps: 'scene', async run(s) {
-    await s.click();
-    await s.waitPosts(1);
-    await s.until('eye running', async () => (await s.eyeState()).running);
-    assert.equal((await s.probe()).sceneActive, false);
-    s.eye(true);
-    await s.waitOpen();
-    await s.until('scene active', async () => (await s.probe()).sceneActive);
-  }},
+  // R3 (G8L-211 A1): 'the scene turns active only on Native push' checked the self-written combat scene (roOdinScene), archived with it.
   ...LIFECYCLE_SCENARIOS,
   ...INTENT_SCENARIOS,
   ...GUARD_SCENARIOS,

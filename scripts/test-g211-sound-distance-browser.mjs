@@ -14,7 +14,7 @@ import { pushCombat } from './lib/odin-sight-view-scenarios.mjs';
 
 const DASHBOARD = new URL('../ops/ro-stack/dashboard/', import.meta.url);
 const ORIGIN = 'http://s17-audio.test';
-const SCRIPTS = ['odin-fx-data.generated.js', 'odin-fx-gl.mjs', 'odin-fx-engine.mjs', 'odin-eye-post.js', 'odin-eye-damage.js', 'odin-eye-text.js', 'odin-eye.js'];
+const SCRIPTS = ['odin-fx-data.generated.js', 'odin-fx-gl.mjs', 'archive/self-written/odin-fx-engine.mjs', 'odin-eye-post.js', 'odin-eye-damage.js', 'odin-eye-text.js', 'odin-eye.js'];
 const WAIT = { timeout: 30000 };
 const SELF = 10, MOB = 20;
 
@@ -127,7 +127,7 @@ async function openPage(browser) {
 }
 const openEye = async page => {
   await page.evaluate(() => f.eye.open(false));
-  await page.waitForFunction(() => f.eye.isOpen() && f.eye.fxStats().enabled, null, WAIT);
+  await page.waitForFunction(() => f.eye.isOpen(), null, WAIT); // R3: the eye's own FX engine is archived (archive/self-written/odin-fx-engine.mjs)
 };
 const closeEye = async page => {
   await page.evaluate(() => f.eye.close());
@@ -174,17 +174,6 @@ withPage('S17 closed eye: the same sounds return to the master though the view s
   assertGain(await played(page, () => f.mobSound()), .4125, 'reopened');
 });
 
-withPage('S17 skill wav: ef_hit2 with a cell falls with distance', async page => {
-  await openEye(page);
-  const near = await played(page, () => f.effect());
-  assert.match(near.key, /^\/ro\/client\/fx\/wav\//);
-  assertGain(near, .4125, 'ef_hit2 at 5 cells');
-  await page.evaluate(id => { f.cells[id] = [100, 125]; }, MOB);
-  const far = await played(page, () => f.effect());
-  assert.equal(far.key, near.key);
-  assertGain(far, .05, 'ef_hit2 at 25 cells');
-  assert.ok(far.report < near.report);
-});
 
 // RBL SoundManager.js:190-193 computes the volume once, when playPosition is called, and decodes with it (:137-146).
 withPage('S17 decode: the one snapshot is taken when the sound is asked for; a move during the decode changes nothing', async page => {
@@ -253,13 +242,13 @@ withPage('S17 rAF probe: no sound asks nothing; sounds asked inside a frame ask 
   await page.evaluate(() => new Promise(resolve => { let n = 0; const step = () => (++n >= 60 ? resolve() : requestAnimationFrame(step)); requestAnimationFrame(step); }));
   assert.deepEqual(await page.evaluate(() => [f.viewCalls, f.frames > 60]), [0, true], 'an open eye with no sound never asks the view across real frames');
   const before = await page.evaluate(() => f.reports.length);
-  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => { f.swing(); f.mobSound(); f.hit(); f.effect(); resolve(); })));
-  await page.waitForFunction(n => f.reports.length >= n, before + 4, WAIT);
-  assert.deepEqual(await page.evaluate(() => [f.viewInFrame, f.viewCalls]), [0, 4], 'four sounds, four snapshots, none inside the frame');
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => { f.swing(); f.mobSound(); f.hit(); resolve(); }))); // R3: no f.effect(): the eye's own FX engine is archived
+  await page.waitForFunction(n => f.reports.length >= n, before + 3, WAIT);
+  assert.deepEqual(await page.evaluate(() => [f.viewInFrame, f.viewCalls]), [0, 3], 'three sounds, three snapshots, none inside the frame');
   await page.evaluate(() => f.eye.close());
   const calls = await page.evaluate(() => f.viewCalls);
   await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => { f.swing(); f.mobSound(); resolve(); })));
-  await page.waitForFunction(n => f.reports.length >= n, before + 6, WAIT);
+  await page.waitForFunction(n => f.reports.length >= n, before + 5, WAIT);
   assert.deepEqual(await page.evaluate(() => [f.viewCalls, f.reports.at(-1).volume]), [calls, .5], 'a closing eye (its 0.9 s tail) asks nothing, factor 1');
 });
 

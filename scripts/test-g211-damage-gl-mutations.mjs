@@ -12,13 +12,17 @@ import { watchMemory } from './lib/odin-fx-hook-mutants.mjs';
 
 const D = 'ops/ro-stack/dashboard/', GL = 'damage-fx-gl.mjs', FX = 'damage-fx.mjs', VIEW = 'damage-fx-view.mjs', EYE = 'odin-eye.js', EYED = 'odin-eye-damage.js', APP = 'app.js';
 const LIMIT_MS = Number(process.env.G211_DAMAGE_GL_MUTANT_TIMEOUT_MS ?? 120000), JOBS = Math.max(1, Math.min(2, Number(process.env.G211_DAMAGE_GL_MUTANT_JOBS ?? 2)));
-// suite -> [test file, name pattern]. alloc is the allocation gate's eye-number frame (S-E) and its lint (S-L).
+// suite -> [test file, name pattern].
+// R3 (G8L-211 A1): with the eye open Legacy's Damage draws every number (odin-eye.js acceptDamageCue answers false), so the eye's own GL number layer
+// receives none: the mutants of its wiring (app-prepare-releases/-unwired, app-release-only-clears/-unwired, app-track-unwired/-is-projection/-drops-hold/
+// -fresh-hold, eye-track-not-exported) lost their killers in test-g211-damage-gl.mjs (the app.js eye-number cases went with the eye) and are retired; the
+// hold rows still run against the real eye (app-track-drops-hold-eye / -fresh-hold-eye, suite eye). So is the allocation gate's eye-number frame
+// (suite alloc, scripts/archive/self-written/test-g211-eye-alloc.mjs) with view-log-half-runs-without-log-numbers.
 const SUITES = {
   gl: ['test-g211-damage-gl.mjs', null, 'test-g211-damage-gl-r3.mjs'],
   view: ['test-g211-damage-view.mjs'],
   fx: ['test-g211-damage-fx.mjs'],
   eye: ['test-g211-damage-eye.mjs'], // the real eye behind the real view (the R4 last-seen rows)
-  alloc: ['test-g211-eye-alloc.mjs', '^(damage view frame with 36 numbers|lint contract)'],
 };
 const line = text => text + '\n';
 const cases = [
@@ -154,12 +158,8 @@ const cases = [
   ['gl-projected-known-inverted', GL, 'gl', 'return hold.known ? hold : null;', 'return !hold.known ? hold : null;'],
   ['view-scene-without-track', VIEW, 'gl', 'createDamageFxGl({ document, project, track, observeResize, glFactory });', 'createDamageFxGl({ document, project, observeResize, glFactory });'],
   ['view-track-not-offered', VIEW, 'gl', 'project = () => null, track = null, settings', 'project = () => null, settings'],
-  ['app-track-unwired', APP, 'gl', ',\n      track: (entity, hold) => odinDamageView?.trackDamage?.(entity, hold) ?? null }) };', ' }) };'],
-  ['app-track-is-projection', APP, 'gl', 'track: (entity, hold) => odinDamageView?.trackDamage?.(entity, hold) ?? null }) };', 'track: entity => odinDamageView?.projectDamage(entity, [0, 0, 0]) ?? null }) };'],
   // R5 (review R4-3 N6): the page passes no hold, or a new one per frame (nothing kept): the number snaps back or vanishes once its entity left.
-  ['app-track-drops-hold', APP, 'gl', 'track: (entity, hold) => odinDamageView?.trackDamage?.(entity, hold) ?? null }) };', 'track: entity => odinDamageView?.trackDamage?.(entity) ?? null }) };'],
   ['app-track-drops-hold-eye', APP, 'eye', 'track: (entity, hold) => odinDamageView?.trackDamage?.(entity, hold) ?? null }) };', 'track: entity => odinDamageView?.trackDamage?.(entity) ?? null }) };'],
-  ['app-track-fresh-hold', APP, 'gl', 'track: (entity, hold) => odinDamageView?.trackDamage?.(entity, hold) ?? null }) };', 'track: entity => odinDamageView?.trackDamage?.(entity, { x: 0, y: 0, map: null, known: false }) ?? null }) };'],
   ['app-track-fresh-hold-eye', APP, 'eye', 'track: (entity, hold) => odinDamageView?.trackDamage?.(entity, hold) ?? null }) };', 'track: entity => odinDamageView?.trackDamage?.(entity, { x: 0, y: 0, map: null, known: false }) ?? null }) };'],
   // ---- odin-eye-damage.js trackDamage (R5): every decision, deleted and changed; killed by the real eye behind the real view (suite eye) ----
   // R5 equivalence removed at the source: `hold === null ||` was redundant (Object.isFrozen(null) is true), so the guard no longer has it (REPORT R5, M70).
@@ -226,7 +226,6 @@ const cases = [
   ['eyed-live-player-ignored', EYED, 'eye', "return player ? actorInto('player', player, id) : null;", 'return null;'],
   ['eyed-live-player-always', EYED, 'eye', "return player ? actorInto('player', player, id) : null;", "return actorInto('player', player, id);"],
   ['eyed-live-player-as-monster', EYED, 'eye', "return player ? actorInto('player', player, id) : null;", "return player ? actorInto('monster', player, id) : null;"],
-  ['eye-track-not-exported', EYE, 'gl', '      projectDamage, projectDamageInto, trackDamage,\n', '      projectDamage, projectDamageInto,\n'],
   ['gl-add-never-prepares', GL, 'gl', '    prepare(); // a host that', '    // a host that'],
   ['gl-add-titles-pile-up', GL, 'gl', line('    if (isTitle(effect)) for (let n = list.length - 1; n >= 0; n--) if (list[n].effect.entity === effect.entity && isTitle(list[n].effect)) removeAt(n);'), ''],
   ['gl-add-title-clears-every-entity', GL, 'gl', 'if (list[n].effect.entity === effect.entity && isTitle(list[n].effect)) removeAt(n);', 'if (isTitle(list[n].effect)) removeAt(n);'],
@@ -324,7 +323,6 @@ const cases = [
   ['view-eye-never-rendered', VIEW, 'gl', 'if (!flags.eye) scene.clear(); else scene.render(t);', 'if (!flags.eye) scene.clear();'],
   ['view-eye-flag-inverted', VIEW, 'gl', 'if (!flags.eye) scene.clear(); else scene.render(t);', 'if (flags.eye) scene.clear(); else scene.render(t);'],
   ['view-closed-eye-only-frees', VIEW, 'gl', 'if (!flags.eye) scene.clear(); else scene.render(t);', 'if (!flags.eye) scene.free(); else scene.render(t);'],
-  ['view-log-half-runs-without-log-numbers', VIEW, 'alloc', 'if (!active.length) return; // only the eye', '// only the eye'],
   ['view-log-flag-ignored', VIEW, 'view', 'const show = flags.log && prefs.damageFloatsEnabled !== false;', 'const show = prefs.damageFloatsEnabled !== false;'],
   ['view-log-weight-fixed', VIEW, 'view', 'item.weight = String(prefs.damageFloatWeight ?? 800);', 'item.weight = String(800);'],
   ['view-log-family-not-set', VIEW, 'view', line('    if (item.node.style.fontFamily !== LOG_FAMILY) item.node.style.fontFamily = LOG_FAMILY;'), ''],
@@ -348,10 +346,6 @@ const cases = [
   ['eye-pause-not-released', EYE, 'gl', '      fx?.clear();\n      safe(options.releaseDamage);\n      postEnd(); restoreTaken();', '      fx?.clear();\n      postEnd(); restoreTaken();'],
   ['eye-finish-not-released', EYE, 'gl', '      fx?.clear();\n      safe(options.releaseDamage);\n      stopFrame();', '      fx?.clear();\n      stopFrame();'],
   // ---- app.js: the page's own wiring ----
-  ['app-prepare-unwired', APP, 'gl', line('  prepareDamage: () => combatCueSinks?.damage.prepareEye(),'), ''],
-  ['app-release-unwired', APP, 'gl', line('  releaseDamage: () => combatCueSinks?.damage.releaseEye(),'), ''],
-  ['app-release-only-clears', APP, 'gl', 'releaseDamage: () => combatCueSinks?.damage.releaseEye(),', 'releaseDamage: () => combatCueSinks?.damage.clear(),'],
-  ['app-prepare-releases', APP, 'gl', 'prepareDamage: () => combatCueSinks?.damage.prepareEye(),', 'prepareDamage: () => combatCueSinks?.damage.releaseEye(),'],
 ];
 export const MUTANTS = cases.map(([name, file, suite]) => ({ name, file, suite }));
 

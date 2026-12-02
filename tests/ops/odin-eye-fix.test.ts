@@ -75,26 +75,6 @@ describe('direct LOG entry', () => {
     expect(reads).toBe(2);
     expect(results).toEqual([manifest, manifest]);
   });
-  it('loads the shared manifest on opening and draws the real body and hair without visiting selection or rankings', async () => {
-    let reads = 0;
-    const p = game(async () => { reads++; return manifest; });
-    expect(reads).toBe(0);
-    p.eye.toggle(); await settle(); p.step(16);
-    expect(reads).toBe(1);
-    const images = p.calls.filter(([k]) => k === 'drawImage').map(([, args]) => args[0]);
-    expect(images.filter(img => img instanceof p.globals.Image)).toHaveLength(2);
-    expect(p.characterShowcase.manifest).toEqual(manifest);
-  });
-  it('shares an in-flight loader and retries a failure only on the next opening', async () => {
-    let reads = 0;
-    const p = game(async () => { if (++reads === 1) throw new Error('offline'); return manifest; });
-    p.eye.toggle(); await settle();
-    p.step(60000); p.step(60000);
-    expect(reads).toBe(1);
-    p.eye.toggle(); p.step(1000); p.eye.toggle(); await settle(); p.step(16);
-    expect(reads).toBe(2);
-    expect(p.characterShowcase.manifest).toEqual(manifest);
-  });
 });
 
 describe('LOG visibility and bounded effects', () => {

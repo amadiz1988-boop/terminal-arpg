@@ -425,7 +425,18 @@ void test('the committed tree record holds the original track of every covered m
   const { tracks } = JSON.parse(JSON.stringify(vm.runInContext('globalThis.roMapBgm', sandbox)));
   // Expected by the page's own copy of data/mp3nametable.txt (map-bgm.generated.js): MapRenderer.js:607 plays mapInfo.mp3, or 01.mp3 for a map without one.
   const expected = new Set(['bgm/01.mp3']);
-  for (const map of record.scope.maps) { assert.ok(tracks[`${map}.rsw`], `${map} has a track in the table`); expected.add(`bgm/${tracks[`${map}.rsw`]}`); }
+  // R3 (all Native maps, Taiwan and Korean clients): a map the table has no row for plays the fallback (MapRenderer.js:607), and a track that is only in
+  // the Korean client, not in the deployed BGM library (/ro/client/bgm/), is listed outside it and stays out of the tree (the map plays nothing new).
+  const outside = new Set(record.music.outsideLibrary ?? []);
+  let withRow = 0;
+  for (const map of record.scope.maps) {
+    const track = tracks[`${map}.rsw`];
+    if (!track) continue;
+    withRow++;
+    if (!outside.has(`bgm/${track}`)) expected.add(`bgm/${track}`);
+  }
+  assert.ok(withRow > 900, `most covered maps have their own row (${withRow})`);
+  for (const key of outside) assert.match(key, /^bgm\/[^/]+\.mp3$/, key);
   const rows = record.files.filter(file => file.key.startsWith('bgm/'));
   assert.deepEqual(rows.map(file => file.key), [...expected].sort());
   assert.deepEqual(record.music.fromTables, rows.map(file => file.key));

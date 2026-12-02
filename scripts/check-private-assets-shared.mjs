@@ -18,6 +18,8 @@ export function collect(records) {
     const walk = (v) => {
       if (Array.isArray(v)) return v.forEach(walk);
       if (!v || typeof v !== 'object') return;
+      // 標 excluded:true 的列＝沒放上正式機（例：odin-a0v3 deferred 的 2308／2309 頭飾），同來源檔紀錄，不算第二份（G8L-211 A1）。
+      if (v.excluded === true) return;
       if (typeof v.sha256 === 'string' && HEX.test(v.sha256)) {
         if (!owners.has(v.sha256)) owners.set(v.sha256, new Set());
         owners.get(v.sha256).add(name);

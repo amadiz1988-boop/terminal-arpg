@@ -1,5 +1,5 @@
 // G8L-211 S11-B R2: run alone by test-odin-sight-view-survivors, since every other test file has the ground already: the view imports no ground, and a frame without it throws nothing. Prints one JSON line of what it saw.
-const {createOdinSightView} = await import('../../ops/ro-stack/dashboard/odin-sight-view.mjs');
+const {createOdinSightView} = await import('../../ops/ro-stack/dashboard/archive/self-written/odin-sight-view.mjs');
 const out = {atImport:globalThis.roOdinGround !== undefined, thrown:null, heroes:0, drawnWithout:0};
 let draws = 0, last = null;
 const ctx = new Proxy({}, {get: (_, key) => key === 'drawImage' ? (...args) => { draws += 1; last = args; } : () => {}, set: () => true});
@@ -11,7 +11,7 @@ const frame = t => view.draw(ctx, t, {selfId:1, at:t, entities:world}, {pxPerCel
 view.onCue({kind:'motion', entity:2, t:1, action:'attack', occurredAt:'2026-01-01T00:00:00Z', facts:{sk:'mob', s:2, t:1}});
 try { frame(2); } catch (error) { out.thrown = String(error.message); }
 out.drawnWithout = draws;
-await import('../../ops/ro-stack/dashboard/odin-ground.js');
+await import('../../ops/ro-stack/dashboard/archive/self-written/odin-ground.js');
 frame(3);
 // A turn is of its moment: the attack's turn was not kept for this frame.
 out.dirAfter = monster.identity.dir;

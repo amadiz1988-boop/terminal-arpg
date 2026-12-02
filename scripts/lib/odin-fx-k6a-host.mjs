@@ -2,8 +2,8 @@
 // No timers, no sleeps: a turn boundary (settled) drains the load promises; the clock is a variable.
 import '../../ops/ro-stack/dashboard/odin-fx-data.generated.js';
 import '../../ops/ro-stack/dashboard/odin-fx-gl.mjs';
-import '../../ops/ro-stack/dashboard/odin-fx-sprite.mjs';
-import '../../ops/ro-stack/dashboard/odin-fx-engine.mjs';
+import '../../ops/ro-stack/dashboard/archive/self-written/odin-fx-sprite.mjs';
+import '../../ops/ro-stack/dashboard/archive/self-written/odin-fx-engine.mjs';
 
 export const realData = globalThis.roOdinFxData;
 export const settled = () => new Promise(resolve => setImmediate(resolve));

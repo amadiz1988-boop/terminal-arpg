@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { getHeapStatistics, setFlagsFromString } from 'node:v8';
 import { runInNewContext } from 'node:vm';
-import '../../ops/ro-stack/dashboard/odin-ground.js'; // Sight stands on the ground's projection (#610).
+import '../../ops/ro-stack/dashboard/archive/self-written/odin-ground.js'; // Sight stands on the ground's projection (#610).
 import { createSightSession } from '../../ops/ro-stack/dashboard/rift-viewer/rift-core.js';
 import { settled, customData, sprite, mountFx } from './odin-fx-fixture.mjs';
 import { ring, watch } from './odin-fx-hook-cases.mjs';

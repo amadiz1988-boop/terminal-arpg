@@ -1,7 +1,7 @@
 // FX-HOOK round 5: an effect on the production page (observed false, no monster list, sight holds the entities) and the review's minors. Each expected value is hand arithmetic or names its Legacy line under src/Renderer.
 // Sight stands on the ground's projection (#610, odin-ground.js:8-9): a cell is 35 px across and 35 x Y_SCALE 0.766044443 up on screen, half that in the eye's scene at ZOOM 2; the feet sit 18 under the window's centre.
 import assert from 'node:assert/strict';
-import '../../ops/ro-stack/dashboard/odin-ground.js';
+import '../../ops/ro-stack/dashboard/archive/self-written/odin-ground.js';
 import { settled, customData } from './odin-fx-fixture.mjs';
 import { CELL, close, ring, rows } from './odin-fx-hook-cases.mjs';
 import { hostWith } from './odin-fx-hook-legacy-cases.mjs';
