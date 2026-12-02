@@ -95,7 +95,7 @@ function encodeAct({ base: [bx, by], anchor }, color = [255, 255, 255, 255]) {
 export function synthetic({ tint, even = false } = {}) {
   return Object.fromEntries(Object.entries(SHAPES).map(([role, shape]) => {
     const spr = encodeSpr(even ? { ...shape, sizes: shape.sizes.map(() => shape.sizes[1]) } : shape), act = encodeAct(shape, tint && (role === 'hair' || role === 'headTop') ? tint : undefined);
-    return [role, { spr, act, pack: makePack(spr, act, ['stand', 'walk', 'attack']).bytes }];
+    return [role, { spr, act, pack: makePack(spr, act, ['stand', 'walk', 'attack', 'attack2', 'attack3']).bytes }];
   }));
 }
 
@@ -139,7 +139,7 @@ export async function openParityPage() {
 // Loads one synthetic set into both sides (Legacy's file answers, our parsed packs).
 export async function loadParity(page, sets = synthetic()) {
   const wire = Object.fromEntries(Object.entries(sets).map(([role, s]) => [role, { spr: s.spr.toString('base64'), act: s.act.toString('base64'), pack: s.pack.toString('base64') }]));
-  const pass = Object.fromEntries(['stand', 'walk', 'attack'].map(group => [group, robePass(IDS.robe, 'novice', 'male', group)]));
+  const pass = Object.fromEntries(['stand', 'walk', 'attack', 'attack2', 'attack3'].map(group => [group, robePass(IDS.robe, 'novice', 'male', group)]));
   return page.evaluate(input => window.__g4.setup(input), { wire, IDS, ROLES, pass, origin: ORIGIN });
 }
 

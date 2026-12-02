@@ -25,11 +25,11 @@ export async function exceptionCase() {
     assert.deepEqual(built.splits, { packs: 1, groups: 1, directions: 8 });
     const assembled = assembleShards({ out: dir, parts: [built], client });
     const loaded = await consumer.readAppearance(dir, assembled.rootRel);
-    assert.equal(loaded.objects.size, 11);
+    assert.equal(loaded.objects.size, 13);
     assert.equal(loaded.decodedBytes, [...loaded.objects.values()].reduce((s, o) => s + o.dec, 0));
     const writer = producer.makeWriter({ out: dir });
     const sharedAct = Buffer.from(data.act);
-    for (let a = 0; a < 40; a++) sharedAct.writeInt32LE(6, 16 + a * 92 + 48);
+    for (let a = 0; a < 96; a++) sharedAct.writeInt32LE(6, 16 + a * 92 + 48);
     for (const group of [undefined, ['stand']]) {
       const pack = producer.makePack(data.spr, sharedAct, group);
       assert(enc(pack.bytes) > 262144 && enc(pack.bytes) <= 524288);
@@ -58,7 +58,7 @@ export async function coloredDirectionCase() {
     assert.equal(built.exceptions.length,4);
     const assembled = assembleShards({out:dir,parts:[built],client});
     const loaded = await consumer.readAppearance(dir,assembled.rootRel);
-    assert.equal(loaded.objects.size,11,'identical body/hair streams share content identity');
+    assert.equal(loaded.objects.size,13,'identical body/hair streams share content identity');
     assert.equal(loaded.decodedBytes,[...loaded.objects.values()].reduce((sum,p)=>sum+p.dec,0));
     for (const row of built.exceptions) assert.equal(consumer.parsePack(await consumer.readStoreBytes(dir,row.obj)).meta.v,2);
     const objectBytes = new Map();
@@ -71,7 +71,7 @@ export async function coloredDirectionCase() {
     const disguised = structuredClone([...loaded.shards.values()]), entry = disguised.find(s=>s.kind==='hair').entries['1-male'][0];
     entry.stand = entry.stand.objects['stand|6'];
     await assert.rejects(consumer.readAppearance(dir,rewrite(disguised)),/object enc/);
-    const sharedAct=Buffer.from(data.act);for(let a=0;a<40;a++) sharedAct.writeInt32LE(6,16+a*92+48);
+    const sharedAct=Buffer.from(data.act);for(let a=0;a<96;a++) sharedAct.writeInt32LE(6,16+a*92+48);
     const whole=producer.makePack(data.spr,sharedAct), rel=`obj/${producer.sha256(whole.bytes).slice(0,16)}.rap`;
     writeFileSync(join(dir,rel+'.br'),brotliCompressSync(whole.bytes,{params:{[constants.BROTLI_PARAM_QUALITY]:5}}));
     await assert.rejects(consumer.readStoreBytes(dir,rel),/encoded object/);
@@ -118,7 +118,7 @@ export async function g5Case() {
   assert.equal(bodies.length,2); bodies[1].load(); assert(calls.includes('두꺼비닌자_남.spr')); assert(calls.includes('두꺼비닌자_남_1.pal'));
   // An indexed one-pixel source makes the palette's RGBA identity independently observable.
   const spr=Buffer.concat([Buffer.from([83,80,1,2,1,0,0,0,1,0,1,0,1,0,1]),Buffer.alloc(1024)]); spr[spr.length-1020]=3;
-  const act=Buffer.from(data.act); for(let a=0;a<40;a++){act.writeInt32LE(0,16+a*92+48);act.writeInt32LE(0,16+a*92+72);}
+  const act=Buffer.from(data.act); for(let a=0;a<96;a++){act.writeInt32LE(0,16+a*92+48);act.writeInt32LE(0,16+a*92+72);}
   await temporary(async dir=>{
     const assets=[0,1].map(color=>({kind:'hair',id:1,sex:'male',color,spr,act,palette:color?pal:undefined}));
     const built=producer.buildAppearance({out:dir,client,assets,hairMap:maps.hairMap}),loaded=await consumer.readAppearance(dir,built.rootRel);
@@ -126,7 +126,7 @@ export async function g5Case() {
     assert.notEqual(colors[0].stand.obj,colors[1].stand.obj);
     assert.equal(loaded.objects.get(colors[0].stand.obj).sprite.frames[0].rgba[0],3);
     assert.equal(loaded.objects.get(colors[1].stand.obj).sprite.frames[0].rgba[0],11);
-    assert.equal(loaded.decodedBytes,32,'two colours × four groups × four pixel bytes');
+    assert.equal(loaded.decodedBytes,48,'two colours × six groups × four pixel bytes');
     assert.equal((await consumer.readAppearance(dir,built.rootRel)).decodedBytes,loaded.decodedBytes);
   });
 }
@@ -153,7 +153,7 @@ export async function cliCase() {
     const selection=join(dir,'selection.json');writeFileSync(selection,JSON.stringify({hair:{ids:[1],colors:[0,1]},body:{jobs:['ninja:cash-mount'],colors:[0,1]}}));
     const oracle=fileURLToPath(new URL('../../../scripts/lib/ro-client-image.mjs',import.meta.url));
     const acceptance=run(['--raw',raw,'--selection',selection,'--oracle',oracle,'--out',join(dir,'acceptance')]);
-    assert.equal(acceptance.assets,4);assert.equal(acceptance.goldenDirections,128);assert.equal(acceptance.deterministic,true);assert.equal(acceptance.written,0);
+    assert.equal(acceptance.assets,4);assert.equal(acceptance.goldenDirections,192);assert.equal(acceptance.deterministic,true);assert.equal(acceptance.written,0);
     assert.equal((await consumer.readAppearance(join(dir,'acceptance','store-a'),acceptance.rootRel)).root.schema,'ro-appearance-root-v2');
     // G1b intentionally preserves only categories/files/palettes; G1 metadata owns the lookup tables.
     const patched=join(dir,'inventory-g1b.json'),patchedOut=join(dir,'patched');

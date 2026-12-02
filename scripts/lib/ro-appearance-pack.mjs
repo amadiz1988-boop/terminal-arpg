@@ -16,7 +16,7 @@ function encodedLimit(bytes) {
   return directional ? 524288 : LIMITS.objEncMax;
 }
 
-export const GROUPS = Object.freeze({ stand: 0, walk: 8, sit: 16, attack: 32 });
+export const GROUPS = Object.freeze({ stand: 0, walk: 8, sit: 16, attack: 40, attack2: 80, attack3: 88 });
 export const LIMITS = Object.freeze({ objEncMax: 262144, objDecMax: 8388608, framesMax: 2048, layersPerFrameMax: 64, dimMax: 1024 });
 export const PROFILE = Object.freeze({ id: 'rbl-compat-1', groups: GROUPS, directions: 8, msPerTick: 25,
   robePass: 'dir3-5-front', order: ['headBack', 'robe:B', 'body', 'hair', 'headMid', 'headTop', 'headBottom', 'robe:F', 'weapon', 'shield'] });
@@ -182,7 +182,7 @@ export function makePack(sprBytes, actBytes, groups = Object.keys(GROUPS), palet
 export function chooseRobeSprite(jobSpr, sharedSpr) {
   return jobSpr ? { bytes: jobSpr, spr: 'job' } : sharedSpr ? { bytes: sharedSpr, spr: 'shared' } : null;
 }
-const letters = { stand: 'S', walk: 'W', sit: 'D', attack: 'A' };
+const letters = { stand: 'S', walk: 'W', sit: 'D', attack: 'A', attack2: 'B', attack3: 'C' };
 export function buildAppearance({ out, assets, client, jobMap = {}, hairMap = {}, deferIndexes = false, deferOversize = false }) {
   check(/^[a-f0-9]{64}$/.test(client), 'Invalid client fingerprint');
   check(typeof deferOversize === 'boolean', 'Invalid oversize policy');
