@@ -1,5 +1,5 @@
 // G8L-211 Odin Eye Q3: damage numbers are drawn in the eye's GL scene, on the life cycle of roBrowserLegacy
-// Renderer/Effects/Damage.js (00018f7, read-only copy: ODIN_LEGACY_ROOT, default E:/codex-task-data/upstream/roBrowserLegacy).
+// Renderer/Effects/Damage.js (00018f7, the in-repo 00018f7 oracle, scripts/lib/legacy-oracle.mjs).
 //
 // M71 entry chain of the differential at the end of this file (Native 9d3cf713, PACKETVER 20211103 = src/config/packets.hpp:16):
 //   basic attack: src/map/clif.cpp:5244 clif_damage -> :5276 PACKET_ZC_NOTIFY_ACT, header 0x8c8 (src/map/packets.hpp:1412-1426,

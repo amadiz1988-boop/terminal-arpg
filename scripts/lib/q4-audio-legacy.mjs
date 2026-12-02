@@ -1,5 +1,5 @@
-// G8L-211 Q4 test oracle (M71): the REAL roBrowserLegacy audio code, run from the read-only snapshot (ODIN_LEGACY_ROOT, default below,
-// as the other Legacy differentials). Whole modules: Audio/SoundManager.js, Audio/BGM.js, Preferences/Audio.js, Utils/gl-matrix.js.
+// G8L-211 Q4 test oracle (M71): the REAL roBrowserLegacy audio code, run from
+// the in-repo 00018f7 oracle, scripts/lib/legacy-oracle.mjs (G4: verified per blob, never skipped). Whole modules: Audio/SoundManager.js, Audio/BGM.js, Preferences/Audio.js, Utils/gl-matrix.js.
 // DB/DBManager.js and Renderer/MapRenderer.js pull in the whole client, so their statements are cut from the file text and run as
 // they are (as damage-legacy-oracle.mjs does for toPowerOfTwo):
 //   DBManager.js loadTable (:4719-4749), its call for data/mp3nametable.txt (:558-567), getMap (:3137-3141)
@@ -7,14 +7,14 @@
 // Stubs are leaves only: the file loader, fetch, the AudioContext, the <audio> element, the stored preferences (Core/Preferences.get
 // answers the defaults it is given, which is what a first visit gets), the text decoder (latin1: the table's names are ASCII).
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
 import { pathToFileURL } from 'node:url';
+import { LEGACY_SRC, legacyOracle } from './legacy-oracle.mjs';
 import { compileFunction } from 'node:vm';
 
-const src = `${(process.env.ODIN_LEGACY_ROOT || 'E:/codex-task-data/upstream/roBrowserLegacy').replaceAll('\\', '/')}/src`;
-export const legacyAudioMissing = existsSync(`${src}/Audio/SoundManager.js`) ? false
-  : `Legacy differential not run: ${src} is not on this machine (set ODIN_LEGACY_ROOT)`;
+const src = LEGACY_SRC; // G4: the in-repo 00018f7 oracle (scripts/lib/legacy-oracle.mjs); a corrupt copy throws, it never skips
+export const legacyAudioMissing = legacyOracle();
 
 const STUBS = {
   'Core/Client.js': 'export default globalThis.__q4Legacy.Client;',

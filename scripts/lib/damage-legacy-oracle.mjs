@@ -1,5 +1,5 @@
 // G8L-211 odin G1 test oracle (M71): the REAL roBrowserLegacy Renderer/Effects/Damage.js, the whole module (init, add, render), run from the
-// read-only snapshot (ODIN_LEGACY_ROOT, default below, as the other Legacy differentials). Each thing it paints is recorded and normalised.
+// the in-repo 00018f7 oracle, scripts/lib/legacy-oracle.mjs (G4: verified per blob, never skipped). Each thing it paints is recorded and normalised.
 // Chain (Native event -> packet -> Legacy handler -> Damage.add), so the comparison starts at Legacy's own entry and not at a helper of ours.
 // Line numbers: Legacy 00018f7 (this snapshot; Damage.js is byte-identical in b6ee6af5, Entity.js is 16 lines longer here), Native 9d3cf713,
 // PACKETVER 20211103 (Native src/config/packets.hpp:16).
@@ -20,13 +20,13 @@
 // below, one row per call site above; the cue classification itself is test-g211-damage-view.mjs "M03 ATTACK_ACT -> view".
 // Stubs are leaves only: GL, the .spr/.act decoders (frame sizes are the runtime PNG sizes), sound, EffectManager, preferences.
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { LEGACY_SRC, legacyOracle } from './legacy-oracle.mjs';
 
-const src = `${(process.env.ODIN_LEGACY_ROOT || 'E:/codex-task-data/upstream/roBrowserLegacy').replaceAll('\\', '/')}/src`;
-export const legacyDamageMissing = existsSync(`${src}/Renderer/Effects/Damage.js`) ? false
-  : `Legacy differential not run: ${src} is not on this machine (set ODIN_LEGACY_ROOT)`;
+const src = LEGACY_SRC; // G4: the in-repo 00018f7 oracle (scripts/lib/legacy-oracle.mjs); a corrupt copy throws, it never skips
+export const legacyDamageMissing = legacyOracle();
 
 // Runtime PNG sizes = .spr frame sizes (measured for G1; the digits are test-g211-damage-bounds-browser.mjs SIZES).
 const DIGIT = [[8, 11], [6, 11], [8, 11], [10, 13], [10, 13], [10, 13], [10, 13], [10, 13], [10, 13], [10, 13]];

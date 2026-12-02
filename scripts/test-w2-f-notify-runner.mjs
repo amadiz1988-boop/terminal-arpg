@@ -151,6 +151,14 @@ test('G3 FX scope test has both scheduling and explicit registration', () => {
 
 
 
+test('G4 Legacy parity harness tests have both scheduling and explicit registrations', () => {
+  const registry = readNotifyRegistry();
+  for (const file of ['scripts/test-g211-legacy-parity-lock.mjs', 'scripts/test-g211-legacy-parity-paperdoll.mjs', 'scripts/test-g211-legacy-parity-mutations.mjs']) {
+    assert.equal(stages.flat().filter(arg => arg === file).length, 1);
+    assert.equal(registry.added.filter(arg => arg === file).length, 1);
+  }
+});
+
 test('Odin hair colour / attack table tests have both scheduling and explicit registrations', () => {
   const registry = readNotifyRegistry();
   for (const file of ['scripts/test-g211-odin-hair-attack.mjs', 'scripts/test-g211-odin-hair-attack-mutations.mjs']) {

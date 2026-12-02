@@ -5,21 +5,21 @@
 // placed the way odin-fx-engine.mjs places them (tick = cue.t + at + step * n). Effect id, owner, start tick and count must agree.
 // hitCount is not compared: Legacy hands it only to FUNC effects (EffectTable.js:1469,1585, SoulStrikeEffect.js:98), which the engine does not draw (#634 MINOR-3).
 // Compared: numeric ids inside the approved FX scope, owners in sight (Legacy spam() draws nothing on an unknown owner without a position).
-// Needs the read-only Legacy snapshot (ODIN_LEGACY_ROOT): skipped, with the reason printed, when absent. ODIN_K1_LOG=<file> writes the per-skill table.
+// Oracle: the in-repo 00018f7 oracle, scripts/lib/legacy-oracle.mjs (G4: a corrupt copy throws). ODIN_K1_LOG=<file> writes the per-skill table.
 // Declared, not compared: sk 271 (function row) / 425 (hard-coded branch), as test-g211-odin-skill-legacy-diff.mjs; 8217 throws in Legacy itself;
 // a hit row on the caster while the target is out of sight (Legacy has no hit without dstEntity, the hit cue does not know sight; only sk 86 has such a row).
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
 import test from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { LEGACY_SRC, legacyOracle } from './lib/legacy-oracle.mjs';
 import '../ops/ro-stack/dashboard/odin-skill-tables.generated.js';
 import { attackActCues } from '../ops/ro-stack/dashboard/combat-timeline.mjs';
 import { combatSkillHitCues, combatSkillPacketCues } from '../ops/ro-stack/dashboard/odin-skill-cues.mjs';
 
-const legacyRoot = (process.env.ODIN_LEGACY_ROOT || 'E:/codex-task-data/upstream/roBrowserLegacy').replaceAll('\\', '/');
-const src = `${legacyRoot}/src`;
-const hasLegacy = existsSync(`${src}/DB/Skills/SkillEffect.js`);
+const src = LEGACY_SRC; // G4: the in-repo 00018f7 oracle (scripts/lib/legacy-oracle.mjs); a corrupt copy throws, it never skips
+const hasLegacy = !legacyOracle();
 const DECLARED = new Set([271, 425]);
 const LEGACY_THROWS = new Set([8217]);
 const RANDOM_SKILL = 90001; // synthetic row: damage lists with a list inside (EffectManager.js:1253-1257), none in the pinned table
@@ -27,7 +27,7 @@ const RANDOM_ROW = { damageEffectIdOnCaster: [[15, 16]], damageEffectIdOnTarget:
 const SLOTS = ['beforeHitEffectId', 'beforeHitEffectIdOnCaster', 'damageEffectIdOnCaster', 'damageEffectIdOnTarget', 'releaseEffectId',
   'effectId', 'effectIdOnCaster', 'hitEffectId', 'firstHitEffectId', 'hitEffectIdOnCaster'];
 
-if (!hasLegacy) console.log(`SKIP test-g211-odin-k1-legacy-ticks: Legacy snapshot not found at ${src} (set ODIN_LEGACY_ROOT)`);
+if (!hasLegacy) console.log(`SKIP test-g211-odin-k1-legacy-ticks: Legacy snapshot not found at ${src} (scripts/lib/legacy-oracle.mjs)`);
 
 test('K1 Legacy tick differential: before-hit / damage / release / spamSkill / hit rows, ids, owners, ticks, counts (Entity.js:1547-1736)', { skip: !hasLegacy && `no Legacy snapshot at ${src}` }, async () => {
   const stub = {
