@@ -16,7 +16,7 @@ it('r3 accepts an entry containing only explicit group-dir refs', allDirectionsC
 const mutations = [
   ['producer omits dir7', 'pack', '(_, dir) => makePack(spr, asset.act, pack.groups, asset.palette, dir)', '(_, dir) => makePack(spr, asset.act, pack.groups, asset.palette, dir === 7 ? 6 : dir)', 'direction'],
   ['producer swaps direction keys', 'pack', 'grouped.objects[`${groups[0]}|${pack.dir}`]', 'grouped.objects[`${groups[0]}|${pack.dir ^ 1}`]', 'direction'],
-  ['producer reads wrong source direction', 'pack', '[act.actions[GROUPS[group] + direction]]', '[act.actions[GROUPS[group] + ((direction + 1) % 8)]]', 'direction'],
+  ['producer reads wrong source direction', 'pack', ": [direction]).map(", ": [(direction + 1) % 8]).map(", 'direction'],
   ['consumer ignores missing direction', 'consumer', 'for (const key of expected)', 'for (const key of expected.filter(key => own(entry.objects, key)))', 'missing', "keys(entry.objects, expected, [], 'direction group objects');"],
   ['consumer ignores direction binding', 'consumer', "check(dir === undefined ? meta.v === 1 : meta.v === 2 && meta.dir === dir && meta.group === names[0], 'reference direction does not match pack');", "check(true, 'reference direction does not match pack');", 'swapped'],
   ['consumer misreads group and group-dir mixed refs', 'consumer', "keys(entry.objects, expected, [], 'direction group objects');", '/* accepts mixed reference keys */', 'mixed'],

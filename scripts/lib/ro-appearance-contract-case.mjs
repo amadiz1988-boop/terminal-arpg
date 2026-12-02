@@ -103,7 +103,7 @@ export async function runCase() {
     assert.equal(chooseRobeSprite(null, input.spr).spr, 'shared');
     assert.equal(chooseRobeSprite(null, null), null);
     await assert.rejects(() => readAppearance(join(root, 'a'), a.rootRel, { expectedRoot: 'root.0000000000000000.json' }));
-    // Missing groups remain absent, never borrow stand for another action; riding job keys are valid.
+    // Legacy EntityRender.js:796-800: a short ACT is aliased by (action*8+dir) % actions.length at build time; riding job keys are valid.
     const shortAct = Buffer.concat([input.act.subarray(0, 16), input.act.subarray(16, 16 + 8 * 196), Buffer.alloc(4), input.act.subarray(-160, -128)]);
     shortAct.writeUInt16LE(8, 4);
     assert.equal(decodeAct(shortAct).actions.length, 8);
@@ -113,8 +113,8 @@ export async function runCase() {
       { kind: 'head', id: 2, sex: 'male', key: 'missing-source' },
     ] });
     const partialRead = await readAppearance(join(root, 'partial'), partial.rootRel);
-    assert.deepEqual(Object.keys([...partialRead.shards.values()][0].body['0']), ['stand']);
-    assert.deepEqual(partial.missing.filter(m => m.code === 'ACTION_MISSING').map(m => m.group), ['walk', 'sit', 'attack', 'attack2', 'attack3']);
+    assert.deepEqual(Object.keys([...partialRead.shards.values()][0].body['0']), ['stand', 'walk', 'sit', 'attack', 'attack2', 'attack3']);
+    assert.deepEqual(partial.missing.filter(m => m.code === 'ACTION_MISSING'), []);
     assert.equal(partial.missing.filter(m => m.code === 'MISSING_RO_ASSET').length, 2);
     const objRel = `obj/${sha256(pack.bytes).slice(0, 16)}.rap`;
     assert.throws(() => makeWriter({ out: join(root, 'caps'), maxFiles: 0 }).put(objRel, pack.bytes), /CAP_EXCEEDED files/);

@@ -117,15 +117,17 @@ function encodeRle(pixels) {
   }
   return Buffer.from(bytes);
 }
+export const actionSlot = (count, base, dir) => (base + dir) % count;
 export function makePack(sprBytes, actBytes, groups = Object.keys(GROUPS), palette, direction) {
   check(groups.length > 0 && new Set(groups).size === groups.length && groups.every(g => g in GROUPS), 'Invalid groups');
   check(direction === undefined || (groups.length === 1 && Number.isInteger(direction) && direction >= 0 && direction < 8), 'Invalid direction');
   check(actBytes.length >= 16 && actBytes[0] === 65 && actBytes[1] === 67, 'Invalid ACT magic');
   const act = decodeAct(actBytes), used = [new Map(), new Map()];
   // A single-direction pack needs only that action (non-directional effect ACTs have one action); full groups need all 8.
-  const selected = Object.keys(GROUPS).filter(g => groups.includes(g) && act.actions.length >= GROUPS[g] + (direction === undefined ? 8 : direction + 1));
+  // Legacy EntityRender.js:796-800: act.actions[(action*8+dir) % act.actions.length]. A short ACT is aliased here, at build time (RAP1 stores no ACT length).
+  const selected = Object.keys(GROUPS).filter(g => groups.includes(g) && act.actions.length >= 1);
   const wanted = [new Set(), new Set()];
-  const directions = group => direction === undefined ? act.actions.slice(GROUPS[group], GROUPS[group] + 8) : [act.actions[GROUPS[group] + direction]];
+  const directions = group => (direction === undefined ? [0, 1, 2, 3, 4, 5, 6, 7] : [direction]).map(d => act.actions[actionSlot(act.actions.length, GROUPS[group], d)]);
   for (const group of selected) for (const action of directions(group)) for (const frame of action.frames) for (const layer of frame.layers) {
     if (layer.spriteIndex < 0) continue;
     check(layer.spriteType === 0 || layer.spriteType === 1, 'Invalid SPR type');
@@ -146,7 +148,7 @@ export function makePack(sprBytes, actBytes, groups = Object.keys(GROUPS), palet
     meta.groups[name] = { d: directions(name).map((action, index) => {
       const d = direction ?? index;
       // #281 rounds delay for its PNG preview. RAP1 keeps ACT v2.2+ raw interval, whose table is at EOF.
-      const iv = act.version >= 2.2 ? actBytes.readFloatLE(actBytes.length - act.actions.length * 4 + (base + d) * 4) : action.delay / 25;
+      const iv = act.version >= 2.2 ? actBytes.readFloatLE(actBytes.length - act.actions.length * 4 + actionSlot(act.actions.length, base, d) * 4) : action.delay / 25;
       check(Number.isFinite(iv) && iv > 0, 'Invalid ACT interval');
       return { iv, f: action.frames.map(frame => {
         check(++frames <= LIMITS.framesMax, 'CAP_EXCEEDED frames');
@@ -214,8 +216,8 @@ export function buildAppearance({ out, assets, client, jobMap = {}, hairMap = {}
     const spr = robe?.bytes ?? (asset.kind === 'robe' ? null : asset.spr);
     if (!spr || !asset.act || (asset.color > 0 && !asset.palette)) { missing.push({ key: asset.key, code: 'MISSING_RO_ASSET' }); continue; }
     const actions = decodeAct(asset.act).actions;
-    const available = Object.keys(GROUPS).filter(group => actions.length >= GROUPS[group] + 8
-      && actions.slice(GROUPS[group], GROUPS[group] + 8).every(action => action.frames.length > 0));
+    const available = Object.keys(GROUPS).filter(group => actions.length >= 1
+      && [0, 1, 2, 3, 4, 5, 6, 7].every(dir => actions[actionSlot(actions.length, GROUPS[group], dir)].frames.length > 0));
     for (const group of Object.keys(GROUPS).filter(group => !available.includes(group))) missing.push({ key: asset.key, code: 'ACTION_MISSING', group });
     if (!available.length) continue;
     const beforeSplits = { ...splits };

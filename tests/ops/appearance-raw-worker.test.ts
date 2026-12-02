@@ -7,7 +7,7 @@ import { rawBrowserStore } from './fixtures/appearance-raw-browser-case.mjs';
 import { decodeAct,decodeSpr } from '../../scripts/lib/ro-client-image.mjs';
 
 // Exact modules in the browser import graph; never an arbitrary source route.
-const modules=new Set(['appearance-raw-loader.mjs','appearance-raw-worker.mjs','appearance-raw-runtime.mjs','appearance-raw-program.mjs','appearance-raw-schema.mjs','appearance-raw-binary.mjs','appearance-paperdoll.mjs','appearance-loader.mjs','appearance-pack.mjs']);
+const modules=new Set(['appearance-raw-loader.mjs','appearance-raw-worker.mjs','appearance-raw-runtime.mjs','appearance-raw-program.mjs','appearance-raw-schema.mjs','appearance-raw-binary.mjs','appearance-paperdoll.mjs','appearance-loader.mjs','appearance-pack.mjs','appearance-attack-group.mjs','appearance-attack-group.generated.mjs']);
 it('real Worker prepares all fixture actions directions frames, pixels equal independent reference, 100 switches use zero RPC or postTask',async()=>{
   const store=rawBrowserStore({bodyBinary:{varied:true}}),server=createServer((req,res)=>{
     const path=new URL(req.url!,'http://local').pathname;

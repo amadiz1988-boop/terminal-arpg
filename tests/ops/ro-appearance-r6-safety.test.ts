@@ -6,7 +6,7 @@ test('empty directions are ACTION_MISSING across all asset kinds', emptyCase, 12
 test('aggregate decoded cap cannot hide oversize direction deferral', aggregateCase, 120000);
 test('invalid transforms are rejected rather than deferred', malformedCase, 120000);
 const mutations = [
-  ['empty', 'actions.slice(GROUPS[group], GROUPS[group] + 8).every(action => action.frames.length > 0)', 'true'],
+  ['empty', '[0, 1, 2, 3, 4, 5, 6, 7].every(dir => actions[actionSlot(actions.length, GROUPS[group], dir)].frames.length > 0)', 'true'],
   ['aggregate', "if (!deferOversize || error.message !== 'CAP_EXCEEDED decoded pixels') throw error;", 'throw error;'],
   ['malformed', 'parsePack(directional.bytes);', 'void directional;'],
 ];
