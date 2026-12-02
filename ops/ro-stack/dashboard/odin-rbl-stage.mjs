@@ -251,6 +251,26 @@ function scopeOverlays() {
     try { return render.apply(this, args); } finally { drawing = false; }
   };
 }
+// G8L-211 L4: the sounds go through the page's unlocked AudioContext. Legacy's SoundManager makes its own context on its first play (Audio/SoundManager.js:42-62
+// getContext, cached for good) and drops a sound while that context is not running (:140-143); on iOS a context made outside a gesture stays suspended until the
+// next tap, so the first sounds after the eye opens were lost. The original client has one context for the whole client (roBrowser has one page, one SoundManager);
+// here the page already holds the one its gesture unlocked (app.js unlockAudio, :3598-3602), so SoundManager is given that one: only for the call in which it makes
+// its context, `new window.AudioContext()` answers the page's (a constructor that returns an object gives that object); vendor/rbl is not touched. BGM.js plays an
+// <audio> element (:24, :132-143), not a context: it is already covered by the element the page unlocked (music.audio).
+let sharedContext = null, sharedGiven = false;
+function shareAudioContext(provide) {
+  sharedContext = provide;
+  if (sharedGiven) return;
+  sharedGiven = true;
+  const play = Reflect.get(SoundManager, 'play');
+  SoundManager.play = function (...args) {
+    const context = sharedContext?.(); // SoundManager caches the context it first makes (:40-62), so the swap only matters for that one call
+    if (!context) return Reflect.apply(play, this, args); // no page context (no Web Audio): Legacy's own handling
+    const was = globalThis.AudioContext; // SoundManager.js:44 reads `window.AudioContext || window.webkitAudioContext`: the first name is enough
+    globalThis.AudioContext = function () { return context; };
+    try { return Reflect.apply(play, this, args); } finally { globalThis.AudioContext = was; }
+  };
+}
 // Engine/GameEngine.js:137,145. The context is made here, before Renderer.init: Legacy's first init would also hook window resize and
 // contextmenu for a full-window client; the eye is a panel of the page, so the stage sizes the canvas (size below) and the page keeps its menu.
 function boot(aliases) {
@@ -293,8 +313,9 @@ function boot(aliases) {
 // volume (BGM.volume only: setVolume would save Legacy's preferences) and Legacy's own switch, Preferences.BGM.play (BGM.js:109), on the live object (never saved).
 // diagnose(kind, file): each missing piece once (countMissing), for the page's observability channel (app.js loadOdinRblStage).
 // mapAlias: scope.json's copy-map rows (R3, boot: CLIENT_FILES_ALIAS).
-export function createRblStage({ scope, mapAlias = null, tables = null, volume = () => 1, selfLook = () => null, guardians = null, guardian = () => null, music = null, diagnose = null }) {
+export function createRblStage({ scope, mapAlias = null, tables = null, volume = () => 1, selfLook = () => null, guardians = null, guardian = () => null, music = null, diagnose = null, audioContext = null }) {
   missing.report = diagnose;
+  if (audioContext) shareAudioContext(audioContext); // the page's unlocked AudioContext (see shareAudioContext)
   let feed = null, map = null, self = null, appearance = null, failure = null, follower = null;
   // Events that arrive while the map loads. The real client's server sends the units only after the map has loaded (the client's
   // NOTIFY_ACTORINIT, sent from MapRenderer.onLoad's side, Engine/MapEngine.js:626-700), so the GAT PathFinding reads is not there before it.
