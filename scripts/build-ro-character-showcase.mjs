@@ -12,6 +12,7 @@ import { tmpdir } from 'node:os';
 import sharp from 'sharp';
 import { decodeAct, decodeSpr } from './lib/ro-client-image.mjs';
 import { stampShowcaseAssetHashes } from './lib/ro-showcase-versioning.mjs';
+import { showcaseKeys, writeKeys } from './lib/asset-coverage-keys.mjs';
 
 const repo = process.cwd();
 const normalizedBodyRoot = join(repo, 'tmp', 'ro-showcase-bodies');
@@ -386,6 +387,7 @@ if (process.env.RO_SHOWCASE_WEAPON_VIEW || process.env.RO_SHOWCASE_SHIELDS) {
   JSON.stringify(current, (key, value) => { if (['src', 'backSrc', 'frontSrc'].includes(key) && typeof value === 'string') { assets.add(value.split('?', 1)[0]); references += 1; } return value; });
   current.assetVersioning = { ...current.assetVersioning, buildEpoch: stamped.buildEpoch, uniqueAssets: assets.size, references };
   writeFileSync(outputManifestPath, `${JSON.stringify(current, null, 2)}\n`);
+  writeKeys('showcase', showcaseKeys(current)); // G2 素材完整性：manifest 的鍵快照
   record.files.sort((a, b) => a.path.localeCompare(b.path, 'en'));
   record.fileCount = record.files.length;
   record.totalBytes = record.files.reduce((sum, row) => sum + row.bytes, 0);
@@ -504,6 +506,7 @@ if (process.env.RO_CLIENT_FULL_ROOT) {
     current.assetVersioning = { ...current.assetVersioning, buildEpoch: stamped.buildEpoch,
       uniqueAssets: current.assetVersioning.uniqueAssets + stamped.uniqueAssets, references: current.assetVersioning.references + stamped.references };
     writeFileSync(outputManifestPath, `${JSON.stringify(current, null, 2)}\n`);
+    writeKeys('showcase', showcaseKeys(current)); // G2 素材完整性：manifest 的鍵快照
     record.files.sort((a, b) => a.path.localeCompare(b.path, 'en'));
     record.fileCount = record.files.length;
     record.totalBytes = record.files.reduce((sum, row) => sum + row.bytes, 0);
@@ -617,6 +620,7 @@ writeFileSync(
   join(outputRoot, 'manifest.json'),
   `${JSON.stringify(manifest, null, 2)}\n`,
 );
+writeKeys('showcase', showcaseKeys(manifest)); // G2 素材完整性：manifest 的鍵快照
 console.log(
   `角色展示台完成：${Object.keys(manifest.body).length} 組身體、${Object.keys(manifest.hair).length} 組髮型；scope=${[...showcaseScope].join('+')} actions=${Object.keys(buildActions).join('+') || 'none'}；裝備由中央紙娃娃建置流程接續產生。`,
 );

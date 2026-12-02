@@ -8,6 +8,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { brotliDecompressSync } from 'node:zlib';
+import { readRap1Store, writeKeys } from './lib/asset-coverage-keys.mjs';
 import { planJobExtension, legacyParts, extendAppearance, checkPartsMatchPlan } from './lib/ro-appearance-job-ext.mjs';
 
 const repo = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -23,5 +24,8 @@ export async function runJobExtension({ store, baseRoot, out, legacy }) {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const { values } = parseArgs({ options: { store: { type: 'string' }, 'base-root': { type: 'string' }, out: { type: 'string' }, legacy: { type: 'string' } } });
   for (const k of ['store', 'base-root', 'out', 'legacy']) if (!values[k]) throw new Error(`--${k} required`);
-  console.log(JSON.stringify(await runJobExtension({ store: values.store, baseRoot: values['base-root'], out: values.out, legacy: values.legacy })));
+  const result = await runJobExtension({ store: values.store, baseRoot: values['base-root'], out: values.out, legacy: values.legacy });
+  console.log(JSON.stringify(result));
+  // G2 素材完整性：新 root 的鍵快照（check-asset-coverage 讀它；新增檔在 --out、其餘在已部署的 store）
+  writeKeys('rap1', readRap1Store([values.out, values.store], `${result.rootRel}.br`));
 }

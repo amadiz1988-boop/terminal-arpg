@@ -27,6 +27,7 @@ import { applyLookTables, clientNameTables, lookTables, readUniverse, universeNa
 import { musicNames } from './lib/odin-rbl-music.mjs';
 import { generatedRow, guardianAssets } from './lib/odin-rbl-guardians.mjs';
 import { loadOwners } from './lib/private-asset-owners.mjs';
+import { keysFile, rblKeys, writeKeys } from './lib/asset-coverage-keys.mjs';
 import { INDEX_FILE, RECORD_PATH, RUNTIME_DIR, SCOPE_FILE, SELECTION_PATH, buildRecord, clientFile, hasBrotli, payloadOf, readClientManifest, sha256, verifyRecord } from './lib/odin-rbl-assets.mjs';
 
 const repo = join(import.meta.dirname, '..');
@@ -154,6 +155,7 @@ export async function run(mode, { clientRoot, stage = null, log = console.log } 
   let wrote = 0, bad = 0;
   if (mode === '--write') {
     if (put(join(repo, RECORD_PATH), text)) wrote++;
+    if (writeKeys('rbl', rblKeys(JSON.parse(index), record))) wrote++; // G2 素材完整性：鍵快照（scripts/data/asset-keys/rbl.json）
     for (const root of roots) {
       if (put(join(root, INDEX_FILE), Buffer.from(index))) wrote++;
       if (put(join(root, SCOPE_FILE), Buffer.from(scopeText))) wrote++;
@@ -172,6 +174,7 @@ export async function run(mode, { clientRoot, stage = null, log = console.log } 
   } else {
     const committed = existsSync(join(repo, RECORD_PATH)) ? readFileSync(join(repo, RECORD_PATH)) : null;
     if (!committed?.equals(text)) { log(`DRIFT ${RECORD_PATH}`); bad++; }
+    if (!existsSync(keysFile('rbl')) || readFileSync(keysFile('rbl'), 'utf8') !== `${JSON.stringify(rblKeys(JSON.parse(index), record))}\n`) { log('DRIFT scripts/data/asset-keys/rbl.json'); bad++; }
     for (const root of roots) {
       const indexFile = join(root, INDEX_FILE);
       if (existsSync(indexFile) && readFileSync(indexFile, 'utf8') !== index) { log(`DRIFT ${indexFile}`); bad++; }
