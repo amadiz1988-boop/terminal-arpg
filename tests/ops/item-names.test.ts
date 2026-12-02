@@ -12,7 +12,7 @@ type Resolver = { load(): Promise<void>; bindItemName(node: unknown, item: unkno
   ensureItemNames(ids: number[]): Promise<void>; itemLabel(item: unknown): string; resolveItemName(item: unknown, aliases?: object): string };
 const index = JSON.parse(readFileSync(new URL('../../docs/ro-asset-index/item-icons.json', import.meta.url), 'utf8'));
 
-async function browser() {
+async function browser(answer?: (ids: string[]) => unknown) {
   const requests: string[] = [];
   const window: { roAssetResolver?: Resolver } = {};
   const runtime = vm.createContext({ window, console, setTimeout, clearTimeout,
@@ -21,7 +21,7 @@ async function browser() {
       requests.push(url);
       if (url === '/api/ro-assets') return Response.json(getRoAssetPublicSnapshot());
       const ids = new URL(url, 'http://x').searchParams.get('ids')!.split(',');
-      return Response.json(getItemNames(ids));
+      return Response.json(answer ? answer(ids) : getItemNames(ids));
     } });
   vm.runInContext(readFileSync(new URL('ro-asset-resolver.js', dashboard), 'utf8'), runtime);
   await window.roAssetResolver!.load();
@@ -50,6 +50,7 @@ test('壞輸入與英文伺服器名不會變成 undefined 或英文，最後退
     expect(typeof name).toBe('string');
     expect(name).not.toMatch(/undefined|null|\[object/u);
   }
+  for (const none of [0, -5, '0', { itemId: 0 }, { itemId: -1, name: 'x' }]) expect(resolver.resolveItemName(none)).toBe('道具 #?');
   expect(resolver.resolveItemName({ itemId: 99999999, name: 'Some English Name' })).toBe('道具 #99999999');
   expect(resolver.resolveItemName({ itemId: 1264, name: 'Jur' })).not.toMatch(/[A-Za-z]/u);
   expect(resolver.resolveItemName({ itemId: 1264, name: '自訂中文名' })).toBe('自訂中文名');
@@ -124,4 +125,37 @@ test('兩處備援格式相同（瀏覽器解析器與純模組）', async () =>
   for (const id of [1, 1264, 99999999]) expect(resolver.resolveItemName({ itemId: id, name: 'English' })).toBe(id === 1264 ? '多變拳刃' : itemNameFallback(id));
   expect(itemNameFallback(undefined)).toBe('道具 #?');
   expect(itemNameFallback('toString')).toBe('道具 #?');
+});
+
+test('目錄只有英文名的道具不顯示英文；端點回英文名也不收', async () => {
+  const snapshot = getRoAssetPublicSnapshot() as { indexes: Record<string, Array<Record<string, unknown>>> };
+  const english = [...snapshot.indexes.items, ...snapshot.indexes.equipment].find(e =>
+    typeof e.enName === 'string' && !e.canonicalZhHant && !e.zhHantName && Number.isInteger(e.itemId) && (e.itemId as number) > 0)!;
+  expect(english).toBeTruthy();
+  const { resolver } = await browser(ids => ({ names: Object.fromEntries(ids.map(id => [id, 'Plain English'])), kr: [] }));
+  await resolver.ensureItemNames([english.itemId as number]);
+  expect(resolver.resolveItemName({ itemId: english.itemId })).toBe(`道具 #${String(english.itemId)}`);
+});
+
+test('韓版補名在畫面節點上標記 kr，台服名不標記', async () => {
+  const kr = (index.entries as Row[]).find(e => e.nameSource === 'kr' && !/^(?:1264)$/u.test(String(e.itemId)))!;
+  const { resolver } = await browser();
+  const korean = node(), taiwan = node();
+  resolver.bindItemName(korean, { itemId: kr.itemId });
+  resolver.bindItemName(taiwan, { itemId: 1264 });
+  await resolver.ensureItemNames([kr.itemId, 1264]);
+  expect(korean.dataset.nameSource).toBe('kr');
+  expect(taiwan.dataset.nameSource).toBeUndefined();
+  expect(korean.textContent).toBe(kr.name);
+});
+
+test('沒有瀏覽器解析器時（預覽、node 測試）同樣不出英文也不出 undefined', async () => {
+  const { itemNameOf, itemNameFallback, zhOrItemName } = await import('../../ops/ro-stack/dashboard/item-name.mjs');
+  const { combatEventLine } = await import('../../ops/ro-stack/dashboard/combat-log-push.mjs');
+  expect(itemNameOf({ itemId: 7, name: 'English' })).toBe('道具 #7');
+  expect(itemNameOf({ itemId: 7, name: '中文名' })).toBe('中文名');
+  expect(zhOrItemName('English', 7)).toBe('道具 #7');
+  expect(zhOrItemName('中文', 7)).toBe('中文');
+  for (const bad of [0, -3, '', null, undefined, 'toString', NaN]) expect(itemNameFallback(bad)).toBe('道具 #?');
+  expect(combatEventLine({ eventType: 'LOOT_ACQUIRED', facts: { itemId: 501, amount: 2 } } as never)).toBe('拾取 道具 #501 (501) × 2');
 });
