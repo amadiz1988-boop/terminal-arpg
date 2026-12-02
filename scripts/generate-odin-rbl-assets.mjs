@@ -25,6 +25,7 @@ import { addKoreanRows } from './lib/odin-rbl-kr.mjs';
 import { paperdollNames, tables as legacyTables } from './lib/odin-rbl-paperdoll.mjs';
 import { applyLookTables, clientNameTables, lookTables, readUniverse, universeNames } from './lib/odin-rbl-universe.mjs';
 import { musicNames } from './lib/odin-rbl-music.mjs';
+import { hatEffectNames } from './lib/odin-rbl-hatfx.mjs';
 import { generatedRow, guardianAssets } from './lib/odin-rbl-guardians.mjs';
 import { loadOwners } from './lib/private-asset-owners.mjs';
 import { keysFile, rblKeys, writeKeys } from './lib/asset-coverage-keys.mjs';
@@ -45,11 +46,9 @@ function put(file, bytes) {
 // entry 344 and the teleport 304. Level up 371 / 158, MVP 68, the hero's 372, teleport 34 and entry 6 are already in the pack.
 export const ONE_SHOT_EFFECTS = Object.freeze([154, 155, 305, 306, 338, 582, 344, 304]);
 
-// Use the approved FX pack's original GRF names (not its converted PNG/JSON), plus the native-only effects.
-function skillNames(manifest, clientRoot) {
-  const { files } = JSON.parse(readFileSync(join(repo, FX_RECORD_PATH), 'utf8'));
-  const ids = [...new Set([200, 201, 202, ...ONE_SHOT_EFFECTS, ...Object.values(AttackEffectTable.PROJECTILE), ...Object.values(AttackEffectTable.SPAWN)])].map(String);
-  const table = buildEffectTables(loadEffectSource(), [], [], ids);
+// The EffectTable rows of some ids with Legacy's sprite loader's own path for `../npc/` rows (skills, and the hat effects' numeric ids).
+function effectTable(ids) {
+  const table = buildEffectTables(loadEffectSource(), [], [], ids.map(String));
   for (const rows of Object.values(table.effects)) for (const row of rows) {
     // Legacy's sprite loader resolves this relative to data/sprite/이팩트/.
     const field = row.type === 'SPR' && row.file?.startsWith('../npc/') ? 'file' : 'spriteName';
@@ -57,6 +56,35 @@ function skillNames(manifest, clientRoot) {
     row.absoluteSpriteName = `data/sprite/${row[field].slice(3)}`;
     delete row[field];
   }
+  return table;
+}
+
+// G8L-211 A4: the files of one numeric hat effect (HatEffectInfo.hatEffectID -> EffectDB[id], EffectManager.js spamHatEffect :1585-1620): the
+// EffectTable rows' sprites and STRs with the STRs' textures. A wav the client lacks stays a 404 as in the original client, so it never makes an id absent.
+function hatEffectFiles(manifest, clientRoot) {
+  const byPath = new Map([...manifest.rows].map(([key, row]) => [normalize(row.path), key]));
+  return id => {
+    const table = effectTable([id]);
+    if (!Object.keys(table.effects).length) return { ok: false, keys: [], reason: `Legacy's EffectTable has no row ${id}` };
+    const wanted = new Set();
+    for (const [path, request] of collectRequests(table).requests) {
+      if (path.endsWith('.wav')) continue;
+      wanted.add(path);
+      if (!path.endsWith('.str') || !byPath.has(path)) continue;
+      const bytes = readFileSync(clientFile(clientRoot, manifest.rows.get(byPath.get(path))));
+      for (const folder of request.texturePaths) for (const layer of decodeStr(bytes, folder).layers) for (const name of layer.texname) wanted.add(normalize(name));
+    }
+    const lacking = [...wanted].filter(path => !byPath.has(path)).sort();
+    if (lacking.length) return { ok: false, keys: [], reason: `the client lacks ${lacking.join(', ')}` };
+    return { ok: true, keys: [...wanted].map(path => byPath.get(path)).sort() };
+  };
+}
+
+// Use the approved FX pack's original GRF names (not its converted PNG/JSON), plus the native-only effects.
+function skillNames(manifest, clientRoot) {
+  const { files } = JSON.parse(readFileSync(join(repo, FX_RECORD_PATH), 'utf8'));
+  const ids = [...new Set([200, 201, 202, ...ONE_SHOT_EFFECTS, ...Object.values(AttackEffectTable.PROJECTILE), ...Object.values(AttackEffectTable.SPAWN)])];
+  const table = effectTable(ids);
   const { requests } = collectRequests(table);
   // EffectManager plays a row's wav when the effect starts (ef_*.wav): every wav of the whole EffectTable, not only the approved ids' (no sprite or texture added).
   const source = loadEffectSource(), wavs = new Set();
@@ -132,6 +160,8 @@ export async function run(mode, { clientRoot, stage = null, log = console.log } 
   const paperdoll = { found: [...new Set([...paperdollNames({ repo, jobs, sexes, hairs, manifest }), ...everyLook.found, ...guardians.found, ...guardians.generated.map(file => file.key)])],
     absent: everyLook.absent, tables: { ...looks, sources } };
   const skills = skillNames(manifest, clientRoot);
+  // G8L-211 A4: the hat effects Native can send (look-universe hatfx): Legacy's lub tables, each STR with its textures, the sprite effects of the numeric ids.
+  const hatEffects = hatEffectNames({ universe, manifest, clientRoot, effectFiles: hatEffectFiles(manifest, clientRoot) });
   const owners = loadOwners(repo);
   const music = musicNames({ maps: world.covered, manifest, clientRoot }); // the original BGM of the maps the eye draws (the eye's Legacy plays it, odin-rbl-stage)
   // R3: a track only the Korean client holds is not in the page's BGM library (/ro/client/bgm/, scripts/generate-odin-audio-bgm.mjs); the eye shares that
@@ -145,7 +175,7 @@ export async function run(mode, { clientRoot, stage = null, log = console.log } 
   // mobsAbsent: the monsters whose sprite the client lacks; the stage draws Legacy's stand-in for them (odin-rbl-stage standInMobs).
   const lacks = new Set(actors.absent), mobsAbsent = mobs.filter(id => ['spr', 'act'].some(ext => lacks.has(rblKey(`${bodyPath(id, 0)}.${ext}`))));
   const scope = { ...selection.scope, maps: world.covered, jobs: lookJobs, hairs: lookHairs, hairsByJob, bodyStyles, mobs, mobsAbsent };
-  const record = buildRecord({ selection, manifest, sounds, world, actors, skills, paperdoll, music, guardians: { versions: guardians.versions, looks: guardians.looks, names: guardians.names, generated: guardians.generated.map(file => file.key) }, scope, owners });
+  const record = buildRecord({ selection, manifest, sounds, world, actors, skills, paperdoll, hatEffects, music, guardians: { versions: guardians.versions, looks: guardians.looks, names: guardians.names, generated: guardians.generated.map(file => file.key) }, scope, owners });
   phase('record');
   const problems = verifyRecord(record);
   if (problems.length) throw new Error(`record refused:\n${problems.join('\n')}`);

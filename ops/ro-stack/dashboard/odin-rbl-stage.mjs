@@ -128,10 +128,14 @@ function stateLook(look, job) {
 // The client's own name rows (scope.json tables, scripts/lib/odin-rbl-universe.mjs lookTables): what Legacy's lazyInit puts into its tables from
 // accname / spriterobename (DBManager.js:647-666 Object.assign(HatTable / RobeTable)) and iteminfo's ClassNum (:5921-5934), as JSON rows because
 // the eye does not run Lua (plan B.5). The tree holds the paths those rows name; once per page, before Legacy draws anyone.
+// hatEffects: HatEffectInfo rows by effect id (G8L-211 A4).
 let tablesSet = false;
-export function installLookTables({ hat = {}, robe = {}, classNum = {} } = {}) {
+export function installLookTables({ hat = {}, robe = {}, classNum = {}, hatEffects = {} } = {}) {
   if (tablesSet) return;
   tablesSet = true;
+  // G8L-211 A4: HatEffectInfo (hateffectinfo.lub, DBManager.js:6775-6915 loadHatEffectInfo) is filled by DB.init, which the stage does not run; its rows
+  // (scripts/lib/odin-rbl-hatfx.mjs) answer DB.getHatResource :4539, the one call Legacy's onHatEffects (Entity.js:2943) makes for an effect id.
+  DB.getHatResource = id => Object.hasOwn(hatEffects, id) ? hatEffects[id] : null;
   Object.assign(HatTable, hat);
   Object.assign(RobeTable, robe);
   for (const [id, ClassNum] of Object.entries(classNum)) ItemTable[id] = { ...(typeof ItemTable[id] === 'object' && ItemTable[id]), ClassNum };

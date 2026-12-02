@@ -33,3 +33,9 @@ node --max-old-space-size=1536 scripts/build-ro-hateffect.mjs \
 ## 離線驗收（不進 CI）
 
 `E:/codex-task-data/g211-hatfx-w0/tools/oracle-str.mjs`：用固定版 roBrowser `Loaders/Str.js` 對全部 STR 做 JSON／深度（`Object.is`）比對。`oracle-tex.mjs`：headless Chrome 內執行真的 `Texture.load()`／`Targa.js`，比對每張紋理的 RGBA。結果見該任務 REPORT。
+
+## G8L-211 A4：改走 rbl 閉包（PLAN D15，不另立 hatfx root）
+
+奧丁之眼用 Legacy，Legacy 讀原廠檔：`data/texture/effect/<resourceFileName>`（STR）與同資料夾貼圖，由 `scripts/lib/odin-rbl-hatfx.mjs` 在 `generate-odin-rbl-assets.mjs` 內收進 rbl 樹（紀錄 `hatEffects` 區：148 個逐一記有圖／客戶端沒有＋原因）。
+HatEffectInfo 列（原廠 `DBManager.js:6802-6819` 形狀）放 `scope.json tables.hatEffects`，舞台 `installLookTables` 以 `DB.getHatResource` 回答（舞台不跑 DB.init／Lua）。
+本頁上面的 RFX1／RTX1 打包（`build-ro-hateffect.mjs`）只供紙娃娃（尚未接線）；紙娃娃改讀 rbl 樹之前不得另行部署。
