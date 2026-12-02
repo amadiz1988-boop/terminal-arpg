@@ -99,7 +99,7 @@ void test('every hat, robe, weapon and shield value of the universe is in the tr
 void test('the page\'s first read is scope.json: the scope, the guardians and the lazyInit rows, never the path index, under 512 KiB', () => {
   const { index, scope } = payloadOf(record);
   const parsed = JSON.parse(scope);
-  assert.deepEqual(Object.keys(parsed).sort(), ['guardians', 'mapAlias', 'schema', 'scope', 'tables', 'treeSha256']);
+  assert.deepEqual(Object.keys(parsed).sort(), ['guardians', 'mapAlias', 'mapShift', 'schema', 'scope', 'tables', 'treeSha256']);
   // R3: the client's resnametable rows for the scope's maps (DBManager.js:591-597), handed to Legacy's thread at boot (odin-rbl-stage.mjs boot).
   assert.deepEqual(parsed.mapAlias, record.world.aliases);
   assert.equal(parsed.mapAlias['prt_fild08d.rsw'], 'prt_fild08.rsw', 'a copy map reads its original');

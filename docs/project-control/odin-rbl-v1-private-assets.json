@@ -400,6 +400,7 @@
    "force_3-3",
    "force_4-1",
    "force_5-1",
+   "g8l_hub",
    "g_room1-1",
    "g_room1-2",
    "g_room1-3",
@@ -4964,6 +4965,7 @@
    "force_3-3",
    "force_4-1",
    "force_5-1",
+   "g8l_hub",
    "g_room1-1",
    "g_room1-2",
    "g_room1-3",
@@ -5819,7 +5821,6 @@
    "ch1_que01": "not in the client: ch1_que01.gnd",
    "ch1_vrgef1": "not in the client: ch1_vrgef1.gnd",
    "ch1_vrgef2": "not in the client: ch1_vrgef2.gnd",
-   "g8l_hub": "not in the client: g8l_hub.rsw, g8l_hub.gnd, g8l_hub.gat",
    "iz_in_a": "not in the client: iz_in_a.gnd",
    "iz_in_b": "not in the client: iz_in_b.gnd",
    "iz_in_c": "not in the client: iz_in_c.gnd",
@@ -29864,7 +29865,39 @@
    "tra_fild01.rsw": "tra_fild02.rsw",
    "tra_fild03.gnd": "tra_fild02.gnd",
    "tra_fild03.gat": "tra_fild02.gat",
-   "tra_fild03.rsw": "tra_fild02.rsw"
+   "tra_fild03.rsw": "tra_fild02.rsw",
+   "g8l_hub.rsw": "jawaii.rsw",
+   "g8l_hub.gnd": "jawaii.gnd",
+   "g8l_hub.gat": "jawaii.gat"
+  },
+  "shifts": {
+   "g8l_hub": {
+    "as": "jawaii",
+    "dx": 202,
+    "dy": 216,
+    "blocked": [
+     [
+      1,
+      1
+     ],
+     [
+      2,
+      1
+     ],
+     [
+      1,
+      2
+     ],
+     [
+      2,
+      2
+     ],
+     [
+      38,
+      30
+     ]
+    ]
+   }
   }
  },
  "actors": {

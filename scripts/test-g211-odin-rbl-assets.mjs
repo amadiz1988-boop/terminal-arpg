@@ -41,9 +41,8 @@ void test('the committed record is what the selection and the world scope name, 
   assert.deepEqual([...record.world.covered, ...Object.keys(record.world.uncovered)].sort((a, b) => (a < b ? -1 : 1)), world.maps, 'every map is covered or says why not');
   for (const map of ['prt_fild08', 'prontera', 'geffen', 'payon', 'morocc', 'izlude', 'pay_fild01', 'gef_dun00']) assert.ok(record.world.covered.includes(map), map);
   // R3: every map Native can go to (maps_athena.conf, the inventory's configuredForLoad) from the Taiwan client and, where it lacks a file, the Korean
-  // one (resnametable copies read their original: dic_dun03 is covered now). What neither client gives whole shows 地圖準備中: g8l_hub is our own
-  // server map, the rest lack a ground (.gnd) or a texture / video the map names.
-  assert.deepEqual(Object.keys(record.world.uncovered).sort(), ['1@ch1b', '1@exhn', 'ch1_dw', 'ch1_que01', 'ch1_vrgef1', 'ch1_vrgef2', 'g8l_hub', 'iz_in_a', 'iz_in_b', 'iz_in_c',
+  // one (resnametable copies read their original: dic_dun03 is covered now). What neither client gives whole shows 地圖準備中: the rest lack a ground (.gnd) or a texture / video the map names.
+  assert.deepEqual(Object.keys(record.world.uncovered).sort(), ['1@ch1b', '1@exhn', 'ch1_dw', 'ch1_que01', 'ch1_vrgef1', 'ch1_vrgef2', 'iz_in_a', 'iz_in_b', 'iz_in_c',
     'iz_in_d', 'moc_para01', 'rag_fes', 'sch_lab', 'vr_cas', 'vr_clo1', 'vr_clo2', 'vr_gen', 'vr_po', 'vr_pop1', 'vr_pop2', 'vr_pop3']);
   assert.ok(record.world.covered.includes('dic_dun03') && record.world.covered.length > 1200, `covered ${record.world.covered.length}`);
   // R3: the mobs are each covered map's spawns and every monster of the look universe; a mob whose sprite or ACT the clients lack is listed for
@@ -235,9 +234,9 @@ void test('verifyRecord refuses a record with a model no covered map refers to, 
   assert.match(variant(r => { r.files.push({ ...r.files[0], key: 'data/model/a.rsm' }); resort(r); }), /model that no covered map refers to/);
   assert.equal(variant(r => { r.files.push({ ...r.files[0], key: 'data/model/a.rsm' }); r.world.fromClosure.push('data/model/a.rsm'); resort(r); }), '', 'a covered map own model is allowed');
   assert.match(variant(r => { r.files = r.files.filter(f => f.key !== 'data/pay_fild01.gnd'); resort(r); }), /pay_fild01\.gnd missing/);
-  assert.match(variant(r => { r.scope.maps = [...r.scope.maps, 'g8l_hub']; }), /scope\.maps is not the covered maps/, 'an uncovered map is never drawn by Legacy');
+  assert.match(variant(r => { r.scope.maps = [...r.scope.maps, 'rag_fes']; }), /scope\.maps is not the covered maps/, 'an uncovered map is never drawn by Legacy');
   assert.match(variant(r => { r.scope.maps = r.scope.maps.filter(m => m !== 'payon'); }), /scope\.maps is not the covered maps/, 'a covered map is drawn by Legacy');
-  assert.match(variant(r => { r.world.covered.push('g8l_hub'); r.scope.maps.push('g8l_hub'); }), /g8l_hub is both covered and uncovered/);
+  assert.match(variant(r => { r.world.covered.push('rag_fes'); r.scope.maps.push('rag_fes'); }), /rag_fes is both covered and uncovered/);
   assert.match(variant(r => { r.files = r.files.filter(f => f.key !== 'data/prontera.gnd'); resort(r); }), /prontera\.gnd missing/);
   assert.match(variant(r => { r.files = r.files.filter(f => f.key !== 'data/prt_fild08.gat'); resort(r); }), /prt_fild08\.gat missing/);
   assert.match(variant(r => { r.files.reverse(); r.treeSha256 = treeDigest(r.files); }), /sorted/);

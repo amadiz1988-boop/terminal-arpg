@@ -27,7 +27,7 @@ import PACKET from './vendor/rbl/__stubs__/Network/PacketStructure.js';
 import Damage from './vendor/rbl/Renderer/Effects/Damage.js';
 import EffectManager from './vendor/rbl/Renderer/EffectManager.js';
 import EffectConst from './vendor/rbl/DB/Effects/EffectConst.js';
-import { createRblFeed, entryLook } from './odin-rbl-feed.mjs';
+import { createRblFeed, entryLook, shiftOf, toClient } from './odin-rbl-feed.mjs';
 import DB from './vendor/rbl/DB/DBManager.js';
 import { installRecovery } from './odin-rbl-recovery.mjs';
 import { installSoundGuard } from './odin-rbl-sound-guard.mjs';
@@ -312,10 +312,12 @@ function boot(aliases) {
 // and loads `BGM/<file>` from the tree (rbl-client-static.mjs). The stage only gives it the map row (the table is not loaded: DB.init is not run), the page's
 // volume (BGM.volume only: setVolume would save Legacy's preferences) and Legacy's own switch, Preferences.BGM.play (BGM.js:109), on the live object (never saved).
 // diagnose(kind, file): each missing piece once (countMissing), for the page's observability channel (app.js loadOdinRblStage).
-// mapAlias: scope.json's copy-map rows (R3, boot: CLIENT_FILES_ALIAS).
-export function createRblStage({ scope, mapAlias = null, tables = null, volume = () => 1, selfLook = () => null, guardians = null, guardian = () => null, music = null, diagnose = null, audioContext = null }) {
+// mapAlias: scope.json's copy-map rows (R3, boot: CLIENT_FILES_ALIAS). mapShift: scope.json's { map: { dx, dy } } of a map shown on a window of another
+// (g8l_hub on jawaii): its cells reach Legacy moved by (dx, dy) (odin-rbl-feed shiftOf / toClient / shiftEvent).
+export function createRblStage({ scope, mapAlias = null, mapShift = null, tables = null, volume = () => 1, selfLook = () => null, guardians = null, guardian = () => null, music = null, diagnose = null, audioContext = null }) {
   missing.report = diagnose;
   if (audioContext) shareAudioContext(audioContext); // the page's unlocked AudioContext (see shareAudioContext)
+  let shift = null; // the entered map's { dx, dy } or null
   let feed = null, map = null, self = null, appearance = null, failure = null, follower = null;
   // Events that arrive while the map loads. The real client's server sends the units only after the map has loaded (the client's
   // NOTIFY_ACTORINIT, sent from MapRenderer.onLoad's side, Engine/MapEngine.js:626-700), so the GAT PathFinding reads is not there before it.
@@ -426,15 +428,17 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
     if (followerLook) installGuardianNames(guardians.names);
     fit();
     const at = frame.self;
+    shift = shiftOf(mapShift, frame.map);
+    const [heroX, heroY] = toClient(shift, at.x, at.y); // the hero stands where the client's map is, not Native's cell
     self = at;
     Session.AID = Session.GID = at.id;
     Session.Entity = new Entity();
-    Session.Entity.set({ objecttype: Entity.TYPE_PC, GID: at.id, ...appearance, PosDir: [at.x, at.y, at.dir], speed: at.spd, clevel: at.lv, state: at.st });
+    Session.Entity.set({ objecttype: Entity.TYPE_PC, GID: at.id, ...appearance, PosDir: [heroX, heroY, at.dir], speed: at.spd, clevel: at.lv, state: at.st });
     dressHero(Session.Entity, tuple);
     MapRenderer.onLoad = () => {
       ready = true; drawn = 0; // MapRenderer.js:607 has just asked BGM.play for this map
       musicPlayback();
-      Session.Entity.set({ PosDir: [self.x, self.y, self.dir], GID: Session.AID });
+      Session.Entity.set({ PosDir: [heroX, heroY, self.dir], GID: Session.AID });
       EntityManager.add(Session.Entity);
       follower = followerLook ? spawnGuardian(Session.Entity, followerLook) : null;
       Camera.setTarget(Session.Entity);
@@ -455,7 +459,7 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
     // Closing it is the eye closing: Legacy stops and frees everything the session drew.
     open() {
       feed?.close();
-      const packets = createRblFeed({ hooks, PACKET, selfId: () => Session.AID, hasEntity: id => Boolean(EntityManager.get(id)) });
+      const packets = createRblFeed({ hooks, PACKET, selfId: () => Session.AID, hasEntity: id => Boolean(EntityManager.get(id)), shift: () => shift });
       let failed = null;
       const fail = error => {
         failed = error;
