@@ -187,3 +187,17 @@ test('沒有瀏覽器解析器時（預覽、node 測試）同樣不出英文也
   for (const bad of [0, -3, '', null, undefined, 'toString', NaN]) expect(itemNameFallback(bad)).toBe('道具 #?');
   expect(combatEventLine({ eventType: 'LOOT_ACQUIRED', facts: { itemId: 501, amount: 2 } } as never)).toBe('拾取 道具 #501 (501) × 2');
 });
+
+test('譯名檔：台服 iteminfo > 本包查到的台服譯名 > 目錄繁中 > 道具 #編號；每筆有來源、且已併入索引', () => {
+  const extra = JSON.parse(readFileSync(new URL('../../docs/ro-asset-index/item-names-tw-extra.json', import.meta.url), 'utf8')).entries as Array<{ itemId: number; name: string; source: string }>;
+  const kr = { nameKr: '바리어스', nameReason: 'kr-pending-translation' };
+  expect(nameRow(kr, true, '愚人鑰匙')).toEqual({ name: '愚人鑰匙', nameSource: 'tw', nameFrom: 'tw-extra' });
+  expect(nameRow(kr, false, undefined)).toEqual(kr);
+  expect(nameRow({ name: '多變拳刃', nameSource: 'tw' }, false, '愚人鑰匙')).toEqual({ name: '多變拳刃', nameSource: 'tw' });
+  expect(extra.length).toBeGreaterThan(0);
+  for (const e of extra) {
+    expect(e.source).toBeTruthy(); expect(e.name).toMatch(/[㐀-鿿]/u); expect(e.name).not.toMatch(HANGUL);
+    expect((index.entries as Row[]).find(r => r.itemId === e.itemId)).toMatchObject({ name: e.name, nameSource: 'tw' });
+  }
+  expect(index.stats.namesTwExtra).toBe(extra.length);
+});

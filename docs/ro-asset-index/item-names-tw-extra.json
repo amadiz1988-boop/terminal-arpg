@@ -1,0 +1,30 @@
+{
+ "schema": 1,
+ "entries": [
+  {
+   "itemId": 7628,
+   "name": "愚人鑰匙",
+   "source": "台服客戶端 data/idnum2itemdisplaynametable.txt（cp950，ro-client-full/extract/raw/data/data；num2itemdisplaynametable.txt 同名）"
+  },
+  {
+   "itemId": 13518,
+   "name": "武器卡片轉蛋箱子",
+   "source": "台服客戶端 data/idnum2itemdisplaynametable.txt（cp950，ro-client-full/extract/raw/data/data；num2itemdisplaynametable.txt 同名）"
+  },
+  {
+   "itemId": 13941,
+   "name": "心心相印永不分離 轉蛋",
+   "source": "台服客戶端 data/idnum2itemdisplaynametable.txt（cp950，ro-client-full/extract/raw/data/data；num2itemdisplaynametable.txt 同名）"
+  },
+  {
+   "itemId": 14420,
+   "name": "幸運紅利箱09",
+   "source": "台服客戶端 data/idnum2itemdisplaynametable.txt（cp950，ro-client-full/extract/raw/data/data；num2itemdisplaynametable.txt 同名）"
+  },
+  {
+   "itemId": 16999,
+   "name": "冒險家_背包_箱子",
+   "source": "台服客戶端 data/idnum2itemdisplaynametable.txt（cp950，ro-client-full/extract/raw/data/data；num2itemdisplaynametable.txt 同名）"
+  }
+ ]
+}

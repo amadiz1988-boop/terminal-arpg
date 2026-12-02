@@ -70,8 +70,20 @@ export function catalogZhIds() {
     for (const e of json(`docs/ro-asset-index/${file}.json`).entries) if (HAN.test(e.canonicalZhHant ?? e.zhHantName ?? '')) ids.add(e.itemId);
   return ids;
 }
-export function nameRow(label, catalog) {
-  if (label.nameSource === 'tw' || !catalog) return label;
+// Name chain: TW iteminfo -> item-names-tw-extra.json (TW names found elsewhere, each with its source) -> catalog zh-Hant -> "道具 #id".
+// An extra name is stored as a TW name (`nameSource:'tw'`) plus `nameFrom` so the resolver and its readers stay unchanged.
+export function loadExtraNames() {
+  const extra = new Map();
+  for (const { itemId, name, source } of json('docs/ro-asset-index/item-names-tw-extra.json').entries) {
+    if (!Number.isInteger(itemId) || !HAN.test(name) || HANGUL.test(name) || !source) throw Error(`Bad extra name ${itemId}`);
+    extra.set(itemId, name);
+  }
+  return extra;
+}
+export function nameRow(label, catalog, extraName) {
+  if (label.nameSource === 'tw') return label;
+  if (extraName) return { name: extraName, nameSource: 'tw', nameFrom: 'tw-extra' };
+  if (!catalog) return label;
   const { nameReason, ...rest } = label;
   return { ...rest, nameSource: 'catalog' };
 }
@@ -104,10 +116,11 @@ async function build(client, native, stage, write) {
     renameSync(`${target}.tmp`, target);
   };
   const catalogZh = catalogZhIds();
+  const extraNames = loadExtraNames();
   if (write) mkdirSync(join(root, 'obj'), { recursive: true });
   for (const itemId of [...new Set([...ids, ...pool])].sort((a, b) => a - b)) {
     const hit = locateIcon(itemId, tables, manifest.rows);
-    const label = nameRow(locateName(itemId, tables), catalogZh.has(itemId));
+    const label = nameRow(locateName(itemId, tables), catalogZh.has(itemId), extraNames.get(itemId));
     if (hit.key) {
       if (!assets.has(hit.key)) {
         const row = manifest.rows.get(hit.key);
@@ -133,7 +146,7 @@ async function build(client, native, stage, write) {
   const stats = { native: ids.size, nativeWithIcon: entries.filter(e => ids.has(e.itemId) && (e.key || e.custom)).length,
     pool: pool.size, poolMissing: entries.filter(e => pool.has(e.itemId) && !e.key && !e.custom).length,
     custom: entries.filter(e => e.custom).length,
-    namesTw: entries.filter(e => e.nameSource === 'tw').length, namesCatalog: entries.filter(e => e.nameSource === 'catalog').length,
+    namesTw: entries.filter(e => e.nameSource === 'tw').length, namesTwExtra: entries.filter(e => e.nameFrom === 'tw-extra').length, namesCatalog: entries.filter(e => e.nameSource === 'catalog').length,
     namesKrPending: entries.filter(e => e.nameReason === 'kr-pending-translation').length,
     namesMissing: entries.filter(e => e.nameReason && e.nameReason !== 'kr-pending-translation').length, objects: objects.size, bytes: [...objects.values()].reduce((a, b) => a + b, 0) };
   const header = { schema: 1, nativeSha, manifestSha: manifest.sha256, iteminfo: bytes.map(sha256), stats };
