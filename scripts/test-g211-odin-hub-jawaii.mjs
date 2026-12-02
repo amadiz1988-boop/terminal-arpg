@@ -1,7 +1,7 @@
-// G8L-211 hub-jawaii (user 12/02): g8l_hub (our own 40x32 server map) is shown on a window of the client's jawaii. Rule under test: the client's files are
-// jawaii's (alias rows, the way resnametable.txt makes a copy map), and every cell that reaches Legacy is Native's cell + (dx, dy): the sight events
+// G8L-211 hub-jawaii (user 12/02): g8l_hub (our own 40x32 server map) is shown on a window of the client's yggdrasil01. Rule under test: the client's files are
+// yggdrasil01's (alias rows, the way resnametable.txt makes a copy map), and every cell that reaches Legacy is Native's cell + (dx, dy): the sight events
 // (odin-rbl-feed shiftEvent), the hero's entry (odin-rbl-stage enter, scripts/test-g211-odin-rbl-missing.mjs 'mapShift'); the way back is toServer.
-// Offline (CI has no client): the committed record, the hub's cell pack, a synthetic GAT; with RO_CLIENT_FULL the record's blocked list is re-read from jawaii.gat.
+// Offline (CI has no client): the committed record, the hub's cell pack, a synthetic GAT; with RO_CLIENT_FULL the record's blocked list is re-read from yggdrasil01.gat.
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -15,7 +15,7 @@ import { RECORD_PATH, SCOPE, buildRecord, payloadOf, verifyRecord } from './lib/
 const repo = join(import.meta.dirname, '..');
 const record = JSON.parse(readFileSync(join(repo, RECORD_PATH), 'utf8'));
 const hubPack = () => new Uint8Array(readFileSync(join(repo, BORROWED_PACK_DIR, 'g8l_hub.bin')));
-const SHIFT = { dx: 202, dy: 216 };
+const SHIFT = { dx: 27, dy: 193 };
 // A call that must answer, never throw: a throw is a failed assertion here (a mutant that crashes is killed by an assertion, never invalid).
 const answers = fn => { let value; assert.doesNotThrow(() => { value = fn(); }); return value; };
 const gat = (width, height, blockedAt = []) => { // a client .gat: 'GRAT' 1.2, width, height, 20 bytes a cell (type at +16; 0 walkable, 1 not)
@@ -26,7 +26,7 @@ const gat = (width, height, blockedAt = []) => { // a client .gat: 'GRAT' 1.2, w
 };
 
 void test('shiftOf: the table\'s own integer rows only (a map without one, a prototype name, a half row: no shift)', () => {
-  const table = { g8l_hub: { dx: 202, dy: 216 }, half: { dx: 1 }, text: { dx: '1', dy: 2 }, frac: { dx: 0.5, dy: 1 } };
+  const table = { g8l_hub: { dx: 27, dy: 193 }, half: { dx: 1 }, text: { dx: '1', dy: 2 }, frac: { dx: 0.5, dy: 1 } };
   assert.deepEqual(answers(() => shiftOf(table, 'g8l_hub')), SHIFT);
   assert.deepEqual(answers(() => shiftOf({ zero: { dx: 0, dy: 0 } }, 'zero')), { dx: 0, dy: 0 }, '0 is a shift of nothing, not "no row"');
   for (const map of ['prontera', 'half', 'text', 'frac', '', undefined, null, 'toString', '__proto__', 'constructor', 'hasOwnProperty']) assert.equal(answers(() => shiftOf(table, map)), null, String(map));
@@ -41,7 +41,7 @@ void test('toClient / toServer: every hub cell goes to the client and comes back
   assert.deepEqual([hub.width, hub.height], [40, 32]);
   for (let y = 0; y < hub.height; y++) for (let x = 0; x < hub.width; x++) {
     const [cx, cy] = toClient(SHIFT, x, y);
-    assert.deepEqual([cx, cy], [x + 202, y + 216]);
+    assert.deepEqual([cx, cy], [x + 27, y + 193]);
     assert.deepEqual(toServer(SHIFT, cx, cy), [x, y], `(${x}, ${y})`);
     assert.deepEqual(answers(() => toClient(null, x, y)), [x, y]);
     assert.deepEqual(answers(() => toServer(null, x, y)), [x, y]);
@@ -157,76 +157,76 @@ void test('the hero\'s own walk ack (mv of the viewer) is shifted like everyone\
   const hooks = new Map([['NOTIFY_PLAYERMOVE', pkt => got.push(pkt)]]);
   const feed = createRblFeed({ hooks, PACKET: { ZC: { NOTIFY_PLAYERMOVE: 'NOTIFY_PLAYERMOVE' } }, selfId: () => 10, shift: () => SHIFT });
   feed.feed({ e: 'mv', id: 10, fx: 19, fy: 16, tx: 20, ty: 18, t0: at });
-  assert.deepEqual(got[0].MoveData, [221, 232, 222, 234]);
+  assert.deepEqual(got[0].MoveData, [46, 209, 47, 211]);
 });
 
 void test('buildRecord keeps a borrowed map\'s shift in the record (and none when there is none)', () => {
   const manifest = { sha256: 'x', count: 0, rows: new Map() }, selection = { scope: SCOPE, requested: [] };
   const world = { maps: ['g8l_hub'], found: [], absent: [], covered: ['g8l_hub'], uncovered: {}, aliases: borrowedAliases(['g8l_hub']) };
-  const shifts = { g8l_hub: { as: 'jawaii', ...SHIFT, blocked: [[1, 1]] } };
+  const shifts = { g8l_hub: { as: 'yggdrasil01', ...SHIFT, blocked: [[1, 1]] } };
   assert.deepEqual(buildRecord({ selection, manifest, world: { ...world, shifts } }).world.shifts, shifts);
   assert.equal('shifts' in buildRecord({ selection, manifest, world }).world, false);
   assert.equal('shifts' in buildRecord({ selection, manifest, world: { ...world, shifts: {} } }).world, false);
 });
 
-void test('the record: g8l_hub is drawn (covered, not uncovered) from jawaii\'s files at the offset, and the stage is told both', () => {
+void test('the record: g8l_hub is drawn (covered, not uncovered) from yggdrasil01\'s files at the offset, and the stage is told both', () => {
   assert.ok(record.world.covered.includes('g8l_hub') && record.scope.maps.includes('g8l_hub'));
   assert.equal(record.world.uncovered.g8l_hub, undefined);
   assert.deepEqual(Object.fromEntries(Object.entries(record.world.aliases).filter(([key]) => key.startsWith('g8l_hub.'))), borrowedAliases(['g8l_hub']));
-  assert.deepEqual(borrowedAliases(['prontera', 'g8l_hub', 'toString']), { 'g8l_hub.rsw': 'jawaii.rsw', 'g8l_hub.gnd': 'jawaii.gnd', 'g8l_hub.gat': 'jawaii.gat' });
-  assert.deepEqual(BORROWED_MAPS.g8l_hub, { as: 'jawaii', ...SHIFT });
+  assert.deepEqual(borrowedAliases(['prontera', 'g8l_hub', 'toString']), { 'g8l_hub.rsw': 'yggdrasil01.rsw', 'g8l_hub.gnd': 'yggdrasil01.gnd', 'g8l_hub.gat': 'yggdrasil01.gat' });
+  assert.deepEqual(BORROWED_MAPS.g8l_hub, { as: 'yggdrasil01', ...SHIFT });
   assert.deepEqual(Object.keys(record.world.shifts), ['g8l_hub']);
-  assert.deepEqual({ ...record.world.shifts.g8l_hub, blocked: undefined }, { as: 'jawaii', ...SHIFT, blocked: undefined });
+  assert.deepEqual({ ...record.world.shifts.g8l_hub, blocked: undefined }, { as: 'yggdrasil01', ...SHIFT, blocked: undefined });
   const scope = JSON.parse(payloadOf(record).scope);
   assert.deepEqual(scope.mapShift, { g8l_hub: SHIFT }, 'scope.json names only the offset');
-  assert.equal(scope.mapAlias['g8l_hub.gat'], 'jawaii.gat');
-  assert.ok(scope.scope.maps.includes('jawaii') && scope.scope.maps.includes('g8l_hub'), 'the original stays drawn too');
+  assert.equal(scope.mapAlias['g8l_hub.gat'], 'yggdrasil01.gat');
+  assert.ok(scope.scope.maps.includes('yggdrasil01') && scope.scope.maps.includes('g8l_hub'), 'the original stays drawn too');
   assert.deepEqual(verifyRecord(record).filter(problem => /g8l_hub|shift/.test(problem)), []);
 });
 
 void test('verifyRecord refuses a shifted map that is not drawn, not aliased to its original, or has a bad offset', () => {
   const variant = change => { const copy = { ...record, scope: { ...record.scope }, world: { ...record.world, covered: [...record.world.covered], shifts: structuredClone(record.world.shifts), aliases: { ...record.world.aliases } } }; change(copy); return verifyRecord(copy).join('\n'); };
-  assert.match(variant(r => { r.world.aliases['g8l_hub.gnd'] = 'prt_fild08.gnd'; }), /g8l_hub\.gnd is not aliased to jawaii\.gnd/);
-  assert.match(variant(r => { delete r.world.aliases['g8l_hub.rsw']; }), /g8l_hub\.rsw is not aliased to jawaii\.rsw/);
-  assert.match(variant(r => { r.world.shifts.g8l_hub.dx = 1.5; }), /g8l_hub has a bad shift \(1\.5, 216\)/);
-  assert.match(variant(r => { r.world.shifts.g8l_hub.dx = -1; }), /g8l_hub has a bad shift \(-1, 216\)/);
-  assert.match(variant(r => { r.world.shifts.g8l_hub.dy = 2.5; }), /g8l_hub has a bad shift \(202, 2\.5\)/);
+  assert.match(variant(r => { r.world.aliases['g8l_hub.gnd'] = 'prt_fild08.gnd'; }), /g8l_hub\.gnd is not aliased to yggdrasil01\.gnd/);
+  assert.match(variant(r => { delete r.world.aliases['g8l_hub.rsw']; }), /g8l_hub\.rsw is not aliased to yggdrasil01\.rsw/);
+  assert.match(variant(r => { r.world.shifts.g8l_hub.dx = 1.5; }), /g8l_hub has a bad shift \(1\.5, 193\)/);
+  assert.match(variant(r => { r.world.shifts.g8l_hub.dx = -1; }), /g8l_hub has a bad shift \(-1, 193\)/);
+  assert.match(variant(r => { r.world.shifts.g8l_hub.dy = 2.5; }), /g8l_hub has a bad shift \(27, 2\.5\)/);
   assert.equal(variant(r => { r.world.shifts.g8l_hub.dx = 0; r.world.shifts.g8l_hub.dy = 0; }).includes('bad shift'), false, 'a shift of nothing is a shift');
-  assert.match(variant(r => { r.world.shifts.g8l_hub.dy = -1; }), /g8l_hub has a bad shift \(202, -1\)/);
-  assert.match(variant(r => { r.world.shifts.nowhere = { as: 'jawaii', dx: 0, dy: 0, blocked: [] }; }), /nowhere is shifted but not covered/);
+  assert.match(variant(r => { r.world.shifts.g8l_hub.dy = -1; }), /g8l_hub has a bad shift \(27, -1\)/);
+  assert.match(variant(r => { r.world.shifts.nowhere = { as: 'yggdrasil01', dx: 0, dy: 0, blocked: [] }; }), /nowhere is shifted but not covered/);
 });
 
 // Native tools/shared-service-hub/hub.json: the three services, where the player stands to use each (approach), and the arrival cell. The wall is the 1-cell border.
 const SERVICE_CELLS = { merchant: [14, 20], refine: [24, 20], kafra: [19, 24], merchantApproach: [14, 19], refineApproach: [24, 19], kafraApproach: [19, 23], arrival: [19, 16] };
 
-void test('the hub\'s NPCs, their approach cells and the arrival cell stand on cells that are walkable in the hub and in jawaii', () => {
+void test('the hub\'s NPCs, their approach cells and the arrival cell stand on cells that are walkable in the hub and in yggdrasil01', () => {
   const hub = packWalkable(hubPack());
   const blocked = new Set(record.world.shifts.g8l_hub.blocked.map(cell => cell.join()));
   for (const [what, [x, y]] of Object.entries(SERVICE_CELLS)) {
     assert.ok(hub.walkable(x, y), `${what} (${x}, ${y}) is walkable in the hub`);
-    assert.equal(blocked.has(`${x},${y}`), false, `${what} (${x}, ${y}) is not a rock in jawaii`);
+    assert.equal(blocked.has(`${x},${y}`), false, `${what} (${x}, ${y}) is not a rock in yggdrasil01`);
   }
   // blocked is exactly what the record says it is: hub cells a player can stand on, none of them the wall.
   for (const [x, y] of record.world.shifts.g8l_hub.blocked) assert.ok(hub.walkable(x, y), `blocked (${x}, ${y}) is a hub cell`);
-  assert.ok(record.world.shifts.g8l_hub.blocked.length <= 5, 'the chosen window has the fewest unwalkable cells of every 38x30 window of jawaii.gat (REPORT)');
+  assert.ok(record.world.shifts.g8l_hub.blocked.length <= 369, 'the chosen window has the fewest unwalkable cells (369) of the windows whose seven service cells are walkable in yggdrasil01.gat (REPORT)');
 });
 
 void test('borrowedShifts: the hub cells whose client cell is not walkable, at the offset; a window outside the original is refused', () => {
   const [dx, dy] = [BORROWED_MAPS.g8l_hub.dx, BORROWED_MAPS.g8l_hub.dy];
   const original = gat(340, 360, [[dx + 5, dy + 6], [dx + 39, dy + 31], [dx, dy], [dx - 1, dy + 4], [dx + 40, dy + 4]]);
-  const out = answers(() => borrowedShifts({ maps: ['g8l_hub', 'prontera'], readCells: () => hubPack(), readGat: name => (assert.equal(name, 'jawaii'), original) }));
+  const out = answers(() => borrowedShifts({ maps: ['g8l_hub', 'prontera'], readCells: () => hubPack(), readGat: name => (assert.equal(name, 'yggdrasil01'), original) }));
   // (5, 6) is a floor cell; (39, 31) and (0, 0) are the hub's wall (not a cell a player stands on); the two just outside the window are not the hub's.
-  assert.deepEqual(out, { g8l_hub: { as: 'jawaii', dx, dy, blocked: [[5, 6]] } });
+  assert.deepEqual(out, { g8l_hub: { as: 'yggdrasil01', dx, dy, blocked: [[5, 6]] } });
   assert.deepEqual(answers(() => borrowedShifts({ maps: ['prontera', 'toString', 'constructor'], readCells: () => assert.fail('no cells'), readGat: () => assert.fail('no gat') })), {});
   assert.deepEqual(answers(() => borrowedAliases(['constructor', '__proto__'])), {});
   for (const small of [gat(dx + 39, 360), gat(340, dy + 31)]) {
-    assert.throws(() => borrowedShifts({ maps: ['g8l_hub'], readCells: () => hubPack(), readGat: () => small }), /g8l_hub does not fit inside jawaii/);
+    assert.throws(() => borrowedShifts({ maps: ['g8l_hub'], readCells: () => hubPack(), readGat: () => small }), /g8l_hub does not fit inside yggdrasil01/);
   }
   assert.deepEqual(answers(() => borrowedShifts({ maps: ['g8l_hub'], readCells: () => hubPack(), readGat: () => gat(dx + 40, dy + 32) })).g8l_hub.blocked, [], 'a window ending exactly at the edge fits');
   for (const [bx, by] of [[-1, 0], [0, -1]]) {
-    assert.throws(() => borrowedShifts({ maps: ['g8l_hub'], table: { g8l_hub: { as: 'jawaii', dx: bx, dy: by } }, readCells: () => hubPack(), readGat: () => gat(340, 360) }), /does not fit/, `(${bx}, ${by}) starts outside`);
+    assert.throws(() => borrowedShifts({ maps: ['g8l_hub'], table: { g8l_hub: { as: 'yggdrasil01', dx: bx, dy: by } }, readCells: () => hubPack(), readGat: () => gat(340, 360) }), /does not fit/, `(${bx}, ${by}) starts outside`);
   }
-  assert.deepEqual(answers(() => borrowedShifts({ maps: ['g8l_hub'], table: { g8l_hub: { as: 'jawaii', dx: 0, dy: 0 } }, readCells: () => hubPack(), readGat: () => gat(340, 360) })).g8l_hub.blocked, [], 'from the corner is inside');
+  assert.deepEqual(answers(() => borrowedShifts({ maps: ['g8l_hub'], table: { g8l_hub: { as: 'yggdrasil01', dx: 0, dy: 0 } }, readCells: () => hubPack(), readGat: () => gat(340, 360) })).g8l_hub.blocked, [], 'from the corner is inside');
 });
 
 void test('packWalkable: a map of several 64-cell blocks reads every cell where the server has it (rAthena gat values 0 walkable, 1 not, 3 water, 5 shootable)', () => {
@@ -264,7 +264,7 @@ void test('gatWalkable: rAthena\'s cell codes over the client .gat, and a file t
 });
 
 const CLIENT = process.env.RO_CLIENT_FULL;
-void test('with the client: the record\'s blocked cells are what jawaii.gat says at the offset', { skip: !(CLIENT && existsSync(join(CLIENT, 'extract/raw/data0/data/jawaii.gat'))) }, () => {
+void test('with the client: the record\'s blocked cells are what yggdrasil01.gat says at the offset', { skip: !(CLIENT && existsSync(join(CLIENT, 'extract/raw/data0/data/yggdrasil01.gat'))) }, () => {
   const out = borrowedShifts({ maps: ['g8l_hub'], readCells: () => hubPack(), readGat: name => readFileSync(join(CLIENT, 'extract/raw/data0/data', `${name}.gat`)) });
   assert.deepEqual(out, record.world.shifts);
 });

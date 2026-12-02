@@ -60,13 +60,13 @@ export function mapAliases(text, maps) {
 }
 const fileOf = (aliases, name) => aliases[name] ?? name; // MapLoader.js:292-296 getFilePath
 
-// G8L-211 hub-jawaii (user 12/02: borrow a rarely seen open map for the world tree): g8l_hub is our own 40x32 server map (Native
-// tools/shared-service-hub/hub.json geometry, a 1-cell wall around walkable cells); the eye shows it on jawaii (嘉維島). Legacy reads a copy map's
+// G8L-211 hub-jawaii (user 12/02, R3: the world tree's own map): g8l_hub is our own 40x32 server map (Native
+// tools/shared-service-hub/hub.json geometry, a 1-cell wall around walkable cells); the eye shows it on yggdrasil01 (the original world tree map). Legacy reads a copy map's
 // files by the alias rows of resnametable.txt (above), the same rows are made here for g8l_hub. A resnametable copy has the original's size and
-// coordinates, so the original has no offset; ours is a window of a 340x360 map, hub (x, y) = jawaii (x + dx, y + dy), and the stage applies it
-// (odin-rbl-feed shiftEvent). (dx, dy) = (202, 216): the walkable cells 1..38 x 1..30 land on jawaii 203..240 x 217..246, the east shore's open
-// ground; of every 38x30 window of jawaii.gat it has the fewest unwalkable cells (5, all in the window's corners; REPORT).
-export const BORROWED_MAPS = Object.freeze({ g8l_hub: Object.freeze({ as: 'jawaii', dx: 202, dy: 216 }) });
+// coordinates, so the original has no offset; ours is a window of a 300x300 map, hub (x, y) = yggdrasil01 (x + dx, y + dy), and the stage applies it
+// (odin-rbl-feed shiftEvent). (dx, dy) = (27, 193): the walkable cells 1..38 x 1..30 land on yggdrasil01 28..65 x 194..223, the grass clearing under the giant stalk;
+// yggdrasil01 is a maze of branches, no window is open (best 345..369 unwalkable cells of 1140); of the windows whose arrival, three service cells and their approaches are walkable it has the stalk in view (REPORT).
+export const BORROWED_MAPS = Object.freeze({ g8l_hub: Object.freeze({ as: 'yggdrasil01', dx: 27, dy: 193 }) });
 export const BORROWED_PACK_DIR = 'public/ro/data/odin-map-cells'; // the hub's own cells (Native's map_cache, scripts/gen-odin-map-cells.mjs)
 
 // The resnametable-shaped rows of the borrowed maps in scope: '<map>.<ext>' -> '<original>.<ext>'.

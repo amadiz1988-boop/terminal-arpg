@@ -128,10 +128,14 @@ function stateLook(look, job) {
 // The client's own name rows (scope.json tables, scripts/lib/odin-rbl-universe.mjs lookTables): what Legacy's lazyInit puts into its tables from
 // accname / spriterobename (DBManager.js:647-666 Object.assign(HatTable / RobeTable)) and iteminfo's ClassNum (:5921-5934), as JSON rows because
 // the eye does not run Lua (plan B.5). The tree holds the paths those rows name; once per page, before Legacy draws anyone.
+// hatEffects: HatEffectInfo rows by effect id (G8L-211 A4).
 let tablesSet = false;
-export function installLookTables({ hat = {}, robe = {}, classNum = {} } = {}) {
+export function installLookTables({ hat = {}, robe = {}, classNum = {}, hatEffects = {} } = {}) {
   if (tablesSet) return;
   tablesSet = true;
+  // G8L-211 A4: HatEffectInfo (hateffectinfo.lub, DBManager.js:6775-6915 loadHatEffectInfo) is filled by DB.init, which the stage does not run; its rows
+  // (scripts/lib/odin-rbl-hatfx.mjs) answer DB.getHatResource :4539, the one call Legacy's onHatEffects (Entity.js:2943) makes for an effect id.
+  DB.getHatResource = id => Object.hasOwn(hatEffects, id) ? hatEffects[id] : null;
   Object.assign(HatTable, hat);
   Object.assign(RobeTable, robe);
   for (const [id, ClassNum] of Object.entries(classNum)) ItemTable[id] = { ...(typeof ItemTable[id] === 'object' && ItemTable[id]), ClassNum };
@@ -313,7 +317,7 @@ function boot(aliases) {
 // volume (BGM.volume only: setVolume would save Legacy's preferences) and Legacy's own switch, Preferences.BGM.play (BGM.js:109), on the live object (never saved).
 // diagnose(kind, file): each missing piece once (countMissing), for the page's observability channel (app.js loadOdinRblStage).
 // mapAlias: scope.json's copy-map rows (R3, boot: CLIENT_FILES_ALIAS). mapShift: scope.json's { map: { dx, dy } } of a map shown on a window of another
-// (g8l_hub on jawaii): its cells reach Legacy moved by (dx, dy) (odin-rbl-feed shiftOf / toClient / shiftEvent).
+// (g8l_hub on yggdrasil01): its cells reach Legacy moved by (dx, dy) (odin-rbl-feed shiftOf / toClient / shiftEvent).
 export function createRblStage({ scope, mapAlias = null, mapShift = null, tables = null, volume = () => 1, selfLook = () => null, guardians = null, guardian = () => null, music = null, diagnose = null, audioContext = null }) {
   missing.report = diagnose;
   if (audioContext) shareAudioContext(audioContext); // the page's unlocked AudioContext (see shareAudioContext)

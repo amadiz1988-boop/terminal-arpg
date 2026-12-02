@@ -74,7 +74,7 @@ void test('the committed record is what the selection and the world scope name, 
   assert.ok(checked > 1000, 'every covered map spawn was checked');
   for (const [map, id] of [['prt_fild06', 1080], ['prt_maze01', 1078], ['prt_maze01', 1079], ['prt_maze01', 1081], ['gef_fild07', 1083]]) assert.ok(spawnRows.get(map).spawnIds.includes(id), `${map} spawns ${id} (plant)`);
   for (const plant of ['green_plant', 'red_plant', 'yellow_plant', 'blue_plant']) for (const ext of ['spr', 'act']) assert.ok(inTree.has(`data/sprite/¸ó½ºÅÍ/${plant}.${ext}`), `${plant}.${ext}`);
-  assert.deepEqual(record.files.map(file => file.key), [...new Set([...selection.requested, ...record.world.fromClosure, ...record.actors.fromTables, ...record.skills.fromTables, ...record.paperdoll.fromTables, ...record.music.fromTables, ...record.sounds.fromTables])].sort((a, b) => (a < b ? -1 : 1)),
+  assert.deepEqual(record.files.map(file => file.key), [...new Set([...selection.requested, ...record.world.fromClosure, ...record.actors.fromTables, ...record.skills.fromTables, ...record.paperdoll.fromTables, ...record.hatEffects.fromTables, ...record.music.fromTables, ...record.sounds.fromTables])].sort((a, b) => (a < b ? -1 : 1)),
     'each traced name, map dependency, actor and skill asset, and actor/map sound, once');
   const skillKeys = new Set(record.skills.fromTables);
   for (const path of ['data/texture/effect/thunderstorm.str', 'data/texture/effect/thunder_center.bmp',
@@ -743,7 +743,7 @@ void test('shared bytes: a row that names its owner has no sha256, the owner row
     assert.equal(owner[1].bytes, file.bytes, `${file.key} same size as its owner`);
     assert.equal(shaOf(file), owner[0]);
   }
-  const newSkills = new Set([...record.skills.fromTables, ...record.paperdoll.fromTables, ...record.actors.fromTables.filter(key => key.startsWith('data/wav/_hit_')), ...record.music.fromTables]); // G8L-211 weapon hit wavs: 10 added, _hit_spear left skills
+  const newSkills = new Set([...record.skills.fromTables, ...record.paperdoll.fromTables, ...record.hatEffects.fromTables, ...record.actors.fromTables.filter(key => key.startsWith('data/wav/_hit_')), ...record.music.fromTables]); // G8L-211 weapon hit wavs: 10 added, _hit_spear left skills
   // R3 (G8L-211 A1): the world is every map Native can go to from the Taiwan and Korean clients, so the all-maps part is re-pinned (11/29:
   // 29fe215289e68214e299df6bb0dccc9379f687cdda1d34989e84031acd3ddf3f); the rule stays: the table assets add no byte to it.
   assert.equal(treeDigest(record.files.filter(file => !newSkills.has(file.key))), 'ad6f8f23f0e6484c2fd4d68031930f62d9ddec27bd20302c7ec3c0096633a883',

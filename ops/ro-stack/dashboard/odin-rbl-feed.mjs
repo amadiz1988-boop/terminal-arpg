@@ -128,8 +128,8 @@ export const ROUTES = Object.freeze({
 // Every sight event has a row; the list of rows still to write is empty (the contract test keeps ROUTES + PENDING = the store's fields).
 export const PENDING = Object.freeze([]);
 
-// G8L-211 hub-jawaii (user 12/02): g8l_hub is our own 40x32 server map shown on a window of Legacy's jawaii (scope.json mapShift, odin-rbl-assets payloadOf).
-// Native's cells are hub cells; Legacy's map is jawaii's: hub (x, y) is jawaii (x + dx, y + dy). Every coordinate that enters Legacy goes through
+// G8L-211 hub-jawaii (user 12/02): g8l_hub is our own 40x32 server map shown on a window of Legacy's yggdrasil01 (scope.json mapShift, odin-rbl-assets payloadOf).
+// Native's cells are hub cells; Legacy's map is yggdrasil01's: hub (x, y) is yggdrasil01 (x + dx, y + dy). Every coordinate that enters Legacy goes through
 // here, once: the sight events below (feed), the hero's entry (odin-rbl-stage enter). The original client has no such step (a copy map has the
 // original's size and coordinates, resnametable.txt -> MapLoader.js:292-296), see REPORT 原廠對照.
 export const shiftOf = (table, map) => {
