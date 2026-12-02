@@ -20,7 +20,7 @@ const NEEDS_ENV = [/\b(NATIVE_REPO|G108_NATIVE_ROOT|GHOST_ISLAND_NATIVE_ROOT|STA
 
 const norm = (p) => p.replaceAll('\\', '/');
 const isTestName = (p) => /(^|\/)test-[^/]*\.m?js$/.test(p) || /\.test\.[mc]?[jt]sx?$/.test(p) || isMutationName(p);
-const isMutationName = (p) => /(mutation|mutant)s?[^/]*\.m?js$/i.test(path.posix.basename(p)) && TEST_DIRS.some((d) => p.startsWith(d)) && !p.includes('/lib/');
+const isMutationName = (p) => /(mutation|mutant)s?[^/]*\.m?js$/i.test(path.posix.basename(p)) && TEST_DIRS.some((d) => p.startsWith(d)) && !p.includes('/lib/') && !p.includes('/archive/'); // archive/ = retired tests (e.g. #708 self-written Odin path): their products are gone, never checked or run
 
 export function parseArgs(argv) {
   const o = { base: 'origin/main', repo: process.cwd(), jobs: Math.max(2, Math.min(6, Math.floor(cpus().length / 2))), budgetSec: 600,

@@ -77,6 +77,7 @@ test('end to end in a scratch git repo: PASS while anchors hold, FAIL (rc 1, nam
     put('ops/ro-stack/dashboard/damage-fx-view.mjs', VIEW_TEXT);
     put('ops/ro-stack/dashboard/app.js', APP_TEXT);
     put('scripts/test-fixture-mutations.mjs', ROW_TABLE);
+    put('scripts/archive/self-written/test-retired-mutations.mjs', ROW_TABLE); // retired (archived) mutation table: must never be checked
     g('add', '-A'); g('commit', '-q', '-m', 'base');
     g('checkout', '-q', '-b', 'feature');
     const script = path.join(path.dirname(fileURLToPath(import.meta.url)), 'g211-affected-check.mjs');
@@ -92,5 +93,6 @@ test('end to end in a scratch git repo: PASS while anchors hold, FAIL (rc 1, nam
     assert.match(r.stdout, /anchor drift scripts\/test-fixture-mutations\.mjs/);
     assert.match(r.stdout, /GONE\s+"const width = box\.w \* scale;"/);
     assert.match(r.stdout, /AFFECTED_CHECK FAIL failures=\["anchor-drift:test-fixture-mutations\.mjs"\]/);
+    assert.doesNotMatch(r.stdout, /test-retired-mutations/);
   } finally { rmSync(root, { recursive: true, force: true }); }
 });

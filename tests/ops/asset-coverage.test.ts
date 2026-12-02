@@ -57,8 +57,10 @@ describe('committed state', () => {
     expect(cells['charselect_equip/shield_view'].have).toBe(0);
     // A1 (#708): every Native monster is in the tree but the 342 the client has no sprite for.
     expect(cells['odin_eye/monster']).toMatchObject({ have: 1217, missing: 0, absent: 342 });
-    // A1: 1,244 of the 1,266 maps are whole in the tree; the other 22 (world.uncovered: the client lacks their .gnd / textures) are 原廠無.
-    expect(cells['odin_eye/map']).toMatchObject({ total: 1266, have: 1244, missing: 0, absent: 22 });
+    // A1: every map the record lists as covered is whole in the tree; the rest (world.uncovered: the client lacks their .gnd / textures) are 原廠無.
+    // Derived from the record, not pinned (#718 moved g8l_hub from uncovered to covered: 1244/22 -> 1245/21).
+    const world = readJson(PATHS.rblRecord).world, absentMaps = Object.keys(world.uncovered).length;
+    expect(cells['odin_eye/map']).toMatchObject({ total: world.maps.length, have: world.maps.length - absentMaps, missing: 0, absent: absentMaps });
     // A3 (#713): the client view index lifted the paper-doll pages' head lookups; 2750 robe x job the original client has no file for.
     expect(cells['charselect_equip/robe_view_job']).toMatchObject({ absent: 2750 });
     expect(cells['charselect_equip/head_top'].missing).toBeLessThan(10);
@@ -145,11 +147,13 @@ describe('R3 gacha pool: zero tolerance, the baseline cannot hide it', () => {
 
   it('the pool excludes every item gacha-pulled-for-assets.json took out, and the 6 invisible ones have no look layer', () => {
     const pool = gachaPool();
-    expect(pool.pulled).toHaveLength(18);
+    const pulledFile = readJson(PATHS.gachaPulled).items.map((i: { itemId: number }) => i.itemId); // 18 (#711) + 7 (#719, pool v6) = 25 today; derived, not pinned
+    expect(pool.pulled).toEqual(pulledFile);
+    expect(new Set(pool.pulled).size).toBe(pulledFile.length);
     for (const id of pool.pulled) expect(pool.ids).not.toContain(id);
     expect(pool.unknown).toEqual([]); // every pooled id has an equipment.json row (view / slot)
     expect(pool.noLook).toEqual([19602, 19603, 19604, 20506, 20531, 31292]);
-    expect(pool.rows).toHaveLength(2768);
+    expect(pool.rows).toHaveLength(pool.ids.length - pool.noLook.length); // one row per pooled id that has a look layer (2767 - 6 = 2761 at poolVersion v6)
   });
 });
 
