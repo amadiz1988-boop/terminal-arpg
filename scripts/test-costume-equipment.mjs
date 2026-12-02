@@ -85,8 +85,8 @@ function dashboard({ mirror = { epoch: 'e1', f: { rev: 100 } } } = {}) {
   return context;
 }
 
-test('all 2774 pool IDs resolve as costume equipment with recorded private icons', () => {
-  assert.equal(pool.length, 2774);
+test('all 2767 pool IDs resolve as costume equipment with recorded private icons', () => {
+  assert.equal(pool.length, 2767);
   const icons = new Map(record.files.map((entry) => [entry.path, entry]));
   for (const [id, name] of pool) {
     const item = resolveItemAsset(id), equipment = resolveEquipmentAsset(id);

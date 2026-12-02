@@ -4,8 +4,8 @@
   "decision": "使用者 12/02「先1」：畫不出來的時裝先從轉蛋池拿掉，找到素材再放回",
   "source": "GACHA-MISSING-1202.md 的 b 類 8 件＋c 類 10 件（查檔對象：ro-client-full 台服 ∪ kr-feb2026）",
   "poolVersionBefore": "g8l125-pools-v4",
-  "poolVersionAfter": "g8l125-pools-v5",
-  "note": "其中 16 件已在 v4（Native #185）出池，v5 補拿最後兩件（410485、20571）。只改池，不改任何玩家庫存；已抽到的玩家照舊持有。",
+  "poolVersionAfter": "g8l125-pools-v6",
+  "note": "其中 16 件已在 v4（Native #185）出池，v5 補拿最後兩件（410485、20571）。只改池，不改任何玩家庫存；已抽到的玩家照舊持有。 R2（12/02 中控）：依 A4（Web #717）盤點，轉蛋池帶 hat effect 的 34 件中 7 件特效畫不出，v6 再拿掉（category=hat-effect-missing，依據 E:/codex-task-data/g211-asset-a4-hatfx/gacha-hatfx.md）。",
   "putBack": "放回＝在 Native tools/gacha-fill/gacha_pool_exclusions.csv 刪該列，重產 conf 並升 poolVersion，Web 同版；G2 缺圖紅線以本檔 missingPaths 為找素材清單。",
   "ownedByPlayers": "unchanged",
   "items": [
@@ -304,6 +304,123 @@
       "missingReason": "無 sprite，唯一外觀是帽子特效，但 hateffectinfo 無此序位（無中文名，items 索引僅有英文）",
       "otherHalfDrawable": "無",
       "restoreCondition": "放回條件：hateffectinfo 補到該特效序位、對應 STR 與貼圖都在客戶端，G2 特效格轉綠，再補回 conf 並升 poolVersion。"
+    },
+    {
+      "itemId": 20625,
+      "zhName": null,
+      "enName": "C_ROS2023_Cape_1",
+      "slot": "披風",
+      "machine": "garment",
+      "missingCategory": "hat-effect-missing",
+      "hatEffect": "218 HAT_EF_C_ROS2023_CAPE_1",
+      "removedInPoolVersion": "g8l125-pools-v6",
+      "missingPaths": [
+        "data/texture/effect/efst_c_ros2023_cape_1/fire_a.bmp"
+      ],
+      "missingReason": "hat effect 貼圖缺：客戶端沒有該 bmp。原因：hat effect 素材缺，A4（無中文名，items 索引僅有英文）",
+      "otherHalfDrawable": "可畫（披風本體）",
+      "restoreCondition": "放回條件：hat effect 的 STR 與貼圖（及 hateffectinfo／客戶端表的 info 列）在客戶端齊全，A4 特效格轉綠，再從 Native gacha_pool_exclusions.csv 刪該列、補回 conf 並升 poolVersion，Web 同版。"
+    },
+    {
+      "itemId": 20626,
+      "zhName": null,
+      "enName": "C_ROS2023_Cape_2",
+      "slot": "披風",
+      "machine": "garment",
+      "missingCategory": "hat-effect-missing",
+      "hatEffect": "220 HAT_EF_C_ROS2023_CAPE_2",
+      "removedInPoolVersion": "g8l125-pools-v6",
+      "missingPaths": [
+        "data/texture/effect/efst_c_ros2023_cape_2/fire_a.bmp"
+      ],
+      "missingReason": "hat effect 貼圖缺：客戶端沒有該 bmp。原因：hat effect 素材缺，A4（無中文名，items 索引僅有英文）",
+      "otherHalfDrawable": "可畫（披風本體）",
+      "restoreCondition": "放回條件：hat effect 的 STR 與貼圖（及 hateffectinfo／客戶端表的 info 列）在客戶端齊全，A4 特效格轉綠，再從 Native gacha_pool_exclusions.csv 刪該列、補回 conf 並升 poolVersion，Web 同版。"
+    },
+    {
+      "itemId": 410315,
+      "zhName": "(服飾)神聖信仰的裝飾",
+      "enName": "Costume Sacred Religious Decoration",
+      "slot": "頭中",
+      "machine": "head_mid",
+      "missingCategory": "hat-effect-missing",
+      "hatEffect": "192 HAT_EF_C_CONSECRATE_F_AUREOLA",
+      "removedInPoolVersion": "g8l125-pools-v6",
+      "missingPaths": [
+        "data/texture/effect/efst_C_Consecrate_F_Aureola/ConsecrateAureola.str"
+      ],
+      "missingReason": "hat effect STR 缺：客戶端沒有該 STR。原因：hat effect 素材缺，A4",
+      "otherHalfDrawable": "可畫（頭飾本體）",
+      "restoreCondition": "放回條件：hat effect 的 STR 與貼圖（及 hateffectinfo／客戶端表的 info 列）在客戶端齊全，A4 特效格轉綠，再從 Native gacha_pool_exclusions.csv 刪該列、補回 conf 並升 poolVersion，Web 同版。"
+    },
+    {
+      "itemId": 420351,
+      "zhName": null,
+      "enName": "C_Auspicloud",
+      "slot": "頭下",
+      "machine": "head_low",
+      "missingCategory": "hat-effect-missing",
+      "hatEffect": "235 HAT_EF_C_AUSPICLOUD",
+      "removedInPoolVersion": "g8l125-pools-v6",
+      "missingPaths": [
+        "data/texture/effect/efst_C_Dragon_Yellow_Aura/redyoumei2.str"
+      ],
+      "missingReason": "hat effect STR 缺：客戶端沒有該 STR。原因：hat effect 素材缺，A4（無中文名，items 索引僅有英文）",
+      "otherHalfDrawable": "可畫（頭飾本體）",
+      "restoreCondition": "放回條件：hat effect 的 STR 與貼圖（及 hateffectinfo／客戶端表的 info 列）在客戶端齊全，A4 特效格轉綠，再從 Native gacha_pool_exclusions.csv 刪該列、補回 conf 並升 poolVersion，Web 同版。"
+    },
+    {
+      "itemId": 480458,
+      "zhName": null,
+      "enName": "C_FH_Lostwing",
+      "slot": "披風",
+      "machine": "garment",
+      "missingCategory": "hat-effect-missing",
+      "hatEffect": "234 HAT_EF_C_FH_LOSTWING",
+      "removedInPoolVersion": "g8l125-pools-v6",
+      "missingPaths": [
+        "data/texture/effect/efst_C_Dragon_Red_Aura/redyoumei.str"
+      ],
+      "missingReason": "hat effect STR 缺：客戶端沒有該 STR。原因：hat effect 素材缺，A4（無中文名，items 索引僅有英文）",
+      "otherHalfDrawable": "可畫（披風本體）",
+      "restoreCondition": "放回條件：hat effect 的 STR 與貼圖（及 hateffectinfo／客戶端表的 info 列）在客戶端齊全，A4 特效格轉綠，再從 Native gacha_pool_exclusions.csv 刪該列、補回 conf 並升 poolVersion，Web 同版。"
+    },
+    {
+      "itemId": 410329,
+      "zhName": null,
+      "enName": "C_Dragon_Green_Aura",
+      "slot": "頭中",
+      "machine": "head_mid",
+      "missingCategory": "hat-effect-missing",
+      "hatEffect": "228 HAT_EF_C_DRAGON_GREEN_AURA",
+      "removedInPoolVersion": "g8l125-pools-v6",
+      "missingPaths": [
+        "hat effect 客戶端表無列：兩張客戶端表都有此 id，但都沒有 info 列"
+      ],
+      "missingReason": "hat effect 客戶端表無 info 列。原因：hat effect 素材缺，A4（無中文名，items 索引僅有英文）",
+      "otherHalfDrawable": "可畫（頭飾本體）",
+      "restoreCondition": "放回條件：hat effect 的 STR 與貼圖（及 hateffectinfo／客戶端表的 info 列）在客戶端齊全，A4 特效格轉綠，再從 Native gacha_pool_exclusions.csv 刪該列、補回 conf 並升 poolVersion，Web 同版。"
+    },
+    {
+      "itemId": 480664,
+      "zhName": null,
+      "enName": "C_Cursed_Serpent",
+      "slot": "披風",
+      "machine": "garment",
+      "missingCategory": "hat-effect-missing",
+      "hatEffect": "261 HAT_EF_C_CURSED_SERPENT",
+      "removedInPoolVersion": "g8l125-pools-v6",
+      "missingPaths": [
+        "hat effect 客戶端表無列：兩張客戶端表都有此 id，但都沒有 info 列"
+      ],
+      "missingReason": "hat effect 客戶端表無 info 列。原因：hat effect 素材缺，A4（無中文名，items 索引僅有英文）",
+      "otherHalfDrawable": "可畫（披風本體）",
+      "restoreCondition": "放回條件：hat effect 的 STR 與貼圖（及 hateffectinfo／客戶端表的 info 列）在客戶端齊全，A4 特效格轉綠，再從 Native gacha_pool_exclusions.csv 刪該列、補回 conf 並升 poolVersion，Web 同版。"
     }
+  ],
+  "poolVersionHistory": [
+    "g8l125-pools-v4（16 件）",
+    "g8l125-pools-v5（410485、20571）",
+    "g8l125-pools-v6（hat effect 素材缺 7 件，A4）"
   ]
 }
