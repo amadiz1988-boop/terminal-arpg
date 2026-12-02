@@ -163,6 +163,8 @@ test('feed rows: Legacy\'s parsed packet fields (PacketStructure 00018f7), and e
   assert.deepEqual(ROUTES.use(use()), ['USE_SKILL2', { SKID: 57, srcAID: 10, targetAID: 20, level: 1, result: 1 }]);
   assert.deepEqual(ROUTES.slide({ e: 'slide', at: 1, id: 20, x: 99, y: 103 }), ['HIGHJUMP', { AID: 20, xPos: 99, yPos: 103 }]);
   assert.deepEqual(ROUTES.rec({ e: 'rec', at: 1, kind: 5, amt: 40 }), ['RECOVERY', { varID: 5, amount: 40 }]);
+  assert.deepEqual(ROUTES.hat({ e: 'hat', at: 1, id: 10, on: 1, ids: [14, 81] }), ['HAT_EFFECT', { GID: 10, enabled: 1, hatEffectIDs: [14, 81] }]);
+  assert.deepEqual(ROUTES.hat({ e: 'hat', at: 1, id: 10, on: 0, ids: [14] }), ['HAT_EFFECT', { GID: 10, enabled: 0, hatEffectIDs: [14] }]);
   // Every sight event of the contract is either routed or pending (odin-entities fields), none both.
   const fields = readFileSync(join(repo, 'ops/ro-stack/dashboard/odin-entities.js'), 'utf8').match(/const fields = \{([\s\S]*?)\};/)[1];
   const names = [...fields.matchAll(/(\w+): \[/g)].map(m => m[1]).sort((a, b) => a.localeCompare(b));

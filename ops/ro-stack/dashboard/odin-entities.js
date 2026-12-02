@@ -91,7 +91,7 @@ const fields = {
   cancel: ['id'], use: ['s', 't', 'sk', 'val', 'ok'], gnd: ['s', 'sk', 'lv', 'x', 'y'],
   unit: ['id', 'x', 'y', 'kind', 'src'], unitdel: ['id'], opt: ['id', 'body', 'health', 'effect'],
   sc: ['id', 'type', 'on'], fx: ['id', 'ef'], emo: ['id', 'emo'], rec: ['kind', 'amt'],
-  misc: ['id', 'ty'], mvp: ['id'],
+  misc: ['id', 'ty'], mvp: ['id'], hat: ['id', 'on'],
 };
 const tuple = value => Array.isArray(value) && value.length === 12 && value.every(Number.isSafeInteger);
 function validate(event) {
@@ -109,6 +109,9 @@ function validate(event) {
     if (event.w !== undefined && (!event.w || !['tx', 'ty', 't0'].every(key => Number.isFinite(event.w[key])))) return 'invalid_walk';
   }
   if (event.e === 'out' && (event.why < 0 || event.why > 4)) return 'invalid_out';
+  // Native clif_sight.inc `hat`: on 0|1, ids = the 1..128 uint16 hat effect ids of one ZC_HAT_EFFECT (0x0A3B); the entity keeps nothing, Legacy holds the effects.
+  if (event.e === 'hat' && (![0, 1].includes(event.on) || !Array.isArray(event.ids) || event.ids.length < 1 || event.ids.length > 128 ||
+      !event.ids.every(id => Number.isSafeInteger(id) && id > 0 && id < 65536))) return 'invalid_hat';
   if (event.e === 'sc' && (![0, 1].includes(event.on) || (event.ms !== undefined && !Number.isFinite(event.ms)))) return 'invalid_status';
   return null;
 }

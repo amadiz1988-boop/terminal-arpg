@@ -1,7 +1,7 @@
 // G8L-211 A4: acceptance pictures of hat effects in the eye's Legacy scene, before and after (the real rbl tree under public/ro/client/rbl).
 // Manual tool, not an automatic test (needs the client payload, which CI does not have).
 // Usage: node scripts/shoot-hatfx-eye.mjs --out <dir> [--ids 14,81] [--public <public root, default repo/public>]
-// Per id: the hero alone ("before"), then Legacy's own packet handler (Entity.js onHatEffects, ZC.HAT_EFFECT 0x0A3B) with that id, then the picture ("after").
+// Per id: the hero alone ("before"), then Legacy's own packet handler (a simulated sight event `hat` -> ROUTES.hat -> Entity.js onHatEffects, ZC.HAT_EFFECT 0x0A3B) with that id, then the picture ("after").
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, join, resolve } from 'node:path';
@@ -59,10 +59,10 @@ try {
   await run(2500);
   for (const id of ${JSON.stringify(ids)}) {
     await picture('before-' + id);
-    hooks.get(PACKET.ZC.HAT_EFFECT)({ GID: 10, enabled: 1, hatEffectIDs: [id] });
+    feed.feed({ e: 'hat', at: Date.now(), id: 10, on: 1, ids: [id] }); // the sight event Native sends (clif_sight.inc hat), through ROUTES.hat
     await run(300);
     await picture('after-' + id);
-    hooks.get(PACKET.ZC.HAT_EFFECT)({ GID: 10, enabled: 0, hatEffectIDs: [id] });
+    feed.feed({ e: 'hat', at: Date.now(), id: 10, on: 0, ids: [id] });
   }
   feed.close();
 } catch (error) { out.error = String(error?.stack ?? error); }

@@ -101,7 +101,7 @@ copies under docs/g211/native-contract/ are synchronized at the fixed Native SHA
 
 Native envelope: `{v:1,t:"sight",cid,aid,epoch,k,ts,ss}`. `k:"base"` starts with `ss:0`, `why:OPEN|MAP|REBASE|OWNER`,
 `map,self`; following `k:"ev"` frames carry ordered `ev` arrays; `k:"end"` carries `why:CLOSE|OWNER|GONE`.
-The proposed event vocabulary is `in,mv,stop,out,act,skl,hp,look,cast,cancel,use,gnd,unit,unitdel,opt,sc,fx,emo,rec,slide,misc,mvp`,
+The proposed event vocabulary is `in,mv,stop,out,act,skl,hp,look,cast,cancel,use,gnd,unit,unitdel,opt,sc,fx,emo,rec,slide,misc,mvp,hat`,
 including `in.lv`, each with server wall-clock `at` milliseconds. CTR §6.2 defines the final-packet mappings and
 recipient filters; `unitdel` only supplies its unit ID and `sc.ms` is absent when the original packet has no duration.
 Sight `ss` belongs to its owner/base lifecycle, never to state `seq`; it has no state replay or SNAP recovery.
