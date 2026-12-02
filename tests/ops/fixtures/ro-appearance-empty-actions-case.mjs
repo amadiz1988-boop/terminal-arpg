@@ -56,7 +56,7 @@ export async function aggregateCase() {
     const bad = { kind: 'head', id: 1, sex: 'male', key: 'aggregate', ...data, spr: Buffer.concat(parts) };
     const result = buildAppearance({ out: dir, client: sha256('aggregate'), assets: [bad, { ...bad, id: 2, key: 'valid', ...data }], deferOversize: true });
     assert.equal(result.oversizeDeferred.length, 1); assert.equal(result.oversizeDeferred[0].key, bad.key);
-    assert.equal(result.oversizeDeferred[0].directions.length, 32);
+    assert.equal(result.oversizeDeferred[0].directions.length, 48);
     assert.equal(result.oversizeDeferred[0].directions.filter(d => d.enc > 524288).length, 3);
     const loaded = await readAppearance(dir, result.rootRel), head = [...loaded.shards.values()][0];
     assert.equal(head.entries['1'], undefined); assert(head.entries['2'].male);

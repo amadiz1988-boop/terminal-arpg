@@ -114,7 +114,7 @@ export async function runCase() {
     ] });
     const partialRead = await readAppearance(join(root, 'partial'), partial.rootRel);
     assert.deepEqual(Object.keys([...partialRead.shards.values()][0].body['0']), ['stand']);
-    assert.deepEqual(partial.missing.filter(m => m.code === 'ACTION_MISSING').map(m => m.group), ['walk', 'sit', 'attack']);
+    assert.deepEqual(partial.missing.filter(m => m.code === 'ACTION_MISSING').map(m => m.group), ['walk', 'sit', 'attack', 'attack2', 'attack3']);
     assert.equal(partial.missing.filter(m => m.code === 'MISSING_RO_ASSET').length, 2);
     const objRel = `obj/${sha256(pack.bytes).slice(0, 16)}.rap`;
     assert.throws(() => makeWriter({ out: join(root, 'caps'), maxFiles: 0 }).put(objRel, pack.bytes), /CAP_EXCEEDED files/);

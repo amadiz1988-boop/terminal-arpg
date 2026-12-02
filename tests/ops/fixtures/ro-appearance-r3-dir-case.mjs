@@ -49,9 +49,9 @@ export async function directionCase() {
     assert.deepEqual(built.missing, []);
     const loaded = await readAppearance(dir, built.rootRel);
     const entries = [...loaded.shards.values()].map(s => s.kind === 'head' ? s.entries['1'].male : s.robe['1']);
-    const keys = [...Array.from({ length: 8 }, (_, d) => `stand|${d}`), 'walk', 'sit', 'attack'];
+    const keys = [...Array.from({ length: 8 }, (_, d) => `stand|${d}`), 'walk', 'sit', 'attack', 'attack2', 'attack3'];
     for (const entry of entries) {
-      assert.equal(entry.groups, 'SWDA'); assert.equal(entry.obj, undefined);
+      assert.equal(entry.groups, 'SWDABC'); assert.equal(entry.obj, undefined);
       assert.deepEqual(Object.keys(entry.objects), keys);
       for (const [key, ref] of Object.entries(entry.objects)) {
         const [group, direction] = key.split('|'), pack = loaded.objects.get(ref.obj), base = GROUPS[group];
@@ -75,10 +75,10 @@ export async function directionCase() {
     }
     const robe = [...loaded.shards.values()].find(s => s.kind === 'jobsex').robe['1'];
     assert.equal(robe.spr, 'job'); assert.equal(robe.topLayer, 3);
-    assert.deepEqual(robe.pass, { stand: 'BBBFFFBB', walk: 'BBBFFFBB', sit: 'BBBFFFBB', attack: 'BBBFFFBB' });
-    assert.equal(loaded.objects.size, 11);
+    assert.deepEqual(robe.pass, { stand: 'BBBFFFBB', walk: 'BBBFFFBB', sit: 'BBBFFFBB', attack: 'BBBFFFBB', attack2: 'BBBFFFBB', attack3: 'BBBFFFBB' });
+    assert.equal(loaded.objects.size, 13);
     assert.equal(loaded.decodedBytes, [...loaded.objects.values()].reduce((n, p) => n + p.dec, 0));
-    assert.equal(built.state.files, 14); // 11 objects, two shards, one root; head/robe share h16s.
+    assert.equal(built.state.files, 16); // 13 objects, two shards, one root; head/robe share h16s.
     assert.equal(buildAppearance({ out: dir, client, assets }).state.written, 0);
     const deferredOut = join(dir, 'deferred'), part = buildAppearance({ out: deferredOut, client, assets, deferIndexes: true });
     const assembled = assembleShards({ out: deferredOut, client, parts: [part] });
@@ -95,8 +95,8 @@ export async function allDirectionsCase() {
     const built = buildAppearance({ out: dir, client, assets: [{ kind: 'head', id: 1, sex: 'male', ...data }] });
     const loaded = await readAppearance(dir, built.rootRel), entry = [...loaded.shards.values()][0].entries['1'].male;
     assert.deepEqual(Object.keys(entry.objects), Object.keys(GROUPS).flatMap(g => Array.from({ length: 8 }, (_, d) => `${g}|${d}`)));
-    assert.equal(loaded.objects.size, 32);
-    assert.equal(built.sources.length, 32);
+    assert.equal(loaded.objects.size, 48);
+    assert.equal(built.sources.length, 48);
     for (const row of built.sources) {
       const pack = loaded.objects.get(row.obj); assert.equal(pack.meta.dir, row.dir);
       assert.equal(pack.meta.groups[row.groups[0]].d[0].iv, GROUPS[row.groups[0]] + row.dir + 0.25);
@@ -118,8 +118,8 @@ export async function cliCase() {
     const oracle = fileURLToPath(new URL('../../../scripts/lib/ro-client-image.mjs', import.meta.url));
     const result = spawnSync(process.execPath, ['--max-old-space-size=512', cli, '--inventory', inv, '--selection', selection, '--raw', raw, '--out', join(dir, 'out'), '--oracle', oracle], { encoding: 'utf8', timeout: 60000 });
     assert.equal(result.error, undefined); assert.equal(result.signal, null); assert.equal(result.status, 0, result.stderr);
-    const report = JSON.parse(result.stdout); assert.equal(report.pass, true); assert.equal(report.goldenDirections, 32);
-    assert.equal(report.entries, 11); assert.equal(report.written, 0); assert.equal(report.deterministic, true);
+    const report = JSON.parse(result.stdout); assert.equal(report.pass, true); assert.equal(report.goldenDirections, 48);
+    assert.equal(report.entries, 13); assert.equal(report.written, 0); assert.equal(report.deterministic, true);
   });
 }
 export async function invalidCase(mode) {
@@ -152,8 +152,8 @@ export async function stopCase() {
     const accepted = buildAppearance({ out: acceptedOut, client, assets: [{ kind: 'head', id: 1, sex: 'male', key: 'r3-exception', ...data }] });
     assert.deepEqual(accepted.missing, []);
     const loaded = await readAppearance(acceptedOut, accepted.rootRel), entry = [...loaded.shards.values()][0].entries['1'].male;
-    assert.deepEqual(Object.keys(entry.objects), [...Array.from({ length: 8 }, (_, d) => `stand|${d}`), 'walk', 'sit', 'attack']);
-    assert.equal(loaded.objects.size, 11);
+    assert.deepEqual(Object.keys(entry.objects), [...Array.from({ length: 8 }, (_, d) => `stand|${d}`), 'walk', 'sit', 'attack', 'attack2', 'attack3']);
+    assert.equal(loaded.objects.size, 13);
     assert.deepEqual(accepted.exceptions, expected.map(({ d, enc: size }) => ({ key: `r3-exception:stand|${d}`, obj: entry.objects[`stand|${d}`].obj, enc: size })));
     for (const { d, enc: size } of expected) {
       const ref = entry.objects[`stand|${d}`], pack = loaded.objects.get(ref.obj);

@@ -25,7 +25,7 @@ export async function exceptionCase() {
     assert.deepEqual(built.splits, { packs: 1, groups: 1, directions: 8 });
     const assembled = assembleShards({ out: dir, parts: [built], client });
     const loaded = await consumer.readAppearance(dir, assembled.rootRel);
-    assert.equal(loaded.objects.size, 11);
+    assert.equal(loaded.objects.size, 13);
     assert.equal(loaded.decodedBytes, [...loaded.objects.values()].reduce((s, o) => s + o.dec, 0));
     const writer = producer.makeWriter({ out: dir });
     const sharedAct = Buffer.from(data.act);
@@ -58,7 +58,7 @@ export async function coloredDirectionCase() {
     assert.equal(built.exceptions.length,4);
     const assembled = assembleShards({out:dir,parts:[built],client});
     const loaded = await consumer.readAppearance(dir,assembled.rootRel);
-    assert.equal(loaded.objects.size,11,'identical body/hair streams share content identity');
+    assert.equal(loaded.objects.size,13,'identical body/hair streams share content identity');
     assert.equal(loaded.decodedBytes,[...loaded.objects.values()].reduce((sum,p)=>sum+p.dec,0));
     for (const row of built.exceptions) assert.equal(consumer.parsePack(await consumer.readStoreBytes(dir,row.obj)).meta.v,2);
     const objectBytes = new Map();
@@ -126,7 +126,7 @@ export async function g5Case() {
     assert.notEqual(colors[0].stand.obj,colors[1].stand.obj);
     assert.equal(loaded.objects.get(colors[0].stand.obj).sprite.frames[0].rgba[0],3);
     assert.equal(loaded.objects.get(colors[1].stand.obj).sprite.frames[0].rgba[0],11);
-    assert.equal(loaded.decodedBytes,32,'two colours × four groups × four pixel bytes');
+    assert.equal(loaded.decodedBytes,48,'two colours × six groups × four pixel bytes');
     assert.equal((await consumer.readAppearance(dir,built.rootRel)).decodedBytes,loaded.decodedBytes);
   });
 }
@@ -153,7 +153,7 @@ export async function cliCase() {
     const selection=join(dir,'selection.json');writeFileSync(selection,JSON.stringify({hair:{ids:[1],colors:[0,1]},body:{jobs:['ninja:cash-mount'],colors:[0,1]}}));
     const oracle=fileURLToPath(new URL('../../../scripts/lib/ro-client-image.mjs',import.meta.url));
     const acceptance=run(['--raw',raw,'--selection',selection,'--oracle',oracle,'--out',join(dir,'acceptance')]);
-    assert.equal(acceptance.assets,4);assert.equal(acceptance.goldenDirections,128);assert.equal(acceptance.deterministic,true);assert.equal(acceptance.written,0);
+    assert.equal(acceptance.assets,4);assert.equal(acceptance.goldenDirections,192);assert.equal(acceptance.deterministic,true);assert.equal(acceptance.written,0);
     assert.equal((await consumer.readAppearance(join(dir,'acceptance','store-a'),acceptance.rootRel)).root.schema,'ro-appearance-root-v2');
     // G1b intentionally preserves only categories/files/palettes; G1 metadata owns the lookup tables.
     const patched=join(dir,'inventory-g1b.json'),patchedOut=join(dir,'patched');
