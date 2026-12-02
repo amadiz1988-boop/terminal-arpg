@@ -34,11 +34,11 @@ it('checks the tracked record from repository metadata, with exact historical ha
   assert.equal(record.generator.sourceManifestSha256, sha(sourceBytes));
   assert.equal(record.generator.repositoryHelperSha256, sha(readFileSync(script)));
   for (const [key, value] of Object.entries(source.historicalGenerator)) assert.equal(record.generator[key], value);
-  assert.equal(record.dep2.sha256, 'a583b01db054e84b703305e6143f8cfe476d268dc48cdf98ed20854e6ba4265b');
-  assert.equal(record.root.sha256, '048b62cc9cb286f5c079a3ec0136e68f1a71f7f63e1a2ee10e3aaf43d7c3c716');
-  assert.equal(record.root.bytes, 7028);
-  assert.equal(record.fileCount, 62975);
-  assert.equal(record.totalBytes, 362005455);
+  assert.equal(record.dep2.sha256, '06c4d7545266c2202a364c0e61e3d462d5079790549d6e46b31eedfb6693a852');
+  assert.equal(record.root.sha256, 'a12d530ea4a3e12ee3d5e25b4a267a395d6db131a770ea7953cf49fc0b71b40c');
+  assert.equal(record.root.bytes, 7068);
+  assert.equal(record.fileCount, 65875);
+  assert.equal(record.totalBytes, 392350975);
   assert.equal(record.notDeployed, false);
   assert.equal(record.deployable, true);
   assert.ok(!Object.hasOwn(source.dep2, 'files'));

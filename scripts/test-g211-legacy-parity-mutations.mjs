@@ -1,7 +1,8 @@
 // G8L-211 G4 item 5: the G4 tests bite. Each mutant changes one thing in memory (registerHooks + fs.readFileSync, never on disk), runs the
 // suite that must catch it in its own process, and that suite must go red at the named test; the same suite with no mutant is green.
-//   M1 oracle swapped:      the parity page compares our painter with itself (legacy-parity-paperdoll.mjs measureCases default 'legacy' -> 'ours').
-//   M2 tolerance widened:   docs/g211/legacy-parity.json tolerance 2 -> 255; caught by the measurement, not by the literal check (pattern).
+//   M1 attack base 32:      our pack builder reads attack from the old ACT slot (ro-appearance-pack.mjs GROUPS.attack 40 -> 32; U4c moved it to ATTACK1 = action 5).
+//   M2 attack = stand:      our pack builder plays the stand group for attack (GROUPS.attack 40 -> 0). Both break OUR output by one cell group, so they bite now that
+//                           knownDiffs is empty (the old oracle/tolerance mutants only hid differences and survive once nothing differs).
 //   M3 vendor, one char:    vendor/rbl/Renderer/Entity/EntityRender.js `direction < 6` -> `< 5` as the lock reads it.
 //   M4 node oracle, one char: the same character in scripts/fixtures/rbl-entity-00018f7 as legacy-oracle.mjs reads it; a Legacy differential
 //                           (test-g211-odin-skill-legacy-diff.mjs) fails on the blob check instead of skipping.
@@ -18,9 +19,9 @@ const REPO = resolve(import.meta.dirname, '..');
 const PAPERDOLL = 'scripts/test-g211-legacy-parity-paperdoll.mjs', LOCK = 'scripts/test-g211-legacy-parity-lock.mjs', DIFF = 'scripts/test-g211-odin-skill-legacy-diff.mjs';
 const BEHIND = ['const behind = direction > 1 && direction < 6;', 'const behind = direction > 1 && direction < 5;'];
 const MUTANTS = [
-  { name: 'M1 oracle swapped', file: 'scripts/lib/legacy-parity-paperdoll.mjs', from: "oracle = 'legacy' }", to: "oracle = 'ours' }", suite: PAPERDOLL,
-    pattern: 'G4 parity', red: /✖ G4 parity/ },
-  { name: 'M2 tolerance widened', file: 'docs/g211/legacy-parity.json', from: '"tolerance": 2,', to: '"tolerance": 255,', suite: PAPERDOLL,
+  { name: 'M1 pack attack base back to 32', file: 'scripts/lib/ro-appearance-pack.mjs', from: 'sit: 16, attack: 40,', to: 'sit: 16, attack: 32,', suite: PAPERDOLL,
+    pattern: 'G4 parity', red: /✖ G4 parity[\s\S]*cells off the record/ },
+  { name: 'M2 attack group swapped for stand', file: 'scripts/lib/ro-appearance-pack.mjs', from: 'sit: 16, attack: 40,', to: 'sit: 16, attack: 0,', suite: PAPERDOLL,
     pattern: 'G4 parity', red: /✖ G4 parity[\s\S]*cells off the record/ },
   { name: 'M3 vendor one char', file: 'ops/ro-stack/dashboard/vendor/rbl/Renderer/Entity/EntityRender.js', from: BEHIND[0], to: BEHIND[1], suite: LOCK,
     pattern: 'the vendor tree is the locked one', red: /✖ the vendor tree is the locked one[\s\S]*CHANGED Renderer\/Entity\/EntityRender\.js/ },

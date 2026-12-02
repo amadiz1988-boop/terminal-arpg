@@ -56,7 +56,7 @@ inventory 分片 CLI 一律以 `buildAppearance({deferOversize:true})` 建置：
 
 `makeWriter` 的 >512 KiB 拒絕不變；低階 `buildAppearance` 預設維持嚴格拒絕（`deferOversize:false`），供明確要求全選材皆成功的 oracle 驗收使用。這是公開建置政策，不是 view 白名單或測試旁路；全量 CLI 無須旗標即採延後政策。不將 deferred 填回別的 view／色號、不改像素、不再按格細拆。消費端因無 entry 而省略該層，無新 fallback。
 
-完整八方向動作組須每方向至少一格；ACT 有足夠 action slots 但空 frames 仍列 `ACTION_MISSING`，不產該組；全組皆缺則不產 entry。這是既有缺動作語意，不以空動畫繞過 consumer。容量延後前會驗證全部方向 metadata／像素格式，格式錯誤仍拒絕；只有實際方向 encoded >524,288 B 才能延後。若聚合 pack 先撞 decoded cap，僅在每個方向都合法且確有 encoded 超硬限時建立整鍵延後診斷，否則保留原錯誤；不儲存超限聚合物件、不放寬最小單位上限。
+完整八方向動作組須每方向至少一格；ACT 動作數 N 不足時照原廠取模（`EntityRender.js:796-800`，`act.actions[(組基底+方向) % N]`）在建置時產生別名組（RAP1 不存 N；N≥基底+8 的資產結果與取模前逐位元相同，N=0 仍 `ACTION_MISSING`）；N 夠但取到的 frames 為空仍列 `ACTION_MISSING`，不產該組；全組皆缺則不產 entry。ACT 圖層指向不存在的 SPR 格時，照原廠 `EntityRender.js:1066-1092` 跳過該層並計入 `skippedLayers`，不再當建置失敗。這是既有缺動作語意，不以空動畫繞過 consumer。容量延後前會驗證全部方向 metadata／像素格式，格式錯誤仍拒絕；只有實際方向 encoded >524,288 B 才能延後。若聚合 pack 先撞 decoded cap，僅在每個方向都合法且確有 encoded 超硬限時建立整鍵延後診斷，否則保留原錯誤；不儲存超限聚合物件、不放寬最小單位上限。
 
 ## 可重現驗收
 
@@ -116,7 +116,7 @@ ACT 邊界照原廠 `Loaders/Action.js`：動作數不設上限，宣告數量 �
 
 支援 roles `body,hair,headTop,headMid,headBottom,robe,weapon,shield,weapon_trail`，各最多一個、body 必填。head* 的 need.kind=`head`；hair 的 id 是先經 root.hairMap[sex] 轉出的 physical style；robe 使用 job/sex/id；weapon／shield／weapon_trail 使用 job/sex/**exact upstream suffix name**，不是裝備 item ID。API 不自動建立 RAF、不接戰鬥狀態、不改 S10。四角色同屏由呼叫端共用一張畫布、每幀先 clear 一次，再依序呼叫四個 actor.draw；actor 不自行清畫布。
 
-動作基底：`stand:0,walk:8,sit:16,PICKUP:24,attack:32,ATTACK1:40,HURT:48,FREEZE:56,DIE:64,FREEZE2:72,ATTACK2:80,ATTACK3:88,SKILL:96`。**attack:32 仍是 READYFIGHT，不是攻擊**。方向0–7，ACT action 依原廠 modulo，frame 依各層 authored count clamp。只有髮／頭飾做 main-anchor 校正；shield／robe 前後與 weapon_trail 照 EntityRender。
+動作基底：`stand:0,walk:8,sit:16,PICKUP:24,attack:32,ATTACK1:40,HURT:48,FREEZE:56,DIE:64,FREEZE2:72,ATTACK2:80,ATTACK3:88,SKILL:96`。**attack:32 是 READYFIGHT**；pack 的 `attack`＝ATTACK1(40)、另存 `attack2`＝ATTACK2(80)、`attack3`＝ATTACK3(88)，執行時依武器查 `appearance-attack-group.mjs`（原廠 `EntityAction.js:93-100`）。方向0–7，ACT action 依原廠 modulo，frame 依各層 authored count clamp。只有髮／頭飾做 main-anchor 校正；shield／robe 前後與 weapon_trail 照 EntityRender。
 
 worker 只在換裝準備時解 SPR／ACT、套盤與建立圖集。指定色的 PAL entry 缺少仍報 missing；PAL 未 ready／失敗時先用 SPR 內建盤（R3 規則，對照 ASSET-CONTRACT §3.3），完成後只重建受影響外觀，不擋其他外觀。每批像素綁定其實際 palette snapshot revision，不把 await 期間到達的新版冒標到舊像素。`await loader.readyPalettes(keys)` 可等指定依賴並回 revision/errors；一般呼叫端用 actor.settled() 等自身外觀。
 
@@ -135,3 +135,11 @@ R7d：main 在接收 worker stage 的 rAF 外 message task 內，將每張新 Im
   合併：只讀 store，只寫「新增的 obj／shard 檔」與新 root；同名同 bytes 的檔重用，同名不同 bytes 直接拒絕。v2／v3 root 都能當底（v3 的 raw 描述原樣保留）。
 - 新 root 內含部署中的 base root，所以 root 檔不進私有素材紀錄，部署時對真 base root 重新產生。
 - 騎乘 id（4014、4022、4080–4087）不另建身體；`appearance-paperdoll.mjs` 的 `resolveJobKey` 依 `scripts/data/ro-job-table.json` 的 `base` 欄（產生器 `build-ro-job-table.mjs` 寫進標記區）退回同系的二轉身體，職業表以外的 id 仍沒有身體。
+
+## 換根部署順序（U4c：attack 動作組＋取模，root 由 v3 JSON 合成）
+1. `node scripts/build-ro-appearance.mjs --shard …`＋`--assemble` 重建 RAP 層（obj／shard／v2 root），再用
+   `node scripts/compose-ro-appearance-v3-root.mjs --v2 <新 v2 root.br> --v3 <現行 v3 root.br> --out <候選>`
+   合成新 v3 root（＝新 v2 欄位＋現行 `raw` 陣列，raw 的 255 個 shard 與 30,660 檔原樣沿用）。
+2. 先上傳新增檔：`obj/*.rap.br` → `shard/*.json.br` → 新 root；逐檔核 SHA 與 `SHA256SUMS-added.txt`，取回 `/ro/client/appearance/<新 root>.json` 要 200。舊檔全部不動。
+3. 之後才合併／部署 Web。建置時 `gen-dashboard-asset-versions` 只在樹裡裝了 record 的 root 檔才產 preload，沒裝就回 `APPEARANCE_ROOT_PRELOAD_DROPPED`，所以 Web 不會比素材早上線。
+4. 回滾＝重部署上一版 Web（root 網址釘在 Web 版本裡）；舊 root／舊 obj 在觀察期內不清。

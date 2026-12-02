@@ -20,6 +20,8 @@ const browserFiles = [
   "app-icon/idle-splash.webp",
   "app-icon/manifest.json",
   "app.js",
+  "appearance-attack-group.generated.mjs",
+  "appearance-attack-group.mjs",
   "appearance-loader.mjs",
   "appearance-pack.mjs",
   "appearance-paperdoll.mjs",

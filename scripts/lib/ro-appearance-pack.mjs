@@ -16,7 +16,7 @@ function encodedLimit(bytes) {
   return directional ? 524288 : LIMITS.objEncMax;
 }
 
-export const GROUPS = Object.freeze({ stand: 0, walk: 8, sit: 16, attack: 32 });
+export const GROUPS = Object.freeze({ stand: 0, walk: 8, sit: 16, attack: 40, attack2: 80, attack3: 88 });
 export const LIMITS = Object.freeze({ objEncMax: 262144, objDecMax: 8388608, framesMax: 2048, layersPerFrameMax: 64, dimMax: 1024 });
 export const PROFILE = Object.freeze({ id: 'rbl-compat-1', groups: GROUPS, directions: 8, msPerTick: 25,
   robePass: 'dir3-5-front', order: ['headBack', 'robe:B', 'body', 'hair', 'headMid', 'headTop', 'headBottom', 'robe:F', 'weapon', 'shield'] });
@@ -117,15 +117,17 @@ function encodeRle(pixels) {
   }
   return Buffer.from(bytes);
 }
+export const actionSlot = (count, base, dir) => (base + dir) % count;
 export function makePack(sprBytes, actBytes, groups = Object.keys(GROUPS), palette, direction) {
   check(groups.length > 0 && new Set(groups).size === groups.length && groups.every(g => g in GROUPS), 'Invalid groups');
   check(direction === undefined || (groups.length === 1 && Number.isInteger(direction) && direction >= 0 && direction < 8), 'Invalid direction');
   check(actBytes.length >= 16 && actBytes[0] === 65 && actBytes[1] === 67, 'Invalid ACT magic');
   const act = decodeAct(actBytes), used = [new Map(), new Map()];
   // A single-direction pack needs only that action (non-directional effect ACTs have one action); full groups need all 8.
-  const selected = Object.keys(GROUPS).filter(g => groups.includes(g) && act.actions.length >= GROUPS[g] + (direction === undefined ? 8 : direction + 1));
+  // Legacy EntityRender.js:796-800: act.actions[(action*8+dir) % act.actions.length]. A short ACT is aliased here, at build time (RAP1 stores no ACT length).
+  const selected = Object.keys(GROUPS).filter(g => groups.includes(g) && act.actions.length >= 1);
   const wanted = [new Set(), new Set()];
-  const directions = group => direction === undefined ? act.actions.slice(GROUPS[group], GROUPS[group] + 8) : [act.actions[GROUPS[group] + direction]];
+  const directions = group => (direction === undefined ? [0, 1, 2, 3, 4, 5, 6, 7] : [direction]).map(d => act.actions[actionSlot(act.actions.length, GROUPS[group], d)]);
   for (const group of selected) for (const action of directions(group)) for (const frame of action.frames) for (const layer of frame.layers) {
     if (layer.spriteIndex < 0) continue;
     check(layer.spriteType === 0 || layer.spriteType === 1, 'Invalid SPR type');
@@ -133,6 +135,11 @@ export function makePack(sprBytes, actBytes, groups = Object.keys(GROUPS), palet
   }
   check(wanted[0].size + wanted[1].size <= LIMITS.framesMax, 'CAP_EXCEEDED sprite frames');
   const raw = readSpr(sprBytes, wanted);
+  // Legacy EntityRender.js:1066-1092 (renderLayer): a layer whose SPR frame is absent is skipped and the other layers still draw. Count it.
+  let skipped = 0;
+  for (const group of selected) for (const action of directions(group)) for (const frame of action.frames) {
+    frame.layers = frame.layers.filter(layer => layer.spriteIndex < 0 || (layer.spriteType ? raw.rgba : raw.indexed)[layer.spriteIndex] || (skipped++, false));
+  }
   // v1 remains byte-compatible. Direction packs identify their source explicitly, never by key order.
   const meta = direction === undefined ? { v: 1, groups: {} } : { v: 2, group: groups[0], dir: direction, groups: {} };
   let frames = 0;
@@ -141,7 +148,7 @@ export function makePack(sprBytes, actBytes, groups = Object.keys(GROUPS), palet
     meta.groups[name] = { d: directions(name).map((action, index) => {
       const d = direction ?? index;
       // #281 rounds delay for its PNG preview. RAP1 keeps ACT v2.2+ raw interval, whose table is at EOF.
-      const iv = act.version >= 2.2 ? actBytes.readFloatLE(actBytes.length - act.actions.length * 4 + (base + d) * 4) : action.delay / 25;
+      const iv = act.version >= 2.2 ? actBytes.readFloatLE(actBytes.length - act.actions.length * 4 + actionSlot(act.actions.length, base, d) * 4) : action.delay / 25;
       check(Number.isFinite(iv) && iv > 0, 'Invalid ACT interval');
       return { iv, f: action.frames.map(frame => {
         check(++frames <= LIMITS.framesMax, 'CAP_EXCEEDED frames');
@@ -176,17 +183,17 @@ export function makePack(sprBytes, actBytes, groups = Object.keys(GROUPS), palet
   check(dec <= LIMITS.objDecMax, 'CAP_EXCEEDED decoded pixels');
   check(!palette || palette.length === 1024, 'Invalid palette'); parts.push(palette ?? raw.palette);
   const metadata = json(meta), h = Buffer.alloc(8); h.write('RAP1'); h.writeUInt32LE(metadata.length, 4);
-  return { bytes: Buffer.concat([h, metadata, ...parts]), dec, groups: selected, ...(direction === undefined ? {} : { dir: direction }) };
+  return { bytes: Buffer.concat([h, metadata, ...parts]), dec, skipped, groups: selected, ...(direction === undefined ? {} : { dir: direction }) };
 }
 
 export function chooseRobeSprite(jobSpr, sharedSpr) {
   return jobSpr ? { bytes: jobSpr, spr: 'job' } : sharedSpr ? { bytes: sharedSpr, spr: 'shared' } : null;
 }
-const letters = { stand: 'S', walk: 'W', sit: 'D', attack: 'A' };
+const letters = { stand: 'S', walk: 'W', sit: 'D', attack: 'A', attack2: 'B', attack3: 'C' };
 export function buildAppearance({ out, assets, client, jobMap = {}, hairMap = {}, deferIndexes = false, deferOversize = false }) {
   check(/^[a-f0-9]{64}$/.test(client), 'Invalid client fingerprint');
   check(typeof deferOversize === 'boolean', 'Invalid oversize policy');
-  const writer = makeWriter({ out }), shards = new Map(), missing = [], sources = [], exceptions = [], oversizeDeferred = [];
+  const writer = makeWriter({ out }), shards = new Map(), missing = [], sources = [], exceptions = [], oversizeDeferred = [], skippedLayers = [];
   const splits = { packs: 0, groups: 0, directions: 0 };
   const assetOrder = asset => JSON.stringify([asset.kind, asset.job ?? '', asset.id ?? 0, asset.sex, asset.color ?? 0]);
   const ordered = [...assets].sort((a, b) => assetOrder(a).localeCompare(assetOrder(b), 'en'));
@@ -209,8 +216,8 @@ export function buildAppearance({ out, assets, client, jobMap = {}, hairMap = {}
     const spr = robe?.bytes ?? (asset.kind === 'robe' ? null : asset.spr);
     if (!spr || !asset.act || (asset.color > 0 && !asset.palette)) { missing.push({ key: asset.key, code: 'MISSING_RO_ASSET' }); continue; }
     const actions = decodeAct(asset.act).actions;
-    const available = Object.keys(GROUPS).filter(group => actions.length >= GROUPS[group] + 8
-      && actions.slice(GROUPS[group], GROUPS[group] + 8).every(action => action.frames.length > 0));
+    const available = Object.keys(GROUPS).filter(group => actions.length >= 1
+      && [0, 1, 2, 3, 4, 5, 6, 7].every(dir => actions[actionSlot(actions.length, GROUPS[group], dir)].frames.length > 0));
     for (const group of Object.keys(GROUPS).filter(group => !available.includes(group))) missing.push({ key: asset.key, code: 'ACTION_MISSING', group });
     if (!available.length) continue;
     const beforeSplits = { ...splits };
@@ -287,12 +294,13 @@ export function buildAppearance({ out, assets, client, jobMap = {}, hairMap = {}
         if (pack.dir === undefined) actions[groups[0]] = entry;
         else ((actions[groups[0]] ??= { objects: {} }).objects)[`${groups[0]}|${pack.dir}`] = entry;
       }
+      if (pack.skipped) skippedLayers.push({ key: asset.key, color: asset.color ?? 0, group: pack.groups[0], ...(pack.dir === undefined ? {} : { dir: pack.dir }), count: pack.skipped });
       sources.push({ key: asset.key, color: asset.color ?? 0, paletteSha256: asset.palette ? sha256(asset.palette) : null, palettePath: asset.palettePath ?? null, groups: pack.groups, ...(pack.dir === undefined ? {} : { dir: pack.dir }), obj: rel, spr: robe?.spr, actSha256: sha256(asset.act), sprSha256: sha256(spr) });
     }
     checkRss();
   }
-  if (deferIndexes) return { client, shards: [...shards.values()], state: writer.state, missing, sources, exceptions, splits, oversizeDeferred };
-  return { ...writeAppearanceIndexes({ writer, shards: [...shards.values()], client, jobMap, hairMap }), missing, sources, exceptions, splits, oversizeDeferred };
+  if (deferIndexes) return { client, shards: [...shards.values()], state: writer.state, missing, sources, exceptions, splits, oversizeDeferred, skippedLayers };
+  return { ...writeAppearanceIndexes({ writer, shards: [...shards.values()], client, jobMap, hairMap }), missing, sources, exceptions, splits, oversizeDeferred, skippedLayers };
 }
 
 export function writeAppearanceIndexes({ writer, shards: input, client, jobMap = {}, hairMap = {} }) {

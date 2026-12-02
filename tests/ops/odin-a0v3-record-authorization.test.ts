@@ -53,7 +53,7 @@ describe('a0v3 record deployment authorization', () => {
     const {result, record, stdout} = generate(() => {});
     expect(result.status, result.stderr).toBe(0);
     expect(record).toMatchObject({notDeployed: false, deployable: true, blockers: [], authorization: {decision}});
-    expect(record!.rootUrl).toBe('/ro/client/appearance/root.41760ab451181635.json');
+    expect(record!.rootUrl).toBe('/ro/client/appearance/root.72b5a141f45a8d91.json');
     expect(stdout!.deployable).toBe(true);
   }, 30_000);
 
@@ -91,7 +91,7 @@ describe('a0v3 record generator fails closed on each inconsistent source field',
       const rel = s.dep2.rootRel + 'x';
       s.dep2.rootRel = rel; s.dep2.root.path = rel + '.br'; s.dep2.rootUrl = '/ro/client/appearance/' + rel; s.boundsEvidence.rootRel = rel;
     }, /ERR_ASSERTION/],
-    ['root file path', s => { s.dep2.root.path = 'root.41760ab451181635.json'; }, /ERR_ASSERTION/],
+    ['root file path', s => { s.dep2.root.path = 'root.72b5a141f45a8d91.json'; }, /ERR_ASSERTION/],
     ['root URL', s => { s.dep2.rootUrl = '/ro/client/appearance/root.0000000000000000.json'; }, /ERR_ASSERTION/],
     ['bounds evidence root', s => { s.boundsEvidence.rootRel = 'root.0000000000000000.json'; }, /BOUNDS_ROOT_MISMATCH/],
     ['dep2 manifest sha', s => { s.dep2.sha256 = hex('z'); }, /ERR_ASSERTION/],
