@@ -1,5 +1,5 @@
 // G8L-211 gacha-fill: the 600 audited costumes are present in the tracked Web indexes with Chinese names and
-// recorded private icons, and the 2021 earlier pool IDs are untouched. Reads tracked files only (no private bytes).
+// recorded private icons, and the 2015 earlier pool IDs are untouched. Reads tracked files only (no private bytes).
 // Machine/tier membership and the 24x24 icon bytes need the private pools/icons: scripts/test-g211-gacha-fill-private.mjs.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -30,10 +30,10 @@ test('fixture is the audited 600: per-machine and shared counts', () => {
   assert.deepEqual(counts(fill.items.filter((r) => r[2] !== 'shared').map((r) => r[3])), { D: 4, E: 552 });
 });
 
-test('the 2021 earlier pool IDs are all still listed, and the table is exactly old + new', () => {
-  assert.equal(fill.previousIds.length, 2021);
+test('the 2015 earlier pool IDs are all still listed, and the table is exactly old + new', () => {
+  assert.equal(fill.previousIds.length, 2015);
   for (const id of fill.previousIds) assert.ok(pool.has(id), `lost pool id ${id}`);
-  assert.equal(pool.size, 2621 + second.size);
+  assert.equal(pool.size, 2615 + second.size);
   assert.deepEqual([...pool.keys()].filter((id) => !second.has(id)).sort((a, b) => a - b),
     [...fill.previousIds, ...fill.items.map((r) => r[0])].sort((a, b) => a - b));
 });

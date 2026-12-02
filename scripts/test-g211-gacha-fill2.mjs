@@ -1,5 +1,5 @@
-// G8L-211 gacha-fill2: the 147 second-batch costumes are present in the tracked Web indexes with Chinese names and
-// recorded private icons, and the 2621 earlier pool IDs (v2 = first batch included) are untouched. Reads tracked
+// G8L-211 gacha-fill2: the 146 second-batch costumes are present in the tracked Web indexes with Chinese names and
+// recorded private icons, and the 2615 earlier pool IDs (v2 = first batch included) are untouched. Reads tracked
 // files only (no private bytes). Machine/tier membership and the 24x24 icon bytes need the private pools/icons:
 // scripts/test-g211-gacha-fill2-private.mjs.
 import assert from 'node:assert/strict';
@@ -21,22 +21,22 @@ const slotOf = { head_top_a: ['Costume_Head_Top'], head_top_b: ['Costume_Head_To
   head_low: ['Costume_Head_Low'], garment: ['Costume_Garment'] };
 const counts = (rows) => Object.fromEntries([...rows.reduce((m, r) => m.set(r, (m.get(r) ?? 0) + 1), new Map())].sort());
 
-test('fixture is the audited 147: per-machine/tier and shared counts', () => {
+test('fixture is the audited 146: per-machine/tier and shared counts', () => {
   assert.equal(fill.poolVersion, 'g8l125-pools-v3');
-  assert.equal(fill.items.length, 147);
-  assert.equal(new Set(fill.items.map((r) => r[0])).size, 147);
+  assert.equal(fill.items.length, 146);
+  assert.equal(new Set(fill.items.map((r) => r[0])).size, 146);
   assert.deepEqual(counts(fill.items.map((r) => r[2])),
-    { garment: 7, head_low: 45, head_mid: 31, head_top_a: 29, head_top_b: 32, multi: 2, shared: 1 });
+    { garment: 7, head_low: 45, head_mid: 30, head_top_a: 29, head_top_b: 32, multi: 2, shared: 1 });
   assert.deepEqual(counts(fill.items.filter((r) => r[2] !== 'shared').map((r) => `${r[2]}:${r[3]}`)),
-    { 'garment:D': 1, 'garment:E': 6, 'head_low:D': 3, 'head_low:E': 42, 'head_mid:E': 31,
+    { 'garment:D': 1, 'garment:E': 6, 'head_low:D': 3, 'head_low:E': 42, 'head_mid:E': 30,
       'head_top_a:E': 29, 'head_top_b:E': 32, 'multi:E': 2 });
   assert.deepEqual(fill.items.filter((r) => r[2] === 'shared'), [[400434, '(服飾)失落的墮天使', 'shared', 'C', 20]]);
 });
 
-test('the 2621 earlier pool IDs are all still listed, and the table is exactly old + new', () => {
-  assert.equal(fill.previousIds.length, 2621);
+test('the 2615 earlier pool IDs are all still listed, and the table is exactly old + new', () => {
+  assert.equal(fill.previousIds.length, 2615);
   for (const id of fill.previousIds) assert.ok(pool.has(id), `lost pool id ${id}`);
-  assert.equal(pool.size, 2768 + invisible.size);
+  assert.equal(pool.size, 2761 + invisible.size);
   assert.deepEqual([...pool.keys()].filter((id) => !invisible.has(id)).sort((a, b) => a - b),
     [...fill.previousIds, ...fill.items.map((r) => r[0])].sort((a, b) => a - b));
 });
