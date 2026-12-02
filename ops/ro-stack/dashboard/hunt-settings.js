@@ -8,7 +8,6 @@ import { createFetchAdapter, supplyFacts } from './supply-weight-api.mjs';
 import { syncWeightDom, weightSection } from './supply-weight-ui.mjs';
 import {readJson} from './http-read.mjs';
 
-const ITEM = (name) => '/ro/client/items/' + name + '.png';
 const SKILL = (handle) => '/ro/client/skills/' + handle + '.png';
 const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const B = 'ro-ui-primitive'; // Opts out of the generic glass button skin; hs-* supplies the look.
@@ -20,15 +19,8 @@ const mounts = new WeakMap();
 const executionScopeText = (execution) => '戰鬥設定下次開始掛機時生效；' +
   (execution?.applied === true ? '補給設定已由伺服器確認' : '補給設定尚未經伺服器確認');
 
-function itemIconPath(itemId) {
-  const indexed = window.roAssetResolver?.resolveItemAsset?.({ itemId: Number(itemId) });
-  if (indexed?.assetStatus === 'ready' && indexed.asset?.webPath) return indexed.asset.webPath;
-  const known = [...HEAL_POTIONS, ...BUFF_POTIONS].find((item) => item.id === Number(itemId));
-  if (known) return known.icon ? ITEM(known.icon) : null;
-  if (Number(itemId) === 601) return ITEM('Wing_Of_Fly');
-  if (Number(itemId) === 602) return ITEM('Wing_Of_Butterfly');
-  return window.roAssetResolver?.resolveItemAsset?.({ itemId: Number(itemId) })?.asset?.webPath ?? null;
-}
+// Legacy InventoryCommon.js:796: use the item ID, not the Aegis name.
+const itemIconPath = itemId => window.roAssetResolver?.resolveItemIcon?.(itemId) ?? null;
 const ico = (src, sym) => src
   ? '<span class="hs-ico"><img src="' + esc(src) + '" alt="" data-hs-ico></span>'
   : sym ? '<span class="hs-ico is-sym">' + sym + '</span>' : '<span class="hs-ico is-empty"></span>';
@@ -128,15 +120,15 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
       group('戰鬥方式'),
       row({ sym: '⚔', title: '攻擊方式', sub: c.style === 'MELEE_DAMAGE' ? '只用武器普攻' : '依進階設定的攻擊技能施放', below: seg('combat.style', ATTACK_STYLES) }),
       group('回復'),
-      row({ icon: ITEM('Red_Potion'), title: 'HP 低於時喝藥水', sub: '背包中能喝的回復藥水都會使用', below: slider('combat.potionHp', LIMITS.potionHp, '%') }),
+      row({ icon: itemIconPath(501), title: 'HP 低於時喝藥水', sub: '背包中能喝的回復藥水都會使用', below: slider('combat.potionHp', LIMITS.potionHp, '%') }),
       row({ sym: '⇅', title: '藥水使用順序', below: seg('combat.potionOrder', [['cheap', '先喝便宜的'], ['strong', '先喝回復多的']]) }),
       group('找怪'),
-      row({ icon: ITEM('Wing_Of_Fly'), title: '用蒼蠅翅膀找怪', sub: '附近沒有怪物時瞬移', ctl: sw('combat.flySearch') }),
+      row({ icon: itemIconPath(601), title: '用蒼蠅翅膀找怪', sub: '附近沒有怪物時瞬移', ctl: sw('combat.flySearch') }),
       ...(safety() ? [
         group('脫離與保護'),
-        row({ icon: ITEM('Wing_Of_Butterfly'), title: 'HP 危急時用蝴蝶翅膀', sub: '回世界樹補給後自動返回', ctl: sw('combat.butterfly.on'),
+        row({ icon: itemIconPath(602), title: 'HP 危急時用蝴蝶翅膀', sub: '回世界樹補給後自動返回', ctl: sw('combat.butterfly.on'),
           below: c.butterfly.on ? slider('combat.butterfly.hp', LIMITS.butterflyHp, '%') : '' }),
-        row({ icon: ITEM('Wing_Of_Fly'), title: '被圍攻時用蒼蠅翅膀', sub: '同時攻擊我的怪物達到數量', ctl: sw('combat.flyMob.on'),
+        row({ icon: itemIconPath(601), title: '被圍攻時用蒼蠅翅膀', sub: '同時攻擊我的怪物達到數量', ctl: sw('combat.flyMob.on'),
           below: c.flyMob.on ? stepper('combat.flyMob.count', LIMITS.mobCount, ' 隻') : '' }),
         row({ sym: '☠', title: '遇到 MVP 自動避開', sub: '不攻擊 MVP，被 MVP 盯上時瞬移', ctl: sw('combat.mvpAvoid') }),
       ] : []),
@@ -186,8 +178,8 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
 
   function keepChips() {
     const { classId } = ctx(); const ammo = ammoForClass(classId); const list = [];
-    list.push([ITEM('Wing_Of_Fly'), '蒼蠅翅膀'], [ITEM('Wing_Of_Butterfly'), '蝴蝶翅膀']);
-    if (ammo) list.push([ITEM(ammo.icon), ammo.name]);
+    list.push([itemIconPath(601), '蒼蠅翅膀'], [itemIconPath(602), '蝴蝶翅膀']);
+    if (ammo) list.push([itemIconPath(ammo.itemId), ammo.name]);
     for (const potion of HEAL_POTIONS) list.push([itemIconPath(potion.id), potion.name]);
     if (safety()) for (const potion of BUFF_POTIONS)
       if (view.combat.buffs[potion.id] || view.supply.buy[potion.id] > 0) list.push([itemIconPath(potion.id), potion.name]);
@@ -206,7 +198,7 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
       (itemIconPath(id) ? '<img src="' + esc(itemIconPath(id)) + '" alt="">' : '') + esc(inventoryName(id)) + ' ✕</button>').join('');
     const general = [
       group('何時補給'),
-      row({ icon: ITEM('Red_Potion'), title: '回復藥水少於', below: stepper('supply.potionBelow', LIMITS.potionBelow, ' 瓶'),
+      row({ icon: itemIconPath(501), title: '回復藥水少於', below: stepper('supply.potionBelow', LIMITS.potionBelow, ' 瓶'),
         sub: safety() ? '紅、橙、黃、白等所有回復藥水合計' : '有購買的回復藥水任一種低於此數量' }),
       row({ sym: '⚖', title: '負重達到', sub: '70% 以上 HP／SP 不會自然回復・90% 以上無法攻擊', below: slider('supply.weight', LIMITS.weight, '%') }),
       group(weightsEnabled() ? '補給清單 · 佔最大負重 %' : '補給清單 · 瓶數'),
@@ -214,9 +206,9 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
       '<p class="hs-note">' + (weightsEnabled() ? '每種藥水照設定的 % 購買，不會自動補滿。往右拉超過上限時其他項按比例縮減；藥水加身上物品必須低於回城負重，最多到回城負重減 1%。價格與 Zeny 以商店結算為準。' : '依瓶數補給；百分比補給尚未啟用，不會自動換算。') + '</p>',
       safety() ? row({ sym: 'Z', title: 'Zeny 不足時', sub: '買不起補給品就停止掛機，留在世界樹待機', cls: 'is-locked', ctl: '待機' }) : '',
       group('固定持有 · 不需購買'),
-      row({ icon: ITEM('Wing_Of_Fly'), title: '蒼蠅翅膀', sub: '伺服器配發・不消耗・0 重量', cls: 'is-locked', ctl: '持有 ✓' }),
-      row({ icon: ITEM('Wing_Of_Butterfly'), title: '蝴蝶翅膀', sub: '伺服器配發・不消耗・0 重量', cls: 'is-locked', ctl: '持有 ✓' }),
-      ammo ? row({ icon: ITEM(ammo.icon), title: ammo.name, sub: '不消耗・0 重量・至少持有 1 個並裝備', cls: 'is-locked', ctl: '需裝備' }) : '',
+      row({ icon: itemIconPath(601), title: '蒼蠅翅膀', sub: '伺服器配發・不消耗・0 重量', cls: 'is-locked', ctl: '持有 ✓' }),
+      row({ icon: itemIconPath(602), title: '蝴蝶翅膀', sub: '伺服器配發・不消耗・0 重量', cls: 'is-locked', ctl: '持有 ✓' }),
+      ammo ? row({ icon: itemIconPath(ammo.itemId), title: ammo.name, sub: '不消耗・0 重量・至少持有 1 個並裝備', cls: 'is-locked', ctl: '需裝備' }) : '',
       group('戰利品'),
       row({ sym: '▣', title: '其他戰利品自動存倉', sub: '回世界樹時一併存入倉庫', ctl: sw('supply.storeLoot') }),
       '<div class="hs-row is-stack"><span class="hs-ico is-sym">✓</span><div class="hs-txt"><b>不存倉（自動保留）</b><small>補給品與戰鬥用品</small></div><div></div><div class="hs-below"><div class="hs-chips">' + keepChips() + '</div></div></div>',

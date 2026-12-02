@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { KEYS_DIR, packInts, rblKeySet, rblKeys, unpackInts } from '../../scripts/lib/asset-coverage-keys.mjs';
 import { PATHS, compareBaseline, computeCoverage, gachaPool, loadContext } from '../../scripts/lib/asset-coverage.mjs';
+import { resolveItemIcon } from '../../ops/ro-stack/ro-asset-resolver.mjs';
 import { absentProblems, checkSnapshots } from '../../scripts/check-asset-coverage.mjs';
 
 const readJson = (p: string) => JSON.parse(readFileSync(p, 'utf8'));
@@ -113,6 +114,17 @@ describe('mutation: one broken key in one library turns the gate red', () => {
 });
 
 describe('R3 gacha pool: zero tolerance, the baseline cannot hide it', () => {
+  it('counts the 2,767 pooled item icons separately from costume layers', () => {
+    expect(cells['gacha/gacha_item_icon']).toMatchObject({ total: 2767, have: 2258, fallback: 509, missing: 0, absent: 0 });
+  });
+  it('losing one pooled icon or admitting a guessed private URL fails the gate', async () => {
+    const ctx = await loadContext();
+    const id = gachaPool().ids.find(id => resolveItemIcon(id)?.startsWith('/api/gacha/assets/'))!;
+    expect(id).toBeTruthy();
+    const broken = computeCoverage(ctx, itemId => itemId === id ? '/api/gacha/assets/gods/item-icons/0.png' : resolveItemIcon(itemId));
+    expect(broken['gacha/gacha_item_icon']).toMatchObject({ missing: 1, absent: 0, byValue: { [id]: 1 } });
+    expect(compareBaseline(broken, baseline).problems).toContainEqual(expect.stringContaining('gacha/gacha_item_icon：缺 1 格'));
+  }, 60_000);
   it('a pooled item whose hat the eye tree lacks is red on odin_eye/gacha_pool (even though the baseline says 0)', async () => {
     const ctx = await context();
     const pick = gachaPool().rows.find((r) => r.roles.length === 1 && r.roles[0] === 'headTop')!;

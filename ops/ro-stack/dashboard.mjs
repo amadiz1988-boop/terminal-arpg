@@ -289,6 +289,7 @@ import {
 import {
   getRoAssetIndexVersion,
   getRoAssetPublicSnapshot,
+  getItemIconFiles,
   resolveItemAsset,
   resolveMonsterDisplayName,
 } from './ro-asset-resolver.mjs';
@@ -324,7 +325,7 @@ const voiceRoot = join(runtime, 'social-voice');
 const webRoot = join(dirname(fileURLToPath(import.meta.url)), 'dashboard');
 const dashboardStaticTarget = createDashboardStaticTarget(webRoot);
 const publicRoot = join(root, 'public');
-const serveRblClient = createRblClientStatic({ publicRoot }); // G8L-211 B2: Legacy's raw client tree (rbl-client-static.mjs)
+const serveRblClient = createRblClientStatic({ publicRoot, itemIcons: getItemIconFiles }); // Legacy FileManager.js:246-300
 const mapInfoIndexPath = join(publicRoot, 'ro', 'data', 'map-info.json');
 const standardFarmMapRegistryPath = join(
   dirname(fileURLToPath(import.meta.url)),

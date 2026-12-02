@@ -111,20 +111,15 @@ export function warmArt(ids, {limit = 24, urgent = false} = {}) {
 export function cardArt(itemId) {
   const r = window.roAssetResolver?.resolveItemAsset({itemId});
   const art = [r?.cardArt, r?.asset].find(a => a?.assetRole === 'card-art' && a.verified === true && a.webPath);
-  return {name: r?.displayName || r?.name || `物品 #${itemId}`, art: art?.webPath || null, icon: r?.asset?.webPath || null,
-    iconIsArt: r?.asset?.assetRole === 'card-art'};
+  // Legacy ItemInfo.js:190-193 keeps the large illustration separate from its item icon.
+  return {name: r?.displayName || r?.name || `物品 #${itemId}`, art: art?.webPath || null,
+    icon: window.roAssetResolver?.resolveItemIcon?.(itemId) ?? null};
 }
 
-function paintIcon(img, view, urgent = false) {
-  if (!view.icon) { img.hidden = true; return; }
-  if (!view.iconIsArt) { img.src = view.icon; return; }
-  const entry = request(view.icon, urgent), show = ok => { if (ok) img.src = entry.src; else img.remove(); };
-  if (entry.state === 'ready') show(true);
-  else if (entry.state === 'failed') show(false);
-  else entry.waiters.push(show);
+function paintIcon(img, view) {
+  if (view.icon) img.src = view.icon;
+  else img.hidden = true;
 }
-// The shared displayItem can return a full illustration as its icon. Keep the same icon wrapper,
-// while routing that illustration through the existing queue; genuine item icons remain direct.
 export function cardIcon(item) {
   const holder = el('span', 'town-service-item-icon'), img = el('img'); img.alt = '';
   img.onerror = () => { holder.dataset.iconStatus = 'missing'; img.remove(); };

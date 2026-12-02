@@ -4,14 +4,17 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {getItemIconFiles, getRoAssetPublicSnapshot} from '../../../ro-asset-resolver.mjs';
+import {serveGachaMedia} from '../../../gacha-media.mjs';
+import {createRblClientStatic} from '../../rbl-client-static.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repo = path.resolve(here, '../../../../..');
 const assetRoot = path.resolve(process.env.GACHA_ASSET_ROOT || 'C:/Users/Administrator/Pictures/ROIMG');
+const serveRbl = createRblClientStatic({ publicRoot: process.env.GACHA_PREVIEW_PUBLIC_ROOT || path.join(repo, 'public'), itemIcons: getItemIconFiles });
 const roots = {
   '/gods/': path.join(assetRoot, 'gacha-lucky-gods'),
   '/exchange/': path.join(assetRoot, 'hunt-exchange-zerofuku'),
-  '/items/': path.join(repo, 'public/ro/client/items'),
 };
 // Card synthesis reel effect (private BBOnline payload, same env as scripts/card-synthesis-browser-fixture.mjs).
 // Without it the preview draws run without the effect and its sounds.
@@ -29,9 +32,26 @@ function resolve(urlPath) {
   const file = urlPath === '/' ? 'index.html' : urlPath.slice(1);
   return [here, path.join(here, file)];
 }
-http.createServer((req, res) => {
+http.createServer(async (req, res) => {
   if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405); return res.end(); }
-  const [root, file] = resolve(decodeURIComponent(new URL(req.url, 'http://x').pathname));
+  const pathname = new URL(req.url, 'http://x').pathname;
+  if (pathname === '/api/ro-assets') {
+    res.writeHead(200, {'Content-Type': types['.json']});
+    return res.end(req.method === 'HEAD' ? undefined : JSON.stringify(getRoAssetPublicSnapshot()));
+  }
+  // Match the real Dashboard routes and validate the same allowlisted material (dashboard.mjs:8476).
+  const itemMedia = /^\/api\/gacha\/assets\/(gods\/item-icons\/\d+\.png)$/.exec(pathname);
+  if (itemMedia) {
+    try { await serveGachaMedia(req, res, itemMedia[1], process.env.GACHA_PRIVATE_ASSET_ROOT); }
+    catch (error) { res.writeHead(error.status || 503); res.end(); }
+    return;
+  }
+  const rbl = await serveRbl(pathname, res, req, {});
+  if (rbl === true) return;
+  if (rbl === false) { res.writeHead(404); return res.end(); }
+  let decoded;
+  try { decoded = decodeURIComponent(pathname); } catch { res.writeHead(400); return res.end(); }
+  const [root, file] = resolve(decoded);
   if (!file.startsWith(root) || !fs.existsSync(file) || !fs.statSync(file).isFile()) { res.writeHead(404); return res.end(); }
   const size = fs.statSync(file).size, type = types[path.extname(file).toLowerCase()] || 'application/octet-stream', range = req.headers.range;
   if (range) {

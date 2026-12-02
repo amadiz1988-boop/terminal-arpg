@@ -40,8 +40,9 @@ function idKey(value) {
   const text = String(value ?? '').trim();
   return /^\d+$/u.test(text) ? Number(text) : null;
 }
+const itemIconFile = runtimeDocUrl('itemIcons');
 function signature() {
-  return Object.values(indexFiles).map((name) => {
+  return [...Object.values(indexFiles), itemIconFile].map((name) => {
     const info = statSync(name);
     return `${name}:${info.size}:${info.mtimeMs}`;
   }).join('|');
@@ -76,7 +77,19 @@ function loadIndexes(force = false) {
     // G8L-211 A3: equipment.json's generated client view index is a top-level key (not an item row), served as its own one-element index.
     if (kind === 'equipment') indexes.lookViews = payload.clientViewIndex ? [payload.clientViewIndex] : [];
   }
+  // Legacy DBManager.js:2895-2900: item ID and file key are separate lookups.
+  const icons = JSON.parse(readFileSync(itemIconFile, 'utf8'));
+  const assets = new Map(icons.assets);
+  const paths = new Map(icons.entries.flatMap(({ itemId, key, custom }) => {
+    const png = assets.get(key)?.png;
+    if (png?.owner) return [[itemId, png.owner]];
+    const fallback = custom ?? png?.shared;
+    if (fallback) return [[itemId, `/api/gacha/assets/${fallback}`]];
+    return png ? [[itemId, `/ro/client/rbl/item/${png.sha256}.png`]] : [];
+  }));
+  const pngShas = new Set(icons.assets.filter(([, asset]) => !asset.png.shared && !asset.png.owner).map(([, asset]) => asset.png.sha256));
   cache = Object.freeze({
+    itemIcons: { paths, assets, pngShas },
     sourceSignature,
     version: createHash('sha256').update(sourceSignature).digest('hex').slice(0, 16),
     loadedAt: new Date().toISOString(),
@@ -271,10 +284,14 @@ function publicValue(value) {
     ].includes(key))
     .map(([key, nested]) => [key, publicValue(nested)]));
 }
+// Legacy FileManager.js:246-300: the server maps the resource key to bytes; browsers receive only drawable paths.
+export const getItemIconFiles = () => loadIndexes().itemIcons;
+export const resolveItemIcon = itemId => getItemIconFiles().paths.get(idKey(itemId)) ?? null;
 export function getRoAssetPublicSnapshot() {
   const state = loadIndexes();
   return {
     version: state.version,
+    itemIconIds: [...state.itemIcons.paths.keys()], // FileManager.js:199-238: keep the file table on the serving side.
     indexes: Object.fromEntries(Object.entries(state.indexes)
       .map(([kind, entries]) => [kind, entries.map(publicValue)])),
   };

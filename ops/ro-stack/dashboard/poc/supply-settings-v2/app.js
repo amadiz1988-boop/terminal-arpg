@@ -38,10 +38,11 @@
     const slot = document.createElement('span');
     slot.className = 'item-icon-frame';
     slot.dataset.itemId = String(item.itemId);
-    const resolved = window.roAssetResolver?.resolveItemAsset({ itemId: item.itemId });
-    if (resolved?.asset?.webPath) {
+    // Legacy InventoryCommon.js:796 loads the same icon used in the player bag.
+    const source = window.roAssetResolver?.resolveItemIcon?.(item.itemId);
+    if (source) {
       const image = document.createElement('img');
-      image.src = resolved.asset.webPath;
+      image.src = source;
       image.alt = '';
       image.width = 24;
       image.height = 24;

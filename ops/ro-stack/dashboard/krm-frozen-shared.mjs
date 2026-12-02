@@ -26,7 +26,7 @@ export function openSurface(scene, host){
 }
 export function displayItem(row){
  const resolved=window.roAssetResolver?.resolveItemAsset(row);
- return {...row,name:resolved?.displayName||resolved?.name||row.name||`物品 #${row.itemId}`,icon:refineAssets[resolved?.asset?.webPath]||resolved?.asset?.webPath||row.icon||'',refine:row.currentRefine??row.refine??row.itemIdentity?.refine??0};
+ return {...row,name:resolved?.displayName||resolved?.name||row.name||`物品 #${row.itemId}`,refine:row.currentRefine??row.refine??row.itemIdentity?.refine??0};
 }
 const FORGE_FILM = Object.freeze({
   src: refineAssets.forgeLoop,
@@ -232,8 +232,11 @@ function roWindowFrame(title, subtitle) {
 
 function itemIcon(item) {
   const holder = create('span', 'town-service-item-icon');
+  // Legacy NpcStore.js:805 draws the selected item's resource, not a URL supplied by the row.
+  const source = window.roAssetResolver?.resolveItemIcon?.(item.itemId);
+  if (!source) return holder;
   const image = create('img');
-  image.src = refineAssets[item.icon] || item.icon || ''; if (!item.icon) image.hidden = true;
+  image.src = source;
   image.alt = '';
   image.addEventListener('error', () => { holder.dataset.iconStatus = 'missing'; image.remove(); });
   holder.append(image);

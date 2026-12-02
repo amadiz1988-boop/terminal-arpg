@@ -7,6 +7,8 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { loadOwners, ownerUrl } from './private-asset-owners.mjs';
+import { resolveItemIcon } from '../../ops/ro-stack/ro-asset-resolver.mjs';
 import { KEYS_DIR, listKeyFiles, readKeys, rblKeySet, unpackInts } from './asset-coverage-keys.mjs';
 
 const repo = join(import.meta.dirname, '..', '..');
@@ -37,7 +39,7 @@ export const LIBRARIES = {
   showcase: { screens: ['ranking_fallback'], what: 'showcase manifest（預合成 PNG，排行榜整頁退回用）' },
   rbl: { screens: ['odin_eye'], what: 'rbl 原檔樹 index＋scope（奧丁之眼 Legacy）' },
 };
-export const CATEGORIES = ['job_sex', 'job_sex_ext', 'hair_style', 'hair_color', 'cloth_color', 'head_top', 'head_mid', 'head_low', 'robe_view_job', 'weapon_view_job', 'shield_view', 'monster', 'map', 'gacha_pool'];
+export const CATEGORIES = ['job_sex', 'job_sex_ext', 'hair_style', 'hair_color', 'cloth_color', 'head_top', 'head_mid', 'head_low', 'robe_view_job', 'weapon_view_job', 'shield_view', 'monster', 'map', 'gacha_pool', 'gacha_item_icon'];
 
 const readJson = (p) => JSON.parse(readFileSync(p, 'utf8').replace(/^\uFEFF/, ''));
 const imp = (p) => import(pathToFileURL(p).href);
@@ -46,7 +48,7 @@ const SEXN = (s) => (s === 1 ? 'male' : 'female');
 export const rblKey = (name) => String(name).replaceAll('\\', '/').replace(/[A-Z]/g, (c) => c.toLowerCase()); // = rbl-client-static.mjs rblKey
 
 /** 轉蛋池缺一件就紅（不吃基準、「原廠無」也不豁免）：畫不出的就從池拿掉。 */
-export const ZERO_TOLERANCE = new Set(['gacha_pool']);
+export const ZERO_TOLERANCE = new Set(['gacha_pool', 'gacha_item_icon']);
 const BASE = { job: 0, hair: 1, weapon: 0, shield: 0, headBottom: 0, headTop: 0, headMid: 0, hairColor: 0, clothesColor: 0, robe: 0, sex: 1, body: 0 };
 const lookOf = (o) => ({ ...BASE, ...o });
 const RANK = { have: 3, fallback: 2, missing: 1 };
@@ -245,7 +247,7 @@ export function* enumerateRows(ctx) {
 }
 
 /** 轉蛋池：池內每件有外觀的道具 × 它佔的每個部位 × 可穿職業性別。PLAN／R3。
- *  池＝docs/ro-asset-index/gacha-costume-pool.tsv（拿掉的 18 件已不在池內，gacha-pulled-for-assets.json）；部位、view、可穿職業、性別＝equipment.json 該道具列
+ *  池＝docs/ro-asset-index/gacha-costume-pool.tsv（拿掉的道具已不在池內，gacha-pulled-for-assets.json）；部位、view、可穿職業、性別＝equipment.json 該道具列
  *  （itemId、equipLocations、viewId、jobs、gender；Native item_db 的 Locations／View／Job／Gender）。可穿職業：jobs 含 All＝世界樹開放的 26 職業，性別 Both＝男女。
  *  頭飾與職業無關（getHatPath(view, sex)，DBManager.js），整列算 weight＝該性別的職業數；披風逐職業算。 */
 const GACHA_ROLE = { Costume_Head_Top: 'headTop', Costume_Head_Mid: 'headMid', Costume_Head_Low: 'headBottom', Costume_Garment: 'robe' };
@@ -306,7 +308,7 @@ const absentKey = (row) => `${row.value}|${row.detail}`;
 const SCREENS_OF = (row) => (row.role === 'monster' || row.role === 'map' ? ['odin_eye'] : row.category === 'gacha_pool' ? GACHA_SCREENS : SCREENS);
 
 /** 全部畫面×類別的有／缺統計。cell＝{total, have, fallback, missing, absent, byValue:{值:缺幾筆}}。 */
-export function computeCoverage(ctx) {
+export function computeCoverage(ctx, itemIcon = resolveItemIcon) {
   const cells = {};
   const absentSet = Object.fromEntries(Object.entries(ctx.absent?.absent ?? {}).map(([c, list]) => [c, new Set(list)]));
   for (const row of enumerateRows(ctx)) {
@@ -322,6 +324,17 @@ export function computeCoverage(ctx) {
       else if (isAbsent) cell.absent += w;
       else { cell.missing += w; cell.byValue[row.value] = (cell.byValue[row.value] ?? 0) + w; }
     }
+  }
+  // An icon is keyed once per item ID (Legacy DBManager.js:2895-2900).
+  const ids = new Set(gachaPool().ids);
+  const icons = cells['gacha/gacha_item_icon'] = { total: ids.size, have: 0, fallback: 0, missing: 0, absent: 0, byValue: {} };
+  const admitted = new Set(readJson(join(repo, 'docs/project-control/world-tree-gacha-v1-private-assets.json')).files.map(f => `/api/gacha/assets/${f.path}`));
+  const shared = new Set([...loadOwners(repo).values()].map(ownerUrl).filter(url => url.endsWith('.png')));
+  for (const id of ids) {
+    const url = itemIcon(id);
+    if (admitted.has(url)) icons.fallback++;
+    else if (shared.has(url) || /^\/ro\/client\/rbl\/item\/[0-9a-f]{64}\.png$/u.test(url)) icons.have++;
+    else { icons.missing++; icons.byValue[id] = 1; }
   }
   return Object.fromEntries(Object.keys(cells).sort().map((k) => [k, cells[k]]));
 }
