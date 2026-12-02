@@ -1,0 +1,12210 @@
+{
+ "schema": 1,
+ "note": "韓→台對照。origin=official-pairs：由同時有韓版(itemInfo_true.lub)與台服(iteminfo_new.lub)名的 16,427 件對得出，ids 為出處道具；monster 另對 monsters.json（mobId）。self-translated：自譯補入，查到官方名後可改。alt=官方資料中同一詞的其他台服寫法（一致性檢查接受）。",
+ "seriesCheck": {
+  "note": "同字首（首個韓文詞）≥3 件的譯名，必須含該組最常見的前 2 字。下列首詞經人工逐組審視：是修飾詞／數字／多義詞，各件指的不是同一系列，不納入檢查。",
+  "exempt": [
+   "스태프",
+   "늘어진",
+   "새끼",
+   "강아지",
+   "골든",
+   "갓",
+   "큐펫",
+   "월",
+   "카프라",
+   "불사의",
+   "작은",
+   "소드",
+   "명사수의",
+   "네코미미",
+   "보라색",
+   "의상",
+   "노란",
+   "매지컬",
+   "년",
+   "뉴",
+   "월의",
+   "차"
+  ]
+ },
+ "entries": [
+  {
+   "kr": "카드",
+   "tw": "卡片",
+   "category": "term",
+   "ids": [
+    13562,
+    27124,
+    13563,
+    4031,
+    4063
+   ],
+   "count": 1302,
+   "origin": "official-pairs",
+   "alt": [
+    "會員卡",
+    "卡",
+    "名片"
+   ]
+  },
+  {
+   "kr": "상자",
+   "tw": "箱子",
+   "category": "term",
+   "ids": [
+    16627,
+    12922,
+    13690,
+    13818,
+    16628
+   ],
+   "count": 537,
+   "origin": "official-pairs",
+   "alt": [
+    "箱",
+    "寶盒",
+    "禮包",
+    "禮盒"
+   ]
+  },
+  {
+   "kr": "모자",
+   "tw": "帽子",
+   "category": "term",
+   "ids": [
+    20212,
+    5822,
+    14461,
+    19968,
+    20225
+   ],
+   "count": 116,
+   "origin": "official-pairs",
+   "alt": [
+    "帽",
+    "頭飾",
+    "頭盔"
+   ]
+  },
+  {
+   "kr": "열쇠",
+   "tw": "鑰匙",
+   "category": "term",
+   "ids": [
+    22515,
+    7422,
+    7423,
+    7424,
+    7425
+   ],
+   "count": 35,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "반지",
+   "tw": "戒指",
+   "category": "term",
+   "ids": [
+    23027,
+    7877,
+    28443,
+    28445,
+    28447
+   ],
+   "count": 89,
+   "origin": "official-pairs",
+   "alt": [
+    "之戒",
+    "戒"
+   ]
+  },
+  {
+   "kr": "목걸이",
+   "tw": "項鍊",
+   "category": "term",
+   "ids": [
+    2881,
+    28444,
+    28448,
+    28452,
+    28456
+   ],
+   "count": 40,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "망토",
+   "tw": "斗篷",
+   "category": "term",
+   "ids": [
+    2559,
+    2560,
+    2593,
+    20743,
+    20744
+   ],
+   "count": 115,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "펜던트",
+   "tw": "墜子",
+   "category": "term",
+   "ids": [
+    24564,
+    24570,
+    24576,
+    24588,
+    24080
+   ],
+   "count": 137,
+   "origin": "official-pairs",
+   "alt": [
+    "吊墜"
+   ]
+  },
+  {
+   "kr": "이어링",
+   "tw": "耳環",
+   "category": "term",
+   "ids": [
+    24565,
+    24571,
+    24577,
+    2689,
+    24587
+   ],
+   "count": 143,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "보석",
+   "tw": "寶石",
+   "category": "term",
+   "ids": [
+    29684,
+    29688,
+    7300,
+    1001012,
+    7575
+   ],
+   "count": 165,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "원석",
+   "tw": "原石",
+   "category": "term",
+   "ids": [
+    7300,
+    25235,
+    100579,
+    12734,
+    12735
+   ],
+   "count": 35,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "열매",
+   "tw": "果實",
+   "category": "term",
+   "ids": [
+    5056,
+    6402,
+    12292,
+    12293,
+    14232
+   ],
+   "count": 62,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "씨앗",
+   "tw": "種子",
+   "category": "term",
+   "ids": [
+    6272,
+    6273,
+    6210,
+    6211,
+    12561
+   ],
+   "count": 27,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "깃털",
+   "tw": "羽毛",
+   "category": "term",
+   "ids": [
+    6405,
+    6406,
+    5256,
+    7115,
+    6733
+   ],
+   "count": 34,
+   "origin": "official-pairs",
+   "alt": [
+    "孔雀"
+   ]
+  },
+  {
+   "kr": "날개",
+   "tw": "翅膀",
+   "category": "term",
+   "ids": [
+    20727,
+    23288,
+    31737,
+    7104,
+    7168
+   ],
+   "count": 91,
+   "origin": "official-pairs",
+   "alt": [
+    "翼"
+   ]
+  },
+  {
+   "kr": "룬",
+   "tw": "符文",
+   "category": "term",
+   "ids": [
+    19961,
+    6920,
+    18971,
+    450199,
+    450200
+   ],
+   "count": 189,
+   "origin": "official-pairs",
+   "alt": [
+    "盧恩"
+   ]
+  },
+  {
+   "kr": "스크롤",
+   "tw": "卷軸",
+   "category": "term",
+   "ids": [
+    12927,
+    12928,
+    14593,
+    14597,
+    14598
+   ],
+   "count": 130,
+   "origin": "official-pairs",
+   "alt": [
+    "轉蛋",
+    "捲軸"
+   ]
+  },
+  {
+   "kr": "포션",
+   "tw": "藥水",
+   "category": "term",
+   "ids": [
+    100317,
+    504,
+    656,
+    23040,
+    12676
+   ],
+   "count": 137,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "소환서",
+   "tw": "召喚書",
+   "category": "term",
+   "ids": [
+    12154,
+    12155,
+    12156,
+    12157,
+    12158
+   ],
+   "count": 54,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "마법서",
+   "tw": "魔法書",
+   "category": "term",
+   "ids": [
+    1584,
+    7117,
+    7760,
+    300105,
+    100068
+   ],
+   "count": 32,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "파편",
+   "tw": "碎片",
+   "category": "term",
+   "ids": [
+    25088,
+    6084,
+    1000442,
+    1000446,
+    25127
+   ],
+   "count": 96,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "제련",
+   "tw": "精煉",
+   "category": "term",
+   "ids": [
+    100354,
+    100355,
+    100386,
+    100436,
+    6864
+   ],
+   "count": 128,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "강화",
+   "tw": "強化",
+   "category": "term",
+   "ids": [
+    20733,
+    2561,
+    21000,
+    1585,
+    2562
+   ],
+   "count": 121,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "축복",
+   "tw": "祝福",
+   "category": "term",
+   "ids": [
+    100316,
+    19031,
+    5207,
+    25179,
+    20522
+   ],
+   "count": 27,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "봉인된",
+   "tw": "封印",
+   "category": "term",
+   "ids": [
+    4480,
+    4481,
+    4482,
+    18182,
+    25864
+   ],
+   "count": 68,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "고농축",
+   "tw": "高濃縮",
+   "category": "term",
+   "ids": [
+    6910,
+    6911,
+    16393,
+    16395,
+    1000335
+   ],
+   "count": 12,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "고밀도",
+   "tw": "高密度",
+   "category": "term",
+   "ids": [
+    16258,
+    16260,
+    16261,
+    16262,
+    16264
+   ],
+   "count": 14,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "소형",
+   "tw": "小型",
+   "category": "term",
+   "ids": [
+    13711,
+    6792,
+    13712,
+    13713,
+    4938
+   ],
+   "count": 20,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "대형",
+   "tw": "大型",
+   "category": "term",
+   "ids": [
+    5374,
+    5375,
+    23818,
+    6790,
+    4936
+   ],
+   "count": 20,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "중급",
+   "tw": "中級",
+   "category": "term",
+   "ids": [
+    28417,
+    28420,
+    100747,
+    100695,
+    100592
+   ],
+   "count": 18,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "하급",
+   "tw": "下級",
+   "category": "term",
+   "ids": [
+    28413,
+    28416,
+    28419,
+    100746,
+    100694
+   ],
+   "count": 21,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "최상급",
+   "tw": "頂級",
+   "category": "term",
+   "ids": [
+    23781,
+    100166,
+    100169,
+    23778,
+    1000429
+   ],
+   "count": 10,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "한정",
+   "tw": "限定",
+   "category": "term",
+   "ids": [
+    25792,
+    14307
+   ],
+   "count": 2,
+   "origin": "official-pairs",
+   "alt": [
+    "限量"
+   ]
+  },
+  {
+   "kr": "무기",
+   "tw": "武器",
+   "category": "term",
+   "ids": [
+    13565,
+    13566,
+    23806,
+    100355,
+    12675
+   ],
+   "count": 105,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "방어구",
+   "tw": "防具",
+   "category": "term",
+   "ids": [
+    100354,
+    6865,
+    6994,
+    100694,
+    100695
+   ],
+   "count": 63,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "모듈",
+   "tw": "模組",
+   "category": "term",
+   "ids": [
+    1000116,
+    1000119,
+    1000121,
+    1000122,
+    1000140
+   ],
+   "count": 139,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "인장",
+   "tw": "徽章",
+   "category": "term",
+   "ids": [
+    490135,
+    490134,
+    490133,
+    490132,
+    490131
+   ],
+   "count": 41,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "가면",
+   "tw": "面具",
+   "category": "term",
+   "ids": [
+    23850,
+    5069,
+    2281,
+    7187,
+    31819
+   ],
+   "count": 28,
+   "origin": "official-pairs",
+   "alt": [
+    "假面",
+    "面"
+   ]
+  },
+  {
+   "kr": "머플러",
+   "tw": "圍巾",
+   "category": "term",
+   "ids": [
+    31490,
+    20239,
+    6085,
+    31533,
+    2568
+   ],
+   "count": 21,
+   "origin": "official-pairs",
+   "alt": [
+    "披肩",
+    "圍脖"
+   ]
+  },
+  {
+   "kr": "리본",
+   "tw": "蝴蝶結",
+   "category": "term",
+   "ids": [
+    20232,
+    20239,
+    23839,
+    410054,
+    19243
+   ],
+   "count": 36,
+   "origin": "official-pairs",
+   "alt": [
+    "髮帶",
+    "髮飾"
+   ]
+  },
+  {
+   "kr": "두건",
+   "tw": "頭巾",
+   "category": "term",
+   "ids": [
+    5502,
+    2211,
+    5126,
+    23844,
+    5277
+   ],
+   "count": 15,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "벨트",
+   "tw": "皮帶",
+   "category": "term",
+   "ids": [
+    2627,
+    12699,
+    6939,
+    2779
+   ],
+   "count": 4,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "브로치",
+   "tw": "別針",
+   "category": "term",
+   "ids": [
+    2625,
+    2787,
+    2693,
+    2790,
+    12958
+   ],
+   "count": 11,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "상품권",
+   "tw": "禮券",
+   "category": "term",
+   "ids": [
+    7622,
+    13870,
+    22910,
+    22911,
+    22912
+   ],
+   "count": 32,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "도면",
+   "tw": "藍圖",
+   "category": "term",
+   "ids": [
+    1000485,
+    1000486,
+    1000487,
+    1000488,
+    1000489
+   ],
+   "count": 40,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "조합서",
+   "tw": "秘笈",
+   "category": "term",
+   "ids": [
+    23818,
+    23819,
+    23822,
+    23823,
+    23824
+   ],
+   "count": 83,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "석판",
+   "tw": "石板",
+   "category": "term",
+   "ids": [
+    7332,
+    7333,
+    7334,
+    7335,
+    7336
+   ],
+   "count": 29,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "성단",
+   "tw": "星團",
+   "category": "term",
+   "ids": [
+    310689,
+    310688,
+    310687,
+    310686,
+    310685
+   ],
+   "count": 38,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "성운",
+   "tw": "星雲",
+   "category": "term",
+   "ids": [
+    450174,
+    450173,
+    450172,
+    450171,
+    450170
+   ],
+   "count": 24,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "선글래스",
+   "tw": "太陽眼鏡",
+   "category": "term",
+   "ids": [
+    2242,
+    19830,
+    5154,
+    2201,
+    2202
+   ],
+   "count": 10,
+   "origin": "official-pairs",
+   "alt": [
+    "墨鏡"
+   ]
+  },
+  {
+   "kr": "헤드폰",
+   "tw": "耳機",
+   "category": "term",
+   "ids": [
+    5001,
+    31569,
+    5151,
+    15882,
+    31974
+   ],
+   "count": 9,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "베레모",
+   "tw": "貝雷帽",
+   "category": "term",
+   "ids": [
+    5773,
+    18755,
+    19308,
+    19585,
+    23885
+   ],
+   "count": 15,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "쉐도우",
+   "tw": "影子",
+   "category": "term",
+   "ids": [
+    24563,
+    24052,
+    24308,
+    24564,
+    24565
+   ],
+   "count": 1043,
+   "origin": "official-pairs",
+   "alt": [
+    "魅影",
+    "影武"
+   ]
+  },
+  {
+   "kr": "의상",
+   "tw": "服飾",
+   "category": "term",
+   "ids": [
+    19955,
+    31731,
+    20212,
+    20468,
+    31476
+   ],
+   "count": 1372,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "오토매틱",
+   "tw": "全自動",
+   "category": "term",
+   "ids": [
+    100354,
+    1000116,
+    1000119,
+    1000121,
+    1000122
+   ],
+   "count": 240,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "일루전",
+   "tw": "幻影",
+   "category": "term",
+   "ids": [
+    26109,
+    2051,
+    19223,
+    19247,
+    13337
+   ],
+   "count": 73,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "임페리얼",
+   "tw": "帝國",
+   "category": "term",
+   "ids": [
+    480016,
+    2153,
+    450070,
+    100135,
+    100136
+   ],
+   "count": 72,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "노블레스",
+   "tw": "貴族",
+   "category": "term",
+   "ids": [
+    480014,
+    100128,
+    490015,
+    490014,
+    480012
+   ],
+   "count": 43,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "페니텐티아",
+   "tw": "懺悔覺醒",
+   "category": "term",
+   "ids": [
+    590016,
+    590017,
+    500019,
+    580013,
+    570013
+   ],
+   "count": 41,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "헤로스리아",
+   "tw": "希羅斯里亞",
+   "category": "term",
+   "ids": [
+    1001092,
+    1001095,
+    1001096,
+    1001097,
+    1001098
+   ],
+   "count": 139,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "글레이시아",
+   "tw": "冰晶",
+   "category": "term",
+   "ids": [
+    600027,
+    610037,
+    620017,
+    630018,
+    640033
+   ],
+   "count": 102,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "설화",
+   "tw": "雪花",
+   "category": "term",
+   "ids": [
+    311192,
+    311193,
+    311194,
+    311195,
+    311196
+   ],
+   "count": 283,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "빙화",
+   "tw": "冰花",
+   "category": "term",
+   "ids": [
+    311092,
+    311093,
+    311094,
+    311095,
+    311096
+   ],
+   "count": 202,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "낙원단",
+   "tw": "伊甸園",
+   "category": "term",
+   "ids": [
+    2560,
+    28443,
+    28444,
+    28445,
+    28447
+   ],
+   "count": 206,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "아크비숍",
+   "tw": "大主教",
+   "category": "job",
+   "ids": [
+    4675,
+    24597,
+    19480,
+    1000019,
+    25709
+   ],
+   "count": 22,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "워록",
+   "tw": "咒術士",
+   "category": "job",
+   "ids": [
+    100357,
+    24595,
+    4678,
+    1000213,
+    25456
+   ],
+   "count": 22,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "룬나이트",
+   "tw": "盧恩騎士",
+   "category": "job",
+   "ids": [
+    24589,
+    29463,
+    4679,
+    25448,
+    21030
+   ],
+   "count": 22,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "제네릭",
+   "tw": "基因學者",
+   "category": "job",
+   "ids": [
+    24592,
+    1000300,
+    4681,
+    16064,
+    310261
+   ],
+   "count": 22,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "소서러",
+   "tw": "妖術師",
+   "category": "job",
+   "ids": [
+    4671,
+    100358,
+    24596,
+    25420,
+    19483
+   ],
+   "count": 22,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "미케닉",
+   "tw": "機械工匠",
+   "category": "job",
+   "ids": [
+    100374,
+    24591,
+    4677,
+    19476,
+    1000015
+   ],
+   "count": 22,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "레인저",
+   "tw": "遊俠",
+   "category": "job",
+   "ids": [
+    4676,
+    25416,
+    24599,
+    100356,
+    1000011
+   ],
+   "count": 22,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "소울리퍼",
+   "tw": "獵靈士",
+   "category": "job",
+   "ids": [
+    19487,
+    24414,
+    25842,
+    29654,
+    24415
+   ],
+   "count": 17,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "소환사",
+   "tw": "召喚師",
+   "category": "job",
+   "ids": [
+    26112,
+    19492,
+    400243,
+    400244,
+    311918
+   ],
+   "count": 11,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "슈퍼노비스",
+   "tw": "超級初學者",
+   "category": "job",
+   "ids": [
+    450125,
+    450124,
+    450123,
+    450121,
+    19491
+   ],
+   "count": 23,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "건슬링거",
+   "tw": "神槍手",
+   "category": "job",
+   "ids": [
+    25856,
+    24319,
+    25857,
+    25855,
+    29666
+   ],
+   "count": 12,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "혼령사",
+   "tw": "魂靈師",
+   "category": "job",
+   "ids": [
+    490188,
+    312262,
+    312263,
+    312264,
+    312265
+   ],
+   "count": 19,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "인퀴지터",
+   "tw": "聖裁者",
+   "category": "job",
+   "ids": [
+    490181,
+    400379,
+    312220,
+    312221,
+    312222
+   ],
+   "count": 18,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "카디날",
+   "tw": "樞機主教",
+   "category": "job",
+   "ids": [
+    490156,
+    312217,
+    312218,
+    312219,
+    312401
+   ],
+   "count": 17,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "크루세이더",
+   "tw": "十字軍",
+   "category": "job",
+   "ids": [
+    24270,
+    24257,
+    500033,
+    530017,
+    500057
+   ],
+   "count": 5,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "팔라딘",
+   "tw": "聖殿十字軍",
+   "category": "job",
+   "ids": [
+    29517,
+    29518,
+    4565,
+    25711,
+    25712
+   ],
+   "count": 14,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "엑소시스트",
+   "tw": "驅魔師",
+   "category": "job",
+   "ids": [
+    24376,
+    24157,
+    24171,
+    24438,
+    24427
+   ],
+   "count": 6,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "알케미스트",
+   "tw": "金術師",
+   "category": "job",
+   "ids": [
+    24259,
+    24272,
+    500034,
+    590026,
+    23169
+   ],
+   "count": 6,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "프리스트",
+   "tw": "祭司",
+   "category": "job",
+   "ids": [
+    4171,
+    9128,
+    24260,
+    24273,
+    550036
+   ],
+   "count": 6,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "몽크",
+   "tw": "武道家",
+   "category": "job",
+   "ids": [
+    24261,
+    24274,
+    560022,
+    560023,
+    590052
+   ],
+   "count": 5,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "로드나이트",
+   "tw": "騎士領主",
+   "category": "job",
+   "ids": [
+    4357,
+    29460,
+    29461,
+    29462,
+    1000299
+   ],
+   "count": 13,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "하이위자드",
+   "tw": "超魔導師",
+   "category": "job",
+   "ids": [
+    29468,
+    29469,
+    4365,
+    25454,
+    1000216
+   ],
+   "count": 13,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "스나이퍼",
+   "tw": "神射手",
+   "category": "job",
+   "ids": [
+    29428,
+    4491,
+    4367,
+    25414,
+    29429
+   ],
+   "count": 16,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "크리에이터",
+   "tw": "創造者",
+   "category": "job",
+   "ids": [
+    29464,
+    29465,
+    1000303,
+    4563,
+    27216
+   ],
+   "count": 14,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "화이트스미스",
+   "tw": "神工匠",
+   "category": "job",
+   "ids": [
+    1000013,
+    4361,
+    29481,
+    4502,
+    29482
+   ],
+   "count": 14,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "하이프리스트",
+   "tw": "神官",
+   "category": "job",
+   "ids": [
+    1000017,
+    4363,
+    29515,
+    4501,
+    25708
+   ],
+   "count": 14,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "챔피언",
+   "tw": "武術宗師",
+   "category": "job",
+   "ids": [
+    25410,
+    4562,
+    27215,
+    25799,
+    25798
+   ],
+   "count": 14,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "프로페서",
+   "tw": "智者",
+   "category": "job",
+   "ids": [
+    29432,
+    29433,
+    4561,
+    25418,
+    29434
+   ],
+   "count": 14,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "스토커",
+   "tw": "神行太保",
+   "category": "job",
+   "ids": [
+    29477,
+    29479,
+    4564,
+    27217,
+    29619
+   ],
+   "count": 14,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "어쌔신크로스",
+   "tw": "十字刺客",
+   "category": "job",
+   "ids": [
+    4359,
+    1000223,
+    29521,
+    25714,
+    25716
+   ],
+   "count": 13,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "길로틴크로스",
+   "tw": "十字斬首者",
+   "category": "job",
+   "ids": [
+    4674,
+    24593,
+    29524,
+    25717,
+    28024
+   ],
+   "count": 17,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "쉐도우체이서",
+   "tw": "魅影追蹤者",
+   "category": "job",
+   "ids": [
+    24308,
+    24594,
+    19479,
+    4682,
+    29480
+   ],
+   "count": 17,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "소울링커",
+   "tw": "悟靈士",
+   "category": "job",
+   "ids": [
+    25844,
+    25845,
+    25843,
+    29653,
+    29651
+   ],
+   "count": 9,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "트루바두르",
+   "tw": "天籟頌者",
+   "category": "job",
+   "ids": [
+    490172,
+    400385,
+    312238,
+    312239,
+    312240
+   ],
+   "count": 17,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "트루베르",
+   "tw": "樂之舞",
+   "category": "job",
+   "ids": [
+    490172,
+    400385,
+    24836,
+    24837,
+    24838
+   ],
+   "count": 14,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "노비스",
+   "tw": "初學者",
+   "category": "job",
+   "ids": [
+    5119,
+    2628,
+    550079,
+    510069,
+    2765
+   ],
+   "count": 54,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "이터널",
+   "tw": "永恆",
+   "category": "job",
+   "ids": [
+    311282,
+    24906,
+    24907
+   ],
+   "count": 3,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "재규어",
+   "tw": "美洲虎",
+   "category": "monster",
+   "ids": [
+    27124
+   ],
+   "mobId": 2072,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "페코페코",
+   "tw": "大嘴鳥",
+   "category": "monster",
+   "ids": [
+    4031
+   ],
+   "mobId": 1019,
+   "count": 8,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "카라멜",
+   "tw": "刺蝟蟲",
+   "category": "monster",
+   "ids": [
+    4063
+   ],
+   "mobId": 1103,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "마르스",
+   "tw": "烏賊",
+   "category": "monster",
+   "ids": [
+    4095
+   ],
+   "mobId": 1144,
+   "count": 2,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "공중딜리터",
+   "tw": "七彩飛龍",
+   "category": "monster",
+   "ids": [
+    4158
+   ],
+   "mobId": 1384,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "스켈프리즈너",
+   "tw": "邪骸戰俘",
+   "category": "monster",
+   "ids": [
+    4222
+   ],
+   "mobId": 1196,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "카라카사",
+   "tw": "傘妖",
+   "category": "monster",
+   "ids": [
+    4286
+   ],
+   "mobId": 1400,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "프루츠 폼 스파이더",
+   "tw": "果實食人蜘蛛",
+   "category": "monster",
+   "ids": [
+    4670
+   ],
+   "mobId": 3507,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "보이타타",
+   "tw": "波伊塔塔",
+   "category": "monster",
+   "ids": [
+    27126
+   ],
+   "mobId": 2068,
+   "count": 5,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "구미호",
+   "tw": "九尾狐",
+   "category": "monster",
+   "ids": [
+    4159
+   ],
+   "mobId": 1180,
+   "count": 10,
+   "origin": "official-pairs",
+   "alt": [
+    "幸運料理",
+    "九尾"
+   ]
+  },
+  {
+   "kr": "스터랙틱고렘",
+   "tw": "鐘乳巨石怪",
+   "category": "monster",
+   "ids": [
+    4223
+   ],
+   "mobId": 1278,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "캇파",
+   "tw": "釣魚河童",
+   "category": "monster",
+   "ids": [
+    4287
+   ],
+   "mobId": 1406,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "성실한눈동자",
+   "tw": "頑靈惡童",
+   "category": "monster",
+   "ids": [
+    4607
+   ],
+   "mobId": 2371,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "앰버나이트",
+   "tw": "蝸牛",
+   "category": "monster",
+   "ids": [
+    4032
+   ],
+   "mobId": 1094,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "제롬",
+   "tw": "傑洛米",
+   "category": "monster",
+   "ids": [
+    4064
+   ],
+   "mobId": 1178,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "제노크",
+   "tw": "茲諾克",
+   "category": "monster",
+   "ids": [
+    4096
+   ],
+   "mobId": 1177,
+   "count": 2,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "구식조총병",
+   "tw": "武士火槍兵",
+   "category": "monster",
+   "ids": [
+    4160
+   ],
+   "mobId": 1403,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "스템웜",
+   "tw": "灰森靈",
+   "category": "monster",
+   "ids": [
+    4224
+   ],
+   "mobId": 1215,
+   "count": 2,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "캐럿",
+   "tw": "卡拉特小丑",
+   "category": "monster",
+   "ids": [
+    4288
+   ],
+   "mobId": 1267,
+   "count": 5,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "마타",
+   "tw": "黑狐",
+   "category": "monster",
+   "ids": [
+    4097
+   ],
+   "mobId": 1146,
+   "count": 2,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "그랜드페코",
+   "tw": "七彩大嘴鳥",
+   "category": "monster",
+   "ids": [
+    4161
+   ],
+   "mobId": 1369,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "스톤슈터",
+   "tw": "石砲火樹",
+   "category": "monster",
+   "ids": [
+    4225
+   ],
+   "mobId": 1495,
+   "count": 3,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "포링",
+   "tw": "波利",
+   "category": "monster",
+   "ids": [
+    4001
+   ],
+   "mobId": 1002,
+   "count": 73,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "포포링",
+   "tw": "波波利",
+   "category": "monster",
+   "ids": [
+    4033
+   ],
+   "mobId": 1031,
+   "count": 8,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "카호",
+   "tw": "卡浩",
+   "category": "monster",
+   "ids": [
+    4065
+   ],
+   "mobId": 1072,
+   "count": 3,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "도깨비",
+   "tw": "土人",
+   "category": "monster",
+   "ids": [
+    4098
+   ],
+   "mobId": 1110,
+   "count": 6,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "그리즐리",
+   "tw": "暴燄野熊",
+   "category": "monster",
+   "ids": [
+    4162
+   ],
+   "mobId": 1381,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "스팅",
+   "tw": "史汀",
+   "category": "monster",
+   "ids": [
+    4226
+   ],
+   "mobId": 1207,
+   "count": 49,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "캣오나인테일",
+   "tw": "狂暴月夜貓",
+   "category": "monster",
+   "ids": [
+    4290
+   ],
+   "mobId": 1307,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "파사나",
+   "tw": "帕莎納",
+   "category": "monster",
+   "ids": [
+    4099
+   ],
+   "mobId": 1154,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "그리폰",
+   "tw": "獅鷲獸",
+   "category": "monster",
+   "ids": [
+    4163
+   ],
+   "mobId": 1259,
+   "count": 4,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "스프링래빗",
+   "tw": "彈簧兔",
+   "category": "monster",
+   "ids": [
+    4227
+   ],
+   "mobId": 1322,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "코볼트리더",
+   "tw": "犬妖首領",
+   "category": "monster",
+   "ids": [
+    4291
+   ],
+   "mobId": 1296,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "인간형 키메라",
+   "tw": "人類型凱美拉",
+   "category": "monster",
+   "ids": [
+    27147
+   ],
+   "mobId": 3631,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "파브르",
+   "tw": "綠棉蟲",
+   "category": "monster",
+   "ids": [
+    4002
+   ],
+   "mobId": 1007,
+   "count": 2,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "웜테일",
+   "tw": "森靈",
+   "category": "monster",
+   "ids": [
+    4034
+   ],
+   "mobId": 1024,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "오크워리어",
+   "tw": "獸人戰士",
+   "category": "monster",
+   "ids": [
+    4066
+   ],
+   "mobId": 1023,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "소희",
+   "tw": "鬼女",
+   "category": "monster",
+   "ids": [
+    4100
+   ],
+   "mobId": 1170,
+   "count": 3,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "글린부르스티",
+   "tw": "狂暴野豬",
+   "category": "monster",
+   "ids": [
+    4164
+   ],
+   "mobId": 1311,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "슬리퍼",
+   "tw": "沙妖",
+   "category": "monster",
+   "ids": [
+    4228
+   ],
+   "mobId": 1386,
+   "count": 3,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "코볼트아쳐",
+   "tw": "犬妖弓箭手",
+   "category": "monster",
+   "ids": [
+    4292
+   ],
+   "mobId": 1282,
+   "count": 2,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "독성 강화 키메라",
+   "tw": "劇毒凱美拉",
+   "category": "monster",
+   "ids": [
+    27150
+   ],
+   "mobId": 3633,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "샌드맨",
+   "tw": "泥人",
+   "category": "monster",
+   "ids": [
+    4101
+   ],
+   "mobId": 1165,
+   "count": 2,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "기그",
+   "tw": "沙漠毒蠍",
+   "category": "monster",
+   "ids": [
+    4165
+   ],
+   "mobId": 1387,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "시계탑관리자",
+   "tw": "鐘塔守護者",
+   "category": "monster",
+   "ids": [
+    4229
+   ],
+   "mobId": 1270,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "쿠키",
+   "tw": "甜餅人",
+   "category": "monster",
+   "ids": [
+    4293
+   ],
+   "mobId": 1246,
+   "count": 29,
+   "origin": "official-pairs",
+   "alt": [
+    "餅乾"
+   ]
+  },
+  {
+   "kr": "우드고블린",
+   "tw": "樹林哥布靈",
+   "category": "monster",
+   "ids": [
+    27157
+   ],
+   "mobId": 1880,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "히드라",
+   "tw": "海葵",
+   "category": "monster",
+   "ids": [
+    4035
+   ],
+   "mobId": 1068,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "메갈로돈",
+   "tw": "邪骸食人魚",
+   "category": "monster",
+   "ids": [
+    4067
+   ],
+   "mobId": 1064,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "위스퍼",
+   "tw": "白幽靈",
+   "category": "monster",
+   "ids": [
+    4102
+   ],
+   "mobId": 1179,
+   "count": 8,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "나이트메어테러",
+   "tw": "七彩夢魘",
+   "category": "monster",
+   "ids": [
+    4166
+   ],
+   "mobId": 1379,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "시노비",
+   "tw": "火忍西怒畢",
+   "category": "monster",
+   "ids": [
+    4230
+   ],
+   "mobId": 1401,
+   "count": 3,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "우자스",
+   "tw": "樹林女巫",
+   "category": "monster",
+   "ids": [
+    27159
+   ],
+   "mobId": 1883,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "바바야가",
+   "tw": "芭芭亞卡",
+   "category": "monster",
+   "ids": [
+    27160
+   ],
+   "mobId": 1882,
+   "count": 3,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "마브카",
+   "tw": "森林妖精",
+   "category": "monster",
+   "ids": [
+    27161
+   ],
+   "mobId": 1884,
+   "count": 3,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "호롱",
+   "tw": "鬼火",
+   "category": "monster",
+   "ids": [
+    4103
+   ],
+   "mobId": 1129,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "네레이드",
+   "tw": "奈利蟲",
+   "category": "monster",
+   "ids": [
+    4167
+   ],
+   "mobId": 1255,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "식양",
+   "tw": "米糕",
+   "category": "monster",
+   "ids": [
+    4231
+   ],
+   "mobId": 1516,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "크라벤",
+   "tw": "克萊本",
+   "category": "monster",
+   "ids": [
+    4295
+   ],
+   "mobId": 1587,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "드롭프스",
+   "tw": "土波利",
+   "category": "monster",
+   "ids": [
+    4004
+   ],
+   "mobId": 1113,
+   "count": 5,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "무카",
+   "tw": "摩卡",
+   "category": "monster",
+   "ids": [
+    4036
+   ],
+   "mobId": 1055,
+   "count": 2,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "스콜피온",
+   "tw": "蠍子",
+   "category": "monster",
+   "ids": [
+    4068
+   ],
+   "mobId": 1001,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "레퀴엠",
+   "tw": "諾可伊",
+   "category": "monster",
+   "ids": [
+    4104
+   ],
+   "mobId": 1164,
+   "count": 2,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "다크로드",
+   "tw": "黑暗之王",
+   "category": "monster",
+   "ids": [
+    4168
+   ],
+   "mobId": 1272,
+   "count": 3,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "신선초",
+   "tw": "人蔘精",
+   "category": "monster",
+   "ids": [
+    4232
+   ],
+   "mobId": 1413,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "크램프",
+   "tw": "藍鼠",
+   "category": "monster",
+   "ids": [
+    4296
+   ],
+   "mobId": 1209,
+   "count": 2,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "마르크",
+   "tw": "馬克",
+   "category": "monster",
+   "ids": [
+    4105
+   ],
+   "mobId": 1045,
+   "count": 2,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "다크일루젼",
+   "tw": "迷幻之王",
+   "category": "monster",
+   "ids": [
+    4169
+   ],
+   "mobId": 1302,
+   "count": 2,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "아기표범",
+   "tw": "小花豹",
+   "category": "monster",
+   "ids": [
+    4233
+   ],
+   "mobId": 1415,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "크루이저",
+   "tw": "玩具士兵",
+   "category": "monster",
+   "ids": [
+    4297
+   ],
+   "mobId": 1248,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "스네이크",
+   "tw": "青蛇",
+   "category": "monster",
+   "ids": [
+    4037
+   ],
+   "mobId": 1025,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "드레인리어",
+   "tw": "紅蝙蝠",
+   "category": "monster",
+   "ids": [
+    4069
+   ],
+   "mobId": 1111,
+   "count": 2,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "미이라",
+   "tw": "木乃伊",
+   "category": "monster",
+   "ids": [
+    4106
+   ],
+   "mobId": 1041,
+   "count": 6,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "다크프레임",
+   "tw": "鏡妖",
+   "category": "monster",
+   "ids": [
+    4170
+   ],
+   "mobId": 1260,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "아놀리안",
+   "tw": "虎蜥人",
+   "category": "monster",
+   "ids": [
+    4234
+   ],
+   "mobId": 1206,
+   "count": 2,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "시궁쥐",
+   "tw": "溝鼠",
+   "category": "monster",
+   "ids": [
+    27176
+   ],
+   "mobId": 3788,
+   "count": 2,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "습지 아크라우스",
+   "tw": "沼澤捲甲蟲",
+   "category": "monster",
+   "ids": [
+    27177
+   ],
+   "mobId": 3787,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "다크프리스트",
+   "tw": "暗黑祭司",
+   "category": "monster",
+   "ids": [
+    4171
+   ],
+   "mobId": 1198,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "클락",
+   "tw": "古鐘魔",
+   "category": "monster",
+   "ids": [
+    4299
+   ],
+   "mobId": 1269,
+   "count": 6,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "가스터",
+   "tw": "瓦斯特",
+   "category": "monster",
+   "ids": [
+    27178
+   ],
+   "mobId": 3740,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "코요테",
+   "tw": "郊狼",
+   "category": "monster",
+   "ids": [
+    27179
+   ],
+   "mobId": 3739,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "루나틱",
+   "tw": "瘋兔",
+   "category": "monster",
+   "ids": [
+    4006
+   ],
+   "mobId": 1063,
+   "count": 15,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "에기라",
+   "tw": "轉轉蛋",
+   "category": "monster",
+   "ids": [
+    4070
+   ],
+   "mobId": 1116,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "미스트",
+   "tw": "麥斯特",
+   "category": "monster",
+   "ids": [
+    4108
+   ],
+   "mobId": 1151,
+   "count": 27,
+   "origin": "official-pairs",
+   "alt": [
+    "薄霧"
+   ]
+  },
+  {
+   "kr": "더페이퍼",
+   "tw": "紙妖",
+   "category": "monster",
+   "ids": [
+    4172
+   ],
+   "mobId": 1375,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "아몬라",
+   "tw": "古埃及王",
+   "category": "monster",
+   "ids": [
+    4236
+   ],
+   "mobId": 1511,
+   "count": 3,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "키메라",
+   "tw": "凱美拉",
+   "category": "monster",
+   "ids": [
+    4300
+   ],
+   "mobId": 1283,
+   "count": 6,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "잭",
+   "tw": "南瓜先生",
+   "category": "monster",
+   "ids": [
+    4109
+   ],
+   "mobId": 1130,
+   "count": 20,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "데몬펑거스",
+   "tw": "天邪鬼",
+   "category": "monster",
+   "ids": [
+    4173
+   ],
+   "mobId": 1378,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "아울듀크",
+   "tw": "鴞裊首領",
+   "category": "monster",
+   "ids": [
+    4237
+   ],
+   "mobId": 1320,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "킬러맨티스",
+   "tw": "狂暴螳螂",
+   "category": "monster",
+   "ids": [
+    4301
+   ],
+   "mobId": 1294,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "페코페코 알",
+   "tw": "大嘴鳥蛋",
+   "category": "monster",
+   "ids": [
+    4007
+   ],
+   "mobId": 1047,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "스타이너",
+   "tw": "瓢蟲",
+   "category": "monster",
+   "ids": [
+    4039
+   ],
+   "mobId": 1174,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "오크좀비",
+   "tw": "獸人腐屍",
+   "category": "monster",
+   "ids": [
+    4071
+   ],
+   "mobId": 1153,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "구울",
+   "tw": "綠腐屍",
+   "category": "monster",
+   "ids": [
+    4110
+   ],
+   "mobId": 1036,
+   "count": 3,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "데빌링",
+   "tw": "惡魔波利",
+   "category": "monster",
+   "ids": [
+    4174
+   ],
+   "mobId": 1582,
+   "count": 4,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "아울바론",
+   "tw": "鴞裊男爵",
+   "category": "monster",
+   "ids": [
+    4238
+   ],
+   "mobId": 1295,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "타오군카",
+   "tw": "塔奧群卡",
+   "category": "monster",
+   "ids": [
+    4302
+   ],
+   "mobId": 1583,
+   "count": 3,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "스트라우프",
+   "tw": "海神",
+   "category": "monster",
+   "ids": [
+    4111
+   ],
+   "mobId": 1065,
+   "count": 2,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "독두꺼비",
+   "tw": "牛蛙",
+   "category": "monster",
+   "ids": [
+    4175
+   ],
+   "mobId": 1402,
+   "count": 2,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "거대위스퍼",
+   "tw": "巨大白幽靈",
+   "category": "monster",
+   "ids": [
+    4303
+   ],
+   "mobId": 1186,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "픽키",
+   "tw": "小雞",
+   "category": "monster",
+   "ids": [
+    4008
+   ],
+   "mobId": 1049,
+   "count": 12,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "크리미",
+   "tw": "克瑞米",
+   "category": "monster",
+   "ids": [
+    4040
+   ],
+   "mobId": 1018,
+   "count": 2,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "고렘",
+   "tw": "巨石怪",
+   "category": "monster",
+   "ids": [
+    4072
+   ],
+   "mobId": 1040,
+   "count": 9,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "마르두크",
+   "tw": "馬爾杜克",
+   "category": "monster",
+   "ids": [
+    4112
+   ],
+   "mobId": 1140,
+   "count": 3,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "듀라한",
+   "tw": "無顱武士",
+   "category": "monster",
+   "ids": [
+    4176
+   ],
+   "mobId": 1504,
+   "count": 6,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "아크라우스",
+   "tw": "捲甲蟲",
+   "category": "monster",
+   "ids": [
+    4240
+   ],
+   "mobId": 1194,
+   "count": 3,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "탐루안",
+   "tw": "塔嚕安",
+   "category": "monster",
+   "ids": [
+    4304
+   ],
+   "mobId": 1584,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "마리오네트",
+   "tw": "傀儡娃娃",
+   "category": "monster",
+   "ids": [
+    4113
+   ],
+   "mobId": 1143,
+   "count": 4,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "드라이어드",
+   "tw": "森林妖姬",
+   "category": "monster",
+   "ids": [
+    4177
+   ],
+   "mobId": 1493,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "아크엔젤링",
+   "tw": "聖天使波利",
+   "category": "monster",
+   "ids": [
+    4241
+   ],
+   "mobId": 1388,
+   "count": 4,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "터틀제네럴",
+   "tw": "烏龜將軍",
+   "category": "monster",
+   "ids": [
+    4305
+   ],
+   "mobId": 1312,
+   "count": 3,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "타임홀더",
+   "tw": "時間支配者",
+   "category": "monster",
+   "ids": [
+    4625
+   ],
+   "mobId": 3074,
+   "count": 2,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "쥬골리안트",
+   "tw": "珠寶溫古力安特",
+   "category": "monster",
+   "ids": [
+    300007
+   ],
+   "mobId": 20601,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "촌촌",
+   "tw": "蒼蠅",
+   "category": "monster",
+   "ids": [
+    4009
+   ],
+   "mobId": 1011,
+   "count": 6,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "코코",
+   "tw": "松鼠",
+   "category": "monster",
+   "ids": [
+    4041
+   ],
+   "mobId": 1104,
+   "count": 2,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "파이어럿 스켈",
+   "tw": "邪骸海盜",
+   "category": "monster",
+   "ids": [
+    4073
+   ],
+   "mobId": 1071,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "아르지오프",
+   "tw": "艾吉歐蜈蚣",
+   "category": "monster",
+   "ids": [
+    4114
+   ],
+   "mobId": 1099,
+   "count": 2,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "드래곤테일",
+   "tw": "刺尾蜻蜓",
+   "category": "monster",
+   "ids": [
+    4178
+   ],
+   "mobId": 1321,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "아포칼립스",
+   "tw": "阿修羅機械戰士",
+   "category": "monster",
+   "ids": [
+    4242
+   ],
+   "mobId": 1365,
+   "count": 3,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "토드",
+   "tw": "蛙王",
+   "category": "monster",
+   "ids": [
+    4306
+   ],
+   "mobId": 1089,
+   "count": 2,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "빅 벤",
+   "tw": "大笨鐘",
+   "category": "monster",
+   "ids": [
+    4626
+   ],
+   "mobId": 2916,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "고장난 청소 로봇Ω",
+   "tw": "故障的掃地機器人Ω",
+   "category": "monster",
+   "ids": [
+    300077
+   ],
+   "mobId": 20641,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "책벌레",
+   "tw": "書蟲",
+   "category": "monster",
+   "ids": [
+    300104
+   ],
+   "mobId": 20683,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "배회하는 마법서",
+   "tw": "流浪魔法書",
+   "category": "monster",
+   "ids": [
+    300105
+   ],
+   "mobId": 20684,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "야옹이",
+   "tw": "大王喵喵",
+   "category": "monster",
+   "ids": [
+    300107
+   ],
+   "mobId": 20648,
+   "count": 3,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "하수 크램프",
+   "tw": "下水道藍鼠",
+   "category": "monster",
+   "ids": [
+    300109
+   ],
+   "mobId": 20686,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "하수 워터폴",
+   "tw": "下水道瀑布",
+   "category": "monster",
+   "ids": [
+    300110
+   ],
+   "mobId": 20687,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "엘리트 벨라레",
+   "tw": "菁英貝拉雷",
+   "category": "monster",
+   "ids": [
+    300111
+   ],
+   "mobId": 20688,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "마력 중독 플라가",
+   "tw": "魔癮普拉加",
+   "category": "monster",
+   "ids": [
+    300114
+   ],
+   "mobId": 20691,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "마력 중독 사나레",
+   "tw": "魔癮薩納雷",
+   "category": "monster",
+   "ids": [
+    300115
+   ],
+   "mobId": 20692,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "강력한 마력",
+   "tw": "強大魔力",
+   "category": "monster",
+   "ids": [
+    300116
+   ],
+   "mobId": 20693,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "열탕 휀",
+   "tw": "熱池劍魚",
+   "category": "monster",
+   "ids": [
+    300118
+   ],
+   "mobId": 20643,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "열탕 피라니아",
+   "tw": "熱池食人魚",
+   "category": "monster",
+   "ids": [
+    300120
+   ],
+   "mobId": 20646,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "열탕 마르크",
+   "tw": "熱池馬克",
+   "category": "monster",
+   "ids": [
+    300121
+   ],
+   "mobId": 20644,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "블루 피타야",
+   "tw": "藍肉食人火龍果",
+   "category": "monster",
+   "ids": [
+    300124
+   ],
+   "mobId": 20651,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "그린 피타야",
+   "tw": "綠肉食人火龍果",
+   "category": "monster",
+   "ids": [
+    300125
+   ],
+   "mobId": 20653,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "헌터플라이",
+   "tw": "赤蒼蠅",
+   "category": "monster",
+   "ids": [
+    4115
+   ],
+   "mobId": 1035,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "드래곤플라이",
+   "tw": "龍蠅",
+   "category": "monster",
+   "ids": [
+    4179
+   ],
+   "mobId": 1091,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "투구벌레",
+   "tw": "巨象甲蟲",
+   "category": "monster",
+   "ids": [
+    4307
+   ],
+   "mobId": 1494,
+   "count": 2,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "좀비 슬러터",
+   "tw": "屠殺腐屍",
+   "category": "monster",
+   "ids": [
+    4435
+   ],
+   "mobId": 1864,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "빅 벨",
+   "tw": "大鐘怪",
+   "category": "monster",
+   "ids": [
+    4627
+   ],
+   "mobId": 2917,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "심해의 오본느",
+   "tw": "深海人魚",
+   "category": "monster",
+   "ids": [
+    300141
+   ],
+   "mobId": 20802,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "심해의 데비어스",
+   "tw": "深海狄奧斯",
+   "category": "monster",
+   "ids": [
+    300142
+   ],
+   "mobId": 20803,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "심해의 마르스",
+   "tw": "深海烏賊",
+   "category": "monster",
+   "ids": [
+    300143
+   ],
+   "mobId": 20804,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "심해의 세도라",
+   "tw": "深海賽杜拉",
+   "category": "monster",
+   "ids": [
+    300146
+   ],
+   "mobId": 20806,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "심해의 소드피쉬",
+   "tw": "深海異變魚",
+   "category": "monster",
+   "ids": [
+    300147
+   ],
+   "mobId": 20807,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "심해의 스트라우프",
+   "tw": "深海海神",
+   "category": "monster",
+   "ids": [
+    300148
+   ],
+   "mobId": 20808,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "심해의 킹 드라모",
+   "tw": "深海大腳龍蝦",
+   "category": "monster",
+   "ids": [
+    300150
+   ],
+   "mobId": 20810,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "윌로우",
+   "tw": "樹精",
+   "category": "monster",
+   "ids": [
+    4010
+   ],
+   "mobId": 1010,
+   "count": 3,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "스틸촌촌",
+   "tw": "綠蒼蠅",
+   "category": "monster",
+   "ids": [
+    4042
+   ],
+   "mobId": 1042,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "빅풋",
+   "tw": "大腳熊",
+   "category": "monster",
+   "ids": [
+    4074
+   ],
+   "mobId": 1060,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "이시스",
+   "tw": "蛇女伊絲",
+   "category": "monster",
+   "ids": [
+    4116
+   ],
+   "mobId": 1029,
+   "count": 5,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "드릴러",
+   "tw": "爆鑽傘蜥",
+   "category": "monster",
+   "ids": [
+    4180
+   ],
+   "mobId": 1380,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "알람",
+   "tw": "鐘怪",
+   "category": "monster",
+   "ids": [
+    4244
+   ],
+   "mobId": 1193,
+   "count": 3,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "트라이조인트",
+   "tw": "三葉蟲",
+   "category": "monster",
+   "ids": [
+    4308
+   ],
+   "mobId": 1279,
+   "count": 2,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "네오 펑크",
+   "tw": "惡靈朽魔",
+   "category": "monster",
+   "ids": [
+    4628
+   ],
+   "mobId": 2919,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "사이드 와인더",
+   "tw": "黑蛇",
+   "category": "monster",
+   "ids": [
+    4117
+   ],
+   "mobId": 1037,
+   "count": 2,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "디스가이즈",
+   "tw": "假面鬼",
+   "category": "monster",
+   "ids": [
+    4181
+   ],
+   "mobId": 1506,
+   "count": 5,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "암무트",
+   "tw": "狂暴小土人",
+   "category": "monster",
+   "ids": [
+    4245
+   ],
+   "mobId": 1301,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "패러사이트",
+   "tw": "苗娃佩瑞絲",
+   "category": "monster",
+   "ids": [
+    4309
+   ],
+   "mobId": 1500,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "아크 엘더",
+   "tw": "邪靈長老",
+   "category": "monster",
+   "ids": [
+    4629
+   ],
+   "mobId": 2920,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "심해의 머맨",
+   "tw": "深海人魚士兵",
+   "category": "monster",
+   "ids": [
+    300144
+   ],
+   "mobId": 20805,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "심해의 휀",
+   "tw": "深海劍魚",
+   "category": "monster",
+   "ids": [
+    300149
+   ],
+   "mobId": 20809,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "앙드레",
+   "tw": "白蟻",
+   "category": "monster",
+   "ids": [
+    4043
+   ],
+   "mobId": 1095,
+   "count": 7,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "아르고스",
+   "tw": "艾斯蜘蛛",
+   "category": "monster",
+   "ids": [
+    4075
+   ],
+   "mobId": 1100,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "쁘띠",
+   "tw": "畢帝特地龍",
+   "category": "monster",
+   "ids": [
+    4118
+   ],
+   "mobId": 1155,
+   "count": 7,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "디아볼릭",
+   "tw": "赤焰小惡魔",
+   "category": "monster",
+   "ids": [
+    4182
+   ],
+   "mobId": 1382,
+   "count": 8,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "어절터",
+   "tw": "風靈龜",
+   "category": "monster",
+   "ids": [
+    4246
+   ],
+   "mobId": 1315,
+   "count": 2,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "팬저고블린",
+   "tw": "狂暴哥布靈",
+   "category": "monster",
+   "ids": [
+    4310
+   ],
+   "mobId": 1308,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "타임 키퍼",
+   "tw": "時光守護者",
+   "category": "monster",
+   "ids": [
+    4630
+   ],
+   "mobId": 2918,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "바소리",
+   "tw": "巫婆",
+   "category": "monster",
+   "ids": [
+    4119
+   ],
+   "mobId": 1102,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "떠돌이늑대",
+   "tw": "流浪之狼",
+   "category": "monster",
+   "ids": [
+    4183
+   ],
+   "mobId": 1092,
+   "count": 2,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "에스터",
+   "tw": "海星",
+   "category": "monster",
+   "ids": [
+    4247
+   ],
+   "mobId": 1266,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "퍼머터",
+   "tw": "果樹龜",
+   "category": "monster",
+   "ids": [
+    4311
+   ],
+   "mobId": 1314,
+   "count": 2,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "아르보치오바실",
+   "tw": "闇●搞笑藝人",
+   "category": "monster",
+   "ids": [
+    4567
+   ],
+   "mobId": 2226,
+   "count": 2,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "아울바이카운트",
+   "tw": "鴞裊子爵",
+   "category": "monster",
+   "ids": [
+    4631
+   ],
+   "mobId": 2921,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "도둑벌레 알",
+   "tw": "盜蟲卵",
+   "category": "monster",
+   "ids": [
+    4012
+   ],
+   "mobId": 1048,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "스모키",
+   "tw": "狸貓",
+   "category": "monster",
+   "ids": [
+    4044
+   ],
+   "mobId": 1056,
+   "count": 6,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "백련옥",
+   "tw": "魔鍋蛋",
+   "category": "monster",
+   "ids": [
+    4076
+   ],
+   "mobId": 1138,
+   "count": 3,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "라바골렘",
+   "tw": "熔岩巨石",
+   "category": "monster",
+   "ids": [
+    4184
+   ],
+   "mobId": 1366,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "에인션트미이라",
+   "tw": "狂暴木乃伊",
+   "category": "monster",
+   "ids": [
+    4248
+   ],
+   "mobId": 1297,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "퍼씰",
+   "tw": "海豹寶寶",
+   "category": "monster",
+   "ids": [
+    4312
+   ],
+   "mobId": 1317,
+   "count": 5,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "실리아알데",
+   "tw": "闇●智者",
+   "category": "monster",
+   "ids": [
+    4568
+   ],
+   "mobId": 2223,
+   "count": 2,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "아울마퀴스",
+   "tw": "鴞裊侯爵",
+   "category": "monster",
+   "ids": [
+    4632
+   ],
+   "mobId": 2923,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "프리오니",
+   "tw": "皮里恩",
+   "category": "monster",
+   "ids": [
+    4121
+   ],
+   "mobId": 1159,
+   "count": 6,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "라이드워드",
+   "tw": "飛行魔書",
+   "category": "monster",
+   "ids": [
+    4185
+   ],
+   "mobId": 1195,
+   "count": 3,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "에인션트웜",
+   "tw": "狂暴蜈蚣",
+   "category": "monster",
+   "ids": [
+    4249
+   ],
+   "mobId": 1305,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "펑크",
+   "tw": "朽魔",
+   "category": "monster",
+   "ids": [
+    4313
+   ],
+   "mobId": 1199,
+   "count": 2,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "첸리우",
+   "tw": "闇●武術宗師",
+   "category": "monster",
+   "ids": [
+    4569
+   ],
+   "mobId": 2224,
+   "count": 2,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "고피니츠",
+   "tw": "青冠龍",
+   "category": "monster",
+   "ids": [
+    27162
+   ],
+   "mobId": 1885,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "호른",
+   "tw": "鍬形蟲",
+   "category": "monster",
+   "ids": [
+    4045
+   ],
+   "mobId": 1128,
+   "count": 2,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "휀",
+   "tw": "劍魚",
+   "category": "monster",
+   "ids": [
+    4077
+   ],
+   "mobId": 1158,
+   "count": 5,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "데비루치",
+   "tw": "小惡魔",
+   "category": "monster",
+   "ids": [
+    4122
+   ],
+   "mobId": 1109,
+   "count": 7,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "레글러",
+   "tw": "奈吉鳥",
+   "category": "monster",
+   "ids": [
+    4186
+   ],
+   "mobId": 1254,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "엑서큐서너",
+   "tw": "行刑者",
+   "category": "monster",
+   "ids": [
+    4250
+   ],
+   "mobId": 1205,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "페노메나",
+   "tw": "梅納海葵",
+   "category": "monster",
+   "ids": [
+    4314
+   ],
+   "mobId": 1216,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "따따초",
+   "tw": "塔塔丘",
+   "category": "monster",
+   "ids": [
+    4442
+   ],
+   "mobId": 1986,
+   "count": 3,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "돌로메데스",
+   "tw": "狡蛛",
+   "category": "monster",
+   "ids": [
+    4506
+   ],
+   "mobId": 2092,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "플라멜이뮬",
+   "tw": "闇●創造者",
+   "category": "monster",
+   "ids": [
+    4570
+   ],
+   "mobId": 2222,
+   "count": 2,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "에드가",
+   "tw": "虎王",
+   "category": "monster",
+   "ids": [
+    4123
+   ],
+   "mobId": 1115,
+   "count": 4,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "레이드릭아쳐",
+   "tw": "幽靈弓箭手",
+   "category": "monster",
+   "ids": [
+    4187
+   ],
+   "mobId": 1276,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "엘더",
+   "tw": "邪靈魔導士",
+   "category": "monster",
+   "ids": [
+    4251
+   ],
+   "mobId": 1377,
+   "count": 4,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "페스트",
+   "tw": "單眼蟲",
+   "category": "monster",
+   "ids": [
+    4315
+   ],
+   "mobId": 1256,
+   "count": 20,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "아쿠아 엘레멘탈",
+   "tw": "水精靈",
+   "category": "monster",
+   "ids": [
+    4443
+   ],
+   "mobId": 2016,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "여왕 스카라바",
+   "tw": "女王甲蟲",
+   "category": "monster",
+   "ids": [
+    4507
+   ],
+   "mobId": 2087,
+   "count": 3,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "거티위",
+   "tw": "闇●神行太保",
+   "category": "monster",
+   "ids": [
+    4571
+   ],
+   "mobId": 2225,
+   "count": 2,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "로다프로그",
+   "tw": "羅達蛙",
+   "category": "monster",
+   "ids": [
+    4014
+   ],
+   "mobId": 1012,
+   "count": 2,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "마르틴",
+   "tw": "土撥鼠",
+   "category": "monster",
+   "ids": [
+    4046
+   ],
+   "mobId": 1145,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "세비지",
+   "tw": "野豬",
+   "category": "monster",
+   "ids": [
+    4078
+   ],
+   "mobId": 1166,
+   "count": 22,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "메두사",
+   "tw": "米杜沙",
+   "category": "monster",
+   "ids": [
+    4124
+   ],
+   "mobId": 1148,
+   "count": 3,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "레이브올마이",
+   "tw": "狂暴大腳熊",
+   "category": "monster",
+   "ids": [
+    4188
+   ],
+   "mobId": 1306,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "엘리게이터",
+   "tw": "鱷魚人",
+   "category": "monster",
+   "ids": [
+    4252
+   ],
+   "mobId": 1271,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "페이크엔젤",
+   "tw": "偽天使",
+   "category": "monster",
+   "ids": [
+    4316
+   ],
+   "mobId": 1371,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "드라코",
+   "tw": "暴躁龍",
+   "category": "monster",
+   "ids": [
+    4444
+   ],
+   "mobId": 2013,
+   "count": 3,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "랜달로렌스",
+   "tw": "闇●聖殿十字軍",
+   "category": "monster",
+   "ids": [
+    4572
+   ],
+   "mobId": 2221,
+   "count": 2,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "데비어스",
+   "tw": "狄奧斯",
+   "category": "monster",
+   "ids": [
+    4125
+   ],
+   "mobId": 1108,
+   "count": 2,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "레이스데드",
+   "tw": "狂暴惡靈",
+   "category": "monster",
+   "ids": [
+    4189
+   ],
+   "mobId": 1291,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "엘리스",
+   "tw": "愛麗絲女僕",
+   "category": "monster",
+   "ids": [
+    4253
+   ],
+   "mobId": 1275,
+   "count": 10,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "폭력배",
+   "tw": "流氓",
+   "category": "monster",
+   "ids": [
+    4317
+   ],
+   "mobId": 1313,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "루시올라 베스파",
+   "tw": "魯修拉黃蜂",
+   "category": "monster",
+   "ids": [
+    4445
+   ],
+   "mobId": 1994,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "불사의군단",
+   "tw": "不死軍團",
+   "category": "monster",
+   "ids": [
+    4637
+   ],
+   "mobId": 3451,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "콘도르",
+   "tw": "禿鷹",
+   "category": "monster",
+   "ids": [
+    4015
+   ],
+   "mobId": 1009,
+   "count": 2,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "고스트링",
+   "tw": "幽靈波利",
+   "category": "monster",
+   "ids": [
+    4047
+   ],
+   "mobId": 1120,
+   "count": 6,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "맨티스",
+   "tw": "螳螂",
+   "category": "monster",
+   "ids": [
+    4079
+   ],
+   "mobId": 1139,
+   "count": 5,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "마이너우로스",
+   "tw": "米洛斯",
+   "category": "monster",
+   "ids": [
+    4126
+   ],
+   "mobId": 1149,
+   "count": 2,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "레이쓰",
+   "tw": "惡靈",
+   "category": "monster",
+   "ids": [
+    4190
+   ],
+   "mobId": 1192,
+   "count": 5,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "오우거투스",
+   "tw": "獸牙怪",
+   "category": "monster",
+   "ids": [
+    4254
+   ],
+   "mobId": 1204,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "폭풍의기사",
+   "tw": "冰暴騎士",
+   "category": "monster",
+   "ids": [
+    4318
+   ],
+   "mobId": 1251,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "미밍",
+   "tw": "異形毛毛怪",
+   "category": "monster",
+   "ids": [
+    4510
+   ],
+   "mobId": 2137,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "와쳐",
+   "tw": "觀察者",
+   "category": "monster",
+   "ids": [
+    4638
+   ],
+   "mobId": 3444,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "심해의 스로포",
+   "tw": "幻影深海電鰻",
+   "category": "monster",
+   "ids": [
+    300140
+   ],
+   "mobId": 20801,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "나이트메어",
+   "tw": "夢魘",
+   "category": "monster",
+   "ids": [
+    4127
+   ],
+   "mobId": 1061,
+   "count": 6,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "로리루리",
+   "tw": "銀月魔女",
+   "category": "monster",
+   "ids": [
+    4191
+   ],
+   "mobId": 1505,
+   "count": 7,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "오크레이디",
+   "tw": "獸人女戰士",
+   "category": "monster",
+   "ids": [
+    4255
+   ],
+   "mobId": 1273,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "프리저",
+   "tw": "水靈龜",
+   "category": "monster",
+   "ids": [
+    4319
+   ],
+   "mobId": 1319,
+   "count": 2,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "꼬마 파툼",
+   "tw": "玩偶魔妖",
+   "category": "monster",
+   "ids": [
+    4511
+   ],
+   "mobId": 2136,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "태피",
+   "tw": "塔皮",
+   "category": "monster",
+   "ids": [
+    4639
+   ],
+   "mobId": 3443,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "도둑벌레",
+   "tw": "盜蟲",
+   "category": "monster",
+   "ids": [
+    4016
+   ],
+   "mobId": 1051,
+   "count": 5,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "포이즌 스포아",
+   "tw": "毒魔菇",
+   "category": "monster",
+   "ids": [
+    4048
+   ],
+   "mobId": 1077,
+   "count": 2,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "플로라",
+   "tw": "噬人花",
+   "category": "monster",
+   "ids": [
+    4080
+   ],
+   "mobId": 1118,
+   "count": 2,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "황금 도둑벌레",
+   "tw": "黃金蟲",
+   "category": "monster",
+   "ids": [
+    4128
+   ],
+   "mobId": 1086,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "로터자이로",
+   "tw": "直升機哥布靈",
+   "category": "monster",
+   "ids": [
+    4192
+   ],
+   "mobId": 1392,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "오크아쳐",
+   "tw": "獸人弓箭手",
+   "category": "monster",
+   "ids": [
+    4256
+   ],
+   "mobId": 1189,
+   "count": 2,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "피빛의기사",
+   "tw": "血腥騎士",
+   "category": "monster",
+   "ids": [
+    4320
+   ],
+   "mobId": 1268,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "코르누스",
+   "tw": "獨角飛馬",
+   "category": "monster",
+   "ids": [
+    4448
+   ],
+   "mobId": 1992,
+   "count": 2,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "프로즌 울프",
+   "tw": "冰狼",
+   "category": "monster",
+   "ids": [
+    4640
+   ],
+   "mobId": 3442,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "바포메트 주니어",
+   "tw": "小巴風特",
+   "category": "monster",
+   "ids": [
+    4129
+   ],
+   "mobId": 1101,
+   "count": 4,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "루드",
+   "tw": "南瓜魂",
+   "category": "monster",
+   "ids": [
+    4193
+   ],
+   "mobId": 1509,
+   "count": 9,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "와일드로즈",
+   "tw": "狂暴野貓",
+   "category": "monster",
+   "ids": [
+    4257
+   ],
+   "mobId": 1261,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "하이로조이스트",
+   "tw": "兔斯拉",
+   "category": "monster",
+   "ids": [
+    4321
+   ],
+   "mobId": 1510,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "앙그라 맨티스",
+   "tw": "瘋狂螳螂",
+   "category": "monster",
+   "ids": [
+    4513
+   ],
+   "mobId": 2133,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "냉동 가고일",
+   "tw": "冰凍蝙蝠弓箭手",
+   "category": "monster",
+   "ids": [
+    27356
+   ],
+   "mobId": 20369,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "고대의 타오군 카",
+   "tw": "古代塔奧群卡",
+   "category": "monster",
+   "ids": [
+    27294
+   ],
+   "mobId": 20273,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "마력 중독 돌로르",
+   "tw": "魔癮朵洛爾",
+   "category": "monster",
+   "ids": [
+    300112
+   ],
+   "mobId": 20689,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "세비지 베베",
+   "tw": "小野豬",
+   "category": "monster",
+   "ids": [
+    4017
+   ],
+   "mobId": 1167,
+   "count": 4,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "바돈",
+   "tw": "螃蟹",
+   "category": "monster",
+   "ids": [
+    4049
+   ],
+   "mobId": 1066,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "호드",
+   "tw": "蚯蚓",
+   "category": "monster",
+   "ids": [
+    4081
+   ],
+   "mobId": 1127,
+   "count": 3,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "리비오",
+   "tw": "瑞比歐",
+   "category": "monster",
+   "ids": [
+    4194
+   ],
+   "mobId": 1201,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "요선녀",
+   "tw": "妖仙女",
+   "category": "monster",
+   "ids": [
+    4258
+   ],
+   "mobId": 1416,
+   "count": 2,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "하이오크",
+   "tw": "獸人戰士長",
+   "category": "monster",
+   "ids": [
+    4322
+   ],
+   "mobId": 1213,
+   "count": 2,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "폼 스파이더",
+   "tw": "食人蜘蛛",
+   "category": "monster",
+   "ids": [
+    4514
+   ],
+   "mobId": 2132,
+   "count": 2,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "퍼플 피타야",
+   "tw": "紫肉食人火龍果",
+   "category": "monster",
+   "ids": [
+    300123
+   ],
+   "mobId": 20652,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "수리로봇 터보",
+   "tw": "修復機器人",
+   "category": "monster",
+   "ids": [
+    27015
+   ],
+   "mobId": 3248,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "옐로우 피타야",
+   "tw": "黃肉食人火龍果",
+   "category": "monster",
+   "ids": [
+    300122
+   ],
+   "mobId": 20650,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "열탕 소드피쉬",
+   "tw": "熱池異變魚",
+   "category": "monster",
+   "ids": [
+    300119
+   ],
+   "mobId": 20645,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "날카로운 마력",
+   "tw": "尖銳魔力",
+   "category": "monster",
+   "ids": [
+    300117
+   ],
+   "mobId": 20694,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "풀려난 마력",
+   "tw": "釋放魔力",
+   "category": "monster",
+   "ids": [
+    300113
+   ],
+   "mobId": 20690,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "하수 베네눔",
+   "tw": "下水道貝納姆",
+   "category": "monster",
+   "ids": [
+    300108
+   ],
+   "mobId": 20685,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "레드 피타야",
+   "tw": "紅肉食人火龍果",
+   "category": "monster",
+   "ids": [
+    300106
+   ],
+   "mobId": 20649,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "고장난 세신사",
+   "tw": "故障的搓澡師",
+   "category": "monster",
+   "ids": [
+    300101
+   ],
+   "mobId": 20633,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "탐사로봇 터보",
+   "tw": "探索機器人",
+   "category": "monster",
+   "ids": [
+    27016
+   ],
+   "mobId": 3249,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "고철로봇",
+   "tw": "廢鐵機器人",
+   "category": "monster",
+   "ids": [
+    27017
+   ],
+   "mobId": 3250,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "월야화",
+   "tw": "月夜貓",
+   "category": "monster",
+   "ids": [
+    4131
+   ],
+   "mobId": 1150,
+   "count": 6,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "리프캣",
+   "tw": "群葉貓",
+   "category": "monster",
+   "ids": [
+    4195
+   ],
+   "mobId": 1586,
+   "count": 6,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "우든골렘",
+   "tw": "機木人",
+   "category": "monster",
+   "ids": [
+    4259
+   ],
+   "mobId": 1497,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "하티베베",
+   "tw": "卡崙寶寶",
+   "category": "monster",
+   "ids": [
+    4323
+   ],
+   "mobId": 1515,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "라플레시아 알놀디",
+   "tw": "泰坦魔芋花",
+   "category": "monster",
+   "ids": [
+    4515
+   ],
+   "mobId": 2151,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "앙드레 유충",
+   "tw": "白蟻幼蟲",
+   "category": "monster",
+   "ids": [
+    4018
+   ],
+   "mobId": 1097,
+   "count": 2,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "수컷 도둑벌레",
+   "tw": "瑪勒盜蟲",
+   "category": "monster",
+   "ids": [
+    4050
+   ],
+   "mobId": 1054,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "데저트울프",
+   "tw": "沙漠之狼",
+   "category": "monster",
+   "ids": [
+    4082
+   ],
+   "mobId": 1106,
+   "count": 2,
+   "origin": "official-pairs",
+   "alt": [
+    "沙漠"
+   ]
+  },
+  {
+   "kr": "미스트레스",
+   "tw": "蜂后",
+   "category": "monster",
+   "ids": [
+    4132
+   ],
+   "mobId": 1059,
+   "count": 7,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "마린",
+   "tw": "冰波利",
+   "category": "monster",
+   "ids": [
+    4196
+   ],
+   "mobId": 1242,
+   "count": 11,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "우탄슈터",
+   "tw": "伍坦彈弓手",
+   "category": "monster",
+   "ids": [
+    4260
+   ],
+   "mobId": 1498,
+   "count": 2,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "하티",
+   "tw": "卡崙",
+   "category": "monster",
+   "ids": [
+    4324
+   ],
+   "mobId": 1252,
+   "count": 3,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "코모도",
+   "tw": "科摩多龍",
+   "category": "monster",
+   "ids": [
+    4516
+   ],
+   "mobId": 2152,
+   "count": 3,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "안식을 빼앗긴 자",
+   "tw": "活死人",
+   "category": "monster",
+   "ids": [
+    27103
+   ],
+   "mobId": 3751,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "레이드릭",
+   "tw": "幽靈劍士",
+   "category": "monster",
+   "ids": [
+    4133
+   ],
+   "mobId": 1163,
+   "count": 7,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "마스터링",
+   "tw": "波利之王",
+   "category": "monster",
+   "ids": [
+    4197
+   ],
+   "mobId": 1090,
+   "count": 2,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "우탄파이터",
+   "tw": "伍坦戰士",
+   "category": "monster",
+   "ids": [
+    4261
+   ],
+   "mobId": 1499,
+   "count": 2,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "하피",
+   "tw": "鳥人哈比",
+   "category": "monster",
+   "ids": [
+    4325
+   ],
+   "mobId": 1376,
+   "count": 3,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "힐스리온",
+   "tw": "三角幼獅獸",
+   "category": "monster",
+   "ids": [
+    4453
+   ],
+   "mobId": 1989,
+   "count": 3,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "센드라와시",
+   "tw": "天堂鳥",
+   "category": "monster",
+   "ids": [
+    4517
+   ],
+   "mobId": 2153,
+   "count": 3,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "화염 샌드맨",
+   "tw": "火焰泥人",
+   "category": "monster",
+   "ids": [
+    27027
+   ],
+   "mobId": 3021,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "화염 프릴도라",
+   "tw": "火焰傘蜥",
+   "category": "monster",
+   "ids": [
+    27028
+   ],
+   "mobId": 3022,
+   "count": 2,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "쥬얼리안트",
+   "tw": "珠寶蜘蛛",
+   "category": "monster",
+   "ids": [
+    300006
+   ],
+   "mobId": 20598,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "어비스 맨",
+   "tw": "深淵礦工魔",
+   "category": "monster",
+   "ids": [
+    300005
+   ],
+   "mobId": 20603,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "화이트 폴셀리오",
+   "tw": "白色三葉鐵甲蟲",
+   "category": "monster",
+   "ids": [
+    300003
+   ],
+   "mobId": 20602,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "호넷",
+   "tw": "蜂兵",
+   "category": "monster",
+   "ids": [
+    4019
+   ],
+   "mobId": 1004,
+   "count": 5,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "요요",
+   "tw": "溜溜猴",
+   "category": "monster",
+   "ids": [
+    4051
+   ],
+   "mobId": 1057,
+   "count": 3,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "라플레시아",
+   "tw": "草精",
+   "category": "monster",
+   "ids": [
+    4083
+   ],
+   "mobId": 1162,
+   "count": 4,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "운악선",
+   "tw": "惡雲仙人",
+   "category": "monster",
+   "ids": [
+    4262
+   ],
+   "mobId": 1412,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "해달",
+   "tw": "海獺",
+   "category": "monster",
+   "ids": [
+    4326
+   ],
+   "mobId": 1323,
+   "count": 5,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "바나스파티",
+   "tw": "巴拿斯帕堤",
+   "category": "monster",
+   "ids": [
+    4518
+   ],
+   "mobId": 2154,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "붕이승이스",
+   "tw": "獨眼怪",
+   "category": "monster",
+   "ids": [
+    4582
+   ],
+   "mobId": 2309,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "톡시어스",
+   "tw": "絕命毒霧",
+   "category": "monster",
+   "ids": [
+    300002
+   ],
+   "mobId": 20593,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "포이즈너스",
+   "tw": "奪命毒霧",
+   "category": "monster",
+   "ids": [
+    300001
+   ],
+   "mobId": 20592,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "고대의 스터랙틱 고렘",
+   "tw": "古代鐘乳巨石怪",
+   "category": "monster",
+   "ids": [
+    27292
+   ],
+   "mobId": 20271,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "노동형 핏맨",
+   "tw": "勞碌礦工魔",
+   "category": "monster",
+   "ids": [
+    27288
+   ],
+   "mobId": 20261,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "오크로드",
+   "tw": "獸人酋長",
+   "category": "monster",
+   "ids": [
+    4135
+   ],
+   "mobId": 1190,
+   "count": 4,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "머맨",
+   "tw": "人魚士兵",
+   "category": "monster",
+   "ids": [
+    4199
+   ],
+   "mobId": 1264,
+   "count": 2,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "원령무사",
+   "tw": "元靈武士",
+   "category": "monster",
+   "ids": [
+    4263
+   ],
+   "mobId": 1492,
+   "count": 2,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "혈호접",
+   "tw": "血蝴蝶",
+   "category": "monster",
+   "ids": [
+    4327
+   ],
+   "mobId": 1408,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "부토 이조",
+   "tw": "布托異竺",
+   "category": "monster",
+   "ids": [
+    4519
+   ],
+   "mobId": 2155,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "엥컨토",
+   "tw": "昂坎圖",
+   "category": "monster",
+   "ids": [
+    4583
+   ],
+   "mobId": 2310,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "고대의 트라이조인트",
+   "tw": "古代三葉蟲",
+   "category": "monster",
+   "ids": [
+    27291
+   ],
+   "mobId": 20270,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "고대의 메갈리스",
+   "tw": "古代邪惡摩艾",
+   "category": "monster",
+   "ids": [
+    27293
+   ],
+   "mobId": 20272,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "퍼밀리어",
+   "tw": "吸血蝙蝠",
+   "category": "monster",
+   "ids": [
+    4020
+   ],
+   "mobId": 1005,
+   "count": 3,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "엘더윌로우",
+   "tw": "長老樹精",
+   "category": "monster",
+   "ids": [
+    4052
+   ],
+   "mobId": 1033,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "마린스피어",
+   "tw": "氣泡蟲",
+   "category": "monster",
+   "ids": [
+    4084
+   ],
+   "mobId": 1142,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "칼리츠버그",
+   "tw": "卡利斯格",
+   "category": "monster",
+   "ids": [
+    4136
+   ],
+   "mobId": 1132,
+   "count": 5,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "메갈리스",
+   "tw": "邪惡摩艾",
+   "category": "monster",
+   "ids": [
+    4200
+   ],
+   "mobId": 1274,
+   "count": 2,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "윈드고스트",
+   "tw": "風魔巫師",
+   "category": "monster",
+   "ids": [
+    4264
+   ],
+   "mobId": 1263,
+   "count": 2,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "혜군",
+   "tw": "妖君",
+   "category": "monster",
+   "ids": [
+    4328
+   ],
+   "mobId": 1512,
+   "count": 4,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "무시무시한 릭",
+   "tw": "讓特",
+   "category": "monster",
+   "ids": [
+    4520
+   ],
+   "mobId": 2156,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "머너넝걸",
+   "tw": "瑪那能革",
+   "category": "monster",
+   "ids": [
+    4584
+   ],
+   "mobId": 2311,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "고대의 스톤슈터",
+   "tw": "古代石砲火樹",
+   "category": "monster",
+   "ids": [
+    27295
+   ],
+   "mobId": 20274,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "고대의 우탄슈터",
+   "tw": "古代伍坦彈弓手",
+   "category": "monster",
+   "ids": [
+    27296
+   ],
+   "mobId": 20275,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "고대의 우탄파이터",
+   "tw": "古代伍坦戰士",
+   "category": "monster",
+   "ids": [
+    27297
+   ],
+   "mobId": 20276,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "드레이크",
+   "tw": "海盜之王",
+   "category": "monster",
+   "ids": [
+    4137
+   ],
+   "mobId": 1112,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "메이저우로스",
+   "tw": "狂暴米諾斯",
+   "category": "monster",
+   "ids": [
+    4201
+   ],
+   "mobId": 1310,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "이매망량",
+   "tw": "豹皮怪",
+   "category": "monster",
+   "ids": [
+    4265
+   ],
+   "mobId": 1517,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "펜다르크",
+   "tw": "阿修羅狂戰士",
+   "category": "monster",
+   "ids": [
+    4329
+   ],
+   "mobId": 1202,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "세도라",
+   "tw": "賽杜拉",
+   "category": "monster",
+   "ids": [
+    4521
+   ],
+   "mobId": 2204,
+   "count": 2,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "멍쿠쿠럼",
+   "tw": "猛酷巫師",
+   "category": "monster",
+   "ids": [
+    4585
+   ],
+   "mobId": 2312,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "영혼의 파편",
+   "tw": "靈魂碎片",
+   "category": "monster",
+   "ids": [
+    27289
+   ],
+   "mobId": 20262,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "로커",
+   "tw": "搖滾蝗蟲",
+   "category": "monster",
+   "ids": [
+    4021
+   ],
+   "mobId": 1088,
+   "count": 2,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "비타타",
+   "tw": "黑蟻",
+   "category": "monster",
+   "ids": [
+    4053
+   ],
+   "mobId": 1176,
+   "count": 4,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "오크 스켈레톤",
+   "tw": "邪骸獸人",
+   "category": "monster",
+   "ids": [
+    4085
+   ],
+   "mobId": 1152,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "묘괴",
+   "tw": "狐仙",
+   "category": "monster",
+   "ids": [
+    4202
+   ],
+   "mobId": 1513,
+   "count": 3,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "이클립스",
+   "tw": "藍瘋兔",
+   "category": "monster",
+   "ids": [
+    4266
+   ],
+   "mobId": 1093,
+   "count": 3,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "흑사왕",
+   "tw": "墨蛇君",
+   "category": "monster",
+   "ids": [
+    4330
+   ],
+   "mobId": 1418,
+   "count": 4,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "두네이르",
+   "tw": "杜尼爾",
+   "category": "monster",
+   "ids": [
+    4458
+   ],
+   "mobId": 2018,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "스로포",
+   "tw": "深海電鰻",
+   "category": "monster",
+   "ids": [
+    4522
+   ],
+   "mobId": 2201,
+   "count": 2,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "틱버렁",
+   "tw": "邪魔馬",
+   "category": "monster",
+   "ids": [
+    4586
+   ],
+   "mobId": 2313,
+   "count": 4,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "고대의 우탄디펜더",
+   "tw": "古代伍坦防禦者",
+   "category": "monster",
+   "ids": [
+    27298
+   ],
+   "mobId": 20277,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "조커",
+   "tw": "裘卡",
+   "category": "monster",
+   "ids": [
+    4139
+   ],
+   "mobId": 1131,
+   "count": 3,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "뮤턴트드래고노이드",
+   "tw": "半龍人",
+   "category": "monster",
+   "ids": [
+    4203
+   ],
+   "mobId": 1262,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "익스플로젼",
+   "tw": "爆炎蝙蝠",
+   "category": "monster",
+   "ids": [
+    4267
+   ],
+   "mobId": 1383,
+   "count": 9,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "히터",
+   "tw": "火焰龜",
+   "category": "monster",
+   "ids": [
+    4331
+   ],
+   "mobId": 1318,
+   "count": 2,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "라타",
+   "tw": "刷尾負鼠",
+   "category": "monster",
+   "ids": [
+    4459
+   ],
+   "mobId": 2017,
+   "count": 3,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "도프레 항아리",
+   "tw": "醬缸章魚",
+   "category": "monster",
+   "ids": [
+    4523
+   ],
+   "mobId": 2203,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "플라가",
+   "tw": "普拉加",
+   "category": "monster",
+   "ids": [
+    27310
+   ],
+   "mobId": 20359,
+   "count": 4,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "스포아",
+   "tw": "魔菇",
+   "category": "monster",
+   "ids": [
+    4022
+   ],
+   "mobId": 1014,
+   "count": 7,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "엔젤링",
+   "tw": "天使波利",
+   "category": "monster",
+   "ids": [
+    4054
+   ],
+   "mobId": 1096,
+   "count": 19,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "솔져 스켈레톤",
+   "tw": "邪骸士兵",
+   "category": "monster",
+   "ids": [
+    4086
+   ],
+   "mobId": 1028,
+   "count": 2,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "심연의기사",
+   "tw": "深淵騎士",
+   "category": "monster",
+   "ids": [
+    4140
+   ],
+   "mobId": 1219,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "미니데몬",
+   "tw": "狂暴小惡魔",
+   "category": "monster",
+   "ids": [
+    4204
+   ],
+   "mobId": 1292,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "인저스티스",
+   "tw": "邪惡使者",
+   "category": "monster",
+   "ids": [
+    4268
+   ],
+   "mobId": 1257,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "킹 드라모",
+   "tw": "大腳龍蝦",
+   "category": "monster",
+   "ids": [
+    4524
+   ],
+   "mobId": 2198,
+   "count": 2,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "pp",
+   "tw": "食屍鬼",
+   "category": "monster",
+   "ids": [
+    4588
+   ],
+   "mobId": 2315,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "변종 플라가",
+   "tw": "異種普拉加",
+   "category": "monster",
+   "ids": [
+    27311
+   ],
+   "mobId": 20360,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "화염 콘도르",
+   "tw": "火焰禿鷹",
+   "category": "monster",
+   "ids": [
+    27026
+   ],
+   "mobId": 3020,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "돌로르",
+   "tw": "朵洛爾",
+   "category": "monster",
+   "ids": [
+    27312
+   ],
+   "mobId": 20361,
+   "count": 3,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "변종 돌로르",
+   "tw": "異種朵洛爾",
+   "category": "monster",
+   "ids": [
+    27313
+   ],
+   "mobId": 20362,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "드루이드",
+   "tw": "闇神官",
+   "category": "monster",
+   "ids": [
+    4141
+   ],
+   "mobId": 1117,
+   "count": 4,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "미믹",
+   "tw": "邪惡箱",
+   "category": "monster",
+   "ids": [
+    4205
+   ],
+   "mobId": 1191,
+   "count": 8,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "인큐버스",
+   "tw": "惡魔侍者",
+   "category": "monster",
+   "ids": [
+    4269
+   ],
+   "mobId": 1374,
+   "count": 4,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "크라켄",
+   "tw": "魔鬼大烏賊",
+   "category": "monster",
+   "ids": [
+    4525
+   ],
+   "mobId": 2202,
+   "count": 3,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "제제링",
+   "tw": "食人波利",
+   "category": "monster",
+   "ids": [
+    4589
+   ],
+   "mobId": 2316,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "베네눔",
+   "tw": "貝納姆",
+   "category": "monster",
+   "ids": [
+    27314
+   ],
+   "mobId": 20363,
+   "count": 3,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "변종 베네눔",
+   "tw": "異種貝納姆",
+   "category": "monster",
+   "ids": [
+    27315
+   ],
+   "mobId": 20364,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "트윈 카푸트",
+   "tw": "雙頭卡夫特",
+   "category": "monster",
+   "ids": [
+    27316
+   ],
+   "mobId": 20365,
+   "count": 2,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "변종 트윈 카푸트",
+   "tw": "異種雙頭卡夫特",
+   "category": "monster",
+   "ids": [
+    27317
+   ],
+   "mobId": 20366,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "새끼 데저트 울프",
+   "tw": "沙漠幼狼",
+   "category": "monster",
+   "ids": [
+    4023
+   ],
+   "mobId": 1107,
+   "count": 3,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "마리나",
+   "tw": "水母",
+   "category": "monster",
+   "ids": [
+    4055
+   ],
+   "mobId": 1141,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "가이아스",
+   "tw": "基爾瑟",
+   "category": "monster",
+   "ids": [
+    4087
+   ],
+   "mobId": 1121,
+   "count": 3,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "도플갱어",
+   "tw": "死靈",
+   "category": "monster",
+   "ids": [
+    4142
+   ],
+   "mobId": 1046,
+   "count": 2,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "미스트케이스",
+   "tw": "邪惡禮盒",
+   "category": "monster",
+   "ids": [
+    4206
+   ],
+   "mobId": 1249,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "하드락 맘모스",
+   "tw": "硬石猛瑪",
+   "category": "monster",
+   "ids": [
+    4462
+   ],
+   "mobId": 1990,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "오크히어로",
+   "tw": "獸人英雄",
+   "category": "monster",
+   "ids": [
+    4143
+   ],
+   "mobId": 1087,
+   "count": 11,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "미스틸테인",
+   "tw": "弒神者",
+   "category": "monster",
+   "ids": [
+    4207
+   ],
+   "mobId": 1203,
+   "count": 2,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "텐드릴리온",
+   "tw": "三角狂獅獸",
+   "category": "monster",
+   "ids": [
+    4463
+   ],
+   "mobId": 1991,
+   "count": 4,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "머리없는 말",
+   "tw": "無頭騾",
+   "category": "monster",
+   "ids": [
+    27125
+   ],
+   "mobId": 2071,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "플랑크톤",
+   "tw": "漂浮蟲",
+   "category": "monster",
+   "ids": [
+    4024
+   ],
+   "mobId": 1161,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "더스티네스",
+   "tw": "獵蠅",
+   "category": "monster",
+   "ids": [
+    4056
+   ],
+   "mobId": 1114,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "프릴도라",
+   "tw": "傘蜥",
+   "category": "monster",
+   "ids": [
+    4088
+   ],
+   "mobId": 1119,
+   "count": 3,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "오시리스",
+   "tw": "俄塞里斯",
+   "category": "monster",
+   "ids": [
+    4144
+   ],
+   "mobId": 1038,
+   "count": 3,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "미야비인형",
+   "tw": "米雅畢",
+   "category": "monster",
+   "ids": [
+    4208
+   ],
+   "mobId": 1404,
+   "count": 3,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "저파룡",
+   "tw": "舞獅",
+   "category": "monster",
+   "ids": [
+    4272
+   ],
+   "mobId": 1514,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "오염된 거미여왕",
+   "tw": "汙染蜘蛛女王",
+   "category": "monster",
+   "ids": [
+    27362
+   ],
+   "mobId": 20421,
+   "count": 2,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "프리즌 브레이커",
+   "tw": "越獄腐屍",
+   "category": "monster",
+   "ids": [
+    27358
+   ],
+   "mobId": 20371,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "바이올리",
+   "tw": "薇歐莉",
+   "category": "monster",
+   "ids": [
+    4209
+   ],
+   "mobId": 1390,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "조개",
+   "tw": "貝殼魔靈",
+   "category": "monster",
+   "ids": [
+    4273
+   ],
+   "mobId": 1074,
+   "count": 7,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "맨블릿",
+   "tw": "花妖精",
+   "category": "monster",
+   "ids": [
+    4593
+   ],
+   "mobId": 2363,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "오염된 레이드릭",
+   "tw": "汙染幽靈劍士",
+   "category": "monster",
+   "ids": [
+    27354
+   ],
+   "mobId": 20367,
+   "count": 2,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "거미전차",
+   "tw": "蜘蛛戰車",
+   "category": "monster",
+   "ids": [
+    27180
+   ],
+   "mobId": 3741,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "레스",
+   "tw": "雷斯",
+   "category": "monster",
+   "ids": [
+    27158
+   ],
+   "mobId": 1881,
+   "count": 107,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "물질형 키메라",
+   "tw": "物質型凱美拉",
+   "category": "monster",
+   "ids": [
+    27148
+   ],
+   "mobId": 3632,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "투칸",
+   "tw": "巨嘴鳥",
+   "category": "monster",
+   "ids": [
+    27123
+   ],
+   "mobId": 2073,
+   "count": 2,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "피라니아",
+   "tw": "食人魚",
+   "category": "monster",
+   "ids": [
+    27121
+   ],
+   "mobId": 2070,
+   "count": 2,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "불길한 어절터",
+   "tw": "不祥風靈龜",
+   "category": "monster",
+   "ids": [
+    27117
+   ],
+   "mobId": 3799,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "불길한 히터",
+   "tw": "不祥火焰龜",
+   "category": "monster",
+   "ids": [
+    27116
+   ],
+   "mobId": 3803,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "불길한 퍼머터",
+   "tw": "不祥果樹龜",
+   "category": "monster",
+   "ids": [
+    27115
+   ],
+   "mobId": 3800,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "분노한 스노이어",
+   "tw": "憤怒雪獸",
+   "category": "monster",
+   "ids": [
+    27111
+   ],
+   "mobId": 3793,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "스위트 나이트메어",
+   "tw": "幻影夢魘",
+   "category": "monster",
+   "ids": [
+    27101
+   ],
+   "mobId": 3754,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "불벅",
+   "tw": "火蟻",
+   "category": "monster",
+   "ids": [
+    27030
+   ],
+   "mobId": 3027,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "화염 고렘",
+   "tw": "火焰巨石怪",
+   "category": "monster",
+   "ids": [
+    27029
+   ],
+   "mobId": 3023,
+   "count": 3,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "그린 체네레",
+   "tw": "綠惡靈之霧",
+   "category": "monster",
+   "ids": [
+    27014
+   ],
+   "mobId": 3247,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "메틀러",
+   "tw": "重金屬蝗蟲",
+   "category": "monster",
+   "ids": [
+    4057
+   ],
+   "mobId": 1058,
+   "count": 2,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "소드피쉬",
+   "tw": "異變魚",
+   "category": "monster",
+   "ids": [
+    4089
+   ],
+   "mobId": 1069,
+   "count": 3,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "마야",
+   "tw": "蟻后",
+   "category": "monster",
+   "ids": [
+    4146
+   ],
+   "mobId": 1147,
+   "count": 5,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "배회하는자",
+   "tw": "邪骸浪人",
+   "category": "monster",
+   "ids": [
+    4210
+   ],
+   "mobId": 1208,
+   "count": 3,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "시오라바",
+   "tw": "胖胖波利",
+   "category": "monster",
+   "ids": [
+    4530
+   ],
+   "mobId": 2199,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "페탈",
+   "tw": "花瓣怪蟲",
+   "category": "monster",
+   "ids": [
+    4594
+   ],
+   "mobId": 2364,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "바포메트",
+   "tw": "巴風特",
+   "category": "monster",
+   "ids": [
+    4147
+   ],
+   "mobId": 1039,
+   "count": 10,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "좀비프리즈너",
+   "tw": "腐屍戰俘",
+   "category": "monster",
+   "ids": [
+    4275
+   ],
+   "mobId": 1197,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "빨강 에루마",
+   "tw": "紅海星",
+   "category": "monster",
+   "ids": [
+    4531
+   ],
+   "mobId": 2197,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "체네레",
+   "tw": "惡靈之霧",
+   "category": "monster",
+   "ids": [
+    4595
+   ],
+   "mobId": 2365,
+   "count": 2,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "에그링",
+   "tw": "蛋黃波利",
+   "category": "monster",
+   "ids": [
+    4659
+   ],
+   "mobId": 3495,
+   "count": 3,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "암컷 도둑벌레",
+   "tw": "浮勒盜蟲",
+   "category": "monster",
+   "ids": [
+    4026
+   ],
+   "mobId": 1053,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "무낙",
+   "tw": "殭屍",
+   "category": "monster",
+   "ids": [
+    4090
+   ],
+   "mobId": 1015,
+   "count": 8,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "파라오",
+   "tw": "法老王",
+   "category": "monster",
+   "ids": [
+    4148
+   ],
+   "mobId": 1157,
+   "count": 3,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "본건",
+   "tw": "妖道",
+   "category": "monster",
+   "ids": [
+    4212
+   ],
+   "mobId": 1188,
+   "count": 7,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "죽은자의주인",
+   "tw": "死靈騎士",
+   "category": "monster",
+   "ids": [
+    4276
+   ],
+   "mobId": 1373,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "핀귀큘라 다크",
+   "tw": "黑暗捕蟲堇妖",
+   "category": "monster",
+   "ids": [
+    4468
+   ],
+   "mobId": 2015,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "와일드 라이더",
+   "tw": "野貓騎士",
+   "category": "monster",
+   "ids": [
+    4532
+   ],
+   "mobId": 2208,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "훼손된고서",
+   "tw": "古靈精怪書",
+   "category": "monster",
+   "ids": [
+    4596
+   ],
+   "mobId": 2366,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "정찰 바질리스크",
+   "tw": "偵查巴西利斯克",
+   "category": "monster",
+   "ids": [
+    4660
+   ],
+   "mobId": 3502,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "가고일",
+   "tw": "蝙蝠弓箭手",
+   "category": "monster",
+   "ids": [
+    4149
+   ],
+   "mobId": 1253,
+   "count": 2,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "브릴라이트",
+   "tw": "伊特瓢蟲",
+   "category": "monster",
+   "ids": [
+    4213
+   ],
+   "mobId": 1211,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "지르타스",
+   "tw": "艾斯恩魔女",
+   "category": "monster",
+   "ids": [
+    4277
+   ],
+   "mobId": 1200,
+   "count": 3,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "나가",
+   "tw": "那迦",
+   "category": "monster",
+   "ids": [
+    4469
+   ],
+   "mobId": 1993,
+   "count": 5,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "파랑 리히테른",
+   "tw": "元素鬼火(藍)",
+   "category": "monster",
+   "ids": [
+    4597
+   ],
+   "mobId": 2367,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "돌격 바질리스크",
+   "tw": "突擊巴西利斯克",
+   "category": "monster",
+   "ids": [
+    4661
+   ],
+   "mobId": 3503,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "굳은 무스펠스콜",
+   "tw": "堅硬穆希貝斯寇",
+   "category": "monster",
+   "ids": [
+    27346
+   ],
+   "mobId": 20419,
+   "count": 2,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "굳은 카호",
+   "tw": "堅硬卡浩",
+   "category": "monster",
+   "ids": [
+    27347
+   ],
+   "mobId": 20377,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "굳은 라바 골렘",
+   "tw": "堅硬熔岩巨石",
+   "category": "monster",
+   "ids": [
+    27348
+   ],
+   "mobId": 20378,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "굳은 익스플로젼",
+   "tw": "堅硬爆炎蝙蝠",
+   "category": "monster",
+   "ids": [
+    27349
+   ],
+   "mobId": 20376,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "쿠크레",
+   "tw": "庫克雷",
+   "category": "monster",
+   "ids": [
+    4027
+   ],
+   "mobId": 1070,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "고우트",
+   "tw": "魔羌",
+   "category": "monster",
+   "ids": [
+    4150
+   ],
+   "mobId": 1372,
+   "count": 11,
+   "origin": "official-pairs",
+   "alt": [
+    "山羊"
+   ]
+  },
+  {
+   "kr": "블러디머더러",
+   "tw": "嗜血怪人",
+   "category": "monster",
+   "ids": [
+    4214
+   ],
+   "mobId": 1507,
+   "count": 2,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "지벳트",
+   "tw": "鬼娃樹",
+   "category": "monster",
+   "ids": [
+    4278
+   ],
+   "mobId": 1503,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "네펜데스",
+   "tw": "豬籠草",
+   "category": "monster",
+   "ids": [
+    4470
+   ],
+   "mobId": 1988,
+   "count": 5,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "초록 리히테른",
+   "tw": "元素鬼火(綠)",
+   "category": "monster",
+   "ids": [
+    4598
+   ],
+   "mobId": 2368,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "굳은 지상 딜리터",
+   "tw": "堅硬七彩地龍",
+   "category": "monster",
+   "ids": [
+    27350
+   ],
+   "mobId": 20375,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "굳은 공중 딜리터",
+   "tw": "堅硬七彩飛龍",
+   "category": "monster",
+   "ids": [
+    27351
+   ],
+   "mobId": 20374,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "굳은 나이트메어 테러",
+   "tw": "堅硬七彩夢魘",
+   "category": "monster",
+   "ids": [
+    27352
+   ],
+   "mobId": 20373,
+   "count": 2,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "굳은 블레이저",
+   "tw": "堅硬火焰妖",
+   "category": "monster",
+   "ids": [
+    27353
+   ],
+   "mobId": 20372,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "가조마르트",
+   "tw": "狂暴鬼火",
+   "category": "monster",
+   "ids": [
+    4151
+   ],
+   "mobId": 1309,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "블레이저",
+   "tw": "火焰妖",
+   "category": "monster",
+   "ids": [
+    4215
+   ],
+   "mobId": 1367,
+   "count": 2,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "지상딜리터",
+   "tw": "七彩地龍",
+   "category": "monster",
+   "ids": [
+    4279
+   ],
+   "mobId": 1385,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "드라코의 알",
+   "tw": "暴躁龍蛋",
+   "category": "monster",
+   "ids": [
+    4471
+   ],
+   "mobId": 2014,
+   "count": 2,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "빨강 리히테른",
+   "tw": "元素鬼火(紅)",
+   "category": "monster",
+   "ids": [
+    4599
+   ],
+   "mobId": 2369,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "리프 루나틱",
+   "tw": "群葉瘋兔",
+   "category": "monster",
+   "ids": [
+    4663
+   ],
+   "mobId": 3496,
+   "count": 2,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "오염된 레이드릭 아쳐",
+   "tw": "汙染幽靈弓箭手",
+   "category": "monster",
+   "ids": [
+    27355
+   ],
+   "mobId": 20368,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "타로우",
+   "tw": "白鼠",
+   "category": "monster",
+   "ids": [
+    4028
+   ],
+   "mobId": 1175,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "스켈워커",
+   "tw": "邪骸礦工",
+   "category": "monster",
+   "ids": [
+    4092
+   ],
+   "mobId": 1169,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "갈라파고",
+   "tw": "啤酒企鵝",
+   "category": "monster",
+   "ids": [
+    4152
+   ],
+   "mobId": 1391,
+   "count": 4,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "사스콰치",
+   "tw": "雪熊",
+   "category": "monster",
+   "ids": [
+    4216
+   ],
+   "mobId": 1243,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "지오그래퍼",
+   "tw": "邪惡向日葵",
+   "category": "monster",
+   "ids": [
+    4280
+   ],
+   "mobId": 1368,
+   "count": 3,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "갈색 리히테른",
+   "tw": "元素鬼火(褐)",
+   "category": "monster",
+   "ids": [
+    4600
+   ],
+   "mobId": 2370,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "그래스 파브르",
+   "tw": "草地綠棉蟲",
+   "category": "monster",
+   "ids": [
+    4664
+   ],
+   "mobId": 3497,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "매트드레인리어",
+   "tw": "幻影紅蝙蝠",
+   "category": "monster",
+   "ids": [
+    27102
+   ],
+   "mobId": 3750,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "아이스 고스트",
+   "tw": "冰魔巫師",
+   "category": "monster",
+   "ids": [
+    27359
+   ],
+   "mobId": 20379,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "플레임 고스트",
+   "tw": "火魔巫師",
+   "category": "monster",
+   "ids": [
+    27360
+   ],
+   "mobId": 20380,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "오염된 배회하는 자",
+   "tw": "汙染邪骸浪人",
+   "category": "monster",
+   "ids": [
+    27361
+   ],
+   "mobId": 20420,
+   "count": 2,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "게",
+   "tw": "卡拉蟹",
+   "category": "monster",
+   "ids": [
+    4153
+   ],
+   "mobId": 1073,
+   "count": 98,
+   "origin": "official-pairs",
+   "alt": [
+    "蟹"
+   ]
+  },
+  {
+   "kr": "생도목",
+   "tw": "猴桃木",
+   "category": "monster",
+   "ids": [
+    4217
+   ],
+   "mobId": 1410,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "지퍼베어",
+   "tw": "拉鏈熊",
+   "category": "monster",
+   "ids": [
+    4281
+   ],
+   "mobId": 1417,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "와일드 호넷",
+   "tw": "狂野蜂兵",
+   "category": "monster",
+   "ids": [
+    4665
+   ],
+   "mobId": 3498,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "오염된 다크로드",
+   "tw": "汙染黑暗之王",
+   "category": "monster",
+   "ids": [
+    27363
+   ],
+   "mobId": 20422,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "울프",
+   "tw": "狼",
+   "category": "monster",
+   "ids": [
+    4029
+   ],
+   "mobId": 1013,
+   "count": 205,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "커너투스",
+   "tw": "卡那多斯",
+   "category": "monster",
+   "ids": [
+    4061
+   ],
+   "mobId": 1067,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "오본느",
+   "tw": "人魚",
+   "category": "monster",
+   "ids": [
+    4093
+   ],
+   "mobId": 1044,
+   "count": 2,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "경단동자",
+   "tw": "元宵童子",
+   "category": "monster",
+   "ids": [
+    4154
+   ],
+   "mobId": 1409,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "서큐버스",
+   "tw": "惡魔女僕",
+   "category": "monster",
+   "ids": [
+    4218
+   ],
+   "mobId": 1370,
+   "count": 5,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "천구",
+   "tw": "天狗",
+   "category": "monster",
+   "ids": [
+    4282
+   ],
+   "mobId": 1405,
+   "count": 3,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "스위트 로다프로그",
+   "tw": "甜心羅達蛙",
+   "category": "monster",
+   "ids": [
+    4666
+   ],
+   "mobId": 3499,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "분노한 게에즈티",
+   "tw": "憤怒蓋俄斯提",
+   "category": "monster",
+   "ids": [
+    27110
+   ],
+   "mobId": 3792,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "분노한 아이스티탄",
+   "tw": "憤怒冰巨人",
+   "category": "monster",
+   "ids": [
+    27112
+   ],
+   "mobId": 3794,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "고블린리더",
+   "tw": "哥布靈首領",
+   "category": "monster",
+   "ids": [
+    4155
+   ],
+   "mobId": 1299,
+   "count": 3,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "세이지웜",
+   "tw": "賢者蟲",
+   "category": "monster",
+   "ids": [
+    4219
+   ],
+   "mobId": 1281,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "천하대장군",
+   "tw": "將軍魔碑",
+   "category": "monster",
+   "ids": [
+    4283
+   ],
+   "mobId": 1277,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "헌터 데저트울프",
+   "tw": "狩獵沙漠之狼",
+   "category": "monster",
+   "ids": [
+    4667
+   ],
+   "mobId": 3500,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "불길한 솔리더",
+   "tw": "不祥岩石龜",
+   "category": "monster",
+   "ids": [
+    27114
+   ],
+   "mobId": 3802,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "아쳐스켈레톤",
+   "tw": "邪骸弓箭手",
+   "category": "monster",
+   "ids": [
+    4094
+   ],
+   "mobId": 1016,
+   "count": 2,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "고블린스팀라이더",
+   "tw": "噴射哥布靈",
+   "category": "monster",
+   "ids": [
+    4156
+   ],
+   "mobId": 1280,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "솔리더",
+   "tw": "岩石龜",
+   "category": "monster",
+   "ids": [
+    4220
+   ],
+   "mobId": 1316,
+   "count": 2,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "체펫트",
+   "tw": "魔靈娃娃",
+   "category": "monster",
+   "ids": [
+    4284
+   ],
+   "mobId": 1250,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "핀귀큘라",
+   "tw": "捕蟲堇妖",
+   "category": "monster",
+   "ids": [
+    4476
+   ],
+   "mobId": 1995,
+   "count": 5,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "트랜스 스포아",
+   "tw": "變形魔菇",
+   "category": "monster",
+   "ids": [
+    4668
+   ],
+   "mobId": 3501,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "불길한 프리저",
+   "tw": "不祥水靈龜",
+   "category": "monster",
+   "ids": [
+    27118
+   ],
+   "mobId": 3801,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "이아라",
+   "tw": "亞拉",
+   "category": "monster",
+   "ids": [
+    27120
+   ],
+   "mobId": 2069,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "고블린아쳐",
+   "tw": "弓箭哥布靈",
+   "category": "monster",
+   "ids": [
+    4157
+   ],
+   "mobId": 1258,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "스켈레톤제네럴",
+   "tw": "邪骸戰士長",
+   "category": "monster",
+   "ids": [
+    4221
+   ],
+   "mobId": 1290,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "쵸코",
+   "tw": "巧克猴",
+   "category": "monster",
+   "ids": [
+    4285
+   ],
+   "mobId": 1214,
+   "count": 2,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "정글 만드라고라",
+   "tw": "叢林曼陀羅魔花",
+   "category": "monster",
+   "ids": [
+    4669
+   ],
+   "mobId": 3506,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "쿠루피라",
+   "tw": "小綠人",
+   "category": "monster",
+   "ids": [
+    27122
+   ],
+   "mobId": 2074,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "재 두꺼비",
+   "tw": "灰燼蟾蜍",
+   "category": "monster",
+   "ids": [
+    300211
+   ],
+   "mobId": 21295,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "갈퀴손",
+   "tw": "幽靈之爪",
+   "category": "monster",
+   "ids": [
+    300212
+   ],
+   "mobId": 21296,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "불티",
+   "tw": "幽靈火花",
+   "category": "monster",
+   "ids": [
+    300213
+   ],
+   "mobId": 21297,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "뜨거운 어금니",
+   "tw": "火爪狼牙",
+   "category": "monster",
+   "ids": [
+    300214
+   ],
+   "mobId": 21298,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "볼케링",
+   "tw": "熔岩波利",
+   "category": "monster",
+   "ids": [
+    300215
+   ],
+   "mobId": 21299,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "용암두꺼비",
+   "tw": "熔岩蟾蜍",
+   "category": "monster",
+   "ids": [
+    300216
+   ],
+   "mobId": 21300,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "불태우는 송곳니",
+   "tw": "火焰狼牙",
+   "category": "monster",
+   "ids": [
+    300217
+   ],
+   "mobId": 21301,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "애쉬 호퍼",
+   "tw": "灰燼蝗蟲",
+   "category": "monster",
+   "ids": [
+    300218
+   ],
+   "mobId": 21302,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "애쉬링",
+   "tw": "灰燼波利",
+   "category": "monster",
+   "ids": [
+    300219
+   ],
+   "mobId": 21303,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "회색 늑대",
+   "tw": "灰狼",
+   "category": "monster",
+   "ids": [
+    300220
+   ],
+   "mobId": 21304,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "덤불링",
+   "tw": "風滾草波利",
+   "category": "monster",
+   "ids": [
+    300221
+   ],
+   "mobId": 21305,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "불바람 솔개",
+   "tw": "風火老鷹",
+   "category": "monster",
+   "ids": [
+    300222
+   ],
+   "mobId": 21306,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "유령 늑대",
+   "tw": "幽靈灰狼",
+   "category": "monster",
+   "ids": [
+    300223
+   ],
+   "mobId": 21307,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "부지런한 앙드레",
+   "tw": "勤奮的白蟻",
+   "category": "monster",
+   "ids": [
+    300230
+   ],
+   "mobId": 21386,
+   "count": 2,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "부지런한 병정 앙드레",
+   "tw": "勤奮的士兵白蟻",
+   "category": "monster",
+   "ids": [
+    300231
+   ],
+   "mobId": 21387,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "부지런한 앙드레 유충",
+   "tw": "勤奮的白蟻幼蟲",
+   "category": "monster",
+   "ids": [
+    300232
+   ],
+   "mobId": 21388,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "부지런한 데니로",
+   "tw": "勤奮的兵蟻",
+   "category": "monster",
+   "ids": [
+    300233
+   ],
+   "mobId": 21389,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "부지런한 피에르",
+   "tw": "勤奮的工蟻",
+   "category": "monster",
+   "ids": [
+    300234
+   ],
+   "mobId": 21390,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "물컹한 개미알",
+   "tw": "粘稠的白蟻幼蟲",
+   "category": "monster",
+   "ids": [
+    300235
+   ],
+   "mobId": 21391,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "배짱 좋은 가이아스",
+   "tw": "膽大的基爾瑟",
+   "category": "monster",
+   "ids": [
+    300236
+   ],
+   "mobId": 21392,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "배짱 좋은 퍼밀리어",
+   "tw": "膽大的吸血蝙蝠",
+   "category": "monster",
+   "ids": [
+    300237
+   ],
+   "mobId": 21393,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "부지런한 비타타",
+   "tw": "勤奮的黑蟻",
+   "category": "monster",
+   "ids": [
+    300238
+   ],
+   "mobId": 21394,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "말이 없는 마야",
+   "tw": "寡言的蟻后",
+   "category": "monster",
+   "ids": [
+    300239
+   ],
+   "mobId": 21395,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "간칸",
+   "tw": "甘坎",
+   "category": "monster",
+   "ids": [
+    300240
+   ],
+   "mobId": 20935,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "브루탈 머더러",
+   "tw": "殘忍殺手",
+   "category": "monster",
+   "ids": [
+    300241
+   ],
+   "mobId": 20937,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "고스트 큐브",
+   "tw": "幽靈魔方",
+   "category": "monster",
+   "ids": [
+    300242
+   ],
+   "mobId": 20938,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "루드갈",
+   "tw": "伽利略南瓜魂",
+   "category": "monster",
+   "ids": [
+    300243
+   ],
+   "mobId": 20939,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "디스가이저",
+   "tw": "偽裝者",
+   "category": "monster",
+   "ids": [
+    300244
+   ],
+   "mobId": 20936,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "블루 문 로리루리",
+   "tw": "藍月魔女",
+   "category": "monster",
+   "ids": [
+    300245
+   ],
+   "mobId": 20940,
+   "count": 3,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "그로트",
+   "tw": "格羅特",
+   "category": "monster",
+   "ids": [
+    300246
+   ],
+   "mobId": 20941,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "삐에로조이스트",
+   "tw": "小丑兔斯拉",
+   "category": "monster",
+   "ids": [
+    300247
+   ],
+   "mobId": 20942,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "죽음의 대마녀",
+   "tw": "死亡女巫",
+   "category": "monster",
+   "ids": [
+    300248
+   ],
+   "mobId": 20943,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "자이언트 카푸트",
+   "tw": "巨人卡夫特",
+   "category": "monster",
+   "ids": [
+    300249
+   ],
+   "mobId": 20929,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "돌로리안",
+   "tw": "多洛里安",
+   "category": "monster",
+   "ids": [
+    300250
+   ],
+   "mobId": 20930,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "플라가리온",
+   "tw": "飛拉加里安",
+   "category": "monster",
+   "ids": [
+    300251
+   ],
+   "mobId": 20931,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "데드레",
+   "tw": "戴德雷",
+   "category": "monster",
+   "ids": [
+    300252
+   ],
+   "mobId": 20932,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "베네디",
+   "tw": "貝內迪",
+   "category": "monster",
+   "ids": [
+    300253
+   ],
+   "mobId": 20933,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "아미테라",
+   "tw": "變異阿米特拉凱美拉",
+   "category": "monster",
+   "ids": [
+    300254
+   ],
+   "mobId": 20924,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "리투스",
+   "tw": "變異利圖斯凱美拉",
+   "category": "monster",
+   "ids": [
+    300255
+   ],
+   "mobId": 20925,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "바닐아쿠스",
+   "tw": "變異水精靈凱美拉",
+   "category": "monster",
+   "ids": [
+    300257
+   ],
+   "mobId": 20927,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "라바 이터",
+   "tw": "變異熔岩凱美拉",
+   "category": "monster",
+   "ids": [
+    300258
+   ],
+   "mobId": 20920,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "풀고르",
+   "tw": "變異獨角光輝凱美拉",
+   "category": "monster",
+   "ids": [
+    300259
+   ],
+   "mobId": 20921,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "나페오",
+   "tw": "變異納佩奧凱美拉",
+   "category": "monster",
+   "ids": [
+    300260
+   ],
+   "mobId": 20922,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "갈렌시스",
+   "tw": "變異凱倫西斯凱美拉",
+   "category": "monster",
+   "ids": [
+    300261
+   ],
+   "mobId": 20923,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "디 원",
+   "tw": "變異救世主凱美拉",
+   "category": "monster",
+   "ids": [
+    300262
+   ],
+   "mobId": 20928,
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "톡톡캔디",
+   "tw": "跳跳糖",
+   "category": "name",
+   "ids": [
+    14586
+   ],
+   "count": 3,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "네클리스",
+   "tw": "體力項鏈",
+   "category": "name",
+   "ids": [
+    2623,
+    2603
+   ],
+   "count": 15,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "사과",
+   "tw": "蘋果",
+   "category": "name",
+   "ids": [
+    512
+   ],
+   "count": 20,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "레몬",
+   "tw": "檸檬",
+   "category": "name",
+   "ids": [
+    568
+   ],
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "선물상자",
+   "tw": "禮盒",
+   "category": "name",
+   "ids": [
+    664,
+    665,
+    666,
+    667
+   ],
+   "count": 12,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "꽃",
+   "tw": "花",
+   "category": "name",
+   "ids": [
+    712
+   ],
+   "count": 136,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "꽃다발",
+   "tw": "花束",
+   "category": "name",
+   "ids": [
+    744
+   ],
+   "count": 6,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "집게발",
+   "tw": "鉗子",
+   "category": "name",
+   "ids": [
+    960
+   ],
+   "count": 6,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "먹물",
+   "tw": "墨汁",
+   "category": "name",
+   "ids": [
+    1024
+   ],
+   "count": 2,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "태양검",
+   "tw": "烈陽之劍",
+   "category": "name",
+   "ids": [
+    1136
+   ],
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "슬레이어",
+   "tw": "雙手劍",
+   "category": "name",
+   "ids": [
+    1152,
+    1153,
+    1151
+   ],
+   "count": 20,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "투핸드액스",
+   "tw": "雙手斧",
+   "category": "name",
+   "ids": [
+    1360,
+    1361,
+    1362
+   ],
+   "count": 10,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "파이크",
+   "tw": "步兵長矛",
+   "category": "name",
+   "ids": [
+    1408,
+    1409,
+    1407
+   ],
+   "count": 10,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "알슈피스",
+   "tw": "爾休披斯槍",
+   "category": "name",
+   "ids": [
+    1488,
+    1478
+   ],
+   "count": 2,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "메이스",
+   "tw": "鐵錘",
+   "category": "name",
+   "ids": [
+    1504,
+    1505,
+    1506
+   ],
+   "count": 47,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "체인",
+   "tw": "鏈錘",
+   "category": "name",
+   "ids": [
+    1520,
+    1521,
+    1519
+   ],
+   "count": 27,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "크로스보우",
+   "tw": "十字弓",
+   "category": "name",
+   "ids": [
+    1712,
+    1710,
+    1711
+   ],
+   "count": 14,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "발리스타",
+   "tw": "貝利斯塔強弩",
+   "category": "name",
+   "ids": [
+    1728,
+    1722,
+    1727
+   ],
+   "count": 9,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "피스트",
+   "tw": "昇龍拳套",
+   "category": "name",
+   "ids": [
+    1808,
+    1807
+   ],
+   "count": 16,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "리본",
+   "tw": "紫蝶髮帶",
+   "category": "name",
+   "ids": [
+    2208,
+    2209
+   ],
+   "count": 82,
+   "origin": "official-pairs",
+   "alt": [
+    "髮帶",
+    "髮飾"
+   ]
+  },
+  {
+   "kr": "글러브",
+   "tw": "防禦手套",
+   "category": "name",
+   "ids": [
+    2624,
+    2692,
+    2604
+   ],
+   "count": 25,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "크리티컬링",
+   "tw": "潛能戒指",
+   "category": "name",
+   "ids": [
+    2688
+   ],
+   "count": 2,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "확성기",
+   "tw": "擴音器",
+   "category": "name",
+   "ids": [
+    7040
+   ],
+   "count": 4,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "다이아뎀",
+   "tw": "冕旒冠",
+   "category": "name",
+   "ids": [
+    5313
+   ],
+   "count": 4,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "샌들",
+   "tw": "輕便鞋",
+   "category": "name",
+   "ids": [
+    2401,
+    2402
+   ],
+   "count": 11,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "브로치",
+   "tw": "敏捷別針",
+   "category": "name",
+   "ids": [
+    2625,
+    2693,
+    2605
+   ],
+   "count": 15,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "이어링",
+   "tw": "智力耳環",
+   "category": "name",
+   "ids": [
+    2689,
+    2602,
+    2622
+   ],
+   "count": 152,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "트윈리본",
+   "tw": "少女的小紅髮帶",
+   "category": "name",
+   "ids": [
+    5187
+   ],
+   "count": 3,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "옵저버",
+   "tw": "觀察者",
+   "category": "name",
+   "ids": [
+    5315
+   ],
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "벌룬햇",
+   "tw": "氣球帽子",
+   "category": "name",
+   "ids": [
+    5379
+   ],
+   "count": 2,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "무라마사",
+   "tw": "名刀不知火",
+   "category": "name",
+   "ids": [
+    21003
+   ],
+   "count": 4,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "엑스칼리버",
+   "tw": "石中劍",
+   "category": "name",
+   "ids": [
+    1137,
+    13401
+   ],
+   "count": 4,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "액서큐서너",
+   "tw": "死神之劍",
+   "category": "name",
+   "ids": [
+    1169,
+    1179
+   ],
+   "count": 10,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "나이프",
+   "tw": "短劍",
+   "category": "name",
+   "ids": [
+    1201,
+    1202,
+    1203
+   ],
+   "count": 35,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "블러디로어",
+   "tw": "血拳刃",
+   "category": "name",
+   "ids": [
+    1265
+   ],
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "크로",
+   "tw": "龍爪拳套",
+   "category": "name",
+   "ids": [
+    1809,
+    1810
+   ],
+   "count": 127,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "머리띠",
+   "tw": "髮箍",
+   "category": "name",
+   "ids": [
+    2210
+   ],
+   "count": 58,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "로자리",
+   "tw": "幸運珠鏈",
+   "category": "name",
+   "ids": [
+    2626,
+    2694,
+    2608
+   ],
+   "count": 9,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "링",
+   "tw": "力量戒指",
+   "category": "name",
+   "ids": [
+    2690,
+    2601,
+    2621
+   ],
+   "count": 457,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "상어모자",
+   "tw": "鯊魚帽子",
+   "category": "name",
+   "ids": [
+    5508
+   ],
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "힘내그라",
+   "tw": "加油藥水",
+   "category": "name",
+   "ids": [
+    7044
+   ],
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "스팅모자",
+   "tw": "史汀帽子",
+   "category": "name",
+   "ids": [
+    5509
+   ],
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "두건",
+   "tw": "方頭巾",
+   "category": "name",
+   "ids": [
+    2211
+   ],
+   "count": 18,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "맨틀",
+   "tw": "大衣",
+   "category": "name",
+   "ids": [
+    2307,
+    2308
+   ],
+   "count": 4,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "슈즈",
+   "tw": "長靴",
+   "category": "name",
+   "ids": [
+    2403,
+    2404
+   ],
+   "count": 206,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "벨트",
+   "tw": "皮帶",
+   "category": "name",
+   "ids": [
+    2627
+   ],
+   "count": 6,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "방울리본",
+   "tw": "鈴鐺髮帶",
+   "category": "name",
+   "ids": [
+    5382
+   ],
+   "count": 3,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "아미스트르캡",
+   "tw": "艾咪斯可魯帽",
+   "category": "name",
+   "ids": [
+    5766
+   ],
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "미용상품권",
+   "tw": "美髮禮券",
+   "category": "name",
+   "ids": [
+    7622
+   ],
+   "count": 2,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "사만바이아",
+   "tw": "莎蔓芭亞",
+   "category": "name",
+   "ids": [
+    5511
+   ],
+   "count": 2,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "사탕",
+   "tw": "糖果",
+   "category": "name",
+   "ids": [
+    529
+   ],
+   "count": 26,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "만두",
+   "tw": "包子",
+   "category": "name",
+   "ids": [
+    553,
+    1100029
+   ],
+   "count": 9,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "템페스트",
+   "tw": "暴雪格特林機槍",
+   "category": "name",
+   "ids": [
+    13198,
+    13199
+   ],
+   "count": 19,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "황금",
+   "tw": "黃金",
+   "category": "name",
+   "ids": [
+    969
+   ],
+   "count": 34,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "도토리",
+   "tw": "橡實",
+   "category": "name",
+   "ids": [
+    1026
+   ],
+   "count": 4,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "월광검",
+   "tw": "月靈短劍",
+   "category": "name",
+   "ids": [
+    1234
+   ],
+   "count": 2,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "랜스",
+   "tw": "騎士長矛",
+   "category": "name",
+   "ids": [
+    1410,
+    1411,
+    1412
+   ],
+   "count": 34,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "스터너",
+   "tw": "昏迷之錘",
+   "category": "name",
+   "ids": [
+    1522,
+    1532
+   ],
+   "count": 3,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "안대",
+   "tw": "獨眼龍眼罩",
+   "category": "name",
+   "ids": [
+    2212
+   ],
+   "count": 7,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "매직코트",
+   "tw": "魔法外套",
+   "category": "name",
+   "ids": [
+    2372,
+    2334
+   ],
+   "count": 4,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "블릿",
+   "tw": "子彈",
+   "category": "name",
+   "ids": [
+    13200
+   ],
+   "count": 15,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "참다랑어",
+   "tw": "鮪魚錘",
+   "category": "name",
+   "ids": [
+    16016
+   ],
+   "count": 3,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "헤드폰",
+   "tw": "耳機",
+   "category": "name",
+   "ids": [
+    5001
+   ],
+   "count": 9,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "돌",
+   "tw": "石頭",
+   "category": "name",
+   "ids": [
+    7049
+   ],
+   "count": 83,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "부츠",
+   "tw": "戰士長靴",
+   "category": "name",
+   "ids": [
+    2405,
+    2406
+   ],
+   "count": 128,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "후드",
+   "tw": "連帽披肩",
+   "category": "name",
+   "ids": [
+    2501,
+    2502
+   ],
+   "count": 28,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "메긴기오르드",
+   "tw": "雷神腰帶",
+   "category": "name",
+   "ids": [
+    2629
+   ],
+   "count": 3,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "블레이드",
+   "tw": "厚刃劍",
+   "category": "name",
+   "ids": [
+    1107,
+    1108,
+    1109
+   ],
+   "count": 19,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "기타",
+   "tw": "吉他",
+   "category": "name",
+   "ids": [
+    1907,
+    1908
+   ],
+   "count": 18,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "스마일",
+   "tw": "笑臉面具",
+   "category": "name",
+   "ids": [
+    2278
+   ],
+   "count": 2,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "브리싱가멘",
+   "tw": "女神頸鍊",
+   "category": "name",
+   "ids": [
+    2630
+   ],
+   "count": 3,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "산소마스크",
+   "tw": "氧氣罩",
+   "category": "name",
+   "ids": [
+    5004
+   ],
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "쿼드릴",
+   "tw": "秘錘冷月",
+   "category": "name",
+   "ids": [
+    16024
+   ],
+   "count": 2,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "양모자",
+   "tw": "羊帽子",
+   "category": "name",
+   "ids": [
+    5133
+   ],
+   "count": 3,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "머플러",
+   "tw": "披肩",
+   "category": "name",
+   "ids": [
+    2503,
+    2504
+   ],
+   "count": 42,
+   "origin": "official-pairs",
+   "alt": [
+    "披肩",
+    "圍脖"
+   ]
+  },
+  {
+   "kr": "세이프티링",
+   "tw": "防禦戒指",
+   "category": "name",
+   "ids": [
+    2695
+   ],
+   "count": 2,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "하트파운데이션",
+   "tw": "頹廢眼鏡",
+   "category": "name",
+   "ids": [
+    5006
+   ],
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "호박모자",
+   "tw": "南瓜帽子",
+   "category": "name",
+   "ids": [
+    5134
+   ],
+   "count": 8,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "야구모자",
+   "tw": "棒球帽",
+   "category": "name",
+   "ids": [
+    5199,
+    5147
+   ],
+   "count": 3,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "빨간포션",
+   "tw": "紅色藥水",
+   "category": "name",
+   "ids": [
+    501
+   ],
+   "count": 5,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "파란포션",
+   "tw": "藍色藥水",
+   "category": "name",
+   "ids": [
+    505
+   ],
+   "count": 8,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "막대사탕",
+   "tw": "柺杖糖",
+   "category": "name",
+   "ids": [
+    530
+   ],
+   "count": 6,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "딸기",
+   "tw": "草莓",
+   "category": "name",
+   "ids": [
+    578
+   ],
+   "count": 17,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "엠펠리움",
+   "tw": "華麗金屬",
+   "category": "name",
+   "ids": [
+    714
+   ],
+   "count": 2,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "솜털",
+   "tw": "毛",
+   "category": "name",
+   "ids": [
+    914
+   ],
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "촉수",
+   "tw": "觸鬚",
+   "category": "name",
+   "ids": [
+    962
+   ],
+   "count": 4,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "모루",
+   "tw": "鐵砧",
+   "category": "name",
+   "ids": [
+    986
+   ],
+   "count": 5,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "크레이모어",
+   "tw": "十字巨劍",
+   "category": "name",
+   "ids": [
+    1172,
+    1163
+   ],
+   "count": 10,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "카타르",
+   "tw": "卡塔勒拳刃",
+   "category": "name",
+   "ids": [
+    1252,
+    1253
+   ],
+   "count": 56,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "그레이트액스",
+   "tw": "克萊伊特斧",
+   "category": "name",
+   "ids": [
+    1364
+   ],
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "완드",
+   "tw": "橡木魔杖",
+   "category": "name",
+   "ids": [
+    1604,
+    1605,
+    1606
+   ],
+   "count": 45,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "란테",
+   "tw": "流星鞭子",
+   "category": "name",
+   "ids": [
+    1956,
+    1957
+   ],
+   "count": 2,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "삿갓",
+   "tw": "草帽",
+   "category": "name",
+   "ids": [
+    2280,
+    5267
+   ],
+   "count": 7,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "아머",
+   "tw": "鐵製鎧甲",
+   "category": "name",
+   "ids": [
+    2312,
+    2313
+   ],
+   "count": 245,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "코로넷",
+   "tw": "黃金冠冕",
+   "category": "name",
+   "ids": [
+    2249
+   ],
+   "count": 3,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "망토",
+   "tw": "斗篷",
+   "category": "name",
+   "ids": [
+    2505,
+    2506
+   ],
+   "count": 125,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "매직아이즈",
+   "tw": "魔法眼帽",
+   "category": "name",
+   "ids": [
+    5138
+   ],
+   "count": 2,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "토끼머리띠",
+   "tw": "兔耳髮圈",
+   "category": "name",
+   "ids": [
+    5266
+   ],
+   "count": 3,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "모기향",
+   "tw": "蚊香",
+   "category": "name",
+   "ids": [
+    5586
+   ],
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "안테나",
+   "tw": "天線頭飾",
+   "category": "name",
+   "ids": [
+    5011
+   ],
+   "count": 4,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "투핸드소드",
+   "tw": "雙手巨劍",
+   "category": "name",
+   "ids": [
+    1157,
+    1158,
+    1159
+   ],
+   "count": 13,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "액스",
+   "tw": "斧",
+   "category": "name",
+   "ids": [
+    1301,
+    1302,
+    1303
+   ],
+   "count": 69,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "보우",
+   "tw": "弓",
+   "category": "name",
+   "ids": [
+    1701,
+    1702,
+    1703
+   ],
+   "count": 89,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "카이저너클",
+   "tw": "風靈拳套",
+   "category": "name",
+   "ids": [
+    1813,
+    1817
+   ],
+   "count": 3,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "하프",
+   "tw": "豎琴",
+   "category": "name",
+   "ids": [
+    1909,
+    1910
+   ],
+   "count": 13,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "마스크",
+   "tw": "口罩",
+   "category": "name",
+   "ids": [
+    2218,
+    2219
+   ],
+   "count": 37,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "영혼고리",
+   "tw": "光環",
+   "category": "name",
+   "ids": [
+    2282
+   ],
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "메일",
+   "tw": "鋼鐵鎖子甲",
+   "category": "name",
+   "ids": [
+    2314,
+    2315
+   ],
+   "count": 18,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "슬레이프니르",
+   "tw": "史雷普尼爾之靴",
+   "category": "name",
+   "ids": [
+    2410
+   ],
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "학사모",
+   "tw": "學士帽",
+   "category": "name",
+   "ids": [
+    5012,
+    5347
+   ],
+   "count": 3,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "로드서클릿",
+   "tw": "領導者頭箍",
+   "category": "name",
+   "ids": [
+    5268
+   ],
+   "count": 2,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "보물상자",
+   "tw": "老舊寶箱",
+   "category": "name",
+   "ids": [
+    7444
+   ],
+   "count": 5,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "튤립머리핀",
+   "tw": "鬱金香髮夾",
+   "category": "name",
+   "ids": [
+    5077
+   ],
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "매드바니",
+   "tw": "瘋狂兔寶寶",
+   "category": "name",
+   "ids": [
+    28902
+   ],
+   "count": 6,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "혓바닥요리",
+   "tw": "力量料理",
+   "category": "name",
+   "ids": [
+    12202
+   ],
+   "count": 4,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "그리브",
+   "tw": "重靴",
+   "category": "name",
+   "ids": [
+    2411,
+    2412
+   ],
+   "count": 11,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "떡",
+   "tw": "糕餅",
+   "category": "name",
+   "ids": [
+    555
+   ],
+   "count": 21,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "돋보기",
+   "tw": "放大鏡",
+   "category": "name",
+   "ids": [
+    611
+   ],
+   "count": 2,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "석탄",
+   "tw": "煤礦",
+   "category": "name",
+   "ids": [
+    1003
+   ],
+   "count": 3,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "세이버",
+   "tw": "騎兵之劍",
+   "category": "name",
+   "ids": [
+    1126,
+    1127
+   ],
+   "count": 11,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "다마스커스",
+   "tw": "大馬士革短劍",
+   "category": "name",
+   "ids": [
+    1222,
+    1226
+   ],
+   "count": 5,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "화살",
+   "tw": "箭矢",
+   "category": "name",
+   "ids": [
+    1750
+   ],
+   "count": 41,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "테일",
+   "tw": "幸運鞭子",
+   "category": "name",
+   "ids": [
+    1958,
+    1959
+   ],
+   "count": 55,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "햇",
+   "tw": "漁夫帽",
+   "category": "name",
+   "ids": [
+    2220,
+    2221
+   ],
+   "count": 48,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "학생모",
+   "tw": "學生帽",
+   "category": "name",
+   "ids": [
+    5016,
+    5349
+   ],
+   "count": 3,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "풍선껌",
+   "tw": "掉寶率倍增糖",
+   "category": "name",
+   "ids": [
+    12210
+   ],
+   "count": 11,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "코끼리모자",
+   "tw": "大象帽",
+   "category": "name",
+   "ids": [
+    5146
+   ],
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "마법캔디",
+   "tw": "魔法糖果",
+   "category": "name",
+   "ids": [
+    12596
+   ],
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "커세어",
+   "tw": "海盜船長帽",
+   "category": "name",
+   "ids": [
+    5019,
+    5163
+   ],
+   "count": 4,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "포츈소드",
+   "tw": "幸運短劍",
+   "category": "name",
+   "ids": [
+    1223
+   ],
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "꼬챙이",
+   "tw": "魔力之矛",
+   "category": "name",
+   "ids": [
+    1415
+   ],
+   "count": 6,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "스태프",
+   "tw": "智慧魔杖",
+   "category": "name",
+   "ids": [
+    1607,
+    1608,
+    1609
+   ],
+   "count": 85,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "금동전",
+   "tw": "金銅幣",
+   "category": "name",
+   "ids": [
+    7517
+   ],
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "스테이크",
+   "tw": "沙朗牛排",
+   "category": "name",
+   "ids": [
+    11706
+   ],
+   "count": 2,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "왕만두",
+   "tw": "大包子",
+   "category": "name",
+   "ids": [
+    14522
+   ],
+   "count": 3,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "전갈볶음",
+   "tw": "蠍子熱炒",
+   "category": "name",
+   "ids": [
+    12070
+   ],
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "맛탕",
+   "tw": "麻糖",
+   "category": "name",
+   "ids": [
+    12068
+   ],
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "클립",
+   "tw": "髮夾",
+   "category": "name",
+   "ids": [
+    2607
+   ],
+   "count": 7,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "혼합쥬스",
+   "tw": "混合果汁",
+   "category": "name",
+   "ids": [
+    12067
+   ],
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "환약",
+   "tw": "丸藥",
+   "category": "name",
+   "ids": [
+    14523
+   ],
+   "count": 4,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "알람가면",
+   "tw": "鐘怪假面",
+   "category": "name",
+   "ids": [
+    5086
+   ],
+   "count": 2,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "조개탕",
+   "tw": "蛤蜊湯",
+   "category": "name",
+   "ids": [
+    12053
+   ],
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "스틸",
+   "tw": "偷竊",
+   "category": "name",
+   "ids": [
+    29228
+   ],
+   "count": 17,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "찰떡",
+   "tw": "糯米糕",
+   "category": "name",
+   "ids": [
+    14525
+   ],
+   "count": 4,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "음표헤드폰",
+   "tw": "音符耳機",
+   "category": "name",
+   "ids": [
+    5151
+   ],
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "초록포션",
+   "tw": "綠色藥水",
+   "category": "name",
+   "ids": [
+    506
+   ],
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "파란허브",
+   "tw": "藍色藥草",
+   "category": "name",
+   "ids": [
+    510
+   ],
+   "count": 3,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "치즈",
+   "tw": "起士",
+   "category": "name",
+   "ids": [
+    548
+   ],
+   "count": 3,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "가래떡",
+   "tw": "條糕",
+   "category": "name",
+   "ids": [
+    556
+   ],
+   "count": 2,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "세뱃돈",
+   "tw": "紅包",
+   "category": "name",
+   "ids": [
+    668
+   ],
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "멘트",
+   "tw": "曼特花",
+   "category": "name",
+   "ids": [
+    708
+   ],
+   "count": 2,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "토마호크",
+   "tw": "風靈之斧",
+   "category": "name",
+   "ids": [
+    1368
+   ],
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "휩",
+   "tw": "瑪哪鞭子",
+   "category": "name",
+   "ids": [
+    1960,
+    1961
+   ],
+   "count": 20,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "수리검",
+   "tw": "飛鏢",
+   "category": "name",
+   "ids": [
+    13250
+   ],
+   "count": 71,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "해골반지",
+   "tw": "骷髏戒指",
+   "category": "name",
+   "ids": [
+    2609,
+    2715
+   ],
+   "count": 3,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "금관모자",
+   "tw": "黃金王冠",
+   "category": "name",
+   "ids": [
+    5666
+   ],
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "프람베르그",
+   "tw": "水紋之劍",
+   "category": "name",
+   "ids": [
+    1129,
+    1149
+   ],
+   "count": 3,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "힐",
+   "tw": "治癒術",
+   "category": "name",
+   "ids": [
+    29227
+   ],
+   "count": 44,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "길로틴",
+   "tw": "斬首之斧",
+   "category": "name",
+   "ids": [
+    1369
+   ],
+   "count": 25,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "양장본",
+   "tw": "精裝之書",
+   "category": "name",
+   "ids": [
+    1561
+   ],
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "캡",
+   "tw": "無邊帽",
+   "category": "name",
+   "ids": [
+    2226,
+    2227
+   ],
+   "count": 39,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "금반지",
+   "tw": "金戒指",
+   "category": "name",
+   "ids": [
+    2610
+   ],
+   "count": 4,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "연마제",
+   "tw": "研磨劑",
+   "category": "name",
+   "ids": [
+    14536
+   ],
+   "count": 8,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "은반지",
+   "tw": "銀戒指",
+   "category": "name",
+   "ids": [
+    2611
+   ],
+   "count": 2,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "피자",
+   "tw": "比薩",
+   "category": "name",
+   "ids": [
+    589
+   ],
+   "count": 2,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "떡국",
+   "tw": "年糕湯",
+   "category": "name",
+   "ids": [
+    669
+   ],
+   "count": 4,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "네이건",
+   "tw": "多刃尖刺刀",
+   "category": "name",
+   "ids": [
+    1130
+   ],
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "해머",
+   "tw": "鋼斧",
+   "category": "name",
+   "ids": [
+    1354,
+    1355,
+    1356
+   ],
+   "count": 21,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "묘르닐",
+   "tw": "雷神之錘",
+   "category": "name",
+   "ids": [
+    1530
+   ],
+   "count": 3,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "헬름",
+   "tw": "金屬頭盔",
+   "category": "name",
+   "ids": [
+    2228,
+    2229
+   ],
+   "count": 70,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "카마이타치",
+   "tw": "古錠劍",
+   "category": "name",
+   "ids": [
+    13009
+   ],
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "아슈라",
+   "tw": "匕首",
+   "category": "name",
+   "ids": [
+    13010,
+    13011,
+    13023
+   ],
+   "count": 4,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "가드",
+   "tw": "鐵盾",
+   "category": "name",
+   "ids": [
+    2101,
+    2102
+   ],
+   "count": 64,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "네코미미",
+   "tw": "咪咪帽",
+   "category": "name",
+   "ids": [
+    5099
+   ],
+   "count": 6,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "윈드호크",
+   "tw": "希爾之斧",
+   "category": "name",
+   "ids": [
+    1307
+   ],
+   "count": 19,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "폴액스",
+   "tw": "鐮戟",
+   "category": "name",
+   "ids": [
+    1419
+   ],
+   "count": 2,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "스패너",
+   "tw": "鈑手",
+   "category": "name",
+   "ids": [
+    1531
+   ],
+   "count": 3,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "커틀러스",
+   "tw": "狂擊之劍",
+   "category": "name",
+   "ids": [
+    13400,
+    1135
+   ],
+   "count": 2,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "송곳",
+   "tw": "破甲短錐",
+   "category": "name",
+   "ids": [
+    13017,
+    1230
+   ],
+   "count": 7,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "크라운",
+   "tw": "王冠",
+   "category": "name",
+   "ids": [
+    5165,
+    2235
+   ],
+   "count": 45,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "다식",
+   "tw": "茶食",
+   "category": "name",
+   "ids": [
+    12122
+   ],
+   "count": 2,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "버클러",
+   "tw": "圓盾",
+   "category": "name",
+   "ids": [
+    2103,
+    2104
+   ],
+   "count": 8,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "눈가리개",
+   "tw": "眼罩",
+   "category": "name",
+   "ids": [
+    2295
+   ],
+   "count": 4,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "유과",
+   "tw": "油果",
+   "category": "name",
+   "ids": [
+    12123
+   ],
+   "count": 2,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "무지개떡",
+   "tw": "彩色糕餅",
+   "category": "name",
+   "ids": [
+    12124
+   ],
+   "count": 2,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "컴뱃나이프",
+   "tw": "戰鬥短劍",
+   "category": "name",
+   "ids": [
+    13021,
+    1228
+   ],
+   "count": 3,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "꿀",
+   "tw": "蜂蜜",
+   "category": "name",
+   "ids": [
+    518
+   ],
+   "count": 6,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "로얄제리",
+   "tw": "蜂膠",
+   "category": "name",
+   "ids": [
+    526
+   ],
+   "count": 4,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "초콜렛",
+   "tw": "巧克力",
+   "category": "name",
+   "ids": [
+    558
+   ],
+   "count": 26,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "알",
+   "tw": "蛋",
+   "category": "name",
+   "ids": [
+    574
+   ],
+   "count": 293,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "오렌지",
+   "tw": "柳橙",
+   "category": "name",
+   "ids": [
+    582
+   ],
+   "count": 4,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "독약병",
+   "tw": "毒藥瓶",
+   "category": "name",
+   "ids": [
+    678
+   ],
+   "count": 4,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "카운터단검",
+   "tw": "反擊短劍",
+   "category": "name",
+   "ids": [
+    13022
+   ],
+   "count": 2,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "철",
+   "tw": "鐵",
+   "category": "name",
+   "ids": [
+    998
+   ],
+   "count": 39,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "텔레포테이션",
+   "tw": "瞬間移動",
+   "category": "name",
+   "ids": [
+    29229
+   ],
+   "count": 8,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "라이트엡실론",
+   "tw": "智天使之斧",
+   "category": "name",
+   "ids": [
+    1372
+   ],
+   "count": 2,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "스피어",
+   "tw": "長矛",
+   "category": "name",
+   "ids": [
+    1404,
+    1405,
+    1406
+   ],
+   "count": 88,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "롱혼",
+   "tw": "長角槍",
+   "category": "name",
+   "ids": [
+    1420
+   ],
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "망원경",
+   "tw": "望遠鏡",
+   "category": "name",
+   "ids": [
+    2296
+   ],
+   "count": 3,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "탐욕",
+   "tw": "貪婪",
+   "category": "name",
+   "ids": [
+    29046
+   ],
+   "count": 10,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "발그레",
+   "tw": "紅暈",
+   "category": "name",
+   "ids": [
+    5040
+   ],
+   "count": 3,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "쉴드",
+   "tw": "鋼盾",
+   "category": "name",
+   "ids": [
+    2105,
+    2106
+   ],
+   "count": 181,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "선글래스",
+   "tw": "太陽眼鏡",
+   "category": "name",
+   "ids": [
+    2201,
+    2202
+   ],
+   "count": 12,
+   "origin": "official-pairs",
+   "alt": [
+    "墨鏡"
+   ]
+  },
+  {
+   "kr": "소드",
+   "tw": "長劍",
+   "category": "name",
+   "ids": [
+    1101,
+    1102,
+    1103
+   ],
+   "count": 118,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "대거",
+   "tw": "大駒短劍",
+   "category": "name",
+   "ids": [
+    1213,
+    1214,
+    1215
+   ],
+   "count": 45,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "버스터",
+   "tw": "毀滅之斧",
+   "category": "name",
+   "ids": [
+    1357,
+    1358,
+    1359
+   ],
+   "count": 28,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "바이올린",
+   "tw": "小提琴",
+   "category": "name",
+   "ids": [
+    1901,
+    1902
+   ],
+   "count": 22,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "타이즈",
+   "tw": "緊身便衣",
+   "category": "name",
+   "ids": [
+    2330,
+    2331
+   ],
+   "count": 9,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "런닝셔츠",
+   "tw": "襯衫",
+   "category": "name",
+   "ids": [
+    2522,
+    2523
+   ],
+   "count": 2,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "글래스",
+   "tw": "眼鏡",
+   "category": "name",
+   "ids": [
+    2203,
+    2204
+   ],
+   "count": 25,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "우유",
+   "tw": "牛奶",
+   "category": "name",
+   "ids": [
+    519
+   ],
+   "count": 3,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "새우",
+   "tw": "蝦子",
+   "category": "name",
+   "ids": [
+    567
+   ],
+   "count": 5,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "송편",
+   "tw": "年糕",
+   "category": "name",
+   "ids": [
+    663
+   ],
+   "count": 2,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "강철",
+   "tw": "鋼鐵",
+   "category": "name",
+   "ids": [
+    999
+   ],
+   "count": 6,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "북",
+   "tw": "書",
+   "category": "name",
+   "ids": [
+    1550
+   ],
+   "count": 50,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "로프",
+   "tw": "鞭子",
+   "category": "name",
+   "ids": [
+    1950,
+    1951
+   ],
+   "count": 13,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "멜론",
+   "tw": "哈密瓜",
+   "category": "name",
+   "ids": [
+    6264
+   ],
+   "count": 15,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "이속변화포션",
+   "tw": "移速變化藥水",
+   "category": "name",
+   "ids": [
+    12016,
+    12017
+   ],
+   "count": 2,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "폭죽",
+   "tw": "鞭炮",
+   "category": "name",
+   "ids": [
+    12018
+   ],
+   "count": 16,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "꽃잎",
+   "tw": "花葉",
+   "category": "name",
+   "ids": [
+    2269
+   ],
+   "count": 7,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "코튼셔츠",
+   "tw": "棉襯衫",
+   "category": "name",
+   "ids": [
+    2301,
+    2302
+   ],
+   "count": 3,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "암수",
+   "tw": "暗水",
+   "category": "name",
+   "ids": [
+    12020
+   ],
+   "count": 2,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "응급처치상자",
+   "tw": "急救箱",
+   "category": "name",
+   "ids": [
+    12110
+   ],
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "판관모자",
+   "tw": "判官帽",
+   "category": "name",
+   "ids": [
+    5371
+   ],
+   "count": 2,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "언홀리터치",
+   "tw": "邪惡拳刃",
+   "category": "name",
+   "ids": [
+    1263
+   ],
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "태엽",
+   "tw": "上緊發條",
+   "category": "name",
+   "ids": [
+    10035
+   ],
+   "count": 16,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "면사포",
+   "tw": "婚禮頭紗",
+   "category": "name",
+   "ids": [
+    2206
+   ],
+   "count": 3,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "오리데오콘",
+   "tw": "神之金屬",
+   "category": "name",
+   "ids": [
+    984
+   ],
+   "count": 14,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "에르늄",
+   "tw": "鋁",
+   "category": "name",
+   "ids": [
+    985
+   ],
+   "count": 10,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "카르늄",
+   "tw": "鈣礦石",
+   "category": "name",
+   "ids": [
+    6223
+   ],
+   "count": 9,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "브라디움",
+   "tw": "鈽鐳礦石",
+   "category": "name",
+   "ids": [
+    6224
+   ],
+   "count": 20,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "완력",
+   "tw": "英雄之力",
+   "category": "name",
+   "ids": [
+    310914
+   ],
+   "count": 44,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "지력",
+   "tw": "英雄之慧",
+   "category": "name",
+   "ids": [
+    310917
+   ],
+   "count": 19,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "포춘쿠키",
+   "tw": "幸運餅乾",
+   "category": "name",
+   "ids": [
+    12541
+   ],
+   "count": 1,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "쿠나이",
+   "tw": "飛刀",
+   "category": "name",
+   "ids": [
+    1220001
+   ],
+   "count": 29,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "올마이티",
+   "tw": "萬能年糕",
+   "category": "name",
+   "ids": [
+    12883
+   ],
+   "count": 7,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "국수",
+   "tw": "湯麵",
+   "category": "name",
+   "ids": [
+    1100028
+   ],
+   "count": 19,
+   "origin": "official-pairs"
+  },
+  {
+   "kr": "냥다래",
+   "tw": "喵楊桃",
+   "category": "self-term",
+   "ids": [
+    200031,
+    200368,
+    200405,
+    200434,
+    200481
+   ],
+   "count": 123,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "스톤",
+   "tw": "石頭",
+   "category": "self-term",
+   "ids": [
+    200368,
+    200405,
+    200434,
+    200481,
+    200560
+   ],
+   "count": 51,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "바캉스",
+   "tw": "避暑",
+   "category": "self-term",
+   "ids": [
+    200438,
+    200439,
+    200440,
+    200441,
+    5456
+   ],
+   "count": 5,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "서머",
+   "tw": "夏日",
+   "category": "self-term",
+   "ids": [
+    200438,
+    200439,
+    200440,
+    200441
+   ],
+   "count": 4,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "계정한정",
+   "tw": "帳號限定",
+   "category": "self-term",
+   "ids": [
+    200031,
+    200368,
+    200405,
+    200434,
+    200481
+   ],
+   "count": 43,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "비매품",
+   "tw": "活動專用",
+   "category": "self-term",
+   "ids": [
+    104206,
+    11570,
+    23503,
+    22547,
+    22548
+   ],
+   "count": 61,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "전투교범",
+   "tw": "經驗值倍增書",
+   "category": "self-term",
+   "ids": [
+    200074,
+    14545,
+    13758,
+    14606,
+    14366
+   ],
+   "count": 36,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "하사품",
+   "tw": "賞賜品",
+   "category": "self-term",
+   "ids": [
+    12651,
+    12652,
+    12653,
+    12649,
+    12650
+   ],
+   "count": 5,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "달력",
+   "tw": "月曆",
+   "category": "self-term",
+   "ids": [
+    6337,
+    6338,
+    6339,
+    6328,
+    6329
+   ],
+   "count": 12,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "초기화권",
+   "tw": "重置券",
+   "category": "self-term",
+   "ids": [
+    22895,
+    17548,
+    22896,
+    6721,
+    6720
+   ],
+   "count": 6,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "스텟",
+   "tw": "屬性點",
+   "category": "self-term",
+   "ids": [
+    22895,
+    17548,
+    22896
+   ],
+   "count": 3,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "돌파",
+   "tw": "突破",
+   "category": "self-term",
+   "ids": [
+    6543,
+    6544
+   ],
+   "count": 2,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "보장권",
+   "tw": "保障券",
+   "category": "self-term",
+   "ids": [
+    1002188,
+    1002190,
+    1002192,
+    1002187,
+    1002189
+   ],
+   "count": 6,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "제련권",
+   "tw": "精煉券",
+   "category": "self-term",
+   "ids": [
+    22802,
+    17232,
+    100272
+   ],
+   "count": 3,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "프로모션",
+   "tw": "激發",
+   "category": "self-term",
+   "ids": [
+    200168,
+    200169
+   ],
+   "count": 2,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "응원",
+   "tw": "應援",
+   "category": "self-term",
+   "ids": [
+    103278,
+    12565,
+    5797,
+    5798,
+    12567
+   ],
+   "count": 14,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "기념",
+   "tw": "紀念",
+   "category": "self-term",
+   "ids": [
+    17429,
+    17430,
+    6767,
+    23021,
+    200168
+   ],
+   "count": 20,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "참가",
+   "tw": "參賽",
+   "category": "self-term",
+   "ids": [
+    12474
+   ],
+   "count": 1,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "우승",
+   "tw": "冠軍",
+   "category": "self-term",
+   "ids": [
+    480505
+   ],
+   "count": 1,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "전직",
+   "tw": "轉職",
+   "category": "self-term",
+   "ids": [
+    1000001,
+    1000002,
+    1000004
+   ],
+   "count": 3,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "쿠폰",
+   "tw": "兌換券",
+   "category": "self-term",
+   "ids": [
+    25840,
+    12407,
+    12413,
+    12476,
+    12644
+   ],
+   "count": 24,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "구급",
+   "tw": "急救",
+   "category": "self-term",
+   "ids": [
+    23485,
+    23486,
+    23487,
+    23488,
+    23489
+   ],
+   "count": 19,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "가디언",
+   "tw": "守護者",
+   "category": "self-term",
+   "ids": [
+    6465
+   ],
+   "count": 1,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "한맥푸드",
+   "tw": "韓麥食品",
+   "category": "self-term",
+   "ids": [
+    104174,
+    104537,
+    104175,
+    104538
+   ],
+   "count": 4,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "콜라보",
+   "tw": "合作",
+   "category": "self-term",
+   "ids": [
+    104174,
+    104537,
+    104175,
+    104538
+   ],
+   "count": 4,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "프론티어",
+   "tw": "邊境",
+   "category": "self-term",
+   "ids": [
+    105177,
+    105176,
+    105163,
+    105175,
+    105174
+   ],
+   "count": 56,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "특이점",
+   "tw": "奇異點",
+   "category": "self-term",
+   "ids": [
+    105162
+   ],
+   "count": 1,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "조율",
+   "tw": "調律",
+   "category": "self-term",
+   "ids": [
+    105177,
+    105176,
+    105163,
+    105175,
+    105174
+   ],
+   "count": 33,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "마력",
+   "tw": "魔力",
+   "category": "self-term",
+   "ids": [
+    313842,
+    1001997,
+    1002144,
+    22757,
+    1002332
+   ],
+   "count": 11,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "버프",
+   "tw": "增益",
+   "category": "self-term",
+   "ids": [
+    104233,
+    104205,
+    102454,
+    103050,
+    103051
+   ],
+   "count": 18,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "개다래",
+   "tw": "獼猴桃梗槍",
+   "category": "self-term",
+   "ids": [
+    101017
+   ],
+   "count": 1,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "개박하",
+   "tw": "貓薄荷隕石",
+   "category": "self-term",
+   "ids": [
+    101018
+   ],
+   "count": 1,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "그레이브",
+   "tw": "大地墳場",
+   "category": "self-term",
+   "ids": [
+    100964
+   ],
+   "count": 1,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "보급품",
+   "tw": "補給箱",
+   "category": "self-term",
+   "ids": [
+    14002,
+    14001,
+    14003
+   ],
+   "count": 3,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "무구",
+   "tw": "武具",
+   "category": "self-term",
+   "ids": [
+    102217,
+    102218,
+    102219,
+    102220,
+    102221
+   ],
+   "count": 7,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "광석상자",
+   "tw": "礦石寶盒",
+   "category": "self-term",
+   "ids": [
+    17677,
+    17718,
+    17761,
+    17794,
+    17884
+   ],
+   "count": 48,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "보상",
+   "tw": "獎勵",
+   "category": "self-term",
+   "ids": [
+    101148,
+    104466,
+    104465,
+    104464,
+    103444
+   ],
+   "count": 171,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "완성",
+   "tw": "完成",
+   "category": "self-term",
+   "ids": [
+    104465,
+    103444,
+    103440,
+    103441,
+    105620
+   ],
+   "count": 58,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "활성화",
+   "tw": "活性化",
+   "category": "self-term",
+   "ids": [
+    104464,
+    103443,
+    103442,
+    103439,
+    105619
+   ],
+   "count": 62,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "할",
+   "tw": "哈爾",
+   "category": "self-term",
+   "ids": [
+    1001983,
+    1001984,
+    1001982,
+    1001978,
+    1001979
+   ],
+   "count": 6,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "굿모닝스타",
+   "tw": "早安日星錘",
+   "category": "self-term",
+   "ids": [
+    1536
+   ],
+   "count": 1,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "꼬꼬마",
+   "tw": "小不點",
+   "category": "self-term",
+   "ids": [
+    12307,
+    13984,
+    14271,
+    16950,
+    13978
+   ],
+   "count": 7,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "러브앤젤",
+   "tw": "愛心天使",
+   "category": "self-term",
+   "ids": [
+    12287,
+    13915,
+    14009,
+    16939,
+    13942
+   ],
+   "count": 7,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "마일리지",
+   "tw": "里程",
+   "category": "self-term",
+   "ids": [
+    200144,
+    200191,
+    200214,
+    200256,
+    200291
+   ],
+   "count": 53,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "늘어진",
+   "tw": "懶洋洋",
+   "category": "self-term",
+   "ids": [
+    19157,
+    5279,
+    5330,
+    13502,
+    13676
+   ],
+   "count": 13,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "뒤엉킨",
+   "tw": "錯亂",
+   "category": "self-term",
+   "ids": [
+    450440,
+    450441,
+    480545,
+    480546,
+    470333
+   ],
+   "count": 8,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "낡은",
+   "tw": "老舊",
+   "category": "self-term",
+   "ids": [
+    22896,
+    12609,
+    12816,
+    5408,
+    12281
+   ],
+   "count": 8,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "레이싱",
+   "tw": "賽車",
+   "category": "self-term",
+   "ids": [
+    25274,
+    19202,
+    19396,
+    19191,
+    19203
+   ],
+   "count": 74,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "덕담",
+   "tw": "祝福",
+   "category": "self-term",
+   "ids": [
+    6347,
+    6348,
+    6349,
+    6350,
+    6351
+   ],
+   "count": 10,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "발자국",
+   "tw": "腳印",
+   "category": "self-term",
+   "ids": [
+    314066,
+    1002286,
+    313345,
+    1001772,
+    313957
+   ],
+   "count": 30,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "삼명수",
+   "tw": "生命水",
+   "category": "self-term",
+   "ids": [
+    17935,
+    17936,
+    17321,
+    17972,
+    17322
+   ],
+   "count": 30,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "라피네",
+   "tw": "守護精靈",
+   "category": "self-term",
+   "ids": [
+    23245
+   ],
+   "count": 1,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "묶음",
+   "tw": "束",
+   "category": "self-term",
+   "ids": [
+    766
+   ],
+   "count": 1,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "카드박스",
+   "tw": "卡片箱子",
+   "category": "self-term",
+   "ids": [
+    13878,
+    13885,
+    13884,
+    13928,
+    13931
+   ],
+   "count": 18,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "리벨리온",
+   "tw": "叛亂者",
+   "category": "self-term",
+   "ids": [
+    101038,
+    23137
+   ],
+   "count": 2,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "민스트럴",
+   "tw": "宮廷樂師",
+   "category": "self-term",
+   "ids": [
+    19200,
+    29343,
+    29344,
+    29345,
+    101033
+   ],
+   "count": 5,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "로그",
+   "tw": "盜賊",
+   "category": "self-term",
+   "ids": [
+    13928
+   ],
+   "count": 1,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "바댄",
+   "tw": "吟遊詩人舞孃",
+   "category": "self-term",
+   "ids": [
+    13929
+   ],
+   "count": 1,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "롤링",
+   "tw": "迴旋刀刃",
+   "category": "self-term",
+   "ids": [
+    100984
+   ],
+   "count": 1,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "리퍼슬래셔",
+   "tw": "迴旋十字斬",
+   "category": "self-term",
+   "ids": [
+    100985
+   ],
+   "count": 1,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "마그누스",
+   "tw": "十字驅魔",
+   "category": "self-term",
+   "ids": [
+    100977
+   ],
+   "count": 1,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "맘모스",
+   "tw": "猛瑪之力",
+   "category": "self-term",
+   "ids": [
+    101041
+   ],
+   "count": 1,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "메나스",
+   "tw": "致命威脅",
+   "category": "self-term",
+   "ids": [
+    100988
+   ],
+   "count": 1,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "메탈릭",
+   "tw": "重金屬",
+   "category": "self-term",
+   "ids": [
+    100998
+   ],
+   "count": 1,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "문라이트",
+   "tw": "月光",
+   "category": "self-term",
+   "ids": [
+    101001
+   ],
+   "count": 1,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "바레티르",
+   "tw": "聖槍刺擊",
+   "category": "self-term",
+   "ids": [
+    100966
+   ],
+   "count": 1,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "발칸",
+   "tw": "火神砲",
+   "category": "self-term",
+   "ids": [
+    100968,
+    24944,
+    24945
+   ],
+   "count": 3,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "베어러즈",
+   "tw": "送信者",
+   "category": "self-term",
+   "ids": [
+    22813,
+    102068
+   ],
+   "count": 2,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "리드미컬",
+   "tw": "節奏戰波",
+   "category": "self-term",
+   "ids": [
+    24922,
+    24923
+   ],
+   "count": 2,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "매지컬",
+   "tw": "魔力",
+   "category": "self-term",
+   "ids": [
+    313851,
+    313847,
+    100886
+   ],
+   "count": 3,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "멸화격",
+   "tw": "滅火擊",
+   "category": "self-term",
+   "ids": [
+    1270086,
+    1270085
+   ],
+   "count": 2,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "로벨리아",
+   "tw": "山梗菜",
+   "category": "self-term",
+   "ids": [
+    1002019,
+    300652
+   ],
+   "count": 2,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "묘소티스",
+   "tw": "勿忘我",
+   "category": "self-term",
+   "ids": [
+    1002018,
+    300653
+   ],
+   "count": 2,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "루나리나",
+   "tw": "月光花",
+   "category": "self-term",
+   "ids": [
+    300660
+   ],
+   "count": 1,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "먹보",
+   "tw": "貪吃鬼",
+   "category": "self-term",
+   "ids": [
+    300667
+   ],
+   "count": 1,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "먼치",
+   "tw": "蒙奇",
+   "category": "self-term",
+   "ids": [
+    1002069,
+    104386
+   ],
+   "count": 2,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "명중",
+   "tw": "命中",
+   "category": "self-term",
+   "ids": [
+    314665,
+    1002399,
+    314661,
+    1002395,
+    314662
+   ],
+   "count": 15,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "조율식",
+   "tw": "調律式",
+   "category": "self-term",
+   "ids": [
+    1002332,
+    1002331
+   ],
+   "count": 2,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "모듬요리",
+   "tw": "什錦料理",
+   "category": "self-term",
+   "ids": [
+    22539
+   ],
+   "count": 1,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "발키리",
+   "tw": "巴基力",
+   "category": "self-term",
+   "ids": [
+    18731
+   ],
+   "count": 1,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "마칭햇",
+   "tw": "指揮帽",
+   "category": "self-term",
+   "ids": [
+    14336,
+    14342
+   ],
+   "count": 2,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "막대과자",
+   "tw": "棒棒條",
+   "category": "self-term",
+   "ids": [
+    23227,
+    23282,
+    17449,
+    17272,
+    17274
+   ],
+   "count": 9,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "마력중독",
+   "tw": "魔力中毒",
+   "category": "self-term",
+   "ids": [
+    103358,
+    103357,
+    103356
+   ],
+   "count": 3,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "반신",
+   "tw": "半神",
+   "category": "self-term",
+   "ids": [
+    103460,
+    103459,
+    103458
+   ],
+   "count": 3,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "반지하",
+   "tw": "半地下",
+   "category": "self-term",
+   "ids": [
+    104470,
+    104469
+   ],
+   "count": 2,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "르간",
+   "tw": "蠕蟲",
+   "category": "self-term",
+   "ids": [
+    104473,
+    104472,
+    104471
+   ],
+   "count": 3,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "무한",
+   "tw": "無限",
+   "category": "self-term",
+   "ids": [
+    101167,
+    12885,
+    17264,
+    105715,
+    100874
+   ],
+   "count": 15,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "미스릴",
+   "tw": "迷思力",
+   "category": "self-term",
+   "ids": [
+    7757,
+    2552,
+    14388
+   ],
+   "count": 3,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "주문서",
+   "tw": "咒文書",
+   "category": "self-term",
+   "ids": [
+    14587,
+    13863,
+    14038,
+    16842
+   ],
+   "count": 4,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "보너스상자",
+   "tw": "獎勵箱子",
+   "category": "self-term",
+   "ids": [
+    14397,
+    14412,
+    14398,
+    14413,
+    14399
+   ],
+   "count": 19,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "보물지도",
+   "tw": "藏寶圖",
+   "category": "self-term",
+   "ids": [
+    7962,
+    7963,
+    7964,
+    7965
+   ],
+   "count": 4,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "보험증서",
+   "tw": "免掉啪證書",
+   "category": "self-term",
+   "ids": [
+    14157,
+    16790,
+    13580,
+    14189,
+    13581
+   ],
+   "count": 8,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "볼록거울",
+   "tw": "BOSS雷達",
+   "category": "self-term",
+   "ids": [
+    14168,
+    13583,
+    14192,
+    16799,
+    13582
+   ],
+   "count": 7,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "변종",
+   "tw": "異種",
+   "category": "self-term",
+   "ids": [
+    103352,
+    103351
+   ],
+   "count": 2,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "마제스틱",
+   "tw": "雄偉",
+   "category": "self-term",
+   "ids": [
+    5280,
+    13503,
+    13677
+   ],
+   "count": 3,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "쉘터",
+   "tw": "庇護",
+   "category": "self-term",
+   "ids": [
+    2132,
+    13956,
+    14020,
+    16276,
+    16904
+   ],
+   "count": 5,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "오브",
+   "tw": "之",
+   "category": "self-term",
+   "ids": [
+    2132,
+    13956,
+    14020,
+    16276,
+    16904
+   ],
+   "count": 9,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "성화주",
+   "tw": "聖火珠",
+   "category": "self-term",
+   "ids": [
+    7255,
+    7256,
+    7257,
+    7258,
+    7259
+   ],
+   "count": 8,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "박스",
+   "tw": "盒子",
+   "category": "self-term",
+   "ids": [
+    101948,
+    13936,
+    13934,
+    13935,
+    17292
+   ],
+   "count": 23,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "교환",
+   "tw": "兌換",
+   "category": "self-term",
+   "ids": [
+    25840,
+    16168,
+    16171,
+    16157,
+    16182
+   ],
+   "count": 33,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "마력서",
+   "tw": "魔力書",
+   "category": "self-term",
+   "ids": [
+    1002337,
+    1002335,
+    1002333,
+    1002336,
+    1002334
+   ],
+   "count": 5,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "젬스톤",
+   "tw": "魔力礦石",
+   "category": "self-term",
+   "ids": [
+    7710,
+    101042
+   ],
+   "count": 2,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "부스팅",
+   "tw": "蹦級",
+   "category": "self-term",
+   "ids": [
+    830000,
+    570000,
+    560000,
+    510002,
+    510001
+   ],
+   "count": 20,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "쥬스",
+   "tw": "汁",
+   "category": "self-term",
+   "ids": [
+    14563
+   ],
+   "count": 1,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "사이그룬",
+   "tw": "希格露恩",
+   "category": "self-term",
+   "ids": [
+    23924,
+    23195
+   ],
+   "count": 2,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "사이킥",
+   "tw": "超自然波",
+   "category": "self-term",
+   "ids": [
+    100967,
+    500042
+   ],
+   "count": 2,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "블라썸",
+   "tw": "玫瑰箭矢",
+   "category": "self-term",
+   "ids": [
+    1270137,
+    1270136
+   ],
+   "count": 2,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "선샤인",
+   "tw": "豔陽",
+   "category": "self-term",
+   "ids": [
+    101002
+   ],
+   "count": 1,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "센티멘탈",
+   "tw": "感傷",
+   "category": "self-term",
+   "ids": [
+    23440
+   ],
+   "count": 1,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "사령정화",
+   "tw": "死靈淨化",
+   "category": "self-term",
+   "ids": [
+    1270046,
+    1270045
+   ],
+   "count": 2,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "삭염락",
+   "tw": "奧義忍術",
+   "category": "self-term",
+   "ids": [
+    101009
+   ],
+   "count": 1,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "세비지래빗",
+   "tw": "蘿蔔重擊豬魂",
+   "category": "self-term",
+   "ids": [
+    101019
+   ],
+   "count": 1,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "사방신",
+   "tw": "四方神",
+   "category": "self-term",
+   "ids": [
+    24990,
+    24989
+   ],
+   "count": 2,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "브랜드",
+   "tw": "支配烙印",
+   "category": "self-term",
+   "ids": [
+    100957
+   ],
+   "count": 1,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "부메랑",
+   "tw": "迴旋斧",
+   "category": "self-term",
+   "ids": [
+    100969
+   ],
+   "count": 1,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "슈팅",
+   "tw": "銳利射擊",
+   "category": "self-term",
+   "ids": [
+    1270134,
+    1270135,
+    1270138,
+    1270139,
+    100992
+   ],
+   "count": 5,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "섀도우스펠",
+   "tw": "魅影念咒",
+   "category": "self-term",
+   "ids": [
+    100989
+   ],
+   "count": 1,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "세이지",
+   "tw": "賢者",
+   "category": "self-term",
+   "ids": [
+    13930
+   ],
+   "count": 1,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "스퀴럴",
+   "tw": "松鼠",
+   "category": "self-term",
+   "ids": [
+    12288,
+    13916,
+    14010,
+    16941,
+    13943
+   ],
+   "count": 7,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "스칼렛",
+   "tw": "緋紅",
+   "category": "self-term",
+   "ids": [
+    401056
+   ],
+   "count": 1,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "튜닉",
+   "tw": "外衣",
+   "category": "self-term",
+   "ids": [
+    2384,
+    13954,
+    14018,
+    16274,
+    16902
+   ],
+   "count": 5,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "실프",
+   "tw": "西爾芙",
+   "category": "self-term",
+   "ids": [
+    13932
+   ],
+   "count": 1,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "실피드",
+   "tw": "西爾菲德",
+   "category": "self-term",
+   "ids": [
+    2543,
+    13957,
+    14021,
+    16277,
+    16905
+   ],
+   "count": 5,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "시바세이즈",
+   "tw": "柴柴",
+   "category": "self-term",
+   "ids": [
+    200452,
+    200451,
+    200449,
+    200450,
+    103094
+   ],
+   "count": 5,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "언리미티드",
+   "tw": "無限",
+   "category": "self-term",
+   "ids": [
+    17278,
+    17602,
+    17673,
+    17783,
+    17478
+   ],
+   "count": 17,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "신서버",
+   "tw": "新伺服器",
+   "category": "self-term",
+   "ids": [
+    200494,
+    200493,
+    200492,
+    200489,
+    200490
+   ],
+   "count": 8,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "어드밴스드",
+   "tw": "進階",
+   "category": "self-term",
+   "ids": [
+    1270133,
+    1270132
+   ],
+   "count": 2,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "에플티오",
+   "tw": "艾普提歐",
+   "category": "self-term",
+   "ids": [
+    1270118,
+    1270117
+   ],
+   "count": 2,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "스틸파이터",
+   "tw": "鋼鐵戰士",
+   "category": "self-term",
+   "ids": [
+    14672,
+    14673
+   ],
+   "count": 2,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "오보로",
+   "tw": "朧",
+   "category": "self-term",
+   "ids": [
+    101037
+   ],
+   "count": 1,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "스트레인",
+   "tw": "史特連",
+   "category": "self-term",
+   "ids": [
+    100960
+   ],
+   "count": 1,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "신묘",
+   "tw": "神妙",
+   "category": "self-term",
+   "ids": [
+    12290,
+    12376,
+    12291,
+    12377
+   ],
+   "count": 4,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "왕눈이",
+   "tw": "大眼怪",
+   "category": "self-term",
+   "ids": [
+    300641
+   ],
+   "count": 1,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "월간",
+   "tw": "每月",
+   "category": "self-term",
+   "ids": [
+    200716,
+    200717,
+    200718,
+    200719,
+    200484
+   ],
+   "count": 12,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "음식상자",
+   "tw": "食物箱子",
+   "category": "self-term",
+   "ids": [
+    13811,
+    13812,
+    13813
+   ],
+   "count": 3,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "잠식당한",
+   "tw": "被侵蝕的",
+   "category": "self-term",
+   "ids": [
+    300646,
+    300645,
+    300644
+   ],
+   "count": 3,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "잠식된",
+   "tw": "被侵蝕的",
+   "category": "self-term",
+   "ids": [
+    550174,
+    500119,
+    560080,
+    510140,
+    590081
+   ],
+   "count": 18,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "이프리트",
+   "tw": "伊夫利特",
+   "category": "self-term",
+   "ids": [
+    14713,
+    200520,
+    200521,
+    200519,
+    200547
+   ],
+   "count": 28,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "정신력",
+   "tw": "精神力",
+   "category": "self-term",
+   "ids": [
+    312680,
+    312681,
+    312682,
+    312683,
+    312684
+   ],
+   "count": 8,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "액세서리",
+   "tw": "飾品",
+   "category": "self-term",
+   "ids": [
+    16220,
+    16223,
+    16221,
+    16224,
+    16222
+   ],
+   "count": 6,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "제련망치",
+   "tw": "精煉鎚",
+   "category": "self-term",
+   "ids": [
+    103635,
+    102214,
+    200126,
+    200127,
+    200129
+   ],
+   "count": 15,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "쥬덱스",
+   "tw": "審判",
+   "category": "self-term",
+   "ids": [
+    100979
+   ],
+   "count": 1,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "제네시스",
+   "tw": "創世之光",
+   "category": "self-term",
+   "ids": [
+    100958
+   ],
+   "count": 1,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "적뢰포",
+   "tw": "赤雷砲",
+   "category": "self-term",
+   "ids": [
+    24914,
+    24915
+   ],
+   "count": 2,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "익스플로시브",
+   "tw": "爆炸",
+   "category": "self-term",
+   "ids": [
+    24940,
+    24941
+   ],
+   "count": 2,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "잎새영력",
+   "tw": "葉靈",
+   "category": "self-term",
+   "ids": [
+    1270034,
+    1270033
+   ],
+   "count": 2,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "주청부",
+   "tw": "朱青府",
+   "category": "self-term",
+   "ids": [
+    1270043,
+    1270044
+   ],
+   "count": 2,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "존다",
+   "tw": "准它",
+   "category": "self-term",
+   "ids": [
+    22982,
+    17590,
+    101781,
+    101778,
+    101779
+   ],
+   "count": 24,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "진노",
+   "tw": "狂怒",
+   "category": "self-term",
+   "ids": [
+    102900
+   ],
+   "count": 1,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "이그링",
+   "tw": "蛋怪",
+   "category": "self-term",
+   "ids": [
+    300633
+   ],
+   "count": 1,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "이파링",
+   "tw": "伊帕靈",
+   "category": "self-term",
+   "ids": [
+    300634
+   ],
+   "count": 1,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "울캡",
+   "tw": "烏爾卡",
+   "category": "self-term",
+   "ids": [
+    5493,
+    14436
+   ],
+   "count": 2,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "웨파웨트",
+   "tw": "沃普瓦特",
+   "category": "self-term",
+   "ids": [
+    640067,
+    105419
+   ],
+   "count": 2,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "이스페타르",
+   "tw": "伊斯佩塔爾",
+   "category": "self-term",
+   "ids": [
+    530074,
+    105416
+   ],
+   "count": 2,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "카츄아",
+   "tw": "卡秋亞",
+   "category": "self-term",
+   "ids": [
+    19284,
+    28719,
+    1000274,
+    20817,
+    19283
+   ],
+   "count": 6,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "큐펫",
+   "tw": "寵物蛋",
+   "category": "self-term",
+   "ids": [
+    6142,
+    6131,
+    6129,
+    6883,
+    6169
+   ],
+   "count": 45,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "교환쿠폰",
+   "tw": "兌換券",
+   "category": "self-term",
+   "ids": [
+    6180,
+    6142,
+    6131,
+    6129,
+    6883
+   ],
+   "count": 47,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "초심자",
+   "tw": "初學者",
+   "category": "self-term",
+   "ids": [
+    28027,
+    18165,
+    26015,
+    21037,
+    13144
+   ],
+   "count": 23,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "쿠로진",
+   "tw": "黑神",
+   "category": "self-term",
+   "ids": [
+    103891,
+    28789,
+    510172
+   ],
+   "count": 3,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "캐스터",
+   "tw": "詠唱者",
+   "category": "self-term",
+   "ids": [
+    313838,
+    311400,
+    311401,
+    311402,
+    311403
+   ],
+   "count": 6,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "크레이니얼",
+   "tw": "骷髏",
+   "category": "self-term",
+   "ids": [
+    4849
+   ],
+   "count": 1,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "쿵푸팬더",
+   "tw": "功夫熊貓",
+   "category": "self-term",
+   "ids": [
+    200556,
+    200557
+   ],
+   "count": 2,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "천공의",
+   "tw": "天空",
+   "category": "self-term",
+   "ids": [
+    500134,
+    28145,
+    401115,
+    401059,
+    401116
+   ],
+   "count": 20,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "프레야",
+   "tw": "菲力亞",
+   "category": "self-term",
+   "ids": [
+    15003,
+    15004,
+    15005,
+    15006,
+    16200
+   ],
+   "count": 48,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "프리미엄",
+   "tw": "高級",
+   "category": "self-term",
+   "ids": [
+    104205,
+    23751,
+    103048,
+    200198,
+    23199
+   ],
+   "count": 26,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "펫",
+   "tw": "寵物",
+   "category": "self-term",
+   "ids": [
+    16358,
+    22764,
+    22528,
+    23153,
+    13701
+   ],
+   "count": 12,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "폭기",
+   "tw": "爆氣",
+   "category": "self-term",
+   "ids": [
+    100982
+   ],
+   "count": 1,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "폭화",
+   "tw": "爆火",
+   "category": "self-term",
+   "ids": [
+    24952,
+    24953
+   ],
+   "count": 2,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "풍창화",
+   "tw": "風槍花",
+   "category": "self-term",
+   "ids": [
+    101008
+   ],
+   "count": 1,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "페이탈",
+   "tw": "致命",
+   "category": "self-term",
+   "ids": [
+    1270014,
+    1270013,
+    1270015,
+    1270016
+   ],
+   "count": 4,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "호포",
+   "tw": "虎砲",
+   "category": "self-term",
+   "ids": [
+    100983
+   ],
+   "count": 1,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "현록포",
+   "tw": "玄鹿砲",
+   "category": "self-term",
+   "ids": [
+    1270031,
+    1270032
+   ],
+   "count": 2,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "플라첼라",
+   "tw": "普拉切拉",
+   "category": "self-term",
+   "ids": [
+    1270115,
+    1270116
+   ],
+   "count": 2,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "프렌지",
+   "tw": "狂暴",
+   "category": "self-term",
+   "ids": [
+    1270098,
+    1270097
+   ],
+   "count": 2,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "리액션",
+   "tw": "反應",
+   "category": "self-term",
+   "ids": [
+    1270098,
+    1270097
+   ],
+   "count": 2,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "픽키러쉬",
+   "tw": "小雞啄擊",
+   "category": "self-term",
+   "ids": [
+    101020
+   ],
+   "count": 1,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "판화된",
+   "tw": "雕刻",
+   "category": "self-term",
+   "ids": [
+    1002480,
+    1002482,
+    1002474,
+    1002479,
+    1002475
+   ],
+   "count": 32,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "파티",
+   "tw": "組隊",
+   "category": "self-term",
+   "ids": [
+    13913,
+    14589,
+    13912,
+    14588,
+    13914
+   ],
+   "count": 6,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "교범",
+   "tw": "教範",
+   "category": "self-term",
+   "ids": [
+    22614,
+    17455,
+    17520
+   ],
+   "count": 3,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "환타",
+   "tw": "芬達",
+   "category": "self-term",
+   "ids": [
+    11507,
+    5425,
+    11506,
+    5424,
+    11709
+   ],
+   "count": 5,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "힐링",
+   "tw": "治癒",
+   "category": "self-term",
+   "ids": [
+    102455,
+    105488,
+    1653,
+    16350,
+    16355
+   ],
+   "count": 6,
+   "origin": "self-translated"
+  },
+  {
+   "kr": "큐브",
+   "tw": "技能箱",
+   "category": "self-term",
+   "ids": [
+    23663,
+    101010,
+    101017,
+    101018,
+    100964
+   ],
+   "count": 113,
+   "origin": "self-translated",
+   "note": "official pairs: 쉐도우 큐브 = 影子技能箱 (12 件)"
+  }
+ ]
+}

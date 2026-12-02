@@ -74,8 +74,10 @@ export function catalogZhIds() {
 // An extra name is stored as a TW name (`nameSource:'tw'`) plus `nameFrom` so the resolver and its readers stay unchanged.
 export function loadExtraNames() {
   const extra = new Map();
-  for (const { itemId, name, source } of json('docs/ro-asset-index/item-names-tw-extra.json').entries) {
-    if (!Number.isInteger(itemId) || !HAN.test(name) || HANGUL.test(name) || !source) throw Error(`Bad extra name ${itemId}`);
+  for (const { itemId, name, source, selfTranslated } of json('docs/ro-asset-index/item-names-tw-extra.json').entries) {
+    // selfTranslated rows are our own glossary-based translations (replace them when an official name turns up).
+    if (!Number.isInteger(itemId) || !HAN.test(name) || HANGUL.test(name) || !source || (selfTranslated !== undefined && selfTranslated !== true)) throw Error(`Bad extra name ${itemId}`);
+    if (extra.has(itemId)) throw Error(`Duplicate extra name ${itemId}`);
     extra.set(itemId, name);
   }
   return extra;
