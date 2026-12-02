@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { countingGl, mountEngine, realData, settled } from './lib/odin-fx-k6a-host.mjs';
 import { actBytes, sampleSprite, sprBytes } from './lib/odin-fx-k6a-files.mjs';
-import { legacyFiles, legacyMissing, loadLegacy } from './lib/odin-fx-k6a-legacy.mjs';
+import { legacyFiles, legacyMissing, legacySrc, loadLegacy } from './lib/odin-fx-k6a-legacy.mjs';
 
 const SPRITE = globalThis.roOdinFxSprite, LIMIT = SPRITE.LIMIT, T0 = 1000;
 const missing = legacyMissing();
@@ -138,7 +138,7 @@ void test('K6a paths: a row is worked out once (the same object every spawn) and
 });
 void test('K6a legacy: fade and pulse are TwoDEffect.js twoDAlpha / twoDPulse (alphaMax 1) on every boundary', { skip: missing }, async () => {
   await loadLegacy();
-  const mod = await import('file:///' + (process.env.ODIN_LEGACY_ROOT || 'E:/codex-task-data/upstream/roBrowserLegacy').replaceAll('\\', '/') + '/src/Renderer/Effects/TwoDEffect.js');
+  const mod = await import('file:///' + legacySrc + '/Renderer/Effects/TwoDEffect.js');
   let checked = 0;
   for (const fadeInMs of [undefined, 0, 100, -5]) for (const fadeOutStartMs of [undefined, -1, 0, 200, 999.5, 1000.5]) for (const span of [1000, 150]) {
     for (const age of [0, 50, 99.5, 100, 150, 199, 200, 201, 999.75, 1000, 1001]) {

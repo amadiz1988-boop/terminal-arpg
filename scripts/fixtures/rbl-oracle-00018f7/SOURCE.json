@@ -1,0 +1,11 @@
+{
+  "repository": "https://github.com/MrAntares/roBrowserLegacy",
+  "sha": "00018f7458da9a43a2cfddd47c85891bcf3537c3",
+  "root": "src",
+  "license": "GPL-3.0 (same as roBrowser)",
+  "note": "G8L-211 G4: verbatim bytes of 00018f7 blobs the Legacy differential tests read but the vendored screen pipeline (rbl-entity-00018f7) does not import. Oracle only (scripts/lib/legacy-oracle.mjs); never shipped. Blob ids are git object ids.",
+  "blobs": {
+    "Network/PacketStructure.js": "d395280bbbadf20c0516bdd8658a84d1c44d423d",
+    "UI/Components/ChatBox/ChatBox.js": "406b1d5be7751f072caea99f86a2b912a419e960"
+  }
+}

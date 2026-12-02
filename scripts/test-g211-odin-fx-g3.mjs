@@ -1,19 +1,20 @@
 // G8L-211 odin G3: the FX asset scope now holds the effects and state sounds the eye is wired (or about to be wired) for.
 // Public entries only: the mounted eye (eye.effect / eye.sound through the sight lane), the real app.js sound wiring, and the generator's
 // exports. Expected files are literals read from roBrowserLegacy 00018f7 (DB/Effects/EffectTable.js line beside each id), and the same
-// literals are checked against the REAL Legacy module where the read-only snapshot is on the machine (lesson M71; ODIN_LEGACY_ROOT as the
-// table generators). What Legacy loads for a row: CYLINDER textureName -> data/texture/effect/<name>.tga (Renderer/Effects/Cylinder.js:186),
+// literals are checked against the REAL Legacy module from the in-repo 00018f7 oracle, scripts/lib/legacy-oracle.mjs
+// (lesson M71; G4). What Legacy loads for a row: CYLINDER textureName -> data/texture/effect/<name>.tga (Renderer/Effects/Cylinder.js:186),
 // STR file -> data/texture/effect/<file>.str (Renderer/EffectManager.js:117-136), 3D file -> data/texture/<file>
 // (Renderer/Effects/ThreeDEffect.js:483), wav -> data/wav/<wav>.wav (Renderer/EffectManager.js:738, Audio/SoundManager.js:80),
 // PRIM texture -> data/texture/effect/<texture>.tga (Renderer/Effects/EffectPrim.js:51, entered at Renderer/EffectManager.js:804).
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { LEGACY_SRC, legacyFile, legacyHas, legacyOracle } from './lib/legacy-oracle.mjs';
 import { assertBalanced, image, mountFx, realData, settled, strFixture } from './lib/odin-fx-fixture.mjs';
 import { attachOdinApp } from './lib/odin-fx-app-fixture.mjs';
 import { lane } from './lib/odin-state-lane.mjs';
@@ -94,15 +95,8 @@ function playStateSounds(h) {
 }
 
 // ---------- Legacy 00018f7, the real module (M71) ----------
-const legacyRoot = (process.env.ODIN_LEGACY_ROOT || 'E:/codex-task-data/upstream/roBrowserLegacy').replaceAll('\\', '/');
-const src = `${legacyRoot}/src`;
-function legacyState() {
-  if (!existsSync(`${src}/DB/Effects/EffectTable.js`)) return `Legacy differential not run: ${src} is not on this machine`;
-  const env = { ...process.env }; delete env.NODE_TEST_CONTEXT;
-  const head = spawnSync('git', ['-C', legacyRoot, 'rev-parse', 'HEAD'], { env, encoding: 'utf8', windowsHide: true });
-  return head.status === 0 && head.stdout.startsWith('00018f7') ? false : `Legacy differential not run: ${legacyRoot} is not the 00018f7 checkout`;
-}
-const legacyMissing = legacyState();
+const src = LEGACY_SRC; // G4: the in-repo 00018f7 oracle (scripts/lib/legacy-oracle.mjs); a corrupt copy throws, it never skips
+const legacyMissing = legacyOracle();
 if (legacyMissing) console.log(`SKIP ${legacyMissing}`);
 // EffectTable.js is imported as the module it is. Its own data modules (DB/Effects/*, the *Sim.js numbers, ArrowFlight.js) are real; a renderer /
 // UI / audio module is a stand-in that may be named but not called while the table is built (the rows the pack reads are plain data).
@@ -111,12 +105,12 @@ async function loadLegacyTable() {
   const real = specifier => /^DB\/Effects\/|Sim\.js$|^Renderer\/Effects\/ArrowFlight\.js$/.test(specifier);
   registerHooks({
     resolve(specifier, context, next) {
-      if (!/^[A-Z]\w*\//.test(specifier) || !existsSync(`${src}/${specifier}`)) return next(specifier, context);
+      if (!/^[A-Z]\w*\//.test(specifier) || !legacyHas(specifier)) return next(specifier, context);
       return { url: real(specifier) ? pathToFileURL(`${src}/${specifier}`).href : `${stubUrl}${specifier}`, shortCircuit: true };
     },
     load(url, context, next) {
       if (url.startsWith(stubUrl)) {
-        const specifier = url.slice(stubUrl.length), text = readFileSync(`${src}/${specifier}`, 'latin1');
+        const specifier = url.slice(stubUrl.length), text = readFileSync(legacyFile(specifier), 'latin1');
         const names = unique([...text.matchAll(/^export\s+(?:async\s+)?(?:const|let|var|function\*?|class)\s+([A-Za-z_$][\w$]*)/gm)].map(match => match[1]));
         const stub = `const stub = name => new Proxy(function () {}, { get: (_, key) => key === Symbol.for('odin-g3-legacy-stub') ? name : stub(name + '.' + String(key)),
           apply() { throw new Error('Legacy table initialisation called ' + name); }, construct() { throw new Error('Legacy table initialisation built ' + name); } });`;

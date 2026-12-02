@@ -8,10 +8,11 @@
 // A pull request that touched no input prints SKIP_NOT_TOUCHED (lib/mutation-scope.mjs); a push to main always runs.
 import assert from 'node:assert/strict';
 import { execFile, spawn } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { freemem } from 'node:os';
 import { before, describe, it, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { legacyOracle } from './lib/legacy-oracle.mjs';
 import { scopeDecision } from './lib/mutation-scope.mjs';
 import '../ops/ro-stack/dashboard/odin-state-tables.generated.js';
 import { stateCues } from '../ops/ro-stack/dashboard/odin-state-cues.mjs';
@@ -26,8 +27,7 @@ const RUN_BY = { [S]: [DRAW, LIFE, PERF, PAGE], [V]: [DRAW, PERF, PAGE], [CORE]:
 // A row with a named killer runs only that suite and only its matching cases: R2 (review f748ac7be MAJOR-R1-1) wants the Legacy differential
 // of onEntityVanish to kill the no-split mutant by itself. It needs the read-only Legacy snapshot, as that suite does.
 const LEGACY = 'scripts/test-g211-odin-state-cues-legacy.mjs';
-const LEGACY_MISSING = existsSync(`${(process.env.ODIN_LEGACY_ROOT || 'E:/codex-task-data/upstream/roBrowserLegacy').replaceAll('\\', '/')}/src/Engine/MapEngine/Entity.js`)
-  ? false : 'the Legacy snapshot is not on this machine (ODIN_LEGACY_ROOT)';
+const LEGACY_MISSING = legacyOracle(); // G4: the in-repo 00018f7 oracle (scripts/lib/legacy-oracle.mjs); a corrupt copy throws, it never skips
 const KILLER = { 'vanish: no reason split, against the real onEntityVanish': { suite: LEGACY, pattern: 'vanish reason' } };
 export const INPUTS = ['package-lock.json', ...Object.keys(RUN_BY).map(name => `ops/ro-stack/dashboard/${name}`), 'ops/ro-stack/dashboard/odin-state-cues.mjs',
   'ops/ro-stack/dashboard/odin-state-tables.generated.js', 'ops/ro-stack/dashboard/odin-entities.js', ...SUITES, LEGACY, 'scripts/test-g211-odin-state-draw-mutations.mjs',

@@ -3,10 +3,11 @@
 // Every expected value has a Legacy source (roBrowserLegacy 00018f7), cited per case; the colour rule is also checked against the REAL
 // EntityState.js setters (lesson 11/07 #604/#605: Legacy function vs our output), skipped with the reason where the snapshot is absent.
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
 import test from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { LEGACY_SRC, legacyOracle } from './lib/legacy-oracle.mjs';
 import '../ops/ro-stack/dashboard/odin-ground.js';
 import { createTimeline } from '../ops/ro-stack/dashboard/rift-viewer/rift-core.js';
 import { createSightStates } from '../ops/ro-stack/dashboard/odin-sight-states.mjs';
@@ -244,8 +245,8 @@ test('a re-entry of a known entity keeps its aura without a second one (Entity.j
 });
 
 // ---------- the Legacy setters, side by side (EntityState.js recalculateBlendingColor, isVisible) ----------
-const LEGACY = `${(process.env.ODIN_LEGACY_ROOT || 'E:/codex-task-data/upstream/roBrowserLegacy').replaceAll('\\', '/')}/src`;
-const noLegacy = existsSync(`${LEGACY}/Renderer/Entity/EntityState.js`) ? false : `Legacy differential not run: ${LEGACY} is not on this machine`;
+const LEGACY = LEGACY_SRC; // G4: the in-repo 00018f7 oracle (scripts/lib/legacy-oracle.mjs); a corrupt copy throws, it never skips
+const noLegacy = legacyOracle();
 if (noLegacy) console.log(`SKIP ${noLegacy}`);
 test('the drawn colour and visibility equal the real Legacy setters for random body / health / effect / virtue sequences', { skip: noLegacy }, async () => {
   globalThis.__odinDrawLegacy = { Sound: { playPosition() {}, play() {} }, Session: { Entity: null }, EffectManager: { spam() {}, remove() {} }, Configs: { getServer: () => null } };

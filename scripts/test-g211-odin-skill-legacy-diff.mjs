@@ -1,26 +1,26 @@
 // G8L-211 odin S15-A (M71): differential test. The REAL Legacy onEntityUseSkill / onEntityUseSkillToAttack and the real
 // EffectManager.spamSkill* / spamSkillMotion (function text cut from Engine/MapEngine/Entity.js and Renderer/EffectManager.js, real DB modules;
 // only EffectManager.spam() and browser objects are stubbed) run against skillCues for the same packets, and the effects, their order, the
-// speech and the action must agree. Needs the read-only Legacy snapshot (ODIN_LEGACY_ROOT, default below): skipped, with the reason printed, when absent.
+// speech and the action must agree. Oracle: the in-repo 00018f7 oracle, scripts/lib/legacy-oracle.mjs (G4: a corrupt copy throws).
 // Default is a sample (use: every id x 3 results x 9 pairs; skl: every id x 4 pairs x 4 types x 2 levels x 2 damages x 2 counts; motion: every id
 // -3..11000). ODIN_DIFF_FULL=1 widens the packet grid to the full review grid (about 2 minutes).
 // ODIN_CUES_MODULE overrides the module under test (negative control: an older skill-cues module must turn this test red).
 // Known, declared gaps (REPORT "沒做的事"): sk 271 (function row) and sk 425 (TK_SEVENWIND hard-coded branch). Sk 8217 is a Legacy undefined row that throws in Legacy itself.
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
 import test from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { LEGACY_SRC, legacyOracle } from './lib/legacy-oracle.mjs';
 import '../ops/ro-stack/dashboard/odin-skill-tables.generated.js';
 
-const legacyRoot = (process.env.ODIN_LEGACY_ROOT || 'E:/codex-task-data/upstream/roBrowserLegacy').replaceAll('\\', '/');
-const src = `${legacyRoot}/src`;
-const hasLegacy = existsSync(`${src}/DB/Skills/SkillEffect.js`);
+const src = LEGACY_SRC; // G4: the in-repo 00018f7 oracle (scripts/lib/legacy-oracle.mjs); a corrupt copy throws, it never skips
+const hasLegacy = !legacyOracle();
 const full = process.env.ODIN_DIFF_FULL === '1';
 const DECLARED_SKILLS = new Set([271, 425]);
 const LEGACY_THROWS = new Set([8217]);
 
-if (!hasLegacy) console.log(`SKIP test-g211-odin-skill-legacy-diff: Legacy snapshot not found at ${src} (set ODIN_LEGACY_ROOT)`);
+if (!hasLegacy) console.log(`SKIP test-g211-odin-skill-legacy-diff: Legacy snapshot not found at ${src} (scripts/lib/legacy-oracle.mjs)`);
 
 test('Legacy differential: use / skl / motion cues equal the real Legacy functions (Entity.js:1436-1514,1585-1734; EffectManager.js:1289-1297)', { skip: !hasLegacy && `no Legacy snapshot at ${src}` }, async () => {
   const stub = {

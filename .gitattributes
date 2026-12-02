@@ -305,6 +305,9 @@ scripts/fixtures/rbl-ground-00018f7/**/*.js -text whitespace=cr-at-eol
 scripts/fixtures/rbl-ground-00018f7/**/*.vs -text whitespace=cr-at-eol
 scripts/fixtures/rbl-ground-00018f7/**/*.fs -text whitespace=cr-at-eol
 scripts/fixtures/rbl-ground-00018f7/SOURCE.json text eol=lf
+# G8L-211 G4: Legacy oracle files outside the vendored closure (verbatim 00018f7 blobs).
+scripts/fixtures/rbl-oracle-00018f7/** -text whitespace=cr-at-eol
+scripts/fixtures/rbl-oracle-00018f7/SOURCE.json text eol=lf
 
 # S9 generator checks and provenance hashes require exact LF bytes.
 docs/project-control/odin-fx-v1-private-assets.json text eol=lf

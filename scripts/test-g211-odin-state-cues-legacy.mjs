@@ -3,17 +3,17 @@
 // onEntityStatusChange, processBlockStatus, addStateEffect, onEntityEmotion, onEntityAction (function text taken from the file),
 // Renderer/Entity/Entity.js set(), EntityState.js setters, EntityAura.js, StatusEffects.js. Stubs are leaves only: sound, attachments, EffectManager, UI.
 // Expected values come from those functions; a literal beside them is the Legacy result read from REVIEW r2-scenarios.
-// Without the read-only Legacy snapshot (ODIN_LEGACY_ROOT, as the generator) every test here is skipped with the reason.
+// Oracle: the in-repo 00018f7 oracle, scripts/lib/legacy-oracle.mjs (G4: a corrupt copy throws, nothing is skipped).
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
 import test from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { LEGACY_SRC, legacyFile, legacyOracle } from './lib/legacy-oracle.mjs';
 import '../ops/ro-stack/dashboard/odin-state-tables.generated.js';
 import { initialState, stateCues } from '../ops/ro-stack/dashboard/odin-state-cues.mjs';
 
-const src = `${(process.env.ODIN_LEGACY_ROOT || 'E:/codex-task-data/upstream/roBrowserLegacy').replaceAll('\\', '/')}/src`;
-const missing = existsSync(`${src}/Engine/MapEngine/Entity.js`) ? false : `Legacy differential not run: ${src} is not on this machine`;
+const src = LEGACY_SRC, missing = legacyOracle(); // G4: in-repo 00018f7 oracle; a corrupt copy throws, it never skips
 if (missing) console.log(`SKIP ${missing}`);
 const SEQUENCES = Number(process.env.ODIN_STATE_FUZZ_SEQ || 400);
 const EVENTS = 40;
@@ -345,7 +345,7 @@ test('out by every vanish reason x monster / player / own player: the aura and S
 });
 
 test('the entry packet carries state after bodyState, which is why the st pose wins; NEWENTRY / MOVEENTRY carry no state (PacketStructure.js:4660-4687,4692,4754)', { skip: missing }, () => {
-  const text = readFileSync(`${src}/Network/PacketStructure.js`, 'utf8');
+  const text = readFileSync(legacyFile('Network/PacketStructure.js'), 'utf8');
   const fields = name => {
     const start = text.indexOf(`PACKET.ZC.${name} = function`);
     assert.notEqual(start, -1, name);

@@ -4,17 +4,14 @@
 // Every other import is an inert stand-in (a callable proxy) that the code paths compared here never read.
 import { existsSync, readFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
-import { spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { LEGACY_SRC, legacyOracle } from './legacy-oracle.mjs';
 
-export const legacyRoot = (process.env.ODIN_LEGACY_ROOT || 'E:/codex-task-data/upstream/roBrowserLegacy').replaceAll('\\', '/');
-const src = `${legacyRoot}/src`;
-export function legacyMissing() {
-  if (!existsSync(`${src}/Renderer/Effects/TwoDEffect.js`)) return `Legacy differential not run: ${src} is not on this machine`;
-  const env = { ...process.env }; delete env.NODE_TEST_CONTEXT;
-  const head = spawnSync('git', ['-C', legacyRoot, 'rev-parse', 'HEAD'], { env, encoding: 'utf8', windowsHide: true });
-  return head.status === 0 && head.stdout.startsWith('00018f7') ? false : `Legacy differential not run: ${legacyRoot} is not the 00018f7 checkout`;
-}
+// G4: the in-repo 00018f7 oracle (scripts/lib/legacy-oracle.mjs) replaces the machine checkout and its `git rev-parse` check: every file
+// is its pinned 00018f7 blob, and a corrupt copy throws (it never skips).
+export const legacySrc = LEGACY_SRC;
+const src = LEGACY_SRC;
+export function legacyMissing() { return legacyOracle(); }
 
 // Real: the loaders, their BinaryReader/Struct, gl-matrix and the three files under test. Stand-ins read globalThis.__k6aLegacy[specifier].
 const REAL = new Set(['Loaders/Sprite.js', 'Loaders/Action.js', 'Utils/BinaryReader.js', 'Utils/Struct.js',

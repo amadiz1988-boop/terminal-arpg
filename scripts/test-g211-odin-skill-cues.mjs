@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { LEGACY_SRC, legacyOracle } from './lib/legacy-oracle.mjs';
 import '../ops/ro-stack/dashboard/odin-skill-tables.generated.js';
 import { skillCues } from '../ops/ro-stack/dashboard/odin-skill-cues.mjs';
 
@@ -540,11 +541,18 @@ test('table lookups ignore inherited object keys (constructor / toString are not
   assert.equal(act.source, 'DEFAULT');
 });
 
-// Generator behaviour. Needs the read-only Legacy snapshot (ODIN_LEGACY_ROOT, default below); skipped when this machine has none.
+// Generator behaviour. G4: the generator reads <root>/src, so S15-M3 and R2-m2 run it on a scratch mirror of the in-repo 00018f7 oracle
+// (scripts/lib/legacy-oracle.mjs; a corrupt copy throws, it never skips). S15-m5 still needs the machine snapshot (ODIN_LEGACY_ROOT, default
+// below): its "an exact mirror is up to date" expectation is red on the true 00018f7 bytes, because the committed table header hashes a CRLF
+// checkout; listed in docs/g211/legacy-parity.json knownOracleRed, not changed here.
 const legacyRoot = (process.env.ODIN_LEGACY_ROOT || 'E:/codex-task-data/upstream/roBrowserLegacy').replaceAll('\\', '/');
 const hasLegacy = existsSync(`${legacyRoot}/src/DB/Skills/SkillEffect.js`);
+legacyOracle();
+const oracleRoot = mkdtempSync(join(tmpdir(), 'odin-oracle-'));
+cpSync(LEGACY_SRC, join(oracleRoot, 'src'), { recursive: true });
+process.on('exit', () => rmSync(oracleRoot, { recursive: true, force: true }));
 const repoRoot = fileURLToPath(new URL('../', import.meta.url));
-const runGenerator = (cwd, mode, legacy = legacyRoot) => spawnSync(process.execPath, [join(cwd, 'scripts/generate-odin-skill-tables.mjs'), mode],
+const runGenerator = (cwd, mode, legacy = oracleRoot) => spawnSync(process.execPath, [join(cwd, 'scripts/generate-odin-skill-tables.mjs'), mode],
   { env: { ...process.env, ODIN_LEGACY_ROOT: legacy }, encoding: 'utf8', timeout: 60000 });
 
 // A scratch copy of the generator with its repo inputs, so skill names can be changed without touching the repo.
@@ -561,7 +569,7 @@ function scratchRepo(patchNames) {
   return dir;
 }
 
-test('S15-M3 generator: bracketed Latin note is dropped, HP / II pass, any other Latin letters stop the run', { skip: !hasLegacy }, () => {
+test('S15-M3 generator: bracketed Latin note is dropped, HP / II pass, any other Latin letters stop the run', () => {
   const dir = scratchRepo(entries => {
     entries[0].zhHantName = '測試技能(TEST NOTE)';
     entries[1].zhHantName = '恢復HP與SP二階II';
@@ -589,7 +597,7 @@ test('S15-M3 generator: bracketed Latin note is dropped, HP / II pass, any other
   } finally { globalThis.roOdinSkillTables = tables; rmSync(dir, { recursive: true, force: true }); }
 });
 
-test('R2-m2 generator: names are judged after NFKC by Script=Latin (full-width, accented, bracketed full-width stop; Roman numeral passes)', { skip: !hasLegacy }, () => {
+test('R2-m2 generator: names are judged after NFKC by Script=Latin (full-width, accented, bracketed full-width stop; Roman numeral passes)', () => {
   const nameOf = (id, text) => {
     const dir = scratchRepo(entries => { entries[0].zhHantName = text; });
     try {
