@@ -6,7 +6,7 @@ import { composeV3Root, readRootJson } from '../../scripts/lib/ro-appearance-v3-
 import { brotliCompressSync } from 'node:zlib';
 
 const oldV3 = rawBrowserStore().root;
-const { raw, ...v2fields } = oldV3;
+const { raw: _raw, ...v2fields } = oldV3;
 const newV2 = { ...v2fields, schema: 'ro-appearance-root-v2', assetSet: 'c'.repeat(64) };
 
 test('keeps raw verbatim, replaces v2 fields, names the file by content hash', () => {

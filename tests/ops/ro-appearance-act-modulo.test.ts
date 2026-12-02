@@ -17,7 +17,7 @@ function act(count: number) {
 }
 const offsets = (count: number, group: string, dir?: number) => {
   const groups = parsePack(makePack(spr, act(count), [group], undefined, dir).bytes).meta.groups[group].d;
-  return groups.map((d: any) => [d.f[0].l[0][2], d.iv]);
+  return groups.map((d: { iv: number; f: { l: number[][] }[] }) => [d.f[0].l[0][2], d.iv]);
 };
 
 test('actionSlot is the Legacy modulo for 0, 1, 7, 8, 40, 44, 104', () => {
