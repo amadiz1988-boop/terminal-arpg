@@ -9,7 +9,7 @@ const load = async path => (await import(path)).default;
 const [Entity, SpriteRenderer, Renderer, Camera, Thread, Client, Sprite, Action, DB, HatTable, RobeTable] = await Promise.all(['Renderer/Entity/Entity.js',
   'Renderer/SpriteRenderer.js', 'Renderer/Renderer.js', 'Renderer/Camera.js', 'Core/Thread.js', 'Core/Client.js', 'Loaders/Sprite.js', 'Loaders/Action.js',
   'DB/DBManager.js', 'DB/Items/HatTable.js', 'DB/Items/RobeTable.js'].map(path => load(`/rbl/${path}`)));
-const { buildAppearanceScene, paintCommand, decodeAppearanceImage, appearanceAction } = await import('/dash/appearance-paperdoll.mjs');
+const { buildAppearanceScene, paintCommand, decodeAppearanceImage } = await import('/dash/appearance-paperdoll.mjs');
 const { parseAppearancePack, PROFILE } = await import('/dash/appearance-pack.mjs');
 
 const NOW = 1e12, realNow = Date.now;
@@ -149,10 +149,7 @@ async function drawLegacy(item, c, mode = 'immediate') {
 // Ours: the controller's draw (appearance-paperdoll.mjs draw: save, imageSmoothingEnabled false, translate, paintCommand each) at scale 1.
 async function drawOurs(item, c, mode = 'immediate') {
   const ctx = c.getContext('2d'), plan = item.layers.map(role => ({ role, value: st.ours[role] }));
-  // Which ATTACK the paperdoll plays comes from appearanceAction (job x sex x weapon type); the weapon type is the item table's, as Legacy reads it (DBManager.js:2322).
-  const lookApi = { lookAsset: (kind, value) => (kind === 'weapon' ? { weaponType: DB.getWeaponType(value, true) } : { spriteId: value }) };
-  const action = appearanceAction({ job: st.IDS.job, hair: 0, weapon: item.layers.includes('weapon') ? st.IDS.weapon : 0, shield: 0, headBottom: 0, headTop: 0, headMid: 0, hairColor: 0, clothesColor: 0, robe: 0, sex: st.IDS.sex, body: 0 }, lookApi, item.action);
-  const scene = buildAppearanceScene({ plan, profile: PROFILE, action, dir: item.dir, headDir: 0, tick: 0 });
+  const scene = buildAppearanceScene({ plan, profile: PROFILE, action: item.action, dir: item.dir, headDir: 0, tick: 0 });
   const createCanvas = () => document.createElement('canvas');
   frame(mode, () => {
     ctx.clearRect(0, 0, c.width, c.height);

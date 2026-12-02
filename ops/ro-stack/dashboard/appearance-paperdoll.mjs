@@ -1,24 +1,14 @@
 import { createAppearanceLoader } from './appearance-loader.mjs';
-import { attackGroupFor } from './appearance-attack-group.mjs';
 
 // LOOK-CONTRACT §1.2: Native effective packet values, never equipment priority.
 const LOOK_FIELDS = ['job','hair','weapon','shield','headBottom','headTop','headMid','hairColor','clothesColor','robe','sex','body'];
 const HEAD = new Set(['hair','headTop','headMid','headBottom']);
 const EQUIPMENT = new Set(['headTop','headMid','headBottom','robe','weapon','shield']);
-const ACTIONS = new Set(['stand','walk','sit','attack','attack2','attack3']);
+const ACTIONS = new Set(['stand','walk','sit','attack']);
 export function normalizeAppearanceLook(input) {
   const look = Array.isArray(input) && input.length === 12 ? Object.fromEntries(LOOK_FIELDS.map((k,i) => [k,input[i]])) : input;
   if (!look || !LOOK_FIELDS.every(k => Number.isSafeInteger(look[k]) && look[k] >= 0) || look.sex > 1 || look.body > 1) return null;
   return Object.fromEntries(LOOK_FIELDS.map(k => [k,look[k]]));
-}
-
-/** The pack group a state's action plays. 'attack' is Legacy's ATTACK -> ATTACK1/2/3 by weapon (EntityAction.js:94-112), never READYFIGHT. */
-export function appearanceAction(input, lookApi, action) {
-  if (action !== 'attack') return action;
-  const look = normalizeAppearanceLook(input);
-  if (!look || !lookApi?.lookAsset) return action;
-  const weaponType = look.weapon === 0 ? 0 : lookApi.lookAsset('weapon',look.weapon)?.weaponType;
-  return attackGroupFor({job:look.job,sex:lookApi.lookAsset('sex',look.sex)?.spriteId,weaponType});
 }
 
 // Job ids A0 may not carry a body for -> the job whose body they use (scripts/data/ro-job-table.json "base").
@@ -267,11 +257,10 @@ export function createAppearancePaperdoll({loader,lookApi,canvas,fit = globalThi
   const setStatus = next => { status = next; onStatusChange(next); };
   const createCanvas = () => documentRef.createElement('canvas');
   const wake = () => { if (ownRaf && visible && !destroyed && bounds && raf === null) raf = requestFrame(tick => { raf = null; draw(tick); wake(); }); };
-  const live = () => ({...state,action:appearanceAction(state.look,lookApi,state.action)});
   function clear() { ctx.clearRect(0,0,canvas.width,canvas.height); }
   function materialize() {
     plan = plan.map(p => ({...p,value:loader.peek(p.need)}));
-    const options = {plan,profile,...live(),tick:0};
+    const options = {plan,profile,...state,tick:0};
     const bodyReady = profile && buildAppearanceScene(options).commands.some(c => c.role === 'body' && c.image);
     bounds = profile ? measureAppearanceBounds(options) : null;
     setStatus(bodyReady || state.look?.job === 32767 ? 'ready' : 'unavailable');
@@ -295,7 +284,7 @@ export function createAppearancePaperdoll({loader,lookApi,canvas,fit = globalThi
     if (!visible || destroyed || current !== generation) return;
     const root = loader.snapshot().root; if (!root) { setStatus('unavailable'); return; }
     profile = root.profile;
-    const resolved = resolveAppearance(state.look,root,lookApi,live()); plan = resolved.plan;
+    const resolved = resolveAppearance(state.look,root,lookApi,state); plan = resolved.plan;
     await loader.request('paperdoll',resolved.needs,current);
     if (!visible || destroyed || current !== generation) return;
     materialize(); wake();
@@ -304,7 +293,7 @@ export function createAppearancePaperdoll({loader,lookApi,canvas,fit = globalThi
     clear();
     if (!visible || destroyed || !profile || !bounds) return {commands:[],frames:{}};
     if (startedAt === null) startedAt = tick;
-    const scene = buildAppearanceScene({plan,profile,...live(),tick:tick-startedAt});
+    const scene = buildAppearanceScene({plan,profile,...state,tick:tick-startedAt});
     const width = canvas.clientWidth || canvas.width, height = canvas.clientHeight || canvas.height;
     if (canvas.width !== width || canvas.height !== height) {canvas.width=width;canvas.height=height;}
     const layout = fit.fitLayout(bounds,width,height,{x:0,y:0},fit.SHADOW,fine ? 'fine' : Boolean(globalThis.matchMedia?.('(max-width: 720px)').matches));

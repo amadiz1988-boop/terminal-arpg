@@ -10,13 +10,13 @@ import { hugeInput } from './ro-appearance-r6-case.mjs';
 const i32 = n => { const b = Buffer.alloc(4); b.writeInt32LE(n); return b; };
 const f32 = n => { const b = Buffer.alloc(4); b.writeFloatLE(n); return b; };
 function actions(empty) {
-  const parts = [Buffer.from([65, 67, 5, 2, 96, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])];
-  for (let a = 0; a < 96; a++) {
+  const parts = [Buffer.from([65, 67, 5, 2, 40, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])];
+  for (let a = 0; a < 40; a++) {
     if (empty(a)) { parts.push(i32(0)); continue; }
     parts.push(i32(1), Buffer.alloc(32), i32(1), i32(0), i32(0), i32(8), i32(0),
       Buffer.from([255,255,255,255]), f32(1), f32(1), i32(0), i32(1), i32(0), i32(0), i32(-1), i32(0));
   }
-  parts.push(i32(0)); for (let a = 0; a < 96; a++) parts.push(f32(1));
+  parts.push(i32(0)); for (let a = 0; a < 40; a++) parts.push(f32(1));
   return Buffer.concat(parts);
 }
 export async function emptyCase() {
@@ -56,7 +56,7 @@ export async function aggregateCase() {
     const bad = { kind: 'head', id: 1, sex: 'male', key: 'aggregate', ...data, spr: Buffer.concat(parts) };
     const result = buildAppearance({ out: dir, client: sha256('aggregate'), assets: [bad, { ...bad, id: 2, key: 'valid', ...data }], deferOversize: true });
     assert.equal(result.oversizeDeferred.length, 1); assert.equal(result.oversizeDeferred[0].key, bad.key);
-    assert.equal(result.oversizeDeferred[0].directions.length, 48);
+    assert.equal(result.oversizeDeferred[0].directions.length, 32);
     assert.equal(result.oversizeDeferred[0].directions.filter(d => d.enc > 524288).length, 3);
     const loaded = await readAppearance(dir, result.rootRel), head = [...loaded.shards.values()][0];
     assert.equal(head.entries['1'], undefined); assert(head.entries['2'].male);
