@@ -17,8 +17,8 @@ const client = LIVE ? createGachaClient({redeemRate: itemId => gachaRedeemRate(c
 // scripts/test-gacha-web.mjs).
 export const WORLD_TREE_BGM = ['/ro/client/bgm/g121-let-it-out.mp3', '/ro/client/bgm/g121-hioriyitai.mp3', '/ro/client/bgm/g121-homura.mp3', '/ro/client/bgm/g121-ai-wo-komete-hanataba-wo.mp3', '/ro/client/bgm/g121-beautiful.mp3'];
 const SRC = LIVE
-  ? {gods: '/api/gacha/assets/gods/', exchange: '/api/gacha/assets/exchange/', items: '/ro/client/items/', bgm: (i) => WORLD_TREE_BGM[i]}
-  : {gods: '/gods/', exchange: '/exchange/', items: '/items/', bgm: (i) => '/bgm/' + i + '.mp3'};
+  ? {gods: '/api/gacha/assets/gods/', exchange: '/api/gacha/assets/exchange/', bgm: (i) => WORLD_TREE_BGM[i]}
+  : {gods: '/gods/', exchange: '/exchange/', bgm: (i) => '/bgm/' + i + '.mp3'};
 const $ = (s, r = document) => r.querySelector(s);
 const el = (tag, cls = '', text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; };
 const params = new URLSearchParams(location.search);
@@ -125,7 +125,7 @@ addEventListener('resize', shockScale);
 // ---------- demo draws ----------
 const machineKeys = () => Object.keys(pools.machines);
 const weighted = (list, w) => { let r = Math.random() * list.reduce((s, x) => s + w(x), 0); for (const x of list) { r -= w(x); if (r <= 0) return x; } return list[list.length - 1]; };
-const icon = (id) => SRC.gods + 'item-icons/' + id + '.png';
+const itemImage = id => id === 'gacha-currency' ? Object.assign(el('img'), {src: COIN, alt: ''}) : window.roAssetResolver.createItemIconImage(id);
 function refineCost(n) { return previewGachaCost('refine', 1, n); }
 function drawOnce(key) {
   const m = pools.machines[key];
@@ -165,7 +165,7 @@ const ENDINGS = [
 const landingProfile = () => [...RUN, ...ENDINGS[Math.floor(Math.random() * ENDINGS.length)]()];
 function itemNode(it, target = false) {
   const n = el('div', 'gr-item' + (target ? ' gr-target' : '')); n.style.setProperty('--t', TIER_RGB[it.tier] || TIER_RGB.E);
-  const img = el('img'); img.alt = ''; img.src = icon(it.id); img.onerror = () => img.remove(); n.append(img);
+  n.append(itemImage(it.id));
   if (it.tier && 'ABCD'.includes(it.tier)) n.append(el('span', 'tier', it.tier + '賞'));
   if (it.qty > 1) n.append(el('span', 'q', '×' + it.qty));
   return n;
@@ -244,7 +244,7 @@ class GachaReveal {
       jet.style.setProperty('--x', (Math.cos(a) * d).toFixed(0) + 'px'); jet.style.setProperty('--y', (Math.sin(a) * d * 0.8).toFixed(0) + 'px');
       jet.style.setProperty('--s', (0.8 + Math.random() * 0.8).toFixed(2)); jet.style.animationDelay = (Math.random() * 400).toFixed(0) + 'ms'; stage.append(jet);
     }
-    const card = el('div', 'gr-show-card'), img = el('img'); img.alt = ''; img.src = icon(res.id); img.onerror = () => img.remove(); card.append(img);
+    const card = el('div', 'gr-show-card'); card.append(itemImage(res.id));
     stage.append(el('div', 'gr-show-halo'), card);
     if ('ABCD'.includes(res.tier)) stage.append(el('span', 'gr-show-tier', res.tier + '賞'));
     box.append(stage, el('div', 'gr-show-name', res.name + (res.qty > 1 ? ' ×' + res.qty : '')));
@@ -505,7 +505,7 @@ function renderGacha() {
   if (showNotice && key === 'refine') {
     const n = el('div', 'notice'); n.append(el('b', '', '內容物與機率'));
     const list = el('ul', 'prize-list');
-    for (const p of m.prizes) { const li = el('li'); const img = el('img'); img.alt = ''; img.src = icon(p.id); img.onerror = () => img.remove(); li.append(img, el('span', '', p.n + (p.qty > 1 ? ' ×' + p.qty : '')), el('b', '', p.pct + '%')); list.append(li); }
+    for (const p of m.prizes) { const li = el('li'); li.append(itemImage(p.id), el('span', '', p.n + (p.qty > 1 ? ' ×' + p.qty : '')), el('b', '', p.pct + '%')); list.append(li); }
     n.append(list); n.onclick = () => { showNotice = false; renderGacha(); }; box.append(n);
   }
   if (showNotice && key !== 'refine') {
@@ -605,7 +605,7 @@ function renderExchangeIOS(root, opt) {
     reg(m, it.key, inSheet ? 'sm' : 'm'); reg(p, it.key, inSheet ? 'sp' : 'p');
     s.append(m, v, p); return s;
   }
-  function art(it) { const a = iosxEl('div', 'iosx-art'); if (it.img) { const i = iosxEl('img'); i.src = it.img; i.alt = ''; i.onerror = () => i.remove(); a.append(i); } return a; }
+  function art(it) { const a = iosxEl('div', 'iosx-art'); a.append(itemImage(it.itemId)); return a; }
   function row(it) {
     const q = sel[it.key] || 0, r = iosxEl('div', 'iosx-row tier-' + it.tier.toLowerCase() + (q ? ' sel' : ''));
     r.setAttribute('role', 'button'); r.tabIndex = 0; r.setAttribute('data-key', it.key); reg(r, it.key, 'row');
@@ -696,7 +696,7 @@ function renderExchange() {
     const slotKey = c => c.source + ':' + (c.row.storageIndex ?? c.row.inventoryIndex);
     const items = choices.map(c => ({key: slotKey(c), name: c.row.name || window.roAssetResolver.resolveItemAsset({itemId: c.row.itemId}).name,
       tier: c.tier, source: c.source === 'storage' ? 'storage' : 'inventory', amount: c.row.amount,
-      img: window.roAssetResolver.resolveItemAsset({itemId: c.row.itemId}).asset?.webPath, choice: c}));
+      itemId: c.row.itemId, choice: c}));
     redeemSelection ||= {};
     const ex = el('div', 'iosx-host'); root.append(ex);
     renderExchangeIOS(ex, {variant: 'c', items, rates: GACHA_POLICY.rates, coinSrc: COIN, selection: redeemSelection,
@@ -708,7 +708,7 @@ function renderExchange() {
   }
   // PREVIEW: same split-view component on local demo data (PREVIEW_STORAGE marks which demo cards sit in storage).
   const items = CARDS.filter(c => state.cards[c.key] > 0).map(c => ({key: c.key, name: c.name, tier: c.pool,
-    source: PREVIEW_STORAGE.has(c.key) ? 'storage' : 'inventory', amount: state.cards[c.key], img: SRC.items + c.key + '.png'}));
+    source: PREVIEW_STORAGE.has(c.key) ? 'storage' : 'inventory', amount: state.cards[c.key], itemId: c.id}));
   const ex = el('div', 'iosx-host'); root.append(ex);
   window.__gachaExchange = renderExchangeIOS(ex, {variant: 'c', items, rates: pools.exchange.rates, coinSrc: COIN, selection: sel, disabled: busy,
     onConfirm: (picks, total) => {

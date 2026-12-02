@@ -10,6 +10,8 @@
     "game/ro/world/simulation.ts": 864,
     "ops/ro-stack/dashboard.mjs": 13397,
     "ops/ro-stack/dashboard/app.js": 11811,
+    "ops/ro-stack/dashboard/odin-rbl-bundle/odin-rbl-stage.js": 3516,
+    "ops/ro-stack/dashboard/state-delta.js": 803,
     "ops/ro-stack/krm-executor-contract.mjs": 2337,
     "ops/ro-stack/krm-release-executor.mjs": 1703,
     "ops/ro-stack/krm-rollover-admission.mjs": 1110,
@@ -38,6 +40,18 @@
         "file": "ops/ro-stack/server-manager/RoServerManager.Core.psm1",
         "commit": "83a5d45d152f1c1141089f82994119554880aa03",
         "reason": "W1-B 保留原分支已驗收的 888 行 PowerShell 模組與原始 bytes。服務控制、私有 script scope 與 Export-ModuleMember 共用模組作用域；本批僅離線整合，拆分需另驗證載入及實際 lifecycle，留待有授權的獨立工作。"
+      },
+      {
+        "task": "G8L-211 U3 R3",
+        "file": "ops/ro-stack/dashboard/odin-rbl-bundle/odin-rbl-stage.js",
+        "commit": "d706093158a2cc9174c4310a2e83c053f92dbc2d",
+        "reason": "登記主線既有的 3,516 行 Legacy 生成束；保留原始位元組，不在圖示工作拆分執行期載入。"
+      },
+      {
+        "task": "G8L-211 U3 R3",
+        "file": "ops/ro-stack/dashboard/state-delta.js",
+        "commit": "d706093158a2cc9174c4310a2e83c053f92dbc2d",
+        "reason": "登記主線既有的 803 行狀態串流模組；保留原始位元組，不在圖示工作拆分串流程式。"
       }
     ]
   },

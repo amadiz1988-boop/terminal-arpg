@@ -26,7 +26,10 @@ export function rblKeyOfPath(pathname) {
 
 const TYPES = { '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.bmp': 'image/bmp', '.jpg': 'image/jpeg', '.tga': 'application/octet-stream' };
 
-export function createRblClientStatic({ publicRoot }) {
+// Legacy FileManager.js:246-300 uses the original resource key. DOM callers can use its immutable PNG variant.
+const itemPngPath = /^\/ro\/client\/rbl\/item\/([0-9a-f]{64})\.png$/u;
+const itemIdPath = /^\/ro\/client\/rbl\/item\/([1-9]\d{0,15})\.png$/u;
+export function createRblClientStatic({ publicRoot, itemIcons }) {
   let cached = null; // { mtimeMs, files: Map<key, sha>, shared: Map<sha, url under /ro/client/> }
   async function index() {
     const file = join(publicRoot, RBL_INDEX_PATH);
@@ -45,28 +48,43 @@ export function createRblClientStatic({ publicRoot }) {
     return cached;
   }
   return async function serveRblClient(pathname, response, request, securityHeaders) {
-    if (!namespace.test(pathname)) return null;
+    const byId = itemIdPath.exec(pathname)?.[1];
+    let png = itemPngPath.exec(pathname)?.[1];
+    if (!byId && !png && !namespace.test(pathname)) return null;
     if (!['GET', 'HEAD'].includes(request.method)) return false;
     const key = rblKeyOfPath(pathname); // null (undecodable) is in no index
     let content, sha, encoded = false;
     try {
-      const tree = await index();
-      sha = tree?.files.get(key);
+      // Keep the content hash lookup in one server-side table. The client only needs the IDs it can show.
+      if (byId) {
+        const target = itemIcons?.().paths.get(Number(byId));
+        const privateIcon = target?.startsWith('/api/gacha/assets/');
+        if (privateIcon || target?.startsWith('/ro/client/fx/')) {
+          response.writeHead(302, { ...securityHeaders, location: target, 'cache-control': privateIcon ? 'private, no-store' : 'public, max-age=60' });
+          response.end();
+          return true;
+        }
+        png = itemPngPath.exec(target)?.[1];
+        if (!png) return false;
+      }
+      const tree = png ? null : await index();
+      sha = png ? (itemIcons?.().pngShas.has(png) ? png : null) : tree?.files.get(key);
+      if (!sha && key?.includes('/item/') && key.endsWith('.bmp')) sha = itemIcons?.().assets.get(key)?.bmpSha;
       if (!sha) return false;
-      const url = tree.shared.get(sha);
+      const url = tree?.shared.get(sha);
       // An <audio> element asks for an mp3 in byte ranges (iOS Safari needs them): the owner's route (dashboard.mjs serveMediaRange) answers those, so a shared mp3 is only pointed there.
       if (url && key.endsWith('.mp3')) { response.writeHead(302, { ...securityHeaders, location: url, 'cache-control': 'public, max-age=86400' }); response.end(); return true; }
       // G8L-211 A1 (plan B.5): obj/<sha>.bin.br is the same bytes brotli'd (scripts/generate-odin-rbl-assets.mjs); a client that takes br gets it,
       // as the appearance packs are served (appearance-static.mjs). A format already compressed has none: the .bin itself.
-      if (!url && representation(request.headers?.['accept-encoding']) === 'br') {
+      if (!png && !url && representation(request.headers?.['accept-encoding']) === 'br') {
         content = await readFile(join(publicRoot, 'ro/client/rbl/obj', `${sha}.bin.br`)).catch(() => null);
         encoded = content !== null;
       }
       content ??= await readFile(url ? join(publicRoot, url.slice(1)) : join(publicRoot, 'ro/client/rbl/obj', `${sha}.bin`));
     } catch { return false; }
     const etag = `"${sha}${encoded ? '.br' : ''}"`; // a representation of its own (RFC 9110 8.8.3)
-    const headers = { ...securityHeaders, 'content-type': TYPES[key.slice(key.lastIndexOf('.'))] ?? 'application/octet-stream',
-      'cache-control': 'public, max-age=86400', etag, vary: 'Accept-Encoding', ...(encoded ? { 'content-encoding': 'br' } : {}) };
+    const headers = { ...securityHeaders, 'content-type': png ? 'image/png' : TYPES[key.slice(key.lastIndexOf('.'))] ?? 'application/octet-stream',
+      'cache-control': byId ? 'public, max-age=60, must-revalidate' : png ? 'public, max-age=31536000, immutable' : 'public, max-age=86400', etag, vary: 'Accept-Encoding', ...(encoded ? { 'content-encoding': 'br' } : {}) };
     if (request.headers?.['if-none-match'] === etag) { response.writeHead(304, headers); response.end(); return true; }
     response.writeHead(200, { ...headers, 'content-length': content.length });
     response.end(request.method === 'HEAD' ? undefined : content);

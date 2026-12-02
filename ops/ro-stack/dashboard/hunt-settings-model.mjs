@@ -28,8 +28,8 @@ export const LIMITS = Object.freeze({
 });
 // Archer and Gunslinger families need equipped ammunition to hunt.
 const AMMO_CLASSES = new Map([
-  ...[3, 11, 19, 20, 4004, 4012, 4020, 4021, 4026, 4044, 4045, 4046].map((id) => [id, { icon: 'Arrow', name: '箭矢' }]),
-  ...[24, 4215].map((id) => [id, { icon: 'Bullet', name: '子彈' }]),
+  ...[3, 11, 19, 20, 4004, 4012, 4020, 4021, 4026, 4044, 4045, 4046].map((id) => [id, { itemId: 1750, name: '箭矢' }]),
+  ...[24, 4215].map((id) => [id, { itemId: 13200, name: '子彈' }]),
 ]);
 export const ammoForClass = (classId) => AMMO_CLASSES.get(Number(classId)) ?? null;
 

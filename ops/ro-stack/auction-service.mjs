@@ -1,5 +1,5 @@
 import { auctionReadQuery, decodeAuctionRows, MAX_AUCTION_READ_ROWS, MAX_AUCTION_WATCH_TARGETS } from './auction-read-model.mjs';
-import { getRoAssetPublicSnapshot } from './ro-asset-resolver.mjs';
+import { getRoAssetPublicSnapshot, resolveItemIcon } from './ro-asset-resolver.mjs';
 import { createAuctionWebStore, createAuctionWebHandlers } from './auction-web-store.mjs';
 import { createWebOwnCommandAdmission, webOwnRefuse } from './web-own-command-admission.mjs';
 import { createWebOwnCommandExecutor } from './web-own-command-executor.mjs';
@@ -15,7 +15,8 @@ export function auctionCatalog(entries) {
       loc.includes('Armor') ? 'armor' : loc.includes('Right_Hand') ? 'weapon' : loc.some((s) => s.includes('Head')) ? 'head' : 'accessory';
     return [String(x.itemId), { id: x.itemId, zh: x.translationStatus === 'verified-zh-hant' ? x.canonicalZhHant || x.zhHantName : `道具 #${x.itemId}`, kind, sub,
       slots: x.slots ?? null, stack: x.stackable === true, weight: x.weight ?? null,
-      icon: x.icon?.webPath ?? null, effect: kind === 'card' ? x.description || '效果資料缺漏' : null }];
+      icon: resolveItemIcon(x.itemId), // Legacy DBManager.js:2895-2900: numeric ID selects the client resource.
+       effect: kind === 'card' ? x.description || '效果資料缺漏' : null }];
   }));
 }
 export function createAuctionService({ sql, pool, character, wake, push, executor: suppliedExecutor, catalog = () => {

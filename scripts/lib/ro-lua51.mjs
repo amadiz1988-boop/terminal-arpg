@@ -97,7 +97,7 @@ export function parseLua51(input) {
     }
     const upvalueCount = integer();
     for (let index = 0; index < upvalueCount; index += 1) luaString();
-    return { path, source, code, constants, children };
+    return { path, source, code, constants, children, nups: upvalueCount };
   }
   return prototype('0');
 }
@@ -125,17 +125,17 @@ function keyOf(value, where) {
 // Runs the main chunk of each file in order against one shared globals Map.
 // Returns the globals Map. Throws LuaUnsupportedError before touching the
 // shared globals if a file uses anything outside the supported subset.
-export function runLuaTables(files, globals = new Map()) {
+export function runLuaTables(files, globals = new Map(), { ignoreFunctions = false } = {}) {
   for (const input of files) {
     const root = parseLua51(input);
     const staged = new Map(globals);
-    execute(root, staged);
+    execute(root, staged, ignoreFunctions);
     for (const [key, value] of staged) globals.set(key, value);
   }
   return globals;
 }
 
-function execute(proto, globals) {
+function execute(proto, globals, ignoreFunctions) {
   const registers = [];
   const K = proto.constants;
   const rk = (x) => (x & 0x100 ? K[x & 0xff].value : registers[x]);
@@ -186,6 +186,12 @@ function execute(proto, globals) {
         for (let i = 1; i <= B; i += 1) table.set((block - 1) * FIELDS_PER_FLUSH + i, registers[A + i]);
         break;
       }
+      // KR System/itemInfo_true.lub publishes tbl and defines an uncalled Main (Legacy DBManager.js:5915-5934 reads the table separately).
+      case 'CLOSURE':
+        if (!ignoreFunctions) throw new LuaUnsupportedError(name, proto.path, pc);
+        pc += proto.children[Bx].nups;
+        registers[A] = null;
+        break;
       case 'RETURN': return;
       default: throw new LuaUnsupportedError(name, proto.path, pc);
     }

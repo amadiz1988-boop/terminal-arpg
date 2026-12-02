@@ -1,12 +1,13 @@
 (() => {
 'use strict';
-// Hunt Settings V3 isolated preview. Local state only: no API, no command, no Production write.
+// Hunt Settings V3 isolated preview. Local state only; the shared asset index is read-only.
 const KEY = 'ghost-island.hunt-settings-v3.preview';
-const I = (n) => '/ro/client/items/' + n + '.png';
+// Legacy InventoryCommon.js:796: item icons follow the numeric item record.
+const I = id => window.roAssetResolver?.resolveItemIcon(id);
 const S = (n) => '/ro/client/skills/' + n + '.png';
 
 const JOBS = [['swordman','劍士'],['archer','弓箭手'],['acolyte','服事'],['mage','魔法師'],['gunslinger','槍手']];
-const AMMO = { archer: { icon: I('Arrow'), name: '箭矢' }, gunslinger: { icon: I('Bullet'), name: '子彈' } };
+const AMMO = { archer: { itemId: 1750, name: '箭矢' }, gunslinger: { itemId: 13200, name: '子彈' } };
 const SKILLS = {
   swordman: [{ id:'SM_BASH', name:'狂擊', max:10 }, { id:'SM_MAGNUM', name:'怒爆', max:10 }, { id:'SM_PROVOKE', name:'挑釁', max:10 }],
   archer: [{ id:'AC_DOUBLE', name:'二連矢', max:10 }],
@@ -23,25 +24,25 @@ const DEFAULT_ATTACK = { swordman:[['SM_BASH',5,30,true]], archer:[['AC_DOUBLE',
 const DEFAULT_SELF = { swordman:[], archer:[['AC_CONCENTRATION',0,false]], acolyte:[['AL_HEAL',60,true],['AL_BLESSING',0,true],['AL_INCAGI',0,true]], mage:[], gunslinger:[] };
 
 const SHOP = [
-  { id:501, name:'紅色藥水', icon:I('Red_Potion'), kind:'heal' },
-  { id:502, name:'橙色藥水', icon:null, kind:'heal' },
-  { id:503, name:'黃色藥水', icon:null, kind:'heal' },
-  { id:504, name:'白色藥水', icon:I('White_Potion'), kind:'heal' },
-  { id:645, name:'集中藥水', icon:I('Center_Potion'), kind:'buff' },
-  { id:656, name:'覺醒藥水', icon:I('Awakening_Potion'), kind:'buff' },
-  { id:657, name:'狂暴藥水', icon:null, kind:'buff' },
-  { id:511, name:'綠色藥草', icon:I('Green_Herb'), kind:'cure' },
-  { id:517, name:'肉', icon:I('Meat'), kind:'heal' },
-  { id:518, name:'蜂蜜', icon:I('Honey'), kind:'heal' },
-  { id:526, name:'蜂王乳', icon:I('Royal_Jelly'), kind:'heal' },
-  { id:525, name:'萬能藥', icon:I('Panacea'), kind:'cure' },
+  { id:501, name:'紅色藥水', kind:'heal' },
+  { id:502, name:'橙色藥水', kind:'heal' },
+  { id:503, name:'黃色藥水', kind:'heal' },
+  { id:504, name:'白色藥水', kind:'heal' },
+  { id:645, name:'集中藥水', kind:'buff' },
+  { id:656, name:'覺醒藥水', kind:'buff' },
+  { id:657, name:'狂暴藥水', kind:'buff' },
+  { id:511, name:'綠色藥草', kind:'cure' },
+  { id:517, name:'肉', kind:'heal' },
+  { id:518, name:'蜂蜜', kind:'heal' },
+  { id:526, name:'蜂王乳', kind:'heal' },
+  { id:525, name:'萬能藥', kind:'cure' },
 ];
 const HOT = [501,502,503,504,645,656,657];
 const LOOT = [
-  { id:909, name:'傑勒比結晶', icon:I('Jellopy') }, { id:949, name:'羽毛', icon:I('Feather') },
-  { id:935, name:'殼', icon:I('Shell') }, { id:4001, name:'波利卡片', icon:I('Poring_Card') },
-  { id:4002, name:'綠棉蟲卡片', icon:I('Fabre_Card') }, { id:507, name:'紅色藥草', icon:I('Red_Herb') },
-  { id:510, name:'藍色藥草', icon:I('Blue_Herb') }, { id:508, name:'黃色藥草', icon:I('Yellow_Herb') },
+  { id:909, name:'傑勒比結晶' }, { id:949, name:'羽毛' },
+  { id:935, name:'殼' }, { id:4001, name:'波利卡片' },
+  { id:4002, name:'綠棉蟲卡片' }, { id:507, name:'紅色藥草' },
+  { id:510, name:'藍色藥草' }, { id:508, name:'黃色藥草' },
 ];
 const MAP = { name:'普隆德拉南方原野', monsters:[['波利','attack'],['綠棉蟲','attack'],['小雞','attack'],['天使波利（BOSS）','avoid']] };
 
@@ -115,19 +116,19 @@ function combatPanel() {
     group('戰鬥方式'),
     row({ sym:'⚔', title:'攻擊方式', tag:TAG.ok, sub:'依職業自動選擇普攻或技能', below: seg('combat.style', [['auto','依職業自動'],['normal','只用普攻'],['skill','技能優先']]) }),
     group('回復'),
-    row({ icon:I('Red_Potion'), title:'HP 低於時喝藥水', tag:TAG.ok, sub:'背包中能喝的回復藥水都會使用', below: slider('combat.potionHp', 10, 90, 5, '%') }),
+    row({ icon:I(501), title:'HP 低於時喝藥水', tag:TAG.ok, sub:'背包中能喝的回復藥水都會使用', below: slider('combat.potionHp', 10, 90, 5, '%') }),
     row({ sym:'⇅', title:'藥水使用順序', tag:TAG.wire, below: seg('combat.potionOrder', [['cheap','先喝便宜的'],['strong','先喝回復多的']]) }),
     group('脫離與找怪'),
-    row({ icon:I('Wing_Of_Butterfly'), title:'HP 危急時用蝴蝶翅膀', tag:TAG.wire, sub:'回世界樹補給後自動返回', ctl: sw('combat.butterfly.on'), below: c.butterfly.on ? slider('combat.butterfly.hp', 5, 50, 5, '%') : '' }),
-    row({ icon:I('Wing_Of_Fly'), title:'被圍攻時用蒼蠅翅膀', tag:TAG.wire, sub:'同時攻擊我的怪物達到數量', ctl: sw('combat.flyMob.on'), below: c.flyMob.on ? stepper('combat.flyMob.count', 2, 8, 1, ' 隻') : '' }),
-    row({ icon:I('Wing_Of_Fly'), title:'用蒼蠅翅膀找怪', tag:TAG.ok, sub:'附近沒有怪物時瞬移', ctl: sw('combat.flySearch.on'), below: c.flySearch.on ? chips('combat.flySearch.wait', [[3,'等 3 秒'],[5,'等 5 秒'],[10,'等 10 秒']]) : '' }),
+    row({ icon:I(602), title:'HP 危急時用蝴蝶翅膀', tag:TAG.wire, sub:'回世界樹補給後自動返回', ctl: sw('combat.butterfly.on'), below: c.butterfly.on ? slider('combat.butterfly.hp', 5, 50, 5, '%') : '' }),
+    row({ icon:I(601), title:'被圍攻時用蒼蠅翅膀', tag:TAG.wire, sub:'同時攻擊我的怪物達到數量', ctl: sw('combat.flyMob.on'), below: c.flyMob.on ? stepper('combat.flyMob.count', 2, 8, 1, ' 隻') : '' }),
+    row({ icon:I(601), title:'用蒼蠅翅膀找怪', tag:TAG.ok, sub:'附近沒有怪物時瞬移', ctl: sw('combat.flySearch.on'), below: c.flySearch.on ? chips('combat.flySearch.wait', [[3,'等 3 秒'],[5,'等 5 秒'],[10,'等 10 秒']]) : '' }),
     row({ sym:'☠', title:'遇到 BOSS 自動避開', tag:TAG.wire, sub:'偵測到 BOSS／MVP 立即瞬移', ctl: sw('combat.bossAvoid') }),
     group('死亡處理'),
     row({ sym:'✝', title:'死亡後自動回補', tag:TAG.ok, sub:'回世界樹補給後返回掛機地圖', cls:'locked', ctl:'固定' }),
     row({ sym:'⏸', title:'頻繁死亡時停止掛機', tag:TAG.wire, sub: c.deathGuard.on ? c.deathGuard.window + ' 分鐘內死亡 ' + c.deathGuard.count + ' 次，留在世界樹待機' : '關閉後會一直回補再出發', ctl: sw('combat.deathGuard.on'),
       below: c.deathGuard.on ? stepper('combat.deathGuard.count', 2, 5, 1, ' 次') + chips('combat.deathGuard.window', [[5,'5 分'],[10,'10 分'],[30,'30 分']]) : '' }),
     group('輔助藥水', TAG.wire),
-    ...[645, 656, 657].map((id) => row({ icon: shop(id).icon, title: shop(id).name, sub: (state.supply.buy[id] > 0 ? '效果結束自動補喝' : '補給清單數量為 0，開啟後會提示購買'), ctl: sw('combat.buffs.' + id) })),
+    ...[645, 656, 657].map((id) => row({ icon: I(id), title: shop(id).name, sub: (state.supply.buy[id] > 0 ? '效果結束自動補喝' : '補給清單數量為 0，開啟後會提示購買'), ctl: sw('combat.buffs.' + id) })),
     '<p class="note">職業能否使用由伺服器判定。戰利品由<b>全伺服器自動拾取</b>，不需設定。</p>',
   ].join('');
 
@@ -170,10 +171,10 @@ function combatPanel() {
 
 function keepList() {
   const s = state.supply; const out = [];
-  out.push([I('Wing_Of_Fly'), '蒼蠅翅膀'], [I('Wing_Of_Butterfly'), '蝴蝶翅膀']);
-  if (AMMO[state.job]) out.push([AMMO[state.job].icon, AMMO[state.job].name]);
-  for (const [id, n] of Object.entries(s.buy)) if (n > 0) out.push([shop(id).icon, shop(id).name]);
-  for (const id of [645, 656, 657]) if (state.combat.buffs[id] && !(s.buy[id] > 0)) out.push([shop(id).icon, shop(id).name]);
+  out.push([I(601), '蒼蠅翅膀'], [I(602), '蝴蝶翅膀']);
+  if (AMMO[state.job]) out.push([I(AMMO[state.job].itemId), AMMO[state.job].name]);
+  for (const [id, n] of Object.entries(s.buy)) if (n > 0) out.push([I(id), shop(id).name]);
+  for (const id of [645, 656, 657]) if (state.combat.buffs[id] && !(s.buy[id] > 0)) out.push([I(id), shop(id).name]);
   return out;
 }
 
@@ -181,7 +182,7 @@ function supplyPanel() {
   const s = state.supply; const ammo = AMMO[state.job];
   const buyRows = Object.keys(s.buy).map((id) => {
     const it = shop(id);
-    return row({ icon: it.icon, title: it.name, tag: it.kind === 'buff' ? TAG.wire : TAG.ok,
+    return row({ icon: I(it.id), title: it.name, tag: it.kind === 'buff' ? TAG.wire : TAG.ok,
       sub: it.kind === 'heal' ? '回復類：不足會觸發補給' : it.kind === 'buff' ? '輔助類：回世界樹時順便補' : '狀態類：回世界樹時順便補',
       ctl: stepper('supply.buy.' + id, 0, 500, 10) });
   }).join('');
@@ -189,7 +190,7 @@ function supplyPanel() {
   const general = [
     row({ sym:'⟳', title:'自動回世界樹補給', tag:TAG.ok, sub:'條件達成就補給，完成後回到掛機地圖', ctl: sw('supply.enabled') }),
     group('何時補給'),
-    row({ icon:I('Red_Potion'), title:'回復藥水少於', tag:TAG.ok, sub:'紅、橙、黃、白等所有回復藥水合計', below: stepper('supply.potionBelow', 0, 100, 5, ' 瓶') }),
+    row({ icon:I(501), title:'回復藥水少於', tag:TAG.ok, sub:'紅、橙、黃、白等所有回復藥水合計', below: stepper('supply.potionBelow', 0, 100, 5, ' 瓶') }),
     row({ sym:'⚖', title:'負重達到', tag:TAG.ok, sub:'90% 以上無法攻擊，最高 89%', ctl: sw('supply.weightOn'), below: s.weightOn ? slider('supply.weight', 50, 89, 1, '%') : '' }),
     group('補給清單 · 世界樹商店熱門', TAG.ok),
     buyRows,
@@ -197,14 +198,14 @@ function supplyPanel() {
     '<p class="note">數量是「補到幾瓶」。價格與 Zeny 以商店結算為準。</p>',
     row({ sym:'Z', title:'Zeny 不足時', tag:TAG.wire, sub:'買不起補給品就停止掛機，留在世界樹待機', cls:'locked', ctl:'待機' }),
     group('固定持有 · 不需購買'),
-    row({ icon:I('Wing_Of_Fly'), title:'蒼蠅翅膀', sub:'伺服器配發・不消耗・0 重量', cls:'locked', ctl:'持有 ✓' }),
-    row({ icon:I('Wing_Of_Butterfly'), title:'蝴蝶翅膀', sub:'伺服器配發・不消耗・0 重量', cls:'locked', ctl:'持有 ✓' }),
-    ammo ? row({ icon: ammo.icon, title: ammo.name, sub:'不消耗・0 重量・至少持有 1 個並裝備', cls:'locked', ctl:'已裝備 ✓' }) : '',
+    row({ icon:I(601), title:'蒼蠅翅膀', sub:'伺服器配發・不消耗・0 重量', cls:'locked', ctl:'持有 ✓' }),
+    row({ icon:I(602), title:'蝴蝶翅膀', sub:'伺服器配發・不消耗・0 重量', cls:'locked', ctl:'持有 ✓' }),
+    ammo ? row({ icon: I(ammo.itemId), title: ammo.name, sub:'不消耗・0 重量・至少持有 1 個並裝備', cls:'locked', ctl:'已裝備 ✓' }) : '',
     group('戰利品'),
     row({ sym:'▣', title:'其他戰利品自動存倉', tag:TAG.ok, sub:'回世界樹時一併存入倉庫', ctl: sw('supply.storeLoot') }),
     '<div class="row"><span class="ico sym">✓</span><div class="txt"><b>不存倉（自動保留）</b><small>補給品與戰鬥用品</small></div><div></div><div class="below" style="grid-column:1/-1"><div class="chips">' + keep + '</div></div></div>',
   ].join('');
-  const extra = s.keepExtra.map((id) => { const it = LOOT.find((x) => x.id === id); return '<button type="button" class="chip" data-remove-keep="' + id + '" aria-pressed="true"><img src="' + it.icon + '" alt="">' + esc(it.name) + ' ✕</button>'; }).join('');
+  const extra = s.keepExtra.map((id) => { const it = LOOT.find((x) => x.id === id); return '<button type="button" class="chip" data-remove-keep="' + id + '" aria-pressed="true">' + (I(it.id) ? '<img src="' + I(it.id) + '" alt="">' : '') + esc(it.name) + ' ✕</button>'; }).join('');
   const cat = (k, title, opts) => row({ sym:'▤', title, ctl: seg('supply.cat.' + k, opts) });
   const advanced = [
     group('另外不存倉的物品', TAG.ok),
@@ -266,11 +267,11 @@ function openSheet(kind) {
   } else if (kind === 'buy') {
     title = '世界樹商店 · 補給品';
     rows = SHOP.map((it) => { const on = it.id in state.supply.buy;
-      return '<button type="button" class="pick" data-pick-buy="' + it.id + '">' + row({ icon:it.icon, title:it.name, sub: it.kind === 'heal' ? '回復類' : it.kind === 'buff' ? '輔助類' : '狀態類', ctl:'<span class="check' + (on ? ' on' : '') + '">' + (on ? '✓' : '') + '</span>' }) + '</button>'; }).join('');
+      return '<button type="button" class="pick" data-pick-buy="' + it.id + '">' + row({ icon:I(it.id), title:it.name, sub: it.kind === 'heal' ? '回復類' : it.kind === 'buff' ? '輔助類' : '狀態類', ctl:'<span class="check' + (on ? ' on' : '') + '">' + (on ? '✓' : '') + '</span>' }) + '</button>'; }).join('');
   } else {
     title = '選擇不存倉物品';
     rows = LOOT.map((it) => { const on = state.supply.keepExtra.includes(it.id);
-      return '<button type="button" class="pick" data-pick-keep="' + it.id + '">' + row({ icon:it.icon, title:it.name, sub:'留在身上，不存倉也不販售', ctl:'<span class="check' + (on ? ' on' : '') + '">' + (on ? '✓' : '') + '</span>' }) + '</button>'; }).join('');
+      return '<button type="button" class="pick" data-pick-keep="' + it.id + '">' + row({ icon:I(it.id), title:it.name, sub:'留在身上，不存倉也不販售', ctl:'<span class="check' + (on ? ' on' : '') + '">' + (on ? '✓' : '') + '</span>' }) + '</button>'; }).join('');
   }
   document.getElementById('sheetTitle').textContent = title; body.innerHTML = rows; sheet.hidden = false; sheet.dataset.kind = kind;
 }
@@ -304,6 +305,7 @@ document.addEventListener('click', (e) => {
 document.getElementById('sheet').addEventListener('click', (e) => { if (e.target.id === 'sheet') e.currentTarget.hidden = true; });
 
 boot(); render();
+void window.roAssetResolver?.load().then(render).catch(() => {});
 if (params.get('sheet')) openSheet(params.get('sheet'));
 if (params.get('demo') === 'dirty') { state.combat.potionHp = 60; state.supply.buy[656] = 20; render(); }
 })();

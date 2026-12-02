@@ -1,4 +1,4 @@
-import { resolveItemAsset } from './ro-asset-resolver.mjs';
+import { resolveItemAsset, resolveItemIcon } from './ro-asset-resolver.mjs';
 
 // Existing Web read-model page ceiling; not the Native inbox/attachment capacity.
 export const MAX_AUCTION_READ_ROWS = 100;
@@ -107,6 +107,6 @@ export function auctionItemPresentation(itemId, { cards = [], refine = 0 } = {},
   });
   return { itemId, name, refine, slots: integer(item.slots) ? item.slots : null, cards: descriptions,
     effect: item.type === 'Card' ? (item.description || '效果資料缺漏') : null,
-    icon: item.asset?.webPath ?? null, description: item.description || '【資料不足，無法確認】',
+    icon: resolveItemIcon(itemId), description: item.description || '【資料不足，無法確認】',
     assetStatus: item.assetStatus, translationStatus: item.translationStatus };
 }

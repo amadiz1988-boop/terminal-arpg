@@ -18,7 +18,7 @@
     "lint": "node scripts/sync-classic-script-globals.mjs && oxlint app game tests && oxlint -c .oxlintrc.json -A no-var -A prefer-const ops/ro-stack/dashboard",
     "format": "oxfmt",
     "db:generate": "drizzle-kit generate",
-    "assets:icons": "node scripts/convert-ro-item-icons.mjs",
+    "assets:icons": "node scripts/build-ro-item-icons.mjs",
     "assets:skin": "node scripts/import-ro-default-skin.mjs",
     "assets:maps": "node scripts/import-openkore-fields.mjs",
     "assets:map-info": "node scripts/build-ro-map-info.mjs",

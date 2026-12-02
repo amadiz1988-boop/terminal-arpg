@@ -1,0 +1,116 @@
+// Borrowed: Legacy DBManager.js:2895-2900,5915-5934 joins iteminfo by numeric ID;
+// EquipmentCommon.js:562 uses the identified BMP; Core/Client.js:276-286 keys out magenta.
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import sharp from 'sharp';
+import { clientFile, readClientManifest, sha256, RUNTIME_DIR } from './lib/odin-rbl-assets.mjs';
+import { addKoreanRows, cp949Latin1 } from './lib/odin-rbl-kr.mjs';
+import { runLuaTables } from './lib/ro-lua51.mjs';
+import { loadOwners, ownerUrl } from './lib/private-asset-owners.mjs';
+import { decodeBmp } from './lib/odin-fx-codecs.mjs';
+import { rblKey } from '../ops/ro-stack/dashboard/rbl-client-static.mjs';
+
+const repo = join(import.meta.dirname, '..');
+const json = path => JSON.parse(readFileSync(join(repo, path), 'utf8'));
+const indexPath = join(repo, 'docs/ro-asset-index/item-icons.json');
+const interfacePath = cp949Latin1('data/texture/유저인터페이스/item/');
+
+// rAthena db/item_db.yml:93-97 and db/re/item_db.yml:93-95, Renewal followed by import.
+function nativeIds(native) {
+  const { nativeSha } = json('docs/g211/native-contract/manifest.json');
+  const read = file => execFileSync('git', ['-C', native, 'show', `${nativeSha}:${file}`], { encoding: 'utf8', maxBuffer: 32 << 20 });
+  const root = 'db/re/item_db.yml';
+  const files = [root, ...[...read(root).matchAll(/^  - Path: (\S+)/gm)].map(m => m[1]), 'db/import/item_db.yml'];
+  const ids = new Set(files.flatMap(file => [...read(file).matchAll(/^  - Id: (\d+)\s*$/gm)].map(m => Number(m[1]))));
+  if (!ids.size) throw Error('Native item_db is empty');
+  return { nativeSha, ids };
+}
+
+// Legacy FileManager.js:199-238 tries the ordered file roots; a KR table alias may fill a TW miss.
+export function locateIcon(itemId, tables, files) {
+  let named = false;
+  for (const { table, decode } of tables) {
+    const raw = table.get(itemId)?.get('identifiedResourceName');
+    if (!raw) continue;
+    named = true;
+    const name = cp949Latin1(decode.decode(Buffer.from(raw, 'latin1')));
+    if (name === null || /[\\/\0]/u.test(name)) continue;
+    const key = rblKey(`${interfacePath}${name}.bmp`);
+    if (files.has(key)) return { key };
+  }
+  return { reason: named ? 'client-bmp-missing' : 'client-iteminfo-missing' };
+}
+
+async function build(client, native, stage, write) {
+  const { nativeSha, ids } = nativeIds(native);
+  const manifest = readClientManifest(client);
+  addKoreanRows(manifest, client);
+  const paths = ['extract/raw/loose/System/iteminfo_new.lub', 'kr-feb2026/loose/System/itemInfo_true.lub'];
+  const bytes = paths.map(path => readFileSync(join(client, path)));
+  const tables = bytes.map((input, i) => ({
+    table: runLuaTables([input], new Map(), { ignoreFunctions: i === 1 }).get('tbl'),
+    decode: new TextDecoder(i === 0 ? 'utf-8' : 'euc-kr'),
+  }));
+  const gacha = json('docs/project-control/world-tree-gacha-v1-private-assets.json').files;
+  const custom = new Map(gacha.map(f => [f.path, f]));
+  const gachaBySha = new Map(gacha.filter(f => /^gods\/item-icons\/\d+\.png$/u.test(f.path)).map(f => [f.sha256, f]));
+  const owners = loadOwners(repo); // private-asset-owners.mjs:25-38 keeps one physical owner per hash.
+  const rbl = new Set(json('docs/project-control/odin-rbl-v1-private-assets.json').files.map(f => f.sha256));
+  const pool = new Set(readFileSync(join(repo, 'docs/ro-asset-index/gacha-costume-pool.tsv'), 'utf8').trimEnd().split(/\r?\n/u).slice(1).map(line => Number(line.split('\t')[0])));
+  const assets = new Map(), objects = new Map(), entries = [];
+  const root = join(stage, RUNTIME_DIR);
+  const stageObject = (sha, content) => {
+    if (rbl.has(sha) || objects.has(sha)) return;
+    objects.set(sha, content.length);
+    const target = join(root, 'obj', `${sha}.bin`);
+    if (existsSync(target) && sha256(readFileSync(target)) === sha) return;
+    if (!write) throw Error(`Missing or drifted object ${sha}`);
+    writeFileSync(`${target}.tmp`, content);
+    renameSync(`${target}.tmp`, target);
+  };
+  if (write) mkdirSync(join(root, 'obj'), { recursive: true });
+  for (const itemId of [...new Set([...ids, ...pool])].sort((a, b) => a - b)) {
+    const hit = locateIcon(itemId, tables, manifest.rows);
+    if (hit.key) {
+      if (!assets.has(hit.key)) {
+        const row = manifest.rows.get(hit.key);
+        const bmp = readFileSync(clientFile(client, row));
+        if (sha256(bmp) !== row.sha256) throw Error(`Changed client file: ${row.path}`);
+        const { width, height, rgba } = decodeBmp(bmp);
+        const png = await sharp(rgba, { raw: { width, height, channels: 4 } }).png().toBuffer();
+        const pngSha = sha256(png);
+        const owner = owners.get(pngSha);
+        const shared = owner ? null : gachaBySha.get(pngSha);
+        if (owners.has(row.sha256)) throw Error(`BMP is already owned: ${row.sha256}`);
+        stageObject(row.sha256, bmp);
+        if (!owner && !shared) stageObject(pngSha, png);
+        assets.set(hit.key, { path: row.path, source: row.source, bmpSha: row.sha256,
+          png: { derivedFrom: hit.key, sha256: pngSha, shared: shared?.path, owner: owner && ownerUrl(owner) } });
+      }
+      entries.push({ itemId, key: hit.key });
+    } else {
+      const fallback = pool.has(itemId) ? custom.get(`gods/item-icons/${itemId}.png`) : null;
+      entries.push({ itemId, reason: hit.reason, ...(fallback ? { custom: fallback.path } : {}) });
+    }
+  }
+  const stats = { native: ids.size, nativeWithIcon: entries.filter(e => ids.has(e.itemId) && (e.key || e.custom)).length,
+    pool: pool.size, poolMissing: entries.filter(e => pool.has(e.itemId) && !e.key && !e.custom).length,
+    custom: entries.filter(e => e.custom).length, objects: objects.size, bytes: [...objects.values()].reduce((a, b) => a + b, 0) };
+  const header = { schema: 1, nativeSha, manifestSha: manifest.sha256, iteminfo: bytes.map(sha256), stats };
+  const rows = list => [...list].map(row => JSON.stringify(row)).join(',\n');
+  const text = `${JSON.stringify(header).slice(0, -1)},\n"entries":[\n${rows(entries)}\n],\n"assets":[\n${rows(assets)}\n]}\n`;
+  console.log(JSON.stringify(stats));
+  if (stats.poolMissing) throw Error('Gacha pool missing icons');
+  if (write) writeFileSync(indexPath, text);
+  else if (readFileSync(indexPath, 'utf8').replaceAll('\r\n', '\n') !== text) throw Error('Stale item icon index');
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const [mode, client, native, stage] = process.argv.slice(2);
+  if (!['--write', '--check'].includes(mode) || !client || !native || !stage) {
+    throw Error('node scripts/build-ro-item-icons.mjs --write|--check <client root> <native repo> <stage root>');
+  }
+  await build(client, native, stage, mode === '--write');
+}

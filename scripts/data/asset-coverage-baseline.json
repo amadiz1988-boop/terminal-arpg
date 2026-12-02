@@ -16,8 +16,8 @@
    "byValue": {}
   },
   "charselect_equip/gacha_pool": {
-   "total": 150350,
-   "have": 150350,
+   "total": 150000,
+   "have": 150000,
    "fallback": 0,
    "missing": 0,
    "absent": 0,
@@ -326,6 +326,14 @@
     "102": 20
    }
   },
+  "gacha/gacha_item_icon": {
+   "total": 2767,
+   "have": 2258,
+   "fallback": 509,
+   "missing": 0,
+   "absent": 0,
+   "byValue": {}
+  },
   "odin_eye/cloth_color": {
    "total": 400,
    "have": 254,
@@ -335,8 +343,8 @@
    "byValue": {}
   },
   "odin_eye/gacha_pool": {
-   "total": 150350,
-   "have": 150350,
+   "total": 150000,
+   "have": 150000,
    "fallback": 0,
    "missing": 0,
    "absent": 0,
@@ -404,10 +412,10 @@
   },
   "odin_eye/map": {
    "total": 1266,
-   "have": 1244,
+   "have": 1245,
    "fallback": 0,
    "missing": 0,
-   "absent": 22,
+   "absent": 21,
    "byValue": {}
   },
   "odin_eye/monster": {
@@ -451,8 +459,8 @@
    "byValue": {}
   },
   "ranking/gacha_pool": {
-   "total": 150350,
-   "have": 150350,
+   "total": 150000,
+   "have": 150000,
    "fallback": 0,
    "missing": 0,
    "absent": 0,

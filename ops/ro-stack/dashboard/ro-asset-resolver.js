@@ -4,7 +4,12 @@
   const loggedMissing = new Set();
   let state = { version: '', checkedAt: 0, indexes: {}, lookups: {}, npcsByMap: new Map(), itemNames: null, itemEntries: new Set(), missNames: new Set() };
   let loading = null, lookFactory = null, lookQueries = null;
-  let legacyItemIcons = new Set();
+  // Legacy DBManager.js:2895-2900: only the numeric item ID selects the icon.
+  let itemIconIds = new Set();
+  const resolveItemIcon = itemId => {
+    const id = idKey(itemId);
+    return itemIconIds.has(id) ? `/ro/client/rbl/item/${id}.png` : null;
+  };
 
   // rAthena job id -> showcase body key (generated from scripts/data/ro-job-table.json).
   const jobBodyKeys = Object.freeze({
@@ -157,10 +162,24 @@
       list.push(npc);
       npcsByMap.set(npc.map, list);
     }
+    itemIconIds = new Set(payload.itemIconIds);
     state = {
       version: payload.version, checkedAt: Date.now(), indexes: payload.indexes, lookups, npcsByMap,
       itemNames, itemEntries: new Set(payload.indexes?.items ?? []), missNames: new Set(), byItemId, byViewId,
     };
+  }
+  // Legacy InventoryCommon.js:796: a slot can load its image without delaying the surrounding UI.
+  function createItemIconImage(itemId) {
+    const image = document.createElement('img');
+    image.alt = '';
+    image.onerror = () => image.remove();
+    const paint = () => {
+      const url = resolveItemIcon(itemId);
+      if (url) image.src = url;
+      return url;
+    };
+    if (!paint()) void load().then(() => { if (!paint()) image.remove(); }, () => image.remove());
+    return image;
   }
   async function load(force = false) {
     if (!force && state.version && Date.now() - state.checkedAt < refreshAfterMs) return state.version;
@@ -278,12 +297,6 @@
         ? resolved
         : { ...resolved, name: `${resolved.name} [${requestedSlots}]` };
     }
-    const aegisName = typeof query === 'object' ? query.aegisName : query;
-    if (legacyItemIcons.has(aegisName)) return {
-      kind: 'items', query, name: typeof query === 'object' ? query.name ?? null : null,
-      aegisName, asset: { webPath: `/ro/client/items/${encodeURIComponent(aegisName)}.png` },
-      assetStatus: 'ready', translationStatus: 'runtime-name', verificationGrade: 'D', diagnosticCode: null,
-    };
     return missing('items', query);
   }
   // G8L-211 R4: Legacy loads a head palette (data/palette/머리/머리<style>_<sex>_<n>.pal) for hair colour n > 0 and the sprite's own for 0
@@ -410,7 +423,7 @@
     lookAsset: (kind, value, options) => lookQueries.lookAsset(kind, value, options),
     load, reload: () => load(true), version: () => state.version,
     appearanceLookAssets,
-    registerItemManifest(keys) { legacyItemIcons = new Set(keys ?? []); },
+    resolveItemIcon, createItemIconImage,
     resolveItemAsset: resolveItem,
     resolveEquipmentAsset: (query) => resolve('equipment', query),
     resolveSkillAsset: (query) => resolve('skills', query),

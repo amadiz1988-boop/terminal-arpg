@@ -16,6 +16,7 @@ const etagMatches = (header, etag) => String(header ?? '').split(',').some(item 
 // KRM media runner deliberately stages only this module and its gacha record.
 export const RUNTIME_FS_READS = Object.freeze({
   items: '../../docs/ro-asset-index/items.json',
+  itemIcons: '../../docs/ro-asset-index/item-icons.json',
   equipment: '../../docs/ro-asset-index/equipment.json',
   skills: '../../docs/ro-asset-index/skills.json',
   monsters: '../../docs/ro-asset-index/monsters.json',

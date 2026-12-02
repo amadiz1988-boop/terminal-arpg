@@ -15,7 +15,7 @@ const FEE = 5000, TAX_BP = 300, MAX_TOTAL = 500000000, MAIL_CAP = 100, MAIL_WARN
 const tax = (t) => Math.floor(t * TAX_BP / 10000);
 const fmt = (n) => Number(n).toLocaleString('en-US');
 const Z = (n) => fmt(n) + ' Z';
-const icon = (aegis) => LIVE ? esc(FX.items[aegis]?.icon || '') : '/ro/client/items/' + aegis + '.png';
+const icon = (id) => esc(FX.items[id]?.icon || '');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const bytes = (s) => new TextEncoder().encode(s).length;
 const left = (sec) => sec <= 0 ? '已到期' : sec >= 86400 ? Math.floor(sec / 86400) + ' 天 ' + Math.floor(sec % 86400 / 3600) + ' 小時' : Math.max(1, Math.floor(sec / 3600)) + ' 小時';

@@ -613,8 +613,6 @@ function startWorldMapCooldown(button, row, render, reselect) {
 }
 let worldMapDetailTrigger = null;
 let accountPreferences = null;
-let availableItemIcons = null;
-let itemIconManifestPromise = null;
 const roAssetDebug = new URLSearchParams(location.search).has('debugAssets');
 function roAssetTooltip(resolved, fallback = {}) {
   const id =
@@ -691,25 +689,6 @@ const show = (el, on = true) => {
   }
 };
 async function readClassicAsset(url, options = {}) { return globalThis.CommandTracking.readClassicAsset(url, options); }
-async function loadItemIconManifest() {
-  if (!itemIconManifestPromise) {
-    itemIconManifestPromise = readClassicAsset('/ro/client/manifest.json', {
-      cache: 'no-store',
-    })
-      .then((manifest) => {
-        availableItemIcons = new Set(
-          (manifest.derived ?? [])
-            .filter((entry) => entry.kind === 'item-icon-png')
-            .map((entry) => entry.key),
-        );
-        window.roAssetResolver?.registerItemManifest(availableItemIcons);
-      })
-      .catch(() => {
-        availableItemIcons = new Set();
-      });
-  }
-  await itemIconManifestPromise;
-}
 function preloadImage(source) { return globalThis.CommandTracking.preloadImage(source); }
 function decorateOfficialDamage(node) {
   const text = node.dataset.damageText ?? node.textContent?.trim() ?? '';
@@ -1860,7 +1839,8 @@ function createItemIcon(item, preResolved = null) {
   holder.title = `圖示待補：${String(item?.name ?? `道具 #${item?.itemId ?? '?'}`)}`;
   holder.setAttribute('aria-hidden', 'true');
   const resolved = preResolved ?? window.roAssetResolver?.resolveItemAsset(item);
-  const source = resolved?.asset?.webPath;
+  // Legacy InventoryCommon.js:796 selects the icon separately from item details.
+  const source = window.roAssetResolver?.resolveItemIcon?.(item.itemId);
   holder.title = roAssetTooltip(resolved, item);
   holder.dataset.assetDiagnostic = resolved?.diagnosticCode ?? '';
   if (!source) return holder;
@@ -6359,10 +6339,12 @@ function setEquipment(c, items = [], derived = lastState?.derived) {
       slot.querySelector('b').textContent =
         `${item.refine > 0 ? `+${item.refine} ` : ''}${displayName}`;
       slot.title = `${equipmentTooltip(resolved, item, name)}\n\n雙擊卸下`;
-      slot.dataset.assetStatus = resolved?.assetStatus ?? 'missing';
-      if (resolved?.assetStatus === 'ready' && resolved?.asset?.webPath) {
+      // Legacy EquipmentCommon.js:562 selects the icon independently of descriptive metadata.
+      const source = window.roAssetResolver?.resolveItemIcon?.(item.itemId);
+      slot.dataset.assetStatus = source ? 'ready' : 'missing';
+      if (source) {
         const icon = document.createElement('img');
-        icon.src = resolved.asset.webPath;
+        icon.src = source;
         icon.alt = displayName;
         icon.title = equipmentTooltip(resolved, item, item.slot);
         icon.onerror = () => {
