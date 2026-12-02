@@ -76,6 +76,14 @@
     "kind": "前端需要"
   },
   {
+    "path": "appearance-attack-group.generated.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "appearance-attack-group.mjs",
+    "kind": "前端需要"
+  },
+  {
     "path": "appearance-loader.mjs",
     "kind": "前端需要"
   },
