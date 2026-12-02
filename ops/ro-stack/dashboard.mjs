@@ -289,6 +289,7 @@ import {
 import {
   getRoAssetIndexVersion,
   getRoAssetPublicSnapshot,
+  getItemNames,
   getItemIconFiles,
   resolveItemAsset,
   resolveMonsterDisplayName,
@@ -8626,6 +8627,11 @@ async function handleDashboardRequest(request, response) {
         etag: `"${assets.version}"`,
         'cache-control': 'private, max-age=60, must-revalidate',
       });
+    }
+    // G8L-211 U6: item names by ID on demand (Legacy DBManager.js:2895-2900 looks one ID up; the table is not shipped whole).
+    if (url.pathname === '/api/ro-item-names' && request.method === 'GET') {
+      const ids = (url.searchParams.get('ids') ?? '').split(',').filter(Boolean);
+      return json(response, 200, getItemNames(ids), { 'cache-control': 'private, max-age=3600' });
     }
     if (url.pathname === '/api/internal/probe') {
       if (!loopbackRequest(request))

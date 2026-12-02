@@ -3,6 +3,7 @@
 // (snapshot mail rows, /api/auction/mail/meta, /api/auction/mail/text, service_mail_claim) but renders no
 // market, listing, order or auction-page element, and never navigates to /poc/auction-v1/.
 import {createAuctionClient, auctionProjection, mailHintSummary} from './auction-client.mjs';
+import {zhOrItemName} from './item-name.mjs';
 import {ReasonText} from './reason-text.generated.mjs';
 export const MAIL_MESSAGES = ReasonText.scope('mail'); // reason-text.json scope mail
 export const mailMessage = code => ReasonText.display(code, 'mail', ReasonText.GENERIC) || ReasonText.GENERIC;
@@ -20,7 +21,7 @@ export function mailDate(seconds) {
 export function attachmentLabel(a, items = {}) {
   if (!a) return '';
   if (a.kind === 'ZENY' || (!a.item && a.zeny)) return `${Number(a.zeny || 0).toLocaleString('zh-TW')} Zeny`;
-  const name = items[a.item]?.zh || `道具 #${a.item}`;
+  const name = zhOrItemName(items[a.item]?.zh, a.item);
   return `${a.refine ? '+' + a.refine + ' ' : ''}${name}${a.amount > 1 ? ' × ' + a.amount : ''}`;
 }
 // Pure view model (tested): newest first, unread count, per-mail pending attachments.

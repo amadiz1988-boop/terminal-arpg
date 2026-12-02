@@ -29,7 +29,7 @@ export function merchantSurface(controller) {
   },()=>mode==='sell'?'雙擊選擇販賣數量':'道具',{categories:true});
   const paintRows=()=>{
     list.replaceChildren(...rows().map(row=>{
-      const item={...displayItem(row),...(row.name?{name:row.name}:{}),...(row.icon?{icon:row.icon}:{})},line=create('label','town-service-trade-row'),qty=create('input');
+      const item={...displayItem(row),...(row.icon?{icon:row.icon}:{})},line=create('label','town-service-trade-row'),qty=create('input');
       qty.type='number';qty.dataset.itemId=String(row.itemId);qty.dataset.index=String(row.inventoryIndex??'');
       qty.min='0';qty.max=String(mode==='buy'?row.maxQuantityPerCommand:row.amount);qty.value=String(quantities.get(row)||0);qty.inputMode='numeric';qty.disabled=pending()||loading();
       qty.setAttribute('aria-label',`${item.name} 數量`);

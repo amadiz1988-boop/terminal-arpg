@@ -299,6 +299,71 @@
     }
     return missing('items', query);
   }
+  // G8L-211 U6: one name path for every item screen. Order: catalog zh-Hant -> runtime name that is zh -> caller alias
+  // (known English runtime names) -> ID index name (TW iteminfo; Korean names are never shown) -> "道具 #編號".
+  // Legacy DBManager.js:2895-2900 looks the name up by ID in the same iteminfo row as the icon; the browser here cannot hold the
+  // whole table (~190 KiB gzip), so IDs a screen lacks are asked in one batched /api/ro-item-names request.
+  const hasLetters = text => /[㐀-鿿]/u.test(text);
+  const nameCache = new Map(), nameAsked = new Set(), nameDone = new Set(), nameWaiting = new Set(), nameBound = new Set();
+  let nameTimer = null, nameFlight = Promise.resolve();
+  const flushNames = () => { nameTimer = null; return nameFlight = nameFlight.then(sendNames); };
+  async function sendNames() {
+    const ids = [...nameWaiting].sort((a, b) => a - b);
+    nameWaiting.clear();
+    for (let at = 0; at < ids.length; at += 100) {
+      const chunk = ids.slice(at, at + 100);
+      try {
+        const result = await globalThis.CommandTracking.boundedAsset(async signal => {
+          const response = await fetch(`/api/ro-item-names?ids=${chunk.join(',')}`, { signal });
+          if (!response.ok) throw new Error('道具名稱讀取失敗');
+          return response.json();
+        });
+        for (const [id, name] of Object.entries(result.names ?? {})) if (typeof name === 'string' && hasLetters(name)) nameCache.set(Number(id), name);
+        for (const id of chunk) nameDone.add(id);
+      } catch {
+        for (const id of chunk) nameAsked.delete(id); // a later render may ask again
+      }
+    }
+    for (const bound of [...nameBound]) {
+      if (!bound.node.isConnected) nameBound.delete(bound);
+      else if (bound.draw()) nameBound.delete(bound);
+    }
+  }
+  function lookupItemName(item, aliases) {
+    const object = item !== null && typeof item === 'object';
+    const id = idKey(object ? item.itemId : item);
+    const runtime = object ? String(item.name ?? '').trim() : id === null ? String(item ?? '').trim() : '';
+    const resolved = id !== null || runtime ? resolveItem(object ? item : id ?? runtime) : null;
+    if (resolved?.name && hasLetters(resolved.name)) return { name: resolved.name, final: true };
+    if (runtime && hasLetters(runtime)) return { name: runtime, final: true };
+    if (runtime && aliases?.[runtime]) return { name: aliases[runtime], final: true };
+    if (id === null || id <= 0) return { name: '道具 #?', final: true };
+    if (nameCache.has(id)) return { name: nameCache.get(id), final: true };
+    if (!nameAsked.has(id)) {
+      nameAsked.add(id);
+      nameWaiting.add(id);
+      nameTimer ??= setTimeout(flushNames, 0);
+    }
+    return { name: `道具 #${id}`, final: nameDone.has(id) };
+  }
+  const resolveItemName = (item, aliases) => lookupItemName(item, aliases).name;
+  const itemLabel = (item, aliases) => `${Number(item?.refine) > 0 ? `+${Number(item.refine)} ` : ''}${resolveItemName(item, aliases)}`;
+  // Text that must follow the late name: redraws when the batched answer lands.
+  function bindItemName(node, item, format = name => name, aliases) {
+    const draw = () => {
+      const { name, final } = lookupItemName(item, aliases);
+      node.textContent = format(name);
+      return final;
+    };
+    if (!draw()) nameBound.add({ node, draw });
+    return node;
+  }
+  // For text built before it is shown (logs): wait for the names of these IDs, then call the sync resolver.
+  async function ensureItemNames(ids) {
+    for (const id of ids) lookupItemName({ itemId: id });
+    if (nameTimer) { clearTimeout(nameTimer); flushNames(); }
+    await nameFlight;
+  }
   // G8L-211 R4: Legacy loads a head palette (data/palette/머리/머리<style>_<sex>_<n>.pal) for hair colour n > 0 and the sprite's own for 0
   // (DBManager.js:1662 getHeadPalPath, EntityView.js:696 UpdateHeadPalette). The manifest carries each palette baked (manifest.hairColor); a colour
   // it does not carry draws the sprite palette, as a palette Legacy cannot load does (EntityRender.js:793-794).
@@ -425,6 +490,7 @@
     appearanceLookAssets,
     resolveItemIcon, createItemIconImage,
     resolveItemAsset: resolveItem,
+    resolveItemName, itemLabel, bindItemName, ensureItemNames,
     resolveEquipmentAsset: (query) => resolve('equipment', query),
     resolveSkillAsset: (query) => resolve('skills', query),
     resolveMonsterAsset: (query) => resolve('monsters', query),

@@ -1,3 +1,4 @@
+import { itemNameFallback } from './item-name.mjs';
 // Presentation/transport contract only. Native owns admission, money and items.
 const integer = (v, min = 0) => Number.isSafeInteger(v) && v >= min;
 const object = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -84,7 +85,7 @@ export function auctionCompletion(command, receipt, snapshot) {
 }
 
 // Return plain text only. Render with textContent, including player/admin text.
-export function auctionMailText(mail, itemName = (id) => `道具 #${id}`) {
+export function auctionMailText(mail, itemName = itemNameFallback) {
   if (mail?.sender_kind !== 'SYSTEM') return { title: String(mail?.title ?? ''), body: String(mail?.body ?? '') };
   let p;
   try { p = typeof mail.body === 'string' ? JSON.parse(mail.body) : mail.body; } catch { p = null; }

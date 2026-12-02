@@ -15,6 +15,7 @@ import { rblKey } from '../ops/ro-stack/dashboard/rbl-client-static.mjs';
 const repo = join(import.meta.dirname, '..');
 const json = path => JSON.parse(readFileSync(join(repo, path), 'utf8'));
 const indexPath = join(repo, 'docs/ro-asset-index/item-icons.json');
+const pendingPath = join(repo, 'docs/ro-asset-index/item-names-pending-translation.json');
 const interfacePath = cp949Latin1('data/texture/유저인터페이스/item/');
 
 // rAthena db/item_db.yml:93-97 and db/re/item_db.yml:93-95, Renewal followed by import.
@@ -41,6 +42,38 @@ export function locateIcon(itemId, tables, files) {
     if (files.has(key)) return { key };
   }
   return { reason: named ? 'client-bmp-missing' : 'client-iteminfo-missing' };
+}
+
+// Legacy DBManager.js:2895-2900 reads identifiedDisplayName from the same iteminfo row as the icon.
+// Players only read zh-Hant: TW iteminfo is the name. A KR name is kept as `nameKr` for the translation queue and is never shown.
+// Text without a Han/Hangul letter ("(null)", "HP+400") is not a name.
+const HAN = /[㐀-鿿]/u, HANGUL = /[가-힯]/u;
+export function locateName(itemId, tables) {
+  let reason = 'iteminfo-missing';
+  for (const [i, { table, decode }] of tables.entries()) {
+    const row = table.get(itemId);
+    if (!row) continue;
+    const raw = row.get('identifiedDisplayName');
+    if (!raw) { if (reason === 'iteminfo-missing') reason = 'name-empty'; continue; }
+    const name = decode.decode(Buffer.from(raw, 'latin1')).trim();
+    if (i === 0 && HAN.test(name)) return { name, nameSource: 'tw' };
+    if (i > 0 && HANGUL.test(name)) return { nameKr: name, nameReason: 'kr-pending-translation' };
+    reason = 'name-not-localized';
+  }
+  return { nameReason: reason };
+}
+
+// The dashboard catalogs already ship zh-Hant names; an item they name needs no name row here (resolver reads the catalog first).
+export function catalogZhIds() {
+  const ids = new Set();
+  for (const file of ['equipment', 'items'])
+    for (const e of json(`docs/ro-asset-index/${file}.json`).entries) if (HAN.test(e.canonicalZhHant ?? e.zhHantName ?? '')) ids.add(e.itemId);
+  return ids;
+}
+export function nameRow(label, catalog) {
+  if (label.nameSource === 'tw' || !catalog) return label;
+  const { nameReason, ...rest } = label;
+  return { ...rest, nameSource: 'catalog' };
 }
 
 async function build(client, native, stage, write) {
@@ -70,9 +103,11 @@ async function build(client, native, stage, write) {
     writeFileSync(`${target}.tmp`, content);
     renameSync(`${target}.tmp`, target);
   };
+  const catalogZh = catalogZhIds();
   if (write) mkdirSync(join(root, 'obj'), { recursive: true });
   for (const itemId of [...new Set([...ids, ...pool])].sort((a, b) => a - b)) {
     const hit = locateIcon(itemId, tables, manifest.rows);
+    const label = nameRow(locateName(itemId, tables), catalogZh.has(itemId));
     if (hit.key) {
       if (!assets.has(hit.key)) {
         const row = manifest.rows.get(hit.key);
@@ -89,22 +124,29 @@ async function build(client, native, stage, write) {
         assets.set(hit.key, { path: row.path, source: row.source, bmpSha: row.sha256,
           png: { derivedFrom: hit.key, sha256: pngSha, shared: shared?.path, owner: owner && ownerUrl(owner) } });
       }
-      entries.push({ itemId, key: hit.key });
+      entries.push({ itemId, key: hit.key, ...label });
     } else {
       const fallback = pool.has(itemId) ? custom.get(`gods/item-icons/${itemId}.png`) : null;
-      entries.push({ itemId, reason: hit.reason, ...(fallback ? { custom: fallback.path } : {}) });
+      entries.push({ itemId, reason: hit.reason, ...(fallback ? { custom: fallback.path } : {}), ...label });
     }
   }
   const stats = { native: ids.size, nativeWithIcon: entries.filter(e => ids.has(e.itemId) && (e.key || e.custom)).length,
     pool: pool.size, poolMissing: entries.filter(e => pool.has(e.itemId) && !e.key && !e.custom).length,
-    custom: entries.filter(e => e.custom).length, objects: objects.size, bytes: [...objects.values()].reduce((a, b) => a + b, 0) };
+    custom: entries.filter(e => e.custom).length,
+    namesTw: entries.filter(e => e.nameSource === 'tw').length, namesCatalog: entries.filter(e => e.nameSource === 'catalog').length,
+    namesKrPending: entries.filter(e => e.nameReason === 'kr-pending-translation').length,
+    namesMissing: entries.filter(e => e.nameReason && e.nameReason !== 'kr-pending-translation').length, objects: objects.size, bytes: [...objects.values()].reduce((a, b) => a + b, 0) };
   const header = { schema: 1, nativeSha, manifestSha: manifest.sha256, iteminfo: bytes.map(sha256), stats };
   const rows = list => [...list].map(row => JSON.stringify(row)).join(',\n');
   const text = `${JSON.stringify(header).slice(0, -1)},\n"entries":[\n${rows(entries)}\n],\n"assets":[\n${rows(assets)}\n]}\n`;
   console.log(JSON.stringify(stats));
   if (stats.poolMissing) throw Error('Gacha pool missing icons');
-  if (write) writeFileSync(indexPath, text);
-  else if (readFileSync(indexPath, 'utf8').replaceAll('\r\n', '\n') !== text) throw Error('Stale item icon index');
+  // Korean-only names wait here for a TW translation (looked up separately); nothing in this file is shown to players.
+  const pending = `${JSON.stringify(entries.filter(e => e.nameReason === 'kr-pending-translation').map(e => ({ itemId: e.itemId, nameKr: e.nameKr })), null, 1)}\n`;
+  for (const [path, body] of [[indexPath, text], [pendingPath, pending]]) {
+    if (write) writeFileSync(path, body);
+    else if (readFileSync(path, 'utf8').replaceAll('\r\n', '\n') !== body) throw Error(`Stale ${path}`);
+  }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

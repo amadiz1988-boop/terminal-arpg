@@ -2,6 +2,7 @@
 // after a confirmed, read-back Native receipt; every target comes from that receipt.
 // Skipping or finishing the animation never changes or decides the transaction.
 import {BBCardEffects} from './card-synthesis-effects.mjs';
+import {itemNameOf} from './item-name.mjs';
 import {readResponseJson} from './http-read.mjs';
 const el = (tag, cls = '', text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; };
 const pick = (list, random = Math.random) => list[Math.floor(random() * list.length)];
@@ -112,7 +113,7 @@ export function cardArt(itemId) {
   const r = window.roAssetResolver?.resolveItemAsset({itemId});
   const art = [r?.cardArt, r?.asset].find(a => a?.assetRole === 'card-art' && a.verified === true && a.webPath);
   // Legacy ItemInfo.js:190-193 keeps the large illustration separate from its item icon.
-  return {name: r?.displayName || r?.name || `物品 #${itemId}`, art: art?.webPath || null,
+  return {name: itemNameOf({itemId}), art: art?.webPath || null,
     icon: window.roAssetResolver?.resolveItemIcon?.(itemId) ?? null};
 }
 

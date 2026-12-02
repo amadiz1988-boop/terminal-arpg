@@ -89,7 +89,7 @@ const finishShow = async reveal => {
   await new Promise(resolve => setTimeout(resolve, 1050)); assert.equal(reveal.state, 'SHOW');
 };
 globalThis.document = {createElement: tag => new Node(tag)};
-globalThis.window = {roAssetResolver: {resolveItemAsset: ({itemId}) => ({name: `卡片 ${itemId}`})}};
+globalThis.window = {roAssetResolver: {resolveItemAsset: ({itemId}) => ({name: `卡片 ${itemId}`}), resolveItemName: ({itemId}) => `卡片 ${itemId}`}};
 const withRandom = async (seed, fn) => {
   const previous = Math.random; Math.random = randomFor(seed);
   try { return await fn(); } finally { Math.random = previous; }

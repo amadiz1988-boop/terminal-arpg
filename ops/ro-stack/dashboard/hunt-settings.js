@@ -1,6 +1,7 @@
 // Hunt Settings V3 player UI. Presentation and intent only: the server's
 // /api/config admission, Native policy and rAthena remain authoritative.
 import { clone } from './config-schema.mjs';
+import { itemNameOf } from './item-name.mjs';
 import { ATTACK_STYLES, BUFF_POTIONS, DEATH_GUARD_WINDOWS, HEAL_POTIONS, LIMITS, ammoForClass, applyViewToConfig,
   changedSettingCount, defaultHuntView, viewFromConfig } from './hunt-settings-model.mjs';
 import { allocate, budgetBp, carriedBpFrom, fitToBudget, migrationSeed, potionWeightsBlock, purchasePlan, toBp, weightsFromConfig } from './supply-weight-alloc.mjs';
@@ -185,7 +186,7 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
       if (view.combat.buffs[potion.id] || view.supply.buy[potion.id] > 0) list.push([itemIconPath(potion.id), potion.name]);
     return list.map(([src, name]) => '<span class="hs-chip is-lock">' + (src ? '<img src="' + src + '" alt="">' : '') + esc(name) + '</span>').join('');
   }
-  const inventoryName = (id) => ctx().inventory?.find((item) => Number(item.itemId) === Number(id))?.name ?? '道具 #' + id;
+  const inventoryName = (id) => itemNameOf(ctx().inventory?.find((item) => Number(item.itemId) === Number(id)) ?? { itemId: id });
 
   function supplyPanel() {
     const s = view.supply; const ammo = ammoForClass(ctx().classId);
@@ -250,7 +251,7 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
       for (const item of ctx().inventory ?? []) {
         const id = Number(item.itemId);
         if (!Number.isSafeInteger(id) || id <= 0 || fixed.has(id) || item.equipped) continue;
-        seen.set(id, item.name ?? '道具 #' + id);
+        seen.set(id, itemNameOf(item));
       }
       for (const id of view.supply.keepExtra) if (!seen.has(id)) seen.set(id, inventoryName(id));
       items = [...seen].map(([id, name]) => { const on = view.supply.keepExtra.includes(id);

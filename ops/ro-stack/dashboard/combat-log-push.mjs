@@ -1,5 +1,6 @@
 import { applyCombatFrame, createCombatFrameState } from './combat-frame.mjs';
 import { projectPlayerCombatEvent } from './player-combat-event.mjs';
+import { itemNameFallback } from './item-name.mjs';
 import { createCombatTimeline, expandAttackAct } from './combat-timeline.mjs';
 
 // The frozen damage grammar damageEvent reads: equal segments as v*n, otherwise a + b, nothing landed as Miss.
@@ -10,7 +11,7 @@ function damageExpression(facts) {
 }
 
 // Preserve the existing terminal line grammar, names still come from the shared resolver.
-export function combatEventLine(event, { monsterName = () => '', itemName = () => '' } = {}) {
+export function combatEventLine(event, { monsterName = () => '', itemName = itemNameFallback } = {}) {
   const f = event.facts;
   const name = monsterName(f.mobId) || `怪物 #${f.mobId}`;
   if (event.eventType === 'MONSTER_HIT') return `攻擊 ${name} (${f.entityId}) 造成 ${f.damage} 傷害`;
@@ -19,7 +20,7 @@ export function combatEventLine(event, { monsterName = () => '', itemName = () =
     ? `攻擊 ${monsterName(f.tc) || `怪物 #${f.tc}`} (${f.t}) 造成 ${damageExpression(f)} 傷害` : null;
   if (event.eventType === 'MONSTER_KILL') return `擊倒 ${name} (${f.entityId})`;
   if (event.eventType === 'MONSTER_ZENY') return `[拾取] ${name}：獲得 ${f.amount.toLocaleString('en-US')} Zeny`;
-  if (event.eventType === 'LOOT_ACQUIRED') return `拾取 ${itemName(f.itemId) || `道具 #${f.itemId}`} (${f.itemId}) × ${f.amount}`;
+  if (event.eventType === 'LOOT_ACQUIRED') return `拾取 ${itemName(f.itemId)} (${f.itemId}) × ${f.amount}`;
   return null;
 }
 
