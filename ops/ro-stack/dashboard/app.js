@@ -3585,6 +3585,12 @@ function primeOdinMusic() {
   audio.src = odinMusicSilence;
   audio.play().then(() => { odinMusicPrimed = true; if (audio.src === odinMusicSilence) audio.pause(); }, () => {}); // refused: the next gesture asks again
 }
+// G8L-211 L4: the one AudioContext of the page; the eye's Legacy SoundManager plays through it too (odin-rbl-stage.mjs shareAudioContext).
+function pageAudioContext() {
+  const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+  if (AudioContextClass) combatAudioContext ||= new AudioContextClass();
+  return combatAudioContext;
+}
 function unlockAudio(fromUserGesture = false) {
   if (!worldMapTravelPresentation?.isTransitionActive() &&
       audioPrefs.musicEnabled && audioPrefs.musicVolume > 0 &&
@@ -3595,12 +3601,9 @@ function unlockAudio(fromUserGesture = false) {
   if (!fromUserGesture) return;
   primeOdinMusic();
   odinRblStage?.resumeMusic();
-  const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-  if (AudioContextClass) {
-    combatAudioContext ||= new AudioContextClass();
-    if (combatAudioContext.state === 'suspended')
-      void combatAudioContext.resume().catch(() => {});
-  }
+  const context = pageAudioContext();
+  if (context?.state === 'suspended')
+    void context.resume().catch(() => {});
 }
 // G8L-211: BGM follows the pushed map only (not the availability snapshot cached when the world map was opened).
 function musicMapContext() {
@@ -4987,7 +4990,7 @@ let odinRblLoad = null;
 function loadOdinRblStage() {
   return (odinRblLoad ??= Promise.resolve().then(() => fetch('/ro/client/rbl/scope.json')).then(response => (response.ok ? response : fetch('/ro/client/rbl/index.json'))).then(response => (response.ok ? response.json() : null)).then(index => !index?.scope ? null
     : Promise.all([import('./odin-rbl-bundle/odin-rbl-stage.js').catch(() => import('./odin-rbl-stage.mjs')), index.guardians ? import('./lobby-stage.mjs') : null]).then(([{ createRblStage }, lobby]) => (odinRblStage = createRblStage({ scope: index.scope, mapAlias: index.mapAlias, tables: index.tables, guardians: index.guardians, guardian: () => lobby?.currentGuardian() ?? null,
-      volume: () => (audioPrefs.soundEnabled && !audioPrefs.muted ? audioPrefs.soundVolume / 100 * masterGain() : 0), selfLook: () => lastState?.character?.look,
+      audioContext: pageAudioContext, volume: () => (audioPrefs.soundEnabled && !audioPrefs.muted ? audioPrefs.soundVolume / 100 * masterGain() : 0), selfLook: () => lastState?.character?.look,
       // The map's original track: the page's copy of mp3nametable (map-bgm.generated.js), the music setting and mute of the lobby's own music, and its element.
       music: { audio: () => { odinMusicTaken = true; return odinMusicAudio; },
         track: name => { const tracks = globalThis.roMapBgm?.tracks; return tracks && Object.hasOwn(tracks, name) ? tracks[name] : undefined; },
