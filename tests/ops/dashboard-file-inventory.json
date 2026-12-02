@@ -426,6 +426,10 @@
     "kind": "前端需要"
   },
   {
+    "path": "item-name.mjs",
+    "kind": "前端需要"
+  },
+  {
     "path": "item-optimistic.js",
     "kind": "前端需要"
   },

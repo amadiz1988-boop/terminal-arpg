@@ -4,7 +4,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {getItemIconFiles, getRoAssetPublicSnapshot} from '../../../ro-asset-resolver.mjs';
+import {getItemIconFiles, getItemNames, getRoAssetPublicSnapshot} from '../../../ro-asset-resolver.mjs';
 import {serveGachaMedia} from '../../../gacha-media.mjs';
 import {createRblClientStatic} from '../../rbl-client-static.mjs';
 
@@ -38,6 +38,10 @@ http.createServer(async (req, res) => {
   if (pathname === '/api/ro-assets') {
     res.writeHead(200, {'Content-Type': types['.json']});
     return res.end(req.method === 'HEAD' ? undefined : JSON.stringify(getRoAssetPublicSnapshot()));
+  }
+  if (pathname === '/api/ro-item-names') {
+    res.writeHead(200, {'Content-Type': types['.json']});
+    return res.end(JSON.stringify(getItemNames((new URL(req.url, 'http://x').searchParams.get('ids') ?? '').split(',').filter(Boolean))));
   }
   // Match the real Dashboard routes and validate the same allowlisted material (dashboard.mjs:8476).
   const itemMedia = /^\/api\/gacha\/assets\/(gods\/item-icons\/\d+\.png)$/.exec(pathname);

@@ -43,6 +43,23 @@ export function locateIcon(itemId, tables, files) {
   return { reason: named ? 'client-bmp-missing' : 'client-iteminfo-missing' };
 }
 
+// Legacy DBManager.js:2895-2900 reads identifiedDisplayName from the same iteminfo row as the icon.
+// TW (zh-Hant) wins; KR only fills a TW gap and is marked. Text without a Han/Hangul letter ("(null)", "HP+400") is not a name.
+const HAN = /[㐀-鿿]/u, HANGUL = /[가-힯]/u;
+export function locateName(itemId, tables) {
+  let reason = 'iteminfo-missing';
+  for (const [i, { table, decode }] of tables.entries()) {
+    const row = table.get(itemId);
+    if (!row) continue;
+    const raw = row.get('identifiedDisplayName');
+    if (!raw) { if (reason === 'iteminfo-missing') reason = 'name-empty'; continue; }
+    const name = decode.decode(Buffer.from(raw, 'latin1')).trim();
+    if (!HAN.test(name) && !(i > 0 && HANGUL.test(name))) { reason = 'name-not-localized'; continue; }
+    return { name, nameSource: i === 0 ? 'tw' : 'kr' };
+  }
+  return { nameReason: reason };
+}
+
 async function build(client, native, stage, write) {
   const { nativeSha, ids } = nativeIds(native);
   const manifest = readClientManifest(client);
@@ -73,6 +90,7 @@ async function build(client, native, stage, write) {
   if (write) mkdirSync(join(root, 'obj'), { recursive: true });
   for (const itemId of [...new Set([...ids, ...pool])].sort((a, b) => a - b)) {
     const hit = locateIcon(itemId, tables, manifest.rows);
+    const label = locateName(itemId, tables);
     if (hit.key) {
       if (!assets.has(hit.key)) {
         const row = manifest.rows.get(hit.key);
@@ -89,15 +107,17 @@ async function build(client, native, stage, write) {
         assets.set(hit.key, { path: row.path, source: row.source, bmpSha: row.sha256,
           png: { derivedFrom: hit.key, sha256: pngSha, shared: shared?.path, owner: owner && ownerUrl(owner) } });
       }
-      entries.push({ itemId, key: hit.key });
+      entries.push({ itemId, key: hit.key, ...label });
     } else {
       const fallback = pool.has(itemId) ? custom.get(`gods/item-icons/${itemId}.png`) : null;
-      entries.push({ itemId, reason: hit.reason, ...(fallback ? { custom: fallback.path } : {}) });
+      entries.push({ itemId, reason: hit.reason, ...(fallback ? { custom: fallback.path } : {}), ...label });
     }
   }
   const stats = { native: ids.size, nativeWithIcon: entries.filter(e => ids.has(e.itemId) && (e.key || e.custom)).length,
     pool: pool.size, poolMissing: entries.filter(e => pool.has(e.itemId) && !e.key && !e.custom).length,
-    custom: entries.filter(e => e.custom).length, objects: objects.size, bytes: [...objects.values()].reduce((a, b) => a + b, 0) };
+    custom: entries.filter(e => e.custom).length,
+    namesTw: entries.filter(e => e.nameSource === 'tw').length, namesKr: entries.filter(e => e.nameSource === 'kr').length,
+    namesMissing: entries.filter(e => e.nameReason).length, objects: objects.size, bytes: [...objects.values()].reduce((a, b) => a + b, 0) };
   const header = { schema: 1, nativeSha, manifestSha: manifest.sha256, iteminfo: bytes.map(sha256), stats };
   const rows = list => [...list].map(row => JSON.stringify(row)).join(',\n');
   const text = `${JSON.stringify(header).slice(0, -1)},\n"entries":[\n${rows(entries)}\n],\n"assets":[\n${rows(assets)}\n]}\n`;

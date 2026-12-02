@@ -87,9 +87,12 @@ function loadIndexes(force = false) {
     if (fallback) return [[itemId, `/api/gacha/assets/${fallback}`]];
     return png ? [[itemId, `/ro/client/rbl/item/${png.sha256}.png`]] : [];
   }));
+  // Legacy DBManager.js:2895-2900: the display name is the same iteminfo row as the icon, so one ID index serves both.
+  const itemNames = new Map(icons.entries.filter(e => e.name).map(e => [e.itemId, { name: e.name, source: e.nameSource }]));
   const pngShas = new Set(icons.assets.filter(([, asset]) => !asset.png.shared && !asset.png.owner).map(([, asset]) => asset.png.sha256));
   cache = Object.freeze({
     itemIcons: { paths, assets, pngShas },
+    itemNames,
     sourceSignature,
     version: createHash('sha256').update(sourceSignature).digest('hex').slice(0, 16),
     loadedAt: new Date().toISOString(),
@@ -287,6 +290,17 @@ function publicValue(value) {
 // Legacy FileManager.js:246-300: the server maps the resource key to bytes; browsers receive only drawable paths.
 export const getItemIconFiles = () => loadIndexes().itemIcons;
 export const resolveItemIcon = itemId => getItemIconFiles().paths.get(idKey(itemId)) ?? null;
+// Names are served per request (only the IDs a screen lacks), never as one table: the full set is ~190 KiB gzip.
+export const getItemNames = (ids, limit = 200) => {
+  const table = loadIndexes().itemNames, names = {}, kr = [];
+  for (const raw of ids.slice(0, limit)) {
+    const id = idKey(raw), hit = id === null ? null : table.get(id);
+    if (!hit) continue;
+    names[id] = hit.name;
+    if (hit.source === 'kr') kr.push(id); // marked: Korean fills only where the TW client has no name
+  }
+  return { names, kr };
+};
 export function getRoAssetPublicSnapshot() {
   const state = loadIndexes();
   return {

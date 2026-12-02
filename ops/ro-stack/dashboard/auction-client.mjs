@@ -1,6 +1,7 @@
 import {commandResults, waitPastDeadline, waitJoinPastDeadline, commandOutcome, isTerminalCommand} from './command-wait.mjs';
 import {COMMAND_OUTCOME_TEXT, isNotDelivered} from './command-outcome.mjs';
 import { auctionCommandRequest, parseAuctionReceipt, auctionCompletion, auctionMailText } from './auction-contract.mjs';
+import {itemNameOf, zhOrItemName} from './item-name.mjs';
 import {stateFetch} from './state-write.mjs';
 import {readResponseJson, requestResponseJson} from './http-read.mjs';
 import {requestCommandResponseJson, commandAdmissionRefused} from './command-post.mjs';
@@ -24,7 +25,7 @@ export const safeId = (value) => {
 const visual = (json) => { try { const v = JSON.parse(json); return { refine: v.refine || 0, cards: (v.cards || []).filter(Boolean).map(String) }; } catch { return { refine: 0, cards: [] }; } };
 export function auctionProjection(raw) {
   const items = structuredClone(raw.items), now = Date.now() / 1000;
-  const ensure = (id) => { if (id && !items[id]) items[id] = { id: Number(id), zh: `道具 #${id}`, kind: 'unknown', slots: null, stack: false, weight: null, restricted: true }; };
+  const ensure = (id) => { if (id && !items[id]) items[id] = { id: Number(id), zh: itemNameOf({ itemId: id }), kind: 'unknown', slots: null, stack: false, weight: null, restricted: true }; };
   const listing = (r) => ({ ...r, ...visual(r.itemJson), id: safeId(r.id), version: safeId(r.version), item: String(r.itemId), qty: r.amount, unit: r.unitPrice, left: r.expiresAt - now });
   const order = (r) => ({ ...r, id: safeId(r.id), version: safeId(r.version), item: String(r.itemId), unit: r.unitPrice,
     total: r.quantityTotal, filled: r.quantityFilled, reserved: r.quantityReserved, left: r.expiresAt - now });
@@ -48,7 +49,7 @@ export function auctionProjection(raw) {
   state.mails = raw.mail.map((m) => {
     const atts = attachments.filter((a) => String(a.mailId) === m.id);
     return { id: safeId(m.id), kind: m.sender_kind, from: m.sender_name,
-      ...auctionMailText(m, (id) => items[id]?.zh || `道具 #${id}`), read: !!m.read, star: !!m.starred, at: m.createdAt,
+      ...auctionMailText(m, (id) => zhOrItemName(items[id]?.zh, id)), read: !!m.read, star: !!m.starred, at: m.createdAt,
       protected: !!m.protected, attachments: atts, attach: atts.find((a) => a.state !== 'CLAIMED') || atts[0] };
   });
   return state;

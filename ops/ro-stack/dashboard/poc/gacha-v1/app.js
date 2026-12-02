@@ -5,6 +5,7 @@
 const LIVE = /\/live\.html$/.test(location.pathname); // Dashboard CSP forbids inline scripts
 import { createGachaClient, createGachaHub, createWalletView, GACHA_POLICY, previewGachaCost, previewGachaWeek, gachaRedeemChoices, gachaRedeemPayload, gachaRedeemRate } from './gacha-client.mjs?v=g211-gacha-push';
 import { readJson } from '../../http-read.mjs';
+import { itemNameOf } from '../../item-name.mjs';
 import { commandAdmissionRefused } from '../../command-post.mjs';
 import { connectServicePush } from '../../service-push.mjs';
 import { commandResults, waitPastDeadline } from '../../command-wait.mjs';
@@ -349,7 +350,7 @@ async function settleLive(command, {scope = captureLiveScope(), late = false} = 
   const results = r.rewards.map(v => {
     const metadata = key === 'refine' ? pools.machines[key].prizes.find(p => p.id === v.itemId)
       : [...pools.shared, ...(pools.machines[key].D || []), ...(pools.machines[key].E || [])].find(p => p.id === v.itemId);
-    return { id: v.itemId, qty: v.amount, tier: v.tier, name: metadata?.n || '物品 #' + v.itemId, effect: metadata?.e };
+    return { id: v.itemId, qty: v.amount, tier: v.tier, name: metadata?.n || itemNameOf({ itemId: v.itemId }), effect: metadata?.e };
   });
   revealOpen = true;
   new GachaReveal({title: pools.machines[key].label + (results.length > 1 ? '　×' + results.length : ''), machine: key, results,

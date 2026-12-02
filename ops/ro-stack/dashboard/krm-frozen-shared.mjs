@@ -1,6 +1,7 @@
 // Visual helpers extracted from the frozen Merchant/Refine handoff.
 import {audioControl, minimizeButton, audioPrefs as readAudioPrefs} from './service-audio.mjs';
 // Provenance and exact source hashes: docs/project-control/ci824-krm-ui-restoration-v1.md.
+import {itemNameOf} from './item-name.mjs';
 import {refineAssets} from './refine-assets.mjs';
 export const create=(tag,className='',text)=>{const node=document.createElement(tag);if(className)node.className=className;if(text!==undefined)node.textContent=text;return node;};
 const $=(selector,root=document)=>root.querySelector(selector);
@@ -26,7 +27,7 @@ export function openSurface(scene, host){
 }
 export function displayItem(row){
  const resolved=window.roAssetResolver?.resolveItemAsset(row);
- return {...row,name:resolved?.displayName||resolved?.name||row.name||`物品 #${row.itemId}`,refine:row.currentRefine??row.refine??row.itemIdentity?.refine??0};
+ return {...row,name:itemNameOf(row),refine:row.currentRefine??row.refine??row.itemIdentity?.refine??0};
 }
 const FORGE_FILM = Object.freeze({
   src: refineAssets.forgeLoop,

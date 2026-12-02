@@ -170,13 +170,9 @@ const names = {
   'Knife [4]': '短劍 [4]',
   'Novice Poring Card': '初心者波利卡片',
 };
-function localizedItemDisplayName(item) {
-  const runtimeName = String(item?.name ?? item ?? '').trim();
-  const resolved = window.roAssetResolver?.resolveItemAsset(
-    typeof item === 'object' ? item : { name: runtimeName },
-  );
-  return resolved?.name ?? names[runtimeName] ?? runtimeName;
-}
+// G8L-211 U6: every item screen takes its name from the resolver (catalog, zh runtime name, ID index, then "道具 #編號").
+function localizedItemDisplayName(item) { return window.roAssetResolver.resolveItemName(item, names); }
+const bindItemName = (node, item, format) => window.roAssetResolver.bindItemName(node, item, format, names);
 const jobNames = {
     // job-table:begin names
     0: '初心者',
@@ -653,7 +649,7 @@ const equipmentSlotLabels = Object.freeze({
   ammo: '彈藥',
 });
 function equipmentTooltip(resolved, fallback = {}, slot = null) {
-  const name = resolved?.name ?? fallback.name ?? '未辨識裝備';
+  const name = localizedItemDisplayName({ ...fallback, itemId: resolved?.itemId ?? fallback.itemId });
   const itemId = resolved?.itemId ?? fallback.itemId;
   const lines = [
     `${Number(fallback.refine) > 0 ? `+${Number(fallback.refine)} ` : ''}${name}`,
@@ -1836,7 +1832,7 @@ function createItemIcon(item, preResolved = null) {
   holder.className = 'item-icon item-icon-fallback item-icon-missing';
   holder.textContent = '?';
   holder.dataset.itemIconStatus = 'missing';
-  holder.title = `圖示待補：${String(item?.name ?? `道具 #${item?.itemId ?? '?'}`)}`;
+  holder.title = `圖示待補：${localizedItemDisplayName(item)}`;
   holder.setAttribute('aria-hidden', 'true');
   const resolved = preResolved ?? window.roAssetResolver?.resolveItemAsset(item);
   // Legacy InventoryCommon.js:796 selects the icon separately from item details.
@@ -1900,7 +1896,7 @@ function descriptionArtOf(resolved) {
 function attachCardArtPreviewData(node, item, resolved) {
   const art = verifiedCardArt(resolved);
   if (!art) return null;
-  const name = resolved.name ?? item.name ?? `卡片 #${item.itemId}`;
+  const name = localizedItemDisplayName(item);
   node.dataset.cardArtSource = art.source;
   node.dataset.cardArtName = name;
   node.dataset.cardArtItemId = String(resolved.itemId ?? item.itemId ?? '');
@@ -1920,7 +1916,7 @@ function attachItemDetailData(node, item, resolved) {
   if (!art) return null;
   const asset = art.asset;
   node.dataset.cardArtSource = asset.webPath;
-  node.dataset.cardArtName = resolved.name ?? item.name ?? `道具 #${item.itemId ?? '?'}`;
+  node.dataset.cardArtName = localizedItemDisplayName(item);
   node.dataset.cardArtItemId = String(resolved.itemId ?? item.itemId ?? '');
   node.dataset.cardArtWidth = String(Number(asset.sourceWidth) || 32);
   node.dataset.cardArtHeight = String(Number(asset.sourceHeight) || 32);
@@ -2279,7 +2275,7 @@ function openCardMergeDialog(cardNode) {
   selectedCardInventoryIndex = identity.inventoryIndex;
   document.querySelectorAll('.inventory-item.card-selected')
     .forEach((entry) => entry.classList.toggle('card-selected', entry === cardNode));
-  $('#cardMergeTitle').textContent = `插入 ${resolvedCard?.name ?? cardItem.name}`;
+  $('#cardMergeTitle').textContent = `插入 ${localizedItemDisplayName(cardItem)}`;
   $('#cardMergeDialog').dataset.cardBinId = String(binId);
   const candidates = compatibleCardTargets(cardItem);
   const frozen = Object.freeze([source, ...candidates.map(({ item }) => freezeCardPickerEntry(item))]);
@@ -2299,7 +2295,7 @@ function openCardMergeDialog(cardNode) {
       button.append(createItemIcon(item, equipment));
       const copy = document.createElement('span');
       const name = document.createElement('b');
-      name.textContent = `${Number(item.refine) > 0 ? `+${Number(item.refine)} ` : ''}${equipment?.name ?? item.name}`;
+      bindItemName(name, item, (text) => `${Number(item.refine) > 0 ? `+${Number(item.refine)} ` : ''}${text}`);
       const meta = document.createElement('small');
       meta.textContent = `可用插槽 ${availableSlots}／${slots}`;
       copy.append(name, meta);
@@ -6335,9 +6331,7 @@ function setEquipment(c, items = [], derived = lastState?.derived) {
       }
       const resolved = window.roAssetResolver?.resolveEquipmentAsset(item);
       attachItemDetailData(slot, { ...item, ...live, category: 'equipment', equipped: true }, resolved);
-      const displayName = resolved?.name ?? item.name;
-      slot.querySelector('b').textContent =
-        `${item.refine > 0 ? `+${item.refine} ` : ''}${displayName}`;
+      bindItemName(slot.querySelector('b'), item, (text) => `${item.refine > 0 ? `+${item.refine} ` : ''}${text}`);
       slot.title = `${equipmentTooltip(resolved, item, name)}\n\n雙擊卸下`;
       // Legacy EquipmentCommon.js:562 selects the icon independently of descriptive metadata.
       const source = window.roAssetResolver?.resolveItemIcon?.(item.itemId);
@@ -6345,7 +6339,7 @@ function setEquipment(c, items = [], derived = lastState?.derived) {
       if (source) {
         const icon = document.createElement('img');
         icon.src = source;
-        icon.alt = displayName;
+        icon.alt = slot.querySelector('b').textContent;
         icon.title = equipmentTooltip(resolved, item, item.slot);
         icon.onerror = () => {
           slot.dataset.assetStatus = 'missing';
@@ -6387,7 +6381,8 @@ function setLoot(items) {
         const node = document.createElement('div');
         const name = document.createElement('span');
         // G8L-211 P-RENDER: the empty-list placeholder is display text, not an item name; never look it up.
-        name.textContent = item === lootEmptyPlaceholder ? item.name : localizedItemDisplayName(item);
+        if (item === lootEmptyPlaceholder) name.textContent = item.name;
+        else bindItemName(name, item);
         const amount = document.createElement('b');
         amount.textContent = item.amount ? `× ${item.amount}` : '';
         node.append(name, amount);
@@ -6658,7 +6653,7 @@ function renderMapInfo(mapId, map = mapInfoCache.get(mapId)) {
           trigger.className = 'card-art-trigger';
           trigger.setAttribute(
             'aria-label',
-            `查看${resolvedDrop.name ?? drop.name}原廠卡片美術`,
+            `查看${localizedItemDisplayName(drop)}原廠卡片美術`,
           );
           trigger.setAttribute('aria-haspopup', 'dialog');
           attachCardArtPreviewData(trigger, drop, resolvedDrop);
@@ -6666,7 +6661,7 @@ function renderMapInfo(mapId, map = mapInfoCache.get(mapId)) {
           dropSummary.append(trigger);
         } else dropSummary.append(icon);
         const dropName = document.createElement('b');
-        dropName.textContent = resolvedDrop?.name ?? drop.name;
+        bindItemName(dropName, drop);
         const rate = document.createElement('span');
         rate.className = 'drop-rate';
         rate.textContent = percentage(drop.ratePerTenThousand);
@@ -7375,7 +7370,7 @@ function renderInventoryList(target, category) {
         trigger.className = 'card-art-trigger';
         trigger.setAttribute(
           'aria-label',
-          `查看${resolvedItem.name ?? item.name}原廠卡片美術`,
+          `查看${localizedItemDisplayName(item)}原廠卡片美術`,
         );
         trigger.setAttribute('aria-haspopup', 'dialog');
         attachCardArtPreviewData(trigger, item, resolvedItem);
@@ -7384,7 +7379,7 @@ function renderInventoryList(target, category) {
       } else node.append(icon);
       const text = document.createElement('span');
       const name = document.createElement('b');
-      name.textContent = `${item.refine ? `+${item.refine} ` : ''}${resolvedItem?.name ?? item.name}`;
+      bindItemName(name, item, (text) => `${item.refine ? `+${item.refine} ` : ''}${text}`);
       const amount = document.createElement('small');
       amount.textContent = item.equipRestriction
         ? `${item.equipRestriction} · 持有 × ${item.amount}`

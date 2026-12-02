@@ -1,6 +1,7 @@
 import { kafraCommandPayload, kafraReadbackReady, parseKafraReceipt } from './kafra-contract.mjs';
 import { followCommand, waitPastDeadline, commandResults, commandOutcome } from './command-wait.mjs';
 import { COMMAND_OUTCOME_TEXT, isNotDelivered } from './command-outcome.mjs';
+import { itemNameOf } from './item-name.mjs';
 import { ReasonText } from './reason-text.generated.mjs';
 import {stateFetch} from './state-write.mjs';
 import {readResponseJson, requestResponseJson} from './http-read.mjs';
@@ -204,7 +205,7 @@ export function itemLabel(row) {
   const i = row.itemIdentity;
   const cards = i.cards.filter(Boolean);
   const options = i.options.filter(o => o.id).map(o => `${o.id}:${o.value}`);
-  return `${row.name || `物品 #${row.itemId}`} × ${row.amount}｜欄位 ${row.inventoryIndex ?? row.storageIndex}` +
+  return `${itemNameOf(row)} × ${row.amount}｜欄位 ${row.inventoryIndex ?? row.storageIndex}` +
     `${i.refine ? `｜精煉 +${i.refine}` : ''}${cards.length ? `｜卡片 ${cards.join('、')}` : ''}` +
     `${options.length ? `｜附加屬性 ${options.join('、')}` : ''}${i.uniqueId !== '0' ? `｜識別 ${i.uniqueId}` : ''}` +
     `${!i.identify ? '｜未鑑定' : ''}${i.enchantGrade ? `｜附魔等級 ${i.enchantGrade}` : ''}` +
