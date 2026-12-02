@@ -51,14 +51,23 @@ try {
   Memory.set = (name, data, error) => { answered.add(name); return set(name, data, error); };
   // mobsAbsent: 1113 (Drops) has no sprite in this tree; the record says so, the stage draws the stand-in.
   // alias: a copy map (resnametable, scope.json mapAlias) whose files are the original's; the stage hands the rows to Legacy's thread at boot.
-  const MAP = ${JSON.stringify(kind)} === 'alias' ? 'prt_fild08x' : 'prt_fild08';
+  const MAP = ['alias', 'shift'].includes(${JSON.stringify(kind)}) ? 'prt_fild08x' : 'prt_fild08';
   const scope = { maps: [MAP], mobsAbsent: [1113] }, mapAlias = { 'prt_fild08x.rsw': 'prt_fild08.rsw', 'prt_fild08x.gnd': 'prt_fild08.gnd', 'prt_fild08x.gat': 'prt_fild08.gat' };
-  const stage = createRblStage({ scope, mapAlias, diagnose: (k, file) => { out.diagnosed.push(k); (out.files ??= []).push(k + ' ' + file); } });
+  const mapShift = ${JSON.stringify(kind)} === 'shift' ? { prt_fild08x: { dx: 5, dy: 7 } } : null; // the hub's way: a map shown on a window of another
+  const stage = createRblStage({ scope, mapAlias, mapShift, diagnose: (k, file) => { out.diagnosed.push(k); (out.files ??= []).push(k + ' ' + file); } });
   document.getElementById('slot').append(stage.canvas);
   stage.size(320, 240, 1, 160, 120);
   const self = { id: 10, kd: 'pc', cls: 1, x: 170, y: 370, dir: 0, st: 0, spd: 150, opt: 0, lv: 9, look: ${JSON.stringify(HERO)} };
   const feed = stage.open();
-  if (${JSON.stringify(kind)} === 'map') {
+  if (${JSON.stringify(kind)} === 'shift') {
+    feed.feed(undefined, { k: 'base', map: MAP, self });
+    MapRenderer.onLoad();
+    out.hero = Array.from(Session.Entity.position.slice(0, 2));
+    feed.feed({ e: 'in', at: Date.now(), id: 20, kd: 'mob', cls: 1002, x: 172, y: 371, dir: 4, st: 0, spd: 200, opt: 0, lv: 3, src: 'sight' });
+    out.mob = Array.from(EntityManager.get(20).position.slice(0, 2));
+    feed.feed({ e: 'stop', at: Date.now(), id: 20, x: 173, y: 372 });
+    out.stopped = Array.from(EntityManager.get(20).position.slice(0, 2));
+  } else if (${JSON.stringify(kind)} === 'map') {
     feed.feed(undefined, { k: 'base', map: 'prontera', self }); // a map the tree does not hold
     out.uncovered = stage.active();
     feed.feed(undefined, { k: 'base', map: 'prt_fild08', self }); // a map it names whose files are not there: the load fails
@@ -185,8 +194,18 @@ void test('browser: an alias map asks Legacy for the files of its original, neve
   assert.equal(asked.has('data/prt_fild08x.rsw'), false, 'the alias name is never asked');
 });
 
+// hub-jawaii: a map shown on a window of another (scope.json mapShift): Legacy's entities stand on the client's cells = Native's + (dx, dy).
+void test('browser: mapShift puts the hero and every entity on the shifted cells (hub + offset)', { timeout: 150000 }, async () => {
+  const { out, errors } = await run('shift');
+  assert.equal(out.error, undefined, out.error);
+  assert.deepEqual(errors, []);
+  assert.deepEqual(out.hero, [175, 377], 'the hero (170, 370) + (5, 7)');
+  assert.deepEqual(out.mob, [177, 378], 'an entry (172, 371) + (5, 7)');
+  assert.deepEqual(out.stopped, [178, 379], 'a stop (173, 372) + (5, 7)');
+});
+
 // The page (app.js loadOdinRblStage) hands the stage scope.json's top-level mapAlias, beside its scope (the generator writes it there).
 void test('app.js hands the stage scope.json\'s mapAlias', () => {
   const load = readFileSync(join(DASH, 'app.js'), 'utf8').split('function loadOdinRblStage()')[1].split('\nfunction ')[0];
-  assert.match(load, /createRblStage\(\{ scope: index\.scope, mapAlias: index\.mapAlias,/);
+  assert.match(load, /createRblStage\(\{ scope: index\.scope, mapAlias: index\.mapAlias, mapShift: index\.mapShift,/);
 });
