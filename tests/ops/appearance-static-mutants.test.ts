@@ -16,7 +16,7 @@ const mutations = [
   ['raw traversal alias allowed', 'rawPath !== pathname', 'false'],
   ['unreviewed names allowed', '!isAppearanceStaticPath(pathname)', 'false'],
   ['POST reads files', "!['GET', 'HEAD'].includes(request.method)", 'false'],
-  ['encoded read caps lifted', "const encodedMax = pathname.includes('/obj/') ? 524288 : pathname.includes('/shard/') ? 8192 : 16384;", 'const encodedMax = 1048576;'],
+  ['encoded read caps lifted', "const encodedMax = pathname.includes('/obj/') ? 524288 : /\\/shard\\/(?:weapon|shield)-/.test(pathname) ? 32768 : pathname.includes('/shard/') ? 8192 : 16384;", 'const encodedMax = 1048576;'],
   ['index decompression cap lifted', "pathname.includes('/obj/') ? 64 * 1024 * 1024 : 4 * 1024 * 1024", '64 * 1024 * 1024'],
   ['outer compression re-enabled', 'if (isAppearanceStaticPath(path)) return false;', '', 'http-compression.mjs'],
 ];

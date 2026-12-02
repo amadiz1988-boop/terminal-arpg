@@ -8,7 +8,7 @@ const decompress = promisify(brotliDecompress);
 
 const prefix = '/ro/client/appearance/';
 const namespace = /^\/ro\/client\/appearance(?:\/|$)/i;
-const names = /^(?:root\.[0-9a-f]{16}\.json|shard\/(?:js-[a-z0-9_-]+-(?:male|female)|(?:hair|head)-[0-9]+-[0-9]+|r-(?:js-[a-z0-9_-]+-(?:male|female)|hair|head|(?:weapon|shield|trail)-[a-z0-9_-]+-(?:male|female)))\.[0-9a-f]{16}\.json|obj\/[0-9a-f]{16}\.rap|raw\/[0-9a-f]{16}\.(?:spr|act|pal))$/;
+const names = /^(?:root\.[0-9a-f]{16}\.json|shard\/(?:js-[a-z0-9_-]+-(?:male|female)|(?:hair|head)-[0-9]+-[0-9]+|(?:weapon|shield)-[a-z0-9_-]+-(?:male|female)|r-(?:js-[a-z0-9_-]+-(?:male|female)|hair|head|(?:weapon|shield|trail)-[a-z0-9_-]+-(?:male|female)))\.[0-9a-f]{16}\.json|obj\/[0-9a-f]{16}\.rap|raw\/[0-9a-f]{16}\.(?:spr|act|pal))$/;
 
 export function isAppearanceStaticPath(pathname) {
   return pathname.startsWith(prefix) && names.test(pathname.slice(prefix.length));
@@ -34,7 +34,8 @@ export async function serveAppearanceStatic(pathname, publicRoot, response, requ
   const rawPath = String(request.url ?? '').split('?')[0];
   if (!namespace.test(pathname) && !namespace.test(rawPath.replaceAll('\\', '/'))) return null;
   if (!isAppearanceStaticPath(pathname) || rawPath !== pathname || !['GET', 'HEAD'].includes(request.method)) return false;
-  const encodedMax = pathname.includes('/obj/') ? 524288 : pathname.includes('/shard/') ? 8192 : 16384;
+  // U4d: weapon/shield shards hold one reference per suffix x group (32 KiB, same as the loader and the reference reader).
+  const encodedMax = pathname.includes('/obj/') ? 524288 : /\/shard\/(?:weapon|shield)-/.test(pathname) ? 32768 : pathname.includes('/shard/') ? 8192 : 16384;
   const raw = /\/raw\/([0-9a-f]{16})\.(spr|act|pal)$/.exec(pathname);
   const limit = raw ? rawEncodedLimit(raw[1],raw[2]) : encodedMax;
   let file;

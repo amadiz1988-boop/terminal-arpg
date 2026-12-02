@@ -201,10 +201,12 @@ export function buildAppearance({ out, assets, client, jobMap = {}, hairMap = {}
   const assetKeys = new Set();
   for (const descriptor of ordered) {
     const asset = descriptor.load ? { ...descriptor, ...descriptor.load() } : descriptor;
-    check(['head', 'robe', 'body', 'hair'].includes(asset.kind), 'Invalid kind');
+    check(['head', 'robe', 'body', 'hair', 'weapon', 'shield'].includes(asset.kind), 'Invalid kind');
+    const sprites = asset.kind === 'weapon' || asset.kind === 'shield'; // U4d: id = suffix slug, job = shard key (sprite dir + class)
     check(['male', 'female'].includes(asset.sex), 'Invalid sex');
-    if (asset.kind !== 'body') check(Number.isSafeInteger(asset.id) && asset.id > 0, 'Invalid asset id');
-    if (asset.kind === 'body' || asset.kind === 'robe') check(typeof asset.job === 'string' && /^[a-z0-9_-]+$/.test(asset.job), 'Invalid job');
+    if (sprites) check(typeof asset.id === 'string' && /^[a-z0-9_-]+$/.test(asset.id), 'Invalid asset id');
+    else if (asset.kind !== 'body') check(Number.isSafeInteger(asset.id) && asset.id > 0, 'Invalid asset id');
+    if (asset.kind === 'body' || asset.kind === 'robe' || sprites) check(typeof asset.job === 'string' && /^[a-z0-9_-]+$/.test(asset.job), 'Invalid job');
     check(Number.isSafeInteger(asset.color ?? 0) && (asset.color ?? 0) >= 0, 'Invalid color');
     const identity = assetOrder(asset); check(!assetKeys.has(identity), 'Duplicate asset key'); assetKeys.add(identity);
     if (asset.kind === 'robe' && !asset.pass) {
@@ -221,7 +223,7 @@ export function buildAppearance({ out, assets, client, jobMap = {}, hairMap = {}
     for (const group of Object.keys(GROUPS).filter(group => !available.includes(group))) missing.push({ key: asset.key, code: 'ACTION_MISSING', group });
     if (!available.length) continue;
     const beforeSplits = { ...splits };
-    const perGroup = asset.kind === 'body' || asset.kind === 'hair';
+    const perGroup = asset.kind === 'body' || asset.kind === 'hair' || sprites;
     const directionalPacks = () => available.flatMap(group => Array.from({ length: 8 }, (_, dir) => {
       const directional = makePack(spr, asset.act, [group], asset.palette, dir);
       parsePack(directional.bytes);
@@ -262,10 +264,11 @@ export function buildAppearance({ out, assets, client, jobMap = {}, hairMap = {}
     }
     check(!oversized.length, `CAP_EXCEEDED encoded object ${asset.kind}:${asset.id}:${asset.sex} ${oversized.join(', ')}`);
     const family = ['body', 'robe'].includes(asset.kind) ? 'jobsex' : asset.kind;
-    const key = family === 'jobsex' ? `${asset.job}-${asset.sex}` : family;
+    const key = family === 'jobsex' ? `${asset.job}-${asset.sex}` : sprites ? `${asset.job}-${asset.sex}` : family;
     const shardKey = `${family}:${key}`;
     if (!shards.has(shardKey)) shards.set(shardKey, family === 'jobsex'
       ? { schema: 'ro-appearance-shard-v1', kind: family, key, body: {}, robe: {} }
+      : sprites ? { schema: 'ro-appearance-shard-v1', kind: family, key, entries: {} }
       : { schema: 'ro-appearance-shard-v1', kind: family, range: [asset.id, asset.id], entries: {} });
     const shard = shards.get(shardKey);
     if (shard.range) { shard.range[0] = Math.min(shard.range[0], asset.id); shard.range[1] = Math.max(shard.range[1], asset.id); }
@@ -290,6 +293,7 @@ export function buildAppearance({ out, assets, client, jobMap = {}, hairMap = {}
       } else if (asset.kind === 'head') (shard.entries[asset.id] ??= {})[asset.sex] = grouped ?? entry;
       else {
         const actions = asset.kind === 'body' ? (shard.body[asset.color ?? 0] ??= {})
+          : sprites ? (shard.entries[asset.id] ??= {})
           : ((shard.entries[`${asset.id}-${asset.sex}`] ??= {})[asset.color ?? 0] ??= {});
         if (pack.dir === undefined) actions[groups[0]] = entry;
         else ((actions[groups[0]] ??= { objects: {} }).objects)[`${groups[0]}|${pack.dir}`] = entry;
@@ -304,13 +308,17 @@ export function buildAppearance({ out, assets, client, jobMap = {}, hairMap = {}
 }
 
 export function writeAppearanceIndexes({ writer, shards: input, client, jobMap = {}, hairMap = {} }) {
-  const shards = new Map(input.map(shard => [shard.kind === 'jobsex' ? `jobsex:${shard.key}` : `${shard.kind}:${String(shard.range[0]).padStart(12, '0')}`, shard]));
-  const pointers = { jobsex: {}, hair: [], head: [], weapon: null, shield: null };
+  const keyed = shard => shard.kind === 'jobsex' || shard.kind === 'weapon' || shard.kind === 'shield'; // keyed by string, not an id range
+  const shards = new Map(input.map(shard => [keyed(shard) ? `${shard.kind}:${shard.key}` : `${shard.kind}:${String(shard.range[0]).padStart(12, '0')}`, shard]));
+  // U4d: weapon/shield stay null (byte-identical roots) unless the build has that family.
+  const pointers = { jobsex: {}, hair: [], head: [], weapon: input.some(s => s.kind === 'weapon') ? {} : null, shield: input.some(s => s.kind === 'shield') ? {} : null };
   for (const [, shard] of [...shards].sort(([a], [b]) => a.localeCompare(b, 'en'))) {
-    const bytes = json(shard), stem = shard.kind === 'jobsex' ? `js-${shard.key}` : `${shard.kind}-${shard.range.join('-')}`;
+    const bytes = json(shard), stem = shard.kind === 'jobsex' ? `js-${shard.key}` : keyed(shard) ? `${shard.kind}-${shard.key}` : `${shard.kind}-${shard.range.join('-')}`;
     const rel = `shard/${stem}.${sha256(bytes).slice(0, 16)}.json`;
-    check(writer.put(rel, bytes).enc <= 8192, 'CAP_EXCEEDED shard');
+    // Sprite shards (weapon/shield) carry one reference per suffix x group, so their budget is 32 KiB (a class/sex fetches exactly one).
+    check(writer.put(rel, bytes).enc <= (shard.kind === 'weapon' || shard.kind === 'shield' ? 32768 : 8192), 'CAP_EXCEEDED shard');
     if (shard.kind === 'jobsex') pointers.jobsex[shard.key] = rel;
+    else if (keyed(shard)) pointers[shard.kind][shard.key] = rel;
     else pointers[shard.kind].push([rel, ...shard.range]);
   }
   const assetSet = sha256([...writer.state.referenced.keys()].sort().join('\n'));

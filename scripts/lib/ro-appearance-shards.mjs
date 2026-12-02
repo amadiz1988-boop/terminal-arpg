@@ -11,8 +11,9 @@ function merge(target, source) {
     target[key] = value;
   }
 }
+const keyed = shard => shard.kind === 'jobsex' || shard.kind === 'weapon' || shard.kind === 'shield';
 function partition(shard) {
-  if (shard.kind === 'jobsex') return [shard];
+  if (keyed(shard)) return [shard];
   const ids = [...new Set(Object.keys(shard.entries).map(key => Number(key.split('-')[0])))].sort((a, b) => a - b);
   const slice = (lo, hi) => ({ schema: shard.schema, kind: shard.kind, range: [ids[lo], ids[hi - 1]],
     entries: Object.fromEntries(Object.entries(shard.entries).filter(([key]) => Number(key.split('-')[0]) >= ids[lo] && Number(key.split('-')[0]) <= ids[hi - 1]).sort(([a], [b]) => a.localeCompare(b, 'en'))) });
@@ -31,7 +32,7 @@ function partition(shard) {
 export function references(shard) {
   const expand = entry => entry.objects ? Object.values(entry.objects) : [entry];
   if (shard.kind === 'jobsex') return [...Object.values(shard.robe).flatMap(expand), ...Object.values(shard.body).flatMap(Object.values).flatMap(expand)];
-  if (shard.kind === 'head') return Object.values(shard.entries).flatMap(Object.values).flatMap(expand);
+  if (shard.kind === 'head' || shard.kind === 'weapon' || shard.kind === 'shield') return Object.values(shard.entries).flatMap(Object.values).flatMap(expand);
   return Object.values(shard.entries).flatMap(colors => Object.values(colors).flatMap(Object.values)).flatMap(expand);
 }
 
@@ -41,9 +42,10 @@ export function assembleShards({ out, parts, client, jobMap = {}, hairMap = {} }
   for (const part of parts) {
     if (part.client !== client) throw Error('Client fingerprint mismatch');
     for (const shard of part.shards) {
-      const key = shard.kind === 'jobsex' ? `js:${shard.key}` : shard.kind;
+      const key = shard.kind === 'jobsex' ? `js:${shard.key}` : keyed(shard) ? `${shard.kind}:${shard.key}` : shard.kind;
       if (!families.has(key)) families.set(key, shard.kind === 'jobsex'
         ? { schema: shard.schema, kind: shard.kind, key: shard.key, body: {}, robe: {} }
+        : keyed(shard) ? { schema: shard.schema, kind: shard.kind, key: shard.key, entries: {} }
         : { schema: shard.schema, kind: shard.kind, entries: {} });
       const target = families.get(key);
       if (shard.kind === 'jobsex') { merge(target.body, shard.body); merge(target.robe, shard.robe); }

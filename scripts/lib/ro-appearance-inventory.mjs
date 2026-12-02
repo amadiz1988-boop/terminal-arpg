@@ -6,6 +6,7 @@ import { assembleShards } from './ro-appearance-shards.mjs';
 import { readAppearance } from './ro-appearance-consumer.mjs';
 import { runLuaTables, numericEntries, isLuaTable } from './ro-lua51.mjs';
 import { chooseVariant, variantFile, sourceOriginCounts } from './ro-appearance-source.mjs';
+import { SHARD as SPRITE_SHARD, buildSpriteShard } from './ro-appearance-weapon-build.mjs';
 
 function physicalPath(value) {
   let parent = resolve(value); const suffix = [];
@@ -103,12 +104,14 @@ export async function runInventoryBuild(args) {
   for (const key of ['inventory', 'out']) if (!args[key]) throw Error(`--${key} required`);
   const out = resolve(args.out), repo = physicalPath(fileURLToPath(new URL('../..', import.meta.url))), target = physicalPath(out);
   if (target === repo || target.startsWith(repo + sep)) throw Error('Build output must be outside the repository');
-  const bytes = readFileSync(args.inventory), inventory = JSON.parse(bytes);
+  // U4d: a weapon/shield sprite shard only needs the inventory's fingerprint, not its 150 MB parse.
+  const sprite = !args.assemble && SPRITE_SHARD.test(args.shard ?? '');
+  const bytes = readFileSync(args.inventory), inventory = sprite ? null : JSON.parse(bytes);
   const metadataBytes = args.metadata ? readFileSync(args.metadata) : null, metadata = metadataBytes ? JSON.parse(metadataBytes) : null;
   const client = metadataBytes ? sha256(`${sha256(bytes)}\n${sha256(metadataBytes)}`) : sha256(bytes);
-  const jobs = [...new Set(inventory.categories.body.records.map(r => r.jobKey))];
+  const jobs = sprite ? [] : [...new Set(inventory.categories.body.records.map(r => r.jobKey))];
   if (new Set(jobs.map(jobKey)).size !== jobs.length) throw Error('Colliding normalized job keys');
-  if (args['job-universe']) {
+  if (args['job-universe'] && !sprite) {
     const gaps = jobUniverseGaps(JSON.parse(readFileSync(args['job-universe'])), inventory);
     if (gaps.length) throw Error(`JOB_UNIVERSE_UNCOVERED ${gaps.join(' ')}`);
   }
@@ -131,6 +134,11 @@ export async function runInventoryBuild(args) {
     console.log(JSON.stringify(result)); return result;
   }
   if (!args.raw || !args.shard) throw Error('--raw and --shard required');
+  if (sprite) { // U4d weapon/shield sprite shard: sources come from the client tree, not the body/head inventory
+    const result = buildSpriteShard({ shard: args.shard, roots: { raw: args.raw, rawKr: args['raw-kr'] }, store, checkpoints, client });
+    console.log(JSON.stringify({ ...result, shards: undefined, sources: undefined, sourceHashes: undefined, sourceOrigins: undefined, missing: result.missing.length, skippedLayers: result.skippedLayers.reduce((n, r) => n + r.count, 0) }));
+    return result;
+  }
   const match = /^head:([1-9][0-9]*)-([1-9][0-9]*)$/.exec(args.shard);
   const hair = /^hair:([1-9][0-9]*)-([1-9][0-9]*)$/.exec(args.shard);
   const js = /^js:([a-z0-9_-]+)-(male|female)$/.exec(args.shard);

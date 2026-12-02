@@ -4,26 +4,26 @@
   "notDeployed": false,
   "deployable": true,
   "runtimeRoot": "ro/client/appearance",
-  "rootRel": "root.72b5a141f45a8d91.json",
-  "rootUrl": "/ro/client/appearance/root.72b5a141f45a8d91.json",
+  "rootRel": "root.86946853ee4dc4e7.json",
+  "rootUrl": "/ro/client/appearance/root.86946853ee4dc4e7.json",
   "root": {
-    "path": "ro/client/appearance/root.72b5a141f45a8d91.json.br",
-    "bytes": 7068,
-    "sha256": "a12d530ea4a3e12ee3d5e25b4a267a395d6db131a770ea7953cf49fc0b71b40c",
-    "decodedBytes": 30482,
-    "decodedSha256": "72b5a141f45a8d911b2f005aae3a9f84c36baab8846bf0f8686cd5230f252856"
+    "path": "ro/client/appearance/root.86946853ee4dc4e7.json.br",
+    "bytes": 9694,
+    "sha256": "e9259c309f4becf47a1acc824d1c05f634158715cc9d11a122c578d54fb5ef5b",
+    "decodedBytes": 43114,
+    "decodedSha256": "86946853ee4dc4e73efc4ebae008cdd749a225fd46a50819ce77d721f14e46ea"
   },
-  "fileCount": 65875,
-  "totalBytes": 392350975,
-  "objectCount": 65503,
+  "fileCount": 67629,
+  "totalBytes": 394953824,
+  "objectCount": 67115,
   "legacy": {
-    "fileCount": 35215,
-    "totalBytes": 256949452,
+    "fileCount": 36969,
+    "totalBytes": 259549675,
     "allBytesEqual": true
   },
   "added": {
     "fileCount": 30660,
-    "totalBytes": 135401523,
+    "totalBytes": 135404149,
     "rawShards": 255,
     "raw": {
       "act": {
@@ -51,8 +51,8 @@
       "totalBytes": 815471
     }
   },
-  "fileSetSha256": "e85d6ee6c9f5e7fd991d2da998a516a46b162157d6481bc9716a4fff6cf00e45",
-  "addedSetSha256": "1b43b07495339ea68487253af82a4fc5c45e0d82329c8f8b00014761726e6496",
+  "fileSetSha256": "b68114768e38c5979a07bb3d120d0878db7a15ce87a3078ff88fa1fd48f5db1e",
+  "addedSetSha256": "6463aa9aa0290ab62680f393102b2773fbdc0cabc5ccb903f92746e819e48162",
   "determinism": {
     "sameOutputRerunWrites": 0,
     "reverseOrderWrites": 0,
@@ -70,7 +70,7 @@
     "skippedAbsentLayers": {
       "pairs": 47,
       "layers": 2688,
-      "evidence": "u4c-bounds-evidence.json"
+      "evidence": "u4d-bounds-evidence.json"
     }
   },
   "blockers": [],
@@ -120,11 +120,11 @@
     }
   ],
   "dep2": {
-    "privateEvidence": "u4c-dep2-manifest.json",
-    "sha256": "06c4d7545266c2202a364c0e61e3d462d5079790549d6e46b31eedfb6693a852",
-    "fileCount": 65875,
+    "privateEvidence": "u4d-dep2-manifest.json",
+    "sha256": "5e3313ce4598276e7b4e4a16ec944f8b280d97652db21a17a7c14b09971cd5b1",
+    "fileCount": 67629,
     "contains": "Runtime-relative file paths, exact encoded bytes/SHA256, decoded bytes/SHA256, legacy/addition flags; machine output root remains private evidence.",
-    "boundsSupersededBy": "u4c-bounds-evidence.json"
+    "boundsSupersededBy": "u4d-bounds-evidence.json"
   },
   "generator": {
     "command": "node --max-old-space-size=1024 r3b-record.mjs",
@@ -137,7 +137,7 @@
     "repositoryCommand": "node scripts/build-odin-a0v3-private-asset-record.mjs --execute",
     "repositoryHelperSha256": "6ab92aa62c036d21876675044f0bb5d43d0830c503594714174ac4069927e8f8",
     "sourceManifest": "docs/project-control/odin-a0v3-private-assets.source.json",
-    "sourceManifestSha256": "de1b63d077234a346d8b4f01e25b760cab6424f275c5fac6a25ba779e4363caf",
+    "sourceManifestSha256": "4d0bbfb5452e5596bc85c7d3761cbef3c111924e2f7c04f001530d0106c9c2c4",
     "verificationScope": "Repository metadata reproducibility only; historical helper provenance retained; no licensed assets revalidated."
   }
 }

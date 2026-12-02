@@ -2,29 +2,29 @@
   "schema": "odin-a0v3-private-assets-source/1",
   "scope": "Preserved machine-produced metadata only; not full-asset revalidation or deployment approval.",
   "dep2": {
-    "privateEvidence": "u4c-dep2-manifest.json",
-    "sha256": "06c4d7545266c2202a364c0e61e3d462d5079790549d6e46b31eedfb6693a852",
+    "privateEvidence": "u4d-dep2-manifest.json",
+    "sha256": "5e3313ce4598276e7b4e4a16ec944f8b280d97652db21a17a7c14b09971cd5b1",
     "runtimeRoot": "ro/client/appearance",
-    "rootRel": "root.72b5a141f45a8d91.json",
-    "rootUrl": "/ro/client/appearance/root.72b5a141f45a8d91.json",
+    "rootRel": "root.86946853ee4dc4e7.json",
+    "rootUrl": "/ro/client/appearance/root.86946853ee4dc4e7.json",
     "root": {
-      "path": "root.72b5a141f45a8d91.json.br",
-      "bytes": 7068,
-      "sha256": "a12d530ea4a3e12ee3d5e25b4a267a395d6db131a770ea7953cf49fc0b71b40c",
-      "decodedBytes": 30482,
-      "decodedSha256": "72b5a141f45a8d911b2f005aae3a9f84c36baab8846bf0f8686cd5230f252856"
+      "path": "root.86946853ee4dc4e7.json.br",
+      "bytes": 9694,
+      "sha256": "e9259c309f4becf47a1acc824d1c05f634158715cc9d11a122c578d54fb5ef5b",
+      "decodedBytes": 43114,
+      "decodedSha256": "86946853ee4dc4e73efc4ebae008cdd749a225fd46a50819ce77d721f14e46ea"
     },
-    "fileCount": 65875,
-    "totalBytes": 392350975,
-    "objectCount": 65503,
+    "fileCount": 67629,
+    "totalBytes": 394953824,
+    "objectCount": 67115,
     "legacy": {
-      "fileCount": 35215,
-      "totalBytes": 256949452,
+      "fileCount": 36969,
+      "totalBytes": 259549675,
       "allBytesEqual": true
     },
     "added": {
       "fileCount": 30660,
-      "totalBytes": 135401523,
+      "totalBytes": 135404149,
       "rawShards": 255,
       "raw": {
         "act": {
@@ -52,8 +52,8 @@
         "totalBytes": 815471
       }
     },
-    "fileSetSha256": "e85d6ee6c9f5e7fd991d2da998a516a46b162157d6481bc9716a4fff6cf00e45",
-    "addedSetSha256": "1b43b07495339ea68487253af82a4fc5c45e0d82329c8f8b00014761726e6496",
+    "fileSetSha256": "b68114768e38c5979a07bb3d120d0878db7a15ce87a3078ff88fa1fd48f5db1e",
+    "addedSetSha256": "6463aa9aa0290ab62680f393102b2773fbdc0cabc5ccb903f92746e819e48162",
     "boundsVerification": {
       "pass": false,
       "strictRejectedPairs": 48,
@@ -108,9 +108,9 @@
     ]
   },
   "boundsEvidence": {
-    "privateEvidence": "u4c-bounds-evidence.json",
-    "sha256": "104707acadce40c8b109108575b44cbd469c237ceeef2258de1f47f09fe1fd7e",
-    "rootRel": "root.72b5a141f45a8d91.json",
+    "privateEvidence": "u4d-bounds-evidence.json",
+    "sha256": "96e23816d402b4f07b9ecf6dea5ec246ec4cd87221bfb7f2dd6deb1ef02350ee",
+    "rootRel": "root.86946853ee4dc4e7.json",
     "checkedPairs": 29259,
     "passedPairs": 29259,
     "rejectCount": 0,

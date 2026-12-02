@@ -22,7 +22,10 @@ const largeRaw = Buffer.from('appearance identity representation\n'.repeat(128))
 const largeHash = createHash('sha256').update(largeRaw).digest('hex').slice(0, 16);
 const largeName = `root.${largeHash}.json`;
 const names = [`root.${hash}.json`, `shard/js-knight_riding-male.${hash}.json`,
-  `shard/hair-1-6.${hash}.json`, `shard/head-1-236.${hash}.json`, `obj/${hash}.rap`];
+  `shard/hair-1-6.${hash}.json`, `shard/head-1-236.${hash}.json`, `obj/${hash}.rap`,
+  `shard/weapon-h-abc-male.${hash}.json`, `shard/shield-abc-female.${hash}.json`]; // U4d: sprite shards keyed by dir/class/sex
+// U4d: a sprite shard carries one reference per suffix x group; its encoded bound is 32 KiB (other shards stay 8 KiB).
+const spriteBig = brotliCompressSync(Buffer.concat(Array.from({length: 600}, (_, i) => createHash('sha256').update(String(i)).digest())));
 let work = '', port = 0;
 let child: ChildProcess | undefined;
 
@@ -40,6 +43,8 @@ beforeAll(async () => {
     [largeName + '.br', brotliCompressSync(largeRaw)],
     ['root.1111111111111111.json.br', Buffer.alloc(16385)],
     ['shard/head-1-2.1111111111111111.json.br', Buffer.alloc(8193)],
+    ['shard/weapon-h-big-male.4444444444444444.json.br', spriteBig],
+    ['shard/shield-big-male.5555555555555555.json.br', Buffer.alloc(32769)],
     ['obj/1111111111111111.rap.br', Buffer.alloc(524289)],
     ['root.2222222222222222.json.br', Buffer.from('not brotli')],
     ['root.3333333333333333.json.br', brotliCompressSync(Buffer.alloc(4 * 1024 * 1024 + 1))],
@@ -169,6 +174,15 @@ it('reserves the namespace: no aliases, direct br files, identity fallback, trav
     expect((await call(path, method, 'br')).status, `${method} ${path}`).toBe(404);
   expect((await call(canonical, 'POST', 'br')).status).toBe(404);
   expect((await call(canonical + '?v=unneeded', 'GET', 'br')).body).toEqual(encoded);
+}, 30_000);
+
+it('U4d: weapon/shield shards between 8 KiB and 32 KiB encoded are served; above 32 KiB, malformed keys and other families keep their bounds', async () => {
+  expect(spriteBig.length).toBeGreaterThan(8192); expect(spriteBig.length).toBeLessThanOrEqual(32768);
+  const served = await call(prefix + 'shard/weapon-h-big-male.4444444444444444.json', 'GET', 'br');
+  expect(served.status).toBe(200); expect(served.body).toEqual(spriteBig);
+  expect((await call(prefix + 'shard/shield-big-male.5555555555555555.json', 'GET', 'br')).status).toBe(404);
+  for (const name of ['shard/weapon-h-abc.' + hash + '.json', 'shard/weapon-H-abc-male.' + hash + '.json', 'shard/shield-abc-other.' + hash + '.json', 'shard/weapon--male.' + hash + '.json'.replace('--male', '-male')])
+    expect((await call(prefix + name, 'GET', 'br')).status, name).toBe(404);
 }, 30_000);
 
 it('keeps large identity fallback uncompressed by the outer HTTP middleware, including gzip-only clients', async () => {

@@ -101,6 +101,8 @@
   { "path": "appearance-raw-runtime.mjs", "kind": "前端需要" },
   { "path": "appearance-raw-schema.mjs", "kind": "前端需要" },
   { "path": "appearance-raw-worker.mjs", "kind": "前端需要" },
+  { "path": "appearance-weapon-sprite.generated.mjs", "kind": "前端需要" },
+  { "path": "appearance-weapon-sprite.mjs", "kind": "前端需要" },
   {
     "path": "appearance-static.mjs",
     "kind": "伺服器專用"

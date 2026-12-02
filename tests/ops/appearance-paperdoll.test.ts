@@ -122,7 +122,7 @@ describe('roBrowser main versus head ACT anchors', () => {
     const browser = await chromium.launch({headless: true, timeout: 30000, args: ['--js-flags=--max-old-space-size=512']});
     try {
       const page = await browser.newPage(); page.setDefaultTimeout(30000);
-      const modules = ['appearance-paperdoll.mjs', 'appearance-loader.mjs', 'appearance-pack.mjs', 'appearance-raw-schema.mjs', 'appearance-attack-group.mjs', 'appearance-attack-group.generated.mjs'];
+      const modules = ['appearance-paperdoll.mjs', 'appearance-loader.mjs', 'appearance-pack.mjs', 'appearance-raw-schema.mjs', 'appearance-attack-group.mjs', 'appearance-attack-group.generated.mjs', 'appearance-weapon-sprite.mjs', 'appearance-weapon-sprite.generated.mjs'];
       await page.route('https://appearance.test/**', async route => {
         const name = new URL(route.request().url()).pathname.slice(1);
         if (!name) return route.fulfill({contentType: 'text/html', body: '<!doctype html><html><body></body></html>'});
@@ -135,7 +135,7 @@ describe('roBrowser main versus head ACT anchors', () => {
       await page.waitForFunction(() => typeof Reflect.get(globalThis, 'createAppearancePaperdoll') === 'function');
       const rows = await page.evaluate(async ({root, look}) => {
         const createAppearancePaperdoll = Reflect.get(globalThis, 'createAppearancePaperdoll');
-        const api = {lookAsset: (kind: string, value: number) => ({found: true, valid: true, spriteId: value, assetKind: kind === 'shield' ? 'weapon' : kind})};
+        const api = {lookAsset: (kind: string, value: number) => ({found: true, valid: true, spriteId: value, assetKind: kind})};
         const fixtures = [
           {role: 'body', xy: [-20, 20], a: [10, 20], color: [255, 0, 0]},
           {role: 'robe', xy: [-24, 10], a: [7, 9], color: [0, 255, 0]},
@@ -167,7 +167,7 @@ describe('roBrowser main versus head ACT anchors', () => {
             }};
           const controller = createAppearancePaperdoll({loader, lookApi: api, canvas, ownRaf: false, fit: {fitLayout: () => ({left: 80, top: 80, scale: 2})}});
           try {
-            await controller.update({look: {...look, weapon: 21, shield: 22, headTop: 11, headMid: 12, headBottom: 13}});
+            await controller.update({look: {...look, weapon: 21, shield: 1, headTop: 11, headMid: 12, headBottom: 13}});
             await controller.setVisible(true); controller.draw(0);
             const rgba = canvas.getContext('2d')!.getImageData(0, 0, 256, 256).data;
             for (const f of fixtures.filter(f => mode !== 'absent' || f.role !== 'body')) {

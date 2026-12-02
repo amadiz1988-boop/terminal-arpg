@@ -20,7 +20,7 @@ const seeds = [
   ['color accounting collapsed', 'consumer', 'decodedBytes += object.dec;', 'decodedBytes = Math.max(decodedBytes, object.dec);'],
   ['objDecMax above approved 8MiB', 'pack', 'objDecMax: 8388608', 'objDecMax: 16777216'],
   ['64KiB first paint guard removed', 'consumer', 'firstPaintBytes <= FIRST_PAINT_MAX', 'true', 'invalid'],
-  ['8KiB shard guard removed', 'consumer', "stored(store, rel, SHARD_MAX, INDEX_OUTPUT_MAX)", 'stored(store, rel, INDEX_OUTPUT_MAX, INDEX_OUTPUT_MAX)', 'invalid'],
+  ['8KiB shard guard removed', 'consumer', "stored(store, rel, ['weapon', 'shield'].includes(descriptor.kind) ? SPRITE_SHARD_MAX : SHARD_MAX, INDEX_OUTPUT_MAX)", 'stored(store, rel, INDEX_OUTPUT_MAX, INDEX_OUTPUT_MAX)', 'invalid'],
   ['object dependency allowed', 'consumer', "keys(meta, ['v', 'groups'], [], 'pack meta');", "keys(meta, ['v', 'groups'], ['dependencies'], 'pack meta');", 'invalid'],
   ['hash check removed', 'consumer', "check(pathKind(rel, kind) === hash(bytes).slice(0, 16), `hash mismatch ${rel}`);", "check(true, `hash mismatch ${rel}`);", 'invalid'],
 ] as const;
