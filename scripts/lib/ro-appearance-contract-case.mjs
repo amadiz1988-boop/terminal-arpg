@@ -20,16 +20,16 @@ export function fixture() {
   const exact = Buffer.alloc(8 + 16 + 12 + 1024); spr.subarray(0, 24).copy(exact);
   exact.writeUInt16LE(1, 24); exact.writeUInt16LE(2, 26); Buffer.from([255, 10, 20, 30, 128, 40, 50, 60]).copy(exact, 28);
   exact.set([0, 0, 0, 0, 40, 50, 60, 255, 70, 80, 90, 255], 36);
-  const parts = [Buffer.from([65, 67, 5, 2, 40, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])];
+  const parts = [Buffer.from([65, 67, 5, 2, 96, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])];
   const i32 = n => { const b = Buffer.alloc(4); b.writeInt32LE(n); return b; };
   const f32 = n => { const b = Buffer.alloc(4); b.writeFloatLE(n); return b; };
-  for (let a = 0; a < 40; a++) {
+  for (let a = 0; a < 96; a++) {
     parts.push(i32(1), Buffer.alloc(32), i32(3));
     const layers = a % 2 ? [1, -1, 0] : [-1, 1, 0];
     for (const idx of layers) parts.push(i32(3), i32(-4), i32(idx), i32(0), Buffer.from([255, 255, 255, 255]), f32(1.234567), f32(0.75), i32(12), i32(idx === 0 ? 1 : 0), i32(0), i32(0));
     parts.push(i32(-1), i32(1), i32(0), i32(a), i32(-a), i32(0));
   }
-  parts.push(i32(0)); for (let a = 0; a < 40; a++) parts.push(f32(1.234567 + a / 100));
+  parts.push(i32(0)); for (let a = 0; a < 96; a++) parts.push(f32(1.234567 + a / 100));
   return { spr: exact, act: Buffer.concat(parts) };
 }
 
@@ -114,7 +114,7 @@ export async function runCase() {
     ] });
     const partialRead = await readAppearance(join(root, 'partial'), partial.rootRel);
     assert.deepEqual(Object.keys([...partialRead.shards.values()][0].body['0']), ['stand']);
-    assert.deepEqual(partial.missing.filter(m => m.code === 'ACTION_MISSING').map(m => m.group), ['walk', 'sit', 'attack']);
+    assert.deepEqual(partial.missing.filter(m => m.code === 'ACTION_MISSING').map(m => m.group), ['walk', 'sit', 'attack', 'attack2', 'attack3']);
     assert.equal(partial.missing.filter(m => m.code === 'MISSING_RO_ASSET').length, 2);
     const objRel = `obj/${sha256(pack.bytes).slice(0, 16)}.rap`;
     assert.throws(() => makeWriter({ out: join(root, 'caps'), maxFiles: 0 }).put(objRel, pack.bytes), /CAP_EXCEEDED files/);
