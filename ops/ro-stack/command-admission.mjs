@@ -102,9 +102,9 @@ export function createCommandAdmission({ capabilities, mapRow, farmProfile, curr
   return { admitCommandRow };
 }
 
-// The farm profile Native expects (P-ASYNC-5 §2.2): the start_farm rules the hunt key always used (W1 START: loot, survival,
-// death recovery; skill from the player's combat profile), built by the player's own config, without the map.
-export const HUNT_FARM_BASE = Object.freeze({ lootEnabled: true, skillEnabled: undefined, skillId: 0, survivalEnabled: true,
+// The farm profile Native expects (P-ASYNC-5 §2.2): survival and death recovery,
+// with skill from the player's own combat profile, without the map.
+export const HUNT_FARM_BASE = Object.freeze({ skillEnabled: undefined, skillId: 0, survivalEnabled: true,
   deathRecoveryEnabled: true });
 export function withoutMap(rules) {
   const { targetMap: _map, ...profile } = rules ?? {};

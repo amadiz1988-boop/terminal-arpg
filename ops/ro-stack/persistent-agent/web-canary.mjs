@@ -401,7 +401,6 @@ export function buildW1CommandPayload(action, context = {}) {
       // and honors each flag only when its own capability config enables it.
       return {
         targetMap,
-        lootEnabled: true,
         survivalEnabled: true,
         deathRecoveryEnabled: true,
       };

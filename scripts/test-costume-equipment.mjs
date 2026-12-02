@@ -203,9 +203,24 @@ test('equipment admission without a push-mirror revision is refused before any w
   assert.deepEqual(context.wakes, []);
 });
 
+const roAssetResolver = {
+  resolveEquipmentAsset,
+  resolveItemIcon: (itemId) => resolveItemAsset(itemId)?.asset?.webPath,
+  resolveItemName: (item, aliases) => aliases[item.name] ?? item.name ?? resolveItemAsset(item.itemId)?.name ?? '',
+  bindItemName(node, item, format, aliases) {
+    node.textContent = format(this.resolveItemName(item, aliases));
+  },
+};
+const itemDetailClient = [
+  constant(client, 'names', '\\{'),
+  client.match(/^function localizedItemDisplayName\(.*\}$/m)[0],
+  client.match(/^const bindItemName = .*;$/m)[0],
+  ...['descriptionArtOf', 'attachItemDetailData'].map((name) => actual(client, name)),
+].join('\n');
+
 test('shared detail attachment carries costume image, facts and unequip action', () => {
-  const context = vm.createContext({});
-  vm.runInContext(['descriptionArtOf', 'attachItemDetailData'].map((name) => actual(client, name)).join('\n'), context);
+  const context = vm.createContext({ window: { roAssetResolver } });
+  vm.runInContext(itemDetailClient, context);
   const node = { dataset: {} };
   context.attachItemDetailData(node, { itemId: 20516, category: 'equipment', equipped: true }, resolveEquipmentAsset(20516));
   assert.equal(node.dataset.cardArtSource, '/api/gacha/assets/gods/item-icons/20516.png');
@@ -225,7 +240,7 @@ test('actual equipment renderer fills every occupied costume slot and clears sta
   const item = { itemId: 20516, inventoryIndex: 7, inventoryGeneration: 40,
     equipMask: 1024 | 2048 | 4096 | 8192, equipped: true, category: 'equipment', name: '服飾', refine: 0 };
   const context = vm.createContext({
-    window: { roAssetResolver: { resolveEquipmentAsset } }, characterShowcase: {},
+    window: { roAssetResolver }, characterShowcase: {},
     jobNames: { 0: '初心者' }, preloadCharacterShowcase: async () => {}, inventoryItems: [item],
     $: (key) => { if (!labels.has(key)) labels.set(key, {}); return labels.get(key); },
     document: { querySelectorAll: () => [...slots.values()],
@@ -233,8 +248,7 @@ test('actual equipment renderer fills every occupied costume slot and clears sta
     equipmentTooltip: () => '服飾資訊',
     inventoryIdentityOf: (entry) => entry ?? {}, hasInventoryIdentity: (entry) => Number.isInteger(entry.inventoryIndex),
   });
-  vm.runInContext(constant(client, 'equipmentSlotBits') + '\n' +
-    ['descriptionArtOf', 'attachItemDetailData', 'setEquipment'].map((name) => actual(client, name)).join('\n'), context);
+  vm.runInContext([constant(client, 'equipmentSlotBits'), itemDetailClient, actual(client, 'setEquipment')].join('\n'), context);
   context.setEquipment({ classId: 0, name: 'fixture' }, [item], {});
   for (const slot of slots.values()) {
     assert.equal(slot.dataset.action, 'unequip');

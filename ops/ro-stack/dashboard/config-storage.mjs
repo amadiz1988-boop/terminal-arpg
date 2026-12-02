@@ -130,6 +130,7 @@ export async function loadCanonicalConfig({ instancesRoot, accountId, characterI
   const existing = await readJson(path);
   if (existing) {
     assertCanonicalConfig(existing);
+    delete existing.lootEnabled;
     return publishPrepared(path, entry, generation,
       { config: existing, migration: existing.migration ?? null, source: 'canonical', path });
   }
@@ -164,6 +165,7 @@ export async function saveCanonicalConfig({ instancesRoot, accountId, characterI
   const next = clone(config);
   next.revision = expected + 1;
   assertCanonicalConfig(next);
+  delete next.lootEnabled;
   next.migration = current.migration ?? null;
   await atomicJsonWrite(current.path, next);
   const entry = preparedEntry(current.path);

@@ -2352,7 +2352,7 @@ async function farmSelectionActivation(account, targetMap, recovering, requestId
   const prior = recovering ? await readPersistedRelocation(account.accountId) : null;
   if (prior?.targetMap === targetMap && prior.activation) return prior.activation;
   return { commandId: requestId ? teleportStepCommandId(requestId, 'farm-activation') : randomUUID(), rules: await buildCanonicalFarmRules(account, {
-    targetMap, lootEnabled: true, survivalEnabled: true, deathRecoveryEnabled: true,
+    targetMap, survivalEnabled: true, deathRecoveryEnabled: true,
   }) };
 }
 
@@ -2867,7 +2867,7 @@ async function queuePlayerWorldMapTeleport(account, controller, requestedMapId,
           ]);
           const farmRules = mode === 'PERSISTENT_IDLE'
             ? await buildCanonicalFarmRules(account, { targetMap: mapId,
-                lootEnabled: true, survivalEnabled: true,
+                survivalEnabled: true,
                 deathRecoveryEnabled: true }) : null;
           command = await queueOwnershipCommand(account, charId,
             { action: 'prepare_farm_switch', expectedRevision: Number(controller.revision), commandId },
@@ -3201,7 +3201,6 @@ async function queueOwnershipCommand(
       throw new HttpError(422, 'invalid_transition');
     payloadObject = {
       targetMap,
-      lootEnabled: body.lootEnabled === true,
       skillEnabled,
       skillId: skillEnabled ? skillId : 0,
       survivalEnabled: body.survivalEnabled === true,
