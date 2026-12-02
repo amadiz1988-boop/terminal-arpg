@@ -101,6 +101,10 @@ export const ROUTES = Object.freeze({
   misc: event => ['NOTIFY_EFFECT', { AID: event.id, effectID: event.ty }],
   // 0x10c ZC_MVP (onEntityMvpReward, Entity.js:2782-2788): the MVP reward effect on the character that got it (clif_mvp_effect).
   mvp: event => ['MVP', { AID: event.id }],
+  // 0xa3b ZC_HAT_EFFECT (onHatEffects, Entity.js:2907-2965; PacketStructure.js:14007-14020 GID, enabled, hatEffectIDs): clif_hat_effects sends the whole set on
+  // entering sight / spawn (enabled 1), the script `hateffect` one id on or off (clif_hat_effect_single). Legacy adds the effects of an enabled packet
+  // (already present ones are skipped) and removes those of a disabled one, so the event's on is the packet's enabled.
+  hat: event => ['HAT_EFFECT', { GID: event.id, enabled: event.on ? 1 : 0, hatEffectIDs: event.ids }],
   // 0x09cb USE_SKILL2 (PACKETVER 20211103) carries the 32-bit `level`, also used for the healed amount (Entity.js:1478-1481).
   use: event => ['USE_SKILL2', { SKID: event.sk, srcAID: event.s, targetAID: event.t, level: event.val, result: event.ok }],
   // ZC_RECOVERY (Main.js:689-717 onRecovery): varID is rAthena's type (HP 5, SP 7, StatusProperty.js:17,19), amount the recovered value.
