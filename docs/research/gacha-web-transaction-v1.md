@@ -10,7 +10,7 @@ Web 旗標 GACHA_TRANSACTIONS_ENABLED 僅字串 true 開啟，預設關閉。Nat
 
 G8L-171 公告修正：LIVE 抽取與兌換各自讀取 `/api/gacha` 的 `available`、`reason` 及 `native.admission.service_gacha_draw`／`service_gacha_redeem`。抽取另讀選定機台的 `available`、`reason`／`tenReason`；可用時清除停用公告，缺少訊號顯示狀態待同步。Pending 僅限制新指令，不代表服務停用。Web 未使用 `decisionSource` 決定可用性；`GACHA_COSTUME_LOCKED` 僅在機台實際不可用且 API 回傳該原因時顯示。離線測試重播真實 render 函式，覆蓋全開、全關、雙向部分開放、服飾解鎖與貨幣不足。此為來源修正，部署及正式 Browser／Player 驗收未執行。
 
-Draw 精確 payload：machineId、drawCount（1／10）、poolVersion（g8l125-pools-v5）、非零 inventoryGeneration。Redeem 保留 legacy placeholder 供舊指令讀回；新 UI 傳單一來源格位：inventoryGeneration、source、itemId、amount（1～50）、itemIdentity，再帶 inventoryIndex 或 storageIndex／storageGeneration。Web 拒絕額外價格、獎品、結果欄位。Native 再核 resident／account／revision／generation／實際位置／live freshness。
+Draw 精確 payload：machineId、drawCount（1／10）、poolVersion（g8l125-pools-v6）、非零 inventoryGeneration。Redeem 保留 legacy placeholder 供舊指令讀回；新 UI 傳單一來源格位：inventoryGeneration、source、itemId、amount（1～50）、itemIdentity，再帶 inventoryIndex 或 storageIndex／storageGeneration。Web 拒絕額外價格、獎品、結果欄位。Native 再核 resident／account／revision／generation／實際位置／live freshness。
 
 來源為 inventory／storage，倉庫卡片直接扣用。清單沿 `dashboard/card-synthesis-pools.json` 的 709 張：NORMAL 592／BOSS 60／MVP 57；顯示比例 1／10／50。`GACHA_POLICY` 記錄 60000、1～50 張、無每日與每週上限、已鑲卡裝備／綁定／租借排除。前端由同帳號 `/api/kafra` 的 consistent snapshot 選格位，Native 再決定資格、容量、幣額及扣卡／發幣；Web 不先領卡或組合兩筆交易。預覽十抽逐抽累計跨 70／140 級距，週一 00:00 台灣時間重置；LIVE 不計算應付價格。
 
@@ -20,7 +20,7 @@ LIVE 錢包／價格／計數只顯示 Native 欄位，缺值顯示待同步；P
 
 ## 29 件能力時裝參考清單
 
-來源為私有 ROIMG/gacha-lucky-gods/pools.json。schemaVersion=1；Native 參考 poolVersion=g8l125-pools-v5；原檔 bytes=140579；SHA-256=ded8ffdfaf06dc8f99b8aaea6cf19e8c93aa3bdb8ce0f4a1bb7294d5bd801813。本文件僅記錄 ID／等級／評分，無圖片、整份時裝池或啟用決策。A 9 件、B 9 件、C 11 件。
+來源為私有 ROIMG/gacha-lucky-gods/pools.json。schemaVersion=1；Native 參考 poolVersion=g8l125-pools-v6；原檔 bytes=140579；SHA-256=ded8ffdfaf06dc8f99b8aaea6cf19e8c93aa3bdb8ce0f4a1bb7294d5bd801813。本文件僅記錄 ID／等級／評分，無圖片、整份時裝池或啟用決策。A 9 件、B 9 件、C 11 件。
 
 | 道具 ID | 等級 | 評分 |
 |---|---|---|

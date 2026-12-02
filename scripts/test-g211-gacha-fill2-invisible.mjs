@@ -25,7 +25,7 @@ test('fixture is exactly the six invisible items at E tier of their machine', ()
 });
 
 test('the pool table is the 163-batch table plus exactly these six', () => {
-  assert.equal(pool.size, 2768 + 6);
+  assert.equal(pool.size, 2761 + 6);
   for (const [id, name] of fill.items) assert.equal(pool.get(id), name, `pool name ${id}`);
 });
 

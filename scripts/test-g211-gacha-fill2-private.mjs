@@ -10,7 +10,7 @@ import { test } from 'node:test';
 
 const root = process.env.GACHA_PRIVATE_ASSET_ROOT;
 assert.ok(root, 'GACHA_PRIVATE_ASSET_ROOT is required');
-const NATIVE_SOURCE_SHA256 = 'e64234d06bf7b1df01537b8ce9eaf04c9ce48786b56edf63336029d0e946bdd0'; // conf/gacha_*.json sourceSha256
+const NATIVE_SOURCE_SHA256 = '1ac2f29a7f11470a20114f07d1ad29148ff71a552adeaea93a4e8c22682fb722'; // conf/gacha_*.json sourceSha256
 const read = (file) => fs.readFileSync(new URL('../' + file, import.meta.url), 'utf8');
 const fill = JSON.parse(read('scripts/fixtures/g211-gacha-fill2.json'));
 const record = JSON.parse(read('docs/project-control/world-tree-gacha-v1-private-assets.json'));

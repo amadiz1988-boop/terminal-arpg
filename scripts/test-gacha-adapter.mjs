@@ -25,7 +25,7 @@ function item(itemId, amount, inventoryIndex, generation = 9, uniqueId = '0') {
   } };
 }
 const before = () => [item(60000,1000,0),item(6635,2,1)];
-const request = count => ({machineId:'refine',drawCount:count,poolVersion:'g8l125-pools-v5',inventoryGeneration:9});
+const request = count => ({machineId:'refine',drawCount:count,poolVersion:'g8l125-pools-v6',inventoryGeneration:9});
 function receipt(count = 1) {
   const prices = count === 1 ? [5] : [5,5,5,5,5,10,10,10,10,10], cost = prices.reduce((a,b) => a+b);
   return {schema:'g8l125-gacha-receipt/1',commandId:id,requestId:id,operation:'GACHA_DRAW',
@@ -46,7 +46,7 @@ function input(native = null) {
     row:{revision:7,generation:9,ageMs:0,nowUnix:now,snapshot:native || {
       schema:'g8l125-gacha-read-model/1',accountId:account.accountId,charId:account.characterId,revision:7,inventoryGeneration:9,
       observedAtUnix:now,maxAgeMs:15000,weekStartUtc:gachaWeekStart(now),weekEndUtc:gachaWeekStart(now)+604800,
-      poolVersion:'g8l125-pools-v5',wallet:{itemId:60000,balance:1000,source:'inventory'},machines,
+      poolVersion:'g8l125-pools-v6',wallet:{itemId:60000,balance:1000,source:'inventory'},machines,
       admission:{service_gacha_draw:true,service_gacha_redeem:true},
     }}};
 }
@@ -71,7 +71,7 @@ test('adapter fails closed on identity/revision/generation/freshness/week/schema
   const changes = [d => d.state.accountId++,d => d.live.charId++,d => d.live.fresh=false,d => d.live.revision++,
     d => d.state.ownershipState='QUARANTINED',d => d.model.character.inventoryGeneration++,d => d.row.generation++,
     d => d.row.ageMs=-1,d => d.row.ageMs=15001,d => d.row.nowUnix+=16,d => d.row.snapshot.observedAtUnix++,
-    d => d.row.snapshot.weekStartUtc-=604800,d => d.row.snapshot.poolVersion='wrong',d => d.row.snapshot.poolVersion='g8l125-pools-v4',d => d.row.snapshot.schema='wrong',
+    d => d.row.snapshot.weekStartUtc-=604800,d => d.row.snapshot.poolVersion='wrong',d => d.row.snapshot.poolVersion='g8l125-pools-v4',d => d.row.snapshot.poolVersion='g8l125-pools-v5',d => d.row.snapshot.schema='wrong',
     d => delete d.row.snapshot.admission,d => d.row.snapshot.wallet.balance++,d => d.row.snapshot.admission.service_gacha_draw=false,
     d => d.model.inventory[0].inventoryGeneration++,d => d.model.inventory[0].itemIdentity=null];
   for (const change of changes) { const d=input(); change(d); assert.equal(projectGachaNative(d).available,false,change.toString()); }
