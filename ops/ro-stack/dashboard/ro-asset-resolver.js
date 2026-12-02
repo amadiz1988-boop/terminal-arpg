@@ -300,11 +300,11 @@
     return missing('items', query);
   }
   // G8L-211 U6: one name path for every item screen. Order: catalog zh-Hant -> runtime name that is zh -> caller alias
-  // (known English runtime names) -> ID index name (TW iteminfo, KR only where TW has none) -> "道具 #編號".
+  // (known English runtime names) -> ID index name (TW iteminfo; Korean names are never shown) -> "道具 #編號".
   // Legacy DBManager.js:2895-2900 looks the name up by ID in the same iteminfo row as the icon; the browser here cannot hold the
   // whole table (~190 KiB gzip), so IDs a screen lacks are asked in one batched /api/ro-item-names request.
-  const hasLetters = text => /[㐀-鿿가-힯]/u.test(text);
-  const nameCache = new Map(), krNames = new Set(), nameAsked = new Set(), nameDone = new Set(), nameWaiting = new Set(), nameBound = new Set();
+  const hasLetters = text => /[㐀-鿿]/u.test(text);
+  const nameCache = new Map(), nameAsked = new Set(), nameDone = new Set(), nameWaiting = new Set(), nameBound = new Set();
   let nameTimer = null, nameFlight = Promise.resolve();
   const flushNames = () => { nameTimer = null; return nameFlight = nameFlight.then(sendNames); };
   async function sendNames() {
@@ -319,7 +319,6 @@
           return response.json();
         });
         for (const [id, name] of Object.entries(result.names ?? {})) if (typeof name === 'string' && hasLetters(name)) nameCache.set(Number(id), name);
-        for (const id of result.kr ?? []) krNames.add(Number(id));
         for (const id of chunk) nameDone.add(id);
       } catch {
         for (const id of chunk) nameAsked.delete(id); // a later render may ask again
@@ -354,8 +353,6 @@
     const draw = () => {
       const { name, final } = lookupItemName(item, aliases);
       node.textContent = format(name);
-      const id = idKey(item?.itemId);
-      if (id !== null && krNames.has(id) && nameCache.get(id) === name) node.dataset.nameSource = 'kr';
       return final;
     };
     if (!draw()) nameBound.add({ node, draw });

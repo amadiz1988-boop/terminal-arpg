@@ -3,11 +3,12 @@ import { join } from 'node:path';
 import vm from 'node:vm';
 import { expect, test } from 'vitest';
 import { getItemNames, getRoAssetPublicSnapshot } from '../../ops/ro-stack/ro-asset-resolver.mjs';
-import { locateName } from '../../scripts/build-ro-item-icons.mjs';
+import { locateName, nameRow } from '../../scripts/build-ro-item-icons.mjs';
 
 const SIX = [18730, 1264, 15038, 2577, 2477, 2886];
 const dashboard = new URL('../../ops/ro-stack/dashboard/', import.meta.url);
-type Row = { itemId: number; name?: string; nameSource?: string; nameReason?: string };
+type Row = { itemId: number; name?: string; nameKr?: string; nameSource?: string; nameReason?: string };
+const HANGUL = /[가-힯ᄀ-ᇿ㄰-㆏]/u;
 type Resolver = { load(): Promise<void>; bindItemName(node: unknown, item: unknown, format?: (name: string) => string): unknown;
   ensureItemNames(ids: number[]): Promise<void>; itemLabel(item: unknown): string; resolveItemName(item: unknown, aliases?: object): string };
 const index = JSON.parse(readFileSync(new URL('../../docs/ro-asset-index/item-icons.json', import.meta.url), 'utf8'));
@@ -69,38 +70,53 @@ test('同一批只送一次請求，且只帶畫面缺的編號', async () => {
   expect(ids).not.toContain(0);
 });
 
-test('產生器：台服優先、韓版只補缺並標記、非名稱文字不算名稱、缺名有原因', () => {
-  const row = (name: string | undefined, label: string) => ({ decode: new TextDecoder(label),
+test('產生器：台服優先；韓版只留 nameKr 待譯、不當名稱；非名稱文字不算；缺名有原因', () => {
+  const row = (name: string | undefined) => ({ decode: new TextDecoder('utf-8'),
     table: new Map([[7, new Map(name === undefined ? [] : [['identifiedDisplayName', Buffer.from(name, 'utf8').toString('latin1')]])]]) });
-  const korean = (text: string) => ({ decode: new TextDecoder('utf-8'), table: new Map([[7, new Map([['identifiedDisplayName', Buffer.from(text, 'utf8').toString('latin1')]])]]) });
-  expect(locateName(7, [row('多變拳刃', 'utf-8'), korean('바리어스')])).toEqual({ name: '多變拳刃', nameSource: 'tw' });
-  expect(locateName(7, [row(undefined, 'utf-8'), korean('바리어스')])).toEqual({ name: '바리어스', nameSource: 'kr' });
-  expect(locateName(7, [row('HP+400', 'utf-8'), korean('Rand Test')])).toEqual({ nameReason: 'name-not-localized' });
-  expect(locateName(7, [row('(null)', 'utf-8'), row(undefined, 'utf-8')])).toEqual({ nameReason: 'name-not-localized' });
-  expect(locateName(8, [row('多變拳刃', 'utf-8')])).toEqual({ nameReason: 'iteminfo-missing' });
+  expect(locateName(7, [row('多變拳刃'), row('바리어스')])).toEqual({ name: '多變拳刃', nameSource: 'tw' });
+  expect(locateName(7, [row(undefined), row('바리어스')])).toEqual({ nameKr: '바리어스', nameReason: 'kr-pending-translation' });
+  expect(locateName(7, [row('HP+400'), row('Rand Test')])).toEqual({ nameReason: 'name-not-localized' });
+  expect(locateName(7, [row('바리어스'), row(undefined)])).toEqual({ nameReason: 'name-not-localized' }); // 台服欄出現韓文不是台服名
+  expect(locateName(7, [row(undefined), row('多變拳刃')])).toEqual({ nameReason: 'name-not-localized' }); // 韓版欄的漢字不算台服名
+  expect(locateName(7, [row('(null)'), row(undefined)])).toEqual({ nameReason: 'name-not-localized' });
+  expect(locateName(8, [row('多變拳刃')])).toEqual({ nameReason: 'iteminfo-missing' });
+  expect(nameRow({ nameKr: '바리어스', nameReason: 'kr-pending-translation' }, true)).toEqual({ nameKr: '바리어스', nameSource: 'catalog' });
+  expect(nameRow({ nameKr: '바리어스', nameReason: 'kr-pending-translation' }, false)).toEqual({ nameKr: '바리어스', nameReason: 'kr-pending-translation' });
+  expect(nameRow({ name: '多變拳刃', nameSource: 'tw' }, true)).toEqual({ name: '多變拳刃', nameSource: 'tw' });
 });
 
-test('ID 索引：每筆不是有名（台服／韓版標記）就是有缺名原因；六件皆為台服名；統計與內容一致', () => {
+test('ID 索引：每筆是台服名／目錄繁中／韓版待譯／缺名四選一；索引的 name 欄不含韓文；統計與內容一致；六件皆台服名', () => {
   const entries = index.entries as Row[];
-  for (const e of entries) expect(Boolean(e.name) !== Boolean(e.nameReason)).toBe(true);
-  for (const e of entries.filter(e => e.name)) {
-    expect(['tw', 'kr']).toContain(e.nameSource);
-    expect(e.name).toMatch(/[\u3400-\u9fff\uac00-\ud7af]/u);
+  for (const e of entries) {
+    const kinds = [e.nameSource === 'tw', e.nameSource === 'catalog', e.nameReason === 'kr-pending-translation', Boolean(e.nameReason) && e.nameReason !== 'kr-pending-translation'];
+    expect(kinds.filter(Boolean)).toHaveLength(1);
+    expect(Boolean(e.name)).toBe(e.nameSource === 'tw');
+    if (e.name) { expect(e.name).toMatch(/[㐀-鿿]/u); expect(e.name).not.toMatch(HANGUL); }
+    if (e.nameKr) expect(e.nameKr).toMatch(HANGUL);
+    if (e.nameReason === 'kr-pending-translation') expect(e.nameKr).toBeTruthy();
   }
-  for (const e of entries.filter(e => e.nameSource === 'tw')) expect(e.name).toMatch(/[\u3400-\u9fff]/u);
   expect(index.stats).toMatchObject({
     namesTw: entries.filter(e => e.nameSource === 'tw').length,
-    namesKr: entries.filter(e => e.nameSource === 'kr').length,
-    namesMissing: entries.filter(e => e.nameReason).length,
+    namesCatalog: entries.filter(e => e.nameSource === 'catalog').length,
+    namesKrPending: entries.filter(e => e.nameReason === 'kr-pending-translation').length,
+    namesMissing: entries.filter(e => e.nameReason && e.nameReason !== 'kr-pending-translation').length,
   });
   for (const id of SIX) expect(entries.find(e => e.itemId === id)).toMatchObject({ nameSource: 'tw' });
 });
 
-test('名稱端點：只回請求的編號、上限 200、韓版另列', () => {
-  const sample = (index.entries as Row[]).filter(e => e.nameSource === 'kr').slice(0, 1).map(e => e.itemId);
-  const hit = getItemNames([...SIX, ...sample, 'toString', '__proto__', 'x', -1]);
-  expect(Object.keys(hit.names).map(Number).sort((a, b) => a - b)).toEqual([...SIX, ...sample].sort((a, b) => a - b));
-  expect(hit.kr).toEqual(sample);
+test('待譯清單：只列韓版待譯件（ID＋韓文名），與索引逐筆一致', () => {
+  const pending = JSON.parse(readFileSync(new URL('../../docs/ro-asset-index/item-names-pending-translation.json', import.meta.url), 'utf8')) as Array<{ itemId: number; nameKr: string }>;
+  const expected = (index.entries as Row[]).filter(e => e.nameReason === 'kr-pending-translation').map(e => ({ itemId: e.itemId, nameKr: e.nameKr }));
+  expect(pending).toEqual(expected);
+  expect(pending.length).toBe(index.stats.namesKrPending);
+  for (const p of pending) expect(p.nameKr).toMatch(HANGUL);
+});
+
+test('名稱端點：只回請求的編號、上限 200、韓版待譯件不回', () => {
+  const pending = (index.entries as Row[]).filter(e => e.nameReason === 'kr-pending-translation').slice(0, 3).map(e => e.itemId);
+  const hit = getItemNames([...SIX, ...pending, 'toString', '__proto__', 'x', -1]);
+  expect(Object.keys(hit.names).map(Number).sort((a, b) => a - b)).toEqual([...SIX].sort((a, b) => a - b));
+  expect(JSON.stringify(hit)).not.toMatch(HANGUL);
   expect(Object.keys(getItemNames(Array.from({ length: 500 }, (_, i) => 500 + i)).names).length).toBeLessThanOrEqual(200);
 });
 
@@ -132,22 +148,34 @@ test('目錄只有英文名的道具不顯示英文；端點回英文名也不�
   const english = [...snapshot.indexes.items, ...snapshot.indexes.equipment].find(e =>
     typeof e.enName === 'string' && !e.canonicalZhHant && !e.zhHantName && Number.isInteger(e.itemId) && (e.itemId as number) > 0)!;
   expect(english).toBeTruthy();
-  const { resolver } = await browser(ids => ({ names: Object.fromEntries(ids.map(id => [id, 'Plain English'])), kr: [] }));
+  const { resolver } = await browser(ids => ({ names: Object.fromEntries(ids.map(id => [id, 'Plain English'])) }));
   await resolver.ensureItemNames([english.itemId as number]);
   expect(resolver.resolveItemName({ itemId: english.itemId })).toBe(`道具 #${String(english.itemId)}`);
 });
 
-test('韓版補名在畫面節點上標記 kr，台服名不標記', async () => {
-  const kr = (index.entries as Row[]).find(e => e.nameSource === 'kr' && !/^(?:1264)$/u.test(String(e.itemId)))!;
-  const { resolver } = await browser();
-  const korean = node(), taiwan = node();
-  resolver.bindItemName(korean, { itemId: kr.itemId });
-  resolver.bindItemName(taiwan, { itemId: 1264 });
-  await resolver.ensureItemNames([kr.itemId, 1264]);
-  expect(korean.dataset.nameSource).toBe('kr');
-  expect(taiwan.dataset.nameSource).toBeUndefined();
-  expect(korean.textContent).toBe(kr.name);
-});
+test('韓版名不顯示：任何輸入的回傳值都不含韓文、不是英文開頭的純英文名', async () => {
+  const entries = index.entries as Row[];
+  const pending = entries.filter(e => e.nameReason === 'kr-pending-translation');
+  expect(pending.length).toBeGreaterThan(1000);
+  // 伺服器端點即使被塞韓文名也不收；執行期名是韓文也不收。
+  const { resolver } = await browser(ids => ({ names: Object.fromEntries(ids.map(id => [id, '초코 강정'])) }));
+  const noCatalog = pending.filter(e => resolver.resolveItemName({ itemId: e.itemId }) === `道具 #${e.itemId}`).slice(0, 60);
+  await resolver.ensureItemNames(noCatalog.map(e => e.itemId));
+  const shown: string[] = [];
+  for (const e of [...pending, ...entries.filter(e => e.nameReason !== 'kr-pending-translation').slice(0, 1500)]) for (const input of [{ itemId: e.itemId }, { itemId: e.itemId, name: e.nameKr ?? '초코 강정' }, { itemId: e.itemId, name: 'Plain English' }, e.itemId, String(e.itemId)])
+    shown.push(resolver.resolveItemName(input, {}));
+  for (const name of shown) { expect(name).not.toMatch(HANGUL); expect(name).not.toMatch(/^[A-Za-z]+(?:[ _'-][A-Za-z]+)*$/u); expect(name).not.toMatch(/undefined/u); }
+  for (const e of noCatalog) expect(resolver.resolveItemName({ itemId: e.itemId, name: e.nameKr })).toBe(`道具 #${e.itemId}`);
+  const sample = noCatalog[0], n = node();
+  resolver.bindItemName(n, { itemId: sample.itemId, name: sample.nameKr });
+  expect(n.textContent).toBe(`道具 #${sample.itemId}`);
+  expect(n.dataset.nameSource).toBeUndefined();
+  const { itemNameOf, zhOrItemName } = await import('../../ops/ro-stack/dashboard/item-name.mjs');
+  expect(itemNameOf({ itemId: 7, name: '초코 강정' })).toBe('道具 #7');
+  expect(zhOrItemName('액서큐서너', 7)).toBe('道具 #7');
+  expect(itemLabelOf(resolver, sample)).toBe(`道具 #${sample.itemId}`);
+}, 60_000);
+const itemLabelOf = (resolver: Resolver, e: Row) => resolver.itemLabel({ itemId: e.itemId, name: e.nameKr });
 
 test('沒有瀏覽器解析器時（預覽、node 測試）同樣不出英文也不出 undefined', async () => {
   const { itemNameOf, itemNameFallback, zhOrItemName } = await import('../../ops/ro-stack/dashboard/item-name.mjs');

@@ -88,7 +88,7 @@ function loadIndexes(force = false) {
     return png ? [[itemId, `/ro/client/rbl/item/${png.sha256}.png`]] : [];
   }));
   // Legacy DBManager.js:2895-2900: the display name is the same iteminfo row as the icon, so one ID index serves both.
-  const itemNames = new Map(icons.entries.filter(e => e.name).map(e => [e.itemId, { name: e.name, source: e.nameSource }]));
+  const itemNames = new Map(icons.entries.filter(e => e.nameSource === 'tw').map(e => [e.itemId, e.name]));
   const pngShas = new Set(icons.assets.filter(([, asset]) => !asset.png.shared && !asset.png.owner).map(([, asset]) => asset.png.sha256));
   cache = Object.freeze({
     itemIcons: { paths, assets, pngShas },
@@ -292,14 +292,12 @@ export const getItemIconFiles = () => loadIndexes().itemIcons;
 export const resolveItemIcon = itemId => getItemIconFiles().paths.get(idKey(itemId)) ?? null;
 // Names are served per request (only the IDs a screen lacks), never as one table: the full set is ~190 KiB gzip.
 export const getItemNames = (ids, limit = 200) => {
-  const table = loadIndexes().itemNames, names = {}, kr = [];
+  const table = loadIndexes().itemNames, names = {};
   for (const raw of ids.slice(0, limit)) {
     const id = idKey(raw), hit = id === null ? null : table.get(id);
-    if (!hit) continue;
-    names[id] = hit.name;
-    if (hit.source === 'kr') kr.push(id); // marked: Korean fills only where the TW client has no name
+    if (hit) names[id] = hit; // TW zh-Hant only; Korean names stay in the index as nameKr and never leave the server
   }
-  return { names, kr };
+  return { names };
 };
 export function getRoAssetPublicSnapshot() {
   const state = loadIndexes();
