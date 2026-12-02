@@ -19,14 +19,14 @@ export function input(width = 128, height = 160, palette = true) {
     frames.push(h, pixels);
   }
   const spr = Buffer.concat([header, ...frames, ...(palette ? [Buffer.alloc(1024)] : [])]);
-  const actHeader = Buffer.from([65, 67, 5, 2, 40, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]), parts = [actHeader];
+  const actHeader = Buffer.from([65, 67, 5, 2, 96, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]), parts = [actHeader];
   const i32 = n => { const b = Buffer.alloc(4); b.writeInt32LE(n); return b; };
   const f32 = n => { const b = Buffer.alloc(4); b.writeFloatLE(n); return b; };
-  for (let a = 0; a < 40; a++) {
+  for (let a = 0; a < 96; a++) {
     const frame = a < 8 ? 0 : a < 16 ? 1 : a < 32 ? 2 : 3;
     parts.push(i32(1), Buffer.alloc(32), i32(1), i32(a), i32(-a), i32(frame), i32(0), Buffer.from([255, 255, 255, 255]), f32(1), f32(1), i32(0), i32(1), i32(0), i32(0), i32(-1), i32(0));
   }
-  parts.push(i32(0)); for (let a = 0; a < 40; a++) parts.push(f32(a + 0.25));
+  parts.push(i32(0)); for (let a = 0; a < 96; a++) parts.push(f32(a + 0.25));
   return { spr, act: Buffer.concat(parts) };
 }
 const enc = bytes => brotliCompressSync(bytes, { params: { [constants.BROTLI_PARAM_QUALITY]: 5 } }).length;
@@ -152,7 +152,7 @@ export function indexedPaletteCase() {
   // 1 indexed 32x40 RLE image keeps the malformed file >1024 bytes, so a header-size check is not enough.
   const h = Buffer.from([83, 80, 1, 2, 1, 0, 0, 0, 32, 0, 40, 0, 0, 5]), spr = Buffer.concat([h, Buffer.alloc(1280, 1)]);
   const data = input(2, 2), act = Buffer.from(data.act);
-  for (let a = 0; a < 40; a++) { const offset = 16 + a * 92; act.writeInt32LE(0, offset + 48); act.writeInt32LE(0, offset + 72); }
+  for (let a = 0; a < 96; a++) { const offset = 16 + a * 92; act.writeInt32LE(0, offset + 48); act.writeInt32LE(0, offset + 72); }
   assert.throws(() => makePack(spr, act), /SPR/);
   // Also exercise strict public RAP1 parser, with valid metadata and no palette.
   const pack = makePack(data.spr, data.act), len = pack.bytes.readUInt32LE(4), meta = JSON.parse(pack.bytes.subarray(8, 8 + len));

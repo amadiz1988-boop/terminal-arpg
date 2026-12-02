@@ -25,12 +25,12 @@ export function input(oversized = false) {
     for (let n = 0; n < pixels.length; n++) { seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5; pixels[n] = seed & 255; }
     parts.push(h, pixels);
   }
-  const act = [Buffer.from([65, 67, 5, 2, 40, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])];
-  for (let a = 0; a < 40; a++) {
+  const act = [Buffer.from([65, 67, 5, 2, 96, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])];
+  for (let a = 0; a < 96; a++) {
     act.push(i32(1), Buffer.alloc(32), i32(1), i32(a), i32(-a), i32(a < 8 ? a : 8), i32(a % 2),
       Buffer.from([255, 255, 255, 255]), f32(1), f32(1), i32(a), i32(1), i32(0), i32(0), i32(-1), i32(0));
   }
-  act.push(i32(0)); for (let a = 0; a < 40; a++) act.push(f32(a + 0.25));
+  act.push(i32(0)); for (let a = 0; a < 96; a++) act.push(f32(a + 0.25));
   return { spr: Buffer.concat(parts), act: Buffer.concat(act) };
 }
 async function withStore(run) {
@@ -91,7 +91,7 @@ export async function directionCase() {
 export async function allDirectionsCase() {
   return withStore(async dir => {
     const data = input();
-    for (let a = 8; a < 40; a++) data.act.writeInt32LE(a % 8, 16 + a * 92 + 48);
+    for (let a = 8; a < 96; a++) data.act.writeInt32LE(a % 8, 16 + a * 92 + 48);
     const built = buildAppearance({ out: dir, client, assets: [{ kind: 'head', id: 1, sex: 'male', ...data }] });
     const loaded = await readAppearance(dir, built.rootRel), entry = [...loaded.shards.values()][0].entries['1'].male;
     assert.deepEqual(Object.keys(entry.objects), Object.keys(GROUPS).flatMap(g => Array.from({ length: 8 }, (_, d) => `${g}|${d}`)));

@@ -21,6 +21,8 @@ const browserFiles = [
   "app-icon/manifest.json",
   "app.js",
   "appearance-loader.mjs",
+  "appearance-attack-group.generated.mjs",
+  "appearance-attack-group.mjs",
   "appearance-pack.mjs",
   "appearance-paperdoll.mjs",
   "appearance-raw-binary.mjs",

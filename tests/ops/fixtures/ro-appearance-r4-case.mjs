@@ -29,7 +29,7 @@ export async function exceptionCase() {
     assert.equal(loaded.decodedBytes, [...loaded.objects.values()].reduce((s, o) => s + o.dec, 0));
     const writer = producer.makeWriter({ out: dir });
     const sharedAct = Buffer.from(data.act);
-    for (let a = 0; a < 40; a++) sharedAct.writeInt32LE(6, 16 + a * 92 + 48);
+    for (let a = 0; a < 96; a++) sharedAct.writeInt32LE(6, 16 + a * 92 + 48);
     for (const group of [undefined, ['stand']]) {
       const pack = producer.makePack(data.spr, sharedAct, group);
       assert(enc(pack.bytes) > 262144 && enc(pack.bytes) <= 524288);
@@ -71,7 +71,7 @@ export async function coloredDirectionCase() {
     const disguised = structuredClone([...loaded.shards.values()]), entry = disguised.find(s=>s.kind==='hair').entries['1-male'][0];
     entry.stand = entry.stand.objects['stand|6'];
     await assert.rejects(consumer.readAppearance(dir,rewrite(disguised)),/object enc/);
-    const sharedAct=Buffer.from(data.act);for(let a=0;a<40;a++) sharedAct.writeInt32LE(6,16+a*92+48);
+    const sharedAct=Buffer.from(data.act);for(let a=0;a<96;a++) sharedAct.writeInt32LE(6,16+a*92+48);
     const whole=producer.makePack(data.spr,sharedAct), rel=`obj/${producer.sha256(whole.bytes).slice(0,16)}.rap`;
     writeFileSync(join(dir,rel+'.br'),brotliCompressSync(whole.bytes,{params:{[constants.BROTLI_PARAM_QUALITY]:5}}));
     await assert.rejects(consumer.readStoreBytes(dir,rel),/encoded object/);
@@ -118,7 +118,7 @@ export async function g5Case() {
   assert.equal(bodies.length,2); bodies[1].load(); assert(calls.includes('두꺼비닌자_남.spr')); assert(calls.includes('두꺼비닌자_남_1.pal'));
   // An indexed one-pixel source makes the palette's RGBA identity independently observable.
   const spr=Buffer.concat([Buffer.from([83,80,1,2,1,0,0,0,1,0,1,0,1,0,1]),Buffer.alloc(1024)]); spr[spr.length-1020]=3;
-  const act=Buffer.from(data.act); for(let a=0;a<40;a++){act.writeInt32LE(0,16+a*92+48);act.writeInt32LE(0,16+a*92+72);}
+  const act=Buffer.from(data.act); for(let a=0;a<96;a++){act.writeInt32LE(0,16+a*92+48);act.writeInt32LE(0,16+a*92+72);}
   await temporary(async dir=>{
     const assets=[0,1].map(color=>({kind:'hair',id:1,sex:'male',color,spr,act,palette:color?pal:undefined}));
     const built=producer.buildAppearance({out:dir,client,assets,hairMap:maps.hairMap}),loaded=await consumer.readAppearance(dir,built.rootRel);
