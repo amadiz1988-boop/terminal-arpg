@@ -40,10 +40,21 @@ void test('the committed record is what the selection and the world scope name, 
   assert.deepEqual(record.world.maps, world.maps);
   assert.deepEqual([...record.world.covered, ...Object.keys(record.world.uncovered)].sort((a, b) => (a < b ? -1 : 1)), world.maps, 'every map is covered or says why not');
   for (const map of ['prt_fild08', 'prontera', 'geffen', 'payon', 'morocc', 'izlude', 'pay_fild01', 'gef_dun00']) assert.ok(record.world.covered.includes(map), map);
-  // The client has no files for these two (g8l_hub is our own server map; dic_dun03's ground is an alias in the ground pack): the eye keeps its own picture there.
-  assert.deepEqual(Object.keys(record.world.uncovered).sort(), ['dic_dun03', 'g8l_hub']);
-  const mobs = [...new Set(record.world.covered.flatMap(map => world.spawns.get(map) ?? []))].sort((a, b) => a - b);
-  assert.deepEqual(record.scope, { ...selection.scope, maps: record.world.covered, jobs: world.jobs, mobs });
+  // R3: every map Native can go to (maps_athena.conf, the inventory's configuredForLoad) from the Taiwan client and, where it lacks a file, the Korean
+  // one (resnametable copies read their original: dic_dun03 is covered now). What neither client gives whole shows 地圖準備中: g8l_hub is our own
+  // server map, the rest lack a ground (.gnd) or a texture / video the map names.
+  assert.deepEqual(Object.keys(record.world.uncovered).sort(), ['1@ch1b', '1@exhn', 'ch1_dw', 'ch1_que01', 'ch1_vrgef1', 'ch1_vrgef2', 'g8l_hub', 'iz_in_a', 'iz_in_b', 'iz_in_c',
+    'iz_in_d', 'moc_para01', 'rag_fes', 'sch_lab', 'vr_cas', 'vr_clo1', 'vr_clo2', 'vr_gen', 'vr_po', 'vr_pop1', 'vr_pop2', 'vr_pop3']);
+  assert.ok(record.world.covered.includes('dic_dun03') && record.world.covered.length > 1200, `covered ${record.world.covered.length}`);
+  // R3: the mobs are each covered map's spawns and every monster of the look universe; a mob whose sprite or ACT the clients lack is listed for
+  // the stage's stand-in (EntityView.js:43-45, odin-rbl-stage.mjs standInMobs).
+  const spawned = [...new Set(record.world.covered.flatMap(map => world.spawns.get(map) ?? []))];
+  const mobs = record.scope.mobs;
+  for (const id of spawned) assert.ok(mobs.includes(id), `spawn ${id} is in the scope`);
+  assert.ok(mobs.length > spawned.length && mobs.every((id, i) => i === 0 || mobs[i - 1] < id), 'the universe adds monsters, sorted');
+  const lacks = new Set(record.actors.absent);
+  assert.deepEqual(record.scope.mobsAbsent, mobs.filter(id => ['spr', 'act'].some(ext => lacks.has(rblKey(`${bodyPath(id, 0)}.${ext}`)))));
+  assert.deepEqual(record.scope, { ...selection.scope, maps: record.world.covered, ...Object.fromEntries(['jobs', 'hairs', 'hairsByJob', 'bodyStyles', 'mobs', 'mobsAbsent'].map(key => [key, record.scope[key]])) }); // A1: the look scope is the universe closure (test-g211-odin-rbl-closure.mjs)
   assert.deepEqual([record.actors.jobs, record.actors.mobs], [world.jobs, mobs]);
   // 11/29 plants and bosses: Legacy asks MonsterTable[id] for every mob a map spawns (Entity.set -> DB.getBodyPath), so each spawn id of each covered map
   // (read raw from the rAthena spawn index, not through worldScope; the farm list `monsters` leaves plants, bosses and level 0 out) has its sprite and ACT
@@ -77,7 +88,8 @@ void test('the committed record is what the selection and the world scope name, 
   assert.equal(record.files.find(file => file.key === 'data/sprite/npc/drosera_bullet.spr')?.path,
     'data\\sprite\\몬스터\\drosera_bullet.spr', 'the Legacy projectile name resolves to the original monster sprite');
   assert.ok(record.sounds.fromTables.every(key => /^data\/wav\/[^/]+\.wav$/.test(key) && !selection.requested.includes(key)), 'table sounds are wavs the trace did not already have');
-  assert.deepEqual(record.world.absent, [], 'every texture, model and water frame the covered maps name is in the client');
+  const why = Object.values(record.world.uncovered).join(' | '); // R3: the clients lack only what an uncovered map names (why it is uncovered)
+  assert.ok(record.world.absent.length > 0 && record.world.absent.every(key => why.includes(key.replace(/^data\//, '')) || why.includes(key)), `absent ${record.world.absent.join(', ')}`);
   assert.ok(record.world.fromClosure.some(key => key.startsWith('data/model/')) && record.world.fromClosure.some(key => key.startsWith('data/texture/')));
   assert.ok(record.world.fromClosure.every(key => /^data\/[a-z0-9_@-]+\.(rsw|gnd|gat)$|^data\/(model|texture)\//.test(key)));
   assert.ok(record.actors.fromTables.every(key => /^data\/sprite\/.+\.(spr|act)$|^data\/wav\/[^/]+\.wav$/.test(key)));
@@ -85,7 +97,8 @@ void test('the committed record is what the selection and the world scope name, 
   // The bodies the client lacks are the sexes a job does not have (rAthena: Bard is male only, Dancer female only)
   // Plus the two 3D Emperium guardians (1285/1829/1899/1949 Aguardian90_8.gr2, 1286/1830/1900/1950 Kguardian90_7.gr2): the client holds them only as
   // data/model/3dmob/*.gr2 models, no .spr/.act (MANIFEST.csv), so Legacy's 2D sprite path has nothing to draw.
-  const threeD = ['aguardian90_8.gr2', 'kguardian90_7.gr2'].flatMap(name => ['act', 'spr'].map(ext => rblKey(`data/sprite/¸ó½ºÅÍ/${name}.${ext}`)));
+  // R3: the look universe adds 2288 (treasurebox_2.gr2), also a 3D model only; the stage stands it in (scope.mobsAbsent).
+  const threeD = ['aguardian90_8.gr2', 'kguardian90_7.gr2', 'treasurebox_2.gr2'].flatMap(name => ['act', 'spr'].map(ext => rblKey(`data/sprite/¸ó½ºÅÍ/${name}.${ext}`)));
   assert.deepEqual(record.actors.absent, [...threeD, `${bodyPath(19, 0)}.act`, `${bodyPath(19, 0)}.spr`, `${bodyPath(20, 1)}.act`, `${bodyPath(20, 1)}.spr`].map(rblKey).sort((a, b) => (a < b ? -1 : 1)));
   assert.deepEqual(record.sounds.absent, [], 'every wav the tables name is in the client');
   assert.equal(record.fileCount, record.files.length);
@@ -131,7 +144,11 @@ out.done = true;
     const out = await (await page.waitForFunction(() => window.__out?.done && window.__out, null, { timeout: 60000 })).jsonValue();
     assert.equal(out.error, undefined, out.error);
     assert.ok(ours.bodies.length > 400, 'every spawn and job is compared');
-    assert.deepEqual(ours.bodies, out.bodies);
+    // R3: the look universe adds monsters; Legacy draws no sprite for its 'not visible' ids (DBManager.js:1448-1455: 45, 111, 139, 2337), so for
+    // those only Legacy's null is checked (the tree may still hold the name: 2337 shares anopheles with 1627).
+    const invisible = new Set([45, 111, 139, 2337]);
+    assert.deepEqual(out.bodies.filter(([, , path]) => path === null).map(([id]) => id).filter(id => !invisible.has(id)), [], 'only the invisible ids of Legacy have no path');
+    assert.deepEqual(ours.bodies.filter(([id]) => !invisible.has(id)), out.bodies.filter(([id]) => !invisible.has(id)));
     assert.deepEqual(ours.hits, out.hits);
   } finally {
     await browser.close();
@@ -312,31 +329,25 @@ await import('../ops/ro-stack/dashboard/odin-eye-damage.js');
 await import('../ops/ro-stack/dashboard/odin-eye-text.js');
 await import('../ops/ro-stack/dashboard/odin-eye.js');
 
-void test('while Legacy\'s screen is active it is the one scene: the eye\'s own scene, FX, numbers and sounds stand aside, and come back after', async () => {
+// R3 (user 12/02): the self-written scene is archived; Legacy is the eye's only scene. Until Legacy has its map (loading, a map the tree lacks,
+// a failed load) the hole says 地圖準備中 and nothing of the eye's own is drawn, run or played in its place.
+void test('Legacy is the eye\'s only scene: without its map the hole says 地圖準備中 and the eye has no scene, FX or numbers of its own', async () => {
   const p = fixtureModule.exports.fixture();
   Object.assign(globalThis, p.globals);
-  const fxCalls = { update: 0, onCue: 0 }, fxCanvas = p.element('canvas');
-  globalThis.roOdinFxEngine = { create: () => new Proxy({}, { get: (_, k) => (k === 'canvas' ? fxCanvas : k === 'stats' ? () => ({ enabled: false, active: 0, dropped: 0 })
-    : (...a) => { fxCalls[k] = (fxCalls[k] ?? 0) + 1; return k === 'era' ? 0 : undefined; }) }) };
-  let active = false, drawn = 0, sounds = 0, skills = 0, volumes = 0;
+  let active = false, sounds = 0, volumes = 0;
   const sized = [], canvas = p.element('canvas');
   const stage = { canvas, active: () => active, size: (...a) => sized.push(a), syncVolume() { volumes++; } };
-  const scene = { draw() { drawn++; }, setActive() {}, presentSkillSight() { skills++; }, destroy() {} };
-  const eye = globalThis.roOdinEye.mount({ ...p.options, scene: Promise.resolve(scene), legacyScene: () => stage, playEffect: () => { sounds++; } });
-  await Promise.resolve(); await Promise.resolve(); // the scene option is a promise (app.js roOdinScene)
+  const eye = globalThis.roOdinEye.mount({ ...p.options, legacyScene: () => stage, playEffect: () => { sounds++; } });
+  const preparing = () => p.calls.filter(([name, args]) => name === 'fillText' && args[0] === '地圖準備中').length;
   try {
     eye.open(false); p.step(); p.step();
-    const own = drawn, updates = fxCalls.update;
-    assert.ok(own > 0 && updates > 0, 'no Legacy map: the eye draws its own scene and runs its FX');
+    assert.ok(preparing() > 0, 'no Legacy map: the hole says 地圖準備中');
     assert.equal(canvas.parentNode, null, 'and Legacy\'s canvas is nowhere');
-    eye.presentSkills({ entities: [] }, p.options.now());
-    assert.equal(skills, 1);
-    active = true;
+    assert.equal(eye.acceptDamageCue({ occurredAt: new Date().toISOString() }), false, 'no numbers of the eye\'s own');
+    assert.equal(eye.effect(1, 20), 0, 'no effects of its own');
     eye.presentSkills({ entities: [] }, p.options.now());
     eye.onCombatCue({ kind: 'hit' });
-    assert.equal(skills, 1, 'a skill in the first applied Legacy frame must not also enter the old FX engine');
-    assert.equal(fxCalls.onCue ?? 0, 0, 'the combat cue in that frame is also Legacy-only');
-    assert.equal(eye.effect(1, 20), 0, 'direct effects are Legacy-only before the canvas switches');
+    active = true;
     p.step(); p.step(); p.step();
     assert.equal(eye.legacyActive(), true);
     assert.equal(canvas.parentNode, p.log.parentNode, 'Legacy\'s canvas joins the eye\'s layers');
@@ -347,30 +358,17 @@ void test('while Legacy\'s screen is active it is the one scene: the eye\'s own 
     const field = eye.field();
     assert.deepEqual(sized.at(-1), [390, 410, 1, field.win.x, field.win.y], 'the LOG box, and the hero at the hole');
     assert.ok(volumes >= 3, 'the page\'s sound setting every frame');
-    const before = drawn, fxBefore = fxCalls.update;
+    const said = preparing();
     p.step(); p.step();
-    assert.equal(drawn, before, 'the eye\'s own scene is not drawn under Legacy\'s');
-    assert.equal(fxCalls.update, fxBefore, 'nor its FX run');
-    assert.equal(fxCanvas.hidden, true, 'the FX layer is hidden');
-    assert.equal(eye.acceptDamageCue({ occurredAt: new Date().toISOString() }), false, 'numbers are Legacy\'s (Damage)');
-    assert.equal(eye.effect(1, 20), 0, 'effects are Legacy\'s');
-    eye.onCombatCue({ kind: 'hit' });
-    assert.equal(fxCalls.onCue ?? 0, 0);
+    assert.equal(preparing(), said, 'under Legacy\'s screen nothing else is drawn');
     eye.sound('x.wav', 20);
     assert.equal(sounds, 0, 'state sounds are Legacy\'s');
-    eye.presentSkills({ entities: [] }, p.options.now());
-    assert.equal(skills, 1, 'skills are Legacy\'s');
     active = false;
-    eye.presentSkills({ entities: [] }, p.options.now());
-    eye.onCombatCue({ kind: 'hit' });
-    assert.equal(skills, 2, 'the first fallback skill is not lost under the previous frame\'s visible Legacy canvas');
-    assert.equal(fxCalls.onCue, 1, 'the first fallback combat cue is not lost either');
     p.step();
     assert.equal(eye.legacyActive(), false);
     assert.equal(canvas.hidden, true, 'Legacy left its map: its canvas hides');
-    assert.equal(fxCanvas.hidden, false, 'and the FX layer is back');
     p.step();
-    assert.ok(drawn > before && fxCalls.update > fxBefore, 'and the eye draws its own scene again');
+    assert.ok(preparing() > said, 'and the hole says 地圖準備中 again');
     active = true; p.step();
     p.document.visibilityState = 'hidden'; p.step();
     assert.equal(canvas.hidden, true, 'a hidden page hides it with the other layers');
@@ -382,7 +380,7 @@ void test('while Legacy\'s screen is active it is the one scene: the eye\'s own 
     assert.equal(eye.legacyActive(), false);
     p.step();
     assert.equal(canvas.hidden, true, 'and the closing frames do not show it again');
-  } finally { eye.destroy(); delete globalThis.roOdinFxEngine; }
+  } finally { eye.destroy(); }
   assert.equal(canvas.parentNode, null, 'a destroyed eye keeps no Legacy canvas');
 });
 
@@ -635,7 +633,7 @@ void test('browser: the stage enters a covered base only, asks the route for the
       }
       assert.equal(out.error, undefined, out.error);
       assert.deepEqual(errors, []);
-      assert.deepEqual(out.covers, [true, false, false, false, false, false, false, false, false]);
+      assert.deepEqual(out.covers, [true, false, true, false, true, true, false, false, false], 'R3: plan B always; only the map, our own pc and a look decide (a job, sex or hair the tree lacks is a piece Legacy skips)');
       assert.equal(out.volume, 0.25, 'Legacy\'s sounds take the page\'s volume');
       assert.deepEqual(out.uncovered, { active: false, booted: false }, 'an uncovered base boots nothing');
       assert.deepEqual(out.entered, { active: true, loading: true, currentMap: 'prt_fild08.gat', parent: true, width: 320, height: 240, shift: [50, -50], aid: 10 },
@@ -747,7 +745,9 @@ void test('shared bytes: a row that names its owner has no sha256, the owner row
     assert.equal(shaOf(file), owner[0]);
   }
   const newSkills = new Set([...record.skills.fromTables, ...record.paperdoll.fromTables, ...record.actors.fromTables.filter(key => key.startsWith('data/wav/_hit_')), ...record.music.fromTables]); // G8L-211 weapon hit wavs: 10 added, _hit_spear left skills
-  assert.equal(treeDigest(record.files.filter(file => !newSkills.has(file.key))), '29fe215289e68214e299df6bb0dccc9379f687cdda1d34989e84031acd3ddf3f',
+  // R3 (G8L-211 A1): the world is every map Native can go to from the Taiwan and Korean clients, so the all-maps part is re-pinned (11/29:
+  // 29fe215289e68214e299df6bb0dccc9379f687cdda1d34989e84031acd3ddf3f); the rule stays: the table assets add no byte to it.
+  assert.equal(treeDigest(record.files.filter(file => !newSkills.has(file.key))), 'ad6f8f23f0e6484c2fd4d68031930f62d9ddec27bd20302c7ec3c0096633a883',
     'adding skill, player paperdoll, weapon hit and map music assets changes no byte in the previous all-maps tree');
   // 11/29 plants and bosses: this digest was 9364c432... before the tree took every spawn id (not only the farm list). That change only added files (record diff: +200
   // spawn sprites/acts/wavs, 0 removed, 0 changed; the unchanged part is the same bytes), so the digest moves to the tree with them.

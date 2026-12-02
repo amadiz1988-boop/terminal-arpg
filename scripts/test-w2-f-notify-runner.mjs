@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {mkdtempSync, readFileSync, readdirSync, rmSync} from 'node:fs';
+import {existsSync, mkdtempSync, readFileSync, readdirSync, rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {stages, runNotifySuite} from './run-notify-suite.mjs';
@@ -72,8 +72,7 @@ test('W-SIGHT-1 public behavior and memory mutation tests are explicitly registe
   const registry = readNotifyRegistry();
   for (const file of ['scripts/test-g211-sight-entities.mjs', 'scripts/test-g211-sight-entity-mutations.mjs', 'scripts/test-g211-odin-n45-mutations.mjs', 'scripts/test-g211-odin-n45-virtue.mjs',
     'scripts/test-g211-sight-mutations.mjs', 'scripts/test-g211-sight-relay.mjs',
-    'scripts/test-g211-odin-sight-wiring.mjs', 'scripts/test-g211-odin-sight-mutations.mjs',
-    'scripts/test-g211-odin-sight-view.mjs', 'scripts/test-odin-sight-view.mjs', 'scripts/test-odin-sight-view-interaction.mjs', 'scripts/test-odin-sight-view-legacy-rules.mjs', 'scripts/test-odin-sight-view-mutations.mjs', 'scripts/test-odin-sight-view-review-r2.mjs', 'scripts/test-odin-sight-view-survivors.mjs']) {
+    'scripts/test-g211-odin-sight-wiring.mjs', 'scripts/test-g211-odin-sight-mutations.mjs']) {
     assert.ok(registry.added.includes(file), `missing explicit sight registration: ${file}`);
     assert.equal(stages.flat().filter(value => value === file).length, 1, `missing/duplicate sight stage: ${file}`);
   }
@@ -81,7 +80,7 @@ test('W-SIGHT-1 public behavior and memory mutation tests are explicitly registe
 
 test('Odin scene and private monster asset tests have both scheduling and explicit registrations', () => {
   const registry = readNotifyRegistry();
-  for (const file of ['scripts/test-g211-fx-hook-browser.mjs', 'scripts/test-g211-mutation-scope.mjs', 'scripts/test-odin-a0-async.mjs', 'scripts/test-odin-a0-combat-mutations.mjs', 'scripts/test-odin-a0-combat.mjs', 'scripts/test-odin-combat-scene.mjs', 'scripts/test-odin-combat-scene-mutations.mjs', 'scripts/test-odin-monster-private-assets.mjs', 'scripts/test-odin-close-frames.mjs', 'scripts/test-g211-odin-transition-smooth.mjs', 'scripts/test-odin-seam-gap-mutations.mjs', 'scripts/test-odin-seam-gap.mjs']) {
+  for (const file of ['scripts/test-g211-mutation-scope.mjs', 'scripts/test-odin-monster-private-assets.mjs', 'scripts/test-odin-close-frames.mjs', 'scripts/test-g211-odin-transition-smooth.mjs', 'scripts/test-odin-seam-gap-mutations.mjs', 'scripts/test-odin-seam-gap.mjs']) {
     assert.equal(stages.flat().filter(arg => arg === file).length, 1);
     assert.equal(registry.added.filter(arg => arg === file).length, 1);
   }
@@ -94,19 +93,7 @@ test('Odin skill cue data-layer test has both scheduling and explicit registrati
   assert.equal(registry.added.filter(arg => arg === file).length, 1);
 });
 
-test('Odin skill effect wiring test has both scheduling and explicit registration', () => {
-  const registry = readNotifyRegistry();
-  const file = 'scripts/test-g211-odin-skillfx-wiring.mjs';
-  assert.equal(stages.flat().filter(arg => arg === file).length, 1);
-  assert.equal(registry.added.filter(arg => arg === file).length, 1);
-});
 
-test('Odin skill effect page-frame test has both scheduling and explicit registration', () => {
-  const registry = readNotifyRegistry();
-  const file = 'scripts/test-g211-skillfx-browser.mjs';
-  assert.equal(stages.flat().filter(arg => arg === file).length, 1);
-  assert.equal(registry.added.filter(arg => arg === file).length, 1);
-});
 
 test('Odin state cue data-layer test has both scheduling and explicit registration', () => {
   const registry = readNotifyRegistry();
@@ -122,12 +109,6 @@ test('Odin skill cue Legacy differential test has both scheduling and explicit r
   assert.equal(registry.added.filter(arg => arg === file).length, 1);
 });
 
-test('Odin K1 skill packet wiring test has both scheduling and explicit registration', () => {
-  const registry = readNotifyRegistry();
-  const file = 'scripts/test-g211-odin-k1-skill-packet.mjs';
-  assert.equal(stages.flat().filter(arg => arg === file).length, 1);
-  assert.equal(registry.added.filter(arg => arg === file).length, 1);
-});
 
 test('Odin K1 Legacy tick differential test has both scheduling and explicit registration', () => {
   const registry = readNotifyRegistry();
@@ -143,13 +124,6 @@ test('Odin state cue Legacy differential test has both scheduling and explicit r
   assert.equal(registry.added.filter(arg => arg === file).length, 1);
 });
 
-test('S16-B state draw tests have both scheduling and explicit registrations', () => {
-  const registry = readNotifyRegistry();
-  for (const file of ['scripts/test-g211-odin-state-draw.mjs', 'scripts/test-g211-odin-state-draw-life.mjs', 'scripts/test-g211-odin-state-draw-perf.mjs', 'scripts/test-g211-odin-state-draw-browser.mjs', 'scripts/test-g211-odin-state-draw-mutations.mjs']) {
-    assert.equal(stages.flat().filter(arg => arg === file).length, 1);
-    assert.equal(registry.added.filter(arg => arg === file).length, 1);
-  }
-});
 
 test('P1 entity port tests have both scheduling and explicit registrations', () => {
   const registry = readNotifyRegistry();
@@ -175,21 +149,7 @@ test('G3 FX scope test has both scheduling and explicit registration', () => {
   }
 });
 
-test('K6a FX SPR/2D tests have both scheduling and explicit registrations', () => {
-  const registry = readNotifyRegistry();
-  for (const file of ['scripts/test-g211-odin-fx-k6a.mjs', 'scripts/test-g211-odin-fx-k6a-edges.mjs', 'scripts/test-g211-odin-fx-k6a-mutations.mjs', 'scripts/test-g211-odin-fx-k6a-browser.mjs']) {
-    assert.equal(stages.flat().filter(arg => arg === file).length, 1);
-    assert.equal(registry.added.filter(arg => arg === file).length, 1);
-  }
-});
 
-test('Odin hero katar (weapon view) tests have both scheduling and explicit registrations', () => {
-  const registry = readNotifyRegistry();
-  for (const file of ['scripts/test-g211-odin-hero-katar.mjs', 'scripts/test-g211-odin-hero-katar-mutations.mjs']) {
-    assert.equal(stages.flat().filter(arg => arg === file).length, 1);
-    assert.equal(registry.added.filter(arg => arg === file).length, 1);
-  }
-});
 
 test('G4 Legacy parity harness tests have both scheduling and explicit registrations', () => {
   const registry = readNotifyRegistry();
@@ -237,4 +197,59 @@ test('notify runner runs every exit-0 stage in order', () => {
     assert.equal(runNotifySuite([mark('A\n'), mark('B\n'), mark('C\n')]), 0);
     assert.equal(readFileSync(file, 'utf8'), 'A\nB\nC\n');
   } finally {rmSync(dir, {recursive: true, force: true});}
+});
+
+// G8L-211 A1 R3 (work order item 3): the self-written eye path is archived with the tests that only test it (REPORT D31). They stay readable in
+// scripts/archive/self-written/ but are neither scheduled nor registered, so the suite never runs code the page no longer loads.
+test('R3 archived self-written tests are kept in scripts/archive/self-written, unscheduled and unregistered', () => {
+  const registry = readNotifyRegistry();
+  for (const name of [
+    'test-odin-ground-web',
+    'test-odin-ground-web-mutations',
+    'test-odin-ground-light-web',
+    'test-odin-ground-light-web-mutations',
+    'test-odin-ground-slope-web',
+    'test-odin-ground-light-select',
+    'test-odin-ground-slope-mutations',
+    'test-odin-a0-async',
+    'test-odin-a0-combat',
+    'test-odin-a0-combat-mutations',
+    'test-odin-combat-scene',
+    'test-odin-combat-scene-mutations',
+    'test-odin-sight-view',
+    'test-odin-sight-view-interaction',
+    'test-odin-sight-view-legacy-rules',
+    'test-odin-sight-view-mutations',
+    'test-odin-sight-view-review-r2',
+    'test-odin-sight-view-survivors',
+    'test-g211-odin-sight-view',
+    'test-g211-fx-eye',
+    'test-g211-fx-mutations',
+    'test-g211-fx-hook-browser',
+    'test-g211-fx-webgl-browser',
+    'test-g211-fx-sight-browser',
+    'test-g211-fx-sight-eye',
+    'test-g211-fx-sight-mutations',
+    'test-g211-odin-fx-k6a',
+    'test-g211-odin-fx-k6a-mutations',
+    'test-g211-odin-fx-k6a-edges',
+    'test-g211-odin-fx-k6a-browser',
+    'test-g211-odin-skillfx-wiring',
+    'test-g211-skillfx-browser',
+    'test-g211-odin-k1-skill-packet',
+    'test-g211-odin-state-draw',
+    'test-g211-odin-state-draw-browser',
+    'test-g211-odin-state-draw-mutations',
+    'test-g211-odin-state-draw-perf',
+    'test-g211-odin-state-draw-life',
+    'test-g211-eye-alloc',
+    'test-g211-eye-alloc-mutations',
+    'test-g211-odin-hero-katar',
+    'test-g211-odin-hero-katar-mutations',
+  ]) {
+    assert.ok(existsSync(new URL(`./archive/self-written/${name}.mjs`, import.meta.url)), `${name} is archived`);
+    assert.equal(existsSync(new URL(`./${name}.mjs`, import.meta.url)), false, `${name} left the live tests`);
+    assert.equal(stages.flat().filter(arg => arg.includes(`${name}.mjs`)).length, 0, `${name} is not scheduled`);
+    assert.equal(registry.added.filter(arg => arg.includes(`${name}.mjs`)).length, 0, `${name} is not registered`);
+  }
 });

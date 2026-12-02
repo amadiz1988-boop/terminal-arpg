@@ -11,8 +11,8 @@ registerHooks({resolve(specifier, context, next) {
   }
   return next(specifier, context);
 }});
-await import('../../ops/ro-stack/dashboard/odin-ground.js');
-const {createOdinSightView} = await import('../../ops/ro-stack/dashboard/odin-sight-view.mjs');
+await import('../../ops/ro-stack/dashboard/archive/self-written/odin-ground.js');
+const {createOdinSightView} = await import('../../ops/ro-stack/dashboard/archive/self-written/odin-sight-view.mjs');
 const row = base => [[base,0,1,1,0,0],[base + 1,0,1,1,0,0]];
 const action = base => ({delayMs:[100],rects:[row(base)]});
 const atlas = {actions:{stand:action(0), attack:action(2000)}};

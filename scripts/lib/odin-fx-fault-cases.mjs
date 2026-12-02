@@ -26,7 +26,7 @@ function hangingLoads() {
 export function registerFaultCases(behavior) {
   // Rule (agents-connection 7): what the page reports must survive the real client and the real server, not a stand-in for them.
   const source = name => readFileSync(new URL(`../../ops/ro-stack/dashboard/${name}`, import.meta.url), 'utf8');
-  const codes = [...new Set(['odin-fx-engine.mjs', 'odin-fx-gl.mjs'].flatMap(name => [...source(name).matchAll(/\b(?:report|diagnose)\('([a-z0-9-]+)'/g)].map(match => match[1])))];
+  const codes = [...new Set(['archive/self-written/odin-fx-engine.mjs', 'odin-fx-gl.mjs'].flatMap(name => [...source(name).matchAll(/\b(?:report|diagnose)\('([a-z0-9-]+)'/g)].map(match => match[1])))];
   behavior('FX every diagnostic the engine can send is accepted by the real server ingest', async mount => {
     assert.ok(codes.length >= 17, `the scan still finds the codes: ${codes.join()}`);
     for (const code of ['asset-load', 'asset-load-exhausted', 'asset-load-timeout', 'context-lost', 'evict', 'frame-error', 'webgl2', 'texture-budget']) assert.ok(codes.includes(code), code);

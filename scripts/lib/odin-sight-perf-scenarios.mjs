@@ -72,7 +72,10 @@ export const PERF_SCENARIOS = [
     const opened = report('open-flush', diff(await work(s), before));
     assert.equal(opened.ingests, 3, 'the hold flushes once');
     assert.equal(opened.ingestsInFrame, 0, 'and not inside a frame');
-    assert.deepEqual(opened.frame, QUIET);
+    // R3 (no covers gate, Legacy is the only scene): the flushed base enters Legacy's map once, as Legacy enters a map (odin-rbl-stage enter:
+    // Entity.js new Entity -> EntityView's canvases (5 createElement), the follower guardian's choice (lobby-stage readChoice, 1 parse) and one
+    // timer of that entry (bundle enter -> Legacy); nothing more, and the frames after it are idle again.
+    assert.deepEqual(opened.frame, {...QUIET, dom: 5, parse: 1, timer: 1}, 'one Legacy map entry, nothing else');
     assertOnePass(await frames(s, 10, 'frame-after-open'));
   }},
   {name: 'sim perf closing stops the timeline at once and later packets cost nothing', deps: 'perf:close', countWork: true, async run(s) {

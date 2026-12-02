@@ -89,11 +89,12 @@ void test('the node oracle is the pinned 00018f7 copy: verified file by file, a 
 
 // The migrated differentials (G4 item 1) and the one listed exception (legacy-parity.json knownOracleRed: S15-m5 and the two generators).
 const MIGRATED = ['scripts/lib/damage-legacy-oracle.mjs', 'scripts/lib/q4-audio-legacy.mjs', 'scripts/lib/odin-fx-k6a-legacy.mjs', 'scripts/test-g211-odin-fx-g3.mjs',
-  'scripts/test-g211-odin-fx-k6a-edges.mjs', 'scripts/test-g211-odin-k1-legacy-ticks.mjs', 'scripts/test-g211-odin-skill-legacy-diff.mjs',
-  'scripts/test-g211-odin-state-cues-legacy.mjs', 'scripts/test-g211-odin-state-draw.mjs', 'scripts/test-g211-odin-state-draw-mutations.mjs', 'scripts/test-g211-odin-skill-cues.mjs'];
+  'scripts/test-g211-odin-k1-legacy-ticks.mjs', 'scripts/test-g211-odin-skill-legacy-diff.mjs',
+  'scripts/test-g211-odin-state-cues-legacy.mjs', 'scripts/test-g211-odin-skill-cues.mjs'];
+// k6a, k6a-edges, state-draw and state-draw-mutations were migrated too, then archived by A1 (#708, scripts/archive/self-written, untouched here).
 void test('the Legacy differentials read the in-repo oracle; ODIN_LEGACY_ROOT is left only where legacy-parity.json lists it', () => {
   const self = 'scripts/test-g211-legacy-parity-lock.mjs';
-  const hits = execFileSync('git', ['grep', '--untracked', '-l', '-F', 'process.env.ODIN_LEGACY_ROOT', '--', 'scripts', 'tests'], { cwd: repo, encoding: 'utf8' })
+  const hits = execFileSync('git', ['grep', '--untracked', '-l', '-F', 'process.env.ODIN_LEGACY_ROOT', '--', 'scripts', 'tests', ':!scripts/archive'], { cwd: repo, encoding: 'utf8' })
     .trim().split('\n').filter(file => file !== self).sort();
   assert.deepEqual(hits, ['scripts/generate-odin-skill-tables.mjs', 'scripts/generate-odin-state-tables.mjs', 'scripts/test-g211-odin-skill-cues.mjs']);
   assert.equal(readFileSync(join(repo, 'scripts/test-g211-odin-skill-cues.mjs'), 'utf8').match(/process\.env\.ODIN_LEGACY_ROOT/g).length, 1, 'S15-m5 only');

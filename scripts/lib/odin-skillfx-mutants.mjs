@@ -1,10 +1,10 @@
 // G8L-211 S15: the mutant catalog for test-g211-odin-skillfx-wiring.mjs, kept beside its proof (odin-skillfx-proof.mjs).
 // Each changed decision: delete the line, and change the comparison. The public tests in the wiring file are what kills them.
 export const CUES = 'odin-skill-cues.mjs';
-export const ENGINE = 'odin-fx-engine.mjs';
-export const SIGHT = 'odin-sight-view.mjs';
+export const ENGINE = 'archive/self-written/odin-fx-engine.mjs';
+export const SIGHT = 'archive/self-written/odin-sight-view.mjs';
 export const EYE = 'odin-eye.js';
-export const COMBAT = 'odin-combat-view.mjs';
+export const COMBAT = 'archive/self-written/odin-combat-view.mjs';
 export const DAMAGE = 'odin-eye-damage.js';
 export const LINK = 'odin-sight-link.mjs';
 export const MUTANTS = [

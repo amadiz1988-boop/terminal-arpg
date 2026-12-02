@@ -618,20 +618,20 @@
     "kind": "前端需要"
   },
   {
-    "path": "odin-a0-appearance.mjs",
-    "kind": "前端需要"
+    "path": "archive/self-written/odin-a0-appearance.mjs",
+    "kind": "伺服器專用"
   },
   {
-    "path": "odin-a0-combat.mjs",
-    "kind": "前端需要"
+    "path": "archive/self-written/odin-a0-combat.mjs",
+    "kind": "伺服器專用"
   },
   {
-    "path": "odin-combat-scene.mjs",
-    "kind": "前端需要"
+    "path": "archive/self-written/odin-combat-scene.mjs",
+    "kind": "伺服器專用"
   },
   {
-    "path": "odin-combat-view.mjs",
-    "kind": "前端需要"
+    "path": "archive/self-written/odin-combat-view.mjs",
+    "kind": "伺服器專用"
   },
   {
     "path": "odin-eye.css",
@@ -646,16 +646,16 @@
     "kind": "前端需要"
   },
   {
-    "path": "odin-fx-engine.mjs",
-    "kind": "前端需要"
+    "path": "archive/self-written/odin-fx-engine.mjs",
+    "kind": "伺服器專用"
   },
   {
     "path": "odin-fx-gl.mjs",
     "kind": "前端需要"
   },
   {
-    "path": "odin-fx-sprite.mjs",
-    "kind": "前端需要"
+    "path": "archive/self-written/odin-fx-sprite.mjs",
+    "kind": "伺服器專用"
   },
   {
     "path": "odin-rbl-env/Background.js",
@@ -682,12 +682,16 @@
     "kind": "前端需要"
   },
   {
-    "path": "odin-sight-view.mjs",
-    "kind": "前端需要"
+    "path": "archive/self-written/odin-sight-view.mjs",
+    "kind": "伺服器專用"
   },
   {
-    "path": "odin-ground.js",
-    "kind": "前端需要"
+    "path": "archive/self-written/odin-ground.js",
+    "kind": "伺服器專用"
+  },
+  {
+    "path": "archive/self-written/odin-eye-battle-view.js",
+    "kind": "伺服器專用"
   },
   {
     "path": "odin-map-cells.mjs",

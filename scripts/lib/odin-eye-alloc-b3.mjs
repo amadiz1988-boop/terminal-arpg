@@ -5,10 +5,10 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { scanFrameAllocations } from './odin-eye-alloc-lint.mjs';
-import { createOdinCombatView } from '../../ops/ro-stack/dashboard/odin-combat-view.mjs';
-import { odinSpriteScale } from '../../ops/ro-stack/dashboard/odin-sight-view.mjs';
-import { createOdinSceneOut, sampleOdinScene, sampleOdinSceneInto } from '../../ops/ro-stack/dashboard/odin-combat-scene.mjs';
-import '../../ops/ro-stack/dashboard/odin-ground.js';
+import { createOdinCombatView } from '../../ops/ro-stack/dashboard/archive/self-written/odin-combat-view.mjs';
+import { odinSpriteScale } from '../../ops/ro-stack/dashboard/archive/self-written/odin-sight-view.mjs';
+import { createOdinSceneOut, sampleOdinScene, sampleOdinSceneInto } from '../../ops/ro-stack/dashboard/archive/self-written/odin-combat-scene.mjs';
+import '../../ops/ro-stack/dashboard/archive/self-written/odin-ground.js';
 const GROUND = globalThis.roOdinGround; // taken at import: the fixture's mounts restore the globals they set
 
 const byText = (a, b) => a.localeCompare(b);
@@ -117,24 +117,24 @@ export function groundProject() {
 
 // PLAN T8-T10: the functions of the frame hold no allocation but the listed ones. Arrow constants are named by their variable (the lint counts the arrow itself as a Closure).
 export const B3_SCOPE = [
-  { file: 'odin-combat-scene.mjs', names: ['sampleOdinSceneInto', 'standInto'] },
-  { file: 'odin-combat-view.mjs', names: ['draw', 'paintHero', 'imageFor'] },
+  { file: 'archive/self-written/odin-combat-scene.mjs', names: ['sampleOdinSceneInto', 'standInto'] },
+  { file: 'archive/self-written/odin-combat-view.mjs', names: ['draw', 'paintHero', 'imageFor'] },
   { file: 'odin-eye.js', names: ['hero', 'drawGround', 'positionInto'] },
-  { file: 'odin-ground.js', names: ['draw'] },
-  { file: 'odin-a0-combat.mjs', names: ['draw'] },
+  { file: 'archive/self-written/odin-ground.js', names: ['draw'] },
+  { file: 'archive/self-written/odin-a0-combat.mjs', names: ['draw'] },
   { file: 'app.js', names: ['sampleMinimapTrackInto', 'layerAnchorOffsetInto'] },
 ];
 export const B3_ALLOWED = new Map([
   ['odin-eye.js#hero#ObjectLiteral#1', 'the argument default `= {}`: only when the caller passes none (the legacy marker path); the scene path passes its one heroArgs'],
-  ['odin-a0-combat.mjs#draw#ObjectLiteral#1', 'the parameter default `position={x:0,y:0}`: only when the caller passes none'],
-  ['odin-combat-scene.mjs#sampleOdinSceneInto#ObjectLiteral#1', 'a hit entry, made the first time the list is that long and reused after (the list only grows)'],
+  ['archive/self-written/odin-a0-combat.mjs#draw#ObjectLiteral#1', 'the parameter default `position={x:0,y:0}`: only when the caller passes none'],
+  ['archive/self-written/odin-combat-scene.mjs#sampleOdinSceneInto#ObjectLiteral#1', 'a hit entry, made the first time the list is that long and reused after (the list only grows)'],
   ['odin-eye.js#hero#Closure#1', 'source.hero(action): only when the action changes or the 2 s refresh is due, not on a frame that finds the same hero'],
-  ['odin-combat-view.mjs#imageFor#ObjectLiteral#1', 'one record and one load per monster atlas (Legacy loads a sprite once), the first time it is asked for'],
-  ['odin-combat-view.mjs#imageFor#Call:then#1', 'that one load'], ['odin-combat-view.mjs#imageFor#Call:then#2', 'that one load'],
-  ['odin-combat-view.mjs#imageFor#Closure#1', 'that one load'], ['odin-combat-view.mjs#imageFor#Closure#2', 'that one load'], ['odin-combat-view.mjs#imageFor#Closure#3', 'that one load (its failure)'],
-  ['odin-a0-combat.mjs#draw#ObjectLiteral#2', 'the actor, made once per canvas context (a new context is a new actor), not per frame'],
-  ['odin-a0-combat.mjs#draw#ObjectLiteral#3', 'the actor, made once per canvas context (a new context is a new actor), not per frame'],
-  ['odin-a0-combat.mjs#draw#Closure#1', 'the actor prepare failure handler, once per context'], ['odin-a0-combat.mjs#draw#Closure#2', 'the actor prepare failure handler, once per context'],
+  ['archive/self-written/odin-combat-view.mjs#imageFor#ObjectLiteral#1', 'one record and one load per monster atlas (Legacy loads a sprite once), the first time it is asked for'],
+  ['archive/self-written/odin-combat-view.mjs#imageFor#Call:then#1', 'that one load'], ['archive/self-written/odin-combat-view.mjs#imageFor#Call:then#2', 'that one load'],
+  ['archive/self-written/odin-combat-view.mjs#imageFor#Closure#1', 'that one load'], ['archive/self-written/odin-combat-view.mjs#imageFor#Closure#2', 'that one load'], ['archive/self-written/odin-combat-view.mjs#imageFor#Closure#3', 'that one load (its failure)'],
+  ['archive/self-written/odin-a0-combat.mjs#draw#ObjectLiteral#2', 'the actor, made once per canvas context (a new context is a new actor), not per frame'],
+  ['archive/self-written/odin-a0-combat.mjs#draw#ObjectLiteral#3', 'the actor, made once per canvas context (a new context is a new actor), not per frame'],
+  ['archive/self-written/odin-a0-combat.mjs#draw#Closure#1', 'the actor prepare failure handler, once per context'], ['archive/self-written/odin-a0-combat.mjs#draw#Closure#2', 'the actor prepare failure handler, once per context'],
 ]);
 export function scopeContract(base) { // base: the URL of the dashboard directory
   const files = Object.fromEntries(B3_SCOPE.map(r => [r.file, readFileSync(new URL(r.file, base), 'utf8')]));

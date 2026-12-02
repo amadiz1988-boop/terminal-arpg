@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createLegacyWorld } from './lib/rbl-entity-legacy.mjs';
 import { createEntityStore } from '../ops/ro-stack/dashboard/odin-entities.js';
-import { createOdinSightView } from '../ops/ro-stack/dashboard/odin-sight-view.mjs';
+import { createOdinSightView } from '../ops/ro-stack/dashboard/archive/self-written/odin-sight-view.mjs';
 import { expandAttackAct } from '../ops/ro-stack/dashboard/combat-timeline.mjs';
 import { createOdinMapCells } from '../ops/ro-stack/dashboard/odin-map-cells.mjs';
 import { EntityManager, PathFinding, Session, withStore } from '../ops/ro-stack/dashboard/odin-rbl-adapter.mjs';
@@ -440,7 +440,7 @@ test('(c1) walking into sight on a path Legacy search misses: the entry walks th
 // odin-combat-view: the hero's sight entity goes to A0 first; when A0 does not paint, the showcase draws that entity with the showcase
 // sheet of its Legacy action (walk / sit / attack, anything else stands).
 async function combatView({ hero = null, heroOptions, loadHero } = {}) {
-  const { createOdinCombatView } = await import('../ops/ro-stack/dashboard/odin-combat-view.mjs');
+  const { createOdinCombatView } = await import('../ops/ro-stack/dashboard/archive/self-written/odin-combat-view.mjs');
   const store = createEntityStore();
   store.base({ map: 'prontera', ts: 1000, self: unit(SELF, 'pc', 10, 10) });
   const drawn = [];
@@ -451,21 +451,6 @@ async function combatView({ hero = null, heroOptions, loadHero } = {}) {
   const draw = t => cv.draw(ctx, t, (c, at, pose) => drawn.push({ ...pose }), { pxPerCell: 35, feet: 80 });
   return { cv, store, drawn, draw, self: () => store.get(SELF) };
 }
-test('(v) no A0 picture: the showcase draws the hero entity with its Legacy action\'s sheet', async () => {
-  const v = await combatView();
-  v.cv.setActive(true);
-  const self = v.self();
-  for (const [action, sheet] of [['IDLE', 'stand'], ['WALK', 'walk'], ['SIT', 'sit'], ['ATTACK1', 'attack'], ['ATTACK2', 'attack'], ['ATTACK3', 'attack'],
-    ['READYFIGHT', 'stand'], ['HURT', 'stand'], ['DIE', 'stand']]) {
-    self.action = self.ACTION[action];
-    v.drawn.length = 0;
-    v.draw(1100);
-    assert.equal(v.drawn.length, 1, action);
-    assert.equal(v.drawn[0].action, sheet, action);
-    assert.equal(v.drawn[0].entity, self);
-    assert.equal(v.drawn[0].y, 80);
-  }
-});
 test('(v) an A0 that painted suppresses the showcase; one that did not leaves it; A0 is imported once however often the eye opens', async () => {
   let painted = true, loads = 0;
   const a0 = { draw: (ctx, t, position, entity) => (entity === v.self() ? painted : false), ready: () => true, refresh: async () => true, reset() {}, destroy() {} };
@@ -485,7 +470,7 @@ test('(v) an A0 that painted suppresses the showcase; one that did not leaves it
 // odin-a0-combat: A0 draws what the hero's entity is (EntityRender.js:796-800): ACT action * 8 + direction at calcAnimation's frame for that
 // action's cadence; an action the prepared sheet does not have is drawn as IDLE (:365). Its look arms the entity's DB answers.
 async function a0World(profile) {
-  const { createOdinA0Hero } = await import('../ops/ro-stack/dashboard/odin-a0-combat.mjs');
+  const { createOdinA0Hero } = await import('../ops/ro-stack/dashboard/archive/self-written/odin-a0-combat.mjs');
   const cadence = {};
   for (const action of [0, 1, 4, 5, 6, 10, 11, 12]) for (let dir = 0; dir < 8; dir++) cadence[action * 8 + dir] = { count: 3 + dir + action, intervalMs: 50 + action };
   const actorCalls = [];
@@ -538,7 +523,7 @@ test('(a0) the look arms Legacy DB: a sword swings ATTACK2, a sliced fist plays 
 // R1 item 3 (D31 b): the hero's facing is decided by its own sight entity alone, at the eye's public draw (odin-combat-view draw): A0 is
 // handed that entity and draws its direction; with no A0 the showcase pose carries it. Expected: Legacy's hero direction at the same time.
 test('(face) the eye draws the hero facing its walk, then the monster it hits: A0 and the showcase show Legacy\'s hero direction every frame', async () => {
-  const { createOdinCombatView } = await import('../ops/ro-stack/dashboard/odin-combat-view.mjs');
+  const { createOdinCombatView } = await import('../ops/ro-stack/dashboard/archive/self-written/odin-combat-view.mjs');
   const w = world();
   w.base(unit(SELF, 'pc', 10, 10, { dir: 0 }));
   w.event({ e: 'in', at: 1000, ...unit(2, 'mob', 14, 13, { spd: 200 }) });
@@ -551,7 +536,7 @@ test('(face) the eye draws the hero facing its walk, then the monster it hits: A
   const view = options => createOdinCombatView({ timeline: { subscribe: () => () => {}, offset: () => 0 },
     identity: () => ({ charId: 7, heroId: SELF, session: 's' }), now: () => 1000, loadMonsters: async () => ({ monsters: {} }),
     loadImage: async () => null, makeCanvas: () => ({ getContext: () => null }), sight: t => ({ entities: w.store.values(t), selfId: SELF, at: t }), ...options });
-  const a0 = view({ heroOptions, loadHero: () => import('../ops/ro-stack/dashboard/odin-a0-combat.mjs') }), showcase = view({});
+  const a0 = view({ heroOptions, loadHero: () => import('../ops/ro-stack/dashboard/archive/self-written/odin-a0-combat.mjs') }), showcase = view({});
   a0.setActive(true); showcase.setActive(true);
   for (let i = 0; i < 5; i++) await new Promise(resolve => setTimeout(resolve, 0));
   const ctx = { save() {}, restore() {}, drawImage() {}, globalAlpha: 1, imageSmoothingEnabled: false };

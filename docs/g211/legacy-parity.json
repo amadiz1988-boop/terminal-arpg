@@ -2508,7 +2508,7 @@
  ],
  "baselineRed": [
   {
-   "where": "scripts/test-g211-odin-fx-k6a.mjs \"K6a legacy: 2D effect 1 matches TwoDEffect.js frame by frame\"",
+   "where": "scripts/test-g211-odin-fx-k6a.mjs (archived by A1 #708 to scripts/archive/self-written, no longer scheduled) \"K6a legacy: 2D effect 1 matches TwoDEffect.js frame by frame\"",
    "message": "2D id=1 r=0 t=16 #0: corner off by 3.4880027770996094 px",
    "evidence": "same point, same message on origin/main 581b65ef8 with the machine snapshot and on this branch with the in-repo oracle"
   }
