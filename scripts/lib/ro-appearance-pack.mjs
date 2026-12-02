@@ -133,6 +133,11 @@ export function makePack(sprBytes, actBytes, groups = Object.keys(GROUPS), palet
   }
   check(wanted[0].size + wanted[1].size <= LIMITS.framesMax, 'CAP_EXCEEDED sprite frames');
   const raw = readSpr(sprBytes, wanted);
+  // Legacy EntityRender.js:1066-1092 (renderLayer): a layer whose SPR frame is absent is skipped and the other layers still draw. Count it.
+  let skipped = 0;
+  for (const group of selected) for (const action of directions(group)) for (const frame of action.frames) {
+    frame.layers = frame.layers.filter(layer => layer.spriteIndex < 0 || (layer.spriteType ? raw.rgba : raw.indexed)[layer.spriteIndex] || (skipped++, false));
+  }
   // v1 remains byte-compatible. Direction packs identify their source explicitly, never by key order.
   const meta = direction === undefined ? { v: 1, groups: {} } : { v: 2, group: groups[0], dir: direction, groups: {} };
   let frames = 0;
@@ -176,7 +181,7 @@ export function makePack(sprBytes, actBytes, groups = Object.keys(GROUPS), palet
   check(dec <= LIMITS.objDecMax, 'CAP_EXCEEDED decoded pixels');
   check(!palette || palette.length === 1024, 'Invalid palette'); parts.push(palette ?? raw.palette);
   const metadata = json(meta), h = Buffer.alloc(8); h.write('RAP1'); h.writeUInt32LE(metadata.length, 4);
-  return { bytes: Buffer.concat([h, metadata, ...parts]), dec, groups: selected, ...(direction === undefined ? {} : { dir: direction }) };
+  return { bytes: Buffer.concat([h, metadata, ...parts]), dec, skipped, groups: selected, ...(direction === undefined ? {} : { dir: direction }) };
 }
 
 export function chooseRobeSprite(jobSpr, sharedSpr) {
@@ -186,7 +191,7 @@ const letters = { stand: 'S', walk: 'W', sit: 'D', attack: 'A', attack2: 'B', at
 export function buildAppearance({ out, assets, client, jobMap = {}, hairMap = {}, deferIndexes = false, deferOversize = false }) {
   check(/^[a-f0-9]{64}$/.test(client), 'Invalid client fingerprint');
   check(typeof deferOversize === 'boolean', 'Invalid oversize policy');
-  const writer = makeWriter({ out }), shards = new Map(), missing = [], sources = [], exceptions = [], oversizeDeferred = [];
+  const writer = makeWriter({ out }), shards = new Map(), missing = [], sources = [], exceptions = [], oversizeDeferred = [], skippedLayers = [];
   const splits = { packs: 0, groups: 0, directions: 0 };
   const assetOrder = asset => JSON.stringify([asset.kind, asset.job ?? '', asset.id ?? 0, asset.sex, asset.color ?? 0]);
   const ordered = [...assets].sort((a, b) => assetOrder(a).localeCompare(assetOrder(b), 'en'));
@@ -287,12 +292,13 @@ export function buildAppearance({ out, assets, client, jobMap = {}, hairMap = {}
         if (pack.dir === undefined) actions[groups[0]] = entry;
         else ((actions[groups[0]] ??= { objects: {} }).objects)[`${groups[0]}|${pack.dir}`] = entry;
       }
+      if (pack.skipped) skippedLayers.push({ key: asset.key, color: asset.color ?? 0, group: pack.groups[0], ...(pack.dir === undefined ? {} : { dir: pack.dir }), count: pack.skipped });
       sources.push({ key: asset.key, color: asset.color ?? 0, paletteSha256: asset.palette ? sha256(asset.palette) : null, palettePath: asset.palettePath ?? null, groups: pack.groups, ...(pack.dir === undefined ? {} : { dir: pack.dir }), obj: rel, spr: robe?.spr, actSha256: sha256(asset.act), sprSha256: sha256(spr) });
     }
     checkRss();
   }
-  if (deferIndexes) return { client, shards: [...shards.values()], state: writer.state, missing, sources, exceptions, splits, oversizeDeferred };
-  return { ...writeAppearanceIndexes({ writer, shards: [...shards.values()], client, jobMap, hairMap }), missing, sources, exceptions, splits, oversizeDeferred };
+  if (deferIndexes) return { client, shards: [...shards.values()], state: writer.state, missing, sources, exceptions, splits, oversizeDeferred, skippedLayers };
+  return { ...writeAppearanceIndexes({ writer, shards: [...shards.values()], client, jobMap, hairMap }), missing, sources, exceptions, splits, oversizeDeferred, skippedLayers };
 }
 
 export function writeAppearanceIndexes({ writer, shards: input, client, jobMap = {}, hairMap = {} }) {

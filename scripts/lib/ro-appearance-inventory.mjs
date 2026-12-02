@@ -124,6 +124,7 @@ export async function runInventoryBuild(args) {
       maxRss: process.resourceUsage().maxRSS * 1024, client, parts: parts.length, missing: parts.flatMap(p => p.missing),
       sourceOrigins: sourceOriginCounts(parts),
       oversizeDeferred: parts.flatMap(p => p.oversizeDeferred ?? []),
+      skippedLayers: parts.flatMap(p => p.skippedLayers ?? []),
       exceptions: parts.flatMap(p => p.exceptions ?? []), splits: Object.fromEntries(['packs', 'groups', 'directions'].map(k => [k, parts.reduce((sum, p) => sum + (p.splits?.[k] ?? 0), 0)])) };
     await readAppearance(store, built.rootRel, { shardRels: [] });
     writeFileSync(join(out, 'generation.json'), JSON.stringify(result, null, 2) + '\n');
@@ -156,10 +157,10 @@ export async function runInventoryBuild(args) {
       load: () => record.complete ? { spr: source(record.files.find(f => f.endsWith('.spr'))), act: source(record.files.find(f => f.endsWith('.act'))) } : {} }));
   const built = buildAppearance({ out: store, assets, client, deferIndexes: true, deferOversize: true });
   const result = { client, selection: args.shard, shards: built.shards, sources: built.sources, missing: built.missing,
-    oversizeDeferred: built.oversizeDeferred,
+    oversizeDeferred: built.oversizeDeferred, skippedLayers: built.skippedLayers,
     sourceHashes: [...sources].sort(), sourceOrigins: [...origins].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)), files: built.state.files, bytes: built.state.bytes, written: built.state.written, maxRss: process.resourceUsage().maxRSS * 1024,
     exceptions: built.exceptions, splits: built.splits, selectedAssets: assets.length };
   writeFileSync(join(checkpoints, args.shard.replaceAll(':', '_') + '.json'), JSON.stringify(result) + '\n');
-  console.log(JSON.stringify({ ...result, shards: undefined, sources: undefined, sourceHashes: undefined, sourceOrigins: undefined, missing: result.missing.length }));
+  console.log(JSON.stringify({ ...result, shards: undefined, sources: undefined, sourceHashes: undefined, sourceOrigins: undefined, missing: result.missing.length, skippedLayers: result.skippedLayers.reduce((n, r) => n + r.count, 0) }));
   return result;
 }
