@@ -155,7 +155,8 @@ test('目錄只有英文名的道具不顯示英文；端點回英文名也不�
 
 test('韓版名不顯示：任何輸入的回傳值都不含韓文、不是英文開頭的純英文名', async () => {
   const entries = index.entries as Row[];
-  const pending = entries.filter(e => e.nameReason === 'kr-pending-translation');
+  // 韓文待譯件已全數自譯（U8）；改用「仍無名」的道具，並對每筆塞韓文名驗證仍不顯示。
+  const pending = entries.filter(e => e.nameReason && !e.name).map(e => ({ ...e, nameKr: e.nameKr ?? '초코 강정' }));
   expect(pending.length).toBeGreaterThan(1000);
   // 伺服器端點即使被塞韓文名也不收；執行期名是韓文也不收。
   const { resolver } = await browser(ids => ({ names: Object.fromEntries(ids.map(id => [id, '초코 강정'])) }));
@@ -200,4 +201,38 @@ test('譯名檔：台服 iteminfo > 本包查到的台服譯名 > 目錄繁中 >
     expect((index.entries as Row[]).find(r => r.itemId === e.itemId)).toMatchObject({ name: e.name, nameSource: 'tw' });
   }
   expect(index.stats.namesTwExtra).toBe(extra.length);
+});
+
+test('自譯名稱：旗標／來源／無韓文無英文詞、照 glossary、同系列字首一致', () => {
+  const read = (f: string) => JSON.parse(readFileSync(new URL(`../../docs/ro-asset-index/${f}`, import.meta.url), 'utf8'));
+  type Self = { itemId: number; nameKr: string; name: string; source: string; selfTranslated?: boolean };
+  const self = (read('item-names-tw-extra.json').entries as Self[]).filter(e => e.selfTranslated);
+  const glossary = read('item-names-glossary.json') as { entries: Array<{ kr: string; tw: string; alt?: string[]; category: string; ids: number[] }>; seriesCheck: { exempt: string[] } };
+  expect(self.length).toBeGreaterThan(5000);
+  expect(index.stats.namesKrPending).toBe(0);
+  for (const e of self) {
+    expect(e.source).toBe('self-translated（對照 glossary）');
+    expect(e.nameKr).toMatch(HANGUL); expect(e.name).toMatch(/[㐀-鿿]/u); expect(e.name).not.toMatch(HANGUL);
+    for (const w of e.name.match(/[A-Za-z]+/g) ?? []) expect(w).toMatch(/^(Lv|No|[A-Z]{1,6}|[IVX]+)$/);
+  }
+  // glossary terms are binding (alt = other official spellings of the same term)
+  const tokens = (s: string) => s.match(/[가-힯]+/gu) ?? [];
+  const bad = glossary.entries.filter(g => g.category !== 'name' && g.category !== 'self-term').flatMap(g => self
+    .filter(e => tokens(e.nameKr).includes(g.kr) && ![g.tw, ...(g.alt ?? [])].some(t => e.name.includes(t))).map(e => `${g.kr}=${g.tw} ${e.itemId} ${e.name}`));
+  expect(bad).toEqual([]);
+  for (const g of glossary.entries) expect(g.ids.length).toBeGreaterThan(0);
+  // same leading Korean word (>=3 items) -> same leading 2 chars of the name
+  const strip = (s: string) => s.replace(/^[[(][^\])]*[\])]/, '').replace(/^[\d+\s]+/, '');
+  const stripT = (s: string) => s.replace(/^[[(（][^\])）]*[\])）]/, '').replace(/^[\d+\s-]+/, '').replace(/^[[(（][^\])）]*[\])）]/, '');
+  const groups = new Map<string, Self[]>();
+  for (const e of self) { const k = strip(e.nameKr).match(/^[가-힯]+/u)?.[0]; if (k && !glossary.seriesCheck.exempt.includes(k)) groups.set(k, [...(groups.get(k) ?? []), e]); }
+  const inconsistent: string[] = [];
+  for (const [k, list] of groups) {
+    if (list.length < 3) continue;
+    const count = new Map<string, number>();
+    for (const e of list) { const p = stripT(e.name).slice(0, 2); count.set(p, (count.get(p) ?? 0) + 1); }
+    const top = [...count].sort((a, b) => b[1] - a[1])[0][0];
+    for (const e of list) if (!e.name.includes(top)) inconsistent.push(`${k} ${e.itemId} ${e.name}`);
+  }
+  expect(inconsistent).toEqual([]);
 });
