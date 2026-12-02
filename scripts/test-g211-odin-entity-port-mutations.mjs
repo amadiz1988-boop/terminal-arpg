@@ -14,6 +14,10 @@ const SUITES = {
   S: 'scripts/test-g211-sight-entities.mjs',
   // PR #618 R2: the suites the review's mutants were killed by (MUT-TABLE). R3 (G8L-211 A1) archived the self-written eye path with its suites
   // H V D W I L M T R (scripts/archive/self-written/, tests/ops/archive/self-written/); their rows went with them (the R2 table: scripts/archive/self-written/).
+  // R3 also retired the rows whose change only the archived view could see (no live reader of a store row's action name, standAt or opacity, nor of
+  // entity.job / entity.dir; Legacy's stage keeps its own entities): store.actionName.sit/die, store.values.standAt, r2.rows.standAt(-stale),
+  // r2.rows.opacity-stale/-cond, r.entity.job.set, r.entity.dir.getter; r.store.values.now (rowNow only feeds standAt); r.store.frame.save-boundary (the
+  // delay == now frame only the archived view's suites M V D W reached); r.rift.base.focus-optional (a missing cell map only the archived rift suite R gave).
   Q: 'scripts/test-g211-odin-entity-port-r2.mjs',
 };
 const A = 'odin-rbl-adapter.mjs', E = 'odin-entities.js', L = 'odin-sight-link.mjs', R = 'rift-viewer/rift-core.js';
@@ -109,10 +113,7 @@ export const MUTANTS = [
   ['store.frame.save-delete', E, '    if (animation.save && animation.delay < clockNow()) entity.setAction(animation.save);\n', '', 'PQFS'],
   ['store.frame.save-cond', E, 'if (animation.save && animation.delay < clockNow())', 'if (animation.save && animation.delay > clockNow())', 'PQFS'],
   ['store.actionName.death', E, "    if (entity.deathAt !== undefined && at >= entity.deathAt) return 'die';\n", '', 'PQFS'],
-  ['store.actionName.sit', E, "entity.action === entity.ACTION.SIT ? 'sit' : 'idle'", "'idle'", 'PQFS'],
-  ['store.actionName.die', E, "return entity.action === entity.ACTION.DIE ? 'die' :", 'return', 'PQFS'],
   ['store.values.walking', E, 'row.walking = entity.action === entity.ACTION.WALK;', 'row.walking = entity.action === entity.ACTION.WALK && entity.walk.total > 0;', 'PQFS'],
-  ['store.values.standAt', E, 'row.standAt = rowAt - (rowNow - entity.animation.tick);', 'row.standAt = rowAt;', 'PQFS'],
   ['store.legacy.cells', E, 'withStore(active, active.get(selfId) ?? null, gat, fn, pkt)', 'withStore(active, active.get(selfId) ?? null, null, fn, pkt)', 'PQFS'],
   ['store.legacy.self', E, 'withStore(active, active.get(selfId) ?? null, gat, fn, pkt)', 'withStore(active, null, gat, fn, pkt)', 'PQFS'],
   ['store.legacy.pkt', E, 'withStore(active, active.get(selfId) ?? null, gat, fn, pkt)', 'withStore(active, active.get(selfId) ?? null, gat, fn)', 'PQFS'],
@@ -159,11 +160,7 @@ export const MUTANTS = [
   ['r2.rows.y-stale', E, ' row.y = entity.position[1];\n', '\n', 'QPS'],
   ['r2.rows.walking-stale', E, '    row.walking = entity.action === entity.ACTION.WALK; row.walked', '    row.walked', 'QPS'],
   ['r2.rows.walked-stale', E, ' row.walked = entity.walk.dist;\n', '\n', 'QPS'],
-  ['r2.rows.standAt', E, 'row.standAt = rowAt - (rowNow - entity.animation.tick);', 'row.standAt = rowAt;', 'QPS'],
-  ['r2.rows.standAt-stale', E, '    row.standAt = rowAt - (rowNow - entity.animation.tick);\n', '', 'QPS'],
   ['r2.rows.action', E, '    row.action = actionName(entity, rowAt);\n', '', 'QPS'],
-  ['r2.rows.opacity-stale', E, '    row.opacity = entity.out === 0 ? clamp((entity.removeAt - rowAt) / 1000) : 1;\n', '', 'QPS'],
-  ['r2.rows.opacity-cond', E, 'row.opacity = entity.out === 0 ?', 'row.opacity = entity.out !== 0 ?', 'QPS'],
   ['r2.rows.same-row', E, '    if (row !== list[rowIndex++]) rowSame = false;\n', '    rowIndex++;\n', 'QP'],
   ['r2.rows.same-index', E, 'if (row !== list[rowIndex++]) rowSame', 'if (row !== list[rowIndex]) rowSame', 'QP'],
   ['r2.values.same-size', E, 'rowSame = list.length === active.size + retired.size;', 'rowSame = true;', 'QP'],
@@ -216,8 +213,6 @@ export const MUTANTS = [
   ['r.entity.ctor.sound', E, '    this.sound = NO_SOUND;\n', '', 'QP'],
   ['r.entity.ctor.files', E, '    this.files = NO_FILES;\n', '', 'QP'],
   ['r.entity.ctor.position', E, 'this.position = new Float32Array(3);', 'this.position = [0, 0, 0];', 'QPF'],
-  ['r.entity.job.set', E, 'set job(value) { this._job = value; }', 'set job(value) { }', 'QP'],
-  ['r.entity.dir.getter', E, 'get dir() { return this.direction; }', 'get dir() { return 0; }', 'QP'],
   ['r.entity.attack.hand-neg', E, 'cue.hand === \'left\'', 'cue.hand !== \'left\'', 'QP'],
   ['r.entity.attack.leftDamage-neg', E, 'leftDamage: left ? 1 : 0', 'leftDamage: left ? 0 : 1', 'QP'],
   ['r.entity.skill.weapon-optional', E, 'const action = this.weapon?.skill;', 'const action = this.weapon.skill;', 'QP'],
@@ -260,7 +255,6 @@ export const MUTANTS = [
   ['r.store.step.focus-xy', E, 'cells.focus(map, self.position[0], self.position[1]);', 'cells.focus(map, self.position[1], self.position[0]);', 'QPF'],
   ['r.store.step.active', E, '    active.forEach(frame);\n    retired.forEach(frame);', '    retired.forEach(frame);', 'QPFCS'],
   ['r.store.frame.save-flag', E, 'if (animation.save && animation.delay < clockNow())', 'if (animation.delay < clockNow())', 'QPFCS'],
-  ['r.store.frame.save-boundary', E, 'animation.delay < clockNow()', 'animation.delay <= clockNow()', 'QPFCS'],
   ['r.store.actionName.death-boundary', E, 'at >= entity.deathAt) return', 'at > entity.deathAt) return', 'SQPFC'],
   ['r.store.actionName.sit-neg', E, 'entity.action === entity.ACTION.SIT ? \'sit\'', 'entity.action !== entity.ACTION.SIT ? \'sit\'', 'SQPFC'],
   ['r.store.actionName.die-neg', E, 'return entity.action === entity.ACTION.DIE ? \'die\'', 'return entity.action !== entity.ACTION.DIE ? \'die\'', 'SQPFC'],
@@ -268,7 +262,6 @@ export const MUTANTS = [
   ['r.store.values.identity', E, '    row.identity = entity;\n', '', 'QPFCS'],
   ['r.store.values.y', E, 'row.y = entity.position[1];', 'row.y = entity.position[0];', 'QPFCS'],
   ['r.store.values.walking-neg', E, 'row.walking = entity.action === entity.ACTION.WALK;', 'row.walking = entity.action !== entity.ACTION.WALK;', 'QPFCS'],
-  ['r.store.values.now', E, 'rowNow = clockNow();', 'rowNow = rowAt;', 'QPFCS'],
   ['r.link.cells.fetch', L, 'cells = createOdinMapCells({ fetch: mapCellsFetch, diagnose', 'cells = createOdinMapCells({ diagnose', 'F'],
   ['r.link.diagnostics.mapCells', L, 'mapCells: cells?.state() ?? null,', 'mapCells: null,', 'F'],
   ['r.link.diagnostics.fallback', L, 'mapCellsFallback: cellsFallback }', 'mapCellsFallback: null }', 'F'],
@@ -276,7 +269,6 @@ export const MUTANTS = [
   ['r.link.fallback.trace-count', L, '{ traced.map_cells_fallback += 1; trace(', '{ trace(', 'F'],
   ['r.link.fallback.trace-bound', L, 'traced.map_cells_fallback < TRACE_LIMIT)', 'traced.map_cells_fallback <= TRACE_LIMIT)', 'F'],
   ['r.rift.base.focus-xy', R, 'cells?.focus(frame.map, frame.self.x, frame.self.y);', 'cells?.focus(frame.map, frame.self.y, frame.self.x);', 'QPF'],
-  ['r.rift.base.focus-optional', R, 'cells?.focus(frame.map, frame.self.x, frame.self.y);', 'cells.focus(frame.map, frame.self.x, frame.self.y);', 'F'],
   ['r.rift.setTime.args', R, 'store.setTime(localTime, at);', 'store.setTime(at, at);', 'F'],
   // G8L-211 walk-resume MINOR-1: a mv the picture has already passed arrives at the frame that applies it (test-g211-odin-entity-port-r2 late-mv)
   ['late.move.delete', E, '    if (steppedAt !== null && event.at < steppedAt) playAt(Math.max(steppedAt, frameAt));\n', '', 'Q'],

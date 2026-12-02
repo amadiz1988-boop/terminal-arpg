@@ -109,15 +109,15 @@ const MUTANTS = [
   ['hold timer: clear leaves it running', LINK, `    if (holdTimer !== null) clearTimeout(holdTimer);\n    holdTimer = null;\n  }\n  function destroySession`, `  }\n  function destroySession`, BASE_FIRST],
   // per-frame and scene. R3 (G8L-211 A1): 'scene: not told about the change' (link changed()) and 'scene: app does not forward the change' (app.js
   // changed -> sightChanged) only reached the self-written scene's redraw, archived with it (scripts/archive/self-written/); retired.
+  // Also retired, each read only by that scene: 'scene: not gated on the lane' (st.sightAt is written, no live reader), 'perf frame: the drawing does its
+  // own pass' (the eye frame no longer asks the view a second time) and 'gap link.destroy.call.del' (only the scene held the old session after the drop).
   ['frame: delete the eye call', EYE, `if (options.sightFrame) { try { options.sightFrame(t); } catch { /* The lane never stops the eye's own frame. */ } }`, ``, TICK],
   ['frame: app ignores it', APP, `tick: t => odinSightLink?.tick(t),`, `tick: () => {},`, 'eye frame advances queue'],
-  ['scene: not gated on the lane', EYE, ` && (!options.sightActive || safe(options.sightActive) === true) ? t : null;`, ` ? t : null;`, PERF_HOLD], // R3: the self-written scene is archived; held frames stay idle (no due, no view)
   ['view: half scene shown', LINK, `return view.blocked && view.entities.length ? { ...view, entities: [], units: [] } : view;`, `return view;`, GAP],
   // simulated per-frame and per-packet work (DECISIONS 11/06)
   ['perf frame: the eye ticks twice', EYE, `try { options.sightFrame(t); } catch`, `try { options.sightFrame(t); options.sightFrame(t); } catch`, PERF_FRAME],
   ['perf frame: due twice', LINK, `      session.due(t);\n`, `      session.due(t);\n      session.due(t);\n`, PERF_FRAME],
   ['perf frame: view twice', LINK, `      seen = session.view(t);\n`, `      seen = session.view(t);\n      session.view(t);\n`, PERF_FRAME],
-  ['perf frame: the drawing does its own pass', LINK, `const view = seen !== null && seenAt === t ? seen : session?.view(t) ?? CLOSED_VIEW;`, `const view = session?.view(t) ?? CLOSED_VIEW;`, PERF_FRAME],
   ['perf frame: reads layout', LINK, `      session.due(t);\n`, `      document.body.getBoundingClientRect();\n      session.due(t);\n`, PERF_FRAME],
   ['perf frame: starts a timer', LINK, `      session.due(t);\n`, `      setTimeout(() => {}, 0);\n      session.due(t);\n`, PERF_FRAME],
   ['perf frame: runs before the eye opens', LINK, `    tick(t) {\n      if (session?.isOpen() !== true) return;\n`, `    tick(t) {\n      if (session === null) return;\n`, PERF_HOLD],
@@ -155,7 +155,6 @@ const MUTANTS = [
   ['gap link.wanted.off.else', LINK, `      else cancelSend();\n`, ``, 'closed with an on still'],
   ['gap link.state.guard.fields', LINK, `Boolean(fields) && Object.hasOwn(fields, 'eye')`, `Object.hasOwn(fields, 'eye')`, 'a refused off goes'],
   ['gap link.wanted.reopen.del', LINK, `        if (nativeEye === true && sentOn !== false) session.applyState({ eye: { on: true } });\n`, ``, 'off then on inside'],
-  ['gap link.destroy.call.del', LINK, `    closing?.destroy();\n`, ``, 'a disconnect destroys'],
   ['gap link.wanted.same.del', LINK, `      if (on === wanted) return;\n`, ``, 'a repeated open'],
   ['gap link.closed.native.del', LINK, `sentOn = null; nativeEye = null; attempts = 0;`, `sentOn = null; attempts = 0;`, 'a reconnected page'],
   ['gap link.closed.pending.del', LINK, `      cancelSend();\n      clearRequest();\n      destroySession();\n      sentOn = null;`, `      cancelSend();\n      destroySession();\n      sentOn = null;`, 'disconnect with a request'],

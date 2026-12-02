@@ -323,6 +323,14 @@ test('app wiring: an open eye turns the view into hit and swing gains', { timeou
   near(started(app, r => r.key === 'attack_short_sword.wav')[0].volume, FACTOR[0] * .4, 'the own swing is 0 cells');
   assert.ok(view.times.length > 0 && view.times.every(Boolean), 'the view is asked at the page clock');
 });
+// R3: with a bystander in sight (id 5, listed first), the hit's source and the listener are each found by its own id (app.js soundCell).
+test('app wiring: the hit sound takes its target and the listener by their own ids, not a bystander in sight', { timeout: 15000 }, async t => {
+  const view = fakeView({ 5: [125, 100], [SELF]: [100, 100], [MOB]: [100, 110] });
+  const { h, app } = scene(t, { attackSound: true }, { soundView: view });
+  view.clock = h.now;
+  await attack(h, { ty: 10 });
+  near(started(app, r => r.key === '_hit_sword.wav')[0].volume, FACTOR[10] * .4, 'the target is 10 cells from the player');
+});
 test('app wiring: closing the eye during the decode: the hit and the swing keep the volume of the ask', { timeout: 15000 }, async t => {
   const view = fakeView({ [SELF]: [100, 100], [MOB]: [103, 104] });
   const { h, app } = scene(t, { attackSound: true }, { soundView: view });
