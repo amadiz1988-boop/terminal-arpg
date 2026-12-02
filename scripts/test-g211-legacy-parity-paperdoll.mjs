@@ -16,7 +16,7 @@ import { FLUSH_TINT, cases, flushCases, loadParity, measureCases, measureFlush, 
 
 const LIST = cases(), KNOWN = new Map(parity.knownDiffs.map(d => [d.cell, d]));
 // The list may only shrink (U4 fixes); these are the counts recorded by G4 (REPORT: known differences).
-const CEILING = { cells: 90, pixels: 90390 };
+const CEILING = { cells: 16, pixels: 16201 };
 
 async function onPage(sets, work) {
   const page = await openParityPage();

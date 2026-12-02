@@ -150,12 +150,11 @@ async function drawLegacy(item, c, mode = 'immediate') {
 async function drawOurs(item, c, mode = 'immediate') {
   const ctx = c.getContext('2d'), plan = item.layers.map(role => ({ role, value: st.ours[role] }));
   const scene = buildAppearanceScene({ plan, profile: PROFILE, action: item.action, dir: item.dir, headDir: 0, tick: 0 });
-  let scratch;
-  const getScratch = () => { scratch ??= document.createElement('canvas'); return scratch; };
+  const createCanvas = () => document.createElement('canvas');
   frame(mode, () => {
     ctx.clearRect(0, 0, c.width, c.height);
     ctx.save(); ctx.imageSmoothingEnabled = false; ctx.translate(ORIGIN.x, ORIGIN.y - 18);
-    for (const command of scene.commands) paintCommand(ctx, command, getScratch);
+    for (const command of scene.commands) paintCommand(ctx, command, createCanvas);
     ctx.restore();
   });
 }
