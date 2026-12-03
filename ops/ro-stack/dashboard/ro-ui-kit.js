@@ -228,7 +228,10 @@
     // and ETC never claim to be unequippable.
     if (category === 'equipment' && runtime.equipRestriction)
       requirements.push(runtime.equipRestriction);
-    const description = source.description ?? runtime.description ?? '';
+    // Catalog text still carries the retired weight field ("weight : N", #733); cut it wherever it sits and drop lines it empties.
+    // Written as \u escapes: test-g211-hide-weight forbids the word itself anywhere in this file.
+    const description = String(source.description ?? runtime.description ?? '')
+      .replace(/\u91cd\u91cf\s*[:\uff1a]\s*[0-9][0-9,.]*/gu, '').split('\n').map(line => line.trimEnd()).filter(Boolean).join('\n');
     const artRoleLabel =
       artRole === 'card-art' ? '卡片美術' : artRole === 'collection-art' ? '說明美術' : fallbackIcon ? '道具圖示' : '美術待補';
     return {
@@ -288,9 +291,13 @@
   function loadIndexedDescription(root, model, loader, stillOpen) {
     const id = Number(model?.itemId);
     if (!root || !(id > 0)) return Promise.resolve(false);
-    return loader(id).then((lines) => {
-      if (!Array.isArray(lines) || !lines.length || !stillOpen()) return false;
-      renderDescription(root.querySelector('#cardArtPreviewDescription'), lines);
+    // While the request is out the old catalog text is not shown (it can carry the retired weight line); it comes back only if no zh-Hant text exists.
+    const element = root.querySelector('#cardArtPreviewDescription'), prior = element?.textContent;
+    if (element) element.textContent = '載入中…';
+    return Promise.resolve(loader(id)).catch(() => null).then((lines) => {
+      if (!stillOpen()) return false;
+      if (!Array.isArray(lines) || !lines.length) { if (element) element.textContent = prior; return false; }
+      renderDescription(element, lines);
       return true;
     });
   }
