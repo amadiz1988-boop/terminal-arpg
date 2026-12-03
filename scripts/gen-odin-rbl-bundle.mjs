@@ -25,7 +25,9 @@ export async function bundle(outDir) {
     worker: { format: 'es', rollupOptions: { output: { entryFileNames: '[name].js' } } },
     build: {
       outDir, emptyOutDir: true, assetsInlineLimit: 0, modulePreload: false, reportCompressedSize: false, copyPublicDir: false, minify: true, chunkSizeWarningLimit: 4096, // one file on purpose (codeSplitting: false)
-      rollupOptions: { input: ENTRY, preserveEntrySignatures: 'exports-only', output: { format: 'es', entryFileNames: 'odin-rbl-stage.js', codeSplitting: false } },
+      // keepNames (G8L-211 R2): Legacy keys its effect lists by constructor.name (Renderer/EffectManager.js:411); the minifier wrote 47 classes as
+      // `X=class e{`, so LockOnTarget, SpiritSphere, WarlockSphere and SwirlingAura shared one list (its first class's init/ready gated all four).
+      rollupOptions: { input: ENTRY, preserveEntrySignatures: 'exports-only', output: { format: 'es', entryFileNames: 'odin-rbl-stage.js', codeSplitting: false, keepNames: true } },
     },
   });
   const made = readdirSync(outDir).sort();
