@@ -170,24 +170,18 @@ test('W3-HF flag=0 real supply UI load/edit/save goes through the real savePlaye
   } finally { s.done(); }
 }));
 
-// I-73 (ISSUES.md, PK-SUPPLY): with the flag on, the page sends a 0% row for each buff potion (645/656/657); Native never lists
-// them as potions, so the real entry refuses the PUT before anything is stored or sent. The old double counted this as saved.
-test('W3-HF flag=1 real supply UI save: the real entry refuses the payload (I-73), nothing stored or sent to Native', { timeout: 5000 }, () => withFlag('1', async () => {
+// G8L-211: the weight system is retired (Native MaxWeight 100M), so with the flag on the supply page still shows only the
+// bottle steppers: no potion-% sliders, no 0% buff rows (I-73's payload can no longer be produced), nothing mentions weight.
+test('W3-HF flag=1 supply UI: bottle steppers only, no weight sliders or weight wording (G8L-211)', { timeout: 5000 }, () => withFlag('1', async () => {
   const s = server();
   try {
     const config = await s.seed();
     const exec = await s.execution();
+    assert.equal(exec.capabilities['supply.potionWeights'], 'SUPPORTED', 'the capability itself is still there');
     const page = await ui(config, exec, body => s.save(body));
     page.click({ tab: 'supply' });
-    assert.match(page.root.innerHTML, /data-sw=/);
-    page.click({ save: '' });
-    const { body, error } = await page.saved;
-    assert.deepEqual(body.config.supply.potionWeights.rules.find(row => row.itemId === 501), { itemId: 501, weightPercent: 35 });
-    assert.deepEqual(body.config.supply.potionWeights.rules.filter(row => [645, 656, 657].includes(row.itemId)).map(row => row.weightPercent), [0, 0, 0]);
-    assert.equal(error?.statusCode, 422);
-    assert.equal(error?.message, 'SUPPLY_WEIGHT_INVALID');
-    assert.deepEqual(s.commands, [], 'nothing sent to Native');
-    assert.equal((await s.execution()).capabilities['supply.potionWeights'], 'SUPPORTED', 'the capability itself was there');
+    assert.doesNotMatch(page.root.innerHTML, /data-sw=|data-swn=|sw-budget|負重|重量/);
+    assert.match(page.root.innerHTML, /supply.buy.501/);
   } finally { s.done(); }
 }));
 

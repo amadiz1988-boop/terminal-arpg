@@ -2749,12 +2749,6 @@ function renderCharacterSelectionSummary(character) {
   const zeny = value(character.zeny);
   $('#selectCharacterZeny').textContent = zeny;
   $('#selectCharacterZenyDisplay').textContent = zeny;
-  const weight =
-    character.weight === null || character.weight === undefined
-      ? '未提供'
-      : `${value(character.weight.current)} / ${value(character.weight.max)}`;
-  $('#selectCharacterWeight').textContent = weight;
-  $('#selectCharacterWeightDisplay').textContent = weight;
 }
 
 function setupCharacterShowcase() {
@@ -3888,14 +3882,6 @@ function localize(line) {
       /Map Change: ([a-z0-9_@-]+)(?:\.gat)?(?:\s*\((\d+),\s*(\d+)\))?/i,
       (_, mapId, x, y) =>
         `[地圖] 進入 ${mapDisplayLabel(mapId)}${x && y ? ` (${x}, ${y})` : ''}`,
-    )
-    .replace(
-      /Auto-storaging due to itemsMaxWeight/,
-      '[補給] 負重達標，前往卡普拉存倉',
-    )
-    .replace(
-      /Auto-selling due to itemsMaxWeight/,
-      '[補給] 負重達標，前往商店販售',
     )
     .replace(
       /Auto-buying due to insufficient (.+)/,
@@ -5571,8 +5557,6 @@ function setCharacterHeader(c, derived) {
   $('#spBar').style.width = pct(sp ?? 0, maxSp ?? 0);
   $('#baseBar').style.width = derived?.baseLevelMaxed === true ? '100%' : pct(baseExp ?? 0, baseExpMax ?? 0);
   $('#jobBar').style.width = derived?.jobLevelMaxed === true ? '100%' : pct(jobExp ?? 0, jobExpMax ?? 0);
-  $('#weight').textContent = finiteNumber(derived?.weight) && finiteNumber(derived?.maxWeight)
-    ? `${Number(derived.weight)} / ${Number(derived.maxWeight)}` : '—';
   $('#zeny').textContent = zeny === null ? '—' : zeny.toLocaleString();
   $('#location').textContent = `${mapDisplayName(map) ?? '—'} (${x ?? '—'}, ${y ?? '—'})`;
   globalThis.TopBar?.render({ name: c.name, baseLevel, jobLevel, hp, maxHp, sp, maxSp, zeny, baseExp, baseExpMax, jobExp, jobExpMax, gachaTokens: derived?.gachaTokens, baseMaxed: derived?.baseLevelMaxed === true, jobMaxed: derived?.jobLevelMaxed === true });
@@ -6409,7 +6393,7 @@ const supplyPhaseLabels = Object.freeze({
   INVENTORY_MAINTENANCE: '背包整理中（存倉／販售）',
   INV_MAINT_BLOCKED: '背包整理受阻，已安全暫停',
   INVENTORY_MAINTENANCE_BLOCKED: '背包整理受阻，已安全暫停',
-  INVENTORY_CAPACITY_BLOCKED: '負重過高，暫停攻擊',
+  INVENTORY_CAPACITY_BLOCKED: '背包受限，暫停攻擊',
 });
 // G8L-273: the title-bar status shows exactly three states. Supply is decided
 // from the authoritative runtime phase first, then the supply-cycle stage;
@@ -6671,7 +6655,7 @@ function renderMapInfo(mapId, map = mapInfoCache.get(mapId)) {
         const copy = document.createElement('p');
         copy.textContent = drop.description;
         const meta = document.createElement('small');
-        meta.textContent = `${drop.type}　重量 ${drop.weight}${drop.attack ? `　ATK ${drop.attack}` : ''}${drop.defense ? `　DEF ${drop.defense}` : ''}${drop.slots ? `　插槽 ${drop.slots}` : ''}`;
+        meta.textContent = `${drop.type}${drop.attack ? `　ATK ${drop.attack}` : ''}${drop.defense ? `　DEF ${drop.defense}` : ''}${drop.slots ? `　插槽 ${drop.slots}` : ''}`;
         description.append(copy, meta);
         dropDetails.append(dropSummary, description);
         drops.append(dropDetails);

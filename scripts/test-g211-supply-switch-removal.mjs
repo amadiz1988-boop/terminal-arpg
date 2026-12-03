@@ -348,7 +348,7 @@ test('「補給狀態」不再有「尚未啟用」：沒有開關，掛機循�
   run({ runtimePhase: 'INVENTORY_MAINTENANCE' });
   assert.equal(stage.textContent, '背包整理中（存倉／販售）');
   run({ runtimePhase: 'INVENTORY_CAPACITY_BLOCKED' });
-  assert.equal(stage.textContent, '負重過高，暫停攻擊');
+  assert.equal(stage.textContent, '背包受限，暫停攻擊');
   run({ runtimePhase: 'AUTO_FARM', supplyCycle: { stage: 'noSuchStage' } });
   assert.equal(stage.textContent, '掛機循環待命', '不認得的階段不外露代碼');
   assert.doesNotMatch(appSource, /尚未啟用/);

@@ -361,7 +361,7 @@ check(
   'CONSUMABLE: type/weight/effect shown, never an equip claim',
   redPotion.stats.some((s) => s.label === '類型' && s.value === '消耗品') &&
     !redPotion.stats.some((s) => s.value === 'Healing') &&
-    redPotion.requirements.includes('重量：7') &&
+    redPotion.requirements.every((line) => !line.includes('重量')) &&
     redPotion.requirements.every((line) => !line.includes('無法裝備')) &&
     redPotion.description.includes('HP恢復45'),
 );

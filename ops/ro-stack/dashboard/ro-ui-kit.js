@@ -219,8 +219,6 @@
     const requiredLevel = itemDetailNumber(source.requiredLevel);
     if (requiredLevel !== null && requiredLevel > 0)
       requirements.push(`需求等級：${requiredLevel}`);
-    const weight = itemDetailNumber(source.weight);
-    if (weight !== null && weight > 0) requirements.push(`重量：${weight}`);
     if (source.refineable === true || source.refineable === 'true')
       requirements.push('可精煉');
     else if (source.refineable === false || source.refineable === 'false')

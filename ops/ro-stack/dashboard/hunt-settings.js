@@ -60,7 +60,8 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
     (execution?.applied === true || execution?.editable === true);
   // HUNT_SETTINGS_V3 Native safety is attested separately by the server.
   const safety = () => editable() && execution?.capabilities?.['combat.huntSafety'] === 'SUPPORTED';
-  const weightsEnabled = () => editable() && execution?.capabilities?.['supply.potionWeights'] === 'SUPPORTED';
+  // G8L-211: the weight system is retired (Native MaxWeight 100M); the potion-% sliders are weight based, so the bottle stepper is the only UI.
+  const weightsEnabled = () => false;
   const get = (path) => path.split('.').reduce((node, key) => node?.[key], view);
   const set = (path, value) => { const keys = path.split('.'); const last = keys.pop(); keys.reduce((node, key) => node[key], view)[last] = value; };
   const jobSkills = () => {
@@ -201,15 +202,14 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
       group('何時補給'),
       row({ icon: itemIconPath(501), title: '回復藥水少於', below: stepper('supply.potionBelow', LIMITS.potionBelow, ' 瓶'),
         sub: safety() ? '紅、橙、黃、白等所有回復藥水合計' : '有購買的回復藥水任一種低於此數量' }),
-      row({ sym: '⚖', title: '負重達到', sub: '70% 以上 HP／SP 不會自然回復・90% 以上無法攻擊', below: slider('supply.weight', LIMITS.weight, '%') }),
-      group(weightsEnabled() ? '補給清單 · 佔最大負重 %' : '補給清單 · 瓶數'),
+      group('補給清單 · 瓶數'),
       buyRows,
-      '<p class="hs-note">' + (weightsEnabled() ? '每種藥水照設定的 % 購買，不會自動補滿。往右拉超過上限時其他項按比例縮減；藥水加身上物品必須低於回城負重，最多到回城負重減 1%。價格與 Zeny 以商店結算為準。' : '依瓶數補給；百分比補給尚未啟用，不會自動換算。') + '</p>',
+      '<p class="hs-note">' + '依瓶數補給。' + '</p>',
       safety() ? row({ sym: 'Z', title: 'Zeny 不足時', sub: '買不起補給品就停止掛機，留在世界樹待機', cls: 'is-locked', ctl: '待機' }) : '',
       group('固定持有 · 不需購買'),
-      row({ icon: itemIconPath(601), title: '蒼蠅翅膀', sub: '伺服器配發・不消耗・0 重量', cls: 'is-locked', ctl: '持有 ✓' }),
-      row({ icon: itemIconPath(602), title: '蝴蝶翅膀', sub: '伺服器配發・不消耗・0 重量', cls: 'is-locked', ctl: '持有 ✓' }),
-      ammo ? row({ icon: itemIconPath(ammo.itemId), title: ammo.name, sub: '不消耗・0 重量・至少持有 1 個並裝備', cls: 'is-locked', ctl: '需裝備' }) : '',
+      row({ icon: itemIconPath(601), title: '蒼蠅翅膀', sub: '伺服器配發・不消耗', cls: 'is-locked', ctl: '持有 ✓' }),
+      row({ icon: itemIconPath(602), title: '蝴蝶翅膀', sub: '伺服器配發・不消耗', cls: 'is-locked', ctl: '持有 ✓' }),
+      ammo ? row({ icon: itemIconPath(ammo.itemId), title: ammo.name, sub: '不消耗・至少持有 1 個並裝備', cls: 'is-locked', ctl: '需裝備' }) : '',
       group('戰利品'),
       row({ sym: '▣', title: '其他戰利品自動存倉', sub: '回世界樹時一併存入倉庫', ctl: sw('supply.storeLoot') }),
       '<div class="hs-row is-stack"><span class="hs-ico is-sym">✓</span><div class="hs-txt"><b>不存倉（自動保留）</b><small>補給品與戰鬥用品</small></div><div></div><div class="hs-below"><div class="hs-chips">' + keepChips() + '</div></div></div>',
@@ -228,7 +228,7 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
   function summary() {
     const c = view.combat; const s = view.supply;
     const parts = ['HP&lt;<b>' + c.potionHp + '%</b> 喝水'];
-    parts.push('藥水&lt;<b>' + s.potionBelow + '</b> 瓶或負重 <b>' + s.weight + '%</b> 回世界樹補給');
+    parts.push('藥水&lt;<b>' + s.potionBelow + '</b> 瓶回世界樹補給');
     return parts.join('・');
   }
 
