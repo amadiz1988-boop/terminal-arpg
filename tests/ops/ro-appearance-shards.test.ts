@@ -27,7 +27,7 @@ it('head partitions converge to the same bounded immutable generation', async ()
 }, 60000);
 
 it('head shard size mutation is rejected by the independent reader', () => {
-  const hook = `import {registerHooks} from 'node:module';registerHooks({load(url,c,next){const r=next(url,c);if(!url.endsWith('/ro-appearance-consumer.mjs'))return r;const from='stored(store, rel, SHARD_MAX, INDEX_OUTPUT_MAX)',s=String(r.source).replaceAll('\\r\\n','\\n');if(s.split(from).length!==2)throw Error('ANCHOR_ERROR');console.error('APPLIED');return {...r,source:s.replace(from,'stored(store, rel, INDEX_OUTPUT_MAX, INDEX_OUTPUT_MAX)')};}});`;
+  const hook = `import {registerHooks} from 'node:module';registerHooks({load(url,c,next){const r=next(url,c);if(!url.endsWith('/ro-appearance-consumer.mjs'))return r;const from="stored(store, rel, ['weapon', 'shield'].includes(descriptor.kind) ? SPRITE_SHARD_MAX : SHARD_MAX, INDEX_OUTPUT_MAX)",s=String(r.source).replaceAll('\\r\\n','\\n');if(s.split(from).length!==2)throw Error('ANCHOR_ERROR');console.error('APPLIED');return {...r,source:s.replace(from,'stored(store, rel, INDEX_OUTPUT_MAX, INDEX_OUTPUT_MAX)')};}});`;
   const probe = new URL('../../scripts/lib/ro-appearance-invalid-cases.mjs', import.meta.url);
   const result = spawnSync(process.execPath, ['--max-old-space-size=512', '--import', `data:text/javascript,${encodeURIComponent(hook)}`, probe.pathname.replace(/^\/(\w:)/, '$1')], { encoding: 'utf8', timeout: 60000 });
   expect(result.error).toBeUndefined();

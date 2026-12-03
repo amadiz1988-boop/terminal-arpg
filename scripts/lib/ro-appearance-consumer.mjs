@@ -17,7 +17,7 @@ const PROFILE = {
   directions: 8, msPerTick: 25, robePass: 'dir3-5-front',
   order: ['headBack', 'robe:B', 'body', 'hair', 'headMid', 'headTop', 'headBottom', 'robe:F', 'weapon', 'shield'],
 };
-const ROOT_MAX = 16 * 1024, SHARD_MAX = 8 * 1024, FIRST_PAINT_MAX = 64 * 1024;
+const ROOT_MAX = 16 * 1024, SHARD_MAX = 8 * 1024, SPRITE_SHARD_MAX = 32 * 1024, FIRST_PAINT_MAX = 64 * 1024;
 const STORED_OUTPUT_MAX = 64 * 1024 * 1024, INDEX_OUTPUT_MAX = 4 * 1024 * 1024;
 const utf8 = new TextDecoder('utf-8', { fatal: true });
 const hash = (bytes) => createHash('sha256').update(bytes).digest('hex');
@@ -62,7 +62,7 @@ function pathKind(rel, kind) {
   relativePath(rel);
   const patterns = {
     root: /^root\.([0-9a-f]{16})\.json$/,
-    shard: /^shard\/(?:js-[a-z0-9_-]+-(?:male|female)|(?:hair|head)-[0-9]+-[0-9]+)\.([0-9a-f]{16})\.json$/,
+    shard: /^shard\/(?:js-[a-z0-9_-]+-(?:male|female)|(?:hair|head)-[0-9]+-[0-9]+|(?:weapon|shield)-[a-z0-9_-]+-(?:male|female))\.([0-9a-f]{16})\.json$/,
     obj: /^obj\/([0-9a-f]{16})\.rap$/,
   };
   const match = patterns[kind].exec(rel);
@@ -253,7 +253,6 @@ function rootDescriptors(root) {
     for (const table of Object.values(root.hairMap)) validateHairMap(table);
   } else validateHairMap(root.hairMap);
   keys(root.shards, ['jobsex', 'hair', 'head', 'weapon', 'shield'], [], 'root.shards');
-  check(root.shards.weapon === null && root.shards.shield === null, 'unsupported shard family');
   record(root.shards.jobsex, 'jobsex shards');
   const descriptors = new Map();
   const add = (rel, descriptor) => {
@@ -276,6 +275,14 @@ function rootDescriptors(root) {
       add(rel, { kind, range: [lo, hi] });
     }
   }
+  // U4d: weapon/shield shards are keyed by sprite directory + class + sex; null = a pack without that family.
+  for (const kind of ['weapon', 'shield']) {
+    if (root.shards[kind] === null) continue;
+    for (const [key, rel] of Object.entries(record(root.shards[kind], `${kind} shards`))) {
+      check(/^[a-z0-9_-]+-(male|female)$/.test(key) && typeof rel === 'string' && rel.startsWith(`shard/${kind}-${key}.`), `${kind} shard path/key mismatch`);
+      add(rel, { kind, key });
+    }
+  }
   return descriptors;
 }
 
@@ -289,10 +296,10 @@ export function lookupHairStyle(root, sex, lookId) {
 }
 
 function shardReferences(shard, descriptor, limits) {
-  const { kind } = descriptor;
-  keys(shard, kind === 'jobsex' ? ['schema', 'kind', 'key', 'body', 'robe'] : ['schema', 'kind', 'range', 'entries'], [], 'shard');
+  const { kind } = descriptor, sprites = kind === 'weapon' || kind === 'shield';
+  keys(shard, kind === 'jobsex' ? ['schema', 'kind', 'key', 'body', 'robe'] : sprites ? ['schema', 'kind', 'key', 'entries'] : ['schema', 'kind', 'range', 'entries'], [], 'shard');
   check(shard.schema === 'ro-appearance-shard-v1' && shard.kind === kind, 'shard schema/kind mismatch');
-  if (kind === 'jobsex') check(shard.key === descriptor.key, 'shard key mismatch');
+  if (kind === 'jobsex' || sprites) check(shard.key === descriptor.key, 'shard key mismatch');
   else equalShape(shard.range, descriptor.range, 'shard range');
   const references = [];
   const ref = (entry, type, action) => {
@@ -348,6 +355,12 @@ function shardReferences(shard, descriptor, limits) {
   if (kind === 'jobsex') {
     colors(shard.body, 'body'); record(shard.robe, 'robe');
     for (const [view, entry] of Object.entries(shard.robe)) { numericKey(view, 'robe view'); ref(entry, 'robe', view); }
+  } else if (sprites) {
+    record(shard.entries, 'entries');
+    for (const [id, actions] of Object.entries(shard.entries)) {
+      check(/^[a-z0-9_-]+$/.test(id), 'invalid sprite id'); record(actions, 'sprite actions');
+      for (const [action, entry] of Object.entries(actions)) { check(own(GROUPS, action), 'unknown action group'); ref(entry, kind, action); }
+    }
   } else {
     record(shard.entries, 'entries');
     for (const [key, entry] of Object.entries(shard.entries)) {
@@ -381,7 +394,7 @@ export async function readAppearance(store, rootRel, { expectedRoot = rootRel, s
   const identities = new Map();
   let firstPaintBytes = rootFile.encodedLength;
   for (const [rel, descriptor] of descriptors) {
-    const file = await stored(store, rel, SHARD_MAX, INDEX_OUTPUT_MAX);
+    const file = await stored(store, rel, ['weapon', 'shield'].includes(descriptor.kind) ? SPRITE_SHARD_MAX : SHARD_MAX, INDEX_OUTPUT_MAX);
     contentHash(rel, file.bytes, 'shard');
     const shard = json(file.bytes, 'shard'), refs = shardReferences(shard, descriptor, limits);
     shards.set(rel, shard);

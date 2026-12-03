@@ -1,10 +1,16 @@
 import { createAppearanceLoader } from './appearance-loader.mjs';
 import { attackGroupFor } from './appearance-attack-group.mjs';
+import { weaponSprites, shieldSprite } from './appearance-weapon-sprite.mjs';
 
 // LOOK-CONTRACT §1.2: Native effective packet values, never equipment priority.
 const LOOK_FIELDS = ['job','hair','weapon','shield','headBottom','headTop','headMid','hairColor','clothesColor','robe','sex','body'];
 const HEAD = new Set(['hair','headTop','headMid','headBottom']);
-const EQUIPMENT = new Set(['headTop','headMid','headBottom','robe','weapon','shield']);
+const EQUIPMENT = new Set(['headTop','headMid','headBottom','robe','weapon','weaponTrail','shield']);
+// Legacy's entity bounding rect is body-only (EntityRender.js renderLayer `type === 'body'`): the weapon, its trail and the shield never
+// move the anchor or the fit, they may overflow or be cropped.
+// Deviation from Legacy (full alpha): the swing arc is a large opaque sprite, at full strength it whitens the torso it crosses.
+const TRAIL_ALPHA = 0.5;
+const OUTSIDE_BOUNDS = new Set(['weapon','weaponTrail','shield']);
 const ACTIONS = new Set(['stand','walk','sit','attack','attack2','attack3']);
 export function normalizeAppearanceLook(input) {
   const look = Array.isArray(input) && input.length === 12 ? Object.fromEntries(LOOK_FIELDS.map((k,i) => [k,input[i]])) : input;
@@ -107,7 +113,9 @@ export function resolveAppearance(input, root, lookApi, {action = 'stand', dir =
     if (value?.valid === false || !value?.found || key.id === undefined || key.id === null) { missing.push({role,diagnosticCode:value?.diagnosticCode ?? 'MISSING_RO_ASSET'}); return; }
     const need = {...key,sex,group:action,dir};
     needs.push(need); plan.push({role,need});
-    const rel = key.kind === 'body' || key.kind === 'robe' ? root.shards.jobsex[`${key.kind === 'body' ? key.id : key.job}-${sex}`] : root.shards[key.kind]?.find(([,lo,hi]) => key.id >= lo && key.id <= hi)?.[0];
+    const rel = key.kind === 'body' || key.kind === 'robe' ? root.shards.jobsex[`${key.kind === 'body' ? key.id : key.job}-${sex}`]
+      : key.kind === 'weapon' || key.kind === 'shield' ? root.shards[key.kind]?.[`${key.job}-${sex}`] // U4d: keyed by sprite dir + class + sex
+      : root.shards[key.kind]?.find(([,lo,hi]) => key.id >= lo && key.id <= hi)?.[0];
     if (rel) shards.add(rel);
   }
   // body2 has no producer key in A0: omit, never silently use the base costume.
@@ -117,7 +125,18 @@ export function resolveAppearance(input, root, lookApi, {action = 'stand', dir =
   if (values.hairColor.found) add('hair',{kind:'hair',id:hairMap?.[values.hair.spriteId],color:values.hairColor.spriteId});
   for (const role of ['headMid','headTop','headBottom']) if (look[role] !== 0) add(role,{kind:'head',id:values[role].spriteId});
   if (look.robe !== 0 && job) add('robe',{kind:'robe',id:values.robe.spriteId,job});
-  for (const role of ['weapon','shield']) if (look[role] !== 0 && job) add(role,{kind:role === 'shield' ? values.shield.assetKind : 'weapon',id:values[role].spriteId,job,hand:role === 'weapon' ? 'right' : 'left'});
+  // Weapon, its trail (Legacy getWeaponTrail) and shield: the file is picked by the raw job id (WeaponJobTable), not the body job key.
+  const jobId = values.job.found ? values.job.spriteId : undefined;
+  const leftIsWeapon = look.shield !== 0 && values.shield.assetKind === 'weapon';
+  if (look.weapon !== 0 && jobId !== undefined) {
+    const sprites = weaponSprites({job:jobId,weapon:values.weapon,left:leftIsWeapon ? values.shield : null});
+    if (sprites.weapon) add('weapon',sprites.weapon,values.weapon); else missing.push({role:'weapon',diagnosticCode:'MISSING_RO_ASSET'});
+    if (sprites.trail) add('weaponTrail',sprites.trail,values.weapon);
+  }
+  if (look.shield !== 0 && !leftIsWeapon && jobId !== undefined) {
+    const sprite = shieldSprite({job:jobId,view:values.shield.spriteId});
+    if (sprite) add('shield',sprite,values.shield); else missing.push({role:'shield',diagnosticCode:'MISSING_RO_ASSET'});
+  }
   return {needs,plan,missing,shards:[...shards]};
 }
 
@@ -178,7 +197,7 @@ export function buildAppearanceScene(options) {
     let layers = part.frame.l;
     if (pass === 'headBack') { if (!part.role.startsWith('head')) continue; layers = layers.slice(0,part.frame.s ?? 0); }
     else if (pass.startsWith('robe:')) { if (part.role !== 'robe' || part.value.entry.pass?.[action]?.[dir] !== pass.slice(-1)) continue; }
-    else { if (part.role !== pass) continue; if (part.role.startsWith('head')) layers = layers.slice(part.frame.s ?? 0); }
+    else { if (part.role !== pass && !(pass === 'weapon' && part.role === 'weaponTrail')) continue; if (part.role.startsWith('head')) layers = layers.slice(part.frame.s ?? 0); }
     for (const layer of layers) { const command = commandFor(part,layer,body?.frame.a); if (command) commands.push(command); }
   }
   return {commands,frames};
@@ -204,6 +223,7 @@ export function measureAppearanceBounds(options) {
     {a:[Math.max(...anchors.map(a => a[0])),Math.max(...anchors.map(a => a[1]))]},
   ] : [null];
   for (const part of parts) for (let index = 0; index < part.direction.f.length; index++) {
+    if (OUTSIDE_BOUNDS.has(part.role)) break;
     const frame = part.direction.f[index];
     for (const body of bodies) for (const layer of frame.l) {
       if (part.role === 'robe' && !part.value.entry.pass?.[action]?.[dir]) continue;
@@ -243,7 +263,11 @@ export function paintCommand(ctx,c,createCanvas,snap = true) {
   // Legacy truncates the layer origin, then offsets by -size >> 1 (vendor/rbl/Renderer/SpriteRenderer.js:345-347,383-386), so an
   // odd-sized frame sits at floor(-w/2), not -w/2.
   ctx.save(); ctx.translate(snap ? c.x | 0 : c.x,snap ? c.y | 0 : c.y); ctx.rotate(c.rotation * Math.PI/180);
-  ctx.scale(c.scaleX * (c.mirror ? -1 : 1),c.scaleY); ctx.globalAlpha = c.color[3]/255;
+  // The trail is an opaque palette sprite; drawn over the body it would hide it, so it uses Legacy's additive blend (SpriteRenderer.js:48-49
+  // `isBlendModeOne`: SRC_ALPHA, ONE), which only brightens what is under it.
+  const trail = c.role === 'weaponTrail';
+  if (trail) ctx.globalCompositeOperation = 'lighter';
+  ctx.scale(c.scaleX * (c.mirror ? -1 : 1),c.scaleY); ctx.globalAlpha = c.color[3]/255 * (trail ? TRAIL_ALPHA : 1);
   const image = c.color.slice(0,3).some(v => v !== 255) ? tintedCanvas(c,createCanvas) : c.image;
   ctx.drawImage(image,snap ? -c.sprite.width >> 1 : -c.sprite.width/2,snap ? -c.sprite.height >> 1 : -c.sprite.height/2);
   ctx.restore();

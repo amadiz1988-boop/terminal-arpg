@@ -143,3 +143,10 @@ R7d：main 在接收 worker stage 的 rAF 外 message task 內，將每張新 Im
 2. 先上傳新增檔：`obj/*.rap.br` → `shard/*.json.br` → 新 root；逐檔核 SHA 與 `SHA256SUMS-added.txt`，取回 `/ro/client/appearance/<新 root>.json` 要 200。舊檔全部不動。
 3. 之後才合併／部署 Web。建置時 `gen-dashboard-asset-versions` 只在樹裡裝了 record 的 root 檔才產 preload，沒裝就回 `APPEARANCE_ROOT_PRELOAD_DROPPED`，所以 Web 不會比素材早上線。
 4. 回滾＝重部署上一版 Web（root 網址釘在 Web 版本裡）；舊 root／舊 obj 在觀察期內不清。
+
+## 武器／盾圖層（U4d：weapon／shield 家族，紙娃娃 sprite 層）
+- 新家族 `root.shards.weapon`（鍵 `<h|d>-<職業 slug>-<性別>`）與 `root.shards.shield`（鍵 `<職業 slug>-<性別>`）；舊 root 這兩欄為 `null`，載入器與兩個驗證器照樣接受。sprite shard 的編碼上限 32 KiB（其他 shard 仍 8 KiB）。
+- 檔名規則與雙手武器後綴以本機 client `weapontable.lub` 為準（`docs/ro-asset-index/weapon-sprite.json`，由 `scripts/generate-appearance-weapon-sprite.mjs --write --lub <檔>` 產生，`--check` 驗證瀏覽器端 `appearance-weapon-sprite.generated.mjs` 未漂移；測試內已自動執行），沒有的才退回 Legacy 的 getWeaponType 表。
+- 取檔優先序 event > data0 > data（kRO 補洞）。4 個步槍殘影 SPR 帶多餘尾端位元組，記為 `SOURCE_INVALID` 略過，不修檔。
+- 建置：`node scripts/build-ro-appearance.mjs`（sprite 分支略過 150 MB inventory 解析）→ `scripts/compose-ro-appearance-sprite-root.mjs` 以 U4c 現行 root 為底合成新 root（保留 raw 陣列，既有檔不動）。
+- 部署順序（同 U4c）：`obj/*.rap.br` → `shard/*.json.br` → 新 root 最後；逐檔核 `SHA256SUMS-added.txt` 並取回新 root 要 200；全部到位後才合併／部署 Web。回滾＝重部署上一版 Web，舊 root／obj 不清。

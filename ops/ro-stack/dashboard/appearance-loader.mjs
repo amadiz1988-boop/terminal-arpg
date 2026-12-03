@@ -5,11 +5,13 @@ const MAX_NEEDS = 1024, MAX_OBJECTS = 512, MAX_FAILURES = 128, MAX_SHARDS = 96;
 function normalize(key) {
   check(key && ['body', 'hair', 'head', 'robe', 'weapon', 'shield'].includes(key.kind), 'invalid asset kind');
   check(['male', 'female'].includes(key.sex) && Object.hasOwn(GROUPS, key.group), 'invalid sex/group');
-  check(key.kind === 'body' ? typeof key.id === 'string' && /^[a-z0-9_-]+$/.test(key.id) : Number.isSafeInteger(key.id) && key.id > 0, 'invalid asset id');
+  const sprite = key.kind === 'weapon' || key.kind === 'shield'; // U4d: id = suffix slug, job = shard key (sprite dir + class)
+  check(key.kind === 'body' || sprite ? typeof key.id === 'string' && /^[a-z0-9_-]+$/.test(key.id) : Number.isSafeInteger(key.id) && key.id > 0, 'invalid asset id');
   check(key.job === undefined || typeof key.job === 'string' && /^[a-z0-9_-]+$/.test(key.job), 'invalid asset job');
+  check(!sprite || key.job !== undefined, 'sprite asset needs a job');
   const color = ['body', 'hair'].includes(key.kind) ? key.color ?? 0 : 0;
   check(Number.isSafeInteger(color) && color >= 0 && (key.dir === undefined || Number.isInteger(key.dir) && key.dir >= 0 && key.dir < 8), 'invalid color/direction');
-  return { kind: key.kind, id: key.id, sex: key.sex, job: key.kind === 'robe' ? key.job : undefined, color, group: key.group, dir: key.dir };
+  return { kind: key.kind, id: key.id, sex: key.sex, job: key.kind === 'robe' || sprite ? key.job : undefined, color, group: key.group, dir: key.dir };
 }
 export function assetKey(key) { const k = normalize(key); return JSON.stringify([k.kind, k.id, k.sex, k.job ?? null, k.color, k.group, k.dir ?? null]); }
 const missing = code => ({ status: 'missing', diagnosticCode: code, missing: true });
@@ -99,6 +101,7 @@ export function createAppearanceLoader({ rootUrl, expectedRoot = rootUrl, fetch:
   }
   function shardFor(k) {
     if (k.kind === 'body' || k.kind === 'robe') return root.shards.jobsex[`${k.kind === 'body' ? k.id : k.job}-${k.sex}`];
+    if (k.kind === 'weapon' || k.kind === 'shield') return root.shards[k.kind]?.[`${k.job}-${k.sex}`];
     return root.shards[k.kind]?.find(([, lo, hi]) => k.id >= lo && k.id <= hi)?.[0];
   }
   const shardWanted = rel => [...consumers.values()].some(s => [...s.needs].some(([key, k]) => wanted(s, key) && shardFor(k) === rel));
@@ -112,7 +115,7 @@ export function createAppearanceLoader({ rootUrl, expectedRoot = rootUrl, fetch:
     if (shards.has(rel)) { const row = shards.get(rel); shards.delete(rel); shards.set(rel, row); return row.promise; }
     const row = { done: false, controller: new AbortController() }; shards.set(rel, row);
     row.promise = (async () => {
-      const file = await fetchBytes(new URL(rel, base).href, 8192, 4 * 1048576, () => shards.get(rel) === row && shardWanted(rel), () => 6, undefined, row.controller.signal);
+      const file = await fetchBytes(new URL(rel, base).href, ['weapon', 'shield'].includes(descriptors.get(rel)?.kind) ? 32768 : 8192, 4 * 1048576, () => shards.get(rel) === row && shardWanted(rel), () => 6, undefined, row.controller.signal);
       if (!file || row.controller.signal.aborted || shards.get(rel) !== row) { if (shards.get(rel) === row) shards.delete(rel); return undefined; }
       const value = parseJson(file.bytes); validateAppearanceShard(value, descriptors.get(rel), root.limits); return { shard: value, enc: file.enc };
     })().catch(error => { if (!row.controller.signal.aborted && shards.get(rel) === row) markAbsent(error); return undefined; }).finally(() => { row.done = true; });
@@ -120,9 +123,10 @@ export function createAppearanceLoader({ rootUrl, expectedRoot = rootUrl, fetch:
     return row.promise;
   }
   function selection(k, shard) {
-    const entry = k.kind === 'body' ? shard.body[k.color]?.[k.group] : k.kind === 'hair' ? shard.entries[`${k.id}-${k.sex}`]?.[k.color]?.[k.group] : k.kind === 'robe' ? shard.robe[k.id] : shard.entries[k.id]?.[k.sex];
+    const sprite = k.kind === 'weapon' || k.kind === 'shield';
+    const entry = sprite ? shard.entries[k.id]?.[k.group] : k.kind === 'body' ? shard.body[k.color]?.[k.group] : k.kind === 'hair' ? shard.entries[`${k.id}-${k.sex}`]?.[k.color]?.[k.group] : k.kind === 'robe' ? shard.robe[k.id] : shard.entries[k.id]?.[k.sex];
     if (!entry) {
-      const colorExists = k.kind === 'body' ? shard.body[k.color] : k.kind === 'hair' ? shard.entries[`${k.id}-${k.sex}`]?.[k.color] : undefined;
+      const colorExists = sprite ? shard.entries[k.id] : k.kind === 'body' ? shard.body[k.color] : k.kind === 'hair' ? shard.entries[`${k.id}-${k.sex}`]?.[k.color] : undefined;
       return { error: colorExists ? 'ACTION_MISSING' : 'MISSING_RO_ASSET' };
     }
     const names = entry.groups ? Object.keys(GROUPS).filter(g => entry.groups.includes(GROUPS[g])) : [k.group];

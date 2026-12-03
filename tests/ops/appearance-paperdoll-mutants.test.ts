@@ -71,7 +71,8 @@ for (const mutation of ['baseline', 'removeHeadAnchor']) it(`public ACT anchor a
     for(const role of ['body','robe','weapon','shield']) {
       const plan=[...(role==='body'?[]:[part('body',[10,20],[])]),part(role,[2,3])];
       assert.deepEqual(scene(plan).commands.map(c=>[c.x,c.y]),[[4,5]],'MAIN_IS_NOT_HEAD_ANCHORED');
-      assert.deepEqual(bounds(plan),{left:2,right:6,top:2,bottom:8});
+      // G8L-211 U4d R3 (D31): weapon and shield never enter the fit bounds (Legacy bounds are body-only).
+      assert.deepEqual(bounds(plan),role==='weapon'||role==='shield'?null:{left:2,right:6,top:2,bottom:8});
     }
     console.log('PAPERDOLL_ANCHORS_PASS');
   `;

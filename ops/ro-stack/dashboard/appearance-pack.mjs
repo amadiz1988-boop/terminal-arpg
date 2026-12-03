@@ -26,7 +26,7 @@ export function validateLimits(policy = LIMITS, complete = false) {
 }
 export function parseJson(bytes) { return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)); }
 export function storePath(rel, kind) {
-  const patterns = { root: /^root\.[a-f0-9]{16}\.json$/, shard: /^shard\/(?:js-[a-z0-9_-]+-(?:male|female)|(?:hair|head)-[0-9]+-[0-9]+)\.[a-f0-9]{16}\.json$/, obj: /^obj\/[a-f0-9]{16}\.rap$/ };
+  const patterns = { root: /^root\.[a-f0-9]{16}\.json$/, shard: /^shard\/(?:js-[a-z0-9_-]+-(?:male|female)|(?:hair|head)-[0-9]+-[0-9]+|(?:weapon|shield)-[a-z0-9_-]+-(?:male|female))\.[a-f0-9]{16}\.json$/, obj: /^obj\/[a-f0-9]{16}\.rap$/ };
   check(typeof rel === 'string' && patterns[kind].test(rel), `invalid ${kind} path`); return rel;
 }
 function numericKey(k) { check(/^(0|[1-9][0-9]*)$/.test(k) && Number.isSafeInteger(Number(k)), 'numeric key mismatch'); }
@@ -40,7 +40,6 @@ export function validateAppearanceRoot(root) {
   const hair = table => { for (const [id, style] of Object.entries(record(table))) { numericKey(id); integer(style, 1, Number.MAX_SAFE_INTEGER, 'hairMap'); } };
   if (root.schema !== 'ro-appearance-root-v1') { keys(root.hairMap, ['M', 'F']); hair(root.hairMap.M); hair(root.hairMap.F); } else hair(root.hairMap);
   keys(root.shards, ['jobsex', 'hair', 'head', 'weapon', 'shield']);
-  check(root.shards.weapon === null && root.shards.shield === null, 'unsupported shard family');
   const descriptors = new Map();
   const add = (rel, descriptor) => { storePath(rel, 'shard'); check(!descriptors.has(rel), 'duplicate shard'); descriptors.set(rel, descriptor); };
   for (const [key, rel] of Object.entries(record(root.shards.jobsex))) {
@@ -54,16 +53,23 @@ export function validateAppearanceRoot(root) {
       check(typeof rel === 'string' && rel.startsWith(`shard/${kind}-${lo}-${hi}.`), 'range path mismatch'); add(rel, { kind, range: [lo, hi] });
     }
   }
+  // U4d: weapon/shield shards are keyed by sprite directory + class + sex (strings, not id ranges); null = a pack without that family.
+  for (const kind of ['weapon', 'shield']) {
+    if (root.shards[kind] === null) continue;
+    for (const [key, rel] of Object.entries(record(root.shards[kind]))) {
+      check(/^[a-z0-9_-]+-(male|female)$/.test(key) && typeof rel === 'string' && rel.startsWith(`shard/${kind}-${key}.`), `${kind} pointer mismatch`); add(rel, { kind, key });
+    }
+  }
   if (root.schema === 'ro-appearance-root-v3') validateRawDescriptors(root);
   check(descriptors.size <= 1024, 'root metadata budget exceeded'); return descriptors;
 }
 
 // Validate all references in a shard, including non-selected groups, without fetching them.
 export function validateAppearanceShard(shard, descriptor, limits = LIMITS) {
-  const jobsex = descriptor.kind === 'jobsex';
-  keys(shard, jobsex ? ['schema', 'kind', 'key', 'body', 'robe'] : ['schema', 'kind', 'range', 'entries']);
+  const jobsex = descriptor.kind === 'jobsex', sprites = descriptor.kind === 'weapon' || descriptor.kind === 'shield';
+  keys(shard, jobsex ? ['schema', 'kind', 'key', 'body', 'robe'] : sprites ? ['schema', 'kind', 'key', 'entries'] : ['schema', 'kind', 'range', 'entries']);
   check(shard.schema === 'ro-appearance-shard-v1' && shard.kind === descriptor.kind, 'shard schema/kind mismatch');
-  if (jobsex) check(shard.key === descriptor.key, 'shard key mismatch'); else equal(shard.range, descriptor.range);
+  if (jobsex || sprites) check(shard.key === descriptor.key, 'shard key mismatch'); else equal(shard.range, descriptor.range);
   const references = [];
   function ref(entry, type, action) {
     const extras = type === 'robe' ? ['groups', 'spr', 'pass', 'topLayer'] : type === 'head' ? ['groups'] : [];
@@ -94,6 +100,12 @@ export function validateAppearanceShard(shard, descriptor, limits = LIMITS) {
   };
   if (jobsex) {
     colors(shard.body, 'body'); for (const [view, entry] of Object.entries(record(shard.robe))) { numericKey(view); ref(entry, 'robe', view); }
+  } else if (sprites) {
+    // entries[suffix id][group] = one object reference per group, like a body colour table.
+    for (const [id, actions] of Object.entries(record(shard.entries))) {
+      check(/^[a-z0-9_-]+$/.test(id), 'sprite id mismatch');
+      for (const [g, entry] of Object.entries(record(actions))) { check(own(GROUPS, g), 'action mismatch'); ref(entry, descriptor.kind, g); }
+    }
   } else for (const [id, value] of Object.entries(record(shard.entries))) {
     const match = descriptor.kind === 'hair' ? /^([1-9][0-9]*)-(male|female)$/.exec(id) : /^([1-9][0-9]*)$/.exec(id);
     check(match && Number(match[1]) >= descriptor.range[0] && Number(match[1]) <= descriptor.range[1], 'entry outside range');
