@@ -1,7 +1,7 @@
 // PR-W1 fix2：D7 的三個原因碼（Native 為單一真相，Web 只做「碼→中文」）在 Web 每一張原因表都要有白話，查不到時不外露英文碼。
 //   STORAGE_FULL                     倉庫已滿，請整理倉庫
-//   INVENTORY_FULL_NO_STORAGE        負重已滿，請整理背包或開啟自動存倉
-//   INVENTORY_FULL_NOTHING_STORABLE  負重已滿，請整理背包
+//   INVENTORY_FULL_NO_STORAGE        背包格數已滿，請整理背包或開啟自動存倉
+//   INVENTORY_FULL_NOTHING_STORABLE  背包格數已滿，請整理背包
 // 碼與文字釘自 Native：PR-N1 fix2 REPORT §3（note_goal_blocked 的兩句、test-supply-switch-removal.cpp:185-188）＋DECISIONS 2026-10-20
 // 「中控裁定：N1 fix2 待確認兩點」（NOTHING_STORABLE）。有 Native checkout 時再核對原始碼（沒有就略過）；要直接跑
 // `node scripts/test-w1-d7-reason-text.mjs --native-root <Native 根目錄>`，不能用 `node --test`（它會把參數當檔案）。
@@ -52,8 +52,8 @@ const leaks = (text) => CODE_LIKE.test(String(text));
 test('Native 對照：三碼＋使用者原文（釘住，改動要先改這裡並說明理由）', () => {
   assert.deepEqual(NATIVE_CAPACITY_BLOCK, {
     STORAGE_FULL: '倉庫已滿，請整理倉庫',
-    INVENTORY_FULL_NO_STORAGE: '負重已滿，請整理背包或開啟自動存倉',
-    INVENTORY_FULL_NOTHING_STORABLE: '負重已滿，請整理背包',
+    INVENTORY_FULL_NO_STORAGE: '背包格數已滿，請整理背包或開啟自動存倉',
+    INVENTORY_FULL_NOTHING_STORABLE: '背包格數已滿，請整理背包',
   });
   for (const [code, text] of Object.entries(NATIVE_CAPACITY_BLOCK)) {
     assert.ok(!simplified.test(text), code);
