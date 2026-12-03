@@ -199,6 +199,18 @@ function standInMobs(absent) {
 }
 export const STAND_IN_JOB = 1002;
 
+// G8L-211 12/03 (browser froze on iz_dun03): an effect that is already over when it is added is not repeated. Legacy's StrEffect removes an effect
+// none of whose files exist (Renderer/Effects/StrEffect.js:274-286), but a load the memory already knows failed answers at once (Core/Client.js:115-121,
+// Core/MemoryItem.js:90-95), so the copy is born with needCleanUp; a persistent one (a map effect, Map/Effects.js:60-69) is then repeated at the
+// same tick (EffectManager.js:299-323) and render takes the copy in the same pass (:576 size += repeatEffect): one frame that never ends. The tree
+// has bubble%d_1.str, not the bubble%d.str EffectTable.js:3506-3513 asks for map effect 109, so every map with it hung. Legacy's own lever,
+// _AlreadyRepeated (:286,:323), marks such a copy as having no successor; a copy that loads or fails later is repeated as Legacy does.
+const addEffect = EffectManager.add.bind(EffectManager);
+EffectManager.add = function (effect, Params) {
+  if (effect?.needCleanUp) effect._AlreadyRepeated = true;
+  return addEffect(effect, Params);
+};
+
 // Legacy's entry step for a player (Engine/MapEngine/Entity.js:212-221): the weapon pair through resolveEntityWeapons (an Assassin's two weapons
 // become one combined type, a shield item its view), then the body style, which set() has no key for.
 function dressHero(entity, tuple) {
