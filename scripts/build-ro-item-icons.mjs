@@ -8,6 +8,7 @@ import sharp from 'sharp';
 import { clientFile, readClientManifest, sha256, RUNTIME_DIR } from './lib/odin-rbl-assets.mjs';
 import { addKoreanRows, cp949Latin1 } from './lib/odin-rbl-kr.mjs';
 import { runLuaTables } from './lib/ro-lua51.mjs';
+import { locateDescription } from './lib/item-description.mjs';
 import { loadOwners, ownerUrl } from './lib/private-asset-owners.mjs';
 import { decodeBmp } from './lib/odin-fx-codecs.mjs';
 import { rblKey } from '../ops/ro-stack/dashboard/rbl-client-static.mjs';
@@ -16,6 +17,7 @@ const repo = join(import.meta.dirname, '..');
 const json = path => JSON.parse(readFileSync(join(repo, path), 'utf8'));
 const indexPath = join(repo, 'docs/ro-asset-index/item-icons.json');
 const pendingPath = join(repo, 'docs/ro-asset-index/item-names-pending-translation.json');
+const descriptionPath = join(repo, 'docs/ro-asset-index/item-descriptions.json');
 const interfacePath = cp949Latin1('data/texture/유저인터페이스/item/');
 
 // rAthena db/item_db.yml:93-97 and db/re/item_db.yml:93-95, Renewal followed by import.
@@ -158,7 +160,16 @@ async function build(client, native, stage, write) {
   if (stats.poolMissing) throw Error('Gacha pool missing icons');
   // Korean-only names wait here for a TW translation (looked up separately); nothing in this file is shown to players.
   const pending = `${JSON.stringify(entries.filter(e => e.nameReason === 'kr-pending-translation').map(e => ({ itemId: e.itemId, nameKr: e.nameKr })), null, 1)}\n`;
-  for (const [path, body] of [[indexPath, text], [pendingPath, pending]]) {
+  // zh-Hant descriptions by ID (lines keep Legacy's ^RRGGBB colour codes). Served per request by /api/ro-item-desc, never as one table.
+  const descriptions = entries.flatMap(e => { const lines = locateDescription(e.itemId, tables); return lines ? [[e.itemId, lines]] : []; });
+  const descStats = { total: entries.length, withDescription: descriptions.length, missingDescription: entries.length - descriptions.length };
+  console.log(JSON.stringify(descStats));
+  const descBody = `${JSON.stringify({ schema: 1, iteminfo: header.iteminfo[0], stats: descStats }).slice(0, -1)},
+"entries":[
+${rows(descriptions)}
+]}
+`;
+  for (const [path, body] of [[indexPath, text], [pendingPath, pending], [descriptionPath, descBody]]) {
     if (write) writeFileSync(path, body);
     else if (readFileSync(path, 'utf8').replaceAll('\r\n', '\n') !== body) throw Error(`Stale ${path}`);
   }

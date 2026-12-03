@@ -17,6 +17,7 @@ const etagMatches = (header, etag) => String(header ?? '').split(',').some(item 
 export const RUNTIME_FS_READS = Object.freeze({
   items: '../../docs/ro-asset-index/items.json',
   itemIcons: '../../docs/ro-asset-index/item-icons.json',
+  itemDescriptions: '../../docs/ro-asset-index/item-descriptions.json',
   equipment: '../../docs/ro-asset-index/equipment.json',
   skills: '../../docs/ro-asset-index/skills.json',
   monsters: '../../docs/ro-asset-index/monsters.json',

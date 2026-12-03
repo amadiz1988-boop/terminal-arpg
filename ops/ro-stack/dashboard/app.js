@@ -2001,6 +2001,10 @@ function openCardArtPreview(anchor, forceMobile = cardArtTouchMode()) {
   };
   const model = roItemDetail?.buildModel(detailItem, detail.resolved);
   if (model) roItemDetail.render(preview, model);
+  // Description = the iteminfo-backed zh-Hant lines by ID (Legacy ItemInfo.js:264); no answer keeps the catalog text or the fallback line.
+  if (model && window.roAssetResolver)
+    void roItemDetail.loadIndexedDescription(preview, model, (id) => window.roAssetResolver.loadItemDescription(id),
+      () => cardArtPreviewAnchor === sourceNode && !preview.classList.contains('hidden'));
   const actionButton = $('#cardArtPreviewAction');
   const fallbackAction = sourceNode.dataset.blockedReason
     ? ''
