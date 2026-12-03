@@ -1,6 +1,6 @@
 // Hunt Settings V3 player UI. Presentation and intent only: the server's
 // /api/config admission, Native policy and rAthena remain authoritative.
-import { clone } from './config-schema.mjs';
+import { AVOID_MOB_LIMIT, clone } from './config-schema.mjs';
 import { itemNameOf } from './item-name.mjs';
 import { ATTACK_STYLES, BUFF_POTIONS, DEATH_GUARD_WINDOWS, HEAL_POTIONS, LIMITS, ammoForClass, applyViewToConfig,
   changedSettingCount, defaultHuntView, viewFromConfig } from './hunt-settings-model.mjs';
@@ -16,6 +16,23 @@ let skillTreePromise;
 // Standalone Hunt previews do not have the classic shell; the player page shares its catalog loader.
 const loadSkillTree = () => (skillTreePromise ??= (globalThis.CommandTracking?.readClassicAsset('/ro/data/skill-trees.json') ??
   readJson(fetch, '/ro/data/skill-trees.json', {cache: 'default'})).catch(() => null));
+// Avoid list (G8L-211): monsters of the farm map come from the map-info detail the map page already serves; names and icons
+// from the shared asset resolver. Resource monsters and plants are listed too (Native farms them unless avoided).
+const MAP_ID = /^[a-z0-9_]{1,31}$/;
+const loadMapMonsters = (map) => (globalThis.CommandTracking?.readClassicAsset('/ro/data/map-info/' + map + '.json', {cache: 'default'}) ??
+  readJson(fetch, '/ro/data/map-info/' + map + '.json', {cache: 'default'}))
+  .then((detail) => [...new Map((detail?.monsters ?? []).filter((m) => Number.isSafeInteger(Number(m?.id)) && Number(m.id) > 0)
+    .map((m) => [Number(m.id), { id: Number(m.id), name: m.name, level: Number(m.level) || 0, count: Number(m.count) || 0,
+      isMvp: m.isMvp === true, isBoss: m.isBoss === true, isResource: m.isResource === true }])).values()]
+    .sort((a, b) => a.level - b.level || a.id - b.id));
+const monsterIconPath = (id) => window.roAssetResolver?.resolveMonsterAsset?.({ mobId: id })?.asset?.webPath ?? null;
+const monsterName = (id, name) => window.roAssetResolver?.resolveMonsterDisplayName?.({ mobId: id, name: name ?? undefined }) ?? name ?? '怪物 #' + id;
+// Own sentences for codes the shared table words for other screens; anything else goes through the shared table.
+const AVOID_REASONS = { STALE_REVISION: '角色狀態剛更新，避開清單尚未套用，請再儲存一次',
+  stale_revision: '角色狀態剛更新，避開清單尚未套用，請再儲存一次',
+  INVALID_TRANSITION: '角色目前不在掛機中，避開清單會在下次開始掛機時生效',
+  invalid_transition: '角色目前不在掛機中，避開清單會在下次開始掛機時生效' };
+const avoidReasonText = (code) => AVOID_REASONS[code] ?? globalThis.StateDelta?.knownReasonText?.(code) ?? '避開清單尚未套用，請稍後再試';
 const mounts = new WeakMap();
 const executionScopeText = (execution) => '戰鬥設定下次開始掛機時生效；' +
   (execution?.applied === true ? '補給設定已由伺服器確認' : '補給設定尚未經伺服器確認');
@@ -37,7 +54,8 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
     account.isCurrent?.() !== false && ctx().characterId === characterId && globalThis.stateWriter === writer &&
     (!writer || writer.token() === token && writer.isCurrent?.() !== false);
   const requestScope = () => { const at = serial; return {signal: lifetime.signal, isCurrent: () => current() && serial === at}; };
-  const ui = { tab: 'combat', open: { combat: false, supply: false }, sheet: null };
+  const ui = { tab: 'combat', open: { combat: false, supply: false }, sheet: null, mobs: { map: '', rows: null, failed: false } };
+  const mobInfo = new Map(); // id -> row of the monsters already read, for names and icons of the chips
   let config = null; let execution = null; let view = null; let saved = null; let facts = supplyFacts(null);
   let status = '正在讀取角色設定…'; let tone = ''; let busy = true; let tree = null;
   // backdrop-filter on the glass window becomes the containing block for
@@ -133,6 +151,10 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
         row({ icon: itemIconPath(601), title: '被圍攻時用蒼蠅翅膀', sub: '同時攻擊我的怪物達到數量', ctl: sw('combat.flyMob.on'),
           below: c.flyMob.on ? stepper('combat.flyMob.count', LIMITS.mobCount, ' 隻') : '' }),
         row({ sym: '☠', title: '遇到 MVP 自動避開', sub: '不攻擊 MVP，被 MVP 盯上時瞬移', ctl: sw('combat.mvpAvoid') }),
+        row({ sym: '⛔', title: '避開的怪物', sub: '已選 ' + c.avoid.length + ' / ' + AVOID_MOB_LIMIT + ' 種・不主動攻擊，被怪物鎖定時仍會還手',
+          ctl: '<button type="button" class="hs-pill ' + B + '" data-sheet="avoid">選擇</button>',
+          below: c.avoid.length ? '<div class="hs-chips">' + c.avoid.map((id) => '<button type="button" class="hs-chip ' + B + '" data-unavoid="' + id + '" aria-pressed="true">' +
+            (monsterIconPath(id) ? '<img src="' + esc(monsterIconPath(id)) + '" alt="" data-hs-ico>' : '') + esc(monsterName(id, mobInfo.get(id)?.name)) + ' ✕</button>').join('') + '</div>' : '' }),
       ] : []),
       group('死亡處理'),
       row({ sym: '✝', title: '死亡後自動回補', sub: '回世界樹補給後返回掛機地圖', cls: 'is-locked', ctl: '固定' }),
@@ -244,6 +266,22 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
         .map((skill) => '<button type="button" class="hs-pick ' + B + '" data-pick="' + ui.sheet + '" data-id="' + skill.id + '" data-level="' + skill.learned + '">' +
           row({ icon: SKILL(skill.handle), title: esc(skill.name), sub: '已學 Lv ' + skill.learned, ctl: '<span class="hs-check"></span>' }) + '</button>');
       if (!items.length) items = ['<p class="hs-note">沒有可加入的技能。</p>'];
+    } else if (ui.sheet === 'avoid') {
+      title = '選擇避開的怪物';
+      const picked = new Set(view.combat.avoid); const full = picked.size >= AVOID_MOB_LIMIT;
+      const { map, rows, failed } = ui.mobs;
+      items = ['<p class="hs-note">避開＝不主動攻擊；被怪物鎖定時仍會還手。MVP 由「遇到 MVP 自動避開」開關控制。已選 ' + picked.size + ' / ' + AVOID_MOB_LIMIT + ' 種，清單所有地圖共用。</p>'];
+      if (!map) items.push('<p class="hs-note">尚未選定掛機地圖，選好地圖後這裡會列出該地圖的怪物；已避開的怪物仍可在設定頁移除。</p>');
+      else if (failed) items.push('<p class="hs-note">怪物資料讀取失敗，請關閉後再開一次。</p>');
+      else if (!rows) items.push('<p class="hs-note">正在讀取怪物資料…</p>');
+      else if (!rows.length) items.push('<p class="hs-note">這張地圖沒有怪物資料。</p>');
+      for (const mob of rows ?? []) {
+        const on = picked.has(mob.id); const locked = mob.isMvp; const blocked = !on && full;
+        const tags = [mob.isMvp ? 'MVP・由「遇到 MVP 自動避開」控制' : '', mob.isBoss && !mob.isMvp ? 'Boss' : '', mob.isResource ? '植物／資源怪' : '', blocked ? '已達上限' : ''].filter(Boolean);
+        items.push('<button type="button" class="hs-pick ' + B + '" data-pick="avoid" data-id="' + mob.id + '"' + (locked || blocked ? ' disabled' : '') + '>' +
+          row({ icon: monsterIconPath(mob.id), sym: '•', title: esc(monsterName(mob.id, mob.name)), sub: 'Lv ' + mob.level + '・' + mob.count + ' 隻' + (tags.length ? '・' + tags.map(esc).join('・') : ''),
+            ctl: '<span class="hs-check' + (on ? ' is-on' : '') + '">' + (on ? '✓' : locked ? '🔒' : '') + '</span>' }) + '</button>');
+      }
     } else {
       title = '選擇不存倉物品';
       const fixed = new Set([...HEAL_POTIONS.map((potion) => potion.id), 601, 602]);
@@ -283,6 +321,24 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
     if (ui.tab === 'supply') syncWeightDom(root, weightState());
   }
 
+  // Monsters of the current farm map; the answer is dropped when the page moved on (current()) or the map changed meanwhile.
+  async function loadAvoidRows() {
+    const map = String(ctx().grindMap ?? '');
+    if (!MAP_ID.test(map)) { ui.mobs = { map: '', rows: null, failed: false }; return; }
+    if (ui.mobs.map === map && (ui.mobs.rows || !ui.mobs.failed)) return;
+    ui.mobs = { map, rows: null, failed: false };
+    try {
+      const rows = await loadMapMonsters(map);
+      if (!current() || ui.mobs.map !== map) return;
+      for (const mob of rows) mobInfo.set(mob.id, mob);
+      ui.mobs = { map, rows, failed: false };
+    } catch {
+      if (!current() || ui.mobs.map !== map) return;
+      ui.mobs = { map, rows: null, failed: true };
+    }
+    render();
+  }
+
   async function load() {
     if (!current() || pendingSave) return;
     serial++;
@@ -313,6 +369,21 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
     if (scope.isCurrent()) { busy = false; render(); }
   }
 
+  // Saved while farming: the server queued the minimal start_farm; its result comes on the command push (no polling).
+  async function followAvoidApply(apply, scope) {
+    if (!apply.commandId) { status = '已儲存，但' + avoidReasonText(apply.error); tone = 'is-warn'; return; }
+    status = '已儲存；正在套用避開清單…'; render();
+    try {
+      const { commandResults, commandOutcome, waitForCommand } = await import('./command-wait.mjs');
+      const row = await waitForCommand(commandResults(), apply.commandId, { charId: apply.charId, signal: scope.signal, timeoutMs: 30000 });
+      if (!scope.isCurrent()) return;
+      const outcome = row ? commandOutcome(row) : 'PENDING';
+      if (outcome === 'CONFIRMED') { status = '已儲存；避開清單已立即生效（其餘戰鬥設定下次開始掛機時生效）'; tone = 'is-ok'; }
+      else if (outcome === 'REJECTED') { status = '已儲存，但' + avoidReasonText(row.reasonCode); tone = 'is-warn'; }
+      else { status = '已儲存；避開清單已送出，尚未收到確認'; tone = 'is-warn'; }
+    } catch { if (scope.isCurrent()) { status = '已儲存；避開清單已送出，尚未收到確認'; tone = 'is-warn'; } }
+  }
+
   async function save() {
     if (!current() || busy || pendingSave || !config || !editable()) return;
     serial++;
@@ -335,6 +406,7 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
       status = '已儲存；' + executionScopeText(body.execution);
       if (notices.includes('NO_ATTACK_SKILL_FALLBACK_MELEE')) status += '；沒有啟用的攻擊技能，已改為只用普攻';
       tone = 'is-ok';
+      if (body.avoidApply) await followAvoidApply(body.avoidApply, scope);
     } catch (error) {
       if (!scope.isCurrent()) return;
       const unknown = !error.status || error.status >= 500;
@@ -390,12 +462,15 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
     if (d.tab) ui.tab = d.tab;
     else if (d.step) set(d.k, Math.min(Number(d.max), Math.max(Number(d.min), get(d.k) + Number(d.step))));
     else if (d.v !== undefined && d.k) set(d.k, d.n === '1' ? Number(d.v) : d.v);
-    else if (d.sheet) ui.sheet = d.sheet;
+    else if (d.sheet) { ui.sheet = d.sheet; if (d.sheet === 'avoid') void loadAvoidRows(); }
     else if (d.closeSheet !== undefined) ui.sheet = null;
     else if (d.remove) view.combat[d.remove].splice(Number(d.index), 1);
     else if (d.unkeep) view.supply.keepExtra = view.supply.keepExtra.filter((id) => id !== Number(d.unkeep));
     else if (d.pick === 'attack') { view.combat.attackSkills.push({ skillId: Number(d.id), level: Number(d.level) || 1, enabled: true, sp: 30 }); ui.sheet = null; }
     else if (d.pick === 'recovery') { view.combat.recoverySkills.push({ skillId: Number(d.id), level: Number(d.level) || 1, enabled: true, hp: 60 }); ui.sheet = null; }
+    else if (d.unavoid) view.combat.avoid = view.combat.avoid.filter((id) => id !== Number(d.unavoid));
+    else if (d.pick === 'avoid') { const id = Number(d.id); const list = view.combat.avoid; const at = list.indexOf(id);
+      if (at >= 0) list.splice(at, 1); else if (list.length < AVOID_MOB_LIMIT && !mobInfo.get(id)?.isMvp) list.push(id); }
     else if (d.pick === 'keep') { const id = Number(d.id); const list = view.supply.keepExtra; const at = list.indexOf(id); if (at >= 0) list.splice(at, 1); else list.push(id); }
     else if (d.reset !== undefined) view = withWeights(defaultHuntView(), {});
     else if (d.save !== undefined) { void save(); return; }

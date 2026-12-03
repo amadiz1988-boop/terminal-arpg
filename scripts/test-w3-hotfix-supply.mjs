@@ -63,6 +63,7 @@ function server({ config = legacy(), ready = true, factsValue = facts } = {}) {
     m1ConfigExecutionCapabilities, nativeSupplyPolicy, migratePotionWeights, supplyWeightCommandEnabled, validatePotionWeights,
     carriedBasisPoints, isDeepStrictEqual, assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit, instancesRoot,
     nativeSupplyPolicyCommandEnabled: true, SERVER_AGENT_OWNER: 'SERVER_AGENT',
+    queueActiveFarmAvoidUpdate: async () => null, // avoid-list apply is its own step after the save (G8L-211)
     readCharacterControllerStatus: async () => ({ available: true, controller: 'SERVER_AGENT' }),
     getOwnershipStatus: async () => ({ agentMode: 'AUTO_FARM', targetRules: { supplyPolicy: nativeSupplyPolicy(saved),
       supplyWeightContractVersion: ready ? 1 : 0, supplyWeightFacts: factsValue } }),

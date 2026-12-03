@@ -234,8 +234,8 @@ import {
   readPreparedCanonicalConfig,
   saveCanonicalConfig,
 } from './dashboard/config-storage.mjs';
-import { resolveFarmExecutionProfile } from './dashboard/farm-execution-profile.mjs';
-import { configWriteAdmission, m1ConfigExecutionCapabilities } from './dashboard/config-capabilities.mjs';
+import { avoidMobsEditPayload, resolveFarmExecutionProfile } from './dashboard/farm-execution-profile.mjs';
+import { configWriteAdmission, huntSafetyCommandEnabled, m1ConfigExecutionCapabilities } from './dashboard/config-capabilities.mjs';
 import {
   CharacterProjectionCache,
   SseViewerRegistry,
@@ -3440,7 +3440,8 @@ async function queueOwnershipCommand(
       throw new HttpError(503, '系統狀態暫時無法讀取，已停止操作以保護角色', 0, '', 'refused');
   }
   farmOperations.assertCurrent();
-  if (action === 'start_farm') farmOperations.recordActivation(charId, commandId);
+  // The avoid-list edit is not a farm start: it must not look like an unsettled activation to stop/travel.
+  if (action === 'start_farm' && !resolvedFarmActivation?.avoidEdit) farmOperations.recordActivation(charId, commandId);
   const wasWatching = commandResultPush.has(charId, commandId); // G8L-211 W2-A: register before INSERT, so a result wake that beats this request is not lost (contract §7.2).
   commandResultPush.register(charId, commandId, action);
   // One write: INSERT IGNORE keyed by commandId, with the affected-row count in the same call (W2 SQL boundary).
@@ -7234,6 +7235,7 @@ async function savePlayerConfig(account, body) {
     schemaVersion: result.config.version,
     adapter: canonicalToOpenKorePreview(result.config),
     execution,
+    avoidApply: await queueActiveFarmAvoidUpdate(account, result.config),
   };
 }
 
@@ -7244,6 +7246,28 @@ async function savePlayerConfig(account, body) {
 const queueServerAgentStatPoint = createServerAgentStatQueue({
   HttpError, baseStats, commandIdPattern, queueOwnershipCommand, STATE_REVISION,
 });
+
+// G8L-211 avoid-mob list, "effective on save": while AUTO_FARM runs, the saved list goes to Native through the existing
+// start_farm with the minimal payload (Native REPORT §三: only targetMap + huntSafety.avoidMobIds). Queue only, no wait: the
+// result (CONFIRMED / FARM_ALL_MONSTERS_AVOIDED / STALE_REVISION ...) arrives on the command push, so the page gets the commandId.
+// A standby character needs nothing: its next start_farm carries the list. The saved config stays valid whatever happens here.
+async function queueActiveFarmAvoidUpdate(account, config) {
+  if (!huntSafetyCommandEnabled()) return null;
+  try {
+    const charId = Number(account.characterId);
+    const ownership = await getOwnershipStatus(account, charId);
+    if (ownership.agentMode !== 'AUTO_FARM' || !ownership.targetMap) return null;
+    const wanted = config.combat?.huntSafety?.avoidMobIds ?? [];
+    if (isDeepStrictEqual(wanted, ownership.targetRules?.huntSafety?.avoidMobIds ?? [])) return null;
+    const commandId = randomUUID();
+    const command = await queueOwnershipCommand(account, charId,
+      { action: 'start_farm', targetMap: ownership.targetMap, expectedRevision: ownership.revision, commandId }, null,
+      { avoidEdit: true, rules: avoidMobsEditPayload(ownership.targetMap, wanted) });
+    return { commandId: command.commandId, charId, status: command.status };
+  } catch (error) {
+    return { commandId: null, error: error?.publicCode || error?.message || 'AVOID_APPLY_FAILED' };
+  }
+}
 
 // SERVER_AGENT skill allocation: explicit "raise by one" intent. rAthena
 // revalidates the job skill tree, prerequisites, available points and maximum

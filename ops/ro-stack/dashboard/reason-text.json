@@ -75,6 +75,7 @@
   "INSUFFICIENT_ZENY": "Zeny 不足，無法支付傳送費",
   "PLAYER_STATE_UNAVAILABLE": "角色狀態暫時無法確認，請稍後再試",
   "ALREADY_ON_TARGET_MAP": "角色已經在這個地圖",
+  "FARM_ALL_MONSTERS_AVOIDED": "這張地圖的怪物全部被設為避開，請調整避開清單",
   "FARM_MAP_NOT_ELIGIBLE": "此地圖目前不能掛機",
   "MANUAL_TRAVEL_STOP_UNCONFIRMED": "掛機尚未確認停止，請稍後再試",
   "MANUAL_TRAVEL_SETTLEMENT_TIMEOUT": "傳送尚未確認完成，請稍後確認角色位置",

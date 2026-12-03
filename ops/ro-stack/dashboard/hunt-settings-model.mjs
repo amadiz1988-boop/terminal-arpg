@@ -1,7 +1,7 @@
 // Hunt Settings V3: player-facing combat/supply settings over the canonical
 // character config. Pure and browser-safe. Only executor-admitted paths are
 // written; rAthena/PA remain the execution authority.
-import { HUNT_SAFETY_BUFF_ITEMS, clone, defaultConfigRow, getConfigPath, resolveHuntSafety } from './config-schema.mjs';
+import { AVOID_MOB_LIMIT, HUNT_SAFETY_BUFF_ITEMS, clone, defaultConfigRow, getConfigPath, resolveHuntSafety } from './config-schema.mjs';
 
 export const HEAL_POTIONS = Object.freeze([
   Object.freeze({ id: 501, name: '紅色藥水', icon: 'Red_Potion' }),
@@ -20,6 +20,7 @@ export const ATTACK_STYLES = Object.freeze([
   ['MELEE_DAMAGE', '只用普攻'], ['HYBRID_DAMAGE', '普攻＋技能'], ['SKILL_CAST', '只用技能'],
 ]);
 export const KEEP_ALL = 30000;
+export { AVOID_MOB_LIMIT };
 export const SLOT_TRIGGER_OFF = 1000;
 export const LIMITS = Object.freeze({
   potionHp: [10, 90, 5], potionBelow: [0, 100, 5], weight: [40, 88, 1], slots: [50, 100, 5],
@@ -37,7 +38,7 @@ export function defaultHuntView() {
   return {
     combat: { style: 'MELEE_DAMAGE', potionHp: 50, potionOrder: 'cheap', flySearch: true,
       attackSkills: [], recoverySkills: [],
-      butterfly: { on: true, hp: 20 }, flyMob: { on: true, count: 3 }, mvpAvoid: true,
+      butterfly: { on: true, hp: 20 }, flyMob: { on: true, count: 3 }, mvpAvoid: true, avoid: [],
       deathGuard: { on: true, count: 3, window: 10 }, buffs: { 645: false, 656: false, 657: false } },
     supply: { potionBelow: 10, weight: 80,
       buy: { 501: 100, 502: 0, 503: 0, 504: 0, 645: 0, 656: 0, 657: 0 },
@@ -71,6 +72,7 @@ export function viewFromConfig(config) {
   view.combat.flyMob = { on: safety.mobbedEscapeCount > 0,
     count: safety.mobbedEscapeCount > 0 ? safety.mobbedEscapeCount : 3 };
   view.combat.mvpAvoid = safety.mvpAvoid > 0;
+  view.combat.avoid = [...(safety.avoidMobIds ?? [])];
   view.combat.deathGuard = safety.deathGuard
     ? { on: true, count: safety.deathGuard.count, window: safety.deathGuard.windowMinutes }
     : { on: false, count: 3, window: 10 };
@@ -176,6 +178,10 @@ export function applyViewToConfig(config, view, { huntSafety = false } = {}) {
         windowMinutes: nearest(c.deathGuard.window, DEATH_GUARD_WINDOWS) } : null,
       buffItems: HUNT_SAFETY_BUFF_ITEMS.filter((id) => c.buffs?.[id] === true),
     };
+    // Same sanitising as the validator: distinct positive ints, at most AVOID_MOB_LIMIT. Empty leaves the key out.
+    const avoid = [...new Set((c.avoid ?? []).map(Number).filter((id) => Number.isSafeInteger(id) && id >= 1 && id <= 2147483647))]
+      .slice(0, AVOID_MOB_LIMIT);
+    if (avoid.length) combat.huntSafety.avoidMobIds = avoid;
   }
 
   const keepExtra = [...new Set((view.supply.keepExtra ?? []).map(Number).filter((id) => Number.isSafeInteger(id) && id > 0))];

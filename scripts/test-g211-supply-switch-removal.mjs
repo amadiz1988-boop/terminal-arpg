@@ -159,6 +159,7 @@ test('savePlayerConfig：舊分頁 PUT /api/config 帶 supply.enabled → 422 �
     nativeSupplyPolicyCommandEnabled: true, instancesRoot: '/none',
     loadCanonicalConfig: async () => current, nativeSupplyConfigExecution: async () => execution,
     configureSavedNativeSupplyPolicy: async (_account, value) => value,
+    queueActiveFarmAvoidUpdate: async () => null, // avoid-list apply is a separate step after the save (G8L-211); this test is about admission
     saveCanonicalConfig: async ({ config }) => { saved.push(config); return { config, migration: null, source: 'canonical' }; },
   });
   const account = { accountId: 1, characterId: 2 };

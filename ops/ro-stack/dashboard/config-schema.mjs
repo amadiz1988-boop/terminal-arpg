@@ -23,10 +23,14 @@ export const getConfigPath = (value, path) => path.split('.').reduce((node,key) 
 export const HUNT_SAFETY_BUFF_ITEMS = Object.freeze([645, 656, 657]);
 export const HUNT_SAFETY_DEFAULTS = Object.freeze({ butterflyBelowPercent: 20, mobbedEscapeCount: 3,
   mvpAvoid: 2, deathGuard: Object.freeze({ count: 3, windowMinutes: 10 }), buffItems: Object.freeze([]) });
+// Avoid-mob list: Native start_farm.huntSafety.avoidMobIds (mob_db ids, per character, across maps). A missing key means empty.
+export const AVOID_MOB_LIMIT = 64;
+export const validAvoidMobIds = (ids) => Array.isArray(ids) && ids.length <= AVOID_MOB_LIMIT && new Set(ids).size === ids.length &&
+  ids.every((id) => Number.isInteger(id) && id >= 1 && id <= 2147483647);
 export function validateHuntSafety(value) {
   const isInt = (n, min, max) => Number.isInteger(n) && n >= min && n <= max;
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return false;
-  const keys = ['butterflyBelowPercent', 'mobbedEscapeCount', 'mvpAvoid', 'deathGuard', 'buffItems'];
+  const keys = ['butterflyBelowPercent', 'mobbedEscapeCount', 'mvpAvoid', 'deathGuard', 'buffItems', 'avoidMobIds'];
   if (Object.keys(value).some((key) => !keys.includes(key))) return false;
   if (!(value.butterflyBelowPercent === 0 || isInt(value.butterflyBelowPercent, 5, 50))) return false;
   if (!(value.mobbedEscapeCount === 0 || isInt(value.mobbedEscapeCount, 2, 8))) return false;
@@ -34,6 +38,7 @@ export function validateHuntSafety(value) {
   const guard = value.deathGuard;
   if (guard !== null && !(guard && typeof guard === 'object' && isInt(guard.count, 2, 5) && [5, 10, 30].includes(guard.windowMinutes) &&
     Object.keys(guard).length === 2)) return false;
+  if (Object.hasOwn(value, 'avoidMobIds') && !validAvoidMobIds(value.avoidMobIds)) return false;
   const items = value.buffItems;
   return Array.isArray(items) && items.length <= 3 && new Set(items).size === items.length &&
     items.every((id) => HUNT_SAFETY_BUFF_ITEMS.includes(id));

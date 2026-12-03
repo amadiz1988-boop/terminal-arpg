@@ -282,7 +282,7 @@
         }
       },
       "ownerPrecondition": "control_owner=SERVER_AGENT, ownership_state=SERVER_AGENT, agent_enabled=1",
-      "statePrecondition": "runtime resident, fd=0, farm not active, agent_mode=PERSISTENT_IDLE"
+      "statePrecondition": "resident, fd=0: idle starts a farm; AUTO_FARM on the same targetMap accepts only huntSafety.avoidMobIds to update the running farm without a restart"
     },
     {
       "action": "start_navigation",

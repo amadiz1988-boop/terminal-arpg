@@ -23,6 +23,7 @@ const huntSettingsContext = () => ({
   classId: Number(lastState?.derived?.jobId ?? lastState?.character?.classId ?? 0),
   skills: skillPresentationRows(),
   inventory: lastState?.inventory ?? [],
+  grindMap: String(lastState?.derived?.grindMap ?? ''), // Native farm target map: the avoid list shows its monsters
 });
 function mountCharacterConfigEditor(characterId) {
   const root = $('#configEditor');
