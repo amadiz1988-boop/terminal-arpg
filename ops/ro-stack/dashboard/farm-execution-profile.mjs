@@ -12,8 +12,12 @@ export function huntSafetyPayload(config) {
   return { butterflyBelowPercent: value.butterflyBelowPercent, mobbedEscapeCount: value.mobbedEscapeCount,
     mvpAvoid: value.mvpAvoid, buffItems: [...value.buffItems],
     ...(value.deathGuard ? { deathGuard: { count: value.deathGuard.count,
-      windowMs: value.deathGuard.windowMinutes * 60000 } } : {}) };
+      windowMs: value.deathGuard.windowMinutes * 60000 } } : {}),
+    // Empty/missing list is today's behaviour, so it is left out (an older Native never sees the key).
+    ...(value.avoidMobIds?.length ? { avoidMobIds: [...value.avoidMobIds] } : {}) };
 }
+// Minimal start_farm payload for a save while AUTO_FARM is running (Native REPORT §五): nothing but the map and the list.
+export const avoidMobsEditPayload = (targetMap, avoidMobIds) => ({ targetMap, huntSafety: { avoidMobIds: [...avoidMobIds] } });
 
 export function resolveFarmExecutionProfile(config, farmPayload, { huntSafety = huntSafetyCommandEnabled() } = {}) {
   const profile = config?.combat?.profile;

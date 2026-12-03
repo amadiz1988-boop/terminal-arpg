@@ -128,7 +128,7 @@ describe('G8L-222 percent policy', () => {
       configWriteAdmission, nativeSupplyPolicy, nativeSupplyPolicyCommandEnabled: true, instancesRoot: root,
       supplyWeightCommandEnabled: () => true, validatePotionWeights, carriedBasisPoints,
       nativeSupplyConfigExecution: async () => ({ editable: true, capabilities: m1ConfigExecutionCapabilities(true, true, false, ready), weightFacts: facts }),
-      configureSavedNativeSupplyPolicy: async () => ({ applied: true }), canonicalToOpenKorePreview: () => ({ applied: false }) });
+      configureSavedNativeSupplyPolicy: async () => ({ applied: true }), queueActiveFarmAvoidUpdate: async () => null, canonicalToOpenKorePreview: () => ({ applied: false }) });
     const save = vm.runInContext(functionText + '\nsavePlayerConfig;', context);
     try {
       const account = { accountId: 1, characterId: 2 };
