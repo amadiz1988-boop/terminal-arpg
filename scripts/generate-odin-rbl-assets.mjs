@@ -19,6 +19,7 @@ import { BOLT_KINDS } from '../ops/ro-stack/dashboard/vendor/rbl/Renderer/Effect
 import { collectRequests, expandName, normalize, RECORD_PATH as FX_RECORD_PATH } from './lib/odin-fx-pack.mjs';
 import { allEffectIds, buildEffectTables, loadEffectSource } from './lib/rbl-effect-tables.mjs';
 import { collectSounds } from './lib/odin-rbl-sounds.mjs';
+import { mapEffectIds, waterfallPaths } from './lib/odin-rbl-mapfx.mjs';
 import { BORROWED_PACK_DIR, actorNames, bodyPath, borrowedAliases, borrowedShifts, mapAliases, mapNames, worldScope } from './lib/odin-rbl-closure.mjs';
 import { rblKey } from '../ops/ro-stack/dashboard/rbl-client-static.mjs';
 import { addKoreanRows } from './lib/odin-rbl-kr.mjs';
@@ -81,9 +82,10 @@ function hatEffectFiles(manifest, clientRoot) {
 }
 
 // Use the approved FX pack's original GRF names (not its converted PNG/JSON), plus the native-only effects.
-function skillNames(manifest, clientRoot) {
+function skillNames(manifest, clientRoot, mapEffects = []) {
   const { files } = JSON.parse(readFileSync(join(repo, FX_RECORD_PATH), 'utf8'));
-  const ids = [...new Set([200, 201, 202, ...ONE_SHOT_EFFECTS, ...Object.values(AttackEffectTable.PROJECTILE), ...Object.values(AttackEffectTable.SPAWN)])];
+  // mapEffects: the effect ids the maps' RSWs place (odin-rbl-mapfx.mjs); Legacy spams each one when the camera comes near (Renderer/Map/Effects.js:66-71).
+  const ids = [...new Set([200, 201, 202, ...ONE_SHOT_EFFECTS, ...mapEffects, ...Object.values(AttackEffectTable.PROJECTILE), ...Object.values(AttackEffectTable.SPAWN)])];
   const table = effectTable(ids);
   const { requests } = collectRequests(table);
   // EffectManager plays a row's wav when the effect starts (ef_*.wav): every wav of the whole EffectTable, not only the approved ids' (no sprite or texture added).
@@ -100,7 +102,7 @@ function skillNames(manifest, clientRoot) {
   const requested = new Set([...files.map(file => file.sourceGrfPath), ...requests.keys(),
     ...Object.values(BOLT_KINDS).flatMap(({ frames, ring }) => [...frames, ring]).map(name => normalize(`data/texture/effect/${name}`)),
     'data/texture/effect/ice.tga', 'data/texture/effect/lockon128.tga', 'data/texture/effect/magic_target.tga',
-    'data/sprite/이팩트/particle4.act', 'data/sprite/이팩트/particle4.spr', ...wavs]);
+    'data/sprite/이팩트/particle4.act', 'data/sprite/이팩트/particle4.spr', ...waterfallPaths(Object.values(table.effects).flat()), ...wavs]);
   for (const row of manifest.rows.values()) {
     const request = requests.get(normalize(row.path));
     if (!request?.texturePaths.size) continue;
@@ -144,7 +146,9 @@ export async function run(mode, { clientRoot, stage = null, log = console.log } 
   const aliases = { ...(resnames ? mapAliases(readFileSync(clientFile(clientRoot, resnames)).toString('latin1'), maps) : {}), ...borrowedAliases(maps) };
   const shifts = borrowedShifts({ maps, readCells: map => new Uint8Array(readFileSync(join(repo, BORROWED_PACK_DIR, `${map}.bin`))),
     readGat: name => readFileSync(clientFile(clientRoot, manifest.rows.get(rblKey(`data/${name}.gat`)))) });
-  const world = { maps, aliases, shifts, ...mapNames({ maps, manifest, clientRoot, aliases }) };
+  // G8L-211 map effects: every RSW effect object of the maps in scope (covered or not, so a map the client later completes needs no new run).
+  const mapEffects = mapEffectIds({ maps, aliases, manifest, clientRoot });
+  const world = { maps, aliases, shifts, effectIds: mapEffects.ids, ...mapNames({ maps, manifest, clientRoot, aliases }) };
   // R3: every monster Native can push (look-universe monster: spawns, summons, MVP slaves; scripts/data/look-universe.json) besides the covered
   // maps' spawns, so the stand-in for a sprite the tree lacks (odin-rbl-stage) is only for what the client itself lacks.
   const mobs = [...new Set([...world.covered.flatMap(map => spawns.get(map) ?? []), ...readUniverse(repo).universe.monster.map(row => row.id)])].sort((a, b) => a - b);
@@ -162,7 +166,7 @@ export async function run(mode, { clientRoot, stage = null, log = console.log } 
   const everyLook = universeNames({ universe, manifest });
   const paperdoll = { found: [...new Set([...paperdollNames({ repo, jobs, sexes, hairs, manifest }), ...everyLook.found, ...guardians.found, ...guardians.generated.map(file => file.key)])],
     absent: everyLook.absent, tables: { ...looks, sources } };
-  const skills = skillNames(manifest, clientRoot);
+  const skills = skillNames(manifest, clientRoot, mapEffects.ids);
   // G8L-211 A4: the hat effects Native can send (look-universe hatfx): Legacy's lub tables, each STR with its textures, the sprite effects of the numeric ids.
   const hatEffects = hatEffectNames({ universe, manifest, clientRoot, effectFiles: hatEffectFiles(manifest, clientRoot) });
   const owners = loadOwners(repo);

@@ -12,6 +12,9 @@ import test from 'node:test';
 import { chromium } from 'playwright';
 import { createRblClientStatic, rblKey } from '../ops/ro-stack/dashboard/rbl-client-static.mjs';
 import { RECORD_PATH, payloadOf, sha256 } from './lib/odin-rbl-assets.mjs';
+import { mapEffectIds, waterfallPaths } from './lib/odin-rbl-mapfx.mjs';
+import { buildEffectTables, loadEffectSource } from './lib/rbl-effect-tables.mjs';
+import { collectRequests, normalize } from './lib/odin-fx-pack.mjs';
 import { DB, tables } from './lib/odin-rbl-paperdoll.mjs';
 import { applyLookTables, readUniverse } from './lib/odin-rbl-universe.mjs';
 
@@ -195,4 +198,39 @@ out.done = true;
     await browser.close();
     await new Promise(ok => server.close(ok));
   }
+});
+
+// G8L-211 map effects (12/03): an RSW effect object whose EffectTable files are not in the tree failed to load, was replayed in the same tick and froze the page
+// (pay_dun04 / iz_dun03, id 109 'bubble%d'). Legacy: Loaders/World.js:231-238 reads the objects, Renderer/Map/Effects.js:66-71 spams each by id.
+const rswWith = effects => {
+  const text = (value, size) => { const out = Buffer.alloc(size); out.write(value, 'latin1'); return out; };
+  const long = value => { const out = Buffer.alloc(4); out.writeInt32LE(value); return out; };
+  const float = value => { const out = Buffer.alloc(4); out.writeFloatLE(value); return out; };
+  return Buffer.concat([Buffer.from('GRSW'), Buffer.from([1, 2]), text('', 40), text('', 40), text('', 40), long(effects.length),
+    ...effects.flatMap(id => [long(4), text('fx', 80), float(0), float(0), float(0), long(id), float(0), float(0), float(0), float(0), float(0)])]);
+};
+void test('mapEffectIds: the ids of the RSW effect objects, per map, sorted and unique; a map the client has no RSW for adds none', () => {
+  const rows = new Map([['data/a.rsw', { path: 'a' }], ['data/b.rsw', { path: 'b' }], ['data/c.rsw', { path: 'c' }], ['data/real_c.rsw', { path: 'rc' }]]);
+  const files = { a: rswWith([109, 44, 109]), b: rswWith([]), c: rswWith([999]), rc: rswWith([349]) };
+  const out = mapEffectIds({ maps: ['a', 'b', 'c', 'gone'], aliases: { 'c.rsw': 'real_c.rsw' }, manifest: { rows }, clientRoot: 'unused', read: row => files[row.path] });
+  assert.deepEqual(out, { ids: [44, 109, 349], byMap: { a: [44, 109], c: [349] } }, 'b has no effect objects, gone has no RSW, c reads its alias');
+});
+void test('waterfallPaths: three textures of set 1 (set 3 for dark variants) and the spray puff, once; other rows add none', () => {
+  assert.deepEqual(waterfallPaths([{ type: 'WATERFALL', variant: 'large' }, { type: 'WATERFALL', variant: 'small' }, { type: 'STR', file: 'x' }]),
+    ['data/texture/effect/freeze_a_small.bmp', 'data/texture/effect/waterfall11.tga', 'data/texture/effect/waterfall12.tga', 'data/texture/effect/waterfall13.tga']);
+  assert.deepEqual(waterfallPaths([{ type: 'WATERFALL', variant: 'dark-small' }]).filter(path => path.includes('waterfall')),
+    ['data/texture/effect/waterfall31.tga', 'data/texture/effect/waterfall32.tga', 'data/texture/effect/waterfall33.tga']);
+  assert.deepEqual(waterfallPaths([{ type: '3D' }, undefined]), []);
+});
+void test('the record holds the files of every effect id the maps place (bubble%d of id 109, the waterfalls, the torch)', () => {
+  assert.ok(record.world.effectIds?.length, 'the record names the effect ids the maps place');
+  const held = new Set(record.files.map(file => normalize(file.path)));
+  const ids = record.world.effectIds.map(String), table = buildEffectTables(loadEffectSource(), [], [], ids);
+  const rows = ids.filter(id => table.effects[id]).map(id => [id, table.effects[id]]);
+  assert.ok(rows.length, 'some of the ids have an EffectTable row');
+  for (const [id, own] of rows) {
+    const { requests } = collectRequests({ ...table, effects: { [id]: own } });
+    for (const path of [...requests.keys(), ...waterfallPaths(own)].filter(path => !path.endsWith('.wav'))) assert.ok(held.has(path), `effect ${id}: ${path} is in the tree`);
+  }
+  for (const path of ['data/texture/effect/bubble1.str', 'data/texture/effect/bubble4.str', 'data/texture/effect/waterfall11.tga', 'data/sprite/이팩트/torch_01.spr']) assert.ok(held.has(path), `${path} is in the tree`);
 });

@@ -28584,6 +28584,75 @@
    "data/texture/À¯ÀúÀÎÅÍÆäÀÌ½º/map/1@exhn.bmp",
    "data/texture/À¯ÀúÀÎÅÍÆäÀÌ½º/map/gon_test.bmp"
   ],
+  "effectIds": [
+   0,
+   4,
+   9,
+   21,
+   44,
+   45,
+   47,
+   94,
+   109,
+   110,
+   165,
+   199,
+   231,
+   247,
+   259,
+   260,
+   307,
+   322,
+   323,
+   324,
+   349,
+   350,
+   351,
+   352,
+   353,
+   354,
+   355,
+   356,
+   358,
+   359,
+   360,
+   557,
+   558,
+   559,
+   560,
+   561,
+   562,
+   650,
+   651,
+   681,
+   687,
+   688,
+   689,
+   690,
+   691,
+   693,
+   694,
+   695,
+   696,
+   700,
+   701,
+   702,
+   703,
+   710,
+   712,
+   713,
+   714,
+   821,
+   838,
+   846,
+   946,
+   974,
+   1025,
+   1039,
+   1073,
+   1412,
+   2343
+  ],
   "aliases": {
    "prt_fild08d.gnd": "prt_fild08.gnd",
    "prt_fild08d.gat": "prt_fild08.gat",
@@ -34532,10 +34601,14 @@
    "data/sprite/ÀÌÆÑÆ®/sight.spr",
    "data/sprite/ÀÌÆÑÆ®/smoke.act",
    "data/sprite/ÀÌÆÑÆ®/smoke.spr",
+   "data/sprite/ÀÌÆÑÆ®/torch_01.act",
+   "data/sprite/ÀÌÆÑÆ®/torch_01.spr",
    "data/sprite/ÀÌÆÑÆ®/waterball.act",
    "data/sprite/ÀÌÆÑÆ®/waterball.spr",
    "data/sprite/ÀÌÆÑÆ®/wink.act",
    "data/sprite/ÀÌÆÑÆ®/wink.spr",
+   "data/sprite/ÀÌÆÑÆ®/±¼¶Ò¿¬±â.act",
+   "data/sprite/ÀÌÆÑÆ®/±¼¶Ò¿¬±â.spr",
    "data/sprite/ÀÌÆÑÆ®/±×¸²ÀÚº£±â.act",
    "data/sprite/ÀÌÆÑÆ®/±×¸²ÀÚº£±â.spr",
    "data/sprite/ÀÌÆÑÆ®/´Ù´Ù¹Ì µÚÁý±â.act",
@@ -34564,6 +34637,8 @@
    "data/sprite/ÀÌÆÑÆ®/Ã¢.spr",
    "data/sprite/ÀÌÆÑÆ®/Ãàº¹.act",
    "data/sprite/ÀÌÆÑÆ®/Ãàº¹.spr",
+   "data/sprite/ÀÌÆÑÆ®/Å©¸®½º¸¶½º.act",
+   "data/sprite/ÀÌÆÑÆ®/Å©¸®½º¸¶½º.spr",
    "data/sprite/ÀÌÆÑÆ®/Æ®·¡Å·.act",
    "data/sprite/ÀÌÆÑÆ®/Æ®·¡Å·.spr",
    "data/sprite/ÀÌÆÑÆ®/Æ®¸®ÇÃ¾×¼Ç.act",
@@ -34650,9 +34725,13 @@
    "data/texture/effect/broken_front.bmp",
    "data/texture/effect/bs_refinefailed.str",
    "data/texture/effect/bs_refinesuccess.str",
+   "data/texture/effect/bubble1.str",
    "data/texture/effect/bubble1_1.str",
+   "data/texture/effect/bubble2.str",
    "data/texture/effect/bubble2_1.str",
+   "data/texture/effect/bubble3.str",
    "data/texture/effect/bubble3_1.str",
+   "data/texture/effect/bubble4.str",
    "data/texture/effect/bubble4_1.str",
    "data/texture/effect/bubble_b.bmp",
    "data/texture/effect/bubble_c.bmp",
@@ -34751,6 +34830,7 @@
    "data/texture/effect/freezing_stick.bmp",
    "data/texture/effect/gas_out.bmp",
    "data/texture/effect/gas_smoke.bmp",
+   "data/texture/effect/gaspush.str",
    "data/texture/effect/ghost01.bmp",
    "data/texture/effect/ghost01_pix.bmp",
    "data/texture/effect/ghost02.bmp",
@@ -34992,6 +35072,12 @@
    "data/texture/effect/pokjuk_b.bmp",
    "data/texture/effect/pokjuk_c.bmp",
    "data/texture/effect/pokjuk_d.bmp",
+   "data/texture/effect/pong1.bmp",
+   "data/texture/effect/pong1.str",
+   "data/texture/effect/pong2.bmp",
+   "data/texture/effect/pong2.str",
+   "data/texture/effect/pong3.bmp",
+   "data/texture/effect/pong3.str",
    "data/texture/effect/preist_resurrection_angel.bmp",
    "data/texture/effect/preist_resurrection_elbo.bmp",
    "data/texture/effect/preist_resurrection_hand.bmp",
@@ -35132,6 +35218,12 @@
    "data/texture/effect/water_out_a.bmp",
    "data/texture/effect/water_out_b.bmp",
    "data/texture/effect/water_out_c.bmp",
+   "data/texture/effect/waterfall11.tga",
+   "data/texture/effect/waterfall12.tga",
+   "data/texture/effect/waterfall13.tga",
+   "data/texture/effect/waterfall31.tga",
+   "data/texture/effect/waterfall32.tga",
+   "data/texture/effect/waterfall33.tga",
    "data/texture/effect/weapone.bmp",
    "data/texture/effect/weaponperfection.str",
    "data/texture/effect/weaponperfection_min.str",
@@ -151172,10 +151264,10 @@
   "absent": []
  },
  "runtimeDir": "public/ro/client/rbl",
- "treeSha256": "f7c553820116a5b58f6b8af3a683b0f8596f20ae7c2aed53ad08b4f700ed2fce",
- "fileCount": 104338,
- "objectCount": 73358,
- "totalBytes": 9729939549,
+ "treeSha256": "48e61f12bdd692be84daaeabfeacf63f0ed4a67c6ca259dc4c1a5b427d30c3ef",
+ "fileCount": 104361,
+ "objectCount": 73381,
+ "totalBytes": 9732376013,
  "missing": [],
  "files": [
   {
@@ -767867,6 +767959,20 @@
    }
   },
   {
+   "key": "data/sprite/ÀÌÆÑÆ®/torch_01.act",
+   "path": "data\\sprite\\이팩트\\torch_01.act",
+   "source": "data0.grf",
+   "bytes": 784,
+   "sha256": "e245980ed25d0424daceefc8b987b054a9e243fc273c74d83d019df90121e2e9"
+  },
+  {
+   "key": "data/sprite/ÀÌÆÑÆ®/torch_01.spr",
+   "path": "data\\sprite\\이팩트\\torch_01.spr",
+   "source": "data0.grf",
+   "bytes": 476200,
+   "sha256": "14823ccf8c30d4c2d6f6b0484e49cf3bcb503c68def61f3e4aae7b51fcb0829b"
+  },
+  {
    "key": "data/sprite/ÀÌÆÑÆ®/waterball.act",
    "path": "data\\sprite\\이팩트\\waterball.act",
    "source": "data0.grf",
@@ -767905,6 +768011,20 @@
     "record": "odin-fx-v1",
     "path": "sprite/%ec%9d%b4%ed%8c%a9%ed%8a%b8/wink.spr"
    }
+  },
+  {
+   "key": "data/sprite/ÀÌÆÑÆ®/±¼¶Ò¿¬±â.act",
+   "path": "data\\sprite\\이팩트\\굴뚝연기.act",
+   "source": "data0.grf",
+   "bytes": 104,
+   "sha256": "41b76371cf5f2c3c3d94df0f601421e06792b7aaaebb985b12d8916067b24a6e"
+  },
+  {
+   "key": "data/sprite/ÀÌÆÑÆ®/±¼¶Ò¿¬±â.spr",
+   "path": "data\\sprite\\이팩트\\굴뚝연기.spr",
+   "source": "data0.grf",
+   "bytes": 17420,
+   "sha256": "40b3df80d45ae87784c07e705fc3eafc06de517cea99715e2e1d6b1e9c0a1cea"
   },
   {
    "key": "data/sprite/ÀÌÆÑÆ®/±×¸²ÀÚº£±â.act",
@@ -768199,6 +768319,20 @@
     "record": "odin-fx-v1",
     "path": "sprite/%ec%9d%b4%ed%8c%a9%ed%8a%b8/%ec%b6%95%eb%b3%b5.spr"
    }
+  },
+  {
+   "key": "data/sprite/ÀÌÆÑÆ®/Å©¸®½º¸¶½º.act",
+   "path": "data\\sprite\\이팩트\\크리스마스.act",
+   "source": "data0.grf",
+   "bytes": 9660,
+   "sha256": "9b5e435f719f0d3bc116000270a384dfb8df8a9c7661f76943b1346410f2e439"
+  },
+  {
+   "key": "data/sprite/ÀÌÆÑÆ®/Å©¸®½º¸¶½º.spr",
+   "path": "data\\sprite\\이팩트\\크리스마스.spr",
+   "source": "data0.grf",
+   "bytes": 82972,
+   "sha256": "5aea777808882d31afaef6f9afa53f5877ed9cc82cbb817a99ba4e61a1c7fcc4"
   },
   {
    "key": "data/sprite/ÀÌÆÑÆ®/Æ®·¡Å·.act",
@@ -784746,11 +784880,25 @@
    "sha256": "e80ee28545ed91f8192a22a778202cacda8114bfc841da1bb09faae55327bc93"
   },
   {
+   "key": "data/texture/effect/bubble1.str",
+   "path": "data\\texture\\effect\\bubble1.str",
+   "source": "data0.grf",
+   "bytes": 36040,
+   "sha256": "4701d127d8d99fc3ec406702a9e6606d472c158de5cadd450db10c4f558342ba"
+  },
+  {
    "key": "data/texture/effect/bubble1_1.str",
    "path": "data\\texture\\effect\\bubble1_1.str",
    "source": "data0.grf",
    "bytes": 36040,
    "sha256": "bbb1df962b09865b997c63f6b4377fe2046c9c01b6c5cdca9fbf4426a01c4f3b"
+  },
+  {
+   "key": "data/texture/effect/bubble2.str",
+   "path": "data\\texture\\effect\\bubble2.str",
+   "source": "data0.grf",
+   "bytes": 48080,
+   "sha256": "fc39aa143cf4e83e5e2dfd1c343bb524052f10a5c7a4657b0c829bbb606941f8"
   },
   {
    "key": "data/texture/effect/bubble2_1.str",
@@ -784760,11 +784908,25 @@
    "sha256": "bc2720c44e62e95a683de2d27bb0593d77afc68de28304b0e0cbffedcaabdb83"
   },
   {
+   "key": "data/texture/effect/bubble3.str",
+   "path": "data\\texture\\effect\\bubble3.str",
+   "source": "data0.grf",
+   "bytes": 36040,
+   "sha256": "7657b155518f0ad803fede764f96db9ac0de706c115349e21efb9bbd76ab8117"
+  },
+  {
    "key": "data/texture/effect/bubble3_1.str",
    "path": "data\\texture\\effect\\bubble3_1.str",
    "source": "data0.grf",
    "bytes": 36040,
    "sha256": "57086abb2f8432cadb9e74320a6984a260d6e69f1f632dab72a910180a5ad96e"
+  },
+  {
+   "key": "data/texture/effect/bubble4.str",
+   "path": "data\\texture\\effect\\bubble4.str",
+   "source": "data0.grf",
+   "bytes": 26976,
+   "sha256": "c39c770121327f9ad648216cdee7ad32f3e9102a4eec180c90c479a3c76323b7"
   },
   {
    "key": "data/texture/effect/bubble4_1.str",
@@ -791025,6 +791187,13 @@
    "sha256": "2090744ae577c6c97ed7444ea93462616e12e9aaa5880ece585b210f89e047d0"
   },
   {
+   "key": "data/texture/effect/gaspush.str",
+   "path": "data\\texture\\effect\\gaspush.str",
+   "source": "data0.grf",
+   "bytes": 90372,
+   "sha256": "d98255f6e27349af4e266c42e309b1b766142c77c444e01b8b7270c5d8400894"
+  },
+  {
    "key": "data/texture/effect/ghost01.bmp",
    "path": "data\\texture\\effect\\ghost01.bmp",
    "source": "data0.grf",
@@ -792733,6 +792902,48 @@
    "sha256": "7cfda79f14deb7456d10f8e3862d02ca8e287303ddc3726949a7e892a41c32b8"
   },
   {
+   "key": "data/texture/effect/pong1.bmp",
+   "path": "data\\texture\\effect\\pong1.bmp",
+   "source": "data0.grf",
+   "bytes": 12344,
+   "sha256": "f5c5ca811dfa660c0139ccb06cd611451f96b1c628fdd8a5ad3dadc09ae17b51"
+  },
+  {
+   "key": "data/texture/effect/pong1.str",
+   "path": "data\\texture\\effect\\pong1.str",
+   "source": "data0.grf",
+   "bytes": 4928,
+   "sha256": "a4baf6e2c8d116305ff7cdb54779d55e37e5fe4fb1993557cecc1ac6764bd6d0"
+  },
+  {
+   "key": "data/texture/effect/pong2.bmp",
+   "path": "data\\texture\\effect\\pong2.bmp",
+   "source": "data0.grf",
+   "bytes": 12344,
+   "sha256": "746c81c42e97ce56a949063aed2335b9389d202dda9108cddcd15c4b68f78673"
+  },
+  {
+   "key": "data/texture/effect/pong2.str",
+   "path": "data\\texture\\effect\\pong2.str",
+   "source": "data0.grf",
+   "bytes": 2808,
+   "sha256": "627ef90d10cf3f1cfeb0e02e9a8982ce061ff6afda03dd88e13fc36fe817eddb"
+  },
+  {
+   "key": "data/texture/effect/pong3.bmp",
+   "path": "data\\texture\\effect\\pong3.bmp",
+   "source": "data0.grf",
+   "bytes": 3704,
+   "sha256": "2ef517b0acdba547d86a564862541fc044781b3a7a870b990f00c0083bb8ab38"
+  },
+  {
+   "key": "data/texture/effect/pong3.str",
+   "path": "data\\texture\\effect\\pong3.str",
+   "source": "data0.grf",
+   "bytes": 2560,
+   "sha256": "d7cd15d190083ae75a4e88ccab6112e24bfb11c65762863437b1560364b872be"
+  },
+  {
    "key": "data/texture/effect/preist_resurrection_angel.bmp",
    "path": "data\\texture\\effect\\preist_resurrection_angel.bmp",
    "source": "data0.grf",
@@ -793711,6 +793922,48 @@
    "source": "data0.grf",
    "bytes": 49208,
    "sha256": "0ddd37ea577a65b55d9f85bba2ae7f4d5ffdb8d8ff29e55c63ca3076a4a7dd4b"
+  },
+  {
+   "key": "data/texture/effect/waterfall11.tga",
+   "path": "data\\texture\\effect\\waterfall11.tga",
+   "source": "data0.grf",
+   "bytes": 262188,
+   "sha256": "18ae5683a6ff355fb772cc70e510a0f657bbf8c8c6b3e0d57f8c832e8c1bafc5"
+  },
+  {
+   "key": "data/texture/effect/waterfall12.tga",
+   "path": "data\\texture\\effect\\waterfall12.tga",
+   "source": "data0.grf",
+   "bytes": 262188,
+   "sha256": "e9d66c6aa3cf15de5fc8174d266c52bb807a4f5cefc65765f7df21e597cddb6e"
+  },
+  {
+   "key": "data/texture/effect/waterfall13.tga",
+   "path": "data\\texture\\effect\\waterfall13.tga",
+   "source": "data0.grf",
+   "bytes": 262188,
+   "sha256": "a28854da01de84a2bfd11fe192aac9fb5591a00997a6ec4eb5dfcc8a06c92551"
+  },
+  {
+   "key": "data/texture/effect/waterfall31.tga",
+   "path": "data\\texture\\effect\\waterfall31.tga",
+   "source": "data0.grf",
+   "bytes": 262188,
+   "sha256": "e486c8a57b40e377586ee88448e841c19218d12ba17cf38fb336680ed44b0634"
+  },
+  {
+   "key": "data/texture/effect/waterfall32.tga",
+   "path": "data\\texture\\effect\\waterfall32.tga",
+   "source": "data0.grf",
+   "bytes": 262188,
+   "sha256": "0fd1fc23640e7fbf0efcd8f7058eb60fe8eae13e553d671332fecfef9ed8477e"
+  },
+  {
+   "key": "data/texture/effect/waterfall33.tga",
+   "path": "data\\texture\\effect\\waterfall33.tga",
+   "source": "data0.grf",
+   "bytes": 262188,
+   "sha256": "ee7e8649b171752776da7aebd6ba9cc928e56569ac81db91b3ca6bfcd40f0edb"
   },
   {
    "key": "data/texture/effect/weapone.bmp",
