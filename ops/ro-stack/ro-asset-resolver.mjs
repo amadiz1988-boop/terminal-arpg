@@ -299,6 +299,19 @@ export const getItemNames = (ids, limit = 200) => {
   }
   return { names };
 };
+// G8L-211 item description: zh-Hant lines (Legacy identifiedDescriptionName, ^RRGGBB kept) by ID, read on first use and served per
+// request. The table is ~865 KiB gzip, so it is never shipped whole; a request carries at most 20 IDs (one open popup asks for one).
+let descCache = null;
+export const getItemDescriptions = (ids, limit = 20) => {
+  const file = runtimeDocUrl('itemDescriptions'), info = statSync(file), stamp = `${info.size}:${info.mtimeMs}`;
+  if (descCache?.stamp !== stamp) descCache = { stamp, table: new Map(JSON.parse(readFileSync(file, 'utf8')).entries) };
+  const descriptions = {};
+  for (const raw of ids.slice(0, limit)) {
+    const id = idKey(raw), hit = id === null ? null : descCache.table.get(id);
+    if (hit) descriptions[id] = hit;
+  }
+  return { descriptions };
+};
 export function getRoAssetPublicSnapshot() {
   const state = loadIndexes();
   return {

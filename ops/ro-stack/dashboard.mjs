@@ -290,6 +290,7 @@ import {
   getRoAssetIndexVersion,
   getRoAssetPublicSnapshot,
   getItemNames,
+  getItemDescriptions,
   getItemIconFiles,
   resolveItemAsset,
   resolveMonsterDisplayName,
@@ -8631,6 +8632,11 @@ async function handleDashboardRequest(request, response) {
     if (url.pathname === '/api/ro-item-names' && request.method === 'GET') {
       const ids = (url.searchParams.get('ids') ?? '').split(',').filter(Boolean);
       return json(response, 200, getItemNames(ids), { 'cache-control': 'private, max-age=3600' });
+    }
+    // G8L-211 item description: zh-Hant lines by ID, only when a detail popup opens (<=20 IDs; the table is ~865 KiB gzip, never shipped whole).
+    if (url.pathname === '/api/ro-item-desc' && request.method === 'GET') {
+      const ids = (url.searchParams.get('ids') ?? '').split(',').filter(Boolean);
+      return json(response, 200, getItemDescriptions(ids), { 'cache-control': 'private, max-age=3600' });
     }
     if (url.pathname === '/api/internal/probe') {
       if (!loopbackRequest(request))

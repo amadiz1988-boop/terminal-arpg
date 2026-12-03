@@ -364,6 +364,26 @@
     if (nameTimer) { clearTimeout(nameTimer); flushNames(); }
     await nameFlight;
   }
+  // G8L-211 item description: Legacy ItemInfo.js:264 shows identifiedDescriptionName from the iteminfo row; the table is ~865 KiB gzip,
+  // so a popup asks for its one ID when it opens (/api/ro-item-desc). Resolves to zh-Hant lines (^RRGGBB kept) or null (no zh-Hant text:
+  // the caller keeps its own fallback line). A failed request is not cached, so the next open asks again.
+  const descCache = new Map(), descFlight = new Map();
+  function loadItemDescription(item) {
+    const id = idKey(item !== null && typeof item === 'object' ? item.itemId : item);
+    if (id === null || id <= 0) return Promise.resolve(null);
+    if (descCache.has(id)) return Promise.resolve(descCache.get(id));
+    if (!descFlight.has(id)) {
+      descFlight.set(id, globalThis.CommandTracking.boundedAsset(async signal => {
+        const response = await fetch(`/api/ro-item-desc?ids=${id}`, { signal });
+        if (!response.ok) throw new Error('道具說明讀取失敗');
+        const lines = (await response.json()).descriptions?.[id];
+        const ok = Array.isArray(lines) && lines.length && lines.every(line => typeof line === 'string') && hasLetters(lines.join(''));
+        descCache.set(id, ok ? lines : null);
+        return descCache.get(id);
+      }).catch(() => null).finally(() => descFlight.delete(id)));
+    }
+    return descFlight.get(id);
+  }
   // G8L-211 R4: Legacy loads a head palette (data/palette/머리/머리<style>_<sex>_<n>.pal) for hair colour n > 0 and the sprite's own for 0
   // (DBManager.js:1662 getHeadPalPath, EntityView.js:696 UpdateHeadPalette). The manifest carries each palette baked (manifest.hairColor); a colour
   // it does not carry draws the sprite palette, as a palette Legacy cannot load does (EntityRender.js:793-794).
@@ -490,7 +510,7 @@
     appearanceLookAssets,
     resolveItemIcon, createItemIconImage,
     resolveItemAsset: resolveItem,
-    resolveItemName, itemLabel, bindItemName, ensureItemNames,
+    resolveItemName, itemLabel, bindItemName, ensureItemNames, loadItemDescription,
     resolveEquipmentAsset: (query) => resolve('equipment', query),
     resolveSkillAsset: (query) => resolve('skills', query),
     resolveMonsterAsset: (query) => resolve('monsters', query),

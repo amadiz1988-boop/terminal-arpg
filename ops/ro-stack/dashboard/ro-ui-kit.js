@@ -256,6 +256,45 @@
     };
   }
 
+  // Legacy DBManager.js:4443-4456 formatMsgToHtml: ^RRGGBB starts a coloured run. Same rule here without innerHTML (text stays text);
+  // ^000000 (Legacy's "back to black") returns to the panel's own text colour so a dark theme never gets black on dark.
+  function parseDescriptionLine(line) {
+    const parts = String(line ?? '').split(/\^([0-9a-fA-F]{6})/u);
+    const runs = [];
+    for (let at = 0; at < parts.length; at += 2) {
+      const color = at === 0 || parts[at - 1].toLowerCase() === '000000' ? null : `#${parts[at - 1].toLowerCase()}`;
+      if (parts[at]) runs.push({ text: parts[at], color });
+    }
+    return runs;
+  }
+  function renderDescription(element, lines) {
+    if (!element || !Array.isArray(lines)) return;
+    const nodes = [];
+    lines.forEach((line, index) => {
+      if (index) nodes.push(document.createElement('br'));
+      for (const { text, color } of parseDescriptionLine(line)) {
+        if (!color) { nodes.push(document.createTextNode(text)); continue; }
+        const span = document.createElement('span');
+        span.style.color = color;
+        span.textContent = text;
+        nodes.push(span);
+      }
+    });
+    element.replaceChildren(...nodes);
+  }
+
+  // One description source for every popup: the iteminfo-backed zh-Hant lines win; with none (null) the catalog/runtime text or the
+  // "資料不足" line that render() already drew stays. `stillOpen` keeps a late answer off a popup that moved on to another item.
+  function loadIndexedDescription(root, model, loader, stillOpen) {
+    const id = Number(model?.itemId);
+    if (!root || !(id > 0)) return Promise.resolve(false);
+    return loader(id).then((lines) => {
+      if (!Array.isArray(lines) || !lines.length || !stillOpen()) return false;
+      renderDescription(root.querySelector('#cardArtPreviewDescription'), lines);
+      return true;
+    });
+  }
+
   function renderItemDetail(root, model) {
     if (!root || !model) return;
     const setText = (selector, text) => {
@@ -336,6 +375,9 @@
   const RoItemDetail = Object.freeze({
     buildModel: buildItemDetailModel,
     render: renderItemDetail,
+    renderDescription,
+    loadIndexedDescription,
+    parseDescriptionLine,
   });
 
   const kit = {
