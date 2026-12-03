@@ -4,8 +4,8 @@
 		facts["message"] = std::strcmp(reason, "STORAGE_FULL") == 0
 			? u8"\u5009\u5eab\u5df2\u6eff\uff0c\u8acb\u6574\u7406\u5009\u5eab"
 			: std::strcmp(reason, "INVENTORY_FULL_NOTHING_STORABLE") == 0
-			? u8"\u8ca0\u91cd\u5df2\u6eff\uff0c\u8acb\u6574\u7406\u80cc\u5305"
-			: u8"\u8ca0\u91cd\u5df2\u6eff\uff0c\u8acb\u6574\u7406\u80cc\u5305\u6216\u958b\u555f\u81ea\u52d5\u5b58\u5009";
+			? u8"\u80cc\u5305\u683c\u6578\u5df2\u6eff\uff0c\u8acb\u6574\u7406\u80cc\u5305"
+			: u8"\u80cc\u5305\u683c\u6578\u5df2\u6eff\uff0c\u8acb\u6574\u7406\u80cc\u5305\u6216\u958b\u555f\u81ea\u52d5\u5b58\u5009";
 		// Which backpack limit stopped the farm; absent when neither applies.
 		if (runtime.sd != nullptr && runtime.sd->sc.getSCE(SC_WEIGHT90) != nullptr)
 			facts["cause"] = "OVERWEIGHT";

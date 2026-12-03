@@ -32,6 +32,6 @@ export function nativeStandbyMessagesFromRoot(nativeRoot) {
 const fixture = readFileSync(fileURLToPath(new URL('../fixtures/native-note-goal-blocked-75af69f.cpp.txt', import.meta.url)), 'utf8').replaceAll('\r\n', '\n');
 export const NATIVE_FIXTURE_SOURCE = fixture;
 export const NATIVE_STANDBY_REASONS = Object.freeze(nativeStandbyMessages(fixture));
-// D7=D 的三碼（倉庫／負重已滿）
+// D7=D 的三碼（倉庫／背包格數已滿）
 export const NATIVE_CAPACITY_BLOCK = Object.freeze(Object.fromEntries(
   ['STORAGE_FULL', 'INVENTORY_FULL_NO_STORAGE', 'INVENTORY_FULL_NOTHING_STORABLE'].map((code) => [code, NATIVE_STANDBY_REASONS[code]])));

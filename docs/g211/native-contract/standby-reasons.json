@@ -5130,7 +5130,7 @@
     "function": "pa_detail::m1_post_service_capacity_block",
     "via": "return:pa_detail::m1_post_service_capacity_block",
     "locations": [
-     "src/map/persistent_agent_supply_plan.cpp:523"
+     "src/map/persistent_agent_supply_plan.cpp:526"
     ]
    },
    {
@@ -5146,7 +5146,7 @@
     "function": "pa_detail::m1_post_service_capacity_block",
     "via": "return:pa_detail::m1_post_service_capacity_block",
     "locations": [
-     "src/map/persistent_agent_supply_plan.cpp:523"
+     "src/map/persistent_agent_supply_plan.cpp:526"
     ]
    },
    {
@@ -5154,8 +5154,8 @@
     "function": "pa_detail::m1_post_service_capacity_block",
     "via": "return:pa_detail::m1_post_service_capacity_block",
     "locations": [
-     "src/map/persistent_agent_supply_plan.cpp:518",
-     "src/map/persistent_agent_supply_plan.cpp:522"
+     "src/map/persistent_agent_supply_plan.cpp:521",
+     "src/map/persistent_agent_supply_plan.cpp:525"
     ]
    },
    {
@@ -5323,7 +5323,7 @@
     "function": "pa_detail::m1_post_service_capacity_block",
     "via": "return:pa_detail::m1_post_service_capacity_block",
     "locations": [
-     "src/map/persistent_agent_supply_plan.cpp:520"
+     "src/map/persistent_agent_supply_plan.cpp:523"
     ]
    },
    {
@@ -6080,7 +6080,7 @@
    "pa_detail::initial_hunt_drop": "src/map/persistent_agent_farm.cpp:2732",
    "pa_detail::initial_hunt_drop_held": "src/map/persistent_agent_farm.cpp:2747",
    "pa_detail::initial_hunt_resume": "src/map/persistent_agent_farm.cpp:3412",
-   "pa_detail::m1_post_service_capacity_block": "src/map/persistent_agent_supply_plan.cpp:513",
+   "pa_detail::m1_post_service_capacity_block": "src/map/persistent_agent_supply_plan.cpp:516",
    "pa_detail::m1_restock_standby_reason": "src/map/persistent_agent_journey.cpp:624",
    "pa_detail::m1_restore_pending_switch": "src/map/persistent_agent_journey.cpp:1417",
    "pa_detail::m1_set_next_destination": "src/map/persistent_agent_journey.cpp:2513",

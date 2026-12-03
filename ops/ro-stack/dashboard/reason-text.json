@@ -714,8 +714,8 @@
   },
   "standby": {
    "STORAGE_FULL": "倉庫已滿，請整理倉庫",
-   "INVENTORY_FULL_NO_STORAGE": "負重已滿，請整理背包或開啟自動存倉",
-   "INVENTORY_FULL_NOTHING_STORABLE": "負重已滿，請整理背包",
+   "INVENTORY_FULL_NO_STORAGE": "背包格數已滿，請整理背包或開啟自動存倉",
+   "INVENTORY_FULL_NOTHING_STORABLE": "背包格數已滿，請整理背包",
    "SUPPLY_RETRY_EXHAUSTED": "補給重試已用盡，掛機已停止，請檢查補給設定",
    "STORAGE_ITEM_REJECTED": "有物品無法存入倉庫，掛機已停止，請檢查背包物品"
   },
