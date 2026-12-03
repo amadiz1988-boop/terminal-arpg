@@ -60,6 +60,7 @@
     "scripts/test-g211-fix8-state-write.mjs",
     "scripts/test-g211-fix9-game-commands.mjs",
     "scripts/test-g211-flow-bypass-corpus.mjs",
+    "scripts/test-g211-hide-weight.mjs",
     "scripts/test-g211-flow-guard-pins.mjs",
     "scripts/test-g211-full-storm.mjs",
     "scripts/test-g211-g6-hub-return-settled.mjs",

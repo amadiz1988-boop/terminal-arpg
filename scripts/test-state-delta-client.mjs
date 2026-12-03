@@ -46,7 +46,8 @@ test('hp, sp, zeny and weight deltas reach the fields the UI renders (derived wi
   // The renderer prefers derived.* (stale values from the last full would otherwise win) and shows derived weight.
   const app = read('../ops/ro-stack/dashboard/app.js');
   assert.match(app, /finiteNumber\(derived\?\.hp \?\? c\.hp\)/);
-  assert.match(app, /\$\('#weight'\)\.textContent = finiteNumber\(derived\?\.weight\)/);
+  // G8L-211: the weight readout is retired; the renderer writes no weight node.
+  assert.doesNotMatch(app, /#weight|selectCharacterWeight/);
   // A weight-only delta must not clobber hp.
   client.handle('delta', deltaEvent(3, { weight: [10, 2000] }));
   const only = JSON.parse(JSON.stringify(log.applied.at(-1).partial.derived));

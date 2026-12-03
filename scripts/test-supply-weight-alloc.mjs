@@ -83,7 +83,7 @@ ok(() => assert.equal(carriedBpFrom({ carriedWeight: null, maxWeight: 2400 }), n
 // 6. Error mapping: details.code and top-level codes produce Chinese messages.
 ok(() => {
   const error = new ConfigApiError(422, { error: '設定驗證失敗', details: [{ path: 'supply.potionWeights', code: 'SUPPLY_WEIGHT_SUM_EXCEEDED' }] });
-  assert.equal(error.code, 'SUPPLY_WEIGHT_SUM_EXCEEDED'); assert.match(error.message, /必須低於回城負重/);
+  assert.equal(error.code, 'SUPPLY_WEIGHT_SUM_EXCEEDED'); assert.match(error.message, /超出範圍/);
 });
 for (const code of ['SUPPLY_WEIGHT_INVALID', 'CONFIG_EXECUTOR_UNAVAILABLE', 'SUPPLY_WEIGHT_NATIVE_UNAVAILABLE', 'SUPPLY_WEIGHT_MIGRATION_UNAVAILABLE'])
   ok(() => assert.match(new ConfigApiError(422, { error: code }).message, /[一-鿿]/));

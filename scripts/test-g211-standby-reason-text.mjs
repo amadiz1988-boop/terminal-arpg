@@ -80,9 +80,9 @@ test('共用的 base 句只說發生什麼與怎麼做，不宣稱掛機已停�
   assert.deepEqual(claims, [], claims.join('\n'));
 });
 
-test('INVENTORY_MAJOR_OVERWEIGHT 照 SC_WEIGHT90 的語意：負重達九成、暫停的是攻擊', () => {
+test('INVENTORY_MAJOR_OVERWEIGHT（G8L-211 取消負重顯示）：玩家只看到背包空間受限、暫停的是攻擊，不出現負重／九成', () => {
   const sentence = standbyNotice(loadPage(), 'INVENTORY_MAJOR_OVERWEIGHT');
-  assert.match(sentence, /九成/);
+  assert.doesNotMatch(sentence, /負重|重量|九成/);
   assert.match(sentence, /暫停攻擊/);
   assert.doesNotMatch(sentence, /上限|無法行動/);
 });
