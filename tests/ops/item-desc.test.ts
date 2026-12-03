@@ -50,6 +50,9 @@ test('詳情窗：台服說明蓋過「資料不足」與目錄文字；沒有�
   const root = make('section'), desc = make('p');
   root.querySelector = (selector: string) => selector === '#cardArtPreviewDescription' ? desc : null;
   const model = detail.buildModel({ itemId: FIRST_AID, name: '急救箱' }, { itemId: FIRST_AID, name: '急救箱', asset: null });
+  const cat = (description: string) => detail.buildModel({ itemId: 501, name: 'x', description }, { itemId: 501, name: 'x', asset: null }).description;
+  expect(cat('裝備於頭上。\n重量: 0\n※備註')).toBe('裝備於頭上。\n※備註'); // 目錄舊說明（退回用）同樣去重量
+  expect(cat('重量: 5')).toBe('【資料不足，無法確認】');
   expect(model.description).toBe('【資料不足，無法確認】'); // 目錄沒有急救箱：main 上這就是畫面（R57）
   const lines = ['恢復HP的急救箱。', '^000088HP恢復^000000'];
   expect(await detail.loadIndexedDescription(root, model, async () => lines, () => true)).toBe(true);
@@ -58,6 +61,16 @@ test('詳情窗：台服說明蓋過「資料不足」與目錄文字；沒有�
   expect(await detail.loadIndexedDescription(root, model, async () => null, () => true)).toBe(false);
   expect(desc.textContent).toBe('目錄原文');
   expect(await detail.loadIndexedDescription(root, model, async () => lines, () => false)).toBe(false); // 已換件／已關
+  // 等待中不閃目錄舊說明（可能帶重量行）：先「載入中…」，有台服說明才換成台服；沒有才還原
+  desc.textContent = '重量 : 5 目錄舊說明';
+  let release!: (v: string[] | null) => void;
+  const pending = detail.loadIndexedDescription(root, model, () => new Promise(r => { release = r; }), () => true);
+  expect(desc.textContent).toBe('載入中…');
+  release(null);
+  expect(await pending).toBe(false);
+  expect(desc.textContent).toBe('重量 : 5 目錄舊說明');
+  desc.textContent = '目錄原文';
+  expect(await detail.loadIndexedDescription(root, model, async () => { throw new Error('x'); }, () => true)).toBe(false); // 載入失敗也還原
   expect(desc.textContent).toBe('目錄原文');
   for (const bad of [{}, { itemId: 0 }, { itemId: -3 }, { itemId: 'x' }, { itemId: null }, null, undefined])
     expect(await detail.loadIndexedDescription(root, bad, async () => lines, () => true)).toBe(false);
@@ -121,6 +134,19 @@ test('產生器：只取台服欄；去掉重量行與「_」分隔行；韓文�
   expect(locateDescription(7, [row(['說明 중 한국어'])])).toBeNull(); // 台服欄混入韓文：整筆不收
   expect(locateDescription(7, [row(['(null)'])])).toBeNull();
   expect(locateDescription(7, [row(['重量 : 5'])])).toBeNull(); // 去掉後沒東西
+  // 重量片段在任何位置：行中／行尾／全形冒號／空白變體／色碼夾雜／前綴詞；去掉後行變空就刪行，殘留分隔符號一併清
+  const cut = (line: string) => locateDescription(7, [row(['說明', line])]);
+  expect(cut('防禦 :  ^77777725^000000      重量 : ^777777100^000000')).toEqual(['說明', '防禦 :  ^77777725']);
+  expect(cut('位置 : 頭上 重量 :5  要求 : 3')).toEqual(['說明', '位置 : 頭上   要求 : 3']);
+  expect(cut('攻擊 : 5 / 重量: 3')).toEqual(['說明', '攻擊 : 5']);
+  expect(cut('重量：^777777 10^000000')).toEqual(['說明']);
+  expect(cut('^777777重量 　:　^7777775^000000')).toEqual(['說明']); // 全形空白
+  expect(cut('本箱重量 : ^77777710^000000')).toEqual(['說明']);
+  expect(cut('位置 : ^777777頭上/中/下^000000 重量 : ^777770^000000')).toEqual(['說明', '位置 : ^777777頭上/中/下']);
+  expect(cut('攻擊 : 5 重量 : 1 防禦 : 2 重量 : 3')).toEqual(['說明', '攻擊 : 5  防禦 : 2']); // 同行多處
+  expect(cut('重量 : 5 / 攻擊 : 3')).toEqual(['說明', '攻擊 : 3']); // 前導分隔符號
+  expect(cut('位置 : A 重量 : ^7777775^000000 要求 : 3')).toEqual(['說明', '位置 : A  要求 : 3']); // 數字後的收尾色碼一併清
+  expect(cut('以重量和揮舞速度來制伏敵人')).toEqual(['說明', '以重量和揮舞速度來制伏敵人']); // 散文不動
   expect(locateDescription(8, [row(['說明'])])).toBeNull();
 });
 
@@ -133,8 +159,12 @@ test('索引檔：每筆都是繁中、無韓文、無色碼以外的怪字、�
     const text = lines.join('\n');
     expect(text).toMatch(/[㐀-鿿]/u);
     expect(text).not.toMatch(HANGUL);
-    expect(lines.some(l => /^\s*重量\s*[:：]/u.test(l.replace(/\^[0-9a-f]{6}/giu, '')))).toBe(false);
+    // 全部 17,945 件：任何位置都不剩「重量 : N」欄位（行首／行中／行尾、半全形冒號、色碼夾雜）。
+    // 只有 35 件的說明散文本身含「重量」二字（如「以重量和揮舞速度…」），不是欄位，不動它。
+    expect(lines.some(l => /重量\s*[:：]/u.test(l.replace(/\^[0-9a-f]{6}/giu, '')))).toBe(false);
+    expect(lines.every(l => l.trim() !== '' && l.trim() !== '_')).toBe(true);
   }
+  expect(entries.filter(([, lines]) => lines.join('').includes('重量')).length).toBe(35);
   expect(entries.some(([id]) => id === FIRST_AID)).toBe(true);
   // 端點不提供整表
   expect(Object.keys(getItemDescriptions(entries.map(e => e[0])).descriptions).length).toBeLessThanOrEqual(20);
