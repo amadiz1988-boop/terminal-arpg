@@ -473,7 +473,10 @@ export function createRblStage({ scope, mapAlias = null, mapShift = null, tables
     standInMobs(scope.mobsAbsent);
     installLookTables(tables ?? {});
     setupMusic();
-    ready = false;
+    // A new base of the map already shown is Legacy's same-map teleport (Renderer/MapRenderer.js:180 the same map, :243-252 basic TP): Renderer.stop (:172)
+    // leaves its last frame on the screen under the black fade (UI/Background.js:339-372 remove), so the eye keeps showing it; only another map waits for a first frame.
+    const teleport = ready && map === frame.map;
+    if (!teleport) ready = false;
     if (occluderWas === null) occluderWas = GraphicsSettings.occluderFade;
     GraphicsSettings.occluderFade = 'dither';
     if (followerLook) installGuardianNames(guardians.names);
@@ -487,7 +490,7 @@ export function createRblStage({ scope, mapAlias = null, mapShift = null, tables
     Session.Entity.set({ objecttype: Entity.TYPE_PC, GID: at.id, ...appearance, PosDir: [heroX, heroY, at.dir], speed: at.spd, clevel: at.lv, state: at.st });
     dressHero(Session.Entity, tuple);
     MapRenderer.onLoad = () => {
-      ready = true; drawn = 0; // MapRenderer.js:607 has just asked BGM.play for this map
+      ready = true; if (!teleport) drawn = 0; // MapRenderer.js:607 has just asked BGM.play for this map
       musicPlayback();
       Session.Entity.set({ PosDir: [heroX, heroY, self.dir], GID: Session.AID });
       EntityManager.add(Session.Entity);
