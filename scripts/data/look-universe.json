@@ -1,7 +1,7 @@
 {
   "schema": "look-universe-v1",
   "sources": {
-    "native": "ad882d8756905c4b24023b4b8522107233ff1f84a166361b5dff7477c8e261a6",
+    "native": "ba0ec58b5491e1065b39f298e5f79e6f4f3f0775ac1fddcb916924031ecc2c46",
     "client": "0877cbe2e075bfe2985bd9e7f01f9795d647d2caa0c93c23644749e25534440a",
     "legacy": "bce2bfdc0a045165e12d9b719ec4c811b921620cf5b5ef15d5a4c8accdf6713b"
   },
@@ -17,7 +17,8 @@
     "monster": ["src/map/map.cpp:4280"],
     "hatfx": ["src/map/script.hpp:1909"],
     "npc": ["src/map/map.cpp:4280","src/map/npc.hpp:247"],
-    "item": ["src/map/itemdb.cpp:623"]
+    "item": ["src/map/itemdb.cpp:623"],
+    "ride": ["src/map/status.hpp:3024","src/map/pc.cpp:11311"]
   },
   "counts": {
     "jobs": 194,
@@ -34,7 +35,9 @@
     "monster": 1559,
     "hatfx": 148,
     "npc": 971,
-    "item": 2025
+    "item": 2025,
+    "rideOption": 15,
+    "cart": 14
   },
   "jobs": [
     {"id":0,"const":"JOB_NOVICE","sexes":["male","female"],"at":["src/common/mmo.hpp:889"]},
@@ -8195,5 +8198,29 @@
     {"id":1001434,"at":"db/re/mob_db.yml:123115"},
     {"id":1001435,"at":"db/re/mob_db.yml:122913"},
     {"id":1001436,"at":"db/re/mob_db.yml:122510"}
-  ]
+  ],
+  "ride": {
+    "option": [
+      {"id":8,"const":"OPTION_CART1","at":"src/map/status.hpp:3029"},
+      {"id":128,"const":"OPTION_CART2","at":"src/map/status.hpp:3033"},
+      {"id":256,"const":"OPTION_CART3","at":"src/map/status.hpp:3034"},
+      {"id":512,"const":"OPTION_CART4","at":"src/map/status.hpp:3035"},
+      {"id":1024,"const":"OPTION_CART5","at":"src/map/status.hpp:3036"},
+      {"id":16,"const":"OPTION_FALCON","at":"src/map/status.hpp:3030"},
+      {"id":32,"const":"OPTION_RIDING","at":"src/map/status.hpp:3031"},
+      {"id":524288,"const":"OPTION_DRAGON1","at":"src/map/status.hpp:3045"},
+      {"id":1048576,"const":"OPTION_WUG","at":"src/map/status.hpp:3046"},
+      {"id":2097152,"const":"OPTION_WUGRIDER","at":"src/map/status.hpp:3047"},
+      {"id":4194304,"const":"OPTION_MADOGEAR","at":"src/map/status.hpp:3048"},
+      {"id":8388608,"const":"OPTION_DRAGON2","at":"src/map/status.hpp:3049"},
+      {"id":16777216,"const":"OPTION_DRAGON3","at":"src/map/status.hpp:3050"},
+      {"id":33554432,"const":"OPTION_DRAGON4","at":"src/map/status.hpp:3051"},
+      {"id":67108864,"const":"OPTION_DRAGON5","at":"src/map/status.hpp:3052"}
+    ],
+    "carts": {
+      "min": 0,
+      "max": 13,
+      "at": ["src/common/mmo.hpp:1209","src/map/pc.cpp:11392"]
+    }
+  }
 }

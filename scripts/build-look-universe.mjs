@@ -18,6 +18,9 @@
 //           npc_shown: JT_WARPNPC, JT_HIDDEN_WARP_NPC, JT_INVISIBLE, JT_FAKENPC) are left out.
 //   item    (G8L-211 H3) the floor items a monster drops: mob_db Drops / MvpDrops `- Item: <AegisName>` (each id's first line), sent as
 //           clif.cpp client_nameid = itemdb_viewid (AliasName's nameid, as weapon) else the nameid. Items players or scripts drop are not listed.
+//   ride    (G8L-211 H6) what a player can ride or bring along: the e_option bits (src/map/status.hpp) Legacy turns into a mount body
+//           (RIDING / DRAGON1-5 / WUGRIDER / MADOGEAR -> MountTable), a falcon (FALCON), a wolf (WUG) and a cart (CART1-5), sent as clif.cpp
+//           ZC_STATE_CHANGE effectState; carts 0..MAX_CARTS (pc.cpp pc_setcart; src/common/mmo.hpp MAX_CARTS at the PACKETVER in force).
 // Client tables (CI has no client): scripts/data/look-universe-client.json, refreshed with --client <ro-client-full root>.
 // Usage: node scripts/build-look-universe.mjs [--native <rAthena root>] [--client <ro-client-full>] [--check]
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -35,6 +38,7 @@ const LEGACY_DB = 'ops/ro-stack/dashboard/vendor/rbl/DB/DBManager.js';
 export const NATIVE_FILES = {
   enum: 'src/common/mmo.hpp', pc: 'src/map/pc.cpp', itemdb: 'src/map/itemdb.cpp', map: 'src/map/map.cpp',
   script: 'src/map/script.hpp', client: 'conf/battle/client.conf', items: 'db/re/item_db.yml', npc: 'src/map/npc.hpp',
+  status: 'src/map/status.hpp', packets: 'src/config/packets.hpp', custom: 'src/custom/defines_pre.hpp',
 };
 const NPC_ROOT = 'npc/re/scripts_main.conf';
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
@@ -203,6 +207,41 @@ export function npcRows(read, classIds, mobAegis = new Map()) {
   return [...rows.values()].sort((a, b) => a.id - b.id);
 }
 
+// G8L-211 H6: the e_option bits Legacy draws something for (Engine/MapEngine/Entity.js:154-209, Renderer/Entity/EntityState.js:390-405).
+export const RIDE_OPTIONS = Object.freeze(['OPTION_CART1', 'OPTION_CART2', 'OPTION_CART3', 'OPTION_CART4', 'OPTION_CART5', 'OPTION_FALCON', 'OPTION_RIDING',
+  'OPTION_DRAGON1', 'OPTION_WUG', 'OPTION_WUGRIDER', 'OPTION_MADOGEAR', 'OPTION_DRAGON2', 'OPTION_DRAGON3', 'OPTION_DRAGON4', 'OPTION_DRAGON5']);
+// The PACKETVER the build uses: src/custom/defines_pre.hpp's own #define, else packets.hpp's default (its #ifndef PACKETVER).
+export function packetVersion(customText, packetsText) {
+  const own = /^[ \t]*#define[ \t]+PACKETVER[ \t]+(\d+)/m.exec(customText) ?? /^[ \t]*#define[ \t]+PACKETVER[ \t]+(\d+)/m.exec(packetsText);
+  if (!own) throw Error('PACKETVER not found');
+  return Number(own[1]);
+}
+// MAX_CARTS as the preprocessor picks it: #if / #elif PACKETVER >= N are evaluated, any other #if keeps its first branch live and its #else dead.
+export function maxCarts(mmoText, packetver) {
+  const stack = []; let live = true, found = null;
+  mmoText.split('\n').forEach((line, i) => {
+    const t = line.trim(), cond = /^#(el)?if\s+PACKETVER\s*>=\s*(\d+)\s*$/.exec(t);
+    if (cond && !cond[1]) { const ok = packetver >= Number(cond[2]); stack.push({ outer: live, taken: ok }); live = live && ok; }
+    else if (/^#if/.test(t)) { stack.push({ outer: live, taken: true }); }
+    else if (cond || /^#else\b/.test(t)) {
+      const top = stack.at(-1); if (!top) throw Error(`mmo.hpp:${i + 1} unbalanced`);
+      const ok = !top.taken && (!cond || packetver >= Number(cond[2])); live = top.outer && ok; top.taken ||= ok;
+    } else if (/^#endif\b/.test(t)) live = stack.pop()?.outer ?? true;
+    else if (live) { const max = /^#define\s+MAX_CARTS\s+(\d+)/.exec(t); if (max) found = { max: Number(max[1]), at: `${NATIVE_FILES.enum}:${i + 1}` }; }
+  });
+  if (!found) throw Error('mmo.hpp: MAX_CARTS not defined at this PACKETVER');
+  return found;
+}
+export function rideRows(native) {
+  const option = RIDE_OPTIONS.map(name => {
+    const m = new RegExp(`^\\s*${name}\\s*=\\s*(0x[0-9a-f]+)`, 'mi').exec(native.status);
+    if (!m) throw Error(`status.hpp lacks ${name}`);
+    return { id: Number(m[1]), const: name, at: `${NATIVE_FILES.status}:${lineOf(native.status, m.index)}` };
+  });
+  const carts = maxCarts(native.enum, packetVersion(native.custom, native.packets));
+  return { option, carts: { min: 0, max: carts.max, at: [carts.at, at(NATIVE_FILES.pc, native.pc, 'bool pc_setcart(')] } };
+}
+
 // ---------------------------------------------------------------- Legacy conversion (vendored roBrowserLegacy 00018f7, verbatim methods)
 const legacySource = () => readFileSync(join(repo, LEGACY_DB), 'utf8');
 export async function legacyDb(classNum) {
@@ -262,6 +301,7 @@ export async function deriveLookUniverse(native, client) {
     hatfx: [...hatUse.values()].sort((a, b) => a.id - b.id).map(r => ({ ...r, items: [...r.items].sort((a, b) => a - b) })),
     npc: npcRows(native.readNpc, npcClassIds(native.npc), native.mobAegis),
     item: dropRows(native.mobFiles, byAegis, sent),
+    ride: rideRows(native),
   };
   const rule = {
     jobs: [at(NATIVE_FILES.enum, native.enum, 'enum e_job'), at(P, pc, 'int32 pc_mapid2jobid(')],
@@ -272,6 +312,7 @@ export async function deriveLookUniverse(native, client) {
     hatfx: [at(NATIVE_FILES.script, native.script, 'enum e_hat_effects')],
     npc: [at(NATIVE_FILES.map, native.map, `map_reloadnpc_sub("${NPC_ROOT}")`), at(NATIVE_FILES.npc, native.npc, 'enum e_job_types')],
     item: [at(NATIVE_FILES.itemdb, native.itemdb, 'item->view_id = view_data->nameid')],
+    ride: [at(NATIVE_FILES.status, native.status, 'enum e_option'), at(P, pc, 'void pc_setoption(')],
   };
   return { universe, rule };
 }
@@ -333,7 +374,8 @@ export async function buildLookUniverse(nativeRoot, client) {
       hairStyle: universe.hair.style.max - universe.hair.style.min + 1, hairColor: universe.hair.color.max - universe.hair.color.min + 1,
       clothColor: universe.hair.cloth.max - universe.hair.cloth.min + 1, weapon: count(universe.weapon), shield: count(universe.shield),
       headTop: count(universe.head.top), headMid: count(universe.head.mid), headLow: count(universe.head.low), robe: count(universe.robe),
-      monster: count(universe.monster), hatfx: count(universe.hatfx), npc: count(universe.npc), item: count(universe.item) },
+      monster: count(universe.monster), hatfx: count(universe.hatfx), npc: count(universe.npc), item: count(universe.item),
+      rideOption: count(universe.ride.option), cart: universe.ride.carts.max - universe.ride.carts.min + 1 },
     ...universe };
 }
 
