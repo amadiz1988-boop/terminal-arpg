@@ -101,7 +101,7 @@ function validate(event) {
   if (event.id !== undefined && event.id <= 0) return 'invalid_id';
   if (event.e === 'look' && !tuple(event.look)) return 'invalid_look';
   if (event.e === 'in') {
-    if (!['pc', 'mob'].includes(event.kd) || !['spawn', 'sight'].includes(event.src) ||
+    if (!['pc', 'mob', 'npc'].includes(event.kd) || !['spawn', 'sight'].includes(event.src) ||
         event.spd < 0 || event.st < 0 || event.st > 2 || event.dir < 0 || event.dir > 7) return 'invalid_in';
     if ((event.look !== undefined && !tuple(event.look)) ||
         (event.nm !== undefined && typeof event.nm !== 'string') ||
@@ -126,8 +126,8 @@ function cueBudget(event) {
   return 1 + hands * Math.max(1, event.div) + hits;
 }
 const clamp = value => Math.max(0, Math.min(1, value));
-// Entity.TYPE_* (Renderer/Entity/Entity.js:102-124) of sight's two kinds.
-const objecttype = kd => kd === 'pc' ? OdinEntity.TYPE_PC : OdinEntity.TYPE_MOB;
+// Entity.TYPE_* (Renderer/Entity/Entity.js:102-124) of sight's kinds (G8L-211 H4: npc, display only).
+const objecttype = kd => kd === 'pc' ? OdinEntity.TYPE_PC : kd === 'npc' ? OdinEntity.TYPE_NPC : OdinEntity.TYPE_MOB;
 // rAthena's speed (Native in.spd / mv.spd): a walking packet writes walk.speed before MoveData (Entity.js:338-341, PacketStructure.js:12753);
 // one that is not a positive integer is left out, so the speed so far stays (declared deviation N5-a).
 const speedOf = spd => Number.isSafeInteger(spd) && spd > 0 ? spd : undefined;

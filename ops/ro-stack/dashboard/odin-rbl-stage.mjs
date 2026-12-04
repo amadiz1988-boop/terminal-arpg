@@ -163,6 +163,7 @@ const KINDS = [
   ['hat', /^data\/sprite\/\xbe\xc7\xbc\xbc\xbb\xe7\xb8\xae\//i], // 악세사리
   ['robe', /^data\/sprite\/\xb7\xce\xba\xea\//i], // 로브
   ['monster', /^data\/sprite\/\xb8\xf3\xbd\xba\xc5\xcd\//i], // 몬스터
+  ['npc', /^data\/sprite\/npc\//i], // G8L-211 H4: NPC bodies (DB.getBodyPath data/sprite/npc/)
   ['palette', /^data\/palette\//i],
   ['map', /^data\/([^/]+\.(rsw|gnd|gat)$|texture\/|model\/)/i],
 ];

@@ -20,7 +20,7 @@ Flow checker另有已查明的版本差異：337321ad snapshot缺既有registry�
 - `ev`：`ev:[…]` 保留事件順序，`ss` 在同 base 內遞增。
 - `end`：`why:"CLOSE"|"OWNER"|"GONE"`。owner 改變（含同 token 重連的 owner 事件）都清旗標／ring；新 owner 必須重新送 on，不繼承開眼。
 - `odin_eye {on:boolean,viewerToken:string}` 規劃走既有 command/M1 通道；驗角色擁有權、resident SERVER_AGENT、目前 owner token，成功 dirty `eye:{on}`；on 排 base，off 排 end。每角色 2/s admission，未知欄位拒絕。這不是本批新增的可呼叫 action。
-- 捕捉只限開眼的 `sd != nullptr && sd->fd == 0` 代理；角色實體只收 PC/MOB；另收下表明列的地面技能單位 unit/unitdel（不是新增 NPC／寵物等角色實體）。維持原廠收件人、隱身、chat、ally 與 HP 可見性。0 capture SQL、0 新 timer，flush 使用既有 100 ms tick。
+- 捕捉只限開眼的 `sd != nullptr && sd->fd == 0` 代理；角色實體只收 PC/MOB/NPC（G8L-211 H4：NPC 只顯示不互動；隱形、停用、隱藏的動態 NPC、warp 與 JT_INVISIBLE／JT_FAKENPC／JT_WARPNPC／JT_HIDDEN_WARP_NPC 類不送，照 clif_spawn／clif_getareachar_unit；部署順序 Web 先、Native 後：舊 Web 收到 kd "npc" 會拒整幀）；另收下表明列的地面技能單位 unit/unitdel（不是新增寵物等角色實體）。維持原廠收件人、隱身、chat、ally 與 HP 可見性。0 capture SQL、0 新 timer，flush 使用既有 100 ms tick。
 
 ## §6.2 事件列及親查原碼
 
@@ -28,7 +28,7 @@ Flow checker另有已查明的版本差異：337321ad snapshot缺既有registry�
 
 | e | JSON 欄位（另皆有 at） | 親查來源與語意 |
 |---|---|---|
-| in / spawn | id,kd:"pc"\|"mob",cls,x,y,dir,st:0\|1\|2,spd,opt,lv,nm?,hp?,mhp?,look?:12-tuple,src:"spawn" | clif.cpp:1683–1703 `clif_spawn`；1216–1317 `clif_spawn_unit` 的來源、外觀、座標與條件 HP。不是 DB NEARBY。 |
+| in / spawn | id,kd:"pc"\|"mob"\|"npc",cls,x,y,dir,st:0\|1\|2,spd,opt,lv,nm?,hp?,mhp?,look?:12-tuple,sz?:0\|1\|2（只 npc：nd->size；1/2 由 Web 接 NOTIFY_EFFECT2 421/423，照 clif.cpp `clif_spawn`／`clif_getareachar_unit` 的 EF_BABYBODY2／EF_GIANTBODY2）,src:"spawn" | clif.cpp:1683–1703 `clif_spawn`；1216–1317 `clif_spawn_unit` 的來源、外觀、座標與條件 HP。不是 DB NEARBY。 |
 | in / sight | 同上，src:"sight"；走路時 w?:{tx,ty,t0} | clif.cpp:5670–5697 insight；5037–5074 先過隱身／NPC／cloak 過濾，再選 idle 或 walking；1044–1154 idle 欄位；1372–1454 walking 的 status、外觀、MoveData、tick。 |
 | mv | id,fx,fy,tx,ty,t0 | clif.cpp:2069–2091 `clif_move`→walking，1417 MoveData，1399 moveStartTime；自己 walkok 見2056–2066。不是從兩次座標猜移動。 |
 | stop | id,x,y | clif.cpp:2207–2221 `clif_fixpos`／ZC_STOPMOVE。 |

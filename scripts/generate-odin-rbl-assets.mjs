@@ -157,7 +157,9 @@ export async function run(mode, { clientRoot, stage = null, log = console.log } 
   // R3: every monster Native can push (look-universe monster: spawns, summons, MVP slaves; scripts/data/look-universe.json) besides the covered
   // maps' spawns, so the stand-in for a sprite the tree lacks (odin-rbl-stage) is only for what the client itself lacks.
   const mobs = [...new Set([...world.covered.flatMap(map => spawns.get(map) ?? []), ...readUniverse(repo).universe.monster.map(row => row.id)])].sort((a, b) => a - b);
-  const actors = { mobs, jobs, ...actorNames({ mobs, jobs, manifest }) };
+  // G8L-211 H4: every NPC class Native's sight can send (look-universe npc: the NPCs the loaded scripts place), drawn by Legacy's getBodyPath.
+  const npcs = readUniverse(repo).universe.npc.map(row => row.id);
+  const actors = { mobs, jobs, npcs, ...actorNames({ mobs, jobs, npcs, manifest }) };
   const { sexes, hairs } = selection.scope;
   // The follower guardians (gap 20): their client files, and their own body palettes made here (generated rows carry their bytes).
   const guardians = guardianAssets({ repo, manifest, clientRoot });

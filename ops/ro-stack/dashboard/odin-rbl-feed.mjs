@@ -7,8 +7,11 @@
 // NOTIFY_VANISH :4817, NOTIFY_ACT3 :10924. Values: docs/g211/sight-contract.md §6.2.
 // Rows still missing a translation are counted (PENDING), not turned into snapshots.
 
-// Legacy Renderer/Entity/Entity.js:110,115.
-const TYPE = Object.freeze({ pc: 0, mob: 5 });
+// Legacy Renderer/Entity/Entity.js:110,115,116 (rAthena clif_bl_type: an NPC is NPC_TYPE 6).
+const TYPE = Object.freeze({ pc: 0, mob: 5, npc: 6 });
+// G8L-211 H4: an NPC's size (Native in.sz, nd->size) reaches the original client right after its entry as EF_BABYBODY2 / EF_GIANTBODY2
+// (rAthena clif_getareachar_unit / clif_spawn, SZ_MEDIUM 1 / SZ_BIG 2); Legacy's EffectTable 421 / 423 set the entity's xSize / ySize.
+const SIZE_EFFECT = Object.freeze({ 1: 421, 2: 423 });
 const NEW_ENTRY = 'NOTIFY_NEWENTRY11';
 
 // sight-contract §6.2 look[12] -> the ZC_SPRITE_CHANGE2 type (rAthena look_type, Legacy onEntityViewChange Entity.js:1270-1409); weapon (2) and
@@ -40,13 +43,13 @@ export const ROUTES = Object.freeze({
     if (event.w) {
       pkt.moveStartTime = event.w.t0;
       pkt.MoveData = [event.x, event.y, event.w.tx, event.w.ty];
-      return withLook(['NOTIFY_MOVEENTRY11', pkt]);
+      return sized(withLook(['NOTIFY_MOVEENTRY11', pkt]));
     }
     pkt.PosDir = [event.x, event.y, event.dir];
     pkt.state = event.st;
     // A spawn (clif_spawn, 0x9fe NEWENTRY11: Native's `src: 'spawn'`) is the packet Legacy answers with the entry effect (onEntitySpam, Entity.js:225-236,
     // `instanceof NOTIFY_NEWENTRY*`); an entity that was already there (0x9ff STANDENTRY11) gets none.
-    return withLook([event.src === 'spawn' ? NEW_ENTRY : 'NOTIFY_STANDENTRY11', pkt]);
+    return sized(withLook([event.src === 'spawn' ? NEW_ENTRY : 'NOTIFY_STANDENTRY11', pkt]));
     // An entry that carries its look (spawn) dresses the entity as Legacy's entry packets do (Entity.set reads sex, head, weapon, shield, accessories,
     // palettes, robe); the body, which set() has no key for, follows as a view change.
     function withLook(entry) {
@@ -55,6 +58,11 @@ export const ROUTES = Object.freeze({
       Object.assign(entry[1], entryLook(look));
       ctx.looks.set(event.id, [...look.slice(0, 11), 0]);
       return [entry, ...lookPackets(event.id, look, ctx.looks)];
+    }
+    // The size effect follows the entry (and its look), as the original sends it after the unit (an NPC only: sight's in.sz).
+    function sized(out) {
+      if (event.kd !== 'npc' || !Object.hasOwn(SIZE_EFFECT, event.sz)) return out;
+      return [...(Array.isArray(out[0]) ? out : [out]), ['NOTIFY_EFFECT2', { AID: event.id, effectID: SIZE_EFFECT[event.sz] }]];
     }
   },
   // clif_sight.inc emits mv for an already visible entity, or the viewer's own walk ACK.
