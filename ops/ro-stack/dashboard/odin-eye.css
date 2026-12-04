@@ -71,6 +71,11 @@
 #game .combat-window > .odin-eye-damage {
   background: transparent !important;
 }
+/* 同圖瞬移的黑幕（odin-rbl-env/Background.js 的 .odin-eye-veil）也是直屬子元素：原廠是純黑遮罩（UI/Background.js _overlay），不吃煙燻玻璃
+   （R66 正式機：吃到 62% 玻璃時全黑只剩約 6 成暗）。 */
+#game .combat-window > .odin-eye-veil {
+  background: #000 !important;
+}
 #log .odin-eye-taken {
   color: transparent;
   text-shadow: none;
