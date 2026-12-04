@@ -18,8 +18,10 @@ const constants = source.match(/^const (?:SexTable|PRIEST_KNUCKLE_INCOMPATIBLE_J
 // isPlayer..getHeadPath: the body and head paths of every job (G8L-211 A1 rbl-full-closure, scripts/lib/odin-rbl-universe.mjs).
 const methods = ['isPlayer', 'isNPC', 'isMercenary', 'isHomunculus', 'getBodyPath', 'getHeadPath', 'isDoram', 'isShieldItem', 'isShield', 'hasJobShieldSprite', 'getShieldViewID', 'getWeaponType', 'getWeaponViewID',
   'getHeadPalPath', 'getBodyPalPath', 'getHatPath', 'getRobePath', 'getRobePathNoSex', 'getWeaponPath', 'getShieldPath',
-  'getWeaponTrail', 'getWeaponEffectPath'];
-export const DB = runInNewContext(`${constants.join('\n')}\n(class DB { ${methods.map(name => extractStaticMethod(source, name)).join('\n')} })`, tables);
+  'getWeaponTrail', 'getWeaponEffectPath', 'getCartPath', 'isHunter'];
+// G8L-211 H6: the hunter set isHunter reads (Engine/MapEngine/Entity.js:154: a falcon only on a hunter), a static field of DB.
+const hunters = source.match(/^\tstatic S_JOBS_HUNTER = new Set\(\[[\s\S]*?\]\);/m)[0];
+export const DB = runInNewContext(`${constants.join('\n')}\n(class DB { ${hunters}\n${methods.map(name => extractStaticMethod(source, name)).join('\n')} })`, tables);
 
 export function paperdollNames({ repo, jobs, sexes, hairs, manifest }) {
   const equipment = JSON.parse(readFileSync(join(repo, 'docs/ro-asset-index/equipment.json'), 'utf8')).entries;

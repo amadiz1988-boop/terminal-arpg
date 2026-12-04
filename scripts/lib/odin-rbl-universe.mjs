@@ -35,6 +35,9 @@ const order = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 // EntityView.js's module functions, run as they are (the vendored file, not a copy).
 const viewSource = readFileSync(new URL('../../ops/ro-stack/dashboard/vendor/rbl/Renderer/Entity/EntityView.js', import.meta.url), 'utf8');
 const { default: JobConst } = await import('../../ops/ro-stack/dashboard/vendor/rbl/DB/Jobs/JobConst.js');
+const { default: MountTable } = await import('../../ops/ro-stack/dashboard/vendor/rbl/DB/Jobs/MountTable.js');
+// The e_option bits updateEffectState mounts on (Renderer/Entity/EntityState.js:390-405 RIDING).
+export const RIDING = Object.freeze(['OPTION_RIDING', 'OPTION_DRAGON1', 'OPTION_DRAGON2', 'OPTION_DRAGON3', 'OPTION_DRAGON4', 'OPTION_DRAGON5', 'OPTION_WUGRIDER', 'OPTION_MADOGEAR']);
 const moduleFunction = name => extractStaticMethod(viewSource.replace(`\nfunction ${name}(`, `\n\tstatic ${name}(`), name);
 export const View = runInNewContext(`${viewSource.match(/^const CLASS_EQUIPMENT_EFFECTS = new Map\(\[[\s\S]*?\]\);/m)[0]}
 (class View { ${moduleFunction('getBodyVal')}
@@ -111,49 +114,71 @@ export function universeNames({ universe, manifest }) {
   const weapons = [...new Set([...universe.weapon.flatMap(row => [row.view, ...row.items]), ...combined].filter(id => id > 0))];
   const shields = [...new Set(universe.shield.flatMap(row => [row.view, ...row.items]).filter(id => id > 0))];
   for (const sex of [0, 1]) for (const view of hats) layer('hat', [sprite(DB.getHatPath(view, sex))]);
+  // One job and sex dressed in every look: { body, style } whether its body (and its body style's) is in the client; `own` loses the hairs it lacks.
+  // mounted (G8L-211 H6): the mount body a riding job wears (MountTable), with no body style and no shield (getShieldPath isMounted, EntityView.js:775).
+  const dress = (job, sex, own, mounted = false) => {
+    const got = { body: layer('body', [sprite(DB.getBodyPath(job, sex))]), style: true };
+    for (const pal of cloths) palette(DB.getBodyPalPath(job, pal, sex));
+    const look = styledBody(job);
+    if (look !== job && !mounted) {
+      got.style = layer('body', [sprite(DB.getBodyPath(job, sex, look))]);
+      for (const pal of cloths) palette(DB.getBodyPalPath(look, pal, sex));
+    }
+    for (const hair of hairs) {
+      if (!layer('head', [sprite(DB.getHeadPath(hair, job, sex))])) own.delete(hair);
+      for (const pal of colors) palette(DB.getHeadPalPath(hair, pal, job, sex));
+    }
+    // Robe: its own sprite, else the costume root's .spr with the job's .act (EntityView.js:913-923).
+    for (const view of robes) {
+      const path = DB.getRobePath(view, job, sex), root = DB.getRobePathNoSex(view, job, sex);
+      layer('robe', [sprite(path), path && root && [`${root}.spr`, `${path}.act`]]);
+    }
+    // Weapon: the look's sprite, else getWeaponViewID's, else (when that is the same path) the base type's (EntityView.js:892-911); its trail
+    // and glow follow the value drawn (:868-889); a class effect replaces the glow (:744-760).
+    const glow = View.getClassEquipmentEffectPath(job, sex);
+    layer('effect', [sprite(glow)], { optional: true });
+    for (const id of weapons) {
+      const first = DB.getWeaponPath(id, job, sex);
+      let value = DB.getWeaponViewID(id), second = DB.getWeaponPath(value, job, sex);
+      if (second === first) { value = DB.getWeaponType(id, true); second = DB.getWeaponPath(value, job, sex); }
+      layer('weapon', [sprite(first), sprite(second)]);
+      for (const one of new Set([id, value])) {
+        layer('trail', [sprite(DB.getWeaponTrail(one, job, sex))], { optional: true });
+        if (!glow) layer('effect', [sprite(DB.getWeaponEffectPath(one, job, sex, 0))], { optional: true });
+      }
+    }
+    // Shield (an offhand weapon item goes to getWeaponPath, DBManager.js:2425-2428): its sprite, else getShieldViewID's (EntityView.js:815-830).
+    for (const id of shields) layer('shield', [sprite(DB.getShieldPath(id, job, sex, mounted)), sprite(DB.getShieldPath(DB.getShieldViewID(id), job, sex, mounted))]);
+    return got;
+  };
   const jobs = [], styled = [], heads = new Map();
   for (const { id: job, sexes } of universe.jobs) {
     let bodies = true, style = true;
     const own = new Set(hairs);
     for (const sex of sexes.map(name => SEX[name])) {
-      if (!layer('body', [sprite(DB.getBodyPath(job, sex))])) bodies = false;
-      for (const pal of cloths) palette(DB.getBodyPalPath(job, pal, sex));
-      const look = styledBody(job);
-      if (look !== job) {
-        if (!layer('body', [sprite(DB.getBodyPath(job, sex, look))])) style = false;
-        for (const pal of cloths) palette(DB.getBodyPalPath(look, pal, sex));
-      }
-      for (const hair of hairs) {
-        if (!layer('head', [sprite(DB.getHeadPath(hair, job, sex))])) own.delete(hair);
-        for (const pal of colors) palette(DB.getHeadPalPath(hair, pal, job, sex));
-      }
-      // Robe: its own sprite, else the costume root's .spr with the job's .act (EntityView.js:913-923).
-      for (const view of robes) {
-        const path = DB.getRobePath(view, job, sex), root = DB.getRobePathNoSex(view, job, sex);
-        layer('robe', [sprite(path), path && root && [`${root}.spr`, `${path}.act`]]);
-      }
-      // Weapon: the look's sprite, else getWeaponViewID's, else (when that is the same path) the base type's (EntityView.js:892-911); its trail
-      // and glow follow the value drawn (:868-889); a class effect replaces the glow (:744-760).
-      const glow = View.getClassEquipmentEffectPath(job, sex);
-      layer('effect', [sprite(glow)], { optional: true });
-      for (const id of weapons) {
-        const first = DB.getWeaponPath(id, job, sex);
-        let value = DB.getWeaponViewID(id), second = DB.getWeaponPath(value, job, sex);
-        if (second === first) { value = DB.getWeaponType(id, true); second = DB.getWeaponPath(value, job, sex); }
-        layer('weapon', [sprite(first), sprite(second)]);
-        for (const one of new Set([id, value])) {
-          layer('trail', [sprite(DB.getWeaponTrail(one, job, sex))], { optional: true });
-          if (!glow) layer('effect', [sprite(DB.getWeaponEffectPath(one, job, sex, 0))], { optional: true });
-        }
-      }
-      // Shield (an offhand weapon item goes to getWeaponPath, DBManager.js:2425-2428): its sprite, else getShieldViewID's (EntityView.js:815-830).
-      for (const id of shields) layer('shield', [sprite(DB.getShieldPath(id, job, sex)), sprite(DB.getShieldPath(DB.getShieldViewID(id), job, sex))]);
+      const got = dress(job, sex, own);
+      bodies &&= got.body; style &&= got.style;
     }
     // The job's hit sounds (DB.getJobHitSound, DBManager.js:2666-2671).
     for (const wav of jobHitSounds(job)) layer('sound', [[`data/wav/${wav}`]]);
     if (bodies) { jobs.push(job); heads.set(job, [...own]); }
     if (bodies && style) styled.push(job);
   }
+  // G8L-211 H6: what Native's e_option bits (look-universe ride) make Legacy draw. A riding bit puts the job in MountTable[job]'s body
+  // (EntityState.js:390-405 updateEffectState; EntityView.js UpdateBody :265 job = costume), dressed as above when Native has no such job of its own;
+  // a cart is Entity 'CART_<n>' (Entity.js:539-560 setCart, Engine/MapEngine/Entity.js:195-210), a falcon '<job>_FALCON' on a hunter (:154-172),
+  // a wolf '<job>_WUG' (:174-192), all named by DB.getBodyPath (DBManager.js:1505-1547; getCartPath :2615).
+  const bits = new Set((universe.ride?.option ?? []).map(row => row.const)), own = new Set(universe.jobs.map(row => row.id));
+  if (RIDING.some(name => bits.has(name))) {
+    for (const { id: job, sexes } of universe.jobs) {
+      const mount = MountTable[job];
+      if (mount !== undefined && !own.has(mount)) for (const sex of sexes.map(name => SEX[name])) dress(mount, sex, new Set(), true);
+    }
+  }
+  const { min = 0, max = -1 } = universe.ride?.carts ?? {};
+  for (let cart = min; cart <= max; cart++) layer('cart', [sprite(DB.getBodyPath(`CART_${cart}`, 0))]);
+  if (bits.has('OPTION_FALCON')) for (const { id } of universe.jobs) if (DB.isHunter(id)) layer('falcon', [sprite(DB.getBodyPath(`${id}_FALCON`, 0))]);
+  if (bits.has('OPTION_WUG')) for (const { id } of universe.jobs) layer('wug', [sprite(DB.getBodyPath(`${id}_WUG`, 0))]);
   // The styles most covered jobs share are scope.hairs; a job with another set says so.
   const sets = new Map();
   for (const [job, own] of heads) { const key = own.join(','); sets.set(key, [...(sets.get(key) ?? []), job]); }
