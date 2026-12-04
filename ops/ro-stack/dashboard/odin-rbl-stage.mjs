@@ -205,11 +205,43 @@ export const STAND_IN_JOB = 1002;
 // same tick (EffectManager.js:299-323) and render takes the copy in the same pass (:576 size += repeatEffect): one frame that never ends. The tree
 // has bubble%d_1.str, not the bubble%d.str EffectTable.js:3506-3513 asks for map effect 109, so every map with it hung. Legacy's own lever,
 // _AlreadyRepeated (:286,:323), marks such a copy as having no successor; a copy that loads or fails later is repeated as Legacy does.
+let endingCopy = false; // set while a chain's third copy of a frame is made (below)
 const addEffect = EffectManager.add.bind(EffectManager);
 EffectManager.add = function (effect, Params) {
   if (effect?.needCleanUp) effect._AlreadyRepeated = true;
+  if (endingCopy) effect._AlreadyRepeated = true;
   return addEffect(effect, Params);
 };
+// G8L-211 R2 (crash audit): a repeat chain makes at most two copies in one frame. repeatEffect (EffectManager.js:286-323) spams a copy and
+// render takes it in the same pass (:578), so two same-frame loops remain: (1) after a long gap (tab hidden, eye shut) the first branch restarts
+// at the old endTick + repeatDelay (:288-297), a copy already over, so one frame replays every missed cycle (a portal 316/317, 200 ms a cycle:
+// 18000 copies after an hour); (2) a copy that ends in its first render (EffectPrim.js:47-66 init answers a known failed texture at once) is
+// repeated at the same tick (:298-305) forever. A chain is its Init, table row and duplicate (what repeatEffect copies; a first spam is alone
+// with its key in a tick, spam makes one per duplicate, :640-662). Its second copy of a frame starts now (the missed cycles are skipped, Legacy's
+// phase kept otherwise); a third gets no successor: the chain ends, as a copy born ended does above.
+let chainTick = null, chains = new Map();
+const spamEffect = EffectManager.spamEffect.bind(EffectManager);
+EffectManager.spamEffect = function (Params, ...rest) {
+  if (chainTick !== Renderer.tick) { chainTick = Renderer.tick; chains = new Map(); }
+  const rows = chains.get(Params.Init) ?? chains.set(Params.Init, new Map()).get(Params.Init);
+  const dups = rows.get(Params.effect) ?? rows.set(Params.effect, new Map()).get(Params.effect);
+  const made = (dups.get(Params.Inst.duplicateID) ?? 0) + 1;
+  dups.set(Params.Inst.duplicateID, made);
+  if (made === 2) Params.Inst.startTick = Math.max(Params.Inst.startTick, Renderer.tick);
+  endingCopy = made > 2;
+  try { return spamEffect(Params, ...rest); } finally { endingCopy = false; }
+};
+// G8L-211 R2: iOS Safari has no requestIdleCallback (app.js:4974). MemoryManager.clean marks a clean as running and then calls it
+// (Core/MemoryManager.js:137-141): the throw leaves the mark set, so nothing loaded is ever freed again and memory grows until the tab dies.
+// Legacy's own fallback for the same call is a timeout (Network/NetworkManager.js:92-97); its deadline here leaves the chunk time to work
+// (MemoryManager.js:146 stops at timeRemaining 0; at most 5 a chunk, :144). It is lent only while Legacy's clean runs: the page's own idle
+// checks (app.js:4973, odin-eye.js:621) keep their timeouts.
+if (typeof globalThis.requestIdleCallback !== 'function') {
+  const lend = run => { globalThis.requestIdleCallback = idle; try { return run(); } finally { delete globalThis.requestIdleCallback; } };
+  const idle = callback => setTimeout(() => lend(() => callback({ didTimeout: true, timeRemaining: () => 1 })), 1);
+  const clean = MemoryManager.clean;
+  MemoryManager.clean = (gl, now) => lend(() => clean(gl, now));
+}
 
 // Legacy's entry step for a player (Engine/MapEngine/Entity.js:212-221): the weapon pair through resolveEntityWeapons (an Assassin's two weapons
 // become one combined type, a shield item its view), then the body style, which set() has no key for.
