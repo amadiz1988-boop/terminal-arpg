@@ -27,6 +27,8 @@ import { paperdollNames, tables as legacyTables } from './lib/odin-rbl-paperdoll
 import { applyLookTables, clientNameTables, lookTables, readUniverse, universeNames } from './lib/odin-rbl-universe.mjs';
 import { musicNames } from './lib/odin-rbl-music.mjs';
 import { hatEffectNames } from './lib/odin-rbl-hatfx.mjs';
+import { ITEM_SPRITE, itemNames } from './lib/odin-rbl-items.mjs';
+import EffectConst from '../ops/ro-stack/dashboard/vendor/rbl/DB/Effects/EffectConst.js';
 import { generatedRow, guardianAssets } from './lib/odin-rbl-guardians.mjs';
 import { loadOwners } from './lib/private-asset-owners.mjs';
 import { keysFile, rblKeys, writeKeys } from './lib/asset-coverage-keys.mjs';
@@ -46,6 +48,8 @@ function put(file, bytes) {
 // onEntitySpam / onEntityVanish): refine ok / fail 154 / 155, pharmacy ok / fail 305 / 306, super novice and taekwon level up 338 / 582, the character
 // entry 344 and the teleport 304. Level up 371 / 158, MVP 68, the hero's 372, teleport 34 and entry 6 are already in the pack.
 export const ONE_SHOT_EFFECTS = Object.freeze([154, 155, 305, 306, 338, 582, 344, 304]);
+// G8L-211 H3: the pillar lights of a dropped item's drop effect (Renderer/Entity/EntityDropEffect.js:13-20 dropEffects, by dropeffectmode).
+export const DROP_EFFECTS = Object.freeze(['PINK', 'BLUE', 'YELLOW', 'PURPLE', 'GREEN', 'RED'].map(color => EffectConst[`DROPEFFECT_${color}`]));
 
 // The EffectTable rows of some ids with Legacy's sprite loader's own path for `../npc/` rows (skills, and the hat effects' numeric ids).
 function effectTable(ids) {
@@ -85,7 +89,7 @@ function hatEffectFiles(manifest, clientRoot) {
 function skillNames(manifest, clientRoot, mapEffects = []) {
   const { files } = JSON.parse(readFileSync(join(repo, FX_RECORD_PATH), 'utf8'));
   // mapEffects: the effect ids the maps' RSWs place (odin-rbl-mapfx.mjs); Legacy spams each one when the camera comes near (Renderer/Map/Effects.js:66-71).
-  const ids = [...new Set([200, 201, 202, ...ONE_SHOT_EFFECTS, ...mapEffects, ...Object.values(AttackEffectTable.PROJECTILE), ...Object.values(AttackEffectTable.SPAWN)])];
+  const ids = [...new Set([200, 201, 202, ...ONE_SHOT_EFFECTS, ...DROP_EFFECTS, ...mapEffects, ...Object.values(AttackEffectTable.PROJECTILE), ...Object.values(AttackEffectTable.SPAWN)])];
   const table = effectTable(ids);
   const { requests } = collectRequests(table);
   // EffectManager plays a row's wav when the effect starts (ef_*.wav): every wav of the whole EffectTable, not only the approved ids' (no sprite or texture added).
@@ -159,7 +163,11 @@ export async function run(mode, { clientRoot, stage = null, log = console.log } 
   const mobs = [...new Set([...world.covered.flatMap(map => spawns.get(map) ?? []), ...readUniverse(repo).universe.monster.map(row => row.id)])].sort((a, b) => a - b);
   // G8L-211 H4: every NPC class Native's sight can send (look-universe npc: the NPCs the loaded scripts place), drawn by Legacy's getBodyPath.
   const npcs = readUniverse(repo).universe.npc.map(row => row.id);
-  const actors = { mobs, jobs, npcs, ...actorNames({ mobs, jobs, npcs, manifest }) };
+  // G8L-211 H3: every item a monster drops (look-universe item): its iteminfo row, msgstringtable 183 and its sprites; an id iteminfo lacks is Legacy's
+  // unknownItem (DBManager.js:451-457, the 사과 sprite), as in the original.
+  const items = await itemNames({ universe: readUniverse(repo).universe, manifest, clientRoot });
+  const itemPaths = items.noRow.length ? [...items.paths, `${ITEM_SPRITE}\xbb\xe7\xb0\xfa`] : items.paths;
+  const actors = { mobs, jobs, npcs, itemsNoRow: items.noRow, ...actorNames({ mobs, jobs, npcs, items: itemPaths, manifest }) };
   const { sexes, hairs } = selection.scope;
   // The follower guardians (gap 20): their client files, and their own body palettes made here (generated rows carry their bytes).
   const guardians = guardianAssets({ repo, manifest, clientRoot });
@@ -172,7 +180,7 @@ export async function run(mode, { clientRoot, stage = null, log = console.log } 
   applyLookTables(legacyTables, looks);
   const everyLook = universeNames({ universe, manifest });
   const paperdoll = { found: [...new Set([...paperdollNames({ repo, jobs, sexes, hairs, manifest }), ...everyLook.found, ...guardians.found, ...guardians.generated.map(file => file.key)])],
-    absent: everyLook.absent, tables: { ...looks, sources } };
+    absent: everyLook.absent, tables: { ...looks, sources: { ...sources, ...items.sources }, items: items.items, msg: items.msg } };
   const skills = skillNames(manifest, clientRoot, mapEffects.ids);
   // G8L-211 A4: the hat effects Native can send (look-universe hatfx): Legacy's lub tables, each STR with its textures, the sprite effects of the numeric ids.
   const hatEffects = hatEffectNames({ universe, manifest, clientRoot, effectFiles: hatEffectFiles(manifest, clientRoot) });

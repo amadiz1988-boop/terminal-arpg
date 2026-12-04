@@ -25,16 +25,17 @@ export const COMMIT = '00018f7458da9a43a2cfddd47c85891bcf3537c3';
 export const gitBlobId = bytes => createHash('sha1').update(`blob ${bytes.length}\0`).update(bytes).digest('hex');
 
 export const ROOTS = Object.freeze(['Renderer/MapRenderer.js', 'Renderer/EntityManager.js', 'Renderer/EffectManager.js', 'Renderer/Effects/Damage.js',
-  'Audio/SoundManager.js', 'Renderer/Entity/Entity.js', 'Engine/MapEngine/Entity.js', 'Engine/MapEngine/Skill.js', 'Core/ThreadEventHandler.js']);
+  'Audio/SoundManager.js', 'Renderer/Entity/Entity.js', 'Engine/MapEngine/Entity.js', 'Engine/MapEngine/Skill.js', 'Core/ThreadEventHandler.js',
+  'Engine/MapEngine/Item.js']); // G8L-211 H3: the floor item handlers (onItemExistInGround / onItemSpamInGround / onItemInGroundVanish) and Renderer/ItemObject.js
 export const ALIASES = Object.freeze(['App', 'Audio', 'Controls', 'Core', 'DB', 'Engine', 'Loaders', 'Network', 'Plugins', 'Preferences', 'Renderer', 'UI', 'Utils', 'Vendors']);
 const BOUNDARY = ['UI/', 'Network/', 'Engine/', 'Controls/', 'Plugins/', 'App/'];
 // Packet handlers and the pure logic they use are vendored as they are (B0 REPORT §1.1).
-const ALLOW = new Set(['Engine/SessionStorage.js', 'Engine/MapEngine/Entity.js', 'Engine/MapEngine/Skill.js', 'Engine/MapEngine/OffhandWeapon.js', 'Engine/MapEngine/StatusEffects.js']);
+const ALLOW = new Set(['Engine/SessionStorage.js', 'Engine/MapEngine/Entity.js', 'Engine/MapEngine/Skill.js', 'Engine/MapEngine/OffhandWeapon.js', 'Engine/MapEngine/StatusEffects.js', 'Engine/MapEngine/Item.js']);
 // Hand shells: stub path under __stubs__/ -> file in odin-rbl-env/. Each must be imported by the closure (checked).
 export const HAND_STUBS = Object.freeze({ 'Network/NetworkManager.js': 'NetworkManager.js', 'Network/PacketVerManager.js': 'PacketVerManager.js', 'UI/Background.js': 'Background.js' });
 export const STUB_CORE = '_stub.js';
 // The numbers B0 measured; the test pins them too, so a closure change is a reviewed change.
-export const EXPECTED = Object.freeze({ files: 232, raw: 71, stubs: 42, handStubs: 3, autoStubs: 39 });
+export const EXPECTED = Object.freeze({ files: 234, raw: 71, stubs: 49, handStubs: 3, autoStubs: 46 }); // G8L-211 H3: + Engine/MapEngine/Item.js, Renderer/ItemObject.js and 7 UI shells Item.js imports
 
 const IMPORT_RE = /(\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)(['"])([^'"\n]+)\2/g;
 const lf = text => text.replaceAll('\r\n', '\n');

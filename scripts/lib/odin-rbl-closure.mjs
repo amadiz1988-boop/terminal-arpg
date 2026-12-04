@@ -184,11 +184,12 @@ export const jobHitSounds = job => JobHitSoundTable[job] || JobHitSoundTable[0];
 export const weaponHitSounds = () => [...new Set(Object.values(WeaponHitSoundTable).flat())];
 
 // The monsters', NPCs' and jobs' sprites (.spr + .act, Legacy's Entity.set loads both), each job's hit sounds and the weapons' hit sounds: { found, absent } against the client.
-export function actorNames({ mobs, jobs, npcs = [], manifest }) {
+export function actorNames({ mobs, jobs, npcs = [], items = [], manifest }) {
   const names = new Set();
   const sprite = path => { names.add(rblKey(`${path}.spr`)); names.add(rblKey(`${path}.act`)); };
   for (const mob of mobs) sprite(bodyPath(mob, 0));
   for (const npc of npcs) { const path = npcBodyPath(npc); if (path) sprite(path); }
+  for (const path of items) sprite(path); // G8L-211 H3: floor item sprites (scripts/lib/odin-rbl-items.mjs)
   for (const job of jobs) {
     for (const sex of [0, 1]) sprite(bodyPath(job, sex));
     for (const wav of jobHitSounds(job)) names.add(rblKey(`data/wav/${wav}`));

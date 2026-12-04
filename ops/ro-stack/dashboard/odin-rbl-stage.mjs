@@ -15,6 +15,7 @@ import EntityOverlay from './vendor/rbl/Renderer/Entity/EntityOverlay.js';
 import Camera from './vendor/rbl/Renderer/Camera.js';
 import EntityEngine from './vendor/rbl/Engine/MapEngine/Entity.js';
 import SkillEngine from './vendor/rbl/Engine/MapEngine/Skill.js';
+import ItemEngine from './vendor/rbl/Engine/MapEngine/Item.js'; // G8L-211 H3: floor items (ITEM_ENTRY / FALL_ENTRY / DISAPPEAR)
 import SoundManager from './vendor/rbl/Audio/SoundManager.js';
 import BGM from './vendor/rbl/Audio/BGM.js';
 import AudioPreferences from './vendor/rbl/Preferences/Audio.js';
@@ -130,8 +131,10 @@ function stateLook(look, job) {
 // accname / spriterobename (DBManager.js:647-666 Object.assign(HatTable / RobeTable)) and iteminfo's ClassNum (:5921-5934), as JSON rows because
 // the eye does not run Lua (plan B.5). The tree holds the paths those rows name; once per page, before Legacy draws anyone.
 // hatEffects: HatEffectInfo rows by effect id (G8L-211 A4).
+// items: iteminfo AddItem rows by item id, [unidentified name, unidentified resource, identified name, identified resource] (G8L-211 H3, the ground
+// items ItemObject.add draws: DB.getItemInfo / getItemPath); msg: msgstringtable rows by id (183, the ground item's name "%s: %d ea").
 let tablesSet = false;
-export function installLookTables({ hat = {}, robe = {}, classNum = {}, hatEffects = {} } = {}) {
+export function installLookTables({ hat = {}, robe = {}, classNum = {}, hatEffects = {}, items = {}, msg = {} } = {}) {
   if (tablesSet) return;
   tablesSet = true;
   // G8L-211 A4: HatEffectInfo (hateffectinfo.lub, DBManager.js:6775-6915 loadHatEffectInfo) is filled by DB.init, which the stage does not run; its rows
@@ -140,6 +143,12 @@ export function installLookTables({ hat = {}, robe = {}, classNum = {}, hatEffec
   Object.assign(HatTable, hat);
   Object.assign(RobeTable, robe);
   for (const [id, ClassNum] of Object.entries(classNum)) ItemTable[id] = { ...(typeof ItemTable[id] === 'object' && ItemTable[id]), ClassNum };
+  // G8L-211 H3: what AddItem puts in (DBManager.js:5911-5931, names already decoded by the generator) and loadTable's `_` to space (:909, :938).
+  for (const [id, [unidName, unidRes, idName, idRes]] of Object.entries(items)) ItemTable[id] = { ...(typeof ItemTable[id] === 'object' && ItemTable[id]),
+    unidentifiedDisplayName: unidName.replace(/_/g, ' '), unidentifiedResourceName: unidRes, identifiedDisplayName: idName.replace(/_/g, ' '),
+    identifiedResourceName: idRes, unidentifiedDescriptionName: [], identifiedDescriptionName: [] };
+  const getMessage = DB.getMessage; // MsgStringTable (:277) is filled by DB.init only; its rows answer getMessage (:3099-3105)
+  DB.getMessage = (id, defaultText) => (Object.hasOwn(msg, id) ? msg[id] : getMessage.call(DB, id, defaultText));
 }
 
 // G8L-211 A1 R3 (user 12/02: the self-written eye is retired, Legacy is always the eye's scene): every look is Legacy's to draw. A layer the tree
@@ -164,6 +173,7 @@ const KINDS = [
   ['robe', /^data\/sprite\/\xb7\xce\xba\xea\//i], // 로브
   ['monster', /^data\/sprite\/\xb8\xf3\xbd\xba\xc5\xcd\//i], // 몬스터
   ['npc', /^data\/sprite\/npc\//i], // G8L-211 H4: NPC bodies (DB.getBodyPath data/sprite/npc/)
+  ['item', /^data\/sprite\/\xbe\xc6\xc0\xcc\xc5\xdb\//i], // 아이템 (G8L-211 H3: DB.getItemPath, ground items)
   ['palette', /^data\/palette\//i],
   ['map', /^data\/([^/]+\.(rsw|gnd|gat)$|texture\/|model\/)/i],
 ];
@@ -340,6 +350,7 @@ function boot(aliases) {
   scopeOverlays();
   EntityEngine();
   SkillEngine();
+  ItemEngine();
   // A partial mv cannot use MOVEENTRY11: onEntitySpam also reapplies PC equipment and body.
   const move = hooks.get(PACKET.ZC.NOTIFY_MOVE);
   hooks.set(PACKET.ZC.NOTIFY_MOVE, pkt => {
