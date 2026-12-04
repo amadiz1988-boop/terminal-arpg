@@ -34577,6 +34577,8 @@
    "data/sprite/ÀÌÆÑÆ®/cconfine.spr",
    "data/sprite/ÀÌÆÑÆ®/darkbreath.act",
    "data/sprite/ÀÌÆÑÆ®/darkbreath.spr",
+   "data/sprite/ÀÌÆÑÆ®/emotion.act",
+   "data/sprite/ÀÌÆÑÆ®/emotion.spr",
    "data/sprite/ÀÌÆÑÆ®/fireball.act",
    "data/sprite/ÀÌÆÑÆ®/fireball.spr",
    "data/sprite/ÀÌÆÑÆ®/fvoice.act",
@@ -34601,6 +34603,12 @@
    "data/sprite/ÀÌÆÑÆ®/sight.spr",
    "data/sprite/ÀÌÆÑÆ®/smoke.act",
    "data/sprite/ÀÌÆÑÆ®/smoke.spr",
+   "data/sprite/ÀÌÆÑÆ®/status-curse.act",
+   "data/sprite/ÀÌÆÑÆ®/status-curse.spr",
+   "data/sprite/ÀÌÆÑÆ®/status-sleep.act",
+   "data/sprite/ÀÌÆÑÆ®/status-sleep.spr",
+   "data/sprite/ÀÌÆÑÆ®/status-stun.act",
+   "data/sprite/ÀÌÆÑÆ®/status-stun.spr",
    "data/sprite/ÀÌÆÑÆ®/torch_01.act",
    "data/sprite/ÀÌÆÑÆ®/torch_01.spr",
    "data/sprite/ÀÌÆÑÆ®/waterball.act",
@@ -34631,6 +34639,8 @@
    "data/sprite/ÀÌÆÑÆ®/¾È°³º£±â.spr",
    "data/sprite/ÀÌÆÑÆ®/¾î½ºÄùÀÌÅ©.act",
    "data/sprite/ÀÌÆÑÆ®/¾î½ºÄùÀÌÅ©.spr",
+   "data/sprite/ÀÌÆÑÆ®/¾óÀ½¶¯.act",
+   "data/sprite/ÀÌÆÑÆ®/¾óÀ½¶¯.spr",
    "data/sprite/ÀÌÆÑÆ®/ÀÏ¼¶.act",
    "data/sprite/ÀÌÆÑÆ®/ÀÏ¼¶.spr",
    "data/sprite/ÀÌÆÑÆ®/Ã¢.act",
@@ -151264,10 +151274,10 @@
   "absent": []
  },
  "runtimeDir": "public/ro/client/rbl",
- "treeSha256": "48e61f12bdd692be84daaeabfeacf63f0ed4a67c6ca259dc4c1a5b427d30c3ef",
- "fileCount": 104361,
- "objectCount": 73381,
- "totalBytes": 9732376013,
+ "treeSha256": "a0ff1a694eff6028c9061804e579e06aadbdabfcd244d3723a1ab97140ce7abf",
+ "fileCount": 104371,
+ "objectCount": 73391,
+ "totalBytes": 9732962278,
  "missing": [],
  "files": [
   {
@@ -767718,6 +767728,20 @@
    "sha256": "6d0fd25542388c410b39d906ac70c556ae88633f5c96c094a869bfe0567c7a37"
   },
   {
+   "key": "data/sprite/ÀÌÆÑÆ®/emotion.act",
+   "path": "data\\sprite\\이팩트\\emotion.act",
+   "source": "data0.grf",
+   "bytes": 438780,
+   "sha256": "cd2a4deec39c522cc10a8c8b2d265b7510f8273f42a7c3c881057caec856aa26"
+  },
+  {
+   "key": "data/sprite/ÀÌÆÑÆ®/emotion.spr",
+   "path": "data\\sprite\\이팩트\\emotion.spr",
+   "source": "data0.grf",
+   "bytes": 85268,
+   "sha256": "157f07c6ba2d9fedb8ebd262f179aee8159da014dc4953cca032fb5be1ba3b52"
+  },
+  {
    "key": "data/sprite/ÀÌÆÑÆ®/fireball.act",
    "path": "data\\sprite\\이팩트\\fireball.act",
    "source": "data0.grf",
@@ -767957,6 +767981,48 @@
     "record": "odin-fx-v1",
     "path": "sprite/%ec%9d%b4%ed%8c%a9%ed%8a%b8/smoke.spr"
    }
+  },
+  {
+   "key": "data/sprite/ÀÌÆÑÆ®/status-curse.act",
+   "path": "data\\sprite\\이팩트\\status-curse.act",
+   "source": "data0.grf",
+   "bytes": 6164,
+   "sha256": "207cf0595ed726c822d7f8e422f8631e5810f6114011d889327dd09e775d6b1f"
+  },
+  {
+   "key": "data/sprite/ÀÌÆÑÆ®/status-curse.spr",
+   "path": "data\\sprite\\이팩트\\status-curse.spr",
+   "source": "data0.grf",
+   "bytes": 16072,
+   "sha256": "a87081f2b7e7c626489a7f83f650e08ade5ff9361e164e5228106f084dae771e"
+  },
+  {
+   "key": "data/sprite/ÀÌÆÑÆ®/status-sleep.act",
+   "path": "data\\sprite\\이팩트\\status-sleep.act",
+   "source": "data0.grf",
+   "bytes": 5816,
+   "sha256": "c71ef229cae83bb9086705a2ce6a6b5ebb280d8de3d419978d4ff232eb432b0d"
+  },
+  {
+   "key": "data/sprite/ÀÌÆÑÆ®/status-sleep.spr",
+   "path": "data\\sprite\\이팩트\\status-sleep.spr",
+   "source": "data0.grf",
+   "bytes": 1100,
+   "sha256": "78c1a6e10b0f9e071a61edabee492cbb7c0fdff8bf3efefac2804eb692f136d0"
+  },
+  {
+   "key": "data/sprite/ÀÌÆÑÆ®/status-stun.act",
+   "path": "data\\sprite\\이팩트\\status-stun.act",
+   "source": "data0.grf",
+   "bytes": 1252,
+   "sha256": "71184e6ab15ab77b89261daf0830d6a01010126653ba86488c538df5b40ece13"
+  },
+  {
+   "key": "data/sprite/ÀÌÆÑÆ®/status-stun.spr",
+   "path": "data\\sprite\\이팩트\\status-stun.spr",
+   "source": "data0.grf",
+   "bytes": 1214,
+   "sha256": "112457e84f54e4a4a7e82ac6e02a2b4d362a05fbd8b951df6f0ad85118537503"
   },
   {
    "key": "data/sprite/ÀÌÆÑÆ®/torch_01.act",
@@ -768259,6 +768325,20 @@
     "record": "odin-fx-v1",
     "path": "sprite/%ec%9d%b4%ed%8c%a9%ed%8a%b8/%ec%96%b4%ec%8a%a4%ed%80%98%ec%9d%b4%ed%81%ac.spr"
    }
+  },
+  {
+   "key": "data/sprite/ÀÌÆÑÆ®/¾óÀ½¶¯.act",
+   "path": "data\\sprite\\이팩트\\얼음땡.act",
+   "source": "data0.grf",
+   "bytes": 18680,
+   "sha256": "0e75ac46ea2615b20415ad39ff388b6f61c588b4a6bd539b2c98141f3fda8359"
+  },
+  {
+   "key": "data/sprite/ÀÌÆÑÆ®/¾óÀ½¶¯.spr",
+   "path": "data\\sprite\\이팩트\\얼음땡.spr",
+   "source": "data0.grf",
+   "bytes": 11919,
+   "sha256": "7ff0ec1665e10632a3cdb36f668c52d19ebfc91a5fef54ce1019b0331e120ad2"
   },
   {
    "key": "data/sprite/ÀÌÆÑÆ®/ÀÏ¼¶.act",

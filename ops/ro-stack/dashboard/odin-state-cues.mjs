@@ -296,6 +296,7 @@ function status(event, prev, context, tables, scope) {
 }
 
 // Entity.js:535 onEntityEmotion: a frame above the head, once. Unknown emotion ids are skipped by Legacy; here they say why.
+// Parity reference only (test-g211-odin-state-cues-legacy compares it with Legacy's attachments.add): nothing draws this cue, Legacy draws the emotion itself.
 function emotion(event, prev, context, tables) {
   const e = tables.emotions;
   const base = { op: 'start', kind: 'emotion', actor: event.id, key: 'emotion', once: true };
