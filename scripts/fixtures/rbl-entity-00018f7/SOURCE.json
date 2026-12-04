@@ -306,6 +306,8 @@
     "Vendors/iconv-lite.js": "9603b2d1d61cacd3fd323d0a93a14fb27de31da7",
     "Vendors/libgif.js": "4568641458a65497ffcbf37acb1430dea2ccf2a0",
     "Vendors/wasmoon-lua5.1.js": "2a82226c4fc06b6c713fb6f255a3804635fade6a",
-    "Vendors/xmlparse.js": "19f2b1966bb3b34febcb3305547c60e43e141e15"
+    "Vendors/xmlparse.js": "19f2b1966bb3b34febcb3305547c60e43e141e15",
+    "Engine/MapEngine/Item.js": "2a2fe035fc4ea9fe5b50bbfaad9a3be277b60e58",
+    "Renderer/ItemObject.js": "f7d3d9a83b5a2f17b369d2c777e7d3d36689bd18"
   }
 }

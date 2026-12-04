@@ -83,6 +83,15 @@ export const ROUTES = Object.freeze({
   unit: event => ['SKILL_ENTRY5', { AID: event.id, creatorAID: event.src, xPos: event.x, yPos: event.y, job: event.kind,
     range: event.range, level: event.lv }],
   unitdel: event => ['SKILL_DISAPPEAR', { AID: event.id }],
+  // G8L-211 H3 floor items (Legacy ItemEngine, Engine/MapEngine/Item.js:39-66; PacketStructure ITAID/ITID/IsIdentified/xPos/yPos/subX/subY/count):
+  // a landing (clif_dropflooritem, src fall) is 0xadd ITEM_FALL_ENTRY3 with its drop effect (onItemSpamInGround), an item already on the ground
+  // (clif_getareachar_item, src sight) 0x9d ITEM_ENTRY (onItemExistInGround), a pickup / expiry / leaving sight 0xa1 ITEM_DISAPPEAR.
+  item(event) {
+    const pkt = { ITAID: event.id, ITID: event.nid, IsIdentified: event.idf, xPos: event.x, yPos: event.y, subX: event.sx, subY: event.sy, count: event.n };
+    if (event.src !== 'fall') return ['ITEM_ENTRY', pkt];
+    return ['ITEM_FALL_ENTRY3', { ...pkt, showdropeffect: event.eff ?? 0, dropeffectmode: event.mode ?? 0 }];
+  },
+  itemdel: event => ['ITEM_DISAPPEAR', { ITAID: event.id }],
   // 0x80 NOTIFY_VANISH: type is rAthena's clr_type (0 out of sight, 1 dead, ...), sight's why (clif.cpp:955-985).
   out(event, ctx) { ctx?.looks?.delete(event.id); return ['NOTIFY_VANISH', { GID: event.id, type: event.why }]; },
   // 0x8c8 NOTIFY_ACT3 (onEntityAction): action is rAthena's e_damage_type (sight ty; 10 = critical), count the hits (div).
@@ -154,8 +163,8 @@ export const toServer = (shift, x, y) => (shift ? [x - shift.dx, y - shift.dy] :
 // the contract test keeps that, so a new event with a cell cannot reach Legacy unshifted.
 export const COORDS = Object.freeze({
   in: [['', 'x', 'y'], ['w', 'tx', 'ty']], mv: [['', 'fx', 'fy'], ['', 'tx', 'ty']], stop: [['', 'x', 'y']], slide: [['', 'x', 'y']],
-  unit: [['', 'x', 'y']], gnd: [['', 'x', 'y']], cast: [['', 'x', 'y']],
-  hp: [], unitdel: [], out: [], act: [], skl: [], opt: [], fx: [], emo: [], misc: [], mvp: [], use: [], rec: [], cancel: [], sc: [], look: [],
+  unit: [['', 'x', 'y']], gnd: [['', 'x', 'y']], cast: [['', 'x', 'y']], item: [['', 'x', 'y']],
+  hp: [], unitdel: [], itemdel: [], out: [], act: [], skl: [], opt: [], fx: [], emo: [], misc: [], mvp: [], use: [], rec: [], cancel: [], sc: [], look: [],
 });
 // The event with its cells moved into the client's map (a copy; the lane's own event is never touched), or the event itself when nothing moves.
 export function shiftEvent(event, shift) {

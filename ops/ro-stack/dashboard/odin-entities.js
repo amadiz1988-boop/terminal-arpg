@@ -92,6 +92,7 @@ const fields = {
   unit: ['id', 'x', 'y', 'kind', 'src'], unitdel: ['id'], opt: ['id', 'body', 'health', 'effect'],
   sc: ['id', 'type', 'on'], fx: ['id', 'ef'], emo: ['id', 'emo'], rec: ['kind', 'amt'],
   misc: ['id', 'ty'], mvp: ['id'], hat: ['id', 'on'],
+  item: ['id', 'nid', 'idf', 'x', 'y', 'sx', 'sy', 'n'], itemdel: ['id'], // G8L-211 H3 floor items
 };
 const tuple = value => Array.isArray(value) && value.length === 12 && value.every(Number.isSafeInteger);
 function validate(event) {
@@ -112,6 +113,9 @@ function validate(event) {
   // Native clif_sight.inc `hat`: on 0|1, ids = the 1..128 uint16 hat effect ids of one ZC_HAT_EFFECT (0x0A3B); the entity keeps nothing, Legacy holds the effects.
   if (event.e === 'hat' && (![0, 1].includes(event.on) || !Array.isArray(event.ids) || event.ids.length < 1 || event.ids.length > 128 ||
       !event.ids.every(id => Number.isSafeInteger(id) && id > 0 && id < 65536))) return 'invalid_hat';
+  // G8L-211 H3: src fall (a landing, with its optional drop effect eff / mode) or sight (already on the ground), clif_sight.inc item_entry.
+  if (event.e === 'item' && (!['fall', 'sight'].includes(event.src) ||
+      ['eff', 'mode'].some(key => event[key] !== undefined && !Number.isSafeInteger(event[key])))) return 'invalid_item';
   if (event.e === 'sc' && (![0, 1].includes(event.on) || (event.ms !== undefined && !Number.isFinite(event.ms)))) return 'invalid_status';
   return null;
 }
@@ -248,6 +252,7 @@ export function createEntityStore({ cells = null } = {}) {
     if (event.e === 'in') { enter(event); return []; }
     if (event.e === 'unit') { units.set(event.id, { ...event }); return []; }
     if (event.e === 'unitdel') { units.delete(event.id); return []; }
+    if (event.e === 'item' || event.e === 'itemdel') return []; // floor items are Legacy's (ItemObject), not entities
     if (event.e === 'rec') { recovery = { ...event }; return []; }
     if (event.e === 'act' || event.e === 'skl') return combat(event);
     const entity = active.get(event.id ?? (event.e === 'use' ? event.t : event.s)) ?? active.get(event.s);

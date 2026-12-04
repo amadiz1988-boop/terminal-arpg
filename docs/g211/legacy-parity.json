@@ -313,6 +313,10 @@
     "4bb46378f951922bd35d8ecc95c60c94ea921cc0af08da7fb726ff8bf2b02e9b",
     "c7759eb55cde6ce7348a562a94dd7ddef5004d68"
    ],
+   "Engine/MapEngine/Item.js": [
+    "1e7adaba2adac8ef75eb78d8cffb9872d33a5cca1a25e35f24992e5da4406a1b",
+    "2a2fe035fc4ea9fe5b50bbfaad9a3be277b60e58"
+   ],
    "Engine/MapEngine/OffhandWeapon.js": [
     "6e885d0ffd2a9c110362b54a26ed043e12ee2f6055cdbb9e42a365680ecd0df4",
     "5537efbea43dd47fed953b4f05d72e18d57b2571"
@@ -1041,6 +1045,10 @@
     "6bfd125b2c2e05c3659452d8d0ed49d3812ce288a447288c878e3c65472e708e",
     "5ae38ae829892ebf970054b397e7aedefb816148"
    ],
+   "Renderer/ItemObject.js": [
+    "ffbe48e191ac12d6d9258e0157e44714f20e96863dc75fd4091548308d7175bc",
+    "f7d3d9a83b5a2f17b369d2c777e7d3d36689bd18"
+   ],
    "Renderer/Map/Altitude.js": [
     "1010dc2159bc98aec506a92dcbab36eebb803453ccf56bd44bd71fe5fcb701fd",
     "2de1a212943a1185ea8ddd7e96705e8fb1611104"
@@ -1305,6 +1313,10 @@
     "06953eb47aa1b29ee5779375a02de7495b622fad78c584b7b6fc1dcfc7c7cc8b",
     null
    ],
+   "__stubs__/UI/Components/ItemObtain/ItemObtain.js": [
+    "60f5d241999e5c70b5dea633ad43f158318e5df27debe48813adfafdbdc938bb",
+    null
+   ],
    "__stubs__/UI/Components/ItemSelection/ItemSelection.js": [
     "06d531840f63172067fefbfb922f97dfb8761bf7de1c977a10434e123e756ee5",
     null
@@ -1315,6 +1327,14 @@
    ],
    "__stubs__/UI/Components/MakeArrowSelection/MakeArrowSelection.js": [
     "6331b1065d2defb4d01bf3f7fbc449544ecf2cb68ee0d2373fdacbab53b3559f",
+    null
+   ],
+   "__stubs__/UI/Components/MakeItemSelection/ItemListWindowSelection.js": [
+    "4639a2c41b515e6af1e7a1f4d35d3110199aa0f2aefb4c602281b0027e2da228",
+    null
+   ],
+   "__stubs__/UI/Components/MakeItemSelection/MakeItemSelection.js": [
+    "2cc2b419cf462d6353c85f7e70f8bb8fff2865b3251243ca6fbc3d001b706570",
     null
    ],
    "__stubs__/UI/Components/MercenaryInformations/MercenaryInformations.js": [
@@ -1331,6 +1351,14 @@
    ],
    "__stubs__/UI/Components/PartyFriends/PartyFriends.js": [
     "6d1570520ca3f52602af6739733266fc8c5ab03eedcec155c0bc9ca5464c6d5b",
+    null
+   ],
+   "__stubs__/UI/Components/PlayerViewEquip/PlayerViewEquip.js": [
+    "fc7cbbad35b650f54af24f7e2fda70b047549885aa54ad6d3b27df91b494a206",
+    null
+   ],
+   "__stubs__/UI/Components/Refine/Refine.js": [
+    "f04bf7ccaf803736772411adc31f7836d3c93a62d737192391d278b255d58b39",
     null
    ],
    "__stubs__/UI/Components/RefineWeaponSelection/RefineWeaponSelection.js": [
@@ -1359,6 +1387,14 @@
    ],
    "__stubs__/UI/Components/StatusIcons/StatusIcons.js": [
     "22450a52e6ba86a276e0cc87cb7a523bde876ed4b783c207b112ab44af76b0a8",
+    null
+   ],
+   "__stubs__/UI/Components/Storage/Storage.js": [
+    "0acb1d772f7d2f8942378c1349760bd0b998ba1ddd73e66c6d85af12c019a12e",
+    null
+   ],
+   "__stubs__/UI/Components/SwitchEquip/SwitchEquip.js": [
+    "95889f27ac14040ea523a392a50e47ea25301f4ccf24862243dc607c6ddc5dda",
     null
    ],
    "__stubs__/UI/CursorManager.js": [

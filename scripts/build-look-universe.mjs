@@ -16,6 +16,8 @@
 //           duplicate(...) line) with the sprite it shows, w4's first value: a number or an e_job_types name less JT_ (src/map/npc.hpp;
 //           script_constants.hpp export_constant_npc). Floating (-) NPCs, warps and the classes Native's sight never sends (clif_sight.inc
 //           npc_shown: JT_WARPNPC, JT_HIDDEN_WARP_NPC, JT_INVISIBLE, JT_FAKENPC) are left out.
+//   item    (G8L-211 H3) the floor items a monster drops: mob_db Drops / MvpDrops `- Item: <AegisName>` (each id's first line), sent as
+//           clif.cpp client_nameid = itemdb_viewid (AliasName's nameid, as weapon) else the nameid. Items players or scripts drop are not listed.
 // Client tables (CI has no client): scripts/data/look-universe-client.json, refreshed with --client <ro-client-full root>.
 // Usage: node scripts/build-look-universe.mjs [--native <rAthena root>] [--client <ro-client-full>] [--check]
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -147,6 +149,15 @@ export function monsterRows(read, mobIds) {
 }
 
 // npc.hpp enum e_job_types as a C enum counts: an entry is the previous one + 1 unless it says `= <number>`. JT_ name -> class id.
+export function dropRows(mobFiles, byAegis, sent) {
+  const rows = new Map();
+  for (const [file, text] of mobFiles) for (const m of text.matchAll(/^ {6}- Item: (\S+)/gm)) {
+    const it = byAegis.get(m[1]); if (!it) continue; // rAthena skips an unknown drop with a warning (mob.cpp)
+    const id = sent(it); if (!rows.has(id)) rows.set(id, { id, at: `${file}:${lineOf(text, m.index)}` });
+  }
+  return [...rows.values()].sort((a, b) => a.id - b.id);
+}
+
 export function npcClassIds(npcHpp) {
   const body = /enum e_job_types\s*\{([\s\S]*?)\};/.exec(npcHpp)?.[1];
   if (!body) throw Error('npc.hpp: enum e_job_types not found');
@@ -250,6 +261,7 @@ export async function deriveLookUniverse(native, client) {
     monster: monsterRows(native.readNpc, native.mobIds),
     hatfx: [...hatUse.values()].sort((a, b) => a.id - b.id).map(r => ({ ...r, items: [...r.items].sort((a, b) => a - b) })),
     npc: npcRows(native.readNpc, npcClassIds(native.npc), native.mobAegis),
+    item: dropRows(native.mobFiles, byAegis, sent),
   };
   const rule = {
     jobs: [at(NATIVE_FILES.enum, native.enum, 'enum e_job'), at(P, pc, 'int32 pc_mapid2jobid(')],
@@ -259,6 +271,7 @@ export async function deriveLookUniverse(native, client) {
     monster: [at(NATIVE_FILES.map, native.map, `map_reloadnpc_sub("${NPC_ROOT}")`)],
     hatfx: [at(NATIVE_FILES.script, native.script, 'enum e_hat_effects')],
     npc: [at(NATIVE_FILES.map, native.map, `map_reloadnpc_sub("${NPC_ROOT}")`), at(NATIVE_FILES.npc, native.npc, 'enum e_job_types')],
+    item: [at(NATIVE_FILES.itemdb, native.itemdb, 'item->view_id = view_data->nameid')],
   };
   return { universe, rule };
 }
@@ -289,6 +302,7 @@ export function readNative(root) {
   const native = Object.fromEntries(Object.entries(NATIVE_FILES).map(([k, p]) => { const t = read(p); if (t === null) throw Error(`Native file missing: ${p}`); return [k, t]; }));
   const itemPaths = [...native.items.matchAll(/^\s*- Path: (\S+)/gm)].map(m => m[1]).concat('db/import/item_db.yml');
   native.itemFiles = itemPaths.map(p => [p, read(p)]).filter(([, t]) => t !== null);
+  native.mobFiles = ['db/re/mob_db.yml', 'db/import/mob_db.yml'].map(p => [p, read(p)]).filter(([, t]) => t !== null);
   native.mobIds = new Set(['db/re/mob_db.yml', 'db/import/mob_db.yml'].flatMap(p => [...(read(p) ?? '').matchAll(/^ {2}- Id: (\d+)/gm)].map(m => Number(m[1]))));
   native.mobAegis = new Map(['db/re/mob_db.yml', 'db/import/mob_db.yml'].flatMap(p => [...(read(p) ?? '').matchAll(/^ {2}- Id: (\d+)\r?\n {4}AegisName: (\S+)/gm)].map(m => [m[2], Number(m[1])])));
   const npcSeen = new Map();
@@ -319,7 +333,7 @@ export async function buildLookUniverse(nativeRoot, client) {
       hairStyle: universe.hair.style.max - universe.hair.style.min + 1, hairColor: universe.hair.color.max - universe.hair.color.min + 1,
       clothColor: universe.hair.cloth.max - universe.hair.cloth.min + 1, weapon: count(universe.weapon), shield: count(universe.shield),
       headTop: count(universe.head.top), headMid: count(universe.head.mid), headLow: count(universe.head.low), robe: count(universe.robe),
-      monster: count(universe.monster), hatfx: count(universe.hatfx), npc: count(universe.npc) },
+      monster: count(universe.monster), hatfx: count(universe.hatfx), npc: count(universe.npc), item: count(universe.item) },
     ...universe };
 }
 
