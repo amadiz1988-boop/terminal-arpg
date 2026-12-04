@@ -18,7 +18,7 @@
 import './odin-state-tables.generated.js';
 import { stateCues } from './odin-state-cues.mjs';
 
-const NO_ASSETS = Object.freeze(new Set()); // no attachment / emotion sprite is drawn yet: their cues say asset-missing (S16-A rule)
+const NO_ASSETS = Object.freeze(new Set()); // diagnostics only: this lane draws no sprite (the eye's picture is Legacy's own handlers, odin-eye.js); head attachments and emotions are drawn by Legacy from the rbl tree, so 'asset-missing' here is not a missing asset
 const MAX_QUEUED = 4096; // the lane's own queue cap (rift-core maxQueued)
 // EffectManager.spam with no endTick (Entity.js:2900): the row's own duration decides (EffectManager.js:750-755), a stop ends it sooner.
 const OPEN_ENDED = Number.MAX_SAFE_INTEGER;

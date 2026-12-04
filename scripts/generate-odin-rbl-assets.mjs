@@ -102,7 +102,7 @@ function skillNames(manifest, clientRoot, mapEffects = []) {
   const requested = new Set([...files.map(file => file.sourceGrfPath), ...requests.keys(),
     ...Object.values(BOLT_KINDS).flatMap(({ frames, ring }) => [...frames, ring]).map(name => normalize(`data/texture/effect/${name}`)),
     'data/texture/effect/ice.tga', 'data/texture/effect/lockon128.tga', 'data/texture/effect/magic_target.tga',
-    'data/sprite/이팩트/particle4.act', 'data/sprite/이팩트/particle4.spr', ...waterfallPaths(Object.values(table.effects).flat()), ...wavs]);
+    'data/sprite/이팩트/particle4.act', 'data/sprite/이팩트/particle4.spr', ...headAttachmentPaths(), ...waterfallPaths(Object.values(table.effects).flat()), ...wavs]);
   for (const row of manifest.rows.values()) {
     const request = requests.get(normalize(row.path));
     if (!request?.texturePaths.size) continue;
@@ -129,6 +129,11 @@ function skillNames(manifest, clientRoot, mapEffects = []) {
   }
   return { found, absent: [...requested].sort() };
 }
+
+// G8L-211 H1/H5: the head attachments Legacy adds on events the trace never plays (EntityAttachments.add 'data/sprite/이팩트/<file>.spr|.act'):
+// emotion (Entity.js:535 onEntityEmotion; silence EntityState.js:354) and the status icons freeze 얼음땡 / sleep / stun / curse (EntityState.js:212-318).
+export const HEAD_ATTACHMENTS = Object.freeze(['emotion', '얼음땡', 'status-sleep', 'status-stun', 'status-curse']);
+export const headAttachmentPaths = () => HEAD_ATTACHMENTS.flatMap(name => ['spr', 'act'].map(ext => `data/sprite/이팩트/${name}.${ext}`));
 
 // The transfer variant (plan B.5): brotli quality 5, as the appearance packs (scripts/lib/ro-appearance-raw-build.mjs).
 const brotli = bytes => brotliCompressSync(bytes, { params: { [zlib.BROTLI_PARAM_QUALITY]: 5, [zlib.BROTLI_PARAM_SIZE_HINT]: bytes.length } });
