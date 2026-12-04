@@ -1046,3 +1046,55 @@ body:has(#game:not(.hidden)) {
   color: #fff !important;
   letter-spacing: 0.08em;
 }
+
+/* G8L-211 town explore (odin-explore.mjs; g211-town-explore DESIGN §3, §16-5..8). Stick: .glass-pane plus a highlight and an edge light, no
+ * refraction (iOS Safari has no SVG displacement inside backdrop-filter). Enter card B3: a slanted glass slab whose thickness, energy bar and
+ * pressed tint read the UI theme's title-bar colours (the 預設 theme falls back to --glass-blue's two stops), so it follows a theme switch at once. */
+html.odin-explore-lock, html.odin-explore-lock body { overscroll-behavior: none; overflow: hidden; }
+html.odin-explore-lock body { position: fixed; left: 0; right: 0; }
+.odin-explore { --top: var(--ui-theme-bar-top, #6f9ad6); --bot: var(--ui-theme-bar-bottom, #3f69a8); position: fixed; inset: 0; z-index: 40; pointer-events: none; font-family: var(--glass-font); }
+.odin-explore[hidden], .odin-explore-enter[hidden] { display: none; }
+.odin-explore-zone { position: absolute; left: 0; bottom: var(--bottom-reserve, 0px); width: 50%; height: 40%; pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.odin-explore-stick.glass-pane { position: absolute; left: calc(24px + env(safe-area-inset-left)); bottom: 28px; width: 120px; height: 120px; border-radius: 50%; transition: transform 240ms ease, opacity 240ms ease; }
+.odin-explore-stick.is-active { bottom: auto; transition: none; }
+.odin-explore-stick::after { content: ''; position: absolute; inset: 0; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(circle at 32% 24%, rgb(255 255 255 / 55%), transparent 42%), radial-gradient(circle at 50% 120%, rgb(120 170 255 / 28%), transparent 60%);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 35%), inset 0 -10px 18px rgb(10 20 40 / 18%); }
+.odin-explore-stick.is-rest { transform: scale(0.8); opacity: 0.55; }
+.odin-explore-ring { position: absolute; inset: 12px; border-radius: 50%; border: 1px dashed rgb(255 255 255 / 55%); }
+.odin-explore-chev { position: absolute; width: 0; height: 0; border: 6px solid transparent; opacity: 0.8; }
+.odin-explore-chev.n { left: 54px; top: 6px; border-bottom-color: #fff; } .odin-explore-chev.s { left: 54px; bottom: 6px; border-top-color: #fff; }
+.odin-explore-chev.w { top: 54px; left: 6px; border-right-color: #fff; } .odin-explore-chev.e { top: 54px; right: 6px; border-left-color: #fff; }
+.odin-explore-stick.is-active .odin-explore-chev { display: none; }
+.odin-explore-knob { position: absolute; left: 34px; top: 34px; width: 52px; height: 52px; border-radius: 50%;
+  background: radial-gradient(circle at 35% 28%, #fff, rgb(255 255 255 / 78%) 45%, rgb(214 228 250 / 80%));
+  box-shadow: 0 6px 14px rgb(10 20 40 / 35%), inset 0 0 0 1px rgb(12 20 38 / 30%), inset 0 -4px 8px rgb(63 105 168 / 25%);
+  transition: transform 180ms cubic-bezier(0.2, 1.4, 0.4, 1); }
+.odin-explore-stick.is-active .odin-explore-knob { transition: none; box-shadow: 0 0 0 3px rgb(111 154 214 / 85%), 0 6px 14px rgb(10 20 40 / 35%), inset 0 0 0 1px rgb(12 20 38 / 30%); }
+.odin-explore-hint { position: absolute; left: 22px; bottom: 156px; padding: 4px 10px; border-radius: 12px; background: var(--glass-chip-fill); color: #fff; font-size: 13px; pointer-events: none; }
+.odin-explore-hint[hidden] { display: none; }
+.odin-explore-enter { position: absolute; right: calc(18px + env(safe-area-inset-right)); bottom: calc(var(--bottom-reserve, 0px) + 56px); width: 236px; height: 74px;
+  padding: 0; border: 0; background: none; perspective: 300px; pointer-events: auto; touch-action: manipulation; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.odin-explore-enter > span { position: absolute; inset: 0; }
+.odin-explore-slab { transform-style: preserve-3d; transform: rotateY(-48deg) rotateX(16deg) rotateZ(-3deg); transform-origin: 85% 50%; transition: transform 120ms ease; }
+.odin-explore-edge { position: absolute; left: 0; top: 0; right: -9px; bottom: -9px; }
+.odin-explore-edge.r { clip-path: polygon(calc(100% - 9px) 0, 100% 9px, 100% 100%, calc(100% - 9px) calc(100% - 9px)); background: linear-gradient(90deg, color-mix(in srgb, var(--top) 55%, transparent), color-mix(in srgb, var(--bot) 70%, transparent)); }
+.odin-explore-edge.b { clip-path: polygon(0 calc(100% - 9px), calc(100% - 9px) calc(100% - 9px), 100% 100%, 9px 100%); background: linear-gradient(180deg, color-mix(in srgb, var(--top) 55%, transparent), color-mix(in srgb, var(--bot) 70%, transparent)); }
+.odin-explore-face { position: absolute; inset: 0; clip-path: polygon(18px 0, 100% 0, 100% 100%, 0 100%, 0 18px);
+  background: linear-gradient(180deg, rgb(255 255 255 / 85%) 0 1.5px, transparent 1.5px), linear-gradient(110deg, transparent 38%, rgb(255 255 255 / 28%) 47%, transparent 56%),
+    radial-gradient(120% 140% at 15% 0%, rgb(255 255 255 / 22%), transparent 50%), rgb(255 255 255 / 10%);
+  -webkit-backdrop-filter: blur(6px) saturate(160%); backdrop-filter: blur(6px) saturate(160%);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 60%), inset 0 -10px 18px rgb(20 60 140 / 18%); }
+.odin-explore-face::before { content: ''; position: absolute; left: 0; top: 18px; bottom: 0; width: 6px; background: linear-gradient(var(--top), var(--bot)); }
+.odin-explore-text { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding-left: 6px; }
+.odin-explore-blk { display: flex; flex-direction: column; text-align: left; }
+.odin-explore-t1 { font-size: 11px; font-weight: 800; letter-spacing: 3px; color: color-mix(in srgb, var(--bot) 85%, black); text-shadow: 0 1px 0 rgb(255 255 255 / 70%); }
+.odin-explore-t2 { font-size: 22px; font-weight: 900; letter-spacing: 1px; color: #0d1c38; text-shadow: 0 0 3px rgb(255 255 255 / 95%), 0 0 8px rgb(255 255 255 / 70%); white-space: nowrap; }
+.odin-explore-enter > .odin-explore-shadow { inset: auto 6px -26px auto; width: 190px; height: 22px; border-radius: 50%; background: radial-gradient(closest-side, rgb(0 0 0 / 40%), transparent); filter: blur(2px); transition: opacity 120ms ease, transform 120ms ease; }
+.odin-explore-enter.is-pressed .odin-explore-slab { transform: rotateY(-48deg) rotateX(16deg) rotateZ(-3deg) translateZ(-7px); }
+.odin-explore-enter.is-pressed .odin-explore-edge { right: -4px; bottom: -4px; }
+.odin-explore-enter.is-pressed .odin-explore-edge.r { clip-path: polygon(calc(100% - 4px) 0, 100% 4px, 100% 100%, calc(100% - 4px) calc(100% - 4px)); }
+.odin-explore-enter.is-pressed .odin-explore-edge.b { clip-path: polygon(0 calc(100% - 4px), calc(100% - 4px) calc(100% - 4px), 100% 100%, 4px 100%); }
+.odin-explore-enter.is-pressed .odin-explore-face { background: radial-gradient(120% 140% at 15% 0%, color-mix(in srgb, var(--top) 50%, transparent), transparent 55%), color-mix(in srgb, var(--top) 38%, transparent); }
+.odin-explore-enter.is-pressed .odin-explore-shadow { opacity: 0.5; transform: scale(0.94); }
+.odin-explore-enter:focus-visible { outline: 2px solid #fff; outline-offset: 4px; }

@@ -4973,8 +4973,25 @@ function scheduleOdinRblWarmup() {
   if ('requestIdleCallback' in window) requestIdleCallback(warm, { timeout: 3000 });
   else setTimeout(warm, 1500); // iOS Safari has no requestIdleCallback
 }
+// G8L-211 town explore (odin-explore.mjs): the stick and the enter card, loaded with the eye; Native's last explore field waits for it.
+let odinExplore = null, odinExploreLoad = null, odinExploreField = null;
+function loadOdinExplore() {
+  odinExploreLoad ??= import('./odin-explore.mjs').then(({ createOdinExplore }) => {
+    odinExplore = createOdinExplore({ win: $('#log')?.closest('.combat-window'), charId: () => Number(lastState?.character?.charId ?? nativeLogCharacterId),
+      viewerToken: () => globalThis.stateWriter?.token() ?? '', mapName: code => mapDisplayName(code), storage: globalThis.localStorage,
+      camera: () => odinRblStage?.cameraDirection?.() ?? 0, arm: ms => odinRblStage?.exploreLoading?.(ms), commands: globalThis.StateDelta?.commands,
+      notify: code => { const text = globalThis.StateDelta?.knownReasonText?.(code); if (text) $('#automationNotice').textContent = text; } });
+    odinExplore.update(odinExploreField);
+  }).catch(error => { odinExploreLoad = null; console.warn('Odin explore unavailable', error); });
+}
+function odinExploreState(fields) {
+  if (fields !== null && !(fields && Object.hasOwn(fields, 'explore') && fields.explore !== null)) return; // absent = unchanged; null = trimmed, Native resends it
+  odinExploreField = fields?.explore ?? null;
+  odinExplore?.update(odinExploreField);
+}
 function odinSightIntent(on) {
   odinSightWanted = on;
+  if (on) loadOdinExplore();
   if (odinSightLink) { odinSightLink.setWanted(on); return; }
   if (!on) return;
   odinSightLoad ??= import('./odin-sight-link.mjs').then(async ({ createOdinSightLink }) => {
@@ -5003,9 +5020,9 @@ globalThis.roOdinSight = Object.freeze({
   isOpen: () => odinSightLink?.isOpen() === true,
   tick: t => odinSightLink?.tick(t),
   accepting: () => odinSightLink?.accepting() === true,
-  state: fields => odinSightLink?.state(fields),
+  state: fields => { odinSightLink?.state(fields); odinExploreState(fields); },
   frame: (frame, at, raw) => odinSightLink?.frame(frame, at, raw),
-  streamClosed: () => odinSightLink?.streamClosed(),
+  streamClosed: () => { odinSightLink?.streamClosed(); odinExploreState(null); },
   diagnostics: () => odinSightLink?.diagnostics() ?? null,
   states: () => odinSightLink?.stateDiagnostics() ?? null, // S16-B: what the state layer applied, placed and skipped (odin-sight-states diagnostics)
 });
