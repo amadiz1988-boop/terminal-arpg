@@ -23,6 +23,7 @@ import PostProcess from './vendor/rbl/Renderer/Effects/PostProcess.js';
 import glMatrix from './vendor/rbl/Utils/gl-matrix.js';
 import { getContext } from './vendor/rbl/Utils/WebGL.js';
 import { hooks } from './vendor/rbl/__stubs__/Network/NetworkManager.js';
+import Background from './vendor/rbl/__stubs__/UI/Background.js';
 import PACKET from './vendor/rbl/__stubs__/Network/PacketStructure.js';
 import Damage from './vendor/rbl/Renderer/Effects/Damage.js';
 import EffectManager from './vendor/rbl/Renderer/EffectManager.js';
@@ -420,6 +421,7 @@ export function createRblStage({ scope, mapAlias = null, mapShift = null, tables
     if (!want) { BGM.stop(); holdLobby(false); return; }
     if (ready && BGM.filename) BGM.play(BGM.filename); // already playing it: BGM.js:99 returns
   }
+  Background.host = () => Renderer.canvas;
   const canvas = Renderer.canvas, panel = { width: 0, height: 0, dpr: 1, cx: 0, cy: 0 }, fitted = { ...panel };
   // Renderer.resize (Renderer/Renderer.js:291-334) with the eye's panel in place of the window. Legacy's camera looks at the hero from the
   // middle of the screen; the eye's hole is off centre (its field's win point), so the projection is shifted, not the canvas: the canvas keeps
@@ -447,6 +449,7 @@ export function createRblStage({ scope, mapAlias = null, mapShift = null, tables
     if (occluderWas !== null) { GraphicsSettings.occluderFade = occluderWas; occluderWas = null; } // give back the player's own setting
     follower = null;
     queue = null;
+    Background.cancel(); // a same-map teleport's black fade under way: its callback must not restart the frame loop
     if (MapRenderer.loading) MapRenderer.cancelLoad();
     Renderer.stop();
     MapRenderer.free(); // its last step is SoundManager.stop (Renderer/MapRenderer.js:290), BGM.stop (:291)
