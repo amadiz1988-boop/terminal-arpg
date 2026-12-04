@@ -166,17 +166,29 @@ export function bodyPath(id, sex) {
   throw new Error(`id ${id} is neither a player job nor a monster`);
 }
 
+// G8L-211 H4: DB.getBodyPath for an NPC class Native's sight sends (DBManager.js:1446-1492, checked in the order Legacy checks): the warp and the
+// hidden classes have no body (:1448-1456), a player class wears a player body (the jobs' sprites, actors.jobs), an NPC class (DB.isNPC :1161-1170)
+// names data/sprite/npc/ (MonsterTable, 46 when it has no row), any other id is a monster body.
+const NO_BODY = new Set([45, 111, 139, 2337]);
+const isNPC = id => (id > 45 && id < 130) || (id >= 401 && id < 1000) || (id >= 10001 && id < 19999) || (id > 22300 && id < 22313) || id === 32767 || id === -1;
+export function npcBodyPath(id) {
+  if (NO_BODY.has(id) || isPlayer(id)) return null;
+  if (isNPC(id)) return `data/sprite/npc/${(MonsterTable[id] || MonsterTable[46]).toLowerCase()}`;
+  return bodyPath(id, 0);
+}
+
 // DB.getJobHitSound (DBManager.js:2666-2671): the wavs a job's body sounds when hit.
 export const jobHitSounds = job => JobHitSoundTable[job] || JobHitSoundTable[0];
 
 // DB.getWeaponHitSound (DBManager.js:2648-2658): the wav a weapon type sounds when it lands; every type's, any job can hold any weapon.
 export const weaponHitSounds = () => [...new Set(Object.values(WeaponHitSoundTable).flat())];
 
-// The monsters' and jobs' sprites (.spr + .act, Legacy's Entity.set loads both), each job's hit sounds and the weapons' hit sounds: { found, absent } against the client.
-export function actorNames({ mobs, jobs, manifest }) {
+// The monsters', NPCs' and jobs' sprites (.spr + .act, Legacy's Entity.set loads both), each job's hit sounds and the weapons' hit sounds: { found, absent } against the client.
+export function actorNames({ mobs, jobs, npcs = [], manifest }) {
   const names = new Set();
   const sprite = path => { names.add(rblKey(`${path}.spr`)); names.add(rblKey(`${path}.act`)); };
   for (const mob of mobs) sprite(bodyPath(mob, 0));
+  for (const npc of npcs) { const path = npcBodyPath(npc); if (path) sprite(path); }
   for (const job of jobs) {
     for (const sex of [0, 1]) sprite(bodyPath(job, sex));
     for (const wav of jobHitSounds(job)) names.add(rblKey(`data/wav/${wav}`));

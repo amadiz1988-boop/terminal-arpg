@@ -12,6 +12,10 @@
 //           (Legacy lazyInit :647-666 merges those into HatTable / RobeTable).
 //   monster npc/re/scripts_main.conf (map.cpp map_reloadnpc_sub) load chain: permanent spawns + literal script monster ids.
 //   hatfx   src/map/script.hpp enum e_hat_effects ids used by item_db `hateffect HAT_EF_*,true`.
+//   npc     (G8L-211 H4) the same load chain: every NPC placed on a map (npc.cpp npc_parsesrcfile: a `map,x,y,dir` script / shop-type /
+//           duplicate(...) line) with the sprite it shows, w4's first value: a number or an e_job_types name less JT_ (src/map/npc.hpp;
+//           script_constants.hpp export_constant_npc). Floating (-) NPCs, warps and the classes Native's sight never sends (clif_sight.inc
+//           npc_shown: JT_WARPNPC, JT_HIDDEN_WARP_NPC, JT_INVISIBLE, JT_FAKENPC) are left out.
 // Client tables (CI has no client): scripts/data/look-universe-client.json, refreshed with --client <ro-client-full root>.
 // Usage: node scripts/build-look-universe.mjs [--native <rAthena root>] [--client <ro-client-full>] [--check]
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -28,7 +32,7 @@ export const LOOK_CLIENT_PATH = join(repo, 'scripts/data/look-universe-client.js
 const LEGACY_DB = 'ops/ro-stack/dashboard/vendor/rbl/DB/DBManager.js';
 export const NATIVE_FILES = {
   enum: 'src/common/mmo.hpp', pc: 'src/map/pc.cpp', itemdb: 'src/map/itemdb.cpp', map: 'src/map/map.cpp',
-  script: 'src/map/script.hpp', client: 'conf/battle/client.conf', items: 'db/re/item_db.yml',
+  script: 'src/map/script.hpp', client: 'conf/battle/client.conf', items: 'db/re/item_db.yml', npc: 'src/map/npc.hpp',
 };
 const NPC_ROOT = 'npc/re/scripts_main.conf';
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
@@ -108,7 +112,8 @@ export function hatEffectIds(scriptText) {
   return ids;
 }
 
-export function monsterRows(read, mobIds) {
+// The npc files rAthena loads (map.cpp map_reloadnpc_sub): npc: lines of the import chain, less delnpc:, in name order.
+function npcFiles(read) {
   const files = new Set(), dropped = new Set();
   (function walk(conf) {
     const text = read(conf); if (text === null) throw Error(`npc load chain file missing: ${conf}`);
@@ -116,8 +121,12 @@ export function monsterRows(read, mobIds) {
       if (m[1] === 'import') walk(m[2]); else (m[1] === 'npc' ? files : dropped).add(m[2]);
     }
   })(NPC_ROOT);
+  return [...files].filter(f => !dropped.has(f)).sort(byText);
+}
+
+export function monsterRows(read, mobIds) {
   const rows = new Map();
-  for (const f of [...files].filter(f => !dropped.has(f)).sort(byText)) {
+  for (const f of npcFiles(read)) {
     const text = read(f); if (text === null) continue; // rAthena skips a missing npc file with a warning
     text.split('\n').forEach((line, i) => {
       if (/^\s*\/\//.test(line)) return;
@@ -132,6 +141,52 @@ export function monsterRows(read, mobIds) {
         const id = Number(m[1]);
         if (mobIds.has(id) && !rows.has(id)) rows.set(id, { id, kind: 'script', at: where });
       }
+    });
+  }
+  return [...rows.values()].sort((a, b) => a.id - b.id);
+}
+
+// npc.hpp enum e_job_types as a C enum counts: an entry is the previous one + 1 unless it says `= <number>`. JT_ name -> class id.
+export function npcClassIds(npcHpp) {
+  const body = /enum e_job_types\s*\{([\s\S]*?)\};/.exec(npcHpp)?.[1];
+  if (!body) throw Error('npc.hpp: enum e_job_types not found');
+  const ids = new Map();
+  let next = 0;
+  for (const entry of body.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, '').split(',')) {
+    if (!entry.trim()) continue;
+    const m = /^\s*(\w+)\s*(?:=\s*(-?\d+))?\s*$/.exec(entry);
+    if (!m) throw Error(`npc.hpp e_job_types: unreadable entry ${entry.trim()}`);
+    const value = m[2] === undefined ? next : Number(m[2]);
+    ids.set(m[1], value);
+    next = value + 1;
+  }
+  return ids;
+}
+// The classes clif_sight.inc npc_shown never sends (G8L-211 H4), by their e_job_types names.
+export const NPC_UNSENT = Object.freeze(['JT_WARPNPC', 'JT_HIDDEN_WARP_NPC', 'JT_INVISIBLE', 'JT_FAKENPC']);
+// npc_parsesrcfile (npc.cpp): w1 `map,x,y,dir` (a placed NPC; `-` floats), w2 script / shop-type (case blind) / duplicate(<label>), w4 from the 4th
+// tab on. npc_parseview: the sprite is w4 up to a space, '/' or ','; a number (strtol base 0), else a script constant (the NPC ones are
+// e_job_types less JT_), else a monster AegisName, else JT_INVISIBLE (a warning; never sent).
+const NPC_LINE = /^[^,\t\s]+,\d+,\d+,\d+\t(?:script|shop|cashshop|itemshop|pointshop|marketshop|duplicate\([^)\t]*\))\t[^\t]*\t([^\s/,]*)/i;
+export function npcView(view, classIds, mobAegis = new Map()) {
+  const sign = view.startsWith('-') ? -1 : 1, digits = view.replace(/^[-+]/, '');
+  if (/^0x[0-9a-f]+$/i.test(digits)) return sign * Number.parseInt(digits.slice(2), 16); // strtol base 0
+  if (/^0[0-7]+$/.test(digits)) return sign * Number.parseInt(digits, 8);
+  if (/^\d+$/.test(digits)) return sign * Number(digits);
+  return classIds.get(`JT_${view}`) ?? mobAegis.get(view) ?? classIds.get('JT_INVISIBLE');
+}
+export function npcRows(read, classIds, mobAegis = new Map()) {
+  const unsent = new Set(NPC_UNSENT.map(name => { if (!classIds.has(name)) throw Error(`npc.hpp lacks ${name}`); return classIds.get(name); }));
+  const rows = new Map();
+  for (const f of npcFiles(read)) {
+    const text = read(f); if (text === null) continue; // rAthena skips a missing npc file with a warning
+    // A /* */ block is no NPC (rAthena's parser skips comments); its lines stay, so file:line keeps pointing at the source.
+    text.replace(/\/\*[\s\S]*?\*\//g, block => block.replace(/[^\n]/g, '')).split('\n').forEach((line, i) => {
+      const m = NPC_LINE.exec(line);
+      if (!m) return;
+      const id = npcView(m[1], classIds, mobAegis);
+      if (!Number.isInteger(id) || id < 0 || unsent.has(id) || rows.has(id)) return;
+      rows.set(id, { id, at: `${f}:${i + 1}` });
     });
   }
   return [...rows.values()].sort((a, b) => a.id - b.id);
@@ -194,6 +249,7 @@ export async function deriveLookUniverse(native, client) {
     robe: group(viewed.filter(it => has(it, 'Garment')), it => it.view, v => ({ client: robes.has(v) })),
     monster: monsterRows(native.readNpc, native.mobIds),
     hatfx: [...hatUse.values()].sort((a, b) => a.id - b.id).map(r => ({ ...r, items: [...r.items].sort((a, b) => a - b) })),
+    npc: npcRows(native.readNpc, npcClassIds(native.npc), native.mobAegis),
   };
   const rule = {
     jobs: [at(NATIVE_FILES.enum, native.enum, 'enum e_job'), at(P, pc, 'int32 pc_mapid2jobid(')],
@@ -202,6 +258,7 @@ export async function deriveLookUniverse(native, client) {
     head: [at(P, pc, 'void pc_set_costume_view(')], robe: [at(P, pc, 'sd->status.robe = id->look')],
     monster: [at(NATIVE_FILES.map, native.map, `map_reloadnpc_sub("${NPC_ROOT}")`)],
     hatfx: [at(NATIVE_FILES.script, native.script, 'enum e_hat_effects')],
+    npc: [at(NATIVE_FILES.map, native.map, `map_reloadnpc_sub("${NPC_ROOT}")`), at(NATIVE_FILES.npc, native.npc, 'enum e_job_types')],
   };
   return { universe, rule };
 }
@@ -233,6 +290,7 @@ export function readNative(root) {
   const itemPaths = [...native.items.matchAll(/^\s*- Path: (\S+)/gm)].map(m => m[1]).concat('db/import/item_db.yml');
   native.itemFiles = itemPaths.map(p => [p, read(p)]).filter(([, t]) => t !== null);
   native.mobIds = new Set(['db/re/mob_db.yml', 'db/import/mob_db.yml'].flatMap(p => [...(read(p) ?? '').matchAll(/^ {2}- Id: (\d+)/gm)].map(m => Number(m[1]))));
+  native.mobAegis = new Map(['db/re/mob_db.yml', 'db/import/mob_db.yml'].flatMap(p => [...(read(p) ?? '').matchAll(/^ {2}- Id: (\d+)\r?\n {4}AegisName: (\S+)/gm)].map(m => [m[2], Number(m[1])])));
   const npcSeen = new Map();
   native.readNpc = p => { if (!npcSeen.has(p)) npcSeen.set(p, read(p)); return npcSeen.get(p); };
   native.digest = () => sha256([...Object.values(NATIVE_FILES), ...itemPaths, 'db/re/mob_db.yml', 'db/import/mob_db.yml', ...npcSeen.keys()]
@@ -261,7 +319,7 @@ export async function buildLookUniverse(nativeRoot, client) {
       hairStyle: universe.hair.style.max - universe.hair.style.min + 1, hairColor: universe.hair.color.max - universe.hair.color.min + 1,
       clothColor: universe.hair.cloth.max - universe.hair.cloth.min + 1, weapon: count(universe.weapon), shield: count(universe.shield),
       headTop: count(universe.head.top), headMid: count(universe.head.mid), headLow: count(universe.head.low), robe: count(universe.robe),
-      monster: count(universe.monster), hatfx: count(universe.hatfx) },
+      monster: count(universe.monster), hatfx: count(universe.hatfx), npc: count(universe.npc) },
     ...universe };
 }
 
