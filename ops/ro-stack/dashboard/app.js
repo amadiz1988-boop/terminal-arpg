@@ -7147,7 +7147,11 @@ async function ensureWorldMapTravelPresentation() {
   const media = await ensureHeimdallMedia();
   if (worldMapTravelPresentation) return worldMapTravelPresentation;
   worldMapTravelPresentation = createWorldMapTeleportPresentation({
-    playPresentation: destination => worldMapTravelWaiting ? Promise.resolve() : media.play(destination, travelHold(destination)),
+    playPresentation: destination => {
+      const hold = worldMapTravelWaiting ? null : travelHold(destination);
+      travelFilmHeld = hold !== null;
+      return worldMapTravelWaiting ? Promise.resolve() : media.play(destination, hold);
+    },
     stopPresentation: () => media.stop(),
     showFallback: destination => { if (!worldMapTravelWaiting) media.showFallback(destination); },
     pauseBgm: () => $('#bgm').pause(),
@@ -7218,7 +7222,9 @@ async function ensureWorldMapTravelPresentation() {
   const acceptArrival = worldMapTravelPresentation.authoritativeArrival;
   worldMapTravelPresentation.authoritativeArrival = (...args) => {
     const accepted = acceptArrival(...args);
-    if (accepted) {
+    // R5: Native's arrival comes 0.03-0.2 s after the confirm (R82 frames): releasing here cut the film at once, so the 3.5 s hold never came and the eye
+    // showed 地圖準備中 instead (the user's report). A film that waits for the eye's map plays on; its end completes the arrival (finish: ARRIVED).
+    if (accepted && !travelFilmHeld) {
       clearWorldMapTravelBlockTimer();
       if (worldMapTravelPresentation.isTransitionActive()) releaseWorldMapTravelBlock();
     }
@@ -7253,6 +7259,7 @@ function showWorldMapTravelFilm(visible) {
 // odin-smooth R3: the eye has been opened since this login (logout reloads the page); only then is a new map fetched ahead (no eye, no extra data).
 // Declared here, with what reads it, inside the world-map slices scripts/heimdall-browser-fixture.mjs and scripts/test-g211-c1-overlay-cap.mjs run.
 let odinEyeSeen = false;
+let travelFilmHeld = false; // R5: this travel's film holds for the eye's map (travelHold): the arrival does not cut it
 // G8L-211 bridge-hold (R4, the user's pick): an open eye shows the destination after the film, so the film waits for it - at 3.5 s (the sword in, just lit, the
 // pose set; the same frame in all three endings) it holds while Legacy still loads the map, with Legacy's loading bar (UI/Background.js:299-331 setPercent,
 // fed by the map load's own MAP_PROGRESS, Renderer/MapRenderer.js:416-421), gold, 'into <map> NN%'; loaded, it plays on. A closed eye has nothing to wait for.
@@ -8242,6 +8249,7 @@ async function enter(latencyTrace = null, autoEnter = false, intent = beginClass
     readLoginHealth(latencyTrace),
   ]);
   if (!intent.isCurrent()) return;
+  globalThis.roOpeningPreload?.yieldTo(() => odinRblStage?.loading?.() === true); // R5: Legacy's own map requests first
   globalThis.roOpeningPreload?.map(session.account ? session.character?.map ?? null : null); // odin-smooth: the opening preload's list is now known (the lobby, this map)
   paintLoginServerStatus(health.ok === true);
   applyObservationPolicy(session.observationPolicy);

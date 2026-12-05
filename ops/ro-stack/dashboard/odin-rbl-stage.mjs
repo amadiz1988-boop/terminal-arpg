@@ -654,6 +654,7 @@ export function createRblStage({ scope, mapAlias = null, mapShift = null, tables
       try { MapRenderer.setMap(`${name}.gat`); } finally { parent?.insertBefore(canvas, next); }
     },
     mapState: name => (map !== name ? null : ready ? 'ready' : 'loading'),
+    loading: () => MapRenderer.loading === true, // R5: Legacy's map requests are under way (the opening preload waits: opening-preload.mjs busy)
     loadingImage: () => Background.picture(), // a loading picture for the eye's wait screen once the hold has run out (odin-eye.js preparing)
     // 12/02 C: the page warms the stage while idle, before the first open (app.js scheduleOdinRblWarmup): the worker, the WebGL context and Legacy's
     // GL state (boot) are made then, not in the open's transition. Renderer.init starts Legacy's empty frame loop (Renderer.js:186 render(null));

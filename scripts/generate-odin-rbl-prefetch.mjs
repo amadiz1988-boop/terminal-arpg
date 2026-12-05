@@ -3,8 +3,8 @@
 // (ops/ro-stack/dashboard/opening-preload.mjs): <tree>/prefetch/<map>.json = { schema, map, bytes, files: [[path, bytes], ...] }.
 // path is the request path under /ro/client/rbl/ exactly as Legacy's FileManager.getHTTP builds it (Core/FileManager.js:246-250: '\' -> '/', each
 // segment through encodeURIComponent), in Legacy's own spelling of the name: the browser's HTTP cache is keyed by that URL, so the preload must ask
-// for the very same one. Which files: scripts/lib/odin-rbl-closure.mjs mapReferences (the three map files, ground and water textures, models and
-// their textures), the closure the tree itself was built from. Read from a deployed tree (index.json + obj/), so it needs no RO client.
+// for the very same one. Which files: scripts/lib/odin-rbl-closure.mjs mapReferences (the closure the tree itself was built from) without the models and their
+// textures (prefetchList below). Read from a deployed tree (index.json + obj/), so it needs no RO client.
 //   node scripts/generate-odin-rbl-prefetch.mjs <tree: .../public/ro/client/rbl> [--map <name>]... [--out <dir>] [--write]
 // Without --write nothing is written (the summary only). New files only: nothing in the tree is changed. Deploy: the lists go up with or after
 // obj/ and index.json, before the Web version that reads them (a missing list only means that map is not fetched ahead).
@@ -14,22 +14,27 @@ import { rblKey, rblKeyOfPath } from '../ops/ro-stack/dashboard/rbl-client-stati
 import { mapReferences } from './lib/odin-rbl-closure.mjs';
 
 const RBL = '/ro/client/rbl/';
+export const PREFETCH_SCHEMA = 'odin-rbl-prefetch/2'; // /2: the first-frame part only (R5); the page reads no other
 const legacyName = name => String(name).replaceAll('\\', '/'); // FileManager.js:247
 export const requestPath = name => legacyName(name).replace(/[^/]+/g, part => encodeURIComponent(part)); // FileManager.js:248-250
 
 // { map, bytes, files } of one map, or null when the tree does not hold its three map files.
-export function prefetchList({ map, files, aliases = {}, read, size }) {
+// R5 (12/06, R82 regression: the whole closure, 472 files / 25 MB for payon, ran beside Legacy's own requests): only the part Legacy asks for one
+// file after another before anything else - rsw, gat, gnd (Loaders/MapLoader.js:164-198, each waits for the one before) - and the ground and water
+// textures it asks for next (:233-266). Models and their textures (:280-330) are left to Legacy's own loader (6 at a time, :37).
+const isModel = name => name.toLowerCase().startsWith('data/model/');
+export function prefetchList({ map, files, aliases = {}, read, size, refs = mapReferences }) {
   const has = name => Object.hasOwn(files, rblKey(name));
   let names;
-  try { ({ names } = mapReferences(map, name => (has(name) ? read(files[rblKey(name)]) : null), aliases, legacyName)); } catch { return null; }
+  try { ({ names } = refs(map, name => (!isModel(name) && has(name) ? read(files[rblKey(name)]) : null), aliases, legacyName)); } catch { return null; }
   const rows = [];
-  for (const name of names) {
+  for (const name of names.filter(name => !isModel(name))) {
     if (!has(name)) continue; // not in the tree: Legacy's request would be a 404, there is nothing to fetch ahead
     const path = requestPath(name);
     if (rblKeyOfPath(RBL + path) !== rblKey(name)) throw new Error(`${map}: ${name} does not come back from its request path`);
     rows.push([path, size(files[rblKey(name)])]);
   }
-  return { schema: 'odin-rbl-prefetch/1', map, bytes: rows.reduce((sum, [, bytes]) => sum + bytes, 0), files: rows };
+  return { schema: PREFETCH_SCHEMA, map, bytes: rows.reduce((sum, [, bytes]) => sum + bytes, 0), files: rows };
 }
 
 if (process.argv[1] && import.meta.filename === process.argv[1]) {

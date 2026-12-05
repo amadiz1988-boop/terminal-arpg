@@ -397,9 +397,11 @@ const primeThenBase = async page => {
   const loading = await look(page);
   assert.deepEqual([loading.loads, loading.map, loading.parked, loading.active, await page.evaluate(() => window.stage.mapState('pay_fild01'))], [2, 'pay_fild01', true, false, 'loading'], `過場一開始引擎就載目的地 ${JSON.stringify(loading)}`);
   assert.equal(await page.evaluate(() => window.feedEvent()), false, '先載的期間舊圖的事件不套用');
+  assert.equal(await page.evaluate(() => window.stage.loading()), true, 'R5：Legacy 在載地圖（預載讓路）');
   assert.equal(await page.evaluate(() => window.loadMap()), 'pay_fild01.rsw');
   await tick(page, 64);
   const kept = await look(page);
+  assert.equal(await page.evaluate(() => window.stage.loading()), false, 'R5：載完就不算在載');
   assert.deepEqual([kept.rendering, kept.parked, kept.ready, await page.evaluate(() => window.stage.mapState('pay_fild01'))], [false, true, false, 'ready'], `載好：留著、不空轉畫面迴圈、還沒畫過所以不算第一幀 ${JSON.stringify(kept)}`);
   await page.evaluate(() => window.base('pay_fild01', 100, 100));
   const seen = await frames(page, 1296);
@@ -513,6 +515,8 @@ const BAD = {
   primeFadesToBlack: [mutant(STAGE, '      Background.reveal = true; // nothing', '      Background.reveal = false; // nothing'), null, primeThenBase],
   otherLoadKept: [mutant(STAGE, '    if (MapRenderer.loading && map !== frame.map) MapRenderer.cancelLoad();\n', ''), null, otherBaseWhilePriming],
   stateIgnoresMap: [mutant(STAGE, "mapState: name => (map !== name ? null :", 'mapState: name => (false ? null :'), null, primeUnknown],
+  loadingNever: [mutant(STAGE, 'loading: () => MapRenderer.loading === true,', 'loading: () => false,'), null, primeThenBase],
+  loadingAlways: [mutant(STAGE, 'loading: () => MapRenderer.loading === true,', 'loading: () => true,'), null, primeThenBase],
   stateReadyEarly: [mutant(STAGE, "ready ? 'ready' : 'loading'", "'ready'"), null, primeThenBase],
   capShowsNoPercent: [mutant(EYE, 'if (st.waitPct >= 0) { ctx.fillText(`${p}%`, W - 16, 26);', 'if (false) { ctx.fillText(`${p}%`, W - 16, 26);'), null, capped],
 };

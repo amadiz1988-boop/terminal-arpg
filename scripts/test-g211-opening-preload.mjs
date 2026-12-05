@@ -43,7 +43,7 @@ function fakeNet(files) {
   };
   return { fetch, calls, gets: () => calls.filter(c => c.method === 'GET').map(c => c.url), heads: () => calls.filter(c => c.method === 'HEAD').map(c => c.url) };
 }
-const MAP_LIST = { json: { files: [['data/a.rsw', 1000], ['data/a.gnd', 2000], ['data/texture/t.bmp', 500]] } };
+const MAP_LIST = { json: { schema: 'odin-rbl-prefetch/2', files: [['data/a.rsw', 1000], ['data/a.gnd', 2000], ['data/texture/t.bmp', 500]] } };
 const RBL = '/ro/client/rbl/';
 
 async function listRules({ openingPreloadList }) {
@@ -56,6 +56,11 @@ async function listRules({ openingPreloadList }) {
   assert.deepEqual((await openingPreloadList({ services: null, map: 'prt_fild08', lobby: async () => { throw new Error('401'); }, fetch: net.fetch })).map(i => i.url),
     [`${RBL}data/a.rsw`, `${RBL}data/a.gnd`, `${RBL}data/texture/t.bmp`], '沒登入（大廳列不出來）只列地圖');
   assert.deepEqual((await openingPreloadList({ services: null, map: 'no_list', lobby, fetch: net.fetch })).length, 4, '樹裡沒有這張地圖的清單：只列大廳');
+  // R5：舊的整包清單（/1：模型與模型貼圖也在內，R82 payon 472 檔／25 MB）不讀；只讀第一幀那段（/2）。
+  for (const schema of [undefined, 'odin-rbl-prefetch/1', 'odin-rbl-prefetch/3', '']) {
+    const old = fakeNet({ [`${RBL}prefetch/m.json`]: { json: { schema, files: [['data/m.rsw', 1]] } } });
+    assert.deepEqual(await openingPreloadList({ services: null, map: 'm', lobby: null, fetch: old.fetch }), [], `清單 schema ${schema}：不讀`);
+  }
   assert.deepEqual(await openingPreloadList({ services: null, map: null, lobby: null, fetch: net.fetch }), [], '什麼都不知道：空清單，不發請求');
   assert.deepEqual(net.gets().filter(url => url.includes('null')), [], '沒有地圖時不問清單');
   const services = async () => ['/s/merchant.jpg', '/s/merchant.mp4', '/m/film.mp4'];
@@ -65,10 +70,10 @@ async function listRules({ openingPreloadList }) {
   assert.deepEqual((await openingPreloadList({ services: null, map: null, lobby: async () => { throw new Error('401'); }, services, fetch: net.fetch })), [], '沒登入：服務影片也不列');
   assert.deepEqual((await openingPreloadList({ map: null, lobby: null, services, fetch: net.fetch })), [], '大廳那段抓過了（lobby null）：服務影片也不再列');
   assert.deepEqual((await openingPreloadList({ map: null, lobby: async () => [], services: async () => { throw new Error('module'); }, fetch: net.fetch }).catch(() => 'threw')), [], '服務模組載不到：略過、不丟例外');
-  const order = fakeNet({ [`${RBL}prefetch/m.json`]: { json: { files: [['data/model/x.rsm', 1], ['data/texture/t.bmp', 2], ['data/m.GND', 3], ['data/m.rsw', 4], ['data/model/y.rsm', 5], ['data/m.gat', 6]] } } });
+  const order = fakeNet({ [`${RBL}prefetch/m.json`]: { json: { schema: 'odin-rbl-prefetch/2', files: [['data/model/x.rsm', 1], ['data/texture/t.bmp', 2], ['data/m.GND', 3], ['data/m.rsw', 4], ['data/model/y.rsm', 5], ['data/m.gat', 6]] } } });
   assert.deepEqual((await openingPreloadList({ services: null, map: 'm', lobby: null, fetch: order.fetch })).map(i => i.url.slice(RBL.length)), ['data/m.rsw', 'data/m.gat', 'data/m.GND', 'data/model/x.rsm', 'data/texture/t.bmp', 'data/model/y.rsm'],
     '地圖三檔照 Legacy 的順序排最前（rsw、gat、gnd），其餘照清單');
-  const odd = fakeNet({ [`${RBL}prefetch/m.json`]: { json: { files: [['data/ok', 5], ['data/neg', -1], ['data/str', '9'], ['data/float', 1.5]] } } });
+  const odd = fakeNet({ [`${RBL}prefetch/m.json`]: { json: { schema: 'odin-rbl-prefetch/2', files: [['data/ok', 5], ['data/neg', -1], ['data/str', '9'], ['data/float', 1.5]] } } });
   assert.deepEqual((await openingPreloadList({ services: null, map: 'm', lobby: null, fetch: odd.fetch })).map(i => i.url), [`${RBL}data/ok`], '大小不是非負整數的列不收');
 }
 
@@ -205,11 +210,11 @@ async function lobbyAfterLogin({ createOpeningPreload }) {
   await drain();
   assert.deepEqual([asked, net.gets()], [['lobby', 'lobby', 'no-lobby'], ['/lobby.mp4', '/m1', '/m2']], '大廳抓過之後不再問大廳');
 }
-// R3：有人在等這張地圖（按下開眼、海姆達爾過場）同時抓 6 個檔；logo／閒置照舊 2 個（不搶大廳自己的第一批請求）。
+// R5（R82 回歸：急件 6 路與 Legacy 自己的 6 路搶同主機連線）：不論有沒有人在等，同時最多 2 個。
 async function lanesRule({ createOpeningPreload }) {
   const files = {}, gate = new Promise(() => {});
   for (let i = 0; i < 10; i++) files[`/f${i}`] = { size: 10, gate };
-  for (const [urgent, want] of [[false, 2], [true, 6]]) {
+  for (const [urgent, want] of [[false, 2], [true, 2]]) {
     const net = fakeNet(files);
     const pre = createOpeningPreload({ fetch: net.fetch, list: async () => Object.keys(files).map(url => ({ url, bytes: 10 })), now: () => true, saveData: () => false });
     pre.map('m', urgent);
@@ -217,7 +222,38 @@ async function lanesRule({ createOpeningPreload }) {
     assert.equal(net.gets().length, want, `${urgent ? '有人在等' : 'logo 期間'}：同時 ${want} 個`);
   }
 }
-void test('同時抓幾個：有人在等 6 個、logo／閒置 2 個', () => load(PRELOAD).then(lanesRule));
+void test('同時抓幾個：一律最多 2 個', () => load(PRELOAD).then(lanesRule));
+// R5：Legacy 在載地圖（busy）時不開新檔；正在抓的那個不中斷；Legacy 載完才接著抓。yieldTo 換上頁面的判斷。
+async function yieldRule({ createOpeningPreload }) {
+  let legacy = true, open; const gate = new Promise(resolve => { open = resolve; });
+  const net = fakeNet({ '/a': { size: 10, gate }, '/b': { size: 10, gate }, '/c': 10, '/d': 10 });
+  const pre = createOpeningPreload({ fetch: net.fetch, list: async () => ['/a', '/b', '/c', '/d'].map(url => ({ url, bytes: 10 })), now: () => true, saveData: () => false });
+  pre.map('m');
+  await drain();
+  assert.deepEqual(net.gets(), ['/a', '/b'], 'nonvacuous：還沒換上判斷時照抓兩個（/a、/b 卡著）');
+  pre.yieldTo(() => legacy);
+  open();
+  await drain();
+  assert.deepEqual([net.gets(), pre.progress().loaded, net.calls[0].signal.aborted], [['/a', '/b'], 20, false], 'Legacy 在載：抓到一半的抓完、不開新檔、不中斷');
+  await new Promise(resolve => setTimeout(resolve, 450));
+  await drain();
+  assert.deepEqual(net.gets(), ['/a', '/b'], '等了一陣子 Legacy 還在載：仍不開新檔');
+  legacy = false;
+  await new Promise(resolve => setTimeout(resolve, 450));
+  await drain();
+  assert.deepEqual([net.gets(), pre.progress().done], [['/a', '/b', '/c', '/d'], true], 'Legacy 載完：接著抓完');
+  let loading = true;
+  const net2 = fakeNet({ '/n': 10, '/o': 10 }), pre2 = createOpeningPreload({ fetch: net2.fetch, list: async ({ map }) => [{ url: `/${map}`, bytes: 10 }], now: () => true, saveData: () => false, busy: () => loading });
+  pre2.map('n');
+  await drain();
+  pre2.map('o');
+  await drain();
+  loading = false;
+  await new Promise(resolve => setTimeout(resolve, 450));
+  await drain();
+  assert.deepEqual([net2.gets(), pre2.progress().done], [['/o'], true], '等 Legacy 時換地圖：前一輪不再抓，只抓新的');
+}
+void test('讓路：Legacy 載地圖時不開新檔', () => load(PRELOAD).then(yieldRule));
 void test('大廳：未登入那輪不算抓過大廳', () => load(PRELOAD).then(lobbyAfterLogin));
 void test('時機：文件載完才開始抓', () => load(PRELOAD).then(pageFirst));
 void test('清單：大廳在前、地圖在後，列不出來的略過', () => load(PRELOAD).then(listRules));
@@ -246,11 +282,17 @@ const PRELOAD_BAD = {
   noAbort: [swap(PRELOAD, '    run?.abort();\n', ''), runRules],
   ignoresSaveData: [swap(PRELOAD, 'if (saveData() || name === running) return;', 'if (name === running) return;'), runRules],
   progressUnderSaveData: [swap(PRELOAD, 'progress: () => (saveData() ? null : state),', 'progress: () => state,'), runRules],
-  neverIdle: [swap(PRELOAD, 'if (urgent || now()) { void start(name, urgent ? URGENT_LANES : LANES); return; }', '{ void start(name, urgent ? URGENT_LANES : LANES); return; }'), runRules],
-  urgentWaits: [swap(PRELOAD, 'if (urgent || now()) { void start(name, urgent ? URGENT_LANES : LANES); return; }', 'if (now()) { void start(name, urgent ? URGENT_LANES : LANES); return; }'), runRules],
-  urgentTwoLanes: [swap(PRELOAD, 'const URGENT_LANES = 6;', 'const URGENT_LANES = 2;'), lanesRule],
-  urgentLanesIgnored: [swap(PRELOAD, 'void start(name, urgent ? URGENT_LANES : LANES)', 'void start(name, LANES)'), lanesRule],
-  idleUsesUrgentLanes: [swap(PRELOAD, 'void start(name, urgent ? URGENT_LANES : LANES)', 'void start(name, URGENT_LANES)'), lanesRule],
+  neverIdle: [swap(PRELOAD, 'if (urgent || now()) { void start(name); return; }', '{ void start(name); return; }'), runRules],
+  urgentWaits: [swap(PRELOAD, 'if (urgent || now()) { void start(name); return; }', 'if (now()) { void start(name); return; }'), runRules],
+  sixLanes: [swap(PRELOAD, 'const LANES = 2;', 'const LANES = 6;'), lanesRule],
+  urgentSixLanes: [swap(PRELOAD, 'Array.from({ length: LANES }', 'Array.from({ length: Math.max(LANES, 6) }'), lanesRule],
+  oldListRead: [swap(PRELOAD, 'if (listed?.schema === LIST_SCHEMA) for', 'if (listed) for'), listRules],
+  listSchemaLoose: [swap(PRELOAD, 'if (listed?.schema === LIST_SCHEMA) for', 'if (listed?.schema !== undefined) for'), listRules],
+  noYield: [swap(PRELOAD, '{ if (busy()) await pause(); else await pull(fits[next++], mine, signal); }', '{ await pull(fits[next++], mine, signal); }'), yieldRule],
+  yieldSkipsFile: [swap(PRELOAD, '{ if (busy()) await pause(); else await pull(fits[next++], mine, signal); }', '{ if (busy()) { next++; await pause(); } else await pull(fits[next++], mine, signal); }'), yieldRule],
+  oldRunResumes: [swap(PRELOAD, 'while (next < fits.length && !signal.aborted) { if (busy())', 'while (next < fits.length) { if (busy())'), yieldRule],
+  yieldToIgnored: [swap(PRELOAD, '    yieldTo(fn) { busy = fn; },', '    yieldTo() {},'), yieldRule],
+  yieldAbortsInFlight: [swap(PRELOAD, '{ if (busy()) await pause(); else', '{ if (busy()) { run?.abort(); await pause(); } else'), yieldRule],
   idleRequeued: [swap(PRELOAD, '    if (name === wanted) return; // already waiting for its idle moment\n', ''), runRules],
   idleFetchesStale: [swap(PRELOAD, 'if (wanted === name && running !== name) void start(name);', 'if (running !== name) void start(name);'), runRules],
   idleRestarts: [swap(PRELOAD, 'if (wanted === name && running !== name) void start(name);', 'if (wanted === name) void start(name);'), runRules],
@@ -269,6 +311,33 @@ const PRELOAD_BAD = {
   doneBeforeSized: [swap(PRELOAD, "let state = { loaded: 0, total: 0, sized: false, done: false }, run", "let state = { loaded: 0, total: 0, sized: true, done: false }, run"), runRules],
 };
 for (const [name, [source, check]] of Object.entries(PRELOAD_BAD)) void test(`變異 ${name} 必須紅`, () => assert.rejects(() => load(source).then(check), red(name)));
+
+// R5（R82：payon 整包 472 檔／25 MB 和 Legacy 自己的請求一起跑）：每張地圖的清單只有 Legacy 一個等一個要的地圖三檔＋地面／水面貼圖
+// （MapLoader.js:164-266），模型與模型貼圖（:280-330）留給 Legacy；schema /2（頁面只讀 /2）。假 refs 照 mapReferences 的讀法（讀不到模型就不列它的貼圖）。
+const GEN = fs.readFileSync(path.join(import.meta.dirname, 'generate-odin-rbl-prefetch.mjs'), 'utf8').replaceAll('\r\n', '\n')
+  .replace("'../ops/ro-stack/dashboard/rbl-client-static.mjs'", `'${new URL('../ops/ro-stack/dashboard/rbl-client-static.mjs', import.meta.url)}'`)
+  .replace("'./lib/odin-rbl-closure.mjs'", `'${new URL('./lib/odin-rbl-closure.mjs', import.meta.url)}'`);
+async function genRule({ prefetchList }) {
+  const names = ['data/m.rsw', 'data/m.gnd', 'data/m.gat', 'data/texture/ground.bmp', 'data/model/House.rsm', 'data/texture/house.bmp', 'data/model/tree.rsm'];
+  const files = Object.fromEntries(names.map(name => [rblKeyOf(name), name])), reads = [];
+  const refs = (map, read, aliases, name) => {
+    const found = new Set([`data/${map}.rsw`, `data/${map}.gnd`, `data/${map}.gat`].map(name));
+    read(name(`data/${map}.rsw`)); read(name(`data/${map}.gnd`));
+    found.add(name('data/texture/ground.bmp'));
+    for (const model of ['data/model/House.rsm', 'data/model/tree.rsm'].map(name)) { found.add(model); if (read(model) && model.endsWith('House.rsm')) found.add(name('data/texture/house.bmp')); }
+    return { names: [...found].sort(), models: [] };
+  };
+  const list = prefetchList({ map: 'm', files, read: sha => { reads.push(sha); return Buffer.from(sha); }, size: sha => sha.length, refs });
+  assert.deepEqual(list, { schema: 'odin-rbl-prefetch/2', map: 'm', bytes: 10 + 10 + 10 + 23, files: [['data/m.gat', 10], ['data/m.gnd', 10], ['data/m.rsw', 10], ['data/texture/ground.bmp', 23]] }, `只有三檔與地面貼圖 ${JSON.stringify(list)}`);
+  assert.deepEqual(reads.sort(), ['data/m.gnd', 'data/m.rsw'], '模型檔不讀（它的貼圖也就不列）');
+  assert.equal(prefetchList({ map: 'm', files, read: () => null, size: () => 0, refs: () => { throw new Error('bad rsw'); } }), null, '地圖檔讀不懂：沒有清單');
+}
+const rblKeyOf = name => name.toLowerCase();
+void test('產生器：清單只有地圖三檔＋地面貼圖、schema /2', () => load(GEN).then(genRule));
+for (const [name, from, to] of [['genModelsKept', 'for (const name of names.filter(name => !isModel(name))) {', 'for (const name of names) {'],
+  ['genModelTexturesKept', '(!isModel(name) && has(name) ? read(', '(has(name) ? read('], ['genSchemaOld', "PREFETCH_SCHEMA = 'odin-rbl-prefetch/2'", "PREFETCH_SCHEMA = 'odin-rbl-prefetch/1'"],
+  ['genModelCase', "name.toLowerCase().startsWith('data/model/')", "name.startsWith('data/model/House')"]])
+  void test(`變異 ${name} 必須紅`, () => assert.rejects(() => load(swap(GEN, from, to)).then(genRule), red(name)));
 
 void test('清單裡的路徑＝Legacy 會要的網址（伺服器認得、逐段編碼、反斜線轉正）', () => {
   const name = 'data\\texture\\\xc0\xaf\xc0\xfa\xc0\xce\xc5\xcd\xc6\xe4\xc0\xcc\xbd\xba/A b#.BMP';
@@ -430,7 +499,7 @@ async function realPage({ splashOn, saveData = false, app = null, press = false 
     // logo 上的百分比每變一次記一筆（logo 一出現就開始看，不等頁面載完）。
     await context.addInitScript(() => { window.pcts = []; new MutationObserver(() => { const pct = document.getElementById('splash')?.dataset.pct; if (pct !== undefined && Number(pct) !== window.pcts.at(-1)) window.pcts.push(Number(pct)); }).observe(document, { subtree: true, attributes: true, attributeFilter: ['data-pct'] }); });
     const page = await context.newPage();
-    await context.route('**/ro/client/rbl/prefetch/*.json', route => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ files: [['data/g8l_hub.rsw', 3000], ['data/texture/hub.bmp', 2000]] }) }));
+    await context.route('**/ro/client/rbl/prefetch/*.json', route => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ schema: 'odin-rbl-prefetch/2', files: [['data/g8l_hub.rsw', 3000], ['data/texture/hub.bmp', 2000]] }) }));
     await context.route('**/ro/client/rbl/data/**', async route => {
       requests.push({ path: new URL(route.request().url()).pathname, splash: await page.evaluate(() => document.getElementById('splash') !== null).catch(() => null) });
       return route.fulfill({ contentType: 'application/octet-stream', body: Buffer.alloc(route.request().url().endsWith('.rsw') ? 3000 : 2000) });
@@ -533,7 +602,7 @@ void test('變異 eyeNeverSeen（開眼不記下）必須紅', { timeout: 240000
 // bridge-hold R4（取代 R3 過場上的白色細線，使用者裁定）：同一刻也讓引擎先載目的地（舞台 prime；眼開著一律、關著只在不省流量時）；
 // 影片拿到定格條件 travelHold（眼開著才有）：引擎還在載就不放行，進度條＝引擎進度與下載位元組（90%）取大、只增不減，文字「正在進入 <地名>　NN%」。
 // 舞台在這個頁面沒有素材樹，換成記錄呼叫的假舞台（只替換 odinRblStage 這個全域，app.js 的接線照跑）。
-async function bridge(app, { eye = true, saveData = false, closed = false, playing = false } = {}) {
+async function bridge(app, { eye = true, saveData = false, closed = false, playing = false, arrive = false } = {}) {
   const fixture = createFixture({ realPage: { index: read('index.html'), registry: read('world-tree/registry.generated.mjs') }, services: [] });
   await new Promise(resolve => fixture.server.listen(0, '127.0.0.1', resolve));
   const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
@@ -542,11 +611,11 @@ async function bridge(app, { eye = true, saveData = false, closed = false, playi
     await context.addInitScript(() => {
       window.told = [];
       let pre;
-      Object.defineProperty(window, 'roOpeningPreload', { configurable: true, get: () => pre, set: value => { const map = value.map; pre = { ...value, map: (name, urgent) => { window.told.push([name, urgent === true]); return map(name, urgent); } }; } });
+      Object.defineProperty(window, 'roOpeningPreload', { configurable: true, get: () => pre, set: value => { const map = value.map; pre = { ...value, map: (name, urgent) => { window.told.push([name, urgent === true]); return map(name, urgent); }, yieldTo: fn => { window.yieldFn = fn; value.yieldTo(fn); } }; } });
     });
     if (saveData) await context.addInitScript(() => Object.defineProperty(navigator, 'connection', { configurable: true, get: () => ({ saveData: true }) }));
     let release; const held = new Promise(resolve => { release = resolve; });
-    await context.route('**/ro/client/rbl/prefetch/*.json', route => { const map = path.basename(new URL(route.request().url()).pathname, '.json'); lists.push(map); return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ files: map === 'pay_fild01' ? [['data/pay_fild01.rsw', 3000], ['data/texture/p.bmp', 2000]] : [] }) }); });
+    await context.route('**/ro/client/rbl/prefetch/*.json', route => { const map = path.basename(new URL(route.request().url()).pathname, '.json'); lists.push(map); return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ schema: 'odin-rbl-prefetch/2', files: map === 'pay_fild01' ? [['data/pay_fild01.rsw', 3000], ['data/texture/p.bmp', 2000]] : [] }) }); });
     await context.route('**/ro/client/rbl/data/**', async route => { await held; return route.fulfill({ contentType: 'application/octet-stream', body: Buffer.alloc(route.request().url().endsWith('.rsw') ? 3000 : 2000) }); });
     if (app) await context.route('**/app.js*', route => route.fulfill({ contentType: 'text/javascript', body: app }));
     const page = await context.newPage();
@@ -566,11 +635,19 @@ async function bridge(app, { eye = true, saveData = false, closed = false, playi
     // 彩虹橋：確認傳送 → 伺服器受理 → 過場開始（ensureWorldMapTravelPresentation、worldMapTravelPresentation 是 app.js 的全域宣告）。影片交給記錄器（這頁沒有影片素材）。
     const accepted = await page.evaluate(async () => {
       const p = await ensureWorldMapTravelPresentation();
-      heimdallMedia.play = (destination, hold) => { window.holdArg = hold; if (window.filmPlays) { const o = document.getElementById('worldMapTravelCinematic'); o.classList.remove('hidden'); o.dataset.presentation = 'playing'; } return new Promise(() => {}); };
+      heimdallMedia.play = (destination, hold) => { window.holdArg = hold; if (window.filmPlays) { const o = document.getElementById('worldMapTravelCinematic'); o.classList.remove('hidden'); o.dataset.presentation = 'playing'; } return new Promise(resolve => { window.endFilm = resolve; }); };
       p.open(); p.beginSubmission();
       const stop = heimdallMedia.stop; window.stops = 0; heimdallMedia.stop = () => { window.stops++; return stop(); }; // 過場開始之後才數
       return p.preflightAccepted({ mapId: 'pay_fild01', name: '斐揚原野' });
     });
+    // R5：Native 的抵達（正式機確認後 0.03～0.2 s 就到）：眼開著（影片等地圖）不收片，影片播完才算抵達完成；眼關著照舊收片。
+    if (arrive) {
+      await page.evaluate(() => { const o = document.getElementById('worldMapOverlay'); window.stages = []; new MutationObserver(records => { for (const r of records) window.stages.push(r.oldValue); window.stages.push(o.dataset.travelState); }).observe(o, { attributes: true, attributeOldValue: true, attributeFilter: ['data-travel-state'] }); });
+      const seen = await page.evaluate(() => { const ok = worldMapTravelPresentation.authoritativeArrival('pay_fild01', '斐揚原野');
+        return { ok, stops: window.stops, waiting: document.getElementById('worldMapOverlay').dataset.travelWaiting ?? null, state: worldMapTravelPresentation.state }; });
+      await page.evaluate(() => window.endFilm?.()); await page.waitForTimeout(50);
+      return { ...seen, afterFilm: await page.evaluate(() => window.stages.includes('ARRIVED')) };
+    }
     // C-1 的 3 秒期限：影片正在播（還沒到 3.5 秒定格）不算卡住，不收；過了期限再看一次。
     if (playing) { await page.waitForTimeout(3300); return { stops: await page.evaluate(() => window.stops), waiting: await page.evaluate(() => document.getElementById('worldMapOverlay').dataset.travelWaiting ?? null) }; }
     assert.equal(accepted, true, 'nonvacuous: 過場開始了');
@@ -596,7 +673,9 @@ async function bridge(app, { eye = true, saveData = false, closed = false, playi
       bar.closedHold = await page.evaluate(() => { odinSightWanted = false; return travelHold({ mapId: 'pay_fild01', name: '斐揚原野' }); });
     }
     release();
-    return { told, lists, primed, passed, bar, name: await page.evaluate(() => mapDisplayName('pay_fild01', '斐揚原野')) };
+    // R5：預載讓路的判斷＝舞台 Legacy 正在載地圖（app.js 登入時交給 yieldTo）。
+    const yielding = await page.evaluate(() => { const was = window.yieldFn?.(); fakeStage.loading = () => true; return [was, window.yieldFn?.()]; });
+    return { told, lists, primed, passed, bar, yielding, name: await page.evaluate(() => mapDisplayName('pay_fild01', '斐揚原野')) };
   } finally { await context.close(); await new Promise(resolve => fixture.server.close(resolve)); }
 }
 const bridged = async app => {
@@ -617,6 +696,7 @@ const bridged = async app => {
   assert.deepEqual([b.off.on, b.off.shown], [false, false], `續播：進度條與文字收掉 ${JSON.stringify(b.off)}`);
   assert.equal(b.again, '0.9', `下一次定格重新算（目前下載完 90%，不沿用上一次的 100%）${b.again}`);
   assert.equal(b.closedHold, null, '眼關著：影片不等地圖');
+  assert.deepEqual(run.yielding, [false, true], `預載讓路跟著舞台 loading() ${JSON.stringify(run.yielding)}`);
 };
 void test('真頁面：彩虹橋過場一開始就預載目的地地圖、引擎先載、3.5 秒定格的進度條', { timeout: 240000 }, () => bridged(null));
 void test('真頁面：彩虹橋——沒開過眼不預載、省流量模式不抓；省流量時開著眼引擎照載、關著眼不載', { timeout: 240000 }, async () => {
@@ -633,6 +713,16 @@ void test('變異 capCutsFilm（3 秒期限照收在播的影片）必須紅', {
   assert.rejects(() => notCut(swap(APP, 'setTimeout(() => { if (!filmPlaying()) releaseWorldMapTravelBlock(); }, 3000);', 'setTimeout(releaseWorldMapTravelBlock, 3000);')), red('capCutsFilm')));
 void test('變異 filmPlayingNever（判不出影片在播）必須紅', { timeout: 240000 }, () =>
   assert.rejects(() => notCut(swap(APP, "return !film.classList.contains('hidden') && film.dataset.presentation === 'playing';", 'return false;')), red('filmPlayingNever')));
+// R5：抵達不收「等地圖的影片」（眼開著）；眼關著照舊收片、放鎖。
+const arrivalRule = async app => {
+  const held = await bridge(app, { playing: true, arrive: true });
+  assert.deepEqual(held, { ok: true, stops: 0, waiting: null, state: 'TELEPORT_CONFIRMED', afterFilm: true }, `眼開著：抵達不收片，影片播完才完成抵達 ${JSON.stringify(held)}`);
+  const closed = await bridge(app, { playing: true, arrive: true, closed: true });
+  assert.deepEqual([closed.ok, closed.stops > 0, closed.waiting], [true, true, 'true'], `眼關著：抵達照舊收片、放鎖 ${JSON.stringify(closed)}`);
+};
+void test('真頁面：彩虹橋——眼開著時 Native 抵達不收片（定格才到得了），眼關著照舊', { timeout: 240000 }, () => arrivalRule(null));
+for (const [name, from, to] of [['arrivalCutsHeld', 'if (accepted && !travelFilmHeld) {', 'if (accepted) {'], ['heldNeverSet', '      travelFilmHeld = hold !== null;\n', ''], ['heldAlways', 'travelFilmHeld = hold !== null;', 'travelFilmHeld = true;']])
+  void test(`變異 ${name} 必須紅`, { timeout: 240000 }, () => assert.rejects(() => arrivalRule(swap(APP, from, to)), red(name)));
 const BRIDGE_HOOK = '      globalThis.roOpeningPreload?.map(destination.mapId, true);\n';
 const PRIME = '      if (odinSightWanted || !globalThis.navigator?.connection?.saveData) odinRblStage?.prime?.(destination.mapId);\n';
 void test('變異 bridgeNeverPreloads（過場不預載）必須紅', { timeout: 240000 }, () => assert.rejects(() => bridged(swap(APP, BRIDGE_HOOK, '')), red('bridgeNeverPreloads')));
@@ -640,13 +730,15 @@ void test('變異 bridgeNotUrgent（過場預載等閒置）必須紅', { timeou
   assert.rejects(() => bridged(swap(APP, BRIDGE_HOOK, '      globalThis.roOpeningPreload?.map(destination.mapId);\n')), red('bridgeNotUrgent')));
 void test('變異 bridgeUngated（沒開過眼也預載）必須紅', { timeout: 240000 }, () =>
   assert.rejects(async () => { const run = await bridge(swap(APP, 'if (accepted && odinEyeSeen) {', 'if (accepted) {'), { eye: false }); assert.deepEqual(run.told, [], '沒開過眼：過場不預載'); }, red('bridgeUngated')));
+void test('變異 yieldNotWired（登入時不交讓路判斷）必須紅', { timeout: 240000 }, () =>
+  assert.rejects(() => bridged(swap(APP, '  globalThis.roOpeningPreload?.yieldTo(() => odinRblStage?.loading?.() === true); // R5: Legacy\'s own map requests first\n', '')), red('yieldNotWired')));
 void test('變異 bridgeNeverPrimes（引擎不先載）必須紅', { timeout: 240000 }, () => assert.rejects(() => bridged(swap(APP, PRIME, '')), red('bridgeNeverPrimes')));
 void test('變異 primeIgnoresSaveData（關著眼省流量也先載）必須紅', { timeout: 240000 }, () =>
   assert.rejects(async () => { const run = await bridge(swap(APP, PRIME, PRIME.replace('odinSightWanted || !globalThis.navigator?.connection?.saveData', 'true')), { saveData: true, closed: true }); assert.deepEqual(run.primed, [], '省流量、眼關著不先載'); }, red('primeIgnoresSaveData')));
 void test('變異 primeIgnoresOpenEye（省流量時開著眼也不載）必須紅', { timeout: 240000 }, () =>
   assert.rejects(async () => { const run = await bridge(swap(APP, PRIME, PRIME.replace('odinSightWanted || ', '')), { saveData: true }); assert.deepEqual(run.primed, ['pay_fild01'], '省流量、眼開著照載'); }, red('primeIgnoresOpenEye')));
 const HOLD_MUTANTS = {
-  holdNotPassed: ['media.play(destination, travelHold(destination))', 'media.play(destination)'],
+  holdNotPassed: ['media.play(destination, hold)', 'media.play(destination)'],
   holdWhenClosed: ['  if (!odinEyeSeen || !odinSightWanted) return null;', '  if (!odinEyeSeen) return null;'],
   holdIgnoresLoading: ["ready: () => stage.mapState(mapId) !== 'loading'", 'ready: () => true'],
   shareGoesBack: ['travelHoldShare = Math.max(travelHoldShare, engine, Math.floor(bytes * 90));', 'travelHoldShare = Math.max(engine, Math.floor(bytes * 90));'],
