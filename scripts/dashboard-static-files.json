@@ -307,6 +307,7 @@
     "lobby-stage.mjs",
     "side-rail.css",
     "side-rail.mjs",
+    "log-ping.js",
     "login-ambient.js",
     "login-register.css",
     "login-register.mjs",
