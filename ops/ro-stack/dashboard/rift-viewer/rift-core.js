@@ -90,7 +90,9 @@ export function createTimeline({ delayMs = 300, maxQueued = 4096, serverClock = 
     renderedAt = at;
     // G8L-211 P1: Legacy's clocks for this frame (odin-rbl-adapter): Date.now() is localTime, Session.serverTick is at; each event plays at its own at.
     store.setTime(localTime, at);
-    while (pending.length && pending[0].at <= at) {
+    // G8L-211 odin-smooth: a base is applied as it arrives, not after the playback delay: it names the map, and Legacy starts its map load on the
+    // packet, while the screen still changes (Renderer/MapRenderer.js:193-220). Every event after it keeps the delay.
+    while (pending.length && (pending[0].frame || pending[0].at <= at)) {
       const item = pending.shift();
       if (item.frame) { store.base(item.frame); cues = []; ready = []; applied = []; }
       else {

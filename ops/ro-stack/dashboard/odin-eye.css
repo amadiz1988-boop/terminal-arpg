@@ -44,6 +44,24 @@
   background: var(--odin-eye-rune, #ffd682);
 }
 
+/* G8L-211 odin-smooth：等地圖第一幀時，眼睛下方的細線讀條（樣式 B：白色 3px 細線；進度由 odin-eye.js waitBar 寫 --odin-eye-load）。 */
+#game .log-titlebar .odin-eye-toggle.is-waiting {
+  position: relative;
+}
+#game .log-titlebar .odin-eye-toggle.is-waiting::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: calc(100% + 5px);
+  width: 100%;
+  height: 3px;
+  background: #fff;
+  transform-origin: left;
+  transform: scaleX(var(--odin-eye-load, 0.04));
+  transition: transform 0.2s linear;
+  pointer-events: none;
+}
+
 /* 開眼時：#log 疊在下層畫布（主角視角）之上、上層畫布（隆起柔光、光束、盧恩、碎片）之下。 */
 #game .combat-window.odin-eye-open > #log {
   position: relative;

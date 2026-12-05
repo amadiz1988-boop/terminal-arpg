@@ -2,6 +2,9 @@
 // Same-map teleport (remove, from MapRenderer.setMap's basic-TP branch, Renderer/MapRenderer.js:238-252): Legacy's black overlay, same timing as
 // UI/Background.js transition() (:339-372) - 0.5 s fade in (transitionDuration default), the callback while the screen is black, 0.5 s fade out -
 // but laid over the eye's canvas box only (the stage sets `host`), not over the whole page. Every other method is a no-op.
+// G8L-211 odin-smooth: a map just entered (the stage sets `reveal`) has no earlier picture to cover - upstream's first half only hides its loading
+// image (Renderer/MapRenderer.js:630-650) - so it gets the second half alone (:368): black, then the 0.5 s fade out; `shown` (the eye is showing the
+// canvas) puts the veil up before the canvas is unhidden.
 import { stub } from '../_stub.js';
 const rest = stub('UI/Background.js');
 const DURATION = 500; // Configs.get('transitionDuration') || 500 (UI/Background.js:340)
@@ -16,7 +19,7 @@ function fit(canvas) { // same box and clip as the eye's canvas (odin-eye.js sho
   const box = s.left && s.top && s.width && s.height ? { left: s.left, top: s.top, width: s.width, height: s.height, clipPath: s.clipPath }
     : { left: `${canvas.offsetLeft}px`, top: `${canvas.offsetTop}px`, width: `${canvas.offsetWidth}px`, height: `${canvas.offsetHeight}px`, clipPath: s.clipPath };
   for (const [k, v] of Object.entries(box)) if (veil.style[k] !== v) veil.style[k] = v;
-  veil.hidden = canvas.hidden;
+  veil.hidden = canvas.hidden && own.shown?.() !== true; // the eye is about to show the canvas (sync): the veil is there first
   return true;
 }
 function drop() { veil?.remove(); }
@@ -35,12 +38,24 @@ function fade(to, done) {
 }
 const own = {
   host: null, // () => the eye's Legacy canvas; set by odin-rbl-stage.mjs
-  setLoading(cb) { own.cancel(); cb?.(); },
+  shown: null, // () => the eye shows the canvas now; set by odin-rbl-stage.mjs
+  reveal: false, // the next remove() is a map just entered: no fade to black
+  percent: 0, // the map load's progress, 0-100 (UI/Background.js:380 setPercent)
+  setLoading(cb) { own.cancel(); own.percent = 0; cb?.(); },
+  setPercent(percent) { own.percent = Math.max(0, Math.min(100, Number(percent) || 0)); },
+  sync() { if (anim) fit(own.host?.()); },
   // A transition that starts under way carries on from where the veil is (:342-358); the earlier callback is dropped, as upstream (MapRenderer's load id guards it).
   remove(cb) {
     if (!veil || typeof requestAnimationFrame !== 'function' || !own.host?.()) { cb?.(); return; }
     if (anim) anim.cancelled = true;
     if (!veil.parentNode) veil.style.opacity = '0.01';
+    if (own.reveal) {
+      own.reveal = false;
+      veil.style.opacity = '1';
+      anim = fade(0.01, () => { anim = null; drop(); return true; });
+      cb?.(); // upstream's callback only lets the next map in (:657-665); one that starts it cancels this fade
+      return;
+    }
     const mine = anim = fade(1, () => {
       cb?.();
       if (anim !== mine) return; // the callback started a transition of its own, which now fades back

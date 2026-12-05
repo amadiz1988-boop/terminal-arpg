@@ -5026,7 +5026,8 @@ globalThis.roOdinSight = Object.freeze({
   states: () => odinSightLink?.stateDiagnostics() ?? null, // S16-B: what the state layer applied, placed and skipped (odin-sight-states diagnostics)
 });
 globalThis.roOdinEye?.mount({
-  onIntent: on => { if (on) primeOdinMusic(); odinSightIntent(on); },
+  // odin-smooth B: the map's files are asked for as the button is pressed, not when Native's base arrives (in the cache already: nothing is sent).
+  onIntent: on => { if (on) { primeOdinMusic(); if (lastState?.character?.map) globalThis.roOpeningPreload?.map(lastState.character.map, true); } odinSightIntent(on); },
   sightActive: () => globalThis.roOdinSight?.isOpen() ?? true,
   sightFrame: t => globalThis.roOdinSight?.tick(t),
   sight: t => globalThis.roOdinSight?.view(t),
@@ -5037,6 +5038,8 @@ globalThis.roOdinEye?.mount({
   releaseDamage: () => combatCueSinks?.damage.releaseEye(),
   onMount: view => { odinDamageView = view; },
   legacyScene: () => odinRblStage, // plan B: Legacy's screen, the scene while it is active (odin-eye.js legacy)
+  // odin-smooth B: the open asked for is still on its way to a first frame (stage or lane loading, no base yet, map loading): the eye holds its shatter.
+  sceneWait: () => odinSightWanted && odinRblLoad !== null && (odinSightLink === null || odinRblStage?.waiting() === true),
   playEffect: (wav, tick, valid, cell, state) => state ? combatCueSinks?.effectSound.playState(wav, tick, valid, cell) : combatCueSinks?.effectSound.play(wav, tick, valid, cell),
   soundCell: (entity, view) => combatCueSinks?.soundCell(entity, view) ?? null,
   selfId: () => gameEntryBootstrap?.character?.accountId,
@@ -7901,6 +7904,7 @@ function applyStateBody(incoming) {
     window.dispatchEvent(new Event('merchant-scope-reset'));
   }
   if (incoming.character?.look && lastState?.character?.charId === state.character?.charId) odinRblStage?.updateSelfLook(state.character.look);
+  if (state.character?.map) globalThis.roOpeningPreload?.map(state.character.map); // odin-smooth: a new map is fetched ahead, at an idle moment (the same map again does nothing)
   lastState = state;
   if (Array.isArray(incoming.inventory))
     window.dispatchEvent(new CustomEvent('inventory-state', {detail: state}));
@@ -8162,6 +8166,7 @@ async function enter(latencyTrace = null, autoEnter = false, intent = beginClass
     readLoginHealth(latencyTrace),
   ]);
   if (!intent.isCurrent()) return;
+  globalThis.roOpeningPreload?.map(session.account ? session.character?.map ?? null : null); // odin-smooth: the opening preload's list is now known (the lobby, this map)
   paintLoginServerStatus(health.ok === true);
   applyObservationPolicy(session.observationPolicy);
   authenticated = Boolean(session.account);
