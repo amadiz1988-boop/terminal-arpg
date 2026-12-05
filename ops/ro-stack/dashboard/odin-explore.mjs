@@ -12,12 +12,13 @@ export const DEAD_ZONE = 8, TRAVEL = 38; // px from the ring's centre (DESIGN §
 // Native admits 8 explore commands per character per second (persistent_agent_explore.hpp kRatePerSecond): one per 125 ms at most.
 export const SEND_GAP_MS = 125, KEEPALIVE_MS = 5000; // Native ends a held walk after 10 s without one (kKeepaliveMs)
 export const TURN_MS = 100, LOOK_SLOP = 10, EDGE = 20; // Legacy re-reads a held stick every 100 ms (JoystickPollingLoop.js:13); a drag is a turn past 10 px (Mobile.js:349)
+export const PINCH_SLOP = 10; // two fingers zoom once their gap has changed by more than 10 px (Mobile.js:356)
 export const ENTER_ARM_MS = 20000; // the map change an enter asked for shows Legacy's loading screen if it comes within this
 const RATE_LIMITED = 'EXPLORE_RATE_LIMITED';
 const QUIET = new Set([RATE_LIMITED, 'EXPLORE_EYE_CLOSED', 'EXPLORE_WARP_UNKNOWN']); // DESIGN §4.4: the page's own state, not shown
 const ACTIONS = new Set(['explore_move', 'explore_enter']);
 const KEYS = { KeyW: [0, -1], ArrowUp: [0, -1], KeyS: [0, 1], ArrowDown: [0, 1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0] };
-const HINT_KEY = 'ghost-island.explore-hint.v2'; // v2: the camera drag joined the hint, so a player who saw v1 reads it once more
+const HINT_KEY = 'ghost-island.explore-hint.v3'; // v2: the camera drag joined the hint, v3 the pinch: a player who saw the last one reads it once more
 
 // A screen offset (y down) as rAthena's direction (path.hpp:16-27: 0 north, 1 north-west ... 6 east, 7 north-east), turned by Legacy's camera.
 // null inside the dead zone. Legacy turns the map vector (x, -y) by -Camera.direction * 45 deg with its gl-matrix 2 mat2.rotate, which turns
@@ -39,7 +40,7 @@ const defaultPost = (charId, body) => requestCommandJson(stateFetch, commandPath
   headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 
 // The stick stays in the bottom-left corner (12/05 user): only a press inside its ring steers; a thin white ring and knob, no glass, no fill.
-const MARKUP = `<div class="odin-explore-zone"><div class="odin-explore-stick is-rest"><div class="odin-explore-knob"></div></div><div class="odin-explore-hint" hidden>按住拖動移動・全螢幕時拖曳畫面轉視角・點兩下回正</div></div>
+const MARKUP = `<div class="odin-explore-zone"><div class="odin-explore-stick is-rest"><div class="odin-explore-knob"></div></div><div class="odin-explore-hint" hidden>按住拖動移動・全螢幕拖曳轉視角、兩指縮放・點兩下回正</div></div>
 <button type="button" class="odin-explore-enter" hidden><span class="odin-explore-shadow"></span><span class="odin-explore-slab">
 <span class="odin-explore-edge r"></span><span class="odin-explore-edge b"></span><span class="odin-explore-face"></span>
 <span class="odin-explore-text"><span class="odin-explore-blk"><span class="odin-explore-t1">ENTER · 進入</span><span class="odin-explore-t2"></span></span></span></span></button>`;
@@ -48,8 +49,9 @@ const MARKUP = `<div class="odin-explore-zone"><div class="odin-explore-stick is
 // mapName(code): the page's map display name. camera(): Legacy's Camera.direction (0 when the stage is absent). predict(dir): the stage walks the
 // hero at once (odin-explore-predict.mjs; null = released). arm(ms): the stage shows
 // Legacy's loading screen for a map change within ms (0 disarms). notify(code): a refusal the player should read. commands: StateDelta.commands.
-// look(x, y): a finger on the picture turns Legacy's camera (the stage's cameraLook; null lets go).
-export function createOdinExplore({ doc = globalThis.document, win, charId, viewerToken, mapName = code => code, camera = () => 0, arm = () => {}, predict = () => {}, look = () => {},
+// look(x, y): a finger on the picture turns Legacy's camera (the stage's cameraLook; null lets go). zoom(px): two fingers on it spread by px
+// (closer: negative) zoom it in (the stage's cameraZoom).
+export function createOdinExplore({ doc = globalThis.document, win, charId, viewerToken, mapName = code => code, camera = () => 0, arm = () => {}, predict = () => {}, look = () => {}, zoom = () => {},
   notify = () => {}, commands = null, post = defaultPost, storage = null, now = () => performance.now() }) {
   const view = doc.defaultView;
   const layer = doc.createElement('div');
@@ -63,6 +65,9 @@ export function createOdinExplore({ doc = globalThis.document, win, charId, view
   // want: the direction the player holds (null = released). sent: what Native was last told (undefined = unknown, send again).
   let want = null, sent = null, lastAt = -Infinity, timer = null, keepTimer = null, latestId = null, enterId = null, armed = false;
   let pointer = null, origin = null, sx = 0, sy = 0, beatTimer = null, looker = null, lookX = 0, lookY = 0, turning = false;
+  // pincher: a second finger on the picture (12/06 2nd package); ax/ay, bx/by: the two fingers now; gap: their distance last zoomed at; pinched:
+  // this press has pinched, so the finger left does not turn (Legacy's gesture ends with a finger lifted, Mobile.js:280-284).
+  let pincher = null, ax = 0, ay = 0, bx = 0, by = 0, gap = 0, zooming = false, pinched = false;
   const keys = new Set();
   const screen = () => doc.documentElement.classList.contains('odin-fs');
 
@@ -135,10 +140,22 @@ export function createOdinExplore({ doc = globalThis.document, win, charId, view
   // to straight (Camera.js:322-346), so a tap is handed to the camera as a press and a release.
   function lookEnd(tap) {
     if (looker === null) return;
-    if (win.hasPointerCapture?.(looker)) win.releasePointerCapture(looker);
+    for (const id of [looker, pincher]) if (id !== null && win.hasPointerCapture?.(id)) win.releasePointerCapture(id);
     if (tap && !turning) look(lookX, lookY);
     look(null);
-    looker = null; turning = false;
+    looker = pincher = null; turning = pinched = false;
+  }
+  // A second finger on the picture: the turn stops (Mobile.js:250-254, a gesture) and the two fingers' gap zooms (Mobile.js:355-363).
+  function pinchStart(event) {
+    pincher = event.pointerId; bx = event.clientX; by = event.clientY;
+    win.setPointerCapture?.(pincher);
+    look(null);
+    turning = pinched = true; zooming = false; gap = Math.hypot(ax - bx, ay - by);
+  }
+  function pinchEnd(id) {
+    if (win.hasPointerCapture?.(id)) win.releasePointerCapture(id);
+    if (id === looker) { looker = pincher; ax = bx; ay = by; }
+    pincher = null;
   }
   function lock(on) {
     if (on === locked) return;
@@ -199,19 +216,31 @@ export function createOdinExplore({ doc = globalThis.document, win, charId, view
   // thumb is on the stick, so one finger does it. Past LOOK_SLOP px it is a drag (Mobile.js:349), from where it is then, as Legacy starts it.
   win?.addEventListener('pointerdown', event => {
     const picture = event.target?.closest?.('.console');
-    if (!screen() || looker !== null || picture?.parentElement !== win) return; // #log holds text rows only (app.js renderEventDelta)
+    if (!screen() || pincher !== null || picture?.parentElement !== win) return; // #log holds text rows only (app.js renderEventDelta)
     if (event.clientX < EDGE || event.clientX > view.innerWidth - EDGE) return;
-    looker = event.pointerId; lookX = event.clientX; lookY = event.clientY; turning = false;
+    if (looker !== null) { pinchStart(event); return; }
+    looker = event.pointerId; lookX = ax = event.clientX; lookY = ay = event.clientY; turning = false;
     win.setPointerCapture?.(looker);
   });
   win?.addEventListener('pointermove', event => {
-    if (event.pointerId !== looker) return;
+    if (event.pointerId !== looker && event.pointerId !== pincher) return; // pointer ids are numbers: none when both are null
     if (!screen()) { lookEnd(false); return; } // full screen ended under the finger: the window does not turn
+    if (event.pointerId === looker) { ax = event.clientX; ay = event.clientY; } else { bx = event.clientX; by = event.clientY; }
+    if (pincher !== null) {
+      const now = Math.hypot(ax - bx, ay - by);
+      if (!zooming && Math.abs(now - gap) <= PINCH_SLOP) return;
+      zooming = true; zoom(now - gap); gap = now;
+      return;
+    }
+    if (pinched) return;
     if (!turning && Math.abs(event.clientX - lookX) <= LOOK_SLOP && Math.abs(event.clientY - lookY) <= LOOK_SLOP) return;
     turning = true;
     look(event.clientX, event.clientY);
   });
-  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) win?.addEventListener(type, event => { if (event.pointerId === looker) lookEnd(type === 'pointerup'); });
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) win?.addEventListener(type, event => {
+    if (pincher !== null && (event.pointerId === pincher || event.pointerId === looker)) pinchEnd(event.pointerId);
+    else if (event.pointerId === looker) lookEnd(type === 'pointerup');
+  });
   // The page must not move under the game while exploring (§16-6): no scroll, rubber band, pull-to-refresh or pinch zoom from the eye or the stick.
   const stop = event => { if (locked && !event.target?.closest?.('.console')) event.preventDefault(); };
   for (const node of [win, layer].filter(Boolean)) for (const type of ['touchmove', 'gesturestart']) node.addEventListener(type, stop, { passive: false });
@@ -249,7 +278,7 @@ export function createOdinExplore({ doc = globalThis.document, win, charId, view
     // Legacy's stage started (true) or finished (false) loading another map: the stick goes, as upstream's removeComponents (the held walk
     // ends, Native's body stops), and comes back with JoystickUI.append in onLoad (MapEngine.js:719); the next push walks the new map's hero.
     mapLoading(on) { loading = on === true; render(); },
-    diagnostics: () => ({ full, allowed, loading, shown, locked, want, sent, near: near.length, pointer, enterId, armed, looker, turning }),
+    diagnostics: () => ({ full, allowed, loading, shown, locked, want, sent, near: near.length, pointer, enterId, armed, looker, turning, pincher }),
     destroy() {
       observer?.disconnect(); unsubscribe?.();
       doc.removeEventListener('keydown', onKey); doc.removeEventListener('keyup', onKey);
