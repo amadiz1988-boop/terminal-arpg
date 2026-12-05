@@ -439,7 +439,7 @@ const MUTANTS = {
   moveAfterExit: [mutate(EXPLORE, 'if (!screen()) { lookEnd(false); return; }', ''), exitReset],
   revokeEndsLook: [mutate(EXPLORE, 'if (!show) { keys.clear(); release(); } else', 'if (!show) { keys.clear(); release(); lookEnd(false); } else'), letGo],
   noReset: [mutate(FS, 'try { left(); } catch', 'try { /* */ } catch'), exitReset],
-  resetOnEveryMode: [mutate(FS, 'if (was && !screen) { leaveScreen(); try { left(); }', 'try { left(); } catch { /* */ } if (was && !screen) { leaveScreen(); try { /* */ }'), exitReset],
+  resetOnEveryMode: [mutate(FS, 'if (was && !screen) try { left(); }', 'try { left(); }'), exitReset],
   leftUncaught: [mutate(FS, 'try { left(); } catch { /* the stage', 'left(); try { /* */ } catch { /* the stage'), exitReset],
   resetNoInit: [mutate(STAGE, 'if (Camera.target) Camera.init();', ''), exitReset],
   resetNoTargetGuard: [mutate(STAGE, 'if (Camera.target) Camera.init();', 'Camera.init();'), exitReset],

@@ -62,8 +62,9 @@ export function createOdinFullscreen({ doc = globalThis.document, win, canvas = 
     if (screen) html.dataset.odinFs = next; else delete html.dataset.odinFs;
     showHint(null);
     if (next !== 'landscape') { stopRecording(); showSheet(null); } // the video buttons and what they made live in landscape only
-    if (was && !screen) { leaveScreen(); try { left(); } catch { /* the stage's own trouble: the way out still ends here */ } }
+    if (was && !screen) leaveScreen();
     paint();
+    if (was && !screen) try { left(); } catch { /* the stage's own trouble: the way out has ended already */ }
   }
   // The page's own full screen (Legacy's Context.requestFullScreen); refused (no gesture, iPhone) = the CSS layout alone.
   function enterScreen() {
