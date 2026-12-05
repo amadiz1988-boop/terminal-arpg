@@ -287,6 +287,7 @@ const browserFiles = [
   "lobby-showcase-layout.json",
   "lobby-stage.css",
   "lobby-stage.mjs",
+  "log-ping.js",
   "login-ambient.js",
   "login-register.css",
   "login-register.mjs",

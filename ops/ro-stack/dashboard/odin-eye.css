@@ -136,3 +136,26 @@ html.odin-fs #game .combat-window.odin-eye-full > .titlebar, html.odin-fs #game 
 html.odin-fs #game .combat-window.odin-eye-full > #log { position: absolute; inset: 0; height: auto !important; }
 html.odin-fs #game .combat-window > .odin-fs-bar { top: calc(8px + env(safe-area-inset-top)); right: calc(4px + env(safe-area-inset-right)); }
 html.odin-fs .odin-explore { --bottom-reserve: env(safe-area-inset-bottom); }
+
+/* 使用者 12/05：全開時 LOG 頂列不顯示地圖座標與「上次同步」，改顯示跟伺服器的延遲（log-ping.js）；半開與關眼照舊。
+   顏色：<100 綠、100～250 黃、>250 紅；細字、半透明底、單行。 */
+#game .log-titlebar > .log-ping {
+  display: none;
+  color: #c9c9c9;
+}
+#game .combat-window.odin-eye-full > .log-titlebar > :is(#logMapPosition, #logLatency) {
+  display: none;
+}
+#game .combat-window.odin-eye-full > .log-titlebar > .log-ping {
+  display: inline-block;
+  align-self: center;
+  padding: 1px 6px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.35);
+  font: 300 11px/1.3 'Noto Sans TC', 'Microsoft JhengHei', sans-serif;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+#game .log-titlebar > .log-ping[data-level='good'] { color: #7ee08a; }
+#game .log-titlebar > .log-ping[data-level='warn'] { color: #f2d36b; }
+#game .log-titlebar > .log-ping[data-level='bad'] { color: #ff7b72; }
