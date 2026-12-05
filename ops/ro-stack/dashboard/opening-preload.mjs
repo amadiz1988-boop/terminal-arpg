@@ -6,15 +6,16 @@
 // logo's seat bar from the real preload progress (public/core.js:492); this is the same bar with bytes for the measure, and a percentage.
 const RBL = '/ro/client/rbl/';
 export const BUDGET_BYTES = 25 * 1024 * 1024; // the whole list; what does not fit is left to load when it is used
-const LANES = 4; // files fetched at a time (HTTP/2 shares the connection; the page's own requests stay ahead: priority low)
+const LANES = 2; // files fetched at a time: measured, more than two take the line from the lobby's own first requests when the player enters at once
 
 // What the lobby shows as the player enters: the showcase that plays first (its film, poster and cutout), then every other listed
-// showcase's poster. The registry's manifests are read here once and stay in its module cache for the lobby's own mount.
-async function lobbyMedia() {
-  const [{ currentGuardian }, { listGroups, pick }] = await Promise.all([import('./lobby-stage.mjs'), import('./lobby-npc-registry.mjs')]);
+// showcase's list picture: the small thumbnail the list shows (lobby-stage.mjs thumb), its poster only where there is none. The registry's
+// manifests are read here once and stay in its module cache for the lobby's own mount.
+export async function lobbyMedia(modules = () => Promise.all([import('./lobby-stage.mjs'), import('./lobby-npc-registry.mjs')])) {
+  const [{ currentGuardian }, { listGroups, pick }] = await modules();
   const show = await pick(currentGuardian() ?? 'rotate') ?? await pick('rotate');
   const groups = await listGroups(undefined, { deferKafra: true });
-  return [...(show?.media ?? [show?.poster]), ...groups.flatMap(group => group.versions.map(version => version.poster))];
+  return [...(show?.media ?? [show?.poster]), ...groups.flatMap(group => group.versions.map(version => version.thumb ?? version.poster))];
 }
 
 // The one list, in priority order: [{ url, bytes }] (bytes null: not in a list, asked of the server). ① the lobby (lobby() above; a player
@@ -39,7 +40,8 @@ export function createOpeningPreload({ fetch = globalThis.fetch, list = openingP
   async function pull(item, mine, signal) {
     let got = 0;
     try {
-      const response = await fetch(item.url, { priority: 'low', signal });
+      // force-cache: a file the browser already holds is not asked for again (no revalidation); whoever uses it later validates it as usual.
+      const response = await fetch(item.url, { priority: 'low', cache: 'force-cache', signal });
       if (!response.ok || !response.body) throw new Error(`HTTP ${response.status}`);
       for (const reader = response.body.getReader(); ;) {
         const { done, value } = await reader.read();

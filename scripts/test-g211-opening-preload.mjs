@@ -27,7 +27,7 @@ const drain = async () => { for (let i = 0; i < 20; i++) await settle(); };
 function fakeNet(files) {
   const calls = [];
   const fetch = async (url, init = {}) => {
-    calls.push({ url, method: init.method ?? 'GET', priority: init.priority, signal: init.signal });
+    calls.push({ url, method: init.method ?? 'GET', priority: init.priority, cache: init.cache, signal: init.signal });
     const spec = typeof files[url] === 'object' && !(files[url] instanceof Uint8Array) ? files[url] : { size: files[url] };
     if (files[url] === undefined || spec.status) return new Response(null, { status: spec.status ?? 404 });
     if (spec.json) return new Response(JSON.stringify(spec.json), { status: 200 });
@@ -62,6 +62,18 @@ async function listRules({ openingPreloadList }) {
   assert.deepEqual((await openingPreloadList({ map: 'm', lobby: null, fetch: odd.fetch })).map(i => i.url), [`${RBL}data/ok`], '大小不是非負整數的列不收');
 }
 
+// 大廳那段：先播的那位（玩家選的；沒選或選的那位不在就輪播那位）的影片／封面／去背，其餘女神只列清單上顯示的那張（小圖；沒有小圖才用封面）。
+async function lobbyRules({ lobbyMedia }) {
+  const shows = { amy: { media: ['/amy.mp4', '/amy.jpg', '/amy-cut.png'], poster: '/amy.jpg' }, rotate: { poster: '/rot.jpg' } };
+  const groups = [{ versions: [{ poster: '/amy.jpg', thumb: '/amy-s.webp' }, { poster: '/bob.jpg' }] }, { versions: [{ poster: '/cat.jpg', thumb: '/cat-s.webp' }] }];
+  const asked = [];
+  const modules = guardian => async () => [{ currentGuardian: () => guardian }, { pick: async id => { asked.push(id); return shows[id] ?? null; }, listGroups: async () => groups }];
+  assert.deepEqual(await lobbyMedia(modules('amy')), ['/amy.mp4', '/amy.jpg', '/amy-cut.png', '/amy-s.webp', '/bob.jpg', '/cat-s.webp'], '玩家選的那位的影片／封面／去背在前；其餘只列小圖，沒有小圖才列封面');
+  assert.deepEqual(asked, ['amy'], '選的那位在：不另外問輪播');
+  assert.deepEqual((await lobbyMedia(modules(null))).slice(0, 1), ['/rot.jpg'], '沒選：輪播那位（沒有影片清單就只列封面）');
+  assert.deepEqual((await lobbyMedia(modules('gone'))).slice(0, 1), ['/rot.jpg'], '選的那位不在了：輪播那位');
+}
+
 async function runRules({ createOpeningPreload }) {
   const list = files => async () => files.map(([url, bytes]) => ({ url, bytes }));
   // 上限：依序放，放不下的那項略過，後面較小的照放；大小未知的問伺服器（HEAD）。
@@ -74,6 +86,7 @@ async function runRules({ createOpeningPreload }) {
   assert.deepEqual(net.gets().sort(), ['/a', '/c', '/unknown'], '超過上限的（/big）與問不到大小的（/gone）不抓');
   assert.deepEqual(pre.progress(), { loaded: 2500, total: 2500, sized: true, done: true }, '進度＝實際讀到的位元組');
   assert.ok(net.calls.every(call => call.priority === 'low'), '全部低優先');
+  assert.ok(net.calls.filter(call => call.method === 'GET').every(call => call.cache === 'force-cache'), '已在瀏覽器快取的不再向伺服器要');
   // 同一張地圖再說一次不重抓；另一張地圖只抓還沒抓過的。
   pre.map('m1');
   await drain();
@@ -144,9 +157,16 @@ async function runRules({ createOpeningPreload }) {
   assert.deepEqual(net.gets(), ['/m', '/o'], '目前這張在閒置時抓');
 }
 void test('清單：大廳在前、地圖在後，列不出來的略過', () => load(PRELOAD).then(listRules));
+void test('大廳那段：先播的那位全套、其餘只列清單小圖', () => load(PRELOAD).then(lobbyRules));
 void test('執行：上限、位元組進度、不重抓、換圖中斷、省流量、時機', () => load(PRELOAD).then(runRules));
 const PRELOAD_BAD = {
   mapBeforeLobby: [swap(PRELOAD, "  if (lobby) try { for (const url of await lobby()) add(url); } catch { /* not logged in, or the lobby's tree is not there */ }\n", '').replace("  return items;\n}", "  if (lobby) try { for (const url of await lobby()) add(url); } catch { /* x */ }\n  return items;\n}"), listRules],
+  postersNotThumbs: [swap(PRELOAD, 'version.thumb ?? version.poster', 'version.poster'), lobbyRules],
+  thumbsOnly: [swap(PRELOAD, 'version.thumb ?? version.poster', 'version.thumb'), lobbyRules],
+  guardianIgnored: [swap(PRELOAD, "pick(currentGuardian() ?? 'rotate') ??", "pick('rotate') ??"), lobbyRules],
+  noRotateFallback: [swap(PRELOAD, " ?? await pick('rotate');", ';'), lobbyRules],
+  rotateAlways: [swap(PRELOAD, "await pick(currentGuardian() ?? 'rotate') ?? await pick('rotate');", "(await pick(currentGuardian() ?? 'rotate'), await pick('rotate'));"), lobbyRules],
+  firstShowPosterOnly: [swap(PRELOAD, '...(show?.media ?? [show?.poster]),', '...[show?.poster],'), lobbyRules],
   duplicatesKept: [swap(PRELOAD, '&& !items.some(item => item.url === url)', ''), listRules],
   asksListForNoMap: [swap(PRELOAD, '  if (map) try {', '  try {'), listRules],
   badSizesKept: [swap(PRELOAD, 'if (Number.isSafeInteger(bytes) && bytes >= 0) add(RBL + path, bytes);', 'add(RBL + path, bytes);'), listRules],
@@ -154,7 +174,8 @@ const PRELOAD_BAD = {
   stopsAtFirstTooBig: [swap(PRELOAD, "for (const item of items) if (item.bytes >= 0 && mine.total + item.bytes <= budget) { fits.push(item); mine.total += item.bytes; }", "for (const item of items) { if (!(item.bytes >= 0 && mine.total + item.bytes <= budget)) break; fits.push(item); mine.total += item.bytes; }"), runRules],
   unknownSizeFetched: [swap(PRELOAD, "Number(response.headers.get('content-length')) || -1 : -1", "Number(response.headers.get('content-length')) || 0 : 0"), runRules],
   headForAll: [swap(PRELOAD, 'items.filter(item => item.bytes === null).map(', 'items.map('), runRules],
-  notLow: [swap(PRELOAD, "fetch(item.url, { priority: 'low', signal })", 'fetch(item.url, { signal })'), runRules],
+  notLow: [swap(PRELOAD, "fetch(item.url, { priority: 'low', cache: 'force-cache', signal })", "fetch(item.url, { cache: 'force-cache', signal })"), runRules],
+  revalidatesCached: [swap(PRELOAD, "fetch(item.url, { priority: 'low', cache: 'force-cache', signal })", "fetch(item.url, { priority: 'low', signal })"), runRules],
   refetches: [swap(PRELOAD, '.filter(item => !fetched.has(item.url))', ''), runRules],
   sameMapAgain: [swap(PRELOAD, 'if (saveData() || name === running) return;', 'if (saveData()) return;'), runRules],
   overCounts: [swap(PRELOAD, 'const counted = Math.min(value.byteLength, item.bytes - got);', 'const counted = value.byteLength;'), runRules],
@@ -321,7 +342,7 @@ for (const [name, [source, run]] of Object.entries(SPLASH_BAD)) {
 
 // ── C：真頁面接線 ────────────────────────────────────────────────────────
 // 真 index.html＋fixture 伺服器（已登入、角色在 g8l_hub）。樹裡的清單與檔案由測試回答並記下請求時 logo 還在不在。
-async function realPage({ splashOn, saveData = false, app = null }) {
+async function realPage({ splashOn, saveData = false, app = null, press = false }) {
   const fixture = createFixture({ realPage: { index: read('index.html'), registry: read('world-tree/registry.generated.mjs') }, services: [] });
   await new Promise(resolve => fixture.server.listen(0, '127.0.0.1', resolve));
   const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
@@ -336,10 +357,19 @@ async function realPage({ splashOn, saveData = false, app = null }) {
       requests.push({ path: new URL(route.request().url()).pathname, splash: await page.evaluate(() => document.getElementById('splash') !== null).catch(() => null) });
       return route.fulfill({ contentType: 'application/octet-stream', body: Buffer.alloc(route.request().url().endsWith('.rsw') ? 3000 : 2000) });
     });
+    if (press) await context.addInitScript(() => { window.requestIdleCallback = () => 0; }); // 閒置永遠輪不到：只剩按下開眼那一條路
     if (app) await context.route('**/app.js*', route => route.fulfill({ contentType: 'text/javascript', body: app }));
     await page.goto(`http://127.0.0.1:${fixture.server.address().port}/${splashOn ? '?splash=1' : ''}`);
     await page.locator('#selectEnter').waitFor({ state: 'visible' });
     const pcts = [];
+    if (press) {
+      const idleRequests = requests.length;
+      await page.click('#selectEnter');
+      await page.waitForFunction(() => !document.getElementById('game').classList.contains('hidden') && document.getElementById('odinEyeToggle') !== null, null, { timeout: 20000 });
+      // 狀態（角色所在地圖）進來前按的那次不算：每 0.5 秒再按（關→半開→全開→關，每輪都有一次「開」）；沒接線時等不到，照樣回報（由呼叫端判紅）
+      for (let i = 0; i < 40 && requests.length === idleRequests; i++) { await page.evaluate(() => document.getElementById('odinEyeToggle').click()); await page.waitForFunction(() => window.roOpeningPreload?.progress()?.done === true, null, { timeout: 500 }).catch(() => {}); }
+      return { requests, pcts, idleRequests, progress: await page.evaluate(() => window.roOpeningPreload?.progress()) };
+    }
     if (splashOn) {
       await page.waitForFunction(() => !document.getElementById('splash'), null, { timeout: 20000 });
       pcts.push(...await page.evaluate(() => window.pcts));
@@ -361,5 +391,16 @@ void test('真頁面：logo 期間預抓自己角色的地圖、百分比單調�
   const saver = await realPage({ splashOn: true, saveData: true });
   assert.deepEqual([saver.requests.length, saver.pcts, saver.progress], [0, [], null], '省流量模式：不抓、不顯示百分比');
 });
+// 按下開眼：不等閒置、立刻抓（閒置那條路在這裡永遠輪不到）。
+const pressed = async app => {
+  const run = await realPage({ splashOn: false, press: true, app });
+  assert.equal(run.idleRequests, 0, '還沒按：閒置沒輪到，什麼都沒抓');
+  assert.deepEqual(run.requests.map(r => r.path).sort(), ['/ro/client/rbl/data/g8l_hub.rsw', '/ro/client/rbl/data/texture/hub.bmp'], '按下開眼就抓自己角色地圖清單裡的檔');
+};
+void test('真頁面：按下開眼立刻抓地圖（不等閒置）', { timeout: 240000 }, () => pressed(null));
+void test('變異 pressNeverFetches（按下開眼不交給預載）必須紅', { timeout: 240000 }, () =>
+  assert.rejects(() => pressed(swap(APP, "  if (on && lastState?.character?.map) globalThis.roOpeningPreload?.map(lastState.character.map, true);", '')), red('pressNeverFetches')));
+void test('變異 pressNotUrgent（按下開眼仍排閒置）必須紅', { timeout: 240000 }, () =>
+  assert.rejects(() => pressed(swap(APP, "globalThis.roOpeningPreload?.map(lastState.character.map, true);", 'globalThis.roOpeningPreload?.map(lastState.character.map);')), red('pressNotUrgent')));
 void test('變異 appNeverTells（app.js 不把地圖交給預載）必須紅', { timeout: 240000 }, () =>
   assert.rejects(() => wired(swap(APP, "  globalThis.roOpeningPreload?.map(session.account ? session.character?.map ?? null : null);", '')), red('appNeverTells')));

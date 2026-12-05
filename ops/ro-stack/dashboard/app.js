@@ -5008,6 +5008,8 @@ function odinExploreState(fields) {
 function odinSightIntent(on) {
   odinSightWanted = on;
   if (on) loadOdinExplore();
+  // odin-smooth B: the map's files are asked for as the button is pressed, not when Native's base arrives (in the cache already: nothing is sent).
+  if (on && lastState?.character?.map) globalThis.roOpeningPreload?.map(lastState.character.map, true);
   if (odinSightLink) { odinSightLink.setWanted(on); return; }
   if (!on) return;
   odinSightLoad ??= import('./odin-sight-link.mjs').then(async ({ createOdinSightLink }) => {
@@ -5043,8 +5045,7 @@ globalThis.roOdinSight = Object.freeze({
   states: () => odinSightLink?.stateDiagnostics() ?? null, // S16-B: what the state layer applied, placed and skipped (odin-sight-states diagnostics)
 });
 globalThis.roOdinEye?.mount({
-  // odin-smooth B: the map's files are asked for as the button is pressed, not when Native's base arrives (in the cache already: nothing is sent).
-  onIntent: on => { if (on) { primeOdinMusic(); if (lastState?.character?.map) globalThis.roOpeningPreload?.map(lastState.character.map, true); } odinSightIntent(on); },
+  onIntent: on => { if (on) primeOdinMusic(); odinSightIntent(on); },
   sightActive: () => globalThis.roOdinSight?.isOpen() ?? true,
   sightFrame: t => globalThis.roOdinSight?.tick(t),
   sight: t => globalThis.roOdinSight?.view(t),
