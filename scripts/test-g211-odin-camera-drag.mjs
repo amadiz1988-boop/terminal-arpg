@@ -1,4 +1,4 @@
-// G8L-211 camera drag (12/06, g211-camera-drag-eval PLAN §3 + 中控 §7: horizontal only, no pinch; 12/06 user: full screen only, exploring or
+// G8L-211 camera drag (12/06, g211-camera-drag-eval PLAN §3 + 中控 §7: horizontal only, pinch in the 2nd package (P1-P3 below); 12/06 user: full screen only, exploring or
 // watching; the window never turns; leaving full screen by any way puts the camera back): one finger dragged on the eye's picture outside the stick
 // turns Legacy's camera, two taps on one spot turn it back, a map change resets it, a held stick follows the turned
 // screen, and nothing else on the eye (buttons, minimap, battle log, the enter card, screen sides) is taken by the drag. In real Chromium on the
@@ -57,10 +57,12 @@ try {
   setInterval(() => Camera.update(Date.now()), 16); // MapRenderer.onRender's Camera.update (MapRenderer.js:326), on the page clock
   window.sent = []; window.cameraReads = 0;
   window.x = createOdinExplore({ win: document.getElementById('win'), charId: () => 7, viewerToken: () => 'tok', storage: null,
-    camera: () => { window.cameraReads++; return stage.cameraDirection(); }, look: (x, y) => stage.cameraLook(x, y), predict: dir => stage.exploreSteer?.(dir),
+    camera: () => { window.cameraReads++; return stage.cameraDirection(); }, look: (x, y) => stage.cameraLook(x, y), zoom: px => stage.cameraZoom(px), predict: dir => stage.exploreSteer?.(dir),
     post: (cid, body) => { window.sent.push(body); return Promise.resolve({}); } });
   window.left = () => stage.cameraReset(); // app.js loadOdinExplore's left (a scenario may make it throw)
   window.fs = createOdinFullscreen({ win: document.getElementById('win'), canvas: () => stage.canvas, left: () => window.left() });
+  window.zoomNoMap = () => { const target = Camera.target; Camera.target = null; try { stage.cameraZoom(50); return Camera.zoomFinal; } finally { Camera.target = target; } };
+  window.saved = () => JSON.parse(localStorage.getItem('Camera') ?? 'null')?.zoom ?? null; // Legacy's camera preference (Preferences/Camera.js, Camera.js:554-561)
   window.resetNoMap = () => { const target = Camera.target; Camera.target = null; try { stage.cameraReset(); return 'ok'; } catch (error) { return String(error); } finally { Camera.target = target; } };
   window.cam = () => ({ yaw: Camera.angleFinal[1], pitch: Camera.angleFinal[0], zoom: Camera.zoomFinal, dir: Camera.direction, active: Camera.action.active,
     canvas: [stage.canvas.width, stage.canvas.height, Renderer.width, Renderer.height, Renderer.vFov], proj: Array.from(Camera.projection),
@@ -101,7 +103,7 @@ before(async () => {
   });
   await new Promise((ok, fail) => { server.once('error', fail); server.listen(0, '127.0.0.1', ok); });
   base = `http://127.0.0.1:${server.address().port}/`;
-  browser = await chromium.launch({ headless: true });
+  browser = await chromium.launch({ headless: true, args: ['--disable-features=RafAlignedTouchInput'] }); // a touch move reaches the page when sent, not on the next frame (the clock is Playwright's)
 });
 after(async () => { await browser?.close(); await new Promise(ok => server ? server.close(ok) : ok()); });
 
@@ -405,7 +407,143 @@ const exitReset = async page => {
   assert.equal(await page.evaluate(() => window.fs.mode()), 'window', 'close still works when the stage throws');
 };
 exitReset.screen = 'window';
-const SCENARIOS = { turns, vertical, straighten, mapReset, stickTable, holdAndTurn, keysAndTurn, others, letGo, windowStays, watching, exitReset };
+// 2nd package (12/06 user: pinch zoom in full screen only, exploring or watching, portrait or landscape; the window never zooms; leaving full
+// screen puts it back). Expected values from Legacy: Camera.setZoom's rate as its drag zoom (Camera.js:373, zoomStep 15 / 10 = 1.5 per px), its
+// bounds (Camera.js:374-379: |altitudeTo - altitudeFrom| 65 x MIN_ZOOM 1 .. MAX_ZOOM 5 outdoors), the gesture's 10 px (Mobile.js:356), Legacy's
+// start zoom (Preferences/Camera.js zoom 125, Camera.js:303).
+// A touch move waits in Chromium's input queue for a frame; a key event (F24: no handler on the page) behind it makes it reach the page first.
+const touchOf = async page => {
+  const cdp = await page.context().newCDPSession(page);
+  return async (type, points) => {
+    await cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points });
+    if (type === 'touchMove') for (const key of ['keyDown', 'keyUp']) await cdp.send('Input.dispatchKeyEvent', { type: key, key: 'F24', code: 'F24', windowsVirtualKeyCode: 135 });
+  };
+};
+const STEP = 1.5, Z0 = 125, ZMIN = 65, ZMAX = 325;
+// Two fingers a (fixed) and b on the picture; b goes to each x in turn (same y), the zoom after each.
+async function pinchAlong(page, touch, a, b, xs, extra = []) {
+  await touch('touchStart', [...extra, a]); await page.clock.runFor(50);
+  await touch('touchStart', [...extra, a, b]); await page.clock.runFor(50);
+  const zooms = [];
+  for (const x of xs) { b = { ...b, x }; await touch('touchMove', [...extra, a, b]); await page.clock.runFor(50); zooms.push((await cam(page)).zoom); }
+  return { b, zooms };
+}
+// P1 watching in portrait full screen: closing zooms out by Legacy's amount once past 10 px, spreading zooms in, both within Camera.js's bounds;
+// the camera does not turn and the finger left after a pinch does not turn either, nor tap (two taps back to straight); nothing is sent.
+const pinch = async page => {
+  await page.evaluate(() => window.x.update({ allowed: false }));
+  await turnTo(page, -90);
+  const touch = await touchOf(page);
+  const a = { x: 100, y: 400, id: 0 };
+  const first = await pinchAlong(page, touch, a, { x: 200, y: 400, id: 1 }, [195, 180, 170]);
+  let { b } = first;
+  assert.deepEqual(first.zooms, [Z0, Z0 + 20 * STEP, Z0 + 30 * STEP], 'within 10 px nothing; then 1.5 per px from where the fingers began');
+  assert.equal((await cam(page)).active, false, 'a pinch does not hold the turn');
+  const a2 = { ...a, x: 110 };
+  await touch('touchMove', [a2, b]); await page.clock.runFor(50); // the first finger moves too: the gap is both fingers'
+  assert.equal((await cam(page)).zoom, Z0 + 40 * STEP);
+  await touch('touchMove', [a2, { ...b, x: 380 }]); await page.clock.runFor(50);
+  assert.equal((await cam(page)).zoom, ZMIN, 'spread far: Legacy\'s nearest');
+  const third = { x: 300, y: 600, id: 2 };
+  await touch('touchStart', [a2, { ...b, x: 380 }, third]); await page.clock.runFor(50);
+  await touch('touchMove', [a2, { ...b, x: 380 }, { ...third, y: 300 }]); await page.clock.runFor(50);
+  assert.equal((await cam(page)).zoom, ZMIN, 'a third finger is not the pinch\'s');
+  await touch('touchEnd', [{ ...third, y: 300 }]); await page.clock.runFor(50);
+  await touch('touchMove', [a2, { ...b, x: 90 }]); await page.clock.runFor(50);
+  assert.equal((await cam(page)).zoom, ZMAX, 'close: Legacy\'s farthest');
+  await touch('touchEnd', [{ ...b, x: 90 }]); await page.clock.runFor(50);
+  for (const x of [130, 200]) { await touch('touchMove', [{ ...a, x }]); await page.clock.runFor(100); }
+  near((await cam(page)).yaw, -90, 'the finger left after a pinch does not turn');
+  await touch('touchEnd', [{ ...a, x: 200 }]); await page.clock.runFor(100);
+  assert.equal((await cam(page)).looker, null);
+  // A pinch whose fingers never moved is no tap: a tap right after on the same spot is no double click.
+  ({ b } = await pinchAlong(page, touch, { x: 200, y: 400, id: 3 }, { x: 260, y: 400, id: 4 }, []));
+  await touch('touchEnd', [b]); await touch('touchEnd', [{ x: 200, y: 400, id: 3 }]); await page.clock.runFor(100);
+  await page.mouse.move(200, 400); await page.mouse.down(); await page.mouse.up(); await page.clock.runFor(1000);
+  near((await cam(page)).yaw, -90, 'a pinch then a tap is not two taps');
+  // The first finger lifted first: the one left neither turns nor zooms, and a new finger with it pinches again.
+  ({ b } = await pinchAlong(page, touch, { x: 100, y: 400, id: 5 }, { x: 200, y: 400, id: 6 }, []));
+  await touch('touchEnd', [{ x: 100, y: 400, id: 5 }]); await page.clock.runFor(50);
+  await touch('touchMove', [{ ...b, x: 300 }]); await page.clock.runFor(100);
+  assert.deepEqual([(await cam(page)).zoom, (await cam(page)).yaw], [ZMAX, -90], 'the second finger alone');
+  await touch('touchStart', [{ ...b, x: 300 }, { x: 250, y: 400, id: 7 }]); await page.clock.runFor(50);
+  await touch('touchMove', [{ ...b, x: 300 }, { x: 150, y: 400, id: 7 }]); await page.clock.runFor(50);
+  assert.deepEqual([(await cam(page)).zoom, (await cam(page)).yaw], [ZMAX - 100 * STEP, -90], 'a new finger pinches with it, no turn');
+  await touch('touchEnd', [{ ...b, x: 300 }, { x: 150, y: 400, id: 7 }]); await page.clock.runFor(100);
+  await drag(page, 200, 400, [[12, 0], [12 + 22.5, 0]]);
+  near((await cam(page)).yaw, -135, 'all fingers up: one finger turns again');
+  assert.deepEqual(await page.evaluate(() => window.sent), [], 'nothing sent');
+  // The window blurring mid-pinch lets both fingers go.
+  await pinchAlong(page, touch, { x: 100, y: 400, id: 8 }, { x: 200, y: 400, id: 9 }, [230]);
+  await page.evaluate(() => window.dispatchEvent(new Event('blur'))); await page.clock.runFor(50);
+  assert.deepEqual(await page.evaluate(() => [window.x.diagnostics().looker, window.x.diagnostics().pincher]), [null, null], 'blur lets go');
+  const zoom = (await cam(page)).zoom;
+  assert.equal(await page.evaluate(() => window.zoomNoMap()), zoom, 'no map yet: nothing zooms');
+};
+// P2 exploring with the stick held: one finger on the picture turns, two (not the stick's) zoom, and the held walk goes on.
+const pinchWithStick = async page => {
+  const touch = await touchOf(page);
+  const box = await page.evaluate(() => { const r = document.querySelector('.odin-explore-zone').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
+  const stick = { x: box[0], y: box[1] - 30, id: 0 };
+  await touch('touchStart', [stick]); await page.clock.runFor(200);
+  assert.deepEqual(await moves(page), [0], 'north');
+  let f = { x: 250, y: 400, id: 1 };
+  await touch('touchStart', [stick, f]); await page.clock.runFor(50);
+  for (const x of [262, 307]) { f = { ...f, x }; await touch('touchMove', [stick, f]); await page.clock.runFor(100); }
+  near((await cam(page)).yaw, -90, 'stick + one finger: a turn');
+  assert.equal((await cam(page)).active, true, 'held');
+  const g = { x: 207, y: 400, id: 2 };
+  await touch('touchStart', [stick, f, g]); await page.clock.runFor(50);
+  assert.equal((await cam(page)).active, false, 'a second picture finger lets the turn go');
+  await touch('touchMove', [stick, f, { ...g, x: 180 }]); await page.clock.runFor(50);
+  assert.equal((await cam(page)).zoom, Z0 - 27 * STEP, 'stick + two fingers: a zoom (gap 100 -> 127)');
+  near((await cam(page)).yaw, -90, 'no turn');
+  await touch('touchEnd', [f, { ...g, x: 180 }]); await page.clock.runFor(200);
+  assert.notEqual((await page.evaluate(() => window.x.diagnostics())).pointer, null, 'the stick is still held');
+  await touch('touchEnd', [stick]); await page.clock.runFor(200);
+};
+// P3 the window never zooms (exploring or watching), and landscape full screen zooms; every way out of full screen puts Legacy's zoom and its
+// saved preference back (Camera.init reads Preferences.zoom, Camera.js:303), also after the save (Camera.js:177-183, 3 s on Legacy's loop).
+const pinchExit = async page => {
+  const touch = await touchOf(page);
+  await page.evaluate(() => { document.documentElement.requestFullscreen = undefined; document.documentElement.webkitRequestFullscreen = undefined; });
+  await fullScreen(page);
+  await page.setViewportSize({ width: H, height: W }); await page.clock.runFor(500);
+  assert.equal(await page.evaluate(() => window.fs.mode()), 'landscape');
+  const out = async (what, leave) => {
+    let { b } = await pinchAlong(page, touch, { x: 150, y: 300, id: 0 }, { x: 250, y: 300, id: 1 }, [280]);
+    await touch('touchEnd', [{ x: 150, y: 300, id: 0 }, b]); await page.clock.runFor(4000);
+    assert.equal((await cam(page)).zoom, Z0 - 30 * STEP, `${what}: zoomed`);
+    ({ b } = await pinchAlong(page, touch, { x: 150, y: 300, id: 2 }, { x: 250, y: 300, id: 3 }, [230]));
+    await touch('touchEnd', [{ x: 150, y: 300, id: 2 }, b]); await page.clock.runFor(4000);
+    assert.deepEqual([(await cam(page)).zoom, await page.evaluate(() => window.saved())], [Z0 - 10 * STEP, Z0 - 10 * STEP], `${what}: zoomed again and saved`);
+    await leave();
+    await page.clock.runFor(4000);
+    assert.equal(await page.evaluate(() => document.documentElement.classList.contains('odin-fs')), false, `${what}: out`);
+    assert.deepEqual([(await cam(page)).zoom, await page.evaluate(() => window.saved())], [Z0, Z0], `${what}: Legacy's start zoom, saved`);
+  };
+  await out('close button', async () => assert.equal(await fsButton(page, 'close'), true));
+  await page.setViewportSize({ width: W, height: H }); await page.clock.runFor(200);
+  await fullScreen(page);
+  await out('the eye closing', () => page.evaluate(() => document.getElementById('win').classList.remove('odin-eye-full')));
+  await page.evaluate(() => document.getElementById('win').classList.add('odin-eye-full')); await page.clock.runFor(100);
+  // Last: the test page lets the browser zoom itself with two fingers in the window (index.html says user-scalable=no; desktop Chromium does not read it).
+  for (const allowed of [true, false]) {
+    await page.evaluate(a => window.x.update({ allowed: a, dir: null, near: [] }), allowed);
+    const { b } = await pinchAlong(page, touch, { x: 100, y: 400, id: 10 }, { x: 200, y: 400, id: 11 }, [230, 300]);
+    await touch('touchEnd', [{ x: 100, y: 400, id: 10 }, b]); await page.clock.runFor(100);
+    assert.deepEqual([(await cam(page)).zoom, (await cam(page)).looker], [Z0, null], `the window does not zoom (${allowed ? 'exploring' : 'watching'})`);
+  }
+  // The browser takes those fingers itself (#log touch-action auto: pointercancel); were they the page's, the window still would not zoom.
+  await page.evaluate(() => {
+    const log = document.getElementById('log'), at = (type, pointerId, clientX) => log.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId, clientX, clientY: 400, pointerType: 'touch' }));
+    at('pointerdown', 21, 100); at('pointerdown', 22, 200); at('pointermove', 22, 260); at('pointermove', 22, 300);
+  });
+  await page.clock.runFor(100);
+  assert.deepEqual([(await cam(page)).zoom, (await cam(page)).looker], [Z0, null], 'the window takes no finger');
+};
+pinchExit.screen = 'window';
+const SCENARIOS = { turns, vertical, straighten, mapReset, stickTable, holdAndTurn, keysAndTurn, others, letGo, windowStays, watching, exitReset, pinch, pinchWithStick, pinchExit };
 for (const [name, scenario] of Object.entries(SCENARIOS)) void test(`camera drag ${name}`, { timeout: 120000 }, () => run({}, scenario));
 
 const mutate = (path, from, to) => () => { const source = read(path); assert.equal(source.split(from).length, 2, `mutation anchor: ${from}`); return { [path]: source.replace(from, () => to) }; };
@@ -424,7 +562,7 @@ const MUTANTS = {
   noEdge: [mutate(EXPLORE, 'if (event.clientX < EDGE || event.clientX > view.innerWidth - EDGE) return;', ''), others],
   noRightEdge: [mutate(EXPLORE, ' || event.clientX > view.innerWidth - EDGE) return;', ') return;'), others],
   slopXOnly: [mutate(EXPLORE, ' && Math.abs(event.clientY - lookY) <= LOOK_SLOP) return;', ') return;'), vertical],
-  secondFingerTakes: [mutate(EXPLORE, 'if (!screen() || looker !== null ||', 'if (!screen() ||'), keysAndTurn],
+  secondFingerTakes: [mutate(EXPLORE, 'if (looker !== null) { pinchStart(event); return; }', ''), keysAndTurn],
   keysNoBeat: [mutate(EXPLORE, 'const on = pointer !== null || keys.size > 0;', 'const on = pointer !== null;'), keysAndTurn],
   beatNeverStops: [mutate(EXPLORE, 'else if (!on && beatTimer !== null) { view.clearInterval(beatTimer); beatTimer = null; }', ''), holdAndTurn],
   cancelIsTap: [mutate(EXPLORE, "lookEnd(type === 'pointerup')", 'lookEnd(true)'), letGo],
@@ -433,8 +571,8 @@ const MUTANTS = {
   endWithoutLook: [mutate(STAGE, 'if (lookHeld) { Mouse.screen', 'if (true) { Mouse.screen'), letGo],
   anyConsole: [mutate(EXPLORE, "picture?.parentElement !== win", '!picture'), others],
   anyTarget: [mutate(EXPLORE, ' || picture?.parentElement !== win) return;', ') return;'), others],
-  windowTurns: [mutate(EXPLORE, 'if (!screen() || looker !== null ||', 'if (looker !== null ||'), windowStays],
-  exploreOnly: [mutate(EXPLORE, 'if (!screen() || looker !== null ||', 'if (!screen() || !shown || looker !== null ||'), watching],
+  windowTurns: [mutate(EXPLORE, 'if (!screen() || pincher !== null ||', 'if (pincher !== null ||'), windowStays],
+  exploreOnly: [mutate(EXPLORE, 'if (!screen() || pincher !== null ||', 'if (!screen() || !shown || pincher !== null ||'), watching],
   fsClassWrong: [mutate(EXPLORE, "classList.contains('odin-fs')", "classList.contains('odin-explore-lock')"), watching],
   moveAfterExit: [mutate(EXPLORE, 'if (!screen()) { lookEnd(false); return; }', ''), exitReset],
   revokeEndsLook: [mutate(EXPLORE, 'if (!show) { keys.clear(); release(); } else', 'if (!show) { keys.clear(); release(); lookEnd(false); } else'), letGo],
@@ -451,6 +589,31 @@ const MUTANTS = {
   stickTurnedWrongWay: [mutate(EXPLORE, 'return (((screen + (camera | 0)) % 8) + 8) % 8;', 'return (((screen - (camera | 0)) % 8) + 8) % 8;'), stickTable],
   panAllowed: [mutate(CSS, 'html.odin-fs #game .combat-window.odin-eye-full > #log { touch-action: none; }', ''), watching],
   panOffInWindow: [mutate(CSS, 'html.odin-fs #game .combat-window.odin-eye-full > #log { touch-action: none; }', '#game .combat-window.odin-eye-full > #log { touch-action: none; }'), windowStays],
+  // 2nd package (pinch)
+  windowPinches: [mutate(EXPLORE, 'if (!screen() || pincher !== null ||', 'if (pincher !== null ||'), pinchExit],
+  pinchExploreOnly: [mutate(EXPLORE, 'if (!screen() || pincher !== null ||', 'if (!screen() || !shown || pincher !== null ||'), pinch],
+  pinchSlopZero: [mutate(EXPLORE, 'PINCH_SLOP = 10', 'PINCH_SLOP = 0'), pinch],
+  pinchSlopWide: [mutate(EXPLORE, 'PINCH_SLOP = 10', 'PINCH_SLOP = 40'), pinch],
+  slopEveryMove: [mutate(EXPLORE, 'if (!zooming && Math.abs(now - gap) <= PINCH_SLOP) return;', 'if (Math.abs(now - gap) <= PINCH_SLOP) return;'), pinch],
+  gapNotKept: [mutate(EXPLORE, 'zoom(now - gap); gap = now;', 'zoom(now - gap);'), pinch],
+  turnHeldInPinch: [mutate(EXPLORE, '    look(null);\n    turning = pinched = true;', '    turning = pinched = true;'), pinchWithStick],
+  pinchIsTap: [mutate(EXPLORE, 'turning = pinched = true;', 'pinched = true;'), pinch],
+  leftFingerTurns: [mutate(EXPLORE, '    if (pinched) return;\n', ''), pinch],
+  firstUpStuck: [mutate(EXPLORE, 'if (id === looker) { looker = pincher; ax = bx; ay = by; }', ''), pinch],
+  thirdFingerPinches: [mutate(EXPLORE, 'if (!screen() || pincher !== null ||', 'if (!screen() ||'), pinch],
+  pincherIgnored: [mutate(EXPLORE, 'if (event.pointerId !== looker && event.pointerId !== pincher) return;', 'if (event.pointerId !== looker) return;'), pinch],
+  firstFingerNotTracked: [mutate(EXPLORE, 'if (event.pointerId === looker) { ax = event.clientX; ay = event.clientY; } else {', '{'), pinch],
+  blurKeepsPincher: [mutate(EXPLORE, 'looker = pincher = null; turning = pinched = false;', 'looker = null; turning = pinched = false;'), pinch],
+  pinchedKept: [mutate(EXPLORE, 'looker = pincher = null; turning = pinched = false;', 'looker = pincher = null; turning = false;'), pinch],
+  firstUpEndsAll: [mutate(EXPLORE, 'if (pincher !== null && (event.pointerId === pincher || event.pointerId === looker))', 'if (pincher !== null && event.pointerId === pincher)'), pinch],
+  zoomWrongWay: [mutate(STAGE, 'Camera.setZoom(-px / 10);', 'Camera.setZoom(px / 10);'), pinch],
+  zoomRate: [mutate(STAGE, 'Camera.setZoom(-px / 10);', 'Camera.setZoom(-px / 5);'), pinch],
+  zoomNoMap: [mutate(STAGE, '      if (!Camera.target) return; // no map yet', '      // no map yet'), pinch],
+  zoomUnbounded: [mutate(STAGE, 'Camera.setZoom(-px / 10);', 'Camera.zoomFinal -= px * 1.5;'), pinch],
+  homeRetaken: [mutate(STAGE, 'zoomHome ??= {', 'zoomHome = {'), pinchExit],
+  homeNotBack: [mutate(STAGE, 'if (zoomHome) { Object.assign(CameraPreferences, zoomHome); CameraPreferences.save(); }', ''), pinchExit],
+  homeNotSaved: [mutate(STAGE, 'Object.assign(CameraPreferences, zoomHome); CameraPreferences.save();', 'Object.assign(CameraPreferences, zoomHome);'), pinchExit],
+  zoomNotWired: [mutate(EXPLORE, 'zooming = true; zoom(now - gap);', 'zooming = true;'), pinchWithStick],
 };
 for (const [name, [served, scenario]] of Object.entries(MUTANTS)) void test(`mutant killed: ${name}`, { timeout: 120000 }, async () => {
   await assert.rejects(run(served(), scenario), error => error?.code === 'ERR_ASSERTION', `survived: ${name}`);
