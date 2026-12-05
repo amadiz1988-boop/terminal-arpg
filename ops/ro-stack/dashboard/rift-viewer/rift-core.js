@@ -115,7 +115,7 @@ export function createTimeline({ delayMs = 300, maxQueued = 4096, serverClock = 
     if (fast.length && !pending[0]?.frame && Number.isFinite(live)) {
       store.setTime(localTime, live);
       for (const { event } of fast.splice(0)) { applySightEvent(store, event); states?.apply(event, store); sink?.(event); }
-      store.setTime(localTime, at);
+      store.setTime(localTime, renderedAt); // back to this frame's clocks (renderedAt is at)
     }
     cues.sort((a, b) => a.t - b.t);
     while (cues.length && cues[0].t <= at) {
