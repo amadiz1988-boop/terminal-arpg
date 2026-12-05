@@ -86,6 +86,7 @@ const turn = async (page, width, height) => {
   await cdp.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: page.dpr ?? 1, mobile: false,
     screenOrientation: width > height ? { type: 'landscapePrimary', angle: 90 } : { type: 'portraitPrimary', angle: 0 } });
   await page.evaluate(() => window.turned);
+  page.turned = true;
   await settle(page);
 };
 const WINDOW = ['全螢幕'], PORTRAIT = ['轉橫向', '關閉全螢幕'], LANDSCAPE = ['錄影', '拍照', '轉直向', '關閉全螢幕'];
@@ -265,6 +266,7 @@ const ui = page => page.evaluate(() => {
 // The screen as the device metrics show it (Playwright's own screenshot would put its viewport back, turning the phone).
 const shot = async (page, name) => {
   if (!SHOTS) return;
+  if (!page.turned) { await page.screenshot({ path: join(SHOTS, name) }); return; } // Playwright's own while its viewport is the screen
   const { data } = await (await page.context().newCDPSession(page)).send('Page.captureScreenshot', { format: 'png' });
   writeFileSync(join(SHOTS, name), Buffer.from(data, 'base64'));
 };
@@ -289,7 +291,7 @@ const realPortrait = async page => {
     return [c.borderTopWidth, c.backgroundColor, d.borderRadius, d.backgroundColor, d.backdropFilter]; })),
   [['0px', 'rgba(0, 0, 0, 0)', '50%', 'rgba(12, 20, 38, 0.58)', 'blur(12px) saturate(1.6)'], ['0px', 'rgba(0, 0, 0, 0)', '50%', 'rgba(96, 30, 38, 0.72)', 'blur(12px) saturate(1.6)']],
   'the top bar glass disc (close: its red glass), no window button skin');
-  assert.ok(u.stick && u.stickOnTop && u.zone?.[3] === 844 && u.zone[0] === 0 && u.enter, `the stick's half reaches the screen's bottom-left (no bottom bar to keep clear) ${JSON.stringify(u)}`);
+  assert.ok(u.stick && u.stickOnTop && u.zone?.[3] === 844 - 28 && u.zone[0] === 24 && u.enter, `the stick 28 px over the screen's bottom-left (#757; no bottom bar to keep clear) ${JSON.stringify(u)}`);
   await shot(page, 'portrait-390x844.png');
 };
 const realLandscape = async page => {
@@ -300,7 +302,7 @@ const realLandscape = async page => {
   assert.deepEqual(p, { box: [0, 0, 844, 390], store: [1688, 780], size: [844, 390, 2], shown: true }, 'Legacy refit to the turned screen');
   assert.deepEqual(u.log, [0, 0, 844, 390]);
   assert.ok(u.close[2] === u.bar[2] && u.close[2] > 800 && u.close[1] < 60 && u.barOnTop, `關閉全螢幕 top-right ${JSON.stringify(u)}`);
-  assert.ok(u.stick && u.stickOnTop && u.zone?.[3] === 390 && u.enter && u.enter[3] <= 390, `stick and enter card on screen ${JSON.stringify(u)}`);
+  assert.ok(u.stick && u.stickOnTop && u.zone?.[3] === 390 - 28 && u.zone[0] === 24 && u.enter && u.enter[3] <= 390, `stick and enter card on screen ${JSON.stringify(u)}`);
   await shot(page, 'landscape-844x390.png');
 };
 const realField = async page => {
