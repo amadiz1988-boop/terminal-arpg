@@ -2543,6 +2543,28 @@ body.world-map-open {
   animation: bifrost-status-pulse 1.6s ease-in-out infinite;
 }
 .world-map-travel-cinematic-status.hidden { display: none; }
+/* G8L-211 bridge-hold R4（使用者裁定，示意圖 shots-heimdall/E-3.5s-stern.png）：影片停在 3.5 秒等地圖時的讀取進度條——金色、底部 12%，
+   上方一行「正在進入 <地圖>　NN%」（沿用過場狀態字，不閃）；app.js paintTravelHold 寫 data-hold 與 --travel-load。 */
+.world-map-travel-cinematic[data-hold] .world-map-travel-cinematic-status { bottom: calc(12% + 16px); animation: none; white-space: nowrap; }
+.world-map-travel-cinematic[data-hold]::before,
+.world-map-travel-cinematic[data-hold]::after {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  left: 17%;
+  bottom: 12%;
+  width: 66%;
+  height: 6px;
+  border-radius: 3px;
+  pointer-events: none;
+}
+.world-map-travel-cinematic[data-hold]::before { background: rgb(20 12 4 / 55%); box-shadow: 0 0 0 1px rgb(236 201 124 / 70%); }
+.world-map-travel-cinematic[data-hold]::after {
+  background: linear-gradient(90deg, #b8893a, #ecc97c);
+  transform-origin: left;
+  transform: scaleX(var(--travel-load, 0));
+  transition: transform 0.2s linear;
+}
 .world-map-travel-backdrop { display: none; }
 /* Desktop plays its own 16:9 film, rendered with the same camera, so the sides move,
    flash and fade with the centre. Up to 16:9 the film covers the screen. On wider
