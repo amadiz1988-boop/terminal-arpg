@@ -78,6 +78,13 @@ describe('全開才量、同時一個在途', () => {
     h.advance(30); h.pending.shift()!({ ok: true }); await h.flush();
     expect(h.el.textContent).toBe('-- ms');
   });
+  it('已顯示數字時離開全開：回 -- ms（下次全開不帶舊值）', async () => {
+    const h = harness();
+    h.set(true); h.advance(40); h.pending.shift()!({ ok: true }); await h.flush();
+    expect(h.el.textContent).toBe('40 ms');
+    h.set(false);
+    expect(h.el).toMatchObject({ textContent: '-- ms', dataset: { level: 'none' } });
+  });
   it('失敗回應顯示 -- ms；背景頁不送', async () => {
     const h = harness();
     h.set(true); h.pending.shift()!({ ok: false }); await h.flush();
