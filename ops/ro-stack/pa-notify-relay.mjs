@@ -36,10 +36,11 @@ export class TcpHubTransport {
     host = '127.0.0.1', port, connect = netConnect, random = Math.random,
     setTimer = setTimeout, clearTimer = clearTimeout, baseDelayMs = 500, maxDelayMs = 30_000,
     clock = Date.now, setTicker = setInterval, clearTicker = clearInterval, pingMs = 5_000, silenceMs = 15_000,
-    stableMs = 10_000, subWindow = 256, createUdp = udpSocket,
+    stableMs = 10_000, subWindow = 256, createUdp = udpSocket, askCaps = false,
   }) {
-    Object.assign(this, { host, port, connect, random, setTimer, clearTimer, baseDelayMs, maxDelayMs, clock, setTicker, clearTicker, pingMs, silenceMs, stableMs, subWindow, createUdp });
-    // G8L-211 move direct: true only after this connection's hub answered `CAPS MOVE` (Native PERSISTENT_AGENT_MOVE_DIRECT=1).
+    Object.assign(this, { host, port, connect, random, setTimer, clearTimer, baseDelayMs, maxDelayMs, clock, setTicker, clearTicker, pingMs, silenceMs, stableMs, subWindow, createUdp, askCaps });
+    // G8L-211 move direct: true only after this connection's hub answered `CAPS MOVE` (Native PERSISTENT_AGENT_MOVE_DIRECT=1). CAPS is
+    // asked only when askCaps (the Web switch PERSISTENT_AGENT_MOVE_DIRECT=1): switch off, the wire is exactly as before.
     this.moveDirect = false;
     this.udp = null;
     this.ticker = null;
@@ -245,7 +246,7 @@ export class TcpHubTransport {
       this.resubQueue = new Set(this.subscriptions.keys());
       this.pumpSubs();
       // Ask what this hub accepts; an older Native ignores the unknown verb, so moveDirect stays false (DB path).
-      this.send('CAPS');
+      if (this.askCaps) this.send('CAPS');
     });
     socket.on('drain', () => this.drain(socket));
     socket.on('data', (chunk) => { this.lastRxAt = this.clock(); this.feed(String(chunk)); });
@@ -624,7 +625,7 @@ export function createPaNotifyRelayFromEnv(env = process.env, options = {}) {
     (options.warn ?? console.warn)(`PA_NOTIFY_PORT_COLLISION PERSISTENT_AGENT_EVENT_PORT=${port} collides with a wake port; relay disabled`);
     return null;
   }
-  const transport = new TcpHubTransport({ host: env.PA_NOTIFY_HOST || '127.0.0.1', port, ...options });
+  const transport = new TcpHubTransport({ host: env.PA_NOTIFY_HOST || '127.0.0.1', port, askCaps: env.PERSISTENT_AGENT_MOVE_DIRECT === '1', ...options });
   transport.start();
   return new PaNotifyRelay({ transport });
 }

@@ -14,7 +14,7 @@ import { allocationPayload } from '../ops/ro-stack/command-admission.mjs';
 import { activeRequestIntent } from '../ops/ro-stack/command-request-intent.mjs';
 import { buildCommandView } from '../ops/ro-stack/command-result-push.mjs';
 import { SERVER_AGENT_OWNER } from '../ops/ro-stack/persistent-agent/web-canary.mjs';
-import { TcpHubTransport, PaNotifyRelay } from '../ops/ro-stack/pa-notify-relay.mjs';
+import { TcpHubTransport, PaNotifyRelay, createPaNotifyRelayFromEnv } from '../ops/ro-stack/pa-notify-relay.mjs';
 import { createMoveDirect } from '../ops/ro-stack/persistent-agent/move-direct.mjs';
 
 const HUB_PORT = 39112, TOKEN = 'tok-7';
@@ -29,7 +29,7 @@ function hub() {
     return socket;
   };
   const transport = new TcpHubTransport({ port: HUB_PORT, connect: open, clock: () => 1000, setTicker: () => 1, clearTicker() {},
-    setTimer: () => 1, clearTimer() {}, random: () => 0,
+    setTimer: () => 1, clearTimer() {}, random: () => 0, askCaps: true,
     createUdp: () => ({ on() {}, unref() {}, close() { udpClosed += 1; }, send: (...args) => datagrams.push(args.slice(0, 3)) }) });
   const relay = new PaNotifyRelay({ transport, clock: () => 1000, setTimer: () => 1, clearTimer() {} });
   transport.start();
@@ -179,4 +179,17 @@ test('the switch is PERSISTENT_AGENT_MOVE_DIRECT exactly "1"; stop() closes the 
   assert.equal(h.relay.sendMove(7, TOKEN, 1, 2), true);
   h.transport.stop();
   assert.equal(h.udpClosed(), 1);
+});
+
+test('switch off, the hub wire is unchanged (no CAPS); PERSISTENT_AGENT_MOVE_DIRECT exactly "1" asks CAPS on connect', () => {
+  for (const [value, asks] of [[undefined, false], ['0', false], ['', false], ['true', false], ['1', true]]) {
+    const writes = [];
+    const socket = Object.assign(new EventEmitter(), { write: line => { writes.push(line); return true; }, destroy() {} });
+    const env = { PERSISTENT_AGENT_EVENT_PORT: String(HUB_PORT), ...(value === undefined ? {} : { PERSISTENT_AGENT_MOVE_DIRECT: value }) };
+    const relay = createPaNotifyRelayFromEnv(env, { connect: () => socket, setTicker: () => 1, clearTicker() {}, setTimer: () => 1, clearTimer() {} });
+    relay.subscribe(7, TOKEN);
+    socket.emit('connect');
+    assert.equal(writes.includes('CAPS\n'), asks, `switch ${String(value)}`);
+    relay.transport.stop();
+  }
 });
