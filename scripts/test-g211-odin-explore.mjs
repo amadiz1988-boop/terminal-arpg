@@ -278,7 +278,7 @@ const loading = async page => {
     return { front: url(front), frontSize: front.style.backgroundSize, pictures: [...s.querySelectorAll('*')].filter(e => e.style.backgroundImage.includes("url(")).length,
       blur: [s, ...s.querySelectorAll('*')].some(e => /blur/.test(e.style.filter + e.style.backdropFilter)),
       barTop: bar.style.top, w: line.firstChild.style.width, name: row.children[0].textContent, text: row.children[1].textContent, left: s.style.left,
-      after: s.previousSibling?.id, html: bar.outerHTML, look: { left: bar.style.left, width: bar.style.width, height: css(line).height,
+      after: s.previousSibling?.id, html: bar.outerHTML, look: { height: css(line).height,
         ground: css(line).backgroundColor, done: css(line.firstChild).backgroundColor, frame: css(line).borderTopWidth, color: css(row).color } }; });
   const list = await page.evaluate(async () => {
     const B = (await import('/odin-rbl-env/Background.js')).default;
@@ -311,7 +311,7 @@ const loading = async page => {
   assert.deepEqual({ w: s.w, name: s.name, text: s.text, left: s.left, after: s.after, barTop: s.barTop },
     { w: '0%', name: '', text: '0%', left: '10px', after: 'c', barTop: '75%' }, 'landscape eye: Legacy 75%; no name, only the percent');
   assert.doesNotMatch(s.html, LEGACY_BAR, 'none of the Legacy bar colours');
-  assert.deepEqual(s.look, { left: '12%', width: '76%', height: '3px', ground: 'rgba(255, 255, 255, 0.3)', done: 'rgb(255, 255, 255)', frame: '0px', color: 'rgb(255, 255, 255)' },
+  assert.deepEqual(s.look, { height: '3px', ground: 'rgba(255, 255, 255, 0.3)', done: 'rgb(255, 255, 255)', frame: '0px', color: 'rgb(255, 255, 255)' },
     'bar B: a thin white line, no frame');
   assert.deepEqual(await page.evaluate(() => window.done), ['a', 'b'], 'the callback runs at once either way');
   await page.evaluate(() => window.B.setPercent(50));
@@ -349,8 +349,30 @@ const loadingFallback = async page => {
   assert.deepEqual(await looks(page), [{ ...FILL, pos: '30% 40%' }, FILL], 'focal [30, 40] cuts there; [150, 40] is ignored');
   await page.unroute('**/api/auction/assets/loading/loading-manifest.json');
 };
+// R6 (12/05, user): in a wide eye the bar is a third of the eye's width, centred; a tall eye keeps 76%. A long name may run past the line's
+// ends but stays whole on one line (no ellipsis, nothing clipped) and inside the eye.
+const LONG = '普隆德拉王城西北區魔法學院地下二樓禁書研究室';
+const loadingBar = async page => {
+  await page.evaluate(async () => { const B = (await import('/odin-rbl-env/Background.js')).default; B.host = () => document.getElementById('c'); window.B = B; await B.ready; });
+  for (const [w, h, frac] of [[844, 390, 1 / 3], [1440, 900, 1 / 3], [390, 844, 0.76]]) for (const name of ['', '普隆德拉室內商店', LONG]) {
+    const g = await page.evaluate(([w, h, name]) => {
+      const c = document.getElementById('c'); c.style.width = `${w}px`; c.style.height = `${h}px`;
+      window.B.arm(20000, name); window.B.setLoading(() => {}); window.B.setPercent(42);
+      const s = document.querySelector('.odin-eye-loading'), [, bar] = s.children, [row, line] = bar.children, r = e => e.getBoundingClientRect();
+      const out = { eye: r(s), line: r(line), row: r(row), spans: [...row.children].map(e => ({ text: e.textContent, ...r(e).toJSON(), clip: e.scrollWidth > e.clientWidth })), rowClip: row.scrollWidth > row.clientWidth };
+      window.B.cancel(); return JSON.parse(JSON.stringify(out));
+    }, [w, h, name]);
+    const at = `eye ${w}x${h} name ${name.length}`;
+    assert.ok(Math.abs(g.line.width - w * frac) <= 1, `${at}: bar ${g.line.width} = ${frac} of ${w}`);
+    assert.ok(Math.abs((g.line.left - g.eye.left) - (g.eye.right - g.line.right)) <= 1, `${at}: bar centred`);
+    assert.deepEqual(g.spans.map(e => e.text), [name ? `前往 ${name}` : '', '42%'], `${at}: the whole name and the percent`);
+    assert.ok(!g.rowClip && g.spans.every(e => !e.clip && e.height < 24), `${at}: one line, nothing cut`);
+    assert.ok(g.spans.every(e => !e.width || (e.left >= g.eye.left && e.right <= g.eye.right)), `${at}: the words stay inside the eye`);
+    if (name === LONG && w === 844) assert.ok(g.row.width > g.line.width, `${at}: the long name runs past the line, not cut to it`);
+  }
+};
 
-const SCENARIOS = { display, direction, throttle, releases, keyboard, nearCard, theme, lock, ownWalk, loading, loadingFallback };
+const SCENARIOS = { display, direction, throttle, releases, keyboard, nearCard, theme, lock, ownWalk, loading, loadingFallback, loadingBar };
 for (const [name, scenario] of Object.entries(SCENARIOS)) void test(`explore ${name}`, { timeout: 60000 }, () => run({}, scenario));
 
 const mutate = (path, from, to) => { const source = read(path); assert.equal(source.split(from).length, 2, `mutation anchor: ${from}`); return { [path]: source.replace(from, () => to) }; };
@@ -395,6 +417,11 @@ const MUTANTS = {
   focalIgnored: [mutate(SHELL, '${focal} / cover no-repeat', 'center / cover no-repeat'), loadingFallback],
   focalUnchecked: [mutate(SHELL, ' && n >= 0 && n <= 100', ''), loadingFallback],
   barOnFaces: [mutate(SHELL, "'85%' : '75%'", "'75%' : '75%'"), loading],
+  wideBarFull: [mutate(SHELL, "width: wide ? 'calc(100% / 3)' : '76%'", "width: '76%'"), loadingBar],
+  wideBarOffCentre: [mutate(SHELL, "left: wide ? 'calc(100% / 3)' : '12%'", "left: '12%'"), loadingBar],
+  tallBarThird: [mutate(SHELL, "width: wide ? 'calc(100% / 3)' : '76%'", "width: 'calc(100% / 3)'"), loadingBar],
+  nameCutToLine: [mutate(SHELL, "left: '50%', transform: 'translateX(-50%)', width: 'max-content', minWidth: '100%'", "left: '0', right: '0', overflow: 'hidden'"), loadingBar],
+  nameOffCentre: [mutate(SHELL, "transform: 'translateX(-50%)', ", ''), loadingBar],
 };
 for (const [name, [overrides, scenario]] of Object.entries(MUTANTS)) void test(`mutant killed: ${name}`, { timeout: 60000 }, async () => {
   await assert.rejects(run(overrides, scenario), error => error?.code === 'ERR_ASSERTION', `survived: ${name}`);
