@@ -97,7 +97,7 @@ function Get-BackendLoaded{
   $dash=Normalize-DeployPath (Join-Path $opsRoot 'dashboard')
   $loaded=New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
   foreach($f in Get-ChildItem -LiteralPath $opsRoot -Recurse -Filter *.mjs -File|Where-Object{-not (Test-DeployPathWithin $dash (Normalize-DeployPath $_.FullName)) -and $_.FullName -notmatch '\\(tests|node_modules)\\'}){
-    foreach($m in [regex]::Matches([IO.File]::ReadAllText($f.FullName),'\./dashboard/([\w./-]+\.(?:mjs|js|json))')){[void]$loaded.Add($m.Groups[1].Value.Replace('/','\'))}
+    foreach($m in [regex]::Matches([IO.File]::ReadAllText($f.FullName),'\./dashboard/([\w./-]+\.(?:mjs|json|js))')){[void]$loaded.Add($m.Groups[1].Value.Replace('/','\'))}
   }
   $queue=[Collections.Generic.Queue[string]]::new([string[]]@($loaded))
   while($queue.Count){
