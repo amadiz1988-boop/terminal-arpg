@@ -318,3 +318,39 @@ test('catalog fields of a known item survive a full (reconnect / map change): th
   assert.deepEqual(pick(delta.inventory[0], ['inventoryIndex', 'category', 'name', 'equippable', 'equipTarget', 'equipped']),
     { inventoryIndex: 4, category: 'equipment', name: '短劍', equippable: true, equipTarget: 2, equipped: false });
 });
+
+// G8L-211 U2 (12/05): a Both_Accessory ring (2609 Skul_Ring, db/re/item_db_equip.yml: Locations Both_Accessory, no job/level/sex
+// limit) on a Gunslinger (class 24) is double-click equippable with both accessory slots free, one taken and both taken; rAthena
+// pc_equipitem picks the slot (pc.cpp:12223-12226), the Web only names the row. Push read model, /api/state rows and the browser node.
+const RING = { i: 10, id: 2609, n: 1, eq: 0 };
+const ACCESSORY_CASES = [
+  { name: 'both free', worn: [], slots: [] },
+  { name: 'right taken', worn: [[8, 2612, 0]], slots: [{ i: 11, id: 2612, n: 1, eq: 8 }] },
+  { name: 'both taken', worn: [[8, 2612, 0], [128, 2612, 0]], slots: [{ i: 11, id: 2612, n: 1, eq: 8 }, { i: 12, id: 2612, n: 1, eq: 128 }] },
+];
+function itemNode(item) {
+  const context = vm.createContext({ window: { roAssetResolver: { resolveEquipmentAsset } }, localizedItemDisplayName: (entry) => entry.name ?? '' });
+  vm.runInContext(['descriptionArtOf', 'attachItemDetailData'].map((name) => actual(client, name)).join('\n'), context);
+  const node = { dataset: {} };
+  context.attachItemDetailData(node, item, resolveEquipmentAsset(item));
+  return node.dataset.itemAction;
+}
+for (const { name, worn, slots } of ACCESSORY_CASES) {
+  test(`U2 accessory ring equips with accessory slots ${name}: push read model, /api/state and browser node`, async () => {
+    const frame = { epoch: 'e1', seq: 9, updatedAt: 1, sentAt: {}, f: { job: 24, rev: 9, inv: { gen: GEN, n: slots.length + 1, d: [RING, ...slots] }, equip: worn } };
+    const context = dashboard(frame);
+    const snapshot = await context.currentCharacterLiveSnapshot({ characterId: CID });
+    const pushed = snapshot.inventory.find((entry) => entry.inventoryIndex === RING.i);
+    assert.deepEqual(pick(pushed, ['itemId', 'category', 'equippable', 'equipped']), { itemId: 2609, category: 'equipment', equippable: true, equipped: false });
+    const api = context.mergeLiveInventory([], snapshot, 24).find((entry) => entry.inventoryIndex === RING.i);
+    assert.deepEqual(pick(api, ['equippable', 'canEquip', 'equipRestriction']), { equippable: true, canEquip: true, equipRestriction: '' });
+    assert.equal(itemNode(api), 'equip', '/api/state row offers 穿上裝備');
+    // The pushed browser slot: Native's slot with the item facts the broker sends (the same inventoryItemFacts).
+    const browser = stateDelta().nativeSlot(RING, GEN, context.inventoryItemFacts(RING.id));
+    assert.equal(itemNode(browser), 'equip', 'pushed slot offers 穿上裝備');
+    const { seen, request } = commandQueue(context);
+    assert.equal((await request('equip', RING.i)).status, 'QUEUED');
+    assert.equal(seen.stored.action, 'equip_item');
+    assert.deepEqual(seen.stored.payload, { itemId: 2609, inventoryIndex: RING.i, inventoryGeneration: GEN });
+  });
+}

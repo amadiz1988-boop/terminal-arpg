@@ -282,11 +282,15 @@
       const c = stage.canvas, m = st.layout;
       if (st.rbl !== c) { st.rbl = c; c.className = 'odin-eye-layer odin-eye-rbl'; c.setAttribute('aria-hidden', 'true'); c.style.pointerEvents = 'none'; }
       if (c.parentNode !== st.under.parentNode) st.under.after?.(c); // first show, or Legacy put it on body (Renderer.show)
-      if (st.rblSize !== st.size) { // the LOG box changed (prepare): same box and clip as the FX layer
-        Object.assign(c.style, { left: `${m.left}px`, top: `${m.top}px`, width: `${m.w}px`, height: `${m.h}px`, clipPath: st.damage.style.clipPath });
-        st.rblSize = st.size;
+      // U1 (12/05): fully open and the reveal done (no clip), the scene also runs up under the LOG titlebar (m.top above the LOG), the titlebar
+      // laid over it like Legacy's UI over its full-window canvas (Renderer.js:138-140, :300-301); same scale and hero spot (cy and the scale height).
+      const bleed = st.full && st.clip === 'none' ? m.top : 0, key = `${st.size}/${bleed}`;
+      if (st.rblSize !== key) { // the LOG box changed (prepare): same box and clip as the FX layer
+        Object.assign(c.style, { left: `${m.left}px`, top: `${m.top - bleed}px`, width: `${m.w}px`, height: `${m.h + bleed}px`, clipPath: st.damage.style.clipPath });
+        st.rblSize = key;
+        win.classList.toggle('odin-eye-bleed', bleed > 0);
       }
-      stage.size(m.w, m.h, st.dpr, st.view.x, st.view.y);
+      stage.size(m.w, m.h + bleed, st.dpr, st.view.x, st.view.y + bleed, m.h);
       stage.syncVolume?.();
       st.rblStage = stage; stage.music?.(true); // G8L-211: Legacy's own BGM while its screen shows, the lobby's music rests
       c.hidden = false; st.rblShown = true;
@@ -294,6 +298,7 @@
     }
     function hideLegacy() {
       if (st.rbl) st.rbl.hidden = true;
+      st.rblSize = ''; win.classList.remove('odin-eye-bleed'); // U1: the titlebar glass comes back with the hidden scene
       st.rblShown = false;
       safe(() => st.rblStage?.music?.(false)); // the original BGM stops, the lobby's music comes back
     }

@@ -116,6 +116,16 @@
 }
 .town-service-slot:hover,
 .town-service-slot:focus-visible { border-color: #2f6ea5; background: #e8f1fb; }
+/* G8L-211 U3: multi-sell picks and the trade confirm window. */
+.town-service-slot.selected { border-color: #2f6ea5; background: #cfe2f6; box-shadow: inset 0 0 0 2px #2f6ea5; }
+.town-service-multi { justify-content: flex-end; gap: 6px; }
+.town-service-multi[hidden] { display: none; }
+.town-service-trade-confirm .town-service-quantity-body { flex-direction: column; align-items: stretch; max-height: 260px; overflow-y: auto; }
+.town-service-confirm-row { display: flex; align-items: center; gap: 8px; }
+.town-service-confirm-row span:nth-child(2) { flex: 1; }
+.town-service-trade-confirm .town-service-total { margin: 4px 0 0; text-align: right; }
+.shop-scene .town-service-trade-confirm .town-service-price,
+.shop-scene .town-service-trade-confirm .town-service-total b { color: #234765; } /* the confirm window is white, not glass */
 .town-service-slot b {
   position: absolute;
   right: 2px;
