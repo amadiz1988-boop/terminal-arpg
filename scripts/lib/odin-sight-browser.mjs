@@ -284,7 +284,7 @@ export async function openSightPage({storedOpen = false, sendFull = true, eyeInF
     view: () => evaluate(() => { const v = globalThis.roOdinSight.view(performance.now() + 60000); return {open:v.open,blocked:v.blocked,map:v.map,selfId:v.selfId,ids:v.entities.map(e => e.id).sort((a, b) => a - b),lost:v.lost,nativeLost:v.nativeLost ?? 0}; }),
     eyeState: () => evaluate(() => odinDamageView.state()),
     probe: () => evaluate(() => globalThis.__sightProbe),
-    click: () => page.locator('#odinEyeToggle').click(),
+    click: () => page.locator('#odinEyeToggle').click({ force: true }), // R4b：過場中按鈕 disabled，照真人按下（不等可操作），收不收由產品決定
     toggleBehindLock: () => evaluate(() => odinDamageView.toggle()),
     notice: () => evaluate(() => document.querySelector('#automationNotice').textContent),
     sentCount: on => posts.filter(data => data.on === on).length,

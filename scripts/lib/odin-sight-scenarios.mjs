@@ -526,6 +526,8 @@ export const SCENARIOS = [
     assert.equal(await s.isOpen(), false);
     assert.equal((await s.diag()).wanted, false);
     assert.equal(s.posts.length, 1, 'a refusal is an answer: no retry');
+    // R4b（12/05 使用者）：關眼過場跑完前按鈕不收；玩家等過場結束（按鈕解鎖）再按。
+    await s.until('close transition done', async () => !(await s.evaluate(() => document.getElementById('odinEyeToggle').disabled)));
     await s.click();
     await s.waitPosts(2);
     assert.equal(s.posts[1].on, true);
