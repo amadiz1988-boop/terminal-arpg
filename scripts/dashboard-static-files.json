@@ -336,6 +336,7 @@
     "odin-fx-data.generated.js",
     "odin-fx-gl.mjs",
     "odin-explore.mjs",
+    "odin-minimap.mjs",
     "odin-explore-predict.mjs",
     "odin-sight-link.mjs",
     "odin-sight-states.mjs",
