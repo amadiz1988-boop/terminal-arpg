@@ -47,6 +47,7 @@ import { resolveEntityWeapons } from './vendor/rbl/Engine/MapEngine/OffhandWeapo
 import Inventory from './vendor/rbl/__stubs__/UI/Components/Inventory/Inventory.js';
 import Equipment from './vendor/rbl/__stubs__/UI/Components/Equipment/Equipment.js';
 import MemoryManager from './vendor/rbl/Core/MemoryManager.js';
+import Altitude from './vendor/rbl/Renderer/Map/Altitude.js';
 
 // G8L-211 gap 20 (user 11/04 Q4, DECISIONS 11/04 18:09): the guardian follows the hero as a paperdoll at half the player's size, with walking and
 // directions, on by default (no switch in this version). In Legacy's screen it is a picture only: one more Legacy Entity that nothing sends
@@ -394,6 +395,16 @@ export function createRblStage({ scope, mapAlias = null, mapShift = null, tables
   // R3: while Legacy is the eye's scene, what hides the hero (trees, roofs) is dithered through (OccluderFade.js:98-107, Preferences/Graphics.js:83).
   // Set on the live object only, never saved (Preferences.save is explicit), and given back in leave().
   let occluderWas = null;
+  // G8L-211 explore minimap (odin-minimap.mjs): Legacy's MiniMap draws in each Renderer frame (UI/Components/MiniMap/MiniMapCommon.js:209) from
+  // Session.Entity.position / direction over Altitude's size (:458-468, :542); the page's view takes that frame, one reused object, no timer of its own.
+  let minimapView = null;
+  const minimapAt = { map: '', x: 0, y: 0, dir: 0, width: 0, height: 0 };
+  function minimapFrame(tick) {
+    const pos = Session.Entity?.position;
+    if (!minimapView || !pos || map === null) return;
+    minimapAt.map = map; minimapAt.x = pos[0]; minimapAt.y = pos[1]; minimapAt.dir = Session.Entity.direction; minimapAt.width = Altitude.width; minimapAt.height = Altitude.height;
+    minimapView(minimapAt, tick);
+  }
   // Legacy's singletons make one stage per page: the latest one hears the worker's load failures (watchMapLoad).
   loadFailed = error => {
     failure = String(error ?? 'map load failed');
@@ -519,6 +530,7 @@ export function createRblStage({ scope, mapAlias = null, mapShift = null, tables
       follower = followerLook ? spawnGuardian(Session.Entity, followerLook) : null;
       Camera.setTarget(Session.Entity);
       Camera.init();
+      Renderer.render(minimapFrame); // every map load: Renderer.stop (MapRenderer.js:172) has dropped the last map's callbacks
       drain(); // the map is there: now the units that came while it loaded, in order
     };
     // A new base of the map already entered is Legacy's own same-map teleport (MapRenderer.setMap: EntityManager.free, then onLoad).
@@ -623,6 +635,7 @@ export function createRblStage({ scope, mapAlias = null, mapShift = null, tables
     exploreLoading: (ms, name) => Background.arm(ms, name),
     cameraDirection: () => Camera.direction,
     exploreSteer: dir => predict?.steer(dir),
+    minimap: view => { minimapView = typeof view === 'function' ? view : null; }, // the explore minimap's frame (null: none)
     diagnostics: () => ({ map, booted, failure, missing: { ...missing.counts }, follower: follower?.GID ?? null, feed: feed?.diagnostics() ?? null,
       music: musicSet ? { want, ready, file: BGM.filename, playing: !BGM.audio.paused, lobbyHeld: held !== null } : null }),
   };

@@ -5004,6 +5004,16 @@ function loadOdinExplore() {
     odinExplore.update(odinExploreField);
   }).catch(error => { odinExploreLoad = null; console.warn('Odin explore unavailable', error); });
 }
+// G8L-211 explore minimap (odin-minimap.mjs): Legacy's MiniMap in the eye's top-left corner while fully open, drawn in the stage's frame; the map
+// pictures are the LOG minimap's (ensureOriginalMinimapManager, one load per map). odinMinimap.mount(container) is the full-screen container's mount point.
+let odinMinimap = null, odinMinimapLoad = null;
+function loadOdinMinimap() {
+  odinMinimapLoad ??= import('./odin-minimap.mjs').then(({ createOdinMinimap }) => {
+    odinMinimap = createOdinMinimap({ win: $('#log')?.closest('.combat-window'), storage: globalThis.localStorage,
+      image: name => ensureOriginalMinimapManager()?.load(name).then(record => record?.image ?? null) ?? null });
+  }).catch(error => { odinMinimapLoad = null; console.warn('Odin minimap unavailable', error); });
+  void Promise.all([odinMinimapLoad, loadOdinRblStage()]).then(([, stage]) => { if (odinMinimap) stage?.minimap?.(odinMinimap.draw); });
+}
 function odinExploreState(fields) {
   if (fields !== null && !(fields && Object.hasOwn(fields, 'explore') && fields.explore !== null)) return; // absent = unchanged; null = trimmed, Native resends it
   odinExploreField = fields?.explore ?? null;
@@ -5011,7 +5021,7 @@ function odinExploreState(fields) {
 }
 function odinSightIntent(on) {
   odinSightWanted = on;
-  if (on) loadOdinExplore();
+  if (on) { loadOdinExplore(); loadOdinMinimap(); }
   if (odinSightLink) { odinSightLink.setWanted(on); return; }
   if (!on) return;
   odinSightLoad ??= import('./odin-sight-link.mjs').then(async ({ createOdinSightLink }) => {
