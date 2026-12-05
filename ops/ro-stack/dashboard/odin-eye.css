@@ -136,6 +136,16 @@ html.odin-fs #game .combat-window.odin-eye-full > .titlebar, html.odin-fs #game 
 html.odin-fs #game .combat-window.odin-eye-full > #log { position: absolute; inset: 0; height: auto !important; }
 html.odin-fs #game .combat-window > .odin-fs-bar { top: calc(8px + env(safe-area-inset-top)); right: calc(4px + env(safe-area-inset-right)); }
 html.odin-fs .odin-explore { --bottom-reserve: env(safe-area-inset-bottom); }
+/* 12/06 iPhone：轉向提示（不能鎖方向時「請把手機轉成橫向／直向」，不擋操作）與拍照預覽／影片儲存卡（獨立 App 不下載）。共用液態玻璃 .glass-pane
+   （game-glass.css:30）；在搖桿層（game-glass.css:1055 z 40）之上；卡片置中、不蓋右上鈕列，關閉全螢幕隨時按得到。 */
+.odin-fs-hint, .odin-fs-sheet { position: fixed; inset: 0; z-index: 41; display: grid; place-items: center; pointer-events: none; font-family: var(--glass-font); color: #fff; }
+.odin-fs-hint > div, .odin-fs-sheet > div { display: grid; justify-items: center; gap: 8px; padding: 14px 18px; border-radius: 18px; text-shadow: 0 1px 2px #000; }
+.odin-fs-hint svg { width: 40px; height: 40px; }
+.odin-fs-sheet > div { pointer-events: auto; max-width: 70vw; }
+.odin-fs-sheet :is(img, video) { display: block; max-width: 100%; max-height: 52dvh; border-radius: 8px; -webkit-touch-callout: default; -webkit-user-select: auto; user-select: auto; touch-action: auto; }
+.odin-fs-sheet p { margin: 0; font-size: 14px; }
+.odin-fs-sheet nav { display: flex; gap: 10px; }
+.odin-fs-sheet button { min-width: 88px; min-height: 40px; border: 1px solid rgb(255 255 255 / 50%); border-radius: 20px; background: var(--glass-icon-fill, rgb(12 20 38 / 58%)); color: #fff; font: inherit; }
 
 /* 使用者 12/05：全開時 LOG 頂列不顯示地圖座標與「上次同步」，改顯示跟伺服器的延遲（log-ping.js）；半開與關眼照舊。
    顏色：<100 綠、100～250 黃、>250 紅；細字、半透明底、單行。 */

@@ -8,9 +8,15 @@
 // refits Legacy's canvas from it (odin-eye.js watch -> prepare -> showLegacy -> stage.size). Two paths, one layout:
 //   Fullscreen API where the browser has it (Android Chrome, desktop, iPad): the page's own full screen, plus screen.orientation.lock for the turn buttons;
 //   iPhone Safari has no element full screen: the same CSS layout alone (position: fixed, 100dvh, safe-area insets), the phone's own rotation turns it.
-// Photo and video are the game canvas only (no buttons, no overlay), saved by download; nothing is uploaded.
+// Photo and video are the game canvas only (no buttons, no overlay); nothing is uploaded. Saving (12/06 iPhone home-screen app fix): Web Share first
+// (the share sheet's 儲存影像 = the photo library); a home-screen app never downloads (a download leaves the app = a reload to the login page): it shows
+// the picture in the page instead. Legacy's screenshot (Controls/ScreenShot.js:91-104) reads the canvas synchronously (toDataURL -> bytes -> Blob) and lets
+// the player's own tap save it; the photo here does the same inside the tap, because iOS only shares (and downloads) within the tap's gesture.
+// iPhone cannot lock the screen's turn (no element full screen, no orientation lock): the turn buttons show 請把手機轉成橫向／直向 instead.
 export const MAX_RECORD_MS = 60000; // DESIGN §17: one clip stops and saves itself after 60 s
 const VIDEO_TYPES = ['video/mp4', 'video/webm;codecs=vp9', 'video/webm'];
+export const HINT_MS = 4000; // the turn hint goes away by itself (or on the phone's turn, or a second press)
+const TURN_TEXT = { landscape: '請把手機轉成橫向', portrait: '請把手機轉成直向' };
 const svg = path => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg>`;
 const BUTTONS = [ // [name, modes it shows in, label, icon]; order is left to right, close last (the top-right corner)
   ['full', 'window', '全螢幕', '<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>'],
@@ -30,9 +36,14 @@ export function createOdinFullscreen({ doc = globalThis.document, win, canvas = 
   bar.innerHTML = BUTTONS.map(([name, modes, label, icon]) => `<button type="button" class="odin-fs-${name} ro-ui-primitive" data-modes="${modes}" aria-label="${label}" title="${label}" hidden><i>${svg(icon)}</i></button>`).join('');
   win.append(bar); // ro-ui-primitive: out of the generic window button skin (game-glass.css:147, as hunt-settings.js:14); the look is the top bar's glass disc
   const button = name => bar.querySelector(`.odin-fs-${name}`);
-  let mode = 'off', recorder = null; // off | window | portrait | landscape
+  let mode = 'off', recorder = null, recordBroken = false, hint = null, sheet = null; // off | window | portrait | landscape
 
-  const recordable = () => typeof view.MediaRecorder === 'function' && typeof view.HTMLCanvasElement?.prototype.captureStream === 'function';
+  const nav = view.navigator;
+  const standalone = () => nav?.standalone === true || view.matchMedia('(display-mode: standalone)').matches; // the home-screen app
+  const shareable = file => { try { return typeof nav?.share === 'function' && nav.canShare?.({ files: [file] }) === true; } catch { return false; } };
+  // No 錄影 where a clip could not be kept: no recorder, a recorder that failed here, or a home-screen app that cannot share an mp4 (it must not download).
+  const recordable = () => !recordBroken && typeof view.MediaRecorder === 'function' && typeof view.HTMLCanvasElement?.prototype.captureStream === 'function'
+    && (!standalone() || shareable(new view.File([], 'clip.mp4', { type: 'video/mp4' })));
   function paint() {
     bar.hidden = mode === 'off';
     bar.dataset.mode = mode;
@@ -41,13 +52,15 @@ export function createOdinFullscreen({ doc = globalThis.document, win, canvas = 
     // In the window the game shows below the LOG titlebar (the eye's bleed runs under it): the bar sits at the game's top-right corner.
     if (mode === 'window') bar.style.setProperty('--odin-fs-top', `${(log?.offsetTop ?? 0) + 8}px`);
   }
+  // Every way out ends in the new mode's layout and buttons: nothing on the way may throw (12/06: close must always work; stopRecording and leaveScreen catch).
   function set(next) {
     if (next === mode) return;
     const screen = next === 'portrait' || next === 'landscape', was = mode === 'portrait' || mode === 'landscape';
     mode = next;
     html.classList.toggle('odin-fs', screen);
     if (screen) html.dataset.odinFs = next; else delete html.dataset.odinFs;
-    if (next !== 'landscape') stopRecording(); // the video buttons live in landscape only
+    showHint(null);
+    if (next !== 'landscape') { stopRecording(); showSheet(null); } // the video buttons and what they made live in landscape only
     if (was && !screen) leaveScreen();
     paint();
   }
@@ -60,10 +73,24 @@ export function createOdinFullscreen({ doc = globalThis.document, win, canvas = 
     try { view.screen?.orientation?.unlock?.(); } catch { /* not locked */ }
     if (doc.fullscreenElement) doc.exitFullscreen().catch(() => {}); else if (doc.webkitFullscreenElement) doc.webkitExitFullscreen?.();
   }
-  // The turn buttons lock the screen where the browser can (Android, in full screen); iPhone cannot: the phone's own turn does it there.
+  // The turn buttons lock the screen where the browser can (Android, in full screen). Where it cannot (iPhone: no element full screen, no lock; iPad: the
+  // lock refused) the screen stays as the phone is held and the player is asked to turn it; the turn itself then changes the mode (turned).
   function turn(next) {
+    if (hint?.dataset.turn === next) { showHint(null); return; } // a second press puts the hint away
+    const before = mode;
     set(next);
-    void enterScreen().then(() => { try { view.screen?.orientation?.lock?.(next)?.catch?.(() => {}); } catch { /* no lock */ } });
+    void enterScreen().then(() => view.screen.orientation.lock(next)).catch(() => { // still this press's mode (not closed meanwhile), phone not turned
+      if (mode === next && wide.matches !== (next === 'landscape')) { set(before); showHint(next); }
+    });
+  }
+  function showHint(next) {
+    if (hint) { view.clearTimeout(Number(hint.dataset.timer)); hint.remove(); hint = null; }
+    if (!next) return;
+    hint = doc.createElement('div');
+    hint.className = 'odin-fs-hint'; hint.dataset.turn = next; hint.setAttribute('role', 'status');
+    hint.innerHTML = `<div class="glass-pane"><i>${svg(next === 'landscape' ? '<rect x="3" y="7" width="18" height="10" rx="2"/><path d="M8 4h3"/>' : '<rect x="7" y="3" width="10" height="18" rx="2"/><path d="M4 8v3"/>')}</i><span>${TURN_TEXT[next]}</span></div>`;
+    hint.dataset.timer = String(view.setTimeout(() => showHint(null), HINT_MS));
+    doc.body.append(hint);
   }
   function eyeChanged() {
     const full = win.classList.contains('odin-eye-full') && win.dataset.odinEye === 'open';
@@ -77,27 +104,72 @@ export function createOdinFullscreen({ doc = globalThis.document, win, canvas = 
   }
   function screenChanged() { if (!(doc.fullscreenElement || doc.webkitFullscreenElement) && mode !== 'off' && mode !== 'window') set('window'); } // Esc / back left the browser's full screen: the player's close
 
-  function save(blob, ext) {
+  const fileName = ext => `ghost-island-${new Date().toISOString().replace(/[:.]/g, '-')}.${ext}`;
+  function save(blob, name) { // a browser tab only (a computer, Android): the home-screen app never downloads
     const url = view.URL.createObjectURL(blob), a = doc.createElement('a');
-    a.href = url; a.download = `ghost-island-${new Date().toISOString().replace(/[:.]/g, '-')}.${ext}`;
+    a.href = url; a.download = name;
     a.click();
     view.setTimeout(() => view.URL.revokeObjectURL(url), 10000);
   }
-  function photo() { const c = canvas(); c?.toBlob?.(blob => { if (blob) save(blob, 'png'); }, 'image/png'); } // Legacy's context keeps its buffer (preserveDrawingBuffer)
+  const share = file => nav.share({ files: [file] });
+  // In the page: the picture (long press adds it to Photos) or the clip with its 儲存影片 button (the share needs this new tap); 關閉 puts it away.
+  function showSheet(file, url) {
+    if (sheet) { sheet.remove(); if (sheet.dataset.revoke) view.URL.revokeObjectURL(sheet.dataset.revoke); sheet = null; }
+    if (!file) return;
+    const video = file.type.startsWith('video/');
+    const src = url ?? view.URL.createObjectURL(file);
+    sheet = doc.createElement('div');
+    sheet.className = 'odin-fs-sheet';
+    if (!url) sheet.dataset.revoke = src;
+    sheet.innerHTML = `<div class="glass-pane">${video ? '<video controls playsinline muted loop></video>' : '<img alt="遊戲畫面">'}`
+      + `<p>${video ? '影片已錄好' : '長按圖片可加入照片'}</p><nav>${video && shareable(file) ? '<button type="button" data-act="share">儲存影片</button>' : ''}<button type="button" data-act="close">關閉</button></nav></div>`;
+    sheet.querySelector('img, video').src = src;
+    sheet.addEventListener('click', event => {
+      const act = event.target.closest?.('button')?.dataset.act;
+      if (act === 'close') showSheet(null);
+      else if (act === 'share') share(file).then(() => showSheet(null), () => {}); // cancelled: the clip stays for another try
+    });
+    doc.body.append(sheet);
+  }
+  // One tap, one result: the share sheet (saves to Photos), else a browser tab's download, else (home-screen app) the picture in the page.
+  function deliver(file, url) {
+    if (shareable(file)) { share(file).catch(error => { if (error?.name !== 'AbortError') showSheet(file, url); }); return; }
+    if (standalone()) showSheet(file, url); else save(file, file.name);
+  }
+  // Synchronous inside the tap (Legacy ScreenShot.js:91-101); Legacy's context keeps its buffer (preserveDrawingBuffer, Utils/WebGL.js:36).
+  function photo() {
+    const c = canvas();
+    let url;
+    try { url = c?.toDataURL?.('image/png'); } catch { return; } // a tainted canvas: nothing to save
+    if (!url?.startsWith('data:image/png')) return;
+    const bin = view.atob(url.slice(url.indexOf(',') + 1)), bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i += 1) bytes[i] = bin.charCodeAt(i);
+    deliver(new view.File([bytes], fileName('png'), { type: 'image/png' }), url);
+  }
   function record() {
     if (recorder) { stopRecording(); return; }
     const c = canvas();
     if (!c?.captureStream || !recordable()) return;
     const type = VIDEO_TYPES.find(t => view.MediaRecorder.isTypeSupported?.(t)) ?? '';
-    const stream = c.captureStream(30), chunks = [];
-    const rec = new view.MediaRecorder(stream, type ? { mimeType: type } : undefined);
-    rec.ondataavailable = event => { if (event.data?.size) chunks.push(event.data); };
-    rec.onstop = () => {
-      for (const track of stream.getTracks()) track.stop();
-      const kind = rec.mimeType || type || 'video/webm';
-      if (chunks.length) save(new view.Blob(chunks, { type: kind }), kind.includes('mp4') ? 'mp4' : 'webm');
-    };
-    rec.start(1000);
+    const chunks = [];
+    let stream = null, rec;
+    try {
+      stream = c.captureStream(30);
+      rec = new view.MediaRecorder(stream, type ? { mimeType: type } : undefined);
+      rec.ondataavailable = event => { if (event.data?.size) chunks.push(event.data); };
+      rec.onstop = () => {
+        for (const track of stream.getTracks()) track.stop();
+        const kind = (rec.mimeType || type || 'video/webm').split(';')[0];
+        if (!chunks.length) return;
+        // The clip is ready after the tap that stopped it: sharing needs a new tap (the sheet's 儲存影片); a browser tab without share downloads.
+        const file = new view.File(chunks, fileName(kind.includes('mp4') ? 'mp4' : 'webm'), { type: kind });
+        if (shareable(file) || standalone()) showSheet(file); else save(file, file.name);
+      };
+      rec.start(1000);
+    } catch { // this browser cannot record the game canvas after all: no 錄影 button from now on (no button that does nothing)
+      for (const track of stream?.getTracks?.() ?? []) track.stop();
+      recordBroken = true; paint(); return;
+    }
     recorder = { rec, timer: view.setTimeout(stopRecording, MAX_RECORD_MS) };
     paint();
   }
@@ -105,7 +177,7 @@ export function createOdinFullscreen({ doc = globalThis.document, win, canvas = 
     if (!recorder) return;
     const { rec, timer } = recorder;
     recorder = null; view.clearTimeout(timer);
-    if (rec.state !== 'inactive') rec.stop();
+    try { if (rec.state !== 'inactive') rec.stop(); } catch { recordBroken = true; }
     paint();
   }
   const actions = { full: () => { set('portrait'); void enterScreen(); }, wide: () => turn('landscape'), tall: () => turn('portrait'), close: () => set('window'), photo, rec: record };
@@ -122,7 +194,7 @@ export function createOdinFullscreen({ doc = globalThis.document, win, canvas = 
     destroy() {
       observer.disconnect(); wide.removeEventListener('change', turned);
       doc.removeEventListener('fullscreenchange', screenChanged); doc.removeEventListener('webkitfullscreenchange', screenChanged);
-      set('off'); bar.remove();
+      set('off'); showHint(null); showSheet(null); bar.remove();
     },
   };
 }
