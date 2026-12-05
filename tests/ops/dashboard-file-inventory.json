@@ -704,11 +704,11 @@
     "kind": "前端需要"
   },
   {
-    "path": "odin-minimap.mjs",
+    "path": "odin-fullscreen.mjs",
     "kind": "前端需要"
   },
   {
-    "path": "odin-fullscreen.mjs",
+    "path": "odin-minimap.mjs",
     "kind": "前端需要"
   },
   {

@@ -17,7 +17,7 @@ const DASH = join(import.meta.dirname, '../ops/ro-stack/dashboard');
 const read = path => readFileSync(join(DASH, path), 'utf8').replaceAll('\r\n', '\n');
 const MINIMAP = 'odin-minimap.mjs', CSS = 'game-glass.css';
 const TYPES = { '.mjs': 'text/javascript', '.js': 'text/javascript', '.css': 'text/css' };
-const PAGE = `<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/${CSS}"></head>
+const PAGE = `<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/${CSS}"><link rel="stylesheet" href="/odin-eye.css"></head>
 <body style="margin:0"><main id="game"><section class="window combat-window" id="win" style="height:520px">
 <div class="titlebar log-titlebar" id="bar" style="position:relative;z-index:3"><span>LOG</span><button class="odin-eye-toggle" type="button">ᛟ 奧丁之眼</button></div>
 <div class="console" id="log">log</div><canvas id="c" width="300" height="300" style="position:absolute;left:0;top:0;width:100%;height:100%"></canvas></section></main></body></html>`;
@@ -25,8 +25,8 @@ let browser;
 before(async () => { browser = await chromium.launch(); });
 after(async () => { await browser?.close(); });
 
-async function run(overrides, script, viewport = { width: 390, height: 844 }) {
-  const ctx = await browser.newContext({ viewport });
+async function run(overrides, script, viewport = { width: 390, height: 844 }, options = {}) {
+  const ctx = await browser.newContext({ viewport, ...options });
   const page = await ctx.newPage();
   await page.route('http://localhost/**', route => {
     const path = decodeURIComponent(new URL(route.request().url()).pathname.slice(1));
@@ -143,9 +143,49 @@ const capture = async page => {
   assert.equal(await page.evaluate(() => window.x.element.contains(document.getElementById('c')) || window.x.element.querySelector('canvas') === document.getElementById('c')), false);
 };
 
+// R5 full screen (odin-fullscreen.mjs, merged #759): the minimap goes with the eye's window to the screen's top-left corner, clear of the full-screen
+// buttons; the photo button's real download (Legacy's canvas, here #c) holds no minimap pixel.
+const GREEN = [58, 122, 58];
+const fsMount = page => page.evaluate(async () => {
+  const g = document.getElementById('c').getContext('2d'); g.fillStyle = '#3a7a3a'; g.fillRect(0, 0, 300, 300);
+  const { createOdinFullscreen } = await import('/odin-fullscreen.mjs');
+  window.fs = createOdinFullscreen({ win: document.getElementById('win'), canvas: () => document.getElementById('c') });
+});
+const rects = page => page.evaluate(() => { const r = s => document.querySelector(s)?.getBoundingClientRect().toJSON(); return { mm: r('.odin-minimap'), bar: r('.odin-fs-bar'), mode: window.fs.mode(), fs: document.documentElement.classList.contains('odin-fs') }; });
+const fullscreenTall = async page => {
+  await mount(page); await fsMount(page); await page.evaluate(() => window.eye(true, 'open'));
+  let r = await rects(page);
+  assert.equal(r.mode, 'window'); assert.ok(r.mm.right < r.bar.left, 'in the window: clear of the full-screen button');
+  await page.click('.odin-fs-full');
+  r = await rects(page);
+  assert.equal(r.mode, 'portrait'); assert.equal(r.fs, true);
+  assert.ok(r.mm.top >= 0 && r.mm.top <= 12 && r.mm.left >= 0 && r.mm.left <= 10, `portrait full screen: the screen's top-left (${r.mm.left}, ${r.mm.top})`);
+  assert.ok(r.mm.right < r.bar.left, 'clear of the close / turn buttons');
+  assert.equal(await page.evaluate(() => window.x.state().shown), true);
+};
+const fullscreenWide = async page => {
+  await mount(page); await fsMount(page); await page.evaluate(() => window.eye(true, 'open'));
+  const r = await rects(page);
+  assert.equal(r.mode, 'landscape', 'a turned phone opens landscape full screen');
+  assert.ok(r.mm.top >= 0 && r.mm.top <= 12 && r.mm.left >= 0 && r.mm.left <= 10, 'landscape full screen: the top-left corner');
+  assert.ok(r.mm.right < r.bar.left, 'clear of the photo / video / turn / close buttons');
+  for (let i = 0; i < 3; i++) await frame(page, { dir: i * 2 });
+  assert.ok(opaque(await px(page, 64, 64)), 'the minimap is drawn on screen');
+  const [download] = await Promise.all([page.waitForEvent('download'), page.click('.odin-fs-photo')]);
+  const bytes = readFileSync(await download.path()).toString('base64');
+  const odd = await page.evaluate(async ([b64, green]) => {
+    const blob = await (await fetch(`data:image/png;base64,${b64}`)).blob(), bmp = await createImageBitmap(blob);
+    const c = new OffscreenCanvas(bmp.width, bmp.height), g = c.getContext('2d'); g.drawImage(bmp, 0, 0);
+    const d = g.getImageData(0, 0, bmp.width, bmp.height).data; let n = 0;
+    for (let i = 0; i < d.length; i += 4) if (Math.abs(d[i] - green[0]) > 2 || Math.abs(d[i + 1] - green[1]) > 2 || Math.abs(d[i + 2] - green[2]) > 2) n++;
+    return { n, w: bmp.width };
+  }, [bytes, GREEN]);
+  assert.equal(odd.w, 300, 'the photo is the Legacy canvas'); assert.equal(odd.n, 0, 'the photo holds no minimap pixel');
+};
+
 const SHOTS = process.env.MINIMAP_SHOTS, HEAD = process.env.MINIMAP_HEAD ?? 'local';
 // Screenshots: a stand-in field and a stand-in picture (the deployed minimap library is private, not in the repo); real CSS, real module.
-const look = async (page, name, folded) => {
+const look = async (page, name, folded, fs = null) => {
   await mount(page, {});
   await page.evaluate(([f, head]) => {
     const g = document.getElementById('c'); g.width = innerWidth; g.height = 520; const c = g.getContext('2d');
@@ -159,6 +199,7 @@ const look = async (page, name, folded) => {
     const tag = document.createElement('div'); tag.textContent = `head ${head}`; tag.style.cssText = 'position:fixed;right:4px;bottom:4px;font:11px monospace;color:#fff;background:#000a;padding:1px 4px;z-index:99';
     document.body.append(tag);
   }, [folded, HEAD]);
+  if (fs) { await page.evaluate(async () => { const m = await import('/odin-fullscreen.mjs'); window.fs = m.createOdinFullscreen({ win: document.getElementById('win'), canvas: () => document.getElementById('c') }); }); if (fs === 'portrait') await page.click('.odin-fs-full'); }
   await frame(page, { x: 120, y: 90, dir: 7 });
   await frame(page, { x: 120, y: 90, dir: 7 });
   mkdirSync(SHOTS, { recursive: true });
@@ -167,11 +208,16 @@ const look = async (page, name, folded) => {
 
 const SCENARIOS = { display, fold, draw, capture };
 for (const [name, scenario] of Object.entries(SCENARIOS)) void test(`minimap ${name}`, { timeout: 60000 }, () => run({}, scenario));
+const WIDE = [{ width: 844, height: 390 }, { hasTouch: true, isMobile: true, acceptDownloads: true }];
+void test('minimap fullscreenTall', { timeout: 60000 }, () => run({}, fullscreenTall));
+void test('minimap fullscreenWide', { timeout: 60000 }, () => run({}, fullscreenWide, ...WIDE));
 if (SHOTS) {
   void test('minimap shots', { timeout: 60000 }, async () => {
     await run({}, page => look(page, 'minimap-open-390x844', false));
     await run({}, page => look(page, 'minimap-folded-390x844', true));
     await run({}, page => look(page, 'minimap-open-844x390', false), { width: 844, height: 390 });
+    await run({}, page => look(page, 'minimap-fullscreen-portrait-390x844', false, 'portrait'));
+    await run({}, page => look(page, 'minimap-fullscreen-landscape-844x390', false, 'landscape'), ...WIDE);
   });
 }
 
@@ -193,6 +239,8 @@ const MUTANTS = {
   askEveryFrame: [mutate(MINIMAP, 'if (at.map !== map) setMap(at.map);', 'setMap(at.map);'), draw],
   zoomIgnored: [mutate(MINIMAP, 'if (z === 1) ctx.drawImage(picture, 0, 0, SIZE, SIZE);', 'if (true) ctx.drawImage(picture, 0, 0, SIZE, SIZE);'), draw],
   drawsFolded: [mutate(MINIMAP, 'if (!shown || folded || !at?.map) return;', 'if (!at?.map) return;'), draw],
+  fsNotLifted: [mutate(CSS, 'html.odin-fs #game .combat-window > .odin-minimap { top: calc(8px + env(safe-area-inset-top));', 'html.odin-fs #game .combat-window > .odin-minimap { top: 34px;'), fullscreenTall],
+  photoHasMinimap: [mutate(MINIMAP, "ctx = canvas.getContext('2d')", "ctx = (doc.getElementById('c') ?? canvas).getContext('2d')"), fullscreenWide],
   drawsOnGameCanvas: [mutate(MINIMAP, "ctx = canvas.getContext('2d')", "ctx = (doc.getElementById('c') ?? canvas).getContext('2d')"), capture],
 };
 for (const [name, [overrides, scenario]] of Object.entries(MUTANTS)) void test(`mutant killed: ${name}`, { timeout: 60000 }, async () => {

@@ -1107,3 +1107,6 @@ html.odin-explore-lock body { position: fixed; left: 0; right: 0; }
 .odin-minimap.is-folded > canvas, .odin-minimap.is-folded > .odin-minimap-plus, .odin-minimap.is-folded > .odin-minimap-minus { display: none; }
 #game .combat-window > .odin-minimap.is-folded > .odin-minimap-fold { position: static; width: auto; height: 22px; padding: 0 8px; font-size: 12px; line-height: 20px; }
 .odin-minimap.is-folded > .odin-minimap-fold::before { content: '小地圖'; }
+/* Full screen (odin-fullscreen.mjs, html.odin-fs): the eye's window is the screen and its LOG title bar is hidden; the minimap, inside that window,
+ * goes up to the screen's top-left corner inside the safe area (the close / turn buttons hold the top-right, odin-eye.css .odin-fs-bar). */
+html.odin-fs #game .combat-window > .odin-minimap { top: calc(8px + env(safe-area-inset-top)); left: calc(6px + env(safe-area-inset-left)); }
