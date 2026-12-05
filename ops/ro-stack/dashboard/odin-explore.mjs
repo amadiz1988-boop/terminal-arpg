@@ -8,7 +8,7 @@ import { commandOutcome } from './command-outcome.mjs';
 import { commandPath, requestCommandJson } from './command-post.mjs';
 import { stateFetch } from './state-write.mjs';
 
-export const DEAD_ZONE = 8, TRAVEL = 40; // DESIGN §2 / §3: px from the thumb's landing point
+export const DEAD_ZONE = 8, TRAVEL = 38; // px from the ring's centre (DESIGN §2; 12/05 user: the knob goes 38 px at most)
 // Native admits 8 explore commands per character per second (persistent_agent_explore.hpp kRatePerSecond): one per 125 ms at most.
 export const SEND_GAP_MS = 125, KEEPALIVE_MS = 5000; // Native ends a held walk after 10 s without one (kKeepaliveMs)
 export const ENTER_ARM_MS = 20000; // the map change an enter asked for shows Legacy's loading screen if it comes within this
@@ -35,9 +35,8 @@ export function keysDir(codes, camera = 0) {
 const defaultPost = (charId, body) => requestCommandJson(stateFetch, commandPath(charId), { method: 'POST', charId,
   headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 
-const MARKUP = `<div class="odin-explore-zone"><div class="odin-explore-stick glass-pane is-rest"><div class="odin-explore-ring"></div>
-<i class="odin-explore-chev n"></i><i class="odin-explore-chev s"></i><i class="odin-explore-chev w"></i><i class="odin-explore-chev e"></i>
-<div class="odin-explore-knob"></div></div><div class="odin-explore-hint" hidden>按住拖動移動</div></div>
+// The stick stays in the bottom-left corner (12/05 user): only a press inside its ring steers; a thin white ring and knob, no glass, no fill.
+const MARKUP = `<div class="odin-explore-zone"><div class="odin-explore-stick is-rest"><div class="odin-explore-knob"></div></div><div class="odin-explore-hint" hidden>按住拖動移動</div></div>
 <button type="button" class="odin-explore-enter" hidden><span class="odin-explore-shadow"></span><span class="odin-explore-slab">
 <span class="odin-explore-edge r"></span><span class="odin-explore-edge b"></span><span class="odin-explore-face"></span>
 <span class="odin-explore-text"><span class="odin-explore-blk"><span class="odin-explore-t1">ENTER · 進入</span><span class="odin-explore-t2"></span></span></span></span></button>`;
@@ -113,7 +112,7 @@ export function createOdinExplore({ doc = globalThis.document, win, charId, view
   function release() {
     if (pointer !== null && zone.hasPointerCapture?.(pointer)) zone.releasePointerCapture(pointer);
     pointer = null; origin = null;
-    stick.classList.remove('is-active'); stick.classList.add('is-rest'); stick.style.left = stick.style.top = ''; knobAt(0, 0);
+    stick.classList.remove('is-active'); stick.classList.add('is-rest'); knobAt(0, 0);
     steer(keys.size ? keysDir(keys, camera()) : null);
   }
   function lock(on) {
@@ -148,14 +147,14 @@ export function createOdinExplore({ doc = globalThis.document, win, charId, view
 
   zone.addEventListener('pointerdown', event => {
     if (!shown || pointer !== null) return; // the first finger owns the stick until it lifts
+    const box = zone.getBoundingClientRect(), centre = { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+    if (Math.hypot(event.clientX - centre.x, event.clientY - centre.y) > box.width / 2) return; // the ring only, not its square's corners
     event.preventDefault(); event.stopPropagation();
     pointer = event.pointerId;
     zone.setPointerCapture?.(pointer);
     hint.hidden = true;
-    const box = zone.getBoundingClientRect(), half = stick.offsetWidth / 2 || 60;
-    origin = { x: Math.min(Math.max(event.clientX, box.left + half), box.right - half), y: Math.min(Math.max(event.clientY, box.top + half), box.bottom - half) };
+    origin = centre;
     stick.classList.remove('is-rest'); stick.classList.add('is-active');
-    stick.style.left = `${origin.x - box.left - half}px`; stick.style.top = `${origin.y - box.top - half}px`;
     move(event);
   });
   function move(event) {
