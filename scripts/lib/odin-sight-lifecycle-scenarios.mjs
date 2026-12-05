@@ -131,6 +131,8 @@ export const LIFECYCLE_SCENARIOS = [
     assert.equal(s.posts[2].on, false);
     s.eye(false);
     await s.settled();
+    // R4b（12/05 使用者）：關眼過場跑完前按鈕不收；玩家等過場結束（按鈕解鎖）再按。
+    await s.until('close transition done', async () => { await runFor(s, 100); return !(await s.evaluate(() => document.getElementById('odinEyeToggle').disabled)); });
     await s.click();
     await runFor(s, 500);
     await s.waitPosts(4);
