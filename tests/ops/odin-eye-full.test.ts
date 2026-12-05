@@ -129,7 +129,7 @@ describe('R4b 過場跑完才收下一下', () => {
     expect(p.eye.state()).toMatchObject({ level: 'half', phase: 'open' });
   }, 20_000);
 
-  it('沒有 rAF（不播動畫）時不上鎖：連按照常進下一段', () => {
+  it('沒有 rAF（不播動畫）時不上鎖：每下間隔 0.4 s 照常進下一段（R5 1b：未滿 0.4 s 的連按不算）', () => {
     const p = fixture();
     const ctx = vm.createContext({ ...p.globals });
     for (const file of ['odin-eye-post.js', 'odin-eye-damage.js', 'odin-eye-text.js', 'odin-eye.js'])
@@ -137,9 +137,9 @@ describe('R4b 過場跑完才收下一下', () => {
     const eye = ctx.roOdinEye.mount({ ...p.options, requestAnimationFrame: undefined });
     p.button.click();
     expect(p.button.disabled).toBe(false);
-    p.button.click();
+    p.step(400); p.button.click();
     expect(eye.state().level).toBe('full');
-    p.button.click();
+    p.step(400); p.button.click();
     expect(eye.state()).toMatchObject({ open: false, phase: 'closing' });
     expect(p.button.disabled).toBe(false);
   }, 20_000);
@@ -151,6 +151,7 @@ describe('R4b 過場跑完才收下一下', () => {
     p.document.visibilityState = 'hidden'; p.listeners.get('visibilitychange')!();
     expect(p.button.disabled).toBe(false); // 沒有下一幀也解鎖
     p.document.visibilityState = 'visible'; p.listeners.get('visibilitychange')!();
+    p.run(400); // R5 1b：距開眼那下未滿 0.4 s 的點擊不算
     p.button.click();
     expect(p.eye.state().level).toBe('full');
     settle(p); p.button.click(); p.run(80, 2);
@@ -159,6 +160,7 @@ describe('R4b 過場跑完才收下一下', () => {
     expect(p.button.disabled).toBe(false);
     expect(p.eye.state().phase).toBe('closed');
     p.document.visibilityState = 'visible';
+    p.run(400); // R5 1b
     p.button.click();
     expect(p.eye.state()).toMatchObject({ level: 'half', phase: 'open' });
   }, 20_000);
