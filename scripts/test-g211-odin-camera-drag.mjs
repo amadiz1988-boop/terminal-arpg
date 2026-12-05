@@ -435,8 +435,9 @@ const pinch = async page => {
   await turnTo(page, -90);
   const touch = await touchOf(page);
   const a = { x: 100, y: 400, id: 0 };
-  let { b, zooms } = await pinchAlong(page, touch, a, { x: 200, y: 400, id: 1 }, [195, 180, 170]);
-  assert.deepEqual(zooms, [Z0, Z0 + 20 * STEP, Z0 + 30 * STEP], 'within 10 px nothing; then 1.5 per px from where the fingers began');
+  const first = await pinchAlong(page, touch, a, { x: 200, y: 400, id: 1 }, [195, 180, 170]);
+  let { b } = first;
+  assert.deepEqual(first.zooms, [Z0, Z0 + 20 * STEP, Z0 + 30 * STEP], 'within 10 px nothing; then 1.5 per px from where the fingers began');
   assert.equal((await cam(page)).active, false, 'a pinch does not hold the turn');
   const a2 = { ...a, x: 110 };
   await touch('touchMove', [a2, b]); await page.clock.runFor(50); // the first finger moves too: the gap is both fingers'
