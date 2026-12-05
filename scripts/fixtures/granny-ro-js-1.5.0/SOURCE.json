@@ -1,0 +1,13 @@
+{
+  "package": "granny-ro-js",
+  "version": "1.5.0",
+  "license": "MIT",
+  "why": "roBrowserLegacy 00018f7 package.json:68 \"granny-ro-js\": \"~1.5.0\" (imported as granny-ro-js/wasm by src/Loaders/GR2Loader.js:15 and src/Renderer/GR2/GR2ModelRenderer.js:33); 1.5.0 is the newest release in that range",
+  "tarball": "https://registry.npmjs.org/granny-ro-js/-/granny-ro-js-1.5.0.tgz",
+  "integrity": "sha512-D3lGTg4uOoejbO8ndiLXotpBGSAca9CVEuvCB7MAYlbJT4GCKCHaaugBR62S9fv6KJH+3oVIfouG7EEwraA3yw==",
+  "files": {
+    "LICENSE": "20a718df306bd355cc154c53f6c8e1054235c3235e93a3333cae6b1c0840478d",
+    "package.json": "c456d0cdd8ae17cb51f8bcaba135f57f2c5c0a2e8bbd8cb63b29d17569d5a7ba",
+    "dist/granny-ro.wasm.esm.js": "9503276d290ecd958c0844826ce64b338aafa8395a5ce32f03e58f80d14009fe"
+  }
+}

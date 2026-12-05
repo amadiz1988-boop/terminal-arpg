@@ -73,7 +73,7 @@ export const MUTANTS = [
   ['entity.frame.clock', E, '    setLocalClock(t);\n    return calcAnimation(', '    return calcAnimation(', 'PQ'],
   ['entity.hurt.clock', E, '  odinHurt(cue) {\n    setLocalClock(cue.t);\n', '  odinHurt(cue) {\n', 'PQ'],
   // odin-entities.js: store
-  ['store.objecttype', E, "const objecttype = kd => kd === 'pc' ?", 'const objecttype = kd => true ?', 'PQCS'],
+  ['store.objecttype', E, '[kd] ?? OdinEntity.TYPE_MOB;', '[kd] ?? OdinEntity.TYPE_PC;', 'PQCS'],
   ['store.speedOf.int', E, 'Number.isSafeInteger(spd) && spd > 0 ? spd : undefined', 'spd > 0 ? spd : undefined', 'PQCS'],
   ['store.speedOf.positive', E, 'Number.isSafeInteger(spd) && spd > 0 ? spd : undefined', 'Number.isSafeInteger(spd) ? spd : undefined', 'PQCS'],
   ['store.spam.in-speed', E, 'spamPacket(event.kd, event.cls, event, event.spd, false);', 'spamPacket(event.kd, event.cls, event, speedOf(event.spd), false);', 'PQCS'],

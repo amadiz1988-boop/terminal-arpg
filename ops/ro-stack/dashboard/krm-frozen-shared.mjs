@@ -328,7 +328,46 @@ function quantityDialog(scene, verb, item, onConfirm) {
   input.focus();
 }
 
-function previewBagWindow(items, onActivate, hint = () => '雙擊存入倉庫', { categories = false } = {}) {
+// G8L-211 U3/U4: one confirm window for a trade without a quantity step (Legacy NpcStore.js:1022 moves a single or
+// non-stackable item without InputBox); lines = [{item, quantity, unitPrice}], the total is their sum.
+function tradeConfirmDialog(scene, verb, lines, onConfirm) {
+  $('.town-service-quantity', scene)?.remove();
+  const overlay = create('div', 'town-service-quantity');
+  const form = create('form', 'window town-service-quantity-window town-service-trade-confirm');
+  form.setAttribute('role', 'dialog');
+  form.setAttribute('aria-modal', 'true');
+  form.setAttribute('aria-label', `確認${verb}`);
+  form.append(create('div', 'titlebar', `確認${verb}`));
+  const body = create('div', 'town-service-quantity-body');
+  for (const { item, quantity, unitPrice } of lines) {
+    const row = create('div', 'town-service-confirm-row');
+    row.append(itemIcon(item), create('span', '', `${item.name} ×${quantity}`), create('span', 'town-service-price', zeny(quantity * unitPrice)));
+    body.append(row);
+  }
+  const total = create('p', 'town-service-total', '合計 ');
+  total.append(create('b', '', zeny(lines.reduce((sum, line) => sum + line.quantity * line.unitPrice, 0))));
+  body.append(total);
+  const actions = create('div', 'town-service-quantity-actions');
+  const cancel = create('button', '', '取消');
+  cancel.type = 'button';
+  cancel.addEventListener('click', () => overlay.remove());
+  const confirm = create('button', 'primary', `確定${verb}`);
+  confirm.type = 'submit';
+  actions.append(cancel, confirm);
+  form.append(body, actions);
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    overlay.remove();
+    onConfirm();
+  });
+  form.addEventListener('keydown', (event) => { if (event.key === 'Escape') { event.preventDefault(); cancel.click(); } });
+  overlay.append(form);
+  scene.append(overlay);
+  confirm.focus();
+}
+
+// select (optional, U3 multi-sell): {active(), has(item), toggle(item)}; while active a tap toggles the slot instead of activating it.
+function previewBagWindow(items, onActivate, hint = () => '雙擊存入倉庫', { categories = false, select = null } = {}) {
   const frame = roWindow('道具欄', '');
   frame.classList.add('town-service-bag-window');
   const grid = create('div', 'town-service-bag-grid');
@@ -345,7 +384,11 @@ function previewBagWindow(items, onActivate, hint = () => '雙擊存入倉庫', 
       slot.title = `${item.refine ? `+${item.refine} ` : ''}${item.name} ×${item.amount}`;
       slot.setAttribute('aria-label', `背包 ${item.name} ${item.amount} 個，${hint(item)}`);
       slot.append(itemIcon(item), create('b', '', item.amount > 1 ? String(item.amount) : ''));
-      if (onActivate) bindDoubleActivate(slot, () => onActivate(item));
+      if (select?.active()) {
+        slot.classList.toggle('selected', select.has(item));
+        slot.setAttribute('aria-pressed', String(select.has(item)));
+        slot.addEventListener('click', () => { select.toggle(item); render(); });
+      } else if (onActivate) bindDoubleActivate(slot, () => onActivate(item));
       return slot;
     }));
     if (categories && !filtered.length) grid.append(create('span', 'town-service-empty', '此分類目前沒有道具'));
@@ -366,4 +409,4 @@ function previewBagWindow(items, onActivate, hint = () => '雙擊存入倉庫', 
 }
 
 
-export {FORGE_REACTION,REFINE_UI,REFINE_SOUND,forgeFilm,forgeSoundAllowed,forgeVolume,forgeQuake,forgeSparks,forgeSoundToggle,merchantFilm,merchantCheer,roWindow,itemIcon,tabs,quantityDialog,previewBagWindow};
+export {FORGE_REACTION,REFINE_UI,REFINE_SOUND,forgeFilm,forgeSoundAllowed,forgeVolume,forgeQuake,forgeSparks,forgeSoundToggle,merchantFilm,merchantCheer,roWindow,itemIcon,tabs,quantityDialog,tradeConfirmDialog,bindDoubleActivate,previewBagWindow};

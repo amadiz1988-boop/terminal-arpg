@@ -692,6 +692,10 @@
     "kind": "前端需要"
   },
   {
+    "path": "odin-rbl-env/granny-ro-js-wasm.js",
+    "kind": "伺服器專用"
+  },
+  {
     "path": "odin-sight-link.mjs",
     "kind": "前端需要"
   },
@@ -721,6 +725,10 @@
   },
   {
     "path": "odin-rbl-bundle/ThreadEventHandler.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-rbl-bundle/granny-ro.wasm.esm.js",
     "kind": "前端需要"
   },
   {
@@ -2548,8 +2556,12 @@
     "kind": "前端需要"
   },
   {
+    "path": "vendor/rbl/__stubs__/npm/granny-ro-js/granny-ro.wasm.esm.js",
+    "kind": "伺服器專用"
+  },
+  {
     "path": "vendor/rbl/__stubs__/npm/granny-ro-js/wasm.js",
-    "kind": "前端需要"
+    "kind": "伺服器專用"
   },
   {
     "path": "vendor/rbl/__stubs__/npm/lodash.js",

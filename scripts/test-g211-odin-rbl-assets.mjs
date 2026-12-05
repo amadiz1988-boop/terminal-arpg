@@ -16,7 +16,7 @@ import { chromium } from 'playwright';
 import { createRblClientStatic, rblKey, rblKeyOfPath } from '../ops/ro-stack/dashboard/rbl-client-static.mjs';
 import { collectSounds } from './lib/odin-rbl-sounds.mjs';
 import { actBytes as sampleAct, sampleSprite } from './lib/odin-fx-k6a-files.mjs';
-import { SPAWNS_PATH, bodyPath, jobHitSounds, mapNames, weaponHitSounds, worldScope } from './lib/odin-rbl-closure.mjs';
+import { SPAWNS_PATH, bodyPath, jobHitSounds, mapNames, modelNames, weaponHitSounds, worldScope } from './lib/odin-rbl-closure.mjs';
 import { RECORD_PATH, SCOPE, SELECTION_PATH, buildRecord, payloadOf, readClientManifest, sha256, shaOf, treeDigest, verifyRecord } from './lib/odin-rbl-assets.mjs';
 import { loadOwners } from './lib/private-asset-owners.mjs';
 import { runtimeFiles } from './lib/web-manifest-runtime.mjs';
@@ -57,7 +57,7 @@ void test('the committed record is what the selection and the world scope name, 
   assert.deepEqual([record.actors.jobs, record.actors.mobs], [world.jobs, mobs]);
   // 11/29 plants and bosses: Legacy asks MonsterTable[id] for every mob a map spawns (Entity.set -> DB.getBodyPath), so each spawn id of each covered map
   // (read raw from the rAthena spawn index, not through worldScope; the farm list `monsters` leaves plants, bosses and level 0 out) has its sprite and ACT
-  // in the tree, or the record lists it as absent from the client.
+  // in the tree, or the record lists it as absent from the client. G8L-211 H2: a .gr2 body is its model and banks (odin-rbl-closure modelNames), not a sprite.
   const inTree = new Set(record.files.map(file => file.key)), clientLacks = new Set(record.actors.absent);
   const spawnRows = new Map(readJson(SPAWNS_PATH).maps.map(row => [row.map, row]));
   let checked = 0;
@@ -65,8 +65,7 @@ void test('the committed record is what the selection and the world scope name, 
     const row = spawnRows.get(map);
     if (!row) continue;
     for (const monster of row.monsters) assert.ok(row.spawnIds.includes(monster.id), `${map}: farm monster ${monster.id} is a spawn id`);
-    for (const id of row.spawnIds) for (const ext of ['spr', 'act']) {
-      const key = rblKey(`${bodyPath(id, 0)}.${ext}`);
+    for (const id of row.spawnIds) for (const key of /\.gr2$/.test(bodyPath(id, 0)) ? modelNames(bodyPath(id, 0)) : ['spr', 'act'].map(ext => rblKey(`${bodyPath(id, 0)}.${ext}`))) {
       assert.ok(inTree.has(key) || clientLacks.has(key), `${map}: spawn ${id} ${key} is in the tree or listed absent from the client`);
       checked++;
     }
@@ -91,15 +90,14 @@ void test('the committed record is what the selection and the world scope name, 
   assert.ok(record.world.absent.length > 0 && record.world.absent.every(key => why.includes(key.replace(/^data\//, '')) || why.includes(key)), `absent ${record.world.absent.join(', ')}`);
   assert.ok(record.world.fromClosure.some(key => key.startsWith('data/model/')) && record.world.fromClosure.some(key => key.startsWith('data/texture/')));
   assert.ok(record.world.fromClosure.every(key => /^data\/[a-z0-9_@-]+\.(rsw|gnd|gat)$|^data\/(model|texture)\//.test(key)));
-  assert.ok(record.actors.fromTables.every(key => /^data\/sprite\/.+\.(spr|act)$|^data\/wav\/[^/]+\.wav$/.test(key)));
+  // G8L-211 H2: + the 3D monsters' Granny models and their action banks (odin-rbl-closure modelNames)
+  assert.ok(record.actors.fromTables.every(key => /^data\/sprite\/.+\.(spr|act)$|^data\/wav\/[^/]+\.wav$|^data\/model\/3dmob(_bone)?\/[^/]+\.gr2$/.test(key)));
   assert.ok(record.paperdoll.fromTables.length && record.paperdoll.fromTables.every(key => /^data\/(sprite|palette)\/.+\.(spr|act|pal)$/.test(key)), 'player paperdoll files: sprites and palettes');
   // The bodies the client lacks are the sexes a job does not have (rAthena: Bard is male only, Dancer female only)
-  // Plus the two 3D Emperium guardians (1285/1829/1899/1949 Aguardian90_8.gr2, 1286/1830/1900/1950 Kguardian90_7.gr2): the client holds them only as
-  // data/model/3dmob/*.gr2 models, no .spr/.act (MANIFEST.csv), so Legacy's 2D sprite path has nothing to draw.
-  // R3: the look universe adds 2288 (treasurebox_2.gr2), also a 3D model only; the stage stands it in (scope.mobsAbsent).
-  const threeD = ['aguardian90_8.gr2', 'kguardian90_7.gr2', 'treasurebox_2.gr2'].flatMap(name => ['act', 'spr'].map(ext => rblKey(`data/sprite/¸ó½ºÅÍ/${name}.${ext}`)));
-  // G8L-211 H4: + the NPC guild flag (JT_GUILD_FLAG 722, guildflag90_1.gr2: 3D only); one NPC ACT (npc/4_baphomet.act) names a wav 'a' no client holds (a 404 in the original too). H3: item sprites (아이템/) by rule in test-g211-odin-sight-item.mjs.
-  assert.deepEqual(record.actors.absent.filter(key => !key.startsWith('data/sprite/\xbe\xc6\xc0\xcc\xc5\xdb/')), [...threeD, ...['act', 'spr'].map(ext => `data/sprite/npc/guildflag90_1.gr2.${ext}`), `${bodyPath(19, 0)}.act`, `${bodyPath(19, 0)}.spr`, `${bodyPath(20, 1)}.act`, `${bodyPath(20, 1)}.spr`].map(rblKey).sort((a, b) => (a < b ? -1 : 1)));
+  // G8L-211 H2 (was: the 3D guardians, treasurebox_2 and the guild flag 722 as absent .gr2.spr/.act): a .gr2 body now names its Granny model and
+  // action banks (odin-rbl-closure modelNames, Legacy EntityView.js:357-384), all in the client, so none is absent.
+  // G8L-211 H4: one NPC ACT (npc/4_baphomet.act) names a wav 'a' no client holds (a 404 in the original too). H3: item sprites (아이템/) by rule in test-g211-odin-sight-item.mjs. M1: pets 1963 (MonsterTable 새해인형) and 2200 J_TAINI (pet_db) have no body in the Taiwan client either (a 404 in the original too).
+  assert.deepEqual(record.actors.absent.filter(key => !key.startsWith('data/sprite/\xbe\xc6\xc0\xcc\xc5\xdb/')), [`${bodyPath(19, 0)}.act`, `${bodyPath(19, 0)}.spr`, `${bodyPath(20, 1)}.act`, `${bodyPath(20, 1)}.spr`, ...[1963, 2200].flatMap(id => [`${bodyPath(id, 0)}.act`, `${bodyPath(id, 0)}.spr`])].map(rblKey).sort((a, b) => (a < b ? -1 : 1)));
   assert.deepEqual(record.sounds.absent, ['data/wav/a'], 'every wav the tables name is in the client, but the one an original ACT misnames');
   assert.equal(record.fileCount, record.files.length);
   // What the scope needs is in it: the maps, the Novice and a Swordman of either sex, a spawn's sprite, the damage skin, a hit sound.
@@ -747,7 +745,7 @@ void test('shared bytes: a row that names its owner has no sha256, the owner row
   const newSkills = new Set([...record.skills.fromTables, ...record.paperdoll.fromTables, ...record.hatEffects.fromTables, ...record.actors.fromTables.filter(key => key.startsWith('data/wav/_hit_')), ...record.music.fromTables]); // G8L-211 weapon hit wavs: 10 added, _hit_spear left skills
   // R3 (G8L-211 A1): the world is every map Native can go to from the Taiwan and Korean clients, so the all-maps part is re-pinned (11/29:
   // 29fe215289e68214e299df6bb0dccc9379f687cdda1d34989e84031acd3ddf3f); the rule stays: the table assets add no byte to it.
-  assert.equal(treeDigest(record.files.filter(file => !newSkills.has(file.key))), 'b127790d8740b22aa3836612f8a154bd8a0ac1dcdce2af0199c786fff22dd74e', // G8L-211 H3 (12/05, was bba8d340...): floor items only added files (+1,786: 1,732 item sprites here, 54 drop-effect textures in skills; 0 removed, 0 changed). H4 (12/05, was ad6f8f23...): the NPC bodies only added files (+1,411: 1,370 npc sprites, 26 monster sprites, 15 wavs; 0 removed, 0 changed), as 11/29 below
+  assert.equal(treeDigest(record.files.filter(file => !newSkills.has(file.key))), '9dec4d996a50be7b20a312ec204024d87dd536960de86217c4c06fe88af1624a', // G8L-211 H2 (12/05, was 7a9851f0...): the 3D monsters' Granny models and action banks only added files (+20: 6 data/model/3dmob, 14 data/model/3dmob_bone; 0 removed, 0 changed). M1 (12/05, was b127790d...): the companion bodies added files (+176: 42 homun, 82 monster, 6 mercenary sprites, 46 wavs) and the homunculus NPC 6002 now takes Legacy's getBodyPath homunculus arm (homun/amistr, not 몬스터/amistr: -2 rows; 0 changed). H3 (12/05, was bba8d340...): floor items only added files (+1,786: 1,732 item sprites here, 54 drop-effect textures in skills; 0 removed, 0 changed). H4 (12/05, was ad6f8f23...): the NPC bodies only added files (+1,411: 1,370 npc sprites, 26 monster sprites, 15 wavs; 0 removed, 0 changed), as 11/29 below
     'adding skill, player paperdoll, weapon hit and map music assets changes no byte in the previous all-maps tree');
   // 11/29 plants and bosses: this digest was 9364c432... before the tree took every spawn id (not only the farm list). That change only added files (record diff: +200
   // spawn sprites/acts/wavs, 0 removed, 0 changed; the unchanged part is the same bytes), so the digest moves to the tree with them.

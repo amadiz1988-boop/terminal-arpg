@@ -16,7 +16,12 @@ const repo = resolve(import.meta.dirname, '..');
 export const DASH = join(repo, 'ops/ro-stack/dashboard');
 export const OUT = join(DASH, 'odin-rbl-bundle');
 export const ENTRY = join(DASH, 'odin-rbl-stage.mjs');
-export const FILES = Object.freeze(['ThreadEventHandler.js', 'odin-rbl-stage.js']);
+// G8L-211 H2: granny-ro.wasm.esm.js, the .gr2 decoder (npm granny-ro-js 1.5.0 as published), is not bundled: its shell imports it at run time from beside
+// the bundle (odin-rbl-env/granny-ro-js-wasm.js), the first time a 3D monster is drawn. Legacy's release build has it inside Online.js
+// (GR2ModelRenderer.js:51); kept apart here so a map without a 3D monster does not load it.
+export const GRANNY_FILE = 'granny-ro.wasm.esm.js';
+export const FILES = Object.freeze(['ThreadEventHandler.js', GRANNY_FILE, 'odin-rbl-stage.js']);
+const isGranny = id => id.replaceAll('\\', '/').endsWith(`/${GRANNY_FILE}`);
 
 export async function bundle(outDir) {
   const { build } = await import('vite');
@@ -27,9 +32,11 @@ export async function bundle(outDir) {
       outDir, emptyOutDir: true, assetsInlineLimit: 0, modulePreload: false, reportCompressedSize: false, copyPublicDir: false, minify: true, chunkSizeWarningLimit: 4096, // one file on purpose (codeSplitting: false)
       // keepNames (G8L-211 R2): Legacy keys its effect lists by constructor.name (Renderer/EffectManager.js:411); the minifier wrote 47 classes as
       // `X=class e{`, so LockOnTarget, SpiritSphere, WarlockSphere and SwirlingAura shared one list (its first class's init/ready gated all four).
-      rollupOptions: { input: ENTRY, preserveEntrySignatures: 'exports-only', output: { format: 'es', entryFileNames: 'odin-rbl-stage.js', codeSplitting: false, keepNames: true } },
+      rollupOptions: { input: ENTRY, preserveEntrySignatures: 'exports-only', external: isGranny,
+        output: { format: 'es', entryFileNames: 'odin-rbl-stage.js', codeSplitting: false, keepNames: true, paths: id => (isGranny(id) ? `./${GRANNY_FILE}` : id) } },
     },
   });
+  copyFileSync(join(DASH, 'vendor/rbl/__stubs__/npm/granny-ro-js', GRANNY_FILE), join(outDir, GRANNY_FILE));
   const made = readdirSync(outDir).sort();
   if (made.join() !== [...FILES].sort().join()) throw new Error(`odin-rbl bundle: expected ${FILES.join(', ')}, got ${made.join(', ')}`);
   return made;

@@ -18,13 +18,13 @@ const repo = join(import.meta.dirname, '..');
 const parity = JSON.parse(readFileSync(PARITY, 'utf8'));
 
 // G8L-211 H3: +9 (Engine/MapEngine/Item.js and Renderer/ItemObject.js from 00018f7, 7 automatic UI shells): the floor item root (gen-rbl-vendor ROOTS).
-void test('the vendor tree is the locked one: 355 files, every sha256 and every 00018f7 source blob as recorded', () => {
+void test('the vendor tree is the locked one: 360 files, every sha256 and every 00018f7 source blob as recorded', () => {
   assert.deepEqual(checkVendorLock(parity.vendorLock), []);
   assert.equal(parity.vendorLock.commit, COMMIT);
-  assert.equal(Object.keys(parity.vendorLock.files).length, 355);
+  assert.equal(Object.keys(parity.vendorLock.files).length, 360); // G8L-211 M1: +4 (Pet.js, 3 shells); H2: +1 (the granny-ro-js package)
   const lines = [];
   assert.equal(run(['--check'], line => lines.push(line)), 0, lines.join('\n'));
-  assert.match(lines.at(-1), /^legacy-parity-lock check OK: 355 vendor files$/);
+  assert.match(lines.at(-1), /^legacy-parity-lock check OK: 360 vendor files$/);
   // shells have no upstream source; every other file names one
   const files = Object.entries(parity.vendorLock.files);
   assert.equal(files.filter(([rel]) => rel.startsWith('__stubs__/')).every(([, [, blob]]) => blob === null), true);

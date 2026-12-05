@@ -308,6 +308,8 @@ scripts/fixtures/rbl-ground-00018f7/SOURCE.json text eol=lf
 # G8L-211 G4: Legacy oracle files outside the vendored closure (verbatim 00018f7 blobs).
 scripts/fixtures/rbl-oracle-00018f7/** -text whitespace=cr-at-eol
 scripts/fixtures/rbl-oracle-00018f7/SOURCE.json text eol=lf
+# G8L-211 H2: the npm package granny-ro-js 1.5.0 Legacy depends on (verbatim tarball files; SOURCE.json pins the npm integrity and each sha256).
+scripts/fixtures/granny-ro-js-1.5.0/** -text
 
 # S9 generator checks and provenance hashes require exact LF bytes.
 docs/project-control/odin-fx-v1-private-assets.json text eol=lf

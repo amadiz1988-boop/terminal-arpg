@@ -74,6 +74,8 @@ const SAMPLES = {
   rec: [{ e: 'rec', kind: 5, amt: 9 }, 'RECOVERY', {}],
   cancel: [{ e: 'cancel', id: 10 }, 'DISPEL', {}],
   sc: [{ e: 'sc', id: 20, type: 10, on: 1 }, 'MSG_STATE_CHANGE', {}],
+  petact: [{ e: 'petact', id: 20, v: 30 }, 'PET_ACT', {}], // G8L-211 M1
+  petstate: [{ e: 'petstate', id: 20, ty: 3, v: 10013 }, 'CHANGESTATE_PET', {}],
 };
 const SHIFT3 = { dx: 3, dy: 5 };
 function packetOf(event, name, shift, entities = [10, 20]) {

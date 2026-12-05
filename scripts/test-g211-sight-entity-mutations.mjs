@@ -16,7 +16,7 @@ const mutants = [
   ['GID cleanup deletes replacement', actors, 'if (active.get(entity.id) === entity) active.delete(entity.id);', 'active.delete(entity.id);'],
   // R1: the walk itself is Legacy's (vendor EntityWalk.js); these three rows mutate the adapter judgment that feeds it.
   // Mob cap (EntityWalk.js:243-252 isPlayerLike) keys on objecttype: a mob seen as a PC fast-forwards a whole path.
-  ['mob fast-forward cap lost', actors, "const objecttype = kd => kd === 'pc' ?", 'const objecttype = kd => true ?'],
+  ['mob fast-forward cap lost', actors, '[kd] ?? OdinEntity.TYPE_MOB;', '[kd] ?? OdinEntity.TYPE_PC;'],
   ['movement loses server start', actors, 'if (walking) { pkt.moveStartTime = t0;', 'if (walking) { pkt.moveStartTime = 0;'],
   ['stop uses wrong cell', actors, 'legacy(onEntityStopMove, { AID: entity.id, xPos: event.x, yPos: event.y });',
     'legacy(onEntityStopMove, { AID: entity.id, xPos: event.y, yPos: event.x });'],

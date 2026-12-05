@@ -13,6 +13,8 @@ import MonsterTable from '../../ops/ro-stack/dashboard/vendor/rbl/DB/Monsters/Mo
 import ClassTable from '../../ops/ro-stack/dashboard/vendor/rbl/DB/Jobs/JobNameTable.js';
 import JobHitSoundTable from '../../ops/ro-stack/dashboard/vendor/rbl/DB/Jobs/JobHitSoundTable.js';
 import WeaponHitSoundTable from '../../ops/ro-stack/dashboard/vendor/rbl/DB/Items/WeaponHitSoundTable.js';
+import PetAction from '../../ops/ro-stack/dashboard/vendor/rbl/DB/Pets/PetAction.js';
+import { bankPathsFor } from '../../ops/ro-stack/dashboard/vendor/rbl/Renderer/GR2/gr2Banks.js';
 
 // Where the scope comes from (11/29 work order: every map a player can go to, not a hand list). The maps are the world-map projection's rows
 // (farm rows + towns, buildPlayerWorldMapProjection; the map-cell pack records them, scripts/gen-odin-map-cells.mjs selectMaps); the monsters
@@ -168,14 +170,23 @@ export function bodyPath(id, sex) {
 
 // G8L-211 H4: DB.getBodyPath for an NPC class Native's sight sends (DBManager.js:1446-1492, checked in the order Legacy checks): the warp and the
 // hidden classes have no body (:1448-1456), a player class wears a player body (the jobs' sprites, actors.jobs), an NPC class (DB.isNPC :1161-1170)
-// names data/sprite/npc/ (MonsterTable, 46 when it has no row), any other id is a monster body.
+// names data/sprite/npc/ (MonsterTable, 46 when it has no row), any other id is a monster body. G8L-211 M1: the same function draws the companions,
+// so its mercenary (:1494-1499, DB.isMercenary :1172-1174: the human body folder, MonsterTable's name as it is) and homunculus (:1501-1504,
+// DB.isHomunculus :1176-1178: data/sprite/homun/, 1002 when it has no row) arms come in Legacy's order too.
 const NO_BODY = new Set([45, 111, 139, 2337]);
 const isNPC = id => (id > 45 && id < 130) || (id >= 401 && id < 1000) || (id >= 10001 && id < 19999) || (id > 22300 && id < 22313) || id === 32767 || id === -1;
+const isMercenary = id => id >= 6017 && id <= 6046;
+const isHomunculus = id => (id >= 6001 && id <= 6016) || (id >= 6048 && id <= 6052);
 export function npcBodyPath(id) {
   if (NO_BODY.has(id) || isPlayer(id)) return null;
   if (isNPC(id)) return `data/sprite/npc/${(MonsterTable[id] || MonsterTable[46]).toLowerCase()}`;
+  if (isMercenary(id)) return `data/sprite/\xc0\xce\xb0\xa3\xc1\xb7/\xb8\xf6\xc5\xeb/${MonsterTable[id]}`;
+  if (isHomunculus(id)) return `data/sprite/homun/${(MonsterTable[id] || MonsterTable[1002]).toLowerCase()}`;
   return bodyPath(id, 0);
 }
+// G8L-211 M1: DB.getPetEquipPath (DBManager.js:1739-1745): a pet's worn accessory (ZC_CHANGESTATE_PET type 3, Pet.js onPetInformationUpdate) is an
+// .act PetAction names, drawn over the body's .spr; an id PetAction lacks keeps the body's own .act.
+export const petEquipPath = id => (id !== 0 && Object.hasOwn(PetAction, id) ? `data/sprite/${PetAction[id]}` : null);
 
 // DB.getJobHitSound (DBManager.js:2666-2671): the wavs a job's body sounds when hit.
 export const jobHitSounds = job => JobHitSoundTable[job] || JobHitSoundTable[0];
@@ -183,13 +194,30 @@ export const jobHitSounds = job => JobHitSoundTable[job] || JobHitSoundTable[0];
 // DB.getWeaponHitSound (DBManager.js:2648-2658): the wav a weapon type sounds when it lands; every type's, any job can hold any weapon.
 export const weaponHitSounds = () => [...new Set(Object.values(WeaponHitSoundTable).flat())];
 
+// G8L-211 H2: a body DB.getBodyPath names as a .gr2 is no sprite: EntityView.UpdateBody (Renderer/Entity/EntityView.js:357-384) draws the model
+// data/model/3dmob/<file> with GR2ModelRenderer when its roster has it (GR2_ROSTER, GR2ModelRenderer.js:92-99, read from the vendored file so the two
+// never differ), plus the action banks that model declares (Renderer/GR2/gr2Banks.js bankPathsFor); any other .gr2 is drawn as the Poring (job 1002,
+// in the tree anyway). The vendored renderer has import-time side effects, so its roster is read as text.
+const GR2_RENDERER = new URL('../../ops/ro-stack/dashboard/vendor/rbl/Renderer/GR2/GR2ModelRenderer.js', import.meta.url);
+export const GR2_ROSTER = Object.freeze([...readFileSync(GR2_RENDERER, 'utf8').match(/const GR2_ROSTER = \{([^}]*)\}/)[1].matchAll(/^\s*(\w+):/gm)].map(m => m[1]));
+export function modelNames(bodyPath) {
+  const file = bodyPath.replace(/^.*\//, ''), model = `data/model/3dmob/${file}`;
+  if (!GR2_ROSTER.includes(file.slice(0, -'.gr2'.length))) return [];
+  return [model, ...bankPathsFor(model).map(bank => bank.path)].map(rblKey);
+}
+
 // The monsters', NPCs' and jobs' sprites (.spr + .act, Legacy's Entity.set loads both), each job's hit sounds and the weapons' hit sounds: { found, absent } against the client.
-export function actorNames({ mobs, jobs, npcs = [], items = [], manifest }) {
+export function actorNames({ mobs, jobs, npcs = [], items = [], companions = [], petEquips = [], manifest }) {
   const names = new Set();
-  const sprite = path => { names.add(rblKey(`${path}.spr`)); names.add(rblKey(`${path}.act`)); };
+  const sprite = path => {
+    if (/\.gr2$/.test(path)) for (const key of modelNames(path)) names.add(key); // G8L-211 H2: a 3D body
+    else { names.add(rblKey(`${path}.spr`)); names.add(rblKey(`${path}.act`)); }
+  };
   for (const mob of mobs) sprite(bodyPath(mob, 0));
   for (const npc of npcs) { const path = npcBodyPath(npc); if (path) sprite(path); }
   for (const path of items) sprite(path); // G8L-211 H3: floor item sprites (scripts/lib/odin-rbl-items.mjs)
+  for (const id of companions) { const path = npcBodyPath(id); if (path) sprite(path); } // G8L-211 M1: pet / homunculus / mercenary / elemental bodies
+  for (const id of petEquips) { const path = petEquipPath(id); if (path) names.add(rblKey(path)); } // and a pet's worn accessory .act
   for (const job of jobs) {
     for (const sex of [0, 1]) sprite(bodyPath(job, sex));
     for (const wav of jobHitSounds(job)) names.add(rblKey(`data/wav/${wav}`));

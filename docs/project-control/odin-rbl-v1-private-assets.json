@@ -1730,6 +1730,10 @@
    1281,
    1282,
    1283,
+   1285,
+   1286,
+   1287,
+   1288,
    1289,
    1290,
    1291,
@@ -1765,6 +1769,46 @@
    1321,
    1322,
    1323,
+   1324,
+   1325,
+   1326,
+   1327,
+   1328,
+   1329,
+   1330,
+   1331,
+   1332,
+   1333,
+   1334,
+   1335,
+   1336,
+   1337,
+   1338,
+   1339,
+   1340,
+   1341,
+   1342,
+   1343,
+   1344,
+   1345,
+   1346,
+   1347,
+   1348,
+   1349,
+   1350,
+   1351,
+   1352,
+   1353,
+   1354,
+   1355,
+   1356,
+   1357,
+   1358,
+   1359,
+   1360,
+   1361,
+   1362,
+   1363,
    1364,
    1365,
    1366,
@@ -2048,6 +2092,7 @@
    1719,
    1720,
    1721,
+   1732,
    1733,
    1734,
    1735,
@@ -2089,6 +2134,7 @@
    1789,
    1796,
    1797,
+   1798,
    1829,
    1830,
    1831,
@@ -2098,6 +2144,8 @@
    1837,
    1838,
    1839,
+   1845,
+   1846,
    1851,
    1864,
    1865,
@@ -2118,6 +2166,10 @@
    1888,
    1889,
    1890,
+   1899,
+   1900,
+   1902,
+   1903,
    1905,
    1911,
    1916,
@@ -2133,12 +2185,22 @@
    1934,
    1935,
    1936,
+   1938,
+   1939,
+   1940,
+   1941,
+   1942,
+   1943,
+   1944,
+   1945,
+   1946,
    1949,
    1950,
    1951,
    1952,
    1953,
    1954,
+   1955,
    1974,
    1975,
    1976,
@@ -2268,6 +2330,7 @@
    2314,
    2315,
    2316,
+   2335,
    2337,
    2353,
    2354,
@@ -2314,6 +2377,17 @@
    2447,
    2448,
    2449,
+   2452,
+   2453,
+   2454,
+   2455,
+   2456,
+   2457,
+   2458,
+   2459,
+   2460,
+   2461,
+   2462,
    2477,
    2478,
    2479,
@@ -2651,6 +2725,7 @@
    3041,
    3061,
    3074,
+   3075,
    3153,
    3154,
    3155,
@@ -3285,13 +3360,7 @@
    4341,
    4342
   ],
-  "mobsAbsent": [
-   1829,
-   1830,
-   1949,
-   1950,
-   2288
-  ]
+  "mobsAbsent": []
  },
  "client": {
   "manifestSha256": "83da96002e9a143018a69a422cf5dcae8978067ddf77c4105c7b6af131e535ca",
@@ -31664,6 +31733,10 @@
    1281,
    1282,
    1283,
+   1285,
+   1286,
+   1287,
+   1288,
    1289,
    1290,
    1291,
@@ -31699,6 +31772,46 @@
    1321,
    1322,
    1323,
+   1324,
+   1325,
+   1326,
+   1327,
+   1328,
+   1329,
+   1330,
+   1331,
+   1332,
+   1333,
+   1334,
+   1335,
+   1336,
+   1337,
+   1338,
+   1339,
+   1340,
+   1341,
+   1342,
+   1343,
+   1344,
+   1345,
+   1346,
+   1347,
+   1348,
+   1349,
+   1350,
+   1351,
+   1352,
+   1353,
+   1354,
+   1355,
+   1356,
+   1357,
+   1358,
+   1359,
+   1360,
+   1361,
+   1362,
+   1363,
    1364,
    1365,
    1366,
@@ -31982,6 +32095,7 @@
    1719,
    1720,
    1721,
+   1732,
    1733,
    1734,
    1735,
@@ -32023,6 +32137,7 @@
    1789,
    1796,
    1797,
+   1798,
    1829,
    1830,
    1831,
@@ -32032,6 +32147,8 @@
    1837,
    1838,
    1839,
+   1845,
+   1846,
    1851,
    1864,
    1865,
@@ -32052,6 +32169,10 @@
    1888,
    1889,
    1890,
+   1899,
+   1900,
+   1902,
+   1903,
    1905,
    1911,
    1916,
@@ -32067,12 +32188,22 @@
    1934,
    1935,
    1936,
+   1938,
+   1939,
+   1940,
+   1941,
+   1942,
+   1943,
+   1944,
+   1945,
+   1946,
    1949,
    1950,
    1951,
    1952,
    1953,
    1954,
+   1955,
    1974,
    1975,
    1976,
@@ -32202,6 +32333,7 @@
    2314,
    2315,
    2316,
+   2335,
    2337,
    2353,
    2354,
@@ -32248,6 +32380,17 @@
    2447,
    2448,
    2449,
+   2452,
+   2453,
+   2454,
+   2455,
+   2456,
+   2457,
+   2458,
+   2459,
+   2460,
+   2461,
+   2462,
    2477,
    2478,
    2479,
@@ -32585,6 +32728,7 @@
    3041,
    3061,
    3074,
+   3075,
    3153,
    3154,
    3155,
@@ -33987,6 +34131,68 @@
    21395
   ],
   "fromTables": [
+   "data/model/3dmob/aguardian90_8.gr2",
+   "data/model/3dmob/empelium90_0.gr2",
+   "data/model/3dmob/guildflag90_1.gr2",
+   "data/model/3dmob/kguardian90_7.gr2",
+   "data/model/3dmob/sguardian90_9.gr2",
+   "data/model/3dmob/treasurebox_2.gr2",
+   "data/model/3dmob_bone/2_damage.gr2",
+   "data/model/3dmob_bone/2_dead.gr2",
+   "data/model/3dmob_bone/7_attack.gr2",
+   "data/model/3dmob_bone/7_damage.gr2",
+   "data/model/3dmob_bone/7_dead.gr2",
+   "data/model/3dmob_bone/7_move.gr2",
+   "data/model/3dmob_bone/8_attack.gr2",
+   "data/model/3dmob_bone/8_damage.gr2",
+   "data/model/3dmob_bone/8_dead.gr2",
+   "data/model/3dmob_bone/8_move.gr2",
+   "data/model/3dmob_bone/9_attack.gr2",
+   "data/model/3dmob_bone/9_damage.gr2",
+   "data/model/3dmob_bone/9_dead.gr2",
+   "data/model/3dmob_bone/9_move.gr2",
+   "data/sprite/homun/amistr.act",
+   "data/sprite/homun/amistr.spr",
+   "data/sprite/homun/amistr2.act",
+   "data/sprite/homun/amistr2.spr",
+   "data/sprite/homun/amistr_h.act",
+   "data/sprite/homun/amistr_h.spr",
+   "data/sprite/homun/amistr_h2.act",
+   "data/sprite/homun/amistr_h2.spr",
+   "data/sprite/homun/filir.act",
+   "data/sprite/homun/filir.spr",
+   "data/sprite/homun/filir2.act",
+   "data/sprite/homun/filir2.spr",
+   "data/sprite/homun/filir_h.act",
+   "data/sprite/homun/filir_h.spr",
+   "data/sprite/homun/filir_h2.act",
+   "data/sprite/homun/filir_h2.spr",
+   "data/sprite/homun/lif.act",
+   "data/sprite/homun/lif.spr",
+   "data/sprite/homun/lif2.act",
+   "data/sprite/homun/lif2.spr",
+   "data/sprite/homun/lif_h.act",
+   "data/sprite/homun/lif_h.spr",
+   "data/sprite/homun/lif_h2.act",
+   "data/sprite/homun/lif_h2.spr",
+   "data/sprite/homun/mer_bayeri.act",
+   "data/sprite/homun/mer_bayeri.spr",
+   "data/sprite/homun/mer_dieter.act",
+   "data/sprite/homun/mer_dieter.spr",
+   "data/sprite/homun/mer_eira.act",
+   "data/sprite/homun/mer_eira.spr",
+   "data/sprite/homun/mer_eleanor.act",
+   "data/sprite/homun/mer_eleanor.spr",
+   "data/sprite/homun/mer_sera.act",
+   "data/sprite/homun/mer_sera.spr",
+   "data/sprite/homun/vanilmirth.act",
+   "data/sprite/homun/vanilmirth.spr",
+   "data/sprite/homun/vanilmirth2.act",
+   "data/sprite/homun/vanilmirth2.spr",
+   "data/sprite/homun/vanilmirth_h.act",
+   "data/sprite/homun/vanilmirth_h.spr",
+   "data/sprite/homun/vanilmirth_h2.act",
+   "data/sprite/homun/vanilmirth_h2.spr",
    "data/sprite/npc/1_etc_01.act",
    "data/sprite/npc/1_etc_01.spr",
    "data/sprite/npc/1_f_01.act",
@@ -35385,8 +35591,6 @@
    "data/sprite/¸ó½ºÅÍ/am_mut.spr",
    "data/sprite/¸ó½ºÅÍ/ambernite.act",
    "data/sprite/¸ó½ºÅÍ/ambernite.spr",
-   "data/sprite/¸ó½ºÅÍ/amistr.act",
-   "data/sprite/¸ó½ºÅÍ/amistr.spr",
    "data/sprite/¸ó½ºÅÍ/amon_ra.act",
    "data/sprite/¸ó½ºÅÍ/amon_ra.spr",
    "data/sprite/¸ó½ºÅÍ/anacondaq.act",
@@ -35455,6 +35659,7 @@
    "data/sprite/¸ó½ºÅÍ/baby_leopard.spr",
    "data/sprite/¸ó½ºÅÍ/bacsojin.act",
    "data/sprite/¸ó½ºÅÍ/bacsojin.spr",
+   "data/sprite/¸ó½ºÅÍ/bacsojin_µ¿±×¶õ¸Ó¸®Àå½Ä.act",
    "data/sprite/¸ó½ºÅÍ/banaspaty.act",
    "data/sprite/¸ó½ºÅÍ/banaspaty.spr",
    "data/sprite/¸ó½ºÅÍ/banshee.act",
@@ -35465,6 +35670,7 @@
    "data/sprite/¸ó½ºÅÍ/baphomet.spr",
    "data/sprite/¸ó½ºÅÍ/baphomet_.act",
    "data/sprite/¸ó½ºÅÍ/baphomet_.spr",
+   "data/sprite/¸ó½ºÅÍ/baphomet_»Á´Ù±¸¸ðÀÚ.act",
    "data/sprite/¸ó½ºÅÍ/barricade.act",
    "data/sprite/¸ó½ºÅÍ/barricade.spr",
    "data/sprite/¸ó½ºÅÍ/bathory.act",
@@ -35497,6 +35703,7 @@
    "data/sprite/¸ó½ºÅÍ/boitata.spr",
    "data/sprite/¸ó½ºÅÍ/bon_gun.act",
    "data/sprite/¸ó½ºÅÍ/bon_gun.spr",
+   "data/sprite/¸ó½ºÅÍ/bon_gun_¿µÈ¯µµ»ç°Ë.act",
    "data/sprite/¸ó½ºÅÍ/bradium_golem.act",
    "data/sprite/¸ó½ºÅÍ/bradium_golem.spr",
    "data/sprite/¸ó½ºÅÍ/breeze.act",
@@ -35539,12 +35746,14 @@
    "data/sprite/¸ó½ºÅÍ/chimera.spr",
    "data/sprite/¸ó½ºÅÍ/chocho.act",
    "data/sprite/¸ó½ºÅÍ/chocho.spr",
+   "data/sprite/¸ó½ºÅÍ/chocho_¹æµ¶¸é.act",
    "data/sprite/¸ó½ºÅÍ/choco.act",
    "data/sprite/¸ó½ºÅÍ/choco.spr",
    "data/sprite/¸ó½ºÅÍ/chung_e.act",
    "data/sprite/¸ó½ºÅÍ/chung_e.spr",
    "data/sprite/¸ó½ºÅÍ/civil_servant.act",
    "data/sprite/¸ó½ºÅÍ/civil_servant.spr",
+   "data/sprite/¸ó½ºÅÍ/civil_servant_±Ýºû±Í°ÉÀÌ.act",
    "data/sprite/¸ó½ºÅÍ/clock.act",
    "data/sprite/¸ó½ºÅÍ/clock.spr",
    "data/sprite/¸ó½ºÅÍ/cobalt_mineral.act",
@@ -35627,6 +35836,7 @@
    "data/sprite/¸ó½ºÅÍ/desert_wolf.spr",
    "data/sprite/¸ó½ºÅÍ/desert_wolf_b.act",
    "data/sprite/¸ó½ºÅÍ/desert_wolf_b.spr",
+   "data/sprite/¸ó½ºÅÍ/desert_wolf_b_¿ìÁÖº¹¸Ó¸®.act",
    "data/sprite/¸ó½ºÅÍ/detale.act",
    "data/sprite/¸ó½ºÅÍ/detale.spr",
    "data/sprite/¸ó½ºÅÍ/deviace.act",
@@ -35635,6 +35845,7 @@
    "data/sprite/¸ó½ºÅÍ/deviling.spr",
    "data/sprite/¸ó½ºÅÍ/deviruchi.act",
    "data/sprite/¸ó½ºÅÍ/deviruchi.spr",
+   "data/sprite/¸ó½ºÅÍ/deviruchi_Á¥²ÀÁö.act",
    "data/sprite/¸ó½ºÅÍ/diabolic.act",
    "data/sprite/¸ó½ºÅÍ/diabolic.spr",
    "data/sprite/¸ó½ºÅÍ/dimik.act",
@@ -35651,8 +35862,11 @@
    "data/sprite/¸ó½ºÅÍ/disguise.spr",
    "data/sprite/¸ó½ºÅÍ/dokebi.act",
    "data/sprite/¸ó½ºÅÍ/dokebi.spr",
+   "data/sprite/¸ó½ºÅÍ/dokebi_¾ÆÈÄ·Î¸Ó¸®.act",
    "data/sprite/¸ó½ºÅÍ/dolomedes.act",
    "data/sprite/¸ó½ºÅÍ/dolomedes.spr",
+   "data/sprite/¸ó½ºÅÍ/domovoi.act",
+   "data/sprite/¸ó½ºÅÍ/domovoi.spr",
    "data/sprite/¸ó½ºÅÍ/doppelganger.act",
    "data/sprite/¸ó½ºÅÍ/doppelganger.spr",
    "data/sprite/¸ó½ºÅÍ/dr815.act",
@@ -35709,6 +35923,7 @@
    "data/sprite/¸ó½ºÅÍ/dryad.spr",
    "data/sprite/¸ó½ºÅÍ/dullahan.act",
    "data/sprite/¸ó½ºÅÍ/dullahan.spr",
+   "data/sprite/¸ó½ºÅÍ/dullahan_Á×À½ÀÇ°í¸®.act",
    "data/sprite/¸ó½ºÅÍ/duneyrr.act",
    "data/sprite/¸ó½ºÅÍ/duneyrr.spr",
    "data/sprite/¸ó½ºÅÍ/dustiness.act",
@@ -35725,10 +35940,36 @@
    "data/sprite/¸ó½ºÅÍ/echio.spr",
    "data/sprite/¸ó½ºÅÍ/eclipse.act",
    "data/sprite/¸ó½ºÅÍ/eclipse.spr",
+   "data/sprite/¸ó½ºÅÍ/eclipse_p.act",
+   "data/sprite/¸ó½ºÅÍ/eclipse_p.spr",
    "data/sprite/¸ó½ºÅÍ/eddga.act",
    "data/sprite/¸ó½ºÅÍ/eddga.spr",
    "data/sprite/¸ó½ºÅÍ/eggyra.act",
    "data/sprite/¸ó½ºÅÍ/eggyra.spr",
+   "data/sprite/¸ó½ºÅÍ/el_agni_l.act",
+   "data/sprite/¸ó½ºÅÍ/el_agni_l.spr",
+   "data/sprite/¸ó½ºÅÍ/el_agni_m.act",
+   "data/sprite/¸ó½ºÅÍ/el_agni_m.spr",
+   "data/sprite/¸ó½ºÅÍ/el_agni_s.act",
+   "data/sprite/¸ó½ºÅÍ/el_agni_s.spr",
+   "data/sprite/¸ó½ºÅÍ/el_aqua_l.act",
+   "data/sprite/¸ó½ºÅÍ/el_aqua_l.spr",
+   "data/sprite/¸ó½ºÅÍ/el_aqua_m.act",
+   "data/sprite/¸ó½ºÅÍ/el_aqua_m.spr",
+   "data/sprite/¸ó½ºÅÍ/el_aqua_s.act",
+   "data/sprite/¸ó½ºÅÍ/el_aqua_s.spr",
+   "data/sprite/¸ó½ºÅÍ/el_tera_l.act",
+   "data/sprite/¸ó½ºÅÍ/el_tera_l.spr",
+   "data/sprite/¸ó½ºÅÍ/el_tera_m.act",
+   "data/sprite/¸ó½ºÅÍ/el_tera_m.spr",
+   "data/sprite/¸ó½ºÅÍ/el_tera_s.act",
+   "data/sprite/¸ó½ºÅÍ/el_tera_s.spr",
+   "data/sprite/¸ó½ºÅÍ/el_ventus_l.act",
+   "data/sprite/¸ó½ºÅÍ/el_ventus_l.spr",
+   "data/sprite/¸ó½ºÅÍ/el_ventus_m.act",
+   "data/sprite/¸ó½ºÅÍ/el_ventus_m.spr",
+   "data/sprite/¸ó½ºÅÍ/el_ventus_s.act",
+   "data/sprite/¸ó½ºÅÍ/el_ventus_s.spr",
    "data/sprite/¸ó½ºÅÍ/elder.act",
    "data/sprite/¸ó½ºÅÍ/elder.spr",
    "data/sprite/¸ó½ºÅÍ/elder_wilow.act",
@@ -35759,6 +36000,8 @@
    "data/sprite/¸ó½ºÅÍ/eremes.spr",
    "data/sprite/¸ó½ºÅÍ/erend.act",
    "data/sprite/¸ó½ºÅÍ/erend.spr",
+   "data/sprite/¸ó½ºÅÍ/event_ricecake.act",
+   "data/sprite/¸ó½ºÅÍ/event_ricecake.spr",
    "data/sprite/¸ó½ºÅÍ/evil_cloud_hermit.act",
    "data/sprite/¸ó½ºÅÍ/evil_cloud_hermit.spr",
    "data/sprite/¸ó½ºÅÍ/evil_druid.act",
@@ -35775,6 +36018,8 @@
    "data/sprite/¸ó½ºÅÍ/explosion.spr",
    "data/sprite/¸ó½ºÅÍ/ezella.act",
    "data/sprite/¸ó½ºÅÍ/ezella.spr",
+   "data/sprite/¸ó½ºÅÍ/f_gamemaster.act",
+   "data/sprite/¸ó½ºÅÍ/f_gamemaster.spr",
    "data/sprite/¸ó½ºÅÍ/faithful_manager.act",
    "data/sprite/¸ó½ºÅÍ/faithful_manager.spr",
    "data/sprite/¸ó½ºÅÍ/fake_angel.act",
@@ -35891,10 +36136,14 @@
    "data/sprite/¸ó½ºÅÍ/goblin_archer.spr",
    "data/sprite/¸ó½ºÅÍ/goblin_leader.act",
    "data/sprite/¸ó½ºÅÍ/goblin_leader.spr",
+   "data/sprite/¸ó½ºÅÍ/goblin_leader_¸ÚÁøÈÖÀå.act",
+   "data/sprite/¸ó½ºÅÍ/gobline_xmas.act",
+   "data/sprite/¸ó½ºÅÍ/gobline_xmas.spr",
    "data/sprite/¸ó½ºÅÍ/golden_bug.act",
    "data/sprite/¸ó½ºÅÍ/golden_bug.spr",
    "data/sprite/¸ó½ºÅÍ/golem.act",
    "data/sprite/¸ó½ºÅÍ/golem.spr",
+   "data/sprite/¸ó½ºÅÍ/golem_ÅÂ¿±.act",
    "data/sprite/¸ó½ºÅÍ/gopinich.act",
    "data/sprite/¸ó½ºÅÍ/gopinich.spr",
    "data/sprite/¸ó½ºÅÍ/grand_peco.act",
@@ -35995,18 +36244,21 @@
    "data/sprite/¸ó½ºÅÍ/ifrit.spr",
    "data/sprite/¸ó½ºÅÍ/imp.act",
    "data/sprite/¸ó½ºÅÍ/imp.spr",
+   "data/sprite/¸ó½ºÅÍ/imp_»Ôº¸È£´ë.act",
    "data/sprite/¸ó½ºÅÍ/incantation_samurai.act",
    "data/sprite/¸ó½ºÅÍ/incantation_samurai.spr",
    "data/sprite/¸ó½ºÅÍ/increase_soil.act",
    "data/sprite/¸ó½ºÅÍ/increase_soil.spr",
    "data/sprite/¸ó½ºÅÍ/incubus.act",
    "data/sprite/¸ó½ºÅÍ/incubus.spr",
+   "data/sprite/¸ó½ºÅÍ/incubus_¹«µµÈ¸°¡¸é.act",
    "data/sprite/¸ó½ºÅÍ/injustice.act",
    "data/sprite/¸ó½ºÅÍ/injustice.spr",
    "data/sprite/¸ó½ºÅÍ/isilla.act",
    "data/sprite/¸ó½ºÅÍ/isilla.spr",
    "data/sprite/¸ó½ºÅÍ/isis.act",
    "data/sprite/¸ó½ºÅÍ/isis.spr",
+   "data/sprite/¸ó½ºÅÍ/isis_Å¬·¹¿ÀÆÄÆ®¶ó¸Ó¸®¶ì.act",
    "data/sprite/¸ó½ºÅÍ/jaguar.act",
    "data/sprite/¸ó½ºÅÍ/jaguar.spr",
    "data/sprite/¸ó½ºÅÍ/jakk.act",
@@ -36103,6 +36355,7 @@
    "data/sprite/¸ó½ºÅÍ/lava_golem.spr",
    "data/sprite/¸ó½ºÅÍ/leaf_cat.act",
    "data/sprite/¸ó½ºÅÍ/leaf_cat.spr",
+   "data/sprite/¸ó½ºÅÍ/leaf_cat_ÃÊ·Ïº¹ÁÖ¸Ó´Ï.act",
    "data/sprite/¸ó½ºÅÍ/leak.act",
    "data/sprite/¸ó½ºÅÍ/leak.spr",
    "data/sprite/¸ó½ºÅÍ/leib_olmai.act",
@@ -36125,6 +36378,7 @@
    "data/sprite/¸ó½ºÅÍ/live_peach_tree.spr",
    "data/sprite/¸ó½ºÅÍ/loli_ruri.act",
    "data/sprite/¸ó½ºÅÍ/loli_ruri.spr",
+   "data/sprite/¸ó½ºÅÍ/loli_ruri_ÆÐ¼Ç¾È°æ.act",
    "data/sprite/¸ó½ºÅÍ/lora.act",
    "data/sprite/¸ó½ºÅÍ/lora.spr",
    "data/sprite/¸ó½ºÅÍ/lord_of_death.act",
@@ -36133,8 +36387,13 @@
    "data/sprite/¸ó½ºÅÍ/luciola_vespa.spr",
    "data/sprite/¸ó½ºÅÍ/lude.act",
    "data/sprite/¸ó½ºÅÍ/lude.spr",
+   "data/sprite/¸ó½ºÅÍ/lunatic_¸®º».act",
    "data/sprite/¸ó½ºÅÍ/lune.act",
    "data/sprite/¸ó½ºÅÍ/lune.spr",
+   "data/sprite/¸ó½ºÅÍ/m_gamemaster.act",
+   "data/sprite/¸ó½ºÅÍ/m_gamemaster.spr",
+   "data/sprite/¸ó½ºÅÍ/m_loki.act",
+   "data/sprite/¸ó½ºÅÍ/m_loki.spr",
    "data/sprite/¸ó½ºÅÍ/magaleta.act",
    "data/sprite/¸ó½ºÅÍ/magaleta.spr",
    "data/sprite/¸ó½ºÅÍ/magmaring.act",
@@ -36165,6 +36424,7 @@
    "data/sprite/¸ó½ºÅÍ/marine_sphere.spr",
    "data/sprite/¸ó½ºÅÍ/marionette.act",
    "data/sprite/¸ó½ºÅÍ/marionette.spr",
+   "data/sprite/¸ó½ºÅÍ/marionette_º°¸ð¾ç¸Ó¸®¶ì.act",
    "data/sprite/¸ó½ºÅÍ/marse.act",
    "data/sprite/¸ó½ºÅÍ/marse.spr",
    "data/sprite/¸ó½ºÅÍ/martin.act",
@@ -36183,6 +36443,7 @@
    "data/sprite/¸ó½ºÅÍ/mechaspider.spr",
    "data/sprite/¸ó½ºÅÍ/medusa.act",
    "data/sprite/¸ó½ºÅÍ/medusa.spr",
+   "data/sprite/¸ó½ºÅÍ/medusa_¿©¿ÕÀÇÄÚ·Î³Ý.act",
    "data/sprite/¸ó½ºÅÍ/megalith.act",
    "data/sprite/¸ó½ºÅÍ/megalith.spr",
    "data/sprite/¸ó½ºÅÍ/megalodon.act",
@@ -36209,6 +36470,7 @@
    "data/sprite/¸ó½ºÅÍ/mistress.spr",
    "data/sprite/¸ó½ºÅÍ/miyabi_ningyo.act",
    "data/sprite/¸ó½ºÅÍ/miyabi_ningyo.spr",
+   "data/sprite/¸ó½ºÅÍ/miyabi_ningyo_¿©¸§ºÎÃ¤.act",
    "data/sprite/¸ó½ºÅÍ/mm_brinaranea.act",
    "data/sprite/¸ó½ºÅÍ/mm_brinaranea.spr",
    "data/sprite/¸ó½ºÅÍ/mm_evil_shadow1.act",
@@ -36245,6 +36507,7 @@
    "data/sprite/¸ó½ºÅÍ/mummy.spr",
    "data/sprite/¸ó½ºÅÍ/munak.act",
    "data/sprite/¸ó½ºÅÍ/munak.spr",
+   "data/sprite/¸ó½ºÅÍ/munak_¿ä¼úºÀ.act",
    "data/sprite/¸ó½ºÅÍ/muscipular.act",
    "data/sprite/¸ó½ºÅÍ/muscipular.spr",
    "data/sprite/¸ó½ºÅÍ/mutant_dragon.act",
@@ -36285,6 +36548,7 @@
    "data/sprite/¸ó½ºÅÍ/nightmare.spr",
    "data/sprite/¸ó½ºÅÍ/nightmare_terror.act",
    "data/sprite/¸ó½ºÅÍ/nightmare_terror.spr",
+   "data/sprite/¸ó½ºÅÍ/nightmare_terror_Áö¿ÁÀÇ»Ô.act",
    "data/sprite/¸ó½ºÅÍ/nihility_zem.act",
    "data/sprite/¸ó½ºÅÍ/nihility_zem.spr",
    "data/sprite/¸ó½ºÅÍ/nine_tail.act",
@@ -36319,6 +36583,7 @@
    "data/sprite/¸ó½ºÅÍ/ork_hero.spr",
    "data/sprite/¸ó½ºÅÍ/ork_warrior.act",
    "data/sprite/¸ó½ºÅÍ/ork_warrior.spr",
+   "data/sprite/¸ó½ºÅÍ/ork_warrior_²É.act",
    "data/sprite/¸ó½ºÅÍ/osiris.act",
    "data/sprite/¸ó½ºÅÍ/osiris.spr",
    "data/sprite/¸ó½ºÅÍ/owl_baron.act",
@@ -36341,6 +36606,7 @@
    "data/sprite/¸ó½ºÅÍ/peco_egg.spr",
    "data/sprite/¸ó½ºÅÍ/pecopeco.act",
    "data/sprite/¸ó½ºÅÍ/pecopeco.spr",
+   "data/sprite/¸ó½ºÅÍ/pecopeco_³¿ºñ.act",
    "data/sprite/¸ó½ºÅÍ/penomena.act",
    "data/sprite/¸ó½ºÅÍ/penomena.spr",
    "data/sprite/¸ó½ºÅÍ/permeter.act",
@@ -36353,6 +36619,7 @@
    "data/sprite/¸ó½ºÅÍ/petit.spr",
    "data/sprite/¸ó½ºÅÍ/petit_.act",
    "data/sprite/¸ó½ºÅÍ/petit_.spr",
+   "data/sprite/¸ó½ºÅÍ/petit_º°.act",
    "data/sprite/¸ó½ºÅÍ/pharaoh.act",
    "data/sprite/¸ó½ºÅÍ/pharaoh.spr",
    "data/sprite/¸ó½ºÅÍ/phen.act",
@@ -36369,6 +36636,7 @@
    "data/sprite/¸ó½ºÅÍ/picky.spr",
    "data/sprite/¸ó½ºÅÍ/picky_.act",
    "data/sprite/¸ó½ºÅÍ/picky_.spr",
+   "data/sprite/¸ó½ºÅÍ/picky_¾Ë²®Áú.act",
    "data/sprite/¸ó½ºÅÍ/piere.act",
    "data/sprite/¸ó½ºÅÍ/piere.spr",
    "data/sprite/¸ó½ºÅÍ/pinguicula.act",
@@ -36403,6 +36671,7 @@
    "data/sprite/¸ó½ºÅÍ/poporing.spr",
    "data/sprite/¸ó½ºÅÍ/porcellio.act",
    "data/sprite/¸ó½ºÅÍ/porcellio.spr",
+   "data/sprite/¸ó½ºÅÍ/poring_Ã¥°¡¹æ.act",
    "data/sprite/¸ó½ºÅÍ/pot_dofle.act",
    "data/sprite/¸ó½ºÅÍ/pot_dofle.spr",
    "data/sprite/¸ó½ºÅÍ/poton_canon.act",
@@ -36467,6 +36736,7 @@
    "data/sprite/¸ó½ºÅÍ/rideword.spr",
    "data/sprite/¸ó½ºÅÍ/rocker.act",
    "data/sprite/¸ó½ºÅÍ/rocker.spr",
+   "data/sprite/¸ó½ºÅÍ/rocker_¸Þ¶Ñ±â¾È°æ.act",
    "data/sprite/¸ó½ºÅÍ/roda_frog.act",
    "data/sprite/¸ó½ºÅÍ/roda_frog.spr",
    "data/sprite/¸ó½ºÅÍ/rotar_zairo.act",
@@ -36495,6 +36765,7 @@
    "data/sprite/¸ó½ºÅÍ/savage.spr",
    "data/sprite/¸ó½ºÅÍ/savage_babe.act",
    "data/sprite/¸ó½ºÅÍ/savage_babe.spr",
+   "data/sprite/¸ó½ºÅÍ/savage_babe_·¹ÀÌ½º.act",
    "data/sprite/¸ó½ºÅÍ/scorpion.act",
    "data/sprite/¸ó½ºÅÍ/scorpion.spr",
    "data/sprite/¸ó½ºÅÍ/scr_mt_robots.act",
@@ -36519,6 +36790,7 @@
    "data/sprite/¸ó½ºÅÍ/shining_plant.spr",
    "data/sprite/¸ó½ºÅÍ/shinobi.act",
    "data/sprite/¸ó½ºÅÍ/shinobi.spr",
+   "data/sprite/¸ó½ºÅÍ/shinobi_µÎ·ç¸¶±â¿ë¼ú.act",
    "data/sprite/¸ó½ºÅÍ/side_winder.act",
    "data/sprite/¸ó½ºÅÍ/side_winder.spr",
    "data/sprite/¸ó½ºÅÍ/siorava.act",
@@ -36547,12 +36819,14 @@
    "data/sprite/¸ó½ºÅÍ/sleeper.spr",
    "data/sprite/¸ó½ºÅÍ/smokie.act",
    "data/sprite/¸ó½ºÅÍ/smokie.spr",
+   "data/sprite/¸ó½ºÅÍ/smokie_¸ÓÇÃ·¯.act",
    "data/sprite/¸ó½ºÅÍ/snake.act",
    "data/sprite/¸ó½ºÅÍ/snake.spr",
    "data/sprite/¸ó½ºÅÍ/snowier.act",
    "data/sprite/¸ó½ºÅÍ/snowier.spr",
    "data/sprite/¸ó½ºÅÍ/sohee.act",
    "data/sprite/¸ó½ºÅÍ/sohee.spr",
+   "data/sprite/¸ó½ºÅÍ/sohee_¹æ¿ï.act",
    "data/sprite/¸ó½ºÅÍ/soheon.act",
    "data/sprite/¸ó½ºÅÍ/soheon.spr",
    "data/sprite/¸ó½ºÅÍ/solace.act",
@@ -36563,6 +36837,7 @@
    "data/sprite/¸ó½ºÅÍ/sonia.spr",
    "data/sprite/¸ó½ºÅÍ/spore.act",
    "data/sprite/¸ó½ºÅÍ/spore.spr",
+   "data/sprite/¸ó½ºÅÍ/spore_¿øÁÖ¹ÎÄ¡¸¶.act",
    "data/sprite/¸ó½ºÅÍ/spring_rabbit.act",
    "data/sprite/¸ó½ºÅÍ/spring_rabbit.spr",
    "data/sprite/¸ó½ºÅÍ/sropho.act",
@@ -36583,10 +36858,14 @@
    "data/sprite/¸ó½ºÅÍ/sting.spr",
    "data/sprite/¸ó½ºÅÍ/stone_shooter.act",
    "data/sprite/¸ó½ºÅÍ/stone_shooter.spr",
+   "data/sprite/¸ó½ºÅÍ/stone_shooter_¾ÆÇÁ·ÎÇì¾î.act",
    "data/sprite/¸ó½ºÅÍ/strouf.act",
    "data/sprite/¸ó½ºÅÍ/strouf.spr",
    "data/sprite/¸ó½ºÅÍ/succubus.act",
    "data/sprite/¸ó½ºÅÍ/succubus.spr",
+   "data/sprite/¸ó½ºÅÍ/succubus_°ËÀº³ªºñ°¡¸é.act",
+   "data/sprite/¸ó½ºÅÍ/sweets_drops.act",
+   "data/sprite/¸ó½ºÅÍ/sweets_drops.spr",
    "data/sprite/¸ó½ºÅÍ/sword_fish.act",
    "data/sprite/¸ó½ºÅÍ/sword_fish.spr",
    "data/sprite/¸ó½ºÅÍ/taffy.act",
@@ -36729,10 +37008,12 @@
    "data/sprite/¸ó½ºÅÍ/whisper.spr",
    "data/sprite/¸ó½ºÅÍ/whisper_boss.act",
    "data/sprite/¸ó½ºÅÍ/whisper_boss.spr",
+   "data/sprite/¸ó½ºÅÍ/whisper_¿µÈ¥°í¸®_.act",
    "data/sprite/¸ó½ºÅÍ/white_plant.act",
    "data/sprite/¸ó½ºÅÍ/white_plant.spr",
    "data/sprite/¸ó½ºÅÍ/wicked_nymph.act",
    "data/sprite/¸ó½ºÅÍ/wicked_nymph.spr",
+   "data/sprite/¸ó½ºÅÍ/wicked_nymph_¿Á³ë¸®°³.act",
    "data/sprite/¸ó½ºÅÍ/wild_ginseng.act",
    "data/sprite/¸ó½ºÅÍ/wild_ginseng.spr",
    "data/sprite/¸ó½ºÅÍ/wild_rider.act",
@@ -36761,6 +37042,10 @@
    "data/sprite/¸ó½ºÅÍ/wraith.spr",
    "data/sprite/¸ó½ºÅÍ/wraith_dead.act",
    "data/sprite/¸ó½ºÅÍ/wraith_dead.spr",
+   "data/sprite/¸ó½ºÅÍ/xm_teddy_bear.act",
+   "data/sprite/¸ó½ºÅÍ/xm_teddy_bear.spr",
+   "data/sprite/¸ó½ºÅÍ/xmas_lunatic.act",
+   "data/sprite/¸ó½ºÅÍ/xmas_lunatic.spr",
    "data/sprite/¸ó½ºÅÍ/yell_flower.act",
    "data/sprite/¸ó½ºÅÍ/yell_flower.spr",
    "data/sprite/¸ó½ºÅÍ/yellow_plant.act",
@@ -36769,6 +37054,7 @@
    "data/sprite/¸ó½ºÅÍ/ygnizem.spr",
    "data/sprite/¸ó½ºÅÍ/yoyo.act",
    "data/sprite/¸ó½ºÅÍ/yoyo.spr",
+   "data/sprite/¸ó½ºÅÍ/yoyo_¸Ó¸®¶ì.act",
    "data/sprite/¸ó½ºÅÍ/zakudam.act",
    "data/sprite/¸ó½ºÅÍ/zakudam.spr",
    "data/sprite/¸ó½ºÅÍ/zenorc.act",
@@ -38525,6 +38811,8 @@
    "data/sprite/ÀÎ°£Á·/¸öÅë/³²/°Ç³Ê_³².spr",
    "data/sprite/ÀÎ°£Á·/¸öÅë/³²/°Ë»ç_³².act",
    "data/sprite/ÀÎ°£Á·/¸öÅë/³²/°Ë»ç_³².spr",
+   "data/sprite/ÀÎ°£Á·/¸öÅë/³²/°Ë¿ëº´.act",
+   "data/sprite/ÀÎ°£Á·/¸öÅë/³²/°Ë¿ëº´.spr",
    "data/sprite/ÀÎ°£Á·/¸öÅë/³²/±Ã¼ö_³².act",
    "data/sprite/ÀÎ°£Á·/¸öÅë/³²/±Ã¼ö_³².spr",
    "data/sprite/ÀÎ°£Á·/¸öÅë/³²/±â»ç_³².act",
@@ -38557,6 +38845,8 @@
    "data/sprite/ÀÎ°£Á·/¸öÅë/³²/À§Àúµå_³².spr",
    "data/sprite/ÀÎ°£Á·/¸öÅë/³²/Á¦Ã¶°ø_³².act",
    "data/sprite/ÀÎ°£Á·/¸öÅë/³²/Á¦Ã¶°ø_³².spr",
+   "data/sprite/ÀÎ°£Á·/¸öÅë/³²/Ã¢¿ëº´.act",
+   "data/sprite/ÀÎ°£Á·/¸öÅë/³²/Ã¢¿ëº´.spr",
    "data/sprite/ÀÎ°£Á·/¸öÅë/³²/Å©·ç¼¼ÀÌ´õ_³².act",
    "data/sprite/ÀÎ°£Á·/¸öÅë/³²/Å©·ç¼¼ÀÌ´õ_³².spr",
    "data/sprite/ÀÎ°£Á·/¸öÅë/³²/ÅÂ±Ç¼Ò³â_³².act",
@@ -38609,6 +38899,8 @@
    "data/sprite/ÀÎ°£Á·/¸öÅë/¿©/ÇÁ¸®½ºÆ®_¿©.spr",
    "data/sprite/ÀÎ°£Á·/¸öÅë/¿©/ÇåÅÍ_¿©.act",
    "data/sprite/ÀÎ°£Á·/¸öÅë/¿©/ÇåÅÍ_¿©.spr",
+   "data/sprite/ÀÎ°£Á·/¸öÅë/¿©/È°¿ëº´.act",
+   "data/sprite/ÀÎ°£Á·/¸öÅë/¿©/È°¿ëº´.spr",
    "data/wav/_hit_arrow.wav",
    "data/wav/_hit_axe.wav",
    "data/wav/_hit_mace.wav",
@@ -38624,14 +38916,10 @@
    "data/wav/player_wooden_male.wav"
   ],
   "absent": [
-   "data/sprite/npc/guildflag90_1.gr2.act",
-   "data/sprite/npc/guildflag90_1.gr2.spr",
-   "data/sprite/¸ó½ºÅÍ/aguardian90_8.gr2.act",
-   "data/sprite/¸ó½ºÅÍ/aguardian90_8.gr2.spr",
-   "data/sprite/¸ó½ºÅÍ/kguardian90_7.gr2.act",
-   "data/sprite/¸ó½ºÅÍ/kguardian90_7.gr2.spr",
-   "data/sprite/¸ó½ºÅÍ/treasurebox_2.gr2.act",
-   "data/sprite/¸ó½ºÅÍ/treasurebox_2.gr2.spr",
+   "data/sprite/¸ó½ºÅÍ/j_taini.act",
+   "data/sprite/¸ó½ºÅÍ/j_taini.spr",
+   "data/sprite/¸ó½ºÅÍ/»õçøàîçü.act",
+   "data/sprite/¸ó½ºÅÍ/»õçøàîçü.spr",
    "data/sprite/¾ÆÀÌÅÛ/?.act",
    "data/sprite/¾ÆÀÌÅÛ/?.spr",
    "data/sprite/¾ÆÀÌÅÛ/??.act",
@@ -166028,6 +166316,12 @@
    "data/wav/amistr_attack1.wav",
    "data/wav/amistr_attack2.wav",
    "data/wav/amistr_damage.wav",
+   "data/wav/amistr_h2_attack1.wav",
+   "data/wav/amistr_h2_attack2.wav",
+   "data/wav/amistr_h2_damage.wav",
+   "data/wav/amistr_h_attack1.wav",
+   "data/wav/amistr_h_attack2.wav",
+   "data/wav/amistr_h_damage.wav",
    "data/wav/amon_ra_attack.wav",
    "data/wav/amon_ra_die01.wav",
    "data/wav/amon_ra_die02.wav",
@@ -166321,6 +166615,7 @@
    "data/wav/elder_wilow_attack.wav",
    "data/wav/elder_wilow_die.wav",
    "data/wav/elder_wilow_die2.wav",
+   "data/wav/event_ricecake_damage.wav",
    "data/wav/evil_cloud_hermit_attack.wav",
    "data/wav/evil_cloud_hermit_damage.wav",
    "data/wav/evil_cloud_hermit_die.wav",
@@ -166345,6 +166640,15 @@
    "data/wav/farmiliar_stand2.wav",
    "data/wav/ferus_move.wav",
    "data/wav/ferus_stand.wav",
+   "data/wav/filir_attack1.wav",
+   "data/wav/filir_attack2.wav",
+   "data/wav/filir_damage.wav",
+   "data/wav/filir_h2_attack1.wav",
+   "data/wav/filir_h2_attack2.wav",
+   "data/wav/filir_h2_damage.wav",
+   "data/wav/filir_h_attack1.wav",
+   "data/wav/filir_h_attack2.wav",
+   "data/wav/filir_h_damage.wav",
    "data/wav/flame_skull_die.wav",
    "data/wav/flame_skull_move.wav",
    "data/wav/flora_damage.wav",
@@ -166457,6 +166761,18 @@
    "data/wav/hill_wind_1_stand.wav",
    "data/wav/hillsrion_damage.wav",
    "data/wav/hillsrion_move.wav",
+   "data/wav/ho_ami_1_attack1.wav",
+   "data/wav/ho_ami_1_attack2.wav",
+   "data/wav/ho_ami_1_damage.wav",
+   "data/wav/ho_ami_2_attack1.wav",
+   "data/wav/ho_ami_2_attack2.wav",
+   "data/wav/ho_ami_2_damage.wav",
+   "data/wav/ho_fil_1_attack1.wav",
+   "data/wav/ho_fil_1_attack2.wav",
+   "data/wav/ho_fil_1_damage.wav",
+   "data/wav/ho_van_2_attack1.wav",
+   "data/wav/ho_van_2_attack2.wav",
+   "data/wav/ho_van_2_damage.wav",
    "data/wav/hode_attack.wav",
    "data/wav/hode_move.wav",
    "data/wav/horn_attack.wav",
@@ -166586,6 +166902,15 @@
    "data/wav/li_me_mang_ryang_stand.wav",
    "data/wav/libio_attack.wav",
    "data/wav/libio_stand.wav",
+   "data/wav/lif_attack1.wav",
+   "data/wav/lif_attack2.wav",
+   "data/wav/lif_damage.wav",
+   "data/wav/lif_h2_attack1.wav",
+   "data/wav/lif_h2_attack2.wav",
+   "data/wav/lif_h2_damage.wav",
+   "data/wav/lif_h_attack1.wav",
+   "data/wav/lif_h_attack2.wav",
+   "data/wav/lif_h_damage.wav",
    "data/wav/little_fatum_attack.wav",
    "data/wav/little_fatum_die.wav",
    "data/wav/little_fatum_move.wav",
@@ -167240,6 +167565,15 @@
    "data/wav/vanberk_damage.wav",
    "data/wav/vanberk_die.wav",
    "data/wav/vanberk_move.wav",
+   "data/wav/vanilmirth_attack1.wav",
+   "data/wav/vanilmirth_attack2.wav",
+   "data/wav/vanilmirth_damage.wav",
+   "data/wav/vanilmirth_h2_attack1.wav",
+   "data/wav/vanilmirth_h2_attack2.wav",
+   "data/wav/vanilmirth_h2_damage.wav",
+   "data/wav/vanilmirth_h_attack1.wav",
+   "data/wav/vanilmirth_h_attack2.wav",
+   "data/wav/vanilmirth_h_damage.wav",
    "data/wav/vavayaga_attack.wav",
    "data/wav/vavayaga_stand.wav",
    "data/wav/venatu_attack.wav",
@@ -167331,10 +167665,10 @@
   ]
  },
  "runtimeDir": "public/ro/client/rbl",
- "treeSha256": "682153a5000113d8f815ce88b6c6e589e9a135861f321655b2e3433a41d4903c",
- "fileCount": 107664,
- "objectCount": 76126,
- "totalBytes": 9798926465,
+ "treeSha256": "4c7af0d32c263ea63eb7cbd77b762c130a17f6712eff5d708a71d977cda898e3",
+ "fileCount": 107858,
+ "objectCount": 76318,
+ "totalBytes": 9825975676,
  "missing": [],
  "files": [
   {
@@ -183649,6 +183983,146 @@
    "source": "data0.grf",
    "bytes": 141758,
    "sha256": "419c8ad973ecbd3340a63b4e9fa8ff4a39f90cf72990956c4c3ee6b73dfde8a4"
+  },
+  {
+   "key": "data/model/3dmob/aguardian90_8.gr2",
+   "path": "data\\model\\3dmob\\aguardian90_8.gr2",
+   "source": "data0.grf",
+   "bytes": 142304,
+   "sha256": "22311b3f02500305745cb6a59e3fd6f4e474212994ad3a618e644726c02de72a"
+  },
+  {
+   "key": "data/model/3dmob/empelium90_0.gr2",
+   "path": "data\\model\\3dmob\\empelium90_0.gr2",
+   "source": "data0.grf",
+   "bytes": 51780,
+   "sha256": "b850bcb443505e6b9e87196cb8b6ed3b2744dcda0fc73dd6cab8da679f42957f"
+  },
+  {
+   "key": "data/model/3dmob/guildflag90_1.gr2",
+   "path": "data\\model\\3dmob\\guildflag90_1.gr2",
+   "source": "data0.grf",
+   "bytes": 56340,
+   "sha256": "06f845d0c018d399f9870c405ac38a071066a613ec14f8b5babcc215aa082d37"
+  },
+  {
+   "key": "data/model/3dmob/kguardian90_7.gr2",
+   "path": "data\\model\\3dmob\\kguardian90_7.gr2",
+   "source": "data0.grf",
+   "bytes": 135908,
+   "sha256": "054a538b8067b8bf6cfa5973cdb42084f2bd1eb768df0ec6a16651fb9462bfdf"
+  },
+  {
+   "key": "data/model/3dmob/sguardian90_9.gr2",
+   "path": "data\\model\\3dmob\\sguardian90_9.gr2",
+   "source": "data0.grf",
+   "bytes": 125984,
+   "sha256": "dc08c70f05a368477128cc40e644342ed6adfd3a03e83b734346c49b6a27c6cc"
+  },
+  {
+   "key": "data/model/3dmob/treasurebox_2.gr2",
+   "path": "data\\model\\3dmob\\treasurebox_2.gr2",
+   "source": "data0.grf",
+   "bytes": 41532,
+   "sha256": "b139dc834d9578c0a67a7ae4fcefecb0dead03b4a74f19758a099cfc1b7a4e14"
+  },
+  {
+   "key": "data/model/3dmob_bone/2_damage.gr2",
+   "path": "data\\model\\3dmob_bone\\2_damage.gr2",
+   "source": "data0.grf",
+   "bytes": 15196,
+   "sha256": "24bdc6321a98f4bc5c7455480cb0203f98d2e5e89721a0a72d711939489aa45c"
+  },
+  {
+   "key": "data/model/3dmob_bone/2_dead.gr2",
+   "path": "data\\model\\3dmob_bone\\2_dead.gr2",
+   "source": "data0.grf",
+   "bytes": 25036,
+   "sha256": "9c22930c8b008aa7e17261d08af931ebf264432d28149e676b756350f4f42470"
+  },
+  {
+   "key": "data/model/3dmob_bone/7_attack.gr2",
+   "path": "data\\model\\3dmob_bone\\7_attack.gr2",
+   "source": "data0.grf",
+   "bytes": 31244,
+   "sha256": "b177c370c659eab33746574f21af1d536372020c47c67aa43bbece94969852d1"
+  },
+  {
+   "key": "data/model/3dmob_bone/7_damage.gr2",
+   "path": "data\\model\\3dmob_bone\\7_damage.gr2",
+   "source": "data0.grf",
+   "bytes": 40124,
+   "sha256": "785a3019be8a0feb4aaf46949d28b5bbe6a3a19590be40f3c0d813f67a5ca5eb"
+  },
+  {
+   "key": "data/model/3dmob_bone/7_dead.gr2",
+   "path": "data\\model\\3dmob_bone\\7_dead.gr2",
+   "source": "data0.grf",
+   "bytes": 55756,
+   "sha256": "ac6be7fd49ab3eb3292d9b506996f20eef65839c4785b2e744da9b1f8acad471"
+  },
+  {
+   "key": "data/model/3dmob_bone/7_move.gr2",
+   "path": "data\\model\\3dmob_bone\\7_move.gr2",
+   "source": "data0.grf",
+   "bytes": 40916,
+   "sha256": "111e893ae933afb96331adf2dfebbe141569446ed4bffc1597c7ef70ba30644e"
+  },
+  {
+   "key": "data/model/3dmob_bone/8_attack.gr2",
+   "path": "data\\model\\3dmob_bone\\8_attack.gr2",
+   "source": "data0.grf",
+   "bytes": 50812,
+   "sha256": "36fa5e49a257e7afbdd5b086b728498d5b423c7b5b6d175ca278280056c00fd1"
+  },
+  {
+   "key": "data/model/3dmob_bone/8_damage.gr2",
+   "path": "data\\model\\3dmob_bone\\8_damage.gr2",
+   "source": "data0.grf",
+   "bytes": 28392,
+   "sha256": "31d8c6334be7eac0e5c930b4b5df526410646f28758172e3a266b7665672cc0d"
+  },
+  {
+   "key": "data/model/3dmob_bone/8_dead.gr2",
+   "path": "data\\model\\3dmob_bone\\8_dead.gr2",
+   "source": "data0.grf",
+   "bytes": 39608,
+   "sha256": "a6d455a4204c27e0bc1d5e508c3135d2f610e56933e182cfaac98cec6fc03158"
+  },
+  {
+   "key": "data/model/3dmob_bone/8_move.gr2",
+   "path": "data\\model\\3dmob_bone\\8_move.gr2",
+   "source": "data0.grf",
+   "bytes": 37304,
+   "sha256": "624cd8f5d094d2bf92b4ad6bba42ad3b055154a2d4dfea0ee84991ca2a07ed36"
+  },
+  {
+   "key": "data/model/3dmob_bone/9_attack.gr2",
+   "path": "data\\model\\3dmob_bone\\9_attack.gr2",
+   "source": "data0.grf",
+   "bytes": 28564,
+   "sha256": "6217636e88bee0f8c0870309d28d5796b7c2493169fd4a91f3d8c1348cdc4648"
+  },
+  {
+   "key": "data/model/3dmob_bone/9_damage.gr2",
+   "path": "data\\model\\3dmob_bone\\9_damage.gr2",
+   "source": "data0.grf",
+   "bytes": 35452,
+   "sha256": "e1d09f70d4f9148c1939784750db1d0af083e77ca207483527b4575e0dffe0fd"
+  },
+  {
+   "key": "data/model/3dmob_bone/9_dead.gr2",
+   "path": "data\\model\\3dmob_bone\\9_dead.gr2",
+   "source": "data0.grf",
+   "bytes": 50108,
+   "sha256": "1cdb974bf8341435defbd1a1fe95be5ed9a1ac1b8fe277e177817e354483adce"
+  },
+  {
+   "key": "data/model/3dmob_bone/9_move.gr2",
+   "path": "data\\model\\3dmob_bone\\9_move.gr2",
+   "source": "data0.grf",
+   "bytes": 36920,
+   "sha256": "ec2bbfbc4f76bfe0bb94d29f1b3ca40a7c5d2f278bbc87d671977eb86c0c3680"
   },
   {
    "key": "data/model/abyss/coin_j_01.rsm",
@@ -262574,6 +263048,300 @@
    "source": "data0.grf",
    "bytes": 564498,
    "sha256": "0cc837ea87269bfa6db14cfd459d3d0f81e6f16f485dfa5e12046cb17c3e3411"
+  },
+  {
+   "key": "data/sprite/homun/amistr.act",
+   "path": "data\\sprite\\homun\\amistr.act",
+   "source": "data0.grf",
+   "bytes": 53140,
+   "sha256": "a7081c13ca90ab832c18c2b9b030883483856ca7589de1af2c2d1ba7c2565478"
+  },
+  {
+   "key": "data/sprite/homun/amistr.spr",
+   "path": "data\\sprite\\homun\\amistr.spr",
+   "source": "data0.grf",
+   "bytes": 82430,
+   "sha256": "b827aafe01f03fcc7b45e4867ce4aebbe838d4abfd71a3335cd816de762a4618"
+  },
+  {
+   "key": "data/sprite/homun/amistr2.act",
+   "path": "data\\sprite\\homun\\amistr2.act",
+   "source": "data0.grf",
+   "bytes": 45396,
+   "sha256": "c31bede1705c1478519c60645e1d5bdc3ca9578061a801db347df2ca6f547e75"
+  },
+  {
+   "key": "data/sprite/homun/amistr2.spr",
+   "path": "data\\sprite\\homun\\amistr2.spr",
+   "source": "data0.grf",
+   "bytes": 43038,
+   "sha256": "fc2a5e40e300513cdb663dcee57ec7ba570ca0baa4eef3f6f509dc3c6c6dfd2a"
+  },
+  {
+   "key": "data/sprite/homun/amistr_h.act",
+   "path": "data\\sprite\\homun\\amistr_h.act",
+   "source": "data0.grf",
+   "bytes": 82708,
+   "sha256": "d2d89664fea3d75b12395e5d4d15e566ffa2ba3252e6be401e7a8c8a0d91ca93"
+  },
+  {
+   "key": "data/sprite/homun/amistr_h.spr",
+   "path": "data\\sprite\\homun\\amistr_h.spr",
+   "source": "data0.grf",
+   "bytes": 156844,
+   "sha256": "b173e3988b1d386c9b3e865148b04ce592259b1a3cadcb1366a7da5d3c453448"
+  },
+  {
+   "key": "data/sprite/homun/amistr_h2.act",
+   "path": "data\\sprite\\homun\\amistr_h2.act",
+   "source": "data0.grf",
+   "bytes": 69332,
+   "sha256": "409f9a46d19260e188938657dd77657a6564f2bc03908fb35cd8f7abb16a2df5"
+  },
+  {
+   "key": "data/sprite/homun/amistr_h2.spr",
+   "path": "data\\sprite\\homun\\amistr_h2.spr",
+   "source": "data0.grf",
+   "bytes": 132864,
+   "sha256": "edab1d02179b21d2a2f3d12624df309aece7fa82b335e61914f06a6817729e1e"
+  },
+  {
+   "key": "data/sprite/homun/filir.act",
+   "path": "data\\sprite\\homun\\filir.act",
+   "source": "data0.grf",
+   "bytes": 49972,
+   "sha256": "63d5eeab3d6c5447eb21c2e72eb0bc7715fac4268eb53919861620832b878c11"
+  },
+  {
+   "key": "data/sprite/homun/filir.spr",
+   "path": "data\\sprite\\homun\\filir.spr",
+   "source": "data0.grf",
+   "bytes": 32655,
+   "sha256": "528854cd5fff83e60285b93f39609a43aff1f6ad4f7c69392e2febdf170feb4d"
+  },
+  {
+   "key": "data/sprite/homun/filir2.act",
+   "path": "data\\sprite\\homun\\filir2.act",
+   "source": "data0.grf",
+   "bytes": 44340,
+   "sha256": "59550bdc1bee9256de8623d096f1aa46a0fefd48bdaf246c6f29d0115880fd66"
+  },
+  {
+   "key": "data/sprite/homun/filir2.spr",
+   "path": "data\\sprite\\homun\\filir2.spr",
+   "source": "data0.grf",
+   "bytes": 35280,
+   "sha256": "76483a8bb4804b54be006b880618e98384db0f8bab773377b72487decbddd1f7"
+  },
+  {
+   "key": "data/sprite/homun/filir_h.act",
+   "path": "data\\sprite\\homun\\filir_h.act",
+   "source": "data0.grf",
+   "bytes": 71092,
+   "sha256": "256678fc5c64c5ba9970126a7a1ac196b5532d8250908e84182f28a1d91a6238"
+  },
+  {
+   "key": "data/sprite/homun/filir_h.spr",
+   "path": "data\\sprite\\homun\\filir_h.spr",
+   "source": "data0.grf",
+   "bytes": 176305,
+   "sha256": "60621819a5ff4ee14bc5a898b6cfc7506ca8693e25c2f0e0d89d375446fcb8cd"
+  },
+  {
+   "key": "data/sprite/homun/filir_h2.act",
+   "path": "data\\sprite\\homun\\filir_h2.act",
+   "source": "data0.grf",
+   "bytes": 57716,
+   "sha256": "16ed061e564be4613f44f03cd652c339466accb69865f151cb77f3aa87a1d6b6"
+  },
+  {
+   "key": "data/sprite/homun/filir_h2.spr",
+   "path": "data\\sprite\\homun\\filir_h2.spr",
+   "source": "data0.grf",
+   "bytes": 169732,
+   "sha256": "a1e87208f0adffa756ac0eb3d03323fb1d95a3524867344d8d0d8e1cbb84d9c0"
+  },
+  {
+   "key": "data/sprite/homun/lif.act",
+   "path": "data\\sprite\\homun\\lif.act",
+   "source": "data0.grf",
+   "bytes": 72148,
+   "sha256": "deebd50e8e70637763dab1fd036fbd28f57e28fd5318fbae9fb8f1ab061b6ab6"
+  },
+  {
+   "key": "data/sprite/homun/lif.spr",
+   "path": "data\\sprite\\homun\\lif.spr",
+   "source": "data0.grf",
+   "bytes": 142243,
+   "sha256": "3b9d4161391a666040ef9283bc05d9bd7b9076ec3f0497ced7d2cc263aa5bc6a"
+  },
+  {
+   "key": "data/sprite/homun/lif2.act",
+   "path": "data\\sprite\\homun\\lif2.act",
+   "source": "data0.grf",
+   "bytes": 57716,
+   "sha256": "2871cddfd7c0fbcd188648875c1eac9ec331665ff9963b3c9e499111ba921674"
+  },
+  {
+   "key": "data/sprite/homun/lif2.spr",
+   "path": "data\\sprite\\homun\\lif2.spr",
+   "source": "data0.grf",
+   "bytes": 107730,
+   "sha256": "982e3135e09d37ffadf34d44584a8f5ab04803345b72c88ad4717e185bc32444"
+  },
+  {
+   "key": "data/sprite/homun/lif_h.act",
+   "path": "data\\sprite\\homun\\lif_h.act",
+   "source": "data0.grf",
+   "bytes": 71796,
+   "sha256": "ff334eb1714ca08f6d1556a4c1b790f6c2101fca28beb453cef7333f4781caae"
+  },
+  {
+   "key": "data/sprite/homun/lif_h.spr",
+   "path": "data\\sprite\\homun\\lif_h.spr",
+   "source": "data0.grf",
+   "bytes": 216915,
+   "sha256": "62cebb88daa88e65dad5a393a3ac40b2dca994f1a9ca61bc912850adc5855497"
+  },
+  {
+   "key": "data/sprite/homun/lif_h2.act",
+   "path": "data\\sprite\\homun\\lif_h2.act",
+   "source": "data0.grf",
+   "bytes": 131284,
+   "sha256": "419746f7d312f15c3c88dbdda4573de6272c3a76bb53eb91f5e6fcb8ba1b3f43"
+  },
+  {
+   "key": "data/sprite/homun/lif_h2.spr",
+   "path": "data\\sprite\\homun\\lif_h2.spr",
+   "source": "data0.grf",
+   "bytes": 220989,
+   "sha256": "ed55d2aa9bc84713f5610783809de8abb0bc16bce4538604f124f9258d616c40"
+  },
+  {
+   "key": "data/sprite/homun/mer_bayeri.act",
+   "path": "data\\sprite\\homun\\mer_bayeri.act",
+   "source": "data0.grf",
+   "bytes": 183156,
+   "sha256": "80e891abf6068b32a4f2937cedee91df7e971e40615ac99289084c45a4e52bc8"
+  },
+  {
+   "key": "data/sprite/homun/mer_bayeri.spr",
+   "path": "data\\sprite\\homun\\mer_bayeri.spr",
+   "source": "data0.grf",
+   "bytes": 515034,
+   "sha256": "dc8b6e201a5c806ac035c27adf599cfea745ab65c1f235a7295d4dfb7a316fb5"
+  },
+  {
+   "key": "data/sprite/homun/mer_dieter.act",
+   "path": "data\\sprite\\homun\\mer_dieter.act",
+   "source": "data0.grf",
+   "bytes": 106068,
+   "sha256": "7d5d1b7bc7da60c6f6bbb153f58847f04e2e27f4ae3d83e4fde716ea3dd19144"
+  },
+  {
+   "key": "data/sprite/homun/mer_dieter.spr",
+   "path": "data\\sprite\\homun\\mer_dieter.spr",
+   "source": "data0.grf",
+   "bytes": 1681399,
+   "sha256": "5991675ff5c4126cb9a290a98443e5e516f684f3ef57de6ef9536382a1e545c2"
+  },
+  {
+   "key": "data/sprite/homun/mer_eira.act",
+   "path": "data\\sprite\\homun\\mer_eira.act",
+   "source": "data0.grf",
+   "bytes": 141092,
+   "sha256": "db4af397f5ac0f46f1e3897cb4505bdec03d7b87aaa3430241bce484da84c991"
+  },
+  {
+   "key": "data/sprite/homun/mer_eira.spr",
+   "path": "data\\sprite\\homun\\mer_eira.spr",
+   "source": "data0.grf",
+   "bytes": 363639,
+   "sha256": "065b167f30020cfecf19f952c27a31ae1d8497470147aceb1828cb0e21b41f99"
+  },
+  {
+   "key": "data/sprite/homun/mer_eleanor.act",
+   "path": "data\\sprite\\homun\\mer_eleanor.act",
+   "source": "data0.grf",
+   "bytes": 88116,
+   "sha256": "1046eb23de9cec753d23326917684cabdfccb86c17edb7f01dade358ffaf777d"
+  },
+  {
+   "key": "data/sprite/homun/mer_eleanor.spr",
+   "path": "data\\sprite\\homun\\mer_eleanor.spr",
+   "source": "data0.grf",
+   "bytes": 404006,
+   "sha256": "9855c7dd593a1df8e27543948622d60ca9d82ca5ffea181b72ee44633c6ba40f"
+  },
+  {
+   "key": "data/sprite/homun/mer_sera.act",
+   "path": "data\\sprite\\homun\\mer_sera.act",
+   "source": "data0.grf",
+   "bytes": 110292,
+   "sha256": "04072f37998c92bc1df4d8951c7102771af6195b3b468930948460acb96954a0"
+  },
+  {
+   "key": "data/sprite/homun/mer_sera.spr",
+   "path": "data\\sprite\\homun\\mer_sera.spr",
+   "source": "data0.grf",
+   "bytes": 263048,
+   "sha256": "0b241eb3a3e7a8dc035fac30d10df1b94ecefefb5683e35b3389651d73aefa79"
+  },
+  {
+   "key": "data/sprite/homun/vanilmirth.act",
+   "path": "data\\sprite\\homun\\vanilmirth.act",
+   "source": "data0.grf",
+   "bytes": 50324,
+   "sha256": "cac9933b2cab6229394feda88987c5f82d85eea51f8c90405e7cad6f0cc352b3"
+  },
+  {
+   "key": "data/sprite/homun/vanilmirth.spr",
+   "path": "data\\sprite\\homun\\vanilmirth.spr",
+   "source": "data0.grf",
+   "bytes": 79473,
+   "sha256": "e1b7921ab457be223441a12ac0c717d87a0eb15fadf31ae1a44f84e2b72b7024"
+  },
+  {
+   "key": "data/sprite/homun/vanilmirth2.act",
+   "path": "data\\sprite\\homun\\vanilmirth2.act",
+   "source": "data0.grf",
+   "bytes": 60180,
+   "sha256": "80b95a5eaa004931a6b4ad4653ccc0d7b90e14aef9d392c59d8e90fdcb3c646b"
+  },
+  {
+   "key": "data/sprite/homun/vanilmirth2.spr",
+   "path": "data\\sprite\\homun\\vanilmirth2.spr",
+   "source": "data0.grf",
+   "bytes": 62470,
+   "sha256": "9a6421f18f5bb9d553dc5fcd970f20979e3e3f0fbb1903b5d40e05ea985bc09b"
+  },
+  {
+   "key": "data/sprite/homun/vanilmirth_h.act",
+   "path": "data\\sprite\\homun\\vanilmirth_h.act",
+   "source": "data0.grf",
+   "bytes": 74612,
+   "sha256": "2bc84cfa3150aed051b7fa68030aface0d6f14f9e0a177c5d0d73caef7cd1e39"
+  },
+  {
+   "key": "data/sprite/homun/vanilmirth_h.spr",
+   "path": "data\\sprite\\homun\\vanilmirth_h.spr",
+   "source": "data0.grf",
+   "bytes": 200054,
+   "sha256": "fece5f5e558160bce9ada6680f97044f11888aa0e41fcade5181ba1191d76ca6"
+  },
+  {
+   "key": "data/sprite/homun/vanilmirth_h2.act",
+   "path": "data\\sprite\\homun\\vanilmirth_h2.act",
+   "source": "data0.grf",
+   "bytes": 73556,
+   "sha256": "87318b7db80bf88ff2f6c8ca432b43daa8d4e6904a4c1371ccb647bcd280191f"
+  },
+  {
+   "key": "data/sprite/homun/vanilmirth_h2.spr",
+   "path": "data\\sprite\\homun\\vanilmirth_h2.spr",
+   "source": "data0.grf",
+   "bytes": 304678,
+   "sha256": "066e12d41d4363c997c23b5fda4dbf0beaed25852cff2863e359e7b6a03ee7c1"
   },
   {
    "key": "data/sprite/npc/1_etc_01.act",
@@ -708348,20 +709116,6 @@
    "sha256": "c8c7054cef4ec0b934c61ce1c08792be817ce67344b0e777e008b46f9d44fa4c"
   },
   {
-   "key": "data/sprite/¸ó½ºÅÍ/amistr.act",
-   "path": "data\\sprite\\몬스터\\amistr.act",
-   "source": "data0.grf",
-   "bytes": 53140,
-   "sha256": "a7081c13ca90ab832c18c2b9b030883483856ca7589de1af2c2d1ba7c2565478"
-  },
-  {
-   "key": "data/sprite/¸ó½ºÅÍ/amistr.spr",
-   "path": "data\\sprite\\몬스터\\amistr.spr",
-   "source": "data0.grf",
-   "bytes": 82430,
-   "sha256": "b827aafe01f03fcc7b45e4867ce4aebbe838d4abfd71a3335cd816de762a4618"
-  },
-  {
    "key": "data/sprite/¸ó½ºÅÍ/amon_ra.act",
    "path": "data\\sprite\\몬스터\\amon_ra.act",
    "source": "data0.grf",
@@ -708838,6 +709592,13 @@
    "sha256": "2c9e7c01fc8015b93f69d73a587bf8f6cbef152b93e89c67bc785993f9eef6fc"
   },
   {
+   "key": "data/sprite/¸ó½ºÅÍ/bacsojin_µ¿±×¶õ¸Ó¸®Àå½Ä.act",
+   "path": "data\\sprite\\몬스터\\bacsojin_동그란머리장식.act",
+   "source": "data0.grf",
+   "bytes": 103316,
+   "sha256": "4db36237e309302d9313193667495b3f3bd96d7c8e54ea31ac07dd5a3f7bb10f"
+  },
+  {
    "key": "data/sprite/¸ó½ºÅÍ/banaspaty.act",
    "path": "data\\sprite\\몬스터\\banaspaty.act",
    "source": "data0.grf",
@@ -708906,6 +709667,13 @@
    "source": "data0.grf",
    "bytes": 40603,
    "sha256": "bd4487118f3526107539a49de77b807e17e2346a9f7dc3b3495b3ee416487ee5"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/baphomet_»Á´Ù±¸¸ðÀÚ.act",
+   "path": "data\\sprite\\몬스터\\baphomet_뼉다구모자.act",
+   "source": "data0.grf",
+   "bytes": 160012,
+   "sha256": "293fffe5b797b94e3bd277efa77cbb4d72ddace552c70c397f3efd24fba2adf5"
   },
   {
    "key": "data/sprite/¸ó½ºÅÍ/barricade.act",
@@ -709130,6 +709898,13 @@
    "source": "data0.grf",
    "bytes": 199619,
    "sha256": "fba8a383462626496f389dc4c16ac8c9dec6edb40747b38e7c2c4c166bb22e76"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/bon_gun_¿µÈ¯µµ»ç°Ë.act",
+   "path": "data\\sprite\\몬스터\\bon_gun_영환도사검.act",
+   "source": "data0.grf",
+   "bytes": 151252,
+   "sha256": "452b8d7c32896cc3165afddca0d5be8d440da78b392b1d2bd27c02e40f8906ba"
   },
   {
    "key": "data/sprite/¸ó½ºÅÍ/bradium_golem.act",
@@ -709426,6 +710201,13 @@
    "sha256": "77a94a4aaf3aff61d1a1dc1599f9e46e59e02063b0f10ffd64911cdfb315e499"
   },
   {
+   "key": "data/sprite/¸ó½ºÅÍ/chocho_¹æµ¶¸é.act",
+   "path": "data\\sprite\\몬스터\\chocho_방독면.act",
+   "source": "data0.grf",
+   "bytes": 386276,
+   "sha256": "d7441240ee62dc064c5eafeb1c7b48abf2755f2698c6f4ca4a211d518d638715"
+  },
+  {
    "key": "data/sprite/¸ó½ºÅÍ/choco.act",
    "path": "data\\sprite\\몬스터\\choco.act",
    "source": "data0.grf",
@@ -709466,6 +710248,13 @@
    "source": "data0.grf",
    "bytes": 157941,
    "sha256": "5769b5e51b9f25ac39438ff4eb1fc814aada1405dd498b1b5884c05e4ab5ab98"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/civil_servant_±Ýºû±Í°ÉÀÌ.act",
+   "path": "data\\sprite\\몬스터\\civil_servant_금빛귀걸이.act",
+   "source": "data0.grf",
+   "bytes": 114404,
+   "sha256": "f8fedf58c2f8d821277bea03e25284e6f3dc462547b0dbcc9717f75a35ade8a0"
   },
   {
    "key": "data/sprite/¸ó½ºÅÍ/clock.act",
@@ -710042,6 +710831,13 @@
    "sha256": "3a5ec937b50d569c3bdaf431b99097970514f2cfd3aef3f9cd2af4f6264b16a3"
   },
   {
+   "key": "data/sprite/¸ó½ºÅÍ/desert_wolf_b_¿ìÁÖº¹¸Ó¸®.act",
+   "path": "data\\sprite\\몬스터\\desert_wolf_b_우주복머리.act",
+   "source": "data0.grf",
+   "bytes": 155924,
+   "sha256": "eded85731872925110ed118a804b2186c203a8d74c1e25231087e3d87867bf11"
+  },
+  {
    "key": "data/sprite/¸ó½ºÅÍ/detale.act",
    "path": "data\\sprite\\몬스터\\detale.act",
    "source": "data0.grf",
@@ -710096,6 +710892,13 @@
    "source": "data0.grf",
    "bytes": 50696,
    "sha256": "772414a2b1cb0db680e3a3c77be3a936d5dea6b7bc9ff2aba5f2f6cc751a2c9d"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/deviruchi_Á¥²ÀÁö.act",
+   "path": "data\\sprite\\몬스터\\deviruchi_젖꼭지.act",
+   "source": "data0.grf",
+   "bytes": 168772,
+   "sha256": "f50717d6de0e822a9c6c7427d022aeb4ffe44cec7498ed8dda722edbd551e408"
   },
   {
    "key": "data/sprite/¸ó½ºÅÍ/diabolic.act",
@@ -710210,6 +711013,13 @@
    "sha256": "1ed6caa176f486b060d3dc9c2da2a7a97d648eadc7b9f1880c1c79be82a883bf"
   },
   {
+   "key": "data/sprite/¸ó½ºÅÍ/dokebi_¾ÆÈÄ·Î¸Ó¸®.act",
+   "path": "data\\sprite\\몬스터\\dokebi_아후로머리.act",
+   "source": "data0.grf",
+   "bytes": 331180,
+   "sha256": "f78539af8696e58070a9706820383ed1a04872e988718d1e961d0e9f8048ecb2"
+  },
+  {
    "key": "data/sprite/¸ó½ºÅÍ/dolomedes.act",
    "path": "data\\sprite\\몬스터\\dolomedes.act",
    "source": "data0.grf",
@@ -710222,6 +711032,20 @@
    "source": "data0.grf",
    "bytes": 439396,
    "sha256": "f06ea13df5d40a0992ca2df3fef156a5b4fed997464a377fe74d589be5d80ffc"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/domovoi.act",
+   "path": "data\\sprite\\몬스터\\domovoi.act",
+   "source": "data0.grf",
+   "bytes": 99028,
+   "sha256": "a5f185c433968ae369e6842252d1b6cc92aa014543e63eb2a3731a04dc94159d"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/domovoi.spr",
+   "path": "data\\sprite\\몬스터\\domovoi.spr",
+   "source": "data0.grf",
+   "bytes": 473355,
+   "sha256": "667a66a421deb78b5ef749c51eb31af8e0b3df4994a67f1e22426df76d999bb2"
   },
   {
    "key": "data/sprite/¸ó½ºÅÍ/doppelganger.act",
@@ -710616,6 +711440,13 @@
    "sha256": "a92cc0fe4997af1014a44c46956c46bf93736a52ee6d70935b1756d75a750822"
   },
   {
+   "key": "data/sprite/¸ó½ºÅÍ/dullahan_Á×À½ÀÇ°í¸®.act",
+   "path": "data\\sprite\\몬스터\\dullahan_죽음의고리.act",
+   "source": "data0.grf",
+   "bytes": 209548,
+   "sha256": "6174401de442f4613922c5d2cec19c0b00bef740b21f923797c4da62356a3538"
+  },
+  {
    "key": "data/sprite/¸ó½ºÅÍ/duneyrr.act",
    "path": "data\\sprite\\몬스터\\duneyrr.act",
    "source": "data0.grf",
@@ -710728,6 +711559,20 @@
    "sha256": "18d1cd1b2e8f076a0b2e03a3592ded78958f6d291fa6186c135bb36b6d2a4a4f"
   },
   {
+   "key": "data/sprite/¸ó½ºÅÍ/eclipse_p.act",
+   "path": "data\\sprite\\몬스터\\eclipse_p.act",
+   "source": "data0.grf",
+   "bytes": 105004,
+   "sha256": "98a4f51c9dade51195746da8538beac69122341a2cf126f7e2fbd3d8fca9452a"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/eclipse_p.spr",
+   "path": "data\\sprite\\몬스터\\eclipse_p.spr",
+   "source": "data0.grf",
+   "bytes": 26881,
+   "sha256": "da7bb64f8bf2b011031e6712f32355ad08a74f3a70aac47d2944245c0489c3e3"
+  },
+  {
    "key": "data/sprite/¸ó½ºÅÍ/eddga.act",
    "path": "data\\sprite\\몬스터\\eddga.act",
    "source": "data0.grf",
@@ -710754,6 +711599,174 @@
    "source": "data0.grf",
    "bytes": 50459,
    "sha256": "d1deb314c43701f8e9d7d162ef37e91d81551b0d65fc6e137dba29c50ba8dd25"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/el_agni_l.act",
+   "path": "data\\sprite\\몬스터\\el_agni_l.act",
+   "source": "data0.grf",
+   "bytes": 148244,
+   "sha256": "c9b304e56e83534147a29c08a07a61a2eca1eab8b12cd541627c4970ca57090a"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/el_agni_l.spr",
+   "path": "data\\sprite\\몬스터\\el_agni_l.spr",
+   "source": "data0.grf",
+   "bytes": 1604337,
+   "sha256": "edd6cb45d8879f1189904ac391b74931bad1517f1669bd5f8e2f6af2ec80e888"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/el_agni_m.act",
+   "path": "data\\sprite\\몬스터\\el_agni_m.act",
+   "source": "data0.grf",
+   "bytes": 136980,
+   "sha256": "bf4cc6b5c65c36af56f8a3d60e3257bb2e569d1ececac39423d47c610e2da351"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/el_agni_m.spr",
+   "path": "data\\sprite\\몬스터\\el_agni_m.spr",
+   "source": "data0.grf",
+   "bytes": 903630,
+   "sha256": "5640031028f69655ed4b65a94d3f028d6513566ce3c59de8a5ac462a2e677228"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/el_agni_s.act",
+   "path": "data\\sprite\\몬스터\\el_agni_s.act",
+   "source": "data0.grf",
+   "bytes": 53204,
+   "sha256": "a74ab640970da61b8e02c72297a6826d92dcb14b69f0b14449ff2d137a138cdd"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/el_agni_s.spr",
+   "path": "data\\sprite\\몬스터\\el_agni_s.spr",
+   "source": "data0.grf",
+   "bytes": 1317736,
+   "sha256": "20b845f73f1d41677dff787690b7970a821826664047a30624821f42c45e28f7"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/el_aqua_l.act",
+   "path": "data\\sprite\\몬스터\\el_aqua_l.act",
+   "source": "data0.grf",
+   "bytes": 228148,
+   "sha256": "1dc2d1ce308915aaf043f3137e92b45a7a47d2bf8c809627fe44e13971333fb2"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/el_aqua_l.spr",
+   "path": "data\\sprite\\몬스터\\el_aqua_l.spr",
+   "source": "data0.grf",
+   "bytes": 966517,
+   "sha256": "054a665522702bc3e3319b7b585bede8aec683d722b1301d05a05d916618553d"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/el_aqua_m.act",
+   "path": "data\\sprite\\몬스터\\el_aqua_m.act",
+   "source": "data0.grf",
+   "bytes": 104420,
+   "sha256": "bed8324ac4c43eee7617c4fb2cd773dde2a7dfb269f42b96a537ad88e570e221"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/el_aqua_m.spr",
+   "path": "data\\sprite\\몬스터\\el_aqua_m.spr",
+   "source": "data0.grf",
+   "bytes": 540774,
+   "sha256": "f89b923cedc870b6920ab6ab8b8199342c52bc16af489657c7577c61dc8e0cd9"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/el_aqua_s.act",
+   "path": "data\\sprite\\몬스터\\el_aqua_s.act",
+   "source": "data0.grf",
+   "bytes": 168484,
+   "sha256": "00d63c7852e1021a473c644b35219b3d03e77ed1ce99bee34db29b27b840aca1"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/el_aqua_s.spr",
+   "path": "data\\sprite\\몬스터\\el_aqua_s.spr",
+   "source": "data0.grf",
+   "bytes": 328200,
+   "sha256": "ad7b2b494eb33bdf8428af0944e638b307e076bb6900c96b441f04cb9e7af5e2"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/el_tera_l.act",
+   "path": "data\\sprite\\몬스터\\el_tera_l.act",
+   "source": "data0.grf",
+   "bytes": 117268,
+   "sha256": "e7f584340838c5a8c6221b4dab12c71eec0356f6d77eb025e0fd0ff9db378a40"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/el_tera_l.spr",
+   "path": "data\\sprite\\몬스터\\el_tera_l.spr",
+   "source": "data0.grf",
+   "bytes": 475331,
+   "sha256": "9dcc6fb9bfa6eeb88b5dc43602209a57c77874c41b27c15194644b8d545700ec"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/el_tera_m.act",
+   "path": "data\\sprite\\몬스터\\el_tera_m.act",
+   "source": "data0.grf",
+   "bytes": 48628,
+   "sha256": "acf3c1fbd4449d4658287c4562a19b5ae52c9ad0ec32766948b19ffea02abd13"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/el_tera_m.spr",
+   "path": "data\\sprite\\몬스터\\el_tera_m.spr",
+   "source": "data0.grf",
+   "bytes": 143554,
+   "sha256": "c277b1760415a235b5f8bcca007e93e7fbcaff56913108753e3219e2b77398f6"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/el_tera_s.act",
+   "path": "data\\sprite\\몬스터\\el_tera_s.act",
+   "source": "data0.grf",
+   "bytes": 38356,
+   "sha256": "04459bf1eb7905b9dc613be354c8d3185b2d1720f7566360869e073b363939a3"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/el_tera_s.spr",
+   "path": "data\\sprite\\몬스터\\el_tera_s.spr",
+   "source": "data0.grf",
+   "bytes": 28131,
+   "sha256": "0e882393fcae828cb9c130049d11854ccab5408963bc9f2dd36c6caf4520a850"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/el_ventus_l.act",
+   "path": "data\\sprite\\몬스터\\el_ventus_l.act",
+   "source": "data0.grf",
+   "bytes": 161092,
+   "sha256": "a04c8b6eab682b8bc8302be6ec6b0e712151a5fa8b3d64cc1730572c5ef5f49a"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/el_ventus_l.spr",
+   "path": "data\\sprite\\몬스터\\el_ventus_l.spr",
+   "source": "data0.grf",
+   "bytes": 382232,
+   "sha256": "c2ee82f2d0bfc9a29007aa98654c719323410746ba85f65de1f31f1cc8260da7"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/el_ventus_m.act",
+   "path": "data\\sprite\\몬스터\\el_ventus_m.act",
+   "source": "data0.grf",
+   "bytes": 159860,
+   "sha256": "293704755080912cf76565dc536908233756b5d3e4af0a11214f6a8644631a15"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/el_ventus_m.spr",
+   "path": "data\\sprite\\몬스터\\el_ventus_m.spr",
+   "source": "data0.grf",
+   "bytes": 333395,
+   "sha256": "2a0951c581698c3f87896547b37287bb6bdcdde898f2608163a5cdceb4b4fc42"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/el_ventus_s.act",
+   "path": "data\\sprite\\몬스터\\el_ventus_s.act",
+   "source": "data0.grf",
+   "bytes": 124484,
+   "sha256": "410b2ea9a6dc33fc43938ee3a1f18263eb738bcf26cb1a17ffcbae0f95512a21"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/el_ventus_s.spr",
+   "path": "data\\sprite\\몬스터\\el_ventus_s.spr",
+   "source": "data0.grf",
+   "bytes": 231972,
+   "sha256": "0c97c6c3a80e6b91b6fe6db5d314f8ade16d806b37bcfafde722922f1712b194"
   },
   {
    "key": "data/sprite/¸ó½ºÅÍ/elder.act",
@@ -710966,6 +711979,20 @@
    "sha256": "8d485ebbef99923934d36407f45cfa66475629b949e817c232aca30ff201c7ab"
   },
   {
+   "key": "data/sprite/¸ó½ºÅÍ/event_ricecake.act",
+   "path": "data\\sprite\\몬스터\\event_ricecake.act",
+   "source": "data0.grf",
+   "bytes": 109804,
+   "sha256": "5c7deb1024a0f000b4985b3768d0022ee900e4ccde2f7540252e51ff1c1fb38d"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/event_ricecake.spr",
+   "path": "data\\sprite\\몬스터\\event_ricecake.spr",
+   "source": "data0.grf",
+   "bytes": 150348,
+   "sha256": "cdb4682a2df9ecb51a9759825b1a92d5b2ba47e912663f5ddba69dc1ae3ff72d"
+  },
+  {
    "key": "data/sprite/¸ó½ºÅÍ/evil_cloud_hermit.act",
    "path": "data\\sprite\\몬스터\\evil_cloud_hermit.act",
    "source": "data0.grf",
@@ -711076,6 +712103,20 @@
    "source": "data0.grf",
    "bytes": 468241,
    "sha256": "c7e3cae53c5192bfc176ec58c5b163761f4c1c6e95e83c62b345a8f6ed1015a0"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/f_gamemaster.act",
+   "path": "data\\sprite\\몬스터\\f_gamemaster.act",
+   "source": "data0.grf",
+   "bytes": 30964,
+   "sha256": "4298f3231b03d810ce9292e906690eaa18387ed1e9b0cf5a6178cc22f6663fa2"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/f_gamemaster.spr",
+   "path": "data\\sprite\\몬스터\\f_gamemaster.spr",
+   "source": "data0.grf",
+   "bytes": 198916,
+   "sha256": "3dead99c2530e9db6fbf8c6000d764fb33905521e2b8e46838a0658ee1255c5e"
   },
   {
    "key": "data/sprite/¸ó½ºÅÍ/fabre.act",
@@ -711904,6 +712945,27 @@
    "sha256": "ba9fe9b643813355602b25c5b27db32b76e19c293989d2ca6430997c22614623"
   },
   {
+   "key": "data/sprite/¸ó½ºÅÍ/goblin_leader_¸ÚÁøÈÖÀå.act",
+   "path": "data\\sprite\\몬스터\\goblin_leader_멋진휘장.act",
+   "source": "data0.grf",
+   "bytes": 182868,
+   "sha256": "7912b74cbc1dcc4e2d6726ea1cb992d253f7ac6ea70d80b6fd14628945f6ede1"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/gobline_xmas.act",
+   "path": "data\\sprite\\몬스터\\gobline_xmas.act",
+   "source": "data0.grf",
+   "bytes": 132340,
+   "sha256": "c0613b3517ff3bfc283e58e1168b649168158711811e9d5eaf600a91801dc99d"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/gobline_xmas.spr",
+   "path": "data\\sprite\\몬스터\\gobline_xmas.spr",
+   "source": "data0.grf",
+   "bytes": 88042,
+   "sha256": "35a82135dc75d50b7829098e2b3fa7ff8546cc84ad440f25343b1a49838af45b"
+  },
+  {
    "key": "data/sprite/¸ó½ºÅÍ/golden_bug.act",
    "path": "data\\sprite\\몬스터\\golden_bug.act",
    "source": "data0.grf",
@@ -711930,6 +712992,13 @@
    "source": "data0.grf",
    "bytes": 628238,
    "sha256": "c53c5e95cb684aacb5b67a861b7dabed1daa3b15dd24f13e2eeda179ba5394ed"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/golem_ÅÂ¿±.act",
+   "path": "data\\sprite\\몬스터\\golem_태엽.act",
+   "source": "data0.grf",
+   "bytes": 128548,
+   "sha256": "6f6b6c0720864231158c39285c5109c906238977a1a578e7decb02882a6874ac"
   },
   {
    "key": "data/sprite/¸ó½ºÅÍ/gopinich.act",
@@ -712632,6 +713701,13 @@
    "sha256": "215ff30b7247e2bb2c5189b30bf94bd879353e0b46649dfeb289dd09ade8e683"
   },
   {
+   "key": "data/sprite/¸ó½ºÅÍ/imp_»Ôº¸È£´ë.act",
+   "path": "data\\sprite\\몬스터\\imp_뿔보호대.act",
+   "source": "data0.grf",
+   "bytes": 61628,
+   "sha256": "c093bd0445d99704cc35daa719ef16e843a70acfd023b87c9a88f748504c9ba0"
+  },
+  {
    "key": "data/sprite/¸ó½ºÅÍ/incantation_samurai.act",
    "path": "data\\sprite\\몬스터\\incantation_samurai.act",
    "source": "data0.grf",
@@ -712674,6 +713750,13 @@
    "sha256": "261e647066b6787be36188c231febf326557874033af81dfd4b0908e8a663ce5"
   },
   {
+   "key": "data/sprite/¸ó½ºÅÍ/incubus_¹«µµÈ¸°¡¸é.act",
+   "path": "data\\sprite\\몬스터\\incubus_무도회가면.act",
+   "source": "data0.grf",
+   "bytes": 151308,
+   "sha256": "a8dcc49620f223c6cd4cc3d547f76d2e0ff764dd107ef4c79de9337516abcb42"
+  },
+  {
    "key": "data/sprite/¸ó½ºÅÍ/injustice.act",
    "path": "data\\sprite\\몬스터\\injustice.act",
    "source": "data0.grf",
@@ -712714,6 +713797,13 @@
    "source": "data0.grf",
    "bytes": 302734,
    "sha256": "43bc345a3aeceb321a2bf6dbd89d5dd3d082730709ed2600978cd7dfc040c01a"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/isis_Å¬·¹¿ÀÆÄÆ®¶ó¸Ó¸®¶ì.act",
+   "path": "data\\sprite\\몬스터\\isis_클레오파트라머리띠.act",
+   "source": "data0.grf",
+   "bytes": 100484,
+   "sha256": "ef8553352e4438fb186b368da740125999d1d5118574373a19fe752d321a8d67"
   },
   {
    "key": "data/sprite/¸ó½ºÅÍ/jaguar.act",
@@ -713388,6 +714478,13 @@
    "sha256": "bd980b3aeb9fa14ad20564e93aed576a6b401e13bce4589eca16fe3357325047"
   },
   {
+   "key": "data/sprite/¸ó½ºÅÍ/leaf_cat_ÃÊ·Ïº¹ÁÖ¸Ó´Ï.act",
+   "path": "data\\sprite\\몬스터\\leaf_cat_초록복주머니.act",
+   "source": "data0.grf",
+   "bytes": 183924,
+   "sha256": "38fe77d5e7f8ae1a066155c3996cf008687240080e18f466e6be90dc07fd10e2"
+  },
+  {
    "key": "data/sprite/¸ó½ºÅÍ/leak.act",
    "path": "data\\sprite\\몬스터\\leak.act",
    "source": "data0.grf",
@@ -713556,6 +714653,13 @@
    "sha256": "dde0c9b25c99daaac18bc7dda7a0bd5cbe6fa76b5c5a515c161ff3a042a56da4"
   },
   {
+   "key": "data/sprite/¸ó½ºÅÍ/loli_ruri_ÆÐ¼Ç¾È°æ.act",
+   "path": "data\\sprite\\몬스터\\loli_ruri_패션안경.act",
+   "source": "data0.grf",
+   "bytes": 137284,
+   "sha256": "c90ca6c512f188f7ee4f404e7597c97f42acc7e47e69b6452a384c0a8f3335ef"
+  },
+  {
    "key": "data/sprite/¸ó½ºÅÍ/lora.act",
    "path": "data\\sprite\\몬스터\\lora.act",
    "source": "data0.grf",
@@ -713626,6 +714730,13 @@
    "sha256": "d2dc51285f39d62592fae95049805b4c337bdf6d53915cf9d47e6c5e710abc16"
   },
   {
+   "key": "data/sprite/¸ó½ºÅÍ/lunatic_¸®º».act",
+   "path": "data\\sprite\\몬스터\\lunatic_리본.act",
+   "source": "data0.grf",
+   "bytes": 189132,
+   "sha256": "0211dbb4f7d6ba5585d2da4421f9893fba8978cf7e86ba7fd58c1d4edcf5ac1f"
+  },
+  {
    "key": "data/sprite/¸ó½ºÅÍ/lune.act",
    "path": "data\\sprite\\몬스터\\lune.act",
    "source": "data0.grf",
@@ -713638,6 +714749,34 @@
    "source": "data0.grf",
    "bytes": 468241,
    "sha256": "ca822f6aa357f4b1e974386ba3ce4acae96abb8b97e12a1de5fa6aed9e4812d5"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/m_gamemaster.act",
+   "path": "data\\sprite\\몬스터\\m_gamemaster.act",
+   "source": "data0.grf",
+   "bytes": 32724,
+   "sha256": "b0ce35d74034bca9a562ac14b4752bba5dd0273767e105927beb83dbafbdbcc3"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/m_gamemaster.spr",
+   "path": "data\\sprite\\몬스터\\m_gamemaster.spr",
+   "source": "data0.grf",
+   "bytes": 231336,
+   "sha256": "3a4eade092e24bfe3a331f20f3f550db62ee622cd9a6019baa24eeeadb76d2c6"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/m_loki.act",
+   "path": "data\\sprite\\몬스터\\m_loki.act",
+   "source": "data0.grf",
+   "bytes": 36284,
+   "sha256": "4409e9ab66d294e74132c748cb6e135e119f9074b5ab0ab12903426b2c62133c"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/m_loki.spr",
+   "path": "data\\sprite\\몬스터\\m_loki.spr",
+   "source": "data0.grf",
+   "bytes": 164303,
+   "sha256": "f7d2154114d89325992ccb7f450d6f89d67700f15dcb6b3787f3e4aa886ec5b7"
   },
   {
    "key": "data/sprite/¸ó½ºÅÍ/magaleta.act",
@@ -713850,6 +714989,13 @@
    "sha256": "62917affbe3b748ec48a303c23713bc6cd11065a2bb342361a54d5bac24d3db2"
   },
   {
+   "key": "data/sprite/¸ó½ºÅÍ/marionette_º°¸ð¾ç¸Ó¸®¶ì.act",
+   "path": "data\\sprite\\몬스터\\marionette_별모양머리띠.act",
+   "source": "data0.grf",
+   "bytes": 137620,
+   "sha256": "3b52eeb83997ce5595a3bdc767e50c026ea6efcd110fdf451cb0a7bf6ec946fa"
+  },
+  {
    "key": "data/sprite/¸ó½ºÅÍ/marse.act",
    "path": "data\\sprite\\몬스터\\marse.act",
    "source": "data0.grf",
@@ -713974,6 +715120,13 @@
    "source": "data0.grf",
    "bytes": 415749,
    "sha256": "260e02d9c9e5d101ba07c2d795b559b0e2c9cd8ad3fa2a42d409138b0e21602b"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/medusa_¿©¿ÕÀÇÄÚ·Î³Ý.act",
+   "path": "data\\sprite\\몬스터\\medusa_여왕의코로넷.act",
+   "source": "data0.grf",
+   "bytes": 265316,
+   "sha256": "dcfd5c2e61563b40b14369afbe1ca14dca9b5d23a5336b10ffc6bae28d8aee70"
   },
   {
    "key": "data/sprite/¸ó½ºÅÍ/megalith.act",
@@ -714156,6 +715309,13 @@
    "source": "data0.grf",
    "bytes": 461715,
    "sha256": "95ff3339b691b95a8fddfdbdee15ed8e3383e69c45acc9e00026f0e8108681ef"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/miyabi_ningyo_¿©¸§ºÎÃ¤.act",
+   "path": "data\\sprite\\몬스터\\miyabi_ningyo_여름부채.act",
+   "source": "data0.grf",
+   "bytes": 122500,
+   "sha256": "fb9a39b6271f36b9c00487e2dfb54f216eb53196c7caf9a3443f964cc6d9bf9b"
   },
   {
    "key": "data/sprite/¸ó½ºÅÍ/mm_brinaranea.act",
@@ -714408,6 +715568,13 @@
    "source": "data0.grf",
    "bytes": 150674,
    "sha256": "5fdb4ce9e8e525b7967d33fdd2f17dd0e4466241978bb53cada4c10e1ae669ed"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/munak_¿ä¼úºÀ.act",
+   "path": "data\\sprite\\몬스터\\munak_요술봉.act",
+   "source": "data0.grf",
+   "bytes": 107916,
+   "sha256": "f2e41a17a6c45beaea19e684941f28ee33bc2c507d6e946db50e82cf20886eb4"
   },
   {
    "key": "data/sprite/¸ó½ºÅÍ/muscipular.act",
@@ -714690,6 +715857,13 @@
    "sha256": "0d66972d4d11eedbe15c157c5ae39583f8a445be1d4cc130ef97a88181ab105e"
   },
   {
+   "key": "data/sprite/¸ó½ºÅÍ/nightmare_terror_Áö¿ÁÀÇ»Ô.act",
+   "path": "data\\sprite\\몬스터\\nightmare_terror_지옥의뿔.act",
+   "source": "data0.grf",
+   "bytes": 95268,
+   "sha256": "e7f1ecb52f87a6b2e2f6b1860ae55f206d6c1e1f87182ae3f194f023d6ae68b7"
+  },
+  {
    "key": "data/sprite/¸ó½ºÅÍ/nihility_zem.act",
    "path": "data\\sprite\\몬스터\\nihility_zem.act",
    "source": "data0.grf",
@@ -714928,6 +716102,13 @@
    "sha256": "46323f1943705995f4c9839609b5ed05a73543ba2a85f884c36a74a7e2944ca4"
   },
   {
+   "key": "data/sprite/¸ó½ºÅÍ/ork_warrior_²É.act",
+   "path": "data\\sprite\\몬스터\\ork_warrior_꽃.act",
+   "source": "data0.grf",
+   "bytes": 135380,
+   "sha256": "73cd46869b91f8ff7bc7cfc1de13d3417f43b4a5049cf1e5945278aef498651a"
+  },
+  {
    "key": "data/sprite/¸ó½ºÅÍ/osiris.act",
    "path": "data\\sprite\\몬스터\\osiris.act",
    "source": "data0.grf",
@@ -715082,6 +716263,13 @@
    "sha256": "6f528ee0b87d34816b1f82119741d0df2eb0e4df0f7e6fb505c0c84e717ca130"
   },
   {
+   "key": "data/sprite/¸ó½ºÅÍ/pecopeco_³¿ºñ.act",
+   "path": "data\\sprite\\몬스터\\pecopeco_냄비.act",
+   "source": "data0.grf",
+   "bytes": 176564,
+   "sha256": "906018874f6813c4641a514420cedd5018acc70a594cc863309b1421ae7a0b75"
+  },
+  {
    "key": "data/sprite/¸ó½ºÅÍ/penomena.act",
    "path": "data\\sprite\\몬스터\\penomena.act",
    "source": "data0.grf",
@@ -715164,6 +716352,13 @@
    "source": "data0.grf",
    "bytes": 22051,
    "sha256": "5bfd890800305d14258099c11287f0894167bf8cf0f809bd617c37e7b8347b6c"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/petit_º°.act",
+   "path": "data\\sprite\\몬스터\\petit_별.act",
+   "source": "data0.grf",
+   "bytes": 138148,
+   "sha256": "1cadd1e64b6b7c5bf0687290055ea981eed6226786ac070620ff5c6981b1ffdd"
   },
   {
    "key": "data/sprite/¸ó½ºÅÍ/pharaoh.act",
@@ -715276,6 +716471,13 @@
    "source": "data0.grf",
    "bytes": 4062,
    "sha256": "1efbbf6fa8c89eab5791ebee75087279b8718737aea1ded4d0f4e1c2a81bdc85"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/picky_¾Ë²®Áú.act",
+   "path": "data\\sprite\\몬스터\\picky_알껍질.act",
+   "source": "data0.grf",
+   "bytes": 209628,
+   "sha256": "4ed257ec35e7335ea0088f9699cd81ccd12223fbf8306b04ab2a2ce05ffc4075"
   },
   {
    "key": "data/sprite/¸ó½ºÅÍ/piere.act",
@@ -715528,6 +716730,13 @@
    "source": "data0.grf",
    "bytes": 42859,
    "sha256": "35a16a207df6be2ee8ad0a391b752fd62d4983ccd5a129c6540e41414ed7d983"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/poring_Ã¥°¡¹æ.act",
+   "path": "data\\sprite\\몬스터\\poring_책가방.act",
+   "source": "data0.grf",
+   "bytes": 192460,
+   "sha256": "018d321f87e592b277a4faab3b01e2421f34c14b385873e16b0c3a9c10a4ee2b"
   },
   {
    "key": "data/sprite/¸ó½ºÅÍ/pot_dofle.act",
@@ -715992,6 +717201,13 @@
    "sha256": "cf0e10b825d965ef1f5784d4c037ecba537627b4621b8ddab58f51059e6fad7e"
   },
   {
+   "key": "data/sprite/¸ó½ºÅÍ/rocker_¸Þ¶Ñ±â¾È°æ.act",
+   "path": "data\\sprite\\몬스터\\rocker_메뚜기안경.act",
+   "source": "data0.grf",
+   "bytes": 387660,
+   "sha256": "a2497f4fd51a8a729737e6d4e8e8f0fe223cab225279fa9dc347e797f388e28d"
+  },
+  {
    "key": "data/sprite/¸ó½ºÅÍ/roda_frog.act",
    "path": "data\\sprite\\몬스터\\roda_frog.act",
    "source": "data0.grf",
@@ -716188,6 +717404,13 @@
    "sha256": "0ab12cd0b521b9d836e9441d8157a669a40efdb4dfdf28d7c04636ced6319da5"
   },
   {
+   "key": "data/sprite/¸ó½ºÅÍ/savage_babe_·¹ÀÌ½º.act",
+   "path": "data\\sprite\\몬스터\\savage_babe_레이스.act",
+   "source": "data0.grf",
+   "bytes": 169084,
+   "sha256": "940a7732bdb9d55453d375d32a75d2233a8dcde4a4571f55896c95993bfc327b"
+  },
+  {
    "key": "data/sprite/¸ó½ºÅÍ/scorpion.act",
    "path": "data\\sprite\\몬스터\\scorpion.act",
    "source": "data0.grf",
@@ -716354,6 +717577,13 @@
    "source": "data0.grf",
    "bytes": 403821,
    "sha256": "3b0510eee9552c6d3b8f06716ec5f13752fd965e3bb3f39451c1eafab7dfb718"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/shinobi_µÎ·ç¸¶±â¿ë¼ú.act",
+   "path": "data\\sprite\\몬스터\\shinobi_두루마기용술.act",
+   "source": "data0.grf",
+   "bytes": 160516,
+   "sha256": "c3cc254bfe02b69a8b736262717df7aa57c1930fece91b1abc7c82e928b8cbc3"
   },
   {
    "key": "data/sprite/¸ó½ºÅÍ/side_winder.act",
@@ -716552,6 +717782,13 @@
    "sha256": "1ccb3272d92f1dd57a1f53ac92cb85cd59b406ad0fb46bf92b5c5bf869cbf1bc"
   },
   {
+   "key": "data/sprite/¸ó½ºÅÍ/smokie_¸ÓÇÃ·¯.act",
+   "path": "data\\sprite\\몬스터\\smokie_머플러.act",
+   "source": "data0.grf",
+   "bytes": 231484,
+   "sha256": "39b1c984423c2afacb11d7ef98ed125baa96447cd6c656ef7f5f98cd06bbfd2a"
+  },
+  {
    "key": "data/sprite/¸ó½ºÅÍ/snake.act",
    "path": "data\\sprite\\몬스터\\snake.act",
    "source": "data0.grf",
@@ -716592,6 +717829,13 @@
    "source": "data0.grf",
    "bytes": 281994,
    "sha256": "21f126b7715aa5a373134444b04c7b6f7694ae5df9f7e3b3ad0951d133e757ee"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/sohee_¹æ¿ï.act",
+   "path": "data\\sprite\\몬스터\\sohee_방울.act",
+   "source": "data0.grf",
+   "bytes": 177004,
+   "sha256": "4f8bf52f61e657da4a7227f62c65b9b92ff93781f0e1824574e4ea11999631a3"
   },
   {
    "key": "data/sprite/¸ó½ºÅÍ/soheon.act",
@@ -716662,6 +717906,13 @@
    "source": "data0.grf",
    "bytes": 123759,
    "sha256": "8fc8c23d011f2b6f43062d3945d204ecc7eb385f4bcb746ed01addb6f66de1bf"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/spore_¿øÁÖ¹ÎÄ¡¸¶.act",
+   "path": "data\\sprite\\몬스터\\spore_원주민치마.act",
+   "source": "data0.grf",
+   "bytes": 180860,
+   "sha256": "ff0151298126f4a2e6ebb794c0c4ffc7ec0e7f6b8e69ada94994fede76a41031"
   },
   {
    "key": "data/sprite/¸ó½ºÅÍ/spring_rabbit.act",
@@ -716804,6 +718055,13 @@
    "sha256": "82b335bfaaf9de056b5d6f7270cc425ab9973b0f5be79079d6c74c97bdb1da1c"
   },
   {
+   "key": "data/sprite/¸ó½ºÅÍ/stone_shooter_¾ÆÇÁ·ÎÇì¾î.act",
+   "path": "data\\sprite\\몬스터\\stone_shooter_아프로헤어.act",
+   "source": "data0.grf",
+   "bytes": 369076,
+   "sha256": "3938f7db7b7d8478b74e04b1c22f4bc964c1638c6f526c703c17fed8c8cbc482"
+  },
+  {
    "key": "data/sprite/¸ó½ºÅÍ/strouf.act",
    "path": "data\\sprite\\몬스터\\strouf.act",
    "source": "data0.grf",
@@ -716830,6 +718088,27 @@
    "source": "data0.grf",
    "bytes": 402934,
    "sha256": "bc56aaed7d1ffb0938aadf80ca7761164733923952ce60b0d69fb82b1ce660f9"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/succubus_°ËÀº³ªºñ°¡¸é.act",
+   "path": "data\\sprite\\몬스터\\succubus_검은나비가면.act",
+   "source": "data0.grf",
+   "bytes": 184572,
+   "sha256": "b2b82e25cfb84af50515615fc387a2d9ac14bb77b52a682917879b711599a652"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/sweets_drops.act",
+   "path": "data\\sprite\\몬스터\\sweets_drops.act",
+   "source": "data0.grf",
+   "bytes": 110012,
+   "sha256": "5f4e4e75d0755f307064847e61d910197c894ea6904eae941a94b5709f16900e"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/sweets_drops.spr",
+   "path": "data\\sprite\\몬스터\\sweets_drops.spr",
+   "source": "data0.grf",
+   "bytes": 40586,
+   "sha256": "afa95b52d5efbf6decf57121fff03c334ef6269b72e46e5863fad4a4c0f77dc4"
   },
   {
    "key": "data/sprite/¸ó½ºÅÍ/sword_fish.act",
@@ -717826,6 +719105,13 @@
    "sha256": "c4b1694a9d588b15c433999d9672d2f9e7d2ce5b54b8e968c7c4abd44263e020"
   },
   {
+   "key": "data/sprite/¸ó½ºÅÍ/whisper_¿µÈ¥°í¸®_.act",
+   "path": "data\\sprite\\몬스터\\whisper_영혼고리_.act",
+   "source": "data0.grf",
+   "bytes": 121036,
+   "sha256": "c3d80ba5a86b584aee1034b999f1ffcf400ef803d93b38fa7233caeebb6759df"
+  },
+  {
    "key": "data/sprite/¸ó½ºÅÍ/white_plant.act",
    "path": "data\\sprite\\몬스터\\white_plant.act",
    "source": "data0.grf",
@@ -717852,6 +719138,13 @@
    "source": "data0.grf",
    "bytes": 483158,
    "sha256": "b0357daa4d250bde00892ba64fc9a0ac137b36c6c0dfcf5af0eec079d664076c"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/wicked_nymph_¿Á³ë¸®°³.act",
+   "path": "data\\sprite\\몬스터\\wicked_nymph_옥노리개.act",
+   "source": "data0.grf",
+   "bytes": 146748,
+   "sha256": "a194bc4c3d000e629857a7c5c4995057a1154561ea7c4f0839c806148503994a"
   },
   {
    "key": "data/sprite/¸ó½ºÅÍ/wild_ginseng.act",
@@ -718050,6 +719343,34 @@
    "sha256": "61df13ea59d555adabf1f3e4a76c109c738359c159762e9471105908678b9a8b"
   },
   {
+   "key": "data/sprite/¸ó½ºÅÍ/xm_teddy_bear.act",
+   "path": "data\\sprite\\몬스터\\xm_teddy_bear.act",
+   "source": "data0.grf",
+   "bytes": 66676,
+   "sha256": "acaf3551582477cf63de83411d44d2c0ef6567a174fa83c46fa118fbc1c0008e"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/xm_teddy_bear.spr",
+   "path": "data\\sprite\\몬스터\\xm_teddy_bear.spr",
+   "source": "data0.grf",
+   "bytes": 33655,
+   "sha256": "1028c12c31fd6b09e744446778a7b8918474b042ceba369655e3bfcabac8e3b9"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/xmas_lunatic.act",
+   "path": "data\\sprite\\몬스터\\xmas_lunatic.act",
+   "source": "data0.grf",
+   "bytes": 188956,
+   "sha256": "e2cb7285247201a1cbb3783b18cee6dcecfa37194a2a51cb7256183c5e4a89db"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/xmas_lunatic.spr",
+   "path": "data\\sprite\\몬스터\\xmas_lunatic.spr",
+   "source": "data0.grf",
+   "bytes": 37489,
+   "sha256": "ebaf6e1e8b0a42c69fc7db14b217472e13ad17ed862bed0c36f50ead2558c9f3"
+  },
+  {
    "key": "data/sprite/¸ó½ºÅÍ/yell_flower.act",
    "path": "data\\sprite\\몬스터\\yell_flower.act",
    "source": "data0.grf",
@@ -718104,6 +719425,13 @@
    "source": "data0.grf",
    "bytes": 47820,
    "sha256": "9d9b94762e5526677ec95bd813cda1e798f1bbca32e362e034c29eee41dcaea6"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/yoyo_¸Ó¸®¶ì.act",
+   "path": "data\\sprite\\몬스터\\yoyo_머리띠.act",
+   "source": "data0.grf",
+   "bytes": 164204,
+   "sha256": "b6944f33a66c852470b172e9590499432adcd55ad544ce3cc30443c96a4139d7"
   },
   {
    "key": "data/sprite/¸ó½ºÅÍ/zakudam.act",
@@ -811118,6 +812446,20 @@
    "sha256": "bd3568f5ad37d75fe411066d2a4188bd6b4245f15ae5cf0d6299f362f29f0d08"
   },
   {
+   "key": "data/sprite/ÀÎ°£Á·/¸öÅë/³²/°Ë¿ëº´.act",
+   "path": "data\\sprite\\인간족\\몸통\\남\\검용병.act",
+   "source": "data0.grf",
+   "bytes": 43860,
+   "sha256": "83c51ab588d24730649c95ddaf08ed6db70af918156378661f70f8947e35ce68"
+  },
+  {
+   "key": "data/sprite/ÀÎ°£Á·/¸öÅë/³²/°Ë¿ëº´.spr",
+   "path": "data\\sprite\\인간족\\몸통\\남\\검용병.spr",
+   "source": "data0.grf",
+   "bytes": 115956,
+   "sha256": "ec807fe1b617bba5c52293897144898f8f93c9c540d8d72e18752c7c8990c880"
+  },
+  {
    "key": "data/sprite/ÀÎ°£Á·/¸öÅë/³²/°áÈ¥_³².act",
    "path": "data\\sprite\\인간족\\몸통\\남\\결혼_남.act",
    "source": "data0.grf",
@@ -811746,6 +813088,20 @@
    "source": "data0.grf",
    "bytes": 207041,
    "sha256": "db6372fd7482e3e47e398fa93b1afc35b82b2ca0e069e80c4a9f8f5fef628c61"
+  },
+  {
+   "key": "data/sprite/ÀÎ°£Á·/¸öÅë/³²/Ã¢¿ëº´.act",
+   "path": "data\\sprite\\인간족\\몸통\\남\\창용병.act",
+   "source": "data0.grf",
+   "bytes": 44628,
+   "sha256": "f169a56a27f48028c89f58b7a36a1a144445e719bbdb81b480fcaccebffe4cd5"
+  },
+  {
+   "key": "data/sprite/ÀÎ°£Á·/¸öÅë/³²/Ã¢¿ëº´.spr",
+   "path": "data\\sprite\\인간족\\몸통\\남\\창용병.spr",
+   "source": "data0.grf",
+   "bytes": 130226,
+   "sha256": "2f27459b0639e2b68742d3586859734b5be93702d30fd4bfbdf5a52d71575644"
   },
   {
    "key": "data/sprite/ÀÎ°£Á·/¸öÅë/³²/Ã¨ÇÇ¿Â_³².act",
@@ -813412,6 +814768,20 @@
    "source": "data0.grf",
    "bytes": 189624,
    "sha256": "9818c7d341cec57ca87a71a6c58f2415e9194ce519f3c7efd7d0232f6944d960"
+  },
+  {
+   "key": "data/sprite/ÀÎ°£Á·/¸öÅë/¿©/È°¿ëº´.act",
+   "path": "data\\sprite\\인간족\\몸통\\여\\활용병.act",
+   "source": "data0.grf",
+   "bytes": 46676,
+   "sha256": "b0eb441da702bacfe3a44ba0cce371ce229f0777516ca0cd31714c8178ab0514"
+  },
+  {
+   "key": "data/sprite/ÀÎ°£Á·/¸öÅë/¿©/È°¿ëº´.spr",
+   "path": "data\\sprite\\인간족\\몸통\\여\\활용병.spr",
+   "source": "data0.grf",
+   "bytes": 115125,
+   "sha256": "75020c374b8a75b050b3d26d3d27917e3bb7339704a324cc4de36915a624352a"
   },
   {
    "key": "data/sprite/ÀÎ°£Á·/¸ùÅ©/¸ùÅ©_³²_³ÊÅ¬.act",
@@ -908473,6 +909843,48 @@
    "sha256": "83f7e29ce69604ac5473895e2ed27db92681d0bbcc1b62f5d0fd42a084224d0d"
   },
   {
+   "key": "data/wav/amistr_h2_attack1.wav",
+   "path": "data\\wav\\amistr_h2_attack1.wav",
+   "source": "data0.grf",
+   "bytes": 22272,
+   "sha256": "34b2d90a9448c557935931d324e9c8f9c474dd3f7b06069d25a2753c60a58d57"
+  },
+  {
+   "key": "data/wav/amistr_h2_attack2.wav",
+   "path": "data\\wav\\amistr_h2_attack2.wav",
+   "source": "data0.grf",
+   "bytes": 25320,
+   "sha256": "4f2faf73dcc0dabf8f68494b8b48bba9950c578c91adbe96a368aed0110e1ead"
+  },
+  {
+   "key": "data/wav/amistr_h2_damage.wav",
+   "path": "data\\wav\\amistr_h2_damage.wav",
+   "source": "data0.grf",
+   "bytes": 17742,
+   "sha256": "ac33fb558bc2f458eecf95aadfc1642d715231197b5b367d7c3dd421e0d2acf5"
+  },
+  {
+   "key": "data/wav/amistr_h_attack1.wav",
+   "path": "data\\wav\\amistr_h_attack1.wav",
+   "source": "data0.grf",
+   "bytes": 16712,
+   "sha256": "c26f15e646ed29a7fff3e74cbc7d43c50552218fa4c143071130b035bbb29d35"
+  },
+  {
+   "key": "data/wav/amistr_h_attack2.wav",
+   "path": "data\\wav\\amistr_h_attack2.wav",
+   "source": "data0.grf",
+   "bytes": 21134,
+   "sha256": "8ce5fa04937c1cf0aa93eb5627ccbbfaafad7c3fa4088337312623abf05579a8"
+  },
+  {
+   "key": "data/wav/amistr_h_damage.wav",
+   "path": "data\\wav\\amistr_h_damage.wav",
+   "source": "data0.grf",
+   "bytes": 8404,
+   "sha256": "a8969bd45f52c0695f173a0ad70873c14d266b7414073331d6d956eee28c2caf"
+  },
+  {
    "key": "data/wav/amon_ra_attack.wav",
    "path": "data\\wav\\amon_ra_attack.wav",
    "source": "data0.grf",
@@ -915170,6 +916582,13 @@
    }
   },
   {
+   "key": "data/wav/event_ricecake_damage.wav",
+   "path": "data\\wav\\event_ricecake_damage.wav",
+   "source": "data0.grf",
+   "bytes": 24598,
+   "sha256": "7fb84f5abfb1c6577a9b8758896e9c16852057d16ca9f7e401ddf61ed2ec8ba2"
+  },
+  {
    "key": "data/wav/evil_cloud_hermit_attack.wav",
    "path": "data\\wav\\evil_cloud_hermit_attack.wav",
    "source": "data0.grf",
@@ -915423,6 +916842,69 @@
    "source": "data0.grf",
    "bytes": 62730,
    "sha256": "0b8aca4d915c3ac74841efc378f7ce269ea612b1987aeb5430c40549f582fad9"
+  },
+  {
+   "key": "data/wav/filir_attack1.wav",
+   "path": "data\\wav\\filir_attack1.wav",
+   "source": "data0.grf",
+   "bytes": 18300,
+   "sha256": "733565e407a4a6ef456687ef3d50e78e094d3ee287dacfb3a5b33e2bbbaee162"
+  },
+  {
+   "key": "data/wav/filir_attack2.wav",
+   "path": "data\\wav\\filir_attack2.wav",
+   "source": "data0.grf",
+   "bytes": 12150,
+   "sha256": "d642b3e81cc9519d26dfcd1e4038ae2c1d197844b787e39c8cb5917fb1546948"
+  },
+  {
+   "key": "data/wav/filir_damage.wav",
+   "path": "data\\wav\\filir_damage.wav",
+   "source": "data0.grf",
+   "bytes": 10500,
+   "sha256": "08f000b87254b7c89cf944238b47524382f61c47be41b53fde4529f102c46ed6"
+  },
+  {
+   "key": "data/wav/filir_h2_attack1.wav",
+   "path": "data\\wav\\filir_h2_attack1.wav",
+   "source": "data0.grf",
+   "bytes": 22176,
+   "sha256": "0a0bf5b5679a2d0a02268a496d397a5007262940dd8d78108adf1b967fdcf853"
+  },
+  {
+   "key": "data/wav/filir_h2_attack2.wav",
+   "path": "data\\wav\\filir_h2_attack2.wav",
+   "source": "data0.grf",
+   "bytes": 18888,
+   "sha256": "48f5048f95c0724202ec7a8832ab968d3a0c36718c891b71161563912b9e0a00"
+  },
+  {
+   "key": "data/wav/filir_h2_damage.wav",
+   "path": "data\\wav\\filir_h2_damage.wav",
+   "source": "data0.grf",
+   "bytes": 12452,
+   "sha256": "4ac0ad5a0a2e27167aa70d300f6676d8bf6dc4dc7b05e4fbb1c832020b1c5190"
+  },
+  {
+   "key": "data/wav/filir_h_attack1.wav",
+   "path": "data\\wav\\filir_h_attack1.wav",
+   "source": "data0.grf",
+   "bytes": 31648,
+   "sha256": "c3830bf40d71d356d2a735eabef5b0817241211c61e734d06a9e82488e6afc8a"
+  },
+  {
+   "key": "data/wav/filir_h_attack2.wav",
+   "path": "data\\wav\\filir_h_attack2.wav",
+   "source": "data0.grf",
+   "bytes": 31616,
+   "sha256": "6762d9371234b1a63f4ac148a6d0481761791c20a12d50d450f207f2dbeb28da"
+  },
+  {
+   "key": "data/wav/filir_h_damage.wav",
+   "path": "data\\wav\\filir_h_damage.wav",
+   "source": "data0.grf",
+   "bytes": 12500,
+   "sha256": "4c27ab15ae70c8dde70580a5881cfb3b573bdd5321bb0035564ab8ee1142e539"
   },
   {
    "key": "data/wav/flame_skull_die.wav",
@@ -916423,6 +917905,90 @@
    "source": "data0.grf",
    "bytes": 10276,
    "sha256": "d05890caf3fef8afd84e3ce7033830866e2afc599690602310fb8ab43b714ee3"
+  },
+  {
+   "key": "data/wav/ho_ami_1_attack1.wav",
+   "path": "data\\wav\\ho_ami_1_attack1.wav",
+   "source": "data0.grf",
+   "bytes": 11862,
+   "sha256": "c1c2265ddfa554a98eccdeb1bc244b4cb8e8a974d5f927f904a7d6138b098de7"
+  },
+  {
+   "key": "data/wav/ho_ami_1_attack2.wav",
+   "path": "data\\wav\\ho_ami_1_attack2.wav",
+   "source": "data0.grf",
+   "bytes": 5062,
+   "sha256": "42fd8ebfe12d94d1cf45d0394a2ca060ed4715aa05f525f086676284b4c879e5"
+  },
+  {
+   "key": "data/wav/ho_ami_1_damage.wav",
+   "path": "data\\wav\\ho_ami_1_damage.wav",
+   "source": "data0.grf",
+   "bytes": 5252,
+   "sha256": "71676e71551b386143bf0b41ff88df6abbc15fa90fb89fec3475cdadfdb1fe2c"
+  },
+  {
+   "key": "data/wav/ho_ami_2_attack1.wav",
+   "path": "data\\wav\\ho_ami_2_attack1.wav",
+   "source": "data0.grf",
+   "bytes": 6468,
+   "sha256": "715a307376951043fe34e880ae7627bfbdb994025243a26f50345257251d28a9"
+  },
+  {
+   "key": "data/wav/ho_ami_2_attack2.wav",
+   "path": "data\\wav\\ho_ami_2_attack2.wav",
+   "source": "data0.grf",
+   "bytes": 7980,
+   "sha256": "b93ba3857902ec43264d193ba0a814197c66866db7301c120fc5e3e08114e1e3"
+  },
+  {
+   "key": "data/wav/ho_ami_2_damage.wav",
+   "path": "data\\wav\\ho_ami_2_damage.wav",
+   "source": "data0.grf",
+   "bytes": 10248,
+   "sha256": "246b095e7cef061b9a100a1475aa102f3a2465c14fb754385a1c11bd34af76f9"
+  },
+  {
+   "key": "data/wav/ho_fil_1_attack1.wav",
+   "path": "data\\wav\\ho_fil_1_attack1.wav",
+   "source": "data0.grf",
+   "bytes": 4176,
+   "sha256": "1d5419999f3db6c3a5581e5cf52551a5113b05d7b47b94f173aa4387ac6ad5c9"
+  },
+  {
+   "key": "data/wav/ho_fil_1_attack2.wav",
+   "path": "data\\wav\\ho_fil_1_attack2.wav",
+   "source": "data0.grf",
+   "bytes": 10928,
+   "sha256": "79667e2b2096a109c7b00017a3fc197d96eca37ca769f5dec7f232fa22203781"
+  },
+  {
+   "key": "data/wav/ho_fil_1_damage.wav",
+   "path": "data\\wav\\ho_fil_1_damage.wav",
+   "source": "data0.grf",
+   "bytes": 7044,
+   "sha256": "397a42d96bc354ab1cae9ef30a2c282e9bd4bd59f1791e2468adbefc5f03c9e1"
+  },
+  {
+   "key": "data/wav/ho_van_2_attack1.wav",
+   "path": "data\\wav\\ho_van_2_attack1.wav",
+   "source": "data0.grf",
+   "bytes": 19112,
+   "sha256": "dfe915e90962ff1981c7b8adee974848e8126b6e757e4863e4280dc453a604cc"
+  },
+  {
+   "key": "data/wav/ho_van_2_attack2.wav",
+   "path": "data\\wav\\ho_van_2_attack2.wav",
+   "source": "data0.grf",
+   "bytes": 14756,
+   "sha256": "467735b829de9c94ab23b927384d543601dff37d0949080695b63e807b222c21"
+  },
+  {
+   "key": "data/wav/ho_van_2_damage.wav",
+   "path": "data\\wav\\ho_van_2_damage.wav",
+   "source": "data0.grf",
+   "bytes": 9942,
+   "sha256": "f05332cbbbe9f96bd891002363522fff33d43758f3c33a7d3f519fb105a263cb"
   },
   {
    "key": "data/wav/hode_attack.wav",
@@ -917610,6 +919176,69 @@
    "source": "data0.grf",
    "bytes": 11094,
    "sha256": "3e0916256f60a6d175bcc4c534e92318d1236f6e8028d2e5dcfcdb4734b2845e"
+  },
+  {
+   "key": "data/wav/lif_attack1.wav",
+   "path": "data\\wav\\lif_attack1.wav",
+   "source": "data0.grf",
+   "bytes": 13348,
+   "sha256": "0f2c5a51d24101f385f3f7b281647aad119e6058ea3ee3533a5793a436e90aa0"
+  },
+  {
+   "key": "data/wav/lif_attack2.wav",
+   "path": "data\\wav\\lif_attack2.wav",
+   "source": "data0.grf",
+   "bytes": 16830,
+   "sha256": "6782f105e875f0c5b8115f4cf93ff0af1c10d62ea5066b2ec8440e9e4544caf5"
+  },
+  {
+   "key": "data/wav/lif_damage.wav",
+   "path": "data\\wav\\lif_damage.wav",
+   "source": "data0.grf",
+   "bytes": 9314,
+   "sha256": "9cbc9600aea139e3c20358b3ec5f8c51effcf93a8418c4b41f49b2da551f7c2d"
+  },
+  {
+   "key": "data/wav/lif_h2_attack1.wav",
+   "path": "data\\wav\\lif_h2_attack1.wav",
+   "source": "data0.grf",
+   "bytes": 16044,
+   "sha256": "89c6c0be376547bb41c6fbd3288e869a4148b99b9eab41d8460cdef71f74b02f"
+  },
+  {
+   "key": "data/wav/lif_h2_attack2.wav",
+   "path": "data\\wav\\lif_h2_attack2.wav",
+   "source": "data0.grf",
+   "bytes": 14500,
+   "sha256": "87b2ed6ee213c954a3d0620156db3f0540e899b03b4c3813ce4328911f52b28e"
+  },
+  {
+   "key": "data/wav/lif_h2_damage.wav",
+   "path": "data\\wav\\lif_h2_damage.wav",
+   "source": "data0.grf",
+   "bytes": 10430,
+   "sha256": "a0cb1dcbe31ce25dccc71d43ade72fb27912fb48ef68c8e51fa65c0ede0ff56e"
+  },
+  {
+   "key": "data/wav/lif_h_attack1.wav",
+   "path": "data\\wav\\lif_h_attack1.wav",
+   "source": "data0.grf",
+   "bytes": 23426,
+   "sha256": "9ca44fa09da1f767123f731a483efc5b593f4925e83b62378db277ce855a2e4d"
+  },
+  {
+   "key": "data/wav/lif_h_attack2.wav",
+   "path": "data\\wav\\lif_h_attack2.wav",
+   "source": "data0.grf",
+   "bytes": 28232,
+   "sha256": "ae3fc72cdb61f3774555347e6d2dd513f7fc04e237f87ac48cedaefe6905f914"
+  },
+  {
+   "key": "data/wav/lif_h_damage.wav",
+   "path": "data\\wav\\lif_h_damage.wav",
+   "source": "data0.grf",
+   "bytes": 10430,
+   "sha256": "a0cb1dcbe31ce25dccc71d43ade72fb27912fb48ef68c8e51fa65c0ede0ff56e"
   },
   {
    "key": "data/wav/little_fatum_attack.wav",
@@ -923414,6 +925043,69 @@
    "source": "data0.grf",
    "bytes": 8662,
    "sha256": "2da52bec1062180b2e1703819d30f05879128732b94a952400fe8a3d948e4a4e"
+  },
+  {
+   "key": "data/wav/vanilmirth_attack1.wav",
+   "path": "data\\wav\\vanilmirth_attack1.wav",
+   "source": "data0.grf",
+   "bytes": 17668,
+   "sha256": "28179e6a9bc83e65e154f76dc7c80a7fa35fbd65e39e19f47e840ad3107fb4a5"
+  },
+  {
+   "key": "data/wav/vanilmirth_attack2.wav",
+   "path": "data\\wav\\vanilmirth_attack2.wav",
+   "source": "data0.grf",
+   "bytes": 11846,
+   "sha256": "377323394efdc20282d88abae26ba0d79c276721a30a85b7002d1663c40e77f3"
+  },
+  {
+   "key": "data/wav/vanilmirth_damage.wav",
+   "path": "data\\wav\\vanilmirth_damage.wav",
+   "source": "data0.grf",
+   "bytes": 12192,
+   "sha256": "a02d087e84101d18aab65dd37bc53adb0f7b66831404a720a2de6a2c19a710db"
+  },
+  {
+   "key": "data/wav/vanilmirth_h2_attack1.wav",
+   "path": "data\\wav\\vanilmirth_h2_attack1.wav",
+   "source": "data0.grf",
+   "bytes": 22596,
+   "sha256": "5d3982329fd092a1f6be83b51b00f93c7f1850b42d77c51a590036790b7b3c9d"
+  },
+  {
+   "key": "data/wav/vanilmirth_h2_attack2.wav",
+   "path": "data\\wav\\vanilmirth_h2_attack2.wav",
+   "source": "data0.grf",
+   "bytes": 28236,
+   "sha256": "d90b624c41fd79351c49be19197188a8f2cbdc9e01a0edb387bfa0d962ab2ecc"
+  },
+  {
+   "key": "data/wav/vanilmirth_h2_damage.wav",
+   "path": "data\\wav\\vanilmirth_h2_damage.wav",
+   "source": "data0.grf",
+   "bytes": 14464,
+   "sha256": "60efe15b470c91fc9d5e5062846c8722fa1237967a22d3f37808a56df6702b8c"
+  },
+  {
+   "key": "data/wav/vanilmirth_h_attack1.wav",
+   "path": "data\\wav\\vanilmirth_h_attack1.wav",
+   "source": "data0.grf",
+   "bytes": 22662,
+   "sha256": "57f5f7c9dc3edb5d46f9f3321a2d4bfcae4dc6a0125eb91b859edfddf13e1e2a"
+  },
+  {
+   "key": "data/wav/vanilmirth_h_attack2.wav",
+   "path": "data\\wav\\vanilmirth_h_attack2.wav",
+   "source": "data0.grf",
+   "bytes": 39048,
+   "sha256": "cfefb9d4faa59fe577318428d0acd085085649cfc006159e6852a3d92461c9fe"
+  },
+  {
+   "key": "data/wav/vanilmirth_h_damage.wav",
+   "path": "data\\wav\\vanilmirth_h_damage.wav",
+   "source": "data0.grf",
+   "bytes": 11548,
+   "sha256": "19cb15c9091cafc309ee87b8c01d198ed08e36e089f18bf3720af2b6c98ac484"
   },
   {
    "key": "data/wav/vavayaga_attack.wav",

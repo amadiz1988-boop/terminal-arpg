@@ -16,6 +16,7 @@ import Camera from './vendor/rbl/Renderer/Camera.js';
 import EntityEngine from './vendor/rbl/Engine/MapEngine/Entity.js';
 import SkillEngine from './vendor/rbl/Engine/MapEngine/Skill.js';
 import ItemEngine from './vendor/rbl/Engine/MapEngine/Item.js'; // G8L-211 H3: floor items (ITEM_ENTRY / FALL_ENTRY / DISAPPEAR)
+import PetEngine from './vendor/rbl/Engine/MapEngine/Pet.js'; // G8L-211 M1: a pet's emotion (PET_ACT) and accessory / performance (CHANGESTATE_PET)
 import SoundManager from './vendor/rbl/Audio/SoundManager.js';
 import BGM from './vendor/rbl/Audio/BGM.js';
 import AudioPreferences from './vendor/rbl/Preferences/Audio.js';
@@ -173,6 +174,7 @@ const KINDS = [
   ['robe', /^data\/sprite\/\xb7\xce\xba\xea\//i], // 로브
   ['monster', /^data\/sprite\/\xb8\xf3\xbd\xba\xc5\xcd\//i], // 몬스터
   ['npc', /^data\/sprite\/npc\//i], // G8L-211 H4: NPC bodies (DB.getBodyPath data/sprite/npc/)
+  ['homun', /^data\/sprite\/homun\//i], // G8L-211 M1: homunculus bodies (DB.getBodyPath data/sprite/homun/)
   ['item', /^data\/sprite\/\xbe\xc6\xc0\xcc\xc5\xdb\//i], // 아이템 (G8L-211 H3: DB.getItemPath, ground items)
   ['palette', /^data\/palette\//i],
   ['map', /^data\/([^/]+\.(rsw|gnd|gat)$|texture\/|model\/)/i],
@@ -351,6 +353,7 @@ function boot(aliases) {
   EntityEngine();
   SkillEngine();
   ItemEngine();
+  PetEngine();
   // A partial mv cannot use MOVEENTRY11: onEntitySpam also reapplies PC equipment and body.
   const move = hooks.get(PACKET.ZC.NOTIFY_MOVE);
   hooks.set(PACKET.ZC.NOTIFY_MOVE, pkt => {
@@ -434,12 +437,12 @@ export function createRblStage({ scope, mapAlias = null, mapShift = null, tables
     if (ready && BGM.filename) BGM.play(BGM.filename); // already playing it: BGM.js:99 returns
   }
   Background.host = () => Renderer.canvas;
-  const canvas = Renderer.canvas, panel = { width: 0, height: 0, dpr: 1, cx: 0, cy: 0 }, fitted = { ...panel };
+  const canvas = Renderer.canvas, panel = { width: 0, height: 0, dpr: 1, cx: 0, cy: 0, scaleH: 0 }, fitted = { ...panel };
   // Renderer.resize (Renderer/Renderer.js:291-334) with the eye's panel in place of the window. Legacy's camera looks at the hero from the
   // middle of the screen; the eye's hole is off centre (its field's win point), so the projection is shifted, not the canvas: the canvas keeps
   // the LOG's box and with it the reveal clip the other layers use.
   function fit() {
-    const { width, height, dpr, cx, cy } = panel;
+    const { width, height, dpr, cx, cy, scaleH } = panel;
     if (!Renderer.gl || !(width > 0 && height > 0)) return;
     if (Object.keys(panel).every(key => fitted[key] === panel[key])) return;
     Object.assign(fitted, panel);
@@ -452,6 +455,7 @@ export function createRblStage({ scope, mapAlias = null, mapShift = null, tables
     // Clip x' = x + dx * w with w = -z: the view's centre lands at (cx, cy) of the panel.
     projection[8] -= 2 * cx / width - 1;
     projection[9] -= 1 - 2 * cy / height;
+    projection[0] *= scaleH / height; projection[5] *= scaleH / height; // a panel taller than scaleH shows more at the same scale (Legacy keeps vFov, so it would zoom in; eye U1 titlebar bleed)
     PostProcess.recreateFbo(Renderer.gl, canvas.width, canvas.height);
   }
   // Leave the map as Legacy leaves it (Engine/MapEngine.js:864-866, :169); the canvas stays where the eye put it.
@@ -590,8 +594,8 @@ export function createRblStage({ scope, mapAlias = null, mapShift = null, tables
     },
     // The eye's panel (CSS px), its device pixel ratio and where in it the hero stands (cx, cy; the middle by default). Kept until Legacy has
     // its context (the first covered base), then applied; an unchanged panel costs a comparison.
-    size(width, height, dpr, cx = width / 2, cy = height / 2) {
-      panel.width = width; panel.height = height; panel.dpr = dpr > 0 ? dpr : 1; panel.cx = cx; panel.cy = cy;
+    size(width, height, dpr, cx = width / 2, cy = height / 2, scaleH = height) {
+      panel.width = width; panel.height = height; panel.dpr = dpr > 0 ? dpr : 1; panel.cx = cx; panel.cy = cy; panel.scaleH = scaleH;
       fit();
     },
     // The page's sound setting (SoundManager.play scales by its volume, Audio/SoundManager.js:121-127); not saved to Legacy's preferences.

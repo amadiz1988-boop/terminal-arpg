@@ -1,6 +1,6 @@
 import {registerServiceEntry} from './service-entry.mjs';
 import {MerchantController} from './merchant-ui.mjs';
-import {create,zeny,openSurface,closeSurface,merchantFilm,merchantCheer,forgeSoundToggle,roWindow,itemIcon,tabs,previewBagWindow,quantityDialog,displayItem} from './krm-frozen-shared.mjs';
+import {create,zeny,openSurface,closeSurface,merchantFilm,merchantCheer,forgeSoundToggle,roWindow,itemIcon,tabs,previewBagWindow,quantityDialog,tradeConfirmDialog,bindDoubleActivate,displayItem} from './krm-frozen-shared.mjs';
 
 // Preserve the existing shop, film and bag composition; G8L90 adds category controls.
 export function merchantSurface(controller) {
@@ -17,16 +17,54 @@ export function merchantSurface(controller) {
   const updateTotal=()=>{total.textContent=zeny(sum());};
   const foot=create('div','town-service-foot'),confirm=create('button','primary','確定');confirm.type='button';
   const wallet=create('span'),sumLabel=create('span','town-service-total','合計 ');sumLabel.append(total);foot.append(wallet,sumLabel,confirm);
+  // G8L-211 U3/U4 (Legacy NpcStore.js:1022): a single or non-stackable item skips the quantity step; unknown stackability keeps it.
+  const single=(itemId,amount)=>amount===1||window.roAssetResolver?.resolveItemAsset?.(itemId)?.stackable===false;
+  const sellRow=item=>shop?.sell.find(r=>r.inventoryIndex===item.inventoryIndex&&r.itemId===item.itemId);
+  const stop=()=>{queue.length=0;queueAwait=false;paintMulti();};
+  const submit=(row,operation,quantity)=>void controller.submit(shop,row,operation,quantity).then(sent=>{if(sent===false)stop();},e=>{stop();notice.textContent=e.message;});
+  // U3 multi-sell: Native sells one row per command, so the picked rows go out one after another, each after the previous
+  // trade is confirmed and the pushed bag has refreshed the sell rows; a refusal or an unsure result stops the rest.
+  const picked=new Map(),queue=[];let multi=false,queueAwait=false;
+  const pickKey=item=>`${item.inventoryIndex}:${item.itemId}`;
+  const pump=()=>{
+    if(!queue.length||pending()||loading())return;
+    if(queueAwait){
+      if(controller.state==='CONFIRMED'){queueAwait=false;}
+      else if(['REJECTED','UNCERTAIN','CLOSED','CHECKING'].includes(controller.state)){notice.textContent+=`（其餘 ${queue.length} 項未賣出）`;queue.length=0;queueAwait=false;return;}
+      else return;
+    }
+    const next=queue[0],row=sellRow(next);
+    if(row&&row.inventoryGeneration!==lastSnapshot?.inventoryGeneration)return; // wait for the pushed bag after the last trade
+    queue.shift();
+    if(!row){pump();return;}
+    queueAwait=true;submit(row,'SELL',Math.min(next.amount,row.amount));
+  };
   const bagWindow=previewBagWindow(bag,item=>{
     if(mode!=='sell'||pending())return;
     // Inventory index, never itemId alone, selects the authoritative sell row.
-    const row=shop?.sell.find(r=>r.inventoryIndex===item.inventoryIndex&&r.itemId===item.itemId);
+    const row=sellRow(item);
     if(!row)return;
+    if(single(row.itemId,row.amount)){tradeConfirmDialog(scene,'販賣',[{item,quantity:row.amount,unitPrice:row.unitPrice}],()=>submit(row,'SELL',row.amount));return;}
     quantityDialog(scene,'販賣',item,amount=>{
       const input=[...list.querySelectorAll('input')].find(i=>i.dataset.index===String(row.inventoryIndex));
       if(input){input.value=String(Math.min(amount,row.amount));input.dispatchEvent(new Event('input',{bubbles:true}));}
     });
-  },()=>mode==='sell'?'雙擊選擇販賣數量':'道具',{categories:true});
+  },()=>mode==='sell'?'雙擊選擇販賣數量':'道具',{categories:true,select:{active:()=>multi&&mode==='sell',has:item=>picked.has(pickKey(item)),
+    toggle:item=>{const key=pickKey(item);if(picked.has(key))picked.delete(key);else if(sellRow(item))picked.set(key,item);paintMulti();}}});
+  const multiBar=create('div','town-service-foot town-service-multi'),multiToggle=create('button','','多選'),multiSell=create('button','primary','賣出所選');
+  multiToggle.type='button';multiSell.type='button';multiBar.append(multiToggle,multiSell);
+  const paintMulti=()=>{multiBar.hidden=mode!=='sell';multiToggle.setAttribute('aria-pressed',String(multi));multiToggle.textContent=multi?'取消多選':'多選';
+    multiSell.hidden=!multi;multiSell.textContent=`賣出所選（${picked.size}）`;multiSell.disabled=!picked.size||pending()||loading()||queue.length>0;multiToggle.disabled=queue.length>0;};
+  multiToggle.addEventListener('click',()=>{multi=!multi;picked.clear();paintMulti();bagWindow.render();});
+  multiSell.addEventListener('click',()=>{
+    const lines=[...picked.values()].flatMap(item=>{const row=sellRow(item);return row?[{item,row,quantity:row.amount,unitPrice:row.unitPrice}]:[];});
+    if(!lines.length||pending())return;
+    tradeConfirmDialog(scene,'販賣',lines,()=>{
+      queue.splice(0,queue.length,...lines.map(({row})=>({inventoryIndex:row.inventoryIndex,itemId:row.itemId,amount:row.amount})));
+      queueAwait=false;multi=false;picked.clear();paintMulti();bagWindow.render();pump();
+    });
+  });
+  bagWindow.frame.append(multiBar);
   const paintRows=()=>{
     list.replaceChildren(...rows().map(row=>{
       const item={...displayItem(row),...(row.icon?{icon:row.icon}:{})},line=create('label','town-service-trade-row'),qty=create('input');
@@ -39,11 +77,16 @@ export function merchantSurface(controller) {
         qty.value=String(n);quantities.set(row,n);updateTotal();
       });
       const owned=mode==='sell'?create('small','',`持有 ${row.amount}`):null;
+      // U4: a non-stackable offer (equipment) is bought one at a time: double-click goes straight to the confirm window.
+      if(mode==='buy'&&window.roAssetResolver?.resolveItemAsset?.(row.itemId)?.stackable===false){
+        line.title='雙擊購買';
+        bindDoubleActivate(line,()=>{if(!pending()&&!loading()&&shop)tradeConfirmDialog(scene,'購買',[{item,quantity:1,unitPrice:row.unitPrice}],()=>submit(row,'BUY',1));});
+      }
       line.append(itemIcon(item),create('span','town-service-trade-name',item.name),...(owned?[owned]:[]),create('span','town-service-price',zeny(row.unitPrice)),qty);
       return line;
     }));updateTotal();bagWindow.render();
   };
-  const tabbar=tabs([['buy','購買'],['sell','販賣']],id=>{mode=id;categories.hidden=mode!=='buy';categories.style.display=mode==='buy'?stripLayout():'none';quantities.clear();paintRows();});
+  const tabbar=tabs([['buy','購買'],['sell','販賣']],id=>{mode=id;multi=false;picked.clear();paintMulti();categories.hidden=mode!=='buy';categories.style.display=mode==='buy'?stripLayout():'none';quantities.clear();paintRows();});
   // Reuse the shop's existing brown tab component. Desktop shows all nine in a 3x3 grid;
   // the fixed-height mobile host keeps one swipeable row so the item list stays usable.
   const narrow=()=>typeof matchMedia==='function'&&matchMedia('(max-width: 520px)').matches;
@@ -86,7 +129,7 @@ export function merchantSurface(controller) {
       return button;
     }));
     if(state==='CONFIRMED'&&detail?.commandId&&lastReceipt!==detail.commandId){lastReceipt=detail.commandId;merchantCheer(film);}
-    paintRows();
+    paintRows();paintMulti();pump();
     if(compact&&mode==='buy'){
       // Keep the selected tab visible in the swipe row without moving the page.
       const active=categories.querySelector('[aria-selected="true"]');
