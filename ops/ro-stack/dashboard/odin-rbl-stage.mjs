@@ -26,6 +26,8 @@ import glMatrix from './vendor/rbl/Utils/gl-matrix.js';
 import { getContext } from './vendor/rbl/Utils/WebGL.js';
 import { hooks } from './vendor/rbl/__stubs__/Network/NetworkManager.js';
 import Background from './vendor/rbl/__stubs__/UI/Background.js';
+import Guild from './vendor/rbl/__stubs__/Engine/MapEngine/Guild.js'; // G8L-211 guild emblem (odin-rbl-env/Guild.js)
+import Texture from './vendor/rbl/Utils/Texture.js';
 import PACKET from './vendor/rbl/__stubs__/Network/PacketStructure.js';
 import Damage from './vendor/rbl/Renderer/Effects/Damage.js';
 import EffectManager from './vendor/rbl/Renderer/EffectManager.js';
@@ -437,6 +439,7 @@ export function createRblStage({ scope, mapAlias = null, mapShift = null, tables
     if (ready && BGM.filename) BGM.play(BGM.filename); // already playing it: BGM.js:99 returns
   }
   Background.host = () => Renderer.canvas;
+  Object.assign(Guild, { EntityManager, Texture });
   const canvas = Renderer.canvas, panel = { width: 0, height: 0, dpr: 1, cx: 0, cy: 0, scaleH: 0 }, fitted = { ...panel };
   // Renderer.resize (Renderer/Renderer.js:291-334) with the eye's panel in place of the window. Legacy's camera looks at the hero from the
   // middle of the screen; the eye's hole is off centre (its field's win point), so the projection is shifted, not the canvas: the canvas keeps

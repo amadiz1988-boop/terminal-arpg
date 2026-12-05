@@ -43,6 +43,9 @@ export const ROUTES = Object.freeze({
     if (event.hp !== undefined) pkt.hp = event.hp;
     if (event.mhp !== undefined) pkt.maxhp = event.mhp;
     if (event.nm !== undefined) pkt.name = event.nm;
+    // The guild (Native in.gu / gev = the entry packet's GUID / GEmblemVer, clif_sight.inc entry): Entity.set keeps both, and the entry handler asks
+    // for the emblem by them (Engine/MapEngine/Entity.js:275-282). No guild, no field: Legacy draws no emblem for GUID 0.
+    if (Number.isSafeInteger(event.gu) && event.gu > 0) Object.assign(pkt, { GUID: event.gu, GEmblemVer: Number.isSafeInteger(event.gev) ? event.gev : 0 });
     if (event.w) {
       pkt.moveStartTime = event.w.t0;
       pkt.MoveData = [event.x, event.y, event.w.tx, event.w.ty];
