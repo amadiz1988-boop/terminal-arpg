@@ -123,7 +123,7 @@ test('a client file with a deployed .br is offered br, identity otherwise, alway
   ]) for (const encoding of ['br', 'identity']) assert.equal((await ask(path, { 'accept-encoding': encoding }, method)).result, null, `${method} ${path} ${encoding}`);
   // A path that leaves publicRoot is never read, even when a file with a .br is there.
   put('../outside.spr', spr); put('../outside.spr.br', packed);
-  assert.equal((await ask('/ro/client/../../outside.spr', { 'accept-encoding': 'br' })).result, null);
+  assert.equal((await ask('/ro/client/../../../outside.spr', { 'accept-encoding': 'br' })).result, null);
   // A .br without its original: an identity client gets nothing from this route (serveFile's 404), a br client still the .br.
   put('ro/client/fx/orphan.spr.br', brotliCompressSync(spr));
   assert.equal((await ask('/ro/client/fx/orphan.spr', {})).result, null);
