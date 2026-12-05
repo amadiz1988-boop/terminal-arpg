@@ -306,6 +306,7 @@ const browserFiles = [
   "native-log-presentation.js",
   "npc-visual-manifest.js",
   "odin-entities.js",
+  "odin-explore-predict.mjs",
   "odin-explore.mjs",
   "odin-eye-damage.js",
   "odin-eye-glow.js",
