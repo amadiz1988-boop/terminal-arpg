@@ -76,7 +76,7 @@ const display = async page => {
 const direction = async page => {
   await mount(page);
   const rows = [[0, -30, 0, 0], [-30, 0, 0, 2], [0, 30, 0, 4], [30, 0, 0, 6], [20, -20, 0, 7], [-20, -20, 0, 1], [-20, 20, 0, 3], [20, 20, 0, 5],
-    [0, -30, 2, 6], [0, -30, 7, 1], [5, 5, 0, null], [0, 0, 0, null]];
+    [0, -30, 2, 2], [0, -30, 7, 7], [5, 5, 0, null], [0, 0, 0, null]]; // 12/06 camera rows: Legacy's turn (gl-matrix 2 mat2.rotate is clockwise), test-g211-odin-camera-drag stickTable
   for (const [dx, dy, cam, want] of rows) assert.equal(await page.evaluate(a => window.m.stickDir(...a), [dx, dy, cam]), want, `(${dx},${dy}) camera ${cam}`);
   assert.equal(await page.evaluate(() => window.m.keysDir(new Set(['KeyW', 'KeyA']))), 1, 'W+A is north-west');
   assert.equal(await page.evaluate(() => window.m.keysDir(new Set(['KeyW', 'KeyS']))), null, 'opposite keys cancel');
@@ -379,7 +379,7 @@ const mutate = (path, from, to) => { const source = read(path); assert.equal(sou
 const MUTANTS = {
   showsHalfOpen: [mutate(EXPLORE, 'const show = full && allowed;', 'const show = allowed;'), display],
   closingCountsAsFull: [mutate(EXPLORE, "win.dataset.odinEye === 'open'", 'true'), display],
-  cameraTurnsWrongWay: [mutate(EXPLORE, '(screen - (camera | 0))', '(screen + (camera | 0))'), direction],
+  cameraTurnsWrongWay: [mutate(EXPLORE, '(screen + (camera | 0))', '(screen - (camera | 0))'), direction],
   noDeadZone: [mutate(EXPLORE, 'if (!(Math.hypot(dx, dy) > DEAD_ZONE)) return null;', 'if (!dx && !dy) return null;'), direction],
   noThrottle: [mutate(EXPLORE, 'if (wait <= 0) flush(); else timer = view.setTimeout(flush, wait);', 'flush();'), throttle],
   noKeepalive: [mutate(EXPLORE, 'KEEPALIVE_MS = 5000', 'KEEPALIVE_MS = 50000'), throttle],

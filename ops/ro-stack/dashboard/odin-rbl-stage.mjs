@@ -13,6 +13,8 @@ import Entity from './vendor/rbl/Renderer/Entity/Entity.js';
 import EntityManager from './vendor/rbl/Renderer/EntityManager.js';
 import EntityOverlay from './vendor/rbl/Renderer/Entity/EntityOverlay.js';
 import Camera from './vendor/rbl/Renderer/Camera.js';
+import KEYS from './vendor/rbl/__stubs__/Controls/KeyEventHandler.js';
+import Mouse from './vendor/rbl/__stubs__/Controls/MouseEventHandler.js';
 import EntityEngine from './vendor/rbl/Engine/MapEngine/Entity.js';
 import SkillEngine from './vendor/rbl/Engine/MapEngine/Skill.js';
 import ItemEngine from './vendor/rbl/Engine/MapEngine/Item.js'; // G8L-211 H3: floor items (ITEM_ENTRY / FALL_ENTRY / DISAPPEAR)
@@ -454,6 +456,8 @@ export function createRblStage({ scope, mapAlias = null, mapShift = null, tables
   }
   Background.host = () => Renderer.canvas;
   Object.assign(Guild, { EntityManager, Texture });
+  const idleScreen = Mouse.screen, lookScreen = { x: 0, y: 0, width: 0, height: 0 };
+  let lookHeld = null;
   const canvas = Renderer.canvas, panel = { width: 0, height: 0, dpr: 1, cx: 0, cy: 0, scaleH: 0 }, fitted = { ...panel };
   // Renderer.resize (Renderer/Renderer.js:291-334) with the eye's panel in place of the window. Legacy's camera looks at the hero from the
   // middle of the screen; the eye's hole is off centre (its field's win point), so the projection is shifted, not the canvas: the canvas keeps
@@ -530,6 +534,9 @@ export function createRblStage({ scope, mapAlias = null, mapShift = null, tables
       follower = followerLook ? spawnGuardian(Session.Entity, followerLook) : null;
       Camera.setTarget(Session.Entity);
       Camera.init();
+      // Legacy's first Camera.updateState (Camera.js:469-481) would Renderer.resize to the whole window (Renderer.js:291-321) over the eye's panel
+      // (fit): the state is the one it already draws (vFov 15, Renderer.js:125; no 3rd person, Camera.js:269), so a turn changes nothing else.
+      Camera.state = Camera.states.isometric;
       Renderer.render(minimapFrame); // every map load: Renderer.stop (MapRenderer.js:172) has dropped the last map's callbacks
       drain(); // the map is there: now the units that came while it loaded, in order
     };
@@ -634,6 +641,17 @@ export function createRblStage({ scope, mapAlias = null, mapShift = null, tables
     // stick turns with Legacy's camera (Renderer/Camera.js:533 direction, read by JoystickCharacterControl.js:34).
     exploreLoading: (ms, name) => Background.arm(ms, name),
     cameraDirection: () => Camera.direction,
+    // G8L-211 camera drag: a finger at (x, y) turns Legacy's camera as its right-button drag does (Controls/MapControl.js:200-202, Core/Mobile.js:336-351
+    // fill Mouse.screen and call Camera.rotate; Camera.js:384 turns 720 deg a screen width, :322-346 a second press within 500 ms back to straight);
+    // null lets go (:317-319). The eye has no click-to-walk: while held the floor ray and the hover pick are off (MapRenderer.js:338, :418), and
+    // afterwards Mouse.screen is the shell again, as it was. KEYS.SHIFT / CTRL false: a plain drag turns, never tilts or zooms (12/06 §7-1).
+    cameraLook(x, y) {
+      if (x === null) { Camera.rotate(false); if (lookHeld) { Mouse.screen = idleScreen; Mouse.intersect = lookHeld.intersect; lookHeld = null; } return; }
+      lookHeld ??= { intersect: Mouse.intersect };
+      Mouse.screen = lookScreen; Mouse.intersect = false; KEYS.SHIFT = false; KEYS.CTRL = false;
+      lookScreen.x = x; lookScreen.y = y; lookScreen.width = Renderer.width; lookScreen.height = Renderer.height;
+      if (!Camera.action.active) Camera.rotate(true);
+    },
     exploreSteer: dir => predict?.steer(dir),
     minimap: view => { minimapView = typeof view === 'function' ? view : null; }, // the explore minimap's frame (null: none)
     diagnostics: () => ({ map, booted, failure, missing: { ...missing.counts }, follower: follower?.GID ?? null, feed: feed?.diagnostics() ?? null,
