@@ -26,7 +26,8 @@ void test('the generator is current: --check finds no stale or extra file', () =
 
 // G8L-211 H3: the closure gains a root, Engine/MapEngine/Item.js (the floor item handlers): +2 files (Item.js, Renderer/ItemObject.js), +7 automatic UI shells.
 // G8L-211 M1: and Engine/MapEngine/Pet.js (the pet handlers): +1 file, +3 automatic UI shells (PetEvolution, PetInformations, SlotMachine).
-void test('the closure is the one B0 measured plus H3 and M1: 235 files, 71 shader modules, 52 shells (4 by hand, 48 automatic)', () => {
+void test('the closure is the one B0 measured plus H3 and M1: 235 files, 71 shader modules, 52 shells (5 by hand, 47 automatic)', () => {
+  // G8L-211 guild emblem: Engine/MapEngine/Guild.js became a hand shell (odin-rbl-env/Guild.js, requestGuildEmblem).
   // G8L-211 H2: granny-ro-js/wasm became a hand shell (odin-rbl-env/granny-ro-js-wasm.js) with the npm package file beside it.
   const { out, manifest } = generate();
   assert.deepEqual([manifest.files, manifest.rawModules, manifest.stubs, manifest.handStubs, manifest.autoStubs], [EXPECTED.files, EXPECTED.raw, EXPECTED.stubs, EXPECTED.handStubs, EXPECTED.autoStubs]);
@@ -37,7 +38,7 @@ void test('the closure is the one B0 measured plus H3 and M1: 235 files, 71 shad
   // The three hand shells are the files in odin-rbl-env/ (the core is copied as it is), the other shells name only what their importers asked for.
   for (const [name, file] of Object.entries(HAND_STUBS)) assert.ok(statSync(join(HAND, file)).isFile(), `${name} -> odin-rbl-env/${file}`);
   assert.equal(lf(readFileSync(join(OUT, '__stubs__/_stub.js'), 'utf8')), lf(readFileSync(join(HAND, '_stub.js'), 'utf8')));
-  assert.equal(walk(HAND).length, 5);
+  assert.equal(walk(HAND).length, 6);
 });
 
 void test('upstream bodies are untouched: every vendored file equals its pinned fixture file once import strings are blanked', () => {
