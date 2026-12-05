@@ -580,6 +580,7 @@
     "scripts/test-g211-odin-sight-item.mjs",
     "scripts/test-g211-odin-sight-pet.mjs",
     "scripts/test-g211-merchant-quick-trade.mjs",
+    "scripts/test-g211-inventory-touch-double-tap.mjs",
     "scripts/test-g211-odin-rbl-look-scope.mjs",
     "scripts/test-g211-odin-rbl-loadqueue.mjs",
     "scripts/test-g211-odin-rbl-oneshot.mjs",
