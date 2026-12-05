@@ -11,21 +11,21 @@ export const HEIMDALL_ASSETS = Object.freeze({
     '49fd488c8954c8c0594939ac292ec33a0dfa16e2ffeadbbb919e847beaa4e0a3'),
   // One film per ending; each teleport plays one at random. Soundtracks are identical.
   videos: Object.freeze({
-    stern: asset('heim-musk-dall.transfer_video.stern.v1', 'heim-musk-dall-transfer-stern.985695009d94.mp4',
-      '985695009d949001d5bbb0085d7a133e223166181588663bf66f3697f4dcc79a'),
-    wave: asset('heim-musk-dall.transfer_video.wave.v1', 'heim-musk-dall-transfer-wave.937ff4f2c63d.mp4',
-      '937ff4f2c63d0b40f220ae09d48e3c1b8306697f39a6418db30277787bd6f3e4'),
-    salute: asset('heim-musk-dall.transfer_video.salute.v1', 'heim-musk-dall-transfer-salute.f0fb0dccc84d.mp4',
-      'f0fb0dccc84db357a998d2c6274f0b4a131a7bec4ddd83e36021cc937eb88094'),
+    stern: asset('heim-musk-dall.transfer_video.stern.v1', 'heim-musk-dall-transfer-stern.e2f42f3550f3.mp4',
+      'e2f42f3550f3267674b0f3bcc4acf3be9cd8485e87c439f7c3965a6c56c8c075'),
+    wave: asset('heim-musk-dall.transfer_video.wave.v1', 'heim-musk-dall-transfer-wave.473e2633c63f.mp4',
+      '473e2633c63f64a9e8c81a0c1261a1ff843c33264896dbec43e9748a16ed683e'),
+    salute: asset('heim-musk-dall.transfer_video.salute.v1', 'heim-musk-dall-transfer-salute.8dff351081ee.mp4',
+      '8dff351081ee692de22e85ad102186a41c1d176b8a99b303fd6fe1ea8f8ba81f'),
   }),
   // Desktop 16:9 films: same ending, camera and soundtrack, rendered on a wide canvas.
   wideVideos: Object.freeze({
-    stern: asset('heim-musk-dall.transfer_video_wide.stern.v1', 'heim-musk-dall-transfer-stern-wide.133e4c8cf018.mp4',
-      '133e4c8cf0186c2c58da45952bfb1dde4612b4b14451f12b55ac1652c86ed5ad'),
-    wave: asset('heim-musk-dall.transfer_video_wide.wave.v1', 'heim-musk-dall-transfer-wave-wide.45f3b775c7c5.mp4',
-      '45f3b775c7c57bddc9054b3c143b3bd30eb4447fae1260ec9b94d1a317c8ceb4'),
-    salute: asset('heim-musk-dall.transfer_video_wide.salute.v1', 'heim-musk-dall-transfer-salute-wide.fb224b03103b.mp4',
-      'fb224b03103b73de03b540f4638dce8b903e4f7f5d1b15679845e885364c1203'),
+    stern: asset('heim-musk-dall.transfer_video_wide.stern.v1', 'heim-musk-dall-transfer-stern-wide.309755332b13.mp4',
+      '309755332b13ba0bb6614ae4027cef590e4835db620a4a1c5887055d5a162d5e'),
+    wave: asset('heim-musk-dall.transfer_video_wide.wave.v1', 'heim-musk-dall-transfer-wave-wide.675af16d11b8.mp4',
+      '675af16d11b84e017eb60bd73e06f4c23aa8f422ed257e7544a262fefc550ed5'),
+    salute: asset('heim-musk-dall.transfer_video_wide.salute.v1', 'heim-musk-dall-transfer-salute-wide.1a4daa4c0cd0.mp4',
+      '1a4daa4c0cd0c60ba80e61777744fabf99c8fcc721a946c3879196f5e00b52f6'),
   }),
   // Still continuations: fill the side bars on screens wider than 16:9 only.
   backdrop: asset('heim-musk-dall.transfer_backdrop.full.v1', 'heim-musk-dall-transfer-backdrop.08417e985387.webp',
@@ -50,6 +50,17 @@ export function closeupMix(time, closeup = HEIMDALL_CLOSEUP) {
 }
 export function deferHeimdallPreload(connection) {
   return Boolean(connection?.saveData || ['slow-2g', '2g', '3g'].includes(connection?.effectiveType));
+}
+// 12/06 asset-speed: on a phone (portrait films) the endings the element is not loading go into the HTTP cache too, at an idle moment and at
+// low priority, so whichever ending a teleport draws is already here (the films are immutable, so the element's range requests reuse them).
+const whenIdle = (fn) => (typeof requestIdleCallback === 'function' ? requestIdleCallback(fn, { timeout: 10000 }) : setTimeout(fn, 0));
+export function prefetchHeimdallFilms(except, { fetchImpl = globalThis.fetch?.bind(globalThis), idle = whenIdle } = {}) {
+  if (!fetchImpl) return;
+  idle(() => {
+    for (const [ending, asset] of Object.entries(HEIMDALL_ASSETS.videos)) {
+      if (ending !== except) fetchImpl(asset.url, { priority: 'low' }).then(response => response.arrayBuffer()).catch(() => {});
+    }
+  });
 }
 
 // Follows the film's own light: samples the outer film columns every frame and
@@ -105,7 +116,7 @@ export function createBackdropSync({ video, backdrop, wide = heimdallWideLayout,
 export function createHeimdallMedia({ video, overlay, status, body = document.body,
   getAudio = () => ({ muted: false, volume: 1 }), createImage = () => new Image(),
   timing = HEIMDALL_TIMING, backdrop = null, backdropSync = null, random = Math.random,
-  wide = heimdallWideLayout }) {
+  wide = heimdallWideLayout, prefetch = prefetchHeimdallFilms }) {
   let state = 'NOT_REQUESTED', promise, image, backdropImages = [], loadTimer, loginTimer;
   let generation = 0, accepted = false, stopPlayback, unlockPending = false;
   let ending = null, played = false;
@@ -206,7 +217,12 @@ export function createHeimdallMedia({ video, overlay, status, body = document.bo
     get state() { return state; }, preload, play, stop, showFallback,
     scheduleLogin(connection, stillVisible = () => true) {
       if (loginTimer || promise || deferHeimdallPreload(connection)) return;
-      loginTimer = setTimeout(() => { loginTimer = null; if (stillVisible()) void preload(); }, timing.login);
+      loginTimer = setTimeout(() => {
+        loginTimer = null;
+        if (!stillVisible()) return;
+        void preload();
+        if (overlay.dataset.mediaLayout === 'portrait') prefetch(ending);
+      }, timing.login);
     },
     unlock() {
       void preload('high');

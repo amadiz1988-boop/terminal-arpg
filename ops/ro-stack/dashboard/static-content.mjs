@@ -1,16 +1,24 @@
 import { createHash } from 'node:crypto';
-import { extname } from 'node:path';
+import { readFile } from 'node:fs/promises';
+import { extname, join, normalize, relative, isAbsolute } from 'node:path';
 import { petFeatureHtml } from '../pet-feature.mjs';
 import { auctionAssetHtml } from '../auction-media.mjs';
-import { isAppearanceStaticPath } from './appearance-static.mjs';
+import { isAppearanceStaticPath, representation } from './appearance-static.mjs';
 
 const readonlyCatalogs = new Set([
   '/ro/client/showcase/manifest.json', '/ro/data/skill-trees.json', '/ro/data/map-info.json',
   '/skill-tree-layouts.json', '/skill-ui-assets.json',
 ]);
 
+// A client file whose name carries its own content hash never changes under that name: name.<16 hex of sha256>.ext (card art, town service,
+// item icons) and the rbl tree's obj/<sha256>.bin(.br) (scripts/generate-odin-rbl-assets.mjs).
+const hashedClientFile = /^\/ro\/client\/(?:(?:[^?#]*\/)?[^/]+\.[0-9a-f]{16}\.[a-z0-9]+|rbl\/obj\/[0-9a-f]{64}\.bin(?:\.br)?)$/;
+// Pet animations are not hash-named: a day, then revalidated by ETag (serveStaticContent).
+export const isPetAsset = pathname => pathname.startsWith('/assets/pets/') && pathname.endsWith('.webp');
+
 export function staticCacheControl(pathname, cacheableCode = false, catalog = false) {
-  if (isAppearanceStaticPath(pathname)) return 'public, max-age=31536000, immutable';
+  if (isAppearanceStaticPath(pathname) || hashedClientFile.test(pathname)) return 'public, max-age=31536000, immutable';
+  if (isPetAsset(pathname)) return 'public, max-age=86400';
   return catalog ? 'public, max-age=0, must-revalidate' : cacheableCode ? 'public, max-age=300, must-revalidate' :
     pathname.startsWith('/ro/') && !pathname.includes('/maps/') ? 'public, max-age=3600' :
       pathname.startsWith('/assets/ui-themes/') ? 'public, max-age=86400' : 'no-store';
@@ -37,7 +45,7 @@ export function serveStaticContent(pathname, target, content, response, request,
       headers['content-security-policy'] = headers['content-security-policy'].replace(/(\bscript-src\s+[^;]*)/, `$1 'sha256-${hash}'`);
     }
   }
-  if (cacheableCode || catalog) {
+  if (cacheableCode || catalog || isPetAsset(pathname)) {
     headers.etag = 'W/"' + createHash('sha256').update(content).digest('hex') + '"';
     const matches = String(request.headers['if-none-match'] ?? '').split(',')
       .some(tag => tag.trim() === '*' || tag.trim().replace(/^W\//, '') === headers.etag.slice(2));
@@ -46,6 +54,34 @@ export function serveStaticContent(pathname, target, content, response, request,
     }
   }
   response.writeHead(200, headers);
+  response.end(request.method === 'HEAD' ? undefined : content);
+  return true;
+}
+
+// G8L-211 asset-speed: a client file's pre-compressed variant <file>.br (scripts/precompress-static.mjs), offered as the appearance packs offer
+// theirs (appearance-static.mjs representation; rbl-client-static.mjs for the rbl tree). Only the binary client formats a build compresses:
+// text is compressed on the fly (http-compression.mjs), png / jpg / mp3 do not shrink (a wav has a .br only when it saves a tenth). null: not this route (serveFile answers it as
+// before, also when no .br is deployed); true: answered. A file that has a .br is answered here for every client, with Vary, so a shared cache
+// never hands one client's representation to another.
+export const PRECOMPRESSED_EXT = /\.(?:spr|act|pal|tga|bmp|gnd|gat|rsw|rsm|str|wav)$/i;
+const TYPES = { '.bmp': 'image/bmp', '.wav': 'audio/wav' };
+export async function servePrecompressedStatic(pathname, publicRoot, response, request, securityHeaders) {
+  if (!pathname.startsWith('/ro/client/') || !PRECOMPRESSED_EXT.test(pathname) || !['GET', 'HEAD'].includes(request.method)) return null;
+  const target = normalize(join(publicRoot, pathname.slice(1))), rel = relative(publicRoot, target);
+  if (!rel || rel.startsWith('..') || isAbsolute(rel)) return null;
+  const packed = await readFile(`${target}.br`).catch(() => null);
+  if (!packed) return null;
+  const selected = representation(request.headers?.['accept-encoding']);
+  const content = selected === 'br' ? packed : await readFile(target).catch(() => null);
+  if (!content) return null;
+  response.writeHead(200, {
+    ...securityHeaders,
+    'content-type': TYPES[extname(pathname).toLowerCase()] ?? 'application/octet-stream',
+    ...(selected === 'br' ? { 'content-encoding': 'br' } : {}),
+    'content-length': content.length,
+    'cache-control': staticCacheControl(pathname),
+    vary: 'Accept-Encoding',
+  });
   response.end(request.method === 'HEAD' ? undefined : content);
   return true;
 }

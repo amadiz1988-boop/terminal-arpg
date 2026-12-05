@@ -9,6 +9,7 @@ import { readFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { inflateSync } from 'node:zlib';
+import { INVENTORY_PATH, exploreReachableMaps } from './lib/explore-maps.mjs';
 import { CODE_TYPES, ENTRY_BYTES, HEADER_BYTES, LIMITS, MAGIC, STORED, TYPE, cellCode, fnv1a } from '../ops/ro-stack/dashboard/odin-map-cells.mjs';
 
 const repo = resolve(import.meta.dirname, '..');
@@ -102,7 +103,8 @@ export function encodePack(entry) {
 const sortedJson = (value) => JSON.stringify(value, (key, v) => v && typeof v === 'object' && !Array.isArray(v)
   ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, v[k]])) : v, 2) + '\n';
 
-// Same selection the Odin ground pack and world map use: every map a player can stand on (farm rows + towns incl. g8l_hub).
+// Same selection the Odin ground pack and world map use: every map a player can stand on (farm rows + towns incl. g8l_hub), and every map the
+// explore view reaches without a fight (scripts/lib/explore-maps.mjs: towns, the monster-free maps their warps lead to, interiors).
 export async function selectMaps(nativeRoot, merged) {
   const agent = (name) => import(pathToFileURL(join(repo, 'ops/ro-stack/persistent-agent', name)).href);
   const [{ buildWorldMapTeleportCatalog, parseTownMapFlags, parseBlockedWorldMapFlags }, { buildPlayerWorldMapProjection }, { loadWarpGraph }] =
@@ -122,7 +124,8 @@ export async function selectMaps(nativeRoot, merged) {
   const savedPointSources = await Promise.all(['npc/kafras/kafras.txt', 'npc/re/kafras/kafras.txt']
     .map(async (path) => ({ path, text: await nativeText(path) })));
   const projection = buildPlayerWorldMapProjection({ mapInfo, catalog, mapCache, graph, townFlagMaps, mapNames, sourceIndex, savedPointSources });
-  return [...projection.rows.keys()].sort((a, b) => (a < b ? -1 : 1)); // map ids are unique: no equal case
+  const explore = exploreReachableMaps({ records: readJson(INVENTORY_PATH).records, graph }); // a map outside map_cache fails buildOutputs
+  return [...new Set([...projection.rows.keys(), ...explore])].sort((a, b) => (a < b ? -1 : 1)); // map ids are unique: no equal case
 }
 
 export function buildOutputs(merged, sources, maps) {
@@ -138,7 +141,7 @@ export function buildOutputs(merged, sources, maps) {
   }
   files.set('index.json', Buffer.from(sortedJson({ schemaVersion: 1, generator: 'scripts/gen-odin-map-cells.mjs', format: 'OMC1',
     blockSize: LIMITS.block, legacyTypes: { ...TYPE }, codeTypes: [...CODE_TYPES], sources,
-    selection: { authority: 'buildPlayerWorldMapProjection(...).rows (farmRows + townRows), same inputs as generate-odin-ground-pack.mjs', maps },
+    selection: { authority: 'buildPlayerWorldMapProjection(...).rows (farmRows + townRows), same inputs as generate-odin-ground-pack.mjs, + exploreReachableMaps (scripts/lib/explore-maps.mjs)', maps },
     maps: index })));
   return files;
 }
