@@ -2543,6 +2543,21 @@ body.world-map-open {
   animation: bifrost-status-pulse 1.6s ease-in-out infinite;
 }
 .world-map-travel-cinematic-status.hidden { display: none; }
+/* G8L-211 odin-smooth R3：過場期間目的地地圖的下載讀條（樣式 B：白色 3px 細線，同 odin-eye.css 眼下讀條；app.js paintTravelLoad 寫 --travel-load）。 */
+.world-map-travel-cinematic[data-loading]::after {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  left: 25%;
+  bottom: 9%;
+  width: 50%;
+  height: 3px;
+  background: #fff;
+  transform-origin: left;
+  transform: scaleX(var(--travel-load, 0.04));
+  transition: transform 0.2s linear;
+  pointer-events: none;
+}
 .world-map-travel-backdrop { display: none; }
 /* Desktop plays its own 16:9 film, rendered with the same camera, so the sides move,
    flash and fade with the centre. Up to 16:9 the film covers the screen. On wider
