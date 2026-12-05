@@ -316,6 +316,7 @@ const browserFiles = [
   "odin-eye-text.js",
   "odin-eye.css",
   "odin-eye.js",
+  "odin-fullscreen.mjs",
   "odin-fx-data.generated.js",
   "odin-fx-gl.mjs",
   "odin-map-cells.mjs",
