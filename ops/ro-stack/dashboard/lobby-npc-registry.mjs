@@ -179,8 +179,7 @@ function filmShowcase(item, layout, kind, tl) {
   // Optional framing and colours of a portrait film: a malformed one means the default, not a dropped showcase.
   const idlePan = finite(item.idlePan) && item.idlePan >= 0 && item.idlePan <= 1 ? item.idlePan : undefined;
   const fxTheme = isRgb(item.fxTheme?.main) && isRgb(item.fxTheme?.accent) ? {main: [...item.fxTheme.main], accent: [...item.fxTheme.accent]} : undefined;
-  // media: what the stage fetches as it mounts (opening-preload.mjs puts these in the cache ahead of it).
-  return {id: item.id, kind, label: item.name, poster: film.poster, media: [film.src, film.poster, ...(cutout ? [cutout.src] : [])],
+  return {id: item.id, kind, label: item.name, poster: film.poster,
     mount: async (scene, options = {}) => {
       const policy = playbackPolicy(options, timing), {onShockWindow} = options;
       return bindShock(scene, filmStage(scene, {film, timing, ambient: 'full-loop', music: false, className: 'lobby', focus: {idle: item.idleFocus, shock: item.shockFocus}, ...(options.canShock ? {shockPolicy: policy.check} : {}), idlePan, fxTheme, focusMode: 'subject', subject, reactions, onShockWindow, cutout}), policy);

@@ -704,10 +704,6 @@
     "kind": "前端需要"
   },
   {
-    "path": "opening-preload.mjs",
-    "kind": "前端需要"
-  },
-  {
     "path": "odin-fullscreen.mjs",
     "kind": "前端需要"
   },
