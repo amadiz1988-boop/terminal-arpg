@@ -1215,7 +1215,9 @@ async function sql(statement, category = 'player_required', key) {
     recordWebDiagnosticQuery(category === 'player_required' &&
       currentWebLatencyTrace()?.endpoint.startsWith('/api/admin/')
       ? 'admin_data' : category);
-  if (/^\s*SELECT\b/i.test(statement)) return await executeSql(statement);
+  // G8L-211 write-lane: a CTE read (WITH ... SELECT, e.g. the state-SSE safety net) is a read too; a WITH that names a
+  // row-changing verb stays a write (misreading a write as a read would skip admission; the reverse only costs a lane).
+  if (/^\s*(?:SELECT|WITH\b(?![\s\S]*\b(?:INSERT|UPDATE|DELETE|REPLACE)\b))\b/i.test(statement)) return await executeSql(statement);
   const task = executeSql(statement, { write: true, key });
   // A statement the pool refused ("Queue limit reached") never reached the database; any other outcome may have.
   try { const value = await task; noteWrite(); return value; }

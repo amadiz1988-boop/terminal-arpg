@@ -29,6 +29,15 @@ const cases = [
   ['dashboard-sampler-unwired-D1', 'eventLoopDelaySample: () =>', 'unusedEventLoopDelaySample: () =>', true],
   ['dashboard-reset-stale-window-D2', 'eventLoopDelay.reset(); eventLoopDelayWindowStartMs = Date.now();', 'eventLoopDelay.reset();', true],
   ['dashboard-sampler-full-summary', 'maxMs: eventLoopDelay.count > 0 ? Number(eventLoopDelay.max) / 1e6 : null,', '...eventLoopLagSummary(),', true],
+  // G8L-211 write-lane: per-owner lanes and the CTE read classification.
+  ['write-lane-single-lane', 'if (active >= concurrent) return;', 'if (active >= 1) return;'],
+  ['write-lane-unbounded', 'if (active >= concurrent) return;', ''],
+  ['write-lane-default-one', 'startWithinMs: 250, concurrent: 4 }', 'startWithinMs: 250, concurrent: 1 }'],
+  ['write-lane-key-not-serialized', 'if (!activeKeys.has(candidate.key))', 'if (true)'],
+  ['write-lane-key-never-released', 'activeKeys.delete(job.key); ', ''],
+  ['write-lane-blocking-holder-lost', 'blockingHolder: oldestHolder(),', 'blockingHolder: null,'],
+  ['write-lane-cte-read-is-write', String.raw`/^\s*(?:SELECT|WITH\b(?![\s\S]*\b(?:INSERT|UPDATE|DELETE|REPLACE)\b))\b/i`, String.raw`/^\s*SELECT\b/i`, true],
+  ['write-lane-cte-write-is-read', String.raw`WITH\b(?![\s\S]*\b(?:INSERT|UPDATE|DELETE|REPLACE)\b)`, String.raw`WITH\b`, true],
 ];
 for (const [name, from, to, dashboard = false] of cases) {
   test(name + ' is killed by behavior assertions', { timeout: 30_000 }, () => {

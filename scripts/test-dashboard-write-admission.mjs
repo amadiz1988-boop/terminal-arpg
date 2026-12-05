@@ -41,8 +41,9 @@ async function fixture(t, { realClock = false, eventLoopDelaySample = () => ({ m
     },
   });
   t.after(async () => { release.resolve(); await database.close(); });
+  // One lane: these cases pin queue mechanics with the write capacity saturated by the single blocker (G8L-211 write-lane).
   const queue = admission?.createDatabaseWriteAdmission({ now: realClock ? () => performance.now() : () => Date.now(), metrics,
-    eventLoopDelaySample });
+    eventLoopDelaySample, concurrent: 1 });
   let writes = 0;
   const bindings = {
     databaseQueue: Promise.resolve(), databaseWriteAdmission: queue,
@@ -119,7 +120,7 @@ test('production sampler wiring reads only max and follows the health reset wind
   const gate = createCommandGate(), release = deferred(), begun = deferred();
   t.after(() => release.resolve());
   const active = gate.dispatch({ method: 'POST', path: '/api/preferences' }, () =>
-    queue.run('char:1', () => { begun.resolve(); return release.promise; }));
+    queue.run('account:private', () => { begun.resolve(); return release.promise; })); // write-lane: own key holds the waiter
   await begun.promise;
   const waiting = settle(queue.run('account:private', () => 'stored'));
   const refuse = () => refusedWithin2s(gate.dispatch({ method: 'POST', path: '/api/preferences' }, () =>
@@ -377,7 +378,7 @@ test('one waiting write per character, distinct characters remain independent', 
 
 test('a late timer cannot let an overdue write start; expired keys and slots are reusable', async () => {
   let time = 0;
-  const queue = admission.createDatabaseWriteAdmission({ now: () => time });
+  const queue = admission.createDatabaseWriteAdmission({ now: () => time, concurrent: 1 }); // saturated: one lane (write-lane)
   const release = deferred(), begun = deferred();
   const active = queue.run('char:1', () => { begun.resolve(); return release.promise; });
   await begun.promise;
@@ -514,7 +515,7 @@ test('queued operations preserve their own async request context, not the preced
 
 test('an async callback outliving a completed logical write cannot reuse its slot', async t => {
   t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 0 });
-  const queue = admission.createDatabaseWriteAdmission();
+  const queue = admission.createDatabaseWriteAdmission({ concurrent: 1 }); // saturated: one lane (write-lane)
   const later = await queue.run('login:alice', () => AsyncResource.bind(() => queue.run('char:2', () => 'unsafe')));
   await flush();
   const hold = deferred(), begun = deferred();
@@ -539,7 +540,7 @@ test('local HTTP catches preserve pre-start overload for the common 503 response
   };
   visit(ast);
   assert.equal(catches.length, 4);
-  const queue = admission.createDatabaseWriteAdmission();
+  const queue = admission.createDatabaseWriteAdmission({ concurrent: 1 }); // saturated: one lane (write-lane)
   const hold = deferred(), begun = deferred();
   t.after(() => hold.resolve());
   const active = queue.run('block', () => { begun.resolve(); return hold.promise; });
@@ -643,4 +644,108 @@ test('registration retains its admitted slot through password hashing and necess
   await flush();
   assert.equal(queue.stats().active, 0);
   assert.equal(queue.stats().waiting, 0);
+});
+
+// G8L-211 write-lane (12/05 incident): the production queue and sql() as Dashboard builds them. A statement whose text starts
+// with SLOW (or the real WITH safety-net read) holds its DB connection for 3 s of mock time; everything else answers at once.
+// Production evidence: the safety-net read took 1.78-1.99 s on the live DB every 5 s (REPORT.md, evidence/p13.out).
+const EXPLORE_INSERT = "INSERT IGNORE INTO persistent_agent_command (command_id,char_id,action) VALUES ('fixture',150094,'explore_move')";
+function laneFixture(t) {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 0 });
+  const metrics = { total: 0, errors: 0, rates: [], latencies: [] }, statements = [];
+  const { queue } = productionAdmission(metrics, { count: 0, max: 0, reset() {} });
+  const database = createDashboardDatabase({ host: 'unused.invalid', user: 'unused', database: 'unused' });
+  database.pool.getConnection = async () => ({
+    release() {},
+    async query(statement) {
+      statements.push(statement);
+      if (/^(SLOW|WITH farm_start)/.test(statement)) await new Promise(resolve => setTimeout(resolve, 3000));
+      return [[['stored']], []];
+    },
+  });
+  t.after(() => database.close());
+  const bindings = {
+    databaseWriteAdmission: queue, currentDatabaseWriteKey, databasePool: database, databaseMetrics: metrics,
+    databaseQueryCounter: { count() {} }, databaseQueueFull, noteWorldRead() {}, noteWrite() {},
+    webHotPathDiagnosticEnabled: false, withWebLatencyStage: (_stage, op) => op(),
+    performance: { now: () => Date.now() }, dashboardStartupTiming: new Set(['first_sql_start']), recordRate() {},
+  };
+  const { sql, readStateSseFingerprints } = vm.runInNewContext(
+    `${functionsNamed(['sql', 'executeSql', 'readStateSseFingerprints'])}\n({ sql, readStateSseFingerprints })`, bindings);
+  // The state-SSE timer is created inside the first viewer's request, so it carries that account's write scope.
+  const inAccount = (accountId, operation) => admission.withDatabaseWriteContext(() => {
+    admission.setDatabaseWriteAccount({ accountId }); return operation();
+  });
+  return { sql, readStateSseFingerprints, queue, statements, inAccount };
+}
+async function exploreMoveWhileSlow(t, slow) {
+  const f = laneFixture(t);
+  const held = slow(f);
+  await flush();
+  const move = settle(f.sql(EXPLORE_INSERT, 'player_required', 'char:150094'));
+  await flush();
+  t.mock.timers.tick(300); // past the 250 ms start budget
+  await flush();
+  const outcome = await move;
+  console.log('WRITE_LANE_REPRO ' + JSON.stringify({ status: outcome.error ? outcome.error.statusCode : 200,
+    code: outcome.error?.code ?? null, reason: outcome.error?.reason ?? null, value: outcome.value ?? null }));
+  t.mock.timers.tick(3000);
+  await settle(held);
+  return { f, outcome };
+}
+
+test('write-lane: a 3 s state-SSE safety-net read in an account scope does not turn explore_move into 503', async t => {
+  const { f, outcome } = await exploreMoveWhileSlow(t, f => f.inAccount(2000138, () => f.readStateSseFingerprints([150094])));
+  assert.equal(outcome.error?.code, undefined, 'explore_move refused behind a read: ' + outcome.error?.reason);
+  assert.equal(outcome.value, 'stored');
+  assert.equal(f.queue.stats().admitted, 1, 'only the INSERT is a write; the WITH read takes no write admission');
+});
+
+test('write-lane: a genuine 3 s account write does not hold another character\'s explore_move', async t => {
+  const { f, outcome } = await exploreMoveWhileSlow(t, f => f.sql('SLOW UPDATE web_preferences', 'player_required', 'account:2000138'));
+  assert.equal(outcome.error?.code, undefined, 'explore_move refused behind another key: ' + outcome.error?.reason);
+  assert.equal(outcome.value, 'stored');
+  assert.ok(f.statements.includes(EXPLORE_INSERT));
+});
+
+test('write-lane: one key stays serialized behind its own long write, then is reusable', async t => {
+  const f = laneFixture(t);
+  const first = f.sql('SLOW UPDATE own', 'player_required', 'char:150094');
+  await flush();
+  const second = settle(f.sql('UPDATE own second', 'player_required', 'char:150094'));
+  await flush();
+  t.mock.timers.tick(300);
+  await flush();
+  assert.equal((await second).error?.reason, 'expired');
+  assert.ok(!f.statements.includes('UPDATE own second'), 'the same key never runs two writes at once');
+  t.mock.timers.tick(3000);
+  assert.equal(await first, 'stored');
+  await flush();
+  const reuse = settle(f.sql(EXPLORE_INSERT, 'player_required', 'char:150094'));
+  await flush();
+  t.mock.timers.tick(300);
+  assert.equal((await reuse).value, 'stored', 'the key is released when its write completes');
+  assert.equal(f.queue.stats().active, 0);
+});
+
+test('write-lane: concurrency is bounded at DATABASE_WRITE_LIMITS.concurrent distinct keys', async t => {
+  const f = laneFixture(t), limit = admission.DATABASE_WRITE_LIMITS.concurrent;
+  assert.ok(limit > 1 && limit <= 8, 'more than one lane, never more than the default pool');
+  const slow = Array.from({ length: limit }, (_, i) => f.sql('SLOW UPDATE lane', 'player_required', `account:${i + 1}`));
+  await flush();
+  assert.equal(f.queue.stats().active, limit);
+  const extra = settle(f.sql(EXPLORE_INSERT, 'player_required', 'char:150094'));
+  await flush();
+  t.mock.timers.tick(300);
+  await flush();
+  assert.equal((await extra).error?.reason, 'expired');
+  t.mock.timers.tick(3000);
+  await Promise.all(slow);
+});
+
+test('write-lane: a WITH statement that modifies rows still takes write admission', async t => {
+  const f = laneFixture(t);
+  assert.equal(await f.sql('WITH x AS (SELECT 1) UPDATE web_preferences SET music_enabled=1', 'player_required', 'account:1'), 'stored');
+  assert.equal(await f.sql('WITH x AS (SELECT 1) SELECT 1'), 'stored');
+  assert.equal(f.queue.stats().admitted, 1);
 });
