@@ -128,7 +128,8 @@ function checkMain(out, errors) {
   assert.deepEqual(out.askedWhileOff, [], 'Legacy asked for no file while the eye is not showing its screen (Preferences.BGM.play is off)');
   assert.deepEqual([out.changed.original, out.changed.file, out.changed.src, out.changed.lobbyPlaying], [true, '12.mp3', '/ro/client/rbl/BGM/12.mp3', false], 'a new map: its own track');
   assert.deepEqual([out.left.original, out.left.lobbyPlaying, out.left.held], [false, true, false], 'leaving the map: the lobby\'s music is back');
-  assert.deepEqual(out.diagnostics, { want: true, ready: false, file: '12.mp3', playing: false, lobbyHeld: false });
+  // G8L-211 odin-smooth (12/05 R2b-A): the closed session's map is kept (ready stays true); its music has stopped and the lobby's is back.
+  assert.deepEqual(out.diagnostics, { want: true, ready: true, file: '12.mp3', playing: false, lobbyHeld: false });
   assert.equal(out.storageUntouched, true, 'nothing of Legacy\'s preferences is saved');
 }
 // A lobby that was not playing (the player turned its music off) is not started by the eye closing.
@@ -169,7 +170,7 @@ const MUTANTS = {
   noMapTrack: ['      return mp3 ? { ...info, mp3 } : info;', '      return info;', 'main'],
   noLoop: ['    BGM.init(); // BGM.js:46-49: the element loops\n', '', 'main'],
   playsWhileHidden: ['    AudioPreferences.BGM.play = want;\n', '    AudioPreferences.BGM.play = true;\n', 'main'],
-  leaveKeepsLobbyResting: ['    ready = false;\n    holdLobby(false);\n', '    ready = false;\n', 'main'],
+  leaveKeepsLobbyResting: ['    }\n    holdLobby(false);\n  }\n', '    }\n  }\n', 'main'], // odin-smooth R2b-A: leave() gives the lobby's music back on both ways out (map kept or freed)
   lobbyRestsBeforeItSounds: ["    BGM.audio.addEventListener('playing', () => { if (want) holdLobby(true); });", '    holdLobby(true);', 'refused'],
 };
 

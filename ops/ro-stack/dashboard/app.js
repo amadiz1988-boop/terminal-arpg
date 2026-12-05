@@ -5024,7 +5024,10 @@ function odinExploreState(fields) {
 }
 function odinSightIntent(on) {
   odinSightWanted = on;
+  if (on) odinEyeSeen = true;
   if (on) { loadOdinExplore(); loadOdinMinimap(); }
+  // odin-smooth B: the map's files are asked for as the button is pressed, not when Native's base arrives (in the cache already: nothing is sent).
+  if (on && lastState?.character?.map) globalThis.roOpeningPreload?.map(lastState.character.map, true);
   if (odinSightLink) { odinSightLink.setWanted(on); return; }
   if (!on) return;
   odinSightLoad ??= import('./odin-sight-link.mjs').then(async ({ createOdinSightLink }) => {
@@ -5071,6 +5074,8 @@ globalThis.roOdinEye?.mount({
   releaseDamage: () => combatCueSinks?.damage.releaseEye(),
   onMount: view => { odinDamageView = view; },
   legacyScene: () => odinRblStage, // plan B: Legacy's screen, the scene while it is active (odin-eye.js legacy)
+  // odin-smooth B: the open asked for is still on its way to a first frame (stage or lane loading, no base yet, map loading): the eye holds its shatter.
+  sceneWait: () => odinSightWanted && odinRblLoad !== null && (odinSightLink === null || odinRblStage?.waiting() === true),
   playEffect: (wav, tick, valid, cell, state) => state ? combatCueSinks?.effectSound.playState(wav, tick, valid, cell) : combatCueSinks?.effectSound.play(wav, tick, valid, cell),
   soundCell: (entity, view) => combatCueSinks?.soundCell(entity, view) ?? null,
   selfId: () => gameEntryBootstrap?.character?.accountId,
@@ -7198,7 +7203,11 @@ async function ensureWorldMapTravelPresentation() {
   const acceptTravel = worldMapTravelPresentation.preflightAccepted;
   worldMapTravelPresentation.preflightAccepted = (destination) => {
     worldMapTravelFilmTarget = destination?.name || destination?.mapId || '';
-    return acceptTravel(destination);
+    const accepted = acceptTravel(destination);
+    // odin-smooth R3: the Heimdall film is Legacy's loading screen (MapRenderer.js:193-232 loads behind UI/Background.js's picture): the destination's
+    // files are fetched while it plays (both sends, /api/grind-target and /api/world-map-teleport, start the film here); only after the eye was opened (no eye, no extra data).
+    if (accepted && odinEyeSeen) { globalThis.roOpeningPreload?.map(destination.mapId, true); paintTravelLoad(); }
+    return accepted;
   };
   const acceptArrival = worldMapTravelPresentation.authoritativeArrival;
   worldMapTravelPresentation.authoritativeArrival = (...args) => {
@@ -7217,6 +7226,9 @@ async function ensureWorldMapTravelPresentation() {
 let heimdallMediaPromise;
 let heimdallMedia;
 let worldMapTravelFilmTarget = '';
+// odin-smooth R3: the eye has been opened since this login (logout reloads the page); only then is a new map fetched ahead (no eye, no extra data).
+// Declared here, inside the world-map slice scripts/heimdall-browser-fixture.mjs runs.
+let odinEyeSeen = false;
 function ensureHeimdallMedia() {
   return heimdallMediaPromise ||= import('/heimdall-media.mjs').then(({ createHeimdallMedia }) => {
     heimdallMedia = createHeimdallMedia({
@@ -7232,6 +7244,13 @@ function prepareWorldMapTravelFilm(priority = 'low') {
   void ensureHeimdallMedia().then(media => media.preload(priority));
 }
 function primeWorldMapTravelFilm() { heimdallMedia?.unlock(); }
+// odin-smooth R3: the destination's download on the film, the thin line of the eye's wait (styles.css data-loading); bytes from roOpeningPreload, as the logo's bar.
+function paintTravelLoad() {
+  const overlay = $('#worldMapTravelCinematic'), p = globalThis.roOpeningPreload?.progress();
+  const live = Boolean(p && !p.done && worldMapTravelPresentation?.isTransitionActive());
+  overlay.toggleAttribute('data-loading', live);
+  if (live) { overlay.style.setProperty('--travel-load', String(Math.max(0.04, p.loaded / (p.total || 1)))); requestAnimationFrame(paintTravelLoad); }
+}
 function showWorldMapTravelFilm(visible) {
   if (!visible) heimdallMedia?.stop();
 }
@@ -7935,6 +7954,7 @@ function applyStateBody(incoming) {
     window.dispatchEvent(new Event('merchant-scope-reset'));
   }
   if (incoming.character?.look && lastState?.character?.charId === state.character?.charId) odinRblStage?.updateSelfLook(state.character.look);
+  if (state.character?.map && odinEyeSeen) globalThis.roOpeningPreload?.map(state.character.map); // odin-smooth: a new map is fetched ahead, at an idle moment (the same map again does nothing)
   lastState = state;
   if (Array.isArray(incoming.inventory))
     window.dispatchEvent(new CustomEvent('inventory-state', {detail: state}));
@@ -8196,6 +8216,7 @@ async function enter(latencyTrace = null, autoEnter = false, intent = beginClass
     readLoginHealth(latencyTrace),
   ]);
   if (!intent.isCurrent()) return;
+  globalThis.roOpeningPreload?.map(session.account ? session.character?.map ?? null : null); // odin-smooth: the opening preload's list is now known (the lobby, this map)
   paintLoginServerStatus(health.ok === true);
   applyObservationPolicy(session.observationPolicy);
   authenticated = Boolean(session.account);
