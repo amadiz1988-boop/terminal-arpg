@@ -5,6 +5,8 @@
 // 一併：Legacy 接管時畫布 rect ⊇ LOG（R1 已驗證正確，留作回歸）；手機捲到底時掛機統計窗在浮動導覽列上方。
 // 真 Chromium、index.html 真樣式與 LOG 框、真 mobile-nav.js、真 odin-eye*.js（R3：自用地面 odin-ground.js 已封存，只驗 Legacy 畫布）、真 Legacy 舞台（地圖不送達）；
 // 眼睛用手動時鐘（過場照播，不 sleep）。變異：ODIN_COVER_MUTANT=名稱。
+// U1（使用者 12/05 iPhone 主畫面）：全開走完時 LOG 標題列（index.html log-titlebar，29px）還是一條藍色玻璃，場景沒延伸上去；
+// 頁面加上真 #topBar，量標題列那條：Legacy 畫布要蓋到 LOG 窗內頂（標題列頂），標題列那條的像素要是場景色。
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -30,16 +32,17 @@ const VIEWPORTS = [
 function pageHtml(css) {
   const index = read('index.html');
   const sheets = [...index.matchAll(/<link rel="stylesheet" href="\/([^"?]+\.css)[^"]*"/g)].map(m => m[1]);
+  const top = /<header id="topBar"[\s\S]*?<\/header>/.exec(index)?.[0];
   const nav = /<nav class="tabs">[\s\S]*?<\/nav>/.exec(index)?.[0];
   const hunt = /<section id="hunt" class="panel"[\s\S]*?(?=<div class="window map-window")/.exec(index)?.[0];
   const scripts = [...index.matchAll(/<script src="\/(odin-(?:eye|ground)[^"?]*\.js)/g)].map(m => m[1]).filter(file => file !== "odin-eye.js");
-  assert.ok(nav && hunt && sheets.includes("odin-eye.css") && scripts.length, "index.html anchors moved");
+  assert.ok(top && nav && hunt && sheets.includes("odin-eye.css") && scripts.length, "index.html anchors moved");
   const rows = Array.from({ length: 28 }, (_, i) => `<div class="event ${["hurt", "system", "route"][i % 3]}"><small>11:01:${String(i).padStart(2, "0")}</small><span>[攻擊] 攻擊 小波利 造成 265 傷害</span></div>`).join("");
   const huntHtml = hunt.replace('<section id="hunt" class="panel"', '<section id="hunt" class="panel active"').replace("正在連接真實戰鬥紀錄...", rows);
   return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 ${sheets.map(file => `<style>${file === "odin-eye.css" ? css : read(file)}</style>`).join("")}<style>html,body{background:#808080!important}</style>
 <style>.combat-window{filter:none!important;transform:none!important}.odin-eye-post{display:none!important}</style></head><body class="nav-float nav-sheet-mode">
-<main id="game" class="desktop">${nav}${huntHtml}</section></main>
+<main id="game" class="desktop">${top}${nav}${huntHtml}</section></main>
 <script>
 let clock = 1000, id = 0;
 const queue = new Map();
@@ -63,6 +66,7 @@ try {
   let feed = null;
   const fog = { use: false, near: 0, far: 1, color: [0, 0, 0] };
   // One frame of MapRenderer.onRender (MapRenderer.js:380-406) with a light grey clear standing in for the map that never arrives.
+  window.focal = () => Camera.projection[5] * Renderer.height; // CSS px per unit at unit depth: the scene's on-screen scale
   window.legacyFrame = () => {
     const gl = Renderer.getContext();
     Renderer.tick = Date.now();
@@ -94,7 +98,13 @@ async function look(page, label, shots) {
   const clip = await page.locator('#log').boundingBox();
   const png = await page.screenshot({ clip });
   if (shots) writeFileSync(join(shots, `${label}.png`), png);
-  return page.evaluate(async ([data, label]) => {
+  const bar = await page.locator('.combat-window > .log-titlebar').boundingBox();
+  const strip = bar.y >= 0 ? (await page.screenshot({ clip: bar })).toString('base64') : null; // 捲到底時標題列在畫面外：不量
+  return page.evaluate(async ([data, label, strip]) => {
+    const grab = async src => { const im = new Image(); im.src = 'data:image/png;base64,' + src; await im.decode(); const cv = document.createElement('canvas'); cv.width = im.width; cv.height = im.height;
+      const g2 = cv.getContext('2d', { willReadFrequently: true }); g2.drawImage(im, 0, 0); return g2.getImageData(0, 0, cv.width, cv.height).data; };
+    const sp = strip ? await grab(strip) : []; let scene = 0; // 場景色＝legacyFrame 的亮灰清除色 (230,230,230)；標題列玻璃是藍色
+    for (let i = 0; i < sp.length; i += 4) if (Math.abs(sp[i] - 230) < 14 && Math.abs(sp[i + 1] - 230) < 14 && Math.abs(sp[i + 2] - 230) < 14) scene++;
     const img = new Image(); img.src = 'data:image/png;base64,' + data; await img.decode();
     const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
     const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0);
@@ -108,10 +118,11 @@ async function look(page, label, shots) {
     const r = el => { const b = el.getBoundingClientRect(); return { x: +b.x.toFixed(1), y: +b.y.toFixed(1), w: +b.width.toFixed(1), h: +b.height.toFixed(1) }; };
     const log = document.getElementById('log'), win = document.querySelector('.combat-window'), cv = win.querySelector('canvas.odin-eye-rbl');
     const stats = document.querySelector('.hunt-stats-window'), nav = document.querySelector('nav.tabs');
-    return { label, level: window.eye.state().level, log: r(log), canvas: cv && { ...r(cv), clipPath: cv.style.clipPath, hidden: cv.hidden, buf: [cv.width, cv.height] },
+    const bar = win.querySelector('.log-titlebar');
+    return { label, level: window.eye.state().level, log: r(log), bar: r(bar), focal: window.focal(), barScene: strip ? Number((scene / (sp.length / 4)).toFixed(4)) : null, canvas: cv && { ...r(cv), clipPath: cv.style.clipPath, hidden: cv.hidden, buf: [cv.width, cv.height] },
       bareRatio: Number((bare / (c.width * c.height)).toFixed(4)), firstCoveredRow: firstRow, scale: c.height / log.getBoundingClientRect().height,
       stats: stats && r(stats), nav: nav && r(nav), scrollY: window.scrollY, doc: document.documentElement.scrollHeight, inner: [innerWidth, innerHeight] };
-  }, [png.toString('base64'), label]);
+  }, [png.toString('base64'), label, strip]);
 }
 
 async function scenario(browser, server, viewport, css, shots) {
@@ -150,6 +161,11 @@ function checkFull(run) {
   assert.ok(full.canvas && !full.canvas.hidden, `nonvacuous: Legacy canvas is shown (${JSON.stringify(full.canvas)})`);
   const L = full.log, C = full.canvas;
   assert.ok(C.x <= L.x + 1 && C.y <= L.y + 1 && C.x + C.w >= L.x + L.w - 1 && C.y + C.h >= L.y + L.h - 1, `${run.name}: canvas must cover the LOG box: log ${JSON.stringify(L)} canvas ${JSON.stringify(C)}`);
+  const B = full.bar; // U1：全開走完，場景延伸到標題列那條（標題列疊在場景上），不留藍色玻璃條
+  assert.ok(C.y <= B.y + 1 && C.x <= B.x + 1 && C.x + C.w >= B.x + B.w - 1, `${run.name}: canvas must reach the top of the LOG window (titlebar strip ${JSON.stringify(B)} canvas ${JSON.stringify(C)})`);
+  assert.ok(full.barScene > 0.6, `${run.name}: the titlebar strip shows the scene (scene-coloured share ${full.barScene}, strip ${B.h}px from y=${B.y} to the LOG at y=${L.y})`);
+  assert.ok(Math.abs(full.focal / half.focal - 1) < 0.005, `${run.name}: the bleed shows more scene at the same scale (focal half ${half.focal} full ${full.focal})`);
+  assert.ok(half.bar && half.barScene < 0.05, `${run.name}: half open keeps the titlebar glass (scene share ${half.barScene})`);
   assert.ok(full.bareRatio < 0.01, `${run.name}: no uncovered strip in the LOG box (bare ${full.bareRatio}, first covered row ${full.firstCoveredRow})`);
   assert.ok(half.canvas && half.level === 'half', 'half stays working');
 }
@@ -165,6 +181,9 @@ function checkStats(run) {
 // 變異（ODIN_COVER_MUTANT=名稱）：改送出的檔案內容；錨點必須剛好命中一次。
 const MUTANTS = {
   // R3: 'reach-no-feet' guarded the eye's own ground window (fullReach), archived with odin-ground.js (archive/self-written/).
+  // U1: the scene stops at the LOG again, the titlebar strip stays glass.
+  'no-bleed': { file: 'odin-eye.js', from: "st.full && st.clip === 'none' ? m.top : 0", to: '0' },
+  'bleed-zoom': { file: 'odin-eye.js', from: 'st.view.y + bleed, m.h);', to: 'st.view.y + bleed);' }, // the taller panel zooms the scene in (fixed vFov)
 };
 const mutant = process.env.ODIN_COVER_MUTANT ? MUTANTS[process.env.ODIN_COVER_MUTANT] : null;
 if (process.env.ODIN_COVER_MUTANT && !mutant) throw Error('unknown mutant ' + process.env.ODIN_COVER_MUTANT);
@@ -206,12 +225,13 @@ void test('browser: fully open, the scene covers the whole LOG box (Legacy canva
     try {
       const css = read('odin-eye.css'), shots = process.env.ODIN_GLASS_SHOTS;
       if (shots) mkdirSync(shots, { recursive: true });
+      const runs = [];
       for (const viewport of VIEWPORTS) {
         const run = await scenario(browser, server, viewport, css, shots);
         if (shots) writeFileSync(join(shots, viewport.name + ".json"), JSON.stringify(run, null, 1));
-        checkFull(run);
-        checkStats(run);
+        runs.push(run);
       }
+      for (const run of runs) { checkFull(run); checkStats(run); }
       if (mutant) assert.ok(mutantHits > 0, 'mutant applied');
     } finally {
       await browser.close();

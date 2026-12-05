@@ -27,7 +27,8 @@ vi.mock('../../ops/ro-stack/dashboard/krm-frozen-shared.mjs', () => {
     forgeSoundToggle: () => create('button'), roWindow: () => {
       const frame = create('div'); frame.append(create('span', 'town-service-preview-tag')); return frame;
     }, itemIcon: () => create('img'), tabs: () => create('div'),
-    previewBagWindow: () => ({frame: create('div'), render() {}}), quantityDialog: vi.fn(), displayItem: (item: unknown) => item};
+    previewBagWindow: () => ({frame: create('div'), render() {}}), quantityDialog: vi.fn(), tradeConfirmDialog: vi.fn(), bindDoubleActivate: vi.fn(),
+    displayItem: (item: unknown) => item};
 });
 
 import {merchantSurface, mountMerchant} from '../../ops/ro-stack/dashboard/merchant-frozen-ui.mjs';

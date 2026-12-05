@@ -108,3 +108,13 @@
   min-height: 0;
   overflow: hidden;
 }
+
+/* U1（使用者 12/05 iPhone）：全開走完，Legacy 畫面延伸到 LOG 標題列底下（odin-eye.js showLegacy 的 bleed）；標題列疊在場景上、去掉藍色玻璃，
+   按鈕照樣可點（原廠 UI 疊在滿版畫布上，Renderer.js:138-140）。 */
+#game .window.combat-window.odin-eye-bleed > .titlebar.log-titlebar {
+  position: relative;
+  z-index: 3;
+  border-bottom-color: transparent;
+  background: transparent !important;
+  text-shadow: 0 1px 2px #000;
+}
