@@ -108,6 +108,10 @@
     "kind": "伺服器專用"
   },
   {
+    "path": "guild-emblem-http.mjs",
+    "kind": "伺服器專用"
+  },
+  {
     "path": "assets/ui-themes/idle-splash/splash.ec5c19095b01ce15.mp3",
     "kind": "前端需要"
   },
@@ -532,6 +536,10 @@
     "kind": "前端需要"
   },
   {
+    "path": "log-ping.js",
+    "kind": "前端需要"
+  },
+  {
     "path": "login-ambient.js",
     "kind": "前端需要"
   },
@@ -676,6 +684,10 @@
     "kind": "伺服器專用"
   },
   {
+    "path": "odin-rbl-env/Guild.js",
+    "kind": "伺服器專用"
+  },
+  {
     "path": "odin-rbl-env/NetworkManager.js",
     "kind": "伺服器專用"
   },
@@ -693,6 +705,10 @@
   },
   {
     "path": "opening-preload.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-fullscreen.mjs",
     "kind": "前端需要"
   },
   {
