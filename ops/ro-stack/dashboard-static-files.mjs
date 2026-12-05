@@ -320,6 +320,7 @@ const browserFiles = [
   "odin-fx-data.generated.js",
   "odin-fx-gl.mjs",
   "odin-map-cells.mjs",
+  "odin-minimap.mjs",
   "odin-rbl-adapter.mjs",
   "odin-rbl-bundle/ThreadEventHandler.js",
   "odin-rbl-bundle/granny-ro.wasm.esm.js",

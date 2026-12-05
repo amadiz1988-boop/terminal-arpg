@@ -338,6 +338,7 @@
     "odin-fx-gl.mjs",
     "odin-explore.mjs",
     "opening-preload.mjs",
+    "odin-minimap.mjs",
     "odin-fullscreen.mjs",
     "odin-explore-predict.mjs",
     "odin-sight-link.mjs",

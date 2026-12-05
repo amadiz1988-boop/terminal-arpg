@@ -84,6 +84,7 @@
     "scripts/test-g211-odin-entity-port.mjs",
     "scripts/test-g211-odin-eye-text.mjs",
     "scripts/test-g211-odin-explore.mjs",
+    "scripts/test-g211-odin-minimap.mjs",
     "scripts/test-g211-odin-fullscreen.mjs",
     "scripts/test-g211-odin-explore-latency.mjs",
     "scripts/test-g211-odin-joystick-look.mjs",
