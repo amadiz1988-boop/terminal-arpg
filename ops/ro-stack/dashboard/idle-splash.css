@@ -13,6 +13,6 @@
 #splash .sp-full{opacity:0;transition:opacity .3s ease}
 #splash.s2 .sp-band,#splash.s3 .sp-idle{opacity:1;transform:none}
 #splash.s4 .sp-full{opacity:1}#splash.s4>canvas{opacity:0}
-#splash.sp-out .sp-bg,#splash.sp-out>canvas{opacity:0}
+#splash.sp-out .sp-bg{opacity:0}
 @media (prefers-reduced-motion:reduce){#splash .sp-box,#splash .sp-box>*{transition:opacity .2s ease;transform:none}}
 #splash.sp-out .sp-box{opacity:0}
