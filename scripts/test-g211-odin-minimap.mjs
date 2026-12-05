@@ -134,7 +134,7 @@ const draw = async page => {
 // R4 the photo and the video: they take Legacy's canvas (here #c) only; the minimap never draws there and is not that canvas.
 const capture = async page => {
   await mount(page); await page.evaluate(() => window.eye(true, 'open'));
-  const shot = () => page.evaluate(() => { const c = document.getElementById('c'); const g = c.getContext('2d'); return c.toDataURL('image/png'); });
+  const shot = () => page.evaluate(() => { const c = document.getElementById('c'); return c.toDataURL('image/png'); });
   await page.evaluate(() => { const g = document.getElementById('c').getContext('2d'); g.fillStyle = '#3a7a3a'; g.fillRect(0, 0, 300, 300); });
   const before = await shot();
   for (let i = 0; i < 4; i++) await frame(page, { dir: i * 2 });
