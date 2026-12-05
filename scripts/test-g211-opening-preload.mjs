@@ -157,6 +157,20 @@ async function runRules({ createOpeningPreload }) {
   await drain();
   assert.deepEqual(net.gets(), ['/m', '/o'], '目前這張在閒置時抓');
 }
+// 文件還在載：先不抓（頁面自己的檔優先）；載完才開始。
+async function pageFirst({ createOpeningPreload }) {
+  const net = fakeNet({ '/p': 100 });
+  let pageLoaded;
+  const gate = new Promise(resolve => { pageLoaded = resolve; });
+  const pre = createOpeningPreload({ fetch: net.fetch, list: async () => [{ url: '/p', bytes: 100 }], now: () => true, saveData: () => false, loaded: () => gate });
+  pre.map('m');
+  await drain();
+  assert.deepEqual([net.calls.length, pre.progress().sized], [0, false], '文件還在載：什麼都不抓、還不知道要載多少');
+  pageLoaded();
+  await drain();
+  assert.deepEqual([net.gets(), pre.progress().done], [['/p'], true], '文件載完才開始抓');
+}
+void test('時機：文件載完才開始抓', () => load(PRELOAD).then(pageFirst));
 void test('清單：大廳在前、地圖在後，列不出來的略過', () => load(PRELOAD).then(listRules));
 void test('大廳那段：沒選守護神才抓預設那位，選過的不問', () => load(PRELOAD).then(lobbyRules));
 void test('執行：上限、位元組進度、不重抓、換圖中斷、省流量、時機', () => load(PRELOAD).then(runRules));
@@ -166,6 +180,7 @@ const PRELOAD_BAD = {
   storedOnly: [swap(PRELOAD, 'if (currentGuardian() !== null) return [];', 'if (currentGuardian() === null) return [];'), lobbyRules],
   missingShowThrows: [swap(PRELOAD, "return (await pick('rotate'))?.media ?? [];", "return (await pick('rotate')).media ?? [];"), lobbyRules],
   missingMediaLeaks: [swap(PRELOAD, "return (await pick('rotate'))?.media ?? [];", "return (await pick('rotate'))?.media;"), lobbyRules],
+  pageNotAwaited: [swap(PRELOAD, '      await loaded();\n', ''), pageFirst],
   duplicatesKept: [swap(PRELOAD, '&& !items.some(item => item.url === url)', ''), listRules],
   asksListForNoMap: [swap(PRELOAD, '  if (map) try {', '  try {'), listRules],
   badSizesKept: [swap(PRELOAD, 'if (Number.isSafeInteger(bytes) && bytes >= 0) add(RBL + path, bytes);', 'add(RBL + path, bytes);'), listRules],

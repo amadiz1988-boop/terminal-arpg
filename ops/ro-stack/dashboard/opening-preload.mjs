@@ -33,8 +33,10 @@ export async function openingPreloadList({ map = null, lobby = lobbyMedia, fetch
 
 // saveData: the player asked for less data (navigator.connection.saveData): nothing is fetched and progress() is null.
 // now(): true while the logo plays, so the run starts at once; otherwise it waits for an idle moment.
+// loaded(): settles once the document's own files are in (window load): the page's start is never made to share the line with this.
 export function createOpeningPreload({ fetch = globalThis.fetch, list = openingPreloadList, saveData = () => globalThis.navigator?.connection?.saveData === true,
-  now = () => false, idle = fn => ('requestIdleCallback' in globalThis ? globalThis.requestIdleCallback(fn, { timeout: 3000 }) : setTimeout(() => fn(), 1500)), budget = BUDGET_BYTES } = {}) {
+  now = () => false, idle = fn => ('requestIdleCallback' in globalThis ? globalThis.requestIdleCallback(fn, { timeout: 3000 }) : setTimeout(() => fn(), 1500)), budget = BUDGET_BYTES,
+  loaded = () => (globalThis.document && globalThis.document.readyState !== 'complete' ? new Promise(resolve => globalThis.addEventListener('load', resolve, { once: true })) : Promise.resolve()) } = {}) {
   const fetched = new Set(); // URLs this page has already put in the cache
   let state = { loaded: 0, total: 0, sized: false, done: false }, run = null, wanted, running, lobbyDone = false;
   async function pull(item, mine, signal) {
@@ -58,6 +60,7 @@ export function createOpeningPreload({ fetch = globalThis.fetch, list = openingP
     wanted = running = map;
     const control = run = new AbortController(), { signal } = control, mine = state = { loaded: 0, total: 0, sized: false, done: false }, withLobby = !lobbyDone;
     try {
+      await loaded();
       const items = (await list({ map, lobby: withLobby ? undefined : null, fetch })).filter(item => !fetched.has(item.url));
       // A size the list does not carry is the server's own (HEAD Content-Length; these files are served as they are stored).
       await Promise.all(items.filter(item => item.bytes === null).map(async item => {
