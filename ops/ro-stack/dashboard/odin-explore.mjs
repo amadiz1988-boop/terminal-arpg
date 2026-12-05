@@ -43,9 +43,10 @@ const MARKUP = `<div class="odin-explore-zone"><div class="odin-explore-stick gl
 <span class="odin-explore-text"><span class="odin-explore-blk"><span class="odin-explore-t1">ENTER · 進入</span><span class="odin-explore-t2"></span></span></span></span></button>`;
 
 // win: the eye's window (odin-eye.js mount: class odin-eye-full and data-odin-eye="open" while fully open). charId / viewerToken: the page's.
-// mapName(code): the page's map display name. camera(): Legacy's Camera.direction (0 when the stage is absent). arm(ms): the stage shows
+// mapName(code): the page's map display name. camera(): Legacy's Camera.direction (0 when the stage is absent). predict(dir): the stage walks the
+// hero at once (odin-explore-predict.mjs; null = released). arm(ms): the stage shows
 // Legacy's loading screen for a map change within ms (0 disarms). notify(code): a refusal the player should read. commands: StateDelta.commands.
-export function createOdinExplore({ doc = globalThis.document, win, charId, viewerToken, mapName = code => code, camera = () => 0, arm = () => {},
+export function createOdinExplore({ doc = globalThis.document, win, charId, viewerToken, mapName = code => code, camera = () => 0, arm = () => {}, predict = () => {},
   notify = () => {}, commands = null, post = defaultPost, storage = null, now = () => performance.now() }) {
   const view = doc.defaultView;
   const layer = doc.createElement('div');
@@ -88,6 +89,7 @@ export function createOdinExplore({ doc = globalThis.document, win, charId, view
     if (dir !== null && armed) { armed = false; enterId = null; arm(0); } // pushing the stick on the way to a warp cancels the enter (DESIGN §7)
     if (dir === want) return;
     want = dir;
+    predict(dir);
     request();
   }
   function moveFailed(id, code) {
@@ -128,7 +130,7 @@ export function createOdinExplore({ doc = globalThis.document, win, charId, view
       layer.hidden = !show;
       lock(show);
       if (!show && !allowed) { // Native has ended the walk itself: nothing to stop, nothing to keep alive, no map change to wait for
-        want = null; sent = null; view.clearTimeout(timer); view.clearTimeout(keepTimer); timer = keepTimer = null;
+        want = null; sent = null; predict(null); view.clearTimeout(timer); view.clearTimeout(keepTimer); timer = keepTimer = null;
         if (armed) { armed = false; enterId = null; arm(0); }
       }
       if (!show) { keys.clear(); release(); } else if (!storage?.getItem?.(HINT_KEY)) { hint.hidden = false; try { storage?.setItem?.(HINT_KEY, '1'); } catch { /* private mode */ } }
