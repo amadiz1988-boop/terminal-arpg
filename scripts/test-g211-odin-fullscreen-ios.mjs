@@ -194,7 +194,7 @@ const portraitPhoto = async page => {
   await shot(page, 'ios-portrait-photo-preview-390x844.png');
   await tap(page, '.odin-fs-sheet button[data-act="share"]'); await page.clock.runFor(1);
   const v = await look(page);
-  assert.deepEqual([v.mode, v.sheet, v.shares.length, v.shares[0].inTap, v.shares[0].files[0]], ['portrait', null, 1, true, ['ghost-island-1970-01-01-080001.png', 'image/png']]);
+  assert.deepEqual([v.mode, v.sheet, v.shares.length, v.shares[0]?.inTap, v.shares[0]?.files[0]], ['portrait', null, 1, true, ['ghost-island-1970-01-01-080001.png', 'image/png']]);
   assert.deepEqual(await page.evaluate(async () => { const b = new DataView(await window.shared.arrayBuffer()); return [b.getUint32(0), b.getUint32(16), b.getUint32(20)]; }), [0x89504e47, 320, 240], 'a PNG, the canvas at its own size');
 };
 const portraitVideo = async page => {
@@ -207,7 +207,7 @@ const portraitVideo = async page => {
   assert.deepEqual([v.mode, v.recording, v.shares.length, v.sheet?.media, v.sheet?.buttons], ['portrait', false, 0, 'VIDEO', ['儲存影片', '關閉']], 'the clip waits for its own tap');
   await tap(page, '.odin-fs-sheet button[data-act="share"]'); await page.clock.runFor(1);
   const w = await look(page);
-  assert.deepEqual([w.sheet, w.shares.length, w.shares[0].inTap], [null, 1, true]);
+  assert.deepEqual([w.sheet, w.shares.length, w.shares[0]?.inTap], [null, 1, true]);
   assert.match(w.shares[0].files[0][0], /^ghost-island-\d{4}-\d{2}-\d{2}-\d{6}\.mp4$/); assert.equal(w.shares[0].files[0][1], 'video/mp4');
 };
 const turnKeeps = async page => {
@@ -292,7 +292,8 @@ const SCENARIOS = {
   photoRefused: [photoRefused, { shareTypes: ['image/png'], shareEnds: 'NotAllowedError' }], photoCancelled: [photoCancelled, { shareTypes: ['image/png'], shareEnds: 'AbortError' }],
   noVideoShare: [noVideoShare, { shareTypes: ['image/png'], recorder: 'ok' }], videoShared: [videoShared, { shareTypes: ['image/png', 'video/mp4'], recorder: 'ok' }],
   videoBroken: [videoBroken, { shareTypes: ['video/mp4'], recorder: 'ctor' }],
-  portraitPhoto: [portraitPhoto, { shareTypes: ['image/png', 'video/mp4'], recorder: 'ok', tall: true }], // tall: 390x844, the screenshot size portraitVideo: [portraitVideo, { shareTypes: ['image/png', 'video/mp4'], recorder: 'ok' }],
+  portraitPhoto: [portraitPhoto, { shareTypes: ['image/png', 'video/mp4'], recorder: 'ok', tall: true }], // tall: 390x844, the screenshot size
+  portraitVideo: [portraitVideo, { shareTypes: ['image/png', 'video/mp4'], recorder: 'ok' }],
   turnKeeps: [turnKeeps, { shareTypes: ['image/png', 'video/mp4'], recorder: 'ok' }],
   askTurn: [askTurn, {}], askAgain: [askAgain, {}], askTimes: [askTimes, {}], askBack: [askBack, {}], askIpad: [askIpad, { api: 'ipad' }], askRefused: [askRefused, { api: 'refused' }],
   refusedButWide: [refusedButWide, { api: 'refused', desk: true }], refusedAfterClose: [refusedAfterClose, { api: 'pending' }],
@@ -307,7 +308,8 @@ const mutate = (path, from, to) => {
   return { [path]: text.replace(from, to) };
 };
 const MUTANTS = {
-  photoAfterTap: [mutate(FS, "deliver(new view.File([bytes], fileName('png'), { type: 'image/png' }), url);", "{ const m = new MessageChannel(); m.port1.onmessage = () => deliver(new view.File([bytes], fileName('png'), { type: 'image/png' }), url); m.port2.postMessage(0); }"), 'photoShared'], // a later task, like toBlob's callback
+  saveAfterTap: [mutate(FS, "else if (act === 'share') share(file)", "else if (act === 'share') new Promise(r => { const m = new MessageChannel(); m.port1.onmessage = r; m.port2.postMessage(0); }).then(() => share(file))"), 'photoShared'], // 儲存照片 shares in a later task (iOS refuses)
+  portraitSaveAfterTap: [mutate(FS, "else if (act === 'share') share(file)", "else if (act === 'share') new Promise(r => { const m = new MessageChannel(); m.port1.onmessage = r; m.port2.postMessage(0); }).then(() => share(file))"), 'portraitPhoto'],
   photoByBlob: [mutate(FS, "try { url = c?.toDataURL?.('image/png'); } catch { return; }", "c?.toBlob?.(() => {}); return;"), 'photoShared'],
   neverShares: [mutate(FS, "typeof nav?.share === 'function' && nav.canShare?.({ files: [file] }) === true", 'false'), 'photoShared'],
   shareWithoutCanShare: [mutate(FS, "typeof nav?.share === 'function' && nav.canShare?.({ files: [file] }) === true", "typeof nav?.share === 'function'"), 'noVideoShare'],
