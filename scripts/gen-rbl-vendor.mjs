@@ -34,7 +34,8 @@ const BOUNDARY = ['UI/', 'Network/', 'Engine/', 'Controls/', 'Plugins/', 'App/']
 const ALLOW = new Set(['Engine/SessionStorage.js', 'Engine/MapEngine/Entity.js', 'Engine/MapEngine/Skill.js', 'Engine/MapEngine/OffhandWeapon.js', 'Engine/MapEngine/StatusEffects.js', 'Engine/MapEngine/Item.js', 'Engine/MapEngine/Pet.js']);
 // Hand shells: stub path under __stubs__/ -> file in odin-rbl-env/. Each must be imported by the closure (checked).
 export const HAND_STUBS = Object.freeze({ 'Network/NetworkManager.js': 'NetworkManager.js', 'Network/PacketVerManager.js': 'PacketVerManager.js', 'UI/Background.js': 'Background.js',
-  'npm/granny-ro-js/wasm.js': 'granny-ro-js-wasm.js' }); // G8L-211 H2: the .gr2 decoder, loaded on the first 3D monster
+  'npm/granny-ro-js/wasm.js': 'granny-ro-js-wasm.js', // G8L-211 H2: the .gr2 decoder, loaded on the first 3D monster
+  'Engine/MapEngine/Guild.js': 'Guild.js' }); // G8L-211 guild emblem: requestGuildEmblem (MapEngine/Entity.js:275, :1107)
 // G8L-211 H2: the npm package Legacy depends on (package.json:68 "granny-ro-js": "~1.5.0"), verbatim from its pinned fixture, next to its shell.
 export const GRANNY = Object.freeze({ fixture: join(repo, 'scripts/fixtures/granny-ro-js-1.5.0'), file: 'dist/granny-ro.wasm.esm.js', out: '__stubs__/npm/granny-ro-js/granny-ro.wasm.esm.js' });
 export function grannyFile() {
@@ -44,7 +45,7 @@ export function grannyFile() {
 }
 export const STUB_CORE = '_stub.js';
 // The numbers B0 measured; the test pins them too, so a closure change is a reviewed change.
-export const EXPECTED = Object.freeze({ files: 235, raw: 71, stubs: 52, handStubs: 4, autoStubs: 48 }); // G8L-211 H3: + Engine/MapEngine/Item.js, Renderer/ItemObject.js and 7 UI shells Item.js imports; M1: + Engine/MapEngine/Pet.js and 3 UI shells; H2: granny-ro-js/wasm by hand
+export const EXPECTED = Object.freeze({ files: 235, raw: 71, stubs: 52, handStubs: 5, autoStubs: 47 }); // G8L-211 H3: + Engine/MapEngine/Item.js, Renderer/ItemObject.js and 7 UI shells Item.js imports; M1: + Engine/MapEngine/Pet.js and 3 UI shells; H2: granny-ro-js/wasm by hand; guild emblem: Engine/MapEngine/Guild.js by hand
 
 const IMPORT_RE = /(\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)(['"])([^'"\n]+)\2/g;
 const lf = text => text.replaceAll('\r\n', '\n');

@@ -28,7 +28,7 @@ Flow checker另有已查明的版本差異：337321ad snapshot缺既有registry�
 
 | e | JSON 欄位（另皆有 at） | 親查來源與語意 |
 |---|---|---|
-| in / spawn | id,kd:"pc"\|"mob"\|"npc"\|"pet"\|"hom"\|"mer"\|"elem",cls,x,y,dir,st:0\|1\|2,spd,opt,lv,nm?,hp?,mhp?,look?:12-tuple,sz?:0\|1\|2（只 npc：nd->size；1/2 由 Web 接 NOTIFY_EFFECT2 421/423，照 clif.cpp `clif_spawn`／`clif_getareachar_unit` 的 EF_BABYBODY2／EF_GIANTBODY2）,src:"spawn" | clif.cpp:1683–1703 `clif_spawn`；1216–1317 `clif_spawn_unit` 的來源、外觀、座標與條件 HP。不是 DB NEARBY。 |
+| in / spawn | id,kd:"pc"\|"mob"\|"npc"\|"pet"\|"hom"\|"mer"\|"elem",cls,x,y,dir,st:0\|1\|2,spd,opt,lv,nm?,hp?,mhp?,look?:12-tuple,sz?:0\|1\|2（只 npc：nd->size；1/2 由 Web 接 NOTIFY_EFFECT2 421/423，照 clif.cpp `clif_spawn`／`clif_getareachar_unit` 的 EF_BABYBODY2／EF_GIANTBODY2）,gu?,gev?（有公會才送：入場封包的 GUID／GEmblemVer；旗子 NPC 是 flagemblem 的公會；Web 轉 Legacy 的 GUID／GEmblemVer 再依此要徽章 Entity.js:275-282）,src:"spawn" | clif.cpp:1683–1703 `clif_spawn`；1216–1317 `clif_spawn_unit` 的來源、外觀、座標與條件 HP。不是 DB NEARBY。 |
 | in / sight | 同上，src:"sight"；走路時 w?:{tx,ty,t0} | clif.cpp:5670–5697 insight；5037–5074 先過隱身／NPC／cloak 過濾，再選 idle 或 walking；1044–1154 idle 欄位；1372–1454 walking 的 status、外觀、MoveData、tick。 |
 | mv | id,fx,fy,tx,ty,t0 | clif.cpp:2069–2091 `clif_move`→walking，1417 MoveData，1399 moveStartTime；自己 walkok 見2056–2066。不是從兩次座標猜移動。 |
 | stop | id,x,y | clif.cpp:2207–2221 `clif_fixpos`／ZC_STOPMOVE。 |
