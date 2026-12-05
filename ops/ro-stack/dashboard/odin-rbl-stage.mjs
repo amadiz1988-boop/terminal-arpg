@@ -384,7 +384,9 @@ function boot(aliases) {
 // diagnose(kind, file): each missing piece once (countMissing), for the page's observability channel (app.js loadOdinRblStage).
 // mapAlias: scope.json's copy-map rows (R3, boot: CLIENT_FILES_ALIAS). mapShift: scope.json's { map: { dx, dy } } of a map shown on a window of another
 // (g8l_hub on yggdrasil01): its cells reach Legacy moved by (dx, dy) (odin-rbl-feed shiftOf / toClient / shiftEvent).
-export function createRblStage({ scope, mapAlias = null, mapShift = null, tables = null, volume = () => 1, selfLook = () => null, guardians = null, guardian = () => null, music = null, diagnose = null, audioContext = null }) {
+// onLoading(on): another map starts (true) / ends (false) loading - upstream removes its UI, the stick too, for that time (MapRenderer.js:153,
+// MapEngine.js:626-719); the page hides its stick the same way (odin-explore mapLoading).
+export function createRblStage({ scope, mapAlias = null, mapShift = null, tables = null, volume = () => 1, selfLook = () => null, guardians = null, guardian = () => null, music = null, diagnose = null, audioContext = null, onLoading = null }) {
   missing.report = diagnose;
   if (audioContext) shareAudioContext(audioContext); // the page's unlocked AudioContext (see shareAudioContext)
   let shift = null; // the entered map's { dx, dy } or null
@@ -479,6 +481,7 @@ export function createRblStage({ scope, mapAlias = null, mapShift = null, tables
   function leave() {
     if (map === null) return;
     map = null;
+    onLoading?.(false); // a load given up (closed, failed, 地圖準備中) gives the stick back
     if (occluderWas !== null) { GraphicsSettings.occluderFade = occluderWas; occluderWas = null; } // give back the player's own setting
     follower = null;
     queue = null;
@@ -532,12 +535,14 @@ export function createRblStage({ scope, mapAlias = null, mapShift = null, tables
       Camera.init();
       Renderer.render(minimapFrame); // every map load: Renderer.stop (MapRenderer.js:172) has dropped the last map's callbacks
       drain(); // the map is there: now the units that came while it loaded, in order
+      onLoading?.(false); // MapEngine.js:719 JoystickUI.append
     };
     // A new base of the map already entered is Legacy's own same-map teleport (MapRenderer.setMap: EntityManager.free, then onLoad).
     map = frame.map;
     queue = [];
     // setMap's loading step takes the canvas off document.body (Renderer.remove); the eye's layer is not body, so it steps aside meanwhile.
     const parent = canvas.parentNode, next = canvas.nextSibling;
+    if (!teleport) onLoading?.(true);
     canvas.remove();
     try { MapRenderer.setMap(`${frame.map}.gat`); } finally { parent?.insertBefore(canvas, next); }
   }

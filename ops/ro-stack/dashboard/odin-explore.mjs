@@ -54,7 +54,8 @@ export function createOdinExplore({ doc = globalThis.document, win, charId, view
   const $ = selector => layer.querySelector(selector);
   const zone = $('.odin-explore-zone'), stick = $('.odin-explore-stick'), knob = $('.odin-explore-knob'), hint = $('.odin-explore-hint');
   const enter = $('.odin-explore-enter'), label = $('.odin-explore-t2');
-  let full = false, allowed = false, near = [], shown = false, locked = false, scrollY = 0;
+  // loading: Legacy's stage loads another map (mapLoading); upstream has no stick then (MapRenderer.js:153 removeComponents, JoystickUI.js:28-30).
+  let full = false, allowed = false, loading = false, near = [], shown = false, locked = false, scrollY = 0;
   // want: the direction the player holds (null = released). sent: what Native was last told (undefined = unknown, send again).
   let want = null, sent = null, lastAt = -Infinity, timer = null, keepTimer = null, latestId = null, enterId = null, armed = false;
   let pointer = null, origin = null;
@@ -123,11 +124,11 @@ export function createOdinExplore({ doc = globalThis.document, win, charId, view
     root.classList.remove('odin-explore-lock'); doc.body.style.top = ''; view.scrollTo?.(0, scrollY);
   }
   function render() {
-    const show = full && allowed;
+    const show = full && allowed && !loading;
+    lock(full && allowed); // the page stays still under a loading map too
     if (show !== shown) {
       shown = show;
       layer.hidden = !show;
-      lock(show);
       if (!show && !allowed) { // Native has ended the walk itself: nothing to stop, nothing to keep alive, no map change to wait for
         want = null; sent = null; predict(null); view.clearTimeout(timer); view.clearTimeout(keepTimer); timer = keepTimer = null;
         if (armed) { armed = false; enterId = null; arm(0); }
@@ -199,7 +200,10 @@ export function createOdinExplore({ doc = globalThis.document, win, charId, view
       near = allowed && Array.isArray(explore.near) ? explore.near.filter(row => Number.isSafeInteger(row?.id) && row.id > 0 && typeof row.dst === 'string') : [];
       render();
     },
-    diagnostics: () => ({ full, allowed, shown, locked, want, sent, near: near.length, pointer, enterId, armed }),
+    // Legacy's stage started (true) or finished (false) loading another map: the stick goes, as upstream's removeComponents (the held walk
+    // ends, Native's body stops), and comes back with JoystickUI.append in onLoad (MapEngine.js:719); the next push walks the new map's hero.
+    mapLoading(on) { loading = on === true; render(); },
+    diagnostics: () => ({ full, allowed, loading, shown, locked, want, sent, near: near.length, pointer, enterId, armed }),
     destroy() {
       observer?.disconnect(); unsubscribe?.();
       doc.removeEventListener('keydown', onKey); doc.removeEventListener('keyup', onKey);
