@@ -36,6 +36,22 @@ export const mutants = [
   ['kill on any line', 'const KILL_LINE = /^\\[擊倒\\]/;', 'const KILL_LINE = /./;'],
   ['kill does not pulse a beam', 'if (st.field.beams.length) pick(st.field.beams).kick = t;', ''],
   ['missing data throws', "    function safe(fn) { try { return typeof fn === 'function' ? fn() : null; } catch { return null; } }", "    function safe(fn) { return typeof fn === 'function' ? fn() : null; }"],
+  // R5（12/05 裁定 1b＋B）：每個判斷點各一個（odin-eye.test.ts「R5 連按不換段」殺）
+  ['rapid taps change segment', 'if (!quiet || busy()) return;', 'if (busy()) return;'],
+  ['quiet boundary exclusive', 'quiet = t - lastTap >= QUIET_MS;', 'quiet = t - lastTap > QUIET_MS;'],
+  ['quiet window shorter', 'const QUIET_MS = 400;', 'const QUIET_MS = 300;'],
+  ['quiet window longer', 'const QUIET_MS = 400;', 'const QUIET_MS = 500;'],
+  ['ignored tap not remembered', 'lastTap = t; if (!quiet || busy()) return;', 'if (!quiet || busy()) return; lastTap = t;'],
+  ['locked taps not heard', "for (const k of ['pointerdown', 'mousedown']) bar?.addEventListener(k, tapped, true);", ''],
+  ['unlocked press counted twice', 'if (!button.disabled) return; // 沒鎖', '// 沒鎖'],
+  ['press left of button counts', 'e.clientX >= r.left && ', ''],
+  ['press right of button counts', 'e.clientX <= r.right && ', ''],
+  ['press above button counts', 'e.clientY >= r.top && ', ''],
+  ['press below button counts', ' && e.clientY <= r.bottom', ''],
+  ['pending open not locked', 'const busy = () => pending() || Boolean(raf)', 'const busy = () => Boolean(raf)'],
+  ['pending locks while hidden', 'st.wanted && !st.opened && visible();', 'st.wanted && !st.opened;'],
+  ['pending locks while open', 'st.wanted && !st.opened && visible();', 'st.wanted && visible();'],
+  ['pending locks without a request', 'st.wanted && !st.opened && visible();', '!st.opened && visible();'],
   ['no canvas context throws', "const c = st.under, ctx = c?.getContext?.('2d'), f = st.field;", "const c = st.under, ctx = c.getContext('2d'), f = st.field; ctx.save();"],
 ];
 

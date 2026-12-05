@@ -31,12 +31,13 @@ let browser;
 before(async () => { browser = await chromium.launch(); });
 after(async () => { await browser?.close(); });
 
-async function run(script, { probe = () => ({ status: 200, body: '{"ok":true}' }) } = {}) {
+async function run(script, { probe = () => ({ status: 200, body: '{"ok":true}' }), init = null } = {}) {
   const ctx = await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
   const p = await ctx.newPage();
   let served = 0;
   // 頁內同步記錄每次送出的方法（照樣走真 fetch 到下面的 route），計時器觸發當下就看得到，不必等網路。
   await p.addInitScript(() => { window.probes = []; window.landed = 0; const f = window.fetch.bind(window); window.fetch = (url, init) => { if (!String(url).includes('/api/probe')) return f(url, init); window.probes.push(init?.method ?? 'GET'); return f(url, init).finally(() => { window.landed++; }); }; });
+  if (init) await p.addInitScript(init);
   await p.route('http://localhost/**', route => {
     const path = decodeURIComponent(new URL(route.request().url()).pathname.slice(1));
     if (!path) return route.fulfill({ contentType: 'text/html', body: page() });
@@ -117,3 +118,19 @@ test('沒資料或失敗顯示 -- ms；頁面看不見時不送', { timeout: 600
   await p.clock.runFor(60000); await settle(p);
   assert.equal(await probes.length, 1, '背景頁不送');
 }, { probe: () => ({ status: 503, body: '{}' }) }));
+
+// 12/06 iPhone 實測一直 300～400 ms 紅字（中控本機 /api/probe 只要 12 ms）：顯示改成真正的網路往返（Resource Timing requestStart→responseStart），
+// 手機主執行緒忙的時間不算（工作單 g211-fs-ios E）。重現「忙」：回應已到、頁面 400 ms 後才輪到處理（頁面時鐘推 400 ms，不 sleep、不空轉）。
+// 舊算法（performance.now 包 fetch）在這裡會顯示 ≥400 ms 紅。
+const busy = () => { const f = window.fetch; window.fetch = (url, init) => f(url, init).then(r => String(url).includes('/api/probe') ? new Promise(done => { window.release = () => done(r); }) : r); };
+test('手機主執行緒忙：顯示網路往返（綠），含忙碌的總時間只記在 data-wall', { timeout: 60000 }, () => run(async p => {
+  await setLevel(p, 'full');
+  await p.waitForFunction(() => typeof window.release === 'function', null, { polling: 20, timeout: 15000 });
+  await p.clock.runFor(400);
+  await p.evaluate(() => window.release());
+  await waitText(p, /^\d+ ms$/);
+  const v = await look(p), wall = Number(await p.evaluate(() => document.getElementById('logPing').dataset.wall));
+  assert.ok(wall >= 400, `總時間含忙碌 ${wall}`);
+  assert.ok(Number.parseInt(v.ping.text, 10) < 100, `顯示網路往返 ${v.ping.text}`);
+  assert.equal(v.ping.color, 'rgb(126, 224, 138)', '綠');
+}, { init: busy }));

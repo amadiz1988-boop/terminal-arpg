@@ -59,6 +59,7 @@ describe('G8L-94 tails hidden close', () => {
     p.listeners.get('visibilitychange')?.(); p.resize();
     expect(p.render()).toEqual(closed);
     expect(p.render()).toEqual(closed);
+    p.step(400); // R5（中控 12/05 裁定 1b）：距上一下（關眼那下）未滿 0.4 s 的點擊不算；停手 0.4 s 再按
     p.button.click();
     expect(p.snapshot()).toMatchObject({ phase: 'open', running: true, queued: 1, pressed: 'true', mode: 'open' });
     }, 20_000); // R4b：等兩段過場跑完（假時鐘），負載下不吃 5 s 預設
