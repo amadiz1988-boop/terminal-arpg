@@ -476,7 +476,8 @@ const pinch = async page => {
   await pinchAlong(page, touch, { x: 100, y: 400, id: 8 }, { x: 200, y: 400, id: 9 }, [230]);
   await page.evaluate(() => window.dispatchEvent(new Event('blur'))); await page.clock.runFor(50);
   assert.deepEqual(await page.evaluate(() => [window.x.diagnostics().looker, window.x.diagnostics().pincher]), [null, null], 'blur lets go');
-  assert.equal(await page.evaluate(() => window.zoomNoMap()), (await cam(page)).zoom, 'no map yet: nothing zooms');
+  const zoom = (await cam(page)).zoom;
+  assert.equal(await page.evaluate(() => window.zoomNoMap()), zoom, 'no map yet: nothing zooms');
 };
 // P2 exploring with the stick held: one finger on the picture turns, two (not the stick's) zoom, and the held walk goes on.
 const pinchWithStick = async page => {
@@ -532,6 +533,13 @@ const pinchExit = async page => {
     await touch('touchEnd', [{ x: 100, y: 400, id: 10 }, b]); await page.clock.runFor(100);
     assert.deepEqual([(await cam(page)).zoom, (await cam(page)).looker], [Z0, null], `the window does not zoom (${allowed ? 'exploring' : 'watching'})`);
   }
+  // The browser takes those fingers itself (#log touch-action auto: pointercancel); were they the page's, the window still would not zoom.
+  await page.evaluate(() => {
+    const log = document.getElementById('log'), at = (type, pointerId, clientX) => log.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId, clientX, clientY: 400, pointerType: 'touch' }));
+    at('pointerdown', 21, 100); at('pointerdown', 22, 200); at('pointermove', 22, 260); at('pointermove', 22, 300);
+  });
+  await page.clock.runFor(100);
+  assert.deepEqual([(await cam(page)).zoom, (await cam(page)).looker], [Z0, null], 'the window takes no finger');
 };
 pinchExit.screen = 'window';
 const SCENARIOS = { turns, vertical, straighten, mapReset, stickTable, holdAndTurn, keysAndTurn, others, letGo, windowStays, watching, exitReset, pinch, pinchWithStick, pinchExit };
