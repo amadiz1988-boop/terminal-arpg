@@ -19,7 +19,7 @@ const MINIMAP = 'odin-minimap.mjs', CSS = 'game-glass.css';
 const TYPES = { '.mjs': 'text/javascript', '.js': 'text/javascript', '.css': 'text/css' };
 const PAGE = `<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/${CSS}"></head>
 <body style="margin:0"><main id="game"><section class="window combat-window" id="win" style="height:520px">
-<div class="titlebar log-titlebar" id="bar"><span>LOG</span><button class="odin-eye-toggle" type="button">ᛟ 奧丁之眼</button></div>
+<div class="titlebar log-titlebar" id="bar" style="position:relative;z-index:3"><span>LOG</span><button class="odin-eye-toggle" type="button">ᛟ 奧丁之眼</button></div>
 <div class="console" id="log">log</div><canvas id="c" width="300" height="300" style="position:absolute;left:0;top:0;width:100%;height:100%"></canvas></section></main></body></html>`;
 let browser;
 before(async () => { browser = await chromium.launch(); });

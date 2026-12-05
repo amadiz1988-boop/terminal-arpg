@@ -1102,7 +1102,7 @@ html.odin-explore-lock body { position: fixed; left: 0; right: 0; }
 .odin-minimap > .odin-minimap-plus { left: 4px; }
 .odin-minimap > .odin-minimap-minus { left: 22px; }
 .odin-minimap > .odin-minimap-fold { right: 4px; }
-.odin-minimap > .odin-minimap-fold::before { content: '–'; }
+.odin-minimap > .odin-minimap-fold::before { content: '▲'; font-size: 9px; vertical-align: top; }
 #game .combat-window > .odin-minimap.is-folded { width: auto; height: auto; background: none !important; box-shadow: none; }
 .odin-minimap.is-folded > canvas, .odin-minimap.is-folded > .odin-minimap-plus, .odin-minimap.is-folded > .odin-minimap-minus { display: none; }
 #game .combat-window > .odin-minimap.is-folded > .odin-minimap-fold { position: static; width: auto; height: 22px; padding: 0 8px; font-size: 12px; line-height: 20px; }
