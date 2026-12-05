@@ -220,7 +220,7 @@ const lock = async page => {
   assert.deepEqual({ lock: off.lock, eyeMove: off.eyeMove, eyePinch: off.eyePinch, top: off.top }, { lock: false, eyeMove: false, eyePinch: false, top: '' });
   assert.equal(await page.evaluate(() => window.scrollY), 300, 'the scroll comes back');
 };
-// R9 own walk (§11): the viewer's own mv / stop play as they arrive (once their base has played); everyone else keeps the 300 ms delay.
+// R9 own walk (§11): the viewer's own mv / stop play as they arrive (once their base has played, in that same frame); everyone else keeps the 300 ms delay.
 const ownWalk = async page => {
   const fed = await page.evaluate(async () => {
     const { createTimeline } = await import('/rift-viewer/rift-core.js');
@@ -235,7 +235,7 @@ const ownWalk = async page => {
     for (const at of [1150, 1300, 1301, 1399, 1400]) log(at);
     return out;
   });
-  assert.deepEqual(fed, [[1150, []], [1300, ['base', 'in:2']], [1301, ['base', 'in:2', 'mv:1', 'stop:1']], [1399, ['base', 'in:2', 'mv:1', 'stop:1']],
+  assert.deepEqual(fed, [[1150, []], [1300, ['base', 'in:2', 'mv:1', 'stop:1']], [1301, ['base', 'in:2', 'mv:1', 'stop:1']], [1399, ['base', 'in:2', 'mv:1', 'stop:1']],
     [1400, ['base', 'in:2', 'mv:1', 'stop:1', 'mv:2']]]);
 };
 // R10 loading screen (§8, §16-4): an armed map change shows Legacy's loading image (one of loading00-07 from the tree's interface folder) with the

@@ -92,12 +92,6 @@ export function createTimeline({ delayMs = 300, maxQueued = 4096, serverClock = 
   function advance(localTime) {
     const at = Math.max(renderedAt, localTime - (serverClock.offset() ?? 0) - delayMs);
     renderedAt = at;
-    // Own walk first, on the live clock (no delay), once its base has been applied: the store and Legacy see it now.
-    const live = localTime - (serverClock.offset() ?? NaN);
-    if (fast.length && !pending[0]?.frame && Number.isFinite(live)) {
-      store.setTime(localTime, live);
-      for (const { event } of fast.splice(0)) { applySightEvent(store, event); states?.apply(event, store); sink?.(event); }
-    }
     // G8L-211 P1: Legacy's clocks for this frame (odin-rbl-adapter): Date.now() is localTime, Session.serverTick is at; each event plays at its own at.
     store.setTime(localTime, at);
     while (pending.length && pending[0].at <= at) {
@@ -115,6 +109,13 @@ export function createTimeline({ delayMs = 300, maxQueued = 4096, serverClock = 
       states?.apply(item.event, store, item.frame);
       sink?.(item.event, item.frame); // a base comes as (undefined, frame)
       if (overBudget()) break;
+    }
+    // Own walk on the live clock (no delay), once its base has been applied (this frame or before): the store and Legacy see it now.
+    const live = localTime - (serverClock.offset() ?? NaN);
+    if (fast.length && !pending[0]?.frame && Number.isFinite(live)) {
+      store.setTime(localTime, live);
+      for (const { event } of fast.splice(0)) { applySightEvent(store, event); states?.apply(event, store); sink?.(event); }
+      store.setTime(localTime, at);
     }
     cues.sort((a, b) => a.t - b.t);
     while (cues.length && cues[0].t <= at) {
