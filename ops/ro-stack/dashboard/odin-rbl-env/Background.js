@@ -2,12 +2,68 @@
 // Same-map teleport (remove, from MapRenderer.setMap's basic-TP branch, Renderer/MapRenderer.js:238-252): Legacy's black overlay, same timing as
 // UI/Background.js transition() (:339-372) - 0.5 s fade in (transitionDuration default), the callback while the screen is black, 0.5 s fade out -
 // but laid over the eye's canvas box only (the stage sets `host`), not over the whole page. Every other method is a no-op.
+// G8L-211 town explore (g211-town-explore DESIGN 8, 16-4): the one map change an explore enter asked for (the stage arms it, `arm`) gets Legacy's own loading
+// screen instead: setLoading (:254-262) a random image of `loading` with the bar at 0, setPercent (:380-404) the bar, remove the image once black.
+// R2 (12/05): the pictures are the user's 11 licensed loading screens in the lobby's private tree (login only), not the client's loading00-07;
+// most are portrait for the phone eye, so each shows whole (contain) over the same picture blurred, dimmed and cover-cut, never black bars.
+// R3 (12/05): the list is loading/loading-manifest.json in that tree (Legacy reads its list from clientinfo.xml, :91-94), each picture with its own
+// width and height; a wide eye picks among the wide pictures, a tall eye among the tall ones, and an empty group gives way to the other.
+// R4 (12/05, user's pick B): the bar is a thin white line with "前往 <地名>" (the enter card's name, passed with arm) and the percent above it,
+// in place of Legacy's cyan-framed grey bar with yellow digits (:311-330); only its height on the screen follows Legacy (75%, 85% portrait).
+// R5 (12/05, user: no blurred edges): one layer, always cover-cut to fill the eye (Legacy stretches its picture over the whole screen, setImage :189-193), cut
+// around the picture's optional `focal` [x%, y%] in the list (centre when none), whatever the group; no blurred, dimmed back layer any more.
+// R6 (12/05, user): a wide eye's bar is a third of its width, centred (a tall eye keeps 76%); the words above it stay on one line and whole,
+// centred on the line, so a long name runs past the line's ends but not off the eye.
 import { stub } from './_stub.js';
 const rest = stub('UI/Background.js');
 const DURATION = 500; // Configs.get('transitionDuration') || 500 (UI/Background.js:340)
 const veil = globalThis.document?.createElement('div');
 if (veil) { veil.className = 'odin-eye-veil'; veil.setAttribute('aria-hidden', 'true'); Object.assign(veil.style, { position: 'absolute', background: '#000', pointerEvents: 'none', zIndex: '1', opacity: '0.01' }); }
 let anim = null; // the running fade: { cancelled }
+let armedUntil = 0, armedName = '', screen = null; // the armed explore map change and where to; its loading screen: { box, fill, text }
+// Background.init's list (:96-106): the lobby's private tree, served at /api/auction/assets/ (ops/ro-stack/auction-media.mjs, login only).
+const LOADING = '/api/auction/assets/loading/';
+const load = () => globalThis.fetch?.(`${LOADING}loading-manifest.json`).then(r => (r.ok ? r.json() : [])).then(list => {
+  own.loading = (Array.isArray(list) ? list : []).filter(p => typeof p?.file === 'string' && p.width > 0 && p.height > 0)
+    .map(p => ({ url: LOADING + encodeURIComponent(p.file), wide: p.width > p.height,
+      focal: Array.isArray(p.focal) && p.focal.length === 2 && p.focal.every(n => Number.isFinite(n) && n >= 0 && n <= 100) ? `${p.focal[0]}% ${p.focal[1]}%` : 'center' }));
+}).catch(() => {}); // no list (an older tree, logged out): the eye's own transition
+function pick() { // :255-257, from the pictures shaped like the eye
+  const c = own.host?.(), w = parseFloat(c?.style.width) || c?.offsetWidth || innerWidth, h = parseFloat(c?.style.height) || c?.offsetHeight || innerHeight;
+  const same = own.loading.filter(p => p.wide === w > h), list = same.length ? same : own.loading;
+  return list[Math.floor(Math.random() * list.length)];
+}
+function showScreen() {
+  const { url, focal } = pick();
+  const el = tag => Object.assign(globalThis.document.createElement(tag), { className: 'odin-eye-loading' });
+  const box = el('div'), front = el('div'), bar = el('div'), row = el('div'), name = el('span'), text = el('span'), line = el('div'), fill = el('div');
+  front.className = 'odin-eye-loading-front';
+  Object.assign(box.style, { position: 'absolute', zIndex: '0', overflow: 'hidden', background: '#000' });
+  Object.assign(front.style, { position: 'absolute', inset: '0', background: `url("${url}") ${focal} / cover no-repeat` });
+  Object.assign(bar.style, { position: 'absolute', left: '12%', width: '76%', top: '75%' });
+  Object.assign(row.style, { position: 'absolute', left: '50%', transform: 'translateX(-50%)', width: 'max-content', minWidth: '100%', bottom: '9px', display: 'flex', justifyContent: 'space-between', gap: '8px',
+    color: '#fff', font: '12px/1.2 sans-serif', textShadow: '0 1px 3px rgba(0,0,0,0.7)', whiteSpace: 'nowrap' });
+  Object.assign(line.style, { height: '3px', borderRadius: '2px', overflow: 'hidden', background: 'rgba(255,255,255,0.3)' });
+  Object.assign(fill.style, { height: '100%', width: '0', background: '#fff' });
+  name.textContent = armedName ? `前往 ${armedName}` : ''; text.style.marginLeft = 'auto';
+  row.append(name, text); line.append(fill); bar.append(row, line); box.append(front, bar);
+  screen = { box, fill, text };
+  own.setPercent(0);
+  const place = () => { // the veil's box (fit), under the veil
+    const canvas = own.host?.();
+    if (screen?.box !== box || !canvas?.parentNode) return;
+    const c = canvas.style;
+    Object.assign(box.style, c.width ? { left: c.left, top: c.top, width: c.width, height: c.height, clipPath: c.clipPath }
+      : { left: `${canvas.offsetLeft}px`, top: `${canvas.offsetTop}px`, width: `${canvas.offsetWidth}px`, height: `${canvas.offsetHeight}px` });
+    if (box.previousSibling !== canvas) canvas.after(box);
+    // Legacy's bar sits at 75% of the screen (:314); a portrait eye puts the picture's faces there, so the bar goes lower, to 85%.
+    bar.style.top = box.offsetHeight > box.offsetWidth ? '85%' : '75%';
+    const wide = box.offsetWidth > box.offsetHeight;
+    Object.assign(bar.style, { left: wide ? 'calc(100% / 3)' : '12%', width: wide ? 'calc(100% / 3)' : '76%' });
+  };
+  place(); globalThis.requestAnimationFrame?.(place); // setMap takes the canvas off the page while it starts the load (odin-rbl-stage enter)
+}
+function dropScreen() { screen?.box.remove(); screen = null; }
 
 function fit(canvas) { // same box and clip as the eye's canvas (odin-eye.js showLegacy)
   if (!canvas?.parentNode) return false;
@@ -35,20 +91,33 @@ function fade(to, done) {
 }
 const own = {
   host: null, // () => the eye's Legacy canvas; set by odin-rbl-stage.mjs
-  setLoading(cb) { own.cancel(); cb?.(); },
+  loading: [], // Background.init's list (:96-106): { url, wide }, from the manifest
+  arm(ms, name) { armedUntil = ms > 0 ? performance.now() + ms : 0; armedName = ms > 0 && typeof name === 'string' ? name : ''; },
+  setLoading(cb) {
+    own.cancel();
+    if (armedUntil > performance.now() && own.loading.length && globalThis.document) { armedUntil = 0; showScreen(); }
+    cb?.();
+  },
+  setPercent(percent) { // :380-404: the line fills percent of its width, the number at its right end
+    if (!screen) return;
+    const p = Math.min(Math.floor(percent), 100);
+    screen.fill.style.width = `${p}%`; screen.text.textContent = `${p}%`;
+  },
   // A transition that starts under way carries on from where the veil is (:342-358); the earlier callback is dropped, as upstream (MapRenderer's load id guards it).
   remove(cb) {
-    if (!veil || typeof requestAnimationFrame !== 'function' || !own.host?.()) { cb?.(); return; }
+    if (!veil || typeof requestAnimationFrame !== 'function' || !own.host?.()) { dropScreen(); cb?.(); return; }
     if (anim) anim.cancelled = true;
     if (!veil.parentNode) veil.style.opacity = '0.01';
     const mine = anim = fade(1, () => {
       cb?.();
+      dropScreen(); // :353-361: the image goes while the screen is black
       if (anim !== mine) return; // the callback started a transition of its own, which now fades back
       anim = fade(0.01, () => { anim = null; drop(); });
     });
   },
   // The map is left (eye closed) or replaced: no callback after this, no veil left on the page.
-  cancel() { if (anim) anim.cancelled = true; anim = null; drop(); if (veil) veil.style.opacity = '0.01'; },
+  cancel() { if (anim) anim.cancelled = true; anim = null; drop(); dropScreen(); if (veil) veil.style.opacity = '0.01'; },
 };
+own.ready = load() ?? Promise.resolve();
 const Background = new Proxy(own, { get: (o, k) => (k in o ? o[k] : rest[k]), set: (o, k, v) => { o[k] = v; return true; } });
 export default Background;
