@@ -55,7 +55,8 @@ const frame = (page, at) => page.evaluate(async a => { window.x.draw({ map: 'pro
 const px = (page, x, y) => page.evaluate(([a, b]) => window.px(a, b), [x, y]);
 const opaque = p => p[3] > 200, white = p => p[0] > 200 && p[1] > 200 && p[2] > 200 && p[3] > 200;
 
-// R1 shown only fully open (class full and phase open); in the eye's window, top-left, under the LOG title bar, clear of its right side.
+// R1 shown only fully open (class full and phase open); in the eye's window, flush in the top-left corner (12/06 user: no LOG label, the minimap
+// sits in the corner over the title bar's left end), clear of its right side.
 const display = async page => {
   await mount(page);
   for (const [fullOn, phase, want] of [[true, 'open', true], [false, 'open', false], [true, 'closing', false], [false, null, false], [true, 'open', true]]) {
@@ -65,7 +66,7 @@ const display = async page => {
   const box = await page.evaluate(() => { const r = e => e.getBoundingClientRect(); return { mm: r(window.x.element), win: r(document.getElementById('win')), bar: r(document.getElementById('bar')), parent: window.x.element.parentElement.id }; });
   assert.equal(box.parent, 'win', 'it lives in the eye window (a full-screen eye takes it along)');
   assert.ok(box.mm.left - box.win.left <= 8 && box.mm.left >= box.win.left, 'left edge');
-  assert.ok(box.mm.top >= box.bar.bottom && box.mm.top - box.bar.bottom <= 8, 'just under the LOG title bar');
+  assert.ok(box.mm.top >= box.win.top && box.mm.top - box.win.top <= 8, 'flush in the window top-left corner (12/06)');
   assert.equal(Math.round(box.mm.width), 128, 'Legacy\'s 128 px canvas'); assert.ok(box.mm.right < box.win.left + box.win.width / 2, 'the right side stays free');
 };
 // R2 fold: one button folds to a chip in the same corner and back; fold and zoom are kept (localStorage) for the next page; zoom clamps.
@@ -225,8 +226,8 @@ const mutate = (path, from, to) => { const source = read(path); assert.equal(sou
 const MUTANTS = {
   showsHalfOpen: [mutate(MINIMAP, "shown = win?.classList.contains('odin-eye-full') === true && ", 'shown = '), display],
   closingCountsAsFull: [mutate(MINIMAP, "win.dataset.odinEye === 'open'", 'true'), display],
-  topRightCorner: [mutate(CSS, 'left: 6px; top: 34px;', 'right: 6px; top: 34px;'), display],
-  overTitleBar: [mutate(CSS, 'left: 6px; top: 34px;', 'left: 6px; top: 4px;'), display],
+  topRightCorner: [mutate(CSS, 'left: 6px; top: 6px;', 'right: 6px; top: 6px;'), display],
+  underTitleBar: [mutate(CSS, 'left: 6px; top: 6px;', 'left: 6px; top: 34px;'), display],
   bodyNotEye: [mutate(MINIMAP, 'parent?.append(layer);', 'doc.body.append(layer);'), display],
   foldNotSaved: [mutate(MINIMAP, '{ folded = !folded; save(); paintFold(); }', '{ folded = !folded; paintFold(); }'), fold],
   storageIgnored: [mutate(MINIMAP, 'let { folded, zoom } = readStored(storage)', 'let { folded, zoom } = readStored(null)'), fold],

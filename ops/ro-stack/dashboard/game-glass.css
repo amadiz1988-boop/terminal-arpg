@@ -1095,9 +1095,11 @@ html.odin-explore-lock #game .combat-window.odin-eye-full, html.odin-explore-loc
 /* G8L-211 explore minimap (odin-minimap.mjs): Legacy's MiniMap (UI/Components/MiniMap/MiniMap.html:1-5, MiniMap.css:6-22: a 128 px canvas, + at 4 px
  * and - at 18 px from its top-left) in the game screen's top-left corner under the LOG title bar (29 px, .damage-float-layer), only while fully open.
  * Folded (12/05 user): a small chip in the same corner. The buttons are 16 px for a finger (Legacy's are 12 px for a mouse). */
-#game .combat-window > .odin-minimap { position: absolute; z-index: 4; left: 6px; top: 34px; width: 128px; height: 128px; box-shadow: 0 0 0 1px rgb(255 255 255 / 45%), 0 1px 4px rgb(0 0 0 / 50%);
-  background: rgb(0 0 0 / 35%) !important; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+#game .combat-window > .odin-minimap { position: absolute; z-index: 4; left: 6px; top: 6px; width: 128px; height: 128px; box-shadow: none;
+  background: none !important; /* 12/06 no frame: Legacy MiniMapCommon.js:478-482 only clearRect + drawImage, no backdrop or border */ user-select: none; -webkit-user-select: none; touch-action: manipulation; }
 #game .combat-window > .odin-minimap[hidden] { display: none; }
+/* 12/06 使用者：全開時左上不要 LOG 字樣，小地圖貼左上角（上面 top: 6px）。 */
+#game .combat-window.odin-eye-full > .log-titlebar > span:first-child { visibility: hidden; }
 .odin-minimap > canvas { display: block; width: 128px; height: 128px; }
 #game .combat-window > .odin-minimap > button { position: absolute; top: 4px; width: 16px; height: 16px; padding: 0; border: 1px solid rgb(255 255 255 / 70%); border-radius: 3px;
   background: rgb(20 30 50 / 70%) !important; color: #fff; font: bold 13px/14px sans-serif; cursor: pointer; -webkit-tap-highlight-color: transparent; }
