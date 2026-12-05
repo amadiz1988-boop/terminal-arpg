@@ -379,7 +379,7 @@ for (const [name, scenario] of Object.entries(SCENARIOS)) void test(`explore ${n
 
 const mutate = (path, from, to) => { const source = read(path); assert.equal(source.split(from).length, 2, `mutation anchor: ${from}`); return { [path]: source.replace(from, () => to) }; };
 const MUTANTS = {
-  showsHalfOpen: [mutate(EXPLORE, 'const show = full && allowed;', 'const show = allowed;'), display],
+  showsHalfOpen: [mutate(EXPLORE, 'const show = full && allowed && !loading;', 'const show = allowed && !loading;'), display],
   closingCountsAsFull: [mutate(EXPLORE, "win.dataset.odinEye === 'open'", 'true'), display],
   cameraTurnsWrongWay: [mutate(EXPLORE, '(screen - (camera | 0))', '(screen + (camera | 0))'), direction],
   noDeadZone: [mutate(EXPLORE, 'if (!(Math.hypot(dx, dy) > DEAD_ZONE)) return null;', 'if (!dx && !dy) return null;'), direction],
