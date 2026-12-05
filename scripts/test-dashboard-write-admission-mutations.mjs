@@ -34,12 +34,13 @@ const cases = [
   ['write-lane-unbounded', 'if (active >= concurrent) return;', ''],
   ['write-lane-default-one', 'startWithinMs: 250, concurrent: 4 }', 'startWithinMs: 250, concurrent: 1 }'],
   ['write-lane-key-not-serialized', 'if (!activeKeys.has(candidate.key))', 'if (true)'],
-  ['write-lane-key-never-released', 'activeKeys.delete(job.key); ', ''],
+  // A key that is never released blocks the older mock-clock cases forever (a hang, not an assertion): run the lane cases only.
+  ['write-lane-key-never-released', 'activeKeys.delete(job.key); ', '', false, 'write-lane'],
   ['write-lane-blocking-holder-lost', 'blockingHolder: oldestHolder(),', 'blockingHolder: null,'],
   ['write-lane-cte-read-is-write', String.raw`/^\s*(?:SELECT|WITH\b(?![\s\S]*\b(?:INSERT|UPDATE|DELETE|REPLACE)\b))\b/i`, String.raw`/^\s*SELECT\b/i`, true],
   ['write-lane-cte-write-is-read', String.raw`WITH\b(?![\s\S]*\b(?:INSERT|UPDATE|DELETE|REPLACE)\b)`, String.raw`WITH\b`, true],
 ];
-for (const [name, from, to, dashboard = false] of cases) {
+for (const [name, from, to, dashboard = false, only = null] of cases) {
   test(name + ' is killed by behavior assertions', { timeout: 30_000 }, () => {
     assert.ok(freemem() >= 4 * 1024 ** 3, 'mutation requires 4GiB free memory');
     const target = new URL(dashboard ? './test-dashboard-write-admission.mjs' : '../ops/ro-stack/database-write-admission.mjs', import.meta.url).href;
@@ -63,7 +64,7 @@ for (const [name, from, to, dashboard = false] of cases) {
         return {...loaded, source: mutate(source)};
       }});`;
     const child = spawnSync(process.execPath, ['--max-old-space-size=512', '--import',
-      'data:text/javascript,' + encodeURIComponent(hook), '--test', '--test-reporter=tap', '--test-timeout=15000',
+      'data:text/javascript,' + encodeURIComponent(hook), '--test', '--test-reporter=tap', '--test-timeout=15000', ...(only ? ['--test-name-pattern=' + only] : []),
       fileURLToPath(new URL('./test-dashboard-write-admission.mjs', import.meta.url))],
     { encoding: 'utf8', timeout: 25_000, windowsHide: true, maxBuffer: 1024 * 1024,
       env: { ...process.env, NODE_TEST_CONTEXT: undefined } });
