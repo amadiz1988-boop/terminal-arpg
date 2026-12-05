@@ -476,14 +476,16 @@ export function createRblStage({ scope, mapAlias = null, mapShift = null, tables
     queue = null;
     Background.cancel(); // a same-map teleport's black fade under way: its callback must not restart the frame loop
     parked = keep && !MapRenderer.loading; // only a map that has loaded is kept: one Legacy is still loading is let go, as before
-    if (parked) { Renderer.stop(); SoundManager.stop(); holdLobby(false); return; } // MapRenderer.js:171-172, without the free
-    map = null;
-    if (MapRenderer.loading) MapRenderer.cancelLoad();
-    Renderer.stop();
-    MapRenderer.free(); // its last step is SoundManager.stop (Renderer/MapRenderer.js:290), BGM.stop (:291)
-    ready = false;
+    if (parked) { Renderer.stop(); SoundManager.stop(); BGM.stop(); } // MapRenderer.js:171-172 and the sound end of free (:290-291), without the free
+    else {
+      map = null;
+      if (MapRenderer.loading) MapRenderer.cancelLoad();
+      Renderer.stop();
+      MapRenderer.free(); // its last step is SoundManager.stop (Renderer/MapRenderer.js:290), BGM.stop (:291)
+      ready = false;
+      MapRenderer.currentMap = '';
+    }
     holdLobby(false);
-    MapRenderer.currentMap = '';
   }
   // A base: the hero and the map (Engine/MapEngine.js:626-700 onLoad, Renderer/MapRenderer.js:149 setMap). A base the tree does not cover
   // leaves Legacy's map: the eye shows 地圖準備中 for it.
