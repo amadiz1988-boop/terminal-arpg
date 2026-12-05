@@ -233,6 +233,7 @@ describe('奧丁之眼開關', () => {
     Object.assign(p.log, { offsetWidth: 390, offsetHeight: 410 });
     for (const o of FakeObserver.live.slice()) o.callback([]);
     expect(eye.state().phase).toBe('open');
+    p.step(400, 1); // R5（中控 12/05 裁定 1b）：距開眼那下未滿 0.4 s 的點擊不算；停手 0.4 s 再按
     p.button.click(); settle(p); p.button.click(); // 三段（12/01）：半開 → 全開 → 關；R4b（12/05）：每段過場跑完才收下一下
     p.step(16, 80);
     expect(eye.state()).toMatchObject({ open: false, phase: 'closed', running: false });
@@ -314,6 +315,91 @@ describe('邊界與高度場（開啟時算一次）', () => {
       expect(f.win.x).toBeGreaterThan(w / 2);
       expect(f.win.y).toBeLessThan(h / 2);
       expect(f.collapseMs).toBeLessThan(1800);
+    }
+  });
+});
+
+// R5（中控 12/05 裁定 1b＋B；使用者 12/05 21:55「動畫的時候再按一下，它又關起來了」）：
+// 1b 連按不換段——距上一下（含被鎖擋掉的）不到 0.4 s 不算；B 開眼請求還沒開始（LOG 還沒排版）也鎖，頁面不可見或 LOG 沒尺寸不鎖。
+// 點按照真瀏覽器：pointerdown 一定冒泡到父層（disabled 也送，odin-eye-lock2 disabled-probe 實測），click 只在沒 disabled 時送到按鈕。
+describe('R5 連按不換段（0.4 s）與開眼未開始也鎖', () => {
+  const rig = (opts: Parameters<typeof page>[0] = {}) => {
+    const p = page(opts), intents: boolean[] = [];
+    const bar = p.button.parent!;
+    Object.assign(p.button, { parentNode: bar, getBoundingClientRect: () => ({ left: 330, right: 380, top: 0, bottom: 29 }) });
+    const eye = odin.mount({ ...p.options, onIntent: (on: boolean) => intents.push(on) }) as unknown as Omit<Controller, 'state'> & { state(): { level: string; phase: string; open: boolean } };
+    const down = (x: number, y = 14) => { for (const f of bar.listeners.get('pointerdown') ?? []) (f as unknown as (e: object) => void)({ clientX: x, clientY: y }); };
+    const tap = () => { down(350); if (!p.button.disabled) p.button.click(); };
+    const at = () => ({ level: eye.state().level, phase: eye.state().phase, intents: intents.join() });
+    return { ...p, eye, intents, tap, down, at };
+  };
+
+  it('開眼後每 80 ms 再連點 30 下（共 2.4 s，跨過半開解鎖點 2.38 s）：停在半開、只送 1 個 on；停 0.5 s 再點 → 全開', () => {
+    const r = rig();
+    let unlockedMidway = false;
+    for (let i = 0; i <= 30; i++) { if (i > 0) { r.step(16, 5); if (!r.button.disabled) unlockedMidway = true; } r.tap(); }
+    expect(unlockedMidway).toBe(true); // 連點確實跨過半開過場結束
+    expect(r.at()).toEqual({ level: 'half', phase: 'open', intents: 'true' });
+    r.step(16, 31); // 停手約 0.5 s
+    r.tap();
+    expect(r.at()).toEqual({ level: 'full', phase: 'open', intents: 'true' });
+  });
+
+  it('一直快速點 5 s 都停在第一段；停手 0.39 s 不算，滿 0.4 s 算', () => {
+    const r = rig();
+    for (let i = 0; i < 63; i++) { if (i > 0) r.step(16, 5); r.tap(); }
+    expect(r.button.disabled).toBe(false);
+    expect(r.at()).toEqual({ level: 'half', phase: 'open', intents: 'true' });
+    r.step(390, 1); r.tap();
+    expect(r.at().level).toBe('half'); // 0.39 s：仍算連按，而且這一下也重新起算
+    r.step(400, 1); r.tap();
+    expect(r.at().level).toBe('full');
+  });
+
+  it('正常間隔（每段跑完、停 0.4 s 以上）三段循環不變：關 → 半開 → 全開 → 關 → 半開', () => {
+    const r = rig();
+    const next = () => { settle(r); r.step(16, 30); r.tap(); };
+    r.tap(); expect(r.at()).toEqual({ level: 'half', phase: 'open', intents: 'true' });
+    next(); expect(r.at()).toEqual({ level: 'full', phase: 'open', intents: 'true' });
+    next(); expect(r.at()).toMatchObject({ phase: 'closing', intents: 'true,false' });
+    next(); expect(r.at()).toEqual({ level: 'half', phase: 'open', intents: 'true,false,true' });
+  });
+
+  it('鎖住時點在按鈕外（左、右、上、下）不算點按鈕：解鎖後第一下照常換段', () => {
+    for (const [x, y] of [[300, 14], [390, 14], [350, -5], [350, 40]]) {
+      const r = rig();
+      r.tap();
+      for (let i = 0; i < 400 && r.button.disabled; i++) { r.step(16, 5); r.down(x, y); }
+      r.tap();
+      expect(r.at().level, `${x},${y}`).toBe('full');
+    }
+  });
+
+  it('B：開眼請求還沒開始（LOG 排版太小、start 失敗）時鎖住，按了不會取消；LOG 排好就開始並解鎖', () => {
+    const r = rig({ width: 30 });
+    r.tap();
+    expect(r.eye.state()).toMatchObject({ open: true, phase: 'closed' }); // wanted、尚未開始
+    expect(r.button.disabled).toBe(true);
+    r.step(500, 1); r.tap();
+    expect(r.at()).toMatchObject({ phase: 'closed', intents: 'true' }); // 沒被關掉、沒送 off
+    r.log.offsetWidth = 390;
+    for (const o of FakeObserver.live) o.callback([]);
+    r.step(16, 1);
+    expect(r.eye.state()).toMatchObject({ open: true, phase: 'open' });
+    expect(r.button.disabled).toBe(false);
+    r.step(500, 1); r.tap();
+    expect(r.at()).toEqual({ level: 'full', phase: 'open', intents: 'true' });
+  });
+
+  it('B 上限：LOG 沒有尺寸或頁面隱藏時不鎖（不會永遠鎖住），按了照常取消', () => {
+    for (const hide of [false, true]) {
+      const r = rig({ width: hide ? 30 : 0 });
+      if (hide) (r.options.document as { visibilityState?: string }).visibilityState = 'hidden';
+      r.tap();
+      expect(r.eye.state()).toMatchObject({ open: true, phase: 'closed' });
+      expect(r.button.disabled).toBe(false);
+      r.step(500, 1); r.tap();
+      expect(r.at()).toMatchObject({ phase: 'closed', intents: 'true,false' });
     }
   });
 });

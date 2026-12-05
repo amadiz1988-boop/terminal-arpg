@@ -162,7 +162,12 @@
     }
 
     // R4b（使用者 12/05）：過場（關→半開、半開→全開、全開→關）跑完之前按鈕不收；時間軸到終點（或被暫停／跳過而收齊）就解鎖，不靠計時器
-    const busy = () => Boolean(raf) && st.field !== null && (st.closeAt !== null ? progress(now()) > 0 : st.opened && progress(now()) < motionEnd());
+    // R5（中控 12/05 裁定 B）：按了開眼但 LOG 還沒排版成功（wanted、未 start）也算過場中；頁面不可見或 LOG 沒有尺寸時不鎖，不會永遠鎖住
+    const pending = () => st.wanted && !st.opened && visible();
+    const busy = () => pending() || Boolean(raf) && st.field !== null && (st.closeAt !== null ? progress(now()) > 0 : st.opened && progress(now()) < motionEnd());
+    // R5（中控 12/05 裁定 1b）：連按不換段——距上一下（含被鎖擋掉的）不到 0.4 s 的點擊不算；一直快速點只停在第一段，停手 0.4 s 再按才進下一段
+    const QUIET_MS = 400;
+    let lastTap = -Infinity;
     function paintButton(th) {
       const on = st.opened || st.wanted, lock = busy();
       if (button.disabled !== lock) button.disabled = lock; // 沿用 game-glass.css:164 的 button:disabled 變淡
@@ -618,13 +623,22 @@
       st.destroyed = true; st.wanted = false; safe(() => options.onIntent?.(false));
       finishClose(); fx?.destroy();
       button.removeEventListener?.('click', cycle);
+      for (const k of ['pointerdown', 'mousedown']) bar?.removeEventListener?.(k, tapped, true);
       for (const node of [st.under, st.over, st.fx, st.damage]) node?.remove?.();
       st.under = st.over = st.fx = st.damage = st.field = st.tex = null;
       st.rbl?.remove?.(); st.rbl = null;
     }
     function toggle() { if (st.opened || st.wanted) close(); else open(true); }
-    function cycle() { if (busy()) return; if (st.opened && !st.full && st.closeAt === null) full(); else toggle(); }
+    function cycle() { const t = now(), quiet = t - lastTap >= QUIET_MS; lastTap = t; if (!quiet || busy()) return; if (st.opened && !st.full && st.closeAt === null) full(); else toggle(); }
+    // 鎖住時 disabled 按鈕收不到 click（瀏覽器仍送 pointerdown 並冒泡；有的觸控模擬只把 mousedown 給父層）：在父層記下落在按鈕範圍的這一下
+    function tapped(e) {
+      if (!button.disabled) return; // 沒鎖：這一下交給 click → cycle 記
+      const r = button.getBoundingClientRect();
+      if (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) lastTap = now();
+    }
+    const bar = button.parentNode;
     button.addEventListener('click', cycle);
+    for (const k of ['pointerdown', 'mousedown']) bar?.addEventListener(k, tapped, true);
     paintButton(null);
     if (readStored(storage)) open(false); // 上次開著：直接回到開眼後的樣子，不重播震波
     else (options.idle ?? root.requestIdleCallback?.bind(root) ?? ((fn) => root.setTimeout?.(fn, 1500)))?.(() => { if (!st.destroyed && !st.opened && st.closeAt === null && laidOut() && st.layout.w > 40 && st.layout.h > 40) warm(st.layout); }); // 按下前先算網格；iOS Safari 沒有 requestIdleCallback
