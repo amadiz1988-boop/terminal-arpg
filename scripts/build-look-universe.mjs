@@ -38,8 +38,10 @@ const LEGACY_DB = 'ops/ro-stack/dashboard/vendor/rbl/DB/DBManager.js';
 export const NATIVE_FILES = {
   enum: 'src/common/mmo.hpp', pc: 'src/map/pc.cpp', itemdb: 'src/map/itemdb.cpp', map: 'src/map/map.cpp',
   script: 'src/map/script.hpp', client: 'conf/battle/client.conf', items: 'db/re/item_db.yml', npc: 'src/map/npc.hpp',
-  status: 'src/map/status.hpp', packets: 'src/config/packets.hpp', custom: 'src/custom/defines_pre.hpp',
+  status: 'src/map/status.hpp', packets: 'src/config/packets.hpp', custom: 'src/custom/defines_pre.hpp', homun: 'src/map/homunculus.hpp',
 };
+// G8L-211 M1: the companion dbs, each read through its load chain (dbChain).
+const COMPANION_DBS = { pet: 'db/pet_db.yml', hom: 'db/homunculus_db.yml', mer: 'db/mercenary_db.yml', elem: 'db/elemental_db.yml' };
 const NPC_ROOT = 'npc/re/scripts_main.conf';
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 let lastText = null, starts = [];
@@ -162,9 +164,9 @@ export function dropRows(mobFiles, byAegis, sent) {
   return [...rows.values()].sort((a, b) => a.id - b.id);
 }
 
-export function npcClassIds(npcHpp) {
-  const body = /enum e_job_types\s*\{([\s\S]*?)\};/.exec(npcHpp)?.[1];
-  if (!body) throw Error('npc.hpp: enum e_job_types not found');
+export function npcClassIds(npcHpp, name = 'e_job_types') { // G8L-211 M1: also homunculus.hpp e_homun_classid
+  const body = new RegExp(`enum ${name}\\b[^{]*\\{([\\s\\S]*?)\\};`).exec(npcHpp)?.[1];
+  if (!body) throw Error(`enum ${name} not found`);
   const ids = new Map();
   let next = 0;
   for (const entry of body.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, '').split(',')) {
@@ -205,6 +207,31 @@ export function npcRows(read, classIds, mobAegis = new Map()) {
     });
   }
   return [...rows.values()].sort((a, b) => a.id - b.id);
+}
+
+// G8L-211 M1: the companions clif_sight.inc sends (body_kind pet / hom / mer / elem), from each db's load chain. A pet is its mob's class (pet_db
+// Mob; status.cpp BL_PET view = mob_get_viewdata) wearing its accessory (EquipItem; status.cpp:9541-9543 itemdb_viewid, else the item: `sent`); a
+// homunculus is MER_<Class> / MER_<EvolutionClass> (homunculus.cpp:1515,1555; homunculus.hpp e_homun_classid); a mercenary and an elemental their Id.
+export function companionRows(native, byAegis, sent) {
+  const homun = npcClassIds(native.homun, 'e_homun_classid');
+  const rows = { pet: new Map(), petEquip: new Map(), hom: new Map(), mer: new Map(), elem: new Map() };
+  const add = (kind, id, file, text, index) => { if (Number.isInteger(id) && !rows[kind].has(id)) rows[kind].set(id, { id, at: `${file}:${lineOf(text, index)}` }); };
+  for (const [file, text] of native.companionFiles.pet) for (const m of text.matchAll(/^ {2}- Mob: (\S+)\n((?: {4,}\S.*\n?)*)/gm)) {
+    add('pet', native.mobAegis.get(m[1]), file, text, m.index); // pet.cpp skips a pet whose mob is unknown
+    const equip = /^ {4}EquipItem: (\S+)/m.exec(m[2])?.[1], it = equip && byAegis.get(equip);
+    if (it) add('petEquip', sent(it), file, text, m.index);
+  }
+  for (const [file, text] of native.companionFiles.hom) for (const m of text.matchAll(/^(?: {2}- | {4}Evolution)Class: (\S+)/gm)) add('hom', homun.get(`MER_${m[1].toUpperCase()}`), file, text, m.index);
+  for (const kind of ['mer', 'elem']) for (const [file, text] of native.companionFiles[kind]) for (const m of text.matchAll(/^ {2}- Id: (\d+)/gm)) add(kind, Number(m[1]), file, text, m.index);
+  return Object.fromEntries(Object.entries(rows).map(([kind, map]) => [kind, [...map.values()].sort((a, b) => a.id - b.id)]));
+}
+// A db and its Footer Imports a renewal server reads (Mode absent or Renewal; a missing import, e.g. db/import, is skipped as the loader does).
+export function dbChain(read, base) {
+  const files = [], text = read(base);
+  if (text === null) throw Error(`Native file missing: ${base}`);
+  files.push([base, text]);
+  for (const m of text.matchAll(/^ {2}- Path: (\S+)(?:\n {4}Mode: (\S+))?/gm)) if (!m[2] || m[2] === 'Renewal') { const t = read(m[1]); if (t !== null) files.push([m[1], t]); }
+  return files;
 }
 
 // G8L-211 H6: the e_option bits Legacy draws something for (Engine/MapEngine/Entity.js:154-209, Renderer/Entity/EntityState.js:390-405).
@@ -302,6 +329,7 @@ export async function deriveLookUniverse(native, client) {
     npc: npcRows(native.readNpc, npcClassIds(native.npc), native.mobAegis),
     item: dropRows(native.mobFiles, byAegis, sent),
     ride: rideRows(native),
+    companion: companionRows(native, byAegis, sent),
   };
   const rule = {
     jobs: [at(NATIVE_FILES.enum, native.enum, 'enum e_job'), at(P, pc, 'int32 pc_mapid2jobid(')],
@@ -313,6 +341,7 @@ export async function deriveLookUniverse(native, client) {
     npc: [at(NATIVE_FILES.map, native.map, `map_reloadnpc_sub("${NPC_ROOT}")`), at(NATIVE_FILES.npc, native.npc, 'enum e_job_types')],
     item: [at(NATIVE_FILES.itemdb, native.itemdb, 'item->view_id = view_data->nameid')],
     ride: [at(NATIVE_FILES.status, native.status, 'enum e_option'), at(P, pc, 'void pc_setoption(')],
+    companion: [at(NATIVE_FILES.homun, native.homun, 'enum e_homun_classid')],
   };
   return { universe, rule };
 }
@@ -346,9 +375,11 @@ export function readNative(root) {
   native.mobFiles = ['db/re/mob_db.yml', 'db/import/mob_db.yml'].map(p => [p, read(p)]).filter(([, t]) => t !== null);
   native.mobIds = new Set(['db/re/mob_db.yml', 'db/import/mob_db.yml'].flatMap(p => [...(read(p) ?? '').matchAll(/^ {2}- Id: (\d+)/gm)].map(m => Number(m[1]))));
   native.mobAegis = new Map(['db/re/mob_db.yml', 'db/import/mob_db.yml'].flatMap(p => [...(read(p) ?? '').matchAll(/^ {2}- Id: (\d+)\r?\n {4}AegisName: (\S+)/gm)].map(m => [m[2], Number(m[1])])));
+  native.companionFiles = Object.fromEntries(Object.entries(COMPANION_DBS).map(([kind, base]) => [kind, dbChain(read, base)]));
   const npcSeen = new Map();
   native.readNpc = p => { if (!npcSeen.has(p)) npcSeen.set(p, read(p)); return npcSeen.get(p); };
-  native.digest = () => sha256([...Object.values(NATIVE_FILES), ...itemPaths, 'db/re/mob_db.yml', 'db/import/mob_db.yml', ...npcSeen.keys()]
+  const companionPaths = Object.values(native.companionFiles).flatMap(files => files.map(([p]) => p));
+  native.digest = () => sha256([...Object.values(NATIVE_FILES), ...itemPaths, 'db/re/mob_db.yml', 'db/import/mob_db.yml', ...companionPaths, ...npcSeen.keys()]
     .sort(byText).map(p => `${p}\0${sha256(read(p) ?? '')}\n`).join(''));
   return native;
 }
@@ -375,7 +406,8 @@ export async function buildLookUniverse(nativeRoot, client) {
       clothColor: universe.hair.cloth.max - universe.hair.cloth.min + 1, weapon: count(universe.weapon), shield: count(universe.shield),
       headTop: count(universe.head.top), headMid: count(universe.head.mid), headLow: count(universe.head.low), robe: count(universe.robe),
       monster: count(universe.monster), hatfx: count(universe.hatfx), npc: count(universe.npc), item: count(universe.item),
-      rideOption: count(universe.ride.option), cart: universe.ride.carts.max - universe.ride.carts.min + 1 },
+      rideOption: count(universe.ride.option), cart: universe.ride.carts.max - universe.ride.carts.min + 1,
+      ...Object.fromEntries(Object.entries(universe.companion).map(([kind, rows]) => [kind, count(rows)])) },
     ...universe };
 }
 

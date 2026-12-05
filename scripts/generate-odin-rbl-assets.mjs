@@ -167,7 +167,10 @@ export async function run(mode, { clientRoot, stage = null, log = console.log } 
   // unknownItem (DBManager.js:451-457, the 사과 sprite), as in the original.
   const items = await itemNames({ universe: readUniverse(repo).universe, manifest, clientRoot });
   const itemPaths = items.noRow.length ? [...items.paths, `${ITEM_SPRITE}\xbb\xe7\xb0\xfa`] : items.paths;
-  const actors = { mobs, jobs, npcs, itemsNoRow: items.noRow, ...actorNames({ mobs, jobs, npcs, items: itemPaths, manifest }) };
+  // G8L-211 M1: every pet / homunculus / mercenary / elemental class Native's sight can send and every accessory a pet can wear (look-universe companion).
+  const { petEquip, ...companionRows } = readUniverse(repo).universe.companion;
+  const companions = [...new Set(Object.values(companionRows).flat().map(row => row.id))].sort((a, b) => a - b), petEquips = petEquip.map(row => row.id);
+  const actors = { mobs, jobs, npcs, companions, petEquips, itemsNoRow: items.noRow, ...actorNames({ mobs, jobs, npcs, items: itemPaths, companions, petEquips, manifest }) };
   const { sexes, hairs } = selection.scope;
   // The follower guardians (gap 20): their client files, and their own body palettes made here (generated rows carry their bytes).
   const guardians = guardianAssets({ repo, manifest, clientRoot });

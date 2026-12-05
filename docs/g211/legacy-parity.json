@@ -321,6 +321,10 @@
     "6e885d0ffd2a9c110362b54a26ed043e12ee2f6055cdbb9e42a365680ecd0df4",
     "5537efbea43dd47fed953b4f05d72e18d57b2571"
    ],
+   "Engine/MapEngine/Pet.js": [
+    "9a5c871b39b53aecee3ed99b30a3e73b85573d25d6e35d6ee3a1860cc2d8bdd9",
+    "b49119d42fed28e99cdcfa514ac8957cc2df5a9f"
+   ],
    "Engine/MapEngine/Skill.js": [
     "58e044b50c0794ec1bd1b4628a1df66bb9f916b29ee49a5b1f2b46532f99faa7",
     "0636d52925c137f41f50d7b758b31b6959aa2d7a"
@@ -1353,6 +1357,14 @@
     "6d1570520ca3f52602af6739733266fc8c5ab03eedcec155c0bc9ca5464c6d5b",
     null
    ],
+   "__stubs__/UI/Components/PetEvolution/PetEvolution.js": [
+    "c33f0bb981bbbd353e422925c00d80ce50109b410fc66edf9d8d52afd3e0d562",
+    null
+   ],
+   "__stubs__/UI/Components/PetInformations/PetInformations.js": [
+    "dafd8de3065c1ba0e0a5b9dff7232b4412e6e725d84ae31904a572a82be55dcb",
+    null
+   ],
    "__stubs__/UI/Components/PlayerViewEquip/PlayerViewEquip.js": [
     "fc7cbbad35b650f54af24f7e2fda70b047549885aa54ad6d3b27df91b494a206",
     null
@@ -1383,6 +1395,10 @@
    ],
    "__stubs__/UI/Components/SkillTargetSelection/SkillTargetSelection.js": [
     "f7c2b666dd98d1aa90772c6e7daf90a41acccb3da714562e411b15bfa7e5266c",
+    null
+   ],
+   "__stubs__/UI/Components/SlotMachine/SlotMachine.js": [
+    "aa5211bc698df20030ee9a87bc1e86506ed5f265b9e1ad34208675e9698a3694",
     null
    ],
    "__stubs__/UI/Components/StatusIcons/StatusIcons.js": [
