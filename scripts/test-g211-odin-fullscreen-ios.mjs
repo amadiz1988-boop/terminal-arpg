@@ -110,11 +110,11 @@ const look = page => page.evaluate(() => {
       buttons: [...document.querySelectorAll('.odin-fs-sheet button')].map(b => b.textContent) } : null,
     recording: window.fs.recording(), shares: window.shares };
 });
-// A player's tap: the button must be the thing under the finger (no layer over it), then the real click.
+// A player's tap: the button must be the thing under the finger (no layer over it), then the real click (real mouse/touch events at its centre).
 async function tap(page, selector) {
   const top = await page.evaluate(s => { const n = document.querySelector(s), r = n?.getBoundingClientRect(); return !!r?.width && document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest('button') === n; }, selector);
   assert.ok(top, `${selector} is under the finger`);
-  await page.click(selector);
+  await page.click(selector, { force: true }); // the hit check above is the actionability check: Playwright's own waits on animation frames, paused here
 }
 const press = (page, label) => tap(page, `.odin-fs-bar button[aria-label="${label}"]`);
 const turnPhone = async (page, wide) => {
