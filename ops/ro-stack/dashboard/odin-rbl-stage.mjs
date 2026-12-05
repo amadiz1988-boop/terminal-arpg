@@ -593,6 +593,7 @@ export function createRblStage({ scope, mapAlias = null, mapShift = null, tables
     // G8L-211 odin-smooth B: a session is open and its first frame may still come (no base yet, or its map is loading): the eye holds its shatter for it.
     waiting: () => feed !== null && (awaited || (map !== null && !(ready && drawn > 0))),
     loadPercent: () => (ready ? 100 : Background.percent),
+    loadingImage: () => Background.picture(), // a loading picture for the eye's wait screen once the hold has run out (odin-eye.js preparing)
     // 12/02 C: the page warms the stage while idle, before the first open (app.js scheduleOdinRblWarmup): the worker, the WebGL context and Legacy's
     // GL state (boot) are made then, not in the open's transition. Renderer.init starts Legacy's empty frame loop (Renderer.js:186 render(null));
     // with no map it stops again, as Legacy stops it before each map (MapRenderer.js:172 Renderer.stop): nothing is drawn until a base enters.
@@ -633,6 +634,10 @@ export function createRblStage({ scope, mapAlias = null, mapShift = null, tables
     // A gesture after the browser refused the track: ask again (autoplay rules); the lobby's own unlock (app.js unlockAudio) skips while this holds it.
     resumeMusic() { if (musicSet && want && ready && BGM.audio.paused) { musicVolume(); BGM.play(BGM.filename); } },
     lobbyHeld: () => held !== null,
+    // G8L-211 town explore: the map change an explore enter asked for shows Legacy's loading screen (Background.arm; 0 disarms), and the
+    // stick turns with Legacy's camera (Renderer/Camera.js:533 direction, read by JoystickCharacterControl.js:34).
+    exploreLoading: (ms, name) => Background.arm(ms, name),
+    cameraDirection: () => Camera.direction,
     diagnostics: () => ({ map, parked, booted, failure, missing: { ...missing.counts }, follower: follower?.GID ?? null, feed: feed?.diagnostics() ?? null,
       music: musicSet ? { want, ready, file: BGM.filename, playing: !BGM.audio.paused, lobbyHeld: held !== null } : null }),
   };

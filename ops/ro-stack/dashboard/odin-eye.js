@@ -253,6 +253,8 @@
       const W = st.field.W, p = Math.max(0, st.waitPct);
       ctx.save(); ctx.setTransform(st.dpr, 0, 0, st.dpr, 0, 0); // 裁切（碎片／前沿）已在裝置座標，保留
       ctx.fillStyle = '#15131e'; ctx.fillRect(0, 0, W, st.field.H);
+      const art = st.waitPct >= 0 ? safe(() => options.legacyScene?.()?.loadingImage?.()) : null; // 原廠的 loading 圖（鋪滿、置中裁切）
+      if (art) { const k = Math.max(W / art.naturalWidth, st.field.H / art.naturalHeight); ctx.drawImage(art, (W - art.naturalWidth * k) / 2, (st.field.H - art.naturalHeight * k) / 2, art.naturalWidth * k, art.naturalHeight * k); }
       ctx.font = '14px "Noto Sans TC","Microsoft JhengHei",sans-serif'; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
       ctx.fillStyle = 'rgba(223,240,255,.85)'; ctx.fillText('地圖準備中', W - (st.waitPct >= 0 ? 56 : 16), 26);
       if (st.waitPct >= 0) { ctx.fillText(`${p}%`, W - 16, 26); ctx.fillStyle = 'rgba(255,255,255,.25)'; ctx.fillRect(W - 136, 40, 120, 3); ctx.fillStyle = '#fff'; ctx.fillRect(W - 136, 40, 1.2 * p, 3); }

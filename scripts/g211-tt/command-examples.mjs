@@ -45,6 +45,11 @@ export const COMMAND_EXAMPLES = Object.freeze({
   'gacha.redeem': example({ inventoryGeneration: 9 }),
   'sight.eye': Object.freeze({...example({ action: 'odin_eye', on: true, viewerToken: 'page.a' }),
     push: Object.freeze({confirmed: Object.freeze({receipt: Object.freeze({eye: {on: true}, values: {eye: {on: true}}}), f: Object.freeze({eye: {on: true}})})})}),
+  // G8L-211 town explore: Native's receipts (#318 process_explore: {explore:{dir}} / {explore:{enter, map}}); the walk itself is the sight lane's.
+  'explore.move': Object.freeze({...example({ action: 'explore_move', dir: 0, viewerToken: 'page.a', expectedRevision: 0 }),
+    push: Object.freeze({confirmed: Object.freeze({receipt: Object.freeze({explore: {dir: 0}}), f: Object.freeze({explore: {allowed: true, dir: 0, near: []}})})})}),
+  'explore.enter': Object.freeze({...example({ action: 'explore_enter', warpId: 12, viewerToken: 'page.a', expectedRevision: 0 }),
+    push: Object.freeze({confirmed: Object.freeze({receipt: Object.freeze({explore: {enter: 12, map: 'prt_in'}}), f: Object.freeze({explore: {allowed: true, dir: null, near: []}})})})}),
   'svc.enter': example({ action: 'service_enter', expectedRevision: 20, serviceKind: 'MERCHANT' }),
   'shop.buy': example({ action: 'service_shop_buy', ...SERVICE, itemId: 501, quantity: 1 }),
   'shop.sell': example({ action: 'service_shop_sell', ...SERVICE, itemId: 501, quantity: 1 }),
