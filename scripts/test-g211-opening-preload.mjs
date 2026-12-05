@@ -645,8 +645,14 @@ async function bridge(app, { eye = true, saveData = false, closed = false, playi
       await page.evaluate(() => { const o = document.getElementById('worldMapOverlay'); window.stages = []; new MutationObserver(records => { for (const r of records) window.stages.push(r.oldValue); window.stages.push(o.dataset.travelState); }).observe(o, { attributes: true, attributeOldValue: true, attributeFilter: ['data-travel-state'] }); });
       const seen = await page.evaluate(() => { const ok = worldMapTravelPresentation.authoritativeArrival('pay_fild01', '斐揚原野');
         return { ok, stops: window.stops, waiting: document.getElementById('worldMapOverlay').dataset.travelWaiting ?? null, state: worldMapTravelPresentation.state }; });
+      // R5：關注頁面（currentWebInterest）一變，狀態串流就重開、眼的視野跟著重進地圖（約 1 秒黑）。影片等地圖時：地圖還在載不換（重開會讓 Legacy 的載入作廢），
+      // 載完就在影片後面換；片尾關世界地圖時關注頁面已經一樣，不再重開。
+      const look = () => page.evaluate(() => [window.restarts, currentWebInterest()]);
+      await page.evaluate(() => { const r = restartStatePolling; window.restarts = 0; restartStatePolling = (...a) => { window.restarts++; return r(...a); }; document.querySelector('[data-tab="hunt"]')?.classList.add('active'); document.getElementById('worldMapOverlay').classList.remove('hidden'); });
+      await page.waitForTimeout(400); const loading = await look();
+      await page.evaluate(() => { window.fakeStage.state = 'ready'; }); await page.waitForTimeout(400); const loaded = await look();
       await page.evaluate(() => window.endFilm?.()); await page.waitForTimeout(50);
-      return { ...seen, afterFilm: await page.evaluate(() => window.stages.includes('ARRIVED')) };
+      return { ...seen, afterFilm: await page.evaluate(() => window.stages.includes('ARRIVED')), interest: { loading, loaded, closed: await look() } };
     }
     // C-1 的 3 秒期限：影片正在播（還沒到 3.5 秒定格）不算卡住，不收；過了期限再看一次。
     if (playing) { await page.waitForTimeout(3300); return { stops: await page.evaluate(() => window.stops), waiting: await page.evaluate(() => document.getElementById('worldMapOverlay').dataset.travelWaiting ?? null) }; }
@@ -715,13 +721,19 @@ void test('變異 filmPlayingNever（判不出影片在播）必須紅', { timeo
   assert.rejects(() => notCut(swap(APP, "return !film.classList.contains('hidden') && film.dataset.presentation === 'playing';", 'return false;')), red('filmPlayingNever')));
 // R5：抵達不收「等地圖的影片」（眼開著）；眼關著照舊收片、放鎖。
 const arrivalRule = async app => {
-  const held = await bridge(app, { playing: true, arrive: true });
+  const { interest, ...held } = await bridge(app, { playing: true, arrive: true });
   assert.deepEqual(held, { ok: true, stops: 0, waiting: null, state: 'TELEPORT_CONFIRMED', afterFilm: true }, `眼開著：抵達不收片，影片播完才完成抵達 ${JSON.stringify(held)}`);
+  const { loading, loaded, closed: shut } = interest;
+  assert.notEqual(loading[1], loaded[1], `nonvacuous：關世界地圖前後關注頁面不同 ${JSON.stringify(interest)}`);
+  assert.deepEqual([loading[0], loaded[0], shut[1]], [0, 1, loaded[1]], `眼開著：地圖載完才在影片後換關注頁面（重開串流一次），片尾不再換 ${JSON.stringify(interest)}`);
   const closed = await bridge(app, { playing: true, arrive: true, closed: true });
   assert.deepEqual([closed.ok, closed.stops > 0, closed.waiting], [true, true, 'true'], `眼關著：抵達照舊收片、放鎖 ${JSON.stringify(closed)}`);
 };
 void test('真頁面：彩虹橋——眼開著時 Native 抵達不收片（定格才到得了），眼關著照舊', { timeout: 240000 }, () => arrivalRule(null));
-for (const [name, from, to] of [['arrivalCutsHeld', 'if (accepted && !travelFilmHeld) {', 'if (accepted) {'], ['heldNeverSet', '      travelFilmHeld = hold !== null;\n', ''], ['heldAlways', 'travelFilmHeld = hold !== null;', 'travelFilmHeld = true;']])
+for (const [name, from, to] of [['arrivalCutsHeld', 'if (accepted && !travelFilmHeld) {', 'if (accepted) {'], ['heldNeverSet', 'travelFilmHeld = hold !== null; travelInterestEarly', 'travelInterestEarly'], ['heldAlways', 'travelFilmHeld = hold !== null;', 'travelFilmHeld = true;'],
+  ['earlyNever', ' else if (accepted) switchInterestBehindFilm(args[0]);', ''],
+  ['earlyWhileLoading', "  if (odinRblStage?.mapState?.(mapId) === 'loading') { setTimeout(switchInterestBehindFilm, 100, mapId); return; }\n", ''],
+  ['earlyIgnored', "$('#worldMapOverlay').classList.contains('hidden') || travelInterestEarly)", "$('#worldMapOverlay').classList.contains('hidden'))"]])
   void test(`變異 ${name} 必須紅`, { timeout: 240000 }, () => assert.rejects(() => arrivalRule(swap(APP, from, to)), red(name)));
 const BRIDGE_HOOK = '      globalThis.roOpeningPreload?.map(destination.mapId, true);\n';
 const PRIME = '      if (odinSightWanted || !globalThis.navigator?.connection?.saveData) odinRblStage?.prime?.(destination.mapId);\n';

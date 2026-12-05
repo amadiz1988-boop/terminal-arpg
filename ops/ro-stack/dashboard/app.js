@@ -5111,7 +5111,7 @@ function currentWebInterest() {
     return ObservationInterest.NO_WEB;
   if (document.visibilityState !== 'visible') return ObservationInterest.HIDDEN;
   const activeTab = document.querySelector('[data-tab].active')?.dataset.tab;
-  if (activeTab === 'hunt' && $('#worldMapOverlay').classList.contains('hidden'))
+  if (activeTab === 'hunt' && ($('#worldMapOverlay').classList.contains('hidden') || travelInterestEarly))
     return ObservationInterest.COMBAT_PAGE;
   if (activeTab === 'quests') return ObservationInterest.QUEST_PAGE;
   if (characterSheetOpen || ['equipment', 'inventory'].includes(activeTab))
@@ -7149,7 +7149,7 @@ async function ensureWorldMapTravelPresentation() {
   worldMapTravelPresentation = createWorldMapTeleportPresentation({
     playPresentation: destination => {
       const hold = worldMapTravelWaiting ? null : travelHold(destination);
-      travelFilmHeld = hold !== null;
+      travelFilmHeld = hold !== null; travelInterestEarly = false;
       return worldMapTravelWaiting ? Promise.resolve() : media.play(destination, hold);
     },
     stopPresentation: () => media.stop(),
@@ -7227,7 +7227,7 @@ async function ensureWorldMapTravelPresentation() {
     if (accepted && !travelFilmHeld) {
       clearWorldMapTravelBlockTimer();
       if (worldMapTravelPresentation.isTransitionActive()) releaseWorldMapTravelBlock();
-    }
+    } else if (accepted) switchInterestBehindFilm(args[0]);
     return accepted;
   };
   // The confirm click is the player's gesture; it unlocks film playback with sound.
@@ -7260,6 +7260,19 @@ function showWorldMapTravelFilm(visible) {
 // Declared here, with what reads it, inside the world-map slices scripts/heimdall-browser-fixture.mjs and scripts/test-g211-c1-overlay-cap.mjs run.
 let odinEyeSeen = false;
 let travelFilmHeld = false; // R5: this travel's film holds for the eye's map (travelHold): the arrival does not cut it
+// R5: closing the world map changes the page's interest (currentWebInterest) and restartStatePolling reopens the state stream, and with it the eye's
+// session: its new base enters the kept map again from black (odin-rbl-stage enter: parked), 1 s of dark eye after the film (real-page frames).
+// After a held film's arrival the switch is made behind the film, once the destination has loaded (a reopen while Legacy loads lets the load go:
+// stage leave); closeWorldMap then finds the interest unchanged and keeps the stream (openStateStream).
+let travelInterestEarly = false;
+function switchInterestBehindFilm(mapId) {
+  if (!travelFilmHeld || travelInterestEarly || $('#worldMapTravelCinematic').classList.contains('hidden')) return; // film over: closeWorldMap does it
+  if (odinRblStage?.mapState?.(mapId) === 'loading') { setTimeout(switchInterestBehindFilm, 100, mapId); return; }
+  travelInterestEarly = true;
+  void reportWebPresence();
+  restartCombatDelivery();
+  restartStatePolling();
+}
 // G8L-211 bridge-hold (R4, the user's pick): an open eye shows the destination after the film, so the film waits for it - at 3.5 s (the sword in, just lit, the
 // pose set; the same frame in all three endings) it holds while Legacy still loads the map, with Legacy's loading bar (UI/Background.js:299-331 setPercent,
 // fed by the map load's own MAP_PROGRESS, Renderer/MapRenderer.js:416-421), gold, 'into <map> NN%'; loaded, it plays on. A closed eye has nothing to wait for.
@@ -7367,6 +7380,7 @@ function closeWorldMap() {
   $('#worldMapOverlay').classList.add('hidden');
   worldMapZoom?.reset();
   document.body.classList.remove('world-map-open');
+  travelInterestEarly = false; // the overlay is hidden now: the interest is the same
   void reportWebPresence();
   restartCombatDelivery();
   restartStatePolling();
