@@ -127,7 +127,10 @@
 #game .combat-window > .odin-fs-bar > button > i { display: grid; place-items: center; margin: 6px; background-color: var(--glass-icon-fill); }
 #game .combat-window > .odin-fs-bar > .odin-fs-close > i { background-color: rgb(96 30 38 / 72%); }
 .odin-fs-bar svg { width: 18px; height: 18px; }
-.odin-fs-rec.is-recording::after { content: ''; position: absolute; top: 8px; right: 8px; width: 8px; height: 8px; border-radius: 50%; background: #ff3b3b; box-shadow: 0 0 4px #ff3b3b; }
+.odin-fs-rec.is-recording::after { content: ''; position: absolute; top: 8px; right: 8px; width: 8px; height: 8px; border-radius: 50%; background: #ff3b3b; box-shadow: 0 0 4px #ff3b3b; animation: odin-fs-rec-breathe 1.6s ease-in-out infinite; }
+/* 12/06 使用者：錄影中的紅點要呼吸閃爍（只在按鈕上，不入鏡）；減少動態時不閃。 */
+@keyframes odin-fs-rec-breathe { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .35; transform: scale(.8); } }
+@media (prefers-reduced-motion: reduce) { .odin-fs-rec.is-recording::after { animation: none; } }
 /* 直向／橫向全螢幕：只有遊戲。戰鬥窗＝整個畫面（CSS 滿版；有 Fullscreen API 時再加瀏覽器全螢幕），#log 盒＝眼的畫布盒，眼的 ResizeObserver 照它重設 Legacy 畫布
    （odin-rbl-stage.mjs fit＝Renderer.resize）。安全區只留給按鈕與搖桿，畫面畫到邊。 */
 html.odin-fs, html.odin-fs body { overflow: hidden; overscroll-behavior: none; }
@@ -136,6 +139,16 @@ html.odin-fs #game .combat-window.odin-eye-full > .titlebar, html.odin-fs #game 
 html.odin-fs #game .combat-window.odin-eye-full > #log { position: absolute; inset: 0; height: auto !important; }
 html.odin-fs #game .combat-window > .odin-fs-bar { top: calc(8px + env(safe-area-inset-top)); right: calc(4px + env(safe-area-inset-right)); }
 html.odin-fs .odin-explore { --bottom-reserve: env(safe-area-inset-bottom); }
+/* 12/06 iPhone：轉向提示（不能鎖方向時「請把手機轉成橫向／直向」，不擋操作）與拍照預覽／影片儲存卡（獨立 App 不下載）。共用液態玻璃 .glass-pane
+   （game-glass.css:30）；在搖桿層（game-glass.css:1055 z 40）之上；卡片置中、不蓋右上鈕列，關閉全螢幕隨時按得到。 */
+.odin-fs-hint, .odin-fs-sheet { position: fixed; inset: 0; z-index: 41; display: grid; place-items: center; pointer-events: none; font-family: var(--glass-font); color: #fff; }
+.odin-fs-hint > div, .odin-fs-sheet > div { display: grid; justify-items: center; gap: 8px; padding: 14px 18px; border-radius: 18px; text-shadow: 0 1px 2px #000; }
+.odin-fs-hint svg { width: 40px; height: 40px; }
+.odin-fs-sheet > div { pointer-events: auto; max-width: 70vw; }
+.odin-fs-sheet :is(img, video) { display: block; max-width: 100%; max-height: 52dvh; border-radius: 8px; -webkit-touch-callout: default; -webkit-user-select: auto; user-select: auto; touch-action: auto; }
+.odin-fs-sheet p { margin: 0; font-size: 14px; }
+.odin-fs-sheet nav { display: flex; gap: 10px; }
+.odin-fs-sheet button { min-width: 88px; min-height: 40px; border: 1px solid rgb(255 255 255 / 50%); border-radius: 20px; background: var(--glass-icon-fill, rgb(12 20 38 / 58%)); color: #fff; font: inherit; }
 
 /* 使用者 12/05：全開時 LOG 頂列不顯示地圖座標與「上次同步」，改顯示跟伺服器的延遲（log-ping.js）；半開與關眼照舊。
    顏色：<100 綠、100～250 黃、>250 紅；細字、半透明底、單行。 */

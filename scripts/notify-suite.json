@@ -86,6 +86,7 @@
     "scripts/test-g211-odin-explore.mjs",
     "scripts/test-g211-odin-minimap.mjs",
     "scripts/test-g211-odin-fullscreen.mjs",
+    "scripts/test-g211-odin-fullscreen-ios.mjs",
     "scripts/test-g211-odin-explore-latency.mjs",
     "scripts/test-g211-odin-joystick-look.mjs",
     "scripts/test-g211-eye-hud-ping.mjs",
