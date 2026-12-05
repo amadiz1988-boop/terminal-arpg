@@ -9,11 +9,14 @@ import { readFileSync } from 'node:fs';
 import { extname, join } from 'node:path';
 import test, { after, before } from 'node:test';
 import { chromium } from 'playwright';
+import { resolveAuctionAssetRoot } from './lib/auction-asset-root.mjs';
 
 const DASH = join(import.meta.dirname, '../ops/ro-stack/dashboard');
 const read = path => readFileSync(join(DASH, path), 'utf8').replaceAll('\r\n', '\n');
 const EXPLORE = 'odin-explore.mjs', CSS = 'game-glass.css', CORE = 'rift-viewer/rift-core.js', SHELL = 'odin-rbl-env/Background.js';
-const TYPES = { '.mjs': 'text/javascript', '.js': 'text/javascript', '.css': 'text/css' };
+const TYPES = { '.mjs': 'text/javascript', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.jpg': 'image/jpeg' };
+// /api/auction/assets/ is the lobby's private tree at the pinned sha (ops/ro-stack/auction-media.mjs serves it the same way, logged in).
+const ASSETS = resolveAuctionAssetRoot(), API = 'api/auction/assets/';
 const PAGE = `<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="/${CSS}"></head>
 <body style="margin:0;height:3000px;background:#5f8a4a"><section class="window combat-window" id="win" style="position:relative;height:400px">
 <div class="console" id="log" style="height:100px;overflow:auto">log</div><canvas id="c" style="position:absolute;left:10px;top:20px;width:300px;height:200px"></canvas></section></body></html>`;
@@ -28,7 +31,7 @@ async function run(overrides, script, viewport = { width: 390, height: 844 }) {
   await page.route('http://localhost/**', route => {
     const path = decodeURIComponent(new URL(route.request().url()).pathname.slice(1));
     if (!path) return route.fulfill({ contentType: 'text/html', body: PAGE });
-    try { return route.fulfill({ contentType: TYPES[extname(path)] ?? 'application/octet-stream', headers: { 'cache-control': 'no-store' }, body: overrides[path] ?? read(path) }); }
+    try { return route.fulfill({ contentType: TYPES[extname(path)] ?? 'application/octet-stream', headers: { 'cache-control': 'no-store' }, body: overrides[path] ?? (path.startsWith(API) ? readFileSync(join(ASSETS, path.slice(API.length))) : read(path)) }); }
     catch { return route.fulfill({ status: 404, body: '' }); }
   });
   await page.clock.install({ time: 0 });
@@ -242,7 +245,23 @@ const ownWalk = async page => {
 // /api/auction/assets/loading/, not the client's interface folder), picked at random over the whole list (UI/Background.js:255-257), whole
 // (contain) over the same picture blurred and dimmed (cover), with Legacy's bar at 0 - at 75% of the eye (:314), at 85% when the eye is portrait.
 // setPercent moves the bar, and the picture goes once the veil is black; unarmed or expired, the eye's own transition stays.
-const LOADING_URL = /^\/api\/auction\/assets\/loading\/loading-c(0[1-9]|1[01])\.jpg$/;
+// R3 (12/05): the list is the tree's loading/loading-manifest.json; a wide eye picks a wide picture, a tall eye a tall one (the pictures' own
+// shape: c10 1024x768 and the landscape l series are wide, SIZES.txt and the 12/05 brief); hold/ (l06, l10-l16) is never listed.
+const LOADING_URL = /^\/api\/auction\/assets\/loading\/loading-[cl]\d\d\.jpg$/;
+const pad = n => String(n).padStart(2, '0'), named = (k, ns) => ns.map(n => `/api/auction/assets/loading/loading-${k}${pad(n)}.jpg`);
+const TALL = named('c', [1, 2, 3, 4, 5, 6, 7, 8, 9, 11]), WIDE = [...named('c', [10]), ...named('l', [1, 2, 3, 4, 5, 7, 8, 9, 17, 18, 19, 20, 21, 22])];
+const HOLD = named('l', [6, 10, 11, 12, 13, 14, 15, 16]);
+const picks = (page, size) => page.evaluate(async ([w, h]) => {
+  const c = document.getElementById('c'), m = Math.random, out = []; c.style.width = `${w}px`; c.style.height = `${h}px`;
+  for (const r of [0, 0.9999]) {
+    Math.random = () => r;
+    try { window.B.arm(20000); window.B.setLoading(() => {}); } catch (e) { out.push(String(e)); continue; } finally { Math.random = m; }
+    out.push(/^url\("(.*)"\)$/.exec(document.querySelector('.odin-eye-loading-front')?.style.backgroundImage)?.[1] ?? null);
+    window.B.cancel();
+  }
+  c.style.width = '300px'; c.style.height = '200px';
+  return out;
+}, size);
 const loading = async page => {
   const state = () => page.evaluate(() => { const s = document.querySelector('.odin-eye-loading'); if (!s) return null;
     const [back, front, bar] = s.children, url = el => /^url\("(.*)"\)$/.exec(el.style.backgroundImage)?.[1];
@@ -252,11 +271,16 @@ const loading = async page => {
     const B = (await import('/odin-rbl-env/Background.js')).default;
     B.host = () => document.getElementById('c');
     window.B = B; window.done = [];
-    return [...B.loading];
+    await B.ready;
+    return B.loading.map(p => ({ ...p }));
   });
-  assert.equal(list.length, 11, 'the 11 pictures');
-  assert.equal(new Set(list).size, 11);
-  for (const url of list) assert.match(url, LOADING_URL, 'the private tree, not the client interface folder');
+  for (const { url } of list) assert.match(url, LOADING_URL, 'the private tree, not the client interface folder');
+  assert.deepEqual(list.filter(p => !p.wide).map(p => p.url).sort(), TALL, 'the tall group');
+  assert.deepEqual(list.filter(p => p.wide).map(p => p.url).sort(), WIDE.sort(), 'the wide group: c10 and the landscape l series');
+  assert.deepEqual(list.filter(p => HOLD.includes(p.url)), [], 'nothing from hold/');
+  // The pick covers the whole group (lowest and highest random) and only that group.
+  assert.deepEqual(await picks(page, [200, 360]), [TALL[0], TALL.at(-1)], 'tall eye: tall pictures only');
+  assert.deepEqual(await picks(page, [844, 390]), [WIDE[0], WIDE.at(-1)], 'wide eye: wide pictures only');
   await page.evaluate(() => window.B.setLoading(() => window.done.push('a')));
   assert.equal(await state(), null, 'not armed: no image');
   await page.evaluate(() => { window.B.arm(20000); window.B.arm(0); window.B.setLoading(() => {}); });
@@ -265,14 +289,6 @@ const loading = async page => {
   await tick(page, 1001);
   await page.evaluate(() => window.B.setLoading(() => {}));
   assert.equal(await state(), null, 'expired: no image');
-  // The pick covers the whole list: the lowest and the highest random give the first and the last picture.
-  for (const [r, want] of [[0, 'loading-c01.jpg'], [0.9999, 'loading-c11.jpg']]) {
-    await page.evaluate(r => { const m = Math.random; Math.random = () => r; window.B.arm(20000); window.B.setLoading(() => {}); Math.random = m; }, r);
-    const picked = await state();
-    assert.ok(picked, `random ${r}: armed, the picture is up`);
-    assert.equal(picked.front.split('/').pop(), want, `random ${r}`);
-    await page.evaluate(() => window.B.cancel());
-  }
   await page.evaluate(() => { window.B.arm(20000); window.B.setLoading(() => window.done.push('b')); });
   const s = await state();
   assert.ok(s, 'armed: the loading image is up');
@@ -294,8 +310,19 @@ const loading = async page => {
   assert.deepEqual(await page.evaluate(() => window.done), ['a', 'b', 'c']);
   assert.equal(await state(), null, 'the image goes once black');
 };
+// An empty group gives way to the other: a list of tall pictures only still shows one in a wide eye, and wide only in a tall eye.
+const loadingFallback = async page => {
+  for (const [shape, size] of [[[600, 900], [844, 390]], [[900, 600], [200, 360]]]) {
+    const manifest = [1, 2].map(n => ({ file: `loading-x${n}.jpg`, width: shape[0], height: shape[1] }));
+    await page.route('**/api/auction/assets/loading/loading-manifest.json', route => route.fulfill({ contentType: 'application/json', body: JSON.stringify(manifest) }));
+    await page.reload();
+    await page.evaluate(async () => { const B = (await import('/odin-rbl-env/Background.js')).default; B.host = () => document.getElementById('c'); window.B = B; await B.ready; });
+    assert.deepEqual(await picks(page, size), ['/api/auction/assets/loading/loading-x1.jpg', '/api/auction/assets/loading/loading-x2.jpg'], `${shape} only, eye ${size}`);
+    await page.unroute('**/api/auction/assets/loading/loading-manifest.json');
+  }
+};
 
-const SCENARIOS = { display, direction, throttle, releases, keyboard, nearCard, theme, lock, ownWalk, loading };
+const SCENARIOS = { display, direction, throttle, releases, keyboard, nearCard, theme, lock, ownWalk, loading, loadingFallback };
 for (const [name, scenario] of Object.entries(SCENARIOS)) void test(`explore ${name}`, { timeout: 60000 }, () => run({}, scenario));
 
 const mutate = (path, from, to) => { const source = read(path); assert.equal(source.split(from).length, 2, `mutation anchor: ${from}`); return { [path]: source.replace(from, () => to) }; };
@@ -324,8 +351,11 @@ const MUTANTS = {
   loadingStaysArmed: [mutate(SHELL, 'armedUntil = 0; showScreen();', 'showScreen();'), loading],
   loadingNeverLeaves: [mutate(SHELL, '      dropScreen(); // :353-361', '      // :353-361'), loading],
   noProgressBar: [mutate(SHELL, 'screen.fill.style.width = ', 'void '), loading],
-  clientLoadingList: [mutate(SHELL, '{ length: 11 }', '{ length: 8 }'), loading],
-  clientInterfacePath: [mutate(SHELL, '`/api/auction/assets/loading/', '`/ro/client/rbl/data/texture/loading/'), loading],
+  clientInterfacePath: [mutate(SHELL, "'/api/auction/assets/loading/'", "'/ro/client/rbl/data/texture/loading/'"), loading],
+  groupIgnored: [mutate(SHELL, 'list = same.length ? same : own.loading', 'list = own.loading'), loading],
+  eyeShapeFlipped: [mutate(SHELL, 'p.wide === w > h', 'p.wide === w < h'), loading],
+  pictureShapeFlipped: [mutate(SHELL, 'wide: p.width > p.height', 'wide: p.width < p.height'), loading],
+  noFallback: [mutate(SHELL, 'list = same.length ? same : own.loading', 'list = same'), loadingFallback],
   pickMissesLast: [mutate(SHELL, 'Math.floor(Math.random() * list.length)', 'Math.floor(Math.random() * (list.length - 1))'), loading],
   noBlurredBack: [mutate(SHELL, ", filter: 'blur(24px) brightness(0.55)'", ''), loading],
   frontCropped: [mutate(SHELL, 'center / contain no-repeat', 'center / cover no-repeat'), loading],

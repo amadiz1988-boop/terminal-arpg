@@ -3,9 +3,9 @@
   "schemaVersion": 1,
   "publicGitTracked": false,
   "manifestSha256": "83efbf99ca436e9753f80fd2dae12167efd624f1ddb293d02e269efbc11e31d7",
-  "fileCount": 424,
-  "totalBytes": 720318980,
-  "assetTreeSha256": "0e571e23da0b204e96ca3c28c156fcd14371ca558cfc80ca99118fdf7ebc0edc",
+  "fileCount": 439,
+  "totalBytes": 722418421,
+  "assetTreeSha256": "75d10f5e74f55fd365145a28045e005456b802563110ddf734e6f31f826782b3",
   "verification": "FILE_EXISTENCE_SIZE_SHA256_AND_WEEKDAY_PLAYLIST_ONLY",
   "mediaDecode": "NOT_MEASURED",
   "redistributionLicense": {
@@ -14,7 +14,7 @@
     "bgm": "USER_CONFIRMED_USABLE",
     "bgm_basis": "使用者 2026-10-29：「1.維持 2.可以用不要再問」（維持私有限制；6 首 BGM 可用）",
     "loading": "USER_CONFIRMED_LICENSED",
-    "loading_basis": "使用者 2026-12-05（G8L-211 城鎮探索 R2 中控轉達）：11 張探索換圖 loading 圖有授權，照用、不改內容、不加字"
+    "loading_basis": "使用者 2026-12-05（G8L-211 城鎮探索 R2 中控轉達）：11 張探索換圖 loading 圖有授權，照用、不改內容、不加字；12/05 R3：風景橫圖 l01～l05、l07～l09、l17～l22 同樣授權（hold/ 不用）"
   },
   "weekdayTimezone": "Asia/Taipei",
   "weekdays": [
@@ -390,6 +390,111 @@
       "sha256": "8415cfd5eb37b82f0530755f3a44dae6cc0082aca2f452455e323afbe15ff614",
       "role": "loading",
       "sourceKind": "USER_PROVIDED_LICENSED"
+    },
+    {
+      "path": "loading/loading-l01.jpg",
+      "bytes": 128457,
+      "sha256": "26c0e164e3af0a50c489fe1a1f26b2d25c35c0df83c5ff0b6b4dccddd5cf195d",
+      "role": "loading",
+      "sourceKind": "USER_PROVIDED_LICENSED"
+    },
+    {
+      "path": "loading/loading-l02.jpg",
+      "bytes": 119418,
+      "sha256": "82397b122e77c5eba2ba550d7b23417e3854f177fc4dd5a842aa504fa31e347b",
+      "role": "loading",
+      "sourceKind": "USER_PROVIDED_LICENSED"
+    },
+    {
+      "path": "loading/loading-l03.jpg",
+      "bytes": 125227,
+      "sha256": "93b5ea9318c9030406daf18a792115fc6724bcfa4da1e74f5945193b7988d43e",
+      "role": "loading",
+      "sourceKind": "USER_PROVIDED_LICENSED"
+    },
+    {
+      "path": "loading/loading-l04.jpg",
+      "bytes": 160977,
+      "sha256": "4c9374bc127589406c5c9e1e08edcbd8029031f478c864bc35b34914f764dd7c",
+      "role": "loading",
+      "sourceKind": "USER_PROVIDED_LICENSED"
+    },
+    {
+      "path": "loading/loading-l05.jpg",
+      "bytes": 124746,
+      "sha256": "ab031d018b74d3a64fe364f3799e89afb1cfec85eb176c89be040d002f83e032",
+      "role": "loading",
+      "sourceKind": "USER_PROVIDED_LICENSED"
+    },
+    {
+      "path": "loading/loading-l07.jpg",
+      "bytes": 146835,
+      "sha256": "74c59f233cf65e87a4f029374787c8d9ad986e956632ae2dc594a8b909765994",
+      "role": "loading",
+      "sourceKind": "USER_PROVIDED_LICENSED"
+    },
+    {
+      "path": "loading/loading-l08.jpg",
+      "bytes": 226835,
+      "sha256": "de645b2e9fb92b25df60f40fff9a3087f37cf1e222c153c568850ff8be8be127",
+      "role": "loading",
+      "sourceKind": "USER_PROVIDED_LICENSED"
+    },
+    {
+      "path": "loading/loading-l09.jpg",
+      "bytes": 135613,
+      "sha256": "f42782fa0be19f8c21606fb2da6da9c0fe851e978228013b285447c4c10d221e",
+      "role": "loading",
+      "sourceKind": "USER_PROVIDED_LICENSED"
+    },
+    {
+      "path": "loading/loading-l17.jpg",
+      "bytes": 118367,
+      "sha256": "1f4c23fccd23e6477459fddf6cb00e48059cf77682fb44834f860bde7f011302",
+      "role": "loading",
+      "sourceKind": "USER_PROVIDED_LICENSED"
+    },
+    {
+      "path": "loading/loading-l18.jpg",
+      "bytes": 165127,
+      "sha256": "ec11246ad64fa94c621489bb48433eaba40afa21f830da698c4e7205a1cf3e7c",
+      "role": "loading",
+      "sourceKind": "USER_PROVIDED_LICENSED"
+    },
+    {
+      "path": "loading/loading-l19.jpg",
+      "bytes": 155340,
+      "sha256": "096825bc523c4b53ff9c96adf1efdbbcdf1ac02a5e55ea03de73b5431436d0a5",
+      "role": "loading",
+      "sourceKind": "USER_PROVIDED_LICENSED"
+    },
+    {
+      "path": "loading/loading-l20.jpg",
+      "bytes": 135093,
+      "sha256": "2354f49236267ed3c867ff8964ca5227ecc56e09e89b78341ce303a9f25cb760",
+      "role": "loading",
+      "sourceKind": "USER_PROVIDED_LICENSED"
+    },
+    {
+      "path": "loading/loading-l21.jpg",
+      "bytes": 205257,
+      "sha256": "26767576c55665c91c0e6b1244651af31c28a37fc9cd89be51b7403176a2b532",
+      "role": "loading",
+      "sourceKind": "USER_PROVIDED_LICENSED"
+    },
+    {
+      "path": "loading/loading-l22.jpg",
+      "bytes": 150417,
+      "sha256": "d60a2f7e119804c3dfb6fa8d943bdd8c8eb4646f3089bf751690b39d894309be",
+      "role": "loading",
+      "sourceKind": "USER_PROVIDED_LICENSED"
+    },
+    {
+      "path": "loading/loading-manifest.json",
+      "bytes": 1732,
+      "sha256": "b5390cdaac118e135b60a4636271a3196fcc2b98d3d3d513a7949f225bd470e3",
+      "role": "loading-manifest",
+      "sourceKind": "DERIVED_FROM_USER_PROVIDED"
     },
     {
       "path": "manifest.json",

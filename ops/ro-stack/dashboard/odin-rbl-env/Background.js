@@ -6,6 +6,8 @@
 // screen instead: setLoading (:254-262) a random image of `loading` with the bar at 0, setPercent (:380-404) the bar, remove the image once black.
 // R2 (12/05): the pictures are the user's 11 licensed loading screens in the lobby's private tree (login only), not the client's loading00-07;
 // most are portrait for the phone eye, so each shows whole (contain) over the same picture blurred, dimmed and cover-cut, never black bars.
+// R3 (12/05): the list is loading/loading-manifest.json in that tree (Legacy reads its list from clientinfo.xml, :91-94), each picture with its own
+// width and height; a wide eye picks among the wide pictures, a tall eye among the tall ones, and an empty group gives way to the other.
 import { stub } from './_stub.js';
 const rest = stub('UI/Background.js');
 const DURATION = 500; // Configs.get('transitionDuration') || 500 (UI/Background.js:340)
@@ -14,9 +16,18 @@ if (veil) { veil.className = 'odin-eye-veil'; veil.setAttribute('aria-hidden', '
 let anim = null; // the running fade: { cancelled }
 let armedUntil = 0, screen = null; // the armed explore map change; its loading screen: { box, bar, fill, text }
 // Background.init's list (:96-106): the lobby's private tree, served at /api/auction/assets/ (ops/ro-stack/auction-media.mjs, login only).
-const LOADING = Array.from({ length: 11 }, (_, i) => `/api/auction/assets/loading/loading-c${String(i + 1).padStart(2, '0')}.jpg`);
+const LOADING = '/api/auction/assets/loading/';
+const load = () => globalThis.fetch?.(`${LOADING}loading-manifest.json`).then(r => (r.ok ? r.json() : [])).then(list => {
+  own.loading = (Array.isArray(list) ? list : []).filter(p => typeof p?.file === 'string' && p.width > 0 && p.height > 0)
+    .map(p => ({ url: LOADING + encodeURIComponent(p.file), wide: p.width > p.height }));
+}).catch(() => {}); // no list (an older tree, logged out): the eye's own transition
+function pick() { // :255-257, from the pictures shaped like the eye
+  const c = own.host?.(), w = parseFloat(c?.style.width) || c?.offsetWidth || innerWidth, h = parseFloat(c?.style.height) || c?.offsetHeight || innerHeight;
+  const same = own.loading.filter(p => p.wide === w > h), list = same.length ? same : own.loading;
+  return list[Math.floor(Math.random() * list.length)].url;
+}
 function showScreen() {
-  const list = own.loading, url = list[Math.floor(Math.random() * list.length)] ?? list[0]; // :255-257
+  const url = pick();
   const el = tag => Object.assign(globalThis.document.createElement(tag), { className: 'odin-eye-loading' });
   const box = el('div'), back = el('div'), front = el('div'), bar = el('div'), fill = el('div'), text = el('div');
   back.className = 'odin-eye-loading-back'; front.className = 'odin-eye-loading-front';
@@ -69,7 +80,7 @@ function fade(to, done) {
 }
 const own = {
   host: null, // () => the eye's Legacy canvas; set by odin-rbl-stage.mjs
-  loading: LOADING, // Background.init's list (:96-106)
+  loading: [], // Background.init's list (:96-106): { url, wide }, from the manifest
   arm(ms) { armedUntil = ms > 0 ? performance.now() + ms : 0; },
   setLoading(cb) {
     own.cancel();
@@ -96,5 +107,6 @@ const own = {
   // The map is left (eye closed) or replaced: no callback after this, no veil left on the page.
   cancel() { if (anim) anim.cancelled = true; anim = null; drop(); dropScreen(); if (veil) veil.style.opacity = '0.01'; },
 };
+own.ready = load() ?? Promise.resolve();
 const Background = new Proxy(own, { get: (o, k) => (k in o ? o[k] : rest[k]), set: (o, k, v) => { o[k] = v; return true; } });
 export default Background;
