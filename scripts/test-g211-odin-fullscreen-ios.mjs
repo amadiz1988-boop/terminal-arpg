@@ -128,7 +128,7 @@ const toLandscape = async page => { await press(page, '全螢幕'); await turnPh
 const shot = async (page, name) => {
   if (!SHOTS) return;
   await page.evaluate(head => { const t = document.body.appendChild(document.createElement('div')); t.id = 'headMark'; t.textContent = head;
-    t.style.cssText = 'position:fixed;left:4px;bottom:4px;z-index:99;font:10px monospace;color:#fff;background:#0008;padding:1px 4px;pointer-events:none'; }, process.env.ODIN_FS_IOS_HEAD ?? 'head?');
+    t.style.cssText = 'position:fixed;right:4px;bottom:4px;z-index:99;font:10px monospace;color:#fff;background:#0008;padding:1px 4px;pointer-events:none'; }, process.env.ODIN_FS_IOS_HEAD ?? 'head?');
   await page.screenshot({ path: join(SHOTS, name) });
   await page.evaluate(() => document.getElementById('headMark')?.remove());
 };
