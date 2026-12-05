@@ -44,6 +44,7 @@ class FakeElement {
   style: Record<string, unknown> & { setProperty(k: string, v: string): void; removeProperty(k: string): void };
   classes = new Set<string>();
   hidden = false;
+  disabled = false;
   title = '';
   textContent = '';
   width = 0;
