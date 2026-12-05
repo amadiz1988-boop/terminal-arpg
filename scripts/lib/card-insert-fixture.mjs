@@ -35,6 +35,10 @@ const MUTATIONS = {
   'no-release-on-result': ['app.js', ['if (confirmed !== null) release();', '']],
   'release-unguarded': ['app.js', ['if (released) return;', '']],
   'bag-cancels-deadline': ['app.js', ['onStatus: (status) => {', 'onStatus: (status) => { if ((lastState?.inventory?.[0]?.inventoryGeneration ?? 0) > 17) return;']],
+  'touch-detail-at-once': ['app.js', ['const slot = source.closest(', "if (cardArtTouchMode()) return openCardArtPreview(source, true); const slot = source.closest("]],
+  'no-tap-pair': ['app.js', ['if (cardArtTouchMode() && inventoryTapSlot === slot) {', 'if (false) {']],
+  'no-sending-notice': ['app.js', ["setItemActionNotice('正在送出操作');", '']],
+  'no-native-dedupe': ['app.js', ["event.target.closest?.('.inventory-item, .equip-slot.equipped'))\n      event.stopImmediatePropagation();", "false) void 0;"]],
   'ignore-result': ['state-delta-commands.js', ['deadlineMs: limitMs, signal, isCurrent, until: bus.isTerminal,', 'deadlineMs: limitMs, signal, isCurrent, until: () => false,']],
   'any-command-settles': ['state-delta-commands.js', ['const command = await followResult(commandId, {bus, charId,',
     'const command = await followResult(commandId, {bus: {...bus, wait: (_id, options) => new Promise(done => { bus.subscribe(row => { if (options.until(row)) done(row); }); })}, charId,']],
@@ -68,18 +72,18 @@ async function loadedSource(file, mutation) {
   try { return (await import(url)).default; } finally { hook.deregister(); }
 }
 
-async function entrySource(mutation) {
+async function entrySource(mutation, names = functions, withDblclick = true) {
   const source = await loadedSource('app.js', mutation);
   const app = ts.createSourceFile('app.js', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
   const slices = app.statements.filter(node =>
-    ts.isFunctionDeclaration(node) && functions.includes(node.name?.text)
+    ts.isFunctionDeclaration(node) && names.includes(node.name?.text)
     || ts.isExpressionStatement(node) && isCall(node.expression, 'document', 'addEventListener')
-      && ts.isStringLiteral(node.expression.arguments[0]) && node.expression.arguments[0].text === 'dblclick');
-  for (const name of functions) {
+      && withDblclick && ts.isStringLiteral(node.expression.arguments[0]) && node.expression.arguments[0].text === 'dblclick');
+  for (const name of names) {
     if (!slices.some(node => ts.isFunctionDeclaration(node) && node.name?.text === name))
       throw Error(`Card fixture cannot load function ${name}`);
   }
-  if (!slices.some(node => ts.isExpressionStatement(node))) throw Error('Card fixture cannot load dblclick entry');
+  if (withDblclick && !slices.some(node => ts.isExpressionStatement(node))) throw Error('Card fixture cannot load dblclick entry');
   return ts.createPrinter().printFile(ts.factory.updateSourceFile(app, slices));
 }
 
@@ -93,12 +97,35 @@ export const KNIFE = Object.freeze({...ARMOR, binId: 203, itemKey: 'knife-1202',
 export const POTION = Object.freeze({binId: 301, itemKey: 'potion-501', inventoryIndex: 12,
   inventoryGeneration: 17, itemId: 501, category: 'consumable', name: '紅色藥水', amount: 3});
 
-export async function createCardInsertFixture(browser, {inventory = [CARD, ARMOR], mutation, extraItemAction, holdExperienceTrace = false} = {}) {
-  const context = await browser.newContext();
+// touchPreview: also load the real tap/detail entry (setupCardArtPreview) over a stand-in detail popup that, like the real
+// clicked/phone #cardArtPreview, is a full-screen mask; open/close are stubs that only show/hide it and record when it opened.
+const TOUCH_PREVIEW_HTML = '<meta name="viewport" content="width=device-width, initial-scale=1"><style>.hidden{display:none}'
+  + '#cardArtPreview{position:fixed;inset:0;background:#0006}</style><div id="cardArtPreview" class="hidden">'
+  + '<section id="cardArtPreviewPanel"><button id="cardArtPreviewAction" data-item-action="equip">穿上裝備</button></section></div>';
+const touchPreviewScript = async mutation => `
+      let cardArtPreviewAnchor = null, cardArtPreviewHideTimer = null, cardArtPreviewReturnFocus = null;
+      globalThis.fixturePreviewOpens = [];
+      function openCardArtPreview(anchor, forceMobile = cardArtTouchMode()) {
+        cardArtPreviewAnchor = anchor;
+        if (!forceMobile) return; // desktop hover preview: anchored beside the item, no mask
+        fixturePreviewOpens.push({at: performance.now(), name: anchor.dataset.name});
+        $('#cardArtPreview').classList.remove('hidden');
+        $('#cardArtPreview').classList.add('mobile');
+      }
+      function closeCardArtPreview() { $('#cardArtPreview').classList.add('hidden'); $('#cardArtPreview').classList.remove('mobile'); }
+      function positionCardArtPreview() {}
+      function scheduleCardArtPreviewClose() {}
+      ${await entrySource(mutation, ['cardArtTouchMode', 'cardArtPreviewSourceNode', 'setupCardArtPreview'], false)}
+      for (const node of document.querySelectorAll('#inventory .inventory-item')) node.dataset.cardArtSource = 'item';
+      setupCardArtPreview();`;
+
+export async function createCardInsertFixture(browser, {inventory = [CARD, ARMOR], mutation, extraItemAction, holdExperienceTrace = false,
+  contextOptions = {}, touchPreview = false} = {}) {
+  const context = await browser.newContext(contextOptions);
   try {
     // The page has no origin/server. These are browser DOM events, not calls to the handlers from the test.
     const page = await context.newPage();
-    await page.setContent('<main id="inventory"></main><p id="itemNotice"></p><p id="equipmentItemNotice"></p>'
+    await page.setContent((touchPreview ? TOUCH_PREVIEW_HTML : '') + '<main id="inventory"></main><p id="itemNotice"></p><p id="equipmentItemNotice"></p>'
       + '<section id="cardMergeDialog" class="hidden"><h2 id="cardMergeTitle"></h2>'
       + '<div id="cardMergeList"></div><button id="cardMergeClose">關閉</button><button id="cardMergeCancel">取消</button></section>');
     await page.evaluate(({items, commandIds, actions, hold}) => {
@@ -173,6 +200,7 @@ export async function createCardInsertFixture(browser, {inventory = [CARD, ARMOR
         $('#inventory').append(node);
       }
       setupCardMergeDialog();
+      ${touchPreview ? await touchPreviewScript(mutation) : ''}
       // The injected transport delivers authoritative fields and command rows. The observation/settlement stays real.
       globalThis.fixturePush = ({row, inventory}) => {
         if (inventory) {

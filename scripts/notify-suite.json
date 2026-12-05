@@ -639,6 +639,7 @@
     "scripts/test-g211-legacy-parity-paperdoll.mjs",
     "scripts/test-g211-lock-drops-after-first-full.mjs",
     "scripts/test-g211-merchant-quick-trade.mjs",
+    "scripts/test-g211-inventory-touch-double-tap.mjs",
     "scripts/test-g211-mirror-inv-across-full.mjs",
     "scripts/test-g211-native-reconnect.mjs",
     "scripts/test-g211-odin-audio-sfxpack.mjs",

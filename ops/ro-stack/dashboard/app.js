@@ -2061,10 +2061,22 @@ function scheduleCardArtPreviewClose() {
 }
 
 function setupCardArtPreview() {
+  // G8L-211 U2: a tap waits out the 240 ms double-click window on touch too; a second tap on the same slot inside it is that
+  // slot's double-click (Legacy InventoryCommon.js:252-256 dblclick → use/equip), not a tap on the detail popup's mask.
+  let inventoryTapSlot = null;
   const openInventoryDetail = (source) => {
     clearTimeout(inventoryItemClickTimer);
-    if (cardArtTouchMode()) openCardArtPreview(source, true);
-    else inventoryItemClickTimer = setTimeout(() => openCardArtPreview(source, true), 240);
+    const slot = source.closest('.inventory-item, .equip-slot') ?? source;
+    if (cardArtTouchMode() && inventoryTapSlot === slot) {
+      inventoryTapSlot = null;
+      slot.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true }));
+      return;
+    }
+    inventoryTapSlot = slot;
+    inventoryItemClickTimer = setTimeout(() => {
+      inventoryTapSlot = null;
+      openCardArtPreview(source, true);
+    }, 240);
   };
   document.addEventListener('pointerover', (event) => {
     if (cardArtTouchMode() || $('#cardArtPreview')?.classList.contains('mobile')) return;
@@ -2127,6 +2139,10 @@ function setupCardArtPreview() {
   });
   document.addEventListener('dblclick', (event) => {
     if (event.target.closest?.('.inventory-item')) clearTimeout(inventoryItemClickTimer);
+    inventoryTapSlot = null;
+    // Touch: the tap pair above already raised this double-click; the browser's own would send the action twice.
+    if (event.isTrusted && cardArtTouchMode() && event.target.closest?.('.inventory-item, .equip-slot.equipped'))
+      event.stopImmediatePropagation();
   }, true);
   addEventListener('resize', () => {
     if ($('#cardArtPreview')?.classList.contains('anchored') && cardArtPreviewAnchor)
