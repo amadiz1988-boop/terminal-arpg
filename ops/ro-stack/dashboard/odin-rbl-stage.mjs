@@ -535,6 +535,8 @@ export function createRblStage({ scope, mapAlias = null, mapShift = null, tables
     map = frame.map;
     queue = [];
     // setMap's loading step takes the canvas off document.body (Renderer.remove); the eye's layer is not body, so it steps aside meanwhile.
+    // An earlier map's reveal may still be fading, its veil the canvas's next sibling: setLoading takes the veil away (Background.js), so it goes first.
+    if (!teleport) Background.cancel();
     const parent = canvas.parentNode, next = canvas.nextSibling;
     canvas.remove();
     try { MapRenderer.setMap(`${frame.map}.gat`); } finally { parent?.insertBefore(canvas, next); }

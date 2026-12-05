@@ -8,17 +8,17 @@ const RBL = '/ro/client/rbl/';
 export const BUDGET_BYTES = 25 * 1024 * 1024; // the whole list; what does not fit is left to load when it is used
 const LANES = 2; // files fetched at a time: measured, more than two take the line from the lobby's own first requests when the player enters at once
 
-// What the lobby shows as the player enters: the showcase that plays first (its film, poster and cutout), then every other listed
-// showcase's list picture: the small thumbnail the list shows (lobby-stage.mjs thumb), its poster only where there is none. The registry's
-// manifests are read here once and stay in its module cache for the lobby's own mount.
+// What the lobby shows as a player who has chosen no guardian enters: the registry's default showcase, by the very call the stage makes
+// (lobby-stage.mjs DEFAULT, pick('rotate')): its film, poster and cutout. Reading it here also leaves the lobby's manifests in the registry's
+// module cache for the stage's own mount. A chosen guardian is left to the stage: its manifest may fail, and the registry gives a selection
+// one attempt (tests/ops/lobby-heroes.test.ts). The other showcases' list pictures are the stage's too: it warms them when the list opens.
 export async function lobbyMedia(modules = () => Promise.all([import('./lobby-stage.mjs'), import('./lobby-npc-registry.mjs')])) {
-  const [{ currentGuardian }, { listGroups, pick }] = await modules();
-  const show = await pick(currentGuardian() ?? 'rotate') ?? await pick('rotate');
-  const groups = await listGroups(undefined, { deferKafra: true });
-  return [...(show?.media ?? [show?.poster]), ...groups.flatMap(group => group.versions.map(version => version.thumb ?? version.poster))];
+  const [{ currentGuardian }, { pick }] = await modules();
+  if (currentGuardian() !== null) return [];
+  return (await pick('rotate'))?.media ?? [];
 }
 
-// The one list, in priority order: [{ url, bytes }] (bytes null: not in a list, asked of the server). ① the lobby (lobby() above; a player
+// The one list, in priority order: [{ url, bytes }] (bytes null: not in a list, asked of the server). ① the lobby (lobbyMedia above; a player
 // not logged in has none) ② the map the character stands on: prefetch/<map>.json of the Legacy tree (scripts/generate-odin-rbl-prefetch.mjs:
 // its three files, textures and models, each with its size). A part that cannot be listed is left out, never guessed.
 export async function openingPreloadList({ map = null, lobby = lobbyMedia, fetch = globalThis.fetch } = {}) {

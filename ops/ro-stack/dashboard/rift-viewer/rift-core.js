@@ -112,9 +112,9 @@ export function createTimeline({ delayMs = 300, maxQueued = 4096, serverClock = 
       sink?.(item.event, item.frame); // a base comes as (undefined, frame)
       if (overBudget()) break;
     }
-    // Own walk on the live clock (no delay), once its base has been applied (this frame or before): the store and Legacy see it now.
+    // Own walk on the live clock (no delay): its base has been applied by now (the loop above never leaves one waiting), the store and Legacy see it now.
     const live = localTime - (serverClock.offset() ?? NaN);
-    if (fast.length && !pending[0]?.frame && Number.isFinite(live)) {
+    if (fast.length && Number.isFinite(live)) {
       store.setTime(localTime, live);
       for (const { event } of fast.splice(0)) { applySightEvent(store, event); states?.apply(event, store); sink?.(event); }
       store.setTime(localTime, renderedAt); // back to this frame's clocks (renderedAt is at)

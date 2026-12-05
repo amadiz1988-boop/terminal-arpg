@@ -62,16 +62,17 @@ async function listRules({ openingPreloadList }) {
   assert.deepEqual((await openingPreloadList({ map: 'm', lobby: null, fetch: odd.fetch })).map(i => i.url), [`${RBL}data/ok`], '大小不是非負整數的列不收');
 }
 
-// 大廳那段：先播的那位（玩家選的；沒選或選的那位不在就輪播那位）的影片／封面／去背，其餘女神只列清單上顯示的那張（小圖；沒有小圖才用封面）。
+// 大廳那段：沒選守護神的玩家，抓預設那位（大廳自己也是 pick('rotate')）的影片／封面／去背；選過的不問清單（那位的清單由大廳自己問一次）。
 async function lobbyRules({ lobbyMedia }) {
-  const shows = { amy: { media: ['/amy.mp4', '/amy.jpg', '/amy-cut.png'], poster: '/amy.jpg' }, rotate: { poster: '/rot.jpg' } };
-  const groups = [{ versions: [{ poster: '/amy.jpg', thumb: '/amy-s.webp' }, { poster: '/bob.jpg' }] }, { versions: [{ poster: '/cat.jpg', thumb: '/cat-s.webp' }] }];
+  const shows = { rotate: { media: ['/rot.mp4', '/rot.jpg', '/rot-cut.png'], poster: '/rot.jpg' } };
   const asked = [];
-  const modules = guardian => async () => [{ currentGuardian: () => guardian }, { pick: async id => { asked.push(id); return shows[id] ?? null; }, listGroups: async () => groups }];
-  assert.deepEqual(await lobbyMedia(modules('amy')), ['/amy.mp4', '/amy.jpg', '/amy-cut.png', '/amy-s.webp', '/bob.jpg', '/cat-s.webp'], '玩家選的那位的影片／封面／去背在前；其餘只列小圖，沒有小圖才列封面');
-  assert.deepEqual(asked, ['amy'], '選的那位在：不另外問輪播');
-  assert.deepEqual((await lobbyMedia(modules(null))).slice(0, 1), ['/rot.jpg'], '沒選：輪播那位（沒有影片清單就只列封面）');
-  assert.deepEqual((await lobbyMedia(modules('gone'))).slice(0, 1), ['/rot.jpg'], '選的那位不在了：輪播那位');
+  const modules = (guardian, table = shows) => async () => [{ currentGuardian: () => guardian }, { pick: async id => { asked.push(id); return table[id] ?? null; } }];
+  assert.deepEqual(await lobbyMedia(modules(null)), ['/rot.mp4', '/rot.jpg', '/rot-cut.png'], '沒選：預設那位的影片／封面／去背');
+  assert.deepEqual(asked.splice(0), ['rotate'], '問的是大廳自己會問的那一個');
+  assert.deepEqual(await lobbyMedia(modules('amy')), [], '選過守護神：大廳段不抓');
+  assert.deepEqual(asked, [], '也不替大廳先問那位的清單（同一選擇只試一次）');
+  assert.deepEqual(await lobbyMedia(modules(null, {})).catch(error => String(error)), [], '預設那位列不出來：空的，不丟例外');
+  assert.deepEqual(await lobbyMedia(modules(null, { rotate: { poster: '/p.jpg' } })), [], '沒有素材清單的展示（不是影片）：不猜');
 }
 
 async function runRules({ createOpeningPreload }) {
@@ -157,16 +158,14 @@ async function runRules({ createOpeningPreload }) {
   assert.deepEqual(net.gets(), ['/m', '/o'], '目前這張在閒置時抓');
 }
 void test('清單：大廳在前、地圖在後，列不出來的略過', () => load(PRELOAD).then(listRules));
-void test('大廳那段：先播的那位全套、其餘只列清單小圖', () => load(PRELOAD).then(lobbyRules));
+void test('大廳那段：沒選守護神才抓預設那位，選過的不問', () => load(PRELOAD).then(lobbyRules));
 void test('執行：上限、位元組進度、不重抓、換圖中斷、省流量、時機', () => load(PRELOAD).then(runRules));
 const PRELOAD_BAD = {
   mapBeforeLobby: [swap(PRELOAD, "  if (lobby) try { for (const url of await lobby()) add(url); } catch { /* not logged in, or the lobby's tree is not there */ }\n", '').replace("  return items;\n}", "  if (lobby) try { for (const url of await lobby()) add(url); } catch { /* x */ }\n  return items;\n}"), listRules],
-  postersNotThumbs: [swap(PRELOAD, 'version.thumb ?? version.poster', 'version.poster'), lobbyRules],
-  thumbsOnly: [swap(PRELOAD, 'version.thumb ?? version.poster', 'version.thumb'), lobbyRules],
-  guardianIgnored: [swap(PRELOAD, "pick(currentGuardian() ?? 'rotate') ??", "pick('rotate') ??"), lobbyRules],
-  noRotateFallback: [swap(PRELOAD, " ?? await pick('rotate');", ';'), lobbyRules],
-  rotateAlways: [swap(PRELOAD, "await pick(currentGuardian() ?? 'rotate') ?? await pick('rotate');", "(await pick(currentGuardian() ?? 'rotate'), await pick('rotate'));"), lobbyRules],
-  firstShowPosterOnly: [swap(PRELOAD, '...(show?.media ?? [show?.poster]),', '...[show?.poster],'), lobbyRules],
+  storedChoiceAsked: [swap(PRELOAD, '  if (currentGuardian() !== null) return [];\n', ''), lobbyRules],
+  storedOnly: [swap(PRELOAD, 'if (currentGuardian() !== null) return [];', 'if (currentGuardian() === null) return [];'), lobbyRules],
+  missingShowThrows: [swap(PRELOAD, "return (await pick('rotate'))?.media ?? [];", "return (await pick('rotate')).media ?? [];"), lobbyRules],
+  missingMediaLeaks: [swap(PRELOAD, "return (await pick('rotate'))?.media ?? [];", "return (await pick('rotate'))?.media;"), lobbyRules],
   duplicatesKept: [swap(PRELOAD, '&& !items.some(item => item.url === url)', ''), listRules],
   asksListForNoMap: [swap(PRELOAD, '  if (map) try {', '  try {'), listRules],
   badSizesKept: [swap(PRELOAD, 'if (Number.isSafeInteger(bytes) && bytes >= 0) add(RBL + path, bytes);', 'add(RBL + path, bytes);'), listRules],

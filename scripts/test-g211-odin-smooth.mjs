@@ -294,6 +294,35 @@ const otherMap = async page => {
   fadesInFromBlack(await frames(page, 1296), '換圖後');
 };
 
+// 規則 1 的邊界：上一張地圖還在從黑淡入（0.5 秒內）就來了另一張地圖的 base——照常載新圖，舞台不出錯（黑幕就排在畫布旁邊，換圖時會被拿掉）。
+const mapChangeDuringReveal = async page => {
+  await page.click('#odinEyeToggle');
+  await tick(page, 100);
+  await page.evaluate(() => window.loadMap());
+  await tick(page, 96);
+  const mid = await page.evaluate(() => window.look());
+  assert.ok(mid.veil > 0.3 && mid.veil < 1, `上一張的黑幕還在淡出 ${JSON.stringify(mid)}`);
+  await page.evaluate(() => window.base('pay_fild01', 100, 100));
+  const seen = await page.evaluate(() => window.look());
+  assert.deepEqual([seen.failure, seen.feed.failed, seen.map, seen.loads], [null, null, 'pay_fild01', 2], `淡入中換圖：舞台沒出錯、要了新地圖 ${JSON.stringify(seen)}`);
+  assert.equal(await page.evaluate(() => window.loadMap()), 'pay_fild01.rsw');
+  fadesInFromBlack(await frames(page, 1296), '淡入中換圖後');
+};
+
+// 同一張地圖的瞬移在淡入途中到達：黑幕從目前的深度接著淡到黑（原廠 UI/Background.js:342-358），不先被拿掉重來。
+const teleportDuringReveal = async page => {
+  await page.click('#odinEyeToggle');
+  await tick(page, 100);
+  await page.evaluate(() => window.loadMap());
+  await tick(page, 96);
+  const mid = await page.evaluate(() => window.look());
+  assert.ok(mid.veil > 0.3 && mid.veil < 1, `上一張的黑幕還在淡出 ${JSON.stringify(mid)}`);
+  await page.evaluate(() => window.base('prt_fild08', 180, 380));
+  const seen = await frames(page, 96);
+  assert.ok(seen.every(s => s.veil >= mid.veil - 0.05), `同圖瞬移：黑幕從目前的深度接著變黑，沒有先亮一下 ${mid.veil} ${brief(seen)}`);
+  assert.deepEqual([seen.at(-1).failure, seen.at(-1).loads], [null, 1], '同圖不重載');
+};
+
 // 規則 3 反向：還在載入就關眼，不留（照舊取消載入、整張釋放）；再開眼重新載。
 const closeWhileLoading = async page => {
   await page.click('#odinEyeToggle');
@@ -335,6 +364,8 @@ const BAD = {
   revealNotBlack: [mutant(SHELL, "veil.style.opacity = '1';", ''), null, firstOpen],
   veilHiddenAtSwap: [mutant(SHELL, 'veil.hidden = canvas.hidden && own.shown?.() !== true;', 'veil.hidden = canvas.hidden;'), null, reopen], // 眼藏過的畫布（再次開眼）才看得出來
   noSync: [mutant(STAGE, 'if (want) Background.sync();', ''), null, reopen],
+  veilLeftBesideCanvas: [mutant(STAGE, '    if (!teleport) Background.cancel();\n', ''), null, mapChangeDuringReveal],
+  cancelsTeleportFade: [mutant(STAGE, '    if (!teleport) Background.cancel();\n', '    Background.cancel();\n'), null, teleportDuringReveal],
   // 規則 3
   closeFrees: [mutant(STAGE, 'leave(true);', 'leave();'), null, reopen],
   keepsUnloaded: [mutant(STAGE, 'parked = keep && !MapRenderer.loading;', 'parked = keep;'), null, closeWhileLoading],
@@ -365,7 +396,7 @@ const BAD = {
   capShowsNoPercent: [mutant(EYE, 'if (st.waitPct >= 0) { ctx.fillText(`${p}%`, W - 16, 26);', 'if (false) { ctx.fillText(`${p}%`, W - 16, 26);'), null, capped],
 };
 void test('眼＋舞台：第一次開眼等第一幀才裂、從黑淡入；逾時有等待畫面；關眼保留地圖、再開不重載；每個判斷的變異必須紅', { timeout: 1800000 }, () => withEyeServer(async server => {
-  for (const [setup, check] of [[null, firstOpen], [null, capped], [NO_WAIT, noWait], [null, reopen], [null, otherMap], [null, closeWhileLoading], [null, exploreChange]]) {
+  for (const [setup, check] of [[null, firstOpen], [null, capped], [NO_WAIT, noWait], [null, reopen], [null, otherMap], [null, closeWhileLoading], [null, exploreChange], [null, mapChangeDuringReveal], [null, teleportDuringReveal]]) {
     if (process.env.ODIN_SMOOTH_ONLY && process.env.ODIN_SMOOTH_ONLY !== check.name) continue;
     const t0 = Date.now();
     await eye(server, null, setup, check);
