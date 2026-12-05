@@ -29,7 +29,8 @@ const BUTTONS = [ // [name, modes it shows in, label, icon]; order is left to ri
 ];
 
 // win: the eye's window (odin-eye.js marks it odin-eye-full and data-odin-eye="open" while fully open). canvas(): the game canvas (Legacy's).
-export function createOdinFullscreen({ doc = globalThis.document, win, canvas = () => null }) {
+// left(): full screen (portrait / landscape) has ended, by any way out; the stage puts its camera back (12/06 user: the turn is full screen's only).
+export function createOdinFullscreen({ doc = globalThis.document, win, canvas = () => null, left = () => {} }) {
   const view = doc.defaultView, html = doc.documentElement, log = win.querySelector('#log');
   const touch = view.matchMedia('(pointer: coarse)'), wide = view.matchMedia('(orientation: landscape)');
   const bar = doc.createElement('div');
@@ -65,6 +66,7 @@ export function createOdinFullscreen({ doc = globalThis.document, win, canvas = 
     if (!screen) showSheet(null); // the photo / clip preview stays through a turn; leaving full screen puts it away
     if (was && !screen) leaveScreen();
     paint();
+    if (was && !screen) try { left(); } catch { /* the stage's own trouble: the way out has ended already */ }
   }
   // The page's own full screen (Legacy's Context.requestFullScreen); refused (no gesture, iPhone) = the CSS layout alone.
   function enterScreen() {

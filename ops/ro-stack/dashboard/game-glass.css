@@ -1052,6 +1052,9 @@ body:has(#game:not(.hidden)) {
  * pressed tint read the UI theme's title-bar colours (the 預設 theme falls back to --glass-blue's two stops), so it follows a theme switch at once. */
 html.odin-explore-lock, html.odin-explore-lock body { overscroll-behavior: none; overflow: hidden; }
 html.odin-explore-lock body { position: fixed; left: 0; right: 0; }
+/* 12/06 camera drag (odin-explore.mjs, full screen only): a finger on the picture turns the camera, so #log (a scroll box: its own touch-action
+ * decides, not the window's none in odin-eye.css) must not take it for a pan. */
+html.odin-fs #game .combat-window.odin-eye-full > #log { touch-action: none; }
 .odin-explore { --top: var(--ui-theme-bar-top, #6f9ad6); --bot: var(--ui-theme-bar-bottom, #3f69a8); position: fixed; inset: 0; z-index: 40; pointer-events: none; font-family: var(--glass-font); }
 .odin-explore[hidden], .odin-explore-enter[hidden] { display: none; }
 .odin-explore-zone { position: absolute; left: calc(24px + env(safe-area-inset-left)); bottom: calc(var(--bottom-reserve, 0px) + 28px); width: 120px; height: 120px; border-radius: 50%;
