@@ -141,7 +141,8 @@ const turns = async page => {
   const during0 = await cam(page);
   assert.equal(during0.active, true, 'past 10 px the camera is held'); assert.equal(during0.intersect, false, 'no floor ray / hover pick while held');
   await page.mouse.move(257, 400); await page.clock.runFor(200);
-  await page.waitForTimeout(300); // Camera.updateState's Renderer import (Camera.js:477) is a real-time promise, not on the page clock
+  // Camera.updateState's Renderer import (Camera.js:477) settles off the page clock: an import of the same module asked later settles after it.
+  await page.evaluate(() => import('/vendor/rbl/Renderer/Renderer.js'));
   await page.clock.runFor(50);
   const during = await cam(page);
   near(during.yaw, -(45 / PW) * 720, 'yaw while held');
