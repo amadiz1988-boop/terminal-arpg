@@ -21,6 +21,7 @@ import { RECORD_PATH, sha256 } from './lib/odin-rbl-assets.mjs';
 const DASH = join(import.meta.dirname, '../ops/ro-stack/dashboard');
 const read = file => readFileSync(join(DASH, file), 'utf8').replaceAll('\r\n', '\n');
 const SOURCES = { '/odin-rbl-stage.mjs': read('odin-rbl-stage.mjs'), '/odin-eye.js': read('odin-eye.js'), '/vendor/rbl/__stubs__/UI/Background.js': read('vendor/rbl/__stubs__/UI/Background.js'), '/rift-core.js': read('rift-viewer/rift-core.js') };
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAACCAYAAACZgbYnAAAAEElEQVR4nGP4z8DwnwGIAQ4EAf8G8WKzAAAAAElFTkSuQmCC', 'base64'); // 1×2
 const TYPES = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css' };
 const mutant = (file, from, to) => { assert.equal(SOURCES[file].split(from).length, 2, `mutation anchor (${file}): ${from}`); return { [file]: SOURCES[file].replace(from, () => to) }; };
 const red = name => error => { console.log(`mutant ${name} red: ${String(error.message).split('\n')[0].slice(0, 160)}`); return error instanceof assert.AssertionError; };
@@ -84,6 +85,10 @@ try {
   window.preparing = 0; window.percentDrawn = 0;
   const fillText = CanvasRenderingContext2D.prototype.fillText;
   CanvasRenderingContext2D.prototype.fillText = function (text, ...rest) { if (text === '地圖準備中') window.preparing++; if (/^\\d+%$/.test(text)) window.percentDrawn++; return fillText.call(this, text, ...rest); };
+  window.artDrawn = 0; // 等待畫面畫了幾次 loading 圖
+  const drawImage = CanvasRenderingContext2D.prototype.drawImage;
+  CanvasRenderingContext2D.prototype.drawImage = function (image, ...rest) { if (image instanceof HTMLImageElement && image.src.includes('/loading/')) window.artDrawn++; return drawImage.call(this, image, ...rest); };
+  await Background.ready; // loading 圖清單（#748 的 loading-manifest.json）
   // 地圖資料不在 CI：worker 的 LOAD_MAP 由測試回答；loads 是要求載圖的次數。
   let held = null; window.loads = 0;
   const send = Thread.send;
@@ -104,7 +109,7 @@ try {
     const veil = document.querySelector('.odin-eye-veil'), rbl = document.querySelector('canvas.odin-eye-rbl'), button = document.getElementById('odinEyeToggle'), state = window.eye.state();
     return { veil: veil ? +veil.style.opacity : null, veilShown: Boolean(veil && !veil.hidden && veil.parentNode === rbl?.parentNode), rblShown: Boolean(rbl && !rbl.hidden),
       hole: state.shown, holding: state.holding, bar: button.classList.contains('is-waiting') ? +button.style.getPropertyValue('--odin-eye-load') : null, busy: button.getAttribute('aria-busy'),
-      unveiled: window.unveiled, preparing: window.preparing, percentDrawn: window.percentDrawn, loads: window.loads, drawnSinceBase: window.renders - (window.rendersAtBase ?? 0),
+      unveiled: window.unveiled, artDrawn: window.artDrawn, loadingScreen: Boolean(document.querySelector('.odin-eye-loading')), preparing: window.preparing, percentDrawn: window.percentDrawn, loads: window.loads, drawnSinceBase: window.renders - (window.rendersAtBase ?? 0),
       active: stage.active(), ready: stage.ready(), hero: (hero => hero && [...hero.position].slice(0, 2).map(Math.round))(EntityManager.get(Session.AID)), rendering: Renderer.rendering, ...stage.diagnostics() };
   };
   window.eye = window.roOdinEye.mount({ storage: null, legacyScene: () => stage, sceneWait: () => window.wait && feed !== null && stage.waiting(),
@@ -133,6 +138,9 @@ async function withEyeServer(fn) {
       const url = new URL(req.url, 'http://x');
       if (url.pathname === '/') { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); res.end(page); return; }
       if (url.pathname === '/ro/client/rbl/index.json') { res.writeHead(200, { 'content-type': 'application/json' }); res.end(indexJson); return; }
+      // 原廠 loading 圖清單（私有素材樹 loading/，odin-rbl-env/Background.js load）：一張直圖。
+      if (url.pathname === '/api/auction/assets/loading/loading-manifest.json') { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify([{ file: 'a.png', width: 1, height: 2 }])); return; }
+      if (url.pathname === '/api/auction/assets/loading/a.png') { res.writeHead(200, { 'content-type': 'image/png' }); res.end(PNG); return; }
       const swapped = server.sources?.[url.pathname];
       if (swapped) { res.writeHead(200, { 'content-type': 'text/javascript' }); res.end(swapped); return; }
       const ours = rblKeyOfPath(url.pathname) && await serveRbl(url.pathname, res, req, {});
@@ -218,6 +226,7 @@ const capped = async page => {
   assert.ok(!seen.at(-1).holding && seen.at(-1).hole > 0.2, `8 秒到了照常裂開 ${brief(seen)}`);
   assert.deepEqual(blackFrames(seen, before.preparing), [], `逾時後洞裡每幀都有等待畫面 ${brief(seen)}`);
   assert.ok(seen.at(-1).percentDrawn > before.percentDrawn && seen.at(-1).bar > 0, `等待畫面有百分比、眼下讀條還在 ${JSON.stringify(seen.at(-1))}`);
+  assert.ok(seen.at(-1).artDrawn > 0, `等待畫面有原廠 loading 圖 ${JSON.stringify(seen.at(-1))}`);
   await page.evaluate(() => window.loadMap());
   fadesInFromBlack(await frames(page, 1200), '逾時後載好');
 };
@@ -227,6 +236,7 @@ const noWait = async page => {
   assert.equal(await page.evaluate(() => Boolean(document.querySelector('.odin-eye-post')) && !window.eye.state().holding), true, '按下當下震波就開始（同一個事件裡，不等下一幀）');
   const seen = await frames(page, 400);
   assert.ok(seen.every(s => !s.holding && s.bar === null) && seen.at(-1).hole > 0, `不用等就立刻裂 ${brief(seen)}`);
+  assert.ok(seen.at(-1).preparing > 0 && seen.at(-1).artDrawn === 0, `沒在等的「地圖準備中」不放 loading 圖 ${JSON.stringify(seen.at(-1))}`);
 };
 // 規則 3：關眼保留地圖；再開眼不重載、新的 base 畫過一幀才換上、從黑淡入；另一張地圖才重載；隱藏 5 分鐘釋放。
 const reopen = async page => {
@@ -299,13 +309,29 @@ const closeWhileLoading = async page => {
   fadesInFromBlack(await frames(page, 1296), '重新載好');
 };
 
+// 規則 1 的例外：城鎮探索換圖（#748：舞台 arm 過）有原廠 loading 圖擋著，照原廠整段——淡到黑、黑的時候拿掉圖、再淡出（UI/Background.js:339-372）。
+const exploreChange = async page => {
+  await page.click('#odinEyeToggle');
+  await tick(page, 100);
+  await page.evaluate(() => window.loadMap());
+  await tick(page, 2600);
+  await page.evaluate(() => { window.stage.exploreLoading(5000, '斐揚'); window.base('pay_fild01', 100, 100); });
+  const up = await frames(page, 64);
+  assert.ok(up.at(-1).loadingScreen, `探索換圖有 loading 圖 ${JSON.stringify(up.at(-1))}`);
+  assert.equal(await page.evaluate(() => window.loadMap()), 'pay_fild01.rsw');
+  const seen = await frames(page, 1296), top = seen.reduce((a, b) => ((b.veil ?? 0) > (a.veil ?? 0) ? b : a));
+  assert.ok(seen[0].veil < 0.2 && top.veil >= 0.99 && top.t >= 450 && top.t <= 600, `有 loading 圖時照原廠先淡到黑 ${brief(seen)}`);
+  assert.ok(seen.find(s => s.t === top.t - 64).loadingScreen && !seen.at(-1).loadingScreen && seen.at(-1).veil === null, `黑的時候才拿掉 loading 圖，之後淡出 ${brief(seen)}`);
+};
+
 const NO_WAIT = () => { window.wait = false; };
 const STAGE = '/odin-rbl-stage.mjs', EYE = '/odin-eye.js', SHELL = '/vendor/rbl/__stubs__/UI/Background.js';
 const BAD = {
   // 規則 1
-  fadeToBlackFirst: [mutant(SHELL, 'if (own.reveal) {', 'if (false) {'), null, firstOpen],
+  fadeToBlackFirst: [mutant(SHELL, 'if (reveal) {', 'if (false) {'), null, firstOpen],
   revealNeverAsked: [mutant(STAGE, 'Background.reveal = !teleport || parked;', 'Background.reveal = false;'), null, firstOpen],
   revealOnlyFirstMap: [mutant(STAGE, 'Background.reveal = !teleport || parked;', 'Background.reveal = !teleport;'), null, reopen],
+  revealOverLoadingPicture: [mutant(SHELL, 'const reveal = own.reveal && !screen;', 'const reveal = own.reveal;'), null, exploreChange],
   revealNotBlack: [mutant(SHELL, "veil.style.opacity = '1';", ''), null, firstOpen],
   veilHiddenAtSwap: [mutant(SHELL, 'veil.hidden = canvas.hidden && own.shown?.() !== true;', 'veil.hidden = canvas.hidden;'), null, reopen], // 眼藏過的畫布（再次開眼）才看得出來
   noSync: [mutant(STAGE, 'if (want) Background.sync();', ''), null, reopen],
@@ -334,10 +360,12 @@ const BAD = {
   noWaitBeforeBase: [mutant(STAGE, '(awaited || (map !== null && !(ready && drawn > 0)))', '(map !== null && !(ready && drawn > 0))'), null, reopen],
   noWaitWhileLoading: [mutant(STAGE, '(awaited || (map !== null && !(ready && drawn > 0)))', 'awaited'), null, firstOpen],
   awaitedStuck: [mutant(STAGE, '    awaited = false;\n', ''), null, firstOpen],
+  capShowsNoPicture: [mutant(EYE, "const art = st.waitPct >= 0 ? safe(() => options.legacyScene?.()?.loadingImage?.()) : null;", 'const art = null;'), null, capped],
+  pictureWithoutWait: [mutant(EYE, "const art = st.waitPct >= 0 ? safe(() => options.legacyScene?.()?.loadingImage?.()) : null;", 'const art = safe(() => options.legacyScene?.()?.loadingImage?.());'), NO_WAIT, noWait],
   capShowsNoPercent: [mutant(EYE, 'if (st.waitPct >= 0) { ctx.fillText(`${p}%`, W - 16, 26);', 'if (false) { ctx.fillText(`${p}%`, W - 16, 26);'), null, capped],
 };
 void test('眼＋舞台：第一次開眼等第一幀才裂、從黑淡入；逾時有等待畫面；關眼保留地圖、再開不重載；每個判斷的變異必須紅', { timeout: 1800000 }, () => withEyeServer(async server => {
-  for (const [setup, check] of [[null, firstOpen], [null, capped], [NO_WAIT, noWait], [null, reopen], [null, otherMap], [null, closeWhileLoading]]) {
+  for (const [setup, check] of [[null, firstOpen], [null, capped], [NO_WAIT, noWait], [null, reopen], [null, otherMap], [null, closeWhileLoading], [null, exploreChange]]) {
     if (process.env.ODIN_SMOOTH_ONLY && process.env.ODIN_SMOOTH_ONLY !== check.name) continue;
     const t0 = Date.now();
     await eye(server, null, setup, check);
