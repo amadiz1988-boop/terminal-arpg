@@ -118,3 +118,44 @@
   background: transparent !important;
   text-shadow: 0 1px 2px #000;
 }
+
+/* W3 全螢幕（odin-fullscreen.mjs；DESIGN §17 修正，12/05）。按鈕＝頂列圓形玻璃圖示（top-bar.css:159-167 同一條規則），關閉鈕帶紅＝頂列靜音的紅玻璃值
+   （top-bar.css:171）；鈕列是戰鬥窗直屬子元素，不吃煙燻玻璃（game-glass.css:179-187）。 */
+#game .combat-window > .odin-fs-bar { position: absolute; z-index: 4; top: var(--odin-fs-top, 8px); right: 4px; display: flex; background: transparent !important; }
+#game .combat-window > .odin-fs-bar[hidden], .odin-fs-bar > button[hidden] { display: none; }
+#game .combat-window > .odin-fs-bar > button { position: relative; width: 44px; height: 44px; padding: 0; border: 0; background: transparent !important; color: var(--glass-icon-ink); cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+#game .combat-window > .odin-fs-bar > button > i { display: grid; place-items: center; margin: 6px; background-color: var(--glass-icon-fill); }
+#game .combat-window > .odin-fs-bar > .odin-fs-close > i { background-color: rgb(96 30 38 / 72%); }
+.odin-fs-bar svg { width: 18px; height: 18px; }
+.odin-fs-rec.is-recording::after { content: ''; position: absolute; top: 8px; right: 8px; width: 8px; height: 8px; border-radius: 50%; background: #ff3b3b; box-shadow: 0 0 4px #ff3b3b; }
+/* 直向／橫向全螢幕：只有遊戲。戰鬥窗＝整個畫面（CSS 滿版；有 Fullscreen API 時再加瀏覽器全螢幕），#log 盒＝眼的畫布盒，眼的 ResizeObserver 照它重設 Legacy 畫布
+   （odin-rbl-stage.mjs fit＝Renderer.resize）。安全區只留給按鈕與搖桿，畫面畫到邊。 */
+html.odin-fs, html.odin-fs body { overflow: hidden; overscroll-behavior: none; }
+html.odin-fs #game .window.combat-window.odin-eye-full { position: fixed !important; z-index: 39; inset: 0 0 auto; width: 100vw !important; max-width: none; height: 100dvh !important; margin: 0; border: 0 !important; border-radius: 0 !important; touch-action: none; }
+html.odin-fs #game .combat-window.odin-eye-full > .titlebar, html.odin-fs #game .odin-eye-battle { display: none !important; }
+html.odin-fs #game .combat-window.odin-eye-full > #log { position: absolute; inset: 0; height: auto !important; }
+html.odin-fs #game .combat-window > .odin-fs-bar { top: calc(8px + env(safe-area-inset-top)); right: calc(4px + env(safe-area-inset-right)); }
+html.odin-fs .odin-explore { --bottom-reserve: env(safe-area-inset-bottom); }
+
+/* 使用者 12/05：全開時 LOG 頂列不顯示地圖座標與「上次同步」，改顯示跟伺服器的延遲（log-ping.js）；半開與關眼照舊。
+   顏色：<100 綠、100～250 黃、>250 紅；細字、半透明底、單行。 */
+#game .log-titlebar > .log-ping {
+  display: none;
+  color: #c9c9c9;
+}
+#game .combat-window.odin-eye-full > .log-titlebar > :is(#logMapPosition, #logLatency) {
+  display: none;
+}
+#game .combat-window.odin-eye-full > .log-titlebar > .log-ping {
+  display: inline-block;
+  align-self: center;
+  padding: 1px 6px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.35);
+  font: 300 11px/1.3 'Noto Sans TC', 'Microsoft JhengHei', sans-serif;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+#game .log-titlebar > .log-ping[data-level='good'] { color: #7ee08a; }
+#game .log-titlebar > .log-ping[data-level='warn'] { color: #f2d36b; }
+#game .log-titlebar > .log-ping[data-level='bad'] { color: #ff7b72; }
