@@ -359,7 +359,14 @@ async function realPage({ splashOn, saveData = false, app = null, press = false 
     });
     if (press) await context.addInitScript(() => { window.requestIdleCallback = () => 0; }); // 閒置永遠輪不到：只剩按下開眼那一條路
     if (app) await context.route('**/app.js*', route => route.fulfill({ contentType: 'text/javascript', body: app }));
+    // logo 的時鐘由測試推：機器再忙，logo 也不會在登入狀態回來之前自己播完（否則預抓會改走閒置那條路，和這裡要驗的無關）。
+    if (splashOn) { await page.clock.install({ time: 0 }); await page.clock.pauseAt(1000); }
     await page.goto(`http://127.0.0.1:${fixture.server.address().port}/${splashOn ? '?splash=1' : ''}`);
+    if (splashOn) {
+      // 先一次推 1 ms（頁面自己的零延遲計時器照跑），等清單裡的檔都要過了、或推滿 1.5 秒，才用 50 ms 一步把 logo 播完。
+      for (let i = 0; await page.evaluate(() => document.getElementById('splash') !== null); i++) await page.clock.runFor(i < 1500 && requests.length < 2 ? 1 : 50);
+      await page.clock.resume();
+    }
     await page.locator('#selectEnter').waitFor({ state: 'visible' });
     const pcts = [];
     if (press) {

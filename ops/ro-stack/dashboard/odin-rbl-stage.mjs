@@ -475,7 +475,7 @@ export function createRblStage({ scope, mapAlias = null, mapShift = null, tables
     follower = null;
     queue = null;
     Background.cancel(); // a same-map teleport's black fade under way: its callback must not restart the frame loop
-    parked = keep && ready; // only a map that has loaded is kept (ready is false while one loads)
+    parked = keep && !MapRenderer.loading; // only a map that has loaded is kept: one Legacy is still loading is let go, as before
     if (parked) { Renderer.stop(); SoundManager.stop(); holdLobby(false); return; } // MapRenderer.js:171-172, without the free
     map = null;
     if (MapRenderer.loading) MapRenderer.cancelLoad();

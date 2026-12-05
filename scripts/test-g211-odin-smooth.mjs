@@ -337,7 +337,7 @@ const BAD = {
   noSync: [mutant(STAGE, 'if (want) Background.sync();', ''), null, reopen],
   // 規則 3
   closeFrees: [mutant(STAGE, 'leave(true);', 'leave();'), null, reopen],
-  keepsUnloaded: [mutant(STAGE, 'parked = keep && ready;', 'parked = keep;'), null, closeWhileLoading],
+  keepsUnloaded: [mutant(STAGE, 'parked = keep && !MapRenderer.loading;', 'parked = keep;'), null, closeWhileLoading],
   staleFrameShown: [mutant(STAGE, 'active: () => map !== null && !parked,', 'active: () => map !== null,'), null, reopen],
   staleFrameAtBase: [mutant(STAGE, 'if (parked) drawn = 0;', ''), null, reopen],
   parkedForever: [mutant(STAGE, '    parked = false;\n    if (occluderWas === null)', '    if (occluderWas === null)'), null, reopen],
