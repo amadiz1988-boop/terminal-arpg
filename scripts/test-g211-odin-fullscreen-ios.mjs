@@ -1,6 +1,6 @@
 // G8L-211 the Odin eye's full screen on an iPhone home-screen app (12/06 user report on a real iPhone, Safari "Add to Home Screen"), in real WebKit with
 // Playwright's iPhone 13 device and the home-screen app's marks (navigator.standalone, display-mode: standalone). Expected values come from the work order
-// g211-fs-ios A-D and DESIGN §17: a photo is one tap, shared (the share sheet's 儲存影像 = Photos) inside that tap, never a download or a navigation;
+// g211-fs-ios A-D and DESIGN §17: a photo shows its preview (12/06), 儲存照片 shares it (the share sheet's 儲存影像 = Photos) inside that tap, never a download or a navigation;
 // without share the picture shows in the page (長按圖片可加入照片 + 關閉); a clip is shared from the sheet's own button, and where a home-screen app cannot
 // share an mp4 (or the recorder fails) there is no 錄影 button; an iPhone cannot lock the turn: 轉橫向／轉直向 ask the player to turn the phone (the turn
 // then changes the mode; a second press or 4 s puts the ask away); 關閉全螢幕 brings the window back from every state, failures included.
@@ -66,7 +66,7 @@ function homeScreen({ shareTypes = null, shareEnds = 'ok', recorder = null, api 
 
 async function run(overrides, script, stand = {}) {
   const ctx = await browser.newContext(stand.desk ? { viewport: { width: 844, height: 390 }, acceptDownloads: true } // a computer: no touch, a wide window
-    : { ...devices['iPhone 13'], viewport: { width: 390, height: 664 }, acceptDownloads: true });
+    : { ...devices['iPhone 13'], viewport: { width: 390, height: stand.tall ? 844 : 664 }, acceptDownloads: true, timezoneId: 'Asia/Taipei' }); // a Taiwan player's phone
   const page = await ctx.newPage();
   const errors = [], downloads = [];
   page.on('pageerror', error => errors.push(error.message));
@@ -122,25 +122,31 @@ const turnPhone = async (page, wide) => {
   await page.setViewportSize(wide ? { width: 844, height: 390 } : { width: 390, height: 664 });
   await page.evaluate(() => window.turned);
 };
-const WINDOW = ['全螢幕'], PORTRAIT = ['轉橫向', '關閉全螢幕'], LANDSCAPE = ['拍照', '轉直向', '關閉全螢幕'], LANDSCAPE_REC = ['錄影', ...LANDSCAPE];
+const WINDOW = ['全螢幕'], PORTRAIT = ['拍照', '轉橫向', '關閉全螢幕'], LANDSCAPE = ['拍照', '轉直向', '關閉全螢幕']; // 12/06 portrait has 拍照／錄影 too
+const PORTRAIT_REC = ['錄影', ...PORTRAIT], LANDSCAPE_REC = ['錄影', ...LANDSCAPE];
 const toLandscape = async page => { await press(page, '全螢幕'); await turnPhone(page, true); };
 const shot = async (page, name) => {
   if (!SHOTS) return;
   await page.evaluate(head => { const t = document.body.appendChild(document.createElement('div')); t.id = 'headMark'; t.textContent = head;
-    t.style.cssText = 'position:fixed;left:4px;bottom:4px;z-index:99;font:10px monospace;color:#fff;background:#0008;padding:1px 4px;pointer-events:none'; }, process.env.ODIN_FS_IOS_HEAD ?? 'head?');
+    t.style.cssText = 'position:fixed;right:4px;bottom:4px;z-index:99;font:10px monospace;color:#fff;background:#0008;padding:1px 4px;pointer-events:none'; }, process.env.ODIN_FS_IOS_HEAD ?? 'head?');
   await page.screenshot({ path: join(SHOTS, name) });
   await page.evaluate(() => document.getElementById('headMark')?.remove());
 };
 
-// A1 拍照 with share: one tap, one share, inside the tap, a PNG of the game canvas; no download, no navigation, nothing left on screen.
+// A1 拍照 with share (12/06: the same preview as a clip): the picture + 儲存照片 + 關閉, nothing shared yet; 儲存照片's own tap shares the PNG of the
+// game canvas inside that tap, then the sheet goes; no download, no navigation.
 const photoShared = async page => {
   await toLandscape(page);
   await shot(page, 'ios-landscape-844x390.png');
   await press(page, '拍照');
+  const u = await look(page);
+  assert.deepEqual([u.shares.length, u.sheet], [0, { text: '照片已拍好', media: 'IMG', src: 'data:image/png;base64,', buttons: ['儲存照片', '關閉'] }], 'the photo waits in its preview');
+  await shot(page, 'ios-photo-share-preview-844x390.png');
+  await tap(page, '.odin-fs-sheet button[data-act="share"]'); await page.clock.runFor(1);
   const v = await look(page);
   assert.equal(v.shares.length, 1, 'one tap, one share');
   assert.deepEqual(v.shares[0].inTap, true, 'shared inside the tap (iOS refuses a share after it)');
-  assert.match(v.shares[0].files[0][0], /^ghost-island-.+\.png$/); assert.equal(v.shares[0].files[0][1], 'image/png');
+  assert.match(v.shares[0].files[0][0], /^ghost-island-\d{4}-\d{2}-\d{2}-\d{6}\.png$/); assert.equal(v.shares[0].files[0][1], 'image/png');
   assert.deepEqual(await page.evaluate(async () => { const b = new DataView(await window.shared.arrayBuffer()); return [b.getUint32(0), b.getUint32(16), b.getUint32(20)]; }), [0x89504e47, 320, 240], 'a PNG, the canvas at its own size');
   assert.equal(v.sheet, null);
   assert.deepEqual(v.buttons, LANDSCAPE);
@@ -154,11 +160,11 @@ const photoPreview = async page => {
   await tap(page, '.odin-fs-sheet button[data-act="close"]');
   assert.equal((await look(page)).sheet, null);
 };
-// A3 the share refused (not allowed) -> the picture in the page; A4 the player cancels the share sheet -> nothing more.
-const photoRefused = async page => { await toLandscape(page); await press(page, '拍照'); await page.clock.runFor(1);
-  const v = await look(page); assert.equal(v.shares.length, 1); assert.equal(v.sheet?.text, '長按圖片可加入照片'); };
-const photoCancelled = async page => { await toLandscape(page); await press(page, '拍照'); await page.clock.runFor(1);
-  const v = await look(page); assert.equal(v.shares.length, 1); assert.equal(v.sheet, null); };
+// A3 the share refused (not allowed) / A4 the player cancels the share sheet -> the preview stays for another try.
+const photoRefused = async page => { await toLandscape(page); await press(page, '拍照'); await tap(page, '.odin-fs-sheet button[data-act="share"]'); await page.clock.runFor(1);
+  const v = await look(page); assert.equal(v.shares.length, 1); assert.equal(v.sheet?.text, '照片已拍好'); };
+const photoCancelled = async page => { await toLandscape(page); await press(page, '拍照'); await tap(page, '.odin-fs-sheet button[data-act="share"]'); await page.clock.runFor(1);
+  const v = await look(page); assert.equal(v.shares.length, 1); assert.equal(v.sheet?.text, '照片已拍好'); };
 
 // B1 a home-screen app that cannot share an mp4: no 錄影 button (it could only download). B2 one that can: record, stop, then 儲存影片 shares the mp4 in
 // that tap. B3 a recorder that fails at start: the button goes away instead of doing nothing.
@@ -175,6 +181,47 @@ const videoShared = async page => {
   const w = await look(page);
   assert.equal(w.shares.length, 1); assert.equal(w.shares[0].inTap, true); assert.match(w.shares[0].files[0][0], /\.mp4$/); assert.equal(w.shares[0].files[0][1], 'video/mp4');
   assert.equal(w.sheet, null, 'saved: the sheet goes');
+};
+// E1 portrait 拍照 (12/06): the same preview, 儲存照片 shares the PNG (the canvas at its own size, named by the phone's Taiwan time: page clock 1000 ms =
+// 1970-01-01 08:00:01 +08) inside its tap, still portrait. E2 portrait 錄影: stop, the clip's sheet, 儲存影片 shares the mp4 inside its tap.
+// E3 a turn while recording stops and keeps the clip (its sheet); a preview stays through a turn; 關閉全螢幕 puts it away.
+const portraitPhoto = async page => {
+  await press(page, '全螢幕');
+  assert.deepEqual((await look(page)).buttons, PORTRAIT_REC);
+  await press(page, '拍照');
+  const u = await look(page);
+  assert.deepEqual([u.mode, u.shares.length, u.sheet], ['portrait', 0, { text: '照片已拍好', media: 'IMG', src: 'data:image/png;base64,', buttons: ['儲存照片', '關閉'] }], 'the photo waits in its preview');
+  await shot(page, 'ios-portrait-photo-preview-390x844.png');
+  await tap(page, '.odin-fs-sheet button[data-act="share"]'); await page.clock.runFor(1);
+  const v = await look(page);
+  assert.deepEqual([v.mode, v.sheet, v.shares.length, v.shares[0]?.inTap, v.shares[0]?.files[0]], ['portrait', null, 1, true, ['ghost-island-1970-01-01-080001.png', 'image/png']]);
+  assert.deepEqual(await page.evaluate(async () => { const b = new DataView(await window.shared.arrayBuffer()); return [b.getUint32(0), b.getUint32(16), b.getUint32(20)]; }), [0x89504e47, 320, 240], 'a PNG, the canvas at its own size');
+};
+const portraitVideo = async page => {
+  await press(page, '全螢幕');
+  assert.deepEqual((await look(page)).buttons, PORTRAIT_REC);
+  await press(page, '錄影');
+  assert.equal((await look(page)).recording, true);
+  await press(page, '錄影'); await page.clock.runFor(1);
+  const v = await look(page);
+  assert.deepEqual([v.mode, v.recording, v.shares.length, v.sheet?.media, v.sheet?.buttons], ['portrait', false, 0, 'VIDEO', ['儲存影片', '關閉']], 'the clip waits for its own tap');
+  await tap(page, '.odin-fs-sheet button[data-act="share"]'); await page.clock.runFor(1);
+  const w = await look(page);
+  assert.deepEqual([w.sheet, w.shares.length, w.shares[0]?.inTap], [null, 1, true]);
+  assert.match(w.shares[0].files[0][0], /^ghost-island-\d{4}-\d{2}-\d{2}-\d{6}\.mp4$/); assert.equal(w.shares[0].files[0][1], 'video/mp4');
+};
+const turnKeeps = async page => {
+  await press(page, '全螢幕'); await press(page, '錄影');
+  await turnPhone(page, true); await page.clock.runFor(1);
+  const v = await look(page);
+  assert.deepEqual([v.mode, v.recording, v.sheet?.media, v.sheet?.buttons], ['landscape', false, 'VIDEO', ['儲存影片', '關閉']], 'a turn stops the clip and keeps it');
+  await tap(page, '.odin-fs-sheet button[data-act="close"]');
+  await press(page, '拍照');
+  await turnPhone(page, false);
+  const w = await look(page);
+  assert.deepEqual([w.mode, w.sheet?.text], ['portrait', '照片已拍好'], 'the preview stays through a turn');
+  await press(page, '關閉全螢幕');
+  assert.deepEqual(await look(page).then(x => [x.mode, x.sheet]), ['window', null], 'leaving full screen puts it away');
 };
 const videoBroken = async page => {
   await toLandscape(page);
@@ -215,6 +262,8 @@ const refusedAfterClose = async page => { await press(page, '全螢幕'); await 
 // stops the clip and keeps it (the sheet offers 儲存影片, like #759's 'leaving landscape stops it' saves it); its 關閉 then leaves the plain window.
 const CLOSE_FROM = {
   portrait: async page => { await press(page, '全螢幕'); },
+  portraitPhoto: async page => { await press(page, '全螢幕'); await press(page, '拍照'); },
+  portraitRecording: async page => { await press(page, '全螢幕'); await press(page, '錄影'); },
   portraitAsking: async page => { await press(page, '全螢幕'); await press(page, '轉橫向'); },
   landscape: toLandscape,
   landscapeAsking: async page => { await toLandscape(page); await press(page, '轉直向'); },
@@ -224,18 +273,18 @@ const CLOSE_FROM = {
   recordingStopFails: async page => { await toLandscape(page); await press(page, '錄影'); },
   videoSheet: async page => { await toLandscape(page); await press(page, '錄影'); await press(page, '錄影'); await page.clock.runFor(1); },
 };
-const CLOSE_STAND = { photoPreview: {}, photoRefused: { shareTypes: ['image/png'], shareEnds: 'NotAllowedError' }, recording: { shareTypes: ['video/mp4'], recorder: 'ok' },
+const CLOSE_STAND = { portraitPhoto: { shareTypes: ['image/png'] }, portraitRecording: { shareTypes: ['video/mp4'], recorder: 'ok' }, photoPreview: {}, photoRefused: { shareTypes: ['image/png'], shareEnds: 'NotAllowedError' }, recording: { shareTypes: ['video/mp4'], recorder: 'ok' },
   recordingStopFails: { shareTypes: ['video/mp4'], recorder: 'stop' }, videoSheet: { shareTypes: ['video/mp4'], recorder: 'ok' } };
 const closeFrom = state => async page => {
   await CLOSE_FROM[state](page);
   assert.notEqual((await look(page)).mode, 'window', `${state} is a full-screen state`);
   await press(page, '關閉全螢幕'); await page.clock.runFor(1);
   const v = await look(page);
-  const kept = state === 'recording' ? { text: '影片已錄好', media: 'VIDEO', src: 'blob:http://localhost/', buttons: ['儲存影片', '關閉'] } : null;
+  const kept = state === 'recording' || state === 'portraitRecording' ? { text: '影片已錄好', media: 'VIDEO', src: 'blob:http://localhost/', buttons: ['儲存影片', '關閉'] } : null;
   assert.deepEqual([v.mode, v.screen, v.buttons, v.hint, v.sheet, v.recording], ['window', false, WINDOW, null, kept, false], `closed from ${state}`);
   if (kept) { await tap(page, '.odin-fs-sheet button[data-act="close"]'); assert.equal((await look(page)).sheet, null); }
   await press(page, '全螢幕');
-  assert.deepEqual((await look(page)).buttons, PORTRAIT, `${state}: full screen again after`);
+  assert.deepEqual((await look(page)).buttons, ['recording', 'portraitRecording', 'videoSheet'].includes(state) ? PORTRAIT_REC : PORTRAIT, `${state}: full screen again after`);
 };
 
 const SCENARIOS = {
@@ -243,6 +292,9 @@ const SCENARIOS = {
   photoRefused: [photoRefused, { shareTypes: ['image/png'], shareEnds: 'NotAllowedError' }], photoCancelled: [photoCancelled, { shareTypes: ['image/png'], shareEnds: 'AbortError' }],
   noVideoShare: [noVideoShare, { shareTypes: ['image/png'], recorder: 'ok' }], videoShared: [videoShared, { shareTypes: ['image/png', 'video/mp4'], recorder: 'ok' }],
   videoBroken: [videoBroken, { shareTypes: ['video/mp4'], recorder: 'ctor' }],
+  portraitPhoto: [portraitPhoto, { shareTypes: ['image/png', 'video/mp4'], recorder: 'ok', tall: true }], // tall: 390x844, the screenshot size
+  portraitVideo: [portraitVideo, { shareTypes: ['image/png', 'video/mp4'], recorder: 'ok' }],
+  turnKeeps: [turnKeeps, { shareTypes: ['image/png', 'video/mp4'], recorder: 'ok' }],
   askTurn: [askTurn, {}], askAgain: [askAgain, {}], askTimes: [askTimes, {}], askBack: [askBack, {}], askIpad: [askIpad, { api: 'ipad' }], askRefused: [askRefused, { api: 'refused' }],
   refusedButWide: [refusedButWide, { api: 'refused', desk: true }], refusedAfterClose: [refusedAfterClose, { api: 'pending' }],
   ...Object.fromEntries(Object.keys(CLOSE_FROM).map(state => [`close_${state}`, [closeFrom(state), CLOSE_STAND[state] ?? {}]])),
@@ -256,20 +308,33 @@ const mutate = (path, from, to) => {
   return { [path]: text.replace(from, to) };
 };
 const MUTANTS = {
-  photoAfterTap: [mutate(FS, "deliver(new view.File([bytes], fileName('png'), { type: 'image/png' }), url);", "{ const m = new MessageChannel(); m.port1.onmessage = () => deliver(new view.File([bytes], fileName('png'), { type: 'image/png' }), url); m.port2.postMessage(0); }"), 'photoShared'], // a later task, like toBlob's callback
+  saveAfterTap: [mutate(FS, "else if (act === 'share') share(file)", "else if (act === 'share') new Promise(r => { const m = new MessageChannel(); m.port1.onmessage = r; m.port2.postMessage(0); }).then(() => share(file))"), 'photoShared'], // 儲存照片 shares in a later task (iOS refuses)
+  portraitSaveAfterTap: [mutate(FS, "else if (act === 'share') share(file)", "else if (act === 'share') new Promise(r => { const m = new MessageChannel(); m.port1.onmessage = r; m.port2.postMessage(0); }).then(() => share(file))"), 'portraitPhoto'],
   photoByBlob: [mutate(FS, "try { url = c?.toDataURL?.('image/png'); } catch { return; }", "c?.toBlob?.(() => {}); return;"), 'photoShared'],
   neverShares: [mutate(FS, "typeof nav?.share === 'function' && nav.canShare?.({ files: [file] }) === true", 'false'), 'photoShared'],
   shareWithoutCanShare: [mutate(FS, "typeof nav?.share === 'function' && nav.canShare?.({ files: [file] }) === true", "typeof nav?.share === 'function'"), 'noVideoShare'],
-  appDownloads: [mutate(FS, "if (standalone()) showSheet(file, url); else save(file, file.name);", 'save(file, file.name);'), 'photoPreview'],
+  appDownloads: [mutate(FS, 'if (shareable(file) || standalone()) showSheet(file, url); else save(file, file.name);', 'if (shareable(file)) showSheet(file, url); else save(file, file.name);'), 'photoPreview'],
+  photoSharedNoPreview: [mutate(FS, 'if (shareable(file) || standalone()) showSheet(file, url);', 'if (shareable(file)) void share(file); else if (standalone()) showSheet(file, url);'), 'photoShared'], // the old one-tap share
+  portraitPhotoSharedNoPreview: [mutate(FS, 'if (shareable(file) || standalone()) showSheet(file, url);', 'if (shareable(file)) void share(file); else if (standalone()) showSheet(file, url);'), 'portraitPhoto'],
   notStandalone: [mutate(FS, "nav?.standalone === true || view.matchMedia('(display-mode: standalone)').matches", 'false'), 'photoPreview'],
-  refusedNoPreview: [mutate(FS, "if (error?.name !== 'AbortError') showSheet(file, url);", ''), 'photoRefused'],
-  cancelShowsPreview: [mutate(FS, "if (error?.name !== 'AbortError') showSheet(file, url);", 'showSheet(file, url);'), 'photoCancelled'],
+  refusedDropsPreview: [mutate(FS, 'share(file).then(() => showSheet(null), () => {})', 'share(file).then(() => showSheet(null), () => showSheet(null))'), 'photoRefused'],
+  cancelDropsPreview: [mutate(FS, 'share(file).then(() => showSheet(null), () => {})', 'share(file).then(() => showSheet(null), () => showSheet(null))'), 'photoCancelled'],
+  photoReadyNoWords: [mutate(FS, "'照片已拍好'", "''"), 'photoShared'],
   previewNoLongPressWords: [mutate(FS, "'長按圖片可加入照片'", "''"), 'photoPreview'],
   previewNoClose: [mutate(FS, "if (act === 'close') showSheet(null);", "if (false) showSheet(null);"), 'photoPreview'],
   recordWithoutShare: [mutate(FS, "&& (!standalone() || shareable(new view.File([], 'clip.mp4', { type: 'video/mp4' })));", ';'), 'noVideoShare'],
   clipDownloads: [mutate(FS, 'if (shareable(file) || standalone()) showSheet(file); else save(file, file.name);', 'save(file, file.name);'), 'videoShared'],
   clipSharedAfterTap: [mutate(FS, 'if (shareable(file) || standalone()) showSheet(file);', 'if (shareable(file) || standalone()) void share(file);'), 'videoShared'],
-  clipNoSaveButton: [mutate(FS, "video && shareable(file) ? '<button", "false ? '<button"), 'videoShared'],
+  clipNoSaveButton: [mutate(FS, '${shareable(file) ? `<button', '${shareable(file) && !video ? `<button'), 'videoShared'],
+  photoNoSaveButton: [mutate(FS, '${shareable(file) ? `<button', '${shareable(file) && video ? `<button'), 'photoShared'],
+  portraitPhotoNoSaveButton: [mutate(FS, '${shareable(file) ? `<button', '${shareable(file) && video ? `<button'), 'portraitPhoto'],
+  portraitNoPhoto: [mutate(FS, "['photo', 'portrait landscape',", "['photo', 'landscape',"), 'portraitPhoto'],
+  portraitNoRecord: [mutate(FS, "['rec', 'portrait landscape',", "['rec', 'landscape',"), 'portraitVideo'],
+  portraitOrder: [(() => { const t = read(FS), wide = /^ {2}\['wide'.*\n/m.exec(t)?.[0]; assert.ok(wide, 'mutant anchor missing: wide row');
+    return { [FS]: t.replace(wide, '').replace("  ['rec', ", `${wide}  ['rec', `) }; })(), 'portraitVideo'], // 轉橫向 moved before 錄影／拍照
+  nameInUtc: [mutate(FS, 't.getTime() - t.getTimezoneOffset() * 60000', 't.getTime()'), 'portraitPhoto'],
+  turnKeepsRecording: [mutate(FS, '    stopRecording(); // 12/06', '    if (!screen) stopRecording(); // 12/06'), 'turnKeeps'],
+  turnDropsPreview: [mutate(FS, '    if (!screen) showSheet(null);', '    showSheet(null);'), 'turnKeeps'],
   clipSaveDoesNothing: [mutate(FS, "else if (act === 'share') share(file).then(() => showSheet(null), () => {});", ''), 'videoShared'],
   clipSavedSheetStays: [mutate(FS, 'share(file).then(() => showSheet(null), () => {})', 'share(file).then(() => {}, () => {})'), 'videoShared'],
   brokenRecorderStays: [mutate(FS, 'recordBroken = true; paint(); return;', 'return;'), 'videoBroken'],
@@ -278,12 +343,14 @@ const MUTANTS = {
   refusedStaysLandscape: [mutate(FS, "if (mode === next && wide.matches !== (next === 'landscape')) { set(before); showHint(next); }", 'if (mode === next) set(before);'), 'askRefused'],
   refusedOnWideReverts: [mutate(FS, "if (mode === next && wide.matches !== (next === 'landscape'))", 'if (mode === next)'), 'refusedButWide'],
   refusedAfterCloseReopens: [mutate(FS, "if (mode === next && wide.matches !== (next === 'landscape'))", "if (wide.matches !== (next === 'landscape'))"), 'refusedAfterClose'],
-  turnKeepsHint: [mutate(FS, '    showHint(null);\n    if (next !== \'landscape\')', '    if (next !== \'landscape\')'), 'askTurn'],
+  turnKeepsHint: [mutate(FS, '    showHint(null);\n    stopRecording(); // 12/06', '    stopRecording(); // 12/06'), 'askTurn'],
   secondPressReasks: [mutate(FS, "if (hint?.dataset.turn === next) { showHint(null); return; }", ''), 'askAgain'],
   hintStays: [mutate(FS, 'hint.dataset.timer = String(view.setTimeout(() => showHint(null), HINT_MS));', ''), 'askTimes'],
   hintWrongWay: [mutate(FS, "landscape: '請把手機轉成橫向', portrait: '請把手機轉成直向'", "landscape: '請把手機轉成橫向', portrait: '請把手機轉成橫向'"), 'askBack'],
   stopThrowsThrough: [mutate(FS, "try { if (rec.state !== 'inactive') rec.stop(); } catch { recordBroken = true; }", "if (rec.state !== 'inactive') rec.stop();"), 'close_recordingStopFails'],
-  closeKeepsSheet: [mutate(FS, "if (next !== 'landscape') { stopRecording(); showSheet(null); }", "if (next !== 'landscape') { stopRecording(); }"), 'close_photoPreview'],
+  closeKeepsSheet: [mutate(FS, '    if (!screen) showSheet(null);', ''), 'close_photoPreview'],
+  closeKeepsPortraitSheet: [mutate(FS, '    if (!screen) showSheet(null);', ''), 'close_portraitPhoto'],
+  closeKeepsPortraitRecording: [mutate(FS, '    stopRecording(); // 12/06', '    if (screen) stopRecording(); // 12/06'), 'close_portraitRecording'],
   sheetCoversBar: [mutate(CSS, '.odin-fs-hint, .odin-fs-sheet { position: fixed; inset: 0; z-index: 41; display: grid; place-items: center; pointer-events: none;', '.odin-fs-hint, .odin-fs-sheet { position: fixed; inset: 0; z-index: 41; display: grid; place-items: center;'), 'close_photoPreview'],
   hintCoversBar: [mutate(CSS, '.odin-fs-hint, .odin-fs-sheet { position: fixed; inset: 0; z-index: 41; display: grid; place-items: center; pointer-events: none;', '.odin-fs-hint, .odin-fs-sheet { position: fixed; inset: 0; z-index: 41; display: grid; place-items: center;'), 'askAgain'],
 };

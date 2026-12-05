@@ -132,7 +132,7 @@
     const glow = root.roOdinEyeGlow?.create(makeCanvas, RF); // 盧恩／碎片發光小圖（odin-eye-glow.js）；沒載入就照原樣每幀畫陰影
     const source = { live: options.live ?? (() => null), selfId: options.selfId ?? (() => null), observed: options.observed ?? (() => true), position: options.position ?? (() => null), sight: options.sight ?? (() => null) };
     const reduceMotion = () => { try { return Boolean(root.matchMedia?.('(prefers-reduced-motion: reduce)').matches); } catch { return false; } };
-    const st = { opened: false, wanted: false, destroyed: false, sightAt: null, t0: -1e9, closeAt: null, field: null, tex: null, frame: null, under: null, over: null, fx: null, rbl: null, rblShown: false, rblSize: '', damage: null, damageSize: '', post: null, observer: null, resize: null, taken: [], flyers: [], dust: newDustPool(), dustLive: 0, dustAt: 0, debris: [], runes: [], lastR: 0, lastKill: -1e9, size: '', dpr: 1, frames: 0, hold: null, waitPct: -1, mask: '', maskOp: '', full: false, view: { x: 0, y: 0, minX: 0, minY: 0, maxX: 0, maxY: 0 }, clip: null, halfClip: '', cwRev: '', cwRevOf: null, battle: null, layout: { w: 0, h: 0, left: 0, top: 0 } };
+    const st = { opened: false, wanted: false, destroyed: false, sightAt: null, t0: -1e9, closeAt: null, field: null, tex: null, frame: null, under: null, over: null, fx: null, rbl: null, rblShown: false, rblSize: '', damage: null, damageSize: '', post: null, observer: null, resize: null, taken: [], flyers: [], dust: newDustPool(), dustLive: 0, dustAt: 0, debris: [], runes: [], lastR: 0, lastKill: -1e9, size: '', dpr: 1, frames: 0, mask: '', maskOp: '', full: false, view: { x: 0, y: 0, minX: 0, minY: 0, maxX: 0, maxY: 0 }, clip: null, halfClip: '', cwRev: '', cwRevOf: null, battle: null, layout: { w: 0, h: 0, left: 0, top: 0 } };
     let damageActive = false, damageIdentity = '';
     function resetDamageWindow() { damageActive = false; safe(options.clearDamage); }
     function syncDamageWindow() {
@@ -164,8 +164,7 @@
     // R4b（使用者 12/05）：過場（關→半開、半開→全開、全開→關）跑完之前按鈕不收；時間軸到終點（或被暫停／跳過而收齊）就解鎖，不靠計時器
     // R5（中控 12/05 裁定 B）：按了開眼但 LOG 還沒排版成功（wanted、未 start）也算過場中；頁面不可見或 LOG 沒有尺寸時不鎖，不會永遠鎖住
     const pending = () => st.wanted && !st.opened && visible();
-    // R3 審查 2(a)：等地圖第一幀（st.hold，蓄力中）不算過場——慢網路的玩家這時可以關眼，按鈕也不變淡
-    const busy = () => st.hold === null && (pending() || Boolean(raf) && st.field !== null && (st.closeAt !== null ? progress(now()) > 0 : st.opened && progress(now()) < motionEnd()));
+    const busy = () => pending() || Boolean(raf) && st.field !== null && (st.closeAt !== null ? progress(now()) > 0 : st.opened && progress(now()) < motionEnd());
     // R5（中控 12/05 裁定 1b）：連按不換段——距上一下（含被鎖擋掉的）不到 0.4 s 的點擊不算；一直快速點只停在第一段，停手 0.4 s 再按才進下一段
     const QUIET_MS = 400;
     let lastTap = -Infinity;
@@ -173,7 +172,7 @@
       const on = st.opened || st.wanted, lock = busy();
       if (button.disabled !== lock) button.disabled = lock; // 沿用 game-glass.css:164 的 button:disabled 變淡
       button.setAttribute('aria-pressed', on ? 'true' : 'false');
-      button.title = !on ? '打開奧丁之眼' : st.full || st.closeAt !== null || st.hold !== null ? '關閉奧丁之眼' : '全開奧丁之眼'; // 三段：下一按要做什麼
+      button.title = !on ? '打開奧丁之眼' : st.full || st.closeAt !== null ? '關閉奧丁之眼' : '全開奧丁之眼'; // 三段：下一按要做什麼
       button.classList.toggle('is-on', on); if (!th) button.classList.toggle('is-full', on && st.full); // is-full 只在狀態改變時（不在每幀）
       if (th && th !== st.buttonTheme && button.style?.setProperty) { st.buttonTheme = th; // 換階才寫；變數只有按鈕用（odin-eye.css:34-44）：掛在按鈕，每幀不讓整個戰鬥窗（LOG 每列）重算樣式
         button.style.setProperty('--odin-eye-halo', `rgb(${th.halo})`);
@@ -256,34 +255,12 @@
 
     // G8L-211 A1 R3（使用者 12/02：自寫版退場封存，archive/self-written/odin-eye-battle-view.js）：眼裡唯一的畫面是 Legacy（odin-rbl-stage.mjs）。
     // Legacy 還沒有畫面（地圖在途、樹裡沒有這張地圖、載入失敗）時，洞裡只寫「地圖準備中」：不跳 Legacy 的錯誤框（MapRenderer.js:600-603），LOG 與全開戰鬥訊息照常。
-    // G8L-211 odin-smooth：字與讀條（樣式 B：白色 3px 細線＋百分比，無框無底色）畫在最先露出的右上角（主角位置在半開時還被 LOG 蓋著）；
-    // 還在等地圖（st.waitPct >= 0）才畫讀條，原廠載入中也是圖＋讀條（UI/Background.js:308-331 setPercent）。
     function preparing(ctx) {
-      const W = st.field.W, p = Math.max(0, st.waitPct);
       ctx.save(); ctx.setTransform(st.dpr, 0, 0, st.dpr, 0, 0); // 裁切（碎片／前沿）已在裝置座標，保留
-      ctx.fillStyle = '#15131e'; ctx.fillRect(0, 0, W, st.field.H);
-      const art = st.waitPct >= 0 ? safe(() => options.legacyScene?.()?.loadingImage?.()) : null; // 原廠的 loading 圖（鋪滿、置中裁切）
-      if (art) { const k = Math.max(W / art.naturalWidth, st.field.H / art.naturalHeight); ctx.drawImage(art, (W - art.naturalWidth * k) / 2, (st.field.H - art.naturalHeight * k) / 2, art.naturalWidth * k, art.naturalHeight * k); }
-      ctx.font = '14px "Noto Sans TC","Microsoft JhengHei",sans-serif'; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
-      ctx.fillStyle = 'rgba(223,240,255,.85)'; ctx.fillText('地圖準備中', W - (st.waitPct >= 0 ? 56 : 16), 26);
-      if (st.waitPct >= 0) { ctx.fillText(`${p}%`, W - 16, 26); ctx.fillStyle = 'rgba(255,255,255,.25)'; ctx.fillRect(W - 136, 40, 120, 3); ctx.fillStyle = '#fff'; ctx.fillRect(W - 136, 40, 1.2 * p, 3); }
+      ctx.fillStyle = '#15131e'; ctx.fillRect(0, 0, st.field.W, st.field.H);
+      ctx.font = '14px "Noto Sans TC","Microsoft JhengHei",sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillStyle = 'rgba(223,240,255,.85)'; ctx.fillText('地圖準備中', st.view.x, st.view.y);
       ctx.restore();
-    }
-    // G8L-211 odin-smooth B：按下後地圖還沒畫出第一幀（options.sceneWait）就先不裂開——時間軸停在 0（按鈕照常亮起呼吸），眼睛下方一條細線讀條；
-    // 第一幀就緒或等滿 HOLD_MAX_MS 才開始裂（逾時後洞裡是上面的等待畫面，不是黑的）。原廠同樣讓遊戲在 loading 圖後面先跑起來才揭開（MapRenderer.js:630-650）。
-    const HOLD_MAX_MS = 8000;
-    function waitBar(pct) {
-      if (pct === st.waitPct) return; st.waitPct = pct; // 只在數字變動時寫樣式
-      button.classList.toggle('is-waiting', pct >= 0);
-      if (pct >= 0) button.setAttribute('aria-busy', 'true'); else button.removeAttribute?.('aria-busy');
-      button.style?.setProperty?.('--odin-eye-load', String(Math.max(4, pct) / 100));
-    }
-    function holdShatter(t) {
-      const waiting = st.opened && safe(options.sceneWait) === true;
-      waitBar(waiting ? Math.round(Number(safe(() => options.legacyScene?.()?.loadPercent?.())) || 0) : -1);
-      if (st.hold === null) return;
-      if (waiting && t - st.hold < HOLD_MAX_MS) { st.t0 = t; motionAt = t; return; }
-      st.hold = null; postStart();
     }
     function safe(fn) { try { return typeof fn === 'function' ? fn() : null; } catch { return null; } }
 
@@ -469,7 +446,7 @@
     function settleShards() { for (const s of st.field.shards) s.broken = s.rev; st.t0 = now() - st.field.collapseMs - DUR; motionAt = now(); motionValue = motionEnd(); motionRate = 1; }
     function freeSight() { safe(options.clearDamage); try { if (fx?.stats().enabled) { fx.free(); fx.preload(); } } catch (error) { fxFault(fx.fail, error); } } // MapRenderer.js:238-240 Damage.free, EffectManager.free (a sound already waiting still plays, :735). The eye stays open, so the engine gets ready again; one a fault halted stays off until the eye next opens or resumes.
     function pause() {
-      st.sightAt = null; st.hold = null; // 隱藏時不再等：回來直接是開好的樣子
+      st.sightAt = null;
       resetDamageWindow();
       if (st.closeAt !== null) { finishClose(); return; }
       fx?.clear();
@@ -502,7 +479,6 @@
       if (!st.field) return;
       if (st.closeAt !== null && t - st.closeAt > 900) { finishClose(); return; }
       if (!visible()) { pause(); return; } // 分頁／文件隱藏：暫態效果立即收掉，尺寸／可見事件接續
-      holdShatter(t);
       syncView(t);
       syncDamageWindow();
       st.sightAt = st.opened && (!options.sightActive || safe(options.sightActive) === true) ? t : null; // A lane that is not open has nothing to read: frames stay idle while its packets are held.
@@ -574,13 +550,12 @@
       syncScene();
       st.t0 = animate ? now() : now() - st.field.collapseMs - DUR;
       motionAt = now(); motionValue = animate ? 0 : motionEnd(); motionRate = 1;
-      st.hold = animate && safe(options.sceneWait) === true ? now() : null; // 地圖第一幀還沒好：先不裂（holdShatter）
       seedDebris();
       for (const s of st.field.shards) s.broken = !animate && s.rev;
       win.classList.add('odin-eye-open');
       win.dataset.odinEye = 'open';
       watch(true);
-      if (animate && st.hold === null) postStart();
+      if (animate) postStart();
       applyMask(now());
       schedule();
       return true;
@@ -614,7 +589,7 @@
       if (!st.opened) { finishClose(); return; }
       if (st.full && progress(now()) <= halfEnd()) { st.full = false; win.classList.remove('odin-eye-full'); } // 前沿還沒越過半開終點：照半開關眼
       reverseShatter(now(), false);
-      st.opened = false; st.closeAt = now(); st.flyers.length = 0; st.hold = null;
+      st.opened = false; st.closeAt = now(); st.flyers.length = 0;
       hideBattle(); // 半開與關眼時沒有戰鬥訊息窗；st.full 留到 finishClose，反向過場沿同一條時間軸退回
       hideDamage();
       if (st.fx) st.fx.hidden = true;
@@ -629,7 +604,6 @@
       safe(options.releaseDamage);
       stopFrame();
       st.opened = false; st.closeAt = null; st.full = false; hideBattle(); win.classList.remove('odin-eye-full');
-      st.hold = null; waitBar(-1);
       syncScene();
       postEnd(); restoreTaken(); watch(false);
       st.flyers.length = st.debris.length = st.runes.length = 0; clearDust();
@@ -655,7 +629,7 @@
       st.rbl?.remove?.(); st.rbl = null;
     }
     function toggle() { if (st.opened || st.wanted) close(); else open(true); }
-    function cycle() { const t = now(), quiet = t - lastTap >= QUIET_MS; lastTap = t; if (!quiet || busy()) return; if (st.opened && !st.full && st.closeAt === null && st.hold === null) full(); else toggle(); }
+    function cycle() { const t = now(), quiet = t - lastTap >= QUIET_MS; lastTap = t; if (!quiet || busy()) return; if (st.opened && !st.full && st.closeAt === null) full(); else toggle(); }
     // 鎖住時 disabled 按鈕收不到 click（瀏覽器仍送 pointerdown 並冒泡；有的觸控模擬只把 mousedown 給父層）：在父層記下落在按鈕範圍的這一下
     function tapped(e) {
       if (!button.disabled) return; // 沒鎖：這一下交給 click → cycle 記
@@ -684,7 +658,7 @@
       // S16-B: a state sound (EntityState.js Sound.playPosition) takes the FX sound outlet; fxEra changes whenever every held effect has ended (clear / free).
       sound: (file, entity, tick = now()) => { if (st.rblShown) return; if (st.opened && visible() && !st.destroyed) options.playEffect?.(file, tick, () => st.opened && visible(), view => options.soundCell?.(entity, view) || null, true); }, fxEra: () => fx?.era() ?? 0,
       fxStats: () => fx?.stats() ?? { enabled: false, active: 0, dropped: 0 },
-      state: () => ({ open: st.opened || st.wanted, phase: st.closeAt !== null ? 'closing' : st.opened ? 'open' : 'closed', level: !st.opened && st.closeAt === null ? 'closed' : st.full ? 'full' : 'half', shown: shownRatio(), holding: st.hold !== null, waiting: st.waitPct, battle: st.battle !== null, running: st.frame !== null, observing: st.observer !== null, revealRatio: st.field?.revealRatio ?? 0, taken: st.taken.length, dust: st.dustLive, frames: st.frames }),
+      state: () => ({ open: st.opened || st.wanted, phase: st.closeAt !== null ? 'closing' : st.opened ? 'open' : 'closed', level: !st.opened && st.closeAt === null ? 'closed' : st.full ? 'full' : 'half', shown: shownRatio(), battle: st.battle !== null, running: st.frame !== null, observing: st.observer !== null, revealRatio: st.field?.revealRatio ?? 0, taken: st.taken.length, dust: st.dustLive, frames: st.frames }),
       field: () => st.field,
     };
     safe(() => options.onMount?.(api)); // Optional composition hook; both entry styles receive the same controller.

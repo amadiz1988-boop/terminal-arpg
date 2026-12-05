@@ -290,7 +290,6 @@ function watchMapLoad(callback, loadId) {
 // renders: EntityRender.js:198-218) the window's size reads as the scene's own (Renderer.width/height, the size the projection is built for, fit
 // below), and the layer is a box laid on the canvas: same place, size and reveal clip, clipped like Legacy's. Outside that call nothing changes.
 const overlay = globalThis.document?.createElement('div');
-const PARK_HIDDEN_MS = 5 * 60 * 1000; // a closed eye's kept map is freed once the tab has been hidden this long (phones are short of memory)
 let drawing = false, drawn = 0; // drawn: Legacy frames since the current map's onLoad (createRblStage ready)
 function placeOverlay(canvas) {
   if (!canvas.parentNode) { overlay.hidden = true; return; }
@@ -416,16 +415,6 @@ export function createRblStage({ scope, mapAlias = null, mapShift = null, tables
   };
   // want: the eye shows Legacy's screen (odin-eye showLegacy); ready: the map has loaded (so BGM.filename is this map's); held: the lobby element this stage paused.
   let want = false, ready = false, held = null, musicSet = false;
-  // G8L-211 odin-smooth A: a closed eye keeps the one map it showed (parsed data and GL), as Legacy keeps the map it is on (Renderer/MapRenderer.js:180-181
-  // reloads nothing for the same map); another map (setMap frees the old one, :230) or the tab hidden for PARK_HIDDEN_MS frees it. awaited: the session
-  // opened has had no base yet.
-  let parked = false, parkTimer = null, awaited = false;
-  // Armed as the tab hides, and as the eye closes in a tab already hidden (no visibilitychange comes then).
-  const armPark = () => {
-    clearTimeout(parkTimer);
-    if (parked && globalThis.document?.hidden) parkTimer = setTimeout(() => { if (parked) leave(); }, PARK_HIDDEN_MS);
-  };
-  globalThis.document?.addEventListener('visibilitychange', armPark);
   // The lobby's music rests while the original plays and comes back to the state it was in (playing or not) when that stops.
   function holdLobby(on) {
     if (on && !held) {
@@ -466,7 +455,6 @@ export function createRblStage({ scope, mapAlias = null, mapShift = null, tables
     if (ready && BGM.filename) BGM.play(BGM.filename); // already playing it: BGM.js:99 returns
   }
   Background.host = () => Renderer.canvas;
-  Background.shown = () => want;
   Object.assign(Guild, { EntityManager, Texture });
   const canvas = Renderer.canvas, panel = { width: 0, height: 0, dpr: 1, cx: 0, cy: 0, scaleH: 0 }, fitted = { ...panel };
   // Renderer.resize (Renderer/Renderer.js:291-334) with the eye's panel in place of the window. Legacy's camera looks at the hero from the
@@ -490,29 +478,24 @@ export function createRblStage({ scope, mapAlias = null, mapShift = null, tables
     PostProcess.recreateFbo(Renderer.gl, canvas.width, canvas.height);
   }
   // Leave the map as Legacy leaves it (Engine/MapEngine.js:864-866, :169); the canvas stays where the eye put it.
-  function leave(keep = false) {
+  function leave() {
     if (map === null) return;
+    map = null;
     onLoading?.(false); // a load given up (closed, failed, 地圖準備中) gives the stick back
     if (occluderWas !== null) { GraphicsSettings.occluderFade = occluderWas; occluderWas = null; } // give back the player's own setting
     follower = null;
     queue = null;
     Background.cancel(); // a same-map teleport's black fade under way: its callback must not restart the frame loop
-    parked = keep && !MapRenderer.loading; // only a map that has loaded is kept: one Legacy is still loading is let go, as before
-    if (parked) { Renderer.stop(); SoundManager.stop(); BGM.stop(); armPark(); } // MapRenderer.js:171-172 and the sound end of free (:290-291), without the free
-    else {
-      map = null;
-      if (MapRenderer.loading) MapRenderer.cancelLoad();
-      Renderer.stop();
-      MapRenderer.free(); // its last step is SoundManager.stop (Renderer/MapRenderer.js:290), BGM.stop (:291)
-      ready = false;
-      MapRenderer.currentMap = '';
-    }
+    if (MapRenderer.loading) MapRenderer.cancelLoad();
+    Renderer.stop();
+    MapRenderer.free(); // its last step is SoundManager.stop (Renderer/MapRenderer.js:290), BGM.stop (:291)
+    ready = false;
     holdLobby(false);
+    MapRenderer.currentMap = '';
   }
   // A base: the hero and the map (Engine/MapEngine.js:626-700 onLoad, Renderer/MapRenderer.js:149 setMap). A base the tree does not cover
   // leaves Legacy's map: the eye shows 地圖準備中 for it.
   function enter(frame) {
-    awaited = false;
     const look = frame.self?.look ? null : selfLook();
     const followerLook = guardianLook(guardians, guardian());
     if (!covers(scope, frame, look)) {
@@ -530,9 +513,6 @@ export function createRblStage({ scope, mapAlias = null, mapShift = null, tables
     // leaves its last frame on the screen under the black fade (UI/Background.js:339-372 remove), so the eye keeps showing it; only another map waits for a first frame.
     const teleport = ready && map === frame.map;
     if (!teleport) ready = false;
-    Background.reveal = !teleport || parked; // nothing of this map is on the screen: its first frame comes up from black, with no fade to black first
-    if (parked) drawn = 0; // the kept map is shown again only once Legacy has drawn this session's frame
-    parked = false;
     if (occluderWas === null) occluderWas = GraphicsSettings.occluderFade;
     GraphicsSettings.occluderFade = 'dither';
     if (followerLook) installGuardianNames(guardians.names);
@@ -561,8 +541,6 @@ export function createRblStage({ scope, mapAlias = null, mapShift = null, tables
     map = frame.map;
     queue = [];
     // setMap's loading step takes the canvas off document.body (Renderer.remove); the eye's layer is not body, so it steps aside meanwhile.
-    // An earlier map's reveal may still be fading, its veil the canvas's next sibling: setLoading takes the veil away (Background.js), so it goes first.
-    if (!teleport) Background.cancel();
     const parent = canvas.parentNode, next = canvas.nextSibling;
     if (!teleport) onLoading?.(true);
     canvas.remove();
@@ -574,7 +552,6 @@ export function createRblStage({ scope, mapAlias = null, mapShift = null, tables
     // Closing it is the eye closing: Legacy stops and frees everything the session drew.
     open() {
       feed?.close();
-      awaited = true;
       const packets = createRblFeed({ hooks, PACKET, selfId: () => Session.AID, hasEntity: id => Boolean(EntityManager.get(id)), shift: () => shift });
       let failed = null;
       const fail = error => {
@@ -603,7 +580,7 @@ export function createRblStage({ scope, mapAlias = null, mapShift = null, tables
           if (own !== feed) return;
           feed = null;
           drain = () => {};
-          leave(true);
+          leave();
         },
         diagnostics: () => ({ map, failed: failed ? String(failed) : null, ...packets.diagnostics() }),
       };
@@ -618,11 +595,7 @@ export function createRblStage({ scope, mapAlias = null, mapShift = null, tables
       return own;
     },
     // True while Legacy's map is the eye's scene (entered or loading).
-    active: () => map !== null && !parked,
-    // G8L-211 odin-smooth B: a session is open and its first frame may still come (no base yet, or its map is loading): the eye holds its shatter for it.
-    waiting: () => feed !== null && (awaited || (map !== null && !(ready && drawn > 0))),
-    loadPercent: () => (ready ? 100 : Background.percent),
-    loadingImage: () => Background.picture(), // a loading picture for the eye's wait screen once the hold has run out (odin-eye.js preparing)
+    active: () => map !== null,
     // 12/02 C: the page warms the stage while idle, before the first open (app.js scheduleOdinRblWarmup): the worker, the WebGL context and Legacy's
     // GL state (boot) are made then, not in the open's transition. Renderer.init starts Legacy's empty frame loop (Renderer.js:186 render(null));
     // with no map it stops again, as Legacy stops it before each map (MapRenderer.js:172 Renderer.stop): nothing is drawn until a base enters.
@@ -657,7 +630,6 @@ export function createRblStage({ scope, mapAlias = null, mapShift = null, tables
     music(on) {
       if (Boolean(on) === want) return;
       want = Boolean(on);
-      if (want) Background.sync(); // a reveal's black veil is over the canvas before the eye unhides it
       musicPlayback();
     },
     // A gesture after the browser refused the track: ask again (autoplay rules); the lobby's own unlock (app.js unlockAudio) skips while this holds it.
@@ -669,7 +641,7 @@ export function createRblStage({ scope, mapAlias = null, mapShift = null, tables
     cameraDirection: () => Camera.direction,
     exploreSteer: dir => predict?.steer(dir),
     minimap: view => { minimapView = typeof view === 'function' ? view : null; }, // the explore minimap's frame (null: none)
-    diagnostics: () => ({ map, parked, booted, failure, missing: { ...missing.counts }, follower: follower?.GID ?? null, feed: feed?.diagnostics() ?? null,
+    diagnostics: () => ({ map, booted, failure, missing: { ...missing.counts }, follower: follower?.GID ?? null, feed: feed?.diagnostics() ?? null,
       music: musicSet ? { want, ready, file: BGM.filename, playing: !BGM.audio.paused, lobbyHeld: held !== null } : null }),
   };
 }

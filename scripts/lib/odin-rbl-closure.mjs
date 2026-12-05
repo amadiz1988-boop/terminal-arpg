@@ -118,21 +118,20 @@ export function borrowedShifts({ maps, readCells, readGat, table = BORROWED_MAPS
 }
 
 // { names: keys Legacy asks for (sorted), models: [keys] } of one map; read(key) answers the client bytes or null when the client has none.
-// name: how a file name is kept (the index key by default; generate-odin-rbl-prefetch.mjs keeps Legacy's own spelling, which is what it requests).
-export function mapReferences(map, read, aliases = {}, name = rblKey) {
-  const [rsw, gnd, gat] = ['rsw', 'gnd', 'gat'].map(ext => name(`data/${fileOf(aliases, `${map}.${ext}`)}`));
+export function mapReferences(map, read, aliases = {}) {
+  const [rsw, gnd, gat] = ['rsw', 'gnd', 'gat'].map(ext => rblKey(`data/${fileOf(aliases, `${map}.${ext}`)}`));
   const names = new Set([rsw, gnd, gat]);
   const { models: placed, gnd: ground, water, compiled } = legacyMap(read(rsw), read(gnd));
-  for (const texture of ground.textures) names.add(name(`data/texture/${texture}`));
+  for (const texture of ground.textures) names.add(rblKey(`data/texture/${texture}`));
   if (compiled.waterVertCount) {
-    for (let i = 0; i < 32; i++) names.add(name(`${WATER_DIR}${water.type}${i < 10 ? '0' + i : i}.jpg`));
+    for (let i = 0; i < 32; i++) names.add(rblKey(`${WATER_DIR}${water.type}${i < 10 ? '0' + i : i}.jpg`));
   }
-  const models = [...new Set(placed.map(model => name(`data/model/${model.filename}`)))];
+  const models = [...new Set(placed.map(model => rblKey(`data/model/${model.filename}`)))];
   for (const key of models) {
     names.add(key);
     const bytes = read(key);
     if (!bytes) continue; // not in the client: Legacy skips a model it cannot fetch
-    for (const texture of new Model(exact(bytes)).textures) names.add(name(`data/texture/${texture}`));
+    for (const texture of new Model(exact(bytes)).textures) names.add(rblKey(`data/texture/${texture}`));
   }
   return { names: [...names].sort(), models };
 }
