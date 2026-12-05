@@ -249,17 +249,24 @@ const ownWalk = async page => {
 // shape: c10 1024x768 and the landscape l series are wide, SIZES.txt and the 12/05 brief); hold/ (l06, l10-l16) is never listed.
 // R4 (12/05, bar B): a 3px white line (white 30% under, solid white done) 76% wide, "前往 <地名>" left and the percent right above it when
 // arm got a name, only the percent when not; none of Legacy's cyan frame, grey ground or yellow digits.
+// R5 (12/05, user: no blurred edges, R4b and its correction): every pick - same group or the other group's fallback - is one cover-cut layer
+// filling the eye (Legacy setImage 100% 100%, :189-193), cut around the list's optional focal [x%, y%] (centre when none or out of range); no blur.
 const LEGACY_BAR = /rgb\(0, ?255, ?255\)|rgb\(140, ?140, ?140\)|rgb\(255, ?255, ?0\)/;
 const LOADING_URL = /^\/api\/auction\/assets\/loading\/loading-[cl]\d\d\.jpg$/;
 const pad = n => String(n).padStart(2, '0'), named = (k, ns) => ns.map(n => `/api/auction/assets/loading/loading-${k}${pad(n)}.jpg`);
 const TALL = named('c', [1, 2, 3, 4, 5, 6, 7, 8, 9, 11]), WIDE = [...named('c', [10]), ...named('l', [1, 2, 3, 4, 5, 7, 8, 9, 17, 18, 19, 20, 21, 22])];
 const HOLD = named('l', [6, 10, 11, 12, 13, 14, 15, 16]);
+const FILL = { layers: 1, size: 'cover', pos: 'center center', blur: false };
+const looks = page => page.evaluate(() => window.looks.splice(0));
 const picks = (page, size) => page.evaluate(async ([w, h]) => {
   const c = document.getElementById('c'), m = Math.random, out = []; c.style.width = `${w}px`; c.style.height = `${h}px`;
   for (const r of [0, 0.9999]) {
     Math.random = () => r;
     try { window.B.arm(20000); window.B.setLoading(() => {}); } catch (e) { out.push(String(e)); continue; } finally { Math.random = m; }
     out.push(/^url\("(.*)"\)$/.exec(document.querySelector('.odin-eye-loading-front')?.style.backgroundImage)?.[1] ?? null);
+    const s = document.querySelector('.odin-eye-loading'), f = s?.querySelector('.odin-eye-loading-front');
+    (window.looks ??= []).push(s && { layers: [...s.querySelectorAll('*')].filter(e => e.style.backgroundImage.includes("url(")).length, size: f.style.backgroundSize,
+      pos: f.style.backgroundPosition, blur: [s, ...s.querySelectorAll('*')].some(e => /blur/.test(e.style.filter + e.style.backdropFilter)) });
     window.B.cancel();
   }
   c.style.width = '300px'; c.style.height = '200px';
@@ -267,8 +274,9 @@ const picks = (page, size) => page.evaluate(async ([w, h]) => {
 }, size);
 const loading = async page => {
   const state = () => page.evaluate(() => { const s = document.querySelector('.odin-eye-loading'); if (!s) return null;
-    const [back, front, bar] = s.children, [row, line] = bar.children, url = el => /^url\("(.*)"\)$/.exec(el.style.backgroundImage)?.[1], css = getComputedStyle;
-    return { back: url(back), front: url(front), backSize: back.style.backgroundSize, frontSize: front.style.backgroundSize, filter: back.style.filter,
+    const [front, bar] = s.children, [row, line] = bar.children, url = el => /^url\("(.*)"\)$/.exec(el.style.backgroundImage)?.[1], css = getComputedStyle;
+    return { front: url(front), frontSize: front.style.backgroundSize, pictures: [...s.querySelectorAll('*')].filter(e => e.style.backgroundImage.includes("url(")).length,
+      blur: [s, ...s.querySelectorAll('*')].some(e => /blur/.test(e.style.filter + e.style.backdropFilter)),
       barTop: bar.style.top, w: line.firstChild.style.width, name: row.children[0].textContent, text: row.children[1].textContent, left: s.style.left,
       after: s.previousSibling?.id, html: bar.outerHTML, look: { left: bar.style.left, width: bar.style.width, height: css(line).height,
         ground: css(line).backgroundColor, done: css(line.firstChild).backgroundColor, frame: css(line).borderTopWidth, color: css(row).color } }; });
@@ -286,6 +294,7 @@ const loading = async page => {
   // The pick covers the whole group (lowest and highest random) and only that group.
   assert.deepEqual(await picks(page, [200, 360]), [TALL[0], TALL.at(-1)], 'tall eye: tall pictures only');
   assert.deepEqual(await picks(page, [844, 390]), [WIDE[0], WIDE.at(-1)], 'wide eye: wide pictures only');
+  assert.deepEqual(await looks(page), Array(4).fill(FILL), 'same group: one cover layer, centred, no blur');
   await page.evaluate(() => window.B.setLoading(() => window.done.push('a')));
   assert.equal(await state(), null, 'not armed: no image');
   await page.evaluate(() => { window.B.arm(20000); window.B.arm(0); window.B.setLoading(() => {}); });
@@ -298,8 +307,7 @@ const loading = async page => {
   const s = await state();
   assert.ok(s, 'armed: the loading image is up');
   assert.match(s.front, LOADING_URL);
-  assert.deepEqual({ back: s.back, backSize: s.backSize, frontSize: s.frontSize, blurred: /blur\(24px\)/.test(s.filter), dimmed: /brightness\(0\.\d+\)/.test(s.filter) },
-    { back: s.front, backSize: 'cover', frontSize: 'contain', blurred: true, dimmed: true }, 'two layers: the same picture, blurred cover under, whole on top');
+  assert.deepEqual({ frontSize: s.frontSize, pictures: s.pictures, blur: s.blur }, { frontSize: 'cover', pictures: 1, blur: false }, 'one cover layer, no blurred back');
   assert.deepEqual({ w: s.w, name: s.name, text: s.text, left: s.left, after: s.after, barTop: s.barTop },
     { w: '0%', name: '', text: '0%', left: '10px', after: 'c', barTop: '75%' }, 'landscape eye: Legacy 75%; no name, only the percent');
   assert.doesNotMatch(s.html, LEGACY_BAR, 'none of the Legacy bar colours');
@@ -329,8 +337,17 @@ const loadingFallback = async page => {
     await page.reload();
     await page.evaluate(async () => { const B = (await import('/odin-rbl-env/Background.js')).default; B.host = () => document.getElementById('c'); window.B = B; await B.ready; });
     assert.deepEqual(await picks(page, size), ['/api/auction/assets/loading/loading-x1.jpg', '/api/auction/assets/loading/loading-x2.jpg'], `${shape} only, eye ${size}`);
+    assert.deepEqual(await looks(page), [FILL, FILL], `the other group's picture still fills the eye: cover, no blur (${shape}, eye ${size})`);
     await page.unroute('**/api/auction/assets/loading/loading-manifest.json');
   }
+  // The list's optional focal point moves the cut; out of range (or none) stays centred.
+  const manifest = [[30, 40], [150, 40]].map((focal, n) => ({ file: `loading-x${n + 1}.jpg`, width: 600, height: 900, focal }));
+  await page.route('**/api/auction/assets/loading/loading-manifest.json', route => route.fulfill({ contentType: 'application/json', body: JSON.stringify(manifest) }));
+  await page.reload();
+  await page.evaluate(async () => { const B = (await import('/odin-rbl-env/Background.js')).default; B.host = () => document.getElementById('c'); window.B = B; await B.ready; });
+  await picks(page, [844, 390]);
+  assert.deepEqual(await looks(page), [{ ...FILL, pos: '30% 40%' }, FILL], 'focal [30, 40] cuts there; [150, 40] is ignored');
+  await page.unroute('**/api/auction/assets/loading/loading-manifest.json');
 };
 
 const SCENARIOS = { display, direction, throttle, releases, keyboard, nearCard, theme, lock, ownWalk, loading, loadingFallback };
@@ -372,8 +389,11 @@ const MUTANTS = {
   pictureShapeFlipped: [mutate(SHELL, 'wide: p.width > p.height', 'wide: p.width < p.height'), loading],
   noFallback: [mutate(SHELL, 'list = same.length ? same : own.loading', 'list = same'), loadingFallback],
   pickMissesLast: [mutate(SHELL, 'Math.floor(Math.random() * list.length)', 'Math.floor(Math.random() * (list.length - 1))'), loading],
-  noBlurredBack: [mutate(SHELL, ", filter: 'blur(24px) brightness(0.55)'", ''), loading],
-  frontCropped: [mutate(SHELL, 'center / contain no-repeat', 'center / cover no-repeat'), loading],
+  blurredBackBack: [mutate(SHELL, 'box.append(front, bar);', "box.append(Object.assign(el('div'), { className: 'odin-eye-loading-back' }), front, bar); box.firstChild.style.cssText = `position: absolute; inset: -48px; background: url(\"${url}\") center / cover; filter: blur(24px)`;"), loading],
+  frontContained: [mutate(SHELL, '${focal} / cover no-repeat', '${focal} / contain no-repeat'), loading],
+  fallbackContained: [mutate(SHELL, '${focal} / cover no-repeat', "${focal} / ${own.loading.some(p => p.wide === parseFloat(own.host().style.width) > parseFloat(own.host().style.height)) ? 'cover' : 'contain'} no-repeat"), loadingFallback],
+  focalIgnored: [mutate(SHELL, '${focal} / cover no-repeat', 'center / cover no-repeat'), loadingFallback],
+  focalUnchecked: [mutate(SHELL, ' && n >= 0 && n <= 100', ''), loadingFallback],
   barOnFaces: [mutate(SHELL, "'85%' : '75%'", "'75%' : '75%'"), loading],
 };
 for (const [name, [overrides, scenario]] of Object.entries(MUTANTS)) void test(`mutant killed: ${name}`, { timeout: 60000 }, async () => {

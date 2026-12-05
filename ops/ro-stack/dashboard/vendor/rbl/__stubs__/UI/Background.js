@@ -10,6 +10,8 @@
 // width and height; a wide eye picks among the wide pictures, a tall eye among the tall ones, and an empty group gives way to the other.
 // R4 (12/05, user's pick B): the bar is a thin white line with "前往 <地名>" (the enter card's name, passed with arm) and the percent above it,
 // in place of Legacy's cyan-framed grey bar with yellow digits (:311-330); only its height on the screen follows Legacy (75%, 85% portrait).
+// R5 (12/05, user: no blurred edges): one layer, always cover-cut to fill the eye (Legacy stretches its picture over the whole screen, setImage :189-193), cut
+// around the picture's optional `focal` [x%, y%] in the list (centre when none), whatever the group; no blurred, dimmed back layer any more.
 import { stub } from '../_stub.js';
 const rest = stub('UI/Background.js');
 const DURATION = 500; // Configs.get('transitionDuration') || 500 (UI/Background.js:340)
@@ -21,28 +23,28 @@ let armedUntil = 0, armedName = '', screen = null; // the armed explore map chan
 const LOADING = '/api/auction/assets/loading/';
 const load = () => globalThis.fetch?.(`${LOADING}loading-manifest.json`).then(r => (r.ok ? r.json() : [])).then(list => {
   own.loading = (Array.isArray(list) ? list : []).filter(p => typeof p?.file === 'string' && p.width > 0 && p.height > 0)
-    .map(p => ({ url: LOADING + encodeURIComponent(p.file), wide: p.width > p.height }));
+    .map(p => ({ url: LOADING + encodeURIComponent(p.file), wide: p.width > p.height,
+      focal: Array.isArray(p.focal) && p.focal.length === 2 && p.focal.every(n => Number.isFinite(n) && n >= 0 && n <= 100) ? `${p.focal[0]}% ${p.focal[1]}%` : 'center' }));
 }).catch(() => {}); // no list (an older tree, logged out): the eye's own transition
 function pick() { // :255-257, from the pictures shaped like the eye
   const c = own.host?.(), w = parseFloat(c?.style.width) || c?.offsetWidth || innerWidth, h = parseFloat(c?.style.height) || c?.offsetHeight || innerHeight;
   const same = own.loading.filter(p => p.wide === w > h), list = same.length ? same : own.loading;
-  return list[Math.floor(Math.random() * list.length)].url;
+  return list[Math.floor(Math.random() * list.length)];
 }
 function showScreen() {
-  const url = pick();
+  const { url, focal } = pick();
   const el = tag => Object.assign(globalThis.document.createElement(tag), { className: 'odin-eye-loading' });
-  const box = el('div'), back = el('div'), front = el('div'), bar = el('div'), row = el('div'), name = el('span'), text = el('span'), line = el('div'), fill = el('div');
-  back.className = 'odin-eye-loading-back'; front.className = 'odin-eye-loading-front';
+  const box = el('div'), front = el('div'), bar = el('div'), row = el('div'), name = el('span'), text = el('span'), line = el('div'), fill = el('div');
+  front.className = 'odin-eye-loading-front';
   Object.assign(box.style, { position: 'absolute', zIndex: '0', overflow: 'hidden', background: '#000' });
-  Object.assign(back.style, { position: 'absolute', inset: '-48px', background: `url("${url}") center / cover no-repeat`, filter: 'blur(24px) brightness(0.55)' });
-  Object.assign(front.style, { position: 'absolute', inset: '0', background: `url("${url}") center / contain no-repeat` });
+  Object.assign(front.style, { position: 'absolute', inset: '0', background: `url("${url}") ${focal} / cover no-repeat` });
   Object.assign(bar.style, { position: 'absolute', left: '12%', width: '76%', top: '75%' });
   Object.assign(row.style, { position: 'absolute', left: '0', right: '0', bottom: '9px', display: 'flex', justifyContent: 'space-between', gap: '8px',
     color: '#fff', font: '12px/1.2 sans-serif', textShadow: '0 1px 3px rgba(0,0,0,0.7)', whiteSpace: 'nowrap' });
   Object.assign(line.style, { height: '3px', borderRadius: '2px', overflow: 'hidden', background: 'rgba(255,255,255,0.3)' });
   Object.assign(fill.style, { height: '100%', width: '0', background: '#fff' });
   name.textContent = armedName ? `前往 ${armedName}` : ''; text.style.marginLeft = 'auto';
-  row.append(name, text); line.append(fill); bar.append(row, line); box.append(back, front, bar);
+  row.append(name, text); line.append(fill); bar.append(row, line); box.append(front, bar);
   screen = { box, fill, text };
   own.setPercent(0);
   const place = () => { // the veil's box (fit), under the veil
