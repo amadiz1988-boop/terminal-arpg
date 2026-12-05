@@ -90,8 +90,9 @@ export async function seamPage(browser, viewport, { code = productSource(), seam
   await page.addScriptTag({ content: code });
   if (init) await page.evaluate(init); // 掛載前改 fixture.options（例如計數世界讀取）
   await page.evaluate(() => { window.eye = window.roOdinEye.mount(window.fixture.options); });
-  // 三段（12/01）：半開時舊的「關」＝連按兩下（半開 → 全開 → 關）；關眼與過場中仍是按一下。
-  page.toggle = () => page.evaluate(() => { const b = document.getElementById('odinEyeToggle'), s = window.eye.state(); b.click(); if (s.phase === 'open' && s.level === 'half') b.click(); });
+  // R4b（12/05 使用者）：按鈕在過場跑完前不收（odin-eye-full.test.ts「R4b 過場跑完才收下一下」驗）。
+  // 本檔驗接縫像素與每幀成本，走控制器的 toggle()（半開↔關、過場中反向），與原本「半開時連按兩下」同一條 close()／open() 路徑。
+  page.toggle = () => page.evaluate(() => { window.eye.toggle(); });
   page.step = ms => page.evaluate(value => window.fixture.step(value), ms);
   return page;
 }
