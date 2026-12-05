@@ -2,6 +2,9 @@
 // Same-map teleport (remove, from MapRenderer.setMap's basic-TP branch, Renderer/MapRenderer.js:238-252): Legacy's black overlay, same timing as
 // UI/Background.js transition() (:339-372) - 0.5 s fade in (transitionDuration default), the callback while the screen is black, 0.5 s fade out -
 // but laid over the eye's canvas box only (the stage sets `host`), not over the whole page. Every other method is a no-op.
+// G8L-211 odin-smooth: a map just entered (the stage sets `reveal`) has no earlier picture to cover - upstream's first half only hides its loading
+// image (Renderer/MapRenderer.js:630-650) - so it gets the second half alone (:368): black, then the 0.5 s fade out; `shown` (the eye is showing the
+// canvas) puts the veil up before the canvas is unhidden.
 // G8L-211 town explore (g211-town-explore DESIGN 8, 16-4): the one map change an explore enter asked for (the stage arms it, `arm`) gets Legacy's own loading
 // screen instead: setLoading (:254-262) a random image of `loading` with the bar at 0, setPercent (:380-404) the bar, remove the image once black.
 // R2 (12/05): the pictures are the user's 11 licensed loading screens in the lobby's private tree (login only), not the client's loading00-07;
@@ -20,6 +23,7 @@ const DURATION = 500; // Configs.get('transitionDuration') || 500 (UI/Background
 const veil = globalThis.document?.createElement('div');
 if (veil) { veil.className = 'odin-eye-veil'; veil.setAttribute('aria-hidden', 'true'); Object.assign(veil.style, { position: 'absolute', background: '#000', pointerEvents: 'none', zIndex: '1', opacity: '0.01' }); }
 let anim = null; // the running fade: { cancelled }
+let art = null; // the eye's wait picture (picture)
 let armedUntil = 0, armedName = '', screen = null; // the armed explore map change and where to; its loading screen: { box, fill, text }
 // Background.init's list (:96-106): the lobby's private tree, served at /api/auction/assets/ (ops/ro-stack/auction-media.mjs, login only).
 const LOADING = '/api/auction/assets/loading/';
@@ -72,7 +76,7 @@ function fit(canvas) { // same box and clip as the eye's canvas (odin-eye.js sho
   const box = s.left && s.top && s.width && s.height ? { left: s.left, top: s.top, width: s.width, height: s.height, clipPath: s.clipPath }
     : { left: `${canvas.offsetLeft}px`, top: `${canvas.offsetTop}px`, width: `${canvas.offsetWidth}px`, height: `${canvas.offsetHeight}px`, clipPath: s.clipPath };
   for (const [k, v] of Object.entries(box)) if (veil.style[k] !== v) veil.style[k] = v;
-  veil.hidden = canvas.hidden;
+  veil.hidden = canvas.hidden && own.shown?.() !== true; // the eye is about to show the canvas (sync): the veil is there first
   return true;
 }
 function drop() { veil?.remove(); }
@@ -91,16 +95,23 @@ function fade(to, done) {
 }
 const own = {
   host: null, // () => the eye's Legacy canvas; set by odin-rbl-stage.mjs
+  shown: null, // () => the eye shows the canvas now; set by odin-rbl-stage.mjs
+  reveal: false, // the next remove() is a map just entered: no fade to black
+  percent: 0, // the map load's progress, 0-100 (:380 setPercent)
+  sync() { if (anim) fit(own.host?.()); },
+  // One of the loading pictures for the eye's own wait screen (odin-eye.js preparing), null until it has loaded.
+  picture() { if (!art && own.loading.length && globalThis.Image) { art = new globalThis.Image(); art.src = pick().url; } return art?.complete && art.naturalWidth ? art : null; },
   loading: [], // Background.init's list (:96-106): { url, wide }, from the manifest
   arm(ms, name) { armedUntil = ms > 0 ? performance.now() + ms : 0; armedName = ms > 0 && typeof name === 'string' ? name : ''; },
   setLoading(cb) {
     own.cancel();
+    own.percent = 0;
     if (armedUntil > performance.now() && own.loading.length && globalThis.document) { armedUntil = 0; showScreen(); }
     cb?.();
   },
   setPercent(percent) { // :380-404: the line fills percent of its width, the number at its right end
+    const p = own.percent = Math.max(0, Math.min(Math.floor(percent) || 0, 100));
     if (!screen) return;
-    const p = Math.min(Math.floor(percent), 100);
     screen.fill.style.width = `${p}%`; screen.text.textContent = `${p}%`;
   },
   // A transition that starts under way carries on from where the veil is (:342-358); the earlier callback is dropped, as upstream (MapRenderer's load id guards it).
@@ -108,6 +119,14 @@ const own = {
     if (!veil || typeof requestAnimationFrame !== 'function' || !own.host?.()) { dropScreen(); cb?.(); return; }
     if (anim) anim.cancelled = true;
     if (!veil.parentNode) veil.style.opacity = '0.01';
+    const reveal = own.reveal && !screen; // a loading picture is up (explore): upstream's whole transition takes it away in the dark
+    own.reveal = false;
+    if (reveal) {
+      veil.style.opacity = '1';
+      anim = fade(0.01, () => { anim = null; drop(); return true; });
+      cb?.(); // upstream's callback only lets the next map in (:657-665); one that starts it cancels this fade
+      return;
+    }
     const mine = anim = fade(1, () => {
       cb?.();
       dropScreen(); // :353-361: the image goes while the screen is black

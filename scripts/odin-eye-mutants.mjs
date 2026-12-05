@@ -48,7 +48,7 @@ export const mutants = [
   ['press right of button counts', 'e.clientX <= r.right && ', ''],
   ['press above button counts', 'e.clientY >= r.top && ', ''],
   ['press below button counts', ' && e.clientY <= r.bottom', ''],
-  ['pending open not locked', 'const busy = () => pending() || Boolean(raf)', 'const busy = () => Boolean(raf)'],
+  ['pending open not locked', 'st.hold === null && (pending() || Boolean(raf)', 'st.hold === null && (Boolean(raf)'],
   ['pending locks while hidden', 'st.wanted && !st.opened && visible();', 'st.wanted && !st.opened;'],
   ['pending locks while open', 'st.wanted && !st.opened && visible();', 'st.wanted && visible();'],
   ['pending locks without a request', 'st.wanted && !st.opened && visible();', '!st.opened && visible();'],

@@ -335,6 +335,7 @@ const browserFiles = [
   "odin-skill-tables.generated.js",
   "odin-state-cues.mjs",
   "odin-state-tables.generated.js",
+  "opening-preload.mjs",
   "original-minimap.js",
   "panel-subtabs.js",
   "paperdoll-fit.js",
