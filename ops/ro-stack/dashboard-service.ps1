@@ -172,6 +172,7 @@ $previousResultWake=$env:PERSISTENT_AGENT_RESULT_WAKE_PORT
 $previousCommandWake=$env:PERSISTENT_AGENT_WAKE_PORT
 $previousGachaTransactions=$env:GACHA_TRANSACTIONS_ENABLED
 $previousEventPort=$env:PERSISTENT_AGENT_EVENT_PORT
+$previousMoveDirect=$env:PERSISTENT_AGENT_MOVE_DIRECT
 $stackConfig=Import-PowerShellDataFile -LiteralPath (Join-Path $PSScriptRoot 'stack.config.psd1')
 $env:PA_NATIVE_SUPPLY_POLICY_ENABLED=if($stackConfig.WebNativeSupplyPolicyEnabled){'1'}else{'0'}
 # HUNT_SETTINGS_V3: enable only together with the matching Native (start_farm huntSafety).
@@ -183,6 +184,8 @@ $env:PERSISTENT_AGENT_RESULT_WAKE_PORT=[string]$stackConfig.PersistentAgentResul
 $env:PERSISTENT_AGENT_WAKE_PORT=[string]$stackConfig.PersistentAgentWakePort
 # G8L-211 notify relay: unset/0 keeps the relay absent (pa-notify-relay.mjs).
 if($stackConfig.PersistentAgentEventPort){$env:PERSISTENT_AGENT_EVENT_PORT=[string]$stackConfig.PersistentAgentEventPort}else{Remove-Item Env:PERSISTENT_AGENT_EVENT_PORT -ErrorAction SilentlyContinue}
+# G8L-211 move direct: Web sends MOVE only after the hub answers CAPS MOVE (Native on first); off keeps explore_move on the DB path.
+$env:PERSISTENT_AGENT_MOVE_DIRECT=if($stackConfig.WebMoveDirectEnabled){'1'}else{'0'}
 $env:RO_DASHBOARD_HOST='127.0.0.1'
 $env:GACHA_TRANSACTIONS_ENABLED='true'
 $oauthKeys=@('GOOGLE_CLIENT_ID','GOOGLE_CLIENT_SECRET','GOOGLE_REDIRECT_URI','DISCORD_CLIENT_ID','DISCORD_CLIENT_SECRET','DISCORD_REDIRECT_URI')
@@ -220,6 +223,7 @@ try{
   if($null -eq $previousCommandWake){Remove-Item Env:PERSISTENT_AGENT_WAKE_PORT -ErrorAction SilentlyContinue}else{$env:PERSISTENT_AGENT_WAKE_PORT=$previousCommandWake}
   if($null -eq $previousGachaTransactions){Remove-Item Env:GACHA_TRANSACTIONS_ENABLED -ErrorAction SilentlyContinue}else{$env:GACHA_TRANSACTIONS_ENABLED=$previousGachaTransactions}
   if($null -eq $previousEventPort){Remove-Item Env:PERSISTENT_AGENT_EVENT_PORT -ErrorAction SilentlyContinue}else{$env:PERSISTENT_AGENT_EVENT_PORT=$previousEventPort}
+  if($null -eq $previousMoveDirect){Remove-Item Env:PERSISTENT_AGENT_MOVE_DIRECT -ErrorAction SilentlyContinue}else{$env:PERSISTENT_AGENT_MOVE_DIRECT=$previousMoveDirect}
 }
 @{pid=$process.Id;processStartTicks=[string]$process.StartTime.ToUniversalTime().Ticks;startedAt=[DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds();stdout=$stdout;stderr=$stderr}|ForEach-Object {Write-State $statePath $_}
 Write-Audit 'child_start' "pid=$($process.Id) port=$Port"

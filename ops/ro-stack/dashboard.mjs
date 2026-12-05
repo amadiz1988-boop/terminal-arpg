@@ -51,11 +51,13 @@ import { createCoalescedKeyWriter } from './dashboard-write-scheduler.mjs';
 import { installUnhandledRejectionLogging, nonOverlappingTask } from './dashboard-background.mjs';
 installUnhandledRejectionLogging();
 import { createCommandWakeNotifier, createCommandResultWakeReceiver } from './persistent-agent/command-wakeup.mjs';
+import { createMoveDirect } from './persistent-agent/move-direct.mjs';
 import { createServerAgentStatQueue, waitForCommandResult } from './persistent-agent/stat-command-queue.mjs';
 import { buildCommandView, createCommandResultPush, STATIC_RECEIPT_ACTIONS } from './command-result-push.mjs';
 import { createCommandAbandon } from './command-abandon.mjs';
 import { awaitLiveRevision as awaitLiveRevisionOnRelay } from './persistent-agent/await-live-revision.mjs';
 const notifyPersistentAgentCommand = createCommandWakeNotifier(undefined, { relay: () => stateSseBroker.relay }), persistentAgentResultWake = createCommandResultWakeReceiver();
+const moveDirect = createMoveDirect({ relay: () => stateSseBroker.relay }); // G8L-211 move direct W1: explore_move over the hub, 0 SQL
 if (!notifyPersistentAgentCommand.enabled) console.warn('COMMAND_WAKE_DISABLED');
 import { merchantSnapshot, parseMerchantReceipt } from './dashboard/merchant-contract.mjs';
 import { projectMerchantCategory, merchantSessionScope } from './merchant-category-projection.mjs';
@@ -3191,6 +3193,11 @@ async function queueOwnershipCommand(
       : dir !== undefined && !(Number.isSafeInteger(dir) && dir >= 0 && dir <= 7)))
       throw new HttpError(422, 'invalid_payload');
     payloadObject = enter ? { warpId, viewerToken: body.viewerToken } : dir === undefined ? { viewerToken: body.viewerToken } : { dir, viewerToken: body.viewerToken };
+    // G8L-211 move direct: written to the hub, no row and no result wait; the answer is the explore field and the position push.
+    const direct = enter ? 'db' : moveDirect.route(charId, body);
+    if (direct === 'busy') throw new HttpError(503, 'MOVE_HUB_BUSY', 0, 'MOVE_HUB_BUSY', 'refused');
+    if (direct === 'sent') return buildCommandView({ commandId, charId, action, status: 'CONFIRMED', reasonCode: null,
+      expectedRevision: 0, resultingRevision: null, confirmedAt: null }, '');
   }
   else if (serverResolvedPayload) {
     // Server-resolved SERVER_AGENT relocation payload. Only trusted server code
@@ -8710,6 +8717,7 @@ async function handleDashboardRequest(request, response) {
             total: databaseMetrics.total,
             errors: databaseMetrics.errors,
             writeAdmission: databaseWriteAdmission.stats(),
+            moveDirect: moveDirect.stats(),
             ...summarizeRate(databaseMetrics.rates),
             p50Ms: percentile(databaseMetrics.latencies, 0.5),
             p95Ms: percentile(databaseMetrics.latencies, 0.95),
