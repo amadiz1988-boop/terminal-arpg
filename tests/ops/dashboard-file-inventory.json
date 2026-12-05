@@ -688,6 +688,10 @@
     "kind": "伺服器專用"
   },
   {
+    "path": "odin-explore.mjs",
+    "kind": "前端需要"
+  },
+  {
     "path": "odin-rbl-env/granny-ro-js-wasm.js",
     "kind": "伺服器專用"
   },

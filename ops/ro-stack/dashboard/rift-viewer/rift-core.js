@@ -23,6 +23,10 @@ export function createTimeline({ delayMs = 300, maxQueued = 4096, serverClock = 
   const store = createEntityStore({ cells });
   let epoch = null, cid = null, ss = -1, blocked = true;
   let pending = [], cues = [], ready = [], renderedAt = -Infinity, lost = 0;
+  // G8L-211 town explore (DESIGN §11): the viewer's own walk (mv / stop of base.self.id) skips the playback delay and plays as it arrives, as
+  // Legacy handles a packet on arrival (Engine/MapEngine/Entity.js onEntityMove); every other event keeps the delay (combat-timeline decision q6).
+  let self = null, fast = [];
+  const own = event => (event.e === 'mv' || event.e === 'stop') && event.id === self;
   // applied: one-shots since the last due() (at most maxQueued, past that counted lost); events: the list the last due() took.
   // sink (listen): every applied event, one call each, in lane order (the plan B packet feed, odin-rbl-feed.mjs).
   let applied = [], events = NO_EVENTS, sink = null;
@@ -31,18 +35,18 @@ export function createTimeline({ delayMs = 300, maxQueued = 4096, serverClock = 
     const size = pending.length + cues.length + ready.length;
     if (size <= maxQueued) return false;
     lost += size;
-    store.reset(); pending = []; cues = []; ready = []; blocked = true; clearEvents();
+    store.reset(); pending = []; cues = []; ready = []; fast = []; blocked = true; clearEvents();
     return true; // Await Native's next base; never invent a fetch/replay path.
   }
   function reject(reason, count = 1) {
     store.reject(reason);
     lost += count + pending.length + cues.length + ready.length;
-    store.reset(); pending = []; cues = []; ready = []; blocked = true; clearEvents();
+    store.reset(); pending = []; cues = []; ready = []; fast = []; blocked = true; clearEvents();
     return false;
   }
   function reset() {
     store.reset(); serverClock.reset();
-    epoch = null; cid = null; ss = -1; blocked = true;
+    epoch = null; cid = null; ss = -1; blocked = true; self = null; fast = [];
     pending = []; cues = []; ready = []; renderedAt = -Infinity; lost = 0; clearEvents();
   }
   function ingest(frame, receivedAt = frame?.ts) {
@@ -55,7 +59,7 @@ export function createTimeline({ delayMs = 300, maxQueued = 4096, serverClock = 
         serverClock.reset(); renderedAt = -Infinity;
       }
       epoch = frame.epoch; cid = frame.cid; ss = 0; blocked = false;
-      pending = [{ at: frame.ts, frame }];
+      pending = [{ at: frame.ts, frame }]; self = frame.self.id; fast = [];
       cues = []; ready = [];
       // G8L-211 P1: a base names the map; its cells are asked for as it arrives, never by a frame (a frame does no network work; the
       // store's focus in a frame only moves the window over the same map).
@@ -75,9 +79,9 @@ export function createTimeline({ delayMs = 300, maxQueued = 4096, serverClock = 
       }
       ss = frame.ss;
       if (frame.k === 'end') {
-        store.reset(); pending = []; cues = []; ready = []; blocked = true; clearEvents();
+        store.reset(); pending = []; cues = []; ready = []; fast = []; blocked = true; clearEvents();
       } else {
-        for (const event of frame.ev) pending.push({ at: event.at, event });
+        for (const event of frame.ev) (own(event) ? fast : pending).push({ at: event.at, event });
       }
     }
     serverClock.observe(frame.ts, receivedAt);
@@ -105,6 +109,13 @@ export function createTimeline({ delayMs = 300, maxQueued = 4096, serverClock = 
       states?.apply(item.event, store, item.frame);
       sink?.(item.event, item.frame); // a base comes as (undefined, frame)
       if (overBudget()) break;
+    }
+    // Own walk on the live clock (no delay), once its base has been applied (this frame or before): the store and Legacy see it now.
+    const live = localTime - (serverClock.offset() ?? NaN);
+    if (fast.length && !pending[0]?.frame && Number.isFinite(live)) {
+      store.setTime(localTime, live);
+      for (const { event } of fast.splice(0)) { applySightEvent(store, event); states?.apply(event, store); sink?.(event); }
+      store.setTime(localTime, renderedAt); // back to this frame's clocks (renderedAt is at)
     }
     cues.sort((a, b) => a.t - b.t);
     while (cues.length && cues[0].t <= at) {

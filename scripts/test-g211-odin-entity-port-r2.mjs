@@ -433,14 +433,18 @@ function lateWalk({ who, late, to: [dx, dy], t0Back = 0, evAt = BASE + 1000, arr
   const sight = { v: 1, t: 'sight', epoch: 'e', cid: 1 };
   assert.equal(timeline.ingest({ ...sight, k: 'base', ss: 0, ts: BASE, map: 'prontera', self }, BASE), true);
   assert.equal(timeline.ingest({ ...sight, k: 'ev', ss: 1, ts: BASE, ev: first }, BASE), true);
-  const waiting = [{ ...self, e: 'in', at: BASE }, ...first];
+  // G8L-211 town explore (DESIGN §11, rift-core fast): the viewer's own mv skips the playback delay; Legacy gets it at the frame that
+  // plays it (its base drawn, the packet in), at that frame's live clocks, as with no delay. Everyone else's waits as before.
+  const own = who === 'self', arrivals = own ? first.map(event => ({ event, at: BASE })) : [];
+  let drawn = false;
+  const waiting = [{ ...self, e: 'in', at: BASE }, ...(own ? [] : first)];
   for (const event of waiting) legacyArrive(plain, event, SELF, event.at, event.at);
   let lastAt = null, sent = false, appliedAt = null, was = null;
   const jump = { ours: 0, plain: 0 };
   for (let local = BASE; local <= arriveAt + 6000; local += FRAME) {
     if (!sent && local >= arriveAt) {
       assert.equal(timeline.ingest({ ...sight, k: 'ev', ss: 2, ts: evAt, ev: [turn] }, arriveAt), true);
-      waiting.push(turn);
+      if (own) arrivals.push({ event: turn, at: arriveAt }); else waiting.push(turn);
       legacyArrive(plain, turn, SELF, local, local);
       sent = true; appliedAt = local;
     }
@@ -449,6 +453,9 @@ function lateWalk({ who, late, to: [dx, dy], t0Back = 0, evAt = BASE + 1000, arr
       const event = waiting.shift(), passed = lastAt !== null && event.at < lastAt;
       legacyArrive(L, event, SELF, passed ? local : event.at + (local - at), passed ? at : event.at);
     }
+    // In the frame its base is drawn nothing of it has been drawn yet, so a mv plays at its own at (as a store on its own); later, at the frame.
+    if (at >= BASE) while (arrivals.length && arrivals[0].at <= local) { const { event } = arrivals.shift(); legacyArrive(L, event, SELF, drawn ? local : event.at, drawn ? local : event.at); }
+    drawn ||= at >= BASE;
     sameFrame(L, view.entities, local, at, label);
     lastAt = at;
     plain.setClock(local, local);

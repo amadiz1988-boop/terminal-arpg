@@ -3180,6 +3180,14 @@ async function queueOwnershipCommand(
       throw new HttpError(422, 'invalid_payload');
     payloadObject = { on: body.on, viewerToken: body.viewerToken };
   } else if (isGachaAction(action)) payloadObject = prepareGachaIntent(action, body).payload;
+  else if (action === 'explore_move' || action === 'explore_enter') {
+    // G8L-211 town explore: Native's strict payloads (persistent_agent_commands.json explore_move / explore_enter); like odin_eye no revision is compared.
+    const dir = body.dir, warpId = body.warpId, enter = action === 'explore_enter';
+    if (typeof body.viewerToken !== 'string' || !body.viewerToken || body.viewerToken.length > 128 || (enter ? !(Number.isSafeInteger(warpId) && warpId > 0 && warpId <= 0xffffffff)
+      : dir !== undefined && !(Number.isSafeInteger(dir) && dir >= 0 && dir <= 7)))
+      throw new HttpError(422, 'invalid_payload');
+    payloadObject = enter ? { warpId, viewerToken: body.viewerToken } : dir === undefined ? { viewerToken: body.viewerToken } : { dir, viewerToken: body.viewerToken };
+  }
   else if (serverResolvedPayload) {
     // Server-resolved SERVER_AGENT relocation payload. Only trusted server code
     // reaches this branch; the browser still never supplies route waypoints.

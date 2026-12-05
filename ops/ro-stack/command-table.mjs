@@ -139,6 +139,12 @@ export const COMMAND_TABLE = Object.freeze([
     entry: Object.freeze({gate: true}), stopFarm: false, cells: Object.freeze([]), replaces: Object.freeze([]), routeSet: false,
     reasons: Object.freeze(['invalid_payload', 'invalid_transition', 'not_found', 'ownership_conflict', 'storage_error']),
     flow: 'F105', owner: 'W-RESULT', status: 'wired', film: null, filmFollow: null}),
+  // G8L-211 town explore (Native process_explore_move / process_explore_enter, #318): the same view-command admission as odin_eye (0 world read,
+  // one INSERT, no revision compared); the walk is pushed on the sight lane and the explore field, the result only says CONFIRMED or why not.
+  ...['explore_move', 'explore_enter'].map(action => Object.freeze({id: `explore.${action.slice(8)}`, method: 'POST', path: OWNERSHIP, match: Object.freeze({action}),
+    kind: 'native', native: action, entry: Object.freeze({gate: true}), stopFarm: false, cells: Object.freeze([]), replaces: Object.freeze([]), routeSet: false,
+    reasons: Object.freeze(['invalid_payload', 'invalid_transition', 'not_found', 'ownership_conflict', 'storage_error']),
+    flow: 'F105', owner: 'W-RESULT', status: 'wired', film: null, filmFollow: null})),
   row('config.save', 'PUT', '/api/config', null, 'native', 'configure_supply_policy', 'F109', 'J3', '2027-01-31', [W, G, N], { cells: ['supplyRules', 'supplyForm'] }),
   row('char.release', 'POST', '/api/characters/release', null, 'native', 'release_agent', 'F023', 'J3', '2027-01-31', [W, G, N, S, C], { stopFarm: true, routeSet: false }),
 ]);
@@ -172,7 +178,7 @@ export function ownershipActionsFrom({ AUCTION_ACTIONS, CHAT_ACTIONS, VOICE_ACTI
     'allocate_skill_point', 'reset_character_stat', 'reset_character_skill', 'use_item', 'card_insert', 'talk_to_npc',
     'dialog_next', 'dialog_select', 'dialog_input', 'dialog_close', 'service_enter', 'service_shop_buy', 'service_shop_sell',
     'service_refine_item', 'service_card_synthesis', 'service_job_change', 'service_storage_deposit', 'service_storage_withdraw', 'run_server_command', 'cancel_task',
-    'stop', 'stop_farm', 'odin_eye',
+    'stop', 'stop_farm', 'odin_eye', 'explore_move', 'explore_enter',
     // G8L-71 / G8L-239 / G8L-240 / G8L-241 / G8L-251: server-constructed only; see submitPublicChat.
     ...CHAT_ACTIONS,
     VOICE_ACTION, // G8L-244
