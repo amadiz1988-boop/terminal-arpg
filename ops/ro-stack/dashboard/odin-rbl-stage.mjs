@@ -565,6 +565,8 @@ export function createRblStage({ scope, mapAlias = null, mapShift = null, tables
       onLoading?.(false); // MapEngine.js:719 JoystickUI.append
     };
     // A new base of the map already entered is Legacy's own same-map teleport (MapRenderer.setMap: EntityManager.free, then onLoad).
+    // bridge-hold: a map still loading is this base's (a primed destination: its onLoad is now this one) or is let go, as setMap ignores a call while loading (:151).
+    if (MapRenderer.loading && map !== frame.map) MapRenderer.cancelLoad();
     map = frame.map;
     queue = [];
     // setMap's loading step takes the canvas off document.body (Renderer.remove); the eye's layer is not body, so it steps aside meanwhile.
@@ -597,7 +599,7 @@ export function createRblStage({ scope, mapAlias = null, mapShift = null, tables
           if (own !== feed || failed) return false;
           try {
             if (event === undefined) { enter(frame); return false; }
-            if (map === null) return false;
+            if (map === null || parked) return false; // a kept or primed map is not this session's scene until a base enters it
             if (queue) { queue.push(event); return true; }
             return apply(event);
           } catch (error) {
@@ -629,6 +631,29 @@ export function createRblStage({ scope, mapAlias = null, mapShift = null, tables
     // G8L-211 odin-smooth B: a session is open and its first frame may still come (no base yet, or its map is loading): the eye holds its shatter for it.
     waiting: () => feed !== null && (awaited || (map !== null && !(ready && drawn > 0))),
     loadPercent: () => (ready ? 100 : Background.percent),
+    // G8L-211 bridge-hold: the Heimdall film is Legacy's loading screen - Legacy loads the next map behind its picture, parsed and on the GPU, before the
+    // picture goes (Renderer/MapRenderer.js:193-232, :630-650). The destination is loaded so while the film plays and kept as a closed eye keeps its map
+    // (one map); the base that follows enters it as the same map (enter: no reload). mapState(name): 'ready', 'loading', or null (not this map: failed, replaced).
+    prime(name) {
+      if (!scope?.maps?.includes(name) || map === name) return;
+      boot(mapAlias);
+      const lobby = held; held = null; // the film has paused the lobby's music (app.js pauseBgm): it stays held, not played over the film
+      leave(true);
+      held = lobby;
+      if (MapRenderer.loading) MapRenderer.cancelLoad();
+      map = name; ready = false; parked = true; drawn = 0; // ready() stays false: nothing of it is drawn until a base enters it
+      Session.Entity ??= new Entity(); // Sky.setUpCloudData lays the clouds around the hero (Sky.js:112-128); enter makes the real one
+      MapRenderer.onLoad = () => { // a base entering meanwhile has put its own onLoad in place of this one
+        ready = true;
+        // onMapComplete starts the frame loop right after this (MapRenderer.js:646-647): stopped again as leave(true) stops a kept map.
+        queueMicrotask(() => { Renderer.stop(); BGM.stop(); SoundManager.stop(); armPark(); });
+      };
+      Background.reveal = true; // nothing is on the screen to fade away
+      const parent = canvas.parentNode, next = canvas.nextSibling;
+      canvas.remove();
+      try { MapRenderer.setMap(`${name}.gat`); } finally { parent?.insertBefore(canvas, next); }
+    },
+    mapState: name => (map !== name ? null : ready ? 'ready' : 'loading'),
     loadingImage: () => Background.picture(), // a loading picture for the eye's wait screen once the hold has run out (odin-eye.js preparing)
     // 12/02 C: the page warms the stage while idle, before the first open (app.js scheduleOdinRblWarmup): the worker, the WebGL context and Legacy's
     // GL state (boot) are made then, not in the open's transition. Renderer.init starts Legacy's empty frame loop (Renderer.js:186 render(null));

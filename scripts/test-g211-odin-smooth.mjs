@@ -98,6 +98,7 @@ try {
   const index = await (await fetch('/ro/client/rbl/index.json')).json();
   const stage = window.stage = createRblStage({ scope: index.scope, selfLook: () => ({ sex: 1, hair: 2 }) });
   let feed = null;
+  window.feedEvent = () => feed.feed({ e: 'in', kd: 'mob', id: 9001, cls: 1002, x: 170, y: 372, dir: 0, st: 0, spd: 200, opt: 0, lv: 1, hp: 50, mhp: 50, src: 'spawn', at: 0 });
   window.base = (map, x, y) => { window.rendersAtBase = window.renders; return feed.feed(undefined, { k: 'base', map, self: { id: 10, kd: 'pc', cls: 0, x, y, dir: 0, st: 0, spd: 150, opt: 0, lv: 9 } }); };
   // 眼把畫布換上（hidden 拿掉）的當下，進行中的黑幕必須已經蓋著：數「畫布露出而黑幕還藏著」的次數。
   window.unveiled = 0;
@@ -381,6 +382,82 @@ const exploreChange = async page => {
   assert.ok(seen.find(s => s.t === top.t - 64).loadingScreen && !seen.at(-1).loadingScreen && seen.at(-1).veil === null, `黑的時候才拿掉 loading 圖，之後淡出 ${brief(seen)}`);
 };
 
+// bridge-hold R4：彩虹橋過場一開始就讓引擎先載目的地（stage.prime）。眼開著在 A 圖 → prime(B)：要求載 B、舊圖的事件不再套用；
+// Native 的 B base 在載入中到 → 不再要一次，載好主角就在新位置、從黑淡入；base 在載好之後才到 → 同圖路徑、≤6 幀換上、不重載。
+const openOnA = async page => {
+  await page.click('#odinEyeToggle');
+  await tick(page, 100);
+  await page.evaluate(() => window.loadMap());
+  await tick(page, 2600);
+  assert.deepEqual((({ rblShown, loads }) => [rblShown, loads])(await look(page)), [true, 1], 'nonvacuous: 眼開著、A 圖畫好');
+};
+const primeThenBase = async page => {
+  await openOnA(page);
+  await page.evaluate(() => window.stage.prime('pay_fild01'));
+  const loading = await look(page);
+  assert.deepEqual([loading.loads, loading.map, loading.parked, loading.active, await page.evaluate(() => window.stage.mapState('pay_fild01'))], [2, 'pay_fild01', true, false, 'loading'], `過場一開始引擎就載目的地 ${JSON.stringify(loading)}`);
+  assert.equal(await page.evaluate(() => window.feedEvent()), false, '先載的期間舊圖的事件不套用');
+  assert.equal(await page.evaluate(() => window.loadMap()), 'pay_fild01.rsw');
+  await tick(page, 64);
+  const kept = await look(page);
+  assert.deepEqual([kept.rendering, kept.parked, kept.ready, await page.evaluate(() => window.stage.mapState('pay_fild01'))], [false, true, false, 'ready'], `載好：留著、不空轉畫面迴圈、還沒畫過所以不算第一幀 ${JSON.stringify(kept)}`);
+  await page.evaluate(() => window.base('pay_fild01', 100, 100));
+  const seen = await frames(page, 1296);
+  const first = fadesInFromBlack(seen, '過場先載後 base 到');
+  assert.ok(first.t <= 96, `base→換上 ≤ 6 幀（不重載）：${first.t} ${brief(seen)}`);
+  assert.deepEqual([first.loads, first.hero], [2, [100, 100]], '沒有再要求載圖，主角在新位置');
+};
+const baseWhilePriming = async page => {
+  await openOnA(page);
+  await page.evaluate(() => window.stage.prime('pay_fild01'));
+  await page.evaluate(() => window.base('pay_fild01', 100, 100));
+  assert.equal((await look(page)).loads, 2, '載入中 base 到：不再要一次');
+  assert.equal(await page.evaluate(() => window.loadMap()), 'pay_fild01.rsw');
+  const first = fadesInFromBlack(await frames(page, 1296), '先載途中 base 到');
+  assert.deepEqual([first.loads, first.hero, first.parked], [2, [100, 100], false], `載好就是這個 base 的畫面 ${JSON.stringify(first)}`);
+};
+const otherBaseWhilePriming = async page => {
+  await openOnA(page);
+  await page.evaluate(() => window.stage.prime('pay_fild01'));
+  await page.evaluate(() => window.base('prt_fild08', 120, 120));
+  assert.equal((await look(page)).loads, 3, 'base 是另一張圖：放掉先載的、改載這張');
+  assert.equal(await page.evaluate(() => window.loadMap()), 'prt_fild08.rsw');
+  const first = fadesInFromBlack(await frames(page, 1296), '先載的不是 base 那張');
+  assert.deepEqual([first.map, first.hero], ['prt_fild08', [120, 120]], `換成 base 的地圖 ${JSON.stringify(first)}`);
+};
+const primeClosed = async page => {
+  await openOnA(page);
+  await page.evaluate(() => { window.eye.close(); window.autoBase = false; });
+  await tick(page, 1500);
+  await page.evaluate(() => window.stage.prime('pay_fild01'));
+  assert.equal(await page.evaluate(() => window.loadMap()), 'pay_fild01.rsw');
+  await tick(page, 64);
+  const kept = await look(page);
+  assert.deepEqual([kept.parked, kept.map, kept.rendering, kept.loads], [true, 'pay_fild01', false, 2], `關著眼也先載好留著（只留一張）${JSON.stringify(kept)}`);
+  await page.click('#odinEyeToggle');
+  await page.evaluate(() => window.base('pay_fild01', 100, 100));
+  const first = fadesInFromBlack(await frames(page, 1296), '關眼先載後開眼');
+  assert.deepEqual([first.loads, first.t <= 96], [2, true], `再開眼不重載 ${first.t}`);
+};
+// 舞台還沒進過任何地圖（只閒置預熱過）就先載：一樣留著、不空轉，之後開眼不重載。
+const primeFresh = async page => {
+  await page.evaluate(() => { window.autoBase = false; window.stage.prime('pay_fild01'); });
+  assert.equal(await page.evaluate(() => { try { return window.loadMap(); } catch (error) { return String(error); } }), 'pay_fild01.rsw', '載完不出錯（還沒有主角也一樣）');
+  await tick(page, 64);
+  const kept = await look(page);
+  assert.deepEqual([kept.parked, kept.map, kept.rendering, kept.active], [true, 'pay_fild01', false, false], `沒進過地圖也先載好留著 ${JSON.stringify(kept)}`);
+  await page.click('#odinEyeToggle');
+  await page.evaluate(() => window.base('pay_fild01', 100, 100));
+  const first = fadesInFromBlack(await frames(page, 1296), '先載後第一次開眼');
+  assert.deepEqual([first.loads, first.hero], [1, [100, 100]], `第一次開眼不重載 ${JSON.stringify(first)}`);
+};
+const primeUnknown = async page => {
+  await openOnA(page);
+  await page.evaluate(() => window.stage.prime('xmas'));
+  const same = await look(page);
+  assert.deepEqual([same.loads, same.map, same.rblShown, await page.evaluate(() => window.stage.mapState('xmas'))], [1, 'prt_fild08', true, null], `樹裡沒有的地圖不先載、不動目前畫面 ${JSON.stringify(same)}`);
+};
+
 const NO_WAIT = () => { window.wait = false; };
 const STAGE = '/odin-rbl-stage.mjs', EYE = '/odin-eye.js', SHELL = '/vendor/rbl/__stubs__/UI/Background.js';
 const BAD = {
@@ -395,7 +472,7 @@ const BAD = {
   veilLeftBesideCanvas: [mutant(STAGE, '    if (!teleport) Background.cancel();\n', ''), null, mapChangeDuringReveal],
   cancelsTeleportFade: [mutant(STAGE, '    if (!teleport) Background.cancel();\n', '    Background.cancel();\n'), null, teleportDuringReveal],
   // 規則 3
-  closeFrees: [mutant(STAGE, 'leave(true);', 'leave();'), null, reopen],
+  closeFrees: [mutant(STAGE, '          drain = () => {};\n          leave(true);', '          drain = () => {};\n          leave();'), null, reopen],
   keepsUnloaded: [mutant(STAGE, 'parked = keep && !MapRenderer.loading;', 'parked = keep;'), null, closeWhileLoading],
   staleFrameShown: [mutant(STAGE, 'active: () => map !== null && !parked,', 'active: () => map !== null,'), null, reopen],
   staleFrameAtBase: [mutant(STAGE, 'if (parked) drawn = 0;', ''), null, reopen],
@@ -425,10 +502,22 @@ const BAD = {
   holdLocksButton: [mutant(EYE, 'const busy = () => st.hold === null && (', 'const busy = () => (true) && ('), null, closeWhileHolding],
   holdTapGoesFull: [mutant(EYE, 'st.closeAt === null && st.hold === null) full();', 'st.closeAt === null) full();'), null, closeWhileHolding],
   holdTitleFull: [mutant(EYE, 'st.closeAt !== null || st.hold !== null ? ', 'st.closeAt !== null ? '), null, closeWhileHolding],
+  // bridge-hold R4
+  primeUnscoped: [mutant(STAGE, "if (!scope?.maps?.includes(name) || map === name) return;", 'if (map === name) return;'), null, primeUnknown],
+  primeFeedsOld: [mutant(STAGE, 'if (map === null || parked) return false;', 'if (map === null) return false;'), null, primeThenBase],
+  primeKeepsRendering: [mutant(STAGE, 'queueMicrotask(() => { Renderer.stop(); BGM.stop(); SoundManager.stop(); armPark(); });', ''), null, primeThenBase],
+  primeNoHero: [mutant(STAGE, '      Session.Entity ??= new Entity();', '      void 0;'), null, primeFresh],
+  primeKeepsDrawn: [mutant(STAGE, 'parked = true; drawn = 0; // ready()', 'parked = true; // ready()'), null, primeThenBase],
+  primeNotParked: [mutant(STAGE, 'map = name; ready = false; parked = true;', 'map = name; ready = false; parked = false;'), null, primeFresh],
+  primeNeverReady: [mutant(STAGE, '        ready = true;\n        // onMapComplete', '        // onMapComplete'), null, primeThenBase],
+  primeFadesToBlack: [mutant(STAGE, '      Background.reveal = true; // nothing', '      Background.reveal = false; // nothing'), null, primeThenBase],
+  otherLoadKept: [mutant(STAGE, '    if (MapRenderer.loading && map !== frame.map) MapRenderer.cancelLoad();\n', ''), null, otherBaseWhilePriming],
+  stateIgnoresMap: [mutant(STAGE, "mapState: name => (map !== name ? null :", 'mapState: name => (false ? null :'), null, primeUnknown],
+  stateReadyEarly: [mutant(STAGE, "ready ? 'ready' : 'loading'", "'ready'"), null, primeThenBase],
   capShowsNoPercent: [mutant(EYE, 'if (st.waitPct >= 0) { ctx.fillText(`${p}%`, W - 16, 26);', 'if (false) { ctx.fillText(`${p}%`, W - 16, 26);'), null, capped],
 };
 void test('眼＋舞台：第一次開眼等第一幀才裂、從黑淡入；逾時有等待畫面；關眼保留地圖、再開不重載；每個判斷的變異必須紅', { timeout: 1800000 }, () => withEyeServer(async server => {
-  for (const [setup, check] of [[null, firstOpen], [null, capped], [NO_WAIT, noWait], [null, reopen], [null, otherMap], [null, closeWhileLoading], [null, exploreChange], [null, mapChangeDuringReveal], [null, teleportDuringReveal], [null, closeWhileHidden], [null, closeWhileHolding]]) {
+  for (const [setup, check] of [[null, firstOpen], [null, capped], [NO_WAIT, noWait], [null, reopen], [null, otherMap], [null, closeWhileLoading], [null, exploreChange], [null, mapChangeDuringReveal], [null, teleportDuringReveal], [null, closeWhileHidden], [null, closeWhileHolding], [null, primeThenBase], [null, baseWhilePriming], [null, otherBaseWhilePriming], [null, primeClosed], [null, primeUnknown], [null, primeFresh]]) {
     if (process.env.ODIN_SMOOTH_ONLY && process.env.ODIN_SMOOTH_ONLY !== check.name) continue;
     const t0 = Date.now();
     await eye(server, null, setup, check);

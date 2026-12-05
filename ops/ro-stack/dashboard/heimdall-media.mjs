@@ -36,7 +36,9 @@ export const HEIMDALL_ASSETS = Object.freeze({
 // The film's camera push runs 4.12 s to 4.95 s, then holds the face close-up to the end.
 // The backdrop cross-fades over the last part of the push, when the framing is nearly final.
 export const HEIMDALL_CLOSEUP = Object.freeze({ start: 4.72, full: 4.95 });
-export const HEIMDALL_TIMING = Object.freeze({ login: 2500, readiness: 800, load: 12000, playback: 12000 });
+export const HEIMDALL_TIMING = Object.freeze({ login: 2500, readiness: 800, load: 12000, playback: 12000, hold: 20000 });
+// G8L-211 bridge-hold (R4, the user's pick): the frame the film may wait on (the sword in, just lit, the pose set; before the push at 4.12 s; the same in all three endings).
+export const HEIMDALL_HOLD_AT = 3.5;
 // Mean edge luminance of the wide film at the full-body (1 s) and close-up (5.3 s) framing.
 export const HEIMDALL_BACKDROP_REFERENCE_LUMA = Object.freeze({ full: 91, closeup: 117 });
 // Random ending; avoids repeating the previous one so consecutive teleports differ.
@@ -116,7 +118,8 @@ export function createBackdropSync({ video, backdrop, wide = heimdallWideLayout,
 export function createHeimdallMedia({ video, overlay, status, body = document.body,
   getAudio = () => ({ muted: false, volume: 1 }), createImage = () => new Image(),
   timing = HEIMDALL_TIMING, backdrop = null, backdropSync = null, random = Math.random,
-  wide = heimdallWideLayout, prefetch = prefetchHeimdallFilms }) {
+  wide = heimdallWideLayout, prefetch = prefetchHeimdallFilms,
+  frame = fn => requestAnimationFrame(fn), cancelFrame = id => cancelAnimationFrame(id), clock = () => performance.now() }) {
   let state = 'NOT_REQUESTED', promise, image, backdropImages = [], loadTimer, loginTimer;
   let generation = 0, accepted = false, stopPlayback, unlockPending = false;
   let ending = null, played = false;
@@ -178,7 +181,9 @@ export function createHeimdallMedia({ video, overlay, status, body = document.bo
     // After a teleport, the next preload draws a fresh ending.
     if (played) { played = false; promise = undefined; state = 'NOT_REQUESTED'; emit(); }
   }
-  async function play(destination) {
+  // hold: { ready(), paint(on) } - at HEIMDALL_HOLD_AT the film pauses until ready() (at most timing.hold), paint(true) each frame meanwhile;
+  // ready before that frame, it plays straight through and paint is never called.
+  async function play(destination, hold = null) {
     const ticket = ++generation; accepted = true;
     reveal(); video.classList.add('hidden'); status.classList.add('hidden');
     overlay.dataset.presentation = 'loading';
@@ -195,10 +200,11 @@ export function createHeimdallMedia({ video, overlay, status, body = document.bo
     played = true;
     sync?.start();
     return new Promise(resolve => {
-      let timer, settled = false;
+      let timer, settled = false, watching = 0, heldAt = null;
       const finish = (result) => {
         if (settled) return;
-        settled = true; clearTimeout(timer);
+        settled = true; clearTimeout(timer); if (watching) cancelFrame(watching);
+        if (heldAt !== null) hold.paint(false);
         video.removeEventListener('ended', ended); video.removeEventListener('error', failed);
         stopPlayback = undefined;
         if (ticket === generation && result !== 'cancelled') showFallback(destination);
@@ -208,9 +214,19 @@ export function createHeimdallMedia({ video, overlay, status, body = document.bo
       const failed = () => { state = 'FAILED'; emit(); finish('fallback'); };
       stopPlayback = () => finish('cancelled');
       video.addEventListener('ended', ended); video.addEventListener('error', failed);
-      // Also bounds stalled playback and play promises that never settle.
-      timer = setTimeout(failed, timing.playback);
-      try { Promise.resolve(video.play()).catch(failed); } catch { failed(); }
+      // Also bounds stalled playback and play promises that never settle; not counted while held.
+      const run = () => { timer = setTimeout(failed, timing.playback); try { Promise.resolve(video.play()).catch(failed); } catch { failed(); } };
+      const watch = () => {
+        if (hold.ready() || (heldAt !== null && clock() - heldAt >= timing.hold)) {
+          if (heldAt !== null) { heldAt = null; hold.paint(false); run(); }
+          return;
+        }
+        if (heldAt === null && video.currentTime >= HEIMDALL_HOLD_AT - 0.04) { heldAt = clock(); clearTimeout(timer); video.pause(); video.currentTime = HEIMDALL_HOLD_AT; }
+        if (heldAt !== null) hold.paint(true);
+        watching = frame(watch);
+      };
+      run();
+      if (hold) watching = frame(watch);
     });
   }
   return {

@@ -529,8 +529,11 @@ void test('變異 eyeNeverSeen（開眼不記下）必須紅', { timeout: 240000
   assert.rejects(() => eyeGate(swap(APP, '  if (on) odinEyeSeen = true;\n', '')), red('eyeNeverSeen')));
 
 // R3／R2g：海姆達爾過場一開始（彩虹橋兩條送出路徑都在 preflightAccepted 開始過場，app.js ensureWorldMapTravelPresentation）就預載目的地地圖
-// （同一套預載、急件）、過場上有細線讀條；沒開過眼、省流量模式不抓。走真頁面的真過場狀態機（open → beginSubmission → preflightAccepted）。
-async function bridge(app, { eye = true, saveData = false } = {}) {
+// （同一套預載、急件）；沒開過眼、省流量模式不抓。走真頁面的真過場狀態機（open → beginSubmission → preflightAccepted）。
+// bridge-hold R4（取代 R3 過場上的白色細線，使用者裁定）：同一刻也讓引擎先載目的地（舞台 prime；眼開著一律、關著只在不省流量時）；
+// 影片拿到定格條件 travelHold（眼開著才有）：引擎還在載就不放行，進度條＝引擎進度與下載位元組（90%）取大、只增不減，文字「正在進入 <地名>　NN%」。
+// 舞台在這個頁面沒有素材樹，換成記錄呼叫的假舞台（只替換 odinRblStage 這個全域，app.js 的接線照跑）。
+async function bridge(app, { eye = true, saveData = false, closed = false, playing = false } = {}) {
   const fixture = createFixture({ realPage: { index: read('index.html'), registry: read('world-tree/registry.generated.mjs') }, services: [] });
   await new Promise(resolve => fixture.server.listen(0, '127.0.0.1', resolve));
   const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
@@ -553,47 +556,108 @@ async function bridge(app, { eye = true, saveData = false } = {}) {
     await page.waitForFunction(() => !document.getElementById('game').classList.contains('hidden') && document.getElementById('odinEyeToggle') !== null, null, { timeout: 20000 });
     if (eye) for (let i = 0; i < 40 && !(await page.evaluate(() => window.told.some(([, urgent]) => urgent))); i++) { await page.evaluate(() => document.getElementById('odinEyeToggle').click()); await page.waitForFunction(() => window.told.some(([, urgent]) => urgent), null, { timeout: 500 }).catch(() => {}); }
     const before = await page.evaluate(() => window.told.length);
-    // 彩虹橋：確認傳送 → 伺服器受理 → 過場開始（ensureWorldMapTravelPresentation、worldMapTravelPresentation 是 app.js 的全域宣告）。
-    const accepted = await page.evaluate(async () => { const p = await ensureWorldMapTravelPresentation(); p.open(); p.beginSubmission(); return p.preflightAccepted({ mapId: 'pay_fild01', name: '斐揚原野' }); });
+    // 假舞台：記下 prime；mapState／loadPercent 由測試改。眼關著＝odinSightWanted false（app.js 的全域）。
+    if (playing) await page.evaluate(() => { window.filmPlays = true; });
+    await page.evaluate(isClosed => {
+      const fake = window.fakeStage = { primed: [], state: 'loading', percent: 40, prime(name) { this.primed.push(name); }, mapState() { return this.state; }, loadPercent() { return this.percent; } };
+      odinRblStage = new Proxy(fake, { get: (target, key) => (key in target ? target[key] : () => undefined) });
+      if (isClosed) odinSightWanted = false;
+    }, closed);
+    // 彩虹橋：確認傳送 → 伺服器受理 → 過場開始（ensureWorldMapTravelPresentation、worldMapTravelPresentation 是 app.js 的全域宣告）。影片交給記錄器（這頁沒有影片素材）。
+    const accepted = await page.evaluate(async () => {
+      const p = await ensureWorldMapTravelPresentation();
+      heimdallMedia.play = (destination, hold) => { window.holdArg = hold; if (window.filmPlays) { const o = document.getElementById('worldMapTravelCinematic'); o.classList.remove('hidden'); o.dataset.presentation = 'playing'; } return new Promise(() => {}); };
+      p.open(); p.beginSubmission();
+      const stop = heimdallMedia.stop; window.stops = 0; heimdallMedia.stop = () => { window.stops++; return stop(); }; // 過場開始之後才數
+      return p.preflightAccepted({ mapId: 'pay_fild01', name: '斐揚原野' });
+    });
+    // C-1 的 3 秒期限：影片正在播（還沒到 3.5 秒定格）不算卡住，不收；過了期限再看一次。
+    if (playing) { await page.waitForTimeout(3300); return { stops: await page.evaluate(() => window.stops), waiting: await page.evaluate(() => document.getElementById('worldMapOverlay').dataset.travelWaiting ?? null) }; }
     assert.equal(accepted, true, 'nonvacuous: 過場開始了');
     const told = await page.evaluate(n => window.told.slice(n), before);
+    const primed = await page.evaluate(() => window.fakeStage.primed);
+    const passed = await page.evaluate(() => (window.holdArg ? Object.keys(window.holdArg).sort().join() : window.holdArg === null ? null : 'none'));
+    // 定格條：直接驅動影片拿到的那一份（hold.paint 就是影片停在 3.5 秒時每格呼叫的）。
     let bar = null;
-    if (told.length && !saveData) {
-      await page.waitForFunction(() => document.getElementById('worldMapTravelCinematic').hasAttribute('data-loading'), null, { timeout: 5000 }).catch(() => {});
-      bar = await page.evaluate(() => { const o = document.getElementById('worldMapTravelCinematic'); return { on: o.hasAttribute('data-loading'), load: +o.style.getPropertyValue('--travel-load'), line: getComputedStyle(o, '::after').height }; });
+    if (passed === 'paint,ready') {
+      const look = () => page.evaluate(() => { const o = document.getElementById('worldMapTravelCinematic'), s = document.getElementById('worldMapTravelCinematicStatus'), after = getComputedStyle(o, '::after');
+        return { on: o.hasAttribute('data-hold'), load: o.style.getPropertyValue('--travel-load'), text: s.textContent, shown: !s.classList.contains('hidden'), bottom: after.bottom, width: after.width, gold: after.backgroundImage.includes('236, 201, 124') }; });
+      const step = (fn, arg) => page.evaluate(([f, a]) => { new Function('a', f)(a); window.holdArg.paint(true); }, [fn, arg]);
+      bar = { readyWhileLoading: await page.evaluate(() => window.holdArg.ready()) };
+      await step('return 0;'); bar.at40 = await look();
+      await step('fakeStage.percent = a;', 30); bar.lower = (await look()).load;
       release();
-      await page.waitForFunction(() => window.roOpeningPreload.progress()?.done === true, null, { timeout: 10000 });
-      await page.waitForFunction(() => !document.getElementById('worldMapTravelCinematic').hasAttribute('data-loading'), null, { timeout: 5000 }).catch(() => {});
-      bar.after = await page.evaluate(() => document.getElementById('worldMapTravelCinematic').hasAttribute('data-loading'));
+      if (!saveData) await page.waitForFunction(() => window.roOpeningPreload.progress()?.done === true, null, { timeout: 10000 });
+      await step('return 0;'); bar.bytes = (await look()).load;
+      await step('fakeStage.percent = a;', 100); bar.cap = (await look()).load;
+      await step('fakeStage.state = "ready";'); bar.ready = { ...(await look()), readyNow: await page.evaluate(() => window.holdArg.ready()) };
+      await page.evaluate(() => window.holdArg.paint(false)); bar.off = await look();
+      await page.evaluate(() => { fakeStage.state = 'loading'; fakeStage.percent = 5; }); await step('return 0;'); bar.again = (await look()).load;
+      bar.closedHold = await page.evaluate(() => { odinSightWanted = false; return travelHold({ mapId: 'pay_fild01', name: '斐揚原野' }); });
     }
     release();
-    return { told, bar, lists };
+    return { told, lists, primed, passed, bar, name: await page.evaluate(() => mapDisplayName('pay_fild01', '斐揚原野')) };
   } finally { await context.close(); await new Promise(resolve => fixture.server.close(resolve)); }
 }
 const bridged = async app => {
   const run = await bridge(app);
   assert.deepEqual(run.told, [['pay_fild01', true]], `過場一開始就把目的地交給預載（急件）${JSON.stringify(run.told)}`);
   assert.ok(run.lists.includes('pay_fild01'), `目的地地圖的清單有要 ${run.lists}`);
-  assert.deepEqual([run.bar?.on, run.bar?.load, run.bar?.line, run.bar?.after], [true, 0.04, '3px', false], `過場上有細線讀條、抓完收掉 ${JSON.stringify(run.bar)}`);
+  assert.deepEqual(run.primed, ['pay_fild01'], `過場一開始引擎就先載目的地 ${JSON.stringify(run.primed)}`);
+  assert.equal(run.passed, 'paint,ready', `眼開著：影片拿到定格條件 ${run.passed}`);
+  const b = run.bar;
+  assert.equal(b.readyWhileLoading, false, '引擎還在載：不放行');
+  const { bottom, width, ...at40 } = b.at40;
+  assert.deepEqual(at40, { on: true, load: '0.4', text: `正在進入 ${run.name}　40%`, shown: true, gold: true }, `定格時金色進度條、文字＝地名＋引擎進度 ${JSON.stringify(b.at40)}`);
+  assert.deepEqual([bottom, width], ['12%', '66%'], '進度條在底部 12%、寬 66%（這頁沒放影片，過場層藏著，算出值是百分比）');
+  assert.equal(b.lower, '0.4', '進度只增不減（引擎回報變小也不倒退）');
+  assert.equal(b.bytes, '0.9', `下載完而引擎還在載：下載位元組算到 90% ${b.bytes}`);
+  assert.equal(b.cap, '0.99', `引擎回報 100% 但還沒載完（onLoad 前）：停在 99% ${b.cap}`);
+  assert.deepEqual([b.ready.load, b.ready.text, b.ready.readyNow], ['1', `正在進入 ${run.name}　100%`, true], `引擎載完：100%、放行 ${JSON.stringify(b.ready)}`);
+  assert.deepEqual([b.off.on, b.off.shown], [false, false], `續播：進度條與文字收掉 ${JSON.stringify(b.off)}`);
+  assert.equal(b.again, '0.9', `下一次定格重新算（目前下載完 90%，不沿用上一次的 100%）${b.again}`);
+  assert.equal(b.closedHold, null, '眼關著：影片不等地圖');
 };
-void test('真頁面：彩虹橋過場一開始就預載目的地地圖、過場上有讀條', { timeout: 240000 }, () => bridged(null));
-void test('真頁面：彩虹橋——沒開過眼不預載、省流量模式不抓', { timeout: 240000 }, async () => {
+void test('真頁面：彩虹橋過場一開始就預載目的地地圖、引擎先載、3.5 秒定格的進度條', { timeout: 240000 }, () => bridged(null));
+void test('真頁面：彩虹橋——沒開過眼不預載、省流量模式不抓；省流量時開著眼引擎照載、關著眼不載', { timeout: 240000 }, async () => {
   const noEye = await bridge(null, { eye: false });
-  assert.deepEqual([noEye.told, noEye.lists.includes('pay_fild01')], [[], false], `沒開過眼：過場不預載 ${JSON.stringify(noEye)}`);
+  assert.deepEqual([noEye.told, noEye.lists.includes('pay_fild01'), noEye.primed, noEye.passed], [[], false, [], null], `沒開過眼：過場不預載、引擎不先載、影片不等 ${JSON.stringify(noEye)}`);
   const saver = await bridge(null, { saveData: true });
-  assert.deepEqual([saver.lists.includes('pay_fild01'), saver.bar], [false, null], `省流量：不抓目的地、沒有讀條 ${JSON.stringify(saver)}`);
+  assert.deepEqual([saver.lists.includes('pay_fild01'), saver.primed], [false, ['pay_fild01']], `省流量、眼開著：不預抓，引擎照載（抵達本來就要載）${JSON.stringify(saver)}`);
+  const saverClosed = await bridge(null, { saveData: true, closed: true });
+  assert.deepEqual([saverClosed.primed, saverClosed.passed], [[], null], `省流量、眼關著：引擎不先載、影片不等 ${JSON.stringify(saverClosed)}`);
 });
-const BRIDGE_HOOK = "    if (accepted && odinEyeSeen) { globalThis.roOpeningPreload?.map(destination.mapId, true); paintTravelLoad(); }\n";
+const notCut = async app => { const run = await bridge(app, { playing: true }); assert.deepEqual(run, { stops: 0, waiting: null }, `影片在播：3 秒期限不收掉過場 ${JSON.stringify(run)}`); };
+void test('真頁面：彩虹橋——影片在播時 C-1 的 3 秒期限不收過場（定格在 3.5 秒才到得了）', { timeout: 240000 }, () => notCut(null));
+void test('變異 capCutsFilm（3 秒期限照收在播的影片）必須紅', { timeout: 240000 }, () =>
+  assert.rejects(() => notCut(swap(APP, 'setTimeout(() => { if (!filmPlaying()) releaseWorldMapTravelBlock(); }, 3000);', 'setTimeout(releaseWorldMapTravelBlock, 3000);')), red('capCutsFilm')));
+void test('變異 filmPlayingNever（判不出影片在播）必須紅', { timeout: 240000 }, () =>
+  assert.rejects(() => notCut(swap(APP, "return !film.classList.contains('hidden') && film.dataset.presentation === 'playing';", 'return false;')), red('filmPlayingNever')));
+const BRIDGE_HOOK = '      globalThis.roOpeningPreload?.map(destination.mapId, true);\n';
+const PRIME = '      if (odinSightWanted || !globalThis.navigator?.connection?.saveData) odinRblStage?.prime?.(destination.mapId);\n';
 void test('變異 bridgeNeverPreloads（過場不預載）必須紅', { timeout: 240000 }, () => assert.rejects(() => bridged(swap(APP, BRIDGE_HOOK, '')), red('bridgeNeverPreloads')));
 void test('變異 bridgeNotUrgent（過場預載等閒置）必須紅', { timeout: 240000 }, () =>
-  assert.rejects(() => bridged(swap(APP, 'globalThis.roOpeningPreload?.map(destination.mapId, true); paintTravelLoad();', 'globalThis.roOpeningPreload?.map(destination.mapId); paintTravelLoad();')), red('bridgeNotUrgent')));
-void test('變異 bridgeNoBar（過場沒有讀條）必須紅', { timeout: 240000 }, () =>
-  assert.rejects(() => bridged(swap(APP, 'globalThis.roOpeningPreload?.map(destination.mapId, true); paintTravelLoad();', 'globalThis.roOpeningPreload?.map(destination.mapId, true);')), red('bridgeNoBar')));
-void test('變異 bridgeBarStays（抓完讀條不收）必須紅', { timeout: 240000 }, () =>
-  assert.rejects(() => bridged(swap(APP, 'const live = Boolean(p && !p.done && worldMapTravelPresentation?.isTransitionActive());', 'const live = Boolean(p && worldMapTravelPresentation?.isTransitionActive());')), red('bridgeBarStays')));
-void test('變異 bridgeBarNoFloor（讀條開頭看不到）必須紅', { timeout: 240000 }, () =>
-  assert.rejects(() => bridged(swap(APP, 'String(Math.max(0.04, p.loaded / (p.total || 1)))', 'String(p.loaded / (p.total || 1))')), red('bridgeBarNoFloor')));
-void test('變異 bridgeBarNoLoop（讀條不跟著更新）必須紅', { timeout: 240000 }, () =>
-  assert.rejects(() => bridged(swap(APP, ' requestAnimationFrame(paintTravelLoad); }', ' }')), red('bridgeBarNoLoop')));
+  assert.rejects(() => bridged(swap(APP, BRIDGE_HOOK, '      globalThis.roOpeningPreload?.map(destination.mapId);\n')), red('bridgeNotUrgent')));
 void test('變異 bridgeUngated（沒開過眼也預載）必須紅', { timeout: 240000 }, () =>
   assert.rejects(async () => { const run = await bridge(swap(APP, 'if (accepted && odinEyeSeen) {', 'if (accepted) {'), { eye: false }); assert.deepEqual(run.told, [], '沒開過眼：過場不預載'); }, red('bridgeUngated')));
+void test('變異 bridgeNeverPrimes（引擎不先載）必須紅', { timeout: 240000 }, () => assert.rejects(() => bridged(swap(APP, PRIME, '')), red('bridgeNeverPrimes')));
+void test('變異 primeIgnoresSaveData（關著眼省流量也先載）必須紅', { timeout: 240000 }, () =>
+  assert.rejects(async () => { const run = await bridge(swap(APP, PRIME, PRIME.replace('odinSightWanted || !globalThis.navigator?.connection?.saveData', 'true')), { saveData: true, closed: true }); assert.deepEqual(run.primed, [], '省流量、眼關著不先載'); }, red('primeIgnoresSaveData')));
+void test('變異 primeIgnoresOpenEye（省流量時開著眼也不載）必須紅', { timeout: 240000 }, () =>
+  assert.rejects(async () => { const run = await bridge(swap(APP, PRIME, PRIME.replace('odinSightWanted || ', '')), { saveData: true }); assert.deepEqual(run.primed, ['pay_fild01'], '省流量、眼開著照載'); }, red('primeIgnoresOpenEye')));
+const HOLD_MUTANTS = {
+  holdNotPassed: ['media.play(destination, travelHold(destination))', 'media.play(destination)'],
+  holdWhenClosed: ['  if (!odinEyeSeen || !odinSightWanted) return null;', '  if (!odinEyeSeen) return null;'],
+  holdIgnoresLoading: ["ready: () => stage.mapState(mapId) !== 'loading'", 'ready: () => true'],
+  shareGoesBack: ['travelHoldShare = Math.max(travelHoldShare, engine, Math.floor(bytes * 90));', 'travelHoldShare = Math.max(engine, Math.floor(bytes * 90));'],
+  shareNoBytes: ['travelHoldShare = Math.max(travelHoldShare, engine, Math.floor(bytes * 90));', 'travelHoldShare = Math.max(travelHoldShare, engine);'],
+  shareBytesWhole: ['Math.floor(bytes * 90)', 'Math.floor(bytes * 100)'],
+  readyNot100: ["stage.mapState(mapId) === 'ready' ? 100 :", "false ? 100 :"],
+  engine100Early: ['Math.min(99, Number(stage.loadPercent()) || 0)', '(Number(stage.loadPercent()) || 0)'],
+  shareNotReset: ['  if (!on) { travelHoldShare = 0; return; }', '  if (!on) return;'],
+  statusStays: ["  status.classList.toggle('hidden', !on);\n", ''],
+  noHoldAttr: ["  overlay.toggleAttribute('data-hold', on);\n", ''],
+  textWithoutName: ['`正在進入 ${name}　${travelHoldShare}%`', '`正在進入　${travelHoldShare}%`'],
+};
+for (const [name, [from, to]] of Object.entries(HOLD_MUTANTS))
+  void test(`變異 ${name} 必須紅`, { timeout: 240000 }, () => assert.rejects(() => bridged(swap(APP, from, to)), red(name)));

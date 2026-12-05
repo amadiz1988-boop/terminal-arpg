@@ -613,6 +613,7 @@
     "scripts/test-flow-ast.mjs",
     "scripts/test-g211-account-viewer-takeover-mutations.mjs",
     "scripts/test-g211-account-viewer-takeover.mjs",
+    "scripts/test-g211-bridge-hold.mjs",
     "scripts/test-g211-cli-shutdown.mjs",
     "scripts/test-g211-cold-gone.mjs",
     "scripts/test-g211-damage-bounds-browser.mjs",

@@ -7147,7 +7147,7 @@ async function ensureWorldMapTravelPresentation() {
   const media = await ensureHeimdallMedia();
   if (worldMapTravelPresentation) return worldMapTravelPresentation;
   worldMapTravelPresentation = createWorldMapTeleportPresentation({
-    playPresentation: destination => worldMapTravelWaiting ? Promise.resolve() : media.play(destination),
+    playPresentation: destination => worldMapTravelWaiting ? Promise.resolve() : media.play(destination, travelHold(destination)),
     stopPresentation: () => media.stop(),
     showFallback: destination => { if (!worldMapTravelWaiting) media.showFallback(destination); },
     pauseBgm: () => $('#bgm').pause(),
@@ -7156,7 +7156,9 @@ async function ensureWorldMapTravelPresentation() {
       if (stage === 'PREFLIGHT_PENDING') {
         worldMapTravelWaiting = false;
         clearWorldMapTravelBlockTimer();
-        worldMapTravelBlockTimer = setTimeout(releaseWorldMapTravelBlock, 3000);
+        // C-1 releases a stalled presentation at 3 s. bridge-hold R4: a film that is playing is not stalled (it was cut at about 3 s, before its 3.5 s hold):
+        // it ends by itself (heimdall-media bounds playback and the hold), and its end releases the lock (WAIT_FOR_ARRIVAL below) or the arrival completes it.
+        worldMapTravelBlockTimer = setTimeout(() => { if (!filmPlaying()) releaseWorldMapTravelBlock(); }, 3000);
       }
       if (['IDLE', 'MAP_PORTAL_OPEN', 'ARRIVED'].includes(stage)) {
         clearWorldMapTravelBlockTimer();
@@ -7206,7 +7208,11 @@ async function ensureWorldMapTravelPresentation() {
     const accepted = acceptTravel(destination);
     // odin-smooth R3: the Heimdall film is Legacy's loading screen (MapRenderer.js:193-232 loads behind UI/Background.js's picture): the destination's
     // files are fetched while it plays (both sends, /api/grind-target and /api/world-map-teleport, start the film here); only after the eye was opened (no eye, no extra data).
-    if (accepted && odinEyeSeen) { globalThis.roOpeningPreload?.map(destination.mapId, true); paintTravelLoad(); }
+    if (accepted && odinEyeSeen) {
+      globalThis.roOpeningPreload?.map(destination.mapId, true);
+      // R4: Legacy itself loads it too (parsed, on the GPU: odin-rbl-stage prime) - for an open eye the arrival loads it anyway; a closed eye only off Save-Data.
+      if (odinSightWanted || !globalThis.navigator?.connection?.saveData) odinRblStage?.prime?.(destination.mapId);
+    }
     return accepted;
   };
   const acceptArrival = worldMapTravelPresentation.authoritativeArrival;
@@ -7226,9 +7232,6 @@ async function ensureWorldMapTravelPresentation() {
 let heimdallMediaPromise;
 let heimdallMedia;
 let worldMapTravelFilmTarget = '';
-// odin-smooth R3: the eye has been opened since this login (logout reloads the page); only then is a new map fetched ahead (no eye, no extra data).
-// Declared here, inside the world-map slice scripts/heimdall-browser-fixture.mjs runs.
-let odinEyeSeen = false;
 function ensureHeimdallMedia() {
   return heimdallMediaPromise ||= import('/heimdall-media.mjs').then(({ createHeimdallMedia }) => {
     heimdallMedia = createHeimdallMedia({
@@ -7244,15 +7247,38 @@ function prepareWorldMapTravelFilm(priority = 'low') {
   void ensureHeimdallMedia().then(media => media.preload(priority));
 }
 function primeWorldMapTravelFilm() { heimdallMedia?.unlock(); }
-// odin-smooth R3: the destination's download on the film, the thin line of the eye's wait (styles.css data-loading); bytes from roOpeningPreload, as the logo's bar.
-function paintTravelLoad() {
-  const overlay = $('#worldMapTravelCinematic'), p = globalThis.roOpeningPreload?.progress();
-  const live = Boolean(p && !p.done && worldMapTravelPresentation?.isTransitionActive());
-  overlay.toggleAttribute('data-loading', live);
-  if (live) { overlay.style.setProperty('--travel-load', String(Math.max(0.04, p.loaded / (p.total || 1)))); requestAnimationFrame(paintTravelLoad); }
-}
 function showWorldMapTravelFilm(visible) {
   if (!visible) heimdallMedia?.stop();
+}
+// odin-smooth R3: the eye has been opened since this login (logout reloads the page); only then is a new map fetched ahead (no eye, no extra data).
+// Declared here, with what reads it, inside the world-map slices scripts/heimdall-browser-fixture.mjs and scripts/test-g211-c1-overlay-cap.mjs run.
+let odinEyeSeen = false;
+// G8L-211 bridge-hold (R4, the user's pick): an open eye shows the destination after the film, so the film waits for it - at 3.5 s (the sword in, just lit, the
+// pose set; the same frame in all three endings) it holds while Legacy still loads the map, with Legacy's loading bar (UI/Background.js:299-331 setPercent,
+// fed by the map load's own MAP_PROGRESS, Renderer/MapRenderer.js:416-421), gold, 'into <map> NN%'; loaded, it plays on. A closed eye has nothing to wait for.
+function travelHold(destination) {
+  if (!odinEyeSeen || !odinSightWanted) return null;
+  const stage = odinRblStage, mapId = destination?.mapId;
+  if (!stage?.mapState) return null; // a map not primed (not in the tree, failed) is not waited for either: mapState null
+  return { ready: () => stage.mapState(mapId) !== 'loading', paint: on => paintTravelHold(on, stage, mapId, mapDisplayName(mapId, destination.name)) };
+}
+// The share is the larger of two real counts: Legacy's own load progress (files, then parse and GPU) and the destination's bytes already read by the
+// preload (roOpeningPreload, the same files; up to 90%: what is left after the download is Legacy's). It never goes back.
+let travelHoldShare = 0;
+function paintTravelHold(on, stage, mapId, name) {
+  const overlay = $('#worldMapTravelCinematic'), status = $('#worldMapTravelCinematicStatus');
+  overlay.toggleAttribute('data-hold', on);
+  status.classList.toggle('hidden', !on);
+  if (!on) { travelHoldShare = 0; return; }
+  const p = globalThis.roOpeningPreload?.progress(), bytes = p?.sized && p.total > 0 ? p.loaded / p.total : 0;
+  const engine = stage.mapState(mapId) === 'ready' ? 100 : Math.min(99, Number(stage.loadPercent()) || 0);
+  travelHoldShare = Math.max(travelHoldShare, engine, Math.floor(bytes * 90));
+  overlay.style.setProperty('--travel-load', String(travelHoldShare / 100));
+  status.textContent = `正在進入 ${name}　${travelHoldShare}%`;
+}
+function filmPlaying() {
+  const film = $('#worldMapTravelCinematic');
+  return !film.classList.contains('hidden') && film.dataset.presentation === 'playing';
 }
 // This deadline only releases presentation locks; the pushed arrival keeps its owner.
 let worldMapTravelBlockTimer = null;
