@@ -657,6 +657,12 @@ export function createRblStage({ scope, mapAlias = null, mapShift = null, tables
       lookScreen.x = x; lookScreen.y = y; lookScreen.width = Renderer.width; lookScreen.height = Renderer.height;
       if (!Camera.action.active) Camera.rotate(true);
     },
+    // 12/06 user: the turn lives in full screen only; leaving it (odin-fullscreen.mjs set, every way out) puts the view back as a map entry does
+    // (Camera.init, Camera.js:267-303: angle, height and zoom from the start; the stage's onLoad calls the same). 2nd package's pinch zoom resets here too.
+    cameraReset() {
+      this.cameraLook(null);
+      if (Camera.target) Camera.init(); // no map yet: nothing turned
+    },
     exploreSteer: dir => predict?.steer(dir),
     minimap: view => { minimapView = typeof view === 'function' ? view : null; }, // the explore minimap's frame (null: none)
     diagnostics: () => ({ map, booted, failure, missing: { ...missing.counts }, follower: follower?.GID ?? null, feed: feed?.diagnostics() ?? null,

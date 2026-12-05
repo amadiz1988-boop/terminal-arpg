@@ -1,7 +1,9 @@
-// G8L-211 camera drag (12/06, g211-camera-drag-eval PLAN §3 + 中控 §7: horizontal only, no pinch, explore only): one finger dragged on the eye's
-// picture outside the stick turns Legacy's camera, two taps on one spot turn it back, a map change resets it, a held stick follows the turned
+// G8L-211 camera drag (12/06, g211-camera-drag-eval PLAN §3 + 中控 §7: horizontal only, no pinch; 12/06 user: full screen only, exploring or
+// watching; the window never turns; leaving full screen by any way puts the camera back): one finger dragged on the eye's picture outside the stick
+// turns Legacy's camera, two taps on one spot turn it back, a map change resets it, a held stick follows the turned
 // screen, and nothing else on the eye (buttons, minimap, battle log, the enter card, screen sides) is taken by the drag. In real Chromium on the
-// real sources (odin-explore.mjs, odin-rbl-stage.mjs with the vendored Legacy Camera, game-glass.css), Playwright's manual clock.
+// real sources (odin-explore.mjs, odin-fullscreen.mjs, odin-rbl-stage.mjs with the vendored Legacy Camera, game-glass.css, odin-eye.css), wired as
+// app.js wires them (left -> cameraReset, look -> cameraLook), Playwright's manual clock.
 // Expected values come from Legacy, not from our code: the turn is Camera.js:384 (-dx / screen width * 720), the double click Camera.js:322-346
 // (500 ms, 10 px, back to 0), the map entry Camera.js:275-278 (0), the stick's turn JoystickCharacterControl.js:30-35 (mat2 by -direction * 45 deg)
 // with rAthena's direction table (path.hpp:16-27), the drag threshold Mobile.js:349 (10 px). CAMERA_SHOTS is not here: see REPORT (shoot script).
@@ -15,23 +17,23 @@ import { rblKeyOfPath } from '../ops/ro-stack/dashboard/rbl-client-static.mjs';
 
 const DASH = join(import.meta.dirname, '../ops/ro-stack/dashboard');
 const TYPES = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css' };
-const EXPLORE = 'odin-explore.mjs', STAGE = 'odin-rbl-stage.mjs', CSS = 'game-glass.css';
+const EXPLORE = 'odin-explore.mjs', STAGE = 'odin-rbl-stage.mjs', CSS = 'game-glass.css', FS = 'odin-fullscreen.mjs';
 const W = 390, H = 844, PW = 360, PH = 640; // the viewport, and the eye's panel (stage.size): different, so a resize to the window shows
 const read = path => readFileSync(join(DASH, path), 'utf8').replaceAll('\r\n', '\n');
 
-const PAGE = `<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="/${CSS}"><body style="margin:0">
+const PAGE = `<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="/${CSS}"><link rel="stylesheet" href="/odin-eye.css"><body style="margin:0">
 <main id="game"><section class="window combat-window odin-eye-full" id="win" data-odin-eye="open" style="position:relative;width:${W}px;height:${H}px;margin:0;padding:0">
 <div class="titlebar log-titlebar" style="position:absolute;left:0;top:0;right:0;height:40px"><button id="eyeBtn" type="button" style="width:80px;height:40px">eye</button></div>
 <div class="console" id="log" style="position:absolute;left:0;top:40px;right:0;bottom:0"></div>
 <div class="odin-eye-battle" style="position:absolute;right:0;top:60px;width:120px;height:120px"><div class="console" id="battle" style="height:100%;overflow:auto">b</div></div>
 <div class="odin-minimap" style="position:absolute;left:30px;top:60px;width:100px;height:100px"><button type="button" id="mmFold" style="width:40px;height:40px">m</button></div>
-<div class="odin-fs-bar" style="position:absolute;right:30px;top:200px"><button type="button" id="fsBtn" style="width:44px;height:44px">f</button></div>
 </section></main><script type="module">
 const out = window.__out = { ready: false };
 try {
   const V = '/vendor/rbl/';
   const { createRblStage } = await import('/odin-rbl-stage.mjs');
   const { createOdinExplore } = await import('/odin-explore.mjs');
+  const { createOdinFullscreen } = await import('/odin-fullscreen.mjs');
   const { default: MapRenderer } = await import(V + 'Renderer/MapRenderer.js');
   const { default: Renderer } = await import(V + 'Renderer/Renderer.js');
   const { default: Camera } = await import(V + 'Renderer/Camera.js');
@@ -57,6 +59,9 @@ try {
   window.x = createOdinExplore({ win: document.getElementById('win'), charId: () => 7, viewerToken: () => 'tok', storage: null,
     camera: () => { window.cameraReads++; return stage.cameraDirection(); }, look: (x, y) => stage.cameraLook(x, y), predict: dir => stage.exploreSteer?.(dir),
     post: (cid, body) => { window.sent.push(body); return Promise.resolve({}); } });
+  window.left = () => stage.cameraReset(); // app.js loadOdinExplore's left (a scenario may make it throw)
+  window.fs = createOdinFullscreen({ win: document.getElementById('win'), canvas: () => stage.canvas, left: () => window.left() });
+  window.resetNoMap = () => { const target = Camera.target; Camera.target = null; try { stage.cameraReset(); return 'ok'; } catch (error) { return String(error); } finally { Camera.target = target; } };
   window.cam = () => ({ yaw: Camera.angleFinal[1], pitch: Camera.angleFinal[0], zoom: Camera.zoomFinal, dir: Camera.direction, active: Camera.action.active,
     canvas: [stage.canvas.width, stage.canvas.height, Renderer.width, Renderer.height, Renderer.vFov], proj: Array.from(Camera.projection),
     idle: Mouse.screen === idle, intersect: Mouse.intersect, looker: window.x.diagnostics().looker, entityDir: Session.Entity.direction });
@@ -114,11 +119,20 @@ async function run(served, scenario) {
     await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
     await page.evaluate(() => window.x.update({ allowed: true, dir: null, near: [] }));
     await page.clock.runFor(1000); // Camera.init's MapRenderer import has set the zoom; the camera rests at 0
+    assert.equal(await page.evaluate(() => window.fs.mode()), 'window', 'the fully open eye starts in its window');
+    if (scenario.screen !== 'window') await fullScreen(page); // the turn is full screen's (12/06 user); a scenario that needs the window says so
     await scenario(page);
     assert.deepEqual(errors, []);
   } finally { await context.close(); overrides = {}; }
 }
 const cam = page => page.evaluate(() => window.cam());
+const fsButton = (page, name) => page.evaluate(n => { const b = document.querySelector(`.odin-fs-${n}`); return b.hidden ? null : (b.click(), true); }, name);
+// The player's 全螢幕 button (odin-fullscreen.mjs actions.full): portrait full screen, html.odin-fs.
+async function fullScreen(page) {
+  assert.equal(await fsButton(page, 'full'), true, 'the full-screen button shows in the window');
+  await page.clock.runFor(100);
+  assert.deepEqual(await page.evaluate(() => [window.fs.mode(), document.documentElement.classList.contains('odin-fs')]), ['portrait', true]);
+}
 const moves = page => page.evaluate(() => window.sent.filter(s => s.action === 'explore_move').map(s => s.dir ?? null));
 const near = (actual, expected, what) => assert.ok(Math.abs(actual - expected) < 1e-6, `${what}: ${actual} != ${expected}`);
 // A mouse drag (one pointer, pointerType mouse) from (x, y) by the given steps, each followed by frames.
@@ -128,7 +142,7 @@ async function drag(page, x, y, steps) {
   await page.mouse.up(); await page.clock.runFor(1000);
 }
 // Turn the camera to `yaw` degrees with a real drag: past the 10 px threshold, then -yaw / 720 of the panel's width (Camera.js:384).
-const turnTo = (page, yaw) => drag(page, 200, 400, [[12, 0], [12 - (yaw / 720) * PW, 0]]);
+const turnTo = (page, yaw, x = 200, y = 400) => drag(page, x, y, [[12, 0], [12 - (yaw / 720) * PW, 0]]);
 
 // C1 a drag on the picture turns the camera by Legacy's own amount (Camera.js:384, counted from where it became a drag: Mobile.js:349), the
 // canvas, its panel size and its projection stay the eye's (PLAN §2.3-1), nothing is sent to the server (no stick held), and once the finger is
@@ -268,16 +282,13 @@ const keysAndTurn = async page => {
   near((await cam(page)).yaw, 0, 'the second finger does not turn');
   await touch('touchEnd', [a, { x: 350, y: 400, id: 1 }]); await page.clock.runFor(300);
 };
-// C7 not the camera's: a press on the full-screen button, the minimap, the title bar's button, the battle panel's log, the enter card, or within
-// 20 px of a screen side neither turns nor takes the finger; the buttons still get their click.
+// C7 not the camera's (full screen): a press on the turn / close buttons, the minimap, the enter card, or within 20 px of a screen side neither
+// turns nor takes the finger; the buttons still get their click (the minimap's fold, then 關閉全螢幕 back to the window).
 const others = async page => {
-  await page.evaluate(() => { window.clicks = []; for (const id of ['fsBtn', 'mmFold', 'eyeBtn']) document.getElementById(id).addEventListener('click', () => window.clicks.push(id)); });
-  const at = id => page.evaluate(i => { const r = document.getElementById(i).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, id);
-  for (const id of ['fsBtn', 'mmFold', 'eyeBtn']) { const [x, y] = await at(id); await page.mouse.click(x, y); }
-  assert.deepEqual(await page.evaluate(() => window.clicks), ['fsBtn', 'mmFold', 'eyeBtn'], 'buttons click');
+  await page.evaluate(() => { window.clicks = []; document.getElementById('mmFold').addEventListener('click', () => window.clicks.push('mmFold')); });
+  const at = selector => page.evaluate(q => { const r = document.querySelector(q).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, selector);
   await page.evaluate(() => window.x.update({ allowed: true, dir: null, near: [{ id: 5, dst: 'prt_in', d: 2 }] }));
-  const card = await page.evaluate(() => { const r = document.querySelector('.odin-explore-enter').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
-  const starts = [await at('fsBtn'), await at('mmFold'), [60, 110], await at('eyeBtn'), [W - 60, 120], card, [10, 400], [W - 10, 400]];
+  const starts = [await at('.odin-fs-wide'), await at('.odin-fs-close'), await at('#mmFold'), [60, 110], await at('.odin-explore-enter'), [10, 400], [W - 10, 400]];
   for (const [x, y] of starts) {
     await page.mouse.move(x, y); await page.mouse.down(); await page.clock.runFor(30);
     assert.equal((await cam(page)).looker, null, `press at (${x},${y}) is not the camera's`);
@@ -285,9 +296,16 @@ const others = async page => {
     near((await cam(page)).yaw, 0, `drag from (${x},${y})`);
   }
   assert.equal(await page.evaluate(() => window.sent.filter(s => s.action === 'explore_enter').length), 1, 'the enter card still enters');
+  // Another .console in the window (the battle panel's log: hidden in full screen by odin-eye.css, pressed here as if a layout showed it) is not the picture.
+  await page.evaluate(() => document.getElementById('battle').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 9, clientX: 300, clientY: 100 })));
+  assert.equal((await cam(page)).looker, null, 'the battle log is not the camera picture');
+  const [mx, my] = await at('#mmFold'); await page.mouse.click(mx, my);
+  assert.deepEqual(await page.evaluate(() => window.clicks), ['mmFold'], 'the minimap button clicks');
+  const [cx, cy] = await at('.odin-fs-close'); await page.mouse.click(cx, cy); await page.clock.runFor(100);
+  assert.equal(await page.evaluate(() => window.fs.mode()), 'window', 'the close button clicks');
 };
-// C8 the camera is let go whenever the drag cannot finish: the explore ends mid-drag, the window blurs, the pointer is cancelled. A press that
-// never moved and is cancelled right after a tap on the same spot is not a second tap.
+// C8 the camera is let go whenever the drag cannot finish: the window blurs, the pointer is cancelled. A press that never moved and is cancelled
+// right after a tap on the same spot is not a second tap. The explore ending (Native: watching) mid-drag does not end it (watching turns too).
 const letGo = async page => {
   await turnTo(page, -90);
   await page.mouse.move(200, 400); await page.mouse.down(); await page.mouse.up();
@@ -296,33 +314,98 @@ const letGo = async page => {
   await page.mouse.up(); await page.clock.runFor(1000);
   const cancelled = await cam(page);
   near(cancelled.yaw, -90, 'a cancelled press is not a tap'); assert.equal(cancelled.looker, null); assert.equal(cancelled.idle, true);
-  for (const end of ['revoke', 'blur', 'cancel']) {
-    await page.evaluate(() => window.x.update({ allowed: true, dir: null, near: [] }));
+  for (const end of ['blur', 'cancel']) {
     await page.mouse.move(200, 400); await page.mouse.down(); await page.mouse.move(230, 400); await page.clock.runFor(50);
     const held = await cam(page);
     assert.equal(held.active, true, `${end}: held`);
     await page.evaluate(([how, id]) => {
-      if (how === 'revoke') window.x.update({ allowed: false });
-      else if (how === 'blur') window.dispatchEvent(new Event('blur'));
+      if (how === 'blur') window.dispatchEvent(new Event('blur'));
       else document.getElementById('win').dispatchEvent(new PointerEvent('pointercancel', { bubbles: true, pointerId: id }));
     }, [end, held.looker]);
     await page.clock.runFor(50);
     const after = await cam(page);
     assert.deepEqual([after.active, after.looker, after.idle, after.intersect], [false, null, true, true], `${end}: let go`);
-    await page.mouse.up(); await page.clock.runFor(300);
+    await page.mouse.up(); await page.clock.runFor(600); // past Legacy's 500 ms double click (Camera.js:323) since this press
+  }
+  near((await cam(page)).yaw, -90, 'still turned');
+  await page.mouse.move(200, 400); await page.mouse.down(); await page.mouse.move(230, 400); await page.clock.runFor(50);
+  await page.evaluate(() => window.x.update({ allowed: false })); await page.clock.runFor(50);
+  await page.mouse.move(252.5, 400); await page.clock.runFor(200); await page.mouse.up(); await page.clock.runFor(1000);
+  near((await cam(page)).yaw, -90 - (22.5 / PW) * 720, 'the explore ending mid-drag: the finger keeps turning');
+};
+// C9 the window (the fully open eye, not full screen) never turns, exploring or watching (12/06 user); the picture takes no browser pan in full
+// screen only (#log is a scroll box: its own touch-action decides).
+const touchAction = page => page.evaluate(() => [getComputedStyle(document.getElementById('win')).touchAction, getComputedStyle(document.getElementById('log')).touchAction]);
+const windowStays = async page => {
+  assert.equal((await touchAction(page))[1], 'auto', 'the window\'s log scrolls as before');
+  for (const allowed of [true, false]) {
+    await page.evaluate(a => window.x.update({ allowed: a, dir: null, near: [] }), allowed);
+    await drag(page, 200, 400, [[12, 0], [80, 0]]);
+    const after = await cam(page);
+    near(after.yaw, 0, `the window does not turn (${allowed ? 'exploring' : 'watching'})`); assert.equal(after.looker, null);
+    await page.mouse.move(200, 400); await page.mouse.down(); await page.clock.runFor(30);
+    assert.equal((await cam(page)).looker, null, 'a press in the window is not taken (the log keeps its own scroll)');
+    await page.mouse.up(); await page.clock.runFor(600);
+    await page.mouse.move(200, 400); await page.mouse.down(); await page.mouse.up(); await page.mouse.down(); await page.mouse.up(); await page.clock.runFor(1000);
+    assert.equal((await cam(page)).active, false, 'a tap in the window is not the camera\'s');
   }
 };
-// C9 watching (the eye fully open, Native not allowing an explore: §7-3) does not turn, and the page is not locked (no touch-action change);
-// while exploring the window and its picture take no browser pan (touch-action none).
+windowStays.screen = 'window';
+// C10 watching (Native not allowing an explore) in full screen turns too (12/06 user), with no browser pan on the picture.
 const watching = async page => {
-  const touchAction = () => page.evaluate(() => [getComputedStyle(document.getElementById('win')).touchAction, getComputedStyle(document.getElementById('log')).touchAction]);
-  assert.deepEqual(await touchAction(), ['none', 'none'], 'exploring');
   await page.evaluate(() => window.x.update({ allowed: false }));
-  assert.deepEqual(await touchAction(), ['auto', 'auto'], 'watching');
-  await drag(page, 200, 400, [[12, 0], [80, 0]]);
-  near((await cam(page)).yaw, 0, 'watching does not turn');
+  assert.equal(await page.evaluate(() => window.x.diagnostics().shown), false, 'watching: no stick');
+  assert.deepEqual(await touchAction(page), ['none', 'none'], 'full screen');
+  await turnTo(page, -90);
+  const after = await cam(page);
+  near(after.yaw, -90, 'watching turns in full screen'); assert.equal(after.dir, -2);
+  assert.deepEqual(await page.evaluate(() => window.sent), [], 'nothing sent');
 };
-const SCENARIOS = { turns, vertical, straighten, mapReset, stickTable, holdAndTurn, keysAndTurn, others, letGo, watching };
+// C11 every way out of full screen puts the camera back (yaw 0, Camera.init's, as a map entry) and lets the finger go: 關閉全螢幕, the browser's own
+// exit (Esc / back: fullscreenchange), the eye closing (odin-eye.js drops odin-eye-full); a turn between portrait and landscape keeps it. A finger
+// still down when full screen ends does not turn the window.
+const exitReset = async page => {
+  // iPhone Safari's way (no element full screen: the CSS layout alone, odin-fullscreen.mjs enterScreen), so the phone can be turned here.
+  await page.evaluate(() => { document.documentElement.requestFullscreen = undefined; document.documentElement.webkitRequestFullscreen = undefined; });
+  await fullScreen(page);
+  const turned = async what => { await turnTo(page, -90); near((await cam(page)).yaw, -90, `${what}: turned`); };
+  const back = async what => {
+    await page.clock.runFor(1000);
+    const after = await cam(page);
+    near(after.yaw, 0, `${what}: yaw back`); assert.equal(after.dir, 0, `${what}: Camera.direction`); assert.equal(after.active, false);
+    assert.equal(await page.evaluate(() => document.documentElement.classList.contains('odin-fs')), false, `${what}: out of full screen`);
+  };
+  await turned('portrait');
+  await page.setViewportSize({ width: H, height: W }); await page.clock.runFor(500); // the phone turned (odin-fullscreen.mjs turned)
+  assert.equal(await page.evaluate(() => window.fs.mode()), 'landscape', 'turned to landscape');
+  near((await cam(page)).yaw, -90, 'portrait -> landscape keeps the turn');
+  await turnTo(page, 90, 400, 200); // landscape turns: +90 back to 0, then -90 again
+  near((await cam(page)).yaw, 0, 'landscape turns');
+  await turnTo(page, -90, 400, 200);
+  near((await cam(page)).yaw, -90, 'landscape: turned');
+  assert.equal(await fsButton(page, 'close'), true); await back('close button');
+  await page.setViewportSize({ width: W, height: H }); await page.clock.runFor(200);
+  await fullScreen(page); await turned('again');
+  await page.evaluate(() => document.dispatchEvent(new Event('fullscreenchange'))); await back('the browser leaving full screen');
+  await fullScreen(page); await turned('eye');
+  await page.evaluate(() => document.getElementById('win').classList.remove('odin-eye-full')); await back('the eye closing');
+  await page.evaluate(() => document.getElementById('win').classList.add('odin-eye-full')); await page.clock.runFor(100);
+  await fullScreen(page);
+  await page.mouse.move(200, 400); await page.mouse.down(); await page.mouse.move(230, 400); await page.clock.runFor(50);
+  assert.equal((await cam(page)).active, true, 'held');
+  assert.equal(await fsButton(page, 'close'), true); await page.clock.runFor(50);
+  assert.deepEqual(await page.evaluate(() => [window.fs.mode(), window.cam().active, window.cam().idle]), ['window', false, true], 'let go as full screen ends');
+  for (const x of [300, 350]) { await page.mouse.move(x, 400); await page.clock.runFor(200); }
+  await page.mouse.up(); await back('a finger still down');
+  assert.equal((await cam(page)).looker, null);
+  assert.equal(await page.evaluate(() => window.resetNoMap()), 'ok', 'no map yet: nothing to put back, no throw');
+  await page.evaluate(() => { window.left = () => { throw new Error('stage'); }; });
+  await fullScreen(page);
+  assert.equal(await fsButton(page, 'close'), true); await page.clock.runFor(100);
+  assert.equal(await page.evaluate(() => window.fs.mode()), 'window', 'close still works when the stage throws');
+};
+exitReset.screen = 'window';
+const SCENARIOS = { turns, vertical, straighten, mapReset, stickTable, holdAndTurn, keysAndTurn, others, letGo, windowStays, watching, exitReset };
 for (const [name, scenario] of Object.entries(SCENARIOS)) void test(`camera drag ${name}`, { timeout: 120000 }, () => run({}, scenario));
 
 const mutate = (path, from, to) => () => { const source = read(path); assert.equal(source.split(from).length, 2, `mutation anchor: ${from}`); return { [path]: source.replace(from, () => to) }; };
@@ -341,7 +424,7 @@ const MUTANTS = {
   noEdge: [mutate(EXPLORE, 'if (event.clientX < EDGE || event.clientX > view.innerWidth - EDGE) return;', ''), others],
   noRightEdge: [mutate(EXPLORE, ' || event.clientX > view.innerWidth - EDGE) return;', ') return;'), others],
   slopXOnly: [mutate(EXPLORE, ' && Math.abs(event.clientY - lookY) <= LOOK_SLOP) return;', ') return;'), vertical],
-  secondFingerTakes: [mutate(EXPLORE, 'if (!shown || looker !== null ||', 'if (!shown ||'), keysAndTurn],
+  secondFingerTakes: [mutate(EXPLORE, 'if (!screen() || looker !== null ||', 'if (!screen() ||'), keysAndTurn],
   keysNoBeat: [mutate(EXPLORE, 'const on = pointer !== null || keys.size > 0;', 'const on = pointer !== null;'), keysAndTurn],
   beatNeverStops: [mutate(EXPLORE, 'else if (!on && beatTimer !== null) { view.clearInterval(beatTimer); beatTimer = null; }', ''), holdAndTurn],
   cancelIsTap: [mutate(EXPLORE, "lookEnd(type === 'pointerup')", 'lookEnd(true)'), letGo],
@@ -350,14 +433,24 @@ const MUTANTS = {
   endWithoutLook: [mutate(STAGE, 'if (lookHeld) { Mouse.screen', 'if (true) { Mouse.screen'), letGo],
   anyConsole: [mutate(EXPLORE, "picture?.parentElement !== win", '!picture'), others],
   anyTarget: [mutate(EXPLORE, ' || picture?.parentElement !== win) return;', ') return;'), others],
-  whileWatching: [mutate(EXPLORE, 'if (!shown || looker !== null ||', 'if (looker !== null ||'), watching],
+  windowTurns: [mutate(EXPLORE, 'if (!screen() || looker !== null ||', 'if (looker !== null ||'), windowStays],
+  exploreOnly: [mutate(EXPLORE, 'if (!screen() || looker !== null ||', 'if (!screen() || !shown || looker !== null ||'), watching],
+  fsClassWrong: [mutate(EXPLORE, "classList.contains('odin-fs')", "classList.contains('odin-explore-lock')"), watching],
+  moveAfterExit: [mutate(EXPLORE, 'if (!screen()) { lookEnd(false); return; }', ''), exitReset],
+  revokeEndsLook: [mutate(EXPLORE, 'if (!show) { keys.clear(); release(); } else', 'if (!show) { keys.clear(); release(); lookEnd(false); } else'), letGo],
+  noReset: [mutate(FS, 'try { left(); } catch', 'try { /* */ } catch'), exitReset],
+  resetOnEveryMode: [mutate(FS, 'if (was && !screen) { leaveScreen(); try { left(); }', 'try { left(); } catch { /* */ } if (was && !screen) { leaveScreen(); try { /* */ }'), exitReset],
+  leftUncaught: [mutate(FS, 'try { left(); } catch { /* the stage', 'left(); try { /* */ } catch { /* the stage'), exitReset],
+  resetNoInit: [mutate(STAGE, 'if (Camera.target) Camera.init();', ''), exitReset],
+  resetNoTargetGuard: [mutate(STAGE, 'if (Camera.target) Camera.init();', 'Camera.init();'), exitReset],
+  resetKeepsHold: [mutate(STAGE, 'this.cameraLook(null);', ''), exitReset],
   noBeat: [mutate(EXPLORE, 'if (on && beatTimer === null) beatTimer', 'if (false) beatTimer'), holdAndTurn],
   beatResends: [mutate(EXPLORE, 'if (dir !== want) steer(dir);', 'steer(dir);'), holdAndTurn],
-  revokeKeepsLook: [mutate(EXPLORE, 'release(); lookEnd(false); } else', 'release(); } else'), letGo],
   blurKeepsLook: [mutate(EXPLORE, 'const letGo = () => { keys.clear(); release(); lookEnd(false); };', 'const letGo = () => { keys.clear(); release(); };'), letGo],
   stickUnturned: [mutate(EXPLORE, 'return (((screen + (camera | 0)) % 8) + 8) % 8;', 'return ((screen % 8) + 8) % 8;'), stickTable],
   stickTurnedWrongWay: [mutate(EXPLORE, 'return (((screen + (camera | 0)) % 8) + 8) % 8;', 'return (((screen - (camera | 0)) % 8) + 8) % 8;'), stickTable],
-  panAllowed: [mutate(CSS, 'html.odin-explore-lock #game .combat-window.odin-eye-full, html.odin-explore-lock #game .combat-window.odin-eye-full > #log { touch-action: none; }', ''), watching],
+  panAllowed: [mutate(CSS, 'html.odin-fs #game .combat-window.odin-eye-full > #log { touch-action: none; }', ''), watching],
+  panOffInWindow: [mutate(CSS, 'html.odin-fs #game .combat-window.odin-eye-full > #log { touch-action: none; }', '#game .combat-window.odin-eye-full > #log { touch-action: none; }'), windowStays],
 };
 for (const [name, [served, scenario]] of Object.entries(MUTANTS)) void test(`mutant killed: ${name}`, { timeout: 120000 }, async () => {
   await assert.rejects(run(served(), scenario), error => error?.code === 'ERR_ASSERTION', `survived: ${name}`);

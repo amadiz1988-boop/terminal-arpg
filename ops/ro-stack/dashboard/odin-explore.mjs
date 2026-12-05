@@ -64,6 +64,7 @@ export function createOdinExplore({ doc = globalThis.document, win, charId, view
   let want = null, sent = null, lastAt = -Infinity, timer = null, keepTimer = null, latestId = null, enterId = null, armed = false;
   let pointer = null, origin = null, sx = 0, sy = 0, beatTimer = null, looker = null, lookX = 0, lookY = 0, turning = false;
   const keys = new Set();
+  const screen = () => doc.documentElement.classList.contains('odin-fs');
 
   function post1(body, failed) {
     const cid = charId(), token = viewerToken();
@@ -156,7 +157,7 @@ export function createOdinExplore({ doc = globalThis.document, win, charId, view
         want = null; sent = null; predict(null); view.clearTimeout(timer); view.clearTimeout(keepTimer); timer = keepTimer = null;
         if (armed) { armed = false; enterId = null; arm(0); }
       }
-      if (!show) { keys.clear(); release(); lookEnd(false); } else if (!storage?.getItem?.(HINT_KEY)) { hint.hidden = false; try { storage?.setItem?.(HINT_KEY, '1'); } catch { /* private mode */ } }
+      if (!show) { keys.clear(); release(); } else if (!storage?.getItem?.(HINT_KEY)) { hint.hidden = false; try { storage?.setItem?.(HINT_KEY, '1'); } catch { /* private mode */ } }
     }
     const offer = show ? near[0] : null;
     enter.hidden = !offer;
@@ -191,19 +192,21 @@ export function createOdinExplore({ doc = globalThis.document, win, charId, view
   }
   zone.addEventListener('pointermove', move);
   for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) zone.addEventListener(type, event => { if (event.pointerId === pointer) release(); });
-  // Camera drag (12/06, g211-camera-drag-eval PLAN §3): one finger on the eye's picture (its LOG area, win > .console; not the title bar,
-  // a battle panel's log, the minimap or the full-screen bar, and not within EDGE px of a screen side, Safari's back swipe) turns the camera,
+  // Camera drag (12/06, g211-camera-drag-eval PLAN §3; 12/06 user: in full screen only, html.odin-fs, exploring or watching; the window never
+  // turns and leaving full screen puts the camera back, odin-fullscreen.mjs left -> the stage's cameraReset): one finger on the eye's picture
+  // (its LOG area, win > .console; not the title bar, a battle panel's log, the minimap or the full-screen bar, and not within EDGE px of a screen side, Safari's back swipe) turns the camera,
   // Legacy's right-button drag (MapControl.js:200-202). Legacy's phone turns with two fingers (Mobile.js:250-254, :346-352); here the other
   // thumb is on the stick, so one finger does it. Past LOOK_SLOP px it is a drag (Mobile.js:349), from where it is then, as Legacy starts it.
   win?.addEventListener('pointerdown', event => {
     const picture = event.target?.closest?.('.console');
-    if (!shown || looker !== null || picture?.parentElement !== win) return; // #log holds text rows only (app.js renderEventDelta)
+    if (!screen() || looker !== null || picture?.parentElement !== win) return; // #log holds text rows only (app.js renderEventDelta)
     if (event.clientX < EDGE || event.clientX > view.innerWidth - EDGE) return;
     looker = event.pointerId; lookX = event.clientX; lookY = event.clientY; turning = false;
     win.setPointerCapture?.(looker);
   });
   win?.addEventListener('pointermove', event => {
     if (event.pointerId !== looker) return;
+    if (!screen()) { lookEnd(false); return; } // full screen ended under the finger: the window does not turn
     if (!turning && Math.abs(event.clientX - lookX) <= LOOK_SLOP && Math.abs(event.clientY - lookY) <= LOOK_SLOP) return;
     turning = true;
     look(event.clientX, event.clientY);
