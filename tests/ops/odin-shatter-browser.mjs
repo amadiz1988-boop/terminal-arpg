@@ -47,9 +47,9 @@ export async function shatterPage(browser, { width = 390, height = 844, safe = t
   await page.addScriptTag({ content: fs.readFileSync(new URL('../../ops/ro-stack/dashboard/odin-eye-text.js', import.meta.url), 'utf8') });
   await page.addScriptTag({ content: code });
   await page.evaluate(() => { window.eye = window.roOdinEye.mount(window.fixture.options); });
-  // Click the real DOM button without auto-waiting for moving graphics.
-  // 三段（12/01）：半開時舊的「關」＝連按兩下（半開 → 全開 → 關）；關眼與過場中仍是按一下。
-  page.toggle = () => page.evaluate(() => { const b = document.getElementById('odinEyeToggle'), s = window.eye.state(); b.click(); if (s.phase === 'open' && s.level === 'half') b.click(); });
+  // R4b（12/05 使用者）：按鈕在過場跑完前不收（odin-eye-full.test.ts「R4b 過場跑完才收下一下」驗）。
+  // 本檔驗的是碎片／遮罩的可逆時間軸與接縫，走控制器的 toggle()（半開↔關、關到一半再開＝反向），與原本「半開時連按兩下」同一條 close()／open() 路徑。
+  page.toggle = () => page.evaluate(() => { window.eye.toggle(); });
   page.step = ms => page.evaluate(ms => window.fixture.step(ms), ms);
   page.snapshot = () => page.evaluate(() => ({
     mask: document.getElementById('log').style.maskImage,

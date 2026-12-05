@@ -161,8 +161,11 @@
       motionRate = opening ? 1 : -motionValue / 900;
     }
 
+    // R4b（使用者 12/05）：過場（關→半開、半開→全開、全開→關）跑完之前按鈕不收；時間軸到終點（或被暫停／跳過而收齊）就解鎖，不靠計時器
+    const busy = () => Boolean(raf) && st.field !== null && (st.closeAt !== null ? progress(now()) > 0 : st.opened && progress(now()) < motionEnd());
     function paintButton(th) {
-      const on = st.opened || st.wanted;
+      const on = st.opened || st.wanted, lock = busy();
+      if (button.disabled !== lock) button.disabled = lock; // 沿用 game-glass.css:164 的 button:disabled 變淡
       button.setAttribute('aria-pressed', on ? 'true' : 'false');
       button.title = !on ? '打開奧丁之眼' : st.full || st.closeAt !== null ? '關閉奧丁之眼' : '全開奧丁之眼'; // 三段：下一按要做什麼
       button.classList.toggle('is-on', on); if (!th) button.classList.toggle('is-full', on && st.full); // is-full 只在狀態改變時（不在每幀）
@@ -476,6 +479,7 @@
       hideDamage();
       setMask('');
       stopFrame();
+      paintButton(null); // 過場已收齊：立刻解鎖，不等下一幀
     }
     function onVisibility() {
       if (!laidOut()) { pause(); return; }
@@ -644,7 +648,7 @@
       st.rbl?.remove?.(); st.rbl = null;
     }
     function toggle() { if (st.opened || st.wanted) close(); else open(true); }
-    function cycle() { if (st.opened && !st.full && st.closeAt === null) full(); else toggle(); }
+    function cycle() { if (busy()) return; if (st.opened && !st.full && st.closeAt === null) full(); else toggle(); }
     button.addEventListener('click', cycle);
     paintButton(null);
     if (readStored(storage)) open(false); // 上次開著：直接回到開眼後的樣子，不重播震波
