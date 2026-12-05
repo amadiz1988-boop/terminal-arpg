@@ -214,6 +214,14 @@ describe.runIf(process.platform === 'win32')('deploy path form matrix', async ()
     if (form.refused) { check(r, form); return; }
     expect(r.status, r.stderr).toBe(0); expect(r.plan.files[0].loaded_by_node_at_start).toBe(false);
   }, 0);
+  test('server-read json under dashboard counts as loaded at start (R72: map.json was read as map.js)', async () => {
+    const f = fixture(); fs.rmSync(f.candidate, { recursive: true });
+    put(path.join(f.candidate, 'ops/ro-stack/dashboard/map.json'), '{"a":2}');
+    put(path.join(f.target, 'ops/ro-stack/server.mjs'), "readFileSync(new URL('./dashboard/map.json', import.meta.url));");
+    put(path.join(f.target, 'ops/ro-stack/dashboard/map.json'), '{"a":1}');
+    const r = await plan(f);
+    expect(r.status, r.stderr).toBe(0); expect(r.plan.files[0].loaded_by_node_at_start).toBe(true);
+  }, 0);
   test('unavailable volume is refused with an explicit reason', async () => {
     const f = fixture(), drive = 'ZYXWVUTSRQPONMLKJIHGF'.split('').find(x => !fs.existsSync(`${x}:/`));
     expect(drive).toBeDefined();

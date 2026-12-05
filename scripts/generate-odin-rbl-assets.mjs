@@ -160,7 +160,9 @@ export async function run(mode, { clientRoot, stage = null, log = console.log } 
   const world = { maps, aliases, shifts, effectIds: mapEffects.ids, ...mapNames({ maps, manifest, clientRoot, aliases }) };
   // R3: every monster Native can push (look-universe monster: spawns, summons, MVP slaves; scripts/data/look-universe.json) besides the covered
   // maps' spawns, so the stand-in for a sprite the tree lacks (odin-rbl-stage) is only for what the client itself lacks.
-  const mobs = [...new Set([...world.covered.flatMap(map => spawns.get(map) ?? []), ...readUniverse(repo).universe.monster.map(row => row.id)])].sort((a, b) => a - b);
+  // G8L-211 H2: and every 3D monster (look-universe model3d: mob_db ids with a .gr2 body; a script spawns them by variable ids), drawn from its model.
+  const mobs = [...new Set([...world.covered.flatMap(map => spawns.get(map) ?? []), ...readUniverse(repo).universe.monster.map(row => row.id),
+    ...readUniverse(repo).universe.model3d.map(row => row.id)])].sort((a, b) => a - b);
   // G8L-211 H4: every NPC class Native's sight can send (look-universe npc: the NPCs the loaded scripts place), drawn by Legacy's getBodyPath.
   const npcs = readUniverse(repo).universe.npc.map(row => row.id);
   // G8L-211 H3: every item a monster drops (look-universe item): its iteminfo row, msgstringtable 183 and its sprites; an id iteminfo lacks is Legacy's

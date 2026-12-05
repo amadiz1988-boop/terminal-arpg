@@ -21,22 +21,23 @@ const blankImports = text => text.replace(/(\bfrom\s*|\bimport\s*\(\s*|\bimport\
 void test('the generator is current: --check finds no stale or extra file', () => {
   const lines = [];
   assert.equal(run(['--check'], line => lines.push(line)), 0, lines.join('\n'));
-  assert.match(lines.at(-1), /^rbl vendor check OK: 359 files/); // G8L-211 H3: +9 (Item.js, ItemObject.js, 7 shells); M1: +4 (Pet.js, 3 shells)
+  assert.match(lines.at(-1), /^rbl vendor check OK: 360 files/); // G8L-211 H3: +9 (Item.js, ItemObject.js, 7 shells); M1: +4 (Pet.js, 3 shells); H2: +1 (the granny-ro-js package)
 });
 
 // G8L-211 H3: the closure gains a root, Engine/MapEngine/Item.js (the floor item handlers): +2 files (Item.js, Renderer/ItemObject.js), +7 automatic UI shells.
 // G8L-211 M1: and Engine/MapEngine/Pet.js (the pet handlers): +1 file, +3 automatic UI shells (PetEvolution, PetInformations, SlotMachine).
-void test('the closure is the one B0 measured plus H3 and M1: 235 files, 71 shader modules, 52 shells (3 by hand, 49 automatic)', () => {
+void test('the closure is the one B0 measured plus H3 and M1: 235 files, 71 shader modules, 52 shells (4 by hand, 48 automatic)', () => {
+  // G8L-211 H2: granny-ro-js/wasm became a hand shell (odin-rbl-env/granny-ro-js-wasm.js) with the npm package file beside it.
   const { out, manifest } = generate();
   assert.deepEqual([manifest.files, manifest.rawModules, manifest.stubs, manifest.handStubs, manifest.autoStubs], [EXPECTED.files, EXPECTED.raw, EXPECTED.stubs, EXPECTED.handStubs, EXPECTED.autoStubs]);
-  assert.equal(out.size, 235 + 71 + 52 + 1, 'files + raw modules + shells + the shell core');
+  assert.equal(out.size, 235 + 71 + 52 + 1 + 1, 'files + raw modules + shells + the shell core + the granny-ro-js package');
   assert.deepEqual(manifest.stubList.filter(s => s.hand).map(s => s.rel.replace('__stubs__/', '')).sort(), Object.keys(HAND_STUBS).sort());
   assert.deepEqual(walk(OUT).sort(), [...out.keys()].sort(), 'the vendor directory holds exactly the generated files');
   for (const root of ROOTS) assert.ok(manifest.sources.includes(root), root);
   // The three hand shells are the files in odin-rbl-env/ (the core is copied as it is), the other shells name only what their importers asked for.
   for (const [name, file] of Object.entries(HAND_STUBS)) assert.ok(statSync(join(HAND, file)).isFile(), `${name} -> odin-rbl-env/${file}`);
   assert.equal(lf(readFileSync(join(OUT, '__stubs__/_stub.js'), 'utf8')), lf(readFileSync(join(HAND, '_stub.js'), 'utf8')));
-  assert.equal(walk(HAND).length, 4);
+  assert.equal(walk(HAND).length, 5);
 });
 
 void test('upstream bodies are untouched: every vendored file equals its pinned fixture file once import strings are blanked', () => {
