@@ -409,4 +409,4 @@ function previewBagWindow(items, onActivate, hint = () => '雙擊存入倉庫', 
 }
 
 
-export {MERCHANT_FILM,FORGE_REACTION,REFINE_UI,REFINE_SOUND,forgeFilm,forgeSoundAllowed,forgeVolume,forgeQuake,forgeSparks,forgeSoundToggle,merchantFilm,merchantCheer,roWindow,itemIcon,tabs,quantityDialog,tradeConfirmDialog,bindDoubleActivate,previewBagWindow};
+export {FORGE_REACTION,REFINE_UI,REFINE_SOUND,forgeFilm,forgeSoundAllowed,forgeVolume,forgeQuake,forgeSparks,forgeSoundToggle,merchantFilm,merchantCheer,roWindow,itemIcon,tabs,quantityDialog,tradeConfirmDialog,bindDoubleActivate,previewBagWindow};

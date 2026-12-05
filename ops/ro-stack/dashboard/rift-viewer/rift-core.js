@@ -94,9 +94,7 @@ export function createTimeline({ delayMs = 300, maxQueued = 4096, serverClock = 
     renderedAt = at;
     // G8L-211 P1: Legacy's clocks for this frame (odin-rbl-adapter): Date.now() is localTime, Session.serverTick is at; each event plays at its own at.
     store.setTime(localTime, at);
-    // G8L-211 odin-smooth: a base is applied as it arrives, not after the playback delay: it names the map, and Legacy starts its map load on the
-    // packet, while the screen still changes (Renderer/MapRenderer.js:193-220). Every event after it keeps the delay.
-    while (pending.length && (pending[0].frame || pending[0].at <= at)) {
+    while (pending.length && pending[0].at <= at) {
       const item = pending.shift();
       if (item.frame) { store.base(item.frame); cues = []; ready = []; applied = []; }
       else {
@@ -112,9 +110,9 @@ export function createTimeline({ delayMs = 300, maxQueued = 4096, serverClock = 
       sink?.(item.event, item.frame); // a base comes as (undefined, frame)
       if (overBudget()) break;
     }
-    // Own walk on the live clock (no delay): its base has been applied by now (the loop above never leaves one waiting), the store and Legacy see it now.
+    // Own walk on the live clock (no delay), once its base has been applied (this frame or before): the store and Legacy see it now.
     const live = localTime - (serverClock.offset() ?? NaN);
-    if (fast.length && Number.isFinite(live)) {
+    if (fast.length && !pending[0]?.frame && Number.isFinite(live)) {
       store.setTime(localTime, live);
       for (const { event } of fast.splice(0)) { applySightEvent(store, event); states?.apply(event, store); sink?.(event); }
       store.setTime(localTime, renderedAt); // back to this frame's clocks (renderedAt is at)

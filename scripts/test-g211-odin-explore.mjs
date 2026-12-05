@@ -238,10 +238,8 @@ const ownWalk = async page => {
     for (const at of [1150, 1300, 1301, 1399, 1400]) log(at);
     return out;
   });
-  // G8L-211 odin-smooth (12/05 R2-2): a base is applied as it arrives, so the hero's own walk (which skips the buffer) no longer waits 300 ms behind it;
-  // every other event keeps the delay (the mob enters at 1300, its walk at 1400).
-  assert.deepEqual(fed, [[1150, ['base', 'mv:1', 'stop:1']], [1300, ['base', 'mv:1', 'stop:1', 'in:2']], [1301, ['base', 'mv:1', 'stop:1', 'in:2']], [1399, ['base', 'mv:1', 'stop:1', 'in:2']],
-    [1400, ['base', 'mv:1', 'stop:1', 'in:2', 'mv:2']]]);
+  assert.deepEqual(fed, [[1150, []], [1300, ['base', 'in:2', 'mv:1', 'stop:1']], [1301, ['base', 'in:2', 'mv:1', 'stop:1']], [1399, ['base', 'in:2', 'mv:1', 'stop:1']],
+    [1400, ['base', 'in:2', 'mv:1', 'stop:1', 'mv:2']]]);
 };
 // R10 loading screen (§8, §16-4; R2 12/05): an armed map change shows one of the user's 11 licensed loading pictures (lobby private tree at
 // /api/auction/assets/loading/, not the client's interface folder), picked at random over the whole list (UI/Background.js:255-257), whole
@@ -399,8 +397,7 @@ const MUTANTS = {
   noScrollRestore: [mutate(EXPLORE, "view.scrollTo?.(0, scrollY);", ''), lock],
   stickTakesGestures: [mutate(CSS, 'pointer-events: auto; touch-action: none;', 'pointer-events: auto;'), lock],
   ownWalkDelayed: [mutate(CORE, '(own(event) ? fast : pending).push', 'pending.push'), ownWalk],
-  // odin-smooth R2-2: a base no longer waits in the queue, so the guard this row removed (own walk held behind a waiting base) is gone from rift-core;
-  // base-before-walk is the order ownWalk itself checks.
+  ownWalkBeforeBase: [mutate(CORE, 'if (fast.length && !pending[0]?.frame && Number.isFinite(live))', 'if (fast.length && Number.isFinite(live))'), ownWalk],
   loadingNotShown: [mutate(SHELL, 'armedUntil = 0; showScreen();', 'armedUntil = 0;'), loading],
   loadingStaysArmed: [mutate(SHELL, 'armedUntil = 0; showScreen();', 'showScreen();'), loading],
   loadingNeverLeaves: [mutate(SHELL, '      dropScreen(); // :353-361', '      // :353-361'), loading],
