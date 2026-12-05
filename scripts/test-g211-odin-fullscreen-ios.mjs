@@ -66,7 +66,7 @@ function homeScreen({ shareTypes = null, shareEnds = 'ok', recorder = null, api 
 
 async function run(overrides, script, stand = {}) {
   const ctx = await browser.newContext(stand.desk ? { viewport: { width: 844, height: 390 }, acceptDownloads: true } // a computer: no touch, a wide window
-    : { ...devices['iPhone 13'], viewport: { width: 390, height: 664 }, acceptDownloads: true, timezoneId: 'Asia/Taipei' }); // a Taiwan player's phone
+    : { ...devices['iPhone 13'], viewport: { width: 390, height: stand.tall ? 844 : 664 }, acceptDownloads: true, timezoneId: 'Asia/Taipei' }); // a Taiwan player's phone
   const page = await ctx.newPage();
   const errors = [], downloads = [];
   page.on('pageerror', error => errors.push(error.message));
@@ -186,9 +186,8 @@ const videoShared = async page => {
 // 1970-01-01 08:00:01 +08) inside its tap, still portrait. E2 portrait 錄影: stop, the clip's sheet, 儲存影片 shares the mp4 inside its tap.
 // E3 a turn while recording stops and keeps the clip (its sheet); a preview stays through a turn; 關閉全螢幕 puts it away.
 const portraitPhoto = async page => {
-  await page.setViewportSize({ width: 390, height: 844 }); // the screenshot size (a tall phone); still portrait
   await press(page, '全螢幕');
-  assert.deepEqual((await look(page)).buttons, PORTRAIT);
+  assert.deepEqual((await look(page)).buttons, PORTRAIT_REC);
   await press(page, '拍照');
   const u = await look(page);
   assert.deepEqual([u.mode, u.shares.length, u.sheet], ['portrait', 0, { text: '照片已拍好', media: 'IMG', src: 'data:image/png;base64,', buttons: ['儲存照片', '關閉'] }], 'the photo waits in its preview');
@@ -293,7 +292,7 @@ const SCENARIOS = {
   photoRefused: [photoRefused, { shareTypes: ['image/png'], shareEnds: 'NotAllowedError' }], photoCancelled: [photoCancelled, { shareTypes: ['image/png'], shareEnds: 'AbortError' }],
   noVideoShare: [noVideoShare, { shareTypes: ['image/png'], recorder: 'ok' }], videoShared: [videoShared, { shareTypes: ['image/png', 'video/mp4'], recorder: 'ok' }],
   videoBroken: [videoBroken, { shareTypes: ['video/mp4'], recorder: 'ctor' }],
-  portraitPhoto: [portraitPhoto, { shareTypes: ['image/png'] }], portraitVideo: [portraitVideo, { shareTypes: ['image/png', 'video/mp4'], recorder: 'ok' }],
+  portraitPhoto: [portraitPhoto, { shareTypes: ['image/png', 'video/mp4'], recorder: 'ok', tall: true }], // tall: 390x844, the screenshot size portraitVideo: [portraitVideo, { shareTypes: ['image/png', 'video/mp4'], recorder: 'ok' }],
   turnKeeps: [turnKeeps, { shareTypes: ['image/png', 'video/mp4'], recorder: 'ok' }],
   askTurn: [askTurn, {}], askAgain: [askAgain, {}], askTimes: [askTimes, {}], askBack: [askBack, {}], askIpad: [askIpad, { api: 'ipad' }], askRefused: [askRefused, { api: 'refused' }],
   refusedButWide: [refusedButWide, { api: 'refused', desk: true }], refusedAfterClose: [refusedAfterClose, { api: 'pending' }],
