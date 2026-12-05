@@ -37,19 +37,20 @@ export function precompressTree({ tree, out = tree, write = false, log = () => {
     const rel = relative(tree, file);
     if (!wanted(rel)) continue;
     summary.scanned++;
-    if (existsSync(`${file}.br`) || existsSync(join(out, `${rel}.br`))) { summary.present++; continue; }
+    if (existsSync(`${file}.br`)) { summary.present++; continue; }
     const bytes = readFileSync(file), name = rel.split(/[\\/]/).at(-1);
     if (OBJECT.test(name) && createHash('sha256').update(bytes).digest('hex') !== name.slice(0, 64)) { summary.problems.push(`SHA_MISMATCH ${rel}`); continue; }
     const packed = brotliVariant(bytes);
     if (!packed) { summary.small++; continue; }
     if (!brotliDecompressSync(packed).equals(bytes)) { summary.problems.push(`ROUNDTRIP ${rel}`); continue; }
+    if (write) {
+      const target = join(out, `${rel}.br`);
+      mkdirSync(dirname(target), { recursive: true });
+      try { writeFileSync(target, packed, { flag: 'wx' }); } // never replaces a file: one --out already holds stays as it is
+      catch (error) { if (error.code !== 'EEXIST') throw error; summary.present++; continue; }
+      if (++summary.wrote % 5000 === 0) log(`wrote ${summary.wrote}`);
+    }
     summary.kept++; summary.bytes += bytes.length; summary.packedBytes += packed.length;
-    if (!write) continue;
-    const target = join(out, `${rel}.br`);
-    mkdirSync(dirname(target), { recursive: true });
-    writeFileSync(target, packed, { flag: 'wx' }); // never replaces a file
-    summary.wrote++;
-    if (summary.wrote % 5000 === 0) log(`wrote ${summary.wrote}`);
   }
   return summary;
 }

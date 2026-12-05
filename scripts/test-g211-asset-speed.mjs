@@ -5,6 +5,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import fs from 'node:fs';
+import { syncBuiltinESMExports } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { brotliCompressSync, brotliDecompressSync } from 'node:zlib';
@@ -45,6 +47,7 @@ test('a hash-named client file is immutable for a year; other client files, pets
     [`/ro/maps/a.${hex16}.png`, 'no-store'], // maps stay as they were
     [`/assets/ui-themes/test/bgm.${'0'.repeat(16)}.mp3`, 'public, max-age=86400'], // outside /ro/client/: verified media decides
     [`/other/a.${hex16}.png`, 'no-store'],
+    [`/x/ro/client/a.${hex16}.png`, 'no-store'], // only a path that starts at /ro/client/
     ['/assets/pets/terasoid/idle.webp', 'public, max-age=86400'],
     ['/assets/pets/terasoid/manifest.json', 'no-store'],
     ['/assets/petsx/idle.webp', 'no-store'],
@@ -68,7 +71,7 @@ test('a pet animation is revalidated by its ETag (304 when unchanged, 200 with a
 });
 
 test('a client file with a deployed .br is offered br, identity otherwise, always with Vary; no .br leaves it to serveFile', async (t) => {
-  const { root, put } = temp(t);
+  const { root: base, put: putBase } = temp(t), root = join(base, 'public'), put = (rel, bytes) => putBase(`public/${rel}`, bytes);
   const spr = put('ro/client/fx/sprite/%ec%9d%b4/a.spr', Buffer.from('SP'.repeat(400)));
   const packed = put('ro/client/fx/sprite/%ec%9d%b4/a.spr.br', brotliCompressSync(spr));
   const bmp = put('ro/client/minimaps/m.bmp', Buffer.from('BM'.repeat(300)));
@@ -78,6 +81,8 @@ test('a client file with a deployed .br is offered br, identity otherwise, alway
   put('ro/client/fx/sprite/plain.act', Buffer.from('AC'.repeat(100)));
   put('ro/client/items/i.png', Buffer.from('PNG'));
   put('ro/client/items/i.png.br', Buffer.from('never sent'));
+  put('ro/client/items/a.spr.png', Buffer.from('PNG')); put('ro/client/items/a.spr.png.br', Buffer.from('never sent'));
+  put('ro/maps/a.spr', spr); put('ro/maps/a.spr.br', packed); put('assets/a.spr', spr); put('assets/a.spr.br', packed);
   const ask = async (path, headers = {}, method = 'GET') => {
     const out = response();
     out.result = await servePrecompressedStatic(path, root, out, { method, headers }, { 'x-frame-options': 'DENY' });
@@ -111,10 +116,14 @@ test('a client file with a deployed .br is offered br, identity otherwise, alway
     ['/ro/client/fx/sprite/plain.act', 'GET'], // no .br deployed
     ['/ro/client/fx/sprite/none.spr', 'GET'], // no file at all
     ['/ro/client/items/i.png', 'GET'], // not a pre-compressed format (its .br is never offered)
+    ['/ro/client/items/a.spr.png', 'GET'], // the format is the name's last extension
     ['/ro/client/fx/sprite/%ec%9d%b4/a.spr', 'POST'],
     ['/ro/maps/a.spr', 'GET'], ['/assets/a.spr', 'GET'],
     ['/ro/client/../../outside.spr', 'GET'],
-  ]) assert.equal((await ask(path, { 'accept-encoding': 'br' }, method)).result, null, `${method} ${path}`);
+  ]) for (const encoding of ['br', 'identity']) assert.equal((await ask(path, { 'accept-encoding': encoding }, method)).result, null, `${method} ${path} ${encoding}`);
+  // A path that leaves publicRoot is never read, even when a file with a .br is there.
+  put('../outside.spr', spr); put('../outside.spr.br', packed);
+  assert.equal((await ask('/ro/client/../../outside.spr', { 'accept-encoding': 'br' })).result, null);
   // A .br without its original: an identity client gets nothing from this route (serveFile's 404), a br client still the .br.
   put('ro/client/fx/orphan.spr.br', brotliCompressSync(spr));
   assert.equal((await ask('/ro/client/fx/orphan.spr', {})).result, null);
@@ -161,10 +170,20 @@ test('precompress-static writes each wanted .br once, only new files, checks rbl
   assert.equal(wrote.wrote, 1);
   assert.deepEqual(brotliDecompressSync(readFileSync(join(out, 'obj', `${obj}.bin.br`))), gnd);
   assert.equal(readFileSync(join(tree, 'obj', `${sha256(had)}.bin.br`), 'utf8'), 'existing, left alone');
-  assert.equal(precompressTree({ tree, out, write: true }).wrote, 0, 'a second run finds the stage copy and writes nothing');
+  writeFileSync(join(out, 'obj', `${obj}.bin.br`), 'placed by hand');
+  const again = precompressTree({ tree, out, write: true });
+  assert.deepEqual([again.wrote, again.present, again.kept], [0, 2, 0], 'a second run finds the stage copy and writes nothing');
+  assert.equal(readFileSync(join(out, 'obj', `${obj}.bin.br`), 'utf8'), 'placed by hand', 'never replaces a file');
   const fx = precompressTree({ tree: join(root, 'fx'), write: true });
   assert.deepEqual([fx.scanned, fx.wrote], [1, 1], 'only the formats the route offers');
   assert.equal(existsSync(join(root, 'fx', 'a.png.br')), false);
+  // Any write failure other than "already there" stops the run (a full disk is not a file that exists).
+  put('fx2/b.spr', Buffer.from('SP'.repeat(500)));
+  const write = fs.writeFileSync;
+  fs.writeFileSync = (path, ...rest) => { if (String(path).endsWith('.br')) throw Object.assign(Error('disk full'), { code: 'ENOSPC' }); return write(path, ...rest); };
+  syncBuiltinESMExports();
+  try { assert.throws(() => precompressTree({ tree: join(root, 'fx2'), write: true }), /disk full/); }
+  finally { fs.writeFileSync = write; syncBuiltinESMExports(); }
 });
 
 test('explore maps: every town, the monster-free maps their warps reach (and on), monster-free interiors; never a monster map or an unloaded one', () => {
