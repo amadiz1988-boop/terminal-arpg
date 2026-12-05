@@ -1,7 +1,7 @@
 // G8L-211 W3 the Odin eye's full screen (g211-town-explore DESIGN §17 corrections, 12/05, flow odin_eye_fullscreen_flow_v2), in real Chromium on the
 // real sources. Expected values come from the design, not the code: the eye's first two presses show no full-screen button; from the fully open eye
 // (window) the button goes to portrait full screen; turn button or phone turned -> landscape; back (button or phone) -> portrait, never the window;
-// close -> window; a phone turned while in the window -> landscape. Buttons: window [全螢幕]; portrait [轉橫向, 關閉全螢幕]; landscape [錄影, 拍照,
+// close -> window; a phone turned while in the window -> landscape. Buttons: window [全螢幕]; portrait [錄影, 拍照, 轉橫向, 關閉全螢幕] (12/06); landscape [錄影, 拍照,
 // 轉直向, 關閉全螢幕], close last (the top-right corner). Legacy refits its canvas to the new screen (Renderer/Renderer.js:291-334: canvas = window x dpr,
 // perspective from width / height): the eye's canvas must cover the screen at the screen's own aspect (no black edge, no stretch).
 // Every rule has a mutant below (the source changed in memory, served instead of the file): each must turn a scenario red.
@@ -27,7 +27,7 @@ before(async () => { browser = await chromium.launch(); });
 after(async () => { await browser?.close(); });
 
 async function run(overrides, script, { viewport = { width: 390, height: 844 }, touch = true, real = false, init = null } = {}) {
-  const ctx = await browser.newContext({ viewport, hasTouch: touch, deviceScaleFactor: real ? 2 : 1, acceptDownloads: true });
+  const ctx = await browser.newContext({ viewport, hasTouch: touch, deviceScaleFactor: real ? 2 : 1, acceptDownloads: true, timezoneId: 'Asia/Taipei' }); // the players' phones
   const page = await ctx.newPage();
   page.dpr = real ? 2 : 1;
   const errors = [];
@@ -44,7 +44,7 @@ async function run(overrides, script, { viewport = { width: 390, height: 844 }, 
   await page.addInitScript(() => {
     window.locks = []; window.recorded = 0;
     if (window.MediaRecorder) window.MediaRecorder = class extends window.MediaRecorder { // the real recorder; the spy only counts its data
-      constructor(...args) { super(...args); window.recorded = 0; this.addEventListener('dataavailable', event => { window.recorded += event.data.size; }); }
+      constructor(...args) { super(...args); window.recorded = 0; window.recordedFrom = args[0].getVideoTracks()[0]?.canvas?.id; this.addEventListener('dataavailable', event => { window.recorded += event.data.size; }); }
     };
     const o = screen.orientation, lock = o.lock.bind(o), unlock = o.unlock.bind(o);
     o.lock = kind => { window.locks.push(kind); return lock(kind).catch(() => {}); };
@@ -89,7 +89,7 @@ const turn = async (page, width, height) => {
   page.turned = true;
   await settle(page);
 };
-const WINDOW = ['全螢幕'], PORTRAIT = ['轉橫向', '關閉全螢幕'], LANDSCAPE = ['錄影', '拍照', '轉直向', '關閉全螢幕'];
+const WINDOW = ['全螢幕'], PORTRAIT = ['錄影', '拍照', '轉橫向', '關閉全螢幕'], LANDSCAPE = ['錄影', '拍照', '轉直向', '關閉全螢幕'];
 const inWindow = async page => { await mount(page); await page.evaluate(() => window.eye(true, 'open')); await settle(page); };
 
 // T0 the eye's first two presses (closed, half) and its closing show no button; only fully open (class full, phase open) shows 全螢幕.
@@ -100,7 +100,7 @@ const presses = async page => {
     assert.deepEqual((await look(page)).buttons, want, `full=${String(fullOn)} phase=${String(phase)}`);
   }
 };
-// T1 window -> 全螢幕 -> portrait: the browser's own full screen, the window is the whole screen, buttons 轉橫向 + 關閉全螢幕.
+// T1 window -> 全螢幕 -> portrait: the browser's own full screen, the window is the whole screen, buttons 錄影 拍照 轉橫向 關閉全螢幕 (12/06).
 const toPortrait = async page => {
   await inWindow(page);
   assert.deepEqual(await look(page, false), { mode: 'window', buttons: WINDOW, api: false, box: [0, 0, 390, 400] });
@@ -177,25 +177,28 @@ const noApi = async page => {
 };
 const iphone = () => { Element.prototype.requestFullscreen = undefined; Element.prototype.webkitRequestFullscreen = undefined; };
 
-// M1 拍照 saves the game canvas as a PNG download (nothing uploaded); M2 錄影 records the canvas, shows the red dot, a second press saves the video,
-// a clip stops and saves itself at 60 s, leaving landscape stops it; M3 no MediaRecorder: no 錄影 button.
-const photo = async page => {
-  await toLandscapeByButton(page);
+// M1 拍照 (landscape and, 12/06, portrait) saves the game canvas as a PNG download (nothing uploaded), named by the phone's local time (Taiwan, 12/06:
+// page clock 1000 ms = 1970-01-01 08:00:01 +08); M2 錄影 records the canvas, shows the red dot, a second press saves the video, a clip stops and saves
+// itself at 60 s, a turn either way stops it and keeps it (12/06); M3 no MediaRecorder: no 錄影 button.
+const snap = async page => {
   const [download] = await Promise.all([page.waitForEvent('download'), press(page, '拍照')]);
-  assert.match(download.suggestedFilename(), /^ghost-island-.+\.png$/);
+  assert.equal(download.suggestedFilename(), 'ghost-island-1970-01-01-080001.png');
   const bytes = readFileSync(await download.path());
   assert.deepEqual([...bytes.subarray(1, 4)], [0x50, 0x4e, 0x47], 'a PNG');
   assert.deepEqual([bytes.readUInt32BE(16), bytes.readUInt32BE(20)], [40, 30], 'the game canvas, its own size');
 };
+const photo = async page => { await toLandscapeByButton(page); await snap(page); };
+const photoPortrait = async page => { await toPortrait(page); await snap(page); assert.equal((await look(page)).mode, 'portrait'); };
 const video = async page => {
   await toLandscapeByButton(page);
   const recording = () => page.evaluate(() => [window.fs.recording(), document.querySelector('.odin-fs-rec').classList.contains('is-recording')]);
   const filmed = () => page.waitForFunction(() => { window.draw(); return window.recorded > 0; }, null, { polling: 50, timeout: 20000 }); // the canvas changes like a game's
   await press(page, '錄影');
   assert.deepEqual(await recording(), [true, true]);
+  assert.equal(await page.evaluate(() => window.recordedFrom), 'c', 'the game canvas only (no minimap, no buttons)');
   await filmed();
   const [manual] = await Promise.all([page.waitForEvent('download'), press(page, '錄影')]);
-  assert.match(manual.suggestedFilename(), /^ghost-island-.+\.(webm|mp4)$/);
+  assert.match(manual.suggestedFilename(), /^ghost-island-\d{4}-\d{2}-\d{2}-\d{6}\.(webm|mp4)$/);
   assert.deepEqual(await recording(), [false, false]);
   await press(page, '錄影'); await filmed();
   await page.clock.runFor(59999);
@@ -209,6 +212,13 @@ const video = async page => {
   await press(page, '轉直向');
   assert.deepEqual(await recording(), [false, false], 'leaving landscape stops it');
   await turned;
+  assert.deepEqual((await look(page)).buttons, PORTRAIT);
+  await press(page, '錄影'); await filmed(); // 12/06 portrait records too; turning to landscape stops and keeps it
+  assert.deepEqual(await recording(), [true, true]);
+  const back = page.waitForEvent('download'); back.catch(() => {});
+  await press(page, '轉橫向');
+  assert.deepEqual(await recording(), [false, false], 'leaving portrait stops it');
+  assert.match((await back).suggestedFilename(), /^ghost-island-\d{4}-\d{2}-\d{2}-\d{6}\.(webm|mp4)$/);
 };
 const noRecorder = async page => {
   await inWindow(page);
@@ -287,9 +297,10 @@ const realPortrait = async page => {
   assert.deepEqual({ titlebar: u.titlebar, battle: u.battle, log: u.log, win: u.win }, { titlebar: null, battle: null, log: [0, 0, 390, 844], win: [0, 0, 390, 844] }, 'only the game');
   assert.deepEqual(p, { box: [0, 0, 390, 844], store: [780, 1688], size: [390, 844, 2], shown: true }, 'Legacy refit to the screen: no black edge, no stretch');
   assert.ok(u.close[2] === u.bar[2] && u.close[1] < 60 && u.barOnTop, `關閉全螢幕 is the top-right corner ${JSON.stringify(u)}`);
+  const disc = ['0px', 'rgba(0, 0, 0, 0)', '50%', 'rgba(12, 20, 38, 0.58)', 'blur(12px) saturate(1.6)'];
   assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.odin-fs-bar button:not([hidden])')].map(b => { const c = getComputedStyle(b), d = getComputedStyle(b.firstElementChild);
-    return [c.borderTopWidth, c.backgroundColor, d.borderRadius, d.backgroundColor, d.backdropFilter]; })),
-  [['0px', 'rgba(0, 0, 0, 0)', '50%', 'rgba(12, 20, 38, 0.58)', 'blur(12px) saturate(1.6)'], ['0px', 'rgba(0, 0, 0, 0)', '50%', 'rgba(96, 30, 38, 0.72)', 'blur(12px) saturate(1.6)']],
+    return [b.getAttribute('aria-label'), c.borderTopWidth, c.backgroundColor, d.borderRadius, d.backgroundColor, d.backdropFilter]; })),
+  [['錄影', ...disc], ['拍照', ...disc], ['轉橫向', ...disc], ['關閉全螢幕', '0px', 'rgba(0, 0, 0, 0)', '50%', 'rgba(96, 30, 38, 0.72)', 'blur(12px) saturate(1.6)']],
   'the top bar glass disc (close: its red glass), no window button skin');
   assert.ok(u.stick && u.stickOnTop && u.zone?.[3] === 844 - 28 && u.zone[0] === 24 && u.enter, `the stick 28 px over the screen's bottom-left (#757; no bottom bar to keep clear) ${JSON.stringify(u)}`);
   await shot(page, 'portrait-390x844.png');
@@ -313,7 +324,7 @@ const realField = async page => {
   assert.deepEqual(u.win, [0, 0, 390, 844]);
 };
 
-const SCENARIOS = { presses, toPortrait, toLandscapeByButton, toLandscapeByTurn, backByButton, backByTurn, close, windowTurned, browserExit, eyeLeaves, photo, video };
+const SCENARIOS = { presses, toPortrait, toLandscapeByButton, toLandscapeByTurn, backByButton, backByTurn, close, windowTurned, browserExit, eyeLeaves, photo, photoPortrait, video };
 for (const [name, scenario] of Object.entries(SCENARIOS)) void test(`full screen: ${name}`, { timeout: 60000 }, () => run({}, scenario));
 void test('full screen: desktop', { timeout: 60000 }, () => run({}, desktop, { touch: false }));
 void test('full screen: iPhone (no element full screen, CSS only)', { timeout: 60000 }, () => run({}, noApi, { init: iphone }));
@@ -344,7 +355,14 @@ const MUTANTS = {
   photoNotPng: [mutate(FS, "deliver(new view.File([bytes], fileName('png'), { type: 'image/png' }), url);", "deliver(new view.File([bytes], fileName('jpg'), { type: 'image/jpeg' }), url);"), photo],
   recordNeverStops: [mutate(FS, 'timer: view.setTimeout(stopRecording, MAX_RECORD_MS)', 'timer: 0'), video],
   recordShownUnsupported: [mutate(FS, " || (node === button('rec') && !recordable())", ''), noRecorder],
-  recordSurvivesTurn: [mutate(FS, "if (next !== 'landscape') { stopRecording(); showSheet(null); }", ''), video],
+  recordSurvivesTurn: [mutate(FS, '    stopRecording(); // 12/06', '    if (next !== \'portrait\') stopRecording(); // 12/06'), video],
+  recordSurvivesPortraitTurn: [mutate(FS, '    stopRecording(); // 12/06', '    if (next !== \'landscape\') stopRecording(); // 12/06'), video],
+  portraitNoPhoto: [mutate(FS, "['photo', 'portrait landscape',", "['photo', 'landscape',"), photoPortrait],
+  portraitNoRecord: [mutate(FS, "['rec', 'portrait landscape',", "['rec', 'landscape',"), toPortrait],
+  recordsAComposite: [mutate(FS, 'stream = c.captureStream(30);', "stream = Object.assign(doc.createElement('canvas'), { width: 40, height: 30 }).captureStream(30);"), video], // a canvas with more on it
+  nameInUtc: [mutate(FS, 't.getTime() - t.getTimezoneOffset() * 60000', 't.getTime()'), photo],
+  nameKeepsColons: [mutate(FS, ".replace('T', '-').replaceAll(':', '')", ".replace('T', '-')"), photoPortrait],
+  nameKeepsMillis: [mutate(FS, '.toISOString().slice(0, 19)', '.toISOString()'), photo],
   noRedDot: [mutate(FS, "button('rec').classList.toggle('is-recording', recorder !== null);", ''), video],
   titlebarInScreen: [mutate(CSS, 'html.odin-fs #game .combat-window.odin-eye-full > .titlebar, ', 'html.odin-fs #game .nothing, '), realPortrait],
   logNotScreen: [mutate(CSS, 'html.odin-fs #game .combat-window.odin-eye-full > #log { position: absolute; inset: 0; height: auto !important; }', ''), realPortrait],
