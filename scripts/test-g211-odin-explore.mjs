@@ -47,7 +47,7 @@ async function mount(page) {
     Object.assign(window, { m, sent: [], arms: [], notes: [], cam: 0 });
     window.result = command => listener?.(command);
     window.x = m.createOdinExplore({ win: document.getElementById('win'), charId: () => 7, viewerToken: () => 'tok',
-      mapName: code => ({ prt_in: '普隆德拉室內商店' })[code] ?? code, camera: () => window.cam, arm: ms => window.arms.push(ms),
+      mapName: code => ({ prt_in: '普隆德拉室內商店' })[code] ?? code, camera: () => window.cam, arm: (ms, name) => { window.arms.push(ms); window.armName = name; },
       notify: code => window.notes.push(code), commands: { subscribe(fn) { listener = fn; return () => { listener = null; }; } },
       post: (cid, body) => { window.sent.push({ cid, ...body, at: performance.now() }); return Promise.resolve({}); }, storage: localStorage });
     // The eye's own marks (odin-eye.js): class odin-eye-full while full, data-odin-eye open / closing.
@@ -174,7 +174,7 @@ const nearCard = async page => {
   const enter = (await sent(page)).filter(s => s.action === 'explore_enter');
   assert.deepEqual(enter.map(({ action, warpId, viewerToken, expectedRevision }) => ({ action, warpId, viewerToken, expectedRevision })),
     [{ action: 'explore_enter', warpId: 12, viewerToken: 'tok', expectedRevision: 0 }]);
-  assert.deepEqual(await page.evaluate(() => window.arms), [20000]);
+  assert.deepEqual(await page.evaluate(() => [window.arms, window.armName]), [[20000], '普隆德拉室內商店'], 'armed with the card name for the loading bar');
   await page.click('.odin-explore-enter');
   assert.equal((await sent(page)).filter(s => s.action === 'explore_enter').length, 1, 'one enter at a time');
   const id = await page.evaluate(() => window.sent.find(s => s.action === 'explore_enter').commandId);
@@ -247,6 +247,9 @@ const ownWalk = async page => {
 // setPercent moves the bar, and the picture goes once the veil is black; unarmed or expired, the eye's own transition stays.
 // R3 (12/05): the list is the tree's loading/loading-manifest.json; a wide eye picks a wide picture, a tall eye a tall one (the pictures' own
 // shape: c10 1024x768 and the landscape l series are wide, SIZES.txt and the 12/05 brief); hold/ (l06, l10-l16) is never listed.
+// R4 (12/05, bar B): a 3px white line (white 30% under, solid white done) 76% wide, "前往 <地名>" left and the percent right above it when
+// arm got a name, only the percent when not; none of Legacy's cyan frame, grey ground or yellow digits.
+const LEGACY_BAR = /rgb\(0, ?255, ?255\)|rgb\(140, ?140, ?140\)|rgb\(255, ?255, ?0\)/;
 const LOADING_URL = /^\/api\/auction\/assets\/loading\/loading-[cl]\d\d\.jpg$/;
 const pad = n => String(n).padStart(2, '0'), named = (k, ns) => ns.map(n => `/api/auction/assets/loading/loading-${k}${pad(n)}.jpg`);
 const TALL = named('c', [1, 2, 3, 4, 5, 6, 7, 8, 9, 11]), WIDE = [...named('c', [10]), ...named('l', [1, 2, 3, 4, 5, 7, 8, 9, 17, 18, 19, 20, 21, 22])];
@@ -264,9 +267,11 @@ const picks = (page, size) => page.evaluate(async ([w, h]) => {
 }, size);
 const loading = async page => {
   const state = () => page.evaluate(() => { const s = document.querySelector('.odin-eye-loading'); if (!s) return null;
-    const [back, front, bar] = s.children, url = el => /^url\("(.*)"\)$/.exec(el.style.backgroundImage)?.[1];
+    const [back, front, bar] = s.children, [row, line] = bar.children, url = el => /^url\("(.*)"\)$/.exec(el.style.backgroundImage)?.[1], css = getComputedStyle;
     return { back: url(back), front: url(front), backSize: back.style.backgroundSize, frontSize: front.style.backgroundSize, filter: back.style.filter,
-      barTop: bar.style.top, w: bar.firstChild.style.width, text: bar.lastChild.textContent, left: s.style.left, after: s.previousSibling?.id }; });
+      barTop: bar.style.top, w: line.firstChild.style.width, name: row.children[0].textContent, text: row.children[1].textContent, left: s.style.left,
+      after: s.previousSibling?.id, html: bar.outerHTML, look: { left: bar.style.left, width: bar.style.width, height: css(line).height,
+        ground: css(line).backgroundColor, done: css(line.firstChild).backgroundColor, frame: css(line).borderTopWidth, color: css(row).color } }; });
   const list = await page.evaluate(async () => {
     const B = (await import('/odin-rbl-env/Background.js')).default;
     B.host = () => document.getElementById('c');
@@ -295,14 +300,20 @@ const loading = async page => {
   assert.match(s.front, LOADING_URL);
   assert.deepEqual({ back: s.back, backSize: s.backSize, frontSize: s.frontSize, blurred: /blur\(24px\)/.test(s.filter), dimmed: /brightness\(0\.\d+\)/.test(s.filter) },
     { back: s.front, backSize: 'cover', frontSize: 'contain', blurred: true, dimmed: true }, 'two layers: the same picture, blurred cover under, whole on top');
-  assert.deepEqual({ w: s.w, text: s.text, left: s.left, after: s.after, barTop: s.barTop }, { w: '0px', text: '0%', left: '10px', after: 'c', barTop: '75%' }, 'landscape eye: Legacy 75%');
+  assert.deepEqual({ w: s.w, name: s.name, text: s.text, left: s.left, after: s.after, barTop: s.barTop },
+    { w: '0%', name: '', text: '0%', left: '10px', after: 'c', barTop: '75%' }, 'landscape eye: Legacy 75%; no name, only the percent');
+  assert.doesNotMatch(s.html, LEGACY_BAR, 'none of the Legacy bar colours');
+  assert.deepEqual(s.look, { left: '12%', width: '76%', height: '3px', ground: 'rgba(255, 255, 255, 0.3)', done: 'rgb(255, 255, 255)', frame: '0px', color: 'rgb(255, 255, 255)' },
+    'bar B: a thin white line, no frame');
   assert.deepEqual(await page.evaluate(() => window.done), ['a', 'b'], 'the callback runs at once either way');
   await page.evaluate(() => window.B.setPercent(50));
-  assert.deepEqual(await state().then(v => [v.w, v.text]), ['118px', '50%']);
+  assert.deepEqual(await state().then(v => [v.w, v.text]), ['50%', '50%']);
   await page.evaluate(() => window.B.setLoading(() => {}));
   assert.equal(await state(), null, 'a second load is not armed again');
+  await page.evaluate(() => { window.B.arm(20000, '普隆德拉室內商店'); window.B.setLoading(() => {}); window.B.setPercent(42); });
+  assert.deepEqual(await state().then(v => [v.name, v.text, LEGACY_BAR.test(v.html)]), ['前往 普隆德拉室內商店', '42%', false], 'named: 前往 <地名> and the percent');
   await page.evaluate(() => { const c = document.getElementById('c'); c.style.width = '200px'; c.style.height = '360px'; window.B.arm(20000); window.B.setLoading(() => {}); });
-  assert.equal((await state())?.barTop, '85%', 'portrait eye: the bar lower, off the faces');
+  assert.deepEqual(await state().then(v => [v?.barTop, v?.name]), ['85%', ''], 'portrait eye: the bar lower, off the faces; the last name is not kept');
   await page.evaluate(() => { window.B.remove(() => window.done.push('c')); });
   await tick(page, 250);
   assert.notEqual(await state(), null, 'the image stays while the veil darkens');
@@ -339,7 +350,8 @@ const MUTANTS = {
   noRateRetry: [mutate(EXPLORE, 'if (code === RATE_LIMITED) request(); else', 'if (false) request(); else'), releases],
   typingWalks: [mutate(EXPLORE, "(!shown || typing(event.target))", '!shown'), keyboard],
   cardAlwaysShown: [mutate(EXPLORE, 'enter.hidden = !offer;', 'enter.hidden = false;'), nearCard],
-  enterNotArmed: [mutate(EXPLORE, 'armed = true; arm(ENTER_ARM_MS);', 'armed = true;'), nearCard],
+  enterNotArmed: [mutate(EXPLORE, 'armed = true; arm(ENTER_ARM_MS, label.textContent);', 'armed = true;'), nearCard],
+  enterNameless: [mutate(EXPLORE, 'arm(ENTER_ARM_MS, label.textContent);', 'arm(ENTER_ARM_MS);'), nearCard],
   stickKeepsEnter: [mutate(EXPLORE, 'if (dir !== null && armed) { armed = false; enterId = null; arm(0); }', ''), nearCard],
   themeIgnored: [mutate(CSS, '--top: var(--ui-theme-bar-top, #6f9ad6); --bot: var(--ui-theme-bar-bottom, #3f69a8);', '--top: #6f9ad6; --bot: #3f69a8;'), theme],
   noLockPrevent: [mutate(EXPLORE, "if (locked && !event.target?.closest?.('.console')) event.preventDefault();", ''), lock],
@@ -351,6 +363,9 @@ const MUTANTS = {
   loadingStaysArmed: [mutate(SHELL, 'armedUntil = 0; showScreen();', 'showScreen();'), loading],
   loadingNeverLeaves: [mutate(SHELL, '      dropScreen(); // :353-361', '      // :353-361'), loading],
   noProgressBar: [mutate(SHELL, 'screen.fill.style.width = ', 'void '), loading],
+  legacyBarColours: [mutate(SHELL, "background: 'rgba(255,255,255,0.3)'", "border: '1px solid rgb(0,255,255)', background: 'rgb(140,140,140)'"), loading],
+  nameDropped: [mutate(SHELL, "name.textContent = armedName ? `前往 ${armedName}` : '';", ''), loading],
+  nameKept: [mutate(SHELL, "armedName = ms > 0 && typeof name === 'string' ? name : '';", "armedName = typeof name === 'string' ? name : armedName;"), loading],
   clientInterfacePath: [mutate(SHELL, "'/api/auction/assets/loading/'", "'/ro/client/rbl/data/texture/loading/'"), loading],
   groupIgnored: [mutate(SHELL, 'list = same.length ? same : own.loading', 'list = own.loading'), loading],
   eyeShapeFlipped: [mutate(SHELL, 'p.wide === w > h', 'p.wide === w < h'), loading],

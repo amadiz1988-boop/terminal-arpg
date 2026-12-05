@@ -614,7 +614,7 @@ export function createRblStage({ scope, mapAlias = null, mapShift = null, tables
     lobbyHeld: () => held !== null,
     // G8L-211 town explore: the map change an explore enter asked for shows Legacy's loading screen (Background.arm; 0 disarms), and the
     // stick turns with Legacy's camera (Renderer/Camera.js:533 direction, read by JoystickCharacterControl.js:34).
-    exploreLoading: ms => Background.arm(ms),
+    exploreLoading: (ms, name) => Background.arm(ms, name),
     cameraDirection: () => Camera.direction,
     diagnostics: () => ({ map, booted, failure, missing: { ...missing.counts }, follower: follower?.GID ?? null, feed: feed?.diagnostics() ?? null,
       music: musicSet ? { want, ready, file: BGM.filename, playing: !BGM.audio.paused, lobbyHeld: held !== null } : null }),

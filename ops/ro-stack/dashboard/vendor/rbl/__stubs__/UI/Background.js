@@ -8,13 +8,15 @@
 // most are portrait for the phone eye, so each shows whole (contain) over the same picture blurred, dimmed and cover-cut, never black bars.
 // R3 (12/05): the list is loading/loading-manifest.json in that tree (Legacy reads its list from clientinfo.xml, :91-94), each picture with its own
 // width and height; a wide eye picks among the wide pictures, a tall eye among the tall ones, and an empty group gives way to the other.
+// R4 (12/05, user's pick B): the bar is a thin white line with "前往 <地名>" (the enter card's name, passed with arm) and the percent above it,
+// in place of Legacy's cyan-framed grey bar with yellow digits (:311-330); only its height on the screen follows Legacy (75%, 85% portrait).
 import { stub } from '../_stub.js';
 const rest = stub('UI/Background.js');
 const DURATION = 500; // Configs.get('transitionDuration') || 500 (UI/Background.js:340)
 const veil = globalThis.document?.createElement('div');
 if (veil) { veil.className = 'odin-eye-veil'; veil.setAttribute('aria-hidden', 'true'); Object.assign(veil.style, { position: 'absolute', background: '#000', pointerEvents: 'none', zIndex: '1', opacity: '0.01' }); }
 let anim = null; // the running fade: { cancelled }
-let armedUntil = 0, screen = null; // the armed explore map change; its loading screen: { box, bar, fill, text }
+let armedUntil = 0, armedName = '', screen = null; // the armed explore map change and where to; its loading screen: { box, fill, text }
 // Background.init's list (:96-106): the lobby's private tree, served at /api/auction/assets/ (ops/ro-stack/auction-media.mjs, login only).
 const LOADING = '/api/auction/assets/loading/';
 const load = () => globalThis.fetch?.(`${LOADING}loading-manifest.json`).then(r => (r.ok ? r.json() : [])).then(list => {
@@ -29,15 +31,18 @@ function pick() { // :255-257, from the pictures shaped like the eye
 function showScreen() {
   const url = pick();
   const el = tag => Object.assign(globalThis.document.createElement(tag), { className: 'odin-eye-loading' });
-  const box = el('div'), back = el('div'), front = el('div'), bar = el('div'), fill = el('div'), text = el('div');
+  const box = el('div'), back = el('div'), front = el('div'), bar = el('div'), row = el('div'), name = el('span'), text = el('span'), line = el('div'), fill = el('div');
   back.className = 'odin-eye-loading-back'; front.className = 'odin-eye-loading-front';
   Object.assign(box.style, { position: 'absolute', zIndex: '0', overflow: 'hidden', background: '#000' });
   Object.assign(back.style, { position: 'absolute', inset: '-48px', background: `url("${url}") center / cover no-repeat`, filter: 'blur(24px) brightness(0.55)' });
   Object.assign(front.style, { position: 'absolute', inset: '0', background: `url("${url}") center / contain no-repeat` });
-  Object.assign(bar.style, { position: 'absolute', left: '50%', top: '75%', width: '238px', height: '13px', marginLeft: '-120px', border: '1px solid rgb(0,255,255)', background: 'rgb(140,140,140)' });
-  Object.assign(fill.style, { position: 'absolute', left: '1px', top: '1px', bottom: '1px', width: '0', background: 'rgb(66,99,165)' });
-  Object.assign(text.style, { position: 'absolute', inset: '0', color: 'rgb(255,255,0)', font: '10px sans-serif', lineHeight: '13px', textAlign: 'center' });
-  bar.append(fill, text); box.append(back, front, bar);
+  Object.assign(bar.style, { position: 'absolute', left: '12%', width: '76%', top: '75%' });
+  Object.assign(row.style, { position: 'absolute', left: '0', right: '0', bottom: '9px', display: 'flex', justifyContent: 'space-between', gap: '8px',
+    color: '#fff', font: '12px/1.2 sans-serif', textShadow: '0 1px 3px rgba(0,0,0,0.7)', whiteSpace: 'nowrap' });
+  Object.assign(line.style, { height: '3px', borderRadius: '2px', overflow: 'hidden', background: 'rgba(255,255,255,0.3)' });
+  Object.assign(fill.style, { height: '100%', width: '0', background: '#fff' });
+  name.textContent = armedName ? `前往 ${armedName}` : ''; text.style.marginLeft = 'auto';
+  row.append(name, text); line.append(fill); bar.append(row, line); box.append(back, front, bar);
   screen = { box, fill, text };
   own.setPercent(0);
   const place = () => { // the veil's box (fit), under the veil
@@ -81,16 +86,16 @@ function fade(to, done) {
 const own = {
   host: null, // () => the eye's Legacy canvas; set by odin-rbl-stage.mjs
   loading: [], // Background.init's list (:96-106): { url, wide }, from the manifest
-  arm(ms) { armedUntil = ms > 0 ? performance.now() + ms : 0; },
+  arm(ms, name) { armedUntil = ms > 0 ? performance.now() + ms : 0; armedName = ms > 0 && typeof name === 'string' ? name : ''; },
   setLoading(cb) {
     own.cancel();
     if (armedUntil > performance.now() && own.loading.length && globalThis.document) { armedUntil = 0; showScreen(); }
     cb?.();
   },
-  setPercent(percent) { // :380-404: the bar is (width - 4) * percent wide, the number in the middle
+  setPercent(percent) { // :380-404: the line fills percent of its width, the number at its right end
     if (!screen) return;
     const p = Math.min(Math.floor(percent), 100);
-    screen.fill.style.width = `${Math.floor(p * 236 * 0.01)}px`; screen.text.textContent = `${p}%`;
+    screen.fill.style.width = `${p}%`; screen.text.textContent = `${p}%`;
   },
   // A transition that starts under way carries on from where the veil is (:342-358); the earlier callback is dropped, as upstream (MapRenderer's load id guards it).
   remove(cb) {

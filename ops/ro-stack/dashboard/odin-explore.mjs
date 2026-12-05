@@ -174,7 +174,7 @@ export function createOdinExplore({ doc = globalThis.document, win, charId, view
   enter.addEventListener('click', () => {
     const offer = near[0];
     if (!shown || !offer || enterId !== null) return;
-    armed = true; arm(ENTER_ARM_MS);
+    armed = true; arm(ENTER_ARM_MS, label.textContent); // the loading bar says where to
     enterId = post1({ action: 'explore_enter', warpId: offer.id }, enterFailed);
     if (enterId === null) enterFailed(null, null);
   });
