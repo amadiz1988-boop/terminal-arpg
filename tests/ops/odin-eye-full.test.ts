@@ -69,17 +69,99 @@ describe('奧丁之眼三段按鈕', () => {
     expect(p.eye.state().level).toBe('half');
   }, 20_000); // 每支開眼要建距離場與四張貼圖（約 1.5 s）；負載下不吃 5 s 預設
 
-  it('全開關到一半再按：從同一進度回到全開', () => {
+  it('全開關到一半再按：不收（R4b 取消 #566 反向），照樣關完', () => {
     const p = page();
     p.button.click(); p.run(80, 40); p.button.click(); p.run(80, 60);
     p.button.click(); p.run(200);
     const back = p.eye.state().shown;
     p.button.click(); p.run(0, 1);
-    expect(p.eye.state()).toMatchObject({ level: 'full', phase: 'open', battle: true });
-    expect(p.eye.state().shown).toBeCloseTo(back, 5);
-    p.run(80, 60);
-    expect(p.eye.state().shown).toBe(1);
+    expect(p.eye.state()).toMatchObject({ phase: 'closing', open: false, battle: false });
+    p.run(80, 1);
+    expect(p.eye.state().shown).toBeLessThan(back); // 繼續反向，沒有回頭
+    p.run(80, 12);
+    expect(p.eye.state()).toMatchObject({ level: 'closed', phase: 'closed', shown: 0 });
   }, 20_000); // 每支開眼要建距離場與四張貼圖（約 1.5 s）；負載下不吃 5 s 預設
+});
+
+// R4b（使用者 12/05「觸發後一定要等動畫跑完才可以再按」）：正常循環 關→半開→全開→關 三段，每段過場跑完前按鈕不收。
+// 期望出處：中控 R4b／R4b 更正；變淡沿用 game-glass.css:164 button:disabled。舊行為（#566）是過場中再按就反向／跳下一段。
+describe('R4b 過場跑完才收下一下', () => {
+  const settle = (p: ReturnType<typeof page>) => { let n = 0; while (p.button.disabled && n < 2000) { p.run(16); n++; } return n * 16; };
+  const opened = () => { const p = page(); p.button.click(); settle(p); return p; };
+  const fullOpened = () => { const p = opened(); p.button.click(); settle(p); return p; };
+
+  it('① 關→半開：過場中按無效，跑完按進全開', () => {
+    const p = page();
+    p.button.click(); p.run(80, 5);
+    expect(p.button.disabled).toBe(true); // 看得出暫時不能按
+    p.button.click();
+    expect(p.eye.state()).toMatchObject({ level: 'half', phase: 'open', battle: false });
+    const waited = settle(p);
+    expect(waited).toBeGreaterThan(0);
+    expect(p.eye.state().level).toBe('half');
+    p.button.click();
+    expect(p.eye.state()).toMatchObject({ level: 'full', phase: 'open', battle: true });
+  }, 20_000);
+
+  it('② 半開→全開：過場中按無效，跑完按才關', () => {
+    const p = opened();
+    expect(p.button.disabled).toBe(false);
+    p.button.click(); p.run(400);
+    expect(p.button.disabled).toBe(true);
+    p.button.click();
+    expect(p.eye.state()).toMatchObject({ level: 'full', phase: 'open', battle: true });
+    settle(p);
+    expect(p.eye.state().shown).toBe(1);
+    p.button.click();
+    expect(p.eye.state()).toMatchObject({ phase: 'closing', open: false });
+  }, 20_000);
+
+  it('③ 全開→關：過場中按無效（不重開），跑完按回到半開', () => {
+    const p = fullOpened();
+    p.button.click(); p.run(300);
+    expect(p.button.disabled).toBe(true);
+    p.button.click();
+    expect(p.eye.state()).toMatchObject({ phase: 'closing', open: false });
+    expect(p.button.getAttribute('aria-pressed')).toBe('false');
+    settle(p);
+    expect(p.eye.state()).toMatchObject({ level: 'closed', phase: 'closed', running: false });
+    p.button.click();
+    expect(p.eye.state()).toMatchObject({ level: 'half', phase: 'open' });
+  }, 20_000);
+
+  it('沒有 rAF（不播動畫）時不上鎖：連按照常進下一段', () => {
+    const p = fixture();
+    const ctx = vm.createContext({ ...p.globals });
+    for (const file of ['odin-eye-post.js', 'odin-eye-damage.js', 'odin-eye-text.js', 'odin-eye.js'])
+      vm.runInContext(readFileSync(new URL(`../../ops/ro-stack/dashboard/${file}`, import.meta.url), 'utf8'), ctx);
+    const eye = ctx.roOdinEye.mount({ ...p.options, requestAnimationFrame: undefined });
+    p.button.click();
+    expect(p.button.disabled).toBe(false);
+    p.button.click();
+    expect(eye.state().level).toBe('full');
+    p.button.click();
+    expect(eye.state()).toMatchObject({ open: false, phase: 'closing' });
+    expect(p.button.disabled).toBe(false);
+  }, 20_000);
+
+  it('頁面隱藏（動畫被跳過）立刻解鎖，不卡死：開眼與關眼過場都一樣', () => {
+    const p = page();
+    p.button.click(); p.run(80, 2);
+    expect(p.button.disabled).toBe(true);
+    p.document.visibilityState = 'hidden'; p.listeners.get('visibilitychange')!();
+    expect(p.button.disabled).toBe(false); // 沒有下一幀也解鎖
+    p.document.visibilityState = 'visible'; p.listeners.get('visibilitychange')!();
+    p.button.click();
+    expect(p.eye.state().level).toBe('full');
+    settle(p); p.button.click(); p.run(80, 2);
+    expect(p.button.disabled).toBe(true);
+    p.document.visibilityState = 'hidden'; p.listeners.get('visibilitychange')!();
+    expect(p.button.disabled).toBe(false);
+    expect(p.eye.state().phase).toBe('closed');
+    p.document.visibilityState = 'visible';
+    p.button.click();
+    expect(p.eye.state()).toMatchObject({ level: 'half', phase: 'open' });
+  }, 20_000);
 });
 
 describe('全開覆蓋與主角置中', () => {

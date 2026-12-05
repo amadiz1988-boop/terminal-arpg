@@ -4995,7 +4995,8 @@ function loadOdinExplore() {
   odinExploreLoad ??= import('./odin-explore.mjs').then(({ createOdinExplore }) => {
     odinExplore = createOdinExplore({ win: $('#log')?.closest('.combat-window'), charId: () => Number(lastState?.character?.charId ?? nativeLogCharacterId),
       viewerToken: () => globalThis.stateWriter?.token() ?? '', mapName: code => mapDisplayName(code), storage: globalThis.localStorage,
-      camera: () => odinRblStage?.cameraDirection?.() ?? 0, arm: (ms, name) => odinRblStage?.exploreLoading?.(ms, name), commands: globalThis.StateDelta?.commands,
+      camera: () => odinRblStage?.cameraDirection?.() ?? 0, arm: (ms, name) => odinRblStage?.exploreLoading?.(ms, name),
+      predict: dir => odinRblStage?.exploreSteer?.(dir), commands: globalThis.StateDelta?.commands,
       notify: code => { const text = globalThis.StateDelta?.knownReasonText?.(code); if (text) $('#automationNotice').textContent = text; } });
     odinExplore.update(odinExploreField);
   }).catch(error => { odinExploreLoad = null; console.warn('Odin explore unavailable', error); });
