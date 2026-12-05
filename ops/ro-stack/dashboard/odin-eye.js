@@ -164,7 +164,8 @@
     // R4b（使用者 12/05）：過場（關→半開、半開→全開、全開→關）跑完之前按鈕不收；時間軸到終點（或被暫停／跳過而收齊）就解鎖，不靠計時器
     // R5（中控 12/05 裁定 B）：按了開眼但 LOG 還沒排版成功（wanted、未 start）也算過場中；頁面不可見或 LOG 沒有尺寸時不鎖，不會永遠鎖住
     const pending = () => st.wanted && !st.opened && visible();
-    const busy = () => pending() || Boolean(raf) && st.field !== null && (st.closeAt !== null ? progress(now()) > 0 : st.opened && progress(now()) < motionEnd());
+    // R3 審查 2(a)：等地圖第一幀（st.hold，蓄力中）不算過場——慢網路的玩家這時可以關眼，按鈕也不變淡
+    const busy = () => st.hold === null && (pending() || Boolean(raf) && st.field !== null && (st.closeAt !== null ? progress(now()) > 0 : st.opened && progress(now()) < motionEnd()));
     // R5（中控 12/05 裁定 1b）：連按不換段——距上一下（含被鎖擋掉的）不到 0.4 s 的點擊不算；一直快速點只停在第一段，停手 0.4 s 再按才進下一段
     const QUIET_MS = 400;
     let lastTap = -Infinity;
@@ -172,7 +173,7 @@
       const on = st.opened || st.wanted, lock = busy();
       if (button.disabled !== lock) button.disabled = lock; // 沿用 game-glass.css:164 的 button:disabled 變淡
       button.setAttribute('aria-pressed', on ? 'true' : 'false');
-      button.title = !on ? '打開奧丁之眼' : st.full || st.closeAt !== null ? '關閉奧丁之眼' : '全開奧丁之眼'; // 三段：下一按要做什麼
+      button.title = !on ? '打開奧丁之眼' : st.full || st.closeAt !== null || st.hold !== null ? '關閉奧丁之眼' : '全開奧丁之眼'; // 三段：下一按要做什麼
       button.classList.toggle('is-on', on); if (!th) button.classList.toggle('is-full', on && st.full); // is-full 只在狀態改變時（不在每幀）
       if (th && th !== st.buttonTheme && button.style?.setProperty) { st.buttonTheme = th; // 換階才寫；變數只有按鈕用（odin-eye.css:34-44）：掛在按鈕，每幀不讓整個戰鬥窗（LOG 每列）重算樣式
         button.style.setProperty('--odin-eye-halo', `rgb(${th.halo})`);
@@ -654,7 +655,7 @@
       st.rbl?.remove?.(); st.rbl = null;
     }
     function toggle() { if (st.opened || st.wanted) close(); else open(true); }
-    function cycle() { const t = now(), quiet = t - lastTap >= QUIET_MS; lastTap = t; if (!quiet || busy()) return; if (st.opened && !st.full && st.closeAt === null) full(); else toggle(); }
+    function cycle() { const t = now(), quiet = t - lastTap >= QUIET_MS; lastTap = t; if (!quiet || busy()) return; if (st.opened && !st.full && st.closeAt === null && st.hold === null) full(); else toggle(); }
     // 鎖住時 disabled 按鈕收不到 click（瀏覽器仍送 pointerdown 並冒泡；有的觸控模擬只把 mousedown 給父層）：在父層記下落在按鈕範圍的這一下
     function tapped(e) {
       if (!button.disabled) return; // 沒鎖：這一下交給 click → cycle 記

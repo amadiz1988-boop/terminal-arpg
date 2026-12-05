@@ -278,6 +278,34 @@ const reopen = async page => {
   const freed = await look(page);
   assert.deepEqual([freed.parked, freed.map], [false, null], `隱藏滿 5 分鐘釋放 ${JSON.stringify(freed)}`);
 };
+// R3 審查 2(d)：分頁已經隱藏時才關眼（不會再有 visibilitychange）——一樣滿 5 分鐘釋放。
+const closeWhileHidden = async page => {
+  await page.click('#odinEyeToggle');
+  await tick(page, 100);
+  await page.evaluate(() => window.loadMap());
+  await tick(page, 2600);
+  await page.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); document.dispatchEvent(new Event('visibilitychange')); });
+  await page.evaluate(() => window.eye.close());
+  await tick(page, 1500);
+  assert.equal((await look(page)).parked, true, 'nonvacuous: 隱藏中關眼一樣先留著');
+  await tick(page, 4.9 * 60000);
+  assert.equal((await look(page)).parked, true, '隱藏中關眼 4.9 分鐘還留著');
+  await tick(page, 0.2 * 60000);
+  const freed = await look(page);
+  assert.deepEqual([freed.parked, freed.map], [false, null], `隱藏中關眼滿 5 分鐘也釋放 ${JSON.stringify(freed)}`);
+};
+// R3 審查 2(a)：等第一幀（蓄力中）按鈕不鎖、不變淡；再按一下是關眼（不是全開）。
+const closeWhileHolding = async page => {
+  await page.click('#odinEyeToggle');
+  await tick(page, 600);
+  const held = await page.evaluate(() => ({ holding: window.eye.state().holding, disabled: document.getElementById('odinEyeToggle').disabled, title: document.getElementById('odinEyeToggle').title }));
+  assert.deepEqual(held, { holding: true, disabled: false, title: '關閉奧丁之眼' }, `蓄力中按鈕可按、提示是關眼 ${JSON.stringify(held)}`);
+  await page.click('#odinEyeToggle', { force: true });
+  const after = await page.evaluate(() => window.eye.state());
+  assert.deepEqual([after.open, after.phase, after.holding], [false, 'closing', false], `蓄力中按下就關眼 ${JSON.stringify(after)}`);
+  await tick(page, 1500);
+  assert.equal((await page.evaluate(() => window.eye.state())).phase, 'closed', '關眼收完');
+};
 // 規則 3：留著的地圖遇到另一張地圖的 base 才換（原廠 setMap 會釋放舊圖）。
 const otherMap = async page => {
   await page.click('#odinEyeToggle');
@@ -372,7 +400,8 @@ const BAD = {
   staleFrameShown: [mutant(STAGE, 'active: () => map !== null && !parked,', 'active: () => map !== null,'), null, reopen],
   staleFrameAtBase: [mutant(STAGE, 'if (parked) drawn = 0;', ''), null, reopen],
   parkedForever: [mutant(STAGE, '    parked = false;\n    if (occluderWas === null)', '    if (occluderWas === null)'), null, reopen],
-  freesWhenVisible: [mutant(STAGE, 'if (parked && globalThis.document.hidden) parkTimer', 'if (parked) parkTimer'), null, reopen],
+  freesWhenVisible: [mutant(STAGE, 'if (parked && globalThis.document?.hidden) parkTimer', 'if (parked) parkTimer'), null, reopen],
+  hiddenCloseNoTimer: [mutant(STAGE, 'BGM.stop(); armPark(); }', 'BGM.stop(); }'), null, closeWhileHidden],
   timerNotReset: [mutant(STAGE, '    clearTimeout(parkTimer);\n', ''), null, reopen],
   freesTooSoon: [mutant(STAGE, 'const PARK_HIDDEN_MS = 5 * 60 * 1000;', 'const PARK_HIDDEN_MS = 60 * 1000;'), null, reopen],
   neverFrees: [mutant(STAGE, 'if (parked) leave(); }, PARK_HIDDEN_MS);', '}, PARK_HIDDEN_MS);'), null, reopen],
@@ -393,10 +422,13 @@ const BAD = {
   awaitedStuck: [mutant(STAGE, '    awaited = false;\n', ''), null, firstOpen],
   capShowsNoPicture: [mutant(EYE, "const art = st.waitPct >= 0 ? safe(() => options.legacyScene?.()?.loadingImage?.()) : null;", 'const art = null;'), null, capped],
   pictureWithoutWait: [mutant(EYE, "const art = st.waitPct >= 0 ? safe(() => options.legacyScene?.()?.loadingImage?.()) : null;", 'const art = safe(() => options.legacyScene?.()?.loadingImage?.());'), NO_WAIT, noWait],
+  holdLocksButton: [mutant(EYE, 'const busy = () => st.hold === null && (', 'const busy = () => (true) && ('), null, closeWhileHolding],
+  holdTapGoesFull: [mutant(EYE, 'st.closeAt === null && st.hold === null) full();', 'st.closeAt === null) full();'), null, closeWhileHolding],
+  holdTitleFull: [mutant(EYE, 'st.closeAt !== null || st.hold !== null ? ', 'st.closeAt !== null ? '), null, closeWhileHolding],
   capShowsNoPercent: [mutant(EYE, 'if (st.waitPct >= 0) { ctx.fillText(`${p}%`, W - 16, 26);', 'if (false) { ctx.fillText(`${p}%`, W - 16, 26);'), null, capped],
 };
 void test('眼＋舞台：第一次開眼等第一幀才裂、從黑淡入；逾時有等待畫面；關眼保留地圖、再開不重載；每個判斷的變異必須紅', { timeout: 1800000 }, () => withEyeServer(async server => {
-  for (const [setup, check] of [[null, firstOpen], [null, capped], [NO_WAIT, noWait], [null, reopen], [null, otherMap], [null, closeWhileLoading], [null, exploreChange], [null, mapChangeDuringReveal], [null, teleportDuringReveal]]) {
+  for (const [setup, check] of [[null, firstOpen], [null, capped], [NO_WAIT, noWait], [null, reopen], [null, otherMap], [null, closeWhileLoading], [null, exploreChange], [null, mapChangeDuringReveal], [null, teleportDuringReveal], [null, closeWhileHidden], [null, closeWhileHolding]]) {
     if (process.env.ODIN_SMOOTH_ONLY && process.env.ODIN_SMOOTH_ONLY !== check.name) continue;
     const t0 = Date.now();
     await eye(server, null, setup, check);

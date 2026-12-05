@@ -420,10 +420,12 @@ export function createRblStage({ scope, mapAlias = null, mapShift = null, tables
   // reloads nothing for the same map); another map (setMap frees the old one, :230) or the tab hidden for PARK_HIDDEN_MS frees it. awaited: the session
   // opened has had no base yet.
   let parked = false, parkTimer = null, awaited = false;
-  globalThis.document?.addEventListener('visibilitychange', () => {
+  // Armed as the tab hides, and as the eye closes in a tab already hidden (no visibilitychange comes then).
+  const armPark = () => {
     clearTimeout(parkTimer);
-    if (parked && globalThis.document.hidden) parkTimer = setTimeout(() => { if (parked) leave(); }, PARK_HIDDEN_MS);
-  });
+    if (parked && globalThis.document?.hidden) parkTimer = setTimeout(() => { if (parked) leave(); }, PARK_HIDDEN_MS);
+  };
+  globalThis.document?.addEventListener('visibilitychange', armPark);
   // The lobby's music rests while the original plays and comes back to the state it was in (playing or not) when that stops.
   function holdLobby(on) {
     if (on && !held) {
@@ -496,7 +498,7 @@ export function createRblStage({ scope, mapAlias = null, mapShift = null, tables
     queue = null;
     Background.cancel(); // a same-map teleport's black fade under way: its callback must not restart the frame loop
     parked = keep && !MapRenderer.loading; // only a map that has loaded is kept: one Legacy is still loading is let go, as before
-    if (parked) { Renderer.stop(); SoundManager.stop(); BGM.stop(); } // MapRenderer.js:171-172 and the sound end of free (:290-291), without the free
+    if (parked) { Renderer.stop(); SoundManager.stop(); BGM.stop(); armPark(); } // MapRenderer.js:171-172 and the sound end of free (:290-291), without the free
     else {
       map = null;
       if (MapRenderer.loading) MapRenderer.cancelLoad();
