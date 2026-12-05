@@ -238,16 +238,25 @@ const ownWalk = async page => {
   assert.deepEqual(fed, [[1150, []], [1300, ['base', 'in:2', 'mv:1', 'stop:1']], [1301, ['base', 'in:2', 'mv:1', 'stop:1']], [1399, ['base', 'in:2', 'mv:1', 'stop:1']],
     [1400, ['base', 'in:2', 'mv:1', 'stop:1', 'mv:2']]]);
 };
-// R10 loading screen (§8, §16-4): an armed map change shows Legacy's loading image (one of loading00-07 from the tree's interface folder) with the
-// bar at 0, setPercent moves the bar, and the image goes once the veil is black; unarmed or expired, the eye's own transition stays.
+// R10 loading screen (§8, §16-4; R2 12/05): an armed map change shows one of the user's 11 licensed loading pictures (lobby private tree at
+// /api/auction/assets/loading/, not the client's interface folder), picked at random over the whole list (UI/Background.js:255-257), whole
+// (contain) over the same picture blurred and dimmed (cover), with Legacy's bar at 0 - at 75% of the eye (:314), at 85% when the eye is portrait.
+// setPercent moves the bar, and the picture goes once the veil is black; unarmed or expired, the eye's own transition stays.
+const LOADING_URL = /^\/api\/auction\/assets\/loading\/loading-c(0[1-9]|1[01])\.jpg$/;
 const loading = async page => {
   const state = () => page.evaluate(() => { const s = document.querySelector('.odin-eye-loading'); if (!s) return null;
-    const bar = s.firstChild; return { url: s.style.backgroundImage, w: bar.firstChild.style.width, text: bar.lastChild.textContent, left: s.style.left, after: s.previousSibling?.id }; });
-  await page.evaluate(async () => {
+    const [back, front, bar] = s.children, url = el => /^url\("(.*)"\)$/.exec(el.style.backgroundImage)?.[1];
+    return { back: url(back), front: url(front), backSize: back.style.backgroundSize, frontSize: front.style.backgroundSize, filter: back.style.filter,
+      barTop: bar.style.top, w: bar.firstChild.style.width, text: bar.lastChild.textContent, left: s.style.left, after: s.previousSibling?.id }; });
+  const list = await page.evaluate(async () => {
     const B = (await import('/odin-rbl-env/Background.js')).default;
-    B.host = () => document.getElementById('c'); B.root = '/ro/client/rbl/'; B.loading = Array.from({ length: 8 }, (_, i) => `loading0${i}.jpg`);
+    B.host = () => document.getElementById('c');
     window.B = B; window.done = [];
+    return [...B.loading];
   });
+  assert.equal(list.length, 11, 'the 11 pictures');
+  assert.equal(new Set(list).size, 11);
+  for (const url of list) assert.match(url, LOADING_URL, 'the private tree, not the client interface folder');
   await page.evaluate(() => window.B.setLoading(() => window.done.push('a')));
   assert.equal(await state(), null, 'not armed: no image');
   await page.evaluate(() => { window.B.arm(20000); window.B.arm(0); window.B.setLoading(() => {}); });
@@ -256,17 +265,29 @@ const loading = async page => {
   await tick(page, 1001);
   await page.evaluate(() => window.B.setLoading(() => {}));
   assert.equal(await state(), null, 'expired: no image');
+  // The pick covers the whole list: the lowest and the highest random give the first and the last picture.
+  for (const [r, want] of [[0, 'loading-c01.jpg'], [0.9999, 'loading-c11.jpg']]) {
+    await page.evaluate(r => { const m = Math.random; Math.random = () => r; window.B.arm(20000); window.B.setLoading(() => {}); Math.random = m; }, r);
+    const picked = await state();
+    assert.ok(picked, `random ${r}: armed, the picture is up`);
+    assert.equal(picked.front.split('/').pop(), want, `random ${r}`);
+    await page.evaluate(() => window.B.cancel());
+  }
   await page.evaluate(() => { window.B.arm(20000); window.B.setLoading(() => window.done.push('b')); });
   const s = await state();
   assert.ok(s, 'armed: the loading image is up');
-  assert.match(s.url, /^url\("\/ro\/client\/rbl\/data\/texture\/%C3%80%C2%AF%C3%80%C3%BA%C3%80%C3%8E%C3%85%C3%8D%C3%86%C3%A4%C3%80%C3%8C%C2%BD%C2%BA\/loading0[0-7]\.jpg"\)$/);
-  assert.deepEqual({ w: s.w, text: s.text, left: s.left, after: s.after }, { w: '0px', text: '0%', left: '10px', after: 'c' });
+  assert.match(s.front, LOADING_URL);
+  assert.deepEqual({ back: s.back, backSize: s.backSize, frontSize: s.frontSize, blurred: /blur\(24px\)/.test(s.filter), dimmed: /brightness\(0\.\d+\)/.test(s.filter) },
+    { back: s.front, backSize: 'cover', frontSize: 'contain', blurred: true, dimmed: true }, 'two layers: the same picture, blurred cover under, whole on top');
+  assert.deepEqual({ w: s.w, text: s.text, left: s.left, after: s.after, barTop: s.barTop }, { w: '0px', text: '0%', left: '10px', after: 'c', barTop: '75%' }, 'landscape eye: Legacy 75%');
   assert.deepEqual(await page.evaluate(() => window.done), ['a', 'b'], 'the callback runs at once either way');
   await page.evaluate(() => window.B.setPercent(50));
   assert.deepEqual(await state().then(v => [v.w, v.text]), ['118px', '50%']);
   await page.evaluate(() => window.B.setLoading(() => {}));
   assert.equal(await state(), null, 'a second load is not armed again');
-  await page.evaluate(() => { window.B.arm(20000); window.B.setLoading(() => {}); window.B.remove(() => window.done.push('c')); });
+  await page.evaluate(() => { const c = document.getElementById('c'); c.style.width = '200px'; c.style.height = '360px'; window.B.arm(20000); window.B.setLoading(() => {}); });
+  assert.equal((await state())?.barTop, '85%', 'portrait eye: the bar lower, off the faces');
+  await page.evaluate(() => { window.B.remove(() => window.done.push('c')); });
   await tick(page, 250);
   assert.notEqual(await state(), null, 'the image stays while the veil darkens');
   await tick(page, 300);
@@ -303,6 +324,12 @@ const MUTANTS = {
   loadingStaysArmed: [mutate(SHELL, 'armedUntil = 0; showScreen();', 'showScreen();'), loading],
   loadingNeverLeaves: [mutate(SHELL, '      dropScreen(); // :353-361', '      // :353-361'), loading],
   noProgressBar: [mutate(SHELL, 'screen.fill.style.width = ', 'void '), loading],
+  clientLoadingList: [mutate(SHELL, '{ length: 11 }', '{ length: 8 }'), loading],
+  clientInterfacePath: [mutate(SHELL, '`/api/auction/assets/loading/', '`/ro/client/rbl/data/texture/loading/'), loading],
+  pickMissesLast: [mutate(SHELL, 'Math.floor(Math.random() * list.length)', 'Math.floor(Math.random() * (list.length - 1))'), loading],
+  noBlurredBack: [mutate(SHELL, ", filter: 'blur(24px) brightness(0.55)'", ''), loading],
+  frontCropped: [mutate(SHELL, 'center / contain no-repeat', 'center / cover no-repeat'), loading],
+  barOnFaces: [mutate(SHELL, "'85%' : '75%'", "'75%' : '75%'"), loading],
 };
 for (const [name, [overrides, scenario]] of Object.entries(MUTANTS)) void test(`mutant killed: ${name}`, { timeout: 60000 }, async () => {
   await assert.rejects(run(overrides, scenario), error => error?.code === 'ERR_ASSERTION', `survived: ${name}`);

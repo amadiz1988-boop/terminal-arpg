@@ -4,6 +4,8 @@
 // but laid over the eye's canvas box only (the stage sets `host`), not over the whole page. Every other method is a no-op.
 // G8L-211 town explore (g211-town-explore DESIGN 8, 16-4): the one map change an explore enter asked for (the stage arms it, `arm`) gets Legacy's own loading
 // screen instead: setLoading (:254-262) a random image of `loading` with the bar at 0, setPercent (:380-404) the bar, remove the image once black.
+// R2 (12/05): the pictures are the user's 11 licensed loading screens in the lobby's private tree (login only), not the client's loading00-07;
+// most are portrait for the phone eye, so each shows whole (contain) over the same picture blurred, dimmed and cover-cut, never black bars.
 import { stub } from './_stub.js';
 const rest = stub('UI/Background.js');
 const DURATION = 500; // Configs.get('transitionDuration') || 500 (UI/Background.js:340)
@@ -11,17 +13,20 @@ const veil = globalThis.document?.createElement('div');
 if (veil) { veil.className = 'odin-eye-veil'; veil.setAttribute('aria-hidden', 'true'); Object.assign(veil.style, { position: 'absolute', background: '#000', pointerEvents: 'none', zIndex: '1', opacity: '0.01' }); }
 let anim = null; // the running fade: { cancelled }
 let armedUntil = 0, screen = null; // the armed explore map change; its loading screen: { box, bar, fill, text }
-// DB.INTERFACE_PATH (DBManager.js:493, cp949 bytes as latin1); FileManager.js:248-262 encodes each segment of remoteClient + path.
-const INTERFACE = 'data/texture/\xc0\xaf\xc0\xfa\xc0\xce\xc5\xcd\xc6\xe4\xc0\xcc\xbd\xba/';
+// Background.init's list (:96-106): the lobby's private tree, served at /api/auction/assets/ (ops/ro-stack/auction-media.mjs, login only).
+const LOADING = Array.from({ length: 11 }, (_, i) => `/api/auction/assets/loading/loading-c${String(i + 1).padStart(2, '0')}.jpg`);
 function showScreen() {
-  const list = own.loading, file = list[Math.floor(Math.random() * list.length)] ?? 'loading01.jpg'; // :255-257
+  const list = own.loading, url = list[Math.floor(Math.random() * list.length)] ?? list[0]; // :255-257
   const el = tag => Object.assign(globalThis.document.createElement(tag), { className: 'odin-eye-loading' });
-  const box = el('div'), bar = el('div'), fill = el('div'), text = el('div');
-  Object.assign(box.style, { position: 'absolute', zIndex: '0', background: `#000 url("${own.root}${(INTERFACE + file).split('/').map(encodeURIComponent).join('/')}") center / contain no-repeat` });
+  const box = el('div'), back = el('div'), front = el('div'), bar = el('div'), fill = el('div'), text = el('div');
+  back.className = 'odin-eye-loading-back'; front.className = 'odin-eye-loading-front';
+  Object.assign(box.style, { position: 'absolute', zIndex: '0', overflow: 'hidden', background: '#000' });
+  Object.assign(back.style, { position: 'absolute', inset: '-48px', background: `url("${url}") center / cover no-repeat`, filter: 'blur(24px) brightness(0.55)' });
+  Object.assign(front.style, { position: 'absolute', inset: '0', background: `url("${url}") center / contain no-repeat` });
   Object.assign(bar.style, { position: 'absolute', left: '50%', top: '75%', width: '238px', height: '13px', marginLeft: '-120px', border: '1px solid rgb(0,255,255)', background: 'rgb(140,140,140)' });
   Object.assign(fill.style, { position: 'absolute', left: '1px', top: '1px', bottom: '1px', width: '0', background: 'rgb(66,99,165)' });
   Object.assign(text.style, { position: 'absolute', inset: '0', color: 'rgb(255,255,0)', font: '10px sans-serif', lineHeight: '13px', textAlign: 'center' });
-  bar.append(fill, text); box.append(bar);
+  bar.append(fill, text); box.append(back, front, bar);
   screen = { box, fill, text };
   own.setPercent(0);
   const place = () => { // the veil's box (fit), under the veil
@@ -31,6 +36,8 @@ function showScreen() {
     Object.assign(box.style, c.width ? { left: c.left, top: c.top, width: c.width, height: c.height, clipPath: c.clipPath }
       : { left: `${canvas.offsetLeft}px`, top: `${canvas.offsetTop}px`, width: `${canvas.offsetWidth}px`, height: `${canvas.offsetHeight}px` });
     if (box.previousSibling !== canvas) canvas.after(box);
+    // Legacy's bar sits at 75% of the screen (:314); a portrait eye puts the picture's faces there, so the bar goes lower, to 85%.
+    bar.style.top = box.offsetHeight > box.offsetWidth ? '85%' : '75%';
   };
   place(); globalThis.requestAnimationFrame?.(place); // setMap takes the canvas off the page while it starts the load (odin-rbl-stage enter)
 }
@@ -62,7 +69,7 @@ function fade(to, done) {
 }
 const own = {
   host: null, // () => the eye's Legacy canvas; set by odin-rbl-stage.mjs
-  root: '', loading: [], // the tree's root URL and Background.init's list (:96-106), both set by odin-rbl-stage.mjs
+  loading: LOADING, // Background.init's list (:96-106)
   arm(ms) { armedUntil = ms > 0 ? performance.now() + ms : 0; },
   setLoading(cb) {
     own.cancel();

@@ -39564,14 +39564,6 @@
    "data/texture/À¯ÀúÀÎÅÍÆäÀÌ½º/item/¿°»êº´.bmp",
    "data/texture/À¯ÀúÀÎÅÍÆäÀÌ½º/item/Äí³ªÀÌ_µ¶.bmp",
    "data/texture/À¯ÀúÀÎÅÍÆäÀÌ½º/item/Ç³¸¶_³ú¿ì.bmp",
-   "data/texture/À¯ÀúÀÎÅÍÆäÀÌ½º/loading00.jpg",
-   "data/texture/À¯ÀúÀÎÅÍÆäÀÌ½º/loading01.jpg",
-   "data/texture/À¯ÀúÀÎÅÍÆäÀÌ½º/loading02.jpg",
-   "data/texture/À¯ÀúÀÎÅÍÆäÀÌ½º/loading03.jpg",
-   "data/texture/À¯ÀúÀÎÅÍÆäÀÌ½º/loading04.jpg",
-   "data/texture/À¯ÀúÀÎÅÍÆäÀÌ½º/loading05.jpg",
-   "data/texture/À¯ÀúÀÎÅÍÆäÀÌ½º/loading06.jpg",
-   "data/texture/À¯ÀúÀÎÅÍÆäÀÌ½º/loading07.jpg",
    "data/wav/_blind.wav",
    "data/wav/_curse.wav",
    "data/wav/_enemy_hit_normal1.wav",
@@ -167339,10 +167331,10 @@
   ]
  },
  "runtimeDir": "public/ro/client/rbl",
- "treeSha256": "76777c1bacb4c041eaa271f055769f02f5b89bf23d3fe2e75129f9fd92098fc1",
- "fileCount": 107672,
- "objectCount": 76134,
- "totalBytes": 9802648686,
+ "treeSha256": "682153a5000113d8f815ce88b6c6e589e9a135861f321655b2e3433a41d4903c",
+ "fileCount": 107664,
+ "objectCount": 76126,
+ "totalBytes": 9798926465,
  "missing": [],
  "files": [
   {
@@ -896160,62 +896152,6 @@
    "source": "data.grf",
    "bytes": 1654,
    "sha256": "80bf29ed8356e88d7657f73685f34496c08b02128db974d9ed809948769f18fe"
-  },
-  {
-   "key": "data/texture/À¯ÀúÀÎÅÍÆäÀÌ½º/loading00.jpg",
-   "path": "data\\texture\\유저인터페이스\\loading00.jpg",
-   "source": "data.grf",
-   "bytes": 391408,
-   "sha256": "f57e5c28f9c00692597288aee0fd91b3ad6c92cd7895d37cd00841bdd0893143"
-  },
-  {
-   "key": "data/texture/À¯ÀúÀÎÅÍÆäÀÌ½º/loading01.jpg",
-   "path": "data\\texture\\유저인터페이스\\loading01.jpg",
-   "source": "data.grf",
-   "bytes": 441660,
-   "sha256": "55dd8e2060c40eaf3e2de7775e69b292dcf4efe3485ec4499026e0cd72c027ee"
-  },
-  {
-   "key": "data/texture/À¯ÀúÀÎÅÍÆäÀÌ½º/loading02.jpg",
-   "path": "data\\texture\\유저인터페이스\\loading02.jpg",
-   "source": "data.grf",
-   "bytes": 346435,
-   "sha256": "727bc8252a51eb5c60d18cd5cdbabd5fd97418ccb51124924262db512db41c98"
-  },
-  {
-   "key": "data/texture/À¯ÀúÀÎÅÍÆäÀÌ½º/loading03.jpg",
-   "path": "data\\texture\\유저인터페이스\\loading03.jpg",
-   "source": "data.grf",
-   "bytes": 498439,
-   "sha256": "832eace5b96bac47519e3a4a30dd27e3a5b6eb64358bbf02025cd8ab8aa5816a"
-  },
-  {
-   "key": "data/texture/À¯ÀúÀÎÅÍÆäÀÌ½º/loading04.jpg",
-   "path": "data\\texture\\유저인터페이스\\loading04.jpg",
-   "source": "data.grf",
-   "bytes": 582814,
-   "sha256": "8c0bf754b76f608dd2c227a84c300c890f0899714c4c36a5a569b7c390b85bdf"
-  },
-  {
-   "key": "data/texture/À¯ÀúÀÎÅÍÆäÀÌ½º/loading05.jpg",
-   "path": "data\\texture\\유저인터페이스\\loading05.jpg",
-   "source": "data.grf",
-   "bytes": 512167,
-   "sha256": "1682cd9d1724f0686bddcb8a08ec6be856ec1f990244b4a397805cd71c32481a"
-  },
-  {
-   "key": "data/texture/À¯ÀúÀÎÅÍÆäÀÌ½º/loading06.jpg",
-   "path": "data\\texture\\유저인터페이스\\loading06.jpg",
-   "source": "data.grf",
-   "bytes": 512145,
-   "sha256": "d16420b558e73b9e53d55f0a03f40d65001334e7a2563417526bb0ad08f20f07"
-  },
-  {
-   "key": "data/texture/À¯ÀúÀÎÅÍÆäÀÌ½º/loading07.jpg",
-   "path": "data\\texture\\유저인터페이스\\loading07.jpg",
-   "source": "data.grf",
-   "bytes": 437153,
-   "sha256": "4623b5a303e9d4167fc227d5bcacf7cbde11ede78ff1e17bc06d5e0cb03d6d7b"
   },
   {
    "key": "data/texture/ÆäÀÌ¿æ/a_01.bmp",

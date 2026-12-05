@@ -434,8 +434,6 @@ export function createRblStage({ scope, mapAlias = null, mapShift = null, tables
     if (ready && BGM.filename) BGM.play(BGM.filename); // already playing it: BGM.js:99 returns
   }
   Background.host = () => Renderer.canvas;
-  // G8L-211 town explore: Background.init's list (UI/Background.js:96-106; the client has loading00-07, DESIGN 16-4) and the tree's root.
-  Background.root = ASSET_ROOT; Background.loading = Array.from({ length: 8 }, (_, i) => `loading0${i}.jpg`);
   const canvas = Renderer.canvas, panel = { width: 0, height: 0, dpr: 1, cx: 0, cy: 0 }, fitted = { ...panel };
   // Renderer.resize (Renderer/Renderer.js:291-334) with the eye's panel in place of the window. Legacy's camera looks at the hero from the
   // middle of the screen; the eye's hole is off centre (its field's win point), so the projection is shifted, not the canvas: the canvas keeps

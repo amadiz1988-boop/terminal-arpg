@@ -3,16 +3,18 @@
   "schemaVersion": 1,
   "publicGitTracked": false,
   "manifestSha256": "83efbf99ca436e9753f80fd2dae12167efd624f1ddb293d02e269efbc11e31d7",
-  "fileCount": 413,
-  "totalBytes": 717275679,
-  "assetTreeSha256": "259fb52a8742b87ecac4a48bbae8e3ee40086b5ad0ec81402ee12c58556c2e36",
+  "fileCount": 424,
+  "totalBytes": 720318980,
+  "assetTreeSha256": "0e571e23da0b204e96ca3c28c156fcd14371ca558cfc80ca99118fdf7ebc0edc",
   "verification": "FILE_EXISTENCE_SIZE_SHA256_AND_WEEKDAY_PLAYLIST_ONLY",
   "mediaDecode": "NOT_MEASURED",
   "redistributionLicense": {
     "films_posters_manifest": "USER_CREATED",
     "films_posters_manifest_basis": "使用者 2026-10-29：「七大罪本來就是我們自製的沒有授權問題」",
     "bgm": "USER_CONFIRMED_USABLE",
-    "bgm_basis": "使用者 2026-10-29：「1.維持 2.可以用不要再問」（維持私有限制；6 首 BGM 可用）"
+    "bgm_basis": "使用者 2026-10-29：「1.維持 2.可以用不要再問」（維持私有限制；6 首 BGM 可用）",
+    "loading": "USER_CONFIRMED_LICENSED",
+    "loading_basis": "使用者 2026-12-05（G8L-211 城鎮探索 R2 中控轉達）：11 張探索換圖 loading 圖有授權，照用、不改內容、不加字"
   },
   "weekdayTimezone": "Asia/Taipei",
   "weekdays": [
@@ -311,6 +313,83 @@
       "sha256": "6433d9cb6ff08eda0d25895bd67812c1b9de033a9b76304d2179991b7491ff0b",
       "role": "frame",
       "sourceKind": "PROJECT_GENERATED_SAM_CUTOUT"
+    },
+    {
+      "path": "loading/loading-c01.jpg",
+      "bytes": 333939,
+      "sha256": "5266b93af008d81cb4f6567eb63a0a7ed894503c57b7bbbffd90a307288e7255",
+      "role": "loading",
+      "sourceKind": "USER_PROVIDED_LICENSED"
+    },
+    {
+      "path": "loading/loading-c02.jpg",
+      "bytes": 195778,
+      "sha256": "4388fdac62ad79190ecd2a311e21f8524799811e08e1c6f37f2075efdb3c2dfc",
+      "role": "loading",
+      "sourceKind": "USER_PROVIDED_LICENSED"
+    },
+    {
+      "path": "loading/loading-c03.jpg",
+      "bytes": 200724,
+      "sha256": "fefa8eb01863bb969354d52395c8d71e047eb2b71a829c7eb565aa1e88936700",
+      "role": "loading",
+      "sourceKind": "USER_PROVIDED_LICENSED"
+    },
+    {
+      "path": "loading/loading-c04.jpg",
+      "bytes": 172304,
+      "sha256": "9fcb9f5629c52f4efdac404cd41add0d023f38a58dcf268af5fff1706ef8f063",
+      "role": "loading",
+      "sourceKind": "USER_PROVIDED_LICENSED"
+    },
+    {
+      "path": "loading/loading-c05.jpg",
+      "bytes": 205605,
+      "sha256": "dcc0168b18d495b049e93c1fdc31d59345fd6d11e7f2fcb111807dd474642226",
+      "role": "loading",
+      "sourceKind": "USER_PROVIDED_LICENSED"
+    },
+    {
+      "path": "loading/loading-c06.jpg",
+      "bytes": 372861,
+      "sha256": "a26b9f56ace1e36d423db7278578d22f4e06fc95d4882448f1875b2b0e8f142f",
+      "role": "loading",
+      "sourceKind": "USER_PROVIDED_LICENSED"
+    },
+    {
+      "path": "loading/loading-c07.jpg",
+      "bytes": 404525,
+      "sha256": "5c13e07f29d82a0246a799f4d07787edc386aae10e480a56853b785cbbe3b635",
+      "role": "loading",
+      "sourceKind": "USER_PROVIDED_LICENSED"
+    },
+    {
+      "path": "loading/loading-c08.jpg",
+      "bytes": 358652,
+      "sha256": "6837154eae45d80f830277c725e0cfcfc752a5d00b8627aaf4c8ab82151bb32d",
+      "role": "loading",
+      "sourceKind": "USER_PROVIDED_LICENSED"
+    },
+    {
+      "path": "loading/loading-c09.jpg",
+      "bytes": 358013,
+      "sha256": "8fd98d22972428e27b97829f2ab7811bffbf6522ca05e513878795d409ac3647",
+      "role": "loading",
+      "sourceKind": "USER_PROVIDED_LICENSED"
+    },
+    {
+      "path": "loading/loading-c10.jpg",
+      "bytes": 237313,
+      "sha256": "767243251a95fe396485851ea4560fdc8e29ac88aa35253660f5302492c43706",
+      "role": "loading",
+      "sourceKind": "USER_PROVIDED_LICENSED"
+    },
+    {
+      "path": "loading/loading-c11.jpg",
+      "bytes": 203587,
+      "sha256": "8415cfd5eb37b82f0530755f3a44dae6cc0082aca2f452455e323afbe15ff614",
+      "role": "loading",
+      "sourceKind": "USER_PROVIDED_LICENSED"
     },
     {
       "path": "manifest.json",

@@ -50,9 +50,6 @@ function put(file, bytes) {
 export const ONE_SHOT_EFFECTS = Object.freeze([154, 155, 305, 306, 338, 582, 344, 304]);
 // G8L-211 H3: the pillar lights of a dropped item's drop effect (Renderer/Entity/EntityDropEffect.js:13-20 dropEffects, by dropeffectmode).
 export const DROP_EFFECTS = Object.freeze(['PINK', 'BLUE', 'YELLOW', 'PURPLE', 'GREEN', 'RED'].map(color => EffectConst[`DROPEFFECT_${color}`]));
-// G8L-211 town explore (W2): Legacy's map-change loading screens (UI/Background.js:254-262 setLoading, loading00-07.jpg), shown when an explore enter
-// changes the map (odin-rbl-env/Background.js); the trace never changes map, so they are listed here.
-export const LOADING_SCREENS = Object.freeze([0, 1, 2, 3, 4, 5, 6, 7].map(i => `data/texture/유저인터페이스/loading0${i}.jpg`));
 
 // The EffectTable rows of some ids with Legacy's sprite loader's own path for `../npc/` rows (skills, and the hat effects' numeric ids).
 function effectTable(ids) {
@@ -109,7 +106,7 @@ function skillNames(manifest, clientRoot, mapEffects = []) {
   const requested = new Set([...files.map(file => file.sourceGrfPath), ...requests.keys(),
     ...Object.values(BOLT_KINDS).flatMap(({ frames, ring }) => [...frames, ring]).map(name => normalize(`data/texture/effect/${name}`)),
     'data/texture/effect/ice.tga', 'data/texture/effect/lockon128.tga', 'data/texture/effect/magic_target.tga',
-    'data/sprite/이팩트/particle4.act', 'data/sprite/이팩트/particle4.spr', ...headAttachmentPaths(), ...LOADING_SCREENS, ...waterfallPaths(Object.values(table.effects).flat()), ...wavs]);
+    'data/sprite/이팩트/particle4.act', 'data/sprite/이팩트/particle4.spr', ...headAttachmentPaths(), ...waterfallPaths(Object.values(table.effects).flat()), ...wavs]);
   for (const row of manifest.rows.values()) {
     const request = requests.get(normalize(row.path));
     if (!request?.texturePaths.size) continue;
