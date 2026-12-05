@@ -127,7 +127,10 @@
 #game .combat-window > .odin-fs-bar > button > i { display: grid; place-items: center; margin: 6px; background-color: var(--glass-icon-fill); }
 #game .combat-window > .odin-fs-bar > .odin-fs-close > i { background-color: rgb(96 30 38 / 72%); }
 .odin-fs-bar svg { width: 18px; height: 18px; }
-.odin-fs-rec.is-recording::after { content: ''; position: absolute; top: 8px; right: 8px; width: 8px; height: 8px; border-radius: 50%; background: #ff3b3b; box-shadow: 0 0 4px #ff3b3b; }
+.odin-fs-rec.is-recording::after { content: ''; position: absolute; top: 8px; right: 8px; width: 8px; height: 8px; border-radius: 50%; background: #ff3b3b; box-shadow: 0 0 4px #ff3b3b; animation: odin-fs-rec-breathe 1.6s ease-in-out infinite; }
+/* 12/06 使用者：錄影中的紅點要呼吸閃爍（只在按鈕上，不入鏡）；減少動態時不閃。 */
+@keyframes odin-fs-rec-breathe { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .35; transform: scale(.8); } }
+@media (prefers-reduced-motion: reduce) { .odin-fs-rec.is-recording::after { animation: none; } }
 /* 直向／橫向全螢幕：只有遊戲。戰鬥窗＝整個畫面（CSS 滿版；有 Fullscreen API 時再加瀏覽器全螢幕），#log 盒＝眼的畫布盒，眼的 ResizeObserver 照它重設 Legacy 畫布
    （odin-rbl-stage.mjs fit＝Renderer.resize）。安全區只留給按鈕與搖桿，畫面畫到邊。 */
 html.odin-fs, html.odin-fs body { overflow: hidden; overscroll-behavior: none; }
