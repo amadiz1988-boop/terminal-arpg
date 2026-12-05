@@ -89,6 +89,8 @@ export const INTENT_SCENARIOS = [
     assert.equal((await s.view()).open, false);
     assert.equal(await s.notice(), '角色目前不在地圖上，無法打開奧丁之眼');
     assert.equal(await stored(s), '1');
+    // R4b（12/05 使用者）：關眼過場跑完前按鈕不收；玩家等過場結束（按鈕解鎖）再按。
+    await s.until('close transition done', async () => !(await s.evaluate(() => document.getElementById('odinEyeToggle').disabled)));
     await s.click();
     assert.equal(await s.isOpen(), false, 'Native has closed: a new click only asks');
     await s.waitPosts(3);

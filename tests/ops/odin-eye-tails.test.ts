@@ -36,10 +36,11 @@ function tailsPage(extra: Record<string, unknown> = {}) {
 describe('G8L-94 tails hidden close', () => {
   it.each(['document', 'resize', 'frame'])('finishes a %s-hidden close before visibility returns or a pending frame can revive it', (via) => {
     const p = tailsPage();
+    const settle = () => { for (let i = 0; i < 2000 && p.button.disabled; i++) p.step(100); };
     p.button.click(); p.render();
     expect(p.panel.style.filter).toBe('url(#odinEyeRipple)');
     expect(p.body.children.some(c => c.className === 'odin-eye-post')).toBe(true);
-    p.button.click(); p.button.click(); p.render(); // 三段（12/01）：半開 → 全開 → 關，舊的「再按一次關」＝連按兩下
+    settle(); p.button.click(); settle(); p.button.click(); p.render(); // 三段（12/01）：半開 → 全開 → 關；R4b（12/05）：每段過場跑完才收下一下
     expect(p.snapshot()).toMatchObject({ phase: 'closing', pressed: 'false', mode: 'closing', queued: 1 });
     expect(p.log.style.maskImage).not.toBe('');
     if (via === 'document') { p.document.visibilityState = 'hidden'; p.listeners.get('visibilitychange')!(); }
@@ -60,5 +61,5 @@ describe('G8L-94 tails hidden close', () => {
     expect(p.render()).toEqual(closed);
     p.button.click();
     expect(p.snapshot()).toMatchObject({ phase: 'open', running: true, queued: 1, pressed: 'true', mode: 'open' });
-  });
+    }, 20_000); // R4b：等兩段過場跑完（假時鐘），負載下不吃 5 s 預設
 });

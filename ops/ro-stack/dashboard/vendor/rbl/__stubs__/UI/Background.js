@@ -12,6 +12,8 @@
 // in place of Legacy's cyan-framed grey bar with yellow digits (:311-330); only its height on the screen follows Legacy (75%, 85% portrait).
 // R5 (12/05, user: no blurred edges): one layer, always cover-cut to fill the eye (Legacy stretches its picture over the whole screen, setImage :189-193), cut
 // around the picture's optional `focal` [x%, y%] in the list (centre when none), whatever the group; no blurred, dimmed back layer any more.
+// R6 (12/05, user): a wide eye's bar is a third of its width, centred (a tall eye keeps 76%); the words above it stay on one line and whole,
+// centred on the line, so a long name runs past the line's ends but not off the eye.
 import { stub } from '../_stub.js';
 const rest = stub('UI/Background.js');
 const DURATION = 500; // Configs.get('transitionDuration') || 500 (UI/Background.js:340)
@@ -39,7 +41,7 @@ function showScreen() {
   Object.assign(box.style, { position: 'absolute', zIndex: '0', overflow: 'hidden', background: '#000' });
   Object.assign(front.style, { position: 'absolute', inset: '0', background: `url("${url}") ${focal} / cover no-repeat` });
   Object.assign(bar.style, { position: 'absolute', left: '12%', width: '76%', top: '75%' });
-  Object.assign(row.style, { position: 'absolute', left: '0', right: '0', bottom: '9px', display: 'flex', justifyContent: 'space-between', gap: '8px',
+  Object.assign(row.style, { position: 'absolute', left: '50%', transform: 'translateX(-50%)', width: 'max-content', minWidth: '100%', bottom: '9px', display: 'flex', justifyContent: 'space-between', gap: '8px',
     color: '#fff', font: '12px/1.2 sans-serif', textShadow: '0 1px 3px rgba(0,0,0,0.7)', whiteSpace: 'nowrap' });
   Object.assign(line.style, { height: '3px', borderRadius: '2px', overflow: 'hidden', background: 'rgba(255,255,255,0.3)' });
   Object.assign(fill.style, { height: '100%', width: '0', background: '#fff' });
@@ -56,6 +58,8 @@ function showScreen() {
     if (box.previousSibling !== canvas) canvas.after(box);
     // Legacy's bar sits at 75% of the screen (:314); a portrait eye puts the picture's faces there, so the bar goes lower, to 85%.
     bar.style.top = box.offsetHeight > box.offsetWidth ? '85%' : '75%';
+    const wide = box.offsetWidth > box.offsetHeight;
+    Object.assign(bar.style, { left: wide ? 'calc(100% / 3)' : '12%', width: wide ? 'calc(100% / 3)' : '76%' });
   };
   place(); globalThis.requestAnimationFrame?.(place); // setMap takes the canvas off the page while it starts the load (odin-rbl-stage enter)
 }
