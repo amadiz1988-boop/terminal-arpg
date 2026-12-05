@@ -686,7 +686,8 @@ async function bridge(app, { eye = true, saveData = false, closed = false, playi
 }
 const bridged = async app => {
   const run = await bridge(app);
-  assert.deepEqual(run.told, [['pay_fild01', true]], `過場一開始就把目的地交給預載（急件）${JSON.stringify(run.told)}`);
+  // 只看目的地：目前地圖（g8l_hub）的閒置預載在負載下可能晚到這段（07:18 全檔跑過一次），那不是過場交的
+  assert.deepEqual(run.told.filter(([name]) => name === 'pay_fild01'), [['pay_fild01', true]], `過場一開始就把目的地交給預載（急件）${JSON.stringify(run.told)}`);
   assert.ok(run.lists.includes('pay_fild01'), `目的地地圖的清單有要 ${run.lists}`);
   assert.deepEqual(run.primed, ['pay_fild01'], `過場一開始引擎就先載目的地 ${JSON.stringify(run.primed)}`);
   assert.equal(run.passed, 'paint,ready', `眼開著：影片拿到定格條件 ${run.passed}`);
