@@ -35,8 +35,8 @@ async function run(overrides, script, viewport = { width: 390, height: 844 }) {
     catch { return route.fulfill({ status: 404, body: '' }); }
   });
   await page.clock.install({ time: 0 });
+  await page.clock.pauseAt(1000); // time moves only by tick(); paused before the load, so a slow load under machine load cannot pass it
   await page.goto('http://localhost/');
-  await page.clock.pauseAt(1000); // time moves only by tick()
   try { return await script(page); } finally { await ctx.close(); }
 }
 // The explore controller on the page, with a recording transport and command bus.
