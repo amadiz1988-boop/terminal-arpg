@@ -536,6 +536,10 @@
     "kind": "前端需要"
   },
   {
+    "path": "log-ping.js",
+    "kind": "前端需要"
+  },
+  {
     "path": "login-ambient.js",
     "kind": "前端需要"
   },
@@ -697,6 +701,10 @@
   },
   {
     "path": "odin-explore.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-fullscreen.mjs",
     "kind": "前端需要"
   },
   {

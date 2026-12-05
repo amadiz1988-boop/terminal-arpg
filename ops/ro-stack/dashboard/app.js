@@ -4992,8 +4992,11 @@ function scheduleOdinRblWarmup() {
 }
 // G8L-211 town explore (odin-explore.mjs): the stick and the enter card, loaded with the eye; Native's last explore field waits for it.
 // odinMapLoading: Legacy's stage is loading another map (createRblStage onLoading); the stick waits for it, as upstream's JoystickUI does.
-let odinExplore = null, odinExploreLoad = null, odinExploreField = null, odinMapLoading = false;
+let odinExplore = null, odinExploreLoad = null, odinExploreField = null, odinFullscreenLoad = null, odinMapLoading = false;
 function loadOdinExplore() {
+  // G8L-211 W3 (odin-fullscreen.mjs): the fully open eye's full-screen button, turn buttons, photo and video of Legacy's canvas.
+  odinFullscreenLoad ??= import('./odin-fullscreen.mjs').then(({ createOdinFullscreen }) => createOdinFullscreen({ win: $('#log')?.closest('.combat-window'),
+    canvas: () => odinRblStage?.canvas ?? null })).catch(error => { odinFullscreenLoad = null; console.warn('Odin full screen unavailable', error); });
   odinExploreLoad ??= import('./odin-explore.mjs').then(({ createOdinExplore }) => {
     odinExplore = createOdinExplore({ win: $('#log')?.closest('.combat-window'), charId: () => Number(lastState?.character?.charId ?? nativeLogCharacterId),
       viewerToken: () => globalThis.stateWriter?.token() ?? '', mapName: code => mapDisplayName(code), storage: globalThis.localStorage,
