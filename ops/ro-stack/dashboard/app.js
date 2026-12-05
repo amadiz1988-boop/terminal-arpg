@@ -4979,7 +4979,8 @@ function loadOdinRblStage() {
         track: name => { const tracks = globalThis.roMapBgm?.tracks; return tracks && Object.hasOwn(tracks, name) ? tracks[name] : undefined; },
         volume: () => (audioPrefs.musicEnabled && !audioPrefs.muted && !serviceMusicActive ? audioPrefs.musicVolume / 100 * masterGain() : 0), lobby: () => $('#bgm') },
       // R3: each piece the tree lacks (a layer Legacy skips, a map shown as 地圖準備中), once, on the page's render-health channel (as the eye's FX faults were).
-      diagnose: (kind, file) => globalThis.playerWebObservability?.record('BROWSER_RENDER_HEALTH', `odin_rbl_missing_${kind}`, 1, 'count', { detail: String(file).slice(0, 160) }) }))))
+      diagnose: (kind, file) => globalThis.playerWebObservability?.record('BROWSER_RENDER_HEALTH', `odin_rbl_missing_${kind}`, 1, 'count', { detail: String(file).slice(0, 160) }),
+      onLoading: on => { odinMapLoading = on; odinExplore?.mapLoading(on); } }))))
     .catch(error => { console.warn('Odin Legacy stage unavailable', error); return null; })
     .then(stage => { if (!stage) odinRblLoad = null; return stage; }));
 }
@@ -4990,7 +4991,8 @@ function scheduleOdinRblWarmup() {
   else setTimeout(warm, 1500); // iOS Safari has no requestIdleCallback
 }
 // G8L-211 town explore (odin-explore.mjs): the stick and the enter card, loaded with the eye; Native's last explore field waits for it.
-let odinExplore = null, odinExploreLoad = null, odinExploreField = null;
+// odinMapLoading: Legacy's stage is loading another map (createRblStage onLoading); the stick waits for it, as upstream's JoystickUI does.
+let odinExplore = null, odinExploreLoad = null, odinExploreField = null, odinMapLoading = false;
 function loadOdinExplore() {
   odinExploreLoad ??= import('./odin-explore.mjs').then(({ createOdinExplore }) => {
     odinExplore = createOdinExplore({ win: $('#log')?.closest('.combat-window'), charId: () => Number(lastState?.character?.charId ?? nativeLogCharacterId),
@@ -4999,6 +5001,7 @@ function loadOdinExplore() {
       predict: dir => odinRblStage?.exploreSteer?.(dir), commands: globalThis.StateDelta?.commands,
       notify: code => { const text = globalThis.StateDelta?.knownReasonText?.(code); if (text) $('#automationNotice').textContent = text; } });
     odinExplore.update(odinExploreField);
+    odinExplore.mapLoading(odinMapLoading);
   }).catch(error => { odinExploreLoad = null; console.warn('Odin explore unavailable', error); });
 }
 function odinExploreState(fields) {
