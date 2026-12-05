@@ -6,11 +6,12 @@
 //   selected ACTs and RSWs refer to are read from those files' own tables (scripts/lib/odin-rbl-sounds.mjs), never listed by hand.
 // --write: the record (RECORD_PATH, tracked) and the payload under public/ro/client/rbl/ (.gitignore'd): obj/<sha256>.bin, the client file's
 //   bytes as they are, and index.json (Legacy's name -> sha, the scope). Only what differs is written: a second run writes 0 files.
+//   The .br transfer variants (plan B.5) are made after, by one tool for every client tree: scripts/precompress-static.mjs <runtime dir>.
 //   --stage <dir>: the same payload also under <dir>/public/ro/client/rbl/ for the private asset release (deploy, see the record's runtimeDir).
 // --check: the record is what the selection and client make now, and every local payload file has its recorded bytes. CI has no client; CI runs
 //   scripts/test-g211-odin-rbl-assets.mjs (offline).
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { brotliCompressSync, brotliDecompressSync, constants as zlib } from 'node:zlib';
+import { brotliDecompressSync } from 'node:zlib';
 import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { decodeStr } from './lib/odin-fx-codecs.mjs';
@@ -32,7 +33,7 @@ import EffectConst from '../ops/ro-stack/dashboard/vendor/rbl/DB/Effects/EffectC
 import { generatedRow, guardianAssets } from './lib/odin-rbl-guardians.mjs';
 import { loadOwners } from './lib/private-asset-owners.mjs';
 import { keysFile, rblKeys, writeKeys } from './lib/asset-coverage-keys.mjs';
-import { INDEX_FILE, RECORD_PATH, RUNTIME_DIR, SCOPE_FILE, SELECTION_PATH, buildRecord, clientFile, hasBrotli, payloadOf, readClientManifest, sha256, verifyRecord } from './lib/odin-rbl-assets.mjs';
+import { INDEX_FILE, RECORD_PATH, RUNTIME_DIR, SCOPE_FILE, SELECTION_PATH, buildRecord, clientFile, payloadOf, readClientManifest, sha256, verifyRecord } from './lib/odin-rbl-assets.mjs';
 
 const repo = join(import.meta.dirname, '..');
 
@@ -139,9 +140,6 @@ function skillNames(manifest, clientRoot, mapEffects = []) {
 export const HEAD_ATTACHMENTS = Object.freeze(['emotion', '얼음땡', 'status-sleep', 'status-stun', 'status-curse']);
 export const headAttachmentPaths = () => HEAD_ATTACHMENTS.flatMap(name => ['spr', 'act'].map(ext => `data/sprite/이팩트/${name}.${ext}`));
 
-// The transfer variant (plan B.5): brotli quality 5, as the appearance packs (scripts/lib/ro-appearance-raw-build.mjs).
-const brotli = bytes => brotliCompressSync(bytes, { params: { [zlib.BROTLI_PARAM_QUALITY]: 5, [zlib.BROTLI_PARAM_SIZE_HINT]: bytes.length } });
-
 export async function run(mode, { clientRoot, stage = null, log = console.log } = {}) {
   if (!['--write', '--check'].includes(mode)) throw new Error('usage: --write [--stage <dir>] | --check');
   if (!clientRoot) throw new Error('RO_CLIENT_FULL is required (the unpacked client with MANIFEST.csv)');
@@ -219,13 +217,11 @@ export async function run(mode, { clientRoot, stage = null, log = console.log } 
       for (const [i, file] of objects.entries()) {
         if (i % 10000 === 0) phase(`objects ${i}/${objects.length}`);
         const target = join(root, 'obj', `${file.sha256}.bin`);
-        const packed = hasBrotli(file.key) ? `${target}.br` : null;
-        if (existsSync(target) && (!packed || existsSync(packed)) && sha256(readFileSync(target)) === file.sha256) continue;
+        if (existsSync(target) && sha256(readFileSync(target)) === file.sha256) continue;
         const row = manifest.rows.get(file.key);
         const bytes = row.bytes ?? readFileSync(clientFile(clientRoot, row));
         if (sha256(bytes) !== file.sha256) throw new Error(`client file differs from its manifest row: ${file.path}`);
         if (put(target, bytes)) wrote++;
-        if (packed && put(packed, brotli(bytes))) wrote++;
       }
     }
   } else {

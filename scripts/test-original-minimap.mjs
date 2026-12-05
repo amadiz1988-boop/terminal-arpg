@@ -20,7 +20,7 @@ const minimapFiles = await readdir('public/ro/client/minimaps');
 
 assert.equal(manifest.coverage.standardFarmRelease.count, 136);
 assert.equal(manifest.coverage.specialTransportHold.count, 24);
-assert.equal(minimapFiles.filter((file) => file.endsWith('.png')).length, 158);
+assert.equal(minimapFiles.filter((file) => file.endsWith('.png')).length, 343);
 assert.ok(dashboardDocument.includes(dashboardAssetUrl('original-minimap.js')));
 assert.match(dashboardSource, /background\.image/);
 assert.match(dashboardSource, /worldMapCoordinate/);

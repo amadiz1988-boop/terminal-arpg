@@ -24,7 +24,7 @@ import {createServiceEntryAdmission, ENTRY_COOLDOWN_MS} from './service-entry-ad
 import {passwordLoginEnabledFrom, passwordAccountRejection, codedErrorBody} from './password-account-gate.mjs';
 import {serveServiceEntryMedia, verifyServiceMedia, isVerifiedServiceMedia, verifiedServiceMediaHeaders, etagMatches} from './dashboard/service-entry-media-http.mjs';
 import {readServiceMediaManifest} from './dashboard/service-media-list.mjs';
-import {serveStaticContent, staticCacheControl} from './dashboard/static-content.mjs';
+import {serveStaticContent, servePrecompressedStatic, staticCacheControl} from './dashboard/static-content.mjs';
 import {serveAppearanceStatic} from './dashboard/appearance-static.mjs';
 import {createGuildEmblemStatic} from './dashboard/guild-emblem-http.mjs';
 import {createRblClientStatic} from './dashboard/rbl-client-static.mjs';
@@ -8510,7 +8510,7 @@ async function handleDashboardRequest(request, response) {
     response.playerCommandRoute = isPlayerCommandRoute(url.pathname, request.method);
     if (!url.pathname.startsWith('/api/')) {
       // Appearance namespace is routed before serveFile (null = not ours; false = reserved but absent -> 404, never falls through).
-      const appearance = (await serveAppearanceStatic(url.pathname, publicRoot, response, request, securityHeaders)) ?? (await serveRblClient(url.pathname, response, request, securityHeaders)) ?? (await serveGuildEmblem(url.pathname, response, request, securityHeaders));
+      const appearance = (await serveAppearanceStatic(url.pathname, publicRoot, response, request, securityHeaders)) ?? (await serveRblClient(url.pathname, response, request, securityHeaders)) ?? (await serveGuildEmblem(url.pathname, response, request, securityHeaders)) ?? (await servePrecompressedStatic(url.pathname, publicRoot, response, request, securityHeaders));
       if (appearance !== null ? appearance : await serveFile(url.pathname, response, request)) return;
       return json(response, 404, { error: 'not_found' });
     }

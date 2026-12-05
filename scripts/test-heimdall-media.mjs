@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createHeimdallMedia, deferHeimdallPreload, HEIMDALL_ASSETS, HEIMDALL_ENDINGS, HEIMDALL_CLOSEUP,
-  pickHeimdallEnding, closeupMix, createBackdropSync } from '../ops/ro-stack/dashboard/heimdall-media.mjs';
+  pickHeimdallEnding, closeupMix, createBackdropSync, prefetchHeimdallFilms } from '../ops/ro-stack/dashboard/heimdall-media.mjs';
 const videoUrls = Object.values(HEIMDALL_ASSETS.videos).map(v => v.url);
 const tick = ms => new Promise(r => setTimeout(r,ms));
 class Element extends EventTarget {
@@ -9,13 +9,13 @@ class Element extends EventTarget {
   classList = {add: c=>this.classes.add(c),remove:c=>this.classes.delete(c),contains:c=>this.classes.has(c)};
   setAttribute(k,v){this.attrs[k]=v;}
 }
-function fixture({ready = true,reject = false,hang = false,random,wide = ()=>false}={}) {
+function fixture({ready = true,reject = false,hang = false,random,wide = ()=>false,prefetch = ()=>{}}={}) {
   const video = new Element(), overlay = new Element(), status = new Element(), body = new Element();
   let loads=0,plays=0;
   Object.assign(video,{readyState:ready?4:0,currentTime:0,paused:true,
     load(){loads++;}, pause(){this.paused=true;}, play(){plays++;this.paused=false;return reject?Promise.reject(Error('NotAllowedError')):hang?new Promise(()=>{}):Promise.resolve();}});
   const media=createHeimdallMedia({video,overlay,status,body,createImage:()=>({}),wide,
-    timing:{login:10,readiness:15,load:40,playback:50},...(random?{random}:{})});
+    timing:{login:10,readiness:15,load:40,playback:50},prefetch,...(random?{random}:{})});
   return {media,video,overlay,status,body,loads:()=>loads,plays:()=>plays};
 }
 test('one preload identity, priority escalation and repeated opens do not reload',async()=>{
@@ -64,6 +64,24 @@ test('normal stable login defers preload; data saver and weak connections defer'
   for(const connection of [{saveData:true},{effectiveType:'2g'},{effectiveType:'3g'}]) assert.equal(deferHeimdallPreload(connection),true);
   const f=fixture();f.media.scheduleLogin({saveData:true});await tick(15);assert.equal(f.loads(),0);
   f.media.scheduleLogin({});f.media.scheduleLogin({});await tick(15);assert.equal(f.loads(),1);f.media.dispose();
+});
+// 12/06 asset-speed: after login a phone also caches the two portrait endings the element is not loading, at idle, low priority.
+test('login prefetches the other two portrait films at idle and low priority; desktop, data saver and hidden pages do not',async()=>{
+  const asked=[],idles=[];
+  const prefetch=except=>prefetchHeimdallFilms(except,{idle:fn=>idles.push(fn),
+    fetchImpl:(url,init)=>{asked.push([url,init.priority]);return Promise.resolve({arrayBuffer:async()=>new ArrayBuffer(0)});}});
+  const f=fixture({random:()=>0.5,prefetch});f.media.scheduleLogin({});await tick(15);
+  assert.equal(f.loads(),1);assert.equal(f.video.src,HEIMDALL_ASSETS.videos.wave.url);
+  assert.equal(asked.length,0,'nothing before the idle moment');assert.equal(idles.length,1);idles[0]();
+  assert.deepEqual(asked,[[HEIMDALL_ASSETS.videos.stern.url,'low'],[HEIMDALL_ASSETS.videos.salute.url,'low']]);f.media.dispose();
+  for(const [options,connection,visible] of [[{wide:()=>true},{},true],[{},{saveData:true},true],[{},{effectiveType:'3g'},true],[{},{},false]]){
+    let calls=0;const g=fixture({...options,prefetch:()=>calls++});g.media.scheduleLogin(connection,()=>visible);await tick(15);
+    assert.equal(calls,0,JSON.stringify([options.wide?'wide':'portrait',connection,visible]));g.media.dispose();
+  }
+  // A failed fetch or body read is swallowed: the film is simply asked for again when it plays.
+  const failing=[];prefetchHeimdallFilms('stern',{idle:fn=>fn(),fetchImpl:url=>{failing.push(url);return Promise.reject(Error('offline'));}});
+  assert.deepEqual(failing,[HEIMDALL_ASSETS.videos.wave.url,HEIMDALL_ASSETS.videos.salute.url]);await tick(1);
+  assert.equal(prefetchHeimdallFilms('stern',{idle:()=>assert.fail('no fetch, no idle work'),fetchImpl:null}),undefined);
 });
 test('hidden login cancels preload opportunity',async()=>{
   const f=fixture();f.media.scheduleLogin({},()=>false);await tick(15);assert.equal(f.loads(),0);f.media.dispose();

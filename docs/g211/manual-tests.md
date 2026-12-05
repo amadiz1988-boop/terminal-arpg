@@ -44,7 +44,7 @@
 | test-map-bgm.mjs | `public/ro/client/bgm/*.mp3` 私有、`.gitignore:53`（:72-78） | 映射（讀 `map-bgm.generated.js`，Q4 起沒有 `--playlist-only`）與素材：`RO_CLIENT_DIR=<授權客戶端> RO_MP3NAMETABLE=<mp3nametable> node scripts/test-map-bgm.mjs` | 完整模式需私有客戶端 |
 | test-merchant-category-browser.mjs | ESM `import()` 找不到 playwright（:9） | `PLAYWRIGHT_MODULE=$PW/index.mjs MERCHANT_BROWSER_EVIDENCE=$OUT node scripts/test-merchant-category-browser.mjs` | 未給 evidence 會寫 repo `.local/`；選填 `CHROME_PATH` |
 | test-openkore-mature-capability-census.mjs | `.local/ro-stack/openkore` checkout 不存在（:7-8） | 備妥 pinned `51de1ddf…` OpenKore checkout 後 `node scripts/test-openkore-mature-capability-census.mjs` | 選填 `--closure` |
-| test-original-minimap.mjs | minimap PNG 私有、`.gitignore:45`（:22） | 素材落地 `public/ro/client/minimaps` 後 `node scripts/test-original-minimap.mjs` | 期望 158 張與 manifest 一致 |
+| test-original-minimap.mjs | minimap PNG 私有、`.gitignore:45`（:22） | 素材落地 `public/ro/client/minimaps` 後 `node scripts/test-original-minimap.mjs` | 期望 343 張與 manifest AVAILABLE 一致（12/06 asset-speed 補城鎮／探索圖 185 張） |
 | test-rainbow-item-search-browser.mjs | Playwright（:39） | `PLAYWRIGHT_MODULE=$PW node scripts/test-rainbow-item-search-browser.mjs --output $OUT` | 選填 `PLAYWRIGHT_CHANNEL` |
 | test-rathena-debug-reference.mjs | 固定以 repo 上四層 `source/ghost-island-rathena` 找 `gi_trace.hpp`（:11），worktree 位置解析錯 | 只能從使 `../../../../source/ghost-island-rathena` 指向 `$NATIVE` 的 checkout 執行 `node scripts/test-rathena-debug-reference.mjs` | 無參數；不得改測試 |
 | test-ro-pad-pets.mjs | 需 `tmp/ro-pad-pets/*.act/.spr` 解包 fixture（:13-14） | 授權解包至 `tmp/ro-pad-pets` 後 `node scripts/test-ro-pad-pets.mjs` | 私有媒體 |
