@@ -692,6 +692,10 @@
     "kind": "前端需要"
   },
   {
+    "path": "odin-fullscreen.mjs",
+    "kind": "前端需要"
+  },
+  {
     "path": "odin-rbl-env/granny-ro-js-wasm.js",
     "kind": "伺服器專用"
   },
