@@ -98,6 +98,8 @@ function row(text: string, cls = 'event hurt') {
   return r;
 }
 
+// R4b（12/05 使用者）：過場跑完前按鈕不收（button.disabled）；推假時鐘到解鎖再按下一段。
+const settle = (p: { button: { disabled?: boolean }; step(ms: number, count?: number): void }) => { for (let i = 0; i < 2000 && p.button.disabled; i++) p.step(16, 1); };
 function page({ width = 390, height = 410, withContext = true } = {}) {
   const win = new FakeElement('section'), bar = new FakeElement('div'), button = new FakeElement('button'), log = new FakeElement('div');
   win.className = 'window combat-window';
@@ -195,7 +197,7 @@ describe('奧丁之眼開關', () => {
     const eye = odin.mount(p.options)!;
     p.button.click();
     p.step(16, 150);
-    p.button.click(); p.button.click(); // 三段（12/01）：半開 → 全開 → 關，舊的「再按一次關」＝連按兩下
+    p.button.click(); settle(p); p.button.click(); // 三段（12/01）：半開 → 全開 → 關；R4b（12/05）：每段過場跑完才收下一下
     expect(eye.state().phase).toBe('closing');
     expect(p.button.getAttribute('aria-pressed')).toBe('false');
     expect(p.store.get(odin.STORAGE_KEY)).toBe('0');
@@ -230,7 +232,7 @@ describe('奧丁之眼開關', () => {
     Object.assign(p.log, { offsetWidth: 390, offsetHeight: 410 });
     for (const o of FakeObserver.live.slice()) o.callback([]);
     expect(eye.state().phase).toBe('open');
-    p.button.click(); p.button.click(); // 三段（12/01）：半開 → 全開 → 關，舊的「再按一次關」＝連按兩下
+    p.button.click(); settle(p); p.button.click(); // 三段（12/01）：半開 → 全開 → 關；R4b（12/05）：每段過場跑完才收下一下
     p.step(16, 80);
     expect(eye.state()).toMatchObject({ open: false, phase: 'closed', running: false });
   });
@@ -242,7 +244,7 @@ describe('奧丁之眼開關', () => {
     expect(eye.state().open).toBe(false);
     p.button.click();
     expect(eye.state().phase).toBe('open');
-    p.button.click(); p.button.click(); // 三段（12/01）：半開 → 全開 → 關，舊的「再按一次關」＝連按兩下
+    settle(p); p.button.click(); settle(p); p.button.click(); // 三段（12/01）：半開 → 全開 → 關；R4b（12/05）：每段過場跑完才收下一下
     p.step(16, 80);
     expect(eye.state().phase).toBe('closed');
   });
@@ -281,22 +283,23 @@ describe('奧丁之眼開關', () => {
 
 
 describe('可逆碎片時間軸', () => {
-  it('關眼前沿確實縮回，途中再開從同一進度向外', () => {
+  it('關眼前沿確實縮回；開眼／關眼過場中再按都不收（R4b）', () => {
     const p = page();
     const eye = odin.mount(p.options)!;
     const radius = () => Number(/transparent ([\d.]+)px/.exec(String(p.log.style.maskImage))?.[1]);
     p.button.click(); p.step(600, 1);
     const forward = radius();
-    p.button.click(); p.button.click(); p.step(0, 1); // 三段（12/01）：半開 → 全開 → 關，舊的「再按一次關」＝連按兩下
-    expect(radius()).toBe(forward);
+    p.button.click(); p.step(120, 1); // R4b（12/05）：開眼過場中再按不收，前沿照樣向外
+    expect(eye.state()).toMatchObject({ open: true, phase: 'open', level: 'half' });
+    expect(radius()).toBeGreaterThan(forward);
+    settle(p); p.button.click(); settle(p); p.button.click(); p.step(0, 1); // 三段：半開 → 全開 → 關，每段跑完才收
+    const closing = radius();
     p.step(180, 1);
     const backward = radius();
-    expect(backward).toBeLessThan(forward);
-    p.button.click(); p.step(0, 1);
-    expect(radius()).toBe(backward);
-    expect(eye.state().open).toBe(true);
-    p.step(120, 1);
-    expect(radius()).toBeGreaterThan(backward);
+    expect(backward).toBeLessThan(closing);
+    p.button.click(); p.step(120, 1); // 關眼過場中再按不收（取消 #566 反向），前沿繼續縮回
+    expect(eye.state()).toMatchObject({ open: false, phase: 'closing' });
+    expect(radius()).toBeLessThan(backward);
   });
 });
 

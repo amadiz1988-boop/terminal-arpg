@@ -6,7 +6,7 @@ export class Element {
   className = ''; textContent = ''; nodeValue: string | null = null;
   dataset: Record<string, string> = {}; attributes = new Map<string, string>();
   listeners = new Map<string, (() => void)[]>();
-  hidden = false; width = 0; height = 0; offsetWidth = 390; offsetHeight = 410;
+  hidden = false; disabled = false; width = 0; height = 0; offsetWidth = 390; offsetHeight = 410;
   style: Record<string, unknown> = { removeProperty(k: string) { delete this[k]; }, setProperty(k: string, v: string) { this[k] = v; } };
   constructor(public tagName: string, public calls: Call[]) {}
   get parentElement() { return this.parentNode; }
