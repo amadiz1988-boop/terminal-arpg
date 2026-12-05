@@ -7,16 +7,14 @@
 // listed ORIGINAL_ASSET_MISSING, and the minimaps draw no picture for it, as Legacy's MiniMap does when its bmp does not load
 // (roBrowserLegacy UI/Components/MiniMap/MiniMapCommon.js:217-229; odin-minimap.mjs draws only the arrow then).
 // Append only: an entry already AVAILABLE keeps its picture and bytes (its PNG is deployed under that hash); only maps without one are read from
-// the client. PNG: the bitmap's exact RGB, the magenta key (255, 0, 255) transparent (as the earlier System.Drawing MakeTransparent conversion).
+// the client. PNG: scripts/lib/minimap-png.mjs (Legacy's own magenta key, Utils/Texture.js:152-173).
 // Output: public/ro/client/minimaps/<map>.png (.gitignore'd) and, with --stage, <dir>/public/ro/client/minimaps/<map>.png for the private asset
 // release; manifest.json and docs/ro-asset-index/maps.json (tracked).
 import { assertDeployablePath } from '../ops/ro-stack/local-ingest-policy.mjs';
-import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import sharp from 'sharp';
 import { clientFile, readClientManifest } from './lib/odin-rbl-assets.mjs';
-import { decodeBmp } from './lib/odin-fx-codecs.mjs';
+import { minimapPng } from './lib/minimap-png.mjs';
 import { rblKey } from '../ops/ro-stack/dashboard/rbl-client-static.mjs';
 
 const repo = resolve(import.meta.dirname, '..');
@@ -29,7 +27,6 @@ const manifestPath = join(outputRoot, 'manifest.json');
 const mapIndexPath = join(repo, 'docs', 'ro-asset-index', 'maps.json');
 for (const root of [repo, outputRoot, ...(stage ? [stage] : [])]) assertDeployablePath(root);
 const json = (path) => JSON.parse(readFileSync(path, 'utf8').replace(/^﻿/, ''));
-const hashBytes = (bytes) => createHash('sha256').update(bytes).digest('hex');
 // 유저인터페이스 in cp949, as the client's GRF names it (the manifest keys hold those bytes read as latin1, odin-rbl-assets.mjs).
 const INTERFACE = '\xc0\xaf\xc0\xfa\xc0\xce\xc5\xcd\xc6\xe4\xc0\xcc\xbd\xba';
 const acceptanceMaps = ['prontera', 'prt_fild05', 'prt_fild08', 'pay_dun00'];
@@ -53,27 +50,21 @@ for (const map of requestedMaps) {
   if (!/^[a-z0-9_@-]{1,24}$/.test(map)) throw new Error(`unsafe map id ${map}`);
   const releaseClass = standardSet.has(map) ? 'STANDARD_FARM_MAP_RELEASE' : specialSet.has(map) ? 'SPECIAL_TRANSPORT_HOLD'
     : acceptanceSet.has(map) ? 'VISUAL_ACCEPTANCE_SAMPLE' : 'EXPLORE_REACHABLE';
-  if (kept.has(map)) { entries.push({ ...kept.get(map), releaseClass }); continue; }
+  if (kept.has(map)) { entries.push(kept.get(map)); continue; }
   const row = manifest.rows.get(rblKey(`data/texture/${INTERFACE}/map/${map}.bmp`));
   if (!row) {
     entries.push({ map, releaseClass, sourceAsset: null, sourceArchive: null, sourceFormat: 'BMP', sourceVersion: 'Ragnarok.exe 2.0.0.1',
       sourceHash: null, webAsset: null, width: null, height: null, outputHash: null, availability: 'ORIGINAL_ASSET_MISSING' });
     continue;
   }
-  const bmp = readFileSync(clientFile(clientRoot, row));
-  const sourceHash = hashBytes(bmp);
-  if (sourceHash !== row.sha256) throw new Error(`client file differs from its manifest row: ${row.path}`);
-  const { width, height, rgba } = decodeBmp(bmp);
-  for (let i = 0; i < rgba.length; i += 4) if (rgba[i] === 255 && rgba[i + 1] === 0 && rgba[i + 2] === 255) rgba[i + 3] = 0;
-  const png = await sharp(rgba, { raw: { width, height, channels: 4 } }).png().toBuffer();
-  const outputHash = hashBytes(png);
+  const { png, width, height, sourceHash, outputHash } = await minimapPng(readFileSync(clientFile(clientRoot, row)), row);
   for (const root of [outputRoot, ...(stage ? [join(stage, 'public', 'ro', 'client', 'minimaps')] : [])]) {
     mkdirSync(root, { recursive: true });
     writeFileSync(join(root, `${map}.png`), png);
   }
   entries.push({ map, releaseClass, sourceAsset: row.path.replaceAll('\\', '/'), sourceArchive: row.source, sourceFormat: 'BMP',
     sourceVersion: 'Ragnarok.exe 2.0.0.1', sourceHash, archiveHash: null, webAsset: `/ro/client/minimaps/${map}.png?v=${outputHash.slice(0, 16)}`,
-    width, height, outputHash, availability: 'AVAILABLE', conversion: 'BMP to PNG; exact RGB preserved; magenta key made transparent' });
+    width, height, outputHash, availability: 'AVAILABLE', conversion: 'BMP to PNG; exact RGB preserved; Legacy magenta key (r>230, g<20, b>230) made transparent' });
 }
 
 const summarize = (maps) => {

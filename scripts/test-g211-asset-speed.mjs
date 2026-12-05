@@ -14,6 +14,8 @@ import { serveStaticContent, servePrecompressedStatic, staticCacheControl } from
 import { brotliVariant, keepBrotli, KEEP_RATIO } from './lib/precompress.mjs';
 import { precompressTree } from './precompress-static.mjs';
 import { exploreReachableMaps } from './lib/explore-maps.mjs';
+import { minimapPng } from './lib/minimap-png.mjs';
+import sharp from 'sharp';
 
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 const IMMUTABLE = 'public, max-age=31536000, immutable';
@@ -201,4 +203,24 @@ test('explore maps: every town, the monster-free maps their warps reach (and on)
   }));
   assert.deepEqual(exploreReachableMaps({ records, graph }), ['a_in', 'a_in2', 'b_in', 'lone_in', 'town_a', 'town_b']);
   assert.deepEqual(exploreReachableMaps({ records: [], graph }), []);
+});
+
+// A 24-bit bottom-up BMP of pixels [[r, g, b], ...] in rows top to bottom.
+function bmp24(rows) {
+  const height = rows.length, width = rows[0].length, stride = Math.ceil(width * 3 / 4) * 4, size = 54 + stride * height;
+  const out = Buffer.alloc(size);
+  out.write('BM', 0); out.writeUInt32LE(size, 2); out.writeUInt32LE(54, 10); out.writeUInt32LE(40, 14);
+  out.writeInt32LE(width, 18); out.writeInt32LE(height, 22); out.writeUInt16LE(1, 26); out.writeUInt16LE(24, 28); out.writeUInt32LE(stride * height, 34);
+  rows.forEach((row, y) => row.forEach(([r, g, b], x) => { const at = 54 + (height - 1 - y) * stride + x * 3; out[at] = b; out[at + 1] = g; out[at + 2] = r; }));
+  return out;
+}
+
+test('minimap PNG: Legacy magenta key (r > 230, g < 20, b > 230 -> 0,0,0,0), every other pixel exact; the bytes must be the manifest row', async () => {
+  const pixels = [[[255, 0, 255], [231, 19, 231], [230, 0, 255]], [[255, 20, 255], [255, 0, 230], [10, 20, 30]]];
+  const bmp = bmp24(pixels);
+  const out = await minimapPng(bmp, { sha256: sha256(bmp), path: 'data/texture/x/map/t.bmp' });
+  assert.deepEqual([out.width, out.height, out.sourceHash, out.outputHash], [3, 2, sha256(bmp), sha256(out.png)]);
+  const { data } = await sharp(out.png).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  assert.deepEqual([...data], [0, 0, 0, 0, 0, 0, 0, 0, 230, 0, 255, 255, 255, 20, 255, 255, 255, 0, 230, 255, 10, 20, 30, 255]);
+  await assert.rejects(minimapPng(bmp, { sha256: '0'.repeat(64), path: 'changed.bmp' }), /client file differs from its manifest row: changed\.bmp/);
 });
