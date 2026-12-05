@@ -13,6 +13,7 @@ import Entity from './vendor/rbl/Renderer/Entity/Entity.js';
 import EntityManager from './vendor/rbl/Renderer/EntityManager.js';
 import EntityOverlay from './vendor/rbl/Renderer/Entity/EntityOverlay.js';
 import Camera from './vendor/rbl/Renderer/Camera.js';
+import CameraPreferences from './vendor/rbl/Preferences/Camera.js'; // the zoom Camera.save keeps (Camera.js:554-561)
 import KEYS from './vendor/rbl/__stubs__/Controls/KeyEventHandler.js';
 import Mouse from './vendor/rbl/__stubs__/Controls/MouseEventHandler.js';
 import EntityEngine from './vendor/rbl/Engine/MapEngine/Entity.js';
@@ -459,7 +460,7 @@ export function createRblStage({ scope, mapAlias = null, mapShift = null, tables
   Background.host = () => Renderer.canvas;
   Object.assign(Guild, { EntityManager, Texture });
   const idleScreen = Mouse.screen, lookScreen = { x: 0, y: 0, width: 0, height: 0 };
-  let lookHeld = null;
+  let lookHeld = null, zoomHome = null; // zoomHome: the saved zoom before the first pinch (cameraZoom), given back by every cameraReset
   const canvas = Renderer.canvas, panel = { width: 0, height: 0, dpr: 1, cx: 0, cy: 0, scaleH: 0 }, fitted = { ...panel };
   // Renderer.resize (Renderer/Renderer.js:291-334) with the eye's panel in place of the window. Legacy's camera looks at the hero from the
   // middle of the screen; the eye's hole is off centre (its field's win point), so the projection is shifted, not the canvas: the canvas keeps
@@ -661,7 +662,16 @@ export function createRblStage({ scope, mapAlias = null, mapShift = null, tables
     // (Camera.init, Camera.js:267-303: angle, height and zoom from the start; the stage's onLoad calls the same). 2nd package's pinch zoom resets here too.
     cameraReset() {
       this.cameraLook(null);
+      if (zoomHome) { Object.assign(CameraPreferences, zoomHome); CameraPreferences.save(); } // Camera.init reads it (Camera.js:299-303)
       if (Camera.target) Camera.init(); // no map yet: nothing turned
+    },
+    // 2nd package (12/06 user: full screen only, odin-explore.mjs zoom): two fingers spread by px (closer: negative) zoom Legacy's camera in by
+    // Camera.setZoom (Camera.js:421-434: its bounds, altitude range x MIN_ZOOM .. MAX_ZOOM or MAX_ZOOM_INDOOR, and its save), at the rate of its
+    // drag zoom (Camera.js:373: zoomStep / 10 per px). Legacy's phone pinch is Mobile.js:355-363. The save is taken back by cameraReset.
+    cameraZoom(px) {
+      if (!Camera.target) return; // no map yet (setZoom ignores 0 / NaN itself: Camera.js:422)
+      zoomHome ??= { zoom: CameraPreferences.zoom, indoorZoom: CameraPreferences.indoorZoom };
+      Camera.setZoom(-px / 10);
     },
     exploreSteer: dir => predict?.steer(dir),
     minimap: view => { minimapView = typeof view === 'function' ? view : null; }, // the explore minimap's frame (null: none)
