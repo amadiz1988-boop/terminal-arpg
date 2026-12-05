@@ -3297,7 +3297,7 @@
   "manifestSha256": "83da96002e9a143018a69a422cf5dcae8978067ddf77c4105c7b6af131e535ca",
   "manifestRows": 489094
  },
- "selectionSha256": "7520303496000ebe11e492d6f33d700d2501bcfbdc8f8860c0a3864c5652263f",
+ "selectionSha256": "6bdf604011fb4b4f9f5b0e151b8ce6c3c981c25b477a473c19c019a54f97c9d6",
  "world": {
   "maps": [
    "06guild_01",
@@ -39564,6 +39564,14 @@
    "data/texture/À¯ÀúÀÎÅÍÆäÀÌ½º/item/¿°»êº´.bmp",
    "data/texture/À¯ÀúÀÎÅÍÆäÀÌ½º/item/Äí³ªÀÌ_µ¶.bmp",
    "data/texture/À¯ÀúÀÎÅÍÆäÀÌ½º/item/Ç³¸¶_³ú¿ì.bmp",
+   "data/texture/À¯ÀúÀÎÅÍÆäÀÌ½º/loading00.jpg",
+   "data/texture/À¯ÀúÀÎÅÍÆäÀÌ½º/loading01.jpg",
+   "data/texture/À¯ÀúÀÎÅÍÆäÀÌ½º/loading02.jpg",
+   "data/texture/À¯ÀúÀÎÅÍÆäÀÌ½º/loading03.jpg",
+   "data/texture/À¯ÀúÀÎÅÍÆäÀÌ½º/loading04.jpg",
+   "data/texture/À¯ÀúÀÎÅÍÆäÀÌ½º/loading05.jpg",
+   "data/texture/À¯ÀúÀÎÅÍÆäÀÌ½º/loading06.jpg",
+   "data/texture/À¯ÀúÀÎÅÍÆäÀÌ½º/loading07.jpg",
    "data/wav/_blind.wav",
    "data/wav/_curse.wav",
    "data/wav/_enemy_hit_normal1.wav",
