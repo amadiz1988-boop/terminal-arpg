@@ -33,10 +33,18 @@ const BOUNDARY = ['UI/', 'Network/', 'Engine/', 'Controls/', 'Plugins/', 'App/']
 // Packet handlers and the pure logic they use are vendored as they are (B0 REPORT §1.1).
 const ALLOW = new Set(['Engine/SessionStorage.js', 'Engine/MapEngine/Entity.js', 'Engine/MapEngine/Skill.js', 'Engine/MapEngine/OffhandWeapon.js', 'Engine/MapEngine/StatusEffects.js', 'Engine/MapEngine/Item.js', 'Engine/MapEngine/Pet.js']);
 // Hand shells: stub path under __stubs__/ -> file in odin-rbl-env/. Each must be imported by the closure (checked).
-export const HAND_STUBS = Object.freeze({ 'Network/NetworkManager.js': 'NetworkManager.js', 'Network/PacketVerManager.js': 'PacketVerManager.js', 'UI/Background.js': 'Background.js' });
+export const HAND_STUBS = Object.freeze({ 'Network/NetworkManager.js': 'NetworkManager.js', 'Network/PacketVerManager.js': 'PacketVerManager.js', 'UI/Background.js': 'Background.js',
+  'npm/granny-ro-js/wasm.js': 'granny-ro-js-wasm.js' }); // G8L-211 H2: the .gr2 decoder, loaded on the first 3D monster
+// G8L-211 H2: the npm package Legacy depends on (package.json:68 "granny-ro-js": "~1.5.0"), verbatim from its pinned fixture, next to its shell.
+export const GRANNY = Object.freeze({ fixture: join(repo, 'scripts/fixtures/granny-ro-js-1.5.0'), file: 'dist/granny-ro.wasm.esm.js', out: '__stubs__/npm/granny-ro-js/granny-ro.wasm.esm.js' });
+export function grannyFile() {
+  const meta = JSON.parse(readFileSync(join(GRANNY.fixture, 'SOURCE.json'), 'utf8')), bytes = readFileSync(join(GRANNY.fixture, GRANNY.file));
+  if (createHash('sha256').update(bytes).digest('hex') !== meta.files[GRANNY.file]) throw new Error(`granny-ro-js fixture ${GRANNY.file} is not the pinned file`);
+  return bytes.toString('utf8');
+}
 export const STUB_CORE = '_stub.js';
 // The numbers B0 measured; the test pins them too, so a closure change is a reviewed change.
-export const EXPECTED = Object.freeze({ files: 235, raw: 71, stubs: 52, handStubs: 3, autoStubs: 49 }); // G8L-211 H3: + Engine/MapEngine/Item.js, Renderer/ItemObject.js and 7 UI shells Item.js imports; M1: + Engine/MapEngine/Pet.js and 3 UI shells
+export const EXPECTED = Object.freeze({ files: 235, raw: 71, stubs: 52, handStubs: 4, autoStubs: 48 }); // G8L-211 H3: + Engine/MapEngine/Item.js, Renderer/ItemObject.js and 7 UI shells Item.js imports; M1: + Engine/MapEngine/Pet.js and 3 UI shells; H2: granny-ro-js/wasm by hand
 
 const IMPORT_RE = /(\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)(['"])([^'"\n]+)\2/g;
 const lf = text => text.replaceAll('\r\n', '\n');
@@ -120,6 +128,7 @@ export function build(reader) {
   }
   for (const name of Object.keys(HAND_STUBS)) if (!hand.includes(`__stubs__/${name}`)) throw new Error(`hand shell ${name} is not imported by the closure`);
   out.set(`__stubs__/${STUB_CORE}`, readFileSync(join(HAND, STUB_CORE), 'utf8').replaceAll('\r\n', '\n'));
+  out.set(GRANNY.out, grannyFile());
   const manifest = {
     upstream: COMMIT, files: files.size, rawModules: raws.size, stubs: stubs.size, handStubs: hand.length, autoStubs: auto.length,
     stubList: [...stubs].map(([rel, s]) => ({ rel, hand: hand.includes(rel), importers: [...s.importers].sort(), names: [...s.names].sort() })),

@@ -44,6 +44,11 @@ Parts of roBrowserLegacy are copied under GPL-3.0 (compatible with this reposito
   (BSD 2-Clause, Copyright (c) 2013 Brandon Jones, Colin MacKenzie IV), iconv-lite (MIT), libgif / SuperGif (as stated in its header),
   xmlparse (from Stefan Goessner's jsonxml, credit kept in its header) and a modified wasmoon Lua 5.1 build (MIT upstream; see its header).
 - scripts/fixtures/rbl-*/ — unmodified upstream files used as test oracles (SOURCE.json pins blobs).
+- granny-ro-js 1.5.0 (npm; MIT, Copyright (c) 2026 Stitchuuuu, with MIT portions from Rasetsuu/blendergranny and magcius/noclip.website, see its
+  LICENSE) — the Granny .gr2 decoder roBrowserLegacy depends on (package.json `"granny-ro-js": "~1.5.0"`) for the 3D monsters. The published
+  dist/granny-ro.wasm.esm.js is shipped unmodified as ops/ro-stack/dashboard/odin-rbl-bundle/granny-ro.wasm.esm.js and
+  vendor/rbl/__stubs__/npm/granny-ro-js/granny-ro.wasm.esm.js; scripts/fixtures/granny-ro-js-1.5.0/ keeps it with its LICENSE and package.json
+  (SOURCE.json pins the npm integrity and every sha256). Upstream: https://github.com/stitchuuuu/granny-ro-js
 Other modules cite roBrowserLegacy as a behavior reference ("RBL <path>:<line>").
 
 - Upstream: https://github.com/vthibault/roBrowser and https://github.com/MrAntares/roBrowserLegacy
