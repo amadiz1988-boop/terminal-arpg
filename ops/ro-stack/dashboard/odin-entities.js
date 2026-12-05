@@ -93,7 +93,10 @@ const fields = {
   sc: ['id', 'type', 'on'], fx: ['id', 'ef'], emo: ['id', 'emo'], rec: ['kind', 'amt'],
   misc: ['id', 'ty'], mvp: ['id'], hat: ['id', 'on'],
   item: ['id', 'nid', 'idf', 'x', 'y', 'sx', 'sy', 'n'], itemdel: ['id'], // G8L-211 H3 floor items
+  petact: ['id', 'v'], petstate: ['id', 'ty', 'v'], // G8L-211 M1: ZC_PET_ACT, ZC_CHANGESTATE_PET (accessory 3 / performance 4)
 };
+// sight's in.kd (G8L-211 H4 npc, M1 the companions: display only).
+const KINDS = ['pc', 'mob', 'npc', 'pet', 'hom', 'mer', 'elem'];
 const tuple = value => Array.isArray(value) && value.length === 12 && value.every(Number.isSafeInteger);
 function validate(event) {
   if (!event || typeof event !== 'object' || Array.isArray(event)) return 'invalid_event';
@@ -102,7 +105,7 @@ function validate(event) {
   if (event.id !== undefined && event.id <= 0) return 'invalid_id';
   if (event.e === 'look' && !tuple(event.look)) return 'invalid_look';
   if (event.e === 'in') {
-    if (!['pc', 'mob', 'npc'].includes(event.kd) || !['spawn', 'sight'].includes(event.src) ||
+    if (!KINDS.includes(event.kd) || !['spawn', 'sight'].includes(event.src) ||
         event.spd < 0 || event.st < 0 || event.st > 2 || event.dir < 0 || event.dir > 7) return 'invalid_in';
     if ((event.look !== undefined && !tuple(event.look)) ||
         (event.nm !== undefined && typeof event.nm !== 'string') ||
@@ -117,6 +120,7 @@ function validate(event) {
   if (event.e === 'item' && (!['fall', 'sight'].includes(event.src) ||
       ['eff', 'mode'].some(key => event[key] !== undefined && !Number.isSafeInteger(event[key])))) return 'invalid_item';
   if (event.e === 'sc' && (![0, 1].includes(event.on) || (event.ms !== undefined && !Number.isFinite(event.ms)))) return 'invalid_status';
+  if (event.e === 'petstate' && ![3, 4].includes(event.ty)) return 'invalid_petstate'; // clif_sight.inc sends only the drawn kinds
   return null;
 }
 // rAthena clif.cpp:5244,6059: int16 div (positive maximum 32767), not a 32-hit cap.
@@ -130,8 +134,9 @@ function cueBudget(event) {
   return 1 + hands * Math.max(1, event.div) + hits;
 }
 const clamp = value => Math.max(0, Math.min(1, value));
-// Entity.TYPE_* (Renderer/Entity/Entity.js:102-124) of sight's kinds (G8L-211 H4: npc, display only).
-const objecttype = kd => kd === 'pc' ? OdinEntity.TYPE_PC : kd === 'npc' ? OdinEntity.TYPE_NPC : OdinEntity.TYPE_MOB;
+// Entity.TYPE_* (Renderer/Entity/Entity.js:102-124) of sight's kinds (G8L-211 H4: npc; M1: pet 7, hom 8, mer 9, elem 10; display only).
+const objecttype = kd => ({ pc: OdinEntity.TYPE_PC, npc: OdinEntity.TYPE_NPC, pet: OdinEntity.TYPE_PET, hom: OdinEntity.TYPE_HOM,
+  mer: OdinEntity.TYPE_MERC, elem: OdinEntity.TYPE_ELEM })[kd] ?? OdinEntity.TYPE_MOB;
 // rAthena's speed (Native in.spd / mv.spd): a walking packet writes walk.speed before MoveData (Entity.js:338-341, PacketStructure.js:12753);
 // one that is not a positive integer is left out, so the speed so far stays (declared deviation N5-a).
 const speedOf = spd => Number.isSafeInteger(spd) && spd > 0 ? spd : undefined;

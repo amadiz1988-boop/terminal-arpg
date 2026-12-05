@@ -7,8 +7,11 @@
 // NOTIFY_VANISH :4817, NOTIFY_ACT3 :10924. Values: docs/g211/sight-contract.md §6.2.
 // Rows still missing a translation are counted (PENDING), not turned into snapshots.
 
-// Legacy Renderer/Entity/Entity.js:110,115,116 (rAthena clif_bl_type: an NPC is NPC_TYPE 6).
-const TYPE = Object.freeze({ pc: 0, mob: 5, npc: 6 });
+// Legacy Renderer/Entity/Entity.js:110,115-120 (rAthena clif_bl_type: an NPC is NPC_TYPE 6; G8L-211 M1: pet 7, homunculus 8, mercenary 9, elemental 10).
+const TYPE = Object.freeze({ pc: 0, mob: 5, npc: 6, pet: 7, hom: 8, mer: 9, elem: 10 });
+// G8L-211 M1: ZC_PET_ACT data (Legacy Pet.js:284-307 onPetAction): below 5000 an emotion (data / 10), from 5000 a talk id. The talk is a
+// chat bubble (M3), so only an emotion reaches Legacy's handler.
+const PET_TALK = 5000;
 // G8L-211 H4: an NPC's size (Native in.sz, nd->size) reaches the original client right after its entry as EF_BABYBODY2 / EF_GIANTBODY2
 // (rAthena clif_getareachar_unit / clif_spawn, SZ_MEDIUM 1 / SZ_BIG 2); Legacy's EffectTable 421 / 423 set the entity's xSize / ySize.
 const SIZE_EFFECT = Object.freeze({ 1: 421, 2: 423 });
@@ -92,6 +95,10 @@ export const ROUTES = Object.freeze({
     return ['ITEM_FALL_ENTRY3', { ...pkt, showdropeffect: event.eff ?? 0, dropeffectmode: event.mode ?? 0 }];
   },
   itemdel: event => ['ITEM_DISAPPEAR', { ITAID: event.id }],
+  // G8L-211 M1 pets (Legacy PetEngine, Engine/MapEngine/Pet.js): 0x1aa ZC_PET_ACT (clif_pet_emotion) -> onPetAction; 0x1a4 ZC_CHANGESTATE_PET
+  // (clif_send_petdata: 3 the worn accessory, 4 a performance; PacketStructure type, GID, data) -> onPetInformationUpdate.
+  petact: event => (event.v < PET_TALK ? ['PET_ACT', { GID: event.id, data: event.v }] : null),
+  petstate: event => ['CHANGESTATE_PET', { type: event.ty, GID: event.id, data: event.v }],
   // 0x80 NOTIFY_VANISH: type is rAthena's clr_type (0 out of sight, 1 dead, ...), sight's why (clif.cpp:955-985).
   out(event, ctx) { ctx?.looks?.delete(event.id); return ['NOTIFY_VANISH', { GID: event.id, type: event.why }]; },
   // 0x8c8 NOTIFY_ACT3 (onEntityAction): action is rAthena's e_damage_type (sight ty; 10 = critical), count the hits (div).
@@ -165,6 +172,7 @@ export const COORDS = Object.freeze({
   in: [['', 'x', 'y'], ['w', 'tx', 'ty']], mv: [['', 'fx', 'fy'], ['', 'tx', 'ty']], stop: [['', 'x', 'y']], slide: [['', 'x', 'y']],
   unit: [['', 'x', 'y']], gnd: [['', 'x', 'y']], cast: [['', 'x', 'y']], item: [['', 'x', 'y']],
   hp: [], unitdel: [], itemdel: [], out: [], act: [], skl: [], opt: [], fx: [], emo: [], misc: [], mvp: [], use: [], rec: [], cancel: [], sc: [], look: [],
+  petact: [], petstate: [],
 });
 // The event with its cells moved into the client's map (a copy; the lane's own event is never touched), or the event itself when nothing moves.
 export function shiftEvent(event, shift) {

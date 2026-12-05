@@ -16,6 +16,7 @@ import Camera from './vendor/rbl/Renderer/Camera.js';
 import EntityEngine from './vendor/rbl/Engine/MapEngine/Entity.js';
 import SkillEngine from './vendor/rbl/Engine/MapEngine/Skill.js';
 import ItemEngine from './vendor/rbl/Engine/MapEngine/Item.js'; // G8L-211 H3: floor items (ITEM_ENTRY / FALL_ENTRY / DISAPPEAR)
+import PetEngine from './vendor/rbl/Engine/MapEngine/Pet.js'; // G8L-211 M1: a pet's emotion (PET_ACT) and accessory / performance (CHANGESTATE_PET)
 import SoundManager from './vendor/rbl/Audio/SoundManager.js';
 import BGM from './vendor/rbl/Audio/BGM.js';
 import AudioPreferences from './vendor/rbl/Preferences/Audio.js';
@@ -173,6 +174,7 @@ const KINDS = [
   ['robe', /^data\/sprite\/\xb7\xce\xba\xea\//i], // 로브
   ['monster', /^data\/sprite\/\xb8\xf3\xbd\xba\xc5\xcd\//i], // 몬스터
   ['npc', /^data\/sprite\/npc\//i], // G8L-211 H4: NPC bodies (DB.getBodyPath data/sprite/npc/)
+  ['homun', /^data\/sprite\/homun\//i], // G8L-211 M1: homunculus bodies (DB.getBodyPath data/sprite/homun/)
   ['item', /^data\/sprite\/\xbe\xc6\xc0\xcc\xc5\xdb\//i], // 아이템 (G8L-211 H3: DB.getItemPath, ground items)
   ['palette', /^data\/palette\//i],
   ['map', /^data\/([^/]+\.(rsw|gnd|gat)$|texture\/|model\/)/i],
@@ -351,6 +353,7 @@ function boot(aliases) {
   EntityEngine();
   SkillEngine();
   ItemEngine();
+  PetEngine();
   // A partial mv cannot use MOVEENTRY11: onEntitySpam also reapplies PC equipment and body.
   const move = hooks.get(PACKET.ZC.NOTIFY_MOVE);
   hooks.set(PACKET.ZC.NOTIFY_MOVE, pkt => {

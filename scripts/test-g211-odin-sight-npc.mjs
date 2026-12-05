@@ -13,13 +13,14 @@ const FEED = 'ops/ro-stack/dashboard/odin-rbl-feed.mjs', STORE = 'ops/ro-stack/d
 const CLOSURE = 'scripts/lib/odin-rbl-closure.mjs', UNIVERSE = 'scripts/build-look-universe.mjs';
 // [name, file, anchor, replacement]
 const MUTANTS = [
-  ['feed: an NPC goes in as a monster', FEED, 'const TYPE = Object.freeze({ pc: 0, mob: 5, npc: 6 });', 'const TYPE = Object.freeze({ pc: 0, mob: 5, npc: 5 });'],
+  // G8L-211 M1: anchors follow the companion kinds (TYPE, KINDS, objecttype table); intent unchanged.
+  ['feed: an NPC goes in as a monster', FEED, 'const TYPE = Object.freeze({ pc: 0, mob: 5, npc: 6,', 'const TYPE = Object.freeze({ pc: 0, mob: 5, npc: 5,'],
   ['feed: the size effect for every kind', FEED, "if (event.kd !== 'npc' || !Object.hasOwn(SIZE_EFFECT, event.sz)) return out;", 'if (!Object.hasOwn(SIZE_EFFECT, event.sz)) return out;'],
   ['feed: small and big swapped', FEED, 'const SIZE_EFFECT = Object.freeze({ 1: 421, 2: 423 });', 'const SIZE_EFFECT = Object.freeze({ 1: 423, 2: 421 });'],
   ['feed: a standing NPC gets no size', FEED, "return sized(withLook([event.src === 'spawn' ? NEW_ENTRY : 'NOTIFY_STANDENTRY11', pkt]));", "return withLook([event.src === 'spawn' ? NEW_ENTRY : 'NOTIFY_STANDENTRY11', pkt]);"],
   ['feed: a walking NPC gets no size', FEED, "return sized(withLook(['NOTIFY_MOVEENTRY11', pkt]));", "return withLook(['NOTIFY_MOVEENTRY11', pkt]);"],
-  ['store: npc refused', STORE, "if (!['pc', 'mob', 'npc'].includes(event.kd)", "if (!['pc', 'mob'].includes(event.kd)"],
-  ['store: an NPC made a monster', STORE, "kd === 'npc' ? OdinEntity.TYPE_NPC : OdinEntity.TYPE_MOB", "kd === 'npc' ? OdinEntity.TYPE_MOB : OdinEntity.TYPE_MOB"],
+  ['store: npc refused', STORE, "const KINDS = ['pc', 'mob', 'npc',", "const KINDS = ['pc', 'mob',"],
+  ['store: an NPC made a monster', STORE, 'npc: OdinEntity.TYPE_NPC,', 'npc: OdinEntity.TYPE_MOB,'],
   ['closure: the warp gets a body', CLOSURE, 'const NO_BODY = new Set([45, 111, 139, 2337]);', 'const NO_BODY = new Set([111, 139, 2337]);'],
   ['closure: an unknown NPC class gets no default', CLOSURE, '(MonsterTable[id] || MonsterTable[46])', '(MonsterTable[id] || MonsterTable[id])'],
   ['universe: duplicate() NPCs skipped', UNIVERSE, '|marketshop|duplicate\\([^)\\t]*\\))', '|marketshop)'],
