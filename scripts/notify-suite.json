@@ -579,6 +579,7 @@
     "scripts/test-g211-odin-sight-npc.mjs",
     "scripts/test-g211-odin-sight-item.mjs",
     "scripts/test-g211-odin-sight-pet.mjs",
+    "scripts/test-g211-odin-gr2.mjs",
     "scripts/test-g211-odin-rbl-look-scope.mjs",
     "scripts/test-g211-odin-rbl-loadqueue.mjs",
     "scripts/test-g211-odin-rbl-oneshot.mjs",

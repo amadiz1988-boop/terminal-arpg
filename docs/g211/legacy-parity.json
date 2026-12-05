@@ -1433,8 +1433,12 @@
     "b1649edf068c212551cb3602279681d10ccaafd0f3c1089b64e67189f9cacf58",
     null
    ],
+   "__stubs__/npm/granny-ro-js/granny-ro.wasm.esm.js": [
+    "9503276d290ecd958c0844826ce64b338aafa8395a5ce32f03e58f80d14009fe",
+    null
+   ],
    "__stubs__/npm/granny-ro-js/wasm.js": [
-    "e2b65125797d74c9d05ae24b53b4d8576b20ce3e4392dac47b185351241a2fb1",
+    "0fba98ad810fec88b3ba757ada5e0666d070d942a8ae1872efb7df53e9b5614d",
     null
    ],
    "__stubs__/npm/lodash.js": [

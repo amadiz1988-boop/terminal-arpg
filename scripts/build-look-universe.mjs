@@ -12,6 +12,8 @@
 //           (Legacy lazyInit :647-666 merges those into HatTable / RobeTable).
 //   monster npc/re/scripts_main.conf (map.cpp map_reloadnpc_sub) load chain: permanent spawns + literal script monster ids.
 //   hatfx   src/map/script.hpp enum e_hat_effects ids used by item_db `hateffect HAT_EF_*,true`.
+//   model3d (G8L-211 H2) the 3D monsters: every mob_db id (a script spawns any of them by a variable id, as the castles' guardians, Emperium and
+//           treasure chests in npc/guild/) whose Legacy body is a Granny model (MonsterTable `<name>.gr2`, drawn by Renderer/Entity/EntityView.js:357-384).
 //   npc     (G8L-211 H4) the same load chain: every NPC placed on a map (npc.cpp npc_parsesrcfile: a `map,x,y,dir` script / shop-type /
 //           duplicate(...) line) with the sprite it shows, w4's first value: a number or an e_job_types name less JT_ (src/map/npc.hpp;
 //           script_constants.hpp export_constant_npc). Floating (-) NPCs, warps and the classes Native's sight never sends (clif_sight.inc
@@ -154,6 +156,16 @@ export function monsterRows(read, mobIds) {
   return [...rows.values()].sort((a, b) => a.id - b.id);
 }
 
+// G8L-211 H2: mob_db's ids (db/re then db/import, as readNative) whose Legacy body is a .gr2 model; `model` is the lower-case file name EntityView asks for.
+export function model3dRows(mobFiles, MonsterTable) {
+  const rows = new Map();
+  for (const [file, text] of mobFiles) for (const m of text.matchAll(/^ {2}- Id: (\d+)/gm)) {
+    const id = Number(m[1]), body = MonsterTable[id];
+    if (!rows.has(id) && /\.gr2$/i.test(body ?? '')) rows.set(id, { id, model: body.toLowerCase().slice(0, -4), at: `${file}:${lineOf(text, m.index)}` });
+  }
+  return [...rows.values()].sort((a, b) => a.id - b.id);
+}
+
 // npc.hpp enum e_job_types as a C enum counts: an entry is the previous one + 1 unless it says `= <number>`. JT_ name -> class id.
 export function dropRows(mobFiles, byAegis, sent) {
   const rows = new Map();
@@ -281,7 +293,7 @@ export async function legacyDb(classNum) {
   const DB = runInNewContext(`(class DB { ${methods.map(n => extractStaticMethod(source, n)).join('\n')} })`,
     { ItemTable, WeaponType: await table('WeaponType'), WeaponTypeExpansion: await table('WeaponTypeExpansion') });
   const line = n => `${LEGACY_DB}:${lineOf(source, source.indexOf(`\tstatic ${n}(`))}`;
-  return { DB, where: { weapon: line('getWeaponViewID'), shield: line('getShieldViewID') } };
+  return { DB, MonsterTable: await table('MonsterTable'), where: { weapon: line('getWeaponViewID'), shield: line('getShieldViewID') } };
 }
 
 // ---------------------------------------------------------------- derive
@@ -303,7 +315,7 @@ export async function deriveLookUniverse(native, client) {
   const sent = it => (it.alias && byAegis.get(it.alias)?.id) || it.id; // itemdb.cpp view_id = AliasName's nameid
   const missing = items.filter(it => (it.type === 'Weapon' || isShield(it)) && !(String(sent(it)) in client.classNum)).map(sent);
   if (missing.length) throw Error(`look-universe-client.json lacks iteminfo rows for ${missing.length} Native items (e.g. ${missing.slice(0, 5).join(", ")}); rerun with --client`);
-  const { DB, where } = await legacyDb(client.classNum);
+  const { DB, MonsterTable, where } = await legacyDb(client.classNum);
   const hats = new Set(client.hat), robes = new Set(client.robe);
   const pc = native.pc, P = NATIVE_FILES.pc;
   const has = (it, ...locs) => locs.some(l => it.locs.has(l) || it.locs.has(`Costume_${l}`));
@@ -325,6 +337,7 @@ export async function deriveLookUniverse(native, client) {
     },
     robe: group(viewed.filter(it => has(it, 'Garment')), it => it.view, v => ({ client: robes.has(v) })),
     monster: monsterRows(native.readNpc, native.mobIds),
+    model3d: model3dRows(native.mobFiles, MonsterTable),
     hatfx: [...hatUse.values()].sort((a, b) => a.id - b.id).map(r => ({ ...r, items: [...r.items].sort((a, b) => a - b) })),
     npc: npcRows(native.readNpc, npcClassIds(native.npc), native.mobAegis),
     item: dropRows(native.mobFiles, byAegis, sent),
@@ -337,6 +350,7 @@ export async function deriveLookUniverse(native, client) {
     shield: [at(P, pc, 'case LOOK_SHIELD:'), where.shield],
     head: [at(P, pc, 'void pc_set_costume_view(')], robe: [at(P, pc, 'sd->status.robe = id->look')],
     monster: [at(NATIVE_FILES.map, native.map, `map_reloadnpc_sub("${NPC_ROOT}")`)],
+    model3d: [native.mobFiles[0][0], 'ops/ro-stack/dashboard/vendor/rbl/Renderer/Entity/EntityView.js:357-384'],
     hatfx: [at(NATIVE_FILES.script, native.script, 'enum e_hat_effects')],
     npc: [at(NATIVE_FILES.map, native.map, `map_reloadnpc_sub("${NPC_ROOT}")`), at(NATIVE_FILES.npc, native.npc, 'enum e_job_types')],
     item: [at(NATIVE_FILES.itemdb, native.itemdb, 'item->view_id = view_data->nameid')],
@@ -405,7 +419,7 @@ export async function buildLookUniverse(nativeRoot, client) {
       hairStyle: universe.hair.style.max - universe.hair.style.min + 1, hairColor: universe.hair.color.max - universe.hair.color.min + 1,
       clothColor: universe.hair.cloth.max - universe.hair.cloth.min + 1, weapon: count(universe.weapon), shield: count(universe.shield),
       headTop: count(universe.head.top), headMid: count(universe.head.mid), headLow: count(universe.head.low), robe: count(universe.robe),
-      monster: count(universe.monster), hatfx: count(universe.hatfx), npc: count(universe.npc), item: count(universe.item),
+      monster: count(universe.monster), model3d: count(universe.model3d), hatfx: count(universe.hatfx), npc: count(universe.npc), item: count(universe.item),
       rideOption: count(universe.ride.option), cart: universe.ride.carts.max - universe.ride.carts.min + 1,
       ...Object.fromEntries(Object.entries(universe.companion).map(([kind, rows]) => [kind, count(rows)])) },
     ...universe };
