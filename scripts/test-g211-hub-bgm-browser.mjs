@@ -115,7 +115,11 @@ page('stale', 'hub-bgm: the same list map again keeps the track it is on; an end
   assert.equal(stale, 'function');
   await moveTo(s, 'prt_fild08');
   await s.until('the track length is known', () => s.evaluate(() => Number.isFinite(document.querySelector('#bgm').duration)));
-  await s.evaluate(() => { const a = document.querySelector('#bgm'); a.currentTime = 15; globalThis.__stale.call(a); }); // the World Tree's ended handler, late (bgm-loop: past 10 s, as a real end)
+  await s.evaluate(() => { // the World Tree's ended handler, late, with the South Gate's track 15 s in (bgm-loop: past 10 s, as a real end; this served file does not seek)
+    const a = document.querySelector('#bgm');
+    Object.defineProperty(a, 'currentTime', { configurable: true, get: () => 15 });
+    try { globalThis.__stale.call(a); } finally { delete a.currentTime; }
+  });
   assert.equal((await bgm(s)).src, expected('prt_fild08')[0], 'a late ended of the World Tree list leaves the South Gate list where it is');
   for (const name of ['constructor', 'toString', '__proto__', 'hasOwnProperty', 'valueOf']) { // not maps: no list, the client table's answer (no row: 01)
     await s.evaluate(value => setMusicContext(value), name);
