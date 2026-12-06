@@ -3363,8 +3363,8 @@
   "mobsAbsent": []
  },
  "client": {
-  "manifestSha256": "83da96002e9a143018a69a422cf5dcae8978067ddf77c4105c7b6af131e535ca",
-  "manifestRows": 489094
+  "manifestSha256": "7fe062b54d099c4ce1fce0fd69af2b9c40d034c77afd5294cb3bb6d2a2c77701",
+  "manifestRows": 489674
  },
  "selectionSha256": "6bdf604011fb4b4f9f5b0e151b8ce6c3c981c25b477a473c19c019a54f97c9d6",
  "world": {
@@ -34092,6 +34092,9 @@
    10439,
    10440,
    10527,
+   19000,
+   19220,
+   19302,
    20353,
    20355,
    20357,
@@ -35563,6 +35566,12 @@
    "data/sprite/npc/portal.spr",
    "data/sprite/npc/thanatos_keep.act",
    "data/sprite/npc/thanatos_keep.spr",
+   "data/sprite/npc/tw_03720.act",
+   "data/sprite/npc/tw_03720.spr",
+   "data/sprite/npc/tw_05339.act",
+   "data/sprite/npc/tw_05339.spr",
+   "data/sprite/npc/tw_2000000.act",
+   "data/sprite/npc/tw_2000000.spr",
    "data/sprite/¸ó½ºÅÍ/acidus.act",
    "data/sprite/¸ó½ºÅÍ/acidus.spr",
    "data/sprite/¸ó½ºÅÍ/acidus_.act",
@@ -159818,6 +159827,11 @@
    },
    "msg": {
     "183": "%s : %d 個"
+   },
+   "npc": {
+    "19000": "tw_2000000",
+    "19220": "tw_03720",
+    "19302": "tw_05339"
    }
   }
  },
@@ -167665,10 +167679,10 @@
   ]
  },
  "runtimeDir": "public/ro/client/rbl",
- "treeSha256": "4c7af0d32c263ea63eb7cbd77b762c130a17f6712eff5d708a71d977cda898e3",
- "fileCount": 107858,
- "objectCount": 76318,
- "totalBytes": 9825975676,
+ "treeSha256": "557d444f28c8e561cfaba0e4cb47a71d2a494808e1e4bb741cf7fc36a653e060",
+ "fileCount": 107864,
+ "objectCount": 76324,
+ "totalBytes": 9834224324,
  "missing": [],
  "files": [
   {
@@ -273176,6 +273190,48 @@
    "source": "data0.grf",
    "bytes": 79029,
    "sha256": "2c317d8b068ed5468ef45dbd07ac36f44f169c995ce4ce767f47e1cacf59801a"
+  },
+  {
+   "key": "data/sprite/npc/tw_03720.act",
+   "path": "data/sprite/npc/tw_03720.act",
+   "source": "tw-dec2026",
+   "bytes": 4500,
+   "sha256": "9bfb3b788757b82221ef6cbecc121d03463de668d3e8ab06e5ae0784d27ac99c"
+  },
+  {
+   "key": "data/sprite/npc/tw_03720.spr",
+   "path": "data/sprite/npc/tw_03720.spr",
+   "source": "tw-dec2026",
+   "bytes": 77840,
+   "sha256": "4fd169f92f59792298118dec629b6678d9c4f09e132ae2e2f5490be2f7b52a68"
+  },
+  {
+   "key": "data/sprite/npc/tw_05339.act",
+   "path": "data/sprite/npc/tw_05339.act",
+   "source": "tw-dec2026",
+   "bytes": 374804,
+   "sha256": "edb30761c1e9b2d9702fe39e5e6723f37b249b8b38f45dd02c1e0a482fdffb32"
+  },
+  {
+   "key": "data/sprite/npc/tw_05339.spr",
+   "path": "data/sprite/npc/tw_05339.spr",
+   "source": "tw-dec2026",
+   "bytes": 91520,
+   "sha256": "85deda33946f57cb7dc279692cdc0ce7c59061616f90eab77562809903f3cb18"
+  },
+  {
+   "key": "data/sprite/npc/tw_2000000.act",
+   "path": "data/sprite/npc/tw_2000000.act",
+   "source": "tw-dec2026",
+   "bytes": 405068,
+   "sha256": "86fe3c07cb6fa2035aae4a33ab637a9e5f773981a58f768f6f3638c31e63be19"
+  },
+  {
+   "key": "data/sprite/npc/tw_2000000.spr",
+   "path": "data/sprite/npc/tw_2000000.spr",
+   "source": "tw-dec2026",
+   "bytes": 7294916,
+   "sha256": "d252008e17fc25dcb2296c1c4f63d4e053f23f660c1d3faf626903bdba735eeb"
   },
   {
    "key": "data/sprite/npc/wootan_shooter_bullet.act",
