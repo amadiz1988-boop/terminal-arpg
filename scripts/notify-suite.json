@@ -93,6 +93,8 @@
     "scripts/test-g211-odin-immersive.mjs",
     "scripts/test-g211-odin-immersive-mutations.mjs",
     "scripts/test-g211-odin-immersive-legacy.mjs",
+    "scripts/test-g211-odin-tw-chatter.mjs",
+    "scripts/test-g211-odin-tw-chatter-mutations.mjs",
     "scripts/test-g211-odin-explore-latency.mjs",
     "scripts/test-g211-odin-explore-mapchange.mjs",
     "scripts/test-g211-odin-explore-enter-only.mjs",

@@ -40,6 +40,7 @@ import DB from './vendor/rbl/DB/DBManager.js';
 import { installRecovery } from './odin-rbl-recovery.mjs';
 import { installSoundGuard } from './odin-rbl-sound-guard.mjs';
 import { createImmersive } from './odin-immersive.mjs';
+import { createTwChatter } from './odin-tw-chatter.mjs';
 import WeaponType from './vendor/rbl/DB/Items/WeaponType.js';
 import HatTable from './vendor/rbl/DB/Items/HatTable.js';
 import RobeTable from './vendor/rbl/DB/Items/RobeTable.js';
@@ -415,8 +416,11 @@ export function createRblStage({ scope, mapAlias = null, mapShift = null, tables
     aspect: () => Renderer.width / Math.max(1, Renderer.height), indoor: () => DB.isIndoor(Camera.currentMap),
     kit: () => { const type = DB.getWeaponType(Session.Entity?.weapon, true); return DB.isBow(type) ? 'bow' : type >= WeaponType.GUN_HANDGUN && type <= WeaponType.GUN_GRANADE ? 'gun' : 'melee'; },
     reduced: () => globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true });
+  // G8L-211 R4 (user 12/06): the TW NPCs' local emotions and staggered idle loops (odin-tw-chatter.mjs), through this session's feed, never the server.
+  const chatter = createTwChatter({ each: cb => EntityManager.forEach(cb), hero: () => Session.Entity, emit: event => feed?.local(event) });
   function minimapFrame(tick) {
     immersive.frame(tick);
+    chatter.frame(tick);
     const pos = Session.Entity?.position;
     if (!minimapView || !pos || map === null) return;
     minimapAt.map = map; minimapAt.x = pos[0]; minimapAt.y = pos[1]; minimapAt.dir = Session.Entity.direction; minimapAt.width = Altitude.width; minimapAt.height = Altitude.height;
@@ -631,6 +635,7 @@ export function createRblStage({ scope, mapAlias = null, mapShift = null, tables
           leave(true);
         },
         diagnostics: () => ({ map, failed: failed ? String(failed) : null, ...packets.diagnostics() }),
+        local: event => own === feed && !failed && map !== null && !parked && !queue && packets.feed(event), // a picture-only event (odin-tw-chatter)
       };
       // Runs at the end of MapRenderer.onLoad, outside the lane's apply step: its failure leaves the map the same way.
       drain = () => {

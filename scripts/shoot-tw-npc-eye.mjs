@@ -5,6 +5,7 @@
 // Usage: RO_CLIENT_FULL=<client> node scripts/shoot-tw-npc-eye.mjs --out <dir>
 // Shots: dir-0..7 (every NPC turned to that direction; 0 south, clockwise: EntityRender.js:796-800), walk-* while each TW NPC walks (mv events,
 // Legacy's NOTIFY_MOVE -> WALK action 1, EntityAction.js:245-250); video.webm is the whole run.
+// --chatter (R4): the TW NPCs stand as a group by the hero for 60 s; chat-* is each time a Legacy emotion (odin-tw-chatter.mjs) shows on a head.
 import { mkdirSync, readFileSync, writeFileSync, readdirSync, renameSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, join, resolve } from 'node:path';
@@ -15,7 +16,7 @@ import { RECORD_PATH, clientFile, readClientManifest } from './lib/odin-rbl-asse
 import { addKoreanRows } from './lib/odin-rbl-kr.mjs';
 import { addTwRows, readTwNpcs } from './lib/odin-rbl-tw.mjs';
 
-const { values } = parseArgs({ options: { out: { type: 'string' } } });
+const { values } = parseArgs({ options: { out: { type: 'string' }, chatter: { type: 'boolean' } } });
 if (!values.out) throw new Error('--out required');
 const clientRoot = process.env.RO_CLIENT_FULL;
 if (!clientRoot) throw new Error('RO_CLIENT_FULL is required');
@@ -43,7 +44,7 @@ try {
   const { default: Camera } = await import(V + 'Renderer/Camera.js');
   const { default: SpriteRenderer } = await import(V + 'Renderer/SpriteRenderer.js');
   const scope = ${JSON.stringify(scope)};
-  const B = ${JSON.stringify(BOX)}, ROW = ${JSON.stringify(ROW)};
+  const B = ${JSON.stringify(BOX)}, ROW = ${JSON.stringify(ROW)}, CHATTER = ${Boolean(values.chatter)};
   const stage = createRblStage({ scope: scope.scope, tables: scope.tables, selfLook: () => ({ sex: 1, hair: 2 }) });
   const canvas = stage.canvas;
   Object.assign(canvas.style, { position: 'absolute', left: '0px', top: '0px', width: B.w + 'px', height: B.h + 'px' });
@@ -70,6 +71,27 @@ try {
   const xs = ROW.map((_, i) => X0 - 6 + i * 3);
   ROW.forEach((r, i) => feed.feed({ e: 'in', at: Date.now(), id: 600 + i, kd: 'npc', cls: r.cls, x: xs[i], y: Y0, dir: 0, st: 0, spd: 200, opt: 0, lv: 0, nm: r.nm, src: 'sight' }));
   await run(3000);
+  if (CHATTER) {
+    // A group: the TW looks within 4 cells of each other, turned to each other (EntityRender.js:796-800, 0 south clockwise); the Kafra beside them is not TW.
+    const spot = [[X0 - 7, Y0, 2], [X0 - 1, Y0 + 1, 6], [X0 + 1, Y0 - 1, 0], [X0 - 1, Y0 - 2, 4]];
+    ROW.forEach((_, i) => { const e = EntityManager.get(600 + i); e.position[0] = spot[i][0]; e.position[1] = spot[i][1]; e.direction = spot[i][2]; });
+    out.chatter = { starts: ROW.map((_, i) => EntityManager.get(600 + i).animation.tick), shows: [], most: 0 };
+    const up = new Map();
+    const t0 = Date.now();
+    while (Date.now() - t0 < 60000) {
+      await run(200);
+      let now = 0;
+      for (let i = 0; i < ROW.length; i++) {
+        const on = EntityManager.get(600 + i).attachments.list.some(a => a.file === 'emotion');
+        now += on;
+        if (on && !up.get(i)) out.chatter.shows.push({ ms: Date.now() - t0, cls: ROW[i].cls, frame: EntityManager.get(600 + i).attachments.list.find(a => a.file === 'emotion').frame });
+        up.set(i, on);
+      }
+      out.chatter.most = Math.max(out.chatter.most, now);
+      if (now && out.chatter.shows.length <= 4 && !out.shots['chat-' + out.chatter.shows.length]) await picture('chat-' + out.chatter.shows.length);
+    }
+  }
+  if (!CHATTER) {
   // Turning: what Legacy's CHANGE_DIRECTION handler sets (Engine/MapEngine/Entity.js onEntityDirectionChange: entity.direction).
   for (let d = 0; d < 8; d++) {
     ROW.forEach((_, i) => { const e = EntityManager.get(600 + i); if (e) e.direction = d; });
@@ -89,6 +111,7 @@ try {
   await walk(-1, 'north');
   await run(800);
   await picture('idle-after-walk');
+  }
   feed.close();
 } catch (error) { out.error = String(error?.stack ?? error); }
 out.done = true;
@@ -134,5 +157,5 @@ try {
   for (const f of readdirSync(videoDir)) renameSync(join(videoDir, f), join(values.out, 'video.webm'));
   if (out.error) throw new Error(out.error);
   const tw = [...served].filter(([key]) => /tw_/.test(key));
-  console.log(JSON.stringify({ taken: taken.length, errors, twFiles: tw, missing: [...served].filter(([, v]) => v === 404).map(([k]) => k), shots: out.shots }, null, 1));
+  console.log(JSON.stringify({ taken: taken.length, errors, twFiles: tw, chatter: out.chatter, missing: [...served].filter(([, v]) => v === 404).map(([k]) => k), shots: out.shots }, null, 1));
 } finally { for (const res of hung) res.destroy(); await browser.close(); await new Promise(ok => server.close(ok)); }
