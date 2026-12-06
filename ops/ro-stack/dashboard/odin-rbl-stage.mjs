@@ -39,8 +39,8 @@ import { createRblFeed, entryLook } from './odin-rbl-feed.mjs';
 import DB from './vendor/rbl/DB/DBManager.js';
 import { installRecovery } from './odin-rbl-recovery.mjs';
 import { installSoundGuard } from './odin-rbl-sound-guard.mjs';
-import { createImmersive } from './odin-immersive.mjs';
-import WeaponType from './vendor/rbl/DB/Items/WeaponType.js';
+import { createImmersive, eyeProjection } from './odin-immersive.mjs';
+import { installCinema, kitOf, reducedMotion } from './odin-cinema-stage.mjs';
 import HatTable from './vendor/rbl/DB/Items/HatTable.js';
 import RobeTable from './vendor/rbl/DB/Items/RobeTable.js';
 import ClassTable from './vendor/rbl/DB/Jobs/JobNameTable.js';
@@ -406,19 +406,21 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
   const minimapAt = { map: '', x: 0, y: 0, dir: 0, width: 0, height: 0 };
   // 沉浸模式 (odin-immersive.mjs): the director reads the events the feed gets and writes Legacy's camera goals each frame. kit: the hero's weapon as
   // Legacy types it (DBManager.js:2322 getWeaponType, :2845 isBow; WeaponType.js:29-33 the guns).
+  // 包 1 (odin-cinema-stage.mjs): the overlay, the sky, the numbers, the depth of field, the lens, and the director's lookups for them.
+  const cinema = installCinema({ director: () => immersive, lens: fov => lens(fov), selfName: () => self?.nm });
   const immersive = createImmersive({ camera: Camera, entity: id => EntityManager.get(id), hero: () => Session.Entity, selfId: () => Session.AID,
     aspect: () => Renderer.width / Math.max(1, Renderer.height), indoor: () => DB.isIndoor(Camera.currentMap),
-    kit: () => { const type = DB.getWeaponType(Session.Entity?.weapon, true); return DB.isBow(type) ? 'bow' : type >= WeaponType.GUN_HANDGUN && type <= WeaponType.GUN_GRANADE ? 'gun' : 'melee'; },
-    reduced: () => globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true,
+    kit: kitOf, reduced: reducedMotion,
     // R7 鎖定: the nearest monster to a cell, over Legacy's own entity list (EntityManager.js:85 forEach; Entity.TYPE_MOB Entity.js:111), a dying one
     // left out as Legacy's own attack paths do (Engine/MapEngine/Entity.js:1431 ACTION.DIE).
     mobNear: (x, y, cells) => {
       let best = null, far = cells;
       EntityManager.forEach(e => { const d = e.objecttype === Entity.TYPE_MOB && e.action !== e.ACTION.DIE ? Math.hypot(e.position[0] - x, e.position[1] - y) : Infinity; if (d <= far) { best = e.GID; far = d; } });
       return best;
-    } });
+    }, ...cinema.hooks });
   function minimapFrame(tick) {
     immersive.frame(tick);
+    cinema.frame(tick);
     const pos = Session.Entity?.position;
     if (!minimapView || !pos || map === null) return;
     minimapAt.map = map; minimapAt.x = pos[0]; minimapAt.y = pos[1]; minimapAt.dir = Session.Entity.direction; minimapAt.width = Altitude.width; minimapAt.height = Altitude.height;
@@ -493,7 +495,7 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
   // middle of the screen; the eye's hole is off centre (its field's win point), so the projection is shifted, not the canvas: the canvas keeps
   // the LOG's box and with it the reveal clip the other layers use.
   function fit() {
-    const { width, height, dpr, cx, cy, scaleH } = panel;
+    const { width, height, dpr } = panel;
     if (!Renderer.gl || !(width > 0 && height > 0)) return;
     if (Object.keys(panel).every(key => fitted[key] === panel[key])) return;
     Object.assign(fitted, panel);
@@ -502,13 +504,14 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
     canvas.width = Math.round(width * dpr);
     canvas.height = Math.round(height * dpr);
     Renderer.gl.viewport(0, 0, canvas.width, canvas.height);
-    const projection = glMatrix.mat4.perspective(Renderer.vFov, width / height, 1, 1000, Camera.projection);
-    // Clip x' = x + dx * w with w = -z: the view's centre lands at (cx, cy) of the panel.
-    projection[8] -= 2 * cx / width - 1;
-    projection[9] -= 1 - 2 * cy / height;
-    projection[0] *= scaleH / height; projection[5] *= scaleH / height; // a panel taller than scaleH shows more at the same scale (Legacy keeps vFov, so it would zoom in; eye U1 titlebar bleed)
+    project();
     PostProcess.recreateFbo(Renderer.gl, canvas.width, canvas.height);
   }
+  // The projection for the eye's panel (odin-immersive.mjs eyeProjection: Legacy's Renderer.resize line, shifted and scaled for the panel).
+  function project() { if (fitted.width > 0 && fitted.height > 0) eyeProjection(glMatrix.mat4.perspective, Camera.projection, Renderer.vFov, fitted); }
+  // 包 1 the lens: Legacy's own vFov (Renderer.js:125; 30 its third person, Camera.js:452-465) without its Renderer.resize to the window
+  // (Camera.updateState, :436-483): only the projection is made again, the canvas (and the picture on it) is left as it is.
+  function lens(fov) { if (Renderer.vFov !== fov) { Renderer.vFov = fov; project(); } }
   // Leave the map as Legacy leaves it (Engine/MapEngine.js:864-866, :169); the canvas stays where the eye put it.
   function leave(keep = false) {
     if (map === null) return;
@@ -758,10 +761,11 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
     // 沉浸模式's switch (odin-fullscreen.mjs, full screen only). Off is a cut back to Legacy's own view, as a map entry puts it (Camera.init).
     immersive(on) {
       immersive.set(on, Renderer.tick);
+      cinema.set(on);
       if (!on && Camera.target) Camera.init();
     },
     minimap: view => { minimapView = typeof view === 'function' ? view : null; }, // the explore minimap's frame (null: none)
-    diagnostics: () => ({ map, parked, booted, failure, immersive: immersive.diagnostics(), missing: { ...missing.counts }, follower: follower?.GID ?? null, feed: feed?.diagnostics() ?? null,
+    diagnostics: () => ({ map, parked, booted, failure, immersive: immersive.diagnostics(), ...cinema.diagnostics(), missing: { ...missing.counts }, follower: follower?.GID ?? null, feed: feed?.diagnostics() ?? null,
       music: musicSet ? { want, ready, file: BGM.filename, playing: !BGM.audio.paused, lobbyHeld: held !== null } : null }),
   };
 }

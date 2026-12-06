@@ -287,3 +287,19 @@ const MUTANTS = {
 for (const [name, [served, scenario]] of Object.entries(MUTANTS)) void test(`mutant killed: ${name}`, { timeout: 120000 }, async () => {
   await assert.rejects(run(served, scenario), assert.AssertionError);
 });
+
+// 包 1: the eye's projection is Legacy's own Renderer.resize line (Renderer.js:321 mat4.perspective(vFov, w / h, 1, 1000)) for a centred panel at
+// any lens the director asks (15 Legacy's, 30 the stills, 50); an off-centre panel only moves the centre and scales the picture.
+void test('包 1 eyeProjection is the vendored mat4.perspective for a centred panel at 15 / 30 / 50 degrees', async () => {
+  const { default: glMatrix } = await import('../ops/ro-stack/dashboard/vendor/rbl/Utils/gl-matrix.js'); // the one Renderer.js:15 imports
+  const perspective = glMatrix.mat4.perspective;
+  const { eyeProjection } = await import('../ops/ro-stack/dashboard/odin-immersive.mjs');
+  for (const fov of [15, 30, 50]) {
+    const legacy = perspective(fov, W / H, 1, 1000, new Float32Array(16));
+    const eye = eyeProjection(perspective, new Float32Array(16), fov, { width: W, height: H, cx: W / 2, cy: H / 2, scaleH: H });
+    assert.deepEqual([...eye], [...legacy], `vFov ${fov}`);
+  }
+  const shifted = eyeProjection(perspective, new Float32Array(16), 15, { width: W, height: H, cx: W / 2, cy: H * 0.4, scaleH: H * 0.8 });
+  const legacy = perspective(15, W / H, 1, 1000, new Float32Array(16));
+  assert.ok(Math.abs(shifted[9] - (legacy[9] - 0.2)) < 1e-6 && Math.abs(shifted[5] - legacy[5] * 0.8) < 1e-6 && shifted[8] === legacy[8], 'centre up 10 %, picture x 0.8');
+});
