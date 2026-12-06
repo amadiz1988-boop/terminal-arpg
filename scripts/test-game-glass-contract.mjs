@@ -97,7 +97,7 @@ test('floor loader and obsolete top markup are replaced structurally',()=>{
 test('game navigation is the five lobby bar keys then the remaining G8L-108 destinations plus G8L-112 mail, World Tree in the Quest slot (ability/skills live in the P1-F character sheet)',()=>{
   const nav=s=>s.match(/<nav class="tabs">([\s\S]*?)<\/nav>/)[1];
   const tabs=[...nav(html).matchAll(/data-tab="([^"]+)">([^<]+)</g)].map(m=>[m[1],m[2]]);
-  assert.deepEqual(tabs,[['hunt','掛機'],['quests','世界樹'],['lobby','大廳'],['equipment','裝備'],['inventory','道具'],
+  assert.deepEqual(tabs,[['hunt','冒險'],['quests','世界樹'],['lobby','大廳'],['equipment','裝備'],['inventory','道具'],
     ['mapInfo','地圖情報'],['rankings','排行榜'],['mail','郵件']]); // 系統 moved into the 更多 menu (G8L-211 P1-B)
   assert.match(html,/<section id="mail" class="panel">[\s\S]*?id="mailPanel"/,'mail tab is an in-page panel');
   assert.ok(!html.includes('id="mailOpen"'),'no auction redirect button in the mail panel');
