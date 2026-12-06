@@ -86,7 +86,7 @@ async function health(queue, metrics) {
     serviceHealth: async () => [], notifyPersistentAgentCommand: { enabled: false }, process,
     eventLoopLagSummary: summary, gcMetrics: { count: 0, durationMs: 0 }, requestMetricsSummary: summary,
     databaseMetrics: metrics, databaseWriteAdmission: queue, summarizeRate: summary, percentile: () => 0,
-    databasePool: { config: {} }, webActivityWriter: { stats: summary }, productionMetricsStartedAt: 0,
+    databasePool: { config: {} }, webActivityWriter: { stats: summary }, moveDirect: { stats: summary }, productionMetricsStartedAt: 0,
     logProjectionMetrics: {}, logProjectionCache: new Map(), logProjectionLineLimit: 0,
     webPresenceSummary: summary, characterProjectionCache: { summary }, combatSseBroker: { summary },
     publicObservationPolicy: summary, webExperienceTelemetry: { status: summary }, WEB_EXPERIENCE_CANARY_ACTIONS: [],

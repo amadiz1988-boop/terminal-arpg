@@ -191,7 +191,8 @@
   {"id":"F179","domain":"指令","name":"指令追蹤與結果讀回（CommandBus／followCommand／createCommandReplay）","mechanism":"202 後等推送；期限到顯示「結果確認中」；以 commandId 讀回 ownership/commands/:id（createCommandReplay，重試退避上限 10 秒）","owner":"W2 指令契約；TT 的 A4（結果後 5 秒 0 次重讀）"},
   {"id":"F180","domain":"狀態/連線","name":"頁面生命週期（pagehide／pageshow）中止或恢復指令範圍","mechanism":"pagehide 中止本頁指令追蹤與服務頁範圍；pageshow 只在 bfcache 還原時恢復，不整包重讀","owner":"W2 指令契約；與 F014 同屬頁面離開處理"},
   {"id":"F181","domain":"網頁內部","name":"單次 HTTP 期限輔助（http-read／CommandTracking）","mechanism":"同一期限涵蓋模組、headers、body／decode；取消自行 settle；不重送，指令後續 attempt 沿 F179 的獨立期限","owner":"各呼叫點自己的 F 編號；本列只管有限 HTTP 生命週期"},
-  {"id":"F182","domain":"Web 內部","name":"DB 連線池取得逾時","mechanism":"取連線逾時就拒絕（不執行逾時的寫入）","owner":"保留；熱路徑 0 SQL 後此計時器只剩冷路徑"}
+  {"id":"F182","domain":"Web 內部","name":"DB 連線池取得逾時","mechanism":"取連線逾時就拒絕（不執行逾時的寫入）","owner":"保留；熱路徑 0 SQL 後此計時器只剩冷路徑"},
+  {"id":"F183","domain":"Web→Native","name":"移動指令直推（explore_move 走 hub，0 SQL）","mechanism":"連上 hub 送 CAPS，Native 回 CAPS MOVE 才算宣告；Web PERSISTENT_AGENT_MOVE_DIRECT=1 且已宣告時 explore_move 寫一行 MOVE <cid> <token> <n> <dir>＋UDP PA_HUB_V1 立刻讀提示，回 202 CONFIRMED、不寫 DB、不等結果；背壓回 503 MOVE_HUB_BUSY；未開或未宣告走原 DB 路徑並記錄（照 rAthena clif_parse_WalkToXY）","owner":"G8L-211 move direct W1；結果沿用 explore 欄位與位置推送；記憶體計數 moveDirect（/health database）"}
  ],
  "entries": [
   {"kind":"client-call","file":"ops/ro-stack/dashboard/archive/self-written/odin-a0-appearance.mjs","key":"alias::export async function prepareOdinA0Appearance(input,{signal,rootUrl=appearanceRootUrl(),lookApi,fetch:fetchFn=globalThis.fetch,createLoader=createRawAppearanceL","flow":"P-A0-APPEARANCE"},
@@ -1094,6 +1095,8 @@
   {"kind":"relay-frame","file":"ops/ro-stack/pa-notify-relay.mjs","key":"gone","flow":"F002"},
   {"kind":"relay-frame","file":"ops/ro-stack/pa-notify-relay.mjs","key":"sight","flow":"F002"},
   {"kind":"relay-frame","file":"ops/ro-stack/pa-notify-relay.mjs","key":"OWNER:","flow":"F009"},
+  {"kind":"relay-frame","file":"ops/ro-stack/pa-notify-relay.mjs","key":"CAPS","flow":"F183"},
+  {"kind":"relay-frame","file":"ops/ro-stack/pa-notify-relay.mjs","key":"MOVE","flow":"F183"},
   {"kind":"relay-frame","file":"ops/ro-stack/pa-notify-relay.mjs","key":"PING","flow":"F006"},
   {"kind":"relay-frame","file":"ops/ro-stack/pa-notify-relay.mjs","key":"PONG","flow":"F006"},
   {"kind":"relay-frame","file":"ops/ro-stack/pa-notify-relay.mjs","key":"REJECT","flow":"F167"},
@@ -1136,6 +1139,7 @@
   {"kind":"udp","file":"ops/ro-stack/persistent-agent/command-wakeup.mjs","key":"PA_RESULT_V1","flow":"F135"},
   {"kind":"udp","file":"ops/ro-stack/persistent-agent/command-wakeup.mjs","key":"PA_RESULT_V2","flow":"F135"},
   {"kind":"udp","file":"ops/ro-stack/persistent-agent/command-wakeup.mjs","key":"PA_WAKE_V1","flow":"F132"},
+  {"kind":"udp","file":"ops/ro-stack/pa-notify-relay.mjs","key":"PA_HUB_V1","flow":"F183"},
   {"kind":"client-call","file":"ops/ro-stack/dashboard/app.js","key":"fetch('/ro/client/rbl/index.json'","flow":"P-ODIN-RBL","note":"G8L-211 方案 B：開眼時讀一次素材樹 index（無 index＝未部署→不載 Legacy、眼睛維持原畫面），0 SQL／0 遊戲狀態讀取／0 timer"},
   {"kind":"client-call","file":"ops/ro-stack/dashboard/app.js","key":"fetch('/ro/client/rbl/scope.json'","flow":"P-ODIN-RBL","note":"G8L-211 A1 R3：開眼時先讀一次 scope.json（全部地圖、地圖別名、怪物外觀；無則退回 index.json），0 SQL／0 遊戲狀態讀取／0 timer"},
   {"kind":"client-call","file":"ops/ro-stack/dashboard/odin-rbl-env/Guild.js","key":"fetch(url","flow":"P-ODIN-RBL","note":"G8L-211 公會徽章：Legacy Guild.js:171-333 requestGuildEmblem 的手寫殼；只在有公會的實體入場時讀 /ro/guild-emblem/<公會>/<版本>.bmp（guild-emblem-http.mjs，每公會每版本一次 DB 讀取、URL 不變＝內容不變、immutable 快取），同公會同版本只抓一次，0 polling"},

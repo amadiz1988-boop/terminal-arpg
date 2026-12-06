@@ -14,8 +14,11 @@ export const SEND_GAP_MS = 125, KEEPALIVE_MS = 5000; // Native ends a held walk 
 export const TURN_MS = 100, LOOK_SLOP = 10, EDGE = 20; // Legacy re-reads a held stick every 100 ms (JoystickPollingLoop.js:13); a drag is a turn past 10 px (Mobile.js:349)
 export const PINCH_SLOP = 10; // two fingers zoom once their gap has changed by more than 10 px (Mobile.js:356)
 export const ENTER_ARM_MS = 20000; // the map change an enter asked for shows Legacy's loading screen if it comes within this
-const RATE_LIMITED = 'EXPLORE_RATE_LIMITED';
+const RATE_LIMITED = 'EXPLORE_RATE_LIMITED', HUB_BUSY = 'MOVE_HUB_BUSY'; // HUB_BUSY: the move-direct hub write was refused (503), send again
 const QUIET = new Set([RATE_LIMITED, 'EXPLORE_EYE_CLOSED', 'EXPLORE_WARP_UNKNOWN']); // DESIGN §4.4: the page's own state, not shown
+// G8L-211 move direct: n, this page's walk input counter (one per page load, shared by every stick instance): Native drops an n not above the
+// last one of the same viewer token, so a late POST cannot turn a release back into a walk. The DB path ignores it.
+let moveN = 0;
 const ACTIONS = new Set(['explore_move', 'explore_enter']);
 const KEYS = { KeyW: [0, -1], ArrowUp: [0, -1], KeyS: [0, 1], ArrowDown: [0, 1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0] };
 const HINT_KEY = 'ghost-island.explore-hint.v3'; // v2: the camera drag joined the hint, v3 the pinch: a player who saw the last one reads it once more
@@ -82,7 +85,8 @@ export function createOdinExplore({ doc = globalThis.document, win, charId, view
   }
   function send(dir) {
     lastAt = now(); sent = dir;
-    latestId = post1(dir === null ? { action: 'explore_move' } : { action: 'explore_move', dir }, moveFailed);
+    moveN += 1;
+    latestId = post1(dir === null ? { action: 'explore_move', n: moveN } : { action: 'explore_move', dir, n: moveN }, moveFailed);
     if (latestId === null) sent = undefined;
     view.clearTimeout(keepTimer);
     keepTimer = dir === null ? null : view.setTimeout(() => { keepTimer = null; sent = undefined; request(); }, KEEPALIVE_MS);
@@ -121,7 +125,7 @@ export function createOdinExplore({ doc = globalThis.document, win, charId, view
   function moveFailed(id, code) {
     if (id !== latestId) return;
     sent = undefined;
-    if (code === RATE_LIMITED) request(); else if (code && !QUIET.has(code)) notify(code);
+    if (code === RATE_LIMITED) request(); else if (code === HUB_BUSY) request(); else if (code && !QUIET.has(code)) notify(code);
   }
   function enterFailed(id, code) {
     if (id !== enterId) return;

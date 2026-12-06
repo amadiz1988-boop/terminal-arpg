@@ -42,6 +42,7 @@ $paMap = [ordered]@{
   PERSISTENT_AGENT_WAKE_PORT                  = 'PersistentAgentWakePort'
   PERSISTENT_AGENT_NOTIFY_ENABLED             = 'PersistentAgentNotifyEnabled'
   PERSISTENT_AGENT_NOTIFY_PORT                = 'PersistentAgentNotifyPort'
+  PERSISTENT_AGENT_MOVE_DIRECT                = 'PersistentAgentMoveDirect'
   PERSISTENT_AGENT_POLL_MS                    = 'PersistentAgentPollMilliseconds'
   PERSISTENT_AGENT_FARM_MAPS                  = 'PersistentAgentFarmMapAllowlist'
   PERSISTENT_AGENT_FARM_MOBS                  = 'PersistentAgentFarmMobAllowlist'
