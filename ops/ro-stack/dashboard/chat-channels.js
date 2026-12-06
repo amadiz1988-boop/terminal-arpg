@@ -101,6 +101,7 @@ const chatErrorTexts = {
   CHAT_MESSAGE_TOO_LONG: '訊息太長，請縮短後再送（中文約 26 字）',
   CHAT_MESSAGE_EMPTY: '訊息內容不得為空白',
   CHAT_MESSAGE_CONTROL_CHARACTER: '訊息包含不允許的字元',
+  CHAT_EMOJI_NOT_OPEN: '這個表情符號要等伺服器更新後才能送出',
   CHAT_COMMAND_PREFIX_FORBIDDEN: '聊天訊息不接受指令字首',
   CHAT_CHARACTER_OFFLINE: '角色目前不在線上，暫時無法發言',
   CHAT_ACTOR_UNAVAILABLE: '角色狀態無法確認，暫時無法發言',

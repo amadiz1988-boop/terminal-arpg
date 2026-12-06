@@ -11,7 +11,7 @@ const MUTANTS = [
   ['m3 late top-bar resize never follows geometry', 'chat-dock.mjs', '  if (topBar && win.ResizeObserver) new win.ResizeObserver(followKeyboard).observe(topBar);', '', /late top-bar resize refreshes chat budget/],
   ['m4 initial mount never follows geometry', 'chat-dock.mjs', '  followKeyboard();\n', '', /initial mount clears already-visible top bar/],
   ['page gets no chat reserve', 'chat-dock.css', 'padding-bottom: var(--chat-dock-height, 0px);', 'padding-bottom: 0px;', /scroll reserve equals measured dock height/],
-  ['page reserve is hardcoded', 'chat-dock.css', 'padding-bottom: var(--chat-dock-height, 0px);', 'padding-bottom: 340px;', /reserve follows ResizeObserver size changes/],
+  ['page reserve is hardcoded', 'chat-dock.css', 'padding-bottom: var(--chat-dock-height, 0px);', 'padding-bottom: 337px;', /reserve follows ResizeObserver size changes/],
   ['collapse keeps the reserve', 'chat-dock.mjs', '  const reserveSpace = () => {\n    game.style', '  const reserveSpace = () => {\n    if (!open) return;\n    game.style', /collapse removes scroll reserve/],
   ['resize observer never follows actual height', 'chat-dock.mjs', 'new win.ResizeObserver(reserveSpace).observe(dock);', 'new win.ResizeObserver(() => {}).observe(dock);', /reserve follows ResizeObserver size changes/],
   ['keyboard follow removed', 'chat-dock.mjs', "view.addEventListener(type, followKeyboard);", "view.addEventListener(type, () => {});", /Timeout/],

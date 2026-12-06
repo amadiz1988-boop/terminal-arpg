@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta
       name="viewport"
-      content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"
+      content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover,interactive-widget=resizes-visual"
     />
     <meta name="theme-color" content="#566d8b" />
     <title>鬼島傳說</title>
@@ -908,7 +908,7 @@
             class="voice-record"
             type="button"
             aria-pressed="false"
-            title="錄製最多 30 秒語音"
+            title="錄製最多 15 秒語音"
             disabled
           >
             錄音
@@ -922,6 +922,17 @@
             disabled
           />
           <button
+            id="emojiToggle"
+            class="emoji-toggle"
+            type="button"
+            aria-expanded="false"
+            aria-controls="emojiPalette"
+            aria-label="插入 Emoji"
+            title="插入 Emoji"
+          >
+            😊
+          </button>
+          <button
             id="chatSend"
             class="official-skin-button official-send"
             type="submit"
@@ -931,8 +942,9 @@
           </button>
         </form>
         <div id="emotionPalette" class="emotion-palette hidden"></div>
+        <div id="emojiPalette" class="emotion-palette emoji-palette hidden"></div>
         <small id="chatStatus" class="chat-status"
-          >文字由遊戲伺服器回送後顯示；語音最長 30 秒、最大 1 MB。</small
+          >文字由遊戲伺服器回送後顯示；語音最長 15 秒。</small
         >
       </section>
       <button id="chatDockToggle" class="chat-dock-toggle" type="button" aria-label="開啟對話欄" aria-expanded="false" aria-controls="chatDock" hidden>

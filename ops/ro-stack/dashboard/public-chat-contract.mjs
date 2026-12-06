@@ -7,6 +7,18 @@ export const PUBLIC_CHAT_ACTION = 'social_public';
 export const PUBLIC_CHAT_RECEIPT_SCHEMA = 'pa-public-chat-v1';
 export const PUBLIC_CHAT_MAX_BYTES = 80; // Native social_message_valid limit.
 export const PUBLIC_CHAT_MAX_CHARS = 80;
+// G8L-211 chat p1 inline emoji. Code points above U+FFFF (most emoji, e.g. 😄 👍) are 4 UTF-8 bytes. Native reads the
+// payload and writes the receipt over its map-server DB session (map.cpp default_codepage, unset in production); a
+// utf8mb3 session fails the whole UPDATE under STRICT_TRANS_TABLES (probe 12/06). Closed until production sets
+// default_codepage: utf8mb4 and one emoji receipt is verified; symbols inside U+FFFF (❤️ ✨ ☕) are open now.
+export const CHAT_ASTRAL_NATIVE = false;
+// Why a text cannot be sent (or null). A lone UTF-16 surrogate (a split emoji) has no UTF-8 form at all.
+export function chatTextRefusal(message, astral = CHAT_ASTRAL_NATIVE) {
+  const text = String(message ?? '');
+  if (/[\uD800-\uDFFF]/u.test(text)) return 'CHAT_MESSAGE_CONTROL_CHARACTER';
+  if (!astral && /[\u{10000}-\u{10FFFF}]/u.test(text)) return 'CHAT_EMOJI_NOT_OPEN';
+  return null;
+}
 export const PUBLIC_CHAT_FEED_LIMIT = 120;
 export const PUBLIC_CHAT_WINDOW_MINUTES = 30;
 // G8L-241 whisper (Web channel 'private'). Native social_whisper delivers through
@@ -71,7 +83,8 @@ export class PublicChatError extends Error {
 }
 
 export function normalizePublicChatRequest(body, newCommandId, whisperReceipt = WHISPER_CHAT_NATIVE_RECEIPT,
-  partyReceipt = PARTY_CHAT_NATIVE_RECEIPT, globalReceipt = GLOBAL_CHAT_NATIVE_RECEIPT, guildReceipt = GUILD_CHAT_NATIVE_RECEIPT) {
+  partyReceipt = PARTY_CHAT_NATIVE_RECEIPT, globalReceipt = GLOBAL_CHAT_NATIVE_RECEIPT, guildReceipt = GUILD_CHAT_NATIVE_RECEIPT,
+  astral = CHAT_ASTRAL_NATIVE) {
   if (!body || typeof body !== 'object' || Array.isArray(body))
     throw new PublicChatError(422, 'CHAT_REQUEST_INVALID');
   // The actor is the authenticated session. A body naming any actor is
@@ -94,6 +107,8 @@ export function normalizePublicChatRequest(body, newCommandId, whisperReceipt = 
   if (!message) throw new PublicChatError(422, 'CHAT_MESSAGE_EMPTY');
   if (/[\u0000-\u001f\u007f]/u.test(message))
     throw new PublicChatError(422, 'CHAT_MESSAGE_CONTROL_CHARACTER');
+  const refusal = chatTextRefusal(message, astral);
+  if (refusal) throw new PublicChatError(422, refusal);
   if (/^[@/]/u.test(message)) throw new PublicChatError(422, 'CHAT_COMMAND_PREFIX_FORBIDDEN');
   if (Array.from(message).length > PUBLIC_CHAT_MAX_CHARS ||
       Buffer.byteLength(message, 'utf8') > PUBLIC_CHAT_MAX_BYTES)

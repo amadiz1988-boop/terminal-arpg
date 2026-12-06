@@ -75,7 +75,7 @@
    sits on the keyboard, whichever is higher. */
 body.chat-typing #game > .social-window[data-dock='open'] {
   bottom: max(var(--chat-dock-kb, 0px), env(safe-area-inset-bottom));
-  max-height: min(60dvh, calc(var(--chat-dock-view-height, 100dvh) - var(--chat-dock-top, 0px) - max(0px, env(safe-area-inset-bottom) - var(--chat-dock-kb, 0px))));
+  max-height: min(60dvh, var(--chat-dock-typing-max, 100dvh), calc(var(--chat-dock-view-height, 100dvh) - var(--chat-dock-top, 0px) - max(0px, env(safe-area-inset-bottom) - var(--chat-dock-kb, 0px))));
 }
 #game > .social-window[data-dock='open'] .chat-feed { flex: 1 1 138px; height: auto; min-height: 0; }
 #game > .social-window[data-dock='open'] > .titlebar { flex: 0 0 auto; }
@@ -96,10 +96,14 @@ body.chat-typing #game > .social-window[data-dock='open'] {
   cursor: pointer;
 }
 
-/* r3e §9: use only the shared glass fill; no separate frosting recipe. The pale fill keeps chat readable
-   over the lobby film. Legacy window chrome is excluded by ro-ui-primitive in mountChatDock. */
+/* r3e §9: use only the shared glass fill; no separate frosting recipe. Legacy window chrome is excluded by
+   ro-ui-primitive in mountChatDock. G8L-211 chat p1 (liquid glass, user 12/06): the shell is the shared .glass-pane at
+   its own light fill; every piece of text sits on a read plate (--chat-read, or the dark --glass-chip-fill / the
+   blue #1f548f with white), measured >=4.5:1 on bright sky, dark dungeon and busy town art. */
 #game > .social-window[data-dock] {
-  --glass-pane-fill: rgb(255 255 255 / 92%);
+  --glass-pane-fill: rgb(255 255 255 / 30%);
+  --chat-read: rgb(255 255 255 / 90%);
+  isolation: isolate;
   color: #1c2a3a;
   font-family: var(--glass-font);
 }
@@ -113,7 +117,7 @@ body.chat-typing #game > .social-window[data-dock='open'] {
   align-self: center;
   border-radius: 50%;
   padding: 0;
-  background: var(--glass-pane-fill);
+  background: var(--chat-read);
   font-size: 22px;
 }
 #game > .social-window[data-dock] .chat-channels {
@@ -123,9 +127,9 @@ body.chat-typing #game > .social-window[data-dock='open'] {
   border: 0;
 }
 #game > .social-window[data-dock] .chat-channels button {
-  border: 1px solid rgb(28 42 58 / 15%);
+  border: 1px solid rgb(255 255 255 / 70%);
   border-radius: 18px;
-  background: rgb(255 255 255 / 65%);
+  background: rgb(255 255 255 / 82%);
   color: #1c2a3a;
 }
 #game > .social-window[data-dock] :is(.chat-channels button.active, #chatSend) {
@@ -138,10 +142,15 @@ body.chat-typing #game > .social-window[data-dock='open'] {
   color: #1c2a3a;
 }
 #game > .social-window[data-dock] .chat-feed {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
   margin: 4px 6px;
-  border: 1px solid rgb(28 42 58 / 15%);
-  border-radius: 8px;
-  background: rgb(255 255 255 / 40%);
+  padding: 6px;
+  border: 0;
+  border-radius: 18px;
+  background: rgb(255 255 255 / 10%);
+  box-shadow: inset 0 1px 6px rgb(10 20 40 / 12%);
 }
 #game > .social-window[data-dock] :is(.chat-line time, .chat-empty) { color: #42536a; }
 /* The full-width colon after a name is body text: it hangs on the message span so it always has the message's own
@@ -150,10 +159,63 @@ body.chat-typing #game > .social-window[data-dock='open'] {
 #game > .social-window[data-dock] .chat-line b:not(:empty) + span::before { content: '：'; font-weight: normal; }
 #game > .social-window[data-dock] .chat-line.voice b:not(:empty)::after { content: '：'; color: inherit; font-weight: normal; }
 #game > .social-window[data-dock] .chat-line.voice b:not(:empty) + span::before { content: none; }
-#game > .social-window[data-dock] .chat-line.system :is(b, span) { color: #79500f; }
+#game > .social-window[data-dock] .chat-line.system :is(b, span, time) { color: #ffe3a6; }
 #game > .social-window[data-dock] .chat-line.ally .chat-channel-badge { background: #286439; }
-#game > .social-window[data-dock] #chatInput { color: #1c2a3a; background: rgb(255 255 255 / 65%); }
+#game > .social-window[data-dock] #chatInput { color: #1c2a3a; background: rgb(255 255 255 / 94%); }
 #game > .social-window[data-dock] #chatInput::placeholder { color: #42536a; opacity: 1; }
+
+/* Liquid glass: refracted top light on the shell only (never under text). */
+#game > .social-window[data-dock]::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  background: radial-gradient(120% 60% at 50% -18%, rgb(255 255 255 / 55%), transparent 62%), linear-gradient(180deg, transparent 72%, rgb(255 255 255 / 18%));
+}
+/* Read plates under every label. */
+#game > .social-window[data-dock] > .titlebar { gap: 6px; padding: 4px 6px 0; border-bottom: 0; }
+#game > .social-window[data-dock] > .titlebar > span { align-self: center; padding: 5px 12px; border-radius: 16px; background: var(--chat-read); }
+#game > .social-window[data-dock] > .titlebar > span:first-child { font-weight: 700; }
+#game > .social-window[data-dock] #chatChannel { color: #42536a; font-size: 12px; }
+#game > .social-window[data-dock] .chat-toolbar { border: 0; }
+#game > .social-window[data-dock] .chat-toolbar > label,
+#game > .social-window[data-dock] .chat-recipient > span,
+#game > .social-window[data-dock] .chat-status:not(:empty),
+#game > .social-window[data-dock] .chat-empty { justify-self: start; padding: 3px 10px; border-radius: 12px; background: var(--chat-read); color: #1c2a3a; }
+#game > .social-window[data-dock] .chat-status { align-self: flex-start; margin: 0 8px 6px; }
+/* The compose row is the last row so it rests on the keyboard edge; the result line sits just above it. */
+#game > .social-window[data-dock='open'] .chat-status { order: 1; }
+#game > .social-window[data-dock='open'] :is(.chat-compose, .emotion-palette) { order: 2; }
+#game > .social-window[data-dock] .chat-empty { align-self: center; }
+#game > .social-window[data-dock] :is(.chat-toolbar select, .chat-toolbar button, .chat-recipient input, .chat-compose button:not(#chatSend)) {
+  border: 1px solid rgb(255 255 255 / 75%);
+  border-radius: 17px;
+  background: var(--chat-read);
+  color: #1c2a3a;
+  box-shadow: 0 2px 8px rgb(10 20 40 / 14%);
+}
+#game > .social-window[data-dock] :is(.chat-channel-settings, .voice-block-list) { border-radius: 14px; background: var(--chat-read); color: #1c2a3a; }
+#game > .social-window[data-dock] .voice-block-list { align-self: stretch; padding: 4px 10px; }
+/* Messages are bubbles: others left on the light plate, mine right on the blue, system centred on the dark glass. */
+#game > .social-window[data-dock] .chat-line {
+  flex: none;
+  align-self: flex-start;
+  max-width: 88%;
+  padding: 5px 11px 6px;
+  border: 1px solid rgb(255 255 255 / 75%);
+  border-radius: 16px 16px 16px 6px;
+  background: var(--chat-read);
+  box-shadow: 0 2px 6px rgb(10 20 40 / 12%);
+}
+#game > .social-window[data-dock] .chat-line.own { align-self: flex-end; border-color: rgb(255 255 255 / 35%); border-radius: 16px 16px 6px 16px; background: #1f548f; }
+#game > .social-window[data-dock] .chat-line.own :is(time, b, span) { color: #fff; }
+#game > .social-window[data-dock] .chat-line.system { align-self: center; border-color: transparent; border-radius: 12px; background: var(--glass-chip-fill); }
+/* Compose row: plates for every key, the emoji key next to the field, the blue send. */
+#game > .social-window[data-dock] .chat-compose { grid-template-columns: auto auto 1fr auto auto; border: 0; background: transparent; }
+#game > .social-window[data-dock] .chat-compose .emoji-toggle { min-width: 34px; padding: 0; font-family: 'Segoe UI Emoji', 'Apple Color Emoji', 'Noto Color Emoji', sans-serif; font-size: 18px; }
+#game > .social-window[data-dock] #chatInput { border: 1px solid rgb(255 255 255 / 85%); box-shadow: inset 0 1px 3px rgb(10 20 40 / 14%); }
 
 /* On short layout viewports, remove vertical chrome spacing rather than hide controls or scroll the
    whole dock. Fixed rows keep their content/touch sizes; only the message feed gives up its height. */

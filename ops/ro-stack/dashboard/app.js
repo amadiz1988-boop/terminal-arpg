@@ -4405,6 +4405,9 @@ function pendingChatKey(channel, target, message) {
 function renderSocialDelta(events, reset = false) {
   const feed = $('#chatFeed');
   events = events.filter((entry) => !isInternalChatEvent(entry));
+  // roBrowserLegacy ChatBox.js:1390,1417-1419,1446-1455: follow new lines only if the reader was already at the bottom
+  // (5px tolerance, or nothing to scroll yet); someone reading older lines is not pulled down.
+  const wasAtBottom = reset || feed.scrollTop + feed.clientHeight >= feed.scrollHeight - 5;
   if (reset) {
     feed.replaceChildren();
     socialEvents = [];
@@ -4443,7 +4446,7 @@ function renderSocialDelta(events, reset = false) {
   while (socialEvents.length > 300) socialEvents.shift();
   while (feed.childElementCount > 120) feed.firstElementChild.remove();
   applyChatFilter();
-  if (events.length) feed.scrollTop = feed.scrollHeight;
+  if (events.length && wasAtBottom) feed.scrollTop = feed.scrollHeight;
 }
 // G8L-211: the chat feed is read ONLY on a user action (entering the game, a resubscribe / reconnect, opening the chat tab, the
 // result of the player's own send). Nothing re-reads it on a timer; incoming messages of other players need the Native chat push
@@ -9270,6 +9273,12 @@ $('#chatForm').onsubmit = async (event) => {
   if (definition?.target && !target) {
     $('#chatStatus').textContent = '請先輸入密語對象';
     $('#chatRecipient').focus();
+    return;
+  }
+  // Same text rule as the server (chat-emotes.mjs -> public-chat-contract.mjs); keep the text for editing.
+  const refusal = globalThis.ChatEmotes?.textRefusal?.(message);
+  if (refusal) {
+    $('#chatStatus').textContent = chatErrorText(refusal);
     return;
   }
   // Native accepts at most 80 UTF-8 bytes; keep the text for editing.
