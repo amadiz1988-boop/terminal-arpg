@@ -29,7 +29,7 @@ export const METRIC_CATALOG = Object.freeze({
   CORE_WEB_VITALS: ['lcp_ms', 'inp_ms', 'cls', 'fcp_ms', 'ttfb_ms'],
   JS_RUNTIME_ERRORS: ['window_error', 'unhandled_rejection'],
   MAIN_THREAD_UI_STALL: ['long_task_ms', 'stall_gap_ms'],
-  ODIN_SIGHT: ['hold_dropped', 'hold_oversize', 'hold_expired', 'link_load_failed', 'request_gave_up'],
+  ODIN_SIGHT: ['hold_dropped', 'hold_oversize', 'hold_expired', 'map_wait_retry', 'link_load_failed', 'request_gave_up'],
 });
 export const EVENT_SCHEMA = Object.freeze({
   kind: 'WEB_OBSERVABILITY', required: ['timestamp', 'sessionId', 'route', 'domain', 'metric', 'value', 'unit', 'visibility'],
