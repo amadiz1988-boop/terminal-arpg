@@ -7,7 +7,7 @@
 //   angle Legacy really draws never turns faster than the ceiling; the player's drag (Camera.rotate, :384) is the player's for 3 s; off and
 //   leaving full screen give Legacy's own view back (Camera.init). And the button: 沉浸模式, the camera icon, full screen only, hidden with the rest.
 // Expected values: Legacy's (map entry 230 / 0 / Preferences.zoom 125, Camera.js:275-303; drag -dx / width x 720, :384), the REPORT's LIMITS
-// (20 deg/s, 8 deg/s, 40 /s in a tall panel), and the shot table's rows by their numbers (two-shot 214 / 96, relocate 230 / 140).
+// (R7: 40 deg/s, 16 deg/s, 80 /s in a tall panel), and the shot table's rows by their numbers (two-shot 214 / 96, relocate 230 / 140).
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -72,6 +72,7 @@ try {
     goal: [Camera.angleFinal[0], Camera.angleFinal[1] + 0, Camera.zoomFinal], hero: Camera.target === Session.Entity, look: Camera.target ? [Camera.target.position[0], Camera.target.position[1]] : null,
     heroAt: [Session.Entity.position[0], Session.Entity.position[1]], mob: id => null, d: stage.diagnostics().immersive });
   window.has = id => Boolean(EntityManager.get(id));
+  window.dying = () => { let n = 0; EntityManager.forEach(e => { if (e.objecttype === 5 && e.action === e.ACTION.DIE) n++; }); return n; };
   out.ready = true;
 } catch (error) { out.error = String(error?.stack ?? error); out.ready = true; }
 </script>`;
@@ -198,11 +199,31 @@ const realCamera = async page => {
   assert.deepEqual(c.heroAt, [60, 240]);
   near(c.x, 60, 'the camera is at the new place at once'); near(c.y, 240, 'y');
   near(turn(c.yaw, bearing), 0, 'the bearing is kept through Legacy\'s Camera.init', 0.01); near(c.pitch, 230, 'relocate height'); near(c.zoom, 140, 'relocate zoom');
-  for (const ms of [100, 400, 1500]) { await page.clock.runFor(ms); near((await cam(page)).zoom, 140, `the cut stands ${ms} ms on: Legacy's own late zoom (Camera.js:303) did not pull it back`); }
+  for (const ms of [100, 400, 600]) { await page.clock.runFor(ms); near((await cam(page)).zoom, 140, `the cut stands ${ms} ms on: Legacy's own late zoom (Camera.js:303) did not pull it back`); } // inside the relocate shot's hold (R7: 1.25 s)
   await page.clock.runFor(2000);
   const worst = await page.evaluate(() => window.worst);
-  assert.ok(worst.yaw <= 20.5 && worst.pitch <= 8.5 && worst.zoom <= 41, `what Legacy drew never moved faster than the tall panel's ceiling (20 / 8 / 40 per second): ${JSON.stringify(worst)}`);
+  assert.ok(worst.yaw <= 40.5 && worst.pitch <= 16.5 && worst.zoom <= 81, `what Legacy drew never moved faster than the tall panel's ceiling (R7: 40 / 16 / 80 per second): ${JSON.stringify(worst)}`);
   assert.ok(worst.pitch > 1 && worst.zoom > 5, `and it did move: ${JSON.stringify(worst)}`);
+};
+
+// K 鎖定 (R7): the hero's walk that ends next to a monster of Legacy's entity list is 開戰 before any blow; next to a player, or a monster dying
+// (Legacy keeps it for its fall, ACTION.DIE), is not.
+const theLock = async page => {
+  await directorOn(page);
+  await page.clock.runFor(3000);
+  await page.evaluate(() => { window.mob(20, 155, 150); window.mob(21, 150, 158); window.event({ e: 'in', id: 30, kd: 'pc', cls: 0, x: 146, y: 150, dir: 0, st: 0, spd: 150, opt: 0, lv: 9, nm: 'p' }); });
+  const walk = (tx, ty) => page.evaluate(([x, y]) => window.event({ e: 'mv', id: 10, fx: 150, fy: 150, tx: x, ty: y, t0: Date.now() }), [tx, ty]);
+  await walk(147, 150); await page.clock.runFor(48);
+  let c = await cam(page);
+  assert.deepEqual([c.d.shot, c.d.foe], ['wide', null], 'next to a player: no lock');
+  await page.evaluate(() => window.event({ e: 'out', id: 21, why: 1 })); await page.clock.runFor(48);
+  assert.deepEqual(await page.evaluate(() => [window.has(21), window.dying()]), [false, 1], 'Legacy frees its id at once and keeps the dying monster in its list for its fall, its GID cleaned to -1 (Engine/MapEngine/Entity.js:378-382, Entity.js:479-482)');
+  await walk(150, 157); await page.clock.runFor(48);
+  c = await cam(page);
+  assert.deepEqual([c.d.shot, c.d.foe], ['wide', null], 'next to a dying monster: no lock');
+  await walk(154, 150); await page.clock.runFor(48);
+  c = await cam(page);
+  assert.deepEqual([c.d.shot, c.d.foe, c.d.mood], ['two-shot', 20, 'fight'], 'next to a monster: 開戰 before any blow');
 };
 
 // F the player's finger (the stage's cameraLook, Legacy's own drag Camera.js:384): the director lets go for 3 s, then goes on from there.
@@ -226,7 +247,7 @@ const theFinger = async page => {
   assert.ok(turn(c.goal[1], held) > 1, 'the hold over, the patrol shot drifts on from the player\'s view');
 };
 
-const scenarios = { 'the 沉浸模式 button': theButton, 'Legacy Camera.update draws the cuts whole and the moves under the ceiling': realCamera, 'the player\'s finger': theFinger };
+const scenarios = { 'the 沉浸模式 button': theButton, 'Legacy Camera.update draws the cuts whole and the moves under the ceiling': realCamera, 'the player\'s finger': theFinger, '鎖定: a walk up to a monster': theLock };
 for (const [name, scenario] of Object.entries(scenarios)) void test(name, { timeout: 120000 }, () => run({}, scenario));
 
 void test('app.js wires the button to the stage, and full screen\'s end to the camera reset', () => {
@@ -244,6 +265,10 @@ const MUTANTS = {
   'stage: the director never hears a map entry': [mutate(STAGE, '.then(() => immersive.map(Renderer.tick, teleport));', ';'), realCamera],
   'stage: a teleport is told as another map': [mutate(STAGE, 'immersive.map(Renderer.tick, teleport));', 'immersive.map(Renderer.tick, false));'), realCamera],
   'stage: the director never hears an event': [mutate(STAGE, 'immersive.event(event, Renderer.tick); ', ''), realCamera],
+  'stage: no lock (R7)': [mutate(STAGE, '    mobNear: (x, y, cells) => {', '    mobNear0: (x, y, cells) => {'), theLock],
+  'stage: any entity is a monster to lock': [mutate(STAGE, 'e.objecttype === Entity.TYPE_MOB && e.action', 'e.action'), theLock],
+  'stage: a dying monster is locked': [mutate(STAGE, ' && e.action !== e.ACTION.DIE ?', ' ?'), theLock],
+  'stage: the lock reaches any distance': [mutate(STAGE, 'if (d <= far) { best = e.GID; far = d; }', 'if (d < Infinity) { best = e.GID; far = d; }'), theLock],
   'stage: a drag does not hold the director': [mutate(STAGE, '      immersive.hold(Renderer.tick); // the player\'s finger: the director lets go\n', ''), theFinger],
   'stage: a pinch does not hold the director': [mutate(STAGE, '      immersive.hold(Renderer.tick);\n      Camera.setZoom(-px / 10);', '      Camera.setZoom(-px / 10);'), theFinger],
   'stage: leaving full screen leaves the director on': [mutate(STAGE, '      immersive.set(false);\n      this.cameraLook(null);', '      this.cameraLook(null);'), theButton],

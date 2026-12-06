@@ -25,6 +25,7 @@ import {passwordLoginEnabledFrom, passwordAccountRejection, codedErrorBody} from
 import {serveServiceEntryMedia, verifyServiceMedia, isVerifiedServiceMedia, verifiedServiceMediaHeaders, etagMatches} from './dashboard/service-entry-media-http.mjs';
 import {readServiceMediaManifest} from './dashboard/service-media-list.mjs';
 import {serveStaticContent, servePrecompressedStatic, staticCacheControl} from './dashboard/static-content.mjs';
+import {decodedClientPath} from './dashboard/static-content.mjs';
 import {serveAppearanceStatic} from './dashboard/appearance-static.mjs';
 import {createGuildEmblemStatic} from './dashboard/guild-emblem-http.mjs';
 import {createRblClientStatic} from './dashboard/rbl-client-static.mjs';
@@ -7916,6 +7917,9 @@ async function serveFile(pathname, response, request) {
     if (serveServiceEntryMedia(cachePathname, content, response, request, securityHeaders)) return true;
     return serveStaticContent(cachePathname, target, content, response, request, mime, securityHeaders);
   } catch {
+    // bgm-loop R2: no file under the encoded spelling: the decoded name once (static-content.mjs decodedClientPath; _hit_권총.wav was a 404).
+    const decoded = decodedClientPath(pathname);
+    if (decoded) return await serveFile(decoded, response, request);
     return await serveRuntimeMapField(pathname, response);
   }
 }

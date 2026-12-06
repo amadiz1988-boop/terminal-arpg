@@ -326,7 +326,7 @@
       const {readResponseJson} = await import('/http-read.mjs?v=g211-w2-f-http');
       signal.throwIfAborted();
       const {data} = await readResponseJson(fetch, url, {...options, signal, decode: async (response, signal) => {
-        if (!response.ok) throw new Error('素材讀取失敗');
+        if (!response.ok) throw Object.assign(new Error('素材讀取失敗'), {status: response.status}); // the status, as http-read.mjs checked() gives it
         return typeof decode === 'function' ? decode(response, signal) : response[decode]();
       }});
       signal.throwIfAborted();

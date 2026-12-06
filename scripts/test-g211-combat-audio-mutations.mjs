@@ -27,6 +27,8 @@ const cases = [
   { name: 'endure-adds-player-metal', pattern: '^hit: MISS', edits: [['if (file) output.playAt(file, cue.t, positionOf(cue.entity));',
     "if (file) { if (cue.facts.ty === 4 || cue.facts.ty === 9) output.playAt('player_metal.wav', cue.t, positionOf(cue.entity)); output.playAt(file, cue.t, positionOf(cue.entity)); }"]] },
   { name: 'no-weapon-expansion', pattern: '^weapon sprite numbers', edits: [['WEAPON_TYPE_EXPANSION[asset.spriteId] ?? null', 'null']] },
+  { name: 'missing-file-retried', pattern: '^SoundManager: a file the server', edits: [['if (!buffer && !absent && buffers.get(file) === loading)', 'if (!buffer && buffers.get(file) === loading)']] },
+  { name: 'every-failure-kept', pattern: '^SoundManager: a file the server', edits: [['absent = error?.status === 404;', 'absent = true;']] },
   { name: 'second-swing-file-used', pattern: '^short sword|^hit: every', edits: [['WEAPON_SWING_SOUNDS[type]?.[0]', 'WEAPON_SWING_SOUNDS[type]?.[1]']] },
 ];
 for (const item of cases) {

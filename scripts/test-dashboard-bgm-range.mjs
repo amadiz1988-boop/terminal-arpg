@@ -26,6 +26,11 @@ test.before(async () => {
   const fixture = copyDashboardStaticFixture(root, work);
   const put = (file, content) => { mkdirSync(dirname(file), {recursive: true}); writeFileSync(file, content, {flag: 'wx'}); };
   put(join(work, 'public', plain), bytes);
+  // bgm-loop R2: sfxpack keeps the client's own name (Korean), the fx pack its encoded spelling; a file that only a decoding past its folder would reach.
+  put(join(work, 'public/ro/client/sfx/official/_hit_권총.wav'), Buffer.from('RIFF-gun'));
+  put(join(work, 'public/ro/client/fx/%ec%9d%b4.wav'), Buffer.from('RIFF-fx'));
+  put(join(work, 'public/ro/client/secret.wav'), Buffer.from('RIFF-secret'));
+  put(join(work, 'public/ro/client/sfx/official/_hit_샷건.wav'), Buffer.from('RIFF-shotgun')); put(join(work, 'public/ro/client/sfx/official/_hit_샷건.wav.br'), Buffer.from('BR-shotgun'));
   for (const path of paths) put(join(path.startsWith('/ro/') ? join(work, 'public') : fixture.webRoot, path),
     path.endsWith('/large.mp3') ? Buffer.alloc(128 * 1024, 'x') : bytes);
   put(join(fixture.webRoot, 'service-media-manifest.json'), JSON.stringify({schemaVersion: 1, assets: [hashed, badHash].map(path => ({
@@ -242,3 +247,22 @@ for (const [headers, method, status] of [[{}, 'HEAD', 200], [{range:'bytes=99-'}
     assert.deepEqual(events().slice(before), []);
   });
 }
+
+// bgm-loop R2: the Tokyo log had /ro/client/sfx/official/_hit_%EA%B6%8C%EC%B4%9D.wav 404 49 times (the file is deployed under its Korean name).
+for (const [path, status, body, encoding] of [
+  ['/ro/client/sfx/official/_hit_%EA%B6%8C%EC%B4%9D.wav', 200, 'RIFF-gun'], // the browser's encoding of the Korean name
+  ['/ro/client/sfx/official/_hit_%ea%b6%8c%ec%b4%9d.wav', 200, 'RIFF-gun'],
+  ['/ro/client/fx/%ec%9d%b4.wav', 200, 'RIFF-fx'], // the fx pack's file is its encoded spelling: found as it is, as before
+  ['/ro/client/secret.wav', 200, 'RIFF-secret'], // (the file is there)
+  ['/ro/client/sfx/official/%2E%2E%2F%2E%2E%2Fsecret.wav', 404, null], // one decoding may not leave the folder
+  ['/ro/client/sfx/official/%5C..%5C..%5Csecret.wav', 404, null], // nor by a backslash
+  ['/ro/client/%2573ecret.wav', 404, null], // a name is decoded once, never twice
+  ['/ro/client/sfx/official/_hit_%EC%83%B7%EA%B1%B4.wav', 200, 'BR-shotgun', 'br'], // its deployed .br, as for an ASCII name
+  ['/ro/client/sfx/official/_hit_%EC%83%B7%EA%B1%B4.wav', 200, 'RIFF-shotgun'],
+  ['/ro/client/sfx/official/_hit_%EA%B6%8C%EC%B4.wav', 404, null], // a malformed escape is not found, not an error
+]) test(`client file ${path} ${encoding ?? ''} answers ${status}`, {timeout: 30_000}, async () => {
+  const response = await call(encoding ? {'accept-encoding': encoding} : {}, 'GET', path);
+  assert.equal(response.status, status);
+  if (body) assert.equal(response.body.toString(), body);
+  assert.equal(response.headers['content-encoding'], encoding);
+});
