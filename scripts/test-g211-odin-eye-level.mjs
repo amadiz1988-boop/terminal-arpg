@@ -1,8 +1,9 @@
 // G8L-211 R1c／R1d（使用者 12/06）：奧丁之眼記住層級＋可探索地圖鎖全開。
 // 規則：
 //   R1c 存值 0 關／1 半開／2 全開（舊值 '1' 即半開）；重開回到記住的層級，不播過場；不是玩家關的（closeKeepingIntent）保留存值。
-//   R1d 頁面只把 Native 的 explore.allowed 交給 lockFull：true＝直接全開、按鈕鎖住、點了沒反應、不寫存值；
-//       false＝解鎖，回到狩獵地圖記住的層級；串流關閉（fields＝null）不是換地圖，不解鎖。
+//   R1d（使用者 12/06 改）頁面把 Native 的 explore.mapExplorable（眼關也有；舊 Native 沒有時看 allowed）交給 lockFull：
+//       true＝不播破碎過場直接全開（關、半開都一樣）、按鈕鎖住、點了沒反應、記住層級寫 2；
+//       false＝解鎖，照記住的層級（進城寫了 2＝仍全開；玩家在狩獵圖自己關／半開才變，重整記得）；串流關閉（fields＝null）不是換地圖，不解鎖。
 // 真 Chromium＋真 odin-eye.js（含 index.html 的戰鬥窗與樣式），Playwright 手動時鐘（不 sleep）；不需要伺服器。
 // 變異在記憶體內改送出的原始碼，不寫檔進產品目錄。
 import assert from 'node:assert/strict';
@@ -55,6 +56,7 @@ async function withEye(stored, sources, body) {
     await body({
       page,
       level: () => page.evaluate(() => window.eye.state().level),
+      shown: () => page.evaluate(() => window.eye.state().shown),
       stored: () => page.evaluate(key => localStorage.getItem(key), STORED),
       button: () => page.evaluate(() => { const b = document.querySelector('#odinEyeToggle'); return { disabled: b.disabled, pressed: b.getAttribute('aria-pressed') }; }),
       full: () => page.evaluate(() => document.querySelector('#log').closest('.combat-window').classList.contains('odin-eye-full')),
@@ -102,24 +104,76 @@ const SCENARIOS = {
     assert.equal(await e.stored(), '2', '不是玩家關的：存值留著');
     await e.reload(); assert.equal(await e.level(), 'full');
   }),
-  // R1d：鎖住直接全開、按鈕鎖住點了沒反應、不寫存值；離開回狩獵記住的層級
-  ...Object.fromEntries([['0', 'closed'], ['1', 'half'], ['2', 'full']].map(([stored, back]) => [`lock${stored}`, sources => withEye(stored, sources, async e => {
+  // R1d：進城不管記住什麼都直接全開（不播破碎過場）、按鈕鎖住點了沒反應、記住層級寫 2；離城照記住的層級＝全開、按鈕可按
+  ...Object.fromEntries(['0', '1', '2'].map(stored => [`lock${stored}`, sources => withEye(stored, sources, async e => {
+    await e.page.evaluate(() => { // 已全開時進城：全開樣式一次都不拿掉（不收起重建）
+      window.dropped = 0;
+      new MutationObserver(list => { for (const m of list) if (!String(m.oldValue).includes('odin-eye-full')) window.dropped++; })
+        .observe(document.querySelector('#log').closest('.combat-window'), { attributes: true, attributeFilter: ['class'], attributeOldValue: true });
+    });
     await e.lock(true);
+    if (stored === '2') assert.equal(await e.page.evaluate(() => window.dropped), 0, '已全開進城：不收起重建');
     assert.equal(await e.level(), 'full', '鎖住：全開');
     assert.equal(await e.full(), true);
+    const at = await e.shown(); await e.run(8000);
+    assert.equal(await e.shown(), at, '一進城就是全開的終點（沒有破碎過場在跑）');
+    assert.equal(await e.stored(), '2', '進城：記住層級寫全開');
     assert.equal((await e.button()).disabled, true, '鎖住：按鈕變暗（disabled）');
     await e.run(8000);
     assert.deepEqual(await e.button(), { disabled: true, pressed: 'true' }, '過場跑完仍鎖住');
     await e.click(); await e.run(4000); await e.page.evaluate(() => window.eye.cycle()); await e.run(4000);
     assert.equal(await e.level(), 'full', '點了沒反應');
-    assert.equal(await e.stored(), stored, '鎖住期間不寫記住的層級');
+    assert.equal(await e.stored(), '2', '點了沒反應：記住的全開不變');
     await e.lock(true); assert.equal(await e.level(), 'full', '同值再送不變');
     await e.lock(false); await e.run(4000);
-    assert.equal(await e.level(), back, '離開可探索地圖：回到狩獵記住的層級');
+    assert.equal(await e.level(), 'full', '離開可探索地圖：照記住的層級＝全開');
     assert.equal((await e.button()).disabled, false, '解鎖：按鈕可切');
-    assert.equal(await e.stored(), stored);
+    assert.equal(await e.stored(), '2');
   })])),
-  // R1d：城鎮重整 3 次（記住半開、開眼後 Native 回 allowed）都全開且按鈕點了無反應
+  // 使用者 12/06 驗收流程（縮小版）：眼關進城→全開；離城仍全開；狩獵圖關眼→重整、換狩獵圖仍關；開成半開→重整仍半開；再進城全開；離城照最後記住
+  townFlow: sources => withEye('0', sources, async e => {
+    assert.equal(await e.level(), 'closed');
+    await e.lock(true);
+    assert.equal(await e.level(), 'full', '眼關進城：直接全開');
+    assert.equal((await e.button()).disabled, true, '城鎮：按鈕停用');
+    await e.lock(false); await e.run(500);
+    assert.equal(await e.level(), 'full', '去掛機：仍全開');
+    assert.equal((await e.button()).disabled, false, '狩獵圖：按鈕可按');
+    await e.click(); await e.run(4000); // 全開→關
+    assert.equal(await e.level(), 'closed'); assert.equal(await e.stored(), '0', '狩獵圖關眼：記住關');
+    await e.reload(); assert.equal(await e.level(), 'closed', '重整仍關');
+    await e.lock(false); assert.equal(await e.level(), 'closed', '換狩獵圖（仍不可探索）仍關');
+    await e.run(500); await e.click(); await e.run(6000); // 關→半開
+    assert.equal(await e.level(), 'half'); assert.equal(await e.stored(), '1');
+    await e.reload(); assert.equal(await e.level(), 'half', '重整仍半開');
+    await e.lock(true); assert.equal(await e.level(), 'full', '再進城：全開');
+    await e.lock(false); await e.run(500);
+    assert.equal(await e.level(), 'full', '回狩獵圖：照最後記住的層級（進城寫的全開）');
+  }),
+  // 半開時進城：不走 full() 的碎裂過場，一進城就在全開終點
+  townFromHalf: sources => withEye('1', sources, async e => {
+    assert.equal(await e.level(), 'half');
+    await e.lock(true);
+    assert.equal(await e.level(), 'full');
+    const at = await e.shown(); await e.run(8000);
+    assert.equal(await e.shown(), at, '半開進城：沒有半開→全開的碎裂過場');
+  }),
+  // 城裡被 Native 收起（closeKeepingIntent，不是玩家關的）：離城照記住的全開再打開
+  townNativeClosed: sources => withEye('0', sources, async e => {
+    await e.lock(true);
+    await e.page.evaluate(() => window.eye.closeKeepingIntent()); await e.run(4000);
+    assert.equal(await e.level(), 'closed'); assert.equal(await e.stored(), '2');
+    await e.lock(false); await e.run(500);
+    assert.equal(await e.level(), 'full', '離城：照記住的全開');
+  }),
+  // 另一個分頁在狩獵圖把眼關了（localStorage 共用，存 0）：這頁離城照記住的關
+  townOtherTab: sources => withEye('0', sources, async e => {
+    await e.lock(true);
+    await e.page.evaluate(key => localStorage.setItem(key, '0'), STORED);
+    await e.lock(false); await e.run(4000);
+    assert.equal(await e.level(), 'closed', '離城：照記住的關');
+  }),
+  // R1d：城鎮重整 3 次（記住半開、Native 回 mapExplorable）都全開且按鈕點了無反應
   townReload: sources => withEye('1', sources, async e => {
     for (let i = 1; i <= 3; i++) {
       if (i > 1) await e.reload();
@@ -127,7 +181,7 @@ const SCENARIOS = {
       assert.equal(await e.level(), 'full', `第 ${i} 次：全開`);
       await e.click(); await e.run(4000);
       assert.equal(await e.level(), 'full', `第 ${i} 次：按鈕點了無反應`);
-      assert.equal(await e.stored(), '1', `第 ${i} 次：狩獵記住的半開不被改`);
+      assert.equal(await e.stored(), '2', `第 ${i} 次：進城記住層級寫全開`);
     }
   }),
 };
@@ -144,15 +198,17 @@ function explorePage(appSource = read('app.js')) {
 }
 const wiring = appSource => {
   const p = explorePage(appSource);
-  p.state({ explore: { allowed: true, near: [] } });
+  p.state({ explore: { allowed: false, mapExplorable: true, near: [] } }); // 眼關進城（使用者 12/06）
+  p.state({ explore: { allowed: true, mapExplorable: true, near: [] } });
+  p.state({ explore: { allowed: true, near: [] } }); // 舊 Native（沒有 mapExplorable）
   p.state({ phase: 'IDLE' }); // 沒帶 explore：不變
   p.state({ explore: null }); // Native 修剪：不變
   p.state(null); // 串流關閉：不是換地圖
-  p.state({ explore: { allowed: false } });
-  p.state({ explore: { allowed: 'yes' } }); // 只認 true
-  assert.deepEqual(p.calls, [true, false, false], '只有 Native 的 explore.allowed 決定鎖；串流關閉不解鎖');
+  p.state({ explore: { allowed: false, mapExplorable: false } });
+  p.state({ explore: { allowed: 'yes', mapExplorable: 'yes' } }); // 只認 true
+  assert.deepEqual(p.calls, [true, true, true, false, false], '只有 Native 的 explore.mapExplorable／allowed 決定鎖；串流關閉不解鎖');
 };
-void test('頁面接線：explore.allowed 交給 lockFull；沒帶／修剪／串流關閉不動', () => wiring(read('app.js')));
+void test('頁面接線：explore.mapExplorable 交給 lockFull；沒帶／修剪／串流關閉不動', () => wiring(read('app.js')));
 
 const red = name => error => { console.log(`mutant ${name} red: ${String(error.message).split('\n')[0].slice(0, 160)}`); return error instanceof assert.AssertionError; };
 const eyeMutant = (from, to) => swap('odin-eye.js', from, to);
@@ -160,17 +216,17 @@ const eyeMutant = (from, to) => swap('odin-eye.js', from, to);
 const MUTANTS = {
   readFullAsHalf: [() => eyeMutant(`return v === '2' ? 2 : v === '1' ? 1 : 0;`, `return v === '2' ? 1 : v === '1' ? 1 : 0;`), 'fullReload'],
   legacyOneIgnored: [() => eyeMutant(`return v === '2' ? 2 : v === '1' ? 1 : 0;`, `return v === '2' ? 2 : 0;`), 'legacyHalf'],
-  writesWhileLocked: [() => eyeMutant(`const remember = (level) => { if (!locked) writeStored(storage, level); };`, `const remember = (level) => { writeStored(storage, level); };`), 'lock0'],
+  lockFromHalfShatters: [() => eyeMutant(`if (st.opened && !st.full) finishClose();`, ''), 'townFromHalf'],
+  lockRebuildsFull: [() => eyeMutant(`if (st.opened && !st.full) finishClose();`, `if (st.opened) finishClose();`), 'lock2'],
   buttonNotLocked: [() => eyeMutant(`lock = locked || busy();`, `lock = busy();`), 'lock2'],
   restoredWithoutFullLook: [() => eyeMutant(`      if (st.full) { win.classList.add('odin-eye-full'); showBattle(); }`, ''), 'fullReload'],
   fullNotStored: [() => eyeMutant(`st.full = true; remember(2);`, `st.full = true;`), 'fullReload'],
   openAlwaysHalf: [() => eyeMutant(`remember(st.full ? 2 : 1); safe(() => options.onIntent?.(true));`, `remember(1); safe(() => options.onIntent?.(true));`), 'fullReload'],
   closeNotStored: [() => eyeMutant(`remember(0); safe(() => options.onIntent?.(false));`, `safe(() => options.onIntent?.(false));`), 'legacyHalf'],
   restoreNeverFull: [() => eyeMutant(`st.full = level === 2;`, `st.full = false;`), 'fullReload'],
-  restoreOpenNoFull: [() => eyeMutant(`if (st.opened) { if (level === 2) full(); return; }`, `if (st.opened) return;`), 'lock1'],
-  lockDoesNothing: [() => eyeMutant(`if (on) restore(2);`, `if (on) {}`), 'lock0'],
-  unlockKeepsOpen: [() => eyeMutant(`if (level === 0) { if (shown) close(); }`, `if (level === 0) {}`), 'lock0'],
-  unlockKeepsFull: [() => eyeMutant(`else if (level !== shown) { if (st.opened) finishClose(); restore(level); }`, ''), 'lock1'],
+  lockDoesNothing: [() => eyeMutant(`        restore(2);\n      } else {`, `      } else {`), 'lock0'],
+  unlockKeepsOpen: [() => eyeMutant(`if (level === 0) { if (shown) close(); }`, `if (level === 0) {}`), 'townOtherTab'],
+  unlockKeepsFull: [() => eyeMutant(`else if (level !== shown) { if (st.opened) finishClose(); restore(level); }`, ''), 'townNativeClosed'],
   clickWhileLocked: [() => eyeMutant(`function cycle() { if (locked) return; `, `function cycle() { `), 'lock1'],
   mountAlwaysHalf: [() => eyeMutant(`restore(readStored(storage)); // 上次開著`, `open(false); // 上次開著`), 'fullReload'],
   keepIntentHalf: [() => eyeMutant(`const kept = readStored(storage); close(); remember(kept);`, `close(); remember(1);`), 'keepIntent'],
@@ -179,11 +235,13 @@ void test('變異（odin-eye.js）必須紅', { timeout: 900000 }, async () => {
   for (const [name, [sources, scenario]] of Object.entries(MUTANTS)) await assert.rejects(() => SCENARIOS[scenario](sources()), red(name));
 });
 void test('變異（app.js 接線）必須紅', () => {
-  const app = read('app.js'), WIRE = '  if (fields !== null) odinDamageView?.lockFull?.(odinExploreField?.allowed === true);';
+  const app = read('app.js'), WIRE = '  if (fields !== null) odinDamageView?.lockFull?.(odinExploreField?.mapExplorable === true || odinExploreField?.allowed === true);';
   assert.equal(app.split(WIRE).length, 2, 'mutation anchor (app.js wiring)');
   for (const [name, to] of Object.entries({
     notWired: '',
-    unlocksOnStreamClose: '  odinDamageView?.lockFull?.(odinExploreField?.allowed === true);',
-    truthy: '  if (fields !== null) odinDamageView?.lockFull?.(Boolean(odinExploreField?.allowed));',
+    unlocksOnStreamClose: '  odinDamageView?.lockFull?.(odinExploreField?.mapExplorable === true || odinExploreField?.allowed === true);',
+    truthy: '  if (fields !== null) odinDamageView?.lockFull?.(Boolean(odinExploreField?.mapExplorable) || Boolean(odinExploreField?.allowed));',
+    allowedOnly: '  if (fields !== null) odinDamageView?.lockFull?.(odinExploreField?.allowed === true);',
+    explorableOnly: '  if (fields !== null) odinDamageView?.lockFull?.(odinExploreField?.mapExplorable === true);',
   })) assert.throws(() => wiring(app.replace(WIRE, () => to)), red(name));
 });

@@ -134,6 +134,7 @@ const theButton = async page => {
   // phone width, and the buttons' discs (at most 32 px) never touch.
   for (const width of [390, 375, 360]) {
     await page.setViewportSize({ width, height: H });
+    await page.evaluate(() => { for (const a of document.getAnimations()) a.finish(); }); // R4b slide (odin-eye.css width 200ms): measure where it ends
     const bar = await page.evaluate(() => ({ left: document.querySelector('.odin-fs-bar').getBoundingClientRect().left,
       discs: [...document.querySelectorAll('.odin-fs-bar > button:not([hidden]) > i')].map(i => { const r = i.getBoundingClientRect(); return [r.left, r.right]; }) }));
     assert.equal(bar.discs.length, 7);

@@ -170,9 +170,9 @@
     // R5（中控 12/05 裁定 1b）：連按不換段——距上一下（含被鎖擋掉的）不到 0.4 s 的點擊不算；一直快速點只停在第一段，停手 0.4 s 再按才進下一段
     const QUIET_MS = 400;
     let lastTap = -Infinity;
-    // R1d（使用者 12/06）：可探索地圖（Native explore.allowed）鎖全開；鎖住時不寫玩家在狩獵地圖記住的層級
+    // R1d（使用者 12/06）：可探索地圖（Native explore.mapExplorable）鎖全開，按鈕停用；進城就把記住的層級寫成全開
     let locked = false;
-    const remember = (level) => { if (!locked) writeStored(storage, level); };
+    const remember = (level) => writeStored(storage, level);
     function paintButton(th) {
       const on = st.opened || st.wanted, lock = locked || busy();
       if (button.disabled !== lock) button.disabled = lock; // 沿用 game-glass.css:164 的 button:disabled 變淡
@@ -675,15 +675,16 @@
     function restore(level) {
       if (st.destroyed || level === 0) return;
       if (st.closeAt !== null) finishClose();
-      if (st.opened) { if (level === 2) full(); return; }
       st.full = level === 2;
       open(false);
     }
     function lockFull(on) {
       if (st.destroyed || on === locked) return;
       locked = on;
-      if (on) restore(2);
-      else { // 離開可探索地圖：回到狩獵地圖記住的層級
+      if (on) { // 進城（使用者 12/06）：不管記住什麼都直接全開、不播破碎過場（半開不走 full() 的碎裂，收起再直接回全開）；open 把記住層級寫成全開
+        if (st.opened && !st.full) finishClose(); // 關到一半的交給 restore 收
+        restore(2);
+      } else { // 離開可探索地圖：照記住的層級（進城寫了全開，玩家在狩獵圖自己改才變）
         const level = readStored(storage), shown = !(st.opened || st.wanted) ? 0 : st.full ? 2 : 1;
         if (level === 0) { if (shown) close(); } else if (level !== shown) { if (st.opened) finishClose(); restore(level); }
       }
@@ -706,7 +707,7 @@
     const api = {
       toggle, cycle, full, open, close, destroy,
       closeKeepingIntent: () => { const kept = readStored(storage); close(); remember(kept); }, // Not the player's close: the stored level stays.
-      lockFull, // R1d: the page passes Native's explore.allowed
+      lockFull, // R1d: the page passes Native's explore.mapExplorable
       isOpen: () => st.opened,
       damageLayer: () => st.opened && visible() ? st.damage : null,
       acceptDamageCue: () => { syncDamageWindow(); return false; }, // R3: Legacy's Damage draws the numbers (odin-rbl-feed); the eye's own layer is retired with the self-written scene
