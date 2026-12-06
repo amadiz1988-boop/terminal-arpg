@@ -4,8 +4,9 @@
 // Expected values are the rules' own numbers (the REPORT's LIMITS table, Legacy's bounds Camera.js:26-30, :132-149), not read back from the module.
 import assert from 'node:assert/strict';
 
-const SPEED = { portrait: { yaw: 20, pitch: 8, zoom: 40, look: 7, panMax: 45 }, landscape: { yaw: 15, pitch: 7, zoom: 34, look: 7, panMax: 35 } };
-const MIN_SHOT = 2500, CUT_GAP = 2500, STYLE_MIN = 45000, STYLE_MAX = 180000, SIGNATURE_GAP = 20000;
+// R7 (12/06 user: 「運鏡速度應該要加倍」): the R3 ceiling x 2 (yaw 20 / 15, pitch 8 / 7, zoom 40 / 34, look 7), the hold / 2 (2500); panMax is an angle.
+const SPEED = { portrait: { yaw: 40, pitch: 16, zoom: 80, look: 14, panMax: 45 }, landscape: { yaw: 30, pitch: 14, zoom: 68, look: 14, panMax: 35 } };
+const MIN_SHOT = 1250, CUT_GAP = 1250, STYLE_MIN = 45000, STYLE_MAX = 180000, SIGNATURE_GAP = 20000;
 const STYLE_NAMES = ['classic', 'wuxia', 'nature'];
 const FRAME = 16;
 const turnSigned = (a, b) => ((((b - a + 540) % 360) + 360) % 360) - 180;
@@ -19,7 +20,8 @@ export function world(mod, { shape = 'portrait', first = 'classic', ...extra } =
   w.camera = { angle: [230, 0], angleFinal: [230, 0], zoom: 125, zoomFinal: 125, position: [-100, -100, 0], target: w.hero, setTarget(t) { this.target = t; } };
   w.shape = shape;
   w.director = mod.createImmersive({ camera: w.camera, entity: id => w.mobs.get(id) ?? null, hero: () => w.hero, selfId: () => 1,
-    aspect: () => (w.shape === 'landscape' ? 844 / 390 : 390 / 844), random: () => w.draws.shift() ?? 0, ...extra });
+    aspect: () => (w.shape === 'landscape' ? 844 / 390 : 390 / 844), random: () => w.draws.shift() ?? 0,
+    mobNear: (x, y, cells) => { let best = null, far = cells; for (const [id, mob] of w.mobs) { const d = Math.hypot(mob.position[0] - x, mob.position[1] - y); if (d <= far) { best = id; far = d; } } return best; }, ...extra });
   w.d = () => w.director.diagnostics();
   const rowOf = (style, id) => { for (const table of [mod.STYLES[style], mod.COMMON]) for (const list of Object.values(table)) for (const row of list) if (row.id === id) return row; return {}; };
   // Runs the clock. Every frame that is not a cut is held to the speed ceiling; every shot to its hold; every rationed cut to its gap; every value to Legacy's bounds.
@@ -33,8 +35,9 @@ export function world(mod, { shape = 'portrait', first = 'classic', ...extra } =
       assert.ok(w.camera.zoomFinal >= 65 && w.camera.zoomFinal <= 325, `${where}: zoom ${w.camera.zoomFinal} outside Legacy's 65..325`);
       if (d.shot !== d0.shot || d.cuts !== d0.cuts || d.styles.length !== d0.styles.length) {
         const forced = d.forced !== d0.forced, lastStart = w.starts.at(-1);
-        if (lastStart && !forced && !lastStart.insert && d.shot !== 'rise') assert.ok(w.tick - lastStart.tick >= lastStart.min - FRAME, `${where}: ${lastStart.shot} was held ${w.tick - lastStart.tick} ms < ${lastStart.min}`);
-        w.starts.push({ tick: w.tick, shot: d.shot, min: rowOf(d.style, d.shot).min ?? MIN_SHOT, insert: Boolean(rowOf(d.style, d.shot).insert) });
+        const opens = ['engage', 'castPush'].includes(d.beat) && ['patrol', 'rest', 'travel'].includes(lastStart?.beat); // R7: 開戰 does not wait for a calm shot's hold
+        if (lastStart && !forced && !lastStart.insert && d.shot !== 'rise' && !opens) assert.ok(w.tick - lastStart.tick >= lastStart.min - FRAME, `${where}: ${lastStart.shot} was held ${w.tick - lastStart.tick} ms < ${lastStart.min}`);
+        w.starts.push({ tick: w.tick, shot: d.shot, beat: d.beat, min: rowOf(d.style, d.shot).min ?? MIN_SHOT, insert: Boolean(rowOf(d.style, d.shot).insert) });
         if (d.cuts !== d0.cuts && !forced) {
           if (w.cutTicks.length) assert.ok(w.tick - w.cutTicks.at(-1) >= CUT_GAP - FRAME, `${where}: cuts ${w.tick - w.cutTicks.at(-1)} ms apart`);
           w.cutTicks.push(w.tick);
@@ -84,12 +87,15 @@ function day(mod, shape, style) {
   // 蒼蠅翅膀: a cut on the same bearing, landed whole.
   const bearing = camera.angleFinal[1], cuts = w.d().cuts;
   w.teleport(160, 40); w.run(FRAME);
+  const landed = [camera.angleFinal[1], camera.angleFinal[0], camera.zoomFinal];
+  w.run(200);
+  assert.deepEqual([camera.angleFinal[1], camera.angleFinal[0], camera.zoomFinal].map((v, i) => Math.abs(v - landed[i]) < 0.01), [true, true, true], 'a cut lands still: nothing of the move before it carries on');
   assert.equal(w.d().shot, 'relocate');
   assert.equal(w.d().cuts, cuts + 1);
   assert.ok(turn(bearing, camera.angleFinal[1]) < 0.01, 'a teleport keeps the bearing');
   assert.deepEqual([camera.position[0], camera.position[1], camera.angle[0], camera.angle[1], camera.zoom], [-160, -40, 230, camera.angleFinal[1], 140], 'the cut lands whole: Legacy has nothing left to ease');
   for (let i = 0; i < 3; i++) { // 連續瞬移: the same still frame again, only the place changes under it
-    w.run(1500); w.teleport(50 + i * 30, 90); w.run(FRAME);
+    w.run(1000); w.teleport(50 + i * 30, 90); w.run(FRAME); // inside the relocate shot's hold (R7: 1250 ms)
     assert.deepEqual([w.d().shot, camera.position[0], camera.angleFinal[0], camera.zoomFinal, turn(bearing, camera.angleFinal[1]) < 0.01], ['relocate', -(50 + i * 30), 230, 140, true]);
   }
   w.run(2600);
@@ -145,6 +151,9 @@ export const RULES = [
     assert.ok(turn(w.camera.angleFinal[1], 100) < 1 && Math.abs(w.camera.zoomFinal - 200) < 1 && Math.abs(w.camera.angleFinal[0] - 250) < 1);
     w.hit(1, 2); w.run(FRAME);
     assert.equal(w.d().shot, 'two-shot');
+    const r = world(mod).start(); // R7: 開戰 takes a calm screen anyway; a beat that is not one (the rest) is what shows the first beat is free
+    r.hit(1, 0, 2); r.run(FRAME);
+    assert.equal(r.d().shot, 'rest');
   }],
   ['no hero yet (the map is not there): nothing throws, nothing is written; a frame after a long gap moves no further than 0.1 s', mod => {
     const w = world(mod), hero = w.hero;
@@ -248,7 +257,7 @@ export const RULES = [
     assert.equal(w.d().shot, 'observe');
     const yaw = w.camera.angleFinal[1];
     for (let i = 0; i < 10; i++) { w.hit(1, 2, 10); w.run(1000); }
-    assert.ok(w.camera.zoomFinal < 150 && w.camera.zoomFinal >= 112, `a slow push: ${w.camera.zoomFinal}`);
+    assert.ok(w.camera.zoomFinal < 132 && w.camera.zoomFinal >= 108 - 1e-9, `a push in, down to its floor (R7: from 132 to 108): ${w.camera.zoomFinal}`);
     assert.ok(turn(w.camera.angleFinal[1], yaw) < 0.5, 'no turn (the drift of the patrol eases out)');
     assert.equal(w.d().cuts, 0);
   }],
@@ -293,7 +302,7 @@ export const RULES = [
   }],
   ['a beat that waited too long is dropped; one that is still true is not', mod => {
     const w = world(mod).start();
-    w.run(3000); w.hit(1, 2); w.run(FRAME); // two-shot, held 2.5 s
+    w.run(3000); w.hit(1, 2); w.run(FRAME); // two-shot, held 1.25 s
     w.hit(2, 1); w.run(FRAME);
     assert.equal(w.d().pending, 'exchange');
     w.run(2600);
@@ -375,9 +384,9 @@ export const RULES = [
   ['法系: a release inside the push shot\'s hold waits for it; a cast that is never released goes back to the patrol', mod => {
     const w = world(mod, { first: 'wuxia' }).start();
     w.run(3000);
-    w.director.event({ e: 'cast', s: 1, t: 2, ms: 1500 }, w.tick); w.run(1500);
+    w.director.event({ e: 'cast', s: 1, t: 2, ms: 1000 }, w.tick); w.run(1000);
     w.director.event({ e: 'skl', s: 1, t: 2, sk: 19 }, w.tick); w.run(FRAME);
-    assert.equal(w.d().shot, 'cast-push', 'held 2.5 s');
+    assert.equal(w.d().shot, 'cast-push', 'held 1.25 s');
     w.run(1000);
     assert.equal(w.d().shot, 'cast-wide');
     const c = world(mod, { first: 'wuxia' }).start();
@@ -436,7 +445,7 @@ export const RULES = [
     assert.deepEqual([w.camera.angleFinal[1], w.camera.angleFinal[0], w.camera.zoomFinal], [-40, 236, 160]);
     assert.equal(w.camera.angle[1], -40, 'landed whole');
   }],
-  ['the speed ceiling is the panel\'s: a pan uses the tall panel\'s 20 deg/s, the phone turned mid-pan slows it to 15 at once; a 40 degree turn pans tall and cuts wide', mod => {
+  ['the speed ceiling is the panel\'s: a pan uses the tall panel\'s 40 deg/s (R7), the phone turned mid-pan slows it to 30 at once; a 40 degree turn pans tall and cuts wide', mod => {
     const pan = shape => {
       const w = world(mod, { first: 'wuxia', shape }).start();
       w.mobs.get(2).position = [100 + 2 * Math.sin((50 * Math.PI) / 180), 100 + 2 * Math.cos((50 * Math.PI) / 180), 0]; // the two-shot of it is 40 degrees round
@@ -447,11 +456,11 @@ export const RULES = [
     w.run(4000, tick => { if (tick % 992 < FRAME) w.hit(1, 2); });
     assert.equal(w.d().cuts, 0, '40 degrees is inside the tall panel\'s 45: a pan');
     assert.ok(Math.abs(w.camera.angleFinal[1] - 40) < 0.5, `panned to the side: ${w.camera.angleFinal[1]}`);
-    assert.ok(w.worst.yaw > 15.5 && w.worst.yaw <= 20.01, `the tall panel's ceiling is 20 deg/s, and a pan uses it: ${w.worst.yaw}`);
+    assert.ok(w.worst.yaw > 30.5 && w.worst.yaw <= 40.01, `the tall panel's ceiling is 40 deg/s (past the wide one's 30), and a pan uses it: ${w.worst.yaw}`);
     w = pan('landscape'); w.run(FRAME);
     assert.equal(w.d().cuts, 1, '40 degrees is past the wide panel\'s 35: a cut');
-    w = pan('portrait'); w.run(1200);
-    w.shape = 'landscape'; // the phone is turned: run() now holds every frame to 15 deg/s
+    w = pan('portrait'); w.run(600); // mid-pan (R7: the pan of 40 degrees is about 1.2 s)
+    w.shape = 'landscape'; // the phone is turned: run() now holds every frame to 30 deg/s
     w.run(2000);
   }],
   ['a foe on the hero\'s own cell turns nothing; the line is laid up a tall panel past 3.5 cells and across a wide one at any distance', mod => {
@@ -501,7 +510,7 @@ export const RULES = [
     x.hit(1, 2); x.run(FRAME); x.hit(1, 3); x.hit(1, 3, 10); x.run(FRAME);
     assert.deepEqual([x.d().pending, x.d().merged], ['engage', 0], '武俠 has no shot for a critical');
     const w = world(mod).start();
-    w.hit(1, 2); w.run(1500); w.hit(1, 2, 10); w.run(FRAME);
+    w.hit(1, 2); w.run(1000); w.hit(1, 2, 10); w.run(FRAME);
     assert.equal(w.d().pending, 'crit');
     w.kill(2); w.run(FRAME);
     assert.equal(w.d().pending, 'kill');
@@ -595,9 +604,91 @@ export const RULES = [
     };
     w.run(5000, tick => { legacy(); if (tick % 992 < FRAME) w.hit(1, 2); });
     assert.ok(Math.abs(w.camera.angleFinal[1] - 170) < 0.5, `the short way round: ${w.camera.angleFinal[1]}`);
-    const p = world(mod).start(); // the patrol's drift, 3 deg/s: past +180 in a minute
+    const p = world(mod).start(); // the patrol's drift, 6 deg/s (R7): past +180 in half a minute
     w.camera.angle[1] = 0;
-    p.run(70000, () => { p.camera.angle[1] += (p.camera.angleFinal[1] - p.camera.angle[1]) * 0.19; assert.ok(Math.abs(p.camera.angle[1] - p.camera.angleFinal[1]) < 30); });
+    p.run(35000, () => { p.camera.angle[1] += (p.camera.angleFinal[1] - p.camera.angle[1]) * 0.19; assert.ok(Math.abs(p.camera.angle[1] - p.camera.angleFinal[1]) < 30); });
     assert.ok(p.camera.angleFinal[1] < 0 && p.camera.angleFinal[1] >= -180, `wrapped: ${p.camera.angleFinal[1]}`);
+  }],
+  // R7 (12/06 user: 「運鏡速度應該要加倍」「怪物打死太快，根本還沒運鏡到就死掉了」: the camera moves from 開戰, and a monster dead in 1-2 s has seen one).
+  ['R7 開戰 (a blow, a cast) takes the screen from a calm shot at once (patrol, rest, travel); nothing else does, and nothing takes a fight\'s shot', mod => {
+    for (const calm of ['patrol', 'rest', 'travel']) {
+      const w = world(mod).start();
+      w.run(3000);
+      if (calm === 'rest') w.hit(1, 0, 2);
+      if (calm === 'travel') w.director.event({ e: 'mv', id: 1, fx: 50, fy: 90, tx: 70, ty: 90 }, w.tick);
+      if (calm === 'patrol') { w.director.map(w.tick, true); w.run(1300); } // the relocate shot is over: the patrol's own shot has just started
+      w.run(FRAME * 2);
+      assert.equal(w.d().beat, calm, `${calm}: its shot has just started`);
+      w.hit(1, 2); w.run(FRAME);
+      assert.deepEqual([w.d().shot, w.d().pending], ['two-shot', null], `${calm}: 開戰 at once`);
+    }
+    const c = world(mod).start();
+    c.run(3000); c.director.event({ e: 'mv', id: 1, fx: 50, fy: 90, tx: 70, ty: 90 }, c.tick); c.run(FRAME * 2);
+    c.director.event({ e: 'cast', s: 1, t: 2, ms: 2000 }, c.tick); c.run(FRAME);
+    assert.deepEqual([c.d().shot, c.d().pending], ['cast-push', null], 'a mage\'s 開戰 is the cast');
+    const k = world(mod).start();
+    k.run(3000); k.hit(1, 2); k.run(4100 + FRAME * 2); // the fight is quiet: the patrol shot has just started, the foe is still the foe
+    assert.deepEqual([k.d().shot, k.d().foe], ['wide', 2]);
+    k.kill(2); k.run(FRAME);
+    assert.deepEqual([k.d().shot, k.d().pending], ['wide', 'kill'], 'a kill waits for a calm hold as for any');
+    const w = world(mod).start();
+    w.run(3000); w.hit(1, 2); w.run(1300); w.kill(2); w.run(FRAME);
+    assert.equal(w.d().shot, 'pull-back');
+    w.hit(1, 3); w.run(FRAME);
+    assert.deepEqual([w.d().shot, w.d().pending], ['pull-back', 'engage'], 'the kill\'s shot is held: A 打完換 B waits for it');
+    w.run(1250, tick => { if (tick % 496 < FRAME) w.hit(1, 3); });
+    assert.equal(w.d().shot, 'two-shot', 'and is shown, however long it waited (past pendingTtlMs): its fight is still on');
+  }],
+  // Monster after monster (A 打完換 B), each dead 1.5 s after the hero's first blow, 1.7 s between: every one has its own clear move.
+  ...['portrait', 'landscape'].flatMap(shape => STYLE_NAMES.map(style => [`R7 monster after monster, each dead 1.5 s after 開戰: each has seen a clear camera move first (${style}, ${shape}), and its kill is not late`, mod => {
+    const w = world(mod, { shape, first: style }).start();
+    w.run(3000);
+    for (const foe of [2, 3, 4, 5]) {
+      const from = { yaw: w.camera.angleFinal[1], pitch: w.camera.angleFinal[0], zoom: w.camera.zoomFinal }, cuts = w.d().cuts;
+      let most = 0;
+      w.hit(1, foe);
+      w.run(1500, tick => { if (tick % 496 < FRAME) w.hit(1, foe); most = Math.max(most, turn(from.yaw, w.camera.angleFinal[1]) / 15, Math.abs(w.camera.angleFinal[0] - from.pitch) / 8, Math.abs(w.camera.zoomFinal - from.zoom) / from.zoom / 0.15); });
+      assert.ok(w.d().cuts > cuts || most >= 1, `${style}, monster ${foe}: a cut, or 15 degrees round, 8 up or down, 15% nearer or further before the kill: ${most.toFixed(2)}`);
+      w.kill(foe); w.run(FRAME);
+      if (mod.STYLES[style].kill) assert.equal(w.d().beat, 'kill', `${style}, monster ${foe}: the kill's shot at once (the fight's hold is 1.25 s)`);
+      w.run(1700);
+    }
+  }])),
+  ['R7 鎖定: the hero walking up to a monster is 開戰 before the first blow; the blow then starts nothing new; other walks are not', mod => {
+    const w = world(mod).start();
+    w.run(3000);
+    w.director.event({ e: 'mv', id: 5, fx: 50, fy: 90, tx: 51, ty: 90 }, w.tick); w.run(FRAME);
+    assert.deepEqual([w.d().shot, w.d().foe], ['wide', null], 'another one\'s walk');
+    w.mobs.delete(5); w.mobs.delete(6);
+    w.director.event({ e: 'mv', id: 1, fx: 50, fy: 90, tx: 47, ty: 90 }, w.tick); w.run(FRAME); // to (97, 100): 4 cells from the nearest
+    assert.deepEqual([w.d().shot, w.d().foe], ['wide', null], 'a walk that ends nowhere near a monster');
+    w.director.event({ e: 'mv', id: 1, fx: 50, fy: 90, tx: 51, ty: 90 }, w.tick); w.run(FRAME); // server cells: the walk is (+1, 0) from the hero at (100, 100)
+    assert.deepEqual([w.d().shot, w.d().foe, w.d().mood], ['two-shot', 2, 'fight'], '鎖定 is 開戰');
+    const cuts = w.d().cuts;
+    w.run(500); w.hit(1, 2); w.run(FRAME);
+    assert.deepEqual([w.d().shot, w.d().cuts, w.d().pending], ['two-shot', cuts, null], 'its first blow is the same fight');
+    w.director.event({ e: 'mv', id: 1, fx: 50, fy: 90, tx: 51, ty: 90 }, w.tick); w.run(FRAME);
+    assert.deepEqual([w.d().shot, w.d().cuts, w.d().pending], ['two-shot', cuts, null], 'walking up to the foe of the fight (a chase) is no new lock');
+    w.run(4100 + 1300);
+    assert.deepEqual([w.d().mood, w.d().shot, w.d().foe], ['patrol', 'wide', 2], 'the fight went quiet');
+    w.director.event({ e: 'mv', id: 1, fx: 50, fy: 90, tx: 51, ty: 90 }, w.tick); w.run(FRAME);
+    assert.equal(w.d().shot, 'two-shot', 'the same foe after a quiet spell: 開戰 again');
+    const s = world(mod).start();
+    s.run(3000); s.run(2000, tick => { if (tick % 496 < FRAME) for (const id of [3, 4, 5]) s.hit(id, 1); });
+    assert.equal(s.d().shot, 'master');
+    s.director.event({ e: 'mv', id: 1, fx: 50, fy: 90, tx: 51, ty: 90 }, s.tick); s.run(FRAME);
+    assert.deepEqual([s.d().shot, s.d().pending], ['master', null], '被圍: a lock retargets nothing');
+    const l = world(mod).start();
+    l.run(3000); l.director.event({ e: 'mv', id: 1, fx: 50, fy: 90, tx: 51, ty: 90 }, l.tick); l.run(3900);
+    assert.equal(l.d().mood, 'fight');
+    l.run(200);
+    assert.equal(l.d().mood, 'patrol', 'a lock with no blow lapses as a fight does (4 s)');
+    const d = world(mod).start();
+    d.run(3000); d.director.event({ e: 'out', id: 1, why: 1 }, d.tick); d.run(FRAME);
+    d.director.event({ e: 'mv', id: 1, fx: 50, fy: 90, tx: 51, ty: 90 }, d.tick); d.run(FRAME);
+    assert.deepEqual([d.d().shot, d.d().foe], ['rise', null], 'the dead lock nothing');
+    const b = world(mod, { first: 'wuxia', kit: () => 'gun' }).start();
+    b.run(3000); b.director.event({ e: 'mv', id: 1, fx: 50, fy: 90, tx: 51, ty: 90 }, b.tick); b.run(FRAME);
+    assert.equal(b.d().shot, 'gun-front', 'a ranged kit locking: its front shot');
   }],
 ];
