@@ -214,7 +214,6 @@ async function gameShowsAfterResolver(app = APP, fail = false) {
   for (const name of ['resetNativeLog', 'applyGameEntryBootstrap', 'activateDeferredGameImages', 'loadOfficialDamageAssets', 'applyChatReadiness', 'selectChatChannel',
     'selectChatSendChannel', 'closeCombatStream', 'restartStatePolling', 'loadSocialOnce', 'restartCombatDelivery', 'scheduleWorldMapWarmup', 'scheduleOdinRblWarmup']) c[name] = () => {};
   vm.runInContext('var currentChatChannel, currentChatSendChannel, streamWatchdog, characterResetCharId, eventCursor, gameplayLogCursor, gameplayStatusKey, socialCursor, eventPollFailures;', c);
-  vm.runInContext(slice(app, 'function loadRoAssetResolverScript()', 'async function loadRoAssetResolver()'), c);
   vm.runInContext(slice(app, 'function entryCharacterId()', 'async function act('), c);
   const entered = settle(vm.runInContext('enterGameUnguarded(null, {isCurrent: () => true})', c));
   await flush();
@@ -226,6 +225,6 @@ async function gameShowsAfterResolver(app = APP, fail = false) {
 test('R2: the game shows only once the item resolver script is there', () => gameShowsAfterResolver());
 test('R2: a resolver script that fails to load still enters the game', () => gameShowsAfterResolver(APP, true));
 test('mutant resolver not awaited before the game shows -> red', async () => {
-  const app = mutant("  await loadRoAssetResolverScript().catch(error => console.warn('RO asset resolver unavailable', error));\n", '  void loadRoAssetResolverScript().catch(() => {});\n');
+  const app = mutant("  await loadDeferredScript('/ro-asset-resolver.js?v=r008-g211-look-l0').catch(", "  void loadDeferredScript('/ro-asset-resolver.js?v=r008-g211-look-l0').catch(");
   await assert.rejects(() => gameShowsAfterResolver(app), assert.AssertionError);
 });
